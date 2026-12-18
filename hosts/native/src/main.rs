@@ -257,6 +257,9 @@ impl App {
             "selected":d.table.store.count(),"rows":d.rows.len(),"slope":d.plot.statistics()[6],"calls":d.calls,
             "analysisId":d.analysis.as_ref().map(|a|a.id()),"hasAnalysis":d.analysis.is_some(),
             "undo":d.table.store.can_undo(),"project":d.metadata(),"name":d.name,"x":d.theme.x,"y":d.theme.y,"theme":d.theme.metadata()});
+        if let Some(counts) = d.theme.box_counts(d.table.store.bits()) {
+            stats["legendCounts"] = json!(counts);
+        }
         if d.analysis.is_some() || self.study_views {
             stats["selectedSlots"] = json!(self.selected_slots());
         }

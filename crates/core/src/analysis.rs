@@ -76,7 +76,7 @@ fn classify(values: &[u8], palette: &[(&str, [u8; 3])]) -> (Vec<[u8; 3]>, Vec<Va
     (colors, legend)
 }
 
-fn center(g: &Geometry) -> Result<[f64; 2], String> {
+pub(crate) fn center(g: &Geometry) -> Result<[f64; 2], String> {
     match g {
         Geometry::Point(p) => Ok(*p),
         Geometry::Polygons(parts) => {
@@ -93,12 +93,12 @@ fn center(g: &Geometry) -> Result<[f64; 2], String> {
         Geometry::Empty => Err("Distance weights require coordinates".into()),
     }
 }
-fn km(a: [f64; 2], b: [f64; 2]) -> f64 {
+pub(crate) fn km(a: [f64; 2], b: [f64; 2]) -> f64 {
     let d = |j: usize| ((a[j] - b[j]).to_radians() / 2.).sin().powi(2);
     let h = d(1) + a[1].to_radians().cos() * b[1].to_radians().cos() * d(0);
     12742.0176 * h.clamp(0., 1.).sqrt().asin()
 }
-fn distance(ds: &Dataset, k: Option<usize>, radius: f64) -> Result<Weights, String> {
+pub(crate) fn distance(ds: &Dataset, k: Option<usize>, radius: f64) -> Result<Weights, String> {
     let n = ds.keys.len();
     if n > 5000 {
         return Err("Pairwise distance weights support up to 5,000 rows".into());

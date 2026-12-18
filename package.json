@@ -21,6 +21,7 @@
     "test:continuous": "npm run build && npm run build:web && python3 tools/sustained.py",
     "test:windows": "npm run prepare:data && bash tools/lifecycle.sh",
     "test:perf": "python3 tools/perf_policy.py",
+    "test:m9": "bash tests/integration/verify.sh --m9",
     "test:m8": "bash tests/integration/verify.sh --m8",
     "test:m7": "bash tests/integration/verify.sh --m7",
     "test:m6": "bash tests/integration/verify.sh --m6",

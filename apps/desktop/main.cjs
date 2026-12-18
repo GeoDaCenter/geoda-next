@@ -223,12 +223,19 @@ ipcMain.on('theme', (event, epoch, settings) => {
   const { x, y, field, method, k } = settings;
   if (
     ![x, y, field].every((name) => latest.theme.columns.includes(name)) ||
-    !['quantile', 'equal', 'jenks'].includes(method) ||
+    !['quantile', 'equal', 'jenks', 'box15', 'box30'].includes(method) ||
+    (method.startsWith('box') && k !== 6) ||
     !Number.isInteger(k) ||
     k < 2 ||
     k > 9
   )
     return;
+  if (settings.legend !== undefined) {
+    const {legend, base} = settings;
+    if (Number.isInteger(legend) && legend >= 0 && legend <= 9 && base === latest.rev)
+      send({op: 'legend', epoch, base, field, method, k, index: legend});
+    return;
+  }
   send({ op: 'theme', epoch, x, y, field, method, k });
 });
 ipcMain.on('action', async (event, action, epoch, base) => {

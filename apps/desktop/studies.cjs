@@ -87,7 +87,7 @@ module.exports = function studies({ send, sample, toolbar, state, click }) {
     if (
       !v ||
       state()?.epoch !== epoch ||
-      !['ols', 'lag', 'error', 'kmeans', 'ward', 'lowess', 'data'].includes(spec?.model)
+      !['ols', 'lag', 'error', 'kmeans', 'ward', 'lowess', 'data', 'spatial_tool', 'cluster_tool'].includes(spec?.model)
     )
       throw Error('Unavailable study');
     if (v.busy) throw Error('Please wait for the current calculation.');
@@ -136,7 +136,9 @@ module.exports = function studies({ send, sample, toolbar, state, click }) {
           {
             label: 'Sample Data',
             submenu: [
-              { label: 'Guerry', click: () => sample('Guerry') },
+              { id: 'sample-sids', label: 'SIDS North Carolina', click: () => sample('SIDS') },
+              { id: 'sample-spirals', label: 'Spirals (synthetic)', click: () => sample('Spirals') },
+              { id: 'sample-guerry', label: 'Guerry', click: () => sample('Guerry') },
               { id: 'sample-chicago', label: 'Chicago Community Areas', click: () => sample('Chicago') },
             ],
           },

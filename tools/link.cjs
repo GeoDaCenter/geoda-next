@@ -162,7 +162,15 @@ module.exports = async ({
     '89',
   ];
   const hist = ['11', '12', '15', '31', '38', '40', '42', '47', '66', '71', '72', '85'];
+  if (process.env.GEODA_CHAPTERS === '1')
+    return require('../tests/integration/desktop-chapters.cjs')({
+      studies,errors,getState,js,snapshot,evidence,until
+    });
   if (process.env.GEODA_M9 === '1') {
+    const { boxMapAction, exerciseMap } = require('../tests/integration/box-map.cjs');
+    const map = await exerciseMap((...args)=>toolbar(
+      '(' + boxMapAction.toString() + ')(...' + JSON.stringify(args) + ')'
+    ), check, ()=>js(`document.querySelector('tbody tr[data-key="79"]').click()`));
     const { boxAction, exercise } = require('../tests/integration/box-lesson.cjs');
     await click('box');
     const {win} = await until(() => [...studies.views.values()].find(v=>v.kind==='box'), 'box');
@@ -175,7 +183,7 @@ module.exports = async ({
       () => js(`document.querySelector('tbody tr[data-key="79"]').click()`));
     assert.deepEqual(errors, []);
     fs.writeFileSync(path.join(process.env.GEODA_RESULTS, 'native-box.json'),
-      JSON.stringify({...result,records},null,2));
+      JSON.stringify({...result,map,records},null,2));
     return;
   }
   if (process.env.GEODA_M5 === '1')

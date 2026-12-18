@@ -7,16 +7,39 @@
     "3d": "3D Scatter Plot",
     "pcp": "Parallel Coordinate Plot",
     "conditional": "Conditional Plot",
-    "lowess": "LOWESS"
+    "lowess": "LOWESS",
+    "scale": "Standardize Variables"
   },
   "Clusters": {
     "kmeans": "K Means",
-    "ward": "Hierarchical"
+    "ward": "Hierarchical",
+    "dbscan": "DBSCAN*",
+    "pca": "PCA",
+    "mds": "Multidimensional Scaling",
+    "sne": "Neighbor Probabilities",
+    "medoids": "Cluster Medoids",
+    "ncut": "Normalized Cut",
+    "connected": "Spatial Connectivity",
+    "constrained": "Spatially Constrained Clustering",
+    "relocate": "Boundary Relocation",
+    "agreement": "Compare Clusters"
   },
   "Space": {
-    "spatial-open": "Univariate Local Moran's I"
+    "spatial-open": "Univariate Local Moran's I",
+    "knn": "K-Nearest Neighbors",
+    "lagmean": "Spatial Lag of a Variable",
+    "bivariate": "Bivariate Moran’s I",
+    "correlogram": "Spatial Correlogram",
+    "geary": "Local Geary",
+    "localproduct": "Local Bivariate Moran’s I",
+    "joins": "Local Join Count",
+    "correction": "Bonferroni Correction"
   },
   "Regression": {
     "regression": "Regression"
+  },
+  "Rates": {
+    "rate": "Raw Rate Map",
+    "change": "Rate Change"
   }
 }

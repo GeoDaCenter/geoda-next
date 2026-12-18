@@ -621,7 +621,8 @@ function Workspace({ core, initial, ready }) {
                 {(i === 1 || i === 2) && axes(i === 1 ? s[2] : 0, i === 1 ? s[3] : Math.max(...total), 'y')}
               </div>
             </div>
-            {i === 0 && !mapDisabled && <Legend theme={theme} />}
+            {i === 0 && !mapDisabled && <Legend theme={theme} selected={data.legendCounts}
+              onSelect={index => command({op:'legend',base:data.rev,field:theme.field,method:theme.method,k:theme.k,index})} />}
             {i >= 4 && !mapDisabled && (
               <Legend
                 theme={{

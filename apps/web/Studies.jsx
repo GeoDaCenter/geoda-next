@@ -64,7 +64,7 @@ function FloatingView({ item, focus, close, z, ...props }) {
   );
 }
 
-const commands = { 'Sample Data': { Guerry: 'Guerry', Chicago: 'Chicago Community Areas' }, ...groups };
+const commands = { 'Sample Data': { Guerry: 'Guerry', Chicago: 'Chicago Community Areas', SIDS: 'SIDS North Carolina', Spirals: 'Spirals (synthetic)' }, ...groups };
 export function Studies({ state, query, send, disabled, onSample }) {
   const serial = useRef(0),
     bar = useRef();
@@ -83,7 +83,7 @@ export function Studies({ state, query, send, disabled, onSample }) {
   }, []);
   function open(kind, facet) {
     setMenu(null);
-    if (kind === 'Guerry' || kind === 'Chicago') return onSample(kind);
+    if (Object.hasOwn(commands['Sample Data'], kind)) return onSample(kind);
     if (kind === 'spatial-open') {
       document.getElementById(kind)?.click();
       return;

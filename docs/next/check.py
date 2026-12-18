@@ -125,7 +125,36 @@ def check_m8_archive():
             "M8 independent content")
 
 
+def check_m9_archive():
+    folder = HERE / "results/m9"
+
+    def report(key):
+        return json.loads((folder / (key + ".json")).read_bytes())
+
+    def verify(key, expected):
+        require(sha256((folder/key).read_bytes()).hexdigest() == expected, "M9 evidence changed " + key)
+
+    for name in ("m6", "m8", "m9", "lessons", "m9-start", "ui-lessons"):
+        data = report(name)
+        require(data["passed"] and data["evidence"], name)
+        for k, sha in data["evidence"].items():
+            verify(k+".json",sha)
+    m9 = report("m9")
+    verify("ui-classroom.html",m9["workbookSHA256"])
+    verify("classroom.html",report("m8")["workbookSHA256"])
+    verify("../../../../tests/reference/box-legacy.json",m9["referenceSHA256"])
+    require(m9["chapters"] == m9["previousUI"]+m9["additionalUI"] == 33, "M9 scope")
+    require(report("native-chapters")["results"] == report("web-chapters")["results"]
+            and len(report("web-chapters")["results"]) == 21, "M9 desktop/web results")
+    advance = report("m10-start")
+    require(advance["passed"] and len(advance["scenarios"]) == 6, "M10 entry")
+    verify("m9.json",advance["m9SHA256"])
+    for h in ("native","web"):
+        verify(h+"-sensitivity.json",advance["evidence"][h])
+
+
 def main():
+    check_m9_archive()
     check_m7_archive()
     check_m8_archive()
     parser = argparse.ArgumentParser()

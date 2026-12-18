@@ -46,6 +46,14 @@ pub enum Command {
         mode: String,
         keys: Vec<String>,
     },
+    Legend {
+        epoch: String,
+        base: String,
+        field: String,
+        method: String,
+        k: usize,
+        index: usize,
+    },
     Theme {
         epoch: String,
         x: String,
@@ -234,6 +242,18 @@ impl App {
                     _ => return Err("Unknown action".into()),
                 }
                 .map_err(|e| e.to_string())?;
+                self.link();
+            }
+            Command::Legend {
+                epoch,
+                base,
+                field,
+                method,
+                k,
+                index,
+            } => {
+                check_epoch(self.epoch, &epoch)?;
+                self.data.select_legend(&base, &field, &method, k, index)?;
                 self.link();
             }
             Command::Theme {

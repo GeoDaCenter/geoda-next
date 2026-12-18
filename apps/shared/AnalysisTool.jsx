@@ -1,0 +1,563 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import tools from './analysis-tools.json';
+
+const names = {
+  rate: ['Events', 'Base population'],
+  change: ['First events', 'First base', 'Second events', 'Second base'],
+  constrained: ['Linkage field'],
+  relocate: ['X', 'Y', 'Linkage field'],
+};
+const settings = {
+  scale: 'Rate multiplier',
+  classes: 'Quantiles',
+  keys: 'Row keys',
+  threshold: 'Threshold',
+  k: 'Clusters',
+  seed: 'Seed',
+  sigma: 'Bandwidth',
+  interval: 'Band width (km)',
+  radius: 'Radius',
+  minPts: 'Minimum points',
+  alpha: 'Significance',
+  permutations: 'Permutations',
+};
+const metrics = {
+  总体率: 'Pooled rate',
+  县均值: 'Mean rate',
+  断点: 'Breaks',
+  上升: 'Increased',
+  下降: 'Decreased',
+  持平: 'Unchanged',
+  平均变化: 'Mean change',
+  有向边: 'Directed links',
+  邻居均值: 'Spatial lags',
+  正向: 'X vs lag Y',
+  反向: 'Y vs lag X',
+  对数: 'Pairs',
+  相关: 'Correlation',
+  局部乘积: 'Local products',
+  无向边: 'Joins',
+  最大值: 'Maximum',
+  keys: 'Highest rows',
+  核心点: 'Core points',
+  分组人数: 'Cluster sizes',
+  未分组: 'Unassigned',
+  原始: 'Unadjusted',
+  校正后: 'Bonferroni',
+  '最小可达 p': 'Minimum p',
+  均值: 'Means',
+  标准差: 'Sample SDs',
+  总平方和: 'Total SS',
+  特征值: 'Eigenvalues',
+  第一主成分占比: 'PC1 variance share',
+  迹: 'Trace',
+  前两行距离: 'First pair distance',
+  '重构误差低于 1e-10': 'Error < 1e−10',
+  困惑度: 'Perplexity',
+  代表行: 'Medoids',
+  切边: 'Cut edges',
+  连通块: 'Components',
+  最大块: 'Largest sizes',
+  组人数: 'Region sizes',
+  可行移动: 'Feasible moves',
+  最佳行: 'Best row',
+  平方和降幅: 'SS reduction',
+  分歧对: 'Disagreements',
+  '局部 Geary': 'Local Geary',
+};
+const fmt = (x) => (x == null ? '—' : typeof x === 'number' ? String(+x.toPrecision(11)) : String(x));
+const mode = (e) =>
+  e.altKey ? 'subtract' : e.shiftKey ? 'add' : e.metaKey || e.ctrlKey ? 'toggle' : 'replace';
+const colors = [
+  '#e5f2f3',
+  '#acdadd',
+  '#69b8c1',
+  '#318999',
+  '#235076',
+  '#66549a',
+  '#923c68',
+  '#a62b4b',
+  '#601830',
+];
+const style = `
+.atool,.atool *{box-sizing:border-box;-webkit-app-region:no-drag}
+.atool{height:100%;min-height:380px;display:grid;grid-template-columns:220px minmax(0,1fr);background:#f5f8fa;color:#17354d;font:13px/1.4 system-ui;font-variant-numeric:tabular-nums}
+.atool form,.atool article{display:block;overflow:auto;padding:18px;margin:0;min-width:0}
+.atool form{background:white;border-right:1px solid #d7e2ea}
+.atool h2{font-size:19px;line-height:1.2;margin:5px 0 14px;letter-spacing:-.4px}
+.atool small{color:#307680;font-weight:650;letter-spacing:.5px}
+.atool p{font-size:12px;margin:9px 0;color:#4d6273}
+.atool fieldset{border:0;padding:0;margin:0;min-width:0}
+.atool label{display:block;margin-bottom:10px;color:#496275;font-size:12px;font-weight:550}
+.atool input,.atool select,.atool button{border:1px solid #cbdbe3;color:#193e58;background:white;font:inherit;border-radius:6px;padding:6px 9px;min-height:30px}
+.atool input,.atool select{width:100%;margin-top:4px;font-size:13px}
+.atool button{cursor:pointer}.atool button:hover{border-color:#14838a;color:#086469;background:#edfafa}
+.atool button:disabled{opacity:.55;cursor:default}.atool form button[type=submit]{background:#007575;color:white;border-color:#006c6c;min-width:84px;margin-right:6px;font-weight:600}
+.atool .astatus,.atool .abar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:0 0 12px}
+.atool .astatus{justify-content:space-between;border-bottom:1px solid #d6e4eb;padding-bottom:10px}
+.atool .asummary{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px;margin:0 0 14px}
+.atool .asummary div{border:1px solid #d4e3ea;border-radius:8px;padding:11px;background:white;overflow-wrap:anywhere}
+.atool dt{font-size:12px;color:#506c81}.atool dd{font-weight:600;font-size:15px;margin:4px 0 0}
+.atool .aplot{background:white;border:1px solid #d4e3ea;border-radius:9px;padding:10px;margin:10px 0}
+.atool svg{display:block;width:100%;max-height:285px;touch-action:none;cursor:crosshair}
+.atool .alist{display:grid;grid-template-columns:repeat(auto-fill,minmax(141px,1fr));gap:5px}
+.atool .alist button{display:flex;justify-content:space-between;font-size:12px;gap:6px}
+.atool [aria-pressed=true]{background:#fff1df;color:#913900;border-color:#e98b52}
+.atool [role=alert]{color:#963417;background:#fff4eb;padding:10px;border-radius:8px}
+.atool .akey{display:inline-block;height:10px;width:13px;margin:0 5px;background:var(--swatch)}
+`;
+function range(a) {
+  let min = Infinity,
+    max = -Infinity;
+  for (const v of a)
+    if (Number.isFinite(v)) {
+      min = Math.min(min, v);
+      max = Math.max(max, v);
+    }
+  return [min, max];
+}
+
+function Scatter({ coords, keys, selected, onSelect, axis, categories }) {
+  const [drag, setDrag] = useState(null);
+  const positions = useMemo(() => {
+    const [a, b] = range(coords.map((p) => p[0])),
+      [c, d] = range(coords.map((p) => p[1]));
+    return coords.map(([x, y]) => [
+      35 + ((x - a) / (b - a || 1)) * 430,
+      240 - ((y - c) / (d - c || 1)) * 215,
+    ]);
+  }, [coords]);
+  function point(e) {
+    const m = e.currentTarget.getScreenCTM().inverse();
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m);
+    return [p.x, p.y];
+  }
+  function finish(e) {
+    if (!drag) return;
+    const [x, y] = point(e),
+      [a, b] = drag;
+    const single = Math.hypot(x - a, y - b) < 4;
+    const slots = positions.flatMap(([u, v], i) =>
+      single
+        ? Math.hypot(x - u, y - v) < 5
+          ? [i]
+          : []
+        : u >= Math.min(a, x) && u <= Math.max(a, x) && v >= Math.min(b, y) && v <= Math.max(b, y)
+        ? [i]
+        : []
+    );
+    setDrag(null);
+    onSelect(slots, mode(e));
+  }
+  return (
+    <svg
+      data-scatter=""
+      viewBox="0 0 500 268"
+      aria-label={axis}
+      onPointerDown={(e) => {
+        if (e.button === 0) {
+          if (e.isTrusted) e.currentTarget.setPointerCapture(e.pointerId);
+          setDrag([...point(e), ...point(e)]);
+        }
+      }}
+      onPointerMove={(e) => {
+        if (drag) setDrag([...drag.slice(0, 2), ...point(e)]);
+      }}
+      onPointerUp={finish}
+      onPointerCancel={() => setDrag(null)}
+    >
+      <path d="M25 15V247H475" fill="none" stroke="#94aab8" />
+      <text x="250" y="264" fontSize="11" fill="#536c7a" textAnchor="middle">
+        {axis}
+      </text>
+      {positions.map(([x, y], i) => (
+        <circle
+          key={i}
+          data-slot={i}
+          cx={x}
+          cy={y}
+          r={selected.has(i) ? 5 : 3.2}
+          fill={
+            selected.has(i)
+              ? '#ff6313'
+              : categories
+              ? colors[(categories[i] || 0) % colors.length]
+              : '#217888'
+          }
+          opacity={selected.size && !selected.has(i) ? 0.4 : 0.94}
+        >
+          <title>
+            {keys[i]} · {coords[i].map(fmt).join(', ')}
+          </title>
+        </circle>
+      ))}
+      {drag && (
+        <rect
+          x={Math.min(drag[0], drag[2])}
+          y={Math.min(drag[1], drag[3])}
+          width={Math.abs(drag[0] - drag[2])}
+          height={Math.abs(drag[1] - drag[3])}
+          fill="#10888922"
+          stroke="#108889"
+        />
+      )}
+    </svg>
+  );
+}
+
+function RateMap({ data, result, fields, selected, onSelect }) {
+  const [step, move] = useState(2),
+    [playing, play] = useState(false);
+  const pair = result.periods;
+  useEffect(() => {
+    if (!playing) return;
+    const timer = setInterval(() => move((t) => 1 - t), 1100);
+    return () => clearInterval(timer);
+  }, [playing]);
+  const shapes = useMemo(() => {
+    const rings = data.geometry.map((g) => (g?.type === 'MultiPolygon' ? g.coordinates.flat() : []));
+    const points = rings.flat(2);
+    const [w, e] = range(points.map((p) => p[0])),
+      [s, n] = range(points.map((p) => p[1]));
+    const ratio = Math.cos(((n + s) * Math.PI) / 360);
+    const h = Math.max(1, (480 * (n - s)) / ((e - w) * ratio));
+    return {
+      h,
+      paths: rings.map((parts) =>
+        parts
+          .map(
+            (r) =>
+              'M' +
+              r
+                .map(
+                  ([x, y]) =>
+                    (((x - w) / (e - w)) * 480).toFixed(2) + ',' + (((n - y) / (n - s)) * h).toFixed(2)
+                )
+                .join('L') +
+              'Z'
+          )
+          .join('')
+      ),
+    };
+  }, [data.geometry]);
+  if (!shapes.paths.some(Boolean)) return null;
+  const values = pair && step < 2 ? pair[step] : result.values;
+  const [lo, hi] = range(pair && step < 2 ? pair.flat() : values);
+  const breaks =
+    result.metrics['断点'] || (step === 2 ? [0] : [1, 2, 3].map((i) => lo + (i * (hi - lo)) / 4));
+  const fill = (v) =>
+    v == null
+      ? '#e6e9ec'
+      : pair && step === 2
+      ? v === 0
+        ? '#ddd'
+        : v < 0
+        ? '#3c739c'
+        : '#a34870'
+      : colors[breaks.filter((b) => v > b).length];
+  return (
+    <div className="aplot">
+      {pair && (
+        <div className="abar">
+          {[fields[0], fields[2], 'Change'].map((x, i) => (
+            <button
+              key={i}
+              data-period={i}
+              aria-pressed={step === i}
+              onClick={() => {
+                move(i);
+                play(false);
+              }}
+            >
+              {x}
+            </button>
+          ))}
+          <button
+            onClick={() => {
+              if (step === 2) move(0);
+              play(!playing);
+            }}
+          >
+            {playing ? 'Pause' : 'Play'}
+          </button>
+        </div>
+      )}
+      <svg data-rate-map="" viewBox={`-5 -5 490 ${shapes.h + 10}`}>
+        {shapes.paths.map(
+          (d, i) =>
+            d && (
+              <path
+                key={i}
+                d={d}
+                fillRule="evenodd"
+                data-slot={i}
+                stroke="#fff"
+                strokeWidth=".65"
+                fill={selected.has(i) ? '#ff6313' : fill(values[i])}
+                onClick={(e) => onSelect([i], mode(e))}
+              >
+                <title>
+                  {data.keys[i]} · {fmt(values[i])}
+                </title>
+              </path>
+            )
+        )}
+      </svg>
+      <p>
+        {pair && step === 2
+          ? ['Decrease', 'Unchanged', 'Increase'].map((x, i) => (
+              <span key={x}>
+                <i className="akey" style={{ '--swatch': fill(i - 1) }} />
+                {x}
+              </span>
+            ))
+          : [...breaks, hi].map((b, i) => (
+              <span key={i}>
+                <i className="akey" style={{ '--swatch': colors[i] }} />≤ {+b.toFixed(4)}{' '}
+              </span>
+            ))}
+      </p>
+    </div>
+  );
+}
+
+export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClose }) {
+  const config = tools[kind],
+    columns = Object.keys(data.columns);
+  const init = () => config.x.map((x, i) => (columns.includes(x) ? x : columns[i % columns.length]));
+  const defaults = () =>
+    Object.fromEntries(
+      Object.entries(config.options).map(([k, v]) => [
+        k,
+        k === 'keys' && !v.split(', ').every((s) => data.keys.includes(s))
+          ? data.keys.slice(0, v.split(', ').length).join(', ')
+          : v,
+      ])
+    );
+  const [fields, setFields] = useState(init),
+    [params, setParams] = useState(defaults);
+  const [result, show] = useState(null),
+    [busy, wait] = useState(false),
+    [error, fail] = useState('');
+  const [page, go] = useState(0);
+  const active = new Set(selected);
+  const clear = () => {
+    show(null);
+    go(0);
+    fail('');
+  };
+  async function compute(e) {
+    e.preventDefault();
+    if (busy) return;
+    clear();
+    wait(true);
+    const options = Object.fromEntries(
+      Object.entries(params).map(([k, v]) => [
+        k,
+        k === 'keys' ? v.split(',').map((s) => s.trim()) : Number(v),
+      ])
+    );
+    try {
+      const answer = await run({
+        model: config.id.startsWith('1.') ? 'spatial_tool' : 'cluster_tool',
+        method: kind,
+        x: fields,
+        options,
+      });
+      if (answer.values && answer.values.length !== data.keys.length) throw Error('Row count changed');
+      show(answer);
+    } catch (e) {
+      fail(e.message);
+    } finally {
+      wait(false);
+    }
+  }
+  const labels = names[kind] || (fields.length === 1 ? ['Variable'] : ['X', 'Y']);
+  const coords =
+    result?.coordinates ||
+    (result && kind === 'dbscan' ? data.keys.map((_, i) => fields.map((f) => data.columns[f][i])) : null);
+  return (
+    <div className="atool" data-chapter={config.id}>
+      <style>{style}</style>
+      <form onSubmit={compute}>
+        <small>
+          {config.menu.toUpperCase()}　/　{config.id}
+        </small>
+        <h2>{title}</h2>
+        <fieldset disabled={busy}>
+          {fields.map((field, i) => (
+            <label key={i}>
+              {labels[i]}
+              <select
+                data-variable={i}
+                value={field}
+                onChange={(e) => {
+                  clear();
+                  setFields(fields.map((v, j) => (j === i ? e.target.value : v)));
+                }}
+              >
+                {columns.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </select>
+            </label>
+          ))}
+          {Object.entries(params).map(([k, v]) => (
+            <label key={k}>
+              {k === 'k' && kind === 'knn' ? 'Neighbors' : settings[k]}
+              <input
+                required
+                data-setting={k}
+                value={v}
+                type={k === 'keys' ? 'text' : 'number'}
+                step="any"
+                onChange={(e) => {
+                  clear();
+                  setParams({ ...params, [k]: e.target.value });
+                }}
+              />
+            </label>
+          ))}
+          <button type="submit">{busy ? 'Running…' : 'Run'}</button>
+          <button
+            type="button"
+            onClick={() => {
+              clear();
+              setFields(init());
+              setParams(defaults());
+            }}
+          >
+            Reset
+          </button>
+        </fieldset>
+        <p>{config.note}</p>
+      </form>
+      <article>
+        <div className="astatus">
+          <strong>
+            {data.name} · {data.keys.length.toLocaleString()} rows
+          </strong>
+          <span>{active.size} selected</span>
+          <button data-close="" onClick={onClose}>
+            Close
+          </button>
+        </div>
+        {error && <p role="alert">{error}</p>}
+        {!result && !error && (
+          <p>
+            {busy
+              ? 'Computing…'
+              : 'Choose variables and run the analysis. Select a group or a row to highlight it in all open views.'}
+          </p>
+        )}
+        {result && (
+          <>
+            <dl className="asummary">
+              {Object.entries(result.metrics).map(([key, value]) => (
+                <div key={key}>
+                  <dt>{metrics[key] || key}</dt>
+                  <dd data-metric={key}>
+                    {(Array.isArray(value) ? value : [value]).map((v, i) => (
+                      <React.Fragment key={i}>
+                        {i ? ', ' : ''}
+                        <span>{fmt(v)}</span>
+                      </React.Fragment>
+                    ))}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            {result.groups.length > 0 && (
+              <div className="abar">
+                {result.groups.map(({ label, slots }, i) => (
+                  <button
+                    data-group={i}
+                    key={i}
+                    disabled={!slots.length}
+                    aria-pressed={
+                      !!slots.length && slots.length === active.size && slots.every((s) => active.has(s))
+                    }
+                    onClick={(e) => onSelect(slots, mode(e))}
+                  >
+                    {label} · {slots.length}
+                  </button>
+                ))}
+              </div>
+            )}
+            {(kind === 'rate' || kind === 'change') && (
+              <RateMap {...{ result, fields, data, onSelect }} selected={active} />
+            )}
+            {coords && coords.length <= 5000 && (
+              <div className="aplot">
+                <Scatter
+                  coords={coords}
+                  keys={data.keys}
+                  categories={kind === 'dbscan' ? result.values : null}
+                  axis={
+                    kind === 'pca' ? 'PC1 × PC2' : kind === 'mds' ? 'Dimension 1 × 2' : fields.join(' × ')
+                  }
+                  selected={active}
+                  onSelect={onSelect}
+                />
+              </div>
+            )}
+            {kind === 'correlogram' && (
+              <div className="aplot">
+                <svg viewBox="0 0 440 150">
+                  <path d="M10 70H430" stroke="#98aab6" />
+                  {result.metrics['相关'].map(
+                    (v, i) =>
+                      v != null && (
+                        <g key={i} onClick={(e) => onSelect(result.groups[i].slots, mode(e))}>
+                          <rect
+                            x={35 + i * 140}
+                            y={70 - Math.max(0, v) * 55}
+                            width="90"
+                            height={Math.abs(v) * 55}
+                            fill={v < 0 ? '#935670' : '#217888'}
+                          />
+                          <text x={80 + i * 140} y="145" fontSize="11" textAnchor="middle">
+                            {i === 2
+                              ? '≥ ' + 2 * params.interval
+                              : i * params.interval + '–' + (i + 1) * params.interval}{' '}
+                            km
+                          </text>
+                        </g>
+                      )
+                  )}
+                </svg>
+              </div>
+            )}
+            <div className="astatus">
+              <strong>{config.value || 'Observation keys'}</strong>
+              <span>
+                <button disabled={!page} onClick={() => go(page - 1)}>
+                  Previous
+                </button>{' '}
+                {page + 1} / {Math.ceil(data.keys.length / 60)}{' '}
+                <button disabled={(page + 1) * 60 >= data.keys.length} onClick={() => go(page + 1)}>
+                  Next
+                </button>
+              </span>
+            </div>
+            <div className="alist">
+              {data.keys.slice(page * 60, page * 60 + 60).map((key, j) => {
+                const i = page * 60 + j;
+                return (
+                  <button
+                    key={key}
+                    data-record={key}
+                    aria-pressed={active.has(i)}
+                    onClick={(e) => onSelect([i], mode(e))}
+                  >
+                    <strong>{key}</strong> {result.values && fmt(result.values[i])}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </article>
+    </div>
+  );
+}

@@ -1,0 +1,270 @@
+{
+  "rate": {
+    "id": "1.06",
+    "menu": "Rates",
+    "x": [
+      "sid74",
+      "bir74"
+    ],
+    "options": {
+      "scale": 1000,
+      "classes": 4
+    },
+    "value": "Raw rate",
+    "note": "Event count divided by population at risk. Quantile breaks, no smoothing."
+  },
+  "change": {
+    "id": "1.09",
+    "menu": "Rates",
+    "x": [
+      "sid74",
+      "bir74",
+      "sid79",
+      "bir79"
+    ],
+    "options": {
+      "scale": 1000
+    },
+    "value": "Rate change",
+    "note": "Two periods on the same rows. Compare rates on one scale or display their difference."
+  },
+  "knn": {
+    "id": "1.11",
+    "menu": "Space",
+    "x": [],
+    "options": {
+      "k": 4,
+      "keys": "01, 02"
+    },
+    "value": "",
+    "note": "Great-circle distance between bounding-box centers. Directed neighbors."
+  },
+  "lagmean": {
+    "id": "1.12",
+    "menu": "Space",
+    "x": [
+      "Litercy"
+    ],
+    "options": {
+      "keys": "01, 02, 75"
+    },
+    "value": "Spatial lag",
+    "note": "Row-standardized Queen weights. Each lag is a neighbor mean."
+  },
+  "bivariate": {
+    "id": "1.14",
+    "menu": "Space",
+    "x": [
+      "Litercy",
+      "Crm_prs"
+    ],
+    "options": {},
+    "value": "Local product",
+    "note": "Queen weights. Compare both slopes. Descriptive statistics only."
+  },
+  "correlogram": {
+    "id": "1.15",
+    "menu": "Space",
+    "x": [
+      "Litercy"
+    ],
+    "options": {
+      "interval": 200
+    },
+    "value": "",
+    "note": "Three distance bands with an open upper band. No smoothing."
+  },
+  "geary": {
+    "id": "1.17",
+    "menu": "Space",
+    "x": [
+      "Litercy"
+    ],
+    "options": {
+      "keys": "01, 02, 75"
+    },
+    "value": "Local Geary",
+    "note": "Queen mean squared difference in sample z-scores. No permutation inference."
+  },
+  "localproduct": {
+    "id": "1.18",
+    "menu": "Space",
+    "x": [
+      "Litercy",
+      "Crm_prs"
+    ],
+    "options": {
+      "keys": "01, 02, 75"
+    },
+    "value": "Local product",
+    "note": "Standardized X times the Queen lag of standardized Y. Descriptive values only."
+  },
+  "joins": {
+    "id": "1.19",
+    "menu": "Space",
+    "x": [
+      "Litercy"
+    ],
+    "options": {
+      "threshold": 54
+    },
+    "value": "Local join count",
+    "note": "Count adjacent pairs at or above the threshold. Queen weights, no permutation inference."
+  },
+  "dbscan": {
+    "id": "1.20",
+    "menu": "Clusters",
+    "x": [
+      "x",
+      "y"
+    ],
+    "options": {
+      "radius": 0.16,
+      "minPts": 4
+    },
+    "value": "Cluster ID",
+    "note": "Euclidean distances in input units. Minimum includes self. Only core points form groups."
+  },
+  "correction": {
+    "id": "1.21",
+    "menu": "Space",
+    "x": [
+      "Litercy"
+    ],
+    "options": {
+      "alpha": 0.05,
+      "permutations": 999,
+      "seed": 12345
+    },
+    "value": "Local pseudo-p",
+    "note": "Queen local Moran tests. A cutoff below permutation resolution cannot detect significant rows."
+  },
+  "scale": {
+    "id": "2.01",
+    "menu": "Explore",
+    "x": [
+      "unemprt",
+      "lt_high"
+    ],
+    "options": {},
+    "value": "Z score of X",
+    "note": "Center each variable and divide by its sample standard deviation."
+  },
+  "pca": {
+    "id": "2.02",
+    "menu": "Clusters",
+    "x": [
+      "unemprt",
+      "lt_high"
+    ],
+    "options": {},
+    "value": "PC1 score",
+    "note": "Two-variable principal components using the correlation matrix."
+  },
+  "mds": {
+    "id": "2.03",
+    "menu": "Clusters",
+    "x": [
+      "unemprt",
+      "lt_high"
+    ],
+    "options": {},
+    "value": "Coordinate 1",
+    "note": "Classical MDS on standardized Euclidean distances, two dimensions."
+  },
+  "sne": {
+    "id": "2.04",
+    "menu": "Clusters",
+    "x": [
+      "unemprt",
+      "lt_high"
+    ],
+    "options": {
+      "sigma": 0.5
+    },
+    "value": "Probability",
+    "note": "First record as anchor. Compare perplexity at the specified bandwidth and twice its value. No embedding."
+  },
+  "medoids": {
+    "id": "2.07",
+    "menu": "Clusters",
+    "x": [
+      "unemprt",
+      "lt_high"
+    ],
+    "options": {
+      "k": 3,
+      "seed": 12345
+    },
+    "value": "Distance to medoid",
+    "note": "Representatives of a fixed K Means partition. No iterative reassignment."
+  },
+  "ncut": {
+    "id": "2.08",
+    "menu": "Clusters",
+    "x": [
+      "unemprt",
+      "lt_high"
+    ],
+    "options": {
+      "k": 3,
+      "seed": 12345
+    },
+    "value": "Cross-group neighbors",
+    "note": "Queen edge cuts for a K Means partition. No spectral optimization."
+  },
+  "connected": {
+    "id": "2.09",
+    "menu": "Clusters",
+    "x": [
+      "unemprt",
+      "lt_high"
+    ],
+    "options": {
+      "k": 3,
+      "seed": 12345
+    },
+    "value": "Component size",
+    "note": "Check connected components of K Means groups using Queen neighbors."
+  },
+  "constrained": {
+    "id": "2.10",
+    "menu": "Clusters",
+    "x": [
+      "medinc"
+    ],
+    "options": {
+      "k": 3
+    },
+    "value": "Region ID",
+    "note": "Queen-constrained single linkage. Edge cost is the absolute difference in the selected field."
+  },
+  "relocate": {
+    "id": "2.11",
+    "menu": "Clusters",
+    "x": [
+      "unemprt",
+      "lt_high",
+      "medinc"
+    ],
+    "options": {
+      "k": 3
+    },
+    "value": "Best feasible gain",
+    "note": "Evaluate one connected boundary move from the single-linkage partition. Standardize X and Y."
+  },
+  "agreement": {
+    "id": "2.12",
+    "menu": "Clusters",
+    "x": [
+      "unemprt",
+      "lt_high"
+    ],
+    "options": {
+      "k": 3,
+      "seed": 12345
+    },
+    "value": "Disagreeing pairs",
+    "note": "Compare Ward and K Means partitions without matching numeric labels."
+  }
+}

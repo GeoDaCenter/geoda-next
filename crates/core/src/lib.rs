@@ -4,6 +4,8 @@ pub mod cluster;
 pub mod csv;
 pub mod dataset;
 pub mod gal;
+mod lesson_cluster;
+mod lesson_spatial;
 pub mod lisa;
 pub mod lowess;
 pub mod model;

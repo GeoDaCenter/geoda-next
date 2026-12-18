@@ -1,0 +1,17 @@
+{
+  "stage": "M6",
+  "scope": "Project safety entry",
+  "passed": true,
+  "m5SHA256": "57fa0573a7de045e0570e6a4cce59157a19851083b29a94d18c882e528d17448",
+  "fixture": "Guerry-LISA.gdan",
+  "fixtureSHA256": "e6cc2f0033bddf5f772076d11cc0cc900d03a4e140624c6180d0944d077ecd7c",
+  "tests": [
+    "project::tests::invalid_project_never_partially_loads",
+    "project::tests::overlapping_keys_are_local_to_the_layer",
+    "safety_failed_edits_keep_selection_and_lisa",
+    "safety_malformed_guerry_projects",
+    "safety_project_size_cap",
+    "model::tests::atomic_project_save_preserves_existing_data_on_failures",
+    "session::sorted_page_keys_and_atomic_failures"
+  ]
+}

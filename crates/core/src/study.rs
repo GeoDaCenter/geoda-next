@@ -13,6 +13,9 @@ pub struct Spec {
     pub model: String,
     #[serde(default)]
     x: Vec<String>,
+    method: Option<String>,
+    #[serde(default)]
+    options: Value,
     y: Option<String>,
     weights: Option<String>,
     span: Option<f64>,
@@ -31,6 +34,19 @@ impl Spec {
     pub fn run(&self, ds: &Dataset, active: Option<&Weights>) -> Result<Value, String> {
         let model = self.model.as_str();
         match model {
+            "spatial_tool" | "cluster_tool" => {
+                let method = self.method.as_deref().ok_or("Select an analysis")?;
+                if !self.options.is_object()
+                    || self.x.iter().any(|name| !ds.numeric_names().contains(name))
+                {
+                    return Err("Invalid settings or unknown numeric field".into());
+                }
+                if model == "spatial_tool" {
+                    crate::lesson_spatial::run(ds, method, &self.x, &self.options)
+                } else {
+                    crate::lesson_cluster::run(ds, method, &self.x, &self.options)
+                }
+            }
             "data" => {
                 let columns = ds
                     .numeric_names()

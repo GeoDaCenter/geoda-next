@@ -1,0 +1,16 @@
+{
+  "stage": "Internal classroom rehearsal",
+  "passed": true,
+  "m6SHA256": "070fde2c45d21351a8a16f83851e3fde2ad6a38b93a079801c949e509b10d306",
+  "models": [
+    "error",
+    "kmeans",
+    "lag",
+    "lowess",
+    "ols",
+    "ward"
+  ],
+  "packagedChicagoSHA256": "052343582986a1ba9997dcde7cbcbd691f3859d8a2d2c5b933025a535904decd",
+  "usersEnrolled": 0,
+  "distributed": false
+}

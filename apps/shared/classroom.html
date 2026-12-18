@@ -69,6 +69,8 @@ const q=s=>document.querySelector(s);
 const labels={ui:'桌面与 Web 界面',core:'计算内核',lab:'课堂扩展实验'};
 const text=(sel,value)=>q(sel).textContent=value;
 const item=(tag,value)=>{const el=document.createElement(tag);el.textContent=value;return el};
+// The current guide uses only UI exercises. Keep scope filtering for older reports.
+q('#filter').hidden = new Set(cases.map(c=>c.scope)).size === 1;
 let current;
 function list(){
   const query=q('#search').value.trim().toLowerCase();
@@ -105,7 +107,7 @@ function show(){
     if(c.observed) r.append(item('td',values(c.observed[key])));
     return r;
   }));
-  text('#note',c.observed?'记录来自本地自动验收。数值按各练习的误差范围核对。':'预期值用于课堂核对。运行 npm run test:m7 可生成带实测值的练习册。');
+  text('#note',c.observed?'记录来自本地自动验收。数值按各练习的误差范围核对。':'预期值用于课堂核对。运行 npm run test:m9 可生成带实测值的练习册。');
   q('#prev').disabled=c===cases[0];q('#next').disabled=c===cases.at(-1);
   q('#list [aria-current]')?.scrollIntoView({block:'nearest'});
 }

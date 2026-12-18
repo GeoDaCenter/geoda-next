@@ -145,7 +145,8 @@ function Toolbar() {
             />
           )}
           <ThemeControls theme={s.theme} onChange={(settings) => window.geo.theme(s.epoch, settings)} />
-          <Legend theme={s.theme} />
+          <Legend theme={s.theme} selected={s.legendCounts}
+            onSelect={legend => window.geo.theme(s.epoch, {...s.theme, legend, base: s.selectionRev})} />
         </footer>
       )}
     </>

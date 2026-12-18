@@ -1,5 +1,5 @@
 //! Thematic color and legend are computed from the full dataset, independently
-//! of selection. Each break is inclusive on the left-hand class.
+//! of selection. Box Maps have their own asymmetric tie rules.
 use crate::dataset::Dataset;
 use serde_json::{json, Value};
 
@@ -14,6 +14,16 @@ const RAMP: [[u8; 3]; 9] = [
     [25, 73, 121],
     [24, 46, 87],
 ];
+// GeoDa Explore/CatClassification.cpp, six-class diverging Color2 ramp.
+const BOX_PALETTE: [[u8; 3]; 6] = [
+    [33, 102, 172],
+    [103, 169, 207],
+    [209, 229, 240],
+    [253, 219, 199],
+    [239, 138, 98],
+    [178, 24, 43],
+];
+
 const MISSING: [u8; 3] = [171, 176, 187];
 
 pub struct Theme {
@@ -24,6 +34,7 @@ pub struct Theme {
     pub k: usize,
     pub colors: Vec<[u8; 3]>,
     pub breaks: Vec<f64>,
+    classes: Vec<u8>,
     columns: Vec<String>,
     legend: Vec<Value>,
 }
@@ -32,7 +43,69 @@ fn hex([r, g, b]: [u8; 3]) -> String {
     format!("#{r:02x}{g:02x}{b:02x}")
 }
 
+// HingeStats in GenUtils.cpp includes the middle observation in both halves.
+fn box_breaks(sorted: &[f64], hinge: f64) -> Result<Vec<f64>, String> {
+    let median = |s: &[f64]| s[(s.len() - 1) / 2].midpoint(s[s.len() / 2]);
+    let q1 = median(&sorted[..sorted.len().div_ceil(2)]);
+    let q3 = median(&sorted[sorted.len() / 2..]);
+    let spread = hinge * (q3 - q1);
+    let fences = vec![q1 - spread, q1, median(sorted), q3, q3 + spread];
+    if !fences.iter().all(|v| v.is_finite()) {
+        return Err("Box Map fence outside supported numeric range".into());
+    }
+    Ok(fences)
+}
+
+// Exact boundaries in GeoDa's CatClassification::PopulateCatClassifData.
+// Values on the two fences belong to the adjacent, non-outlier classes.
+fn box_index(cuts: &[f64], value: f64) -> usize {
+    cuts[..3].partition_point(|&x| x <= value) + cuts[3..].partition_point(|&x| x < value)
+}
+
+impl crate::model::Data {
+    pub fn select_legend(
+        &mut self,
+        base: &str,
+        field: &str,
+        method: &str,
+        k: usize,
+        index: usize,
+    ) -> Result<(), String> {
+        let theme = &self.theme;
+        if field != theme.field
+            || method != theme.method
+            || k != theme.k
+            || index >= theme.legend.len()
+        {
+            return Err("Stale or invalid map class".into());
+        }
+        let rev = base.parse().map_err(|_| "Invalid revision")?;
+        let slots: Vec<_> = theme
+            .classes
+            .iter()
+            .enumerate()
+            .filter_map(|(slot, &class)| (class as usize == index).then_some(slot))
+            .collect();
+        self.table
+            .store
+            .apply(rev, crate::selection::Mode::Replace, &slots)
+            .map_err(|e| e.to_string())
+    }
+}
+
 impl Theme {
+    pub fn box_counts(&self, mask: &[u8]) -> Option<Vec<usize>> {
+        if !matches!(self.method.as_str(), "box15" | "box30") {
+            return None;
+        }
+        assert_eq!(mask.len(), self.classes.len());
+        let mut counts = vec![0usize; self.legend.len()];
+        for (&class, &bit) in self.classes.iter().zip(mask) {
+            counts[class as usize] += bit as usize;
+        }
+        Some(counts)
+    }
+
     pub fn new(
         ds: &Dataset,
         x: &str,
@@ -51,7 +124,15 @@ impl Theme {
         if !(2..=9).contains(&k) {
             return Err("Choose 2 to 9 classes".into());
         }
-        if !matches!(method, "quantile" | "equal" | "jenks") {
+        let hinge = match method {
+            "box15" => Some(1.5),
+            "box30" => Some(3.),
+            _ => None,
+        };
+        if hinge.is_some() && k != 6 {
+            return Err("Box Maps require six classes".into());
+        }
+        if hinge.is_none() && !matches!(method, "quantile" | "equal" | "jenks") {
             return Err("Unknown classification method".into());
         }
         let values = ds.numeric(field);
@@ -77,14 +158,19 @@ impl Theme {
             "quantile" => (1..k)
                 .map(|i| sorted[(i * sorted.len()).div_ceil(k) - 1])
                 .collect(),
-            _ => jenks(&sorted, k),
+            "jenks" => jenks(&sorted, k),
+            _ => box_breaks(&sorted, hinge.unwrap())?,
         };
-        breaks.retain(|&v| v < max);
-        breaks.dedup();
+        if hinge.is_none() {
+            breaks.retain(|&v| v < max);
+            breaks.dedup();
+        }
         let classes = breaks.len() + 1;
         let palette: Vec<_> = (0..classes)
             .map(|i| {
-                if classes == 1 {
+                if hinge.is_some() {
+                    BOX_PALETTE[i]
+                } else if classes == 1 {
                     RAMP[4]
                 } else {
                     RAMP[(8 * i + breaks.len() / 2) / breaks.len()]
@@ -92,20 +178,36 @@ impl Theme {
             })
             .collect();
         let mut counts = vec![0usize; classes];
+        let mut assignments = Vec::with_capacity(values.len());
         let colors = values
             .iter()
             .map(|v| {
                 if !v.is_finite() {
+                    assignments.push(classes as u8);
                     return MISSING;
                 }
-                let i = breaks.partition_point(|cut| cut < v);
+                let i = if hinge.is_some() {
+                    box_index(&breaks, *v)
+                } else {
+                    breaks.partition_point(|cut| cut < v)
+                };
+                assignments.push(i as u8);
                 counts[i] += 1;
                 palette[i]
             })
             .collect();
         let mut legend = Vec::new();
         for (i, &color) in palette.iter().enumerate() {
-            let label = if classes == 1 && min != max {
+            let label = if hinge.is_some() {
+                match i {
+                    0 => format!("Lower outlier < {}", breaks[0]),
+                    1 => format!("[{}, {})", breaks[0], breaks[1]),
+                    2 => format!("[{}, {})", breaks[1], breaks[2]),
+                    3 => format!("[{}, {}]", breaks[2], breaks[3]),
+                    4 => format!("({}, {}]", breaks[3], breaks[4]),
+                    _ => format!("Upper outlier > {}", breaks[4]),
+                }
+            } else if classes == 1 && min != max {
                 format!("[{min}, {max}]")
             } else if classes == 1 {
                 min.to_string()
@@ -130,6 +232,7 @@ impl Theme {
             method: method.into(),
             k,
             colors,
+            classes: assignments,
             breaks,
             columns,
             legend,
@@ -261,6 +364,81 @@ mod tests {
         let doc = json!({"type":"FeatureCollection","features":features});
         Dataset::from_geojson(&serde_json::to_vec(&doc).unwrap()).unwrap()
     }
+    #[test]
+    fn hinge_and_fence_ties_match_geoda() {
+        // GenUtils.cpp HingeStats, for N = 4, 5, 6 and 7.
+        for (n, q) in [
+            (4, [1.5, 2.5, 3.5]),
+            (5, [2., 3., 4.]),
+            (6, [2., 3.5, 5.]),
+            (7, [2.5, 4., 5.5]),
+        ] {
+            let xs = (1..=n).map(|i| i as f64).collect::<Vec<_>>();
+            assert_eq!(&box_breaks(&xs, 1.5).unwrap()[1..4], &q);
+        }
+        let cuts = [-10., 2., 6., 10., 22.];
+        let values = [-11., -10., 2., 6., 10., 11., 22., 23.];
+        assert_eq!(
+            values.map(|x| box_index(&cuts, x)),
+            [0, 1, 2, 3, 3, 4, 4, 5]
+        );
+        let ds = data(vec![json!(7), json!(7), Value::Null]);
+        let t = Theme::new(&ds, "x", "y", "x", "box15", 6).unwrap();
+        assert_eq!(t.classes, [3, 3, 6]);
+        assert_eq!(t.legend.len(), 7);
+        assert_eq!(t.legend[6]["label"], "No data");
+        assert_eq!(t.box_counts(&[0, 1, 1]).unwrap(), [0, 0, 0, 1, 0, 0, 1]);
+        assert!(Theme::new(&ds, "x", "y", "x", "box15", 5).is_err());
+        assert!(box_breaks(&[-f64::MAX, f64::MAX], 1.5).is_err());
+    }
+
+    #[test]
+    fn guerry_box_map_selection_and_project() {
+        use crate::model::Data;
+        for (method, lower, upper, keys) in [
+            ("box15", -5248., 17936., vec!["14", "29"]),
+            ("box30", -13942., 26630., vec!["14"]),
+        ] {
+            let ds = Dataset::from_geojson(include_bytes!("../../../assets/demo/Guerry.geojson"))
+                .unwrap();
+            let mut data = Data::new("Guerry".into(), ds).unwrap();
+            data.set_theme("Litercy", "Crm_prs", "Donatns", method, 6)
+                .unwrap();
+            assert_eq!(data.theme.breaks, [lower, 3446., 4964., 9242., upper]);
+            let pick = |d: &mut Data, base: &str, field: &str, class| {
+                d.select_legend(base, field, method, 6, class)
+            };
+            pick(&mut data, "0", "Donatns", 5).unwrap();
+            assert!(pick(&mut data, "0", "Donatns", 3).is_err());
+            assert!(pick(&mut data, "1", "Litercy", 3).is_err());
+            assert!(pick(&mut data, "1", "Donatns", 6).is_err());
+            let bytes = data.save().unwrap();
+            let restored = Data::from_project(&bytes).unwrap();
+            assert_eq!(data.theme.metadata(), restored.theme.metadata());
+            assert_eq!(data.theme.colors, restored.theme.colors);
+            for d in [&data, &restored] {
+                let selected = d
+                    .table
+                    .dataset()
+                    .keys
+                    .iter()
+                    .zip(d.table.store.bits())
+                    .filter_map(|(key, &b)| (b != 0).then_some(key.as_str()))
+                    .collect::<Vec<_>>();
+                assert_eq!(selected, keys);
+                assert_eq!(
+                    d.theme.box_counts(d.table.store.bits()).unwrap()[5],
+                    keys.len()
+                );
+            }
+            data.table.store.undo(1).unwrap();
+            assert_eq!(data.table.store.count(), 0);
+            let mut corrupt: Value = serde_json::from_slice(&bytes).unwrap();
+            corrupt["layers"][0]["breaks"][4] = json!(upper + 1.);
+            assert!(Data::from_project(&serde_json::to_vec(&corrupt).unwrap()).is_err());
+        }
+    }
+
     #[test]
     fn guerry_quantiles_and_palette() {
         let ds =

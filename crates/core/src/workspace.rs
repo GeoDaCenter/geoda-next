@@ -47,6 +47,13 @@ enum Request {
     Recover {
         slots: Vec<usize>,
     },
+    Legend {
+        base: String,
+        field: String,
+        method: String,
+        k: usize,
+        index: usize,
+    },
     Theme {
         x: String,
         y: String,
@@ -219,6 +226,13 @@ impl Workspace {
                     store.restore(&slots).map_err(|e| e.to_string())?;
                     d.table.store = store;
                 }
+                Request::Legend {
+                    base,
+                    field,
+                    method,
+                    k,
+                    index,
+                } => d.select_legend(&base, &field, &method, k, index)?,
                 Request::Theme {
                     x,
                     y,
@@ -338,6 +352,9 @@ impl Workspace {
         self.selected.truncate(used);
         let mut reply = json!({"epoch":self.epoch.to_string(),"rev":store.revision().to_string(),
             "selectedCount":self.selected.len(),"undo":store.can_undo(),"statistics":d.plot.statistics(),"bins":d.plot.counts().1});
+        if let Some(counts) = d.theme.box_counts(store.bits()) {
+            reply["legendCounts"] = json!(counts);
+        }
         if settings {
             reply["project"] = d.metadata();
         }

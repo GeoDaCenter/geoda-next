@@ -5,7 +5,7 @@ mkdir -p runs
 export GEODA_RESULTS=$(mktemp -d "$PWD/runs/parity-XXXXXXXX")
 echo "Results in $GEODA_RESULTS"
 stage="${1:-}"
-if [[ "$stage" == --m6 || "$stage" == --m7 || "$stage" == --m8 ]]; then
+if [[ "$stage" == --m6 || "$stage" == --m7 || "$stage" == --m8 || "$stage" == --m9 ]]; then
     set -- --m5
 fi
 npm test
@@ -47,4 +47,8 @@ if [[ "$stage" == --m7 ]]; then
 fi
 if [[ "$stage" == --m8 ]]; then
     bash tests/integration/m8.sh "$GEODA_RESULTS"
+fi
+if [[ "$stage" == --m9 ]]; then
+    bash tests/integration/m8.sh "$GEODA_RESULTS"
+    bash tests/integration/m9.sh "$GEODA_RESULTS"
 fi

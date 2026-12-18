@@ -1,3 +1,4 @@
+import {boxMapAction, exerciseMap} from './box-map.cjs';
 import { boxAction, exercise } from './box-lesson.cjs';
 import { roundtrip } from './roundtrip.js';
 // Test-only entry point. Never bundled into dist/web.
@@ -134,18 +135,20 @@ async function run(ctx) {
   if (GEODA_M3) return roundtrip(ctx,{check,until,q,frame,test,brush,records,report});
   await test('initial');
   if (GEODA_M9) {
-    q('[data-menu=Explore]').click();
-    await until(() => q('[data-command=box]'));
-    q('[data-command=box]').click();
     const verify = async (name, keys, action) => {
       await action();
       await until(() => Array.from(state().selected, i => state().scene.keys[i]).sort().join() === keys.join());
       await settled();
       await test(name);
     };
+    const map = await exerciseMap(boxMapAction, verify,
+      () => q('.table-host tbody tr[data-key="79"]').click());
+    q('[data-menu=Explore]').click();
+    await until(() => q('[data-command=box]'));
+    q('[data-command=box]').click();
     const result = await exercise(boxAction, verify,
       () => q('.table-host tbody tr[data-key="79"]').click());
-    return report({...result, records, worker:workerInfo()});
+    return report({...result, map, records, worker:workerInfo()});
   }
   await test('map Paris', () => brush(0));
   await test('scatter', () => brush(1));

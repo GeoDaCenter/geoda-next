@@ -1,0 +1,23 @@
+{
+  "stage": "M9",
+  "passed": true,
+  "chapters": 33,
+  "previousUI": 11,
+  "additionalUI": 22,
+  "scope": "One linked classroom exercise per numbered chapter, not exhaustive feature coverage.",
+  "referenceSHA256": "50870e2414071e89cc222498aa85d2997497e8ba07903e85b8c129f93641ca4c",
+  "workbookSHA256": "ecf66adfb40a309adf679098a594664ebf095a84ec7217eecca921acfa193f89",
+  "evidence": {
+    "m8": "28187e7a07903461512df9ef723c26936a565a5bca3d53da1a61a9cf3220c0eb",
+    "m9-start": "394a4d4ebfac8976da9e23325e710f91b97cf9ceb437b2bc8129a20c427fccea",
+    "performance": "976a5865fa12dc1274a9b3e151c36657eca8f5aec2687f2a29663f0684e7d066",
+    "lessons": "e22edc219a3cc9d1076c039b15df8e7cd2dcd95e938a2abd322d67e879d22a57",
+    "teaching": "c3b2660015e6653abd71233ea083db54a11d883c6741060c671f83a1570f6967",
+    "native-box": "8c293563be93b56c5b725a24192d3fe0c5aad728a902d9582f9c8a773dcfa665",
+    "web-box": "3d7bd4ad44748685acc92e5043b6fa59efb35076d391dd4a0c28687ef88d8873",
+    "native-chapters": "fad829887447cf9788ee973150fa7fd69d8cacac647bfee46ad01f467add6501",
+    "web-chapters": "0ba05a3c070cc94d48f526b5ea2bdab880c6c44165568411f6fe4e86cc7a0ec9",
+    "ui-lessons": "6c15abcd2e63c64b8aa9ed7e8c62555de8e4a58eceb857e6935a8b7fbe09c844",
+    "ui-guide": "863a5354f879342d42a5461e4817b55d7211bf2d3edd25e66f6d2be4267a6cc1"
+  }
+}
