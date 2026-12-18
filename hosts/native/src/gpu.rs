@@ -39,6 +39,9 @@ pub struct View {
 }
 impl View {
     pub fn native_id(&self) -> isize {
+        self.window_number(true)
+    }
+    pub fn window_number(&self, require_unoccluded: bool) -> isize {
         let RawWindowHandle::AppKit(h) = self.window.window_handle().unwrap().as_raw() else {
             unreachable!()
         };
@@ -46,17 +49,21 @@ impl View {
         let w = unsafe { h.ns_view.cast::<NSView>().as_ref() }
             .window()
             .unwrap();
-        if w.isVisible() && w.occlusionState().contains(NSWindowOcclusionState::Visible) {
+        if w.isVisible()
+            && (!require_unoccluded || w.occlusionState().contains(NSWindowOcclusionState::Visible))
+        {
             w.windowNumber()
         } else {
-            eprintln!(
-                "Window {:?} #{} visible={} occlusion={:?} position={:?}",
-                self.kind,
-                w.windowNumber(),
-                w.isVisible(),
-                w.occlusionState(),
-                self.window.outer_position()
-            );
+            if !crate::enabled("GEODA_LINK_TEST") {
+                eprintln!(
+                    "Window {:?} #{} visible={} occlusion={:?} position={:?}",
+                    self.kind,
+                    w.windowNumber(),
+                    w.isVisible(),
+                    w.occlusionState(),
+                    self.window.outer_position()
+                );
+            }
             0
         }
     }
@@ -82,13 +89,7 @@ impl View {
             config.usage |= g::TextureUsages::COPY_SRC;
         }
         self.surface.configure(&gpu.device, &config);
-        let pix = base.image(
-            self.kind,
-            self.layout,
-            dpi,
-            self.layer,
-            *data.plot.counts().0.iter().max().unwrap(),
-        );
+        let pix = base.image(self.kind, self.layout, dpi, self.layer, data);
         let bg = gpu.device.create_texture_with_data(
             &gpu.queue,
             &g::TextureDescriptor {
@@ -108,6 +109,31 @@ impl View {
             g::util::TextureDataOrder::LayerMajor,
             pix.data(),
         );
+        let polygons = self.kind == Kind::Map && !data.polygons.is_empty();
+        let ids = if polygons {
+            crate::polygon::raster(&data.polygons, self.layout, dpi, pix.width(), pix.height())
+        } else {
+            tiny_skia::Pixmap::new(1, 1).unwrap()
+        };
+        let features = gpu.device.create_texture_with_data(
+            &gpu.queue,
+            &g::TextureDescriptor {
+                label: Some("polygon slots"),
+                size: g::Extent3d {
+                    width: ids.width(),
+                    height: ids.height(),
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: g::TextureDimension::D2,
+                format: g::TextureFormat::Rgba8Uint,
+                usage: g::TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            },
+            g::util::TextureDataOrder::LayerMajor,
+            ids.data(),
+        );
         self.resources = Some(gpu.device.create_bind_group(&g::BindGroupDescriptor {
             label: None,
             layout: &gpu.layout,
@@ -125,6 +151,12 @@ impl View {
                     resource: self.uniform.as_entire_binding(),
                 },
                 g::BindGroupEntry {
+                    binding: 4,
+                    resource: g::BindingResource::TextureView(
+                        &features.create_view(&Default::default()),
+                    ),
+                },
+                g::BindGroupEntry {
                     binding: 3,
                     resource: g::BindingResource::TextureView(&bg.create_view(&Default::default())),
                 },
@@ -133,6 +165,23 @@ impl View {
     }
 }
 impl Gpu {
+    fn buffers(device: &g::Device, data: &Data) -> (g::Buffer, g::Buffer) {
+        let rows = device.create_buffer_init(&BufferInitDescriptor {
+            label: Some("rows"),
+            contents: bytemuck::cast_slice(&data.rows),
+            usage: g::BufferUsages::STORAGE,
+        });
+        let mask = device.create_buffer(&g::BufferDescriptor {
+            label: Some("selection"),
+            size: 4 * data.rows.len() as u64,
+            usage: g::BufferUsages::STORAGE | g::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        (rows, mask)
+    }
+    pub fn reload(&mut self, data: &Data) {
+        (self.rows, self.mask) = Self::buffers(&self.device, data);
+    }
     pub fn new(data: &Data) -> Self {
         let instance = g::Instance::new(&g::InstanceDescriptor {
             backends: g::Backends::METAL,
@@ -147,30 +196,20 @@ impl Gpu {
             adapter.get_info().name,
             adapter.get_info().backend
         );
-        let rows = device.create_buffer_init(&BufferInitDescriptor {
-            label: Some("rows"),
-            contents: bytemuck::cast_slice(&data.rows),
-            usage: g::BufferUsages::STORAGE,
-        });
-        let mask = device.create_buffer(&g::BufferDescriptor {
-            label: Some("selection"),
-            size: 4 * data.rows.len() as u64,
-            usage: g::BufferUsages::STORAGE | g::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
+        let (rows, mask) = Self::buffers(&device, data);
         let layout = device.create_bind_group_layout(&g::BindGroupLayoutDescriptor {
             label: None,
-            entries: &[0, 1, 2, 3].map(|i| g::BindGroupLayoutEntry {
+            entries: &[0, 1, 2, 3, 4].map(|i| g::BindGroupLayoutEntry {
                 binding: i,
-                visibility: if i < 2 {
-                    g::ShaderStages::VERTEX
-                } else {
-                    g::ShaderStages::VERTEX_FRAGMENT
-                },
+                visibility: g::ShaderStages::VERTEX_FRAGMENT,
                 count: None,
-                ty: if i == 3 {
+                ty: if i >= 3 {
                     g::BindingType::Texture {
-                        sample_type: g::TextureSampleType::Float { filterable: false },
+                        sample_type: if i == 4 {
+                            g::TextureSampleType::Uint
+                        } else {
+                            g::TextureSampleType::Float { filterable: false }
+                        },
                         view_dimension: g::TextureViewDimension::D2,
                         multisampled: false,
                     }
@@ -261,7 +300,7 @@ impl Gpu {
             kind,
             resources: None,
             camera: [0., 0., 1.],
-            layer: true,
+            layer: data.basemap(),
             anchor: None,
             cursor: [0.; 2],
             layout: data.layout(kind, [285., 199.], [0., 0., 1.]),
@@ -271,8 +310,9 @@ impl Gpu {
     }
     pub fn upload(&self, data: &Data) {
         let mask: Vec<u32> = data
-            .plot
-            .selection()
+            .table
+            .store
+            .bits()
             .iter()
             .map(|&x| u32::from(x))
             .collect();
@@ -321,8 +361,8 @@ impl Gpu {
                 y.min(w),
                 x.max(u),
                 y.max(w),
-                (data.count > 0) as u8 as f32,
-                0.,
+                (data.table.store.count() > 0) as u8 as f32,
+                (!data.polygons.is_empty()) as u8 as f32,
                 1.,
                 0.,
             ]);
@@ -358,7 +398,7 @@ impl Gpu {
                 pass.set_pipeline(&self.dots);
                 pass.draw(
                     0..4,
-                    0..data.rows.len() as u32 * if data.count > 0 { 2 } else { 1 },
+                    0..data.rows.len() as u32 * if data.table.store.count() > 0 { 2 } else { 1 },
                 );
             }
             if v.anchor.is_some() {
@@ -367,7 +407,11 @@ impl Gpu {
             }
             drop(pass);
             #[cfg(feature = "pixel-probe")]
-            if !bench && crate::enabled("GEODA_SMOKE") && data.calls > 0 && frames.len() < 3 {
+            if !bench
+                && crate::enabled("GEODA_SMOKE")
+                && (data.calls > 0 || crate::enabled("GEODA_LINK_TEST"))
+                && frames.len() < 3
+            {
                 captures.push(crate::probe::Capture::encode(
                     &self.device,
                     &mut encoder,
@@ -380,7 +424,7 @@ impl Gpu {
         self.queue.submit([encoder.finish()]);
         #[cfg(feature = "pixel-probe")]
         for capture in captures {
-            capture.check(&self.device, data.count)
+            capture.check(&self.device, data.table.store.count())
         }
         let n = frames.len();
         for frame in frames {

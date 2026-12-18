@@ -1,4 +1,8 @@
 //! Numeric operations in project row order. No UI or platform dependencies.
+pub mod dataset;
+pub mod selection;
+pub mod table;
+
 #[derive(Default)]
 struct Moments {
     n: usize,
@@ -84,6 +88,16 @@ impl Plot {
         }
         let t = (x - self.stats[0]) / (self.stats[1] - self.stats[0]);
         Some(((t * self.total.len() as f64) as usize).min(self.total.len() - 1))
+    }
+    pub fn row_bin(&self, row: usize) -> Option<usize> {
+        self.bin(self.x[row])
+    }
+    pub fn normalized(&self, row: usize) -> [f32; 2] {
+        let s = &self.stats;
+        [
+            ((self.x[row] - s[0]) / (s[1] - s[0])) as f32,
+            ((s[3] - self.y[row]) / (s[3] - s[2])) as f32,
+        ]
     }
     pub fn refresh(&mut self) {
         let mut fits = [Moments::default(), Moments::default(), Moments::default()];

@@ -1,5 +1,7 @@
 import React, { useLayoutEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import open from '../../assets/icons/32x32/01.png';
+import table from '../../assets/icons/32x32/04.png';
 import hist from '../../assets/icons/32x32/13.png';
 import map from '../../assets/icons/32x32/09.png';
 import scatter from '../../assets/icons/32x32/15.png';
@@ -19,18 +21,26 @@ function Toolbar() {
     <>
       <header>
         <strong>GeoDa</strong>
-        <small>Points · WebGPU</small>
+        <small title={s?.name}>{s?.name ?? 'WebGPU'}</small>
       </header>
       <nav>
         {[
+          ['OPEN', 'Open', open],
+          ['TABLE', 'Table', table],
           ['MAP', 'Map', map],
           ['SCATTER', 'Scatter', scatter],
           ['HISTOGRAM', 'Histogram', hist],
+          ['UNDO', 'Undo', null],
           ['INVERT', 'Invert', invert],
           ['CLEAR', 'Clear', clear],
         ].map(([id, name, icon]) => (
-          <button key={id} id={id} disabled={!s || s.bench} onClick={() => window.geo.action(id)}>
-            <img src={icon} />
+          <button
+            key={id}
+            id={id}
+            disabled={!s || s.bench || (id === 'UNDO' && !s.undo)}
+            onClick={() => window.geo.action(id, s.epoch, s.selectionRev)}
+          >
+            {icon ? <img src={icon} alt="" /> : <span aria-hidden="true">↶</span>}
             {name}
           </button>
         ))}
@@ -38,8 +48,7 @@ function Toolbar() {
       <section>
         <small>Selected observations</small>
         <b>
-          {s ? s.selected.toLocaleString('en-US') : 'Loading…'}{' '}
-          <em>/ {s?.rows.toLocaleString('en-US')}</em>
+          {s ? s.selected.toLocaleString('en-US') : 'Loading…'} <em>/ {s?.rows.toLocaleString('en-US')}</em>
         </b>
         <div>
           <i style={{ width: (s ? (100 * s.selected) / s.rows : 0) + '%' }} />

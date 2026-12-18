@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+npm run prepare:data
+npm run build:ui
+bash tools/cargo.sh build --release --locked --features pixel-probe
+trap 'bash tools/cargo.sh build --release --locked' EXIT
+mkdir -p runs
+export GEODA_CAPTURE=$(mktemp -d "$PWD/runs/guerry-XXXXXXXX")
+echo "GPU readbacks: $GEODA_CAPTURE"
+if [[ "${1:-}" == --occluded ]]; then
+    echo "Diagnostic only: verify real window IDs and textures without claiming on-screen visibility."
+fi
+node_modules/.bin/electron . --link-test "$@"
+cp tools/guerry.html "$GEODA_CAPTURE/index.html"

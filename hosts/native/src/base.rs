@@ -1,6 +1,6 @@
 // Static layers are rebuilt only on resize, pan or zoom. The small MVT
 // reader handles the fixed offline countries tiles in the demo fixture.
-use crate::model::{project, Kind, Layout};
+use crate::model::{project, Data, Kind, Layout};
 use fontdue::Font;
 use serde_json::Value;
 use std::{fs, path::Path};
@@ -138,7 +138,19 @@ impl Base {
             font,
         }
     }
-    pub fn image(&self, k: Kind, l: Layout, dpi: f32, layer: bool, max_count: u32) -> Pixmap {
+    pub fn image(&self, k: Kind, l: Layout, dpi: f32, layer: bool, data: &Data) -> Pixmap {
+        let max_count = *data.plot.counts().0.iter().max().unwrap();
+        let s = data.plot.statistics();
+        let number = |a: f64, b: f64, u: f32| {
+            let v = a + (b - a) * f64::from(u);
+            if v.abs() >= 1e5 || (b - a).abs() < 0.01 {
+                format!("{v:.1e}")
+            } else if (b - a).abs() > 100. {
+                format!("{v:.0}")
+            } else {
+                format!("{v:.2}")
+            }
+        };
         let [w, h] = l.size;
         let mut pix = Pixmap::new((w * dpi).round() as u32, (h * dpi).round() as u32).unwrap();
         pix.fill(if k == Kind::Map && layer {
@@ -223,9 +235,9 @@ impl Base {
                     false,
                     [218, 226, 234],
                 );
-                labels.push((x - 9., h - 23., format!("{u:.2}")));
+                labels.push((x - 9., h - 23., number(s[0], s[1], u)));
                 if k == Kind::Scatter {
-                    labels.push((16., y + 4., format!("{u:.2}")))
+                    labels.push((6., y + 4., number(s[2], s[3], u)))
                 } else {
                     labels.push((10., y + 4., format!("{:.0}", u * max_count as f32)))
                 }
@@ -235,12 +247,12 @@ impl Base {
                 false,
                 [68, 91, 111],
             );
-            labels.push((w / 2. - 6., h - 6., "Litercy".into()));
+            labels.push((w / 2. - 6., h - 6., data.table.dataset().x_name.clone()));
             labels.push((
                 16.,
                 19.,
                 if k == Kind::Scatter {
-                    "Crm_prs"
+                    data.table.dataset().y_name.as_str()
                 } else {
                     "Frequency"
                 }
@@ -282,15 +294,14 @@ mod tests {
     #[test]
     fn offline_layers_and_frequency_labels() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/demo");
-        let d = Data::load(&dir.join("Points.geojson"));
+        let d = Data::load(&dir.join("Points.geojson")).unwrap();
         let b = Base::load(&dir, d.extent);
         assert!(!b.cities.is_empty() && !b.land.is_empty() && !b.rivers.is_empty());
         for size in [[285., 199.], [858., 430.]] {
             let layout = |kind| d.layout(kind, size, [0., 0., 1.]);
-            let max = *d.plot.counts().0.iter().max().unwrap();
-            let hist = b.image(Kind::Histogram, layout(Kind::Histogram), 2., true, max);
-            let map = b.image(Kind::Map, layout(Kind::Map), 2., true, max);
-            let blank = b.image(Kind::Map, layout(Kind::Map), 2., false, max);
+            let hist = b.image(Kind::Histogram, layout(Kind::Histogram), 2., true, &d);
+            let map = b.image(Kind::Map, layout(Kind::Map), 2., true, &d);
+            let blank = b.image(Kind::Map, layout(Kind::Map), 2., false, &d);
             assert!(blank.data().iter().all(|&x| x == 255));
             assert!(map
                 .pixels()

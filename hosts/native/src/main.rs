@@ -1,6 +1,10 @@
 mod base;
 mod gpu;
 mod model;
+mod polygon;
+mod session;
+use geoda_plot_core::selection::Mode;
+use serde_json::json;
 #[cfg(feature = "pixel-probe")]
 mod probe;
 use base::Base;
@@ -24,6 +28,10 @@ use winit::{
 fn enabled(key: &str) -> bool {
     env::var(key).as_deref() == Ok("1")
 }
+enum Event {
+    Line(String),
+    Loaded(Result<Box<(Data, Base)>, String>),
+}
 struct App {
     data: Data,
     base: Base,
@@ -37,8 +45,11 @@ struct App {
     masks: Option<std::fs::File>,
     area: [i32; 4],
     mods: ModifiersState,
-    initial: Vec<u8>,
-    rev: usize,
+    proxy: winit::event_loop::EventLoopProxy<Event>,
+    dir: PathBuf,
+    loading: bool,
+    seq: usize,
+    epoch: u64,
 }
 impl App {
     fn open(&mut self, el: &ActiveEventLoop, k: Kind) {
@@ -57,7 +68,7 @@ impl App {
             )
         };
         let attrs = Window::default_attributes()
-            .with_title(format!("{} · Points {:02}", k.title(), i + 1))
+            .with_title(self.data.title(k, i as usize))
             .with_inner_size(LogicalSize::new(w, h))
             .with_min_inner_size(LogicalSize::new(175, 140))
             .with_position(LogicalPosition::new(x, y))
@@ -75,20 +86,46 @@ impl App {
             .render(&mut self.views, &self.data, &self.base, self.bench)
     }
     fn notify(&mut self) {
-        self.rev += 1;
-        println!(
-            "GEODA_STATS {} {} {} {} {}",
-            self.rev,
-            self.data.rows.len(),
-            self.data.count,
-            self.data.plot.statistics()[6],
-            self.data.calls
-        );
+        self.seq += 1;
+        let d = &self.data;
+        let stats = json!({"seq":self.seq,"epoch":self.epoch.to_string(),"rev":d.table.store.revision().to_string(),
+            "selected":d.table.store.count(),"rows":d.rows.len(),"slope":d.plot.statistics()[6],"calls":d.calls,
+            "undo":d.table.store.can_undo(),"name":d.name,"x":d.table.dataset().x_name,"y":d.table.dataset().y_name});
+        println!("GEODA_STATS {stats}");
     }
     fn link(&mut self) -> usize {
-        self.notify();
+        self.data.plot.set_selection(self.data.table.store.bits());
         self.gpu.upload(&self.data);
-        self.render()
+        let drawn = self.render();
+        if enabled("GEODA_LINK_TEST") {
+            self.gpu.wait();
+            let d = &self.data;
+            let keys: Vec<_> = d
+                .table
+                .dataset()
+                .keys
+                .iter()
+                .zip(d.table.store.bits())
+                .filter_map(|(k, b)| (*b != 0).then_some(k))
+                .collect();
+            let mut layouts = serde_json::Map::new();
+            for v in &self.views {
+                layouts.insert(v.kind.title().into(),json!({"origin":v.layout.origin,"scale":v.layout.scale,"dpi":v.window.scale_factor()}));
+            }
+            assert_eq!(drawn, 3);
+            assert_eq!(d.plot.selection(), d.table.store.bits());
+            println!(
+                "GEODA_LINK {}",
+                json!({"keys":keys,"bins":d.plot.counts().1,"drawn":drawn,"layouts":layouts})
+            );
+        }
+        self.notify();
+        drawn
+    }
+    fn test_windows(&self) -> bool {
+        let strict = !(enabled("GEODA_LINK_TEST") && enabled("GEODA_TEST_OCCLUDED"));
+        let ids: HashSet<_> = self.views.iter().map(|v| v.window_number(strict)).collect();
+        ids.len() == self.views.len() && !ids.contains(&0)
     }
     fn check(&self) {
         assert_eq!(self.views.len(), 24);
@@ -137,7 +174,10 @@ impl App {
         let u = (self.i * 7 % 31) as f32 / 50. + if self.scatter { 0.000122 } else { 0. };
         let (a, b) = (l.point([u, 0.21]), l.point([u + 0.34, 0.79]));
         let start = Instant::now();
-        self.data.select(k, l, a, b, None, false);
+        let hits = self.data.hits(k, l, a, b, false);
+        self.data.calls += 1;
+        let store = &mut self.data.table.store;
+        store.apply(store.revision(), Mode::Replace, &hits).unwrap();
         let drawn = self.link();
         let submit = start.elapsed().as_secs_f64() * 1000.;
         self.gpu.wait();
@@ -145,7 +185,7 @@ impl App {
         assert_eq!(drawn, 24);
         self.check();
         if self.i >= 6 {
-            let frame = serde_json::json!({"t":self.i-6,"source":k.title().to_lowercase(),"selected":self.data.count,"submit":submit,"queue":queue,"drawn":drawn});
+            let frame = serde_json::json!({"t":self.i-6,"source":k.title().to_lowercase(),"selected":self.data.table.store.count(),"submit":submit,"queue":queue,"drawn":drawn});
             eprintln!("FRAME {frame}");
             self.masks
                 .as_mut()
@@ -168,28 +208,28 @@ impl App {
         let v = &mut self.views[i];
         let Some(a) = v.anchor else { return };
         let b = v.cursor;
-        if released {
-            v.anchor = None
-        }
         let click = (b[0] - a[0]).hypot(b[1] - a[1]) < 3.;
         if click && !released {
             return;
         }
-        if click {
-            self.data.change(&self.initial)
+        let hits = self.data.hits(v.kind, v.layout, a, b, click);
+        self.data.calls += 1;
+        if released {
+            v.anchor = None;
+            self.data.table.store.finish(&hits).unwrap();
+        } else {
+            self.data.table.store.preview(&hits).unwrap();
         }
-        self.data.select(
-            v.kind,
-            v.layout,
-            a,
-            b,
-            self.mods.shift_key().then_some(&self.initial),
-            click,
-        );
         self.link();
     }
+    fn cancel(&mut self, i: usize) {
+        if self.views[i].anchor.take().is_some() {
+            self.data.table.store.cancel().unwrap();
+            self.link();
+        }
+    }
 }
-impl ApplicationHandler<String> for App {
+impl ApplicationHandler<Event> for App {
     fn resumed(&mut self, el: &ActiveEventLoop) {
         if !self.views.is_empty() {
             return;
@@ -225,7 +265,21 @@ impl ApplicationHandler<String> for App {
             el.set_control_flow(ControlFlow::WaitUntil(t))
         }
     }
-    fn user_event(&mut self, el: &ActiveEventLoop, msg: String) {
+    fn user_event(&mut self, el: &ActiveEventLoop, event: Event) {
+        let msg = match event {
+            Event::Line(msg) => msg,
+            Event::Loaded(result) => {
+                self.loading = false;
+                match result {
+                    Ok(pair) => {
+                        let (d, b) = *pair;
+                        self.install(d, b);
+                    }
+                    Err(e) => println!("GEODA_ERROR {}", json!({"op":"open","error":e})),
+                }
+                return;
+            }
+        };
         if msg == "EXIT" {
             el.exit();
             return;
@@ -234,16 +288,13 @@ impl ApplicationHandler<String> for App {
             return;
         }
         match msg.as_str() {
-            "CLEAR" | "INVERT" => {
-                let bits: Vec<_> = self
-                    .data
-                    .plot
-                    .selection()
-                    .iter()
-                    .map(|b| if msg == "CLEAR" { 0 } else { 1 - b })
-                    .collect();
-                self.data.change(&bits);
-                self.link();
+            s if s.starts_with('{') => {
+                if let Err(error) = serde_json::from_str(s)
+                    .map_err(|e| e.to_string())
+                    .and_then(|cmd| self.command(cmd))
+                {
+                    println!("GEODA_ERROR {}", json!({"op":"command","error":error}));
+                }
             }
             "MAP" | "SCATTER" | "HISTOGRAM" => {
                 self.open(
@@ -257,6 +308,11 @@ impl ApplicationHandler<String> for App {
                 self.render();
                 println!("GEODA_OPEN {} {}", msg, self.views.len())
             }
+            "TEST_VISIBLE" if enabled("GEODA_LINK_TEST") => {
+                if self.views.len() == 3 && self.test_windows() {
+                    println!("GEODA_VISIBLE");
+                }
+            }
             "TEST_BIN" | "TEST_MAP" | "TEST_SCATTER" if enabled("GEODA_SMOKE") => {
                 let i = match msg.as_str() {
                     "TEST_BIN" => 2,
@@ -265,19 +321,32 @@ impl ApplicationHandler<String> for App {
                 };
                 let v = &mut self.views[i];
                 let l = v.layout;
-                self.initial = self.data.plot.selection().to_vec();
+                self.data
+                    .table
+                    .store
+                    .begin(self.data.table.store.revision(), Mode::Replace)
+                    .unwrap();
                 v.anchor = Some(l.point([0.26, 0.22]));
                 v.cursor = l.point([if i == 2 { 0.34 } else { 0.59 }, 0.66]);
+                if i == 0 && enabled("GEODA_LINK_TEST") {
+                    let [x, y] = model::project([2.35, 48.855]);
+                    let [a, b, w, h] = self.data.extent;
+                    v.cursor = l.point([((x - a) / w) as f32, ((y - b) / h) as f32]);
+                    v.anchor = Some(v.cursor);
+                }
                 self.pointer(i, true);
                 assert_eq!(
-                    self.data.count,
+                    self.data.table.store.count(),
                     self.data.plot.counts().1.iter().sum::<u32>() as usize
                 );
                 if i == 2 {
-                    assert_eq!(self.data.count, self.data.plot.counts().0[2] as usize)
+                    assert_eq!(
+                        self.data.table.store.count(),
+                        self.data.plot.counts().0[2] as usize
+                    )
                 }
                 self.gpu.wait();
-                assert!(self.views.iter().all(|v| v.native_id() > 0));
+                assert!(self.test_windows());
             }
             _ => (),
         }
@@ -286,6 +355,16 @@ impl ApplicationHandler<String> for App {
         let Some(i) = self.views.iter().position(|v| v.window.id() == id) else {
             return;
         };
+        if matches!(
+            e,
+            WindowEvent::Focused(false)
+                | WindowEvent::CloseRequested
+                | WindowEvent::Resized(_)
+                | WindowEvent::ScaleFactorChanged { .. }
+                | WindowEvent::MouseWheel { .. }
+        ) {
+            self.cancel(i);
+        }
         let v = &mut self.views[i];
         if matches!(e, WindowEvent::CloseRequested) {
             self.views.remove(i);
@@ -318,8 +397,24 @@ impl ApplicationHandler<String> for App {
                 ..
             } => {
                 if state == ElementState::Pressed {
-                    self.initial = self.data.plot.selection().to_vec();
-                    v.anchor = Some(v.cursor)
+                    let mode = if self.mods.alt_key() {
+                        Mode::Subtract
+                    } else if self.mods.super_key() || self.mods.control_key() {
+                        Mode::Toggle
+                    } else if self.mods.shift_key() {
+                        Mode::Add
+                    } else {
+                        Mode::Replace
+                    };
+                    if self
+                        .data
+                        .table
+                        .store
+                        .begin(self.data.table.store.revision(), mode)
+                        .is_ok()
+                    {
+                        v.anchor = Some(v.cursor);
+                    }
                 } else {
                     self.pointer(i, true)
                 }
@@ -351,7 +446,17 @@ impl ApplicationHandler<String> for App {
                 if event.state == ElementState::Pressed
                     && event.logical_key == Key::Named(NamedKey::Escape) =>
             {
-                self.user_event(el, "CLEAR".into())
+                if self.data.table.store.is_active() {
+                    self.cancel(i)
+                } else if self
+                    .data
+                    .table
+                    .store
+                    .clear(self.data.table.store.revision())
+                    .is_ok()
+                {
+                    self.link();
+                }
             }
             _ => (),
         }
@@ -360,18 +465,23 @@ impl ApplicationHandler<String> for App {
 fn main() {
     let dir = PathBuf::from(env::args_os().nth(1).unwrap());
     let bench = enabled("GEODA_RUST_BENCH");
-    let el = EventLoop::<String>::with_user_event().build().unwrap();
+    let el = EventLoop::<Event>::with_user_event().build().unwrap();
     let proxy = el.create_proxy();
     std::thread::spawn(move || {
         for line in io::stdin().lock().lines().map_while(Result::ok) {
-            if proxy.send_event(line).is_err() {
+            if proxy.send_event(Event::Line(line)).is_err() {
                 return;
             }
         }
-        let _ = proxy.send_event("EXIT".into());
+        let _ = proxy.send_event(Event::Line("EXIT".into()));
     });
     let area = serde_json::from_str(&env::var("GEODA_AREA").unwrap()).unwrap();
-    let data = Data::load(&dir.join("Points.geojson"));
+    let sample = if bench || (enabled("GEODA_SMOKE") && !enabled("GEODA_LINK_TEST")) {
+        "Points.geojson"
+    } else {
+        "Guerry.geojson"
+    };
+    let data = Data::load(&dir.join(sample)).expect("bundled demo");
     let base = Base::load(&dir, data.extent);
     let gpu = Gpu::new(&data);
     let mut app = App {
@@ -390,8 +500,11 @@ fn main() {
         }),
         area,
         mods: ModifiersState::empty(),
-        initial: vec![],
-        rev: 0,
+        proxy: el.create_proxy(),
+        dir,
+        loading: false,
+        seq: 0,
+        epoch: 1,
     };
     el.run_app(&mut app).unwrap()
 }

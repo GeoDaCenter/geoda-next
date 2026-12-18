@@ -6,12 +6,14 @@
   "main": "apps/desktop/main.cjs",
   "scripts": {
     "prepare:data": "python3 tools/prepare.py",
-    "build:ui": "esbuild apps/desktop/toolbar.jsx --bundle --minify --loader:.png=dataurl --outfile=dist/toolbar.js",
+    "build:ui": "esbuild apps/desktop/toolbar.jsx apps/desktop/table.jsx --bundle --minify --loader:.png=dataurl --outdir=dist",
     "build": "npm run prepare:data && npm run build:ui && bash tools/cargo.sh build --release --locked",
     "start": "electron .",
     "smoke": "electron . --smoke",
-    "test": "npm run prepare:data && bash tools/cargo.sh test --workspace --release --locked && python3 docs/next/check.py && node --experimental-strip-types docs/next/contracts/selection.test.ts",
-    "bench": "python3 tools/benchmark.py"
+    "test": "npm run prepare:data && bash tools/cargo.sh test --workspace --all-targets --release --locked && python3 docs/next/check.py && node --experimental-strip-types docs/next/contracts/selection.test.ts",
+    "bench": "python3 tools/benchmark.py",
+    "test:link": "bash tools/link.sh",
+    "test:wasm": "bash tools/cargo.sh build -p geoda-plot-core --example guerry --target wasm32-unknown-unknown --release --locked && node tools/wasm.cjs"
   },
   "dependencies": {
     "react": "19.2.7",

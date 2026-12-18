@@ -46,7 +46,7 @@
       background: none;
       flex-direction: column;
       padding: 5px;
-      width: 63px;
+      width: 58px;
       color: inherit;
       font: 12px system-ui;
       gap: 3px;
@@ -57,6 +57,21 @@
     }
     button:active {
       background: #cedeea;
+    }
+    header {
+      width: 108px;
+    }
+    header small {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    button:disabled {
+      opacity: 0.52;
+    }
+    button span {
+      font: bold 30px/29px system-ui;
+      color: #24527e;
     }
     img {
       width: 29px;

@@ -1,5 +1,10 @@
+use crate::polygon::Polygon;
 use geoda_plot_core::Plot;
-use serde::Deserialize;
+use geoda_plot_core::{
+    dataset::{Dataset, Geometry},
+    table::Table,
+};
+use std::io::Read;
 use std::{fs, path::Path};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -34,79 +39,115 @@ impl Layout {
         (((x - self.origin[0]) * 8. / self.scale[0]) as usize).min(7)
     }
 }
-#[derive(Deserialize)]
-struct Collection {
-    features: Vec<Item>,
-}
-#[derive(Deserialize)]
-struct Item {
-    properties: Properties,
-    geometry: Geometry,
-}
-#[derive(Deserialize)]
-struct Properties {
-    #[serde(rename = "Litercy")]
-    x: f64,
-    #[serde(rename = "Crm_prs")]
-    y: f64,
-}
-#[derive(Deserialize)]
-struct Geometry {
-    coordinates: [f64; 2],
-}
 pub fn project([lon, lat]: [f64; 2]) -> [f64; 2] {
     [lon.to_radians(), -lat.to_radians().tan().asinh()]
 }
 pub struct Data {
+    pub name: String,
+    pub table: Table,
     pub plot: Plot,
     pub rows: Vec<[f32; 4]>,
+    pub polygons: Vec<Polygon>,
     pub extent: [f64; 4],
-    pub count: usize,
     pub calls: u32,
 }
+
 impl Data {
-    pub fn load(path: &Path) -> Self {
-        let Collection { features } = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
-        assert_eq!(features.len(), 100000);
-        let mut coords = Vec::new();
-        let (mut x, mut y) = (Vec::new(), Vec::new());
-        let (mut a, mut b, mut c, mut d) = (
-            f64::INFINITY,
-            f64::INFINITY,
-            f64::NEG_INFINITY,
-            f64::NEG_INFINITY,
-        );
-        for item in features {
-            x.push(item.properties.x);
-            y.push(item.properties.y);
-            let [lon, lat] = project(item.geometry.coordinates);
-            a = a.min(lon);
-            b = b.min(lat);
-            c = c.max(lon);
-            d = d.max(lat);
-            coords.push([lon, lat]);
+    pub fn load(path: &Path) -> Result<Self, String> {
+        const MAX_BYTES: u64 = 64 * 1024 * 1024;
+        let file = fs::File::open(path).map_err(|e| e.to_string())?;
+        if !file.metadata().map_err(|e| e.to_string())?.is_file() {
+            return Err("Choose a regular GeoJSON file".into());
         }
-        let plot = Plot::new(x.clone(), y.clone(), 8);
-        let s = plot.statistics();
-        let rows = coords
-            .into_iter()
-            .enumerate()
-            .map(|(i, [lon, lat])| {
-                [
-                    ((lon - a) / (c - a)) as f32,
-                    ((lat - b) / (d - b)) as f32,
-                    ((x[i] - s[0]) / (s[1] - s[0])) as f32,
-                    ((s[3] - y[i]) / (s[3] - s[2])) as f32,
-                ]
-            })
-            .collect();
-        Self {
+        let mut bytes = Vec::new();
+        file.take(MAX_BYTES + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|e| e.to_string())?;
+        if bytes.len() as u64 > MAX_BYTES {
+            return Err("GeoJSON file exceeds 64 MiB".into());
+        }
+        let ds = Dataset::from_geojson(&bytes)?;
+        let name = path
+            .file_stem()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned();
+        Self::new(name, ds)
+    }
+    fn new(name: String, dataset: Dataset) -> Result<Self, String> {
+        let plot = Plot::new(
+            dataset.numeric(&dataset.x_name),
+            dataset.numeric(&dataset.y_name),
+            8,
+        );
+        let mut lo = [f64::INFINITY; 2];
+        let mut hi = [f64::NEG_INFINITY; 2];
+        let mut include = |p: &[f64; 2]| {
+            let xy = project(*p);
+            for i in 0..2 {
+                lo[i] = lo[i].min(xy[i]);
+                hi[i] = hi[i].max(xy[i]);
+            }
+        };
+        for g in &dataset.geometries {
+            match g {
+                Geometry::Point(p) => include(p),
+                Geometry::Polygons(parts) => {
+                    parts.iter().flatten().flatten().for_each(&mut include)
+                }
+            }
+        }
+        for i in 0..2 {
+            if hi[i] - lo[i] < 1e-8 {
+                lo[i] -= 0.0001;
+                hi[i] += 0.0001;
+            }
+        }
+        let extent = [lo[0], lo[1], hi[0] - lo[0], hi[1] - lo[1]];
+        let norm = |p: &[f64; 2]| {
+            let [x, y] = project(*p);
+            [
+                ((x - lo[0]) / extent[2]) as f32,
+                ((y - lo[1]) / extent[3]) as f32,
+            ]
+        };
+        let mut polygons = vec![];
+        let mut rows = Vec::with_capacity(dataset.keys.len());
+        for (slot, g) in dataset.geometries.iter().enumerate() {
+            let [x, y] = match g {
+                Geometry::Point(p) => norm(p),
+                Geometry::Polygons(parts) => {
+                    for part in parts {
+                        let rings = part
+                            .iter()
+                            .map(|ring| ring.iter().map(norm).collect())
+                            .collect();
+                        polygons.push(Polygon::new(slot, rings));
+                    }
+                    [-1., -1.]
+                }
+            };
+            let [u, v] = plot.normalized(slot);
+            if u.is_infinite() || v.is_infinite() {
+                return Err("Unsupported numeric range".into());
+            }
+            // Outside the unit square flags a missing value for the GPU.
+            rows.push([
+                x,
+                y,
+                if u.is_finite() { u } else { -1. },
+                if v.is_finite() { v } else { -1. },
+            ]);
+        }
+        Ok(Self {
+            name,
+            table: Table::new(dataset),
             plot,
             rows,
-            extent: [a, b, c - a, d - b],
-            count: 0,
+            extent,
+            polygons,
             calls: 0,
-        }
+        })
     }
     pub fn layout(&self, kind: Kind, size: [f32; 2], camera: [f32; 3]) -> Layout {
         let [w, h] = size;
@@ -126,73 +167,76 @@ impl Data {
             scale: [x, y],
         }
     }
-    pub fn change(&mut self, bits: &[u8]) {
-        self.plot.set_selection(bits);
-        self.count = bits.iter().map(|&v| v as usize).sum()
-    }
-    pub fn select(
-        &mut self,
-        kind: Kind,
-        l: Layout,
-        a: [f32; 2],
-        b: [f32; 2],
-        initial: Option<&[u8]>,
-        click: bool,
-    ) {
-        self.calls += 1;
-        let mut bits = vec![0; self.rows.len()];
-        if let Some(old) = initial {
-            bits.copy_from_slice(old)
-        }
+
+    pub fn hits(&self, kind: Kind, l: Layout, a: [f32; 2], b: [f32; 2], click: bool) -> Vec<usize> {
+        let left = a[0].min(b[0]);
+        let right = a[0].max(b[0]);
+        let top = a[1].min(b[1]);
+        let bottom = a[1].max(b[1]);
+        let mut hits = Vec::new();
         let k = if kind == Kind::Map { 0 } else { 2 };
-        let (left, right) = (a[0].min(b[0]), a[0].max(b[0]));
-        let (top, bottom) = (a[1].min(b[1]), a[1].max(b[1]));
-        let (lo, hi) = (l.bin(left), l.bin(right));
-        for (i, row) in self.rows.iter().enumerate() {
-            let [x, y] = l.point([row[k], row[k + 1]]);
-            let hit = if kind == Kind::Histogram {
-                let bin = ((row[2] * 8.) as usize).min(7);
-                lo <= bin && bin <= hi
-            } else if click {
-                (x - b[0]).hypot(y - b[1]) <= 6.
-            } else {
-                left <= x && x <= right && top <= y && y <= bottom
+        if kind == Kind::Map && !self.polygons.is_empty() {
+            let local = |[x, y]: [f32; 2]| {
+                [
+                    (x - l.origin[0]) / l.scale[0],
+                    (y - l.origin[1]) / l.scale[1],
+                ]
             };
-            if hit {
-                bits[i] = if click {
-                    1 - self.plot.selection()[i]
-                } else {
-                    1
+            let rect = if click {
+                [local(b); 2]
+            } else {
+                [local([left, top]), local([right, bottom])]
+            };
+            for p in &self.polygons {
+                if hits.last() != Some(&p.slot) && p.intersects(rect) {
+                    hits.push(p.slot);
                 }
             }
         }
-        self.change(&bits)
+        let (lo, hi) = (l.bin(left), l.bin(right));
+        for (i, row) in self.rows.iter().enumerate() {
+            let hit = if kind == Kind::Histogram {
+                right >= l.origin[0]
+                    && left <= l.origin[0] + l.scale[0]
+                    && self
+                        .plot
+                        .row_bin(i)
+                        .is_some_and(|bin| lo <= bin && bin <= hi)
+            } else if row[k] < 0. || row[k + 1] < 0. {
+                false
+            } else {
+                let [x, y] = l.point([row[k], row[k + 1]]);
+                if click {
+                    (x - b[0]).hypot(y - b[1]) <= 6.
+                } else {
+                    left <= x && x <= right && top <= y && y <= bottom
+                }
+            };
+            if hit {
+                hits.push(i)
+            }
+        }
+        hits
     }
 }
+
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
-    fn linked_rows_in_both_directions() {
-        let mut d = Data {
-            plot: Plot::new(vec![0., 0.5, 1.], vec![0., 0.5, 1.], 8),
-            rows: vec![[1., 0., 0., 0.], [0.5, 0.5, 0.5, 0.5], [0., 1., 1., 1.]],
-            extent: [0., 0., 1., 1.],
-            count: 0,
-            calls: 0,
-        };
-        // X increases on the map while scatter X is reversed.
-        let l = d.layout(Kind::Scatter, [272., 172.], [0., 0., 1.]);
-        let (a, b) = (l.point([0., 0.]), l.point([0.2, 1.]));
-        d.select(Kind::Map, l, b, a, None, false);
-        assert_eq!(d.plot.selection(), [0, 0, 1]);
-        assert_eq!(d.plot.counts().1[7], 1);
-        let before = d.plot.selection().to_vec();
-        d.select(Kind::Scatter, l, a, b, Some(&before), false);
-        assert_eq!(d.plot.selection(), [1, 0, 1]);
-        assert_eq!(d.plot.statistics()[6], 1.);
-        d.select(Kind::Histogram, l, a, b, None, false);
-        assert_eq!(d.plot.selection(), [1, 0, 0]);
+    fn guerry_real_axes_and_paris() {
+        let d = Data::load(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/demo/Guerry.geojson"),
+        )
+        .unwrap();
+        assert_eq!(&d.plot.statistics()[..4], &[12., 74., 5883., 37014.]);
+        let l = d.layout(Kind::Map, [858., 430.], [0., 0., 1.]);
+        let [x, y] = project([2.35, 48.855]);
+        let [a, b, w, h] = d.extent;
+        let p = l.point([((x - a) / w) as f32, ((y - b) / h) as f32]);
+        let hits = d.hits(Kind::Map, l, p, p, true);
+        assert_eq!(hits, vec![d.table.dataset().index("75").unwrap()]);
+        assert_eq!(d.plot.counts().0[2], 12);
     }
     #[test]
     fn histogram_edges_and_transform() {
