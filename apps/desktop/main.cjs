@@ -5,6 +5,8 @@ const path = require('node:path'),
   fs = require('node:fs'),
   assert = require('node:assert/strict');
 const { createTable } = require('./table.cjs');
+const sustained = process.argv.includes('--sustained');
+if (sustained) console.log('ROOTPID', process.pid);
 const link = process.argv.includes('--link-test');
 const bench = process.argv.includes('--benchmark'),
   smoke = process.argv.includes('--smoke');
@@ -15,8 +17,8 @@ function drawingArea() {
   return { x, y: y + panelHeight, width, height: height - panelHeight };
 }
 const out =
-  ((bench || smoke || link) && process.env.GEODA_TRIAL) ||
-  (bench || smoke || link
+  ((bench || smoke || link || sustained) && process.env.GEODA_TRIAL) ||
+  (bench || smoke || link || sustained
     ? fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'geoda-next-'))
     : app.getPath('userData'));
 app.setPath('userData', path.join(out, 'profile'));
@@ -53,7 +55,15 @@ function showTable() {
   const { x, y, width, height } = drawingArea();
   const w = Math.floor(width / 2),
     h = Math.floor((height - 90) / 2);
-  table = createTable({ send, bounds: { x: x + w, y: y + 90 + h, width: w - 6, height: h - 8 } });
+  table = createTable({ send, sustained, bounds: { x: x + w, y: y + 90 + h, width: w - 6, height: h - 8 } });
+  if (sustained) table.setContentSize(584, 328);
+  if (sustained) table.webContents.ipc.on('dom', (event, seq, flags) => {
+    assert(event.senderFrame === table.webContents.mainFrame);
+    assert(/^\d+$/.test(seq) && /^[01]{100}$/.test(flags), 'invalid table acknowledgement');
+    assert.deepEqual(table.getContentSize(), [584, 328]);
+    assert([win, table].every(w => w.isVisible() && !w.isMinimized() && !w.webContents.isCrashed()));
+    child.stdin.write('DOM ' + seq + ' ' + flags + '\n');
+  });
   table.webContents.on('did-finish-load', () => {
     if (latest) publish('stats', latest);
   });
@@ -148,6 +158,7 @@ ipcMain.once('ready', (event) => {
       env: {
         ...process.env,
         GEODA_TRIAL: out,
+        GEODA_SUSTAINED: sustained ? '1' : '0',
         GEODA_AREA: JSON.stringify([x, y, width, height]),
         GEODA_RUST_BENCH: bench ? '1' : '0',
         GEODA_SMOKE: smoke || link ? '1' : '0',
@@ -161,6 +172,7 @@ ipcMain.once('ready', (event) => {
     if (err.code !== 'EPIPE') fail(err);
   });
   createInterface({ input: child.stdout }).on('line', (line) => {
+    if (sustained && line.startsWith('PHASE ')) return console.log(line);
     if (line.startsWith('GEODA_OPEN ') && smoke) {
       if (++opened === 1) {
         assert.equal(line, 'GEODA_OPEN SCATTER 4');
@@ -183,6 +195,7 @@ ipcMain.once('ready', (event) => {
     if (tag === 'GEODA_LINK') return evidence.push(message);
     if (tag === 'GEODA_ERROR') {
       if (message.op === 'open') loading = false;
+      if (sustained) return fail(message);
       if (link) errors.push(message);
       else if (message.op === 'open') dialog.showErrorBox('Could not open geographic data', message.error);
       else console.warn('Selection or page rejected', message.error);
@@ -202,7 +215,8 @@ ipcMain.once('ready', (event) => {
         JSON.stringify([...app.getAppMetrics().map(({ pid, type }) => [pid, type]), [child.pid, 'Rust']])
       );
     }
-    const state = { ...message, selectionRev: message.rev, rev, bench, showTheme: panelHeight > 0 };
+    const { pageFlags, ...summary } = message;
+    const state = { ...summary, selectionRev: message.rev, rev, bench, showTheme: panelHeight > 0 };
     if (bench || smoke) states.push(state);
     if (!win.isDestroyed()) win.webContents.send('stats', state);
     if (first && link)
@@ -282,5 +296,5 @@ app.whenReady().then(async () => {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (event) => event.preventDefault());
   await win.loadFile(path.join(__dirname, 'index.html'));
-  if (bench || smoke || link) setTimeout(() => fail('toolbar timeout'), bench ? 90000 : 30000);
+  if (bench || smoke || link || sustained) setTimeout(() => fail('toolbar timeout'), sustained ? 120000 : bench ? 90000 : 30000);
 });

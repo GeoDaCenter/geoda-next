@@ -133,6 +133,10 @@ module.exports = async ({
   await check('initial', []);
   await until(allVisible, 'three distinct native windows (strict mode requires an unlocked display)');
   await check('map Paris', ['75'], () => brush('MAP'));
+  const paris = getState();
+  await check('device recovery', ['75'], () => brush('DEVICE'));
+  assert.equal(getState().rev, paris.rev);
+  assert.equal(getState().epoch, paris.epoch);
   const scatter = [
     '01',
     '15',

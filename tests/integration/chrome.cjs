@@ -8,8 +8,20 @@ const http = require('node:http'),
 const esbuild = require('esbuild');
 const build = 'dist/web/';
 const capacity = process.argv.includes('--capacity');
+const sustained = process.argv.includes('--sustained');
+const fallback = process.argv.includes('--fallback');
+const project = process.argv.includes('--project');
+const entry = project ? 'project' : fallback ? 'fallback' : sustained ? 'sustained' : capacity ? 'capacity' : 'browser';
+const frames = Number(process.env.GEODA_FRAMES ?? 3600);
+if (sustained && (!Number.isInteger(frames) || frames < 1 || frames > 3600))
+  throw Error('GEODA_FRAMES must be an integer in [1,3600]');
 const bundle = esbuild.buildSync({
-  entryPoints: [capacity ? 'tests/integration/capacity.js' : 'tests/integration/browser.js'],
+  entryPoints: [`tests/integration/${entry}.js`],
+  minify: sustained,
+  define: {
+    GEODA_FRAMES: JSON.stringify(frames),
+    GEODA_OCCLUDED: JSON.stringify(process.env.GEODA_OCCLUDED === '1'),
+  },
   loader: { '.wgsl': 'text' },
   bundle: true,
   format: 'esm',
@@ -20,12 +32,13 @@ for (const name of [
   'index.html',
   'style.css',
   'geoda.wasm',
+  'worker.js',
   'Guerry.geojson',
   ...fs.readdirSync(build + 'guerry').map((n) => 'guerry/' + n),
 ])
   files.set('/' + name, fs.readFileSync(build + name));
 files.set('/app.js', bundle);
-if (capacity) files.set('/Points.geojson', fs.readFileSync('assets/demo/Points.geojson'));
+if (capacity || sustained) files.set('/Points.geojson', fs.readFileSync('assets/demo/Points.geojson'));
 const types = {
   '.html': 'text/html',
   '.css': 'text/css',
@@ -33,8 +46,23 @@ const types = {
   '.wasm': 'application/wasm',
 };
 const output = process.argv[2];
+if (project) {
+  for (const input of ['fixture.json', 'joined.geojson'])
+    files.set('/' + input, fs.readFileSync(path.join(path.dirname(output), input)));
+}
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'geoda-web-test-'));
 const route = '/' + require('node:crypto').randomUUID();
+const phases = ['blank', 'load', 'ready', 'warmup', 'measure', 'pause'];
+// Start isolated Chrome without any of the application assets for a
+// whole-process baseline. Keep this origin and window for the entire test.
+if (sustained) files.set('/empty.html', Buffer.from(`<!doctype html><title>GeoDa Next</title>
+<script>
+const report = phase => fetch('${route}', {method:'POST',body:JSON.stringify({phase})});
+report('blank').then(() => setTimeout(async () => {
+  await report('load');
+  location.replace('${route}');
+}, 1000));
+</script>`));
 let child,
   done = false;
 function complete(error) {
@@ -62,10 +90,18 @@ const server = http.createServer((req, res) => {
       try {
         const result = JSON.parse(Buffer.concat(chunks));
         if (result.error) throw Error(result.error);
+        if (sustained && result.phase) {
+          if (phases.shift() !== result.phase) throw Error('Unexpected phase ' + result.phase);
+          console.log('PHASE', result.phase);
+          return;
+        }
+        if (sustained && phases.length) throw Error('Missing phase ' + phases[0]);
         fs.writeFileSync(output, JSON.stringify(result, null, 2));
         console.log(
           'PASS browser',
-          capacity
+          sustained
+            ? [result.frames, result.samples.length, result.visible, result.worker]
+            : capacity || fallback || project
             ? result
             : [Object.keys(result.records).length, result.adapter, result.architecture, result.browser]
         );
@@ -87,7 +123,7 @@ const server = http.createServer((req, res) => {
 });
 const timeout = setTimeout(() => complete('Chrome WebGPU test timed out'), 90000);
 server.listen(0, '127.0.0.1', () => {
-  const url = 'http://127.0.0.1:' + server.address().port + route;
+  const url = 'http://127.0.0.1:' + server.address().port + (sustained ? '/empty.html' : route);
   child = spawn(
     process.env.CHROME_BIN || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     [
@@ -100,6 +136,7 @@ server.listen(0, '127.0.0.1', () => {
     ],
     { stdio: ['ignore', 'ignore', 'inherit'] }
   );
+  if (sustained) console.log('ROOTPID', child.pid);
   child.on('error', complete);
   child.on('exit', () => {
     if (!done) complete('Chrome exited before reporting');

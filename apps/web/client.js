@@ -1,47 +1,137 @@
-const encoder = new TextEncoder(),
-  decoder = new TextDecoder();
-export async function connect() {
-  const res = await fetch('./geoda.wasm');
-  if (!res.ok) throw Error('Build the Rust WebAssembly module first.');
-  const { instance } = await WebAssembly.instantiate(await res.arrayBuffer());
-  const wasm = instance.exports;
-  let epoch = '0';
-  function command(body, parts = []) {
-    const header = encoder.encode(JSON.stringify({ epoch, ...body }));
-    const length = parts.reduce((n, a) => n + a.byteLength, header.length);
-    const ptr = wasm.prepare_command(length);
-    if (!ptr) throw Error('Combined input exceeds 128 MiB');
-    const input = new Uint8Array(wasm.memory.buffer, ptr, length);
-    input.set(header);
-    let offset = header.length;
-    for (const a of parts) {
-      input.set(new Uint8Array(a), offset);
-      offset += a.byteLength;
+// One active command at a time, including asynchronous file reads. Only
+// intermediate previews are replaceable. Finish/cancel form FIFO barriers.
+async function transport(onFatal) {
+  const worker = new Worker('./worker.js', { type: 'module', name: 'geoda-core' });
+  const queue = [];
+  let terminate;
+  let active,
+    failure,
+    info,
+    sequence = 0,
+    maxDepth = 0;
+  const depth = () => queue.length + Number(Boolean(active));
+  function send() {
+    if (active || !queue.length) return;
+    active = queue.shift();
+    const { id, message } = active;
+    worker.postMessage({ id, message });
+  }
+  function command(message) {
+    if (failure) return Promise.reject(failure);
+    const { op } = message;
+    if (op === 'preview' || op === 'finish' || op === 'cancel') {
+      if (queue.at(-1)?.message.op === 'preview') queue.pop().resolve(null);
+      if (op !== 'preview' && active?.message.op === 'preview') active.skip = true;
     }
-    const output = wasm.dispatch(header.length);
-    const result = JSON.parse(decoder.decode(new Uint8Array(wasm.memory.buffer, output, wasm.reply_len())));
-    if (result?.error) throw Error(result.error);
-    if (result?.epoch) epoch = result.epoch;
+    return new Promise((resolve, reject) => {
+      queue.push({ id: ++sequence, message, resolve, reject });
+      maxDepth = Math.max(maxDepth, depth());
+      send();
+    });
+  }
+
+  await new Promise((resolve, reject) => {
+    function stop(error) {
+      if (failure) return;
+      failure = error;
+      worker.terminate();
+      reject(error);
+      active?.reject(error);
+      active = undefined;
+      for (const job of queue.splice(0)) job.reject(error);
+      if (info) onFatal(error);
+    }
+    terminate = stop;
+    worker.onerror = (event) => stop(Error(event.message || 'Workspace Worker failed to start.'));
+    worker.onmessageerror = () => stop(Error('Unreadable Workspace Worker response.'));
+    worker.onmessage = ({ data }) => {
+      if (!info) {
+        if (!data.ready?.dedicated || !data.ready.wasm) return stop(Error(data.error || 'Invalid Worker.'));
+        info = data.ready;
+        return resolve();
+      }
+      if (!active || data.id !== active.id) return stop(Error('Out-of-order Worker response.'));
+      if (data.error) active.reject(Error(data.error));
+      else active.resolve(active.skip ? null : data.result);
+      active = undefined;
+      send();
+    };
+  });
+  return {
+    command,
+    terminate,
+    depth,
+    workerInfo: () => ({ ...info, maxDepth }),
+  };
+}
+
+// Recreate from a local File snapshot and the last acknowledged selection.
+// Never replay an unfinished gesture or apply an old-page request to a new
+// Worker whose internal Rust epoch might otherwise collide with an old one.
+export async function connect() {
+  let files,
+    scene,
+    committed,
+    epoch = 0,
+    wireEpoch,
+    restarts = 0,
+    recovering = false;
+  let recovery;
+  const fail = (error) => {
+    if (!recovering) recovery?.(error);
+  };
+  let channel = await transport(fail);
+  async function command(message) {
+    if (recovering) throw Error('Restoring the workspace.');
+    if (message.epoch !== undefined && message.epoch !== String(epoch)) throw Error('StaleEpoch');
+    const result = await channel.command({ ...message, epoch: wireEpoch });
+    if (!result) return result;
+    if (message.op === 'open') {
+      files = message.files;
+      wireEpoch = result.epoch;
+      epoch++;
+    }
+    if (result.scene) scene = result.scene;
+    if (result.selected && message.op !== 'preview') committed = result.selected;
+    result.epoch = String(epoch);
     return result;
   }
-  async function open(files) {
-    const set = Array.from(files);
-    const main = set.filter((f) => /\.(shp|geojson|json)$/i.test(f.name));
-    if (main.length !== 1)
-      throw Error('Select one GeoJSON or one .shp with its matching .dbf, .prj and .cpg.');
-    const data = main[0],
-      name = data.name.replace(/\.[^.]+$/, '');
-    const find = (ext) => set.find((f) => f.name.toLowerCase() === (name + '.' + ext).toLowerCase());
-    const shp = /\.shp$/i.test(data.name);
-    const group = shp ? [data, find('dbf'), find('prj'), find('cpg')] : [data, null, null, null];
-    if (shp && !group[1]) throw Error('Include the matching .dbf when selecting a Shapefile.');
-    const sizes = group.map((f) => f?.size || 0);
-    if (sizes.some((n) => n > 64 * 1024 * 1024) || sizes.reduce((a, b) => a + b) > 127 * 1024 * 1024)
-      throw Error('Files exceed the 64 MiB per-file or 127 MiB combined limit.');
-    return command(
-      { op: 'open', name, format: shp ? 'shp' : 'geojson', sizes },
-      await Promise.all(group.filter(Boolean).map((f) => f.arrayBuffer()))
-    );
+  async function restore() {
+    if (recovering || !files) throw Error('Cannot restore the workspace.');
+    recovering = true;
+    restarts++;
+    let next;
+    try {
+      next = await transport(fail);
+      const fresh = await next.command({ op: 'open', files });
+      if (fresh.scene.rowCount !== scene.rowCount || fresh.scene.keys.some((k, i) => k !== scene.keys[i]))
+        throw Error('The source rows changed. Reopen the dataset.');
+      const { x, y, field, method, k } = scene.theme;
+      const themed = await next.command({ op: 'theme', x, y, field, method, k });
+      const state = await next.command({ op: 'restore', slots: committed });
+      if (state.selected.length !== committed.length || state.selected.some((v, i) => v !== committed[i]))
+        throw Error('Selection recovery mismatch.');
+      channel = next;
+      wireEpoch = state.epoch;
+      scene = themed.scene;
+      committed = state.selected;
+      return { ...state, scene, epoch: String(++epoch) };
+    } catch (error) {
+      next?.terminate(error);
+      throw error;
+    } finally {
+      recovering = false;
+    }
   }
-  return { command, open };
+  return {
+    command,
+    open: (files) => command({ op: 'open', files: Array.from(files) }),
+    depth: () => channel.depth() + Number(recovering),
+    workerInfo: () => ({ ...channel.workerInfo(), restarts }),
+    onFailure(fn) {
+      recovery = fn;
+    },
+    terminate: () => channel.terminate(Error('Worker terminated.')),
+    restore,
+  };
 }

@@ -1,0 +1,96 @@
+const encoder = new TextEncoder(),
+  decoder = new TextDecoder();
+async function connect() {
+  const res = await fetch('./geoda.wasm');
+  if (!res.ok) throw Error('Build the Rust WebAssembly module first.');
+  const { instance } = await WebAssembly.instantiate(await res.arrayBuffer());
+  const wasm = instance.exports;
+  let epoch = '0';
+  function command(body, parts = []) {
+    const header = encoder.encode(JSON.stringify({ epoch, ...body }));
+    const length = parts.reduce((n, a) => n + a.byteLength, header.length);
+    const ptr = wasm.prepare_command(length);
+    if (!ptr) throw Error('Combined input exceeds 128 MiB');
+    const input = new Uint8Array(wasm.memory.buffer, ptr, length);
+    input.set(header);
+    let offset = header.length;
+    for (const a of parts) {
+      input.set(new Uint8Array(a), offset);
+      offset += a.byteLength;
+    }
+    const output = wasm.dispatch(header.length);
+    const result = JSON.parse(decoder.decode(new Uint8Array(wasm.memory.buffer, output, wasm.reply_len())));
+    if (result?.error) throw Error(result.error);
+    if (result?.epoch) epoch = result.epoch;
+    if (result?.selectedCount !== undefined) {
+      const n = wasm.selected_slots_len();
+      if (n !== result.selectedCount) throw Error('Wasm selection length mismatch.');
+      // Never transfer the live Wasm heap. Copy just the sorted row slots.
+      result.selected = new Uint32Array(wasm.memory.buffer, wasm.selected_slots_ptr(), n).slice();
+    }
+    return result;
+  }
+  async function open(files) {
+    const set = Array.from(files);
+    const main = set.filter((f) => /\.(shp|geojson|json)$/i.test(f.name));
+    if (main.length !== 1)
+      throw Error('Select one GeoJSON or one .shp with its matching .dbf, .prj and .cpg.');
+    const data = main[0],
+      name = data.name.replace(/\.[^.]+$/, '');
+    const find = (ext) => set.find((f) => f.name.toLowerCase() === (name + '.' + ext).toLowerCase());
+    const shp = /\.shp$/i.test(data.name);
+    const group = shp ? [data, find('dbf'), find('prj'), find('cpg')] : [data, null, null, null];
+    if (shp && !group[1]) throw Error('Include the matching .dbf when selecting a Shapefile.');
+    const sizes = group.map((f) => f?.size || 0);
+    if (sizes.some((n) => n > 64 * 1024 * 1024) || sizes.reduce((a, b) => a + b) > 127 * 1024 * 1024)
+      throw Error('Files exceed the 64 MiB per-file or 127 MiB combined limit.');
+    return command(
+      { op: 'open', name, format: shp ? 'shp' : 'geojson', sizes },
+      await Promise.all(group.filter(Boolean).map((f) => f.arrayBuffer()))
+    );
+  }
+  return { command, open };
+}
+
+// Convert large, nested Rust replies to GPU-ready transferables once per
+// scene change. Neither hover/brush nor table requests republish the scene.
+function pack(scene, transfers) {
+  const n = scene.rows.length;
+  const rows = new Float32Array(n * 4),
+    colors = new Uint32Array(n);
+  let hasMapPoints = false;
+  for (let i = 0; i < n; i++) {
+    const row = scene.rows[i];
+    rows.set(row, i * 4);
+    if (row[0] >= 0 && row[1] >= 0) hasMapPoints = true;
+    const [r, g, b] = scene.colors[i];
+    colors[i] = r | (g << 8) | (b << 16);
+  }
+  Object.assign(scene, { rowCount: n, rows, colors, hasMapPoints });
+  transfers.push(rows.buffer, colors.buffer);
+}
+
+async function start() {
+  const core = await connect();
+  let slots;
+  self.onmessage = async ({ data: { id, message } }) => {
+    try {
+      if (message.op === 'restore') message.slots = Array.from(message.slots);
+      const result = message.op === 'open' ? await core.open(message.files) : core.command(message);
+      const transfers = [];
+      if (result?.selected) transfers.push(result.selected.buffer);
+      if (result?.scene) {
+        pack(result.scene, transfers);
+        if (message.op === 'open') slots = new Map(result.scene.keys.map((key, slot) => [key, slot]));
+      }
+      if (result?.items) result.slots = result.items.map(({ key }) => slots.get(key));
+      self.postMessage({ id, result }, transfers);
+    } catch (error) {
+      self.postMessage({ id, error: error.message || String(error) });
+    }
+  };
+  self.postMessage({
+    ready: { name: self.name, dedicated: self instanceof DedicatedWorkerGlobalScope, wasm: true },
+  });
+}
+start().catch((error) => self.postMessage({ error: error.message || String(error) }));

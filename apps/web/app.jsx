@@ -28,7 +28,7 @@ function Workspace({ core, initial, ready }) {
     [error, setError] = useState(''),
     [loading, setLoading] = useState(false);
   const { scene, statistics: s, selected, rev, epoch } = data;
-  const { name, theme, rows, total } = scene;
+  const { name, theme, rowCount, total } = scene;
   const input = useRef(),
     canvas = useRef(),
     gpu = useRef(),
@@ -36,42 +36,74 @@ function Workspace({ core, initial, ready }) {
     gesture = useRef(),
     latest = useRef(data);
   const [online, setOnline] = useState(false);
+  const [attempt, retry] = useState(0);
+  const [gpuError, setGpuError] = useState('');
+  const [workerError, setWorkerError] = useState('');
+  const opening = useRef(false),
+    notified = useRef(false),
+    observer = useRef();
+  const recoveries = useRef(0);
   const drawn = useRef();
   const report = (e) => setError(e.message || String(e));
-  function apply(result) {
+  function apply(result, inputSeq) {
     if (!result) return;
-    const next = { ...result, scene: result.scene || latest.current.scene };
+    const next = { ...result, inputSeq, scene: result.scene || latest.current.scene };
     latest.current = next;
     setData(next);
   }
-  function command(message) {
+  async function command(message, inputSeq) {
+    if (opening.current) return;
     try {
-      apply(core.command(message));
+      apply(await core.command({ epoch: latest.current.epoch, ...message }), inputSeq);
     } catch (e) {
       report(e);
     }
   }
   const table = React.useMemo(() => {
     const listeners = new Set();
+    // Keep only a page worth of key-to-slot mappings. Worker selection
+    // buffers are sorted, so flags never need a full scan or a second RPC.
+    let cached;
+    const contains = (selected, slot) => {
+      let lo = 0,
+        hi = selected.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (selected[mid] < slot) lo = mid + 1;
+        else hi = mid;
+      }
+      return selected[lo] === slot;
+    };
     return {
       onPage(fn) {
         listeners.add(fn);
         return () => listeners.delete(fn);
       },
-      send(m) {
+      async send(m) {
+        if (m.op === 'rows') return command(m);
         try {
-          const result = core.command(m);
-          if (m.op === 'rows') apply(result);
-          else listeners.forEach((f) => f(result));
+          const { epoch, selected, rev } = latest.current;
+          if (m.epoch !== epoch) return;
+          if (m.op === 'flags' && cached?.epoch === epoch && m.keys.every((k) => cached.slots.has(k))) {
+            const flags = m.keys.map((k) => contains(selected, cached.slots.get(k)));
+            listeners.forEach((f) => f({ ...m, rev, flags }));
+            return;
+          }
+          const result = await core.command(m);
+          if (result.epoch !== latest.current.epoch) return;
+          if (result.items)
+            cached = { epoch, slots: new Map(result.items.map(({ key }, i) => [key, result.slots[i]])) };
+          listeners.forEach((f) => f(result));
         } catch (e) {
-          report(e);
+          if (m.epoch === latest.current.epoch) report(e);
         }
       },
     };
   }, [core]);
   async function load(files) {
-    if (loading || !files?.length) return;
+    if (opening.current || !files?.length) return;
     cancel();
+    opening.current = true;
     setLoading(true);
     try {
       apply(await core.open(files));
@@ -79,9 +111,30 @@ function Workspace({ core, initial, ready }) {
     } catch (e) {
       report(e);
     } finally {
+      opening.current = false;
       setLoading(false);
     }
   }
+  async function recoverWorker() {
+    opening.current = true;
+    cancel();
+    setLoading(true);
+    setWorkerError('');
+    try {
+      apply(await core.restore());
+      setError('Worker restarted. Restored the last committed selection. Undo history was reset.');
+    } catch (e) {
+      setWorkerError(e.message);
+    } finally {
+      opening.current = false;
+      setLoading(false);
+    }
+  }
+  useLayoutEffect(() => {
+    core.onFailure(recoverWorker);
+    return () => core.onFailure(null);
+  }, [core]);
+
   function draw() {
     const el = canvas.current;
     if (!el || !gpu.current || document.hidden) return;
@@ -109,7 +162,20 @@ function Workspace({ core, initial, ready }) {
     });
     try {
       gpu.current.draw(latest.current.scene, latest.current, rects);
-      drawn.current = latest.current;
+      const state = latest.current;
+      if (observer.current && drawn.current !== state && state.inputSeq !== undefined) {
+        const notify = observer.current;
+        const frame = {
+          tag: state.inputSeq,
+          state,
+          completed: gpu.current.completed(),
+          depth: core.workerInfo().maxDepth,
+        };
+        // Layout updates to the flags of the current table page run
+        // synchronously in the same React commit.
+        queueMicrotask(() => notify(frame));
+      }
+      drawn.current = state;
     } catch (e) {
       report(e);
     }
@@ -117,16 +183,27 @@ function Workspace({ core, initial, ready }) {
   useLayoutEffect(draw, [data, online]);
   useEffect(() => {
     let unmounted = false;
+    let failed = false,
+      stable;
     const loss = (e) => {
-      if (!unmounted) {
-        report(e);
-        setOnline(false);
-      }
+      if (unmounted || failed) return;
+      failed = true;
+      cancel();
+      setOnline(false);
+      setGpuError(e.message);
+      // Retain the Worker and the current CPU scene through device loss.
+      // Give up on a repeatedly failing GPU, leaving the table usable.
+      if (gpu.current && recoveries.current++ < 2) retry((n) => n + 1);
+      gpu.current = null;
     };
     createRenderer(canvas.current, loss)
       .then((renderer) => {
-        if (unmounted) return renderer.destroy();
+        if (unmounted || failed) return renderer.destroy();
         gpu.current = renderer;
+        stable = setTimeout(() => {
+          recoveries.current = 0;
+        }, 5000);
+        setGpuError('');
         setOnline(true);
       })
       .catch(loss);
@@ -143,17 +220,52 @@ function Workspace({ core, initial, ready }) {
     document.addEventListener('visibilitychange', resized);
     return () => {
       unmounted = true;
+      clearTimeout(stable);
       observer.disconnect();
       window.removeEventListener('resize', resized);
       window.removeEventListener('blur', cancel);
       document.removeEventListener('visibilitychange', resized);
       gpu.current?.destroy();
+      gpu.current = null;
     };
-  }, []);
+  }, [attempt]);
   useEffect(() => {
-    if (online && ready)
+    if (online && ready && !notified.current) {
+      notified.current = true;
       ready({
-        renderer: gpu.current,
+        get renderer() {
+          return gpu.current;
+        },
+        workerInfo: core.workerInfo,
+        terminateWorker: core.terminate,
+        observe(fn) {
+          observer.current = fn;
+          return () => {
+            observer.current = null;
+          };
+        },
+        async settled() {
+          // Includes asynchronous sort/page requests after a scene change.
+          const start = performance.now();
+          do {
+            await Promise.resolve();
+            const tbody = document.querySelector('tbody');
+            const state = latest.current;
+            if (
+              gpu.current &&
+              !core.depth() &&
+              drawn.current === state &&
+              tbody?.dataset.rev === state.rev &&
+              tbody.dataset.epoch === state.epoch &&
+              tbody.closest('table').ariaBusy === 'false'
+            ) {
+              await gpu.current.completed();
+              if (state === latest.current && !core.depth()) return;
+            }
+            await new Promise((resolve) => setTimeout(resolve, 0));
+          } while (performance.now() - start < 10000);
+          throw Error('Workspace failed to settle.');
+        },
         drawn: () => drawn.current,
         state: () => latest.current,
         read: () => gpu.current.readback(),
@@ -161,27 +273,22 @@ function Workspace({ core, initial, ready }) {
         boxes: boxes.current,
         canvas: canvas.current,
       });
+    }
   }, [online]);
   function cancel() {
     const g = gesture.current;
     if (!g) return;
-    if (g.raf) cancelAnimationFrame(g.raf);
     g.brush.remove();
     gesture.current = null;
     command({ op: 'cancel' });
   }
   function start(e, view) {
-    if (!online || gesture.current || e.button !== 0) return;
+    if (opening.current || !online || gesture.current || e.button !== 0) return;
     const el = e.currentTarget,
       r = el.getBoundingClientRect();
     const a = [e.clientX - r.left, e.clientY - r.top];
     const mode = e.altKey ? 'subtract' : e.ctrlKey || e.metaKey ? 'toggle' : e.shiftKey ? 'add' : 'replace';
-    try {
-      core.command({ op: 'begin', mode });
-    } catch (err) {
-      report(err);
-      return;
-    }
+    command({ op: 'begin', mode });
     if (e.isTrusted) el.setPointerCapture(e.pointerId);
     const brush = document.createElement('div');
     brush.className = 'brush';
@@ -197,10 +304,9 @@ function Workspace({ core, initial, ready }) {
       dy = b[1] - a[1],
       click = Math.hypot(dx, dy) < 3;
     if (final) {
-      if (g.raf) cancelAnimationFrame(g.raf);
       brush.remove();
       gesture.current = null;
-      command({ op: 'finish', view, size, a, b, click });
+      command({ op: 'finish', view, size, a, b, click }, e.nativeEvent.geodaTag);
     } else {
       Object.assign(brush.style, {
         left: Math.min(a[0], b[0]) + 'px',
@@ -208,15 +314,13 @@ function Workspace({ core, initial, ready }) {
         width: Math.abs(dx) + 'px',
         height: Math.abs(dy) + 'px',
       });
-      g.b = b;
-      if (!g.raf && !click)
-        g.raf = requestAnimationFrame(() => {
-          g.raf = 0;
-          if (g === gesture.current) command({ op: 'preview', view, size, a, b: g.b });
-        });
+      if (!click || g.moved) {
+        g.moved = true;
+        command({ op: 'preview', view, size, a, b }, e.nativeEvent.geodaTag);
+      }
     }
   }
-  const stats = { selected: selected.length, rows: rows.length, epoch, rev, name, x: theme.x, y: theme.y };
+  const stats = { selected: selected.length, rows: rowCount, epoch, rev, name, x: theme.x, y: theme.y };
 
   return (
     <>
@@ -244,7 +348,7 @@ function Workspace({ core, initial, ready }) {
             <button
               key={label}
               id={label.toUpperCase()}
-              disabled={label === 'Undo' && !data.undo}
+              disabled={loading || (label === 'Undo' && !data.undo)}
               onClick={() => command({ op: label.toLowerCase() })}
             >
               {label}
@@ -253,25 +357,31 @@ function Workspace({ core, initial, ready }) {
         </div>
         <div className="metrics">
           <strong>
-            {selected.length.toLocaleString()} / {rows.length.toLocaleString()} selected
+            {selected.length.toLocaleString()} / {rowCount.toLocaleString()} selected
           </strong>
           <span>Selected OLS &nbsp;{Number.isFinite(s[6]) ? s[6].toFixed(4) : '—'}</span>
         </div>
       </div>
-      <div className="tools">
+      <div className="tools" inert={loading}>
         <ThemeControls theme={theme} onChange={(settings) => command({ op: 'theme', ...settings })} />
       </div>
       {error && (
         <div className="alert" role="alert">
-          {error}{' '}
-          {online ? (
-            <button onClick={() => setError('')}>Dismiss</button>
-          ) : (
-            'Table and statistics remain available.'
-          )}
+          {error} <button onClick={() => setError('')}>Dismiss</button>
         </div>
       )}
-      <div className="board">
+      {workerError && (
+        <div className="alert" role="alert">
+          {workerError} <button onClick={recoverWorker}>Retry Worker</button>
+        </div>
+      )}
+      {gpuError && (
+        <div className="alert" role="alert">
+          {gpuError} Table and statistics remain available.{' '}
+          <button onClick={() => retry((n) => n + 1)}>Retry WebGPU</button>
+        </div>
+      )}
+      <div className="board" inert={loading}>
         <canvas ref={canvas} aria-hidden="true" />
         {names.map((title, i) => (
           <div className="panel" key={title}>

@@ -33,7 +33,7 @@ function tableCommand(message) {
   }
 }
 
-function createTable({ send, bounds }) {
+function createTable({ send, bounds, sustained }) {
   const table = new BrowserWindow({
     ...bounds,
     title: 'Table · GeoDa Next',
@@ -42,6 +42,7 @@ function createTable({ send, bounds }) {
     backgroundColor: '#f7f8fa',
     webPreferences: {
       preload: path.join(__dirname, 'table-preload.cjs'),
+      additionalArguments: sustained ? ['--verify-dom'] : [],
       nodeIntegration: false,
       contextIsolation: true,
       sandbox: true,

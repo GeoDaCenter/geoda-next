@@ -1,5 +1,6 @@
 //! Single-session Wasm adapter. Only Rust allocates buffers. Commands and
-//! replies are JSON, file bytes follow the header without base64 expansion.
+//! replies are JSON except for the hot selection path, which exposes a
+//! borrowed u32 slot buffer. File bytes follow the header without base64.
 use crate::{
     dataset::Dataset,
     model::{Data, Kind, Layout},
@@ -36,6 +37,9 @@ enum Request {
         keys: Vec<String>,
         request: u64,
     },
+    Restore {
+        slots: Vec<usize>,
+    },
     Rows {
         base: String,
         mode: String,
@@ -69,6 +73,7 @@ struct Workspace {
     data: Option<Data>,
     input: Vec<u8>,
     output: Vec<u8>,
+    selected: Vec<u32>,
 }
 thread_local! {static WORK:RefCell<Workspace>=RefCell::default();}
 
@@ -153,6 +158,9 @@ impl Workspace {
                         "start":start,"flags":d.table.flags(&keys)?}),
                     )
                 }
+                Request::Restore { slots } => {
+                    d.table.store.restore(&slots).map_err(|e| e.to_string())?
+                }
                 Request::Rows { base, mode, keys } => d.table.rows(&base, &mode, &keys)?,
                 Request::Begin { mode } => {
                     let mode = match mode.as_str() {
@@ -204,14 +212,17 @@ impl Workspace {
         let d = self.data.as_mut().unwrap();
         let store = &d.table.store;
         d.plot.set_selection(store.bits());
-        let selected: Vec<usize> = store
-            .bits()
-            .iter()
-            .enumerate()
-            .filter_map(|(i, &b)| (b != 0).then_some(i))
-            .collect();
+        self.selected.clear();
+        self.selected.extend(
+            store
+                .bits()
+                .iter()
+                .enumerate()
+                .filter_map(|(i, &b)| (b != 0).then_some(i as u32)),
+        );
+        debug_assert_eq!(self.selected.len(), store.count());
         let mut reply = json!({"epoch":self.epoch.to_string(),"rev":store.revision().to_string(),
-            "selected":selected,"undo":store.can_undo(),"statistics":d.plot.statistics(),"bins":d.plot.counts().1});
+            "selectedCount":self.selected.len(),"undo":store.can_undo(),"statistics":d.plot.statistics(),"bins":d.plot.counts().1});
         if changed_scene {
             let polygons: Vec<_> = d
                 .polygons
@@ -249,4 +260,16 @@ pub extern "C" fn dispatch(header: usize) -> usize {
 #[no_mangle]
 pub extern "C" fn reply_len() -> usize {
     WORK.with(|w| w.borrow().output.len())
+}
+
+// Copy before the next dispatch. The Worker transfers its copy to the UI,
+// never the underlying Wasm memory. Only selection replies carry the count.
+#[no_mangle]
+pub extern "C" fn selected_slots_ptr() -> usize {
+    WORK.with(|w| w.borrow().selected.as_ptr() as usize)
+}
+
+#[no_mangle]
+pub extern "C" fn selected_slots_len() -> usize {
+    WORK.with(|w| w.borrow().selected.len())
 }

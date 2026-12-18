@@ -1,8 +1,11 @@
 mod base;
 mod gpu;
+#[cfg(feature = "window-probe")]
+mod lifecycle;
 mod model;
 mod polygon;
 mod session;
+mod sustained;
 use geoda_plot_core::selection::Mode;
 use serde_json::json;
 #[cfg(feature = "pixel-probe")]
@@ -29,13 +32,15 @@ fn enabled(key: &str) -> bool {
     env::var(key).as_deref() == Ok("1")
 }
 enum Event {
-    Line(String),
+    DeviceLost(u64),
+    Line(String, Instant),
     Loaded(Result<Box<(Data, Base)>, String>),
 }
 struct App {
     data: Data,
     base: Base,
     gpu: Gpu,
+    generation: u64,
     views: Vec<View>,
     bench: bool,
     scatter: bool,
@@ -50,6 +55,8 @@ struct App {
     loading: bool,
     seq: usize,
     epoch: u64,
+    page_keys: Vec<String>,
+    replay: Option<sustained::Replay>,
 }
 impl App {
     fn open(&mut self, el: &ActiveEventLoop, k: Kind) {
@@ -57,6 +64,13 @@ impl App {
         let [x, y, w, h] = self.area;
         let (x, y, w, h) = if self.bench {
             (x + 288 * (i % 6), y + 90 + 234 * (i / 6), 285, 199)
+        } else if self.replay.is_some() {
+            (
+                x + (w / 2) * (i % 2),
+                y + 90 + (h - 90) / 2 * (i / 2),
+                584,
+                328,
+            )
         } else {
             let a = w / 2;
             let b = (h - 90) / 2;
@@ -72,14 +86,40 @@ impl App {
             .with_inner_size(LogicalSize::new(w, h))
             .with_min_inner_size(LogicalSize::new(175, 140))
             .with_position(LogicalPosition::new(x, y))
-            .with_window_level(if self.bench || enabled("GEODA_SMOKE") {
-                WindowLevel::AlwaysOnTop
-            } else {
-                WindowLevel::Normal
-            });
+            .with_window_level(
+                if self.bench || self.replay.is_some() || enabled("GEODA_SMOKE") {
+                    WindowLevel::AlwaysOnTop
+                } else {
+                    WindowLevel::Normal
+                },
+            );
         let window = el.create_window(attrs).unwrap();
         self.views
             .push(self.gpu.view(window, k, &self.data, &self.base));
+        if self.replay.is_some() && k == Kind::Map {
+            let v = self.views.last_mut().unwrap();
+            v.layer = false;
+            v.configure(&self.gpu, &self.data, &self.base);
+        }
+    }
+    fn rebuild(&mut self) {
+        assert!(
+            !self.bench && self.replay.is_none(),
+            "device lost during performance measurement"
+        );
+        self.generation += 1;
+        let gpu = Gpu::new(&self.data);
+        gpu.watch(self.proxy.clone(), self.generation);
+        if self.data.table.store.is_active() {
+            self.data.table.store.cancel().unwrap();
+        }
+        self.views = self
+            .views
+            .drain(..)
+            .map(|v| gpu.restore(v, &self.data, &self.base))
+            .collect();
+        self.gpu = gpu;
+        self.link();
     }
     fn render(&mut self) -> usize {
         self.gpu
@@ -88,9 +128,16 @@ impl App {
     fn notify(&mut self) {
         self.seq += 1;
         let d = &self.data;
-        let stats = json!({"seq":self.seq,"epoch":self.epoch.to_string(),"rev":d.table.store.revision().to_string(),
+        let mut stats = json!({"seq":self.seq,"epoch":self.epoch.to_string(),"rev":d.table.store.revision().to_string(),
             "selected":d.table.store.count(),"rows":d.rows.len(),"slope":d.plot.statistics()[6],"calls":d.calls,
             "undo":d.table.store.can_undo(),"name":d.name,"x":d.theme.x,"y":d.theme.y,"theme":d.theme.metadata()});
+        if !self.page_keys.is_empty() {
+            let flags = d
+                .table
+                .flags(&self.page_keys)
+                .expect("page keys belong to this dataset");
+            stats["pageFlags"] = json!({"keys": self.page_keys, "flags":flags});
+        }
         println!("GEODA_STATS {stats}");
     }
     fn link(&mut self) -> usize {
@@ -118,6 +165,9 @@ impl App {
                 "GEODA_LINK {}",
                 json!({"keys":keys,"bins":d.plot.counts().1,"drawn":drawn,"layouts":layouts,"statistics":d.plot.statistics(),"total":d.plot.counts().0,"colors":if d.rows.len()==85 {Some(&d.theme.colors)}else{None}})
             );
+        }
+        if self.replay.is_some() {
+            assert_eq!(drawn, 3);
         }
         self.notify();
         drawn
@@ -234,6 +284,11 @@ impl ApplicationHandler<Event> for App {
         if !self.views.is_empty() {
             return;
         }
+        #[cfg(feature = "window-probe")]
+        if enabled("GEODA_WINDOW_PROBE") {
+            self.probe_windows(el, "1");
+            return;
+        }
         if self.bench {
             for i in 0..24 {
                 self.open(
@@ -259,7 +314,11 @@ impl ApplicationHandler<Event> for App {
     }
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
         if self.next.is_some_and(|t| Instant::now() >= t) {
-            self.tick(el)
+            if self.replay.is_some() {
+                self.replay_tick(el)
+            } else {
+                self.tick(el)
+            }
         }
         if let Some(t) = self.next {
             el.set_control_flow(ControlFlow::WaitUntil(t))
@@ -267,7 +326,19 @@ impl ApplicationHandler<Event> for App {
     }
     fn user_event(&mut self, el: &ActiveEventLoop, event: Event) {
         let msg = match event {
-            Event::Line(msg) => msg,
+            Event::DeviceLost(generation) => {
+                if self.generation == generation {
+                    self.rebuild();
+                }
+                return;
+            }
+            Event::Line(msg, received) => {
+                if self.replay.is_some() && msg.starts_with("DOM ") {
+                    self.ack(&msg, received);
+                    return;
+                }
+                msg
+            }
             Event::Loaded(result) => {
                 self.loading = false;
                 match result {
@@ -282,6 +353,11 @@ impl ApplicationHandler<Event> for App {
         };
         if msg == "EXIT" {
             el.exit();
+            return;
+        }
+        #[cfg(feature = "window-probe")]
+        if enabled("GEODA_WINDOW_PROBE") {
+            self.probe_windows(el, &msg);
             return;
         }
         if self.bench {
@@ -307,6 +383,11 @@ impl ApplicationHandler<Event> for App {
                 );
                 self.render();
                 println!("GEODA_OPEN {} {}", msg, self.views.len())
+            }
+            "TEST_DEVICE" if enabled("GEODA_LINK_TEST") => {
+                let ids: Vec<_> = self.views.iter().map(|v| v.window.id()).collect();
+                self.rebuild();
+                assert!(self.views.iter().map(|v| v.window.id()).eq(ids));
             }
             "TEST_VISIBLE" if enabled("GEODA_LINK_TEST") => {
                 if self.views.len() == 3 && self.test_windows() {
@@ -469,14 +550,17 @@ fn main() {
     let proxy = el.create_proxy();
     std::thread::spawn(move || {
         for line in io::stdin().lock().lines().map_while(Result::ok) {
-            if proxy.send_event(Event::Line(line)).is_err() {
+            if proxy.send_event(Event::Line(line, Instant::now())).is_err() {
                 return;
             }
         }
-        let _ = proxy.send_event(Event::Line("EXIT".into()));
+        let _ = proxy.send_event(Event::Line("EXIT".into(), Instant::now()));
     });
     let area = serde_json::from_str(&env::var("GEODA_AREA").unwrap()).unwrap();
-    let sample = if bench || (enabled("GEODA_SMOKE") && !enabled("GEODA_LINK_TEST")) {
+    let sample = if bench
+        || enabled("GEODA_SUSTAINED")
+        || (enabled("GEODA_SMOKE") && !enabled("GEODA_LINK_TEST"))
+    {
         "Points.geojson"
     } else {
         "Guerry.geojson"
@@ -488,6 +572,7 @@ fn main() {
         data,
         base,
         gpu,
+        generation: 0,
         views: vec![],
         bench,
         scatter: enabled("GEODA_SCATTER_ONLY"),
@@ -505,6 +590,9 @@ fn main() {
         loading: false,
         seq: 0,
         epoch: 1,
+        page_keys: Vec::new(),
+        replay: enabled("GEODA_SUSTAINED").then(sustained::Replay::new),
     };
+    app.gpu.watch(app.proxy.clone(), app.generation);
     el.run_app(&mut app).unwrap()
 }

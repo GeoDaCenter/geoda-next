@@ -37,6 +37,26 @@ pub struct View {
     resources: Option<g::BindGroup>,
     pub layout: Layout,
 }
+// Use an AppKit layer-hosting view. wgpu can render directly into a
+// CAMetalLayer root instead of installing an observer sublayer per surface.
+// AppKit owns the root after setLayer and releases it with the window.
+#[cfg(target_os = "macos")]
+fn host_metal_layer(window: &Window) {
+    use objc2::{class, msg_send, rc::Retained, runtime::AnyObject};
+    let RawWindowHandle::AppKit(handle) = window.window_handle().unwrap().as_raw() else {
+        unreachable!()
+    };
+    // SAFETY: called only by winit on the main thread with a live NSView.
+    // +new returns an owned CAMetalLayer (a CALayer subclass); -setLayer:
+    // retains it. NSView requires setting the layer before wantsLayer.
+    unsafe {
+        let view = handle.ns_view.cast::<NSView>().as_ref();
+        let layer: Retained<AnyObject> = msg_send![class!(CAMetalLayer), new];
+        let _: () = msg_send![view, setLayer: &*layer];
+        view.setWantsLayer(true);
+    }
+}
+
 impl View {
     pub fn native_id(&self) -> isize {
         self.window_number(true)
@@ -54,7 +74,7 @@ impl View {
         {
             w.windowNumber()
         } else {
-            if !crate::enabled("GEODA_LINK_TEST") {
+            if !crate::enabled("GEODA_LINK_TEST") && !crate::enabled("GEODA_WINDOW_PROBE") {
                 eprintln!(
                     "Window {:?} #{} visible={} occlusion={:?} position={:?}",
                     self.kind,
@@ -73,6 +93,17 @@ impl View {
             return;
         }
         let dpi = self.window.scale_factor() as f32;
+        // A layer-hosting view owns the scale update when moving displays.
+        #[cfg(target_os = "macos")]
+        if let RawWindowHandle::AppKit(h) = self.window.window_handle().unwrap().as_raw() {
+            // SAFETY: the live NSView owns the root installed by host_metal_layer.
+            unsafe {
+                let view = h.ns_view.cast::<NSView>().as_ref();
+                let layer: objc2::rc::Retained<objc2::runtime::AnyObject> =
+                    objc2::msg_send![view, layer];
+                let _: () = objc2::msg_send![&*layer, setContentsScale: f64::from(dpi)];
+            }
+        }
         self.layout = data.layout(
             self.kind,
             [size.width as f32 / dpi, size.height as f32 / dpi],
@@ -184,15 +215,15 @@ impl Gpu {
     }
     pub fn new(data: &Data) -> Self {
         let instance = g::Instance::new(&g::InstanceDescriptor {
-            backends: g::Backends::METAL,
+            backends: g::Backends::PRIMARY,
             ..Default::default()
         });
         let adapter = pollster::block_on(instance.request_adapter(&Default::default()))
-            .expect("Metal adapter");
+            .expect("No compatible native graphics adapter");
         let (device, queue) =
             pollster::block_on(adapter.request_device(&Default::default(), None)).unwrap();
         eprintln!(
-            "BACKEND wgpu-metal {:?} {:?}",
+            "BACKEND wgpu {:?} {:?}",
             adapter.get_info().name,
             adapter.get_info().backend
         );
@@ -285,7 +316,44 @@ impl Gpu {
         }
     }
     pub fn view(&self, window: Window, kind: Kind, data: &Data, base: &Base) -> View {
-        let window = Arc::new(window);
+        #[cfg(target_os = "macos")]
+        host_metal_layer(&window);
+        self.attach(
+            Arc::new(window),
+            kind,
+            data,
+            base,
+            [0., 0., 1.],
+            data.basemap(),
+        )
+    }
+
+    pub fn watch(&self, proxy: winit::event_loop::EventLoopProxy<crate::Event>, generation: u64) {
+        self.device
+            .set_device_lost_callback(move |reason, message| {
+                if reason == g::DeviceLostReason::Unknown {
+                    eprintln!("Graphics device lost: {message}");
+                    let _ = proxy.send_event(crate::Event::DeviceLost(generation));
+                }
+            });
+    }
+
+    pub fn restore(&self, v: View, data: &Data, base: &Base) -> View {
+        // Release the old surface before binding the same native window.
+        let (window, kind, camera, layer) = (v.window.clone(), v.kind, v.camera, v.layer);
+        drop(v);
+        self.attach(window, kind, data, base, camera, layer)
+    }
+
+    fn attach(
+        &self,
+        window: Arc<Window>,
+        kind: Kind,
+        data: &Data,
+        base: &Base,
+        camera: [f32; 3],
+        layer: bool,
+    ) -> View {
         let surface = self.instance.create_surface(window.clone()).unwrap();
         let uniform = self.device.create_buffer(&g::BufferDescriptor {
             label: None,
@@ -299,8 +367,8 @@ impl Gpu {
             uniform,
             kind,
             resources: None,
-            camera: [0., 0., 1.],
-            layer: data.basemap(),
+            camera,
+            layer,
             anchor: None,
             cursor: [0.; 2],
             layout: data.layout(kind, [285., 199.], [0., 0., 1.]),
@@ -321,6 +389,14 @@ impl Gpu {
         self.queue
             .write_buffer(&self.mask, 0, bytemuck::cast_slice(&mask))
     }
+    #[cfg(feature = "window-probe")]
+    pub fn check_live_resources(&self, count: usize) {
+        let report = self.instance.generate_report().unwrap();
+        assert_eq!(report.surfaces.num_kept_from_user, count);
+        assert_eq!(report.hub.bind_groups.num_kept_from_user, count);
+        assert_eq!(report.hub.buffers.num_kept_from_user, count + 2);
+    }
+
     pub fn wait(&self) {
         self.device.poll(g::Maintain::Wait);
     }

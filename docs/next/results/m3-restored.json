@@ -1,0 +1,23 @@
+{
+  "rows": 85,
+  "keys": [
+    "29",
+    "30",
+    "42",
+    "56",
+    "79",
+    "81",
+    "82"
+  ],
+  "x": "Wealth",
+  "y": "Infants",
+  "field": "Crm_prs",
+  "matched": true,
+  "worker": {
+    "name": "geoda-core",
+    "dedicated": true,
+    "wasm": true,
+    "maxDepth": 1,
+    "restarts": 0
+  }
+}

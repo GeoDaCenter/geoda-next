@@ -3,12 +3,12 @@ const esbuild = require('esbuild');
 const out = 'dist/web/';
 fs.mkdirSync(out + 'guerry', { recursive: true });
 esbuild.buildSync({
-  entryPoints: ['apps/web/main.js'],
+  entryPoints: { app: 'apps/web/main.js', worker: 'apps/web/worker.js' },
   bundle: true,
   minify: true,
   format: 'esm',
   loader: { '.wgsl': 'text' },
-  outfile: out + 'app.js',
+  outdir: out,
 });
 fs.copyFileSync('target/wasm32-unknown-unknown/release/geoda_plot_core.wasm', out + 'geoda.wasm');
 fs.copyFileSync('apps/web/index.html', out + 'index.html');

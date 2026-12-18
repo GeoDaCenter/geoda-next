@@ -3,12 +3,34 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { Grid } from '../shared/Grid.jsx';
 const client = window.geoTable;
+// Consume the matching page flags delivered with this exact revision.
+// A sort/page change still goes through the regular, validated IPC route.
+function pageClient({ epoch, rev, pageFlags }) {
+  if (!pageFlags) return client;
+  let receive;
+  return {
+    onPage(callback) {
+      receive = callback;
+      return client.onPage(callback);
+    },
+    send(message) {
+      if (message.op === 'flags' && message.epoch === epoch &&
+          message.keys.length === pageFlags.keys.length &&
+          message.keys.every((key, i) => key === pageFlags.keys[i])) {
+        const { start, request } = message;
+        receive({ epoch, rev, start, request, flags: pageFlags.flags });
+      } else client.send(message);
+    },
+  };
+}
+
 function Table() {
   const [stats, setStats] = useState(null);
   useLayoutEffect(
     () =>
       client.onStats((next) => {
-        document.title = 'Table · ' + next.name;
+        const title = 'Table · ' + next.name;
+        if (document.title !== title) document.title = title;
         setStats((prior) => {
           if (
             prior &&
@@ -21,7 +43,16 @@ function Table() {
       }),
     []
   );
-  return stats ? <Grid client={client} key={stats.epoch} stats={stats} /> : <header>Loading table…</header>;
+  // A merged gesture can return to the same row set without changing the
+  // revision. Count that DOM delivery once per published sequence as well.
+  useLayoutEffect(() => {
+    if (client.verify && stats) {
+      const main = document.querySelector('main');
+      main.dataset.rev = stats.rev;
+      main.dataset.seq = stats.seq;
+    }
+  }, [stats]);
+  return stats ? <Grid client={pageClient(stats)} key={stats.epoch} stats={stats} /> : <header>Loading table…</header>;
 }
 
 // Subscribe before the main process sends the initial did-finish-load snapshot.

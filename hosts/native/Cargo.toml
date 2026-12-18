@@ -18,3 +18,4 @@ objc2-app-kit = {version="0.3", default-features=false, features=["NSWindow","NS
 
 [features]
 pixel-probe = []
+window-probe = []

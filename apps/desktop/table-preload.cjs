@@ -9,7 +9,26 @@ function listen(channel, callback) {
 }
 
 contextBridge.exposeInMainWorld('geoTable', {
+  verify: process.argv.includes('--verify-dom'),
   onStats: (callback) => listen('stats', callback),
   onPage: (callback) => listen('page', callback),
   send: (message) => ipcRenderer.send('table-command', message),
 });
+
+// Observe the actual committed DOM (including the selected state of every
+// displayed key). The native recorder stamps this reply on its stdin thread.
+if (process.argv.includes('--verify-dom')) {
+  let delivered;
+  const observer = new MutationObserver(() => {
+    const body = document.querySelector('tbody[data-rev]');
+    const main = document.querySelector('main');
+    if (!body || body.dataset.rev !== main.dataset.rev || delivered === main.dataset.seq) return;
+    delivered = main.dataset.seq;
+    const flags = Array.from(body.rows, (row, i) => {
+      if (row.dataset.key !== 'row:' + (i + 1)) return '?';
+      return row.ariaSelected === 'true' ? '1' : row.ariaSelected === 'false' ? '0' : '?';
+    }).join('');
+    ipcRenderer.send('dom', delivered, flags);
+  });
+  observer.observe(document, { attributes: true, attributeFilter: ['data-rev', 'data-seq'], subtree: true });
+}

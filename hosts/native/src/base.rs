@@ -126,11 +126,20 @@ impl Base {
                 }
             }
         }
-        let font = Font::from_bytes(
-            fs::read("/System/Library/Fonts/Supplemental/Arial.ttf").unwrap(),
-            Default::default(),
-        )
-        .unwrap();
+        let font = std::env::var_os("GEODA_FONT")
+            .into_iter()
+            .chain(
+                [
+                    "/System/Library/Fonts/Supplemental/Arial.ttf",
+                    "/System/Library/Fonts/Helvetica.ttc",
+                    "C:/Windows/Fonts/arial.ttf",
+                    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+                    "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
+                ]
+                .map(Into::into),
+            )
+            .find_map(|path| Font::from_bytes(fs::read(path).ok()?, Default::default()).ok())
+            .expect("No supported font. Set GEODA_FONT to the path of a TrueType font.");
         Self {
             land,
             rivers,

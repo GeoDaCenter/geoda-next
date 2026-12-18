@@ -13,15 +13,15 @@ const metrics = (times) => {
     p95: sorted[Math.ceil(0.95 * times.length) - 1],
   };
 };
-async function run({ load, state, drawn, boxes, canvas, renderer }) {
+async function run({ load, state, drawn, boxes, canvas, renderer, settled, workerInfo }) {
   const raw = await (await fetch('./Points.geojson')).blob();
   const start = performance.now();
   await load([new File([raw], 'Points.geojson')]);
+  await settled();
   await paint();
   await paint();
-  await renderer.completed();
   const scene = state().scene;
-  expect(scene.rows.length === 100000, '100k import failed');
+  expect(scene.rowCount === 100000, '100k import failed');
   const importMs = performance.now() - start;
   const el = boxes[1],
     b = el.getBoundingClientRect();
@@ -40,13 +40,11 @@ async function run({ load, state, drawn, boxes, canvas, renderer }) {
   // overwrite the final selection, and cancelling must restore it.
   pointer('down', 0.1, 0.2);
   pointer('move', 0.9, 0.8);
-  await paint();
-  await paint();
+  await settled();
   const preview = state().selected.length;
   pointer('move', 0.8, 0.6);
   pointer('up', 0.4, 0.5);
-  await paint();
-  await paint();
+  await settled();
   expect(preview > state().selected.length && state().selected.length > 0, 'preview or final state lost');
   const saved = state().selected.join(',');
   pointer('down', 0.3, 0.2);
@@ -54,14 +52,17 @@ async function run({ load, state, drawn, boxes, canvas, renderer }) {
   await paint();
   await paint();
   pointer('cancel', 0.8, 0.6);
-  await paint();
+  await settled();
   expect(saved === state().selected.join(','), 'cancel changed selection');
   const coalesced = [],
     snapshots = [];
   const { fround: f } = Math,
     W = f(b.width),
     H = f(b.height);
-  const xy = scene.rows.map((r) => [f(f(r[2]) * W), f(f(r[3]) * H)]);
+  const xy = Array.from({ length: scene.rowCount }, (_, i) => [
+    f(scene.rows[4 * i + 2] * W),
+    f(scene.rows[4 * i + 3] * H),
+  ]);
   const rows = document.querySelector('tbody');
   const flags = [];
   for (let i = 0; i < 66; i++) {
@@ -71,10 +72,7 @@ async function run({ load, state, drawn, boxes, canvas, renderer }) {
     const [l, top] = pointer('down', x, 0.21);
     pointer('move', x + 0.25, 0.71);
     const [right, bottom] = pointer('up', x + 0.34, 0.79);
-    // Drain React's discrete events, then wait for the GPU and table.
-    await Promise.resolve();
-    for (let j = 0; j < 5 && (drawn() !== state() || rows.dataset.rev !== state().rev); j++) await paint();
-    await renderer.completed();
+    await settled();
     const elapsed = performance.now() - t;
     const s = state();
     expect(drawn() === s && rows.dataset.rev === s.rev, 'stale final frame');
@@ -132,11 +130,12 @@ async function run({ load, state, drawn, boxes, canvas, renderer }) {
     capacity.push({ views: n, width: w, height: h, renderQueueMs: metrics(times.slice(6)) });
   }
   await post({
+    worker: workerInfo(),
     browser: navigator.userAgent,
     canvas: [canvas.width, canvas.height],
     dpr: devicePixelRatio,
     importMs,
-    rows: scene.rows.length,
+    rows: scene.rowCount,
     matchedMasks: flags.length,
     brushThroughTableAndQueueMs: metrics(coalesced),
     capacity,

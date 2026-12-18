@@ -120,19 +120,11 @@ export async function createRenderer(canvas, onError = console.error) {
 
   function upload(scene, map) {
     if (scene !== current) {
-      const n = scene.rows.length;
+      const n = scene.rowCount;
       if (!n || n * 16 > device.limits.maxStorageBufferBindingSize)
         throw new Error('Dataset does not fit this WebGPU device.');
-      const rows = new Float32Array(n * 4),
-        colors = new Uint32Array(n);
-      hasMapPoints = false;
-      for (let i = 0; i < n; i++) {
-        const row = scene.rows[i];
-        rows.set(row, i * 4);
-        if (row[0] >= 0 && row[1] >= 0) hasMapPoints = true;
-        const [r, g, b] = scene.colors[i];
-        colors[i] = r | (g << 8) | (b << 16);
-      }
+      const { rows, colors } = scene;
+      hasMapPoints = scene.hasMapPoints;
       mask = new Uint32Array(n);
       for (const buffer of buffers) buffer.destroy();
       buffers = [rows, colors, mask].map((data) => {
@@ -251,7 +243,7 @@ export async function createRenderer(canvas, onError = console.error) {
           pass.setScissorRect(l, t, Math.min(width, x + w + pad) - l, Math.min(height, y + h + pad) - t);
         }
         pass.setPipeline(pipeline.points);
-        pass.draw(4, scene.rows.length * (selection ? 2 : 1));
+        pass.draw(4, scene.rowCount * (selection ? 2 : 1));
       }
     }
     pass.end();
@@ -292,5 +284,11 @@ export async function createRenderer(canvas, onError = console.error) {
       buffer.destroy();
     }
   }
-  return { draw, destroy, readback, completed: () => queue.onSubmittedWorkDone() };
+  return {
+    draw,
+    destroy,
+    readback,
+    loseDevice: () => device.destroy(),
+    completed: () => queue.onSubmittedWorkDone(),
+  };
 }

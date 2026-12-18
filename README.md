@@ -1,8 +1,8 @@
 # GeoDa Next
 
-桌面版由 Electron + React 承载工具栏和属性表，winit + wgpu 管理独立的地图和图表窗口。浏览器版使用一个 WebGPU 画布和一张 React 表格。两个宿主共用 Rust 数据模型、选择事务、几何命中、分类、分箱和回归，也共用 React 变量选择器、图例与表格。
+桌面版由 Electron + React 承载工具栏和属性表，winit + wgpu 管理独立的地图和图表窗口。浏览器版由专用 Web Worker 运行 Rust/Wasm，主线程管理 WebGPU 画布、输入和 React 表格。两个宿主共用 Rust 数据模型、选择事务、几何命中、分类、分箱和回归，也共用 React 变量选择器、图例与表格。
 
-[Desktop 与 Web 验证结果](docs/next/parity.md) · [四视图截图](docs/next/results/workspace.png) · [早期桌面验证](docs/next/guerry.md)
+[10 万行持续刷选实测](docs/next/continuous.md) · [Desktop 与 Web 验证结果](docs/next/parity.md) · [四视图截图](docs/next/results/workspace.png) · [早期桌面验证](docs/next/guerry.md)
 
 [架构与计划](docs/next/README.md) · [开发任务板](docs/next/board.html) · [功能对照与教材](docs/next/coverage.md) · [原型迁入清单](docs/import.json) · [迁移测量](docs/migration-benchmark.json)
 
@@ -53,7 +53,10 @@ npm start
 保持 macOS 桌面已解锁、窗口可见。24 窗口基准要求 2× 主显示器和至少 1728 × 1026 逻辑像素的可用区域。自动测试会打开和关闭自己创建的窗口。
 
 ```sh
-npm run verify          # Rust 测试和跨端对照通过后自动运行 M2 容量测试
+npm run verify          # M2 通过后生成 M3 的 CSV 与项目恢复测试输入
+npm run test:m2         # 跨端对照、三组 60 Hz 配对、24 窗口和故障恢复
+npm run test:continuous # 只跑一组 60 秒配对，供开发调试
+npm run test:windows    # 原生窗口 1/6/12/24 及 100 次开关
 npm run test:parity     # 只运行跨端对照及其依赖测试
 npm run test:link       # 桌面四视图及 GPU 回读
 npm run test:wasm       # Node 中的独立 Wasm 用例
@@ -73,4 +76,4 @@ npm run bench -- scatter map long
 
 - 继承原项目 [COPYING](COPYING) 和 GeoDa 版权声明。旧版工具栏图标和新旧路径见 [来源清单](docs/import.json)。
 - 底图采用 [MapLibre 演示瓦片](https://demotiles.maplibre.org/) 的 6 个固定样本，附 [BSD 3-Clause 声明](assets/demo/MapLibre-LICENSE)。河流和地名来自 [Natural Earth](https://www.naturalearthdata.com/) 的 1:50m 数据。示例解析器面向这些固定资产。
-- 字体由 macOS 提供。第三方依赖分别遵循各自许可证。当前仓库用于本地开发。
+- 字体优先使用 GEODA_FONT 指向的字体文件，缺省时查找系统字体。第三方依赖分别遵循各自许可证。当前仓库用于本地开发。

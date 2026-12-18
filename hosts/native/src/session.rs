@@ -63,6 +63,10 @@ impl App {
             } => {
                 check_epoch(self.epoch, &epoch)?;
                 let items = self.data.table.page(start, limit, sort, desc)?;
+                self.page_keys = items
+                    .iter()
+                    .map(|r| r["key"].as_str().unwrap().to_owned())
+                    .collect();
                 let page = json!({"epoch":epoch,"request":request,"rev":self.data.table.store.revision().to_string(),
                     "start":start,"columns":self.data.table.dataset().columns,"items":items});
                 println!("GEODA_PAGE {page}");
@@ -141,6 +145,7 @@ impl App {
         Ok(())
     }
     pub fn install(&mut self, data: Data, base: Base) {
+        self.page_keys.clear();
         self.epoch += 1;
         self.data = data;
         self.base = base;

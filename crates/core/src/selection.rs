@@ -138,6 +138,17 @@ impl SelectionStore {
         Ok(())
     }
 
+    /// Replay only a committed snapshot into a fresh row domain. The
+    /// checkpoint is the starting state, not an undoable brush.
+    pub fn restore(&mut self, slots: &[usize]) -> Outcome {
+        self.check(0)?;
+        if slots.windows(2).any(|p| p[0] >= p[1]) {
+            return Err(SelectionError::InvalidRow);
+        }
+        self.publish(Self::hit(&self.bits, Mode::Replace, slots)?, false);
+        Ok(())
+    }
+
     pub fn clear(&mut self, base: u64) -> Outcome {
         self.apply(base, Mode::Replace, &[])
     }
@@ -282,6 +293,30 @@ mod tests {
         check(&s, 4, 5);
         s.undo(5).unwrap();
         check(&s, 2, 6);
+    }
+
+    #[test]
+    fn restore_is_atomic_sorted_and_not_undoable() {
+        let mut s = SelectionStore::new(100_000);
+        for invalid in [[1, 100_000], [2, 1], [2, 2]] {
+            assert_eq!(s.restore(&invalid), Err(InvalidRow));
+            assert_eq!((s.count(), s.revision()), (0, 0));
+        }
+        s.begin(0, Replace).unwrap();
+        assert_eq!(s.restore(&[2]), Err(Busy));
+        s.cancel().unwrap();
+        let slots: Vec<_> = (0..100_000).step_by(2).collect();
+        s.restore(&slots).unwrap();
+        assert_eq!(s.count(), 50000);
+        assert!(!s.can_undo());
+        assert_eq!(s.restore(&[3]), Err(StaleRevision));
+        s.clear(1).unwrap();
+        s.undo(2).unwrap();
+        assert!(s
+            .bits()
+            .iter()
+            .enumerate()
+            .all(|(i, &b)| b == (i % 2 == 0) as u8));
     }
 
     #[test]

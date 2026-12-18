@@ -20,7 +20,9 @@ async function until(fn) {
   }
   throw Error('loading ' + step);
 }
-async function run({ state, read, boxes, canvas }) {
+async function run(ctx) {
+  const { state, read, boxes, canvas, workerInfo, settled, load } = ctx;
+  check(workerInfo().dedicated && workerInfo().wasm, 'missing dedicated Wasm Worker');
   const { features } = await (await fetch('./Guerry.geojson')).json();
   const places = witnesses(features);
   const records = {};
@@ -65,8 +67,9 @@ async function run({ state, read, boxes, canvas }) {
     );
     await frame();
     const { scene, selected, bins, statistics, rev } = state();
-    const { theme, colors, total } = scene;
-    const keys = selected.map((i) => scene.keys[i]).sort();
+    const { theme, total } = scene;
+    const colors = Array.from(scene.colors, (v) => [v & 255, (v >> 8) & 255, (v >> 16) & 255]);
+    const keys = Array.from(selected, (i) => scene.keys[i]).sort();
     const rowKeys = Array.from(
       q('tbody').querySelectorAll('[aria-selected=true]'),
       (r) => r.dataset.key
@@ -106,12 +109,17 @@ async function run({ state, read, boxes, canvas }) {
           p.every((v, j) => Math.abs(v - colors[i][j]) <= 1),
           'wrong map class ' + key + ' ' + p + ' ' + colors[i]
         );
-      const [, , x, y] = scene.rows[i];
+      const x = scene.rows[i * 4 + 2],
+        y = scene.rows[i * 4 + 3];
       const occluded =
         !hit &&
         selected.some(
           (j) =>
-            Math.hypot((x - scene.rows[j][2]) * panels[1][2], (y - scene.rows[j][3]) * panels[1][3]) < 7 * dpi
+            Math.hypot(
+              (x - scene.rows[j * 4 + 2]) * panels[1][2],
+              (y - scene.rows[j * 4 + 3]) * panels[1][3]
+            ) <
+            7 * dpi
         );
       if (!occluded) check(orange(rgb(1, x, y)) === hit, 'scatter ' + key);
     }
@@ -164,9 +172,95 @@ async function run({ state, read, boxes, canvas }) {
     });
   }
   await test('new axes', () => brush(1));
+  step = 'device recovery';
+  const before = state(),
+    device = ctx.renderer,
+    pixels = await read();
+  device.loseDevice();
+  for (let i = 0; i < 180 && (!ctx.renderer || ctx.renderer === device); i++) await frame();
+  check(ctx.renderer && ctx.renderer !== device, 'GPU replacement failed');
+  await settled();
+  await frame();
+  const restored = await read();
+  check(
+    state() === before &&
+      pixels.width === restored.width &&
+      pixels.height === restored.height &&
+      pixels.pixels.every((v, i) => v === restored.pixels[i]),
+    'restored frame mismatch'
+  );
+
+  step = 'failed import';
+  await load([new File(['{'], 'bad.geojson')]);
+  await frame();
+  check(q('.alert') && state() === before, 'failed import did not preserve selection');
+  q('.alert button').click();
+  await frame();
+  check(!q('.alert'), 'failed to dismiss import error');
+  step = 'Worker recovery';
+  const workerRecovery = [];
+  for (let run = 1; run <= 3; run++) {
+    await frame();
+    await frame();
+    await settled();
+    const last = state();
+    const b = boxes[1].getBoundingClientRect();
+    function point(type, fraction) {
+      boxes[1].dispatchEvent(
+        new PointerEvent('pointer' + type, {
+          clientX: b.left + b.width * fraction,
+          clientY: b.top + b.height * fraction,
+          button: 0,
+          bubbles: true,
+          pointerId: 9,
+        })
+      );
+    }
+    point('down', 0.05);
+    point('move', 0.94);
+    await settled();
+    check(state().selected.length !== last.selected.length, 'missing preview before termination ' + run + ' ' + state().selected.length + ' ' + q('.alert')?.textContent);
+    point('move', 0.25);
+    const start = performance.now();
+    ctx.terminateWorker();
+    await settled();
+    const now = state();
+    check(
+      workerInfo().restarts === run &&
+        now.epoch !== last.epoch &&
+        now.selected.join(',') === before.selected.join(',') &&
+        !now.undo &&
+        JSON.stringify(now.scene.theme) === JSON.stringify(before.scene.theme) &&
+        JSON.stringify(now.statistics) === JSON.stringify(before.statistics) &&
+        q('tbody').querySelectorAll('[aria-selected=true]').length === now.selected.length &&
+        q('.alert')?.textContent.includes('Worker restarted'),
+      'lost state after Worker failure'
+    );
+    workerRecovery.push({
+      ms: performance.now() - start,
+      from: last.epoch,
+      to: now.epoch,
+      revision: last.rev,
+    });
+    q('.alert button').click();
+    await frame();
+  }
+  step = 'stale page on data change';
+  q('[data-column=Litercy]').click();
+  await load([new File([await (await fetch('./Guerry.geojson')).blob()], 'Reload.geojson')]);
+  await settled();
+  check(
+    state().epoch !== before.epoch &&
+      !state().selected.length &&
+      q('tbody tr').dataset.key === features[0].properties.CODE_DE,
+    'stale sorted page after load'
+  );
   const adapter = await navigator.gpu.requestAdapter();
   await report({
     records,
+    worker: workerInfo(),
+    recovered: true,
+    workerRecovery,
     browser: navigator.userAgent,
     adapter: adapter.info.vendor,
     architecture: adapter.info.architecture,

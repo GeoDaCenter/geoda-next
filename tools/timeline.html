@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GeoDa Next · 60 Hz 持续刷选</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f7fb;color:#142e48;font:15px system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1080px;margin:auto;padding:36px 22px}h1{font-size:clamp(24px,4vw,36px);margin:10px 0}
+small{color:#50677b;font-size:14px}nav,header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{font-weight:650;color:#24577d;letter-spacing:1px}section{margin:16px 0 0;background:white;border:1px solid #dae3ee;border-radius:12px;padding:14px 22px}
+button{font:inherit;color:#284367;background:white;border:1px solid #bdcde1;padding:7px 16px;border-radius:7px;cursor:pointer}
+button[aria-pressed=true]{background:#153d60;color:white;border-color:#153d60}h2{font-size:17px;margin:0}svg{width:100%;display:block;overflow:visible}
+p{line-height:1.7;color:#486179}table{width:100%;border-collapse:collapse;text-align:right}td,th{padding:11px 6px;border-bottom:1px solid #e3ebf2}
+tr:last-child td{border:0}td:first-child,th:first-child{text-align:left;font-weight:650}th{font-size:13px;color:#50677b}
+.desktop{color:#0769b1}.web{color:#bc4d12}input{width:100%;accent-color:#096697}output{font-weight:600}label{display:block;padding:12px 0 0}
+@media(max-width:600px){section{overflow:auto;padding:12px}table{font-size:13px}main{padding:18px 10px}}
+</style>
+<main>
+<header><span>GeoDa Next / M2</span><small>Apple M2 Max · Chrome 159 · Metal</small></header>
+<h1>10 万点的四视图持续刷选</h1>
+<p>每轮 60 秒，每秒 60 次输入。地图、散点图、直方图和表格共享选区。每组测试串行执行。</p>
+<nav><div id="tabs"></div><small id="order"></small></nav>
+<section><table><thead><tr><th>宿主</th><th>确认次数</th><th>P50 / P95 · ms</th><th>中位 / 峰值 · MiB</th></tr></thead><tbody></tbody></table></section>
+<section>
+<div class="row"><h2>每秒联动延迟 P95 · ms</h2><output id="lag"></output></div><div id="latency"></div>
+<div class="row"><h2>每秒进程树内存中位数 · MiB</h2><output id="ram"></output></div><div id="memory"></div>
+<label for="second">查看第 <output id="t"></output> 秒</label>
+<input type="range" min="1" max="60" value="1" id="second">
+<small>拖动或按方向键同步检查两个图。延迟图的虚线表示 60 Hz 下单次输入间隔 16.67 ms。</small>
+</section>
+<p>计时从预定输入到 GPU 队列完成与表格更新两者中较晚者为止，不含显示器扫描。内存按进程树物理占用采样，包含宿主成本。上表统计整轮，曲线按秒重新汇总。</p>
+</main>
+<script>
+const cases = __SERIES__;
+const q = (id) => document.getElementById(id);
+const colors = ['#0769b1','#bc4d12'];
+const line = (x,y,end,z,color) => '<path d="M'+x+' '+y+' L'+end+' '+z+'" stroke="'+color+'" fill="none"/>';
+const x = i => 55 + i*875/59;
+const label = (x,y,text) => '<text x="'+x+'" y="'+y+'" text-anchor="end" fill="#547085" font-size="14">'+text+'</text>';
+const number = n => n.toFixed(2);
+let pair;
+function graph(metric) {
+  const high = Math.max(...cases.flatMap(c => c.series.map(s=>s[metric])));
+  const cap = metric ? Math.ceil(high/200)*200 : Math.max(20,Math.ceil(high/4)*4);
+  const y = v => 164 - v*145/cap;
+  let out = '<svg viewBox="0 0 960 200" aria-hidden="true">';
+  for(let j=0;j<=4;j++){
+    const v = cap*j/4;
+    out += line(55,y(v),930,y(v),'#dae3ee') + label(44,y(v)+4,v);
+  }
+  if(!metric) out += '<g stroke-dasharray="5 5">'+line(55,y(1000/60),930,y(1000/60),'#8399a8')+'</g>';
+  for(const i of [1,10,20,30,40,50,60]) out += label(x(i-1)+8,187,i+'s');
+  pair.forEach((c,j)=>{
+    const points = c.series.map((s,i) => x(i)+','+y(s[metric])).join(' ');
+    out += '<polyline points="'+points+'" fill="none" stroke-linejoin="round" stroke-width="2.7" stroke="'+colors[j]+'"/>';
+  });
+  const i = +q('second').value-1;
+  out += line(x(i),14,x(i),164,'#627485');
+  pair.forEach((c,j)=>{out += '<circle cx="'+x(i)+'" cy="'+y(c.series[i][metric])+'" r="5" fill="'+colors[j]+'" stroke="white"/>';});
+  return out+'</svg>';
+}
+function inspect(){
+  const i=+q('second').value-1;
+  q('t').value=i+1;
+  q('latency').innerHTML=graph(0);
+  q('memory').innerHTML=graph(1);
+  ['lag','ram'].forEach((id,k)=>{
+    q(id).innerHTML = pair.map(c=>'<span class="'+c.host+'">'+c.host+' '+number(c.series[i][k])+'</span>').join('　');
+  });
+}
+function show(trial) {
+  pair = cases.filter(c=>c.trial===trial).sort((a,b)=>a.host.localeCompare(b.host));
+  q('order').textContent=trial===2?'Web → Desktop':'Desktop → Web';
+  [...q('tabs').children].forEach((b,i)=>b.setAttribute('aria-pressed',i+1===trial));
+  document.querySelector('tbody').innerHTML=pair.map(c=>'<tr><td class="'+c.host+'">'+(c.host==='web'?'Web':'Desktop')+
+    '</td><td>'+c.delivered+' / 3600</td><td>'+number(c.allInputsMs.p50)+' / '+number(c.allInputsMs.p95)+
+    '</td><td>'+number(c.brushMiB)+' / '+number(c.peakMiB)+'</td></tr>').join('');
+  inspect();
+}
+for(let i=1;i<=3;i++){
+  const b=document.createElement('button');
+  b.textContent='第 '+i+' 组';
+  b.onclick=()=>show(i);
+  q('tabs').append(b,' ');
+}
+q('second').oninput=inspect;
+show(1);
+</script>
+</html>
