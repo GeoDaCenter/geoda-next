@@ -1,6 +1,6 @@
 // Keep the decoded vectors and font across layer edits. Window textures
 // are rebuilt on changes to the scene or viewport, never on a brush.
-use crate::model::{Data, Kind, Layout};
+use crate::model::{Data, Kind, Layout, Scene};
 use fontdue::Font;
 use geoda_plot_core::tiles::{Basemap, Line};
 use std::fs;
@@ -37,14 +37,35 @@ impl Base {
             self.extent = extent;
         }
     }
+    #[cfg(test)]
     pub fn image(&self, k: Kind, l: Layout, dpi: f32, layer: bool, data: &Data) -> Pixmap {
+        self.scene_image(k, l, dpi, layer, data, &Scene::default())
+    }
+    pub fn scene_image(
+        &self,
+        k: Kind,
+        l: Layout,
+        dpi: f32,
+        layer: bool,
+        data: &Data,
+        scene: &Scene,
+    ) -> Pixmap {
         let layer = layer && data.basemap();
-        let max_count = *data.plot.counts().0.iter().max().unwrap();
+        let max_count = *scene.totals(data).iter().max().unwrap();
         let moran = data.analysis.as_ref().filter(|_| k == Kind::Moran);
         let ext = moran.map(|a| [-a.range, a.range, -a.range, a.range]);
         let s = ext
             .as_ref()
             .map_or_else(|| data.plot.statistics(), |v| v.as_slice());
+        // Auxiliary replay axes use normalized screen coordinates. Name
+        // inverted quantities explicitly. Keep the primary scatter in
+        // original data units, including the original vertical direction.
+        let normalized = match scene.spec {
+            [1, 2, 3, 0] => false,
+            [1 | 2, ..] => true,
+            _ => false,
+        };
+        let s = if normalized { &[0., 1., 1., 0.][..] } else { s };
         let number = |a: f64, b: f64, u: f32| {
             let v = a + (b - a) * f64::from(u);
             if v.abs() >= 1e5 || (b - a).abs() < 0.01 {
@@ -185,6 +206,18 @@ impl Base {
                     labels.push((w - 140., 18., "Spatial lag of z".to_owned()));
                 }
                 labels.push((w / 2. - 24., h - 6., format!("z({})", a.config.field)));
+            } else if normalized {
+                let names = ["East", "South", "Litercy", "1−Crm_prs"];
+                let [_, a, b, _] = scene.spec;
+                let (a, b) = (names[a as usize], names[b as usize]);
+                let x = if k == Kind::Histogram && a != b {
+                    format!("({a} + {b}) / 2")
+                } else {
+                    a.to_owned()
+                };
+                let y = if k == Kind::Histogram { "Frequency" } else { b };
+                labels.push((w * 0.5 - 2.8 * x.chars().count() as f32, h - 6., x));
+                labels.push((16., 19., y.into()));
             } else {
                 labels.push((w / 2. - 6., h - 6., data.theme.x.clone()));
                 labels.push((

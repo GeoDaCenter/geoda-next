@@ -1,0 +1,396 @@
+{
+  "passed": false,
+  "stage": "M8 second candidate",
+  "failure": "Web heterogeneous P95 above 22 ms.",
+  "implementation": "Queue completion callbacks on desktop. Web render bundles without per-view point backgrounds.",
+  "heterogeneous": {
+    "desktop": {
+      "p50": 11.85,
+      "p95": 17.548,
+      "p99": 18.925,
+      "brushMiB": 568.96,
+      "pausedMiB": 410.07,
+      "finalMs": 14.948,
+      "peakMiB": 620.59,
+      "delivered": 10800,
+      "skipped": 0
+    },
+    "web": {
+      "p50": 15.233,
+      "p95": 23.167,
+      "p99": 25.0,
+      "brushMiB": 963.73,
+      "pausedMiB": 763.59,
+      "finalMs": 20.867,
+      "peakMiB": 1081.51,
+      "delivered": 10800,
+      "skipped": 0
+    }
+  },
+  "trials": [
+    {
+      "host": "desktop",
+      "trial": 1,
+      "inputs": 3600,
+      "delivered": 3600,
+      "skipped": 0,
+      "brushMiB": 565.8,
+      "peakMiB": 588.66,
+      "pausedMiB": 410.07,
+      "allInputsMs": {
+        "p50": 11.541,
+        "p95": 15.987,
+        "p99": 17.46,
+        "max": 19.029
+      },
+      "finalMs": 9.172,
+      "gpuMs": {
+        "p50": 11.541,
+        "p95": 15.987,
+        "p99": 17.46,
+        "max": 19.029
+      },
+      "finalCount": 81689,
+      "first20s": {
+        "p50": 11.517,
+        "p95": 15.832,
+        "p99": 17.205,
+        "max": 18.21
+      },
+      "last30s": {
+        "p50": 11.579,
+        "p95": 16.068,
+        "p99": 17.512,
+        "max": 19.029
+      },
+      "overOneInterval": 85,
+      "overTwoIntervals": 0,
+      "traceSHA256": "c03801393a84f4cc797dfbc5bb5e18a1e8f9cf4b2c80da1a1ec31286ad6d196e",
+      "memorySHA256": "3bf99a334ae6d023a668bcac5ce4310ae349bfbabc11b917813cd049f8b78217"
+    },
+    {
+      "host": "web",
+      "trial": 1,
+      "inputs": 3600,
+      "delivered": 3600,
+      "skipped": 0,
+      "brushMiB": 995.8,
+      "peakMiB": 1081.51,
+      "pausedMiB": 777.38,
+      "allInputsMs": {
+        "p50": 15.233,
+        "p95": 23.167,
+        "p99": 25.733,
+        "max": 37.3
+      },
+      "finalMs": 21.067,
+      "gpuMs": {
+        "p50": 15.233,
+        "p95": 23.167,
+        "p99": 25.733,
+        "max": 37.3
+      },
+      "finalCount": 81689,
+      "first20s": {
+        "p50": 12.133,
+        "p95": 14.467,
+        "p99": 16.233,
+        "max": 25.033
+      },
+      "last30s": {
+        "p50": 17.767,
+        "p95": 23.733,
+        "p99": 27.233,
+        "max": 37.3
+      },
+      "overOneInterval": 1374,
+      "overTwoIntervals": 3,
+      "traceSHA256": "de27d5fed84577bb36654443cde6c0210a4bad283fa2d474e74c1d646d8e2e28",
+      "memorySHA256": "6aa5714674b7a1338326747794b63807483699e7d67979c539bed950a2aea71d"
+    },
+    {
+      "host": "web",
+      "trial": 2,
+      "inputs": 3600,
+      "delivered": 3600,
+      "skipped": 0,
+      "brushMiB": 963.73,
+      "peakMiB": 1079.18,
+      "pausedMiB": 763.59,
+      "allInputsMs": {
+        "p50": 15.567,
+        "p95": 23.167,
+        "p99": 25.0,
+        "max": 33.833
+      },
+      "finalMs": 20.867,
+      "gpuMs": {
+        "p50": 15.567,
+        "p95": 23.167,
+        "p99": 25,
+        "max": 33.833
+      },
+      "finalCount": 81689,
+      "first20s": {
+        "p50": 11.967,
+        "p95": 14.667,
+        "p99": 16.733,
+        "max": 25.933
+      },
+      "last30s": {
+        "p50": 17.967,
+        "p95": 23.633,
+        "p99": 26.267,
+        "max": 33.833
+      },
+      "overOneInterval": 1473,
+      "overTwoIntervals": 1,
+      "traceSHA256": "e0bcbeff83fe719174c7f6ad36f4b150ca28b2af77829fee4b90d98efdbc346a",
+      "memorySHA256": "7f3757acf8a9689d1c58be7e94a5697e8a0a7e82c4f91325c811730e9246ff0d"
+    },
+    {
+      "host": "desktop",
+      "trial": 2,
+      "inputs": 3600,
+      "delivered": 3600,
+      "skipped": 0,
+      "brushMiB": 568.96,
+      "peakMiB": 590.26,
+      "pausedMiB": 402.68,
+      "allInputsMs": {
+        "p50": 11.85,
+        "p95": 17.548,
+        "p99": 18.925,
+        "max": 22.202
+      },
+      "finalMs": 17.157,
+      "gpuMs": {
+        "p50": 11.85,
+        "p95": 17.548,
+        "p99": 18.925,
+        "max": 22.202
+      },
+      "finalCount": 81689,
+      "first20s": {
+        "p50": 13.094,
+        "p95": 17.79,
+        "p99": 18.971,
+        "max": 19.562
+      },
+      "last30s": {
+        "p50": 11.116,
+        "p95": 17.195,
+        "p99": 18.923,
+        "max": 22.202
+      },
+      "overOneInterval": 334,
+      "overTwoIntervals": 0,
+      "traceSHA256": "674f70528eacf8b2b6dbfb155f4a8d7ea45932965dff025572514860a5df38f7",
+      "memorySHA256": "2bf6770b8bdd7e7faefc1edfce5a1e1b0f405a284dfbe41adb528705c6578e5a"
+    },
+    {
+      "host": "desktop",
+      "trial": 3,
+      "inputs": 3600,
+      "delivered": 3600,
+      "skipped": 0,
+      "brushMiB": 588.43,
+      "peakMiB": 620.59,
+      "pausedMiB": 440.62,
+      "allInputsMs": {
+        "p50": 16.011,
+        "p95": 19.568,
+        "p99": 20.491,
+        "max": 22.189
+      },
+      "finalMs": 14.948,
+      "gpuMs": {
+        "p50": 16.011,
+        "p95": 19.568,
+        "p99": 20.491,
+        "max": 22.189
+      },
+      "finalCount": 81689,
+      "first20s": {
+        "p50": 10.634,
+        "p95": 13.572,
+        "p99": 16.256,
+        "max": 20.065
+      },
+      "last30s": {
+        "p50": 17.465,
+        "p95": 19.895,
+        "p99": 20.841,
+        "max": 22.189
+      },
+      "overOneInterval": 1507,
+      "overTwoIntervals": 0,
+      "traceSHA256": "f400877f216f62e0f4d93f1355d4e846beacf9618b7841ebd782c886c7641756",
+      "memorySHA256": "b4f5cd99c13616fb1197850facce3bf0a70d67464c8e1bca83064ba1f6756f7c"
+    },
+    {
+      "host": "web",
+      "trial": 3,
+      "inputs": 3600,
+      "delivered": 3600,
+      "skipped": 0,
+      "brushMiB": 932.34,
+      "peakMiB": 1074.95,
+      "pausedMiB": 733.84,
+      "allInputsMs": {
+        "p50": 13.2,
+        "p95": 17.333,
+        "p99": 22.0,
+        "max": 30.933
+      },
+      "finalMs": 13.367,
+      "gpuMs": {
+        "p50": 13.2,
+        "p95": 17.333,
+        "p99": 22,
+        "max": 30.933
+      },
+      "finalCount": 81689,
+      "first20s": {
+        "p50": 13.367,
+        "p95": 17.5,
+        "p99": 21.667,
+        "max": 30.933
+      },
+      "last30s": {
+        "p50": 13.133,
+        "p95": 17.033,
+        "p99": 22.1,
+        "max": 29.6
+      },
+      "overOneInterval": 275,
+      "overTwoIntervals": 0,
+      "traceSHA256": "46815a5f83c4611b8ef7ca91345e4be11ba6b6259929af3f754d79c8442eff5a",
+      "memorySHA256": "768a4aab5585460c2f77fe158df33f19324a8d08c970bfa9fa0ecfb830d04bdc"
+    }
+  ],
+  "repeated": [
+    {
+      "host": "desktop",
+      "trial": 1,
+      "inputs": 3600,
+      "delivered": 3600,
+      "skipped": 0,
+      "brushMiB": 481.66,
+      "peakMiB": 502.62,
+      "pausedMiB": 379.87,
+      "allInputsMs": {
+        "p50": 5.626,
+        "p95": 7.554,
+        "p99": 7.891,
+        "max": 8.649
+      },
+      "finalMs": 5.548,
+      "gpuMs": {
+        "p50": 5.626,
+        "p95": 7.554,
+        "p99": 7.891,
+        "max": 8.649
+      },
+      "finalCount": 81689,
+      "first20s": {
+        "p50": 6.847,
+        "p95": 7.796,
+        "p99": 8.309,
+        "max": 8.649
+      },
+      "last30s": {
+        "p50": 5.464,
+        "p95": 6.642,
+        "p99": 7.083,
+        "max": 8.248
+      },
+      "overOneInterval": 0,
+      "overTwoIntervals": 0,
+      "traceSHA256": "0861bf1cd59aef71f089a5860f715c413f0a369a46a16a4be5a5b3831423cf10",
+      "memorySHA256": "6c8809ed1c4a6da903b2448b8b2e6930c5574d14939bd345d597269a334ab7c9"
+    },
+    {
+      "host": "web",
+      "trial": 1,
+      "inputs": 3600,
+      "delivered": 3600,
+      "skipped": 0,
+      "brushMiB": 878.98,
+      "peakMiB": 1022.2,
+      "pausedMiB": 723.95,
+      "allInputsMs": {
+        "p50": 8.833,
+        "p95": 11.767,
+        "p99": 13.067,
+        "max": 22.567
+      },
+      "finalMs": 9.967,
+      "gpuMs": {
+        "p50": 8.833,
+        "p95": 11.767,
+        "p99": 13.067,
+        "max": 22.567
+      },
+      "finalCount": 81689,
+      "first20s": {
+        "p50": 8.8,
+        "p95": 11.967,
+        "p99": 12.8,
+        "max": 21.2
+      },
+      "last30s": {
+        "p50": 8.833,
+        "p95": 11.6,
+        "p99": 13.267,
+        "max": 22.567
+      },
+      "overOneInterval": 15,
+      "overTwoIntervals": 0,
+      "traceSHA256": "732b46b5ec69002ef648eb4d8c0a38311f40e4755ba578842d76e51163bb00f1",
+      "memorySHA256": "88a53f07c8cd8a64401536b467777fb9dbb21d7b66377699eb7bbc42b3e05619"
+    }
+  ],
+  "legacy": [
+    {
+      "host": "desktop",
+      "trial": 1,
+      "inputs": 3600,
+      "delivered": 3546,
+      "skipped": 54,
+      "brushMiB": 564.12,
+      "peakMiB": 585.52,
+      "pausedMiB": 431.49,
+      "allInputsMs": {
+        "p50": 14.769,
+        "p95": 31.18,
+        "p99": 35.635,
+        "max": 39.892
+      },
+      "finalMs": 18.138,
+      "gpuMs": {
+        "p50": 14.546,
+        "p95": 30.348,
+        "p99": 33.627,
+        "max": 36.898
+      },
+      "finalCount": 81689,
+      "first20s": {
+        "p50": 11.346,
+        "p95": 12.667,
+        "p99": 12.847,
+        "max": 14.097
+      },
+      "last30s": {
+        "p50": 21.046,
+        "p95": 32.909,
+        "p99": 36.466,
+        "max": 39.892
+      },
+      "overOneInterval": 1605,
+      "overTwoIntervals": 90,
+      "traceSHA256": "a21953a62c18c3275a24c91556b698757522c7c8f7f59c2f94eec5647bb0bd8b",
+      "memorySHA256": "491c38a4b44ab159679f1532f79c3940f515c9e6c625742a65ece644662f6726"
+    }
+  ]
+}

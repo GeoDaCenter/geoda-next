@@ -13,6 +13,25 @@ use winit::{
     window::Window,
 };
 
+// Four vertices per point fit in a shared 16-bit index stream. Each GPU
+// instance processes up to 16,384 consecutive rows instead of one.
+const BATCH: u32 = (u16::MAX as u32 + 1) / 4;
+
+fn quad_indices() -> Vec<u16> {
+    // Match the original triangle strip, including its winding and diagonal.
+    (0..BATCH)
+        .flat_map(|row| [0, 1, 2, 2, 1, 3].map(|j| (4 * row + j) as u16))
+        .collect()
+}
+
+fn point_batches(rows: u32) -> impl Iterator<Item = (u32, std::ops::Range<u32>)> {
+    let full = rows / BATCH;
+    // first_instance keeps the tail's vertex IDs in the correct selection order.
+    [(6 * BATCH, 0..full), (6 * (rows % BATCH), full..full + 1)]
+        .into_iter()
+        .filter(|(indices, instances)| *indices > 0 && !instances.is_empty())
+}
+
 pub struct Gpu {
     instance: g::Instance,
     adapter: g::Adapter,
@@ -27,6 +46,7 @@ pub struct Gpu {
     layout: g::BindGroupLayout,
     backdrop: g::RenderPipeline,
     dots: g::RenderPipeline,
+    quads: Option<g::Buffer>,
     brush: g::RenderPipeline,
     overlay: g::RenderPipeline,
 }
@@ -74,12 +94,13 @@ fn shader_kind(kind: Kind) -> f32 {
         Kind::Significance => 5.,
     }
 }
-// Valid for one render submission only. All views in that call share
-// the same immutable scene, theme, palette, camera and selection. Static
-// textures are rebuilt for all affected views when the scene changes.
+// Valid for a single render() call. Views share the immutable source data,
+// theme, palette and selection. Camera transforms and per-window axes are
+// part of the key, along with the content hash of every static texture.
 #[derive(Clone, Copy, PartialEq)]
 struct ImageKey {
     kind: Kind,
+    spec: [u32; 4],
     layer: bool,
     overlay: bool,
     content: u64,
@@ -113,6 +134,7 @@ pub struct View {
     pub window: Arc<Window>,
     surface: g::Surface<'static>,
     pub kind: Kind,
+    pub scene: crate::model::Scene,
     pub layer: bool,
     pub cursor: [f32; 2],
     pub anchor: Option<[f32; 2]>,
@@ -223,6 +245,7 @@ impl View {
             self.kind,
             [size.width as f32 / dpi, size.height as f32 / dpi],
         );
+        self.scene.apply(self.kind, &mut self.layout);
         let mut config = self
             .surface
             .get_default_config(&gpu.adapter, size.width, size.height)
@@ -243,7 +266,7 @@ impl View {
             config.usage |= g::TextureUsages::COPY_SRC;
         }
         self.surface.configure(&gpu.device, &config);
-        let mut pix = base.image(self.kind, self.layout, dpi, self.layer, data);
+        let mut pix = base.scene_image(self.kind, self.layout, dpi, self.layer, data, &self.scene);
         let upper = if self.kind.is_map() && self.kind.is_spatial() {
             base.legend(self.kind, self.layout, dpi, data)
         } else if self.kind == Kind::Map {
@@ -457,6 +480,14 @@ impl Gpu {
             push_constant_ranges: &[],
         });
         let module = device.create_shader_module(g::include_wgsl!("view.wgsl"));
+        let quads = (!crate::enabled("GEODA_LEGACY_DRAW")).then(|| {
+            let indices = quad_indices();
+            device.create_buffer_init(&BufferInitDescriptor {
+                label: Some("point quad indices"),
+                contents: bytemuck::cast_slice(&indices),
+                usage: g::BufferUsages::INDEX,
+            })
+        });
         let make = |vert: &str, frag: &str| {
             device.create_render_pipeline(&g::RenderPipelineDescriptor {
                 label: Some(frag),
@@ -482,7 +513,11 @@ impl Gpu {
                     compilation_options: Default::default(),
                 }),
                 primitive: g::PrimitiveState {
-                    topology: g::PrimitiveTopology::TriangleStrip,
+                    topology: if vert == "batched" {
+                        g::PrimitiveTopology::TriangleList
+                    } else {
+                        g::PrimitiveTopology::TriangleStrip
+                    },
                     ..Default::default()
                 },
                 depth_stencil: None,
@@ -493,7 +528,7 @@ impl Gpu {
         };
         let (backdrop, dots, brush, overlay) = (
             make("whole", "backdrop"),
-            make("point", "dot"),
+            make(if quads.is_some() { "batched" } else { "point" }, "dot"),
             make("whole", "brush"),
             make("whole", "over"),
         );
@@ -511,6 +546,7 @@ impl Gpu {
             spatial,
             backdrop,
             dots,
+            quads,
             brush,
             overlay,
         }
@@ -559,6 +595,7 @@ impl Gpu {
             surface,
             uniform,
             kind,
+            scene: Default::default(),
             resources: None,
             overlay: false,
             content: 0,
@@ -588,8 +625,12 @@ impl Gpu {
         assert_eq!(report.hub.bind_groups.num_kept_from_user, count);
         assert_eq!(
             report.hub.buffers.num_kept_from_user,
-            count + 2 + 2 * usize::from(self.spatial.is_some())
+            count + 2 + usize::from(self.quads.is_some()) + 2 * usize::from(self.spatial.is_some())
         );
+    }
+
+    pub fn replay_queue(&self) -> (g::Device, g::Queue) {
+        (self.device.clone(), self.queue.clone())
     }
 
     pub fn wait(&self) {
@@ -629,8 +670,13 @@ impl Gpu {
                 1.
             },
         ]);
+        if v.kind == Kind::Scatter {
+            let [a, b] = v.scene.scatter();
+            params[16] = a as f32;
+            params[17] = b as f32;
+        }
         if v.kind == Kind::Histogram {
-            let (total, selected) = data.plot.counts();
+            let (total, selected) = v.scene.histogram(data);
             params[14] = *total.iter().max().unwrap() as f32;
             for i in 0..8 {
                 params[16 + i] = total[i] as f32;
@@ -659,7 +705,15 @@ impl Gpu {
         pass.draw(0..3, 0..1);
         if v.kind != Kind::Histogram && params[15] > 0. {
             pass.set_pipeline(&self.dots);
-            pass.draw(0..4, 0..data.rows.len() as u32);
+            let n = data.rows.len() as u32;
+            if let Some(indices) = &self.quads {
+                pass.set_index_buffer(indices.slice(..), g::IndexFormat::Uint16);
+                for (count, instances) in point_batches(n) {
+                    pass.draw_indexed(0..count, 0, instances);
+                }
+            } else {
+                pass.draw(0..4, 0..n);
+            }
         }
         if v.overlay {
             pass.set_pipeline(&self.overlay);
@@ -675,12 +729,15 @@ impl Gpu {
         #[cfg(feature = "pixel-probe")]
         let mut captures = Vec::new();
         #[cfg(feature = "pixel-probe")]
-        let dump = data.calls == 1
-            && crate::enabled("GEODA_MULTI")
-            && std::env::var_os("GEODA_CAPTURE_MULTI").is_some();
+        let dump = if views.len() == 23 {
+            crate::probe::dump_stage(data.calls)
+        } else {
+            None
+        };
         let mut copies = 0;
         let mut frames: Vec<g::SurfaceTexture> = Vec::with_capacity(views.len());
         let mut images: Vec<(ImageKey, usize)> = Vec::new();
+        let overlap = self.quads.is_some() && views.len() >= 9;
         for v in views {
             if !bench && v.window.is_minimized() == Some(true) {
                 continue;
@@ -702,6 +759,7 @@ impl Gpu {
             let dpi = v.window.scale_factor() as f32;
             let key = ImageKey {
                 kind: v.kind,
+                spec: v.scene.spec,
                 layer: v.layer,
                 overlay: v.overlay,
                 content: v.content,
@@ -735,7 +793,7 @@ impl Gpu {
                 self.draw_view(&mut encoder, &frame.texture, v, data, dpi);
             }
             #[cfg(feature = "pixel-probe")]
-            if dump
+            if dump.is_some()
                 || !bench
                     && crate::enabled("GEODA_SMOKE")
                     && (data.calls > 0 || crate::enabled("GEODA_LINK_TEST"))
@@ -748,7 +806,14 @@ impl Gpu {
                     v.kind,
                 ));
             }
-            frames.push(frame)
+            frames.push(frame);
+            // Start the first surface on Metal while we acquire the remaining
+            // drawables and compute per-window histograms. Submission order
+            // preserves copy dependencies. All frames are still presented together.
+            if overlap && frames.len() == 1 {
+                self.queue.submit([encoder.finish()]);
+                encoder = self.device.create_command_encoder(&Default::default());
+            }
         }
         self.last_copies.set(copies);
         self.queue.submit([encoder.finish()]);
@@ -761,7 +826,7 @@ impl Gpu {
                 &self.device,
                 data.table.store.count(),
                 strict_map,
-                dump.then_some(i),
+                dump.map(|stage| (stage, i)),
             )
         }
         let n = frames.len();
@@ -899,6 +964,7 @@ mod tests {
     fn image_reuse_is_local_and_never_copies_a_brush() {
         let key = ImageKey {
             kind: Kind::Map,
+            spec: [0; 4],
             layer: false,
             overlay: false,
             content: image_signature(&[1], &[2], None),
@@ -920,6 +986,10 @@ mod tests {
         assert_eq!(key.source(&mut images, 3, true, None), Some(2));
         assert_eq!(key.source(&mut images, 4, true, Some([7., 8.])), None);
         for variant in [
+            ImageKey {
+                spec: [1, 0, 0, 0],
+                ..key
+            },
             ImageKey {
                 kind: Kind::Cluster,
                 ..key
@@ -976,6 +1046,28 @@ mod tests {
     }
 
     #[test]
+    fn batched_points_cover_every_row_once_in_strip_order() {
+        let indices = quad_indices();
+        assert_eq!(indices.last(), Some(&u16::MAX));
+        assert!(include_str!("view.wgsl").contains(&format!("batch*{BATCH}u")));
+        for n in [0, 1, 86, BATCH - 1, BATCH, BATCH + 1, 2 * BATCH, 100_000] {
+            let mut row = 0;
+            for (count, instances) in point_batches(n) {
+                for batch in instances {
+                    for corners in indices[..count as usize].chunks_exact(6) {
+                        for (&vertex, corner) in corners.iter().zip([0, 1, 2, 2, 1, 3]) {
+                            assert_eq!(batch * BATCH + u32::from(vertex) / 4, row);
+                            assert_eq!(vertex % 4, corner);
+                        }
+                        row += 1;
+                    }
+                }
+            }
+            assert_eq!(row, n);
+        }
+    }
+
+    #[test]
     fn upload_matches_both_blending_passes_and_preserves_polygon_ids() {
         let colors: Vec<_> = (0..8).map(|i| [i + 1, i + 3, 8 - i]).collect();
         let mut staging = Vec::new();
@@ -1002,7 +1094,9 @@ mod tests {
         Validator::new(ValidationFlags::all(), Capabilities::empty())
             .validate(&shader)
             .unwrap();
-        for entry in ["whole", "backdrop", "point", "dot", "over", "brush"] {
+        for entry in [
+            "whole", "backdrop", "point", "batched", "dot", "over", "brush",
+        ] {
             assert!(
                 shader.entry_points.iter().any(|e| e.name == entry),
                 "{entry}"

@@ -55,6 +55,10 @@ const bundle = esbuild.buildSync({
     GEODA_M3: JSON.stringify(m3),
     GEODA_FRAMES: JSON.stringify(frames),
     GEODA_MULTI: JSON.stringify(multi),
+    GEODA_HETERO: JSON.stringify(multi && process.env.GEODA_HETERO === '1'),
+    GEODA_M9: JSON.stringify(process.argv.includes('--box-lesson')),
+    GEODA_GPU_TIMING: JSON.stringify(multi && process.env.GEODA_GPU_TIMING === '1'),
+    GEODA_PIXEL_CHECK: JSON.stringify(multi && process.env.GEODA_PIXEL_CHECK === '1'),
     GEODA_OCCLUDED: JSON.stringify(process.env.GEODA_OCCLUDED === '1'),
   },
   loader: { '.wgsl': 'text' },
@@ -163,7 +167,7 @@ const server = http.createServer((req, res) => {
             ? [result.frames, result.samples.length, result.visible, result.worker]
             : classroom || plotSuite || ml || weights || spatial || ols || models || clusterScale
             ? Object.keys(result)
-            : m3
+            : m3 || process.argv.includes('--box-lesson')
             ? Object.keys(result.records)
             : layers || capacity || fallback || project
             ? result

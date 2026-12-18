@@ -254,6 +254,23 @@ impl Data {
         let right = a[0].max(b[0]);
         let top = a[1].min(b[1]);
         let bottom = a[1].max(b[1]);
+        // Rectangle drag on a dense scatter is a stable compaction. Keep
+        // screen-space f32 comparisons (including both edges) identical to
+        // picking. Always writing the candidate avoids an unpredictable
+        // branch per row and repeated Vec growth for large selections.
+        if !click && kind == Kind::Scatter {
+            let mut slots = vec![0; self.rows.len()];
+            let mut count = 0;
+            for (i, &[_, _, u, v]) in self.rows.iter().enumerate() {
+                let [x, y] = l.point([u, v]);
+                let hit =
+                    (u >= 0.) & (v >= 0.) & (left <= x) & (x <= right) & (top <= y) & (y <= bottom);
+                slots[count] = i;
+                count += usize::from(hit);
+            }
+            slots.truncate(count);
+            return slots;
+        }
         let mut hits = Vec::new();
         let k = if kind.is_map() { 0 } else { 2 };
         if kind.is_map() && !self.polygons.is_empty() {
@@ -351,6 +368,35 @@ mod tests {
         assert_eq!(hits, vec![d.table.dataset().index("75").unwrap()]);
         assert_eq!(d.plot.counts().0[2], 12);
     }
+    #[test]
+    fn scatter_drag_keeps_source_order_and_inclusive_edges() {
+        let mut d = Data::new(
+            "Guerry".into(),
+            Dataset::from_geojson(include_bytes!("../../../assets/demo/Guerry.geojson")).unwrap(),
+        )
+        .unwrap();
+        let l = d.layout(Kind::Scatter, [584., 328.], [0., 0., 1.]);
+        d.rows[1][2] = -1.;
+        d.rows[7][3] = -1.;
+        for row in &d.rows {
+            let a = l.point([row[2], row[3]]);
+            let b = l.point([0.5, 0.5]);
+            let mut expected = vec![];
+            for (i, &[_, _, u, v]) in d.rows.iter().enumerate() {
+                let [x, y] = l.point([u, v]);
+                if u >= 0.
+                    && v >= 0.
+                    && (a[0].min(b[0])..=a[0].max(b[0])).contains(&x)
+                    && (a[1].min(b[1])..=a[1].max(b[1])).contains(&y)
+                {
+                    expected.push(i);
+                }
+            }
+            assert_eq!(d.hits(Kind::Scatter, l, a, b, false), expected);
+            assert_eq!(d.hits(Kind::Scatter, l, b, a, false), expected);
+        }
+    }
+
     #[test]
     fn histogram_edges_and_transform() {
         let l = Layout {

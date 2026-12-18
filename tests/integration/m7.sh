@@ -4,14 +4,7 @@ cd "$(dirname "$0")/../.."
 export GEODA_RESULTS="${1:?fresh M5 run required}"
 out="$GEODA_RESULTS"
 bench="${2:-$out}"
-test -f "$out/teaching.json"
-node tests/integration/plot-gpu.mjs
-node tests/integration/chrome.cjs "$out/plot-workspace.json" --plots
-node tests/integration/check-plots.cjs "$out"
-python3 tests/lessons/check.py "$out"
-cmp dist/classroom.html dist/web/classroom.html
-node tools/classroom.cjs "$out/classroom.html" "$out/lessons.json"
-node tests/integration/chrome.cjs "$out/guide.json" --classroom
+bash tests/integration/verify-lessons.sh "$out"
 
 # Keep timed runs sequential. An existing raw trace set can be rechecked
 # without starting another seven minutes of foreground window tests.

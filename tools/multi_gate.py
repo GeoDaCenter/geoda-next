@@ -35,6 +35,7 @@ def verify_windows(host, trace, row, memory):
 
 def verify_trial(folder, row, masks, final, first):
     check(row["visible"] is True and row["dpr"] == 2 and row["plot"] == [512,256], "hidden trial")
+    frames = len(masks)
     host = row["host"]
     case = folder / f'{host}-{row["trial"]}'
     trace, memory = read(case/"trace.json"), read(case/"memory.json")
@@ -43,17 +44,29 @@ def verify_trial(folder, row, masks, final, first):
         check(row[key] == value, "incorrect mask or timing: " + key)
     names = {int(k): v for k, v in memory["roles"].items()}
     samples = [(t, label, {int(k): v for k,v in usage.items()}) for t,label,usage in memory["samples"]]
-    for key, value in memory_summary(host, 3600, samples, memory["phases"], names).items():
+    for key, value in memory_summary(host, frames, samples, memory["phases"], names).items():
         check(row[key] == value, "incorrect memory sampling: " + key)
     for field in ("bins", "statistics"):
         check(row[field] == trace[field] == first[field], "mismatched " + field)
     check(sum(trace["bins"]) == len(final), "histogram mismatch")
-    check(row["memorySamples"] >= 900 and 0 < row["brushMiB"] <= row["peakMiB"], "memory trace")
+    check(row["memorySamples"] >= frames/4 and 0 < row["brushMiB"] <= row["peakMiB"], "memory trace")
     check(0 < row["allInputsMs"]["p95"] <= 50 and 0 < row["gpuMs"]["p95"] <= 50 and
           row["finalMs"] <= 100, f"{case.name}: latency budget")
     return {**{k:v for k,v in row.items() if k not in ("surfaces","osWindows","bins","statistics")},
             "osWindowCount":len(row["osWindows"]),
             "traceSHA256":digest(case/"trace.json"), "memorySHA256":digest(case/"memory.json")}
+
+
+def summarize(trials):
+    summary = {}
+    for host in ("desktop", "web"):
+        side = [t for t in trials if t["host"] == host]
+        summary[host] = {key:median(t["allInputsMs"][key] for t in side) for key in ("p50","p95","p99")}
+        summary[host].update({key:median(t[key] for t in side) for key in ("brushMiB","pausedMiB","finalMs")})
+        summary[host].update(peakMiB=max(t["peakMiB"] for t in side),
+                             delivered=sum(t["delivered"] for t in side),
+                             skipped=sum(t["skipped"] for t in side))
+    return summary
 
 
 def check_trials(folder):
@@ -67,14 +80,7 @@ def check_trials(folder):
     trials = []
     for row in rows:
         trials.append(verify_trial(folder, row, masks, final, rows[0]))
-    summary = {}
-    for host in ("desktop", "web"):
-        side = [t for t in trials if t["host"] == host]
-        summary[host] = {key:median(t["allInputsMs"][key] for t in side) for key in ("p50","p95","p99")}
-        summary[host].update({key:median(t[key] for t in side) for key in ("brushMiB","pausedMiB","finalMs")})
-        summary[host].update(peakMiB=max(t["peakMiB"] for t in side),
-                             delivered=sum(t["delivered"] for t in side),
-                             skipped=sum(t["skipped"] for t in side))
+    summary = summarize(trials)
     result = dict(passed=True, rows=100000, sha256=sha, hz=60, seconds=60, trials=trials,
                   scope="Apple M2 Max, Metal, DPR 2. 8 maps, 8 scatters, 7 histograms and one table. Desktop toolbar excluded from window count, included in footprint.",
                   measurement="Deadline to GPU queue and DOM acknowledgment including coalesced inputs. Not display scanout. Median of three runs, maximum peak memory, summed input counts.",

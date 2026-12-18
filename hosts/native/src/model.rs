@@ -1,4 +1,6 @@
+mod scene;
 pub use geoda_plot_core::model::*;
+pub use scene::Scene;
 use std::{fs, io::Read, path::Path};
 fn bytes(path: &Path) -> Result<Vec<u8>, String> {
     const MAX_BYTES: u64 = 64 * 1024 * 1024;

@@ -94,8 +94,40 @@ def check_m7_archive():
     require(report("dense-plots") == {k: entry[k] for k in report("dense-plots")}, "M8 plot replay")
 
 
+def check_m8_archive():
+    folder = HERE / "results/m8"
+
+    def report(key):
+        return json.loads((folder / (key + ".json")).read_bytes())
+
+    def verify(key, expected):
+        data = (folder / (key + ".json")).read_bytes()
+        require(sha256(data).hexdigest() == expected, "M8 evidence changed " + key)
+
+    for key in ("lessons", "m6", "m8", "m9-start"):
+        data = report(key)
+        require(data["passed"] is True and data["evidence"], key)
+        for name, sha in data["evidence"].items():
+            verify(name, sha)
+    require(sha256((folder / "classroom.html").read_bytes()).hexdigest() == report("m8")["workbookSHA256"],
+            "M8 workbook")
+    verify("m8", report("m9-start")["m8SHA256"])
+    verify("multi", report("m6")["multiSHA256"])
+    perf = report("performance")
+    verify("../m7/m7", perf["m7SHA256"])
+    require(perf["passed"] and perf["full"] and len(perf["trials"]) == 6, "full M8 trials")
+    require(perf["heterogeneous"] == report("multi")["summary"] == report("m6")["summary"],
+            "M8 summaries")
+    for side, sha in perf["pixels"].items():
+        verify(side + "-hetero", sha)
+    require(not report("first-candidate")["passed"] and not report("second-candidate")["passed"], "failed control")
+    require(all(t["copiesPerFrame"] == 0 and t["inputs"] == 3600 for t in perf["trials"]),
+            "M8 independent content")
+
+
 def main():
     check_m7_archive()
+    check_m8_archive()
     parser = argparse.ArgumentParser()
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args()

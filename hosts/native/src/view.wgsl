@@ -68,12 +68,19 @@ fn tint(id:u32,selected:bool)->vec3f {
  return vec4f(vec3f(.03,.38,.78)*a,a);
 }
 struct Dot { @builtin(position) pos:vec4f,@location(0) uv:vec2f,@location(1) tint:vec4f }
-@vertex fn point(@builtin(instance_index) k:u32,@builtin(vertex_index) j:u32)->Dot{
+@vertex fn point(@builtin(instance_index) k:u32,@builtin(vertex_index) j:u32)->Dot {
+ return vertex(k,j);
+}
+@vertex fn batched(@builtin(instance_index) batch:u32,@builtin(vertex_index) j:u32)->Dot {
+ return vertex(batch*16384u+(j>>2u),j&3u);
+}
+fn vertex(k:u32,j:u32)->Dot{
  let id=select(k,mask[arrayLength(&rows)+k],v.hasSelection>0.);
  let selected=mask[id]>>24u!=0u;
  let row=rows[id];
  let uv=vec2f(f32((j<<1u)&2u),f32(j&2u))-1.;
- let xy=select(row.zw,row.xy,isMap());
+ var xy=select(row.zw,row.xy,isMap());
+ if (v.kind==1.) {xy=vec2f(row[u32(v.counts[0].x)],row[u32(v.counts[0].y)]);}
  let p=v.origin+xy*v.scale;
  let pos=(p+uv*(select(1.65,4.,arrayLength(&rows)<1000u)+select(0.,1.25,selected)))/v.size*vec2f(2.,-2.)+vec2f(-1.,1.);
  let show=all(xy>=vec2f(0.));

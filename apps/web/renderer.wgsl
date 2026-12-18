@@ -4,10 +4,11 @@ struct View {
   hasSelection: f32, polygons: f32, maxCount: f32, opacity: f32,
   counts: array<vec4f, 4>,
   center: vec2f, zoom: f32, moran: f32,
+  axes: vec2f, offset: f32,
 }
 @group(0) @binding(0) var<storage, read> rows: array<vec4f>;
 @group(0) @binding(1) var<storage, read> colors: array<u32>;
-@group(0) @binding(2) var<storage, read> mask: array<u32>;
+@group(0) @binding(2) var<storage, read> order: array<u32>;
 @group(0) @binding(3) var<uniform> v: View;
 @group(0) @binding(4) var slots: texture_2d<u32>;
 @group(0) @binding(5) var below: texture_2d<f32>;
@@ -15,8 +16,8 @@ struct View {
 
 const orange = vec3f(255., 99., 19.) / 255.;
 fn is_map() -> bool {return v.kind == 0. || v.kind == 4. || v.kind == 5.;}
-fn tint(slot: u32) -> vec3f {
-  if (mask[slot] != 0u) { return orange; }
+fn tint(slot: u32, chosen: bool) -> vec3f {
+  if (chosen) { return orange; }
   let color = unpack4x8unorm(colors[slot]).rgb;
   return mix(color, vec3f(1.), select(0., .68, v.hasSelection > 0.));
 }
@@ -37,7 +38,7 @@ fn feature(p: vec2i) -> u32 {
     if (v.polygons > 0. && v.opacity > 0.) {
       let id = feature(pixel);
       if (id > 0u) {
-        c = tint(id - 1u);
+        c = tint(id - 1u, order[arrayLength(&rows) + id - 1u] != 0u);
         if (feature(pixel + vec2i(1,0)) != id || feature(pixel - vec2i(1,0)) != id ||
             feature(pixel + vec2i(0,1)) != id || feature(pixel - vec2i(0,1)) != id) {
           c = mix(c, vec3f(1.), .76);
@@ -74,22 +75,28 @@ fn feature(p: vec2i) -> u32 {
 struct Dot {
   @builtin(position) pos: vec4f,
   @location(0) uv: vec2f,
-  @location(1) color: vec3f
+  @location(1) @interpolate(flat) color: vec3f
 }
-@vertex fn point(@builtin(instance_index) k: u32, @builtin(vertex_index) i: u32) -> Dot {
+override quads: u32;
+override pointLayer: u32 = 0u;
+@vertex fn point(@builtin(instance_index) batch: u32, @builtin(vertex_index) vertex: u32) -> Dot {
+  let k = batch * quads + (vertex >> 2u);
+  let i = vertex & 3u;
   let n = arrayLength(&rows);
-  let slot = k % n;
+  var instance = k;
+  if (pointLayer == 0u) { instance = order[k]; }
+  if (pointLayer == 2u) { instance = order[u32(v.offset) + k]; }
+  let slot = instance & 0x7fffffffu;
   let row = rows[slot];
-  let xy = select(row.zw, row.xy, is_map());
-  let chosen = mask[slot] != 0u;
-  // Selected points draw last even when their source row is first.
-  let show = all(xy >= vec2f(0.)) && chosen == (k >= n);
+  let xy = vec2f(row[u32(v.axes.x)], row[u32(v.axes.y)]);
+  let chosen = (instance >> 31u) != 0u;
+  let show = all(xy >= vec2f(0.));
   let uv = vec2f(f32((i << 1u) & 2u), f32(i & 2u)) - 1.;
   let radius = (select(1.65, 4., n < 1000u) + select(0., 1.25, chosen)) * v.dpi;
   let projected = select(xy, (xy - v.center) * v.zoom + vec2f(.5), is_map());
   let p = v.origin + projected * v.size + uv * radius;
   let pos = p / v.canvas * vec2f(2., -2.) + vec2f(-1., 1.);
-  return Dot(vec4f(select(vec2f(-3.), pos, show), 0., 1.), uv, tint(slot));
+  return Dot(vec4f(select(vec2f(-3.), pos, show), 0., 1.), uv, tint(slot, chosen));
 }
 @fragment fn dot(p: Dot) -> @location(0) vec4f {
   let r = length(p.uv);

@@ -82,6 +82,90 @@ class Measurement(unittest.TestCase):
             with self.assertRaises(ValueError):
                 compare(old, broken)
 
+    def test_m8_rejects_copy_reuse_and_nonchanging_windows(self):
+        from m8_gate import scene, distinct, VIEWS
+        bins = [[1, 2, 3, 4, 5, 6, 7, 8] for _ in range(7)]
+        sample = dict(copied=0, start=1, gpu=7, submitted=3, i=0)
+        trace = dict(views=VIEWS, histograms=bins, legacyDraw=False, samples=[sample],
+                     gpuCompletion="queue-callback", maxGpuInFlight=1)
+        scene(trace, "desktop", bins)
+        scene(dict(trace, samples=[dict(sample, layers=16)]), "web", bins)
+        with self.assertRaises(ValueError):
+            scene(dict(trace, samples=[dict(sample, layers=15)]), "web", bins)
+        for patch in (dict(views=[VIEWS[0]] * 23), dict(histograms=bins[:-1]),
+                      dict(samples=[dict(sample, copied=19)]),
+                      dict(samples=[dict(sample, submitted=8)]), dict(maxGpuInFlight=3),
+                      dict(samples=[dict(sample, i=i, gpu=36) for i in range(3)]), dict(pixels={}), dict(legacyDraw=True)):
+            with self.assertRaises(ValueError):
+                scene(dict(trace, **patch), "desktop", bins)
+        distinct(range(23), range(1, 24))
+        for broken in (range(22), range(23), [99] * 23, list(range(1, 23)) + [22]):
+            with self.assertRaises(ValueError):
+                distinct(range(23), broken)
+
+    def test_m8_budget_regressions(self):
+        from m8_gate import limits, check_results, M7, read
+        ok = dict(p95=14, skipped=0, delivered=10800, finalMs=15, brushMiB=490)
+        both = dict(desktop=ok, web=ok)
+        repeats = dict(desktop=dict(ok, p95=7), web=ok)
+        prior = read(M7)
+        control = dict(allInputsMs=dict(p95=33))
+        check_results(both, repeats, control, prior)
+        for bad in (dict(p95=23), dict(skipped=109, delivered=10691), dict(finalMs=101)):
+            with self.assertRaises(ValueError):
+                limits(dict(web=dict(ok, **bad)))
+        for key, bad in (("web", dict(p95=18)), ("desktop", dict(brushMiB=700))):
+            with self.assertRaises(ValueError):
+                check_results(both, {**repeats, key: dict(repeats[key], **bad)}, control, prior)
+
+    def test_budget_counts_include_coalesced_deadlines(self):
+        from m8_gate import periods
+        samples = [dict(i=i, dom=8, gpu=10) for i in range(3600)]
+        samples[3000]["dom"] = 36
+        del samples[1199]
+        data = periods(dict(samples=samples), 3600)
+        self.assertEqual(data["overOneInterval"], 2)
+        self.assertEqual(data["overTwoIntervals"], 1)
+        self.assertGreater(data["first20s"]["max"], 26)
+        self.assertEqual(data["last30s"]["max"], 36)
+
+    def test_m8_detects_late_slowdown_hidden_by_medians(self):
+        from m8_gate import stability
+        samples = [dict(host=h, inputs=3600, skipped=0, finalMs=10,
+                        first20s=dict(p95=15), last30s=dict(p95=15), allInputsMs=dict(p95=15))
+                   for h in ("desktop", "web") for _ in range(3)]
+        self.assertTrue(stability(samples)["web"]["stable"])
+        for change in (dict(last30s=dict(p95=19)), dict(allInputsMs=dict(p95=18)),
+                       dict(skipped=37), dict(finalMs=101)):
+            result = stability(samples[:-1]+[dict(samples[-1], **change)])
+            self.assertTrue(result["desktop"]["stable"])
+            self.assertFalse(result["web"]["stable"])
+        with self.assertRaises(ValueError):
+            stability(samples[:2])
+
+    def test_cost_policy(self):
+        from perf_policy import choose
+        self.assertEqual(choose(["docs/next/m8.md"]), "functional")
+        self.assertEqual(choose(["apps/shared/Theme.jsx"]), "quick")
+        self.assertEqual(choose(["hosts/native/src/gpu.rs", "README.md"]), "full")
+        self.assertEqual(choose(["crates/core/src/selection.rs"]), "full")
+        self.assertEqual(choose(["apps/web/renderer.wgsl"]), "full")
+        self.assertEqual(choose([], release=True), "full")
+
+    def test_m8_short_or_incomplete_evidence_cannot_advance(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from sustained import save
+        from m8_stage import require, accept
+        with TemporaryDirectory() as temp:
+            out = Path(temp)
+            save(out / "performance.json", dict(passed=True, full=False, trials=[{},{}]))
+            with self.assertRaises(ValueError):
+                accept(out, out)
+            save(out / "m8.json", dict(passed=True, stage="M8", evidence={}))
+            with self.assertRaises(ValueError):
+                require(out)
+
     def test_no_advancement_for_invalid_runs(self):
         row = dict(host="web", inputs=3600, visible=True, duration=60, delivered=3600, skipped=0,
                    memorySamples=1100, brushMiB=420, peakMiB=500, blankMiB=100, incrementalMiB=320,

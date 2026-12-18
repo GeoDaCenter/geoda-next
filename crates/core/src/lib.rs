@@ -54,6 +54,8 @@ pub struct Plot {
     x: Vec<f64>,
     y: Vec<f64>,
     mask: Vec<u8>,
+    // Stable between axis changes. u32::MAX represents an undefined X.
+    bins: Vec<u32>,
     total: Vec<u32>,
     selected: Vec<u32>,
     // X extent, Y extent, then slope/intercept for all, selected, remaining.
@@ -79,9 +81,10 @@ fn extent(column: &[f64]) -> [f64; 2] {
 
 impl Plot {
     pub fn new(x: Vec<f64>, y: Vec<f64>, bins: usize) -> Self {
-        assert!(bins > 0 && x.len() == y.len());
+        assert!(bins > 0 && bins <= u32::MAX as usize && x.len() == y.len());
         let mut p = Self {
             mask: vec![0; x.len()],
+            bins: vec![u32::MAX; x.len()],
             x,
             y,
             total: vec![0; bins],
@@ -95,11 +98,18 @@ impl Plot {
         self.stats[..2].copy_from_slice(&extent(&self.x));
         self.stats[2..4].copy_from_slice(&extent(&self.y));
         self.total.fill(0);
-        for &x in &self.x {
+        let mut all = Moments::default();
+        for (i, &x) in self.x.iter().enumerate() {
+            self.bins[i] = u32::MAX;
             if let Some(bin) = self.bin(x) {
+                self.bins[i] = bin as u32;
                 self.total[bin] += 1;
+                if self.y[i].is_finite() {
+                    all.add(x, self.y[i]);
+                }
             }
         }
+        self.stats[4..6].copy_from_slice(&all.line());
         self.refresh();
     }
     fn bin(&self, x: f64) -> Option<usize> {
@@ -110,7 +120,8 @@ impl Plot {
         Some(((t * self.total.len() as f64) as usize).min(self.total.len() - 1))
     }
     pub fn row_bin(&self, row: usize) -> Option<usize> {
-        self.bin(self.x[row])
+        let bin = self.bins[row];
+        (bin != u32::MAX).then_some(bin as usize)
     }
     pub fn normalized(&self, row: usize) -> [f32; 2] {
         let s = &self.stats;
@@ -120,22 +131,21 @@ impl Plot {
         ]
     }
     pub fn refresh(&mut self) {
-        let mut fits = [Moments::default(), Moments::default(), Moments::default()];
+        // Recompute each subset in source order. The all-rows fit and bin
+        // membership depend only on the two immutable columns.
+        let mut fits = [Moments::default(), Moments::default()];
         self.selected.fill(0);
         for i in 0..self.x.len() {
             let (x, y) = (self.x[i], self.y[i]);
-            let Some(bin) = self.bin(x) else { continue };
+            let Some(bin) = self.row_bin(i) else { continue };
             let chosen = self.mask[i] != 0;
-            if chosen {
-                self.selected[bin] += 1;
-            }
+            self.selected[bin] += chosen as u32;
             if !y.is_finite() {
                 continue;
             }
-            fits[0].add(x, y);
-            fits[if chosen { 1 } else { 2 }].add(x, y);
+            fits[(!chosen) as usize].add(x, y);
         }
-        for (pair, fit) in self.stats[4..].chunks_mut(2).zip(fits) {
+        for (pair, fit) in self.stats[6..].chunks_mut(2).zip(fits) {
             pair.copy_from_slice(&fit.line());
         }
     }
@@ -148,7 +158,7 @@ impl Plot {
         for i in 0..self.x.len() {
             let (x, y) = (self.x[i], self.y[i]);
             let hit = if bins {
-                self.bin(x)
+                self.row_bin(i)
                     .is_some_and(|b| left <= b as f64 && b as f64 <= right)
             } else {
                 left <= x && x <= right && bottom <= y && y <= top
@@ -226,6 +236,37 @@ mod wasm {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn cached_geometry_obeys_axis_changes_and_all_masks() {
+        let mut p = Plot::new(vec![0.; 6], vec![1.; 6], 3);
+        // The Wasm host writes into the allocated columns before initialize.
+        p.x.copy_from_slice(&[f64::NAN, 0., 1., 2., 3., 4.]);
+        p.y.copy_from_slice(&[8., 4., 7., f64::NAN, 11., 13.]);
+        p.initialize();
+        for bits in 0..64 {
+            let mask: Vec<_> = (0..6).map(|i| (bits >> i) & 1).collect();
+            p.set_selection(&mask);
+            let mut expected = [0; 3];
+            let mut fits = [Moments::default(), Moments::default(), Moments::default()];
+            for (i, &b) in mask.iter().enumerate() {
+                let (x, y) = (p.x[i], p.y[i]);
+                if let Some(bin) = p.bin(x) {
+                    expected[bin] += b as u32;
+                    if y.is_finite() {
+                        fits[0].add(x, y);
+                        fits[2 - b as usize].add(x, y);
+                    }
+                }
+            }
+            assert_eq!(p.counts().1, expected);
+            for (pair, fit) in p.stats[4..].chunks(2).zip(fits) {
+                for (&actual, want) in pair.iter().zip(fit.line()) {
+                    assert_eq!(actual.to_bits(), want.to_bits());
+                }
+            }
+        }
+    }
+
     #[test]
     fn missing_and_edges() {
         let mut p = Plot::new(vec![0., 1., 2., f64::NAN], vec![1., f64::NAN, 5., 7.], 2);

@@ -215,9 +215,15 @@ impl App {
         let window = el.create_window(attrs).unwrap();
         self.views
             .push(self.gpu.view(window, k, &self.data, &self.base));
-        if self.replay.is_some() && k == Kind::Map {
+        let varied = self.replay.as_ref().is_some_and(|r| r.hetero);
+        if self.replay.is_some() && (k == Kind::Map || varied) {
             let v = self.views.last_mut().unwrap();
-            v.layer = false;
+            if k == Kind::Map {
+                v.layer = false;
+            }
+            if varied {
+                v.scene = model::Scene::replay(i as usize, k, &self.data.rows);
+            }
             v.configure(&self.gpu, &self.data, &self.base);
         }
     }
@@ -264,7 +270,13 @@ impl App {
         println!("GEODA_STATS {stats}");
     }
     fn link(&mut self) -> usize {
-        self.data.plot.set_selection(self.data.table.store.bits());
+        let mask = self.data.table.store.bits();
+        if self.replay.as_ref().is_some_and(|r| r.hetero) {
+            let mut charts = self.views.iter_mut().filter(|v| v.kind == Kind::Histogram);
+            let series = std::array::from_fn(|_| &mut charts.next().unwrap().scene);
+            model::Scene::update(series, self.data.plot.selection(), mask);
+        }
+        self.data.plot.set_selection(mask);
         self.gpu.upload(&self.data);
         let drawn = self.render();
         if enabled("GEODA_LINK_TEST") {

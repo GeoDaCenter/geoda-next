@@ -326,15 +326,16 @@ impl Workspace {
         let d = self.data.as_mut().unwrap();
         let store = &d.table.store;
         d.plot.set_selection(store.bits());
-        self.selected.clear();
-        self.selected.extend(
-            store
-                .bits()
-                .iter()
-                .enumerate()
-                .filter_map(|(i, &b)| (b != 0).then_some(i as u32)),
-        );
-        debug_assert_eq!(self.selected.len(), store.count());
+        // Pack the sorted slots directly into the buffer transferred to
+        // the browser. The extra element absorbs misses past the last hit.
+        self.selected.resize(store.count() + 1, 0);
+        let mut used = 0;
+        for (i, &b) in store.bits().iter().enumerate() {
+            self.selected[used] = i as u32;
+            used += usize::from(b != 0);
+        }
+        assert_eq!(used, store.count());
+        self.selected.truncate(used);
         let mut reply = json!({"epoch":self.epoch.to_string(),"rev":store.revision().to_string(),
             "selectedCount":self.selected.len(),"undo":store.can_undo(),"statistics":d.plot.statistics(),"bins":d.plot.counts().1});
         if settings {

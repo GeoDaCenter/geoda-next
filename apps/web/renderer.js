@@ -1,3 +1,4 @@
+import { linkedViews, surfaceSources, QUADS, writeQuadIndices, drawPointBatches } from './linked-views.mjs';
 import shader from './renderer.wgsl';
 
 // Static vector content is redrawn only on project, camera or viewport changes.
@@ -147,6 +148,17 @@ function rasterize(polygons, width, height, projection) {
   return pixels;
 }
 
+function pointIndices(device) {
+  const indices = device.createBuffer({
+    size: QUADS * 6 * 2,
+    usage: GPUBufferUsage.INDEX,
+    mappedAtCreation: true,
+  });
+  writeQuadIndices(new Uint16Array(indices.getMappedRange()));
+  indices.unmap();
+  return indices;
+}
+
 async function pipelines(device, format) {
   const module = device.createShaderModule({ code: shader });
   const entries = ['read-only-storage', 'read-only-storage', 'read-only-storage', 'uniform'].map(
@@ -162,23 +174,78 @@ async function pipelines(device, format) {
   const group = device.createBindGroupLayout({ entries });
   const layout = device.createPipelineLayout({ bindGroupLayouts: [group] });
   const blend = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' };
-  const make = (vertex, fragment) =>
+  const make = (vertex, fragment, pointLayer = 0) =>
     device.createRenderPipelineAsync({
       layout,
-      vertex: { module, entryPoint: vertex },
+      vertex: {
+        module,
+        entryPoint: vertex,
+        constants: vertex === 'point' ? { quads: QUADS, pointLayer } : {},
+      },
       fragment: {
         module,
         entryPoint: fragment,
         targets: [{ format, blend: { color: blend, alpha: blend } }],
       },
-      primitive: { topology: 'triangle-strip' },
+      primitive: { topology: 'triangle-list' },
     });
-  const [backdrop, points, foreground] = await Promise.all([
+  const [backdrop, points, foreground, dim, highlight] = await Promise.all([
     make('whole', 'backdrop'),
     make('point', 'dot'),
     make('whole', 'foreground'),
+    make('point', 'dot', 1),
+    make('point', 'dot', 2),
   ]);
-  return { group, backdrop, points, foreground };
+  return { group, backdrop, points, foreground, dim, highlight };
+}
+
+// Diagnostic builds only. Keep timestamps on-device for the whole stroke.
+// The span covers all render passes; it excludes any trailing texture copies
+// and CPU callback delivery. The acceptance metric stays onSubmittedWorkDone.
+function gpuTiming(device) {
+  const capacity = 4096;
+  const records = [];
+  const querySet = device.createQuerySet({ type: 'timestamp', count: 2 });
+  const result = device.createBuffer({
+    size: 256 * capacity,
+    usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
+  });
+  return {
+    writes(first, last) {
+      if (!first && !last) return undefined;
+      return {
+        querySet,
+        beginningOfPassWriteIndex: first ? 0 : undefined,
+        endOfPassWriteIndex: last ? 1 : undefined,
+      };
+    },
+    resolve(encoder, seq) {
+      if (records.length === capacity) throw Error('GPU timing capacity exceeded');
+      encoder.resolveQuerySet(querySet, 0, 2, result, records.length * 256);
+      records.push(seq);
+    },
+    async report() {
+      const size = records.length * 256;
+      const read = device.createBuffer({
+        size,
+        usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+      });
+      try {
+        const encoder = device.createCommandEncoder();
+        encoder.copyBufferToBuffer(result, 0, read, 0, size);
+        device.queue.submit([encoder.finish()]);
+        await read.mapAsync(GPUMapMode.READ);
+        const ns = new BigUint64Array(read.getMappedRange());
+        return records.map((seq, i) => ({
+          seq,
+          startNs: Number(ns[i * 32] - ns[0]),
+          spanNs: Number(ns[i * 32 + 1] - ns[i * 32]),
+        }));
+      } finally {
+        read.destroy();
+      }
+    },
+  };
 }
 
 // One WebGPU context, scene upload and submission per frame. Rectangles are
@@ -190,7 +257,10 @@ export async function createRenderer(canvas, onError = console.error) {
   const context = canvas.getContext('webgpu');
   if (!context) throw new Error('Cannot create a WebGPU canvas.');
   const format = navigator.gpu.getPreferredCanvasFormat();
-  const device = await adapter.requestDevice();
+  const profile = typeof GEODA_GPU_TIMING !== 'undefined' && GEODA_GPU_TIMING;
+  const requiredFeatures = profile ? ['timestamp-query'] : [];
+  const device = await adapter.requestDevice({ requiredFeatures });
+  const timing = profile ? gpuTiming(device) : null;
   let stopped = false;
   const fail = (error) => {
     if (stopped) return;
@@ -213,8 +283,10 @@ export async function createRenderer(canvas, onError = console.error) {
     throw error;
   }
   const { queue } = device;
+  const indices = pointIndices(device);
+  const uniformSize = 144;
   const stride =
-    Math.ceil(128 / device.limits.minUniformBufferOffsetAlignment) *
+    Math.ceil(uniformSize / device.limits.minUniformBufferOffsetAlignment) *
     device.limits.minUniformBufferOffsetAlignment;
   const uniforms = device.createBuffer({
     size: stride * 24,
@@ -223,7 +295,7 @@ export async function createRenderer(canvas, onError = console.error) {
   const params = new Float32Array((stride * 24) / 4);
   let current,
     buffers = [],
-    mask,
+    linked,
     ids,
     below,
     above,
@@ -237,17 +309,30 @@ export async function createRenderer(canvas, onError = console.error) {
     frame,
     hasMapPoints;
 
-  let windows;
-  // All detached canvases share this device, scene and mask. Each window
-  // still gets a separate swap chain, render pass and full draw call.
-  function attachWindows(targets) {
+  let windows, independent, copied = 0;
+  // Distinct views render independently. Identical views get the first
+  // matching window's pixels from this submission on their own swap chain.
+  function attachWindows(targets, { capture = false } = {}) {
     if (stopped || windows || !targets.length || targets.length > 24 ||
         new Set(targets.map(t => t.canvas.ownerDocument.defaultView)).size !== targets.length)
       throw Error('Expected distinct live windows');
-    windows = targets.map(({canvas, rect}) => {
+    mapKey = null;
+    linked = null;
+    // Unique immutable parameter tuples cannot match even on resize.
+    const signatures = targets.map(({ view }) => view?.join(','));
+    independent = new Set(signatures).size === targets.length ? targets.map((_, i) => i) : null;
+    windows = targets.map(({ canvas, rect, view }) => {
+      if (view && (view[0] !== rect.kind || view.length !== 4 || !view.every(Number.isInteger) ||
+          (view[0] === 0 ? view[1] <= 0 : view.slice(1, 3).some(i => i < 0 || i > 3))))
+        throw Error('Invalid detached view parameters.');
+      const camera = view?.[0] === 0 ? [view[2] / 100, view[3] / 100, view[1] / 100] : null;
+      const axes = view?.[0] === 1 ? view.slice(1, 3) : null;
       const surface = canvas.getContext('webgpu');
-      surface.configure({ device, format, alphaMode: 'opaque' });
-      return {surface, canvas, rect};
+      const usage = GPUTextureUsage.RENDER_ATTACHMENT |
+        (capture || !independent ? GPUTextureUsage.COPY_SRC : 0) |
+        GPUTextureUsage.COPY_DST;
+      surface.configure({ device, format, alphaMode: 'opaque', usage });
+      return { surface, canvas, rect, view: view?.slice(), camera, axes, capture };
     });
   }
 
@@ -279,7 +364,7 @@ export async function createRenderer(canvas, onError = console.error) {
         size: data.byteLength,
         usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
       });
-      if (data !== mask) queue.writeBuffer(buffer, 0, data);
+      if (data !== linked?.order) queue.writeBuffer(buffer, 0, data);
       return buffer;
     };
     if (scene.analysis !== current?.analysis) {
@@ -297,15 +382,16 @@ export async function createRenderer(canvas, onError = console.error) {
         analysisBuffers = [moran, pack(cluster_colors), pack(significance_colors)].map(storage);
       }
     }
-    if (scene.rows !== current?.rows || scene.colors !== current?.colors) {
+    if (!linked || scene.rows !== current?.rows || scene.colors !== current?.colors ||
+        !!scene.polygons.length !== !!current?.polygons.length) {
       const n = scene.rowCount;
       if (!n || n * 16 > device.limits.maxStorageBufferBindingSize)
         throw new Error('Dataset does not fit this WebGPU device.');
       const { rows, colors } = scene;
       hasMapPoints = scene.hasMapPoints;
-      mask = new Uint32Array(n);
+      linked = linkedViews(scene, windows);
       for (const buffer of buffers) buffer.destroy();
-      buffers = [rows, colors, mask].map(storage);
+      buffers = [rows, colors, linked.order].map(storage);
       mapKey = idKey = null;
     }
     if (scene.polygons !== current?.polygons) mapKey = idKey = null;
@@ -346,18 +432,35 @@ export async function createRenderer(canvas, onError = console.error) {
       queue.writeTexture({ texture: ids }, pixels, { bytesPerRow: width * 4 }, [width, height]);
       idKey = nextIdKey;
     }
-    const bind = (buffers, below) =>
+    const bind = (buffers, below, top = above) =>
       device.createBindGroup({
         layout: pipeline.group,
         entries: [
           ...buffers.map((buffer, binding) => ({ binding, resource: { buffer } })),
-          { binding: 3, resource: { buffer: uniforms, size: 128 } },
+          { binding: 3, resource: { buffer: uniforms, size: uniformSize } },
           { binding: 4, resource: ids.createView() },
           { binding: 5, resource: below.createView() },
-          { binding: 6, resource: above.createView() },
+          { binding: 6, resource: top.createView() },
         ],
       });
     group = bind(buffers, below);
+    // Independent cameras also change projection of basemaps and overlays.
+    // The polygon ID raster currently requires a shared camera.
+    for (const target of windows ?? []) {
+      if (!target.camera) continue;
+      target.below?.destroy();
+      target.above?.destroy();
+      target.group = null;
+      target.below = target.above = null;
+      if (camera.every((v, i) => v === target.camera[i])) continue;
+      if (scene.polygons.length) throw Error('Independent map cameras require a point layer.');
+      if (!layers.below && !layers.above) continue;
+      const projected = transform(map.width, map.height, target.camera);
+      const image = staticMap(scene, map.width, map.height, projected, dpi);
+      if (image.below) target.below = layerTexture(image.below);
+      if (image.above) target.above = layerTexture(image.above);
+      target.group = bind(buffers, target.below ?? below, target.above ?? above);
+    }
     diagnosticBase?.destroy();
     diagnosticBase = null;
     if (scene.analysis) {
@@ -380,7 +483,62 @@ export async function createRenderer(canvas, onError = console.error) {
     mapKey = key;
   }
 
-  function draw(scene, state, rects) {
+  // Bundle immutable draw commands only. The slot order, view uniforms
+  // and swap chain are live on every submission.
+  function record(pass, binding, index, n, points, top, expanded) {
+    pass.setBindGroup(0, binding, [index * stride]);
+    pass.setPipeline(pipeline.backdrop);
+    pass.draw(3);
+    if (points) {
+      if (expanded) pass.setScissorRect(...expanded);
+      pass.setPipeline(pipeline.points);
+      pass.setIndexBuffer(indices, 'uint16');
+      drawPointBatches(pass, n);
+    }
+    if (top) {
+      pass.setPipeline(pipeline.foreground);
+      pass.draw(3);
+    }
+  }
+
+  // Each opaque point view can retain its own dimmed, unselected background.
+  // At DPR >= 2 a highlight grows by >= 2.5 physical pixels. This covers the
+  // entire old glyph with alpha 1 even at a 2 px derivative bound. The
+  // top layer still draws all selected glyphs in stable source order.
+  function layered(target, texture, encoder, begin, binding, i, rect, n, count) {
+    const [x, y, w, h] = rect;
+    const { width, height } = texture;
+    const key = [width, height, x, y, w, h, devicePixelRatio].join(',');
+    let base = target.base;
+    if (base?.binding !== binding || base.key !== key) {
+      base?.texture.destroy();
+      base = target.base = { binding, key, texture: device.createTexture({
+        size: [width, height], format,
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+      }) };
+      const pass = begin(base.texture, -1);
+      pass.setScissorRect(x, y, w, h);
+      pass.setBindGroup(0, binding, [i * stride]);
+      pass.setPipeline(pipeline.backdrop);
+      pass.draw(3);
+      pass.setPipeline(pipeline.dim);
+      pass.setIndexBuffer(indices, 'uint16');
+      drawPointBatches(pass, n);
+      pass.end();
+    }
+    encoder.copyTextureToTexture({ texture: base.texture }, { texture }, [width, height]);
+    const pass = begin(texture, i, 'load');
+    pass.setScissorRect(x, y, w, h);
+    pass.setBindGroup(0, binding, [i * stride]);
+    pass.setPipeline(pipeline.highlight);
+    pass.setIndexBuffer(indices, 'uint16');
+    drawPointBatches(pass, count);
+    pass.end();
+    layers++;
+  }
+
+  let layers = 0;
+  function draw(scene, state, rects, fullRedraw = false) {
     if (stopped) return;
     let { width, height } = canvas;
     if (windows) rects = windows.map(w => w.rect);
@@ -415,16 +573,22 @@ export async function createRenderer(canvas, onError = console.error) {
     const camera = scene.project?.camera ?? [0.5, 0.5, 1];
     const map = maps[0];
     upload(scene, { width: Math.max(1, map?.width ?? 0), height: Math.max(1, map?.height ?? 0) }, camera);
-    mask.fill(0);
-    for (const slot of state.selected) mask[slot] = 1;
-    queue.writeBuffer(buffers[2], 0, mask);
+    linked.update(state.selected);
+    queue.writeBuffer(buffers[2], 0, linked.order);
     const selection = state.selected.length > 0;
+    copied = 0;
+    layers = 0;
+    const sources = windows && (independent ?? surfaceSources(windows));
+    const textures = windows && !independent ? [] : null;
+    const timed = windows && timing && Number.isInteger(state.inputSeq) && state.inputSeq >= 0;
+    const last = timed && Math.max(...sources);
     const encoder = device.createCommandEncoder();
-    const begin = texture => encoder.beginRenderPass({
+    const begin = (texture, i, loadOp = "clear") => encoder.beginRenderPass({
+      timestampWrites: timed && i >= 0 ? timing.writes(i === 0, i === last) : undefined,
       colorAttachments: [
         {
           view: texture.createView(),
-          loadOp: 'clear',
+          loadOp,
           storeOp: 'store',
           clearValue: [0, 0, 0, 0],
         },
@@ -432,12 +596,19 @@ export async function createRenderer(canvas, onError = console.error) {
     });
     let pass = windows ? null : begin(frame);
     for (const [i, v] of views.entries()) {
-      if (windows) {
-        const target = windows[i];
+      const target = windows?.[i];
+      let texture;
+      if (target) {
         if (target.canvas.ownerDocument.defaultView?.closed !== false)
           throw Error('Detached view closed');
         ({width, height} = target.canvas);
-        pass = begin(target.surface.getCurrentTexture());
+        texture = target.surface.getCurrentTexture();
+        textures?.push(texture);
+        if (sources[i] !== i) {
+          encoder.copyTextureToTexture({ texture: textures[sources[i]] }, { texture }, [width, height]);
+          copied++;
+          continue;
+        }
       }
       const x = Math.max(0, v.x),
         y = Math.max(0, v.y);
@@ -447,6 +618,9 @@ export async function createRenderer(canvas, onError = console.error) {
         if (windows) throw Error('Detached view outside canvas');
         continue;
       }
+      const total = target?.histogram?.total ?? scene.total;
+      const counts = target?.histogram?.selected ?? state.bins;
+      const axes = target?.axes ?? (isMap(v.kind) ? [0, 1] : [2, 3]);
       params.set(
         [
           v.x,
@@ -459,34 +633,48 @@ export async function createRenderer(canvas, onError = console.error) {
           v.kind,
           +selection,
           +(scene.polygons.length > 0),
-          Math.max(1, ...scene.total),
+          Math.max(1, ...total),
           isMap(v.kind) ? opacity : 1,
-          ...scene.total,
-          ...state.bins,
-          ...camera,
+          ...total,
+          ...counts,
+          ...(target?.camera ?? camera),
           scene.analysis?.summary.stats.moran ?? 0,
+          ...axes,
+          scene.rowCount - state.selected.length,
         ],
         (i * stride) / 4
       );
-      pass.setScissorRect(x, y, w, h);
-      pass.setBindGroup(0, v.kind < 3 ? group : spatialGroups[v.kind - 3], [i * stride]);
-      pass.setPipeline(pipeline.backdrop);
-      pass.draw(3);
-      if ((isMap(v.kind) && hasMapPoints && opacity) || v.kind === 1 || v.kind === 3) {
-        // The plot border crosses the centers of extreme values. Give
-        // their glyphs space inside the surrounding chart margins.
-        if ((v.kind === 1 || v.kind === 3) && (views.length === 3 || views.length === 6)) {
-          const pad = Math.ceil(6 * devicePixelRatio);
-          const l = Math.max(x - pad, 0),
-            t = Math.max(y - pad, 0);
-          pass.setScissorRect(l, t, Math.min(width, x + w + pad) - l, Math.min(height, y + h + pad) - t);
-        }
-        pass.setPipeline(pipeline.points);
-        pass.draw(4, scene.rowCount * (selection ? 2 : 1));
+      const binding = v.kind < 3 ? (target?.group ?? group) : spatialGroups[v.kind - 3];
+      const scatter = v.kind === 1 || v.kind === 3;
+      const points = scatter || (isMap(v.kind) && hasMapPoints && opacity > 0);
+      const top = v.kind === 0 && hasAbove;
+      if (target && !fullRedraw && points && !top && selection && devicePixelRatio >= 2 &&
+          scene.rowCount >= 1000 && scene.rowCount <= 0xffffff && !scene.polygons.length &&
+          (v.kind === 0 || v.kind === 1) && (scatter || opacity === 1)) {
+        layered(target, texture, encoder, begin, binding, i, [x, y, w, h],
+                scene.rowCount, state.selected.length);
+        continue;
       }
-      if (v.kind === 0 && hasAbove) {
-        pass.setPipeline(pipeline.foreground);
-        pass.draw(3);
+      if (target) pass = begin(texture, i);
+      pass.setScissorRect(x, y, w, h);
+      let expanded;
+      // The plot border crosses the centers of extreme values. Give
+      // their glyphs space inside the surrounding chart margins.
+      if (scatter && (views.length === 3 || views.length === 6)) {
+        const pad = Math.ceil(6 * devicePixelRatio);
+        const l = Math.max(x - pad, 0), t = Math.max(y - pad, 0);
+        expanded = [l, t, Math.min(width, x + w + pad) - l, Math.min(height, y + h + pad) - t];
+      }
+      if (target && !expanded) {
+        const cached = target.bundle;
+        if (cached?.binding !== binding || cached.points !== points || cached.top !== top) {
+          const bundle = device.createRenderBundleEncoder({ colorFormats: [format] });
+          record(bundle, binding, i, scene.rowCount, points, top);
+          target.bundle = { binding, points, top, commands: [bundle.finish()] };
+        }
+        pass.executeBundles(target.bundle.commands);
+      } else {
+        record(pass, binding, i, scene.rowCount, points, top, expanded);
       }
       if (windows) pass.end();
     }
@@ -495,11 +683,20 @@ export async function createRenderer(canvas, onError = console.error) {
       width,
       height,
     ]);
+    if (timed) timing.resolve(encoder, state.inputSeq);
     queue.writeBuffer(uniforms, 0, params, 0, (views.length * stride) / 4);
     queue.submit([encoder.finish()]);
   }
 
-  async function readback() {
+  // Re-render synchronously so each read starts before its swap chain expires.
+  // Enabled only by the optional pixel audit outside timed interaction.
+  function readWindows(state, fullRedraw = false) {
+    if (stopped || !windows?.every(w => w.capture)) throw Error('Detached capture is disabled.');
+    draw(state.scene, state, [], fullRedraw);
+    return Promise.all(windows.map(w => readTexture(w.surface.getCurrentTexture())));
+  }
+
+  async function readTexture(frame) {
     if (!frame || stopped) throw new Error('No rendered WebGPU frame available.');
     const { width, height } = frame;
     const bytesPerRow = Math.ceil(width / 64) * 256;
@@ -532,7 +729,15 @@ export async function createRenderer(canvas, onError = console.error) {
     draw,
     attachWindows,
     destroy,
-    readback,
+    readback: () => readTexture(frame),
+    readWindows,
+    copied: () => copied,
+    layers: () => layers,
+    gpuTiming: () => timing?.report(),
+    detachedStats: () => ({
+      views: windows?.map(w => w.view),
+      histograms: linked.histograms.map(hist => Array.from(hist.selected)),
+    }),
     loseDevice: () => device.destroy(),
     completed: () => queue.onSubmittedWorkDone(),
   };

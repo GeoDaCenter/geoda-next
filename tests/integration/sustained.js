@@ -1,5 +1,6 @@
 // Browser-only instrumentation. Exercise React's pointer handlers, the
 // dedicated Worker, Grid and one three-view WebGPU submission per revision.
+import views from './views.json';
 import { mount } from '../../apps/web/app.jsx';
 
 const post = (value) => fetch(location.pathname, { method: 'POST', body: JSON.stringify(value) });
@@ -39,6 +40,44 @@ function validateTable(body, state) {
     if (chosen) index++;
   }
 }
+// Inspect the actual swap-chain textures after the narrow audit stroke.
+function validateHighlight(frame, target, { scene, selected, bins }) {
+  const [cx, cy, zoom] = scene.project?.camera ?? [.5, .5, 1];
+  const standard = [[0, zoom * 100, cx * 100, cy * 100], [1, 2, 3], [2]];
+  const [kind, a, b, c] = target.view ?? standard[target.rect.kind];
+  const { x, y, width, height } = target.rect;
+  const orange = (u, v) => {
+    const j = 4 * (Math.floor(v) * frame.width + Math.floor(u));
+    const d = frame.pixels;
+    return d[j] > 225 && d[j+1] >= 83 && d[j+1] <= 117 && d[j+2] < 53 && d[j+3] === 255;
+  };
+  const rows = scene.rows;
+  if (kind === 2) {
+    const total = target.view ? Array(8).fill(0) : scene.total;
+    const chosen = target.view ? Array(8).fill(0) : bins;
+    if (target.view) {
+      const bin = i => Math.min(7, Math.floor(Math.fround(rows[i*4+a] + rows[i*4+b]) * 4));
+      for (let i = 0; i < scene.rowCount; i++) total[bin(i)]++;
+      for (const i of selected) chosen[bin(i)]++;
+    }
+    for (let k = 0; k < 8; k++) {
+      const expected = chosen[k] ? Math.max(2, height * chosen[k] / Math.max(...total)) : 0;
+      let observed = 0;
+      for (let j = 0; j < height; j++) observed += +orange(x + (k + .5) * width / 8, y + j);
+      check(Math.abs(observed - expected) <= .51, 'Incorrect linked bar height ' + target.view);
+    }
+    return;
+  }
+  let visible = 0;
+  for (const i of selected) {
+    const u = kind ? rows[i*4+a] : (rows[i*4] - b/100) * a/100 + .5;
+    const v = kind ? rows[i*4+b] : (rows[i*4+1] - c/100) * a/100 + .5;
+    if (u <= 0 || u >= 1 || v <= 0 || v >= 1) continue;
+    check(orange(x + u * width, y + v * height), 'Missing highlight ' + target.view + ' slot ' + i);
+    visible++;
+  }
+  check(visible > 100, 'Insufficient visible selected points');
+}
 async function run(ctx) {
   const { boxes, canvas, state, settled, renderer, workerInfo } = ctx;
   geometry(boxes);
@@ -47,7 +86,9 @@ async function run(ctx) {
     window.resizeTo(1470,960);
     window.moveTo(screen.availLeft+screen.availWidth-1470, screen.availTop+screen.availHeight-960);
     for (let i = 0; i < 23; i++) {
+      const view = GEODA_HETERO ? views[i] : undefined;
       const kind = i % 3;
+      if (GEODA_HETERO) check(view?.[0] === kind, 'Invalid detached view ' + i);
       const [w,h] = i === 1 ? [584,328] : [285,199];
       const left = screen.availLeft + Math.floor(screen.availWidth / 6) * (i % 6);
       const top = screen.availTop + Math.floor(screen.availHeight / 4) * Math.floor(i/6);
@@ -65,9 +106,9 @@ async function run(ctx) {
       child.document.body.append(target);
       const pad = kind === 0 ? 0 : 36 * devicePixelRatio;
       const rect = {kind,x:pad,y:pad,width:target.width-2*pad,height:target.height-2*pad};
-      windows.push({child, canvas:target, rect, label});
+      windows.push({child, canvas:target, rect, label, view});
     }
-    renderer.attachWindows(windows);
+    renderer.attachWindows(windows, { capture: GEODA_PIXEL_CHECK });
     canvas.style.opacity = '0';
     // Keep the table in the exposed corner of the controller window.
     Object.assign(document.querySelector('.table-host').closest('.panel').style,
@@ -130,6 +171,35 @@ async function run(ctx) {
   }
   await post({ phase: 'ready' });
   await wait(600);
+  const hashes = async (verify = false) => {
+    const frames = await renderer.readWindows(state());
+    if (state().selected.length) {
+      check(renderer.layers() === (GEODA_HETERO ? 16 : 3), 'Expected independent cached layers');
+      const full = await renderer.readWindows(state(), true);
+      for (let i = 0; i < frames.length; i++) {
+        const a = new Uint32Array(frames[i].pixels.buffer), b = new Uint32Array(full[i].pixels.buffer);
+        for (let j = 0; j < a.length; j++)
+          if (a[j] !== b[j]) throw Error('Layer mismatch view ' + i + ' pixel ' + j + ' ' + a[j] + ' vs ' + b[j]);
+      }
+    }
+    check(renderer.copied() === (GEODA_HETERO ? 0 : 19), 'Incorrect surface reuse');
+    return frames.map((frame, i) => {
+      if (verify) validateHighlight(frame, windows[i], state());
+      if (!GEODA_HETERO) {
+        // Independent layout oracle. The large primary scatter is unique.
+        const source = i === 1 ? 1 : [0, 4, 2][i % 3];
+        if (i !== source) {
+          const actual = new Uint32Array(frame.pixels.buffer);
+          const expected = new Uint32Array(frames[source].pixels.buffer);
+          check(actual.length === expected.length, 'Wrong texture size ' + i);
+          for (let j = 0; j < actual.length; j++)
+            if (actual[j] !== expected[j]) throw Error('Texture copy mismatch at window ' + i + ' pixel ' + j);
+        }
+      }
+      return fingerprint(frame.pixels);
+    });
+  };
+  const pixels = GEODA_PIXEL_CHECK ? { before: await hashes() } : undefined;
   await post({ phase: 'warmup' });
   for (let i = 0; i < 6; i++) {
     pointer('down', 64, 48);
@@ -138,6 +208,21 @@ async function run(ctx) {
     await renderer.completed();
   }
 
+  if (pixels) {
+    pixels.wide = await hashes();
+    // A wide selection can saturate dense maps. Audit a narrow brush as well.
+    pointer('down', 64, 48);
+    pointer('up', position(100), 192, -1);
+    await settled();
+    await renderer.completed();
+    pixels.after = await hashes(true);
+    if (!GEODA_HETERO) {
+      check([pixels.before, pixels.after].every(values => new Set(values).size === 4), 'Expected 4 sources');
+      pixels.identicalCopies = 38;
+    }
+    check(pixels.before.length === 23 && pixels.after.every((hash, i) => hash !== pixels.before[i]),
+      'Missing highlight on a detached surface');
+  }
   const frames = GEODA_FRAMES;
   const starts = new Array(frames);
   const samples = [];
@@ -158,6 +243,7 @@ async function run(ctx) {
     check(Number.isInteger(i) && i >= 0 && i < frames && i > (samples.at(-1)?.i ?? -1),
       'Missing or stale input tag ' + i);
     const sample = { i, start: starts[i], gpu: null, dom: null, count: state.selected.length };
+    if (GEODA_MULTI) { sample.copied = renderer.copied(); sample.layers = renderer.layers(); }
     samples.push(sample);
     current = { state, sample };
     maxPending = Math.max(maxPending, depth);
@@ -207,6 +293,9 @@ async function run(ctx) {
   validateTable(body, state());
   await post({
     rows, frames, plot, dpr: devicePixelRatio,
+    ...(GEODA_HETERO ? renderer.detachedStats() : {}),
+    gpuTiming: GEODA_GPU_TIMING ? await renderer.gpuTiming() : undefined,
+    pixels,
     visible: visible && inView(),
     canvas: [canvas.width, canvas.height],
     surfaces: windows.map(({label,canvas})=>[label,canvas.width,canvas.height]),

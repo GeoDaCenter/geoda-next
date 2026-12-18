@@ -1,0 +1,155 @@
+{
+  "rows": 100000,
+  "setupMs": 1050.699999988079,
+  "plots": {
+    "box": {
+      "primitives": {
+        "dots": 100000,
+        "segments": 0,
+        "bars": 0,
+        "boxes": 1,
+        "curve": 0
+      },
+      "ink": 126257,
+      "orange": 30,
+      "uploads": 1
+    },
+    "pcp": {
+      "primitives": {
+        "dots": 0,
+        "segments": 300000,
+        "bars": 0,
+        "boxes": 0,
+        "curve": 0
+      },
+      "ink": 1368098,
+      "orange": 8973,
+      "uploads": 1
+    },
+    "matrix": {
+      "primitives": {
+        "dots": 1200000,
+        "segments": 0,
+        "bars": 32,
+        "boxes": 0,
+        "curve": 0
+      },
+      "ink": 992538,
+      "orange": 300,
+      "uploads": 1
+    },
+    "conditional": {
+      "primitives": {
+        "dots": 100000,
+        "segments": 0,
+        "bars": 0,
+        "boxes": 0,
+        "curve": 0
+      },
+      "ink": 339519,
+      "orange": 25,
+      "uploads": 1
+    },
+    "3d": {
+      "primitives": {
+        "dots": 100000,
+        "segments": 0,
+        "bars": 0,
+        "boxes": 0,
+        "curve": 0
+      },
+      "ink": 204985,
+      "orange": 25,
+      "uploads": 1
+    },
+    "lowess": {
+      "primitives": {
+        "dots": 100000,
+        "segments": 0,
+        "bars": 0,
+        "boxes": 0,
+        "curve": 99999
+      },
+      "ink": 681319,
+      "orange": 25,
+      "uploads": 1
+    }
+  },
+  "devices": 1,
+  "worker": {
+    "name": "geoda-core",
+    "dedicated": true,
+    "wasm": true,
+    "maxDepth": 1,
+    "restarts": 0
+  },
+  "brushes": [
+    {
+      "slot": 12,
+      "hashes": {
+        "box": 2943177453,
+        "pcp": 3430517107,
+        "matrix": 882187211,
+        "conditional": 2818623953,
+        "3d": 2245206137,
+        "lowess": 1167628713
+      }
+    },
+    {
+      "slot": 21,
+      "hashes": {
+        "box": 2055831533,
+        "pcp": 2536456025,
+        "matrix": 4214533405,
+        "conditional": 3418035755,
+        "3d": 2594807220,
+        "lowess": 1104735851
+      }
+    },
+    {
+      "slot": 36,
+      "hashes": {
+        "box": 3728974487,
+        "pcp": 776092264,
+        "matrix": 657522935,
+        "conditional": 3892888249,
+        "3d": 2949970459,
+        "lowess": 3018538698
+      }
+    },
+    {
+      "slot": 53,
+      "hashes": {
+        "box": 1865687413,
+        "pcp": 2630559810,
+        "matrix": 2086659405,
+        "conditional": 465557803,
+        "3d": 623950054,
+        "lowess": 357366142
+      }
+    },
+    {
+      "slot": 74,
+      "hashes": {
+        "box": 782783505,
+        "pcp": 1258554787,
+        "matrix": 4056565909,
+        "conditional": 2203909803,
+        "3d": 1241001087,
+        "lowess": 3447322138
+      }
+    },
+    {
+      "slot": 5,
+      "hashes": {
+        "box": 4105944423,
+        "pcp": 2602617952,
+        "matrix": 3818184651,
+        "conditional": 1541305516,
+        "3d": 4242757304,
+        "lowess": 3128893915
+      }
+    }
+  ],
+  "passed": true
+}

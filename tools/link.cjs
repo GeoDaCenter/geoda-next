@@ -162,6 +162,22 @@ module.exports = async ({
     '89',
   ];
   const hist = ['11', '12', '15', '31', '38', '40', '42', '47', '66', '71', '72', '85'];
+  if (process.env.GEODA_M9 === '1') {
+    const { boxAction, exercise } = require('../tests/integration/box-lesson.cjs');
+    await click('box');
+    const {win} = await until(() => [...studies.views.values()].find(v=>v.kind==='box'), 'box');
+    await until(() => win.isVisible() && !win.webContents.isLoading() &&
+      win.webContents.getURL().includes('study.html'), 'Box Plot');
+    const drive = (...args) => win.webContents.executeJavaScript(
+      '(' + boxAction.toString() + ')(...' + JSON.stringify(args) + ')'
+    );
+    const result = await exercise(drive, check,
+      () => js(`document.querySelector('tbody tr[data-key="79"]').click()`));
+    assert.deepEqual(errors, []);
+    fs.writeFileSync(path.join(process.env.GEODA_RESULTS, 'native-box.json'),
+      JSON.stringify({...result,records},null,2));
+    return;
+  }
   if (process.env.GEODA_M5 === '1')
     return require('../tests/integration/desktop-models.cjs')({
       studies,

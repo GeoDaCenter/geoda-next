@@ -18,11 +18,13 @@ MASK_HASHES = {
     'map': '8c45e4671624aac8516872065a962cf3b51db6caa1d1084bfbad703c3bdf6e12',
     'long': 'b3ce11fe9ff0943055f9609d0d23434a9b81f130a48e6e34a6e2508cb15989dd'
 }
-lib = c.CDLL('/usr/lib/libproc.dylib', use_errno=True)
+lib = c.CDLL('/usr/lib/libproc.dylib', use_errno=True) if sys.platform == 'darwin' else None
 
 
 def memory(pid):
     """rusage_info_v0, phys_footprint and resident bytes for each live descendant."""
+    if lib is None:
+        raise RuntimeError("Window memory measurements require macOS")
     result = {}
     stack = [pid]
     while stack:

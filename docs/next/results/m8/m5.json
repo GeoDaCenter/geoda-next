@@ -1,0 +1,235 @@
+{
+  "stage": "M5",
+  "lessons": [
+    "ols",
+    "lag",
+    "error",
+    "ward",
+    "kmeans",
+    "lowess"
+  ],
+  "passed": true,
+  "cases": {
+    "ols": {
+      "r2": 0.7311186659517074,
+      "loglik": -843.94277267551,
+      "diagnostics": 11,
+      "coefficients": {
+        "CONSTANT": 100309.15931436542,
+        "unemprt": -2599.36951510163,
+        "lt_high": -1041.399050750312
+      },
+      "maxAbsError": {
+        "beta": 1.3096723705530167e-10,
+        "se": 3.183231456205249e-12,
+        "stat": 3.730349362740526e-14,
+        "probability": 6.699541366117501e-9,
+        "r2": 1.1102230246251565e-16,
+        "loglik": 1.1368683772161603e-13,
+        "sigma2": 5.960464477539063e-8,
+        "aic": 2.2737367544323206e-13,
+        "bic": 2.2737367544323206e-13,
+        "fitted": 2.3283064365386963e-10,
+        "residuals": 2.3283064365386963e-10,
+        "condition": 6.217248937900877e-15,
+        "adjusted_r2": 2.220446049250313e-16,
+        "sse": 0.000003814697265625,
+        "diagnostics": 3.6415315207705135e-13,
+        "moran": 1.1102230246251565e-15
+      }
+    },
+    "lag": {
+      "r2": 0.773382296792808,
+      "loglik": -838.3717436624273,
+      "diagnostics": 2,
+      "coefficients": {
+        "CONSTANT": 71479.40106448569,
+        "unemprt": -1937.6102149694834,
+        "lt_high": -889.9588575457731,
+        "W_medinc": 0.345603699366526
+      },
+      "maxAbsError": {
+        "beta": 0.00513828347902745,
+        "se": 0.00023219639115268365,
+        "stat": 7.855730581596276e-7,
+        "probability": 7.217847164148628e-8,
+        "spatialParameter": 6.159641469105637e-8,
+        "r2": 2.2700664681352123e-9,
+        "loglik": 2.2737367544323206e-13,
+        "sigma2": 1.6367995738983154,
+        "aic": 4.547473508864641e-13,
+        "bic": 4.547473508864641e-13,
+        "fitted": 0.002438244853692595,
+        "residuals": 0.0022589454893022776,
+        "diagnostics": 3.278255711336442e-7
+      }
+    },
+    "error": {
+      "r2": 0.7950158589421966,
+      "loglik": -836.4599850342462,
+      "diagnostics": 2,
+      "coefficients": {
+        "CONSTANT": 96581.69928526942,
+        "unemprt": -2197.0037270707103,
+        "lt_high": -1146.127826164698,
+        "lambda": 0.560919765696468
+      },
+      "maxAbsError": {
+        "beta": 0.0009618202166166157,
+        "se": 0.00041326750761072617,
+        "stat": 0.000001906750366487131,
+        "probability": 2.0156946664032884e-9,
+        "spatialParameter": 8.318641120386161e-8,
+        "r2": 5.4700938223462e-9,
+        "loglik": 0,
+        "sigma2": 3.944134384393692,
+        "aic": 0,
+        "bic": 0,
+        "fitted": 0.0012179006316728191,
+        "residuals": 0.0017555847716721473,
+        "diagnostics": 4.6687770982600796e-7
+      }
+    },
+    "kmeans": {
+      "sizes": [
+        27,
+        36,
+        14
+      ],
+      "withinSS": 41.194080237388675,
+      "maxClusterSSError": 3.552713678800501e-15,
+      "matchingPairs": 2926
+    },
+    "ward": {
+      "sizes": [
+        28,
+        36,
+        13
+      ],
+      "withinSS": 41.28901542951882,
+      "maxClusterSSError": 3.552713678800501e-15,
+      "matchingPairs": 2926
+    },
+    "box": {
+      "count": 5,
+      "maxAbsError": 0
+    },
+    "lowess": {
+      "count": 77,
+      "maxAbsError": 6.184563972055912e-11
+    }
+  },
+  "numericFields": 979,
+  "hostMaxAbsError": 0,
+  "hostMaxScaledError": 0,
+  "negativeControls": [
+    "missing diagnostic",
+    "ML coefficient",
+    "uncertainty",
+    "incomplete residuals",
+    "predicted row",
+    "partition",
+    "wrong WSS",
+    "broken dendrogram",
+    "hinge",
+    "null smooth"
+  ],
+  "rows": 77,
+  "links": 394,
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "sha256": "052343582986a1ba9997dcde7cbcbd691f3859d8a2d2c5b933025a535904decd",
+  "numericPass": true,
+  "desktopStudyWindows": 9,
+  "existingViews": 7,
+  "selectedKeys": {
+    "ols": [
+      "1"
+    ],
+    "lag": [
+      "1"
+    ],
+    "regression": [
+      "1"
+    ],
+    "kmeans": [
+      "1",
+      "2",
+      "26",
+      "27",
+      "28",
+      "3",
+      "30",
+      "39",
+      "4",
+      "40",
+      "41",
+      "42",
+      "43",
+      "47",
+      "49",
+      "50",
+      "52",
+      "53",
+      "64",
+      "65",
+      "66",
+      "67",
+      "69",
+      "7",
+      "70",
+      "72",
+      "9"
+    ],
+    "ward": [
+      "1",
+      "2",
+      "26",
+      "27",
+      "28",
+      "3",
+      "30",
+      "39",
+      "4",
+      "40",
+      "41",
+      "42",
+      "43",
+      "47",
+      "49",
+      "50",
+      "52",
+      "53",
+      "59",
+      "64",
+      "65",
+      "66",
+      "67",
+      "69",
+      "7",
+      "70",
+      "72",
+      "9"
+    ],
+    "box": [
+      "1"
+    ],
+    "pcp": [
+      "1"
+    ],
+    "matrix": [
+      "1"
+    ],
+    "conditional": [
+      "1"
+    ],
+    "3d": [
+      "32"
+    ],
+    "lowess": [
+      "1"
+    ]
+  },
+  "reverseLinks": true,
+  "controlTests": true,
+  "linkNegativeControls": 5
+}
