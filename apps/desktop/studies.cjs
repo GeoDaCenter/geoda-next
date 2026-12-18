@@ -1,6 +1,7 @@
 const { BrowserWindow, Menu, ipcMain, screen } = require('electron');
 const path = require('node:path');
 const groups = require('../shared/commands.json');
+const conditional = require('../shared/conditional.json');
 const labels = Object.assign({}, ...Object.values(groups));
 module.exports = function studies({ send, sample, toolbar, state, click }) {
   const views = new Map(),
@@ -20,6 +21,7 @@ module.exports = function studies({ send, sample, toolbar, state, click }) {
         hasAnalysis,
         owner: v.id,
         kind: v.kind,
+        facet: v.facet,
         probe: process.env.GEODA_M5 === '1',
       });
   }
@@ -32,7 +34,8 @@ module.exports = function studies({ send, sample, toolbar, state, click }) {
       brush: { base: '0', mode: 'replace', phase: 'cancel', slots: [], owner: v.id },
     });
   }
-  function open(kind) {
+  function open(kind, facet) {
+    if (kind === 'conditional' && !Object.hasOwn(conditional, facet)) return;
     if (!state() || !Object.hasOwn(labels, kind) || !toolbar()) return;
     if (['SCATTER', 'HISTOGRAM', 'spatial-open'].includes(kind)) return click(kind);
     const area = screen.getDisplayMatching(toolbar().getBounds()).workArea;
@@ -52,7 +55,7 @@ module.exports = function studies({ send, sample, toolbar, state, click }) {
         sandbox: true,
       },
     });
-    const v = { id: win.webContents.id, win, kind, epoch: state().epoch };
+    const v = { id: win.webContents.id, win, kind, facet, epoch: state().epoch };
     views.set(v.id, v);
     if (views.size === 1) send({ op: 'subscribe', enabled: true });
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -67,7 +70,13 @@ module.exports = function studies({ send, sample, toolbar, state, click }) {
     win.loadFile(path.join(__dirname, 'study.html'));
   }
   ipcMain.on('open-study', (e, kind) => {
-    if (e.sender === toolbar()?.webContents && e.senderFrame === e.sender.mainFrame) open(kind);
+    if (e.sender === toolbar()?.webContents && e.senderFrame === e.sender.mainFrame) {
+      if (kind === 'conditional' || kind === 'clusters') {
+        Menu.buildFromTemplate(kind === 'conditional' ? facets() : items(groups.Clusters)).popup({
+          window: toolbar(),
+        });
+      } else open(kind);
+    }
   });
   ipcMain.on('study-ready', (e) => {
     const v = find(e);
@@ -105,6 +114,18 @@ module.exports = function studies({ send, sample, toolbar, state, click }) {
     v.active = ['start', 'preview'].includes(b.phase);
     send({ op: 'brush', epoch, brush: { ...b, owner: v.id } });
   });
+  function facets() {
+    return Object.entries(conditional).map(([facet, label]) => ({
+      id: 'conditional-' + facet,
+      label,
+      click: () => open('conditional', facet),
+    }));
+  }
+  function items(cmds) {
+    return Object.entries(cmds).map(([id, label]) =>
+      id === 'conditional' ? { id, label, submenu: facets() } : { id, label, click: () => open(id) }
+    );
+  }
   function menu() {
     const template = [
       ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
@@ -129,7 +150,7 @@ module.exports = function studies({ send, sample, toolbar, state, click }) {
       { label: 'Map', submenu: [{ label: 'Map', click: () => click('MAP') }] },
       ...Object.entries(groups).map(([label, cmds]) => ({
         label,
-        submenu: Object.entries(cmds).map(([id, title]) => ({ id, label: title, click: () => open(id) })),
+        submenu: items(cmds),
       })),
       { role: 'windowMenu' },
     ];

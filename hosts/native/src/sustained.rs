@@ -75,7 +75,8 @@ impl Replay {
 }
 impl App {
     fn verify_surfaces(&mut self) {
-        assert_eq!(self.views.len(), 3);
+        let multi = enabled("GEODA_MULTI");
+        assert_eq!(self.views.len(), if multi { 23 } else { 3 });
         assert_eq!(self.data.rows.len(), 100000);
         let mut ids = vec![];
         for v in &self.views {
@@ -88,7 +89,11 @@ impl App {
             assert_eq!(v.window.scale_factor(), 2.);
             assert_eq!(
                 v.window.inner_size(),
-                winit::dpi::PhysicalSize::new(1168, 656)
+                if multi && ids.len() != 1 {
+                    winit::dpi::PhysicalSize::new(570, 398)
+                } else {
+                    winit::dpi::PhysicalSize::new(1168, 656)
+                }
             );
             ids.push(id);
         }
@@ -162,7 +167,10 @@ impl App {
                 .filter_map(|(i, &b)| (b != 0).then_some(i))
                 .collect();
             let output = json!({
-                "rows":bits.len(),"frames":r.frames,"dpr":2,"plot":[512,256],"windowIds":r.ids,
+                "rows":bits.len(),"frames":r.frames,"dpr":2,"plot":[512,256],"windowIds":r.ids, "surfaces":self.views.iter().map(|v| {
+                    let size=v.window.inner_size();
+                    (format!("{:?}",v.kind),size.width,size.height)
+                }).collect::<Vec<_>>(),
                 "visible":!enabled("GEODA_OCCLUDED"),"maxPending":r.max_pending,"samples":r.samples,
                 "final":selected,"bins":self.data.plot.counts().1,"statistics":self.data.plot.statistics()});
             fs::write(

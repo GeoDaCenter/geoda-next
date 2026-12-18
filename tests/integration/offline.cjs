@@ -1,0 +1,185 @@
+// The controller lives outside /app/. Only the built application can use the
+// service worker. Simulate an interrupted upgrade, a clean retry and outage.
+const fs = require('node:fs');
+const http = require('node:http');
+const path = require('node:path');
+const os = require('node:os');
+const { spawn } = require('node:child_process');
+const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
+const token = '/' + randomUUID();
+const build = path.resolve('dist/web');
+const mime = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.wasm': 'application/wasm',
+  '.css': 'text/css',
+};
+async function exercise(token) {
+  const send = (body) => fetch(token, { method: 'POST', body: JSON.stringify(body) });
+  const check = (ok, text) => {
+    if (!ok) throw Error(text);
+  };
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const waitFor = async (condition, what) => {
+    for (let i = 0; i < 300; i++) {
+      if (await condition()) return;
+      await wait(40);
+    }
+    throw Error(what);
+  };
+  try {
+    const versions = async () => (await caches.keys()).filter((k) => k.startsWith('geoda-next:'));
+    const service = navigator.serviceWorker;
+    let reg = await service.register('/app/offline.js', { updateViaCache: 'none' });
+    await waitFor(() => reg.active?.state === 'activated', 'first install failed');
+    const initial = await versions();
+    check(initial.length === 1, 'expected one active build');
+    const upgrade = async (phase) => {
+      await send({ phase });
+      const result = new Promise((resolve) =>
+        reg.addEventListener(
+          'updatefound',
+          () => {
+            const w = reg.installing;
+            w.addEventListener('statechange', () => {
+              if (['redundant', 'activated'].includes(w.state)) resolve(w.state);
+            });
+          },
+          { once: true }
+        )
+      );
+      await reg.update();
+      return result;
+    };
+    check((await upgrade('broken')) === 'redundant', 'corrupt update installed');
+    check((await versions()).join() === initial.join(), 'last known build lost');
+    async function boot() {
+      await send({ phase: 'outage' });
+      const iframe = document.createElement('iframe');
+      iframe.width = 1250;
+      iframe.height = 850;
+      iframe.src = '/app/';
+      document.body.append(iframe);
+      const rows = () => iframe.contentDocument?.querySelectorAll('tbody tr[data-key]');
+      await waitFor(() => rows()?.length === 85, 'offline Guerry table unavailable');
+      check(iframe.contentWindow.navigator.serviceWorker.controller, 'uncontrolled app');
+      check(!iframe.contentDocument.querySelector('.alert'), 'offline app reported an error');
+      const key = rows()[0].dataset.key;
+      rows()[0].click();
+      await waitFor(
+        () => [...rows()].some((r) => r.dataset.key === key && r.ariaSelected === 'true'),
+        'offline row selection failed'
+      );
+      iframe.remove();
+      await wait(250);
+      return key;
+    }
+    const first = await boot();
+    check((await upgrade('retry')) === 'activated', 'retry failed');
+    const current = await versions();
+    check(current.length === 1 && current[0] !== initial[0], 'stale build cache');
+    check((await boot()) === first, 'different offline selection');
+    await send({
+      passed: true,
+      first,
+      initial: initial[0].split(':').at(-1),
+      current: current[0].split(':').at(-1),
+    });
+  } catch (error) {
+    await send({ error: String(error.stack || error) });
+  }
+}
+let child,
+  phase = 'initial',
+  hits = 0;
+const phases = [];
+const server = http.createServer((req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.url === token && req.method === 'POST') {
+    let text = '';
+    req.on('data', (chunk) => (text += chunk));
+    req.on('end', () => {
+      const data = JSON.parse(text);
+      res.end('ok');
+      if (data.phase) {
+        phase = data.phase;
+        phases.push(phase);
+        return;
+      }
+      try {
+        assert.equal(data.passed, true, data.error);
+        assert.deepEqual(phases, ['broken', 'outage', 'retry', 'outage']);
+        assert.equal(hits, 0, 'network requests escaped offline build');
+        fs.writeFileSync(
+          path.join(process.argv[2], 'offline.json'),
+          JSON.stringify({ ...data, phases, hits }, null, 2) + '\n'
+        );
+        console.log('PASS offline worker, bad upgrade, retry and second boot');
+        finish();
+      } catch (e) {
+        finish(e);
+      }
+    });
+    return;
+  }
+  if (req.url === token) {
+    res.setHeader('Content-Type', 'text/html');
+    res.end('<!doctype html><body><script>(' + exercise + ')(' + JSON.stringify(token) + ')</script>');
+    return;
+  }
+  if (phase === 'outage' && req.url.startsWith('/app/')) {
+    // Browsers may check for a newer Service Worker on navigation. Deny
+    // that update too, while requiring all page assets to hit the cache.
+    if (req.url !== '/app/offline.js') hits++;
+    res.writeHead(503);
+    res.end();
+    return;
+  }
+  if (!/^\/app\/[\w.\-/]+$/.test(req.url) || req.url.includes('..')) {
+    res.writeHead(404);
+    res.end();
+    return;
+  }
+  const key = req.url.slice(5);
+  const file = path.join(build, key);
+  if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
+    res.writeHead(404);
+    res.end();
+    return;
+  }
+  let body = fs.readFileSync(file);
+  if (phase !== 'initial' && key === 'offline.js')
+    body = body.toString().replace(/const BUILD_ID="[a-f0-9]+"/, 'const BUILD_ID="test-' + phase + '"');
+  if (phase === 'broken' && key === 'geoda.wasm') body = Buffer.from('damaged download');
+  res.setHeader('Content-Type', mime[path.extname(file)] || 'application/octet-stream');
+  res.end(body);
+});
+let done = false;
+function finish(error) {
+  if (done) return;
+  done = true;
+  if (error) {
+    console.error(error);
+    process.exitCode = 1;
+  }
+  clearTimeout(timeout);
+  server.close();
+  child?.kill();
+}
+const timeout = setTimeout(() => finish(Error('offline test timed out during ' + phase)), 45000);
+server.listen(0, '127.0.0.1', () => {
+  child = spawn(
+    process.env.CHROME_BIN || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    [
+      '--user-data-dir=' + fs.mkdtempSync(path.join(os.tmpdir(), 'geoda-offline-')),
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--disable-background-networking',
+      '--app=http://127.0.0.1:' + server.address().port + token,
+    ],
+    { stdio: 'ignore' }
+  );
+  child.on('error', finish);
+  child.on('exit', () => finish(Error('browser closed')));
+});

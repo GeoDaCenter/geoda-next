@@ -104,6 +104,9 @@ def profile(folder, host, frames, diagnostic):
                GEODA_FRAMES=str(frames), GEODA_OCCLUDED=str(int(diagnostic)))
     samples, phases, names = [], {}, {}
     phase, pid = "startup", None
+    checkpoints = {}
+    if os.environ.get("GEODA_MULTI") == "1":
+        from window_ids import on_screen
     start = time.monotonic()
     log = folder / "log"
     with log.open("wb") as out, log.open("rb") as track:
@@ -120,6 +123,8 @@ def profile(folder, host, frames, diagnostic):
                         phase = line.split()[1].decode()
                         phases[phase] = elapsed
                 usage = memory(pid) if pid else {}
+                if usage and os.environ.get("GEODA_MULTI") == "1" and phase in ("ready", "measure", "pause") and phase not in checkpoints:
+                    checkpoints[phase] = on_screen(usage)
                 if usage:
                     samples.append((elapsed, phase, usage))
                     if phase in ("ready", "measure") and not usage.keys() <= names.keys():
@@ -129,9 +134,19 @@ def profile(folder, host, frames, diagnostic):
             if p.poll() is None:
                 p.terminate()
                 p.wait(timeout=5)
-            save(folder / "memory.json", dict(samples=samples, roles=names, phases=phases))
+            save(folder / "memory.json", dict(samples=samples, roles=names, phases=phases, windows=checkpoints))
     check(p.returncode == 0 and output.exists(), str(log))
-    return memory_summary(host, frames, samples, phases, names)
+    result = memory_summary(host, frames, samples, phases, names)
+    if os.environ.get("GEODA_MULTI") == "1":
+        check(len(checkpoints)==3 and checkpoints["ready"] == checkpoints["measure"] == checkpoints["pause"], f"windows changed: {checkpoints}")
+        windows = checkpoints["measure"]
+        ids = [i for group in windows.values() for i in group]
+        check(len(set(ids)) == len(ids) == (24 if host=="web" else 25) and min(ids)>0, f"missing windows: {windows}")
+        if host == "desktop":
+            native = next(p for p in windows if names[p] == "native")
+            check(windows[native] == sorted(json.loads(output.read_bytes())["windowIds"]), "winit window mismatch")
+        result.update(osWindows=sorted(ids))
+    return result
 
 
 def memory_summary(host, frames, samples, phases, names):
@@ -184,6 +199,10 @@ def run(out, hosts, frames, pairs, diagnostic):
                 check(trace["worker"]["dedicated"] and trace["worker"]["wasm"]
                       and trace["worker"]["restarts"] == 0, "Worker missing or restarted")
                 check(trace["panelSizes"] == [[584, 328]] * 4, "unexpected panel dimensions")
+            if os.environ.get("GEODA_MULTI") == "1":
+                expected_surfaces = [[["Map","Scatter","Histogram"][i%3], *([1168,656] if i==1 else [570,398])] for i in range(23)]
+                check(trace["surfaces"] == expected_surfaces, "missing or mismatched drawing surfaces")
+                r.update(surfaces=trace["surfaces"])
             check(sum(trace["bins"]) == len(final), "bad histogram")
             state = (trace["bins"], trace["statistics"])
             check(comparison is None or comparison == state, "different final histogram or regression")

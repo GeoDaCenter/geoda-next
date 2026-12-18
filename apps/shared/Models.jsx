@@ -1,3 +1,4 @@
+import { wardTree } from './ward-tree.mjs';
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 
 const models = {
@@ -86,6 +87,18 @@ function exportCSV(keys, r) {
     [headings.join(','), ...keys.map((_, i) => row(i).map(quote).join(','))].join('\r\n') + '\r\n'
   );
 }
+function methodNote(result) {
+  const solver = result.solver;
+  if (!solver?.approximate) return '';
+  return (
+    'Sparse ML (approx.) · log determinant SE ' +
+    fmt(solver.logdet_se) +
+    ' · ' +
+    solver.iterations +
+    ' iterations · relative residual ' +
+    fmt(solver.relative_residual)
+  );
+}
 function report(name, config, r) {
   const { model, y, x, weights } = config;
   const lines = [
@@ -94,6 +107,7 @@ function report(name, config, r) {
     'Observations  ' + r.n,
     'Variables  ' + x.join(', '),
   ];
+  if (methodNote(r)) lines.push(methodNote(r));
   if (r.labels) {
     lines.push('Transformation  Standardize (Z)', 'Distance  Euclidean', 'Number of clusters  ' + r.k);
     if (model === 'kmeans')
@@ -243,6 +257,87 @@ function box(values) {
 function scale([lo, hi], a, b) {
   return (x) => (hi === lo ? (a + b) / 2 : a + ((x - lo) / (hi - lo)) * (b - a));
 }
+// A fixed-size backing layer replaces one DOM node per row. The selected
+// overlay uses original row slots so no thinning changes membership.
+function Raster({ shapes, points, labels, selected, onSelect }) {
+  const ref = useRef();
+  const h = points ? 235 : 250;
+  const layer = useMemo(() => {
+    const base = document.createElement('canvas');
+    base.width = 1500;
+    base.height = h * 3;
+    const ctx = base.getContext('2d');
+    ctx.scale(3, 3);
+    const rows = [];
+    function draw(c, i, active) {
+      const item = rows[i];
+      if (!item) return;
+      c.fillStyle = active ? highlight : labels ? dot(labels[i]) : '#176ca3';
+      if (item instanceof Path2D) c.fill(item, 'evenodd');
+      else {
+        const radius = active ? 2 : 1.15;
+        c.fillRect(item[0] - radius, item[1] - radius, 2 * radius, 2 * radius);
+      }
+    }
+    if (points) {
+      for (const p of points) rows[p.i] = [p.a, p.b];
+    } else {
+      shapes.forEach((shape, i) => {
+        if (shape) rows[i] = Array.isArray(shape) ? shape : new Path2D(shape);
+      });
+    }
+    rows.forEach((_, i) => draw(ctx, i, false));
+    return { base, rows, draw };
+  }, [shapes, points, labels, h]);
+  React.useLayoutEffect(() => {
+    const ctx = ref.current.getContext('2d');
+    ctx.resetTransform();
+    ctx.clearRect(0, 0, 1500, h * 3);
+    ctx.globalAlpha = selected.size ? 0.4 : 1;
+    ctx.drawImage(layer.base, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.scale(3, 3);
+    for (const i of selected) layer.draw(ctx, i, true);
+    ctx.resetTransform();
+  }, [layer, selected, h]);
+  function pick(e) {
+    const rect = ref.current.getBoundingClientRect();
+    const x = (500 * (e.clientX - rect.left)) / rect.width,
+      y = (h * (e.clientY - rect.top)) / rect.height;
+    const ctx = ref.current.getContext('2d');
+    let best = 16,
+      slot;
+    for (let i = layer.rows.length - 1; i >= 0; i--) {
+      const item = layer.rows[i];
+      if (!item) continue;
+      if (item instanceof Path2D) {
+        if (ctx.isPointInPath(item, x, y, 'evenodd')) {
+          slot = i;
+          break;
+        }
+      } else {
+        const d = (item[0] - x) ** 2 + (item[1] - y) ** 2;
+        if (d < best) {
+          slot = i;
+          best = d;
+        }
+      }
+    }
+    onSelect(slot == null ? [] : [slot], mode(e));
+  }
+  return (
+    <canvas
+      ref={ref}
+      width={1500}
+      height={h * 3}
+      id={points ? undefined : 'model-chart'}
+      className={points ? 'md-cloud' : 'md-map'}
+      aria-label={points ? 'Observations' : 'Cluster Map'}
+      data-slots={points?.length ?? shapes.length}
+      onClick={points ? undefined : pick}
+    />
+  );
+}
 function Marks({ keys, x, y, xName, yName, labels, selected, onSelect, onPreview, onCancel, chartId }) {
   const [drag, setDrag] = useState(null);
   const gesture = useRef(null);
@@ -327,16 +422,7 @@ function Marks({ keys, x, y, xName, yName, labels, selected, onSelect, onPreview
     clearDrag();
     onSelect(ids, mode);
   }
-  // Combine dense marks of the same color into one SVG path. Hit testing
-  // always uses the original slots, including overlapping observations.
   const dense = points.length > 3000;
-  const batches = new Map();
-  if (dense)
-    for (const { i, a, b } of points) {
-      const key = selected.has(i) ? highlight : labels ? dot(labels[i]) : '#176ca3';
-      if (!batches.has(key)) batches.set(key, []);
-      batches.get(key).push('M' + a.toFixed(2) + ' ' + b.toFixed(2) + 'h.1');
-    }
   const marks = dense
     ? []
     : points.map(({ key, i, a, b }) => (
@@ -397,19 +483,11 @@ function Marks({ keys, x, y, xName, yName, labels, selected, onSelect, onPreview
           {yName}
         </text>
       </g>
-      {[...batches]
-        .sort(([a], [b]) => Number(a === highlight) - Number(b === highlight))
-        .map(([color, paths]) => (
-          <path
-            key={color}
-            d={paths.join('')}
-            fill="none"
-            strokeLinecap="round"
-            strokeWidth={color === highlight ? 4 : 2.5}
-            stroke={color}
-            opacity={selected.size && color !== highlight ? 0.25 : 0.85}
-          />
-        ))}
+      {dense && (
+        <foreignObject width="500" height="235" pointerEvents="none">
+          <Raster points={points} labels={labels} selected={selected} />
+        </foreignObject>
+      )}
       {marks.filter((_, i) => !selected.has(points[i].i))}
       {marks.filter((_, i) => selected.has(points[i].i))}
       {drag && <rect {...drag} fill="#2b89bd22" stroke="#177ba4" pointerEvents="none" />}
@@ -421,7 +499,8 @@ function ResultsTable({ keys, result: r, selected, onSelect }) {
   const [page, go] = useState(0),
     [focus, filter] = useState(false);
   const { headings, row } = tableData(keys, r);
-  const slots = focus ? Array.from(selected) : keys.map((_, i) => i);
+  const all = useMemo(() => keys.map((_, i) => i), [keys]);
+  const slots = focus ? Array.from(selected) : all;
   const pages = Math.max(1, Math.ceil(slots.length / 100));
   const at = Math.min(page, pages - 1);
   return (
@@ -531,42 +610,49 @@ function buildGeometry(geometry) {
       : row.map((ring) => 'M' + ring.map((p) => xy(p).join(',')).join('L') + 'Z').join('')
   );
 }
-function ClusterView({ data, result: r, selected, onSelect, onPreview, onCancel }) {
+export function ClusterView({ data, result: r, selected, onSelect, onPreview, onCancel }) {
   const shapes = useMemo(() => buildGeometry(data.geometry), [data.geometry]);
-  const groups = r.sizes.map(() => []);
-  r.labels.forEach((g, i) => groups[g - 1].push(i));
+  const groups = useMemo(() => {
+    const groups = r.sizes.map(() => []);
+    r.labels.forEach((g, i) => groups[g - 1].push(i));
+    return groups;
+  }, [r]);
   return (
     <>
       {shapes.length > 0 ? (
         <>
           <h3>Cluster Map</h3>
-          <svg id="model-chart" className="md-map" viewBox="0 0 500 250" aria-label="Cluster Map">
-            {shapes.map((shape, i) => {
-              if (!shape) return null;
-              const style = {
-                stroke: 'white',
-                strokeWidth: 0.55,
-                fill: selected.has(i) ? highlight : dot(r.labels[i]),
-                opacity: selected.size && !selected.has(i) ? 0.48 : 1,
-                'data-slot': i,
-                onClick: (e) => onSelect([i], mode(e)),
-              };
-              const label = (
-                <title>
-                  {data.keys[i]} · Cluster {r.labels[i]}
-                </title>
-              );
-              return Array.isArray(shape) ? (
-                <circle key={i} {...style} cx={shape[0]} cy={shape[1]} r={3}>
-                  {label}
-                </circle>
-              ) : (
-                <path key={i} {...style} d={shape} fillRule="evenodd">
-                  {label}
-                </path>
-              );
-            })}
-          </svg>
+          {shapes.length > 3000 ? (
+            <Raster shapes={shapes} labels={r.labels} selected={selected} onSelect={onSelect} />
+          ) : (
+            <svg id="model-chart" className="md-map" viewBox="0 0 500 250" aria-label="Cluster Map">
+              {shapes.map((shape, i) => {
+                if (!shape) return null;
+                const style = {
+                  stroke: 'white',
+                  strokeWidth: 0.55,
+                  fill: selected.has(i) ? highlight : dot(r.labels[i]),
+                  opacity: selected.size && !selected.has(i) ? 0.48 : 1,
+                  'data-slot': i,
+                  onClick: (e) => onSelect([i], mode(e)),
+                };
+                const label = (
+                  <title>
+                    {data.keys[i]} · Cluster {r.labels[i]}
+                  </title>
+                );
+                return Array.isArray(shape) ? (
+                  <circle key={i} {...style} cx={shape[0]} cy={shape[1]} r={3}>
+                    {label}
+                  </circle>
+                ) : (
+                  <path key={i} {...style} d={shape} fillRule="evenodd">
+                    {label}
+                  </path>
+                );
+              })}
+            </svg>
+          )}
         </>
       ) : (
         <Marks
@@ -622,54 +708,27 @@ function ClusterView({ data, result: r, selected, onSelect, onPreview, onCancel 
 function WardTree({ result: r, selected, onSelect }) {
   const { n, merges, labels } = r;
   // Tree IDs 0..n-1 denote source slots. Each subsequent ID joins two nodes.
-  const nodes = useMemo(() => {
-    const order = [];
-    const pending = [2 * n - 2];
-    while (pending.length) {
-      const id = pending.pop();
-      if (id < n) order.push(id);
-      else {
-        const [a, b] = merges[id - n];
-        pending.push(b, a);
-      }
-    }
-    const nodes = [];
-    order.forEach(
-      (id, j) => (nodes[id] = { x: 8 + (484 * j) / (n - 1), y: 172, label: labels[id], start: j, end: j + 1 })
-    );
-    const maximum = merges.at(-1)[2] || 1;
-    for (const [i, j, d] of merges) {
-      const left = nodes[i],
-        right = nodes[j];
-      nodes.push({
-        x: (left.x + right.x) / 2,
-        y: 172 - 160 * Math.sqrt(d / maximum),
-        start: left.start,
-        end: right.end,
-        label: left.label === right.label ? left.label : null,
-      });
-    }
-    return { nodes, order };
-  }, [n, merges, labels]);
-  const prefix = [0];
-  for (const slot of nodes.order) prefix.push(prefix.at(-1) + Number(selected.has(slot)));
+  const tree = useMemo(() => wardTree({ n, merges, labels }), [n, merges, labels]);
+  const prefix = new Uint32Array(tree.leaves + 1);
+  for (const id of selected) prefix[tree.bucket[id] + 1]++;
+  for (let k = 1; k < prefix.length; k++) prefix[k] += prefix[k - 1];
   return (
     <>
       <h3>Dendrogram</h3>
+      {tree.leaves < n && (
+        <p>Showing the top {tree.edges.length} merges. Select a branch to highlight all rows in it.</p>
+      )}
       <svg className="md-tree" viewBox="0 0 500 186" aria-label="Select a branch">
-        {merges.map(([i, j], m) => {
-          const a = nodes.nodes[i],
-            b = nodes.nodes[j],
-            p = nodes.nodes[m + n];
+        {tree.edges.map(({ left: a, right: b, parent: p }, m) => {
           function edge(node) {
-            const active = prefix[node.end] > prefix[node.start];
+            const active = prefix[node.after] > prefix[node.first];
             return (
               <path
                 d={'M' + node.x + ' ' + node.y + 'V' + p.y + 'H' + p.x}
                 strokeWidth={active ? 2 : 1.2}
                 stroke={active ? highlight : node.label ? dot(node.label) : '#7b91a1'}
                 fill="none"
-                onClick={(e) => onSelect(nodes.order.slice(node.start, node.end), mode(e))}
+                onClick={(e) => onSelect(tree.order.slice(node.start, node.end), mode(e))}
               >
                 <title>{node.end - node.start} rows</title>
               </path>
@@ -708,7 +767,43 @@ function Output({ data, reportData, selected, onSelect, changed, onPreview, onCa
           : config.y + ' ~ 1 + ' + config.x.join(' + ') + ' · ' + choices[config.weights]}{' '}
         · {r.n} observations
       </p>
+      {methodNote(r) && <p className="md-notice">{methodNote(r)}</p>}
       {changed && <p className="md-notice">Inputs changed. Run to update these results.</p>}
+      <div className="md-jump" aria-label="Results">
+        {(r.labels
+          ? [['#model-chart', 'Clusters'], ...(r.merges?.length ? [['.md-tree', 'Dendrogram']] : [])]
+          : [
+              ['#model-coefficients', 'Coefficients'],
+              ['#model-diagnostics', 'Diagnostics'],
+              ['#model-chart', 'Residual plot'],
+            ]
+        )
+          .concat([['#model-rows', r.labels ? 'Membership' : 'Pred. Val. and Res.']])
+          .map(([target, name]) => (
+            <button
+              type="button"
+              key={target}
+              onClick={(e) => {
+                const panel = e.currentTarget.closest('.md-report');
+                const dest = panel.querySelector(target);
+                if (dest)
+                  panel.scrollTop +=
+                    dest.getBoundingClientRect().top - panel.getBoundingClientRect().top - 64;
+              }}
+            >
+              {name}
+            </button>
+          ))}
+        <button
+          type="button"
+          aria-label="Back to summary"
+          onClick={(e) => {
+            e.currentTarget.closest('.md-report').scrollTop = 0;
+          }}
+        >
+          ↑
+        </button>
+      </div>
       <Numbers result={r} />
       {r.labels ? (
         <ClusterView
@@ -750,12 +845,12 @@ export function Models({ kind, data, selected, onSelect, onClose, run, onPreview
   const [x, setX] = useState(startX);
   const [y, setY] = useState(startY);
   const [weights, setWeights] = useState(data.hasWeights ? 'active' : 'none');
-  const [k, setK] = useState(3),
+  const [k, setK] = useState(kind === 'ward' ? 2 : ''),
     [seed, setSeed] = useState(12345);
   const [latest, setLatest] = useState(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
-  const selection = new Set(selected);
+  const selection = useMemo(() => new Set(selected), [selected]);
   const rhs = useRef(null);
   const config = reg ? { model, y, x, weights } : { model, x, k: +k, seed: +seed };
   const changed = latest && JSON.stringify(latest.config) !== JSON.stringify(config);
@@ -766,6 +861,7 @@ export function Models({ kind, data, selected, onSelect, onClose, run, onPreview
     setX([...x.filter((c) => now.includes(c)), ...now.filter((c) => !x.includes(c))]);
   }
   function choose(next) {
+    if (!reg && next !== model) setK(next === 'ward' ? 2 : '');
     setModel(next);
     if (reg && next !== 'ols' && weights === 'none') setWeights(data.hasWeights ? 'active' : 'queen');
   }
@@ -773,7 +869,7 @@ export function Models({ kind, data, selected, onSelect, onClose, run, onPreview
     setModel(reg ? 'ols' : kind);
     setX(startX);
     setY(startY);
-    setK(3);
+    setK(kind === 'ward' ? 2 : '');
     setSeed(12345);
     setWeights(data.hasWeights ? 'active' : 'none');
     setError('');
@@ -942,7 +1038,7 @@ export function Models({ kind, data, selected, onSelect, onClose, run, onPreview
                     <br />
                     {model === 'kmeans'
                       ? 'KMeans++ · 150 starts · 1,000 iterations max.'
-                      : 'Ward minimum variance · Up to 1,200 rows.'}
+                      : 'Ward minimum variance.'}
                   </p>
                 </>
               )}
@@ -1067,6 +1163,10 @@ const styles = `
 .gdn-models h3{margin:18px 0 7px;font-size:13px;font-weight:650}
 .gdn-models p{margin:5px 0 12px;overflow-wrap:anywhere}
 .gdn-models p[role=alert],.gdn-models .md-notice{background:#fff4df;border-left:3px solid #c66919;padding:7px 10px;color:#844510}
+.gdn-models .md-jump{position:sticky;top:-15px;background:white;display:flex;gap:6px;flex-wrap:wrap;padding:7px 0;border-bottom:1px solid #dce8ee;z-index:2}
+.gdn-models .md-jump button{padding:4px 8px;border-color:#d2e6e8;background:#eff8f8;color:#075e60}
+.gdn-models .md-jump button:hover{background:#d4efec}
+.gdn-models .md-jump button:last-child{margin-left:auto}
 .gdn-models .md-metrics{display:flex;flex-wrap:wrap;gap:1px;background:#dce8ee;border:1px solid #dce8ee;border-radius:6px;overflow:hidden;margin:14px 0}
 .gdn-models .md-metrics div{flex:1 0 120px;min-width:max-content;padding:7px 10px;background:#f6fafc}
 .gdn-models dt{font-size:11px;color:#48697d}
@@ -1084,6 +1184,8 @@ const styles = `
 .gdn-models .md-inline input{margin:0;width:auto}
 .gdn-models .md-plot,.gdn-models .md-map,.gdn-models .md-tree{width:100%;display:block;max-height:350px}
 .gdn-models .md-plot{touch-action:none;cursor:crosshair;user-select:none}
+.gdn-models canvas.md-map{position:static;pointer-events:auto;cursor:crosshair;height:auto;max-height:none}
+.gdn-models canvas.md-cloud{position:static;width:500px;height:235px;pointer-events:none}
 .gdn-models .md-map{background:#f3f7fa;border-radius:8px}
 .gdn-models svg [data-slot],.gdn-models .md-tree path{cursor:pointer}
 .gdn-models svg [data-slot]:hover,.gdn-models .md-tree path:hover{stroke:#183b51;stroke-width:2}

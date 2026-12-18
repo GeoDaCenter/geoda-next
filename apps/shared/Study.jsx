@@ -56,6 +56,7 @@ export function Study({ kind, state, query, send, onClose, owner }) {
   const props = {
     onStatistics: state.probe ? capture : undefined,
     kind,
+    initialFacet: state.facet,
     data: input,
     selected: selectedSlots || [],
     onClose,

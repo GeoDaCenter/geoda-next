@@ -1,6 +1,7 @@
 //! Univariate regressions in source row order. Spatial ML profiles a Gaussian
 //! likelihood on the stable interval (-1,1) of a row-standardized graph.
 //! Estimation uses deterministic QR and profile scores on both hosts.
+mod sparse;
 use crate::{
     dataset::Dataset,
     ols::{center_scale, factor, norm, solve},
@@ -146,9 +147,16 @@ struct Fit {
     diag: Vec<f64>,
     basis: Matrix,
 }
+// The n-by-p orthonormal basis is only needed for spatial OLS diagnostics.
+#[derive(PartialEq)]
+enum Details {
+    FitOnly,
+    Variances,
+    SpatialOls,
+}
 // QR fit. The first column is constant, including after spatial filtering.
 // Coefficients and standard errors are in the units of the supplied columns.
-fn qr(x: &[Vec<f64>], y: &[f64], details: bool) -> Result<Fit, String> {
+fn qr(x: &[Vec<f64>], y: &[f64], details: Details) -> Result<Fit, String> {
     let n = y.len();
     let k = x.len();
     debug_assert!(n >= k && x[0][0] != 0. && x[0].iter().all(|v| *v == x[0][0]));
@@ -177,16 +185,19 @@ fn qr(x: &[Vec<f64>], y: &[f64], details: bool) -> Result<Fit, String> {
     }
     let mut diag = vec![0.; k];
     let mut basis = vec![];
-    if details {
+    if details != Details::FitOnly {
+        let mut unit = vec![0.; k];
         for j in 0..k {
-            let mut unit = vec![0.; k];
+            unit.fill(0.);
             unit[j] = 1.;
             solve(&columns, &mut unit, &means, &scales);
             unit[0] /= x[0][0];
             for (d, b) in diag.iter_mut().zip(&unit) {
                 *d += b * b;
             }
-            basis.push(linear(x, &unit));
+            if details == Details::SpatialOls {
+                basis.push(linear(x, &unit));
+            }
         }
     }
     Ok(Fit {
@@ -320,10 +331,11 @@ struct Spatial {
     fitted: Vec<f64>,
     loglik: f64,
     se: Vec<f64>,
+    solver: Value,
 }
 fn spatial(x: &[Vec<f64>], y: &[f64], w: &Weights, sar: bool) -> Result<Spatial, String> {
     let n = y.len();
-    let spectrum = Spectrum::new(symmetric(w));
+    let dense = (n <= 512).then(|| Spectrum::new(symmetric(w)));
     let wy = lag(w, y);
     let wx: Matrix = x.iter().map(|c| lag(w, c)).collect();
     let filter = |r: f64| -> Matrix {
@@ -333,17 +345,32 @@ fn spatial(x: &[Vec<f64>], y: &[f64], w: &Weights, sar: bool) -> Result<Spatial,
             x.iter().zip(&wx).map(|(a, b)| minus(a, r, b)).collect()
         }
     };
+    let sparse = dense.is_none().then(|| {
+        (
+            sparse::Sparse::new(w),
+            sparse::Profile::new(x, &wx, y, &wy, sar),
+        )
+    });
     let profile = |r: f64| -> Result<(f64, f64), String> {
-        let fy = minus(y, r, &wy);
-        let f = qr(&filter(r), &fy, false)?;
-        let (det, trace) = spectrum.logdet(r);
-        let wr = if sar {
-            wy.clone()
+        let (sse, num, (det, trace)) = if let Some((spectrum, projected)) = &sparse {
+            let (sse, num) = projected.sse_score(r)?;
+            (sse, num, spectrum.logdet(r))
         } else {
-            minus(&wy, 1., &linear(&wx, &f.beta))
+            let fy = minus(y, r, &wy);
+            let f = qr(&filter(r), &fy, Details::FitOnly)?;
+            let wr = if sar {
+                wy.clone()
+            } else {
+                minus(&wy, 1., &linear(&wx, &f.beta))
+            };
+            (
+                f.sse,
+                dot(&wr, &f.residual),
+                dense.as_ref().unwrap().logdet(r),
+            )
         };
-        let score = trace + dot(&wr, &f.residual) * n as f64 / f.sse;
-        let ll = likelihood(n, f.sse) + det;
+        let score = trace + num * n as f64 / sse;
+        let ll = likelihood(n, sse) + det;
         if !score.is_finite() || !ll.is_finite() {
             return Err("Singular spatial profile".into());
         }
@@ -380,22 +407,54 @@ fn spatial(x: &[Vec<f64>], y: &[f64], w: &Weights, sar: bool) -> Result<Spatial,
     let (loglik, optimum) = best;
     let r = optimum.ok_or("No interior spatial likelihood maximum in (-1, 1)")?;
     let z = filter(r);
-    let mut fit = qr(&z, &minus(y, r, &wy), true)?;
-    let h = influence(w, r)?;
+    let mut fit = qr(&z, &minus(y, r, &wy), Details::Variances)?;
+    if let Some((spectrum, _)) = &sparse {
+        // Recheck the optimum with the full design, independently of the
+        // compressed QR used during the search. Reject unstable projections.
+        let (det, trace) = spectrum.logdet(r);
+        let score = if sar {
+            dot(&wy, &fit.residual)
+        } else {
+            dot(&minus(&wy, 1., &linear(&wx, &fit.beta)), &fit.residual)
+        };
+        let full = likelihood(n, fit.sse) + det;
+        let gradient = score / fit.sse + trace / n as f64;
+        if !full.is_finite()
+            || !gradient.is_finite()
+            || gradient.abs() > 1e-7
+            || (full - loglik).abs() > 1e-9 * (n as f64 + full.abs())
+        {
+            return Err("Spatial profile failed the full-sample convergence check".into());
+        }
+    }
     let xb = linear(x, &fit.beta);
     let v = fit.sse / n as f64;
     // Schur complement of beta and variance in the expected information.
-    let trace: f64 = (0..n).map(|i| h[i][i]).sum();
-    let mut info = -2. * trace * trace / n as f64;
-    for (i, row) in h.iter().enumerate() {
-        for (j, a) in row.iter().enumerate() {
-            info += a * (a + h[j][i]);
+    let (mut info, u, solver) = if let Some((spectrum, _)) = &sparse {
+        spectrum.information(w, r, sar.then_some(&xb))?
+    } else {
+        let h = influence(w, r)?;
+        let trace: f64 = (0..n).map(|i| h[i][i]).sum();
+        let mut info = -2. * trace * trace / n as f64;
+        for (i, row) in h.iter().enumerate() {
+            for (j, a) in row.iter().enumerate() {
+                info += a * (a + h[j][i]);
+            }
         }
-    }
+        let u = if sar {
+            h.iter().map(|row| dot(row, &xb)).collect()
+        } else {
+            Vec::new()
+        };
+        (
+            info,
+            u,
+            json!({"method":"Householder + Cholesky","approximate":false}),
+        )
+    };
     let mut projection = vec![0.; x.len()];
     let fitted = if sar {
-        let u: Vec<_> = h.iter().map(|row| dot(row, &xb)).collect();
-        let aux = qr(x, &u, false)?;
+        let aux = qr(x, &u, Details::FitOnly)?;
         info += aux.sse / v;
         projection = aux.beta;
         minus(&xb, -r, &u)
@@ -418,6 +477,7 @@ fn spatial(x: &[Vec<f64>], y: &[f64], w: &Weights, sar: bool) -> Result<Spatial,
         fitted,
         se,
         loglik,
+        solver,
     })
 }
 
@@ -432,10 +492,13 @@ fn condition(x: &[Vec<f64>]) -> Option<f64> {
             c.iter().map(|v| v / d).collect()
         })
         .collect();
-    let mut b: Matrix = a
-        .iter()
-        .map(|c| a.iter().map(|d| dot(c, d)).collect())
-        .collect();
+    let mut b = vec![vec![0.; k]; k];
+    for i in 0..k {
+        for j in 0..=i {
+            b[i][j] = dot(&a[i], &a[j]);
+            b[j][i] = b[i][j];
+        }
+    }
     for _ in 0..40 {
         let mut rotated = false;
         for i in 0..k {
@@ -492,7 +555,7 @@ fn heteroskedasticity(x: &[Vec<f64>], f: &Fit, ols: bool, out: &mut Vec<Value>) 
         .iter()
         .map(|c| c.iter().map(|v| v * v).collect())
         .collect();
-    if let Ok(aux) = qr(&squares, &g, false) {
+    if let Ok(aux) = qr(&squares, &g, Details::FitOnly) {
         let ss = (total - aux.sse).max(0.);
         out.push(test("bp", "Breusch-Pagan test", k - 1, ss / 2.));
         if ols {
@@ -507,14 +570,14 @@ fn heteroskedasticity(x: &[Vec<f64>], f: &Fit, ols: bool, out: &mut Vec<Value>) 
     let terms = k * (k + 1) / 2;
     // White's auxiliary design can be rank-deficient, e.g. for dummies.
     // Omit inestimable tests and bound the cost of cross-products.
-    if ols && terms < n && n * terms * terms <= 50_000_000 {
+    if ols && terms < n && n.saturating_mul(terms * terms) <= 50_000_000 {
         let mut z = x.to_vec();
         for i in 1..k {
             for j in i..k {
                 z.push(x[i].iter().zip(&x[j]).map(|(a, b)| a * b).collect());
             }
         }
-        if let Ok(aux) = qr(&z, &g, false) {
+        if let Ok(aux) = qr(&z, &g, Details::FitOnly) {
             out.push(test(
                 "white",
                 "White test",
@@ -653,10 +716,7 @@ pub fn fit(
     if n <= k + usize::from(ml) {
         return Err("Not enough observations for residual degrees of freedom".into());
     }
-    if ml && n > 512 {
-        return Err("Spatial ML supports up to 512 observations".into());
-    }
-    if n * k > 2_000_000 {
+    if n.saturating_mul(k) > 2_000_000 {
         return Err("Regression exceeds 2 million design cells".into());
     }
     if let Some(w) = weights {
@@ -682,7 +742,17 @@ pub fn fit(
     let nf = n as f64;
     let mean = outcome[0] + outcome.iter().map(|v| v - outcome[0]).sum::<f64>() / nf;
     let tss = outcome.iter().map(|v| (v - mean).powi(2)).sum::<f64>();
-    let base = qr(&design, &outcome, !ml)?;
+    let base = qr(
+        &design,
+        &outcome,
+        if ml {
+            Details::FitOnly
+        } else if weights.is_some() {
+            Details::SpatialOls
+        } else {
+            Details::Variances
+        },
+    )?;
     if !tss.is_finite() || tss <= 0. || base.sse <= tss * 1e-26 {
         return Err("No residual variation or a constant dependent variable".into());
     }
@@ -694,7 +764,7 @@ pub fn fit(
     let p = k + usize::from(model == "lag");
     let df = n - p;
     let ols_ll = likelihood(n, base.sse);
-    let (f, loglik, se, fitted) = if ml {
+    let (f, loglik, se, fitted, solver) = if ml {
         let result = spatial(&design, &outcome, weights.unwrap(), model == "lag")?;
         names.push(if model == "lag" {
             format!("W_{y}")
@@ -707,7 +777,13 @@ pub fn fit(
             1,
             (2. * (result.loglik - ols_ll)).max(0.),
         ));
-        (result.fit, result.loglik, result.se, result.fitted)
+        (
+            result.fit,
+            result.loglik,
+            result.se,
+            result.fitted,
+            result.solver,
+        )
     } else {
         let fitted = linear(&design, &base.beta);
         let v = base.sse / df as f64;
@@ -734,7 +810,13 @@ pub fn fit(
             / nf;
         let jb = nf * (skew.powi(2) / 6. + (kurt - 3.).powi(2) / 24.);
         diagnostics.push(test("jb", "Jarque-Bera", 2, jb));
-        (base, ols_ll, se, fitted)
+        (
+            base,
+            ols_ll,
+            se,
+            fitted,
+            json!({"method":"QR","approximate":false}),
+        )
     };
     heteroskedasticity(&design, &f, !ml, &mut diagnostics);
     if !ml {
@@ -775,7 +857,7 @@ pub fn fit(
     let r2 = (1. - f.sse / tss).clamp(0., 1.);
     let sigma2 = f.sse / if ml { nf } else { d };
     Ok(json!({
-        "model":model,"n":n,"x":x,"y":y,"names":names,"beta":f.beta,"se":se,"stat":stat,"p":prob,
+        "solver":solver,"model":model,"n":n,"x":x,"y":y,"names":names,"beta":f.beta,"se":se,"stat":stat,"p":prob,
         "fitted":fitted,"pred_error":pred_error,"residuals":f.residual,"sse":f.sse,
         "r2":r2,"adjusted_r2":1.-(1.-r2)*(nf-1.)/d,"sigma2":sigma2,"ml_sigma2":f.sse/nf,
         "loglik":loglik,"aic":2.*(p as f64-loglik),"bic":nf.ln()*p as f64-2.*loglik,

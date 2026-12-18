@@ -1,3 +1,4 @@
+import conditional from './conditional.json';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 // GeoDa HingeStats uses medians of halves including the center on odd samples.
@@ -776,6 +777,7 @@ const style = `
 `;
 
 export function Explore({
+  initialFacet = 'scatter',
   kind,
   data,
   selected = [],
@@ -794,7 +796,7 @@ export function Explore({
   const [names, setNames] = useState(() => choices.slice(0, multi || kind === 'conditional' ? 4 : min));
   const [hinge, setHinge] = useState(1.5),
     [standard, setStandard] = useState(false);
-  const [facet, setFacet] = useState('scatter');
+  const [facet, setFacet] = useState(initialFacet);
   const [angles, setAngles] = useState(camera),
     [rotate, setRotate] = useState(false);
   const [delta, setDelta] = useState(0.02);
@@ -924,13 +926,7 @@ export function Explore({
               <button onClick={() => setNames(names.slice(0, -1))}>− Axis</button>
             )}
             {kind === 'conditional' &&
-              select(
-                'Plot',
-                facet,
-                ['scatter', 'box', 'histogram'],
-                setFacet,
-                (v) => ({ scatter: 'Scatter Plot', box: 'Box Plot', histogram: 'Histogram' }[v])
-              )}
+              select('Plot', facet, Object.keys(conditional), setFacet, (v) => conditional[v])}
             {(kind === 'box' || (kind === 'conditional' && facet === 'box')) &&
               select('Hinge', hinge, [1.5, 3], (v) => setHinge(+v))}
             {kind === 'pcp' && (

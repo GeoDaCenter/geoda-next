@@ -34,15 +34,50 @@ module.exports = async function drive(kind, action, model = 'ols') {
   await wait(() => root(), 'opening');
   if (action === 'run') {
     await wait(() => q('#model-method'), 'dialog');
+    const initialK = q('#model-k')?.value;
     await set('#model-method', model);
     if (reg) await set('#model-y', 'medinc');
     await set('#model-x', ['unemprt']);
     await set('#model-x', ['unemprt', 'lt_high']);
     if (reg) await set('#model-weights', 'queen');
+    if (cluster) {
+      const el = q('#model-k');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '3');
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      await frame();
+    }
     q('#model-run').click();
     await wait(() => q('#model-output')?.dataset.model === model, 'model output');
     if (!q('#model-output').innerText.includes('77 observations')) throw Error('incomplete report');
-    return;
+    const all = (sel, fn) => Array.from(root().querySelectorAll(sel), fn);
+    const text = (el) => el.innerText.trim();
+    const jump = q('.md-jump button:nth-last-child(2)');
+    jump.click();
+    await frame();
+    const shown = q('#model-rows').getBoundingClientRect(),
+      panel = q('.md-report').getBoundingClientRect();
+    if (shown.top < panel.top || shown.top >= panel.bottom) throw Error('Unreachable row results');
+    q('.md-jump button:last-child').click();
+    await frame();
+    return {
+      initialK,
+      controls: all('.md-options label', (el) => el.firstChild.textContent.trim()),
+      buttons: all('#model-reset,#model-run,#model-export', text),
+      method: q('#model-method').selectedOptions[0].textContent,
+      weights: q('#model-weights')?.selectedOptions[0].textContent,
+      heading: text(q('#model-output h2')),
+      sections: all('#model-output h3', text),
+      metrics: Object.fromEntries(
+        all('.md-metrics div', (el) => [text(el.firstChild), Number(text(el.lastChild))])
+      ),
+      diagnostics: all('#model-diagnostics tbody tr', (el) => text(el.firstChild)),
+      coefficients: all('#model-coefficients tbody tr', (el) => [
+        text(el.firstChild),
+        Number(text(el.children[1])),
+      ]),
+      membership: all('#cluster-legend button', text),
+      rows: all('#model-rows tbody tr', (el) => text(el.firstChild)),
+    };
   }
   if (reg) {
     q('#model-chart circle[data-slot="0"]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
@@ -87,5 +122,16 @@ module.exports = async function drive(kind, action, model = 'ols') {
     const target = kind === 'box' ? 'medinc' : 'unemprt,medinc';
     if (numbers?.names.join() !== target) throw Error(kind + ' wrong data ' + numbers?.names);
   }
-  return { slot, values: numbers?.values };
+  return {
+    slot,
+    values: numbers?.values,
+    teaching: {
+      heading: q('.xp-title').textContent.trim(),
+      controls: Array.from(root().querySelectorAll('.xp-controls select'), (el) =>
+        el.getAttribute('aria-label')
+      ),
+      marks: Number(canvas.dataset.visible),
+      type: q('[aria-label="Plot"]')?.selectedOptions[0].textContent,
+    },
+  };
 };

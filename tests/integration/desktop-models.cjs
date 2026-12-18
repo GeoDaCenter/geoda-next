@@ -1,3 +1,4 @@
+const { createHash } = require('node:crypto');
 const { Menu } = require('electron');
 const fs = require('node:fs'),
   path = require('node:path'),
@@ -23,7 +24,17 @@ module.exports = async ({
   const file = path.resolve('assets/demo/Chicago.geojson');
   const features = JSON.parse(fs.readFileSync(file)).features;
   const places = witnesses(features);
-  const report = { links: {}, windows: [] };
+  const teaching = { menu: {}, lessons: {} };
+  const report = { links: {}, windows: [], teaching };
+  function walk(menu, path = []) {
+    for (const entry of menu.items) {
+      const label = [...path, entry.label];
+      if (!entry.enabled || !entry.visible) continue;
+      if (entry.submenu) walk(entry.submenu, label);
+      else if (entry.id) teaching.menu[entry.id] = label;
+    }
+  }
+  walk(Menu.getApplicationMenu());
   const key = (i) => features[i].id;
   const capture = async (win, file) => {
     await win.webContents.executeJavaScript(
@@ -41,6 +52,21 @@ module.exports = async ({
   assert.deepEqual(errors, []);
   await until(async () => (await snapshot())?.count === 77, 'Chicago table');
   await capture(getToolbar(), 'toolbar');
+  const tools = await getToolbar().webContents.executeJavaScript(`
+    Array.from(document.querySelectorAll('nav > button:enabled'),b=>[
+      b.id,b.title,b.querySelector('img')?.src,b.getBoundingClientRect().width,b.getAttribute('aria-haspopup')
+    ])
+  `);
+  teaching.tools = tools
+    .filter(([, , img, width]) => img && width > 0)
+    .map(([id, title, img]) => [
+      id,
+      title,
+      createHash('sha256')
+        .update(Buffer.from(img.split(',')[1], 'base64'))
+        .digest('hex'),
+    ]);
+  teaching.popups = tools.filter((row) => row[4] === 'menu').map((row) => row[0]);
   send({
     op: 'analyze',
     epoch: getState().epoch,
@@ -85,7 +111,10 @@ module.exports = async ({
   ]) {
     console.log('Testing', kind);
     if (['regression', 'box', 'pcp', '3d'].includes(kind)) await click(kind);
-    else Menu.getApplicationMenu().getMenuItemById(kind).click();
+    else
+      Menu.getApplicationMenu()
+        .getMenuItemById(kind === 'conditional' ? 'conditional-scatter' : kind)
+        .click();
     const view = await until(
       () => [...studies.views.values()].find((v) => v.kind === kind),
       'window ' + kind
@@ -101,7 +130,7 @@ module.exports = async ({
       kind === 'regression' ? ['ols', 'lag', 'error'] : ['ward', 'kmeans'].includes(kind) ? [kind] : [];
     for (const model of models) {
       const start = studyResults.length;
-      await inspect(win, kind, 'run', model);
+      teaching.lessons[model] = await inspect(win, kind, 'run', model);
       assert.equal(studyResults.length, start + 1);
       report[model] = studyResults.at(-1).result;
       await capture(win, model);
@@ -119,6 +148,7 @@ module.exports = async ({
         : models.length
         ? report[kind].labels.flatMap((v, i) => (v === 1 ? [i] : []))
         : [answer.slot];
+    if (answer?.teaching) teaching.lessons[kind] = answer.teaching;
     if (answer?.values) report[kind] = answer.values;
     report.links[kind] = await verify(slots, kind, win);
     if (!models.length) await capture(win, kind);

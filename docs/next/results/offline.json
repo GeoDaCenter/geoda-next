@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "first": "01",
+  "initial": "9ed46f2795c601bfe7198cf64e404d6dc4ade91e676015b8a181ba578b991f53",
+  "current": "test-retry",
+  "phases": [
+    "broken",
+    "outage",
+    "retry",
+    "outage"
+  ],
+  "hits": 0
+}

@@ -1,14 +1,14 @@
-const { app, BrowserWindow, ipcMain, screen, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, dialog, session } = require('electron');
 const { spawn } = require('node:child_process');
 const { createInterface } = require('node:readline');
 const path = require('node:path'),
   fs = require('node:fs'),
   assert = require('node:assert/strict');
 const { createTable } = require('./table.cjs');
-const sustained = process.argv.includes('--sustained');
+const sustained = !app.isPackaged && process.argv.includes('--sustained');
 if (sustained) console.log('ROOTPID', process.pid);
-const link = process.argv.includes('--link-test');
-const bench = process.argv.includes('--benchmark'),
+const link = !app.isPackaged && process.argv.includes('--link-test');
+const bench = !app.isPackaged && process.argv.includes('--benchmark'),
   smoke = process.argv.includes('--smoke');
 // Keep the benchmark's 24-window geometry independent of the interactive controls.
 const panelHeight = bench || smoke ? 0 : sustained ? 92 : 124;
@@ -57,6 +57,10 @@ function showTable() {
     h = Math.floor((height - 90) / 2);
   table = createTable({ send, sustained, bounds: { x: x + w, y: y + 90 + h, width: w - 6, height: h - 8 } });
   if (sustained) table.setContentSize(584, 328);
+  if (sustained && process.env.GEODA_MULTI === '1') {
+    table.setPosition(x + width - 584, y + height - 360);
+    table.setAlwaysOnTop(true);
+  }
   if (sustained)
     table.webContents.ipc.on('dom', (event, seq, flags) => {
       assert(event.senderFrame === table.webContents.mainFrame);
@@ -460,6 +464,10 @@ ipcMain.once('ready', (event) => {
   });
 });
 app.whenReady().then(async () => {
+  // File import and export use the native picker in main. No renderer
+  // needs access to location, devices, notifications or other site grants.
+  session.defaultSession.setPermissionRequestHandler((_view, _name, reply) => reply(false));
+  session.defaultSession.setPermissionCheckHandler(() => false);
   const { x, y, width } = screen.getPrimaryDisplay().workArea;
   const toolbarWidth = panelHeight > 92 ? Math.min(width, 1380) : 1050;
   win = new BrowserWindow({
@@ -492,6 +500,12 @@ app.whenReady().then(async () => {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (event) => event.preventDefault());
   await win.loadFile(path.join(__dirname, 'index.html'));
+  if (smoke && app.isPackaged) {
+    const permission = await win.webContents.executeJavaScript(
+      "navigator.permissions.query({name:'geolocation'}).then(p=>p.state)");
+    assert.equal(permission, 'denied');
+    console.log('PASS denied geolocation');
+  }
   if (bench || smoke || link || sustained)
     setTimeout(() => fail('toolbar timeout'), sustained ? 120000 : bench ? 90000 : 30000);
 });

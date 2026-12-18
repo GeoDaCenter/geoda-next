@@ -1,0 +1,124 @@
+{
+  "passed": true,
+  "rows": 100000,
+  "links": 398700,
+  "fixtureSHA256": "3eac7ef2d4dc9ac5b33e44182c08e9c80dfec575a3e1142f816e9a92f304af28",
+  "timing": "Single run per platform. Includes GeoJSON import, three Rook builds, three regressions and result parsing. Native CLI vs production Wasm in Node, excluding Wasm instantiation. Memory is final Wasm linear capacity only.",
+  "reference": "Independent 400 x 250 Rook log determinant by 1-D tridiagonal spectra. Score uses a centered numerical derivative at the reported optimum.",
+  "nativeMs": 1294.142042,
+  "wasmMs": 2534.8823340000004,
+  "wasmMemoryBytes": 270663680,
+  "maxAbsDiff": 0,
+  "checked": 900146,
+  "models": {
+    "ols": {
+      "solver": {
+        "approximate": false,
+        "method": "QR"
+      },
+      "beta": [
+        1.0026706166361021,
+        1.9966179517195233,
+        -2.9994036888425053
+      ],
+      "se": [
+        0.0010517658509116169,
+        0.0036430827790457187,
+        0.003649633133392034
+      ],
+      "r2": 0.9069592805024094,
+      "loglik": -31808.670946090613,
+      "maxResidual": 0,
+      "logdetError": 0
+    },
+    "lag": {
+      "solver": {
+        "approximate": true,
+        "exact_moments": 6,
+        "frobenius_se": 0.09990508350831528,
+        "iterations": 9,
+        "logdet_se": 3.3910509025606756e-8,
+        "logdet_truncation_bound": 5.666301726795778e-60,
+        "method": "Chebyshev + Hutchinson + CG",
+        "order": 48,
+        "probes": 12,
+        "relative_residual": 3.481969001573734e-12,
+        "score_se": 0.000002296905625107658,
+        "score_truncation_bound": 2.687074710299341e-57,
+        "trace2_se": 0.0001337119965148925
+      },
+      "beta": [
+        0.8988073656016828,
+        1.9974216461660144,
+        -3.001096896545649,
+        0.10388969222658093
+      ],
+      "se": [
+        0.0020751626990316544,
+        0.003579018937371152,
+        0.003586258397524237,
+        0.001800055815843918
+      ],
+      "r2": 0.9102478269726217,
+      "loglik": -30145.285375247713,
+      "maxResidual": 9.876544027065393e-13,
+      "logdetError": 4.252297003404237e-8,
+      "scoreError": 0.00005563877175518428
+    },
+    "error": {
+      "solver": {
+        "approximate": true,
+        "exact_moments": 6,
+        "frobenius_se": 32.21405292800112,
+        "iterations": 22,
+        "logdet_se": 0.007714061079616308,
+        "logdet_truncation_bound": 2.453315250001414e-22,
+        "method": "Chebyshev + Hutchinson + CG",
+        "order": 48,
+        "probes": 12,
+        "relative_residual": 4.810295002149682e-12,
+        "score_se": 0.11702341805507717,
+        "score_truncation_bound": 2.601954830506313e-20,
+        "trace2_se": 1.659999340428144
+      },
+      "beta": [
+        1.0027033902070241,
+        1.9983009131234393,
+        -2.9992330153277975,
+        0.5557189807491429
+      ],
+      "se": [
+        0.002053645384079255,
+        0.003043436985831175,
+        0.003042354778606595,
+        0.003437936953700844
+      ],
+      "r2": 0.9299795457527503,
+      "loglik": -21868.564075982646,
+      "maxResidual": 1.096345236817342e-15,
+      "logdetError": 0.010187277816839924,
+      "scoreError": 0.15658229468681384
+    }
+  },
+  "chrome": {
+    "worker": {
+      "name": "geoda-core",
+      "dedicated": true,
+      "wasm": true,
+      "maxDepth": 1,
+      "restarts": 0
+    },
+    "rows": 100000,
+    "openMs": 788.7999999821186,
+    "timeMs": {
+      "ols": 124.90000000596046,
+      "lag": 880.9000000059605,
+      "error": 472.5
+    },
+    "hashes": {
+      "ols": "1fb0668e1484123018533ff6bb39c3ad19cd2879890284a6d12a8636043dee4c",
+      "lag": "0d3bc4b17845153309f41fb566cf1e1243c78702009068c32203013bf892444b",
+      "error": "18d9bbe61dac48d06b13307e7c4e7e9834f60c6d6c0d561da6cb5d1cd785f4ff"
+    }
+  }
+}

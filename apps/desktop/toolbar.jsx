@@ -1,5 +1,5 @@
 import commands from '../shared/commands.json';
-const labels = Object.assign({}, ...Object.values(commands));
+const labels = Object.assign({ MAP: 'Maps and Rates' }, ...Object.values(commands));
 import box from '../../assets/icons/32x32/14.png';
 import matrix from '../../assets/icons/32x32/16.png';
 import three from '../../assets/icons/32x32/18.png';
@@ -19,7 +19,7 @@ import hist from '../../assets/icons/32x32/13.png';
 import map from '../../assets/icons/32x32/09.png';
 import scatter from '../../assets/icons/32x32/15.png';
 import invert from '../../assets/icons/24x24/29.png';
-import clear from '../../assets/icons/32x32/02.png';
+import save from '../../assets/icons/32x32/03.png';
 
 function Toolbar() {
   const [s, set] = useState(null);
@@ -62,7 +62,7 @@ function Toolbar() {
       <nav>
         {[
           ['OPEN', 'Open', open],
-          ['SAVE', saved ? 'Saved' : 'Save', null],
+          ['SAVE', saved ? 'Saved' : 'Save', save],
           ['TABLE', 'Table', table],
           ['MAP', 'Map', map],
           ['HISTOGRAM', 'Histogram', hist],
@@ -74,19 +74,20 @@ function Toolbar() {
                 ['3d', '3D', three],
                 ['pcp', 'PCP', pcp],
                 ['conditional', 'Conditional', conditional],
-                ['kmeans', 'Clusters', clusters],
+                ['clusters', 'Clusters', clusters],
                 ['regression', 'Regression', regression],
               ]
             : []),
           ['UNDO', 'Undo', null],
           ['INVERT', 'Invert', invert],
-          ['CLEAR', 'Clear', clear],
+          ['CLEAR', 'Clear', null],
         ].map(([id, name, icon]) => (
           <button
             key={id}
             title={labels[id] || name}
             aria-label={labels[id] || name}
             id={id}
+            aria-haspopup={['conditional', 'clusters'].includes(id) ? 'menu' : undefined}
             disabled={!s || s.bench || (id === 'UNDO' && !s.undo)}
             onClick={() =>
               id === id.toUpperCase()
@@ -94,7 +95,7 @@ function Toolbar() {
                 : window.geo.openStudy(id)
             }
           >
-            {icon ? <img src={icon} alt="" /> : <span aria-hidden="true">{id === 'SAVE' ? '⇩' : '↶'}</span>}
+            {icon ? <img src={icon} alt="" /> : <span aria-hidden="true">{id === 'CLEAR' ? '∅' : '↶'}</span>}
             {name}
           </button>
         ))}

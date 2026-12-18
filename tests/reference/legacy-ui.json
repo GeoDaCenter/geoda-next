@@ -1,0 +1,151 @@
+{
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "menu": {
+    "HISTOGRAM": [
+      "Explore",
+      "Histogram"
+    ],
+    "box": [
+      "Explore",
+      "Box Plot"
+    ],
+    "SCATTER": [
+      "Explore",
+      "Scatter Plot"
+    ],
+    "matrix": [
+      "Explore",
+      "Scatter Plot Matrix"
+    ],
+    "3d": [
+      "Explore",
+      "3D Scatter Plot"
+    ],
+    "pcp": [
+      "Explore",
+      "Parallel Coordinate Plot"
+    ],
+    "conditional-histogram": [
+      "Explore",
+      "Conditional Plot",
+      "Histogram"
+    ],
+    "conditional-scatter": [
+      "Explore",
+      "Conditional Plot",
+      "Scatter Plot"
+    ],
+    "conditional-box": [
+      "Explore",
+      "Conditional Plot",
+      "Box Plot"
+    ],
+    "kmeans": [
+      "Clusters",
+      "K Means"
+    ],
+    "ward": [
+      "Clusters",
+      "Hierarchical"
+    ],
+    "spatial-open": [
+      "Space",
+      "Univariate Local Moran's I"
+    ],
+    "regression": [
+      "Regression",
+      "Regression"
+    ]
+  },
+  "tools": [
+    [
+      "OPEN",
+      "Open",
+      "64081e584b0da9f42ba5de6dcd4f4e46b9c20ad82d3c72c140ee65301fdf65a4"
+    ],
+    [
+      "SAVE",
+      "Save",
+      "0e6b82b7d1bd9db4ad4c51af7ca3642aa271572e157bf1db247993e3b532d579"
+    ],
+    [
+      "TABLE",
+      "Table",
+      "60ed2de54c998051a0941ffdf57321347cb76538ddef2dc878234f20bf3d2a1f"
+    ],
+    [
+      "MAP",
+      "Maps and Rates",
+      "9f9f8778a4f8dbd1b2759a3af13fa10652e0c0b5e7353f30609a545ebf3fcbcc"
+    ],
+    [
+      "HISTOGRAM",
+      "Histogram",
+      "5f104890a22b470ee22c23e3c6e60afb11b0e1814a2cc4cebd36ec941f23fb32"
+    ],
+    [
+      "box",
+      "Box Plot",
+      "fed447fd524b12d94b9731abf06f49091f8d6006ef34fb2fdd1e69ce5f052508"
+    ],
+    [
+      "SCATTER",
+      "Scatter Plot",
+      "1586dfac019d8c9c671960215968a84ecba878fa2c5155950fa6d68993272a9a"
+    ],
+    [
+      "matrix",
+      "Scatter Plot Matrix",
+      "781db3654b51de6221ad507d301c456eddb93044dda0dfcbb5d28407fa1b6ee1"
+    ],
+    [
+      "3d",
+      "3D Scatter Plot",
+      "235750a78aafff71bd087442f7d01b23db427d88a1bb2256a4ca4da60f6cef26"
+    ],
+    [
+      "pcp",
+      "Parallel Coordinate Plot",
+      "b41479cb7c88d34955a8f15fbbe22b4bedb9a7df05477f70d883fe35c780a38c"
+    ],
+    [
+      "conditional",
+      "Conditional Plot",
+      "02b1aced4508a48a8c383af007255e7dc16c30c8acee7a54cde38fd75c7d0ef6"
+    ],
+    [
+      "clusters",
+      "Clusters",
+      "56bfce7abfb904971fc05994ab14c164eb68b76dae985517e34fb17fa305836b"
+    ],
+    [
+      "regression",
+      "Regression",
+      "e3bd9ab1c682ad7ef88b1d55cf606b177049a0fb19e0679d01192fcb7d66f2d0"
+    ]
+  ],
+  "regression": [
+    "Variables",
+    ">",
+    ">",
+    "<",
+    ">>",
+    "<<",
+    "Dependent Variable",
+    "Covariates",
+    "Weights File",
+    "Classic",
+    "Spatial Lag",
+    "Spatial Error",
+    "Pred. Val. and Res.",
+    "Coeff. Var. Mat.",
+    "White Test",
+    "Models",
+    "Progress",
+    "Run",
+    "Save to Table",
+    "Save to File",
+    "Reset",
+    "Close"
+  ]
+}

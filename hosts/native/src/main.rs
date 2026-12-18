@@ -175,6 +175,14 @@ impl App {
             self.spatial_bounds(k)
         } else if self.bench {
             (x + 288 * (i % 6), y + 90 + 234 * (i / 6), 285, 199)
+        } else if self.replay.is_some() && enabled("GEODA_MULTI") {
+            let (width, height) = if i == 1 { (584, 328) } else { (285, 199) };
+            (
+                x + (w / 6) * (i % 6),
+                y + 90 + (h - 90) / 4 * (i / 6),
+                width,
+                height,
+            )
         } else if self.replay.is_some() {
             (
                 x + (w / 2) * (i % 2),
@@ -288,7 +296,7 @@ impl App {
             );
         }
         if self.replay.is_some() {
-            assert_eq!(drawn, 3);
+            assert_eq!(drawn, self.views.len());
         }
         self.notify();
         drawn
@@ -422,8 +430,13 @@ impl ApplicationHandler<Event> for App {
                 )
             }
         } else {
-            for k in [Kind::Map, Kind::Scatter, Kind::Histogram] {
-                self.open(el, k)
+            let count = if self.replay.is_some() && enabled("GEODA_MULTI") {
+                23
+            } else {
+                3
+            };
+            for i in 0..count {
+                self.open(el, [Kind::Map, Kind::Scatter, Kind::Histogram][i % 3])
             }
         }
         self.link();

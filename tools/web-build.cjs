@@ -22,3 +22,30 @@ fs.writeFileSync(
   out + 'style.css',
   fs.readFileSync('apps/web/style.css', 'utf8') + '\n@scope (.table-host){\n' + grid + '\n}'
 );
+const digest = (data) => require('node:crypto').createHash('sha256').update(data).digest('hex');
+const assets = [
+  'index.html',
+  'style.css',
+  'app.js',
+  'worker.js',
+  'geoda.wasm',
+  'MapLibre-LICENSE.txt',
+  'Chicago.geojson',
+  'Guerry.geojson',
+  ...fs
+    .readdirSync(out + 'guerry')
+    .sort()
+    .map((name) => 'guerry/' + name),
+];
+const manifest = Object.fromEntries(assets.map((name) => [name, digest(fs.readFileSync(out + name))]));
+const template = fs.readFileSync('apps/web/offline.js', 'utf8');
+const version = digest(JSON.stringify(manifest) + template);
+fs.writeFileSync(
+  out + 'offline.js',
+  'const BUILD_ID=' +
+    JSON.stringify(version) +
+    ';\nconst ASSETS=' +
+    JSON.stringify(manifest) +
+    ';\n' +
+    template
+);

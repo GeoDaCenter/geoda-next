@@ -237,9 +237,24 @@ export async function createRenderer(canvas, onError = console.error) {
     frame,
     hasMapPoints;
 
+  let windows;
+  // All detached canvases share this device, scene and mask. Each window
+  // still gets a separate swap chain, render pass and full draw call.
+  function attachWindows(targets) {
+    if (stopped || windows || !targets.length || targets.length > 24 ||
+        new Set(targets.map(t => t.canvas.ownerDocument.defaultView)).size !== targets.length)
+      throw Error('Expected distinct live windows');
+    windows = targets.map(({canvas, rect}) => {
+      const surface = canvas.getContext('webgpu');
+      surface.configure({ device, format, alphaMode: 'opaque' });
+      return {surface, canvas, rect};
+    });
+  }
+
   function destroy() {
     if (stopped) return;
     stopped = true;
+    windows?.forEach(({surface}) => surface.unconfigure());
     context.unconfigure();
     device.destroy();
   }
@@ -367,7 +382,8 @@ export async function createRenderer(canvas, onError = console.error) {
 
   function draw(scene, state, rects) {
     if (stopped) return;
-    const { width, height } = canvas;
+    let { width, height } = canvas;
+    if (windows) rects = windows.map(w => w.rect);
     if (!width || !height) return;
     if (!rects.length || rects.length > 24) throw Error('Expected 1–24 viewports.');
     const views = rects.map(({ x, y, width, height, kind }, i) => ({
@@ -380,7 +396,7 @@ export async function createRenderer(canvas, onError = console.error) {
     if (Math.max(width, height, views[0].width, views[0].height) > device.limits.maxTextureDimension2D) {
       throw new Error('Workspace exceeds the WebGPU texture limit. Reduce the browser zoom or window size.');
     }
-    if (frame?.width !== width || frame.height !== height) {
+    if (!windows && (frame?.width !== width || frame.height !== height)) {
       frame?.destroy();
       // The swap chain expires at presentation. Retain only the latest frame
       // on the GPU for async verification, never map it during interaction.
@@ -404,22 +420,33 @@ export async function createRenderer(canvas, onError = console.error) {
     queue.writeBuffer(buffers[2], 0, mask);
     const selection = state.selected.length > 0;
     const encoder = device.createCommandEncoder();
-    const pass = encoder.beginRenderPass({
+    const begin = texture => encoder.beginRenderPass({
       colorAttachments: [
         {
-          view: frame.createView(),
+          view: texture.createView(),
           loadOp: 'clear',
           storeOp: 'store',
           clearValue: [0, 0, 0, 0],
         },
       ],
     });
+    let pass = windows ? null : begin(frame);
     for (const [i, v] of views.entries()) {
+      if (windows) {
+        const target = windows[i];
+        if (target.canvas.ownerDocument.defaultView?.closed !== false)
+          throw Error('Detached view closed');
+        ({width, height} = target.canvas);
+        pass = begin(target.surface.getCurrentTexture());
+      }
       const x = Math.max(0, v.x),
         y = Math.max(0, v.y);
       const w = Math.min(width, v.x + v.width) - x,
         h = Math.min(height, v.y + v.height) - y;
-      if (w <= 0 || h <= 0) continue;
+      if (w <= 0 || h <= 0) {
+        if (windows) throw Error('Detached view outside canvas');
+        continue;
+      }
       params.set(
         [
           v.x,
@@ -461,9 +488,10 @@ export async function createRenderer(canvas, onError = console.error) {
         pass.setPipeline(pipeline.foreground);
         pass.draw(3);
       }
+      if (windows) pass.end();
     }
-    pass.end();
-    encoder.copyTextureToTexture({ texture: frame }, { texture: context.getCurrentTexture() }, [
+    if (!windows) pass.end();
+    if (!windows) encoder.copyTextureToTexture({ texture: frame }, { texture: context.getCurrentTexture() }, [
       width,
       height,
     ]);
@@ -502,6 +530,7 @@ export async function createRenderer(canvas, onError = console.error) {
   }
   return {
     draw,
+    attachWindows,
     destroy,
     readback,
     loseDevice: () => device.destroy(),

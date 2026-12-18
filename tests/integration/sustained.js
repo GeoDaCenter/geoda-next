@@ -42,6 +42,39 @@ function validateTable(body, state) {
 async function run(ctx) {
   const { boxes, canvas, state, settled, renderer, workerInfo } = ctx;
   geometry(boxes);
+  const windows = [];
+  if (GEODA_MULTI) {
+    window.resizeTo(1470,960);
+    window.moveTo(screen.availLeft+screen.availWidth-1470, screen.availTop+screen.availHeight-960);
+    for (let i = 0; i < 23; i++) {
+      const kind = i % 3;
+      const [w,h] = i === 1 ? [584,328] : [285,199];
+      const left = screen.availLeft + Math.floor(screen.availWidth / 6) * (i % 6);
+      const top = screen.availTop + Math.floor(screen.availHeight / 4) * Math.floor(i/6);
+      const child = window.open('', 'geoda' + i, 'popup,width=' + w + ',height=' + h + ',left=' + left + ',top=' + top);
+      check(child && child.opener === window, 'Popup refused ' + i);
+      child.resizeTo(w+2,h+66);
+      child.moveTo(left, top);
+      const label = ['Map', 'Scatter', 'Histogram'][kind];
+      child.document.title = label + ' · ' + (i+1);
+      child.document.body.style = 'margin:0; overflow:hidden';
+      const target = child.document.createElement('canvas');
+      target.width = w * devicePixelRatio;
+      target.height = h * devicePixelRatio;
+      target.style = 'width:100vw;height:100vh';
+      child.document.body.append(target);
+      const pad = kind === 0 ? 0 : 36 * devicePixelRatio;
+      const rect = {kind,x:pad,y:pad,width:target.width-2*pad,height:target.height-2*pad};
+      windows.push({child, canvas:target, rect, label});
+    }
+    renderer.attachWindows(windows);
+    canvas.style.opacity = '0';
+    // Keep the table in the exposed corner of the controller window.
+    Object.assign(document.querySelector('.table-host').closest('.panel').style,
+      {position:'fixed',right:'0',bottom:'0',width:'584px',height:'328px'});
+    for (const el of boxes) el.parentElement.style.opacity = '0';
+    await wait(900);
+  }
   const data = await (await fetch('./Points.geojson')).blob();
   await ctx.load([new File([data], 'Points.geojson')]);
   await paint();
@@ -60,7 +93,8 @@ async function run(ctx) {
   const plot = [plotRect.width, plotRect.height];
   check(plot[0] === 512 && plot[1] === 256, 'Wrong scatter area ' + plot);
   const panels = [...document.querySelectorAll('.panel')];
-  const inView = () => !document.hidden && panels.length === 4 &&
+  const inView = () => windows.every(({child}) => !child.closed && !child.document.hidden &&
+      child.innerWidth > 0 && child.innerHeight > 0 && child.devicePixelRatio === 2) && !document.hidden && panels.length === 4 &&
     [...panels, map, scatter, histogram].every((e) => inside(e.getBoundingClientRect()));
   let visible = !GEODA_OCCLUDED && inView();
   document.addEventListener('visibilitychange', () => { visible = false; });
@@ -69,18 +103,30 @@ async function run(ctx) {
     if (entries.some((e) => e.intersectionRatio < 1)) visible = false;
   }, { threshold: 1 });
   panels.forEach((panel) => visibility.observe(panel));
-  check(visible || GEODA_OCCLUDED, 'All four views must be visible');
+  check(visible || GEODA_OCCLUDED, JSON.stringify([document.hidden, innerWidth, innerHeight, panels.map(e=>e.getBoundingClientRect()), windows.map(({child})=>[child.screenX, child.screenY, child.innerWidth, child.innerHeight, child.document.hidden,child.devicePixelRatio])]));
 
   function pointer(type, x, y, tag) {
-    const event = new PointerEvent('pointer' + type, {
+    const source = GEODA_MULTI ? windows[1].child : window;
+    const event = new source.PointerEvent('pointer' + type, {
       bubbles: true,
       pointerId: 7,
       button: 0,
-      clientX: plotRect.left + x,
-      clientY: plotRect.top + y,
+      clientX: (GEODA_MULTI ? 36 : plotRect.left) + x,
+      clientY: (GEODA_MULTI ? 36 : plotRect.top) + y,
     });
     event.geodaTag = tag;
-    scatter.dispatchEvent(event);
+    (GEODA_MULTI ? windows[1].canvas : scatter).dispatchEvent(event);
+  }
+  if (GEODA_MULTI) {
+    const {canvas:target, child} = windows[1];
+    for (const type of ['pointerdown','pointermove','pointerup']) {
+      target.addEventListener(type, e => {
+        const linked = new PointerEvent(type, {bubbles:true, pointerId:e.pointerId,
+          clientX:plotRect.left + e.clientX - 36, clientY:plotRect.top + e.clientY - 36});
+        linked.geodaTag = e.geodaTag;
+        scatter.dispatchEvent(linked);
+      });
+    }
   }
   await post({ phase: 'ready' });
   await wait(600);
@@ -163,6 +209,7 @@ async function run(ctx) {
     rows, frames, plot, dpr: devicePixelRatio,
     visible: visible && inView(),
     canvas: [canvas.width, canvas.height],
+    surfaces: windows.map(({label,canvas})=>[label,canvas.width,canvas.height]),
     panelSizes: panels.map((e) => [e.offsetWidth, e.offsetHeight]),
     browser: navigator.userAgent,
     adapter: adapter.info.vendor,

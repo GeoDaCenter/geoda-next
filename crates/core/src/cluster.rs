@@ -2,7 +2,11 @@
 //! partition. Labels are canonicalized by the first source row of a cluster.
 use crate::dataset::Dataset;
 use serde_json::{json, Value};
-use std::{cmp::Reverse, collections::BinaryHeap};
+mod index;
+mod lloyd;
+mod ward;
+use lloyd::kmeans;
+use ward::ward;
 
 type Rows = Vec<Vec<f64>>;
 const STARTS: usize = 150;
@@ -72,110 +76,7 @@ fn means(rows: &Rows, groups: &[usize], k: usize) -> (Rows, Vec<usize>) {
     (centers, sizes)
 }
 
-fn kmeans(rows: &Rows, k: usize, mut seed: u64) -> Result<Vec<usize>, String> {
-    let mut budget = 400_000_000usize;
-    let per_iteration = rows.len() * rows[0].len() * k;
-    if per_iteration > budget / STARTS {
-        return Err("Reduce dimensions, rows or clusters for 150 starts".into());
-    }
-    let mut best = Vec::new();
-    let mut minimum = f64::INFINITY;
-    for _ in 0..STARTS {
-        let mut centers = initialize(rows, k, &mut seed)?;
-        let mut groups = vec![0; rows.len()];
-        for step in 0..ITERATIONS {
-            budget = budget
-                .checked_sub(per_iteration)
-                .ok_or("K-Means work limit exceeded")?;
-            let mut changed = false;
-            let mut sum = 0.;
-            for (row, g) in rows.iter().zip(&mut groups) {
-                let mut distance = squared(row, &centers[*g]);
-                let old = *g;
-                for (i, c) in centers.iter().enumerate() {
-                    if i == old {
-                        continue;
-                    }
-                    let d = squared(row, c);
-                    if d < distance {
-                        distance = d;
-                        *g = i;
-                    }
-                }
-                sum += distance;
-                changed |= old != *g;
-            }
-            if step > 0 && !changed {
-                if sum < minimum {
-                    minimum = sum;
-                    best = groups;
-                }
-                break;
-            }
-            let (new, sizes) = means(rows, &groups, k);
-            // Discard an empty run instead of reporting a partition with fewer classes.
-            if sizes.contains(&0) {
-                break;
-            }
-            centers = new;
-        }
-    }
-    if best.is_empty() {
-        return Err("No nonempty converged K-Means partition".into());
-    }
-    Ok(best)
-}
-
 type Merge = (usize, usize, f64);
-fn ward(rows: &Rows, k: usize) -> (Vec<usize>, Vec<Merge>) {
-    let n = rows.len();
-    let mut centers = rows.clone();
-    let mut size = vec![1usize; n];
-    let mut tree = Vec::with_capacity(n - 1);
-    let mut active: Vec<_> = (0..n).collect();
-    let mut labels = active.clone();
-    // Ward.D2 criterion = twice the increase in within-cluster SSE.
-    // Positive finite costs compare lexicographically by IEEE-754 bits.
-    let mut heap = BinaryHeap::with_capacity(n * (n - 1));
-    for (j, r) in rows.iter().enumerate() {
-        for (i, q) in rows[..j].iter().enumerate() {
-            heap.push(Reverse((squared(r, q).to_bits(), i, j)));
-        }
-    }
-    while active.len() > 1 {
-        let Reverse((cost, a, b)) = heap.pop().expect("active pairs are queued");
-        if size[a] == 0 || size[b] == 0 {
-            continue;
-        }
-        let id = centers.len();
-        let count = size[a] + size[b];
-        let center: Vec<_> = centers[a]
-            .iter()
-            .zip(&centers[b])
-            .map(|(x, y)| (x * size[a] as f64 + y * size[b] as f64) / count as f64)
-            .collect();
-        tree.push((a, b, f64::from_bits(cost)));
-        if active.len() > k {
-            for x in &mut labels {
-                if *x == a || *x == b {
-                    *x = id;
-                }
-            }
-        }
-        size[a] = 0;
-        size[b] = 0;
-        active.retain(|&i| size[i] > 0);
-        for &i in &active {
-            let weight = 2. * count as f64 * size[i] as f64 / (count + size[i]) as f64;
-            let d = weight * squared(&center, &centers[i]);
-            heap.push(Reverse((d.to_bits(), i, id)));
-        }
-        centers.push(center);
-        size.push(count);
-        active.push(id);
-    }
-    (labels, tree)
-}
 
 pub fn fit(ds: &Dataset, method: &str, x: &[String], k: usize, seed: u64) -> Result<Value, String> {
     let n = ds.keys.len();
@@ -184,9 +85,6 @@ pub fn fit(ds: &Dataset, method: &str, x: &[String], k: usize, seed: u64) -> Res
     }
     if k < 2 || k > n || k > 20 {
         return Err("Choose 2–20 clusters, no more than the number of rows".into());
-    }
-    if method == "ward" && n > 1200 {
-        return Err("Ward is limited to 1,200 observations".into());
     }
     if x.is_empty() || x.len() > 32 || x.iter().enumerate().any(|(i, col)| x[..i].contains(col)) {
         return Err("Choose 1–32 distinct numeric variables".into());

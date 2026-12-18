@@ -1,6 +1,5 @@
 import { mount } from '../../apps/web/app.jsx';
 import { witnesses } from '../../tools/witness.cjs';
-import commands from '../../apps/shared/commands.json';
 import drive from './drive-models.cjs';
 import { checkControls } from './plot-controls.js';
 const post = (value) => fetch(location.pathname, { method: 'POST', body: JSON.stringify(value) });
@@ -24,6 +23,43 @@ async function run(ctx) {
   const response = await (await fetch('./Chicago.geojson')).blob();
   const { features } = JSON.parse(await response.text());
   const places = witnesses(features);
+  const teaching = { menu: {}, lessons: {} };
+  const menus = Array.from(document.querySelectorAll('[data-menu]'));
+  for (const trigger of menus) {
+    const title = trigger.firstChild.textContent.trim();
+    trigger.click();
+    await wait(() => trigger.getAttribute('aria-expanded') === 'true', title);
+    const menu = trigger.parentElement;
+    menu.querySelector('details summary')?.click();
+    await frame();
+    for (const el of menu.querySelectorAll('button[data-command]')) {
+      if (!el.getClientRects().length || el.disabled) continue;
+      const parent = el.closest('details')?.querySelector('summary');
+      teaching.menu[el.dataset.command] = [
+        title,
+        ...(parent ? [parent.textContent.trim()] : []),
+        el.innerText.trim(),
+      ];
+    }
+    trigger.click();
+    await frame();
+  }
+  const explore = q('[data-menu="Explore"]');
+  const key = (value) =>
+    document.activeElement.dispatchEvent(
+      new KeyboardEvent('keydown', { key: value, bubbles: true, cancelable: true })
+    );
+  explore.focus();
+  key('ArrowDown');
+  await wait(() => document.activeElement.dataset.command === 'HISTOGRAM', 'keyboard Histogram');
+  key('ArrowDown');
+  await wait(() => document.activeElement.dataset.command === 'box', 'keyboard Box Plot');
+  key('Escape');
+  await wait(
+    () => document.activeElement === explore && explore.getAttribute('aria-expanded') === 'false',
+    'keyboard dismissal'
+  );
+  teaching.keyboard = true;
   q('[data-menu="Sample Data"]').click();
   await wait(() => q('[data-command=Chicago]'), 'Sample Data');
   q('[data-command=Chicago]').click();
@@ -32,7 +68,7 @@ async function run(ctx) {
   await ctx.analyze({ method: 'queen', field: 'medinc', seed: 12345, alpha: 0.05, permutations: 999 });
   await ctx.settled();
   check(ctx.boxes.length === 6, 'LISA workspace');
-  const report = { links: {}, existingViews: 7 };
+  const report = { links: {}, existingViews: 7, teaching };
   ctx.observeStudy((spec, result) => {
     report[spec.model] = result;
   });
@@ -77,14 +113,18 @@ async function run(ctx) {
     'lowess',
   ]) {
     step = kind;
-    const menu = Object.keys(commands).find((m) => kind in commands[m]);
+    const menu = teaching.menu[kind === 'conditional' ? 'conditional-scatter' : kind][0];
     q('[data-menu="' + menu + '"]').click();
     await wait(() => q('[data-command="' + kind + '"]'), 'menu');
     q('[data-command="' + kind + '"]').click();
+    if (kind === 'conditional') {
+      await frame();
+      q('[data-command="conditional-scatter"]').click();
+    }
     const models =
       kind === 'regression' ? ['ols', 'lag', 'error'] : ['ward', 'kmeans'].includes(kind) ? [kind] : [];
     for (const model of models) {
-      await drive(kind, 'run', model);
+      teaching.lessons[model] = await drive(kind, 'run', model);
       if (kind === 'regression' && model !== 'error') {
         await drive(kind, 'select');
         report.links[model] = await verify([0], kind);
@@ -99,6 +139,7 @@ async function run(ctx) {
         : models.length
         ? report[kind].labels.flatMap((v, i) => (v === 1 ? [i] : []))
         : [answer.slot];
+    if (answer?.teaching) teaching.lessons[kind] = answer.teaching;
     if (answer?.values) report[kind] = answer.values;
     report.links[kind] = await verify(slots, kind);
     const root = q('[data-study]');

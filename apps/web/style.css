@@ -365,3 +365,10 @@ canvas {
 @media(min-width:1200px){.bar{gap:8px;padding-inline:16px}.bar>.actions{gap:5px}.bar b{max-width:132px}}
 .floating .gdn-models>header,.floating .xp-root>.xp-row:first-of-type{display:none}
 @media(min-width:1300px){.bar .metrics{gap:6px;font-size:12px}.bar .actions button{padding-inline:7px}.bar b{max-width:94px}}
+
+.gda-dropdown{max-height:min(70vh,520px);overflow-y:auto}
+.gda-menu :focus-visible{outline:2px solid #007a78;outline-offset:-2px}
+.gda-menu [data-command]:hover{background:#edf6f8;color:#005d61}
+.gda-menu summary{padding:8px 12px;cursor:pointer;border-radius:5px}
+.gda-menu details[open]{background:#f3f8fa;border-radius:5px}
+.gda-menu details button{display:block;width:100%;text-align:left;padding:7px 12px 7px 30px;border:none;background:transparent;font-weight:450}

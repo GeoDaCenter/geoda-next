@@ -1,6 +1,7 @@
 import unittest
 from sustained import analyze, memory_summary
 from gate import trial_gate
+from multi_gate import verify_windows
 
 
 class Measurement(unittest.TestCase):
@@ -45,6 +46,24 @@ class Measurement(unittest.TestCase):
             self.report.update(change)
             with self.assertRaises(ValueError):
                 self.analyze()
+
+    def test_real_windows_only(self):
+        surfaces = [[["Map", "Scatter", "Histogram"][i % 3],
+                     *([1168, 656] if i == 1 else [570, 398])] for i in range(23)]
+        worker = dict(wasm=True, dedicated=True, restarts=0, maxDepth=2)
+        row = dict(osWindows=list(range(1,25)), surfaces=surfaces, worker=worker,
+                   adapter="apple", architecture="metal-3")
+        snapshots = {phase: {"123":row["osWindows"]} for phase in ("ready","measure","pause")}
+        verify_windows("web", row, row, dict(windows=snapshots))
+        for replacement in [[1], list(range(1,24)), [1]*24]:
+            altered = {phase: {"123":replacement} for phase in snapshots}
+            with self.assertRaises(ValueError):
+                broken = dict(row, osWindows=replacement)
+                verify_windows("web", broken, broken, dict(windows=altered))
+        for mismatch in [dict(windows=dict(snapshots,pause={"123":[99]})),dict(windows=snapshots)]:
+            with self.assertRaises(ValueError):
+                trace = row if mismatch["windows"] != snapshots else dict(row, surfaces=surfaces[:-1])
+                verify_windows("web", trace, row, mismatch)
 
     def test_no_advancement_for_invalid_runs(self):
         row = dict(host="web", inputs=3600, visible=True, duration=60, delivered=3600, skipped=0,

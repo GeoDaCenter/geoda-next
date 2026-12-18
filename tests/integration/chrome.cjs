@@ -9,6 +9,7 @@ const esbuild = require('esbuild');
 const build = 'dist/web/';
 const capacity = process.argv.includes('--capacity');
 const sustained = process.argv.includes('--sustained');
+const multi = sustained && process.env.GEODA_MULTI === '1';
 const fallback = process.argv.includes('--fallback');
 const project = process.argv.includes('--project');
 const layers = process.argv.includes('--layers');
@@ -17,7 +18,11 @@ const weights = process.argv.includes('--weights');
 const spatial = process.argv.includes('--spatial');
 const ols = process.argv.includes('--ols');
 const models = process.argv.includes('--models');
-const entry = models
+const clusterScale = process.argv.includes('--cluster-scale');
+const ml = process.argv.includes('--ml-scale');
+const entry = ml ? 'ml-scale' : clusterScale
+  ? 'cluster-scale'
+  : models
   ? 'models'
   : ols
   ? 'ols'
@@ -45,6 +50,7 @@ const bundle = esbuild.buildSync({
   define: {
     GEODA_M3: JSON.stringify(m3),
     GEODA_FRAMES: JSON.stringify(frames),
+    GEODA_MULTI: JSON.stringify(multi),
     GEODA_OCCLUDED: JSON.stringify(process.env.GEODA_OCCLUDED === '1'),
   },
   loader: { '.wgsl': 'text' },
@@ -71,6 +77,10 @@ const types = {
   '.wasm': 'application/wasm',
 };
 const output = process.argv[2];
+if (ml) {
+  for (const file of ['rook.geojson', 'study.json'])
+    files.set('/' + file, fs.readFileSync(path.join(path.dirname(output), file)));
+}
 if (spatial) files.set('/spatial.gdan', fs.readFileSync(path.join(path.dirname(output), 'spatial.gdan')));
 if (models) files.set('/Chicago.geojson', fs.readFileSync(build + 'Chicago.geojson'));
 if (ols) files.set('/chicago.csv', fs.readFileSync('tests/reference/chicago.csv'));
@@ -143,7 +153,7 @@ const server = http.createServer((req, res) => {
           'PASS browser',
           sustained
             ? [result.frames, result.samples.length, result.visible, result.worker]
-            : weights || spatial || ols || models
+            : ml || weights || spatial || ols || models || clusterScale
             ? Object.keys(result)
             : m3
             ? Object.keys(result.records)
@@ -177,7 +187,8 @@ server.listen(0, '127.0.0.1', () => {
       '--no-first-run',
       '--no-default-browser-check',
       '--disable-background-networking',
-      '--window-size=1470,960',
+      ...(multi ? [] : ['--window-size=1470,960']),
+      ...(multi ? ['--disable-popup-blocking'] : []),
       '--app=' + url,
     ],
     { stdio: ['ignore', 'ignore', 'inherit'] }

@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom';
 import React, { useState, useRef, useEffect } from 'react';
+import conditional from '../shared/conditional.json';
 import groups from '../shared/commands.json';
 import { Study, labels } from '../shared/Study.jsx';
 
@@ -51,7 +52,13 @@ function FloatingView({ item, focus, close, z, ...props }) {
         </button>
       </div>
       <div className="study-body">
-        <Study {...props} onClose={close} owner={item.id} kind={item.kind} />
+        <Study
+          {...props}
+          state={{ ...props.state, facet: item.facet }}
+          onClose={close}
+          owner={item.id}
+          kind={item.kind}
+        />
       </div>
     </div>
   );
@@ -74,7 +81,7 @@ export function Studies({ state, query, send, disabled, onSample }) {
       window.removeEventListener('keydown', cancel);
     };
   }, []);
-  function open(kind) {
+  function open(kind, facet) {
     setMenu(null);
     if (kind === 'Guerry' || kind === 'Chicago') return onSample(kind);
     if (kind === 'spatial-open') {
@@ -87,12 +94,37 @@ export function Studies({ state, query, send, disabled, onSample }) {
       panel?.animate([{ outline: '3px solid #008f93' }, { outline: '3px solid transparent' }], 900);
       return;
     }
-    const item = { kind, id: ++serial.current };
+    const item = { kind, facet, id: ++serial.current };
     update((prev) => [...prev, item]);
+  }
+  function navigation(e) {
+    const target = e.target;
+    const toggle = target.closest('.gda-menu')?.querySelector('[data-menu]');
+    if (!toggle) return;
+    const active = toggle.dataset.menu;
+    const next = (selector, step) => {
+      const controls = [...bar.current.querySelectorAll(selector)].filter((el) => el.getClientRects().length);
+      if (!controls.length) return;
+      const i = controls.indexOf(target);
+      controls[
+        i < 0 ? (step > 0 ? 0 : controls.length - 1) : (i + step + controls.length) % controls.length
+      ].focus();
+    };
+    if (e.key === 'Escape') {
+      setMenu(null);
+      toggle.focus();
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      next('[data-menu]', e.key === 'ArrowLeft' ? -1 : 1);
+      if (menu) setMenu(document.activeElement.dataset.menu);
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      setMenu(active);
+      requestAnimationFrame(() => next('[data-command]', e.key === 'ArrowDown' ? 1 : -1));
+    } else return;
+    e.preventDefault();
   }
   return (
     <>
-      <nav ref={bar} className="gda-menubar" aria-label="Analysis tools">
+      <nav onKeyDown={navigation} ref={bar} className="gda-menubar" aria-label="Analysis tools">
         {Object.entries(commands).map(([title, items]) => (
           <div className="gda-menu" key={title}>
             <button
@@ -106,11 +138,27 @@ export function Studies({ state, query, send, disabled, onSample }) {
             </button>
             {menu === title && (
               <div className="gda-dropdown">
-                {Object.entries(items).map(([kind, label]) => (
-                  <button type="button" key={kind} data-command={kind} onClick={() => open(kind)}>
-                    {label}
-                  </button>
-                ))}
+                {Object.entries(items).map(([kind, label]) =>
+                  kind === 'conditional' ? (
+                    <details key={kind}>
+                      <summary data-command={kind}>{label}</summary>
+                      {Object.entries(conditional).map(([facet, title]) => (
+                        <button
+                          key={facet}
+                          type="button"
+                          data-command={'conditional-' + facet}
+                          onClick={() => open(kind, facet)}
+                        >
+                          {title}
+                        </button>
+                      ))}
+                    </details>
+                  ) : (
+                    <button type="button" key={kind} data-command={kind} onClick={() => open(kind)}>
+                      {label}
+                    </button>
+                  )
+                )}
               </div>
             )}
           </div>

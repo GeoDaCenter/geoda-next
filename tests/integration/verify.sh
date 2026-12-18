@@ -4,6 +4,10 @@ cd "$(dirname "$0")/../.."
 mkdir -p runs
 export GEODA_RESULTS=$(mktemp -d "$PWD/runs/parity-XXXXXXXX")
 echo "Results in $GEODA_RESULTS"
+stage="${1:-}"
+if [[ "$stage" == --m6 ]]; then
+    set -- --m5
+fi
 npm test
 npm run test:wasm
 python3 tools/test_sustained.py
@@ -35,4 +39,7 @@ if [[ "${1:-}" == --m4 || "${1:-}" == --m5 || "${1:-}" == --advance ]]; then
 fi
 if [[ "${1:-}" == --m5 || "${1:-}" == --advance ]]; then
     bash tests/integration/m5.sh "$GEODA_RESULTS"
+fi
+if [[ "$stage" == --m6 ]]; then
+    bash tests/integration/m6.sh "$GEODA_RESULTS"
 fi
