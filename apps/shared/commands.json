@@ -15,6 +15,7 @@
     "mds": "Multidimensional Scaling",
     "tsne": "t-SNE",
     "kmeans": "K Means",
+    "pam": "K Medoids",
     "spectral": "Spectral",
     "ward": "Hierarchical",
     "dbscan": "DBSCAN*",
@@ -36,7 +37,8 @@
     "geary": "Local Geary",
     "localproduct": "Local Bivariate Moran’s I",
     "joins": "Local Join Count",
-    "correction": "Bonferroni Correction"
+    "correction": "Bonferroni Correction",
+    "inference": "Inference Settings"
   },
   "Regression": {
     "regression": "Regression"

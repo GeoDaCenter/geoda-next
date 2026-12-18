@@ -61,7 +61,7 @@ impl Random {
     }
     // Binomial variate for GeoDa's random-partition option. Inversion for
     // small means, otherwise the BTPE proposal (Kachitvichyanukul & Schmeiser,
-    // 1988). With n <= 1024 we can evaluate probability ratios directly.
+    // 1988). Ratios decrease from the mode in either tail.
     fn binomial(&mut self, n: usize, p: f64) -> usize {
         let q = 1. - p;
         let odds = p / q;

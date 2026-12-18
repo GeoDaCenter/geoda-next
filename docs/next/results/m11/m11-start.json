@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "stage": "M11 entry",
+  "m10SHA256": "9660851a104f8c0762a8b6933be716b71aeb87b3dd2c811eaedf558fd2e3bb7e",
+  "sample": "Spirals",
+  "observations": 300,
+  "matched": 300,
+  "ncut": 0,
+  "sizes": [
+    150,
+    150
+  ],
+  "evidence": {
+    "native": "bf9b938ede38c18fce5e0135d8b9c8ad6274ec91d4ac9cfe8e5583884d4a864b",
+    "web": "f617082c36d09a5d0d64bf8a33d1fe785f7c0594271edef9bf113d2c7eb4fcda"
+  }
+}

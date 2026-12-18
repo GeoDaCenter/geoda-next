@@ -46,10 +46,10 @@ int main() {
 """
 
 
-def standardized():
+def standardized(data=DATA, fields=FIELDS):
     cols = []
-    rows = json.loads(DATA.read_bytes())['features']
-    for field in FIELDS:
+    rows = json.loads(data.read_bytes())['features']
+    for field in fields:
         col = [r['properties'][field] for r in rows]
         center = sum(col) / len(col)
         sd = math.sqrt(sum((x-center)**2 for x in col)/(len(col)-1))
@@ -108,8 +108,8 @@ pub extern "C" fn scalar_log(x:f64) -> f64 { libm::log(x) }
     return [work/'target/release/libtsne_scalar.a']
 
 
-def generate(control=False):
-    x = standardized()
+def generate(control=False, data_path=DATA, fields=FIELDS, configurations=None, measure=overlap):
+    x = standardized(data_path, fields)
     files = {}
     cases = []
     with tempfile.TemporaryDirectory() as temp:
@@ -126,11 +126,11 @@ def generate(control=False):
         subprocess.run(['clang++','-std=c++17','-O2','-ffp-contract=off','-I/opt/homebrew/include',
                         *flags('--cxxflags'), 'main.cpp','tsne.cpp','splittree.cpp',
                         *flags('--libs','base'), '-lboost_thread', *libs, '-o','tsne'],cwd=work,check=True)
-        for p,theta,count,change,seed,rate in [(5,0,400,50,12345,8), (10,0.5,500,100,42,12),
+        for p,theta,count,change,seed,rate in configurations or [(5,0,400,50,12345,8), (10,0.5,500,100,42,12),
                                               (15,0.5,500,250,12345,200)]:
             options = dict(perplexity=p, theta=theta, iterations=count, learningRate=rate,
                            momentum=0.5, finalMomentum=0.8, switch=change, seed=seed)
-            data = [len(x),len(FIELDS),p,theta,count,change,seed,rate] + [a for row in x for a in row]
+            data = [len(x),len(fields),p,theta,count,change,seed,rate] + [a for row in x for a in row]
             out = subprocess.check_output([work/'tsne'],input=' '.join(map(str,data)),text=True)
             cost, first, final = out.splitlines()
             def parse(frame):
@@ -139,10 +139,10 @@ def generate(control=False):
                     raise ValueError('Incomplete t-SNE reference')
                 return [v[i:i+2] for i in range(0,len(v),2)]
             points = parse(final)
-            cases.append(dict(x=FIELDS, options=options, first=parse(first), points=points,
-                              metrics=dict(kl=float(cost),overlap=overlap(x,points),iterations=count)))
-    return dict(revision=REV,files=files,fixture=hashlib.sha256(DATA.read_bytes()).hexdigest(),
-                sample='Chicago',cases=cases)
+            cases.append(dict(x=fields, options=options, first=parse(first), points=points,
+                              metrics=dict(kl=float(cost),overlap=measure(x,points),iterations=count)))
+    return dict(revision=REV,files=files,fixture=hashlib.sha256(data_path.read_bytes()).hexdigest(),
+                sample=data_path.stem,cases=cases)
 
 
 def coordinate_hash(points):
@@ -167,11 +167,12 @@ def controls():
     return result
 
 
-def objective(x, y, options):
+def objective(x, y, options, candidates=None):
     """Recompute sparse P, Q and KL from raw features and the final coordinates.
 
     Rebuild sectors by partitioning points instead of the optimizer's online
-    quadtree construction. Also evaluate the all-pairs normalization.
+    quadtree construction. For small samples also evaluate the all-pairs
+    normalization. For large samples pass independently found neighbors.
     """
     n = len(y)
     means = [sum(col)/n for col in zip(*x)]
@@ -179,7 +180,8 @@ def objective(x, y, options):
     p = options['perplexity']
     joint = {}
     for i, a in enumerate(x):
-        d = sorted((math.dist(a,b)/scale,j) for j,b in enumerate(x) if i != j)[:int(3*p)]
+        rows = range(n) if candidates is None else candidates[i]
+        d = sorted((math.dist(a,x[j])/scale,j) for j in rows if i != j)[:int(3*p)]
         low, high, beta = 0, math.inf, 1
         for _ in range(200):
             row = [math.exp(-r*beta) for r,_ in d]
@@ -215,19 +217,19 @@ def objective(x, y, options):
     def force_sum(i, node):
         rows, center, width, children = node
         d = math.dist(y[i],center)
-        if children and (i in rows or width>=options['theta']*d):
+        if children and width>=options['theta']*d:
             return sum(force_sum(i,child) for child in children)
-        return (len(rows)-(i in rows))/(1+d*d)
+        return (len(rows)-(not children and i in rows))/(1+d*d)
 
     center = [sum(col)/n for col in zip(*y)]
     half = [max(abs(t-m) for t in col)+1e-5 for col,m in zip(zip(*y),center)]
     root = partition(list(range(n)),center,half)
     z = sum(force_sum(i, root) for i in range(n))
-    dense = sum(1/(1+math.dist(a,b)**2) for i,a in enumerate(y) for j,b in enumerate(y) if i!=j)
+    dense = None if candidates is not None else sum(1/(1+math.dist(a,b)**2) for i,a in enumerate(y) for j,b in enumerate(y) if i!=j)
     def loss(norm):
         return sum(2*v*math.log(v*norm*(1+math.dist(y[i],y[j])**2))
                    for (i,j),v in joint.items() if v)
-    return loss(z),loss(dense)
+    return loss(z),None if dense is None else loss(dense)
 
 
 def rank_correlation(x,y):
@@ -242,13 +244,13 @@ def rank_correlation(x,y):
 
 
 def check(case,result):
-    """Compare coordinates for stable runs and quality for the high-rate run."""
+    """All three Chicago runs must match original coordinates, including the high-rate run."""
     x = standardized()
     y = result['points']
     first = result.get('first')
     if first is None:
         first = result['frames'][0]['points']
-    for rows in [first,y]:
+    for rows in (first, y, case['first'], case['points']):
         if len(rows)!=len(x) or any(len(p)!=2 or not all(map(math.isfinite,p)) for p in rows):
             raise ValueError('t-SNE coordinates')
     if result['values']!=[row[0] for row in y] or any(abs(sum(col))>1e-9 for col in zip(*y)):
@@ -268,27 +270,13 @@ def check(case,result):
         raise ValueError('t-SNE objective or neighbor recall')
     first_error = max(map(math.dist,first,case['first']))
     last_error = max(map(math.dist,y,case['points']))
-    high_rate = params['learningRate']==200
     if first_error>1e-10:
         raise ValueError('t-SNE initial update differs from GeoDa')
-    if high_rate:
-        # The high-rate phase amplifies arithmetic and cell opening differences.
-        # Compare both layouts under the same exact Q normalization.
-        if abs(exact-legacy_exact)>0.03 or abs(recall-legacy['overlap'])>0.05 or shared<0.7:
-            raise ValueError('t-SNE neighborhood quality differs from GeoDa')
-    elif last_error>1e-5 or abs(legacy['kl']-cost)>1e-8 or shared!=1:
+    if (last_error>1e-5 or abs(legacy['kl']-cost)>1e-8 or shared!=1
+            or (params['learningRate']==200 and coordinate_hash(y)!=coordinate_hash(case['points']))):
         raise ValueError('t-SNE final coordinates differ from GeoDa')
-    diagnostic = json.loads(Path(__file__).with_name('tsne-controls.json').read_bytes())
-    if diagnostic['revision']!=REV or diagnostic['fixture']!=hashlib.sha256(DATA.read_bytes()).hexdigest():
-        raise ValueError('t-SNE diagnostic source')
-    def matches(variant):
-        trial, = [c for c in diagnostic[variant+'Cases'] if c['options']==params]
-        return (coordinate_hash(first)==trial['firstSHA256'] and
-                coordinate_hash(y)==trial['pointsSHA256'])
-    if not matches('excludeSelf'):
-        raise ValueError('t-SNE arithmetic + self-cell control differs')
-    return dict(rankCorrelation=rank,legacyLayoutRank=rank_correlation(x,case['points']),arithmeticControl=matches('arithmetic'),excludeSelfControl=True,
-                comparison='quality' if high_rate else 'coordinates',
+    return dict(rankCorrelation=rank,legacyLayoutRank=rank_correlation(x,case['points']),
+                comparison='coordinates', bitwiseMatch=coordinate_hash(y)==coordinate_hash(case['points']),
                 maxFirstError=first_error,maxPointError=last_error,
                 kl=cost,legacyKL=legacy['kl'],exactKL=exact,legacyExactKL=legacy_exact,
                 recall=recall,legacyRecall=legacy['overlap'],sharedNeighbors=shared)

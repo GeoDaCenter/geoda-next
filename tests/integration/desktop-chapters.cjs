@@ -53,7 +53,7 @@ module.exports = async function ({ studies, errors, getState, js, snapshot, evid
               const image = await win.webContents.capturePage();
               assert(!image.isEmpty());
               fs.writeFileSync(
-                path.join(out, (plan?.stage === 'transfer' ? 'spirals' : kind) + '.png'),
+                path.join(out, (plan?.stage === 'transfer' ? 'spirals' : ['advanced','rates',undefined].includes(plan?.stage) ? kind : plan.stage+'-'+kind) + '.png'),
                 image.resize({ width: win.getContentSize()[0] }).toPNG()
               );
             }

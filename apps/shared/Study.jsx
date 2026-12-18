@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnalysisTool } from './AnalysisTool.jsx';
 import tools from './analysis-tools.json';
+import extensions from './extensions.json';
 import advanced from './advanced.json';
 import { Models } from './Models.jsx';
 import { Explore } from './Explore.jsx';
@@ -21,7 +22,7 @@ export function Study({ kind, state, query, send, onClose, owner }) {
   useEffect(() => {
     let disposed = false;
     current.current
-      .query({ model: 'data', geometry: ['kmeans', 'ward', 'azp', 'spectral', ...Object.keys(commands.Rates)].includes(kind) })
+      .query({ model: 'data', geometry: ['kmeans', 'ward', 'azp', 'spectral', 'pam', 'inference', ...Object.keys(commands.Rates)].includes(kind) })
       .then((result) => {
         if (!disposed) setSample({ ...result, name, x, y, hasWeights: hasAnalysis });
       })
@@ -56,7 +57,7 @@ export function Study({ kind, state, query, send, onClose, owner }) {
         Loading variables…
       </div>
     );
-  const analysis = Object.hasOwn(tools, kind) || Object.hasOwn(advanced, kind) || Object.hasOwn(commands.Rates, kind);
+  const analysis = Object.hasOwn(tools, kind) || Object.hasOwn(advanced, kind) || Object.hasOwn(extensions, kind) || Object.hasOwn(commands.Rates, kind);
   const props = {
     onStatistics: state.probe ? capture : undefined,
     kind,

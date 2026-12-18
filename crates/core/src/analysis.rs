@@ -28,6 +28,7 @@ pub struct ResultSet {
     id: String,
     pub config: Config,
     pub stats: lisa::Analysis,
+    inference: Value,
     pub range: f64,
     pub moran_rows: Vec<[f32; 4]>,
     pub cluster_colors: Vec<[u8; 3]>,
@@ -276,7 +277,17 @@ impl ResultSet {
             crc32fast::hash(&serde_json::to_vec(&config).map_err(|e| e.to_string())?),
             stats.local_hash
         );
+        // Cache correction thresholds at analysis time, never during a brush.
+        let tested = stats.p.iter().filter(|v| v.is_finite()).count();
+        let inference = if tested > 0 {
+            let alpha = 0.05;
+            json!({"tested":tested,"alpha":alpha,"bonferroni":alpha/tested as f64,
+                "fdr":crate::lesson_spatial::geoda_fdr(&stats.p,alpha)})
+        } else {
+            Value::Null
+        };
         Ok(ResultSet {
+            inference,
             id,
             config,
             stats,
@@ -301,7 +312,7 @@ impl ResultSet {
             .to_gal("layer", "__key__")
             .or_else(|_| w.to_gal("layer", "ogc_fid"))
             .ok();
-        json!({"id":self.id,"config":self.config,"range":self.range,"keys":w.keys,"stats":self.stats,
+        json!({"id":self.id,"config":self.config,"range":self.range,"keys":w.keys,"stats":self.stats,"inference":self.inference,
  "cluster_legend":self.cluster_legend,"significance_legend":self.significance_legend,
  "weights":{"min":degrees.iter().min(),"max":degrees.iter().max(),"links":degrees.iter().sum::<usize>(),"islands":degrees.iter().filter(|&&x|x==0).count(),"gal":gal}})
     }

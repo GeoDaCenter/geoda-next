@@ -169,7 +169,43 @@ function Neighbors({ keys, gal, first }) {
 function sameWeights(a, b) {
   return ['method', 'k', 'distance', 'gal'].every((key) => a[key] === b[key]);
 }
-function Results({ analysis, selected, onDownload, onViews, onClear }) {
+function SignificanceFilter({ analysis, apply }) {
+  const { config, inference } = analysis;
+  const [kind, set] = useState('fdr');
+  const [custom, edit] = useState(String(config.alpha));
+  const [error, fail] = useState('');
+  if (!inference) return null;
+  const cutoff = kind === 'custom' ? +custom : inference[kind];
+  const valid = cutoff > 0 && cutoff <= 0.05;
+  return (
+    <details style={{margin: '10px 0'}}>
+      <summary id="significance-filter" style={{ cursor: 'pointer' }}>Significance Filter</summary>
+      <label>Custom Inference
+        <select id="inference-method" value={kind} onChange={e => set(e.target.value)}>
+          <option value="alpha">Unadjusted · 0.05</option>
+          <option value="bonferroni">Bonferroni · {show(inference.bonferroni)}</option>
+          <option value="fdr">False Discovery Rate · {show(inference.fdr)}</option>
+          <option value="custom">Custom p-value</option>
+        </select>
+      </label>
+      {kind === 'custom' && <input type="number" aria-label="Custom p-value" min="0" max="0.05"
+        step="any" value={custom} onChange={e => edit(e.target.value)}/>}
+      <p>{inference.tested} tests · α = 0.05 · {valid ? analysis.stats.p.filter(v =>
+        Number.isFinite(v) && v <= cutoff).length + ' significant' : 'Enter a p-value in (0, 0.05]'}</p>
+      {valid && cutoff < 1 / (1 + config.permutations) &&
+        <p>Below permutation resolution. Increase Permutations for finer inference.</p>}
+      <button type="button" id="inference-apply" disabled={!valid}
+        onClick={async () => {
+          fail('');
+          try { await apply({ ...config, alpha: cutoff }); }
+          catch(e) { fail(e.message || String(e)); }
+        }}>Apply to current analysis</button>
+      {error && <p role="alert">{error}</p>}
+    </details>
+  );
+}
+
+function Results({ analysis, selected, onDownload, onViews, onClear, onApply }) {
   const { config, stats, keys, weights } = analysis;
   const clusters = labels(analysis.cluster_legend);
   const preview = selected.length ? selected.slice(0, 50) : keys.slice(0, 50).map((_, i) => i);
@@ -205,6 +241,7 @@ function Results({ analysis, selected, onDownload, onViews, onClear }) {
         {selected.length ? selected.length + ' selected' : keys.length + ' rows'} · First {preview.length}{' '}
         shown
       </p>
+      <SignificanceFilter analysis={analysis} apply={onApply} />
       <div className="sp-preview">
         <table aria-label="Local Moran results">
           <thead>
@@ -425,6 +462,9 @@ function Form({ theme, analysis, onRun, recent, forget }) {
           <label>
             Significance
             <select {...control('alpha')}>
+              {![0.05, 0.01, 0.001].includes(+fields.alpha) && (
+                <option value={fields.alpha}>Custom · {show(+fields.alpha)}</option>
+              )}
               {[0.05, 0.01, 0.001].map((n) => (
                 <option key={n}>{n}</option>
               ))}
@@ -588,6 +628,7 @@ export function Spatial({
             <div inert={!!task}>
               {analysis ? (
                 <Results
+                  onApply={start}
                   analysis={analysis}
                   selected={selected}
                   onDownload={onDownload}

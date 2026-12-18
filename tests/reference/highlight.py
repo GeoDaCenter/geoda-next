@@ -81,6 +81,14 @@ def generate():
                      else [i for i,v in enumerate(c['values']) if v==1])
             # Both origins replace the active set. The third action is a common row probe.
             events.extend([group,[0],[2]])
+    files, streams = replay([(keys,events)])
+    seen, = streams
+    return dict(revision=REV,fixture=sha256(fixture).hexdigest(),files=files,
+                menuSHA256=sha256(menu).hexdigest(),menu=commands,observers=3,events=seen)
+
+
+def replay(traces):
+    streams=[]
     files = {}
     with tempfile.TemporaryDirectory() as folder:
         for name in ['HighlightState.cpp','HighlightState.h','HighlightStateObserver.h',
@@ -93,13 +101,14 @@ def generate():
             return shlex.split(subprocess.check_output(['wx-config',*args],text=True))
         subprocess.run(['clang++','-std=c++17',*flags('--cxxflags'),'run.cpp','logger.cpp',
                         'HighlightState.cpp',*flags('--libs','base'),'-o','verify'],cwd=folder,check=True)
-        values = [len(keys)] + [i for row in events for i in [len(row),*row]]
-        result = subprocess.check_output(['./verify'],cwd=folder,input=' '.join(map(str,values)),text=True)
-        seen = [[keys[int(v)] for v in line.split()] for line in result.splitlines()]
-        if seen != [[keys[i] for i in event] for event in events]:
-            raise ValueError('GeoDa highlight observer mismatch')
-    return dict(revision=REV,fixture=sha256(fixture).hexdigest(),files=files,
-                menuSHA256=sha256(menu).hexdigest(),menu=commands,observers=3,events=seen)
+        for keys,events in traces:
+            values = [len(keys)] + [i for row in events for i in [len(row),*row]]
+            result = subprocess.check_output(['./verify'],cwd=folder,input=' '.join(map(str,values)),text=True)
+            seen = [[keys[int(v)] for v in line.split()] for line in result.splitlines()]
+            if seen != [[keys[i] for i in event] for event in events]:
+                raise ValueError('GeoDa highlight observer mismatch')
+            streams.append(seen)
+    return files,streams
 
 
 if __name__ == '__main__':

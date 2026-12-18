@@ -8,6 +8,7 @@ use crate::{
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
+use std::collections::BTreeSet;
 
 type Graph = [Vec<usize>];
 type Rows = [Vec<f64>];
@@ -32,6 +33,7 @@ struct Options {
     min_size: usize,
     bound: f64,
     bound_field: String,
+    initial_field: String,
     tabu: usize,
     cooling: f64,
     iterations: usize,
@@ -49,6 +51,7 @@ impl Default for Options {
             min_size: 1,
             bound: 0.0,
             bound_field: String::new(),
+            initial_field: String::new(),
             tabu: 10,
             cooling: 0.85,
             iterations: 50,
@@ -123,24 +126,54 @@ fn components(graph: &Graph) -> (Vec<usize>, usize) {
 
 #[derive(Clone)]
 struct Region {
-    members: Vec<usize>,
-    buckets: usize,
+    // Keep Boost's bucket order without moving a region-sized sorted array
+    // every time an observation is inserted or removed.
+    buckets: Vec<Vec<usize>>,
+    groups: Vec<usize>,
+    counts: Vec<usize>,
+    len: usize,
     sums: Vec<f64>,
+    bound_sum: f64,
+    boundary: BTreeSet<usize>,
 }
 impl Region {
     fn new(m: usize) -> Self {
         Self {
-            members: Vec::new(),
-            buckets: 13,
+            buckets: vec![vec![]; 13],
+            groups: vec![0],
+            counts: vec![1],
+            len: 0,
             sums: vec![0.0; m],
+            bound_sum: 0.0,
+            boundary: BTreeSet::new(),
         }
     }
-    fn add(&mut self, i: usize, data: &Rows, copied: bool) {
+    fn members(&self) -> impl Iterator<Item = usize> + '_ {
+        self.buckets.iter().flatten().copied()
+    }
+    fn candidates(&self) -> impl Iterator<Item = usize> + '_ {
+        self.groups
+            .iter()
+            .flat_map(|&g| self.boundary.range(g * 64..g * 64 + 64))
+            .flat_map(|&b| self.buckets[b].iter().copied())
+    }
+    // Boost 1.90 on the reference system visits nonempty 64-bucket
+    // groups in reverse activation order. The group containing the
+    // end sentinel is always last. Keep this order even on wasm32.
+    fn activate(&mut self, key: usize, copied: bool) {
+        let g = key / 64;
+        if self.counts[g] == 0 {
+            let idx = if copied { self.groups.len() - 1 } else { 0 };
+            self.groups.insert(idx, g);
+        }
+        self.counts[g] += 1;
+    }
+    fn add(&mut self, i: usize, data: &Rows, copied: bool, work: &SearchState) {
         // AZP takes the first improving area in Boost 1.90 bucket order.
         // Within a bucket insertion prepends. A successful TrySwapSA copies
         // the map twice, placing the newly arrived area at its bucket's end.
-        if self.members.len() == self.buckets {
-            self.buckets = match self.buckets {
+        if self.len == self.buckets.len() {
+            let n = match self.len {
                 13 => 29,
                 29 => 53,
                 53 => 97,
@@ -148,31 +181,66 @@ impl Region {
                 193 => 389,
                 389 => 769,
                 769 => 1543,
-                _ => 3079,
+                1543 => 3079,
+                3079 => 6151,
+                6151 => 12289,
+                12289 => 24593,
+                24593 => 49157,
+                49157 => 98317,
+                _ => 196613,
             };
-            if !copied {
-                self.members.reverse();
+            let mut old = std::mem::replace(&mut self.buckets, vec![vec![]; n]);
+            self.groups = vec![n / 64];
+            self.counts = vec![0; n / 64 + 1];
+            self.counts[n / 64] = 1;
+            for bucket in &mut old {
+                if copied {
+                    bucket.reverse();
+                }
+                for &j in bucket.iter() {
+                    self.activate(j % n, copied);
+                    self.buckets[j % n].push(j);
+                }
             }
-            self.members.sort_by_key(|i| i % self.buckets);
+            if !copied {
+                for bucket in &mut self.buckets {
+                    bucket.reverse();
+                }
+            }
         }
-        let key = i % self.buckets;
-        let pos = self.members.partition_point(|j| {
-            let other = j % self.buckets;
-            other < key || (copied && other == key)
-        });
-        self.members.insert(pos, i);
+        let key = i % self.buckets.len();
+        self.activate(key, copied);
+        if copied {
+            self.buckets[key].push(i);
+        } else {
+            self.buckets[key].insert(0, i);
+        }
+        self.len += 1;
+        if work.floor > 0.0 {
+            self.bound_sum += work.values[i];
+        }
         for (v, x) in self.sums.iter_mut().zip(&data[i]) {
             *v += x;
         }
     }
-    fn remove(&mut self, i: usize, data: &Rows) {
-        self.members.retain(|&j| i != j);
+    fn remove(&mut self, i: usize, data: &Rows, work: &SearchState) {
+        let key = i % self.buckets.len();
+        self.buckets[key].retain(|&j| i != j);
+        let g = key / 64;
+        self.counts[g] -= 1;
+        if self.counts[g] == 0 {
+            self.groups.retain(|&v| v != g);
+        }
+        self.len -= 1;
+        if work.floor > 0.0 {
+            self.bound_sum -= work.values[i];
+        }
         for (v, x) in self.sums.iter_mut().zip(&data[i]) {
             *v -= x;
         }
     }
     fn dist(&self, x: &[f64]) -> f64 {
-        let n = self.members.len() as f64;
+        let n = self.len as f64;
         self.sums
             .iter()
             .zip(x)
@@ -199,15 +267,93 @@ impl Solution {
             .map(|(x, &r)| self.regions[r].dist(x))
             .sum();
     }
-    fn assign(&mut self, i: usize, r: usize, data: &Rows, copied: bool) {
+    fn assign(&mut self, i: usize, r: usize, data: &Rows, copied: bool, work: &SearchState) {
         self.labels[i] = r;
-        self.regions[r].add(i, data, copied);
+        self.regions[r].add(i, data, copied, work);
     }
-    fn relocate(&mut self, i: usize, r: usize, data: &Rows, copied: bool) {
-        self.regions[self.labels[i]].remove(i, data);
-        self.assign(i, r, data, copied);
+    fn refresh_boundary(&mut self, r: usize, i: usize, graph: &Graph) {
+        let region = &mut self.regions[r];
+        let b = i % region.buckets.len();
+        if region.buckets[b]
+            .iter()
+            .any(|&j| graph[j].iter().any(|&v| self.labels[v] != r))
+        {
+            region.boundary.insert(b);
+        } else {
+            region.boundary.remove(&b);
+        }
+    }
+    fn index_boundary(&mut self, r: usize, graph: &Graph) {
+        let region = &mut self.regions[r];
+        region.boundary.clear();
+        for (b, bucket) in region.buckets.iter().enumerate() {
+            if bucket
+                .iter()
+                .any(|&i| graph[i].iter().any(|&v| self.labels[v] != r))
+            {
+                region.boundary.insert(b);
+            }
+        }
+    }
+    fn relocate(
+        &mut self,
+        i: usize,
+        r: usize,
+        data: &Rows,
+        graph: &Graph,
+        copied: bool,
+        work: &mut SearchState,
+    ) -> Result<(), String> {
+        let old = self.labels[i];
+        let resize = self.regions[r].len == self.regions[r].buckets.len();
+        let delta = self.delta(i, r, data);
+        self.regions[old].remove(i, data, work);
+        self.assign(i, r, data, copied, work);
         self.moves += 1;
-        self.refresh(data);
+        self.refresh_boundary(old, i, graph);
+        if resize {
+            work.spend(self.regions[r].len)?;
+            self.index_boundary(r, graph);
+        } else {
+            self.refresh_boundary(r, i, graph);
+        }
+        for &j in &graph[i] {
+            self.refresh_boundary(self.labels[j], j, graph);
+        }
+        // Periodically reset accumulated SSE roundoff. Always refresh the
+        // final output. Retain the legacy exact path on ordinary samples.
+        if data.len() <= 4096 || self.moves.is_multiple_of(256) {
+            work.spend(data.len())?;
+            self.refresh(data);
+        } else {
+            self.ss += delta;
+        }
+        Ok(())
+    }
+    fn check_connectivity(&self, graph: &Graph) -> Result<(), String> {
+        let mut seen = vec![false; graph.len()];
+        for (r, region) in self.regions.iter().enumerate() {
+            let first = region.members().next().ok_or("Empty AZP region")?;
+            let mut stack = vec![first];
+            seen[first] = true;
+            let mut reached = 0;
+            while let Some(i) = stack.pop() {
+                reached += 1;
+                for &j in &graph[i] {
+                    if self.labels[j] == r && !seen[j] {
+                        stack.push(j);
+                        seen[j] = true;
+                    }
+                }
+            }
+            if reached != region.len {
+                return Err(format!(
+                    "Region {} is disconnected. Check Initial Regions and weights.",
+                    r + 1
+                ));
+            }
+        }
+        Ok(())
     }
     fn destinations(&self, i: usize, graph: &Graph) -> Vec<usize> {
         let mut candidates: Vec<_> = graph[i]
@@ -223,42 +369,60 @@ impl Solution {
         // Exact change in within-region SSE using pre-move centroid distances.
         let a = &self.regions[self.labels[i]];
         let b = &self.regions[r];
-        let na = a.members.len() as f64;
-        let nb = b.members.len() as f64;
+        let na = a.len as f64;
+        let nb = b.len as f64;
         b.dist(&data[i]) * nb / (nb + 1.0) - a.dist(&data[i]) * na / (na - 1.0)
     }
-    fn removable(&self, i: usize, graph: &Graph, work: &SearchState) -> bool {
+    // Removing a vertex from a connected region is safe iff its remaining
+    // neighbors can all reach each other inside the donor. Stop as soon as
+    // they are found. Generation tags avoid clearing n bits for each test.
+    fn removable(&self, i: usize, graph: &Graph, work: &mut SearchState) -> Result<bool, String> {
         let r = self.labels[i];
-        let members = &self.regions[r].members;
-        if !work.valid(members, Some(i)) {
-            return false;
+        if !work.valid(&self.regions[r], Some(i)) {
+            return Ok(false);
         }
-        let first = if members[0] == i {
-            members[1]
-        } else {
-            members[0]
+        let mut neighbors = graph[i].iter().copied().filter(|&j| self.labels[j] == r);
+        let Some(first) = neighbors.next() else {
+            return Ok(false);
         };
-        let mut seen = vec![false; graph.len()];
-        seen[i] = true;
-        seen[first] = true;
-        let mut count = 1;
-        let mut stack = vec![first];
-        while let Some(v) = stack.pop() {
+        let mut need = neighbors.count();
+        if need == 0 {
+            return Ok(true);
+        }
+        work.epoch += 1;
+        work.seen[i] = work.epoch;
+        work.seen[first] = work.epoch;
+        work.queue.clear();
+        work.queue.push(first);
+        let mut head = 0;
+        while head < work.queue.len() {
+            let v = work.queue[head];
+            head += 1;
+            work.spend(graph[v].len() + 1)?;
             for &w in &graph[v] {
-                if self.labels[w] == r && !seen[w] {
-                    count += 1;
-                    stack.push(w);
-                    seen[w] = true;
+                if self.labels[w] == r && work.seen[w] != work.epoch {
+                    if graph[i].binary_search(&w).is_ok() {
+                        need -= 1;
+                        if need == 0 {
+                            return Ok(true);
+                        }
+                    }
+                    work.queue.push(w);
+                    work.seen[w] = work.epoch;
                 }
             }
         }
-        count + 1 == members.len()
+        Ok(false)
     }
 }
 
 // Bound candidate scans and relocations even for pathological inputs.
 struct SearchState {
     budget: u64,
+    seeds: Vec<(usize, usize)>,
+    seen: Vec<u64>,
+    epoch: u64,
+    queue: Vec<usize>,
     min_size: usize,
     floor: f64,
     values: Vec<f64>,
@@ -284,30 +448,67 @@ impl SearchState {
                 );
             }
         }
+        let mut seeds = Vec::new();
+        if !o.initial_field.is_empty() {
+            let mut present = vec![false; o.k];
+            for (i, value) in ds.numeric(&o.initial_field).into_iter().enumerate() {
+                if !value.is_finite() || value.fract() != 0.0 || value.abs() > 9007199254740991.0 {
+                    return Err("Initial Regions requires a complete integer field".into());
+                }
+                // Same semantics as RegionMaker::InitFromRegion. Unassigned
+                // areas are free to join a neighboring region during growth.
+                if value >= 1.0 && value <= o.k as f64 {
+                    let r = value as usize - 1;
+                    present[r] = true;
+                    seeds.push((i, r));
+                }
+            }
+            if !present.iter().all(|&v| v) {
+                return Err(format!(
+                    "Initial Regions must include labels 1 through {}",
+                    o.k
+                ));
+            }
+        }
         Ok(Self {
-            budget: 100_000_000,
+            // Count vertex/edge visits, cost evaluations and snapshot
+            // sizes. Weighted search effort still limits expensive settings.
+            budget: 600_000_000,
+            seeds,
+            epoch: 0,
+            seen: vec![0; ds.keys.len()],
+            queue: Vec::new(),
             min_size: o.min_size,
             floor: o.bound,
             values,
             epsilon: 1e-12,
         })
     }
-    fn valid(&self, members: &[usize], remove: Option<usize>) -> bool {
-        if members.len() < self.min_size + usize::from(remove.is_some()) {
+    fn valid(&self, region: &Region, remove: Option<usize>) -> bool {
+        if region.len < self.min_size + usize::from(remove.is_some()) {
             return false;
         }
-        self.floor == 0.0
-            || members
-                .iter()
-                .filter(|&&i| Some(i) != remove)
-                .map(|&i| self.values[i])
-                .sum::<f64>()
-                >= self.floor
+        if self.floor == 0.0 {
+            return true;
+        }
+        let sum = region.bound_sum - remove.map_or(0.0, |i| self.values[i]);
+        if (sum - self.floor).abs() > region.bound_sum.abs() * 1e-9 {
+            return sum >= self.floor;
+        }
+        // Near a threshold use actual member values, not an incremental sum.
+        region
+            .members()
+            .filter(|&i| Some(i) != remove)
+            .map(|i| self.values[i])
+            .sum::<f64>()
+            >= self.floor
     }
     fn feasible(&self, s: &Solution) -> bool {
-        s.regions
-            .iter()
-            .all(|region| self.valid(&region.members, None))
+        s.regions.iter().all(|region| {
+            region.len >= self.min_size
+                && (self.floor == 0.0
+                    || region.members().map(|i| self.values[i]).sum::<f64>() >= self.floor)
+        })
     }
 
     fn spend(&mut self, amount: usize) -> Result<(), String> {
@@ -317,6 +518,57 @@ impl SearchState {
             .ok_or("AZP search budget exceeded. Reduce rows, starts or iterations.")?;
         Ok(())
     }
+}
+
+// A region's nearest candidates remain valid until its centroid
+// changes or a different region takes one of those exact candidates.
+// Memory is bounded by the number of border edges, not n times k.
+#[derive(Clone, Default)]
+struct Front {
+    slots: BTreeSet<usize>,
+    nearest: Vec<usize>,
+    cost: f64,
+}
+impl Front {
+    fn extend(&mut self, i: usize, graph: &Graph, labels: &[usize]) {
+        self.nearest.clear();
+        self.slots
+            .extend(graph[i].iter().copied().filter(|&j| labels[j] == EMPTY));
+    }
+    fn update(&mut self, region: &Region, data: &Rows) {
+        self.cost = f64::INFINITY;
+        for &i in &self.slots {
+            let d = region.dist(&data[i]);
+            if d < self.cost {
+                self.cost = d;
+                self.nearest.clear();
+            }
+            if d == self.cost {
+                self.nearest.push(i);
+            }
+        }
+    }
+}
+fn add_border(
+    s: &mut Solution,
+    fronts: &mut [Front],
+    graph: &Graph,
+    data: &Rows,
+    i: usize,
+    r: usize,
+    work: &SearchState,
+) {
+    for &j in &graph[i] {
+        let other = s.labels[j];
+        if other != EMPTY {
+            let f = &mut fronts[other];
+            if f.slots.remove(&i) && f.nearest.binary_search(&i).is_ok() {
+                f.nearest.clear();
+            }
+        }
+    }
+    s.assign(i, r, data, false, work);
+    fronts[r].extend(i, graph, &s.labels);
 }
 
 fn construct(
@@ -335,63 +587,73 @@ fn construct(
         ss: 0.0,
         moves: 0,
     };
-    let mut min_dist = vec![1.0; n];
-    let mut unseeded = vec![true; count];
-    let mut remaining = count;
-    for r in 0..k {
-        work.spend(n)?;
-        let eligible =
-            |i: usize| s.labels[i] == EMPTY && (k - r > remaining || unseeded[components[i]]);
-        let candidates: Vec<_> = (0..n).filter(|&i| eligible(i)).collect();
-        let total: f64 = candidates.iter().map(|&i| min_dist[i]).sum();
-        let mut seed = *candidates.last().ok_or("No feasible seed")?;
-        if total == 0.0 {
-            seed = candidates[rng.index(candidates.len())];
-        } else {
-            let draw = rng.unit();
-            let mut cumulative = 0.0;
-            for &i in &candidates {
-                cumulative += min_dist[i] / total;
-                if min_dist[i] > 0.0 && cumulative >= draw {
-                    seed = i;
-                    break;
-                }
-            }
+    work.spend(n)?;
+    let mut assigned = work.seeds.len();
+    if assigned > 0 {
+        let mut covered = vec![false; count];
+        for &(i, r) in &work.seeds {
+            covered[components[i]] = true;
+            s.assign(i, r, data, false, work);
         }
-        if unseeded[components[seed]] {
-            remaining -= 1;
-            unseeded[components[seed]] = false;
+        if !covered.iter().all(|&v| v) {
+            return Err("Initial Regions needs a seed in every connected component".into());
         }
-        s.assign(seed, r, data, false);
-        for (i, x) in data.iter().enumerate() {
-            let d = d2(x, &data[seed]);
-            if r == 0 || d < min_dist[i] {
-                min_dist[i] = d;
-            }
-        }
-    }
-    // Grow undersized regions in round-robin order before the greedy
-    // distance phase. If one gets blocked, retain it as a failed candidate
-    // so that subsequent construction re-runs still get a chance.
-    let mut assigned = k;
-    while !work.feasible(&s) {
-        let previous = assigned;
+        s.check_connectivity(graph)?;
+    } else {
+        assigned = k;
+        let mut min_dist = vec![1.0; n];
+        let mut unseeded = vec![true; count];
+        let mut remaining = count;
         for r in 0..k {
-            let zone = &s.regions[r];
-            if work.valid(&zone.members, None) {
-                continue;
-            }
-            let mut next = None;
-            for &i in &zone.members {
-                work.spend(graph[i].len() + 1)?;
-                for &j in &graph[i] {
-                    if s.labels[j] == EMPTY && next.is_none_or(|a| j < a) {
-                        next = Some(j);
+            work.spend(n)?;
+            let eligible =
+                |i: usize| s.labels[i] == EMPTY && (k - r > remaining || unseeded[components[i]]);
+            let candidates: Vec<_> = (0..n).filter(|&i| eligible(i)).collect();
+            let total: f64 = candidates.iter().map(|&i| min_dist[i]).sum();
+            let mut seed = *candidates.last().ok_or("No feasible seed")?;
+            if total == 0.0 {
+                seed = candidates[rng.index(candidates.len())];
+            } else {
+                let draw = rng.unit();
+                let mut cumulative = 0.0;
+                for &i in &candidates {
+                    cumulative += min_dist[i] / total;
+                    if min_dist[i] > 0.0 && cumulative >= draw {
+                        seed = i;
+                        break;
                     }
                 }
             }
-            if let Some(i) = next {
-                s.assign(i, r, data, false);
+            if unseeded[components[seed]] {
+                remaining -= 1;
+                unseeded[components[seed]] = false;
+            }
+            s.assign(seed, r, data, false, work);
+            for (i, x) in data.iter().enumerate() {
+                let d = d2(x, &data[seed]);
+                if r == 0 || d < min_dist[i] {
+                    min_dist[i] = d;
+                }
+            }
+        }
+    }
+    let mut fronts = vec![Front::default(); k];
+    for (i, &r) in s.labels.iter().enumerate() {
+        if r != EMPTY {
+            fronts[r].extend(i, graph, &s.labels);
+        }
+    }
+    // Grow undersized regions round-robin, using the smallest bordering
+    // unassigned source index, then switch to the nearest-centroid phase.
+    loop {
+        let previous = assigned;
+        for r in 0..k {
+            if work.valid(&s.regions[r], None) {
+                continue;
+            }
+            if let Some(&i) = fronts[r].slots.first() {
+                work.spend(graph[i].len() + 1)?;
+                add_border(&mut s, &mut fronts, graph, data, i, r, work);
                 assigned += 1;
             }
         }
@@ -399,30 +661,38 @@ fn construct(
             break;
         }
     }
+    let mut ties = Vec::new();
     for _ in assigned..n {
         let mut best = f64::INFINITY;
-        let mut ties = Vec::new();
-        work.spend(n)?;
-        for i in 0..n {
-            if s.labels[i] != EMPTY {
+        ties.clear();
+        work.spend(k)?;
+        for (r, f) in fronts.iter_mut().enumerate() {
+            if f.slots.is_empty() {
                 continue;
             }
-            work.spend(graph[i].len())?;
-            for r in s.destinations(i, graph) {
-                let cost = s.regions[r].dist(&data[i]);
-                if cost < best {
-                    best = cost;
-                    ties.clear();
-                }
-                if cost == best {
-                    ties.push((i, r));
-                }
+            if f.nearest.is_empty() {
+                work.spend(f.slots.len())?;
+                f.update(&s.regions[r], data);
+            }
+            if f.cost < best {
+                best = f.cost;
+                ties.clear();
+            }
+            if f.cost == best {
+                work.spend(f.nearest.len())?;
+                ties.extend(f.nearest.iter().map(|&i| (i, r)));
             }
         }
+        // Preserve GeoDa's map<pair<area,region>, double> tie order.
+        ties.sort_unstable();
         let &(i, r) = ties
             .get(rng.index(ties.len()))
             .ok_or("No connected growth frontier")?;
-        s.assign(i, r, data, false);
+        work.spend(graph[i].len())?;
+        add_border(&mut s, &mut fronts, graph, data, i, r, work);
+    }
+    for r in 0..k {
+        s.index_boundary(r, graph);
     }
     s.refresh(data);
     Ok(s)
@@ -447,10 +717,10 @@ fn tabu(
             if candidates.is_empty() {
                 continue;
             }
-            work.spend(data.len())?;
-            if !s.removable(i, graph, work) {
+            if s.regions[s.labels[i]].len <= work.min_size {
                 continue;
             }
+            let mut valid = false;
             for r in candidates {
                 let change = s.delta(i, r, data);
                 let slot = if forbid.contains(&(i, r)) {
@@ -459,6 +729,14 @@ fn tabu(
                     &mut allowed
                 };
                 if slot.is_none_or(|(v, _, _)| change < v) {
+                    // Only a better move needs the connectivity search.
+                    // All destinations of this area share the same donor.
+                    if !valid {
+                        if !s.removable(i, graph, work)? {
+                            break;
+                        }
+                        valid = true;
+                    }
                     *slot = Some((change, i, r));
                 }
             }
@@ -476,10 +754,11 @@ fn tabu(
         forbid.retain(|pair| *pair != inverse);
         forbid.insert(0, inverse);
         forbid.truncate(o.tabu);
-        s.relocate(i, r, data, false);
+        s.relocate(i, r, data, graph, false, work)?;
         stale += 1;
         if s.ss < best.ss - 100.0 * work.epsilon {
             stale = 1;
+            work.spend(data.len())?;
             best = s.clone();
         }
     }
@@ -496,26 +775,31 @@ fn local(
     temp: f64,
     work: &mut SearchState,
 ) -> Result<Solution, String> {
-    let mut best = s.clone();
+    // Ordinary AZP never accepts a worsening move. Only SA needs
+    // a separate snapshot for rollback.
+    if temp > 0.0 {
+        work.spend(data.len())?;
+    }
+    let mut best = (temp > 0.0).then(|| s.clone());
+    let mut best_ss = s.ss;
     loop {
-        let before = best.ss;
+        let before = best_ss;
         let mut order: Vec<_> = (0..s.regions.len()).collect();
         let mut improved = false;
         while !order.is_empty() {
             let r = order.remove(rng.index(order.len()));
             improved = false;
-            'moves: while s.regions[r].members.len() > 1 {
-                work.spend(data.len())?;
-                for &i in &s.regions[r].members {
+            'moves: while s.regions[r].len > 1 {
+                let mut selected = None;
+                'slots: for i in s.regions[r].candidates() {
                     work.spend(graph[i].len() + 1)?;
                     for dest in s.destinations(i, graph) {
                         let delta = s.delta(i, dest, data);
-                        let gain = s.ss + delta < best.ss - work.epsilon;
+                        let gain = s.ss + delta < best_ss - work.epsilon;
                         if !gain && temp == 0.0 {
                             continue;
                         }
-                        work.spend(data.len())?;
-                        if !s.removable(i, graph, work) {
+                        if !s.removable(i, graph, work)? {
                             continue;
                         }
                         if !gain {
@@ -524,19 +808,27 @@ fn local(
                                 continue;
                             }
                         }
-                        s.relocate(i, dest, data, gain);
-                        if gain {
-                            best = s.clone();
-                            improved = true;
-                        }
-                        continue 'moves;
+                        selected = Some((i, dest, gain));
+                        break 'slots;
                     }
+                }
+                if let Some((i, dest, gain)) = selected {
+                    s.relocate(i, dest, data, graph, gain, work)?;
+                    if gain {
+                        best_ss = s.ss;
+                        if let Some(saved) = best.as_mut() {
+                            work.spend(data.len())?;
+                            saved.clone_from(&s);
+                        }
+                        improved = true;
+                    }
+                    continue 'moves;
                 }
                 break;
             }
         }
-        if (temp > 0.0 && !improved) || best.ss >= before - work.epsilon {
-            return Ok(best);
+        if (temp > 0.0 && !improved) || best_ss >= before - work.epsilon {
+            return Ok(best.unwrap_or(s));
         }
     }
 }
@@ -545,14 +837,14 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
     let o: Options = serde_json::from_value(options.clone())
         .map_err(|e| format!("Invalid AZP parameters: {e}"))?;
     let n = ds.keys.len();
-    if !(3..=2000).contains(&n)
+    if !(3..=100_000).contains(&n)
         || !(2..n).contains(&o.k)
         || o.k > 128
         || x.is_empty()
         || x.len() > 32
     {
         return Err(
-            "AZP needs 3–2000 rows, 1–32 variables and 2–128 regions, fewer than rows".into(),
+            "AZP needs 3–100,000 rows, 1–32 variables and 2–128 regions, fewer than rows".into(),
         );
     }
     if o.seed > 9007199254740991
@@ -627,6 +919,8 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
             }
         }
     }
+    s.refresh(&data);
+    s.check_connectivity(&graph)?;
     let mut ordered: Vec<_> = (0..o.k).map(|_| vec![]).collect();
     for (i, &r) in s.labels.iter().enumerate() {
         ordered[r].push(i);
@@ -751,9 +1045,9 @@ mod tests {
             &mut work,
         )
         .unwrap();
-        assert!(s.removable(0, &graph, &work));
-        assert!(!s.removable(1, &graph, &work));
-        assert!(!s.removable(3, &graph, &work));
+        assert!(s.removable(0, &graph, &mut work).unwrap());
+        assert!(!s.removable(1, &graph, &mut work).unwrap());
+        assert!(!s.removable(3, &graph, &mut work).unwrap());
         assert_ne!(s.labels[0], s.labels[3]);
         work.budget = 0;
         assert!(construct(
@@ -766,5 +1060,172 @@ mod tests {
             &mut work
         )
         .is_err());
+    }
+
+    #[test]
+    fn matches_original_counties_and_chicago_initial_regions() {
+        let reference: Value =
+            serde_json::from_str(include_str!("../../../tests/reference/azp11-legacy.json"))
+                .unwrap();
+        let cases = reference["cases"].as_array().unwrap();
+        assert_eq!(cases.len(), 2);
+        for case in cases {
+            let ds = match case["sample"].as_str().unwrap() {
+                "Chicago" => chicago(),
+                "Counties" => {
+                    Dataset::from_geojson(include_bytes!("../../../assets/demo/Counties.geojson"))
+                        .unwrap()
+                }
+                _ => panic!("Unexpected AZP fixture"),
+            };
+            let x: Vec<String> = serde_json::from_value(case["x"].clone()).unwrap();
+            let now = std::time::Instant::now();
+            let result = run(&ds, &x, &case["options"]).unwrap();
+            let metrics = &result["metrics"];
+            eprintln!("AZP {} {:?} {}", case["sample"], now.elapsed(), metrics);
+            for m in ["initialSS", "withinSS"] {
+                assert!((metrics[m].as_f64().unwrap() - case[m].as_f64().unwrap()).abs() < 1e-8);
+            }
+            assert_eq!(result["values"], case["values"]);
+        }
+    }
+
+    fn grid(nx: usize, ny: usize) -> Dataset {
+        use crate::dataset::Geometry;
+        Dataset::from_rows(
+            4326,
+            vec!["x".into(), "y".into(), "start".into(), "broken".into()],
+            (0..nx * ny).map(|i| {
+                let (u, v) = (i % nx, i / nx);
+                let (x, y) = (u as f64 / 16.0, v as f64 / 16.0);
+                let side = 1.0 / 16.0;
+                Ok((
+                    i.to_string(),
+                    Geometry::Polygons(vec![vec![vec![
+                        [x, y],
+                        [x + side, y],
+                        [x + side, y + side],
+                        [x, y + side],
+                        [x, y],
+                    ]]]),
+                    vec![json!(x), json!(y), json!(1 + 2 * u / nx), json!(1 + u % 2)],
+                ))
+            }),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn validates_initial_groups() {
+        let ds = grid(10, 10);
+        let x = ["x".into(), "y".into()];
+        let valid = run(&ds, &x, &json!({"initialField":"start","k":2})).unwrap();
+        assert_eq!(valid["metrics"]["sizes"], json!([50, 50]));
+        for field in ["broken", "x", "unknown"] {
+            let err = run(&ds, &x, &json!({"initialField":field,"k":2})).unwrap_err();
+            assert!(err.contains("Initial Regions"), "{err}");
+        }
+        assert!(run(&ds, &x, &json!({"initialField":"start","k":3})).is_err());
+    }
+
+    #[test]
+    fn neighbor_shortcut_matches_full_connectivity() {
+        // Every connected undirected five-vertex graph, every vertex.
+        let rows = vec![vec![0.]; 5];
+        let mut work = SearchState::new(&grid(5, 1), &Options::default()).unwrap();
+        let mut s = Solution {
+            labels: vec![EMPTY; 5],
+            regions: vec![Region::new(1)],
+            ss: 0.,
+            moves: 0,
+        };
+        for i in 0..5 {
+            s.assign(i, 0, &rows, false, &work);
+        }
+        let mut checked = 0;
+        for mask in 0..1024 {
+            let mut graph = vec![vec![]; 5];
+            let mut bit = 1;
+            for i in 0..5 {
+                for j in i + 1..5 {
+                    if mask & bit != 0 {
+                        graph[i].push(j);
+                        graph[j].push(i);
+                    }
+                    bit <<= 1;
+                }
+            }
+            if components(&graph).1 != 1 {
+                continue;
+            }
+            for i in 0..5 {
+                let mut isolated = graph.clone();
+                for adj in &mut isolated {
+                    adj.retain(|&v| v != i);
+                }
+                isolated[i].clear();
+                assert_eq!(
+                    s.removable(i, &graph, &mut work).unwrap(),
+                    components(&isolated).1 == 2
+                );
+                checked += 1;
+            }
+        }
+        assert_eq!(checked, 728 * 5);
+    }
+
+    fn check_grid(ds: &Dataset, result: &Value, k: usize) {
+        // Independently reconstruct means and objective from final labels.
+        let labels: Vec<usize> = serde_json::from_value(result["values"].clone()).unwrap();
+        let sizes: Vec<usize> = serde_json::from_value(result["metrics"]["sizes"].clone()).unwrap();
+        assert_eq!(labels.len(), ds.keys.len());
+        assert_eq!(sizes.len(), k);
+        let mut counts = vec![0usize; k];
+        for &r in &labels {
+            counts[r - 1] += 1;
+        }
+        assert_eq!(sizes, counts);
+        let mut ss = 0.;
+        for field in ["x", "y"] {
+            let v = ds.numeric(field);
+            let mean = v.iter().sum::<f64>() / v.len() as f64;
+            let variance =
+                v.iter().map(|&x| (x - mean).powi(2)).sum::<f64>() / (v.len() - 1) as f64;
+            let mut sums = vec![0.; k];
+            for (&r, &x) in labels.iter().zip(&v) {
+                sums[r - 1] += x;
+            }
+            for (&r, &x) in labels.iter().zip(&v) {
+                ss += (x - sums[r - 1] / sizes[r - 1] as f64).powi(2) / variance;
+            }
+        }
+        assert!((ss - result["metrics"]["withinSS"].as_f64().unwrap()).abs() < 1e-7);
+        assert!(ss < result["metrics"]["initialSS"].as_f64().unwrap());
+    }
+
+    #[test]
+    fn growth_and_moves_above_legacy_limit() {
+        let ds = grid(100, 100);
+        let x = ["x".into(), "y".into()];
+        let result = run(&ds, &x, &json!({"k":10,"minSize":50})).unwrap();
+        let m = &result["metrics"];
+        eprintln!("AZP grid {}", m);
+        check_grid(&ds, &result, 10);
+        assert!(m["sizes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|size| size.as_u64().unwrap() >= 50));
+    }
+
+    #[test]
+    #[ignore = "Extended synthetic scale check"]
+    fn hundred_thousand_polygons() {
+        let ds = grid(400, 250);
+        let x = ["x".into(), "y".into()];
+        let now = std::time::Instant::now();
+        let result = run(&ds, &x, &json!({"k":64})).unwrap();
+        eprintln!("AZP grid 100k {:?} {}", now.elapsed(), result["metrics"]);
+        check_grid(&ds, &result, 64);
     }
 }

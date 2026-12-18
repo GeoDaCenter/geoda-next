@@ -6,7 +6,10 @@ use serde_json::{json, Value};
 
 type Rows = Vec<Vec<f64>>;
 mod eigen;
+mod knn;
 mod partition;
+mod projection;
+use projection::Graph;
 
 #[derive(Deserialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
@@ -180,8 +183,14 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
     let o: Options =
         serde_json::from_value(options.clone()).map_err(|e| format!("Spectral settings: {e}"))?;
     let n = ds.keys.len();
-    if !(2..=1024).contains(&n) {
-        return Err("Dense spectral clustering requires 2–1,024 rows".into());
+    if !(2..=100_000).contains(&n) {
+        return Err("Spectral clustering requires 2–100,000 rows".into());
+    }
+    if o.affinity == Affinity::Gaussian && n > 3072 {
+        return Err(
+            "The full Gaussian graph supports up to 3,072 rows. Use K-NN for larger datasets."
+                .into(),
+        );
     }
     if !(2..=20.min(n)).contains(&o.k) {
         return Err("Choose 2–20 clusters, no more than the number of rows".into());
@@ -201,8 +210,18 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
             "Choose 1–1,000 starts, 1–10,000 iterations and a nonnegative safe integer seed".into(),
         );
     }
-    let a = affinity(&transform(ds, x, &o.transform)?, &o)?;
-    let degrees: Vec<f64> = a.iter().map(|r| r.iter().sum()).collect();
+    if o.affinity != Affinity::Gaussian && n > 2_000_000 / o.neighbors {
+        return Err("Reduce neighbors to fit the 2,000,000 directed edge budget".into());
+    }
+    let graph = {
+        let rows = transform(ds, x, &o.transform)?;
+        if n > 1024 && o.affinity != Affinity::Gaussian {
+            Graph::Knn(knn::symmetric(&rows, &o)?)
+        } else {
+            Graph::Full(affinity(&rows, &o)?)
+        }
+    };
+    let degrees = graph.degrees();
     let isolates = degrees.iter().filter(|&&v| v == 0.).count();
     if degrees.iter().any(|&v| v > 0. && v < 1e-200)
         || isolates == n
@@ -214,17 +233,22 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
         .iter()
         .map(|&v| if v > 0. { 1. / v.sqrt() } else { 1. })
         .collect();
-    // Diagonal is 1 even for isolates, matching GeoDa's ARPACK path.
-    let mut laplacian = vec![vec![0.; n]; n];
-    for i in 0..n {
-        laplacian[i][i] = 1.;
-        for j in 0..i {
-            let v = -a[i][j] * inv[i] * inv[j];
-            laplacian[i][j] = v;
-            laplacian[j][i] = v;
+    let (eigenvalues, mut vectors) = match &graph {
+        Graph::Full(a) if n <= 1024 => {
+            // Diagonal is 1 even for isolates, matching GeoDa's ARPACK path.
+            let mut laplacian = vec![vec![0.; n]; n];
+            for i in 0..n {
+                laplacian[i][i] = 1.;
+                for j in 0..i {
+                    let v = -a[i][j] * inv[i] * inv[j];
+                    laplacian[i][j] = v;
+                    laplacian[j][i] = v;
+                }
+            }
+            eigen::smallest(laplacian, o.k)?
         }
-    }
-    let (eigenvalues, mut vectors) = eigen::smallest(laplacian, o.k)?;
+        _ => projection::smallest(&graph, &degrees, &inv, o.k)?,
+    };
     // Include the constant mode, apply D^-1/2, do not unit-normalize rows.
     for (row, scale) in vectors.iter_mut().zip(inv) {
         for v in row {
@@ -261,16 +285,7 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
             if volume == 0. {
                 return 0.;
             }
-            let cut: f64 = group
-                .iter()
-                .map(|&i| {
-                    a[i].iter()
-                        .enumerate()
-                        .filter(|(j, _)| labels[*j] != labels[i])
-                        .map(|(_, w)| w)
-                        .sum::<f64>()
-                })
-                .sum();
+            let cut: f64 = group.iter().map(|&i| graph.cut(i, &labels)).sum();
             cut / volume
         })
         .sum();
@@ -337,6 +352,81 @@ mod tests {
         ] {
             assert!(run(&ds, &fields, &bad).is_err())
         }
+    }
+
+    #[test]
+    fn places_match_original() {
+        let ds =
+            Dataset::from_geojson(include_bytes!("../../../assets/demo/Places.geojson")).unwrap();
+        assert_eq!(ds.keys.len(), 1251);
+        let expected: Value = serde_json::from_str(include_str!(
+            "../../../tests/reference/spectral11-legacy.json"
+        ))
+        .unwrap();
+        let cases = expected["cases"].as_array().unwrap();
+        assert_eq!(cases.len(), 4);
+        for case in cases {
+            let x: Vec<String> = serde_json::from_value(case["x"].clone()).unwrap();
+            let out = run(&ds, &x, &case["options"]).unwrap();
+            let m = &out["metrics"];
+            assert_eq!(out["values"], case["values"], "{}", case["options"]);
+            let within = m["within"].as_f64().unwrap();
+            if case["options"]["affinity"] == "mutual" {
+                let full = case["fullSS"].as_f64().unwrap();
+                assert!((within - full).abs() < 1e-9);
+                if case["options"]["neighbors"] == 32 {
+                    // Three disconnected components; the original iterative
+                    // solver returns two of three zero modes. Its map labels
+                    // are still identical, but its within SS must differ.
+                    let zeros = |v: &Value| {
+                        v.as_array()
+                            .unwrap()
+                            .iter()
+                            .filter(|x| x.as_f64().unwrap().abs() < 1e-12)
+                            .count()
+                    };
+                    assert_eq!(zeros(&case["eigenvalues"]), 3);
+                    assert_eq!(zeros(&case["rayleigh"]), 2);
+                    assert!((within - case["within"].as_f64().unwrap()).abs() > 0.03);
+                } else {
+                    assert!((within - case["within"].as_f64().unwrap()).abs() < 1e-9);
+                }
+            } else {
+                assert!((within - case["within"].as_f64().unwrap()).abs() < 1e-9);
+            }
+            assert_eq!(
+                m["eigenvalues"].as_array().unwrap().len(),
+                case["options"]["k"].as_u64().unwrap() as usize
+            );
+            for (a, b) in m["eigenvalues"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .zip(case["eigenvalues"].as_array().unwrap())
+            {
+                assert!((a.as_f64().unwrap() - b.as_f64().unwrap()).abs() < 1e-9);
+            }
+        }
+    }
+
+    #[test]
+    fn resource_guards_and_disconnected_sparse_graph() {
+        let n = 2048;
+        let mut csv = String::from("x\n");
+        for i in 0..n {
+            csv += &format!("{}\n", i + (i / (n / 2)) * n);
+        }
+        let ds = crate::csv::read(csv.as_bytes(), &Default::default()).unwrap();
+        let x = ["x".into()];
+        let out = run(&ds, &x, &json!({"k":2,"neighbors":4,"starts":2})).unwrap();
+        assert_eq!(out["metrics"]["sizes"], json!([1024, 1024]));
+        assert_eq!(out["metrics"]["ncut"], json!(0.));
+        assert_eq!(out["metrics"]["eigenvalues"], json!([0., 0.]));
+        assert!(run(&ds, &x, &json!({"neighbors":1024}))
+            .unwrap_err()
+            .contains("edge budget"));
+        assert!(run(&ds, &x, &json!({"neighbors":0})).is_err());
+        assert!(run(&ds, &x, &json!({"k":2,"neighbors":1,"affinity":"mutual"})).is_err());
     }
 
     #[test]

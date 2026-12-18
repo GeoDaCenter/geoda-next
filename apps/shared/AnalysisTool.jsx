@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import tools from './analysis-tools.json';
-import advanced from './advanced.json';
+import profiles from './advanced.json';
+import extensions from './extensions.json';
+const advanced = { ...profiles, ...extensions };
 import commands from './commands.json';
 import { Parameters, Playback, Regions, optionsForRun, swatch } from './Advanced.jsx';
 import { exportCSV } from './Models.jsx';
@@ -26,6 +28,12 @@ const settings = {
   permutations: 'Permutations',
 };
 const metrics = {
+  cost: 'Total dissimilarity',
+  swaps: 'Accepted swaps',
+  tests: 'Tests',
+  fdr: 'FDR cutoff',
+  significant: 'FDR significant',
+  bonferroni: 'Bonferroni cutoff',
   kl: 'KL divergence',
   rank: 'Rank correlation',
   overlap: '5-neighbor overlap',
@@ -112,7 +120,7 @@ const style = `
 .atool button:disabled{opacity:.55;cursor:default}.atool form button[type=submit]{background:#007575;color:white;border-color:#006c6c;min-width:84px;margin-right:6px;font-weight:600}
 .atool .astatus,.atool .abar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:0 0 12px}
 .atool .astatus{justify-content:space-between;border-bottom:1px solid #d6e4eb;padding-bottom:10px}
-.atool .asummary{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px;margin:0 0 14px}
+.atool .asummary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));gap:8px;margin:0 0 14px}
 .atool .asummary div{border:1px solid #d4e3ea;border-radius:8px;padding:11px;background:white;overflow-wrap:anywhere}
 .atool dt{font-size:12px;color:#506c81}.atool dd{font-weight:600;font-size:15px;margin:4px 0 0}
 .atool .aplot{background:white;border:1px solid #d4e3ea;border-radius:9px;padding:10px;margin:10px 0}
@@ -163,6 +171,11 @@ function Scatter({ coords, keys, selected, onSelect, axis, categories, onPreview
         ? [i]
         : []
     );
+    if (single && slots.length > 1) {
+      const distance = (i) => Math.hypot(x - positions[i][0], y - positions[i][1]);
+      const nearest = slots.reduce((a, b) => distance(b) < distance(a) ? b : a);
+      slots.splice(0, slots.length, nearest);
+    }
     if (preview) {
       if (!single) onPreview(slots, mode(e));
       return;
@@ -204,7 +217,7 @@ function Scatter({ coords, keys, selected, onSelect, axis, categories, onPreview
           data-coordinate={coords[i].join(',')}
           cx={x}
           cy={y}
-          r={selected.has(i) ? 5 : 3.2}
+          r={selected.has(i) ? 5 : coords.length > 1500 ? 1.15 : 3.2}
           fill={
             selected.has(i)
               ? '#ff6313'
@@ -353,7 +366,7 @@ function RateMap({ data, result, fields, selected, onSelect }) {
 export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClose, onPreview, onCancel }) {
   const smooth = Object.hasOwn(commands.Rates, kind) && kind !== 'rate' && kind !== 'change';
   const extra = Object.hasOwn(advanced, kind);
-  const regions = kind === 'spectral' || kind === 'azp';
+  const regions = ['spectral','azp','pam','inference'].includes(kind);
   const config = extra
       ? advanced[kind]
       : smooth
@@ -444,7 +457,7 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
           {fields.map((field, i) => (
             <label key={i}>
               {extra ? 'Variable ' + (i + 1) : labels[i]}
-              {extra && fields.length > 1 && (
+              {extra && fields.length > (kind === 'tsne' ? 2 : 1) && (
                 <button
                   type="button"
                   data-remove={i}
@@ -476,6 +489,7 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
             <>
               <button
                 type="button"
+                hidden={kind === 'inference'}
                 data-add=""
                 disabled={fields.length >= 32 || !columns.some((c) => !fields.includes(c))}
                 style={{ marginBottom: 14 }}
@@ -554,7 +568,7 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
               onClick={() =>
                 exportCSV(data.keys, {
                   model: kind,
-                  valueName: smooth ? title : undefined,
+                  valueName: smooth || kind === 'inference' ? title : undefined,
                   labels: result.values,
                   points: kind === 'tsne' ? result.points : undefined,
                 })
@@ -585,7 +599,7 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
                     {(Array.isArray(value) ? value : [value]).map((v, i) => (
                       <React.Fragment key={i}>
                         {i ? ', ' : ''}
-                        <span>{fmt(v)}</span>
+                        <span style={{whiteSpace: 'nowrap'}}>{fmt(v)}</span>
                       </React.Fragment>
                     ))}
                   </dd>
@@ -604,11 +618,15 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
                     }
                     onClick={(e) => onSelect(slots, mode(e))}
                   >
-                    {regions && <i className="akey" style={{ '--swatch': swatch(i) }} />}
+                    {regions && (kind === 'pam' ? i < result.metrics.sizes.length : kind !== 'inference' || i < 3) && <i className="akey" style={{ '--swatch': swatch(i) }} />}
                     {label} · {slots.length}
                   </button>
                 ))}
               </div>
+            )}
+            {result.medoids && <p data-medoids="">Medoid keys · {result.medoids.map(i => data.keys[i]).join(' / ')}</p>}
+            {kind === 'inference' && result.metrics.fdr < result.metrics['最小可达 p'] && (
+              <p>The FDR cutoff is below permutation resolution. Increase Permutations to test smaller probabilities.</p>
             )}
             {regions && <Regions {...{ data, selected: active, onSelect, mode, values: result.values }} />}
             {kind === 'tsne' && (
@@ -693,7 +711,7 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
                     <strong>{key}</strong>{' '}
                     {kind === 'tsne'
                       ? result.points[i].map((v) => +v.toPrecision(4)).join(', ')
-                      : result.values && fmt(result.values[i])}
+                      : result.probabilities ? 'p ' + fmt(result.probabilities[i]) : result.values && fmt(result.values[i])}
                   </button>
                 );
               })}

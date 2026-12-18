@@ -32,6 +32,8 @@ const limits = {
 };
 
 const extensions={
+  medoids:['K Medoids','运行 BUILD 与 FastPAM。设 3 组并选择 Euclidean。点击 Medoids 核对代表行，再用 Manhattan、4 组并关闭 Fast Swap。'],
+
   sne:['t-SNE','用默认参数运行，点击 Play 查看迭代过程。将 Perplexity 改为 10、Learning Rate 改为 12、Iteration Switch Momentum 改为 100、Seed 改为 42，重新运行并比较近邻保留率。'],
   ncut:['Spectral','先用 K-NN 和 8 个近邻分成 3 组，再用 Gaussian、Sigma 0.75、Seed 2026 分成 4 组。比较地图和归一化割。'],
   relocate:['AZP','先用 Queen 分为 4 区，再将 Method 改为 AZP-Tabu，设 6 区、Seed 77、Re-runs 4、ConvTabu 25。检查连通性和组内平方和。']
@@ -52,6 +54,10 @@ function classroomSteps(c) {
     '按顺序设置 '+settings+'，点击 Run。',
     ...c.steps,
     '点击结果分组，对照地图与表格，再从表格反向选择一行。',
+    ...(method==='correction'?['在 Space → Inference Settings 选择 Litercy、Queen、Seed 12345 和显著性水平 0.05。比较 999 与 9999 次置换的最小 p 和 FDR cutoff。点击 All unadjusted 和 FDR，核对地图和表格。']:[]),
+    ...(method==='sne'?['打开 Sample Data → US Homicides · 1980 & 1990。以 hr、ue、rd 运行 t-SNE，设 Perplexity 10、Learning Rate 200、500 轮和 Seed 42。框选邻域。一个县的两期记录在地图上重叠，请用表格中的县年键区分。']:[]),
+    ...(method==='relocate'?['在 Chicago 选 Initial Regions 为 ogc_fid，4 个区用 1–4 号行作种子。再打开 US Homicides · Counties，选 hr90、ue90、rd90，设 8 区与 Queen，不指定种子列。']:[]),
+    ...(method==='ncut'?['打开 Natural Earth · Populated Places。用 longitude、latitude，K-NN 设 16，3 组，Re-runs 20。改用 Gaussian、Sigma 0.75，比较空间分区。南极站只在地图显示时截到 Web Mercator 边界。']:[]),
     ...(method==='rate'?['进阶练习　Map → Rates-Calculated Map。使用 sid74 和 bir74，依次试验 Excess Risk、Empirical Bayes、Spatial Rate、Spatial Empirical Bayes。保持 4 类，率的乘数为 1000。再换成 sid79 和 bir79。']:[]),
     ...(extension?['进阶练习　Clusters → '+extension[0]+'。选择 unemprt、lt_high、medinc。'+extension[1], '点击图中的一个地区，再从 Table 选择另一行。用 Save Results CSV 核对行键。']:[])
   ], limit:limits[method]};
@@ -59,7 +65,8 @@ function classroomSteps(c) {
 
 // Keep numeric answers out of the study UI and its driver. Only the workbook
 // reads the frozen original and, after verification, the two measured hosts.
-function advancedExercises(chapters, measured) {
+function advancedExercises(chapters, measured, extended) {
+  const more = require('../apps/shared/extensions.json');
   const profiles = require('../apps/shared/advanced.json');
   const reference = name => require('../tests/reference/' + name + '-legacy.json');
   const format = n => Number(n.toPrecision(8)).toString();
@@ -69,19 +76,22 @@ function advancedExercises(chapters, measured) {
     if (name==='tsne') return 'KL '+format(c.metrics.kl)+' · 5 近邻保留率 '+format(c.metrics.overlap*100)+'%';
     if (name==='azp') return counts(c.values)+' · 组内平方和 '+format(c.withinSS??c.metrics.withinSS);
     if (name==='spectral') return counts(c.values)+' · 嵌入平方和 '+format(c.within??c.metrics.within);
+    if (name==='pam') return counts(c.values)+' · 总相异度 '+format(c.cost??c.metrics.cost);
+    if (name==='inference') return 'FDR '+format(c.cutoff??c.metrics.fdr)+' · 显著 '+c.values.filter(v=>v===1).length+' 行';
     return 'Ashe · '+format(c.values[0]);
   };
   function add(id,name,c) {
     const chapter=chapters.find(ch=>ch.id===id);
     const opts = Object.entries(c.options);
-    const title = commands[profiles[name]?.menu??'Rates'][name];
+    const title = commands[profiles[name]?.menu??more[name]?.menu??'Rates'][name];
     const trial = {
-      title, variables:c.x.join(' · '),
+      title:c.sample?title+' · '+c.sample:title, variables:c.x.join(' · '),
       params:opts.map(([k,v])=>k+' = '+v).join('  ·  '),
       original:summary(name,c)
     };
     if (measured) {
-      const matches=measured.filter(r=>r.method===name&&r.fields.join()===c.x.join()&&
+      const matches=measured.filter(r=>r.method===name&&(!c.sample||r.sample===c.sample)&&
+        (name!=='azp'||r.params.initialField===(c.options.initialField??''))&&r.fields.join()===c.x.join()&&
         opts.every(([k,v])=>r.params[k]===String(v)));
       assert.equal(matches.length,1,name+' scenario');
       trial.observed=summary(name,matches[0].output);
@@ -93,7 +103,12 @@ function advancedExercises(chapters, measured) {
     for(const c of reference(name).cases) add(profile.id,name,c);
   for(const [name,cases] of Object.entries(reference('rates').cases))
     for(const c of cases) add('1.06',name,c);
-  assert.equal(chapters.flatMap(c=>c.trials||[]).length,18);
+  if (extended) {
+    for (const c of reference('lessons11').cases) add(more[c.method].id,c.method,c);
+    for (const [name,sample] of [['azp'],['spectral','Places'],['tsne','CountyPanel']])
+      for (const c of reference(name+'11').cases) add(profiles[name].id,name,{sample,...c});
+  }
+  assert.equal(chapters.flatMap(c=>c.trials||[]).length,extended?31:18);
 }
 
 function build(report, measured) {
@@ -119,7 +134,7 @@ function build(report, measured) {
     }
   }
   const displayed = !report || report.dualUI ? lessons.map(classroomSteps) : lessons;
-  if (!report || measured) advancedExercises(displayed, measured);
+  if (!report || measured) advancedExercises(displayed, measured, !report || measured.some(c=>c.method==='pam'));
   const page = fs.readFileSync('apps/shared/classroom.html', 'utf8').replaceAll('\r\n', '\n');
   const script = page.match(/<script>([\s\S]*?)<\/script>/)[1];
   const hash = crypto.createHash('sha256').update(script).digest('base64');
@@ -130,7 +145,9 @@ function build(report, measured) {
 
 if (require.main === module) {
   const [file, data, extra] = process.argv.slice(2);
-  const measured=extra?['advanced','rates'].flatMap(stage=>
+  const stages=['advanced','rates'];
+  if (process.argv.includes('--m11')) stages.push('fdr','medoids','counties','places','panel');
+  const measured=extra?stages.flatMap(stage=>
     JSON.parse(fs.readFileSync(path.join(extra,'native-'+stage+'.json'))).results):null;
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, build(data ? JSON.parse(fs.readFileSync(data)) : null,measured));

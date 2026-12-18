@@ -1,0 +1,91 @@
+{
+  "rows": 77,
+  "setupMs": 197,
+  "plots": {
+    "box": {
+      "primitives": {
+        "dots": 77,
+        "segments": 0,
+        "bars": 0,
+        "boxes": 1,
+        "curve": 0
+      },
+      "ink": 49740,
+      "orange": 179,
+      "uploads": 1
+    },
+    "pcp": {
+      "primitives": {
+        "dots": 0,
+        "segments": 231,
+        "bars": 0,
+        "boxes": 0,
+        "curve": 0
+      },
+      "ink": 307748,
+      "orange": 4949,
+      "uploads": 1
+    },
+    "matrix": {
+      "primitives": {
+        "dots": 924,
+        "segments": 0,
+        "bars": 32,
+        "boxes": 0,
+        "curve": 0
+      },
+      "ink": 198862,
+      "orange": 2859,
+      "uploads": 1
+    },
+    "conditional": {
+      "primitives": {
+        "dots": 77,
+        "segments": 0,
+        "bars": 0,
+        "boxes": 0,
+        "curve": 0
+      },
+      "ink": 8400,
+      "orange": 150,
+      "uploads": 1
+    },
+    "3d": {
+      "primitives": {
+        "dots": 77,
+        "segments": 0,
+        "bars": 0,
+        "boxes": 0,
+        "curve": 0
+      },
+      "ink": 21765,
+      "orange": 388,
+      "uploads": 1
+    },
+    "lowess": {
+      "primitives": {
+        "dots": 77,
+        "segments": 0,
+        "bars": 0,
+        "boxes": 0,
+        "curve": 76
+      },
+      "ink": 25467,
+      "orange": 230,
+      "uploads": 1
+    }
+  },
+  "devices": 1,
+  "worker": {
+    "name": "geoda-core",
+    "dedicated": true,
+    "wasm": true,
+    "maxDepth": 1,
+    "restarts": 0
+  },
+  "fallback": {
+    "views": 6,
+    "slot": 6
+  },
+  "passed": true
+}

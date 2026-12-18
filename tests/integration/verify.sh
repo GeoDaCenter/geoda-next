@@ -5,6 +5,11 @@ mkdir -p runs
 export GEODA_RESULTS=$(mktemp -d "$PWD/runs/parity-XXXXXXXX")
 echo "Results in $GEODA_RESULTS"
 stage="${1:-}"
+m11=0
+if [[ "$stage" == --m11 ]]; then
+    stage=--m10
+    m11=1
+fi
 if [[ "$stage" == --m6 || "$stage" == --m7 || "$stage" == --m8 || "$stage" == --m9 || "$stage" == --m10 ]]; then
     set -- --m5
 fi
@@ -54,4 +59,7 @@ if [[ "$stage" == --m9 || "$stage" == --m10 ]]; then
 fi
 if [[ "$stage" == --m10 ]]; then
     bash tests/integration/m10.sh "$GEODA_RESULTS"
+fi
+if [[ "$m11" == 1 ]]; then
+    bash tests/integration/m11.sh "$GEODA_RESULTS"
 fi

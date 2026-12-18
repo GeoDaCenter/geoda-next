@@ -1,3 +1,4 @@
+import samples from '../shared/samples.json';
 import { createPortal } from 'react-dom';
 import React, { useState, useRef, useEffect } from 'react';
 import conditional from '../shared/conditional.json';
@@ -64,7 +65,7 @@ function FloatingView({ item, focus, close, z, ...props }) {
   );
 }
 
-const commands = { 'Sample Data': { Guerry: 'Guerry', Chicago: 'Chicago Community Areas', SIDS: 'SIDS North Carolina', Spirals: 'Spirals (synthetic)' }, Map:{}, ...groups };
+const commands = { 'Sample Data': samples, Map:{}, ...groups };
 export function Studies({ state, query, send, disabled, onSample }) {
   const serial = useRef(0),
     bar = useRef();

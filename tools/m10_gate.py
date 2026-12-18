@@ -50,7 +50,7 @@ def hosts(out,stage,windows,cases):
 
 
 def keys(sample):
-    return [r['id'] for r in read(ROOT/'assets/demo'/(sample+'.geojson'))['features']]
+    return [r['properties']['CODE_DE'] if sample=='Guerry' else r['id'] for r in read(ROOT/'assets/demo'/(sample+'.geojson'))['features']]
 
 
 def controls(r,name,sample,menu,c):
@@ -62,10 +62,13 @@ def controls(r,name,sample,menu,c):
     if name=='tsne':
         params.update(distance='euclidean',transform='zscore')
     if name=='azp':
-        params.update(transform='zscore',minSize=1,boundField='',bound=0)
+        params = dict(dict(transform='zscore',minSize=1,boundField='',bound=0,initialField=''), **params)
     check(r['params']=={k:str(v) for k,v in params.items()}, name+' parameters')
     check(out['metrics'].keys()==r['metrics'].keys(),name+' metric count')
     for k,value in out['metrics'].items():
+        if value is None and name=='tsne' and k=='rank' and len(ids)*(len(ids)-1)>2_000_000:
+            check(r['metrics'][k]==['—'],'missing pair statistic')
+            continue
         values = value if isinstance(value,list) else [value]
         visible = r['metrics'][k]
         check(len(values)==len(visible) and all(math.isfinite(a) and math.isclose(a,float(b),rel_tol=1e-9,abs_tol=1e-12)
@@ -74,7 +77,7 @@ def controls(r,name,sample,menu,c):
     if name=='tsne':
         check(out['header']=='Key,TSNE1,TSNE2' and r['points']==len(ids),'coordinates')
     else:
-        header = 'Key,Cluster' if name in TOOLS else 'Key,'+menu[1]
+        header = 'Key,Cluster' if name in (*TOOLS,'pam') else 'Key,'+menu[1]
         check(out['header']==header and r['polygons']==len(ids) and r['map']==out['values'],name+' map vs CSV')
 
 
@@ -141,8 +144,7 @@ def validate(out):
             a,b,d=events[3*i:3*i+3]
             check(r['table']['keys']==b and r['fromRow']['keys']==d,'GeoDa observer row')
             diff=len(set(wanted)^set(a))
-            if stats.get('comparison')!='quality':
-                check(diff==0,name+' original class selection')
+            check(diff==0,name+' original class selection')
             summary.append(dict(method=name,settings=c['options'],selected=len(wanted),
                                 legacyGroupSymmetricDifference=diff,metrics=output['metrics'],comparison=stats))
     rates=reference('rates')

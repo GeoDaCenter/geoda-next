@@ -29,7 +29,9 @@ async function inspect(name, measured) {
       if (measured) check(row.cells[2].textContent.length > 0 && key in c.observed, key + ' observed');
     }
     if(!measured||ADVANCED_GUIDE) {
-      const n=({'1.06':8,'2.04':3,'2.08':3,'2.11':4})[c.id]||0;
+      const totals=!measured||EXTENDED_GUIDE ? {'1.06':8,'1.21':3,'2.04':5,'2.07':2,'2.08':7,'2.11':6}
+        : {'1.06':8,'2.04':3,'2.08':3,'2.11':4};
+      const n=totals[c.id]||0;
       const trials=[...doc.querySelectorAll('#trials section')];
       check(trials.length===n && q('#trials').hidden===!n,c.id+' advanced profiles');
       for(const [i,t] of trials.entries()){
@@ -55,13 +57,13 @@ async function inspect(name, measured) {
     await next;
   }
   check(q('#next').disabled && new Set(ids).size === 33, 'incomplete chapters');
-  if(!measured||ADVANCED_GUIDE)check(comparisons===18,'comparison total');
+  if(!measured||ADVANCED_GUIDE)check(comparisons===(!measured||EXTENDED_GUIDE?31:18),'comparison total');
   return ids;
 }
 async function run() {
   const bundled = await inspect('guide', false);
   const measured = await inspect('checked', true);
   check(JSON.stringify(bundled) === JSON.stringify(measured), 'chapter order');
-  await post({ passed: true, bundled, measured, ...(ADVANCED_GUIDE?{comparisons:18}:{}) });
+  await post({ passed: true, bundled, measured, ...(ADVANCED_GUIDE?{comparisons:EXTENDED_GUIDE?31:18}:{}) });
 }
 run().catch((e) => post({ error: String(e.stack || e) }));

@@ -24,6 +24,13 @@ function compare(native, web) {
   assert.equal(native.windows.length, 6);
   assert.deepEqual(native.links, web.links);
   assert.deepEqual(Object.keys(web.links).sort(), Object.keys(expectLinks).sort());
+  const { selected, ...filtered } = native.filtered;
+  const preserved = selected.map(i => filtered.keys[i]);
+  assert.deepEqual(preserved, ['75']);
+  assert.deepEqual(filtered,web.filtered);
+  assert.equal(filtered.config.alpha,0.05/85);
+  assert.deepEqual(filtered.stats.p,baseline.cases.queen.stats.p);
+  assert(filtered.stats.cluster.every(v=>v===0));
   const summary = {};
   for (const name of cases) {
     const { selected, ...d } = native[name],
@@ -117,6 +124,7 @@ function compare(native, web) {
     rows: 85,
     projectBytesExact: true,
     cancellation: true,
+    inference: {threshold:filtered.config.alpha, significant:0, preservedSelection:preserved[0]},
     localComparisons: 255,
     nativeWindows: native.windows.length,
     selectionCounts: expectLinks,
@@ -131,6 +139,9 @@ if (require.main === module) {
   const result = compare(d, w);
   // Negative controls include identical errors in both ports.
   for (const change of [
+    (a) => {
+      a.filtered.stats.cluster[0] = 1;
+    },
     (a) => {
       a.queen.stats.exceed[3]++;
     },
@@ -158,7 +169,7 @@ if (require.main === module) {
   }
   fs.writeFileSync(path.join(folder, 'm4.json'), JSON.stringify(result, null, 2) + '\n');
   console.log(
-    'PASS M4 six drawing surfaces + table, 255 local tests, legacy permutations and 6 negative controls'
+    'PASS M4 six drawing surfaces + table, 255 local tests, legacy permutations and 7 negative controls'
   );
 }
 module.exports = compare;

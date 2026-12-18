@@ -1,0 +1,19 @@
+{
+  "stage": "M8",
+  "passed": true,
+  "publicRelease": false,
+  "evidence": {
+    "performance": "e7ab9afd3a16607b4e49a2673a0a195086178e49fa4fd296700e94a85b79de3d",
+    "m6": "4e2d9a1fd8b92b919b1ec926a031a858b6f488e9f85892a8a2aca5dfb952a11e",
+    "plots": "17e7b69a31788d73e19ef71ab4e1946d1316491771c93e59d510868983d21512",
+    "dense-plots": "b4d9104605b7cd1fa91c355d2c02cc2a05de510d7ccea3e6c1b24715ade28736",
+    "guide": "863a5354f879342d42a5461e4817b55d7211bf2d3edd25e66f6d2be4267a6cc1",
+    "lessons": "a108321b37adb0868a991c0d01c3f174d0a183be2b025391539bf9a3e24c00ce",
+    "native-hetero": "29ef953bc5d069a37cafe7a06e93436a353a25c77daf29031c59119cd900c29c",
+    "web-hetero": "6a7598f897540e30ec62aaac9fb442be4eb0959d1d7a373e3de7e16fc0b8ab6b",
+    "mac": "435e2c49f7b24ec27487412e0333a68f102c672e431c2eecebeb8eff10d80819",
+    "offline": "c0dbaffe982645822a36f761b53116764cbe0f9a0e91446c3367a40aad40f6ad",
+    "pilot": "100d81d33f736b411a01bc38f4e82193660cdd0c0e70c9aac952f4b56dab640a"
+  },
+  "workbookSHA256": "f448c4295cccebd5503488a6a2f6fdfcaa2b0f48306765efc0e20bd5315e4f15"
+}

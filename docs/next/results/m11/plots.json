@@ -1,0 +1,407 @@
+{
+  "passed": true,
+  "kinds": [
+    "box",
+    "pcp",
+    "matrix",
+    "conditional",
+    "3d",
+    "lowess"
+  ],
+  "concurrent": {
+    "rows": 77,
+    "setupMs": 197,
+    "plots": {
+      "box": {
+        "primitives": {
+          "dots": 77,
+          "segments": 0,
+          "bars": 0,
+          "boxes": 1,
+          "curve": 0
+        },
+        "ink": 49740,
+        "orange": 179,
+        "uploads": 1
+      },
+      "pcp": {
+        "primitives": {
+          "dots": 0,
+          "segments": 231,
+          "bars": 0,
+          "boxes": 0,
+          "curve": 0
+        },
+        "ink": 307748,
+        "orange": 4949,
+        "uploads": 1
+      },
+      "matrix": {
+        "primitives": {
+          "dots": 924,
+          "segments": 0,
+          "bars": 32,
+          "boxes": 0,
+          "curve": 0
+        },
+        "ink": 198862,
+        "orange": 2859,
+        "uploads": 1
+      },
+      "conditional": {
+        "primitives": {
+          "dots": 77,
+          "segments": 0,
+          "bars": 0,
+          "boxes": 0,
+          "curve": 0
+        },
+        "ink": 8400,
+        "orange": 150,
+        "uploads": 1
+      },
+      "3d": {
+        "primitives": {
+          "dots": 77,
+          "segments": 0,
+          "bars": 0,
+          "boxes": 0,
+          "curve": 0
+        },
+        "ink": 21765,
+        "orange": 388,
+        "uploads": 1
+      },
+      "lowess": {
+        "primitives": {
+          "dots": 77,
+          "segments": 0,
+          "bars": 0,
+          "boxes": 0,
+          "curve": 76
+        },
+        "ink": 25467,
+        "orange": 230,
+        "uploads": 1
+      }
+    },
+    "devices": 1,
+    "worker": {
+      "name": "geoda-core",
+      "dedicated": true,
+      "wasm": true,
+      "maxDepth": 1,
+      "restarts": 0
+    },
+    "fallback": {
+      "views": 6,
+      "slot": 6
+    },
+    "passed": true
+  },
+  "negativeControls": 6,
+  "desktop": {
+    "box": {
+      "primitives": {
+        "dots": 77,
+        "segments": 0,
+        "bars": 0,
+        "boxes": 1,
+        "curve": 0
+      },
+      "hashes": [
+        2255722450,
+        3789545340,
+        1507734647,
+        2255722450
+      ],
+      "selectedPixels": [
+        179,
+        177
+      ],
+      "uploads": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "pcp": {
+      "primitives": {
+        "dots": 0,
+        "segments": 231,
+        "bars": 0,
+        "boxes": 0,
+        "curve": 0
+      },
+      "hashes": [
+        3531493246,
+        3275095786,
+        782101601,
+        3531493246
+      ],
+      "selectedPixels": [
+        5433,
+        8957
+      ],
+      "uploads": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "matrix": {
+      "primitives": {
+        "dots": 924,
+        "segments": 0,
+        "bars": 32,
+        "boxes": 0,
+        "curve": 0
+      },
+      "hashes": [
+        4149719018,
+        338617845,
+        1762600057,
+        4149719018
+      ],
+      "selectedPixels": [
+        3109,
+        3136
+      ],
+      "uploads": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "conditional": {
+      "primitives": {
+        "dots": 77,
+        "segments": 0,
+        "bars": 0,
+        "boxes": 0,
+        "curve": 0
+      },
+      "hashes": [
+        894395949,
+        179730331,
+        1087372282,
+        894395949
+      ],
+      "selectedPixels": [
+        153,
+        152
+      ],
+      "uploads": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "3d": {
+      "primitives": {
+        "dots": 77,
+        "segments": 0,
+        "bars": 0,
+        "boxes": 0,
+        "curve": 0
+      },
+      "hashes": [
+        3002147883,
+        1161054569,
+        1665253196,
+        3002147883
+      ],
+      "selectedPixels": [
+        320,
+        418
+      ],
+      "uploads": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "lowess": {
+      "primitives": {
+        "dots": 77,
+        "segments": 0,
+        "bars": 0,
+        "boxes": 0,
+        "curve": 76
+      },
+      "hashes": [
+        1029890853,
+        1806840294,
+        2496105355,
+        1029890853
+      ],
+      "selectedPixels": [
+        228,
+        229
+      ],
+      "uploads": [
+        1,
+        1,
+        1,
+        1
+      ]
+    }
+  },
+  "web": {
+    "box": {
+      "primitives": {
+        "dots": 77,
+        "segments": 0,
+        "bars": 0,
+        "boxes": 1,
+        "curve": 0
+      },
+      "hashes": [
+        4014240202,
+        4116315594,
+        1153612638,
+        4014240202
+      ],
+      "selectedPixels": [
+        179,
+        177
+      ],
+      "uploads": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "pcp": {
+      "primitives": {
+        "dots": 0,
+        "segments": 231,
+        "bars": 0,
+        "boxes": 0,
+        "curve": 0
+      },
+      "hashes": [
+        364099502,
+        909502918,
+        818803952,
+        364099502
+      ],
+      "selectedPixels": [
+        4899,
+        7812
+      ],
+      "uploads": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "matrix": {
+      "primitives": {
+        "dots": 924,
+        "segments": 0,
+        "bars": 32,
+        "boxes": 0,
+        "curve": 0
+      },
+      "hashes": [
+        2315611634,
+        2442107494,
+        999796797,
+        2315611634
+      ],
+      "selectedPixels": [
+        2864,
+        2869
+      ],
+      "uploads": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "conditional": {
+      "primitives": {
+        "dots": 77,
+        "segments": 0,
+        "bars": 0,
+        "boxes": 0,
+        "curve": 0
+      },
+      "hashes": [
+        1222146391,
+        24366021,
+        877561322,
+        1222146391
+      ],
+      "selectedPixels": [
+        152,
+        152
+      ],
+      "uploads": [
+        1,
+        1,
+        4,
+        4
+      ]
+    },
+    "3d": {
+      "primitives": {
+        "dots": 77,
+        "segments": 0,
+        "bars": 0,
+        "boxes": 0,
+        "curve": 0
+      },
+      "hashes": [
+        2670440487,
+        3119618849,
+        1434812066,
+        2670440487
+      ],
+      "selectedPixels": [
+        321,
+        413
+      ],
+      "uploads": [
+        1,
+        1,
+        3,
+        3
+      ]
+    },
+    "lowess": {
+      "primitives": {
+        "dots": 77,
+        "segments": 0,
+        "bars": 0,
+        "boxes": 0,
+        "curve": 76
+      },
+      "hashes": [
+        2165899852,
+        1392342160,
+        3637649140,
+        2165899852
+      ],
+      "selectedPixels": [
+        230,
+        229
+      ],
+      "uploads": [
+        1,
+        1,
+        1,
+        1
+      ]
+    }
+  }
+}

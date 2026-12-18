@@ -52,7 +52,8 @@ const bundle = esbuild.buildSync({
   entryPoints: [`tests/integration/${entry}.js`],
   minify: sustained,
   define: {
-    ADVANCED_GUIDE: JSON.stringify(process.argv.includes('--advanced-guide')),
+    EXTENDED_GUIDE: JSON.stringify(process.argv.includes('--m11-guide')),
+    ADVANCED_GUIDE: JSON.stringify(process.argv.includes('--advanced-guide') || process.argv.includes('--m11-guide')),
     ADVANCED_PLAN: JSON.stringify(chapters && process.env.GEODA_ADVANCED ? require('./advanced.cjs')(process.env.GEODA_ADVANCED) : null),
     SENSITIVITY: JSON.stringify(chapters && process.argv.includes('--sensitivity')),
     DENSE_PLOTS: JSON.stringify(dense),
@@ -91,7 +92,7 @@ const types = {
 const output = process.argv[2];
 if (classroom) {
   files.set('/guide.html', fs.readFileSync(build + 'classroom.html'));
-  files.set('/checked.html', fs.readFileSync(path.join(path.dirname(output), process.argv.includes('--advanced-guide') ? 'm10-classroom.html' : process.argv.includes('--ui-guide') ? 'ui-classroom.html' : 'classroom.html')));
+  files.set('/checked.html', fs.readFileSync(path.join(path.dirname(output), process.argv.includes('--m11-guide') ? 'm11-classroom.html' : process.argv.includes('--advanced-guide') ? 'm10-classroom.html' : process.argv.includes('--ui-guide') ? 'ui-classroom.html' : 'classroom.html')));
 }
 if (ml) {
   for (const file of ['rook.geojson', 'study.json'])
@@ -99,7 +100,7 @@ if (ml) {
 }
 if (spatial) files.set('/spatial.gdan', fs.readFileSync(path.join(path.dirname(output), 'spatial.gdan')));
 if (chapters) {
-  for (const name of ['SIDS', 'Spirals']) files.set('/'+name+'.geojson', fs.readFileSync(build+name+'.geojson'));
+  for (const name of Object.keys(require('../../apps/shared/samples.json'))) files.set('/'+name+'.geojson', fs.readFileSync(build+name+'.geojson'));
 }
 if (chapters || models || plotSuite) files.set('/Chicago.geojson', fs.readFileSync(build + 'Chicago.geojson'));
 if (ols) files.set('/chicago.csv', fs.readFileSync('tests/reference/chicago.csv'));
@@ -148,7 +149,7 @@ const server = http.createServer((req, res) => {
     let size = 0;
     req.on('data', (c) => {
       size += c.length;
-      if (size > (m3 ? 16e6 : 2e6)) req.destroy();
+      if (size > (m3 || chapters ? 16e6 : 2e6)) req.destroy();
       else chunks.push(c);
     });
     req.on('end', () => {

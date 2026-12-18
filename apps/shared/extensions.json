@@ -1,0 +1,34 @@
+{
+  "pam": {
+    "id": "2.07",
+    "menu": "Clusters",
+    "x": [
+      "unemprt",
+      "lt_high",
+      "medinc"
+    ],
+    "options": {
+      "k": 3,
+      "transform": "zscore",
+      "distance": "euclidean",
+      "iterations": 100,
+      "fastSwap": "on"
+    },
+    "value": "Cluster",
+    "note": "FastPAM with BUILD initialization. GeoDa dissimilarity uses squared Euclidean or the square root of the Manhattan sum. Click Medoids to locate the representatives."
+  },
+  "inference": {
+    "id": "1.21",
+    "menu": "Space",
+    "x": [
+      "Litercy"
+    ],
+    "options": {
+      "alpha": 0.05,
+      "permutations": 999,
+      "seed": 12345
+    },
+    "value": "Significance class",
+    "note": "Queen Local Moran. GeoDa stops at the first failed FDR rank. Classes 1\u20133 show FDR, unadjusted only, and not significant. Class 0 means untested."
+  }
+}

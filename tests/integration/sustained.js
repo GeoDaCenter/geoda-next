@@ -151,10 +151,17 @@ async function run(ctx) {
     }
   }
   let visible = !GEODA_OCCLUDED && inView();
-  document.addEventListener('visibilitychange', () => { visible = false; });
-  window.addEventListener('resize', () => { visible = false; });
+  // Preserve why an otherwise complete trace was rejected, including
+  // interruptions during the idle memory sample. Never relax visibility.
+  let interruption;
+  const invalidate = (reason) => {
+    visible = false;
+    interruption ??= reason;
+  };
+  document.addEventListener('visibilitychange', () => invalidate('document visibility'));
+  window.addEventListener('resize', () => invalidate('resize'));
   const visibility = new IntersectionObserver((entries) => {
-    if (entries.some((e) => e.intersectionRatio < 1)) visible = false;
+    if (entries.some((e) => e.intersectionRatio < 1)) invalidate('clipped panel');
   }, { threshold: 1 });
   panels.forEach((panel) => visibility.observe(panel));
   check(visible || GEODA_OCCLUDED, JSON.stringify([document.hidden, innerWidth, innerHeight, panels.map(e=>e.getBoundingClientRect()), windows.map(({child})=>[child.screenX, child.screenY, child.innerWidth, child.innerHeight, child.document.hidden,child.devicePixelRatio])]));
@@ -308,7 +315,10 @@ async function run(ctx) {
   check(ctx.drawn() === state() && body.dataset.rev === state().rev, 'Stale drawing or table after release');
   await wait(3200);
   check(ctx.renderer === renderer, 'GPU replaced during measurement');
-  check((visible && inView()) || GEODA_OCCLUDED, 'Workspace visibility changed');
+  if (!GEODA_OCCLUDED && !(visible && inView())) {
+    const hidden = windows.flatMap(({child}, i) => child.closed || child.document.hidden ? [i] : []);
+    throw Error('Workspace visibility changed: ' + JSON.stringify({interruption, hidden, controller:document.hidden}));
+  }
   check(!document.querySelector('.alert') && current.state === state(), 'Workspace error or late update');
   validateTable(body, state());
   await post({

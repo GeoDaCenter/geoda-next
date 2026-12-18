@@ -336,7 +336,7 @@ fn contiguity(
             "groups":[group("Maximum joins",&top),group("Connected high values",&active)],"values":joins}),
         );
     }
-    if method == "correction" {
+    if matches!(method, "correction" | "inference") {
         let alpha = options.alpha.unwrap_or(0.05);
         let seed = options.seed.unwrap_or(12345);
         if !(1..=2147483647).contains(&seed) {
@@ -351,6 +351,40 @@ fn contiguity(
         }
         let raw = matching(&p, |v| *v <= alpha);
         let adjusted = matching(&p, |v| *v <= alpha / tested as f64);
+        if method == "inference" {
+            // Match GeoDa InferenceSettingsDlg, including the stop on equality.
+            let limit = geoda_fdr(&p, alpha);
+            let fdr = matching(&p, |v| *v <= limit);
+            let values: Vec<_> = p
+                .iter()
+                .map(|&v| {
+                    if !v.is_finite() {
+                        0
+                    } else if v <= limit {
+                        1
+                    } else if v <= alpha {
+                        2
+                    } else {
+                        3
+                    }
+                })
+                .collect();
+            let mut groups = vec![];
+            for (i, label) in ["FDR", "Unadjusted only", "Not significant"]
+                .iter()
+                .enumerate()
+            {
+                groups.push(group(label, &matching(&values, |v| *v == i + 1)));
+            }
+            groups.push(group("Bonferroni", &adjusted));
+            groups.push(group("All unadjusted", &raw));
+            groups.push(group("Untested", &matching(&values, |v| *v == 0)));
+            return Ok(
+                json!({"metrics":{"tests":tested,"fdr":limit,"significant":fdr.len(),
+                "bonferroni":alpha/tested as f64,"最小可达 p":1./(permutations+1) as f64},
+                "groups":groups,"values":values,"probabilities":p}),
+            );
+        }
         let rest = matching(&p, |v| *v > alpha);
         return Ok(
             json!({"metrics":{"原始":raw.len(),"校正后":adjusted.len(),"最小可达 p":1./(permutations+1) as f64},
@@ -400,13 +434,36 @@ fn contiguity(
     )
 }
 
+pub(crate) fn geoda_fdr(p: &[f64], alpha: f64) -> f64 {
+    let mut ranked: Vec<_> = p.iter().copied().filter(|v| v.is_finite()).collect();
+    ranked.sort_by(f64::total_cmp);
+    let mut threshold = alpha / ranked.len() as f64;
+    for (i, &p) in ranked.iter().enumerate() {
+        let candidate = (i + 1) as f64 * alpha / ranked.len() as f64;
+        if p >= candidate {
+            break;
+        }
+        threshold = candidate;
+    }
+    threshold
+}
+
+#[test]
+fn geoda_inference_stops_at_first_failure_and_skips_islands() {
+    assert_eq!(
+        geoda_fdr(&[0.001, 0.02, 0.021, 0.022, f64::NAN], 0.04),
+        0.01
+    );
+    assert_eq!(geoda_fdr(&[0.001, 0.002, 0.1, 0.2], 0.04), 0.02);
+}
+
 pub fn run(ds: &Dataset, method: &str, x: &[String], options: &Value) -> Result<Value, String> {
     let arity = match method {
         "rate" | "risk" | "eb" | "spatialrate" | "spatialeb" | "bivariate" | "localproduct"
         | "dbscan" => 2,
         "change" => 4,
         "knn" => 0,
-        "lagmean" | "correlogram" | "geary" | "joins" | "correction" => 1,
+        "lagmean" | "correlogram" | "geary" | "joins" | "correction" | "inference" => 1,
         _ => return Err("Unknown spatial method".into()),
     };
     if x.len() != arity || ds.keys.len() < 2 {

@@ -13,8 +13,9 @@ import sys
 root = Path(__file__).resolve().parents[2]
 old = Path(os.environ.get("GEODA_SOURCE", root.parent / "geoda")).resolve()
 build = Path(os.environ.get("GEODA_BUILD", old / "build")).resolve()
-tmp = Path(sys.argv[1]).resolve()
-tmp.mkdir(parents=True, exist_ok=True)
+if __name__=="__main__":
+    tmp = Path(sys.argv[1]).resolve()
+    tmp.mkdir(parents=True, exist_ok=True)
 source = root / "assets/demo/Guerry.geojson"
 cases = dict(queen=("Litercy","queen",12345,.05), rook=("Crm_prs","rook",54321,.01),
              main=("MainCty","queen",12345,.05))
@@ -67,7 +68,7 @@ def compile_reference():
     return exe
 
 
-def run(exe,name,field,method,seed,alpha):
+def run(exe,name,field,method,seed,alpha,permutations=999):
     data = tmp/(name+".txt")
     rows = json.loads(source.read_bytes())["features"]
     with data.open("w") as f:
@@ -85,7 +86,7 @@ def run(exe,name,field,method,seed,alpha):
                 for x,y in ring:
                     print(x,y,file=f)
     out = tmp/(name+".out")
-    subprocess.run([exe,data,method,"999",str(seed),str(alpha),tmp/(name+".gal"),out],
+    subprocess.run([exe,data,method,str(permutations),str(seed),str(alpha),tmp/(name+".gal"),out],
                    cwd=tmp,timeout=60,check=True)
     lines = out.read_text().splitlines()
     if len(lines)!=86:
@@ -101,7 +102,7 @@ def run(exe,name,field,method,seed,alpha):
             stats.setdefault(key,[]).append((float if i<=4 else int)(cells[i]))
     print(name, m,p,gh,lh, sum(map(len,neighbors)))
     return dict(keys=keys,neighbors=neighbors,stats=stats,
-                config=dict(field=field,method=method,permutations=999,seed=seed,alpha=alpha))
+                config=dict(field=field,method=method,permutations=permutations,seed=seed,alpha=alpha))
 
 
 if __name__=="__main__":

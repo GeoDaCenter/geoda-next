@@ -142,6 +142,17 @@ module.exports = async function spatial({
   await check('M4 GPU recovery', ['75'], () => brush('DEVICE'));
   spatialPixels(queen, 'GPU recovery', ['75']);
   assert.deepEqual(evidence.at(-1).windows, windows);
+  const filtered = await analyze({ ...queenConfig, alpha: 0.05 / 85 }, async () => {
+    await click('spatial-open');
+    await until(() => toolbar('!!document.querySelector("#significance-filter")'), 'custom inference');
+    await click('significance-filter');
+    await until(() => toolbar('document.querySelector("#inference-apply").offsetWidth > 0'), 'apply FDR');
+    await click('inference-apply');
+  });
+  await check('M11 FDR', ['75']);
+  spatialPixels(filtered, 'FDR', ['75']);
+  assert.deepEqual(filtered.stats.p, queen.stats.p);
+  assert(filtered.stats.cluster.every(v=>v===0));
   const mainConfig = { ...queenConfig, field: 'MainCty' };
   const main = await analyze(mainConfig, () =>
     send({ op: 'analyze', epoch: getState().epoch, config: mainConfig })
@@ -203,7 +214,7 @@ module.exports = async function spatial({
   fs.writeFileSync(
     output('native-spatial.json'),
     JSON.stringify(
-      { queen, rook, main, links, recovered: true, cancelled: true, sorted: chosen, windows },
+      { queen, rook, main, filtered, links, recovered: true, cancelled: true, sorted: chosen, windows },
       null,
       2
     )

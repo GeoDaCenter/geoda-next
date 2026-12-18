@@ -1,0 +1,14 @@
+{
+  "passed": true,
+  "first": "01",
+  "offlineChapter": "2.12",
+  "initial": "03a9534d5af746b4c2e72ced36b7b41c30a5f1be6144af85afdaa52d013df11e",
+  "current": "test-retry",
+  "phases": [
+    "broken",
+    "outage",
+    "retry",
+    "outage"
+  ],
+  "hits": 0
+}

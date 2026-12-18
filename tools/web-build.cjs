@@ -13,9 +13,10 @@ esbuild.buildSync({
 fs.copyFileSync('target/wasm32-unknown-unknown/release/geoda_plot_core.wasm', out + 'geoda.wasm');
 fs.copyFileSync('apps/web/index.html', out + 'index.html');
 fs.copyFileSync('assets/demo/MapLibre-LICENSE', out + 'MapLibre-LICENSE.txt');
-for (const name of ['Chicago', 'SIDS', 'Spirals'])
+const samples = Object.keys(require('../apps/shared/samples.json'));
+for (const name of samples)
   fs.copyFileSync('assets/demo/' + name + '.geojson', out + name + '.geojson');
-fs.copyFileSync('assets/demo/Guerry.geojson', out + 'Guerry.geojson');
+
 for (const name of fs.readdirSync('assets/demo/guerry'))
   fs.copyFileSync('assets/demo/guerry/' + name, out + 'guerry/' + name);
 const grid = fs.readFileSync('apps/desktop/table.css', 'utf8');
@@ -33,10 +34,7 @@ const assets = [
   'worker.js',
   'geoda.wasm',
   'MapLibre-LICENSE.txt',
-  'Chicago.geojson',
-  'SIDS.geojson',
-  'Spirals.geojson',
-  'Guerry.geojson',
+  ...samples.map(name => name + '.geojson'),
   ...fs
     .readdirSync(out + 'guerry')
     .sort()

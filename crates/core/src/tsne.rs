@@ -7,6 +7,8 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
+mod kd;
+mod scalar;
 type Point = [f64; 2];
 type Edges = Vec<Vec<(usize, f64)>>;
 
@@ -45,14 +47,14 @@ impl Options {
         // Distances are streamed, never materialized as an n x n matrix.
         // Bound both the neighbor graph and work sent to a foreground host.
         let k = (self.perplexity * 3.) as usize;
-        if n > 5000
+        if n > 32_768
             || dimensions > 32
-            || n as u64 * n as u64 * dimensions as u64 > 150_000_000
+            || n as u64 * n as u64 * dimensions as u64 > 4_000_000_000
             || n * k > 1_000_000
             || (n as u64)
                 * (self.iterations as u64)
                 * (if self.theta == 0. { n } else { k.max(32) } as u64)
-                > 250_000_000
+                > 750_000_000
         {
             return Err(
                 "t-SNE work budget exceeded. Reduce rows, fields, perplexity or iterations.".into(),
@@ -64,7 +66,7 @@ impl Options {
 
 // Match the macOS single-lane reference. Its VP tree draws one random pivot
 // per internal node before its polar Gaussian initialization. We stream the
-// exact neighbors in sorted order instead and advance the same seed locally.
+// exact kd-tree neighbors in sorted order and advance the same seed locally.
 struct Random(u64);
 impl Random {
     fn draw(&mut self) -> f64 {
@@ -87,7 +89,7 @@ impl Random {
             let y = 2. * self.draw() - 1.;
             let r = x * x + y * y;
             if 0. < r && r < 1. {
-                return x * (-2. * libm::log(r) / r).sqrt();
+                return x * (-2. * scalar::log_radius(r) / r).sqrt();
             }
         }
     }
@@ -123,6 +125,7 @@ fn distance(a: &[f64], b: &[f64]) -> f64 {
     a.iter().zip(b).map(|(x, y)| (x - y) * (x - y)).sum()
 }
 
+#[cfg(test)]
 fn nearest<T: AsRef<[f64]>>(data: &[T], i: usize, k: usize) -> Vec<(usize, f64)> {
     let mut d: Vec<_> = data
         .iter()
@@ -139,20 +142,23 @@ fn nearest<T: AsRef<[f64]>>(data: &[T], i: usize, k: usize) -> Vec<(usize, f64)>
     d
 }
 
-fn conditional(row: &[(usize, f64)], perplexity: f64) -> Result<Vec<f64>, String> {
+fn conditional(
+    exp: &scalar::Exp,
+    row: &[(usize, f64)],
+    perplexity: f64,
+) -> Result<Vec<f64>, String> {
     // GeoDa weights exp(-beta * Euclidean distance), not squared distance.
     let mut p = vec![0.; row.len()];
     let target = libm::log(perplexity);
     let (mut beta, mut lower, mut upper) = (1., 0., f64::INFINITY);
     for _ in 0..200 {
-        let mut sum = 0.;
+        let mut sum = f64::MIN_POSITIVE;
         let mut energy = 0.;
         for (v, (_, dist)) in p.iter_mut().zip(row) {
-            // Shift to prevent underflow when perplexity approaches one.
-            let z = beta * (dist - row[0].1);
-            *v = libm::exp(-z);
+            // Preserve the original unshifted exponent and entropy multiplication order.
+            *v = exp.eval(-beta * dist);
             sum += *v;
-            energy += z * *v;
+            energy += beta * (dist * *v);
         }
         let diff = energy / sum + libm::log(sum) - target;
         if diff.abs() < 1e-5 {
@@ -178,15 +184,17 @@ fn conditional(row: &[(usize, f64)], perplexity: f64) -> Result<Vec<f64>, String
 fn similarities(data: &[Vec<f64>], perplexity: f64) -> Result<(Edges, Vec<Vec<usize>>), String> {
     let n = data.len();
     let k = (3. * perplexity) as usize;
+    let exp = scalar::Exp::new();
+    let index = kd::Index::new(data);
     let mut top = Vec::with_capacity(n);
     let mut adj = vec![vec![]; n];
     // Retain the original first-encounter order of undirected edges.
     let mut positions = HashMap::new();
     for i in 0..n {
-        let nearest = nearest(data, i, k.max(5));
+        let nearest = index.nearest(i, k.max(5));
         top.push(nearest.iter().take(5).map(|p| p.0).collect());
         let row = &nearest[..k];
-        for (&(j, _), v) in row.iter().zip(conditional(row, perplexity)?) {
+        for (&(j, _), v) in row.iter().zip(conditional(&exp, row, perplexity)?) {
             if let Some((a, b)) = positions.remove(&(i, j)) {
                 let edge: &mut (usize, f64) = &mut adj[i][a];
                 edge.1 += v * 0.5;
@@ -299,7 +307,7 @@ impl Cell {
         }
         let d = distance(&p, &self.mass);
         if let Some(children) = self.children {
-            if own || self.half[0].max(self.half[1]) / d.sqrt() >= theta {
+            if self.half[0].max(self.half[1]) / d.sqrt() >= theta {
                 for (b, node) in cells[children..children + 4].iter().enumerate() {
                     node.repulsion(cells, p, theta, own && self.branch(p) == b, force, sum);
                 }
@@ -307,7 +315,9 @@ impl Cell {
             }
         }
         let q = 1. / (1. + d);
-        let weight = (self.count - usize::from(own)) as f64 * q;
+        // GeoDa tests the opening angle even for a cell containing the
+        // query. Suppress self-interaction only on reaching the leaf.
+        let weight = (self.count - usize::from(self.children.is_none() && own)) as f64 * q;
         *sum += weight;
         for l in 0..2 {
             force[l] += weight * q * (p[l] - self.mass[l]);
@@ -394,7 +404,11 @@ fn optimize(adj: &mut Edges, opt: &Options) -> Result<(Vec<Point>, Vec<Value>, f
             }
             momentum = opt.final_momentum;
         }
-        if iter == 0 || (iter + 1) % ((opt.iterations + 19) / 20) == 0 || iter + 1 == opt.iterations
+        // Limit serialized replay memory, retaining first and last iterations.
+        let intervals = (150_000 / n).clamp(2, 20);
+        if iter == 0
+            || (iter + 1) % opt.iterations.div_ceil(intervals) == 0
+            || iter + 1 == opt.iterations
         {
             frames.push(json!({"iteration":iter+1,"points":points}));
         }
@@ -465,9 +479,11 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
     )?;
     let (mut adj, near) = similarities(&data, opt.perplexity)?;
     let (points, frames, cost) = optimize(&mut adj, &opt)?;
+    let index = kd::Index::new(&points);
     let mut hits = 0;
     for (i, top) in near.iter().enumerate() {
-        hits += nearest(&points, i, 5)
+        hits += index
+            .nearest(i, 5)
             .iter()
             .filter(|p| top.contains(&p.0))
             .count();
@@ -475,11 +491,13 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
     let overlap = hits as f64 / (n * (n - 1).min(5)) as f64;
     let values: Vec<_> = points.iter().map(|p| p[0]).collect();
     let (a, b): (Vec<_>, Vec<_>) = (0..n).partition(|&i| values[i] >= 0.);
-    Ok(
-        json!({"metrics":{"kl":cost,"iterations":opt.iterations,"overlap":overlap,"rank":rank_correlation(&data,&points,city)},
+    let mut metrics = json!({"kl":cost,"iterations":opt.iterations,"overlap":overlap});
+    if let Some(rank) = rank_correlation(&data, &points, city) {
+        metrics["rank"] = json!(rank);
+    }
+    Ok(json!({"metrics":metrics,
         "groups":[{"label":"TSNE1 ≥ 0","slots":a},{"label":"TSNE1 < 0","slots":b}],
-        "values":values,"points":points,"frames":frames}),
-    )
+        "values":values,"points":points,"frames":frames}))
 }
 #[cfg(test)]
 mod tests {
@@ -518,12 +536,9 @@ mod tests {
                 (res["metrics"][key].as_f64().unwrap() - case["metrics"][key].as_f64().unwrap())
                     .abs()
             };
+            assert!(last < 1e-5 && gap("kl") < 1e-8 && gap("overlap") == 0.);
             if case["options"]["learningRate"] == 200 {
-                // High-rate early exaggeration amplifies rounding and cell differences.
-                // Compare quality; do not claim the same local optimum.
-                assert!(gap("kl") < 0.03 && gap("overlap") < 0.05);
-            } else {
-                assert!(last < 1e-5 && gap("kl") < 1e-8 && gap("overlap") == 0.);
+                assert_eq!(last, 0., "preserve the high-rate reference trajectory");
             }
         }
     }
@@ -548,7 +563,7 @@ mod tests {
                 assert!(adj[j].contains(&(i, p)));
             }
         }
-        assert!(conditional(&[(1, 0.), (2, 0.), (3, 0.)], 1.).is_err());
+        assert!(conditional(&scalar::Exp::new(), &[(1, 0.), (2, 0.), (3, 0.)], 1.).is_err());
     }
 
     #[test]
@@ -590,6 +605,32 @@ mod tests {
         assert!(result["metrics"]["rank"].as_f64().unwrap().abs() <= 1.);
     }
 
+    #[test]
+    fn exact_kd_neighbors_including_ties() {
+        let points: Vec<Point> = (0..500)
+            .map(|i| [(i % 11) as f64, (i % 17) as f64])
+            .collect();
+        let index = kd::Index::new(&points);
+        for i in 0..points.len() {
+            for k in [1, 5, 35] {
+                assert_eq!(index.nearest(i, k), nearest(&points, i, k));
+            }
+        }
+    }
+
+    #[test]
+    fn county_panel() {
+        let ds = Dataset::from_geojson(include_bytes!("../../../assets/demo/CountyPanel.geojson"))
+            .unwrap();
+        let fields = ["hr".into(), "ue".into(), "rd".into()];
+        let mut opts = legacy()["cases"][1]["options"].clone();
+        opts["switch"] = json!(20);
+        opts["iterations"] = json!(60);
+        let result = run(&ds, &fields, &opts).unwrap();
+        assert_eq!(result["values"].as_array().unwrap().len(), 6170);
+        assert!(result["metrics"]["kl"].as_f64().unwrap().is_finite());
+        assert!(result["metrics"]["overlap"].as_f64().unwrap() > 0.);
+    }
     #[test]
     fn reject_invalid_inputs() {
         let ds = chicago();

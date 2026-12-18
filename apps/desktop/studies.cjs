@@ -136,10 +136,9 @@ module.exports = function studies({ send, sample, toolbar, state, click }) {
           {
             label: 'Sample Data',
             submenu: [
-              { id: 'sample-sids', label: 'SIDS North Carolina', click: () => sample('SIDS') },
-              { id: 'sample-spirals', label: 'Spirals (synthetic)', click: () => sample('Spirals') },
-              { id: 'sample-guerry', label: 'Guerry', click: () => sample('Guerry') },
-              { id: 'sample-chicago', label: 'Chicago Community Areas', click: () => sample('Chicago') },
+              ...Object.entries(require('../shared/samples.json')).map(([name, label]) => ({
+                id: 'sample-' + name.toLowerCase(), label, click: () => sample(name),
+              })),
             ],
           },
           { label: 'Save Project', accelerator: 'CmdOrCtrl+S', click: () => click('SAVE') },

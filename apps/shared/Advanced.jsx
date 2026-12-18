@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { buildGeometry } from './Models.jsx';
 
 const choices = {
+  fastSwap: { on: 'On', off: 'Off' },
   affinity: { knn: 'K-NN', mutual: 'Mutual K-NN', gaussian: 'Gaussian' },
   transform: {
     zscore: 'Standardize (Z)',
@@ -17,6 +18,9 @@ const choices = {
   weights: { queen: 'Queen', rook: 'Rook' },
 };
 const labels = {
+  fastSwap: 'Fast Swap',
+  alpha: 'Significance level',
+  permutations: 'Permutations',
   perplexity: 'Perplexity',
   theta: 'Theta',
   iterations: 'Max Iteration',
@@ -39,10 +43,11 @@ const labels = {
   minSize: 'Min Region Size',
   bound: 'Minimum Sum',
   boundField: 'Bound Variable',
+  initialField: 'Initial Regions',
 };
 export function optionsForRun(params) {
   return Object.fromEntries(
-    Object.entries(params).map(([k, v]) => [k, choices[k] || k === 'boundField' ? v : Number(v)])
+    Object.entries(params).map(([k, v]) => [k, choices[k] || ['boundField', 'initialField'].includes(k) ? v : Number(v)])
   );
 }
 
@@ -73,7 +78,7 @@ export function Parameters({ kind, params, change, columns }) {
           : k === 'iterations' && params.search === 'tabu'
           ? 'ConvTabu'
           : labels[k]}
-        {k === 'boundField' ? (
+        {['boundField', 'initialField'].includes(k) ? (
           <select {...binding}>
             <option value="">None</option>
             {columns.map((c) => (
@@ -109,7 +114,7 @@ export function Regions({ data, values, selected, onSelect, mode }) {
           if (!shape) return null;
           const props = {
             'data-slot': i,
-            fill: selected.has(i) ? '#ff6313' : swatch(values[i] - 1),
+            fill: selected.has(i) ? '#ff6313' : values[i] === 0 ? '#bcc5cc' : swatch(values[i] - 1),
             stroke: 'white',
             strokeWidth: 0.55,
             opacity: selected.size && !selected.has(i) ? 0.55 : 1,

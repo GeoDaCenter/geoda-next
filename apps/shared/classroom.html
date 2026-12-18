@@ -119,7 +119,9 @@ function show(){
   extra.replaceChildren();
   if(c.trials){
     extra.append(item('h2','进阶实验 · 参数与原版 GeoDa 对照'));
-    if(c.id==='2.04')extra.append(item('p','比较邻域保留率和 KL 散度。学习率为 200 时，两个实现得到的布局会有差异。'));
+    if(c.id==='2.04')extra.append(item('p','比较邻域保留率和 KL 散度。Chicago 比较三组逐点坐标。CountyPanel 的短跑用于核对初始轨迹，500 轮后应比较邻域，布局和按轴选择可能不同。'));
+    if(c.id==='2.08')extra.append(item('p','Places · Mutual K-NN 32 的分组一致。原版迭代求解遗漏一个零特征向量，嵌入平方和与完整特征分解不同。'));
+    if(c.id==='1.21')extra.append(item('p','999 次置换的分辨率不足。首组高亮取第一个非空组，未必是 FDR 显著组。'));
     if(c.id==='1.06')extra.append(item('p','以下显示 Ashe 县的数值，自动验收会检查全部 100 个县。'));
     if(c.id==='2.08'||c.id==='2.11')extra.append(item('p','组内观测数按组大小从大到小排列，自动验收同时核对每个地区的分组。'));
     for(const t of c.trials){
@@ -133,7 +135,7 @@ function show(){
       extra.append(row);
     }
   }
-  text('#note',c.observed?'记录来自本地自动验收。数值按各练习的误差范围核对。':'预期值用于课堂核对。运行 npm run test:m10 可生成带实测值的练习册。');
+  text('#note',c.observed?'记录来自本地自动验收。数值按各练习的误差范围核对。':'预期值用于课堂核对。运行 npm run test:m11 可生成带实测值的练习册。');
   q('#prev').disabled=c===cases[0];q('#next').disabled=c===cases.at(-1);
   q('#list [aria-current]')?.scrollIntoView({block:'nearest'});
 }

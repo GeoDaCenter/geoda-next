@@ -65,7 +65,8 @@
       "transform": "zscore",
       "minSize": 1,
       "boundField": "",
-      "bound": 0
+      "bound": 0,
+      "initialField": ""
     },
     "value": "Region",
     "note": "Regions stay connected. The minimum sum applies to the raw values of a nonnegative field."

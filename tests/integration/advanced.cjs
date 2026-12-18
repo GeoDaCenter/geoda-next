@@ -1,6 +1,21 @@
 // Only pass the requested input fields and settings to the UI driver.
 module.exports = function plan(stage) {
   const tools = require('../../apps/shared/advanced.json');
+  const exercise = (name, select = () => true) =>
+    require('../reference/' + name + '11-legacy.json').cases.filter(select).map(({x,options}) => ({x, options}));
+  const azp = sample => exercise('azp', c => c.sample === sample)
+    .map(({x,options}) => ({x,options:{...tools.azp.options,...options}}));
+  if (stage === 'fdr') return { stage, sample:'Guerry', rows:85, menu:'Space',
+    methods:{inference:exercise('lessons', c => c.method === 'inference')} };
+  if (stage === 'medoids') return { stage, sample:'Chicago', rows:77,
+    methods:{pam:exercise('lessons', c => c.method === 'pam'),azp:azp('Chicago')} };
+  if (stage === 'counties') return { stage, sample:'Counties',rows:3085,methods:{azp:azp('Counties')} };
+  if (stage === 'places') return { stage, sample:'Places',rows:1251,methods:{spectral:exercise('spectral')} };
+  if (stage === 'panel') return { stage, sample:'CountyPanel',rows:6170,methods:{
+    tsne:exercise('tsne').map(({x,options})=>({x,options:{...tools.tsne.options,...options}}))} };
+  if (stage === 'bounds') return { stage, sample:'Chicago',rows:77,methods:{azp:[
+    {x:['unemprt','lt_high'],options:{...tools.azp.options,k:4,minSize:6,boundField:'medinc',bound:200000,transform:'range',starts:5}}
+  ]}};
   if (stage === 'rates') {
     const { cases } = require('../reference/rates-legacy.json');
     const methods = Object.fromEntries(

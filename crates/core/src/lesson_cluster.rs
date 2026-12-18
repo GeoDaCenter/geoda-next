@@ -8,6 +8,8 @@ use crate::{
 };
 use serde_json::{json, Value};
 
+mod pam;
+
 type Point = [f64; 2];
 type Graph = [Vec<usize>];
 
@@ -507,6 +509,9 @@ pub fn run(ds: &Dataset, method: &str, x: &[String], options: &Value) -> Result<
     let n = ds.keys.len();
     if n < 2 {
         return Err("At least two rows required".into());
+    }
+    if method == "pam" {
+        return pam::run(ds, x, options);
     }
     let fields = match method {
         "constrained" => 1,

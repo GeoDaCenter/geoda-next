@@ -1,0 +1,92 @@
+{
+  "stage": "M6",
+  "scope": "Local macOS arm64 and Chrome WebGPU candidate",
+  "passed": true,
+  "publicRelease": false,
+  "pending": [
+    "Developer ID and notarization",
+    "clean machine / other platforms",
+    "full redistribution and dependency audit",
+    "classroom user trials"
+  ],
+  "evidence": {
+    "verified": "20b40f5a11bd2ec093cc1109a160fd56bd79e9e104058b7a7232245c9e05e288",
+    "m3": "16aa3acc688be09f2f46b5379f9325f726c4df28243f24289d14fbfcd66356a7",
+    "m4": "4092b862bbeaed5fe1042d02c9ee3a8d40309150d1a3f3d6c743bd1a35f57a14",
+    "m5": "57fa0573a7de045e0570e6a4cce59157a19851083b29a94d18c882e528d17448",
+    "m6-start": "440f014288462527341a48376bcf80a439374c83619c3daaf9f9c64237571f69",
+    "teaching": "c3b2660015e6653abd71233ea083db54a11d883c6741060c671f83a1570f6967",
+    "ml-scale": "230656f2acc947596f49b47ce6aa69a6b37b7ca05e2c3229746a1fa57fbab4d2",
+    "cluster-scale": "d523ed3d068d263cc096f30509a805a6bf446233e88a2aed2ec859e1d4216d94",
+    "mac": "435e2c49f7b24ec27487412e0333a68f102c672e431c2eecebeb8eff10d80819",
+    "offline": "c0dbaffe982645822a36f761b53116764cbe0f9a0e91446c3367a40aad40f6ad"
+  },
+  "recovery": {
+    "guerryCheckpoints": 24,
+    "device": true,
+    "workerRestarts": 3,
+    "lifecycle": {
+      "visible": [
+        1,
+        6,
+        12,
+        24,
+        1
+      ],
+      "cycles": 100,
+      "first10": 136.68846130371094,
+      "last10": 137.48533630371094
+    }
+  },
+  "legacyWorkloads": {
+    "scatter": {
+      "frames": 60,
+      "queueP50_ms": 5.6974374999999995,
+      "queueP95_ms": 7.1460420000000004,
+      "brush_MiB": 311.4429016113281,
+      "peak_MiB": 313.3491516113281,
+      "maskSHA256": "5824414d2fc7ccea0aef2c782ada507ddb30603c08b06f97a4f4bc39f461902c"
+    },
+    "map": {
+      "frames": 60,
+      "queueP50_ms": 5.960125,
+      "queueP95_ms": 7.194500000000001,
+      "brush_MiB": 341.9976119995117,
+      "peak_MiB": 345.4741744995117,
+      "maskSHA256": "8c45e4671624aac8516872065a962cf3b51db6caa1d1084bfbad703c3bdf6e12"
+    },
+    "long": {
+      "frames": 360,
+      "queueP50_ms": 5.559854,
+      "queueP95_ms": 7.003042,
+      "brush_MiB": 312.2085380554199,
+      "peak_MiB": 314.9585494995117,
+      "maskSHA256": "b3ce11fe9ff0943055f9609d0d23434a9b81f130a48e6e34a6e2508cb15989dd"
+    }
+  },
+  "multiSHA256": "6ce7bbec3f33d50dfc3244db1cb7273e45ac786d7744e9998c90f90c7e35d7cb",
+  "summary": {
+    "desktop": {
+      "p50": 11.907,
+      "p95": 16.735,
+      "p99": 18.053,
+      "brushMiB": 570.28,
+      "pausedMiB": 411.35,
+      "finalMs": 13.444,
+      "peakMiB": 614.76,
+      "delivered": 10800,
+      "skipped": 0
+    },
+    "web": {
+      "p50": 12.2,
+      "p95": 15.267,
+      "p99": 17.833,
+      "brushMiB": 934.43,
+      "pausedMiB": 754.62,
+      "finalMs": 13.267,
+      "peakMiB": 1120.37,
+      "delivered": 10800,
+      "skipped": 0
+    }
+  }
+}

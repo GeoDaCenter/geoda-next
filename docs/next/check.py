@@ -191,7 +191,57 @@ def check_m10_archive():
     require(report("m10-guide")["comparisons"] == 18, "advanced guide")
 
 
+def check_m11_archive():
+    folder = HERE / "results/m11"
+
+    def report(name):
+        return json.loads((folder / (name + ".json")).read_bytes())
+
+    def verify(file, expected):
+        require(sha256(file.read_bytes()).hexdigest() == expected, f"M11 evidence changed {file.name}")
+
+    for name in ("m6", "m8", "m9", "m9-start", "m10", "m11", "lessons", "ui-lessons", "supplement"):
+        data = report(name)
+        require((name == "supplement" or data["passed"]) and data["evidence"], name)
+        for key, digest in data["evidence"].items():
+            verify(folder / (key + ".json"), digest)
+    for name, html in (("m8", "classroom"), ("m9", "ui-classroom"), ("m10", "m10-classroom"), ("m11", "m11-classroom")):
+        verify(folder / (html + ".html"), report(name)["workbookSHA256"])
+    for name, case in (("m9", "sensitivity"), ("m10", "transfer"), ("m11", "bounds")):
+        entry = report(f"m{int(name[1:])+1}-start")
+        require(entry["passed"], name + " promotion")
+        verify(folder / (name + ".json"), entry[name + "SHA256"])
+        for host in ("native", "web"):
+            verify(folder / (host + "-" + case + ".json"), entry["evidence"][host])
+    for name in ("m10", "m11"):
+        for key, digest in report(name)["references"].items():
+            require(Path(key).name == key, "reference filename")
+            verify(HERE.parents[1] / "tests/reference" / key, digest)
+    for stage, count in (("advanced", 10), ("rates", 8), ("fdr", 3), ("medoids", 3),
+                         ("counties", 1), ("places", 4), ("panel", 2), ("bounds", 1)):
+        a, b = (report(h + "-" + stage)["results"] for h in ("native", "web"))
+        require(a == b and len(a) == count, stage + " desktop/web")
+    chicago = [c for c in report("m10")["advanced"] if c["method"] == "tsne"]
+    require(len(chicago) == 3 and all(c["comparison"]["comparison"] == "coordinates"
+            and c["comparison"]["maxPointError"] <= 1e-5 and not c["legacyGroupSymmetricDifference"]
+            for c in chicago), "Chicago coordinate and brush parity")
+    m = report("m11")
+    require(len(m["trials"]) == m["negativeControls"] == 13 and m["referenceEvents"] == 39
+            and report("m11-guide")["comparisons"] == 31, "M11 linked cases")
+    for name in ("azp-scale", "spectral-scale"):
+        s = report(name)
+        require(s["passed"] and s["rows"] == 100000 and s["nativeSHA256"] == s["wasmSHA256"], name)
+    require(report("custom-inference")["inference"] == {"threshold": 0.05/85, "significant": 0,
+            "preservedSelection": "75"}, "inference and existing selection")
+    require(report("quick")["passed"] and report("performance")["full"]
+            and report("supplement")["rejected"]["accepted"] is False, "performance tiers")
+    groups = report("m12-start")["groups"]
+    require(len(groups) == 4 and sum(g["size"] for g in groups) == 77 and all(
+            g["size"] >= 6 and g["sum"] >= 200000 for g in groups), "M12 bounds")
+
+
 def main():
+    check_m11_archive()
     check_m10_archive()
     check_m9_archive()
     check_m7_archive()

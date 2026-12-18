@@ -225,6 +225,16 @@ async function run(ctx) {
     if (view === null) check(links.table.join() === '01', 'first table row');
     check(summary() === queen, 'selection changed analytical model');
   }
+  step = 'Custom Inference';
+  q('#spatial-open').click();
+  await until(() => q('#significance-filter'));
+  q('#significance-filter').click();
+  await until(() => q('#inference-apply').offsetWidth > 0);
+  q('#inference-apply').click();
+  await until(() => !q('#spatial-run') && summary()?.config.alpha === 0.05 / 85);
+  check((await verify(ctx,places)).join()==='75','FDR selection');
+  const filtered=summary();
+  check(filtered.stats.cluster.every(v=>v===0),'FDR threshold');
   step = 'Rook';
   await ctx.analyze({ field: 'Crm_prs', method: 'rook', permutations: 999, seed: 54321, alpha: 0.01 });
   check((await verify(ctx, places)).join() === '75', 'selection reset on reanalysis');
@@ -398,6 +408,7 @@ async function run(ctx) {
     queen,
     rook,
     main,
+    filtered,
     links,
     recovered: true,
     exchange: true,

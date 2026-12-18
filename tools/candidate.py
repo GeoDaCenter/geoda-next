@@ -41,12 +41,18 @@ def assemble(folder):
     (app.parent/"default_app.asar").unlink()
     for pattern in ["package.json","COPYING","assets/demo/*.geojson","assets/demo/MapLibre-LICENSE",
                     "apps/desktop/*.html","apps/desktop/*.cjs","apps/desktop/table.css",
-                    "apps/shared/commands.json","apps/shared/conditional.json",
+                    "apps/shared/commands.json","apps/shared/conditional.json","apps/shared/samples.json",
                     "dist/classroom.html","dist/toolbar.js","dist/study.js","dist/table.js","target/release/geoda-winit"]:
         for source in ROOT.glob(pattern):
             path = app/source.relative_to(ROOT)
             path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, path)
+    # The Electron main process builds File > Sample Data at runtime.
+    samples = json.loads((app/"apps/shared/samples.json").read_bytes())
+    for sample in samples:
+        relative = Path("assets/demo") / (sample + ".geojson")
+        if digest(app/relative) != digest(ROOT/relative):
+            raise ValueError(f"Packaged sample changed: {sample}")
     for name in ("LICENSE", "LICENSES.chromium.html"):
         shutil.copyfile(ELECTRON/name, app/("Electron-" + name))
     for name in ("react","react-dom","scheduler"):

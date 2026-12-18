@@ -1,0 +1,24 @@
+{
+  "evidence": {
+    "custom-inference": "036f6fc1d97b76494a026a41d3eedd34db60653041a0c17b6bdd7f703b2abe15",
+    "native-filter": "9a9824969e36c740fb00803219ca9bda49a673a2637717f4026e2d9ca0b1f9ac",
+    "web-filter": "ff574555018909d8e4c246af3fea79f61c98b070d5d9eeece43ab9c53a6ce08e",
+    "quick": "c115dfea5fc7a8d8d1bb56d6b2e11de3d9e2160d6f7987b9beeaca1c65e4fdb0"
+  },
+  "rejected": {
+    "attempt": 1,
+    "host": "web",
+    "trial": 3,
+    "accepted": false,
+    "reason": "Workspace visibility changed",
+    "phases": [
+      "blank",
+      "load",
+      "ready",
+      "warmup",
+      "measure",
+      "pause"
+    ],
+    "logSHA256": "555fb72ae6a6aa0bee8a131e6bc1835566212a421269ba71fbbe17172560cb22"
+  }
+}

@@ -23,7 +23,7 @@ async function inspect(kind, action, params) {
   const all = (s) => Array.from(root().querySelectorAll(s));
   const frame = () => new Promise((r) => requestAnimationFrame(r));
   async function wait(f, tag) {
-    const end = performance.now() + 25000;
+    const end = performance.now() + (params?.stage === 'panel' ? 65000 : 25000);
     do {
       const err = document.querySelector('[role=alert]');
       if (err) throw Error(kind + ' ' + err.textContent);
@@ -73,6 +73,9 @@ async function inspect(kind, action, params) {
       if (other) await change(el, other);
       await change(el, v);
     }
+    // A Gaussian profile retains the previous K-NN value in the disabled control.
+    if (kind === 'spectral' && options.affinity === 'gaussian')
+      await change(q('[data-setting=neighbors]'), options.neighbors);
     for (const [k, v] of Object.entries(options)) {
       const el = q('[data-setting="' + k + '"]');
       if (!el) throw Error(kind + ' missing control ' + k);
@@ -130,6 +133,20 @@ async function inspect(kind, action, params) {
         exported.push(values.map(Number));
       }
       result.output = { metrics, header, keys, values: exported.map((r) => r[0]) };
+      if (kind === 'pam') result.output.representatives = q('[data-medoids]').innerText.split(' · ')[1].split(' / ');
+      if (kind === 'inference') {
+        result.output.warning = root().innerText.includes('below permutation resolution');
+        result.output.probabilities = [];
+        do {
+          for (const el of all('[data-record]')) result.output.probabilities.push(+el.innerText.split('p ')[1]);
+          const next = all('button').find(b => b.textContent === 'Next');
+          if (next.disabled) break;
+          next.click();
+          await frame();
+        } while (result.output.probabilities.length <= keys.length);
+        const prev = all('button').find(b => b.textContent === 'Previous');
+        while (!prev.disabled) { prev.click(); await frame(); }
+      }
       if (kind === 'tsne') {
         const coordinates = () =>
           all('[data-scatter] circle').map((dot) => dot.dataset.coordinate.split(',').map(Number));
@@ -173,6 +190,13 @@ async function inspect(kind, action, params) {
     }
     return result;
   }
+  if (action === 'secondary') {
+    const el = all('[data-group]').find(g => g.innerText.startsWith(params + ' ·'));
+    if (!el || el.disabled) throw Error('No secondary group ' + params);
+    el.click();
+    await wait(() => el.ariaPressed === 'true', 'secondary highlight');
+    return Number(root().dataset.count);
+  }
   if (action === 'brush') {
     const el = q('[data-group]:enabled');
     el.scrollIntoView({ block: 'center' });
@@ -202,6 +226,10 @@ async function inspect(kind, action, params) {
       slot = xy.findIndex(
         ([x, y], i) => i >= 2 && xy.every(([u, v], j) => i === j || Math.hypot(u - x, v - y) > 8)
       );
+      if (slot < 0 && xy.length > 1500) {
+        // Dense click goes to the nearest mark. Avoid ties and pixel rounding.
+        slot = xy.findIndex(([x,y],i)=>i>=2 && xy.every(([u,v],j)=>i===j || Math.hypot(u-x,v-y)>2));
+      }
       if (slot < 0) throw Error('Need an isolated point');
       const svg = q('[data-scatter]');
       svg.scrollIntoView({ block: 'center' });
@@ -274,7 +302,7 @@ async function exercise(host, sensitivity = false, plan = null) {
   for (const [sample, rows, methods] of schedule) {
     await host.load(sample, rows);
     for (const method of methods) {
-      const config = plan ? { menu: plan.stage === 'rates' ? 'Map' : 'Clusters' } : cases[method];
+      const config = plan ? { menu: plan.menu || (plan.stage === 'rates' ? 'Map' : 'Clusters') } : cases[method];
       const drive = await host.open(config.menu, method);
       for (const k of plan ? plan.methods[method] : sensitivity ? [1, 4, 8] : [null]) {
         const settings = plan
@@ -301,6 +329,8 @@ async function exercise(host, sensitivity = false, plan = null) {
         if (plan) {
           entry.rowKey = await drive('row');
           entry.fromRow = await host.check(1);
+          if (method === 'pam' || method === 'inference')
+            entry.secondary = await host.check(await drive('secondary', method === 'pam' ? 'Medoids' : 'All unadjusted'));
         }
         results.push({ ...entry, sample, rows, method, menu: config.menu, first, group, reverse, table });
       }

@@ -1,0 +1,27 @@
+{
+  "stage": "M12 entry",
+  "passed": true,
+  "groups": [
+    {
+      "size": 30,
+      "sum": 1284250
+    },
+    {
+      "size": 21,
+      "sum": 1797611
+    },
+    {
+      "size": 20,
+      "sum": 893801
+    },
+    {
+      "size": 6,
+      "sum": 351733
+    }
+  ],
+  "m11SHA256": "936cd9ef9cff362fc7fd7c9223cc113bd97764534962dd39a8b85b7b02de2eeb",
+  "evidence": {
+    "native": "e356dc0bd7a328d86113a8f61a9152c4759b3d00f89d24f34b70c9caa36a76aa",
+    "web": "e8f316abdddd26900b261463a5d71e147a0c92c63e2ce82211a2ff826ecd59cb"
+  }
+}
