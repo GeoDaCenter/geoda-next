@@ -1,0 +1,57 @@
+{
+  "ols": {
+    "model": "ols",
+    "y": "medinc",
+    "x": [
+      "unemprt",
+      "lt_high"
+    ],
+    "weights": "queen"
+  },
+  "lag": {
+    "model": "lag",
+    "y": "medinc",
+    "x": [
+      "unemprt",
+      "lt_high"
+    ],
+    "weights": "queen"
+  },
+  "error": {
+    "model": "error",
+    "y": "medinc",
+    "x": [
+      "unemprt",
+      "lt_high"
+    ],
+    "weights": "queen"
+  },
+  "kmeans": {
+    "model": "kmeans",
+    "x": [
+      "unemprt",
+      "lt_high"
+    ],
+    "k": 3,
+    "seed": 12345
+  },
+  "ward": {
+    "model": "ward",
+    "x": [
+      "unemprt",
+      "lt_high"
+    ],
+    "k": 3,
+    "seed": 12345
+  },
+  "lowess": {
+    "model": "lowess",
+    "x": [
+      "unemprt",
+      "medinc"
+    ],
+    "span": 0.2,
+    "iterations": 5,
+    "delta": 0.02
+  }
+}

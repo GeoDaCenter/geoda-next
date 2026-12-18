@@ -3,7 +3,7 @@
 use crate::dataset::Dataset;
 use serde_json::{json, Value};
 
-fn norm(x: &[f64]) -> f64 {
+pub(super) fn norm(x: &[f64]) -> f64 {
     let max = x.iter().fold(0.0f64, |m, x| m.max(x.abs()));
     if max == 0. {
         return 0.;
@@ -12,10 +12,14 @@ fn norm(x: &[f64]) -> f64 {
 }
 
 fn normalized(ds: &Dataset, name: &str) -> Result<(Vec<f64>, f64, f64), String> {
-    let mut x = ds.numeric(name);
+    let x = ds.numeric(name);
     if x.len() != ds.keys.len() || x.iter().any(|a| !a.is_finite()) {
         return Err(format!("Expected a complete numeric column: {name}"));
     }
+    center_scale(x, name)
+}
+
+pub(super) fn center_scale(mut x: Vec<f64>, name: &str) -> Result<(Vec<f64>, f64, f64), String> {
     // Mean relative to a nearby origin avoids losing small deviations of
     // variables with a large common offset. A constant centers to exact zero.
     let origin = x[0];
@@ -35,7 +39,7 @@ fn normalized(ds: &Dataset, name: &str) -> Result<(Vec<f64>, f64, f64), String> 
 
 // In-place Householder QR of [X | y]. The final column holds Q' y;
 // entries below its first p rows are the rotated residuals.
-fn factor(columns: &mut [Vec<f64>]) -> Result<(), String> {
+pub(super) fn factor(columns: &mut [Vec<f64>]) -> Result<(), String> {
     let n = columns[0].len();
     for k in 0..columns.len() - 1 {
         let (left, rest) = columns.split_at_mut(k + 1);
@@ -60,7 +64,7 @@ fn factor(columns: &mut [Vec<f64>]) -> Result<(), String> {
 
 // Solve R b = rhs, then undo predictor scaling and centering. For the
 // intercept, means[0] is zero and scales[0] is the norm of the column of ones.
-fn solve(r: &[Vec<f64>], rhs: &mut [f64], means: &[f64], scales: &[f64]) {
+pub(super) fn solve(r: &[Vec<f64>], rhs: &mut [f64], means: &[f64], scales: &[f64]) {
     for j in (0..rhs.len()).rev() {
         for k in j + 1..rhs.len() {
             rhs[j] -= r[k][j] * rhs[k];

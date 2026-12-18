@@ -1,0 +1,981 @@
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+
+// GeoDa HingeStats uses medians of halves including the center on odd samples.
+export function boxStats(values, hinge = 1.5) {
+  const sorted = values.filter(Number.isFinite).sort((a, b) => a - b);
+  const n = sorted.length;
+  if (!n) return null;
+  const at = (i) => (sorted[Math.floor(i)] + sorted[Math.ceil(i)]) / 2;
+  const offset = (Math.ceil(n / 2) - 1) / 2;
+  const q1 = at(offset),
+    median = at((n - 1) / 2),
+    q3 = at(n - 1 - offset);
+  const iqr = q3 - q1;
+  return {
+    n,
+    min: sorted[0],
+    q1,
+    median,
+    q3,
+    max: sorted[n - 1],
+    iqr,
+    lower: q1 - hinge * iqr,
+    upper: q3 + hinge * iqr,
+  };
+}
+
+const titles = {
+  box: 'Box Plot',
+  pcp: 'Parallel Coordinate Plot',
+  matrix: 'Scatter Plot Matrix',
+  conditional: 'Conditional Plot',
+  '3d': '3D Scatter Plot',
+  lowess: 'Scatter Plot · LOWESS',
+};
+const ink = '#183e61',
+  muted = '#53728b',
+  blue = '#2c74b0',
+  teal = '#007d75',
+  orange = '#ff6809',
+  grid = '#e4edf1';
+const finite = Number.isFinite;
+const fmt = (x) =>
+  finite(x) ? Number(x.toPrecision(5)).toLocaleString('en-US', { maximumSignificantDigits: 5 }) : '—';
+function domain(v) {
+  let min = Infinity,
+    max = -Infinity;
+  for (const a of v)
+    if (finite(a)) {
+      min = Math.min(min, a);
+      max = Math.max(max, a);
+    }
+  if (!finite(min)) return [0, 1];
+  if (min === max) {
+    const d = Math.max(1, Math.abs(min) * 0.01);
+    return [min - d, min + d];
+  }
+  return [min, max];
+}
+const unit = (x, [a, b]) => (x - a) / (b - a);
+function cuts(v) {
+  const sorted = v.filter(finite).sort((a, b) => a - b);
+  return [1, 2].map((k) => sorted[Math.ceil((sorted.length * k) / 3) - 1]);
+}
+const bucket = (v, [lo, hi]) => (v <= lo ? 0 : v <= hi ? 1 : 2);
+const groupLabel = (k, [lo, hi]) => ['≤ ' + fmt(lo), fmt(lo) + ' – ' + fmt(hi), '> ' + fmt(hi)][k];
+
+// A single display list supplies both visible marks and brush targets. Matrix
+// duplicates and histogram bins resolve to sets of immutable source slots.
+function makeScene(ctx, W, H, opts) {
+  const { kind, columns, names, hinge, angles, facet, standard, curve, delta } = opts;
+  const vars = names.map((k) => columns[k]);
+  const [a, b, c, d] = vars;
+  const ranges = vars.map(domain);
+  // A four-variable matrix draws twelve point marks per row. Keep dense
+  // geometry in typed arrays, with one exact source slot per mark.
+  const multiplier = kind === 'matrix' ? vars.length * (vars.length - 1) : kind === 'pcp' ? 0 : 1;
+  const capacity = a.length * multiplier;
+  const points = {
+    count: 0,
+    x: new Float32Array(capacity),
+    y: new Float32Array(capacity),
+    slots: new Uint32Array(capacity),
+    radius: new Float32Array(capacity),
+  };
+  const palette = [],
+    colors = new Uint8Array(capacity);
+  const annotations = [],
+    lines = [],
+    bars = [];
+  const visible = new Set();
+  function dot(x, y, i, r = 3, color = blue) {
+    const j = points.count++;
+    points.x[j] = x;
+    points.y[j] = y;
+    points.slots[j] = i;
+    points.radius[j] = r;
+    const swatch = palette.indexOf(color);
+    colors[j] = swatch < 0 ? palette.push(color) - 1 : swatch;
+    visible.add(i);
+  }
+  function path(vertices, color = grid, width = 1) {
+    ctx.beginPath();
+    for (const [x, y] of vertices) ctx.lineTo(x, y);
+    ctx.lineWidth = width;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+  }
+  const line = (x1, y1, x2, y2, col, width) =>
+    path(
+      [
+        [x1, y1],
+        [x2, y2],
+      ],
+      col,
+      width
+    );
+  function label(s, x, y, align = 'center', color = muted, size = 11, bold = false, limit = W) {
+    ctx.font = (bold ? '600 ' : '') + size + 'px system-ui,sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = align;
+    ctx.fillStyle = color;
+    ctx.fillText(s, x, y, limit);
+  }
+  function frame(x, y, w, h) {
+    ctx.fillStyle = '#f8fbfd';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#d3e2ec';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x, y, w, h);
+  }
+  function axis(x, y, w, h, dx, dy) {
+    for (let j = 0; j <= 4; j++) {
+      const f = j / 4;
+      if (dy) {
+        const yp = y + h * (1 - f);
+        line(x, yp, x + w, yp);
+        label(fmt(dy[0] + f * (dy[1] - dy[0])), x - 8, yp, 'right', muted, 11, false, x - 10);
+      }
+      if (dx) {
+        const xp = x + w * f;
+        line(xp, y, xp, y + h);
+        label(fmt(dx[0] + f * (dx[1] - dx[0])), xp, y + h + 14, 'center', muted, 11, false, 70);
+      }
+    }
+  }
+  function histogram(rows, v, dx, x, y, w, h) {
+    const bins = Array.from({ length: 8 }, () => []);
+    for (const i of rows) bins[Math.min(7, Math.floor(unit(v[i], dx) * 8))].push(i);
+    const top = Math.max(1, ...bins.map((bin) => bin.length));
+    bins.forEach((slots, k) => {
+      if (!slots.length) return;
+      const height = (h * slots.length) / top;
+      const bar = { slots, x: x + (w * k) / 8, y: y + h - height, w: w / 8 - 1, h: height };
+      bars.push(bar);
+      ctx.fillStyle = blue;
+      ctx.fillRect(bar.x, bar.y, bar.w, bar.h);
+      for (const i of slots) visible.add(i);
+    });
+  }
+  function box(rows, v, dy, x, y, w, h, stats) {
+    if (!stats) return;
+    const center = x + w * 0.5,
+      bw = Math.min(95, w * 0.4);
+    const Y = (val) => y + h * (1 - unit(val, dy));
+    const { lower, upper, q1, q3, median } = stats;
+    line(center, Y(upper), center, Y(lower), ink);
+    for (const val of [lower, upper]) line(center - bw * 0.25, Y(val), center + bw * 0.25, Y(val), ink, 1.4);
+    ctx.fillStyle = '#d5eaf8';
+    ctx.fillRect(center - bw / 2, Y(q3), bw, Y(q1) - Y(q3));
+    ctx.strokeStyle = blue;
+    ctx.strokeRect(center - bw / 2, Y(q3), bw, Y(q1) - Y(q3));
+    line(center - bw / 2, Y(median), center + bw / 2, Y(median), ink, 2.5);
+    for (const i of rows) {
+      const offset = (((i * 0.61803398875) % 1) - 0.5) * bw * 0.84;
+      const outlier = v[i] < lower || v[i] > upper;
+      dot(center + offset, Y(v[i]), i, outlier ? 4 : w < 240 ? 2.3 : 3, outlier ? '#ac3781' : blue);
+    }
+  }
+  const ids = Array.from({ length: a.length }, (_, i) => i);
+  const valid =
+    kind === 'matrix' || kind === 'conditional' ? [] : ids.filter((i) => vars.every((v) => finite(v[i])));
+  let caption = '';
+  if (kind === 'box') {
+    const stat = opts.box;
+    if (stat) {
+      const { q1, q3, median, min, max, lower, upper, iqr } = stat;
+      const dy = domain([min, max, lower, upper]);
+      const x = 78,
+        y = 27,
+        w = W - 285,
+        h = H - 67;
+      axis(x, y, w, h, null, dy);
+      box(valid, a, dy, x, y, w, h, stat);
+      label(names[0], x + w / 2, H - 16, 'center', ink, 12, true, w);
+      const items = [
+        ['Maximum', max],
+        ['Upper hinge', q3],
+        ['Median', median],
+        ['Lower hinge', q1],
+        ['Minimum', min],
+        ['IQR', iqr],
+        ['Outliers', valid.filter((i) => a[i] < lower || a[i] > upper).length],
+      ];
+      const gap = Math.min((H - 32) / 8, 37),
+        top = (H - gap * 8) / 2;
+      frame(W - 187, top, 171, gap * 8);
+      items.forEach(([name, v], i) => {
+        const py = top + (i + 1) * gap;
+        label(name, W - 176, py, 'left', muted);
+        label(fmt(v), W - 27, py, 'right', i === 6 ? '#ac3781' : ink, 12, true, 79);
+      });
+      caption = 'Fences ' + fmt(lower) + ' to ' + fmt(upper) + ' · purple marks indicate outliers';
+    }
+  }
+  if (kind === 'pcp') {
+    const x = 127,
+      w = W - x - 50,
+      y = (j) => 32 + (j * (H - 65)) / (vars.length - 1);
+    const limits = vars.map((v) => domain(valid.map((i) => v[i])));
+    const transforms = vars.map((v) => {
+      const mean = valid.reduce((s, i) => s + v[i], 0) / valid.length;
+      const sd = Math.sqrt(valid.reduce((s, i) => s + (v[i] - mean) ** 2, 0) / (valid.length - 1)) || 1;
+      return (value) => (value - mean) / sd;
+    });
+    const all = domain(limits.flatMap((pair, j) => pair.map(transforms[j])));
+    const X = (j, v) => x + w * (standard ? unit(transforms[j](v), all) : unit(v, limits[j]));
+    if (standard) {
+      const zero = x + w * unit(0, all);
+      line(zero, y(0), zero, y(vars.length - 1), '#8bc6c0', 2);
+    }
+    names.forEach((name, j) => {
+      const row = y(j);
+      line(x, row, x + w, row, '#a0b6c9', 1.5);
+      label(name, x - 13, row, 'right', ink, 12, true, x - 19);
+      for (let k = 0; k <= 4; k++) {
+        const [l, r] = standard ? all : limits[j],
+          xp = x + (k * w) / 4;
+        line(xp, row - 4, xp, row + 4, '#819caf');
+        annotations.push({ text: fmt(l + (k * (r - l)) / 4), x: xp, y: row - 15 });
+      }
+    });
+    for (const i of valid) {
+      const coords = vars.map((v, j) => [X(j, v[i]), y(j)]);
+      lines.push({ coords, i });
+      visible.add(i);
+    }
+    ctx.globalAlpha = Math.min(0.64, Math.max(0.045, 6 / Math.sqrt(valid.length)));
+    for (const l of lines) path(l.coords, blue, 1.15);
+    ctx.globalAlpha = 1;
+    caption = standard
+      ? 'Standardized values · teal line at 0'
+      : 'Original values · each axis has its own range';
+  }
+  if (kind === 'matrix') {
+    const k = vars.length,
+      w = (W - 110) / k,
+      h = (H - 38) / k;
+    vars.forEach((v, j) => {
+      label(names[j], 97 + (j + 0.5) * w, 15, 'center', ink, 12, true, w - 10);
+      label(names[j], 86, 30 + (j + 0.5) * h, 'right', ink, 12, true, 79);
+      vars.forEach((u, l) => {
+        const x = 97 + l * w,
+          y = 30 + j * h;
+        frame(x, y, w - 4, h - 4);
+        const rows = ids.filter((i) => finite(v[i]) && finite(u[i]));
+        if (j === l) {
+          histogram(rows, v, ranges[j], x + 6, y + 8, w - 16, h - 20);
+        } else {
+          for (const i of rows)
+            dot(
+              x + 7 + (w - 18) * unit(u[i], ranges[l]),
+              y + 7 + (h - 18) * (1 - unit(v[i], ranges[j])),
+              i,
+              2.1,
+              j > l ? blue : teal
+            );
+        }
+      });
+    });
+    caption = 'Columns X · rows Y · diagonal histograms use eight equal-width bins';
+  }
+  if (kind === 'conditional') {
+    const s = cuts(c),
+      t = d ? cuts(d) : null;
+    const rows = d ? 3 : 1,
+      w = (W - 122) / 3,
+      h = (H - 75) / rows;
+    const groups = Array.from({ length: rows * 3 }, () => []);
+    for (const i of ids)
+      if (finite(a[i]) && (facet !== 'scatter' || finite(b[i])) && finite(c[i]) && (!d || finite(d[i]))) {
+        groups[(d ? 2 - bucket(d[i], t) : 0) * 3 + bucket(c[i], s)].push(i);
+      }
+    const stats =
+      facet !== 'box'
+        ? []
+        : groups.map((g) =>
+            boxStats(
+              g.map((i) => a[i]),
+              hinge
+            )
+          );
+    const dy = domain(stats.flatMap((s) => (s ? [s.min, s.max, s.lower, s.upper] : [])));
+    label(names[2], 100 + w * 1.5, 14, 'center', ink, 12, true, W - 128);
+    if (d) label(names[3], 90, 35, 'right', ink, 12, true, 80);
+    for (let j = 0; j < 3; j++)
+      label(groupLabel(j, s), 100 + w * (j + 0.5), 34, 'center', muted, 11, false, w - 6);
+    groups.forEach((group, k) => {
+      const j = Math.floor(k / 3),
+        x = 100 + (k % 3) * w,
+        y = 48 + j * h;
+      if (d && k % 3 === 0) label(groupLabel(2 - j, t), 90, y + h / 2, 'right', muted, 11, false, 82);
+      frame(x, y, w - 6, h - 6);
+      label('n = ' + group.length, x + 7, y + 11, 'left', muted, 10);
+      if (facet === 'box') box(group, a, dy, x + 5, y + 10, w - 16, h - 26, stats[k]);
+      else if (facet === 'histogram') histogram(group, a, ranges[0], x + 5, y + 22, w - 16, h - 33);
+      else
+        for (const i of group)
+          dot(
+            x + 8 + (w - 22) * unit(a[i], ranges[0]),
+            y + 20 + (h - 34) * (1 - unit(b[i], ranges[1])),
+            i,
+            2.7
+          );
+    });
+    label(
+      facet === 'scatter' ? names[1] + ' × ' + names[0] : names[0],
+      100 + w * 1.5,
+      H - 12,
+      'center',
+      ink,
+      11,
+      true
+    );
+    caption =
+      'Quantile groups · ties stay together' +
+      (facet === 'histogram' ? ' · separate count scales' : ' · shared value scales');
+  }
+  if (kind === 'lowess') {
+    const dx = ranges[0],
+      dy = domain([...b, ...curve]),
+      x = 86,
+      y = 32,
+      w = W - 135,
+      h = H - 86;
+    axis(x, y, w, h, dx, dy);
+    label(names[0], x + w / 2, H - 14, 'center', ink, 12, true, w);
+    label(names[1], x, 12, 'left', ink, 12, true, w * 0.5);
+    const X = (v) => x + w * unit(v, dx),
+      Y = (v) => y + h * (1 - unit(v, dy));
+    for (const i of valid) dot(X(a[i]), Y(b[i]), i, 3.5);
+    path(
+      valid
+        .slice()
+        .sort((i, j) => a[i] - a[j])
+        .map((i) => [X(a[i]), Y(curve[i])]),
+      teal,
+      2.7
+    );
+    caption = 'Teal curve · LOWESS smoother · delta ' + delta;
+  }
+  if (kind === '3d') {
+    const [yaw, pitch] = angles.map((a) => (a * Math.PI) / 180);
+    const size = Math.max(1, Math.min(W - 110, H - 37)) * 0.5;
+    const view = ([x, y, z]) => {
+      const X = x * Math.cos(yaw) - y * Math.sin(yaw),
+        Y = x * Math.sin(yaw) + y * Math.cos(yaw);
+      const depth = Y * Math.cos(pitch) - z * Math.sin(pitch);
+      const Z = Y * Math.sin(pitch) + z * Math.cos(pitch);
+      const scale = 3.8 / (3.8 + depth);
+      return [W / 2 + size * X * scale, H / 2 - size * Z * scale, depth, scale];
+    };
+    const corner = [-0.5, -0.5, -0.5];
+    const endpoints = [0, 1, 2].map((j) => corner.map((v, k) => (j === k ? 0.5 : v)));
+    for (let j = 0; j < 3; j++) {
+      for (let mask = 0; mask < 8; mask++) {
+        if (mask & (1 << j)) continue;
+        const from = corner.map((v, i) => (mask & (1 << i) ? 0.5 : v));
+        const to = from.slice();
+        to[j] = 0.5;
+        path([view(from), view(to)], mask ? '#bcd0de' : ink, mask ? 1 : 1.7);
+      }
+      const [u, v] = view(endpoints[j]);
+      label(
+        names[j],
+        u + (u > W / 2 ? 9 : -9),
+        v,
+        u > W / 2 ? 'left' : 'right',
+        ink,
+        12,
+        true,
+        Math.min(116, Math.min(u, W - u) - 10)
+      );
+    }
+    const xyz = valid.map((i) => [i, ...view(vars.map((v, j) => unit(v[i], ranges[j]) - 0.5))]);
+    xyz.sort((u, v) => v[3] - u[3]);
+    for (const [i, x, y, z, scale] of xyz) dot(x, y, i, 4.5 * scale, z > 0 ? '#508db2' : '#116190');
+    caption = 'Perspective · ' + angles[0] + '° azimuth · ' + angles[1] + '° elevation';
+  }
+  if (!visible.size)
+    label('No complete observations for these variables', W / 2, H / 2, 'center', ink, 13, true);
+  const dense = points.count > 50000;
+  if (!dense) ctx.globalAlpha = 0.72;
+  for (let j = 0; j < points.count; j++) {
+    if (!j || colors[j] !== colors[j - 1]) ctx.fillStyle = palette[colors[j]];
+    if (dense) ctx.fillRect(points.x[j] - 1, points.y[j] - 1, 2, 2);
+    else {
+      ctx.beginPath();
+      ctx.arc(points.x[j], points.y[j], points.radius[j], 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+  return { points, lines, bars, visible, caption, annotations };
+}
+
+// Clip each PCP segment against the brush. Both of its endpoints may lie
+// outside the selection, including when the brush sits between two axes.
+function intersects([x, y], [xx, yy], left, top, right, bottom) {
+  let start = 0,
+    end = 1;
+  for (const [dist, rate] of [
+    [x - left, xx - x],
+    [right - x, x - xx],
+    [y - top, yy - y],
+    [bottom - y, y - yy],
+  ]) {
+    if (!rate && dist < 0) return false;
+    if (rate > 0) start = Math.max(start, -dist / rate);
+    if (rate < 0) end = Math.min(end, -dist / rate);
+  }
+  return start <= end;
+}
+function hits(scene, [x, y], [xx, yy]) {
+  const single = Math.abs(x - xx) < 3 && Math.abs(y - yy) < 3;
+  const selected = new Set();
+  const left = Math.min(x, xx),
+    right = Math.max(x, xx),
+    top = Math.min(y, yy),
+    bottom = Math.max(y, yy);
+  let nearest = Infinity,
+    slot = -1;
+  function pick(i, d2) {
+    if (d2 <= nearest) {
+      slot = i;
+      nearest = d2;
+    }
+  }
+  const { points } = scene;
+  for (let j = 0; j < points.count; j++) {
+    const u = points.x[j],
+      v = points.y[j];
+    if (single) {
+      const d2 = (x - u) ** 2 + (y - v) ** 2;
+      if (d2 <= (points.radius[j] + 4) ** 2) pick(points.slots[j], d2);
+    } else if (u >= left && u <= right && v >= top && v <= bottom) selected.add(points.slots[j]);
+  }
+  for (const { coords, i } of scene.lines) {
+    for (let j = 1; j < coords.length; j++) {
+      const [u, v] = coords[j - 1],
+        [a, b] = coords[j];
+      if (!single) {
+        if (intersects(coords[j - 1], coords[j], left, top, right, bottom)) {
+          selected.add(i);
+          break;
+        }
+      } else {
+        const dx = a - u,
+          dy = b - v;
+        const f = Math.max(0, Math.min(1, ((x - u) * dx + (y - v) * dy) / (dx * dx + dy * dy)));
+        const d2 = (x - u - f * dx) ** 2 + (y - v - f * dy) ** 2;
+        if (d2 <= 25) pick(i, d2);
+      }
+    }
+  }
+  if (slot >= 0) return [slot];
+  for (const b of scene.bars) {
+    if (b.x <= right && b.x + b.w >= left && b.y <= bottom && b.y + b.h >= top)
+      for (const i of b.slots) selected.add(i);
+  }
+  return Array.from(selected).sort((a, b) => a - b);
+}
+
+function paint(canvas, scene, selected, gesture) {
+  const ctx = canvas.getContext('2d');
+  const slots = new Set(selected);
+  let n = 0;
+  for (const i of slots) if (scene.visible.has(i)) n++;
+  canvas.dataset.selected = n;
+  canvas.dataset.visible = scene.visible.size;
+  ctx.resetTransform();
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.globalAlpha = slots.size ? 0.84 : 1;
+  ctx.drawImage(scene.base, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.scale(scene.dpr, scene.dpr);
+  ctx.fillStyle = orange;
+  ctx.strokeStyle = orange;
+  ctx.lineWidth = 2;
+  if (n) {
+    for (const { i, coords } of scene.lines) {
+      if (!slots.has(i)) continue;
+      ctx.beginPath();
+      for (const [x, y] of coords) ctx.lineTo(x, y);
+      ctx.stroke();
+    }
+    const { points } = scene;
+    for (let j = 0; j < points.count; j++) {
+      if (!slots.has(points.slots[j])) continue;
+      if (points.count > 50000) ctx.fillRect(points.x[j] - 1.5, points.y[j] - 1.5, 3, 3);
+      else {
+        ctx.beginPath();
+        ctx.arc(points.x[j], points.y[j], points.radius[j] + 1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    for (const b of scene.bars) {
+      let count = 0;
+      for (const i of b.slots) if (slots.has(i)) count++;
+      const dy = (b.h * count) / b.slots.length;
+      ctx.fillRect(b.x, b.y + b.h - dy, b.w, dy);
+    }
+  }
+  if (scene.annotations.length) {
+    ctx.font = '11px system-ui,sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    ctx.strokeStyle = '#fffffffa';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 4;
+    ctx.fillStyle = ink;
+    for (const { text, x, y } of scene.annotations) {
+      ctx.strokeText(text, x, y);
+      ctx.fillText(text, x, y);
+    }
+  }
+  if (gesture && !gesture.rotation) {
+    const [x, y] = gesture.start,
+      [u, v] = gesture.current;
+    ctx.fillStyle = '#007d7520';
+    ctx.strokeStyle = teal;
+    ctx.lineWidth = 1.4;
+    ctx.fillRect(x, y, u - x, v - y);
+    ctx.strokeRect(x, y, u - x, v - y);
+  }
+}
+function anchor(scene) {
+  if (scene.points.count) {
+    const x = scene.points.x[0],
+      y = scene.points.y[0];
+    return { x, y, slot: hits(scene, [x, y], [x, y])[0] };
+  }
+  if (scene.lines.length) {
+    const [x, y] = scene.lines[0].coords[0];
+    return { x, y, slot: hits(scene, [x, y], [x, y])[0] };
+  }
+  if (scene.bars.length) {
+    const { x, y, w, h, slots } = scene.bars[0];
+    return { x: x + w / 2, y: y + h / 2, slot: slots[0] };
+  }
+  return null;
+}
+const camera = [35, 23];
+const mode = (e) =>
+  e.altKey ? 'subtract' : e.metaKey || e.ctrlKey ? 'toggle' : e.shiftKey ? 'add' : 'replace';
+
+function Plot({ options, data, selected, onSelect, onPreview, onCancel, rotate, setAngles }) {
+  const canvas = useRef(),
+    scene = useRef(),
+    drag = useRef(),
+    tick = useRef();
+  const [caption, setCaption] = useState(''),
+    [hover, setHover] = useState('');
+  const latest = useRef();
+  latest.current = { selected, onCancel };
+  function stop() {
+    cancelAnimationFrame(tick.current);
+    tick.current = undefined;
+    const g = drag.current;
+    drag.current = null;
+    if (g && g.preview) latest.current.onCancel?.();
+    if (canvas.current && scene.current) paint(canvas.current, scene.current, latest.current.selected);
+  }
+  useLayoutEffect(() => {
+    const el = canvas.current;
+    function build() {
+      const W = el.clientWidth,
+        H = el.clientHeight;
+      if (!W || !H) return;
+      const dpr = Math.min(3, window.devicePixelRatio || 1);
+      const base = document.createElement('canvas');
+      el.width = base.width = Math.round(W * dpr);
+      el.height = base.height = Math.round(H * dpr);
+      const ctx = base.getContext('2d');
+      ctx.scale(dpr, dpr);
+      const model = makeScene(ctx, W, H, options);
+      scene.current = { ...model, dpr, base };
+      el.dataset.anchor = JSON.stringify(anchor(model));
+      setCaption(model.caption);
+      setHover('');
+      paint(el, scene.current, latest.current.selected);
+    }
+    build();
+    const observer = new ResizeObserver(([entry]) => {
+      if (
+        !scene.current ||
+        Math.round(entry.target.clientWidth * scene.current.dpr) !== el.width ||
+        Math.round(entry.target.clientHeight * scene.current.dpr) !== el.height
+      )
+        build();
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [options]);
+  useLayoutEffect(() => {
+    if (scene.current) paint(canvas.current, scene.current, selected, drag.current);
+  }, [selected]);
+  useLayoutEffect(() => {
+    window.addEventListener('blur', stop);
+    return () => {
+      window.removeEventListener('blur', stop);
+      stop();
+    };
+  }, []);
+  function point(e) {
+    const rect = canvas.current.getBoundingClientRect();
+    return [e.clientX - rect.left, e.clientY - rect.top];
+  }
+  function down(e) {
+    if (e.button !== 0 || drag.current || !scene.current) return;
+    cancelAnimationFrame(tick.current);
+    tick.current = null;
+    const pos = point(e);
+    e.currentTarget.focus({ preventScroll: true });
+    if (e.currentTarget.hasPointerCapture && e.currentTarget.isConnected) {
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch (err) {
+        if (e.isTrusted) throw err;
+      }
+    }
+    drag.current = {
+      id: e.pointerId,
+      start: pos,
+      current: pos,
+      mode: mode(e),
+      rotation: rotate ? options.angles : null,
+    };
+  }
+  function apply(g, finish) {
+    if (g.rotation) {
+      const [u, v] = g.start,
+        [x, y] = g.current;
+      const [a, b] = g.rotation;
+      setAngles([
+        Math.round(a + (x - u) * 0.65) % 360,
+        Math.min(89, Math.max(-89, Math.round(b + (y - v) * 0.5))),
+      ]);
+      return;
+    }
+    const slots = hits(scene.current, g.start, g.current);
+    if (finish) onSelect(slots, g.mode);
+    else {
+      if (onPreview) {
+        g.preview = true;
+        onPreview(slots, g.mode);
+      }
+      paint(canvas.current, scene.current, selected, g);
+    }
+  }
+  function move(e) {
+    const g = drag.current,
+      p = point(e);
+    if (!g && scene.current) {
+      if (tick.current) return;
+      tick.current = requestAnimationFrame(() => {
+        tick.current = null;
+        if (!canvas.current || !scene.current || drag.current) return;
+        const slots = hits(scene.current, p, p);
+        if (!slots.length) {
+          setHover('');
+          return;
+        }
+        const i = slots[0];
+        setHover(
+          slots.length > 1
+            ? slots.length + ' observations in bin'
+            : 'Key ' +
+                data.keys[i] +
+                ' · ' +
+                options.names.map((k) => k + ' ' + fmt(data.columns[k][i])).join(' · ')
+        );
+      });
+      return;
+    }
+    if (!g || g.id !== e.pointerId) return;
+    g.current = p;
+    if (!tick.current)
+      tick.current = requestAnimationFrame(() => {
+        tick.current = null;
+        if (drag.current === g) apply(g, false);
+      });
+  }
+  function up(e) {
+    const g = drag.current;
+    if (!g || g.id !== e.pointerId) return;
+    drag.current = null;
+    cancelAnimationFrame(tick.current);
+    tick.current = null;
+    g.current = point(e);
+    paint(canvas.current, scene.current, selected);
+    apply(g, true);
+  }
+  return (
+    <>
+      <div className="xp-area">
+        <canvas
+          ref={canvas}
+          role="img"
+          aria-label={titles[options.kind] + ' · ' + options.names.join(', ')}
+          tabIndex={0}
+          style={{ cursor: rotate ? 'grab' : 'crosshair' }}
+          onPointerDown={down}
+          onPointerMove={move}
+          onPointerUp={up}
+          onPointerLeave={() => setHover('')}
+          onPointerCancel={stop}
+          onLostPointerCapture={() => {
+            if (drag.current) stop();
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.stopPropagation();
+              if (drag.current) stop();
+              else onSelect([], 'replace');
+            }
+            if (
+              options.kind === '3d' &&
+              ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)
+            ) {
+              e.preventDefault();
+              const [a, b] = options.angles;
+              setAngles([
+                (a + (e.key === 'ArrowLeft' ? -5 : e.key === 'ArrowRight' ? 5 : 0)) % 360,
+                Math.max(-89, Math.min(89, b + (e.key === 'ArrowDown' ? 5 : e.key === 'ArrowUp' ? -5 : 0))),
+              ]);
+            }
+          }}
+        />
+      </div>
+      <div className="xp-caption" title={hover || caption}>
+        {hover || caption}
+      </div>
+    </>
+  );
+}
+
+const style = `
+.xp-root,.xp-root *{box-sizing:border-box;-webkit-app-region:no-drag}
+.xp-root{display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0;background:white;font:13px system-ui,sans-serif;color:#173f60;user-select:none;font-variant-numeric:tabular-nums}
+.xp-root .xp-row{display:flex;gap:9px;align-items:center;flex-wrap:wrap;padding:9px 14px;border-bottom:1px solid #d9e3eb}
+.xp-root .xp-title{font-size:16px;font-weight:650;letter-spacing:-.25px}
+.xp-root .xp-file{max-width:22%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#52738a}
+.xp-root .xp-count{color:#984012;font-weight:600;margin-left:auto;font-size:12px}
+.xp-root .xp-controls{background:#f6fafc;font-size:12px;gap:6px 12px}
+.xp-root label{display:inline-flex;align-items:center;gap:5px}
+.xp-root button,.xp-root select{color:#143e5a;background:white;border:1px solid #bfd1df;font:500 12px system-ui;padding:4px 7px;border-radius:5px;max-width:113px;cursor:pointer;min-height:27px}
+.xp-root button:hover,.xp-root select:hover{border-color:#00857d}
+.xp-root button[aria-pressed=true]{background:#067770;color:white;border-color:#067770}
+.xp-root .xp-area{flex:1;min-height:155px;position:relative;margin:4px 8px 0}
+.xp-root .xp-area canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:auto;touch-action:none;z-index:0;outline-offset:-2px}
+.xp-root .xp-caption{font-size:12px;line-height:27px;height:28px;padding:0 15px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#3f617e}
+.xp-root .xp-foot{display:flex;align-items:center;gap:13px;padding:8px 14px;border-top:1px solid #d9e3eb;font-size:11px;color:#476580}
+.xp-root .xp-foot button{margin-left:auto}
+.xp-root .xp-foot span:before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff6809;margin-right:5px}
+.xp-root .xp-empty{margin:auto;padding:1rem}
+`;
+
+export function Explore({
+  kind,
+  data,
+  selected = [],
+  onSelect,
+  onPreview,
+  onCancel,
+  onClose,
+  onStatistics,
+  run,
+}) {
+  const cols = Object.keys(data.columns);
+  const multi = kind === 'pcp' || kind === 'matrix';
+  const min = kind === 'box' ? 1 : kind === '3d' || kind === 'conditional' ? 3 : 2;
+  const max = kind === 'pcp' ? 6 : 4;
+  const choices = Array.from(new Set([...[data.x, data.y].filter((c) => cols.includes(c)), ...cols]));
+  const [names, setNames] = useState(() => choices.slice(0, multi || kind === 'conditional' ? 4 : min));
+  const [hinge, setHinge] = useState(1.5),
+    [standard, setStandard] = useState(false);
+  const [facet, setFacet] = useState('scatter');
+  const [angles, setAngles] = useState(camera),
+    [rotate, setRotate] = useState(false);
+  const [delta, setDelta] = useState(0.02);
+  const [span, setSpan] = useState(0.2),
+    [iterations, setIterations] = useState(5);
+  const ready = names.length >= min && names.every((name) => cols.includes(name));
+  // Keep fit requests off the render thread. Serialize rapid edits and discard
+  // superseded requests before dispatch or before showing a late response.
+  const queue = useRef(Promise.resolve()),
+    submit = useRef(run);
+  submit.current = run;
+  const [smooth, setSmooth] = useState(null);
+  const request = useMemo(
+    () => (kind === 'lowess' && ready ? { model: 'lowess', x: names, span, iterations, delta } : null),
+    [kind, names, span, iterations, delta, ready]
+  );
+  useEffect(() => {
+    if (!request) return;
+    let obsolete = false;
+    queue.current = queue.current.then(async () => {
+      if (obsolete) return;
+      try {
+        const values = await submit.current(request);
+        if (!obsolete) setSmooth({ request, values });
+      } catch (e) {
+        if (!obsolete) setSmooth({ request, error: e.message });
+      }
+    });
+    return () => {
+      obsolete = true;
+    };
+  }, [request]);
+  const response = smooth?.request === request ? smooth : null;
+  const curve = response?.values;
+  const box = useMemo(
+    () => (kind === 'box' && ready ? boxStats(data.columns[names[0]], hinge) : null),
+    [data.columns, kind, names, hinge, ready]
+  );
+  const options = useMemo(
+    () => ({ kind, columns: data.columns, names, hinge, standard, angles, facet, curve, delta, box }),
+    [kind, data.columns, names, hinge, standard, angles, facet, curve, delta, box]
+  );
+  // Emit the same computed values that the canvas consumes. Selection and
+  // camera-only repaints cannot trigger a second numerical fit.
+  const listener = useRef(onStatistics);
+  listener.current = onStatistics;
+  useEffect(() => {
+    if (!box && !curve) return;
+    const values = box ? [box.min, box.q1, box.median, box.q3, box.max] : curve;
+    listener.current?.({ kind, names, values });
+  }, [kind, names, box, curve]);
+
+  function change(j, v) {
+    const next = names.slice();
+    const prev = next.indexOf(v);
+    if (prev >= 0) next[prev] = names[j];
+    next[j] = v;
+    setNames(next);
+  }
+  function select(title, value, values, fn, label = (x) => x) {
+    return (
+      <label>
+        {title}
+        <select aria-label={title} value={value} onChange={(e) => fn(e.target.value)}>
+          {values.map((v) => (
+            <option value={v} key={v}>
+              {label(v)}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  }
+  return (
+    <div data-explore={kind} className="xp-root">
+      <style>{style}</style>
+      <div className="xp-row">
+        <div className="xp-title">{titles[kind]}</div>
+        <div className="xp-file" title={data.name}>
+          {data.name}
+        </div>
+        <span className="xp-count">
+          {selected.length} / {data.keys.length} selected
+        </span>
+        {onClose && (
+          <button onClick={onClose} aria-label="Close plot">
+            Close
+          </button>
+        )}
+      </div>
+      {!ready ? (
+        <div className="xp-empty">Choose a layer with at least {min} numeric variables.</div>
+      ) : (
+        <>
+          <div className="xp-row xp-controls">
+            {names.map((n, j) => {
+              if (kind === 'conditional' && facet !== 'scatter' && j === 1) return null;
+              const label = multi
+                ? 'Axis ' + (j + 1)
+                : kind === 'box'
+                ? 'Variable'
+                : kind === 'conditional'
+                ? ['X', 'Y', 'Columns', 'Rows'][j]
+                : ['X', 'Y', 'Z'][j];
+              return (
+                <label key={j}>
+                  {multi ? j + 1 : label}
+                  <select
+                    aria-label={label}
+                    data-field={j}
+                    value={n}
+                    onChange={(e) => change(j, e.target.value)}
+                  >
+                    {cols.map((c) => (
+                      <option key={c}>{c}</option>
+                    ))}
+                  </select>
+                </label>
+              );
+            })}
+            {multi && names.length < Math.min(cols.length, max) && (
+              <button onClick={() => setNames([...names, cols.find((v) => !names.includes(v))])}>
+                + Axis
+              </button>
+            )}
+            {multi && names.length > min && (
+              <button onClick={() => setNames(names.slice(0, -1))}>− Axis</button>
+            )}
+            {kind === 'conditional' &&
+              select(
+                'Plot',
+                facet,
+                ['scatter', 'box', 'histogram'],
+                setFacet,
+                (v) => ({ scatter: 'Scatter Plot', box: 'Box Plot', histogram: 'Histogram' }[v])
+              )}
+            {(kind === 'box' || (kind === 'conditional' && facet === 'box')) &&
+              select('Hinge', hinge, [1.5, 3], (v) => setHinge(+v))}
+            {kind === 'pcp' && (
+              <label>
+                <input type="checkbox" checked={standard} onChange={(e) => setStandard(e.target.checked)} />
+                Standardized data
+              </label>
+            )}
+            {kind === 'lowess' && (
+              <>
+                {select('Span', span, [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1], (v) => setSpan(+v))}
+                {select('Delta', delta, [0.01, 0.02, 0.05, 0.1], (v) => setDelta(+v))}
+                {select('Iterations', iterations, [0, 1, 2, 3, 4, 5, 10], (v) => setIterations(+v))}
+              </>
+            )}
+            {kind === '3d' && (
+              <>
+                <button aria-pressed={!rotate} onClick={() => setRotate(false)}>
+                  Brush
+                </button>
+                <button aria-pressed={rotate} onClick={() => setRotate(true)}>
+                  Rotate
+                </button>
+                <button onClick={() => setAngles(camera)}>Reset view</button>
+              </>
+            )}
+          </div>
+          {request && !curve ? (
+            <div className="xp-empty" role={response?.error ? 'alert' : 'status'}>
+              {response?.error || 'Fitting LOWESS…'}
+            </div>
+          ) : (
+            <Plot {...{ data, options, selected, onSelect, onPreview, onCancel, rotate, setAngles }} />
+          )}
+          <div className="xp-foot">
+            <span>Linked selection</span>
+            {rotate
+              ? 'Drag or use arrow keys to rotate'
+              : 'Drag to brush · Shift add · Alt subtract · Ctrl / ⌘ toggle'}
+            <button onClick={() => onSelect([], 'replace')} disabled={!selected.length}>
+              Clear
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

@@ -40,6 +40,8 @@ function surface(kind, n, layouts) {
   return orange;
 }
 module.exports = async ({
+  studies,
+  studyResults,
   getTable,
   getToolbar,
   getState,
@@ -160,6 +162,27 @@ module.exports = async ({
     '89',
   ];
   const hist = ['11', '12', '15', '31', '38', '40', '42', '47', '66', '71', '72', '85'];
+  if (process.env.GEODA_M5 === '1')
+    return require('../tests/integration/desktop-models.cjs')({
+      studies,
+      studyResults,
+      getState,
+      getToolbar,
+      getTable,
+      spatialVisible,
+      send,
+      openFile,
+      errors,
+      evidence,
+      js,
+      snapshot,
+      until,
+      check,
+      brush,
+      toolbar,
+      click,
+      surface,
+    });
   if (process.env.GEODA_M4 === '1')
     return require('../tests/integration/desktop-spatial.cjs')({
       getState,

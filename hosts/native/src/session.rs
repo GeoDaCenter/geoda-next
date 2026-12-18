@@ -6,6 +6,18 @@ use std::path::PathBuf;
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "lowercase")]
 pub enum Command {
+    Study {
+        epoch: String,
+        request: u64,
+        spec: serde_json::Value,
+    },
+    Subscribe {
+        enabled: bool,
+    },
+    Brush {
+        epoch: String,
+        brush: geoda_plot_core::selection::Brush,
+    },
     Analyze {
         epoch: String,
         config: geoda_plot_core::analysis::Config,
@@ -83,6 +95,45 @@ impl App {
             return Err("Wait for the analysis or cancel it".into());
         }
         match cmd {
+            Command::Subscribe { enabled } => {
+                self.study_views = enabled;
+                if enabled {
+                    self.notify();
+                }
+            }
+            Command::Brush { epoch, brush } => {
+                check_epoch(self.epoch, &epoch)?;
+                self.data.table.store.brush(brush)?;
+                self.link();
+            }
+            Command::Study {
+                epoch,
+                request,
+                spec,
+            } => {
+                if check_epoch(self.epoch, &epoch).is_err() {
+                    println!(
+                        "GEODA_STUDY {}",
+                        json!({"request":request,"error":"StaleEpoch"})
+                    );
+                    return Ok(());
+                }
+                let ds = self.data.table.share();
+                let active = if spec["weights"] == "active" {
+                    self.data.analysis.as_ref().map(|a| a.weights.clone())
+                } else {
+                    None
+                };
+                std::thread::spawn(move || {
+                    let answer = geoda_plot_core::study::Spec::parse(spec)
+                        .and_then(|q| q.run(&ds, active.as_ref()));
+                    let msg = match answer {
+                        Ok(result) => json!({"request":request,"result":result,"epoch":epoch}),
+                        Err(e) => json!({"request":request,"error":e,"epoch":epoch}),
+                    };
+                    println!("GEODA_STUDY {msg}");
+                });
+            }
             Command::Analyze { epoch, config } => {
                 check_epoch(self.epoch, &epoch)?;
                 if self.loading || self.analysis_job.is_some() || self.data.table.store.is_active()

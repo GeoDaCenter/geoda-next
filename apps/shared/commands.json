@@ -1,0 +1,22 @@
+{
+  "Explore": {
+    "HISTOGRAM": "Histogram",
+    "box": "Box Plot",
+    "SCATTER": "Scatter Plot",
+    "matrix": "Scatter Plot Matrix",
+    "3d": "3D Scatter Plot",
+    "pcp": "Parallel Coordinate Plot",
+    "conditional": "Conditional Plot",
+    "lowess": "LOWESS"
+  },
+  "Clusters": {
+    "kmeans": "K Means",
+    "ward": "Hierarchical"
+  },
+  "Space": {
+    "spatial-open": "Univariate Local Moran's I"
+  },
+  "Regression": {
+    "regression": "Regression"
+  }
+}

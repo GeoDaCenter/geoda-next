@@ -25,6 +25,12 @@ enum Request {
         y: String,
         x: Vec<String>,
     },
+    Study {
+        spec: Value,
+    },
+    Brush {
+        brush: crate::selection::Brush,
+    },
     Save,
     Analyze {
         config: crate::analysis::Config,
@@ -191,6 +197,10 @@ impl Workspace {
                     let result = crate::ols::fit(d.table.dataset(), &y, &x)?;
                     return Ok(json!({"epoch":epoch,"result":result}));
                 }
+                Request::Study { spec } => {
+                    return Ok(json!({"epoch":epoch,"result":d.study(spec)?}))
+                }
+                Request::Brush { brush } => d.table.store.brush(brush)?,
                 Request::Save => {
                     return Ok(json!({"epoch":epoch,"text":String::from_utf8(d.save()?).unwrap()}))
                 }

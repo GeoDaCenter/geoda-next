@@ -1,3 +1,4 @@
+import { Studies } from './Studies.jsx';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { CsvDialog } from '../shared/Csv.jsx';
@@ -12,10 +13,10 @@ const names = ['Map', 'Scatter plot', 'Histogram'];
 const spatialNames = [...names, 'Moran scatter plot', 'LISA cluster map', 'Significance map'];
 const isMap = (i) => i === 0 || i === 4 || i === 5;
 const format = (v) => v.toLocaleString('en-US', { maximumSignificantDigits: 5 });
-async function sample() {
-  const response = await fetch('./Guerry.geojson');
-  if (!response.ok) throw Error('Guerry sample unavailable.');
-  return [new File([await response.blob()], 'Guerry.geojson')];
+async function sample(name = 'Guerry') {
+  const response = await fetch('./' + name + '.geojson');
+  if (!response.ok) throw Error(name + ' sample unavailable.');
+  return [new File([await response.blob()], name + '.geojson')];
 }
 function axes(lo, hi, axis) {
   return [0, 0.25, 0.5, 0.75, 1].map((p) => (
@@ -61,6 +62,7 @@ function Workspace({ core, initial, ready }) {
     observer = useRef();
   const recoveries = useRef(0);
   const drawn = useRef();
+  const studyProbe = useRef();
   const report = (e) => setError(e.message || String(e));
   function apply(result, inputSeq) {
     if (!result) return;
@@ -321,6 +323,9 @@ function Workspace({ core, initial, ready }) {
         get renderer() {
           return gpu.current;
         },
+        observeStudy(fn) {
+          studyProbe.current = fn;
+        },
         workerInfo: core.workerInfo,
         terminateWorker: core.terminate,
         observe(fn) {
@@ -485,6 +490,31 @@ function Workspace({ core, initial, ready }) {
             adding.current = false;
             e.target.value = '';
           }}
+        />
+        <Studies
+          key={'views-' + epoch}
+          state={{
+            probe: Boolean(ready),
+            epoch,
+            rev,
+            x: theme.x,
+            y: theme.y,
+            name,
+            selectedSlots: selected,
+            hasAnalysis: hasSpatial,
+          }}
+          onSample={(name) =>
+            sample(name)
+              .then((files) => load(files))
+              .catch(report)
+          }
+          disabled={loading || running}
+          query={async (spec) => {
+            const { result } = await core.command({ op: 'study', epoch, spec });
+            if (spec.model !== 'data') studyProbe.current?.(spec, result);
+            return result;
+          }}
+          send={(brush) => command({ op: 'brush', epoch, brush })}
         />
         <Spatial
           key={epoch}

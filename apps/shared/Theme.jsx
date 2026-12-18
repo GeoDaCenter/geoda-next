@@ -63,6 +63,13 @@ export function ThemeControls({ theme, onChange }) {
 export function Legend({ theme }) {
   if (!theme) return null;
   const { legend, field } = theme;
+  // Preserve distinct intervals and expose unrounded endpoints in the tooltip.
+  const endpoints = [
+    ...new Set(legend.flatMap(({ label }) => label.match(/[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?/g) || [])),
+  ];
+  let precision = 4;
+  const compact = (value) => String(Number(Number(value).toPrecision(precision)));
+  while (precision < 16 && new Set(endpoints.map(compact)).size < endpoints.length) precision++;
   return (
     <div className="gda-legend" role="list" aria-label={field + ' legend, all observations'}>
       <style>{`
@@ -91,7 +98,9 @@ export function Legend({ theme }) {
           title={label + ' · ' + count.toLocaleString('en-US') + ' observations'}
         >
           <span className="gda-swatch" aria-hidden="true" style={{ backgroundColor: color }} />
-          <span className="gda-class-label">{label}</span>
+          <span className="gda-class-label">
+            {label.replace(/[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?/g, compact)}
+          </span>
           <span className="gda-class-total">({count.toLocaleString('en-US')})</span>
         </span>
       ))}

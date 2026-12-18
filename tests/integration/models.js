@@ -1,0 +1,119 @@
+import { mount } from '../../apps/web/app.jsx';
+import { witnesses } from '../../tools/witness.cjs';
+import commands from '../../apps/shared/commands.json';
+import drive from './drive-models.cjs';
+import { checkControls } from './plot-controls.js';
+const post = (value) => fetch(location.pathname, { method: 'POST', body: JSON.stringify(value) });
+let step = 'open';
+const fail = (e) => post({ error: step + ' ' + String(e.stack || e) });
+const frame = () => new Promise((r) => requestAnimationFrame(r));
+const q = (sel) => document.querySelector(sel);
+const check = (value, label) => {
+  if (!value) throw Error(label);
+};
+async function wait(fn, label) {
+  for (let n = 0; n < 400; n++) {
+    const error = q('.alert,[role=alert]');
+    if (error) throw Error(error.textContent);
+    if (await fn()) return;
+    await frame();
+  }
+  throw Error('Timed out ' + label);
+}
+async function run(ctx) {
+  const response = await (await fetch('./Chicago.geojson')).blob();
+  const { features } = JSON.parse(await response.text());
+  const places = witnesses(features);
+  q('[data-menu="Sample Data"]').click();
+  await wait(() => q('[data-command=Chicago]'), 'Sample Data');
+  q('[data-command=Chicago]').click();
+  await wait(() => ctx.state().scene.keys.length === 77, 'open sample');
+  await ctx.settled();
+  await ctx.analyze({ method: 'queen', field: 'medinc', seed: 12345, alpha: 0.05, permutations: 999 });
+  await ctx.settled();
+  check(ctx.boxes.length === 6, 'LISA workspace');
+  const report = { links: {}, existingViews: 7 };
+  ctx.observeStudy((spec, result) => {
+    report[spec.model] = result;
+  });
+  check(ctx.state().scene.keys.join() === features.map((f) => f.id).join(), 'Chicago rows');
+  async function verify(slots, kind) {
+    await wait(() => Array.from(ctx.state().selected).join() === slots.join(), kind + ' slots ' + slots);
+    await ctx.settled();
+    await wait(() => drive(kind, 'verify', slots.length), 'study highlight');
+    const keys = slots.map((i) => features[i].id).sort();
+    const actual = Array.from(
+      document.querySelectorAll('.table-host tbody tr[aria-selected=true]'),
+      (r) => r.dataset.key
+    ).sort();
+    check(keys.join() === actual.join(), 'wrong table keys');
+    const image = await ctx.read(),
+      canvas = ctx.canvas.getBoundingClientRect();
+    for (const view of [0, 4, 5]) {
+      const map = ctx.boxes[view].getBoundingClientRect();
+      for (const [i, [u, v]] of places.entries()) {
+        const x =
+          Math.round((map.x - canvas.x) * devicePixelRatio) +
+          Math.floor(u * Math.round(map.width * devicePixelRatio));
+        const y =
+          Math.round((map.y - canvas.y) * devicePixelRatio) +
+          Math.floor(v * Math.round(map.height * devicePixelRatio));
+        const offset = 4 * (y * image.width + x);
+        const [r, g, b] = image.pixels.subarray(offset, offset + 3);
+        check((r > 220 && g < 140 && b < 70) === slots.includes(i), 'GPU map key ' + features[i].id);
+      }
+    }
+    return keys;
+  }
+  for (const kind of [
+    'regression',
+    'kmeans',
+    'ward',
+    'box',
+    'pcp',
+    'matrix',
+    'conditional',
+    '3d',
+    'lowess',
+  ]) {
+    step = kind;
+    const menu = Object.keys(commands).find((m) => kind in commands[m]);
+    q('[data-menu="' + menu + '"]').click();
+    await wait(() => q('[data-command="' + kind + '"]'), 'menu');
+    q('[data-command="' + kind + '"]').click();
+    const models =
+      kind === 'regression' ? ['ols', 'lag', 'error'] : ['ward', 'kmeans'].includes(kind) ? [kind] : [];
+    for (const model of models) {
+      await drive(kind, 'run', model);
+      if (kind === 'regression' && model !== 'error') {
+        await drive(kind, 'select');
+        report.links[model] = await verify([0], kind);
+        q('#CLEAR').click();
+        await verify([], kind);
+      }
+    }
+    const answer = await drive(kind, 'select');
+    const slots =
+      kind === 'regression'
+        ? [0]
+        : models.length
+        ? report[kind].labels.flatMap((v, i) => (v === 1 ? [i] : []))
+        : [answer.slot];
+    if (answer?.values) report[kind] = answer.values;
+    report.links[kind] = await verify(slots, kind);
+    const root = q('[data-study]');
+    await checkControls(root, kind);
+    const back = slots.includes(76) ? 75 : 76;
+    q('.table-host tbody tr[data-key="' + features[back].id + '"]').click();
+    await verify([back], kind);
+    q('#CLEAR').click();
+    await verify([], kind);
+    q('.handle button[title="Close window"]').click();
+    await wait(() => !q('[data-study]'), 'close');
+  }
+  report.returnLinks = true;
+  report.controls = true;
+  report.worker = ctx.workerInfo();
+  await post({ reports: report });
+}
+mount((ctx) => run(ctx).catch(fail)).catch(fail);

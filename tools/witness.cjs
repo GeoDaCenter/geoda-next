@@ -3,7 +3,11 @@ const project = ([x, y]) => [(x * Math.PI) / 180, -Math.asinh(Math.tan((y * Math
 // Use a wide interior scanline interval in each department. None of the
 // witnesses depends on the app's tessellation, picking or row order.
 function witnesses(features) {
-  const shapes = features.map((f) => f.geometry.coordinates.map((poly) => poly.map((r) => r.map(project))));
+  const shapes = features.map((f) =>
+    (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).map((poly) =>
+      poly.map((r) => r.map(project))
+    )
+  );
   const pts = shapes.flat(3);
   const bounds = (i) => [Math.min(...pts.map((p) => p[i])), Math.max(...pts.map((p) => p[i]))];
   const [x0, x1] = bounds(0),

@@ -16,7 +16,10 @@ const m3 = process.argv.includes('--m3');
 const weights = process.argv.includes('--weights');
 const spatial = process.argv.includes('--spatial');
 const ols = process.argv.includes('--ols');
-const entry = ols
+const models = process.argv.includes('--models');
+const entry = models
+  ? 'models'
+  : ols
   ? 'ols'
   : spatial
   ? 'spatial'
@@ -69,6 +72,7 @@ const types = {
 };
 const output = process.argv[2];
 if (spatial) files.set('/spatial.gdan', fs.readFileSync(path.join(path.dirname(output), 'spatial.gdan')));
+if (models) files.set('/Chicago.geojson', fs.readFileSync(build + 'Chicago.geojson'));
 if (ols) files.set('/chicago.csv', fs.readFileSync('tests/reference/chicago.csv'));
 if (weights) files.set('/returned.gdan', fs.readFileSync(path.join(path.dirname(output), 'returned.gdan')));
 if (m3) {
@@ -121,8 +125,9 @@ const server = http.createServer((req, res) => {
     req.on('end', () => {
       res.end('ok');
       try {
-        const result = JSON.parse(Buffer.concat(chunks));
-        if (result.error) throw Error(result.error);
+        const envelope = JSON.parse(Buffer.concat(chunks));
+        if (envelope.error) throw Error(envelope.error);
+        const result = models ? envelope.reports : envelope;
         if (sustained && result.phase) {
           if (phases.shift() !== result.phase) throw Error('Unexpected phase ' + result.phase);
           console.log('PHASE', result.phase);
@@ -138,7 +143,7 @@ const server = http.createServer((req, res) => {
           'PASS browser',
           sustained
             ? [result.frames, result.samples.length, result.visible, result.worker]
-            : weights || spatial || ols
+            : weights || spatial || ols || models
             ? Object.keys(result)
             : m3
             ? Object.keys(result.records)

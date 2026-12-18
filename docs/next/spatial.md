@@ -53,4 +53,4 @@ GEODA_SOURCE=../geoda GEODA_BUILD=../geoda/build GEODA_REFRESH_REFERENCE=1 npm r
 
 测试目录 `runs/parity-*/` 中的 `Guerry-LISA.gdan` 可直接打开。M4 有任何失败都会阻止[自动流程](../../tests/integration/m4-full.sh)进入 M5。
 
-首项 M5 验证读取原版样例数据库的 [Chicago Community Areas 77 行](../../tests/reference/chicago.csv)。可用[提取程序](../../tests/reference/chicago.py)重新生成。模型为 `medinc ~ 1 + unemprt + lt_high`。原生 Rust 示例和浏览器 Worker 共用 Householder QR，R² = 0.7311186659517073。[独立参照](../../tests/integration/chicago.py)用有理数消元验证系数、常规标准误、R² 和残差平方和，绝对及相对容差为 1e-10。此项覆盖计算接口。回归界面、诊断和空间滞后及误差模型仍待实现。
+首项 M5 验证读取原版样例数据库的 [Chicago Community Areas 77 行](../../tests/reference/chicago.csv)。可用[提取程序](../../tests/reference/chicago.py)重新生成。模型为 `medinc ~ 1 + unemprt + lt_high`。原生 Rust 示例和浏览器 Worker 共用 Householder QR，R² = 0.7311186659517073。[独立参照](../../tests/integration/chicago.py)用有理数消元验证系数、常规标准误、R² 和残差平方和，绝对及相对容差为 1e-10。此项覆盖计算接口。后续的[回归界面和模型对照](models.md)覆盖诊断、空间滞后及误差模型。

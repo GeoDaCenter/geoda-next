@@ -19,6 +19,11 @@ async function transport(onFatal) {
   function command(message) {
     if (failure) return Promise.reject(failure);
     const { op } = message;
+    if (op === 'brush' && ['preview', 'finish', 'cancel'].includes(message.brush.phase)) {
+      const last = queue.at(-1)?.message;
+      if (last?.op === 'brush' && last.brush.owner === message.brush.owner && last.brush.phase === 'preview')
+        queue.pop().resolve(null);
+    }
     if (op === 'preview' || op === 'finish' || op === 'cancel') {
       if (queue.at(-1)?.message.op === 'preview') queue.pop().resolve(null);
       if (op !== 'preview' && active?.message.op === 'preview') active.skip = true;
@@ -98,7 +103,8 @@ export async function connect() {
     // Settings replies reuse the existing geometry buffers.
     if (result.project) result.scene = { ...scene, project: result.project };
     if (result.scene) scene = result.scene;
-    if (result.selected && message.op !== 'preview') committed = result.selected;
+    if (result.selected && message.op !== 'preview' && !['preview', 'start'].includes(message.brush?.phase))
+      committed = result.selected;
     result.epoch = String(epoch);
     return result;
   }

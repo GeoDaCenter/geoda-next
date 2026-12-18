@@ -1,0 +1,159 @@
+const { BrowserWindow, Menu, ipcMain, screen } = require('electron');
+const path = require('node:path');
+const groups = require('../shared/commands.json');
+const labels = Object.assign({}, ...Object.values(groups));
+module.exports = function studies({ send, sample, toolbar, state, click }) {
+  const views = new Map(),
+    pending = new Map();
+  let serial = 0;
+  const find = (e) => (e.senderFrame === e.sender.mainFrame ? views.get(e.sender.id) : undefined);
+  function update(v, s) {
+    const { name, x, y, epoch, rev, selectedSlots, hasAnalysis } = s;
+    if (!v.win.isDestroyed())
+      v.win.webContents.send('study-state', {
+        name,
+        x,
+        y,
+        epoch,
+        rev,
+        selectedSlots,
+        hasAnalysis,
+        owner: v.id,
+        kind: v.kind,
+        probe: process.env.GEODA_M5 === '1',
+      });
+  }
+  function cancel(v) {
+    if (!v.active) return;
+    v.active = false;
+    send({
+      op: 'brush',
+      epoch: v.epoch,
+      brush: { base: '0', mode: 'replace', phase: 'cancel', slots: [], owner: v.id },
+    });
+  }
+  function open(kind) {
+    if (!state() || !Object.hasOwn(labels, kind) || !toolbar()) return;
+    if (['SCATTER', 'HISTOGRAM', 'spatial-open'].includes(kind)) return click(kind);
+    const area = screen.getDisplayMatching(toolbar().getBounds()).workArea;
+    const width = Math.min(area.width, 1090),
+      height = Math.min(area.height - 210, 716);
+    const win = new BrowserWindow({
+      title: labels[kind] + ' · ' + state().name,
+      width,
+      height,
+      x: area.x + Math.max(0, Math.round((area.width - width) / 2) + ((views.size % 4) - 2) * 20),
+      y: area.y + 206,
+      minWidth: 680,
+      minHeight: 420,
+      webPreferences: {
+        preload: path.join(__dirname, 'study-preload.cjs'),
+        contextIsolation: true,
+        sandbox: true,
+      },
+    });
+    const v = { id: win.webContents.id, win, kind, epoch: state().epoch };
+    views.set(v.id, v);
+    if (views.size === 1) send({ op: 'subscribe', enabled: true });
+    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    win.on('closed', () => {
+      cancel(v);
+      views.delete(v.id);
+      if (!views.size) send({ op: 'subscribe', enabled: false });
+    });
+    win.webContents.on('render-process-gone', () => {
+      if (!win.isDestroyed()) win.destroy();
+    });
+    win.loadFile(path.join(__dirname, 'study.html'));
+  }
+  ipcMain.on('open-study', (e, kind) => {
+    if (e.sender === toolbar()?.webContents && e.senderFrame === e.sender.mainFrame) open(kind);
+  });
+  ipcMain.on('study-ready', (e) => {
+    const v = find(e);
+    if (v) update(v, state());
+  });
+  ipcMain.handle('study-query', (e, epoch, spec) => {
+    const v = find(e);
+    if (
+      !v ||
+      state()?.epoch !== epoch ||
+      !['ols', 'lag', 'error', 'kmeans', 'ward', 'lowess', 'data'].includes(spec?.model)
+    )
+      throw Error('Unavailable study');
+    if (v.busy) throw Error('Please wait for the current calculation.');
+    v.busy = true;
+    return new Promise((resolve, reject) => {
+      const request = ++serial;
+      pending.set(request, { v, resolve, reject });
+      send({ op: 'study', request, epoch, spec });
+    }).finally(() => {
+      v.busy = false;
+    });
+  });
+  ipcMain.on('study-brush', (e, epoch, b) => {
+    const v = find(e);
+    if (
+      !v ||
+      epoch !== state()?.epoch ||
+      !b ||
+      !Array.isArray(b.slots) ||
+      b.slots.length > state().rows ||
+      !['start', 'preview', 'finish', 'cancel', 'select'].includes(b.phase)
+    )
+      return;
+    v.active = ['start', 'preview'].includes(b.phase);
+    send({ op: 'brush', epoch, brush: { ...b, owner: v.id } });
+  });
+  function menu() {
+    const template = [
+      ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
+      {
+        label: 'File',
+        submenu: [
+          { label: 'Open', accelerator: 'CmdOrCtrl+O', click: () => click('OPEN') },
+          {
+            label: 'Sample Data',
+            submenu: [
+              { label: 'Guerry', click: () => sample('Guerry') },
+              { id: 'sample-chicago', label: 'Chicago Community Areas', click: () => sample('Chicago') },
+            ],
+          },
+          { label: 'Save Project', accelerator: 'CmdOrCtrl+S', click: () => click('SAVE') },
+          { role: 'close' },
+        ],
+      },
+      { role: 'editMenu' },
+      { label: 'Tools', submenu: [{ label: 'Weights Manager', click: () => click('spatial-open') }] },
+      { label: 'Table', submenu: [{ label: 'Table', click: () => click('TABLE') }] },
+      { label: 'Map', submenu: [{ label: 'Map', click: () => click('MAP') }] },
+      ...Object.entries(groups).map(([label, cmds]) => ({
+        label,
+        submenu: Object.entries(cmds).map(([id, title]) => ({ id, label: title, click: () => open(id) })),
+      })),
+      { role: 'windowMenu' },
+    ];
+    Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+  }
+  return {
+    views,
+    menu,
+    publish(s) {
+      for (const v of views.values()) {
+        if (s.epoch !== v.epoch) {
+          v.win.destroy();
+          continue;
+        }
+        update(v, s);
+      }
+    },
+    result(m) {
+      const job = pending.get(m.request);
+      if (!job) return;
+      pending.delete(m.request);
+      if (m.error || m.epoch !== state()?.epoch || job.v.win.isDestroyed())
+        job.reject(Error(m.error || 'Workspace changed'));
+      else job.resolve(m.result);
+    },
+  };
+};

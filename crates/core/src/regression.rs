@@ -1,0 +1,930 @@
+//! Univariate regressions in source row order. Spatial ML profiles a Gaussian
+//! likelihood on the stable interval (-1,1) of a row-standardized graph.
+//! Estimation uses deterministic QR and profile scores on both hosts.
+use crate::{
+    dataset::Dataset,
+    ols::{center_scale, factor, norm, solve},
+    weights::Weights,
+};
+use serde_json::{json, Value};
+use std::f64::consts::TAU;
+type Matrix = Vec<Vec<f64>>;
+fn dot(a: &[f64], b: &[f64]) -> f64 {
+    a.iter().zip(b).map(|(a, b)| a * b).sum()
+}
+fn minus(a: &[f64], r: f64, b: &[f64]) -> Vec<f64> {
+    a.iter().zip(b).map(|(a, b)| a - r * b).collect()
+}
+fn linear(x: &[Vec<f64>], beta: &[f64]) -> Vec<f64> {
+    let mut y = vec![0.; x[0].len()];
+    for (col, &b) in x.iter().zip(beta) {
+        for (v, x) in y.iter_mut().zip(col) {
+            *v += x * b
+        }
+    }
+    y
+}
+fn lag(w: &Weights, y: &[f64]) -> Vec<f64> {
+    w.neighbors
+        .iter()
+        .map(|row| row.iter().map(|&j| y[j]).sum::<f64>() / row.len() as f64)
+        .collect()
+}
+fn transpose_lag(w: &Weights, y: &[f64]) -> Vec<f64> {
+    let mut t = vec![0.; y.len()];
+    for (row, v) in w.neighbors.iter().zip(y) {
+        for &j in row {
+            t[j] += v / row.len() as f64;
+        }
+    }
+    t
+}
+
+// Right tails. Positive gamma arguments only. Move away from zero before
+// evaluating the Stirling expansion. Use a continued fraction for small tails
+// to avoid subtracting nearly equal probabilities.
+fn log_gamma(mut a: f64) -> f64 {
+    let mut shift = 0.;
+    while a < 12. {
+        shift -= a.ln();
+        a += 1.;
+    }
+    let b = 1. / (a * a);
+    shift + (a - 0.5) * a.ln() - a
+        + TAU.ln() / 2.
+        + (1. / 12. + b * (-1. / 360. + b * (1. / 1260. + b * (-1. / 1680. + b / 1188.)))) / a
+}
+fn nz(v: f64) -> f64 {
+    if v.abs() < 1e-250 {
+        1e-250_f64.copysign(v)
+    } else {
+        v
+    }
+}
+fn chi(stat: f64, df: usize) -> f64 {
+    if stat <= 0. {
+        return 1.;
+    }
+    if stat.is_infinite() {
+        return 0.;
+    }
+    let a = df as f64 / 2.;
+    let x = stat / 2.;
+    let f = (a * x.ln() - x - log_gamma(a)).exp();
+    if x < a + 1. {
+        let mut term = 1. / a;
+        let mut sum = term;
+        for k in 1..=512 {
+            term *= x / (a + k as f64);
+            sum += term;
+            if term < sum * 1e-15 {
+                break;
+            }
+        }
+        (1. - f * sum).clamp(0., 1.)
+    } else {
+        let mut b = x + 1. - a;
+        let mut c = 1e250;
+        let mut d = 1. / b;
+        let mut v = d;
+        for i in 1..=512 {
+            let j = i as f64;
+            let t = j * (a - j);
+            b += 2.;
+            d = 1. / nz(b + t * d);
+            c = nz(b + t / c);
+            v *= c * d;
+            if (c * d - 1.).abs() < 1e-15 {
+                break;
+            }
+        }
+        (v * f).clamp(0., 1.)
+    }
+}
+fn ibeta(a: f64, b: f64, x: f64) -> f64 {
+    if x <= 0. {
+        return 0.;
+    }
+    if x >= 1. {
+        return 1.;
+    }
+    if x > (a + 1.) / (a + b + 2.) {
+        return 1. - ibeta_fraction(b, a, 1. - x);
+    }
+    ibeta_fraction(a, b, x)
+}
+fn ibeta_fraction(a: f64, b: f64, x: f64) -> f64 {
+    let mut c = 1.;
+    let mut d = 1. / nz(1. - (a + b) * x / (a + 1.));
+    let mut s = d;
+    for i in 1..=512 {
+        let m = i as f64;
+        let k = a + 2. * m;
+        let mut change = 1.;
+        for term in [
+            m * (b - m) * x / ((k - 1.) * k),
+            -(a + m) * (a + b + m) * x / (k * (k + 1.)),
+        ] {
+            d = 1. / nz(1. + term * d);
+            c = nz(1. + term / c);
+            change *= c * d;
+        }
+        s *= change;
+        if (change - 1.).abs() < 1e-15 {
+            break;
+        }
+    }
+    ((a * x.ln() + b * (-x).ln_1p() + log_gamma(a + b) - log_gamma(a) - log_gamma(b)).exp() * s / a)
+        .clamp(0., 1.)
+}
+
+struct Fit {
+    beta: Vec<f64>, // includes the constant
+    residual: Vec<f64>,
+    sse: f64,
+    // Diagonal of (X'X)^-1 and a basis spanning X, requested for diagnostics.
+    diag: Vec<f64>,
+    basis: Matrix,
+}
+// QR fit. The first column is constant, including after spatial filtering.
+// Coefficients and standard errors are in the units of the supplied columns.
+fn qr(x: &[Vec<f64>], y: &[f64], details: bool) -> Result<Fit, String> {
+    let n = y.len();
+    let k = x.len();
+    debug_assert!(n >= k && x[0][0] != 0. && x[0].iter().all(|v| *v == x[0][0]));
+    let root = (n as f64).sqrt();
+    let mut means = vec![0.; k];
+    let mut scales = vec![0.; k];
+    scales[0] = root;
+    let mut columns = vec![vec![1. / root; n]];
+    for j in 1..k {
+        let (col, mean, scale) = center_scale(x[j].clone(), "a predictor")?;
+        means[j] = mean;
+        scales[j] = scale;
+        columns.push(col);
+    }
+    let mean = y[0] + y.iter().map(|v| v - y[0]).sum::<f64>() / n as f64;
+    columns.push(y.iter().map(|a| a - mean).collect());
+    factor(&mut columns)?;
+    let mut beta = columns.pop().unwrap();
+    let sse = dot(&beta[k..], &beta[k..]);
+    beta.truncate(k);
+    solve(&columns, &mut beta, &means, &scales);
+    beta[0] = (beta[0] + mean) / x[0][0];
+    let residual = minus(y, 1., &linear(x, &beta));
+    if !sse.is_finite() || !residual.iter().all(|v| v.is_finite()) {
+        return Err("Regression outside supported numeric range".into());
+    }
+    let mut diag = vec![0.; k];
+    let mut basis = vec![];
+    if details {
+        for j in 0..k {
+            let mut unit = vec![0.; k];
+            unit[j] = 1.;
+            solve(&columns, &mut unit, &means, &scales);
+            unit[0] /= x[0][0];
+            for (d, b) in diag.iter_mut().zip(&unit) {
+                *d += b * b;
+            }
+            basis.push(linear(x, &unit));
+        }
+    }
+    Ok(Fit {
+        beta,
+        residual,
+        sse,
+        diag,
+        basis,
+    })
+}
+
+// Similarity transform S = D^(1/2) W D^(-1/2). A single Householder
+// tridiagonalization makes each subsequent log determinant and its derivative
+// O(n). The transform preserves the determinant for every candidate r.
+struct Spectrum {
+    diagonal: Vec<f64>,
+    off_sq: Vec<f64>,
+}
+impl Spectrum {
+    fn new(mut a: Matrix) -> Self {
+        let n = a.len();
+        let mut off_sq = Vec::with_capacity(n);
+        for k in 0..n - 1 {
+            let i = k + 1;
+            let mut v = a[k][i..].to_vec();
+            let len = norm(&v);
+            off_sq.push(len * len);
+            if len == 0. {
+                continue;
+            }
+            v[0] += len.copysign(v[0]);
+            let l = norm(&v);
+            for t in &mut v {
+                *t /= l;
+            }
+            let mut t: Vec<_> = a[i..].iter().map(|row| 2. * dot(&row[i..], &v)).collect();
+            let alpha = dot(&v, &t);
+            for (b, c) in t.iter_mut().zip(&v) {
+                *b -= alpha * c;
+            }
+            for j in 0..v.len() {
+                for m in 0..=j {
+                    a[i + j][i + m] -= v[j] * t[m] + v[m] * t[j];
+                    a[i + m][i + j] = a[i + j][i + m];
+                }
+            }
+        }
+        Self {
+            diagonal: (0..n).map(|j| a[j][j]).collect(),
+            off_sq,
+        }
+    }
+    fn logdet(&self, r: f64) -> (f64, f64) {
+        let mut d = 1. - r * self.diagonal[0];
+        let mut derivative = -self.diagonal[0];
+        let mut logdet = d.ln();
+        let mut score = derivative / d;
+        for (&a, &b) in self.diagonal[1..].iter().zip(&self.off_sq) {
+            derivative = -a - r * b / d * (2. - r * derivative / d);
+            d = 1. - r * a - r * r * b / d;
+            logdet += d.ln();
+            score += derivative / d;
+        }
+        (logdet, score)
+    }
+}
+fn symmetric(w: &Weights) -> Matrix {
+    let mut s = vec![vec![0.; w.keys.len()]; w.keys.len()];
+    for (i, row) in w.neighbors.iter().enumerate() {
+        for &j in row {
+            s[i][j] = 1. / ((row.len() * w.neighbors[j].len()) as f64).sqrt();
+        }
+    }
+    s
+}
+// H = (I - rW)^-1 W. Use a Cholesky solve on the similar symmetric
+// matrix. RHS is D^(1/2)W, one column per solve.
+fn influence(w: &Weights, r: f64) -> Result<Matrix, String> {
+    let n = w.keys.len();
+    let mut l = symmetric(w);
+    let mut h = vec![vec![0.; n]; n];
+    for i in 0..n {
+        for j in 0..=i {
+            let val = if i == j { 1. } else { -r * l[i][j] } - dot(&l[i][..j], &l[j][..j]);
+            if i == j && val <= 0. {
+                return Err("Invalid spatial filter".into());
+            }
+            l[i][j] = if i == j { val.sqrt() } else { val / l[j][j] };
+        }
+        for &j in &w.neighbors[i] {
+            h[i][j] = 1. / (w.neighbors[i].len() as f64).sqrt();
+        }
+    }
+    for i in 0..n {
+        let (prior, rest) = h.split_at_mut(i);
+        for (row, &s) in prior.iter().zip(&l[i]) {
+            for (v, t) in rest[0].iter_mut().zip(row) {
+                *v -= s * t;
+            }
+        }
+        for v in &mut rest[0] {
+            *v /= l[i][i];
+        }
+    }
+    for i in (0..n).rev() {
+        let (head, tail) = h.split_at_mut(i + 1);
+        for (row, col) in tail.iter().zip(&l[i + 1..]) {
+            for (v, t) in head[i].iter_mut().zip(row) {
+                *v -= col[i] * t;
+            }
+        }
+        for v in &mut head[i] {
+            *v /= l[i][i];
+        }
+    }
+    for (row, ids) in h.iter_mut().zip(&w.neighbors) {
+        let d = (ids.len() as f64).sqrt();
+        for v in row {
+            *v /= d;
+        }
+    }
+    Ok(h)
+}
+
+fn likelihood(n: usize, sse: f64) -> f64 {
+    let n = n as f64;
+    -0.5 * n * ((TAU * sse / n).ln() + 1.)
+}
+struct Spatial {
+    fit: Fit,
+    fitted: Vec<f64>,
+    loglik: f64,
+    se: Vec<f64>,
+}
+fn spatial(x: &[Vec<f64>], y: &[f64], w: &Weights, sar: bool) -> Result<Spatial, String> {
+    let n = y.len();
+    let spectrum = Spectrum::new(symmetric(w));
+    let wy = lag(w, y);
+    let wx: Matrix = x.iter().map(|c| lag(w, c)).collect();
+    let filter = |r: f64| -> Matrix {
+        if sar {
+            x.to_vec()
+        } else {
+            x.iter().zip(&wx).map(|(a, b)| minus(a, r, b)).collect()
+        }
+    };
+    let profile = |r: f64| -> Result<(f64, f64), String> {
+        let fy = minus(y, r, &wy);
+        let f = qr(&filter(r), &fy, false)?;
+        let (det, trace) = spectrum.logdet(r);
+        let wr = if sar {
+            wy.clone()
+        } else {
+            minus(&wy, 1., &linear(&wx, &f.beta))
+        };
+        let score = trace + dot(&wr, &f.residual) * n as f64 / f.sse;
+        let ll = likelihood(n, f.sse) + det;
+        if !score.is_finite() || !ll.is_finite() {
+            return Err("Singular spatial profile".into());
+        }
+        Ok((ll, score))
+    };
+    // Profile likelihood for the error model can have multiple stationary
+    // points. Compare bracketed maxima with both ends of the search interval.
+    let edge = 1. - 1e-7;
+    let mut a = -edge;
+    let (left, mut sa) = profile(a)?;
+    let mut best = (left.max(profile(edge)?.0), None);
+    for i in 1..=64 {
+        let b = edge * (i as f64 / 32. - 1.);
+        let (_, sb) = profile(b)?;
+        if sa >= 0. && sb <= 0. {
+            let (mut lo, mut hi) = (a, b);
+            for _ in 0..44 {
+                let mid = (lo + hi) / 2.;
+                if profile(mid)?.1 > 0. {
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
+            let r = (lo + hi) / 2.;
+            let ll = profile(r)?.0;
+            if ll > best.0 {
+                best = (ll, Some(r));
+            }
+        }
+        a = b;
+        sa = sb;
+    }
+    let (loglik, optimum) = best;
+    let r = optimum.ok_or("No interior spatial likelihood maximum in (-1, 1)")?;
+    let z = filter(r);
+    let mut fit = qr(&z, &minus(y, r, &wy), true)?;
+    let h = influence(w, r)?;
+    let xb = linear(x, &fit.beta);
+    let v = fit.sse / n as f64;
+    // Schur complement of beta and variance in the expected information.
+    let trace: f64 = (0..n).map(|i| h[i][i]).sum();
+    let mut info = -2. * trace * trace / n as f64;
+    for (i, row) in h.iter().enumerate() {
+        for (j, a) in row.iter().enumerate() {
+            info += a * (a + h[j][i]);
+        }
+    }
+    let mut projection = vec![0.; x.len()];
+    let fitted = if sar {
+        let u: Vec<_> = h.iter().map(|row| dot(row, &xb)).collect();
+        let aux = qr(x, &u, false)?;
+        info += aux.sse / v;
+        projection = aux.beta;
+        minus(&xb, -r, &u)
+    } else {
+        xb
+    };
+    if info <= 0. || !info.is_finite() {
+        return Err("Degenerate spatial information matrix".into());
+    }
+    let mut se: Vec<_> = fit
+        .diag
+        .iter()
+        .zip(projection)
+        .map(|(a, b)| (v * a + b * b / info).sqrt())
+        .collect();
+    se.push(1. / info.sqrt());
+    fit.beta.push(r);
+    Ok(Spatial {
+        fit,
+        fitted,
+        se,
+        loglik,
+    })
+}
+
+// GeoDa reports the condition index of the uncentered, length-normalized X.
+// Symmetric Jacobi rotations act only on the small predictor Gram matrix.
+fn condition(x: &[Vec<f64>]) -> Option<f64> {
+    let k = x.len();
+    let a: Matrix = x
+        .iter()
+        .map(|c| {
+            let d = norm(c);
+            c.iter().map(|v| v / d).collect()
+        })
+        .collect();
+    let mut b: Matrix = a
+        .iter()
+        .map(|c| a.iter().map(|d| dot(c, d)).collect())
+        .collect();
+    for _ in 0..40 {
+        let mut rotated = false;
+        for i in 0..k {
+            for j in 0..i {
+                let off = b[i][j];
+                if off.abs() < 1e-15 {
+                    continue;
+                }
+                rotated = true;
+                let t = (b[j][j] - b[i][i]) / (2. * off);
+                let z = 1. / (t + t.hypot(1.).copysign(t));
+                let c = 1. / z.hypot(1.);
+                let s = c * z;
+                for m in 0..k {
+                    if m == i || m == j {
+                        continue;
+                    }
+                    let (u, v) = (b[m][i], b[m][j]);
+                    b[m][i] = c * u - s * v;
+                    b[i][m] = b[m][i];
+                    b[m][j] = s * u + c * v;
+                    b[j][m] = b[m][j];
+                }
+                b[i][i] -= z * off;
+                b[j][j] += z * off;
+                b[i][j] = 0.;
+                b[j][i] = 0.;
+            }
+        }
+        if !rotated {
+            let eig = (0..k).map(|i| b[i][i]);
+            let min = eig.clone().fold(f64::INFINITY, f64::min);
+            let max = eig.fold(0., f64::max);
+            return (min > 0.).then(|| (max / min).sqrt());
+        }
+    }
+    None
+}
+fn test(id: &str, name: &str, df: usize, stat: f64) -> Value {
+    json!({"id":id,"name":name,"df":df,"stat":stat,"p":chi(stat,df)})
+}
+fn heteroskedasticity(x: &[Vec<f64>], f: &Fit, ols: bool, out: &mut Vec<Value>) {
+    let n = f.residual.len();
+    let k = x.len();
+    let v = f.sse / n as f64;
+    let g: Vec<_> = f.residual.iter().map(|e| e * e / v - 1.).collect();
+    let total = dot(&g, &g);
+    if total <= 1e-24 {
+        return;
+    }
+    // GeoDa BP_Test uses squared regressors plus an intercept for both
+    // Breusch-Pagan and Koenker-Bassett.
+    let squares: Matrix = x
+        .iter()
+        .map(|c| c.iter().map(|v| v * v).collect())
+        .collect();
+    if let Ok(aux) = qr(&squares, &g, false) {
+        let ss = (total - aux.sse).max(0.);
+        out.push(test("bp", "Breusch-Pagan test", k - 1, ss / 2.));
+        if ols {
+            out.push(test(
+                "kb",
+                "Koenker-Bassett test",
+                k - 1,
+                n as f64 * ss / total,
+            ));
+        }
+    }
+    let terms = k * (k + 1) / 2;
+    // White's auxiliary design can be rank-deficient, e.g. for dummies.
+    // Omit inestimable tests and bound the cost of cross-products.
+    if ols && terms < n && n * terms * terms <= 50_000_000 {
+        let mut z = x.to_vec();
+        for i in 1..k {
+            for j in i..k {
+                z.push(x[i].iter().zip(&x[j]).map(|(a, b)| a * b).collect());
+            }
+        }
+        if let Ok(aux) = qr(&z, &g, false) {
+            out.push(test(
+                "white",
+                "White test",
+                terms - 1,
+                n as f64 * (1. - aux.sse / total).max(0.),
+            ));
+        }
+    }
+}
+fn dependence(w: &Weights, y: &[f64], f: &Fit, fitted: &[f64], out: &mut Vec<Value>) {
+    let n = y.len();
+    let k = f.beta.len();
+    let v = f.sse / n as f64;
+    let df = (n - k) as f64;
+    let err = dot(&f.residual, &lag(w, &f.residual)) / v;
+    let sar = dot(&f.residual, &lag(w, y)) / v;
+    let mut t = 0.;
+    for (i, row) in w.neighbors.iter().enumerate() {
+        let wij = 1. / row.len() as f64;
+        for &j in row {
+            let other = &w.neighbors[j];
+            let wji = if other.binary_search(&i).is_ok() {
+                1. / other.len() as f64
+            } else {
+                0.
+            };
+            t += wij * (wij + wji);
+        }
+    }
+    // Moran residual null moments in the QR basis. Traces of Q'WQ are
+    // invariant to replacing the original predictors by orthogonal columns.
+    let mut a = vec![];
+    let mut b = 0.;
+    for q in &f.basis {
+        let wx = lag(w, q);
+        let wtx = transpose_lag(w, q);
+        b += wx
+            .iter()
+            .zip(&wtx)
+            .map(|(x, y)| (x + y).powi(2))
+            .sum::<f64>();
+        a.push(f.basis.iter().map(|c| dot(c, &wx)).collect::<Vec<_>>());
+    }
+    let trace: f64 = (0..k).map(|i| a[i][i]).sum();
+    let tr2: f64 = (0..k)
+        .map(|i| (0..k).map(|j| a[i][j] * a[j][i]).sum::<f64>())
+        .sum();
+    let variance = (t + 2. * tr2 - b - 2. * trace * trace / df) / (df * (df + 2.));
+    if variance > 1e-15 {
+        let value = err / n as f64;
+        let z = (value + trace / df) / variance.sqrt();
+        out.push(json!({"id":"moran","name":"Moran’s I (error)","value":value,"df":null,"stat":z,"p":chi(z*z,1)}));
+    }
+    let mut projected = lag(w, fitted);
+    for q in &f.basis {
+        let c = dot(&projected, q);
+        for (a, b) in projected.iter_mut().zip(q) {
+            *a -= c * b;
+        }
+    }
+    let u = dot(&projected, &projected) / v;
+    out.push(test(
+        "lmlag",
+        "Lagrange Multiplier (lag)",
+        1,
+        sar * sar / (t + u),
+    ));
+    out.push(test(
+        "lmerr",
+        "Lagrange Multiplier (error)",
+        1,
+        err * err / t,
+    ));
+    if u > 1e-12 * t {
+        let rlag = (sar - err).powi(2) / u;
+        let rerr = (err - t * sar / (t + u)).powi(2) / (t * u / (t + u));
+        out.push(test("rlmlag", "Robust LM (lag)", 1, rlag));
+        out.push(test("rlmerr", "Robust LM (error)", 1, rerr));
+        out.push(test(
+            "sarma",
+            "Lagrange Multiplier (SARMA)",
+            2,
+            rlag + err * err / t,
+        ));
+    }
+}
+fn validate(ds: &Dataset, w: &Weights, ml: bool) -> Result<(), String> {
+    let n = ds.keys.len();
+    if w.keys != ds.keys || w.neighbors.len() != n {
+        return Err("Spatial weights must match the current row keys and order".into());
+    }
+    for (i, row) in w.neighbors.iter().enumerate() {
+        if row.is_empty() {
+            return Err("Regression weights must have no isolated observations".into());
+        }
+        if row.windows(2).any(|p| p[0] >= p[1]) || row.iter().any(|&j| j >= n || i == j) {
+            return Err("Invalid or duplicated spatial link".into());
+        }
+        if ml
+            && row
+                .iter()
+                .any(|&j| w.neighbors[j].binary_search(&i).is_err())
+        {
+            return Err(
+                "Spatial ML requires symmetric adjacency before row standardization".into(),
+            );
+        }
+    }
+    Ok(())
+}
+
+/// Run the three GeoDa regression models on a common complete-case sample.
+/// Reject missing data rather than silently changing the row domain.
+pub fn fit(
+    ds: &Dataset,
+    weights: Option<&Weights>,
+    model: &str,
+    y: &str,
+    x: &[String],
+) -> Result<Value, String> {
+    let n = ds.keys.len();
+    let k = x.len() + 1;
+    let ml = match model {
+        "ols" => false,
+        "lag" | "error" => true,
+        _ => return Err("Choose ols, lag or error".into()),
+    };
+    if x.is_empty()
+        || x.len() > 16
+        || x.iter()
+            .enumerate()
+            .any(|(i, c)| c == y || x[..i].contains(c))
+    {
+        return Err("Select 1 to 16 distinct predictors, excluding the dependent variable".into());
+    }
+    if n <= k + usize::from(ml) {
+        return Err("Not enough observations for residual degrees of freedom".into());
+    }
+    if ml && n > 512 {
+        return Err("Spatial ML supports up to 512 observations".into());
+    }
+    if n * k > 2_000_000 {
+        return Err("Regression exceeds 2 million design cells".into());
+    }
+    if let Some(w) = weights {
+        validate(ds, w, ml)?;
+    } else if ml {
+        return Err("Spatial ML requires weights".into());
+    }
+    let links = weights
+        .map(|w| w.neighbors.iter().map(Vec::len).sum::<usize>())
+        .unwrap_or(0);
+    let read = |name: &str| -> Result<Vec<f64>, String> {
+        let col = ds.numeric(name);
+        if col.len() != n || !col.iter().all(|v| v.is_finite()) {
+            return Err(format!("Expected a complete numeric column: {name}"));
+        }
+        Ok(col)
+    };
+    let outcome = read(y)?;
+    let mut design = vec![vec![1.; n]];
+    for col in x {
+        design.push(read(col)?);
+    }
+    let nf = n as f64;
+    let mean = outcome[0] + outcome.iter().map(|v| v - outcome[0]).sum::<f64>() / nf;
+    let tss = outcome.iter().map(|v| (v - mean).powi(2)).sum::<f64>();
+    let base = qr(&design, &outcome, !ml)?;
+    if !tss.is_finite() || tss <= 0. || base.sse <= tss * 1e-26 {
+        return Err("No residual variation or a constant dependent variable".into());
+    }
+    let mut diagnostics = vec![];
+    let mut names = vec!["CONSTANT".to_string()];
+    names.extend_from_slice(x);
+    // GeoDa counts rho as an explanatory variable, lambda as a covariance
+    // parameter. This affects AIC, Schwarz criterion and residual df.
+    let p = k + usize::from(model == "lag");
+    let df = n - p;
+    let ols_ll = likelihood(n, base.sse);
+    let (f, loglik, se, fitted) = if ml {
+        let result = spatial(&design, &outcome, weights.unwrap(), model == "lag")?;
+        names.push(if model == "lag" {
+            format!("W_{y}")
+        } else {
+            "lambda".to_owned()
+        });
+        diagnostics.push(test(
+            "lr",
+            "Likelihood Ratio test",
+            1,
+            (2. * (result.loglik - ols_ll)).max(0.),
+        ));
+        (result.fit, result.loglik, result.se, result.fitted)
+    } else {
+        let fitted = linear(&design, &base.beta);
+        let v = base.sse / df as f64;
+        let se = base.diag.iter().map(|a| (a * v).sqrt()).collect();
+        let f = ((tss - base.sse).max(0.) / (k - 1) as f64) / v;
+        let fprob = ibeta(df as f64 / 2., (k - 1) as f64 / 2., base.sse / tss);
+        diagnostics.push(
+            json!({"id":"f","name":"F-statistic","stat":f,"p":fprob,"df":format!("{}, {}",k-1,df)}),
+        );
+        // GeoDa uses n−1 for small samples in the Jarque-Bera statistic.
+        // Standardize before taking third and fourth powers to avoid overflow.
+        let sigma = (base.sse / if n <= 30 { nf - 1. } else { nf }).sqrt();
+        let skew = base
+            .residual
+            .iter()
+            .map(|a| (a / sigma).powi(3))
+            .sum::<f64>()
+            / nf;
+        let kurt = base
+            .residual
+            .iter()
+            .map(|a| (a / sigma).powi(4))
+            .sum::<f64>()
+            / nf;
+        let jb = nf * (skew.powi(2) / 6. + (kurt - 3.).powi(2) / 24.);
+        diagnostics.push(test("jb", "Jarque-Bera", 2, jb));
+        (base, ols_ll, se, fitted)
+    };
+    heteroskedasticity(&design, &f, !ml, &mut diagnostics);
+    if !ml {
+        if let Some(w) = weights {
+            dependence(w, &outcome, &f, &fitted, &mut diagnostics);
+        }
+    }
+    if !se.iter().all(|s| s.is_finite() && *s > 0.)
+        || !fitted.iter().all(|v| v.is_finite())
+        || !loglik.is_finite()
+    {
+        return Err("Regression uncertainty outside supported numeric range".into());
+    }
+    let pred_error = minus(&outcome, 1., &fitted);
+    let stat: Vec<_> = f.beta.iter().zip(&se).map(|(a, b)| a / b).collect();
+    let d = df as f64;
+    let prob: Vec<_> = stat
+        .iter()
+        .map(|&t| {
+            if ml {
+                chi(t * t, 1)
+            } else {
+                ibeta(d / 2., 0.5, d / (d + t * t))
+            }
+        })
+        .collect();
+    if stat
+        .iter()
+        .chain(&prob)
+        .chain(&pred_error)
+        .any(|v| !v.is_finite())
+        || diagnostics
+            .iter()
+            .any(|row| !row["stat"].is_number() || !row["p"].is_number())
+    {
+        return Err("Regression diagnostics outside supported numeric range".into());
+    }
+    let r2 = (1. - f.sse / tss).clamp(0., 1.);
+    let sigma2 = f.sse / if ml { nf } else { d };
+    Ok(json!({
+        "model":model,"n":n,"x":x,"y":y,"names":names,"beta":f.beta,"se":se,"stat":stat,"p":prob,
+        "fitted":fitted,"pred_error":pred_error,"residuals":f.residual,"sse":f.sse,
+        "r2":r2,"adjusted_r2":1.-(1.-r2)*(nf-1.)/d,"sigma2":sigma2,"ml_sigma2":f.sse/nf,
+        "loglik":loglik,"aic":2.*(p as f64-loglik),"bic":nf.ln()*p as f64-2.*loglik,
+        "df":df,"links":links,"condition":condition(&design),"diagnostics":diagnostics
+    }))
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{csv, weights::Contiguity};
+
+    fn close(a: &Value, b: &Value) {
+        let a = a.as_f64().unwrap();
+        let b = b.as_f64().unwrap();
+        assert!((a - b).abs() < 1e-10 * b.abs().max(1.), "{a} vs {b}");
+    }
+
+    #[test]
+    fn chicago() {
+        let ds =
+            Dataset::from_geojson(include_bytes!("../../../assets/demo/Chicago.geojson")).unwrap();
+        let w = Weights::build(&ds, Contiguity::Queen).unwrap();
+        let reference: Value =
+            serde_json::from_slice(include_bytes!("../../../tests/reference/chicago-ml.json"))
+                .unwrap();
+        let x = ["unemprt".into(), "lt_high".into()];
+        for model in ["ols", "lag", "error"] {
+            let out = fit(&ds, Some(&w), model, "medinc", &x).unwrap();
+            // Fitted is the reduced-form prediction. Only in OLS does
+            // prediction error necessarily equal the structural innovation.
+            let values = |name: &str| {
+                out[name]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|v| v.as_f64().unwrap())
+                    .collect::<Vec<f64>>()
+            };
+            let observed = ds.numeric("medinc");
+            let predicted = values("fitted");
+            let error = values("pred_error");
+            let residuals = values("residuals");
+            assert_eq!(residuals.len(), 77);
+            assert_eq!(predicted.len(), 77);
+            let filtered = if model == "ols" {
+                error.clone()
+            } else {
+                minus(&error, out["beta"][3].as_f64().unwrap(), &lag(&w, &error))
+            };
+            for i in 0..77 {
+                assert!((predicted[i] + error[i] - observed[i]).abs() < 1e-8);
+                assert!((filtered[i] - residuals[i]).abs() < 1e-8);
+            }
+            close(&out["sse"], &json!(dot(&residuals, &residuals)));
+
+            assert_eq!(out["links"], 394);
+            if model == "ols" {
+                let basic = crate::ols::fit(&ds, "medinc", &x).unwrap();
+                for i in 0..3 {
+                    close(&out["beta"][i], &basic["beta"][i]);
+                    close(&out["se"][i], &basic["se"][i]);
+                }
+                close(&out["r2"], &basic["r2"]);
+                let diagnostics = out["diagnostics"].as_array().unwrap();
+                assert_eq!(diagnostics.len(), 11);
+                for id in [
+                    "f", "jb", "bp", "kb", "white", "moran", "lmlag", "rlmlag", "lmerr", "rlmerr",
+                    "sarma",
+                ] {
+                    assert!(diagnostics.iter().any(|v| v["id"] == id), "{id}");
+                }
+                continue;
+            }
+            let spatial = if model == "lag" { "rho" } else { "lambda" };
+            let expected = &reference[model];
+            for (i, key) in ["constant", "unemprt", "lt_high", spatial]
+                .iter()
+                .enumerate()
+            {
+                close(&out["beta"][i], &expected[*key]);
+                close(&out["se"][i], &expected[format!("se_{key}")]);
+            }
+            close(&out["loglik"], &expected["log_likelihood"]);
+            close(&out["sigma2"], &expected["sigma2"]);
+            close(&out["r2"], &expected["r_squared"]);
+        }
+    }
+
+    #[test]
+    fn reject_invalid_data_or_weights() {
+        let ds = csv::read(
+            b"y,x,z,c,m\n12,1,5,2,\n4,2,7,2,1\n14,3,9,2,3\n10,4,11,2,4\n2,5,13,2,1\n",
+            &Default::default(),
+        )
+        .unwrap();
+        for cols in [
+            vec![],
+            vec!["x", "x"],
+            vec!["y"],
+            vec!["c"],
+            vec!["m"],
+            vec!["x", "z"],
+        ] {
+            let names = cols.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+            assert!(fit(&ds, None, "ols", "y", &names).is_err());
+        }
+        let cols = ["x".into()];
+        assert!(fit(&ds, None, "ols", "y", &cols).is_ok());
+        assert!(fit(&ds, None, "lag", "y", &cols).is_err());
+        let mut w = Weights {
+            keys: ds.keys.clone(),
+            neighbors: vec![vec![1], vec![2], vec![3], vec![4], vec![0]],
+        };
+        assert!(fit(&ds, Some(&w), "error", "y", &cols).is_err());
+        assert!(fit(&ds, Some(&w), "ols", "y", &cols).is_ok());
+        w.neighbors[2].clear();
+        assert!(fit(&ds, Some(&w), "ols", "y", &cols).is_err());
+        w.neighbors[2] = vec![3, 3];
+        assert!(fit(&ds, Some(&w), "ols", "y", &cols).is_err());
+        w.neighbors[2] = vec![3];
+        w.keys.swap(0, 1);
+        assert!(fit(&ds, Some(&w), "ols", "y", &cols).is_err());
+    }
+    #[test]
+    fn spatial_filter_for_disconnected_pairs() {
+        // Each block has eigenvalues +1, -1. Check the score and the
+        // inverse independently, on both sides of zero.
+        let w = Weights {
+            keys: (0..4).map(|i| i.to_string()).collect(),
+            neighbors: vec![vec![1], vec![0], vec![3], vec![2]],
+        };
+        let spectrum = Spectrum::new(symmetric(&w));
+        for r in [-0.8, 0., 0.8] {
+            let (det, score) = spectrum.logdet(r);
+            let den = 1. - r * r;
+            assert!((det - 2. * den.ln()).abs() < 1e-12);
+            assert!((score + 4. * r / den).abs() < 1e-12);
+            let h = influence(&w, r).unwrap();
+            assert!((h[0][0] - r / den).abs() < 1e-12);
+            assert!((h[0][1] - 1. / den).abs() < 1e-12);
+            assert_eq!(h[2][0], 0.);
+        }
+    }
+
+    #[test]
+    fn probability_tails() {
+        assert!((chi(3.841458820694124, 1) - 0.05).abs() < 1e-13);
+        assert!((chi(0.1234, 2) - (-0.0617_f64).exp()).abs() < 1e-13);
+        assert!((ibeta(2., 2., 0.9) - 0.972).abs() < 1e-13);
+        assert!((ibeta(0.5, 0.5, 0.5) - 0.5).abs() < 1e-13);
+    }
+}

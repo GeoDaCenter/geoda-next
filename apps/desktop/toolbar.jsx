@@ -1,3 +1,12 @@
+import commands from '../shared/commands.json';
+const labels = Object.assign({}, ...Object.values(commands));
+import box from '../../assets/icons/32x32/14.png';
+import matrix from '../../assets/icons/32x32/16.png';
+import three from '../../assets/icons/32x32/18.png';
+import pcp from '../../assets/icons/32x32/19.png';
+import conditional from '../../assets/icons/32x32/20.png';
+import regression from '../../assets/icons/32x32/27.png';
+import clusters from '../../assets/icons/32x32/38.png';
 import { Spatial } from '../shared/Spatial.jsx';
 import React, { useLayoutEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -56,17 +65,34 @@ function Toolbar() {
           ['SAVE', saved ? 'Saved' : 'Save', null],
           ['TABLE', 'Table', table],
           ['MAP', 'Map', map],
-          ['SCATTER', 'Scatter', scatter],
           ['HISTOGRAM', 'Histogram', hist],
+          ...(s?.showLayers ? [['box', 'Box', box]] : []),
+          ['SCATTER', 'Scatter', scatter],
+          ...(s?.showLayers
+            ? [
+                ['matrix', 'Matrix', matrix],
+                ['3d', '3D', three],
+                ['pcp', 'PCP', pcp],
+                ['conditional', 'Conditional', conditional],
+                ['kmeans', 'Clusters', clusters],
+                ['regression', 'Regression', regression],
+              ]
+            : []),
           ['UNDO', 'Undo', null],
           ['INVERT', 'Invert', invert],
           ['CLEAR', 'Clear', clear],
         ].map(([id, name, icon]) => (
           <button
             key={id}
+            title={labels[id] || name}
+            aria-label={labels[id] || name}
             id={id}
             disabled={!s || s.bench || (id === 'UNDO' && !s.undo)}
-            onClick={() => window.geo.action(id, s.epoch, s.selectionRev)}
+            onClick={() =>
+              id === id.toUpperCase()
+                ? window.geo.action(id, s.epoch, s.selectionRev)
+                : window.geo.openStudy(id)
+            }
           >
             {icon ? <img src={icon} alt="" /> : <span aria-hidden="true">{id === 'SAVE' ? '⇩' : '↶'}</span>}
             {name}

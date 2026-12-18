@@ -1,0 +1,110 @@
+//! Shared command boundary for the model dialog and independent plot windows.
+//! Numeric columns are sent once on opening a view. Brush messages carry slots only.
+use crate::{
+    dataset::{Dataset, Geometry},
+    model::Data,
+    weights::{Contiguity, Weights},
+};
+use serde::Deserialize;
+use serde_json::{json, Value};
+
+#[derive(Deserialize)]
+pub struct Spec {
+    pub model: String,
+    #[serde(default)]
+    x: Vec<String>,
+    y: Option<String>,
+    weights: Option<String>,
+    span: Option<f64>,
+    delta: Option<f64>,
+    iterations: Option<usize>,
+    k: Option<usize>,
+    seed: Option<u64>,
+    #[serde(default)]
+    geometry: bool,
+}
+
+impl Spec {
+    pub fn parse(v: Value) -> Result<Self, String> {
+        serde_json::from_value(v).map_err(|e| e.to_string())
+    }
+    pub fn run(&self, ds: &Dataset, active: Option<&Weights>) -> Result<Value, String> {
+        let model = self.model.as_str();
+        match model {
+            "data" => {
+                let columns = ds
+                    .numeric_names()
+                    .into_iter()
+                    .map(|name| {
+                        let data = json!(ds.numeric(&name));
+                        (name, data)
+                    })
+                    .collect::<serde_json::Map<_, _>>();
+                let geometry = if self.geometry {
+                    ds.geometries
+                        .iter()
+                        .map(|g| match g {
+                            Geometry::Point(xy) => json!({"type":"Point","coordinates":xy}),
+                            Geometry::Polygons(ps) => {
+                                json!({"type":"MultiPolygon","coordinates":ps})
+                            }
+                            Geometry::Empty => Value::Null,
+                        })
+                        .collect::<Vec<_>>()
+                } else {
+                    Vec::new()
+                };
+                Ok(json!({"keys":ds.keys,"columns":columns,"geometry":geometry}))
+            }
+            "lowess" => Ok(json!(crate::lowess::fit(
+                ds,
+                &self.x,
+                self.span.unwrap_or(0.2),
+                self.iterations.unwrap_or(5),
+                self.delta.unwrap_or(0.02)
+            )?)),
+            "kmeans" | "ward" => crate::cluster::fit(
+                ds,
+                model,
+                &self.x,
+                self.k.ok_or("Specify the number of clusters")?,
+                self.seed.unwrap_or(12345),
+            ),
+            "ols" | "lag" | "error" => {
+                let w;
+                let weights = match self.weights.as_deref().unwrap_or("none") {
+                    "none" => None,
+                    "active" => Some(active.ok_or("No active weights on this layer")?),
+                    kind @ ("queen" | "rook") => {
+                        w = Weights::build(
+                            ds,
+                            if kind == "queen" {
+                                Contiguity::Queen
+                            } else {
+                                Contiguity::Rook
+                            },
+                        )?;
+                        Some(&w)
+                    }
+                    _ => return Err("Unknown weights".into()),
+                };
+                crate::regression::fit(
+                    ds,
+                    weights,
+                    model,
+                    self.y.as_deref().ok_or("Choose a dependent variable")?,
+                    &self.x,
+                )
+            }
+            _ => Err("Unknown statistical command".into()),
+        }
+    }
+}
+impl Data {
+    pub fn study(&self, spec: Value) -> Result<Value, String> {
+        Spec::parse(spec)?.run(
+            self.table.dataset(),
+            self.analysis.as_ref().map(|a| &a.weights),
+        )
+    }
+}

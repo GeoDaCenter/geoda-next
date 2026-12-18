@@ -91,6 +91,7 @@ struct App {
     gpu: Gpu,
     generation: u64,
     views: Vec<View>,
+    study_views: bool,
     bench: bool,
     scatter: bool,
     next: Option<Instant>,
@@ -242,7 +243,7 @@ impl App {
             "selected":d.table.store.count(),"rows":d.rows.len(),"slope":d.plot.statistics()[6],"calls":d.calls,
             "analysisId":d.analysis.as_ref().map(|a|a.id()),"hasAnalysis":d.analysis.is_some(),
             "undo":d.table.store.can_undo(),"project":d.metadata(),"name":d.name,"x":d.theme.x,"y":d.theme.y,"theme":d.theme.metadata()});
-        if d.analysis.is_some() {
+        if d.analysis.is_some() || self.study_views {
             stats["selectedSlots"] = json!(self.selected_slots());
         }
         if !self.page_keys.is_empty() {
@@ -737,6 +738,7 @@ fn main() {
         gpu,
         generation: 0,
         views: vec![],
+        study_views: false,
         bench,
         scatter: enabled("GEODA_SCATTER_ONLY"),
         next: None,

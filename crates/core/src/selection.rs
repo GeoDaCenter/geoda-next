@@ -29,7 +29,17 @@ impl std::error::Error for SelectionError {}
 type Outcome = Result<(), SelectionError>;
 const HISTORY_LIMIT: usize = 32;
 
+#[derive(serde::Deserialize)]
+pub struct Brush {
+    owner: u64,
+    phase: String,
+    base: String,
+    mode: String,
+    slots: Vec<usize>,
+}
+
 struct Gesture {
+    owner: Option<u64>,
     mode: Mode,
     initial: Vec<u8>,
 }
@@ -173,9 +183,44 @@ impl SelectionStore {
         Ok(())
     }
 
+    // A preview belongs to exactly one plot, survives intermediate revisions,
+    // and is either committed once or rolled back on closing its window.
+    pub fn brush(&mut self, b: Brush) -> Result<(), String> {
+        let slots = &b.slots;
+        if slots.len() > self.bits.len() || slots.iter().any(|&i| i >= self.bits.len()) {
+            return Err("Invalid brush slots".into());
+        }
+        let mode = match b.mode.as_str() {
+            "replace" => Mode::Replace,
+            "add" => Mode::Add,
+            "subtract" => Mode::Subtract,
+            "toggle" => Mode::Toggle,
+            _ => return Err("Invalid mode".into()),
+        };
+        let rev = b.base.parse().map_err(|_| "Invalid revision")?;
+        let owns = self
+            .gesture
+            .as_ref()
+            .is_some_and(|g| g.owner == Some(b.owner));
+        match b.phase.as_str() {
+            "start" => {
+                self.begin(rev, mode).map_err(|e| e.to_string())?;
+                self.gesture.as_mut().unwrap().owner = Some(b.owner);
+                self.preview(slots)
+            }
+            "preview" if owns => self.preview(slots),
+            "finish" if owns => self.finish(slots),
+            "cancel" if owns => self.cancel(),
+            "select" => self.apply(rev, mode, slots),
+            _ => return Err("Inactive plot gesture".into()),
+        }
+        .map_err(|e| e.to_string())
+    }
+
     pub fn begin(&mut self, base: u64, mode: Mode) -> Outcome {
         self.check(base)?;
         self.gesture = Some(Gesture {
+            owner: None,
             mode,
             initial: self.bits.clone(),
         });
@@ -351,4 +396,25 @@ mod tests {
         }
         assert_eq!(s.undo(s.revision()), Err(NothingToUndo));
     }
+}
+
+#[test]
+fn plot_gesture_ownership_and_undo() {
+    let mut store = SelectionStore::new(5);
+    let msg = |owner, phase: &str, i| Brush {
+        owner,
+        phase: phase.into(),
+        base: "0".into(),
+        mode: "replace".into(),
+        slots: vec![i],
+    };
+    store.brush(msg(4, "start", 1)).unwrap();
+    assert!(store.brush(msg(3, "finish", 3)).is_err());
+    store.brush(msg(4, "preview", 2)).unwrap();
+    store.brush(msg(4, "finish", 4)).unwrap();
+    assert_eq!(store.bits(), &[0, 0, 0, 0, 1]);
+    store.undo(store.revision()).unwrap();
+    assert_eq!(store.count(), 0);
+    assert!(!store.can_undo());
+    assert!(store.brush(msg(4, "start", 3)).is_err());
 }

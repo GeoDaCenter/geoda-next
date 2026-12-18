@@ -1,0 +1,91 @@
+// Shared DOM actions for both hosts. This function is also evaluated inside
+// isolated Electron windows, so keep it self-contained.
+module.exports = async function drive(kind, action, model = 'ols') {
+  const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+  const root = () => document.querySelector('[data-study="' + kind + '"]');
+  const q = (sel) => root()?.querySelector(sel);
+  async function wait(fn, label) {
+    for (let i = 0; i < 420; i++) {
+      const error = document.querySelector('[role="alert"]');
+      if (error) throw Error(error.innerText);
+      if (fn()) return;
+      await frame();
+    }
+    throw Error('timeout ' + kind + ' ' + label + ' ' + document.body.innerText.slice(-220));
+  }
+  async function set(sel, v) {
+    const el = q(sel);
+    if (!el) throw Error('Missing input ' + sel);
+    if (Array.isArray(v)) {
+      for (const o of el.options) o.selected = v.includes(o.value);
+    } else el.value = v;
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    await frame();
+  }
+  const reg = kind === 'regression',
+    cluster = kind === 'kmeans' || kind === 'ward';
+  if (action === 'verify') {
+    const requested = Number(model);
+    if (!reg && !cluster) return Number(q('canvas')?.dataset.selected) === requested;
+    return (
+      q('#model-output') && root().querySelectorAll('#model-rows tr[aria-selected=true]').length === requested
+    );
+  }
+  await wait(() => root(), 'opening');
+  if (action === 'run') {
+    await wait(() => q('#model-method'), 'dialog');
+    await set('#model-method', model);
+    if (reg) await set('#model-y', 'medinc');
+    await set('#model-x', ['unemprt']);
+    await set('#model-x', ['unemprt', 'lt_high']);
+    if (reg) await set('#model-weights', 'queen');
+    q('#model-run').click();
+    await wait(() => q('#model-output')?.dataset.model === model, 'model output');
+    if (!q('#model-output').innerText.includes('77 observations')) throw Error('incomplete report');
+    return;
+  }
+  if (reg) {
+    q('#model-chart circle[data-slot="0"]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    return [0];
+  }
+  if (cluster) {
+    q('#cluster-legend button[data-label="1"]').click();
+    return;
+  }
+  await wait(() => q('canvas')?.dataset.anchor, 'plot layout');
+  if (kind === 'box') await set('[data-field="0"]', 'medinc');
+  if (kind === 'lowess') {
+    await set('[data-field="0"]', 'unemprt');
+    await set('[data-field="1"]', 'medinc');
+    await wait(
+      () =>
+        q('canvas')?.dataset.anchor &&
+        JSON.parse(root().dataset.numbers || 'null')?.names.join() === 'unemprt,medinc',
+      'LOWESS calculation'
+    );
+  }
+  await frame();
+  await frame();
+  const canvas = q('canvas'),
+    r = canvas.getBoundingClientRect();
+  const { x, y, slot } = JSON.parse(canvas.dataset.anchor);
+  if (!Number.isInteger(slot) || Number(canvas.dataset.visible) !== 77)
+    throw Error('Plot has missing cases ' + kind);
+  for (const event of ['down', 'up']) {
+    canvas.dispatchEvent(
+      new PointerEvent('pointer' + event, {
+        bubbles: true,
+        pointerId: 17,
+        button: 0,
+        clientX: r.left + x,
+        clientY: r.top + y,
+      })
+    );
+  }
+  const numbers = JSON.parse(root().dataset.numbers || 'null');
+  if (kind === 'box' || kind === 'lowess') {
+    const target = kind === 'box' ? 'medinc' : 'unemprt,medinc';
+    if (numbers?.names.join() !== target) throw Error(kind + ' wrong data ' + numbers?.names);
+  }
+  return { slot, values: numbers?.values };
+};

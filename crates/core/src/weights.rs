@@ -8,7 +8,7 @@ pub enum Contiguity {
     Rook,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Weights {
     pub(crate) keys: Vec<String>,
     pub(crate) neighbors: Vec<Vec<usize>>,

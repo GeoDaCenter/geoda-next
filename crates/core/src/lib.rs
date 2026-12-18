@@ -1,17 +1,21 @@
 //! Numeric operations in project row order. No UI or platform dependencies.
 pub mod analysis;
+pub mod cluster;
 pub mod csv;
 pub mod dataset;
 pub mod gal;
 pub mod lisa;
+pub mod lowess;
 pub mod model;
 pub mod ols;
 pub mod polygon;
 pub mod project;
 pub mod projection;
+pub mod regression;
 pub mod selection;
 pub mod shapefile;
 pub mod spatial;
+pub mod study;
 pub mod table;
 pub mod theme;
 pub mod tiles;

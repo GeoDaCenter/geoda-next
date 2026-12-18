@@ -240,6 +240,17 @@ const evidence = [],
   errors = [];
 const click = (id) =>
   win.webContents.executeJavaScript('document.getElementById(' + JSON.stringify(id) + ').click()');
+const studies = require('./studies.cjs')({
+  send,
+  sample: (name) => {
+    if (!loading && !pendingCsv && !pendingAnalysis)
+      openFile(path.resolve(__dirname, '../../assets/demo', name + '.geojson'));
+  },
+  toolbar: () => win,
+  state: () => latest,
+  click,
+});
+const studyResults = [];
 ipcMain.on('commit', (event, rev, n) => {
   if (event.sender !== win.webContents) return;
   if (bench || smoke) commits.push([rev, n]);
@@ -309,6 +320,12 @@ ipcMain.once('ready', (event) => {
       visible = true;
       return;
     }
+    if (line.startsWith('GEODA_STUDY ')) {
+      const message = JSON.parse(line.slice('GEODA_STUDY '.length));
+      if (link && !message.result?.columns) studyResults.push(message);
+      studies.result(message);
+      return;
+    }
     if (line.startsWith('GEODA_PROGRESS ')) {
       if (!win.isDestroyed()) win.webContents.send('analysis-progress', Number(line.split(' ')[1]));
       return;
@@ -362,6 +379,7 @@ ipcMain.once('ready', (event) => {
     const first = !latest;
     if (message.epoch !== latest?.epoch) loading = false;
     latest = message;
+    studies.publish(message);
     publish('stats', message);
     if (first && !bench && !smoke) showTable();
     const { seq: rev, rows, selected, slope, calls } = message;
@@ -386,6 +404,8 @@ ipcMain.once('ready', (event) => {
     if (!win.isDestroyed()) win.webContents.send('stats', state);
     if (first && link)
       require('../../tools/link.cjs')({
+        studies,
+        studyResults,
         getTable: () => table,
         getToolbar: () => win,
         getState: () => latest,
@@ -441,12 +461,13 @@ ipcMain.once('ready', (event) => {
 });
 app.whenReady().then(async () => {
   const { x, y, width } = screen.getPrimaryDisplay().workArea;
+  const toolbarWidth = panelHeight > 92 ? Math.min(width, 1380) : 1050;
   win = new BrowserWindow({
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 14, y: 30 },
-    x: x + Math.floor((width - 1050) / 2),
+    x: x + Math.floor((width - toolbarWidth) / 2),
     y: y + 4,
-    width: 1050,
+    width: toolbarWidth,
     height: 76 + panelHeight,
     resizable: false,
     fullscreenable: false,
@@ -458,6 +479,7 @@ app.whenReady().then(async () => {
       backgroundThrottling: false,
     },
   });
+  if (panelHeight > 92) studies.menu();
   win.webContents.on('render-process-gone', (_, info) => fail(info.reason));
   win.on('close', (event) => {
     if (!child || child.exitCode !== null) return;

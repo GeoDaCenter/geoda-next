@@ -1,0 +1,100 @@
+// Link only the reference executable to GeoDa. Keep the original app unchanged.
+#include <wx/wx.h>
+#include <fstream>
+#include <vector>
+#include <iostream>
+#include <iomanip>
+#include "ShpFile.h"
+#include "ShapeOperations/GalWeight.h"
+#include "ShapeOperations/PolysToContigWeights.h"
+#include "Regression/DiagnosticReport.h"
+#include "Algorithms/cluster.h"
+#include "Algorithms/fastcluster.h"
+#include "plots.cpp.in"
+using std::vector;
+bool classicalRegression(GalElement*, int, double*, int, double**, int, DiagnosticReport*, bool, bool, wxGauge*, bool);
+bool spatialLagRegression(GalElement*, int, double*, int, double**, int, DiagnosticReport*, bool, wxGauge*);
+bool spatialErrorRegression(GalElement*, int, double*, int, double**, int, DiagnosticReport*, bool, wxGauge*);
+constexpr int N = 77;
+void fit(int mode, GalElement *w, vector<double> y, vector<double> x1, vector<double> x2) {
+    int p=mode==1 ? 3 : 4;
+    vector<double> ones(N,1.);
+    double *x[]={ones.data(),x1.data(),x2.data()};
+    DiagnosticReport d(N,p,true,true,mode);
+    bool ok=mode==1 ? classicalRegression(w,N,y.data(),N,x,3,&d,true,true,nullptr,true) :
+        (mode==2?spatialLagRegression:spatialErrorRegression)(w,N,y.data(),N,x,3,&d,true,nullptr);
+    if(!ok) throw std::runtime_error("fit failed");
+    std::string prefix= mode==1 ? "ols." : mode==2 ? "lag." : "error.";
+    auto line=[&](std::string s, double *a, int len=3){
+        std::cout<<prefix<<s;
+        for(int i=0;i<len;i++)std::cout<<" "<<a[i];
+        std::cout<<std::endl;
+    };
+    for(int i=0;i<p;i++) {
+        int j=mode==2 ? (i+1)%4 : i;
+        double row[]={d.GetCoefficient(j),d.GetStdError(j),d.GetZValue(j),d.GetProbability(j)};
+        line("coef"+std::to_string(i),row,4);
+    }
+    double stats[]={d.GetR2(),d.GetLIK(),d.GetSIQ_SQ(),d.GetAIC(),d.GetOLS_SC()};
+    line("summary",stats,5);
+    line("bp",d.GetBPtest());
+    line("residuals",d.GetResidual(),N);
+    line("fitted",d.GetYHAT(),N);
+    if(mode==1) {
+        double other[]={d.GetConditionNumber(),d.GetFtest(),d.GetFtestProb(),d.GetR2_adjust(),d.GetRSS()};
+        line("other",other,5);
+        line("jb",d.GetJBtest()); line("kb",d.GetKBtest()); line("white",d.GetWhitetest());
+        line("moran",d.GetMoranI()); line("lmlag",d.GetLMLAG()); line("rlmlag",d.GetLMLAGRob());
+        line("lmerr",d.GetLMERR()); line("rlmerr",d.GetLMERRRob()); line("sarma",d.GetLMSarma());
+    } else line("lr",d.GetLRTest());
+    delete[] d.GetResidual();
+    if(mode!=1)delete[] d.GetPredError();
+    delete[] d.GetYHAT();
+    d.release_Var();
+}
+void clusters(vector<double> a,vector<double> b) {
+    GenUtils::StandardizeData(a);
+    GenUtils::StandardizeData(b);
+    const int k=3;
+    double *data[N],raw[N][2],weight[]={1,1},error;
+    int *mask[N],ones[]={1,1},labels[N]={},found;
+    for(int i=0;i<N;i++){
+        mask[i]=ones;data[i]=raw[i];data[i][0]=a[i];data[i][1]=b[i];
+    }
+    setrandomstate(12345);
+    kcluster(k,N,2,data,mask,weight,0,150,1000,'b','e',labels,&error,&found,nullptr,0.,12345,12495);
+    std::cout<<"kmeans";for(auto l:labels)std::cout<<" "<<l;std::cout<<std::endl;
+    vector<double> distances;
+    for(int i=0;i<N;i++)for(int j=i+1;j<N;j++)
+        distances.push_back(pow(a[i]-a[j],2)+pow(b[i]-b[j],2));
+    fastcluster::auto_array_ptr<t_index> members;
+    members.init(N,1);
+    fastcluster::cluster_result Z(N-1);
+    fastcluster::NN_chain_core<fastcluster::METHOD_METR_WARD,t_index>(N,distances.data(),members,Z);
+    std::stable_sort(Z[0],Z[N-1]);
+    fastcluster::union_find nodes(N);
+    GdaNode tree[N-1];
+    for(int i=0;i<N-1;i++){
+        auto u=nodes.Find(Z[i]->node1),v=nodes.Find(Z[i]->node2);
+        nodes.Union(u,v);
+        tree[i]={int(u<N?u:N-u-1),int(v<N?v:N-v-1),Z[i]->dist};
+    }
+    cuttree(N,tree,k,labels);
+    std::cout<<"ward";for(auto l:labels)std::cout<<" "<<l;std::cout<<std::endl;
+}
+extern "C" int geoda_reference(int argc,char **argv) {
+    wxLog::EnableLogging(false);
+    std::cout<<std::setprecision(17);
+    std::ifstream src(argv[1]);
+    int n; src>>n;
+    if(n!=N)return 1;
+    bool queen=true;
+    vector<double> x1(N),x2(N);
+    // INPUT_BRIDGE
+    int links=0;for(int i=0;i<N;i++)links+=w[i].Size();
+    std::cout<<"edges "<<links<<std::endl;
+    for(int mode=1;mode<=3;mode++)fit(mode,w,values,x1,x2);
+    plots(values,x1);
+    clusters(x1,x2);
+    return 0;
+}

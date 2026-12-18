@@ -8,6 +8,8 @@
 
 ## 当前实现
 
+[M5 课堂练习与 M6 项目安全验收](models.md)记录 Chicago 的三种回归、聚类、复杂统计图及原版数值对照。
+
 [M4 空间统计和 M5 首项回归](spatial.md)记录七视图联动、权重管理、Moran、LISA、原版 CPU 对照和 Chicago OLS。
 
 [M3 跨端项目与 M4 首批计算](projects.md)记录 CSV、投影、离线底图、图层、项目往返、Queen 和 Rook、全局 Moran 的复现方法及限制。

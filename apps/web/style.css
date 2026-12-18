@@ -346,3 +346,22 @@ canvas {
     grid-template-rows: repeat(7, 310px);
   }
 }
+
+.gda-menubar{display:flex;align-items:center;border-inline:1px solid #dce4e9;padding-inline:6px}
+.gda-menu{position:relative}
+.gda-menu>button{border-color:transparent;background:transparent;padding:6px 7px}
+.gda-menu>button span{color:#54818f}
+.gda-menu>button[aria-expanded=true]{color:#006d70;background:#ecf9f8}
+.gda-dropdown{position:absolute;top:calc(100% + 5px);left:0;z-index:100;background:white;border:1px solid #cfdde6;border-radius:9px;box-shadow:0 8px 28px #18345122;padding:4px;min-width:204px}
+.gda-dropdown>button{display:block;width:100%;text-align:left;border:none;padding:8px 12px;font-weight:450}
+.floating{position:fixed;display:flex;flex-direction:column;width:min(960px,94vw);height:min(680px,78vh);resize:both;overflow:hidden;min-height:min(440px,74vh);min-width:min(660px,94vw);border-radius:12px;border:1px solid #b5c9d8;box-shadow:0 16px 48px #0d294433,0 2px 5px #102c4922;background:white}
+.floating .handle{display:flex;align-items:center;gap:12px;background:#f4f8fb;padding:5px 8px 5px 16px;user-select:none;cursor:move;color:#174475;border-bottom:1px solid #d7e4ec;touch-action:none}
+.floating .handle span{flex:1;color:#547085;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.floating .handle button{width:25px;height:25px;border:0;background:transparent;color:#365671;font-size:18px;cursor:pointer;border-radius:6px}
+.floating .handle button:hover{background:#d9e5ea}
+.floating .study-body{flex:1 1 0;min-height:0;overflow:auto}
+.floating[data-minimized=true]{min-height:0;height:auto!important;min-width:0;width:316px!important;resize:none}
+.floating[data-minimized=true] .study-body{display:none}
+@media(min-width:1200px){.bar{gap:8px;padding-inline:16px}.bar>.actions{gap:5px}.bar b{max-width:132px}}
+.floating .gdn-models>header,.floating .xp-root>.xp-row:first-of-type{display:none}
+@media(min-width:1300px){.bar .metrics{gap:6px;font-size:12px}.bar .actions button{padding-inline:7px}.bar b{max-width:94px}}
