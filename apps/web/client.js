@@ -69,7 +69,7 @@ async function transport(onFatal) {
 // Never replay an unfinished gesture or apply an old-page request to a new
 // Worker whose internal Rust epoch might otherwise collide with an old one.
 export async function connect() {
-  let files,
+  let source,
     scene,
     committed,
     epoch = 0,
@@ -86,29 +86,47 @@ export async function connect() {
     if (message.epoch !== undefined && message.epoch !== String(epoch)) throw Error('StaleEpoch');
     const result = await channel.command({ ...message, epoch: wireEpoch });
     if (!result) return result;
-    if (message.op === 'open') {
-      files = message.files;
+    if (message.op === 'open') source = message;
+    if ('checkpoint' in result) {
+      source = result.checkpoint && { op: 'open', files: [result.checkpoint] };
+      delete result.checkpoint;
+    }
+    if (result.epoch !== wireEpoch) {
       wireEpoch = result.epoch;
       epoch++;
     }
+    // Settings replies reuse the existing geometry buffers.
+    if (result.project) result.scene = { ...scene, project: result.project };
     if (result.scene) scene = result.scene;
     if (result.selected && message.op !== 'preview') committed = result.selected;
     result.epoch = String(epoch);
     return result;
   }
   async function restore() {
-    if (recovering || !files) throw Error('Cannot restore the workspace.');
+    if (recovering || !source) throw Error('Cannot restore the workspace.');
     recovering = true;
     restarts++;
     let next;
     try {
       next = await transport(fail);
-      const fresh = await next.command({ op: 'open', files });
+      const fresh = await next.command(source);
       if (fresh.scene.rowCount !== scene.rowCount || fresh.scene.keys.some((k, i) => k !== scene.keys[i]))
         throw Error('The source rows changed. Reopen the dataset.');
       const { x, y, field, method, k } = scene.theme;
       const themed = await next.command({ op: 'theme', x, y, field, method, k });
-      const state = await next.command({ op: 'restore', slots: committed });
+      const { layers, camera, background } = scene.project;
+      async function apply(action, value, index = 0) {
+        const result = await next.command({ op: 'layer', edit: { action, index, value } });
+        themed.scene.project = result.project;
+      }
+      for (const [i, layer] of layers.entries()) {
+        for (const key of ['visible', 'opacity']) {
+          if (layer[key] !== fresh.scene.project.layers[i][key]) await apply(key, layer[key], i);
+        }
+      }
+      if (background !== fresh.scene.project.background) await apply('background', background);
+      await apply('camera', camera);
+      const state = await next.command({ op: 'recover', slots: committed });
       if (state.selected.length !== committed.length || state.selected.some((v, i) => v !== committed[i]))
         throw Error('Selection recovery mismatch.');
       channel = next;
@@ -125,7 +143,7 @@ export async function connect() {
   }
   return {
     command,
-    open: (files) => command({ op: 'open', files: Array.from(files) }),
+    open: (files, options, add = false) => command({ op: 'open', files: Array.from(files), options, add }),
     depth: () => channel.depth() + Number(recovering),
     workerInfo: () => ({ ...channel.workerInfo(), restarts }),
     onFailure(fn) {

@@ -33,7 +33,7 @@
 
 第一次窗口回收检查没有通过。原生绘图进程前后 10 次关闭的内存中位数从 182.75 增至 263.58 MiB。[改用窗口直接持有的 Metal 图层](../../hosts/native/src/gpu.rs)后重跑全流程，前后 10 次分别为 147.11 和 147.31 MiB。[生命周期测试](../../hosts/native/src/lifecycle.rs)也检查每次关闭的窗口弱引用已失效，以及 Surface、绑定组和缓冲区数量随窗口数回落。
 
-通过后[自动进入 M3](../../tests/integration/accept.sh)。先用 Python 把 Guerry 的 85 行 26 列属性倒序写入 CSV，再按 CODE_DE 连接原几何。新的浏览器 Worker 恢复桌面给出的字段、分类和 7 个选中对象，复核断点、分箱和 OLS。[首个 M3 结果](results/m3-restored.json)来自项目导入的测试用例，界面暂未开放通用 CSV 导入。
+通过后[自动进入 M3](../../tests/integration/accept.sh)。先用 Python 把 Guerry 的 85 行 26 列属性倒序写入 CSV，再按 CODE_DE 连接原几何。新的浏览器 Worker 恢复桌面给出的字段、分类和 7 个选中对象，复核断点、分箱和 OLS。[首个 M3 结果](results/m3-restored.json)来自项目导入的测试用例，当时界面尚未开放通用 CSV 导入。新的[跨端项目验证](projects.md)已覆盖真实导入控件。
 
 ## 复测记录
 

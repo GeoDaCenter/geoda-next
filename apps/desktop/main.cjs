@@ -11,7 +11,7 @@ const link = process.argv.includes('--link-test');
 const bench = process.argv.includes('--benchmark'),
   smoke = process.argv.includes('--smoke');
 // Keep the benchmark's 24-window geometry independent of the interactive controls.
-const panelHeight = bench || smoke ? 0 : 92;
+const panelHeight = bench || smoke ? 0 : sustained ? 92 : 124;
 function drawingArea() {
   const { x, y, width, height } = screen.getPrimaryDisplay().workArea;
   return { x, y: y + panelHeight, width, height: height - panelHeight };
@@ -57,13 +57,14 @@ function showTable() {
     h = Math.floor((height - 90) / 2);
   table = createTable({ send, sustained, bounds: { x: x + w, y: y + 90 + h, width: w - 6, height: h - 8 } });
   if (sustained) table.setContentSize(584, 328);
-  if (sustained) table.webContents.ipc.on('dom', (event, seq, flags) => {
-    assert(event.senderFrame === table.webContents.mainFrame);
-    assert(/^\d+$/.test(seq) && /^[01]{100}$/.test(flags), 'invalid table acknowledgement');
-    assert.deepEqual(table.getContentSize(), [584, 328]);
-    assert([win, table].every(w => w.isVisible() && !w.isMinimized() && !w.webContents.isCrashed()));
-    child.stdin.write('DOM ' + seq + ' ' + flags + '\n');
-  });
+  if (sustained)
+    table.webContents.ipc.on('dom', (event, seq, flags) => {
+      assert(event.senderFrame === table.webContents.mainFrame);
+      assert(/^\d+$/.test(seq) && /^[01]{100}$/.test(flags), 'invalid table acknowledgement');
+      assert.deepEqual(table.getContentSize(), [584, 328]);
+      assert([win, table].every((w) => w.isVisible() && !w.isMinimized() && !w.webContents.isCrashed()));
+      child.stdin.write('DOM ' + seq + ' ' + flags + '\n');
+    });
   table.webContents.on('did-finish-load', () => {
     if (latest) publish('stats', latest);
   });
@@ -72,9 +73,107 @@ function showTable() {
   });
   table.webContents.on('render-process-gone', (_, info) => fail(info.reason));
 }
-function openFile(path) {
+const saved = [];
+let pendingCsv;
+function openFile(path, options, add = false) {
   loading = true;
-  send({ op: 'open', path });
+  send({ op: 'open', path, options, add });
+}
+function saveFile(path) {
+  send({ op: 'save', epoch: latest.epoch, path });
+}
+function fromToolbar(event) {
+  return (
+    !bench &&
+    !closing &&
+    latest &&
+    event.sender === win.webContents &&
+    event.senderFrame === win.webContents.mainFrame
+  );
+}
+// Keep filesystem paths in main. A renderer can only accept or cancel the
+// current native file pick, and only sees a small prefix for CSV preview.
+async function previewCsv(file, add = false) {
+  const handle = await fs.promises.open(file, 'r');
+  try {
+    const info = await handle.stat();
+    if (!info.isFile() || info.size > 64 * 1024 * 1024) throw Error('Choose a regular file up to 64 MiB.');
+    const buffer = Buffer.alloc(64 * 1024);
+    const { bytesRead } = await handle.read(buffer);
+    if (closing) return;
+    pendingCsv = { file, add, bounds: win.getBounds() };
+    win.setContentSize(win.getContentSize()[0], 490);
+    win.webContents.send('csv', { name: path.basename(file), text: buffer.toString('utf8', 0, bytesRead) });
+  } finally {
+    await handle.close();
+  }
+}
+ipcMain.on('csv-confirm', (event, options) => {
+  if (!fromToolbar(event) || !pendingCsv) return;
+  const { file, add, bounds } = pendingCsv;
+  pendingCsv = null;
+  win.setBounds(bounds);
+  if (!options) return;
+  const { delimiter, x, y, id, epsg } = options;
+  if (
+    ![',', '\t', ';', '|'].includes(delimiter) ||
+    ![x, y, id].every((v) => v === null || typeof v === 'string') ||
+    !(epsg === null || Number.isInteger(epsg))
+  )
+    return;
+  openFile(file, { delimiter, x, y, id, epsg }, add);
+});
+ipcMain.on('layer', (event, epoch, edit) => {
+  if (!fromToolbar(event) || loading || pendingCsv || epoch !== latest.epoch || !edit) return;
+  const { action, index, value } = edit;
+  if (
+    !Number.isInteger(index) ||
+    !latest.project?.layers[index] ||
+    !['activate', 'visible', 'opacity', 'up', 'down', 'remove', 'camera', 'background'].includes(action)
+  )
+    return;
+  if (
+    !(
+      value === null ||
+      typeof value === 'boolean' ||
+      Number.isFinite(value) ||
+      (Array.isArray(value) && value.length === 3 && value.every(Number.isFinite))
+    )
+  )
+    return;
+  send({ op: 'layer', epoch, edit: { action, index, value } });
+});
+async function fileDialog(action) {
+  const project = { name: 'GeoDa Next project', extensions: ['gdan'] };
+  try {
+    if (action === 'SAVE') {
+      const result = await dialog.showSaveDialog(win, {
+        title: 'Save project',
+        filters: [project],
+        defaultPath: 'Project.gdan',
+      });
+      if (!closing && !result.canceled) saveFile(result.filePath);
+      return;
+    }
+    const add = action === 'ADD';
+    const extensions = ['geojson', 'json', 'shp', 'csv', 'tsv'];
+    const result = await dialog.showOpenDialog(win, {
+      title: add ? 'Add layer' : 'Open project or data',
+      filters: [
+        {
+          name: 'GeoJSON, Shapefile or CSV' + (add ? '' : ' or project'),
+          extensions: add ? extensions : [...extensions, ...project.extensions],
+        },
+      ],
+      properties: ['openFile'],
+    });
+    if (closing || result.canceled) return;
+    const file = result.filePaths[0];
+    if (/\.(csv|tsv)$/i.test(file)) await previewCsv(file, add);
+    else openFile(file, undefined, add);
+  } catch (error) {
+    dialog.showErrorBox('File error', error.message);
+  }
 }
 ipcMain.on('theme', (event, epoch, settings) => {
   if (
@@ -99,17 +198,9 @@ ipcMain.on('theme', (event, epoch, settings) => {
   send({ op: 'theme', epoch, x, y, field, method, k });
 });
 ipcMain.on('action', async (event, action, epoch, base) => {
-  if (event.sender !== win.webContents || bench || closing || !latest) return;
+  if (!fromToolbar(event) || pendingCsv) return;
   if (action === 'TABLE') return showTable();
-  if (action === 'OPEN' && !loading) {
-    const result = await dialog.showOpenDialog(win, {
-      title: 'Open geographic data',
-      filters: [{ name: 'GeoJSON or Shapefile · WGS84', extensions: ['geojson', 'json', 'shp'] }],
-      properties: ['openFile'],
-    });
-    if (!result.canceled) openFile(result.filePaths[0]);
-    return;
-  }
+  if (['OPEN', 'ADD', 'SAVE'].includes(action) && !loading) return fileDialog(action);
   if (['CLEAR', 'INVERT', 'UNDO'].includes(action) && epoch === latest.epoch && base === latest.rev)
     send({ op: 'action', action, epoch, base });
   if (['MAP', 'SCATTER', 'HISTOGRAM'].includes(action)) child.stdin.write(action + '\n');
@@ -189,15 +280,24 @@ ipcMain.once('ready', (event) => {
       return;
     }
     const [tag] = line.split(' ', 1);
-    if (!['GEODA_STATS', 'GEODA_PAGE', 'GEODA_ERROR', 'GEODA_LINK'].includes(tag)) return;
+    if (!['GEODA_STATS', 'GEODA_PAGE', 'GEODA_ERROR', 'GEODA_LINK', 'GEODA_SAVED'].includes(tag)) return;
     const message = JSON.parse(line.slice(tag.length + 1));
+    if (tag === 'GEODA_SAVED') {
+      if (link) saved.push(message);
+      if (!win.isDestroyed()) win.webContents.send('saved');
+      return;
+    }
     if (tag === 'GEODA_PAGE') return publish('page', message);
     if (tag === 'GEODA_LINK') return evidence.push(message);
     if (tag === 'GEODA_ERROR') {
       if (message.op === 'open') loading = false;
       if (sustained) return fail(message);
       if (link) errors.push(message);
-      else if (message.op === 'open') dialog.showErrorBox('Could not open geographic data', message.error);
+      else if (['open', 'save', 'layer'].includes(message.op))
+        dialog.showErrorBox(
+          message.op === 'layer' ? 'Could not edit layer' : 'Could not ' + message.op + ' file',
+          message.error
+        );
       else console.warn('Selection or page rejected', message.error);
       return;
     }
@@ -216,7 +316,14 @@ ipcMain.once('ready', (event) => {
       );
     }
     const { pageFlags, ...summary } = message;
-    const state = { ...summary, selectionRev: message.rev, rev, bench, showTheme: panelHeight > 0 };
+    const state = {
+      ...summary,
+      selectionRev: message.rev,
+      rev,
+      bench,
+      showTheme: panelHeight > 0,
+      showLayers: panelHeight > 92,
+    };
     if (bench || smoke) states.push(state);
     if (!win.isDestroyed()) win.webContents.send('stats', state);
     if (first && link)
@@ -227,6 +334,9 @@ ipcMain.once('ready', (event) => {
         click,
         send,
         openFile,
+        previewCsv,
+        saveFile,
+        saved,
         evidence,
         errors,
         allVisible: () => {
@@ -296,5 +406,6 @@ app.whenReady().then(async () => {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (event) => event.preventDefault());
   await win.loadFile(path.join(__dirname, 'index.html'));
-  if (bench || smoke || link || sustained) setTimeout(() => fail('toolbar timeout'), sustained ? 120000 : bench ? 90000 : 30000);
+  if (bench || smoke || link || sustained)
+    setTimeout(() => fail('toolbar timeout'), sustained ? 120000 : bench ? 90000 : 30000);
 });

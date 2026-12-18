@@ -1,4 +1,4 @@
-use super::{App, Base, Data, Event};
+use super::{App, Data, Event};
 use serde::Deserialize;
 use serde_json::json;
 use std::path::PathBuf;
@@ -36,6 +36,17 @@ pub enum Command {
     },
     Open {
         path: PathBuf,
+        options: Option<geoda_plot_core::csv::Options>,
+        #[serde(default)]
+        add: bool,
+    },
+    Save {
+        epoch: String,
+        path: PathBuf,
+    },
+    Layer {
+        epoch: String,
+        edit: geoda_plot_core::project::Edit,
     },
     Action {
         epoch: String,
@@ -126,33 +137,79 @@ impl App {
                 }
                 self.link();
             }
-            Command::Open { path } => {
+            Command::Save { epoch, path } => {
+                check_epoch(self.epoch, &epoch)?;
+                if self.loading {
+                    return Err("Busy".into());
+                }
+                crate::model::save(&self.data, &path)?;
+                println!("GEODA_SAVED {}", json!({"ok":true}));
+            }
+            Command::Layer { epoch, edit } => {
+                check_epoch(self.epoch, &epoch)?;
+                if self.loading {
+                    return Err("Busy".into());
+                }
+                let settings = matches!(
+                    edit.action.as_str(),
+                    "camera" | "background" | "opacity" | "visible"
+                );
+                let domain = self.data.edit(edit)?;
+                if settings {
+                    self.refresh_maps();
+                } else {
+                    self.refresh(domain);
+                }
+            }
+            Command::Open { path, options, add } => {
+                if add
+                    && path
+                        .extension()
+                        .is_some_and(|e| e.eq_ignore_ascii_case("gdan"))
+                {
+                    return Err("Open projects separately".into());
+                }
                 if self.loading {
                     return Err("Busy".into());
                 }
                 self.loading = true;
                 let proxy = self.proxy.clone();
-                let dir = self.dir.clone();
                 std::thread::spawn(move || {
-                    let result = crate::model::load(&path).map(|d| {
-                        let base = Base::load(&dir, d.extent);
-                        Box::new((d, base))
-                    });
+                    let result =
+                        crate::model::load_options(&path, options).map(|d| Box::new((d, add)));
                     let _ = proxy.send_event(Event::Loaded(result));
                 });
             }
         }
         Ok(())
     }
-    pub fn install(&mut self, data: Data, base: Base) {
-        self.page_keys.clear();
-        self.epoch += 1;
-        self.data = data;
-        self.base = base;
+    pub fn install(&mut self, data: Data, add: bool) -> Result<(), String> {
+        if add {
+            self.data.add(data)?
+        } else {
+            self.data = data;
+        }
+        self.refresh(true);
+        Ok(())
+    }
+    pub fn refresh_maps(&mut self) {
+        for v in &mut self.views {
+            if v.kind == super::Kind::Map {
+                v.layer = self.data.basemap();
+                v.configure(&self.gpu, &self.data, &self.base);
+            }
+        }
+        self.link();
+    }
+    fn refresh(&mut self, domain: bool) {
+        if domain {
+            self.page_keys.clear();
+            self.epoch += 1;
+        }
+        self.base.set_extent(self.data.extent);
         self.gpu.reload(&self.data);
         for (i, v) in self.views.iter_mut().enumerate() {
             v.anchor = None;
-            v.camera = [0., 0., 1.];
             v.layer = self.data.basemap();
             v.window.set_title(&self.data.title(v.kind, i));
             v.configure(&self.gpu, &self.data, &self.base);

@@ -24,17 +24,18 @@ pub struct Gpu {
     backdrop: g::RenderPipeline,
     dots: g::RenderPipeline,
     brush: g::RenderPipeline,
+    overlay: g::RenderPipeline,
 }
 pub struct View {
     pub window: Arc<Window>,
     surface: g::Surface<'static>,
     pub kind: Kind,
-    pub camera: [f32; 3],
     pub layer: bool,
     pub cursor: [f32; 2],
     pub anchor: Option<[f32; 2]>,
     uniform: g::Buffer,
     resources: Option<g::BindGroup>,
+    overlay: bool,
     pub layout: Layout,
 }
 // Use an AppKit layer-hosting view. wgpu can render directly into a
@@ -55,6 +56,32 @@ fn host_metal_layer(window: &Window) {
         let _: () = msg_send![view, setLayer: &*layer];
         view.setWantsLayer(true);
     }
+}
+
+// Projects store the map center in common dataset coordinates. Recompute
+// the per-window pan in logical pixels after resize, reload or device recovery.
+fn project_layout(data: &Data, kind: Kind, size: [f32; 2]) -> Layout {
+    let [cx, cy, zoom] = data.camera;
+    let mut layout = data.layout(kind, size, [0., 0., zoom]);
+    if kind == Kind::Map {
+        layout.origin[0] += (0.5 - cx) * layout.scale[0];
+        layout.origin[1] += (0.5 - cy) * layout.scale[1];
+    }
+    layout
+}
+
+// Keep the map position under the cursor fixed unless it would pan beyond
+// the limits of the common extent.
+pub fn zoom_camera(mut camera: [f32; 3], layout: Layout, cursor: [f32; 2], dy: f32) -> [f32; 3] {
+    let old = camera[2];
+    let z = (old * (dy * 0.006).exp()).clamp(1., 24.);
+    let half = 0.5 / z;
+    for j in 0..2 {
+        let p = (cursor[j] - layout.size[j] * 0.5) / layout.scale[j];
+        camera[j] = (camera[j] + p * (1. - old / z)).clamp(half, 1. - half);
+    }
+    camera[2] = z;
+    camera
 }
 
 impl View {
@@ -104,10 +131,10 @@ impl View {
                 let _: () = objc2::msg_send![&*layer, setContentsScale: f64::from(dpi)];
             }
         }
-        self.layout = data.layout(
+        self.layout = project_layout(
+            data,
             self.kind,
             [size.width as f32 / dpi, size.height as f32 / dpi],
-            self.camera,
         );
         let mut config = self
             .surface
@@ -120,26 +147,38 @@ impl View {
             config.usage |= g::TextureUsages::COPY_SRC;
         }
         self.surface.configure(&gpu.device, &config);
-        let pix = base.image(self.kind, self.layout, dpi, self.layer, data);
-        let bg = gpu.device.create_texture_with_data(
-            &gpu.queue,
-            &g::TextureDescriptor {
-                label: None,
-                size: g::Extent3d {
-                    width: pix.width(),
-                    height: pix.height(),
-                    depth_or_array_layers: 1,
+        let mut pix = base.image(self.kind, self.layout, dpi, self.layer, data);
+        let upper = if self.kind == Kind::Map {
+            crate::polygon::composite(&mut pix, data, self.layout, dpi)
+        } else {
+            None
+        };
+        self.overlay = upper.is_some();
+        let upload = |pix: &tiny_skia::Pixmap, label: &str| {
+            gpu.device.create_texture_with_data(
+                &gpu.queue,
+                &g::TextureDescriptor {
+                    label: Some(label),
+                    size: g::Extent3d {
+                        width: pix.width(),
+                        height: pix.height(),
+                        depth_or_array_layers: 1,
+                    },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: g::TextureDimension::D2,
+                    format: g::TextureFormat::Rgba8Unorm,
+                    usage: g::TextureUsages::TEXTURE_BINDING,
+                    view_formats: &[],
                 },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: g::TextureDimension::D2,
-                format: g::TextureFormat::Rgba8Unorm,
-                usage: g::TextureUsages::TEXTURE_BINDING,
-                view_formats: &[],
-            },
-            g::util::TextureDataOrder::LayerMajor,
-            pix.data(),
-        );
+                g::util::TextureDataOrder::LayerMajor,
+                pix.data(),
+            )
+        };
+        let bg = upload(&pix, "backdrop");
+        // With no overlay the pass is omitted; aliasing the existing
+        // texture keeps the common bind group layout without allocating.
+        let overlay = upper.as_ref().map(|p| upload(p, "upper map layers"));
         let polygons = self.kind == Kind::Map && !data.polygons.is_empty();
         let ids = if polygons {
             crate::polygon::raster(&data.polygons, self.layout, dpi, pix.width(), pix.height())
@@ -165,34 +204,47 @@ impl View {
             g::util::TextureDataOrder::LayerMajor,
             ids.data(),
         );
-        self.resources = Some(gpu.device.create_bind_group(&g::BindGroupDescriptor {
-            label: None,
-            layout: &gpu.layout,
-            entries: &[
-                g::BindGroupEntry {
-                    binding: 0,
-                    resource: gpu.rows.as_entire_binding(),
-                },
-                g::BindGroupEntry {
-                    binding: 1,
-                    resource: gpu.mask.as_entire_binding(),
-                },
-                g::BindGroupEntry {
-                    binding: 2,
-                    resource: self.uniform.as_entire_binding(),
-                },
-                g::BindGroupEntry {
-                    binding: 4,
-                    resource: g::BindingResource::TextureView(
-                        &features.create_view(&Default::default()),
-                    ),
-                },
-                g::BindGroupEntry {
-                    binding: 3,
-                    resource: g::BindingResource::TextureView(&bg.create_view(&Default::default())),
-                },
-            ],
-        }));
+        self.resources = Some(
+            gpu.device.create_bind_group(&g::BindGroupDescriptor {
+                label: None,
+                layout: &gpu.layout,
+                entries: &[
+                    g::BindGroupEntry {
+                        binding: 0,
+                        resource: gpu.rows.as_entire_binding(),
+                    },
+                    g::BindGroupEntry {
+                        binding: 1,
+                        resource: gpu.mask.as_entire_binding(),
+                    },
+                    g::BindGroupEntry {
+                        binding: 2,
+                        resource: self.uniform.as_entire_binding(),
+                    },
+                    g::BindGroupEntry {
+                        binding: 5,
+                        resource: g::BindingResource::TextureView(
+                            &overlay
+                                .as_ref()
+                                .unwrap_or(&bg)
+                                .create_view(&Default::default()),
+                        ),
+                    },
+                    g::BindGroupEntry {
+                        binding: 4,
+                        resource: g::BindingResource::TextureView(
+                            &features.create_view(&Default::default()),
+                        ),
+                    },
+                    g::BindGroupEntry {
+                        binding: 3,
+                        resource: g::BindingResource::TextureView(
+                            &bg.create_view(&Default::default()),
+                        ),
+                    },
+                ],
+            }),
+        );
     }
 }
 impl Gpu {
@@ -230,7 +282,7 @@ impl Gpu {
         let (rows, mask) = Self::buffers(&device, data);
         let layout = device.create_bind_group_layout(&g::BindGroupLayoutDescriptor {
             label: None,
-            entries: &[0, 1, 2, 3, 4].map(|i| g::BindGroupLayoutEntry {
+            entries: &[0, 1, 2, 3, 4, 5].map(|i| g::BindGroupLayoutEntry {
                 binding: i,
                 visibility: g::ShaderStages::VERTEX_FRAGMENT,
                 count: None,
@@ -297,10 +349,11 @@ impl Gpu {
                 cache: None,
             })
         };
-        let (backdrop, dots, brush) = (
+        let (backdrop, dots, brush, overlay) = (
             make("whole", "backdrop"),
             make("point", "dot"),
             make("whole", "brush"),
+            make("whole", "over"),
         );
         Self {
             instance,
@@ -313,19 +366,13 @@ impl Gpu {
             backdrop,
             dots,
             brush,
+            overlay,
         }
     }
     pub fn view(&self, window: Window, kind: Kind, data: &Data, base: &Base) -> View {
         #[cfg(target_os = "macos")]
         host_metal_layer(&window);
-        self.attach(
-            Arc::new(window),
-            kind,
-            data,
-            base,
-            [0., 0., 1.],
-            data.basemap(),
-        )
+        self.attach(Arc::new(window), kind, data, base, data.basemap())
     }
 
     pub fn watch(&self, proxy: winit::event_loop::EventLoopProxy<crate::Event>, generation: u64) {
@@ -340,9 +387,9 @@ impl Gpu {
 
     pub fn restore(&self, v: View, data: &Data, base: &Base) -> View {
         // Release the old surface before binding the same native window.
-        let (window, kind, camera, layer) = (v.window.clone(), v.kind, v.camera, v.layer);
+        let (window, kind, layer) = (v.window.clone(), v.kind, v.layer);
         drop(v);
-        self.attach(window, kind, data, base, camera, layer)
+        self.attach(window, kind, data, base, layer)
     }
 
     fn attach(
@@ -351,7 +398,6 @@ impl Gpu {
         kind: Kind,
         data: &Data,
         base: &Base,
-        camera: [f32; 3],
         layer: bool,
     ) -> View {
         let surface = self.instance.create_surface(window.clone()).unwrap();
@@ -361,17 +407,18 @@ impl Gpu {
             usage: g::BufferUsages::UNIFORM | g::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
+        let layout = project_layout(data, kind, [285., 199.]);
         let mut v = View {
             window,
             surface,
             uniform,
             kind,
             resources: None,
-            camera,
+            overlay: false,
             layer,
             anchor: None,
             cursor: [0.; 2],
-            layout: data.layout(kind, [285., 199.], [0., 0., 1.]),
+            layout,
         };
         v.configure(self, data, base);
         v
@@ -442,7 +489,11 @@ impl Gpu {
                 (data.table.store.count() > 0) as u8 as f32,
                 (!data.polygons.is_empty()) as u8 as f32,
                 1.,
-                0.,
+                if v.kind == Kind::Map {
+                    crate::polygon::active_opacity(data)
+                } else {
+                    1.
+                },
             ]);
             if v.kind == Kind::Histogram {
                 let (total, selected) = data.plot.counts();
@@ -472,12 +523,16 @@ impl Gpu {
             pass.set_bind_group(0, v.resources.as_ref().unwrap(), &[]);
             pass.set_pipeline(&self.backdrop);
             pass.draw(0..3, 0..1);
-            if v.kind != Kind::Histogram {
+            if v.kind != Kind::Histogram && params[15] > 0. {
                 pass.set_pipeline(&self.dots);
                 pass.draw(
                     0..4,
                     0..data.rows.len() as u32 * if data.table.store.count() > 0 { 2 } else { 1 },
                 );
+            }
+            if v.overlay {
+                pass.set_pipeline(&self.overlay);
+                pass.draw(0..3, 0..1);
             }
             if v.anchor.is_some() {
                 pass.set_pipeline(&self.brush);
@@ -502,12 +557,98 @@ impl Gpu {
         self.queue.submit([encoder.finish()]);
         #[cfg(feature = "pixel-probe")]
         for capture in captures {
-            capture.check(&self.device, data.table.store.count())
+            let strict_map = data.layers.len() <= 1
+                && data.table.dataset().epsg != 0
+                && data.layers.iter().all(|l| l.visible && l.opacity == 1.);
+            capture.check(&self.device, data.table.store.count(), strict_map)
         }
         let n = frames.len();
         for frame in frames {
             frame.present()
         }
         n
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn zoom_clamps_to_extent_and_fit_recenters() {
+        let layout = Layout {
+            size: [100., 100.],
+            origin: [10., 10.],
+            scale: [80., 80.],
+        };
+        let fit = [0.5, 0.5, 1.];
+        let c = zoom_camera(fit, layout, [0., 100.], 100.);
+        assert_eq!([c[0], c[1]], [0.5 / c[2], 1. - 0.5 / c[2]]);
+        assert_eq!(zoom_camera(c, layout, [0., 100.], -200.), fit);
+    }
+
+    #[test]
+    fn saved_map_center_survives_window_resize() {
+        let f = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../assets/demo/Points.geojson");
+        let mut d = crate::model::load(&f).unwrap();
+        for size in [[285., 199.], [391., 798.], [909., 362.]] {
+            d.camera = [0.27, 0.68, 3.75];
+            let l = project_layout(&d, Kind::Map, size);
+            let center = l.point([d.camera[0], d.camera[1]]);
+            let anchor = [0.31, 0.66];
+            let cursor = l.point(anchor);
+            let scatter = project_layout(&d, Kind::Scatter, size);
+            d.camera = zoom_camera(d.camera, l, cursor, 42.);
+            let zoomed = project_layout(&d, Kind::Map, size);
+            for i in 0..2 {
+                assert!((center[i] - size[i] * 0.5).abs() < 1e-3);
+                assert!((zoomed.point(anchor)[i] - cursor[i]).abs() < 1e-3);
+                assert!(zoomed.scale[i] > l.scale[i]);
+            }
+            assert_eq!(
+                project_layout(&d, Kind::Scatter, size).origin,
+                scatter.origin
+            );
+        }
+    }
+
+    #[test]
+    fn guerry_hits_after_adding_a_second_layer_and_zooming() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/demo");
+        let mut d = crate::model::load(&dir.join("Points.geojson")).unwrap();
+        let guerry = crate::model::load(&dir.join("Guerry.geojson")).unwrap();
+        let pick = |data: &Data| {
+            let [x, y] = crate::model::project([2.35, 48.855]);
+            let [a, b, w, h] = data.extent;
+            let l = project_layout(data, Kind::Map, [920., 610.]);
+            let cursor = l.point([((x - a) / w) as f32, ((y - b) / h) as f32]);
+            data.hits(Kind::Map, l, cursor, cursor, true)
+        };
+        let hits = pick(&guerry);
+        assert_eq!(hits.len(), 1);
+        d.add(guerry).unwrap();
+        assert_eq!(d.extent, d.layers[0].data.as_ref().unwrap().extent);
+        assert_eq!(pick(&d), hits);
+        d.camera = [0.55, 0.3, 2.];
+        assert_eq!(pick(&d), hits);
+    }
+
+    #[test]
+    fn validate_native_shaders() {
+        use wgpu::naga::{
+            front::wgsl,
+            valid::{Capabilities, ValidationFlags, Validator},
+        };
+        let shader = wgsl::parse_str(include_str!("view.wgsl")).unwrap();
+        Validator::new(ValidationFlags::all(), Capabilities::empty())
+            .validate(&shader)
+            .unwrap();
+        for entry in ["whole", "backdrop", "point", "dot", "over", "brush"] {
+            assert!(
+                shader.entry_points.iter().any(|e| e.name == entry),
+                "{entry}"
+            );
+        }
     }
 }

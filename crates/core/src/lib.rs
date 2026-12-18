@@ -1,11 +1,18 @@
 //! Numeric operations in project row order. No UI or platform dependencies.
+pub mod csv;
 pub mod dataset;
+pub mod gal;
 pub mod model;
 pub mod polygon;
+pub mod project;
+pub mod projection;
 pub mod selection;
 pub mod shapefile;
+pub mod spatial;
 pub mod table;
 pub mod theme;
+pub mod tiles;
+pub mod weights;
 #[cfg(target_arch = "wasm32")]
 mod workspace;
 

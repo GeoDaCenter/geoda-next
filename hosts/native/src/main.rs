@@ -31,10 +31,57 @@ use winit::{
 fn enabled(key: &str) -> bool {
     env::var(key).as_deref() == Ok("1")
 }
+// Electron uses the operation to release its file-open state and display
+// the correct dialog. Parse the envelope only on errors, since even an
+// invalid command body can still have a valid operation tag.
+fn dispatch_command(
+    line: &str,
+    run: impl FnOnce(session::Command) -> Result<(), String>,
+) -> Result<(), serde_json::Value> {
+    #[derive(serde::Deserialize)]
+    struct Envelope {
+        op: String,
+    }
+    serde_json::from_str(line)
+        .map_err(|e| e.to_string())
+        .and_then(run)
+        .map_err(|error| {
+            let envelope = serde_json::from_str::<Envelope>(line).ok();
+            let op = match envelope.as_ref().map(|e| e.op.as_str()) {
+                Some(op @ ("open" | "save" | "layer")) => op,
+                _ => "command",
+            };
+            json!({"op": op, "error": error})
+        })
+}
+
+#[test]
+fn failed_commands_retain_the_operation_for_electron() {
+    for (op, line) in [
+        ("open", r#"{"op":"open","path":"test.gdan"}"#),
+        ("save", r#"{"op":"save","path":"test.gdan","epoch":"1"}"#),
+        (
+            "layer",
+            r#"{"op":"layer","epoch":"1","edit":{"action":"up"}}"#,
+        ),
+    ] {
+        let err = dispatch_command(line, |_| Err("Busy".into())).unwrap_err();
+        assert_eq!(err, json!({"op":op,"error":"Busy"}));
+        let malformed = json!({"op":op}).to_string();
+        let err =
+            dispatch_command(&malformed, |_| panic!("invalid command dispatched")).unwrap_err();
+        assert_eq!(err["op"], op);
+        assert!(err["error"].as_str().is_some_and(|s| !s.is_empty()));
+        dispatch_command(line, |_| Ok(())).unwrap();
+    }
+    let err = dispatch_command("{", |_| panic!("invalid JSON dispatched")).unwrap_err();
+    assert_eq!(err["op"], "command");
+}
+
 enum Event {
     DeviceLost(u64),
     Line(String, Instant),
-    Loaded(Result<Box<(Data, Base)>, String>),
+    Loaded(Result<Box<(Data, bool)>, String>),
 }
 struct App {
     data: Data,
@@ -51,7 +98,6 @@ struct App {
     area: [i32; 4],
     mods: ModifiersState,
     proxy: winit::event_loop::EventLoopProxy<Event>,
-    dir: PathBuf,
     loading: bool,
     seq: usize,
     epoch: u64,
@@ -130,7 +176,7 @@ impl App {
         let d = &self.data;
         let mut stats = json!({"seq":self.seq,"epoch":self.epoch.to_string(),"rev":d.table.store.revision().to_string(),
             "selected":d.table.store.count(),"rows":d.rows.len(),"slope":d.plot.statistics()[6],"calls":d.calls,
-            "undo":d.table.store.can_undo(),"name":d.name,"x":d.theme.x,"y":d.theme.y,"theme":d.theme.metadata()});
+            "undo":d.table.store.can_undo(),"project":d.metadata(),"name":d.name,"x":d.theme.x,"y":d.theme.y,"theme":d.theme.metadata()});
         if !self.page_keys.is_empty() {
             let flags = d
                 .table
@@ -343,8 +389,10 @@ impl ApplicationHandler<Event> for App {
                 self.loading = false;
                 match result {
                     Ok(pair) => {
-                        let (d, b) = *pair;
-                        self.install(d, b);
+                        let (d, add) = *pair;
+                        if let Err(e) = self.install(d, add) {
+                            println!("GEODA_ERROR {}", json!({"op":"open","error":e}));
+                        }
                     }
                     Err(e) => println!("GEODA_ERROR {}", json!({"op":"open","error":e})),
                 }
@@ -365,11 +413,8 @@ impl ApplicationHandler<Event> for App {
         }
         match msg.as_str() {
             s if s.starts_with('{') => {
-                if let Err(error) = serde_json::from_str(s)
-                    .map_err(|e| e.to_string())
-                    .and_then(|cmd| self.command(cmd))
-                {
-                    println!("GEODA_ERROR {}", json!({"op":"command","error":error}));
+                if let Err(error) = dispatch_command(s, |cmd| self.command(cmd)) {
+                    println!("GEODA_ERROR {error}");
                 }
             }
             "MAP" | "SCATTER" | "HISTOGRAM" => {
@@ -410,6 +455,14 @@ impl ApplicationHandler<Event> for App {
                 v.anchor = Some(l.point([0.26, 0.22]));
                 v.cursor = l.point([if i == 2 { 0.34 } else { 0.59 }, 0.66]);
                 if i == 0 && enabled("GEODA_LINK_TEST") {
+                    // Exercise the current viewport including restored camera and shared extent.
+                    let center = l.point([self.data.camera[0], self.data.camera[1]]);
+                    for j in 0..2 {
+                        assert!(
+                            (center[j] - 0.5 * l.size[j]).abs() < 0.01,
+                            "stale map camera"
+                        );
+                    }
                     let [x, y] = model::project([2.35, 48.855]);
                     let [a, b, w, h] = self.data.extent;
                     v.cursor = l.point([((x - a) / w) as f32, ((y - b) / h) as f32]);
@@ -478,6 +531,9 @@ impl ApplicationHandler<Event> for App {
                 ..
             } => {
                 if state == ElementState::Pressed {
+                    if v.kind == Kind::Map && !self.data.map_selectable() {
+                        return;
+                    }
                     let mode = if self.mods.alt_key() {
                         Mode::Subtract
                     } else if self.mods.super_key() || self.mods.control_key() {
@@ -505,23 +561,21 @@ impl ApplicationHandler<Event> for App {
                 state: ElementState::Pressed,
                 ..
             } if v.kind == Kind::Map => {
-                v.layer = !v.layer;
-                v.configure(&self.gpu, &self.data, &self.base);
-                v.window.request_redraw();
+                if !self.data.table.store.is_active() {
+                    self.data.background = !self.data.background;
+                    self.refresh_maps();
+                }
             }
             WindowEvent::MouseWheel { delta, .. } if v.kind == Kind::Map => {
                 let dy = match delta {
                     MouseScrollDelta::LineDelta(_, y) => y * 10.,
                     MouseScrollDelta::PixelDelta(p) => p.y as f32,
                 };
-                let z = (v.camera[2] * (dy * 0.006).exp()).clamp(0.7, 24.);
-                for j in 0..2 {
-                    v.camera[j] += (v.cursor[j] - v.layout.size[j] * 0.5 - v.camera[j])
-                        * (1. - z / v.camera[2])
+                if self.data.table.store.is_active() {
+                    return;
                 }
-                v.camera[2] = z;
-                v.configure(&self.gpu, &self.data, &self.base);
-                v.window.request_redraw();
+                self.data.camera = gpu::zoom_camera(self.data.camera, v.layout, v.cursor, dy);
+                self.refresh_maps();
             }
             WindowEvent::KeyboardInput { event, .. }
                 if event.state == ElementState::Pressed
@@ -566,7 +620,7 @@ fn main() {
         "Guerry.geojson"
     };
     let data = model::load(&dir.join(sample)).expect("bundled demo");
-    let base = Base::load(&dir, data.extent);
+    let base = Base::load(data.extent);
     let gpu = Gpu::new(&data);
     let mut app = App {
         data,
@@ -586,7 +640,6 @@ fn main() {
         area,
         mods: ModifiersState::empty(),
         proxy: el.create_proxy(),
-        dir,
         loading: false,
         seq: 0,
         epoch: 1,

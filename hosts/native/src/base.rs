@@ -1,131 +1,19 @@
-// Static layers are rebuilt only on resize, pan or zoom. The small MVT
-// reader handles the fixed offline countries tiles in the demo fixture.
-use crate::model::{project, Data, Kind, Layout};
+// Keep the decoded vectors and font across layer edits. Window textures
+// are rebuilt on changes to the scene or viewport, never on a brush.
+use crate::model::{Data, Kind, Layout};
 use fontdue::Font;
-use serde_json::Value;
-use std::{fs, path::Path};
+use geoda_plot_core::tiles::{Basemap, Line};
+use std::fs;
 use tiny_skia::{Color, FillRule, Paint, PathBuilder, Pixmap, Stroke, Transform};
-type Line = Vec<[f32; 2]>;
 pub struct Base {
-    land: Vec<Vec<Line>>,
-    rivers: Vec<Line>,
-    cities: Vec<([f32; 2], String)>,
+    extent: [f64; 4],
+    map: Basemap,
     font: Font,
 }
-fn var(b: &mut &[u8]) -> u64 {
-    let mut n = 0;
-    for shift in (0..64).step_by(7) {
-        let byte = b[0];
-        *b = &b[1..];
-        n |= ((byte & 127) as u64) << shift;
-        if byte < 128 {
-            return n;
-        }
-    }
-    panic!("invalid vector tile")
-}
-fn fields(mut b: &[u8]) -> Vec<(u64, &[u8], u64)> {
-    let mut out = vec![];
-    while !b.is_empty() {
-        let key = var(&mut b);
-        match key & 7 {
-            0 => out.push((key >> 3, &[][..], var(&mut b))),
-            2 => {
-                let n = var(&mut b) as usize;
-                let (v, rest) = b.split_at(n);
-                b = rest;
-                out.push((key >> 3, v, 0));
-            }
-            _ => panic!("unexpected MVT wire type"),
-        }
-    }
-    out
-}
-fn delta(n: u64) -> i64 {
-    ((n >> 1) as i64) ^ -((n & 1) as i64)
-}
+
 impl Base {
-    pub fn load(dir: &Path, [ox, oy, dx, dy]: [f64; 4]) -> Self {
-        let norm = |[x, y]: [f64; 2]| [((x - ox) / dx) as f32, ((y - oy) / dy) as f32];
-        let mut land = vec![];
-        for tx in 7..=8 {
-            for ty in 4..=6 {
-                let bytes = fs::read(dir.join(format!("4/{tx}/{ty}.pbf"))).unwrap();
-                for (_, layer, _) in fields(&bytes).into_iter().filter(|e| e.0 == 3) {
-                    let f = fields(layer);
-                    if !f.iter().any(|e| e.0 == 1 && e.1 == b"countries") {
-                        continue;
-                    }
-                    let extent = f.iter().find(|e| e.0 == 5).map_or(4096, |e| e.2) as f64;
-                    for (_, feature, _) in f.iter().filter(|e| e.0 == 2) {
-                        for (_, mut geom, _) in fields(feature).into_iter().filter(|e| e.0 == 4) {
-                            let (mut x, mut y) = (0, 0);
-                            let mut rings: Vec<Line> = vec![];
-                            while !geom.is_empty() {
-                                let cmd = var(&mut geom);
-                                if cmd & 7 == 7 {
-                                    continue;
-                                }
-                                assert!(matches!(cmd & 7, 1 | 2));
-                                for _ in 0..cmd >> 3 {
-                                    x += delta(var(&mut geom));
-                                    y += delta(var(&mut geom));
-                                    let p = norm([
-                                        (tx as f64 + x as f64 / extent - 8.) * std::f64::consts::PI
-                                            / 8.,
-                                        (ty as f64 + y as f64 / extent - 8.) * std::f64::consts::PI
-                                            / 8.,
-                                    ]);
-                                    if cmd & 7 == 1 {
-                                        rings.push(vec![])
-                                    }
-                                    rings.last_mut().unwrap().push(p)
-                                }
-                            }
-                            land.push(rings);
-                        }
-                    }
-                }
-            }
-        }
-        assert!(!land.is_empty());
-        let coord = |p: &Value| norm(project([p[0].as_f64().unwrap(), p[1].as_f64().unwrap()]));
-        let mut rivers = vec![];
-        let mut cities = vec![];
-        let near = |p: &[f32; 2]| p.iter().all(|x| (-2.0..=3.).contains(x));
-        for name in ["rivers_lake_centerlines", "populated_places_simple"] {
-            let geo: Value =
-                serde_json::from_slice(&fs::read(dir.join(format!("{name}.geojson"))).unwrap())
-                    .unwrap();
-            for f in geo["features"].as_array().unwrap() {
-                let g = &f["geometry"];
-                let c = &g["coordinates"];
-                let mut line = |a: &Value| {
-                    let points: Line = a.as_array().unwrap().iter().map(coord).collect();
-                    if points.iter().any(near) {
-                        rivers.push(points)
-                    }
-                };
-                match g["type"].as_str().unwrap() {
-                    "LineString" => line(c),
-                    "MultiLineString" => {
-                        for a in c.as_array().unwrap() {
-                            line(a)
-                        }
-                    }
-                    "Point" => {
-                        let p = coord(c);
-                        if near(&p) {
-                            cities.push((
-                                p,
-                                f["properties"]["name"].as_str().unwrap_or("").to_string(),
-                            ))
-                        }
-                    }
-                    _ => (),
-                }
-            }
-        }
+    pub fn load(extent: [f64; 4]) -> Self {
+        let map = Basemap::for_extent(extent);
         let font = std::env::var_os("GEODA_FONT")
             .into_iter()
             .chain(
@@ -140,14 +28,17 @@ impl Base {
             )
             .find_map(|path| Font::from_bytes(fs::read(path).ok()?, Default::default()).ok())
             .expect("No supported font. Set GEODA_FONT to the path of a TrueType font.");
-        Self {
-            land,
-            rivers,
-            cities,
-            font,
+        Self { extent, map, font }
+    }
+
+    pub fn set_extent(&mut self, extent: [f64; 4]) {
+        if self.extent != extent {
+            self.map = Basemap::for_extent(extent);
+            self.extent = extent;
         }
     }
     pub fn image(&self, k: Kind, l: Layout, dpi: f32, layer: bool, data: &Data) -> Pixmap {
+        let layer = layer && data.basemap();
         let max_count = *data.plot.counts().0.iter().max().unwrap();
         let s = data.plot.statistics();
         let number = |a: f64, b: f64, u: f32| {
@@ -209,13 +100,13 @@ impl Base {
         };
         if k == Kind::Map {
             if layer {
-                for paths in &self.land {
+                for paths in &self.map.land {
                     // Tile clipping edges do not represent national borders.
                     draw(paths, true, [246, 246, 230]);
                 }
-                draw(&self.rivers, false, [104, 173, 210]);
+                draw(&self.map.rivers, false, [104, 173, 210]);
                 let mut used: Vec<[f32; 3]> = vec![];
-                for (p, name) in &self.cities {
+                for (p, name) in &self.map.cities {
                     let [x, y] = l.point(*p);
                     let right = x + name
                         .chars()
@@ -301,10 +192,13 @@ mod tests {
 
     #[test]
     fn offline_layers_and_frequency_labels() {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/demo");
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/demo");
         let d = crate::model::load(&dir.join("Points.geojson")).unwrap();
-        let b = Base::load(&dir, d.extent);
-        assert!(!b.cities.is_empty() && !b.land.is_empty() && !b.rivers.is_empty());
+        let mut b = Base::load(d.extent);
+        assert!(!b.map.cities.is_empty() && !b.map.land.is_empty() && !b.map.rivers.is_empty());
+        b.set_extent([-1., -1., 0.1, 0.1]);
+        assert!(b.map.land.is_empty() && b.map.rivers.is_empty() && b.map.cities.is_empty());
+        b.set_extent(d.extent);
         for size in [[285., 199.], [858., 430.]] {
             let layout = |kind| d.layout(kind, size, [0., 0., 1.]);
             let hist = b.image(Kind::Histogram, layout(Kind::Histogram), 2., true, &d);

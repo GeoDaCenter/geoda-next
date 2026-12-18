@@ -1,5 +1,6 @@
 //! Host-independent GeoJSON import. Row slots are immutable in source order.
 //! Sorting creates a permutation for the table, never a second copy of the data.
+use crate::projection;
 use serde::{
     de::{Error, SeqAccess, Visitor},
     Deserialize, Deserializer,
@@ -14,8 +15,9 @@ use std::{
 type Position = [f64; 2];
 type Polygon = Vec<Vec<Position>>;
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, Deserialize)]
 pub enum Geometry {
+    Empty,
     Point(Position),
     Polygons(Vec<Polygon>),
 }
@@ -28,28 +30,37 @@ enum Shape {
     MultiPolygon(Vec<Polygon>),
 }
 
-fn valid([lon, lat]: Position) -> bool {
-    // The current map renderer uses Web Mercator. Never silently clamp an input.
-    (-180.0..=180.0).contains(&lon) && (-85.05112878..=85.05112878).contains(&lat)
+impl From<Shape> for Geometry {
+    fn from(shape: Shape) -> Self {
+        match shape {
+            Shape::Point(p) => Self::Point(p),
+            Shape::Polygon(p) => Self::Polygons(vec![p]),
+            Shape::MultiPolygon(parts) => Self::Polygons(parts),
+        }
+    }
 }
 
-impl Shape {
-    fn checked(self) -> Result<Geometry, &'static str> {
+impl Geometry {
+    fn normalize(&mut self, source: u32) -> Result<(), String> {
         let polygons = match self {
-            Self::Point(p) if valid(p) => return Ok(Geometry::Point(p)),
-            Self::Point(_) => return Err("point outside Web Mercator longitude/latitude limits"),
-            Self::Polygon(p) => vec![p],
-            Self::MultiPolygon(parts) => parts,
+            Self::Point(p) => {
+                *p = projection::longitude_latitude(source, *p)?;
+                return Ok(());
+            }
+            Self::Empty => return Ok(()),
+            Self::Polygons(parts) => parts,
         };
         if polygons.is_empty() || polygons.iter().any(Vec::is_empty) {
-            return Err("empty polygon");
+            return Err("empty polygon".into());
         }
-        for ring in polygons.iter().flatten() {
+        for ring in polygons.iter_mut().flatten() {
             if ring.len() < 4 || ring.first() != ring.last() {
-                return Err("a polygon ring needs at least four positions and must be closed");
+                return Err(
+                    "a polygon ring needs at least four positions and must be closed".into(),
+                );
             }
-            if !ring.iter().copied().all(valid) {
-                return Err("polygon outside Web Mercator longitude/latitude limits");
+            for point in ring.iter_mut() {
+                *point = projection::longitude_latitude(source, *point)?;
             }
             let [x, y] = ring[0];
             let area: f64 = ring
@@ -60,10 +71,10 @@ impl Shape {
                 })
                 .sum();
             if area == 0.0 {
-                return Err("zero-area polygon ring");
+                return Err("zero-area polygon ring".into());
             }
         }
-        Ok(Geometry::Polygons(polygons))
+        Ok(())
     }
 }
 
@@ -185,6 +196,8 @@ impl Column {
 
 #[derive(Debug)]
 pub struct Dataset {
+    /// Source EPSG (0 for tables without geometry). Stored geometry is always WGS84.
+    pub epsg: u32,
     pub keys: Vec<String>,
     pub geometries: Vec<Geometry>,
     pub columns: Vec<String>,
@@ -194,28 +207,199 @@ pub struct Dataset {
     data: Vec<Column>,
 }
 
+fn axes(
+    columns: &[String],
+    data: &[Column],
+    allow_single: bool,
+) -> Result<(String, String), String> {
+    let numeric: Vec<_> = columns
+        .iter()
+        .zip(data)
+        .filter(|(_, c)| matches!(c.values, Values::Number(_)))
+        .map(|(name, _)| name.as_str())
+        .collect();
+    if allow_single && numeric.len() == 1 {
+        return Ok((numeric[0].to_owned(), numeric[0].to_owned()));
+    }
+    if numeric.len() < 2 {
+        return Err(if allow_single {
+            "plots need at least one numeric column"
+        } else {
+            "plots need two numeric columns"
+        }
+        .into());
+    }
+    if numeric.contains(&"Litercy") && numeric.contains(&"Crm_prs") {
+        Ok(("Litercy".to_owned(), "Crm_prs".to_owned()))
+    } else {
+        Ok((numeric[0].to_owned(), numeric[1].to_owned()))
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Snapshot {
+    epsg: u32,
+    keys: Vec<String>,
+    columns: Vec<String>,
+    types: Vec<String>,
+    rows: Vec<Vec<Value>>,
+    geometries: Vec<Geometry>,
+}
+
 impl Dataset {
+    // Import typed CSV rows or persisted rows in their original order.
+    // Geometry has already been normalized, so never reproject snapshots.
+    pub(crate) fn from_rows(
+        epsg: u32,
+        columns: Vec<String>,
+        rows: impl IntoIterator<Item = Result<(String, Geometry, Vec<Value>), String>>,
+    ) -> Result<Self, String> {
+        if epsg != 0 && !projection::supported(epsg) {
+            return Err("Unsupported source projection".into());
+        }
+        if !(1..=256).contains(&columns.len())
+            || columns
+                .iter()
+                .enumerate()
+                .any(|(i, c)| !identifier(c) || columns[..i].contains(c))
+        {
+            return Err("Expected 1–256 unique, non-empty columns".into());
+        }
+        let mut keys = vec![];
+        let mut index = HashMap::new();
+        let mut geometries = vec![];
+        let mut data: Vec<Column> = columns.iter().map(|_| Column::default()).collect();
+        for (i, record) in rows.into_iter().enumerate() {
+            let (key, mut g, values) = record?;
+            if i >= 8_000_000 / columns.len() || values.len() != columns.len() {
+                return Err(format!(
+                    "Row {}: inconsistent fields or over 8 million cells",
+                    i + 1
+                ));
+            }
+            if !identifier(&key) || index.insert(key.clone(), i).is_some() {
+                return Err(format!("Row {}: invalid or duplicate identifier", i + 1));
+            }
+            if values
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::len)
+                .sum::<usize>()
+                > 4096
+            {
+                return Err(format!("Row {}: text exceeds 4096 bytes", i + 1));
+            }
+            if (epsg == 0) != matches!(g, Geometry::Empty) {
+                return Err("Inconsistent geometry and CRS".into());
+            }
+            g.normalize(4326)?;
+            geometries.push(g);
+            keys.push(key);
+            for (j, value) in values.into_iter().enumerate() {
+                data[j]
+                    .insert(i, value)
+                    .map_err(|e| format!("Row {}, {}: {e}", i + 1, columns[j]))?;
+            }
+        }
+        if keys.is_empty() {
+            return Err("No rows".into());
+        }
+        for col in &mut data {
+            col.fill_to(keys.len());
+        }
+        let (x_name, y_name) = axes(&columns, &data, true)?;
+        Ok(Self {
+            epsg,
+            columns,
+            keys,
+            index,
+            data,
+            geometries,
+            x_name,
+            y_name,
+        })
+    }
+
+    fn types(&self) -> Vec<&'static str> {
+        self.data
+            .iter()
+            .map(|c| match c.values {
+                Values::Number(_) => "number",
+                Values::Text(_) => "text",
+                Values::Bool(_) => "bool",
+                Values::Unknown => "unknown",
+            })
+            .collect()
+    }
+
+    pub fn snapshot(&self) -> Value {
+        let mut value = serde_json::json!({
+            "epsg":self.epsg, "keys":self.keys, "columns":self.columns,
+            "types":self.types(), "geometries":self.geometries,
+        });
+        value["rows"] = Value::Array(
+            (0..self.keys.len())
+                .map(|i| Value::Array((0..self.columns.len()).map(|j| self.cell(i, j)).collect()))
+                .collect(),
+        );
+        value
+    }
+
+    pub fn from_snapshot(v: Value) -> Result<Self, String> {
+        let Snapshot {
+            epsg,
+            keys,
+            columns,
+            types,
+            rows,
+            geometries,
+        } = serde_json::from_value(v).map_err(|e| e.to_string())?;
+        if keys.len() != rows.len()
+            || geometries.len() != rows.len()
+            || types.len() != columns.len()
+        {
+            return Err("Inconsistent dataset dimensions".into());
+        }
+        let records = keys
+            .into_iter()
+            .zip(geometries)
+            .zip(rows)
+            .map(|((k, g), v)| Ok((k, g, v)));
+        let dataset = Self::from_rows(epsg, columns, records)?;
+        if dataset.types() != types {
+            return Err("Column type mismatch".into());
+        }
+        Ok(dataset)
+    }
+
     pub fn from_geojson(bytes: &[u8]) -> Result<Self, String> {
+        Self::with_projection(bytes, None)
+    }
+
+    pub(crate) fn with_projection(bytes: &[u8], supplied: Option<u32>) -> Result<Self, String> {
         let collection: Collection = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
         if collection.kind != "FeatureCollection" {
             return Err("expected a GeoJSON FeatureCollection".into());
         }
-        if let Some(crs) = collection.crs {
-            if crs["type"] != "name"
-                || !matches!(
-                    crs["properties"]["name"].as_str(),
-                    Some(
-                        "urn:ogc:def:crs:OGC:1.3:CRS84"
-                            | "OGC:CRS84"
-                            | "EPSG:4326"
-                            | "urn:ogc:def:crs:EPSG::4326"
-                    )
-                )
-            {
-                return Err("expected WGS84 longitude/latitude, reproject the source first".into());
-            }
+        // GeoJSON members may be in any order. Defer normalization until
+        // the source CRS is known, preserving streaming attribute decoding.
+        let source = match collection.crs {
+            Some(crs) if crs["type"] == "name" => projection::named(
+                crs["properties"]["name"]
+                    .as_str()
+                    .ok_or("Invalid named CRS")?,
+            )?,
+            Some(_) => return Err("Expected a named CRS".into()),
+            None => supplied.unwrap_or(4326),
+        };
+        let mut ds = collection.features;
+        for (i, g) in ds.geometries.iter_mut().enumerate() {
+            g.normalize(source)
+                .map_err(|e| format!("feature {}: {e}", i + 1))?;
         }
-        Ok(collection.features)
+        ds.epsg = source;
+        Ok(ds)
     }
 
     pub fn index(&self, key: &str) -> Option<usize> {
@@ -293,7 +477,7 @@ fn read_features<'de, D: Deserializer<'de>>(d: D) -> Result<Dataset, D::Error> {
                     return Err(problem("duplicate row key"));
                 }
                 keys.push(id);
-                geometries.push(f.geometry.checked().map_err(problem)?);
+                geometries.push(f.geometry.into());
                 for name in props.keys() {
                     if !identifier(name) {
                         return Err(problem("expected a nonempty column name (at most 128 bytes, no control characters)"));
@@ -327,27 +511,16 @@ fn read_features<'de, D: Deserializer<'de>>(d: D) -> Result<Dataset, D::Error> {
             if keys.is_empty() {
                 return Err(A::Error::custom("empty feature collection"));
             }
-            let numeric: Vec<_> = fields
-                .iter()
-                .filter(|(_, col)| matches!(col.values, Values::Number(_)))
-                .map(|(name, _)| name.as_str())
-                .collect();
-            if numeric.len() < 2 {
-                return Err(A::Error::custom("plots need two numeric columns"));
-            }
-            let (x_name, y_name) = if numeric.contains(&"Litercy") && numeric.contains(&"Crm_prs") {
-                ("Litercy".to_string(), "Crm_prs".to_string())
-            } else {
-                (numeric[0].to_string(), numeric[1].to_string())
-            };
-            let (columns, data) = fields
+            let (columns, data): (Vec<_>, Vec<_>) = fields
                 .into_iter()
                 .map(|(name, mut column)| {
                     column.fill_to(keys.len());
                     (name, column)
                 })
                 .unzip();
+            let (x_name, y_name) = axes(&columns, &data, false).map_err(A::Error::custom)?;
             Ok(Dataset {
+                epsg: 4326,
                 keys,
                 index,
                 geometries,
@@ -390,7 +563,7 @@ mod tests {
             .iter()
             .map(|g| match g {
                 Geometry::Polygons(polygons) => polygons.len(),
-                Geometry::Point(_) => panic!("expected Guerry district"),
+                Geometry::Empty | Geometry::Point(_) => panic!("expected Guerry district"),
             })
             .sum();
         assert_eq!(parts, 125);
@@ -468,8 +641,36 @@ mod tests {
         assert!(read(Vec::new()).is_err());
         assert!(read(vec![point(json!({"a":1}))]).is_err());
         let doc = json!({"type":"FeatureCollection","features":[first],
-            "crs":{"type":"name","properties":{"name":"EPSG:3857"}}});
+            "crs":{"type":"name","properties":{"name":"EPSG:9999"}}});
         assert!(Dataset::from_geojson(&serde_json::to_vec(&doc).unwrap()).is_err());
+    }
+
+    #[test]
+    fn metadata_after_features_and_snapshot_validation() {
+        let raw=br#"{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[261845.706243938,6250564.349543124]},"properties":{"CODE_DE":"01","a":5,"b":-2,"c":null,"flag":true}}],"crs":{"type":"name","properties":{"name":"EPSG:3857"}}}"#;
+        let ds = Dataset::from_geojson(raw).unwrap();
+        assert_eq!(ds.epsg, 3857);
+        let Geometry::Point([x, y]) = ds.geometries[0] else {
+            panic!()
+        };
+        assert!((x - 2.3522).abs() < 1e-8 && (y - 48.8566).abs() < 1e-8);
+        let snap = ds.snapshot();
+        let decoded = serde_json::from_slice(&serde_json::to_vec(&snap).unwrap()).unwrap();
+        assert_eq!(Dataset::from_snapshot(decoded).unwrap().snapshot(), snap);
+        for (path, v) in [
+            ("/epsg", json!(0)),
+            ("/epsg", json!(22222)),
+            ("/types/0", json!("number")),
+            ("/columns/1", json!("CODE_DE")),
+            ("/keys/0", json!("")),
+            ("/geometries/0/Point/0", json!(268.)),
+            ("/rows/0", json!([])),
+            ("/geometries", json!([])),
+        ] {
+            let mut invalid = snap.clone();
+            *invalid.pointer_mut(path).unwrap() = v;
+            assert!(Dataset::from_snapshot(invalid).is_err(), "{path}");
+        }
     }
 
     #[test]

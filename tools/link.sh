@@ -13,6 +13,6 @@ if [[ "${1:-}" == --occluded ]]; then
 fi
 node_modules/.bin/electron . --link-test "$@"
 cp tools/guerry.html "$GEODA_CAPTURE/index.html"
-if [[ -n "${GEODA_RESULTS:-}" ]]; then
+if [[ -n "${GEODA_RESULTS:-}" && "${GEODA_M3:-}" != return ]]; then
     cp "$GEODA_CAPTURE/desktop.json" "$GEODA_RESULTS/desktop.json"
 fi

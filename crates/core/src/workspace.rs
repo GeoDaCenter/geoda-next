@@ -17,6 +17,20 @@ enum Request {
         name: String,
         format: String,
         sizes: [usize; 4],
+        options: Option<crate::csv::Options>,
+        #[serde(default)]
+        add: bool,
+    },
+    Save,
+    Weights {
+        kind: String,
+        field: String,
+    },
+    Layer {
+        edit: crate::project::Edit,
+    },
+    Recover {
+        slots: Vec<usize>,
     },
     Theme {
         x: String,
@@ -77,7 +91,13 @@ struct Workspace {
 }
 thread_local! {static WORK:RefCell<Workspace>=RefCell::default();}
 
-fn import(name: String, format: &str, sizes: [usize; 4], bytes: &[u8]) -> Result<Data, String> {
+fn import(
+    name: String,
+    format: &str,
+    sizes: [usize; 4],
+    opts: Option<crate::csv::Options>,
+    bytes: &[u8],
+) -> Result<Data, String> {
     let mut rest = bytes;
     let mut pieces = [&[][..]; 4];
     for (i, n) in sizes.into_iter().enumerate() {
@@ -88,6 +108,8 @@ fn import(name: String, format: &str, sizes: [usize; 4], bytes: &[u8]) -> Result
     }
     let [main, dbf, prj, cpg] = pieces;
     let ds = match format {
+        "project" => return Data::from_project(main),
+        "csv" => crate::csv::read(main, &opts.ok_or("Choose CSV fields")?)?,
         "geojson" => Dataset::from_geojson(main)?,
         "shp" => crate::shapefile::read(
             main,
@@ -105,15 +127,25 @@ impl Workspace {
         let msg = self.input.get(..header).ok_or("Invalid command")?;
         let cmd: Request = serde_json::from_slice(msg).map_err(|e| e.to_string())?;
         let mut changed_scene = false;
+        let mut settings = false;
         if let Request::Open {
             name,
             format,
             sizes,
+            options,
+            add,
         } = cmd
         {
-            let next = import(name, &format, sizes, &self.input[header..])?;
+            if add && format == "project" {
+                return Err("Open projects separately".into());
+            }
+            let next = import(name, &format, sizes, options, &self.input[header..])?;
+            if add {
+                self.data.as_mut().ok_or("No open dataset")?.add(next)?;
+            } else {
+                self.data = Some(next);
+            }
             self.epoch += 1;
-            self.data = Some(next);
             changed_scene = true;
         } else {
             let value: Value = serde_json::from_slice(msg).map_err(|e| e.to_string())?;
@@ -125,6 +157,34 @@ impl Workspace {
             let rev = d.table.store.revision();
             match cmd {
                 Request::Open { .. } => unreachable!(),
+                Request::Weights { kind, field } => {
+                    use crate::weights::Contiguity;
+                    let kind = match kind.as_str() {
+                        "queen" => Contiguity::Queen,
+                        "rook" => Contiguity::Rook,
+                        _ => return Err("Unsupported contiguity".into()),
+                    };
+                    let result = crate::spatial::diagnostics(d.table.dataset(), &field, kind)?;
+                    return Ok(json!({"epoch":epoch,"result":result}));
+                }
+                Request::Save => {
+                    return Ok(json!({"epoch":epoch,"text":String::from_utf8(d.save()?).unwrap()}))
+                }
+                Request::Layer { edit } => {
+                    settings = matches!(
+                        edit.action.as_str(),
+                        "camera" | "background" | "opacity" | "visible"
+                    );
+                    if d.edit(edit)? {
+                        self.epoch += 1;
+                    }
+                    changed_scene = !settings;
+                }
+                Request::Recover { slots } => {
+                    let mut store = crate::selection::SelectionStore::new(d.rows.len());
+                    store.restore(&slots).map_err(|e| e.to_string())?;
+                    d.table.store = store;
+                }
                 Request::Theme {
                     x,
                     y,
@@ -183,10 +243,19 @@ impl Workspace {
                     if !size.iter().all(|v| v.is_finite() && *v > 0.) {
                         return Err("Invalid viewport".into());
                     }
+                    if kind == Kind::Map && !d.map_selectable() {
+                        let _ = d.table.store.cancel();
+                        return Err("Select a visible spatial layer".into());
+                    }
+                    let [x, y, z] = if kind == Kind::Map {
+                        d.camera
+                    } else {
+                        [0.5, 0.5, 1.]
+                    };
                     let layout = Layout {
                         size,
-                        origin: [0.; 2],
-                        scale: size,
+                        origin: [size[0] * (0.5 - x * z), size[1] * (0.5 - y * z)],
+                        scale: [size[0] * z, size[1] * z],
                     };
                     let click = matches!(cmd, Request::Finish { click: true, .. });
                     let hits = d.hits(kind, layout, a, b, click);
@@ -223,15 +292,28 @@ impl Workspace {
         debug_assert_eq!(self.selected.len(), store.count());
         let mut reply = json!({"epoch":self.epoch.to_string(),"rev":store.revision().to_string(),
             "selectedCount":self.selected.len(),"undo":store.can_undo(),"statistics":d.plot.statistics(),"bins":d.plot.counts().1});
+        if settings {
+            reply["project"] = d.metadata();
+        }
         if changed_scene {
-            let polygons: Vec<_> = d
-                .polygons
+            let polygons = |data: &Data| {
+                data.polygons
+                    .iter()
+                    .map(|p| json!({"slot":p.slot,"rings":p.rings}))
+                    .collect::<Vec<_>>()
+            };
+            let overlays: Vec<_> = d
+                .layers
                 .iter()
-                .map(|p| json!({"slot":p.slot,"rings":p.rings}))
+                .map(|l| {
+                    l.data.as_deref().map(|layer|
+                json!({"rows":layer.rows,"polygons":polygons(layer),"colors":layer.theme.colors}))
+                })
                 .collect();
+            let tiles = crate::tiles::Basemap::for_extent(d.extent);
             reply["scene"] = json!({"name":d.name,"theme":d.theme.metadata(),"rows":d.rows,
-                "polygons":polygons,"colors":d.theme.colors,"total":d.plot.counts().0,
-                "extent":d.extent,"keys":d.table.dataset().keys});
+                "polygons":polygons(d),"colors":d.theme.colors,"total":d.plot.counts().0,
+                "extent":d.extent,"keys":d.table.dataset().keys,"project":d.metadata(),"overlays":overlays,"tiles":tiles});
         }
         Ok(reply)
     }

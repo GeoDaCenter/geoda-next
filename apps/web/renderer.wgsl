@@ -1,14 +1,17 @@
 struct View {
   origin: vec2f, size: vec2f,
   canvas: vec2f, dpi: f32, kind: f32,
-  hasSelection: f32, polygons: f32, maxCount: f32, padding: f32,
-  counts: array<vec4f, 4>
+  hasSelection: f32, polygons: f32, maxCount: f32, opacity: f32,
+  counts: array<vec4f, 4>,
+  center: vec2f, zoom: f32, padding: f32,
 }
 @group(0) @binding(0) var<storage, read> rows: array<vec4f>;
 @group(0) @binding(1) var<storage, read> colors: array<u32>;
 @group(0) @binding(2) var<storage, read> mask: array<u32>;
 @group(0) @binding(3) var<uniform> v: View;
 @group(0) @binding(4) var slots: texture_2d<u32>;
+@group(0) @binding(5) var below: texture_2d<f32>;
+@group(0) @binding(6) var above: texture_2d<f32>;
 
 const orange = vec3f(255., 99., 19.) / 255.;
 fn tint(slot: u32) -> vec3f {
@@ -27,8 +30,10 @@ fn feature(p: vec2i) -> u32 {
   let q = p / v.size;
   var c = vec3f(1.);
   if (v.kind == 0.) {
-    if (v.polygons > 0.) {
-      let pixel = vec2i(p);
+    let pixel = vec2i(p);
+    let base = textureLoad(below, min(pixel, vec2i(textureDimensions(below)) - 1), 0).rgb;
+    c = base;
+    if (v.polygons > 0. && v.opacity > 0.) {
       let id = feature(pixel);
       if (id > 0u) {
         c = tint(id - 1u);
@@ -36,6 +41,7 @@ fn feature(p: vec2i) -> u32 {
             feature(pixel + vec2i(0,1)) != id || feature(pixel - vec2i(0,1)) != id) {
           c = mix(c, vec3f(1.), .76);
         }
+        c = mix(base, c, v.opacity);
       }
     }
   } else {
@@ -50,6 +56,10 @@ fn feature(p: vec2i) -> u32 {
     }
   }
   return vec4f(c, 1.);
+}
+
+@fragment fn foreground(@builtin(position) pos: vec4f) -> @location(0) vec4f {
+  return textureLoad(above, vec2i(pos.xy - v.origin), 0);
 }
 
 struct Dot {
@@ -67,12 +77,13 @@ struct Dot {
   let show = all(xy >= vec2f(0.)) && chosen == (k >= n);
   let uv = vec2f(f32((i << 1u) & 2u), f32(i & 2u)) - 1.;
   let radius = (select(1.65, 4., n < 1000u) + select(0., 1.25, chosen)) * v.dpi;
-  let p = v.origin + xy * v.size + uv * radius;
+  let projected = select(xy, (xy - v.center) * v.zoom + vec2f(.5), v.kind == 0.);
+  let p = v.origin + projected * v.size + uv * radius;
   let pos = p / v.canvas * vec2f(2., -2.) + vec2f(-1., 1.);
   return Dot(vec4f(select(vec2f(-3.), pos, show), 0., 1.), uv, tint(slot));
 }
 @fragment fn dot(p: Dot) -> @location(0) vec4f {
   let r = length(p.uv);
   let alpha = 1. - smoothstep(1. - max(.01, fwidth(r)), 1., r);
-  return vec4f(p.color * alpha, alpha);
+  return vec4f(p.color * alpha, alpha) * v.opacity;
 }

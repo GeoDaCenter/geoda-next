@@ -1,0 +1,385 @@
+//! Portable projects. The active layer lives directly in Data so render and
+//! selection paths never duplicate it. Inactive layers own independent tables.
+use crate::{
+    dataset::Dataset,
+    model::{Data, Layer},
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+
+pub const MAX_BYTES: usize = 64 * 1024 * 1024;
+const LIMIT: usize = 20;
+const FIT: [f32; 3] = [0.5, 0.5, 1.];
+
+#[derive(Deserialize)]
+pub struct Edit {
+    pub action: String,
+    #[serde(default)]
+    pub index: usize,
+    #[serde(default)]
+    pub value: Value,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Project {
+    format: String,
+    version: u32,
+    active: usize,
+    background: bool,
+    camera: [f32; 3],
+    layers: Vec<Saved>,
+}
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Saved {
+    name: String,
+    visible: bool,
+    opacity: f32,
+    dataset: Value,
+    crc32: u32,
+    selected: Vec<String>,
+    x: String,
+    y: String,
+    field: String,
+    method: String,
+    k: usize,
+    breaks: Vec<f64>,
+}
+fn valid_camera([x, y, z]: [f32; 3]) -> bool {
+    (0.0..=1.0).contains(&x) && (0.0..=1.0).contains(&y) && (1.0..=24.0).contains(&z)
+}
+
+fn valid_name(name: &str) -> bool {
+    !name.is_empty() && name.len() <= 1024 && !name.chars().any(char::is_control)
+}
+impl Data {
+    pub fn active(&self) -> usize {
+        self.layers
+            .iter()
+            .position(|l| l.data.is_none())
+            .expect("active row domain")
+    }
+    pub fn map_selectable(&self) -> bool {
+        let l = &self.layers[self.active()];
+        l.visible && l.opacity > 0. && self.table.dataset().epsg != 0
+    }
+    pub fn metadata(&self) -> Value {
+        let layers: Vec<_> = self
+            .layers
+            .iter()
+            .map(|l| {
+                let d = l.data.as_deref().unwrap_or(self);
+                json!({"name":d.name,"visible":l.visible,"opacity":l.opacity,"rows":d.rows.len(),
+                "epsg":d.table.dataset().epsg,"active":l.data.is_none()})
+            })
+            .collect();
+        json!({"layers":layers,"background":self.background,"coverage":self.coverage(),"camera":self.camera})
+    }
+
+    fn switch(&mut self, index: usize) {
+        let current = self.active();
+        if current == index {
+            return;
+        }
+        let mut stack = std::mem::take(&mut self.layers);
+        let mut next = stack[index].data.take().unwrap();
+        next.camera = self.camera;
+        next.background = self.background;
+        std::mem::swap(self, &mut next);
+        stack[current].data = Some(next);
+        self.layers = stack;
+    }
+
+    // Always normalize from the original f64 coordinates. Repeated layer
+    // changes must not accumulate f32 reprojection error.
+    fn fit(&mut self) {
+        let mut lo = [f64::INFINITY; 2];
+        let mut hi = [f64::NEG_INFINITY; 2];
+        for l in &self.layers {
+            let d = l.data.as_deref().unwrap_or(self);
+            if d.table.dataset().epsg == 0 {
+                continue;
+            }
+            for j in 0..2 {
+                lo[j] = lo[j].min(d.bounds[j]);
+                hi[j] = hi[j].max(d.bounds[j] + d.bounds[j + 2]);
+            }
+        }
+        let bounds = if lo[0].is_finite() {
+            [lo[0], lo[1], hi[0] - lo[0], hi[1] - lo[1]]
+        } else {
+            [-1., -1., 2., 2.]
+        };
+        self.reframe(bounds);
+        for d in self.layers.iter_mut().filter_map(|l| l.data.as_deref_mut()) {
+            d.reframe(bounds)
+        }
+        self.camera = FIT;
+    }
+
+    pub fn add(&mut self, mut data: Data) -> Result<(), String> {
+        if self.table.store.is_active() {
+            return Err("Finish the current brush first".into());
+        }
+        if self.layers.len() >= LIMIT || data.layers.len() != 1 {
+            return Err("Add one dataset at a time, up to 20 layers".into());
+        }
+        data.layers.clear();
+        self.layers.push(Layer {
+            data: Some(Box::new(data)),
+            visible: true,
+            opacity: 1.,
+        });
+        self.switch(self.layers.len() - 1);
+        self.fit();
+        Ok(())
+    }
+
+    // Return true only if the table's row domain changed.
+    pub fn edit(
+        &mut self,
+        Edit {
+            action,
+            index: i,
+            value,
+        }: Edit,
+    ) -> Result<bool, String> {
+        if self.table.store.is_active() {
+            return Err("Finish the current brush first".into());
+        }
+        let n = self.layers.len();
+        if i >= n {
+            return Err("Unknown layer".into());
+        }
+        let active = self.active();
+        match action.as_str() {
+            "activate" => {
+                self.switch(i);
+                return Ok(i != active);
+            }
+            "remove" if n > 1 => {
+                if active == i {
+                    self.switch(if i == 0 { 1 } else { i - 1 })
+                }
+                self.layers.remove(i);
+                self.fit();
+                return Ok(i == active);
+            }
+            "up" if i + 1 < n => self.layers.swap(i, i + 1),
+            "down" if i > 0 => self.layers.swap(i, i - 1),
+            "visible" => self.layers[i].visible = value.as_bool().ok_or("Expected visibility")?,
+            "opacity" => {
+                self.layers[i].opacity = value
+                    .as_f64()
+                    .filter(|v| (0.0..=1.0).contains(v))
+                    .ok_or("Invalid opacity")? as f32
+            }
+            "background" => self.background = value.as_bool().ok_or("Expected basemap toggle")?,
+            "camera" => {
+                let camera = serde_json::from_value(value).map_err(|_| "Invalid camera")?;
+                if !valid_camera(camera) {
+                    return Err("Invalid camera".into());
+                }
+                self.camera = camera;
+            }
+            _ => return Err("Invalid layer action".into()),
+        }
+        Ok(false)
+    }
+
+    pub fn save(&self) -> Result<Vec<u8>, String> {
+        if self.table.store.is_active() {
+            return Err("Finish the current brush before saving".into());
+        }
+        let mut layers = Vec::new();
+        let mut bytes = 0;
+        for l in &self.layers {
+            let d = l.data.as_deref().unwrap_or(self);
+            if !valid_name(&d.name) {
+                return Err("Invalid layer name".into());
+            }
+            let t = &d.theme;
+            let dataset = d.table.dataset().snapshot();
+            let raw = serde_json::to_vec(&dataset).map_err(|e| e.to_string())?;
+            bytes += raw.len();
+            if bytes > MAX_BYTES {
+                return Err("Project exceeds 64 MiB".into());
+            }
+            let selected = d
+                .table
+                .dataset()
+                .keys
+                .iter()
+                .zip(d.table.store.bits())
+                .filter(|(_, b)| **b != 0)
+                .map(|(k, _)| k.clone())
+                .collect();
+            layers.push(Saved {
+                name: d.name.clone(),
+                visible: l.visible,
+                opacity: l.opacity,
+                dataset,
+                crc32: crc32fast::hash(&raw),
+                selected,
+                x: t.x.clone(),
+                y: t.y.clone(),
+                field: t.field.clone(),
+                method: t.method.clone(),
+                k: t.k,
+                breaks: t.breaks.clone(),
+            });
+        }
+        let project = Project {
+            format: "GeoDa Next".into(),
+            version: 1,
+            active: self.active(),
+            camera: self.camera,
+            background: self.background,
+            layers,
+        };
+        let bytes = serde_json::to_vec(&project).map_err(|e| e.to_string())?;
+        if bytes.len() > MAX_BYTES {
+            return Err("Project exceeds 64 MiB".into());
+        }
+        Ok(bytes)
+    }
+
+    pub fn from_project(bytes: &[u8]) -> Result<Self, String> {
+        if bytes.len() > MAX_BYTES {
+            return Err("Project exceeds 64 MiB".into());
+        }
+        let p: Project =
+            serde_json::from_slice(bytes).map_err(|e| format!("Invalid project: {e}"))?;
+        if p.format != "GeoDa Next"
+            || p.version != 1
+            || p.active >= p.layers.len()
+            || p.layers.len() > LIMIT
+            || !valid_camera(p.camera)
+        {
+            return Err("Invalid or unsupported project version, layers or camera".into());
+        }
+        let mut layers = Vec::new();
+        for l in p.layers {
+            if !valid_name(&l.name) || !(0.0..=1.0).contains(&l.opacity) {
+                return Err("Invalid layer settings".into());
+            }
+            if crc32fast::hash(&serde_json::to_vec(&l.dataset).map_err(|e| e.to_string())?)
+                != l.crc32
+            {
+                return Err(format!("Dataset checksum mismatch: {}", l.name));
+            }
+            let mut d = Self::new(l.name, Dataset::from_snapshot(l.dataset)?)?;
+            d.layers.clear();
+            d.set_theme(&l.x, &l.y, &l.field, &l.method, l.k)?;
+            if d.theme.breaks != l.breaks {
+                return Err("Classification changed on restore".into());
+            }
+            let mut ids = l
+                .selected
+                .iter()
+                .map(|k| d.table.dataset().index(k).ok_or("Missing selected row key"))
+                .collect::<Result<Vec<_>, _>>()?;
+            ids.sort_unstable();
+            d.table.store.restore(&ids).map_err(|e| e.to_string())?;
+            d.plot.set_selection(d.table.store.bits());
+            layers.push(Layer {
+                data: Some(Box::new(d)),
+                visible: l.visible,
+                opacity: l.opacity,
+            });
+        }
+        let mut d = *layers[p.active].data.take().unwrap();
+        d.layers = layers;
+        if d.layers.len() > 1 {
+            d.fit()
+        }
+        d.background = p.background;
+        d.camera = p.camera;
+        Ok(d)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::csv;
+    fn sample(name: &str) -> Data {
+        let opts = csv::Options {
+            id: Some("id".into()),
+            ..Default::default()
+        };
+        let ds = csv::read(b"id,x,y\n01,1,23\n02,4,\n03,5,29\n", &opts).unwrap();
+        Data::new(name.to_string(), ds).unwrap()
+    }
+    fn edit(action: &str, index: usize, value: Value) -> Edit {
+        Edit {
+            action: action.into(),
+            index,
+            value,
+        }
+    }
+    #[test]
+    fn invalid_project_never_partially_loads() {
+        let mut data = sample("a");
+        data.table.rows("0", "replace", &["01".into()]).unwrap();
+        let bytes = data.save().unwrap();
+        assert_eq!(Data::from_project(&bytes).unwrap().save().unwrap(), bytes);
+        for (pointer, invalid) in [
+            ("/version", json!(2)),
+            ("/active", json!(1)),
+            ("/camera", json!([0., 0., 27.])),
+            ("/layers/0/dataset/rows/0/1", json!(8)),
+            ("/layers/0/selected", json!(["01", "01"])),
+            ("/layers/0/selected", json!(["99"])),
+            ("/layers/0/breaks", json!([99.])),
+            ("/layers/0/opacity", json!(-1.)),
+        ] {
+            let mut obj: Value = serde_json::from_slice(&bytes).unwrap();
+            *obj.pointer_mut(pointer).unwrap() = invalid;
+            assert!(
+                Data::from_project(&serde_json::to_vec(&obj).unwrap()).is_err(),
+                "{}",
+                pointer
+            );
+        }
+        assert!(Data::from_project(&bytes[..bytes.len() / 2]).is_err());
+    }
+
+    #[test]
+    fn overlapping_keys_are_local_to_the_layer() {
+        let mut d = sample("a");
+        d.table.rows("0", "replace", &["02".into()]).unwrap();
+        d.add(sample("b")).unwrap();
+        d.table.rows("0", "replace", &["03".into()]).unwrap();
+        d.add(sample("c")).unwrap();
+        d.edit(edit("down", 2, Value::Null)).unwrap();
+        let mut d = Data::from_project(&d.save().unwrap()).unwrap();
+        assert_eq!(d.active(), 1);
+        assert_eq!(d.table.store.count(), 0);
+        assert!(d.edit(edit("remove", 1, Value::Null)).unwrap());
+        assert_eq!(d.name, "a");
+        assert_eq!(d.table.store.bits(), &[0, 1, 0]);
+        assert!(d.edit(edit("activate", 1, Value::Null)).unwrap());
+        assert_eq!(d.table.store.bits(), &[0, 0, 1]);
+        let before = d.save().unwrap();
+        for invalid in [
+            edit("up", 1, Value::Null),
+            edit("opacity", 0, json!(1.5)),
+            edit("remove", 2, Value::Null),
+        ] {
+            assert!(d.edit(invalid).is_err());
+            assert_eq!(d.save().unwrap(), before);
+        }
+        let revision = d.table.store.revision();
+        d.table
+            .store
+            .begin(revision, crate::selection::Mode::Replace)
+            .unwrap();
+        assert!(d.save().is_err());
+        assert!(d.add(sample("d")).is_err());
+        assert!(d.edit(edit("activate", 0, Value::Null)).is_err());
+        d.table.store.cancel().unwrap();
+        assert_eq!(d.save().unwrap(), before);
+    }
+}

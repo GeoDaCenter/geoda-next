@@ -1,0 +1,218 @@
+import React, { useMemo, useState } from 'react';
+
+const separators = [
+  [',', 'Comma'],
+  ['\t', 'Tab'],
+  [';', 'Semicolon'],
+  ['|', 'Pipe'],
+];
+
+// Only inspect the header and a few preview records from the host's prefix.
+// Import always uses the full file and Rust's strict schema validation.
+function sample(prefix, separator) {
+  const text = prefix.replace(/^\uFEFF/, '');
+  const records = [];
+  let fields = [],
+    cell = '',
+    quoted = false;
+  for (let i = 0; i <= text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else if (c === '"') quoted = false;
+      else if (c !== undefined) cell += c;
+    } else if (c === '"' && !cell) quoted = true;
+    else if (c === separator) {
+      fields.push(cell);
+      cell = '';
+      if (fields.length >= 256) return [];
+    } else if (c === '\r' || c === '\n' || c === undefined) {
+      if (fields.length || cell) records.push([...fields, cell]);
+      if (records.length >= 5) break;
+      fields = [];
+      cell = '';
+    } else cell += c;
+  }
+  return records;
+}
+
+function infer(text, delimiter) {
+  const [header = [], ...rows] = sample(text, delimiter);
+  const fields = header.map((h) => h.trim());
+  const find = (...names) => fields.find((f) => names.includes(f.toLowerCase())) || '';
+  const x = find('longitude', 'lon', 'long', 'lng');
+  const y = find('latitude', 'lat');
+  return {
+    delimiter,
+    fields,
+    rows,
+    id: find('code_de', 'id', 'geoid', 'fips'),
+    x: x && y ? x : '',
+    y: x && y ? y : '',
+    epsg: 4326,
+  };
+}
+
+function initial(text) {
+  return separators.map(([sep]) => infer(text, sep)).sort((a, b) => b.fields.length - a.fields.length)[0];
+}
+
+export function CsvDialog({ text, name, onImport, onCancel }) {
+  const guess = useMemo(() => initial(text), [text]);
+  const [options, setOptions] = useState(guess);
+  const { fields, rows, x, y, id, delimiter, epsg } = options;
+  const invalid =
+    fields.length < 1 || fields.includes('') || new Set(fields).size !== fields.length
+      ? 'Choose a separator that gives unique, non-empty headers.'
+      : Boolean(x) !== Boolean(y) || (x && x === y)
+      ? 'Select different X and Y fields, or clear both for table mode.'
+      : '';
+  const update = (field, value) => setOptions({ ...options, [field]: value });
+  const field = (key, label, empty) => (
+    <label>
+      {label}
+      <select id={'csv-' + key} value={options[key]} onChange={(e) => update(key, e.target.value)}>
+        <option value="">{empty}</option>
+        {fields.map((name, i) => (
+          <option key={i} value={name}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  const submit = (event) => {
+    event.preventDefault();
+    if (!invalid) onImport({ delimiter, x: x || null, y: y || null, id: id || null, epsg: x ? epsg : null });
+  };
+  return (
+    <div
+      className="csv-shade"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.stopPropagation();
+          onCancel();
+        }
+      }}
+    >
+      <style>{`
+        .csv-shade{position:fixed;inset:0;z-index:5000;display:grid;place-items:center;
+          background:#10243e55;-webkit-app-region:no-drag;color:#1d3853;font:13px system-ui}
+        .csv-sheet{background:white;box-shadow:0 10px 45px #14293a40;border-radius:10px;padding:18px;
+          box-sizing:border-box;width:min(760px,96vw);max-height:96vh;overflow:auto}
+        .csv-sheet h2{font:650 17px system-ui;margin:0 0 13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .csv-sheet .csv-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(116px,1fr));gap:10px}
+        .csv-sheet label{display:grid;gap:6px;min-width:0;font:500 12px system-ui}
+        .csv-sheet select{border:1px solid #b3c6d6;border-radius:5px;padding:5px;min-width:0;
+          height:31px;font:13px system-ui;background:#fff;color:inherit}
+        .csv-sheet .csv-preview{margin:12px 0;overflow:auto;max-height:155px;border:1px solid #d9e2eb;border-radius:5px}
+        .csv-sheet table{width:100%;border-collapse:collapse;font:12px system-ui;font-variant-numeric:tabular-nums}
+        .csv-sheet td,.csv-sheet th{white-space:nowrap;padding:5px 9px;text-align:left;
+          border-bottom:1px solid #e6edf3;max-width:180px;overflow:hidden;text-overflow:ellipsis}
+        .csv-sheet th{background:#edf4fa;color:#225372}
+        .csv-sheet p{font:12px/1.45 system-ui;color:#54687c;margin:10px 0}
+        .csv-sheet p[role=alert]{color:#a83320}
+        .csv-sheet .csv-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+        .csv-sheet button{display:inline-block;width:auto;height:auto;cursor:pointer;border:1px solid #b3c6d6;
+          border-radius:6px;padding:7px 16px;background:white;color:#233c55;font:600 13px system-ui}
+        .csv-sheet #csv-import{background:#086c75;color:white;border-color:#086c75}
+        .csv-sheet button:disabled{opacity:.4;cursor:default}
+      `}</style>
+      <form
+        className="csv-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="csv-title"
+        onSubmit={submit}
+      >
+        <h2 id="csv-title" title={name}>
+          Import CSV · {name}
+        </h2>
+        <div className="csv-fields">
+          <label>
+            Separator
+            <select
+              autoFocus
+              id="csv-delimiter"
+              value={delimiter}
+              onChange={(e) => setOptions(infer(text, e.target.value))}
+            >
+              {separators.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {field('id', 'Unique ID', 'Row number')}
+          {field('x', 'X / longitude', 'None')}
+          {field('y', 'Y / latitude', 'None')}
+          <label>
+            Source CRS
+            <select
+              id="csv-epsg"
+              value={epsg}
+              disabled={!x || !y}
+              onChange={(e) => update('epsg', Number(e.target.value))}
+            >
+              <option value="4326">WGS 84 · 4326</option>
+              <option value="3857">Web Mercator · 3857</option>
+              {['N', 'S'].map((letter, i) => (
+                <optgroup key={letter} label={'WGS 84 / UTM ' + letter}>
+                  {Array.from({ length: 60 }, (_, j) => {
+                    const zone = j + 1,
+                      code = 32600 + 100 * i + zone;
+                    return (
+                      <option value={code} key={code}>
+                        UTM {zone}
+                        {letter} · {code}
+                      </option>
+                    );
+                  })}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="csv-preview">
+          <table aria-label="CSV preview">
+            <thead>
+              <tr>
+                {fields.map((f, i) => (
+                  <th key={i}>{f}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, i) => (
+                <tr key={i}>
+                  {fields.map((_, j) => (
+                    <td key={j}>{row[j] || '—'}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p>
+          {fields.length} fields · UTF-8 with headers · Empty values are missing. IDs stay text. Plots need a
+          numeric field. A single variable appears on both axes.
+          {x && y
+            ? ' Coordinates are transformed to WGS 84. Original columns keep their units.'
+            : ' Leave both coordinates empty to open a table without geometry.'}
+        </p>
+        {invalid && <p role="alert">{invalid}</p>}
+        <div className="csv-actions">
+          <button type="button" id="csv-cancel" onClick={onCancel}>
+            Cancel
+          </button>
+          <button type="submit" id="csv-import" disabled={!!invalid}>
+            Import
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

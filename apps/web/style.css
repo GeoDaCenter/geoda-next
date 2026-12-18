@@ -241,3 +241,33 @@ canvas {
   flex: none;
   margin: 0;
 }
+#app .gda-layers {
+  background: white;
+  border-bottom: 1px solid #d3dfe7;
+  padding: 7px 20px;
+  flex-wrap: wrap;
+}
+@media (max-width: 730px) {
+  #app .gda-layers {
+    padding: 7px 12px;
+  }
+}
+.plot.map[aria-disabled='true'] {
+  cursor: default;
+}
+.panel-title small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+@media (max-width: 1320px) {
+  .bar {
+    gap: 8px;
+  }
+  .bar b {
+    max-width: 140px;
+  }
+  .metrics {
+    gap: 8px;
+  }
+}

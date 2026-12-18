@@ -11,7 +11,22 @@ const capacity = process.argv.includes('--capacity');
 const sustained = process.argv.includes('--sustained');
 const fallback = process.argv.includes('--fallback');
 const project = process.argv.includes('--project');
-const entry = project ? 'project' : fallback ? 'fallback' : sustained ? 'sustained' : capacity ? 'capacity' : 'browser';
+const layers = process.argv.includes('--layers');
+const m3 = process.argv.includes('--m3');
+const weights = process.argv.includes('--weights');
+const entry = weights
+  ? 'weights'
+  : layers
+  ? 'layers'
+  : project
+  ? 'project'
+  : fallback
+  ? 'fallback'
+  : sustained
+  ? 'sustained'
+  : capacity
+  ? 'capacity'
+  : 'browser';
 const frames = Number(process.env.GEODA_FRAMES ?? 3600);
 if (sustained && (!Number.isInteger(frames) || frames < 1 || frames > 3600))
   throw Error('GEODA_FRAMES must be an integer in [1,3600]');
@@ -19,6 +34,7 @@ const bundle = esbuild.buildSync({
   entryPoints: [`tests/integration/${entry}.js`],
   minify: sustained,
   define: {
+    GEODA_M3: JSON.stringify(m3),
     GEODA_FRAMES: JSON.stringify(frames),
     GEODA_OCCLUDED: JSON.stringify(process.env.GEODA_OCCLUDED === '1'),
   },
@@ -46,6 +62,11 @@ const types = {
   '.wasm': 'application/wasm',
 };
 const output = process.argv[2];
+if (weights) files.set('/returned.gdan', fs.readFileSync(path.join(path.dirname(output), 'returned.gdan')));
+if (m3) {
+  for (const input of ['desktop.gdan', 'Guerry-points.csv'])
+    files.set('/' + input, fs.readFileSync(path.join(path.dirname(output), input)));
+}
 if (project) {
   for (const input of ['fixture.json', 'joined.geojson'])
     files.set('/' + input, fs.readFileSync(path.join(path.dirname(output), input)));
@@ -55,14 +76,18 @@ const route = '/' + require('node:crypto').randomUUID();
 const phases = ['blank', 'load', 'ready', 'warmup', 'measure', 'pause'];
 // Start isolated Chrome without any of the application assets for a
 // whole-process baseline. Keep this origin and window for the entire test.
-if (sustained) files.set('/empty.html', Buffer.from(`<!doctype html><title>GeoDa Next</title>
+if (sustained)
+  files.set(
+    '/empty.html',
+    Buffer.from(`<!doctype html><title>GeoDa Next</title>
 <script>
 const report = phase => fetch('${route}', {method:'POST',body:JSON.stringify({phase})});
 report('blank').then(() => setTimeout(async () => {
   await report('load');
   location.replace('${route}');
 }, 1000));
-</script>`));
+</script>`)
+  );
 let child,
   done = false;
 function complete(error) {
@@ -82,7 +107,7 @@ const server = http.createServer((req, res) => {
     let size = 0;
     req.on('data', (c) => {
       size += c.length;
-      if (size > 2e6) req.destroy();
+      if (size > (m3 ? 16e6 : 2e6)) req.destroy();
       else chunks.push(c);
     });
     req.on('end', () => {
@@ -96,12 +121,20 @@ const server = http.createServer((req, res) => {
           return;
         }
         if (sustained && phases.length) throw Error('Missing phase ' + phases[0]);
+        if (m3) {
+          fs.writeFileSync(path.join(path.dirname(output), 'web.gdan'), result.text);
+          delete result.text;
+        }
         fs.writeFileSync(output, JSON.stringify(result, null, 2));
         console.log(
           'PASS browser',
           sustained
             ? [result.frames, result.samples.length, result.visible, result.worker]
-            : capacity || fallback || project
+            : weights
+            ? Object.keys(result)
+            : m3
+            ? Object.keys(result.records)
+            : layers || capacity || fallback || project
             ? result
             : [Object.keys(result.records).length, result.adapter, result.architecture, result.browser]
         );

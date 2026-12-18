@@ -30,11 +30,11 @@ async function connect() {
     }
     return result;
   }
-  async function open(files) {
+  async function open(files, options, add) {
     const set = Array.from(files);
-    const main = set.filter((f) => /\.(shp|geojson|json)$/i.test(f.name));
+    const main = set.filter((f) => /\.(shp|geojson|json|csv|tsv|gdan)$/i.test(f.name));
     if (main.length !== 1)
-      throw Error('Select one GeoJSON or one .shp with its matching .dbf, .prj and .cpg.');
+      throw Error('Select one CSV, TSV, project, GeoJSON or one .shp with its matching .dbf, .prj and .cpg.');
     const data = main[0],
       name = data.name.replace(/\.[^.]+$/, '');
     const find = (ext) => set.find((f) => f.name.toLowerCase() === (name + '.' + ext).toLowerCase());
@@ -45,7 +45,20 @@ async function connect() {
     if (sizes.some((n) => n > 64 * 1024 * 1024) || sizes.reduce((a, b) => a + b) > 127 * 1024 * 1024)
       throw Error('Files exceed the 64 MiB per-file or 127 MiB combined limit.');
     return command(
-      { op: 'open', name, format: shp ? 'shp' : 'geojson', sizes },
+      {
+        op: 'open',
+        name,
+        options,
+        add,
+        sizes,
+        format: shp
+          ? 'shp'
+          : /\.gdan$/i.test(data.name)
+          ? 'project'
+          : /\.[ct]sv$/i.test(data.name)
+          ? 'csv'
+          : 'geojson',
+      },
       await Promise.all(group.filter(Boolean).map((f) => f.arrayBuffer()))
     );
   }
@@ -75,13 +88,25 @@ async function start() {
   let slots;
   self.onmessage = async ({ data: { id, message } }) => {
     try {
-      if (message.op === 'restore') message.slots = Array.from(message.slots);
-      const result = message.op === 'open' ? await core.open(message.files) : core.command(message);
+      if (message.op === 'restore' || message.op === 'recover') message.slots = Array.from(message.slots);
+      const result =
+        message.op === 'open'
+          ? await core.open(message.files, message.options, message.add)
+          : core.command(message);
       const transfers = [];
       if (result?.selected) transfers.push(result.selected.buffer);
       if (result?.scene) {
         pack(result.scene, transfers);
-        if (message.op === 'open') slots = new Map(result.scene.keys.map((key, slot) => [key, slot]));
+        // Snapshot inactive layers only when the row domain or stack changes.
+        // Oversized projects remain usable but cannot be auto-restored.
+        if (message.op === 'layer' || (message.op === 'open' && message.add)) {
+          try {
+            result.checkpoint = new File([core.command({ op: 'save' }).text], 'workspace.gdan');
+          } catch {
+            result.checkpoint = null;
+          }
+        }
+        slots = new Map(result.scene.keys.map((key, slot) => [key, slot]));
       }
       if (result?.items) result.slots = result.items.map(({ key }) => slots.get(key));
       self.postMessage({ id, result }, transfers);

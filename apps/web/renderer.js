@@ -1,9 +1,119 @@
 import shader from './renderer.wgsl';
 
+// Static vector content is redrawn only on project, camera or viewport changes.
+// Both the vector painter and the active polygon ID pass use physical pixels.
+function transform(width, height, [cx, cy, zoom]) {
+  return {
+    x: (u) => ((u - cx) * zoom + 0.5) * width,
+    y: (v) => ((v - cy) * zoom + 0.5) * height,
+  };
+}
+
+function path(ctx, lines, projection, closed) {
+  ctx.beginPath();
+  for (const line of lines) {
+    if (!line.length) continue;
+    ctx.moveTo(projection.x(line[0][0]), projection.y(line[0][1]));
+    for (let i = 1; i < line.length; i++) ctx.lineTo(projection.x(line[i][0]), projection.y(line[i][1]));
+    if (closed) ctx.closePath();
+  }
+}
+
+function paintTiles(ctx, { land, rivers, cities }, projection, dpi) {
+  const { width, height } = ctx.canvas;
+  ctx.fillStyle = '#c1dded';
+  ctx.fillRect(0, 0, width, height);
+  ctx.strokeStyle = ctx.fillStyle = '#f6f6e6';
+  ctx.lineWidth = 0.7 * dpi;
+  for (const rings of land) {
+    path(ctx, rings, projection, true);
+    ctx.fill('evenodd');
+    ctx.stroke();
+  }
+  path(ctx, rivers, projection, false);
+  ctx.strokeStyle = '#68add2';
+  ctx.stroke();
+
+  const used = [];
+  ctx.font = 11 * dpi + 'px Arial, sans-serif';
+  ctx.fillStyle = '#263d4f';
+  for (const [[u, v], label] of cities) {
+    const x = projection.x(u),
+      y = projection.y(v);
+    if (x < 3 * dpi || y < 18 * dpi || y > height - 6 * dpi || x > width) continue;
+    const right = x + ctx.measureText(label).width;
+    if (
+      right > width - 3 * dpi ||
+      used.some(([a, b, end]) => x < end + 7 * dpi && right + 7 * dpi > a && Math.abs(b - y) < 15 * dpi)
+    )
+      continue;
+    ctx.fillText(label, x, y);
+    used.push([x, y, right]);
+  }
+}
+
+function paintLayer(ctx, { rows, polygons, colors }, projection, dpi) {
+  const { width, height } = ctx.canvas;
+  const color = (slot) => 'rgb(' + colors[slot].join(',') + ')';
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = '#f7faff';
+  for (const { slot, rings } of polygons) {
+    path(ctx, rings, projection, true);
+    ctx.fillStyle = color(slot);
+    ctx.fill('evenodd');
+    ctx.stroke();
+  }
+  const radius = (rows.length < 1000 ? 4 : 1.65) * dpi;
+  for (let i = 0; i < rows.length; i++) {
+    const [u, v] = rows[i];
+    if (u < 0 || v < 0) continue;
+    const x = projection.x(u),
+      y = projection.y(v);
+    if (x < -radius || x > width + radius || y < -radius || y > height + radius) continue;
+    ctx.fillStyle = color(i);
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, 2 * Math.PI);
+    ctx.fill();
+  }
+}
+
+function staticMap(scene, width, height, projection, dpi) {
+  const { project, tiles, overlays } = scene;
+  if (!project) return {};
+  const { layers, background, coverage } = project;
+  const active = layers.findIndex((layer) => layer.active);
+  const surface = () => new OffscreenCanvas(width, height).getContext('2d');
+  let below, above, scratch;
+  if (background && coverage && tiles) {
+    below = surface();
+    paintTiles(below, tiles, projection, dpi);
+  }
+  for (const [i, layer] of layers.entries()) {
+    if (i === active || !layer.visible || !layer.opacity || !layer.epsg) continue;
+    if (i < active && !below) {
+      below = surface();
+      below.fillStyle = 'white';
+      below.fillRect(0, 0, width, height);
+    }
+    if (i > active && !above) above = surface();
+    const ctx = i < active ? below : above;
+    if (layer.opacity < 1) {
+      // Apply opacity once per layer, including overlapping features.
+      scratch ??= surface();
+      scratch.clearRect(0, 0, width, height);
+      paintLayer(scratch, overlays[i], projection, dpi);
+      ctx.globalAlpha = layer.opacity;
+      ctx.drawImage(scratch.canvas, 0, 0);
+      ctx.globalAlpha = 1;
+    } else paintLayer(ctx, overlays[i], projection, dpi);
+  }
+  return { below: below?.canvas, above: above?.canvas };
+}
+
 // Cache row IDs rather than colors, so brushes only need a shared mask upload.
 // Even-odd scan conversion samples pixel centers. An antialiased 2D canvas
 // would blend neighboring IDs and could introduce false hits at boundaries.
-function rasterize(polygons, width, height) {
+function rasterize(polygons, width, height, projection) {
   const pixels = new Uint32Array(width * height);
   const lines = new Array(height);
   for (const { slot, rings } of polygons) {
@@ -11,16 +121,18 @@ function rasterize(polygons, width, height) {
       last = 0;
     for (const ring of rings) {
       for (let i = 1; i < ring.length; i++) {
-        const [a, b] = ring[i - 1],
-          [c, d] = ring[i];
+        const a = projection.x(ring[i - 1][0]),
+          b = projection.y(ring[i - 1][1]),
+          c = projection.x(ring[i][0]),
+          d = projection.y(ring[i][1]);
         if (b === d) continue;
-        const start = Math.max(0, Math.ceil(Math.min(b, d) * height - 0.5));
-        const end = Math.min(height, Math.ceil(Math.max(b, d) * height - 0.5));
+        const start = Math.max(0, Math.ceil(Math.min(b, d) - 0.5));
+        const end = Math.min(height, Math.ceil(Math.max(b, d) - 0.5));
         first = Math.min(first, start);
         last = Math.max(last, end);
         for (let y = start; y < end; y++) {
-          const x = a + ((c - a) * ((y + 0.5) / height - b)) / (d - b);
-          (lines[y] ??= []).push(Math.min(width, Math.max(0, Math.ceil(x * width - 0.5))));
+          const x = a + ((c - a) * (y + 0.5 - b)) / (d - b);
+          (lines[y] ??= []).push(Math.min(width, Math.max(0, Math.ceil(x - 0.5))));
         }
       }
     }
@@ -45,6 +157,8 @@ async function pipelines(device, format) {
     })
   );
   entries.push({ binding: 4, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'uint' } });
+  for (const binding of [5, 6])
+    entries.push({ binding, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } });
   const group = device.createBindGroupLayout({ entries });
   const layout = device.createPipelineLayout({ bindGroupLayouts: [group] });
   const blend = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' };
@@ -59,8 +173,12 @@ async function pipelines(device, format) {
       },
       primitive: { topology: 'triangle-strip' },
     });
-  const [backdrop, points] = await Promise.all([make('whole', 'backdrop'), make('point', 'dot')]);
-  return { group, backdrop, points };
+  const [backdrop, points, foreground] = await Promise.all([
+    make('whole', 'backdrop'),
+    make('point', 'dot'),
+    make('whole', 'foreground'),
+  ]);
+  return { group, backdrop, points, foreground };
 }
 
 // One WebGPU context, scene upload and submission per frame. Rectangles are
@@ -96,7 +214,7 @@ export async function createRenderer(canvas, onError = console.error) {
   }
   const { queue } = device;
   const stride =
-    Math.ceil(112 / device.limits.minUniformBufferOffsetAlignment) *
+    Math.ceil(128 / device.limits.minUniformBufferOffsetAlignment) *
     device.limits.minUniformBufferOffsetAlignment;
   const uniforms = device.createBuffer({
     size: stride * 24,
@@ -107,6 +225,11 @@ export async function createRenderer(canvas, onError = console.error) {
     buffers = [],
     mask,
     ids,
+    below,
+    above,
+    hasAbove,
+    mapKey,
+    idKey,
     group,
     frame,
     hasMapPoints;
@@ -118,8 +241,22 @@ export async function createRenderer(canvas, onError = console.error) {
     device.destroy();
   }
 
-  function upload(scene, map) {
-    if (scene !== current) {
+  function layerTexture(image) {
+    const size = image ? [image.width, image.height] : [1, 1];
+    const texture = device.createTexture({
+      size,
+      format: 'rgba8unorm',
+      usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
+    });
+    if (image)
+      queue.copyExternalImageToTexture({ source: image }, { texture, premultipliedAlpha: true }, size);
+    else queue.writeTexture({ texture }, new Uint8Array([255, 255, 255, 255]), {}, size);
+    return texture;
+  }
+
+  function upload(scene, map, camera) {
+    // Settings updates retain buffer identities and only change project metadata.
+    if (scene.rows !== current?.rows || scene.colors !== current?.colors) {
       const n = scene.rowCount;
       if (!n || n * 16 > device.limits.maxStorageBufferBindingSize)
         throw new Error('Dataset does not fit this WebGPU device.');
@@ -135,29 +272,57 @@ export async function createRenderer(canvas, onError = console.error) {
         if (data !== mask) queue.writeBuffer(buffer, 0, data);
         return buffer;
       });
-      current = scene;
-      ids?.destroy();
-      ids = null;
+      mapKey = idKey = null;
     }
+    if (scene.polygons !== current?.polygons) mapKey = idKey = null;
+    if (scene.tiles !== current?.tiles || scene.overlays !== current?.overlays) mapKey = null;
+    current = scene;
     const width = scene.polygons.length ? Math.max(1, map.width) : 1;
     const height = scene.polygons.length ? Math.max(1, map.height) : 1;
-    if (ids?.width === width && ids.height === height) return;
-    ids?.destroy();
-    ids = device.createTexture({
-      size: [width, height],
-      format: 'r32uint',
-      usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING,
-    });
-    const pixels = rasterize(scene.polygons, width, height);
-    queue.writeTexture({ texture: ids }, pixels, { bytesPerRow: width * 4 }, [width, height]);
+    const dpi = window.devicePixelRatio || 1;
+    // Active opacity and visibility are uniforms. Inactive edits invalidate
+    // only the static map composite, and brushes reuse the cached textures.
+    const key = [
+      map.width,
+      map.height,
+      dpi,
+      ...camera,
+      scene.project?.background,
+      ...(scene.project?.layers.map((layer) =>
+        layer.active ? 'active' : layer.visible ? layer.opacity : 0
+      ) ?? []),
+    ].join(',');
+    if (mapKey === key) return;
+    const projection = transform(map.width, map.height, camera);
+    const layers = staticMap(scene, map.width, map.height, projection, dpi);
+    below?.destroy();
+    above?.destroy();
+    below = layerTexture(layers.below);
+    above = layerTexture(layers.above);
+    hasAbove = !!layers.above;
+    const nextIdKey = scene.polygons.length ? [width, height, ...camera].join(',') : 'empty';
+    if (nextIdKey !== idKey) {
+      ids?.destroy();
+      ids = device.createTexture({
+        size: [width, height],
+        format: 'r32uint',
+        usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING,
+      });
+      const pixels = rasterize(scene.polygons, width, height, projection);
+      queue.writeTexture({ texture: ids }, pixels, { bytesPerRow: width * 4 }, [width, height]);
+      idKey = nextIdKey;
+    }
     group = device.createBindGroup({
       layout: pipeline.group,
       entries: [
         ...buffers.map((buffer, binding) => ({ binding, resource: { buffer } })),
-        { binding: 3, resource: { buffer: uniforms, size: 112 } },
+        { binding: 3, resource: { buffer: uniforms, size: 128 } },
         { binding: 4, resource: ids.createView() },
+        { binding: 5, resource: below.createView() },
+        { binding: 6, resource: above.createView() },
       ],
     });
+    mapKey = key;
   }
 
   function draw(scene, state, rects) {
@@ -186,9 +351,13 @@ export async function createRenderer(canvas, onError = console.error) {
       });
     }
     const maps = views.filter((v) => v.kind === 0);
-    if (scene.polygons.length && maps.some((m) => m.width !== maps[0].width || m.height !== maps[0].height))
-      throw Error('Shared polygon maps require identical projected dimensions.');
-    upload(scene, maps[0] ?? { width: 1, height: 1 });
+    if (maps.some((m) => m.width !== maps[0].width || m.height !== maps[0].height))
+      throw Error('Shared maps require identical projected dimensions.');
+    const active = scene.project?.layers.find((layer) => layer.active);
+    const opacity = active ? (active.visible ? active.opacity : 0) : 1;
+    const camera = scene.project?.camera ?? [0.5, 0.5, 1];
+    const map = maps[0];
+    upload(scene, { width: Math.max(1, map?.width ?? 0), height: Math.max(1, map?.height ?? 0) }, camera);
     mask.fill(0);
     for (const slot of state.selected) mask[slot] = 1;
     queue.writeBuffer(buffers[2], 0, mask);
@@ -223,9 +392,11 @@ export async function createRenderer(canvas, onError = console.error) {
           +selection,
           +(scene.polygons.length > 0),
           Math.max(1, ...scene.total),
-          0,
+          v.kind === 0 ? opacity : 1,
           ...scene.total,
           ...state.bins,
+          ...camera,
+          0,
         ],
         (i * stride) / 4
       );
@@ -233,7 +404,7 @@ export async function createRenderer(canvas, onError = console.error) {
       pass.setBindGroup(0, group, [i * stride]);
       pass.setPipeline(pipeline.backdrop);
       pass.draw(3);
-      if ((v.kind === 0 && hasMapPoints) || v.kind === 1) {
+      if ((v.kind === 0 && hasMapPoints && opacity) || v.kind === 1) {
         // The plot border crosses the centers of extreme values. Give
         // their glyphs space inside the surrounding chart margins.
         if (v.kind === 1 && views.length === 3) {
@@ -244,6 +415,10 @@ export async function createRenderer(canvas, onError = console.error) {
         }
         pass.setPipeline(pipeline.points);
         pass.draw(4, scene.rowCount * (selection ? 2 : 1));
+      }
+      if (v.kind === 0 && hasAbove) {
+        pass.setPipeline(pipeline.foreground);
+        pass.draw(3);
       }
     }
     pass.end();

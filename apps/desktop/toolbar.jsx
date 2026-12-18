@@ -1,6 +1,8 @@
 import React, { useLayoutEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ThemeControls, Legend } from '../shared/Theme.jsx';
+import { CsvDialog } from '../shared/Csv.jsx';
+import { Layers } from '../shared/Layers.jsx';
 import open from '../../assets/icons/32x32/01.png';
 import table from '../../assets/icons/32x32/04.png';
 import hist from '../../assets/icons/32x32/13.png';
@@ -11,13 +13,29 @@ import clear from '../../assets/icons/32x32/02.png';
 
 function Toolbar() {
   const [s, set] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [saved, setSaved] = useState(false);
   useLayoutEffect(() => {
     window.geo.onSelection(set);
+    window.geo.onCsv(setPreview);
+    let timeout;
+    window.geo.onSaved(() => {
+      setSaved(true);
+      clearTimeout(timeout);
+      timeout = setTimeout(() => setSaved(false), 1800);
+    });
     window.geo.ready();
   }, []);
   useLayoutEffect(() => {
     if (s) window.geo.committed(s.rev, s.selected);
   }, [s]);
+  if (preview) {
+    const close = (options) => {
+      setPreview(null);
+      window.geo.confirmCsv(options);
+    };
+    return <CsvDialog {...preview} onImport={close} onCancel={() => close(null)} />;
+  }
   return (
     <>
       <header>
@@ -27,6 +45,7 @@ function Toolbar() {
       <nav>
         {[
           ['OPEN', 'Open', open],
+          ['SAVE', saved ? 'Saved' : 'Save', null],
           ['TABLE', 'Table', table],
           ['MAP', 'Map', map],
           ['SCATTER', 'Scatter', scatter],
@@ -41,7 +60,7 @@ function Toolbar() {
             disabled={!s || s.bench || (id === 'UNDO' && !s.undo)}
             onClick={() => window.geo.action(id, s.epoch, s.selectionRev)}
           >
-            {icon ? <img src={icon} alt="" /> : <span aria-hidden="true">↶</span>}
+            {icon ? <img src={icon} alt="" /> : <span aria-hidden="true">{id === 'SAVE' ? '⇩' : '↶'}</span>}
             {name}
           </button>
         ))}
@@ -61,6 +80,13 @@ function Toolbar() {
       </aside>
       {s?.showTheme && s.theme && (
         <footer id="theme-panel">
+          {s.showLayers && (
+            <Layers
+              project={s.project}
+              onAdd={() => window.geo.action('ADD', s.epoch, s.selectionRev)}
+              onChange={(edit) => window.geo.layer(s.epoch, edit)}
+            />
+          )}
           <ThemeControls theme={s.theme} onChange={(settings) => window.geo.theme(s.epoch, settings)} />
           <Legend theme={s.theme} />
         </footer>

@@ -1,6 +1,6 @@
 struct View {
  size:vec2f, origin:vec2f, scale:vec2f, dpi:f32, kind:f32,
- rect:vec4f, hasSelection:f32, polygons:f32, maxCount:f32, padding:f32,
+ rect:vec4f, hasSelection:f32, polygons:f32, maxCount:f32, opacity:f32,
  counts:array<vec4f,4>
 }
 @group(0) @binding(0) var<storage,read> rows:array<vec4f>;
@@ -8,6 +8,10 @@ struct View {
 @group(0) @binding(2) var<uniform> v:View;
 @group(0) @binding(3) var bg:texture_2d<f32>;
 @group(0) @binding(4) var slots:texture_2d<u32>;
+@group(0) @binding(5) var upper:texture_2d<f32>;
+@fragment fn over(@builtin(position) pos:vec4f)->@location(0) vec4f {
+ return textureLoad(upper,vec2i(pos.xy),0);
+}
 fn feature(p:vec2i)->u32 {
  let rgb=textureLoad(slots,clamp(p,vec2i(0),vec2i(textureDimensions(slots))-1),0).rgb;
  return rgb.r + rgb.g*256u + rgb.b*65536u;
@@ -21,18 +25,19 @@ fn tint(id:u32,selected:bool)->vec3f {
 @fragment fn backdrop(@builtin(position) pos:vec4f)->@location(0) vec4f {
  var c=textureLoad(bg,vec2i(pos.xy),0).rgb;
  let p=pos.xy/v.dpi;
- if(v.kind==0. && v.polygons>0.){
+ if(v.kind==0. && v.polygons>0. && v.opacity>0.){
    let pixel=vec2i(pos.xy);
    let id=feature(pixel);
    if(id>0u){
      let selected=mask[id-1u]>>24u!=0u;
      let color=tint(id-1u,selected);
      let faded=v.hasSelection>0. && !selected;
-     c=mix(c,color,select(1.,.28,faded));
+     var fill=mix(c,color,select(1.,.28,faded));
      if(feature(pixel+vec2i(1,0))!=id || feature(pixel+vec2i(0,1))!=id ||
         feature(pixel-vec2i(1,0))!=id || feature(pixel-vec2i(0,1))!=id){
-       c=mix(c,vec3f(.97,.98,1.),.8);
+       fill=mix(fill,vec3f(.97,.98,1.),.8);
      }
+     c=mix(c,fill,v.opacity);
    }
  }
  if(v.kind==2.){
@@ -66,7 +71,7 @@ struct Dot { @builtin(position) pos:vec4f,@location(0) uv:vec2f,@location(1) tin
  let pos=(p+uv*(select(1.65,4.,arrayLength(&rows)<1000u)+select(0.,1.25,selected)))/v.size*vec2f(2.,-2.)+vec2f(-1.,1.);
  let show=all(xy>=vec2f(0.)) && selected==(k>=arrayLength(&rows));
  let color=tint(id,selected);
- return Dot(vec4f(select(vec2f(-3.),pos,show),0.,1.),uv,vec4f(color,select(.94,.18,v.hasSelection>0.&&!selected)));
+ return Dot(vec4f(select(vec2f(-3.),pos,show),0.,1.),uv,vec4f(color,v.opacity*select(.94,.18,v.hasSelection>0.&&!selected)));
 }
 @fragment fn dot(input:Dot)->@location(0) vec4f{
  let d=length(input.uv);

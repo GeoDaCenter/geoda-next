@@ -1,5 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { CsvDialog } from '../shared/Csv.jsx';
+import { Layers } from '../shared/Layers.jsx';
 import { Grid } from '../shared/Grid.jsx';
 import { Legend, ThemeControls } from '../shared/Theme.jsx';
 import { connect } from './client.js';
@@ -26,10 +28,19 @@ function axes(lo, hi, axis) {
 function Workspace({ core, initial, ready }) {
   const [data, setData] = useState(initial),
     [error, setError] = useState(''),
-    [loading, setLoading] = useState(false);
+    [loading, setLoading] = useState(false),
+    [csv, setCsv] = useState(null);
   const { scene, statistics: s, selected, rev, epoch } = data;
-  const { name, theme, rowCount, total } = scene;
+  const { name, theme, rowCount, total, project } = scene;
+  const active = project.layers.find((layer) => layer.active);
+  const mapDisabled =
+    !active.epsg || (!scene.hasMapPoints && !scene.polygons.length)
+      ? 'No geometry on active layer'
+      : !active.visible || !active.opacity
+      ? 'Active layer hidden'
+      : '';
   const input = useRef(),
+    adding = useRef(false),
     canvas = useRef(),
     gpu = useRef(),
     boxes = useRef([]),
@@ -100,13 +111,46 @@ function Workspace({ core, initial, ready }) {
       },
     };
   }, [core]);
-  async function load(files) {
+  function editLayer(edit) {
+    return command({ op: 'layer', edit });
+  }
+  async function saveProject() {
+    const result = await core.command({ op: 'save', epoch: latest.current.epoch });
+    return result.text;
+  }
+  async function download() {
+    try {
+      const text = await saveProject();
+      const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = name + '.gdan';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+      report(e);
+    }
+  }
+  function choose(add) {
+    adding.current = add;
+    input.current.click();
+  }
+  async function pick(files, add) {
+    if (files.length !== 1 || !/\.(csv|tsv)$/i.test(files[0].name)) return load(files, undefined, add);
+    try {
+      const text = await files[0].slice(0, 65536).text();
+      setCsv({ files, text, add });
+    } catch (e) {
+      report(e);
+    }
+  }
+  async function load(files, options, add = false) {
     if (opening.current || !files?.length) return;
     cancel();
     opening.current = true;
     setLoading(true);
     try {
-      apply(await core.open(files));
+      apply(await core.open(files, options, add));
       setError('');
     } catch (e) {
       report(e);
@@ -270,6 +314,8 @@ function Workspace({ core, initial, ready }) {
         state: () => latest.current,
         read: () => gpu.current.readback(),
         load,
+        editLayer,
+        saveProject,
         boxes: boxes.current,
         canvas: canvas.current,
       });
@@ -282,7 +328,38 @@ function Workspace({ core, initial, ready }) {
     gesture.current = null;
     command({ op: 'cancel' });
   }
+  useEffect(() => {
+    const map = boxes.current[0];
+    // Keep the geographic point under the pointer fixed as the scale changes.
+    // React's delegated wheel listener is passive, so register on the map.
+    let pending;
+    const wheel = (e) => {
+      const { project } = latest.current.scene;
+      if (opening.current || !gpu.current || !project.layers.some((l) => l.epsg)) return;
+      e.preventDefault();
+      if (gesture.current || !e.deltaY) return;
+      const r = map.getBoundingClientRect();
+      const [x, y, z] = pending ?? project.camera;
+      const unit = e.deltaMode === 1 ? 10 : e.deltaMode === 2 ? r.height : 1;
+      const scale = Math.max(1, Math.min(24, z * Math.exp(-0.006 * e.deltaY * unit)));
+      if (scale === z) return;
+      const clamp = (v) => Math.max(0.5 / scale, Math.min(1 - 0.5 / scale, v));
+      const delta = 1 / z - 1 / scale;
+      const camera = [
+        clamp(x + ((e.clientX - r.left) / r.width - 0.5) * delta),
+        clamp(y + ((e.clientY - r.top) / r.height - 0.5) * delta),
+        scale,
+      ];
+      pending = camera;
+      editLayer({ action: 'camera', value: camera }).finally(() => {
+        if (pending === camera) pending = null;
+      });
+    };
+    map.addEventListener('wheel', wheel, { passive: false });
+    return () => map.removeEventListener('wheel', wheel);
+  }, []);
   function start(e, view) {
+    if (view === 0 && mapDisabled) return;
     if (opening.current || !online || gesture.current || e.button !== 0) return;
     const el = e.currentTarget,
       r = el.getBoundingClientRect();
@@ -324,21 +401,36 @@ function Workspace({ core, initial, ready }) {
 
   return (
     <>
-      <div className="bar">
+      {csv && (
+        <CsvDialog
+          text={csv.text}
+          name={csv.files[0].name}
+          onCancel={() => setCsv(null)}
+          onImport={(options) => {
+            setCsv(null);
+            load(csv.files, options, csv.add);
+          }}
+        />
+      )}
+      <div className="bar" inert={!!csv}>
         <h1>
           GeoDa <span>Next</span>
         </h1>
-        <button className="primary" disabled={loading} onClick={() => input.current.click()}>
-          {loading ? 'Opening…' : 'Open data'}
+        <button className="primary" disabled={loading} onClick={() => choose(false)}>
+          {loading ? 'Opening…' : 'Open data or project'}
+        </button>
+        <button id="project-save" disabled={loading} onClick={download}>
+          Save project
         </button>
         <input
           ref={input}
           hidden
           multiple
           type="file"
-          accept=".geojson,.json,.shp,.shx,.dbf,.cpg,.prj"
+          accept=".geojson,.json,.shp,.shx,.dbf,.cpg,.prj,.csv,.tsv,.gdan"
           onChange={(e) => {
-            load([...e.target.files]);
+            pick([...e.target.files], adding.current);
+            adding.current = false;
             e.target.value = '';
           }}
         />
@@ -362,8 +454,11 @@ function Workspace({ core, initial, ready }) {
           <span>Selected OLS &nbsp;{Number.isFinite(s[6]) ? s[6].toFixed(4) : '—'}</span>
         </div>
       </div>
-      <div className="tools" inert={loading}>
+      <div className="tools" inert={loading || !!csv}>
         <ThemeControls theme={theme} onChange={(settings) => command({ op: 'theme', ...settings })} />
+      </div>
+      <div inert={loading || !!csv}>
+        <Layers project={project} onChange={editLayer} onAdd={() => choose(true)} />
       </div>
       {error && (
         <div className="alert" role="alert">
@@ -381,13 +476,15 @@ function Workspace({ core, initial, ready }) {
           <button onClick={() => retry((n) => n + 1)}>Retry WebGPU</button>
         </div>
       )}
-      <div className="board" inert={loading}>
+      <div className="board" inert={loading || !!csv}>
         <canvas ref={canvas} aria-hidden="true" />
         {names.map((title, i) => (
           <div className="panel" key={title}>
             <div className="panel-title">
               {title}
-              <small>{[theme.field, theme.y + ' × ' + theme.x, theme.x + ' · 8 bins'][i]}</small>
+              <small>
+                {[mapDisabled || theme.field, theme.y + ' × ' + theme.x, theme.x + ' · 8 bins'][i]}
+              </small>
             </div>
             <div className={i === 0 ? 'map-window' : 'chart-window'}>
               <div
@@ -395,7 +492,8 @@ function Workspace({ core, initial, ready }) {
                 ref={(el) => (boxes.current[i] = el)}
                 role="application"
                 aria-label={title}
-                tabIndex={0}
+                aria-disabled={i === 0 && !!mapDisabled}
+                tabIndex={i === 0 && mapDisabled ? -1 : 0}
                 onPointerDown={(e) => start(e, i)}
                 onPointerMove={(e) => move(e, false)}
                 onPointerUp={(e) => move(e, true)}
@@ -409,7 +507,7 @@ function Workspace({ core, initial, ready }) {
                 {i !== 0 && axes(i === 1 ? s[2] : 0, i === 1 ? s[3] : Math.max(...total), 'y')}
               </div>
             </div>
-            {i === 0 && <Legend theme={theme} />}
+            {i === 0 && !mapDisabled && <Legend theme={theme} />}
           </div>
         ))}
         <div className="panel table-host">
@@ -417,7 +515,7 @@ function Workspace({ core, initial, ready }) {
         </div>
       </div>
       <div className="hintbar">
-        <span>Drag to brush · Shift add · ⌥ subtract · ⌘ toggle · Esc clear</span>
+        <span>Drag to brush · Scroll map to zoom · Shift add · ⌥ subtract · ⌘ toggle · Esc clear</span>
         <b>{online ? 'WebGPU' : 'Table mode'} · Rust / Wasm</b>
       </div>
     </>

@@ -46,6 +46,9 @@ module.exports = async ({
   click,
   send,
   openFile,
+  previewCsv,
+  saveFile,
+  saved,
   evidence,
   errors,
   allVisible,
@@ -132,11 +135,6 @@ module.exports = async ({
   }
   await check('initial', []);
   await until(allVisible, 'three distinct native windows (strict mode requires an unlocked display)');
-  await check('map Paris', ['75'], () => brush('MAP'));
-  const paris = getState();
-  await check('device recovery', ['75'], () => brush('DEVICE'));
-  assert.equal(getState().rev, paris.rev);
-  assert.equal(getState().epoch, paris.epoch);
   const scatter = [
     '01',
     '15',
@@ -158,8 +156,35 @@ module.exports = async ({
     '79',
     '89',
   ];
-  await check('scatter', scatter, () => brush('SCATTER'));
   const hist = ['11', '12', '15', '31', '38', '40', '42', '47', '66', '71', '72', '85'];
+  const m3 = () =>
+    require('../tests/integration/desktop-m3.cjs')({
+      getState,
+      previewCsv,
+      send,
+      openFile,
+      saveFile,
+      saved,
+      errors,
+      evidence,
+      js,
+      snapshot,
+      until,
+      check,
+      brush,
+      scatter,
+      hist,
+      toolbar,
+      demo,
+      records,
+    });
+  if (process.env.GEODA_M3 === 'return') return m3();
+  await check('map Paris', ['75'], () => brush('MAP'));
+  const paris = getState();
+  await check('device recovery', ['75'], () => brush('DEVICE'));
+  assert.equal(getState().rev, paris.rev);
+  assert.equal(getState().epoch, paris.epoch);
+  await check('scatter', scatter, () => brush('SCATTER'));
   await check('histogram', hist, () => brush('BIN'));
   await js(`document.querySelector('[data-column="Litercy"]').click()`);
   await until(async () => (await snapshot())?.first === '19', 'ascending Litercy');
@@ -236,5 +261,6 @@ module.exports = async ({
   assert.deepEqual((await snapshot()).keys, records['new axes'].keys);
   assert.deepEqual(errors, []);
   fs.writeFileSync(path.join(process.env.GEODA_CAPTURE, 'desktop.json'), JSON.stringify(records, null, 2));
+  if (process.env.GEODA_M3 === 'start') await m3();
   console.log('PASS 12 directed links, GPU pixels, sorted table, undo, paging, reload, stale input');
 };

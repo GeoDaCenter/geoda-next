@@ -41,7 +41,17 @@ impl Layout {
 pub fn project([lon, lat]: [f64; 2]) -> [f64; 2] {
     [lon.to_radians(), -lat.to_radians().tan().asinh()]
 }
+pub struct Layer {
+    pub data: Option<Box<Data>>,
+    pub visible: bool,
+    pub opacity: f32,
+}
+
 pub struct Data {
+    pub layers: Vec<Layer>,
+    pub background: bool,
+    pub camera: [f32; 3],
+    pub bounds: [f64; 4],
     pub name: String,
     pub table: Table,
     pub theme: Theme,
@@ -78,11 +88,16 @@ impl Data {
         };
         for g in &dataset.geometries {
             match g {
+                Geometry::Empty => (),
                 Geometry::Point(p) => include(p),
                 Geometry::Polygons(parts) => {
                     parts.iter().flatten().flatten().for_each(&mut include)
                 }
             }
+        }
+        if !lo[0].is_finite() {
+            lo = [-1., -1.];
+            hi = [1., 1.];
         }
         for i in 0..2 {
             if hi[i] - lo[i] < 1e-8 {
@@ -91,6 +106,33 @@ impl Data {
             }
         }
         let extent = [lo[0], lo[1], hi[0] - lo[0], hi[1] - lo[1]];
+        let (rows, polygons) = Self::geometry(&dataset, &plot, extent)?;
+        Ok(Self {
+            layers: vec![Layer {
+                data: None,
+                visible: true,
+                opacity: 1.,
+            }],
+            background: true,
+            camera: [0.5, 0.5, 1.],
+            bounds: extent,
+            name,
+            theme,
+            table: Table::new(dataset),
+            plot,
+            rows,
+            extent,
+            polygons,
+            calls: 0,
+        })
+    }
+    fn geometry(
+        dataset: &Dataset,
+        plot: &Plot,
+        extent: [f64; 4],
+    ) -> Result<(Vec<[f32; 4]>, Vec<Polygon>), String> {
+        let [x0, y0, _, _] = extent;
+        let lo = [x0, y0];
         let norm = |p: &[f64; 2]| {
             let [x, y] = project(*p);
             [
@@ -102,6 +144,7 @@ impl Data {
         let mut rows = Vec::with_capacity(dataset.keys.len());
         for (slot, g) in dataset.geometries.iter().enumerate() {
             let [x, y] = match g {
+                Geometry::Empty => [-1., -1.],
                 Geometry::Point(p) => norm(p),
                 Geometry::Polygons(parts) => {
                     for part in parts {
@@ -126,16 +169,15 @@ impl Data {
                 if v.is_finite() { v } else { -1. },
             ]);
         }
-        Ok(Self {
-            name,
-            theme,
-            table: Table::new(dataset),
-            plot,
-            rows,
-            extent,
-            polygons,
-            calls: 0,
-        })
+        Ok((rows, polygons))
+    }
+    pub(crate) fn reframe(&mut self, bounds: [f64; 4]) {
+        if self.extent == bounds {
+            return;
+        }
+        (self.rows, self.polygons) =
+            Self::geometry(self.table.dataset(), &self.plot, bounds).expect("validated plot");
+        self.extent = bounds;
     }
     pub fn set_theme(
         &mut self,
@@ -183,6 +225,9 @@ impl Data {
     }
 
     pub fn hits(&self, kind: Kind, l: Layout, a: [f32; 2], b: [f32; 2], click: bool) -> Vec<usize> {
+        if kind == Kind::Map && !self.map_selectable() {
+            return vec![];
+        }
         let left = a[0].min(b[0]);
         let right = a[0].max(b[0]);
         let top = a[1].min(b[1]);
@@ -239,10 +284,10 @@ impl Data {
         format!("{} · {} {:02}", k.title(), self.name, i + 1)
     }
     pub fn basemap(&self) -> bool {
-        // The six offline country tiles only cover western Europe.
-        let [x, y, w, h] = self.extent;
-        let t = std::f64::consts::PI / 8.;
-        x >= -t && x + w <= t && y >= -4. * t && y + h <= -t
+        self.background && self.coverage()
+    }
+    pub fn coverage(&self) -> bool {
+        crate::tiles::covers(self.extent)
     }
 }
 

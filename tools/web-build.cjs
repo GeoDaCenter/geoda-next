@@ -12,6 +12,7 @@ esbuild.buildSync({
 });
 fs.copyFileSync('target/wasm32-unknown-unknown/release/geoda_plot_core.wasm', out + 'geoda.wasm');
 fs.copyFileSync('apps/web/index.html', out + 'index.html');
+fs.copyFileSync('assets/demo/MapLibre-LICENSE', out + 'MapLibre-LICENSE.txt');
 fs.copyFileSync('assets/demo/Guerry.geojson', out + 'Guerry.geojson');
 for (const name of fs.readdirSync('assets/demo/guerry'))
   fs.copyFileSync('assets/demo/guerry/' + name, out + 'guerry/' + name);

@@ -289,28 +289,88 @@ impl<'a> Dbf<'a> {
     }
 }
 
-fn check_crs(prj: &[u8]) -> Result<()> {
-    let wkt = utf8(prj)?
-        .trim_start_matches('\u{feff}')
+// Recognize the bounded WKT1 dialects emitted by ESRI and GDAL. A
+// projected definition containing a geographic WGS84 clause is not by
+// itself evidence that the coordinates are longitude/latitude.
+fn source_crs(prj: &[u8]) -> Result<u32> {
+    let raw = utf8(prj)?.trim_start_matches('\u{feff}').trim();
+    if raw.to_ascii_uppercase().starts_with("EPSG:") {
+        return crate::projection::named(raw);
+    }
+    let wkt = raw
         .to_ascii_uppercase()
         .replace([' ', '\r', '\n', '\t', '_'], "");
-    if wkt == "EPSG:4326" {
-        return Ok(());
-    }
-    if !["GEOGCS[", "GEOGCRS[", "GEOGRAPHICCRS["]
-        .iter()
-        .any(|s| wkt.starts_with(s))
+    let error = "Expected WGS84 geographic, Web Mercator or WGS84 UTM .prj";
+    if !wkt.ends_with("]]")
         || !["WGS1984", "WGS84", "WORLDGEODETICSYSTEM1984"]
             .iter()
             .any(|s| wkt.contains(s))
         || !wkt.contains("UNIT[\"DEGREE\",0.01745329251994")
+        || !wkt.contains("PRIMEM[\"GREENWICH\",0")
     {
-        return Err(
-            "Expected geographic WGS84 coordinates in degrees. Reproject the Shapefile first"
-                .into(),
-        );
+        return Err(error.into());
     }
-    Ok(())
+    let number = |prefix: &str| -> Option<f64> {
+        let mut matches = wkt.split(prefix);
+        matches.next()?;
+        let value = matches.next()?.split([',', ']']).next()?.parse().ok()?;
+        matches.next().is_none().then_some(value)
+    };
+    if number("PRIMEM[\"GREENWICH\",") != Some(0.) {
+        return Err(error.into());
+    }
+    if ["GEOGCS[", "GEOGCRS[", "GEOGRAPHICCRS["]
+        .iter()
+        .any(|s| wkt.starts_with(s))
+    {
+        return Ok(4326);
+    }
+    if !wkt.starts_with("PROJCS[")
+        || number("UNIT[\"METER\",").or_else(|| number("UNIT[\"METRE\",")) != Some(1.)
+    {
+        return Err(error.into());
+    }
+    let param = |name: &str| number(&format!("PARAMETER[\"{name}\","));
+    let title = wkt.split('"').nth(1).ok_or(error)?;
+    if matches!(
+        title,
+        "WGS1984WEBMERCATORAUXILIARYSPHERE" | "WGS84/PSEUDO-MERCATOR"
+    ) && (wkt.contains("PROJECTION[\"MERCATORAUXILIARYSPHERE\"]")
+        || (wkt.contains("PROJECTION[\"MERCATOR1SP\"]")
+            && wkt.ends_with("AUTHORITY[\"EPSG\",\"3857\"]]")))
+        && param("FALSEEASTING") == Some(0.)
+        && param("FALSENORTHING") == Some(0.)
+        && param("CENTRALMERIDIAN") == Some(0.)
+        && param("SCALEFACTOR").unwrap_or(1.) == 1.
+        && param("STANDARDPARALLEL1").unwrap_or(0.) == 0.
+        && param("AUXILIARYSPHERETYPE").unwrap_or(0.) == 0.
+    {
+        return Ok(3857);
+    }
+    if let Some(zone) = title
+        .strip_prefix("WGS1984UTMZONE")
+        .or_else(|| title.strip_prefix("WGS84/UTMZONE"))
+    {
+        let (z, base, northing) = if let Some(z) = zone.strip_suffix('N') {
+            (z, 32600, 0.)
+        } else if let Some(z) = zone.strip_suffix('S') {
+            (z, 32700, 10_000_000.)
+        } else {
+            return Err(error.into());
+        };
+        let n = z.parse::<u32>().map_err(|_| error)?;
+        if (1..=60).contains(&n)
+            && wkt.contains("PROJECTION[\"TRANSVERSEMERCATOR\"]")
+            && param("FALSEEASTING") == Some(500_000.)
+            && param("FALSENORTHING") == Some(northing)
+            && param("CENTRALMERIDIAN") == Some(6. * n as f64 - 183.)
+            && param("LATITUDEOFORIGIN") == Some(0.)
+            && param("SCALEFACTOR") == Some(0.9996)
+        {
+            return Ok(base + n);
+        }
+    }
+    Err(error.into())
 }
 
 #[derive(Serialize)]
@@ -331,9 +391,7 @@ pub fn read(mut shp: &[u8], dbf: &[u8], prj: Option<&[u8]>, cpg: Option<&[u8]>) 
     {
         return Err("Shapefile exceeds 64 MiB combined or metadata exceeds limits".into());
     }
-    if let Some(wkt) = prj {
-        check_crs(wkt)?;
-    }
+    let epsg = prj.map(source_crs).transpose()?.unwrap_or(4326);
     let bytes = shp.len();
     let mut header = take(&mut shp, 100)?;
     if be(&mut header)? != 9994 {
@@ -385,7 +443,7 @@ pub fn read(mut shp: &[u8], dbf: &[u8], prj: Option<&[u8]>, cpg: Option<&[u8]>) 
         return Err("SHP and DBF record counts differ".into());
     }
     out.extend_from_slice(b"]}");
-    Dataset::from_geojson(&out)
+    Dataset::with_projection(&out, Some(epsg))
 }
 
 #[cfg(test)]
@@ -460,6 +518,29 @@ mod tests {
         shp.extend_from_slice(&2.3f64.to_le_bytes());
         shp.extend_from_slice(&48.9f64.to_le_bytes());
         shp
+    }
+    #[test]
+    fn projected_point_and_prj_guards() {
+        let mut shp = point();
+        shp[112..120].copy_from_slice(&452482.532702628_f64.to_le_bytes());
+        shp[120..128].copy_from_slice(&5411717.176868899_f64.to_le_bytes());
+        let geographic = std::str::from_utf8(PRJ).unwrap();
+        let utm = format!(
+            r#"PROJCS["WGS_1984_UTM_Zone_31N",{geographic},PROJECTION["Transverse_Mercator"],PARAMETER["False_Easting",500000.0],PARAMETER["False_Northing",0.0],PARAMETER["Central_Meridian",3.0],PARAMETER["Scale_Factor",0.9996],PARAMETER["Latitude_Of_Origin",0.0],UNIT["Meter",1.0]]"#
+        );
+        let d = read(&shp, &single_row(), Some(utm.as_bytes()), Some(CPG)).unwrap();
+        assert_eq!(d.epsg, 32631);
+        let Geometry::Point([x, y]) = d.geometries[0] else {
+            panic!()
+        };
+        assert!((x - 2.3522).abs() < 1e-7 && (y - 48.8566).abs() < 1e-7);
+        assert!(source_crs(utm.replace("31N", "30N").as_bytes()).is_err());
+        assert!(source_crs(utm.replace("0.9996", "0.999").as_bytes()).is_err());
+        let mercator = format!(
+            r#"PROJCS["WGS_1984_Web_Mercator_Auxiliary_Sphere",{geographic},PROJECTION["Mercator_Auxiliary_Sphere"],PARAMETER["False_Easting",0.0],PARAMETER["False_Northing",0.0],PARAMETER["Central_Meridian",0.0],PARAMETER["Standard_Parallel_1",0.0],PARAMETER["Auxiliary_Sphere_Type",0.0],UNIT["Meter",1.0]]"#
+        );
+        assert_eq!(source_crs(mercator.as_bytes()).unwrap(), 3857);
+        assert!(source_crs(mercator.replace("Meter", "Foot").as_bytes()).is_err());
     }
     #[test]
     fn point_nulls_and_character_encoding() {

@@ -44,7 +44,7 @@ impl Capture {
             kind,
         }
     }
-    pub fn check(self, device: &g::Device, selected: usize) {
+    pub fn check(self, device: &g::Device, selected: usize, strict_map: bool) {
         let s = self.buffer.slice(..);
         s.map_async(g::MapMode::Read, |result| result.unwrap());
         device.poll(g::Maintain::Wait);
@@ -62,12 +62,16 @@ impl Capture {
                 }
             }
         }
-        assert_eq!(
-            selected > 0,
-            orange > 32,
-            "wrong highlight pixels in {:?}",
-            self.kind
-        );
+        // Hidden, translucent or occluded map features are tested separately
+        // at known witness pixels instead of by a fixed orange pixel count.
+        if self.kind != Kind::Map || strict_map {
+            assert_eq!(
+                selected > 0,
+                orange > 32,
+                "wrong highlight pixels in {:?}",
+                self.kind
+            );
+        }
         if let Ok(path) = std::env::var("GEODA_CAPTURE") {
             image
                 .save_png(

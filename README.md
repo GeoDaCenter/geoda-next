@@ -2,7 +2,7 @@
 
 桌面版由 Electron + React 承载工具栏和属性表，winit + wgpu 管理独立的地图和图表窗口。浏览器版由专用 Web Worker 运行 Rust/Wasm，主线程管理 WebGPU 画布、输入和 React 表格。两个宿主共用 Rust 数据模型、选择事务、几何命中、分类、分箱和回归，也共用 React 变量选择器、图例与表格。
 
-[10 万行持续刷选实测](docs/next/continuous.md) · [Desktop 与 Web 验证结果](docs/next/parity.md) · [四视图截图](docs/next/results/workspace.png) · [早期桌面验证](docs/next/guerry.md)
+[多图层项目与 M4 计算验证](docs/next/projects.md) · [10 万行持续刷选实测](docs/next/continuous.md) · [Desktop 与 Web 验证结果](docs/next/parity.md) · [四视图截图](docs/next/results/workspace.png) · [早期桌面验证](docs/next/guerry.md)
 
 [架构与计划](docs/next/README.md) · [开发任务板](docs/next/board.html) · [功能对照与教材](docs/next/coverage.md) · [原型迁入清单](docs/import.json) · [迁移测量](docs/migration-benchmark.json)
 
@@ -14,15 +14,16 @@
 2. 在散点图拖框或选择直方图的箱。Shift 追加、⌘ 或 Ctrl 切换、Option 减选。Esc 取消拖动，空闲时清空选区。
 3. 点击表头 **Litercy** 升序排序。点首行再按 Shift 点第三行，三张图应标出 `19、03、18`。表格支持页内范围选择、⌘ 切换、⌘ + Shift 追加、Option 减选。工具栏提供 Undo、Invert 和 Clear。
 4. 在工具栏选择 X、Y 和地图变量。X 同时用于散点横轴和直方图。地图独立设置分位数、等距或自然断点和 2 至 9 类，图例显示各类的全表记录数。
-5. 点 **Open** 打开 GeoJSON 或本地 .shp。同名 .dbf 应在同目录，存在 .prj 和 .cpg 时也会读取。成功后重置选区、排序和撤销历史。导入失败保留原状态。
+5. 点 **Open** 打开 GeoJSON、Shapefile、CSV、TSV 或 `.gdan` 项目。同名 .dbf 应在 .shp 所在目录，存在 .prj 和 .cpg 时也会读取。导入失败保留原状态。
+6. 用 **+ Layer** 叠加数据，切换活动层、调整顺序和透明度。各图层的选区和专题设置独立。用 **Save** 保存完整项目，在另一端重新打开。
 
 ## 浏览器版
 
 安装 Rust 的 `wasm32-unknown-unknown` 目标并执行 `npm ci`。运行 `npm run web`，然后在支持 WebGPU 的 Chrome 打开 [本机工作区](http://127.0.0.1:4173/)。运行 `npm run build:web` 可单独构建静态目录 `dist/web/`。需通过 localhost 或 HTTPS 提供页面。
 
-浏览器端点击 **Open data**，选择单个 GeoJSON，或同时选择同名 .shp 和 .dbf，可一并选择 .prj 与 .cpg。文件在浏览器本地处理。支持 [Guerry 数据目录](assets/demo/guerry) 和由 `npm run prepare:data` 生成的 `assets/demo/Points.geojson`。Web 工作区使用固定四视图，当前没有桌面版的离线底图和地图缩放。
+浏览器的 Open 按钮可打开上述文件。导入 Shapefile 时同时选择同名 .shp 和 .dbf，可一并选择 .prj 与 .cpg。文件由本地 Worker 处理，保存项目时浏览器下载 `.gdan` 文件。两端支持相同的滚轮缩放、活动层联动和西欧离线矢量底图。
 
-两个宿主都要求 WGS84 经纬度 XY、至少两列数值。支持点、面、多部件面和内孔。GeoJSON 文件或 SHP 与 DBF 合计最大 64 MiB。详见[格式边界](docs/next/parity.md)。
+CSV 需带表头且有至少一列数值，坐标可选。支持 WGS84、Web Mercator 和 WGS84 UTM 分区。详见[格式限制与实测](docs/next/projects.md)。
 
 ## 从干净检出构建
 
@@ -39,7 +40,7 @@ npm start
 
 | 路径 | 用途 |
 |---|---|
-| [crates/core](crates/core) | GeoJSON 和 Shapefile 导入、分类、列存储、表格分页、选择事务、分箱和回归 |
+| [crates/core](crates/core) | 项目、导入、投影、矢量瓦片、选区、分类、统计与空间权重 |
 | [hosts/native](hosts/native) | Rust 应用、winit、wgpu、WGSL、示例底图 |
 | [apps/desktop](apps/desktop) | Electron 主进程、preload、React 工具栏和表格 |
 | [apps/web](apps/web) | 浏览器工作区、WebGPU 渲染和 Wasm 适配器 |
@@ -53,7 +54,8 @@ npm start
 保持 macOS 桌面已解锁、窗口可见。24 窗口基准要求 2× 主显示器和至少 1728 × 1026 逻辑像素的可用区域。自动测试会打开和关闭自己创建的窗口。
 
 ```sh
-npm run verify          # M2 通过后生成 M3 的 CSV 与项目恢复测试输入
+npm run verify          # 完整 M2、M3 跨端项目与 M4 首批计算
+npm run test:m3         # 四视图、双向项目交换，通过后验证 M4 权重与全局 Moran
 npm run test:m2         # 跨端对照、三组 60 Hz 配对、24 窗口和故障恢复
 npm run test:continuous # 只跑一组 60 秒配对，供开发调试
 npm run test:windows    # 原生窗口 1/6/12/24 及 100 次开关

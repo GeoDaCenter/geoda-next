@@ -1,0 +1,38 @@
+{
+  "stage": "M4",
+  "passed": true,
+  "sourceSHA256": "ef7fc14135c2ad912d57925274357ff0839b055caa383c5ccc60570493597cbc",
+  "webToDesktopSHA256": "41c8a6eabca3f564d8bf4d6384ae7bac45f5af45b8c90ad901f46d0c6869fe7b",
+  "field": "Litercy",
+  "rows": 85,
+  "rowStandardized": true,
+  "absoluteTolerance": 1e-12,
+  "queen": {
+    "directedEdges": 420,
+    "minNeighbors": 2,
+    "maxNeighbors": 8,
+    "moran": 0.7176052628091361,
+    "native": {
+      "maxLagError": 0.0,
+      "moranError": 1.1102230246251565e-16
+    },
+    "web": {
+      "maxLagError": 0.0,
+      "moranError": 1.1102230246251565e-16
+    }
+  },
+  "rook": {
+    "directedEdges": 420,
+    "minNeighbors": 2,
+    "maxNeighbors": 8,
+    "moran": 0.7176052628091361,
+    "native": {
+      "maxLagError": 0.0,
+      "moranError": 1.1102230246251565e-16
+    },
+    "web": {
+      "maxLagError": 0.0,
+      "moranError": 1.1102230246251565e-16
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import { roundtrip } from './roundtrip.js';
 // Test-only entry point. Never bundled into dist/web.
 import { mount } from '../../apps/web/app.jsx';
 import { witnesses } from '../../tools/witness.cjs';
@@ -129,6 +130,7 @@ async function run(ctx) {
         check(orange(rgb(2, (i + 0.5) / 8, 1 - (j + 0.5) / max)) === j < bins[i], 'histogram ' + i);
     records[label] = { keys, statistics, total, bins, colors, theme, legend, rev };
   }
+  if (GEODA_M3) return roundtrip(ctx,{check,until,q,frame,test,brush,records,report});
   await test('initial');
   await test('map Paris', () => brush(0));
   await test('scatter', () => brush(1));
