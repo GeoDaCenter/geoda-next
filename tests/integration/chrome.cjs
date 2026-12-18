@@ -14,7 +14,13 @@ const project = process.argv.includes('--project');
 const layers = process.argv.includes('--layers');
 const m3 = process.argv.includes('--m3');
 const weights = process.argv.includes('--weights');
-const entry = weights
+const spatial = process.argv.includes('--spatial');
+const ols = process.argv.includes('--ols');
+const entry = ols
+  ? 'ols'
+  : spatial
+  ? 'spatial'
+  : weights
   ? 'weights'
   : layers
   ? 'layers'
@@ -62,6 +68,8 @@ const types = {
   '.wasm': 'application/wasm',
 };
 const output = process.argv[2];
+if (spatial) files.set('/spatial.gdan', fs.readFileSync(path.join(path.dirname(output), 'spatial.gdan')));
+if (ols) files.set('/chicago.csv', fs.readFileSync('tests/reference/chicago.csv'));
 if (weights) files.set('/returned.gdan', fs.readFileSync(path.join(path.dirname(output), 'returned.gdan')));
 if (m3) {
   for (const input of ['desktop.gdan', 'Guerry-points.csv'])
@@ -130,7 +138,7 @@ const server = http.createServer((req, res) => {
           'PASS browser',
           sustained
             ? [result.frames, result.samples.length, result.visible, result.worker]
-            : weights
+            : weights || spatial || ols
             ? Object.keys(result)
             : m3
             ? Object.keys(result.records)

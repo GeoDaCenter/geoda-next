@@ -11,13 +11,25 @@ pub enum Kind {
     Map,
     Scatter,
     Histogram,
+    Moran,
+    Cluster,
+    Significance,
 }
 impl Kind {
+    pub fn is_spatial(self) -> bool {
+        matches!(self, Self::Moran | Self::Cluster | Self::Significance)
+    }
+    pub fn is_map(self) -> bool {
+        matches!(self, Self::Map | Self::Cluster | Self::Significance)
+    }
     pub fn title(self) -> &'static str {
         match self {
             Self::Map => "Map",
             Self::Scatter => "Scatter",
             Self::Histogram => "Histogram",
+            Self::Moran => "Moran",
+            Self::Cluster => "Cluster",
+            Self::Significance => "Significance",
         }
     }
 }
@@ -48,6 +60,7 @@ pub struct Layer {
 }
 
 pub struct Data {
+    pub analysis: Option<crate::analysis::ResultSet>,
     pub layers: Vec<Layer>,
     pub background: bool,
     pub camera: [f32; 3],
@@ -108,6 +121,7 @@ impl Data {
         let extent = [lo[0], lo[1], hi[0] - lo[0], hi[1] - lo[1]];
         let (rows, polygons) = Self::geometry(&dataset, &plot, extent)?;
         Ok(Self {
+            analysis: None,
             layers: vec![Layer {
                 data: None,
                 visible: true,
@@ -177,6 +191,11 @@ impl Data {
         }
         (self.rows, self.polygons) =
             Self::geometry(self.table.dataset(), &self.plot, bounds).expect("validated plot");
+        if let Some(a) = &mut self.analysis {
+            for (r, s) in a.moran_rows.iter_mut().zip(&self.rows) {
+                r[..2].copy_from_slice(&s[..2]);
+            }
+        }
         self.extent = bounds;
     }
     pub fn set_theme(
@@ -207,7 +226,7 @@ impl Data {
     }
     pub fn layout(&self, kind: Kind, size: [f32; 2], camera: [f32; 3]) -> Layout {
         let [w, h] = size;
-        if kind != Kind::Map {
+        if !kind.is_map() {
             return Layout {
                 size,
                 origin: [52., 32.],
@@ -225,7 +244,10 @@ impl Data {
     }
 
     pub fn hits(&self, kind: Kind, l: Layout, a: [f32; 2], b: [f32; 2], click: bool) -> Vec<usize> {
-        if kind == Kind::Map && !self.map_selectable() {
+        if kind.is_map() && !self.map_selectable() {
+            return vec![];
+        }
+        if kind.is_spatial() && self.analysis.is_none() {
             return vec![];
         }
         let left = a[0].min(b[0]);
@@ -233,8 +255,8 @@ impl Data {
         let top = a[1].min(b[1]);
         let bottom = a[1].max(b[1]);
         let mut hits = Vec::new();
-        let k = if kind == Kind::Map { 0 } else { 2 };
-        if kind == Kind::Map && !self.polygons.is_empty() {
+        let k = if kind.is_map() { 0 } else { 2 };
+        if kind.is_map() && !self.polygons.is_empty() {
             let local = |[x, y]: [f32; 2]| {
                 [
                     (x - l.origin[0]) / l.scale[0],
@@ -253,7 +275,12 @@ impl Data {
             }
         }
         let (lo, hi) = (l.bin(left), l.bin(right));
-        for (i, row) in self.rows.iter().enumerate() {
+        let rows = if kind == Kind::Moran {
+            &self.analysis.as_ref().unwrap().moran_rows
+        } else {
+            &self.rows
+        };
+        for (i, row) in rows.iter().enumerate() {
             let hit = if kind == Kind::Histogram {
                 right >= l.origin[0]
                     && left <= l.origin[0] + l.scale[0]
@@ -281,6 +308,20 @@ impl Data {
 
 impl Data {
     pub fn title(&self, k: Kind, i: usize) -> String {
+        if k.is_spatial() {
+            if let Some(a) = &self.analysis {
+                return format!(
+                    "{} · {} · {}",
+                    match k {
+                        Kind::Moran => "Moran Scatter Plot",
+                        Kind::Cluster => "LISA Cluster Map",
+                        _ => "LISA Significance Map",
+                    },
+                    a.config.field,
+                    self.name
+                );
+            }
+        }
         format!("{} · {} {:02}", k.title(), self.name, i + 1)
     }
     pub fn basemap(&self) -> bool {

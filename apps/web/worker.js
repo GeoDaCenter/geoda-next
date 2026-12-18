@@ -99,7 +99,10 @@ async function start() {
         pack(result.scene, transfers);
         // Snapshot inactive layers only when the row domain or stack changes.
         // Oversized projects remain usable but cannot be auto-restored.
-        if (message.op === 'layer' || (message.op === 'open' && message.add)) {
+        if (
+          ['layer', 'analyze', 'clear_analysis'].includes(message.op) ||
+          (message.op === 'open' && message.add)
+        ) {
           try {
             result.checkpoint = new File([core.command({ op: 'save' }).text], 'workspace.gdan');
           } catch {

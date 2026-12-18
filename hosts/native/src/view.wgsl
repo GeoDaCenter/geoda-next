@@ -9,6 +9,8 @@ struct View {
 @group(0) @binding(3) var bg:texture_2d<f32>;
 @group(0) @binding(4) var slots:texture_2d<u32>;
 @group(0) @binding(5) var upper:texture_2d<f32>;
+@group(0) @binding(6) var<storage,read> palette:array<vec2u>;
+fn isMap()->bool { return v.kind==0. || v.kind>=4.; }
 @fragment fn over(@builtin(position) pos:vec4f)->@location(0) vec4f {
  return textureLoad(upper,vec2i(pos.xy),0);
 }
@@ -17,7 +19,12 @@ fn feature(p:vec2i)->u32 {
  return rgb.r + rgb.g*256u + rgb.b*65536u;
 }
 fn tint(id:u32,selected:bool)->vec3f {
- return select(unpack4x8unorm(mask[id]).rgb,vec3f(1.,.39,.075),selected);
+ if(selected){return vec3f(1.,.39,.075);}
+ if(v.kind>=3.){
+   let pair=palette[id];
+   return unpack4x8unorm(select(pair.x,pair.y,v.kind==5.)).rgb;
+ }
+ return unpack4x8unorm(mask[id]).rgb;
 }
 @vertex fn whole(@builtin(vertex_index) i:u32)->@builtin(position) vec4f {
  return vec4f(f32((i<<1u)&2u)*2.-1., f32(i&2u)*2.-1.,0.,1.);
@@ -25,7 +32,7 @@ fn tint(id:u32,selected:bool)->vec3f {
 @fragment fn backdrop(@builtin(position) pos:vec4f)->@location(0) vec4f {
  var c=textureLoad(bg,vec2i(pos.xy),0).rgb;
  let p=pos.xy/v.dpi;
- if(v.kind==0. && v.polygons>0. && v.opacity>0.){
+ if(isMap() && v.polygons>0. && v.opacity>0.){
    let pixel=vec2i(pos.xy);
    let id=feature(pixel);
    if(id>0u){
@@ -66,7 +73,7 @@ struct Dot { @builtin(position) pos:vec4f,@location(0) uv:vec2f,@location(1) tin
  let selected=mask[id]>>24u!=0u;
  let row=rows[id];
  let uv=vec2f(f32((j<<1u)&2u),f32(j&2u))-1.;
- let xy=select(row.zw,row.xy,v.kind==0.);
+ let xy=select(row.zw,row.xy,isMap());
  let p=v.origin+xy*v.scale;
  let pos=(p+uv*(select(1.65,4.,arrayLength(&rows)<1000u)+select(0.,1.25,selected)))/v.size*vec2f(2.,-2.)+vec2f(-1.,1.);
  let show=all(xy>=vec2f(0.)) && selected==(k>=arrayLength(&rows));

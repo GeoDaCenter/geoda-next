@@ -48,7 +48,7 @@ fn dispatch_command(
         .map_err(|error| {
             let envelope = serde_json::from_str::<Envelope>(line).ok();
             let op = match envelope.as_ref().map(|e| e.op.as_str()) {
-                Some(op @ ("open" | "save" | "layer")) => op,
+                Some(op @ ("open" | "save" | "layer" | "analyze" | "clear_analysis")) => op,
                 _ => "command",
             };
             json!({"op": op, "error": error})
@@ -78,7 +78,9 @@ fn failed_commands_retain_the_operation_for_electron() {
     assert_eq!(err["op"], "command");
 }
 
+type AnalysisResult = Result<Box<geoda_plot_core::analysis::ResultSet>, String>;
 enum Event {
+    Analyzed(u64, AnalysisResult),
     DeviceLost(u64),
     Line(String, Instant),
     Loaded(Result<Box<(Data, bool)>, String>),
@@ -98,6 +100,7 @@ struct App {
     area: [i32; 4],
     mods: ModifiersState,
     proxy: winit::event_loop::EventLoopProxy<Event>,
+    analysis_job: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     loading: bool,
     seq: usize,
     epoch: u64,
@@ -105,10 +108,71 @@ struct App {
     replay: Option<sustained::Replay>,
 }
 impl App {
+    // Three maps and the original scatter on top, two plots below.
+    // Leave the lower-right half to the existing Electron table.
+    fn spatial_bounds(&self, k: Kind) -> (i32, i32, i32, i32) {
+        let [x, y, w, h] = self.area;
+        let cell = match k {
+            Kind::Map => 0,
+            Kind::Cluster => 1,
+            Kind::Significance => 2,
+            Kind::Scatter => 3,
+            Kind::Histogram => 4,
+            Kind::Moran => 5,
+        };
+        let width = w / 4;
+        let height = (h - 90) / 2;
+        (
+            x + width * (cell % 4),
+            y + 90 + height * (cell / 4),
+            (width - 6).max(175),
+            (height - 38).max(140),
+        )
+    }
+    fn spatial_views(&mut self, el: &ActiveEventLoop) {
+        if self.data.analysis.is_none() || self.data.table.store.is_active() {
+            return;
+        }
+        if !self.views.iter().any(|v| v.kind.is_spatial()) {
+            for i in 0..self.views.len() {
+                let kind = self.views[i].kind;
+                if self.views[..i].iter().any(|v| v.kind == kind) {
+                    continue;
+                }
+                let (x, y, w, h) = self.spatial_bounds(kind);
+                let v = &mut self.views[i];
+                let _ = v.window.request_inner_size(LogicalSize::new(w, h));
+                v.window.set_outer_position(LogicalPosition::new(x, y));
+                v.configure(&self.gpu, &self.data, &self.base);
+            }
+        }
+        for kind in [Kind::Moran, Kind::Cluster, Kind::Significance] {
+            if let Some(v) = self.views.iter().find(|v| v.kind == kind) {
+                v.window.set_minimized(false);
+                v.window.focus_window();
+            } else {
+                self.open(el, kind);
+            }
+        }
+        self.link();
+    }
+
+    fn selected_slots(&self) -> Vec<usize> {
+        self.data
+            .table
+            .store
+            .bits()
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &b)| (b != 0).then_some(i))
+            .collect()
+    }
     fn open(&mut self, el: &ActiveEventLoop, k: Kind) {
         let i = self.views.len() as i32;
         let [x, y, w, h] = self.area;
-        let (x, y, w, h) = if self.bench {
+        let (x, y, w, h) = if k.is_spatial() {
+            self.spatial_bounds(k)
+        } else if self.bench {
             (x + 288 * (i % 6), y + 90 + 234 * (i / 6), 285, 199)
         } else if self.replay.is_some() {
             (
@@ -176,7 +240,11 @@ impl App {
         let d = &self.data;
         let mut stats = json!({"seq":self.seq,"epoch":self.epoch.to_string(),"rev":d.table.store.revision().to_string(),
             "selected":d.table.store.count(),"rows":d.rows.len(),"slope":d.plot.statistics()[6],"calls":d.calls,
+            "analysisId":d.analysis.as_ref().map(|a|a.id()),"hasAnalysis":d.analysis.is_some(),
             "undo":d.table.store.can_undo(),"project":d.metadata(),"name":d.name,"x":d.theme.x,"y":d.theme.y,"theme":d.theme.metadata()});
+        if d.analysis.is_some() {
+            stats["selectedSlots"] = json!(self.selected_slots());
+        }
         if !self.page_keys.is_empty() {
             let flags = d
                 .table
@@ -205,11 +273,17 @@ impl App {
             for v in &self.views {
                 layouts.insert(v.kind.title().into(),json!({"origin":v.layout.origin,"scale":v.layout.scale,"dpi":v.window.scale_factor()}));
             }
-            assert_eq!(drawn, 3);
+            assert_eq!(drawn, self.views.len());
+            let strict = !enabled("GEODA_TEST_OCCLUDED");
+            let windows: Vec<_> = self.views.iter().map(|v| v.window_number(strict)).collect();
+            let diagnostic = d.analysis.as_ref().filter(|_| d.rows.len() == 85);
             assert_eq!(d.plot.selection(), d.table.store.bits());
             println!(
                 "GEODA_LINK {}",
-                json!({"keys":keys,"bins":d.plot.counts().1,"drawn":drawn,"layouts":layouts,"statistics":d.plot.statistics(),"total":d.plot.counts().0,"colors":if d.rows.len()==85 {Some(&d.theme.colors)}else{None}})
+                json!({"windows":windows,"moranRows":diagnostic.map(|a|&a.moran_rows),
+                  "clusterColors":diagnostic.map(|a|&a.cluster_colors),
+                  "significanceColors":diagnostic.map(|a|&a.significance_colors),
+                  "keys":keys,"bins":d.plot.counts().1,"drawn":drawn,"layouts":layouts,"statistics":d.plot.statistics(),"total":d.plot.counts().0,"colors":if d.rows.len()==85 {Some(&d.theme.colors)}else{None}})
             );
         }
         if self.replay.is_some() {
@@ -385,6 +459,10 @@ impl ApplicationHandler<Event> for App {
                 }
                 msg
             }
+            Event::Analyzed(epoch, result) => {
+                self.finish_analysis(epoch, result);
+                return;
+            }
             Event::Loaded(result) => {
                 self.loading = false;
                 match result {
@@ -417,6 +495,20 @@ impl ApplicationHandler<Event> for App {
                     println!("GEODA_ERROR {error}");
                 }
             }
+            "CANCEL_ANALYSIS" => {
+                if let Some(cancel) = &self.analysis_job {
+                    cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+                }
+            }
+            "SPATIAL_REPORT" => {
+                let summary = self.data.analysis.as_ref().map(|a| {
+                    let mut value = a.summary();
+                    value["selected"] = json!(self.selected_slots());
+                    value
+                });
+                println!("GEODA_ANALYSIS {}", json!(summary));
+            }
+            "SPATIAL_VIEWS" => self.spatial_views(el),
             "MAP" | "SCATTER" | "HISTOGRAM" => {
                 self.open(
                     el,
@@ -435,16 +527,27 @@ impl ApplicationHandler<Event> for App {
                 assert!(self.views.iter().map(|v| v.window.id()).eq(ids));
             }
             "TEST_VISIBLE" if enabled("GEODA_LINK_TEST") => {
-                if self.views.len() == 3 && self.test_windows() {
+                if matches!(self.views.len(), 3 | 6) && self.test_windows() {
                     println!("GEODA_VISIBLE");
                 }
             }
-            "TEST_BIN" | "TEST_MAP" | "TEST_SCATTER" if enabled("GEODA_SMOKE") => {
-                let i = match msg.as_str() {
-                    "TEST_BIN" => 2,
-                    "TEST_MAP" => 0,
-                    _ => 1,
+            "TEST_BIN" | "TEST_MAP" | "TEST_SCATTER" | "TEST_MORAN" | "TEST_CLUSTER"
+            | "TEST_SIGNIFICANCE"
+                if enabled("GEODA_SMOKE") =>
+            {
+                let kind = match msg.as_str() {
+                    "TEST_BIN" => Kind::Histogram,
+                    "TEST_MAP" => Kind::Map,
+                    "TEST_MORAN" => Kind::Moran,
+                    "TEST_CLUSTER" => Kind::Cluster,
+                    "TEST_SIGNIFICANCE" => Kind::Significance,
+                    _ => Kind::Scatter,
                 };
+                let i = self
+                    .views
+                    .iter()
+                    .position(|v| v.kind == kind)
+                    .expect("missing tested view");
                 let v = &mut self.views[i];
                 let l = v.layout;
                 self.data
@@ -453,8 +556,8 @@ impl ApplicationHandler<Event> for App {
                     .begin(self.data.table.store.revision(), Mode::Replace)
                     .unwrap();
                 v.anchor = Some(l.point([0.26, 0.22]));
-                v.cursor = l.point([if i == 2 { 0.34 } else { 0.59 }, 0.66]);
-                if i == 0 && enabled("GEODA_LINK_TEST") {
+                v.cursor = l.point([if kind == Kind::Histogram { 0.34 } else { 0.59 }, 0.66]);
+                if kind.is_map() && enabled("GEODA_LINK_TEST") {
                     // Exercise the current viewport including restored camera and shared extent.
                     let center = l.point([self.data.camera[0], self.data.camera[1]]);
                     for j in 0..2 {
@@ -473,7 +576,7 @@ impl ApplicationHandler<Event> for App {
                     self.data.table.store.count(),
                     self.data.plot.counts().1.iter().sum::<u32>() as usize
                 );
-                if i == 2 {
+                if kind == Kind::Histogram {
                     assert_eq!(
                         self.data.table.store.count(),
                         self.data.plot.counts().0[2] as usize
@@ -531,8 +634,14 @@ impl ApplicationHandler<Event> for App {
                 ..
             } => {
                 if state == ElementState::Pressed {
-                    if v.kind == Kind::Map && !self.data.map_selectable() {
-                        return;
+                    if v.kind.is_map() {
+                        let margin = Base::map_margin(v.kind, v.layout.size, &self.data);
+                        if !self.data.map_selectable()
+                            || (margin > 0.
+                                && (v.cursor[1] < 20. || v.cursor[1] > v.layout.size[1] - margin))
+                        {
+                            return;
+                        }
                     }
                     let mode = if self.mods.alt_key() {
                         Mode::Subtract
@@ -560,13 +669,13 @@ impl ApplicationHandler<Event> for App {
                 button: MouseButton::Right,
                 state: ElementState::Pressed,
                 ..
-            } if v.kind == Kind::Map => {
+            } if v.kind.is_map() => {
                 if !self.data.table.store.is_active() {
                     self.data.background = !self.data.background;
                     self.refresh_maps();
                 }
             }
-            WindowEvent::MouseWheel { delta, .. } if v.kind == Kind::Map => {
+            WindowEvent::MouseWheel { delta, .. } if v.kind.is_map() => {
                 let dy = match delta {
                     MouseScrollDelta::LineDelta(_, y) => y * 10.,
                     MouseScrollDelta::PixelDelta(p) => p.y as f32,
@@ -640,6 +749,7 @@ fn main() {
         area,
         mods: ModifiersState::empty(),
         proxy: el.create_proxy(),
+        analysis_job: None,
         loading: false,
         seq: 0,
         epoch: 1,

@@ -74,6 +74,15 @@ fn mapping(
             .ok_or("Invalid GAL record range")?;
         return Ok((0..n).map(|i| ((min + i as i64).to_string(), i)).collect());
     };
+    keyed_rows(ds, field, "GAL")
+}
+
+pub(crate) fn keyed_rows(
+    ds: &Dataset,
+    field: &str,
+    format: &str,
+) -> Result<HashMap<String, usize>, String> {
+    let n = ds.keys.len();
     let column = if field == "__key__" {
         None
     } else {
@@ -81,7 +90,7 @@ fn mapping(
             ds.columns
                 .iter()
                 .position(|s| s == field)
-                .ok_or_else(|| format!("Unknown GAL field {field}"))?,
+                .ok_or_else(|| format!("Unknown {format} field {field}"))?,
         )
     };
     let mut map = HashMap::with_capacity(n);
@@ -99,13 +108,13 @@ fn mapping(
                     (x as i64).to_string()
                 } else {
                     return Err(format!(
-                        "GAL field {field} needs text or integer IDs in every row"
+                        "{format} field {field} needs text or integer IDs in every row"
                     ));
                 }
             }
         };
         if !token(&key) || map.insert(key, i).is_some() {
-            return Err(format!("Invalid or duplicate ID in GAL field {field}"));
+            return Err(format!("Invalid or duplicate ID in {format} field {field}"));
         }
     }
     Ok(map)

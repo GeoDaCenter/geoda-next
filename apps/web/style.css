@@ -271,3 +271,78 @@ canvas {
     gap: 8px;
   }
 }
+
+#spatial-open {
+  color: #006b6b;
+  background: #edf9f8;
+  border-color: #a1cece;
+}
+.spatial-board .panel-title {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  font-size: 13px;
+  padding: 7px 10px;
+  gap: 6px;
+}
+.spatial-board .panel-title small {
+  font-size: 11px;
+}
+.spatial-board .gda-legend {
+  font-size: 11px;
+  gap: 4px 9px;
+  padding: 6px 9px;
+}
+.spatial-board .gda-legend .gda-swatch {
+  width: 11px;
+  height: 11px;
+}
+.spatial-board .plot:not(.map) {
+  margin: 16px 26px 36px 60px;
+}
+.sp-axis-x,
+.sp-axis-y {
+  position: absolute;
+  pointer-events: none;
+  color: #214462;
+  font-size: 11px;
+  font-weight: 650;
+}
+.sp-axis-y {
+  left: -51px;
+  top: -16px;
+}
+.sp-axis-x {
+  bottom: -32px;
+  left: 50%;
+}
+@media (min-width: 1180px) {
+  .spatial-board {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(346px, 1.08fr);
+    gap: 8px;
+  }
+  .spatial-board .table-host {
+    grid-column: 4;
+    grid-row: 1 / span 2;
+  }
+  .spatial-board .panel:has([aria-label='Moran scatter plot']) {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .spatial-board .table-host .hint {
+    display: none;
+  }
+}
+@media (min-width: 731px) and (max-width: 1179px) {
+  .spatial-board {
+    grid-template-rows: repeat(4, 300px);
+    flex: none;
+  }
+  .spatial-board .table-host {
+    grid-column: span 2;
+  }
+}
+@media (max-width: 730px) {
+  .spatial-board {
+    grid-template-rows: repeat(7, 310px);
+  }
+}

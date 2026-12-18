@@ -1,0 +1,129 @@
+// Test driver only. Linked against a separately built GeoDa checkout.
+// The build helper substitutes the original panel's numerical methods below.
+#include <wx/wx.h>
+#include <fstream>
+#include <iostream>
+#include <iomanip>
+#include <algorithm>
+#include "ShpFile.h"
+#include "ShapeOperations/GalWeight.h"
+#include "ShapeOperations/PolysToContigWeights.h"
+#include "ShapeOperations/Randik.h"
+#include "GenUtils.h"
+#include "Explore/LisaCoordinator.h"
+
+static void fingerprint(uint64_t& hash,int slot){
+    hash=(hash ^ uint64_t(slot))*1099511628211ULL;
+}
+static std::string hex64(uint64_t n){
+    std::ostringstream h;
+    h<<std::hex<<std::setfill('0')<<std::setw(16)<<n;
+    return h.str();
+}
+
+struct Observed:LisaCoordinator{
+    using LisaCoordinator::LisaCoordinator;
+    uint64_t hash=14695981039346656037ULL;
+    std::vector<uint64_t> counts;
+    void ComputeLarger(int i,std::vector<int>& slots,std::vector<uint64_t>& bigger) override{
+        for(int j:slots)fingerprint(hash,j);
+        LisaCoordinator::ComputeLarger(i,slots,bigger);
+        counts.at(i)=bigger.at(0);
+    }
+};
+struct Global {
+    int num_obs,Permutations;
+    std::vector<double> MoranI;
+    double start=-1,stop=1,range;
+    int bins,minBin,maxBin,thresholdBin,totFrequency;
+    std::vector<int> freq;
+    bool is_bivariate=false,experiment_run_once=false,count_greater;
+    GalElement* W;
+    std::vector<double> raw_data1,raw_data2;
+    std::vector<bool> undefs;
+    double Moran,MMean,MSdev,pseudo_p_val,expected_val;
+    int *perm;
+    long *theRands;
+    Randik* rng;
+    uint64_t hash=14695981039346656037ULL;
+    // ORIGINAL_PANEL_METHODS
+};
+
+extern "C" int geoda_reference(int argc,char** argv){
+    if(argc!=8)return 1;
+    wxLog::EnableLogging(false);
+    std::ifstream src(argv[1]);
+    const bool queen=std::string(argv[2])=="queen";
+    const int reps=std::stoi(argv[3]),seed=std::stoi(argv[4]);
+    const double alpha=std::stod(argv[5]);
+    int n;
+    src>>n;
+    if(!src||n!=85)return 2;
+    std::vector<double> values(n);
+    std::vector<std::string> keys(n);
+    Shapefile::Main data;
+    data.records.resize(n);
+    auto& h=data.header;
+    h.bbox_x_min=h.bbox_y_min=1e9;
+    h.bbox_x_max=h.bbox_y_max=-1e9;
+    for(int i=0;i<n;i++){
+        int count;
+        src>>keys[i]>>values[i]>>count;
+        auto p=new Shapefile::PolygonContents();
+        data.records[i].contents_p=p;
+        p->num_parts=count;
+        p->box={1e9,1e9,-1e9,-1e9};
+        for(int j=0;j<count;j++){
+            p->parts.push_back(p->points.size());
+            int len;src>>len;
+            for(int k=0;k<len;k++){
+                double x,y;src>>x>>y;
+                p->points.emplace_back(x,y);
+                p->box[0]=std::min(p->box[0],x);p->box[1]=std::min(p->box[1],y);
+                p->box[2]=std::max(p->box[2],x);p->box[3]=std::max(p->box[3],y);
+            }
+        }
+        p->num_points=p->points.size();
+        h.bbox_x_min=std::min(h.bbox_x_min,p->box[0]);
+        h.bbox_y_min=std::min(h.bbox_y_min,p->box[1]);
+        h.bbox_x_max=std::max(h.bbox_x_max,p->box[2]);
+        h.bbox_y_max=std::max(h.bbox_y_max,p->box[3]);
+    }
+    if(!src)return 3;
+    auto w=PolysToContigWeights(data,queen);
+    if(!w)return 4;
+    std::ofstream gal(argv[6]);
+    gal<<n<<"\n";
+    for(int i=0;i<n;i++){
+        // Canonical source-slot order before both engines sum the lag.
+        auto ids=w[i].GetNbrs();
+        std::sort(ids.begin(),ids.end());
+        gal<<i+1<<" "<<ids.size()<<"\n";
+        for(auto j:ids)gal<<j+1<<" ";
+        gal<<"\n";
+    }
+    gal.close();
+    Observed a(wxString::FromUTF8(argv[6]),n,values,{},0,reps,true,true);
+    a.counts.resize(n);
+    a.CalcPseudoP_range(0,n-1,seed);
+    Global g;
+    g.W=a.Gal_vecs[0]->gal;g.num_obs=n;g.Permutations=reps;
+    g.MoranI.resize(reps);g.undefs.resize(n,false);
+    g.raw_data1.assign(a.data1_vecs[0],a.data1_vecs[0]+n);
+    Randik rng(seed);g.rng=&rng;
+    g.CalcMoran();g.Init();g.RunRandomTrials();
+    int le=std::count_if(g.MoranI.begin(),g.MoranI.end(),[&](double x){return x<=g.Moran;});
+    std::ofstream out(argv[7]);
+    out<<std::setprecision(17)<<g.Moran<<" "<<g.pseudo_p_val<<" "<<le<<" "<<hex64(g.hash)<<" "<<hex64(a.hash)<<"\n";
+    for(int i=0;i<n;i++){
+        auto p=a.GetLocalSignificanceValues(0)[i];
+        auto q=a.GetClusterIndicators(0)[i];
+        out<<keys[i]<<" "<<a.data1_vecs[0][i]<<" "<<a.lags_vecs[0][i]<<" "<<a.local_moran_vecs[0][i]
+           <<" "<<p<<" "<<q<<" "<<(p<=alpha?q:0)<<" "<<a.GetSigCatIndicators(0)[i]<<" "<<a.counts[i];
+        for(auto j:g.W[i].GetNbrs())out<<" "<<keys[j];
+        out<<"\n";
+    }
+    out.close();
+    delete[] g.perm;delete[] g.theRands;delete[] w;
+    return 0;
+}

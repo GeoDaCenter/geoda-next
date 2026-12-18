@@ -14,9 +14,12 @@ function pageClient({ epoch, rev, pageFlags }) {
       return client.onPage(callback);
     },
     send(message) {
-      if (message.op === 'flags' && message.epoch === epoch &&
-          message.keys.length === pageFlags.keys.length &&
-          message.keys.every((key, i) => key === pageFlags.keys[i])) {
+      if (
+        message.op === 'flags' &&
+        message.epoch === epoch &&
+        message.keys.length === pageFlags.keys.length &&
+        message.keys.every((key, i) => key === pageFlags.keys[i])
+      ) {
         const { start, request } = message;
         receive({ epoch, rev, start, request, flags: pageFlags.flags });
       } else client.send(message);
@@ -29,7 +32,7 @@ function Table() {
   useLayoutEffect(
     () =>
       client.onStats((next) => {
-        const title = 'Table · ' + next.name;
+        const title = (next.analysisId ? 'Table · LISA · ' : 'Table · ') + next.name;
         if (document.title !== title) document.title = title;
         setStats((prior) => {
           if (
@@ -52,7 +55,7 @@ function Table() {
       main.dataset.seq = stats.seq;
     }
   }, [stats]);
-  return stats ? <Grid client={pageClient(stats)} key={stats.epoch} stats={stats} /> : <header>Loading table…</header>;
+  return stats ? <Grid client={pageClient(stats)} stats={stats} /> : <header>Loading table…</header>;
 }
 
 // Subscribe before the main process sends the initial did-finish-load snapshot.

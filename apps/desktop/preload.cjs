@@ -1,5 +1,10 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('geo', {
+  runAnalysis: (epoch, config) => ipcRenderer.invoke('run-analysis', epoch, config),
+  onProgress: (callback) => ipcRenderer.on('analysis-progress', (_, v) => callback(v)),
+  onAnalysis: (callback) => ipcRenderer.on('analysis', (_, report) => callback(report)),
+  expandSpatial: (open) => ipcRenderer.send('spatial-expand', open),
+  spatial: (epoch, op, config) => ipcRenderer.send('spatial', epoch, op, config),
   onSelection: (callback) => ipcRenderer.on('stats', (_, state) => callback(state)),
   onCsv: (callback) => ipcRenderer.on('csv', (_, prefix) => callback(prefix)),
   confirmCsv: (options) => ipcRenderer.send('csv-confirm', options),

@@ -21,7 +21,16 @@ enum Request {
         #[serde(default)]
         add: bool,
     },
+    Ols {
+        y: String,
+        x: Vec<String>,
+    },
     Save,
+    Analyze {
+        config: crate::analysis::Config,
+    },
+    #[serde(rename = "clear_analysis")]
+    ClearAnalysis,
     Weights {
         kind: String,
         field: String,
@@ -157,6 +166,17 @@ impl Workspace {
             let rev = d.table.store.revision();
             match cmd {
                 Request::Open { .. } => unreachable!(),
+                Request::Analyze { config } => {
+                    d.analyze(config)?;
+                    changed_scene = true;
+                }
+                Request::ClearAnalysis => {
+                    if d.table.store.is_active() {
+                        return Err("Finish the current brush first".into());
+                    }
+                    d.analysis = None;
+                    changed_scene = true;
+                }
                 Request::Weights { kind, field } => {
                     use crate::weights::Contiguity;
                     let kind = match kind.as_str() {
@@ -165,6 +185,10 @@ impl Workspace {
                         _ => return Err("Unsupported contiguity".into()),
                     };
                     let result = crate::spatial::diagnostics(d.table.dataset(), &field, kind)?;
+                    return Ok(json!({"epoch":epoch,"result":result}));
+                }
+                Request::Ols { y, x } => {
+                    let result = crate::ols::fit(d.table.dataset(), &y, &x)?;
                     return Ok(json!({"epoch":epoch,"result":result}));
                 }
                 Request::Save => {
@@ -202,10 +226,12 @@ impl Workspace {
                     desc,
                     request,
                 } => {
-                    let items = d.table.page(start, limit, sort, desc)?;
+                    let (columns, items) =
+                        d.table
+                            .analysis_page(d.analysis.as_ref(), start, limit, sort, desc)?;
                     return Ok(
                         json!({"epoch":epoch,"rev":rev.to_string(),"request":request,
-                        "start":start,"columns":d.table.dataset().columns,"items":items}),
+                        "start":start,"columns":columns,"sourceColumns":d.table.dataset().columns.len(),"items":items}),
                     );
                 }
                 Request::Flags {
@@ -237,17 +263,26 @@ impl Workspace {
                 | Request::Finish {
                     view, size, a, b, ..
                 } => {
-                    let kind = *[Kind::Map, Kind::Scatter, Kind::Histogram]
-                        .get(view)
-                        .ok_or("Invalid view")?;
+                    let kind = *[
+                        Kind::Map,
+                        Kind::Scatter,
+                        Kind::Histogram,
+                        Kind::Moran,
+                        Kind::Cluster,
+                        Kind::Significance,
+                    ]
+                    .get(view)
+                    .ok_or("Invalid view")?;
                     if !size.iter().all(|v| v.is_finite() && *v > 0.) {
                         return Err("Invalid viewport".into());
                     }
-                    if kind == Kind::Map && !d.map_selectable() {
+                    if (kind.is_spatial() && d.analysis.is_none())
+                        || (kind.is_map() && !d.map_selectable())
+                    {
                         let _ = d.table.store.cancel();
                         return Err("Select a visible spatial layer".into());
                     }
-                    let [x, y, z] = if kind == Kind::Map {
+                    let [x, y, z] = if kind.is_map() {
                         d.camera
                     } else {
                         [0.5, 0.5, 1.]
@@ -311,7 +346,7 @@ impl Workspace {
                 })
                 .collect();
             let tiles = crate::tiles::Basemap::for_extent(d.extent);
-            reply["scene"] = json!({"name":d.name,"theme":d.theme.metadata(),"rows":d.rows,
+            reply["scene"] = json!({"analysis":d.analysis.as_ref().map(|a|a.scene()),"name":d.name,"theme":d.theme.metadata(),"rows":d.rows,
                 "polygons":polygons(d),"colors":d.theme.colors,"total":d.plot.counts().0,
                 "extent":d.extent,"keys":d.table.dataset().keys,"project":d.metadata(),"overlays":overlays,"tiles":tiles});
         }

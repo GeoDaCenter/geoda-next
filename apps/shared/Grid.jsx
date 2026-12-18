@@ -1,34 +1,43 @@
 import React, { memo, useLayoutEffect, useRef, useState } from 'react';
 
 const limit = 100;
+// A completed analysis can change columns without changing selection or
+// dataset epoch. Keep requests unique across all table remounts.
+let sequence = 0;
 const format = (value) => value.toLocaleString('en-US');
 
 // Display plot variables and a label beside the key. Keep source column
 // indices for both cell access and server-side sorting. Infer a fallback
 // label once per dataset so paging past nulls cannot reorder the grid.
-function columnOrder({ columns, items }, x, y) {
+function columnOrder({ columns, items, sourceColumns = columns.length }, x, y) {
   let label = columns.indexOf('Dprtmnt');
   if (label < 0) {
-    label = columns.findIndex((_, i) =>
-      items.some(({ key, values }) => typeof values[i] === 'string' && values[i] !== key)
-    );
+    label = columns
+      .slice(0, sourceColumns)
+      .findIndex((_, i) =>
+        items.some(({ key, values }) => typeof values[i] === 'string' && values[i] !== key)
+      );
   }
-  const first = [columns.indexOf(x), columns.indexOf(y), label].filter((i) => i >= 0);
+  const metrics = columns.slice(sourceColumns).map((_, i) => sourceColumns + i);
+  const first = [...metrics, columns.indexOf(x), columns.indexOf(y), label].filter((i) => i >= 0);
   return [...new Set([...first, ...columns.keys()])];
 }
 
 // A brush changes flags but normally leaves the visible attribute values intact.
 const Cells = memo(
-  function Cells({ values, order }) {
+  function Cells({ values, order, sourceColumns }) {
     return order.map((index) => {
       const value = values[index];
+      const diagnostic = index >= sourceColumns;
+      const label = diagnostic && typeof value === 'number' ? Number(value.toPrecision(6)) : value;
       return (
         <td
           key={index}
+          data-metric={diagnostic ? index - sourceColumns : undefined}
           className={value == null ? 'missing' : typeof value}
           title={String(value ?? 'Missing')}
         >
-          {value == null ? '—' : String(value)}
+          {label == null ? '—' : String(label)}
         </td>
       );
     });
@@ -37,11 +46,14 @@ const Cells = memo(
 );
 
 export function Grid({ stats, client }) {
+  return <PageGrid key={JSON.stringify([stats.epoch, stats.analysisId])} stats={stats} client={client} />;
+}
+
+function PageGrid({ stats, client }) {
   const { epoch, rev, rows, selected, name, x, y } = stats;
   const [query, setQuery] = useState({ start: 0, sort: null, desc: false });
   const { start, sort, desc } = query;
   const [page, setPage] = useState(null);
-  const sequence = useRef(0);
   const displayed = useRef(null);
   const anchor = useRef(null);
   const viewport = useRef(null);
@@ -54,7 +66,7 @@ export function Grid({ stats, client }) {
   // Only the current page, in the requested order and revision, can issue row
   // commands. Keep the last page visible during continuous brush previews.
   useLayoutEffect(() => {
-    const request = ++sequence.current;
+    const request = ++sequence;
     const cached = displayed.current?.query === query ? displayed.current : null;
     const unsubscribe = client.onPage((next) => {
       if (next.epoch !== epoch || next.rev !== rev || next.request !== request || next.start !== start)
@@ -78,6 +90,7 @@ export function Grid({ stats, client }) {
 
   const ready = page?.rev === rev && page.query === query;
   const columns = page?.columns ?? [];
+  const sourceColumns = page?.sourceColumns ?? columns.length;
   const orderIds = React.useMemo(() => (page ? columnOrder(page, x, y) : []), [page?.columns, x, y]);
   const items = page?.items ?? [];
   const onPage = items.filter((item) => item.selected).length;
@@ -142,9 +155,14 @@ export function Grid({ stats, client }) {
                   <th
                     key={field}
                     scope="col"
+                    style={index >= sourceColumns ? { color: '#0d665f' } : undefined}
                     aria-sort={sort !== index ? 'none' : desc ? 'descending' : 'ascending'}
                   >
-                    <button data-column={field} onClick={() => order(index)} title={'Sort by ' + field}>
+                    <button
+                      data-column={field}
+                      onClick={() => order(index)}
+                      title={(index >= sourceColumns ? 'LISA result · Sort by ' : 'Sort by ') + field}
+                    >
                       {field === x || field === y ? <small>{field === x ? 'X' : 'Y'}</small> : null}
                       <span>{field}</span>
                       <i aria-hidden="true">{sort === index ? (desc ? '↓' : '↑') : '↕'}</i>
@@ -156,6 +174,7 @@ export function Grid({ stats, client }) {
           </thead>
           <tbody
             data-request={page?.request}
+            data-analysis={stats.analysisId}
             data-rev={page?.rev}
             data-epoch={page?.epoch}
             data-start={page?.start}
@@ -172,7 +191,7 @@ export function Grid({ stats, client }) {
                 <th scope="row" title={key}>
                   {key}
                 </th>
-                <Cells values={values} order={orderIds} />
+                <Cells values={values} order={orderIds} sourceColumns={sourceColumns} />
               </tr>
             ))}
           </tbody>

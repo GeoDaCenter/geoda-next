@@ -40,7 +40,11 @@ impl Base {
     pub fn image(&self, k: Kind, l: Layout, dpi: f32, layer: bool, data: &Data) -> Pixmap {
         let layer = layer && data.basemap();
         let max_count = *data.plot.counts().0.iter().max().unwrap();
-        let s = data.plot.statistics();
+        let moran = data.analysis.as_ref().filter(|_| k == Kind::Moran);
+        let ext = moran.map(|a| [-a.range, a.range, -a.range, a.range]);
+        let s = ext
+            .as_ref()
+            .map_or_else(|| data.plot.statistics(), |v| v.as_slice());
         let number = |a: f64, b: f64, u: f32| {
             let v = a + (b - a) * f64::from(u);
             if v.abs() >= 1e5 || (b - a).abs() < 0.01 {
@@ -53,7 +57,7 @@ impl Base {
         };
         let [w, h] = l.size;
         let mut pix = Pixmap::new((w * dpi).round() as u32, (h * dpi).round() as u32).unwrap();
-        pix.fill(if k == Kind::Map && layer {
+        pix.fill(if k.is_map() && layer {
             Color::from_rgba8(193, 221, 237, 255)
         } else {
             Color::WHITE
@@ -63,7 +67,7 @@ impl Base {
             let mut b = PathBuilder::new();
             for line in paths {
                 for (i, p) in line.iter().enumerate() {
-                    let [x, y] = if k == Kind::Map { l.point(*p) } else { *p };
+                    let [x, y] = if k.is_map() { l.point(*p) } else { *p };
                     if i == 0 {
                         b.move_to(x * dpi, y * dpi)
                     } else {
@@ -98,7 +102,7 @@ impl Base {
                 None,
             );
         };
-        if k == Kind::Map {
+        if k.is_map() {
             if layer {
                 for paths in &self.map.land {
                     // Tile clipping edges do not represent national borders.
@@ -106,6 +110,13 @@ impl Base {
                 }
                 draw(&self.map.rivers, false, [104, 173, 210]);
                 let mut used: Vec<[f32; 3]> = vec![];
+                let margin = Self::map_margin(k, l.size, data);
+                let normalized = |x: f32, y: f32| {
+                    [
+                        (x - l.origin[0]) / l.scale[0],
+                        (y - l.origin[1]) / l.scale[1],
+                    ]
+                };
                 for (p, name) in &self.map.cities {
                     let [x, y] = l.point(*p);
                     let right = x + name
@@ -115,10 +126,20 @@ impl Base {
                     if x < 3.
                         || right > w - 3.
                         || y < 18.
-                        || y > h - 6.
+                        || y > h - 6. - margin
+                        || (margin > 0. && y < 34.)
                         || used.iter().any(|[a, b, end]| {
                             x < end + 7. && right + 7. > *a && (b - y).abs() < 15.
                         })
+                    {
+                        continue;
+                    }
+                    // Avoid half-visible city labels under opaque diagnostics.
+                    // The labels and polygons are cached together for the viewport.
+                    let label = [normalized(x - 3., y - 12.), normalized(right + 3., y + 5.)];
+                    if k.is_spatial()
+                        && data.map_selectable()
+                        && data.polygons.iter().any(|p| p.intersects(label))
                     {
                         continue;
                     }
@@ -136,7 +157,7 @@ impl Base {
                     [218, 226, 234],
                 );
                 labels.push((x - 9., h - 23., number(s[0], s[1], u)));
-                if k == Kind::Scatter {
+                if k == Kind::Scatter || moran.is_some() {
                     labels.push((6., y + 4., number(s[2], s[3], u)))
                 } else {
                     labels.push((10., y + 4., format!("{:.0}", u * max_count as f32)))
@@ -147,18 +168,119 @@ impl Base {
                 false,
                 [68, 91, 111],
             );
-            labels.push((w / 2. - 6., h - 6., data.theme.x.clone()));
-            labels.push((
-                16.,
-                19.,
-                if k == Kind::Scatter {
-                    data.theme.y.as_str()
-                } else {
-                    "Frequency"
+            if let Some(a) = moran {
+                // All axes span [-range,range]. Clip the regression through
+                // the origin to the frame even for |slope| greater than one.
+                draw(
+                    &[
+                        vec![l.point([0., 0.5]), l.point([1., 0.5])],
+                        vec![l.point([0.5, 0.]), l.point([0.5, 1.])],
+                    ],
+                    false,
+                    [84, 113, 135],
+                );
+                draw(&[moran_line(l, a.stats.moran)], false, [150, 62, 135]);
+                labels.push((10., 18., format!("Moran’s I = {:.5}", a.stats.moran)));
+                if w >= 285. {
+                    labels.push((w - 140., 18., "Spatial lag of z".to_owned()));
                 }
-                .into(),
-            ));
+                labels.push((w / 2. - 24., h - 6., format!("z({})", a.config.field)));
+            } else {
+                labels.push((w / 2. - 6., h - 6., data.theme.x.clone()));
+                labels.push((
+                    16.,
+                    19.,
+                    if k == Kind::Scatter {
+                        data.theme.y.as_str()
+                    } else {
+                        "Frequency"
+                    }
+                    .into(),
+                ));
+            }
         }
+        self.text(&mut pix, labels, dpi);
+        pix
+    }
+
+    // Keep the fitted map centered with equal headroom above and below.
+    // The overlay is cached with each surface; a brush only changes row flags.
+    fn entries(k: Kind, data: &Data) -> Option<&[serde_json::Value]> {
+        let a = data.analysis.as_ref()?;
+        match k {
+            Kind::Cluster => Some(&a.cluster_legend),
+            Kind::Significance => Some(&a.significance_legend),
+            _ => None,
+        }
+    }
+    fn columns(width: f32) -> usize {
+        ((width - 8.) / 124.).floor().max(1.) as usize
+    }
+    pub fn map_margin(k: Kind, size: [f32; 2], data: &Data) -> f32 {
+        let Some(entries) = Self::entries(k, data) else {
+            return 0.;
+        };
+        let margin = 5. + 15. * entries.len().div_ceil(Self::columns(size[0])) as f32;
+        if size[1] >= 2. * margin + 80. {
+            margin
+        } else {
+            0.
+        }
+    }
+    pub fn legend(&self, k: Kind, l: Layout, dpi: f32, data: &Data) -> Option<Pixmap> {
+        let a = data.analysis.as_ref()?;
+        let [w, h] = l.size;
+        let margin = Self::map_margin(k, l.size, data);
+        if margin == 0. {
+            return None;
+        }
+        let entries = Self::entries(k, data)?;
+        let mut pix = Pixmap::new((w * dpi).round() as u32, (h * dpi).round() as u32)?;
+        let mut rect = |x: f32, y: f32, w: f32, h: f32, rgb: [u8; 3]| {
+            let mut paint = Paint::default();
+            paint.set_color_rgba8(rgb[0], rgb[1], rgb[2], 255);
+            if let Some(r) = tiny_skia::Rect::from_xywh(x * dpi, y * dpi, w * dpi, h * dpi) {
+                pix.fill_rect(r, &paint, Transform::identity(), None);
+            }
+        };
+        rect(0., 0., w, 20., [249, 251, 253]);
+        rect(0., h - margin, w, margin, [249, 251, 253]);
+        let mode = match k {
+            _ if data.table.dataset().epsg == 0 => "No geometry",
+            _ if !data.map_selectable() => "Layer hidden",
+            Kind::Cluster => "LISA clusters",
+            _ => "Significance",
+        };
+        let labels_text = if w >= 325. {
+            format!(
+                "{mode}    ·    α = {}    ·    {}    ·    {}",
+                a.config.alpha, a.config.method, a.config.field
+            )
+        } else {
+            format!("{mode}    ·    α = {}", a.config.alpha)
+        };
+        let mut labels = vec![(9., 14., labels_text)];
+        let cols = Self::columns(w).min(entries.len()).max(1);
+        let step = (w - 8.) / cols as f32;
+        for (i, item) in entries.iter().enumerate() {
+            let rgb = u32::from_str_radix(item["color"].as_str()?.strip_prefix('#')?, 16).ok()?;
+            let [_, r, g, b] = rgb.to_be_bytes();
+            let x = 8. + step * (i % cols) as f32;
+            let y = h - margin + 4. + 15. * (i / cols) as f32;
+            rect(x, y, 10., 10., [r, g, b]);
+            let label = item["label"].as_str()?;
+            let label = if label == "Not significant" {
+                "Not sig."
+            } else {
+                label
+            };
+            labels.push((x + 14., y + 9., format!("{} ({})", label, item["count"])));
+        }
+        self.text(&mut pix, labels, dpi);
+        Some(pix)
+    }
+
+    fn text(&self, pix: &mut Pixmap, labels: Vec<(f32, f32, String)>, dpi: f32) {
         for (x, y, name) in labels {
             let mut left = (x * dpi) as i32;
             for c in name.chars() {
@@ -182,14 +304,33 @@ impl Base {
                 left += m.advance_width.round() as i32;
             }
         }
-        pix
     }
+}
+
+fn moran_line(l: Layout, slope: f64) -> Line {
+    let u = 0.5 / slope.abs().max(1.);
+    let v = u * slope;
+    vec![
+        l.point([(0.5 - u) as f32, (0.5 + v) as f32]),
+        l.point([(0.5 + u) as f32, (0.5 - v) as f32]),
+    ]
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    #[test]
+    fn moran_slope_is_clipped_on_symmetric_non_square_axes() {
+        let l = Layout {
+            size: [300., 180.],
+            origin: [10., 20.],
+            scale: [200., 100.],
+        };
+        assert_eq!(moran_line(l, 0.5), vec![[10., 95.], [210., 45.]]);
+        assert_eq!(moran_line(l, -2.), vec![[60., 20.], [160., 120.]]);
+        assert_eq!(moran_line(l, 0.), vec![[10., 70.], [210., 70.]]);
+    }
     #[test]
     fn offline_layers_and_frequency_labels() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/demo");

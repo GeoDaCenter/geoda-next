@@ -231,6 +231,9 @@ export async function createRenderer(canvas, onError = console.error) {
     mapKey,
     idKey,
     group,
+    analysisBuffers = [],
+    diagnosticBase,
+    spatialGroups,
     frame,
     hasMapPoints;
 
@@ -256,6 +259,29 @@ export async function createRenderer(canvas, onError = console.error) {
 
   function upload(scene, map, camera) {
     // Settings updates retain buffer identities and only change project metadata.
+    const storage = (data) => {
+      const buffer = device.createBuffer({
+        size: data.byteLength,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+      });
+      if (data !== mask) queue.writeBuffer(buffer, 0, data);
+      return buffer;
+    };
+    if (scene.analysis !== current?.analysis) {
+      for (const b of analysisBuffers) b.destroy();
+      analysisBuffers = [];
+      spatialGroups = null;
+      mapKey = null;
+      if (scene.analysis) {
+        const { moran_rows, cluster_colors, significance_colors } = scene.analysis;
+        if ([moran_rows, cluster_colors, significance_colors].some((a) => a.length !== scene.rowCount))
+          throw Error('Moran and layer row counts differ.');
+        const moran = new Float32Array(scene.rowCount * 4);
+        moran_rows.forEach((v, i) => moran.set(v, i * 4));
+        const pack = (colors) => Uint32Array.from(colors, ([r, g, b]) => r | (g << 8) | (b << 16));
+        analysisBuffers = [moran, pack(cluster_colors), pack(significance_colors)].map(storage);
+      }
+    }
     if (scene.rows !== current?.rows || scene.colors !== current?.colors) {
       const n = scene.rowCount;
       if (!n || n * 16 > device.limits.maxStorageBufferBindingSize)
@@ -264,14 +290,7 @@ export async function createRenderer(canvas, onError = console.error) {
       hasMapPoints = scene.hasMapPoints;
       mask = new Uint32Array(n);
       for (const buffer of buffers) buffer.destroy();
-      buffers = [rows, colors, mask].map((data) => {
-        const buffer = device.createBuffer({
-          size: data.byteLength,
-          usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-        });
-        if (data !== mask) queue.writeBuffer(buffer, 0, data);
-        return buffer;
-      });
+      buffers = [rows, colors, mask].map(storage);
       mapKey = idKey = null;
     }
     if (scene.polygons !== current?.polygons) mapKey = idKey = null;
@@ -312,16 +331,37 @@ export async function createRenderer(canvas, onError = console.error) {
       queue.writeTexture({ texture: ids }, pixels, { bytesPerRow: width * 4 }, [width, height]);
       idKey = nextIdKey;
     }
-    group = device.createBindGroup({
-      layout: pipeline.group,
-      entries: [
-        ...buffers.map((buffer, binding) => ({ binding, resource: { buffer } })),
-        { binding: 3, resource: { buffer: uniforms, size: 128 } },
-        { binding: 4, resource: ids.createView() },
-        { binding: 5, resource: below.createView() },
-        { binding: 6, resource: above.createView() },
-      ],
-    });
+    const bind = (buffers, below) =>
+      device.createBindGroup({
+        layout: pipeline.group,
+        entries: [
+          ...buffers.map((buffer, binding) => ({ binding, resource: { buffer } })),
+          { binding: 3, resource: { buffer: uniforms, size: 128 } },
+          { binding: 4, resource: ids.createView() },
+          { binding: 5, resource: below.createView() },
+          { binding: 6, resource: above.createView() },
+        ],
+      });
+    group = bind(buffers, below);
+    diagnosticBase?.destroy();
+    diagnosticBase = null;
+    if (scene.analysis) {
+      // Thematic diagnostics use the active layer only. All maps share the ID raster,
+      // camera and selection mask. Other layers cannot hide a statistically significant row.
+      if (scene.project.layers.length > 1) {
+        const project = { ...scene.project, layers: scene.project.layers.filter((l) => l.active) };
+        diagnosticBase = layerTexture(
+          staticMap({ ...scene, project }, map.width, map.height, projection, dpi).below
+        );
+      }
+      const [moran, cluster, significance] = analysisBuffers;
+      const bindSpatial = (rows, colors) => bind([rows, colors, buffers[2]], diagnosticBase ?? below);
+      spatialGroups = [
+        bindSpatial(moran, cluster),
+        bindSpatial(buffers[0], cluster),
+        bindSpatial(buffers[0], significance),
+      ];
+    }
     mapKey = key;
   }
 
@@ -350,7 +390,8 @@ export async function createRenderer(canvas, onError = console.error) {
         usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
       });
     }
-    const maps = views.filter((v) => v.kind === 0);
+    const isMap = (kind) => kind === 0 || kind === 4 || kind === 5;
+    const maps = views.filter((v) => isMap(v.kind));
     if (maps.some((m) => m.width !== maps[0].width || m.height !== maps[0].height))
       throw Error('Shared maps require identical projected dimensions.');
     const active = scene.project?.layers.find((layer) => layer.active);
@@ -392,22 +433,22 @@ export async function createRenderer(canvas, onError = console.error) {
           +selection,
           +(scene.polygons.length > 0),
           Math.max(1, ...scene.total),
-          v.kind === 0 ? opacity : 1,
+          isMap(v.kind) ? opacity : 1,
           ...scene.total,
           ...state.bins,
           ...camera,
-          0,
+          scene.analysis?.summary.stats.moran ?? 0,
         ],
         (i * stride) / 4
       );
       pass.setScissorRect(x, y, w, h);
-      pass.setBindGroup(0, group, [i * stride]);
+      pass.setBindGroup(0, v.kind < 3 ? group : spatialGroups[v.kind - 3], [i * stride]);
       pass.setPipeline(pipeline.backdrop);
       pass.draw(3);
-      if ((v.kind === 0 && hasMapPoints && opacity) || v.kind === 1) {
+      if ((isMap(v.kind) && hasMapPoints && opacity) || v.kind === 1 || v.kind === 3) {
         // The plot border crosses the centers of extreme values. Give
         // their glyphs space inside the surrounding chart margins.
-        if (v.kind === 1 && views.length === 3) {
+        if ((v.kind === 1 || v.kind === 3) && (views.length === 3 || views.length === 6)) {
           const pad = Math.ceil(6 * devicePixelRatio);
           const l = Math.max(x - pad, 0),
             t = Math.max(y - pad, 0);

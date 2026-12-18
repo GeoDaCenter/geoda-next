@@ -2,12 +2,15 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { CsvDialog } from '../shared/Csv.jsx';
 import { Layers } from '../shared/Layers.jsx';
+import { Spatial } from '../shared/Spatial.jsx';
 import { Grid } from '../shared/Grid.jsx';
 import { Legend, ThemeControls } from '../shared/Theme.jsx';
 import { connect } from './client.js';
 import { createRenderer } from './renderer.js';
 
 const names = ['Map', 'Scatter plot', 'Histogram'];
+const spatialNames = [...names, 'Moran scatter plot', 'LISA cluster map', 'Significance map'];
+const isMap = (i) => i === 0 || i === 4 || i === 5;
 const format = (v) => v.toLocaleString('en-US', { maximumSignificantDigits: 5 });
 async function sample() {
   const response = await fetch('./Guerry.geojson');
@@ -32,6 +35,9 @@ function Workspace({ core, initial, ready }) {
     [csv, setCsv] = useState(null);
   const { scene, statistics: s, selected, rev, epoch } = data;
   const { name, theme, rowCount, total, project } = scene;
+  const analysis = scene.analysis?.summary;
+  const hasSpatial = Boolean(analysis);
+  const [running, setRunning] = useState(false);
   const active = project.layers.find((layer) => layer.active);
   const mapDisabled =
     !active.epsg || (!scene.hasMapPoints && !scene.polygons.length)
@@ -111,6 +117,25 @@ function Workspace({ core, initial, ready }) {
       },
     };
   }, [core]);
+  async function analyze(config, signal) {
+    if (opening.current) throw Error('Wait for the current file to load.');
+    cancel();
+    signal?.throwIfAborted();
+    const abort = () => {
+      if (core.canRestore?.() !== false) core.terminate();
+    };
+    signal?.addEventListener('abort', abort, { once: true });
+    setRunning(true);
+    try {
+      const result = await core.command({ op: 'analyze', config, epoch: latest.current.epoch });
+      apply(result);
+      setError('');
+    } finally {
+      signal?.removeEventListener('abort', abort);
+      setRunning(false);
+    }
+  }
+  const clearAnalysis = () => command({ op: 'clear_analysis' });
   function editLayer(edit) {
     return command({ op: 'layer', edit });
   }
@@ -189,12 +214,20 @@ function Workspace({ core, initial, ready }) {
     if (!width || !height) return;
     if (el.width !== width) el.width = width;
     if (el.height !== height) el.height = height;
-    const map = boxes.current[0],
-      cell = map.parentElement;
+    // Share the same projected dimensions across maps, even when legend
+    // labels wrap differently. This lets all maps reuse one GPU row-ID raster.
+    const maps = boxes.current.filter((box, i) => box && isMap(i));
     const [, , dx, dy] = latest.current.scene.extent;
-    const scale = Math.min((cell.clientWidth - 34) / dx, (cell.clientHeight - 24) / dy);
-    map.style.width = Math.max(1, dx * scale) + 'px';
-    map.style.height = Math.max(1, dy * scale) + 'px';
+    const scale = Math.min(
+      ...maps.map((map) => {
+        const cell = map.parentElement;
+        return Math.min((cell.clientWidth - 34) / dx, (cell.clientHeight - 24) / dy);
+      })
+    );
+    for (const map of maps) {
+      map.style.width = Math.max(1, dx * scale) + 'px';
+      map.style.height = Math.max(1, dy * scale) + 'px';
+    }
     const rects = boxes.current.map((box) => {
       const r = box.getBoundingClientRect();
       return {
@@ -224,7 +257,15 @@ function Workspace({ core, initial, ready }) {
       report(e);
     }
   }
-  useLayoutEffect(draw, [data, online]);
+  useLayoutEffect(() => {
+    boxes.current.length = hasSpatial ? 6 : 3;
+    draw();
+  }, [data, online]);
+  useEffect(() => {
+    const watcher = new ResizeObserver(draw);
+    for (const box of boxes.current) watcher.observe(box.parentElement);
+    return () => watcher.disconnect();
+  }, [hasSpatial]);
   useEffect(() => {
     let unmounted = false;
     let failed = false,
@@ -293,7 +334,7 @@ function Workspace({ core, initial, ready }) {
           const start = performance.now();
           do {
             await Promise.resolve();
-            const tbody = document.querySelector('tbody');
+            const tbody = document.querySelector('.table-host tbody');
             const state = latest.current;
             if (
               gpu.current &&
@@ -315,6 +356,8 @@ function Workspace({ core, initial, ready }) {
         read: () => gpu.current.readback(),
         load,
         editLayer,
+        analyze,
+        clearAnalysis,
         saveProject,
         boxes: boxes.current,
         canvas: canvas.current,
@@ -329,7 +372,7 @@ function Workspace({ core, initial, ready }) {
     command({ op: 'cancel' });
   }
   useEffect(() => {
-    const map = boxes.current[0];
+    const maps = boxes.current.filter((box, i) => isMap(i));
     // Keep the geographic point under the pointer fixed as the scale changes.
     // React's delegated wheel listener is passive, so register on the map.
     let pending;
@@ -338,7 +381,7 @@ function Workspace({ core, initial, ready }) {
       if (opening.current || !gpu.current || !project.layers.some((l) => l.epsg)) return;
       e.preventDefault();
       if (gesture.current || !e.deltaY) return;
-      const r = map.getBoundingClientRect();
+      const r = e.currentTarget.getBoundingClientRect();
       const [x, y, z] = pending ?? project.camera;
       const unit = e.deltaMode === 1 ? 10 : e.deltaMode === 2 ? r.height : 1;
       const scale = Math.max(1, Math.min(24, z * Math.exp(-0.006 * e.deltaY * unit)));
@@ -355,11 +398,11 @@ function Workspace({ core, initial, ready }) {
         if (pending === camera) pending = null;
       });
     };
-    map.addEventListener('wheel', wheel, { passive: false });
-    return () => map.removeEventListener('wheel', wheel);
-  }, []);
+    for (const map of maps) map.addEventListener('wheel', wheel, { passive: false });
+    return () => maps.forEach((map) => map.removeEventListener('wheel', wheel));
+  }, [hasSpatial]);
   function start(e, view) {
-    if (view === 0 && mapDisabled) return;
+    if (isMap(view) && mapDisabled) return;
     if (opening.current || !online || gesture.current || e.button !== 0) return;
     const el = e.currentTarget,
       r = el.getBoundingClientRect();
@@ -397,7 +440,16 @@ function Workspace({ core, initial, ready }) {
       }
     }
   }
-  const stats = { selected: selected.length, rows: rowCount, epoch, rev, name, x: theme.x, y: theme.y };
+  const stats = {
+    analysisId: analysis?.id,
+    selected: selected.length,
+    rows: rowCount,
+    epoch,
+    rev,
+    name,
+    x: theme.x,
+    y: theme.y,
+  };
 
   return (
     <>
@@ -433,6 +485,16 @@ function Workspace({ core, initial, ready }) {
             adding.current = false;
             e.target.value = '';
           }}
+        />
+        <Spatial
+          key={epoch}
+          theme={theme}
+          analysis={analysis}
+          selected={selected}
+          canCancel={core.canRestore?.() !== false}
+          onRun={analyze}
+          disabled={loading || running}
+          onClear={clearAnalysis}
         />
         <b title={name}>{name}</b>
         <div className="actions">
@@ -476,24 +538,38 @@ function Workspace({ core, initial, ready }) {
           <button onClick={() => retry((n) => n + 1)}>Retry WebGPU</button>
         </div>
       )}
-      <div className="board" inert={loading || !!csv}>
+      <div className={hasSpatial ? 'board spatial-board' : 'board'} inert={loading || !!csv || running}>
         <canvas ref={canvas} aria-hidden="true" />
-        {names.map((title, i) => (
+        {(hasSpatial ? spatialNames : names).map((title, i) => (
           <div className="panel" key={title}>
             <div className="panel-title">
               {title}
               <small>
-                {[mapDisabled || theme.field, theme.y + ' × ' + theme.x, theme.x + ' · 8 bins'][i]}
+                {
+                  [
+                    mapDisabled || theme.field,
+                    theme.y + ' × ' + theme.x,
+                    theme.x + ' · 8 bins',
+                    analysis &&
+                      analysis.config.field +
+                        ' · I = ' +
+                        format(analysis.stats.moran) +
+                        ' · p = ' +
+                        format(analysis.stats.global_p),
+                    mapDisabled || 'α = ' + analysis?.config.alpha,
+                    mapDisabled || analysis?.config.field,
+                  ][i]
+                }
               </small>
             </div>
-            <div className={i === 0 ? 'map-window' : 'chart-window'}>
+            <div className={isMap(i) ? 'map-window' : 'chart-window'}>
               <div
-                className={'plot ' + (i === 0 ? 'map' : '')}
+                className={'plot ' + (isMap(i) ? 'map' : '')}
                 ref={(el) => (boxes.current[i] = el)}
                 role="application"
                 aria-label={title}
-                aria-disabled={i === 0 && !!mapDisabled}
-                tabIndex={i === 0 && mapDisabled ? -1 : 0}
+                aria-disabled={isMap(i) && !!mapDisabled}
+                tabIndex={isMap(i) && mapDisabled ? -1 : 0}
                 onPointerDown={(e) => start(e, i)}
                 onPointerMove={(e) => move(e, false)}
                 onPointerUp={(e) => move(e, true)}
@@ -503,11 +579,27 @@ function Workspace({ core, initial, ready }) {
                   if (e.key === 'Escape') gesture.current ? cancel() : command({ op: 'clear' });
                 }}
               >
-                {i !== 0 && axes(s[0], s[1], 'x')}
-                {i !== 0 && axes(i === 1 ? s[2] : 0, i === 1 ? s[3] : Math.max(...total), 'y')}
+                {(i === 1 || i === 2) && axes(s[0], s[1], 'x')}
+                {i === 3 && axes(-analysis.range, analysis.range, 'x')}
+                {i === 3 && axes(-analysis.range, analysis.range, 'y')}
+                {i === 3 && (
+                  <>
+                    <span className="sp-axis-x">z</span>
+                    <span className="sp-axis-y">Lag z</span>
+                  </>
+                )}
+                {(i === 1 || i === 2) && axes(i === 1 ? s[2] : 0, i === 1 ? s[3] : Math.max(...total), 'y')}
               </div>
             </div>
             {i === 0 && !mapDisabled && <Legend theme={theme} />}
+            {i >= 4 && !mapDisabled && (
+              <Legend
+                theme={{
+                  field: analysis.config.field,
+                  legend: i === 4 ? analysis.cluster_legend : analysis.significance_legend,
+                }}
+              />
+            )}
           </div>
         ))}
         <div className="panel table-host">

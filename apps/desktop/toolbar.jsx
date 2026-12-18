@@ -1,3 +1,4 @@
+import { Spatial } from '../shared/Spatial.jsx';
 import React, { useLayoutEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ThemeControls, Legend } from '../shared/Theme.jsx';
@@ -13,10 +14,17 @@ import clear from '../../assets/icons/32x32/02.png';
 
 function Toolbar() {
   const [s, set] = useState(null);
+  const [progress, setProgress] = useState(0);
+  const [analysis, setAnalysis] = useState(null);
   const [preview, setPreview] = useState(null);
   const [saved, setSaved] = useState(false);
   useLayoutEffect(() => {
-    window.geo.onSelection(set);
+    window.geo.onSelection((next) => {
+      if (!next.hasAnalysis) setAnalysis(null);
+      set(next);
+    });
+    window.geo.onAnalysis(setAnalysis);
+    window.geo.onProgress(setProgress);
     window.geo.onCsv(setPreview);
     let timeout;
     window.geo.onSaved(() => {
@@ -64,6 +72,28 @@ function Toolbar() {
             {name}
           </button>
         ))}
+        {s?.showLayers && (
+          <Spatial
+            key={s.epoch}
+            progress={progress}
+            theme={s.theme}
+            analysis={analysis}
+            selected={s.selectedSlots}
+            onExpand={window.geo.expandSpatial}
+            onRun={async (config, signal) => {
+              setProgress(0);
+              const cancel = () => window.geo.spatial(s.epoch, 'cancel');
+              signal?.addEventListener('abort', cancel, { once: true });
+              try {
+                await window.geo.runAnalysis(s.epoch, config);
+              } finally {
+                signal?.removeEventListener('abort', cancel);
+              }
+            }}
+            onClear={() => window.geo.spatial(s.epoch, 'clear_analysis')}
+            onViews={() => window.geo.spatial(s.epoch, 'views')}
+          />
+        )}
       </nav>
       <section>
         <small>Selected observations</small>

@@ -3,7 +3,7 @@ struct View {
   canvas: vec2f, dpi: f32, kind: f32,
   hasSelection: f32, polygons: f32, maxCount: f32, opacity: f32,
   counts: array<vec4f, 4>,
-  center: vec2f, zoom: f32, padding: f32,
+  center: vec2f, zoom: f32, moran: f32,
 }
 @group(0) @binding(0) var<storage, read> rows: array<vec4f>;
 @group(0) @binding(1) var<storage, read> colors: array<u32>;
@@ -14,6 +14,7 @@ struct View {
 @group(0) @binding(6) var above: texture_2d<f32>;
 
 const orange = vec3f(255., 99., 19.) / 255.;
+fn is_map() -> bool {return v.kind == 0. || v.kind == 4. || v.kind == 5.;}
 fn tint(slot: u32) -> vec3f {
   if (mask[slot] != 0u) { return orange; }
   let color = unpack4x8unorm(colors[slot]).rgb;
@@ -29,7 +30,7 @@ fn feature(p: vec2i) -> u32 {
   let p = pos.xy - v.origin;
   let q = p / v.size;
   var c = vec3f(1.);
-  if (v.kind == 0.) {
+  if (is_map()) {
     let pixel = vec2i(p);
     let base = textureLoad(below, min(pixel, vec2i(textureDimensions(below)) - 1), 0).rgb;
     c = base;
@@ -47,6 +48,14 @@ fn feature(p: vec2i) -> u32 {
   } else {
     let grid = abs(fract(q * 4. + .5) - .5) * v.size * .25;
     if (min(grid.x, grid.y) < .4 * v.dpi) { c = vec3f(.88,.91,.94); }
+    if (v.kind == 3.) {
+      // Both axes use the same symmetric range. Screen Y increases downwards.
+      let axes = abs(q - vec2f(.5)) * v.size;
+      if (min(axes.x, axes.y) < .65*v.dpi) { c = vec3f(.42,.49,.55); }
+      let slope = v.moran * v.size.y / v.size.x;
+      let dy = (q.y - .5 + (q.x - .5)*v.moran) * v.size.y;
+      if (abs(dy) < .95*v.dpi*sqrt(1.+slope*slope)) { c = vec3f(.09,.34,.50); }
+    }
     if (v.kind == 2. && fract(q.x * 8.) > .035) {
       let bin = min(u32(q.x * 8.), 7u);
       let y = (1. - q.y) * v.maxCount;
@@ -71,13 +80,13 @@ struct Dot {
   let n = arrayLength(&rows);
   let slot = k % n;
   let row = rows[slot];
-  let xy = select(row.zw, row.xy, v.kind == 0.);
+  let xy = select(row.zw, row.xy, is_map());
   let chosen = mask[slot] != 0u;
   // Selected points draw last even when their source row is first.
   let show = all(xy >= vec2f(0.)) && chosen == (k >= n);
   let uv = vec2f(f32((i << 1u) & 2u), f32(i & 2u)) - 1.;
   let radius = (select(1.65, 4., n < 1000u) + select(0., 1.25, chosen)) * v.dpi;
-  let projected = select(xy, (xy - v.center) * v.zoom + vec2f(.5), v.kind == 0.);
+  let projected = select(xy, (xy - v.center) * v.zoom + vec2f(.5), is_map());
   let p = v.origin + projected * v.size + uv * radius;
   let pos = p / v.canvas * vec2f(2., -2.) + vec2f(-1., 1.);
   return Dot(vec4f(select(vec2f(-3.), pos, show), 0., 1.), uv, tint(slot));

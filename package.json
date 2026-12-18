@@ -20,6 +20,7 @@
     "verify": "bash tests/integration/verify.sh --advance",
     "test:continuous": "npm run build && npm run build:web && python3 tools/sustained.py",
     "test:windows": "npm run prepare:data && bash tools/lifecycle.sh",
+    "test:m4": "bash tests/integration/verify.sh --m4",
     "test:m3": "bash tests/integration/verify.sh --m3",
     "test:m2": "bash tests/integration/verify.sh --m2"
   },

@@ -8,7 +8,7 @@ npm test
 npm run test:wasm
 python3 tools/test_sustained.py
 npm run build:web
-if [[ "${1:-}" == --m3 || "${1:-}" == --advance ]]; then
+if [[ "${1:-}" == --m3 || "${1:-}" == --m4 || "${1:-}" == --advance ]]; then
     if command -v ogr2ogr >/dev/null; then
         bash tools/cargo.sh test -p geoda-plot-core --test projection_gdal --release --locked -- --ignored --nocapture
     fi
@@ -27,6 +27,9 @@ if [[ "${1:-}" == --advance || "${1:-}" == --m2 ]]; then
     npm run bench -- scatter map long
     bash tests/integration/accept.sh "$GEODA_RESULTS" "$1"
 fi
-if [[ "${1:-}" == --m3 || "${1:-}" == --advance ]]; then
+if [[ "${1:-}" == --m3 || "${1:-}" == --m4 || "${1:-}" == --advance ]]; then
     bash tests/integration/m3.sh "$GEODA_RESULTS"
+fi
+if [[ "${1:-}" == --m4 || "${1:-}" == --advance ]]; then
+    bash tests/integration/m4-full.sh "$GEODA_RESULTS"
 fi

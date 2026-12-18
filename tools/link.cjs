@@ -51,6 +51,9 @@ module.exports = async ({
   saved,
   evidence,
   errors,
+  cancelAnalysis,
+  reports,
+  spatialVisible,
   allVisible,
   brush,
   demo,
@@ -104,7 +107,7 @@ module.exports = async ({
     assert.deepEqual(frame.keys.slice().sort(), keys, label + ' mask');
     const counts = bins(props.filter((p) => keys.includes(p.CODE_DE)));
     assert.deepEqual(frame.bins, counts);
-    assert.equal(frame.drawn, 3);
+    assert.equal(frame.drawn, state.hasAnalysis ? 6 : 3);
     const map = surface('Map', keys.length, frame.layouts);
     const scatter = surface('Scatter', keys.length, frame.layouts);
     const hist = surface('Histogram', keys.length, frame.layouts);
@@ -157,6 +160,36 @@ module.exports = async ({
     '89',
   ];
   const hist = ['11', '12', '15', '31', '38', '40', '42', '47', '66', '71', '72', '85'];
+  if (process.env.GEODA_M4 === '1')
+    return require('../tests/integration/desktop-spatial.cjs')({
+      getState,
+      getToolbar,
+      getTable,
+      previewCsv,
+      send,
+      openFile,
+      saveFile,
+      saved,
+      errors,
+      evidence,
+      js,
+      snapshot,
+      until,
+      check,
+      brush,
+      scatter,
+      hist,
+      toolbar,
+      demo,
+      records,
+      click,
+      places,
+      surface,
+      reports,
+      spatialVisible,
+      delay,
+      cancelAnalysis,
+    });
   const m3 = () =>
     require('../tests/integration/desktop-m3.cjs')({
       getState,

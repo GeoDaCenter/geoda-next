@@ -2,7 +2,7 @@
 
 桌面版由 Electron + React 承载工具栏和属性表，winit + wgpu 管理独立的地图和图表窗口。浏览器版由专用 Web Worker 运行 Rust/Wasm，主线程管理 WebGPU 画布、输入和 React 表格。两个宿主共用 Rust 数据模型、选择事务、几何命中、分类、分箱和回归，也共用 React 变量选择器、图例与表格。
 
-[多图层项目与 M4 计算验证](docs/next/projects.md) · [10 万行持续刷选实测](docs/next/continuous.md) · [Desktop 与 Web 验证结果](docs/next/parity.md) · [四视图截图](docs/next/results/workspace.png) · [早期桌面验证](docs/next/guerry.md)
+[M4 空间分析与原版核对](docs/next/spatial.md) · [多图层项目与 M4 计算验证](docs/next/projects.md) · [10 万行持续刷选实测](docs/next/continuous.md) · [Desktop 与 Web 验证结果](docs/next/parity.md) · [四视图截图](docs/next/results/workspace.png) · [早期桌面验证](docs/next/guerry.md)
 
 [架构与计划](docs/next/README.md) · [开发任务板](docs/next/board.html) · [功能对照与教材](docs/next/coverage.md) · [原型迁入清单](docs/import.json) · [迁移测量](docs/migration-benchmark.json)
 
@@ -16,6 +16,7 @@
 4. 在工具栏选择 X、Y 和地图变量。X 同时用于散点横轴和直方图。地图独立设置分位数、等距或自然断点和 2 至 9 类，图例显示各类的全表记录数。
 5. 点 **Open** 打开 GeoJSON、Shapefile、CSV、TSV 或 `.gdan` 项目。同名 .dbf 应在 .shp 所在目录，存在 .prj 和 .cpg 时也会读取。导入失败保留原状态。
 6. 用 **+ Layer** 叠加数据，切换活动层、调整顺序和透明度。各图层的选区和专题设置独立。用 **Save** 保存完整项目，在另一端重新打开。
+7. 点 **Spatial**，选择变量、权重、置换数和种子，点击 **Run Moran & LISA**。新增 Moran 散点、聚类图和显著性图与原有四视图联动。[操作与限制](docs/next/spatial.md)
 
 ## 浏览器版
 
@@ -54,7 +55,8 @@ npm start
 保持 macOS 桌面已解锁、窗口可见。24 窗口基准要求 2× 主显示器和至少 1728 × 1026 逻辑像素的可用区域。自动测试会打开和关闭自己创建的窗口。
 
 ```sh
-npm run verify          # 完整 M2、M3 跨端项目与 M4 首批计算
+npm run verify          # 完整 M2、M3、M4 和 M5 首项回归
+npm run test:m4         # 七视图、三方核对、自动进入 Chicago OLS
 npm run test:m3         # 四视图、双向项目交换，通过后验证 M4 权重与全局 Moran
 npm run test:m2         # 跨端对照、三组 60 Hz 配对、24 窗口和故障恢复
 npm run test:continuous # 只跑一组 60 秒配对，供开发调试

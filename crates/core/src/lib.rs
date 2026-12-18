@@ -1,8 +1,11 @@
 //! Numeric operations in project row order. No UI or platform dependencies.
+pub mod analysis;
 pub mod csv;
 pub mod dataset;
 pub mod gal;
+pub mod lisa;
 pub mod model;
+pub mod ols;
 pub mod polygon;
 pub mod project;
 pub mod projection;

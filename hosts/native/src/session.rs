@@ -6,6 +6,14 @@ use std::path::PathBuf;
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "lowercase")]
 pub enum Command {
+    Analyze {
+        epoch: String,
+        config: geoda_plot_core::analysis::Config,
+    },
+    #[serde(rename = "clear_analysis")]
+    ClearAnalysis {
+        epoch: String,
+    },
     Page {
         epoch: String,
         request: u64,
@@ -63,7 +71,57 @@ fn check_epoch(actual: u64, expected: &str) -> Result<(), String> {
 }
 impl App {
     pub fn command(&mut self, cmd: Command) -> Result<(), String> {
+        if self.analysis_job.is_some()
+            && matches!(
+                &cmd,
+                Command::Save { .. }
+                    | Command::Open { .. }
+                    | Command::Layer { .. }
+                    | Command::ClearAnalysis { .. }
+            )
+        {
+            return Err("Wait for the analysis or cancel it".into());
+        }
         match cmd {
+            Command::Analyze { epoch, config } => {
+                check_epoch(self.epoch, &epoch)?;
+                if self.loading || self.analysis_job.is_some() || self.data.table.store.is_active()
+                {
+                    return Err("Busy".into());
+                }
+                let epoch = self.epoch;
+                let ds = self.data.table.share();
+                let rows = self.data.rows.clone();
+                let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+                self.analysis_job = Some(cancel.clone());
+                let proxy = self.proxy.clone();
+                std::thread::spawn(move || {
+                    let mut shown = 0;
+                    let result = geoda_plot_core::analysis::ResultSet::compute(
+                        &ds,
+                        &rows,
+                        config,
+                        |done, total| {
+                            let percent = done * 100 / total;
+                            if percent > shown {
+                                shown = percent;
+                                println!("GEODA_PROGRESS {shown}");
+                            }
+                            !cancel.load(std::sync::atomic::Ordering::Relaxed)
+                        },
+                    )
+                    .map(Box::new);
+                    let _ = proxy.send_event(Event::Analyzed(epoch, result));
+                });
+            }
+            Command::ClearAnalysis { epoch } => {
+                check_epoch(self.epoch, &epoch)?;
+                if self.data.table.store.is_active() {
+                    return Err("Finish the current brush first".into());
+                }
+                self.data.analysis = None;
+                self.refresh(false);
+            }
             Command::Page {
                 epoch,
                 request,
@@ -73,13 +131,19 @@ impl App {
                 desc,
             } => {
                 check_epoch(self.epoch, &epoch)?;
-                let items = self.data.table.page(start, limit, sort, desc)?;
+                let (columns, items) = self.data.table.analysis_page(
+                    self.data.analysis.as_ref(),
+                    start,
+                    limit,
+                    sort,
+                    desc,
+                )?;
                 self.page_keys = items
                     .iter()
                     .map(|r| r["key"].as_str().unwrap().to_owned())
                     .collect();
                 let page = json!({"epoch":epoch,"request":request,"rev":self.data.table.store.revision().to_string(),
-                    "start":start,"columns":self.data.table.dataset().columns,"items":items});
+                    "start":start,"columns":columns,"sourceColumns":self.data.table.dataset().columns.len(),"items":items});
                 println!("GEODA_PAGE {page}");
             }
             Command::Flags {
@@ -183,6 +247,27 @@ impl App {
         }
         Ok(())
     }
+    pub fn finish_analysis(&mut self, epoch: u64, result: super::AnalysisResult) {
+        let cancelled = self
+            .analysis_job
+            .take()
+            .is_none_or(|c| c.load(std::sync::atomic::Ordering::Relaxed));
+        let result = if cancelled {
+            Err("Cancelled".into())
+        } else if epoch != self.epoch || self.data.table.store.is_active() {
+            Err("Workspace changed during analysis".into())
+        } else {
+            result
+        };
+        match result {
+            Ok(a) => {
+                self.data.analysis = Some(*a);
+                self.refresh(false);
+                println!("GEODA_SPATIAL_READY");
+            }
+            Err(error) => println!("GEODA_ERROR {}", json!({"op":"analyze","error":error})),
+        }
+    }
     pub fn install(&mut self, data: Data, add: bool) -> Result<(), String> {
         if add {
             self.data.add(data)?
@@ -194,7 +279,7 @@ impl App {
     }
     pub fn refresh_maps(&mut self) {
         for v in &mut self.views {
-            if v.kind == super::Kind::Map {
+            if v.kind.is_map() {
                 v.layer = self.data.basemap();
                 v.configure(&self.gpu, &self.data, &self.base);
             }
@@ -206,6 +291,9 @@ impl App {
             self.page_keys.clear();
             self.epoch += 1;
         }
+        if self.data.analysis.is_none() {
+            self.views.retain(|v| !v.kind.is_spatial());
+        }
         self.base.set_extent(self.data.extent);
         self.gpu.reload(&self.data);
         for (i, v) in self.views.iter_mut().enumerate() {
@@ -215,6 +303,9 @@ impl App {
             v.configure(&self.gpu, &self.data, &self.base);
         }
         self.link();
+        if domain && self.data.analysis.is_some() {
+            println!("GEODA_SPATIAL_READY");
+        }
     }
 }
 #[test]

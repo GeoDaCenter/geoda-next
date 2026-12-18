@@ -57,14 +57,15 @@ impl Capture {
         {
             for (px, bgra) in out.chunks_exact_mut(4).zip(row.chunks_exact(4)) {
                 px.copy_from_slice(&[bgra[2], bgra[1], bgra[0], bgra[3]]);
-                if px[0] > 220 && px[1] < 140 && px[2] < 70 {
+                // Red high-high and pink low-high are not selection orange.
+                if px[0] > 225 && (83..=117).contains(&px[1]) && px[2] < 53 {
                     orange += 1
                 }
             }
         }
         // Hidden, translucent or occluded map features are tested separately
         // at known witness pixels instead of by a fixed orange pixel count.
-        if self.kind != Kind::Map || strict_map {
+        if !self.kind.is_map() || strict_map {
             assert_eq!(
                 selected > 0,
                 orange > 32,

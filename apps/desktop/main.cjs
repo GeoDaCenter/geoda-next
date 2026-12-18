@@ -73,8 +73,38 @@ function showTable() {
   });
   table.webContents.on('render-process-gone', (_, info) => fail(info.reason));
 }
-const saved = [];
+const saved = [],
+  reports = [];
+let spatialBounds;
 let pendingCsv;
+ipcMain.on('spatial-expand', (event, expanded) => {
+  if (!fromToolbar(event) || pendingCsv) return;
+  if (expanded && !spatialBounds) {
+    spatialBounds = win.getBounds();
+    win.setContentSize(
+      win.getContentSize()[0],
+      Math.min(680, screen.getPrimaryDisplay().workArea.height - 12)
+    );
+  } else if (!expanded && spatialBounds) {
+    win.setBounds(spatialBounds);
+    spatialBounds = null;
+  }
+});
+let pendingAnalysis;
+ipcMain.handle('run-analysis', (event, epoch, config) => {
+  if (!fromToolbar(event) || epoch !== latest.epoch || loading || pendingAnalysis)
+    throw Error('Workspace changed or analysis is running');
+  return new Promise((resolve, reject) => {
+    pendingAnalysis = { resolve, reject };
+    send({ op: 'analyze', epoch, config });
+  });
+});
+ipcMain.on('spatial', (event, epoch, op) => {
+  if (!fromToolbar(event) || epoch !== latest.epoch || loading) return;
+  if (op === 'cancel' && pendingAnalysis) child.stdin.write('CANCEL_ANALYSIS\n');
+  if (op === 'views' && latest.hasAnalysis) child.stdin.write('SPATIAL_VIEWS\n');
+  if (op === 'clear_analysis') send({ op, epoch });
+});
 function openFile(path, options, add = false) {
   loading = true;
   send({ op: 'open', path, options, add });
@@ -279,9 +309,30 @@ ipcMain.once('ready', (event) => {
       visible = true;
       return;
     }
+    if (line.startsWith('GEODA_PROGRESS ')) {
+      if (!win.isDestroyed()) win.webContents.send('analysis-progress', Number(line.split(' ')[1]));
+      return;
+    }
+    if (line === 'GEODA_SPATIAL_READY') {
+      pendingAnalysis?.resolve();
+      pendingAnalysis = null;
+      visible = false;
+      child.stdin.write('SPATIAL_REPORT\nSPATIAL_VIEWS\n');
+      return;
+    }
     const [tag] = line.split(' ', 1);
-    if (!['GEODA_STATS', 'GEODA_PAGE', 'GEODA_ERROR', 'GEODA_LINK', 'GEODA_SAVED'].includes(tag)) return;
+    if (
+      !['GEODA_STATS', 'GEODA_PAGE', 'GEODA_ERROR', 'GEODA_LINK', 'GEODA_SAVED', 'GEODA_ANALYSIS'].includes(
+        tag
+      )
+    )
+      return;
     const message = JSON.parse(line.slice(tag.length + 1));
+    if (tag === 'GEODA_ANALYSIS') {
+      if (link) reports.push(message);
+      if (!win.isDestroyed()) win.webContents.send('analysis', message);
+      return;
+    }
     if (tag === 'GEODA_SAVED') {
       if (link) saved.push(message);
       if (!win.isDestroyed()) win.webContents.send('saved');
@@ -290,9 +341,16 @@ ipcMain.once('ready', (event) => {
     if (tag === 'GEODA_PAGE') return publish('page', message);
     if (tag === 'GEODA_LINK') return evidence.push(message);
     if (tag === 'GEODA_ERROR') {
+      if (message.op === 'analyze' && pendingAnalysis) {
+        pendingAnalysis.reject(Error(message.error));
+        pendingAnalysis = null;
+        return;
+      }
       if (message.op === 'open') loading = false;
       if (sustained) return fail(message);
       if (link) errors.push(message);
+      else if (message.op === 'analyze' || message.op === 'clear_analysis')
+        dialog.showErrorBox('Spatial analysis failed', message.error);
       else if (['open', 'save', 'layer'].includes(message.op))
         dialog.showErrorBox(
           message.op === 'layer' ? 'Could not edit layer' : 'Could not ' + message.op + ' file',
@@ -339,6 +397,12 @@ ipcMain.once('ready', (event) => {
         saved,
         evidence,
         errors,
+        cancelAnalysis: () => child.stdin.write('CANCEL_ANALYSIS\n'),
+        reports,
+        spatialVisible: () => {
+          if (!visible) child.stdin.write('TEST_VISIBLE\n');
+          return visible;
+        },
         allVisible: () => {
           if (!visible) child.stdin.write('TEST_VISIBLE\n');
           return visible;

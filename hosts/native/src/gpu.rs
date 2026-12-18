@@ -20,11 +20,56 @@ pub struct Gpu {
     queue: g::Queue,
     rows: g::Buffer,
     mask: g::Buffer,
+    spatial: Option<SpatialBuffers>,
     layout: g::BindGroupLayout,
     backdrop: g::RenderPipeline,
     dots: g::RenderPipeline,
     brush: g::RenderPipeline,
     overlay: g::RenderPipeline,
+}
+// All diagnostic windows sample the same selection buffer as ordinary
+// plots. Immutable LISA colors and normalized Moran coordinates are uploaded
+// only on analysis or dataset changes, independent of pointer events.
+struct SpatialBuffers {
+    moran: g::Buffer,
+    colors: g::Buffer,
+}
+impl SpatialBuffers {
+    fn new(device: &g::Device, data: &Data) -> Option<Self> {
+        let a = data.analysis.as_ref()?;
+        let create = |label: &str, contents: &[u8]| {
+            device.create_buffer_init(&BufferInitDescriptor {
+                label: Some(label),
+                contents,
+                usage: g::BufferUsages::STORAGE,
+            })
+        };
+        let rgb = |[r, g, b]: [u8; 3]| u32::from_le_bytes([r, g, b, 255]);
+        let colors: Vec<[u32; 2]> = a
+            .cluster_colors
+            .iter()
+            .zip(&a.significance_colors)
+            .map(|(&c, &s)| [rgb(c), rgb(s)])
+            .collect();
+        assert_eq!(colors.len(), data.rows.len());
+        assert_eq!(a.moran_rows.len(), data.rows.len());
+        Some(Self {
+            moran: create("Moran coordinates", bytemuck::cast_slice(&a.moran_rows)),
+            colors: create("LISA colors", bytemuck::cast_slice(&colors)),
+        })
+    }
+}
+
+// Keep uniform values independent of the enumeration order in core.
+fn shader_kind(kind: Kind) -> f32 {
+    match kind {
+        Kind::Map => 0.,
+        Kind::Scatter => 1.,
+        Kind::Histogram => 2.,
+        Kind::Moran => 3.,
+        Kind::Cluster => 4.,
+        Kind::Significance => 5.,
+    }
 }
 pub struct View {
     pub window: Arc<Window>,
@@ -62,8 +107,11 @@ fn host_metal_layer(window: &Window) {
 // the per-window pan in logical pixels after resize, reload or device recovery.
 fn project_layout(data: &Data, kind: Kind, size: [f32; 2]) -> Layout {
     let [cx, cy, zoom] = data.camera;
-    let mut layout = data.layout(kind, size, [0., 0., zoom]);
-    if kind == Kind::Map {
+    let margin = Base::map_margin(kind, size, data);
+    let mut layout = data.layout(kind, [size[0], size[1] - 2. * margin], [0., 0., zoom]);
+    layout.size = size;
+    layout.origin[1] += margin;
+    if kind.is_map() {
         layout.origin[0] += (0.5 - cx) * layout.scale[0];
         layout.origin[1] += (0.5 - cy) * layout.scale[1];
     }
@@ -148,7 +196,9 @@ impl View {
         }
         self.surface.configure(&gpu.device, &config);
         let mut pix = base.image(self.kind, self.layout, dpi, self.layer, data);
-        let upper = if self.kind == Kind::Map {
+        let upper = if self.kind.is_map() && self.kind.is_spatial() {
+            base.legend(self.kind, self.layout, dpi, data)
+        } else if self.kind == Kind::Map {
             crate::polygon::composite(&mut pix, data, self.layout, dpi)
         } else {
             None
@@ -179,7 +229,7 @@ impl View {
         // With no overlay the pass is omitted; aliasing the existing
         // texture keeps the common bind group layout without allocating.
         let overlay = upper.as_ref().map(|p| upload(p, "upper map layers"));
-        let polygons = self.kind == Kind::Map && !data.polygons.is_empty();
+        let polygons = self.kind.is_map() && !data.polygons.is_empty();
         let ids = if polygons {
             crate::polygon::raster(&data.polygons, self.layout, dpi, pix.width(), pix.height())
         } else {
@@ -204,6 +254,15 @@ impl View {
             g::util::TextureDataOrder::LayerMajor,
             ids.data(),
         );
+        let spatial = gpu.spatial.as_ref();
+        let coords = if self.kind == Kind::Moran {
+            &spatial.expect("Moran window requires analysis").moran
+        } else {
+            &gpu.rows
+        };
+        // Non-spatial shaders never read the palette, so they may alias
+        // the existing static coordinates without any extra storage.
+        let palette = spatial.map_or(&gpu.rows, |a| &a.colors);
         self.resources = Some(
             gpu.device.create_bind_group(&g::BindGroupDescriptor {
                 label: None,
@@ -211,7 +270,11 @@ impl View {
                 entries: &[
                     g::BindGroupEntry {
                         binding: 0,
-                        resource: gpu.rows.as_entire_binding(),
+                        resource: coords.as_entire_binding(),
+                    },
+                    g::BindGroupEntry {
+                        binding: 6,
+                        resource: palette.as_entire_binding(),
                     },
                     g::BindGroupEntry {
                         binding: 1,
@@ -264,6 +327,7 @@ impl Gpu {
     }
     pub fn reload(&mut self, data: &Data) {
         (self.rows, self.mask) = Self::buffers(&self.device, data);
+        self.spatial = SpatialBuffers::new(&self.device, data);
     }
     pub fn new(data: &Data) -> Self {
         let instance = g::Instance::new(&g::InstanceDescriptor {
@@ -280,13 +344,14 @@ impl Gpu {
             adapter.get_info().backend
         );
         let (rows, mask) = Self::buffers(&device, data);
+        let spatial = SpatialBuffers::new(&device, data);
         let layout = device.create_bind_group_layout(&g::BindGroupLayoutDescriptor {
             label: None,
-            entries: &[0, 1, 2, 3, 4, 5].map(|i| g::BindGroupLayoutEntry {
+            entries: &[0, 1, 2, 3, 4, 5, 6].map(|i| g::BindGroupLayoutEntry {
                 binding: i,
                 visibility: g::ShaderStages::VERTEX_FRAGMENT,
                 count: None,
-                ty: if i >= 3 {
+                ty: if (3..=5).contains(&i) {
                     g::BindingType::Texture {
                         sample_type: if i == 4 {
                             g::TextureSampleType::Uint
@@ -363,6 +428,7 @@ impl Gpu {
             layout,
             rows,
             mask,
+            spatial,
             backdrop,
             dots,
             brush,
@@ -441,7 +507,10 @@ impl Gpu {
         let report = self.instance.generate_report().unwrap();
         assert_eq!(report.surfaces.num_kept_from_user, count);
         assert_eq!(report.hub.bind_groups.num_kept_from_user, count);
-        assert_eq!(report.hub.buffers.num_kept_from_user, count + 2);
+        assert_eq!(
+            report.hub.buffers.num_kept_from_user,
+            count + 2 + 2 * usize::from(self.spatial.is_some())
+        );
     }
 
     pub fn wait(&self) {
@@ -481,7 +550,7 @@ impl Gpu {
                 l.scale[0],
                 l.scale[1],
                 v.window.scale_factor() as f32,
-                v.kind as u8 as f32,
+                shader_kind(v.kind),
                 x.min(u),
                 y.min(w),
                 x.max(u),
@@ -489,7 +558,7 @@ impl Gpu {
                 (data.table.store.count() > 0) as u8 as f32,
                 (!data.polygons.is_empty()) as u8 as f32,
                 1.,
-                if v.kind == Kind::Map {
+                if v.kind.is_map() {
                     crate::polygon::active_opacity(data)
                 } else {
                     1.
@@ -543,7 +612,7 @@ impl Gpu {
             if !bench
                 && crate::enabled("GEODA_SMOKE")
                 && (data.calls > 0 || crate::enabled("GEODA_LINK_TEST"))
-                && frames.len() < 3
+                && (frames.len() < 3 || v.kind.is_spatial())
             {
                 captures.push(crate::probe::Capture::encode(
                     &self.device,
@@ -574,6 +643,65 @@ impl Gpu {
 mod tests {
     use super::*;
 
+    #[test]
+    fn real_diagnostic_legends_moran_and_camera() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/demo");
+        let mut data = crate::model::load(&dir.join("Guerry.geojson")).unwrap();
+        data.analyze(
+            serde_json::from_value(serde_json::json!({
+                "field":"Litercy","method":"queen","seed":12345,"permutations":99,"alpha":0.05
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        let base = Base::load(data.extent);
+        let a = data.analysis.as_ref().unwrap();
+        for size in [[384., 280.], [620., 363.]] {
+            for (kind, legend) in [
+                (Kind::Cluster, &a.cluster_legend),
+                (Kind::Significance, &a.significance_legend),
+            ] {
+                let l = project_layout(&data, kind, size);
+                assert_eq!(l.point([0.5, 0.5]), size.map(|n| n / 2.));
+                let overlay = base.legend(kind, l, 2., &data).unwrap();
+                assert_eq!(
+                    overlay
+                        .pixel(size[0] as u32, size[1] as u32)
+                        .unwrap()
+                        .alpha(),
+                    0
+                );
+                assert!(legend.len() >= 2);
+                for row in legend {
+                    let color = u32::from_str_radix(
+                        row["color"].as_str().unwrap().trim_start_matches('#'),
+                        16,
+                    )
+                    .unwrap();
+                    let [_, r, g, b] = color.to_be_bytes();
+                    assert!(overlay.pixels().iter().any(|p| p.red() == r
+                        && p.green() == g
+                        && p.blue() == b
+                        && p.alpha() == 255));
+                }
+                let [x, y] = crate::model::project([2.35, 48.855]);
+                let [a, b, w, h] = data.extent;
+                let paris = l.point([((x - a) / w) as f32, ((y - b) / h) as f32]);
+                let hits = data.hits(kind, l, paris, paris, true);
+                assert_eq!(hits.len(), 1);
+                assert_eq!(data.table.dataset().keys[hits[0]], "75");
+            }
+            let l = project_layout(&data, Kind::Moran, size);
+            let pix = base.image(Kind::Moran, l, 2., false, &data);
+            let [x, y] = l
+                .point([0.25, (0.5 + a.stats.moran * 0.25) as f32])
+                .map(|v| (2. * v) as u32);
+            assert!((y - 2..=y + 2).any(|v| {
+                let p = pix.pixel(x, v).unwrap();
+                p.red().saturating_sub(p.green()) > 25 && p.blue().saturating_sub(p.green()) > 25
+            }));
+        }
+    }
     #[test]
     fn zoom_clamps_to_extent_and_fit_recenters() {
         let layout = Layout {

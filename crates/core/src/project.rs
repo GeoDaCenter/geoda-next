@@ -33,6 +33,8 @@ struct Project {
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Saved {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    analysis: Option<crate::analysis::Config>,
     name: String,
     visible: bool,
     opacity: f32,
@@ -216,6 +218,7 @@ impl Data {
                 .map(|(k, _)| k.clone())
                 .collect();
             layers.push(Saved {
+                analysis: d.analysis.as_ref().map(|a| a.config.clone()),
                 name: d.name.clone(),
                 visible: l.visible,
                 opacity: l.opacity,
@@ -232,7 +235,11 @@ impl Data {
         }
         let project = Project {
             format: "GeoDa Next".into(),
-            version: 1,
+            version: if layers.iter().any(|l| l.analysis.is_some()) {
+                2
+            } else {
+                1
+            },
             active: self.active(),
             camera: self.camera,
             background: self.background,
@@ -252,7 +259,12 @@ impl Data {
         let p: Project =
             serde_json::from_slice(bytes).map_err(|e| format!("Invalid project: {e}"))?;
         if p.format != "GeoDa Next"
-            || p.version != 1
+            || p.version
+                != if p.layers.iter().any(|l| l.analysis.is_some()) {
+                    2
+                } else {
+                    1
+                }
             || p.active >= p.layers.len()
             || p.layers.len() > LIMIT
             || !valid_camera(p.camera)
@@ -271,6 +283,9 @@ impl Data {
             }
             let mut d = Self::new(l.name, Dataset::from_snapshot(l.dataset)?)?;
             d.layers.clear();
+            if let Some(config) = l.analysis {
+                d.analyze(config)?;
+            }
             d.set_theme(&l.x, &l.y, &l.field, &l.method, l.k)?;
             if d.theme.breaks != l.breaks {
                 return Err("Classification changed on restore".into());

@@ -23,10 +23,10 @@
 | UX03 | 多变量、时间、投影与导出 | Project.h、DataViewer、ShapeOperations | [CSV、投影、项目恢复](projects.md)，时间轴待实现 | M3　项目跨端往返后行键与缺失标志不变 |
 | MAP01 | 底图、专题层、图例、分类与拾取 | Explore/MapNewView.cpp、Explore/MapLayer.cpp | 两端均有多图层、离线 MVT、分类和图例 | M3　洞、多部件、遮挡、分类断点 |
 | PLOT01 | 直方、散点、箱线、低阶平滑、条件视图 | Explore/HistogramView.cpp、Explore/ScatterNewPlotView.cpp | 8 箱、散点与选中斜率 | M1、M5　逐箱核对成员，缺失和并列值可复现 |
-| W01 | 建立、检查并使用空间权重 | ShapeOperations/WeightsManager.cpp | [GAL、Queen/Rook、空间滞后与全局 Moran 内核](projects.md) | M4　孤岛、邻接关系、行标准化 |
-| ESDA01 | 局部空间关联、显著性与结果制图 | Explore/LisaCoordinator.cpp | 待迁移 | M4　冻结置换输入并核对聚类标签 |
+| W01 | 建立、检查并使用空间权重 | ShapeOperations/WeightsManager.cpp | [GAL、二元 GWT、Queen/Rook、距离带与 kNN](spatial.md) | M4　孤岛、邻接关系、行标准化 |
+| ESDA01 | 局部空间关联、显著性与结果制图 | Explore/LisaCoordinator.cpp | [单变量 Moran、置换、聚类与显著性地图](spatial.md) | M4　冻结置换输入并核对聚类标签 |
 | CL01 | 比较非空间聚类、空间约束与区域划分 | Algorithms、Explore/AbstractClusterMap.cpp | 待迁移 | M5　比较成员、连通性、目标函数与种子 |
-| REG01 | 回归、拟合指标、诊断和输出 | Regression、tests/chicago_spatial.cpp | 仅简单 OLS 斜率 | M5　独立对照系数、标准误和似然 |
+| REG01 | 回归、拟合指标、诊断和输出 | Regression、tests/chicago_spatial.cpp | [多元 OLS 内核、Chicago 验算](spatial.md)，空间模型待实现 | M5　独立对照系数、标准误和似然 |
 | API01 | 用脚本或菜单运行同一命令 | MCP、DialogTools | 待迁移 | M5–6　对照输入、结果、错误与权限 |
 
 ## 每条命令的证据
