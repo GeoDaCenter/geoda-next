@@ -3,3 +3,5 @@ COPYING -text whitespace=-blank-at-eof
 assets/demo/*.geojson -text -diff
 *.pbf binary
 *.png binary
+
+assets/demo/guerry/* -text -diff

@@ -309,12 +309,14 @@ impl Gpu {
         v
     }
     pub fn upload(&self, data: &Data) {
+        // One packed RGB + selection byte per row. Same buffer size as the point prototype.
         let mask: Vec<u32> = data
             .table
             .store
             .bits()
             .iter()
-            .map(|&x| u32::from(x))
+            .zip(&data.theme.colors)
+            .map(|(&selected, &[r, g, b])| u32::from_le_bytes([r, g, b, selected]))
             .collect();
         self.queue
             .write_buffer(&self.mask, 0, bytemuck::cast_slice(&mask))

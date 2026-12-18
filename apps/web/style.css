@@ -1,0 +1,243 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  font: 13px system-ui, sans-serif;
+  color: #19394f;
+  background: #edf2f5;
+  font-variant-numeric: tabular-nums;
+}
+body {
+  margin: 0;
+}
+#app {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  min-height: 700px;
+}
+.bar,
+.tools,
+.bar > div,
+.panel-title,
+.actions,
+.metrics {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.bar,
+.tools {
+  padding: 11px 20px;
+  flex-wrap: wrap;
+  background: #fff;
+  border-bottom: 1px solid #d3dfe7;
+}
+.bar h1 {
+  font: 750 21px system-ui;
+  letter-spacing: -0.9px;
+  margin: 0;
+  color: #174475;
+}
+.bar h1 span {
+  color: #007b76;
+  font-weight: 500;
+}
+.bar b {
+  font-weight: 600;
+  max-width: 210px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bar button,
+.alert button {
+  background: white;
+  border: 1px solid #c8d6df;
+  color: #214462;
+  padding: 6px 11px;
+  border-radius: 6px;
+  font: 550 12px system-ui;
+  cursor: pointer;
+}
+.bar .primary {
+  background: #155f83;
+  border-color: #155f83;
+  color: white;
+}
+.bar button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.bar button:hover:enabled {
+  filter: brightness(0.94);
+}
+.metrics {
+  margin-left: auto;
+  color: #48627b;
+}
+.metrics strong {
+  color: #9f4217;
+}
+.tools .gda-controls {
+  flex: 1;
+}
+.board {
+  flex: 1;
+  position: relative;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 12px;
+  margin: 12px 16px;
+}
+.panel {
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid #cedae2;
+  background: white;
+  border-radius: 9px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.panel-title {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  border-bottom: 1px solid #e1e9ef;
+  padding: 8px 14px;
+  font-weight: 650;
+  font-size: 14px;
+  color: #204562;
+}
+.panel-title small {
+  color: #557084;
+  font-size: 12px;
+  font-weight: 500;
+}
+.panel .gda-legend {
+  padding: 7px 14px;
+  border-top: 1px solid #e5edf1;
+  max-height: 78px;
+  overflow: auto;
+}
+.plot {
+  flex: 1;
+  position: relative;
+  margin: 16px 38px 30px 64px;
+  min-height: 20px;
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+  z-index: 2;
+}
+.plot.map {
+  margin: 12px 18px;
+}
+.plot:focus-visible {
+  outline: 2px solid #13877a;
+  outline-offset: 3px;
+}
+.plot .tick {
+  position: absolute;
+  font-size: 10px;
+  color: #52708b;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.plot .tick.x {
+  top: 100%;
+  transform: translate(-50%, 5px);
+}
+.plot .tick.y {
+  right: 100%;
+  transform: translate(-9px, -50%);
+}
+canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+.table-host {
+  display: grid;
+  grid-template-rows: 42px minmax(0, 1fr) 38px;
+  color: #263a50;
+  font: 12px system-ui;
+  user-select: none;
+  z-index: 2;
+}
+.table-host h1 {
+  font-size: 14px;
+}
+.hintbar {
+  display: flex;
+  justify-content: space-between;
+  color: #48637c;
+  margin: 0 18px 9px;
+  font-size: 11px;
+}
+.hintbar b {
+  font-weight: 600;
+  color: #12685e;
+}
+.alert {
+  padding: 12px;
+  color: #872e16;
+  background: #ffeadb;
+}
+.brush {
+  pointer-events: none;
+  position: absolute;
+  border: 1px solid #0767b9;
+  background: #2280d325;
+}
+@media (max-width: 920px) {
+  .metrics {
+    margin-left: 0;
+  }
+  .board {
+    margin: 8px;
+    gap: 8px;
+  }
+  .table-host .hint {
+    display: none;
+  }
+}
+@media (max-width: 730px) {
+  #app {
+    height: auto;
+  }
+  .board {
+    grid-template-columns: 1fr;
+    grid-template-rows: repeat(4, 330px);
+    flex: none;
+  }
+  .hintbar {
+    gap: 10px;
+  }
+  .metrics {
+    flex-wrap: wrap;
+  }
+  .bar,
+  .tools {
+    padding: 9px 12px;
+  }
+}
+.chart-window,
+.map-window {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+}
+.map-window {
+  align-items: center;
+  justify-content: center;
+}
+.plot.map {
+  flex: none;
+  margin: 0;
+}

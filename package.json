@@ -13,7 +13,11 @@
     "test": "npm run prepare:data && bash tools/cargo.sh test --workspace --all-targets --release --locked && python3 docs/next/check.py && node --experimental-strip-types docs/next/contracts/selection.test.ts",
     "bench": "python3 tools/benchmark.py",
     "test:link": "bash tools/link.sh",
-    "test:wasm": "bash tools/cargo.sh build -p geoda-plot-core --example guerry --target wasm32-unknown-unknown --release --locked && node tools/wasm.cjs"
+    "test:wasm": "bash tools/cargo.sh build -p geoda-plot-core --example guerry --target wasm32-unknown-unknown --release --locked && node tools/wasm.cjs",
+    "build:web": "bash tools/cargo.sh build -p geoda-plot-core --release --locked --target wasm32-unknown-unknown && node tools/web-build.cjs",
+    "web": "npm run build:web && python3 -m http.server 4173 --bind 127.0.0.1 --directory dist/web",
+    "test:parity": "bash tests/integration/verify.sh",
+    "verify": "bash tests/integration/verify.sh --advance"
   },
   "dependencies": {
     "react": "19.2.7",

@@ -19,9 +19,9 @@
 | 编号 | 用户任务 | 参照位置 | 本仓库起点 | 阶段与可推翻成功的检查 |
 |---|---|---|---|---|
 | UX01 | 工具栏打开或关闭多个图，切换焦点 | rc/toolbar.xrc、GeoDa.cpp | 8 个按钮及独立表格 | M1–2　关闭一图，其他图仍能接收选择 |
-| UX02 | 地图、散点、直方图、排序表格互选 | HighlightState.cpp、DataViewer | [桌面四视图已联动](guerry.md) | M1　12 个方向逐行比较 |
-| UX03 | 多变量、时间、投影与导出 | Project.h、DataViewer、ShapeOperations | WGS84 GeoJSON 与固定选轴规则 | M3　项目跨端往返后行键与缺失标志不变 |
-| MAP01 | 底图、专题层、图例、分类与拾取 | Explore/MapNewView.cpp、Explore/MapLayer.cpp | 离线瓦片、点和多部件面 | M3　洞、多部件、遮挡、分类断点 |
+| UX02 | 地图、散点、直方图、排序表格互选 | HighlightState.cpp、DataViewer | [桌面与 Chrome 已验证](parity.md) | M1　12 个方向逐行比较 |
+| UX03 | 多变量、时间、投影与导出 | Project.h、DataViewer、ShapeOperations | WGS84 GeoJSON、Shapefile、X 和 Y 可选 | M3　项目跨端往返后行键与缺失标志不变 |
+| MAP01 | 底图、专题层、图例、分类与拾取 | Explore/MapNewView.cpp、Explore/MapLayer.cpp | 分位数、等距、自然断点和图例，桌面另有离线瓦片 | M3　洞、多部件、遮挡、分类断点 |
 | PLOT01 | 直方、散点、箱线、低阶平滑、条件视图 | Explore/HistogramView.cpp、Explore/ScatterNewPlotView.cpp | 8 箱、散点与选中斜率 | M1、M5　逐箱核对成员，缺失和并列值可复现 |
 | W01 | 建立、检查并使用空间权重 | ShapeOperations/WeightsManager.cpp | 待迁移 | M4　孤岛、邻接关系、行标准化 |
 | ESDA01 | 局部空间关联、显著性与结果制图 | Explore/LisaCoordinator.cpp | 待迁移 | M4　冻结置换输入并核对聚类标签 |

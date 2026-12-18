@@ -1,5 +1,6 @@
 import React, { useLayoutEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { ThemeControls, Legend } from '../shared/Theme.jsx';
 import open from '../../assets/icons/32x32/01.png';
 import table from '../../assets/icons/32x32/04.png';
 import hist from '../../assets/icons/32x32/13.png';
@@ -58,6 +59,12 @@ function Toolbar() {
         <small>OLS slope · selected</small>
         <b>{Number.isFinite(s?.slope) ? s.slope.toFixed(4) : '—'}</b>
       </aside>
+      {s?.showTheme && s.theme && (
+        <footer id="theme-panel">
+          <ThemeControls theme={s.theme} onChange={(settings) => window.geo.theme(s.epoch, settings)} />
+          <Legend theme={s.theme} />
+        </footer>
+      )}
     </>
   );
 }

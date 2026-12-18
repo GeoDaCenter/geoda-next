@@ -1,0 +1,280 @@
+use crate::polygon::Polygon;
+use crate::theme::Theme;
+use crate::Plot;
+use crate::{
+    dataset::{Dataset, Geometry},
+    table::Table,
+};
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Kind {
+    Map,
+    Scatter,
+    Histogram,
+}
+impl Kind {
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Map => "Map",
+            Self::Scatter => "Scatter",
+            Self::Histogram => "Histogram",
+        }
+    }
+}
+#[derive(Clone, Copy)]
+pub struct Layout {
+    pub size: [f32; 2],
+    pub origin: [f32; 2],
+    pub scale: [f32; 2],
+}
+impl Layout {
+    pub fn point(self, [x, y]: [f32; 2]) -> [f32; 2] {
+        [
+            self.origin[0] + x * self.scale[0],
+            self.origin[1] + y * self.scale[1],
+        ]
+    }
+    pub fn bin(self, x: f32) -> usize {
+        (((x - self.origin[0]) * 8. / self.scale[0]) as usize).min(7)
+    }
+}
+pub fn project([lon, lat]: [f64; 2]) -> [f64; 2] {
+    [lon.to_radians(), -lat.to_radians().tan().asinh()]
+}
+pub struct Data {
+    pub name: String,
+    pub table: Table,
+    pub theme: Theme,
+    pub plot: Plot,
+    pub rows: Vec<[f32; 4]>,
+    pub polygons: Vec<Polygon>,
+    pub extent: [f64; 4],
+    pub calls: u32,
+}
+
+impl Data {
+    pub fn new(name: String, dataset: Dataset) -> Result<Self, String> {
+        let theme = Theme::new(
+            &dataset,
+            &dataset.x_name,
+            &dataset.y_name,
+            &dataset.x_name,
+            "quantile",
+            5,
+        )?;
+        let plot = Plot::new(
+            dataset.numeric(&dataset.x_name),
+            dataset.numeric(&dataset.y_name),
+            8,
+        );
+        let mut lo = [f64::INFINITY; 2];
+        let mut hi = [f64::NEG_INFINITY; 2];
+        let mut include = |p: &[f64; 2]| {
+            let xy = project(*p);
+            for i in 0..2 {
+                lo[i] = lo[i].min(xy[i]);
+                hi[i] = hi[i].max(xy[i]);
+            }
+        };
+        for g in &dataset.geometries {
+            match g {
+                Geometry::Point(p) => include(p),
+                Geometry::Polygons(parts) => {
+                    parts.iter().flatten().flatten().for_each(&mut include)
+                }
+            }
+        }
+        for i in 0..2 {
+            if hi[i] - lo[i] < 1e-8 {
+                lo[i] -= 0.0001;
+                hi[i] += 0.0001;
+            }
+        }
+        let extent = [lo[0], lo[1], hi[0] - lo[0], hi[1] - lo[1]];
+        let norm = |p: &[f64; 2]| {
+            let [x, y] = project(*p);
+            [
+                ((x - lo[0]) / extent[2]) as f32,
+                ((y - lo[1]) / extent[3]) as f32,
+            ]
+        };
+        let mut polygons = vec![];
+        let mut rows = Vec::with_capacity(dataset.keys.len());
+        for (slot, g) in dataset.geometries.iter().enumerate() {
+            let [x, y] = match g {
+                Geometry::Point(p) => norm(p),
+                Geometry::Polygons(parts) => {
+                    for part in parts {
+                        let rings = part
+                            .iter()
+                            .map(|ring| ring.iter().map(norm).collect())
+                            .collect();
+                        polygons.push(Polygon::new(slot, rings));
+                    }
+                    [-1., -1.]
+                }
+            };
+            let [u, v] = plot.normalized(slot);
+            if u.is_infinite() || v.is_infinite() {
+                return Err("Unsupported numeric range".into());
+            }
+            // Outside the unit square flags a missing value for the GPU.
+            rows.push([
+                x,
+                y,
+                if u.is_finite() { u } else { -1. },
+                if v.is_finite() { v } else { -1. },
+            ]);
+        }
+        Ok(Self {
+            name,
+            theme,
+            table: Table::new(dataset),
+            plot,
+            rows,
+            extent,
+            polygons,
+            calls: 0,
+        })
+    }
+    pub fn set_theme(
+        &mut self,
+        x: &str,
+        y: &str,
+        field: &str,
+        method: &str,
+        k: usize,
+    ) -> Result<(), String> {
+        if self.table.store.is_active() {
+            return Err("Finish the active brush first".into());
+        }
+        let ds = self.table.dataset();
+        let theme = Theme::new(ds, x, y, field, method, k)?;
+        if x != self.theme.x || y != self.theme.y {
+            let mut plot = Plot::new(ds.numeric(x), ds.numeric(y), 8);
+            plot.set_selection(self.table.store.bits());
+            for (i, row) in self.rows.iter_mut().enumerate() {
+                let [u, v] = plot.normalized(i);
+                row[2] = if u.is_finite() { u } else { -1. };
+                row[3] = if v.is_finite() { v } else { -1. };
+            }
+            self.plot = plot;
+        }
+        self.theme = theme;
+        Ok(())
+    }
+    pub fn layout(&self, kind: Kind, size: [f32; 2], camera: [f32; 3]) -> Layout {
+        let [w, h] = size;
+        if kind != Kind::Map {
+            return Layout {
+                size,
+                origin: [52., 32.],
+                scale: [(w - 72.).max(1.), (h - 72.).max(1.)],
+            };
+        }
+        let [_, _, dx, dy] = self.extent;
+        let k = (w as f64 / dx).min(h as f64 / dy) * 0.87 * camera[2] as f64;
+        let (x, y) = ((dx * k) as f32, (dy * k) as f32);
+        Layout {
+            size,
+            origin: [(w - x) * 0.5 + camera[0], (h - y) * 0.5 + camera[1]],
+            scale: [x, y],
+        }
+    }
+
+    pub fn hits(&self, kind: Kind, l: Layout, a: [f32; 2], b: [f32; 2], click: bool) -> Vec<usize> {
+        let left = a[0].min(b[0]);
+        let right = a[0].max(b[0]);
+        let top = a[1].min(b[1]);
+        let bottom = a[1].max(b[1]);
+        let mut hits = Vec::new();
+        let k = if kind == Kind::Map { 0 } else { 2 };
+        if kind == Kind::Map && !self.polygons.is_empty() {
+            let local = |[x, y]: [f32; 2]| {
+                [
+                    (x - l.origin[0]) / l.scale[0],
+                    (y - l.origin[1]) / l.scale[1],
+                ]
+            };
+            let rect = if click {
+                [local(b); 2]
+            } else {
+                [local([left, top]), local([right, bottom])]
+            };
+            for p in &self.polygons {
+                if hits.last() != Some(&p.slot) && p.intersects(rect) {
+                    hits.push(p.slot);
+                }
+            }
+        }
+        let (lo, hi) = (l.bin(left), l.bin(right));
+        for (i, row) in self.rows.iter().enumerate() {
+            let hit = if kind == Kind::Histogram {
+                right >= l.origin[0]
+                    && left <= l.origin[0] + l.scale[0]
+                    && self
+                        .plot
+                        .row_bin(i)
+                        .is_some_and(|bin| lo <= bin && bin <= hi)
+            } else if row[k] < 0. || row[k + 1] < 0. {
+                false
+            } else {
+                let [x, y] = l.point([row[k], row[k + 1]]);
+                if click {
+                    (x - b[0]).hypot(y - b[1]) <= 6.
+                } else {
+                    left <= x && x <= right && top <= y && y <= bottom
+                }
+            };
+            if hit {
+                hits.push(i)
+            }
+        }
+        hits
+    }
+}
+
+impl Data {
+    pub fn title(&self, k: Kind, i: usize) -> String {
+        format!("{} · {} {:02}", k.title(), self.name, i + 1)
+    }
+    pub fn basemap(&self) -> bool {
+        // The six offline country tiles only cover western Europe.
+        let [x, y, w, h] = self.extent;
+        let t = std::f64::consts::PI / 8.;
+        x >= -t && x + w <= t && y >= -4. * t && y + h <= -t
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn guerry_real_axes_and_paris() {
+        let d = Data::new(
+            "Guerry".into(),
+            Dataset::from_geojson(include_bytes!("../../../assets/demo/Guerry.geojson")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(&d.plot.statistics()[..4], &[12., 74., 5883., 37014.]);
+        let l = d.layout(Kind::Map, [858., 430.], [0., 0., 1.]);
+        let [x, y] = project([2.35, 48.855]);
+        let [a, b, w, h] = d.extent;
+        let p = l.point([((x - a) / w) as f32, ((y - b) / h) as f32]);
+        let hits = d.hits(Kind::Map, l, p, p, true);
+        assert_eq!(hits, vec![d.table.dataset().index("75").unwrap()]);
+        assert_eq!(d.plot.counts().0[2], 12);
+    }
+    #[test]
+    fn histogram_edges_and_transform() {
+        let l = Layout {
+            origin: [52., 32.],
+            scale: [200., 100.],
+            size: [272., 172.],
+        };
+        assert_eq!(l.bin(252.), 7);
+        assert_eq!(l.bin(76.), 0);
+        assert_eq!(l.bin(77.), 1);
+        assert_eq!(l.point([0.5, 0.5]), [152., 82.]);
+    }
+}

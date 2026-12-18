@@ -1,7 +1,13 @@
 //! Numeric operations in project row order. No UI or platform dependencies.
 pub mod dataset;
+pub mod model;
+pub mod polygon;
 pub mod selection;
+pub mod shapefile;
 pub mod table;
+pub mod theme;
+#[cfg(target_arch = "wasm32")]
+mod workspace;
 
 #[derive(Default)]
 struct Moments {

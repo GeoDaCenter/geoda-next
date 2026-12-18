@@ -2,6 +2,8 @@
 
 [架构计划](README.md) · [验收范围](verification.md) · [启动和操作](../../README.md)
 
+> 本页保留第一轮验证时的范围。后续实现和新限制见[跨端验收](parity.md)。
+
 ## 已实现的路径
 
 - [Dataset](../../crates/core/src/dataset.rs) 逐要素解析 FeatureCollection。列按 Float64、布尔、文本或全空保存，每列有有效性位图。行键优先使用 CODE_DE，其次为 feature.id，缺省时使用导入行号生成 row:1 等键。重复键令整个导入失败。自动生成的键只保证在同次导入内稳定。

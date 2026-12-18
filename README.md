@@ -1,17 +1,28 @@
 # GeoDa Next
 
-GeoDa Next 使用 Electron + React 承载工具栏与独立属性表。Rust 负责导入、选择、排序和统计。地图、散点图和直方图各有一个 winit 原生窗口和 wgpu Surface，共用一个 Metal 设备与一份选区。当前桌面环境验证范围为 **Apple Silicon macOS**。详见[四视图验证记录](docs/next/guerry.md)。
+桌面版由 Electron + React 承载工具栏和属性表，winit + wgpu 管理独立的地图和图表窗口。浏览器版使用一个 WebGPU 画布和一张 React 表格。两个宿主共用 Rust 数据模型、选择事务、几何命中、分类、分箱和回归，也共用 React 变量选择器、图例与表格。
+
+[Desktop 与 Web 验证结果](docs/next/parity.md) · [四视图截图](docs/next/results/workspace.png) · [早期桌面验证](docs/next/guerry.md)
 
 [架构与计划](docs/next/README.md) · [开发任务板](docs/next/board.html) · [功能对照与教材](docs/next/coverage.md) · [原型迁入清单](docs/import.json) · [迁移测量](docs/migration-benchmark.json)
 
-## 在已构建的电脑上
+## 桌面版
 
 双击 [GeoDa Next.command](GeoDa%20Next.command)，或在仓库目录执行 `npm start`。默认打开真实的 [Guerry 样例](assets/demo/Guerry.geojson)、工具栏和四个独立窗口。关闭表格后可以点 **Table** 重开。关闭工具栏或全部绘图窗口会退出。
 
 1. 在地图点巴黎，表格应选中行键 `75`。右上角的页内选中数按钮可滚动到选中行。地图支持滚轮缩放，右击切换离线底图。
 2. 在散点图拖框或选择直方图的箱。Shift 追加、⌘ 或 Ctrl 切换、Option 减选。Esc 取消拖动，空闲时清空选区。
 3. 点击表头 **Litercy** 升序排序。点首行再按 Shift 点第三行，三张图应标出 `19、03、18`。表格支持页内范围选择、⌘ 切换、⌘ + Shift 追加、Option 减选。工具栏提供 Undo、Invert 和 Clear。
-4. 点 **Open** 读取其他本地 GeoJSON。支持 WGS84 二维 Point、Polygon、MultiPolygon，至少两个数值字段，最大 64 MiB。成功打开会替换当前数据、重置排序和撤销历史。失败保留原状态。可打开 `assets/demo/Points.geojson` 体验 10 万条模拟点。
+4. 在工具栏选择 X、Y 和地图变量。X 同时用于散点横轴和直方图。地图独立设置分位数、等距或自然断点和 2 至 9 类，图例显示各类的全表记录数。
+5. 点 **Open** 打开 GeoJSON 或本地 .shp。同名 .dbf 应在同目录，存在 .prj 和 .cpg 时也会读取。成功后重置选区、排序和撤销历史。导入失败保留原状态。
+
+## 浏览器版
+
+安装 Rust 的 `wasm32-unknown-unknown` 目标并执行 `npm ci`。运行 `npm run web`，然后在支持 WebGPU 的 Chrome 打开 [本机工作区](http://127.0.0.1:4173/)。运行 `npm run build:web` 可单独构建静态目录 `dist/web/`。需通过 localhost 或 HTTPS 提供页面。
+
+浏览器端点击 **Open data**，选择单个 GeoJSON，或同时选择同名 .shp 和 .dbf，可一并选择 .prj 与 .cpg。文件在浏览器本地处理。支持 [Guerry 数据目录](assets/demo/guerry) 和由 `npm run prepare:data` 生成的 `assets/demo/Points.geojson`。Web 工作区使用固定四视图，当前没有桌面版的离线底图和地图缩放。
+
+两个宿主都要求 WGS84 经纬度 XY、至少两列数值。支持点、面、多部件面和内孔。GeoJSON 文件或 SHP 与 DBF 合计最大 64 MiB。详见[格式边界](docs/next/parity.md)。
 
 ## 从干净检出构建
 
@@ -28,9 +39,11 @@ npm start
 
 | 路径 | 用途 |
 |---|---|
-| [crates/core](crates/core) | GeoJSON 导入、列存储、表格分页、选择事务、分箱和回归 |
+| [crates/core](crates/core) | GeoJSON 和 Shapefile 导入、分类、列存储、表格分页、选择事务、分箱和回归 |
 | [hosts/native](hosts/native) | Rust 应用、winit、wgpu、WGSL、示例底图 |
 | [apps/desktop](apps/desktop) | Electron 主进程、preload、React 工具栏和表格 |
+| [apps/web](apps/web) | 浏览器工作区、WebGPU 渲染和 Wasm 适配器 |
+| [apps/shared](apps/shared) | 两端共用的 React 表格和专题控件 |
 | [assets](assets) | 旧版图标、离线 MVT、河流和地名、校验清单 |
 | [tools](tools) | 数据生成、构建、窗口基准及选区对照 |
 | [docs/next](docs/next) | 方案、接口草案、工作包与验证计划 |
@@ -40,19 +53,12 @@ npm start
 保持 macOS 桌面已解锁、窗口可见。24 窗口基准要求 2× 主显示器和至少 1728 × 1026 逻辑像素的可用区域。自动测试会打开和关闭自己创建的窗口。
 
 ```sh
-npm run test:link
-# 需安装 wasm32-unknown-unknown 目标
-npm run test:wasm
-npm run smoke
+npm run verify          # Rust 测试和跨端对照通过后自动运行 M2 容量测试
+npm run test:parity     # 只运行跨端对照及其依赖测试
+npm run test:link       # 桌面四视图及 GPU 回读
+npm run test:wasm       # Node 中的独立 Wasm 用例
+npm run smoke           # 桌面 10 万点冒烟测试
 npm run bench -- scatter map long
-# 可选，读取 GPU 纹理验证高亮，随后恢复标准版本
-bash tools/cargo.sh build --release --locked --features pixel-probe
-mkdir -p runs/pixels
-GEODA_CAPTURE="$PWD/runs/pixels" npm run test:link
-# 需安装 wasm32-unknown-unknown 目标
-npm run test:wasm
-npm run smoke
-npm run build
 ```
 
 `npm run test:link` 会验证四视图联动，输出 `runs/guerry-*/index.html` 和原图。

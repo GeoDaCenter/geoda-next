@@ -1,0 +1,78 @@
+struct View {
+  origin: vec2f, size: vec2f,
+  canvas: vec2f, dpi: f32, kind: f32,
+  hasSelection: f32, polygons: f32, maxCount: f32, padding: f32,
+  counts: array<vec4f, 4>
+}
+@group(0) @binding(0) var<storage, read> rows: array<vec4f>;
+@group(0) @binding(1) var<storage, read> colors: array<u32>;
+@group(0) @binding(2) var<storage, read> mask: array<u32>;
+@group(0) @binding(3) var<uniform> v: View;
+@group(0) @binding(4) var slots: texture_2d<u32>;
+
+const orange = vec3f(255., 99., 19.) / 255.;
+fn tint(slot: u32) -> vec3f {
+  if (mask[slot] != 0u) { return orange; }
+  let color = unpack4x8unorm(colors[slot]).rgb;
+  return mix(color, vec3f(1.), select(0., .68, v.hasSelection > 0.));
+}
+fn feature(p: vec2i) -> u32 {
+  return textureLoad(slots, clamp(p, vec2i(0), vec2i(textureDimensions(slots)) - 1), 0).r;
+}
+@vertex fn whole(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+  return vec4f(f32((i << 1u) & 2u)*2.-1., f32(i & 2u)*2.-1., 0., 1.);
+}
+@fragment fn backdrop(@builtin(position) pos: vec4f) -> @location(0) vec4f {
+  let p = pos.xy - v.origin;
+  let q = p / v.size;
+  var c = vec3f(1.);
+  if (v.kind == 0.) {
+    if (v.polygons > 0.) {
+      let pixel = vec2i(p);
+      let id = feature(pixel);
+      if (id > 0u) {
+        c = tint(id - 1u);
+        if (feature(pixel + vec2i(1,0)) != id || feature(pixel - vec2i(1,0)) != id ||
+            feature(pixel + vec2i(0,1)) != id || feature(pixel - vec2i(0,1)) != id) {
+          c = mix(c, vec3f(1.), .76);
+        }
+      }
+    }
+  } else {
+    let grid = abs(fract(q * 4. + .5) - .5) * v.size * .25;
+    if (min(grid.x, grid.y) < .4 * v.dpi) { c = vec3f(.88,.91,.94); }
+    if (v.kind == 2. && fract(q.x * 8.) > .035) {
+      let bin = min(u32(q.x * 8.), 7u);
+      let y = (1. - q.y) * v.maxCount;
+      let chosen = v.counts[2u + bin / 4u][bin % 4u];
+      if (y < v.counts[bin / 4u][bin % 4u]) { c = vec3f(.16, .43, .65); }
+      if (chosen > 0. && (y < chosen || v.size.y - p.y < 2.)) { c = orange; }
+    }
+  }
+  return vec4f(c, 1.);
+}
+
+struct Dot {
+  @builtin(position) pos: vec4f,
+  @location(0) uv: vec2f,
+  @location(1) color: vec3f
+}
+@vertex fn point(@builtin(instance_index) k: u32, @builtin(vertex_index) i: u32) -> Dot {
+  let n = arrayLength(&rows);
+  let slot = k % n;
+  let row = rows[slot];
+  let xy = select(row.zw, row.xy, v.kind == 0.);
+  let chosen = mask[slot] != 0u;
+  // Selected points draw last even when their source row is first.
+  let show = all(xy >= vec2f(0.)) && chosen == (k >= n);
+  let uv = vec2f(f32((i << 1u) & 2u), f32(i & 2u)) - 1.;
+  let radius = (select(1.65, 4., n < 1000u) + select(0., 1.25, chosen)) * v.dpi;
+  let p = v.origin + xy * v.size + uv * radius;
+  let pos = p / v.canvas * vec2f(2., -2.) + vec2f(-1., 1.);
+  return Dot(vec4f(select(vec2f(-3.), pos, show), 0., 1.), uv, tint(slot));
+}
+@fragment fn dot(p: Dot) -> @location(0) vec4f {
+  let r = length(p.uv);
+  let alpha = 1. - smoothstep(1. - max(.01, fwidth(r)), 1., r);
+  return vec4f(p.color * alpha, alpha);
+}

@@ -12,10 +12,8 @@ fn feature(p:vec2i)->u32 {
  let rgb=textureLoad(slots,clamp(p,vec2i(0),vec2i(textureDimensions(slots))-1),0).rgb;
  return rgb.r + rgb.g*256u + rgb.b*65536u;
 }
-fn tint(x:f32,selected:bool)->vec3f {
- let t=floor(clamp(x,0.,.9999)*5.)/4.;
- let blue=mix(vec3f(.52,.85,.79),vec3f(.07,.2,.46),t);
- return select(select(vec3f(.65),blue,x>=0.),vec3f(1.,.39,.075),selected);
+fn tint(id:u32,selected:bool)->vec3f {
+ return select(unpack4x8unorm(mask[id]).rgb,vec3f(1.,.39,.075),selected);
 }
 @vertex fn whole(@builtin(vertex_index) i:u32)->@builtin(position) vec4f {
  return vec4f(f32((i<<1u)&2u)*2.-1., f32(i&2u)*2.-1.,0.,1.);
@@ -27,10 +25,10 @@ fn tint(x:f32,selected:bool)->vec3f {
    let pixel=vec2i(pos.xy);
    let id=feature(pixel);
    if(id>0u){
-     let selected=mask[id-1u]!=0u;
-     let color=tint(rows[id-1u].z,selected);
+     let selected=mask[id-1u]>>24u!=0u;
+     let color=tint(id-1u,selected);
      let faded=v.hasSelection>0. && !selected;
-     c=mix(c,color,select(.94,.28,faded));
+     c=mix(c,color,select(1.,.28,faded));
      if(feature(pixel+vec2i(1,0))!=id || feature(pixel+vec2i(0,1))!=id ||
         feature(pixel-vec2i(1,0))!=id || feature(pixel-vec2i(0,1))!=id){
        c=mix(c,vec3f(.97,.98,1.),.8);
@@ -60,14 +58,14 @@ fn tint(x:f32,selected:bool)->vec3f {
 struct Dot { @builtin(position) pos:vec4f,@location(0) uv:vec2f,@location(1) tint:vec4f }
 @vertex fn point(@builtin(instance_index) k:u32,@builtin(vertex_index) j:u32)->Dot{
  let id=k%arrayLength(&rows);
- let selected=mask[id]!=0u;
+ let selected=mask[id]>>24u!=0u;
  let row=rows[id];
  let uv=vec2f(f32((j<<1u)&2u),f32(j&2u))-1.;
  let xy=select(row.zw,row.xy,v.kind==0.);
  let p=v.origin+xy*v.scale;
  let pos=(p+uv*(select(1.65,4.,arrayLength(&rows)<1000u)+select(0.,1.25,selected)))/v.size*vec2f(2.,-2.)+vec2f(-1.,1.);
  let show=all(xy>=vec2f(0.)) && selected==(k>=arrayLength(&rows));
- let color=tint(row.z,selected);
+ let color=tint(id,selected);
  return Dot(vec4f(select(vec2f(-3.),pos,show),0.,1.),uv,vec4f(color,select(.94,.18,v.hasSelection>0.&&!selected)));
 }
 @fragment fn dot(input:Dot)->@location(0) vec4f{

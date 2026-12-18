@@ -19,61 +19,29 @@ const bins = (rows) =>
     a[bin(p)]++;
     return a;
   }, Array(8).fill(0));
-const project = ([x, y]) => [(x * Math.PI) / 180, -Math.asinh(Math.tan((y * Math.PI) / 180))];
-
-// Use a wide interior scanline interval in each department. None of the
-// witnesses depends on the app's tessellation, picking or row order.
-function witnesses(features) {
-  const shapes = features.map((f) => f.geometry.coordinates.map((poly) => poly.map((r) => r.map(project))));
-  const pts = shapes.flat(3);
-  const bounds = (i) => [Math.min(...pts.map((p) => p[i])), Math.max(...pts.map((p) => p[i]))];
-  const [x0, x1] = bounds(0),
-    [y0, y1] = bounds(1);
-  return shapes.map((parts) => {
-    let best = 0,
-      point;
-    for (const rings of parts) {
-      const ys = rings[0].map((p) => p[1]);
-      const lo = Math.min(...ys),
-        hi = Math.max(...ys);
-      for (let i = 1; i < 40; i++) {
-        const y = lo + ((hi - lo) * i) / 40,
-          xs = [];
-        for (const r of rings)
-          for (let j = 1; j < r.length; j++) {
-            const [[a, b], [c, d]] = [r[j - 1], r[j]];
-            if (b > y !== d > y) xs.push(a + ((c - a) * (y - b)) / (d - b));
-          }
-        xs.sort((a, b) => a - b);
-        for (let j = 1; j < xs.length; j += 2) {
-          const score = Math.min((xs[j] - xs[j - 1]) / 2, y - lo, hi - y);
-          if (score > best) {
-            best = score;
-            point = [((xs[j] + xs[j - 1]) / 2 - x0) / (x1 - x0), (y - y0) / (y1 - y0)];
-          }
-        }
-      }
-    }
-    assert(point);
-    return point;
-  });
-}
+const { witnesses } = require('./witness.cjs');
 function surface(kind, n, layouts) {
   const image = nativeImage.createFromPath(path.join(process.env.GEODA_CAPTURE, kind + '-' + n + '.png'));
   assert(!image.isEmpty(), kind);
   const pixels = image.toBitmap(),
     { width } = image.getSize();
   const { origin, scale, dpi } = layouts[kind];
-  function orange([u, v]) {
+  function rgb([u, v]) {
     const x = Math.floor((origin[0] + u * scale[0]) * dpi),
       y = Math.floor((origin[1] + v * scale[1]) * dpi);
     const k = (y * width + x) * 4;
-    return pixels[k + 2] > 220 && pixels[k + 1] < 140 && pixels[k] < 70;
+    return [pixels[k + 2], pixels[k + 1], pixels[k]];
   }
+  function orange(point) {
+    const [r, g, b] = rgb(point);
+    return r > 220 && g < 140 && b < 70;
+  }
+  orange.rgb = rgb;
   return orange;
 }
 module.exports = async ({
   getTable,
+  getToolbar,
   getState,
   click,
   send,
@@ -86,6 +54,23 @@ module.exports = async ({
 }) => {
   const { features } = JSON.parse(fs.readFileSync(demo('Guerry.geojson')));
   const places = witnesses(features);
+  const records = {};
+  const toolbar = (code) => getToolbar().webContents.executeJavaScript(code);
+  const record = async (label) => {
+    const { keys, statistics, total, bins, colors } = evidence.at(-1);
+    const { theme, rev } = getState();
+    if (!keys.length) {
+      const map = surface('Map', 0, evidence.at(-1).layouts);
+      places.forEach((place, i) => assert.deepEqual(map.rgb(place), colors[i], label + ' class ' + i));
+    }
+    const legend = await until(async () => {
+      const items = await toolbar(
+        `Array.from(document.querySelectorAll('[data-legend-item]'),e=>[e.dataset.color,+e.dataset.count])`
+      );
+      return JSON.stringify(items) === JSON.stringify(theme.legend.map((l) => [l.color, l.count])) && items;
+    }, label + ' legend');
+    records[label] = { keys: keys.slice().sort(), statistics, total, bins, colors, theme, legend, rev };
+  };
   const props = features.map((f) => f.properties);
   const max = Math.max(...bins(props));
   assert.equal(props.length, 85);
@@ -142,6 +127,7 @@ module.exports = async ({
         assert.equal(hist([(i + 0.5) / 8, 1 - (j + 0.5) / max]), j < counts[i], label + ' bin ' + i);
       }
     assert(getTable().isVisible());
+    await record(label);
     console.log('PASS', label, 'epoch', state.epoch, 'rev', state.rev, 'keys', keys.join(','));
   }
   await check('initial', []);
@@ -216,6 +202,35 @@ module.exports = async ({
   await until(() => errors.length, 'old epoch');
   assert.equal(errors.shift().error, 'StaleEpoch');
   await check('stale input ignored', []);
+  await check('shp', [], () => openFile(demo('guerry/Guerry.shp')));
+  await check('shp map', ['75'], () => brush('MAP'));
+  await check('shp scatter', scatter, () => brush('SCATTER'));
+  await check('shp histogram', hist, () => brush('BIN'));
+  await check('shp table', ['01'], () => js('document.querySelector("tbody tr").click()'));
+  await check('shp clear', [], () => click('CLEAR'));
+  for (const [item, value] of [
+    ['field', 'Crm_prs'],
+    ['k', 4],
+    ['method', 'equal'],
+    ['method', 'jenks'],
+    ['x', 'Wealth'],
+    ['y', 'Infants'],
+  ]) {
+    const seq = getState().seq;
+    await toolbar(
+      `(()=>{const el=document.getElementById('theme-${item}');el.value='${value}';el.dispatchEvent(new Event('change',{bubbles:true}))})()`
+    );
+    await until(() => getState().seq > seq && getState().theme[item] === value, 'apply ' + value);
+    await record('theme ' + value);
+  }
+  assert.deepEqual(getState().theme.breaks, [13945, 19602, 26747]);
+  const seq = getState().seq;
+  brush('SCATTER');
+  await until(() => getState().seq > seq, 'new axes');
+  await until(async () => (await snapshot())?.rev === getState().rev, 'recomputed selection table');
+  await record('new axes');
+  assert.deepEqual((await snapshot()).keys, records['new axes'].keys);
   assert.deepEqual(errors, []);
+  fs.writeFileSync(path.join(process.env.GEODA_CAPTURE, 'desktop.json'), JSON.stringify(records, null, 2));
   console.log('PASS 12 directed links, GPU pixels, sorted table, undo, paging, reload, stale input');
 };

@@ -1,0 +1,100 @@
+import React from 'react';
+
+const methods = [
+  ['quantile', 'Quantile'],
+  ['equal', 'Equal interval'],
+  ['jenks', 'Natural breaks'],
+];
+const counts = Array.from({ length: 8 }, (_, i) => [i + 2, i + 2]);
+
+// Both hosts use the same controlled fields. Only the Rust response provides
+// the legend and row colors. Changing a variable never issues a brush.
+export function ThemeControls({ theme, onChange }) {
+  if (!theme) return null;
+  const { x, y, field, method, k, columns } = theme;
+  const current = { x, y, field, method, k };
+  const numeric = columns.map((column) => [column, column]);
+  const input = (name, label, title, options) => (
+    <label className={'gda-picker gda-picker-' + name} title={title}>
+      <span>{label}</span>
+      <select
+        id={'theme-' + name}
+        value={current[name]}
+        aria-label={title}
+        onChange={(event) =>
+          onChange({ ...current, [name]: name === 'k' ? Number(event.target.value) : event.target.value })
+        }
+      >
+        {options.map(([value, text]) => (
+          <option key={value} value={value}>
+            {text}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  return (
+    <div className="gda-controls" role="group" aria-label="Plot variables and map style">
+      <style>{`
+        .gda-controls{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;min-width:0;
+          color:#415a72;font:500 12px system-ui;font-variant-numeric:tabular-nums}
+        .gda-controls .gda-picker{display:flex;gap:6px;align-items:center;min-width:0;
+          white-space:nowrap;flex:1 1 134px}
+        .gda-controls .gda-picker-field{flex-basis:150px}
+        .gda-controls .gda-picker-method{flex-basis:186px}
+        .gda-controls .gda-picker-k{flex:0 0 110px}
+        .gda-picker select{flex:1 1 auto;width:0;min-width:0;height:28px;padding:0 4px;
+          background:white;border:1px solid #bdcdda;border-radius:5px;font:500 12px system-ui;
+          color:#153e5e;text-overflow:ellipsis;cursor:pointer}
+        .gda-picker select:hover{border-color:#418693}
+        .gda-picker select:focus-visible{outline:2px solid #007a78;outline-offset:1px}
+        .gda-controls .gda-picker-x span,.gda-controls .gda-picker-y span{
+          background:#d9efec;color:#086763;text-align:center;padding:3px 6px;border-radius:4px}
+      `}</style>
+      {input('x', 'X', 'Scatter X and histogram', numeric)}
+      {input('y', 'Y', 'Scatter Y', numeric)}
+      {input('field', 'Map', 'Map variable', numeric)}
+      {input('method', 'Method', 'Classification method', methods)}
+      {input('k', 'Classes', 'Number of classes', counts)}
+    </div>
+  );
+}
+
+export function Legend({ theme }) {
+  if (!theme) return null;
+  const { legend, field } = theme;
+  return (
+    <div className="gda-legend" role="list" aria-label={field + ' legend, all observations'}>
+      <style>{`
+        .gda-legend{display:flex;align-items:center;gap:6px 14px;min-width:0;flex-wrap:wrap;
+          color:#30465e;font:12px system-ui;font-variant-numeric:tabular-nums}
+        .gda-legend-title{font-weight:650;color:#174475;overflow:hidden;
+          white-space:nowrap;text-overflow:ellipsis;max-width:125px}
+        .gda-class{display:flex;align-items:center;gap:5px;white-space:nowrap;min-width:0;
+          flex:0 1 auto}
+        .gda-swatch{width:14px;height:14px;box-shadow:inset 0 0 0 1px #19386022;
+          border-radius:3px;flex:none}
+        .gda-class-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .gda-class-total{color:#65758a;font-size:11px}
+      `}</style>
+      <span className="gda-legend-title" title={field}>
+        {field}
+      </span>
+      {legend.map(({ label, count, color }) => (
+        <span
+          role="listitem"
+          className="gda-class"
+          data-legend-item=""
+          data-count={count}
+          data-color={color}
+          key={color}
+          title={label + ' · ' + count.toLocaleString('en-US') + ' observations'}
+        >
+          <span className="gda-swatch" aria-hidden="true" style={{ backgroundColor: color }} />
+          <span className="gda-class-label">{label}</span>
+          <span className="gda-class-total">({count.toLocaleString('en-US')})</span>
+        </span>
+      ))}
+    </div>
+  );
+}

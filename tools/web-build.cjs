@@ -1,0 +1,22 @@
+const fs = require('node:fs');
+const esbuild = require('esbuild');
+const out = 'dist/web/';
+fs.mkdirSync(out + 'guerry', { recursive: true });
+esbuild.buildSync({
+  entryPoints: ['apps/web/main.js'],
+  bundle: true,
+  minify: true,
+  format: 'esm',
+  loader: { '.wgsl': 'text' },
+  outfile: out + 'app.js',
+});
+fs.copyFileSync('target/wasm32-unknown-unknown/release/geoda_plot_core.wasm', out + 'geoda.wasm');
+fs.copyFileSync('apps/web/index.html', out + 'index.html');
+fs.copyFileSync('assets/demo/Guerry.geojson', out + 'Guerry.geojson');
+for (const name of fs.readdirSync('assets/demo/guerry'))
+  fs.copyFileSync('assets/demo/guerry/' + name, out + 'guerry/' + name);
+const grid = fs.readFileSync('apps/desktop/table.css', 'utf8');
+fs.writeFileSync(
+  out + 'style.css',
+  fs.readFileSync('apps/web/style.css', 'utf8') + '\n@scope (.table-host){\n' + grid + '\n}'
+);

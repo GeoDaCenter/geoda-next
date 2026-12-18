@@ -222,6 +222,15 @@ impl Dataset {
         self.index.get(key).copied()
     }
 
+    pub fn numeric_names(&self) -> Vec<String> {
+        self.columns
+            .iter()
+            .zip(&self.data)
+            .filter(|(_, column)| matches!(column.values, Values::Number(_)))
+            .map(|(name, _)| name.clone())
+            .collect()
+    }
+
     /// Analysis columns use NaN for unavailable values. The table returns JSON null.
     pub fn numeric(&self, name: &str) -> Vec<f64> {
         if let Some(col) = self.columns.iter().position(|n| n == name) {

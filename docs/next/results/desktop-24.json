@@ -1,0 +1,26 @@
+{
+  "scatter": {
+    "frames": 60,
+    "queueP50_ms": 13.801458499999999,
+    "queueP95_ms": 17.13125,
+    "brush_MiB": 405.81002044677734,
+    "peak_MiB": 408.52095794677734,
+    "maskSHA256": "5824414d2fc7ccea0aef2c782ada507ddb30603c08b06f97a4f4bc39f461902c"
+  },
+  "map": {
+    "frames": 60,
+    "queueP50_ms": 13.4626875,
+    "queueP95_ms": 16.843625,
+    "brush_MiB": 398.1148910522461,
+    "peak_MiB": 400.9430160522461,
+    "maskSHA256": "8c45e4671624aac8516872065a962cf3b51db6caa1d1084bfbad703c3bdf6e12"
+  },
+  "long": {
+    "frames": 360,
+    "queueP50_ms": 14.266354,
+    "queueP95_ms": 18.308999999999997,
+    "brush_MiB": 403.8804016113281,
+    "peak_MiB": 407.4429016113281,
+    "maskSHA256": "b3ce11fe9ff0943055f9609d0d23434a9b81f130a48e6e34a6e2508cb15989dd"
+  }
+}

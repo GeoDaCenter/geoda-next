@@ -1,4 +1,4 @@
-use super::{App, Base, Data, Event, Kind};
+use super::{App, Base, Data, Event};
 use serde::Deserialize;
 use serde_json::json;
 use std::path::PathBuf;
@@ -25,6 +25,14 @@ pub enum Command {
         base: String,
         mode: String,
         keys: Vec<String>,
+    },
+    Theme {
+        epoch: String,
+        x: String,
+        y: String,
+        field: String,
+        method: String,
+        k: usize,
     },
     Open {
         path: PathBuf,
@@ -98,6 +106,22 @@ impl App {
                 .map_err(|e| e.to_string())?;
                 self.link();
             }
+            Command::Theme {
+                epoch,
+                x,
+                y,
+                field,
+                method,
+                k,
+            } => {
+                check_epoch(self.epoch, &epoch)?;
+                self.data.set_theme(&x, &y, &field, &method, k)?;
+                self.gpu.reload(&self.data);
+                for v in &mut self.views {
+                    v.configure(&self.gpu, &self.data, &self.base);
+                }
+                self.link();
+            }
             Command::Open { path } => {
                 if self.loading {
                     return Err("Busy".into());
@@ -106,7 +130,7 @@ impl App {
                 let proxy = self.proxy.clone();
                 let dir = self.dir.clone();
                 std::thread::spawn(move || {
-                    let result = Data::load(&path).map(|d| {
+                    let result = crate::model::load(&path).map(|d| {
                         let base = Base::load(&dir, d.extent);
                         Box::new((d, base))
                     });
@@ -131,20 +155,9 @@ impl App {
         self.link();
     }
 }
-impl Data {
-    pub fn title(&self, k: Kind, i: usize) -> String {
-        format!("{} · {} {:02}", k.title(), self.name, i + 1)
-    }
-    pub fn basemap(&self) -> bool {
-        // The six offline country tiles only cover western Europe.
-        let [x, y, w, h] = self.extent;
-        let t = std::f64::consts::PI / 8.;
-        x >= -t && x + w <= t && y >= -4. * t && y + h <= -t
-    }
-}
 #[test]
 fn sorted_page_keys_and_atomic_failures() {
-    let mut d = Data::load(
+    let mut d = crate::model::load(
         &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/demo/Guerry.geojson"),
     )
     .unwrap();

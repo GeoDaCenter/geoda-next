@@ -90,7 +90,7 @@ impl App {
         let d = &self.data;
         let stats = json!({"seq":self.seq,"epoch":self.epoch.to_string(),"rev":d.table.store.revision().to_string(),
             "selected":d.table.store.count(),"rows":d.rows.len(),"slope":d.plot.statistics()[6],"calls":d.calls,
-            "undo":d.table.store.can_undo(),"name":d.name,"x":d.table.dataset().x_name,"y":d.table.dataset().y_name});
+            "undo":d.table.store.can_undo(),"name":d.name,"x":d.theme.x,"y":d.theme.y,"theme":d.theme.metadata()});
         println!("GEODA_STATS {stats}");
     }
     fn link(&mut self) -> usize {
@@ -116,7 +116,7 @@ impl App {
             assert_eq!(d.plot.selection(), d.table.store.bits());
             println!(
                 "GEODA_LINK {}",
-                json!({"keys":keys,"bins":d.plot.counts().1,"drawn":drawn,"layouts":layouts})
+                json!({"keys":keys,"bins":d.plot.counts().1,"drawn":drawn,"layouts":layouts,"statistics":d.plot.statistics(),"total":d.plot.counts().0,"colors":if d.rows.len()==85 {Some(&d.theme.colors)}else{None}})
             );
         }
         self.notify();
@@ -481,7 +481,7 @@ fn main() {
     } else {
         "Guerry.geojson"
     };
-    let data = Data::load(&dir.join(sample)).expect("bundled demo");
+    let data = model::load(&dir.join(sample)).expect("bundled demo");
     let base = Base::load(&dir, data.extent);
     let gpu = Gpu::new(&data);
     let mut app = App {

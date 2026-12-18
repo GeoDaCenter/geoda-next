@@ -247,12 +247,12 @@ impl Base {
                 false,
                 [68, 91, 111],
             );
-            labels.push((w / 2. - 6., h - 6., data.table.dataset().x_name.clone()));
+            labels.push((w / 2. - 6., h - 6., data.theme.x.clone()));
             labels.push((
                 16.,
                 19.,
                 if k == Kind::Scatter {
-                    data.table.dataset().y_name.as_str()
+                    data.theme.y.as_str()
                 } else {
                     "Frequency"
                 }
@@ -289,12 +289,11 @@ impl Base {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::Data;
 
     #[test]
     fn offline_layers_and_frequency_labels() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/demo");
-        let d = Data::load(&dir.join("Points.geojson")).unwrap();
+        let d = crate::model::load(&dir.join("Points.geojson")).unwrap();
         let b = Base::load(&dir, d.extent);
         assert!(!b.cities.is_empty() && !b.land.is_empty() && !b.rivers.is_empty());
         for size in [[285., 199.], [858., 430.]] {

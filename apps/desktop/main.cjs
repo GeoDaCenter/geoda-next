@@ -8,6 +8,12 @@ const { createTable } = require('./table.cjs');
 const link = process.argv.includes('--link-test');
 const bench = process.argv.includes('--benchmark'),
   smoke = process.argv.includes('--smoke');
+// Keep the benchmark's 24-window geometry independent of the interactive controls.
+const panelHeight = bench || smoke ? 0 : 92;
+function drawingArea() {
+  const { x, y, width, height } = screen.getPrimaryDisplay().workArea;
+  return { x, y: y + panelHeight, width, height: height - panelHeight };
+}
 const out =
   ((bench || smoke || link) && process.env.GEODA_TRIAL) ||
   (bench || smoke || link
@@ -44,7 +50,7 @@ function showTable() {
     table.show();
     return;
   }
-  const { x, y, width, height } = screen.getPrimaryDisplay().workArea;
+  const { x, y, width, height } = drawingArea();
   const w = Math.floor(width / 2),
     h = Math.floor((height - 90) / 2);
   table = createTable({ send, bounds: { x: x + w, y: y + 90 + h, width: w - 6, height: h - 8 } });
@@ -60,13 +66,35 @@ function openFile(path) {
   loading = true;
   send({ op: 'open', path });
 }
+ipcMain.on('theme', (event, epoch, settings) => {
+  if (
+    bench ||
+    closing ||
+    event.sender !== win.webContents ||
+    event.senderFrame !== win.webContents.mainFrame ||
+    !latest?.theme ||
+    latest.epoch !== epoch ||
+    !settings
+  )
+    return;
+  const { x, y, field, method, k } = settings;
+  if (
+    ![x, y, field].every((name) => latest.theme.columns.includes(name)) ||
+    !['quantile', 'equal', 'jenks'].includes(method) ||
+    !Number.isInteger(k) ||
+    k < 2 ||
+    k > 9
+  )
+    return;
+  send({ op: 'theme', epoch, x, y, field, method, k });
+});
 ipcMain.on('action', async (event, action, epoch, base) => {
   if (event.sender !== win.webContents || bench || closing || !latest) return;
   if (action === 'TABLE') return showTable();
   if (action === 'OPEN' && !loading) {
     const result = await dialog.showOpenDialog(win, {
       title: 'Open geographic data',
-      filters: [{ name: 'GeoJSON · WGS84', extensions: ['geojson', 'json'] }],
+      filters: [{ name: 'GeoJSON or Shapefile · WGS84', extensions: ['geojson', 'json', 'shp'] }],
       properties: ['openFile'],
     });
     if (!result.canceled) openFile(result.filePaths[0]);
@@ -111,7 +139,7 @@ ipcMain.on('commit', (event, rev, n) => {
 });
 ipcMain.once('ready', (event) => {
   assert(event.sender === win.webContents);
-  const { x, y, width, height } = screen.getPrimaryDisplay().workArea;
+  const { x, y, width, height } = drawingArea();
   child = spawn(
     path.resolve(__dirname, '../../target/release/geoda-winit'),
     [path.resolve(__dirname, '../../assets/demo')],
@@ -156,7 +184,7 @@ ipcMain.once('ready', (event) => {
     if (tag === 'GEODA_ERROR') {
       if (message.op === 'open') loading = false;
       if (link) errors.push(message);
-      else if (message.op === 'open') dialog.showErrorBox('Could not open GeoJSON', message.error);
+      else if (message.op === 'open') dialog.showErrorBox('Could not open geographic data', message.error);
       else console.warn('Selection or page rejected', message.error);
       return;
     }
@@ -174,12 +202,13 @@ ipcMain.once('ready', (event) => {
         JSON.stringify([...app.getAppMetrics().map(({ pid, type }) => [pid, type]), [child.pid, 'Rust']])
       );
     }
-    const state = { ...message, selectionRev: message.rev, rev, bench };
+    const state = { ...message, selectionRev: message.rev, rev, bench, showTheme: panelHeight > 0 };
     if (bench || smoke) states.push(state);
     if (!win.isDestroyed()) win.webContents.send('stats', state);
     if (first && link)
       require('../../tools/link.cjs')({
         getTable: () => table,
+        getToolbar: () => win,
         getState: () => latest,
         click,
         send,
@@ -230,7 +259,7 @@ app.whenReady().then(async () => {
     x: x + Math.floor((width - 1050) / 2),
     y: y + 4,
     width: 1050,
-    height: 76,
+    height: 76 + panelHeight,
     resizable: false,
     fullscreenable: false,
     alwaysOnTop: true,

@@ -124,3 +124,5 @@ if __name__ == '__main__':
     print(out, flush=True)
     results = {case: run(out,case) for case in cases}
     (out/'summary.json').write_text(json.dumps(results,indent=2))
+    if 'GEODA_RESULTS' in os.environ:
+        (Path(os.environ['GEODA_RESULTS'])/'windows.json').write_text(json.dumps(results, indent=2))

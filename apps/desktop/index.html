@@ -105,6 +105,31 @@
       background: #007a78;
       border-radius: 4px;
     }
+    #theme-panel {
+      position: absolute;
+      top: 76px;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      border-top: 1px solid #d3dce6;
+      background: #eff4f8;
+      display: grid;
+      gap: 6px;
+      padding: 10px 20px;
+      grid-template-rows: 28px 1fr;
+      -webkit-app-region: no-drag;
+    }
+    #theme-panel .gda-legend {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+    #theme-panel .gda-class {
+      flex-shrink: 0;
+    }
+    #theme-panel .gda-legend-title {
+      flex-shrink: 0;
+    }
   </style>
   <main></main>
   <script src="../../dist/toolbar.js"></script>
