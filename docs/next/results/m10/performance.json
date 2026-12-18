@@ -1,0 +1,1105 @@
+{
+  "passed": true,
+  "full": true,
+  "stage": "M8 performance",
+  "hz": 60,
+  "seconds": 60,
+  "rows": 100000,
+  "workload": "23 independent GPU surfaces and 1 table. Additional desktop toolbar included in memory.",
+  "measurement": "Deadline to GPU queue and DOM acknowledgment including coalesced inputs. Not display scanout. Median of three runs, maximum peak memory, summed input counts.",
+  "pointsSHA256": "6d361c10852b1afcc9bb34c1a1794938f897a3d2b5a3c05af1224aac9db37f40",
+  "viewsSHA256": "be21bcd630a94c722ba5f02590d60963f525f8072e9545d660ed16eb1f608e07",
+  "m7SHA256": "fc94be8487403b46f742c61ad1b9b28cce4766c8c558b31c5329dd8b44ffdff8",
+  "finalCount": 81689,
+  "views": [
+    [
+      0,
+      100,
+      50,
+      50
+    ],
+    [
+      1,
+      2,
+      3,
+      0
+    ],
+    [
+      2,
+      2,
+      2,
+      0
+    ],
+    [
+      0,
+      112,
+      44,
+      45
+    ],
+    [
+      1,
+      0,
+      2,
+      0
+    ],
+    [
+      2,
+      3,
+      3,
+      0
+    ],
+    [
+      0,
+      118,
+      55,
+      44
+    ],
+    [
+      1,
+      0,
+      3,
+      0
+    ],
+    [
+      2,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      124,
+      43,
+      56
+    ],
+    [
+      1,
+      1,
+      2,
+      0
+    ],
+    [
+      2,
+      1,
+      1,
+      0
+    ],
+    [
+      0,
+      128,
+      56,
+      57
+    ],
+    [
+      1,
+      1,
+      3,
+      0
+    ],
+    [
+      2,
+      2,
+      3,
+      0
+    ],
+    [
+      0,
+      135,
+      45,
+      50
+    ],
+    [
+      1,
+      2,
+      0,
+      0
+    ],
+    [
+      2,
+      0,
+      2,
+      0
+    ],
+    [
+      0,
+      142,
+      53,
+      48
+    ],
+    [
+      1,
+      3,
+      1,
+      0
+    ],
+    [
+      2,
+      1,
+      3,
+      0
+    ],
+    [
+      0,
+      150,
+      50,
+      58
+    ],
+    [
+      1,
+      3,
+      2,
+      0
+    ]
+  ],
+  "histograms": [
+    [
+      0,
+      6899,
+      13153,
+      18407,
+      20118,
+      14614,
+      7901,
+      597
+    ],
+    [
+      0,
+      5382,
+      17463,
+      20992,
+      20920,
+      16932,
+      0,
+      0
+    ],
+    [
+      7502,
+      9579,
+      10914,
+      10984,
+      11479,
+      11362,
+      10992,
+      8877
+    ],
+    [
+      9893,
+      9947,
+      9862,
+      9995,
+      10142,
+      10395,
+      10686,
+      10769
+    ],
+    [
+      0,
+      0,
+      10153,
+      32513,
+      29634,
+      9389,
+      0,
+      0
+    ],
+    [
+      1341,
+      10210,
+      13098,
+      14036,
+      14787,
+      14449,
+      11893,
+      1875
+    ],
+    [
+      141,
+      5688,
+      15574,
+      19997,
+      20578,
+      15078,
+      4633,
+      0
+    ]
+  ],
+  "pixels": {
+    "native": "2c8d07c95712dbf25326331134c5bf881482023234e2bff2a75fd3e9b7f8ea6e",
+    "web": "6a7598f897540e30ec62aaac9fb442be4eb0959d1d7a373e3de7e16fc0b8ab6b"
+  },
+  "trials": [
+    {
+      "delivered": 3600,
+      "gpuSamples": 3600,
+      "inputs": 3600,
+      "skipped": 0,
+      "mergedPct": 0.0,
+      "maxPending": 1,
+      "startMs": {
+        "p50": 1.046,
+        "p95": 1.063,
+        "p99": 1.071,
+        "max": 1.103
+      },
+      "gpuMs": {
+        "p50": 16.021,
+        "p95": 18.919,
+        "p99": 19.94,
+        "max": 23.473
+      },
+      "linkedMs": {
+        "p50": 16.021,
+        "p95": 18.919,
+        "p99": 19.94,
+        "max": 23.473
+      },
+      "allInputsMs": {
+        "p50": 16.021,
+        "p95": 18.919,
+        "p99": 19.94,
+        "max": 23.473
+      },
+      "finalMs": 16.117,
+      "finalCount": 81689,
+      "host": "desktop",
+      "trial": 1,
+      "duration": 60.025,
+      "roles": [
+        "browser",
+        "gpu-process",
+        "native",
+        "renderer",
+        "utility"
+      ],
+      "maxProcesses": 6,
+      "memorySamples": 1127,
+      "initialMiB": 482.69,
+      "brushMiB": 591.9,
+      "peakMiB": 626.3,
+      "pausedMiB": 441.41,
+      "plot": [
+        512,
+        256
+      ],
+      "visible": true,
+      "dpr": 2,
+      "osWindowCount": 25,
+      "traceSHA256": "515a947d6a882d651c5184a4606c07f7509b5fbd486e85163af47cb56c56e19d",
+      "memorySHA256": "05feeeb38887d30f85de0e39a11454498ef6008cd7a2d7931885a64b0d663012",
+      "first20s": {
+        "p50": 11.95,
+        "p95": 14.347,
+        "p99": 15.258,
+        "max": 15.965
+      },
+      "last30s": {
+        "p50": 17.157,
+        "p95": 19.259,
+        "p99": 20.415,
+        "max": 23.473
+      },
+      "overOneInterval": 1395,
+      "overTwoIntervals": 0,
+      "copiesPerFrame": 0,
+      "peakGpuPending": 2,
+      "gpuCompletion": "queue-callback",
+      "legacyDraw": false
+    },
+    {
+      "delivered": 3600,
+      "gpuSamples": 3600,
+      "inputs": 3600,
+      "skipped": 0,
+      "mergedPct": 0.0,
+      "maxPending": 2,
+      "startMs": {
+        "p50": 1.267,
+        "p95": 2.167,
+        "p99": 2.4,
+        "max": 6.1
+      },
+      "gpuMs": {
+        "p50": 11.567,
+        "p95": 14.567,
+        "p99": 17.033,
+        "max": 29.6
+      },
+      "linkedMs": {
+        "p50": 11.567,
+        "p95": 14.567,
+        "p99": 17.033,
+        "max": 29.6
+      },
+      "allInputsMs": {
+        "p50": 11.567,
+        "p95": 14.567,
+        "p99": 17.033,
+        "max": 29.6
+      },
+      "finalMs": 11.867,
+      "finalCount": 81689,
+      "host": "web",
+      "trial": 1,
+      "duration": 59.979,
+      "roles": [
+        "browser",
+        "gpu-process",
+        "other",
+        "renderer",
+        "utility"
+      ],
+      "maxProcesses": 11,
+      "memorySamples": 1101,
+      "initialMiB": 956.18,
+      "brushMiB": 927.21,
+      "peakMiB": 1095.65,
+      "pausedMiB": 746.54,
+      "blankMiB": 156.86,
+      "incrementalMiB": 770.35,
+      "browser": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "adapter": "apple",
+      "architecture": "metal-3",
+      "canvas": [
+        2360,
+        1336
+      ],
+      "worker": {
+        "name": "geoda-core",
+        "dedicated": true,
+        "wasm": true,
+        "maxDepth": 2,
+        "restarts": 0
+      },
+      "plot": [
+        512,
+        256
+      ],
+      "visible": true,
+      "dpr": 2,
+      "osWindowCount": 24,
+      "traceSHA256": "e9b600b14a5730d74c233e2343890daf62d9913ac0641af1b0977c8c692da576",
+      "memorySHA256": "76038c213fb6dfe005d3ed5ba162f8b0e1a02ed6318dab10114e53fad4a868d6",
+      "first20s": {
+        "p50": 11.533,
+        "p95": 14.5,
+        "p99": 17.133,
+        "max": 29.6
+      },
+      "last30s": {
+        "p50": 11.6,
+        "p95": 14.733,
+        "p99": 16.9,
+        "max": 26.1
+      },
+      "overOneInterval": 41,
+      "overTwoIntervals": 0,
+      "copiesPerFrame": 0,
+      "peakGpuPending": 2,
+      "backgroundLayers": 16
+    },
+    {
+      "delivered": 3600,
+      "gpuSamples": 3600,
+      "inputs": 3600,
+      "skipped": 0,
+      "mergedPct": 0.0,
+      "maxPending": 2,
+      "startMs": {
+        "p50": 1.267,
+        "p95": 1.633,
+        "p99": 2.133,
+        "max": 5.867
+      },
+      "gpuMs": {
+        "p50": 11.7,
+        "p95": 16.267,
+        "p99": 19.3,
+        "max": 35.367
+      },
+      "linkedMs": {
+        "p50": 11.7,
+        "p95": 16.267,
+        "p99": 19.3,
+        "max": 35.367
+      },
+      "allInputsMs": {
+        "p50": 11.7,
+        "p95": 16.267,
+        "p99": 19.3,
+        "max": 35.367
+      },
+      "finalMs": 15.167,
+      "finalCount": 81689,
+      "host": "web",
+      "trial": 2,
+      "duration": 59.983,
+      "roles": [
+        "browser",
+        "gpu-process",
+        "other",
+        "renderer",
+        "utility"
+      ],
+      "maxProcesses": 12,
+      "memorySamples": 1102,
+      "initialMiB": 955.23,
+      "brushMiB": 930.91,
+      "peakMiB": 1110.12,
+      "pausedMiB": 741.8,
+      "blankMiB": 156.81,
+      "incrementalMiB": 774.11,
+      "browser": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "adapter": "apple",
+      "architecture": "metal-3",
+      "canvas": [
+        2360,
+        1336
+      ],
+      "worker": {
+        "name": "geoda-core",
+        "dedicated": true,
+        "wasm": true,
+        "maxDepth": 2,
+        "restarts": 0
+      },
+      "plot": [
+        512,
+        256
+      ],
+      "visible": true,
+      "dpr": 2,
+      "osWindowCount": 24,
+      "traceSHA256": "f266047344d047a266f1c3f950790d5a4e088c4607f063ac822afee2c1d3d808",
+      "memorySHA256": "fede199ba94af57d8d6369db5f9dfb4d0b9b32755a24b60c12c47b0caea684b6",
+      "first20s": {
+        "p50": 11.567,
+        "p95": 16.167,
+        "p99": 19.067,
+        "max": 35.367
+      },
+      "last30s": {
+        "p50": 11.7,
+        "p95": 16.333,
+        "p99": 21.1,
+        "max": 26.733
+      },
+      "overOneInterval": 144,
+      "overTwoIntervals": 1,
+      "copiesPerFrame": 0,
+      "peakGpuPending": 2,
+      "backgroundLayers": 16
+    },
+    {
+      "delivered": 3600,
+      "gpuSamples": 3600,
+      "inputs": 3600,
+      "skipped": 0,
+      "mergedPct": 0.0,
+      "maxPending": 1,
+      "startMs": {
+        "p50": 1.037,
+        "p95": 1.165,
+        "p99": 1.189,
+        "max": 1.686
+      },
+      "gpuMs": {
+        "p50": 15.58,
+        "p95": 18.354,
+        "p99": 19.491,
+        "max": 21.938
+      },
+      "linkedMs": {
+        "p50": 15.58,
+        "p95": 18.354,
+        "p99": 19.491,
+        "max": 21.938
+      },
+      "allInputsMs": {
+        "p50": 15.58,
+        "p95": 18.354,
+        "p99": 19.491,
+        "max": 21.938
+      },
+      "finalMs": 19.628,
+      "finalCount": 81689,
+      "host": "desktop",
+      "trial": 2,
+      "duration": 59.993,
+      "roles": [
+        "browser",
+        "gpu-process",
+        "native",
+        "renderer",
+        "utility"
+      ],
+      "maxProcesses": 6,
+      "memorySamples": 1117,
+      "initialMiB": 477.79,
+      "brushMiB": 585.43,
+      "peakMiB": 614.1,
+      "pausedMiB": 428.27,
+      "plot": [
+        512,
+        256
+      ],
+      "visible": true,
+      "dpr": 2,
+      "osWindowCount": 25,
+      "traceSHA256": "40947b1bd0ef52c3afca66d09f6694b0655cd221029582eb77628850ba208f2e",
+      "memorySHA256": "6b64d62f220a5bbc2a930471fc882d921c04666c8737547aa203334031ac96ce",
+      "first20s": {
+        "p50": 11.588,
+        "p95": 13.252,
+        "p99": 14.05,
+        "max": 14.974
+      },
+      "last30s": {
+        "p50": 16.627,
+        "p95": 18.822,
+        "p99": 19.74,
+        "max": 21.938
+      },
+      "overOneInterval": 1001,
+      "overTwoIntervals": 0,
+      "copiesPerFrame": 0,
+      "peakGpuPending": 2,
+      "gpuCompletion": "queue-callback",
+      "legacyDraw": false
+    },
+    {
+      "delivered": 3600,
+      "gpuSamples": 3600,
+      "inputs": 3600,
+      "skipped": 0,
+      "mergedPct": 0.0,
+      "maxPending": 1,
+      "startMs": {
+        "p50": 2.05,
+        "p95": 2.07,
+        "p99": 2.079,
+        "max": 2.179
+      },
+      "gpuMs": {
+        "p50": 16.54,
+        "p95": 19.536,
+        "p99": 20.68,
+        "max": 22.498
+      },
+      "linkedMs": {
+        "p50": 16.54,
+        "p95": 19.536,
+        "p99": 20.68,
+        "max": 22.498
+      },
+      "allInputsMs": {
+        "p50": 16.54,
+        "p95": 19.536,
+        "p99": 20.68,
+        "max": 22.498
+      },
+      "finalMs": 16.72,
+      "finalCount": 81689,
+      "host": "desktop",
+      "trial": 3,
+      "duration": 60.014,
+      "roles": [
+        "browser",
+        "gpu-process",
+        "native",
+        "renderer",
+        "utility"
+      ],
+      "maxProcesses": 6,
+      "memorySamples": 1067,
+      "initialMiB": 479.07,
+      "brushMiB": 593.54,
+      "peakMiB": 616.63,
+      "pausedMiB": 437.4,
+      "plot": [
+        512,
+        256
+      ],
+      "visible": true,
+      "dpr": 2,
+      "osWindowCount": 25,
+      "traceSHA256": "7a2d4410c98a4d949bec7a53c325556a5393e0752b54027f7076e0d27c31cb31",
+      "memorySHA256": "db106eb112dd530fcc72e7e1d6cbff47a52d47f7170e003e73942cce27457a67",
+      "first20s": {
+        "p50": 12.859,
+        "p95": 15.045,
+        "p99": 15.995,
+        "max": 17.275
+      },
+      "last30s": {
+        "p50": 17.604,
+        "p95": 19.89,
+        "p99": 20.768,
+        "max": 22.498
+      },
+      "overOneInterval": 1747,
+      "overTwoIntervals": 0,
+      "copiesPerFrame": 0,
+      "peakGpuPending": 2,
+      "gpuCompletion": "queue-callback",
+      "legacyDraw": false
+    },
+    {
+      "delivered": 3600,
+      "gpuSamples": 3600,
+      "inputs": 3600,
+      "skipped": 0,
+      "mergedPct": 0.0,
+      "maxPending": 2,
+      "startMs": {
+        "p50": 1.233,
+        "p95": 1.533,
+        "p99": 1.8,
+        "max": 6.633
+      },
+      "gpuMs": {
+        "p50": 12.267,
+        "p95": 15.333,
+        "p99": 18.967,
+        "max": 29.433
+      },
+      "linkedMs": {
+        "p50": 12.267,
+        "p95": 15.333,
+        "p99": 18.967,
+        "max": 29.433
+      },
+      "allInputsMs": {
+        "p50": 12.267,
+        "p95": 15.333,
+        "p99": 18.967,
+        "max": 29.433
+      },
+      "finalMs": 11.767,
+      "finalCount": 81689,
+      "host": "web",
+      "trial": 3,
+      "duration": 59.985,
+      "roles": [
+        "browser",
+        "gpu-process",
+        "other",
+        "renderer",
+        "utility"
+      ],
+      "maxProcesses": 12,
+      "memorySamples": 1100,
+      "initialMiB": 959.03,
+      "brushMiB": 933.42,
+      "peakMiB": 1120.4,
+      "pausedMiB": 752.95,
+      "blankMiB": 160.46,
+      "incrementalMiB": 772.96,
+      "browser": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "adapter": "apple",
+      "architecture": "metal-3",
+      "canvas": [
+        2360,
+        1336
+      ],
+      "worker": {
+        "name": "geoda-core",
+        "dedicated": true,
+        "wasm": true,
+        "maxDepth": 2,
+        "restarts": 0
+      },
+      "plot": [
+        512,
+        256
+      ],
+      "visible": true,
+      "dpr": 2,
+      "osWindowCount": 24,
+      "traceSHA256": "b50994a3ebf74f70fea1495e5075c6e5d874237602030b46657b440dd075dde6",
+      "memorySHA256": "5f2d5d82de040f1ff858f84fb2f42aaffee8320f8cb769eb114654270ca77cd3",
+      "first20s": {
+        "p50": 12.233,
+        "p95": 15.1,
+        "p99": 19.133,
+        "max": 29.433
+      },
+      "last30s": {
+        "p50": 12.267,
+        "p95": 15.2,
+        "p99": 17.767,
+        "max": 25.1
+      },
+      "overOneInterval": 71,
+      "overTwoIntervals": 0,
+      "copiesPerFrame": 0,
+      "peakGpuPending": 2,
+      "backgroundLayers": 16
+    }
+  ],
+  "heterogeneous": {
+    "desktop": {
+      "p50": 16.021,
+      "p95": 18.919,
+      "p99": 19.94,
+      "brushMiB": 591.9,
+      "pausedMiB": 437.4,
+      "finalMs": 16.72,
+      "peakMiB": 626.3,
+      "delivered": 10800,
+      "skipped": 0
+    },
+    "web": {
+      "p50": 11.7,
+      "p95": 15.333,
+      "p99": 18.967,
+      "brushMiB": 930.91,
+      "pausedMiB": 746.54,
+      "finalMs": 11.867,
+      "peakMiB": 1120.4,
+      "delivered": 10800,
+      "skipped": 0
+    }
+  },
+  "stability": {
+    "desktop": {
+      "minP95": 18.354,
+      "maxP95": 19.536,
+      "worstLateRatio": 1.4203,
+      "spreadRatio": 1.0644,
+      "stable": false
+    },
+    "web": {
+      "minP95": 14.567,
+      "maxP95": 16.267,
+      "worstLateRatio": 1.0161,
+      "spreadRatio": 1.1167,
+      "stable": true
+    }
+  },
+  "repeatedSinglePair": {
+    "desktop": {
+      "p50": 5.316,
+      "p95": 6.763,
+      "p99": 7.203,
+      "brushMiB": 488.6,
+      "pausedMiB": 368.26,
+      "finalMs": 6.716,
+      "peakMiB": 509.98,
+      "delivered": 3600,
+      "skipped": 0
+    },
+    "web": {
+      "p50": 7.267,
+      "p95": 9.067,
+      "p99": 10.067,
+      "brushMiB": 858.94,
+      "pausedMiB": 716.37,
+      "finalMs": 6.967,
+      "peakMiB": 1054.17,
+      "delivered": 3600,
+      "skipped": 0
+    }
+  },
+  "controls": [
+    {
+      "delivered": 3600,
+      "gpuSamples": 3600,
+      "inputs": 3600,
+      "skipped": 0,
+      "mergedPct": 0.0,
+      "maxPending": 1,
+      "startMs": {
+        "p50": 1.046,
+        "p95": 1.065,
+        "p99": 1.072,
+        "max": 1.131
+      },
+      "gpuMs": {
+        "p50": 5.316,
+        "p95": 6.763,
+        "p99": 7.203,
+        "max": 7.794
+      },
+      "linkedMs": {
+        "p50": 5.316,
+        "p95": 6.763,
+        "p99": 7.203,
+        "max": 7.794
+      },
+      "allInputsMs": {
+        "p50": 5.316,
+        "p95": 6.763,
+        "p99": 7.203,
+        "max": 7.794
+      },
+      "finalMs": 6.716,
+      "finalCount": 81689,
+      "host": "desktop",
+      "trial": 1,
+      "duration": 59.967,
+      "roles": [
+        "browser",
+        "gpu-process",
+        "native",
+        "renderer",
+        "utility"
+      ],
+      "maxProcesses": 6,
+      "memorySamples": 1117,
+      "initialMiB": 451.65,
+      "brushMiB": 488.6,
+      "peakMiB": 509.98,
+      "pausedMiB": 368.26,
+      "plot": [
+        512,
+        256
+      ],
+      "visible": true,
+      "dpr": 2,
+      "osWindowCount": 25,
+      "traceSHA256": "c2a31298b907eec03d24d48f99367d5affd4a34a4e0bc48ba89777b9c4bed2b0",
+      "memorySHA256": "fbfd2aa9991cd6c4c93a335ab0dfc54cc05ca7d9274b118df3eb4dbdb51e076f",
+      "first20s": {
+        "p50": 5.478,
+        "p95": 6.812,
+        "p99": 7.208,
+        "max": 7.598
+      },
+      "last30s": {
+        "p50": 5.279,
+        "p95": 6.764,
+        "p99": 7.221,
+        "max": 7.794
+      },
+      "overOneInterval": 0,
+      "overTwoIntervals": 0,
+      "copiesPerFrame": 19,
+      "peakGpuPending": 1,
+      "gpuCompletion": "queue-callback",
+      "legacyDraw": false
+    },
+    {
+      "delivered": 3600,
+      "gpuSamples": 3600,
+      "inputs": 3600,
+      "skipped": 0,
+      "mergedPct": 0.0,
+      "maxPending": 2,
+      "startMs": {
+        "p50": 1.133,
+        "p95": 2.167,
+        "p99": 2.333,
+        "max": 5.967
+      },
+      "gpuMs": {
+        "p50": 7.267,
+        "p95": 9.067,
+        "p99": 10.067,
+        "max": 22.967
+      },
+      "linkedMs": {
+        "p50": 7.267,
+        "p95": 9.067,
+        "p99": 10.067,
+        "max": 22.967
+      },
+      "allInputsMs": {
+        "p50": 7.267,
+        "p95": 9.067,
+        "p99": 10.067,
+        "max": 22.967
+      },
+      "finalMs": 6.967,
+      "finalCount": 81689,
+      "host": "web",
+      "trial": 1,
+      "duration": 59.999,
+      "roles": [
+        "browser",
+        "gpu-process",
+        "other",
+        "renderer",
+        "utility"
+      ],
+      "maxProcesses": 12,
+      "memorySamples": 1102,
+      "initialMiB": 950.65,
+      "brushMiB": 858.94,
+      "peakMiB": 1054.17,
+      "pausedMiB": 716.37,
+      "blankMiB": 155.53,
+      "incrementalMiB": 703.41,
+      "browser": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "adapter": "apple",
+      "architecture": "metal-3",
+      "canvas": [
+        2360,
+        1336
+      ],
+      "worker": {
+        "name": "geoda-core",
+        "dedicated": true,
+        "wasm": true,
+        "maxDepth": 2,
+        "restarts": 0
+      },
+      "plot": [
+        512,
+        256
+      ],
+      "visible": true,
+      "dpr": 2,
+      "osWindowCount": 24,
+      "traceSHA256": "e66ea7889f719add44eded87be9c24c3ee84f921ea9994d238ed2f6dd37d5637",
+      "memorySHA256": "0a6dfee48cf919d10db2f8a61a5cbfa556c30e6352fc33fa1c7df2c990c0094b",
+      "first20s": {
+        "p50": 7.167,
+        "p95": 8.933,
+        "p99": 9.9,
+        "max": 19.8
+      },
+      "last30s": {
+        "p50": 7.3,
+        "p95": 9.067,
+        "p99": 10.167,
+        "max": 22.967
+      },
+      "overOneInterval": 10,
+      "overTwoIntervals": 0,
+      "copiesPerFrame": 19,
+      "peakGpuPending": 2,
+      "backgroundLayers": 3
+    }
+  ],
+  "legacyDrawSingleTrial": {
+    "delivered": 3498,
+    "gpuSamples": 3498,
+    "inputs": 3600,
+    "skipped": 102,
+    "mergedPct": 2.833,
+    "maxPending": 1,
+    "startMs": {
+      "p50": 0.686,
+      "p95": 13.524,
+      "p99": 16.119,
+      "max": 16.656
+    },
+    "gpuMs": {
+      "p50": 15.101,
+      "p95": 31.838,
+      "p99": 34.6,
+      "max": 37.52
+    },
+    "linkedMs": {
+      "p50": 15.101,
+      "p95": 31.838,
+      "p99": 34.6,
+      "max": 37.52
+    },
+    "allInputsMs": {
+      "p50": 15.368,
+      "p95": 33.421,
+      "p99": 36.446,
+      "max": 40.059
+    },
+    "finalMs": 16.663,
+    "finalCount": 81689,
+    "host": "desktop",
+    "trial": 1,
+    "duration": 59.995,
+    "roles": [
+      "browser",
+      "gpu-process",
+      "native",
+      "renderer",
+      "utility"
+    ],
+    "maxProcesses": 6,
+    "memorySamples": 1113,
+    "initialMiB": 478.19,
+    "brushMiB": 568.85,
+    "peakMiB": 589.38,
+    "pausedMiB": 434.16,
+    "plot": [
+      512,
+      256
+    ],
+    "visible": true,
+    "dpr": 2,
+    "osWindowCount": 25,
+    "traceSHA256": "5fba390cef1c4b9b896ebaa8db08e1050aaf38066e42bce3755dafb11117d95d",
+    "memorySHA256": "38528b8df8184da5bed3c8d9ec1da22154fc79ccd5f8cd21773dc7898466ff35",
+    "first20s": {
+      "p50": 12.24,
+      "p95": 13.783,
+      "p99": 14.671,
+      "max": 15.668
+    },
+    "last30s": {
+      "p50": 21.088,
+      "p95": 34.474,
+      "p99": 37.072,
+      "max": 40.059
+    },
+    "overOneInterval": 1633,
+    "overTwoIntervals": 185,
+    "copiesPerFrame": 0,
+    "peakGpuPending": 1,
+    "gpuCompletion": "wait",
+    "legacyDraw": true
+  },
+  "m6": {
+    "desktop": {
+      "p50": 16.337,
+      "p95": 40.019,
+      "p99": 45.028,
+      "brushMiB": 563.91,
+      "pausedMiB": 431.23,
+      "finalMs": 25.09,
+      "peakMiB": 588.19,
+      "delivered": 9974,
+      "skipped": 826
+    },
+    "web": {
+      "p50": 13.667,
+      "p95": 17.633,
+      "p99": 19.067,
+      "brushMiB": 903.23,
+      "pausedMiB": 747.95,
+      "finalMs": 16.167,
+      "peakMiB": 1079.43,
+      "delivered": 10800,
+      "skipped": 0
+    }
+  },
+  "m7": {
+    "desktop": {
+      "p50": 7.603,
+      "p95": 8.672,
+      "p99": 9.273,
+      "brushMiB": 489.9,
+      "pausedMiB": 388.16,
+      "finalMs": 8.267,
+      "peakMiB": 534.26,
+      "delivered": 10800,
+      "skipped": 0
+    },
+    "web": {
+      "p50": 17.4,
+      "p95": 19.333,
+      "p99": 22.933,
+      "brushMiB": 912.63,
+      "pausedMiB": 765.3,
+      "finalMs": 19.067,
+      "peakMiB": 1068.57,
+      "delivered": 10800,
+      "skipped": 0
+    }
+  },
+  "m7DesktopNoCopies": {
+    "p50": 14.912,
+    "p95": 33.45,
+    "p99": 39.103,
+    "max": 43.737
+  }
+}

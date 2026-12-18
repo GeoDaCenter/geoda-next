@@ -39,6 +39,10 @@ def scene(trace, host, histograms, *, legacy=False, capture=False):
         if capture:
             check(len(trace["pixels"]["wide"]) == 23, "missing full redraw comparison")
     if host == "desktop":
+        # One initial publication, six warmups, then one per dispatched stroke.
+        # Coalescing can skip deadlines (i) but never a table publication (seq).
+        check(all(s["seq"] == j for j, s in enumerate(samples, start=8)),
+              "unexpected native table publication during replay")
         check(trace["legacyDraw"] is legacy, "wrong desktop drawing path")
         check(trace["gpuCompletion"] == ("wait" if legacy else "queue-callback"), "GPU fence")
         check(all(s["start"] <= s["submitted"] <= s["gpu"] for s in samples), "early GPU ack")

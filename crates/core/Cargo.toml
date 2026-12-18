@@ -7,6 +7,7 @@ edition = "2021"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+libm = { version = "0.2.16", default-features = false }
 crc32fast = "1"
 serde = {version = "1", features = ["derive"]}
 serde_json = { version = "1", features = ["float_roundtrip"] }

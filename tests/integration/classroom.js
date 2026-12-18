@@ -15,6 +15,7 @@ async function inspect(name, measured) {
   const q = (sel) => doc.querySelector(sel);
   const cases = JSON.parse(q('#cases').textContent);
   const ids = [];
+  let comparisons=0;
   for (const c of cases) {
     check(q('#title').textContent === c.title && q('#scope').dataset.scope === c.scope, c.id);
     check(q('#list [aria-current]').hash === '#' + c.id && q('#source').href === c.source, c.id + ' links');
@@ -26,6 +27,17 @@ async function inspect(name, measured) {
       const key = row.cells[0].textContent;
       check(row.cells.length === (measured ? 3 : 2) && key in c.expected, key);
       if (measured) check(row.cells[2].textContent.length > 0 && key in c.observed, key + ' observed');
+    }
+    if(!measured||ADVANCED_GUIDE) {
+      const n=({'1.06':8,'2.04':3,'2.08':3,'2.11':4})[c.id]||0;
+      const trials=[...doc.querySelectorAll('#trials section')];
+      check(trials.length===n && q('#trials').hidden===!n,c.id+' advanced profiles');
+      for(const [i,t] of trials.entries()){
+        const key=c.trials[i];
+        check(t.innerText.includes(key.original)&&t.innerText.includes(key.title),c.id+' baseline');
+        if(measured) check(t.querySelector('.measured').innerText.includes(key.observed)&&key.highlight>0,c.id+' answer');
+        comparisons++;
+      }
     }
     ids.push(c.id);
     const filter = q('#filter');
@@ -43,12 +55,13 @@ async function inspect(name, measured) {
     await next;
   }
   check(q('#next').disabled && new Set(ids).size === 33, 'incomplete chapters');
+  if(!measured||ADVANCED_GUIDE)check(comparisons===18,'comparison total');
   return ids;
 }
 async function run() {
   const bundled = await inspect('guide', false);
   const measured = await inspect('checked', true);
   check(JSON.stringify(bundled) === JSON.stringify(measured), 'chapter order');
-  await post({ passed: true, bundled, measured });
+  await post({ passed: true, bundled, measured, ...(ADVANCED_GUIDE?{comparisons:18}:{}) });
 }
 run().catch((e) => post({ error: String(e.stack || e) }));

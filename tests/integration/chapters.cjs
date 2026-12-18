@@ -23,7 +23,7 @@ async function inspect(kind, action, params) {
   const all = (s) => Array.from(root().querySelectorAll(s));
   const frame = () => new Promise((r) => requestAnimationFrame(r));
   async function wait(f, tag) {
-    const end = performance.now() + 8000;
+    const end = performance.now() + 25000;
     do {
       const err = document.querySelector('[role=alert]');
       if (err) throw Error(kind + ' ' + err.textContent);
@@ -50,6 +50,23 @@ async function inspect(kind, action, params) {
   await wait(() => q('form button[type=submit]'), 'form');
   if (action === 'run') {
     const { x, options } = params;
+    if (params.advanced) {
+      if (q('[data-metric]')) {
+        all('form button')
+          .find((el) => el.textContent === 'Reset')
+          .click();
+        await frame();
+      }
+      while (all('[data-variable]').length > x.length) {
+        q('[data-remove]').click();
+        await frame();
+      }
+      while (all('[data-variable]').length < x.length) {
+        if (!q('[data-add]:enabled')) throw Error('Cannot add a field');
+        q('[data-add]').click();
+        await frame();
+      }
+    }
     for (const [i, v] of x.entries()) {
       const el = q('[data-variable="' + i + '"]');
       const other = Array.from(el.options, (o) => o.value).find((a) => a !== v);
@@ -58,9 +75,15 @@ async function inspect(kind, action, params) {
     }
     for (const [k, v] of Object.entries(options)) {
       const el = q('[data-setting="' + k + '"]');
-      await change(el, k === 'keys' ? '01' : Number(v) + 1);
+      if (!el) throw Error(kind + ' missing control ' + k);
+      if (params.advanced && el.disabled) {
+        if (el.value !== String(v)) throw Error('Inactive setting changed: ' + k);
+        continue;
+      }
+      if (el.tagName !== 'SELECT') await change(el, k === 'keys' ? '01' : Number(v) + 1);
       await change(el, v);
     }
+    if (params.advanced && q('[data-metric]')) throw Error('Stale results after parameter change');
     const submit = q('button[type=submit]');
     submit.scrollIntoView({ block: 'nearest' });
     if (!visible(submit) || submit.disabled) throw Error('Run unavailable');
@@ -76,6 +99,65 @@ async function inspect(kind, action, params) {
       points: all('[data-scatter] circle').length,
       polygons: all('[data-rate-map] path').length,
     };
+    if (params.advanced) {
+      const metrics = Object.fromEntries(
+        all('[data-metric]').map((el) => [el.dataset.metric, JSON.parse(el.title)])
+      );
+      // Read the actual downloadable CSV without writing to a user's Downloads folder.
+      const original = HTMLAnchorElement.prototype.click;
+      const create = URL.createObjectURL;
+      let contents, blob;
+      URL.createObjectURL = (b) => {
+        blob = b;
+        return create.call(URL, b);
+      };
+      try {
+        HTMLAnchorElement.prototype.click = function () {
+          if (this.download !== kind + '-results.csv') throw Error('Unexpected CSV filename');
+          contents = blob.text();
+        };
+        q('[data-export]').click();
+      } finally {
+        HTMLAnchorElement.prototype.click = original;
+        URL.createObjectURL = create;
+      }
+      const [header, ...lines] = (await contents).trim().split(/\r?\n/);
+      const keys = [],
+        exported = [];
+      for (const line of lines) {
+        const [key, ...values] = line.split(',');
+        keys.push(JSON.parse(key));
+        exported.push(values.map(Number));
+      }
+      result.output = { metrics, header, keys, values: exported.map((r) => r[0]) };
+      if (kind === 'tsne') {
+        const coordinates = () =>
+          all('[data-scatter] circle').map((dot) => dot.dataset.coordinate.split(',').map(Number));
+        const slider = q('[aria-label=Iteration]'),
+          last = slider.max;
+        if (JSON.stringify(exported) !== JSON.stringify(coordinates()))
+          throw Error('Scatter differs from CSV');
+        result.output.points = exported;
+        q('[data-play]').click();
+        await wait(() => q('[data-iteration]').dataset.iteration === '1', 'first iteration');
+        q('[data-play]').click();
+        await frame();
+        result.output.first = coordinates();
+        await change(slider, last);
+        if (JSON.stringify(exported) !== JSON.stringify(coordinates()))
+          throw Error('Replay differs from CSV');
+      } else if (params.stage === 'rates') {
+        result.map = all('[data-rate-map] path').map((el) => Number(el.dataset.value));
+      } else {
+        const marks = all('[data-regions] [data-slot]');
+        result.polygons = marks.length;
+        result.map = marks.map((el) => Number(el.querySelector('title').textContent.split(' · ')[1]));
+      }
+      q('form').scrollTop = 0;
+      q('article').scrollTop = 0;
+      await frame();
+      await frame();
+    }
     if (kind === 'change') {
       const palette = () =>
         all('[data-rate-map] path')
@@ -132,7 +214,7 @@ async function inspect(kind, action, params) {
         await frame();
       }
     } else {
-      const path = all('[data-rate-map] path')[slot];
+      const path = all('[data-rate-map] path, [data-regions] [data-slot]')[slot];
       path.scrollIntoView({ block: 'center' });
       path.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     }
@@ -144,6 +226,34 @@ async function inspect(kind, action, params) {
     );
     return slot;
   }
+  if (action === 'drag' || action === 'release') {
+    const svg = q('[data-scatter]');
+    const pointer = async (type, u, v) => {
+      const { x, y } = new DOMPoint(u, v).matrixTransform(svg.getScreenCTM());
+      svg.dispatchEvent(
+        new PointerEvent(type, { bubbles: true, clientX: x, clientY: y, button: 0, pointerId: 44 })
+      );
+      await frame();
+    };
+    if (action === 'drag') {
+      svg.scrollIntoView({ block: 'center' });
+      await frame();
+      await pointer('pointerdown', 20, 5);
+      await pointer('pointermove', 250, 253);
+      await wait(() => Number(root().dataset.count) > 1, 'drag preview');
+    } else {
+      await pointer('pointerup', 250, 253);
+      await wait(() => !q('[data-scatter] rect'), 'drag release');
+    }
+    return Number(root().dataset.count);
+  }
+  if (action === 'row') {
+    const el = all('[data-record]')[2];
+    el.scrollIntoView({ block: 'nearest' });
+    el.click();
+    await wait(() => el.ariaPressed === 'true' && root().dataset.count === '1', 'result to table');
+    return el.dataset.record;
+  }
   if (action === 'close') {
     q('[data-close]').click();
     return true;
@@ -151,9 +261,11 @@ async function inspect(kind, action, params) {
   throw Error('Unknown operation');
 }
 
-async function exercise(host, sensitivity = false) {
+async function exercise(host, sensitivity = false, plan = null) {
   const results = [];
-  const schedule = sensitivity
+  const schedule = plan
+    ? [[plan.sample, plan.rows, Object.keys(plan.methods)]]
+    : sensitivity
     ? [
         ['Guerry', 85, ['knn']],
         ['Chicago', 77, ['knn']],
@@ -162,11 +274,14 @@ async function exercise(host, sensitivity = false) {
   for (const [sample, rows, methods] of schedule) {
     await host.load(sample, rows);
     for (const method of methods) {
-      const config = cases[method];
+      const config = plan ? { menu: plan.stage === 'rates' ? 'Map' : 'Clusters' } : cases[method];
       const drive = await host.open(config.menu, method);
-      for (const k of sensitivity ? [1, 4, 8] : [null]) {
-        const settings =
-          k === null ? config : { ...config, options: { k, keys: sample === 'Guerry' ? '01, 02' : '1, 2' } };
+      for (const k of plan ? plan.methods[method] : sensitivity ? [1, 4, 8] : [null]) {
+        const settings = plan
+          ? { ...k, advanced: true, stage: plan.stage }
+          : k === null
+          ? config
+          : { ...config, options: { k, keys: sample === 'Guerry' ? '01, 02' : '1, 2' } };
         const entry = await drive('run', settings);
         const first = await drive('brush');
         const group = await host.check(first.count);
@@ -178,6 +293,14 @@ async function exercise(host, sensitivity = false) {
         if (entry.points || entry.polygons) {
           entry.clicked = await drive('mark');
           entry.fromPlot = await host.check(1);
+        }
+        if (method === 'tsne') {
+          entry.preview = await host.check(await drive('drag'));
+          entry.release = await host.check(await drive('release'));
+        }
+        if (plan) {
+          entry.rowKey = await drive('row');
+          entry.fromRow = await host.check(1);
         }
         results.push({ ...entry, sample, rows, method, menu: config.menu, first, group, reverse, table });
       }

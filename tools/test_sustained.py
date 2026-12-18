@@ -85,7 +85,7 @@ class Measurement(unittest.TestCase):
     def test_m8_rejects_copy_reuse_and_nonchanging_windows(self):
         from m8_gate import scene, distinct, VIEWS
         bins = [[1, 2, 3, 4, 5, 6, 7, 8] for _ in range(7)]
-        sample = dict(copied=0, start=1, gpu=7, submitted=3, i=0)
+        sample = dict(copied=0, start=1, gpu=7, submitted=3, i=0, seq=8)
         trace = dict(views=VIEWS, histograms=bins, legacyDraw=False, samples=[sample],
                      gpuCompletion="queue-callback", maxGpuInFlight=1)
         scene(trace, "desktop", bins)
@@ -94,8 +94,9 @@ class Measurement(unittest.TestCase):
             scene(dict(trace, samples=[dict(sample, layers=15)]), "web", bins)
         for patch in (dict(views=[VIEWS[0]] * 23), dict(histograms=bins[:-1]),
                       dict(samples=[dict(sample, copied=19)]),
+                      dict(samples=[sample, dict(sample, seq=10, i=1)]),
                       dict(samples=[dict(sample, submitted=8)]), dict(maxGpuInFlight=3),
-                      dict(samples=[dict(sample, i=i, gpu=36) for i in range(3)]), dict(pixels={}), dict(legacyDraw=True)):
+                      dict(samples=[dict(sample, i=i, seq=i+8, gpu=36) for i in range(3)]), dict(pixels={}), dict(legacyDraw=True)):
             with self.assertRaises(ValueError):
                 scene(dict(trace, **patch), "desktop", bins)
         distinct(range(23), range(1, 24))
@@ -165,6 +166,33 @@ class Measurement(unittest.TestCase):
             save(out / "m8.json", dict(passed=True, stage="M8", evidence={}))
             with self.assertRaises(ValueError):
                 require(out)
+
+    def test_resume_preserves_startup_and_rejects_measured_trials(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from sustained import save, preserve_startup
+
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            trial = root / "web-3"
+            trial.mkdir()
+            for phases, log in [({"load":1, "measure":2}, "PHASE load"),
+                                ({"load":1}, "PHASE measure"), ({}, "")]:
+                save(trial / "memory.json", {"phases":phases})
+                (trial / "log").write_text(log)
+                with self.assertRaises(ValueError):
+                    preserve_startup(trial)
+            save(trial / "memory.json", {"phases":{"load":1}})
+            (trial / "log").write_text("PHASE load")
+            preserve_startup(trial)
+            failed, = root.glob("web-3-startup-*")
+            self.assertEqual((failed / "log").read_text(), "PHASE load")
+            trial.mkdir()
+            save(trial / "memory.json", {"phases":{"load":1}})
+            (trial / "log").write_text("PHASE load")
+            save(trial / "trace.json", {})
+            with self.assertRaises(ValueError):
+                preserve_startup(trial)
 
     def test_no_advancement_for_invalid_runs(self):
         row = dict(host="web", inputs=3600, visible=True, duration=60, delivered=3600, skipped=0,

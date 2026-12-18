@@ -44,7 +44,12 @@ impl Spec {
                 if model == "spatial_tool" {
                     crate::lesson_spatial::run(ds, method, &self.x, &self.options)
                 } else {
-                    crate::lesson_cluster::run(ds, method, &self.x, &self.options)
+                    match method {
+                        "tsne" => crate::tsne::run(ds, &self.x, &self.options),
+                        "spectral" => crate::spectral::run(ds, &self.x, &self.options),
+                        "azp" => crate::azp::run(ds, &self.x, &self.options),
+                        _ => crate::lesson_cluster::run(ds, method, &self.x, &self.options),
+                    }
                 }
             }
             "data" => {

@@ -90,7 +90,12 @@ fn standardize(mut x: Vec<f64>, sample: bool) -> Result<Vec<f64>, String> {
     Ok(x)
 }
 
-fn rates(ds: &Dataset, fields: &[String], options: &Options) -> Result<Value, String> {
+fn rates(
+    method: &str,
+    ds: &Dataset,
+    fields: &[String],
+    options: &Options,
+) -> Result<Value, String> {
     let scale = options.scale.unwrap_or(1000.);
     if scale <= 0. || !scale.is_finite() {
         return Err("Set a positive rate multiplier".into());
@@ -118,7 +123,7 @@ fn rates(ds: &Dataset, fields: &[String], options: &Options) -> Result<Value, St
         }
         Ok((out, pooled))
     };
-    let (first, pooled) = rate(&fields[0], &fields[1])?;
+    let (mut first, mut pooled) = rate(&fields[0], &fields[1])?;
     if fields.len() == 4 {
         let (second, _) = rate(&fields[2], &fields[3])?;
         let delta: Vec<_> = second.iter().zip(&first).map(|(b, a)| b - a).collect();
@@ -134,6 +139,58 @@ fn rates(ds: &Dataset, fields: &[String], options: &Options) -> Result<Value, St
             "groups":[group("Increase",&up),group("No change",&same),group("Decrease",&down)],
             "values":delta,"periods":[first,second]
         }));
+    }
+    if !matches!(method, "rate" | "change") {
+        let p = column(ds, &fields[1])?;
+        let events = column(ds, &fields[0])?;
+        let n = p.len();
+        let raw: Vec<_> = (0..n).map(|i| events[i] / p[i]).collect();
+        // Empirical Bayes uses the unscaled rate; scale only the final estimate.
+        let moments = |rows: &[usize]| {
+            let total = rows.iter().map(|&i| p[i]).sum::<f64>();
+            let mu = rows.iter().map(|&i| events[i]).sum::<f64>() / total;
+            let ss = rows
+                .iter()
+                .map(|&i| p[i] * (raw[i] - mu) * (raw[i] - mu))
+                .sum::<f64>();
+            (mu, (ss / total - mu / (total / rows.len() as f64)).max(0.))
+        };
+        let global = moments(&(0..n).collect::<Vec<_>>());
+        let neighbors = if matches!(method, "spatialrate" | "spatialeb") {
+            Some(Weights::build(ds, Contiguity::Queen)?.neighbors)
+        } else {
+            None
+        };
+        if method == "risk" {
+            if global.0 == 0. {
+                return Err("Excess risk requires positive total events".into());
+            }
+            pooled = 1.;
+        }
+        for i in 0..n {
+            let (mu, var) = if let Some(graph) = &neighbors {
+                if graph[i].is_empty() {
+                    return Err(format!("Row {} has no Queen neighbors", ds.keys[i]));
+                }
+                let mut hood = vec![i];
+                hood.extend_from_slice(&graph[i]);
+                moments(&hood)
+            } else {
+                global
+            };
+            first[i] = match method {
+                "risk" => events[i] / (p[i] * mu),
+                "spatialrate" => scale * mu,
+                _ => {
+                    let denom = var + mu / p[i];
+                    let w = if denom > 0. { var / denom } else { 1. };
+                    scale * (w * raw[i] + (1. - w) * mu)
+                }
+            };
+            if !first[i].is_finite() {
+                return Err("Rate outside numeric range".into());
+            }
+        }
     }
     // Use exactly the map classifier's treatment of quantile ties.
     let table = Dataset::from_rows(
@@ -345,7 +402,8 @@ fn contiguity(
 
 pub fn run(ds: &Dataset, method: &str, x: &[String], options: &Value) -> Result<Value, String> {
     let arity = match method {
-        "rate" | "bivariate" | "localproduct" | "dbscan" => 2,
+        "rate" | "risk" | "eb" | "spatialrate" | "spatialeb" | "bivariate" | "localproduct"
+        | "dbscan" => 2,
         "change" => 4,
         "knn" => 0,
         "lagmean" | "correlogram" | "geary" | "joins" | "correction" => 1,
@@ -363,7 +421,9 @@ pub fn run(ds: &Dataset, method: &str, x: &[String], options: &Value) -> Result<
             .map_err(|e| format!("Invalid spatial options: {e}"))?
     };
     match method {
-        "rate" | "change" => rates(ds, x, &opts),
+        "rate" | "change" | "risk" | "eb" | "spatialrate" | "spatialeb" => {
+            rates(method, ds, x, &opts)
+        }
         "knn" => nearest(ds, &opts),
         "correlogram" => correlogram(ds, column(ds, &x[0])?, &opts),
         "dbscan" => density::fit(

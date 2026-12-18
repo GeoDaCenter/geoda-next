@@ -1,0 +1,613 @@
+//! 2D t-SNE with GeoDa's sparse similarities, Barnes–Hut repulsion and
+//! adaptive momentum. See GeoDa Algorithms/{tsne,splittree,vptree}, based on
+//! Laurens van der Maaten (2012) and Dmitry Ulyanov (2016). The deterministic
+//! scalar arithmetic (including exp and log) is shared by native and Wasm.
+use crate::dataset::Dataset;
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::collections::HashMap;
+
+type Point = [f64; 2];
+type Edges = Vec<Vec<(usize, f64)>>;
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct Options {
+    perplexity: f64,
+    theta: f64,
+    iterations: usize,
+    learning_rate: f64,
+    momentum: f64,
+    final_momentum: f64,
+    switch: usize,
+    seed: u32,
+    transform: Option<crate::spectral::Transform>,
+    distance: Option<String>,
+}
+
+impl Options {
+    fn validate(&self, n: usize, dimensions: usize) -> Result<(), String> {
+        if dimensions < 2 || n < 4 || !(1.0..=((n - 1) / 3) as f64).contains(&self.perplexity) {
+            return Err("Select at least two fields and four rows. Perplexity must be between 1 and floor((rows − 1) / 3).".into());
+        }
+        if !(0.0..=1.0).contains(&self.theta)
+            || !(0.0..1.0).contains(&self.momentum)
+            || !(0.0..1.0).contains(&self.final_momentum)
+        {
+            return Err("Theta must be in [0,1] and both momenta in [0,1).".into());
+        }
+        if !(0.0 < self.learning_rate && self.learning_rate <= 1e5)
+            || !(2..=100_000).contains(&self.iterations)
+            || self.switch >= self.iterations
+        {
+            return Err("Use 2–100000 iterations, an earlier momentum switch and a positive learning rate at most 100000.".into());
+        }
+        // Distances are streamed, never materialized as an n x n matrix.
+        // Bound both the neighbor graph and work sent to a foreground host.
+        let k = (self.perplexity * 3.) as usize;
+        if n > 5000
+            || dimensions > 32
+            || n as u64 * n as u64 * dimensions as u64 > 150_000_000
+            || n * k > 1_000_000
+            || (n as u64)
+                * (self.iterations as u64)
+                * (if self.theta == 0. { n } else { k.max(32) } as u64)
+                > 250_000_000
+        {
+            return Err(
+                "t-SNE work budget exceeded. Reduce rows, fields, perplexity or iterations.".into(),
+            );
+        }
+        Ok(())
+    }
+}
+
+// Match the macOS single-lane reference. Its VP tree draws one random pivot
+// per internal node before its polar Gaussian initialization. We stream the
+// exact neighbors in sorted order instead and advance the same seed locally.
+struct Random(u64);
+impl Random {
+    fn draw(&mut self) -> f64 {
+        if self.0 == 0 {
+            self.0 = 123459876;
+        }
+        self.0 = self.0 * 16807 % 2147483647;
+        self.0 as f64 / 2147483648.
+    }
+    fn pivots(&mut self, n: usize) {
+        if n > 1 {
+            self.draw();
+            self.pivots(n / 2 - 1);
+            self.pivots(n - n / 2);
+        }
+    }
+    fn normal(&mut self) -> f64 {
+        loop {
+            let x = 2. * self.draw() - 1.;
+            let y = 2. * self.draw() - 1.;
+            let r = x * x + y * y;
+            if 0. < r && r < 1. {
+                return x * (-2. * libm::log(r) / r).sqrt();
+            }
+        }
+    }
+}
+
+fn centered(
+    ds: &Dataset,
+    x: &[String],
+    transform: crate::spectral::Transform,
+) -> Result<Vec<Vec<f64>>, String> {
+    let mut data = crate::spectral::transform(ds, x, &transform)?;
+    let mut max = 0_f64;
+    for j in 0..x.len() {
+        let residual = data.iter().map(|r| r[j]).sum::<f64>() / data.len() as f64;
+        for row in &mut data {
+            row[j] -= residual;
+            if !row[j].is_finite() {
+                return Err("Cannot center the data".into());
+            }
+            max = max.max(row[j]);
+        }
+    }
+    if max <= 0. {
+        return Err("Cannot center the data".into());
+    }
+    for a in data.iter_mut().flatten() {
+        *a /= max;
+    }
+    Ok(data)
+}
+
+fn distance(a: &[f64], b: &[f64]) -> f64 {
+    a.iter().zip(b).map(|(x, y)| (x - y) * (x - y)).sum()
+}
+
+fn nearest<T: AsRef<[f64]>>(data: &[T], i: usize, k: usize) -> Vec<(usize, f64)> {
+    let mut d: Vec<_> = data
+        .iter()
+        .enumerate()
+        .filter(|(j, _)| *j != i)
+        .map(|(j, row)| (j, distance(data[i].as_ref(), row.as_ref()).sqrt()))
+        .collect();
+    let order = |a: &(usize, f64), b: &(usize, f64)| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0));
+    if k < d.len() {
+        d.select_nth_unstable_by(k, order);
+        d.truncate(k);
+    }
+    d.sort_unstable_by(order);
+    d
+}
+
+fn conditional(row: &[(usize, f64)], perplexity: f64) -> Result<Vec<f64>, String> {
+    // GeoDa weights exp(-beta * Euclidean distance), not squared distance.
+    let mut p = vec![0.; row.len()];
+    let target = libm::log(perplexity);
+    let (mut beta, mut lower, mut upper) = (1., 0., f64::INFINITY);
+    for _ in 0..200 {
+        let mut sum = 0.;
+        let mut energy = 0.;
+        for (v, (_, dist)) in p.iter_mut().zip(row) {
+            // Shift to prevent underflow when perplexity approaches one.
+            let z = beta * (dist - row[0].1);
+            *v = libm::exp(-z);
+            sum += *v;
+            energy += z * *v;
+        }
+        let diff = energy / sum + libm::log(sum) - target;
+        if diff.abs() < 1e-5 {
+            for v in &mut p {
+                *v /= sum;
+            }
+            return Ok(p);
+        }
+        if diff > 0. {
+            lower = beta;
+        } else {
+            upper = beta;
+        }
+        beta = if upper.is_finite() {
+            (lower + upper) * 0.5
+        } else {
+            beta * 2.
+        };
+    }
+    Err("Perplexity is too small for tied nearest neighbors. Increase perplexity.".into())
+}
+
+fn similarities(data: &[Vec<f64>], perplexity: f64) -> Result<(Edges, Vec<Vec<usize>>), String> {
+    let n = data.len();
+    let k = (3. * perplexity) as usize;
+    let mut top = Vec::with_capacity(n);
+    let mut adj = vec![vec![]; n];
+    // Retain the original first-encounter order of undirected edges.
+    let mut positions = HashMap::new();
+    for i in 0..n {
+        let nearest = nearest(data, i, k.max(5));
+        top.push(nearest.iter().take(5).map(|p| p.0).collect());
+        let row = &nearest[..k];
+        for (&(j, _), v) in row.iter().zip(conditional(row, perplexity)?) {
+            if let Some((a, b)) = positions.remove(&(i, j)) {
+                let edge: &mut (usize, f64) = &mut adj[i][a];
+                edge.1 += v * 0.5;
+                let edge: &mut (usize, f64) = &mut adj[j][b];
+                edge.1 += v * 0.5;
+            } else {
+                if j > i {
+                    positions.insert((j, i), (adj[j].len(), adj[i].len()));
+                }
+                adj[i].push((j, v * 0.5));
+                adj[j].push((i, v * 0.5));
+            }
+        }
+    }
+    let sum = adj.iter().flatten().map(|p| p.1).sum::<f64>();
+    for (_, v) in adj.iter_mut().flatten() {
+        *v /= sum;
+    }
+    Ok((adj, top))
+}
+
+#[derive(Default)]
+struct Cell {
+    center: Point,
+    half: Point,
+    mass: Point,
+    count: usize,
+    first: usize,
+    children: Option<usize>,
+}
+
+impl Cell {
+    fn branch(&self, p: Point) -> usize {
+        usize::from(p[0] > self.center[0]) + 2 * usize::from(p[1] > self.center[1])
+    }
+    fn insert(cells: &mut Vec<Self>, data: &[Point], idx: usize, i: usize, depth: usize) {
+        let p = data[i];
+        let cell = &mut cells[idx];
+        let n = cell.count as f64;
+        cell.count += 1;
+        for (m, x) in cell.mass.iter_mut().zip(p) {
+            *m = *m * (n / (n + 1.)) + x * (1. / (n + 1.));
+        }
+        if cell.count == 1 {
+            cell.first = i;
+            return;
+        }
+        if cell.children.is_none() {
+            let first = cell.first;
+            if depth >= 60 || p == data[first] {
+                return;
+            }
+            let half = cell.half.map(|h| h * 0.5);
+            let center = cell.center;
+            let children = cells.len();
+            cells[idx].children = Some(children);
+            for quadrant in 0..4 {
+                let child = std::array::from_fn(|d| {
+                    center[d]
+                        + if quadrant & (1 << d) == 0 {
+                            -half[d]
+                        } else {
+                            half[d]
+                        }
+                });
+                cells.push(Cell {
+                    center: child,
+                    half,
+                    ..Self::default()
+                });
+            }
+            let prev = children + cells[idx].branch(data[first]);
+            for _ in 0..cells[idx].count - 1 {
+                Self::insert(cells, data, prev, first, depth + 1);
+            }
+        }
+        let next = cells[idx].children.unwrap() + cells[idx].branch(p);
+        Self::insert(cells, data, next, i, depth + 1);
+    }
+    fn rebuild(cells: &mut Vec<Self>, data: &[Point]) {
+        cells.clear();
+        let center =
+            std::array::from_fn(|d| data.iter().map(|p| p[d]).sum::<f64>() / data.len() as f64);
+        let half = std::array::from_fn(|d| {
+            data.iter()
+                .map(|p| (p[d] - center[d]).abs())
+                .fold(0., f64::max)
+                + 1e-5
+        });
+        cells.push(Cell {
+            center,
+            half,
+            ..Self::default()
+        });
+        for i in 0..data.len() {
+            Self::insert(cells, data, 0, i, 0);
+        }
+    }
+    fn repulsion(
+        &self,
+        cells: &[Self],
+        p: Point,
+        theta: f64,
+        own: bool,
+        force: &mut Point,
+        sum: &mut f64,
+    ) {
+        if self.count == 0 {
+            return;
+        }
+        let d = distance(&p, &self.mass);
+        if let Some(children) = self.children {
+            if own || self.half[0].max(self.half[1]) / d.sqrt() >= theta {
+                for (b, node) in cells[children..children + 4].iter().enumerate() {
+                    node.repulsion(cells, p, theta, own && self.branch(p) == b, force, sum);
+                }
+                return;
+            }
+        }
+        let q = 1. / (1. + d);
+        let weight = (self.count - usize::from(own)) as f64 * q;
+        *sum += weight;
+        for l in 0..2 {
+            force[l] += weight * q * (p[l] - self.mass[l]);
+        }
+    }
+}
+
+fn optimize(adj: &mut Edges, opt: &Options) -> Result<(Vec<Point>, Vec<Value>, f64), String> {
+    let n = adj.len();
+    let mut rng = Random(opt.seed as u64);
+    rng.pivots(n);
+    let mut points: Vec<Point> = (0..n).map(|_| [rng.normal(), rng.normal()]).collect();
+    let mut velocity = vec![[0f64; 2]; n];
+    let mut gain = vec![[1f64; 2]; n];
+    let mut repulsion = vec![[0.; 2]; n];
+    let mut cells = Vec::with_capacity(n * 4);
+    let mut frames = Vec::new();
+    let mut momentum = opt.momentum;
+    for (_, p) in adj.iter_mut().flatten() {
+        *p *= 12.;
+    }
+    for iter in 0..=opt.iterations {
+        Cell::rebuild(&mut cells, &points);
+        let mut z = 0.;
+        for (i, p) in points.iter().enumerate() {
+            repulsion[i] = [0.; 2];
+            let mut sum = 0.;
+            cells[0].repulsion(&cells, *p, opt.theta, true, &mut repulsion[i], &mut sum);
+            z += sum;
+        }
+        if !z.is_finite() || z <= 0. {
+            return Err("Divergent t-SNE. Reduce the learning rate.".into());
+        }
+        let mut cost = 0.;
+        for (i, row) in adj.iter().enumerate() {
+            let mut attraction = [0.; 2];
+            for &(j, p) in row {
+                let r = 1. + distance(&points[i], &points[j]);
+                if iter == opt.iterations {
+                    if p > 0. {
+                        cost += p * libm::log(p * (r * z));
+                    }
+                } else {
+                    for l in 0..2 {
+                        attraction[l] += p / r * (points[i][l] - points[j][l]);
+                    }
+                }
+            }
+            if iter == opt.iterations {
+                continue;
+            }
+            for l in 0..2 {
+                let grad = attraction[l] - repulsion[i][l] / z;
+                let v = &mut velocity[i][l];
+                let g = &mut gain[i][l];
+                let sign = |x: f64| if x == 0. { 0. } else { x.signum() };
+                *g = if sign(grad) != sign(*v) {
+                    *g + 0.2
+                } else {
+                    *g * 0.8 + 0.01
+                };
+                *v = momentum * *v - opt.learning_rate * *g * grad;
+            }
+        }
+        if iter == opt.iterations {
+            if !cost.is_finite() {
+                return Err("t-SNE cost is not finite".into());
+            }
+            return Ok((points, frames, cost));
+        }
+        for l in 0..2 {
+            let mut sum = 0.;
+            for (p, v) in points.iter_mut().zip(&velocity) {
+                p[l] += v[l];
+                sum += p[l];
+            }
+            for p in &mut points {
+                p[l] -= sum / n as f64;
+            }
+        }
+        if iter == opt.switch {
+            for (_, p) in adj.iter_mut().flatten() {
+                *p /= 12.;
+            }
+            momentum = opt.final_momentum;
+        }
+        if iter == 0 || (iter + 1) % ((opt.iterations + 19) / 20) == 0 || iter + 1 == opt.iterations
+        {
+            frames.push(json!({"iteration":iter+1,"points":points}));
+        }
+    }
+    unreachable!()
+}
+
+// The distance menu in tSNEDlg affects the original-versus-projected
+// distance rank correlation, independently of the affinity calculation.
+fn rank_correlation(data: &[Vec<f64>], points: &[Point], city: bool) -> Option<f64> {
+    let count = data.len() * (data.len() - 1) / 2;
+    if count > 1_000_000 {
+        return None;
+    }
+    let metric = |a: &[f64], b: &[f64]| {
+        if city {
+            a.iter().zip(b).map(|(x, y)| (x - y).abs()).sum()
+        } else {
+            distance(a, b)
+        }
+    };
+    fn ranks(mut d: Vec<f64>) -> Vec<f64> {
+        let mut order: Vec<_> = (0..d.len()).collect();
+        order.sort_unstable_by(|&a, &b| d[a].total_cmp(&d[b]));
+        let mut start = 0;
+        while start < order.len() {
+            let mut end = start + 1;
+            while end < order.len() && d[order[start]] == d[order[end]] {
+                end += 1;
+            }
+            let centered = (start + end) as f64 * 0.5 - order.len() as f64 * 0.5;
+            for &i in &order[start..end] {
+                d[i] = centered;
+            }
+            start = end;
+        }
+        d
+    }
+    let mut before = Vec::with_capacity(count);
+    let mut after = Vec::with_capacity(count);
+    for i in 1..points.len() {
+        for j in 0..i {
+            before.push(metric(&data[i], &data[j]));
+            after.push(metric(&points[i], &points[j]));
+        }
+    }
+    let a = ranks(before);
+    let b = ranks(after);
+    let dot = |u: &[f64], v: &[f64]| u.iter().zip(v).map(|(x, y)| x * y).sum::<f64>();
+    let norm = (dot(&a, &a) * dot(&b, &b)).sqrt();
+    (norm > 0.).then(|| dot(&a, &b) / norm)
+}
+
+pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String> {
+    let opt: Options = serde_json::from_value(options.clone())
+        .map_err(|e| format!("Invalid t-SNE settings: {e}"))?;
+    let n = ds.keys.len();
+    opt.validate(n, x.len())?;
+    let city = match opt.distance.as_deref() {
+        None | Some("euclidean") => false,
+        Some("manhattan") => true,
+        _ => return Err("Choose Euclidean or Manhattan distance".into()),
+    };
+    let data = centered(
+        ds,
+        x,
+        opt.transform.unwrap_or(crate::spectral::Transform::Zscore),
+    )?;
+    let (mut adj, near) = similarities(&data, opt.perplexity)?;
+    let (points, frames, cost) = optimize(&mut adj, &opt)?;
+    let mut hits = 0;
+    for (i, top) in near.iter().enumerate() {
+        hits += nearest(&points, i, 5)
+            .iter()
+            .filter(|p| top.contains(&p.0))
+            .count();
+    }
+    let overlap = hits as f64 / (n * (n - 1).min(5)) as f64;
+    let values: Vec<_> = points.iter().map(|p| p[0]).collect();
+    let (a, b): (Vec<_>, Vec<_>) = (0..n).partition(|&i| values[i] >= 0.);
+    Ok(
+        json!({"metrics":{"kl":cost,"iterations":opt.iterations,"overlap":overlap,"rank":rank_correlation(&data,&points,city)},
+        "groups":[{"label":"TSNE1 ≥ 0","slots":a},{"label":"TSNE1 < 0","slots":b}],
+        "values":values,"points":points,"frames":frames}),
+    )
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn chicago() -> Dataset {
+        Dataset::from_geojson(include_bytes!("../../../assets/demo/Chicago.geojson")).unwrap()
+    }
+
+    fn legacy() -> Value {
+        serde_json::from_str(include_str!("../../../tests/reference/tsne-legacy.json")).unwrap()
+    }
+
+    #[test]
+    fn chicago_iterations() {
+        let ds = chicago();
+        for case in legacy()["cases"].as_array().unwrap() {
+            let x: Vec<String> = serde_json::from_value(case["x"].clone()).unwrap();
+            let res = run(&ds, &x, &case["options"]).unwrap();
+            let frames = res["frames"].as_array().unwrap();
+            assert_eq!(frames.last().unwrap()["points"], res["points"]);
+            let error = |a: &Value, b: &Value| {
+                let a: Vec<Point> = serde_json::from_value(a.clone()).unwrap();
+                let b: Vec<Point> = serde_json::from_value(b.clone()).unwrap();
+                assert_eq!(a.len(), 77);
+                assert_eq!(a.len(), b.len());
+                a.iter()
+                    .zip(&b)
+                    .map(|(p, q)| distance(p, q).sqrt())
+                    .fold(0., f64::max)
+            };
+            let e = error(&frames[0]["points"], &case["first"]);
+            let last = error(&res["points"], &case["points"]);
+            assert!(e < 1e-10);
+            let gap = |key: &str| {
+                (res["metrics"][key].as_f64().unwrap() - case["metrics"][key].as_f64().unwrap())
+                    .abs()
+            };
+            if case["options"]["learningRate"] == 200 {
+                // High-rate early exaggeration amplifies rounding and cell differences.
+                // Compare quality; do not claim the same local optimum.
+                assert!(gap("kl") < 0.03 && gap("overlap") < 0.05);
+            } else {
+                assert!(last < 1e-5 && gap("kl") < 1e-8 && gap("overlap") == 0.);
+            }
+        }
+    }
+
+    #[test]
+    fn sparse_probabilities() {
+        let data = vec![
+            vec![0.],
+            vec![1.],
+            vec![3.],
+            vec![4.],
+            vec![8.],
+            vec![9.],
+            vec![11.],
+        ];
+        let (adj, _) = similarities(&data, 2.).unwrap();
+        let sum: f64 = adj.iter().flatten().map(|pair| pair.1).sum();
+        assert!((sum - 1.).abs() < 1e-12);
+        for (i, row) in adj.iter().enumerate() {
+            for &(j, p) in row {
+                assert!(p >= 0. && j != i);
+                assert!(adj[j].contains(&(i, p)));
+            }
+        }
+        assert!(conditional(&[(1, 0.), (2, 0.), (3, 0.)], 1.).is_err());
+    }
+
+    #[test]
+    fn exact_repulsion_including_duplicates() {
+        let y = [[0., 0.], [0., 0.], [-1., 2.], [2., 1.]];
+        let mut cells = vec![];
+        Cell::rebuild(&mut cells, &y);
+        for (i, p) in y.iter().enumerate() {
+            let mut force = [0.; 2];
+            let mut z = 0.;
+            cells[0].repulsion(&cells, *p, 0., true, &mut force, &mut z);
+            let mut exact = [0.; 2];
+            let mut norm = 0.;
+            for (j, other) in y.iter().enumerate() {
+                if i == j {
+                    continue;
+                }
+                let q = 1. / (1. + distance(p, other));
+                for l in 0..2 {
+                    exact[l] += q * q * (p[l] - other[l]);
+                }
+                norm += q;
+            }
+            assert!((norm - z).abs() < 1e-12);
+            assert!(distance(&exact, &force) < 1e-24);
+        }
+    }
+
+    #[test]
+    fn projected_rank_ties_and_distance_options() {
+        let x = vec![vec![0., 0.], vec![1., 0.], vec![0., 1.]];
+        let points = [[0., 0.], [1., 0.], [0., 1.]];
+        assert_eq!(rank_correlation(&x, &points, false), Some(1.));
+        assert_eq!(rank_correlation(&x, &[[0., 0.]; 3], true), None);
+        let mut params = legacy()["cases"][0]["options"].clone();
+        params["distance"] = json!("manhattan");
+        params["transform"] = json!("range");
+        let result = run(&chicago(), &["unemprt".into(), "medinc".into()], &params).unwrap();
+        assert!(result["metrics"]["rank"].as_f64().unwrap().abs() <= 1.);
+    }
+
+    #[test]
+    fn reject_invalid_inputs() {
+        let ds = chicago();
+        let case = &legacy()["cases"][0];
+        let x: Vec<String> = serde_json::from_value(case["x"].clone()).unwrap();
+        for (key, val) in [
+            ("perplexity", json!(26)),
+            ("theta", json!(-0.1)),
+            ("iterations", json!(4)),
+            ("switch", json!(400)),
+            ("seed", json!(-1)),
+            ("momentum", json!(1.0)),
+            ("learningRate", json!(0.)),
+        ] {
+            let mut opts = case["options"].clone();
+            opts[key] = val;
+            assert!(run(&ds, &x, &opts).is_err());
+        }
+        assert!(run(&ds, &[x[0].clone(), x[0].clone()], &case["options"]).is_err());
+    }
+}

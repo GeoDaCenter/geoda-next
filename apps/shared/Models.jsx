@@ -66,7 +66,7 @@ function download(name, body) {
 
 function tableData(keys, r) {
   const headings = r.labels
-    ? ['Key', 'Cluster']
+    ? ['Key', r.valueName || 'Cluster']
     : ['Key', 'Predicted', 'Residual', ...(r.pred_error ? ['Pred. error'] : [])];
   const row = (i) =>
     r.labels
@@ -74,8 +74,10 @@ function tableData(keys, r) {
       : [keys[i], r.fitted[i], r.residuals[i], ...(r.pred_error ? [r.pred_error[i]] : [])];
   return { headings, row };
 }
-function exportCSV(keys, r) {
-  const { headings, row } = tableData(keys, r);
+export function exportCSV(keys, r) {
+  const { headings, row } = r.points
+    ? { headings: ['Key', 'TSNE1', 'TSNE2'], row: (i) => [keys[i], ...r.points[i]] }
+    : tableData(keys, r);
   // Quote untrusted row keys and neutralize spreadsheet formulas.
   function quote(s) {
     return typeof s === 'string'
@@ -569,7 +571,7 @@ function ResultsTable({ keys, result: r, selected, onSelect }) {
   );
 }
 
-function buildGeometry(geometry) {
+export function buildGeometry(geometry) {
   const rows = (geometry || []).map((g) =>
     g?.type === 'Polygon'
       ? g.coordinates

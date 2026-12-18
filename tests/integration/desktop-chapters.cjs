@@ -7,6 +7,7 @@ const { inspect, exercise } = require('./chapters.cjs');
 module.exports = async function ({ studies, errors, getState, js, snapshot, evidence, until }) {
   const out = process.env.GEODA_RESULTS;
   const sensitivity = process.env.GEODA_M10 === '1';
+  const plan = process.env.GEODA_ADVANCED ? require('./advanced.cjs')(process.env.GEODA_ADVANCED) : null;
   let win;
   const windows = new Set();
   const menu = Menu.getApplicationMenu();
@@ -21,9 +22,14 @@ module.exports = async function ({ studies, errors, getState, js, snapshot, evid
         assert.deepEqual(errors, []);
       },
       async open(label, kind) {
-        const parent = menu.items.find((item) => item.label === label);
+        const rates = label === 'Map';
+        let parent = menu.items.find((item) => item.label === label);
+        if (rates)
+          parent = parent.submenu.items.find(
+            (i) => i.label === 'Rates-Calculated Map' && i.enabled && i.visible
+          );
         const command = parent?.submenu.items.find(
-          (item) => item.id === kind && item.enabled && item.visible
+          (item) => item.id === (rates ? 'map-' + kind : kind) && item.enabled && item.visible
         );
         assert(command, label + ' / ' + kind);
         command.click();
@@ -43,11 +49,11 @@ module.exports = async function ({ studies, errors, getState, js, snapshot, evid
           );
           if (args[0] === 'run') {
             assert.equal(result.title, command.label);
-            if (['rate', 'pca', 'change', 'dbscan'].includes(kind)) {
+            if (plan || ['rate', 'pca', 'change', 'dbscan'].includes(kind)) {
               const image = await win.webContents.capturePage();
               assert(!image.isEmpty());
               fs.writeFileSync(
-                path.join(out, kind + '.png'),
+                path.join(out, (plan?.stage === 'transfer' ? 'spirals' : kind) + '.png'),
                 image.resize({ width: win.getContentSize()[0] }).toPNG()
               );
             }
@@ -82,12 +88,20 @@ module.exports = async function ({ studies, errors, getState, js, snapshot, evid
         await until(() => !studies.views.has(id), 'window closed');
       },
     },
-    sensitivity
+    sensitivity,
+    plan
   );
-  assert.equal(windows.size, sensitivity ? 2 : 21);
+  assert.equal(windows.size, plan ? Object.keys(plan.methods).length : sensitivity ? 2 : 21);
   assert.deepEqual(errors, []);
   fs.writeFileSync(
-    path.join(out, sensitivity ? 'native-sensitivity.json' : 'native-chapters.json'),
+    path.join(
+      out,
+      plan
+        ? 'native-' + plan.stage + '.json'
+        : sensitivity
+        ? 'native-sensitivity.json'
+        : 'native-chapters.json'
+    ),
     JSON.stringify({ ...report, windows: windows.size }, null, 2)
   );
   console.log('PASS desktop analysis windows, groups and table selections', windows.size);

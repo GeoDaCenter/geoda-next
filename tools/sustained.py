@@ -180,16 +180,46 @@ def memory_summary(host, frames, samples, phases, names):
     return result
 
 
-def run(out, hosts, frames, pairs, diagnostic):
+def preserve_startup(folder):
+    # A valid measurement is never replaced on resume. Missing logs or
+    # evidence of even a partial timed interval must abort this recovery.
+    phases = json.loads((folder / "memory.json").read_bytes())["phases"]
+    log = (folder / "log").read_bytes()
+    check("load" in phases and "measure" not in phases and b"PHASE measure" not in log
+          and not (folder / "trace.json").exists(), "cannot replace a measured trial")
+    folder.rename(folder.with_name(folder.name + "-startup-" + str(time.time_ns())))
+
+
+def run(out, hosts, frames, pairs, diagnostic, resume=False):
     prepare()
     out.mkdir(parents=True, exist_ok=True)
     expected, final = reference(frames)
-    save(out/"expected.json", dict(pointsSha256=digest(POINTS), masks=expected, final=final))
+    plan = dict(pointsSha256=digest(POINTS), masks=expected, final=final)
     results = []
+    if resume:
+        from m8_gate import ALTERNATING, trials
+        check(not diagnostic and hosts == ["desktop", "web"] and frames == 3600 and pairs == 3
+              and os.environ.get("GEODA_HETERO") == os.environ.get("GEODA_MULTI") == "1",
+              "resume requires full heterogeneous comparison")
+        check(json.loads((out/"expected.json").read_bytes()) == json.loads(json.dumps(plan)), "changed inputs")
+        results = json.loads((out/"sustained.json").read_bytes())
+        check(0 < len(results) < len(ALTERNATING), "no interrupted trial")
+        trials(out, ALTERNATING[:len(results)])
+    else:
+        check(not (out/"sustained.json").exists(), "choose a new trial directory")
+        save(out/"expected.json", plan)
+    completed = iter(results[:])
     for trial in range(pairs):
         comparison = None
         for host in (hosts if trial % 2 == 0 else hosts[::-1]):
             folder = out / f"{host}-{trial+1}"
+            previous = next(completed, None)
+            if previous is not None:
+                check((previous["host"], previous["trial"]) == (host, trial+1), "wrong trial order")
+                comparison = (previous["bins"], previous["statistics"])
+                continue
+            if resume and folder.exists():
+                preserve_startup(folder)
             folder.mkdir()
             print(folder, flush=True)
             m = profile(folder, host, frames, diagnostic)
@@ -224,9 +254,11 @@ if __name__ == "__main__":
     parser.add_argument("--frames", type=int, default=3600)
     parser.add_argument("--pairs", type=int, default=1)
     parser.add_argument("--occluded", action="store_true")
+    parser.add_argument("--resume", action="store_true",
+                        help="validate the existing heterogeneous prefix and resume before measurement")
     args = parser.parse_args()
     check(60 <= args.frames <= 3600 and 1 <= args.pairs <= 10, "invalid workload")
     (ROOT/"runs").mkdir(exist_ok=True)
     target = os.environ.get("GEODA_RESULTS") or tempfile.mkdtemp(prefix="continuous-", dir=ROOT/"runs")
     run(Path(target).resolve(), [args.host] if args.host else ["desktop", "web"],
-        args.frames, args.pairs, args.occluded)
+        args.frames, args.pairs, args.occluded, args.resume)

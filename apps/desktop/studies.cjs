@@ -149,7 +149,12 @@ module.exports = function studies({ send, sample, toolbar, state, click }) {
       { role: 'editMenu' },
       { label: 'Tools', submenu: [{ label: 'Weights Manager', click: () => click('spatial-open') }] },
       { label: 'Table', submenu: [{ label: 'Table', click: () => click('TABLE') }] },
-      { label: 'Map', submenu: [{ label: 'Map', click: () => click('MAP') }] },
+      { label: 'Map', submenu: [{ label: 'Map', click: () => click('MAP') },
+        { label:'Rates-Calculated Map', submenu: Object.entries(groups.Rates)
+            .filter(([id])=>id!=='change').map(([id,label])=>({
+               id:'map-'+id,label:id==='rate'?'Raw Rate':label,click:()=>open(id)
+            })) }
+      ] },
       ...Object.entries(groups).map(([label, cmds]) => ({
         label,
         submenu: items(cmds),

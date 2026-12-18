@@ -64,7 +64,7 @@ function FloatingView({ item, focus, close, z, ...props }) {
   );
 }
 
-const commands = { 'Sample Data': { Guerry: 'Guerry', Chicago: 'Chicago Community Areas', SIDS: 'SIDS North Carolina', Spirals: 'Spirals (synthetic)' }, ...groups };
+const commands = { 'Sample Data': { Guerry: 'Guerry', Chicago: 'Chicago Community Areas', SIDS: 'SIDS North Carolina', Spirals: 'Spirals (synthetic)' }, Map:{}, ...groups };
 export function Studies({ state, query, send, disabled, onSample }) {
   const serial = useRef(0),
     bar = useRef();
@@ -138,6 +138,14 @@ export function Studies({ state, query, send, disabled, onSample }) {
             </button>
             {menu === title && (
               <div className="gda-dropdown">
+                {title==='Map' && <details>
+                  <summary data-command="maps">Rates-Calculated Map</summary>
+                  {Object.entries(groups.Rates).filter(([id])=>id!=='change').map(([id,label])=>(
+                    <button type="button" key={id} data-command={'map-'+id} onClick={()=>open(id)}>
+                      {id==='rate'?'Raw Rate':label}
+                    </button>
+                  ))}
+                </details>}
                 {title === 'Sample Data' && (
                   <a className="gda-classroom" href="./classroom.html" target="_blank" rel="noopener noreferrer"
                     onClick={() => setMenu(null)}>Classroom Exercises ↗</a>

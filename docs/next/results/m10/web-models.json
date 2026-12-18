@@ -1,0 +1,3124 @@
+{
+  "plots": {
+    "box": {
+      "initial": {
+        "width": 1884,
+        "height": 1040,
+        "uploads": 1,
+        "submissions": 1,
+        "device": "d7b8f983-23f7-4938-ab62-108b08350ed6",
+        "primitives": {
+          "dots": 77,
+          "segments": 0,
+          "bars": 0,
+          "boxes": 1,
+          "curve": 0
+        },
+        "hash": 4014240202,
+        "orange": 0,
+        "ink": 52517
+      },
+      "selected": {
+        "width": 1884,
+        "height": 1040,
+        "uploads": 1,
+        "submissions": 2,
+        "device": "d7b8f983-23f7-4938-ab62-108b08350ed6",
+        "primitives": {
+          "dots": 77,
+          "segments": 0,
+          "bars": 0,
+          "boxes": 1,
+          "curve": 0
+        },
+        "hash": 4116315594,
+        "orange": 179,
+        "ink": 52398
+      },
+      "reverse": {
+        "width": 1884,
+        "height": 1040,
+        "uploads": 1,
+        "submissions": 3,
+        "device": "d7b8f983-23f7-4938-ab62-108b08350ed6",
+        "primitives": {
+          "dots": 77,
+          "segments": 0,
+          "bars": 0,
+          "boxes": 1,
+          "curve": 0
+        },
+        "hash": 1153612638,
+        "orange": 177,
+        "ink": 52428
+      },
+      "clear": {
+        "width": 1884,
+        "height": 1040,
+        "uploads": 1,
+        "submissions": 4,
+        "device": "d7b8f983-23f7-4938-ab62-108b08350ed6",
+        "primitives": {
+          "dots": 77,
+          "segments": 0,
+          "bars": 0,
+          "boxes": 1,
+          "curve": 0
+        },
+        "hash": 4014240202,
+        "orange": 0,
+        "ink": 52517
+      }
+    },
+    "pcp": {
+      "initial": {
+        "width": 1884,
+        "height": 1040,
+        "uploads": 1,
+        "submissions": 1,
+        "device": "d7b8f983-23f7-4938-ab62-108b08350ed6",
+        "primitives": {
+          "dots": 0,
+          "segments": 231,
+          "bars": 0,
+          "boxes": 0,
+          "curve": 0
+        },
+        "hash": 364099502,
+        "orange": 0,
+        "ink": 307748
+      },
+      "selected": {
+        "width": 1884,
+        "height": 1040,
+        "uploads": 1,
+        "submissions": 2,
+        "device": "d7b8f983-23f7-4938-ab62-108b08350ed6",
+        "primitives": {
+          "dots": 0,
+          "segments": 231,
+          "bars": 0,
+          "boxes": 0,
+          "curve": 0
+        },
+        "hash": 909502918,
+        "orange": 4899,
+        "ink": 303612
+      },
+      "reverse": {
+        "width": 1884,
+        "height": 1040,
+        "uploads": 1,
+        "submissions": 3,
+        "device": "d7b8f983-23f7-4938-ab62-108b08350ed6",
+        "primitives": {
+          "dots": 0,
+          "segments": 231,
+          "bars": 0,
+          "boxes": 0,
+          "curve": 0
+        },
+        "hash": 818803952,
+        "orange": 7812,
+        "ink": 302413
+      },
+      "clear": {
+        "width": 1884,
+        "height": 1040,
+        "uploads": 1,
+        "submissions": 4,
+        "device": "d7b8f983-23f7-4938-ab62-108b08350ed6",
+        "primitives": {
+          "dots": 0,
+          "segments": 231,
+          "bars": 0,
+          "boxes": 0,
+          "curve": 0
+        },
+        "hash": 364099502,
+        "orange": 0,
+        "ink": 307748
+      }
+    },
+    "matrix": {
+      "initial": {
+        "width": 1884,
+        "height": 1040,
+        "uploads": 1,
+        "submissions": 1,
+        "device": "d7b8f983-23f7-4938-ab62-108b08350ed6",
+        "primitives": {
+          "dots": 924,
+          "segments": 0,
+          "bars": 32,
+          "boxes": 0,
+          "curve": 0
+        },
+        "hash": 2315611634,
+        "orange": 0,
+        "ink": 198862
+      },
+      "selected": {
+        "width": 1884,
+        "height": 1040,
+        "uploads": 1,
+        "submissions": 2,
+        "device": "d7b8f983-23f7-4938-ab62-108b08350ed6",
+        "primitives": {
+          "dots": 924,
+          "segments": 0,
+          "bars": 32,
+          "boxes": 0,
+          "curve": 0
+        },
+        "hash": 2442107494,
+        "orange": 2864,
+        "ink": 196587
+      },
+      "reverse": {
+        "width": 1884,
+        "height": 1040,
+        "uploads": 1,
+        "submissions": 3,
+        "device": "d7b8f983-23f7-4938-ab62-108b08350ed6",
+        "primitives": {
+          "dots": 924,
+          "segments": 0,
+          "bars": 32,
+          "boxes": 0,
+          "curve": 0
+        },
+        "hash": 999796797,
+        "orange": 2869,
+        "ink": 196709
+      },
+      "clear": {
+        "width": 1884,
+        "height": 1040,
+        "uploads": 1,
+        "submissions": 4,
+        "device": "d7b8f983-23f7-4938-ab62-108b08350ed6",
+        "primitives": {
+          "dots": 924,
+          "segments": 0,
+          "bars": 32,
+          "boxes": 0,
+          "curve": 0
+        },
+        "hash": 2315611634,
+        "orange": 0,
+        "ink": 198862
+      }
+    },
+    "conditional": {
+      "initial": {
+        "width": 1884,
+        "height": 1040,
+        "uploads": 1,
+        "submissions": 1,
+        "device": "d7b8f983-23f7-4938-ab62-108b08350ed6",
+        "primitives": {
+          "dots": 77,
+          "segments": 0,
+          "bars": 0,
+          "boxes": 0,
+          "curve": 0
+        },
+        "hash": 1222146391,
+        "orange": 0,
+        "ink": 8400
+      },
+      "selected": {
+        "width": 1884,
+        "height": 1040,
+        "uploads": 1,
+        "submissions": 2,
+        "device": "d7b8f983-23f7-4938-ab62-108b08350ed6",
+        "primitives": {
+          "dots": 77,
+          "segments": 0,
+          "bars": 0,
+          "boxes": 0,
+          "curve": 0
+        },
+        "hash": 24366021,
+        "orange": 152,
+        "ink": 8327
+      },
+      "reverse": {
+        "width": 1884,
+        "height": 1040,
+        "uploads": 4,
+        "submissions": 6,
+        "device": "d7b8f983-23f7-4938-ab62-108b08350ed6",
+        "primitives": {
+          "dots": 77,
+          "segments": 0,
+          "bars": 0,
+          "boxes": 0,
+          "curve": 0
+        },
+        "hash": 877561322,
+        "orange": 152,
+        "ink": 8326
+      },
+      "clear": {
+        "width": 1884,
+        "height": 1040,
+        "uploads": 4,
+        "submissions": 7,
+        "device": "d7b8f983-23f7-4938-ab62-108b08350ed6",
+        "primitives": {
+          "dots": 77,
+          "segments": 0,
+          "bars": 0,
+          "boxes": 0,
+          "curve": 0
+        },
+        "hash": 1222146391,
+        "orange": 0,
+        "ink": 8400
+      }
+    },
+    "3d": {
+      "initial": {
+        "width": 1884,
+        "height": 1040,
+        "uploads": 1,
+        "submissions": 1,
+        "device": "d7b8f983-23f7-4938-ab62-108b08350ed6",
+        "primitives": {
+          "dots": 77,
+          "segments": 0,
+          "bars": 0,
+          "boxes": 0,
+          "curve": 0
+        },
+        "hash": 2670440487,
+        "orange": 0,
+        "ink": 21765
+      },
+      "selected": {
+        "width": 1884,
+        "height": 1040,
+        "uploads": 1,
+        "submissions": 2,
+        "device": "d7b8f983-23f7-4938-ab62-108b08350ed6",
+        "primitives": {
+          "dots": 77,
+          "segments": 0,
+          "bars": 0,
+          "boxes": 0,
+          "curve": 0
+        },
+        "hash": 3119618849,
+        "orange": 321,
+        "ink": 21552
+      },
+      "reverse": {
+        "width": 1884,
+        "height": 1040,
+        "uploads": 3,
+        "submissions": 5,
+        "device": "d7b8f983-23f7-4938-ab62-108b08350ed6",
+        "primitives": {
+          "dots": 77,
+          "segments": 0,
+          "bars": 0,
+          "boxes": 0,
+          "curve": 0
+        },
+        "hash": 1434812066,
+        "orange": 413,
+        "ink": 21477
+      },
+      "clear": {
+        "width": 1884,
+        "height": 1040,
+        "uploads": 3,
+        "submissions": 6,
+        "device": "d7b8f983-23f7-4938-ab62-108b08350ed6",
+        "primitives": {
+          "dots": 77,
+          "segments": 0,
+          "bars": 0,
+          "boxes": 0,
+          "curve": 0
+        },
+        "hash": 2670440487,
+        "orange": 0,
+        "ink": 21765
+      }
+    },
+    "lowess": {
+      "initial": {
+        "width": 1884,
+        "height": 1040,
+        "uploads": 1,
+        "submissions": 1,
+        "device": "d7b8f983-23f7-4938-ab62-108b08350ed6",
+        "primitives": {
+          "dots": 77,
+          "segments": 0,
+          "bars": 0,
+          "boxes": 0,
+          "curve": 76
+        },
+        "hash": 2165899852,
+        "orange": 0,
+        "ink": 25767
+      },
+      "selected": {
+        "width": 1884,
+        "height": 1040,
+        "uploads": 1,
+        "submissions": 2,
+        "device": "d7b8f983-23f7-4938-ab62-108b08350ed6",
+        "primitives": {
+          "dots": 77,
+          "segments": 0,
+          "bars": 0,
+          "boxes": 0,
+          "curve": 76
+        },
+        "hash": 1392342160,
+        "orange": 230,
+        "ink": 25630
+      },
+      "reverse": {
+        "width": 1884,
+        "height": 1040,
+        "uploads": 1,
+        "submissions": 3,
+        "device": "d7b8f983-23f7-4938-ab62-108b08350ed6",
+        "primitives": {
+          "dots": 77,
+          "segments": 0,
+          "bars": 0,
+          "boxes": 0,
+          "curve": 76
+        },
+        "hash": 3637649140,
+        "orange": 229,
+        "ink": 25629
+      },
+      "clear": {
+        "width": 1884,
+        "height": 1040,
+        "uploads": 1,
+        "submissions": 4,
+        "device": "d7b8f983-23f7-4938-ab62-108b08350ed6",
+        "primitives": {
+          "dots": 77,
+          "segments": 0,
+          "bars": 0,
+          "boxes": 0,
+          "curve": 76
+        },
+        "hash": 2165899852,
+        "orange": 0,
+        "ink": 25767
+      }
+    }
+  },
+  "links": {
+    "ols": [
+      "1"
+    ],
+    "lag": [
+      "1"
+    ],
+    "regression": [
+      "1"
+    ],
+    "kmeans": [
+      "1",
+      "2",
+      "26",
+      "27",
+      "28",
+      "3",
+      "30",
+      "39",
+      "4",
+      "40",
+      "41",
+      "42",
+      "43",
+      "47",
+      "49",
+      "50",
+      "52",
+      "53",
+      "64",
+      "65",
+      "66",
+      "67",
+      "69",
+      "7",
+      "70",
+      "72",
+      "9"
+    ],
+    "ward": [
+      "1",
+      "2",
+      "26",
+      "27",
+      "28",
+      "3",
+      "30",
+      "39",
+      "4",
+      "40",
+      "41",
+      "42",
+      "43",
+      "47",
+      "49",
+      "50",
+      "52",
+      "53",
+      "59",
+      "64",
+      "65",
+      "66",
+      "67",
+      "69",
+      "7",
+      "70",
+      "72",
+      "9"
+    ],
+    "box": [
+      "1"
+    ],
+    "pcp": [
+      "1"
+    ],
+    "matrix": [
+      "1"
+    ],
+    "conditional": [
+      "1"
+    ],
+    "3d": [
+      "32"
+    ],
+    "lowess": [
+      "1"
+    ]
+  },
+  "existingViews": 7,
+  "teaching": {
+    "menu": {
+      "Guerry": [
+        "Sample Data",
+        "Guerry"
+      ],
+      "Chicago": [
+        "Sample Data",
+        "Chicago Community Areas"
+      ],
+      "SIDS": [
+        "Sample Data",
+        "SIDS North Carolina"
+      ],
+      "Spirals": [
+        "Sample Data",
+        "Spirals (synthetic)"
+      ],
+      "map-rate": [
+        "Map",
+        "Rates-Calculated Map",
+        "Raw Rate"
+      ],
+      "map-risk": [
+        "Map",
+        "Rates-Calculated Map",
+        "Excess Risk"
+      ],
+      "map-eb": [
+        "Map",
+        "Rates-Calculated Map",
+        "Empirical Bayes"
+      ],
+      "map-spatialrate": [
+        "Map",
+        "Rates-Calculated Map",
+        "Spatial Rate"
+      ],
+      "map-spatialeb": [
+        "Map",
+        "Rates-Calculated Map",
+        "Spatial Empirical Bayes"
+      ],
+      "HISTOGRAM": [
+        "Explore",
+        "Histogram"
+      ],
+      "box": [
+        "Explore",
+        "Box Plot"
+      ],
+      "SCATTER": [
+        "Explore",
+        "Scatter Plot"
+      ],
+      "matrix": [
+        "Explore",
+        "Scatter Plot Matrix"
+      ],
+      "3d": [
+        "Explore",
+        "3D Scatter Plot"
+      ],
+      "pcp": [
+        "Explore",
+        "Parallel Coordinate Plot"
+      ],
+      "conditional-histogram": [
+        "Explore",
+        "Conditional Plot",
+        "Histogram"
+      ],
+      "conditional-scatter": [
+        "Explore",
+        "Conditional Plot",
+        "Scatter Plot"
+      ],
+      "conditional-box": [
+        "Explore",
+        "Conditional Plot",
+        "Box Plot"
+      ],
+      "lowess": [
+        "Explore",
+        "LOWESS"
+      ],
+      "scale": [
+        "Explore",
+        "Standardize Variables"
+      ],
+      "pca": [
+        "Clusters",
+        "PCA"
+      ],
+      "mds": [
+        "Clusters",
+        "Multidimensional Scaling"
+      ],
+      "tsne": [
+        "Clusters",
+        "t-SNE"
+      ],
+      "kmeans": [
+        "Clusters",
+        "K Means"
+      ],
+      "spectral": [
+        "Clusters",
+        "Spectral"
+      ],
+      "ward": [
+        "Clusters",
+        "Hierarchical"
+      ],
+      "dbscan": [
+        "Clusters",
+        "DBSCAN*"
+      ],
+      "constrained": [
+        "Clusters",
+        "Spatially Constrained Clustering"
+      ],
+      "azp": [
+        "Clusters",
+        "AZP"
+      ],
+      "agreement": [
+        "Clusters",
+        "Compare Clusters"
+      ],
+      "sne": [
+        "Clusters",
+        "Neighbor Probabilities"
+      ],
+      "medoids": [
+        "Clusters",
+        "Cluster Medoids"
+      ],
+      "ncut": [
+        "Clusters",
+        "Normalized Cut"
+      ],
+      "connected": [
+        "Clusters",
+        "Spatial Connectivity"
+      ],
+      "relocate": [
+        "Clusters",
+        "Boundary Relocation"
+      ],
+      "spatial-open": [
+        "Space",
+        "Univariate Local Moran's I"
+      ],
+      "knn": [
+        "Space",
+        "K-Nearest Neighbors"
+      ],
+      "lagmean": [
+        "Space",
+        "Spatial Lag of a Variable"
+      ],
+      "bivariate": [
+        "Space",
+        "Bivariate Moran’s I"
+      ],
+      "correlogram": [
+        "Space",
+        "Spatial Correlogram"
+      ],
+      "geary": [
+        "Space",
+        "Local Geary"
+      ],
+      "localproduct": [
+        "Space",
+        "Local Bivariate Moran’s I"
+      ],
+      "joins": [
+        "Space",
+        "Local Join Count"
+      ],
+      "correction": [
+        "Space",
+        "Bonferroni Correction"
+      ],
+      "regression": [
+        "Regression",
+        "Regression"
+      ],
+      "rate": [
+        "Rates",
+        "Raw Rate Map"
+      ],
+      "change": [
+        "Rates",
+        "Rate Change"
+      ],
+      "risk": [
+        "Rates",
+        "Excess Risk"
+      ],
+      "eb": [
+        "Rates",
+        "Empirical Bayes"
+      ],
+      "spatialrate": [
+        "Rates",
+        "Spatial Rate"
+      ],
+      "spatialeb": [
+        "Rates",
+        "Spatial Empirical Bayes"
+      ]
+    },
+    "lessons": {
+      "ols": {
+        "controls": [
+          "Models",
+          "Dependent Variable",
+          "Covariates",
+          "Weights File"
+        ],
+        "buttons": [
+          "Reset",
+          "Run",
+          "Save to File"
+        ],
+        "method": "Classic (OLS)",
+        "weights": "Queen contiguity",
+        "heading": "Ordinary Least Squares Estimation",
+        "sections": [
+          "Regression diagnostics",
+          "Residual plot",
+          "Pred. Val. and Res."
+        ],
+        "metrics": {
+          "R-squared": 0.731119,
+          "Adjusted R²": 0.723852,
+          "Log likelihood": -843.943,
+          "Akaike (AIC)": 1693.89,
+          "Schwarz (BIC)": 1700.92,
+          "Residual SS": 14928000000,
+          "Sigma-square": 201730000,
+          "Sigma-square ML": 193870000,
+          "Condition number": 4.43681,
+          "Degrees of freedom": 74
+        },
+        "diagnostics": [
+          "F-statistic",
+          "Jarque-Bera",
+          "Breusch-Pagan test",
+          "Koenker-Bassett test",
+          "White test",
+          "Moran’s I (error)",
+          "Lagrange Multiplier (lag)",
+          "Lagrange Multiplier (error)",
+          "Robust LM (lag)",
+          "Robust LM (error)",
+          "Lagrange Multiplier (SARMA)"
+        ],
+        "coefficients": [
+          [
+            "CONSTANT",
+            100309
+          ],
+          [
+            "unemprt",
+            -2599.37
+          ],
+          [
+            "lt_high",
+            -1041.4
+          ]
+        ],
+        "membership": [],
+        "rows": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16",
+          "17",
+          "18",
+          "19",
+          "20",
+          "21",
+          "22",
+          "23",
+          "24",
+          "25",
+          "26",
+          "27",
+          "28",
+          "29",
+          "30",
+          "31",
+          "32",
+          "33",
+          "34",
+          "35",
+          "36",
+          "37",
+          "38",
+          "39",
+          "40",
+          "41",
+          "42",
+          "43",
+          "44",
+          "45",
+          "46",
+          "47",
+          "48",
+          "49",
+          "50",
+          "51",
+          "52",
+          "53",
+          "54",
+          "55",
+          "56",
+          "57",
+          "58",
+          "59",
+          "60",
+          "61",
+          "62",
+          "63",
+          "64",
+          "65",
+          "66",
+          "67",
+          "68",
+          "69",
+          "70",
+          "71",
+          "72",
+          "73",
+          "74",
+          "75",
+          "76",
+          "77"
+        ]
+      },
+      "lag": {
+        "controls": [
+          "Models",
+          "Dependent Variable",
+          "Covariates",
+          "Weights File"
+        ],
+        "buttons": [
+          "Reset",
+          "Run",
+          "Save to File"
+        ],
+        "method": "Spatial Lag",
+        "weights": "Queen contiguity",
+        "heading": "Spatial Lag Model · Maximum Likelihood",
+        "sections": [
+          "Regression diagnostics",
+          "Residual plot",
+          "Pred. Val. and Res."
+        ],
+        "metrics": {
+          "R-squared": 0.773382,
+          "Adjusted R²": 0.764069,
+          "Log likelihood": -838.372,
+          "Akaike (AIC)": 1684.74,
+          "Schwarz (BIC)": 1694.12,
+          "Residual SS": 12582000000,
+          "Sigma-square": 163400000,
+          "Sigma-square ML": 163400000,
+          "Condition number": 4.43681,
+          "Degrees of freedom": 73
+        },
+        "diagnostics": [
+          "Likelihood Ratio test",
+          "Breusch-Pagan test"
+        ],
+        "coefficients": [
+          [
+            "CONSTANT",
+            71479.4
+          ],
+          [
+            "unemprt",
+            -1937.61
+          ],
+          [
+            "lt_high",
+            -889.959
+          ],
+          [
+            "W_medinc",
+            0.345604
+          ]
+        ],
+        "membership": [],
+        "rows": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16",
+          "17",
+          "18",
+          "19",
+          "20",
+          "21",
+          "22",
+          "23",
+          "24",
+          "25",
+          "26",
+          "27",
+          "28",
+          "29",
+          "30",
+          "31",
+          "32",
+          "33",
+          "34",
+          "35",
+          "36",
+          "37",
+          "38",
+          "39",
+          "40",
+          "41",
+          "42",
+          "43",
+          "44",
+          "45",
+          "46",
+          "47",
+          "48",
+          "49",
+          "50",
+          "51",
+          "52",
+          "53",
+          "54",
+          "55",
+          "56",
+          "57",
+          "58",
+          "59",
+          "60",
+          "61",
+          "62",
+          "63",
+          "64",
+          "65",
+          "66",
+          "67",
+          "68",
+          "69",
+          "70",
+          "71",
+          "72",
+          "73",
+          "74",
+          "75",
+          "76",
+          "77"
+        ]
+      },
+      "error": {
+        "controls": [
+          "Models",
+          "Dependent Variable",
+          "Covariates",
+          "Weights File"
+        ],
+        "buttons": [
+          "Reset",
+          "Run",
+          "Save to File"
+        ],
+        "method": "Spatial Error",
+        "weights": "Queen contiguity",
+        "heading": "Spatial Error Model · Maximum Likelihood",
+        "sections": [
+          "Regression diagnostics",
+          "Residual plot",
+          "Pred. Val. and Res."
+        ],
+        "metrics": {
+          "R-squared": 0.795016,
+          "Adjusted R²": 0.789476,
+          "Log likelihood": -836.46,
+          "Akaike (AIC)": 1678.92,
+          "Schwarz (BIC)": 1685.95,
+          "Residual SS": 11381000000,
+          "Sigma-square": 147800000,
+          "Sigma-square ML": 147800000,
+          "Condition number": 4.43681,
+          "Degrees of freedom": 74
+        },
+        "diagnostics": [
+          "Likelihood Ratio test",
+          "Breusch-Pagan test"
+        ],
+        "coefficients": [
+          [
+            "CONSTANT",
+            96581.7
+          ],
+          [
+            "unemprt",
+            -2197
+          ],
+          [
+            "lt_high",
+            -1146.13
+          ],
+          [
+            "lambda",
+            0.56092
+          ]
+        ],
+        "membership": [],
+        "rows": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16",
+          "17",
+          "18",
+          "19",
+          "20",
+          "21",
+          "22",
+          "23",
+          "24",
+          "25",
+          "26",
+          "27",
+          "28",
+          "29",
+          "30",
+          "31",
+          "32",
+          "33",
+          "34",
+          "35",
+          "36",
+          "37",
+          "38",
+          "39",
+          "40",
+          "41",
+          "42",
+          "43",
+          "44",
+          "45",
+          "46",
+          "47",
+          "48",
+          "49",
+          "50",
+          "51",
+          "52",
+          "53",
+          "54",
+          "55",
+          "56",
+          "57",
+          "58",
+          "59",
+          "60",
+          "61",
+          "62",
+          "63",
+          "64",
+          "65",
+          "66",
+          "67",
+          "68",
+          "69",
+          "70",
+          "71",
+          "72",
+          "73",
+          "74",
+          "75",
+          "76",
+          "77"
+        ]
+      },
+      "kmeans": {
+        "initialK": "",
+        "controls": [
+          "Method",
+          "Select Cluster Variables",
+          "Number of Clusters",
+          "Seed"
+        ],
+        "buttons": [
+          "Reset",
+          "Run",
+          "Save to File"
+        ],
+        "method": "K-Means",
+        "heading": "K-Means Clustering",
+        "sections": [
+          "Cluster Map",
+          "Cluster centers · original units",
+          "Cluster membership"
+        ],
+        "metrics": {
+          "Total SS": 152,
+          "Within SS": 41.1941,
+          "Between SS": 110.806,
+          "Between / Total": 0.728986
+        },
+        "diagnostics": [],
+        "coefficients": [],
+        "membership": [
+          "Cluster 1 · 27",
+          "Cluster 2 · 36",
+          "Cluster 3 · 14"
+        ],
+        "rows": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16",
+          "17",
+          "18",
+          "19",
+          "20",
+          "21",
+          "22",
+          "23",
+          "24",
+          "25",
+          "26",
+          "27",
+          "28",
+          "29",
+          "30",
+          "31",
+          "32",
+          "33",
+          "34",
+          "35",
+          "36",
+          "37",
+          "38",
+          "39",
+          "40",
+          "41",
+          "42",
+          "43",
+          "44",
+          "45",
+          "46",
+          "47",
+          "48",
+          "49",
+          "50",
+          "51",
+          "52",
+          "53",
+          "54",
+          "55",
+          "56",
+          "57",
+          "58",
+          "59",
+          "60",
+          "61",
+          "62",
+          "63",
+          "64",
+          "65",
+          "66",
+          "67",
+          "68",
+          "69",
+          "70",
+          "71",
+          "72",
+          "73",
+          "74",
+          "75",
+          "76",
+          "77"
+        ]
+      },
+      "ward": {
+        "initialK": "2",
+        "controls": [
+          "Method",
+          "Select Cluster Variables",
+          "Number of Clusters"
+        ],
+        "buttons": [
+          "Reset",
+          "Run",
+          "Save to File"
+        ],
+        "method": "Hierarchical · Ward",
+        "heading": "Hierarchical Clustering · Ward",
+        "sections": [
+          "Cluster Map",
+          "Dendrogram",
+          "Cluster centers · original units",
+          "Cluster membership"
+        ],
+        "metrics": {
+          "Total SS": 152,
+          "Within SS": 41.289,
+          "Between SS": 110.711,
+          "Between / Total": 0.728362
+        },
+        "diagnostics": [],
+        "coefficients": [],
+        "membership": [
+          "Cluster 1 · 28",
+          "Cluster 2 · 36",
+          "Cluster 3 · 13"
+        ],
+        "rows": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16",
+          "17",
+          "18",
+          "19",
+          "20",
+          "21",
+          "22",
+          "23",
+          "24",
+          "25",
+          "26",
+          "27",
+          "28",
+          "29",
+          "30",
+          "31",
+          "32",
+          "33",
+          "34",
+          "35",
+          "36",
+          "37",
+          "38",
+          "39",
+          "40",
+          "41",
+          "42",
+          "43",
+          "44",
+          "45",
+          "46",
+          "47",
+          "48",
+          "49",
+          "50",
+          "51",
+          "52",
+          "53",
+          "54",
+          "55",
+          "56",
+          "57",
+          "58",
+          "59",
+          "60",
+          "61",
+          "62",
+          "63",
+          "64",
+          "65",
+          "66",
+          "67",
+          "68",
+          "69",
+          "70",
+          "71",
+          "72",
+          "73",
+          "74",
+          "75",
+          "76",
+          "77"
+        ]
+      },
+      "box": {
+        "heading": "Box Plot",
+        "controls": [
+          "Variable",
+          "Hinge"
+        ],
+        "marks": 77
+      },
+      "pcp": {
+        "heading": "Parallel Coordinate Plot",
+        "controls": [
+          "Axis 1",
+          "Axis 2",
+          "Axis 3",
+          "Axis 4"
+        ],
+        "marks": 77
+      },
+      "matrix": {
+        "heading": "Scatter Plot Matrix",
+        "controls": [
+          "Axis 1",
+          "Axis 2",
+          "Axis 3",
+          "Axis 4"
+        ],
+        "marks": 77
+      },
+      "conditional": {
+        "heading": "Conditional Plot",
+        "controls": [
+          "X",
+          "Y",
+          "Columns",
+          "Rows",
+          "Plot"
+        ],
+        "marks": 77,
+        "type": "Scatter Plot"
+      },
+      "3d": {
+        "heading": "3D Scatter Plot",
+        "controls": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "marks": 77
+      },
+      "lowess": {
+        "heading": "Scatter Plot · LOWESS",
+        "controls": [
+          "X",
+          "Y",
+          "Span",
+          "Delta",
+          "Iterations"
+        ],
+        "marks": 77
+      }
+    },
+    "keyboard": true
+  },
+  "ols": {
+    "adjusted_r2": 0.7238516028693212,
+    "aic": 1693.88554535102,
+    "beta": [
+      100309.15931436542,
+      -2599.36951510163,
+      -1041.399050750312
+    ],
+    "bic": 1700.9169616165811,
+    "condition": 4.4368088146238955,
+    "df": 74,
+    "diagnostics": [
+      {
+        "df": "2, 74",
+        "id": "f",
+        "name": "F-statistic",
+        "p": 7.8296834787964975e-22,
+        "stat": 100.607172067045
+      },
+      {
+        "df": 2,
+        "id": "jb",
+        "name": "Jarque-Bera",
+        "p": 0.6307503930312284,
+        "stat": 0.9216901366877591
+      },
+      {
+        "df": 2,
+        "id": "bp",
+        "name": "Breusch-Pagan test",
+        "p": 0.007012994870469179,
+        "stat": 9.919980881718743
+      },
+      {
+        "df": 2,
+        "id": "kb",
+        "name": "Koenker-Bassett test",
+        "p": 0.006981511079129707,
+        "stat": 9.928979797312888
+      },
+      {
+        "df": 5,
+        "id": "white",
+        "name": "White test",
+        "p": 0.006567056692080094,
+        "stat": 16.09899229665556
+      },
+      {
+        "df": null,
+        "id": "moran",
+        "name": "Moran’s I (error)",
+        "p": 0.0000022559314981313303,
+        "stat": 4.729031711270125,
+        "value": 0.30198469179754284
+      },
+      {
+        "df": 1,
+        "id": "lmlag",
+        "name": "Lagrange Multiplier (lag)",
+        "p": 0.000836884810527092,
+        "stat": 11.157591967202904
+      },
+      {
+        "df": 1,
+        "id": "lmerr",
+        "name": "Lagrange Multiplier (error)",
+        "p": 0.00004926962071486763,
+        "stat": 16.47600783087268
+      },
+      {
+        "df": 1,
+        "id": "rlmlag",
+        "name": "Robust LM (lag)",
+        "p": 0.34104578763600923,
+        "stat": 0.9064962176802944
+      },
+      {
+        "df": 1,
+        "id": "rlmerr",
+        "name": "Robust LM (error)",
+        "p": 0.012596516307114006,
+        "stat": 6.224912081350068
+      },
+      {
+        "df": 2,
+        "id": "sarma",
+        "name": "Lagrange Multiplier (SARMA)",
+        "p": 0.0001680494924085427,
+        "stat": 17.382504048552974
+      }
+    ],
+    "fitted": [
+      54963.040296922365,
+      50780.63925272254,
+      16620.909638489222,
+      50771.626342312185,
+      66885.86882370965,
+      81725.72062316703,
+      29606.290194870566,
+      80378.89551311277,
+      35902.39125165453,
+      73574.33101487946,
+      78840.84393804437,
+      85303.64727181211,
+      72029.7171594943,
+      65965.16505443762,
+      70627.57016774225,
+      74850.38259061144,
+      80143.9654136203,
+      66411.94906263854,
+      50866.45180144826,
+      61481.02501658525,
+      48286.704509952986,
+      68631.80861148193,
+      82209.77509584899,
+      40210.33195896716,
+      86383.01680345002,
+      48004.454169863566,
+      18261.63530764705,
+      33339.53104178329,
+      77129.74133167857,
+      34973.720801806776,
+      79087.5234873788,
+      31100.139530420376,
+      55689.32183489934,
+      95533.44888467378,
+      40254.556545361396,
+      82631.39794857534,
+      91154.93624087202,
+      85766.91401783854,
+      48227.421553859334,
+      46771.37339971551,
+      51579.670865764616,
+      40036.775536612375,
+      31904.474241646116,
+      52838.74736456721,
+      90712.64736258435,
+      68527.79822858199,
+      32090.950805263947,
+      88496.97219899968,
+      50040.961363836344,
+      22791.34660591891,
+      40525.07569956289,
+      37707.33008613423,
+      4906.762952795341,
+      67187.3092101313,
+      61529.9798557509,
+      47974.898689145215,
+      39651.95710358779,
+      62846.38780855039,
+      29004.593737181363,
+      40170.827414836924,
+      32770.47870110464,
+      62520.20989710108,
+      41046.70510959152,
+      23424.090430352044,
+      6269.678588940245,
+      9035.126845503295,
+      33554.238181033434,
+      91068.67342463727,
+      53988.06525391543,
+      41776.20301178623,
+      85172.60174624373,
+      47673.1898202207,
+      86016.71191863774,
+      65589.55723929181,
+      76165.31061722795,
+      77787.48601138436,
+      91633.02256722719
+    ],
+    "links": 394,
+    "loglik": -843.94277267551,
+    "ml_sigma2": 193873110.15349227,
+    "model": "ols",
+    "n": 77,
+    "names": [
+      "CONSTANT",
+      "unemprt",
+      "lt_high"
+    ],
+    "p": [
+      5.29999821021771e-41,
+      4.0816656853129094e-16,
+      1.3237567330795428e-7
+    ],
+    "pred_error": [
+      -23107.040296922365,
+      -17936.63925272254,
+      6527.090361510778,
+      -17268.626342312185,
+      -17771.86882370965,
+      -576.720623167028,
+      -4183.290194870566,
+      -25001.895513112773,
+      -10452.391251654532,
+      -30397.331014879455,
+      -2146.843938044374,
+      38552.35272818789,
+      -15742.717159494307,
+      -4206.165054437617,
+      -68.57016774224758,
+      -7972.382590611436,
+      -7871.965413620303,
+      -13126.949062638538,
+      822.5481985517399,
+      -7604.0250165852485,
+      -1371.704509952986,
+      -2501.8086114819307,
+      698.2249041510076,
+      -718.3319589671592,
+      18255.983196549976,
+      -14489.454169863566,
+      5907.364692352949,
+      -8722.531041783288,
+      13995.258668321432,
+      -6646.720801806776,
+      -23978.5234873788,
+      3604.860469579624,
+      -3585.3218348993396,
+      14586.55111532622,
+      -8591.556545361396,
+      1353.602051424663,
+      14871.063759127981,
+      22909.085982161458,
+      -16134.421553859334,
+      -12530.373399715507,
+      -6991.670865764616,
+      -5180.775536612375,
+      -2580.474241646116,
+      -3200.747364567207,
+      2066.35263741565,
+      -19049.79822858199,
+      8695.049194736053,
+      36536.027801000324,
+      -6501.961363836344,
+      13523.653394081091,
+      7564.924300437109,
+      4563.669913865771,
+      10489.237047204659,
+      -10036.309210131294,
+      13432.020144249102,
+      2483.101310854785,
+      1998.0428964122111,
+      -7931.387808550389,
+      5911.406262818637,
+      20665.172585163076,
+      9506.521298895357,
+      -1640.2098971010782,
+      13875.294890408477,
+      10848.909569647956,
+      20551.321411059755,
+      13091.873154496705,
+      -3907.2381810334336,
+      24320.326575362735,
+      16234.934746084567,
+      -7380.2030117862305,
+      13463.39825375627,
+      4126.810179779299,
+      16239.288081362261,
+      -2088.557239291811,
+      -22656.31061722795,
+      -22019.48601138436,
+      13599.977432772808
+    ],
+    "r2": 0.7311186659517074,
+    "residuals": [
+      -23107.040296922365,
+      -17936.63925272254,
+      6527.090361510778,
+      -17268.626342312185,
+      -17771.86882370965,
+      -576.720623167028,
+      -4183.290194870566,
+      -25001.895513112773,
+      -10452.391251654532,
+      -30397.331014879455,
+      -2146.843938044374,
+      38552.35272818789,
+      -15742.717159494307,
+      -4206.165054437617,
+      -68.57016774224758,
+      -7972.382590611436,
+      -7871.965413620303,
+      -13126.949062638538,
+      822.5481985517399,
+      -7604.0250165852485,
+      -1371.704509952986,
+      -2501.8086114819307,
+      698.2249041510076,
+      -718.3319589671592,
+      18255.983196549976,
+      -14489.454169863566,
+      5907.364692352949,
+      -8722.531041783288,
+      13995.258668321432,
+      -6646.720801806776,
+      -23978.5234873788,
+      3604.860469579624,
+      -3585.3218348993396,
+      14586.55111532622,
+      -8591.556545361396,
+      1353.602051424663,
+      14871.063759127981,
+      22909.085982161458,
+      -16134.421553859334,
+      -12530.373399715507,
+      -6991.670865764616,
+      -5180.775536612375,
+      -2580.474241646116,
+      -3200.747364567207,
+      2066.35263741565,
+      -19049.79822858199,
+      8695.049194736053,
+      36536.027801000324,
+      -6501.961363836344,
+      13523.653394081091,
+      7564.924300437109,
+      4563.669913865771,
+      10489.237047204659,
+      -10036.309210131294,
+      13432.020144249102,
+      2483.101310854785,
+      1998.0428964122111,
+      -7931.387808550389,
+      5911.406262818637,
+      20665.172585163076,
+      9506.521298895357,
+      -1640.2098971010782,
+      13875.294890408477,
+      10848.909569647956,
+      20551.321411059755,
+      13091.873154496705,
+      -3907.2381810334336,
+      24320.326575362735,
+      16234.934746084567,
+      -7380.2030117862305,
+      13463.39825375627,
+      4126.810179779299,
+      16239.288081362261,
+      -2088.557239291811,
+      -22656.31061722795,
+      -22019.48601138436,
+      13599.977432772808
+    ],
+    "se": [
+      3596.7376486650364,
+      250.07970290325733,
+      178.45692114992767
+    ],
+    "sigma2": 201732830.8353906,
+    "solver": {
+      "approximate": false,
+      "method": "QR"
+    },
+    "sse": 14928229481.818905,
+    "stat": [
+      27.88892855490756,
+      -10.394164280126281,
+      -5.835576698509763
+    ],
+    "x": [
+      "unemprt",
+      "lt_high"
+    ],
+    "y": "medinc"
+  },
+  "lag": {
+    "adjusted_r2": 0.7640692404966221,
+    "aic": 1684.7434873248546,
+    "beta": [
+      71479.40106448569,
+      -1937.6102149694834,
+      -889.9588575457731,
+      0.345603699366526
+    ],
+    "bic": 1694.1187090122694,
+    "condition": 4.4368088146238955,
+    "df": 73,
+    "diagnostics": [
+      {
+        "df": 1,
+        "id": "lr",
+        "name": "Likelihood Ratio test",
+        "p": 0.0008439220976610642,
+        "stat": 11.142058026165387
+      },
+      {
+        "df": 2,
+        "id": "bp",
+        "name": "Breusch-Pagan test",
+        "p": 0.0036695465633550623,
+        "stat": 11.215374353536376
+      }
+    ],
+    "fitted": [
+      56694.42849591997,
+      53092.228000049414,
+      18850.985434915186,
+      49689.58220511042,
+      63661.327381865005,
+      84625.84335304303,
+      30808.762283646014,
+      71873.86740479196,
+      37586.8630377074,
+      75808.78888291321,
+      82736.80835991647,
+      86495.00397240678,
+      75758.5662242869,
+      71645.18130890613,
+      72277.43919986297,
+      76863.02345592274,
+      78441.63718108225,
+      64224.63509812011,
+      51343.54692089586,
+      67725.90301852825,
+      50604.21516042582,
+      71614.10399690962,
+      82041.3993445023,
+      41776.553903508844,
+      84991.27533727889,
+      45589.19672952734,
+      21054.310180700733,
+      37015.20606266239,
+      76202.42642479713,
+      35282.06971074457,
+      84794.86241006418,
+      30235.08996507994,
+      52709.15905759258,
+      89494.16542315725,
+      42134.59547240023,
+      87202.20244499811,
+      94414.15494089102,
+      90408.12417593718,
+      45272.748168403705,
+      44351.92291836043,
+      48665.740956730864,
+      39499.20816458038,
+      33275.941137085494,
+      46717.55259972022,
+      94787.16042677256,
+      60050.06495689186,
+      32731.38046009939,
+      90709.0868071924,
+      41697.00710416332,
+      24911.444679211618,
+      37227.654735365395,
+      35698.569494284515,
+      11609.141923032346,
+      53436.209616526394,
+      54906.152854384665,
+      42812.328918867366,
+      35300.4388146938,
+      54315.057707079715,
+      25042.746120129355,
+      38021.316851645766,
+      27078.678757368558,
+      56815.585008071364,
+      38524.55235418419,
+      22433.251808859808,
+      7382.143515965932,
+      9585.495605195558,
+      32777.33134777431,
+      95235.890355071,
+      50535.57728081279,
+      38673.321215606724,
+      79738.59135778973,
+      49583.24646364841,
+      85317.64668362986,
+      64350.37831664756,
+      80947.9849415863,
+      80694.80160766088,
+      94644.52654643563
+    ],
+    "links": 394,
+    "loglik": -838.3717436624273,
+    "ml_sigma2": 163399512.62190765,
+    "model": "lag",
+    "n": 77,
+    "names": [
+      "CONSTANT",
+      "unemprt",
+      "lt_high",
+      "W_medinc"
+    ],
+    "p": [
+      1.0291472403336454e-16,
+      7.790692042226603e-12,
+      1.850422951790268e-7,
+      0.00029310071101518425
+    ],
+    "pred_error": [
+      -24838.428495919972,
+      -20248.228000049414,
+      4297.0145650848135,
+      -16186.582205110419,
+      -14547.327381865005,
+      -3476.843353043034,
+      -5385.762283646014,
+      -16496.867404791963,
+      -12136.8630377074,
+      -32631.788882913213,
+      -6042.808359916467,
+      37360.996027593224,
+      -19471.5662242869,
+      -9886.181308906132,
+      -1718.4391998629726,
+      -9985.02345592274,
+      -6169.637181082246,
+      -10939.63509812011,
+      345.45307910413976,
+      -13848.903018528246,
+      -3689.215160425818,
+      -5484.103996909616,
+      866.6006554977066,
+      -2284.553903508844,
+      19647.724662721113,
+      -12074.196729527343,
+      3114.6898192992667,
+      -12398.206062662393,
+      14922.57357520287,
+      -6955.069710744567,
+      -29685.862410064175,
+      4469.91003492006,
+      -605.1590575925802,
+      20625.834576842753,
+      -10471.59547240023,
+      -3217.202444998111,
+      11611.845059108979,
+      18267.875824062823,
+      -13179.748168403705,
+      -10110.922918360433,
+      -4077.740956730864,
+      -4643.208164580377,
+      -3951.941137085494,
+      2920.4474002797797,
+      -2008.1604267725634,
+      -10572.06495689186,
+      8054.61953990061,
+      34323.913192807595,
+      1841.99289583668,
+      11403.555320788382,
+      10862.345264634605,
+      6572.430505715485,
+      3786.8580769676537,
+      3714.790383473606,
+      20055.847145615335,
+      7645.671081132634,
+      6349.5611853062,
+      599.9422929202847,
+      9873.253879870645,
+      22814.683148354234,
+      15198.321242631442,
+      4064.4149919286356,
+      16397.44764581581,
+      11839.748191140192,
+      19438.85648403407,
+      12541.504394804442,
+      -3130.331347774307,
+      20153.109644929005,
+      19687.422719187212,
+      -4277.321215606724,
+      18897.40864221027,
+      2216.7535363515926,
+      16938.353316370136,
+      -849.3783166475623,
+      -27438.9849415863,
+      -24926.801607660876,
+      10588.473453564366
+    ],
+    "r2": 0.773382296792808,
+    "residuals": [
+      -22567.762847451744,
+      -13846.226125417434,
+      4817.104321231609,
+      -11857.096317690226,
+      -9508.646640661907,
+      -215.70156234661408,
+      -3131.4657598618123,
+      -12327.458159059854,
+      -8836.977640221086,
+      -25931.275400735893,
+      -9778.249169230752,
+      40259.52938294824,
+      -20348.455115758647,
+      -12019.307072503321,
+      -1813.9040083161235,
+      -12326.741609719087,
+      -2735.061644877751,
+      -8877.719555440373,
+      2469.5148261094073,
+      -6893.023756436029,
+      -2191.553203164447,
+      -7343.130076097761,
+      -2743.049950180284,
+      -2077.826126571581,
+      17754.313542924647,
+      -10898.664282419399,
+      6027.440079101458,
+      -14364.370698926272,
+      13206.510814149973,
+      -6807.013752930336,
+      -30023.872142524964,
+      2775.801133723937,
+      -2007.5153562304477,
+      20814.17018107428,
+      -10413.099343238297,
+      -4467.223047229549,
+      5305.33064145354,
+      12834.956499783795,
+      -11107.150384183013,
+      -9076.716515868437,
+      -1451.8315672880562,
+      -4258.644318496445,
+      -3752.6106854918326,
+      1490.511518000072,
+      -3849.7371343883206,
+      -9785.453113938303,
+      8260.75178070095,
+      36030.61073435068,
+      175.0519212128347,
+      11352.269096327014,
+      9655.5965029389,
+      5306.127111728671,
+      1603.5144031102045,
+      713.4804593317749,
+      16227.102350982612,
+      3006.805295557522,
+      3272.842631414085,
+      184.2528372412853,
+      6844.499202939183,
+      18799.271401457943,
+      10203.567267641993,
+      -2763.3291513925215,
+      11002.548701956464,
+      7247.039508787115,
+      16316.292051097662,
+      11342.506659926556,
+      -1321.9918759572793,
+      15698.836238401105,
+      15984.513809015902,
+      -7327.660141524437,
+      16566.945524426723,
+      331.02495603143325,
+      13819.620292973283,
+      -4490.628863014528,
+      -25816.92169151946,
+      -18045.53839191406,
+      11700.350520166743
+    ],
+    "se": [
+      8610.551297322203,
+      283.17924314248967,
+      170.69397010370463,
+      0.09543576579868075
+    ],
+    "sigma2": 163399512.62190765,
+    "solver": {
+      "approximate": false,
+      "method": "Householder + Cholesky"
+    },
+    "sse": 12581762471.886889,
+    "stat": [
+      8.301373349545583,
+      -6.842345482202309,
+      -5.213768576623305,
+      3.621322640146965
+    ],
+    "x": [
+      "unemprt",
+      "lt_high"
+    ],
+    "y": "medinc"
+  },
+  "error": {
+    "adjusted_r2": 0.7894757470217154,
+    "aic": 1678.9199700684924,
+    "beta": [
+      96581.69928526942,
+      -2197.0037270707103,
+      -1146.127826164698,
+      0.560919765696468
+    ],
+    "bic": 1685.9513863340535,
+    "condition": 4.4368088146238955,
+    "df": 74,
+    "diagnostics": [
+      {
+        "df": 1,
+        "id": "lr",
+        "name": "Likelihood Ratio test",
+        "p": 0.00010949051165878839,
+        "stat": 14.965575282527652
+      },
+      {
+        "df": 2,
+        "id": "bp",
+        "name": "Breusch-Pagan test",
+        "p": 0.0010511041144898364,
+        "stat": 13.715828259363477
+      }
+    ],
+    "fitted": [
+      55362.283510305715,
+      52246.67316904538,
+      20156.969484731275,
+      51185.05102103627,
+      66797.23774270293,
+      79054.6066946105,
+      32166.93602658879,
+      78678.54456143545,
+      38640.055515050626,
+      70735.08055202756,
+      75918.70582757833,
+      82334.5323794317,
+      69246.49314829413,
+      62244.94600857161,
+      67587.04640666512,
+      71073.1605187803,
+      76659.9399773269,
+      62807.26904100808,
+      46351.26639057957,
+      58641.45346902537,
+      43501.17393686914,
+      64681.18599743901,
+      78947.71551234648,
+      38061.29766413751,
+      83209.53152065734,
+      47403.85160791184,
+      20075.143731365755,
+      34206.61819469595,
+      75255.76394750585,
+      35200.53659808208,
+      75892.9379619252,
+      26211.67878704286,
+      51363.71576824323,
+      91572.07227161252,
+      35935.2407151342,
+      79551.28033777505,
+      88356.42385749854,
+      83831.21694615373,
+      50032.761039194665,
+      48057.8531805338,
+      52608.77607027197,
+      40981.42199303259,
+      34666.43154887071,
+      49359.66306221421,
+      87902.76176667478,
+      67566.32356075777,
+      34973.6883898465,
+      85318.23726630521,
+      51357.3325164439,
+      25329.969069732953,
+      38416.927394849714,
+      39839.10495349903,
+      11775.36826121997,
+      64260.433085099576,
+      59281.76301783447,
+      44517.57510546346,
+      36120.6147022203,
+      60104.28705590547,
+      29012.724900891684,
+      37931.446614871595,
+      30939.27773723157,
+      60808.775305507486,
+      39082.564398424154,
+      24707.055126341897,
+      11279.59208226138,
+      13119.127205701989,
+      36583.251334309214,
+      88190.1802696224,
+      52955.73075338528,
+      42868.25201233299,
+      82860.99999049737,
+      49100.79044386825,
+      83550.07844880846,
+      65331.26754575061,
+      73466.87192498009,
+      75122.27172181163,
+      88067.38396709537
+    ],
+    "links": 394,
+    "loglik": -836.4599850342462,
+    "ml_sigma2": 147800936.42305726,
+    "model": "error",
+    "n": 77,
+    "names": [
+      "CONSTANT",
+      "unemprt",
+      "lt_high",
+      "lambda"
+    ],
+    "p": [
+      8.574125105819395e-89,
+      5.361607427347257e-13,
+      1.840821833803251e-8,
+      0.0000015444865176242869
+    ],
+    "pred_error": [
+      -23506.283510305715,
+      -19402.67316904538,
+      2991.030515268725,
+      -17682.05102103627,
+      -17683.237742702928,
+      2094.3933053895016,
+      -6743.936026588792,
+      -23301.544561435454,
+      -13190.055515050626,
+      -27558.08055202756,
+      775.2941724216653,
+      41521.467620568306,
+      -12959.493148294132,
+      -485.94600857161277,
+      2971.9535933348816,
+      -4195.160518780307,
+      -4387.939977326896,
+      -9522.269041008083,
+      5337.733609420429,
+      -4764.453469025371,
+      3413.8260631308585,
+      1448.81400256099,
+      3960.2844876535237,
+      1430.7023358624865,
+      21429.468479342657,
+      -13888.851607911842,
+      4093.8562686342448,
+      -9589.618194695948,
+      15869.236052494147,
+      -6873.536598082079,
+      -20783.9379619252,
+      8493.32121295714,
+      740.2842317567702,
+      18547.927728387484,
+      -4272.240715134198,
+      4433.719662224947,
+      17669.576142501464,
+      24844.783053846273,
+      -17939.761039194665,
+      -13816.853180533799,
+      -8020.776070271968,
+      -6125.421993032593,
+      -5342.431548870707,
+      278.3369377857889,
+      4876.238233325217,
+      -18088.323560757766,
+      5812.311610153498,
+      39714.76273369479,
+      -7818.332516443901,
+      10985.030930267047,
+      9673.072605150286,
+      2431.8950465009693,
+      3620.63173878003,
+      -7109.433085099576,
+      15680.23698216553,
+      5940.42489453654,
+      5529.3852977797,
+      -5189.287055905472,
+      5903.275099108316,
+      22904.553385128405,
+      11337.722262768431,
+      71.22469449251366,
+      15839.435601575846,
+      9565.944873658103,
+      15541.40791773862,
+      9007.872794298011,
+      -6936.251334309214,
+      27198.819730377596,
+      17267.26924661472,
+      -8472.252012332989,
+      15775.000009502633,
+      2699.2095561317474,
+      18705.92155119154,
+      -1830.267545750612,
+      -19957.871924980092,
+      -19354.27172181163,
+      17165.616032904625
+    ],
+    "r2": 0.7950158589421966,
+    "residuals": [
+      -20307.773563058574,
+      -8395.263660332068,
+      4765.067063516415,
+      -10316.462513173105,
+      -8269.573058880174,
+      3353.115620015931,
+      -1391.6206419927767,
+      -15546.92972341639,
+      -5488.4177741304775,
+      -20793.745710556672,
+      -8372.772626390295,
+      42405.816737890775,
+      -18339.479559906984,
+      -6950.352191272887,
+      -391.9042745443476,
+      -11461.417035464896,
+      -1419.208486186777,
+      -7103.0112516317495,
+      7205.837496978558,
+      3337.6752569403325,
+      3648.973573045463,
+      -4566.1688260358715,
+      -4886.95277591631,
+      248.22744946937019,
+      16143.827988747566,
+      -13690.689184834093,
+      8149.489043554053,
+      -13622.600632033571,
+      11487.285679862922,
+      -7408.114446304831,
+      -24616.579676250894,
+      6502.511161388924,
+      -1530.2588814563496,
+      17013.724765269813,
+      -3612.8280013159274,
+      -1105.994886248991,
+      5141.10962087482,
+      15105.955735940624,
+      -13133.729682833979,
+      -9979.439993761378,
+      -1640.4032342713472,
+      -3501.3543907288076,
+      -2449.3062326314976,
+      -1457.9317250466265,
+      -1886.2157636600605,
+      -15584.327034973718,
+      7812.579573044912,
+      38725.19472504219,
+      -9932.374990454839,
+      13484.348243561615,
+      10093.729549776537,
+      1010.3980031051142,
+      3138.0756071424003,
+      -11648.907252236044,
+      9706.558172514946,
+      -1436.7213111391466,
+      1074.2465618858805,
+      -5822.08151751956,
+      2738.3679630990337,
+      17819.027641750265,
+      4299.674785987227,
+      -10104.649998397523,
+      8657.143000974735,
+      3786.9474905131374,
+      12474.011109475223,
+      8794.417193260948,
+      -2194.415045324389,
+      17365.859208429916,
+      12680.610306837072,
+      -11894.854257644562,
+      12592.354631733164,
+      1116.743826354079,
+      14794.983518057685,
+      -6926.149325914186,
+      -19970.711290043426,
+      -12200.850916930918,
+      14678.655038805598
+    ],
+    "se": [
+      4834.424927080714,
+      304.4710750770141,
+      203.70782976005933,
+      0.11672716285017651
+    ],
+    "sigma2": 147800936.42305726,
+    "solver": {
+      "approximate": false,
+      "method": "Householder + Cholesky"
+    },
+    "sse": 11380672104.575409,
+    "stat": [
+      19.97790859141351,
+      -7.215804412668729,
+      -5.626331729686993,
+      4.805391924212435
+    ],
+    "x": [
+      "unemprt",
+      "lt_high"
+    ],
+    "y": "medinc"
+  },
+  "kmeans": {
+    "between": 110.80591976261134,
+    "centers": [
+      [
+        18.348884654444447,
+        16.557713620222223
+      ],
+      [
+        5.0417456092499995,
+        9.5313678875
+      ],
+      [
+        9.733627570142858,
+        31.531710922142857
+      ]
+    ],
+    "groups": [
+      19.007511556564722,
+      16.379993096041368,
+      5.806575584782598
+    ],
+    "k": 3,
+    "labels": [
+      1,
+      1,
+      1,
+      1,
+      2,
+      2,
+      1,
+      2,
+      1,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      3,
+      2,
+      3,
+      2,
+      2,
+      3,
+      2,
+      1,
+      1,
+      1,
+      2,
+      1,
+      2,
+      3,
+      3,
+      2,
+      3,
+      2,
+      2,
+      2,
+      1,
+      1,
+      1,
+      1,
+      1,
+      3,
+      2,
+      2,
+      1,
+      2,
+      1,
+      1,
+      3,
+      1,
+      1,
+      2,
+      2,
+      3,
+      3,
+      2,
+      3,
+      3,
+      3,
+      2,
+      3,
+      1,
+      1,
+      1,
+      1,
+      2,
+      1,
+      1,
+      2,
+      1,
+      2,
+      2,
+      2,
+      2,
+      2
+    ],
+    "max_iterations": 1000,
+    "merges": [],
+    "model": "kmeans",
+    "n": 77,
+    "ratio": 0.728986314227706,
+    "seed": 12345,
+    "sizes": [
+      27,
+      36,
+      14
+    ],
+    "starts": 150,
+    "total": 152.00000000000003,
+    "within": 41.19408023738869,
+    "x": [
+      "unemprt",
+      "lt_high"
+    ]
+  },
+  "ward": {
+    "between": 110.7109845704812,
+    "centers": [
+      [
+        18.28038449142857,
+        16.947006188785714
+      ],
+      [
+        5.0417456092499995,
+        9.5313678875
+      ],
+      [
+        9.218454299384614,
+        31.84508056692308
+      ]
+    ],
+    "groups": [
+      20.317505003078715,
+      16.379993096041368,
+      4.591517330398747
+    ],
+    "k": 3,
+    "labels": [
+      1,
+      1,
+      1,
+      1,
+      2,
+      2,
+      1,
+      2,
+      1,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      3,
+      2,
+      3,
+      2,
+      2,
+      3,
+      2,
+      1,
+      1,
+      1,
+      2,
+      1,
+      2,
+      3,
+      3,
+      2,
+      3,
+      2,
+      2,
+      2,
+      1,
+      1,
+      1,
+      1,
+      1,
+      3,
+      2,
+      2,
+      1,
+      2,
+      1,
+      1,
+      3,
+      1,
+      1,
+      2,
+      2,
+      3,
+      3,
+      2,
+      1,
+      3,
+      3,
+      2,
+      3,
+      1,
+      1,
+      1,
+      1,
+      2,
+      1,
+      1,
+      2,
+      1,
+      2,
+      2,
+      2,
+      2,
+      2
+    ],
+    "max_iterations": null,
+    "merges": [
+      [
+        44,
+        67,
+        0.0005514964209091697
+      ],
+      [
+        23,
+        50,
+        0.0012278689045299145
+      ],
+      [
+        36,
+        77,
+        0.0015468933407471025
+      ],
+      [
+        70,
+        72,
+        0.0028558277303467523
+      ],
+      [
+        42,
+        46,
+        0.003913207616039755
+      ],
+      [
+        59,
+        78,
+        0.004585689637763625
+      ],
+      [
+        11,
+        24,
+        0.0049160016981144505
+      ],
+      [
+        13,
+        17,
+        0.005438864477253061
+      ],
+      [
+        9,
+        12,
+        0.007254241986868276
+      ],
+      [
+        10,
+        75,
+        0.007668292554729977
+      ],
+      [
+        40,
+        48,
+        0.009752972908883956
+      ],
+      [
+        16,
+        30,
+        0.009937725047806758
+      ],
+      [
+        22,
+        35,
+        0.010249597234694242
+      ],
+      [
+        39,
+        71,
+        0.012132610259646714
+      ],
+      [
+        8,
+        66,
+        0.01416027526095064
+      ],
+      [
+        19,
+        57,
+        0.014611915293502548
+      ],
+      [
+        1,
+        38,
+        0.01754554354936223
+      ],
+      [
+        74,
+        86,
+        0.0176611989766117
+      ],
+      [
+        21,
+        84,
+        0.019904393029633677
+      ],
+      [
+        4,
+        73,
+        0.020975631608357956
+      ],
+      [
+        62,
+        82,
+        0.02407532950704283
+      ],
+      [
+        47,
+        76,
+        0.025173686658536202
+      ],
+      [
+        41,
+        69,
+        0.02649557726765593
+      ],
+      [
+        14,
+        53,
+        0.03689155637415393
+      ],
+      [
+        5,
+        89,
+        0.052093995805708546
+      ],
+      [
+        27,
+        29,
+        0.05396527623248992
+      ],
+      [
+        87,
+        93,
+        0.05466163228978502
+      ],
+      [
+        37,
+        80,
+        0.05901998491280339
+      ],
+      [
+        54,
+        92,
+        0.06370633247804343
+      ],
+      [
+        26,
+        63,
+        0.06392946888755065
+      ],
+      [
+        18,
+        20,
+        0.06835752000886268
+      ],
+      [
+        0,
+        3,
+        0.07050348397628634
+      ],
+      [
+        7,
+        28,
+        0.07089427743641223
+      ],
+      [
+        81,
+        91,
+        0.07569482451927427
+      ],
+      [
+        32,
+        43,
+        0.08672362350500123
+      ],
+      [
+        83,
+        98,
+        0.08846268075585506
+      ],
+      [
+        25,
+        68,
+        0.08857998235994834
+      ],
+      [
+        88,
+        94,
+        0.09589415374726425
+      ],
+      [
+        51,
+        110,
+        0.10364213870491855
+      ],
+      [
+        45,
+        96,
+        0.10461622304232654
+      ],
+      [
+        64,
+        65,
+        0.10741832207792856
+      ],
+      [
+        34,
+        56,
+        0.10814821380870863
+      ],
+      [
+        90,
+        103,
+        0.11008705339788916
+      ],
+      [
+        2,
+        49,
+        0.12603568937074508
+      ],
+      [
+        15,
+        100,
+        0.12721688489404415
+      ],
+      [
+        55,
+        111,
+        0.13112723482844843
+      ],
+      [
+        6,
+        115,
+        0.19768029089309866
+      ],
+      [
+        85,
+        121,
+        0.20352896265386683
+      ],
+      [
+        79,
+        104,
+        0.20788661122851593
+      ],
+      [
+        101,
+        114,
+        0.21612508523342408
+      ],
+      [
+        33,
+        112,
+        0.21922028109511238
+      ],
+      [
+        61,
+        105,
+        0.2734697361405972
+      ],
+      [
+        60,
+        97,
+        0.28863061626521136
+      ],
+      [
+        108,
+        119,
+        0.34118090438100757
+      ],
+      [
+        58,
+        102,
+        0.36292548460558616
+      ],
+      [
+        107,
+        118,
+        0.45353659884240094
+      ],
+      [
+        125,
+        127,
+        0.5970134100304147
+      ],
+      [
+        117,
+        120,
+        0.7504776492501922
+      ],
+      [
+        95,
+        128,
+        0.770610709487273
+      ],
+      [
+        106,
+        131,
+        0.773134159379516
+      ],
+      [
+        109,
+        126,
+        0.7989597173903251
+      ],
+      [
+        99,
+        113,
+        0.8028674056210258
+      ],
+      [
+        124,
+        135,
+        1.1908515383606135
+      ],
+      [
+        122,
+        132,
+        1.4817181608218515
+      ],
+      [
+        52,
+        134,
+        1.9247713337547663
+      ],
+      [
+        130,
+        138,
+        2.406121514711705
+      ],
+      [
+        129,
+        140,
+        2.6943695443735254
+      ],
+      [
+        116,
+        137,
+        2.947923634859755
+      ],
+      [
+        31,
+        143,
+        3.8405342602941483
+      ],
+      [
+        133,
+        144,
+        4.651364339650232
+      ],
+      [
+        123,
+        142,
+        4.775409892197851
+      ],
+      [
+        136,
+        141,
+        7.345649344646876
+      ],
+      [
+        139,
+        146,
+        19.835490310447877
+      ],
+      [
+        147,
+        148,
+        20.01627396803645
+      ],
+      [
+        145,
+        150,
+        73.34152909994127
+      ],
+      [
+        149,
+        151,
+        148.08044004102106
+      ]
+    ],
+    "model": "ward",
+    "n": 77,
+    "ratio": 0.7283617405952709,
+    "seed": null,
+    "sizes": [
+      28,
+      36,
+      13
+    ],
+    "starts": null,
+    "total": 152.00000000000003,
+    "within": 41.28901542951883,
+    "x": [
+      "unemprt",
+      "lt_high"
+    ]
+  },
+  "box": [
+    15396,
+    34396,
+    51689,
+    70223,
+    125033
+  ],
+  "lowess": [
+    39814.63664210883,
+    37510.32959122828,
+    26643.20339383731,
+    37536.22876846097,
+    52901.56862928619,
+    79353.14160976146,
+    31176.569511023743,
+    59119.68059877234,
+    31865.905105213922,
+    61533.230207015375,
+    78939.92876980676,
+    89854.73738436395,
+    59044.569531561545,
+    64606.96860717036,
+    59008.658321189345,
+    84924.68737385864,
+    89670.17841437692,
+    62731.96400700003,
+    58845.70547098381,
+    55477.2929728936,
+    58865.23237563412,
+    78959.04016463058,
+    89010.135512489,
+    50275.48019492704,
+    104382.60726669422,
+    42884.43117854619,
+    30005.136729610018,
+    34466.88284357647,
+    58845.65498269942,
+    36121.77337660131,
+    82081.76896625105,
+    49694.912612912,
+    59075.72678464578,
+    112809.64692282879,
+    50660.14040183228,
+    86475.71218421415,
+    105892.81721738464,
+    70329.297892376,
+    35002.89516528716,
+    36661.00306511041,
+    37647.54770359407,
+    35171.4012645769,
+    31253.65734751642,
+    53800.78266386601,
+    105416.28351180337,
+    50206.05966057839,
+    30989.786573294437,
+    107518.2647813187,
+    37796.21156822993,
+    29165.36790565662,
+    50198.04039862305,
+    32560.589223618786,
+    17595.43894442929,
+    58940.56052414108,
+    51142.18572347061,
+    50057.58173928516,
+    51199.481752917054,
+    55768.179320735384,
+    34627.43690490424,
+    50999.87080487272,
+    39800.712376814576,
+    49671.379976590004,
+    49430.24039296,
+    32092.609027871997,
+    21498.58805999374,
+    24024.024766834016,
+    30992.06405223506,
+    106919.21148901223,
+    52530.36505645187,
+    35296.760964742105,
+    79217.0592470043,
+    36469.485461573895,
+    81752.89815580045,
+    52942.84613166099,
+    64713.241864469855,
+    68163.03049794724,
+    109682.78654294932
+  ],
+  "returnLinks": true,
+  "controls": true,
+  "worker": {
+    "name": "geoda-core",
+    "dedicated": true,
+    "wasm": true,
+    "maxDepth": 1,
+    "restarts": 0
+  }
+}

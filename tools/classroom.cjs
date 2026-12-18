@@ -8,7 +8,7 @@ const crypto = require('node:crypto');
 const tools = require('../apps/shared/analysis-tools.json');
 const commands = require('../apps/shared/commands.json');
 const limits = {
-  rate: '全样本原始率，按分位数分类。未做经验贝叶斯平滑。',
+  rate: '下表是原始率。进阶练习中空间平滑使用 Queen 邻接，包含中心地区。',
   change: '两个时期共用一个地图色阶，Change 视图显示增减方向。仅比较配对截面。',
   knn: '包围框中心的球面近邻，距离并列时按行号排序。',
   lagmean: '以 Queen 邻接行标准化。可查看每行结果，不改写原始表格。',
@@ -22,15 +22,20 @@ const limits = {
   scale: '两个数值变量，按样本标准差标准化。',
   pca: '两个标准化变量的相关矩阵，坐标为前两个主成分得分。',
   mds: '标准化欧氏距离的经典 MDS，核对距离重构误差。未做迭代 SMACOF。',
-  sne: '首行为中心，比较给定带宽及其两倍的近邻概率。没有执行 t-SNE 优化。',
+  sne: '下表是给定带宽及其两倍的首行近邻概率练习。进阶任务比较 t-SNE 的近邻保留率。',
   medoids: '从 K Means 的既定分组中选代表点，没有迭代重分配。',
-  ncut: '评估 K Means 分组的切边与归一化割，未计算谱嵌入。',
+  ncut: '下表评估 K Means 分组的切边与归一化割。进阶任务使用谱嵌入重新分组。',
   connected: '检查各组的 Queen 连通分量，不修改分组。',
   constrained: '按相邻地区属性差做约束单链接，只涵盖一种空间约束聚类。',
-  relocate: '只评价一次可行的边界移动，未执行完整 AZP 搜索。',
+  relocate: '下表评价一次可行的边界移动。进阶任务通过 AZP 搜索连通分区。',
   agreement: '比较 Ward 和 K Means 分区，不要求组编号一致。'
 };
 
+const extensions={
+  sne:['t-SNE','用默认参数运行，点击 Play 查看迭代过程。将 Perplexity 改为 10、Learning Rate 改为 12、Iteration Switch Momentum 改为 100、Seed 改为 42，重新运行并比较近邻保留率。'],
+  ncut:['Spectral','先用 K-NN 和 8 个近邻分成 3 组，再用 Gaussian、Sigma 0.75、Seed 2026 分成 4 组。比较地图和归一化割。'],
+  relocate:['AZP','先用 Queen 分为 4 区，再将 Method 改为 AZP-Tabu，设 6 区、Seed 77、Re-runs 4、ConvTabu 25。检查连通性和组内平方和。']
+};
 function classroomSteps(c) {
   if (c.id === '1.05') return {...c, scope:'ui', steps:[
     '在 Guerry 中把 Map 变量改为 Donatns。Method 选 Box Map，Hinge 选 1.5。',
@@ -41,15 +46,57 @@ function classroomSteps(c) {
   const [method,tool]=Object.entries(tools).find(([,t])=>t.id===c.id);
   const sample={'SIDS NC':'SIDS North Carolina',Spirals:'Spirals (synthetic)',Chicago:'Chicago Community Areas'}[c.data]||c.data;
   const settings=[tool.x.join('、'),...Object.entries(tool.options).map(([k,v])=>k+' = '+v)].filter(Boolean).join('，');
-  return {...c, scope:'ui', steps:[
+  const extension=extensions[method];
+  return {...c, title:extension?c.title+' · '+extension[0]:c.title, scope:'ui', steps:[
     '从 Sample Data 打开 '+sample+'，进入 '+tool.menu+' → '+commands[tool.menu][method]+'。',
     '按顺序设置 '+settings+'，点击 Run。',
     ...c.steps,
-    '点击结果分组，对照地图与表格，再从表格反向选择一行。'
+    '点击结果分组，对照地图与表格，再从表格反向选择一行。',
+    ...(method==='rate'?['进阶练习　Map → Rates-Calculated Map。使用 sid74 和 bir74，依次试验 Excess Risk、Empirical Bayes、Spatial Rate、Spatial Empirical Bayes。保持 4 类，率的乘数为 1000。再换成 sid79 和 bir79。']:[]),
+    ...(extension?['进阶练习　Clusters → '+extension[0]+'。选择 unemprt、lt_high、medinc。'+extension[1], '点击图中的一个地区，再从 Table 选择另一行。用 Save Results CSV 核对行键。']:[])
   ], limit:limits[method]};
 }
 
-function build(report) {
+// Keep numeric answers out of the study UI and its driver. Only the workbook
+// reads the frozen original and, after verification, the two measured hosts.
+function advancedExercises(chapters, measured) {
+  const profiles = require('../apps/shared/advanced.json');
+  const reference = name => require('../tests/reference/' + name + '-legacy.json');
+  const format = n => Number(n.toPrecision(8)).toString();
+  const counts = labels => Array.from({length:Math.max(...labels)}, (_,i) =>
+    labels.filter(label=>label===i+1).length).join(' / ');
+  const summary = (name,c) => {
+    if (name==='tsne') return 'KL '+format(c.metrics.kl)+' · 5 近邻保留率 '+format(c.metrics.overlap*100)+'%';
+    if (name==='azp') return counts(c.values)+' · 组内平方和 '+format(c.withinSS??c.metrics.withinSS);
+    if (name==='spectral') return counts(c.values)+' · 嵌入平方和 '+format(c.within??c.metrics.within);
+    return 'Ashe · '+format(c.values[0]);
+  };
+  function add(id,name,c) {
+    const chapter=chapters.find(ch=>ch.id===id);
+    const opts = Object.entries(c.options);
+    const title = commands[profiles[name]?.menu??'Rates'][name];
+    const trial = {
+      title, variables:c.x.join(' · '),
+      params:opts.map(([k,v])=>k+' = '+v).join('  ·  '),
+      original:summary(name,c)
+    };
+    if (measured) {
+      const matches=measured.filter(r=>r.method===name&&r.fields.join()===c.x.join()&&
+        opts.every(([k,v])=>r.params[k]===String(v)));
+      assert.equal(matches.length,1,name+' scenario');
+      trial.observed=summary(name,matches[0].output);
+      trial.highlight=matches[0].group.keys.length;
+    }
+    (chapter.trials??=[]).push(trial);
+  }
+  for(const [name,profile] of Object.entries(profiles))
+    for(const c of reference(name).cases) add(profile.id,name,c);
+  for(const [name,cases] of Object.entries(reference('rates').cases))
+    for(const c of cases) add('1.06',name,c);
+  assert.equal(chapters.flatMap(c=>c.trials||[]).length,18);
+}
+
+function build(report, measured) {
   const cases = JSON.parse(fs.readFileSync('tests/lessons/catalog.json'));
   const lessons = report?.cases ?? cases;
   assert.equal(cases.length, 33);
@@ -72,6 +119,7 @@ function build(report) {
     }
   }
   const displayed = !report || report.dualUI ? lessons.map(classroomSteps) : lessons;
+  if (!report || measured) advancedExercises(displayed, measured);
   const page = fs.readFileSync('apps/shared/classroom.html', 'utf8').replaceAll('\r\n', '\n');
   const script = page.match(/<script>([\s\S]*?)<\/script>/)[1];
   const hash = crypto.createHash('sha256').update(script).digest('base64');
@@ -81,8 +129,10 @@ function build(report) {
 }
 
 if (require.main === module) {
-  const [file, data] = process.argv.slice(2);
+  const [file, data, extra] = process.argv.slice(2);
+  const measured=extra?['advanced','rates'].flatMap(stage=>
+    JSON.parse(fs.readFileSync(path.join(extra,'native-'+stage+'.json'))).results):null;
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, build(data ? JSON.parse(fs.readFileSync(data)) : null));
+  fs.writeFileSync(file, build(data ? JSON.parse(fs.readFileSync(data)) : null,measured));
 }
 module.exports = build;

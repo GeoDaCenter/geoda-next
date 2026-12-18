@@ -2,11 +2,13 @@
 
 桌面版由 Electron + React 承载工具栏和属性表，winit + wgpu 管理独立的地图和图表窗口。浏览器版由专用 Web Worker 运行 Rust/Wasm，主线程管理 WebGPU 画布、输入和 React 表格。两个宿主共用 Rust 数据模型、选择事务、几何命中、分类、分箱和回归，也共用 React 变量选择器、图例与表格。
 
-[M9 双端课堂与 Box Map](docs/next/m9.md) · [M8 独立绘制与性能对照](docs/next/m8.md) · [M7 逐章课堂练习、GPU 图表与联动](docs/next/m7.md) · [M6 课堂兼容与 24 窗口实测](docs/next/m6.md) · [M5 回归、复杂图、聚类与课堂练习](docs/next/models.md) · [M4 空间分析与原版核对](docs/next/spatial.md) · [多图层项目与 M4 计算验证](docs/next/projects.md) · [10 万行持续刷选实测](docs/next/continuous.md) · [Desktop 与 Web 验证结果](docs/next/parity.md) · [四视图截图](docs/next/results/workspace.png) · [早期桌面验证](docs/next/guerry.md)
+[M10 进阶教材与原版对照](docs/next/m10.md) · [M9 双端课堂与 Box Map](docs/next/m9.md) · [M8 独立绘制与性能对照](docs/next/m8.md) · [M7 逐章课堂练习、GPU 图表与联动](docs/next/m7.md) · [M6 课堂兼容与 24 窗口实测](docs/next/m6.md) · [M5 回归、复杂图、聚类与课堂练习](docs/next/models.md) · [M4 空间分析与原版核对](docs/next/spatial.md) · [多图层项目与 M4 计算验证](docs/next/projects.md) · [10 万行持续刷选实测](docs/next/continuous.md) · [Desktop 与 Web 验证结果](docs/next/parity.md) · [四视图截图](docs/next/results/workspace.png) · [早期桌面验证](docs/next/guerry.md)
 
 [架构与计划](docs/next/README.md) · [开发任务板](docs/next/board.html) · [功能对照与教材](docs/next/coverage.md) · [原型迁入清单](docs/import.json) · [迁移测量](docs/migration-benchmark.json)
 
-课堂上可在 Desktop 的 **Help → Classroom Exercises** 或 Web 的 **Sample Data → Classroom Exercises** 打开离线练习册。按卷、章节或分析方法查找练习，完成后展开核对结果。每张卡片标明哪些步骤已在两端实际运行，另见[案例与限制](docs/next/m9.md)。
+课堂上可在 Desktop 的 **Help → Classroom Exercises** 或 Web 的 **Sample Data → Classroom Exercises** 打开离线练习册。按卷、章节或分析方法查找练习，完成后展开核对结果。每张卡片标明哪些步骤已在两端实际运行，另见[进阶练习与限制](docs/next/m10.md)。
+
+使用 Chicago 可从 **Clusters** 菜单打开 t-SNE、Spectral 或 AZP。使用 SIDS 时选择 **Map → Rates-Calculated Map** 比较四种率地图。打开[带实测值的 33 章练习册](docs/next/results/m10/m10-classroom.html)查看参数和原版结果。
 
 ## 桌面版
 
@@ -64,6 +66,8 @@ npm start
 npm run verify          # 完整 M2 至 M5，通过后运行 M6 项目安全测试
 npm run test:perf -- --plan   # 仅查看本次改动的测试档位
 npm run test:perf       # 按改动范围选择功能回归、双端短测或完整长测
+npm run test:advanced   # 仅重跑 18 组双端进阶案例
+npm run test:m10        # 全量回归、双端对照和 M11 入口
 npm run test:m9         # 33 章双端界面、完整回归、通过后启动 M10 参数验证
 npm run test:m8         # 逐章复核、独立绘制、历史对照、通过后启动 M9 箱线图练习
 npm run test:m7         # 逐章练习、GPU 像素、M6 全套、关闭帧内复用的对照，再启动 M8 六图测试

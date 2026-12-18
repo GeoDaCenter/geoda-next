@@ -1,0 +1,38 @@
+{
+  "accepted": false,
+  "layout": {
+    "host": "web",
+    "inputCount": 3600,
+    "wrongMasks": 3600,
+    "expectedFinal": 81689,
+    "observedFinal": 74364,
+    "expectedY": [
+      48,
+      192
+    ],
+    "observedY": [
+      26,
+      170
+    ],
+    "traceSHA256": "da3c236c7ade089ad30d04e8bd948177e9a0c45f1e56bf4bfbedae274cd347b6"
+  },
+  "startup": {
+    "host": "web",
+    "trial": 3,
+    "reached": [
+      "blank",
+      "load"
+    ],
+    "reason": "Hidden child windows at startup",
+    "measured": false,
+    "logSHA256": "d24dac62a8e66526df86b012207bba881fc2a95d6fb12d7294c3b7d8b6a9bd76"
+  },
+  "control": {
+    "host": "desktop",
+    "workload": "repeated",
+    "reason": "Unexpected table sequence 1328 during timed replay",
+    "measured": true,
+    "completed": false,
+    "logSHA256": "2aa1034b70af3dfb1c9ef1350076b91b79fd35bf30d720d8600fce36bf1dffd9"
+  }
+}

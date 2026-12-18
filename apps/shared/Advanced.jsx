@@ -1,0 +1,197 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { buildGeometry } from './Models.jsx';
+
+const choices = {
+  affinity: { knn: 'K-NN', mutual: 'Mutual K-NN', gaussian: 'Gaussian' },
+  transform: {
+    zscore: 'Standardize (Z)',
+    raw: 'Raw',
+    range: 'Range Standardize',
+    adjust: 'Range Adjust',
+    mad: 'Standardize (MAD)',
+    demean: 'Demean',
+  },
+  init: { 'kmeans++': 'K-Means++', random: 'Random' },
+  distance: { euclidean: 'Euclidean', manhattan: 'Manhattan' },
+  search: { azp: 'AZP', tabu: 'AZP-Tabu', sa: 'AZP-SA' },
+  weights: { queen: 'Queen', rook: 'Rook' },
+};
+const labels = {
+  perplexity: 'Perplexity',
+  theta: 'Theta',
+  iterations: 'Max Iteration',
+  learningRate: 'Learning Rate',
+  momentum: 'Momentum',
+  finalMomentum: 'Final Momentum',
+  switch: 'Iteration Switch Momentum',
+  seed: 'Use Specified Seed',
+  affinity: 'Affinity',
+  neighbors: 'Number of Neighbors',
+  sigma: 'Sigma',
+  transform: 'Transformation',
+  init: 'Initialization',
+  starts: 'Re-runs',
+  distance: 'Distance Function',
+  weights: 'Weights',
+  search: 'Method',
+  tabu: 'Tabu Length',
+  cooling: 'Cooling Rate',
+  minSize: 'Min Region Size',
+  bound: 'Minimum Sum',
+  boundField: 'Bound Variable',
+};
+export function optionsForRun(params) {
+  return Object.fromEntries(
+    Object.entries(params).map(([k, v]) => [k, choices[k] || k === 'boundField' ? v : Number(v)])
+  );
+}
+
+export function Parameters({ kind, params, change, columns }) {
+  const disabled = (k) =>
+    (k === 'iterations' && params.search === 'azp') || (k === 'bound' && !params.boundField)
+      ? true
+      : k === 'neighbors'
+      ? params.affinity === 'gaussian'
+      : k === 'sigma'
+      ? params.affinity !== 'gaussian'
+      : k === 'tabu'
+      ? params.search !== 'tabu'
+      : k === 'cooling' && params.search !== 'sa';
+  return Object.entries(params).map(([k, v]) => {
+    const binding = {
+      'data-setting': k,
+      value: v,
+      disabled: disabled(k),
+      onChange: (e) => change(k, e.target.value),
+    };
+    return (
+      <label key={k}>
+        {k === 'k'
+          ? kind === 'azp'
+            ? 'Number of Regions'
+            : 'Number of Clusters'
+          : k === 'iterations' && params.search === 'tabu'
+          ? 'ConvTabu'
+          : labels[k]}
+        {k === 'boundField' ? (
+          <select {...binding}>
+            <option value="">None</option>
+            {columns.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+        ) : choices[k] ? (
+          <select {...binding}>
+            {Object.entries(choices[k]).map(([key, name]) => (
+              <option key={key} value={key}>
+                {name}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <input {...binding} required type="number" step="any" />
+        )}
+      </label>
+    );
+  });
+}
+
+const palette = ['#227f89', '#a74970', '#6b67b5', '#c19235', '#277aa9', '#659144', '#8d5036', '#526181'];
+export const swatch = (i) => palette[i] || 'hsl(' + Math.round((i * 137.5) % 360) + ' 47% 46%)';
+
+export function Regions({ data, values, selected, onSelect, mode }) {
+  const shapes = useMemo(() => buildGeometry(data.geometry), [data.geometry]);
+  if (!shapes.some(Boolean)) return null;
+  return (
+    <div className="aplot">
+      <svg aria-label="Cluster Map" data-regions="" viewBox="0 0 500 250">
+        {shapes.map((shape, i) => {
+          if (!shape) return null;
+          const props = {
+            'data-slot': i,
+            fill: selected.has(i) ? '#ff6313' : swatch(values[i] - 1),
+            stroke: 'white',
+            strokeWidth: 0.55,
+            opacity: selected.size && !selected.has(i) ? 0.55 : 1,
+            onClick: (e) => onSelect([i], mode(e)),
+          };
+          const title = (
+            <title>
+              {data.keys[i]} · {values[i]}
+            </title>
+          );
+          return Array.isArray(shape) ? (
+            <circle key={i} {...props} cx={shape[0]} cy={shape[1]} r={3}>
+              {title}
+            </circle>
+          ) : (
+            <path key={i} {...props} d={shape} fillRule="evenodd">
+              {title}
+            </path>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
+
+export function Playback({ result, children }) {
+  const frames = result.frames;
+  const last = frames.length - 1;
+  const [index, set] = useState(last),
+    [playing, play] = useState(false),
+    [speed, delay] = useState(400);
+  useEffect(() => {
+    if (!playing) return;
+    if (index === last) {
+      play(false);
+      return;
+    }
+    const timer = setTimeout(() => set(index + 1), speed);
+    return () => clearTimeout(timer);
+  }, [index, playing, speed, last]);
+  return (
+    <div className="aplot">
+      <div className="abar">
+        <button
+          data-play=""
+          onClick={() => {
+            if (index === last) set(0);
+            play(!playing);
+          }}
+        >
+          {playing ? 'Pause' : 'Play'}
+        </button>
+        <span data-iteration={frames[index].iteration}>
+          Iteration {frames[index].iteration} / {frames[last].iteration}
+        </span>
+        <input
+          type="range"
+          style={{ flex: 1, minWidth: 90 }}
+          aria-label="Iteration"
+          min="0"
+          max={last}
+          value={index}
+          onChange={(e) => {
+            play(false);
+            set(+e.target.value);
+          }}
+        />
+        <select
+          aria-label="Speed"
+          value={speed}
+          style={{ width: 78 }}
+          onChange={(e) => delay(+e.target.value)}
+        >
+          <option value={800}>0.5×</option>
+          <option value={400}>1×</option>
+          <option value={200}>2×</option>
+        </select>
+      </div>
+      {children(frames[index].points)}
+      {index !== last && (
+        <p>Preview only. Statistics, groups and saved coordinates use the final iteration.</p>
+      )}
+    </div>
+  );
+}

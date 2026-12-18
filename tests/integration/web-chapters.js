@@ -17,6 +17,13 @@ async function until(fn, label) {
 }
 async function click(menu, kind) {
   q('[data-menu="' + menu + '"]').click();
+  if (menu === 'Map') {
+    await until(() => q('[data-command=maps]'), menu);
+    const summary = q('[data-command=maps]');
+    check(summary.innerText === 'Rates-Calculated Map', 'rates path');
+    summary.click();
+    kind = 'map-' + kind;
+  }
   const sel = '[data-command="' + kind + '"]';
   await until(() => q(sel), menu + ' / ' + kind);
   const cmd = q(sel);
@@ -72,7 +79,8 @@ async function run(ctx) {
         await until(() => !q('[data-study]'), 'close window');
       },
     },
-    SENSITIVITY
+    SENSITIVITY,
+    ADVANCED_PLAN
   );
   await post({ ...result, worker: ctx.workerInfo() });
 }

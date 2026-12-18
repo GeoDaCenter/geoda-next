@@ -153,7 +153,46 @@ def check_m9_archive():
         verify(h+"-sensitivity.json",advance["evidence"][h])
 
 
+def check_m10_archive():
+    folder = HERE / "results/m10"
+
+    def report(name):
+        return json.loads((folder / (name + ".json")).read_bytes())
+
+    def verify(file, expected):
+        require(sha256(file.read_bytes()).hexdigest() == expected, f"M10 evidence changed {file.name}")
+
+    for name in ("m6", "m8", "m9", "m9-start", "m10", "lessons", "ui-lessons"):
+        data = report(name)
+        require(data["passed"] and data["evidence"], name)
+        for key, digest in data["evidence"].items():
+            verify(folder / (key + ".json"), digest)
+    for name, html in (("m8", "classroom"), ("m9", "ui-classroom"), ("m10", "m10-classroom")):
+        verify(folder / (html + ".html"), report(name)["workbookSHA256"])
+    entry, latest, transfer = report("m10-start"), report("m10"), report("m11-start")
+    verify(folder / "m9.json", entry["m9SHA256"])
+    verify(folder / "m10.json", transfer["m10SHA256"])
+    refs = HERE.parents[1] / "tests/reference"
+    for key, digest in latest["references"].items():
+        require(Path(key).name == key, "reference filename")
+        verify(refs / key, digest)
+    verify(refs / "box-legacy.json", report("m9")["referenceSHA256"])
+    for h in ("native", "web"):
+        verify(folder / (h + "-sensitivity.json"), entry["evidence"][h])
+        verify(folder / (h + "-transfer.json"), transfer["evidence"][h])
+    for stage, cases in (("advanced", 10), ("rates", 8), ("transfer", 1)):
+        left, right = (report(h + "-" + stage)["results"] for h in ("native", "web"))
+        require(left == right and len(left) == cases, stage + " desktop/web")
+    require(latest["chapters"] == 33 and latest["negativeControls"] == 18
+            and len(latest["advanced"]) == 10 and len(latest["rates"]) == 8, "M10 scope")
+    require([c["comparison"]["comparison"] for c in latest["advanced"][:3]]
+            == ["coordinates", "coordinates", "quality"], "M10 t-SNE comparison scope")
+    require(transfer["passed"] and transfer["matched"] == 300, "M11 entry")
+    require(report("m10-guide")["comparisons"] == 18, "advanced guide")
+
+
 def main():
+    check_m10_archive()
     check_m9_archive()
     check_m7_archive()
     check_m8_archive()

@@ -173,3 +173,23 @@ fn options_are_live_and_neighborhood_keys_never_use_visible_offsets() {
     .unwrap();
     close(&swapped["metrics"]["正向"], &json!(-0.02359931));
 }
+
+#[test]
+fn sids_smoothers_follow_original_rate_routines_for_each_county() {
+    let ds = Dataset::from_geojson(include_bytes!("../../../../assets/demo/SIDS.geojson")).unwrap();
+    let reference: Value = serde_json::from_str(include_str!(
+        "../../../../tests/reference/rates-legacy.json"
+    ))
+    .unwrap();
+    let cases = reference["cases"].as_object().unwrap();
+    assert_eq!(cases.len(), 4);
+    for (method, years) in cases {
+        let years = years.as_array().unwrap();
+        assert_eq!(years.len(), 2);
+        for y in years {
+            let fields: Vec<String> = serde_json::from_value(y["x"].clone()).unwrap();
+            let r = run(&ds, method, &fields, &y["options"]).unwrap();
+            close(&r["values"], &y["values"]);
+        }
+    }
+}

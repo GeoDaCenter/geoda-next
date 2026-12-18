@@ -1,0 +1,73 @@
+{
+  "tsne": {
+    "id": "2.04",
+    "menu": "Clusters",
+    "x": [
+      "unemprt",
+      "lt_high",
+      "medinc"
+    ],
+    "options": {
+      "perplexity": 15,
+      "theta": 0.5,
+      "iterations": 500,
+      "learningRate": 200,
+      "momentum": 0.5,
+      "finalMomentum": 0.8,
+      "switch": 250,
+      "seed": 12345,
+      "transform": "zscore",
+      "distance": "euclidean"
+    },
+    "value": "t-SNE 1 × 2",
+    "note": "Theta 0 uses exact repulsion. Distance Function controls rank correlation, reported for up to one million pairs. Perplexity must not exceed (rows − 1) / 3."
+  },
+  "spectral": {
+    "id": "2.08",
+    "menu": "Clusters",
+    "x": [
+      "unemprt",
+      "lt_high",
+      "medinc"
+    ],
+    "options": {
+      "k": 3,
+      "affinity": "knn",
+      "neighbors": 8,
+      "sigma": 1,
+      "transform": "zscore",
+      "init": "kmeans++",
+      "starts": 150,
+      "iterations": 300,
+      "distance": "euclidean",
+      "seed": 12345
+    },
+    "value": "Cluster",
+    "note": "Build the affinity graph and partition its normalized spectral embedding with K Means."
+  },
+  "azp": {
+    "id": "2.11",
+    "menu": "Clusters",
+    "x": [
+      "unemprt",
+      "lt_high",
+      "medinc"
+    ],
+    "options": {
+      "k": 4,
+      "weights": "queen",
+      "search": "azp",
+      "starts": 1,
+      "tabu": 10,
+      "cooling": 0.85,
+      "iterations": 50,
+      "seed": 12345,
+      "transform": "zscore",
+      "minSize": 1,
+      "boundField": "",
+      "bound": 0
+    },
+    "value": "Region",
+    "note": "Regions stay connected. The minimum sum applies to the raw values of a nonnegative field."
+  }
+}

@@ -1,5 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import tools from './analysis-tools.json';
+import advanced from './advanced.json';
+import commands from './commands.json';
+import { Parameters, Playback, Regions, optionsForRun, swatch } from './Advanced.jsx';
+import { exportCSV } from './Models.jsx';
 
 const names = {
   rate: ['Events', 'Base population'],
@@ -22,6 +26,19 @@ const settings = {
   permutations: 'Permutations',
 };
 const metrics = {
+  kl: 'KL divergence',
+  rank: 'Rank correlation',
+  overlap: '5-neighbor overlap',
+  iterations: 'Iterations',
+  sizes: 'Group sizes',
+  within: 'Within SS',
+  ncut: 'Normalized cut',
+  eigenvalues: 'Eigenvalues',
+  isolates: 'Isolates',
+  withinSS: 'Within SS',
+  betweenRatio: 'Between / total SS',
+  initialSS: 'Initial SS',
+  moves: 'Moves',
   总体率: 'Pooled rate',
   县均值: 'Mean rate',
   断点: 'Breaks',
@@ -117,7 +134,7 @@ function range(a) {
   return [min, max];
 }
 
-function Scatter({ coords, keys, selected, onSelect, axis, categories }) {
+function Scatter({ coords, keys, selected, onSelect, axis, categories, onPreview, onCancel }) {
   const [drag, setDrag] = useState(null);
   const positions = useMemo(() => {
     const [a, b] = range(coords.map((p) => p[0])),
@@ -132,7 +149,7 @@ function Scatter({ coords, keys, selected, onSelect, axis, categories }) {
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m);
     return [p.x, p.y];
   }
-  function finish(e) {
+  function finish(e, preview = false) {
     if (!drag) return;
     const [x, y] = point(e),
       [a, b] = drag;
@@ -146,6 +163,10 @@ function Scatter({ coords, keys, selected, onSelect, axis, categories }) {
         ? [i]
         : []
     );
+    if (preview) {
+      if (!single) onPreview(slots, mode(e));
+      return;
+    }
     setDrag(null);
     onSelect(slots, mode(e));
   }
@@ -161,10 +182,16 @@ function Scatter({ coords, keys, selected, onSelect, axis, categories }) {
         }
       }}
       onPointerMove={(e) => {
-        if (drag) setDrag([...drag.slice(0, 2), ...point(e)]);
+        if (drag) {
+          setDrag([...drag.slice(0, 2), ...point(e)]);
+          if (onPreview) finish(e, true);
+        }
       }}
       onPointerUp={finish}
-      onPointerCancel={() => setDrag(null)}
+      onPointerCancel={() => {
+        setDrag(null);
+        onCancel?.();
+      }}
     >
       <path d="M25 15V247H475" fill="none" stroke="#94aab8" />
       <text x="250" y="264" fontSize="11" fill="#536c7a" textAnchor="middle">
@@ -174,6 +201,7 @@ function Scatter({ coords, keys, selected, onSelect, axis, categories }) {
         <circle
           key={i}
           data-slot={i}
+          data-coordinate={coords[i].join(',')}
           cx={x}
           cy={y}
           r={selected.has(i) ? 5 : 3.2}
@@ -291,6 +319,7 @@ function RateMap({ data, result, fields, selected, onSelect }) {
                 d={d}
                 fillRule="evenodd"
                 data-slot={i}
+                data-value={values[i]}
                 stroke="#fff"
                 strokeWidth=".65"
                 fill={selected.has(i) ? '#ff6313' : fill(values[i])}
@@ -321,10 +350,31 @@ function RateMap({ data, result, fields, selected, onSelect }) {
   );
 }
 
-export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClose }) {
-  const config = tools[kind],
+export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClose, onPreview, onCancel }) {
+  const smooth = Object.hasOwn(commands.Rates, kind) && kind !== 'rate' && kind !== 'change';
+  const extra = Object.hasOwn(advanced, kind);
+  const regions = kind === 'spectral' || kind === 'azp';
+  const config = extra
+      ? advanced[kind]
+      : smooth
+      ? {
+          ...tools.rate,
+          options: kind === 'risk' ? { classes: 4 } : tools.rate.options,
+          value: title,
+          note:
+            kind === 'risk'
+              ? 'Observed / expected events. A value of one matches the pooled rate.'
+              : kind === 'eb'
+              ? 'Shrink each raw rate toward the pooled rate.'
+              : 'Queen contiguity. The local estimate includes the focal county and its neighbors.',
+        }
+      : tools[kind],
     columns = Object.keys(data.columns);
-  const init = () => config.x.map((x, i) => (columns.includes(x) ? x : columns[i % columns.length]));
+  const init = () => {
+    if (!extra) return config.x.map((x, i) => (columns.includes(x) ? x : columns[i % columns.length]));
+    const cols = config.x.filter((x) => columns.includes(x));
+    return [...new Set([...cols, ...columns])].slice(0, config.x.length);
+  };
   const defaults = () =>
     Object.fromEntries(
       Object.entries(config.options).map(([k, v]) => [
@@ -351,12 +401,14 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
     if (busy) return;
     clear();
     wait(true);
-    const options = Object.fromEntries(
-      Object.entries(params).map(([k, v]) => [
-        k,
-        k === 'keys' ? v.split(',').map((s) => s.trim()) : Number(v),
-      ])
-    );
+    const options = extra
+      ? optionsForRun(params)
+      : Object.fromEntries(
+          Object.entries(params).map(([k, v]) => [
+            k,
+            k === 'keys' ? v.split(',').map((s) => s.trim()) : Number(v),
+          ])
+        );
     try {
       const answer = await run({
         model: config.id.startsWith('1.') ? 'spatial_tool' : 'cluster_tool',
@@ -372,12 +424,16 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
       wait(false);
     }
   }
-  const labels = names[kind] || (fields.length === 1 ? ['Variable'] : ['X', 'Y']);
+  const labels = smooth ? names.rate : names[kind] || (fields.length === 1 ? ['Variable'] : ['X', 'Y']);
   const coords =
     result?.coordinates ||
     (result && kind === 'dbscan' ? data.keys.map((_, i) => fields.map((f) => data.columns[f][i])) : null);
   return (
-    <div className="atool" data-chapter={config.id}>
+    <div
+      className="atool"
+      data-chapter={config.id}
+      style={extra ? { gridTemplateColumns: '245px minmax(0,1fr)' } : undefined}
+    >
       <style>{style}</style>
       <form onSubmit={compute}>
         <small>
@@ -387,7 +443,21 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
         <fieldset disabled={busy}>
           {fields.map((field, i) => (
             <label key={i}>
-              {labels[i]}
+              {extra ? 'Variable ' + (i + 1) : labels[i]}
+              {extra && fields.length > 1 && (
+                <button
+                  type="button"
+                  data-remove={i}
+                  style={{ float: 'right', padding: '0 5px', minHeight: 18 }}
+                  aria-label={'Remove ' + field}
+                  onClick={() => {
+                    clear();
+                    setFields(fields.filter((_, j) => i !== j));
+                  }}
+                >
+                  −
+                </button>
+              )}
               <select
                 data-variable={i}
                 value={field}
@@ -402,33 +472,73 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
               </select>
             </label>
           ))}
-          {Object.entries(params).map(([k, v]) => (
-            <label key={k}>
-              {k === 'k' && kind === 'knn' ? 'Neighbors' : settings[k]}
-              <input
-                required
-                data-setting={k}
-                value={v}
-                type={k === 'keys' ? 'text' : 'number'}
-                step="any"
-                onChange={(e) => {
+          {extra ? (
+            <>
+              <button
+                type="button"
+                data-add=""
+                disabled={fields.length >= 32 || !columns.some((c) => !fields.includes(c))}
+                style={{ marginBottom: 14 }}
+                onClick={() => {
                   clear();
-                  setParams({ ...params, [k]: e.target.value });
+                  setFields([...fields, columns.find((c) => !fields.includes(c))]);
+                }}
+              >
+                + Add Variable
+              </button>
+              <Parameters
+                columns={columns}
+                kind={kind}
+                params={params}
+                change={(k, v) => {
+                  clear();
+                  setParams({ ...params, [k]: v, ...(k === 'boundField' && !v ? { bound: 0 } : {}) });
                 }}
               />
-            </label>
-          ))}
-          <button type="submit">{busy ? 'Running…' : 'Run'}</button>
-          <button
-            type="button"
-            onClick={() => {
-              clear();
-              setFields(init());
-              setParams(defaults());
-            }}
+            </>
+          ) : (
+            Object.entries(params).map(([k, v]) => (
+              <label key={k}>
+                {k === 'k' && kind === 'knn' ? 'Neighbors' : settings[k]}
+                <input
+                  required
+                  data-setting={k}
+                  value={v}
+                  type={k === 'keys' ? 'text' : 'number'}
+                  step="any"
+                  onChange={(e) => {
+                    clear();
+                    setParams({ ...params, [k]: e.target.value });
+                  }}
+                />
+              </label>
+            ))
+          )}
+          <div
+            style={
+              extra
+                ? {
+                    position: 'sticky',
+                    bottom: -18,
+                    background: 'white',
+                    padding: '10px 0',
+                    borderTop: '1px solid #dae5ea',
+                  }
+                : undefined
+            }
           >
-            Reset
-          </button>
+            <button type="submit">{busy ? 'Running…' : 'Run'}</button>
+            <button
+              type="button"
+              onClick={() => {
+                clear();
+                setFields(init());
+                setParams(defaults());
+              }}
+            >
+              Reset
+            </button>
+          </div>
         </fieldset>
         <p>{config.note}</p>
       </form>
@@ -438,6 +548,21 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
             {data.name} · {data.keys.length.toLocaleString()} rows
           </strong>
           <span>{active.size} selected</span>
+          {(extra || smooth) && result && (
+            <button
+              data-export=""
+              onClick={() =>
+                exportCSV(data.keys, {
+                  model: kind,
+                  valueName: smooth ? title : undefined,
+                  labels: result.values,
+                  points: kind === 'tsne' ? result.points : undefined,
+                })
+              }
+            >
+              Save Results CSV
+            </button>
+          )}
           <button data-close="" onClick={onClose}>
             Close
           </button>
@@ -456,7 +581,7 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
               {Object.entries(result.metrics).map(([key, value]) => (
                 <div key={key}>
                   <dt>{metrics[key] || key}</dt>
-                  <dd data-metric={key}>
+                  <dd data-metric={key} title={JSON.stringify(value)}>
                     {(Array.isArray(value) ? value : [value]).map((v, i) => (
                       <React.Fragment key={i}>
                         {i ? ', ' : ''}
@@ -479,12 +604,27 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
                     }
                     onClick={(e) => onSelect(slots, mode(e))}
                   >
+                    {regions && <i className="akey" style={{ '--swatch': swatch(i) }} />}
                     {label} · {slots.length}
                   </button>
                 ))}
               </div>
             )}
-            {(kind === 'rate' || kind === 'change') && (
+            {regions && <Regions {...{ data, selected: active, onSelect, mode, values: result.values }} />}
+            {kind === 'tsne' && (
+              <Playback result={result}>
+                {(points) => (
+                  <Scatter
+                    coords={points}
+                    keys={data.keys}
+                    axis="t-SNE 1 × 2"
+                    selected={active}
+                    {...{ onSelect, onPreview, onCancel }}
+                  />
+                )}
+              </Playback>
+            )}
+            {Object.hasOwn(commands.Rates, kind) && (
               <RateMap {...{ result, fields, data, onSelect }} selected={active} />
             )}
             {coords && coords.length <= 5000 && (
@@ -550,7 +690,10 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
                     aria-pressed={active.has(i)}
                     onClick={(e) => onSelect([i], mode(e))}
                   >
-                    <strong>{key}</strong> {result.values && fmt(result.values[i])}
+                    <strong>{key}</strong>{' '}
+                    {kind === 'tsne'
+                      ? result.points[i].map((v) => +v.toPrecision(4)).join(', ')
+                      : result.values && fmt(result.values[i])}
                   </button>
                 );
               })}

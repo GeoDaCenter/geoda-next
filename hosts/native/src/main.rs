@@ -621,6 +621,21 @@ impl ApplicationHandler<Event> for App {
         let Some(i) = self.views.iter().position(|v| v.window.id() == id) else {
             return;
         };
+        // Synthetic replay owns the gesture until its scheduled release.
+        // A physical cursor crossing the scatter must not emit a second,
+        // untagged preview. Keep actual redraw, resize and close events.
+        if self.replay.is_some()
+            && matches!(
+                e,
+                WindowEvent::Focused(_)
+                    | WindowEvent::CursorMoved { .. }
+                    | WindowEvent::MouseInput { .. }
+                    | WindowEvent::KeyboardInput { .. }
+                    | WindowEvent::MouseWheel { .. }
+            )
+        {
+            return;
+        }
         if matches!(
             e,
             WindowEvent::Focused(false)

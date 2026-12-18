@@ -1,5 +1,6 @@
 //! Numeric operations in project row order. No UI or platform dependencies.
 pub mod analysis;
+mod azp;
 pub mod cluster;
 pub mod csv;
 pub mod dataset;
@@ -17,10 +18,12 @@ pub mod regression;
 pub mod selection;
 pub mod shapefile;
 pub mod spatial;
+mod spectral;
 pub mod study;
 pub mod table;
 pub mod theme;
 pub mod tiles;
+mod tsne;
 pub mod weights;
 #[cfg(target_arch = "wasm32")]
 mod workspace;

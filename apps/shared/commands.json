@@ -11,18 +11,21 @@
     "scale": "Standardize Variables"
   },
   "Clusters": {
-    "kmeans": "K Means",
-    "ward": "Hierarchical",
-    "dbscan": "DBSCAN*",
     "pca": "PCA",
     "mds": "Multidimensional Scaling",
+    "tsne": "t-SNE",
+    "kmeans": "K Means",
+    "spectral": "Spectral",
+    "ward": "Hierarchical",
+    "dbscan": "DBSCAN*",
+    "constrained": "Spatially Constrained Clustering",
+    "azp": "AZP",
+    "agreement": "Compare Clusters",
     "sne": "Neighbor Probabilities",
     "medoids": "Cluster Medoids",
     "ncut": "Normalized Cut",
     "connected": "Spatial Connectivity",
-    "constrained": "Spatially Constrained Clustering",
-    "relocate": "Boundary Relocation",
-    "agreement": "Compare Clusters"
+    "relocate": "Boundary Relocation"
   },
   "Space": {
     "spatial-open": "Univariate Local Moran's I",
@@ -40,6 +43,10 @@
   },
   "Rates": {
     "rate": "Raw Rate Map",
-    "change": "Rate Change"
+    "change": "Rate Change",
+    "risk": "Excess Risk",
+    "eb": "Empirical Bayes",
+    "spatialrate": "Spatial Rate",
+    "spatialeb": "Spatial Empirical Bayes"
   }
 }

@@ -130,13 +130,26 @@ async function run(ctx) {
   validateTable(body, state());
   const adapter = await navigator.gpu.requestAdapter();
   const [map, scatter, histogram] = boxes;
-  const plotRect = scatter.getBoundingClientRect();
+  // The pixel control also reproduces a 22px status-line shift seen
+  // between sampling the plot and pressing down in the M10 trials.
+  if (GEODA_PIXEL_CHECK) scatter.style.transform = 'translateY(-22px)';
+  let plotRect = scatter.getBoundingClientRect();
+  if (GEODA_PIXEL_CHECK) scatter.style.transform = '';
   const plot = [plotRect.width, plotRect.height];
   check(plot[0] === 512 && plot[1] === 256, 'Wrong scatter area ' + plot);
   const panels = [...document.querySelectorAll('.panel')];
   const inView = () => windows.every(({child}) => !child.closed && !child.document.hidden &&
       child.innerWidth > 0 && child.innerHeight > 0 && child.devicePixelRatio === 2) && !document.hidden && panels.length === 4 &&
     [...panels, map, scatter, histogram].every((e) => inside(e.getBoundingClientRect()));
+  // macOS can finish arranging popups after the load callback. Give
+  // occluded child windows a chance to surface before starting the trial.
+  if (GEODA_MULTI && !GEODA_OCCLUDED) {
+    for (let attempt=0; attempt<20 && !inView(); attempt++) {
+      for (const {child} of windows)
+        if (!child.closed && child.document.hidden) child.focus();
+      await wait(150);
+    }
+  }
   let visible = !GEODA_OCCLUDED && inView();
   document.addEventListener('visibilitychange', () => { visible = false; });
   window.addEventListener('resize', () => { visible = false; });
@@ -147,6 +160,13 @@ async function run(ctx) {
   check(visible || GEODA_OCCLUDED, JSON.stringify([document.hidden, innerWidth, innerHeight, panels.map(e=>e.getBoundingClientRect()), windows.map(({child})=>[child.screenX, child.screenY, child.innerWidth, child.innerHeight, child.document.hidden,child.devicePixelRatio])]));
 
   function pointer(type, x, y, tag) {
+    // Loading/status rows can reflow after the first paint. The React
+    // handler pins its local coordinates at pointerdown. Do the same for
+    // the detached-window bridge and verify the actual gesture extent.
+    if (type === 'down') {
+      plotRect = scatter.getBoundingClientRect();
+      check(plotRect.width === plot[0] && plotRect.height === plot[1], 'Scatter resized before drag');
+    }
     const source = GEODA_MULTI ? windows[1].child : window;
     const event = new source.PointerEvent('pointer' + type, {
       bubbles: true,

@@ -45,6 +45,12 @@ table{border-collapse:collapse;table-layout:fixed;width:100%;font-size:14px;marg
 td,th{text-align:left;vertical-align:top;border-bottom:1px solid #dde7ed;padding:9px;overflow-wrap:anywhere}
 th{background:#f2f6fa}
 td:not(:first-child){font:13px/1.65 ui-monospace,monospace}
+#trials{background:#f5f9fa;padding:16px;border-radius:9px;margin-top:18px}
+#trials h2{margin-top:0}#trials h3{font-size:14px;margin:0}
+#trials section{padding:13px 0;border-top:1px solid #d6e4ea}
+#trials section:last-child{padding-bottom:0}
+#trials p{font-size:14px;margin:3px 0}#trials small{overflow-wrap:anywhere}
+#trials .measured{color:#006d72;font-weight:550}
 footer{margin-top:30px;justify-content:space-between;border-top:1px solid #dce4ea;padding-top:18px}
 @media(max-width:750px){main{grid-template-columns:1fr;margin:14px auto;padding:0 12px;gap:14px}aside{position:static}#list{max-height:165px}header span{display:none}}
 @media print{aside,footer{display:none}main{display:block}article{border:0}}
@@ -59,6 +65,7 @@ footer{margin-top:30px;justify-content:space-between;border-top:1px solid #dce4e
 <h1 id="title"></h1><p id="goal"></p>
 <h2>练习步骤</h2><ol id="steps"></ol><p id="limit"></p>
 <details><summary>查看核对结果</summary><table><thead><tr id="columns"></tr></thead><tbody></tbody></table><small id="note"></small></details>
+<div id="trials" hidden></div>
 <footer><button id="prev">← 上一章</button><a id="source" target="_blank" rel="noopener noreferrer">阅读教材 ↗</a><button id="next">下一章 →</button></footer>
 </article>
 </main>
@@ -107,7 +114,26 @@ function show(){
     if(c.observed) r.append(item('td',values(c.observed[key])));
     return r;
   }));
-  text('#note',c.observed?'记录来自本地自动验收。数值按各练习的误差范围核对。':'预期值用于课堂核对。运行 npm run test:m9 可生成带实测值的练习册。');
+  const extra=q('#trials');
+  extra.hidden=!c.trials?.length;
+  extra.replaceChildren();
+  if(c.trials){
+    extra.append(item('h2','进阶实验 · 参数与原版 GeoDa 对照'));
+    if(c.id==='2.04')extra.append(item('p','比较邻域保留率和 KL 散度。学习率为 200 时，两个实现得到的布局会有差异。'));
+    if(c.id==='1.06')extra.append(item('p','以下显示 Ashe 县的数值，自动验收会检查全部 100 个县。'));
+    if(c.id==='2.08'||c.id==='2.11')extra.append(item('p','组内观测数按组大小从大到小排列，自动验收同时核对每个地区的分组。'));
+    for(const t of c.trials){
+      const row=document.createElement('section');
+      row.append(item('h3',t.title+'　'+t.variables),item('small',t.params),item('p','GeoDa　'+t.original));
+      if(t.observed){
+        const answer=item('p','Desktop / Web　'+t.observed+'　·　首组高亮 '+t.highlight+' 行');
+        answer.className='measured';
+        row.append(answer);
+      }
+      extra.append(row);
+    }
+  }
+  text('#note',c.observed?'记录来自本地自动验收。数值按各练习的误差范围核对。':'预期值用于课堂核对。运行 npm run test:m10 可生成带实测值的练习册。');
   q('#prev').disabled=c===cases[0];q('#next').disabled=c===cases.at(-1);
   q('#list [aria-current]')?.scrollIntoView({block:'nearest'});
 }

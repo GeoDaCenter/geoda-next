@@ -1,0 +1,125 @@
+{
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "fixture": "052343582986a1ba9997dcde7cbcbd691f3859d8a2d2c5b933025a535904decd",
+  "diagnostic": "Modified GeoDa source, separate from unmodified tsne-legacy.json",
+  "arithmetic": "Rust libm for exp/log, stabilized conditional weights and entropy",
+  "excludeSelf": "Arithmetic control plus opening cells containing the current point",
+  "arithmeticCases": [
+    {
+      "options": {
+        "perplexity": 5,
+        "theta": 0,
+        "iterations": 400,
+        "learningRate": 8,
+        "momentum": 0.5,
+        "finalMomentum": 0.8,
+        "switch": 50,
+        "seed": 12345
+      },
+      "metrics": {
+        "kl": 0.1830446530243084,
+        "overlap": 0.812987012987013,
+        "iterations": 400
+      },
+      "firstSHA256": "ce1b4ff874db6b1e859e9d41c47a8aeabc78006d0d16edf5cff04c9045e64768",
+      "pointsSHA256": "d540483f00816c2b579ebef44fbe0e12f33c2579260aec1b77bcd7f028a22504"
+    },
+    {
+      "options": {
+        "perplexity": 10,
+        "theta": 0.5,
+        "iterations": 500,
+        "learningRate": 12,
+        "momentum": 0.5,
+        "finalMomentum": 0.8,
+        "switch": 100,
+        "seed": 42
+      },
+      "metrics": {
+        "kl": 0.12406703305340089,
+        "overlap": 0.8233766233766234,
+        "iterations": 500
+      },
+      "firstSHA256": "1c013ffcf0f681b2213a72213470c83d7bb6a6b5a25c8c9bc27f229a85c00094",
+      "pointsSHA256": "c46dcf40131460a4eb6b41e433edd060347e628550733ac93a7e89a96581cd06"
+    },
+    {
+      "options": {
+        "perplexity": 15,
+        "theta": 0.5,
+        "iterations": 500,
+        "learningRate": 200,
+        "momentum": 0.5,
+        "finalMomentum": 0.8,
+        "switch": 250,
+        "seed": 12345
+      },
+      "metrics": {
+        "kl": 0.1381944916592793,
+        "overlap": 0.8077922077922078,
+        "iterations": 500
+      },
+      "firstSHA256": "4a3ea776e0be0d8d1e91bba9c695c50b235642c99f4e68a0154a4b089497b1cc",
+      "pointsSHA256": "68892a2921a2da411a32859a4ec0f45494bcfcdb8c0fa32352e87fb896383d6f"
+    }
+  ],
+  "excludeSelfCases": [
+    {
+      "options": {
+        "perplexity": 5,
+        "theta": 0,
+        "iterations": 400,
+        "learningRate": 8,
+        "momentum": 0.5,
+        "finalMomentum": 0.8,
+        "switch": 50,
+        "seed": 12345
+      },
+      "metrics": {
+        "kl": 0.1830446530243084,
+        "overlap": 0.812987012987013,
+        "iterations": 400
+      },
+      "firstSHA256": "ce1b4ff874db6b1e859e9d41c47a8aeabc78006d0d16edf5cff04c9045e64768",
+      "pointsSHA256": "d540483f00816c2b579ebef44fbe0e12f33c2579260aec1b77bcd7f028a22504"
+    },
+    {
+      "options": {
+        "perplexity": 10,
+        "theta": 0.5,
+        "iterations": 500,
+        "learningRate": 12,
+        "momentum": 0.5,
+        "finalMomentum": 0.8,
+        "switch": 100,
+        "seed": 42
+      },
+      "metrics": {
+        "kl": 0.12406703305340089,
+        "overlap": 0.8233766233766234,
+        "iterations": 500
+      },
+      "firstSHA256": "1c013ffcf0f681b2213a72213470c83d7bb6a6b5a25c8c9bc27f229a85c00094",
+      "pointsSHA256": "c46dcf40131460a4eb6b41e433edd060347e628550733ac93a7e89a96581cd06"
+    },
+    {
+      "options": {
+        "perplexity": 15,
+        "theta": 0.5,
+        "iterations": 500,
+        "learningRate": 200,
+        "momentum": 0.5,
+        "finalMomentum": 0.8,
+        "switch": 250,
+        "seed": 12345
+      },
+      "metrics": {
+        "kl": 0.13685434447687064,
+        "overlap": 0.8181818181818182,
+        "iterations": 500
+      },
+      "firstSHA256": "4a3ea776e0be0d8d1e91bba9c695c50b235642c99f4e68a0154a4b089497b1cc",
+      "pointsSHA256": "5a2c7cf3578db0f1ebadeb13a7c17666f19f1d3f15707b3ecde0651da7a0a0db"
+    }
+  ]
+}

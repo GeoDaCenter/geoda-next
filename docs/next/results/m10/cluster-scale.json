@@ -1,0 +1,53 @@
+{
+  "passed": true,
+  "rows": 100000,
+  "csv": "36913b5ef74c57fe233bf800b8f25f1e75827ae6b9f72aeb8bad44f7f3bf0dbd",
+  "worker": {
+    "name": "geoda-core",
+    "dedicated": true,
+    "wasm": true,
+    "maxDepth": 1,
+    "restarts": 0
+  },
+  "models": {
+    "ward": {
+      "webMs": 347.40000000596046,
+      "sha256": "1cb2f5a05e085c69647e6d58c92207e8751d328f6f1a8719a78d1fda32f3e64c",
+      "render": {
+        "paths": 318,
+        "slots": 100000,
+        "selected": 61356,
+        "map": "canvas",
+        "ms": 170.80000001192093
+      },
+      "nativeMs": 307.720958,
+      "sizes": [
+        30717,
+        38644,
+        30639
+      ],
+      "within": 84362.68815224123,
+      "merges": 99999
+    },
+    "kmeans": {
+      "webMs": 897.8000000119209,
+      "sha256": "d8170057d0fdf130e0bd33d55d50efffa427263b1995c2f1cf81e7765a0b06d4",
+      "nativeMs": 556.0885,
+      "sizes": [
+        37367,
+        30927,
+        31706
+      ],
+      "within": 79157.93463461325,
+      "merges": 0,
+      "starts": 150
+    },
+    "lowess": {
+      "webMs": 128.5,
+      "sha256": "a9cabd80f7c5eca55c52f5bcf1610b31a1176ed1ee36cfbcb9ebfe09e6b84ee0",
+      "nativeMs": 31.962334000000002,
+      "fitted": 100000
+    }
+  },
+  "timing": "Single run. Native Rust study call vs Chrome Worker round trip including Wasm and reply transfer. Excludes CSV import, plotting and digest checks."
+}
