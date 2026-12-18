@@ -1,0 +1,10 @@
+/.local/
+/node_modules/
+/dist/
+/target/
+/runs/
+/assets/demo/Points.geojson
+__pycache__/
+*.pyc
+.DS_Store
+*.log

@@ -1,0 +1,106 @@
+{
+  "run": "abcd-ketp4omk",
+  "hardware": "Apple M2 Max, 96 GiB, macOS 26.6.2",
+  "data_sha256": "6d361c10852b1afcc9bb34c1a1794938f897a3d2b5a3c05af1224aac9db37f40",
+  "metrics": {
+    "short-native-scatter": {
+      "idle": 285.4778,
+      "brush": 397.2044,
+      "peak": 404.3138,
+      "settled": 282.7669,
+      "samples": 120,
+      "queue50": 12.1377,
+      "queue95": 14.9045
+    },
+    "short-hybrid-scatter": {
+      "idle": 380.5367,
+      "brush": 505.6384,
+      "peak": 506.4899,
+      "settled": 379.0446,
+      "samples": 120,
+      "queue50": 12.9344,
+      "queue95": 14.9712
+    },
+    "short-deck-scatter": {
+      "idle": 2046.3255,
+      "brush": 3461.9825,
+      "peak": 3956.303,
+      "settled": 3392.8148,
+      "samples": 120,
+      "queue50": 49.0516,
+      "queue95": 58.5581
+    },
+    "short-winit-scatter": {
+      "idle": 238.8256,
+      "brush": 383.1694,
+      "peak": 386.8179,
+      "settled": 259.9897,
+      "samples": 120,
+      "queue50": 13.941,
+      "queue95": 17.4047
+    },
+    "short-native-map": {
+      "idle": 290.2981,
+      "brush": 396.5052,
+      "peak": 398.9388,
+      "settled": 280.4231,
+      "samples": 120,
+      "queue50": 11.9374,
+      "queue95": 15.1162
+    },
+    "short-hybrid-map": {
+      "idle": 379.193,
+      "brush": 505.6305,
+      "peak": 507.0055,
+      "settled": 378.4821,
+      "samples": 120,
+      "queue50": 13.4087,
+      "queue95": 15.2738
+    },
+    "short-winit-map": {
+      "idle": 239.1615,
+      "brush": 380.1068,
+      "peak": 382.646,
+      "settled": 258.599,
+      "samples": 120,
+      "queue50": 14.1803,
+      "queue95": 17.4285
+    },
+    "long-native-scatter": {
+      "idle": 290.7043,
+      "brush": 404.6106,
+      "peak": 404.8137,
+      "settled": 287.7356,
+      "samples": 360,
+      "queue50": 12.3041,
+      "queue95": 15.0881
+    },
+    "long-hybrid-scatter": {
+      "idle": 364.9899,
+      "brush": 491.5993,
+      "peak": 495.5212,
+      "settled": 369.3024,
+      "samples": 360,
+      "queue50": 12.9328,
+      "queue95": 15.2744
+    },
+    "long-deck-scatter": {
+      "idle": 2090.3724,
+      "brush": 4458.0069,
+      "peak": 4690.0537,
+      "settled": 3863.6084,
+      "samples": 360,
+      "queue50": 47.9528,
+      "queue95": 55.9277
+    },
+    "long-winit-scatter": {
+      "idle": 237.5679,
+      "brush": 383.3023,
+      "peak": 386.1304,
+      "settled": 263.8491,
+      "samples": 360,
+      "queue50": 14.6235,
+      "queue95": 18.8873
+    }
+  }
+}

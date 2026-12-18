@@ -1,0 +1,24 @@
+{
+  "name": "geoda-next",
+  "version": "0.1.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "main": "apps/desktop/main.cjs",
+  "scripts": {
+    "prepare:data": "python3 tools/prepare.py",
+    "build:ui": "esbuild apps/desktop/toolbar.jsx --bundle --minify --loader:.png=dataurl --outfile=dist/toolbar.js",
+    "build": "npm run prepare:data && npm run build:ui && bash tools/cargo.sh build --release --locked",
+    "start": "electron .",
+    "smoke": "electron . --smoke",
+    "test": "npm run prepare:data && bash tools/cargo.sh test --workspace --release --locked && python3 docs/next/check.py && node --experimental-strip-types docs/next/contracts/selection.test.ts",
+    "bench": "python3 tools/benchmark.py"
+  },
+  "dependencies": {
+    "react": "19.2.7",
+    "react-dom": "19.2.7"
+  },
+  "devDependencies": {
+    "electron": "42.9.0",
+    "esbuild": "0.27.7"
+  }
+}

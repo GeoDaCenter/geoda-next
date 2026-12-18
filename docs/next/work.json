@@ -1,0 +1,440 @@
+{
+  "roles": {
+    "L": {
+      "name": "主 Agent · 契约、宿主、集成和独立验证",
+      "paths": [
+        "crates/contracts",
+        "crates/runtime",
+        "hosts",
+        "tests/reference",
+        "tests/integration",
+        "tools",
+        "docs",
+        "packages/protocol",
+        ".github"
+      ]
+    },
+    "A": {
+      "name": "数据与空间计算",
+      "paths": [
+        "crates/core",
+        "crates/analysis",
+        "crates/io"
+      ]
+    },
+    "B": {
+      "name": "绘图、命中与窗口",
+      "paths": [
+        "crates/visual",
+        "crates/renderer",
+        "crates/windowing"
+      ]
+    },
+    "C": {
+      "name": "React、Electron 与 Web 交互",
+      "paths": [
+        "packages/ui",
+        "packages/client",
+        "apps/desktop",
+        "apps/web"
+      ]
+    }
+  },
+  "stages": [
+    {
+      "title": "建立对照",
+      "goal": "在新仓库外冻结旧版行为和输入。签收接口草案、工作区、编译矩阵和依赖方向。",
+      "gates": [
+        "G0"
+      ]
+    },
+    {
+      "title": "跨端闭环",
+      "goal": "用同一套 Rust 会话代码在两端实现地图、散点、直方图和虚拟表四向联动。",
+      "gates": [
+        "G1",
+        "G2"
+      ]
+    },
+    {
+      "title": "窗口与性能",
+      "goal": "达到可复测的桌面 24 窗口和 Web 多视口规格，定义容量与降级路径。",
+      "gates": [
+        "G2",
+        "G3",
+        "G4"
+      ]
+    },
+    {
+      "title": "真实项目",
+      "goal": "用真实空间文件、投影、图层、时间与项目包完成内部试用。",
+      "gates": [
+        "G2",
+        "G4",
+        "G5"
+      ]
+    },
+    {
+      "title": "空间分析",
+      "goal": "打通权重 → Moran → LISA → 地图与表格 → 导出。",
+      "gates": [
+        "G2",
+        "G6"
+      ]
+    },
+    {
+      "title": "扩展与兼容",
+      "goal": "覆盖复杂统计图与空间回归，明确尚需旧客户端的工作。",
+      "gates": [
+        "G5",
+        "G6",
+        "G7"
+      ]
+    },
+    {
+      "title": "分平台候选版",
+      "goal": "以干净安装、压力、恢复、数据兼容和安全检查决定各平台发布资格。",
+      "gates": [
+        "G3",
+        "G4",
+        "G5",
+        "G6",
+        "G7",
+        "G8"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "L00",
+      "stage": 0,
+      "owner": "L",
+      "area": "docs",
+      "needs": [],
+      "title": "固定边界和参照",
+      "evidence": "生成旧版 Git、未提交源文件与数据哈希清单，约定接口预览版及各方只写目录。"
+    },
+    {
+      "id": "A0",
+      "stage": 0,
+      "owner": "A",
+      "area": "crates/core",
+      "needs": [
+        "L00"
+      ],
+      "title": "定义行域和列契约样例",
+      "evidence": "交付五行、缺失、重复 ID、常量列和多时间片示例，区分有效性、行身份与排序。"
+    },
+    {
+      "id": "B0",
+      "stage": 0,
+      "owner": "B",
+      "area": "crates/visual",
+      "needs": [
+        "L00"
+      ],
+      "title": "冻结几何及命中参照",
+      "evidence": "提供点、洞、多部件、边界、DPR 变化的手算命中和像素参照，列明与旧版的差异。"
+    },
+    {
+      "id": "C0",
+      "stage": 0,
+      "owner": "C",
+      "area": "packages/client",
+      "needs": [
+        "L00"
+      ],
+      "title": "建立 UI mock 与行为清单",
+      "evidence": "用协议样例回放握手、空状态、四视图、失联和未知版本，登记旧工具栏命令。"
+    },
+    {
+      "id": "L0",
+      "stage": 0,
+      "owner": "L",
+      "area": "crates/contracts",
+      "needs": [
+        "A0",
+        "B0",
+        "C0"
+      ],
+      "title": "冻结 v1 与测试目录",
+      "evidence": "验收三份样例和兼容清单，将绑定、schema、独立参照和锁文件加入持续检查。"
+    },
+    {
+      "id": "A1",
+      "stage": 1,
+      "owner": "A",
+      "area": "crates/core",
+      "needs": [
+        "L0"
+      ],
+      "title": "实现跨端表和选择事务",
+      "evidence": "导入 Guerry 与 Points 夹具，提供列切片、行键、选择、撤销、直方图和 OLS，native/Wasm 复用。"
+    },
+    {
+      "id": "B1",
+      "stage": 1,
+      "owner": "B",
+      "area": "crates/renderer",
+      "needs": [
+        "L0"
+      ],
+      "title": "移植视图与着色器",
+      "evidence": "迁移同一组 WGSL、坐标变换和拾取。支持 winit Surface 及单画布三块视口，去掉 AppKit 依赖。"
+    },
+    {
+      "id": "C1",
+      "stage": 1,
+      "owner": "C",
+      "area": "packages/ui",
+      "needs": [
+        "L0"
+      ],
+      "title": "交付四视图工作区",
+      "evidence": "共用 React 工具栏、虚拟表、排序反选和客户端接口。两端都能按焦点创建和关闭视图。"
+    },
+    {
+      "id": "L1",
+      "stage": 1,
+      "owner": "L",
+      "area": "hosts",
+      "needs": [
+        "A1",
+        "B1",
+        "C1"
+      ],
+      "title": "组装两个宿主",
+      "evidence": "以同一段操作序列跨端逐行比对并核对关键像素，拒绝任何依赖旧应用的启动路径。"
+    },
+    {
+      "id": "A2",
+      "stage": 2,
+      "owner": "A",
+      "area": "crates/analysis",
+      "needs": [
+        "L1"
+      ],
+      "title": "控制交互计算成本",
+      "evidence": "实现版本化列缓存、掩码增量、取消和任务优先级。快速拖动期间验证旧计算结果无法回写。"
+    },
+    {
+      "id": "B2",
+      "stage": 2,
+      "owner": "B",
+      "area": "crates/windowing",
+      "needs": [
+        "L1"
+      ],
+      "title": "完成多视图调度",
+      "evidence": "独立窗口生命周期、DPR、共享上传、裁剪、恢复、队列时间戳和显存资源计数，支持 24 视图。"
+    },
+    {
+      "id": "C2",
+      "stage": 2,
+      "owner": "C",
+      "area": "apps/web",
+      "needs": [
+        "L1"
+      ],
+      "title": "完成交互栈与故障提示",
+      "evidence": "实现拖动、键盘、焦点、标签页暂停恢复、视口遮挡和无 WebGPU 降级，记录 UI 提交耗时。"
+    },
+    {
+      "id": "L2",
+      "stage": 2,
+      "owner": "L",
+      "area": "tests/integration",
+      "needs": [
+        "A2",
+        "B2",
+        "C2"
+      ],
+      "title": "串行性能签收",
+      "evidence": "记录基线与候选的逐帧位图、GPU 完成、进程树内存和输入回放，签收容量报告。"
+    },
+    {
+      "id": "A3",
+      "stage": 3,
+      "owner": "A",
+      "area": "crates/io",
+      "needs": [
+        "L2"
+      ],
+      "title": "实现项目和真实文件",
+      "evidence": "先交付 CSV、GeoJSON，再做 Shapefile、GeoPackage 和旧 gda 只读导入。加入版本化保存与投影适配。"
+    },
+    {
+      "id": "B3",
+      "stage": 3,
+      "owner": "B",
+      "area": "crates/visual",
+      "needs": [
+        "L2"
+      ],
+      "title": "实现多图层与底图",
+      "evidence": "点线面、洞、空间索引、瓦片、标签冲突、时间与分类图例，验证缓存失效和层序拾取。"
+    },
+    {
+      "id": "C3",
+      "stage": 3,
+      "owner": "C",
+      "area": "apps/desktop",
+      "needs": [
+        "L2"
+      ],
+      "title": "交付项目工作流",
+      "evidence": "文件授权、导入向导、图层树、时间轴、表字段、未保存提示和浏览器项目包下载。"
+    },
+    {
+      "id": "L3",
+      "stage": 3,
+      "owner": "L",
+      "area": "crates/runtime",
+      "needs": [
+        "A3",
+        "B3",
+        "C3"
+      ],
+      "title": "签收跨端项目往返",
+      "evidence": "从桌面导出到 Web，再导回桌面，逐字段和行键对照并演练保存失败。"
+    },
+    {
+      "id": "A4",
+      "stage": 4,
+      "owner": "A",
+      "area": "crates/analysis",
+      "needs": [
+        "L3"
+      ],
+      "title": "实现稀疏权重和局部统计",
+      "evidence": "GAL/GWT、Queen/Rook、距离与 kNN，固定种子置换、孤岛、缺失值、Moran 与 Local Moran。"
+    },
+    {
+      "id": "B4",
+      "stage": 4,
+      "owner": "B",
+      "area": "crates/visual",
+      "needs": [
+        "L3"
+      ],
+      "title": "联动空间诊断图",
+      "evidence": "Moran 散点、LISA 聚类和显著性地图、邻接图共享行域，区分邻居预览与正式选择。"
+    },
+    {
+      "id": "C4",
+      "stage": 4,
+      "owner": "C",
+      "area": "packages/ui",
+      "needs": [
+        "L3"
+      ],
+      "title": "配置并复现实验",
+      "evidence": "权重管理、显著性、置换参数、进度与取消、结果写表预览、可复现导出。"
+    },
+    {
+      "id": "L4",
+      "stage": 4,
+      "owner": "L",
+      "area": "tests/reference",
+      "needs": [
+        "A4",
+        "B4",
+        "C4"
+      ],
+      "title": "独立验算空间统计",
+      "evidence": "核对稀疏边表、固定置换序列、统计值、显著性与聚类标签，存档差异。"
+    },
+    {
+      "id": "A5",
+      "stage": 5,
+      "owner": "A",
+      "area": "crates/analysis",
+      "needs": [
+        "L4"
+      ],
+      "title": "校准回归与派生方法",
+      "evidence": "OLS、空间滞后和误差模型按 Chicago 参照验算。逐项接入 LOWESS、局部统计和聚类。"
+    },
+    {
+      "id": "B5",
+      "stage": 5,
+      "owner": "B",
+      "area": "crates/visual",
+      "needs": [
+        "L4"
+      ],
+      "title": "扩展图形库",
+      "evidence": "箱线、PCP、散点矩阵、条件图、3D 分批验收。聚合标记和配对选择保留反向索引。"
+    },
+    {
+      "id": "C5",
+      "stage": 5,
+      "owner": "C",
+      "area": "packages/client",
+      "needs": [
+        "L4"
+      ],
+      "title": "兼容项目与命令入口",
+      "evidence": "报告、布局、辅助功能和可移植工作流。将菜单、脚本与 MCP 映射到同一命令注册表。"
+    },
+    {
+      "id": "L5",
+      "stage": 5,
+      "owner": "L",
+      "area": "tests/reference",
+      "needs": [
+        "A5",
+        "B5",
+        "C5"
+      ],
+      "title": "签收分析与兼容矩阵",
+      "evidence": "以现有 Chicago 独立参照和旧客户端回放验证核心功能，未覆盖功能不得宣告等价。"
+    },
+    {
+      "id": "A6",
+      "stage": 6,
+      "owner": "A",
+      "area": "crates/io",
+      "needs": [
+        "L5"
+      ],
+      "title": "验证数据安全和迁移",
+      "evidence": "格式往返、损坏输入、配额、断写恢复、未知字段和降级提示，提供每种格式支持表。"
+    },
+    {
+      "id": "B6",
+      "stage": 6,
+      "owner": "B",
+      "area": "crates/renderer",
+      "needs": [
+        "L5"
+      ],
+      "title": "运行设备矩阵",
+      "evidence": "按后端核对颜色、DPI、设备丢失、窗口循环、长拖和显存上限。交付每个组合的证据。"
+    },
+    {
+      "id": "C6",
+      "stage": 6,
+      "owner": "C",
+      "area": "apps/desktop",
+      "needs": [
+        "L5"
+      ],
+      "title": "构建独立候选包",
+      "evidence": "验证签名、安装、更新回退、Web 离线资产与版本切换、权限拒绝和可访问性。"
+    },
+    {
+      "id": "L6",
+      "stage": 6,
+      "owner": "L",
+      "area": "tools",
+      "needs": [
+        "A6",
+        "B6",
+        "C6"
+      ],
+      "title": "按平台决定发布",
+      "evidence": "合并性能、数值、安装、恢复和许可证证据。只为全绿的平台生成候选发布清单。"
+    }
+  ]
+}

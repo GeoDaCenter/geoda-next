@@ -1,0 +1,81 @@
+// Exercise actual window surface textures only in the optional diagnostic build.
+use crate::model::Kind;
+use wgpu as g;
+pub struct Capture {
+    buffer: g::Buffer,
+    width: u32,
+    height: u32,
+    pitch: u32,
+    kind: Kind,
+}
+impl Capture {
+    pub fn encode(
+        device: &g::Device,
+        encoder: &mut g::CommandEncoder,
+        tex: &g::Texture,
+        kind: Kind,
+    ) -> Self {
+        let width = tex.width();
+        let height = tex.height();
+        let pitch = (width * 4).div_ceil(256) * 256;
+        let buffer = device.create_buffer(&g::BufferDescriptor {
+            label: Some("probe"),
+            size: u64::from(height * pitch),
+            usage: g::BufferUsages::COPY_DST | g::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        encoder.copy_texture_to_buffer(
+            tex.as_image_copy(),
+            g::TexelCopyBufferInfo {
+                buffer: &buffer,
+                layout: g::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(pitch),
+                    rows_per_image: Some(height),
+                },
+            },
+            tex.size(),
+        );
+        Self {
+            buffer,
+            width,
+            height,
+            pitch,
+            kind,
+        }
+    }
+    pub fn check(self, device: &g::Device, selected: usize) {
+        let s = self.buffer.slice(..);
+        s.map_async(g::MapMode::Read, |result| result.unwrap());
+        device.poll(g::Maintain::Wait);
+        let bytes = s.get_mapped_range();
+        let mut image = tiny_skia::Pixmap::new(self.width, self.height).unwrap();
+        let mut orange = 0;
+        for (row, out) in bytes
+            .chunks(self.pitch as usize)
+            .zip(image.data_mut().chunks_mut(4 * self.width as usize))
+        {
+            for (px, bgra) in out.chunks_exact_mut(4).zip(row.chunks_exact(4)) {
+                px.copy_from_slice(&[bgra[2], bgra[1], bgra[0], bgra[3]]);
+                if px[0] > 220 && px[1] < 140 && px[2] < 70 {
+                    orange += 1
+                }
+            }
+        }
+        assert_eq!(
+            selected > 0,
+            orange > 32,
+            "wrong highlight pixels in {:?}",
+            self.kind
+        );
+        if let Ok(path) = std::env::var("GEODA_CAPTURE") {
+            image
+                .save_png(
+                    std::path::Path::new(&path)
+                        .join(format!("{}-{selected}.png", self.kind.title())),
+                )
+                .unwrap()
+        }
+        eprintln!("PIXELS {:?} selected={selected} orange={orange}", self.kind);
+    }
+}

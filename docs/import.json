@@ -1,0 +1,191 @@
+{
+  "source": "GeoDaCenter/geoda",
+  "head": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "overlay_sha256": "d87e78ee3691118215cab9a1943a5aa57f177a4e87adcea2bb8ae044d45f93a8",
+  "before_adaptation": {
+    "COPYING": [
+      "COPYING",
+      "0ae0485a5bd37a63e63603596417e4eb0e653334fa6c7f932ca3a0e85d4af227"
+    ],
+    "Cargo.lock": [
+      "NativeRendering/deck-plots/standalone/Cargo.lock",
+      "11c2907690d60140b72bea5c53df0879c9d94352ccfe20d2879fefd99a3ecb80"
+    ],
+    "apps/desktop/index.html": [
+      "NativeRendering/deck-plots/hybrid/index.html",
+      "d99cf7c8aa0bf915286a0b80fea5b8dc05653c1d4dc769d4229752e90ed5570c"
+    ],
+    "apps/desktop/main.cjs": [
+      "NativeRendering/deck-plots/hybrid/main.cjs",
+      "33be57487bd44b7c81fd8c3c2533292b1b6f158975defd8335bc537d819ece8f"
+    ],
+    "apps/desktop/preload.cjs": [
+      "NativeRendering/deck-plots/hybrid/preload.cjs",
+      "d87544ce6b33319721f783a5e9865572e5058261ee277a832ce321b20ca591c0"
+    ],
+    "apps/desktop/toolbar.jsx": [
+      "NativeRendering/deck-plots/hybrid/toolbar.jsx",
+      "a6bf40f3b8c36f82748b2a9ba9305e8cc4775b406e127c040e4acb3b3bb82087"
+    ],
+    "assets/checksums.txt": [
+      "NativeRendering/checksums.txt",
+      "49a5ccd2e9a3eac8804144b3d7800a510f06b215e245f186d61623e065eb05d1"
+    ],
+    "assets/demo/4/7/4.pbf": [
+      "build/native/demo/4/7/4.pbf",
+      "2362b776c3b0e528a6aca7a56db577bb1d18327947131c6ab95d56384f0c764a"
+    ],
+    "assets/demo/4/7/5.pbf": [
+      "build/native/demo/4/7/5.pbf",
+      "7e8d11b239d1c54e20f6f2b05662598a121343e444d93f9073ebb6c5a52f1a19"
+    ],
+    "assets/demo/4/7/6.pbf": [
+      "build/native/demo/4/7/6.pbf",
+      "aa78d342c92faa38b2f2e11dad1ecf3496a1d62adcae5c04da06f0d9cd0fbf15"
+    ],
+    "assets/demo/4/8/4.pbf": [
+      "build/native/demo/4/8/4.pbf",
+      "77b4856f244d66083dc2a321d0430fc136d8b16aee622ebf4ee09e4ac7f38267"
+    ],
+    "assets/demo/4/8/5.pbf": [
+      "build/native/demo/4/8/5.pbf",
+      "2be78476386db3dace1988ab1040b27e708d7c4e10e3cebfdc3dbb588ad14f2f"
+    ],
+    "assets/demo/4/8/6.pbf": [
+      "build/native/demo/4/8/6.pbf",
+      "74f06bf815f149476bd253bcf085755bc8c3cfb72179c72e73d841d1dcf117cf"
+    ],
+    "assets/demo/MapLibre-LICENSE": [
+      "build/native/demo/MapLibre-LICENSE",
+      "5dd1cfc5b6f7bef1363ba3f79d7c11c04b12ea1782d8b8d0f3c4366b60640eb2"
+    ],
+    "assets/demo/populated_places_simple.geojson": [
+      "build/native/demo/populated_places_simple.geojson",
+      "8e70756b39fae9bcdc1e332bfc510c024c5edd3a13203ffd20092ee37b61d978"
+    ],
+    "assets/demo/rivers_lake_centerlines.geojson": [
+      "build/native/demo/rivers_lake_centerlines.geojson",
+      "f286e0ce978fde999ca2d7a78c764be08542e19b63cded52b05c12d5173ccc51"
+    ],
+    "assets/icons/24x24/29.png": [
+      "rc/color/24x24/29.png",
+      "584b17baa8b51b4c67fcef9094f6437d53ca8205792c96de6c1c883f56a271c1"
+    ],
+    "assets/icons/32x32/02.png": [
+      "rc/color/32x32/02.png",
+      "1630e89f7418aea7998388cf537b61ccaffc2e2915bffdd9bf01669f8b28fe25"
+    ],
+    "assets/icons/32x32/09.png": [
+      "rc/color/32x32/09.png",
+      "9f9f8778a4f8dbd1b2759a3af13fa10652e0c0b5e7353f30609a545ebf3fcbcc"
+    ],
+    "assets/icons/32x32/13.png": [
+      "rc/color/32x32/13.png",
+      "5f104890a22b470ee22c23e3c6e60afb11b0e1814a2cc4cebd36ec941f23fb32"
+    ],
+    "assets/icons/32x32/15.png": [
+      "rc/color/32x32/15.png",
+      "1586dfac019d8c9c671960215968a84ecba878fa2c5155950fa6d68993272a9a"
+    ],
+    "crates/core/Cargo.toml": [
+      "NativeRendering/deck-plots/compute/Cargo.toml",
+      "eb77a17a89aa47f006cf83717718fe6a436e3651fa5574ba3ff96f7df6185c55"
+    ],
+    "crates/core/src/lib.rs": [
+      "NativeRendering/deck-plots/compute/src/lib.rs",
+      "742755d8a8ca557ab164b4280956bd9304baf4ebc887b5b43f484554e9ef8011"
+    ],
+    "docs/next/README.md": [
+      "docs/next/README.md",
+      "3d2b6a4a07b2621c5ebb254c1933c4807c8a0b18f9634c8e4c489ae8956bfb3c"
+    ],
+    "docs/next/architecture.md": [
+      "docs/next/architecture.md",
+      "d484bb1b53450ad1e9bc5b4b5fabf9e133acb257bba0034ab139fafc6cb923a6"
+    ],
+    "docs/next/benchmarks.json": [
+      "docs/next/benchmarks.json",
+      "f1120eaf8713684375d82021fb037d67f6001cac1db8cf6745700b8bce076298"
+    ],
+    "docs/next/board.html": [
+      "docs/next/board.html",
+      "43b5f563661374295de3d4647a10bb45072929e31f27cac66bec966efdbb278f"
+    ],
+    "docs/next/board.template.html": [
+      "docs/next/board.template.html",
+      "3352027786eb7c31dc6abb5c4d8c7d9e1cc900a24945659742c8ee072fe067a9"
+    ],
+    "docs/next/check.py": [
+      "docs/next/check.py",
+      "7735141b44b1e7221c03d40d5035c037dcf445ef0c3f2c0191fe76c763b3b4aa"
+    ],
+    "docs/next/contracts/protocol.ts": [
+      "docs/next/contracts/protocol.ts",
+      "0619e6a448943922eff9d5f70aeec9dd9d1f1296f0eb2f5660033992f406e5be"
+    ],
+    "docs/next/contracts/selection.test.ts": [
+      "docs/next/contracts/selection.test.ts",
+      "c359699d1ccdc6dece909561164e9c55152b90f57676e37214658861187b30d3"
+    ],
+    "docs/next/delivery.md": [
+      "docs/next/delivery.md",
+      "65253c94d54588ac7007d1bfbac4f53b4762c4f487c49ac4204e39ba57ddcc24"
+    ],
+    "docs/next/interfaces.md": [
+      "docs/next/interfaces.md",
+      "2c4e8504ff604bcf71d5587bd0a5f0271e317614201176ce0fae376d1e3b85c6"
+    ],
+    "docs/next/reference.py": [
+      "docs/next/reference.py",
+      "14eb8afd180b6a8f586f094205a1224a7e68c1159e83cbdd06ee2ae31f50878b"
+    ],
+    "docs/next/verification.md": [
+      "docs/next/verification.md",
+      "bae20237bc43a9d952668e08e24b108bc9b8280f4e740d01c129c07c8825085e"
+    ],
+    "docs/next/work.json": [
+      "docs/next/work.json",
+      "0444f5dfbc779512292751fec3e0ae83bbd791c52c0c45db31de5adf24132a4b"
+    ],
+    "hosts/native/Cargo.toml": [
+      "NativeRendering/deck-plots/standalone/Cargo.toml",
+      "98004fac5ef60d49bee2674e86b7b98f941e61ceff6419fb289224718f551307"
+    ],
+    "hosts/native/src/base.rs": [
+      "NativeRendering/deck-plots/standalone/src/base.rs",
+      "ffc1eb799a13042ac32465054c6725ad5abe25b821816fc41b080824f41e312e"
+    ],
+    "hosts/native/src/gpu.rs": [
+      "NativeRendering/deck-plots/standalone/src/gpu.rs",
+      "a15434dc5cc87634ea3fcc06e2a86afe57be49b113c222965a587bddce8648fc"
+    ],
+    "hosts/native/src/main.rs": [
+      "NativeRendering/deck-plots/standalone/src/main.rs",
+      "a6170bf240012e904b53cb361cc88deb15f75b781e44c169027eb42224de1116"
+    ],
+    "hosts/native/src/model.rs": [
+      "NativeRendering/deck-plots/standalone/src/model.rs",
+      "f07db5238dffc273d8276161d8ac607108e6177d443f8b26c5605a8f48948c89"
+    ],
+    "hosts/native/src/probe.rs": [
+      "NativeRendering/deck-plots/standalone/src/probe.rs",
+      "441fe22c8bf697ed631ba9e34a03c344178df5dd40e53a68f5ba86ba990256db"
+    ],
+    "hosts/native/src/view.wgsl": [
+      "NativeRendering/deck-plots/standalone/src/view.wgsl",
+      "81051cb187484adb5a842db5191c84004d63f2dac2bc5e488611bfba8d359317"
+    ],
+    "package-lock.json": [
+      "NativeRendering/deck-plots/package-lock.json",
+      "03e79a10a28559f68115c8c46038672c640f014f067e434be5b124accaf15af5"
+    ],
+    "tools/benchmark.py": [
+      "NativeRendering/deck-plots/bench/run.py",
+      "f1feca04477db3906ff7418943670f05b78e658e42fd578b85c1754af20b672c"
+    ],
+    "tools/points.py": [
+      "NativeRendering/points.py",
+      "9e2fad8f2b1ca42cfe4c44df4063c43a205d3b11a518e2a566fc065528d7c871"
+    ]
+  }
+}

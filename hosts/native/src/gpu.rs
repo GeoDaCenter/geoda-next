@@ -1,0 +1,391 @@
+use crate::{
+    base::Base,
+    model::{Data, Kind, Layout},
+};
+use objc2_app_kit::{NSView, NSWindowOcclusionState};
+use std::sync::Arc;
+use wgpu::{
+    self as g,
+    util::{BufferInitDescriptor, DeviceExt},
+};
+use winit::{
+    raw_window_handle::{HasWindowHandle, RawWindowHandle},
+    window::Window,
+};
+
+pub struct Gpu {
+    instance: g::Instance,
+    adapter: g::Adapter,
+    device: g::Device,
+    queue: g::Queue,
+    rows: g::Buffer,
+    mask: g::Buffer,
+    layout: g::BindGroupLayout,
+    backdrop: g::RenderPipeline,
+    dots: g::RenderPipeline,
+    brush: g::RenderPipeline,
+}
+pub struct View {
+    pub window: Arc<Window>,
+    surface: g::Surface<'static>,
+    pub kind: Kind,
+    pub camera: [f32; 3],
+    pub layer: bool,
+    pub cursor: [f32; 2],
+    pub anchor: Option<[f32; 2]>,
+    uniform: g::Buffer,
+    resources: Option<g::BindGroup>,
+    pub layout: Layout,
+}
+impl View {
+    pub fn native_id(&self) -> isize {
+        let RawWindowHandle::AppKit(h) = self.window.window_handle().unwrap().as_raw() else {
+            unreachable!()
+        };
+        // Called only from winit's main thread while the Arc keeps the view alive.
+        let w = unsafe { h.ns_view.cast::<NSView>().as_ref() }
+            .window()
+            .unwrap();
+        if w.isVisible() && w.occlusionState().contains(NSWindowOcclusionState::Visible) {
+            w.windowNumber()
+        } else {
+            eprintln!(
+                "Window {:?} #{} visible={} occlusion={:?} position={:?}",
+                self.kind,
+                w.windowNumber(),
+                w.isVisible(),
+                w.occlusionState(),
+                self.window.outer_position()
+            );
+            0
+        }
+    }
+    pub fn configure(&mut self, gpu: &Gpu, data: &Data, base: &Base) {
+        let size = self.window.inner_size();
+        if size.width < 1 || size.height < 1 {
+            return;
+        }
+        let dpi = self.window.scale_factor() as f32;
+        self.layout = data.layout(
+            self.kind,
+            [size.width as f32 / dpi, size.height as f32 / dpi],
+            self.camera,
+        );
+        let mut config = self
+            .surface
+            .get_default_config(&gpu.adapter, size.width, size.height)
+            .unwrap();
+        config.format = g::TextureFormat::Bgra8Unorm;
+        config.present_mode = g::PresentMode::Fifo;
+        #[cfg(feature = "pixel-probe")]
+        if crate::enabled("GEODA_SMOKE") {
+            config.usage |= g::TextureUsages::COPY_SRC;
+        }
+        self.surface.configure(&gpu.device, &config);
+        let pix = base.image(
+            self.kind,
+            self.layout,
+            dpi,
+            self.layer,
+            *data.plot.counts().0.iter().max().unwrap(),
+        );
+        let bg = gpu.device.create_texture_with_data(
+            &gpu.queue,
+            &g::TextureDescriptor {
+                label: None,
+                size: g::Extent3d {
+                    width: pix.width(),
+                    height: pix.height(),
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: g::TextureDimension::D2,
+                format: g::TextureFormat::Rgba8Unorm,
+                usage: g::TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            },
+            g::util::TextureDataOrder::LayerMajor,
+            pix.data(),
+        );
+        self.resources = Some(gpu.device.create_bind_group(&g::BindGroupDescriptor {
+            label: None,
+            layout: &gpu.layout,
+            entries: &[
+                g::BindGroupEntry {
+                    binding: 0,
+                    resource: gpu.rows.as_entire_binding(),
+                },
+                g::BindGroupEntry {
+                    binding: 1,
+                    resource: gpu.mask.as_entire_binding(),
+                },
+                g::BindGroupEntry {
+                    binding: 2,
+                    resource: self.uniform.as_entire_binding(),
+                },
+                g::BindGroupEntry {
+                    binding: 3,
+                    resource: g::BindingResource::TextureView(&bg.create_view(&Default::default())),
+                },
+            ],
+        }));
+    }
+}
+impl Gpu {
+    pub fn new(data: &Data) -> Self {
+        let instance = g::Instance::new(&g::InstanceDescriptor {
+            backends: g::Backends::METAL,
+            ..Default::default()
+        });
+        let adapter = pollster::block_on(instance.request_adapter(&Default::default()))
+            .expect("Metal adapter");
+        let (device, queue) =
+            pollster::block_on(adapter.request_device(&Default::default(), None)).unwrap();
+        eprintln!(
+            "BACKEND wgpu-metal {:?} {:?}",
+            adapter.get_info().name,
+            adapter.get_info().backend
+        );
+        let rows = device.create_buffer_init(&BufferInitDescriptor {
+            label: Some("rows"),
+            contents: bytemuck::cast_slice(&data.rows),
+            usage: g::BufferUsages::STORAGE,
+        });
+        let mask = device.create_buffer(&g::BufferDescriptor {
+            label: Some("selection"),
+            size: 4 * data.rows.len() as u64,
+            usage: g::BufferUsages::STORAGE | g::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let layout = device.create_bind_group_layout(&g::BindGroupLayoutDescriptor {
+            label: None,
+            entries: &[0, 1, 2, 3].map(|i| g::BindGroupLayoutEntry {
+                binding: i,
+                visibility: if i < 2 {
+                    g::ShaderStages::VERTEX
+                } else {
+                    g::ShaderStages::VERTEX_FRAGMENT
+                },
+                count: None,
+                ty: if i == 3 {
+                    g::BindingType::Texture {
+                        sample_type: g::TextureSampleType::Float { filterable: false },
+                        view_dimension: g::TextureViewDimension::D2,
+                        multisampled: false,
+                    }
+                } else {
+                    g::BindingType::Buffer {
+                        ty: if i == 2 {
+                            g::BufferBindingType::Uniform
+                        } else {
+                            g::BufferBindingType::Storage { read_only: true }
+                        },
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    }
+                },
+            }),
+        });
+        let pl = device.create_pipeline_layout(&g::PipelineLayoutDescriptor {
+            label: None,
+            bind_group_layouts: &[&layout],
+            push_constant_ranges: &[],
+        });
+        let module = device.create_shader_module(g::include_wgsl!("view.wgsl"));
+        let make = |vert: &str, frag: &str| {
+            device.create_render_pipeline(&g::RenderPipelineDescriptor {
+                label: Some(frag),
+                layout: Some(&pl),
+                vertex: g::VertexState {
+                    module: &module,
+                    entry_point: Some(vert),
+                    buffers: &[],
+                    compilation_options: Default::default(),
+                },
+                fragment: Some(g::FragmentState {
+                    module: &module,
+                    entry_point: Some(frag),
+                    targets: &[Some(g::ColorTargetState {
+                        format: g::TextureFormat::Bgra8Unorm,
+                        blend: if frag == "backdrop" {
+                            None
+                        } else {
+                            Some(g::BlendState::PREMULTIPLIED_ALPHA_BLENDING)
+                        },
+                        write_mask: g::ColorWrites::ALL,
+                    })],
+                    compilation_options: Default::default(),
+                }),
+                primitive: g::PrimitiveState {
+                    topology: g::PrimitiveTopology::TriangleStrip,
+                    ..Default::default()
+                },
+                depth_stencil: None,
+                multisample: Default::default(),
+                multiview: None,
+                cache: None,
+            })
+        };
+        let (backdrop, dots, brush) = (
+            make("whole", "backdrop"),
+            make("point", "dot"),
+            make("whole", "brush"),
+        );
+        Self {
+            instance,
+            adapter,
+            device,
+            queue,
+            layout,
+            rows,
+            mask,
+            backdrop,
+            dots,
+            brush,
+        }
+    }
+    pub fn view(&self, window: Window, kind: Kind, data: &Data, base: &Base) -> View {
+        let window = Arc::new(window);
+        let surface = self.instance.create_surface(window.clone()).unwrap();
+        let uniform = self.device.create_buffer(&g::BufferDescriptor {
+            label: None,
+            size: 128,
+            usage: g::BufferUsages::UNIFORM | g::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let mut v = View {
+            window,
+            surface,
+            uniform,
+            kind,
+            resources: None,
+            camera: [0., 0., 1.],
+            layer: true,
+            anchor: None,
+            cursor: [0.; 2],
+            layout: data.layout(kind, [285., 199.], [0., 0., 1.]),
+        };
+        v.configure(self, data, base);
+        v
+    }
+    pub fn upload(&self, data: &Data) {
+        let mask: Vec<u32> = data
+            .plot
+            .selection()
+            .iter()
+            .map(|&x| u32::from(x))
+            .collect();
+        self.queue
+            .write_buffer(&self.mask, 0, bytemuck::cast_slice(&mask))
+    }
+    pub fn wait(&self) {
+        self.device.poll(g::Maintain::Wait);
+    }
+    pub fn render(&self, views: &mut [View], data: &Data, base: &Base, bench: bool) -> usize {
+        let mut encoder = self.device.create_command_encoder(&Default::default());
+        #[cfg(feature = "pixel-probe")]
+        let mut captures = Vec::new();
+        let mut frames = vec![];
+        for v in views {
+            if !bench && v.window.is_minimized() == Some(true) {
+                continue;
+            }
+            let frame = match v.surface.get_current_texture() {
+                Ok(f) => f,
+                Err(g::SurfaceError::Outdated | g::SurfaceError::Lost) if !bench => {
+                    v.configure(self, data, base);
+                    v.window.request_redraw();
+                    continue;
+                }
+                Err(g::SurfaceError::Timeout) if !bench => {
+                    v.window.request_redraw();
+                    continue;
+                }
+                Err(e) => panic!("Surface error {e:?}"),
+            };
+            let l = v.layout;
+            let [x, y] = v.anchor.unwrap_or_default();
+            let [u, w] = v.cursor;
+            let mut params = [0f32; 32];
+            params[..16].copy_from_slice(&[
+                l.size[0],
+                l.size[1],
+                l.origin[0],
+                l.origin[1],
+                l.scale[0],
+                l.scale[1],
+                v.window.scale_factor() as f32,
+                v.kind as u8 as f32,
+                x.min(u),
+                y.min(w),
+                x.max(u),
+                y.max(w),
+                (data.count > 0) as u8 as f32,
+                0.,
+                1.,
+                0.,
+            ]);
+            if v.kind == Kind::Histogram {
+                let (total, selected) = data.plot.counts();
+                params[14] = *total.iter().max().unwrap() as f32;
+                for i in 0..8 {
+                    params[16 + i] = total[i] as f32;
+                    params[24 + i] = selected[i] as f32
+                }
+            }
+            self.queue
+                .write_buffer(&v.uniform, 0, bytemuck::cast_slice(&params));
+            let target = frame.texture.create_view(&Default::default());
+            let mut pass = encoder.begin_render_pass(&g::RenderPassDescriptor {
+                label: None,
+                color_attachments: &[Some(g::RenderPassColorAttachment {
+                    view: &target,
+                    resolve_target: None,
+                    ops: g::Operations {
+                        load: g::LoadOp::Clear(g::Color::WHITE),
+                        store: g::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+            });
+            pass.set_bind_group(0, v.resources.as_ref().unwrap(), &[]);
+            pass.set_pipeline(&self.backdrop);
+            pass.draw(0..3, 0..1);
+            if v.kind != Kind::Histogram {
+                pass.set_pipeline(&self.dots);
+                pass.draw(
+                    0..4,
+                    0..data.rows.len() as u32 * if data.count > 0 { 2 } else { 1 },
+                );
+            }
+            if v.anchor.is_some() {
+                pass.set_pipeline(&self.brush);
+                pass.draw(0..3, 0..1)
+            }
+            drop(pass);
+            #[cfg(feature = "pixel-probe")]
+            if !bench && crate::enabled("GEODA_SMOKE") && data.calls > 0 && frames.len() < 3 {
+                captures.push(crate::probe::Capture::encode(
+                    &self.device,
+                    &mut encoder,
+                    &frame.texture,
+                    v.kind,
+                ));
+            }
+            frames.push(frame)
+        }
+        self.queue.submit([encoder.finish()]);
+        #[cfg(feature = "pixel-probe")]
+        for capture in captures {
+            capture.check(&self.device, data.count)
+        }
+        let n = frames.len();
+        for frame in frames {
+            frame.present()
+        }
+        n
+    }
+}

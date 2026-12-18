@@ -1,0 +1,20 @@
+[package]
+name = "geoda-winit"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+geoda-plot-core = { path = "../../crates/core" }
+wgpu = { version = "24", default-features = false, features = ["metal","wgsl"] }
+winit = "0.30"
+pollster = "0.4"
+bytemuck = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tiny-skia = "0.11"
+fontdue = "0.9"
+objc2 = "0.6"
+objc2-app-kit = {version="0.3", default-features=false, features=["NSWindow","NSView","NSResponder","NSApplication"]}
+
+[features]
+pixel-probe = []

@@ -1,0 +1,215 @@
+//! Numeric operations in project row order. No UI or platform dependencies.
+#[derive(Default)]
+struct Moments {
+    n: usize,
+    x: f64,
+    y: f64,
+    xx: f64,
+    xy: f64,
+}
+impl Moments {
+    fn add(&mut self, x: f64, y: f64) {
+        self.n += 1;
+        let dx = x - self.x;
+        self.x += dx / self.n as f64;
+        self.y += (y - self.y) / self.n as f64;
+        self.xx += dx * (x - self.x);
+        self.xy += dx * (y - self.y);
+    }
+    fn line(&self) -> [f64; 2] {
+        if self.xx <= 0.0 {
+            return [f64::NAN; 2];
+        }
+        let slope = self.xy / self.xx;
+        [slope, self.y - slope * self.x]
+    }
+}
+
+#[derive(Default)]
+pub struct Plot {
+    x: Vec<f64>,
+    y: Vec<f64>,
+    mask: Vec<u8>,
+    total: Vec<u32>,
+    selected: Vec<u32>,
+    // X extent, Y extent, then slope/intercept for all, selected, remaining.
+    stats: [f64; 10],
+}
+
+fn extent(column: &[f64]) -> [f64; 2] {
+    let (lo, hi) = column
+        .iter()
+        .copied()
+        .filter(|x| x.is_finite())
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| {
+            (a.min(v), b.max(v))
+        });
+    if lo > hi {
+        [0., 1.]
+    } else if lo == hi {
+        [lo - 0.5, hi + 0.5]
+    } else {
+        [lo, hi]
+    }
+}
+
+impl Plot {
+    pub fn new(x: Vec<f64>, y: Vec<f64>, bins: usize) -> Self {
+        assert!(bins > 0 && x.len() == y.len());
+        let mut p = Self {
+            mask: vec![0; x.len()],
+            x,
+            y,
+            total: vec![0; bins],
+            selected: vec![0; bins],
+            stats: [0.; 10],
+        };
+        p.initialize();
+        p
+    }
+    fn initialize(&mut self) {
+        self.stats[..2].copy_from_slice(&extent(&self.x));
+        self.stats[2..4].copy_from_slice(&extent(&self.y));
+        self.total.fill(0);
+        for &x in &self.x {
+            if let Some(bin) = self.bin(x) {
+                self.total[bin] += 1;
+            }
+        }
+        self.refresh();
+    }
+    fn bin(&self, x: f64) -> Option<usize> {
+        if !x.is_finite() {
+            return None;
+        }
+        let t = (x - self.stats[0]) / (self.stats[1] - self.stats[0]);
+        Some(((t * self.total.len() as f64) as usize).min(self.total.len() - 1))
+    }
+    pub fn refresh(&mut self) {
+        let mut fits = [Moments::default(), Moments::default(), Moments::default()];
+        self.selected.fill(0);
+        for i in 0..self.x.len() {
+            let (x, y) = (self.x[i], self.y[i]);
+            let Some(bin) = self.bin(x) else { continue };
+            let chosen = self.mask[i] != 0;
+            if chosen {
+                self.selected[bin] += 1;
+            }
+            if !y.is_finite() {
+                continue;
+            }
+            fits[0].add(x, y);
+            fits[if chosen { 1 } else { 2 }].add(x, y);
+        }
+        for (pair, fit) in self.stats[4..].chunks_mut(2).zip(fits) {
+            pair.copy_from_slice(&fit.line());
+        }
+    }
+    pub fn brush(&mut self, bounds: [f64; 4], bins: bool, append: bool, click: bool) {
+        let [left, right, bottom, top] = bounds;
+        let clear_bin = bins
+            && click
+            && left == right
+            && self.total.get(left as usize) == self.selected.get(left as usize);
+        for i in 0..self.x.len() {
+            let (x, y) = (self.x[i], self.y[i]);
+            let hit = if bins {
+                self.bin(x)
+                    .is_some_and(|b| left <= b as f64 && b as f64 <= right)
+            } else {
+                left <= x && x <= right && bottom <= y && y <= top
+            };
+            if hit {
+                self.mask[i] = if bins {
+                    (!clear_bin) as u8
+                } else if click {
+                    1 - self.mask[i]
+                } else {
+                    1
+                };
+            } else if !append {
+                self.mask[i] = 0;
+            }
+        }
+        self.refresh();
+    }
+    pub fn counts(&self) -> (&[u32], &[u32]) {
+        (&self.total, &self.selected)
+    }
+    /// Recompute statistics after a screen-space brush in project row order.
+    pub fn set_selection(&mut self, bits: &[u8]) {
+        self.mask.copy_from_slice(bits);
+        self.refresh();
+    }
+    pub fn selection(&self) -> &[u8] {
+        &self.mask
+    }
+    pub fn statistics(&self) -> &[f64] {
+        &self.stats
+    }
+}
+
+// One instance per dataset. JS writes only X, Y and mask. No allocator
+// crossings or raw pointer arguments supplied by the host.
+#[cfg(target_arch = "wasm32")]
+mod wasm {
+    use super::*;
+    use std::cell::RefCell;
+    thread_local! { static PLOT: RefCell<Plot> = RefCell::default(); }
+    #[no_mangle]
+    pub extern "C" fn allocate(n: usize, bins: usize) {
+        PLOT.with(|p| *p.borrow_mut() = Plot::new(vec![0.; n], vec![0.; n], bins));
+    }
+    #[no_mangle]
+    pub extern "C" fn offset(column: u32) -> usize {
+        PLOT.with(|p| {
+            let mut p = p.borrow_mut();
+            match column {
+                0 => p.x.as_mut_ptr() as usize,
+                1 => p.y.as_mut_ptr() as usize,
+                2 => p.mask.as_mut_ptr() as usize,
+                3 => p.total.as_mut_ptr() as usize,
+                4 => p.selected.as_mut_ptr() as usize,
+                5 => p.stats.as_mut_ptr() as usize,
+                _ => unreachable!(),
+            }
+        })
+    }
+    #[no_mangle]
+    pub extern "C" fn initialize() {
+        PLOT.with(|p| p.borrow_mut().initialize());
+    }
+    #[no_mangle]
+    pub extern "C" fn refresh() {
+        PLOT.with(|p| p.borrow_mut().refresh());
+    }
+    #[no_mangle]
+    pub extern "C" fn brush(l: f64, r: f64, b: f64, t: f64, bins: bool, append: bool, click: bool) {
+        PLOT.with(|p| p.borrow_mut().brush([l, r, b, t], bins, append, click));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn missing_and_edges() {
+        let mut p = Plot::new(vec![0., 1., 2., f64::NAN], vec![1., f64::NAN, 5., 7.], 2);
+        assert_eq!(p.counts().0, [1, 2]);
+        assert_eq!(&p.statistics()[4..6], [2., 1.]);
+        p.brush([1., 1., 0., 0.], true, false, true);
+        assert_eq!(p.selection(), [0, 1, 1, 0]);
+        assert_eq!(p.counts().1, [0, 2]);
+        p.brush([1., 1., 0., 0.], true, false, true);
+        assert_eq!(p.selection(), [0, 0, 0, 0]);
+    }
+    #[test]
+    fn coincident_points_and_degenerate_fit() {
+        let mut p = Plot::new(vec![1.; 3], vec![3., 3., 5.], 3);
+        p.brush([1., 1., 3., 3.], false, false, false);
+        assert_eq!(p.selection(), [1, 1, 0]);
+        assert!(p.statistics()[6].is_nan());
+        p.brush([1., 1., 5., 5.], false, true, false);
+        assert_eq!(p.selection(), [1, 1, 1]);
+    }
+}

@@ -1,0 +1,5 @@
+# Preserve upstream license and byte-exact fixtures.
+COPYING -text whitespace=-blank-at-eof
+assets/demo/*.geojson -text -diff
+*.pbf binary
+*.png binary

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GeoDa Next　实施计划</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#18334c;background:#f2f5f7;font:15px/1.65 system-ui,sans-serif}main{max-width:1300px;margin:auto;padding:36px 4vw}
+h1{font-size:clamp(28px,4vw,42px);letter-spacing:-1px;margin:5px 0 10px}h2{margin:0;font-size:20px}
+small{color:#536c81}p{margin:7px 0}a{color:#075f66;text-decoration-thickness:1px;text-underline-offset:3px}
+nav,section header,.filters{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center}
+nav{margin:18px 0 24px}.filters{padding:14px 16px;background:#153d52;border-radius:12px;color:white}
+select,button{font:inherit;background:white;color:#154155;border:1px solid #cfdee4;border-radius:7px;padding:6px 10px;cursor:pointer}
+section{margin:28px 0 0}section header span{font-size:13px;color:#056862;border-radius:16px;padding:3px 12px;background:#d9ece9}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px;margin:14px 0}
+article{border-top:4px solid var(--ink);background:white;border-radius:9px;padding:17px 16px;box-shadow:0 2px 4px #1230420a}
+article b{color:var(--ink);font-size:14px}h3{font-size:17px;margin:10px 0 3px}
+article p{font-size:14px;color:#395569}code{color:#32576a;overflow-wrap:anywhere;font-size:12px}
+footer{padding:24px 0;color:#536c81}#count{margin-left:auto}#intro{font-weight:650;color:#047065;letter-spacing:.05em}
+</style>
+<main>
+<div id="intro">GeoDa Next　 /　设计提案 v0.1</div>
+<h1>从四向联动到分平台发布</h1>
+<p>先由 L00 冻结参照与接口。每阶段由 A、B、C 并行交付，主 Agent 核对证据后签收。所有工作包均为计划项。</p>
+<nav><a href="README.md">总览</a><a href="architecture.md">架构</a><a href="interfaces.md">接口</a><a href="delivery.md">协作与迁移</a><a href="verification.md">验收条件</a></nav>
+<div class="filters">
+<label>阶段　<select id="stage"><option value="">全部阶段</option></select></label>
+<label>负责人　<select id="role"><option value="">全部角色</option></select></label>
+<button id="reset">重置</button><span id="count" aria-live="polite"></span>
+</div>
+<div id="content"></div><footer>来源为 work.json。点击阶段和角色查看各工作包的依赖及验收产物。进度应以实际测试报告和签收记录为准。</footer>
+</main>
+<script>
+const plan=/*PLAN*/;
+const $=id=>document.getElementById(id);
+const ink={L:'#435476',A:'#006b61',B:'#79509f',C:'#995219'};
+function add(parent,tag,str){const e=document.createElement(tag);e.textContent=str;parent.append(e);return e}
+plan.stages.forEach((s,i)=>add($('stage'),'option','M'+i+'　'+s.title).value=String(i));
+Object.entries(plan.roles).forEach(([id,r])=>add($('role'),'option',id+'　'+r.name).value=id);
+function render(){
+ const holder=$('content');holder.replaceChildren();let n=0;
+ plan.stages.forEach((s,i)=>{
+ const tasks=plan.tasks.filter(t=>t.stage===i&&(!$('stage').value||String(i)===$('stage').value)&&(!$('role').value||t.owner===$('role').value));
+ if(!tasks.length)return;
+ const box=add(holder,'section',''),head=add(box,'header','');add(head,'h2','M'+i+'　'+s.title);add(head,'span','验收　'+s.gates.join(' · '));add(box,'p',s.goal);
+ const cards=add(box,'div','');cards.className='cards';
+ tasks.forEach(t=>{
+ n++; const a=add(cards,'article','');a.style.setProperty('--ink',ink[t.owner]);
+ add(a,'b',t.id+'　'+plan.roles[t.owner].name);add(a,'h3',t.title);add(a,'code',t.area+'/');add(a,'p',t.evidence);add(a,'small',t.needs.length?'前置　'+t.needs.join(' · '):'起点　无前置任务')
+ });
+ });
+ $('count').textContent=n+' / '+plan.tasks.length+' 个工作包';
+}
+$('stage').onchange=$('role').onchange=render;
+$('reset').onclick=()=>{$('stage').value='';$('role').value='';render()};
+render();
+</script></html>
