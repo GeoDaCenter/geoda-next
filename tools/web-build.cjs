@@ -23,7 +23,9 @@ fs.writeFileSync(
   fs.readFileSync('apps/web/style.css', 'utf8') + '\n@scope (.table-host){\n' + grid + '\n}'
 );
 const digest = (data) => require('node:crypto').createHash('sha256').update(data).digest('hex');
+fs.writeFileSync(out + 'classroom.html', require('./classroom.cjs')());
 const assets = [
+  'classroom.html',
   'index.html',
   'style.css',
   'app.js',

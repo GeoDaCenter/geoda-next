@@ -20,7 +20,10 @@ const ols = process.argv.includes('--ols');
 const models = process.argv.includes('--models');
 const clusterScale = process.argv.includes('--cluster-scale');
 const ml = process.argv.includes('--ml-scale');
-const entry = ml ? 'ml-scale' : clusterScale
+const dense = process.argv.includes('--dense-plots');
+const plotSuite = dense || process.argv.includes('--plots');
+const classroom = process.argv.includes('--classroom');
+const entry = classroom ? 'classroom' : plotSuite ? 'plot-workspace' : ml ? 'ml-scale' : clusterScale
   ? 'cluster-scale'
   : models
   ? 'models'
@@ -48,6 +51,7 @@ const bundle = esbuild.buildSync({
   entryPoints: [`tests/integration/${entry}.js`],
   minify: sustained,
   define: {
+    DENSE_PLOTS: JSON.stringify(dense),
     GEODA_M3: JSON.stringify(m3),
     GEODA_FRAMES: JSON.stringify(frames),
     GEODA_MULTI: JSON.stringify(multi),
@@ -69,7 +73,7 @@ for (const name of [
 ])
   files.set('/' + name, fs.readFileSync(build + name));
 files.set('/app.js', bundle);
-if (capacity || sustained) files.set('/Points.geojson', fs.readFileSync('assets/demo/Points.geojson'));
+if (capacity || sustained || dense) files.set('/Points.geojson', fs.readFileSync('assets/demo/Points.geojson'));
 const types = {
   '.html': 'text/html',
   '.css': 'text/css',
@@ -77,12 +81,16 @@ const types = {
   '.wasm': 'application/wasm',
 };
 const output = process.argv[2];
+if (classroom) {
+  files.set('/guide.html', fs.readFileSync(build + 'classroom.html'));
+  files.set('/checked.html', fs.readFileSync(path.join(path.dirname(output), 'classroom.html')));
+}
 if (ml) {
   for (const file of ['rook.geojson', 'study.json'])
     files.set('/' + file, fs.readFileSync(path.join(path.dirname(output), file)));
 }
 if (spatial) files.set('/spatial.gdan', fs.readFileSync(path.join(path.dirname(output), 'spatial.gdan')));
-if (models) files.set('/Chicago.geojson', fs.readFileSync(build + 'Chicago.geojson'));
+if (models || plotSuite) files.set('/Chicago.geojson', fs.readFileSync(build + 'Chicago.geojson'));
 if (ols) files.set('/chicago.csv', fs.readFileSync('tests/reference/chicago.csv'));
 if (weights) files.set('/returned.gdan', fs.readFileSync(path.join(path.dirname(output), 'returned.gdan')));
 if (m3) {
@@ -153,7 +161,7 @@ const server = http.createServer((req, res) => {
           'PASS browser',
           sustained
             ? [result.frames, result.samples.length, result.visible, result.worker]
-            : ml || weights || spatial || ols || models || clusterScale
+            : classroom || plotSuite || ml || weights || spatial || ols || models || clusterScale
             ? Object.keys(result)
             : m3
             ? Object.keys(result.records)

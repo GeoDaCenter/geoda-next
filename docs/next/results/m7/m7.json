@@ -1,0 +1,166 @@
+{
+  "stage": "M7",
+  "passed": true,
+  "publicRelease": false,
+  "evidence": {
+    "lessons": "5b942c7a25090d45e735fb871bfe7a48fb1653d01ce96b222d6d7350181986ab",
+    "guide": "863a5354f879342d42a5461e4817b55d7211bf2d3edd25e66f6d2be4267a6cc1",
+    "plots": "12956506f11e49082e06019a8913b02522f565ec8c5a528809defa5d7e433a08",
+    "pilot": "909b8459e61cb21b6094e9f38de79f6211ce5572caaf4bb58704ce39055050de",
+    "m6": "4d0e0bab5bf0b1609a3a640501741a165e96158c3f52b31ebc15f0c06e925c56",
+    "multi": "478d503ab57da984335a7dfd9bdb9edb56210cf980d4a4e669d724ae7165265e",
+    "pixels": "118a16240cd1c8cadc4c20bcfa9a4cc8739bc5ec57e4d092b7237d2d42906525",
+    "baseline": "8f493caa82f514d1ec69ddfd3a045574f387ad84002bee72896c260db96f2ad4",
+    "workbook": "affd58a7f11e4339d2489c8180ed1b04091f346af7f6fb31a3e174767e0f7819"
+  },
+  "chapters": [
+    21,
+    12
+  ],
+  "scopes": {
+    "ui": 11,
+    "lab": 19,
+    "core": 3
+  },
+  "plots": [
+    "box",
+    "pcp",
+    "matrix",
+    "conditional",
+    "3d",
+    "lowess"
+  ],
+  "workload": "Apple M2 Max, Metal, DPR 2. 8 maps, 8 scatters, 7 histograms and one table. Desktop toolbar excluded from window count, included in footprint.",
+  "measurement": "Deadline to GPU queue and DOM acknowledgment including coalesced inputs. Not display scanout. Median of three runs, maximum peak memory, summed input counts.",
+  "m6": {
+    "desktop": {
+      "p50": 16.337,
+      "p95": 40.019,
+      "p99": 45.028,
+      "brushMiB": 563.91,
+      "pausedMiB": 431.23,
+      "finalMs": 25.09,
+      "peakMiB": 588.19,
+      "delivered": 9974,
+      "skipped": 826
+    },
+    "web": {
+      "p50": 13.667,
+      "p95": 17.633,
+      "p99": 19.067,
+      "brushMiB": 903.23,
+      "pausedMiB": 747.95,
+      "finalMs": 16.167,
+      "peakMiB": 1079.43,
+      "delivered": 10800,
+      "skipped": 0
+    }
+  },
+  "m7": {
+    "desktop": {
+      "p50": 7.603,
+      "p95": 8.672,
+      "p99": 9.273,
+      "brushMiB": 489.9,
+      "pausedMiB": 388.16,
+      "finalMs": 8.267,
+      "peakMiB": 534.26,
+      "delivered": 10800,
+      "skipped": 0
+    },
+    "web": {
+      "p50": 17.4,
+      "p95": 19.333,
+      "p99": 22.933,
+      "brushMiB": 912.63,
+      "pausedMiB": 765.3,
+      "finalMs": 19.067,
+      "peakMiB": 1068.57,
+      "delivered": 10800,
+      "skipped": 0
+    }
+  },
+  "delta": {
+    "desktop": {
+      "p50": -8.734,
+      "p95": -31.347,
+      "p99": -35.755,
+      "brushMiB": -74.01,
+      "pausedMiB": -43.07,
+      "finalMs": -16.823,
+      "peakMiB": -53.93,
+      "delivered": 826,
+      "skipped": -826
+    },
+    "web": {
+      "p50": 3.733,
+      "p95": 1.7,
+      "p99": 3.866,
+      "brushMiB": 9.4,
+      "pausedMiB": 17.35,
+      "finalMs": 2.9,
+      "peakMiB": -10.86,
+      "delivered": 0,
+      "skipped": 0
+    }
+  },
+  "controlDesktopNoCopies": {
+    "delivered": 3501,
+    "gpuSamples": 3501,
+    "inputs": 3600,
+    "skipped": 99,
+    "mergedPct": 2.75,
+    "maxPending": 1,
+    "startMs": {
+      "p50": 0.953,
+      "p95": 12.465,
+      "p99": 15.672,
+      "max": 16.612
+    },
+    "gpuMs": {
+      "p50": 14.831,
+      "p95": 30.966,
+      "p99": 35.048,
+      "max": 38.627
+    },
+    "linkedMs": {
+      "p50": 14.831,
+      "p95": 30.966,
+      "p99": 35.048,
+      "max": 38.627
+    },
+    "allInputsMs": {
+      "p50": 14.912,
+      "p95": 33.45,
+      "p99": 39.103,
+      "max": 43.737
+    },
+    "finalMs": 14.354,
+    "finalCount": 81689,
+    "host": "desktop",
+    "trial": 1,
+    "duration": 60.009,
+    "roles": [
+      "browser",
+      "gpu-process",
+      "native",
+      "renderer",
+      "utility"
+    ],
+    "maxProcesses": 6,
+    "memorySamples": 1059,
+    "initialMiB": 474.88,
+    "brushMiB": 572.24,
+    "peakMiB": 592.94,
+    "pausedMiB": 404.68,
+    "plot": [
+      512,
+      256
+    ],
+    "visible": true,
+    "dpr": 2,
+    "osWindowCount": 25,
+    "traceSHA256": "195472d3334df63fccf5db18b3a743f31bd390ea3f790ddf59bd9ab474da3296",
+    "memorySHA256": "831de11624449c95353e6d87cd587d810425fde8ae4f3c8f50ba4377a84cad52"
+  }
+}

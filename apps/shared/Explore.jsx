@@ -1,3 +1,4 @@
+import { plotGPU } from './plot-gpu.mjs';
 import conditional from './conditional.json';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
@@ -85,9 +86,11 @@ function makeScene(ctx, W, H, opts) {
   };
   const palette = [],
     colors = new Uint8Array(capacity);
-  const annotations = [],
+  const boxes = [],
+    annotations = [],
     lines = [],
     bars = [];
+  let smooth = [];
   const visible = new Set();
   function dot(x, y, i, r = 3, color = blue) {
     const j = points.count++;
@@ -153,8 +156,6 @@ function makeScene(ctx, W, H, opts) {
       const height = (h * slots.length) / top;
       const bar = { slots, x: x + (w * k) / 8, y: y + h - height, w: w / 8 - 1, h: height };
       bars.push(bar);
-      ctx.fillStyle = blue;
-      ctx.fillRect(bar.x, bar.y, bar.w, bar.h);
       for (const i of slots) visible.add(i);
     });
   }
@@ -164,13 +165,15 @@ function makeScene(ctx, W, H, opts) {
       bw = Math.min(95, w * 0.4);
     const Y = (val) => y + h * (1 - unit(val, dy));
     const { lower, upper, q1, q3, median } = stats;
-    line(center, Y(upper), center, Y(lower), ink);
-    for (const val of [lower, upper]) line(center - bw * 0.25, Y(val), center + bw * 0.25, Y(val), ink, 1.4);
-    ctx.fillStyle = '#d5eaf8';
-    ctx.fillRect(center - bw / 2, Y(q3), bw, Y(q1) - Y(q3));
-    ctx.strokeStyle = blue;
-    ctx.strokeRect(center - bw / 2, Y(q3), bw, Y(q1) - Y(q3));
-    line(center - bw / 2, Y(median), center + bw / 2, Y(median), ink, 2.5);
+    boxes.push({
+      center,
+      width: bw,
+      top: Y(q3),
+      bottom: Y(q1),
+      lower: Y(lower),
+      upper: Y(upper),
+      median: Y(median),
+    });
     for (const i of rows) {
       const offset = (((i * 0.61803398875) % 1) - 0.5) * bw * 0.84;
       const outlier = v[i] < lower || v[i] > upper;
@@ -245,9 +248,6 @@ function makeScene(ctx, W, H, opts) {
       lines.push({ coords, i });
       visible.add(i);
     }
-    ctx.globalAlpha = Math.min(0.64, Math.max(0.045, 6 / Math.sqrt(valid.length)));
-    for (const l of lines) path(l.coords, blue, 1.15);
-    ctx.globalAlpha = 1;
     caption = standard
       ? 'Standardized values · teal line at 0'
       : 'Original values · each axis has its own range';
@@ -349,14 +349,10 @@ function makeScene(ctx, W, H, opts) {
     const X = (v) => x + w * unit(v, dx),
       Y = (v) => y + h * (1 - unit(v, dy));
     for (const i of valid) dot(X(a[i]), Y(b[i]), i, 3.5);
-    path(
-      valid
-        .slice()
-        .sort((i, j) => a[i] - a[j])
-        .map((i) => [X(a[i]), Y(curve[i])]),
-      teal,
-      2.7
-    );
+    smooth = valid
+      .slice()
+      .sort((i, j) => a[i] - a[j])
+      .map((i) => [X(a[i]), Y(curve[i])]);
     caption = 'Teal curve · LOWESS smoother · delta ' + delta;
   }
   if (kind === '3d') {
@@ -399,6 +395,76 @@ function makeScene(ctx, W, H, opts) {
   }
   if (!visible.size)
     label('No complete observations for these variables', W / 2, H / 2, 'center', ink, 13, true);
+  const lineAlpha = Math.min(0.64, Math.max(0.045, 6 / Math.sqrt(valid.length)));
+  return {
+    points,
+    lines,
+    bars,
+    visible,
+    caption,
+    annotations,
+    boxes,
+    curve: smooth,
+    lineAlpha,
+    rows: a.length,
+    palette,
+    colors,
+  };
+}
+
+// Construct a fallback layer only after a failed device request or device
+// loss. The display list and brush coordinates remain exactly the same.
+function fallbackLayer(scene, canvas) {
+  const { points, palette, colors, lines, curve, bars, boxes } = scene;
+  const base = document.createElement('canvas');
+  base.width = canvas.width;
+  base.height = canvas.height;
+  const ctx = base.getContext('2d');
+  ctx.scale(scene.dpr, scene.dpr);
+  function stroke(coords, color, width) {
+    ctx.beginPath();
+    for (const [x, y] of coords) ctx.lineTo(x, y);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  }
+  for (const { center: x, width: w, top, bottom, upper, lower, median } of boxes) {
+    stroke(
+      [
+        [x, upper],
+        [x, lower],
+      ],
+      ink,
+      1
+    );
+    for (const y of [lower, upper])
+      stroke(
+        [
+          [x - w / 4, y],
+          [x + w / 4, y],
+        ],
+        ink,
+        1.4
+      );
+    ctx.fillStyle = '#d5eaf8';
+    ctx.fillRect(x - w / 2, top, w, bottom - top);
+    ctx.strokeStyle = blue;
+    ctx.strokeRect(x - w / 2, top, w, bottom - top);
+    stroke(
+      [
+        [x - w / 2, median],
+        [x + w / 2, median],
+      ],
+      ink,
+      2.5
+    );
+  }
+  ctx.fillStyle = blue;
+  for (const b of bars) ctx.fillRect(b.x, b.y, b.w, b.h);
+  if (curve.length) stroke(curve, teal, 2.7);
+  ctx.globalAlpha = scene.lineAlpha;
+  for (const l of lines) stroke(l.coords, blue, 1.15);
+  ctx.globalAlpha = 1;
   const dense = points.count > 50000;
   if (!dense) ctx.globalAlpha = 0.72;
   for (let j = 0; j < points.count; j++) {
@@ -411,7 +477,7 @@ function makeScene(ctx, W, H, opts) {
     }
   }
   ctx.globalAlpha = 1;
-  return { points, lines, bars, visible, caption, annotations };
+  return base;
 }
 
 // Clip each PCP segment against the brush. Both of its endpoints may lie
@@ -481,19 +547,13 @@ function hits(scene, [x, y], [xx, yy]) {
   return Array.from(selected).sort((a, b) => a - b);
 }
 
-function paint(canvas, scene, selected, gesture) {
-  const ctx = canvas.getContext('2d');
-  const slots = new Set(selected);
-  let n = 0;
-  for (const i of slots) if (scene.visible.has(i)) n++;
-  canvas.dataset.selected = n;
-  canvas.dataset.visible = scene.visible.size;
-  ctx.resetTransform();
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
+function fallbackPaint(ctx, canvas, scene, slots, n) {
+  scene.base ??= fallbackLayer(scene, canvas);
   ctx.globalAlpha = slots.size ? 0.84 : 1;
   ctx.drawImage(scene.base, 0, 0);
   ctx.globalAlpha = 1;
   ctx.scale(scene.dpr, scene.dpr);
+
   ctx.fillStyle = orange;
   ctx.strokeStyle = orange;
   ctx.lineWidth = 2;
@@ -521,6 +581,30 @@ function paint(canvas, scene, selected, gesture) {
       ctx.fillRect(b.x, b.y + b.h - dy, b.w, dy);
     }
   }
+}
+
+// Front layer owns pointer capture, tick labels and the drag outline.
+// A device change never replaces that element or interrupts a gesture.
+function paint(canvas, scene, selected, gesture) {
+  const ctx = canvas.getContext('2d');
+  const { driver } = scene;
+  ctx.resetTransform();
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (driver.gpu && scene.lastDrawn !== selected) {
+    try {
+      driver.gpu.draw(scene, selected);
+      scene.lastDrawn = selected;
+    } catch (error) {
+      driver.fallback(error);
+      return;
+    }
+  }
+  let n = 0;
+  for (const i of selected) if (scene.visible.has(i)) n++;
+  canvas.dataset.selected = n;
+  canvas.dataset.visible = scene.visible.size;
+  if (driver.failed) fallbackPaint(ctx, canvas, scene, new Set(selected), n);
+  else ctx.scale(scene.dpr, scene.dpr);
   if (scene.annotations.length) {
     ctx.font = '11px system-ui,sans-serif';
     ctx.textBaseline = 'middle';
@@ -564,8 +648,11 @@ const camera = [35, 23];
 const mode = (e) =>
   e.altKey ? 'subtract' : e.metaKey || e.ctrlKey ? 'toggle' : e.shiftKey ? 'add' : 'replace';
 
-function Plot({ options, data, selected, onSelect, onPreview, onCancel, rotate, setAngles }) {
+function Plot({ options, data, probe, selected, onSelect, onPreview, onCancel, rotate, setAngles }) {
   const canvas = useRef(),
+    layout = useRef(),
+    marks = useRef(),
+    engine = useRef(),
     scene = useRef(),
     drag = useRef(),
     tick = useRef();
@@ -582,19 +669,64 @@ function Plot({ options, data, selected, onSelect, onPreview, onCancel, rotate, 
     if (canvas.current && scene.current) paint(canvas.current, scene.current, latest.current.selected);
   }
   useLayoutEffect(() => {
+    const el = canvas.current,
+      layer = marks.current;
+    let mounted = true;
+    const driver = {
+      fallback(error) {
+        if (!mounted) return;
+        driver.failed = true;
+        driver.gpu?.dispose();
+        driver.gpu = null;
+        layer.hidden = true;
+        el.dataset.renderer = 'canvas2d';
+        el.dataset.gpuError = String(error.message || error);
+        delete el.geodaPixels;
+        delete el.geodaLoseDevice;
+        if (scene.current) paint(el, scene.current, latest.current.selected, drag.current);
+      },
+    };
+    engine.current = driver;
+    layer.hidden = false;
+    el.dataset.renderer = 'pending';
+    delete el.dataset.gpuError;
+    plotGPU(layer, probe, driver.fallback)
+      .then((gpu) => {
+        if (!mounted || driver.failed) return gpu.dispose();
+        driver.gpu = gpu;
+        if (probe) {
+          el.geodaPixels = gpu.read;
+          el.geodaLoseDevice = gpu.lose;
+        }
+        el.dataset.renderer = 'webgpu';
+        if (scene.current) paint(el, scene.current, latest.current.selected, drag.current);
+      })
+      .catch(driver.fallback);
+    return () => {
+      mounted = false;
+      driver.gpu?.dispose();
+      driver.gpu = null;
+      delete el.geodaPixels;
+      delete el.geodaLoseDevice;
+    };
+  }, [probe]);
+  useLayoutEffect(() => {
     const el = canvas.current;
     function build() {
       const W = el.clientWidth,
         H = el.clientHeight;
       if (!W || !H) return;
       const dpr = Math.min(3, window.devicePixelRatio || 1);
-      const base = document.createElement('canvas');
-      el.width = base.width = Math.round(W * dpr);
-      el.height = base.height = Math.round(H * dpr);
-      const ctx = base.getContext('2d');
+      for (const layer of [el, layout.current, marks.current]) {
+        if (layer.width !== Math.round(W * dpr)) layer.width = Math.round(W * dpr);
+        if (layer.height !== Math.round(H * dpr)) layer.height = Math.round(H * dpr);
+      }
+      const ctx = layout.current.getContext('2d');
+      ctx.resetTransform();
+      ctx.clearRect(0, 0, el.width, el.height);
       ctx.scale(dpr, dpr);
       const model = makeScene(ctx, W, H, options);
-      scene.current = { ...model, dpr, base };
+      scene.current = { ...model, dpr, driver: engine.current };
       el.dataset.anchor = JSON.stringify(anchor(model));
       setCaption(model.caption);
       setHover('');
@@ -611,7 +743,7 @@ function Plot({ options, data, selected, onSelect, onPreview, onCancel, rotate, 
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [options]);
+  }, [options, probe]);
   useLayoutEffect(() => {
     if (scene.current) paint(canvas.current, scene.current, selected, drag.current);
   }, [selected]);
@@ -715,6 +847,7 @@ function Plot({ options, data, selected, onSelect, onPreview, onCancel, rotate, 
     <>
       <div className="xp-area">
         <canvas
+          data-layer="fallback"
           ref={canvas}
           role="img"
           aria-label={titles[options.kind] + ' · ' + options.names.join(', ')}
@@ -747,6 +880,8 @@ function Plot({ options, data, selected, onSelect, onPreview, onCancel, rotate, 
             }
           }}
         />
+        <canvas ref={marks} aria-hidden="true" data-layer="marks" />
+        <canvas ref={layout} aria-hidden="true" data-layer="layout" />
       </div>
       <div className="xp-caption" title={hover || caption}>
         {hover || caption}
@@ -769,6 +904,9 @@ const style = `
 .xp-root button[aria-pressed=true]{background:#067770;color:white;border-color:#067770}
 .xp-root .xp-area{flex:1;min-height:155px;position:relative;margin:4px 8px 0}
 .xp-root .xp-area canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:auto;touch-action:none;z-index:0;outline-offset:-2px}
+.xp-root canvas[data-layer="fallback"]{z-index:2}
+.xp-root canvas[data-layer="marks"]{z-index:1;pointer-events:none}
+.xp-root canvas[data-layer="layout"]{pointer-events:none}
 .xp-root .xp-caption{font-size:12px;line-height:27px;height:28px;padding:0 15px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#3f617e}
 .xp-root .xp-foot{display:flex;align-items:center;gap:13px;padding:8px 14px;border-top:1px solid #d9e3eb;font-size:11px;color:#476580}
 .xp-root .xp-foot button{margin-left:auto}
@@ -959,7 +1097,10 @@ export function Explore({
               {response?.error || 'Fitting LOWESS…'}
             </div>
           ) : (
-            <Plot {...{ data, options, selected, onSelect, onPreview, onCancel, rotate, setAngles }} />
+            <Plot
+              probe={Boolean(onStatistics)}
+              {...{ data, options, selected, onSelect, onPreview, onCancel, rotate, setAngles }}
+            />
           )}
           <div className="xp-foot">
             <span>Linked selection</span>

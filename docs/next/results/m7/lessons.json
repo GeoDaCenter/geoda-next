@@ -1,0 +1,1037 @@
+{
+  "passed": true,
+  "chapters": 33,
+  "volumes": [
+    21,
+    12
+  ],
+  "negativeControls": 33,
+  "scopes": {
+    "ui": 11,
+    "lab": 19,
+    "core": 3
+  },
+  "inputs": {
+    "assets/demo/Guerry.geojson": "ef7fc14135c2ad912d57925274357ff0839b055caa383c5ccc60570493597cbc",
+    "assets/demo/Chicago.geojson": "052343582986a1ba9997dcde7cbcbd691f3859d8a2d2c5b933025a535904decd",
+    "tests/lessons/data/sids.geojson": "9a760f3b67eab3c387625f13d005ac8ed7b7f94c2bb16cd7901a7661b6e80ca7",
+    "tests/lessons/data/spirals.csv": "c856ad1cd1efb7745e2cdd6b37f274208565540bb1b3f134ffe8c76855a140fb"
+  },
+  "catalogSHA256": "cb9cd150f0991eb88adef268769860396197537109c52b302409d5d8a5d68dbf",
+  "evidence": {
+    "verified": "20b40f5a11bd2ec093cc1109a160fd56bd79e9e104058b7a7232245c9e05e288",
+    "m3": "16aa3acc688be09f2f46b5379f9325f726c4df28243f24289d14fbfcd66356a7",
+    "m4": "4092b862bbeaed5fe1042d02c9ee3a8d40309150d1a3f3d6c743bd1a35f57a14",
+    "m5": "57fa0573a7de045e0570e6a4cce59157a19851083b29a94d18c882e528d17448",
+    "teaching": "c3b2660015e6653abd71233ea083db54a11d883c6741060c671f83a1570f6967",
+    "native-models": "d659ef1e2e976aa9579caf4912fec891a8127f65c5f35032cea671c1a68068e9",
+    "web-models": "9916d3cb65464d0d817fbe8a4196f75c7599c585ecf1a5cca1b5267d00e60ad4"
+  },
+  "cases": [
+    {
+      "id": "1.01",
+      "volume": 1,
+      "chapter": 1,
+      "title": "地图和表格",
+      "goal": "识别可跨图追踪的行键。",
+      "data": "Guerry",
+      "steps": [
+        "打开 Guerry，清空选区。",
+        "点巴黎所在区域，在表格查看高亮的 CODE_DE 和直方图计数。"
+      ],
+      "source": "https://lanselin.github.io/introbook_vol1/introduction.html",
+      "scope": "ui",
+      "limit": "核对地图到表格的单行联动。",
+      "expected": {
+        "CODE_DE": [
+          "75"
+        ],
+        "直方图计数": 1
+      },
+      "observed": {
+        "CODE_DE": [
+          "75"
+        ],
+        "直方图计数": 1
+      }
+    },
+    {
+      "id": "1.02",
+      "volume": 1,
+      "chapter": 2,
+      "title": "排序和范围选择",
+      "goal": "区分展示顺序与数据主键。",
+      "data": "Guerry",
+      "steps": [
+        "按 Litercy 升序排列。",
+        "点首行，按 Shift 点第三行，再撤销。"
+      ],
+      "source": "https://lanselin.github.io/introbook_vol1/CHBasicoperations.html",
+      "scope": "ui",
+      "limit": "比较选中主键集合，包含并列值。",
+      "expected": {
+        "范围": [
+          "03",
+          "18",
+          "19"
+        ],
+        "撤销后": [
+          "19"
+        ]
+      },
+      "observed": {
+        "范围": [
+          "03",
+          "18",
+          "19"
+        ],
+        "撤销后": [
+          "19"
+        ]
+      }
+    },
+    {
+      "id": "1.03",
+      "volume": 1,
+      "chapter": 3,
+      "title": "叠加与投影",
+      "goal": "验证不同坐标系图层能在双端往返。",
+      "data": "Guerry",
+      "steps": [
+        "在桌面叠加 Guerry 和导出的投影点层 Guerry-points.csv。",
+        "将 .gdan 在 Web 恢复，调透明度后返回桌面，检查层次、选区和投影误差。"
+      ],
+      "source": "https://lanselin.github.io/introbook_vol1/CHgisoperations.html",
+      "scope": "ui",
+      "limit": "使用 M3 投影点层和项目夹具，误差按度数判定。",
+      "expected": {
+        "行数": 85,
+        "图层往返": true,
+        "投影误差低于 1e-10 度": true,
+        "叠加像素检查": 12
+      },
+      "observed": {
+        "行数": 85,
+        "图层往返": true,
+        "投影误差低于 1e-10 度": true,
+        "叠加像素检查": 12
+      }
+    },
+    {
+      "id": "1.04",
+      "volume": 1,
+      "chapter": 4,
+      "title": "等距专题图",
+      "goal": "解释等距图例的分界点。",
+      "data": "Guerry",
+      "steps": [
+        "Map 选择 Crm_prs，Classes 设为 4。",
+        "Method 选 Equal Interval，依次读三个断点。"
+      ],
+      "source": "https://lanselin.github.io/introbook_vol1/CHmappingprimer.html",
+      "scope": "ui",
+      "limit": "含最小值和最大值的四等分。",
+      "expected": {
+        "断点": [
+          13665.75,
+          21448.5,
+          29231.25
+        ]
+      },
+      "observed": {
+        "断点": [
+          13665.75,
+          21448.5,
+          29231.25
+        ]
+      }
+    },
+    {
+      "id": "1.05",
+      "volume": 1,
+      "chapter": 5,
+      "title": "上端极值",
+      "goal": "识别箱线地图的上端离群区。",
+      "data": "Guerry",
+      "steps": [
+        "取 Donatns 的上下四分位。",
+        "上界设为 Q3 加 1.5 倍四分位距，按 CODE_DE 列出超界地区。"
+      ],
+      "source": "https://lanselin.github.io/introbook_vol1/CHStatisticalMaps.html",
+      "scope": "lab",
+      "limit": "按包含中位数的半样本计算，未实现专用箱线地图。",
+      "expected": {
+        "上界": 17936.0,
+        "CODE_DE": [
+          "14",
+          "29"
+        ]
+      },
+      "observed": {
+        "上界": 17936.0,
+        "CODE_DE": [
+          "14",
+          "29"
+        ]
+      }
+    },
+    {
+      "id": "1.06",
+      "volume": 1,
+      "chapter": 6,
+      "title": "分母和原始率",
+      "goal": "比较按县等权与按出生数加权的结果。",
+      "data": "SIDS NC",
+      "steps": [
+        "读取 sids.geojson，分别取 sid74 和 bir74。",
+        "将每县病例数除以出生数再乘 1000，计算总体率和四分位地图断点。"
+      ],
+      "source": "https://lanselin.github.io/introbook_vol1/CHratemaps.html",
+      "scope": "lab",
+      "limit": "原始率由课堂程序计算，地图分类调用 GeoDa Next 内核。未做平滑。",
+      "expected": {
+        "总体率": 2.02144489,
+        "县均值": 2.04559603,
+        "断点": [
+          1.02171137,
+          1.84501845,
+          2.60029718
+        ]
+      },
+      "observed": {
+        "总体率": 2.021444893654421,
+        "县均值": 2.0455960298250697,
+        "断点": [
+          1.0217113665389528,
+          1.845018450184502,
+          2.600297176820208
+        ]
+      }
+    },
+    {
+      "id": "1.07",
+      "volume": 1,
+      "chapter": 7,
+      "title": "箱线图",
+      "goal": "用真实收入解释中位数和上下四分位。",
+      "data": "Chicago",
+      "steps": [
+        "Explore → Box Plot，选择 medinc。",
+        "核对五数概括，并选中第一个社区的点。"
+      ],
+      "source": "https://lanselin.github.io/introbook_vol1/CHunivariateEDA.html",
+      "scope": "ui",
+      "limit": "原版五数参照与双端刷选。",
+      "expected": {
+        "五数": [
+          15396.0,
+          34396.0,
+          51689.0,
+          70223.0,
+          125033.0
+        ],
+        "选区": [
+          "1"
+        ]
+      },
+      "observed": {
+        "五数": [
+          15396,
+          34396,
+          51689,
+          70223,
+          125033
+        ],
+        "选区": [
+          "1"
+        ]
+      }
+    },
+    {
+      "id": "1.08",
+      "volume": 1,
+      "chapter": 8,
+      "title": "多图联动",
+      "goal": "跟踪同一社区在多变量图中的位置。",
+      "data": "Chicago",
+      "steps": [
+        "打开 Explore 的 Parallel Coordinate Plot 和 Scatter Plot Matrix。",
+        "分别选择 DOUGLAS 对应折线和点，在表格反向选择。"
+      ],
+      "source": "https://lanselin.github.io/introbook_vol1/CHmultieda.html",
+      "scope": "ui",
+      "limit": "检查行键与反向联动，沿用默认轴。",
+      "expected": {
+        "平行坐标": [
+          "1"
+        ],
+        "矩阵": [
+          "1"
+        ],
+        "反向联动": true
+      },
+      "observed": {
+        "平行坐标": [
+          "1"
+        ],
+        "矩阵": [
+          "1"
+        ],
+        "反向联动": true
+      }
+    },
+    {
+      "id": "1.09",
+      "volume": 1,
+      "chapter": 9,
+      "title": "两个时期的变化",
+      "goal": "比较同一批县的前后两期原始率。",
+      "data": "SIDS NC",
+      "steps": [
+        "对每个 FIPS 计算 1974 和 1979 两组数据的每千出生病例率。",
+        "分开统计上升、不变和下降的县数，再算等权平均变化。"
+      ],
+      "source": "https://lanselin.github.io/introbook_vol1/CHspacetimeEDA.html",
+      "scope": "lab",
+      "limit": "配对截面比较，尚无 Time Player，不推断因果。",
+      "expected": {
+        "上升": 47,
+        "持平": 4,
+        "下降": 49,
+        "平均变化": -0.00671005
+      },
+      "observed": {
+        "上升": 47,
+        "持平": 4,
+        "下降": 49,
+        "平均变化": -0.006710054254404006
+      }
+    },
+    {
+      "id": "1.10",
+      "volume": 1,
+      "chapter": 10,
+      "title": "边界与顶点",
+      "goal": "检查同一图层两种邻接的联系。",
+      "data": "Guerry",
+      "steps": [
+        "对 Litercy 建 Queen，对 Crm_prs 建 Rook。",
+        "比较有向边数，以及 CODE_DE 01 的 Queen 邻居行键。"
+      ],
+      "source": "https://lanselin.github.io/introbook_vol1/CHcontiguityweights.html",
+      "scope": "ui",
+      "limit": "边数来自双端报告，邻居来自当前内核与原版对照。",
+      "expected": {
+        "Queen": 420,
+        "Rook": 420,
+        "01": [
+          "38",
+          "39",
+          "69",
+          "71"
+        ]
+      },
+      "observed": {
+        "Queen": 420,
+        "Rook": 420,
+        "01": [
+          "38",
+          "39",
+          "69",
+          "71"
+        ]
+      }
+    },
+    {
+      "id": "1.11",
+      "volume": 1,
+      "chapter": 11,
+      "title": "最近邻",
+      "goal": "比较固定邻居数与边界邻居数。",
+      "data": "Guerry",
+      "steps": [
+        "取每个地区经纬度包围框中心，设置 k = 4。",
+        "生成球面距离近邻权重，读出 01 和 02 的邻居及总边数。"
+      ],
+      "source": "https://lanselin.github.io/introbook_vol1/CHdistanceweights.html",
+      "scope": "core",
+      "limit": "内核使用包围框中心，区别于质心。",
+      "expected": {
+        "有向边": 340,
+        "01": [
+          "38",
+          "39",
+          "69",
+          "71"
+        ],
+        "02": [
+          "08",
+          "51",
+          "60",
+          "77"
+        ]
+      },
+      "observed": {
+        "有向边": 340,
+        "01": [
+          "38",
+          "39",
+          "69",
+          "71"
+        ],
+        "02": [
+          "08",
+          "51",
+          "60",
+          "77"
+        ]
+      }
+    },
+    {
+      "id": "1.12",
+      "volume": 1,
+      "chapter": 12,
+      "title": "空间滞后",
+      "goal": "理解行标准化的邻域均值。",
+      "data": "Guerry",
+      "steps": [
+        "取 Queen 二元权重和 Litercy。",
+        "对 01、02、75 三行计算相邻地区识字率的算术均值。"
+      ],
+      "source": "https://lanselin.github.io/introbook_vol1/CHAdvancedweights.html",
+      "scope": "core",
+      "limit": "仅验证数值向量，未写回属性表。",
+      "expected": {
+        "邻居均值": [
+          44.75,
+          54.5,
+          55.0
+        ]
+      },
+      "observed": {
+        "邻居均值": [
+          44.75,
+          54.5,
+          55.0
+        ]
+      }
+    },
+    {
+      "id": "1.13",
+      "volume": 1,
+      "chapter": 13,
+      "title": "全局 Moran",
+      "goal": "从斜率和置换概率判断空间关联。",
+      "data": "Guerry",
+      "steps": [
+        "Space → Univariate Local Moran’s I，选择 Litercy、Queen。",
+        "设置 999 次置换、种子 12345，核对 Moran 系数和伪 p 值。"
+      ],
+      "source": "https://lanselin.github.io/introbook_vol1/CHglobalsa.html",
+      "scope": "ui",
+      "limit": "单变量全样本及固定随机序列。",
+      "expected": {
+        "I": 0.71760526,
+        "伪 p": 0.001
+      },
+      "observed": {
+        "I": 0.717605262809136,
+        "伪 p": 0.001
+      }
+    },
+    {
+      "id": "1.14",
+      "volume": 1,
+      "chapter": 14,
+      "title": "双变量方向",
+      "goal": "检验互换两个变量后统计量是否相同。",
+      "data": "Guerry",
+      "steps": [
+        "按样本标准差标准化 Litercy 和 Crm_prs。",
+        "分别以一列对另一列的 Queen 空间滞后求过原点斜率。"
+      ],
+      "source": "https://lanselin.github.io/introbook_vol1/CHadvancedglobalsa.html",
+      "scope": "lab",
+      "limit": "仅检验方向性，未实现双变量检验界面。",
+      "expected": {
+        "正向": 0.00541446,
+        "反向": -0.02359931
+      },
+      "observed": {
+        "正向": 0.005414463994005333,
+        "反向": -0.023599309508562268
+      }
+    },
+    {
+      "id": "1.15",
+      "volume": 1,
+      "chapter": 15,
+      "title": "距离分组相关图",
+      "goal": "观察识字率关联随距离分组的变化。",
+      "data": "Guerry",
+      "steps": [
+        "按包围框中心球面距离枚举无序地区对，单位为千米。",
+        "分成 [0,200)、[200,400)、[400,∞) 三组，计算每组按总体方差标准化的离均差乘积均值。"
+      ],
+      "source": "https://lanselin.github.io/introbook_vol1/CHnonparametricspauto.html",
+      "scope": "lab",
+      "limit": "课堂距离分箱，未实现图形平滑。",
+      "expected": {
+        "对数": [
+          618,
+          1285,
+          1667
+        ],
+        "相关": [
+          0.54433557,
+          0.04007911,
+          -0.25818898
+        ]
+      },
+      "observed": {
+        "对数": [
+          618,
+          1285,
+          1667
+        ],
+        "相关": [
+          0.5443355724215144,
+          0.040079106885015904,
+          -0.25818898386547173
+        ]
+      }
+    },
+    {
+      "id": "1.16",
+      "volume": 1,
+      "chapter": 16,
+      "title": "局部 Moran",
+      "goal": "区分高高、低低聚集和不显著地区。",
+      "data": "Guerry",
+      "steps": [
+        "按第 13 章参数运行，α 设为 0.05。",
+        "统计聚类图各类地区数量，在显著性地图选中一个区域。"
+      ],
+      "source": "https://lanselin.github.io/introbook_vol1/CHLISA.html",
+      "scope": "ui",
+      "limit": "验证聚类计数和联动，未做多重校正。",
+      "expected": {
+        "不显著、高高、低低": [
+          47,
+          18,
+          20
+        ],
+        "选区": 1
+      },
+      "observed": {
+        "不显著、高高、低低": [
+          47,
+          18,
+          20
+        ],
+        "选区": 1
+      }
+    },
+    {
+      "id": "1.17",
+      "volume": 1,
+      "chapter": 17,
+      "title": "局部 Geary",
+      "goal": "比较相邻地区之间的属性差距。",
+      "data": "Guerry",
+      "steps": [
+        "按样本标准差标准化 Litercy。",
+        "取 01、02、75 与各 Queen 邻居标准分之差的平方均值。"
+      ],
+      "source": "https://lanselin.github.io/introbook_vol1/chotherlisa.html",
+      "scope": "lab",
+      "limit": "局部差异量，未做置换推断。",
+      "expected": {
+        "局部 Geary": [
+          1.19178425,
+          0.27580744,
+          0.84551705
+        ]
+      },
+      "observed": {
+        "局部 Geary": [
+          1.1917842493431619,
+          0.27580744302719595,
+          0.8455170519839688
+        ]
+      }
+    },
+    {
+      "id": "1.18",
+      "volume": 1,
+      "chapter": 18,
+      "title": "局部双变量关联",
+      "goal": "定位对双变量全局斜率贡献不同的地区。",
+      "data": "Guerry",
+      "steps": [
+        "取第 14 章标准化的两列。",
+        "计算 01、02、75 的 Litercy 标准分乘邻居 Crm_prs 标准分均值。"
+      ],
+      "source": "https://lanselin.github.io/introbook_vol1/CHmultilisa.html",
+      "scope": "lab",
+      "limit": "单方向局部乘积，未做显著性检验。",
+      "expected": {
+        "局部乘积": [
+          -0.05193306,
+          0.64846745,
+          -0.65640148
+        ]
+      },
+      "observed": {
+        "局部乘积": [
+          -0.05193305767426973,
+          0.6484674538770704,
+          -0.656401479554503
+        ]
+      }
+    },
+    {
+      "id": "1.19",
+      "volume": 1,
+      "chapter": 19,
+      "title": "局部同类连接",
+      "goal": "观察高识字率地区的邻接。",
+      "data": "Guerry",
+      "steps": [
+        "把 Litercy ≥ 54 编为 1，其余为 0。",
+        "逐行统计同为 1 的 Queen 连接，汇总无向边数并找出最大值。"
+      ],
+      "source": "https://lanselin.github.io/introbook_vol1/CHdiscretelisa.html",
+      "scope": "lab",
+      "limit": "使用二元边数，不进行随机化检验。",
+      "expected": {
+        "无向边": 34,
+        "最大值": 6,
+        "CODE_DE": [
+          "52",
+          "88"
+        ]
+      },
+      "observed": {
+        "无向边": 34,
+        "最大值": 6,
+        "CODE_DE": [
+          "52",
+          "88"
+        ]
+      }
+    },
+    {
+      "id": "1.20",
+      "volume": 1,
+      "chapter": 20,
+      "title": "密度核心与噪声",
+      "goal": "观察密度聚类如何恢复非凸形状。",
+      "data": "Spirals",
+      "steps": [
+        "在 spirals.csv 的平面坐标上用半径 0.16、最少 4 点，包含自身。",
+        "按 DBSCAN* 仅连接核心点，按规模排序并统计未分组点。"
+      ],
+      "source": "https://lanselin.github.io/introbook_vol1/CHdensityclustering.html",
+      "scope": "lab",
+      "limit": "原版合成双螺旋，坐标无地理单位。边界点不入组。",
+      "expected": {
+        "核心点": 269,
+        "分组人数": [
+          131,
+          138
+        ],
+        "未分组": 31
+      },
+      "observed": {
+        "核心点": 269,
+        "分组人数": [
+          131,
+          138
+        ],
+        "未分组": 31
+      }
+    },
+    {
+      "id": "1.21",
+      "volume": 1,
+      "chapter": 21,
+      "title": "探索的局限",
+      "goal": "比较原始显著性与多重检验阈值。",
+      "data": "Guerry",
+      "steps": [
+        "取第 16 章全部 85 个局部伪 p 值。",
+        "分别按 0.05 与 0.05/85 计数，并核对 999 次置换的最小可达 p 值。"
+      ],
+      "source": "https://lanselin.github.io/introbook_vol1/CHlimits.html",
+      "scope": "lab",
+      "limit": "阈值低于置换分辨率时，不能将零个通过解释为没有关联。",
+      "expected": {
+        "原始": 38,
+        "校正后": 0,
+        "最小可达 p": 0.001
+      },
+      "observed": {
+        "原始": 38,
+        "校正后": 0,
+        "最小可达 p": 0.001
+      }
+    },
+    {
+      "id": "2.01",
+      "volume": 2,
+      "chapter": 1,
+      "title": "聚类样例与尺度",
+      "goal": "识别聚类前的尺度差异。",
+      "data": "Chicago",
+      "steps": [
+        "取 Chicago 的 unemprt 和 lt_high，使用 77 个完整社区。",
+        "分别计算列均值和样本标准差，核对 Ward 的标准化总平方和。"
+      ],
+      "source": "https://lanselin.github.io/introbook_vol2/introduction.html",
+      "scope": "core",
+      "limit": "采用 Chicago 的双变量课堂子集。",
+      "expected": {
+        "均值": [
+          10.56095472,
+          15.99521383
+        ],
+        "标准差": [
+          6.8734481,
+          9.6320717
+        ],
+        "总平方和": 152.0
+      },
+      "observed": {
+        "均值": [
+          10.560954721883117,
+          15.995213826051948
+        ],
+        "标准差": [
+          6.873448102300181,
+          9.632071697012375
+        ],
+        "总平方和": 152.00000000000003
+      }
+    },
+    {
+      "id": "2.02",
+      "volume": 2,
+      "chapter": 2,
+      "title": "主成分",
+      "goal": "判断第一主成分解释了多少变异。",
+      "data": "Chicago",
+      "steps": [
+        "两列按样本标准差标准化，建立 2 × 2 相关矩阵。",
+        "求两个特征值和第一主成分解释比例。"
+      ],
+      "source": "https://lanselin.github.io/introbook_vol2/CHPCA.html",
+      "scope": "lab",
+      "limit": "双变量 PCA 课堂计算，未迁移交互式 PCA。",
+      "expected": {
+        "特征值": [
+          1.31878959,
+          0.68121041
+        ],
+        "第一主成分占比": 0.6593948
+      },
+      "observed": {
+        "特征值": [
+          1.3187895935175542,
+          0.6812104064824458
+        ],
+        "第一主成分占比": 0.6593947967587771
+      }
+    },
+    {
+      "id": "2.03",
+      "volume": 2,
+      "chapter": 3,
+      "title": "经典多维尺度",
+      "goal": "检查二维欧氏距离可否精确恢复。",
+      "data": "Chicago",
+      "steps": [
+        "由第 2 章标准分构造两两平方距离矩阵。",
+        "双中心化得到 Gram 矩阵，计算迹、前两行的距离及重构误差。"
+      ],
+      "source": "https://lanselin.github.io/introbook_vol2/CHMDS.html",
+      "scope": "lab",
+      "limit": "经典 MDS 的内积恢复，未做迭代 SMACOF。",
+      "expected": {
+        "迹": 152.0,
+        "前两行距离": 0.36481501,
+        "重构误差低于 1e-10": true
+      },
+      "observed": {
+        "迹": 152.0,
+        "前两行距离": 0.3648150121337455,
+        "重构误差低于 1e-10": true
+      }
+    },
+    {
+      "id": "2.04",
+      "volume": 2,
+      "chapter": 4,
+      "title": "随机近邻",
+      "goal": "考察局部带宽和困惑度的关系。",
+      "data": "Chicago",
+      "steps": [
+        "以 DOUGLAS 为中心，排除自身，使用两列标准分的欧氏距离。",
+        "对带宽 0.5、1 的高斯近邻概率分别求熵对应的困惑度。"
+      ],
+      "source": "https://lanselin.github.io/introbook_vol2/CHSNE.html",
+      "scope": "lab",
+      "limit": "核对 SNE 条件概率，未实现 t-SNE 优化。",
+      "expected": {
+        "困惑度": [
+          25.09018554,
+          60.63518025
+        ]
+      },
+      "observed": {
+        "困惑度": [
+          25.090185544105026,
+          60.635180248797624
+        ]
+      }
+    },
+    {
+      "id": "2.05",
+      "volume": 2,
+      "chapter": 5,
+      "title": "Ward 层次聚类",
+      "goal": "理解树的截断与组内平方和。",
+      "data": "Chicago",
+      "steps": [
+        "Clusters → Hierarchical，依次选 unemprt 和 lt_high，组数改为 3。",
+        "Run 后在报告看组人数、组内平方和，点击第一组并查看地图。"
+      ],
+      "source": "https://lanselin.github.io/introbook_vol2/CHhierarchicalclustering.html",
+      "scope": "ui",
+      "limit": "以包含首行的组为第一组。",
+      "expected": {
+        "各组人数": [
+          28,
+          36,
+          13
+        ],
+        "组内平方和": 41.28901543,
+        "首组人数": 28
+      },
+      "observed": {
+        "各组人数": [
+          28,
+          36,
+          13
+        ],
+        "组内平方和": 41.28901542951882,
+        "首组人数": 28
+      }
+    },
+    {
+      "id": "2.06",
+      "volume": 2,
+      "chapter": 6,
+      "title": "K Means 划分",
+      "goal": "比较相同输入下另一种分组。",
+      "data": "Chicago",
+      "steps": [
+        "Clusters → K Means，使用相同两列，3 组，种子 12345。",
+        "运行 150 次初始化，读取各组人数和组内平方和，刷选首组。"
+      ],
+      "source": "https://lanselin.github.io/introbook_vol2/CHPartioningCluster.html",
+      "scope": "ui",
+      "limit": "仅核对此样例分组，原版随机流可能不同。",
+      "expected": {
+        "各组人数": [
+          27,
+          36,
+          14
+        ],
+        "组内平方和": 41.19408024,
+        "首组人数": 27
+      },
+      "observed": {
+        "各组人数": [
+          27,
+          36,
+          14
+        ],
+        "组内平方和": 41.194080237388675,
+        "首组人数": 27
+      }
+    },
+    {
+      "id": "2.07",
+      "volume": 2,
+      "chapter": 7,
+      "title": "代表点",
+      "goal": "区分均值中心与真实样本代表。",
+      "data": "Chicago",
+      "steps": [
+        "固定第 6 章三个组和标准化变量。",
+        "在每组内选择与同组点的欧氏距离和最小的社区，记录 ogc_fid。"
+      ],
+      "source": "https://lanselin.github.io/introbook_vol2/CHAdvancedClustering.html",
+      "scope": "lab",
+      "limit": "只计算固定分组的 medoid，未迭代重分配。",
+      "expected": {
+        "代表行": [
+          "52",
+          "76",
+          "60"
+        ]
+      },
+      "observed": {
+        "代表行": [
+          "52",
+          "76",
+          "60"
+        ]
+      }
+    },
+    {
+      "id": "2.08",
+      "volume": 2,
+      "chapter": 8,
+      "title": "图划分质量",
+      "goal": "判断现有聚类切断多少空间边。",
+      "data": "Chicago",
+      "steps": [
+        "取 Queen 邻接和第 6 章分组。",
+        "统计跨组无向边，再累加每组切边数与该组度数和的比值。"
+      ],
+      "source": "https://lanselin.github.io/introbook_vol2/CHSpectralClustering.html",
+      "scope": "lab",
+      "limit": "验证谱聚类的 normalized cut 目标，未计算谱嵌入。",
+      "expected": {
+        "切边": 68,
+        "Ncut": 1.10786571
+      },
+      "observed": {
+        "切边": 68,
+        "Ncut": 1.1078657128873903
+      }
+    },
+    {
+      "id": "2.09",
+      "volume": 2,
+      "chapter": 9,
+      "title": "聚类空间连通性",
+      "goal": "评估常规分组是否在地图上连成一片。",
+      "data": "Chicago",
+      "steps": [
+        "在第 6 章各组内保留 Queen 邻接。",
+        "分别统计连通分量数和最大连通分量人数，按首行顺序输出。"
+      ],
+      "source": "https://lanselin.github.io/introbook_vol2/CHspatialclassicclustering.html",
+      "scope": "lab",
+      "limit": "只检验连通性，不强制修补。",
+      "expected": {
+        "连通块": [
+          2,
+          7,
+          3
+        ],
+        "最大块": [
+          23,
+          26,
+          10
+        ]
+      },
+      "observed": {
+        "连通块": [
+          2,
+          7,
+          3
+        ],
+        "最大块": [
+          23,
+          26,
+          10
+        ]
+      }
+    },
+    {
+      "id": "2.10",
+      "volume": 2,
+      "chapter": 10,
+      "title": "空间约束层次聚类",
+      "goal": "建立每个组都连通的分区。",
+      "data": "Chicago",
+      "steps": [
+        "以 medinc 差的绝对值作为 Queen 边代价。",
+        "从单点开始，每次合并当前最近的相邻组，单链接合并至 3 组。"
+      ],
+      "source": "https://lanselin.github.io/introbook_vol2/CHspatialhierarchical.html",
+      "scope": "lab",
+      "limit": "相同代价用行号排序，未实现完整 REDCAP 菜单。",
+      "expected": {
+        "组人数": [
+          74,
+          1,
+          2
+        ],
+        "切边": 11
+      },
+      "observed": {
+        "组人数": [
+          74,
+          1,
+          2
+        ],
+        "切边": 11
+      }
+    },
+    {
+      "id": "2.11",
+      "volume": 2,
+      "chapter": 11,
+      "title": "分区边界的移动",
+      "goal": "检查连通性约束下可降低组内平方和的移动。",
+      "data": "Chicago",
+      "steps": [
+        "从第 10 章三个连通组出发，枚举邻接异组的边界点。",
+        "保证移出后原组非空且连通，以两列标准分选择最优单点移动。"
+      ],
+      "source": "https://lanselin.github.io/introbook_vol2/CHspatialpartition.html",
+      "scope": "lab",
+      "limit": "只做 AZP 类邻域的一步最优搜索，不宣称全局最优或完整 AZP。",
+      "expected": {
+        "可行移动": 11,
+        "最佳行": "11",
+        "平方和降幅": 1.32310409
+      },
+      "observed": {
+        "可行移动": 11,
+        "最佳行": "11",
+        "平方和降幅": 1.323104089083404
+      }
+    },
+    {
+      "id": "2.12",
+      "volume": 2,
+      "chapter": 12,
+      "title": "外部一致性",
+      "goal": "比较两种三组划分而不依赖类别编号。",
+      "data": "Chicago",
+      "steps": [
+        "配对第 5、6 章的全部社区。",
+        "统计同组判定不一致的无序对，并计算 Rand 和调整 Rand 指数。"
+      ],
+      "source": "https://lanselin.github.io/introbook_vol2/CHclustervalidation.html",
+      "scope": "lab",
+      "limit": "只比较两个分区，未假定任一为真值。",
+      "expected": {
+        "分歧对": 40,
+        "Rand": 0.98632946,
+        "ARI": 0.97063667
+      },
+      "observed": {
+        "分歧对": 40,
+        "Rand": 0.9863294600136705,
+        "ARI": 0.9706366704432898
+      }
+    }
+  ]
+}

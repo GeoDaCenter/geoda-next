@@ -6,7 +6,7 @@
   "main": "apps/desktop/main.cjs",
   "scripts": {
     "prepare:data": "python3 tools/prepare.py",
-    "build:ui": "esbuild apps/desktop/toolbar.jsx apps/desktop/table.jsx apps/desktop/study.jsx --bundle --minify --loader:.png=dataurl --outdir=dist",
+    "build:ui": "esbuild apps/desktop/toolbar.jsx apps/desktop/table.jsx apps/desktop/study.jsx --bundle --minify --loader:.wgsl=text --loader:.png=dataurl --outdir=dist && node tools/classroom.cjs dist/classroom.html",
     "build": "npm run prepare:data && npm run build:ui && bash tools/cargo.sh build --release --locked",
     "start": "electron .",
     "smoke": "electron . --smoke",
@@ -20,6 +20,7 @@
     "verify": "bash tests/integration/verify.sh --advance",
     "test:continuous": "npm run build && npm run build:web && python3 tools/sustained.py",
     "test:windows": "npm run prepare:data && bash tools/lifecycle.sh",
+    "test:m7": "bash tests/integration/verify.sh --m7",
     "test:m6": "bash tests/integration/verify.sh --m6",
     "test:multi": "npm run build && npm run build:web && GEODA_MULTI=1 python3 tools/sustained.py --pairs 3",
     "test:m5": "bash tests/integration/verify.sh --m5",

@@ -71,6 +71,12 @@ async function exercise(token) {
         () => [...rows()].some((r) => r.dataset.key === key && r.ariaSelected === 'true'),
         'offline row selection failed'
       );
+      iframe.src = '/app/classroom.html#2.12';
+      await waitFor(
+        () => iframe.contentDocument?.querySelector('#list [aria-current]')?.hash === '#2.12',
+        'offline chapter unavailable'
+      );
+      check(iframe.contentDocument.querySelectorAll('#list a').length === 12, 'incomplete second volume');
       iframe.remove();
       await wait(250);
       return key;
@@ -83,6 +89,7 @@ async function exercise(token) {
     await send({
       passed: true,
       first,
+      offlineChapter: '2.12',
       initial: initial[0].split(':').at(-1),
       current: current[0].split(':').at(-1),
     });
@@ -94,6 +101,8 @@ let child,
   phase = 'initial',
   hits = 0;
 const phases = [];
+let delayedAssetFinished = false;
+let rollbackWaited = false;
 const server = http.createServer((req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (req.url === token && req.method === 'POST') {
@@ -103,6 +112,7 @@ const server = http.createServer((req, res) => {
       const data = JSON.parse(text);
       res.end('ok');
       if (data.phase) {
+        if (phase === 'broken' && data.phase === 'outage') rollbackWaited = delayedAssetFinished;
         phase = data.phase;
         phases.push(phase);
         return;
@@ -110,6 +120,7 @@ const server = http.createServer((req, res) => {
       try {
         assert.equal(data.passed, true, data.error);
         assert.deepEqual(phases, ['broken', 'outage', 'retry', 'outage']);
+        assert.equal(rollbackWaited, true, 'rollback left requests in flight');
         assert.equal(hits, 0, 'network requests escaped offline build');
         fs.writeFileSync(
           path.join(process.argv[2], 'offline.json'),
@@ -131,7 +142,10 @@ const server = http.createServer((req, res) => {
   if (phase === 'outage' && req.url.startsWith('/app/')) {
     // Browsers may check for a newer Service Worker on navigation. Deny
     // that update too, while requiring all page assets to hit the cache.
-    if (req.url !== '/app/offline.js') hits++;
+    if (req.url !== '/app/offline.js') {
+      console.error('Uncached request during outage', req.url, req.headers['sec-fetch-dest']);
+      hits++;
+    }
     res.writeHead(503);
     res.end();
     return;
@@ -153,6 +167,14 @@ const server = http.createServer((req, res) => {
     body = body.toString().replace(/const BUILD_ID="[a-f0-9]+"/, 'const BUILD_ID="test-' + phase + '"');
   if (phase === 'broken' && key === 'geoda.wasm') body = Buffer.from('damaged download');
   res.setHeader('Content-Type', mime[path.extname(file)] || 'application/octet-stream');
+  // Force another request to remain in flight when the bad Wasm arrives.
+  if (phase === 'broken' && key === 'guerry/Guerry.shx') {
+    setTimeout(() => {
+      delayedAssetFinished = true;
+      res.end(body);
+    }, 300);
+    return;
+  }
   res.end(body);
 });
 let done = false;

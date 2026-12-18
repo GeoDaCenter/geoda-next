@@ -42,7 +42,7 @@ def assemble(folder):
     for pattern in ["package.json","COPYING","assets/demo/*.geojson","assets/demo/MapLibre-LICENSE",
                     "apps/desktop/*.html","apps/desktop/*.cjs","apps/desktop/table.css",
                     "apps/shared/commands.json","apps/shared/conditional.json",
-                    "dist/toolbar.js","dist/study.js","dist/table.js","target/release/geoda-winit"]:
+                    "dist/classroom.html","dist/toolbar.js","dist/study.js","dist/table.js","target/release/geoda-winit"]:
         for source in ROOT.glob(pattern):
             path = app/source.relative_to(ROOT)
             path.parent.mkdir(parents=True, exist_ok=True)

@@ -62,13 +62,15 @@ async function run(ctx) {
   teaching.keyboard = true;
   q('[data-menu="Sample Data"]').click();
   await wait(() => q('[data-command=Chicago]'), 'Sample Data');
+  const guide = q('a.gda-classroom');
+  check(guide?.getClientRects().length && guide.pathname === '/classroom.html', 'classroom guide');
   q('[data-command=Chicago]').click();
   await wait(() => ctx.state().scene.keys.length === 77, 'open sample');
   await ctx.settled();
   await ctx.analyze({ method: 'queen', field: 'medinc', seed: 12345, alpha: 0.05, permutations: 999 });
   await ctx.settled();
   check(ctx.boxes.length === 6, 'LISA workspace');
-  const report = { links: {}, existingViews: 7, teaching };
+  const report = { plots: {}, links: {}, existingViews: 7, teaching };
   ctx.observeStudy((spec, result) => {
     report[spec.model] = result;
   });
@@ -139,16 +141,20 @@ async function run(ctx) {
         : models.length
         ? report[kind].labels.flatMap((v, i) => (v === 1 ? [i] : []))
         : [answer.slot];
+    if (!models.length) report.plots[kind] = { initial: answer.gpu };
     if (answer?.teaching) teaching.lessons[kind] = answer.teaching;
     if (answer?.values) report[kind] = answer.values;
     report.links[kind] = await verify(slots, kind);
+    if (!models.length) report.plots[kind].selected = await drive(kind, 'pixels');
     const root = q('[data-study]');
     await checkControls(root, kind);
     const back = slots.includes(76) ? 75 : 76;
     q('.table-host tbody tr[data-key="' + features[back].id + '"]').click();
     await verify([back], kind);
+    if (!models.length) report.plots[kind].reverse = await drive(kind, 'pixels');
     q('#CLEAR').click();
     await verify([], kind);
+    if (!models.length) report.plots[kind].clear = await drive(kind, 'pixels');
     q('.handle button[title="Close window"]').click();
     await wait(() => !q('[data-study]'), 'close');
   }

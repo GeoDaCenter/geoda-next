@@ -20,6 +20,9 @@ pub struct Gpu {
     queue: g::Queue,
     rows: g::Buffer,
     mask: g::Buffer,
+    staging: Vec<u32>,
+    reuse: bool,
+    pub last_copies: std::cell::Cell<usize>,
     spatial: Option<SpatialBuffers>,
     layout: g::BindGroupLayout,
     backdrop: g::RenderPipeline,
@@ -71,6 +74,41 @@ fn shader_kind(kind: Kind) -> f32 {
         Kind::Significance => 5.,
     }
 }
+// Valid for one render submission only. All views in that call share
+// the same immutable scene, theme, palette, camera and selection. Static
+// textures are rebuilt for all affected views when the scene changes.
+#[derive(Clone, Copy, PartialEq)]
+struct ImageKey {
+    kind: Kind,
+    layer: bool,
+    overlay: bool,
+    content: u64,
+    physical: g::Extent3d,
+    dpi: f32,
+    size: [f32; 2],
+    origin: [f32; 2],
+    scale: [f32; 2],
+}
+
+impl ImageKey {
+    fn source(
+        self,
+        images: &mut Vec<(Self, usize)>,
+        index: usize,
+        transferable: bool,
+        brush: Option<[f32; 2]>,
+    ) -> Option<usize> {
+        if !transferable || brush.is_some() {
+            return None;
+        }
+        if let Some((_, source)) = images.iter().find(|(k, _)| *k == self) {
+            return Some(*source);
+        }
+        images.push((self, index));
+        None
+    }
+}
+
 pub struct View {
     pub window: Arc<Window>,
     surface: g::Surface<'static>,
@@ -81,6 +119,7 @@ pub struct View {
     uniform: g::Buffer,
     resources: Option<g::BindGroup>,
     overlay: bool,
+    content: u64,
     pub layout: Layout,
 }
 // Use an AppKit layer-hosting view. wgpu can render directly into a
@@ -190,6 +229,15 @@ impl View {
             .unwrap();
         config.format = g::TextureFormat::Bgra8Unorm;
         config.present_mode = g::PresentMode::Fifo;
+        let transfers = g::TextureUsages::COPY_SRC | g::TextureUsages::COPY_DST;
+        if self
+            .surface
+            .get_capabilities(&gpu.adapter)
+            .usages
+            .contains(transfers)
+        {
+            config.usage |= transfers;
+        }
         #[cfg(feature = "pixel-probe")]
         if crate::enabled("GEODA_SMOKE") {
             config.usage |= g::TextureUsages::COPY_SRC;
@@ -235,6 +283,9 @@ impl View {
         } else {
             tiny_skia::Pixmap::new(1, 1).unwrap()
         };
+        // Include every static shader input in equality even when two
+        // windows have identical geometry. Only hash on configure.
+        self.content = image_signature(pix.data(), ids.data(), upper.as_ref().map(|p| p.data()));
         let features = gpu.device.create_texture_with_data(
             &gpu.queue,
             &g::TextureDescriptor {
@@ -310,6 +361,32 @@ impl View {
         );
     }
 }
+fn image_signature(base: &[u8], ids: &[u8], overlay: Option<&[u8]>) -> u64 {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let mut hash = DefaultHasher::new();
+    (base, ids, overlay).hash(&mut hash);
+    hash.finish()
+}
+
+// The first half is indexed by source slot (including polygon picking);
+// the second half is a stable unselected/selected partition for the dot
+// shader. This preserves blending order without transforming every point
+// twice and discarding half of the vertices in each pass.
+fn prepare_rows(staging: &mut Vec<u32>, bits: &[u8], colors: &[[u8; 3]], count: usize) {
+    let n = bits.len();
+    assert_eq!(colors.len(), n);
+    staging.resize(2 * n, 0);
+    let (mask, order) = staging.split_at_mut(n);
+    let mut next = [0, n - count];
+    for (i, ((&flag, &[r, g, b]), m)) in bits.iter().zip(colors).zip(mask).enumerate() {
+        *m = u32::from_le_bytes([r, g, b, flag]);
+        let cursor = &mut next[flag as usize];
+        order[*cursor] = i as u32;
+        *cursor += 1;
+    }
+    debug_assert_eq!(next, [n - count, n]);
+}
+
 impl Gpu {
     fn buffers(device: &g::Device, data: &Data) -> (g::Buffer, g::Buffer) {
         let rows = device.create_buffer_init(&BufferInitDescriptor {
@@ -319,7 +396,7 @@ impl Gpu {
         });
         let mask = device.create_buffer(&g::BufferDescriptor {
             label: Some("selection"),
-            size: 4 * data.rows.len() as u64,
+            size: 8 * data.rows.len() as u64,
             usage: g::BufferUsages::STORAGE | g::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -428,6 +505,9 @@ impl Gpu {
             layout,
             rows,
             mask,
+            staging: Vec::new(),
+            last_copies: std::cell::Cell::new(0),
+            reuse: !crate::enabled("GEODA_DISTINCT"),
             spatial,
             backdrop,
             dots,
@@ -481,6 +561,7 @@ impl Gpu {
             kind,
             resources: None,
             overlay: false,
+            content: 0,
             layer,
             anchor: None,
             cursor: [0.; 2],
@@ -489,18 +570,16 @@ impl Gpu {
         v.configure(self, data, base);
         v
     }
-    pub fn upload(&self, data: &Data) {
-        // One packed RGB + selection byte per row. Same buffer size as the point prototype.
-        let mask: Vec<u32> = data
-            .table
-            .store
-            .bits()
-            .iter()
-            .zip(&data.theme.colors)
-            .map(|(&selected, &[r, g, b])| u32::from_le_bytes([r, g, b, selected]))
-            .collect();
+    pub fn upload(&mut self, data: &Data) {
+        let store = &data.table.store;
+        prepare_rows(
+            &mut self.staging,
+            store.bits(),
+            &data.theme.colors,
+            store.count(),
+        );
         self.queue
-            .write_buffer(&self.mask, 0, bytemuck::cast_slice(&mask))
+            .write_buffer(&self.mask, 0, bytemuck::cast_slice(&self.staging));
     }
     #[cfg(feature = "window-probe")]
     pub fn check_live_resources(&self, count: usize) {
@@ -516,11 +595,92 @@ impl Gpu {
     pub fn wait(&self) {
         self.device.poll(g::Maintain::Wait);
     }
+    fn draw_view(
+        &self,
+        encoder: &mut g::CommandEncoder,
+        texture: &g::Texture,
+        v: &View,
+        data: &Data,
+        dpi: f32,
+    ) {
+        let l = v.layout;
+        let [x, y] = v.anchor.unwrap_or_default();
+        let [u, w] = v.cursor;
+        let mut params = [0f32; 32];
+        params[..16].copy_from_slice(&[
+            l.size[0],
+            l.size[1],
+            l.origin[0],
+            l.origin[1],
+            l.scale[0],
+            l.scale[1],
+            dpi,
+            shader_kind(v.kind),
+            x.min(u),
+            y.min(w),
+            x.max(u),
+            y.max(w),
+            (data.table.store.count() > 0) as u8 as f32,
+            (!data.polygons.is_empty()) as u8 as f32,
+            1.,
+            if v.kind.is_map() {
+                crate::polygon::active_opacity(data)
+            } else {
+                1.
+            },
+        ]);
+        if v.kind == Kind::Histogram {
+            let (total, selected) = data.plot.counts();
+            params[14] = *total.iter().max().unwrap() as f32;
+            for i in 0..8 {
+                params[16 + i] = total[i] as f32;
+                params[24 + i] = selected[i] as f32
+            }
+        }
+        self.queue
+            .write_buffer(&v.uniform, 0, bytemuck::cast_slice(&params));
+        let target = texture.create_view(&Default::default());
+        let mut pass = encoder.begin_render_pass(&g::RenderPassDescriptor {
+            label: None,
+            color_attachments: &[Some(g::RenderPassColorAttachment {
+                view: &target,
+                resolve_target: None,
+                ops: g::Operations {
+                    load: g::LoadOp::Clear(g::Color::WHITE),
+                    store: g::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+        });
+        pass.set_bind_group(0, v.resources.as_ref().unwrap(), &[]);
+        pass.set_pipeline(&self.backdrop);
+        pass.draw(0..3, 0..1);
+        if v.kind != Kind::Histogram && params[15] > 0. {
+            pass.set_pipeline(&self.dots);
+            pass.draw(0..4, 0..data.rows.len() as u32);
+        }
+        if v.overlay {
+            pass.set_pipeline(&self.overlay);
+            pass.draw(0..3, 0..1);
+        }
+        if v.anchor.is_some() {
+            pass.set_pipeline(&self.brush);
+            pass.draw(0..3, 0..1)
+        }
+    }
     pub fn render(&self, views: &mut [View], data: &Data, base: &Base, bench: bool) -> usize {
         let mut encoder = self.device.create_command_encoder(&Default::default());
         #[cfg(feature = "pixel-probe")]
         let mut captures = Vec::new();
-        let mut frames = vec![];
+        #[cfg(feature = "pixel-probe")]
+        let dump = data.calls == 1
+            && crate::enabled("GEODA_MULTI")
+            && std::env::var_os("GEODA_CAPTURE_MULTI").is_some();
+        let mut copies = 0;
+        let mut frames: Vec<g::SurfaceTexture> = Vec::with_capacity(views.len());
+        let mut images: Vec<(ImageKey, usize)> = Vec::new();
         for v in views {
             if !bench && v.window.is_minimized() == Some(true) {
                 continue;
@@ -539,80 +699,47 @@ impl Gpu {
                 Err(e) => panic!("Surface error {e:?}"),
             };
             let l = v.layout;
-            let [x, y] = v.anchor.unwrap_or_default();
-            let [u, w] = v.cursor;
-            let mut params = [0f32; 32];
-            params[..16].copy_from_slice(&[
-                l.size[0],
-                l.size[1],
-                l.origin[0],
-                l.origin[1],
-                l.scale[0],
-                l.scale[1],
-                v.window.scale_factor() as f32,
-                shader_kind(v.kind),
-                x.min(u),
-                y.min(w),
-                x.max(u),
-                y.max(w),
-                (data.table.store.count() > 0) as u8 as f32,
-                (!data.polygons.is_empty()) as u8 as f32,
-                1.,
-                if v.kind.is_map() {
-                    crate::polygon::active_opacity(data)
-                } else {
-                    1.
-                },
-            ]);
-            if v.kind == Kind::Histogram {
-                let (total, selected) = data.plot.counts();
-                params[14] = *total.iter().max().unwrap() as f32;
-                for i in 0..8 {
-                    params[16 + i] = total[i] as f32;
-                    params[24 + i] = selected[i] as f32
-                }
-            }
-            self.queue
-                .write_buffer(&v.uniform, 0, bytemuck::cast_slice(&params));
-            let target = frame.texture.create_view(&Default::default());
-            let mut pass = encoder.begin_render_pass(&g::RenderPassDescriptor {
-                label: None,
-                color_attachments: &[Some(g::RenderPassColorAttachment {
-                    view: &target,
-                    resolve_target: None,
-                    ops: g::Operations {
-                        load: g::LoadOp::Clear(g::Color::WHITE),
-                        store: g::StoreOp::Store,
-                    },
-                })],
-                depth_stencil_attachment: None,
-                timestamp_writes: None,
-                occlusion_query_set: None,
-            });
-            pass.set_bind_group(0, v.resources.as_ref().unwrap(), &[]);
-            pass.set_pipeline(&self.backdrop);
-            pass.draw(0..3, 0..1);
-            if v.kind != Kind::Histogram && params[15] > 0. {
-                pass.set_pipeline(&self.dots);
-                pass.draw(
-                    0..4,
-                    0..data.rows.len() as u32 * if data.table.store.count() > 0 { 2 } else { 1 },
+            let dpi = v.window.scale_factor() as f32;
+            let key = ImageKey {
+                kind: v.kind,
+                layer: v.layer,
+                overlay: v.overlay,
+                content: v.content,
+                physical: frame.texture.size(),
+                dpi,
+                size: l.size,
+                origin: l.origin,
+                scale: l.scale,
+            };
+            // A brush rectangle belongs to its own window. The first
+            // unbrushed view renders normally. Reuse its pixels losslessly
+            // in matching swapchains without retaining any drawable between frames.
+            let source = key.source(
+                &mut images,
+                frames.len(),
+                self.reuse
+                    && frame
+                        .texture
+                        .usage()
+                        .contains(g::TextureUsages::COPY_SRC | g::TextureUsages::COPY_DST),
+                v.anchor,
+            );
+            if let Some(i) = source {
+                copies += 1;
+                encoder.copy_texture_to_texture(
+                    frames[i].texture.as_image_copy(),
+                    frame.texture.as_image_copy(),
+                    key.physical,
                 );
+            } else {
+                self.draw_view(&mut encoder, &frame.texture, v, data, dpi);
             }
-            if v.overlay {
-                pass.set_pipeline(&self.overlay);
-                pass.draw(0..3, 0..1);
-            }
-            if v.anchor.is_some() {
-                pass.set_pipeline(&self.brush);
-                pass.draw(0..3, 0..1)
-            }
-            drop(pass);
             #[cfg(feature = "pixel-probe")]
-            if !bench
-                && crate::enabled("GEODA_SMOKE")
-                && (data.calls > 0 || crate::enabled("GEODA_LINK_TEST"))
-                && (frames.len() < 3 || v.kind.is_spatial())
+            if dump
+                || !bench
+                    && crate::enabled("GEODA_SMOKE")
+                    && (data.calls > 0 || crate::enabled("GEODA_LINK_TEST"))
+                    && (frames.len() < 3 || v.kind.is_spatial())
             {
                 captures.push(crate::probe::Capture::encode(
                     &self.device,
@@ -623,13 +750,19 @@ impl Gpu {
             }
             frames.push(frame)
         }
+        self.last_copies.set(copies);
         self.queue.submit([encoder.finish()]);
         #[cfg(feature = "pixel-probe")]
-        for capture in captures {
+        for (i, capture) in captures.into_iter().enumerate() {
             let strict_map = data.layers.len() <= 1
                 && data.table.dataset().epsg != 0
                 && data.layers.iter().all(|l| l.visible && l.opacity == 1.);
-            capture.check(&self.device, data.table.store.count(), strict_map)
+            capture.check(
+                &self.device,
+                data.table.store.count(),
+                strict_map,
+                dump.then_some(i),
+            )
         }
         let n = frames.len();
         for frame in frames {
@@ -760,6 +893,103 @@ mod tests {
         assert_eq!(pick(&d), hits);
         d.camera = [0.55, 0.3, 2.];
         assert_eq!(pick(&d), hits);
+    }
+
+    #[test]
+    fn image_reuse_is_local_and_never_copies_a_brush() {
+        let key = ImageKey {
+            kind: Kind::Map,
+            layer: false,
+            overlay: false,
+            content: image_signature(&[1], &[2], None),
+            physical: g::Extent3d {
+                width: 570,
+                height: 398,
+                depth_or_array_layers: 1,
+            },
+            dpi: 2.,
+            size: [285., 199.],
+            origin: [0., 0.],
+            scale: [285., 199.],
+        };
+        let mut images = vec![];
+        assert_eq!(key.source(&mut images, 0, false, None), None);
+        assert_eq!(key.source(&mut images, 1, true, Some([3., 4.])), None);
+        assert!(images.is_empty());
+        assert_eq!(key.source(&mut images, 2, true, None), None);
+        assert_eq!(key.source(&mut images, 3, true, None), Some(2));
+        assert_eq!(key.source(&mut images, 4, true, Some([7., 8.])), None);
+        for variant in [
+            ImageKey {
+                kind: Kind::Cluster,
+                ..key
+            },
+            ImageKey {
+                kind: Kind::Significance,
+                ..key
+            },
+            ImageKey {
+                kind: Kind::Moran,
+                ..key
+            },
+            ImageKey { layer: true, ..key },
+            ImageKey {
+                overlay: true,
+                ..key
+            },
+            ImageKey { dpi: 1., ..key },
+            ImageKey {
+                origin: [3., 5.],
+                ..key
+            },
+            ImageKey {
+                scale: [10., 30.],
+                ..key
+            },
+            ImageKey {
+                size: [10., 10.],
+                ..key
+            },
+            ImageKey {
+                physical: g::Extent3d {
+                    width: 571,
+                    ..key.physical
+                },
+                ..key
+            },
+            ImageKey {
+                content: image_signature(&[3], &[2], None),
+                ..key
+            },
+            ImageKey {
+                content: image_signature(&[1], &[4], None),
+                ..key
+            },
+            ImageKey {
+                content: image_signature(&[1], &[2], Some(&[4])),
+                ..key
+            },
+        ] {
+            assert_eq!(variant.source(&mut images, 5, true, None), None);
+        }
+        assert_eq!(key.source(&mut vec![], 0, true, None), None);
+    }
+
+    #[test]
+    fn upload_matches_both_blending_passes_and_preserves_polygon_ids() {
+        let colors: Vec<_> = (0..8).map(|i| [i + 1, i + 3, 8 - i]).collect();
+        let mut staging = Vec::new();
+        for bits in 0u32..256 {
+            let flags: Vec<_> = (0..8).map(|i| ((bits >> i) & 1) as u8).collect();
+            prepare_rows(&mut staging, &flags, &colors, bits.count_ones() as usize);
+            let mut expected: Vec<u32> = (0..8).collect();
+            expected.sort_by_key(|i| flags[*i as usize]);
+            assert_eq!(staging[8..], expected);
+            for i in 0..8 {
+                let [r, g, b] = colors[i];
+                assert_eq!(staging[i].to_le_bytes(), [r, g, b, flags[i]]);
+            }
+        }
     }
 
     #[test]

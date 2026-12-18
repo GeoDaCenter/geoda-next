@@ -33,6 +33,29 @@ def verify_windows(host, trace, row, memory):
               "unexpected GPU backend")
 
 
+def verify_trial(folder, row, masks, final, first):
+    check(row["visible"] is True and row["dpr"] == 2 and row["plot"] == [512,256], "hidden trial")
+    host = row["host"]
+    case = folder / f'{host}-{row["trial"]}'
+    trace, memory = read(case/"trace.json"), read(case/"memory.json")
+    verify_windows(host, trace, row, memory)
+    for key, value in analyze(trace, masks, final, True).items():
+        check(row[key] == value, "incorrect mask or timing: " + key)
+    names = {int(k): v for k, v in memory["roles"].items()}
+    samples = [(t, label, {int(k): v for k,v in usage.items()}) for t,label,usage in memory["samples"]]
+    for key, value in memory_summary(host, 3600, samples, memory["phases"], names).items():
+        check(row[key] == value, "incorrect memory sampling: " + key)
+    for field in ("bins", "statistics"):
+        check(row[field] == trace[field] == first[field], "mismatched " + field)
+    check(sum(trace["bins"]) == len(final), "histogram mismatch")
+    check(row["memorySamples"] >= 900 and 0 < row["brushMiB"] <= row["peakMiB"], "memory trace")
+    check(0 < row["allInputsMs"]["p95"] <= 50 and 0 < row["gpuMs"]["p95"] <= 50 and
+          row["finalMs"] <= 100, f"{case.name}: latency budget")
+    return {**{k:v for k,v in row.items() if k not in ("surfaces","osWindows","bins","statistics")},
+            "osWindowCount":len(row["osWindows"]),
+            "traceSHA256":digest(case/"trace.json"), "memorySHA256":digest(case/"memory.json")}
+
+
 def check_trials(folder):
     rows = read(folder/"sustained.json")
     check([(r["host"], r["trial"]) for r in rows] ==
@@ -43,26 +66,7 @@ def check_trials(folder):
     check(read(folder/"expected.json")["pointsSha256"] == sha, "input changed")
     trials = []
     for row in rows:
-        check(row["visible"] is True and row["dpr"] == 2 and row["plot"] == [512,256], "hidden trial")
-        host = row["host"]
-        case = folder / f'{host}-{row["trial"]}'
-        trace, memory = read(case/"trace.json"), read(case/"memory.json")
-        verify_windows(host, trace, row, memory)
-        for key, value in analyze(trace, masks, final, True).items():
-            check(row[key] == value, "incorrect mask or timing: " + key)
-        names = {int(k): v for k, v in memory["roles"].items()}
-        samples = [(t, label, {int(k): v for k,v in usage.items()}) for t,label,usage in memory["samples"]]
-        for key, value in memory_summary(host, 3600, samples, memory["phases"], names).items():
-            check(row[key] == value, "incorrect memory sampling: " + key)
-        for field in ("bins", "statistics"):
-            check(row[field] == trace[field] == rows[0][field], "mismatched " + field)
-        check(sum(trace["bins"]) == len(final), "histogram mismatch")
-        check(row["memorySamples"] >= 900 and 0 < row["brushMiB"] <= row["peakMiB"], "memory trace")
-        check(0 < row["allInputsMs"]["p95"] <= 50 and 0 < row["gpuMs"]["p95"] <= 50 and
-              row["finalMs"] <= 100, f"{case.name}: latency budget")
-        trials.append({**{k:v for k,v in row.items() if k not in ("surfaces","osWindows","bins","statistics")},
-                       "osWindowCount":len(row["osWindows"]),
-                       "traceSHA256":digest(case/"trace.json"), "memorySHA256":digest(case/"memory.json")})
+        trials.append(verify_trial(folder, row, masks, final, rows[0]))
     summary = {}
     for host in ("desktop", "web"):
         side = [t for t in trials if t["host"] == host]

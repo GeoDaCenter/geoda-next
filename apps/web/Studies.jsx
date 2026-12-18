@@ -138,6 +138,10 @@ export function Studies({ state, query, send, disabled, onSample }) {
             </button>
             {menu === title && (
               <div className="gda-dropdown">
+                {title === 'Sample Data' && (
+                  <a className="gda-classroom" href="./classroom.html" target="_blank" rel="noopener noreferrer"
+                    onClick={() => setMenu(null)}>Classroom Exercises ↗</a>
+                )}
                 {Object.entries(items).map(([kind, label]) =>
                   kind === 'conditional' ? (
                     <details key={kind}>

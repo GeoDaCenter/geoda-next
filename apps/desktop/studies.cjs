@@ -1,4 +1,4 @@
-const { BrowserWindow, Menu, ipcMain, screen } = require('electron');
+const { BrowserWindow, Menu, ipcMain, screen, shell, dialog } = require('electron');
 const path = require('node:path');
 const groups = require('../shared/commands.json');
 const conditional = require('../shared/conditional.json');
@@ -153,6 +153,16 @@ module.exports = function studies({ send, sample, toolbar, state, click }) {
         submenu: items(cmds),
       })),
       { role: 'windowMenu' },
+      {
+        label: 'Help',
+        submenu: [{
+          id: 'classroom', label: 'Classroom Exercises',
+          async click() {
+            const error = await shell.openPath(path.resolve(__dirname, '../../dist/classroom.html'));
+            if (error) dialog.showErrorBox('Cannot open classroom exercises',error);
+          },
+        }],
+      },
     ];
     Menu.setApplicationMenu(Menu.buildFromTemplate(template));
   }

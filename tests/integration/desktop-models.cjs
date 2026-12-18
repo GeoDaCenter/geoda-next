@@ -25,7 +25,7 @@ module.exports = async ({
   const features = JSON.parse(fs.readFileSync(file)).features;
   const places = witnesses(features);
   const teaching = { menu: {}, lessons: {} };
-  const report = { links: {}, windows: [], teaching };
+  const report = { plots: {}, links: {}, windows: [], teaching };
   function walk(menu, path = []) {
     for (const entry of menu.items) {
       const label = [...path, entry.label];
@@ -35,6 +35,7 @@ module.exports = async ({
     }
   }
   walk(Menu.getApplicationMenu());
+  assert.deepEqual(teaching.menu.classroom, ['Help', 'Classroom Exercises']);
   const key = (i) => features[i].id;
   const capture = async (win, file) => {
     await win.webContents.executeJavaScript(
@@ -148,15 +149,19 @@ module.exports = async ({
         : models.length
         ? report[kind].labels.flatMap((v, i) => (v === 1 ? [i] : []))
         : [answer.slot];
+    if (!models.length) report.plots[kind] = { initial: answer.gpu };
     if (answer?.teaching) teaching.lessons[kind] = answer.teaching;
     if (answer?.values) report[kind] = answer.values;
     report.links[kind] = await verify(slots, kind, win);
+    if (!models.length) report.plots[kind].selected = await inspect(win, kind, 'pixels');
     if (!models.length) await capture(win, kind);
     const back = slots.includes(76) ? 75 : 76;
     await js('document.querySelector(\'tbody tr[data-key="' + key(back) + '"]\').click()');
     await verify([back], kind, win);
+    if (!models.length) report.plots[kind].reverse = await inspect(win, kind, 'pixels');
     await click('CLEAR');
     await verify([], kind, win);
+    if (!models.length) report.plots[kind].clear = await inspect(win, kind, 'pixels');
     win.close();
     await until(() => !studies.views.has(view.id), 'close ' + kind);
   }

@@ -1,0 +1,103 @@
+{
+  "stage": "M4",
+  "passed": true,
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "sourceSHA256": "ef7fc14135c2ad912d57925274357ff0839b055caa383c5ccc60570493597cbc",
+  "rows": 85,
+  "projectBytesExact": true,
+  "cancellation": true,
+  "localComparisons": 255,
+  "nativeWindows": 6,
+  "selectionCounts": {
+    "map": 1,
+    "scatter": 19,
+    "histogram": 12,
+    "table": 1,
+    "moran": 31,
+    "cluster": 1,
+    "significance": 1
+  },
+  "cases": {
+    "queen": {
+      "alpha": 0.05,
+      "field": "Litercy",
+      "method": "queen",
+      "permutations": 999,
+      "seed": 12345,
+      "links": 420,
+      "clusters": [
+        47,
+        18,
+        20,
+        0,
+        0,
+        0,
+        0
+      ],
+      "moran": 0.717605262809136,
+      "globalP": 0.001,
+      "localHash": "11bcd960a32ec5a8",
+      "globalHash": "8af080e373978761",
+      "maxError": {
+        "local": 0,
+        "z": 0,
+        "lag": 0,
+        "moran": 1.1102230246251565e-16
+      }
+    },
+    "rook": {
+      "alpha": 0.01,
+      "field": "Crm_prs",
+      "method": "rook",
+      "permutations": 999,
+      "seed": 54321,
+      "links": 420,
+      "clusters": [
+        76,
+        4,
+        5,
+        0,
+        0,
+        0,
+        0
+      ],
+      "moran": 0.41145971831298,
+      "globalP": 0.001,
+      "localHash": "3f4d1049d49bc268",
+      "globalHash": "6f12943ff9236f37",
+      "maxError": {
+        "local": 0,
+        "z": 0,
+        "lag": 0,
+        "moran": 0
+      }
+    },
+    "main": {
+      "alpha": 0.05,
+      "field": "MainCty",
+      "method": "queen",
+      "permutations": 999,
+      "seed": 12345,
+      "links": 420,
+      "clusters": [
+        18,
+        65,
+        0,
+        1,
+        1,
+        0,
+        0
+      ],
+      "moran": 0.02714285714285712,
+      "globalP": 0.289,
+      "localHash": "11bcd960a32ec5a8",
+      "globalHash": "8af080e373978761",
+      "maxError": {
+        "local": 0,
+        "z": 0,
+        "lag": 0,
+        "moran": 2.7755575615628914e-17
+      }
+    }
+  }
+}

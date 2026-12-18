@@ -5,7 +5,7 @@ export PATH="$HOME/.volta/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 if [[ ! -f node_modules/electron/index.js ]]; then
     npm ci --no-fund --no-audit
 fi
-if [[ ! -x target/release/geoda-winit || ! -f dist/toolbar.js || ! -f dist/table.js || ! -f assets/demo/Points.geojson ]]; then
+if [[ ! -x target/release/geoda-winit || ! -f dist/toolbar.js || ! -f dist/table.js || ! -f dist/study.js || ! -f dist/classroom.html || ! -f assets/demo/Points.geojson ]]; then
     npm run build
 fi
 bin=node_modules/electron/dist/Electron.app/Contents/MacOS/Electron

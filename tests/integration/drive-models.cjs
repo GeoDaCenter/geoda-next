@@ -32,6 +32,15 @@ module.exports = async function drive(kind, action, model = 'ols') {
     );
   }
   await wait(() => root(), 'opening');
+  async function gpuPixels() {
+    const plot = () => q('[data-explore] canvas');
+    await wait(() => ['webgpu', 'canvas2d'].includes(plot()?.dataset.renderer), 'GPU device');
+    const target = plot();
+    if (target.dataset.renderer !== 'webgpu' || !target.geodaPixels)
+      throw Error(kind + ' WebGPU required: ' + (target.dataset.gpuError || target.dataset.renderer));
+    return target.geodaPixels();
+  }
+  if (action === 'pixels') return gpuPixels();
   if (action === 'run') {
     await wait(() => q('#model-method'), 'dialog');
     const initialK = q('#model-k')?.value;
@@ -106,6 +115,7 @@ module.exports = async function drive(kind, action, model = 'ols') {
   const { x, y, slot } = JSON.parse(canvas.dataset.anchor);
   if (!Number.isInteger(slot) || Number(canvas.dataset.visible) !== 77)
     throw Error('Plot has missing cases ' + kind);
+  const gpu = await gpuPixels();
   for (const event of ['down', 'up']) {
     canvas.dispatchEvent(
       new PointerEvent('pointer' + event, {
@@ -124,6 +134,7 @@ module.exports = async function drive(kind, action, model = 'ols') {
   }
   return {
     slot,
+    gpu,
     values: numbers?.values,
     teaching: {
       heading: q('.xp-title').textContent.trim(),

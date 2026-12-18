@@ -1,0 +1,70 @@
+struct Mark {
+  xyuv: vec4f,
+  size: f32,
+  color: u32,
+  key: u32,
+  kind: u32,
+}
+struct View {
+  extent: vec2f,
+  pixel: f32,
+  count: u32,
+  selection: u32,
+}
+@group(0) @binding(0) var<storage, read> marks: array<Mark>;
+@group(0) @binding(1) var<storage, read> flags: array<u32>;
+@group(0) @binding(2) var<uniform> view: View;
+
+struct Quad {
+  @builtin(position) pos: vec4f,
+  @location(0) local: vec2f,
+  @location(1) @interpolate(flat) radius: vec2f,
+  @location(2) @interpolate(flat) color: vec4f,
+  @location(3) @interpolate(flat) kind: u32,
+}
+
+@vertex fn vertex(@builtin(vertex_index) corner:u32, @builtin(instance_index) index:u32) -> Quad {
+  // The second range overlays only selected records. A selected point
+  // behind another point in a dense cloud is always visible.
+  let overlay = index >= view.count;
+  let mark = marks[select(index, index-view.count, overlay)];
+  let hits = flags[mark.key];
+  if (overlay && hits == 0u) {
+    return Quad(vec4f(-3.,-3.,0.,1.),vec2f(0.),vec2f(1.),vec4f(0.),0u);
+  }
+  let signXY = vec2f(f32((corner << 1u) & 2u), f32(corner & 2u))-1.;
+  let xy = mark.xyuv.xy;
+  var center = xy;
+  var unit = vec2f(1.,0.);
+  var halfSize = vec2f(mark.size + select(0., 1., overlay));
+  switch mark.kind {
+    case 0u: { // Box body or histogram bin with bottom-aligned selected count
+      var dims = mark.xyuv.zw;
+      if (overlay) { dims.y *= f32(hits) / max(1., mark.size); }
+      center += vec2f(dims.x*.5, mark.xyuv.w - dims.y*.5);
+      halfSize = dims*.5;
+    }
+    case 1u: { // PCP, whiskers, or LOWESS
+      let delta = mark.xyuv.zw - xy;
+      let n = length(delta);
+      unit = delta / max(.0001,n);
+      center += delta*.5;
+      halfSize = vec2f(n*.5,select(mark.size*.5,1.,overlay));
+    }
+    case 3u: { halfSize = vec2f(select(1.,1.5,overlay)); }
+    default: {}
+  }
+  let local = signXY * (halfSize + view.pixel);
+  let p = center + unit*local.x + vec2f(-unit.y,unit.x)*local.y;
+  var color = unpack4x8unorm(mark.color);
+  if (overlay) { color = vec4f(1.,104./255.,9./255.,1.); }
+  else if (view.selection != 0u) { color.a *= .84; }
+  let pos = p/view.extent * vec2f(2.,-2.) + vec2f(-1.,1.);
+  return Quad(vec4f(pos,0.,1.),local,halfSize,color,mark.kind);
+}
+@fragment fn fragment(q:Quad) -> @location(0) vec4f {
+  let edge = abs(q.local)-q.radius;
+  let d = select(max(edge.x,edge.y),length(q.local)-q.radius.x,q.kind==2u);
+  let alpha = q.color.a * (1.-smoothstep(-view.pixel*.6,view.pixel*.6,d));
+  return vec4f(q.color.rgb*alpha,alpha);
+}

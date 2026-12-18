@@ -65,6 +65,23 @@ class Measurement(unittest.TestCase):
                 trace = row if mismatch["windows"] != snapshots else dict(row, surfaces=surfaces[:-1])
                 verify_windows("web", trace, row, mismatch)
 
+    def test_m7_needs_faster_desktop_and_identical_workload(self):
+        from copy import deepcopy
+        from m7_gate import HISTORY, compare, read
+        old = read(HISTORY)
+        candidate = deepcopy(old)
+        candidate["summary"]["desktop"].update(p95=11, skipped=0, delivered=10800)
+        self.assertLess(compare(old, candidate)["desktop"]["p95"], 0)
+        for field in ("rows", "sha256", "seconds", "hz", "surfaces", "finalCount"):
+            with self.assertRaises(ValueError):
+                compare(old, {**candidate, field: None})
+        for patch in (dict(p95=18), dict(p95=41), dict(delivered=10799),
+                      dict(skipped=826, delivered=9974)):
+            broken = deepcopy(candidate)
+            broken["summary"]["desktop"].update(patch)
+            with self.assertRaises(ValueError):
+                compare(old, broken)
+
     def test_no_advancement_for_invalid_runs(self):
         row = dict(host="web", inputs=3600, visible=True, duration=60, delivered=3600, skipped=0,
                    memorySamples=1100, brushMiB=420, peakMiB=500, blankMiB=100, incrementalMiB=320,

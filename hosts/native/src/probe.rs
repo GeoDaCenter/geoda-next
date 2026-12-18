@@ -44,11 +44,26 @@ impl Capture {
             kind,
         }
     }
-    pub fn check(self, device: &g::Device, selected: usize, strict_map: bool) {
+    pub fn check(self, device: &g::Device, selected: usize, strict_map: bool, dump: Option<usize>) {
         let s = self.buffer.slice(..);
         s.map_async(g::MapMode::Read, |result| result.unwrap());
         device.poll(g::Maintain::Wait);
         let bytes = s.get_mapped_range();
+        // Off the timed path. Compare unpadded raw pixels from a selected
+        // warmup frame for each window against the independent redraw.
+        if let Some(i) = dump {
+            let dir = std::env::var_os("GEODA_CAPTURE_MULTI").unwrap();
+            let raw: Vec<u8> = bytes
+                .chunks_exact(self.pitch as usize)
+                .flat_map(|row| row[..4 * self.width as usize].iter().copied())
+                .collect();
+            std::fs::write(
+                std::path::Path::new(&dir).join(format!("window-{i:02}.bgra")),
+                raw,
+            )
+            .unwrap();
+            return;
+        }
         let mut image = tiny_skia::Pixmap::new(self.width, self.height).unwrap();
         let mut orange = 0;
         for (row, out) in bytes

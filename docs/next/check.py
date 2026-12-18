@@ -1,5 +1,6 @@
 """Offline consistency checks for the GeoDa Next design, not a product test."""
 import argparse
+from hashlib import sha256
 from graphlib import TopologicalSorter
 import json
 from pathlib import Path, PurePosixPath
@@ -70,7 +71,31 @@ def validate_evidence():
     return n
 
 
+def check_m7_archive():
+    """Keep published summaries bound to the reports used to produce them."""
+    folder = HERE / "results/m7"
+
+    def report(stem):
+        return json.loads((folder / (stem + ".json")).read_bytes())
+
+    def verify(file, expected):
+        require(sha256(file.read_bytes()).hexdigest() == expected, f"changed evidence: {file.name}")
+
+    for name in ("lessons", "m6", "m7"):
+        data = report(name)
+        require(data["passed"] is True, name)
+        for key, expected in data["evidence"].items():
+            file = {"workbook": "classroom.html", "baseline": "../multi.json",
+                    "pixels": "native-surfaces.json"}.get(key, key + ".json")
+            verify(folder / file, expected)
+    entry = report("m8-start")
+    verify(folder / "m7.json", entry["m7SHA256"])
+    verify(folder / "dense-plots.json", entry["denseSHA256"])
+    require(report("dense-plots") == {k: entry[k] for k in report("dense-plots")}, "M8 plot replay")
+
+
 def main():
+    check_m7_archive()
     parser = argparse.ArgumentParser()
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args()
