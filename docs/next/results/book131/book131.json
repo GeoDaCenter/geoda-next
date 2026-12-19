@@ -1,0 +1,51 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "2/12": {
+      "sections": [
+        "2/12.4"
+      ],
+      "result": {
+        "overall": 4.716737984868031,
+        "counts": {
+          "raw": [
+            184,
+            12,
+            175
+          ],
+          "schc": [
+            12,
+            83,
+            6
+          ],
+          "skater": [
+            12,
+            8,
+            5
+          ],
+          "redcap": [
+            12,
+            82,
+            6
+          ]
+        },
+        "crossings": {
+          "skater": 83,
+          "redcap": 3
+        },
+        "boundary": "A worked extension of \u00a712.4. Compare the original incidence field and C++ raw-rate results. These are not printed answers or significance tests."
+      }
+    }
+  },
+  "negativeControls": 11,
+  "evidence": {
+    "native-visit131": "b4fa29fb5f9fcab344b8387dde3e0df452b248c2c1a12ec05a4734d36353d814",
+    "web-visit131": "e47055a5ff20aea8e48eaf37d8594b8c7aca26eb78089ad6eff0ae313cb8c18e",
+    "pooled131": "9cc407277a2cfd3d4d75a09f5a87317434c12ea54a0ef779a99d0816f7d365fa"
+  },
+  "screenshots": {
+    "pool131": "488cb388bc0d4d1ace80bd7a079708ac8af9c2f1952b2584c6a3cdd1536318c5",
+    "rates131": "87fe2afe52c863a5da8b2d96f9193c303a50112ca90d22bc0ebad84990b2da3f"
+  }
+}

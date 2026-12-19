@@ -1,0 +1,58 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "2/9": {
+      "sections": [
+        "2/9.3",
+        "2/9.3.1"
+      ],
+      "result": {
+        "methods": [
+          "kmeans",
+          "kmedians",
+          "pam",
+          "ward",
+          "spectral"
+        ],
+        "assignments": 3680,
+        "kmeans": {
+          "attributes": {
+            "count": 24,
+            "fragments": 98,
+            "input": 0.6820384045784327,
+            "attributes": 0.6820384045784327
+          },
+          "x": {
+            "count": 31,
+            "fragments": 73,
+            "input": 0.638574722987265,
+            "attributes": 0.6322160881111859
+          },
+          "y": {
+            "count": 30,
+            "fragments": 79,
+            "input": 0.6442587175501749,
+            "attributes": 0.6308157169499721
+          },
+          "xy": {
+            "count": 14,
+            "fragments": 59,
+            "input": 0.6182938986926045,
+            "attributes": 0.5848542526144058
+          }
+        }
+      }
+    }
+  },
+  "negativeControls": 11,
+  "evidence": {
+    "native-visit127": "ed1d098b7792b81c36339c37d697141eaaa97e85ff8f94a858dd8eeb2d859a7c",
+    "web-visit127": "917ae20cb9ed474093c4fdd73194fac82d7481d384648dc5481cca4141b69473",
+    "features127": "0fa500bef81f50dd05b9ae7fb35d23d9cc69670427be0e31ec532c2ad7771fc1"
+  },
+  "screenshots": {
+    "base127": "a687c5d8c89295a00eb569d185df63852b38d6a3acdaca785d471b3b9c8bb275",
+    "axes127": "4336b8d83dc55fb3b1860158b4642e54ea3fccb792be186aa71ae97dc2058200"
+  }
+}

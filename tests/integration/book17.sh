@@ -89,7 +89,7 @@ for test in statmaps19.mjs hierarchy18.cjs partition18.cjs rates19.cjs distribut
   encoding113.cjs \
   spirals115.cjs \
   position117.cjs \
-  bounds119.cjs; do
+  bounds119.cjs replace121.cjs cuts123.cjs movie125.cjs features127.cjs pooled131.cjs elbow135.cjs information139.cjs; do
   node "tests/integration/$test" "$out"
 done
 if [[ ${1:-} == --ui ]]; then

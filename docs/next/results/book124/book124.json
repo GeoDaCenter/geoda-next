@@ -1,0 +1,58 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/12": {
+      "sections": [
+        "1/12.4",
+        "1/12.4.0.1",
+        "1/12.4.1",
+        "1/12.4.1.1",
+        "1/12.4.1.2",
+        "1/12.4.2",
+        "1/12.4.2.1"
+      ],
+      "result": {
+        "correlations": {
+          "q1": 0.5042948127974707,
+          "q2": 0.4679413135950088,
+          "both": 0.7206428079529097,
+          "idk6": 0.9999999999999999,
+          "region": 0.9964920339559293,
+          "wide": 0.9964920339559293
+        },
+        "mapped": 6840,
+        "hinge3": [
+          "20479"
+        ],
+        "saved": 1140,
+        "upperEntries": [
+          "20018",
+          "20099",
+          "20287",
+          "20331",
+          "20518"
+        ],
+        "fourthToThird": [
+          "20007",
+          "20078",
+          "20179",
+          "20506"
+        ],
+        "betweenOrders": 309,
+        "betweenEB": 21
+      }
+    }
+  },
+  "negativeControls": 19,
+  "evidence": {
+    "native-visit124": "856bc66a24a8cf72f5268b0b89c154f0ff91fa17d838d3fec14a3ce395045958",
+    "web-visit124": "f8e4d81d49978ea16188d2b11caa989ec7656950f6c3bd7d05f96032c868fd16"
+  },
+  "screenshots": {
+    "queen-pair124": "ed3bedf08de8826e5fca22a41d336b3fb7e8536c7f49c0259007225632a58933",
+    "inverse-pair124": "48ec1ee6abfea024792223e40059a3abfc311459c2774383e7244cc54645b66f",
+    "eb-pair124": "b6705b37c85efa2da9cdaeb0bf92b7f051438c1fb2a70167f4948f46308384f5",
+    "eb-wide124": "c2a6315c4be1835f7648703d049be41170ce19fa40a4ec1e80e4f89c88e41fb6"
+  }
+}

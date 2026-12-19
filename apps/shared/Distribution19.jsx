@@ -52,6 +52,33 @@ function mode(e) {
   return e.altKey ? 'subtract' : e.ctrlKey || e.metaKey ? 'toggle' : e.shiftKey ? 'add' : 'replace';
 }
 
+function LinkedMap130({theme,counts}){
+  const total=theme.legend.reduce((sum,r)=>sum+r.count,0);
+  const n=counts.reduce((a,b)=>a+b,0);
+  const pct=(a,b)=>b?(100*a/b).toFixed(1)+'%':'—';
+  return <div className="d19-data" data-summary130={n} style={{maxHeight:175}}>
+    <table aria-label="Selected distribution across map classes">
+      <thead><tr>
+        <th>Map · {theme.field}</th><th>All</th><th>Selected</th><th>Expected</th>
+        <th>Share of all</th><th>Share of selection</th>
+      </tr></thead>
+      <tbody>{theme.legend.map(({count,label,color},i)=>{
+        const value=counts[i];
+        return <tr key={i} data-map130={i} data-active={value} data-count={count}>
+          <td style={{textAlign:'left'}}><i style={{background:color}}/>{label}</td>
+          <td>{count}</td><td>{value}</td>
+          <td data-expected130>{total?(count*n/total).toFixed(2):'—'}</td>
+          {[[count,total,color],[value,n,'#e97c30']].map(([v,d,ink],k)=>
+            <td key={k} style={{background:'linear-gradient(to right, '+ink+'33 '+(d?100*v/d:0)+'%, transparent 0)'}}>
+              {pct(v,d)}
+            </td>)}
+        </tr>;
+      })}</tbody>
+      <tfoot><tr><th>Total</th><td>{total}</td><td>{n}</td><td colSpan={3}>Expected counts assume proportional selection</td></tr></tfoot>
+    </table>
+  </div>;
+}
+
 function ClassificationComparison({result,base,selected,onSelect}){
   const pair=useMemo(()=>{
     const groups=new Map();
@@ -131,7 +158,7 @@ function Precision({label, value, onChange}) {
   </label>;
 }
 
-export function Distribution19({ kind, data, selected=[], onSelect, onPreview, onCancel, onClose, onStatistics, run, time, mapTheme, profiles=[] }) {
+export function Distribution19({ kind, data, selected=[], onSelect, onPreview, onCancel, onClose, onStatistics, run, time, mapTheme, mapCounts, profiles=[] }) {
   const histogram = kind === 'HISTOGRAM';
   const columns = Object.keys(data.columns);
   const [source, choose] = useState(() => columns.includes(data.x) ? data.x : columns[0]);
@@ -158,6 +185,10 @@ export function Distribution19({ kind, data, selected=[], onSelect, onPreview, o
   // the actual profile should invalidate the histogram or a retained brush.
   const profile = JSON.stringify(profiles.find(p=>'custom:'+p.title === method));
   const active = method.startsWith('custom:') && !profile ? 'histogram' : method;
+  const [mapStats,showMap]=useState(false);
+  const [operation,brush]=useState('replace');
+  const apply=(slots,mode='replace')=>onSelect(slots,mode==='replace'?operation:mode);
+  const liveMap=histogram&&mapCounts?.length>0&&mapTheme?.legend?.length===mapCounts.length;
   const [compare,compareMap]=useState(false);
   const compatible=histogram&&profile&&mapTheme?.method===active&&mapTheme.field!==field&&columns.includes(mapTheme.field);
   const baseField=compatible&&compare?mapTheme.field:null;
@@ -292,22 +323,28 @@ export function Distribution19({ kind, data, selected=[], onSelect, onPreview, o
         {histogram ? <>
           <button data-choose-intervals onClick={()=>show('intervals')}>Choose Intervals{active==='histogram'?' · '+intervals:'…'}</button>
           {classification}
-          {compatible&&<button data-compare114 aria-pressed={compare} onClick={()=>compareMap(!compare)}>Compare with map</button>}
+          <select aria-label="Bin selection" value={operation} onChange={e=>brush(e.target.value)}>
+            <option value="replace">New selection</option><option value="add">Add to selection</option>
+            <option value="subtract">Remove from selection</option><option value="toggle">Toggle selection</option>
+          </select>
+          {liveMap&&<button data-map-summary130 aria-pressed={mapStats} onClick={()=>{showMap(!mapStats);compareMap(false);}}>Map distribution</button>}
+          {compatible&&<button data-compare114 aria-pressed={compare} onClick={()=>{compareMap(!compare);showMap(false);}}>Compare with map</button>}
         </> : <label>Hinge
           <select aria-label="Hinge" value={hinge} onChange={e=>changeHinge(+e.target.value)}>
             <option value="1.5">1.5</option><option value="3">3.0</option>
           </select>
         </label>}
-        <label><input type="checkbox" checked={showStats&&!baseField} onChange={()=>{stats(baseField?true:!showStats);compareMap(false);}} />Display Statistics</label>
+        <label><input type="checkbox" checked={showStats&&!baseField&&!mapStats} onChange={()=>{stats(baseField||mapStats?true:!showStats);compareMap(false);showMap(false);}} />Display Statistics</label>
       </div>
       {group && <div className="xp-row xp-controls">{timeOptions}</div>}
       {error && <div className="d19-alert" role="alert">{error} <button onClick={()=>warn('')}>Dismiss</button></div>}
       {dynamic ? <TimeBox20 {...{group,time,data,queue,submit,exportPlot,selected,onSelect,onPreview,onCancel,onStatistics}}
         settings={{hinge,digits,axisDigits,showStats,axes,markColor,fixed,count,index}}/> :
         !options ? <div className="xp-empty" role={response?.error?'alert':'status'}>{response?.error || 'Calculating…'}</div> : <>
-        <Plot {...{options,data,selected,onSelect,onPreview,onCancel,exportPlot}} probe={Boolean(onStatistics)}/>
-        {baseField&&current&&response?.base&&<ClassificationComparison {...{result,base:response.base,selected,onSelect}}/>}
-        {!baseField&&showStats && histogram && <IntervalTable {...{bins:result.bins,digits,selected,onSelect,markColor,unique:options.unique}}/>}
+        <Plot {...{options,data,selected,onCancel,exportPlot}} onSelect={apply} onPreview={onPreview?((slots,mode)=>onPreview(slots,mode==='replace'?operation:mode)):undefined} probe={Boolean(onStatistics)}/>
+        {baseField&&current&&response?.base&&<ClassificationComparison {...{result,base:response.base,selected,onSelect:apply}}/>}
+        {liveMap&&mapStats&&<LinkedMap130 theme={mapTheme} counts={mapCounts}/>}
+        {!baseField&&!(liveMap&&mapStats)&&showStats && histogram && <IntervalTable {...{bins:result.bins,digits,selected,onSelect:apply,markColor,unique:options.unique}}/>}
         <div className="xp-foot">
           <span>{current ? 'Linked selection' : 'Calculating…'}</span>
           {showStats && <>
@@ -345,7 +382,7 @@ export function Distribution19({ kind, data, selected=[], onSelect, onPreview, o
       {histogram && <label><input type="checkbox" checked={unique} onChange={toggle} />Set as Unique Value</label>}
       <Precision label="Set Display Precision" value={digits} onChange={precision}/>
       <Precision label="Set Display Precision on Axes" value={axisDigits} onChange={axisPrecision}/>
-      <label><input type="checkbox" checked={showStats&&!baseField} onChange={()=>{stats(baseField?true:!showStats);compareMap(false);}} />Display Statistics</label>
+      <label><input type="checkbox" checked={showStats&&!baseField&&!mapStats} onChange={()=>{stats(baseField||mapStats?true:!showStats);compareMap(false);showMap(false);}} />Display Statistics</label>
       <label><input type="checkbox" checked={axes} onChange={()=>showAxes(!axes)} />{histogram?'Show Axes':'Show Vertical Axis'}</label>
       <label><input type="checkbox" checked={status} onChange={()=>showStatus(!status)} />Show Status Bar</label>
       <b>Color</b>

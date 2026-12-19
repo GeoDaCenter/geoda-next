@@ -185,4 +185,4 @@ async function visit68(h){
   return {passed:true,distribution,pcp};
 }
 
-module.exports={visit68};
+module.exports={visit68,histogram68};

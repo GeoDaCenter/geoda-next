@@ -98,8 +98,7 @@ function markdown(index){
 function batches(){
   const ids=names=>names.map(s=>Number(s.match(/\d+/)[0])).sort((a,b)=>a-b);
   const all=ids(fs.readdirSync(__dirname).filter(s=>/^book\d+_gate\.py$/.test(s))).filter(n=>n>=17);
-  assert(all.length>=11);
-  assert.deepEqual(all,Array.from(all.keys(),i=>i+17));
+  assert.deepEqual(all,read('tests/lessons/batches.json'),'Missing or unexpected textbook gate');
   const recorded=ids(fs.readdirSync(dir).filter(s=>/^book\d+$/.test(s)));
   assert.deepEqual(recorded,all,'Missing or unexpected textbook results');
   return all;

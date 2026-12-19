@@ -1,0 +1,61 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/13": {
+      "sections": [
+        "1/13.3",
+        "1/13.3.1",
+        "1/13.3.2",
+        "1/13.4",
+        "1/13.4.3.1",
+        "1/13.4.3.2",
+        "1/13.4.3.3"
+      ],
+      "result": {
+        "queen": {
+          "links": [
+            72,
+            246,
+            38,
+            38,
+            0
+          ],
+          "i": 0.601129005163678,
+          "selected": [
+            77,
+            38,
+            16,
+            22
+          ]
+        },
+        "rook": {
+          "links": [
+            64,
+            228,
+            33,
+            33,
+            0
+          ],
+          "i": 0.6287919536975329,
+          "selected": [
+            77,
+            37,
+            15,
+            22
+          ]
+        }
+      }
+    }
+  },
+  "negativeControls": 8,
+  "evidence": {
+    "native-visit122": "dbf0231f871e145098bfb37f3ff091a4bed028714fe8c9832afd530542c26f7c",
+    "web-visit122": "1830c349814492f48a7caff6421413a9edb35b35cf881bb174d2cafb4f26b9c0",
+    "inference34": "2138917d76dc594de66e006ed0ba63223c20fe0996c3d1431f2d26f2b555b474"
+  },
+  "screenshots": {
+    "queen-signs122": "6f855ced25e2505d744a2310b837f0f4c4c7650cc19dd44356cbd087f415c763",
+    "rook-signs122": "8b60826e8465ccf6d74b098c136d676cbba8e5487b4b0159f2171b9b9c451286"
+  }
+}

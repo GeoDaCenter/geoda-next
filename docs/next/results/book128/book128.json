@@ -1,0 +1,52 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/13": {
+      "sections": [
+        "1/13.6.2",
+        "1/13.6.2.1",
+        "1/13.6.2.2"
+      ],
+      "result": {
+        "n": 77,
+        "rook": {
+          "p": 0.005,
+          "seed": 12345,
+          "mean": -0.006428794192299733,
+          "sd": 0.07183318850420414,
+          "z": 8.84299807814678,
+          "permutations": 199
+        },
+        "queen": {
+          "p": 0.001,
+          "seed": 123456789,
+          "mean": -0.01252129707759591,
+          "sd": 0.06955690693533528,
+          "z": 8.822277028674721,
+          "permutations": 999
+        },
+        "localRanges": 2,
+        "localCounts": [
+          50,
+          10,
+          17,
+          0,
+          0
+        ],
+        "mapChecks": 154,
+        "high": 19
+      }
+    }
+  },
+  "negativeControls": 18,
+  "evidence": {
+    "native-visit128": "3abe399d4d64c4270b5b9b22b05c0d8431b3b2cdc6db09c422704d01bd68a697",
+    "web-visit128": "d628a405e4dde47385df21d3eedc593d2e637fbd7e693df46b8eb96b2ef7a085"
+  },
+  "screenshots": {
+    "preferences128": "e3f9e88d573834d0dd58df6bfa92ad04e0acb8c3486f9204ccad7b39e7455055",
+    "local-seed128": "07bc9a3bb7aba16eebab74e796ce38205682bb9ad23e1ede207546460def43c4",
+    "default-seed128": "862cff706b4f99e9692389f7d5fb3ef0468bdc7b013773327e8359ea9e7522b2"
+  }
+}

@@ -33,6 +33,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
         facet: v.facet,
         ...(['weights22','categories','HISTOGRAM','timeEditor','timePlayer','pcp','bubble','conditional'].includes(v.kind)?{theme:s.theme}:
           s.theme.time?{theme:{time:s.theme.time}}:{}),
+        ...(v.kind==='HISTOGRAM'?{legendCounts:s.legendCounts}:{}),
         probe: require('../shared/visit.cjs').nativeVisit(process.env)>=20 || process.env.GEODA_M5 === '1',
       });
   }

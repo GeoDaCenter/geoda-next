@@ -3,7 +3,7 @@ import {useBrush} from './Brush.jsx';
 import {inside} from './rectangle.mjs';
 import {mapLayout} from './geometry18.mjs';
 import {Cartogram60} from './Cartogram60.jsx';
-import {movieFrame,nextFrame,matchLegend} from './statmaps19.mjs';
+import {movieFrame,manualFrame,nextFrame,matchLegend} from './statmaps19.mjs';
 import {moveCategory,transpose} from './legend34.mjs';
 import {compactLegend} from './Theme.jsx';
 import maps from './statmaps19.json';
@@ -63,46 +63,75 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   </div>;
 }
 
-function Movie({result,keys,links,field}){
-  const {order,left}=result;
-  const [frame,seek]=useState(0),[cumulative,accumulate]=useState(true);
-  const [playing,play]=useState(false),[loop,repeat]=useState(false),[reverse,flip]=useState(false),[speed,rate]=useState(2);
-  const selector=useRef();
-  selector.current=links.onSelect;
-  function show(i,c=cumulative){
-    seek(i);
-    selector.current(movieFrame(order,i,c),'replace');
-  }
-  function step(back){
-    const next=nextFrame(frame,order.length,back,loop);
-    if(next===null){play(false);return;}
-    show(next);
-  }
+function Movie({result,keys,links,field,descending,selected,rev}){
+  // Keep the position and controls alive while the next field/order loads.
+  // Initial opening must not clear a selection from another view.
+  const [position,seek]=useState(null),[cumulative,accumulate]=useState(true);
+  const [playing,play]=useState(false),[loop,repeat]=useState(true),[reverse,flip]=useState(false),[speed,rate]=useState(3);
+  const {order,left}=result||{},count=order?.length||0;
+  const frame=Math.min(position?.rank??0,count);
+  const request=useMemo(()=>order&&position?movieFrame(order,frame,cumulative):null,
+    [order,position,frame,cumulative]);
+  const shown=request&&request.length===selected.size&&request.every(i=>selected.has(i));
+  const last=useRef(null),pending=useRef(null);
   useEffect(()=>{
-    if(!playing)return;
-    const timer=setTimeout(()=>step(reverse),1000/speed);
+    // One request per revision. A rapid drag keeps only the latest rank
+    // while the shared selection is still applying the previous one.
+    if(!request||pending.current===rev)return;
+    if(last.current!==request){
+      last.current=request;
+      if(!shown){
+        pending.current=rev;
+        links.onSelect(request,'replace');
+      }
+    }else if(!shown&&playing){
+      // A brush in another view takes precedence over the movie timer.
+      play(false);
+    }
+  },[request,shown,rev,links,playing]);
+  const show=rank=>seek({rank});
+  useEffect(()=>{
+    if(!playing||!shown)return;
+    const next=nextFrame(frame,count,reverse,loop);
+    if(next===null){play(false);return;}
+    const timer=setTimeout(()=>show(next),1000/speed);
     return ()=>clearTimeout(timer);
-  },[playing,frame,speed,loop,reverse,cumulative]);
+  },[playing,request,shown,frame,count,speed,loop,reverse]);
+  if(!order)return null;
   const slot=order[frame-1];
+  function step(back){
+    play(false);
+    show(manualFrame(frame,count,back));
+  }
   return <div className="movie-tools">
     <p>Animation · {field}</p>
-    <output data-frame={frame}>{frame?frame+' / '+order.length+' · ID '+keys[slot]+' · '+format(left.values[slot]):'Ready · '+order.length+' records'}</output>
-    <input aria-label="Observation" id="movie-frame" type="range" min={0} max={order.length} value={frame}
-      onChange={e=>{play(false);show(+e.target.value);}}/>
+    <output data-frame={frame} data-linked={!!shown} data-record={frame?slot+1:''}
+      data-key={frame?keys[slot]:''} data-value={frame?left.values[slot]:''}>
+      {frame?frame+' / '+count+' · Obs. '+(slot+1)+' · ID '+keys[slot]+' · '+format(left.values[slot]):'Ready · '+count+' records'}
+    </output>
+    <div>
+      <input aria-label="Observation" id="movie-frame" type="range" min={0} max={count} value={frame}
+        onChange={e=>{play(false);show(+e.target.value);}}/>
+      <small className="movie-range">
+        <span>{descending?'Max':'Min'} {format(left.values[order[0]])}</span>
+        <span>{descending?'Min':'Max'} {format(left.values[order[count-1]])}</span>
+      </small>
+    </div>
     <div className="stat-row">
-      <button id="movie-back" aria-label="Step backward" onClick={()=>{play(false);step(true);}}>◀◀</button>
-      <button id="movie-play" onClick={()=>{
-        if(!playing)show(nextFrame(frame,order.length,reverse,true));
+      <button id="movie-back" aria-label="Step backward" onClick={()=>step(true)}>◀◀</button>
+      <button id="movie-play" aria-pressed={playing} onClick={()=>{
+        if(!playing)show(nextFrame(frame,count,reverse,true));
         play(!playing);
       }}>{playing?'Pause':'Play'}</button>
-      <button id="movie-next" aria-label="Step forward" onClick={()=>{play(false);step(false);}}>▶▶</button>
+      <button id="movie-next" aria-label="Step forward" onClick={()=>step(false)}>▶▶</button>
     </div>
-    <label>Speed · {speed} steps/s<input aria-label="Speed" type="range" min={1} max={10} value={speed} onChange={e=>rate(+e.target.value)}/></label>
-    <label><input type="checkbox" checked={loop} onChange={e=>repeat(e.target.checked)}/> Loop</label>
-    <label><input type="checkbox" checked={reverse} onChange={e=>flip(e.target.checked)}/> Reverse</label>
-    <label><input id="movie-cumulative" type="checkbox" checked={cumulative}
-      onChange={e=>{accumulate(e.target.checked);if(frame)show(frame,e.target.checked);}}/> Cumulative</label>
-    <button onClick={()=>{play(false);show(0);}}>Reset</button>
+    <label>Speed · {speed} steps/s<input id="movie-speed" aria-label="Speed" type="range" min={1} max={10} value={speed} onChange={e=>rate(+e.target.value)}/></label>
+    <div className="movie-modes">
+      <label><input id="movie-loop" type="checkbox" checked={loop} onChange={e=>repeat(e.target.checked)}/> Loop</label>
+      <label><input id="movie-reverse" type="checkbox" checked={reverse} onChange={e=>flip(e.target.checked)}/> Reverse</label>
+      <label><input id="movie-cumulative" type="checkbox" checked={cumulative} onChange={e=>accumulate(e.target.checked)}/> Cumulative</label>
+    </div>
+    <button id="movie-reset" onClick={()=>{play(false);show(0);}}>Reset</button>
   </div>;
 }
 
@@ -141,7 +170,7 @@ function Tool({kind,state,owner,send,query,onClose,meta,outline}){
       if(x.some(v=>!v)||match&&new Set(x).size!==x.length){fail('Select two or more distinct integer fields.');return;}
       try{
         const next=await live.current.query(settings);
-        if(!stale)display(next);
+        if(!stale)display(movie?{...next,settings}:next);
       }catch(e){if(!stale)fail(e.message);}
     });
     return ()=>{stale=true;links.onCancel();};
@@ -182,7 +211,7 @@ function Tool({kind,state,owner,send,query,onClose,meta,outline}){
         {movie&&<><label>Order<select id="movie-order" value={descending?'desc':'asc'} onChange={e=>desc(e.target.value==='desc')}>
           <option value="asc">Ascending</option><option value="desc">Descending</option>
         </select></label>
-        {data&&<Movie key={JSON.stringify(settings)} result={data} keys={meta.keys} links={links} field={x[0]}/>}</>}
+        <Movie result={data?.settings===settings?data:null} keys={meta.keys} field={x[0]} rev={state.rev} {...{links,descending,selected}}/></>}
         {error&&<div role="alert">{error}</div>}
         <button onClick={onClose}>Close</button>
       </fieldset>
@@ -228,6 +257,9 @@ export const css=`
 .stat-view [role=alert]{color:#912f1e}
 .stat-view small,.stat-panel header span{font-size:12px;color:#4c6881;line-height:1.5}
 .stat-view fieldset,.movie-tools{min-width:0;border:none;padding:0;display:grid;gap:12px;align-content:start;margin:14px 0 0}
+.movie-range,.movie-modes{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+.movie-range{margin-top:3px}
+.movie-modes label{display:flex;align-items:center;gap:2px;cursor:pointer}
 .movie-tools{border-top:1px solid #d6e1eb;margin:0;padding-top:14px}
 .stat-view output{padding:9px;color:#005e60;background:#ddf1f0;border-radius:5px;font-weight:600}
 .stat-row{display:flex;gap:6px}

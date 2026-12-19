@@ -57,10 +57,10 @@ module.exports=(number,visit)=>async function({getState,getTable,getToolbar,stud
       const image=await frame.webContents.capturePage();
       fs.writeFileSync(path.join(out,name+number+'.png'),image.resize({width:frame.getContentSize()[0]}).toPNG());
     },
-    async selected(n){
+    async selected(n,expectedBins){
       await until(()=>getState().selected===n&&evidence.at(-1).keys.length===n,'linked count '+n);
       const {drawn,keys,bins}=evidence.at(-1);
-      if(drawn!==3||bins.reduce((a,b)=>a+b,0)!==n)throw Error('Missed selection');
+      if(drawn!==3||(expectedBins?JSON.stringify(bins)!==JSON.stringify(expectedBins):bins.reduce((a,b)=>a+b,0)!==n))throw Error('Missed selection');
       return keys.slice().sort();
     }
   });

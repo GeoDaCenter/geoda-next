@@ -1,0 +1,40 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/2": {
+      "sections": [
+        "1/2.4.2",
+        "1/2.4.2.2"
+      ],
+      "result": {
+        "rows": 77,
+        "selected": [
+          "35"
+        ],
+        "douglas": [
+          21325.0,
+          18238.0,
+          21325.0
+        ],
+        "totals": [
+          2708500.0,
+          2695598.0,
+          2708500.0
+        ],
+        "comparisons": 64372,
+        "controls": 16
+      }
+    }
+  },
+  "negativeControls": 14,
+  "evidence": {
+    "native-visit121": "b8532b53c693669130b2d9bca90c6a6c8b8465d3afbf2140d242148fd5fac342",
+    "web-visit121": "abfbfb97b638dabc1afe988756f2bbbad571e0c0a0cd8ae82dc7d1aaa87df01c",
+    "replace121": "fbacca1dc3a154f2bc3f01c07455364b8f3609a28d8559d7c28e35dfa4871a29"
+  },
+  "screenshots": {
+    "review121": "f245967ff195da77d5c7a326a0d25552b1370ceeff937a641ed73a490a854fa0",
+    "recover121": "aa8d3268b26ae2c7e3ad8c31c7a40e22af6fc92ead67f05c67ff125aafd11cb5"
+  }
+}

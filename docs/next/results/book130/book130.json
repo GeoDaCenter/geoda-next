@@ -1,0 +1,60 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/7": {
+      "sections": [
+        "1/7.2.1.2",
+        "1/7.2.1.3",
+        "1/7.2.1.4"
+      ],
+      "result": {
+        "second": 73,
+        "both": 99,
+        "elevation": {
+          "replace": [
+            1,
+            8,
+            6,
+            12,
+            25,
+            21
+          ],
+          "add": [
+            1,
+            8,
+            6,
+            15,
+            27,
+            42
+          ],
+          "subtract": [
+            1,
+            8,
+            6,
+            12,
+            25,
+            21
+          ],
+          "toggle": [
+            1,
+            8,
+            6,
+            15,
+            27,
+            42
+          ]
+        }
+      }
+    }
+  },
+  "negativeControls": 6,
+  "evidence": {
+    "native-visit130": "5366813f93d3b79cf3262632d9c1f1623c3c1592834df92753ba9f8f49e08033",
+    "web-visit130": "bbe27fb8b338348cdaa87efa897fdeb9bf0744e02e31106f39750bec55cefac8"
+  },
+  "screenshots": {
+    "second-bin130": "fefbfcb8f8779d527f096a348dc3b9128a8734e77bae58a85d5ace3c9be3dd59",
+    "both-bins130": "6f04104dc352eb6403940a116525869a6f5fd1cdc027dd7c2a34e1fcaa92f0f3"
+  }
+}

@@ -691,6 +691,7 @@ function Workspace({ core, initial, ready }) {
             x: theme.x,
             y: theme.y,
             theme,
+            legendCounts:data.legendCounts,
             name,
             selectedSlots: selected,
             rows: rowCount,

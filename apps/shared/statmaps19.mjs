@@ -3,6 +3,14 @@ export function movieFrame(order,frame,cumulative){
   return frame===0?[]:order.slice(cumulative?0:frame-1,frame);
 }
 
+// GeoDa's Step buttons include the blank position at rank zero.
+// Continuous playback instead visits each valid record before wrapping.
+export function manualFrame(frame,count,back){
+  if(!Number.isInteger(count)||count<1||!Number.isInteger(frame)||frame<0||frame>count)
+    throw Error('Invalid animation frame');
+  return (frame+(back?count:1))%(count+1);
+}
+
 export function nextFrame(frame,count,reverse,loop){
   if(!count)return null;
   if(frame===0)return reverse?count:1;

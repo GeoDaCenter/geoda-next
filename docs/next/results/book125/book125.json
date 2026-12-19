@@ -1,0 +1,50 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/5": {
+      "sections": [
+        "1/5.5"
+      ],
+      "result": {
+        "rows": 184,
+        "rank": 21,
+        "selected": [
+          "2300200",
+          "2300754",
+          "2301000",
+          "2301208",
+          "2301703",
+          "2302206",
+          "2303501",
+          "2303956",
+          "2304459",
+          "2304707",
+          "2305266",
+          "2306207",
+          "2306553",
+          "2306603",
+          "2309607",
+          "2310209",
+          "2310852",
+          "2310951",
+          "2311959",
+          "2312809",
+          "2313500"
+        ],
+        "missing": 5,
+        "frames": 1480
+      }
+    }
+  },
+  "negativeControls": 8,
+  "evidence": {
+    "native-visit125": "d3acaa48fad301ed7b7aad48dfb0c2475754256407bff92f0eb270e0fa06c736",
+    "web-visit125": "4dc0613b5abbdef4041f43b3fc292c3e61917e1bd22e9c1685a741bf3bb590bf",
+    "movie125": "c61d844fad029a831a1a0915a51e2c4d31cdd52cd960e8875a764c501446d9d1"
+  },
+  "screenshots": {
+    "moviecut125": "9199cb5b045c6003280c069fb238cfc40379ac2ef0ff90f139c32cd6b547bea2",
+    "moviedesc125": "40a060b4a3e5a60e2c1571190a6316b3024c167d1ecc6b5d376a23daf3bde7a8"
+  }
+}

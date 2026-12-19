@@ -60,10 +60,10 @@ async function run(ctx){
     },
     toolbar:invoke,study:invoke,table:invoke,
     async capture(){},
-    async selected(n){
+    async selected(n,expectedBins){
       await ctx.settled();
       const {selected,scene,bins}=ctx.state();
-      if(ctx.drawn()!==ctx.state()||selected.length!==n||bins.reduce((a,b)=>a+b,0)!==n)
+      if(ctx.drawn()!==ctx.state()||selected.length!==n||(expectedBins?JSON.stringify(bins)!==JSON.stringify(expectedBins):bins.reduce((a,b)=>a+b,0)!==n))
         throw Error('Draw mismatch '+JSON.stringify({n,bins,selected:selected.length}));
       return Array.from(selected,i=>scene.keys[i]).sort();
     }

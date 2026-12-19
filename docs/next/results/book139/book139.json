@@ -1,0 +1,49 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "2/12": {
+      "sections": [
+        "2/12.3.1.2",
+        "2/12.3.2.1"
+      ],
+      "result": {
+        "cells": 1440,
+        "linked": {
+          "kmeans-skater": [
+            31,
+            21,
+            4
+          ],
+          "schc-redcap": [
+            21,
+            16,
+            2
+          ]
+        },
+        "ranking": [
+          "schc-redcap",
+          "kmeans-ward",
+          "skater-schc",
+          "skater-redcap",
+          "kmeans-redcap",
+          "kmeans-schc",
+          "ward-redcap",
+          "ward-schc",
+          "kmeans-skater",
+          "ward-skater"
+        ]
+      }
+    }
+  },
+  "negativeControls": 11,
+  "evidence": {
+    "native-visit139": "b0c1de19ed7fc5827a3fb8a85e27d8ad5464f391e742ee355c31925755295fe7",
+    "web-visit139": "d5630fdf2eef55fb62875712cb83ca3ab84a9306176b57f8cbe7b38df3fb2d22",
+    "information139": "1064a3f968c936bcf35bc4740e00c4b7c70ef596cdd772cc1290116a6526ff8e"
+  },
+  "screenshots": {
+    "negative139": "e5c11eab5749f7cba8d04aa18e9c802e236e0f2ccfcb8062d2ff13fdbf823b3e",
+    "match139": "76bbbbdcd4149f288aaceb20a897896ffc165f953cbb92d14e5e3a06c5a9eda3"
+  }
+}

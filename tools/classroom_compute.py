@@ -21,8 +21,9 @@ def ui(name):
 def batches():
     ids=sorted(int(p.name[4:]) for p in RESULTS.iterdir() if re.fullmatch('book[0-9]+',p.name))
     scripts=sorted(int(p.stem[4:-5]) for p in (ROOT/'tools').glob('book[0-9]*_gate.py') if re.fullmatch(r'book[0-9]+_gate',p.stem))
-    check(len(ids)>0 and ids==list(range(17,max(ids)+1))==[n for n in scripts if n>=17],
-          'Expected a continuous sequence of archived gates')
+    registered=json.loads((ROOT/'tests/lessons/batches.json').read_bytes())
+    check(ids and ids==registered==[n for n in scripts if n>=17],
+          'Expected an archive and gate for every registered lesson')
     return ids
 
 def check_batch(fresh,n):
@@ -67,7 +68,7 @@ def verify(fresh):
     ids=batches()
     if planned.is_file():
         start=json.loads(planned.read_bytes())
-        check(start and start==ids[:len(start)],'Changed lesson plan')
+        check(start and start==[n for n in ids if n in start],'Changed lesson plan')
         ids=start
     runs={n:check_batch(fresh,n) for n in ids}
     names=set().union(*(v['fresh'] for v in runs.values()))

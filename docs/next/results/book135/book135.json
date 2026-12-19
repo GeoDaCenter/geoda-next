@@ -1,0 +1,46 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "2/6": {
+      "sections": [
+        "2/6.3.4.2"
+      ],
+      "result": {
+        "rows": 20,
+        "linked": [
+          200,
+          107,
+          70,
+          154
+        ],
+        "intervals": [
+          {
+            "from": 5,
+            "to": 8,
+            "gain": 0.1020293887041549,
+            "relative": 17.49998662424946,
+            "perGroup": 0.0340097962347183
+          },
+          {
+            "from": 8,
+            "to": 15,
+            "gain": 0.10132938451027451,
+            "relative": 14.791425131201482,
+            "perGroup": 0.014475626358610645
+          }
+        ]
+      }
+    }
+  },
+  "negativeControls": 11,
+  "evidence": {
+    "native-visit135": "16acb51d7b165d0bd50fac04bbf8177725505dfca20083bde8921dbd0e8e9dad",
+    "web-visit135": "2bf0a92c4cb2d5e8503c6420ec47736bb70727818e15746db146eb5f8d33fc43",
+    "elbow135": "10fbd81a2ddd395b39accb21c54d0c323e71d7d7add65061c886d7f63ff058de"
+  },
+  "screenshots": {
+    "evolution135": "d88b0b3317a397a5db78afdb66cc432c6eb07c92730665c6e6ebc1abc9942450",
+    "refit135": "87dfe7909ec656b91d7bcd53a4884c2d358791657c23b2f5d3571614fd34f84f"
+  }
+}

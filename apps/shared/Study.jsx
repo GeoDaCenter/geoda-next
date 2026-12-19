@@ -141,7 +141,7 @@ function StatisticalStudy({ kind, state, query, send, onClose, owner }) {
       ) : ['kmeans', 'kmedians', 'ward', 'regression'].includes(kind) ? (
         <Models {...props} onSpatial={setSpatial}/>
       ) : kind==='HISTOGRAM' || kind==='box' ? (
-        <Distribution19 {...props} profiles={state.theme?.profiles} mapTheme={state.theme} />
+        <Distribution19 {...props} profiles={state.theme?.profiles} mapTheme={state.theme} mapCounts={state.legendCounts} />
       ) : kind==='averages' ? (
         <Averages20 {...props} />
       ) : kind==='SCATTER' ? (
