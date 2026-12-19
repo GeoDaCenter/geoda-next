@@ -339,6 +339,7 @@ impl Data {
             if let Some(style)=self.neighbor_style() { info["neighbors"]=json!(style); }
             info["weightNames"]=json!(self.weights22.entries.iter().map(|e|&e.name).collect::<Vec<_>>());
         }
+        if self.table.dataset().source_order { info["sourceOrder"]=json!(true); }
         if let Some(previous)=&self.table.previous { previous.describe(&mut info); }
         if !self.associations.is_empty() { info["associations"]=json!(self.association_config()); }
         info

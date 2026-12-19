@@ -2,6 +2,44 @@ import React from 'react';
 
 const number=(x,places=5)=>Number.isFinite(x)?x.toFixed(places):'—';
 const tail=x=>x>0&&x<.00001?x.toExponential(4):number(x,6);
+function Signs122({signs,incidence,select}){
+  const [scope,set]=React.useState('both');
+  const [filter,choose]=React.useState(31);
+  const slots=React.useMemo(()=>{
+    const mask=(scope==='to'?0:filter)|(scope==='from'?0:filter<<5);
+    const ids=[];
+    incidence.forEach((v,i)=>{if(mask&v)ids.push(i)});
+    return ids;
+  },[incidence,filter,scope]);
+  const stats=['weight','moran','geary','gap'];
+  const sum=key=>signs.reduce((n,row,i)=>n+((filter&(1<<i))?row[key]:0),0);
+  const cells=row=>stats.map(key=><td key={key}>{number(row[key],key==='gap'?2:5)}</td>);
+  return <details data-signs122>
+    <summary style={{cursor:'pointer',color:'#046e72',fontWeight:600}}>Contributions by high and low neighbors</summary>
+    <p>Each row describes directed links relative to the overall mean. This is a decomposition of global statistics, not a LISA significance test.</p>
+    <div className="xp-row">
+      {[[31,'All links'],[3,'Same side'],[12,'Opposite sides']].map(([mask,label])=>
+        <button type="button" key={mask} data-mask122={mask} aria-pressed={filter===mask} onClick={()=>choose(mask)}>{label}</button>)}
+      <select value={scope} aria-label="Linked endpoints" onChange={e=>set(e.target.value)}>
+        <option value="both">Both ends</option><option value="from">Origins</option><option value="to">Destinations</option>
+      </select>
+      <button type="button" data-count122={slots.length} disabled={!slots.length} onClick={e=>select(slots,e)}>Select {slots.length}</button>
+    </div>
+    <table aria-label="Contributions to global statistics">
+      <thead><tr><th>From → To</th><th>Links</th><th>Σ weights</th><th>Moran’s I</th><th>Geary’s c</th><th>Mean |Δ|</th></tr></thead>
+      <tbody>{signs.map((row,k)=><tr key={k} data-row122={JSON.stringify(row)}
+        style={{background:filter&(1<<k)?'#e7f4f3':'transparent'}}>
+        <td><label><input type="checkbox" data-pair122={k} checked={Boolean(filter&(1<<k))}
+          onChange={()=>choose(filter^(1<<k))}/>{['High → High','Low → Low','High → Low','Low → High','At mean'][k]}</label></td>
+        <td>{row.links}</td>{cells(row)}</tr>)}</tbody>
+      <tfoot><tr data-sum122={JSON.stringify(stats.map(sum))} style={{fontWeight:650}}>
+        <th>Contribution</th><td>{sum('links')}</td>{cells(Object.fromEntries(stats.map(k=>[k,sum(k)])))}
+      </tr></tfoot>
+    </table>
+    <p>Totals keep the full-sample denominators. Select one or both ends of the checked links to highlight unique records.</p>
+  </details>;
+}
+
 export function Inference34({value,keys,select}){
   if(!value)return null;
   const {i,c,n,meanGap,expected,s0,s1,s2,b2,pairs}=value;
@@ -40,6 +78,7 @@ export function Inference34({value,keys,select}){
       })}</tbody>
     </table>
     <p>Both rows use a normal approximation. For an empirical pseudo p-value, choose Randomization… in the plot.</p>
+    {value.signs&&<Signs122 signs={value.signs} incidence={value.incidence} select={select}/>}
     <h4>Neighbor pairs</h4>
     <table aria-label="Linked pairs">
       <thead><tr><th>Compare</th><th>Select both IDs</th><th>wᵢⱼ</th><th>zᵢ × zⱼ</th><th>|xᵢ − xⱼ|</th></tr></thead>

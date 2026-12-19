@@ -1,0 +1,42 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "2/6": {
+      "sections": [
+        "2/6.3.1"
+      ],
+      "result": {
+        "loadings": 64,
+        "retained": [
+          5,
+          4,
+          3,
+          3
+        ],
+        "linked": [
+          133,
+          112
+        ],
+        "fit": 0.6850549126366954,
+        "errors": {
+          "cppScore": 2.578705711453466e-05,
+          "cppLoading": 3.144686964939858e-06,
+          "doubleLoading": 6.206146707654625e-14,
+          "eigenScore": 8.171241461241152e-14
+        },
+        "boundary": "PC2 and PC4 are reversed for the chapter. The full precision magnitudes for EP_UNINSUR and EP_NOVEH on PC2 are less than .30. Eigen float and double SVD may have opposite signs before orientation."
+      }
+    }
+  },
+  "negativeControls": 12,
+  "evidence": {
+    "native-visit107": "4fadd4667e3bbe729d9633ccf7f3db437f8d6d76f70bec6308813d97ef13ced4",
+    "web-visit107": "b9faca0902590835c31f0be25698453c0bc7606b55ac0c6716400c0bd9fa2948",
+    "loadings107": "d85b9da637bce385abf45ea5c6c718465d1c392b4c400f7d85fbe0cc19c82f90"
+  },
+  "screenshots": {
+    "above107": "7783fd577b496564837c48aa4807657989e51579a82d781908c411af9ea60ae1",
+    "below107": "20afc7d473c103d71cab7e9d447fdf1269edf76124b756079ac8e01834aa178b"
+  }
+}

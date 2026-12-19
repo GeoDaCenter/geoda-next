@@ -1,0 +1,43 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/2": {
+      "sections": [
+        "1/2.2.1",
+        "1/2.2.1.1",
+        "1/2.2.1.2",
+        "1/2.2.1.3"
+      ],
+      "result": {
+        "source": "https://lanselin.github.io/introbook_vol1/pics/pics02/02_6_gml.png",
+        "points": 52641,
+        "rows": 77,
+        "attributes": 6,
+        "printedXY": 28,
+        "keys": [
+          "35",
+          "36",
+          "37",
+          "38"
+        ],
+        "gml": [
+          "2",
+          "3.2"
+        ],
+        "reopens": 2
+      }
+    }
+  },
+  "negativeControls": 13,
+  "evidence": {
+    "native-visit101": "e1ae5e9413b82d883615eb68f83803337ee3b65904b3a8c75bb3d8b92d562d21",
+    "web-visit101": "569524f29518616537bc18350c2b478fd011392caed7c00132dab9255c7f4783",
+    "recent101": "e987706335ed1f9a4afd339bb69b585d549b68f37581d5ca1cc0a4b97ce335b0",
+    "Chicago101.geojson": "91fc12ca0fe5297a06432799c47adfb8c80b0cea6da9ddd56591fa0f1d10bd7f"
+  },
+  "screenshots": {
+    "gml3101": "415e58fb25c3c3dae93d911e20ac05a85ca40a9a24393f922aefa634b9cc5f7c",
+    "recent101": "2106ebd7f42e7566eae2755366bdac2cd1b11adf2330792f612c483a74f6b92b"
+  }
+}

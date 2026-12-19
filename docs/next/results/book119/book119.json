@@ -1,0 +1,107 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "2/10": {
+      "sections": [
+        "2/10.3.2.2"
+      ],
+      "result": {
+        "cases": {
+          "size12": {
+            "k": 12,
+            "eligible": 3,
+            "blocked": 169,
+            "sides": [
+              [
+                15,
+                0,
+                0,
+                0
+              ],
+              [
+                21,
+                0,
+                0,
+                0
+              ]
+            ],
+            "linked": 15
+          },
+          "size14": {
+            "k": 13,
+            "eligible": 0,
+            "blocked": 171,
+            "sides": [
+              [
+                9,
+                0,
+                1,
+                0
+              ],
+              [
+                15,
+                0,
+                0,
+                0
+              ]
+            ],
+            "linked": 9
+          },
+          "size15": {
+            "k": 13,
+            "eligible": 0,
+            "blocked": 171,
+            "sides": [
+              [
+                9,
+                0,
+                1,
+                0
+              ],
+              [
+                15,
+                0,
+                0,
+                0
+              ]
+            ],
+            "linked": 9
+          },
+          "pop7": {
+            "k": 6,
+            "eligible": 0,
+            "blocked": 178,
+            "sides": [
+              [
+                18,
+                586828,
+                0,
+                258410
+              ],
+              [
+                25,
+                595634,
+                0,
+                249604
+              ]
+            ],
+            "linked": 18
+          }
+        },
+        "cuts": 1041,
+        "boundary": "C++ and Rust return 13 regions for requests 13\u201315 with minimum size 10. The text mentions 15. Only the remaining tree edges are tested, not all alternative partitions."
+      }
+    }
+  },
+  "negativeControls": 12,
+  "evidence": {
+    "native-visit119": "06187c85a5adc84e73b4423fa8c254d36014740dcf8a28f120d1e1baa9aa70c6",
+    "web-visit119": "2a9fc9848428c555a2225f0cf55a85aeecd5af2fbe8fd2f6771267af6bace454",
+    "bounds119": "b812d32a6be8bc537b2e8c3075365caf4249df9dbd5bcd4cdb1faa6b19e15a45"
+  },
+  "screenshots": {
+    "size119": "e19f196ad1ebdeb05afcfee473b15dda462b4b224383533aeb44e0fb93f30293",
+    "pop119": "dcce87f72543bea8198eccc0c5b03faf4e62b4252cd2bfef5cf536abadb9a6e4"
+  }
+}

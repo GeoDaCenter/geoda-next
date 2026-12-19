@@ -38,12 +38,63 @@ const distributionStyle = `
  padding:1px 4px;border:1px solid transparent;background:transparent;color:#086a76}
 .d19 .d19-data button:hover{background:#e3f2f4}
 .d19 .d19-data td i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
+.d19 .d114{max-height:210px}
+.d19 .d114>div{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:5px 12px;font-size:12px}
+.d19 .d114>div button{margin-left:0;border:1px solid #c7dce3;background:#f2f9fb}
+.d19 .d114 tbody th{position:static}
+.d19 .d114 td button{width:100%;font-variant-numeric:tabular-nums}
+.d19 .d114 button:disabled{opacity:.5}
 .d19[data-status=false] .xp-caption{display:none}
 .d19 .d19-alert{font-size:12px;padding:6px 15px;color:#8a301a;background:#fff1ec}
 `;
 
 function mode(e) {
   return e.altKey ? 'subtract' : e.ctrlKey || e.metaKey ? 'toggle' : e.shiftKey ? 'add' : 'replace';
+}
+
+function ClassificationComparison({result,base,selected,onSelect}){
+  const pair=useMemo(()=>{
+    const groups=new Map();
+    for(const [i,bin] of base.bins.entries())for(const id of bin.slots)groups.set(id,i);
+    const cells=base.bins.map(()=>result.bins.map(()=>[]));
+    const directions=[[],[],[]];
+    for(const [j,bin] of result.bins.entries())for(const id of bin.slots){
+      if(!groups.has(id))continue;
+      const i=groups.get(id);
+      cells[i][j].push(id);
+      directions[1+Math.sign(j-i)].push(id);
+    }
+    return {cells,directions};
+  },[base,result]);
+  const marked=new Set(selected);
+  const count=slots=>slots.reduce((n,k)=>n+Number(marked.has(k)),0);
+  return <div className="d19-data d114">
+    <div>
+      <b>{base.field} ↓ / {result.field} →</b>
+      {pair.directions.map((slots,i)=><button key={i} type="button" disabled={!slots.length}
+        onClick={e=>onSelect(slots,mode(e))} data-direction114={i}>
+        {['Lower','Same class','Higher'][i]} · {slots.length}</button>)}
+      <span>Complete pairs · {pair.directions.reduce((s,v)=>s+v.length,0)}</span>
+    </div>
+    <table aria-label="Compare custom classes">
+      <thead><tr><th scope="col">Map / Histogram</th>
+        {result.bins.map((bin,j)=><th scope="col" key={j}>{bin.label||j+1}</th>)}
+      </tr></thead>
+      <tbody>{pair.cells.map((row,i)=><tr key={i}>
+        <th scope="row">{base.bins[i].label||i+1}</th>
+        {row.map((slots,j)=>{
+          const linked=count(slots);
+          return <td key={j} style={{background:linked?'#fff0df':i===j?'#e2f2f0':undefined}}>
+            <button disabled={!slots.length} aria-label={'Map class '+(i+1)+', histogram class '+(j+1)+', '+linked+' selected of '+slots.length}
+              data-cell114={i+'-'+j} data-linked={linked} data-total={slots.length}
+              onClick={e=>onSelect(slots,mode(e))}>
+              {linked>0&&<b style={{color:'#bc4a12'}}>{linked} / </b>}{slots.length}
+            </button>
+          </td>;
+        })}
+      </tr>)}</tbody>
+    </table>
+  </div>;
 }
 
 function IntervalTable({bins, digits, selected, onSelect, markColor, unique}) {
@@ -80,7 +131,7 @@ function Precision({label, value, onChange}) {
   </label>;
 }
 
-export function Distribution19({ kind, data, selected=[], onSelect, onPreview, onCancel, onClose, onStatistics, run, time, profiles=[] }) {
+export function Distribution19({ kind, data, selected=[], onSelect, onPreview, onCancel, onClose, onStatistics, run, time, mapTheme, profiles=[] }) {
   const histogram = kind === 'HISTOGRAM';
   const columns = Object.keys(data.columns);
   const [source, choose] = useState(() => columns.includes(data.x) ? data.x : columns[0]);
@@ -107,6 +158,9 @@ export function Distribution19({ kind, data, selected=[], onSelect, onPreview, o
   // the actual profile should invalidate the histogram or a retained brush.
   const profile = JSON.stringify(profiles.find(p=>'custom:'+p.title === method));
   const active = method.startsWith('custom:') && !profile ? 'histogram' : method;
+  const [compare,compareMap]=useState(false);
+  const compatible=histogram&&profile&&mapTheme?.method===active&&mapTheme.field!==field&&columns.includes(mapTheme.field);
+  const baseField=compatible&&compare?mapTheme.field:null;
   const request = useMemo(() => {
     if (!field || dynamic) return null;
     const options = { field };
@@ -114,8 +168,8 @@ export function Distribution19({ kind, data, selected=[], onSelect, onPreview, o
     else if (active === 'histogram') Object.assign(options,{method:active, bins:intervals});
     else if (active === 'unique') options.method = active;
     else Object.assign(options,{method:'custom',definition:JSON.parse(profile)});
-    return {model:'distribution', options};
-  }, [field,histogram,active,intervals,profile,dynamic]);
+    return {model:'distribution', options,baseField};
+  }, [field,histogram,active,intervals,profile,dynamic,baseField]);
 
   useEffect(() => {
     if (!request) return;
@@ -123,8 +177,10 @@ export function Distribution19({ kind, data, selected=[], onSelect, onPreview, o
     queue.current = queue.current.then(async () => {
       if (obsolete) return;
       try {
-        const result = await submit.current(request);
-        if (!obsolete) setResponse({ request, result });
+        const {model,options,baseField}=request;
+        const result = await submit.current({model,options});
+        const base=baseField&&!obsolete?await submit.current({model,options:{...options,field:baseField}}):null;
+        if (!obsolete) setResponse({request,result,base});
       } catch (e) {
         if (!obsolete) setResponse({ request, error:e.message });
       }
@@ -236,12 +292,13 @@ export function Distribution19({ kind, data, selected=[], onSelect, onPreview, o
         {histogram ? <>
           <button data-choose-intervals onClick={()=>show('intervals')}>Choose Intervals{active==='histogram'?' · '+intervals:'…'}</button>
           {classification}
+          {compatible&&<button data-compare114 aria-pressed={compare} onClick={()=>compareMap(!compare)}>Compare with map</button>}
         </> : <label>Hinge
           <select aria-label="Hinge" value={hinge} onChange={e=>changeHinge(+e.target.value)}>
             <option value="1.5">1.5</option><option value="3">3.0</option>
           </select>
         </label>}
-        <label><input type="checkbox" checked={showStats} onChange={()=>stats(!showStats)} />Display Statistics</label>
+        <label><input type="checkbox" checked={showStats&&!baseField} onChange={()=>{stats(baseField?true:!showStats);compareMap(false);}} />Display Statistics</label>
       </div>
       {group && <div className="xp-row xp-controls">{timeOptions}</div>}
       {error && <div className="d19-alert" role="alert">{error} <button onClick={()=>warn('')}>Dismiss</button></div>}
@@ -249,7 +306,8 @@ export function Distribution19({ kind, data, selected=[], onSelect, onPreview, o
         settings={{hinge,digits,axisDigits,showStats,axes,markColor,fixed,count,index}}/> :
         !options ? <div className="xp-empty" role={response?.error?'alert':'status'}>{response?.error || 'Calculating…'}</div> : <>
         <Plot {...{options,data,selected,onSelect,onPreview,onCancel,exportPlot}} probe={Boolean(onStatistics)}/>
-        {showStats && histogram && <IntervalTable {...{bins:result.bins,digits,selected,onSelect,markColor,unique:options.unique}}/>}
+        {baseField&&current&&response?.base&&<ClassificationComparison {...{result,base:response.base,selected,onSelect}}/>}
+        {!baseField&&showStats && histogram && <IntervalTable {...{bins:result.bins,digits,selected,onSelect,markColor,unique:options.unique}}/>}
         <div className="xp-foot">
           <span>{current ? 'Linked selection' : 'Calculating…'}</span>
           {showStats && <>
@@ -287,7 +345,7 @@ export function Distribution19({ kind, data, selected=[], onSelect, onPreview, o
       {histogram && <label><input type="checkbox" checked={unique} onChange={toggle} />Set as Unique Value</label>}
       <Precision label="Set Display Precision" value={digits} onChange={precision}/>
       <Precision label="Set Display Precision on Axes" value={axisDigits} onChange={axisPrecision}/>
-      <label><input type="checkbox" checked={showStats} onChange={()=>stats(!showStats)} />Display Statistics</label>
+      <label><input type="checkbox" checked={showStats&&!baseField} onChange={()=>{stats(baseField?true:!showStats);compareMap(false);}} />Display Statistics</label>
       <label><input type="checkbox" checked={axes} onChange={()=>showAxes(!axes)} />{histogram?'Show Axes':'Show Vertical Axis'}</label>
       <label><input type="checkbox" checked={status} onChange={()=>showStatus(!status)} />Show Status Bar</label>
       <b>Color</b>

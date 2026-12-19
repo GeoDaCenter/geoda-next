@@ -6,10 +6,10 @@ import inputs from './practice.json';
 const normalize=v=>v.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
 const chapterSort=(a,b)=>a.split('/')[0]-b.split('/')[0]||a.split('/')[1]-b.split('/')[1];
 const chapters=[...new Set(entries.map(([key])=>key))].sort(chapterSort);
-const exercises=entries.map(([key,id,title,menu,steps,answer,caveat,files],index)=>{
+const exercises=entries.map(([key,id,title,menu,steps,answer,caveat,files,ref],index)=>{
   const bundle=(files||[]).map(name=>inputs.find(([file])=>file===name));
   const search=normalize([key,id,samples[id],title,menu,steps,...bundle.map(([name])=>name)].join(' '));
-  return {index,key,id,title,menu,steps,answer,caveat,files:bundle,search};
+  return {index,key,id,title,menu,steps,answer,caveat,files:bundle,search,sections:ref.sections};
 });
 const css=`
 #connect-source .lessons74{padding:0 18px 14px}
@@ -32,24 +32,41 @@ const css=`
 @media(max-width:560px){#connect-source .lessons74 .co-grid{grid-template-columns:1fr}#connect-source .lessons74 .co-items{max-height:150px}}
 `;
 
+// Remember the exercise only inside this toolbar session. Do not persist
+// data filenames, search terms, active projects or inferred completion.
+let lastOpened=null;
 export function Lessons74({onSample,onPractice,onClose}){
   const [search,update]=useState('');
   const [chapter,filter]=useState('');
   const [choice,select]=useState(-1);
   const found=useMemo(()=>{
     const terms=normalize(search).trim().split(/\s+/);
-    return exercises.filter(r=>(!chapter||chapter===r.key)&&terms.every(term=>r.search.includes(term)));
+    return exercises.filter(r=>(!chapter||chapter===r.key)&&terms.every(term=>{
+      const section=/^§?(\d+\.\d+(?:\.\d+)*)$/.exec(term);
+      if(section)return r.sections.some(n=>n===section[1]||n.startsWith(section[1]+'.'));
+      return r.search.includes(term);
+    }));
   },[chapter,search]);
   const active=found.find(r=>r.index===choice)||found[0];
-  function open(fn,arg){
-    onClose();
+  function open(fn,arg,close=true){
+    lastOpened=active;
+    if(close)onClose();
     fn(arg);
+  }
+  function resume(){
+    update('');filter(lastOpened.key);select(lastOpened.index);
+    requestAnimationFrame(()=>document.querySelector('[data-key74][aria-pressed=true]')?.scrollIntoView({block:'nearest'}));
+  }
+  function advance(delta){
+    const index=chapters.indexOf(active.key)+delta;
+    if(!chapters[index])return;
+    update('');filter(chapters[index]);select(-1);
   }
   return <>
     <style>{css}</style>
     <div className="lessons74">
       <div className="co-find">
-        <input type="search" autoFocus placeholder="Find a menu, sample or variable" aria-label="Find a textbook exercise"
+        <input type="search" autoFocus placeholder="Section, menu, sample or variable" aria-label="Find a textbook exercise"
           value={search} onChange={e=>{update(e.target.value);select(-1)}}/>
         <select aria-label="Textbook chapter" value={chapter} onChange={e=>{filter(e.target.value);select(-1)}}>
           <option value="">Both volumes</option>
@@ -75,12 +92,15 @@ export function Lessons74({onSample,onPractice,onClose}){
           <div className="files74">
             {active.files.length?active.files.map(([name,,,menu,notes])=>
               <button type="button" key={name} data-practice74={name} title={menu+' · '+notes}
-                onClick={()=>onPractice(name)}>Open {name}</button>):
+                onClick={()=>open(onPractice,name,false)}>Open {name}</button>):
               <button type="button" data-sample74={active.id} onClick={()=>open(onSample,active.id)}>
                 Open {samples[active.id]}
               </button>}
           </div>
           <p>{active.steps}</p>
+          <small data-sections126="" style={{color:'#43677a',lineHeight:1.4}}>
+            Related sections · {active.sections.map(s=>'§'+s).join(' · ')}
+          </small>
           <details><summary>Check your result</summary>
             <p>{active.answer}</p>
             {active.caveat&&<small>{active.caveat}</small>}
@@ -88,7 +108,10 @@ export function Lessons74({onSample,onPractice,onClose}){
         </div>}
       </div>
     </div>
-    <div className="co-bottom">
+    <div className="co-bottom" style={{gap:6,display:'flex',flexWrap:'wrap'}}>
+      {lastOpened&&<button type="button" data-resume126 title={lastOpened.title} onClick={resume}>Resume · {lastOpened.key}</button>}
+      {active&&<><button type="button" disabled={active.key===chapters[0]} data-prev126 onClick={()=>advance(-1)}>‹ Chapter</button>
+        <button type="button" disabled={active.key===chapters.at(-1)} data-next126 onClick={()=>advance(1)}>Chapter ›</button></>}
       <div role="status">{found.length} of {exercises.length} exercises · Available offline</div>
       <button type="button" onClick={onClose}>Cancel</button>
     </div>

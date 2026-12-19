@@ -1,0 +1,49 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/2": {
+      "sections": [
+        "1/2.4",
+        "1/2.4.3"
+      ],
+      "result": {
+        "source": "https://lanselin.github.io/introbook_vol1/pics/pics02/02_23_mergedtable.png",
+        "fields": [
+          "GEOID",
+          "GEOG",
+          "POP_2000",
+          "POP_2010",
+          "POP_2020"
+        ],
+        "rows": 77,
+        "matches": 77,
+        "printed": 90,
+        "selected": [
+          "35"
+        ],
+        "totals": [
+          2895668,
+          2695598,
+          2708500
+        ],
+        "partial": [
+          76,
+          1,
+          1
+        ]
+      }
+    }
+  },
+  "negativeControls": 13,
+  "evidence": {
+    "native-visit105": "77392bd77c3661d7c5bb307d344f7090a7a42efa1a558f5c26aa389ebdf6bd99",
+    "web-visit105": "3b726e78dfa6839e8e4b762a279e19d7e1d518d91f2fad51419e1a714dfa2da9",
+    "merge105": "bd20341401e062b94ffea04abd288c9f0b72561316ed4dd08dfca1c1b0255f72",
+    "Chicago105.csv": "d1bd4506bcf6d61d8b932dc80a4a891105dff141c2f78b638b9704e507bd80bf"
+  },
+  "screenshots": {
+    "dbfnames105": "5970d7eefcd3c9b792cb37b65698e9b6f977b037b57f6e8f6d240dc57254f815",
+    "mergekeys105": "80a667e8ff64a945c6e14721952eaf5b443bfa21267853760e6806d848e2e70a"
+  }
+}

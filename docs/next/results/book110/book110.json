@@ -1,0 +1,32 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/7": {
+      "sections": [
+        "1/7.3",
+        "1/7.3.1.1",
+        "1/7.4",
+        "1/7.4.1.1",
+        "1/7.4.1.2"
+      ],
+      "result": {
+        "rows": 570,
+        "directed": 12,
+        "significant": 10,
+        "selected": 206,
+        "p": 0.5418142608380971,
+        "chow": 0.0393452673865804
+      }
+    }
+  },
+  "negativeControls": 11,
+  "evidence": {
+    "native-visit110": "0115012c8fd4500ed177fc1927103dd714bb306872dbce9eb05db5ed86a87906",
+    "web-visit110": "b2d6ca0d8a9c59bbe3a8ab3289400f6a144716330f0542ab7bdae3f7c3037b41"
+  },
+  "screenshots": {
+    "paired110": "088eeaa2cc6df0195d560f7006825266e7cfa286b1fde7fd3a5c664f6a00a84d",
+    "correlation110": "c500f5a1306efdbdcf5b259a72eced1d1605b288db7cca24076c53b7fafcd7a5"
+  }
+}

@@ -1,0 +1,77 @@
+{
+  "passed": true,
+  "preview": {
+    "rejected": 5,
+    "name": "Ceara · Ceara.geojson",
+    "choice": "IBEU & Services · sanitation"
+  },
+  "first": {
+    "field": "sanitation",
+    "method": "custom:IBEU & Services",
+    "index": 4,
+    "counts": [
+      0,
+      75,
+      95,
+      12,
+      2
+    ],
+    "selected": 2,
+    "breaks": [
+      0.4,
+      0.6,
+      0.8,
+      0.9
+    ],
+    "keys": [
+      "2302503",
+      "2304350"
+    ]
+  },
+  "last": {
+    "field": "infra",
+    "method": "custom:IBEU & Services",
+    "index": 0,
+    "counts": [
+      16,
+      139,
+      28,
+      1,
+      0
+    ],
+    "selected": 16,
+    "breaks": [
+      0.4,
+      0.6,
+      0.8,
+      0.9
+    ],
+    "keys": [
+      "2301000",
+      "2301950",
+      "2302008",
+      "2304459",
+      "2305902",
+      "2306256",
+      "2306603",
+      "2307106",
+      "2309201",
+      "2309458",
+      "2310001",
+      "2310852",
+      "2310902",
+      "2311504",
+      "2311801",
+      "2313500"
+    ]
+  },
+  "restored": {
+    "colors": [
+      "#ffffd4",
+      "#fed98e",
+      "#fe9929",
+      "#d95f0e",
+      "#993404"
+    ]
+  }
+}

@@ -22,7 +22,7 @@ extern "C" int geoda_reference(int argc,char** argv){
     read_xml(argv[1],tree);
     ptree& layer=tree.get_child("project.layers.layer");
     CustomClassifPtree c(layer,"");
-    if(c.GetCatClassifList().size()!=1)return 2;
+    if(c.GetCatClassifList().empty())return 2;
     layer.erase("custom_classifications");
     c.WritePtree(layer,"");
     write_xml(argv[2],tree);
@@ -56,7 +56,11 @@ def sample():
 
 def verify(path):
     doc=ET.parse(path).getroot()
-    c,=doc.findall('layers/layer/custom_classifications/classification_definition')
+    items=doc.findall('layers/layer/custom_classifications/classification_definition')
+    assert items
+    return [verify_one(c) for c in items]
+
+def verify_one(c):
     assert c.findtext('type')=='custom' and c.findtext('num_cats')=='5'
     assert [float(el.text) for el in c.findall('breaks/break')]==[.4,.6,.8,.9]
     assert c.findtext('automatic_labels')=='false'
@@ -77,16 +81,19 @@ def main(t):
     (t/'in.gda').write_text(sample())
     for project in [t/'in.gda',*map(Path,sys.argv[1:])]:
         subprocess.run([t/'classic',project.resolve(),t/'out.gda',t/'colors'],cwd=t,check=True,timeout=30)
-        c=verify(t/'out.gda')
+        restored=verify(t/'out.gda')
         if project!=t/'in.gda':
-            source=verify(project)
-            for key in ['title','assoc_db_fld_name','color_scheme']:
-                assert c.findtext(key)==source.findtext(key)
+            inputs=verify(project)
+            assert len(inputs)==len(restored)
             def palette(d):
                 return [[int(v.text) for v in el] for el in d.findall('colors/color')]
-            assert len(palette(c))==5 and palette(source)==palette(c)
-            print('PASS C++ project classification',project.name)
+            for c,source in zip(restored,inputs):
+                for key in ['title','assoc_db_fld_name','color_scheme']:
+                    assert c.findtext(key)==source.findtext(key)
+                assert len(palette(c))==5 and palette(source)==palette(c)
+            print('PASS C++ project classifications',project.name,len(inputs))
             continue
+        assert len(restored)==1
         colors={}
         with (t/'colors').open() as f:
             for scheme in ['sequential','diverging','qualitative']:

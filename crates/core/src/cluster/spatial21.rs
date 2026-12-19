@@ -21,6 +21,7 @@ struct Settings {
     assess: bool,
     ceara_mercator: bool,
     compare_scale: bool,
+    inspect_axes: bool,
     trace_repair: bool,
     indicator: String,
     starts: usize,
@@ -41,6 +42,7 @@ impl Default for Settings {
             assess: false,
             ceara_mercator: false,
             compare_scale: false,
+            inspect_axes: false,
             trace_repair: false,
             indicator: String::new(),
             starts: 150,
@@ -451,6 +453,61 @@ fn compare_scale(
     Ok(result)
 }
 
+// II §9.3. Appending one coordinate changes the denominator of BSS/TSS.
+// Score every partition on the same attribute columns and on each axis,
+// separately from its fit on whichever variables the solver used.
+fn compare_axes(
+    rows: &Rows,
+    names: &[String],
+    o: &Settings,
+    adj: &[Vec<usize>],
+    xy_labels: &[usize],
+) -> Result<Value, String> {
+    let p = names.len() - 2;
+    let mut results = json!({});
+    for (id, use_x, use_y) in [
+        ("attributes", false, false),
+        ("x", true, false),
+        ("y", false, true),
+        ("xy", true, true),
+    ] {
+        let columns = (0..p + 2)
+            .filter(|&j| j < p || j == p && use_x || j == p + 1 && use_y)
+            .collect::<Vec<_>>();
+        let fields = columns
+            .iter()
+            .map(|&j| names[j].clone())
+            .collect::<Vec<_>>();
+        let inputs = rows
+            .iter()
+            .map(|row| columns.iter().map(|&j| row[j]).collect())
+            .collect::<Rows>();
+        let labels = if id == "xy" {
+            xy_labels.to_vec()
+        } else {
+            solve(&inputs, o)?
+        };
+        let mut model = report(&inputs, &fields, &labels, o.k, adj)?;
+        let (centers, sizes) = means(rows, &labels, o.k);
+        // Each column was standardized with the sample standard deviation.
+        let by_field = (0..p + 2)
+            .map(|j| {
+                centers
+                    .iter()
+                    .zip(&sizes)
+                    .map(|(center, &size)| center[j] * center[j] * size as f64)
+                    .sum::<f64>()
+                    / (rows.len() - 1) as f64
+            })
+            .collect::<Vec<_>>();
+        model["byField"] = json!(by_field);
+        model["attributeRatio"] = json!(by_field[..p].iter().sum::<f64>() / p as f64);
+        model["coordinateShare"] = json!((columns.len() - p) as f64 / columns.len() as f64);
+        results[id] = model;
+    }
+    Ok(results)
+}
+
 pub(crate) fn run(
     ds: &Dataset,
     x: &[String],
@@ -467,9 +524,19 @@ pub(crate) fn run(
             "The Make Spatial walkthrough supports up to 512 observations in repair mode.".into(),
         );
     }
-    if (o.ceara_mercator || o.compare_scale) && o.mode != "only" {
+    if o.inspect_axes
+        && (o.mode != "include"
+            || n > 512
+            || x.is_empty()
+            || !matches!(o.transform, Transform::Zscore))
+    {
+        return Err("Compare axes with 1–30 attributes, Standardize (Z), appended centroids and up to 512 rows.".into());
+    }
+    if (o.ceara_mercator && !matches!(o.mode.as_str(), "only" | "include"))
+        || (o.compare_scale && o.mode != "only")
+    {
         return Err(
-            "Use centroid-only clustering to compare coordinate scales or apply Ceará Mercator."
+            "Use centroid-only clustering to compare coordinate scales. Ceará Mercator also supports appended centroids."
                 .into(),
         );
     }
@@ -677,7 +744,11 @@ pub(crate) fn run(
         if counts(&adj, &vec![0; n], 1)[0] > 1 {
             return Err("Make Spatial requires a connected weights graph.".into());
         }
-        let mut state = if o.trace_repair { labels.clone() } else { vec![] };
+        let mut state = if o.trace_repair {
+            labels.clone()
+        } else {
+            vec![]
+        };
         (labels, moves) = Repair::run(&adj, &labels, o.k, o.trace_repair)?;
         if o.trace_repair {
             for m in &mut moves {
@@ -700,6 +771,9 @@ pub(crate) fn run(
         "applied":chosen.map(|w|slider_percent(w) as f64/100.),"before":before,"moves":moves});
     if o.compare_scale {
         result["scaled"] = compare_scale(&rows, &names, &o, &adj)?;
+    }
+    if o.inspect_axes {
+        result["axesComparison"] = compare_axes(&rows, &names, &o, &adj, &labels)?;
     }
     if !review.is_null() {
         result["assessment"] = review;

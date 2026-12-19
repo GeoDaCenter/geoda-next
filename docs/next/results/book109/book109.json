@@ -1,0 +1,42 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/2": {
+      "sections": [
+        "1/2.4.1",
+        "1/2.4.1.1",
+        "1/2.4.1.3"
+      ],
+      "result": {
+        "rows": 77,
+        "columns": [
+          232,
+          229,
+          232
+        ],
+        "fields": [
+          "MEDINC",
+          "TOT_POP",
+          "community"
+        ],
+        "restored": 231,
+        "linked": [
+          "35"
+        ],
+        "controls": 11,
+        "comparisons": 64064
+      }
+    }
+  },
+  "negativeControls": 13,
+  "evidence": {
+    "native-visit109": "2288db55961e3ce2037cb18638eea709fb0a9f3a812ecc27d5ecdb52632c4a30",
+    "web-visit109": "898b3bafa7c9dabf08c96edeca09d3edab87c0dcf402976104ae5908436eaadb",
+    "delete109": "76d61d4766e7bc7e30c49a697d43a919f28c457fd36fd8171e4d56c4c89f1886"
+  },
+  "screenshots": {
+    "dropmany109": "9d07ab480e0bead7159ff72c4c837fed279fb7d8c0a8f337d92b9e1138c7fd01",
+    "undrop109": "627f7821f66c20342b3e67d8354d81d69fd95dceb894f1623a8278d192228f21"
+  }
+}

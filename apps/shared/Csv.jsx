@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { coordinateNames, csvProblem, missingCell } from './Shape17.mjs';
 import {columnChoices,inputTypes} from './Csv65.mjs';
+import {labels,bom,decode} from './encoding113.cjs';
 
 const separators = [
   [',', 'Comma'],
@@ -82,7 +83,24 @@ export function CrsOptions() {
 }
 
 export function CsvDialog(props) {
-  return props.book?<Workbook {...props}/>:<Fields {...props}/>;
+  if(props.book)return <Workbook {...props}/>;
+  return props.prefix?<Encoded {...props}/>:<Fields {...props}/>;
+}
+function Encoded(props){
+  const {prefix,truncated,onImport}=props;
+  const [encoding,choose]=useState(()=>bom(prefix)||'utf-8');
+  const preview=useMemo(()=>{
+    try{return {text:decode(prefix,encoding,truncated)};}
+    catch(e){return {text:'',problem:e.message};}
+  },[prefix,encoding,truncated]);
+  return <Fields {...props} {...preview} key={encoding}
+    encoding={<label className="csv-encoding">Encode
+      <select id="csv-encoding" value={encoding} onChange={e=>choose(e.target.value)}>
+        {Object.entries(labels).map(([id,label])=><option value={id} key={id}>{label}</option>)}
+      </select>
+      {bom(prefix)?'Byte order mark detected.':'Check names and IDs before importing.'}
+    </label>}
+    onImport={options=>onImport({...options,encoding})}/>;
 }
 function Workbook({book,name,onRead,onImport,onCancel}){
   const [sheet,choose]=useState(book.sheets.find(s=>s.rows>0)?.name||book.sheets[0].name);
@@ -138,13 +156,13 @@ function Workbook({book,name,onRead,onImport,onCancel}){
     </fieldset>
   </div>;
 }
-function Fields({ text, name, preset, onBack, onImport, onCancel }) {
+function Fields({ text, name, preset, onBack, onImport, onCancel, encoding, problem, adding }) {
   const guess = useMemo(() => preset?infer(text,','):initial(text), [text,preset]);
   const [overrides,setTypes]=useState(preset||{});
   const [options, setOptions] = useState(guess);
   const { fields, rows, x, y, id, delimiter, epsg, mode, missing } = options;
   const {cells,types,error}=columnChoices(options,overrides);
-  const invalid = csvProblem(options)||error;
+  const invalid = problem||csvProblem(options)||error;
   function update(field,value) {
     const next={...options,[field]:value};
     if (field==='mode') Object.assign(next,value==='points' ? coordinateNames(fields,true) : {x:'',y:''});
@@ -186,6 +204,7 @@ function Fields({ text, name, preset, onBack, onImport, onCancel }) {
         .csv-sheet h2{font:650 17px system-ui;margin:0 0 13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         .csv-sheet .csv-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(116px,1fr));gap:10px}
         .csv-sheet label{display:grid;gap:6px;min-width:0;font:500 12px system-ui}
+        .csv-sheet .csv-encoding{display:flex;align-items:center;gap:9px;margin-bottom:11px;flex-wrap:wrap}
         .csv-sheet .csv-mode{display:flex;align-items:center;gap:8px;margin-bottom:12px}
         .csv-sheet .csv-mode button[aria-pressed=true]{background:#dcf0ec;border-color:#198270;color:#07584d}
         .csv-sheet .csv-mode label{display:flex;align-items:center;margin-left:auto}
@@ -216,8 +235,9 @@ function Fields({ text, name, preset, onBack, onImport, onCancel }) {
         onSubmit={submit}
       >
         <h2 id="csv-title" title={name}>
-          {preset?'Import Table':'Import CSV'} · {name}
+          {adding?'Add Table Layer':preset?'Import Table':'Import CSV'} · {name}
         </h2>
+        {encoding}
         <div className="csv-mode" role="group" aria-label="Import as">
           <button type="button" id="csv-table" aria-pressed={mode==='table'}
             onClick={()=>update('mode','table')}>Table only</button>

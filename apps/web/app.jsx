@@ -247,8 +247,8 @@ function Workspace({ core, initial, ready }) {
     }
     if (files.length !== 1 || !/\.(csv|tsv)$/i.test(files[0].name)) return load(files, undefined, add, source);
     try {
-      const text = await files[0].slice(0, 65536).text();
-      setCsv({ files, text, add, source });
+      const prefix=new Uint8Array(await files[0].slice(0,65536).arrayBuffer());
+      setCsv({ files, prefix, add, source });
     } catch (e) {
       report(e);
     }
@@ -647,7 +647,9 @@ function Workspace({ core, initial, ready }) {
         <CsvDialog
           book={csv.book}
           onRead={sheet=>readTable(csv.files[0],sheet)}
-          text={csv.text}
+          prefix={csv.prefix}
+          truncated={csv.files[0].size>65536}
+          adding={csv.add}
           name={csv.files[0].name}
           onCancel={() => setCsv(null)}
           onImport={(options,preview) => {
@@ -679,6 +681,7 @@ function Workspace({ core, initial, ready }) {
         />
         <Studies
           onOpen={()=>setPicker(true)}
+          onEncode={()=>choose(true,'csv')}
           onSave={download}
           key={'views-' + epoch}
           state={{

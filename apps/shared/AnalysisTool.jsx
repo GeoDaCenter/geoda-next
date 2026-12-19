@@ -840,7 +840,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
               </Playback>
             )}
             {tsne&&result.inspection&&<Forces71 {...{data,fields,run,result,onSelect}} selected={active} legacy={sne.legacyVp} settings={params}/>}
-            {isRate && result.map && <RateResult {...{kind,fields,data,result,run,onSelect,mode,rawOptions}} switchRate={changeRate} selected={active}>
+            {isRate && result.map && <RateResult {...{kind,fields,data,result,run,onSelect,mode,rawOptions,weightNames}} switchRate={changeRate} selected={active}>
               <RateMap {...{result,fields,data,onSelect,onPreview,onCancel}} selected={active}/>
             </RateResult>}
             {kind==='change' && (

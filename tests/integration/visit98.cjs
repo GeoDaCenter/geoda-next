@@ -103,4 +103,4 @@ async function visit98(h){
   await h.close();
   return {passed:true,read,saved,copy};
 }
-module.exports={visit98};
+module.exports={visit98,edit98};

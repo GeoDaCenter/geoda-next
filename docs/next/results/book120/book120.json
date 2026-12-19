@@ -1,0 +1,48 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/11": {
+      "sections": [
+        "1/11.4",
+        "1/11.4.1",
+        "1/11.4.1.1",
+        "1/11.4.1.2",
+        "1/11.4.2",
+        "1/11.4.3",
+        "1/11.4.3.1"
+      ],
+      "result": {
+        "observations": 261,
+        "threshold": 124659.9812053089,
+        "comparedLinks": 17248,
+        "firstNeighbors": 28,
+        "default": [
+          242,
+          19
+        ],
+        "at73000": [
+          233,
+          18,
+          8,
+          1,
+          1
+        ],
+        "isolates": [
+          "269",
+          "287"
+        ]
+      }
+    }
+  },
+  "negativeControls": 17,
+  "evidence": {
+    "native-visit120": "e2b8ac552fb096eaaef98a78b74e9c67f9ac4d82748b009f755c424e79d30d72",
+    "web-visit120": "2572b7741fcee8be679e766de8d5a7501fd3686b06fe15cad95bcb021440e210"
+  },
+  "screenshots": {
+    "gwt120": "c6512df98b5148b17923a4a3cee477743af3555a3b73c0e846c454f4691f4b4d",
+    "threshold120": "aa63abe94b6f447b62260cdc11b643d4b998d6e268aab30953be89ed331aa270",
+    "components120": "9244f68b7fcf845c21dbcfedced222ea45867d64743ef17a12cf4330724c19d9"
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/2": {
+      "sections": [
+        "1/2.4.1.3"
+      ],
+      "result": {
+        "records": 184,
+        "accented": 58,
+        "selected": [
+          "Acara\u00fa"
+        ],
+        "population": 8452380,
+        "comparisons": 1472,
+        "encodings": 30,
+        "controls": 11
+      }
+    }
+  },
+  "negativeControls": 14,
+  "evidence": {
+    "native-visit113": "bc346c6bb4107b5650ab2450332a17ece06837d4fcc98b8bb217a3d74fb50a14",
+    "web-visit113": "bc17f9c2205df635cfc87c14c873c2f9dac1faa315bef4f24b12eb0654839d08",
+    "encoding113": "7f9b5dc0ac53ab4cedcb07ff0e29302e18d45b15019bd045cd82c1285d163494",
+    "Ceara113.csv": "bf65727d2f30907adbd0e454a43122a65c46564157e6ac8f5510dea532b1e292",
+    "Ceara113.tsv": "cf3f776be343d0b2e94a49443bd78681aa4977918378e7335b528caf36c4c78b"
+  },
+  "screenshots": {
+    "windows113": "91aa3ae56285183c7a226fa6a516144808db07fdb6a057824184a9d61e39e77a",
+    "unicode113": "1c8d0338e6b5b91e3e8fa9100ca4256cabbd993bf7e3db208928a317042a1e86",
+    "accented113": "09baeb7fa425e9de8d85bb46b24da7d7dac9af6f88d33dcbc51c6b291c59ca3d"
+  }
+}

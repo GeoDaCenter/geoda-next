@@ -4,6 +4,8 @@ import methods from './category18.json';
 import {RateExtrema} from './WeightLab35.jsx';
 import {RateSteps32} from './RateSteps32.jsx';
 import {RatePair64} from './RatePair64.jsx';
+import {Pair124,PairControls124} from './Pair124.jsx';
+import {comparisonSpec124} from './rates124.mjs';
 
 const cases=[
   {x:['DIS20','PTOT20'],classification:'box15',label:'Disability · 2020'},
@@ -70,9 +72,16 @@ function CompareRates({data,kind,fields,result,onSelect,selected,mode}){
     </table>
   </details>;
 }
-export function RateResult({data,kind,fields,result,run,children,switchRate,rawOptions,...selection}){
+export function RateResult({data,kind,fields,result,run,children,switchRate,rawOptions,weightNames,...selection}){
   const [name,setName]=useState(rateFields[kind]);
-  const [rawName,setRawName]=useState(rateFields.rate);
+  const local=kind==='spatialrate'||kind==='spatialeb';
+  const start=kind==='spatialeb'?'eb':'rate';
+  const [source,setSource]=useState(start);
+  const [rawName,setRawName]=useState(rateFields[start]);
+  function choose(next){
+    setRaw(null);setBoth(false);setMessage('');setSource(next);
+    setRawName(rateFields[next]|| (kind==='spatialrate'?'R_SPAT_RT2':'R_SP_EBS2'));
+  }
   const [raw,setRaw]=useState(null);
   const [saveBoth,setBoth]=useState(false);
   const pairable=['risk','eb'].includes(kind)&&data.geometry.some(g=>g?.type==='Point'||g?.type==='MultiPolygon');
@@ -82,7 +91,7 @@ export function RateResult({data,kind,fields,result,run,children,switchRate,rawO
     if(raw){setRaw(null);setBoth(false);return;}
     setBusy(true);
     try {
-      const answer=await run({model:'spatial_tool',method:'rate',x:fields,options:rawOptions});
+      const answer=await run(comparisonSpec124(source,kind,fields,rawOptions));
       if(answer.values.length!==data.keys.length)throw Error('Row count changed');
       setRaw(answer);
     }catch(e){setMessage(e.message)}
@@ -118,6 +127,8 @@ export function RateResult({data,kind,fields,result,run,children,switchRate,rawO
       {'　'}Reference rate · {fmt(reference)}
     </p>
     <div className="abar">
+      {local&&<PairControls124 {...{weightNames,kind,source,choose,busy}} current={result.weightsName}
+        reset={togglePair} compare={!!raw}/>}
       {pairable&&<button type="button" data-compare64="" disabled={busy} aria-pressed={!!raw} onClick={togglePair}>
         {raw?'Single Map':'Compare with Raw Rate'}
       </button>}
@@ -125,8 +136,8 @@ export function RateResult({data,kind,fields,result,run,children,switchRate,rawO
         onChange={e=>{setName(e.target.value);setMessage('')}} disabled={busy}/>
       {raw&&<label style={{margin:0}}><input type="checkbox" data-both64="" disabled={busy}
         style={{minHeight:0,width:'auto',verticalAlign:'middle',margin:0}} checked={saveBoth}
-        onChange={e=>{setBoth(e.target.checked);setMessage('')}}/> Also save raw rate</label>}
-      {raw&&saveBoth&&<input style={{width:120,marginTop:0}} data-raw64="" aria-label="New raw rate field"
+        onChange={e=>{setBoth(e.target.checked);setMessage('')}}/> {local?'Also save comparison':'Also save raw rate'}</label>}
+      {raw&&saveBoth&&<input style={{width:120,marginTop:0}} data-raw64="" aria-label={local?'New comparison field':'New raw rate field'}
         value={rawName} disabled={busy} onChange={e=>{setRawName(e.target.value);setMessage('')}}/>}
       <button data-save-rates="" type="button" disabled={!name.trim()||busy||(saveBoth&&!rawName.trim())} onClick={save}>
         {busy?'Saving…':'Save Rates'}</button>
@@ -135,7 +146,8 @@ export function RateResult({data,kind,fields,result,run,children,switchRate,rawO
     <CompareRates {...{kind,data,fields,result,...selection}}/>
     <RateSteps32 {...{kind,data,fields,result,...selection}}/>
     <div onContextMenu={context}>
-      {raw?<RatePair64 {...{raw,kind,result,...selection}} classification={rawOptions.classification}
+      {raw&&local?<Pair124 {...{raw,kind,result,source,...selection}} classification={rawOptions.classification}
+        label={rateLabel}>{children}</Pair124>:raw?<RatePair64 {...{raw,kind,result,...selection}} classification={rawOptions.classification}
         label={rateLabel}>{children}</RatePair64>:children}
       {at && <div style={{position:'fixed',...at,zIndex:2000,padding:8,borderRadius:8,
           boxShadow:'0 4px 15px #13283844',background:'white',display:'grid',gap:4,width:220,

@@ -37,6 +37,7 @@ function FloatingView({ item, focus, close, z, ...props }) {
       onPointerDownCapture={focus}
       style={{
         zIndex: z,
+        ...(item.kind==='preferences'&&!hidden?{width:'min(510px,96vw)',height:'min(420px,74vh)',minWidth:'min(395px,94vw)'}:{}),
         top: Math.min(146, 82 + (item.id % 4) * 16),
         left: Math.max(5, Math.min(120, innerWidth - 1000) + (item.id % 4) * 16),
       }}
@@ -75,7 +76,7 @@ const fileTools = {'table-export':'Save As…', 'table-export-selected':'Save Se
 const tableTools = {
   'table-properties':'Edit Variable Properties', 'table-rename':'Rename Variable',
   'table-addVariable':'Add Variable', 'table-dropVariable':'Delete Variable(s)',
-  'table-format':'Setup Number Formatting',
+  'table-encode':'Encode…','table-format':'Setup Number Formatting',
   'table-data':'Data Manager', 'table-tool':'Selection Tool', 'table-invert':'Invert Selection',
   'table-top':'Move Selected to Top', 'table-columns':'Columns…',
   'table-clear':'Clear Selection', 'table-indicator':'Save Selection', 'table-subset':'Save Selected As Layer…',
@@ -83,7 +84,7 @@ const tableTools = {
   'table-sql':'SQL Editor',
 };
 const commands = { File:fileTools, 'Sample Data': samples, Tools:{}, Table:tableTools, Map:{}, ...groups };
-export function Studies({ state, query, send, disabled, onSample, onOpen, onSave }) {
+export function Studies({ state, query, send, disabled, onSample, onOpen, onSave, onEncode }) {
   const serial = useRef(0),
     bar = useRef();
   const [menu, setMenu] = useState(null),
@@ -118,6 +119,7 @@ export function Studies({ state, query, send, disabled, onSample, onOpen, onSave
   function open(kind, facet) {
     setMenu(null);
     if (Object.hasOwn(commands['Sample Data'], kind)) return onSample(kind);
+    if(kind==='table-encode')return onEncode();
     if (Object.hasOwn(tableTools,kind) || Object.hasOwn(fileTools,kind) || ['table-points','table-grid'].includes(kind)) {
       document.querySelector('.table-host')?.scrollIntoView({block:'nearest'});
       window.dispatchEvent(new CustomEvent('geoda-selection',{detail:kind.slice(6)}));
@@ -211,7 +213,9 @@ export function Studies({ state, query, send, disabled, onSample, onOpen, onSave
               <div className="gda-dropdown" style={popup?.position}>
                 {title==='File' && <>
                   <button data-command="file-open" onClick={()=>{setMenu(null);onOpen()}}>Open…</button>
+                  <button data-command="preferences" onClick={()=>open('preferences')}>Preferences…</button>
                   <button data-command="file-save" onClick={()=>{setMenu(null);onSave()}}>Save Project</button>
+                  <button data-command="map-project118" onClick={()=>open('categories','classic')}>Save Project for GeoDa (.gda)…</button>
                 </>}
                 {title==='Tools' && <>
                   <button data-command="weights22" onClick={()=>open('weights22')}>Weights Manager</button>

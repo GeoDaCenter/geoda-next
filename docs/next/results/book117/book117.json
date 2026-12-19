@@ -1,0 +1,48 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/2": {
+      "sections": [
+        "1/2.4.1.3",
+        "1/2.4.2",
+        "1/2.4.2.4"
+      ],
+      "result": {
+        "source": "https://lanselin.github.io/introbook_vol1/pics/pics02/02_18_calculator.png",
+        "rows": 77,
+        "operators": [
+          "ADD",
+          "SUBTRACT",
+          "MULTIPLY",
+          "DIVIDE",
+          "POWER"
+        ],
+        "columns": 235,
+        "douglas": [
+          "35",
+          3087.0,
+          1.169261980480316,
+          "1.169",
+          "Census"
+        ],
+        "selected": [
+          "35"
+        ],
+        "change": 12902.0,
+        "comparisons": 32879
+      }
+    }
+  },
+  "negativeControls": 14,
+  "evidence": {
+    "native-visit117": "600deb78610c06efdf6f604e76c5cdc7e72c51dbb7ad42671c6f8970ff1f7856",
+    "web-visit117": "296ad560587772e83b1782fdf651bd33061a11242307ccba6c997dcf2e374c4b",
+    "position117": "ee1f28b9067eb3e4171fe1848fdffa8cd91d3e634cc718e97b5d8eb6bf228e30"
+  },
+  "screenshots": {
+    "integer117": "cbb3587ced6bcb9b2f8f832b83260f4e2254d119c7d8c00174e93ba0fdf6dad9",
+    "precision117": "10aafed073bdd6ec23db55d70d1396555d852684b94790f317a78c225a0a04f9",
+    "insert117": "093c096bc6790ce85268583d7ef09516957249c6459efa1be9d26329704f74df"
+  }
+}

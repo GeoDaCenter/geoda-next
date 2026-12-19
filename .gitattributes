@@ -8,3 +8,7 @@ assets/demo/guerry/* -text -diff
 
 # Exercise inputs are compared byte for byte after checkout.
 docs/next/results/book65/Chicago65.csv -text whitespace=cr-at-eol
+docs/next/results/book102/Ceara102.gda -text whitespace=-blank-at-eol
+docs/next/results/book105/Chicago105.csv -text whitespace=cr-at-eol
+docs/next/results/book113/Ceara113.csv -text whitespace=cr-at-eol
+docs/next/results/book113/Ceara113.tsv binary

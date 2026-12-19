@@ -143,6 +143,7 @@ impl Dataset {
             });
             let mut dataset = Dataset::from_rows(epsg, self.columns.clone(), rows)?;
             dataset.formats = self.formats.clone();
+            dataset.source_order = self.source_order;
             dataset.validate_formats()?;
             return Ok(dataset);
         }
@@ -159,6 +160,7 @@ impl Dataset {
             geometries,
             batch,
             formats: self.formats.clone(),
+            source_order: self.source_order,
             index: self.index.clone(),
             keys: self.keys.clone(),
             columns: self.columns.clone(),

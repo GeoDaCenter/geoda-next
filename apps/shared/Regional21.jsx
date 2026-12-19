@@ -1,4 +1,6 @@
 import React,{useMemo,useState} from 'react';
+import {TwinTrees123} from './TwinTrees123.jsx';
+import {edgeId123} from './cuts123.mjs';
 import {FurtherCuts119} from './FurtherCuts119.jsx';
 import {TreeSteps33} from './TreeSteps33.jsx';
 import {RegionFields,RegionResults,regionInputs,regionStyle,cearaExample,cearaFields,weightsChoices} from './Spatial21.jsx';
@@ -55,15 +57,17 @@ function anchor(g){
   });
   return {type:'Point',coordinates:w?[x0+x/w,y0+y/w]:[x0,y0]};
 }
-export function TreeOverlay({geometry,result:r,complete,focus}){
+export function TreeOverlay({geometry,result:r,complete,focus,cuts}){
   const points=useMemo(()=>buildGeometry([...geometry,...geometry.map(anchor)]).slice(geometry.length),[geometry]);
   return <g pointerEvents="none" stroke="#172f49" strokeWidth=".85" data-spanning-tree="">
     {r.edges.map(([i,j],id)=>{
       const cut=r.values[i]!==r.values[j];
       if((cut&&!complete)||!points[i]||!points[j])return null;
       const active=focus&&focus[0]===Math.min(i,j)&&focus[1]===Math.max(i,j);
-      return <line data-focus119={active?'true':undefined} strokeWidth={active?3:undefined} key={id} x1={points[i][0]} y1={points[i][1]} x2={points[j][0]} y2={points[j][1]}
-        stroke={active?'#b91047':cut?'#ffd09e':undefined} strokeDasharray={cut?'2 1':undefined}/>;
+      const mark=cuts&&cut?(cuts.has(edgeId123(i,j))?'shared':'other'):null;
+      const highlight=mark==='shared'?'#14734e':'#b91047';
+      return <line data-cut123={mark} data-focus119={active?'true':undefined} strokeWidth={active||mark?3:undefined} key={id} x1={points[i][0]} y1={points[i][1]} x2={points[j][0]} y2={points[j][1]}
+        stroke={active||mark?highlight:cut?'#ffd09e':undefined} strokeDasharray={cut&&!mark?'2 1':undefined}/>;
     })}
   </g>;
 }
@@ -84,6 +88,7 @@ export function TreeResult({result:r,data,kind,selected,onCut,options,...link}){
         <button type="button" onClick={()=>{try{saveTree(data,r,complete);fail('')}catch(e){fail(e.message)}}}>Save Spanning Tree · GWT</button>
         <small>{edges} edges</small>
       </div>
+      {kind==='redcap'&&<TwinTrees123 {...{data,result:r,options,...link}} selected={selected} Overlay={TreeOverlay}/>}
       {kind!=='schc'&&<FurtherCuts119 {...{data,result:r,options}} onSelect={link.onSelect}
         onEdge={edge=>{setFocus(edge);if(edge)draw(true)}}/>}
       {error&&<p role="alert">{error}</p>}

@@ -1,0 +1,79 @@
+import React,{useEffect,useState} from 'react';
+import {defaults128,read128,save128,observe128,ranges128} from './preferences128.mjs';
+
+function local(o){
+  return {fixed:o.fixed,seed:String(o.seed),ranges:String(ranges128(o))};
+}
+export function useSeed128(){
+  const [s,change]=useState(()=>local(read128()));
+  useEffect(()=>observe128(o=>change(local(o))),[]);
+  const edit=patch=>change(prev=>({...prev,...patch}));
+  return {...s,fix:fixed=>edit({fixed}),setSeed:seed=>edit({seed}),setRanges:ranges=>edit({ranges})};
+}
+
+export function Preferences128({state,onClose}){
+  const [draft,update]=useState(()=>read128());
+  const [error,warn]=useState(''),[saved,status]=useState(false);
+  function change(next){warn('');status(false);update(next)}
+  useEffect(()=>observe128(change),[]);
+  function patch(key,v){change({...draft,[key]:v})}
+  function submit(close){
+    try{
+      const prev=read128();
+      const saved=save128({...draft,seed:draft.fixed?draft.seed:prev.seed,ranges:draft.manual?draft.ranges:defaults128.ranges});
+      update(saved);status(true);
+      if(close)onClose();
+    }catch(e){warn(e.message)}
+  }
+  return <section className="pref128" data-study="preferences" data-probe={Boolean(state.probe)}>
+    <style>{css}</style>
+    <form noValidate onSubmit={e=>{e.preventDefault();submit(true)}} onKeyDown={e=>{
+      if(e.key==='Escape'){e.stopPropagation();onClose()}
+    }}>
+      <h3>System</h3>
+      <fieldset>
+        <legend>Method</legend>
+        <label htmlFor="pref-fixed">Use specified seed
+          <input type="checkbox" id="pref-fixed" checked={draft.fixed} onChange={e=>patch('fixed',e.target.checked)}/>
+        </label>
+        <label htmlFor="pref-seed">Set seed for randomization
+          <input id="pref-seed" inputMode="numeric" disabled={!draft.fixed} value={draft.seed}
+            onChange={e=>patch('seed',e.target.value)}/>
+        </label>
+        <div><label htmlFor="pref-manual">Set number of CPU cores manually
+          <input id="pref-manual" type="checkbox" checked={draft.manual} onChange={e=>patch('manual',e.target.checked)}/>
+        </label>
+        <input id="pref-ranges" aria-label="CPU ranges" inputMode="numeric" disabled={!draft.manual}
+          value={draft.manual?draft.ranges:defaults128.ranges} onChange={e=>patch('ranges',e.target.value)}/>
+        </div>
+        <small>LISA simulates one random stream per CPU range. The textbook uses 6. This setting does not change hardware usage.</small>
+      </fieldset>
+      <p>Applies to future Moran and LISA runs and pair sampling in this profile. Existing results stay unchanged.</p>
+      {error?<p role="alert">{error}</p>:saved&&<p role="status">Preferences saved.</p>}
+      <footer>
+        <button type="button" id="pref-defaults" onClick={()=>change(defaults128)}>Restore Defaults</button>
+        <button type="button" onClick={onClose}>Cancel</button>
+        <button type="button" id="pref-apply" onClick={()=>submit(false)}>Apply</button>
+        <button type="submit">OK</button>
+      </footer>
+    </form>
+  </section>
+}
+const css=`
+.pref128{max-height:100%;height:100%;overflow:auto;color:#18394a;background:#f6f9fb;font:13px/1.4 system-ui}
+.pref128 form{padding:14px 16px;max-width:530px;margin:auto}
+.pref128 h3{margin:0 0 6px;font-size:15px;color:#116981}
+.pref128 fieldset{display:grid;gap:9px;border:1px solid #c6d5df;background:white;border-radius:8px;padding:10px 14px}
+.pref128 legend{font-weight:600}
+.pref128 label,.pref128 fieldset div,.pref128 footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pref128 label{flex:1}
+.pref128 input,.pref128 button{font:inherit;accent-color:#166f83}
+.pref128 input:not([type=checkbox]){width:108px;border:1px solid #bacbd7;border-radius:4px;padding:4px 6px;text-align:right}
+.pref128 #pref-ranges{width:58px}
+.pref128 small,.pref128 p{color:#49687a;font-size:12px}
+.pref128 button{cursor:pointer;border:1px solid #adbfcd;border-radius:5px;padding:5px 10px;background:white;color:#1e4156}
+.pref128 button:hover{border-color:#146b80}
+.pref128 [type=submit]{background:#146b80;color:white}
+.pref128 button:first-child{margin-right:auto}
+.pref128 [role=alert]{color:#a63726}.pref128 [role=status]{color:#066249}
+`;

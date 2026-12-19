@@ -1,0 +1,29 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/4": {
+      "sections": [
+        "1/4.6.2",
+        "1/4.6.3"
+      ],
+      "result": {
+        "profiles": 2,
+        "classes": 10,
+        "selected": [
+          1,
+          16
+        ]
+      }
+    }
+  },
+  "negativeControls": 7,
+  "evidence": {
+    "native-visit118": "fd2b1529d6c40e90246b453ce51e0b7e01f2048c19bf86328696032122d4dc96",
+    "web-visit118": "2d7975998e2401af9a594fd1035811cc2912e210594e3557cc770a1884c4edae"
+  },
+  "screenshots": {
+    "profiles118": "462a77c918210803fe6bfe441d1c7feed1ae783c25984c95c77c18d83d797a73",
+    "restore118": "d1c0fd205c5eb8a6342b081ad23d67a9ed57519aadd7e5eb27a9d3336653ec20"
+  }
+}

@@ -1,0 +1,2680 @@
+{
+  "passed": true,
+  "csv": {
+    "preview": {
+      "initial": "utf-8",
+      "count": 30,
+      "blocked": "Invalid UTF-8 text. Choose the source encoding and check the preview.",
+      "fields": [
+        "code7",
+        "mun_name",
+        "micro_name",
+        "pop"
+      ],
+      "preview": [
+        [
+          "2300101",
+          "Abaiara",
+          "19ª Região Brejo Santo",
+          "10496"
+        ],
+        [
+          "2300150",
+          "Acarape",
+          "3ª Região Maracanaú",
+          "15338"
+        ],
+        [
+          "2300200",
+          "Acaraú",
+          "12ª Região Acaraú",
+          "57551"
+        ],
+        [
+          "2300309",
+          "Acopiara",
+          "18ª Região Iguatú",
+          "51160"
+        ]
+      ],
+      "encoding": "windows-1252",
+      "delimiter": ",",
+      "key": "mun_name",
+      "locked": true
+    },
+    "rows": [
+      [
+        "Abaiara",
+        2300101,
+        "Abaiara",
+        "19ª Região Brejo Santo",
+        10496
+      ],
+      [
+        "Acarape",
+        2300150,
+        "Acarape",
+        "3ª Região Maracanaú",
+        15338
+      ],
+      [
+        "Acaraú",
+        2300200,
+        "Acaraú",
+        "12ª Região Acaraú",
+        57551
+      ],
+      [
+        "Acopiara",
+        2300309,
+        "Acopiara",
+        "18ª Região Iguatú",
+        51160
+      ],
+      [
+        "Aiuaba",
+        2300408,
+        "Aiuaba",
+        "14ª Região Tauá",
+        16203
+      ],
+      [
+        "Alcântaras",
+        2300507,
+        "Alcântaras",
+        "11ª Região Sobral",
+        10771
+      ],
+      [
+        "Altaneira",
+        2300606,
+        "Altaneira",
+        "20ª Região Crato",
+        6856
+      ],
+      [
+        "Alto Santo",
+        2300705,
+        "Alto Santo",
+        "10ª Região Limoeiro do Norte",
+        16359
+      ],
+      [
+        "Amontada",
+        2300754,
+        "Amontada",
+        "6ª Região Itapipoca",
+        39232
+      ],
+      [
+        "Antonina do Norte",
+        2300804,
+        "Antonina do Norte",
+        "20ª Região Crato",
+        6984
+      ],
+      [
+        "Apuiarés",
+        2300903,
+        "Apuiarés",
+        "2ª Região Caucaia",
+        13925
+      ],
+      [
+        "Aquiraz",
+        2301000,
+        "Aquiraz",
+        "1ª Região Fortaleza",
+        72628
+      ],
+      [
+        "Aracati",
+        2301109,
+        "Aracati",
+        "7ª Região Aracati",
+        69159
+      ],
+      [
+        "Aracoiaba",
+        2301208,
+        "Aracoiaba",
+        "4ª Região Baturité",
+        25391
+      ],
+      [
+        "Ararendá",
+        2301257,
+        "Ararendá",
+        "15ª Região Crateús",
+        10491
+      ],
+      [
+        "Araripe",
+        2301307,
+        "Araripe",
+        "20ª Região Crato",
+        20685
+      ],
+      [
+        "Aratuba",
+        2301406,
+        "Aratuba",
+        "4ª Região Baturité",
+        11529
+      ],
+      [
+        "Arneiroz",
+        2301505,
+        "Arneiroz",
+        "14ª Região Tauá",
+        7650
+      ],
+      [
+        "Assaré",
+        2301604,
+        "Assaré",
+        "20ª Região Crato",
+        22445
+      ],
+      [
+        "Aurora",
+        2301703,
+        "Aurora",
+        "19ª Região Brejo Santo",
+        24566
+      ],
+      [
+        "Baixio",
+        2301802,
+        "Baixio",
+        "17ª Região Icó",
+        6026
+      ],
+      [
+        "Banabuiú",
+        2301851,
+        "Banabuiú",
+        "8ª Região Quixadá",
+        17315
+      ],
+      [
+        "Barbalha",
+        2301901,
+        "Barbalha",
+        "21ª Região Juazeiro do Norte",
+        55323
+      ],
+      [
+        "Barreira",
+        2301950,
+        "Barreira",
+        "3ª Região Maracanaú",
+        19573
+      ],
+      [
+        "Barro",
+        2302008,
+        "Barro",
+        "19ª Região Brejo Santo",
+        21514
+      ],
+      [
+        "Barroquinha",
+        2302057,
+        "Barroquinha",
+        "16ª Região Camocim",
+        14476
+      ],
+      [
+        "Baturité",
+        2302107,
+        "Baturité",
+        "4ª Região Baturité",
+        33321
+      ],
+      [
+        "Beberibe",
+        2302206,
+        "Beberibe",
+        "22ª Região Cascavel",
+        49311
+      ],
+      [
+        "Bela Cruz",
+        2302305,
+        "Bela Cruz",
+        "12ª Região Acaraú",
+        30878
+      ],
+      [
+        "Boa Viagem",
+        2302404,
+        "Boa Viagem",
+        "5ª Região Canindé",
+        52498
+      ],
+      [
+        "Brejo Santo",
+        2302503,
+        "Brejo Santo",
+        "19ª Região Brejo Santo",
+        45193
+      ],
+      [
+        "Camocim",
+        2302602,
+        "Camocim",
+        "16ª Região Camocim",
+        60158
+      ],
+      [
+        "Campos Sales",
+        2302701,
+        "Campos Sales",
+        "20ª Região Crato",
+        26506
+      ],
+      [
+        "Canindé",
+        2302800,
+        "Canindé",
+        "5ª Região Canindé",
+        74473
+      ],
+      [
+        "Capistrano",
+        2302909,
+        "Capistrano",
+        "4ª Região Baturité",
+        17062
+      ],
+      [
+        "Caridade",
+        2303006,
+        "Caridade",
+        "5ª Região Canindé",
+        20020
+      ],
+      [
+        "Cariré",
+        2303105,
+        "Cariré",
+        "11ª Região Sobral",
+        18347
+      ],
+      [
+        "Caririaçu",
+        2303204,
+        "Caririaçu",
+        "21ª Região Juazeiro do Norte",
+        26393
+      ],
+      [
+        "Cariús",
+        2303303,
+        "Cariús",
+        "18ª Região Iguatú",
+        18567
+      ],
+      [
+        "Carnaubal",
+        2303402,
+        "Carnaubal",
+        "13ª Região Tianguá",
+        16746
+      ],
+      [
+        "Cascavel",
+        2303501,
+        "Cascavel",
+        "22ª Região Cascavel",
+        66142
+      ],
+      [
+        "Catarina",
+        2303600,
+        "Catarina",
+        "18ª Região Iguatú",
+        18745
+      ],
+      [
+        "Catunda",
+        2303659,
+        "Catunda",
+        "11ª Região Sobral",
+        9952
+      ],
+      [
+        "Caucaia",
+        2303709,
+        "Caucaia",
+        "2ª Região Caucaia",
+        325441
+      ],
+      [
+        "Cedro",
+        2303808,
+        "Cedro",
+        "17ª Região Icó",
+        24527
+      ],
+      [
+        "Chaval",
+        2303907,
+        "Chaval",
+        "16ª Região Camocim",
+        12615
+      ],
+      [
+        "Choró",
+        2303931,
+        "Choró",
+        "8ª Região Quixadá",
+        12853
+      ],
+      [
+        "Chorozinho",
+        2303956,
+        "Chorozinho",
+        "22ª Região Cascavel",
+        18915
+      ],
+      [
+        "Coreaú",
+        2304004,
+        "Coreaú",
+        "11ª Região Sobral",
+        21954
+      ],
+      [
+        "Crateús",
+        2304103,
+        "Crateús",
+        "15ª Região Crateús",
+        72812
+      ],
+      [
+        "Crato",
+        2304202,
+        "Crato",
+        "20ª Região Crato",
+        121428
+      ],
+      [
+        "Croatá",
+        2304236,
+        "Croatá",
+        "13ª Região Tianguá",
+        17069
+      ],
+      [
+        "Cruz",
+        2304251,
+        "Cruz",
+        "12ª Região Acaraú",
+        22479
+      ],
+      [
+        "Deputado Irapuan Pinheiro",
+        2304269,
+        "Deputado Irapuan Pinheiro",
+        "18ª Região Iguatú",
+        9095
+      ],
+      [
+        "Ereré",
+        2304277,
+        "Ereré",
+        "10ª Região Limoeiro do Norte",
+        6840
+      ],
+      [
+        "Eusébio",
+        2304285,
+        "Eusébio",
+        "1ª Região Fortaleza",
+        46033
+      ],
+      [
+        "Farias Brito",
+        2304301,
+        "Farias Brito",
+        "20ª Região Crato",
+        19007
+      ],
+      [
+        "Forquilha",
+        2304350,
+        "Forquilha",
+        "11ª Região Sobral",
+        21786
+      ],
+      [
+        "Fortaleza",
+        2304400,
+        "Fortaleza",
+        "1ª Região Fortaleza",
+        2452184
+      ],
+      [
+        "Fortim",
+        2304459,
+        "Fortim",
+        "7ª Região Aracati",
+        14817
+      ],
+      [
+        "Frecheirinha",
+        2304509,
+        "Frecheirinha",
+        "11ª Região Sobral",
+        12991
+      ],
+      [
+        "General Sampaio",
+        2304608,
+        "General Sampaio",
+        "2ª Região Caucaia",
+        6218
+      ],
+      [
+        "Graça",
+        2304657,
+        "Graça",
+        "11ª Região Sobral",
+        15049
+      ],
+      [
+        "Granja",
+        2304707,
+        "Granja",
+        "16ª Região Camocim",
+        52645
+      ],
+      [
+        "Granjeiro",
+        2304806,
+        "Granjeiro",
+        "21ª Região Juazeiro do Norte",
+        4629
+      ],
+      [
+        "Groaíras",
+        2304905,
+        "Groaíras",
+        "11ª Região Sobral",
+        10228
+      ],
+      [
+        "Guaiúba",
+        2304954,
+        "Guaiúba",
+        "3ª Região Maracanaú",
+        24091
+      ],
+      [
+        "Guaraciaba do Norte",
+        2305001,
+        "Guaraciaba do Norte",
+        "13ª Região Tianguá",
+        37775
+      ],
+      [
+        "Guaramiranga",
+        2305100,
+        "Guaramiranga",
+        "4ª Região Baturité",
+        4164
+      ],
+      [
+        "Hidrolândia",
+        2305209,
+        "Hidrolândia",
+        "11ª Região Sobral",
+        19325
+      ],
+      [
+        "Horizonte",
+        2305233,
+        "Horizonte",
+        "22ª Região Cascavel",
+        55187
+      ],
+      [
+        "Ibaretama",
+        2305266,
+        "Ibaretama",
+        "8ª Região Quixadá",
+        12922
+      ],
+      [
+        "Ibiapina",
+        2305308,
+        "Ibiapina",
+        "13ª Região Tianguá",
+        23808
+      ],
+      [
+        "Ibicuitinga",
+        2305332,
+        "Ibicuitinga",
+        "8ª Região Quixadá",
+        11335
+      ],
+      [
+        "Icapuí",
+        2305357,
+        "Icapuí",
+        "7ª Região Aracati",
+        18392
+      ],
+      [
+        "Icó",
+        2305407,
+        "Icó",
+        "17ª Região Icó",
+        65456
+      ],
+      [
+        "Iguatu",
+        2305506,
+        "Iguatu",
+        "18ª Região Iguatú",
+        96495
+      ],
+      [
+        "Independência",
+        2305605,
+        "Independência",
+        "15ª Região Crateús",
+        25573
+      ],
+      [
+        "Ipaporanga",
+        2305654,
+        "Ipaporanga",
+        "15ª Região Crateús",
+        11343
+      ],
+      [
+        "Ipaumirim",
+        2305704,
+        "Ipaumirim",
+        "17ª Região Icó",
+        12009
+      ],
+      [
+        "Ipu",
+        2305803,
+        "Ipu",
+        "11ª Região Sobral",
+        40296
+      ],
+      [
+        "Ipueiras",
+        2305902,
+        "Ipueiras",
+        "15ª Região Crateús",
+        37862
+      ],
+      [
+        "Iracema",
+        2306009,
+        "Iracema",
+        "10ª Região Limoeiro do Norte",
+        13722
+      ],
+      [
+        "Irauçuba",
+        2306108,
+        "Irauçuba",
+        "11ª Região Sobral",
+        22324
+      ],
+      [
+        "Itaiçaba",
+        2306207,
+        "Itaiçaba",
+        "7ª Região Aracati",
+        7316
+      ],
+      [
+        "Itaitinga",
+        2306256,
+        "Itaitinga",
+        "1ª Região Fortaleza",
+        35817
+      ],
+      [
+        "Itapajé",
+        2306306,
+        "Itapajé",
+        "2ª Região Caucaia",
+        48350
+      ],
+      [
+        "Itapipoca",
+        2306405,
+        "Itapipoca",
+        "6ª Região Itapipoca",
+        116065
+      ],
+      [
+        "Itapiúna",
+        2306504,
+        "Itapiúna",
+        "4ª Região Baturité",
+        18626
+      ],
+      [
+        "Itarema",
+        2306553,
+        "Itarema",
+        "12ª Região Acaraú",
+        37471
+      ],
+      [
+        "Itatira",
+        2306603,
+        "Itatira",
+        "5ª Região Canindé",
+        18894
+      ],
+      [
+        "Jaguaretama",
+        2306702,
+        "Jaguaretama",
+        "9ª Região Russas",
+        17863
+      ],
+      [
+        "Jaguaribara",
+        2306801,
+        "Jaguaribara",
+        "10ª Região Limoeiro do Norte",
+        10399
+      ],
+      [
+        "Jaguaribe",
+        2306900,
+        "Jaguaribe",
+        "10ª Região Limoeiro do Norte",
+        34409
+      ],
+      [
+        "Jaguaruana",
+        2307007,
+        "Jaguaruana",
+        "9ª Região Russas",
+        32236
+      ],
+      [
+        "Jardim",
+        2307106,
+        "Jardim",
+        "21ª Região Juazeiro do Norte",
+        26688
+      ],
+      [
+        "Jati",
+        2307205,
+        "Jati",
+        "19ª Região Brejo Santo",
+        7660
+      ],
+      [
+        "Jijoca de Jericoacoara",
+        2307254,
+        "Jijoca de Jericoacoara",
+        "12ª Região Acaraú",
+        17002
+      ],
+      [
+        "Juazeiro do Norte",
+        2307304,
+        "Juazeiro do Norte",
+        "21ª Região Juazeiro do Norte",
+        249939
+      ],
+      [
+        "Jucás",
+        2307403,
+        "Jucás",
+        "18ª Região Iguatú",
+        23807
+      ],
+      [
+        "Lavras da Mangabeira",
+        2307502,
+        "Lavras da Mangabeira",
+        "17ª Região Icó",
+        31090
+      ],
+      [
+        "Limoeiro do Norte",
+        2307601,
+        "Limoeiro do Norte",
+        "10ª Região Limoeiro do Norte",
+        56264
+      ],
+      [
+        "Madalena",
+        2307635,
+        "Madalena",
+        "5ª Região Canindé",
+        18088
+      ],
+      [
+        "Maracanaú",
+        2307650,
+        "Maracanaú",
+        "3ª Região Maracanaú",
+        209057
+      ],
+      [
+        "Maranguape",
+        2307700,
+        "Maranguape",
+        "3ª Região Maracanaú",
+        113561
+      ],
+      [
+        "Marco",
+        2307809,
+        "Marco",
+        "12ª Região Acaraú",
+        24703
+      ],
+      [
+        "Martinópole",
+        2307908,
+        "Martinópole",
+        "16ª Região Camocim",
+        10214
+      ],
+      [
+        "Massapê",
+        2308005,
+        "Massapê",
+        "11ª Região Sobral",
+        35191
+      ],
+      [
+        "Mauriti",
+        2308104,
+        "Mauriti",
+        "19ª Região Brejo Santo",
+        44240
+      ],
+      [
+        "Meruoca",
+        2308203,
+        "Meruoca",
+        "11ª Região Sobral",
+        13693
+      ],
+      [
+        "Milagres",
+        2308302,
+        "Milagres",
+        "19ª Região Brejo Santo",
+        28316
+      ],
+      [
+        "Milhã",
+        2308351,
+        "Milhã",
+        "8ª Região Quixadá",
+        13086
+      ],
+      [
+        "Miraíma",
+        2308377,
+        "Miraíma",
+        "6ª Região Itapipoca",
+        12800
+      ],
+      [
+        "Missão Velha",
+        2308401,
+        "Missão Velha",
+        "21ª Região Juazeiro do Norte",
+        34274
+      ],
+      [
+        "Mombaça",
+        2308500,
+        "Mombaça",
+        "18ª Região Iguatú",
+        42690
+      ],
+      [
+        "Monsenhor Tabosa",
+        2308609,
+        "Monsenhor Tabosa",
+        "15ª Região Crateús",
+        16705
+      ],
+      [
+        "Morada Nova",
+        2308708,
+        "Morada Nova",
+        "9ª Região Russas",
+        62065
+      ],
+      [
+        "Moraújo",
+        2308807,
+        "Moraújo",
+        "11ª Região Sobral",
+        8070
+      ],
+      [
+        "Morrinhos",
+        2308906,
+        "Morrinhos",
+        "12ª Região Acaraú",
+        20700
+      ],
+      [
+        "Mucambo",
+        2309003,
+        "Mucambo",
+        "11ª Região Sobral",
+        14102
+      ],
+      [
+        "Mulungu",
+        2309102,
+        "Mulungu",
+        "4ª Região Baturité",
+        11485
+      ],
+      [
+        "Nova Olinda",
+        2309201,
+        "Nova Olinda",
+        "20ª Região Crato",
+        14256
+      ],
+      [
+        "Nova Russas",
+        2309300,
+        "Nova Russas",
+        "15ª Região Crateús",
+        30965
+      ],
+      [
+        "Novo Oriente",
+        2309409,
+        "Novo Oriente",
+        "15ª Região Crateús",
+        27453
+      ],
+      [
+        "Ocara",
+        2309458,
+        "Ocara",
+        "22ª Região Cascavel",
+        24007
+      ],
+      [
+        "Orós",
+        2309508,
+        "Orós",
+        "17ª Região Icó",
+        21389
+      ],
+      [
+        "Pacajus",
+        2309607,
+        "Pacajus",
+        "22ª Região Cascavel",
+        61838
+      ],
+      [
+        "Pacatuba",
+        2309706,
+        "Pacatuba",
+        "3ª Região Maracanaú",
+        72299
+      ],
+      [
+        "Pacoti",
+        2309805,
+        "Pacoti",
+        "4ª Região Baturité",
+        11607
+      ],
+      [
+        "Pacujá",
+        2309904,
+        "Pacujá",
+        "11ª Região Sobral",
+        5986
+      ],
+      [
+        "Palhano",
+        2310001,
+        "Palhano",
+        "9ª Região Russas",
+        8866
+      ],
+      [
+        "Palmácia",
+        2310100,
+        "Palmácia",
+        "3ª Região Maracanaú",
+        12005
+      ],
+      [
+        "Paracuru",
+        2310209,
+        "Paracuru",
+        "2ª Região Caucaia",
+        31636
+      ],
+      [
+        "Paraipaba",
+        2310258,
+        "Paraipaba",
+        "2ª Região Caucaia",
+        30041
+      ],
+      [
+        "Parambu",
+        2310308,
+        "Parambu",
+        "14ª Região Tauá",
+        31309
+      ],
+      [
+        "Paramoti",
+        2310407,
+        "Paramoti",
+        "5ª Região Canindé",
+        11308
+      ],
+      [
+        "Pedra Branca",
+        2310506,
+        "Pedra Branca",
+        "8ª Região Quixadá",
+        41890
+      ],
+      [
+        "Penaforte",
+        2310605,
+        "Penaforte",
+        "19ª Região Brejo Santo",
+        8226
+      ],
+      [
+        "Pentecoste",
+        2310704,
+        "Pentecoste",
+        "2ª Região Caucaia",
+        35400
+      ],
+      [
+        "Pereiro",
+        2310803,
+        "Pereiro",
+        "10ª Região Limoeiro do Norte",
+        15757
+      ],
+      [
+        "Pindoretama",
+        2310852,
+        "Pindoretama",
+        "22ª Região Cascavel",
+        18683
+      ],
+      [
+        "Piquet Carneiro",
+        2310902,
+        "Piquet Carneiro",
+        "18ª Região Iguatú",
+        15467
+      ],
+      [
+        "Pires Ferreira",
+        2310951,
+        "Pires Ferreira",
+        "11ª Região Sobral",
+        10216
+      ],
+      [
+        "Poranga",
+        2311009,
+        "Poranga",
+        "15ª Região Crateús",
+        12001
+      ],
+      [
+        "Porteiras",
+        2311108,
+        "Porteiras",
+        "19ª Região Brejo Santo",
+        15061
+      ],
+      [
+        "Potengi",
+        2311207,
+        "Potengi",
+        "20ª Região Crato",
+        10276
+      ],
+      [
+        "Potiretama",
+        2311231,
+        "Potiretama",
+        "10ª Região Limoeiro do Norte",
+        6126
+      ],
+      [
+        "Quiterianópolis",
+        2311264,
+        "Quiterianópolis",
+        "15ª Região Crateús",
+        19921
+      ],
+      [
+        "Quixadá",
+        2311306,
+        "Quixadá",
+        "8ª Região Quixadá",
+        80604
+      ],
+      [
+        "Quixelô",
+        2311355,
+        "Quixelô",
+        "18ª Região Iguatú",
+        15000
+      ],
+      [
+        "Quixeramobim",
+        2311405,
+        "Quixeramobim",
+        "8ª Região Quixadá",
+        71887
+      ],
+      [
+        "Quixeré",
+        2311504,
+        "Quixeré",
+        "10ª Região Limoeiro do Norte",
+        19412
+      ],
+      [
+        "Redenção",
+        2311603,
+        "Redenção",
+        "3ª Região Maracanaú",
+        26415
+      ],
+      [
+        "Reriutaba",
+        2311702,
+        "Reriutaba",
+        "11ª Região Sobral",
+        19455
+      ],
+      [
+        "Russas",
+        2311801,
+        "Russas",
+        "9ª Região Russas",
+        69833
+      ],
+      [
+        "Saboeiro",
+        2311900,
+        "Saboeiro",
+        "18ª Região Iguatú",
+        15752
+      ],
+      [
+        "Salitre",
+        2311959,
+        "Salitre",
+        "20ª Região Crato",
+        15453
+      ],
+      [
+        "Santana do Acaraú",
+        2312007,
+        "Santana do Acaraú",
+        "11ª Região Sobral",
+        29946
+      ],
+      [
+        "Santana do Cariri",
+        2312106,
+        "Santana do Cariri",
+        "20ª Região Crato",
+        17170
+      ],
+      [
+        "Santa Quitéria",
+        2312205,
+        "Santa Quitéria",
+        "11ª Região Sobral",
+        42763
+      ],
+      [
+        "São Benedito",
+        2312304,
+        "São Benedito",
+        "13ª Região Tianguá",
+        44178
+      ],
+      [
+        "São Gonçalo do Amarante",
+        2312403,
+        "São Gonçalo do Amarante",
+        "2ª Região Caucaia",
+        43890
+      ],
+      [
+        "São João do Jaguaribe",
+        2312502,
+        "São João do Jaguaribe",
+        "10ª Região Limoeiro do Norte",
+        7900
+      ],
+      [
+        "São Luís do Curu",
+        2312601,
+        "São Luís do Curu",
+        "2ª Região Caucaia",
+        12332
+      ],
+      [
+        "Senador Pompeu",
+        2312700,
+        "Senador Pompeu",
+        "8ª Região Quixadá",
+        26469
+      ],
+      [
+        "Senador Sá",
+        2312809,
+        "Senador Sá",
+        "11ª Região Sobral",
+        6852
+      ],
+      [
+        "Sobral",
+        2312908,
+        "Sobral",
+        "11ª Região Sobral",
+        188233
+      ],
+      [
+        "Solonópole",
+        2313005,
+        "Solonópole",
+        "8ª Região Quixadá",
+        17665
+      ],
+      [
+        "Tabuleiro do Norte",
+        2313104,
+        "Tabuleiro do Norte",
+        "10ª Região Limoeiro do Norte",
+        29204
+      ],
+      [
+        "Tamboril",
+        2313203,
+        "Tamboril",
+        "15ª Região Crateús",
+        25451
+      ],
+      [
+        "Tarrafas",
+        2313252,
+        "Tarrafas",
+        "20ª Região Crato",
+        8910
+      ],
+      [
+        "Tauá",
+        2313302,
+        "Tauá",
+        "14ª Região Tauá",
+        55716
+      ],
+      [
+        "Tejuçuoca",
+        2313351,
+        "Tejuçuoca",
+        "2ª Região Caucaia",
+        16827
+      ],
+      [
+        "Tianguá",
+        2313401,
+        "Tianguá",
+        "13ª Região Tianguá",
+        68892
+      ],
+      [
+        "Trairi",
+        2313500,
+        "Trairi",
+        "6ª Região Itapipoca",
+        51422
+      ],
+      [
+        "Tururu",
+        2313559,
+        "Tururu",
+        "6ª Região Itapipoca",
+        14408
+      ],
+      [
+        "Ubajara",
+        2313609,
+        "Ubajara",
+        "13ª Região Tianguá",
+        31787
+      ],
+      [
+        "Umari",
+        2313708,
+        "Umari",
+        "17ª Região Icó",
+        7545
+      ],
+      [
+        "Umirim",
+        2313757,
+        "Umirim",
+        "6ª Região Itapipoca",
+        18802
+      ],
+      [
+        "Uruburetama",
+        2313807,
+        "Uruburetama",
+        "6ª Região Itapipoca",
+        19765
+      ],
+      [
+        "Uruoca",
+        2313906,
+        "Uruoca",
+        "11ª Região Sobral",
+        12883
+      ],
+      [
+        "Varjota",
+        2313955,
+        "Varjota",
+        "11ª Região Sobral",
+        17593
+      ],
+      [
+        "Várzea Alegre",
+        2314003,
+        "Várzea Alegre",
+        "20ª Região Crato",
+        38434
+      ],
+      [
+        "Viçosa do Ceará",
+        2314102,
+        "Viçosa do Ceará",
+        "13ª Região Tianguá",
+        54955
+      ]
+    ],
+    "selected": [
+      "Acaraú"
+    ]
+  },
+  "tsv": {
+    "preview": {
+      "initial": "utf-16le",
+      "count": 30,
+      "blocked": "The byte order mark specifies UTF-16 LE.",
+      "fields": [
+        "code7",
+        "mun_name",
+        "micro_name",
+        "pop"
+      ],
+      "preview": [
+        [
+          "2300101",
+          "Abaiara",
+          "19ª Região Brejo Santo",
+          "10496"
+        ],
+        [
+          "2300150",
+          "Acarape",
+          "3ª Região Maracanaú",
+          "15338"
+        ],
+        [
+          "2300200",
+          "Acaraú",
+          "12ª Região Acaraú",
+          "57551"
+        ],
+        [
+          "2300309",
+          "Acopiara",
+          "18ª Região Iguatú",
+          "51160"
+        ]
+      ],
+      "encoding": "utf-16le",
+      "delimiter": "\t",
+      "key": "mun_name",
+      "locked": true
+    },
+    "rows": [
+      [
+        "Abaiara",
+        2300101,
+        "Abaiara",
+        "19ª Região Brejo Santo",
+        10496
+      ],
+      [
+        "Acarape",
+        2300150,
+        "Acarape",
+        "3ª Região Maracanaú",
+        15338
+      ],
+      [
+        "Acaraú",
+        2300200,
+        "Acaraú",
+        "12ª Região Acaraú",
+        57551
+      ],
+      [
+        "Acopiara",
+        2300309,
+        "Acopiara",
+        "18ª Região Iguatú",
+        51160
+      ],
+      [
+        "Aiuaba",
+        2300408,
+        "Aiuaba",
+        "14ª Região Tauá",
+        16203
+      ],
+      [
+        "Alcântaras",
+        2300507,
+        "Alcântaras",
+        "11ª Região Sobral",
+        10771
+      ],
+      [
+        "Altaneira",
+        2300606,
+        "Altaneira",
+        "20ª Região Crato",
+        6856
+      ],
+      [
+        "Alto Santo",
+        2300705,
+        "Alto Santo",
+        "10ª Região Limoeiro do Norte",
+        16359
+      ],
+      [
+        "Amontada",
+        2300754,
+        "Amontada",
+        "6ª Região Itapipoca",
+        39232
+      ],
+      [
+        "Antonina do Norte",
+        2300804,
+        "Antonina do Norte",
+        "20ª Região Crato",
+        6984
+      ],
+      [
+        "Apuiarés",
+        2300903,
+        "Apuiarés",
+        "2ª Região Caucaia",
+        13925
+      ],
+      [
+        "Aquiraz",
+        2301000,
+        "Aquiraz",
+        "1ª Região Fortaleza",
+        72628
+      ],
+      [
+        "Aracati",
+        2301109,
+        "Aracati",
+        "7ª Região Aracati",
+        69159
+      ],
+      [
+        "Aracoiaba",
+        2301208,
+        "Aracoiaba",
+        "4ª Região Baturité",
+        25391
+      ],
+      [
+        "Ararendá",
+        2301257,
+        "Ararendá",
+        "15ª Região Crateús",
+        10491
+      ],
+      [
+        "Araripe",
+        2301307,
+        "Araripe",
+        "20ª Região Crato",
+        20685
+      ],
+      [
+        "Aratuba",
+        2301406,
+        "Aratuba",
+        "4ª Região Baturité",
+        11529
+      ],
+      [
+        "Arneiroz",
+        2301505,
+        "Arneiroz",
+        "14ª Região Tauá",
+        7650
+      ],
+      [
+        "Assaré",
+        2301604,
+        "Assaré",
+        "20ª Região Crato",
+        22445
+      ],
+      [
+        "Aurora",
+        2301703,
+        "Aurora",
+        "19ª Região Brejo Santo",
+        24566
+      ],
+      [
+        "Baixio",
+        2301802,
+        "Baixio",
+        "17ª Região Icó",
+        6026
+      ],
+      [
+        "Banabuiú",
+        2301851,
+        "Banabuiú",
+        "8ª Região Quixadá",
+        17315
+      ],
+      [
+        "Barbalha",
+        2301901,
+        "Barbalha",
+        "21ª Região Juazeiro do Norte",
+        55323
+      ],
+      [
+        "Barreira",
+        2301950,
+        "Barreira",
+        "3ª Região Maracanaú",
+        19573
+      ],
+      [
+        "Barro",
+        2302008,
+        "Barro",
+        "19ª Região Brejo Santo",
+        21514
+      ],
+      [
+        "Barroquinha",
+        2302057,
+        "Barroquinha",
+        "16ª Região Camocim",
+        14476
+      ],
+      [
+        "Baturité",
+        2302107,
+        "Baturité",
+        "4ª Região Baturité",
+        33321
+      ],
+      [
+        "Beberibe",
+        2302206,
+        "Beberibe",
+        "22ª Região Cascavel",
+        49311
+      ],
+      [
+        "Bela Cruz",
+        2302305,
+        "Bela Cruz",
+        "12ª Região Acaraú",
+        30878
+      ],
+      [
+        "Boa Viagem",
+        2302404,
+        "Boa Viagem",
+        "5ª Região Canindé",
+        52498
+      ],
+      [
+        "Brejo Santo",
+        2302503,
+        "Brejo Santo",
+        "19ª Região Brejo Santo",
+        45193
+      ],
+      [
+        "Camocim",
+        2302602,
+        "Camocim",
+        "16ª Região Camocim",
+        60158
+      ],
+      [
+        "Campos Sales",
+        2302701,
+        "Campos Sales",
+        "20ª Região Crato",
+        26506
+      ],
+      [
+        "Canindé",
+        2302800,
+        "Canindé",
+        "5ª Região Canindé",
+        74473
+      ],
+      [
+        "Capistrano",
+        2302909,
+        "Capistrano",
+        "4ª Região Baturité",
+        17062
+      ],
+      [
+        "Caridade",
+        2303006,
+        "Caridade",
+        "5ª Região Canindé",
+        20020
+      ],
+      [
+        "Cariré",
+        2303105,
+        "Cariré",
+        "11ª Região Sobral",
+        18347
+      ],
+      [
+        "Caririaçu",
+        2303204,
+        "Caririaçu",
+        "21ª Região Juazeiro do Norte",
+        26393
+      ],
+      [
+        "Cariús",
+        2303303,
+        "Cariús",
+        "18ª Região Iguatú",
+        18567
+      ],
+      [
+        "Carnaubal",
+        2303402,
+        "Carnaubal",
+        "13ª Região Tianguá",
+        16746
+      ],
+      [
+        "Cascavel",
+        2303501,
+        "Cascavel",
+        "22ª Região Cascavel",
+        66142
+      ],
+      [
+        "Catarina",
+        2303600,
+        "Catarina",
+        "18ª Região Iguatú",
+        18745
+      ],
+      [
+        "Catunda",
+        2303659,
+        "Catunda",
+        "11ª Região Sobral",
+        9952
+      ],
+      [
+        "Caucaia",
+        2303709,
+        "Caucaia",
+        "2ª Região Caucaia",
+        325441
+      ],
+      [
+        "Cedro",
+        2303808,
+        "Cedro",
+        "17ª Região Icó",
+        24527
+      ],
+      [
+        "Chaval",
+        2303907,
+        "Chaval",
+        "16ª Região Camocim",
+        12615
+      ],
+      [
+        "Choró",
+        2303931,
+        "Choró",
+        "8ª Região Quixadá",
+        12853
+      ],
+      [
+        "Chorozinho",
+        2303956,
+        "Chorozinho",
+        "22ª Região Cascavel",
+        18915
+      ],
+      [
+        "Coreaú",
+        2304004,
+        "Coreaú",
+        "11ª Região Sobral",
+        21954
+      ],
+      [
+        "Crateús",
+        2304103,
+        "Crateús",
+        "15ª Região Crateús",
+        72812
+      ],
+      [
+        "Crato",
+        2304202,
+        "Crato",
+        "20ª Região Crato",
+        121428
+      ],
+      [
+        "Croatá",
+        2304236,
+        "Croatá",
+        "13ª Região Tianguá",
+        17069
+      ],
+      [
+        "Cruz",
+        2304251,
+        "Cruz",
+        "12ª Região Acaraú",
+        22479
+      ],
+      [
+        "Deputado Irapuan Pinheiro",
+        2304269,
+        "Deputado Irapuan Pinheiro",
+        "18ª Região Iguatú",
+        9095
+      ],
+      [
+        "Ereré",
+        2304277,
+        "Ereré",
+        "10ª Região Limoeiro do Norte",
+        6840
+      ],
+      [
+        "Eusébio",
+        2304285,
+        "Eusébio",
+        "1ª Região Fortaleza",
+        46033
+      ],
+      [
+        "Farias Brito",
+        2304301,
+        "Farias Brito",
+        "20ª Região Crato",
+        19007
+      ],
+      [
+        "Forquilha",
+        2304350,
+        "Forquilha",
+        "11ª Região Sobral",
+        21786
+      ],
+      [
+        "Fortaleza",
+        2304400,
+        "Fortaleza",
+        "1ª Região Fortaleza",
+        2452184
+      ],
+      [
+        "Fortim",
+        2304459,
+        "Fortim",
+        "7ª Região Aracati",
+        14817
+      ],
+      [
+        "Frecheirinha",
+        2304509,
+        "Frecheirinha",
+        "11ª Região Sobral",
+        12991
+      ],
+      [
+        "General Sampaio",
+        2304608,
+        "General Sampaio",
+        "2ª Região Caucaia",
+        6218
+      ],
+      [
+        "Graça",
+        2304657,
+        "Graça",
+        "11ª Região Sobral",
+        15049
+      ],
+      [
+        "Granja",
+        2304707,
+        "Granja",
+        "16ª Região Camocim",
+        52645
+      ],
+      [
+        "Granjeiro",
+        2304806,
+        "Granjeiro",
+        "21ª Região Juazeiro do Norte",
+        4629
+      ],
+      [
+        "Groaíras",
+        2304905,
+        "Groaíras",
+        "11ª Região Sobral",
+        10228
+      ],
+      [
+        "Guaiúba",
+        2304954,
+        "Guaiúba",
+        "3ª Região Maracanaú",
+        24091
+      ],
+      [
+        "Guaraciaba do Norte",
+        2305001,
+        "Guaraciaba do Norte",
+        "13ª Região Tianguá",
+        37775
+      ],
+      [
+        "Guaramiranga",
+        2305100,
+        "Guaramiranga",
+        "4ª Região Baturité",
+        4164
+      ],
+      [
+        "Hidrolândia",
+        2305209,
+        "Hidrolândia",
+        "11ª Região Sobral",
+        19325
+      ],
+      [
+        "Horizonte",
+        2305233,
+        "Horizonte",
+        "22ª Região Cascavel",
+        55187
+      ],
+      [
+        "Ibaretama",
+        2305266,
+        "Ibaretama",
+        "8ª Região Quixadá",
+        12922
+      ],
+      [
+        "Ibiapina",
+        2305308,
+        "Ibiapina",
+        "13ª Região Tianguá",
+        23808
+      ],
+      [
+        "Ibicuitinga",
+        2305332,
+        "Ibicuitinga",
+        "8ª Região Quixadá",
+        11335
+      ],
+      [
+        "Icapuí",
+        2305357,
+        "Icapuí",
+        "7ª Região Aracati",
+        18392
+      ],
+      [
+        "Icó",
+        2305407,
+        "Icó",
+        "17ª Região Icó",
+        65456
+      ],
+      [
+        "Iguatu",
+        2305506,
+        "Iguatu",
+        "18ª Região Iguatú",
+        96495
+      ],
+      [
+        "Independência",
+        2305605,
+        "Independência",
+        "15ª Região Crateús",
+        25573
+      ],
+      [
+        "Ipaporanga",
+        2305654,
+        "Ipaporanga",
+        "15ª Região Crateús",
+        11343
+      ],
+      [
+        "Ipaumirim",
+        2305704,
+        "Ipaumirim",
+        "17ª Região Icó",
+        12009
+      ],
+      [
+        "Ipu",
+        2305803,
+        "Ipu",
+        "11ª Região Sobral",
+        40296
+      ],
+      [
+        "Ipueiras",
+        2305902,
+        "Ipueiras",
+        "15ª Região Crateús",
+        37862
+      ],
+      [
+        "Iracema",
+        2306009,
+        "Iracema",
+        "10ª Região Limoeiro do Norte",
+        13722
+      ],
+      [
+        "Irauçuba",
+        2306108,
+        "Irauçuba",
+        "11ª Região Sobral",
+        22324
+      ],
+      [
+        "Itaiçaba",
+        2306207,
+        "Itaiçaba",
+        "7ª Região Aracati",
+        7316
+      ],
+      [
+        "Itaitinga",
+        2306256,
+        "Itaitinga",
+        "1ª Região Fortaleza",
+        35817
+      ],
+      [
+        "Itapajé",
+        2306306,
+        "Itapajé",
+        "2ª Região Caucaia",
+        48350
+      ],
+      [
+        "Itapipoca",
+        2306405,
+        "Itapipoca",
+        "6ª Região Itapipoca",
+        116065
+      ],
+      [
+        "Itapiúna",
+        2306504,
+        "Itapiúna",
+        "4ª Região Baturité",
+        18626
+      ],
+      [
+        "Itarema",
+        2306553,
+        "Itarema",
+        "12ª Região Acaraú",
+        37471
+      ],
+      [
+        "Itatira",
+        2306603,
+        "Itatira",
+        "5ª Região Canindé",
+        18894
+      ],
+      [
+        "Jaguaretama",
+        2306702,
+        "Jaguaretama",
+        "9ª Região Russas",
+        17863
+      ],
+      [
+        "Jaguaribara",
+        2306801,
+        "Jaguaribara",
+        "10ª Região Limoeiro do Norte",
+        10399
+      ],
+      [
+        "Jaguaribe",
+        2306900,
+        "Jaguaribe",
+        "10ª Região Limoeiro do Norte",
+        34409
+      ],
+      [
+        "Jaguaruana",
+        2307007,
+        "Jaguaruana",
+        "9ª Região Russas",
+        32236
+      ],
+      [
+        "Jardim",
+        2307106,
+        "Jardim",
+        "21ª Região Juazeiro do Norte",
+        26688
+      ],
+      [
+        "Jati",
+        2307205,
+        "Jati",
+        "19ª Região Brejo Santo",
+        7660
+      ],
+      [
+        "Jijoca de Jericoacoara",
+        2307254,
+        "Jijoca de Jericoacoara",
+        "12ª Região Acaraú",
+        17002
+      ],
+      [
+        "Juazeiro do Norte",
+        2307304,
+        "Juazeiro do Norte",
+        "21ª Região Juazeiro do Norte",
+        249939
+      ],
+      [
+        "Jucás",
+        2307403,
+        "Jucás",
+        "18ª Região Iguatú",
+        23807
+      ],
+      [
+        "Lavras da Mangabeira",
+        2307502,
+        "Lavras da Mangabeira",
+        "17ª Região Icó",
+        31090
+      ],
+      [
+        "Limoeiro do Norte",
+        2307601,
+        "Limoeiro do Norte",
+        "10ª Região Limoeiro do Norte",
+        56264
+      ],
+      [
+        "Madalena",
+        2307635,
+        "Madalena",
+        "5ª Região Canindé",
+        18088
+      ],
+      [
+        "Maracanaú",
+        2307650,
+        "Maracanaú",
+        "3ª Região Maracanaú",
+        209057
+      ],
+      [
+        "Maranguape",
+        2307700,
+        "Maranguape",
+        "3ª Região Maracanaú",
+        113561
+      ],
+      [
+        "Marco",
+        2307809,
+        "Marco",
+        "12ª Região Acaraú",
+        24703
+      ],
+      [
+        "Martinópole",
+        2307908,
+        "Martinópole",
+        "16ª Região Camocim",
+        10214
+      ],
+      [
+        "Massapê",
+        2308005,
+        "Massapê",
+        "11ª Região Sobral",
+        35191
+      ],
+      [
+        "Mauriti",
+        2308104,
+        "Mauriti",
+        "19ª Região Brejo Santo",
+        44240
+      ],
+      [
+        "Meruoca",
+        2308203,
+        "Meruoca",
+        "11ª Região Sobral",
+        13693
+      ],
+      [
+        "Milagres",
+        2308302,
+        "Milagres",
+        "19ª Região Brejo Santo",
+        28316
+      ],
+      [
+        "Milhã",
+        2308351,
+        "Milhã",
+        "8ª Região Quixadá",
+        13086
+      ],
+      [
+        "Miraíma",
+        2308377,
+        "Miraíma",
+        "6ª Região Itapipoca",
+        12800
+      ],
+      [
+        "Missão Velha",
+        2308401,
+        "Missão Velha",
+        "21ª Região Juazeiro do Norte",
+        34274
+      ],
+      [
+        "Mombaça",
+        2308500,
+        "Mombaça",
+        "18ª Região Iguatú",
+        42690
+      ],
+      [
+        "Monsenhor Tabosa",
+        2308609,
+        "Monsenhor Tabosa",
+        "15ª Região Crateús",
+        16705
+      ],
+      [
+        "Morada Nova",
+        2308708,
+        "Morada Nova",
+        "9ª Região Russas",
+        62065
+      ],
+      [
+        "Moraújo",
+        2308807,
+        "Moraújo",
+        "11ª Região Sobral",
+        8070
+      ],
+      [
+        "Morrinhos",
+        2308906,
+        "Morrinhos",
+        "12ª Região Acaraú",
+        20700
+      ],
+      [
+        "Mucambo",
+        2309003,
+        "Mucambo",
+        "11ª Região Sobral",
+        14102
+      ],
+      [
+        "Mulungu",
+        2309102,
+        "Mulungu",
+        "4ª Região Baturité",
+        11485
+      ],
+      [
+        "Nova Olinda",
+        2309201,
+        "Nova Olinda",
+        "20ª Região Crato",
+        14256
+      ],
+      [
+        "Nova Russas",
+        2309300,
+        "Nova Russas",
+        "15ª Região Crateús",
+        30965
+      ],
+      [
+        "Novo Oriente",
+        2309409,
+        "Novo Oriente",
+        "15ª Região Crateús",
+        27453
+      ],
+      [
+        "Ocara",
+        2309458,
+        "Ocara",
+        "22ª Região Cascavel",
+        24007
+      ],
+      [
+        "Orós",
+        2309508,
+        "Orós",
+        "17ª Região Icó",
+        21389
+      ],
+      [
+        "Pacajus",
+        2309607,
+        "Pacajus",
+        "22ª Região Cascavel",
+        61838
+      ],
+      [
+        "Pacatuba",
+        2309706,
+        "Pacatuba",
+        "3ª Região Maracanaú",
+        72299
+      ],
+      [
+        "Pacoti",
+        2309805,
+        "Pacoti",
+        "4ª Região Baturité",
+        11607
+      ],
+      [
+        "Pacujá",
+        2309904,
+        "Pacujá",
+        "11ª Região Sobral",
+        5986
+      ],
+      [
+        "Palhano",
+        2310001,
+        "Palhano",
+        "9ª Região Russas",
+        8866
+      ],
+      [
+        "Palmácia",
+        2310100,
+        "Palmácia",
+        "3ª Região Maracanaú",
+        12005
+      ],
+      [
+        "Paracuru",
+        2310209,
+        "Paracuru",
+        "2ª Região Caucaia",
+        31636
+      ],
+      [
+        "Paraipaba",
+        2310258,
+        "Paraipaba",
+        "2ª Região Caucaia",
+        30041
+      ],
+      [
+        "Parambu",
+        2310308,
+        "Parambu",
+        "14ª Região Tauá",
+        31309
+      ],
+      [
+        "Paramoti",
+        2310407,
+        "Paramoti",
+        "5ª Região Canindé",
+        11308
+      ],
+      [
+        "Pedra Branca",
+        2310506,
+        "Pedra Branca",
+        "8ª Região Quixadá",
+        41890
+      ],
+      [
+        "Penaforte",
+        2310605,
+        "Penaforte",
+        "19ª Região Brejo Santo",
+        8226
+      ],
+      [
+        "Pentecoste",
+        2310704,
+        "Pentecoste",
+        "2ª Região Caucaia",
+        35400
+      ],
+      [
+        "Pereiro",
+        2310803,
+        "Pereiro",
+        "10ª Região Limoeiro do Norte",
+        15757
+      ],
+      [
+        "Pindoretama",
+        2310852,
+        "Pindoretama",
+        "22ª Região Cascavel",
+        18683
+      ],
+      [
+        "Piquet Carneiro",
+        2310902,
+        "Piquet Carneiro",
+        "18ª Região Iguatú",
+        15467
+      ],
+      [
+        "Pires Ferreira",
+        2310951,
+        "Pires Ferreira",
+        "11ª Região Sobral",
+        10216
+      ],
+      [
+        "Poranga",
+        2311009,
+        "Poranga",
+        "15ª Região Crateús",
+        12001
+      ],
+      [
+        "Porteiras",
+        2311108,
+        "Porteiras",
+        "19ª Região Brejo Santo",
+        15061
+      ],
+      [
+        "Potengi",
+        2311207,
+        "Potengi",
+        "20ª Região Crato",
+        10276
+      ],
+      [
+        "Potiretama",
+        2311231,
+        "Potiretama",
+        "10ª Região Limoeiro do Norte",
+        6126
+      ],
+      [
+        "Quiterianópolis",
+        2311264,
+        "Quiterianópolis",
+        "15ª Região Crateús",
+        19921
+      ],
+      [
+        "Quixadá",
+        2311306,
+        "Quixadá",
+        "8ª Região Quixadá",
+        80604
+      ],
+      [
+        "Quixelô",
+        2311355,
+        "Quixelô",
+        "18ª Região Iguatú",
+        15000
+      ],
+      [
+        "Quixeramobim",
+        2311405,
+        "Quixeramobim",
+        "8ª Região Quixadá",
+        71887
+      ],
+      [
+        "Quixeré",
+        2311504,
+        "Quixeré",
+        "10ª Região Limoeiro do Norte",
+        19412
+      ],
+      [
+        "Redenção",
+        2311603,
+        "Redenção",
+        "3ª Região Maracanaú",
+        26415
+      ],
+      [
+        "Reriutaba",
+        2311702,
+        "Reriutaba",
+        "11ª Região Sobral",
+        19455
+      ],
+      [
+        "Russas",
+        2311801,
+        "Russas",
+        "9ª Região Russas",
+        69833
+      ],
+      [
+        "Saboeiro",
+        2311900,
+        "Saboeiro",
+        "18ª Região Iguatú",
+        15752
+      ],
+      [
+        "Salitre",
+        2311959,
+        "Salitre",
+        "20ª Região Crato",
+        15453
+      ],
+      [
+        "Santana do Acaraú",
+        2312007,
+        "Santana do Acaraú",
+        "11ª Região Sobral",
+        29946
+      ],
+      [
+        "Santana do Cariri",
+        2312106,
+        "Santana do Cariri",
+        "20ª Região Crato",
+        17170
+      ],
+      [
+        "Santa Quitéria",
+        2312205,
+        "Santa Quitéria",
+        "11ª Região Sobral",
+        42763
+      ],
+      [
+        "São Benedito",
+        2312304,
+        "São Benedito",
+        "13ª Região Tianguá",
+        44178
+      ],
+      [
+        "São Gonçalo do Amarante",
+        2312403,
+        "São Gonçalo do Amarante",
+        "2ª Região Caucaia",
+        43890
+      ],
+      [
+        "São João do Jaguaribe",
+        2312502,
+        "São João do Jaguaribe",
+        "10ª Região Limoeiro do Norte",
+        7900
+      ],
+      [
+        "São Luís do Curu",
+        2312601,
+        "São Luís do Curu",
+        "2ª Região Caucaia",
+        12332
+      ],
+      [
+        "Senador Pompeu",
+        2312700,
+        "Senador Pompeu",
+        "8ª Região Quixadá",
+        26469
+      ],
+      [
+        "Senador Sá",
+        2312809,
+        "Senador Sá",
+        "11ª Região Sobral",
+        6852
+      ],
+      [
+        "Sobral",
+        2312908,
+        "Sobral",
+        "11ª Região Sobral",
+        188233
+      ],
+      [
+        "Solonópole",
+        2313005,
+        "Solonópole",
+        "8ª Região Quixadá",
+        17665
+      ],
+      [
+        "Tabuleiro do Norte",
+        2313104,
+        "Tabuleiro do Norte",
+        "10ª Região Limoeiro do Norte",
+        29204
+      ],
+      [
+        "Tamboril",
+        2313203,
+        "Tamboril",
+        "15ª Região Crateús",
+        25451
+      ],
+      [
+        "Tarrafas",
+        2313252,
+        "Tarrafas",
+        "20ª Região Crato",
+        8910
+      ],
+      [
+        "Tauá",
+        2313302,
+        "Tauá",
+        "14ª Região Tauá",
+        55716
+      ],
+      [
+        "Tejuçuoca",
+        2313351,
+        "Tejuçuoca",
+        "2ª Região Caucaia",
+        16827
+      ],
+      [
+        "Tianguá",
+        2313401,
+        "Tianguá",
+        "13ª Região Tianguá",
+        68892
+      ],
+      [
+        "Trairi",
+        2313500,
+        "Trairi",
+        "6ª Região Itapipoca",
+        51422
+      ],
+      [
+        "Tururu",
+        2313559,
+        "Tururu",
+        "6ª Região Itapipoca",
+        14408
+      ],
+      [
+        "Ubajara",
+        2313609,
+        "Ubajara",
+        "13ª Região Tianguá",
+        31787
+      ],
+      [
+        "Umari",
+        2313708,
+        "Umari",
+        "17ª Região Icó",
+        7545
+      ],
+      [
+        "Umirim",
+        2313757,
+        "Umirim",
+        "6ª Região Itapipoca",
+        18802
+      ],
+      [
+        "Uruburetama",
+        2313807,
+        "Uruburetama",
+        "6ª Região Itapipoca",
+        19765
+      ],
+      [
+        "Uruoca",
+        2313906,
+        "Uruoca",
+        "11ª Região Sobral",
+        12883
+      ],
+      [
+        "Varjota",
+        2313955,
+        "Varjota",
+        "11ª Região Sobral",
+        17593
+      ],
+      [
+        "Várzea Alegre",
+        2314003,
+        "Várzea Alegre",
+        "20ª Região Crato",
+        38434
+      ],
+      [
+        "Viçosa do Ceará",
+        2314102,
+        "Viçosa do Ceará",
+        "13ª Região Tianguá",
+        54955
+      ]
+    ],
+    "selected": [
+      "Acaraú"
+    ]
+  },
+  "layers": 2,
+  "resumed": "Acaraú",
+  "retained": [
+    "Acaraú"
+  ]
+}

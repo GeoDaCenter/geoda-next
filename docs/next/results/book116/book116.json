@@ -1,0 +1,40 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/9": {
+      "sections": [
+        "1/9.4",
+        "1/9.4.1",
+        "1/9.4.2",
+        "1/9.4.2.1",
+        "1/9.4.2.2"
+      ],
+      "result": {
+        "treated": 190,
+        "control": 380,
+        "observations": 1140,
+        "exportedRows": 5890,
+        "originalModels": 5,
+        "coefficients": [
+          14.73861845216317,
+          -4.285520306347383,
+          59.15960000281052,
+          9.902147077163136
+        ],
+        "afterGap": 5.616626770815756
+      }
+    }
+  },
+  "negativeControls": 17,
+  "evidence": {
+    "native-visit116": "56b1af7e75e3eb2f101637d4f0daf1662e4f32fd78b3917e0e5bf0032dd54967",
+    "web-visit116": "e3f9dc5721c74e1003d1ea8a72fdec0d14b5561913d8902b523e3f281afb3cf3"
+  },
+  "screenshots": {
+    "save-panel116": "25de1096ef9de06aa48e1a15df19d27914c4b03c3ea9b1a0d6c9b9c3f658c2dc",
+    "regimes-before116": "415a58ca0f2c42eb0f7993ad2c5563f8378996efef0dd451ca58d96382712686",
+    "regimes-did116": "389d8ec93ac7fe49349088559913b64b1438f3ff14291cc4415e4cc212ca115e",
+    "regimes-control116": "ae47d747aea4b00c9d82bed351c39a30648e5bf3c0b77799a5005b42de6f49bb"
+  }
+}

@@ -60,4 +60,4 @@ async function visitInference34(h){
   await h.close();
   return out;
 }
-module.exports={visitInference34};
+module.exports={visitInference34,inference34};

@@ -1,0 +1,37 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/4": {
+      "sections": [
+        "1/4.5",
+        "1/4.5.1",
+        "1/4.6.1.1"
+      ],
+      "result": {
+        "originalRamps": 27,
+        "colorsInEditor": 15,
+        "counts": [
+          9,
+          36,
+          66,
+          67,
+          6
+        ],
+        "linked": [
+          6,
+          9
+        ]
+      }
+    }
+  },
+  "negativeControls": 6,
+  "evidence": {
+    "native-visit106": "aaeb1b3a925f8052ed780744d9b30a547d94f5f6bea69a1c2a5fa28ad1686fe7",
+    "web-visit106": "15b5d34ef6361626f338c23048492c3351c1519afb6733c48026bac0d51641c8"
+  },
+  "screenshots": {
+    "sequential106": "32f6f5c5de72627fbda8f89032e93c49ab7fe98443bfc2a474221c5315b3289f",
+    "thematic106": "594dd4a0f4bcb13d88b39b35532a0e6421d83176912cb3e93c0291fc98f9c122"
+  }
+}

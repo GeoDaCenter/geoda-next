@@ -1,0 +1,68 @@
+import React,{useState} from 'react';
+import {CategoryStyle} from './CategoryStyle18.jsx';
+import {project118} from './project98.mjs';
+import {saveClassic} from './Projects98.jsx';
+
+export function Project118({state,query,onClose}){
+  const {theme,epoch}=state;
+  const profiles=theme.profiles||[];
+  const [fields,select]=useState(()=>new Map(profiles
+    .filter(p=>p.boundary==='mixed'&&theme.method==='custom:'+p.title)
+    .map(p=>[p.title,theme.field])));
+  const [layer,rename]=useState(()=>state.name.replace(/\.geojson$/i,''));
+  const [message,info]=useState(''),[error,report]=useState(''),[busy,work]=useState(false);
+  const entries=profiles.filter(p=>p.boundary==='mixed'&&fields.get(p.title));
+  function reset(){info('');report('');}
+  async function save(e){
+    e.preventDefault();
+    if(busy||!entries.length)return;
+    work(true);reset();
+    try{
+      const base=layer.trim().replace(/\.geojson$/i,'');
+      const items=[];
+      for(const definition of entries){
+        const field=fields.get(definition.title);
+        const options={method:'custom:'+definition.title,k:definition.colors.length,field,definition};
+        const result=await query({model:'category_preview',options});
+        items.push({options,legend:result.theme.legend,range:result.range});
+      }
+      const xml=project118(base,items);
+      info(await saveClassic(base,xml,epoch));
+    }catch(problem){report(problem.message)}
+    finally{work(false)}
+  }
+  return <div className="category-editor" data-study="categories" data-project118="">
+    <CategoryStyle/>
+    <form onSubmit={save} style={{margin:'auto',maxWidth:710}}>
+      <h2>Save Project for GeoDa</h2>
+      <p>Save custom classifications for one GeoJSON layer. Keep the named data file beside the .gda file.
+        Use Save Project (.gdan) for layers, weights, time settings and selections.</p>
+      <label>GeoJSON layer name
+        <input value={layer} disabled={busy} required id="project118-name" onChange={e=>{rename(e.target.value);reset();}}/>
+      </label>
+      <h3 style={{marginTop:18}}>Custom Breaks · {entries.length} included</h3>
+      <p>Choose a numeric variable for each classification to include. Only GeoDa mixed boundaries are supported.</p>
+      {!profiles.length&&<p>To create a classification, go to Map → Custom Breaks → Create New Custom.</p>}
+      {profiles.map(({title,colors,boundary},i)=>
+        <div key={title} className="cat-actions" style={{borderBottom:'1px solid #e0e9ef',padding:'10px 0'}}>
+          <div style={{flex:1,overflowWrap:'anywhere'}}><b>{title}</b>
+            <div style={{display:'flex',gap:1,marginTop:4}}>
+              {colors.map((color,j)=><i key={j} style={{width:18,height:8,background:color}}/>)}
+            </div>
+          </div>
+          {boundary==='mixed'?<select data-field118={i} aria-label={'Variable for '+title} value={fields.get(title)||''}
+            disabled={busy} onChange={e=>{select(new Map(fields).set(title,e.target.value));reset();}}>
+            <option value="">Do not include</option>
+            {theme.columns.map(k=><option key={k} value={k}>{k}</option>)}
+          </select>:<span>Incompatible boundaries · skipped</span>}
+        </div>)}
+      <div className="cat-actions">
+        <button type="button" disabled={busy} onClick={onClose}>Close</button>
+        <button className="main-action" type="submit" data-save118 disabled={busy||!layer.trim()||!entries.length}>
+          {busy?'Preparing…':'Save .gda…'}</button>
+      </div>
+      {error&&<p role="alert">{error}</p>}
+      {message&&<p role="status">{message}</p>}
+    </form>
+  </div>;
+}

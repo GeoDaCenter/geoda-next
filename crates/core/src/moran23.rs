@@ -243,7 +243,12 @@ pub fn run(ds: &Dataset, manager: &Manager, name: &str, params: &Value) -> Resul
     if opts.standard == Some(false) {
         return Err("Moran scatter plots use standardized data.".into());
     }
-    let Inputs { mut x, mut y, save } = if opts.kind == "moran" {
+    let mut rate_moments = None;
+    let Inputs { mut x, mut y, save } = if opts.kind == "moranRaw" {
+        let (inputs, moments) = crate::moran24::crude(ds, &opts.fields)?;
+        rate_moments = Some(moments);
+        inputs
+    } else if opts.kind == "moran" {
         if opts.fields.len() != 1 || ds.numeric_buffer(&opts.fields[0]).is_none() {
             return Err("Choose one numeric variable.".into());
         }
@@ -306,6 +311,9 @@ pub fn run(ds: &Dataset, manager: &Manager, name: &str, params: &Value) -> Resul
         if full.data["lag"][i].is_null() {
             full.data["z"][i] = Value::Null;
         }
+    }
+    if let Some(moments) = rate_moments {
+        result["rateMoments"] = moments;
     }
     result["full"] = full.data;
     result["random"] = random;

@@ -320,6 +320,7 @@ function fromToolbar(event) {
 }
 // Keep filesystem paths in main. A renderer can only accept or cancel the
 // current native file pick, and only sees a small prefix for CSV preview.
+const csv113=require('./csv113.cjs');
 async function previewCsv(file, add = false, source) {
   const handle = await fs.promises.open(file, 'r');
   try {
@@ -341,9 +342,11 @@ async function previewCsv(file, add = false, source) {
     const buffer = Buffer.alloc(64 * 1024);
     const { bytesRead } = await handle.read(buffer);
     if (closing) return;
-    pendingCsv = { file, add, bounds: win.getBounds(), source };
-    win.setContentSize(win.getContentSize()[0], 490);
-    win.webContents.send('csv', { name: path.basename(file), text: buffer.toString('utf8', 0, bytesRead) });
+    const stamp=csv113.stamp(await handle.stat({bigint:true}));
+    pendingCsv = { file, add, bounds: win.getBounds(), source, stamp };
+    win.setContentSize(win.getContentSize()[0], 552);
+    win.webContents.send('csv', { name: path.basename(file), prefix:buffer.subarray(0,bytesRead),
+      truncated:info.size>bytesRead, adding:add });
   } finally {
     await handle.close();
   }
@@ -364,7 +367,7 @@ ipcMain.handle('csv-sheet',async(event,sheet)=>{
 });
 ipcMain.on('csv-confirm', async (event, options) => {
   if (!fromToolbar(event) || !pendingCsv) return;
-  const { file, add, bounds, book, converted:csv, source } = pendingCsv;
+  const { file, add, bounds, book, converted:csv, source, stamp } = pendingCsv;
   pendingCsv = null;
   win.setBounds(bounds);
   if (!options) return;
@@ -380,11 +383,14 @@ ipcMain.on('csv-confirm', async (event, options) => {
   )
     return;
   const config={delimiter,x,y,id,epsg,missing,types};
-  if(!book)return openFile(file,config,add,undefined,source);
-  if(loading||!csv||delimiter!==',')return;
+  const encoding=options.encoding??'utf-8';
+  if(!book&&encoding==='utf-8')return openFile(file,config,add,undefined,source);
+  if(loading||(book&&(!csv||delimiter!==',')))return;
   loading=true;
   try{
-    converted=await sql.stageTable(file,csv);
+    const data=book?csv:await csv113.transcode(file,encoding,stamp);
+    if(closing)return;
+    converted=await sql.stageTable(file,data);
     if(closing)return finishImport();
     openFile(converted.target,config,add,undefined,source);
   }catch(error){
@@ -447,7 +453,7 @@ async function fileDialog(action,filter) {
     }
     const add = action === 'ADD';
     const extensions = dataExtensions;
-    const chosen = !add && fileTypes.filter(filter);
+    const chosen = fileTypes.filter(filter);
     const result = await dialog.showOpenDialog(win, {
       title: add ? 'Add layer' : 'Open project or data',
       filters: [
@@ -461,6 +467,7 @@ async function fileDialog(action,filter) {
     });
     if (closing || result.canceled) return;
     const file=result.filePaths[0];
+    if(add&&filter==='csv'&&!/\.[ct]sv$/i.test(file))throw Error('Choose a CSV or TSV source.');
     const source=add?null:await localSource(file);
     if(!closing&&!loading&&!pendingCsv&&!pendingAnalysis&&!pendingEdit)await importFile(file,add,source);
   } catch (error) {
@@ -519,6 +526,10 @@ const evidence = [],
 const click = (id) =>
   win.webContents.executeJavaScript('document.getElementById(' + JSON.stringify(id) + ').click()');
 function tableTool(id) {
+  if(id==='encode'){
+    if(!closing&&!loading&&!pendingCsv&&!pendingAnalysis&&!pendingEdit)fileDialog('ADD','csv');
+    return;
+  }
   showTable();
   const target=table.webContents;
   const open=()=>{if (!target.isDestroyed()) target.send('table-tool',id);};

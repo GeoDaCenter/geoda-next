@@ -13,7 +13,14 @@ fn pair(ds: &Dataset, fields: &[String]) -> Result<(Vec<f64>, Vec<f64>), String>
 
 // Assunção–Reis rate standardization, as in GdaAlgs::RateStandardizeEB.
 // It differs from the posterior mean used for an EB rate map.
-fn rates(events: &[f64], base: &[f64]) -> Result<Vec<f64>, String> {
+struct RateSample {
+    raw: Vec<f64>,
+    beta: f64,
+    alpha: f64,
+    n: usize,
+}
+
+fn rates(events: &[f64], base: &[f64]) -> Result<RateSample, String> {
     let mut e = 0.;
     let mut p = 0.;
     let mut n = 0;
@@ -40,7 +47,47 @@ fn rates(events: &[f64], base: &[f64]) -> Result<Vec<f64>, String> {
         .filter(|(r, _)| r.is_finite())
         .map(|(r, b)| b * (r - rate).powi(2))
         .sum::<f64>();
-    let variance = (gamma / p - rate / (p / n as f64)).max(0.);
+    let alpha = gamma / p - rate / (p / n as f64);
+    if !rate.is_finite() || !alpha.is_finite() {
+        return Err("The EB rate moments exceed the supported numeric range.".into());
+    }
+    Ok(RateSample {
+        raw,
+        beta: rate,
+        alpha,
+        n,
+    })
+}
+
+// Use exactly the same valid observations and unrounded ratios in both plots.
+pub(crate) fn crude(
+    ds: &Dataset,
+    fields: &[String],
+) -> Result<(Inputs, serde_json::Value), String> {
+    let (events, base) = pair(ds, fields)?;
+    let s = rates(&events, &base)?;
+    let moments =
+        serde_json::json!({"n":s.n,"alpha":s.alpha,"beta":s.beta,"variance":s.alpha.max(0.)});
+    Ok((
+        Inputs {
+            x: s.raw,
+            y: None,
+            save: None,
+        },
+        moments,
+    ))
+}
+
+fn standardized_rates(events: &[f64], base: &[f64]) -> Result<Vec<f64>, String> {
+    let RateSample {
+        mut raw,
+        beta: rate,
+        alpha,
+        ..
+    } = rates(events, base)?;
+    // ShapeOperations/RateSmoothing.cpp::RateStandardizeEB truncates alpha,
+    // not the full variance alpha + beta/P_i.
+    let variance = alpha.max(0.);
     for (r, b) in raw.iter_mut().zip(base) {
         if r.is_finite() {
             let se = (variance + rate / b).sqrt();
@@ -64,7 +111,7 @@ pub fn values(ds: &Dataset, method: &str, fields: &[String]) -> Result<Inputs, S
             a.into_iter().zip(b).map(|(x, y)| x - y).collect(),
             "DIFF_VAL",
         ),
-        "moranEB" => (rates(&a, &b)?, "MORAN_EB"),
+        "moranEB" => (standardized_rates(&a, &b)?, "MORAN_EB"),
         _ => return Err("Unknown Moran plot".into()),
     };
     Ok(Inputs {
@@ -72,6 +119,31 @@ pub fn values(ds: &Dataset, method: &str, fields: &[String]) -> Result<Inputs, S
         x,
         y: None,
     })
+}
+
+#[cfg(test)]
+mod rates132 {
+    use super::*;
+
+    #[test]
+    fn zero_and_missing_population_are_omitted_before_estimation() {
+        let raw = rates(&[2., 99., f64::NAN, 3.], &[50., 0., 10., 100.]).unwrap();
+        assert_eq!(raw.n, 2);
+        assert_eq!(raw.beta, 5. / 150.);
+        assert!(raw.alpha < 0.);
+        assert!(raw.raw[1].is_nan() && raw.raw[2].is_nan());
+        let adjusted = standardized_rates(&[2., 99., f64::NAN, 3.], &[50., 0., 10., 100.]).unwrap();
+        assert!(adjusted[1].is_nan() && adjusted[2].is_nan());
+        assert_eq!(adjusted[0], (0.04 - raw.beta) / (raw.beta / 50.).sqrt());
+        assert_eq!(adjusted[3], (0.03 - raw.beta) / (raw.beta / 100.).sqrt());
+    }
+
+    #[test]
+    fn invalid_rate_inputs_are_rejected() {
+        assert!(rates(&[-1., 3.], &[2., 4.]).is_err());
+        assert!(rates(&[1., 3.], &[2., 0.]).is_err());
+        assert!(rates(&[1., 3.], &[2., -4.]).is_err());
+    }
 }
 
 // Chapter 14.4 compares four regressions with *different* dependent

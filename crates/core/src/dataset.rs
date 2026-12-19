@@ -189,6 +189,7 @@ pub struct Dataset {
     pub y_name: String,
     index: HashMap<String, usize>,
     batch: arrow_array::RecordBatch,
+    pub(crate) source_order: bool,
     formats: BTreeMap<String, variable17::Format>,
 }
 
@@ -238,6 +239,8 @@ struct Snapshot {
     keys: Vec<String>,
     columns: Vec<String>,
     types: Vec<String>,
+    #[serde(default)]
+    source_order: bool,
     #[serde(default)]
     formats: BTreeMap<String, variable17::Format>,
     rows: Vec<Vec<Value>>,
@@ -337,6 +340,7 @@ impl Dataset {
             index,
             batch,
             formats: BTreeMap::new(),
+            source_order: false,
             geometries,
             x_name,
             y_name,
@@ -353,6 +357,36 @@ impl Dataset {
         self.append_fields_checked(keys, fields, |_| Ok(()))
     }
 
+    fn result_order(&self, keys: &[String]) -> Result<Vec<usize>, String> {
+        let n = self.keys.len();
+        if keys.len() != n {
+            return Err("Expected one result per source row".into());
+        }
+        let mut seen = vec![false; n];
+        let mut order = Vec::with_capacity(n);
+        for key in keys {
+            let slot = self.index(key).ok_or("Unknown result key")?;
+            if std::mem::replace(&mut seen[slot], true) {
+                return Err("Repeated result key".into());
+            }
+            order.push(slot);
+        }
+        Ok(order)
+    }
+
+    fn keyed_values(&self, order: Option<&[usize]>, values: Vec<Value>) -> Result<Vec<Value>, String> {
+        let n = self.keys.len();
+        if values.len() != n {
+            return Err("Expected one result per source row".into());
+        }
+        let Some(order) = order else { return Ok(values); };
+        let mut ordered = vec![Value::Null; n];
+        for (&slot, value) in order.iter().zip(values) {
+            ordered[slot] = value;
+        }
+        Ok(ordered)
+    }
+
     /// Keep validation of derived metadata in the same savepoint as its columns.
     pub(crate) fn append_fields_checked(
         &mut self,
@@ -367,23 +401,7 @@ impl Dataset {
         {
             return Err("Field exceeds table limits".into());
         }
-        let order = if let Some(keys) = keys {
-            if keys.len() != n {
-                return Err("Expected one result per source row".into());
-            }
-            let mut seen = vec![false; n];
-            let mut order = Vec::with_capacity(n);
-            for key in keys {
-                let slot = self.index(&key).ok_or("Unknown result key")?;
-                if std::mem::replace(&mut seen[slot], true) {
-                    return Err("Repeated result key".into());
-                }
-                order.push(slot);
-            }
-            Some(order)
-        } else {
-            None
-        };
+        let order = keys.as_deref().map(|keys| self.result_order(keys)).transpose()?;
         // Cloning a RecordBatch shares its immutable Arrow buffers.
         let before = self.batch.clone();
         let count = self.columns.len();
@@ -417,18 +435,7 @@ impl Dataset {
         {
             return Err("Choose a unique non-reserved field name".into());
         }
-        if values.len() != n {
-            return Err("Expected one result per source row".into());
-        }
-        let ordered = if let Some(order) = order {
-            let mut ordered = vec![Value::Null; n];
-            for (&slot, value) in order.iter().zip(values) {
-                ordered[slot] = value;
-            }
-            ordered
-        } else {
-            values
-        };
+        let ordered = self.keyed_values(order, values)?;
         let mut data = Column::default();
         for (i, value) in ordered.into_iter().enumerate() {
             if let Some(s) = value.as_str() {
@@ -486,6 +493,9 @@ impl Dataset {
             "epsg":self.epsg, "keys":self.keys, "columns":self.columns,
             "types":self.types(), "geometries":self.geometries,
         });
+        if self.source_order {
+            value["source_order"] = Value::Bool(true);
+        }
         if !self.formats.is_empty() {
             value["formats"] = serde_json::json!(self.formats);
         }
@@ -504,6 +514,7 @@ impl Dataset {
             columns,
             types,
             formats,
+            source_order,
             rows,
             geometries,
         } = serde_json::from_value(v).map_err(|e| e.to_string())?;
@@ -520,6 +531,7 @@ impl Dataset {
             .map(|((k, g), v)| Ok((k, g, v)));
         let mut dataset = Self::from_rows(epsg, columns, records)?;
         dataset.formats = formats;
+        dataset.source_order = source_order;
         dataset.validate_formats()?;
         if dataset.types() != types {
             return Err("Column type mismatch".into());

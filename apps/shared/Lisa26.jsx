@@ -1,4 +1,5 @@
 import React,{useEffect,useMemo,useState} from 'react';
+import {useSeed128} from './Preferences128.jsx';
 import {Box86} from './Box86.jsx';
 import {Sensitivity58} from './Sensitivity58.jsx';
 import {Connected54} from './Connected54.jsx';
@@ -168,7 +169,7 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
   const [name,pick]=useState(activeWeights||(advanced?'@knn':''));
   const [standard,normalize]=useState(true),[separate,axes]=useState(false);
   const [count,setCount]=useState('999'),[custom,setCustom]=useState('9999');
-  const [seed,setSeed]=useState('123456789'),[ranges,setRanges]=useState('6'),[fixed,fix]=useState(true);
+  const {seed,setSeed,ranges,setRanges,fixed,fix}=useSeed128();
   const [result,accept]=useState(null);
   const [other,compare]=useState(null),[comparison,chooseOther]=useState(uni?'gearyLocal':'lisa26');
   const [sensitivity,showSensitivity]=useState(false);
@@ -468,7 +469,7 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
           <label><input type="checkbox" checked={fixed} onChange={e=>fix(e.target.checked)}/>Use specified seed</label>
           <input type="text" inputMode="numeric" id="lisa26-seed" aria-label="Random seed" disabled={!fixed}
             value={seed} onChange={e=>setSeed(e.target.value)}/>
-          <label>CPU ranges<input type="number" min={1} max={256} value={ranges} onChange={e=>setRanges(e.target.value)}/></label>
+          <label>CPU ranges<input id="lisa26-ranges" type="number" min={1} max={256} value={ranges} onChange={e=>setRanges(e.target.value)}/></label>
         </div>
         <small>GeoDa starts one random stream per CPU range. Use 6 to reproduce the textbook examples.</small>
         <div className="xp-row"><button className="lisa-main" disabled={!ready} onClick={calculate}>Run</button></div>

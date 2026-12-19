@@ -1,4 +1,5 @@
 import React from 'react';
+import {Elbow135} from './Elbow135.jsx';
 import {Restarts75} from './Restarts75.jsx';
 import {RelocationSettings,Relocation44} from './Relocation44.jsx';
 import {DistanceSummary} from './Medians18.jsx';
@@ -83,17 +84,20 @@ export function moveCluster(r,from,to){
   return updated;
 }
 
-function ElbowPanel({rows,k}){
-  const [n,pick]=React.useState(k);
+function ElbowPanel({rows,k,onRefit}){
+  const [n,pick]=React.useState(Math.min(rows.length,k));
   const point=rows[n-1],before=rows[n-2];
   return <details open>
     <summary>Elbow plots</summary>
-    <p>Choose a point to inspect the gain from adding one cluster. The fitted map stays at k = {k}.</p>
+    <p>Inspect a point to see the gain from adding one cluster. The current map uses k = {k}.</p>
     <label>Inspect k
       <select aria-label="Inspect k" value={n} onChange={e=>pick(+e.target.value)}>
         {rows.map(({k})=><option key={k}>{k}</option>)}
       </select>
     </label>
+    {onRefit&&<button type="button" data-apply135="" disabled={n===k||n<2}
+      onClick={()=>onRefit(point)}>Fit and show k = {n}</button>}
+    <Elbow135 rows={rows} current={n} pick={pick}/>
     <p data-elbow-k={n} data-elbow-wss={point.within} data-elbow-ratio={point.ratio}>
       Within SS {point.within.toFixed(3)} · Between / Total {(100*point.ratio).toFixed(2)}%
       {before&&<span data-elbow-gain={point.ratio-before.ratio}> · Change from k = {n-1} {((point.ratio-before.ratio)*100).toFixed(2)} percentage points</span>}
@@ -122,7 +126,7 @@ function Elbow({rows,metric,title,current,pick}){
     </svg>
   </div>;
 }
-export function PartitionSummary({result:r,onSelect,selected,dot,keys}){
+export function PartitionSummary({result:r,onSelect,selected,dot,keys,onRefit}){
   const x=r.x;
   const scale=x.map((_,i)=>{
     const v=r.centers.map(c=>c[i]);
@@ -156,6 +160,6 @@ export function PartitionSummary({result:r,onSelect,selected,dot,keys}){
       </svg>
       <p>Select a line to highlight its members. Drag a legend entry to change the cluster numbering.</p>
     </details>}
-    {r.elbow && <ElbowPanel key={r.k} rows={r.elbow} k={r.k}/>}
+    {r.elbow && <ElbowPanel key={r.k} rows={r.elbow} k={r.k} onRefit={onRefit}/>}
   </>
 }

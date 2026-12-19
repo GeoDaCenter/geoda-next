@@ -14,7 +14,7 @@ async function paired102(task,xml,data){
   }
   if(task==='load'){
     q('#classic-open').click();
-    await wait(()=>!q('#classic-files')&&q('.gda-legend')?.dataset.method==='custom:IBEU & Services','classic project');
+    await wait(()=>!q('#classic-files')&&q('.gda-legend')?.dataset.method===(xml||'custom:IBEU & Services'),'classic project');
     return true;
   }
   await wait(()=>q('#OPEN:enabled'),'toolbar');
@@ -82,4 +82,4 @@ async function visit102(h,data){
   await h.close();
   return {passed:true,preview,first,last,restored};
 }
-module.exports={visit102};
+module.exports={visit102,paired102};

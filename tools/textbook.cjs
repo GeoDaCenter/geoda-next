@@ -44,14 +44,21 @@ function compile(){
     }
   }
   const inputs=new Set(read('apps/shared/practice.json').map(row=>row[0]));
-  for(const [key,sample,title,menu,steps,answer,caveat,files=[]] of guides){
+  for(const [key,sample,title,menu,steps,answer,caveat,files=[],ref] of guides){
     assert(Array.isArray(files)&&files.every(file=>inputs.has(file)),key+' invalid classroom input');
-    for(const [name] of (menu+' '+steps+' '+(caveat||'')).matchAll(/\b[A-Za-z]+\d+\.(?:gdan|gpkg|xlsx|ods|dbf|csv|zip|geojson|gda)\b/g))
+    for(const [name] of (menu+' '+steps+' '+(caveat||'')).matchAll(/\b[A-Za-z]+\d+\.(?:gdan|gpkg|xlsx|ods|dbf|csv|zip|geojson|gda|tsv)\b/g))
       if(inputs.has(name))assert(files.includes(name),key+' exercise needs '+name);
     const chapter=index[key];
     assert(chapter&&sampleNames[sample]&&title&&menu&&steps&&answer,'Incomplete exercise '+key);
     assert(!chapter.exercises.some(e=>e.title===title),title);
-    chapter.exercises.push({sample:sampleNames[sample],title,menu,steps,answer,caveat});
+    assert(Number.isInteger(ref?.batch)&&Array.isArray(ref.sections)&&ref.sections.length&&
+      new Set(ref.sections).size===ref.sections.length,title+' must reference verified sections');
+    const sources=ref.sections.map(number=>{
+      const item=chapter.sections.find(x=>x.number===number);
+      assert(item?.reports.includes('book'+ref.batch),title+' has no matching report for '+key+' §'+number);
+      return {number,url:item.url};
+    });
+    chapter.exercises.push({sample:sampleNames[sample],title,menu,steps,answer,caveat,sources,batch:ref.batch});
   }
   return index;
 }
@@ -78,6 +85,7 @@ function markdown(index){
     detail.push('','<a id="'+anchor+'"></a>','','## '+key+'　'+title,'');
     for(const t of exercises){
       detail.push('**'+t.sample+'　·　'+t.menu+'**','',t.steps,'',t.answer,'');
+      detail.push(t.sources.map(s=>`[§${s.number}](${s.url})`).join(' · ')+'　'+link('book'+t.batch),'');
       if(t.caveat)detail.push('> '+t.caveat,'');
     }
     detail.push('| 教材原文 | 有案例的报告 |','|---|---|');
@@ -118,6 +126,8 @@ if(require.main===module){
     assert(output===fs.readFileSync(file,'utf8'),'Run node tools/textbook.cjs write after updating evidence');
   }
   if(process.argv[2]==='replay')replay();
-  assert.equal((output.match(/https:\/\/lanselin\.github\.io\/introbook_vol/g)||[]).length,698);
+  const anchors=Array.from(output.matchAll(/^\| \[[\d.]+\]\((https:\/\/lanselin\.github\.io\/introbook_vol[12]\/[^)]+)\)/gm),m=>m[1]);
+  assert.equal(anchors.length,698);
+  assert.deepEqual(anchors,Object.values(index).flatMap(ch=>ch.sections.map(s=>s.url)));
   console.log('PASS',output.split('\n')[4]);
 }

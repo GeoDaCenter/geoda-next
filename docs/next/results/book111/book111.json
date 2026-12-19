@@ -1,0 +1,49 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "2/9": {
+      "sections": [
+        "2/9.5",
+        "2/9.5.1"
+      ],
+      "result": {
+        "moves": [
+          86,
+          47,
+          0
+        ],
+        "divergentSteps": [
+          59,
+          3,
+          0
+        ],
+        "parts": [
+          98,
+          12
+        ],
+        "linked": [
+          4,
+          1,
+          3,
+          1,
+          18,
+          24
+        ],
+        "ratio": 0.285235382042043,
+        "boundary": "C11 and C12 tie in size. C12 here is the four-singleton class. Same-label component merges do not change the visible partition. C++ uses a size comparator to build a heap but a pointer comparator to pop it. The deterministic order can differ between moves. Compare the recorded final assignments and verify all intermediate decisions independently."
+      }
+    }
+  },
+  "negativeControls": 11,
+  "evidence": {
+    "native-visit111": "0665b83ea03ae98eb3d7d57f7a230adea83f6f76018b7816f735e97dfb4b1420",
+    "web-visit111": "946e6cd45c7cbef54dd599b54bfb5c8274b6b7c43d21215dddf4706d1494ae5c",
+    "repair111": "de4fcd387be62895575276ce1705881a9ceaab7829ceca6c906de7c86dc85033"
+  },
+  "screenshots": {
+    "first111": "b4d6a99bc95f2486c0cd4b8c7de37e74ac0bf2fda8eb43dad481bf22df71cabd",
+    "grown111": "a05d8eb0382d8bb55e40c3c872b8ea062b7084b6a8e5a3881c8fbba1ec419058",
+    "end111": "f94190f4a0fec8e872ec3290cfaca3e70013a9573fa1c7117d8917f88fd7272e"
+  }
+}

@@ -71,35 +71,49 @@ function definitions98(doc){
 
 const xmlText=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const tag=(key,value)=>'<'+key+'>'+xmlText(value)+'</'+key+'>';
-export function project98(layer,{field,definition:d},legend,range){
-  if(!layer.trim()||layer.startsWith('.')||/[\x00-\x1f\x7f/\\:]/.test(layer)||layer.length>120)
-    reject('Enter a local GeoJSON layer name without a path or extension.');
+export function project98(layer,options,legend,range){
+  return project118(layer,[{options,legend,range}]);
+}
+function definitionXML({options:{field,definition:d},legend,range}){
   if(d.boundary!=='mixed')reject('GeoDa user-defined breaks use mixed interval boundaries.');
   const colors=d.colors.map(hex=>{
     if(!/^#[a-f0-9]{6}$/i.test(hex))reject('Use RGB colors.');
     return '<color>'+['red','green','blue'].map((key,i)=>tag(key,parseInt(hex.slice(1+2*i,3+2*i),16))).join('')+'</color>';
   });
   const labels=d.labels||legend.slice(0,d.colors.length).map(item=>item.label);
-  const xml=[
-    '<?xml version="1.0" encoding="utf-8"?>',
-    '<project>',tag('title',layer),'<layers><layer>',
-    '<datasource><type>GeoJSON</type>'+tag('path',layer+'.geojson')+'</datasource>',
-    tag('layername',layer),tag('title',layer),
-    '<custom_classifications><classification_definition>',
+  return [
+    '<classification_definition>',
     tag('title',d.title),tag('type','custom'),tag('num_cats',d.colors.length),
     tag('automatic_labels',!d.labels),tag('assoc_db_fld_name',field),
     tag('uniform_dist_min',range[0]),tag('uniform_dist_max',range[1]),
     '<breaks>'+d.breaks.map(x=>tag('break',x)).join('')+'</breaks>',
     '<names>'+labels.map(x=>tag('name',x)).join('')+'</names>',
     tag('color_scheme','custom'),'<colors>'+colors.join('')+'</colors>',
-    '</classification_definition></custom_classifications>',
+    '</classification_definition>'
+  ].join('\n');
+}
+
+export function project118(layer,items){
+  if(!layer.trim()||layer.startsWith('.')||/[\x00-\x1f\x7f/\\:]/.test(layer)||layer.length>120)
+    reject('Enter a local GeoJSON layer name without a path or extension.');
+  if(!items.length||items.length>32)reject('Choose 1–32 custom definitions.');
+  const xml=[
+    '<?xml version="1.0" encoding="utf-8"?>',
+    '<project>',tag('title',layer),'<layers><layer>',
+    '<datasource><type>GeoJSON</type>'+tag('path',layer+'.geojson')+'</datasource>',
+    tag('layername',layer),tag('title',layer),
+    '<custom_classifications>'+items.map(definitionXML).join('\n')+'</custom_classifications>',
     '</layer></layers></project>',''
   ].join('\n');
-  const [copy]=parse98(xml);
-  for(const key of ['title','breaks','labels','colors']){
-    if(JSON.stringify(copy[key])!==JSON.stringify(d[key]))reject('Check '+key+' for unsupported characters or extra spaces.');
+  const restored=parse98(xml);
+  if(restored.length!==items.length)reject('Check the number of classifications.');
+  for(const [index,copy] of restored.entries()){
+    const {field,definition:d}=items[index].options;
+    for(const key of ['title','breaks','labels','colors']){
+      if(JSON.stringify(copy[key])!==JSON.stringify(d[key]))reject('Check '+key+' for unsupported characters or extra spaces.');
+    }
+    if(copy.field!==field)reject('Choose a variable without leading or trailing spaces.');
   }
-  if(copy.field!==field)reject('Choose a variable without leading or trailing spaces.');
   return xml;
 }
 

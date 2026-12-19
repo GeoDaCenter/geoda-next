@@ -1,0 +1,35 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/2": {
+      "sections": [
+        "1/2.4.1.4",
+        "1/2.4.2.1",
+        "1/2.5.1.1",
+        "1/2.5.1.2",
+        "1/2.5.2"
+      ],
+      "result": {
+        "records": 1412,
+        "november": 207,
+        "day21": 16,
+        "union": 356,
+        "complement": 1205,
+        "savedCells": 7060,
+        "rankColumns": 2,
+        "legacy": 5
+      }
+    }
+  },
+  "negativeControls": 16,
+  "evidence": {
+    "native-visit104": "ce81d995127012e0825b612eb0809be4d8d5ddd36ce1b5fb2050bd7e195698ab",
+    "web-visit104": "65d384ce21c3794bc047800f5d81ab5b9eb96ba1417daf34536da12f44e88774"
+  },
+  "screenshots": {
+    "intersection104": "a49d8696133b4740b7e7e908a2fe6bf9b4709b4b4f8e33eec04e35fc1d92f30d",
+    "append104": "1946ad443a29dacafda0a3ff9aaf9b80199c6554ed641be96810eeeaa890b669",
+    "enumerate104": "b233a73176ed410124bc85aacdc49809bdfcc9d1f8b078c0c978c3d79c50868e"
+  }
+}

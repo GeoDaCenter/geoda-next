@@ -6,7 +6,7 @@ const path=require('node:path');
 const fs=require('node:fs');
 const items=require('../apps/shared/practice.json');
 function verifiedInput(name,batch){
-    assert(/^[a-zA-Z0-9_-]+\.(gdan|gpkg|csv|ods|xlsx|dbf|shp|prj|zip|geojson|gda)$/.test(name),name);
+    assert(/^[a-zA-Z0-9_-]+\.(gdan|gpkg|csv|ods|xlsx|dbf|shp|prj|zip|geojson|gda|tsv)$/.test(name),name);
     const base=path.join(__dirname,'../docs/next/results/book'+batch);
     const source=JSON.parse(fs.readFileSync(path.join(base,'book'+batch+'.json')));
     const bytes=fs.readFileSync(path.join(base,name));
@@ -20,7 +20,7 @@ module.exports=function practice(lessons){
     if(name.endsWith('.gda')){
       assert(Object.hasOwn(require('../apps/shared/samples.json'),companion),'Missing practice layer');
     }
-    assert(/^[a-zA-Z0-9_-]+\.(gdan|gpkg|csv|ods|xlsx|dbf|shp|prj|zip|geojson|gda)$/.test(name)&&!data[name],name);
+    assert(/^[a-zA-Z0-9_-]+\.(gdan|gpkg|csv|ods|xlsx|dbf|shp|prj|zip|geojson|gda|tsv)$/.test(name)&&!data[name],name);
     const {bytes,source,sha256}=verifiedInput(name,batch);
     for(const key of chapters){
       const lesson=lessons.find(c=>c.volume+'/'+c.chapter===key);

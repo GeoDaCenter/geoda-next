@@ -1,4 +1,6 @@
 import React,{useMemo,useState} from 'react';
+import {useSeed128} from './Preferences128.jsx';
+import {randomSeed128} from './preferences128.mjs';
 import {screen} from './lisa26.mjs';
 
 const format=x=>Number.isFinite(x)?Number(x.toPrecision(6)).toString():'—';
@@ -45,7 +47,8 @@ function Distances({detail,keys,score,onSelect,hover,back}){
 }
 
 export function Match84({MapPanel,config,run,cutoff,busy,wait,warn,fields,transform,distance,...props}){
-  const [perms,change]=useState(999),[seed,seedTo]=useState('123456789');
+  const [perms,change]=useState(999);
+  const {fixed,seed,setSeed:seedTo,ranges}=useSeed128();
   const [geary,set]=useState(null),[adjust,correct]=useState(false);
   const [detail,inspect]=useState(null),[hover,focus]=useState(null);
   const {geo,data,selected,result,onSelect}=props;
@@ -63,7 +66,7 @@ export function Match84({MapPanel,config,run,cutoff,busy,wait,warn,fields,transf
     wait(true);warn('');
     try{
       if(slot==null){
-        const params={fields,kind:'gearyMulti',knn:config,alpha:.01,permutations:perms,seed:+seed};
+        const params={fields,kind:'gearyMulti',knn:config,alpha:.01,permutations:perms,seed:fixed?+seed:randomSeed128(),ranges:+ranges};
         const value=await run({model:'weights22',options:{action:'lisa',name:'',params}});
         set(value);
       }else{
@@ -82,7 +85,7 @@ export function Match84({MapPanel,config,run,cutoff,busy,wait,warn,fields,transf
       <label>Permutations<select id="perms84" value={perms} onChange={e=>{change(+e.target.value);clear()}}>
         {[999,9999,99999].map(n=><option key={n}>{n}</option>)}
       </select></label>
-      <label>Seed<input type="number" min="0" max={Number.MAX_SAFE_INTEGER} value={seed}
+      <label>Seed<input type="number" min="0" max={Number.MAX_SAFE_INTEGER} disabled={!fixed} value={seed}
         onChange={e=>{seedTo(e.target.value);clear()}}/></label>
       <label><input type="checkbox" id="bound84" checked={adjust} onChange={e=>correct(e.target.checked)}/> Bonferroni · α = 0.01</label>
       <button id="geary84" className="nm-primary" disabled={!eligible||!seed||+seed<0||!Number.isSafeInteger(+seed)} onClick={()=>query(null)}>
@@ -96,7 +99,7 @@ export function Match84({MapPanel,config,run,cutoff,busy,wait,warn,fields,transf
           disabled={!validCut||!sites[key].length||busy} onClick={()=>{inspect(null);focus(null);onSelect(sites[key],'replace')}}>
           {title} · {sites[key].length}</button>)}
         {!validCut&&<span role="alert">Choose a positive match probability up to 1.</span>}
-        <small data-cut84={view.cutoff}>Geary p ≤ {format(view.cutoff)} · {view.cores.length} cores</small>
+        <small data-cut84={view.cutoff}>Geary p ≤ {format(view.cutoff)} · {view.cores.length} cores · Seed {geary.seed} · {geary.ranges} CPU ranges</small>
         {view.floor>view.cutoff&&<span role="status">Increase permutations to resolve this threshold.</span>}
       </div>
     </>}

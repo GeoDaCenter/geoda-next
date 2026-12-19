@@ -1,3 +1,4 @@
+import {refit135,checked135} from './elbow135.mjs';
 import { sdohFields, partitionDefaults, PartitionSettings, PartitionSummary, moveCluster } from './Partition18.jsx';
 import { useBrush, useMapBrush } from './Brush.jsx';
 import { SensitiveCut55 } from './Compare55.jsx';
@@ -694,7 +695,7 @@ export function ClusterView({ data, result: r, selected, onSelect, onPreview, on
   );
 }
 
-function Output({ data, reportData, selected, onSelect, changed, onPreview, onCancel, onCut, run, onReorder }) {
+function Output({ data, reportData, onRefit, selected, onSelect, changed, onPreview, onCancel, onCut, run, onReorder }) {
   const { result: r, config } = reportData;
   return (
     <article id="model-output" data-model={config.model}>
@@ -755,7 +756,7 @@ function Output({ data, reportData, selected, onSelect, changed, onPreview, onCa
       </div>
       {r.labels && !changed && <SaveHierarchy key={config.options?.linkage||config.model} {...{data,run}} result={r}/>}
       <Numbers result={r} />
-      {['kmeans','kmedians'].includes(config.model) && config.options && <PartitionSummary keys={data.keys} result={r} {...{onSelect,selected,dot}}/>}
+      {['kmeans','kmedians'].includes(config.model) && config.options && <PartitionSummary keys={data.keys} result={r} {...{onSelect,selected,dot,onRefit}}/>}
       {r.labels ? (
         <ClusterView
           {...{ onPreview, onCancel, onCut, onReorder }}
@@ -838,6 +839,22 @@ export function Models({ kind, data, onSpatial, selected, onSelect, onClose, run
     setWeights(data.hasWeights ? 'active' : 'none');
     setError('');
     setLatest(null);
+  }
+  async function applyElbow(point) {
+    if (busy || changed || !latest?.result.elbow) return;
+    setBusy(true);
+    setError('');
+    try {
+      const result = await run(refit135(config,point));
+      const next = checked135(config,latest.result.elbow,result);
+      setK(next.config.k);
+      setLatest(next);
+      rhs.current?.querySelector('#model-chart')?.scrollIntoView({block:'center'});
+    } catch (e) {
+      setError(e.message || String(e));
+    } finally {
+      setBusy(false);
+    }
   }
   async function execute(e) {
     e.preventDefault();
@@ -1022,6 +1039,7 @@ export function Models({ kind, data, onSpatial, selected, onSelect, onClose, run
               {...{ onPreview, onCancel }}
               data={data}
               reportData={latest}
+              onRefit={!busy&&!changed?applyElbow:undefined}
               run={run} onCut={canCut?setCut:undefined}
               onReorder={(model==='kmeans'||median) && partition && !changed ?
                 (from,to)=>setLatest(prev=>({...prev,result:moveCluster(prev.result,from,to)})) : undefined}

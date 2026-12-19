@@ -6,6 +6,10 @@ import { LayerChoice,initialLayer } from './Database45.jsx';
 import { MergeSettings } from './Merge17.jsx';
 import { initialMerge, mergePreview, fieldProblem } from './Merge17.mjs';
 import { Calculator17 } from './Calculator17.jsx';
+import { Result117 } from './Result117.jsx';
+import { resultEdit, resultProblem } from './result117.mjs';
+import { ResultChoice121, Confirm121 } from './Replace121.jsx';
+import { reviewReplacement, replaceEdit } from './replace121.mjs';
 import { Calculation96 } from './Calculation96.jsx';
 import { profile96 } from './calculation96.mjs';
 import { LagDetail69 } from './Lag69.jsx';
@@ -55,7 +59,7 @@ function Insert({ label, entries, insert }) {
   );
 }
 
-function Calculator({ tables, client, stats, field, setField, expression, setExpression, settings, update, warning }) {
+function Calculator({ tables, client, stats, field, setField, expression, setExpression, settings, update, warning, target, chooseTarget, existing, assignTo, restore }) {
   const editor = useRef(null);
   const {dateColumn='',dateFormat='%m/%d/%Y %I:%M:%S %p',datePart=''}=settings;
   function changeDate(patch) {
@@ -78,16 +82,12 @@ function Calculator({ tables, client, stats, field, setField, expression, setExp
   const fields = tables.find((t) => t.name === 'geoda')?.columns || [];
   return (
     <>
-      <label className="tool-wide">
-        {allTimes(settings)?'Target · New time group':'Target · New field'}
-        <input
-          id="calc-field"
-          value={field}
-          onChange={(e) => setField(e.target.value)}
-          placeholder="Field name"
-        />
-      </label>
-      <Calculator17 {...{field, fields, settings, update, warning, client, stats}} />
+      {!allTimes(settings)&&<ResultChoice121 columns={fields} value={existing} onChange={assignTo}
+        undo={stats.project?.undoAssignment} restore={restore}/>}
+      {!existing&&<Result117 {...{field,setField,target}} group={allTimes(settings)} choose={chooseTarget}
+        fields={fields.filter(c=>!['geometry','__geoda_id'].includes(c.name)).map(c=>c.name)}/>}
+      {!!existing&&<small className="tool-wide">Replacing {existing} requires a preview and typed confirmation.</small>}
+      <Calculator17 {...{field:existing||field, fields, settings, update, warning, client, stats}} />
       {settings.mode === 'expression' && (
         <div className="tool-insert">
           <Insert
@@ -259,7 +259,8 @@ function Preview({ stats, client, result, busy, fail }) {
         <thead>
           <tr>
             <th>{result.groupLabel || 'Key'}</th>
-            <th>{result.columns[1]}</th>
+            <th>{result.replacement?'New · '+result.columns[1]:result.columns[1]}</th>
+            {result.replacement&&<th>Current · {result.columns[1]}</th>}
             {result.detail && <th>{result.groupLabel?'AGG_COUNT':'Source rows'}</th>}
             {result.metric && <th>{result.metric}</th>}
             {result.extra?.map(label=><th key={label}>{label}</th>)}
@@ -279,6 +280,7 @@ function Preview({ stats, client, result, busy, fail }) {
             >
               <th scope="row">{key ?? '—'}</th>
               <td className={v == null ? 'missing' : typeof v}>{v == null ? 'NULL' : String(v)}</td>
+              {result.replacement&&<td data-previous="" className="number">{result.replacement.before[i]??'NULL'}</td>}
               {(result.summaries||result.merge?.columns)?.map(({field,values})=>
                 <td key={field} className={values[i]==null?'missing':typeof values[i]}>
                   {values[i]==null?'NULL':String(values[i])}
@@ -313,6 +315,17 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
   const [field, setField] = useState(initial === 'join' ? 'SC' : initial === 'spatial' ? spatialMethods.dissolve[0] : '');
   const [expression, setExpression] = useState('');
   const [settings, setSettings] = useState({mode:'expression'});
+  const [customTarget, setTarget]=useState(null);
+  const [savedTarget,assignTo]=useState('');
+  const [typed,setTyped]=useState('');
+  const single=tool==='calculate'&&!allTimes(settings);
+  const existing=single?savedTarget:'';
+  const target=single&&!existing?customTarget:null;
+  function chooseTarget(value){
+    setTarget(value);
+    setResult(null);
+    setError('');
+  }
   let calculated = expression, warning = '';
   if(tool==='calculate'&&settings.mode==='date'){
     const {dateColumn,dateFormat,datePart}=settings;
@@ -435,7 +448,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
   const byOrder=join&&aggregate==='assign'&&recordOrder;
   const problems=invalidNames(metrics,main?.columns||[]);
   const canPreview =
-    !data && !database && ready && (merging ? !!merge?.fields.length && !fieldProblem(main,merge) && (!merge.stack||!!merge.name?.trim()) : mixed ? metrics.length>0&&!problems.some(Boolean) : groupTable || !!field.trim()) &&
+    !data && !database && ready && (merging ? !!merge?.fields.length && !fieldProblem(main,merge) && (!merge.stack||!!merge.name?.trim()) : mixed ? metrics.length>0&&!problems.some(Boolean) : groupTable || !!existing || !!field.trim()) &&
     (!(join || overlay) || !!active) &&
     (!grouped || aggregate==='count' || measures.length<=510) &&
     (!(relation || grouped) || aggregate === 'count' || byOrder || !!variable) &&
@@ -542,8 +555,13 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
     });
   }
 
+  function restore(){
+    if(!busy&&stats.project?.undoAssignment)
+      execute(()=>client.apply({epoch,variable:{action:'restore',field:stats.project.undoAssignment}}));
+  }
   function preview() {
     if (!canPreview || busy) return;
+    setTyped('');
     const additional = grouped ? (aggregate==='count'?[]:measures.slice(1)) : extra.filter(c=>c!==variable);
     if (groupTable) {
       try {
@@ -554,7 +572,15 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
     }
     setResult(null);
     execute(async (current) => {
-      const name = field.trim();
+      const name = existing || field.trim();
+      async function show(next){
+        if(existing){
+          const prior=await request({op:'calculate',field:existing,expression:quoted(existing),replace:true});
+          if(!current())return;
+          next.replacement=reviewReplacement(next.apply,prior);
+        }
+        if(current())setResult(next);
+      }
       if (tool==='calculate' && allTimes(settings)) {
         const next=await seriesPreview({
           time:stats.time??stats.theme?.time,settings,target:name,count:stats.rows,current,
@@ -572,7 +598,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
         if (current()){
           const next=toolPreview({field:name,keys,values,sourceKeys:keys},stats.rows);
           if(settings.mode==='lag')next.lagSteps=[{settings}];
-          setResult(next);
+          await show(next);
         }
         return;
       }
@@ -595,7 +621,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
             ...(mixed?{metrics}:byOrder?{recordOrder:true}:aggregate==='count'?{}:
               {column:variable,...(aggregate!=='assign'&&{additional})}),
           }
-        : { field: name, expression: calculated };
+        : { field: name, expression: calculated, ...(existing&&{replace:true}) };
       let result = await request({ op: tool, ...params });
       if (tool==='calculate' && current()) result=shuffled(result,settings);
       if (tool==='calculate' && settings.op==='enumerate' && current())
@@ -629,16 +655,21 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
         }
         if (grouped || relation) next.metric = aggregate === 'count' ? 'Count' : summaries[aggregate] + ' · ' + variable;
       }
-      setResult(next);
+      await show(next);
     });
   }
 
+  const review=result?.replacement;
+  const needsConfirmation=!!existing&&(!review?.changed||review.field!==existing||existing!==typed);
+  const targetProblem=resultProblem(result?.apply,target);
   async function apply() {
-    if (!result || busy || result.profile?.emptyDate) return;
+    if (!result || busy || needsConfirmation || targetProblem || result.profile?.emptyDate) return;
     setSaving(true);
     try {
       await execute(async () => {
-        await client.apply({ epoch, ...result.apply });
+        const edit=existing?replaceEdit(result.apply,review,typed):
+          target?resultEdit(result.apply,target):result.apply;
+        await client.apply({ epoch, ...edit });
       });
     } finally {
       setSaving(false);
@@ -650,6 +681,8 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
   }, [tool]);
 
   useLayoutEffect(()=>{
+    if(result?.replacement)
+      viewport.current.querySelector('#calc-confirm')?.scrollIntoView({block:'center'});
     if(result?.review&&(mixed||result.review.summary?.repeated))
       viewport.current.querySelector('#join61-review')?.scrollIntoView({block:'nearest'});
   },[result,mixed]);
@@ -911,7 +944,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
               </small>
             </>
           )}
-          {tool === 'calculate' && <Calculator {...{ tables, client, stats, field, setField, expression:calculated, setExpression, settings, update, warning }} />}
+          {tool === 'calculate' && <Calculator {...{ tables, client, stats, field, setField, expression:calculated, setExpression, settings, update, warning, target, chooseTarget, existing, assignTo, restore }} />}
           {spatial && (
             <>
               <label>
@@ -944,11 +977,12 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
             </>
           )}
         </fieldset>
+        {review&&<Confirm121 review={review} confirm={typed} setConfirm={setTyped} busy={busy}/>}
         {result && <Preview stats={stats} client={client} result={result} busy={busy} fail={fail} />}
       </section>
-      {error && (
+      {(error||targetProblem) && (
         <div role="alert" className="tool-error">
-          {error}
+          {error||targetProblem}
         </div>
       )}
       <footer>
@@ -1001,8 +1035,8 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
             <button id="tools-preview" disabled={!canPreview} onClick={preview}>
               {grouped?'Dissolve':'Preview'}
             </button>
-            <button id="tools-apply" disabled={!ready || !result || !!result.profile?.emptyDate} onClick={apply}>
-              {merging ? (merge?.stack?'Stack':'Merge') : layer || spatial ? 'Add Layer' : join ? 'Apply' : 'Assign To Target'}
+            <button id="tools-apply" disabled={!ready || !result || needsConfirmation || !!targetProblem || !!result.profile?.emptyDate} onClick={apply}>
+              {merging ? (merge?.stack?'Stack':'Merge') : layer || spatial ? 'Add Layer' : join ? 'Apply' : existing ? 'Replace values' : 'Assign To Target'}
             </button>
           </>
         )}

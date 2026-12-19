@@ -1,5 +1,7 @@
 import React,{useState} from 'react';
 import {match63,pair63} from './validity63.mjs';
+import {Information139} from './Information139.jsx';
+import {Pooled131} from './Pooled131.jsx';
 import {Connectivity95} from './Connectivity95.jsx';
 import {Counts63,Matrix63,SaveMatch63} from './Validation63.jsx';
 import {Regions,swatch} from './Advanced.jsx';
@@ -73,7 +75,10 @@ export function ValidityResults({data,result:r,settings:o,selected,onSelect,onPr
       <span>Normalized Information Distance<strong data-nid={c.nid}>{fmt(c.nid)}</strong></span>
       <span>Mutual information<strong>{fmt(c.mi)}</strong></span>
     </div>
+    {!match&&a.connected&&b.connected&&<Pooled131 origin={a} target={b} titles={[title(o.origin),title(o.target)]}
+      {...{data,run,selected,onSelect,onPreview,onCancel}}/>}
     <Counts63 {...{r,data,focus,onSelect}}/>
+    {!match&&<Information139 {...{r,select}}/>}
     <div className="maps22">
       {[a,b].map((p,k)=><section key={k}>
         <h3 style={{color:colors[k]}}>{k?'Target':'Origin'} · {title(k?o.target:o.origin)}</h3>

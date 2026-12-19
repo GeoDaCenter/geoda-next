@@ -1,6 +1,8 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { displayValue, typeNames, validateVariable, variableTools } from './Variable17.mjs';
 import { formats } from './Calculator17.mjs';
+import { InsertPosition } from './Result117.jsx';
+import { insertPosition } from './result117.mjs';
 
 const historyKey='geoda.datePatterns.v1';
 const validPattern=s=>typeof s==='string' && s.length<=128 && /%[Yy]/.test(s) && /%m/.test(s) &&
@@ -35,6 +37,7 @@ export function VariableDialog({request,page,stats,client,close}) {
   const [name,setName]=useState(add?'':field);
   const [format,setFormat]=useState(add?initialFormat:current);
   const [confirm,setConfirm]=useState('');
+  const [position,place]=useState('first');
   const [marked,setMarked]=useState([index]);
   const targets=marked.map(i=>fields[i]);
   const restore=stats.project?.undoDeletion;
@@ -74,7 +77,7 @@ export function VariableDialog({request,page,stats,client,close}) {
     const variable=undo?{action:'undrop',fields:restore}:
       drop&&targets.length>1?{action:'dropmany',fields:targets,confirm}:
       cell?{action:'cell',key:request.key,field,input:missing?null:input}:
-      add?{action:'add',name,format,initial:input}:
+      add?{action:'add',name,format,initial:input,position:insertPosition(position)}:
       drop?{action:'drop',field,confirm}:
       {action:'set',field,name,format,...(dateInput?{pattern}:{})};
     setBusy(true);
@@ -127,6 +130,7 @@ export function VariableDialog({request,page,stats,client,close}) {
                 <option value={id} key={id}>{text}</option>)}
             </select>
           </label>}
+          {add&&<InsertPosition id="variable-position" fields={fields} position={position} choose={place}/>}
           {(add || cell) && <label className="full">{add?'Initial value':'Value'}
             <input id="variable-input" disabled={cell&&missing} value={input}
               onChange={e=>setInput(e.target.value)}/>

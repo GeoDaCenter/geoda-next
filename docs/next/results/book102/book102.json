@@ -1,0 +1,33 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/4": {
+      "sections": [
+        "1/4.6.2",
+        "1/4.6.3"
+      ],
+      "result": {
+        "classes": 368,
+        "files": 2,
+        "rejected": 12,
+        "linked": [
+          2,
+          16
+        ],
+        "format": "One GeoJSON layer and user-defined breaks"
+      }
+    }
+  },
+  "negativeControls": 7,
+  "evidence": {
+    "native-visit102": "6a124eb2af9b731e8f1dfb1546066f93ed8d0a803bd3dc3011cbeef46ff326f4",
+    "web-visit102": "a8c80f7dfaf15c8c1837bf78fde2046952f8085da52036484e2b46510a40d639",
+    "project102": "718b0cd21b38cae0d513a4deb93844c80dc5692dc428d5d6e510b2cde1c4a9e5",
+    "Ceara102.gda": "7749faf65ca62ae54692dfa198b189c34ad77cbbadbe1b419c49b920bf17312a"
+  },
+  "screenshots": {
+    "companion102": "10c9093649d4d7a3e739cdc51ce31810d4d78a89f85f35b72a1be6661eb39f6f",
+    "reuse102": "f61194548f73044aff61d1f181b6636338df25e669b77c96b2e44104b3478bdb"
+  }
+}

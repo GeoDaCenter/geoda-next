@@ -112,13 +112,34 @@ impl Previous {
     }
 }
 
+// A plain string retains the original Add Variable wire format.
+// A calculator preview has exactly one keyed value for each source row.
+#[derive(Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+pub enum Initial {
+    Constant(String),
+    Computed {
+        keys: Vec<String>,
+        values: Vec<Value>,
+    },
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Position {
+    First,
+    Last,
+    Before(String),
+}
+
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Edit {
     Add {
         name: String,
         format: Format,
-        initial: String,
+        initial: Initial,
+        position: Option<Position>,
     },
     Drop {
         field: String,
@@ -144,6 +165,13 @@ pub enum Edit {
         selected: Assignment,
         unselected: Assignment,
     },
+    Replace {
+        field: String,
+        confirm: String,
+        keys: Vec<String>,
+        values: Vec<Value>,
+        before: Vec<Value>,
+    },
     Restore {
         field: String,
     },
@@ -162,6 +190,7 @@ impl Edit {
             Self::Drop { field, .. }
             | Self::Set { field, .. }
             | Self::Assign { field, .. }
+            | Self::Replace { field, .. }
             | Self::Restore { field }
             | Self::Cell { field, .. } => std::slice::from_ref(field),
         }
@@ -459,28 +488,75 @@ impl Dataset {
                     .with_metadata(HashMap::from([("geoda:source".into(), name.clone())])),
             )
         };
-        let keep_style = matches!(edit, Edit::Assign { .. } | Edit::Restore { .. })
-            || !edit.targets().contains(&theme.field);
+        let keep_style = matches!(
+            edit,
+            Edit::Assign { .. } | Edit::Replace { .. } | Edit::Restore { .. }
+        ) || !edit.targets().contains(&theme.field);
         let mut backup = None;
         let mut restore = None;
+        let target = |field: &String, confirm: &String| -> Result<(usize, Format), String> {
+            protected()?;
+            if confirm != field {
+                return Err("Confirm the target variable before replacing values.".into());
+            }
+            let i = lookup(field)?;
+            let format = self.format_at(i, types[i]);
+            if !matches!(format.kind, Kind::Number | Kind::Integer) {
+                return Err("Choose an existing numeric variable.".into());
+            }
+            // The internal key is never editable. Also protect an imported
+            // ID column if it mirrors that key under a different name.
+            if self.matches_key(i) {
+                return Err("Keep row identifiers unchanged. Choose another variable.".into());
+            }
+
+            Ok((i, format))
+        };
+        let mut assigned = None;
+        let mut source_order = self.source_order;
         match edit {
             Edit::Add {
                 name,
                 format,
                 initial,
+                position,
             } => {
                 format.check()?;
+                if theme
+                    .time
+                    .as_ref()
+                    .is_some_and(|t| t.groups.iter().any(|g| g.name.eq_ignore_ascii_case(&name)))
+                {
+                    return Err("Choose a field name distinct from grouped variables".into());
+                }
                 check_name(&name, None)?;
                 if names.len() >= MAX_COLUMNS || self.keys.len() > 8_000_000 / (names.len() + 1) {
                     return Err("Field exceeds table limits".into());
                 }
-                let i = names.len();
-                let array =
-                    self.replacement(i, format.kind, ISO, |_| Value::String(initial.clone()))?;
+                source_order |= position.is_some();
+                let i = match position {
+                    Some(Position::First) => 0,
+                    Some(Position::Before(reference)) => lookup(&reference)?,
+                    Some(Position::Last) | None => names.len(),
+                };
+                // No existing text column is replaced. Include all of them
+                // in per-record size checks, even for a first-column insert.
+                let array = match initial {
+                    Initial::Constant(value) => {
+                        self.replacement(names.len(), format.kind, ISO, |_| {
+                            Value::String(value.clone())
+                        })?
+                    }
+                    Initial::Computed { keys, values } => {
+                        let order = self.result_order(&keys)?;
+                        let mut values = self.keyed_values(Some(&order), values)?;
+                        self.replacement(names.len(), format.kind, ISO, |slot| values[slot].take())?
+                    }
+                };
                 fields.insert(i + 1, field_info(&name, &array));
                 arrays.insert(i + 1, array);
                 formats.insert(name.clone(), format);
-                names.push(name);
+                names.insert(i, name);
             }
             remove @ (Edit::Drop { .. } | Edit::DropMany { .. }) => {
                 protected()?;
@@ -589,20 +665,7 @@ impl Dataset {
                 unselected,
                 ..
             } => {
-                protected()?;
-                if confirm != field {
-                    return Err("Confirm the target variable before replacing values.".into());
-                }
-                let i = lookup(&field)?;
-                let format = self.format_at(i, types[i]);
-                if !matches!(format.kind, Kind::Number | Kind::Integer) {
-                    return Err("Choose an existing numeric variable.".into());
-                }
-                // The internal key is never editable. Also protect an imported
-                // ID column if it mirrors that key under a different name.
-                if self.matches_key(i) {
-                    return Err("Keep row identifiers unchanged. Choose another variable.".into());
-                }
+                let (i, format) = target(&field, &confirm)?;
                 for side in [&selected, &unselected] {
                     if !side.value.is_null() && (!side.write || !side.value.is_number()) {
                         return Err("Enter a number or leave the value blank.".into());
@@ -619,12 +682,7 @@ impl Dataset {
                 if bits.len() != self.keys.len() || !(0..bits.len()).any(|row| choice(row).write) {
                     return Err("Choose a group with at least one record to update.".into());
                 }
-                backup = Some(Previous::Assignment {
-                    field: field.clone(),
-                    data: arrays[i + 1].clone(),
-                    format: formats.get(&field).copied(),
-                });
-                arrays[i + 1] = self.replacement(i, format.kind, ISO, |row| {
+                let array = self.replacement(i, format.kind, ISO, |row| {
                     let side = choice(row);
                     if side.write {
                         side.value.clone()
@@ -632,13 +690,38 @@ impl Dataset {
                         self.cell(row, i)
                     }
                 })?;
-                fields[i + 1] = Arc::new(
-                    fields[i + 1]
-                        .as_ref()
-                        .clone()
-                        .with_data_type(arrays[i + 1].data_type().clone()),
-                );
-                formats.insert(field, format);
+                assigned = Some((field, i, format, array));
+            }
+            Edit::Replace {
+                field,
+                confirm,
+                keys,
+                values,
+                before,
+            } => {
+                let (i, format) = target(&field, &confirm)?;
+                let order = self.result_order(&keys)?;
+                let before = self.keyed_values(Some(&order), before)?;
+                let mut values = self.keyed_values(Some(&order), values)?;
+                // Memory and project snapshots can advance while the dialog
+                // is open. Commit only the values displayed for these keys.
+                for (slot, old) in before.into_iter().enumerate() {
+                    if !(old.is_null() || old.is_number())
+                        || old.as_f64() != self.cell(slot, i).as_f64()
+                    {
+                        return Err("Target values changed. Preview again.".into());
+                    }
+                }
+                if values
+                    .iter()
+                    .any(|value| !value.is_null() && !value.is_number())
+                {
+                    return Err(
+                        "Replace numeric fields with numbers or missing values only.".into(),
+                    );
+                }
+                let array = self.replacement(i, format.kind, ISO, |slot| values[slot].take())?;
+                assigned = Some((field, i, format, array));
             }
             Edit::Restore { field } => {
                 protected()?;
@@ -684,6 +767,23 @@ impl Dataset {
                 formats.insert(field, format);
             }
         }
+        if let Some((field, i, format, array)) = assigned {
+            backup = Some(Previous::Assignment {
+                field: field.clone(),
+                data: arrays[i + 1].clone(),
+                format: formats.get(&field).copied(),
+            });
+
+            arrays[i + 1] = array;
+            fields[i + 1] = Arc::new(
+                fields[i + 1]
+                    .as_ref()
+                    .clone()
+                    .with_data_type(arrays[i + 1].data_type().clone()),
+            );
+            formats.insert(field, format);
+        }
+
         let batch = RecordBatch::try_new(
             Arc::new(Schema::new_with_metadata(fields, schema.metadata().clone())),
             arrays,
@@ -748,6 +848,7 @@ impl Dataset {
                 .map(|d| d.defaults.clone())
                 .unwrap_or_else(|| [resolve(&self.x_name, 0), resolve(&self.y_name, 1)]);
             self.formats = formats;
+            self.source_order = source_order;
             Ok((next, plot))
         })();
         if result.is_err() {

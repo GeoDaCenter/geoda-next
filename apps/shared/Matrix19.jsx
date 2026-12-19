@@ -35,6 +35,20 @@ const matrixStyle=`
 .mx19 .mx-foot button{margin-left:auto}
 .mx19 .mx-foot b{font-weight:600}
 .mx19 .mx-foot output{color:#525c66}
+.mx19 .mx-modes,.mx19 .mx-compare{display:flex;gap:8px;align-items:center;padding:4px 12px;
+ border-top:1px solid #d6e3ec;color:#304e67;font-size:12px}
+.mx19 .mx-modes span{margin-left:auto}
+.mx19 .mx-compare{align-items:stretch;overflow:auto;max-height:195px;flex-shrink:0}
+.mx19 .mx-grid{overflow:auto;flex:1;min-width:170px}
+.mx19 .mx-grid th{font-weight:600;z-index:1}
+.mx19 .mx-grid th[scope=row]{position:sticky;left:0;top:auto;z-index:0}
+.mx19 .mx-grid td,.mx19 .mx-grid th{padding:3px 5px;white-space:nowrap}
+.mx19 .mx-grid td button{width:100%;border:none;text-align:right;background:#edf4f9}
+.mx19 .mx-compare button,.mx19 .mx-modes button{font-size:12px;padding:3px 7px;max-width:none}
+.mx19 .mx-grid button[aria-pressed=true],.mx19 .mx-modes button[aria-pressed=true]{background:#006e68;color:white}
+.mx19 .mx-detail{min-width:295px;max-width:48%;padding:7px 12px;border-radius:8px;background:#f1f7fa;overflow:auto;line-height:1.65;font-variant-numeric:tabular-nums}
+.mx19 .mx-detail input{width:78px;padding:3px;border-radius:4px;border:1px solid #b8cbd9}
+.mx19 .mx-detail button{margin-left:8px}
 .mx19 .mx-stats{max-height:150px;overflow:auto;border-top:1px solid #d6e3ec}
 .mx19 table{width:100%;text-align:right;border-spacing:0;font:12px system-ui}
 .mx19 th,.mx19 td{padding:4px 10px;text-align:right;border-bottom:1px solid #e2ecf3}
@@ -130,8 +144,74 @@ function Settings({v,set,choose,save,close}) {
   </aside>;
 }
 
-function Estimates({results,regimes}) {
-  return <div className="mx-stats">
+function PairDetails({results,data,regimes,set,onSelect}) {
+  const [pair,inspect]=useState([1,0]);
+  const [row,col]=pair;
+  const {names,cells,standard}=results;
+  const {fit,error}=cells.find(c=>c.row===row&&c.col===col)||{};
+  const back=cells.find(c=>c.row===col&&c.col===row)?.fit;
+  const x=names[col],y=names[row];
+  const [lo,lower]=useState(''),[hi,upper]=useState('');
+  const slots=useMemo(()=>{
+    if(!lo.trim()||!hi.trim()||!Number.isFinite(+lo)||!Number.isFinite(+hi)||+lo>+hi)return null;
+    const a=data.columns[x],b=data.columns[y],ids=[];
+    for(let i=0;i<a.length;i++)
+      if(Number.isFinite(a[i])&&Number.isFinite(b[i])&&a[i]>=+lo&&a[i]<=+hi)ids.push(i);
+    return ids;
+  },[lo,hi,x,y,data.columns]);
+  const choose=(r,c)=>{
+    if(c!==col){lower('');upper('');}
+    inspect([r,c]);
+  };
+  const fmt=n=>Number.isFinite(n)?Number(n.toPrecision(5)).toString():'—';
+  return <div className="mx-compare">
+    <div className="mx-grid"><table aria-label="Choose matrix pair">
+      <thead><tr><th scope="col">Y ↓ / X →</th>{names.map(n=><th key={n}>{n}</th>)}</tr></thead>
+      <tbody>{names.map((name,r)=><tr key={name}>
+        <th scope="row">{name}</th>
+        {names.map((field,c)=>{
+          const f=cells.find(item=>item.row===r&&item.col===c)?.fit?.full;
+          return <td key={field}>{r===c?'·':<button data-cell110={r+'-'+c}
+            aria-label={name+' on '+field} aria-pressed={row===r&&col===c}
+            title={name+' on '+field+' · p = '+fmt(f?.slope.p)}
+            onClick={()=>choose(r,c)}>{coefficient(f)}</button>}</td>;
+        })}
+      </tr>)}</tbody>
+    </table></div>
+    <div className="mx-detail" data-pair110={row+'-'+col}>
+      <div><b>{y} on {x}</b> · n = {fit?.n??'—'}
+        <button data-swap110 onClick={()=>choose(col,row)}>⇄ Swap axes</button></div>
+      {error?<span>{error}</span>:<>
+        <div>{standard?'Correlation':'Slope'} <b data-slope110={fit?.full?.slope.value}>{coefficient(fit?.full)}</b>
+          {' · Reverse '}<b data-back110={back?.full?.slope.value}>{coefficient(back?.full)}</b>
+          {' · R² '+fmt(fit?.full?.r2)}</div>
+        <div>Brush {x} · original units, inclusive</div>
+        <div>
+          <input type="number" step="any" aria-label="Lower X" placeholder="Min" value={lo} onChange={e=>lower(e.target.value)}/>
+          {' – '}
+          <input type="number" step="any" aria-label="Upper X" placeholder="Max" value={hi} onChange={e=>upper(e.target.value)}/>
+          <button data-brush110 disabled={!slots?.length} onClick={()=>{set('regimes',true);onSelect(slots,'replace');}}>
+            Select{slots?' '+slots.length:''}</button>
+        </div>
+        {regimes&&<div data-regimes110={fit?.marked}>
+          <b style={{color:selectedColor}}>Selected ({fit?.marked})</b> · b = {fmt(fit?.selected?.slope.value)}
+          {' · p = '}<span data-prob110={fit?.selected?.slope.p}>{fmt(fit?.selected?.slope.p)}</span>
+          <br/>Chow F = {fmt(fit?.chow?.f)} · p = <span data-chow110={fit?.chow?.p}>{fmt(fit?.chow?.p)}</span>
+        </div>}
+      </>}
+    </div>
+  </div>;
+}
+
+function Estimates({results,regimes,data,set,onSelect}) {
+  const [paired,toggle]=useState(true);
+  return <>
+    <div className="mx-modes">
+      <button aria-pressed={paired} onClick={()=>toggle(true)}>Compare pairs</button>
+      <button aria-pressed={!paired} onClick={()=>toggle(false)}>All estimates</button>
+      <span>* p &lt; 0.05 · ** p &lt; 0.01</span>
+    </div>
+    {paired?<PairDetails {...{results,regimes,data,set,onSelect}}/>:<div className="mx-stats">
     <table aria-label="Matrix estimates">
       <thead><tr>
         <th>Y</th><th>X</th><th>n</th><th>{results.standard?'Correlation':'Slope'}</th><th>p</th>
@@ -144,7 +224,8 @@ function Estimates({results,regimes}) {
         {regimes&&<><td>{fit?.marked??'—'}</td><td>{coefficient(fit?.selected)}</td><td>{coefficient(fit?.other)}</td></>}
       </tr>)}</tbody>
     </table>
-  </div>;
+  </div>}
+  </>;
 }
 
 export function Matrix19({data,selected=[],onSelect,onPreview,onCancel,onClose,onStatistics,run}) {
@@ -243,14 +324,16 @@ export function Matrix19({data,selected=[],onSelect,onPreview,onCancel,onClose,o
         </select>
         {[['linear','Linear'],['lowess','LOWESS'],['regimes','Regimes Regression']].map(([id,label])=>
           <label key={id}><input type="checkbox" checked={v[id]} onChange={()=>set(id,!v[id])}/>{label}</label>)}
-        <button aria-pressed={details} onClick={()=>expand(!details)}>Estimates</button>
+        <button data-estimates110 aria-pressed={details} onClick={()=>expand(!details)}>Estimates</button>
       </div>
       {error && <div role="alert">{error}</div>}
       <div className="mx-board">
         <Plot {...{data,selected,onSelect,onPreview,onCancel,exportPlot}} options={geometry}
           probe={Boolean(onStatistics)} overlay={drawMatrix(results,curves,v)}/>
       </div>
-      {details && results && <Estimates {...{results,regimes:v.regimes}}/>}
+      {details && fit && <div hidden={!results}>
+        <Estimates key={JSON.stringify(fit.values.names)} {...{results:fit.values,regimes:v.regimes,data,set,onSelect}}/>
+      </div>}
       <div className="mx-foot">
         <b style={{color:v.line}}>{v.standard?'Correlation':'Slope'}</b>
         {v.regimes&&<><b style={{color:selectedColor}}>Selected</b><b style={{color:otherColor}}>Unselected</b></>}

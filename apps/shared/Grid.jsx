@@ -20,7 +20,8 @@ const format = (value) => value.toLocaleString('en-US');
 // Display plot variables and a label beside the key. Keep source column
 // indices for both cell access and server-side sorting. Infer a fallback
 // label once per dataset so paging past nulls cannot reorder the grid.
-function columnOrder({ columns, items, sourceColumns = columns.length }, x, y) {
+function columnOrder({ columns, items, sourceColumns = columns.length }, x, y, sourceOrder) {
+  if(sourceOrder)return [...columns.keys()];
   let label = columns.indexOf('Dprtmnt');
   if (label < 0) {
     label = columns
@@ -176,8 +177,8 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
   const sourceColumns = page?.sourceColumns ?? columns.length;
   const time=stats.time ?? stats.theme?.time;
   const timeKey=JSON.stringify(time);
-  const grouped=React.useMemo(()=>groupGrid(columns,time,page?columnOrder(page,x,y):[]),
-    [page?.columns,x,y,timeKey]);
+  const grouped=React.useMemo(()=>groupGrid(columns,time,page?columnOrder(page,x,y,stats.project?.sourceOrder):[]),
+    [page?.columns,x,y,timeKey,stats.project?.sourceOrder]);
   const {all, shown:orderIds} = React.useMemo(
     () => arrangeColumns(grouped.order, layout.order.map(grouped.resolve), layout.hidden.map(grouped.resolve)),
     [grouped, layout.order, layout.hidden]);

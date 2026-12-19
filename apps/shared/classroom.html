@@ -126,6 +126,14 @@ function renderTextbook(c){
   for(const task of exercises){
     const group=document.createElement('section');
     group.append(item('small','教材案例　·　'+task.sample),item('h2',task.title),item('code',task.menu),item('p',task.steps));
+    const reading=item('p','相关教材　');
+    reading.className='related-sections';
+    for(const s of task.sources){
+      const a=item('a','§'+s.number);
+      a.href=s.url;a.rel='noopener noreferrer';a.target='_blank';
+      reading.append(a,'　');
+    }
+    group.append(reading);
     const check=item('button','展开核对结果');
     const answer=item('div','');
     answer.className='book-answer';

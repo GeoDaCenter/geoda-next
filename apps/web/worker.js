@@ -55,6 +55,16 @@ async function connect() {
       if (data.size > 384 * 1024 * 1024) throw Error('Project exceeds 384 MiB.');
     } else if (sizes.some((n) => n > 64 * 1024 * 1024) || sizes.reduce((a, b) => a + b) > 127 * 1024 * 1024)
       throw Error('Files exceed the 64 MiB per-file or 127 MiB combined limit.');
+    const parts=await Promise.all(group.filter(Boolean).map(f=>f.arrayBuffer()));
+    if(options?.encoding!==undefined){
+      if(!/\.[ct]sv$/i.test(data.name))throw Error('Encoding applies to CSV or TSV only.');
+      const {encoding,...config}=options;
+      options=config;
+      if(encoding!=='utf-8'){
+        parts[0]=require('../shared/encoding113.cjs').convert(new Uint8Array(parts[0]),encoding).buffer;
+        sizes[0]=parts[0].byteLength;
+      }
+    }
     return command(
       {
         op: 'open',
@@ -72,7 +82,7 @@ async function connect() {
           ? 'csv'
           : 'geojson',
       },
-      await Promise.all(group.filter(Boolean).map((f) => f.arrayBuffer()))
+      parts
     );
   }
   function arrow(layer, expected, offset) {

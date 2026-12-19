@@ -1,7 +1,7 @@
 """Use the original SQLite WKB and GeoDa's four C++ solvers. No windows.
 The SQLite 4330 identifier is local, so read its WKT rather than an EPSG code.
 """
-import hashlib,json,sqlite3,subprocess,tempfile
+import hashlib,json,sqlite3,subprocess,tempfile,sys
 from pathlib import Path
 import numpy as np
 from pyproj import Transformer
@@ -10,6 +10,9 @@ from shapely.geometry import shape
 from shapely.ops import transform
 import spectral
 
+axes=sys.argv[1:]==['--axes']
+if sys.argv[1:] and not axes:
+    raise SystemExit('Usage: coordinates99.py [--axes]')
 root=spectral.ROOT
 here=Path(__file__).resolve().parent
 sample=root.parent/'geoda/BuildTools/CommonDistFiles/web_plugins/samples.sqlite'
@@ -35,7 +38,10 @@ cpp=cpp.replace('    Spectral solver;',r'''
         std::vector<int> labels(n),ok(cols,1);
         std::vector<int*> mask(n,ok.data());
         std::vector<double> weights(cols,1.),population(n,1.);
-        if(affinity=="kmeans"){
+        if(affinity=="kmedians"){
+            double err; int found;
+            kcluster(k,n,cols,data.data(),mask.data(),weights.data(),0,starts,iters,'m','b',labels.data(),&err,&found,nullptr,0,seed,seed+starts);
+        }else if(affinity=="kmeans"){
             double err; int found;
             kcluster(k,n,cols,data.data(),mask.data(),weights.data(),0,starts,iters,'b','e',labels.data(),&err,&found,population.data(),0,seed,seed+starts);
         }else if(affinity=="pam"){
@@ -62,17 +68,26 @@ cpp=cpp.replace('    Spectral solver;',r'''
         return 0;
     }
     Spectral solver;''')
+fits=[('raw',raw),('zscore',z)]
+methods=['kmeans','pam','ward','spectral']
+if axes:
+    names='mobility environ housing sanitation infra gdpcap'.split()
+    a=np.array([[r['properties'][n] for n in names] for r in rows])
+    a=(a-a.mean(0))/a.std(0,ddof=1)
+    fits=[('attributes',a),('x',np.column_stack([a,z[:,0]])),('y',np.column_stack([a,z[:,1]])),('xy',np.column_stack([a,z]))]
+    ref['fields']=names
+    methods.append('kmedians')
 with tempfile.TemporaryDirectory() as tmp:
     folder=Path(tmp)
     driver=folder/'driver.cpp'
     driver.write_text(cpp)
     exe=spectral.compile_legacy(folder,driver)
-    for scale,points in [('raw',raw),('zscore',z)]:
-        for key in ['kmeans','pam','ward','spectral']:
+    for scale,points in fits:
+        for key in methods:
             seed=123456789 if key=='pam' else 1
             mode='knn' if key=='spectral' else key
             data=folder/'rows.txt'
-            data.write_text(' '.join(map(str,[len(rows),2,12,mode,8,1,150,1000,seed,*points.flat])))
+            data.write_text(' '.join(map(str,[len(rows),points.shape[1],12,mode,8,1,150,1000,seed,*points.flat])))
             text=subprocess.check_output([exe,data],cwd=tmp,text=True)
             line=next(s for s in text.splitlines() if s.startswith(('medoids ','labels ')))
             ids=np.array(list(map(int,line.split()[1:])))
@@ -87,5 +102,6 @@ with tempfile.TemporaryDirectory() as tmp:
                 within=sum(np.sum((a[g]-a[g].mean(0))**2) for g in groups)
                 return 1-within/np.sum((a-a.mean(0))**2)
             ref['cases'][key+'_'+scale]=dict(labels=labels.tolist(),ratio=ratio(points),rawRatio=ratio(raw),sizes=list(map(len,groups)))
+            if axes:ref['cases'][key+'_'+scale].update(attributeRatio=ratio(a))
             print(key,scale,ratio(points),len(groups[0]))
-(here/'coordinates99-legacy.json').write_text(json.dumps(ref,separators=(',',':'))+'\n')
+(here/('features127-legacy.json' if axes else 'coordinates99-legacy.json')).write_text(json.dumps(ref,separators=(',',':'))+'\n')

@@ -1,7 +1,7 @@
 import React from 'react';
 import methods from './category18.json';
 
-const css=`
+export const pairStyle64=`
 .atool .pair64{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:12px}
 .atool .pair64>section{min-width:0}
 .atool .pair64 .aplot{padding:7px;margin:6px 0}
@@ -15,7 +15,7 @@ const css=`
 .atool .match64{background:#fff;border:1px solid #d4e3ea;border-radius:8px;padding:7px 10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}
 .atool .match64 small{font-weight:500;letter-spacing:0;margin-right:auto}
 `;
-function Band64({result,selected,onSelect,mode,label}){
+export function Band64({result,selected,onSelect,mode,label}){
   return <div className="bands64">
     {result.groups.map(({slots,label:text},i)=>{
       const count=slots.reduce((n,j)=>n+Number(selected.has(j)),0);
@@ -39,7 +39,7 @@ export function RatePair64({raw,kind,classification,result,selected,onSelect,mod
   const slots=result.values.flatMap((v,i)=>v>cut&&(risk||raw.values[i]===0)?[i]:[]);
   const heading=methods[classification]||'Quantile (legacy)';
   return <div data-pair64="">
-    <style>{css}</style>
+    <style>{pairStyle64}</style>
     <div className="match64">
       <small>{risk?'SMR / LQ = observed / expected':'Independent breaks · EB median '+Number(cut.toPrecision(6))}</small>
       <button type="button" data-match64="" disabled={!slots.length} data-count={slots.length} data-cut={cut}

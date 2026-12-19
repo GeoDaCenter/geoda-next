@@ -1,0 +1,36 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "2/5": {
+      "sections": [
+        "2/5.2",
+        "2/5.3"
+      ],
+      "result": {
+        "trees": 14,
+        "cuts": 175,
+        "linked": [
+          2,
+          5,
+          2
+        ],
+        "wardPairs": [
+          2926,
+          422,
+          2504
+        ]
+      }
+    }
+  },
+  "negativeControls": 11,
+  "evidence": {
+    "native-visit103": "7201ba830c17b7992a9258c0478637ae60996e5aaa7356faa7b3cc9c82755844",
+    "web-visit103": "8f6da879d842fdd56a03b0552b3a19d6bc827af5170dc0826393c9bf2bc6c716",
+    "dissimilarity103": "b5d38ff7c26073288726fcaa8e9ee43e9d771b6810f262392aa8fde72bb7f36a"
+  },
+  "screenshots": {
+    "ward103": "e3b023f9ff494e38e2f0bf82a86b93e38c4b7ccef80f95b1e74ef5f19e82ddb0",
+    "complete103": "8b9bdbfa68fc62a5f14670d76d5c172507b07d950926e4eb9640de6a3fe12512"
+  }
+}

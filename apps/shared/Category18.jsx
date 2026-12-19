@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {fresh,existing,palette,request,rows,saveRequest,seed,traditional,equalRange} from './Category18.mjs';
 import {groupedFields} from './time20.mjs';
+import {Project118} from './Project118.jsx';
 import {Projects98} from './Projects98.jsx';
 import {CategoryStyle} from './CategoryStyle18.jsx';
 import methods18 from './category18.json';
@@ -282,5 +283,6 @@ function Editor({state,query,owner,send,onClose}){
 }
 
 export function Categories(props){
+  if(props.state.facet==='classic')return <Project118 {...props}/>;
   return props.state.facet==='save'?<SaveCategories {...props}/>:<Editor {...props}/>;
 }

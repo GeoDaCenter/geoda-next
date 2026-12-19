@@ -1,4 +1,6 @@
 import React,{useMemo,useState} from 'react';
+import {useSeed128} from './Preferences128.jsx';
+import {randomSeed128} from './preferences128.mjs';
 import {layout} from './Connectivity22.jsx';
 import {useMapBrush} from './Brush.jsx';
 import {screen,levels} from './lisa26.mjs';
@@ -51,7 +53,8 @@ function initial(data){
 export function PairedMap({data,enabled,activeWeights,weightNames=[],run,selected,onSelect,onPreview,onCancel,children}){
   const [open,show]=useState(false),[field,choose]=useState(()=>initial(data));
   const [name,pick]=useState(activeWeights||''),[method,change]=useState('map');
-  const [seed,setSeed]=useState('123456789'),[count,setCount]=useState(999),[alpha,setAlpha]=useState(.01);
+  const {fixed,seed,setSeed,ranges}=useSeed128();
+  const [count,setCount]=useState(999),[alpha,setAlpha]=useState(.01);
   const [fit,setFit]=useState(null),[busy,wait]=useState(false),[error,warn]=useState('');
   const view=useMemo(()=>{
     if(!fit)return null;
@@ -72,7 +75,7 @@ export function PairedMap({data,enabled,activeWeights,weightNames=[],run,selecte
     try{
       if(local){
         if(!seed.trim()||!Number.isSafeInteger(+seed)||+seed<0)throw Error('Enter a nonnegative integer seed.');
-        const params={kind:'lisa26',fields:[field],permutations:count,seed:+seed,ranges:6,standard:true,medianAxes:'legacy'};
+        const params={kind:'lisa26',fields:[field],permutations:count,seed:fixed?+seed:randomSeed128(),ranges:+ranges,standard:true,medianAxes:'legacy'};
         const lisa=await run({model:'weights22',options:{name,action:'lisa',params}});
         setFit({field,lisa});
       }else{
@@ -101,7 +104,7 @@ export function PairedMap({data,enabled,activeWeights,weightNames=[],run,selecte
           <label>Permutations<select data-perm70="" value={count} onChange={e=>reset(setCount,+e.target.value)}>
             {[99,999,9999,99999].map(n=><option key={n}>{n}</option>)}
           </select></label>
-          <label>Seed<input data-seed70="" value={seed} onChange={e=>reset(setSeed,e.target.value)}/></label>
+          <label>Seed<input data-seed70="" disabled={!fixed} value={seed} onChange={e=>reset(setSeed,e.target.value)}/></label>
           <label>p ≤<select data-alpha70="" value={alpha} onChange={e=>setAlpha(+e.target.value)}>
             {levels.map(a=><option key={a}>{a}</option>)}
           </select></label>

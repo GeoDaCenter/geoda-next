@@ -111,7 +111,7 @@ for (const name of [
 ])
   files.set('/' + name, fs.readFileSync(build + name));
 files.set('/app.js', bundle);
-if(book===74)for(const [name] of require('../../apps/shared/practice.json'))
+if([74,114,118].includes(book))for(const [name] of require('../../apps/shared/practice.json'))
   files.set('/practice/'+name,fs.readFileSync(build+'practice/'+name));
 if(book===53)files.set('/transport53.js',fs.readFileSync('tests/integration/transport53.js'));
 if (sql) {
@@ -134,6 +134,7 @@ if (sql) {
     97:['Chicago97.csv'],
     101:['Chicago101.geojson'],
     105:['Chicago101.geojson','Chicago105.csv'],
+    113:['Ceara113.csv','Ceara113.tsv'],
     61:['Join61.gdan'],
     63:['Valid63.gdan'],
     65:['Chicago65.xlsx','Chicago65.ods','Chicago65.dbf','Chicago65.csv'],

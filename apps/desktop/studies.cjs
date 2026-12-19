@@ -8,7 +8,7 @@ const conditional = require('../shared/conditional.json');
 const maps = require('../shared/statmaps19.json');
 const geometry = require('../shared/geometry18.json');
 const methods18 = require('../shared/category18.json');
-const labels = Object.assign({heat30:'Heat Map',weights22:'Weights Manager',categories:'Category Editor'},maps, ...Object.values(groups),Object.fromEntries(Object.entries(geometry).map(([k,v])=>[k,v.label])));
+const labels = Object.assign({preferences:'Preferences',heat30:'Heat Map',weights22:'Weights Manager',categories:'Category Editor'},maps, ...Object.values(groups),Object.fromEntries(Object.entries(geometry).map(([k,v])=>[k,v.label])));
 module.exports = function studies({ send, sample, toolbar, state, click, newMap, tableTool, savePca, saveMds, saveShape, saveCategories }) {
   const views = new Map(),
     pending = new Map();
@@ -50,7 +50,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
     if (!state() || !Object.hasOwn(labels, kind) || !toolbar()) return;
     if (kind === 'spatial-open') return click(kind);
     const area = screen.getDisplayMatching(toolbar().getBounds()).workArea;
-    const player = kind === 'timePlayer';
+    const player = kind === 'timePlayer' || kind === 'preferences';
     const width = Math.min(area.width, player ? 500 : 1090),
       height = Math.min(area.height - 210, player ? 400 : 716);
     const win = new BrowserWindow({
@@ -190,8 +190,13 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
   }
   function menu() {
     const tool = (label, id) => ({label, id:'table-'+id, click:()=>tableTool(id)});
+    const preferences={id:'preferences',label:'Preferences…',accelerator:'CmdOrCtrl+,',click:()=>open('preferences')};
+    const sep=()=>({type:'separator'});
     const template = [
-      ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
+      ...(process.platform === 'darwin' ? [{ role: 'appMenu',submenu:[
+        {role:'about'},sep(),preferences,sep(),{role:'services'},sep(),
+        {role:'hide'},{role:'hideOthers'},{role:'unhide'},sep(),{role:'quit'}
+      ] }] : []),
       {
         label: 'File',
         submenu: [
@@ -206,6 +211,8 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
           },
           tool('Save As…','export'), tool('Save Selected As…','export-selected'),
           { label: 'Save Project', accelerator: 'CmdOrCtrl+S', click: () => click('SAVE') },
+          { label: 'Save Project for GeoDa (.gda)…',id:'map-project118',click:()=>open('categories','classic') },
+          ...(process.platform==='darwin'?[]:[preferences]),
           { label: 'Close Workspace…', click: () => click('CLOSE') },
           { role: 'close' },
         ],
@@ -222,7 +229,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
         { type:'separator' },
         tool('Edit Variable Properties','properties'), tool('Rename Variable','rename'),
         tool('Add Variable','addVariable'), tool('Delete Variable(s)','dropVariable'),
-        tool('Setup Number Formatting','format'), tool('Save Selected As Layer…','subset'),
+        tool('Encode…','encode'), tool('Setup Number Formatting','format'), tool('Save Selected As Layer…','subset'),
         tool('Move Selected to Top','top'), tool('Columns…','columns'),
         tool('Selection Tool','tool'), tool('Invert Selection','invert'),
         tool('Clear Selection','clear'), tool('Save Selection','indicator'),

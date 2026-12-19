@@ -1,0 +1,42 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "2/8": {
+      "sections": [
+        "2/8.2",
+        "2/8.3"
+      ],
+      "result": {
+        "kmeans": {
+          "ari": 0.0316056674123788,
+          "cut": 12.5,
+          "ratio": 0.39209566282691655,
+          "linked": 21
+        },
+        "pam": {
+          "ari": -0.0004724694102902483,
+          "cut": 10.0,
+          "ratio": 0.3432710672576812,
+          "linked": 20
+        },
+        "spectral": {
+          "ari": 1.0,
+          "cut": 0,
+          "ratio": 0.04081289953265421,
+          "linked": 150
+        }
+      }
+    }
+  },
+  "negativeControls": 12,
+  "evidence": {
+    "native-visit115": "e30fc93f42f2401e7fabc4a8ad86a30e8890e5edb921ba9c16851230a3ad7e9d",
+    "web-visit115": "476a6f0244a52213d98bc0ecda37dc5bd7bb8b0c683d850957686f20b78dcdc1",
+    "spirals115": "7c36c12e22272905e3a7a851fb493eab7ed2e43854a2014da2617cf47a7c4cb0"
+  },
+  "screenshots": {
+    "split115": "c5284b25fd58ba0ae74f5310c4d9edc7eb73799b1078554c14e89e197f55592c",
+    "patterns115": "dae469e9cd34d632353dab35085b37bc7f8da58e2b7dfbdc3b3cae274317b72e"
+  }
+}

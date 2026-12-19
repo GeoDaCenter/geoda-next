@@ -140,6 +140,11 @@ function createTools(engine, stage) {
     const names=(plan?plan.fields:[request.field]).map(n=>label(n,'field'));
     const occupied=new Set(source.columns.map(c=>c.name.toLowerCase()));
     for(const name of names){
+      if(request.op==='calculate'&&request.replace===true){
+        if(!source.columns.some(c=>c.name===name&&c.numeric))
+          throw Error('Choose an existing numeric variable.');
+        continue;
+      }
       if(/^__geoda_ids?$/i.test(name)||occupied.has(name.toLowerCase()))
         throw Error('Choose a new field name. Already used: '+name);
       occupied.add(name.toLowerCase());

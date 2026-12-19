@@ -2,6 +2,19 @@ import React,{useRef,useState} from 'react';
 import {existing} from './Category18.mjs';
 import {parse98,project98,maxXmlBytes} from './project98.mjs';
 
+export async function saveClassic(layer,xml,epoch){
+  const bytes=new TextEncoder().encode(xml);
+  if(window.study?.saveClassification){
+    return window.study.saveClassification({name:layer,extension:'gda',bytes,epoch});
+  }else{
+    const url=URL.createObjectURL(new Blob([bytes],{type:'application/xml'}));
+    const a=document.createElement('a');
+    a.href=url;a.download=layer+'.gda';
+    try{a.click();return 'Download requested for '+a.download;}
+    finally{setTimeout(()=>URL.revokeObjectURL(url),30000)}
+  }
+}
+
 export function Projects98({state,draft,ready,preview,edit}){
   const [items,list]=useState([]),[pos,pick]=useState(0);
   const [name,rename]=useState(()=>state.name.replace(/\.geojson$/i,''));
@@ -35,16 +48,7 @@ export function Projects98({state,draft,ready,preview,edit}){
     task(async()=>{
       const layer=name.trim().replace(/\.geojson$/i,'');
       const xml=project98(layer,preview.options,preview.theme.legend,preview.range);
-      const bytes=new TextEncoder().encode(xml);
-      if(window.study?.saveClassification){
-        info(await window.study.saveClassification({name:layer,extension:'gda',bytes,epoch:state.epoch}));
-      }else{
-        const url=URL.createObjectURL(new Blob([bytes],{type:'application/xml'}));
-        const a=document.createElement('a');
-        a.href=url;a.download=layer+'.gda';
-        try{a.click();info('Download requested for '+a.download)}
-        finally{setTimeout(()=>URL.revokeObjectURL(url),30000)}
-      }
+      info(await saveClassic(layer,xml,state.epoch));
     });
   }
   return <details data-classic="" style={{marginTop:12,background:'#f1f7fb',borderRadius:6,padding:'9px 11px'}}>

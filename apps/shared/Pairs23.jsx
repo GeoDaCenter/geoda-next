@@ -1,4 +1,5 @@
-import React,{useMemo,useRef,useState} from 'react';
+import React,{useEffect,useMemo,useRef,useState} from 'react';
+import {read128,observe128,randomSeed128} from './preferences128.mjs';
 import {useBrush} from './Brush.jsx';
 import {DrawOptions80,DrawReport80,PairDetails80} from './Sampling80.jsx';
 
@@ -178,11 +179,13 @@ export function Pairs23({data,kind,onClose,run,...linked}){
   const title=scatter?'Distance Scatter Plot':'Spatial Correlogram';
   const example=names.includes('COORD_X')&&names.includes('COORD_Y');
   const [fields,setFields]=useState([names.includes('LLP_16')?'LLP_16':names.includes(data.x)?data.x:names[0]]);
-  const [o,configure]=useState({source:example?'xy':'geo',x:example?'COORD_X':names[0],y:example?'COORD_Y':names[1],
+  const [o,configure]=useState(()=>({source:example?'xy':'geo',x:example?'COORD_X':names[0],y:example?'COORD_Y':names[1],
     variableDistance:'euclidean',metric:example||data.epsg!==4326?'euclidean':'km',bins:10,
     half:scatter,limit:scatter,cutoff:'',sample:data.keys.length>9000||scatter&&data.keys.length>632,
     size:scatter?Math.min(200000,data.keys.length*(data.keys.length-1)/2):1000000,
-    sampling:'distinct',diagonal:false,fixed:true,seed:123456789,span:.75,degree:2,family:'gaussian'});
+    sampling:'distinct',diagonal:false,...samplingSeed(read128()),span:.75,degree:2,family:'gaussian'}));
+  function samplingSeed({fixed,seed}){return {fixed,seed}}
+  useEffect(()=>observe128(next=>configure(prev=>({...prev,...samplingSeed(next)}))),[]);
   const [r,result]=useState(null),[busy,setBusy]=useState(false),[error,note]=useState('');
   const [menu,toggle]=useState(false),[stats,statistics]=useState(false),[points,display]=useState(false);
   const [precision,precisionTo]=useState(3),[range,adjust]=useState(null);
@@ -218,7 +221,7 @@ export function Pairs23({data,kind,onClose,run,...linked}){
     const options={spatial,...smooth,variableDistance:o.variableDistance,bins:+o.bins,
       half:o.limit&&o.half,diagonal:o.limit&&o.diagonal,cutoff:o.limit&&!o.half&&!o.diagonal?+o.cutoff:null,
       sample:o.sample?+o.size:null,sampling:o.sample?o.sampling:'distinct',
-      seed:o.sample&&!o.fixed?Math.floor(Math.random()*4294967296):+o.seed,degree:+o.degree,family:o.family,span:+o.span};
+      seed:o.sample&&!o.fixed?randomSeed128():+o.seed,degree:+o.degree,family:o.family,span:+o.span};
     try{
       const v=await run({model:'pairs',method:scatter?'scatter':'correlogram',x:fields,options});
       result(v);

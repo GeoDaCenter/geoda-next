@@ -1,4 +1,7 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
+import {randomSeed128} from './preferences128.mjs';
+import {useSeed128} from './Preferences128.jsx';
+import {Rates132} from './Rates132.jsx';
 import {Periods76} from './Periods76.jsx';
 import {Boundary72,Interpret72} from './Interpret72.jsx';
 import {Inference34} from './Inference34.jsx';
@@ -142,8 +145,8 @@ export function Moran23({kind,data,time,activeWeights,weightNames=[],selected,on
   const [alpha,level]=useState(.05),[kept,keep]=useState([]);
   const [permutations,setPerm]=useState('999');
   const [custom,setCustom]=useState('9999');
-  const [fixedSeed,fix]=useState(true);
-  const [seed,inputSeed]=useState('123456789');
+  const {fixed:fixedSeed,fix,seed,setSeed:inputSeed}=useSeed128();
+  const [periodSeed,periodValue]=useState(null);
   const [saveNames,nameField]=useState(['MORAN_STD','MORAN_LAG']);
   const exportPlot=useRef(null);
   const api=useRef(run),queue=useRef(Promise.resolve());
@@ -164,7 +167,16 @@ export function Moran23({kind,data,time,activeWeights,weightNames=[],selected,on
   function reset(){submit(0);accept(null);warn('');setRandom(null);analyze(null);open('');}
   function change(v){reset();choose(v);}
   function update(patch){set(old=>({...old,...patch}));}
-  function show(view){warn('');open(view===popup?'':view);}
+  function show(view){
+    if(view==='Compare Periods'||view==='Compare Rates'){
+      const value=random?.seed??(fixedSeed?Number(seed):randomSeed128());
+      if(!Number.isSafeInteger(value)||value<0||(!random&&fixedSeed&&!seed)){
+        warn('Enter a nonnegative integer seed.');return;
+      }
+      periodValue(value);
+    }
+    warn('');open(view===popup?'':view);
+  }
   function go(){
     warn('');accept(null);setRandom(null);analyze(null);open('');submit(revision+1);
   }
@@ -199,7 +211,7 @@ export function Moran23({kind,data,time,activeWeights,weightNames=[],selected,on
     task(async()=>{
       const times=Number(permutations==='other'?custom:permutations);
       if(!Number.isInteger(times)||times<9||times>99999)throw Error('Choose between 9 and 99,999 permutations.');
-      const value=fixedSeed?Number(seed):Math.floor(Math.random()*2147483647)+1;
+      const value=fixedSeed?Number(seed):randomSeed128();
       if((fixedSeed&&!seed)||!Number.isSafeInteger(value)||value<0)throw Error('Enter a nonnegative integer seed.');
       if(!fixedSeed)inputSeed(String(value));
       const next=await schedule(spec({seed:value,permutations:times}));
@@ -292,6 +304,7 @@ export function Moran23({kind,data,time,activeWeights,weightNames=[],selected,on
             {label} · {slots.length}
           </button>;
         })}
+        {kind==='moranEB'&&<button id="rates132" disabled={busy} onClick={()=>show('Compare Rates')}>Compare Rates…</button>}
         {kind==='moranDiff'&&<button id="periods76" disabled={busy} onClick={()=>show('Compare Periods')}>Compare Periods…</button>}
         {kind==='moranBi'&&<Serial24 {...{data,fields,result,selected,onSelect,onPreview,onCancel,name,random}} run={schedule}/>}
       </div>
@@ -300,8 +313,10 @@ export function Moran23({kind,data,time,activeWeights,weightNames=[],selected,on
       <div className="xp-row"><h3>{popup}</h3>
         <button id="moran23-done" onClick={()=>open('')}>Done</button></div>
       {error&&<div role="alert">{error}</div>}
+      {popup==='Compare Rates'&&<Rates132 {...{data,fields,name,settings,Panel,result,random,selected,onSelect,onPreview,onCancel}}
+        run={schedule} seed={periodSeed} permutations={random?.permutations??999} probe={!!onStatistics}/>}
       {popup==='Compare Periods'&&<Periods76 {...{data,fields,name,settings,Panel,selected,onSelect,onPreview,onCancel}}
-        run={schedule} seed={random?.seed??123456789} permutations={random?.permutations??999}/>}
+        run={schedule} seed={periodSeed} permutations={random?.permutations??999}/>}
       {popup==='Analytical Inference'&&(busy?<p>Computing weight moments…</p>:
         <Inference34 value={analysis} keys={data.keys} select={(slots,e)=>onSelect(slots,modes(e))}/>)}
       {popup==='Options'&&<>

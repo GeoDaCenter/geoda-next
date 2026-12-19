@@ -27,9 +27,11 @@ import { StatMap } from './StatMap19.jsx';
 import geometry from './geometry18.json';
 import { GeometryView } from './Geometry18.jsx';
 import { Categories } from './Category18.jsx';
-export const labels = Object.assign({heat30:'Heat Map',weights22:'Weights Manager',categories:'Category Editor'},maps, ...Object.values(commands),Object.fromEntries(Object.entries(geometry).map(([k,v])=>[k,v.label])));
+export const labels = Object.assign({preferences:'Preferences',heat30:'Heat Map',weights22:'Weights Manager',categories:'Category Editor'},maps, ...Object.values(commands),Object.fromEntries(Object.entries(geometry).map(([k,v])=>[k,v.label])));
 
+import {Preferences128} from './Preferences128.jsx';
 export function Study(props) {
+  if(props.kind==='preferences')return <Preferences128 {...props}/>;
   if (Object.hasOwn(commands.Time,props.kind)) return <Time20 {...props}/>;
   if(Object.hasOwn(maps,props.kind))return <StatMap {...props}/>;
   if(props.kind==='categories')return <Categories {...props}/>;
@@ -139,7 +141,7 @@ function StatisticalStudy({ kind, state, query, send, onClose, owner }) {
       ) : ['kmeans', 'kmedians', 'ward', 'regression'].includes(kind) ? (
         <Models {...props} onSpatial={setSpatial}/>
       ) : kind==='HISTOGRAM' || kind==='box' ? (
-        <Distribution19 {...props} profiles={state.theme?.profiles} />
+        <Distribution19 {...props} profiles={state.theme?.profiles} mapTheme={state.theme} />
       ) : kind==='averages' ? (
         <Averages20 {...props} />
       ) : kind==='SCATTER' ? (

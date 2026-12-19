@@ -1,5 +1,51 @@
 [
   [
+    "Ceara113.csv",
+    113,
+    [
+      "1/2"
+    ],
+    "File → Open",
+    "Windows-1252 编码的葡萄牙语市名。"
+  ],
+  [
+    "Ceara113.tsv",
+    113,
+    [
+      "1/2"
+    ],
+    "Table → Encode…",
+    "UTF-16 LE 编码的同一张表。"
+  ],
+  [
+    "Chicago101.geojson",
+    101,
+    [
+      "1/2"
+    ],
+    "File → Open",
+    "77 个社区的原始图形和表格。"
+  ],
+  [
+    "Ceara102.gda",
+    102,
+    [
+      "1/4"
+    ],
+    "File → Open",
+    "配套 Ceará 图层与五档分类。",
+    "Ceara"
+  ],
+  [
+    "Chicago105.csv",
+    105,
+    [
+      "1/2"
+    ],
+    "Table → Merge",
+    "按社区编号合并的属性表。"
+  ],
+  [
     "Chicago97.csv",
     97,
     [

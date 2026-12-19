@@ -59,13 +59,17 @@ async function inspect(name, measured) {
         check(bytes.byteLength===meta.size&&hash===meta.sha256,meta.name);
         saved.add(meta.name);
       }
-      const links=Array.from(doc.querySelectorAll('#textbook a'));
+      const links=Array.from(doc.querySelectorAll('#textbook .book-index a'));
       const tasks=Array.from(doc.querySelectorAll('#textbook button'));
       check(links.length===c.book.sections.length&&links.every((e,i)=>e.href===c.book.sections[i].url&&
         e.innerText===c.book.sections[i].number&&e.dataset.tested===String(!!c.book.sections[i].reports.length)),c.id+' anchors');
       check(tasks.length===c.book.exercises.length,c.id+' workflows');
       sections+=links.length;
       for(const [i,b] of tasks.entries()){
+        const refs=Array.from(b.previousElementSibling.querySelectorAll('a'));
+        const expected=c.book.exercises[i].sources;
+        check(refs.length>0&&refs.length===expected.length&&refs.every((a,j)=>a.href===expected[j].url&&
+          a.textContent==='§'+expected[j].number&&a.rel.includes('noopener')),c.id+' workflow sections');
         const answer=b.nextElementSibling;
         check(answer.hidden&&b.getAttribute('aria-expanded')==='false','hidden expected values');
         b.click();
@@ -120,7 +124,7 @@ async function inspect(name, measured) {
     check(Array.from(doc.querySelectorAll('#list a')).some(a=>a.hash==='#2.07'),'find method');
     search.value='7.3.4.1';search.dispatchEvent(new Event('input'));
     check(q('#list a')?.hash==='#2.07','find section');
-    check(['Chicago45.gpkg','Chicago97.csv','Valid95.gdan','Table57.gdan','Join61.gdan','Valid63.gdan','Chicago65.xlsx','Chicago65.ods','Chicago65.dbf','Chicago65.csv','Chicago72.gdan','Chicago77.shp','Chicago77.prj','Layers81.gdan','Chicago82.zip','Cars82.zip','Cars89.zip'].every(k=>saved.has(k)),'Missing practice inputs');
+    check(['Chicago45.gpkg','Ceara113.csv','Ceara113.tsv','Chicago101.geojson','Ceara102.gda','Chicago105.csv','Chicago97.csv','Valid95.gdan','Table57.gdan','Join61.gdan','Valid63.gdan','Chicago65.xlsx','Chicago65.ods','Chicago65.dbf','Chicago65.csv','Chicago72.gdan','Chicago77.shp','Chicago77.prj','Layers81.gdan','Chicago82.zip','Cars82.zip','Cars89.zip'].every(k=>saved.has(k)),'Missing practice inputs');
     return {ids,sections,workflows,practice:[...saved]};
   }
   return ids;

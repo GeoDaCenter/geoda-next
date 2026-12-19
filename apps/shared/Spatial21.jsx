@@ -1,5 +1,6 @@
 import React,{useState} from 'react';
 import {Repair111} from './Repair111.jsx';
+import {Features127} from './Features127.jsx';
 import {Coordinates99} from './Coordinates99.jsx';
 import {Assessment67} from './Assessment67.jsx';
 import {Regions,swatch} from './Advanced.jsx';
@@ -115,11 +116,14 @@ export function Spatial21({kind,data,onBack,initial,run,selected,onClose,...link
   const [fields,choose]=useState(initFields);
   const [r,show]=useState(null),[busy,wait]=useState(false),[error,fail]=useState('');
   const [view,review]=useState(0);
-  const clear=()=>{show(null);fail('');review(0)};
+  const [axis,setAxis]=useState('xy');
+  const clear=()=>{show(null);fail('');review(0);setAxis('xy')};
   function patch(changes){
     clear();
     if(changes.mode && changes.mode!=='repair')Object.assign(changes,{indicator:'',traceRepair:false});
-    if(changes.mode && changes.mode!=='only')Object.assign(changes,{cearaMercator:false,compareScale:false});
+    if(changes.mode && changes.mode!=='only')changes.compareScale=false;
+    if(changes.mode && !['include','only'].includes(changes.mode))changes.cearaMercator=false;
+    if((changes.mode&&changes.mode!=='include')||(changes.transform&&changes.transform!=='zscore'))changes.inspectAxes=false;
     if(changes.method)changes.seed=changes.method==='pam'?123456789:1;
     set({...o,...changes});
   }
@@ -148,12 +152,15 @@ export function Spatial21({kind,data,onBack,initial,run,selected,onClose,...link
         {!o.indicator&&!named&&select('method','Method',methods)}
         {o.mode!=='only' && <RegionFields {...{fields,columns:cols}} change={v=>{clear();choose(v)}}/>}
         {!named&&<label><input type="checkbox" data-centroids="" checked={checked} onChange={e=>patch({mode:e.target.checked?'auto':'attributes'})}/> Use geometric centroids</label>}
-        {o.mode==='only'&&<>
+        {['include','only'].includes(o.mode)&&<>
           <label><input type="checkbox" data-ceara-projection="" checked={!!o.cearaMercator}
             onChange={e=>patch({cearaMercator:e.target.checked})}/> Ceará sample projection · Mercator (GRS 80)</label>
           {o.cearaMercator&&<small>Standard parallel 2° S · Central meridian 43° W · False easting 5,000 km · False northing 10,000 km</small>}
-          <label><input type="checkbox" data-compare-scale="" checked={!!o.compareScale}
-            onChange={e=>patch({compareScale:e.target.checked})}/> Compare Raw and Standardize (Z)</label>
+          {o.mode==='only'?<label><input type="checkbox" data-compare-scale="" checked={!!o.compareScale}
+            onChange={e=>patch({compareScale:e.target.checked})}/> Compare Raw and Standardize (Z)</label>:
+            data.keys.length<=512&&<label><input type="checkbox" data-axes127="" checked={!!o.inspectAxes}
+              disabled={o.transform!=='zscore'} onChange={e=>patch({inspectAxes:e.target.checked})}/>
+              Compare X and Y separately · Standardize (Z)</label>}
         </>}
         {modesXY.includes(o.mode)&&!o.cearaMercator&&select('epsg','Projected coordinates',{32724:'UTM 24S · Ceará',32616:'UTM 16N',3435:'Illinois East (ftUS)',3857:'Web Mercator'})}
         {checked && <div>
@@ -195,7 +202,8 @@ export function Spatial21({kind,data,onBack,initial,run,selected,onClose,...link
       {o.traceRepair&&r?.spatial?.before&&<Repair111 result={r} {...{data,...link}} selected={new Set(selected)}/>}
       {r?.scaled&&<Coordinates99 result={r} unit={o.epsg===3435&&!o.cearaMercator?'ftUS':'m'}
         show={review} {...{view,data,selected,...link}}/>}
-      {r?<RegionResults key={view} result={view?r.scaled:r} {...{data,selected,run,...link}} field={view?'scaled':o.mode==='repair'?'SCkm':'spatial'}/>:
+      {r?.axesComparison&&<Features127 fits={r.axesComparison} change={setAxis} {...{axis,data,selected,...link}}/>}
+      {r?<RegionResults key={r.axesComparison?axis:view} result={view?r.scaled:r.axesComparison?.[axis]??r} {...{data,selected,run,...link}} field={view?'scaled':o.mode==='repair'?'SCkm':'spatial'}/>:
         <p>{named?'Choose a saved cluster field and the variables used to assess fit.':'Compare attributes, projected centroids and spatial weighting. Run Make Spatial to connect separate components.'}</p>}
     </article>
   </div>;
