@@ -134,6 +134,16 @@ module.exports = function database(send, state) {
       throw e;
     }
   }
-  return {...db, stageLayer, convert, packageFile, tableFile,
+  function stageProject(){
+    const directory=require('node:fs').mkdtempSync(path.join(os.tmpdir(),'geoda-project-'));
+    directories.add(directory);
+    return {target:path.join(directory,'snapshot.gdan'),cleanup:()=>remove(directory)};
+  }
+  async function project(source,target,save=false){
+    const worker=start();
+    try{return await worker.request({op:'project',source,target,save})}
+    finally{worker.stop()}
+  }
+  return {...db, stageProject, project, stageLayer, convert, packageFile, tableFile,
     stageTable:(file,csv)=>stageOpen(file,csv,'.csv'), webFile:bytes=>stageOpen('Web Features.geojson',bytes), shutdown, complete: result => pending.get(result.request)?.(result)};
 };

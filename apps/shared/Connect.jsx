@@ -23,7 +23,7 @@ export function Connect({onFile, onSample, onClose, onFiles, onPackage, onWeb, o
     drag(false);
     try{
       const inputs=Array.from(e.dataTransfer.files);
-      if(onWeb&&inputs.some(f=>/\.gda$/i.test(f.name))){
+      if(onWeb&&inputs.length>1&&inputs.some(f=>/\.gda$/i.test(f.name))){
         setFormat('');setTab('File');warning('');setPair(inputs);
         return;
       }
@@ -92,7 +92,8 @@ export function Connect({onFile, onSample, onClose, onFiles, onPackage, onWeb, o
       {(!format||format==='shp')&&<p data-hint82="">
         {window.geo?.drop?'Open a .shp to include its companion files from the same folder.':'Select a .shp with its .dbf and, for projected coordinates, .prj.'}
         {' '}You can also open a ZIP containing a single Shapefile.</p>}
-      {onWeb&&!format&&<Classic102 files={pair} onOpen={onWeb} onClose={onClose}/>}
+      {(!format||format==='project')&&<p>Open a single GeoDa Next database (.gda) or an earlier .gdan snapshot.</p>}
+      {onWeb&&(!format||format==='project')&&<Classic102 files={pair} onOpen={onWeb} onClose={onClose}/>}
       {format==='workbook'&&<p>Save legacy .xls spreadsheets as .xlsx, .ods or CSV before opening.</p>}
       {error&&<p role="alert" style={{color:'#96330f'}}>{error}</p>}
     </div> : <>

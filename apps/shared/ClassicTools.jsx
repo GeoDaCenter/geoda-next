@@ -71,7 +71,7 @@ function navigate(e) {
   }
 }
 
-export function ClassicTools({disabled,web=false,name,run,saved=false,popup,children}){
+export function ClassicTools({disabled,web=false,name,run,saved=false,saving=false,popup,children}){
   const [active,focus]=useState('OPEN');
   const close=useRef();
   return <>
@@ -79,7 +79,7 @@ export function ClassicTools({disabled,web=false,name,run,saved=false,popup,chil
     <nav role="toolbar" aria-label="GeoDa" data-classic={web?'web':'desktop'} onKeyDown={navigate}>
       {icons.map(([id,title,icon,divider,menu])=>
         <button type="button" id={web?(id==='OPEN'?id:id==='SAVE'?'project-save':'quick-'+id):id}
-          key={id} data-tool={id} data-divider={divider||undefined} disabled={disabled}
+          key={id} data-tool={id} data-divider={divider||undefined} disabled={disabled||(saving&&id==='SAVE')}
           aria-label={title} title={title} tabIndex={active===id?0:-1}
           aria-haspopup={menu?'menu':undefined} aria-expanded={web&&menu?popup===id:undefined}
           onFocus={()=>focus(id)}
@@ -90,7 +90,7 @@ export function ClassicTools({disabled,web=false,name,run,saved=false,popup,chil
             run(id==='SAVE'?'file-menu':'table-menu',e.currentTarget);
           }}>
           <img width="26" height="26" src={icon} alt="" draggable={false}/>
-          {id==='SAVE'&&saved&&<span role="status">Saved</span>}
+          {id==='SAVE'&&(saving||saved)&&<span role="status">{saving?'Saving…':'Saved'}</span>}
         </button>)}
       {children}
     </nav>

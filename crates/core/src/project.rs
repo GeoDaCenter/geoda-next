@@ -25,6 +25,8 @@ pub struct Edit {
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Project {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    map_tool: Option<crate::navigate33::MapTool>,
     format: String,
     version: u32,
     active: usize,
@@ -39,6 +41,8 @@ struct Project {
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Saved {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    table_view: Option<crate::table::View>,
     #[serde(default, skip_serializing_if = "crate::weights22::Manager::empty")]
     weights22: crate::weights22::Manager,
     #[serde(default, skip_serializing_if="Option::is_none")]
@@ -339,6 +343,7 @@ impl Data {
             if let Some(style)=self.neighbor_style() { info["neighbors"]=json!(style); }
             info["weightNames"]=json!(self.weights22.entries.iter().map(|e|&e.name).collect::<Vec<_>>());
         }
+        if let Some(view) = &self.table.view { info["tableView"] = json!(view); }
         if self.table.dataset().source_order { info["sourceOrder"]=json!(true); }
         if let Some(previous)=&self.table.previous { previous.describe(&mut info); }
         if !self.associations.is_empty() { info["associations"]=json!(self.association_config()); }
@@ -562,6 +567,7 @@ impl Data {
                 .map(|(k, _)| k.clone())
                 .collect();
             layers.push(Saved {
+                table_view: d.table.view.clone(),
                 weights22: d.weights22.clone(),
                 neighbors: d.neighbor_style(),
                 analysis: d.analysis.as_ref().map(|a| a.config.clone()),
@@ -584,6 +590,7 @@ impl Data {
             });
         }
         let project = Project {
+            map_tool: (self.map_tool != crate::navigate33::MapTool::Select).then_some(self.map_tool),
             format: "GeoDa Next".into(),
             version: if layers.iter().any(|l| l.analysis.is_some()) {
                 2
@@ -650,6 +657,9 @@ impl Data {
                 time.validate(d.table.dataset())?;
                 d.theme.time = Some(time);
             }
+            if let Some(view) = l.table_view {
+                d.table.set_view(view, d.analysis.is_some())?;
+            }
             d.theme.profiles = l.profiles;
             d.set_theme(&l.x, &l.y, &l.field, &l.method, l.k)?;
             d.theme.apply_style(l.map_style)?;
@@ -679,6 +689,7 @@ impl Data {
         d.background = p.background;
         d.base_style = p.base_style.map(crate::tiles::BaseStyle::validate).transpose()?;
         d.camera = p.camera;
+        d.map_tool = p.map_tool.unwrap_or_default();
         Ok(d)
     }
 }

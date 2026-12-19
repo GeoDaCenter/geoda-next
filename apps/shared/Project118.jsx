@@ -34,9 +34,9 @@ export function Project118({state,query,onClose}){
   return <div className="category-editor" data-study="categories" data-project118="">
     <CategoryStyle/>
     <form onSubmit={save} style={{margin:'auto',maxWidth:710}}>
-      <h2>Save Project for GeoDa</h2>
+      <h2>Export Legacy GeoDa XML</h2>
       <p>Save custom classifications and time groups for one GeoJSON layer. Keep the named data file beside the .gda file.
-        Use Save Project (.gdan) for layers, weights, the current period and selections.</p>
+        Use Save Project (.gda database) for layers, weights, the current period and selections.</p>
       <label>GeoJSON layer name
         <input value={layer} disabled={busy} required id="project118-name" onChange={e=>{rename(e.target.value);reset();}}/>
       </label>

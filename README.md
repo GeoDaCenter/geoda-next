@@ -28,8 +28,8 @@
 2. 在散点图拖框或选择直方图的箱。Shift 追加、⌘ 或 Ctrl 切换、Option 减选。Esc 取消拖动，空闲时清空选区。
 3. 点击表头 **Litercy** 升序排序。点首行再按 Shift 点第三行，三张图应标出 `19、03、18`。表格支持页内范围选择、⌘ 切换、⌘ + Shift 追加、Option 减选。工具栏提供 Undo、Invert 和 Clear。
 4. 在工具栏选择 X、Y 和地图变量。X 同时用于散点横轴和直方图。地图独立设置分位数、等距或自然断点和 2 至 9 类，图例显示各类的全表记录数。选择 **Method → Box Map** 可切换 1.5 或 3 倍四分位距的六类地图。点击图例选中该组，表格反选时可查看各组的选中数。
-5. 点 **Open** 打开 GeoPackage、FlatGeobuf、GeoJSON、Shapefile、CSV、TSV 或 `.gdan` 项目。同名 .dbf 应在 .shp 所在目录，存在 .prj 和 .cpg 时也会读取。导入失败保留原状态。
-6. 用 **+ Layer** 叠加数据，切换活动层、调整顺序和透明度。各图层的选区和专题设置独立。用 **Save** 保存完整项目，在另一端重新打开。
+5. 点 **Open** 打开 GeoPackage、FlatGeobuf、GeoJSON、Shapefile、CSV、TSV 或 GeoDa Next 项目（`.gda`、`.gdan`）。同名 .dbf 应在 .shp 所在目录，存在 .prj 和 .cpg 时也会读取。导入失败保留原状态。
+6. 用 **+ Layer** 叠加数据，切换活动层、调整顺序和透明度。各图层的选区和专题设置独立。用 **Save** 保存单个 [DuckDB 项目文件](docs/next/projects.md)（`.gda`）。当前图层、数据、权重、时间位置、地图和表格设置可在另一端恢复。原版 XML 请使用 **Open → File → Legacy XML** 导入。
 7. 点 **Spatial**，选择变量、权重、置换数和种子，点击 **Run Moran & LISA**。新增 Moran 散点、聚类图和显著性图与原有四视图联动。[操作与限制](docs/next/spatial.md)
 
 8. 在 **File → Sample Data → Chicago Community Areas** 打开课堂样例。在 **Regression → Regression** 中选择模型，或在 **Explore** 与 **Clusters** 中打开独立窗口。Web 顶栏直接提供 **Sample Data**。
@@ -40,7 +40,7 @@
 
 安装 Rust 的 `wasm32-unknown-unknown` 目标并执行 `npm ci`。运行 `npm run web`，然后在支持 WebGPU 的 Chrome 打开 [本机工作区](http://127.0.0.1:4173/)。运行 `npm run build:web` 可单独构建静态目录 `dist/web/`。需通过 localhost 或 HTTPS 提供页面。
 
-浏览器的 Open 按钮可打开上述文件。导入 Shapefile 时同时选择同名 .shp 和 .dbf，可一并选择 .prj 与 .cpg。文件由本地 Worker 处理，保存项目时浏览器下载 `.gdan` 文件。两端支持相同的滚轮缩放、活动层联动和西欧离线矢量底图。
+浏览器的 Open 按钮可打开上述文件。导入 Shapefile 时同时选择同名 .shp 和 .dbf，可一并选择 .prj 与 .cpg。文件由本地 Worker 处理，保存项目时浏览器下载包含各图层数据的 DuckDB `.gda` 文件。两端支持相同的滚轮缩放、活动层联动和西欧离线矢量底图。
 
 CSV 需带表头且有至少一列数值，坐标可选。支持 WGS84、Web Mercator 和 WGS84 UTM 分区。详见[格式限制与实测](docs/next/projects.md)。
 

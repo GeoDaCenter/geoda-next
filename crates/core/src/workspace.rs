@@ -37,6 +37,7 @@ enum Request {
     Brush {
         brush: crate::selection::Brush,
     },
+    Tableview { view: crate::TableView },
     Save,
     Analyze {
         config: crate::analysis::Config,
@@ -222,6 +223,7 @@ impl Workspace {
                         return Err("Finish the current brush first".into());
                     }
                     d.analysis = None;
+                    d.table.view = None;
                     changed_scene = true;
                 }
                 Request::Weights { kind, field } => {
@@ -242,6 +244,10 @@ impl Workspace {
                     return Ok(json!({"epoch":epoch,"result":d.study(spec)?}))
                 }
                 Request::Brush { brush } => d.table.store.brush(brush)?,
+                Request::Tableview { view } => {
+                    d.table.set_view(view, d.analysis.is_some())?;
+                    return Ok(json!({"epoch":epoch}));
+                }
                 Request::Save => {
                     return Ok(json!({"epoch":epoch,"text":String::from_utf8(d.save()?).unwrap()}))
                 }

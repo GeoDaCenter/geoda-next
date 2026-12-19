@@ -94,12 +94,23 @@ function Workspace({ stats, client }) {
     };
   }, []);
   const [sql, setSql] = useState(templates.all[1]);
-  const firstPage = React.useMemo(() => ({ start: 0, sort: null, desc: false }), [stats.analysisId]);
+  // Seed once per layer/analysis, then keep local edits through selection updates.
+  const seed = React.useMemo(() => stats.project?.tableView, [stats.analysisId]);
+  const firstPage = React.useMemo(() => ({
+    start:seed?.start??0, sort:seed?.sort??null, desc:seed?.desc??false
+  }), [stats.analysisId]);
   const [layout, changeLayout] = useState(null);
-  const layoutState = React.useMemo(() => ({order:[],hidden:[],widths:{}}),[firstPage]);
+  const layoutState = React.useMemo(() => ({order:seed?.order??[],hidden:seed?.hidden??[],widths:seed?.widths??{}}),[firstPage]);
   const [page, setPage] = useState(null);
   const state = page?.firstPage === firstPage ? page.query : firstPage;
   const setState = (query) => setPage({ firstPage, query });
+  const currentLayout=layout?.firstPage === firstPage ? layout.data : layoutState;
+  useLayoutEffect(()=>{
+    // A temporary "selected first" order is tied to a live selection revision.
+    // Restore ordinary source order instead of replaying a stale revision.
+    const {start,sort,desc}=state;
+    client.send({op:'tableview',epoch:stats.epoch,view:{start:state.front?0:start,sort,desc,...currentLayout}});
+  },[state,currentLayout]);
   if (open)
     return (
       <SqlEditor
@@ -117,7 +128,7 @@ function Workspace({ stats, client }) {
       key={stats.analysisId}
       stats={stats}
       client={client}
-      layout={layout?.firstPage === firstPage ? layout.data : layoutState}
+      layout={currentLayout}
       setLayout={data => changeLayout({firstPage, data})}
       locate={locate} finishLocate={finishLocate}
       signal={signal}

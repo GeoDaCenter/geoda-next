@@ -12,6 +12,13 @@ function tableCommand(message) {
   if (!message || typeof message !== 'object') return;
   const { op, epoch } = message;
   if (!revision(epoch)) return;
+  if (op === 'tableview') {
+    const {view}=message;
+    if(!view||!uint(view.start)||!(view.sort===null||uint(view.sort))||typeof view.desc!=='boolean'||
+      ![view.order,view.hidden].every(a=>Array.isArray(a)&&a.every(uint))||
+      !view.widths||!Object.values(view.widths).every(uint)||JSON.stringify(view).length>262144)return;
+    return {op,epoch,view};
+  }
   if (op === 'page') {
     const { request, start, limit, sort, desc } = message;
     if (!uint(request) || !uint(start) || !uint(limit) || !limit || limit > 100) return;

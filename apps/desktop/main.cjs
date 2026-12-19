@@ -306,8 +306,32 @@ function openFile(path, options, add = false, fields, source, classic) {
   loading = true;
   send({ op: 'open', path, options, add, fields, classic });
 }
-function saveFile(path) {
-  send({ op: 'save', epoch: latest.epoch, path });
+let projectSave;
+function saveFile(file) {
+  if(projectSave)throw Error('Wait for the project to finish saving.');
+  if(/\.gda$/i.test(file)){
+    projectSave={...sql.stageProject(),file,epoch:latest.epoch};
+    file=projectSave.target;
+    win.webContents.send('saving',true);
+  }
+  send({op:'save',epoch:latest.epoch,path:file});
+}
+async function completeProject(message){
+  const job=projectSave;
+  try{
+    if(job)await sql.project(job.target,job.file,true);
+    if(link)saved.push(message);
+    if(!win.isDestroyed()&&(!job||job.epoch===latest?.epoch))win.webContents.send('saved');
+  }catch(e){
+    if(job)job.closeAfter=false;
+    if(link)errors.push({op:'save',error:e.message});
+    else if(!closing)dialog.showErrorBox('Could not save project',e.message);
+  }finally{
+    projectSave=null;
+    if(!win.isDestroyed())win.webContents.send('saving',false);
+    await job?.cleanup();
+    if(job?.closeAfter&&!win.isDestroyed())win.close();
+  }
 }
 function fromToolbar(event) {
   return (
@@ -427,12 +451,22 @@ const dataExtensions=fileTypes.extensions(true);
 async function importFile(file,add=false,source){
   if (/\.(csv|tsv)$/i.test(file)||tabular65.extensions.test(file)) await previewCsv(file,add,source);
   else if (/\.(gpkg|fgb|gml|zip)$/i.test(file)) await openSpatial(file,add,source);
-  else openFile(file,undefined,add,undefined,source);
+  else if(/\.gda$/i.test(file)){
+    if(add)throw Error('Open projects separately.');
+    if(loading||closing||pendingAnalysis||pendingEdit)throw Error('Wait for the active operation.');
+    loading=true;
+    try{
+      converted=sql.stageProject();
+      await sql.project(file,converted.target);
+      if(closing)return finishImport();
+      openFile(converted.target,undefined,false,undefined,source);
+    }catch(e){loading=false;finishImport();throw e}
+  }else openFile(file,undefined,add,undefined,source);
 }
 ipcMain.on('open-drop', async (event,file,epoch)=>{
   const current=()=>fromToolbar(event)&&epoch===latest.epoch&&!loading&&!pendingCsv&&!pendingAnalysis&&!pendingEdit;
   if(!current()||typeof file!=='string'||!path.isAbsolute(file)||
-    ![...dataExtensions,'gdan'].includes(path.extname(file).slice(1).toLowerCase()))return;
+    !fileTypes.extensions().includes(path.extname(file).slice(1).toLowerCase()))return;
   try{
     if(!(await fs.promises.stat(file)).isFile())throw Error('Drop a regular data file.');
     const source=await localSource(file);
@@ -440,13 +474,14 @@ ipcMain.on('open-drop', async (event,file,epoch)=>{
   }catch(e){dialog.showErrorBox('File error',e.message)}
 });
 async function fileDialog(action,filter) {
-  const project = { name: 'GeoDa Next project', extensions: ['gdan'] };
+  const project = { name: 'GeoDa Next project', extensions: ['gda','gdan'] };
   try {
     if (action === 'SAVE') {
+      if(projectSave)return;
       const result = await dialog.showSaveDialog(win, {
         title: 'Save project',
-        filters: [project],
-        defaultPath: 'Project.gdan',
+        filters: [{name:'GeoDa Next DuckDB project',extensions:['gda']}],
+        defaultPath: 'Project.gda',
       });
       if (!closing && !result.canceled) saveFile(result.filePath);
       return;
@@ -716,13 +751,17 @@ ipcMain.once('ready', (event) => {
       return;
     }
     if (tag === 'GEODA_SAVED') {
-      if (link) saved.push(message);
-      if (!win.isDestroyed()) win.webContents.send('saved');
+      completeProject(message).catch(fail);
       return;
     }
     if (tag === 'GEODA_PAGE') return publish('page', message);
     if (tag === 'GEODA_LINK') return evidence.push(message);
     if (tag === 'GEODA_ERROR') {
+      if(message.op==='save'&&projectSave){
+        projectSave.cleanup().catch(e=>console.warn(e.message));
+        projectSave=null;
+        if(!win.isDestroyed())win.webContents.send('saving',false);
+      }
       if (message.op === 'applydata') {
         pendingEdit?.reject?.(Error(message.error));
         pendingEdit = null;
@@ -870,6 +909,7 @@ app.whenReady().then(async () => {
   win.on('close', (event) => {
     if (!child || child.exitCode !== null) return;
     event.preventDefault();
+    if(projectSave){projectSave.closeAfter=true;return;}
     if (!closing) {
       sql.close();
       closing = true;

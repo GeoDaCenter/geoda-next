@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('geo', {
   onCsv: (callback) => ipcRenderer.on('csv', (_, prefix) => callback(prefix)),
   readSheet: (sheet) => ipcRenderer.invoke('csv-sheet',sheet),
   confirmCsv: (options) => ipcRenderer.send('csv-confirm', options),
+  onSaving: callback => ipcRenderer.on('saving',(_,busy)=>callback(busy)),
   onSaved: (callback) => ipcRenderer.on('saved', () => callback()),
   layer: (epoch, edit) => ipcRenderer.send('layer', epoch, edit),
   copyImage: bytes => ipcRenderer.invoke('copy-map-image',bytes),

@@ -80,6 +80,7 @@ for test in statmaps19.mjs hierarchy18.cjs partition18.cjs rates19.cjs distribut
   points97.cjs \
   coordinates99.cjs \
   recent101.cjs \
+  project-db.cjs \
   project102.cjs \
   dissimilarity103.cjs \
   merge105.cjs \
@@ -117,6 +118,10 @@ if [[ ${1:-} == --ui ]]; then
     fi
     run_visit "GEODA_BOOK$n"
     node tests/integration/chrome.cjs "$out/web-visit$n.json" "--book$n"
+    if [[ $n == 138 ]]; then
+      node tests/integration/project-db.cjs "$out" "$out/web138.gda"
+      GEODA_RETURN138=1 run_visit GEODA_BOOK138
+    fi
     python3 -B "tools/book${n}_gate.py" "$out" finish
   done
 else

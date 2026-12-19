@@ -113,6 +113,7 @@ for (const name of [
 files.set('/app.js', bundle);
 if([74,114,118].includes(book))for(const [name] of require('../../apps/shared/practice.json'))
   files.set('/practice/'+name,fs.readFileSync(build+'practice/'+name));
+if(book===138)files.set('/desktop138.gda',fs.readFileSync(path.join(path.dirname(output),'desktop138.gda')));
 if(book===53)files.set('/transport53.js',fs.readFileSync('tests/integration/transport53.js'));
 if (sql) {
   const add = (dir) => {
@@ -223,7 +224,7 @@ const server = http.createServer((req, res) => {
     let size = 0;
     req.on('data', (c) => {
       size += c.length;
-      if (size > (m3 || chapters ? 16e6 : 2e6)) req.destroy();
+      if (size > (m3 || chapters || book===138 ? 16e6 : 2e6)) req.destroy();
       else chunks.push(c);
     });
     req.on('end', () => {
@@ -238,6 +239,10 @@ const server = http.createServer((req, res) => {
           return;
         }
         if (sustained && phases.length) throw Error('Missing phase ' + phases[0]);
+        if(book===138){
+          fs.writeFileSync(path.join(path.dirname(output),'web138.gda'),Buffer.from(result.db,'base64'));
+          delete result.db;
+        }
         if (m3) {
           fs.writeFileSync(path.join(path.dirname(output), 'web.gdan'), result.text);
           delete result.text;

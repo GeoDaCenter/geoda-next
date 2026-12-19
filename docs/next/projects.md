@@ -7,15 +7,48 @@
 1. 用桌面工具栏的 **Open** 打开 Guerry，或在 Web 工作区使用默认样例。用 **+ Layer** 叠加另一个文件。CSV 预览可选分隔符、唯一 ID 和坐标列。没有坐标时保留表格和图表，停用该层的地图拾取。
 2. 下拉菜单最上面一项显示在最前面。箭头调整图层顺序，Show 控制可见性，滑块调整透明度。用滚轮围绕鼠标缩放，Fit 回到所有空间图层的共同范围。两端默认使用六块 MapLibre 西欧示例 MVT。超出范围时，默认只显示分析图层。点击地图工具栏 **Base Map**，或右键 **Basemap…**，选择 **Natural Earth · World** 即可离线查看海岸、河流和地名。按[教材 §4.5.3](https://lanselin.github.io/introbook_vol1/mapoptions.html) 在 Ceará 上把 **Change Map Transparency** 从 0.69 改到 0.40，点击 **Apply**。透明度只影响底图打开时的活动图层，关闭底图会恢复图层自身的不透明度。
 3. 活动层决定地图拾取、散点、直方图和表格使用的行。每一层单独保留选区和专题设置。相同 ID 可以出现在不同层中，切换图层不会自动连接同名 ID。图层遮挡时可以隐藏上层或调整顺序。
-4. **Save** 将整个项目保存为 `.gdan`，浏览器会下载文件。另一端用 **Open** 恢复。文件内含全部字段和几何，分享前请检查其中的数据。撤销历史、表格的排序与页码、窗口的位置和尺寸属于本机会话。
+4. 使用 **File → Save Project** 或工具栏的 **Save** 保存单个 DuckDB 文件 `.gda`。浏览器会下载同一格式。把文件移到空目录，在另一端用 **Open → File → Browse** 直接打开。无需拷贝原始数据文件或权重文件。分享前请检查全部图层，包括隐藏的图层和字段。
+
+## GeoDa Next 项目数据库
+
+| 文件 | 如何使用 |
+| --- | --- |
+| GeoDa Next 的 DuckDB `.gda` | 默认格式。保存当前加载的数据、几何、行键、字段类型与编辑结果，保留地图及联动状态。 |
+| 较早的 GeoDa Next `.gdan` | 用 **Open** 直接打开，再用 **Save** 写成新的数据库。 |
+| 原版 GeoDa 的 XML `.gda` | 通过 **Open → File → Legacy XML** 一起选择单个 GeoJSON、项目和引用的 GAL 或 GWT 文件。支持自定义分类及每期都有数值字段的时间组，初次导入从首期开始。项目设置与权重合计上限为 256 KiB。 |
+| 交给原版 GeoDa 的 XML | 用 **File → Export Legacy GeoDa XML** 导出单层分类和时间组。请另存同名 GeoJSON。XML 不包含当前选区、数据和权重，原版 GeoDa 无法直接打开新数据库。 |
+
+新格式保留活动图层、图层顺序、透明度、可见性、跨层关联、每层选区、主题分类、地图视角、底图、地图工具、权重、时间组和当前期。已提交的 Moran 与 LISA 分析按保存的配置重新计算。属性表保存排序、分页、列序、隐藏列及列宽。影响字段索引的编辑和分析变化会重置表格布局。
+
+保存的是加载并编辑后的数据。原始文件的字节、撤销历史、临时置顶顺序、窗口位置、未提交的对话框内容和 SQL 编辑器临时表不在快照中。项目最多 20 层，内核快照上限 384 MiB，数据库上限 512 MiB。读写时需要额外内存。
+
+### 用 DuckDB 查看数据
+
+数据库版本 1 由三个表组成。`gda_project` 记录版本和全局设置，`gda_layers` 每层一行，`gda_features` 每条观测一行。行号从 0 开始。属性数组的顺序见图层设置中的 `dataset.columns`，属性和几何使用 JSON 文本。几何使用内核快照的结构。建议只读查询，直接改表会破坏内核校验和。
+
+```sql
+SELECT layer_id, layer_name, count(*) AS observations
+FROM gda_layers JOIN gda_features USING (layer_id)
+GROUP BY layer_id, layer_name
+ORDER BY layer_id;
+
+SELECT slot, row_key, attributes, geometry
+FROM gda_features WHERE layer_id = 0 ORDER BY slot LIMIT 3;
+```
+
+桌面端先在临时目录生成数据库，再读回并逐字节核对内核快照，最后同步临时文件并重命名到目标路径。浏览器在独立 Worker 中生成数据库，通过同样的回读检查后下载。两端打开时先检查表结构、版本、记录数和行序，再交由 Rust 校验数据和状态。失败时保留当前项目。
+
+### 跨端验证
+
+- [完整项目往返](results/book138/book138.json)使用 85 条 Guerry 记录和 125 条中文测试数据。在桌面把源文件移走，单独重开项目，检查[第二页的选中行](results/book138/table138.png)。浏览器打开同一项目后切换到平移工具并选中另一条记录，重新保存，再由桌面打开验证。
+- [旧 XML 导入与导出](results/book137/book137.json)检查[时间组切换](results/book137/timePlayer137.png)和[两种权重](results/book137/weights22137.png)。[回归脚本](../../tests/integration/project-db.cjs)检查行键顺序、权重数值、错误输入和写入失败时的恢复。
+- Chicago 示例包含 77 个社区和 1,412 条事件。重开后仍选中 207 条记录，联动 55 个社区。查看[地图](results/project-db/Chicago-Map.png)、[工具栏](results/project-db/Chicago-toolbar.png)、[表格](results/project-db/Chicago-table.png)、[散点图](results/project-db/Chicago-Scatter.png)和[直方图](results/project-db/Chicago-Histogram.png)。
 
 ## 格式与恢复
 
 - 支持带表头的 UTF-8 CSV、TSV，可用逗号、分号、制表符或竖线分隔。引号、转义双引号、跨行字符串和 BOM 均有测试。空白字段为缺失值。保留前导零 ID，缺省行键按输入顺序生成。至少需要一列数值，只有一列数值时散点两轴都取该列。指定坐标后，坐标缺失或无效将取消本次导入。
 - GeoJSON、Shapefile 和空间 CSV 共用投影转换，支持 EPSG 4326、3857 和 WGS84 UTM 南北各 60 个分区。XY 按经度、纬度或东、北顺序输入。项目记录源坐标系，几何保存为 WGS84，渲染时投到 Web Mercator，原始属性列保留源单位。地图纬度范围约为南北 85.05° 之间。
-- [项目格式 v1](../../crates/core/src/project.rs) 使用 UTF-8 JSON，最多 20 层，整个项目上限 64 MiB。保留行序、键、字段名、类型、缺失、几何、每层分类与变量、按键记录的选区、层序、可见性、透明度、活动层、底图开关与相机。CRC32 用于发现数据损坏。读入时核对结构、版本、行键、数据校验和与重算的断点，成功后才替换当前工作区。
-- 桌面先在目标目录创建临时文件，写入并同步，重新读取并校验可往返后再改名。测试覆盖临时文件冲突、非法输入和改名失败。浏览器依赖下载管理器完成落盘。Worker 恢复使用本地文件或在图层结构变化后生成的项目快照，再恢复已确认的选区与图层显示设置。超出项目上限的多层工作区无法保存或保证 Worker 自动恢复。
-- 目前支持点、面、多部件面和内孔。完整的 MapLibre 样式及在线瓦片服务、线要素、GeoPackage、旧版 `.gda`、时间轴和完整的异常存储测试仍列在[后续验收](verification.md)中。请在切换项目或退出前主动保存。
+- [内核快照](../../crates/core/src/project.rs)和[数据库读写](../../apps/shared/project-db.cjs)共同定义恢复规则。单层 CRC32 用于发现数据损坏。Web Worker 的崩溃恢复依赖内存中的快照和最后一次确认的选择，无法替代主动保存。
 
 ## 可复现验证
 

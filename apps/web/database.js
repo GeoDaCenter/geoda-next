@@ -8,6 +8,12 @@ function start() {
       worker.onerror = worker.onmessageerror = failed;
     });
 }
+// Give each file its own worker, independent of the SQL editor's connection.
+export async function projectFile(payload){
+  const worker=start();
+  try{return await worker.request({op:'project',...payload})}
+  finally{worker.stop()}
+}
 export function database(core, latest) {
   return createSession({
     start,

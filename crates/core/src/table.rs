@@ -92,7 +92,44 @@ struct Sorted {
     slots: Vec<usize>,
 }
 
+// Session-local tokens (e.g. move selected to top) are deliberately omitted.
+#[derive(Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct View {
+    start: usize,
+    sort: Option<usize>,
+    desc: bool,
+    order: Vec<usize>,
+    hidden: Vec<usize>,
+    widths: std::collections::BTreeMap<String, u16>,
+}
+
+impl Table {
+    pub fn set_view(&mut self, view: View, analysis: bool) -> Result<(), String> {
+        let count = self.dataset.columns.len() + if analysis { METRICS.len() } else { 0 };
+        let valid = |ids: &[usize]| {
+            ids.len() <= count && ids.iter().all(|i| *i < count)
+                && ids.iter().collect::<std::collections::HashSet<_>>().len() == ids.len()
+        };
+        if view.start >= self.dataset.keys.len() || view.start % 100 != 0
+            || view.sort.is_some_and(|i| i >= count)
+            || (view.desc && view.sort.is_none())
+            || !valid(&view.order) || !valid(&view.hidden)
+            || view.hidden.len() >= count
+            || view.widths.iter().any(|(key, w)| {
+                !key.parse::<usize>().is_ok_and(|i| i < count && &i.to_string() == key)
+                    || !(76..=560).contains(w)
+            })
+        {
+            return Err("Invalid project table view".into());
+        }
+        self.view = (view != View::default()).then_some(view);
+        Ok(())
+    }
+}
+
 pub struct Table {
+    pub view: Option<View>,
     dataset: Arc<Dataset>,
     pub store: SelectionStore,
     order: Option<Sorted>,
@@ -107,6 +144,7 @@ impl Table {
             dataset: Arc::new(dataset),
             store,
             order: None,
+            view: None,
             previous: None,
             front: None,
         }
@@ -121,6 +159,7 @@ impl Table {
         let data =
             Arc::get_mut(&mut self.dataset).ok_or("Wait for the current analysis to finish")?;
         data.append_fields(Some(keys), fields)?;
+        self.view = None;
         self.order = None;
         Ok(())
     }
@@ -133,6 +172,7 @@ impl Table {
         let data =
             Arc::get_mut(&mut self.dataset).ok_or("Wait for the current analysis to finish")?;
         data.append_fields_checked(Some(keys), fields, |ds| time.validate(ds))?;
+        self.view = None;
         self.order = None;
         Ok(())
     }
@@ -144,6 +184,7 @@ impl Table {
         let data =
             Arc::get_mut(&mut self.dataset).ok_or("Wait for the current analysis to finish")?;
         data.append_components(names, scores)?;
+        self.view = None;
         self.order = None;
         Ok(())
     }
@@ -161,6 +202,7 @@ impl Table {
             }
         }
         let result = data.edit_variable(edit, theme, analysis, self.store.bits(), &mut self.previous)?;
+        self.view = None;
         self.order = None;
         Ok(result)
     }

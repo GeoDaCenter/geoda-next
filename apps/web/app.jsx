@@ -15,7 +15,7 @@ import { Grid } from '../shared/Grid.jsx';
 import { Legend, ThemeControls } from '../shared/Theme.jsx';
 import {mapEdit} from '../shared/Map33.jsx';
 import {MapImage33} from '../shared/MapImage33.jsx';
-import { database, convertSpatial, packageFile, readTable } from './database.js';
+import { database, convertSpatial, packageFile, readTable, projectFile } from './database.js';
 import tabular65 from '../sql/tabular65.cjs';
 import { connect } from './client.js';
 import { createRenderer } from './renderer.js';
@@ -149,6 +149,7 @@ function Workspace({ core, initial, ready }) {
             return;
           }
           const result = await core.command(m);
+          if(m.op==='tableview')return;
           if (result.epoch !== latest.current.epoch) return;
           if (result.items)
             cached = { epoch, slots: new Map(result.items.map(({ key }, i) => [key, result.slots[i]])) };
@@ -185,18 +186,21 @@ function Workspace({ core, initial, ready }) {
     const result = await core.command({ op: 'save', epoch: latest.current.epoch });
     return result.text;
   }
+  const [saving,setSaving]=useState(false);
   async function download() {
+    if(saving||opening.current)return;
+    setSaving(true);
     try {
-      const text = await saveProject();
-      const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+      const bytes = await projectFile({text:await saveProject()});
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
       const link = document.createElement('a');
       link.href = url;
-      link.download = name + '.gdan';
+      link.download = name + '.gda';
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (e) {
       report(e);
-    }
+    } finally { setSaving(false); }
   }
   const [picker, setPicker] = useState(false);
   const [recent]=useState(()=>recentFiles());
@@ -264,6 +268,10 @@ function Workspace({ core, initial, ready }) {
     try {
       if (files.length === 1 && /\.(gpkg|fgb|gml)$/i.test(files[0].name))
         files = [await convertSpatial(files[0])];
+      if(files.length===1&&/\.gda$/i.test(files[0].name)){
+        if(add)throw Error('Open projects separately.');
+        files=[await projectFile({file:files[0]})];
+      }
       const opened=await core.open(files, options, add, classic);
       apply(opened);
       if(source)recent.remember(source,opened.scene.project);
@@ -682,7 +690,7 @@ function Workspace({ core, initial, ready }) {
         <Studies
           onOpen={()=>setPicker(true)}
           onEncode={()=>choose(true,'csv')}
-          onSave={download}
+          saving={saving} onSave={download}
           key={'views-' + epoch}
           state={{
             probe: Boolean(ready),

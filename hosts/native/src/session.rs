@@ -104,6 +104,7 @@ pub enum Command {
         #[serde(default)]
         add: bool,
     },
+    Tableview { epoch: String, view: geoda_plot_core::TableView },
     Save {
         epoch: String,
         path: PathBuf,
@@ -307,6 +308,7 @@ impl App {
                     return Err("Finish the current brush first".into());
                 }
                 self.data.analysis = None;
+                self.data.table.view = None;
                 self.refresh(false);
             }
             Command::Page {
@@ -448,6 +450,10 @@ impl App {
                 }
                 self.link();
             }
+            Command::Tableview { epoch, view } => {
+                check_epoch(self.epoch, &epoch)?;
+                self.data.table.set_view(view, self.data.analysis.is_some())?;
+            }
             Command::Save { epoch, path } => {
                 check_epoch(self.epoch, &epoch)?;
                 if self.loading {
@@ -516,6 +522,7 @@ impl App {
         match result {
             Ok(a) => {
                 self.data.analysis = Some(*a);
+                self.data.table.view = None;
                 self.refresh(false);
                 println!("GEODA_SPATIAL_READY");
             }

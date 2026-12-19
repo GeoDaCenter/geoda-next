@@ -26,6 +26,7 @@ function Toolbar() {
     setConnect(open);
   }
   const [preview, setPreview] = useState(null);
+  const [saving,setSaving]=useState(false);
   const [saved, setSaved] = useState(false);
   useLayoutEffect(() => {
     window.geo.onSelection((next) => {
@@ -36,6 +37,7 @@ function Toolbar() {
     window.geo.onProgress(setProgress);
     window.geo.onCsv(setPreview);
     let timeout;
+    window.geo.onSaving(value=>{setSaving(value);if(value)setSaved(false)});
     window.geo.onSaved(() => {
       setSaved(true);
       clearTimeout(timeout);
@@ -67,7 +69,7 @@ function Toolbar() {
         <strong>GeoDa</strong>
         <small title={s?.name}>{s?.name ?? 'WebGPU'}</small>
       </header>
-      {s?.showLayers?<ClassicTools name={s.name} disabled={s.bench} saved={saved} run={id=>{
+      {s?.showLayers?<ClassicTools name={s.name} disabled={s.bench} saved={saved} saving={saving} run={id=>{
         if(id==='OPEN')showConnect(true);
         else if(['TABLE','SAVE'].includes(id))window.geo.action(id,s.epoch,s.selectionRev);
         else window.geo.openStudy(id==='MAP'?'map-menu':id);
@@ -96,7 +98,7 @@ function Toolbar() {
           />
         )}
       </ClassicTools>:<nav>
-        {[['OPEN','Open',open],['SAVE',saved?'Saved':'Save',save],['TABLE','Table',table],
+        {[['OPEN','Open',open],['SAVE',saving?'Saving…':saved?'Saved':'Save',save],['TABLE','Table',table],
           ['MAP','Map',map],['HISTOGRAM','Histogram',hist],['SCATTER','Scatter',scatter]].map(([id,name,icon])=>
           <button key={id} title={name} id={id} disabled={!s||s.bench}
             onClick={()=>id==='OPEN'?showConnect(true):window.geo.action(id,s.epoch,s.selectionRev)}>

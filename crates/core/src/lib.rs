@@ -31,6 +31,7 @@ pub mod spatial;
 mod spectral;
 pub mod study;
 pub mod table;
+pub use table::View as TableView;
 pub mod theme;
 pub mod navigate33;
 pub mod time20;

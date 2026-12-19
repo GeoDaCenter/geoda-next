@@ -9,7 +9,7 @@ const formats=[
   ['csv','Delimited text',['csv','tsv']],
   ['dbf','dBASE table',['dbf']],
   ['workbook','Excel or OpenDocument',['xlsx','ods','xls']],
-  ['project','GeoDa Next project',['gdan']],
+  ['project','GeoDa Next project',['gda','gdan']],
 ];
 const extensions=(add=false)=>formats.filter(([id])=>!add||id!=='project').flatMap(([, ,list])=>list);
 const filter=id=>formats.find(item=>item[0]===id);

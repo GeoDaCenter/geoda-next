@@ -215,6 +215,7 @@ impl Data {
             config,
             |_, _| true,
         )?);
+        self.table.view = None;
         Ok(())
     }
 }

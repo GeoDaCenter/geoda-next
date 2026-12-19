@@ -37,7 +37,7 @@ export function Classic102({onOpen,onClose,files}){
   return <section style={{borderTop:'1px solid #d1dfe9',marginTop:16,paddingTop:12}}>
     <input hidden type="file" multiple accept=".gda,.geojson,.gal,.gwt" id="classic-files" ref={picker}
       onChange={e=>{if(e.target.files.length)read(Array.from(e.target.files));e.target.value=''}}/>
-    <button type="button" disabled={busy} id="classic-browse" onClick={()=>picker.current.click()}>GeoDa project (.gda) + GeoJSON…</button>
+    <button type="button" disabled={busy} id="classic-browse" onClick={()=>picker.current.click()}>Legacy XML (.gda) + GeoJSON…</button>
     <p>Select the project, its GeoJSON layer and any referenced GAL or GWT files together. Time groups start at the first period.</p>
     {state&&<>
       <p id="classic-name">{state.name} · {state.file.name}</p>

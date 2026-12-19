@@ -84,7 +84,7 @@ const tableTools = {
   'table-sql':'SQL Editor',
 };
 const commands = { File:fileTools, 'Sample Data': samples, Tools:{}, Table:tableTools, Map:{}, ...groups };
-export function Studies({ state, query, send, disabled, onSample, onOpen, onSave, onEncode }) {
+export function Studies({ state, query, send, disabled, onSample, onOpen, onSave, saving, onEncode }) {
   const serial = useRef(0),
     bar = useRef();
   const [menu, setMenu] = useState(null),
@@ -214,8 +214,8 @@ export function Studies({ state, query, send, disabled, onSample, onOpen, onSave
                 {title==='File' && <>
                   <button data-command="file-open" onClick={()=>{setMenu(null);onOpen()}}>Open…</button>
                   <button data-command="preferences" onClick={()=>open('preferences')}>Preferences…</button>
-                  <button data-command="file-save" onClick={()=>{setMenu(null);onSave()}}>Save Project</button>
-                  <button data-command="map-project118" onClick={()=>open('categories','classic')}>Save Project for GeoDa (.gda)…</button>
+                  <button disabled={saving} data-command="file-save" onClick={()=>{setMenu(null);onSave()}}>Save Project</button>
+                  <button data-command="map-project118" onClick={()=>open('categories','classic')}>Export Legacy GeoDa XML (.gda)…</button>
                 </>}
                 {title==='Tools' && <>
                   <button data-command="weights22" onClick={()=>open('weights22')}>Weights Manager</button>
@@ -291,7 +291,7 @@ export function Studies({ state, query, send, disabled, onSample, onOpen, onSave
           </div>
         ))}
       </nav>
-      <ClassicTools web name={state.name} disabled={disabled} run={shortcut} popup={menu&&popup?.id}/>
+      <ClassicTools web saving={saving} name={state.name} disabled={disabled} run={shortcut} popup={menu&&popup?.id}/>
       {views.map((v, i) =>
         createPortal(
           <FloatingView

@@ -1,0 +1,70 @@
+// Project storage is exercised across Wasm, native Rust and native DuckDB.
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const {localAnalysis}=require('./local-analysis.cjs');
+const {project}=require('../../apps/desktop/project.cjs');
+const {DuckDBInstance}=require('@duckdb/node-api');
+async function main(){
+  const out=fs.mkdtempSync(path.join(process.argv[2],'roundtrip-'));
+  const local=name=>path.join(out,name);
+  const api=localAnalysis(out,'Ceara',require('../reference/classic98.json'));
+  const bytes=Buffer.from(JSON.stringify({type:'FeatureCollection',features:[3,1,4,2].map(id=>({
+    type:'Feature',id,properties:{id,a:id+1,b:10-id},geometry:{type:'Point',coordinates:[id,id%2]}
+  }))}));
+  const time={groups:[{name:'Rate',fields:['a','b']}],labels:['2000','2020'],index:0};
+  const chain={name:'Chain',kind:'gal',primary:true,text:'0 4 Panel id\n1 1\n2\n2 2\n1 3\n3 2\n2 4\n4 1\n3\n'};
+  const flow={name:'Flow',kind:'gwt',text:'0 4 Panel id\n1 2 1.5\n2 3 2.5\n3 4 3.5\n4 1 4.5\n'};
+  const open=(settings={})=>api.send({op:'open',format:'geojson',name:'Panel',sizes:[bytes.length,0,0,0],
+    classic:{name:'Panel',field:'',profiles:[],active:null,time,weights:[chain,flow],...settings}},bytes);
+  open();
+  api.send({op:'time',edit:{action:'seek',index:1}});
+  const view={start:0,sort:1,desc:true,order:[2,1,0],hidden:[2],widths:{1:133}};
+  api.send({op:'tableview',view});
+  const save=()=>api.send({op:'save'}).text;
+  const original=save();
+  for(const settings of [{weights:[chain,{...flow,primary:true}]},
+    {weights:[chain,{...flow,text:flow.text.replace('4 1 4.5','8 1 4.5')}]},
+    {time:{...time,groups:[{name:'Rate',fields:['a','unknown']}]}}]){
+    assert.throws(()=>open(settings));
+    assert.equal(save(),original);
+  }
+  for(const bad of [{start:100},{sort:30},{order:[1,1]},{widths:{0:3}},{hidden:[0,1,2]}]){
+    assert.throws(()=>api.send({op:'tableview',view:{...view,...bad}}));
+    assert.equal(save(),original);
+  }
+  const source=local('original.gdan'),target=local('packed.gda'),restored=local('restored.gdan');
+  fs.writeFileSync(source,original);
+  await project({save:true,source,target});
+  await project({source:target,target:restored});
+  const result=api.open(fs.readFileSync(restored),'project');
+  assert.equal(save(),original);
+  assert.deepEqual(result.scene.project.tableView,view);
+  assert.equal(result.scene.theme.time.index,1);
+  const inspect=name=>({model:'weights22',options:{action:'inspect',name}});
+  const {gal,gwt}=api.check('Panel',{gal:inspect('Chain'),gwt:inspect('Flow')});
+  assert.deepEqual(gal.matrix.neighbors,[[2,3],[3],[0],[0,1]]);
+  assert.deepEqual(gwt.matrix.neighbors,[[2],[3],[1],[0]]);
+  assert.deepEqual(gwt.matrix.values,[[3.5],[1.5],[4.5],[2.5]]);
+  const originalFile=fs.readFileSync(target);
+  fs.writeFileSync(source,'invalid');
+  await assert.rejects(project({save:true,source,target}));
+  assert.deepEqual(fs.readFileSync(target),originalFile);
+  const db=await DuckDBInstance.create(target);
+  const c=await db.connect();
+  try{await c.run('UPDATE gda_project SET version=900')}finally{c.closeSync();db.closeSync()}
+  await assert.rejects(project({source:target,target:local('unknown.gdan')}),/Unsupported/);
+  assert.equal(save(),original);
+  if(process.argv[3]){
+    const chicago=path.join(process.argv[2],'Updated57.gdan');
+    if(fs.existsSync(chicago))await project({save:true,source:chicago,target:path.join(process.argv[2],'Chicago.gda')});
+    const web=local('web.gdan');
+    await project({source:process.argv[3],target:web});
+    api.open(fs.readFileSync(web),'project');
+    const copy=JSON.parse(save());
+    assert.equal(copy.map_tool,'pan');
+    assert.deepEqual(copy.layers[copy.active].selected,['k23']);
+    assert.equal(copy.layers[copy.active].table_view.start,100);
+    api.check('WebReturn',{});
+  }
+  console.log('PASS DuckDB data, time, GAL/GWT by ID, table view, rollback and file replacement');
+}
+main().catch(e=>{console.error(e);process.exitCode=1});
