@@ -1,0 +1,113 @@
+{
+  "chapter": "https://lanselin.github.io/introbook_vol2/spatializing-principal-components.html",
+  "fixture": "77c871de2c8d790cc02b96f516694b1fa76a8bc8f188fc70f637d8b460f8a168",
+  "n": 261,
+  "params": {
+    "seed": 123456789,
+    "ranges": 6,
+    "permutations": 99999,
+    "alpha": 0.01
+  },
+  "boxes": [
+    {
+      "field": "PC2",
+      "index": 5,
+      "keys": [
+        "224",
+        "385"
+      ],
+      "cuts": [
+        -3.4903760583121093,
+        -0.8802742596014586,
+        -0.2475692055884095,
+        0.8597936062056419,
+        3.4698954049162927
+      ]
+    },
+    {
+      "field": "PC2e",
+      "index": 0,
+      "keys": [
+        "224",
+        "385"
+      ],
+      "cuts": [
+        -3.4698954049162936,
+        -0.8597936062056429,
+        0.24756920558841078,
+        0.8802742596014574,
+        3.4903760583121084
+      ]
+    }
+  ],
+  "clusters": {
+    "pc": [
+      222,
+      14,
+      19,
+      3,
+      3
+    ],
+    "multi": [
+      219,
+      38,
+      4
+    ]
+  },
+  "lowLow": [
+    18,
+    74,
+    92,
+    100,
+    127,
+    153,
+    168,
+    217,
+    220,
+    228,
+    256,
+    262,
+    263,
+    265,
+    278,
+    284,
+    285,
+    303,
+    316
+  ],
+  "negative": [
+    69,
+    94,
+    207,
+    353
+  ],
+  "sharedSicily": [
+    "SAN CATALDO",
+    "AGRIGENTO"
+  ],
+  "nearCutoff": [
+    {
+      "id": 91,
+      "p": 0.01005
+    }
+  ],
+  "book": {
+    "pc": 39,
+    "lowLow": 19,
+    "multi": 43,
+    "sharedSicily": 2
+  },
+  "observed": {
+    "pc": 39,
+    "lowLow": 19,
+    "multi": 42,
+    "sharedSicily": 2
+  },
+  "exceptions": [
+    "Fig 2.14 has 43 significant multivariate sites. This fixed permutation stream has 42."
+  ],
+  "source": "assets/demo/ItalyBanks.geojson",
+  "passed": true,
+  "comparisons": 9376,
+  "maxError": 0
+}

@@ -4,6 +4,7 @@ import { Export17 } from './Export17.jsx';
 import { MergeSettings } from './Merge17.jsx';
 import { initialMerge, mergePreview } from './Merge17.mjs';
 import { Calculator17 } from './Calculator17.jsx';
+import { allTimes, seriesPreview } from './table32.mjs';
 import { rateFields } from './rates19.cjs';
 import { dateFormula, dates, formats, formula, enumerate } from './Calculator17.mjs';
 import { groups } from './group17.cjs';
@@ -68,7 +69,7 @@ function Calculator({ tables, client, stats, field, setField, expression, setExp
   return (
     <>
       <label className="tool-wide">
-        Target · New field
+        {allTimes(settings)?'Target · New time group':'Target · New field'}
         <input
           id="calc-field"
           value={field}
@@ -478,6 +479,16 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
     setResult(null);
     execute(async (current) => {
       const name = field.trim();
+      if (tool==='calculate' && allTimes(settings)) {
+        const next=await seriesPreview({
+          time:stats.time??stats.theme?.time,settings,target:name,count:stats.rows,current,
+          calculate:({rate,field,settings,expression})=>rate
+            ? client.rates({epoch,settings})
+            : request({op:'calculate',field,expression}),
+        });
+        if (current()) setResult(next);
+        return;
+      }
       if (rates) {
         const {keys,values}=await client.rates({epoch,settings});
         if (current()) setResult(toolPreview({field:name,keys,values,sourceKeys:keys},stats.rows));

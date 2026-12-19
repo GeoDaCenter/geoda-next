@@ -31,10 +31,11 @@ async function run(ctx){
       await wait(()=>ctx.state().scene.rowCount===n&&(epoch==null||ctx.state().epoch!==epoch),name);
       await ctx.settled();
     },
+    async aggregate(){await click('Table','table-group');},
     async dissolve(){await click('Tools','tools-dissolve');},
     async open(cmd,section){
       await ctx.settled();
-      await click(section,cmd);
+      await click(section,cmd,cmd.startsWith('conditional-')?'conditional':undefined);
     },
     async close(){
       q('.floating button[title="Close window"]').click();

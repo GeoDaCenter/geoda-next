@@ -31,7 +31,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, tableTo
         facet: v.facet,
         ...(['weights22','categories','HISTOGRAM','timeEditor','timePlayer'].includes(v.kind)?{theme:s.theme}:
           s.theme.time?{theme:{time:s.theme.time}}:{}),
-        probe: process.env.GEODA_M5 === '1' || process.env.GEODA_BOOK20 === '1' || process.env.GEODA_BOOK21 === '1' || process.env.GEODA_BOOK22 === '1' || process.env.GEODA_BOOK23 === '1' || process.env.GEODA_BOOK24 === '1' || process.env.GEODA_BOOK25 === '1' || process.env.GEODA_BOOK26 === '1',
+        probe: require('../shared/visit.cjs').nativeVisit(process.env)>=20 || process.env.GEODA_M5 === '1',
       });
   }
   function cancel(v) {

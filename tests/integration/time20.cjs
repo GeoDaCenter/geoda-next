@@ -1,5 +1,5 @@
 // Vol I §9.2–9.3. Each function may execute in an isolated renderer.
-async function exerciseTimeEditor20(){
+async function exerciseTimeEditor20(groups=['p_P614NS','p_PJOB','p_PHA','p_CAR']){
   const root=()=>document.querySelector('[data-study=timeEditor]');
   const q=s=>root()?.querySelector(s);
   const read=()=>Array.from(q('[aria-label="Grouped Variables"]').options,o=>o.value);
@@ -16,7 +16,6 @@ async function exerciseTimeEditor20(){
     el.dispatchEvent(new Event('input',{bubbles:true}));
   }
   const labels=['2000','2010','2020'];
-  const groups=['p_P614NS','p_PJOB','p_PHA','p_CAR'];
   const include=()=>q('[aria-label="Include variables"]');
   const create=()=>q('[aria-label="Create group"]');
   await wait(()=>include(),'open');

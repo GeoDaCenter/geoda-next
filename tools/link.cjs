@@ -164,26 +164,11 @@ module.exports = async ({
     '89',
   ];
   const hist = ['11', '12', '15', '31', '38', '40', '42', '47', '66', '71', '72', '85'];
-  if (process.env.GEODA_BOOK26==='1')
-    return require('../tests/integration/desktop-visit26.cjs')({getState,getTable,getToolbar,studies,until,evidence,errors,openFile});
-  if (process.env.GEODA_BOOK25==='1')
-    return require('../tests/integration/desktop-visit25.cjs')({getState,getTable,getToolbar,studies,until,evidence,errors,openFile});
-  if (process.env.GEODA_BOOK24==='1')
-    return require('../tests/integration/desktop-visit24.cjs')({getState,getTable,getToolbar,studies,until,evidence,errors,openFile});
-  if (process.env.GEODA_BOOK23==='1')
-    return require('../tests/integration/desktop-visit23.cjs')({getState,getTable,getToolbar,studies,until,evidence,errors,openFile});
-  if (process.env.GEODA_BOOK22==='1')
-    return require('../tests/integration/desktop-visit22.cjs')({getState,getTable,getToolbar,studies,until,evidence,errors,openFile});
-  if (process.env.GEODA_BOOK21==='1')
-    return require('../tests/integration/desktop-visit21.cjs')({getState,getTable,getToolbar,studies,until,evidence,errors});
-  if (process.env.GEODA_BOOK20==='1')
-    return require('../tests/integration/desktop-visit20.cjs')({getState,getTable,getToolbar,studies,until,evidence,errors});
-  if (process.env.GEODA_BOOK19==='1')
-    return require('../tests/integration/desktop-visit19.cjs')({getState,getTable,getToolbar,studies,until,evidence,errors});
-  if (process.env.GEODA_BOOK18==='1')
-    return require('../tests/integration/desktop-visit18.cjs')({getState,getTable,studies,until,evidence,errors});
-  if (process.env.GEODA_BOOK17==='1')
-    return require('../tests/integration/desktop-visit17.cjs')({getState,getTable,getToolbar,previewCsv,studies,until,evidence,errors});
+  const book=require('../apps/shared/visit.cjs').nativeVisit(process.env);
+  if(book) {
+    const driver=require('../tests/integration/desktop-visit'+book+'.cjs');
+    return driver({getState,getTable,getToolbar,previewCsv,studies,until,evidence,errors,openFile});
+  }
   if (process.env.GEODA_SELECTION16==='1')
     return require('../tests/integration/desktop-selection16.cjs')({
       features,check,js,getState,getTable,getToolbar,until,errors,evidence,saveFile,saved

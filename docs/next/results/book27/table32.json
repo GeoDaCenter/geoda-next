@@ -1,0 +1,25 @@
+{
+  "rows": 570,
+  "years": [
+    "2000",
+    "2010",
+    "2020"
+  ],
+  "recipes": 18,
+  "maxSourceError": 4.99130692332983e-9,
+  "saved": {
+    "name": "HEALTH",
+    "fields": [
+      "HEALTH_2000",
+      "HEALTH_2010",
+      "HEALTH_2020"
+    ]
+  },
+  "selected": 3,
+  "rejectedEdits": 4,
+  "source": "assets/demo/Oaxaca.geojson",
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "passed": true,
+  "comparisons": 17670,
+  "maxError": 2.842170943040401e-14
+}

@@ -81,16 +81,39 @@ function markdown(index){
   }
   return lines.concat(detail).join('\n')+'\n';
 }
+// Gate scripts and archived batches must agree. A missing directory must
+// fail replay rather than silently removing all checks for that visit.
+function batches(){
+  const ids=names=>names.map(s=>Number(s.match(/\d+/)[0])).sort((a,b)=>a-b);
+  const all=ids(fs.readdirSync(__dirname).filter(s=>/^book\d+_gate\.py$/.test(s))).filter(n=>n>=17);
+  assert(all.length>=11);
+  assert.deepEqual(all,Array.from(all.keys(),i=>i+17));
+  const recorded=ids(fs.readdirSync(dir).filter(s=>/^book\d+$/.test(s)));
+  assert.deepEqual(recorded,all,'Missing or unexpected textbook results');
+  return all;
+}
+function replay(){
+  const {execFileSync}=require('node:child_process');
+  for(const n of batches()){
+    const stem='book'+n;
+    execFileSync('python3',['-B',path.join(__dirname,stem+'_gate.py'),path.join(dir,stem),'require'],{stdio:'inherit'});
+  }
+}
 module.exports=compile;
 if(require.main===module){
+  if(process.argv[2]==='batches'){
+    console.log(batches().join(' '));
+    return;
+  }
   const index=compile();
   const output=markdown(index);
   const file=path.join(__dirname,'..',workbook);
   if(process.argv[2]==='write')fs.writeFileSync(file,output);
   else {
-    assert(process.argv[2]==='check','use write or check');
+    assert(['check','replay'].includes(process.argv[2]),'use write, check, replay or batches');
     assert(output===fs.readFileSync(file,'utf8'),'Run node tools/textbook.cjs write after updating evidence');
   }
+  if(process.argv[2]==='replay')replay();
   assert.equal((output.match(/https:\/\/lanselin\.github\.io\/introbook_vol/g)||[]).length,698);
   console.log('PASS',output.split('\n')[4]);
 }

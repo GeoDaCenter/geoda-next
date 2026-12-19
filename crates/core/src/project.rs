@@ -98,6 +98,7 @@ pub enum DataEdit {
     Fields {
         keys: Vec<String>,
         fields: Vec<MergedField>,
+        series: Option<crate::time20::Series>,
     },
     Field {
         field: String,
@@ -212,9 +213,21 @@ impl Data {
                 self.theme.refresh_fields(self.table.dataset());
                 Ok(())
             }
-            DataEdit::Fields { keys, fields } => {
-                let columns = fields.into_iter().map(|f| (f.field, f.values)).collect();
-                self.table.append_fields(keys, columns)?;
+            DataEdit::Fields { keys, fields, series } => {
+                let columns: Vec<_> = fields.into_iter().map(|f| (f.field, f.values)).collect();
+                if let Some(series) = series {
+                    let mut time = self.theme.time.clone().filter(|t| {
+                        t.labels == series.before.labels && t.groups == series.before.groups
+                    }).ok_or("Time groups changed. Refresh the calculator preview.")?;
+                    time.groups.push(crate::time20::Group {
+                        name: series.name,
+                        fields: columns.iter().map(|(f, _)| f.clone()).collect(),
+                    });
+                    self.table.append_series(keys, columns, &time)?;
+                    self.theme.time = Some(time);
+                } else {
+                    self.table.append_fields(keys, columns)?;
+                }
                 self.theme.refresh_fields(self.table.dataset());
                 Ok(())
             }

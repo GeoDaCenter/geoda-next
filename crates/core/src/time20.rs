@@ -27,6 +27,13 @@ pub struct Config {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Series {
+    pub before: Config,
+    pub name: String,
+}
+
+#[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Edit {
     Define {

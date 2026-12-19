@@ -1,4 +1,5 @@
 import React from 'react';
+import {TimeOperands32} from './Table32.jsx';
 import { Lag22, RateWeights22 } from './Lag22.jsx';
 import { rateTools } from './rates19.cjs';
 import { operations } from './Calculator17.mjs';
@@ -25,7 +26,13 @@ const hints = {
 export function Calculator17({fields, settings, update, warning, client, stats}) {
   const {mode, op, x, y, a, b} = settings;
   const numeric = fields.filter(c=>c.numeric);
-  function change(next) { update({...settings,...next}); }
+  function change(next) {
+    const state={...settings,...next};
+    for(const key of ['x','y']){
+      if((next.mode||Object.hasOwn(next,key))&&!Object.hasOwn(next,key+'All'))state[key+'All']=false;
+    }
+    update(state);
+  }
   function choose(id) {
     if (mode === id) return;
     const name=stats.project?.activeWeights||'';
@@ -101,5 +108,6 @@ export function Calculator17({fields, settings, update, warning, client, stats})
         {warning || hints[op]}
       </small>}
     </>}
+    <TimeOperands32 {...{settings,change}} time={stats.time??stats.theme?.time}/>
   </>;
 }

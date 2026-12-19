@@ -14,9 +14,10 @@ module.exports=(number,visit)=>async function({getState,getTable,getToolbar,stud
       await until(async()=>getState().epoch!==epoch&&getState().rows===n&&await getTable().webContents.executeJavaScript(
         'document.querySelector("tbody")?.dataset.epoch')===getState().epoch,name);
     },
+    async aggregate(){menu.getMenuItemById('table-group').click();},
     async dissolve(){menu.getMenuItemById('table-spatial').click();},
     async open(command){
-      const kind=command.startsWith('map-')?'categories':command;
+      const kind=command.startsWith('conditional-')?'conditional':command.startsWith('map-')?'categories':command;
       menu.getMenuItemById(command).click();
       study=(await until(()=>[...studies.views.values()].find(v=>v.kind===kind),'study '+kind)).win;
       await until(()=>study.isVisible()&&!study.webContents.isLoading()&&
@@ -27,9 +28,10 @@ module.exports=(number,visit)=>async function({getState,getTable,getToolbar,stud
     study:(...args)=>js(study,...args),
     toolbar:(...args)=>js(getToolbar(),...args),
     async capture(name){
-      await js(study,()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)))));
-      const image=await study.webContents.capturePage();
-      fs.writeFileSync(path.join(out,name+number+'.png'),image.resize({width:study.getContentSize()[0]}).toPNG());
+      const frame=study && !study.isDestroyed()?study:getTable();
+      await js(frame,()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)))));
+      const image=await frame.webContents.capturePage();
+      fs.writeFileSync(path.join(out,name+number+'.png'),image.resize({width:frame.getContentSize()[0]}).toPNG());
     },
     async selected(n){
       await until(()=>getState().selected===n&&evidence.at(-1).keys.length===n,'linked count '+n);

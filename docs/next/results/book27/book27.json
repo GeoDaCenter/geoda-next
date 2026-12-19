@@ -1,0 +1,109 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/2": {
+      "sections": [
+        "1/2.4.2",
+        "1/2.4.2.4"
+      ],
+      "result": {
+        "fields": [
+          "HEALTH_2000",
+          "HEALTH_2010",
+          "HEALTH_2020"
+        ],
+        "values": [
+          1.103896103896104,
+          2.6752767527675276,
+          94.29250891795482
+        ],
+        "sourceValues": 1710,
+        "rollback": 4
+      }
+    },
+    "1/6": {
+      "sections": [
+        "1/6.2.2.1"
+      ],
+      "result": {
+        "fields": [
+          "HEALTH_2000",
+          "HEALTH_2010",
+          "HEALTH_2020"
+        ],
+        "values": [
+          1.103896103896104,
+          2.6752767527675276,
+          94.29250891795482
+        ],
+        "sourceValues": 1710,
+        "rollback": 4
+      }
+    },
+    "1/9": {
+      "sections": [
+        "1/9.2",
+        "1/9.2.1"
+      ],
+      "result": {
+        "fields": [
+          "HEALTH_2000",
+          "HEALTH_2010",
+          "HEALTH_2020"
+        ],
+        "values": [
+          1.103896103896104,
+          2.6752767527675276,
+          94.29250891795482
+        ],
+        "sourceValues": 1710,
+        "rollback": 4
+      }
+    },
+    "2/2": {
+      "sections": [
+        "2/2.5",
+        "2/2.5.1",
+        "2/2.5.2",
+        "2/2.5.3"
+      ],
+      "result": {
+        "boxKeys": [
+          "224",
+          "385"
+        ],
+        "observed": {
+          "pc": 39,
+          "lowLow": 19,
+          "multi": 42,
+          "sharedSicily": 2
+        },
+        "book": {
+          "pc": 39,
+          "lowLow": 19,
+          "multi": 43,
+          "sharedSicily": 2
+        },
+        "nearCutoff": [
+          {
+            "id": 91,
+            "p": 0.01005
+          }
+        ]
+      }
+    }
+  },
+  "negativeControls": 6,
+  "evidence": {
+    "native-visit27": "0943b9f6f5507ffa6e849ccecfb5b58496ab824687841f9e635b690d933dc1bd",
+    "web-visit27": "0dddd83d113fa8afca07aaf1c80dc656029704b66068f664cc8d715386b09950",
+    "table32": "81c117d63f177e01e4a08655737b85420b7d40e948539c5e79ed2d26a7e9eff3",
+    "component32": "ce0dac4571796e06a6a684a6228dc03ab7b10c9ae7dc925b7c3ff03992d39c1a"
+  },
+  "screenshots": {
+    "table3227": "f79c43cf0ee55ca6a3f7b32656a7f5cb8ee0ecea886b2554b13b7aa7c6957dbd",
+    "gearyLocal-banks27": "ee929ae479d7e9417d39b327b941949814cb8887c7907ac71b7894e4e055f14b",
+    "gearyMulti-banks27": "a757d53bb7ec05f8e4031722d36a611ce04d7893fa4f6426a975a848d74ad9a2"
+  }
+}

@@ -122,6 +122,18 @@ impl Table {
         self.order = None;
         Ok(())
     }
+    pub(crate) fn append_series(
+        &mut self,
+        keys: Vec<String>,
+        fields: Vec<(String, Vec<Value>)>,
+        time: &crate::time20::Config,
+    ) -> Result<(), String> {
+        let data =
+            Arc::get_mut(&mut self.dataset).ok_or("Wait for the current analysis to finish")?;
+        data.append_fields_checked(Some(keys), fields, |ds| time.validate(ds))?;
+        self.order = None;
+        Ok(())
+    }
     pub(crate) fn append_components(
         &mut self,
         names: Vec<String>,

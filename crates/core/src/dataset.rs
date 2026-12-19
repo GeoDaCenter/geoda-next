@@ -350,6 +350,16 @@ impl Dataset {
         keys: Option<Vec<String>>,
         fields: Vec<(String, Vec<Value>)>,
     ) -> Result<(), String> {
+        self.append_fields_checked(keys, fields, |_| Ok(()))
+    }
+
+    /// Keep validation of derived metadata in the same savepoint as its columns.
+    pub(crate) fn append_fields_checked(
+        &mut self,
+        keys: Option<Vec<String>>,
+        fields: Vec<(String, Vec<Value>)>,
+        validate: impl FnOnce(&Self) -> Result<(), String>,
+    ) -> Result<(), String> {
         let n = self.keys.len();
         if fields.is_empty()
             || self.columns.len() + fields.len() > MAX_COLUMNS
@@ -377,14 +387,15 @@ impl Dataset {
         // Cloning a RecordBatch shares its immutable Arrow buffers.
         let before = self.batch.clone();
         let count = self.columns.len();
-        for (name, values) in fields {
-            if let Err(err) = self.append_column(name, order.as_deref(), values) {
-                self.batch = before;
-                self.columns.truncate(count);
-                return Err(err);
-            }
+        let result = fields
+            .into_iter()
+            .try_for_each(|(name, values)| self.append_column(name, order.as_deref(), values))
+            .and_then(|()| validate(self));
+        if result.is_err() {
+            self.batch = before;
+            self.columns.truncate(count);
         }
-        Ok(())
+        result
     }
 
     fn append_column(

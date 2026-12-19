@@ -2,7 +2,7 @@
 
 由 `node tools/textbook.cjs write` 根据教材目录和已归档的验收报告生成。
 
-共 698 个目录编号，含章标题、理论内容和操作小节。其中 318 个在本轮验收报告中被明确引用。每个编号只计一次。
+共 698 个目录编号，含章标题、理论内容和操作小节。其中 323 个在本轮验收报告中被明确引用。每个编号只计一次。
 
 “有案例”表示至少一项操作或计算已接受检查。它只适用于对应样本、参数和步骤。不同算法或版本的差异列在各章。无报告编号可能涉及理论讨论、既有功能或待补工作。
 
@@ -13,14 +13,14 @@ Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → 
 | 卷与章 | 课堂案例 | 有案例的编号 / 本章编号 | 报告 |
 |---|---|---:|---|
 | 1/1 | [从教材找数据](#v1-c1) | 2 / 13 | [book17](results/book17/book17.json) |
-| 1/2 | [从日期筛选到地图](#v1-c2) | 18 / 37 | [book17](results/book17/book17.json) · [book18](results/book18/book18.json) |
+| 1/2 | [从日期筛选到地图](#v1-c2) | 19 / 37 | [book17](results/book17/book17.json) · [book18](results/book18/book18.json) · [book27](results/book27/book27.json) |
 | 1/3 | [从社区合并到区](#v1-c3) | 14 / 31 | [book18](results/book18/book18.json) · [book17](results/book17/book17.json) · [book19](results/book19/book19.json) |
 | 1/4 | [在两张地图间复用界限](#v1-c4) | 9 / 32 | [book19](results/book19/book19.json) |
 | 1/5 | [观察地图随数值变化](#v1-c5) | 7 / 15 | [book19](results/book19/book19.json) |
-| 1/6 | [极端率和分母](#v1-c6) | 7 / 18 | [book20](results/book20/book20.json) |
+| 1/6 | [极端率和分母](#v1-c6) | 7 / 18 | [book20](results/book20/book20.json) · [book27](results/book27/book27.json) |
 | 1/7 | [分组选区与回归线](#v1-c7) | 22 / 31 | [book20](results/book20/book20.json) |
 | 1/8 | [在三维空间中移动选区](#v1-c8) | 8 / 24 | [book20](results/book20/book20.json) |
-| 1/9 | [比较三个时间截面](#v1-c9) | 11 / 16 | [book21](results/book21/book21.json) · [book20](results/book20/book20.json) |
+| 1/9 | [比较三个时间截面](#v1-c9) | 12 / 16 | [book27](results/book27/book27.json) · [book21](results/book21/book21.json) · [book20](results/book20/book20.json) |
 | 1/10 | [Queen 与 Rook](#v1-c10) | 15 / 28 | [book22](results/book22/book22.json) |
 | 1/11 | [定位没有邻居的银行](#v1-c11) | 16 / 30 | [book22](results/book22/book22.json) |
 | 1/12 | [空间平均与空间和](#v1-c12) | 19 / 31 | [book22](results/book22/book22.json) |
@@ -34,7 +34,7 @@ Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → 
 | 1/20 | [调整密度阈值，辨认噪声点](#v1-c20) | 13 / 33 | [book26](results/book26/book26.json) |
 | 1/21 | [检验空间聚合对回归的影响](#v1-c21) | 1 / 1 | [book26](results/book26/book26.json) |
 | 2/1 | [多变量样本](#v2-c1) | 1 / 3 | [book17](results/book17/book17.json) |
-| 2/2 | [多少主成分足够](#v2-c2) | 6 / 23 | [book17](results/book17/book17.json) |
+| 2/2 | [多少主成分足够](#v2-c2) | 9 / 23 | [book17](results/book17/book17.json) · [book27](results/book27/book27.json) |
 | 2/3 | [比较二维距离保真度](#v2-c3) | 8 / 27 | [book17](results/book17/book17.json) · [book18](results/book18/book18.json) · [book26](results/book26/book26.json) |
 | 2/4 | [比较邻域与随机种子](#v2-c4) | 9 / 21 | [book26](results/book26/book26.json) · [book18](results/book18/book18.json) |
 | 2/5 | [树状图的切分](#v2-c5) | 6 / 18 | [book19](results/book19/book19.json) |
@@ -104,11 +104,11 @@ Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → 
 | [2.4.1.2](https://lanselin.github.io/introbook_vol1/table-manipulations.html#editdate) | [book18](results/book18/book18.json) |
 | [2.4.1.3](https://lanselin.github.io/introbook_vol1/table-manipulations.html#othervarops) | [book18](results/book18/book18.json) |
 | [2.4.1.4](https://lanselin.github.io/introbook_vol1/table-manipulations.html#operations-on-the-table) | [book17](results/book17/book17.json) |
-| [2.4.2](https://lanselin.github.io/introbook_vol1/table-manipulations.html#calculator) | — |
+| [2.4.2](https://lanselin.github.io/introbook_vol1/table-manipulations.html#calculator) | [book27](results/book27/book27.json) |
 | [2.4.2.1](https://lanselin.github.io/introbook_vol1/table-manipulations.html#special-functions) | [book17](results/book17/book17.json) |
 | [2.4.2.2](https://lanselin.github.io/introbook_vol1/table-manipulations.html#shuffle) | [book17](results/book17/book17.json) |
 | [2.4.2.3](https://lanselin.github.io/introbook_vol1/table-manipulations.html#variablestandardization) | [book17](results/book17/book17.json) |
-| [2.4.2.4](https://lanselin.github.io/introbook_vol1/table-manipulations.html#bivariate-operations) | [book17](results/book17/book17.json) |
+| [2.4.2.4](https://lanselin.github.io/introbook_vol1/table-manipulations.html#bivariate-operations) | [book17](results/book17/book17.json) · [book27](results/book27/book27.json) |
 | [2.4.2.5](https://lanselin.github.io/introbook_vol1/table-manipulations.html#datetimefunctions) | [book17](results/book17/book17.json) |
 | [2.4.3](https://lanselin.github.io/introbook_vol1/table-manipulations.html#tablemerge) | [book17](results/book17/book17.json) |
 | [2.5](https://lanselin.github.io/introbook_vol1/queries.html) | — |
@@ -256,7 +256,7 @@ Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → 
 | [6.2](https://lanselin.github.io/introbook_vol1/choropleth-maps-for-rates.html) | — |
 | [6.2.1](https://lanselin.github.io/introbook_vol1/choropleth-maps-for-rates.html#spatially-extensive-and-spatially-intensive-variables) | — |
 | [6.2.2](https://lanselin.github.io/introbook_vol1/choropleth-maps-for-rates.html#rawratemap) | [book20](results/book20/book20.json) |
-| [6.2.2.1](https://lanselin.github.io/introbook_vol1/choropleth-maps-for-rates.html#ratesintable) | [book20](results/book20/book20.json) |
+| [6.2.2.1](https://lanselin.github.io/introbook_vol1/choropleth-maps-for-rates.html#ratesintable) | [book20](results/book20/book20.json) · [book27](results/book27/book27.json) |
 | [6.3](https://lanselin.github.io/introbook_vol1/excess-risk---smr---lq.html) | — |
 | [6.3.1](https://lanselin.github.io/introbook_vol1/excess-risk---smr---lq.html#relative-risk) | — |
 | [6.3.2](https://lanselin.github.io/introbook_vol1/excess-risk---smr---lq.html#excess-risk-map) | [book20](results/book20/book20.json) |
@@ -363,12 +363,18 @@ Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → 
 
 三个时期各有 570 行。观察同一地区跨期联动，三个时期的上端离群点数为 16、13、22。
 
+**Oaxaca Development　·　Time → Time Editor · Table → Calculator**
+
+按 2000、2010、2020 建立 PHA 和 PTOT 两组。在 Rates 里选择两组的 All Times，比例因子选 100，输出 HEALTH 后在 Time Editor 核对新组。
+
+20001 三期分别约为 1.104%、2.675% 和 94.293%。分母固定在 2000 年会得到完全不同的结果。
+
 | 教材原文 | 有案例的报告 |
 |---|---|
 | [9](https://lanselin.github.io/introbook_vol1/CHspacetimeEDA.html) | — |
 | [9.1](https://lanselin.github.io/introbook_vol1/topics-covered-7.html) | — |
-| [9.2](https://lanselin.github.io/introbook_vol1/time-editor.html) | — |
-| [9.2.1](https://lanselin.github.io/introbook_vol1/time-editor.html#creatinggroupedvars) | [book21](results/book21/book21.json) |
+| [9.2](https://lanselin.github.io/introbook_vol1/time-editor.html) | [book27](results/book27/book27.json) |
+| [9.2.1](https://lanselin.github.io/introbook_vol1/time-editor.html#creatinggroupedvars) | [book21](results/book21/book21.json) · [book27](results/book27/book27.json) |
 | [9.2.1.1](https://lanselin.github.io/introbook_vol1/time-editor.html#groupproject) | [book21](results/book21/book21.json) |
 | [9.2.1.2](https://lanselin.github.io/introbook_vol1/time-editor.html#savingspacetimedata) | [book21](results/book21/book21.json) |
 | [9.3](https://lanselin.github.io/introbook_vol1/time-player---comparative-statics.html) | — |
@@ -848,6 +854,14 @@ DBSCAN 有 7 个簇，70 个噪声点。用 DBSCAN* 时噪声增至 149 个，�
 
 累计解释比例到第 7 个主成分约 91.63%，到第 8 个约 95.87%。主成分符号可整体翻转。
 
+**Italy Community Banks　·　Clusters → PCA · Tools → Weights Manager · Space → Univariate Local Geary**
+
+保存前两个得分并用 PC2 创建 1.5 倍四分位距的 Box Map。用 COORD_X 和 COORD_Y 创建 Thiessen Queen。对 PC1 执行 99,999 次置换，6 个分段、种子 123456789、阈值 0.01。
+
+反转 PC2 符号后，224 和 385 仍是异常值，颜色所在的尾部交换。PC1 有 39 个显著地点，其中 19 个低–低。
+
+> CAPRAT13、EQLN_13、INTR_13 的多元局部 Geary 有 42 个显著地点，图 2.14 为 43 个。ID 91 的模拟 p 值为 0.01005。
+
 | 教材原文 | 有案例的报告 |
 |---|---|
 | [2](https://lanselin.github.io/introbook_vol2/CHPCA.html) | — |
@@ -869,10 +883,10 @@ DBSCAN 有 7 个簇，70 个噪声点。用 DBSCAN* 时噪声增至 149 个，�
 | [2.4](https://lanselin.github.io/introbook_vol2/vizpca.html) | — |
 | [2.4.1](https://lanselin.github.io/introbook_vol2/vizpca.html#scatter-plot) | [book17](results/book17/book17.json) |
 | [2.4.2](https://lanselin.github.io/introbook_vol2/vizpca.html#multivariate-decomposition) | [book17](results/book17/book17.json) |
-| [2.5](https://lanselin.github.io/introbook_vol2/spatializing-principal-components.html) | — |
-| [2.5.1](https://lanselin.github.io/introbook_vol2/spatializing-principal-components.html#principal-component-map) | [book17](results/book17/book17.json) |
-| [2.5.2](https://lanselin.github.io/introbook_vol2/spatializing-principal-components.html#univariate-cluster-map) | — |
-| [2.5.3](https://lanselin.github.io/introbook_vol2/spatializing-principal-components.html#principal-components-as-multivariate-cluster-maps) | — |
+| [2.5](https://lanselin.github.io/introbook_vol2/spatializing-principal-components.html) | [book27](results/book27/book27.json) |
+| [2.5.1](https://lanselin.github.io/introbook_vol2/spatializing-principal-components.html#principal-component-map) | [book17](results/book17/book17.json) · [book27](results/book27/book27.json) |
+| [2.5.2](https://lanselin.github.io/introbook_vol2/spatializing-principal-components.html#univariate-cluster-map) | [book27](results/book27/book27.json) |
+| [2.5.3](https://lanselin.github.io/introbook_vol2/spatializing-principal-components.html#principal-components-as-multivariate-cluster-maps) | [book27](results/book27/book27.json) |
 
 <a id="v2-c3"></a>
 
