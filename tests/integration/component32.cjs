@@ -39,6 +39,21 @@ const fit=check('component32',recipe);
 const slots=(r,c)=>rows.map((row,i)=>i).filter(i=>r.p[i]<=params.alpha&&(!c||r.quadrant[i]===c));
 const count=(r,n)=>[rows.length-slots(r).length,...Array.from({length:n},(_,i)=>slots(r,i+1).length)];
 const {pc,multi}=fit;
+// Compare all 261 keyed rows with a separate build of GeoDa's C++ coordinator.
+const reference=require('../reference/geary143-legacy.json');
+assert.equal(reference.fixture,fixture);
+assert.deepEqual(reference.keys,rows.map(row=>String(row.idd)));
+for(const [kind,actual] of Object.entries({pc,multi})){
+  const expected=reference.cases[kind];
+  for(const field of ['local','p','quadrant']){
+    assert.equal(actual[field].length,rows.length);
+    actual[field].forEach((v,i)=>{
+      const gap=Math.abs(v-expected[field][i]);
+      assert(gap<=(field==='local'?1e-11:0),kind+' '+field+' bank '+reference.keys[i]);
+    });
+  }
+}
+
 const clusters={pc:count(pc,4),multi:count(multi,2)};
 const shared=slots(multi,2).filter(i=>pc.p[i]<=params.alpha&&pc.quadrant[i]===4);
 assert.deepEqual(clusters,{pc:[222,14,19,3,3],multi:[219,38,4]});
