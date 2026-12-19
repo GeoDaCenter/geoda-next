@@ -53,6 +53,8 @@ function IntervalTable({bins, digits, selected, onSelect, markColor, unique}) {
       <thead><tr>
         <th>Bin</th><th>{unique ? 'Value' : 'Interval'}</th><th># Obs.</th><th>% of total</th>
         <th title="Signed distance to the mean in sample standard deviations">SD from mean</th><th>Selected</th>
+        <th title="Selected in this bin divided by the total number selected">% of selected</th>
+        <th title="Expected count if the selection followed the overall distribution">Expected</th>
       </tr></thead>
       <tbody>{bins.map(({count, slots, lo, hi, label, color, percent, sdDistance}, i) => {
         const linked = slots.reduce((sum,j) => sum + Number(set.has(j)), 0);
@@ -62,6 +64,8 @@ function IntervalTable({bins, digits, selected, onSelect, markColor, unique}) {
           <td><button disabled={!count} onClick={e=>onSelect(slots,mode(e))}>
             <i style={{background:color || markColor}}/>{text}</button></td>
           <td>{count}</td><td>{percent.toFixed(digits)}%</td><td>{sdDistance.toFixed(digits)}</td><td>{linked}</td>
+          <td data-share68="">{set.size?(100*linked/set.size).toFixed(digits)+'%':'—'}</td>
+          <td data-expected68="">{set.size?(percent*set.size/100).toFixed(digits):'—'}</td>
         </tr>;
       })}</tbody>
     </table>

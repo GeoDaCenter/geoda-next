@@ -1,4 +1,5 @@
 import React, {useMemo,useState} from 'react';
+import {InspectFit} from './InspectFit66.jsx';
 import {neighborsOf} from './mds36.mjs';
 
 export const mdsDefaults={algorithm:'classic',distance:'euclidean',dimensions:2,transform:'z',power:false,neighbors:6,ties:'first',iterations:1000,epsilon:1e-6};
@@ -40,6 +41,8 @@ export function MdsSettings({options,onOptions,fields,columns,change}){
       <input data-mds-epsilon="" type="number" step="any" min={0} disabled={metric} required
         value={options.epsilon} onChange={e=>modify({epsilon:e.target.value})}/>
     </label>
+    <label><input type="checkbox" style={{width:15,minHeight:15,verticalAlign:'middle'}}
+      data-fit66="" checked={!!options.inspectFit} onChange={e=>modify({inspectFit:e.target.checked})}/> Inspect fit and iterations</label>
     <NeighborSettings {...{columns,options,modify}} label="MDS"/>
     <p>{metric?'Principal coordinates for Euclidean distances.':'GeoDa distance conventions. Up to 512 rows and 200 million pair updates.'}</p>
   </>
@@ -137,7 +140,7 @@ function InspectNeighborhood({result,data,coords,onSelect,selected}){
   </section>
 }
 
-export function MdsResults({result,coords,selected,run,data,category,setCategory,axes,chooseAxes,onSelect,showMap,angles,setAngles}) {
+export function MdsResults({result,fields,transform,coords,selected,run,data,category,setCategory,axes,chooseAxes,onSelect,showMap,angles,setAngles}) {
   const [names,setNames]=useState(null);
   const [busy,wait]=useState(false),[error,fail]=useState('');
   const [inspect,showInspector]=useState(false);
@@ -156,6 +159,7 @@ export function MdsResults({result,coords,selected,run,data,category,setCategory
     finally{wait(false)}
   }
   return <section className="region-audit">
+    {mds.history && <InspectFit {...{data,result,fields,transform,onSelect,selected}}/>}
     {mds.localFit && <LocalFit rows={mds.localFit} n={data.keys.length}/>}
     {result.mds && !mds.diagnostic && <p>Exact fit diagnostics require at most one million pairs.</p>}
     {result.mds && !mds.converged && <p>Iteration limit reached. Increase the maximum to check convergence.</p>}

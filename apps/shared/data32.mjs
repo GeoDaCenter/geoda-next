@@ -1,7 +1,10 @@
+import {legacy} from '../sql/tabular65.cjs';
 // A single logical dataset per drop. Desktop can discover sidecars next to
 // the supplied .shp. A browser receives only the files the user granted.
 export function datasetFiles(input,desktop=false){
   const files=Array.from(input);
+  if(files.length===1&&/\.xls$/i.test(files[0].name))throw Error(legacy);
+  if(files.length===1&&/\.(xlsx|ods|dbf)$/i.test(files[0].name))return files;
   const main=files.filter(f=>/\.(geojson|json|shp|gpkg|fgb|gml|csv|tsv|gdan)$/i.test(f.name));
   if(main.length!==1)throw Error('Drop one dataset or project at a time.');
   const file=main[0];

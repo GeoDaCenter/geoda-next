@@ -143,7 +143,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
       (!(['timeEditor','timePlayer'].includes(v.kind) && ['time_edit','time_table'].includes(spec?.model)) &&
         !(weights && spec?.model==='weights_edit') &&
         !(['neighborMatch','mds','tsne'].includes(v.kind) && spec?.model==='weights_edit' && spec.edit?.action==='create' && spec.edit?.kind==='gal') &&
-        !(lisaKinds.includes(v.kind) && spec?.model==='category_preview') &&
+        !((lisaKinds.includes(v.kind)||['mds','pca'].includes(v.kind)) && spec?.model==='category_preview') &&
         !(category && ['category_preview','category_edit','category_sources'].includes(spec?.model)) &&
         !['pairs','weights22','ols', 'lag', 'error', 'kmeans', 'kmedians', 'ward', 'lowess', 'averages', 'scatter', 'matrix', 'data', 'distribution', 'multivariate', 'geometry', 'statmap', 'spatial_tool', 'cluster_tool'].includes(spec?.model))
     )

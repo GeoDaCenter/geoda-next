@@ -1,4 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
+import {Boundary72,Interpret72} from './Interpret72.jsx';
 import {Inference34} from './Inference34.jsx';
 import {Plot,style} from './Explore.jsx';
 import {Moran24,initial24,Serial24} from './Moran24.jsx';
@@ -33,7 +34,7 @@ function Panel({panel,fit,axis,settings,data,probe,exportPlot,selected,onSelect,
   return <div className="mor-panel" data-moran-panel={panel}>
     <header style={{color}}>
       <span>{description[panel]} {fit&&'· '+fit.n}</span>
-      <strong data-moran-i={fit?.i}>Moran’s I = {format(fit?.i,digits)}</strong>
+      <strong data-moran-i={fit?.i}>{panel!=='full'&&!settings.dynamic?'Slope':'Moran’s I'} = {format(fit?.i,digits)}</strong>
     </header>
     {fit?<Plot data={{keys:data.keys,columns:options.columns}} {...{options,probe,exportPlot,onSelect,onPreview,onCancel,selected}} overlay={line}/>:
       <div className="xp-empty">Select at least two distinct values with neighbors in this subset.</div>}
@@ -137,6 +138,7 @@ export function Moran23({kind,data,time,activeWeights,weightNames=[],selected,on
   const [revision,submit]=useState(0);
   const [analysis,analyze]=useState(null);
   const [random,setRandom]=useState(null);
+  const [alpha,level]=useState(.05),[kept,keep]=useState([]);
   const [permutations,setPerm]=useState('999');
   const [custom,setCustom]=useState('9999');
   const [fixedSeed,fix]=useState(true);
@@ -273,6 +275,10 @@ export function Moran23({kind,data,time,activeWeights,weightNames=[],selected,on
         {lowess&&result.full.curve?.length>0&&<span data-curve={result.full.curve.filter(Number.isFinite).length}>Bandwidth {span.toFixed(2)} · {iterations} iterations</span>}
         <small>{result.full.n} observations · {data.keys.length-result.full.n} missing or isolated</small>
       </div>
+      {regimes&&<div style={{height:70,flexShrink:0,overflow:'auto'}}>
+        {result.boundary?<Boundary72 boundary={result.boundary} {...{dynamic,onSelect}} mode={modes}/>:
+          <div className="xp-row">Brush to compare selected and unselected observations.</div>}
+      </div>}
       <div className="mor-panels" onPointerDown={()=>open('')}>
         {(regimes?['selected','full','other']:['full']).map(panel=>
           <Panel key={panel} fit={result[panel]} {...{panel,axis,settings,data,onSelect,onPreview,onCancel,selected}}
@@ -299,7 +305,10 @@ export function Moran23({kind,data,time,activeWeights,weightNames=[],selected,on
           {['rectangle','circle','line'].map(shape=><button key={shape} aria-pressed={settings.shape===shape}
             onClick={()=>update({shape})}>{shape[0].toUpperCase()+shape.slice(1)}</button>)}
         </div>
-        <div className="xp-row"><b>View</b>{toggle('linear','Linear Smoother')}{toggle('origin','Axes Through Origin')}
+        <div className="xp-row"><b>View</b>
+          <label><input type="checkbox" id="mor-regimes-option" checked={regimes}
+            onChange={e=>update({regimes:e.target.checked})}/>Regimes Regression</label>
+          {toggle('linear','Linear Smoother')}{toggle('origin','Axes Through Origin')}
           {toggle('fixed','Fixed Aspect Ratio Mode')}{number('digits','Display Precision',0,10)}{number('axisDigits','Axis Precision',0,8)}
         </div>
         <div className="xp-row"><b>Edit LOWESS Parameters</b>
@@ -334,6 +343,7 @@ export function Moran23({kind,data,time,activeWeights,weightNames=[],selected,on
           <button id="moran23-permute" className="mor-primary" disabled={busy} onClick={simulate}>{busy?'Running…':'Run'}</button>
         </div>
         {random&&<Reference observed={result.full.i} random={random}/>}
+        {random&&uni&&<Interpret72 {...{result,random,alpha,level,kept}} update={keep}/>}
       </>}
     </div>}
   </section>;

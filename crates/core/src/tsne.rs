@@ -7,6 +7,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
+mod inspect71;
 mod kd;
 mod scalar;
 mod vp;
@@ -31,6 +32,7 @@ struct Options {
     #[serde(default)]
     local_fit: bool,
     match_test: Option<Value>,
+    inspect: Option<usize>,
     #[serde(default)]
     legacy_vp: bool,
 }
@@ -51,6 +53,9 @@ impl Options {
             || self.switch >= self.iterations
         {
             return Err("Use 2–100000 iterations, an earlier momentum switch and a positive learning rate at most 100000.".into());
+        }
+        if self.inspect.is_some_and(|slot| slot >= n || n > 1000) {
+            return Err("Select one observation in a layer of up to 1,000 rows for the all-pairs comparison.".into());
         }
         if (self.local_fit || self.match_test.is_some()) && n > 5000 {
             return Err("Local fit and neighbor matching support at most 5000 rows.".into());
@@ -344,7 +349,7 @@ impl Cell {
             Self::insert(cells, data, 0, i, 0, legacy);
         }
     }
-    fn repulsion(
+    fn repulsion<F: FnMut(&Self, usize)>(
         &self,
         cells: &[Self],
         p: Point,
@@ -353,6 +358,7 @@ impl Cell {
         legacy_slot: Option<usize>,
         force: &mut Point,
         sum: &mut f64,
+        visit: &mut F,
     ) {
         if self.count == 0 || self.children.is_none() && legacy_slot == Some(self.first) {
             return;
@@ -369,6 +375,7 @@ impl Cell {
                         legacy_slot,
                         force,
                         sum,
+                        visit,
                     );
                 }
                 return;
@@ -377,10 +384,10 @@ impl Cell {
         let q = 1. / (1. + d);
         // GeoDa tests the opening angle even for a cell containing the
         // query. Suppress self-interaction only on reaching the leaf.
-        let weight = (self.count
-            - usize::from(legacy_slot.is_none() && self.children.is_none() && own))
-            as f64
-            * q;
+        let count =
+            self.count - usize::from(legacy_slot.is_none() && self.children.is_none() && own);
+        visit(self, count);
+        let weight = count as f64 * q;
         *sum += weight;
         for l in 0..2 {
             force[l] += weight * q * (p[l] - self.mass[l]);
@@ -425,6 +432,7 @@ fn optimize(
                 opt.legacy_vp.then_some(i),
                 &mut repulsion[i],
                 &mut sum,
+                &mut |_, _| {},
             );
             z = if iter == opt.iterations { sum } else { z + sum };
         }
@@ -619,10 +627,13 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
             .filter_map(|(i, row)| row.iter().any(|(j, _)| *j == i).then_some(i))
             .collect::<Vec<_>>());
     }
+    if let Some(slot) = opt.inspect {
+        result["inspection"] = inspect71::frozen(&points, &adj, &opt, slot);
+    }
     if opt.trace {
         result["trace"] = Value::Array(trace);
     }
-    if opt.local_fit || opt.match_test.is_some() {
+    if opt.local_fit || opt.inspect.is_some() || opt.match_test.is_some() {
         use crate::lesson_cluster::mds;
         let input = (0..x.len())
             .map(|d| data.iter().map(|p| p[d]).collect())
@@ -630,7 +641,7 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
         let z = (0..2)
             .map(|d| points.iter().map(|p| p[d]).collect())
             .collect();
-        if opt.local_fit {
+        if opt.local_fit || opt.inspect.is_some() {
             result["localFit"] = mds::local_fit(&z, &input)?;
         }
         if let Some(test) = opt.match_test {
@@ -719,7 +730,16 @@ mod tests {
         for (i, p) in y.iter().enumerate() {
             let mut force = [0.; 2];
             let mut z = 0.;
-            cells[0].repulsion(&cells, *p, 0., true, None, &mut force, &mut z);
+            cells[0].repulsion(
+                &cells,
+                *p,
+                0.,
+                true,
+                None,
+                &mut force,
+                &mut z,
+                &mut |_, _| {},
+            );
             let mut exact = [0.; 2];
             let mut norm = 0.;
             for (j, other) in y.iter().enumerate() {

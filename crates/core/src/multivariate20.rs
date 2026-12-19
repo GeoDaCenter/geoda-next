@@ -62,6 +62,77 @@ fn bubble(ds: &Dataset, fields: &[String], o: Options) -> Result<Value, String> 
     Ok(json!({"color":color,"radii":radii,"mean":mean,"sd":sd,"n":valid.len()}))
 }
 
+// §8.5.1. GeoDa uses the same complete observations for every axis.
+// Work directly from shared Arrow buffers. Bessel's correction differs from
+// the population SD used for the radius of a bubble.
+fn pcp(ds: &Dataset, fields: &[String], o: Options) -> Result<Value, String> {
+    let columns = fields
+        .iter()
+        .map(|f| ds.numeric_buffer(f).ok_or("Choose numeric variables"))
+        .collect::<Result<Vec<_>, _>>()?;
+    let complete = (0..ds.keys.len())
+        .filter(|&i| columns.iter().all(|v| v[i].is_finite()))
+        .collect::<Vec<_>>();
+    let n = complete.len();
+    if n == 0 {
+        return Err("No complete observations for these axes".into());
+    }
+    let mut axes = Vec::with_capacity(fields.len());
+    for (v, field) in columns.iter().zip(fields) {
+        let (min, max) = complete
+            .iter()
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), &i| {
+                (l.min(v[i]), h.max(v[i]))
+            });
+        let mean = if min == max {
+            min
+        } else {
+            complete.iter().map(|&i| v[i]).sum::<f64>() / n as f64
+        };
+        let sd = (complete.iter().map(|&i| (v[i] - mean).powi(2)).sum::<f64>()
+            / (n - 1).max(1) as f64)
+            .sqrt();
+        if !mean.is_finite() || !sd.is_finite() {
+            return Err(format!("Values outside supported range for {field}"));
+        }
+        axes.push(json!({"field":field,"min":min,"max":max,"mean":mean,"sd":sd}));
+    }
+    Ok(json!({"n":n,"axes":axes,"color":theme(ds,o.color)?}))
+}
+
+#[cfg(test)]
+mod tests68 {
+    use super::*;
+    use crate::dataset::Geometry;
+    #[test]
+    fn axis_statistics_are_listwise_and_use_sample_deviation() {
+        let fields = vec!["A".into(), "B".into(), "C".into()];
+        let rows = [
+            [Some(5.), Some(4.), Some(2.)],
+            [Some(8.), None, Some(9.)],
+            [Some(5.), Some(6.), Some(8.)],
+        ];
+        let ds = Dataset::from_rows(
+            0,
+            fields.clone(),
+            rows.iter().enumerate().map(|(i, row)| {
+                Ok((
+                    i.to_string(),
+                    Geometry::Empty,
+                    row.iter().map(|v| json!(v)).collect(),
+                ))
+            }),
+        )
+        .unwrap();
+        let a = pcp(&ds, &fields, Options::default()).unwrap();
+        assert_eq!(a["n"], 2);
+        assert_eq!(a["axes"][0]["sd"], 0.);
+        assert_eq!(a["axes"][1]["sd"], 2_f64.sqrt());
+        assert_eq!(a["axes"][2]["mean"], 5.);
+        assert_eq!(a["axes"][2]["max"], 8.);
+    }
+}
+
 // Search by the widest attribute, and prune candidates by their lower bound
 // in that dimension. No n-by-n distance matrix is needed. The same complete
 // cases are used for the 1D, 2D and 3D comparisons.
@@ -236,7 +307,7 @@ pub(super) fn run(
         "bubble" => bubble(ds, fields, opts),
         "3d" => cube(ds, fields, opts, active),
         "conditional" => conditional(ds, fields, opts),
-        "pcp" if fields.len() >= 2 => Ok(json!({"color":theme(ds,opts.color)?})),
+        "pcp" if fields.len() >= 2 => pcp(ds, fields, opts),
         _ => Err("Choose a multivariate plot and its variables".into()),
     }
 }

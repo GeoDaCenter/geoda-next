@@ -24,6 +24,8 @@ async function exerciseViz36(step){
     await wait(()=>+root().dataset.count===n&&all('[data-scatter] [data-slot][fill="#ff6313"]').length===n,'linked '+n);
   }
   if(step==='pcp'){
+    await wait(()=>q('[data-variables40=pcp][open] [data-variable-ok]:enabled'),'PCP variables');
+    q('[data-variable-ok]').click();
     const canvas='canvas[data-layer=fallback]';
     await wait(()=>q('.m20[aria-busy=false]')&&+q(canvas)?.dataset.selected===2,'linked PCP');
     const fields=Array.from({length:10},(_,i)=>q('[data-field="'+i+'"]').value);

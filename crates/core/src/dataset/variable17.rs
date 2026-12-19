@@ -206,7 +206,61 @@ fn convert(value: Value, kind: Kind, pattern: &str) -> Result<Value, &'static st
     })
 }
 
+/// The preview may suggest a type. Only explicit choices constrain the
+/// import, and they use the same conversions as Edit Variable Properties.
+#[derive(Clone, Debug, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Input {
+    String,
+    Integer,
+    Real,
+    Bool,
+    Date,
+    DateTime,
+    UsDate,
+    UsDateTime,
+}
+impl Input {
+    fn kind(self) -> Kind {
+        match self {
+            Self::Integer => Kind::Integer,
+            Self::String => Kind::Text,
+            Self::Bool => Kind::Bool,
+            Self::Real => Kind::Number,
+            _ => Kind::Datetime,
+        }
+    }
+
+    pub(crate) fn read(self, s:String) -> Result<Value,&'static str> {
+        // Decimal spellings such as 21325.0 are common in exported CSV.
+        // Strip zero fractions lexically so a rounded f64 cannot turn a
+        // nonintegral value or a large identifier into a valid integer.
+        if self == Self::Integer {
+            if let Some((whole, fraction)) = s.trim().split_once('.') {
+                if !fraction.is_empty() && fraction.bytes().all(|b| b == b'0') {
+                    return convert(Value::String(whole.into()),Kind::Integer,ISO);
+                }
+            }
+        }
+        let pattern = match self {
+            Self::Date => "%Y-%m-%d",
+            Self::UsDate => "%m/%d/%Y",
+            Self::UsDateTime => "%m/%d/%Y %I:%M:%S %p",
+            _ => ISO,
+        };
+        convert(Value::String(s),self.kind(),pattern)
+    }
+}
+
 impl Dataset {
+    pub(crate) fn input_formats(&mut self, types:&std::collections::BTreeMap<String,Input>) {
+        for (name,value) in types {
+            self.formats.insert(name.clone(), Format {
+                kind:value.kind(),style:Style::Plain,digits:None,
+            });
+        }
+    }
+
     fn format_at(&self, i: usize, storage: &str) -> Format {
         self.formats
             .get(&self.columns[i])

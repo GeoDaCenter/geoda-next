@@ -121,4 +121,4 @@ async function visitComponents32(h){
   }
   return {...result,passed:true};
 }
-module.exports={visitComponents32};
+module.exports={visitComponents32,components32};

@@ -2,6 +2,7 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {Plot,style} from './Explore.jsx';
 import {ConditionalMap20} from './ConditionalMap20.jsx';
 import {useCube} from './Cube20.jsx';
+import {Variables68} from './Variables68.jsx';
 import {Variables40} from './Variables40.jsx';
 import {shortLabel} from './multiview20.mjs';
 import {Explore as titles} from './commands.json';
@@ -11,6 +12,12 @@ import {plotClass,custom32} from './plots32.mjs';
 import {Breaks32,Outliers32} from './PlotOptions32.jsx';
 
 const styles=`
+.m20[data-explore=pcp]{overflow:auto}
+.m20[data-explore=pcp] .xp-area{min-height:var(--min-pcp-height)}
+.m20[data-explore=pcp] .xp-caption,.m20[data-explore=pcp] .xp-foot{flex-shrink:0}
+.m20 .xp-area button.pcp68-label{position:absolute;z-index:3;left:24px;min-height:15px;height:16px;width:94px;
+  padding:0;text-align:right;background:transparent;border:1px solid transparent}
+.m20 .xp-area button.pcp68-label:hover{background:#028a8c0f;border-color:#68a5aa}
 .m20{position:relative}.m20 .xp-controls{max-height:38%;overflow:auto;flex-shrink:0}
 .m20 .xp-controls select{max-width:128px}.m20 input[type=range]{width:95px}
 .m20 .m20-options{position:absolute;z-index:8;right:12px;top:47px;background:white;border-radius:10px;
@@ -56,7 +63,7 @@ function Classification({label,method,change,k,count,split,profiles,cuts,setCuts
       options={[2,3,4,5,6,7,8,9,10]} change={v=>count(+v)}/>}
   </>;
 }
-function AxisHandles({names,reorder}){
+function AxisHandles({names,reorder,stats,color,paint}){
   const drag=useRef(null);
   function move(e){
     if(!drag.current)return;
@@ -70,7 +77,11 @@ function AxisHandles({names,reorder}){
     const d=drag.current;drag.current=null;
     if (!cancel&&d&&d.from!==d.to)reorder(d.from,d.to);
   }
-  return names.map((name,index)=><button className="m20-handle" key={name} data-handle={index}
+  return names.map((name,index)=><React.Fragment key={name}>
+    <button className="pcp68-label" data-axis68={name} aria-label={'Classify by '+name} aria-pressed={color===name}
+      title={'Classify by '+name} onClick={()=>paint(name)}
+      style={{top:'calc('+(stats?6:24)+'px + (100% - 65px) * '+(index/(names.length-1))+')'}}/>
+    <button className="m20-handle" data-handle={index}
     style={{top:'calc(23px + (100% - 65px) * '+(index/(names.length-1))+')'}}
     aria-label={'Move axis '+name} title="Drag or use arrow keys to reorder axes"
     onPointerDown={e=>{
@@ -80,7 +91,7 @@ function AxisHandles({names,reorder}){
     onKeyDown={e=>{
       const step=e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0;
       if(step&&names[index+step]){e.preventDefault();reorder(index,index+step);}
-    }}/>);
+    }}/></React.Fragment>);
 }
 function Legend({color,selected,onSelect}){
   const chosen=new Set(selected);
@@ -116,6 +127,7 @@ export function Multi20({kind,data,profiles=[],initialFacet='scatter',selected,o
   const [names,setNames]=useState(()=>chooseFields(kind,cols,data,initialFacet));
   const [facet,setFacet]=useState(initialFacet);
   const [standard,setStandard]=useState(false),[hinge,setHinge]=useState(1.5);
+  const [showStats,setStats]=useState(true),[showAxes,setAxes]=useState(true),[digits,setDigits]=useState(2);
   const [regression,setRegression]=useState(true);
   const [constant,fix]=useState(names.length<3);
   const [colorField,setColorField]=useState(bubble?names[2]||names[0]:names[0]);
@@ -138,10 +150,11 @@ export function Multi20({kind,data,profiles=[],initialFacet='scatter',selected,o
   const cube=useCube({data,names:cube3?names:[],selected,onSelect,onPreview,onCancel});
   const min=cube3||conditional?3:2;
   const ready=names.length>=min;
-  const [variables,configure]=useState(()=>(bubble||cube3)&&ready?'start':null);
+  const [variables,configure]=useState(()=>(bubble||cube3||pc)&&ready?'start':null);
   const opening=variables==='start';
   const applyFields=values=>{
     if(cube3)cube.clear();
+    if(pc&&values.join('\n')!==names.join('\n'))setColorField(values[0]);
     if(bubble){
       fix(!values[2]);setColorField(values[3]);
       setNames(values[2]?values.slice(0,3):values.slice(0,2));
@@ -184,8 +197,8 @@ export function Multi20({kind,data,profiles=[],initialFacet='scatter',selected,o
   const options=useMemo(()=>result&&({
     kind,columns:data.columns,names:answer.request.x,result,hinge,facet:answer.request.options.facet,
     standard,angles:cube.angles,zoom:cube.zoom,projectTo:cube.projectTo,radius:cube.radius,quality:cube.quality,
-    point,scale,opacity,shape,regression,contextMenu:true
-  }),[answer,kind,data.columns,result,hinge,standard,cube.angles,cube.zoom,cube.projectTo,cube.radius,cube.quality,point,scale,opacity,shape,regression]);
+    point,scale,opacity,shape,regression,contextMenu:true,showStats,showAxes,digits
+  }),[answer,kind,data.columns,result,hinge,standard,cube.angles,cube.zoom,cube.projectTo,cube.radius,cube.quality,point,scale,opacity,shape,regression,showStats,showAxes,digits]);
   useEffect(()=>{
     if(!panel)return;
     const close=e=>{if(!popup.current?.contains(e.target)&&!e.target.closest('[data-multi-options]'))show(false);};
@@ -229,7 +242,10 @@ export function Multi20({kind,data,profiles=[],initialFacet='scatter',selected,o
   const size=<label>Adjust Bubble Size<input type="range" aria-label="Adjust Bubble Size"
     data-bubble-scale="" min=".1" max="2" step=".05" value={scale} onChange={e=>setScale(+e.target.value)}/></label>;
   const classes=result?.color;
-  return <div data-explore={kind} className="xp-root m20" aria-busy={!!request&&!current}
+  const Selector=pc?Variables68:Variables40;
+  return <div data-explore={kind} className="xp-root m20"
+    style={pc?{'--min-pcp-height':Math.max(155,(names.length-1)*(showStats?56:30)+65)+'px'}:undefined}
+    aria-busy={!!request&&!current}
     onContextMenu={e=>{e.preventDefault();show(true)}} onKeyDown={e=>{if(e.key==='Escape')show(false)}}
     {...(cube3?cube.bind:{})}>
     <style>{style+styles}</style>
@@ -237,11 +253,11 @@ export function Multi20({kind,data,profiles=[],initialFacet='scatter',selected,o
       <div className="xp-title">{titles[kind]}</div>
       <div className="xp-file">{data.name}</div>
       <span className="xp-count">{selected.length} / {data.keys.length} selected</span>
-      {(bubble||cube3)&&ready&&<button data-plot-variables="" onClick={()=>configure('edit')}>Variables…</button>}
+      {(bubble||cube3||pc)&&ready&&<button data-plot-variables="" onClick={()=>configure('edit')}>Variables…</button>}
       <button data-multi-options="" aria-expanded={panel} onClick={()=>show(!panel)}>Options ▾</button>
       {onClose&&<button onClick={onClose} aria-label="Close plot">Close</button>}
     </div>
-    {variables&&<Variables40 {...{kind,data}} columns={cols}
+    {variables&&<Selector {...{kind,data}} columns={cols}
       initial={bubble?[names[0],names[1],constant?'':names[2],colorField]:names}
       cancel={()=>opening&&onClose?onClose():configure(null)} apply={applyFields}/>}
     {opening?null:!ready?<div className="xp-empty">Choose a layer with at least {min} numeric variables.</div>:<>
@@ -288,13 +304,14 @@ export function Multi20({kind,data,profiles=[],initialFacet='scatter',selected,o
             {dimensions}D · {grid} grid points · min {+distance.toPrecision(5)}
           </button>)}
         </div>}
-        {pc&&standard&&<Outliers32 names={names} columns={data.columns} onSelect={onSelect}/>}
+        {pc&&standard&&<Outliers32 names={answer.request.x} columns={data.columns} axes={result.axes} onSelect={onSelect}/>}
         {conditional&&<Panels {...{result,onSelect}}/>}
         {micromap?<ConditionalMap20 {...{data,result,selected,onSelect,onPreview,onCancel}}/>:
           <Plot {...{options,data,selected,onSelect,onPreview,onCancel,exportPlot}} probe={Boolean(onStatistics)}
             rotate={cube3&&cube.rotate} setAngles={cube.setAngles}
             overlay={cube3?cube.overlay(result):undefined}>
-            {pc&&<AxisHandles names={names} reorder={reorder}/>}
+            {pc&&showAxes&&<AxisHandles names={answer.request.x} reorder={reorder}
+              stats={showStats} color={colorField} paint={setColorField}/>}
           </Plot>}
       </>}
       {status&&<div className="xp-foot">
@@ -312,6 +329,11 @@ export function Multi20({kind,data,profiles=[],initialFacet='scatter',selected,o
       </>}
       {cube3&&cube.options}
       {pc&&<label><input type="checkbox" data-pcp-standard="" checked={standard} onChange={e=>setStandard(e.target.checked)}/>View Standardized Data</label>}
+      {pc&&<>
+        <label><input data-pcp-stats="" type="checkbox" checked={showStats} onChange={e=>setStats(e.target.checked)}/>Display Statistics</label>
+        <label><input data-pcp-axes="" type="checkbox" checked={showAxes} onChange={e=>setAxes(e.target.checked)}/>Show Axes</label>
+        <Select label="Set Display Precision" options={[0,1,2,3,4,5,6]} value={digits} change={v=>setDigits(+v)}/>
+      </>}
       {!micromap&&<label>Color<input type="color" value={point} onChange={e=>ink(e.target.value)}/></label>}
       {bubble&&<label>Fill opacity <input data-fill-opacity="" type="range" min="0" max="1" step=".01" value={opacity}
         onChange={e=>alpha(+e.target.value)}/></label>}

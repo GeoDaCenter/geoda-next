@@ -51,7 +51,7 @@ function Toolbar() {
       setPreview(null);
       window.geo.confirmCsv(options);
     };
-    return <CsvDialog {...preview} onImport={close} onCancel={() => close(null)} />;
+    return <CsvDialog {...preview} onRead={window.geo.readSheet} onImport={close} onCancel={() => close(null)} />;
   }
   const selection=[['UNDO','Undo',null],['INVERT','Invert',invert],['CLEAR','Clear',null]].map(([id,name,icon])=>
     <button key={id} id={id} title={name} aria-label={name} disabled={!s||s.bench||(id==='UNDO'&&!s.undo)}

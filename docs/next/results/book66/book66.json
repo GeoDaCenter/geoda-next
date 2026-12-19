@@ -1,0 +1,51 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "2/3": {
+      "sections": [
+        "2/3.2",
+        "2/3.2.1",
+        "2/3.2.1.1",
+        "2/3.2.1.2",
+        "2/3.2.1.3",
+        "2/3.3",
+        "2/3.3.1"
+      ],
+      "result": {
+        "ids": [
+          "36",
+          "8"
+        ],
+        "gram": -0.24422714110798097,
+        "comparisons": 138346,
+        "objective": {
+          "euclidean": [
+            1750252.262650288,
+            1000424.6296164953,
+            820665.3318581241,
+            817128.2335291661,
+            9.796876732082183e-07
+          ],
+          "manhattan": [
+            107042.01155201987,
+            38912.206416970774,
+            35158.830143943866,
+            35050.362629273426,
+            9.91323164001301e-07
+          ]
+        }
+      }
+    }
+  },
+  "negativeControls": 9,
+  "evidence": {
+    "native-visit66": "2fd19faff148e981148a3c0ae6d74abdfae5b4a9adb17bf72055180cbe458d51",
+    "web-visit66": "81f81ace944d523a7d64dd41a581e95cd92903ca914a1cc5e0a817c4aa422884",
+    "diagnostic66": "aea3d4255efa5d8617c4c0a29d0776fe902a783dd3eaba9df756e32865a2574e"
+  },
+  "screenshots": {
+    "gram66": "a159a85fe0912b3d83374a5a2ae94d74beccff3e7efc7837878b9612f65034e0",
+    "majorize66": "2cc23b827f4737c7117fda44b1f21b8ae63f58ea91b861f440ac83062f31d7e3"
+  }
+}

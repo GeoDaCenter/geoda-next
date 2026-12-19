@@ -91,10 +91,13 @@ module.exports = function database(send, state) {
     const name=layer.replace(/[^\p{L}\p{N} _-]/gu,'_').slice(0,40).trim()||'features';
     return stageOpen(name+'.gpkg',geojson);
   }
-  async function stageOpen(file,geojson) {
+  function tableFile(file,bytes,sheet){
+    return readSpatial(start,[{name:path.basename(file),bytes}],{tabular:true,sheet});
+  }
+  async function stageOpen(file,geojson,extension='.geojson') {
     if (Buffer.byteLength(geojson) > 64*1024*1024) throw Error('Converted file exceeds 64 MiB.');
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'geoda-gdal-'));
-    const name = path.parse(file).name + '.geojson';
+    const name = path.parse(file).name + extension;
     const target = path.join(directory, name);
     directories.add(directory);
     const cleanup = () => remove(directory);
@@ -123,5 +126,6 @@ module.exports = function database(send, state) {
       throw e;
     }
   }
-  return {...db, stageLayer, convert, packageFile, webFile:bytes=>stageOpen('Web Features.geojson',bytes), shutdown, complete: result => pending.get(result.request)?.(result)};
+  return {...db, stageLayer, convert, packageFile, tableFile,
+    stageTable:(file,csv)=>stageOpen(file,csv,'.csv'), webFile:bytes=>stageOpen('Web Features.geojson',bytes), shutdown, complete: result => pending.get(result.request)?.(result)};
 };

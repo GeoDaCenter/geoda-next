@@ -271,10 +271,14 @@ export function makeScene(ctx, W, H, opts) {
       w = W - x - 50,
       y = (j) => 32 + (j * (H - 65)) / (vars.length - 1);
     const limits = vars.map((v) => domain(valid.map((i) => v[i])));
-    const transforms = standardAxes(vars,valid);
+    const table=opts.result?.axes;
+    const transforms = standardAxes(vars,valid,table);
+    axes=[];
+    const details=opts.showStats!==false&&table;
+    const format=v=>v.toFixed(opts.digits??2);
     const all = domain(limits.flatMap((pair, j) => pair.map(transforms[j])));
     const X = (j, v) => x + w * (standard ? unit(transforms[j](v), all) : unit(v, limits[j]));
-    if (standard) {
+    if (standard&&opts.showAxes!==false) {
       for(const z of [-2,2])if(z>all[0]&&z<all[1]){
         const edge=x+w*unit(z,all);
         line(edge,y(0),edge,y(vars.length-1),'#ce8b63',1);
@@ -284,8 +288,18 @@ export function makeScene(ctx, W, H, opts) {
     }
     names.forEach((name, j) => {
       const row = y(j);
+      if(opts.showAxes===false)return;
       line(x, row, x + w, row, '#a0b6c9', 1.5);
-      label(name, x - 13, row, 'right', ink, 12, true, x - 19);
+      const active=opts.result?.color?.theme.field===name;
+      label(name, x - 13, row-(details?18:0), 'right', active?teal:ink, 12, true, x - 40);
+      if(details){
+        const {min,max,mean,sd}=table[j];
+        const values=standard?[transforms[j](min),transforms[j](max),0,sd===0?0:1]:[min,max,mean,sd];
+        const [lo,hi,m,s]=values.map(format);
+        const labels=['['+lo+', '+hi+']','mean  '+m,'s.d.  '+s];
+        labels.forEach((text,k)=>label(text,x-13,row-5+11*k,'right',muted,10,false,106));
+        axes.push({name,values,labels});
+      }
       for (let k = 0; k <= 4; k++) {
         const [l, r] = standard ? all : limits[j],
           xp = x + (k * w) / 4;

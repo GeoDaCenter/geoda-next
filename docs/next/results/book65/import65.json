@@ -1,0 +1,251 @@
+{
+  "point": "72f462167f4f20745ba596b29a3bee34d66cadd9ede5e2dfb7e1e24f3d74d11a",
+  "area": "2e8ee2fdf53ebb140ca3d385ff043dcfcfb952a6ba70cf5f0584d6a186140d9d",
+  "errors": [
+    "legacy",
+    "wrong extension",
+    "bad sheet",
+    "truncated",
+    "expanded",
+    "wrong DBF",
+    "identifier",
+    "missing column",
+    "invalid text",
+    "unknown type",
+    "invalid coordinate",
+    "late value"
+  ],
+  "formats": {
+    "xlsx": {
+      "sheets": [
+        {
+          "name": "ChicagoCCA",
+          "rows": 77,
+          "columns": 6
+        },
+        {
+          "name": "Carjackings",
+          "rows": 1412,
+          "columns": 7
+        }
+      ],
+      "profiles": {
+        "fields": [
+          "area_num_1",
+          "community",
+          "districtno",
+          "TOT_POP",
+          "2000_POP",
+          "2010_POP"
+        ],
+        "rows": 77,
+        "epsg": 0,
+        "first": [
+          "35",
+          "DOUGLAS",
+          "7",
+          21325,
+          26470,
+          18238
+        ],
+        "last": [
+          "9",
+          "EDISON PARK",
+          "1",
+          11111,
+          11328,
+          11187
+        ],
+        "sum": 2708500,
+        "firstID": "35"
+      },
+      "events": {
+        "fields": [
+          "ID",
+          "Date",
+          "Latitude",
+          "Longitude",
+          "Commu_Area",
+          "Ward",
+          "District"
+        ],
+        "rows": 1412,
+        "epsg": 4326,
+        "first": [
+          "12243012",
+          "2020-12-11 23:45:00",
+          41.770144808,
+          -87.648174955,
+          68,
+          6,
+          7
+        ],
+        "last": [
+          "12063336",
+          "2020-05-30 00:10:00",
+          41.918135178,
+          -87.651503029,
+          7,
+          43,
+          18
+        ],
+        "sum": 52837,
+        "firstID": "12243012"
+      }
+    },
+    "ods": {
+      "sheets": [
+        {
+          "name": "ChicagoCCA",
+          "rows": 77,
+          "columns": 6
+        },
+        {
+          "name": "Carjackings",
+          "rows": 1412,
+          "columns": 7
+        }
+      ],
+      "profiles": {
+        "fields": [
+          "area_num_1",
+          "community",
+          "districtno",
+          "TOT_POP",
+          "2000_POP",
+          "2010_POP"
+        ],
+        "rows": 77,
+        "epsg": 0,
+        "first": [
+          "35",
+          "DOUGLAS",
+          "7",
+          21325,
+          26470,
+          18238
+        ],
+        "last": [
+          "9",
+          "EDISON PARK",
+          "1",
+          11111,
+          11328,
+          11187
+        ],
+        "sum": 2708500,
+        "firstID": "35"
+      },
+      "events": {
+        "fields": [
+          "ID",
+          "Date",
+          "Latitude",
+          "Longitude",
+          "Commu_Area",
+          "Ward",
+          "District"
+        ],
+        "rows": 1412,
+        "epsg": 4326,
+        "first": [
+          "12243012",
+          "2020-12-11 23:45:00",
+          41.770144808,
+          -87.648174955,
+          68,
+          6,
+          7
+        ],
+        "last": [
+          "12063336",
+          "2020-05-30 00:10:00",
+          41.918135178,
+          -87.651503029,
+          7,
+          43,
+          18
+        ],
+        "sum": 52837,
+        "firstID": "12243012"
+      }
+    },
+    "dbf": {
+      "sheets": [
+        {
+          "name": "input",
+          "rows": 77,
+          "columns": 4
+        }
+      ],
+      "profiles": {
+        "fields": [
+          "area_num_1",
+          "community",
+          "districtno",
+          "TOT_POP"
+        ],
+        "rows": 77,
+        "epsg": 0,
+        "first": [
+          "35",
+          "DOUGLAS",
+          "7",
+          21325
+        ],
+        "last": [
+          "9",
+          "EDISON PARK",
+          "1",
+          11111
+        ],
+        "sum": 2708500,
+        "firstID": "35"
+      }
+    },
+    "csv": {
+      "profiles": {
+        "fields": [
+          "area_num_1",
+          "community",
+          "districtno",
+          "TOT_POP",
+          "2000_POP",
+          "2010_POP"
+        ],
+        "rows": 77,
+        "epsg": 0,
+        "first": [
+          "35",
+          "DOUGLAS",
+          "7",
+          21325,
+          26470,
+          18238
+        ],
+        "last": [
+          "9",
+          "EDISON PARK",
+          "1",
+          11111,
+          11328,
+          11187
+        ],
+        "sum": 2708500,
+        "firstID": "35"
+      }
+    }
+  },
+  "files": {
+    "Chicago65.xlsx": "fbe00a847ad6a025df9f258e0576d1e2e6ff97d33fd696b9759951aa8c422a58",
+    "Chicago65.ods": "c7569a67ac190f63c70a6b3164f036be5e8d136995b726203748d27853561dbc",
+    "Chicago65.dbf": "af36a447351436f97291e8c085c8e118a2f650ff63a99f8bbfbe57b6c7398ac5",
+    "Chicago65.csv": "b6a013c153e6c87794915b28f69f5136dcea681ba8728ede6c42d0e147cd1b12"
+  },
+  "gdal": 21000,
+  "source": "assets/demo/ChicagoCCA.geojson",
+  "revision": "GeoDa I §2.2.2 and §2.3.1",
+  "passed": true,
+  "comparisons": 38566,
+  "maxError": 0
+}

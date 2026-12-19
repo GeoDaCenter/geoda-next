@@ -1,0 +1,199 @@
+{
+  "passed": true,
+  "legacy": "Legacy Excel .xls files cannot be read by this build. Save as .xlsx, .ods or CSV first.",
+  "csv": {
+    "preview": {
+      "table": true,
+      "id": "area_num_1",
+      "fields": [
+        [
+          "area_num_1",
+          "string"
+        ],
+        [
+          "community",
+          "string"
+        ],
+        [
+          "districtno",
+          "string"
+        ],
+        [
+          "TOT_POP",
+          "integer"
+        ],
+        [
+          "2000_POP",
+          "auto"
+        ],
+        [
+          "2010_POP",
+          "auto"
+        ]
+      ]
+    },
+    "properties": {
+      "districtno": {
+        "type": "text",
+        "value": "7"
+      },
+      "TOT_POP": {
+        "type": "integer",
+        "value": "21325"
+      }
+    },
+    "selected": [
+      "35"
+    ]
+  },
+  "dbf": {
+    "sheet": {
+      "list": [
+        "input"
+      ],
+      "rows": 77,
+      "columns": 4
+    },
+    "preview": {
+      "table": true,
+      "id": "area_num_1",
+      "fields": [
+        [
+          "area_num_1",
+          "string"
+        ],
+        [
+          "community",
+          "string"
+        ],
+        [
+          "districtno",
+          "string"
+        ],
+        [
+          "TOT_POP",
+          "integer"
+        ]
+      ]
+    },
+    "properties": {
+      "districtno": {
+        "type": "text",
+        "value": "7"
+      },
+      "TOT_POP": {
+        "type": "integer",
+        "value": "21325"
+      }
+    },
+    "selected": [
+      "35"
+    ]
+  },
+  "ods": {
+    "sheet": {
+      "list": [
+        "ChicagoCCA",
+        "Carjackings"
+      ],
+      "rows": 77,
+      "columns": 6
+    },
+    "preview": {
+      "table": true,
+      "id": "area_num_1",
+      "fields": [
+        [
+          "area_num_1",
+          "string"
+        ],
+        [
+          "community",
+          "string"
+        ],
+        [
+          "districtno",
+          "string"
+        ],
+        [
+          "TOT_POP",
+          "integer"
+        ],
+        [
+          "2000_POP",
+          "integer"
+        ],
+        [
+          "2010_POP",
+          "integer"
+        ]
+      ]
+    },
+    "properties": {
+      "districtno": {
+        "type": "text",
+        "value": "7"
+      },
+      "TOT_POP": {
+        "type": "integer",
+        "value": "21325"
+      }
+    },
+    "selected": [
+      "35"
+    ]
+  },
+  "xlsx": {
+    "sheet": {
+      "list": [
+        "ChicagoCCA",
+        "Carjackings"
+      ],
+      "rows": 1412,
+      "columns": 7
+    },
+    "preview": {
+      "table": false,
+      "id": "ID",
+      "fields": [
+        [
+          "ID",
+          "string"
+        ],
+        [
+          "Date",
+          "usdatetime"
+        ],
+        [
+          "Latitude",
+          "real"
+        ],
+        [
+          "Longitude",
+          "real"
+        ],
+        [
+          "Commu_Area",
+          "integer"
+        ],
+        [
+          "Ward",
+          "integer"
+        ],
+        [
+          "District",
+          "integer"
+        ]
+      ]
+    },
+    "properties": {
+      "Date": {
+        "type": "datetime",
+        "value": "2020-12-11 23:45:00"
+      }
+    },
+    "selected": [
+      "12243012"
+    ]
+  }
+}

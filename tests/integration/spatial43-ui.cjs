@@ -96,4 +96,4 @@ async function visitSpatial43(h){
   }
   return {elevation,figures};
 }
-module.exports={visitSpatial43,setMap43};
+module.exports={visitSpatial43,setMap43,webGesture43,normalized};

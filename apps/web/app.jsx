@@ -13,7 +13,8 @@ import { Grid } from '../shared/Grid.jsx';
 import { Legend, ThemeControls } from '../shared/Theme.jsx';
 import {mapEdit} from '../shared/Map33.jsx';
 import {MapImage33} from '../shared/MapImage33.jsx';
-import { database, convertSpatial, packageFile } from './database.js';
+import { database, convertSpatial, packageFile, readTable } from './database.js';
+import tabular65 from '../sql/tabular65.cjs';
 import { connect } from './client.js';
 import { createRenderer } from './renderer.js';
 
@@ -204,6 +205,19 @@ function Workspace({ core, initial, ready }) {
     input.current.click();
   }
   async function pick(files, add) {
+    if(files.length===1&&tabular65.extensions.test(files[0].name)){
+      if(opening.current)return;
+      opening.current=true;
+      setLoading(true);
+      try{
+        if(/\.xls$/i.test(files[0].name))throw Error(tabular65.legacy);
+        const book=await readTable(files[0]);
+        setCsv({files,book,add});
+        setError('');
+      }catch(e){report(e);}
+      finally{opening.current=false;setLoading(false);}
+      return;
+    }
     if (files.length !== 1 || !/\.(csv|tsv)$/i.test(files[0].name)) return load(files, undefined, add);
     try {
       const text = await files[0].slice(0, 65536).text();
@@ -598,12 +612,14 @@ function Workspace({ core, initial, ready }) {
     <>
       {csv && (
         <CsvDialog
+          book={csv.book}
+          onRead={sheet=>readTable(csv.files[0],sheet)}
           text={csv.text}
           name={csv.files[0].name}
           onCancel={() => setCsv(null)}
-          onImport={(options) => {
+          onImport={(options,preview) => {
             setCsv(null);
-            load(csv.files, options, csv.add);
+            load(preview?[preview.file]:csv.files, options, csv.add);
           }}
         />
       )}
@@ -621,7 +637,7 @@ function Workspace({ core, initial, ready }) {
           hidden
           multiple
           type="file"
-          accept=".geojson,.json,.shp,.shx,.dbf,.cpg,.prj,.csv,.tsv,.gdan,.gpkg,.fgb,.gml"
+          accept=".geojson,.json,.shp,.shx,.dbf,.cpg,.prj,.csv,.tsv,.gdan,.gpkg,.fgb,.gml,.xlsx,.ods,.xls"
           onChange={(e) => {
             pick([...e.target.files], adding.current);
             adding.current = false;

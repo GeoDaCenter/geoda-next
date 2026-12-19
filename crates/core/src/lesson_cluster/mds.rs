@@ -71,11 +71,62 @@ fn initialize(delta: &[f64], n: usize, k: usize) -> Result<Matrix, String> {
     Ok(result)
 }
 
+// The optimizer works on the original target and unstandardized coordinates.
+// Its loss is different from the standardized fit statistic in the report.
+#[derive(Default)]
+struct History {
+    majorization: Vec<f64>,
+    movement: Vec<f64>,
+    power: Vec<Vec<[f64; 2]>>,
+}
+
+fn objective(delta: &[f64], z: &Matrix) -> f64 {
+    distances(z, false)
+        .iter()
+        .zip(delta)
+        .map(|(d, v)| (d.sqrt() - v).powi(2))
+        .sum()
+}
+
+fn diagnostic_history(
+    input: &Matrix,
+    coordinates: &Matrix,
+    history: History,
+    city: bool,
+    smacof: bool,
+) -> Result<Value, String> {
+    let n = input[0].len();
+    // A pair can be inspected without allocating an observation matrix. Because
+    // X is centered, mean_j D_ij² = ||x_i||² + trace(XX')/n.
+    let norms: Vec<f64> = (0..n)
+        .map(|i| input.iter().map(|x| x[i] * x[i]).sum())
+        .collect();
+    let trace = norms.iter().sum::<f64>();
+    let eigen: Vec<f64> = coordinates
+        .iter()
+        .map(|c| c.iter().map(|v| v * v).sum())
+        .collect();
+    if !trace.is_finite()
+        || !eigen
+            .iter()
+            .chain(&history.majorization)
+            .all(|v| v.is_finite())
+    {
+        return Err("Rescale input variables to inspect the MDS solution.".into());
+    }
+    Ok(json!({
+       "norms":norms,"total":trace,"scoresSquared":eigen,
+       "target":if !smacof {"L2"} else if city {"sqrt(L1)"} else {"L2²"},
+       "power":history.power,"movement":history.movement,"objective":history.majorization
+    }))
+}
+
 fn majorize(
     delta: &[f64],
     mut z: Matrix,
     limit: usize,
     eps: f64,
+    mut history: Option<&mut History>,
 ) -> Result<(Matrix, usize, bool), String> {
     let n = z[0].len();
     let mut next = vec![vec![0.; n]; z.len()];
@@ -86,10 +137,14 @@ fn majorize(
             col.fill(0.);
         }
         let mut pos = 0;
+        let mut loss = 0.;
         // Equal weights imply a centered Guttman transform divided by n.
         for i in 1..n {
             for j in 0..i {
                 let d = z.iter().map(|c| (c[i] - c[j]).powi(2)).sum::<f64>().sqrt();
+                if history.is_some() {
+                    loss += (d - delta[pos]).powi(2);
+                }
                 if d > 0. {
                     let w = delta[pos] / d;
                     for (col, out) in z.iter().zip(&mut next) {
@@ -106,12 +161,19 @@ fn majorize(
             *b /= n as f64;
             change = change.max((*a - *b).abs());
         }
+        if let Some(h) = history.as_mut() {
+            h.majorization.push(loss);
+            h.movement.push(change);
+        }
         std::mem::swap(&mut next, &mut z);
         count += 1;
         if change < eps {
             converged = true;
             break;
         }
+    }
+    if let Some(h) = history {
+        h.majorization.push(objective(delta, &z));
     }
     for axis in &mut z {
         let mean = axis.iter().sum::<f64>() / n as f64;
@@ -128,7 +190,12 @@ fn majorize(
 
 // Z'Z has the same non-zero spectrum as ZZ'. Iterate in the small
 // variable space, applying Gram-Schmidt twice to deflate earlier vectors.
-fn power(input: &Matrix, k: usize, limit: usize) -> Result<(Matrix, usize, bool), String> {
+fn power(
+    input: &Matrix,
+    k: usize,
+    limit: usize,
+    mut history: Option<&mut History>,
+) -> Result<(Matrix, usize, bool), String> {
     fn dot(a: &[f64], b: &[f64]) -> f64 {
         a.iter().zip(b).map(|(x, y)| x * y).sum()
     }
@@ -156,6 +223,9 @@ fn power(input: &Matrix, k: usize, limit: usize) -> Result<(Matrix, usize, bool)
             .map(|i| libm::sin(((dim + 3) * (i + 1)) as f64))
             .collect();
         normalize(&mut v)?;
+        if let Some(h) = history.as_mut() {
+            h.power.push(Vec::new());
+        }
         let mut done = false;
         for it in 1..=limit {
             iterations = iterations.max(it);
@@ -174,6 +244,14 @@ fn power(input: &Matrix, k: usize, limit: usize) -> Result<(Matrix, usize, bool)
                 .zip(&v)
                 .map(|(a, b)| (a - b).abs())
                 .fold(0., f64::max);
+            if let Some(h) = history.as_mut() {
+                let rayleigh = gram
+                    .iter()
+                    .zip(&next)
+                    .map(|(row, v)| v * dot(row, &next))
+                    .sum();
+                h.power[dim].push([rayleigh, change]);
+            }
             v = next;
             if change < 1e-12 {
                 done = true;
@@ -452,10 +530,21 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
             *v = v.sqrt();
         }
     }
+    let mut history = match options.get("inspectFit") {
+        Some(Value::Bool(true)) => Some(History::default()),
+        None | Some(Value::Bool(false)) => None,
+        _ => return Err("Inspect fit must be true or false.".into()),
+    };
     let (z, it, converged) = if smacof {
-        majorize(&before, initialize(&before, n, k)?, iterations, eps)?
+        majorize(
+            &before,
+            initialize(&before, n, k)?,
+            iterations,
+            eps,
+            history.as_mut(),
+        )?
     } else if iterate {
-        power(&input, k, iterations)?
+        power(&input, k, iterations, history.as_mut())?
     } else {
         // For observed Euclidean data the SVD scores are the principal
         // coordinates of -J D² J / 2. No n by n allocation is needed.
@@ -490,6 +579,9 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
     result["coordinates"] = json!(z[0].iter().zip(&z[1]).collect::<Vec<_>>());
     result["mds"] =
         json!({"dimensions":k,"third":z.get(2),"converged":converged,"diagnostic":diagnostic});
+    if let Some(h) = history {
+        result["mds"]["history"] = diagnostic_history(&input, &z, h, city, smacof)?;
+    }
     if options.get("localFit") == Some(&Value::Bool(true)) {
         result["mds"]["localFit"] = local_fit(&z, &input)?;
     }

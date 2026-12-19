@@ -1,5 +1,6 @@
 import { useBrush, useMapBrush } from './Brush.jsx';
 import React, { useEffect, useMemo, useState } from 'react';
+import {PairedMap} from './PairedMap70.jsx';
 import tools from './analysis-tools.json';
 import profiles from './advanced.json';
 import extensions from './extensions.json';
@@ -10,6 +11,7 @@ import { exportCSV } from './Models.jsx';
 import {affinityChoices,isSpirals,spiralDefaults,SpectralChoices,SpectralSummary} from './Spectral18.jsx';
 import {cearaFields,cearaExample} from './Spatial21.jsx';
 import {MoveWorksheet33} from './MoveWorksheet33.jsx';
+import {Forces71} from './Forces71.jsx';
 import {autoTabu59,prepareSearch59,Search59} from './Search59.jsx';
 import {ZoningSettings,ZoningSummary,zoningDefaults} from './Zoning22.jsx';
 import { PamSettings, PamSummary, pamDefaults, pamInput } from './Medians18.jsx';
@@ -502,7 +504,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
         model: config.id.startsWith('1.') ? 'spatial_tool' : 'cluster_tool',
         method: kind,
         x: centroids ? [] : fields,
-        options: zoning ? (azpOptions||{...options,statistics:true}) : spectral ? {...options,statistics:true,...(graphSlot===''?{}:{inspect:+graphSlot})} : kind==='pam' ? {...pamInput(options,pam),...(swaps.length?{swaps}:{})} : tsne ? sneOptions(options,sne) : pca ? pcaOptions : mds && (fields.length>2 || mdsOptions.localFit || mdsOptions.power || mdsOptions.match || mdsOptions.algorithm!=='classic' || mdsOptions.transform!=='z' || mdsOptions.dimensions!==2)
+        options: zoning ? (azpOptions||{...options,statistics:true}) : spectral ? {...options,statistics:true,...(graphSlot===''?{}:{inspect:+graphSlot})} : kind==='pam' ? {...pamInput(options,pam),...(swaps.length?{swaps}:{})} : tsne ? sneOptions(options,sne) : pca ? pcaOptions : mds && (mdsOptions.inspectFit || fields.length>2 || mdsOptions.localFit || mdsOptions.power || mdsOptions.match || mdsOptions.algorithm!=='classic' || mdsOptions.transform!=='z' || mdsOptions.dimensions!==2)
           ? {...mdsOptions,neighbors:Number(mdsOptions.neighbors),iterations:Number(mdsOptions.iterations),epsilon:Number(mdsOptions.epsilon)} : options,
       });
       if (answer.values && answer.values.length !== data.keys.length) throw Error('Row count changed');
@@ -609,7 +611,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
               >
                 + Add Variable
               </button>
-              {tsne && <SneSettings columns={columns} options={sne} rows={data.keys.length}
+              {tsne && <SneSettings columns={columns} options={sne} rows={data.keys.length} ids={data.keys}
                 setOptions={value=>{clear();setSne(value)}}
                 preset={value=>{clear();setParams({...config.options,...value,seed:params.seed})}}/>}
               {spectral&&data.keys.length<=512&&<label>Inspect graph row
@@ -824,13 +826,14 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
                 )}
               </Playback>
             )}
+            {tsne&&result.inspection&&<Forces71 {...{data,fields,run,result,onSelect}} selected={active} legacy={sne.legacyVp} settings={params}/>}
             {isRate && result.map && <RateResult {...{kind,fields,data,result,run,onSelect,mode,rawOptions}} switchRate={changeRate} selected={active}>
               <RateMap {...{result,fields,data,onSelect,onPreview,onCancel}} selected={active}/>
             </RateResult>}
             {kind==='change' && (
               <RateMap {...{ result, fields, data, onSelect, onPreview, onCancel }} selected={active} />
             )}
-            {(result.mds || tsne) && <MdsResults coords={coords} selected={active} {...{result,run,data,category,setCategory,axes,chooseAxes,onSelect,angles,setAngles}}
+            {(result.mds || tsne) && <MdsResults fields={fields} transform={mdsOptions.transform} coords={coords} selected={active} {...{result,run,data,category,setCategory,axes,chooseAxes,onSelect,angles,setAngles}}
               showMap={()=>mapDimension(2)}/>}
             {result.pca && <>
               <PcaResults fields={fields} options={pcaOptions} run={run} fit={result.pca} {...{data,result,onSelect}}
@@ -854,6 +857,8 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
               selected={active} result={mapped} />}
             {!tsne && !mapped && coords && coords.length <= 5000 && (
               <div className="aplot">
+                <PairedMap enabled={embedding&&data.geometry?.some(Boolean)}
+                  {...{data,run,weightNames,activeWeights,onSelect,onPreview,onCancel}} selected={active}>
                 <Scatter
                   weights={mds?{run,points:result.coordinates,third:result.mds?.third}:null}
                   coords={coords}
@@ -866,6 +871,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
                   selected={active}
                   {...{ onSelect, onPreview, onCancel }}
                 />
+                </PairedMap>
               </div>
             )}
             {kind === 'correlogram' && (

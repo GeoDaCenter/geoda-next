@@ -5,6 +5,7 @@ const path = require('node:path'),
   fs = require('node:fs'),
   assert = require('node:assert/strict');
 const { createTable } = require('./table.cjs');
+const tabular65 = require('../sql/tabular65.cjs');
 const sustained = !app.isPackaged && process.argv.includes('--sustained');
 if (sustained) console.log('ROOTPID', process.pid);
 const link = !app.isPackaged && process.argv.includes('--link-test');
@@ -290,6 +291,19 @@ async function previewCsv(file, add = false) {
   try {
     const info = await handle.stat();
     if (!info.isFile() || info.size > 64 * 1024 * 1024) throw Error('Choose a regular file up to 64 MiB.');
+    if(tabular65.extensions.test(file)){
+      if(/\.xls$/i.test(file))throw Error(tabular65.legacy);
+      loading=true;
+      try{
+        const bytes=await handle.readFile();
+        const book=await sql.tableFile(file,bytes);
+        if(closing)return;
+        pendingCsv={file,add,bounds:win.getBounds(),book,bytes};
+        win.setContentSize(win.getContentSize()[0],520);
+        win.webContents.send('csv',{name:path.basename(file),book});
+      }finally{loading=false;}
+      return;
+    }
     const buffer = Buffer.alloc(64 * 1024);
     const { bytesRead } = await handle.read(buffer);
     if (closing) return;
@@ -300,13 +314,30 @@ async function previewCsv(file, add = false) {
     await handle.close();
   }
 }
-ipcMain.on('csv-confirm', (event, options) => {
+ipcMain.handle('csv-sheet',async(event,sheet)=>{
+  const pending=pendingCsv;
+  if(!fromToolbar(event)||!pending?.book||pending.busy||
+      !pending.book.sheets.some(s=>s.name===sheet))
+    throw Error('Choose a worksheet in the active file.');
+  pending.busy=true;
+  pending.converted=null;
+  try{
+    const result=await sql.tableFile(pending.file,pending.bytes,sheet);
+    if(pending!==pendingCsv||closing)throw Error('The selected workbook changed.');
+    pending.converted=result.csv;
+    return {sheet:result.sheet,types:result.types,text:result.csv.slice(0,65536)};
+  }finally{pending.busy=false;}
+});
+ipcMain.on('csv-confirm', async (event, options) => {
   if (!fromToolbar(event) || !pendingCsv) return;
-  const { file, add, bounds } = pendingCsv;
+  const { file, add, bounds, book, converted:csv } = pendingCsv;
   pendingCsv = null;
   win.setBounds(bounds);
   if (!options) return;
-  const { delimiter, x, y, id, epsg, missing = null } = options;
+  const { delimiter, x, y, id, epsg, missing = null, types={} } = options;
+  if(!types||typeof types!=='object'||Array.isArray(types)||Object.keys(types).length>512||
+      Object.entries(types).some(([k,t])=>k.length>128||typeof t!=='string'||
+        !['string','integer','real','bool','date','datetime','usdate','usdatetime'].includes(t)))return;
   if (
     ![',', '\t', ';', '|'].includes(delimiter) ||
     ![x, y, id].every((v) => v === null || typeof v === 'string') ||
@@ -314,7 +345,18 @@ ipcMain.on('csv-confirm', (event, options) => {
     !(epsg === null || Number.isInteger(epsg))
   )
     return;
-  openFile(file, { delimiter, x, y, id, epsg, missing }, add);
+  const config={delimiter,x,y,id,epsg,missing,types};
+  if(!book)return openFile(file,config,add);
+  if(loading||!csv||delimiter!==',')return;
+  loading=true;
+  try{
+    converted=await sql.stageTable(file,csv);
+    if(closing)return finishImport();
+    openFile(converted.target,config,add);
+  }catch(error){
+    loading=false;finishImport();
+    if(!closing)dialog.showErrorBox('Table import failed',error.message);
+  }
 });
 ipcMain.on('layer', (event, epoch, edit) => {
   if (!fromToolbar(event) || loading || pendingCsv || epoch !== latest.epoch || !edit) return;
@@ -340,9 +382,9 @@ ipcMain.on('layer', (event, epoch, edit) => {
     return;
   send({ op: 'layer', epoch, edit: { action, index, value } });
 });
-const dataExtensions = ['geojson','json','shp','csv','tsv','gpkg','fgb','gml'];
+const dataExtensions = ['geojson','json','shp','csv','tsv','gpkg','fgb','gml','dbf','xlsx','ods','xls'];
 async function importFile(file,add=false){
-  if (/\.(csv|tsv)$/i.test(file)) await previewCsv(file,add);
+  if (/\.(csv|tsv)$/i.test(file)||tabular65.extensions.test(file)) await previewCsv(file,add);
   else if (/\.(gpkg|fgb|gml)$/i.test(file)) await openSpatial(file,add);
   else openFile(file,undefined,add);
 }
@@ -373,7 +415,7 @@ async function fileDialog(action) {
       title: add ? 'Add layer' : 'Open project or data',
       filters: [
         {
-          name: 'GeoJSON, Shapefile, GeoPackage, GML, FlatGeobuf or CSV' + (add ? '' : ' or project'),
+          name: 'Spatial data, CSV, TSV, DBF, XLSX or ODS' + (add ? '' : ' or project'),
           extensions: add ? extensions : [...extensions, ...project.extensions],
         },
       ],

@@ -1,4 +1,5 @@
 import React,{useState} from 'react';
+import {Assessment67} from './Assessment67.jsx';
 import {Regions,swatch} from './Advanced.jsx';
 import {SaveHierarchy} from './Hierarchy18.jsx';
 
@@ -46,7 +47,9 @@ export function RegionTable({result:r,selected,onSelect}){
 export function RegionResults({result:r,data,selected,onSelect,onPreview,onCancel,run,field='spatial',overlay,children}){
   const s=r.spatial;
   const [source,choose]=useState(false);
-  const display=source&&s?.before?s.before:r;
+  const [trial,review]=useState(null);
+  const view=trial||r.assessment?.chosen;
+  const display=r.assessment?.entries[view]||(source&&s?.before?s.before:r);
   const active=new Set(selected);
   const mode=e=>e.shiftKey?'add':e.metaKey||e.ctrlKey?'toggle':'replace';
   const changed=s?.before?.values.flatMap((v,i)=>v===r.values[i]?[]:[i])||[];
@@ -54,17 +57,17 @@ export function RegionResults({result:r,data,selected,onSelect,onPreview,onCance
     <p>Between / Total SS · <strong data-region-ratio="">{display.metrics.betweenRatio.toFixed(6)}</strong>
       {'　'}Within SS · {display.metrics.withinSS.toFixed(4)}{'　'}Total · {display.metrics.totalSS.toFixed(4)}</p>
     {s?.weight!=null && <>
-      <p>Weighting · <strong data-auto-weight="">{s.weight.toFixed(6)}</strong>　Applied · {s.applied.toFixed(2)}<br/>
+      <p>Run weighting · <strong data-auto-weight="">{s.weight.toFixed(6)}</strong>　Applied · {s.applied.toFixed(2)}<br/>
         Each coordinate · {(s.applied/2).toFixed(5)}　Each attribute · {((1-s.applied)/r.statistics.fields.length).toFixed(5)}
       </p>
       {s.applied>.5&&<p className="note21">Coordinates carry more weight than the attributes. The reported fit uses the attributes alone.</p>}
-      <details>
+      {r.assessment?<Assessment67 result={r} change={review} {...{view,onSelect}}/>:<details>
         <summary>Search history · {s.trace.length} trials</summary>
         <table><thead><tr><th>Weight</th><th>Applied</th><th>Components</th><th>Connected</th></tr></thead>
           <tbody>{s.trace.map((v,i)=><tr key={i}><td>{v.weight.toFixed(6)}</td><td>{v.applied.toFixed(2)}</td>
             <td>{v.components}</td><td>{v.connected?'Yes':'No'}</td></tr>)}</tbody>
         </table>
-      </details>
+      </details>}
     </>}
     {s?.before && <div className="top21">
       <button onClick={()=>choose(!source)}>{source?'Show contiguous result':'Show original clusters'}</button>
@@ -74,7 +77,7 @@ export function RegionResults({result:r,data,selected,onSelect,onPreview,onCance
     <p>{display.metrics.components.every(v=>v===1)?'All clusters contiguous':display.metrics.components.filter(v=>v>1).length+' fragmented clusters'}</p>
     {children}
     <Regions {...{data,selected:active,onPreview,onCancel,onSelect,mode,values:display.values}}>{overlay}</Regions>
-    {!source && <SaveHierarchy {...{data,run}} result={{labels:r.values,model:field}}/>}
+    {!source && <SaveHierarchy {...{data,run}} result={{labels:display.values,model:field}}/>}
     <h3>Cluster characteristics</h3>
     <RegionTable {...{result:display,selected:active,onSelect}}/>
   </>
@@ -117,10 +120,10 @@ export function Spatial21({kind,data,onBack,initial,run,selected,onClose,...link
     set({...o,...changes});
   }
   const {select,numeric}=regionInputs(o,patch);
-  async function compute(e){
+  async function compute(e,settings=o){
     e.preventDefault();if(busy)return;
     clear();wait(true);
-    try{show(await run({model:'cluster_tool',method:'spatial21',x:o.mode==='only'?[]:fields,options:o}));}
+    try{show(await run({model:'cluster_tool',method:'spatial21',x:settings.mode==='only'?[]:fields,options:{...settings,weight:+settings.weight}}));}
     catch(err){fail(err.message);}
     finally{wait(false)}
   }
@@ -138,16 +141,25 @@ export function Spatial21({kind,data,onBack,initial,run,selected,onClose,...link
         {o.mode==='repair'&&select('indicator','Select Cluster Indicator',{'':named?'Select a saved indicator':'Compute initial clusters',...indicatorOpts})}
         {!o.indicator&&!named&&select('method','Method',methods)}
         {o.mode!=='only' && <RegionFields {...{fields,columns:cols}} change={v=>{clear();choose(v)}}/>}
-        {!named&&<label><input type="checkbox" checked={checked} onChange={e=>patch({mode:e.target.checked?'auto':'attributes'})}/> Use geometric centroids</label>}
+        {!named&&<label><input type="checkbox" data-centroids="" checked={checked} onChange={e=>patch({mode:e.target.checked?'auto':'attributes'})}/> Use geometric centroids</label>}
         {modesXY.includes(o.mode)&&select('epsg','Projected coordinates',{32724:'UTM 24S · Ceará',32616:'UTM 16N',3435:'Illinois East (ftUS)',3857:'Web Mercator'})}
         {checked && <div>
-          <button type="button" aria-pressed={o.mode==='auto'} onClick={()=>patch({mode:'auto'})}>Auto Weighting</button>
+          <label><input type="checkbox" data-assess="" checked={!!o.assess}
+            onChange={e=>patch({assess:e.target.checked})}/> Compare weights and regional methods</label>
+          <button type="button" data-optimize="" disabled={!fields.length} aria-pressed={o.mode==='auto'} onClick={e=>{
+            const next={...o,mode:'auto'};
+            set(next);compute(e,next);
+          }}>Auto Weighting</button>
           <input type="range" aria-label="Weighting slider" step=".01" min="0" max="1"
             value={o.mode==='auto'?r?.spatial.applied??1:o.weight} onChange={e=>patch({mode:'manual',weight:+e.target.value})}/>
-          {o.mode==='manual'&&numeric('weight','Weighting',0,1,.01)}
+          <label>Weighting
+            <input type="number" min="0" max="1" step="any" data-regional-setting="weight" required
+              value={o.mode==='auto'?r?.spatial.weight?.toFixed(6)??1:o.weight}
+              onChange={e=>patch({mode:'manual',weight:e.target.value===''?'':+e.target.value})}/>
+          </label>
         </div>}
         {select('weights','Select Spatial Weights',weightsChoices(data))}
-        {o.mode==='only'?<p>Raw projected X-Centroids and Y-Centroids</p>:select('transform','Transformation',{zscore:'Standardize (Z)',raw:'Raw',mad:'Standardize (MAD)',range:'Range Standardize'})}
+        {o.mode==='only'?<p>Raw projected X-Centroids and Y-Centroids</p>:select('transform','Transformation',{zscore:'Standardize (Z)',raw:'Raw',mad:'Standardize (MAD)',range:'Range Standardize',adjust:'Range Adjust',demean:'Demean'})}
         {!o.indicator&&!named&&<>
           {numeric('k','Number of Clusters',2,Math.min(20,data.keys.length))}
           {o.method==='spectral'&&numeric('neighbors','Neighbors',1,data.keys.length-1)}

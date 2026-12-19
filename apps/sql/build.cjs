@@ -57,3 +57,7 @@ for (const file of native ? ['sql-wasm.js','sql-wasm.wasm'] : ['sql-wasm-browser
   copyFileSync(path.join(sqlJs,'dist',file),path.join(out,file));
 for (const file of ['LICENSE','AUTHORS'])
   copyFileSync(path.join(sqlJs,file),path.join(out,'sql.js-'+file+'.txt'));
+// saxes 6.0.0 omits LICENSE from its npm package. Full upstream license
+// https://github.com/lddubeau/saxes/blob/v6.0.0/LICENSE is kept beside this file.
+copyFileSync(path.join(__dirname,'saxes-LICENSE.txt'),path.join(out,'saxes-LICENSE.txt'));
+copyFileSync(path.join(root,'node_modules/xmlchars/LICENSE'),path.join(out,'xmlchars-LICENSE.txt'));

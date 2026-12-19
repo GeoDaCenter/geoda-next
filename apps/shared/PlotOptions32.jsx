@@ -18,8 +18,8 @@ export function Breaks32({label,cuts,change}){
   </>;
 }
 
-export function Outliers32({names,columns,onSelect}){
-  const outliers=useMemo(()=>outliers32(names.map(name=>columns[name])),[names,columns]);
+export function Outliers32({names,columns,onSelect,axes}){
+  const outliers=useMemo(()=>outliers32(names.map(name=>columns[name]),axes),[names,columns,axes]);
   return <div className="m20-legend" aria-label="Values outside two standard deviations">
     {names.map((field,i)=><React.Fragment key={field}>
       {['low','high'].map((side,j)=>{

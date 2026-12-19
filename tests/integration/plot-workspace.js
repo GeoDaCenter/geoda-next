@@ -46,9 +46,9 @@ async function run(ctx) {
       await frame();
       q('[data-command="conditional-scatter"]').click();
     }
-    if (kind === '3d') {
-      const ok = '[data-variables40="3d"][open] [data-variable-ok]';
-      await wait(() => q(ok), '3D Scatter Plot Variables');
+    if (kind === '3d'||kind === 'pcp') {
+      const ok = '[data-variables40="'+kind+'"][open] [data-variable-ok]';
+      await wait(() => q(ok), kind+' Variables');
       q(ok).click();
     }
     await wait(

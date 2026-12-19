@@ -35,6 +35,9 @@ const spec=(name,overrides)=>({model:'weights22',options:{name,action:'moran',pa
   permutations:999,seed:123456789,...overrides}}});
 const q='Chicago_2020_q';
 create('Chicago_k8','distance',{method:'knn',k:8,metric:'km',center:'centroid'});
+// For the §13.5 comparison, start with both weights and population
+// growth in place, before any brush or Save Results has happened.
+writeFileSync(join(out,'Chicago72.gdan'),send({op:'save'}).text);
 const rect=rows.flatMap(({properties:p},i)=>p.INCPERCAP>=31500&&p.INCPERCAP<=61000?[i]:[]);
 function centroid(geometry){
   let x=0,y=0,a=0;
@@ -108,6 +111,11 @@ for(const [name,s] of Object.entries(recipe)){
 }
 assert.equal(keys.length,77);
 assert.equal(results.one.selected,null);
+assert.deepEqual(results.one.boundary.isolated[0],[0]);
+assert.deepEqual(results.geography.boundary,results.frozen.boundary);
+assert.deepEqual(results.geography.boundary.links,[29,29]);
+assert.deepEqual(results.geography.boundary.endpoints.map(v=>v.length),[14,15]);
+assert.deepEqual(results.geography.boundary.isolated,[[],[]]);
 assert.equal(results.curve.full.curve.filter(Number.isFinite).length,77);
 assert.equal(+results.queen.random.expected.toFixed(4),-.0132);
 for(const [name,targetI,targetZ] of [['queen',.6011,8.82],['knn',.472,9.46],['growth',.410,6.30]]){

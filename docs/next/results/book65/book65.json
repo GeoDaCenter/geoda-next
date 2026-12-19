@@ -1,0 +1,39 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/2": {
+      "sections": [
+        "1/2.2",
+        "1/2.2.2",
+        "1/2.3",
+        "1/2.3.1"
+      ],
+      "result": {
+        "areas": 77,
+        "events": 1412,
+        "formats": 4,
+        "imports": 6,
+        "checks": 38566,
+        "gdal": 21000,
+        "rejected": 12
+      }
+    }
+  },
+  "negativeControls": 15,
+  "evidence": {
+    "native-visit65": "17bfa177748ca7d91bae352c9952a428a66619ae7e2c043ba688112256ecbce0",
+    "web-visit65": "6c7e043bc1919e79812747ad01b192d442c7be633cd95f38d51da0bb7e3955d2",
+    "import65": "f80b1547b438423e42be9a6612efa2fcd7d41b2ba8312c93c37ec623ecbaae5b",
+    "Chicago65.xlsx": "fbe00a847ad6a025df9f258e0576d1e2e6ff97d33fd696b9759951aa8c422a58",
+    "Chicago65.ods": "c7569a67ac190f63c70a6b3164f036be5e8d136995b726203748d27853561dbc",
+    "Chicago65.dbf": "af36a447351436f97291e8c085c8e118a2f650ff63a99f8bbfbe57b6c7398ac5",
+    "Chicago65.csv": "b6a013c153e6c87794915b28f69f5136dcea681ba8728ede6c42d0e147cd1b12"
+  },
+  "screenshots": {
+    "worksheet65": "fd96f83db454b682f460a114406d2286d57e5265b54769e7a4a6e8b7f0a16857",
+    "typecsv65": "9664a551ae67cd7479782b143c7729a5c1447f6a7ae71cd7097654a609506cb2",
+    "typexlsx65": "dd7317f6e9e7bee03f801a241da5e0120a2a53981a04e3373f5d96353e97a60f",
+    "typed65": "60391a005e99fb8fa48374acbd7f922757e500ab1a07c63ac2ffb1e47e7a6db7"
+  }
+}

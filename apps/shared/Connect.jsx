@@ -56,7 +56,7 @@ export function Connect({onFile, onSample, onClose, onFiles, onPackage, onWeb}) 
       onClick={()=>setTab(t)}>{t}</button>)}</div>
     {tab==='Web'?<Web53 {...{onWeb,onClose}}/>:tab==='Database'?<Database45 {...{onPackage,onClose}}/>:tab==='File' ? <div className="co-file">
       <strong>Drop files here</strong>
-      <p>GeoJSON, Shapefile, GeoPackage, GML, FlatGeobuf, CSV, TSV or GeoDa Next project</p>
+      <p>GeoJSON, Shapefile, GeoPackage, GML, FlatGeobuf, CSV, TSV, DBF, Excel (.xlsx), OpenDocument (.ods) or GeoDa Next project</p>
       <p>{window.geo?.drop?'Drop a .shp to include its companion files from the same folder.':'Drop a .shp with its .dbf and, for projected coordinates, .prj.'}</p>
       {error&&<p role="alert" style={{color:'#96330f'}}>{error}</p>}
       <button id="connect-file" onClick={()=>open(null)}>Browse…</button>

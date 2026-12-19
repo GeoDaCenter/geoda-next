@@ -16,16 +16,20 @@ export function custom32(input) {
   return {title:'Custom Breaks',breaks,colors,boundary:'mixed'};
 }
 
-export function standardAxes(vars,valid) {
-  return vars.map(v=>{
+export function standardAxes(vars,valid,axes) {
+  return vars.map((v,j)=>{
+    if(axes?.[j]){
+      const {mean,sd}=axes[j];
+      return value=>sd?(value-mean)/sd:0;
+    }
     const mean=valid.reduce((s,i)=>s+v[i],0)/valid.length;
     const sd=Math.sqrt(valid.reduce((s,i)=>s+(v[i]-mean)**2,0)/(valid.length-1))||1;
     return value=>(value-mean)/sd;
   });
 }
-export function outliers32(vars){
+export function outliers32(vars,axes){
   const valid=Array.from({length:vars[0]?.length||0},(_,i)=>i).filter(i=>vars.every(v=>Number.isFinite(v[i])));
-  return standardAxes(vars,valid).map((transform,j)=>{
+  return standardAxes(vars,valid,axes).map((transform,j)=>{
     const low=[],high=[];
     for(const i of valid){
       const z=transform(vars[j][i]);

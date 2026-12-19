@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('geo', {
   spatial: (epoch, op, config) => ipcRenderer.send('spatial', epoch, op, config),
   onSelection: (callback) => ipcRenderer.on('stats', (_, state) => callback(state)),
   onCsv: (callback) => ipcRenderer.on('csv', (_, prefix) => callback(prefix)),
+  readSheet: (sheet) => ipcRenderer.invoke('csv-sheet',sheet),
   confirmCsv: (options) => ipcRenderer.send('csv-confirm', options),
   onSaved: (callback) => ipcRenderer.on('saved', () => callback()),
   layer: (epoch, edit) => ipcRenderer.send('layer', epoch, edit),

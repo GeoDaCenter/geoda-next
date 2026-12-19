@@ -1,0 +1,56 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "2/9": {
+      "sections": [
+        "2/9.4",
+        "2/9.4.1",
+        "2/9.4.1.1",
+        "2/9.4.2"
+      ],
+      "result": {
+        "weights": 28,
+        "steps": 14,
+        "assessment": 13,
+        "linked": [
+          12,
+          25,
+          107,
+          77,
+          79
+        ],
+        "boundary": "EPSG 32724 projected polygon centroids. C++ K-Means with 150 starts and seed 1. Attribute fit excludes XY. Bisection tests whole percentages and does not guarantee an optimal solution. Neighboring weights are separate comparisons."
+      }
+    },
+    "2/10": {
+      "sections": [
+        "2/10.5"
+      ],
+      "result": {
+        "weights": 28,
+        "steps": 14,
+        "assessment": 13,
+        "linked": [
+          12,
+          25,
+          107,
+          77,
+          79
+        ],
+        "boundary": "EPSG 32724 projected polygon centroids. C++ K-Means with 150 starts and seed 1. Attribute fit excludes XY. Bisection tests whole percentages and does not guarantee an optimal solution. Neighboring weights are separate comparisons."
+      }
+    }
+  },
+  "negativeControls": 13,
+  "evidence": {
+    "native-visit67": "66dd9bebc18f9ee82d873b671a50521c28ae5d7cb165329dabf455512ae515d2",
+    "web-visit67": "f501e60ef08ccf1449496782d8dc12963192a3ce2e9ed7c0b0b2f7afbf87d264",
+    "weights67": "b8ee8628dd4dbf631e835065152cb8872540795e247d7c8fff41fd4ae1c886a1"
+  },
+  "screenshots": {
+    "optimize67": "15a0810be70e8ddb9b9552f774806e8a7ffefc030760cf7b2456911abf1214bd",
+    "fragment67": "178ccb5b98b639a4e73c34a7d9b1aa13dbc92bb064a99635c07a2123f5b14ef8",
+    "skater67": "76f0d4166cdd5fd7a8505d6109f34a5cefe9674929e7f99e239a714683815ba4"
+  }
+}

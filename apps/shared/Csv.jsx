@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { coordinateNames, csvProblem, missingCell } from './Shape17.mjs';
+import {columnChoices,inputTypes} from './Csv65.mjs';
 
 const separators = [
   [',', 'Comma'],
@@ -79,11 +80,70 @@ export function CrsOptions() {
   </>;
 }
 
-export function CsvDialog({ text, name, onImport, onCancel }) {
-  const guess = useMemo(() => initial(text), [text]);
+export function CsvDialog(props) {
+  return props.book?<Workbook {...props}/>:<Fields {...props}/>;
+}
+function Workbook({book,name,onRead,onImport,onCancel}){
+  const [sheet,choose]=useState(book.sheets.find(s=>s.rows>0)?.name||book.sheets[0].name);
+  const [preview,show]=useState(null),[busy,wait]=useState(false),[error,fail]=useState('');
+  const selected=book.sheets.find(s=>s.name===sheet);
+  async function read(){
+    wait(true);fail('');
+    try{
+      const data=await onRead(sheet);
+      if(data.sheet!==sheet)throw Error('The selected worksheet changed.');
+      show(data);
+    }catch(e){fail(e.message||String(e));}
+    finally{wait(false);}
+  }
+  if(preview)return <Fields name={name+(book.driver==='DBF'?'':' · '+sheet)}
+    text={preview.text} preset={preview.types} onImport={opts=>onImport(opts,preview)}
+    onBack={book.sheets.length>1?()=>show(null):null} onCancel={onCancel}/>;
+  return <div id="workbook65" role="dialog" aria-modal="true" aria-labelledby="workbook65-title"
+    onKeyDown={e=>{if(e.key==='Escape'&&!busy)onCancel();}}>
+    <style>{`
+      #workbook65{position:fixed;inset:0;z-index:5000;display:grid;place-items:center;
+        background:#10243e55;-webkit-app-region:no-drag;color:#183850;font:13px/1.5 system-ui}
+      #workbook65 fieldset{border:none;background:white;box-shadow:0 10px 45px #14293a40;
+        border-radius:11px;padding:20px;width:min(460px,94vw);box-sizing:border-box;overflow:auto;max-height:95vh}
+      #workbook65 h2{font-size:17px;overflow-wrap:anywhere;margin:0 0 12px}
+      #workbook65 select,#workbook65 button{padding:6px 12px;border-radius:6px;background:white;
+        border:1px solid #bacddf;font:inherit;color:inherit}
+      #workbook65 select{width:100%;margin:5px 0}
+      #workbook65 button{cursor:pointer;margin-left:7px}
+      #workbook65 #sheet65-preview:enabled{background:#076f68;color:white}
+      #workbook65 [role=alert]{color:#983115;overflow-wrap:anywhere}
+    `}</style>
+    <fieldset disabled={busy}>
+      <h2 id="workbook65-title">Import {book.driver} · {name}</h2>
+      <label>{book.driver==='DBF'?'Table':'Worksheet'}
+        <select id="sheet65-select" value={sheet} onChange={e=>{choose(e.target.value);fail('');}} autoFocus>
+          {book.sheets.map(s=><option key={s.name} value={s.name}>
+            {book.driver==='DBF'?name:s.name} · {s.rows.toLocaleString('en-US')} rows
+          </option>)}
+        </select>
+      </label>
+      <p id="sheet65-info" data-rows={selected.rows} data-columns={selected.columns}>
+        {selected.columns} columns · {selected.rows.toLocaleString('en-US')} records
+      </p>
+      {book.driver!=='DBF'&&<p>Imports one sheet using GDAL cell values. Check date and time fields in the preview. Formulas are not recalculated.</p>}
+      {error&&<p role="alert">{error}</p>}
+      <div style={{textAlign:'right'}}>
+        <button type="button" onClick={onCancel}>Cancel</button>
+        <button type="button" id="sheet65-preview" disabled={selected.rows<=0} onClick={read}>
+          {busy?'Reading…':'Preview'}
+        </button>
+      </div>
+    </fieldset>
+  </div>;
+}
+function Fields({ text, name, preset, onBack, onImport, onCancel }) {
+  const guess = useMemo(() => preset?infer(text,','):initial(text), [text,preset]);
+  const [overrides,setTypes]=useState(preset||{});
   const [options, setOptions] = useState(guess);
   const { fields, rows, x, y, id, delimiter, epsg, mode, missing } = options;
-  const invalid = csvProblem(options);
+  const {cells,types,error}=columnChoices(options,overrides);
+  const invalid = csvProblem(options)||error;
   function update(field,value) {
     const next={...options,[field]:value};
     if (field==='mode') Object.assign(next,value==='points' ? coordinateNames(fields,true) : {x:'',y:''});
@@ -105,7 +165,7 @@ export function CsvDialog({ text, name, onImport, onCancel }) {
   );
   const submit = (event) => {
     event.preventDefault();
-    if (!invalid) onImport({ delimiter, x: x || null, y: y || null, id: id || null, epsg: x ? epsg : null, missing:missing.trim() || null });
+    if (!invalid) onImport({ delimiter, x: x || null, y: y || null, id: id || null, epsg: x ? epsg : null, missing:missing.trim() || null, ...(Object.keys(types).length&&{types}) });
   };
   return (
     <div
@@ -130,6 +190,7 @@ export function CsvDialog({ text, name, onImport, onCancel }) {
         .csv-sheet .csv-mode label{display:flex;align-items:center;margin-left:auto}
         .csv-sheet .csv-mode input{width:94px}
         .csv-sheet .csv-preview [data-axis]{background:#d7efed;color:#076760}
+        .csv-sheet .csv-preview select{font-size:12px;height:26px;width:128px;max-width:100%}
         .csv-sheet .csv-preview td.csv-null{background:#faf1e3;color:#875523}
         .csv-sheet select,.csv-sheet input{border:1px solid #b3c6d6;border-radius:5px;padding:5px;min-width:0;
           height:31px;font:13px system-ui;background:#fff;color:inherit}
@@ -154,7 +215,7 @@ export function CsvDialog({ text, name, onImport, onCancel }) {
         onSubmit={submit}
       >
         <h2 id="csv-title" title={name}>
-          Import CSV · {name}
+          {preset?'Import Table':'Import CSV'} · {name}
         </h2>
         <div className="csv-mode" role="group" aria-label="Import as">
           <button type="button" id="csv-table" aria-pressed={mode==='table'}
@@ -173,7 +234,8 @@ export function CsvDialog({ text, name, onImport, onCancel }) {
               autoFocus
               id="csv-delimiter"
               value={delimiter}
-              onChange={(e) => setOptions(infer(text, e.target.value))}
+              disabled={!!preset}
+              onChange={(e) => {setTypes({});setOptions(infer(text, e.target.value));}}
             >
               {separators.map(([value, label]) => (
                 <option key={value} value={value}>
@@ -207,6 +269,15 @@ export function CsvDialog({ text, name, onImport, onCancel }) {
                   </th>
                 ))}
               </tr>
+              <tr aria-label="Data Type">
+                {cells.map(({field,guess,selected},i)=><td key={i}>
+                  <select data-csv-type={field} aria-label={'Data Type · '+field} value={selected}
+                    disabled={field===id} onChange={e=>setTypes({...overrides,[field]:e.target.value})}>
+                    {Object.entries(inputTypes).map(([kind,title])=>
+                      <option key={kind} value={kind}>{kind==='auto'&&guess?'Auto · '+guess:title}</option>)}
+                  </select>
+                </td>)}
+              </tr>
             </thead>
             <tbody>
               {rows.map((row, i) => (
@@ -222,7 +293,8 @@ export function CsvDialog({ text, name, onImport, onCancel }) {
           </table>
         </div>
         <p>
-          {fields.length} fields · UTF-8 with headers · Empty values are missing. IDs stay text. Plots need a
+          {fields.length} fields · Change Data Type below any column name. Auto checks every record on import.
+          Empty values are missing. IDs stay text. Plots need a
           numeric field. A single variable appears on both axes.
           {x && y
             ? ' Coordinates are transformed to WGS 84. Original columns keep their units.'
@@ -230,6 +302,7 @@ export function CsvDialog({ text, name, onImport, onCancel }) {
         </p>
         {invalid && <p role="alert">{invalid}</p>}
         <div className="csv-actions">
+          {onBack&&<button type="button" id="sheet65-back" onClick={onBack}>Change sheet</button>}
           <button type="button" id="csv-cancel" onClick={onCancel}>
             Cancel
           </button>

@@ -12,10 +12,10 @@ export const snePresets=[
 ];
 export function sneOptions(params,options){
   const {localFit,match,neighbors,ties,compare}=options;
-  return {...params,trace:true,localFit,...(options.legacyVp?{legacyVp:true}:{}),
+  return {...params,trace:true,localFit,...(options.inspect!=null?{inspect:+options.inspect}:{}),...(options.legacyVp?{legacyVp:true}:{}),
     ...(match ? {matchTest:{match,neighbors:Number(neighbors),ties,compare}} : {})};
 }
-export function SneSettings({columns,options,setOptions,preset,rows}){
+export function SneSettings({columns,options,setOptions,preset,rows,ids}){
   return <>
     <details style={{marginBottom:12}} data-sne-presets="">
       <summary>t-SNE Settings · presets</summary>
@@ -30,6 +30,13 @@ export function SneSettings({columns,options,setOptions,preset,rows}){
       GeoDa 1.x compatibility
     </label>
     {options.legacyVp&&<small>Replay the original macOS neighbor search. Tied observations can retain themselves as neighbors.</small>}
+    {ids&&rows<=1000&&<label>Inspect cost and Barnes–Hut cells
+      <select data-inspect-force="" value={options.inspect??''}
+        onChange={e=>setOptions({...options,inspect:e.target.value===''?undefined:+e.target.value})}>
+        <option value="">None</option>
+        {ids.map((key,i)=><option key={key} value={i}>ID {key}</option>)}
+      </select>
+    </label>}
     <NeighborSettings {...{columns,options}} modify={value=>setOptions({...options,...value})} label="t-SNE"/>
   </>;
 }

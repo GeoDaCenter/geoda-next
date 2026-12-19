@@ -2,7 +2,7 @@
 
 由 `node tools/textbook.cjs write` 根据教材目录和已归档的验收报告生成。
 
-共 698 个目录编号，含章标题、理论内容和操作小节。其中 533 个在本轮验收报告中被明确引用。每个编号只计一次。
+共 698 个目录编号，含章标题、理论内容和操作小节。其中 547 个在本轮验收报告中被明确引用。每个编号只计一次。
 
 “有案例”表示至少一项操作或计算已接受检查。它只适用于对应样本、参数和步骤。不同算法或版本的差异列在各章。无报告编号可能涉及理论讨论、既有功能或待补工作。
 
@@ -13,13 +13,13 @@ Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → 
 | 卷与章 | 课堂案例 | 有案例的编号 / 本章编号 | 报告 |
 |---|---|---:|---|
 | 1/1 | [从教材找数据](#v1-c1) | 11 / 13 | [book31](results/book31/book31.json) · [book17](results/book17/book17.json) |
-| 1/2 | [从日期筛选到地图](#v1-c2) | 30 / 37 | [book29](results/book29/book29.json) · [book45](results/book45/book45.json) · [book17](results/book17/book17.json) · [book53](results/book53/book53.json) · [book57](results/book57/book57.json) · [book18](results/book18/book18.json) · [book27](results/book27/book27.json) |
+| 1/2 | [从日期筛选到地图](#v1-c2) | 32 / 37 | [book65](results/book65/book65.json) · [book29](results/book29/book29.json) · [book45](results/book45/book45.json) · [book17](results/book17/book17.json) · [book53](results/book53/book53.json) · [book57](results/book57/book57.json) · [book18](results/book18/book18.json) · [book27](results/book27/book27.json) |
 | 1/3 | [从社区合并到区](#v1-c3) | 25 / 31 | [book29](results/book29/book29.json) · [book18](results/book18/book18.json) · [book45](results/book45/book45.json) · [book49](results/book49/book49.json) · [book17](results/book17/book17.json) · [book19](results/book19/book19.json) · [book61](results/book61/book61.json) · [book57](results/book57/book57.json) |
 | 1/4 | [在两张地图间复用界限](#v1-c4) | 22 / 32 | [book19](results/book19/book19.json) · [book33](results/book33/book33.json) · [book47](results/book47/book47.json) · [book39](results/book39/book39.json) |
 | 1/5 | [观察地图随数值变化](#v1-c5) | 13 / 15 | [book60](results/book60/book60.json) · [book19](results/book19/book19.json) · [book36](results/book36/book36.json) |
 | 1/6 | [极端率和分母](#v1-c6) | 16 / 18 | [book64](results/book64/book64.json) · [book36](results/book36/book36.json) · [book20](results/book20/book20.json) · [book30](results/book30/book30.json) · [book27](results/book27/book27.json) |
-| 1/7 | [分组选区与回归线](#v1-c7) | 26 / 31 | [book20](results/book20/book20.json) · [book30](results/book30/book30.json) · [book43](results/book43/book43.json) |
-| 1/8 | [在三维空间中移动选区](#v1-c8) | 20 / 24 | [book40](results/book40/book40.json) · [book30](results/book30/book30.json) · [book20](results/book20/book20.json) |
+| 1/7 | [分组选区与回归线](#v1-c7) | 27 / 31 | [book68](results/book68/book68.json) · [book20](results/book20/book20.json) · [book30](results/book30/book30.json) · [book43](results/book43/book43.json) |
+| 1/8 | [在三维空间中移动选区](#v1-c8) | 21 / 24 | [book40](results/book40/book40.json) · [book30](results/book30/book30.json) · [book20](results/book20/book20.json) · [book68](results/book68/book68.json) |
 | 1/9 | [比较三个时间截面](#v1-c9) | 13 / 16 | [book27](results/book27/book27.json) · [book21](results/book21/book21.json) · [book43](results/book43/book43.json) · [book20](results/book20/book20.json) |
 | 1/10 | [Queen 与 Rook](#v1-c10) | 22 / 28 | [book38](results/book38/book38.json) · [book22](results/book22/book22.json) · [book35](results/book35/book35.json) |
 | 1/11 | [定位没有邻居的银行](#v1-c11) | 25 / 30 | [book22](results/book22/book22.json) · [book42](results/book42/book42.json) · [book35](results/book35/book35.json) · [book38](results/book38/book38.json) · [book32](results/book32/book32.json) |
@@ -35,14 +35,14 @@ Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → 
 | 1/21 | [检验空间聚合对回归的影响](#v1-c21) | 1 / 1 | [book26](results/book26/book26.json) |
 | 2/1 | [多变量样本](#v2-c1) | 1 / 3 | [book17](results/book17/book17.json) |
 | 2/2 | [多少主成分足够](#v2-c2) | 21 / 23 | [book62](results/book62/book62.json) · [book17](results/book17/book17.json) · [book38](results/book38/book38.json) · [book27](results/book27/book27.json) |
-| 2/3 | [比较二维距离保真度](#v2-c3) | 15 / 27 | [book17](results/book17/book17.json) · [book18](results/book18/book18.json) · [book41](results/book41/book41.json) · [book39](results/book39/book39.json) · [book30](results/book30/book30.json) · [book26](results/book26/book26.json) |
+| 2/3 | [比较二维距离保真度](#v2-c3) | 22 / 27 | [book66](results/book66/book66.json) · [book17](results/book17/book17.json) · [book18](results/book18/book18.json) · [book41](results/book41/book41.json) · [book39](results/book39/book39.json) · [book30](results/book30/book30.json) · [book26](results/book26/book26.json) |
 | 2/4 | [比较邻域与随机种子](#v2-c4) | 12 / 21 | [book26](results/book26/book26.json) · [book52](results/book52/book52.json) · [book18](results/book18/book18.json) |
 | 2/5 | [树状图的切分](#v2-c5) | 13 / 18 | [book55](results/book55/book55.json) · [book37](results/book37/book37.json) · [book19](results/book19/book19.json) |
 | 2/6 | [从社会指标得到分区](#v2-c6) | 15 / 19 | [book44](results/book44/book44.json) · [book19](results/book19/book19.json) · [book28](results/book28/book28.json) |
 | 2/7 | [比较抽样代表点](#v2-c7) | 14 / 18 | [book20](results/book20/book20.json) · [book48](results/book48/book48.json) · [book23](results/book23/book23.json) |
 | 2/8 | [连接图如何影响谱聚类](#v2-c8) | 8 / 14 | [book48](results/book48/book48.json) · [book20](results/book20/book20.json) |
-| 2/9 | [给位置适当权重](#v2-c9) | 5 / 12 | [book21](results/book21/book21.json) |
-| 2/10 | [人口下限与可行区数](#v2-c10) | 9 / 15 | [book32](results/book32/book32.json) · [book21](results/book21/book21.json) |
+| 2/9 | [给位置适当权重](#v2-c9) | 7 / 12 | [book21](results/book21/book21.json) · [book67](results/book67/book67.json) |
+| 2/10 | [人口下限与可行区数](#v2-c10) | 10 / 15 | [book32](results/book32/book32.json) · [book21](results/book21/book21.json) · [book67](results/book67/book67.json) |
 | 2/11 | [比较区域化搜索方法](#v2-c11) | 18 / 22 | [book34](results/book34/book34.json) · [book59](results/book59/book59.json) · [book22](results/book22/book22.json) |
 | 2/12 | [检查两个分区的重叠](#v2-c12) | 14 / 17 | [book63](results/book63/book63.json) · [book22](results/book22/book22.json) |
 
@@ -114,20 +114,28 @@ features 含 33 个社区，使用 EPSG:32616。Other areas 含 44 个社区，�
 
 > 示例在 Table57.gdan 中预先创建了 Flag。恢复仅对当前一次字段更新有效。
 
+**Chicago CCA Profiles (2020)　·　File → Open → Chicago65.xlsx / .ods / .dbf / .csv**
+
+选择 ChicagoCCA 工作表，手工把 districtno 设成 Text，把 TOT_POP 设成 Integer。再选 Carjackings 表，用 ID 作行键、Longitude 与 Latitude 建点，Date 选择美国日期和时间。
+
+社区表有 77 行，总人口 2,708,500。事件表有 1,412 行，首条 ID 12243012，时间为 2020-12-11 23:45:00。
+
+> 练习文件由公开空间数据的原始字段导出。旧版 .xls 请先另存为 .xlsx。
+
 | 教材原文 | 有案例的报告 |
 |---|---|
 | [2](https://lanselin.github.io/introbook_vol1/CHBasicoperations.html) | — |
 | [2.1](https://lanselin.github.io/introbook_vol1/topics-covered.html) | — |
-| [2.2](https://lanselin.github.io/introbook_vol1/spatial-data.html) | — |
+| [2.2](https://lanselin.github.io/introbook_vol1/spatial-data.html) | [book65](results/book65/book65.json) |
 | [2.2.1](https://lanselin.github.io/introbook_vol1/spatial-data.html#gis-files) | — |
 | [2.2.1.1](https://lanselin.github.io/introbook_vol1/spatial-data.html#spatial-file-formats) | [book29](results/book29/book29.json) · [book45](results/book45/book45.json) |
 | [2.2.1.2](https://lanselin.github.io/introbook_vol1/spatial-data.html#polygon-layers) | [book29](results/book29/book29.json) |
 | [2.2.1.3](https://lanselin.github.io/introbook_vol1/spatial-data.html#file-format-conversion) | [book29](results/book29/book29.json) |
 | [2.2.1.4](https://lanselin.github.io/introbook_vol1/spatial-data.html#point-layers) | [book29](results/book29/book29.json) |
-| [2.2.2](https://lanselin.github.io/introbook_vol1/spatial-data.html#tabularfiles) | [book17](results/book17/book17.json) |
+| [2.2.2](https://lanselin.github.io/introbook_vol1/spatial-data.html#tabularfiles) | [book17](results/book17/book17.json) · [book65](results/book65/book65.json) |
 | [2.2.3](https://lanselin.github.io/introbook_vol1/spatial-data.html#otherinput) | [book45](results/book45/book45.json) · [book53](results/book53/book53.json) |
-| [2.3](https://lanselin.github.io/introbook_vol1/creating-spatial-layers.html) | — |
-| [2.3.1](https://lanselin.github.io/introbook_vol1/creating-spatial-layers.html#pointfromcoord) | [book17](results/book17/book17.json) |
+| [2.3](https://lanselin.github.io/introbook_vol1/creating-spatial-layers.html) | [book65](results/book65/book65.json) |
+| [2.3.1](https://lanselin.github.io/introbook_vol1/creating-spatial-layers.html#pointfromcoord) | [book17](results/book17/book17.json) · [book65](results/book65/book65.json) |
 | [2.3.1.1](https://lanselin.github.io/introbook_vol1/creating-spatial-layers.html#firstprojection) | [book29](results/book29/book29.json) |
 | [2.3.2](https://lanselin.github.io/introbook_vol1/creating-spatial-layers.html#grid) | [book17](results/book17/book17.json) |
 | [2.4](https://lanselin.github.io/introbook_vol1/table-manipulations.html) | — |
@@ -416,16 +424,24 @@ Guaramiranga 分母 3720，0 例的平滑率为每十万约 5.5。Fortaleza 分�
 
 > 教材截图没有完整列出选区 ID，复验采用可重复的地图范围。
 
+**Oaxaca Development　·　Explore → Histogram**
+
+用 ALTID 做直方图，对照六分位地图。框选一片地区，保留并移动选框，检查各档高亮数与选区计数。
+
+前两档为 26、73，合计 99 个市镇。两次示范选区分别为 213 和 215 个市镇。
+
+> 教材图 7.6 正文把合计写成了 73。选框按可重复的地理范围设置，图 7.7 未给精确范围。
+
 | 教材原文 | 有案例的报告 |
 |---|---|
 | [7](https://lanselin.github.io/introbook_vol1/CHunivariateEDA.html) | — |
 | [7.1](https://lanselin.github.io/introbook_vol1/topics-covered-5.html) | — |
-| [7.2](https://lanselin.github.io/introbook_vol1/analyzing-the-distribution-of-a-single-variable.html) | — |
-| [7.2.1](https://lanselin.github.io/introbook_vol1/analyzing-the-distribution-of-a-single-variable.html#histogram) | [book20](results/book20/book20.json) |
+| [7.2](https://lanselin.github.io/introbook_vol1/analyzing-the-distribution-of-a-single-variable.html) | [book68](results/book68/book68.json) |
+| [7.2.1](https://lanselin.github.io/introbook_vol1/analyzing-the-distribution-of-a-single-variable.html#histogram) | [book20](results/book20/book20.json) · [book68](results/book68/book68.json) |
 | [7.2.1.1](https://lanselin.github.io/introbook_vol1/analyzing-the-distribution-of-a-single-variable.html#histogram-basics) | [book20](results/book20/book20.json) |
-| [7.2.1.2](https://lanselin.github.io/introbook_vol1/analyzing-the-distribution-of-a-single-variable.html#bar-charts) | [book20](results/book20/book20.json) |
-| [7.2.1.3](https://lanselin.github.io/introbook_vol1/analyzing-the-distribution-of-a-single-variable.html#descriptive-statistics) | [book20](results/book20/book20.json) |
-| [7.2.1.4](https://lanselin.github.io/introbook_vol1/analyzing-the-distribution-of-a-single-variable.html#linkmaphistogram) | [book20](results/book20/book20.json) |
+| [7.2.1.2](https://lanselin.github.io/introbook_vol1/analyzing-the-distribution-of-a-single-variable.html#bar-charts) | [book20](results/book20/book20.json) · [book68](results/book68/book68.json) |
+| [7.2.1.3](https://lanselin.github.io/introbook_vol1/analyzing-the-distribution-of-a-single-variable.html#descriptive-statistics) | [book20](results/book20/book20.json) · [book68](results/book68/book68.json) |
+| [7.2.1.4](https://lanselin.github.io/introbook_vol1/analyzing-the-distribution-of-a-single-variable.html#linkmaphistogram) | [book20](results/book20/book20.json) · [book68](results/book68/book68.json) |
 | [7.2.2](https://lanselin.github.io/introbook_vol1/analyzing-the-distribution-of-a-single-variable.html#box-plot) | [book20](results/book20/book20.json) |
 | [7.2.2.1](https://lanselin.github.io/introbook_vol1/analyzing-the-distribution-of-a-single-variable.html#implementation-1) | [book20](results/book20/book20.json) · [book30](results/book30/book30.json) |
 | [7.2.2.2](https://lanselin.github.io/introbook_vol1/analyzing-the-distribution-of-a-single-variable.html#box-plot-and-box-map) | [book20](results/book20/book20.json) |
@@ -474,6 +490,12 @@ Guaramiranga 分母 3720，0 例的平滑率为每十万约 5.5。Fortaleza 分�
 
 > 使用本章的真实字段验证距离，教材中的随机点示例未提供种子。
 
+**Oaxaca Development　·　Explore → Parallel Coordinate Plot**
+
+用 Include / Exclude 选择指标。右键切换统计量与小数精度，点轴名分类，拖动轴调整位置。在 peduc_20 低端和 pepov_20 高端分别框选。
+
+最低三条线的 ID 为 20035、20157、20350，最高贫困线为 20450。3D 视图也应选中同一市镇。
+
 | 教材原文 | 有案例的报告 |
 |---|---|
 | [8](https://lanselin.github.io/introbook_vol1/CHmultieda.html) | — |
@@ -495,11 +517,11 @@ Guaramiranga 分母 3720，0 例的平滑率为每十万约 5.5。Fortaleza 分�
 | [8.4.1.1](https://lanselin.github.io/introbook_vol1/conditionalplots.html#conditional-plot-options) | [book30](results/book30/book30.json) |
 | [8.4.2](https://lanselin.github.io/introbook_vol1/conditionalplots.html#conditionalgraphs) | [book20](results/book20/book20.json) · [book30](results/book30/book30.json) |
 | [8.4.3](https://lanselin.github.io/introbook_vol1/conditionalplots.html#conditionalmaps) | [book20](results/book20/book20.json) |
-| [8.5](https://lanselin.github.io/introbook_vol1/parallel-coordinate-plot.html) | — |
-| [8.5.1](https://lanselin.github.io/introbook_vol1/parallel-coordinate-plot.html#implementation-6) | [book20](results/book20/book20.json) |
-| [8.5.1.1](https://lanselin.github.io/introbook_vol1/parallel-coordinate-plot.html#pcp-options) | [book30](results/book30/book30.json) |
-| [8.5.1.2](https://lanselin.github.io/introbook_vol1/parallel-coordinate-plot.html#brushing-the-pcp) | [book20](results/book20/book20.json) · [book30](results/book30/book30.json) |
-| [8.5.2](https://lanselin.github.io/introbook_vol1/parallel-coordinate-plot.html#clusters-and-outliers-in-pcp) | [book20](results/book20/book20.json) · [book30](results/book30/book30.json) |
+| [8.5](https://lanselin.github.io/introbook_vol1/parallel-coordinate-plot.html) | [book68](results/book68/book68.json) |
+| [8.5.1](https://lanselin.github.io/introbook_vol1/parallel-coordinate-plot.html#implementation-6) | [book20](results/book20/book20.json) · [book68](results/book68/book68.json) |
+| [8.5.1.1](https://lanselin.github.io/introbook_vol1/parallel-coordinate-plot.html#pcp-options) | [book30](results/book30/book30.json) · [book68](results/book68/book68.json) |
+| [8.5.1.2](https://lanselin.github.io/introbook_vol1/parallel-coordinate-plot.html#brushing-the-pcp) | [book20](results/book20/book20.json) · [book30](results/book30/book30.json) · [book68](results/book68/book68.json) |
+| [8.5.2](https://lanselin.github.io/introbook_vol1/parallel-coordinate-plot.html#clusters-and-outliers-in-pcp) | [book20](results/book20/book20.json) · [book30](results/book30/book30.json) · [book68](results/book68/book68.json) |
 
 <a id="v1-c9"></a>
 
@@ -1234,21 +1256,29 @@ REGCODE 为 4 的有 63 家。三维 stress 0.295，秩相关 0.866。旋转前�
 
 第一轴镜像斜率为 −1，第二轴为 1。SMACOF 的两轴 R² 约为 0.894 和 0.831，刷选 50 家银行。
 
+**Italy Community Banks　·　Clusters → Multidimensional Scaling → Inspect fit and iterations**
+
+先用 Power Iteration，比较 V1、V2，选第 2 行和第 8 行。再用 SMACOF 的两种距离，点击 Use selection，查看第 25 步和最后一步。
+
+ID 8 和 36 的内积与双中心化结果均为 −0.244227。两种距离分别迭代 421 和 713 次，最终报告的 stress 为 0.593 和 0.363。
+
+> Raw stress 使用优化时的目标和坐标。GeoDa 的最终拟合指标另按标准化坐标计算。
+
 | 教材原文 | 有案例的报告 |
 |---|---|
 | [3](https://lanselin.github.io/introbook_vol2/CHMDS.html) | — |
 | [3.1](https://lanselin.github.io/introbook_vol2/topics-covered-1.html) | — |
-| [3.2](https://lanselin.github.io/introbook_vol2/classic-metric-scaling.html) | — |
-| [3.2.1](https://lanselin.github.io/introbook_vol2/classic-metric-scaling.html#mathematical-details) | — |
-| [3.2.1.1](https://lanselin.github.io/introbook_vol2/classic-metric-scaling.html#classic-metric-mds-and-principal-components) | — |
-| [3.2.1.2](https://lanselin.github.io/introbook_vol2/classic-metric-scaling.html#poweriteration) | — |
-| [3.2.1.3](https://lanselin.github.io/introbook_vol2/classic-metric-scaling.html#Gramanddissimilarity) | — |
+| [3.2](https://lanselin.github.io/introbook_vol2/classic-metric-scaling.html) | [book66](results/book66/book66.json) |
+| [3.2.1](https://lanselin.github.io/introbook_vol2/classic-metric-scaling.html#mathematical-details) | [book66](results/book66/book66.json) |
+| [3.2.1.1](https://lanselin.github.io/introbook_vol2/classic-metric-scaling.html#classic-metric-mds-and-principal-components) | [book66](results/book66/book66.json) |
+| [3.2.1.2](https://lanselin.github.io/introbook_vol2/classic-metric-scaling.html#poweriteration) | [book66](results/book66/book66.json) |
+| [3.2.1.3](https://lanselin.github.io/introbook_vol2/classic-metric-scaling.html#Gramanddissimilarity) | [book66](results/book66/book66.json) |
 | [3.2.2](https://lanselin.github.io/introbook_vol2/classic-metric-scaling.html#MDSimplementation) | [book17](results/book17/book17.json) · [book18](results/book18/book18.json) |
 | [3.2.2.1](https://lanselin.github.io/introbook_vol2/classic-metric-scaling.html#saving-the-mds-coordinates) | [book17](results/book17/book17.json) · [book18](results/book18/book18.json) |
 | [3.2.2.2](https://lanselin.github.io/introbook_vol2/classic-metric-scaling.html#mds-and-pca) | [book41](results/book41/book41.json) |
 | [3.2.2.3](https://lanselin.github.io/introbook_vol2/classic-metric-scaling.html#power-approximation) | [book41](results/book41/book41.json) |
-| [3.3](https://lanselin.github.io/introbook_vol2/smacof.html) | — |
-| [3.3.1](https://lanselin.github.io/introbook_vol2/smacof.html#mathematical-details-1) | — |
+| [3.3](https://lanselin.github.io/introbook_vol2/smacof.html) | [book66](results/book66/book66.json) |
+| [3.3.1](https://lanselin.github.io/introbook_vol2/smacof.html#mathematical-details-1) | [book66](results/book66/book66.json) |
 | [3.3.2](https://lanselin.github.io/introbook_vol2/smacof.html#implementation-1) | [book17](results/book17/book17.json) |
 | [3.3.2.1](https://lanselin.github.io/introbook_vol2/smacof.html#manhattan-block-distance) | [book17](results/book17/book17.json) |
 | [3.3.2.2](https://lanselin.github.io/introbook_vol2/smacof.html#smacofvsclassic) | [book41](results/book41/book41.json) |
@@ -1495,6 +1525,14 @@ REGCODE 为 4 的有 63 家。三维 stress 0.295，秩相关 0.866。旋转前�
 
 自动权重约 0.890015，应用为 0.89。比较修复前后的成员变化。
 
+**Ceará Zika　·　Clusters → SC K Means → Use geometric centroids → Compare weights and regional methods**
+
+先将权重设为 0.25，再执行 Auto Weighting。查看二分搜索第 7 步的第 10 组，点选较大连通分量，最后手工试 0.91。
+
+0.88 下第 10 组分成 12 和 1 个市镇。自动搜索约 0.89 的解释率为 0.247392，0.91 同样连通且解释率为 0.271343。
+
+> 二分搜索只能给出候选权重。0.25 下分区相同，按六个和八个字段评分分别为 0.584854、0.618359。
+
 | 教材原文 | 有案例的报告 |
 |---|---|
 | [9](https://lanselin.github.io/introbook_vol2/CHspatialclassicclustering.html) | — |
@@ -1503,10 +1541,10 @@ REGCODE 为 4 的有 63 家。三维 stress 0.295，秩相关 0.866。旋转前�
 | [9.2.1](https://lanselin.github.io/introbook_vol2/clustering-on-geographic-coordinates.html#implementation-7) | [book21](results/book21/book21.json) |
 | [9.3](https://lanselin.github.io/introbook_vol2/including-geographical-coordinates-in-the-feature-set.html) | — |
 | [9.3.1](https://lanselin.github.io/introbook_vol2/including-geographical-coordinates-in-the-feature-set.html#implementation-8) | [book21](results/book21/book21.json) |
-| [9.4](https://lanselin.github.io/introbook_vol2/spatialweightedcluster.html) | — |
-| [9.4.1](https://lanselin.github.io/introbook_vol2/spatialweightedcluster.html#optimization) | — |
-| [9.4.1.1](https://lanselin.github.io/introbook_vol2/spatialweightedcluster.html#connectivity-check) | [book21](results/book21/book21.json) |
-| [9.4.2](https://lanselin.github.io/introbook_vol2/spatialweightedcluster.html#implementation-9) | [book21](results/book21/book21.json) |
+| [9.4](https://lanselin.github.io/introbook_vol2/spatialweightedcluster.html) | [book67](results/book67/book67.json) |
+| [9.4.1](https://lanselin.github.io/introbook_vol2/spatialweightedcluster.html#optimization) | [book67](results/book67/book67.json) |
+| [9.4.1.1](https://lanselin.github.io/introbook_vol2/spatialweightedcluster.html#connectivity-check) | [book21](results/book21/book21.json) · [book67](results/book67/book67.json) |
+| [9.4.2](https://lanselin.github.io/introbook_vol2/spatialweightedcluster.html#implementation-9) | [book21](results/book21/book21.json) · [book67](results/book67/book67.json) |
 | [9.5](https://lanselin.github.io/introbook_vol2/constructingspatialcontiguous.html) | — |
 | [9.5.1](https://lanselin.github.io/introbook_vol2/constructingspatialcontiguous.html#implementation-10) | [book21](results/book21/book21.json) |
 
@@ -1526,6 +1564,12 @@ REGCODE 为 4 的有 63 家。三维 stress 0.295，秩相关 0.866。旋转前�
 
 先合并 8 与 14，再加入 9。SKATER 切开 5–10、8–11、1–10，平方和分别减少约 9.821、1.442、0.958。
 
+**Ceará Zika　·　Clusters → SC K Means → Compare weights and regional methods**
+
+依次查看 SCHC、SKATER、REDCAP 的解释率、空间连通和同类邻接比例。选择每种分区的第 1 组并核对地图与表格。
+
+同类邻接比例分别为 0.678、0.794、0.662。第 1 组各有 79、107、77 个市镇。
+
 | 教材原文 | 有案例的报告 |
 |---|---|
 | [10](https://lanselin.github.io/introbook_vol2/CHspatialhierarchical.html) | — |
@@ -1542,7 +1586,7 @@ REGCODE 为 4 的有 63 家。三维 stress 0.295，秩相关 0.866。旋转前�
 | [10.4](https://lanselin.github.io/introbook_vol2/redcap.html) | — |
 | [10.4.1](https://lanselin.github.io/introbook_vol2/redcap.html#illustration---fullorder-completelinkage) | [book32](results/book32/book32.json) |
 | [10.4.2](https://lanselin.github.io/introbook_vol2/redcap.html#redcapimplementation) | [book21](results/book21/book21.json) |
-| [10.5](https://lanselin.github.io/introbook_vol2/assessment.html) | — |
+| [10.5](https://lanselin.github.io/introbook_vol2/assessment.html) | [book67](results/book67/book67.json) |
 
 <a id="v2-c11"></a>
 

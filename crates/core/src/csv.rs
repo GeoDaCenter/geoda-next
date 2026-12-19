@@ -6,6 +6,8 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use crate::dataset::variable17::Input;
+use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -16,6 +18,8 @@ pub struct Options {
     pub id: Option<String>,
     pub epsg: Option<u32>,
     pub missing: Option<String>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub types: BTreeMap<String,Input>,
 }
 
 struct Records<'a> {
@@ -149,6 +153,17 @@ pub fn read(bytes: &[u8], opts: &Options) -> Result<Dataset, String> {
         (Some(a), Some(b)) if a != b => Some((field(a)?, field(b)?)),
         _ => return Err("Choose two distinct coordinate fields or neither".into()),
     };
+    let mut typed=vec![None; columns.len()];
+    for (name,&kind) in &opts.types {
+        let i=field(name)?;
+        if Some(i)==id && kind!=Input::String {
+            return Err("Unique IDs must stay as text".into());
+        }
+        if xy.is_some_and(|(x,y)| i==x||i==y) && !matches!(kind,Input::Integer|Input::Real) {
+            return Err("Coordinate columns must be numeric".into());
+        }
+        typed[i]=Some(kind);
+    }
     let epsg = if xy.is_some() {
         opts.epsg.unwrap_or(4326)
     } else {
@@ -180,7 +195,7 @@ pub fn read(bytes: &[u8], opts: &Options) -> Result<Dataset, String> {
             return Err("CSV exceeds eight million cells".into());
         }
         for (j, s) in fields.iter().enumerate() {
-            if !missing(j, s) && numeric[j] && number(s).is_none() {
+            if typed[j].is_none() && !missing(j, s) && numeric[j] && number(s).is_none() {
                 numeric[j] = false;
             }
         }
@@ -213,17 +228,21 @@ pub fn read(bytes: &[u8], opts: &Options) -> Result<Dataset, String> {
             .enumerate()
             .map(|(j, s)| {
                 if missing(j,&s) {
-                    Value::Null
+                    Ok(Value::Null)
+                } else if let Some(kind)=typed[j] {
+                    kind.read(s).map_err(|e|format!("CSV record {}, field {}: {e}",i+2,columns[j]))
                 } else if numeric[j] {
-                    Value::from(number(&s).expect("numeric type validated on first pass"))
+                    Ok(Value::from(number(&s).expect("numeric type validated on first pass")))
                 } else {
-                    Value::String(s)
+                    Ok(Value::String(s))
                 }
             })
-            .collect();
+            .collect::<Result<Vec<_>,String>>()?;
         Ok((key, geometry, values))
     });
-    Dataset::from_rows(epsg, columns.clone(), rows)
+    let mut ds=Dataset::from_rows(epsg, columns.clone(), rows)?;
+    ds.input_formats(&opts.types);
+    Ok(ds)
 }
 
 #[cfg(test)]

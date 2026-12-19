@@ -5,10 +5,13 @@ from shapely.ops import transform
 from scipy.sparse.csgraph import connected_components
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import subprocess
+import subprocess,sys
 import hashlib
 import json
 import numpy as np
+probe=sys.argv[1:]==['--weights']
+if sys.argv[1:] and not probe:
+    raise SystemExit("Usage: spatial21.py [--weights]")
 ROOT=Path(__file__).resolve().parents[2]
 OLD=ROOT.parent/'geoda'
 DRIVER=r"""
@@ -87,9 +90,32 @@ with TemporaryDirectory() as tmp:
         ref['autoWeight']=right
         ref['cases']['manual']=weighted(.5)
         ref['centroids']=xy[:6].tolist()
+        if probe:
+            # Reproduce the integer positions of the original weight slider.
+            # Keep the exact interval endpoints, not just the final answer.
+            left,right=0.,1.
+            trace=[]
+            while right-left>.0001:
+                mid=(left+right)/2
+                if mid<.01 or mid>.99:break
+                ok=max(weighted(mid)['components'])==1
+                trace.append([left,right,mid,int(mid*100),ok])
+                if ok:right=mid
+                else:left=mid
+            for i in [0,25,29,57,58,75,*range(80,101)]:
+                v=i/100
+                if v not in cache:cache[v]=solve(np.hstack([geo,z]),z,[v/2]*2+[(1-v)/6]*6)
+            trials={round(v*100):r for v,r in cache.items()}
+            for i,r in sorted(trials.items()):
+                print(i,round(r['ratio'],6),sum(r['components']))
+            ref.update(trace=trace,trials=trials,centroids=xy.tolist())
+            ref['adjacency']=[np.flatnonzero(row).tolist() for row in neighbors]
+            Path(__file__).with_name('weights67-legacy.json').write_text(json.dumps(ref,separators=(',',':'))+'\n')
+            break
         print(epsg,right)
         for name,c in ref['cases'].items():print(name,c['ratio'],c['sizes'],c['components'])
 
+    if probe:sys.exit(0)
     # The source algorithm accesses the weight object only via GetNeighbors.
     # Substitute a read-only adjacency adapter to run without a wx event loop.
     cpp=(OLD/'Algorithms/spatial_kmeans.cpp').read_text().replace('#include "../ShapeOperations/GeodaWeight.h"',"""

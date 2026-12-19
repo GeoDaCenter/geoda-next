@@ -153,6 +153,37 @@ impl Sample<'_> {
         Ok(Some(Fit { data, slope, slots }))
     }
 
+    // Count directed links crossing the brush boundary, before applying
+    // the regimes filter. A kNN graph need not be symmetric.
+    fn boundary(&self, full: &Fit) -> Value {
+        let mut links = [0usize; 2];
+        let mut endpoints = [Vec::new(), Vec::new()];
+        let mut isolated = [Vec::new(), Vec::new()];
+        for &i in &full.slots {
+            let side = if self.selected[i] { 0 } else { 1 };
+            let mut within = false;
+            let mut edge = false;
+            for &j in &self.neighbors[i] {
+                if !self.target[j].is_finite() {
+                    continue;
+                }
+                if self.selected[j] == self.selected[i] {
+                    within = true;
+                } else {
+                    edge = true;
+                    links[side] += 1;
+                }
+            }
+            if edge {
+                endpoints[side].push(i);
+            }
+            if !within {
+                isolated[side].push(i);
+            }
+        }
+        json!({"links":links,"endpoints":endpoints,"isolated":isolated})
+    }
+
     fn random(&self, fit: &Fit, o: &Config, missing: &[bool]) -> Result<Value, String> {
         if o.permutations == 0 {
             return Ok(Value::Null);
@@ -263,6 +294,7 @@ pub fn run(ds: &Dataset, manager: &Manager, name: &str, params: &Value) -> Resul
     let mut result = json!({"name":name,"kind":opts.kind,"fields":opts.fields,"save":save,
       "selected":null,"other":null});
     if !opts.selected.is_empty() && opts.selected.len() < n {
+        result["boundary"] = sample.boundary(&full);
         for (key, group) in [("selected", true), ("other", false)] {
             if let Some(fit) = sample.fit(Some(group), &opts)? {
                 result[key] = fit.data;

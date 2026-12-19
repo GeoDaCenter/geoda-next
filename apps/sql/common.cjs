@@ -32,6 +32,7 @@ const settings = (dir) => [
 ];
 
 const {featureLayers}=require('./package45.cjs');
+const {readTable}=require('./tabular65.cjs');
 // Each feature layer carries its own CRS. Never treat projected values as lon/lat.
 function engine({ run, query, stage, sqlite, loadIPC, close }) {
   async function materialize(name, src, ipc, crs, append = false) {
@@ -137,7 +138,8 @@ function engine({ run, query, stage, sqlite, loadIPC, close }) {
     register(name, bytes, append = false) {
       return loadIPC(bytes, (src) => materialize(name, src, true, undefined, append));
     },
-    async readSpatial(files,{list=false,layer}={}) {
+    async readSpatial(files,{list=false,layer,tabular=false,sheet}={}) {
+      if(tabular)return readTable(files,sheet);
       const name='__spatial_import';
       if(list)return importFile('temp_geoda_import',files,'layers');
       const source = await importFile('temp_geoda_import',files,false,layer);

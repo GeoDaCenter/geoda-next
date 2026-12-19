@@ -37,6 +37,14 @@ export function database(core, latest) {
   });
 }
 
+export async function readTable(file,sheet){
+  if(file.size>64*1024*1024)throw Error('Choose a table up to 64 MiB.');
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  const data=await readSpatial(start,[{name:file.name,bytes}],{tabular:true,sheet});
+  if(!sheet)return data;
+  return {sheet:data.sheet,types:data.types,text:data.csv.slice(0,65536),
+    file:new File([data.csv],file.name.replace(/\.[^.]+$/,'.csv'),{type:'text/csv'})};
+}
 export async function packageFile(bytes,layer){
   const files=[{name:'database.gpkg',bytes}];
   if(layer===null)return readSpatial(start,files,{list:true});

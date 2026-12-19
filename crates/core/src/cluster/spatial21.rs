@@ -18,6 +18,7 @@ struct Settings {
     k: usize,
     weights: String,
     weight: f64,
+    assess: bool,
     indicator: String,
     starts: usize,
     iterations: usize,
@@ -34,6 +35,7 @@ impl Default for Settings {
             k: 12,
             weights: "queen".into(),
             weight: 1.,
+            assess: false,
             indicator: String::new(),
             starts: 150,
             iterations: 1000,
@@ -309,6 +311,53 @@ fn solve(rows: &Rows, o: &Settings) -> Result<Vec<usize>, String> {
     }
     Ok(labels)
 }
+// A percent supplied by the slider can be a few ULP below its intended
+// integer, e.g. 0.29 * 100. Preserve floor for true bisection midpoints.
+fn slider_percent(weight: f64) -> u32 {
+    let scaled = 100. * weight;
+    if (scaled - scaled.round()).abs() < 1e-12 {
+        scaled.round() as u32
+    } else {
+        scaled.floor() as u32
+    }
+}
+
+fn assess67(
+    rows: &Rows,
+    xy: &Rows,
+    names: &[String],
+    labels: &[usize],
+    adj: &[Vec<usize>],
+    k: usize,
+) -> Result<Value, String> {
+    let mut summary = report(rows, names, labels, k, adj)?;
+    let spatial = report(xy, &["X".into(), "Y".into()], labels, k, adj)?;
+    let mut joins = 0;
+    let mut links = 0;
+    for (i, neighbors) in adj.iter().enumerate() {
+        links += neighbors.len();
+        joins += neighbors
+            .iter()
+            .filter(|&&j| labels[j] == labels[i])
+            .count();
+    }
+    let clusters = parts(adj, labels, k);
+    let fragments = clusters
+        .iter()
+        .enumerate()
+        .filter_map(|(i, c)| {
+            if c.len() < 2 {
+                None
+            } else {
+                Some(json!({"id":i+1,"parts":c}))
+            }
+        })
+        .collect::<Vec<_>>();
+    summary["audit"] = json!({"spatialRatio":spatial["metrics"]["betweenRatio"],
+        "spatialWithin":spatial["metrics"]["withinSS"],"joins":joins,"links":links,"fragments":fragments});
+    Ok(summary)
+}
+
 pub(crate) fn run(
     ds: &Dataset,
     x: &[String],
@@ -328,6 +377,7 @@ pub(crate) fn run(
     };
     let adj = adjacency(ds, &o.weights, active)?;
     let mut trace = vec![];
+    let mut review = Value::Null;
     let mut chosen = None;
     let mut moves = vec![];
     let mut before = Value::Null;
@@ -387,8 +437,10 @@ pub(crate) fn run(
                     solve(&rows, &o)?
                 } else {
                     let mut cache = std::collections::HashMap::new();
-                    let mut weighted = |w: f64| -> Result<(Vec<usize>, bool), String> {
-                        let percent = (w * 100.) as u32;
+                    let mut weighted = |w: f64,
+                                        record: bool|
+                     -> Result<(Vec<usize>, bool), String> {
+                        let percent = slider_percent(w);
                         let applied = percent as f64 / 100.;
                         if !cache.contains_key(&percent) {
                             let geo = applied / 2.;
@@ -416,15 +468,17 @@ pub(crate) fn run(
                         let ids = &cache[&percent];
                         let cc = counts(&adj, ids, o.k);
                         let ok = cc.iter().all(|&v| v == 1);
-                        trace.push(json!({"weight":w,"applied":applied,"components":cc.iter().sum::<usize>(),"connected":ok}));
+                        if record {
+                            trace.push(json!({"weight":w,"applied":applied,"components":cc.iter().sum::<usize>(),"connected":ok}));
+                        }
                         Ok((ids.clone(), ok))
                     };
-                    if o.mode == "manual" {
+                    let answer = if o.mode == "manual" {
                         if !(0.0..=1.).contains(&o.weight) {
                             return Err("Centroid weighting must be between 0 and 1.".into());
                         }
                         chosen = Some(o.weight);
-                        weighted(o.weight)?.0
+                        weighted(o.weight, true)?.0
                     } else {
                         // Match GeoDa's slider: display the binary-search midpoint,
                         // but use whole percentages for every trial.
@@ -435,7 +489,7 @@ pub(crate) fn run(
                             if !(0.01..=0.99).contains(&mid) {
                                 break;
                             }
-                            let (ids, ok) = weighted(mid)?;
+                            let (ids, ok) = weighted(mid, true)?;
                             if ok {
                                 right = mid;
                                 best = Some(ids);
@@ -447,7 +501,7 @@ pub(crate) fn run(
                         if let Some(v) = best {
                             v
                         } else {
-                            let (ids, ok) = weighted(1.)?;
+                            let (ids, ok) = weighted(1., true)?;
                             if !ok {
                                 return Err(
                                     "No contiguous solution found. Try another k or Make Spatial."
@@ -456,7 +510,53 @@ pub(crate) fn run(
                             }
                             ids
                         }
+                    };
+                    if o.assess {
+                        // Compare two slider positions on each side of the chosen
+                        // one. The original bisection and its chosen solution
+                        // remain intact, even when another trial fits better.
+                        let p = slider_percent(chosen.unwrap());
+                        for neighbor in p.saturating_sub(2)..=(p + 2).min(100) {
+                            weighted(neighbor as f64 / 100., false)?;
+                        }
+                        weighted(1., false)?;
+                        let mut entries = std::collections::BTreeMap::new();
+                        for (percent, labels) in cache {
+                            let audit = assess67(&rows, &xy, &names, &labels, &adj, o.k)?;
+                            entries.insert(format!("w{percent}"), audit);
+                        }
+                        let original = solve(&rows, &o)?;
+                        entries.insert(
+                            "attributes".into(),
+                            assess67(&rows, &xy, &names, &original, &adj, o.k)?,
+                        );
+                        let mut skipped = vec![];
+                        for method in ["schc", "skater", "redcap"] {
+                            let settings = json!({"k":o.k,"weights":o.weights,"method":method,
+                                "transform":options.get("transform").cloned().unwrap_or_else(||json!("zscore"))});
+                            match super::regional21::run(ds, x, &settings, active) {
+                                Ok(mut r) => {
+                                    let mut labels: Vec<usize> =
+                                        serde_json::from_value(r["values"].take())
+                                            .map_err(|e| e.to_string())?;
+                                    for label in &mut labels {
+                                        *label -= 1;
+                                    }
+                                    let k = r["k"].as_u64().ok_or("Missing region count")? as usize;
+                                    entries.insert(
+                                        method.into(),
+                                        assess67(&rows, &xy, &names, &labels, &adj, k)?,
+                                    );
+                                }
+                                Err(reason) => {
+                                    skipped.push(json!({"method":method,"reason":reason}))
+                                }
+                            }
+                        }
+                        review = json!({"chosen":format!("w{p}"),"entries":entries,"skipped":skipped,
+                            "isolates":adj.iter().enumerate().filter_map(|(i,n)|n.is_empty().then_some(i)).collect::<Vec<_>>()});
                     }
+                    answer
                 }
             }
             _ => return Err("Select a spatial clustering mode.".into()),
@@ -471,6 +571,9 @@ pub(crate) fn run(
     }
     let mut result = report(&rows, &names, &labels, o.k, &adj)?;
     result["spatial"] = json!({"mode":o.mode,"trace":trace,"weight":chosen,
-        "applied":chosen.map(|w|(w*100.).floor()/100.),"before":before,"moves":moves});
+        "applied":chosen.map(|w|slider_percent(w) as f64/100.),"before":before,"moves":moves});
+    if !review.is_null() {
+        result["assessment"] = review;
+    }
     Ok(result)
 }
