@@ -1,0 +1,43 @@
+{
+  "name": "GeoDa Next 0.1 Teaching Preview",
+  "platform": "macOS arm64",
+  "signing": "ad hoc",
+  "notarized": false,
+  "chapters": 33,
+  "exercises": 161,
+  "practiceFiles": 22,
+  "offlineResources": 64,
+  "webBuild": "2de563724c6f689a8bb10b4a325b1bdf528bfa7276a69a17107eec2249d0158e",
+  "palettes": [
+    "sequential",
+    "diverging",
+    "thematic",
+    "lagoon",
+    "ember",
+    "iris",
+    "forest",
+    "ocean",
+    "rose",
+    "slate",
+    "aurora",
+    "gold",
+    "terrain",
+    "balance",
+    "temperature",
+    "tide",
+    "dusk",
+    "frost",
+    "mosaic",
+    "harbor",
+    "orchard",
+    "pastel",
+    "jewel",
+    "metro"
+  ],
+  "chicagoSHA256": "588428fe013d217b086bee9b7fbf2f7f44a203da43280e868bbbf3ab238123f7",
+  "chicago": {
+    "selected": 207,
+    "total": 1412
+  },
+  "stressTested": false
+}

@@ -1,0 +1,19 @@
+{
+  "passed": true,
+  "first": "01",
+  "offlineChapter": "2.12",
+  "chicago": {
+    "selected": 207,
+    "total": 1412
+  },
+  "progressRestored": true,
+  "initial": "2de563724c6f689a8bb10b4a325b1bdf528bfa7276a69a17107eec2249d0158e",
+  "current": "test-retry",
+  "phases": [
+    "broken",
+    "outage",
+    "retry",
+    "outage"
+  ],
+  "hits": 0
+}

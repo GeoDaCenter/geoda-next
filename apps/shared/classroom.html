@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-SCRIPT_HASH'; base-uri 'none'; form-action 'none'">
-<title>GeoDa Next · 课堂练习</title>
+<title>GeoDa Next 0.1 Teaching Preview · 课堂练习</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f4f7fa;color:#16344d;font:15px/1.65 system-ui,sans-serif}
@@ -24,7 +24,13 @@ button:disabled{opacity:.42;cursor:default}
 :focus-visible{outline:3px solid #dd8c08;outline-offset:-3px}
 nav button{flex:1;background:none;border:0;font-weight:600}
 nav [aria-pressed=true]{color:white;background:#006d72}
-#list{max-height:calc(100vh - 340px);overflow:auto;margin-top:10px;padding:0 4px 0 0}
+#progress{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+#progress progress{flex:1;width:80px;accent-color:#00746f}
+#list a[data-done=true]::after{content:'✓';color:#00746f;margin-left:auto}
+#complete{font-weight:600;color:#006562;flex-shrink:0}
+#complete[aria-pressed=true]{border-color:#82bcb6;background:#e0f2ed}
+#storage{display:block;color:#855000}
+#list{max-height:calc(100vh - 385px);overflow:auto;margin-top:10px;padding:0 4px 0 0}
 #list a{display:flex;align-items:baseline;gap:10px;border-radius:6px;margin:3px 0;padding:9px;color:#28475b;text-decoration:none;font-size:14px}
 #list span{font:13px ui-monospace,monospace;color:#597184}
 #list [aria-current]{font-weight:650;color:#005c5e;background:#e0f3f1}
@@ -59,7 +65,7 @@ footer{margin-top:30px;justify-content:space-between;border-top:1px solid #dce4e
 #practice span{font-size:13px}
 #practice small{flex-basis:100%}
 @media print{#practice a{display:none}}
-#textbook{margin:0 0 26px;padding:18px 20px;border-radius:10px;border:1px solid #c5dedf;background:#f5fbfa}
+#textbook{margin:24px 0 26px;padding:18px 20px;border-radius:10px;border:1px solid #c5dedf;background:#f5fbfa}
 #textbook section+section{padding-top:15px;border-top:1px solid #d5e8e7;margin-top:15px}
 #textbook small{color:#456574;font-size:13px;display:block}
 #textbook h2{margin:6px 0 10px;font-size:21px;color:#104045}
@@ -75,18 +81,19 @@ footer{margin-top:30px;justify-content:space-between;border-top:1px solid #dce4e
 @media(max-width:750px){main{grid-template-columns:1fr;margin:14px auto;padding:0 12px;gap:14px}aside{position:static}#list{max-height:165px}header span{display:none}}
 @media print{aside,footer{display:none}main{display:block}article{border:0}}
 </style>
-<header><strong>GeoDa Next</strong>课堂练习<span>空间数据探索与聚类 · 33 章</span></header>
+<header><strong>GeoDa Next</strong><b>0.1 Teaching Preview</b>课堂练习<span>空间数据探索与聚类 · 33 章</span></header>
 <main>
-<aside><nav aria-label="教材分卷"><button data-vol="1">第一卷</button><button data-vol="2">第二卷</button></nav>
+<aside><div id="progress"><small id="total" aria-live="polite"></small><progress aria-label="两卷自评进度"></progress></div>
+<nav aria-label="教材分卷"><button data-vol="1">第一卷</button><button data-vol="2">第二卷</button></nav>
 <input id="search" type="search" placeholder="搜索本卷题目、数据或方法" aria-label="搜索本卷">
 <select id="filter" aria-label="按验证范围筛选"><option value="">全部验证范围</option><option value="ui">桌面与 Web 界面</option><option value="core">计算内核</option><option value="lab">课堂扩展实验</option></select>
 <div id="list"></div><small id="count" aria-live="polite"></small></aside>
-<article><div class="meta"><span id="chapter"></span><span id="scope"></span><span id="data"></span></div>
-<h1 id="title"></h1><p id="goal"></p>
+<article><div class="meta"><button id="complete" title="自评进度保存在当前浏览器，点击可撤销" aria-pressed="false">标记完成</button><span id="chapter"></span><span id="scope"></span></div>
+<small id="storage" role="status"></small><h1 id="title"></h1><p id="goal"></p>
+<h2>基础练习 · <span id="data"></span></h2><ol id="steps"></ol><p id="limit"></p>
+<details><summary>查看核对结果</summary><table><thead><tr id="columns"></tr></thead><tbody></tbody></table><small id="note"></small></details>
 <section id="practice" aria-label="配套练习数据" hidden></section>
 <div id="textbook" hidden></div>
-<h2>基础练习</h2><ol id="steps"></ol><p id="limit"></p>
-<details><summary>查看核对结果</summary><table><thead><tr id="columns"></tr></thead><tbody></tbody></table><small id="note"></small></details>
 <div id="trials" hidden></div>
 <footer><button id="prev">← 上一章</button><a id="source" target="_blank" rel="noopener noreferrer">阅读教材 ↗</a><button id="next">下一章 →</button></footer>
 </article>
@@ -102,6 +109,31 @@ const item=(tag,value)=>{const el=document.createElement(tag);el.textContent=val
 // The current guide uses only UI exercises. Keep scope filtering for older reports.
 q('#filter').hidden = new Set(cases.map(c=>c.scope)).size === 1;
 let current;
+const progressKey='geoda-next:classroom:completed:v1';
+const completed=new Set();
+function temporary(){
+  text('#storage','浏览器未能保存自评进度。当前页面关闭后，新的标记会丢失。');
+}
+try{
+  const saved=JSON.parse(localStorage.getItem(progressKey)||'[]');
+  if(!Array.isArray(saved))throw Error();
+  for(const c of cases)if(saved.includes(c.id))completed.add(c.id);
+}catch{temporary()}
+function updateProgress(){
+  q('#complete').setAttribute('aria-pressed',String(completed.has(current.id)));
+  text('#complete',completed.has(current.id)?'✓ 已完成':'标记完成');
+  text('#total','自评完成 '+completed.size+' / '+cases.length+' 章');
+  q('#progress progress').max=cases.length;
+  q('#progress progress').value=completed.size;
+}
+q('#complete').onclick=()=>{
+  if(completed.has(current.id))completed.delete(current.id);
+  else completed.add(current.id);
+  try{localStorage.setItem(progressKey,JSON.stringify([...completed]));text('#storage','')}
+  catch{temporary()}
+  updateProgress();
+  list();
+};
 function list(){
   const query=q('#search').value.trim().toLowerCase();
   const filter=q('#filter').value;
@@ -112,6 +144,7 @@ function list(){
     const link=item('a',c.title);
     link.prepend(item('span',String(c.chapter).padStart(2,'0')));
     link.href='#'+c.id;
+    link.dataset.done=String(completed.has(c.id));
     if(c===current)link.setAttribute('aria-current','page');
     return link;
   }));
@@ -231,6 +264,7 @@ function show(){
   const c=cases.find(r=>r.id===location.hash.slice(1))||cases[0];
   if(current?.volume!==c.volume){q('#search').value=q('#filter').value=''}
   current=c;
+  updateProgress();
   for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-pressed',String(+b.dataset.vol===c.volume));
   list();
   text('#title',c.title);text('#chapter','第 '+c.volume+' 卷 · 第 '+c.chapter+' 章');

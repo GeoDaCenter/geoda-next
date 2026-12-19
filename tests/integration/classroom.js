@@ -43,6 +43,9 @@ async function inspect(name, measured) {
         (s) => instructions.includes(s)), 'regionalization instructions');
     }
     if(!measured){
+      check(q('h2 #data')?.textContent===c.data&&
+        (q('#steps').compareDocumentPosition(q('#textbook'))&Node.DOCUMENT_POSITION_FOLLOWING),
+        c.id+' basic exercise sample and order');
       const practice=q('#practice');
       for(let i=0;i<600&&practice.getAttribute('aria-busy')==='true';i++)
         await new Promise(r=>setTimeout(r,20));

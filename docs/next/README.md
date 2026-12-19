@@ -8,6 +8,10 @@
 
 ## 当前实现
 
+[GeoDa Next 0.1 Teaching Preview](teaching-preview.md) 面向课堂试用，提供独立桌面应用、可离线缓存的 Web 版与跨端 Chicago 项目。构建命令见[仓库首页](../../README.md)。
+
+[练习册界面](results/teaching-preview/guide.png) · [33 章入口和配套文件检查](results/teaching-preview/guide.json) · [两次断网重载](results/teaching-preview/offline.json) · [试用包清单](results/teaching-preview/preview.json)
+
 [教材逐节索引与验收证据](textbook.md)涵盖两卷 698 个目录编号，列出已有课堂操作和仍缺少专项验证的部分。
 
 [M15 开发预览](m15.md)包含空间处理、结果图层、教材逐行核对与复测策略。完整稳定性验收待测。

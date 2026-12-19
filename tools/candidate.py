@@ -46,8 +46,13 @@ def assemble(folder):
     for module in ("saxes", "xmlchars"):
         folder = Path("node_modules") / module
         shutil.copytree(ROOT / folder, app / folder)
-    for pattern in ["apps/shared/*.cjs", "apps/shared/request53.js", "apps/shared/*.json", "apps/sql/*.cjs", "dist/sql-native/*", "package.json","COPYING","assets/demo/*.geojson","assets/demo/MapLibre-LICENSE",
+    samples = json.loads((ROOT/"apps/shared/samples.json").read_bytes())
+    demo = [f"assets/demo/{name}.geojson" for name in
+            [*samples, "Points", "populated_places_simple", "rivers_lake_centerlines"]]
+    for pattern in ["apps/shared/*.cjs", "apps/shared/request53.js", "apps/shared/*.json", "apps/sql/*.cjs", "dist/sql-native/*", "package.json","COPYING",*demo,"assets/demo/MapLibre-LICENSE",
                     "apps/desktop/*.html","apps/desktop/*.cjs","apps/desktop/table.css",
+                    "apps/shared/mapCommands.mjs","apps/shared/palette106.mjs","apps/shared/legend34.mjs",
+                    "tools/map-mcp.cjs","dist/maplibre-gl-csp.js","dist/maplibre-gl-csp-worker.js","dist/MapLibre-GL-LICENSE.txt",
                     "dist/classroom.html","dist/toolbar.js","dist/study.js","dist/table.js","target/release/geoda-winit"]:
         for source in ROOT.glob(pattern):
             path = app/source.relative_to(ROOT)
@@ -62,7 +67,6 @@ def assemble(folder):
         (app/relative).parent.mkdir(parents=True,exist_ok=True)
         shutil.copy2(ROOT/relative,app/relative)
     # The Electron main process builds File > Sample Data at runtime.
-    samples = json.loads((app/"apps/shared/samples.json").read_bytes())
     for sample in samples:
         relative = Path("assets/demo") / (sample + ".geojson")
         if digest(app/relative) != digest(ROOT/relative):
@@ -99,7 +103,11 @@ def activate(base, name):
 
 
 def smoke(base):
-    path = base/"current"/APP/"Contents/MacOS/GeoDa Next"
+    smoke_bundle(base/"current"/APP)
+
+
+def smoke_bundle(bundle):
+    path = bundle/"Contents/MacOS/GeoDa Next"
     with tempfile.TemporaryDirectory(prefix="next-smoke-") as trial:
         result = subprocess.run([path, "--smoke"], cwd=trial, text=True, capture_output=True,
                                 env=dict(os.environ, GEODA_TRIAL=trial), timeout=45)

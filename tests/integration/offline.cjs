@@ -15,7 +15,9 @@ const mime = {
   '.wasm': 'application/wasm',
   '.css': 'text/css',
 };
-async function exercise(token, sql) {
+const teaching=process.argv.includes('--teaching');
+const sample=teaching?fs.readFileSync(path.join(process.argv[2],'Chicago.gda')):null;
+async function exercise(token, sql, teaching) {
   const results = [];
   const send = (body) => fetch(token, { method: 'POST', body: JSON.stringify(body) });
   const check = (ok, text) => {
@@ -30,6 +32,8 @@ async function exercise(token, sql) {
     throw Error(what);
   };
   try {
+    // Load the local fixture into the controller before cutting off the app.
+    const sample=teaching?await (await fetch(token+'/Chicago.gda')).blob():null;
     const versions = async () => (await caches.keys()).filter((k) => k.startsWith('geoda-next:'));
     const service = navigator.serviceWorker;
     let reg = await service.register('/app/offline.js', { updateViaCache: 'none' });
@@ -55,6 +59,7 @@ async function exercise(token, sql) {
     };
     check((await upgrade('broken')) === 'redundant', 'corrupt update installed');
     check((await versions()).join() === initial.join(), 'last known build lost');
+    let boots=0;
     async function boot() {
       await send({ phase: 'outage' });
       const iframe = document.createElement('iframe');
@@ -91,12 +96,29 @@ async function exercise(token, sql) {
         q(paris).click();
         await waitFor(() => q(paris).ariaSelected === 'true', 'offline query did not link');
       }
+      if(sample){
+        const win=iframe.contentWindow,input=win.document.querySelector('.bar input[type=file]');
+        const files=new win.DataTransfer();
+        files.items.add(new win.File([sample],'Chicago.gda'));
+        input.files=files.files;
+        input.dispatchEvent(new win.Event('change',{bubbles:true}));
+        const expected='207 / '+(1412).toLocaleString()+' selected';
+        await waitFor(()=>win.document.querySelector('.metrics strong')?.textContent.trim()===expected,
+          'offline Chicago project selection');
+      }
       iframe.src = '/app/classroom.html#2.12';
       await waitFor(
         () => iframe.contentDocument?.querySelector('#list [aria-current]')?.hash === '#2.12',
         'offline chapter unavailable'
       );
       check(iframe.contentDocument.querySelectorAll('#list a').length === 12, 'incomplete second volume');
+      const guide=iframe.contentDocument;
+      const complete=guide.querySelector('#complete'),progress=guide.querySelector('#progress progress');
+      check(progress.max===33&&progress.value===boots,'self-assessment lost across restart');
+      check(complete.ariaPressed===String(boots===1),'incorrect chapter completion');
+      complete.click();
+      check(progress.value===1-boots&&guide.querySelector('#list [aria-current]').dataset.done===String(boots===0),'mark or undo');
+      boots++;
       iframe.remove();
       await wait(250);
       return key;
@@ -111,6 +133,7 @@ async function exercise(token, sql) {
       ...(sql ? { sql, results } : {}),
       first,
       offlineChapter: '2.12',
+      ...(sample?{chicago:{selected:207,total:1412},progressRestored:true}:{}),
       initial: initial[0].split(':').at(-1),
       current: current[0].split(':').at(-1),
     });
@@ -155,10 +178,14 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
+  if(teaching&&phase==='initial'&&req.url===token+'/Chicago.gda'){
+    res.end(sample);
+    return;
+  }
   if (req.url === token) {
     res.setHeader('Content-Type', 'text/html');
     res.end('<!doctype html><body><script>(' + exercise + ')(' + JSON.stringify(token) + ',' +
-      JSON.stringify(process.env.GEODA_M14 || null).replaceAll('<', '\\u003c') + ')</script>');
+      JSON.stringify(process.env.GEODA_M14 || null).replaceAll('<', '\\u003c') + ',' + teaching + ')</script>');
     return;
   }
   if (phase === 'outage' && req.url.startsWith('/app/')) {
@@ -220,7 +247,8 @@ server.listen(0, '127.0.0.1', () => {
       '--no-first-run',
       '--no-default-browser-check',
       '--disable-background-networking',
-      '--app=http://127.0.0.1:' + server.address().port + token,
+      ...(process.env.GEODA_HEADLESS==='1'?['--headless=new','--enable-unsafe-webgpu']:[]),
+      (process.env.GEODA_HEADLESS==='1'?'':'--app=')+'http://127.0.0.1:' + server.address().port + token,
     ],
     { stdio: 'ignore' }
   );

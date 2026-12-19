@@ -1,0 +1,98 @@
+"""Create a new isolated Teaching Preview folder only after the classroom run."""
+import json
+import platform
+import shutil
+import subprocess
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+from candidate import assemble, smoke_bundle, verify
+from prepare import ROOT, digest
+
+NAME = "GeoDa Next 0.1 Teaching Preview"
+
+
+def require(value, message):
+    if not value:
+        raise ValueError(message)
+
+
+def copy_web(folder, build_id):
+    web = ROOT/"dist/web"
+    worker = web/"offline.js"
+    header, manifest, *_ = worker.read_text().splitlines()
+    require(header == f'const BUILD_ID="{build_id}";', "Web build changed after offline test")
+    assets = json.loads(manifest.removeprefix("const ASSETS=").removesuffix(";"))
+    require({"index.html", "classroom.html", "maplibre-gl-csp.js", "maplibre-gl-csp-worker.js",
+             "app.js", "geoda.wasm", "sql-worker.js"}.issubset(assets), "Missing offline resources")
+    # Never include stale files left in dist/web by other builds.
+    for name, expected in {**assets, "offline.js": digest(worker)}.items():
+        require(not Path(name).is_absolute() and ".." not in Path(name).parts, name)
+        target = folder/name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(web/name, target)
+        require(digest(target) == expected, f"Web resource mismatch: {name}")
+    return len(assets)
+
+
+def package(out):
+    require((platform.system(), platform.machine()) == ("Darwin", "arm64"), "Use macOS arm64")
+    def report(name):
+        data = json.loads((out/(name+".json")).read_bytes())
+        require(data["passed"] is True, name)
+        return data
+
+    offline, guide = report("offline"), report("guide")
+    require(offline["hits"] == 0 and offline["progressRestored"] and
+            offline["chicago"] == {"selected": 207, "total": 1412}, "Offline classroom test failed")
+    require(len(guide["bundled"]) == 33 and guide["workflows"] >= 161, "Incomplete guide")
+    require(report("table57")["updated"] == 207, "Unexpected Chicago selection")
+    for batch in [106, 138]:
+        report("book"+str(batch))
+    dest = ROOT/"dist"/out.name
+    archive = dest.with_suffix(".zip")
+    require(not dest.exists() and not archive.exists(), f"Already packaged: {dest}")
+    with tempfile.TemporaryDirectory(dir=ROOT/"dist", prefix=".staging-") as work:
+        stage = Path(work)/out.name
+        stage.mkdir()
+        count = copy_web(stage/"Web", offline["initial"])
+        bundle = assemble(stage).rename(stage/(NAME+".app"))
+        verify(bundle)
+        app = bundle/"Contents/Resources/app"
+        for name in ("maplibre-gl-csp.js", "maplibre-gl-csp-worker.js", "classroom.html"):
+            require(digest(app/"dist"/name) == digest(stage/"Web"/name), name)
+        require(all(NAME in f.read_text() for f in (app/"apps/desktop/index.html",
+                    stage/"Web/index.html", stage/"Web/classroom.html")), "Version label missing")
+        rpc = json.dumps(dict(jsonrpc="2.0", id=1, method="tools/list"))
+        reply = subprocess.check_output(["node", app/"tools/map-mcp.cjs"], cwd=stage,
+                                        input=rpc+"\n", text=True, timeout=15)
+        tools = json.loads(reply)["result"]["tools"]
+        palette = next(t for t in tools if t["name"] == "geoda_map_palette")
+        schemes = palette["inputSchema"]["properties"]["preset"]["enum"]
+        require(len(set(schemes)) == 24, "Incomplete desktop MCP palette catalog")
+        smoke_bundle(bundle)
+        shutil.copyfile(out/"Chicago.gda", stage/"Chicago.gda")
+        shutil.copyfile(ROOT/"docs/next/teaching-preview.md", stage/"README.md")
+        shutil.copyfile(ROOT/"COPYING", stage/"COPYING")
+        record = dict(name=NAME, platform="macOS arm64", signing="ad hoc", notarized=False,
+                      chapters=len(guide["bundled"]), exercises=guide["workflows"],
+                      practiceFiles=len(guide["practice"]), offlineResources=count,
+                      webBuild=offline["initial"], palettes=schemes,
+                      chicagoSHA256=digest(stage/"Chicago.gda"), chicago=offline["chicago"],
+                      stressTested=False)
+        (stage/"preview.json").write_text(json.dumps(record, indent=2)+"\n")
+        zipped = Path(work)/archive.name
+        subprocess.run(["ditto", "-c", "-k", "--keepParent", stage, zipped], check=True)
+        with zipfile.ZipFile(zipped) as payload:
+            require(payload.testzip() is None, "Corrupt ZIP entry")
+            require(payload.read(stage.name+"/preview.json") == (stage/"preview.json").read_bytes(),
+                    "Archive manifest mismatch")
+        stage.rename(dest)
+        zipped.rename(archive)
+    print("PASS Teaching Preview package", dest)
+
+
+if __name__ == "__main__":
+    package(Path(sys.argv[1]).resolve())
