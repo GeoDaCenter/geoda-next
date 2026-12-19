@@ -1,0 +1,43 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/3": {
+      "sections": [
+        "1/3.4",
+        "1/3.4.1",
+        "1/3.4.1.1",
+        "1/3.4.2"
+      ],
+      "result": {
+        "points": 9,
+        "distances": 36,
+        "edges": 8,
+        "length": 144.04941690702825,
+        "threshold": 29.154759474226502,
+        "chicagoEdges": 76,
+        "chicagoLength": 189111.59899786825,
+        "reached": [
+          "34",
+          "35",
+          "36",
+          "39",
+          "41",
+          "60"
+        ]
+      }
+    }
+  },
+  "negativeControls": 8,
+  "evidence": {
+    "native-visit49": "dc216245b42d9075628de154655e5a3f9e9201ed3037de4b330fecdc3a3a96e4",
+    "web-visit49": "5d8d91329b60863c1d5c2d9d96ac3444c8901fd0d1abf2b3483fda28f7efb13e",
+    "prim49": "ba8db9db75372c7243f36d74ceccba316508ed9ca5d1665dca90a97d834e5a3d",
+    "prim49-cca": "ba71077fc93706e97d602f8ba661ce7f3c43c42fa3a472b6e1abaae8c91bb40c"
+  },
+  "screenshots": {
+    "first49": "6044296e320afc460c93198bbe044f47163498a9c49d187107296b308d55e589",
+    "complete49": "0958ccf5145c2e43b633f782f956743f0de3b72c6f3106e5474ec524be17d4ea",
+    "chicago49": "b3244087df19fb8ebac60770d4149b3720d637a5b361f6fcdc27cfab89cddf7e"
+  }
+}

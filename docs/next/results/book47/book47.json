@@ -1,0 +1,61 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/4": {
+      "sections": [
+        "1/4.3.4",
+        "1/4.4.1.1",
+        "1/4.5.6",
+        "1/4.6.1.1",
+        "1/4.6.1.3"
+      ],
+      "result": {
+        "quantiles": [
+          37,
+          36,
+          38,
+          37,
+          36
+        ],
+        "linkedRanks": [
+          74,
+          111
+        ],
+        "ties": [
+          "2301505",
+          "2301604",
+          "2304400",
+          "2310803"
+        ],
+        "custom": {
+          "sanitation": [
+            0,
+            75,
+            95,
+            12,
+            2
+          ],
+          "infra": [
+            16,
+            139,
+            28,
+            1,
+            0
+          ]
+        }
+      }
+    }
+  },
+  "negativeControls": 13,
+  "evidence": {
+    "native-visit47": "9720d10df1a9e07fa2564b0b4287fce14555588df05fac1a1940e5da4d264271",
+    "web-visit47": "407fbf471cd615cf35f6e1681e844663130b3a67818a4c59d59a7db5552409c2"
+  },
+  "screenshots": {
+    "tied-class47": "ac100c64d8ec6488b529d6852e76914c1024b0bdcbca247353c7e3debea8ab96",
+    "tied-table47": "48c556040a41678daa49a8a9328a709ec099d14de13421c3c560d8d7b9e0f2c0",
+    "custom-labels47": "b532ffa3d203d8bfabc9577162d398c5559df19c15387e57dd044e76d7d704d9",
+    "custom-legend47": "a4aaf43131aa4eddda21f02ca0c378e75e2ec093f60876ac0b2a0d1664e0b7df"
+  }
+}

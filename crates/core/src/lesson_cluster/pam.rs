@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 
 #[path = "sampling23.rs"]
 mod sampling;
+mod steps48;
 type Distance<'a> = dyn Fn(usize, usize) -> f64 + 'a;
 
 #[derive(Deserialize)]
@@ -25,6 +26,12 @@ struct Config {
     samples: Option<usize>,
     sampling: Option<f64>,
     keep_medoids: Option<bool>,
+    #[serde(default)]
+    explain: bool,
+    #[serde(default)]
+    seed_rows: Vec<usize>,
+    #[serde(default)]
+    swaps: Vec<[usize; 2]>,
 }
 
 fn assign(d: &[Vec<f64>], medoids: &[usize]) -> Vec<(usize, f64, f64)> {
@@ -256,6 +263,11 @@ pub(super) fn run(ds: &Dataset, fields: &[String], opts: &Value) -> Result<Value
             )
         }
     };
+    if (!c.explain && (!c.seed_rows.is_empty() || !c.swaps.is_empty()))
+        || (c.explain && (sampled || c.initialization.as_deref() != Some("build")))
+    {
+        return Err("Use classic PAM with BUILD to inspect steps or choose starting IDs.".into());
+    }
     if !(2..=if sampled { 10000 } else { 3000 }).contains(&n)
         || !(2..=n.min(64)).contains(&c.k)
         || !(1..=1000).contains(&c.iterations)
@@ -297,16 +309,27 @@ pub(super) fn run(ds: &Dataset, fields: &[String], opts: &Value) -> Result<Value
     };
     let distance = |i: usize, j: usize| {
         if c.distance == "euclidean" {
-            z[i].iter()
+            let ss = z[i]
+                .iter()
                 .zip(&z[j])
                 .map(|(a, b)| (a - b) * (a - b))
-                .sum::<f64>()
+                .sum::<f64>();
+            if c.explain {
+                ss.sqrt()
+            } else {
+                ss
+            }
         } else {
-            z[i].iter()
+            let city = z[i]
+                .iter()
                 .zip(&z[j])
                 .map(|(a, b)| (a - b).abs())
-                .sum::<f64>()
-                .sqrt()
+                .sum::<f64>();
+            if c.explain {
+                city
+            } else {
+                city.sqrt()
+            }
         }
     };
     let (centers, swaps, details) = if sampled {
@@ -333,8 +356,12 @@ pub(super) fn run(ds: &Dataset, fields: &[String], opts: &Value) -> Result<Value
             Some("build") | None => None,
             _ => return Err("Select LAB or BUILD initialization.".into()),
         };
-        let (centers, _, swaps) = fit(&d, c.k, c.iterations, c.fast_swap == "on", init)?;
-        (centers, swaps, Value::Null)
+        if c.explain {
+            steps48::run(&d, c.k, c.iterations, &c.seed_rows, &c.swaps)?
+        } else {
+            let (centers, _, swaps) = fit(&d, c.k, c.iterations, c.fast_swap == "on", init)?;
+            (centers, swaps, Value::Null)
+        }
     };
     let groups = sampling::assign(n, &distance, &centers);
     let cost = groups.iter().map(|v| v.1).sum::<f64>();
@@ -366,6 +393,8 @@ pub(super) fn run(ds: &Dataset, fields: &[String], opts: &Value) -> Result<Value
     let mut result = json!({"groups":groups,"values":values,"medoids":slots,"metrics":{"sizes":sizes,"cost":cost,"swaps":swaps}});
     if sampled {
         result["sampling"] = details;
+    } else if c.explain {
+        result["pamSteps"] = details;
     }
     if sampled || c.initialization.is_some() || c.centroid.is_some() {
         result["distances"] = summary(
@@ -374,7 +403,7 @@ pub(super) fn run(ds: &Dataset, fields: &[String], opts: &Value) -> Result<Value
             &sets,
             &order,
             &centers,
-            c.distance == "manhattan",
+            c.distance == "manhattan" && !c.explain,
         );
         if !coordinates.is_empty() {
             result["coordinatesOfMedoids"] =

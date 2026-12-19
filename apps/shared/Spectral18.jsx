@@ -80,10 +80,12 @@ function Comparison({data,result:r,onSelect,selected}){
   </div>;
 }
 
+import {SpectralGraph48} from './Inspect48.jsx';
 export function SpectralSummary({data,result:r,run,onSelect,selected}){
   const s=r.statistics;
   const fmt=v=>v.toFixed(6);
   return <section>
+    {r.graphRow&&<SpectralGraph48 result={r} keys={data.keys} onSelect={onSelect}/>}
     <SaveHierarchy {...{data,run}} result={{labels:r.values,model:'spectral'}}/>
     <p>{s.edges.toLocaleString()} affinity edges · {s.components} connected components excluding isolates</p>
     {s.components>r.groups.length && <p role="status" data-spectral-degenerate="">

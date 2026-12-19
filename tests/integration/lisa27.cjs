@@ -17,7 +17,32 @@ const recipe={
   gearyLocal:lisa('gearyLocal','p_PHA10'), getis:lisa('getis','p_PHA10'), getisStar:lisa('getisStar','p_PHA10'),
 };
 const result=check('lisa27',recipe);
-const report={n:rows.length,seed,permutations,ranges,book:{}};
+// Full GeoDa C++ output from lisa27.py --full, not only legend totals.
+// Share the 99,999-permutation run with the earlier figure checks.
+const original=require('../reference/lisa46-legacy.json');
+const classic=require('../reference/lisa26-legacy.json');
+const cpp={revision:original.revision,comparisons:0,maxError:0};
+assert.equal(legacy.fixture,original.fixture);
+assert.equal(classic.fixture,original.fixture);
+assert.equal(original.seed,seed);
+assert.equal(original.permutations,permutations);
+assert.equal(original.ranges,ranges);
+for(const [kind,r] of Object.entries({...original.cases,lisa26:classic.cases[permutations]})){
+  const next=result[kind];
+  for(const column of ['p','quadrant','local']){
+    assert.equal(r[column].length,rows.length);
+    for(let i=0;i<rows.length;i++){
+      const a=next[column][i],b=r[column][i];
+      assert(Number.isFinite(a)&&Number.isFinite(b));
+      const error=Math.abs(a-b);
+      cpp.maxError=Math.max(cpp.maxError,error);
+      if(column==='local')assert(error<1e-12,[kind,column,i,a,b]);
+      else assert.equal(a,b,[kind,column,i,a,b].join(' '));
+      cpp.comparisons++;
+    }
+  }
+}
+const report={cpp,n:rows.length,seed,permutations,ranges,book:{}};
 const counts={
   lisa26:[453,42,48,12,15],medianLocal:[471,35,49,10,5],
   diffLocal:[412,57,78,11,12],year20:[418,51,69,16,16],

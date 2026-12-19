@@ -69,8 +69,9 @@ export async function copyPng(png){
   await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
 }
 
-export function LegendOptions({theme,index,compact,edit,apply,close}){
+export function LegendOptions({theme,index,compact,edit,apply,close,inspect}){
   const [style,set]=useState(()=>mapStyle(theme));
+  const ranks=theme.legend[index].ranks;
   const [status,notify]=useState('');
   const dialog=useRef(null);
   const change=patch=>{set(old=>({...old,...patch}));notify('')};
@@ -113,6 +114,16 @@ export function LegendOptions({theme,index,compact,edit,apply,close}){
           border:style.outlines?'1px solid '+style.outline:'none'}}/>
         {legendLabel(theme,theme.legend[index].label,compact,style)} ({theme.legend[index].count})
       </div>
+      {ranks&&inspect&&<div className="lg-ranks" style={{display:'grid',gap:6,marginTop:10}}>
+        <button type="button" data-rank={ranks.first} onClick={()=>{close();inspect(ranks.first)}}>
+          View ranks {ranks.first}–{ranks.last} in Table · {compact(ranks.min)} to {compact(ranks.max)}
+        </button>
+        {ranks.ties.length>0&&<small>Equal values stay together at a quantile break. Show the class in Table and go to a tie.</small>}
+        {ranks.ties.map(({first,last,value})=><button type="button" data-rank-tie={first} key={first}
+          title={'Sort '+theme.field+' ascending · '+value} onClick={()=>{close();inspect(first)}}>
+          {compact(value)} · {last-first+1} tied · ranks {first}–{last}
+        </button>)}
+      </div>}
       <div className="lg-grid">
         <label>Fill Color<input type="color" id="legend-fill" value={style.colors[index]} onChange={e=>fill(e.target.value)}/></label>
         <label>Outline Color<input type="color" id="legend-outline" value={style.outline} onChange={e=>change({outline:e.target.value})}/></label>

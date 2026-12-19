@@ -306,17 +306,18 @@ function createTools(engine, stage) {
   return async request => {
     switch (request?.op) {
       case 'catalog': return catalog();
+      case 'listLayers':
       case 'inspectCRS': {
         const {files}=request;
         if(!Array.isArray(files) || !files.length || files.length>12 ||
            files.some(f=>!(f.bytes instanceof Uint8Array) || typeof f.name!=='string') ||
            files.reduce((n,f)=>n+f.bytes.length,0)>64*1024*1024)
           throw Error('Choose a spatial layer up to 64 MiB.');
-        return engine.importFile('crs',files,true);
+        return engine.importFile('crs',files,request.op==='listLayers'?'layers':true);
       }
       case 'export':
       case 'exportSelected': return exportData(request,{query,describe,project,scalar,sqlite:engine.sqlite});
-      case 'merge': return merge(request,{tables,describe,query,project,scalar,label});
+      case 'merge': return merge(request,{tables,describe,query,project,scalar,label,layer});
       case 'bounds':
       case 'selection':
       case 'indicator':

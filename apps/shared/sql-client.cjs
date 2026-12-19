@@ -156,7 +156,7 @@ function version(epoch, layers) {
 }
 // File > Open and Add Layer use an independent, short-lived GDAL context.
 // It cannot overwrite or depend on the Table editor's temporary relations.
-async function readSpatial(start, files) {
+async function readSpatial(start, files, options) {
   if (!files.length || files.reduce((n,f) => n + f.bytes.byteLength, 0) > 64*1024*1024)
     throw Error('Select a spatial file up to 64 MiB.');
   const worker = start();
@@ -165,7 +165,7 @@ async function readSpatial(start, files) {
     const timeout = new Promise((_, reject) => {
       timer = setTimeout(() => reject(Error('Spatial import timed out.')), 120000);
     });
-    return await Promise.race([worker.request({op:'read',files}, files.map(f=>f.bytes.buffer)), timeout]);
+    return await Promise.race([worker.request({op:'read',files,options}, files.map(f=>f.bytes.buffer)), timeout]);
   } finally {
     clearTimeout(timer);
     worker.stop();

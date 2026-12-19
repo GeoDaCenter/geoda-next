@@ -1,6 +1,6 @@
 """Rebuild Oaxaca Chapter 17 references with the GeoDa source checkout.
 
-Run python3 -B tests/reference/lisa27.py runs/lisa27/ref. Uses the compiled
+Run python3 -B tests/reference/lisa27.py runs/lisa27/ref [--full]. Uses the compiled
 CMake objects only. No GUI, GeoDa project file or preprocessing in Rust.
 """
 import json
@@ -98,8 +98,8 @@ with source.open('w') as f:
                 print(a,b,file=f)
 target=tmp/'lisa.txt'
 seed=123456789
-perms=999
-subprocess.run([exe,source,'queen',str(perms),str(seed),'0.05',tmp/'oaxaca.gal',target],cwd=tmp,timeout=80,check=True)
+perms=99999 if "--full" in sys.argv[2:] else 999
+subprocess.run([exe,source,'queen',str(perms),str(seed),'0.05',tmp/'oaxaca.gal',target],cwd=tmp,timeout=600 if perms==99999 else 80,check=True)
 sources=['Explore/LisaCoordinator.cpp','Explore/AbstractCoordinator.cpp','Explore/LocalGearyCoordinator.cpp',
          'Explore/GStatCoordinator.cpp','GenUtils.cpp','ShapeOperations/PolysToContigWeights.cpp','ShapeOperations/GalWeight.cpp']
 out=dict(revision=subprocess.check_output(['git','-C',legacy.old,'rev-parse','HEAD'],text=True).strip(),
@@ -110,4 +110,4 @@ for j,name in enumerate(['medianLocal','gearyLocal','getis','getisStar']):
     local,p,q=zip(*[list(map(float,line[1+3*j:4+3*j])) for line in lines])
     out['cases'][name]=dict(local=local,p=p,quadrant=q)
     print(name,[sum(v<=.05 and k==i for v,k in zip(p,q)) for i in range(1,5)])
-Path(__file__).with_name('lisa27-legacy.json').write_text(json.dumps(out,allow_nan=False)+'\n')
+Path(__file__).with_name('lisa46-legacy.json' if perms==99999 else 'lisa27-legacy.json').write_text(json.dumps(out,allow_nan=False)+'\n')

@@ -1,0 +1,145 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "2/7": {
+      "sections": [
+        "2/7.3.1",
+        "2/7.3.2",
+        "2/7.3.4"
+      ],
+      "result": {
+        "path": {
+          "automatic": [
+            20,
+            14,
+            13,
+            12
+          ],
+          "book": [
+            20,
+            15,
+            13,
+            12
+          ],
+          "sums": [
+            43,
+            38,
+            27,
+            24,
+            25,
+            38,
+            33
+          ],
+          "centers": [
+            "4,7",
+            "3,7",
+            "3,5",
+            "2,5"
+          ],
+          "keys": [
+            "2",
+            "5"
+          ]
+        },
+        "starts": {
+          "lab": {
+            "medoids": [
+              274,
+              743,
+              566,
+              314,
+              607,
+              481,
+              334,
+              386
+            ],
+            "cost": 570.8751670436126,
+            "keys": [
+              "17031031900",
+              "17031081900",
+              "17031151200",
+              "17031221100",
+              "17031300600",
+              "17031381900",
+              "17031480200",
+              "17031671200"
+            ]
+          },
+          "build": {
+            "medoids": [
+              344,
+              566,
+              513,
+              765,
+              423,
+              334,
+              481,
+              438
+            ],
+            "cost": 570.4965070017029,
+            "keys": [
+              "17031031900",
+              "17031151200",
+              "17031230300",
+              "17031243500",
+              "17031381200",
+              "17031480200",
+              "17031630300",
+              "17031671900"
+            ]
+          }
+        },
+        "boundary": "Fig. 7.3 sums for IDs 2 and 6 are 38, not 32 and 37. Exact BUILD gains after 4 favor 1 or 2. For seeds 4/7, 7 to 1 saves six, while 4 to 3 saves five. The explicit second path follows the text."
+      }
+    },
+    "2/8": {
+      "sections": [
+        "2/8.3.1",
+        "2/8.4.1",
+        "2/8.4.2",
+        "2/8.4.3",
+        "2/8.5.2"
+      ],
+      "result": {
+        "graphs": {
+          "knn3": {
+            "degree": 2.5,
+            "ratio": 0.040813
+          },
+          "mutual3": {
+            "degree": 2,
+            "ratio": 0.006481
+          },
+          "knn6": {
+            "degree": 5.5,
+            "ratio": 0.025358
+          },
+          "sigma0.707107": {
+            "degree": 30.83075788303025,
+            "ratio": 0.39069
+          },
+          "sigma0.08": {
+            "degree": 0.5258000491308074,
+            "ratio": 0.040813
+          }
+        },
+        "boundary": "Inspect row 1. Symmetric normalized Laplacian has diagonal 1 on isolates too. Mutual 3 has more connected components than requested clusters; compare eigenvalues rather than an arbitrary basis of the null space."
+      }
+    }
+  },
+  "negativeControls": 12,
+  "evidence": {
+    "native-visit48": "4c4a9917fd7fdce2a4faec8bfba7caf25d74ef3812dd1fce214b6e6ffb0081be",
+    "web-visit48": "9e693bedc974d2e9f8ca28a7327e8a179178a0c3cd05e29e7d8a810199e6c05d",
+    "medoids48": "703f3663d52e206472488f3d1fcdc4a227298988a502c8a8e2155cbfb643c2e7",
+    "starts48": "06eb7bbef4d4f2bcd8f1262704e1e1f75c94e83597e436df762b387060c59ead",
+    "laplacian48": "55d84e8fdc5c671315e89e811403bb1761a59ae68db72b7d38f0522fe46d05b3"
+  },
+  "screenshots": {
+    "pam-steps48": "c64fc297ed6bf8f144ef70cae11d048a5537c2741580ee30ae3161ca38e6e222",
+    "initialization48": "04e7013037dc83d51020bad1044bb480ea7611adb8acb6cf4c8168c99c7fc91a",
+    "adjacency48": "b4c285f46ef71b2c92d30c0be3eef3f702ffec4f7743c993df995e8e255e3f10",
+    "gaussian48": "ee417a25d9a351c83790a028c035c4aebad98464d2a89ae3d4f7cb63f09783c7"
+  }
+}

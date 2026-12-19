@@ -1,8 +1,9 @@
 // Table > Merge. One row in the output for every active feature. Validate
 // both key domains before joining so repeated IDs never silently multiply rows.
 const {ident} = require('../sql/common.cjs');
+const {stack}=require('./stack45.cjs');
 
-async function merge(request, {tables,describe,query,project,scalar,label}) {
+async function merge(request, {tables,describe,query,project,scalar,label,layer}) {
   const {table,mode,currentKey,importKey,fields} = request;
   if (!['key','order'].includes(mode)) throw Error('Choose key values or record order.');
   const source = (await tables()).find(t=>t.name===table && t.name!=='geoda');
@@ -10,6 +11,7 @@ async function merge(request, {tables,describe,query,project,scalar,label}) {
   const left = await describe({name:'geoda'});
   const right = await describe(source);
   if (!Array.isArray(fields) || !fields.length) throw Error('Include at least one variable.');
+  if(request.stack===true)return stack(request,{left,right,joinKey,query,project,label,layer});
   const columns = left.columns.length - 2 + fields.length;
   if (columns > 512 || left.rows * columns > 8000000) throw Error('Too many table cells to merge.');
   const targets = new Set(left.columns.map(c=>c.name.toLowerCase()));

@@ -13,7 +13,7 @@ import { Grid } from '../shared/Grid.jsx';
 import { Legend, ThemeControls } from '../shared/Theme.jsx';
 import {mapEdit} from '../shared/Map33.jsx';
 import {MapImage33} from '../shared/MapImage33.jsx';
-import { database, convertSpatial } from './database.js';
+import { database, convertSpatial, packageFile } from './database.js';
 import { connect } from './client.js';
 import { createRenderer } from './renderer.js';
 
@@ -429,7 +429,7 @@ function Workspace({ core, initial, ready }) {
     if(view===2 || opening.current || gesture.current) return;
     const r=el.getBoundingClientRect();
     setBrushMenu({el,shape:el.dataset.selectionShape || 'rectangle',map:isMap(view),
-      pointLayer:project.pointLayer,background:project.background,
+      pointLayer:project.pointLayer,mapStyle:theme.mapStyle,
       activeWeights:project.activeWeights,neighbors:project.neighbors,x:e.clientX || r.left+8,y:e.clientY || r.top+8});
   }
   function chooseBrush(id) {
@@ -445,7 +445,7 @@ function Workspace({ core, initial, ready }) {
       window.dispatchEvent(new CustomEvent('geoda-selection',{detail:id}));
     } else if(id==='invert') command({op:'invert'});
     else if(id==='background') editLayer({action:id,index:0,value:!project.background});
-    else if(Object.hasOwn(rateTools,id)||Object.hasOwn(mapTools,id)||['heat30','connectivity','neighbors','neighborColors','mapType','saveCategories','editCategories','baseOptions','legendOptions','saveImage','copyImage'].includes(id))
+    else if(Object.hasOwn(rateTools,id)||Object.hasOwn(mapTools,id)||['heat30','connectivity','neighbors','neighborColors','mapType','saveCategories','editCategories','statusBar','outlineVisible','mapBoundary','baseOptions','legendOptions','saveImage','copyImage'].includes(id))
       window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:id}));
   }
   const retained = useRef(new Map());
@@ -607,7 +607,11 @@ function Workspace({ core, initial, ready }) {
           }}
         />
       )}
-      {picker && <Connect onClose={()=>setPicker(false)} onFiles={files=>pick(files,false)} onFile={()=>choose(false)} onSample={openSample} />}
+      {picker && <Connect onPackage={async(bytes,layer)=>{
+        const result=await packageFile(bytes,layer);
+        if(layer===null)return result;
+        await load([result]);
+      }} onClose={()=>setPicker(false)} onFiles={files=>pick(files,false)} onFile={()=>choose(false)} onSample={openSample} />}
       <div className="bar" inert={!!csv}>
         <h1>
           GeoDa <span>Next</span>
@@ -805,16 +809,19 @@ function Workspace({ core, initial, ready }) {
               <Legend
                 theme={theme}
                 selected={data.legendCounts} onEdit={openCategories} onStyle={style=>editLayer(mapEdit(project,theme,style))}
-                onSelect={(index) =>
-                  command({
+                onSelect={async(index,rank) => {
+                  await command({
                     op: 'legend',
                     base: data.rev,
                     field: theme.field,
                     method: theme.method,
                     k: theme.k,
                     index,
-                  })
-                }
+                  });
+                  if(rank!=null){
+                    window.dispatchEvent(new CustomEvent('geoda-selection',{detail:{type:'map-rank',epoch,field:theme.field,rank}}));
+                  }
+                }}
               />
             )}
             {i >= 4 && !mapDisabled && (

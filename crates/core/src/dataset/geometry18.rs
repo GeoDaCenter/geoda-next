@@ -86,26 +86,42 @@ fn squared(a: Point, b: Point) -> f64 {
     (a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2)
 }
 
-// Prim on the implicit complete graph, rooted at row zero as in GeoDa.
+// Prim on the implicit complete graph. GeoDa starts from row zero by default.
 // O(n) storage, deterministic ordering even for ties and zero-length edges.
-fn mst(points: &[Point]) -> Result<Vec<Edge>, String> {
+struct Tree {
+    edges: Vec<Edge>,
+    order: Vec<usize>,
+    max_min: f64,
+}
+
+fn mst(points: &[Point], root: usize) -> Result<Tree, String> {
     let n = points.len();
     if !(2..=10000).contains(&n) {
         return Err("Minimum Spanning Tree requires 2–10,000 records.".into());
     }
+    if root >= n {
+        return Err("Choose a starting observation in this layer.".into());
+    }
     let mut cost = vec![f64::INFINITY; n];
+    let mut nearest = vec![f64::INFINITY; n];
+    let mut order = Vec::with_capacity(n);
     let mut parent = vec![0; n];
     let mut done = vec![false; n];
-    cost[0] = 0.;
+    cost[root] = 0.;
     for _ in 0..n {
         let i = (0..n)
             .filter(|&i| !done[i])
             .min_by(|&i, &j| cost[i].total_cmp(&cost[j]))
             .unwrap();
         done[i] = true;
+        order.push(i);
         for j in 0..n {
             if !done[j] {
                 let d = squared(points[i], points[j]);
+                // Each unordered pair is visited once. Keep the maximum of
+                // the nearest distances independently of the parent edges.
+                nearest[i] = nearest[i].min(d);
+                nearest[j] = nearest[j].min(d);
                 if d < cost[j] {
                     parent[j] = i;
                     cost[j] = d;
@@ -113,7 +129,15 @@ fn mst(points: &[Point]) -> Result<Vec<Edge>, String> {
             }
         }
     }
-    Ok((1..n).map(|i| (i, parent[i], cost[i].sqrt())).collect())
+    let edges = (0..n)
+        .filter(|&i| i != root)
+        .map(|i| (i, parent[i], cost[i].sqrt()))
+        .collect();
+    Ok(Tree {
+        edges,
+        order,
+        max_min: nearest.into_iter().fold(0., f64::max).sqrt(),
+    })
 }
 
 // Clip a convex polygon at the perpendicular bisector, retaining the half
@@ -238,11 +262,41 @@ pub(crate) fn preview(ds: &Dataset, method: &str, options: &Value) -> Result<Val
     if ds.keys.len() > 50000 {
         return Err("Geometry preview supports up to 50,000 features".into());
     }
-    let p = points(ds, method, epsg)?;
+    let basis = if method == "tree" && options["center"] == "mean" {
+        "mean"
+    } else {
+        method
+    };
+    let p = points(ds, basis, epsg)?;
     let mut result =
         json!({"keys":ds.keys,"points":p,"method":method,"epsg":epsg,"columns":ds.columns});
     if method == "tree" {
-        result["edges"] = json!(mst(&p)?);
+        let root = match options.get("root") {
+            None => 0,
+            Some(v) => serde_json::from_value(v.clone()).map_err(|_| "Invalid starting row")?,
+        };
+        let tree = mst(&p, root)?;
+        result["edges"] = json!(tree.edges);
+        if options["trace"] == true {
+            result["order"] = json!(tree.order);
+            result["threshold"] = json!(tree.max_min);
+            result["areas"] = json!(ds.geometries.iter().any(|g| !matches!(g, Geometry::Point(_))));
+            // The graph at max-min guarantees neighbors, not connectivity.
+            // The tree is computed on the complete graph even if this layer
+            // has disconnected components at the displayed threshold.
+            if p.len() <= 128 {
+                let mut links = Vec::new();
+                for i in 0..p.len() {
+                    for j in i+1..p.len() {
+                        let d = squared(p[i], p[j]).sqrt();
+                        if d <= tree.max_min {
+                            links.push((i, j, d));
+                        }
+                    }
+                }
+                result["band"] = json!(links);
+            }
+        }
         let mut ids = vec![];
         // Place likely primary keys before other unique numeric attributes.
         let mut columns: Vec<_> = ds.columns.iter().enumerate().collect();
@@ -404,10 +458,11 @@ mod tests {
     #[test]
     fn mst_ties_zero_edges_and_atomic_layer_creation() {
         assert_eq!(
-            mst(&[[0., 0.], [0., 0.], [0., 1.], [1., 0.]]).unwrap(),
+            mst(&[[0., 0.], [0., 0.], [0., 1.], [1., 0.]], 0).unwrap().edges,
             [(1, 0, 0.), (2, 0, 1.), (3, 0, 1.)]
         );
-        assert!(mst(&[[0., 1.]]).is_err());
+        assert!(mst(&[[0., 1.]], 0).is_err());
+        assert!(mst(&[[0., 1.], [0., 0.]], 2).is_err());
         let ds =
             Dataset::from_geojson(include_bytes!("../../../../assets/demo/ChicagoCCA.geojson"))
                 .unwrap();

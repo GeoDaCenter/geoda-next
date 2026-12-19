@@ -82,6 +82,16 @@ module.exports = function database(send, state) {
     const info = await fs.stat(file);
     if (!info.isFile() || info.size > 64*1024*1024) throw Error('Choose a spatial file up to 64 MiB.');
     const {geojson} = await readSpatial(start, [{name:path.basename(file),bytes:await fs.readFile(file)}]);
+    return stageOpen(file,geojson);
+  }
+  async function packageFile(bytes,layer) {
+    const files=[{name:'database.gpkg',bytes}];
+    if(layer===null)return readSpatial(start,files,{list:true});
+    const {geojson}=await readSpatial(start,files,{layer});
+    const name=layer.replace(/[^\p{L}\p{N} _-]/gu,'_').slice(0,40).trim()||'features';
+    return stageOpen(name+'.gpkg',geojson);
+  }
+  async function stageOpen(file,geojson) {
     if (Buffer.byteLength(geojson) > 64*1024*1024) throw Error('Converted file exceeds 64 MiB.');
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'geoda-gdal-'));
     const name = path.parse(file).name + '.geojson';
@@ -113,5 +123,5 @@ module.exports = function database(send, state) {
       throw e;
     }
   }
-  return {...db, stageLayer, convert, shutdown, complete: result => pending.get(result.request)?.(result)};
+  return {...db, stageLayer, convert, packageFile, shutdown, complete: result => pending.get(result.request)?.(result)};
 };

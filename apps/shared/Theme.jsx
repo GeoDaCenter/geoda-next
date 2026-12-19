@@ -1,4 +1,4 @@
-import React,{useState,useEffect,useRef} from 'react';
+import React,{useState,useEffect,useLayoutEffect,useRef} from 'react';
 import {legendOrder,transpose,moveCategory} from './legend34.mjs';
 import {legendLabel,LegendOptions,ink,mapStyle} from './Map33.jsx';
 import { groupedFields } from './time20.mjs';
@@ -105,11 +105,19 @@ export function Legend({ theme, onSelect, selected, onEdit, onStyle }) {
   const [chosen,show]=useState(null),drag=useRef(null);
   useEffect(()=>{
     if(!onStyle)return;
-    const launch=e=>{if(e.detail==='legendOptions')show(0)};
+    const launch=e=>{
+      const style=mapStyle(theme);
+      switch(e.detail){
+        case 'legendOptions':show(0);break;
+        case 'statusBar':onStyle({...style,hide_status:!style.hide_status});break;
+        case 'outlineVisible':onStyle({...style,outlines:!style.outlines,boundary:false});break;
+        case 'mapBoundary':if(!style.outlines)onStyle({...style,boundary:!style.boundary});break;
+      }
+    };
     window.addEventListener('geoda-map-options',launch);
     return ()=>window.removeEventListener('geoda-map-options',launch);
-  },[!!onStyle]);
-  useEffect(()=>show(null),[theme?.field,theme?.method,theme?.k]);
+  },[onStyle,theme]);
+  useLayoutEffect(()=>show(null),[theme?.field,theme?.method,theme?.k]);
   if (!theme) return null;
   const style=theme.mapStyle;
   const order=legendOrder(theme);
@@ -123,7 +131,7 @@ export function Legend({ theme, onSelect, selected, onEdit, onStyle }) {
   return (
     <div className="gda-legend" role="list"
       style={style?{backgroundColor:style.background,color:ink(style.background),borderRadius:5}:undefined}
-      data-map-field={field} data-method={theme.method} data-k={theme.k} data-breaks={JSON.stringify(theme.breaks)} aria-label={field + ' legend, all observations'}>
+      data-map-field={field} data-map-boundary={!!style?.boundary} data-method={theme.method} data-k={theme.k} data-breaks={JSON.stringify(theme.breaks)} aria-label={field + ' legend, all observations'}>
       <style>{`
         .gda-legend{display:flex;align-items:center;gap:6px 14px;min-width:0;flex-wrap:wrap;
           color:#30465e;font:12px system-ui;font-variant-numeric:tabular-nums}
@@ -153,12 +161,14 @@ export function Legend({ theme, onSelect, selected, onEdit, onStyle }) {
         {definition?definition.title+' · '+field:field}
       </span>
       {order.map(index => {
-        const {label,count,color}=legend[index];
+        const {label,count,color,ranks}=legend[index];
+        const tied=ranks?.ties.reduce((n,t)=>n+t.last-t.first+1,0);
         const Tag = onSelect ? 'button' : 'span';
         const active = selected?.[index] || 0;
         const total = count.toLocaleString('en-US');
         const title = label + ' · ' + total + ' observations' +
-          (selected ? ' · ' + active + ' selected' : '');
+          (selected ? ' · ' + active + ' selected' : '') +
+          (tied?' · '+tied+' tied at breaks. Right-click to inspect ranks in Table.':'');
         return (
           <span role="listitem" className="gda-class" key={index}>
             <Tag
@@ -183,12 +193,13 @@ export function Legend({ theme, onSelect, selected, onEdit, onStyle }) {
                 {legendLabel(theme,label,compact)}
               </span>
               <span className="gda-class-total">({active > 0 ? active + '/' : ''}{total})</span>
+              {!!tied&&<small data-ties={tied} style={{color:'#805535',fontSize:11}}>{tied} tied</small>}
             </Tag>
           </span>
         );
       })}
       {chosen!==null && onStyle && legend[chosen] && <LegendOptions theme={theme} index={chosen} compact={compact}
-        edit={onEdit} apply={onStyle} close={()=>show(null)}/>}
+        edit={onEdit} inspect={onSelect?rank=>onSelect(chosen,rank):null} apply={onStyle} close={()=>show(null)}/>}
     </div>
   );
 }

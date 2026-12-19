@@ -1,0 +1,100 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/7": {
+      "sections": [
+        "1/7.5",
+        "1/7.5.1",
+        "1/7.5.1.2",
+        "1/7.5.2",
+        "1/7.5.2.2"
+      ],
+      "result": {
+        "previews": 6,
+        "retainedMoves": 3,
+        "panels": [
+          [
+            213,
+            75.42,
+            78.46,
+            0.052
+          ],
+          [
+            215,
+            73.69,
+            79.53,
+            0.0
+          ],
+          [
+            87,
+            79.01,
+            77.02,
+            0.348
+          ],
+          [
+            93,
+            -0.217,
+            -0.303,
+            0.0012
+          ],
+          [
+            77,
+            -0.39,
+            -0.266,
+            0.3871
+          ],
+          [
+            33,
+            0.056,
+            -0.307,
+            0.0071
+          ]
+        ]
+      }
+    },
+    "1/9": {
+      "sections": [
+        "1/9.3",
+        "1/9.3.3"
+      ],
+      "result": {
+        "periods": [
+          "2000",
+          "2010",
+          "2020"
+        ],
+        "cuts": [
+          11,
+          22,
+          33,
+          44,
+          55
+        ],
+        "atLeast33": [
+          5,
+          48,
+          84
+        ],
+        "linked": [
+          "20091",
+          "20157",
+          "20350",
+          "20375",
+          "20409"
+        ]
+      }
+    }
+  },
+  "negativeControls": 11,
+  "evidence": {
+    "native-visit43": "05ac91f0cbac5e720aaa60ac4780ce51d72c1d5999f55565af738cb2bda95583",
+    "web-visit43": "4dfd12025d41d4a7bf7e0ca501c5e663a68de841039f74273853e98319ff8c55"
+  },
+  "screenshots": {
+    "spatial-means43": "f90041bf66b2e7417dee10a9513523d64a22dd4cdfe77127cb801f1aabf20a26",
+    "spatial-regimes43": "c195333d3e18a856ab0b1f694920286de83f2148b045c3d6598195be1ec51963",
+    "car-map-breaks43": "7435b2c990c65c5286ec4ca698ba46b8feffd5741ea620955922ba32a17c077d",
+    "car-map-player43": "5942181e3b27d44cb3d671a99d1b1360bc924094546fa9f90e0888ae635da35f"
+  }
+}

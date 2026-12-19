@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
+import { Database45 } from './Database45.jsx';
 import {datasetFiles} from './data32.mjs';
 import samples from './samples.json';
 import book from './book-samples.json';
@@ -7,7 +8,7 @@ function normalized(text) {
   return text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
 }
 
-export function Connect({onFile, onSample, onClose, onFiles}) {
+export function Connect({onFile, onSample, onClose, onFiles, onPackage}) {
   const [error,warning]=useState('');
   const [over,drag]=useState(false);
   function drop(e){
@@ -50,9 +51,9 @@ export function Connect({onFile, onSample, onClose, onFiles}) {
     <style>{css}</style>
     <div className="co-title"><strong id="connect-title">Connect to Data Source</strong>
       <button aria-label="Close" onClick={onClose}>×</button></div>
-    <div className="co-tabs">{['File','Sample Data'].map(t=><button key={t} aria-pressed={t===tab}
+    <div className="co-tabs">{['File','Sample Data',...(onPackage?['Database']:[])].map(t=><button key={t} data-source={t} aria-pressed={t===tab}
       onClick={()=>setTab(t)}>{t}</button>)}</div>
-    {tab==='File' ? <div className="co-file">
+    {tab==='Database'?<Database45 {...{onPackage,onClose}}/>:tab==='File' ? <div className="co-file">
       <strong>Drop files here</strong>
       <p>GeoJSON, Shapefile, GeoPackage, GML, FlatGeobuf, CSV, TSV or GeoDa Next project</p>
       <p>{window.geo?.drop?'Drop a .shp to include its companion files from the same folder.':'Drop a .shp with its .dbf and, for projected coordinates, .prj.'}</p>
@@ -91,8 +92,8 @@ export function Connect({onFile, onSample, onClose, onFiles}) {
     </>}
     <div className="co-bottom"><div>{tab==='Sample Data'?'Textbook samples · Available offline':''}</div>
       <button onClick={onClose}>Cancel</button>
-      <button id="connect-open" disabled={tab==='Sample Data' && !id}
-        onClick={()=>open(tab==='File' ? null : id)}>Open</button>
+      {tab!=='Database'&&<button id="connect-open" disabled={tab==='Sample Data' && !id}
+        onClick={()=>open(tab==='File' ? null : id)}>Open</button>}
     </div>
   </dialog>;
 }

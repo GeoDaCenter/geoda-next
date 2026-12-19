@@ -1,0 +1,1419 @@
+{
+  "fixture": "24ef366e8f2575f9b7e9306fcb108c2eb0f6f90af182b928476a54585d4f2f46",
+  "rows": 7,
+  "sums": [
+    43,
+    38,
+    27,
+    24,
+    25,
+    38,
+    33
+  ],
+  "chapter": "https://lanselin.github.io/introbook_vol2/kmedoids.html",
+  "manual": {
+    "build": [
+      {
+        "chosen": 3,
+        "minimum": 3,
+        "trials": [
+          {
+            "objective": 43,
+            "slot": 0
+          },
+          {
+            "objective": 38,
+            "slot": 1
+          },
+          {
+            "objective": 27,
+            "slot": 2
+          },
+          {
+            "objective": 24,
+            "slot": 3
+          },
+          {
+            "objective": 25,
+            "slot": 4
+          },
+          {
+            "objective": 38,
+            "slot": 5
+          },
+          {
+            "objective": 33,
+            "slot": 6
+          }
+        ]
+      },
+      {
+        "chosen": 6,
+        "minimum": 0,
+        "trials": [
+          {
+            "objective": 14,
+            "slot": 0
+          },
+          {
+            "objective": 14,
+            "slot": 1
+          },
+          {
+            "objective": 15,
+            "slot": 2
+          },
+          {
+            "objective": 21,
+            "slot": 4
+          },
+          {
+            "objective": 20,
+            "slot": 5
+          },
+          {
+            "objective": 20,
+            "slot": 6
+          }
+        ]
+      }
+    ],
+    "distances": [
+      [
+        0,
+        3,
+        4,
+        7,
+        8,
+        11,
+        10
+      ],
+      [
+        3,
+        0,
+        3,
+        6,
+        7,
+        10,
+        9
+      ],
+      [
+        4,
+        3,
+        0,
+        3,
+        4,
+        7,
+        6
+      ],
+      [
+        7,
+        6,
+        3,
+        0,
+        1,
+        4,
+        3
+      ],
+      [
+        8,
+        7,
+        4,
+        1,
+        0,
+        3,
+        2
+      ],
+      [
+        11,
+        10,
+        7,
+        4,
+        3,
+        0,
+        3
+      ],
+      [
+        10,
+        9,
+        6,
+        3,
+        2,
+        3,
+        0
+      ]
+    ],
+    "steps": [
+      {
+        "assignment": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          6,
+          6
+        ],
+        "choice": 1,
+        "cost": 20,
+        "medoids": [
+          3,
+          6
+        ],
+        "minimum": 1,
+        "trials": [
+          {
+            "delta": -5,
+            "gain": -10,
+            "insert": 0,
+            "penalty": 5,
+            "remove": 3
+          },
+          {
+            "delta": -6,
+            "gain": -10,
+            "insert": 0,
+            "penalty": 4,
+            "remove": 6
+          },
+          {
+            "delta": -6,
+            "gain": -10,
+            "insert": 1,
+            "penalty": 4,
+            "remove": 3
+          },
+          {
+            "delta": -6,
+            "gain": -10,
+            "insert": 1,
+            "penalty": 4,
+            "remove": 6
+          },
+          {
+            "delta": -5,
+            "gain": -9,
+            "insert": 2,
+            "penalty": 4,
+            "remove": 3
+          },
+          {
+            "delta": -5,
+            "gain": -9,
+            "insert": 2,
+            "penalty": 4,
+            "remove": 6
+          },
+          {
+            "delta": 3,
+            "gain": -1,
+            "insert": 4,
+            "penalty": 4,
+            "remove": 3
+          },
+          {
+            "delta": 1,
+            "gain": -1,
+            "insert": 4,
+            "penalty": 2,
+            "remove": 6
+          },
+          {
+            "delta": 10,
+            "gain": -3,
+            "insert": 5,
+            "penalty": 13,
+            "remove": 3
+          },
+          {
+            "delta": 0,
+            "gain": -3,
+            "insert": 5,
+            "penalty": 3,
+            "remove": 6
+          }
+        ]
+      },
+      {
+        "assignment": [
+          0,
+          0,
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        "choice": 4,
+        "cost": 14,
+        "medoids": [
+          3,
+          0
+        ],
+        "minimum": 4,
+        "trials": [
+          {
+            "delta": 21,
+            "gain": -3,
+            "insert": 1,
+            "penalty": 24,
+            "remove": 3
+          },
+          {
+            "delta": 0,
+            "gain": -3,
+            "insert": 1,
+            "penalty": 3,
+            "remove": 0
+          },
+          {
+            "delta": 9,
+            "gain": -3,
+            "insert": 2,
+            "penalty": 12,
+            "remove": 3
+          },
+          {
+            "delta": 1,
+            "gain": -3,
+            "insert": 2,
+            "penalty": 4,
+            "remove": 0
+          },
+          {
+            "delta": -1,
+            "gain": -3,
+            "insert": 4,
+            "penalty": 2,
+            "remove": 3
+          },
+          {
+            "delta": 7,
+            "gain": -3,
+            "insert": 4,
+            "penalty": 10,
+            "remove": 0
+          },
+          {
+            "delta": 3,
+            "gain": -4,
+            "insert": 5,
+            "penalty": 7,
+            "remove": 3
+          },
+          {
+            "delta": 6,
+            "gain": -4,
+            "insert": 5,
+            "penalty": 10,
+            "remove": 0
+          },
+          {
+            "delta": 1,
+            "gain": -4,
+            "insert": 6,
+            "penalty": 5,
+            "remove": 3
+          },
+          {
+            "delta": 6,
+            "gain": -4,
+            "insert": 6,
+            "penalty": 10,
+            "remove": 0
+          }
+        ]
+      },
+      {
+        "assignment": [
+          0,
+          0,
+          4,
+          4,
+          4,
+          4,
+          4
+        ],
+        "choice": 1,
+        "cost": 13,
+        "medoids": [
+          4,
+          0
+        ],
+        "minimum": 1,
+        "trials": [
+          {
+            "delta": 22,
+            "gain": -4,
+            "insert": 1,
+            "penalty": 26,
+            "remove": 4
+          },
+          {
+            "delta": -1,
+            "gain": -4,
+            "insert": 1,
+            "penalty": 3,
+            "remove": 0
+          },
+          {
+            "delta": 10,
+            "gain": -4,
+            "insert": 2,
+            "penalty": 14,
+            "remove": 4
+          },
+          {
+            "delta": 0,
+            "gain": -4,
+            "insert": 2,
+            "penalty": 4,
+            "remove": 0
+          },
+          {
+            "delta": 1,
+            "gain": -2,
+            "insert": 3,
+            "penalty": 3,
+            "remove": 4
+          },
+          {
+            "delta": 8,
+            "gain": -2,
+            "insert": 3,
+            "penalty": 10,
+            "remove": 0
+          },
+          {
+            "delta": 4,
+            "gain": -3,
+            "insert": 5,
+            "penalty": 7,
+            "remove": 4
+          },
+          {
+            "delta": 9,
+            "gain": -3,
+            "insert": 5,
+            "penalty": 12,
+            "remove": 0
+          },
+          {
+            "delta": 2,
+            "gain": -2,
+            "insert": 6,
+            "penalty": 4,
+            "remove": 4
+          },
+          {
+            "delta": 10,
+            "gain": -2,
+            "insert": 6,
+            "penalty": 12,
+            "remove": 0
+          }
+        ]
+      },
+      {
+        "assignment": [
+          1,
+          1,
+          1,
+          4,
+          4,
+          4,
+          4
+        ],
+        "choice": null,
+        "cost": 12,
+        "medoids": [
+          4,
+          1
+        ],
+        "minimum": null,
+        "trials": [
+          {
+            "delta": 23,
+            "gain": -3,
+            "insert": 0,
+            "penalty": 26,
+            "remove": 4
+          },
+          {
+            "delta": 1,
+            "gain": -3,
+            "insert": 0,
+            "penalty": 4,
+            "remove": 1
+          },
+          {
+            "delta": 11,
+            "gain": -3,
+            "insert": 2,
+            "penalty": 14,
+            "remove": 4
+          },
+          {
+            "delta": 1,
+            "gain": -3,
+            "insert": 2,
+            "penalty": 4,
+            "remove": 1
+          },
+          {
+            "delta": 2,
+            "gain": -1,
+            "insert": 3,
+            "penalty": 3,
+            "remove": 4
+          },
+          {
+            "delta": 9,
+            "gain": -1,
+            "insert": 3,
+            "penalty": 10,
+            "remove": 1
+          },
+          {
+            "delta": 4,
+            "gain": -3,
+            "insert": 5,
+            "penalty": 7,
+            "remove": 4
+          },
+          {
+            "delta": 10,
+            "gain": -3,
+            "insert": 5,
+            "penalty": 13,
+            "remove": 1
+          },
+          {
+            "delta": 2,
+            "gain": -2,
+            "insert": 6,
+            "penalty": 4,
+            "remove": 4
+          },
+          {
+            "delta": 11,
+            "gain": -2,
+            "insert": 6,
+            "penalty": 13,
+            "remove": 1
+          }
+        ]
+      }
+    ]
+  },
+  "book": {
+    "build": [
+      {
+        "chosen": 3,
+        "minimum": 3,
+        "trials": [
+          {
+            "objective": 43,
+            "slot": 0
+          },
+          {
+            "objective": 38,
+            "slot": 1
+          },
+          {
+            "objective": 27,
+            "slot": 2
+          },
+          {
+            "objective": 24,
+            "slot": 3
+          },
+          {
+            "objective": 25,
+            "slot": 4
+          },
+          {
+            "objective": 38,
+            "slot": 5
+          },
+          {
+            "objective": 33,
+            "slot": 6
+          }
+        ]
+      },
+      {
+        "chosen": 6,
+        "minimum": 0,
+        "trials": [
+          {
+            "objective": 14,
+            "slot": 0
+          },
+          {
+            "objective": 14,
+            "slot": 1
+          },
+          {
+            "objective": 15,
+            "slot": 2
+          },
+          {
+            "objective": 21,
+            "slot": 4
+          },
+          {
+            "objective": 20,
+            "slot": 5
+          },
+          {
+            "objective": 20,
+            "slot": 6
+          }
+        ]
+      }
+    ],
+    "distances": [
+      [
+        0,
+        3,
+        4,
+        7,
+        8,
+        11,
+        10
+      ],
+      [
+        3,
+        0,
+        3,
+        6,
+        7,
+        10,
+        9
+      ],
+      [
+        4,
+        3,
+        0,
+        3,
+        4,
+        7,
+        6
+      ],
+      [
+        7,
+        6,
+        3,
+        0,
+        1,
+        4,
+        3
+      ],
+      [
+        8,
+        7,
+        4,
+        1,
+        0,
+        3,
+        2
+      ],
+      [
+        11,
+        10,
+        7,
+        4,
+        3,
+        0,
+        3
+      ],
+      [
+        10,
+        9,
+        6,
+        3,
+        2,
+        3,
+        0
+      ]
+    ],
+    "steps": [
+      {
+        "assignment": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          6,
+          6
+        ],
+        "choice": 4,
+        "cost": 20,
+        "medoids": [
+          3,
+          6
+        ],
+        "minimum": 1,
+        "trials": [
+          {
+            "delta": -5,
+            "gain": -10,
+            "insert": 0,
+            "penalty": 5,
+            "remove": 3
+          },
+          {
+            "delta": -6,
+            "gain": -10,
+            "insert": 0,
+            "penalty": 4,
+            "remove": 6
+          },
+          {
+            "delta": -6,
+            "gain": -10,
+            "insert": 1,
+            "penalty": 4,
+            "remove": 3
+          },
+          {
+            "delta": -6,
+            "gain": -10,
+            "insert": 1,
+            "penalty": 4,
+            "remove": 6
+          },
+          {
+            "delta": -5,
+            "gain": -9,
+            "insert": 2,
+            "penalty": 4,
+            "remove": 3
+          },
+          {
+            "delta": -5,
+            "gain": -9,
+            "insert": 2,
+            "penalty": 4,
+            "remove": 6
+          },
+          {
+            "delta": 3,
+            "gain": -1,
+            "insert": 4,
+            "penalty": 4,
+            "remove": 3
+          },
+          {
+            "delta": 1,
+            "gain": -1,
+            "insert": 4,
+            "penalty": 2,
+            "remove": 6
+          },
+          {
+            "delta": 10,
+            "gain": -3,
+            "insert": 5,
+            "penalty": 13,
+            "remove": 3
+          },
+          {
+            "delta": 0,
+            "gain": -3,
+            "insert": 5,
+            "penalty": 3,
+            "remove": 6
+          }
+        ]
+      },
+      {
+        "assignment": [
+          2,
+          2,
+          2,
+          2,
+          6,
+          6,
+          6
+        ],
+        "choice": 7,
+        "cost": 15,
+        "medoids": [
+          2,
+          6
+        ],
+        "minimum": 7,
+        "trials": [
+          {
+            "delta": 0,
+            "gain": -4,
+            "insert": 0,
+            "penalty": 4,
+            "remove": 2
+          },
+          {
+            "delta": 8,
+            "gain": -4,
+            "insert": 0,
+            "penalty": 12,
+            "remove": 6
+          },
+          {
+            "delta": -1,
+            "gain": -4,
+            "insert": 1,
+            "penalty": 3,
+            "remove": 2
+          },
+          {
+            "delta": 8,
+            "gain": -4,
+            "insert": 1,
+            "penalty": 12,
+            "remove": 6
+          },
+          {
+            "delta": 5,
+            "gain": -4,
+            "insert": 3,
+            "penalty": 9,
+            "remove": 2
+          },
+          {
+            "delta": 0,
+            "gain": -4,
+            "insert": 3,
+            "penalty": 4,
+            "remove": 6
+          },
+          {
+            "delta": 8,
+            "gain": -4,
+            "insert": 4,
+            "penalty": 12,
+            "remove": 2
+          },
+          {
+            "delta": -2,
+            "gain": -4,
+            "insert": 4,
+            "penalty": 2,
+            "remove": 6
+          },
+          {
+            "delta": 15,
+            "gain": -3,
+            "insert": 5,
+            "penalty": 18,
+            "remove": 2
+          },
+          {
+            "delta": 1,
+            "gain": -3,
+            "insert": 5,
+            "penalty": 4,
+            "remove": 6
+          }
+        ]
+      },
+      {
+        "assignment": [
+          2,
+          2,
+          2,
+          4,
+          4,
+          4,
+          4
+        ],
+        "choice": 2,
+        "cost": 13,
+        "medoids": [
+          2,
+          4
+        ],
+        "minimum": 2,
+        "trials": [
+          {
+            "delta": 0,
+            "gain": -4,
+            "insert": 0,
+            "penalty": 4,
+            "remove": 2
+          },
+          {
+            "delta": 10,
+            "gain": -4,
+            "insert": 0,
+            "penalty": 14,
+            "remove": 4
+          },
+          {
+            "delta": -1,
+            "gain": -4,
+            "insert": 1,
+            "penalty": 3,
+            "remove": 2
+          },
+          {
+            "delta": 10,
+            "gain": -4,
+            "insert": 1,
+            "penalty": 14,
+            "remove": 4
+          },
+          {
+            "delta": 8,
+            "gain": -1,
+            "insert": 3,
+            "penalty": 9,
+            "remove": 2
+          },
+          {
+            "delta": 2,
+            "gain": -1,
+            "insert": 3,
+            "penalty": 3,
+            "remove": 4
+          },
+          {
+            "delta": 9,
+            "gain": -3,
+            "insert": 5,
+            "penalty": 12,
+            "remove": 2
+          },
+          {
+            "delta": 3,
+            "gain": -3,
+            "insert": 5,
+            "penalty": 6,
+            "remove": 4
+          },
+          {
+            "delta": 10,
+            "gain": -2,
+            "insert": 6,
+            "penalty": 12,
+            "remove": 2
+          },
+          {
+            "delta": 2,
+            "gain": -2,
+            "insert": 6,
+            "penalty": 4,
+            "remove": 4
+          }
+        ]
+      },
+      {
+        "assignment": [
+          1,
+          1,
+          1,
+          4,
+          4,
+          4,
+          4
+        ],
+        "choice": null,
+        "cost": 12,
+        "medoids": [
+          1,
+          4
+        ],
+        "minimum": null,
+        "trials": [
+          {
+            "delta": 1,
+            "gain": -3,
+            "insert": 0,
+            "penalty": 4,
+            "remove": 1
+          },
+          {
+            "delta": 23,
+            "gain": -3,
+            "insert": 0,
+            "penalty": 26,
+            "remove": 4
+          },
+          {
+            "delta": 1,
+            "gain": -3,
+            "insert": 2,
+            "penalty": 4,
+            "remove": 1
+          },
+          {
+            "delta": 11,
+            "gain": -3,
+            "insert": 2,
+            "penalty": 14,
+            "remove": 4
+          },
+          {
+            "delta": 9,
+            "gain": -1,
+            "insert": 3,
+            "penalty": 10,
+            "remove": 1
+          },
+          {
+            "delta": 2,
+            "gain": -1,
+            "insert": 3,
+            "penalty": 3,
+            "remove": 4
+          },
+          {
+            "delta": 10,
+            "gain": -3,
+            "insert": 5,
+            "penalty": 13,
+            "remove": 1
+          },
+          {
+            "delta": 4,
+            "gain": -3,
+            "insert": 5,
+            "penalty": 7,
+            "remove": 4
+          },
+          {
+            "delta": 11,
+            "gain": -2,
+            "insert": 6,
+            "penalty": 13,
+            "remove": 1
+          },
+          {
+            "delta": 2,
+            "gain": -2,
+            "insert": 6,
+            "penalty": 4,
+            "remove": 4
+          }
+        ]
+      }
+    ]
+  },
+  "greedy": {
+    "build": [
+      {
+        "chosen": 3,
+        "minimum": 3,
+        "trials": [
+          {
+            "objective": 43,
+            "slot": 0
+          },
+          {
+            "objective": 38,
+            "slot": 1
+          },
+          {
+            "objective": 27,
+            "slot": 2
+          },
+          {
+            "objective": 24,
+            "slot": 3
+          },
+          {
+            "objective": 25,
+            "slot": 4
+          },
+          {
+            "objective": 38,
+            "slot": 5
+          },
+          {
+            "objective": 33,
+            "slot": 6
+          }
+        ]
+      },
+      {
+        "chosen": 0,
+        "minimum": 0,
+        "trials": [
+          {
+            "objective": 14,
+            "slot": 0
+          },
+          {
+            "objective": 14,
+            "slot": 1
+          },
+          {
+            "objective": 15,
+            "slot": 2
+          },
+          {
+            "objective": 21,
+            "slot": 4
+          },
+          {
+            "objective": 20,
+            "slot": 5
+          },
+          {
+            "objective": 20,
+            "slot": 6
+          }
+        ]
+      }
+    ],
+    "distances": [
+      [
+        0,
+        3,
+        4,
+        7,
+        8,
+        11,
+        10
+      ],
+      [
+        3,
+        0,
+        3,
+        6,
+        7,
+        10,
+        9
+      ],
+      [
+        4,
+        3,
+        0,
+        3,
+        4,
+        7,
+        6
+      ],
+      [
+        7,
+        6,
+        3,
+        0,
+        1,
+        4,
+        3
+      ],
+      [
+        8,
+        7,
+        4,
+        1,
+        0,
+        3,
+        2
+      ],
+      [
+        11,
+        10,
+        7,
+        4,
+        3,
+        0,
+        3
+      ],
+      [
+        10,
+        9,
+        6,
+        3,
+        2,
+        3,
+        0
+      ]
+    ],
+    "steps": [
+      {
+        "assignment": [
+          0,
+          0,
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        "choice": 4,
+        "cost": 14,
+        "medoids": [
+          3,
+          0
+        ],
+        "minimum": 4,
+        "trials": [
+          {
+            "delta": 21,
+            "gain": -3,
+            "insert": 1,
+            "penalty": 24,
+            "remove": 3
+          },
+          {
+            "delta": 0,
+            "gain": -3,
+            "insert": 1,
+            "penalty": 3,
+            "remove": 0
+          },
+          {
+            "delta": 9,
+            "gain": -3,
+            "insert": 2,
+            "penalty": 12,
+            "remove": 3
+          },
+          {
+            "delta": 1,
+            "gain": -3,
+            "insert": 2,
+            "penalty": 4,
+            "remove": 0
+          },
+          {
+            "delta": -1,
+            "gain": -3,
+            "insert": 4,
+            "penalty": 2,
+            "remove": 3
+          },
+          {
+            "delta": 7,
+            "gain": -3,
+            "insert": 4,
+            "penalty": 10,
+            "remove": 0
+          },
+          {
+            "delta": 3,
+            "gain": -4,
+            "insert": 5,
+            "penalty": 7,
+            "remove": 3
+          },
+          {
+            "delta": 6,
+            "gain": -4,
+            "insert": 5,
+            "penalty": 10,
+            "remove": 0
+          },
+          {
+            "delta": 1,
+            "gain": -4,
+            "insert": 6,
+            "penalty": 5,
+            "remove": 3
+          },
+          {
+            "delta": 6,
+            "gain": -4,
+            "insert": 6,
+            "penalty": 10,
+            "remove": 0
+          }
+        ]
+      },
+      {
+        "assignment": [
+          0,
+          0,
+          4,
+          4,
+          4,
+          4,
+          4
+        ],
+        "choice": 1,
+        "cost": 13,
+        "medoids": [
+          4,
+          0
+        ],
+        "minimum": 1,
+        "trials": [
+          {
+            "delta": 22,
+            "gain": -4,
+            "insert": 1,
+            "penalty": 26,
+            "remove": 4
+          },
+          {
+            "delta": -1,
+            "gain": -4,
+            "insert": 1,
+            "penalty": 3,
+            "remove": 0
+          },
+          {
+            "delta": 10,
+            "gain": -4,
+            "insert": 2,
+            "penalty": 14,
+            "remove": 4
+          },
+          {
+            "delta": 0,
+            "gain": -4,
+            "insert": 2,
+            "penalty": 4,
+            "remove": 0
+          },
+          {
+            "delta": 1,
+            "gain": -2,
+            "insert": 3,
+            "penalty": 3,
+            "remove": 4
+          },
+          {
+            "delta": 8,
+            "gain": -2,
+            "insert": 3,
+            "penalty": 10,
+            "remove": 0
+          },
+          {
+            "delta": 4,
+            "gain": -3,
+            "insert": 5,
+            "penalty": 7,
+            "remove": 4
+          },
+          {
+            "delta": 9,
+            "gain": -3,
+            "insert": 5,
+            "penalty": 12,
+            "remove": 0
+          },
+          {
+            "delta": 2,
+            "gain": -2,
+            "insert": 6,
+            "penalty": 4,
+            "remove": 4
+          },
+          {
+            "delta": 10,
+            "gain": -2,
+            "insert": 6,
+            "penalty": 12,
+            "remove": 0
+          }
+        ]
+      },
+      {
+        "assignment": [
+          1,
+          1,
+          1,
+          4,
+          4,
+          4,
+          4
+        ],
+        "choice": null,
+        "cost": 12,
+        "medoids": [
+          4,
+          1
+        ],
+        "minimum": null,
+        "trials": [
+          {
+            "delta": 23,
+            "gain": -3,
+            "insert": 0,
+            "penalty": 26,
+            "remove": 4
+          },
+          {
+            "delta": 1,
+            "gain": -3,
+            "insert": 0,
+            "penalty": 4,
+            "remove": 1
+          },
+          {
+            "delta": 11,
+            "gain": -3,
+            "insert": 2,
+            "penalty": 14,
+            "remove": 4
+          },
+          {
+            "delta": 1,
+            "gain": -3,
+            "insert": 2,
+            "penalty": 4,
+            "remove": 1
+          },
+          {
+            "delta": 2,
+            "gain": -1,
+            "insert": 3,
+            "penalty": 3,
+            "remove": 4
+          },
+          {
+            "delta": 9,
+            "gain": -1,
+            "insert": 3,
+            "penalty": 10,
+            "remove": 1
+          },
+          {
+            "delta": 4,
+            "gain": -3,
+            "insert": 5,
+            "penalty": 7,
+            "remove": 4
+          },
+          {
+            "delta": 10,
+            "gain": -3,
+            "insert": 5,
+            "penalty": 13,
+            "remove": 1
+          },
+          {
+            "delta": 2,
+            "gain": -2,
+            "insert": 6,
+            "penalty": 4,
+            "remove": 4
+          },
+          {
+            "delta": 11,
+            "gain": -2,
+            "insert": 6,
+            "penalty": 13,
+            "remove": 1
+          }
+        ]
+      }
+    ]
+  },
+  "medoids": [
+    "2",
+    "5"
+  ],
+  "boundary": "Fig. 7.3 sums for IDs 2 and 6 are 38, not 32 and 37. Exact BUILD gains after 4 favor 1 or 2. For seeds 4/7, 7 to 1 saves six, while 4 to 3 saves five. The explicit second path follows the text.",
+  "source": "assets/demo/SevenPoints.geojson",
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "passed": true,
+  "comparisons": 1627,
+  "maxError": 0
+}

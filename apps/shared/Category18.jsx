@@ -112,14 +112,14 @@ function Editor({state,query,owner,send,onClose}){
             setDraft(seed(draft,result));
             return;
           }
-          setPreview({...result,options});
+          setPreview({...result,options,draft});
           setLoading(false);
         }catch(e){if(!stale){report(e.message);setLoading(false);}}
       });
     },65);
     return ()=>{stale=true;clearTimeout(timer);};
   },[draft]);
-  const ready=!busy&&!loading&&!!preview&&!error;
+  const ready=!busy&&!loading&&preview?.draft===draft&&!error;
   const profiles=live.profiles||[];
   const {range=[0,1]}=preview||{};
   async function apply(deleting=false) {

@@ -25,6 +25,10 @@ export function include(main, config, columns) {
     if (seen.has(column)) continue;
     seen.add(column);
     let field=column;
+    if(config.stack&&config.overwrite){
+      const prior=main.columns.find(c=>c.name.toLowerCase()===column.toLowerCase());
+      if(prior){fields.push({column,field:prior.name});continue;}
+    }
     if (config.skip && used.has(column.toLowerCase())) continue;
     for(let i=1; used.has(field.toLowerCase()); ++i) field=column+'_'+i;
     used.add(field.toLowerCase());

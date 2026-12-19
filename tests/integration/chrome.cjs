@@ -123,6 +123,7 @@ if (sql) {
     22:['ItalyBanks.gdan','Oaxaca.gdan'],
     32:['Weights32Italy.gdan','Weights32Oaxaca.gdan'],
     35:['Weights32Italy.gdan','Weights32Oaxaca.gdan'],
+    45:['Chicago45.gpkg'],
   };
   for(const name of projects[book]||[])
     files.set('/'+name,fs.readFileSync(path.join(path.dirname(output),name)));

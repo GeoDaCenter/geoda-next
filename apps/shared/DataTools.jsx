@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { quoted, spatialFiles, tableQuery, toolPreview, vectorFiles } from './DataTools.mjs';
 import { Export17 } from './Export17.jsx';
+import { LayerChoice,initialLayer } from './Database45.jsx';
 import { MergeSettings } from './Merge17.jsx';
 import { initialMerge, mergePreview } from './Merge17.mjs';
 import { Calculator17 } from './Calculator17.jsx';
@@ -235,6 +236,9 @@ function Preview({ stats, client, result, busy, fail }) {
       {result.assigned && <p id="join-summary">
         {format(result.assigned.matched)} assigned · {format(result.assigned.unmatched)} unmatched (−1)
       </p>}
+      {result.stack&&<p id="stack45-summary" data-appended={result.stack.appended} data-matched={result.stack.matched}>
+        {format(result.stack.existing)} current · {format(result.stack.matched)} matched · {format(result.stack.appended)} added
+      </p>}
       {result.merge && <p data-merge-summary="">
         {format(result.merge.matched)} matched · {format(result.merge.unmatched)} unmatched · {format(result.merge.unused)} unused import rows
       </p>}
@@ -320,6 +324,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
   const data = tool === 'data';
   const merging = tool === 'merge';
   const [mergePlan,setMergePlan] = useState(null);
+  const [database,setDatabase]=useState(null);
   const join = tool === 'join';
   const layer = tool === 'layer';
   const spatial = tool === 'spatial';
@@ -390,7 +395,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
   const variable = numeric.find((c) => c.name === column)?.name ?? numeric[0]?.name;
   const ready = !busy && tables.length > 0;
   const canPreview =
-    !data && ready && (merging ? !!merge?.fields.length : groupTable || !!field.trim()) &&
+    !data && !database && ready && (merging ? !!merge?.fields.length && (!merge.stack||!!merge.name?.trim()) : groupTable || !!field.trim()) &&
     (!(join || overlay) || !!active) &&
     (!(relation || grouped) || aggregate === 'count' || !!variable) &&
     (!(spatial && method === 'buffer') || (Number.isFinite(+distance) && +distance !== 0)) &&
@@ -457,12 +462,27 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
     execute(() => client.apply({ epoch, action, index: allLayers.indexOf(projectLayer), value: rename.trim() }));
   }
 
-  function upload(input) {
+  function upload(input,layer) {
     execute(async (current) => {
       const files = await spatialFiles(input);
       if (!current()) return;
-      const imported = await client.sql({ epoch, op: 'import', files });
-      if (current()) await catalog(current, imported.layer);
+      if(!layer){
+        setDatabase(null);
+        if(files.length===1&&/\.gpkg$/i.test(files[0].name)){
+          const {layers}=await request({op:'listLayers',files});
+          if(!current())return;
+          layer=initialLayer(layers);
+          if(layers.length>1){
+            setDatabase({input,layers,name:layer});
+            return;
+          }
+        }
+      }
+      const imported = await client.sql({ epoch, op: 'import', files, request:{layer} });
+      if (current()) {
+        setDatabase(null);
+        await catalog(current, imported.layer);
+      }
     });
   }
 
@@ -521,8 +541,14 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
         result = await enumerate(result, stats, client, current);
       if (!current()) return;
       const multiple=join && result.fields;
-      const next = merging ? mergePreview(result,stats.rows)
+      const next = merging && !merge.stack ? mergePreview(result,stats.rows)
         : toolPreview(multiple?{...result,...result.fields[0]}:result, stats.rows);
+      if (result.stack) {
+        next.stack=result.stack;
+        next.detail=result.preview;
+        next.metric=result.stack.metrics[0];
+        next.extra=result.stack.metrics.slice(1);
+      }
       if (multiple) {
         next.apply={keys:result.keys,fields:result.fields};
         next.summaries=result.fields.slice(1);
@@ -662,6 +688,11 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
               </div>
             </>
           )}
+          {database&&<div className="tool-wide" style={{display:'flex',gap:10,alignItems:'center'}}>
+            <LayerChoice {...database} choose={name=>setDatabase({...database,name})}/>
+            <button id="database45-import" onClick={()=>upload(database.input,database.name)}>Import</button>
+            <button onClick={()=>setDatabase(null)}>Cancel</button>
+          </div>}
           {merging && ready && !active && <small className="tool-wide">Open a CSV, TSV or spatial dataset. You can also merge another project layer.</small>}
           {merge && <MergeSettings key={active.name} main={main} source={active} config={merge} update={updateMerge} />}
           {data && active && (
@@ -889,7 +920,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
               Preview
             </button>
             <button id="tools-apply" disabled={!ready || !result} onClick={apply}>
-              {merging ? 'Merge' : layer || spatial ? 'Add Layer' : join ? 'Apply' : 'Assign To Target'}
+              {merging ? (merge?.stack?'Stack':'Merge') : layer || spatial ? 'Add Layer' : join ? 'Apply' : 'Assign To Target'}
             </button>
           </>
         )}

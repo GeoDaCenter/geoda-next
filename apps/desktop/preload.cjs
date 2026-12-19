@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('geo', {
     if(!source)throw Error('Drop a local file.');
     ipcRenderer.send('open-drop',source,epoch);
   },
+  packageFile: (epoch,bytes,layer)=>ipcRenderer.invoke('package45',epoch,bytes,layer),
   sample: (name, epoch) => ipcRenderer.send('open-sample', name, epoch),
   openStudy: (kind,facet) => ipcRenderer.send('open-study', kind,facet),
   runAnalysis: (epoch, config) => ipcRenderer.invoke('run-analysis', epoch, config),

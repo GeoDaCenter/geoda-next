@@ -66,9 +66,16 @@ export function Grid({ stats, client }) {
 function Workspace({ stats, client }) {
   const [open, setOpen] = useState(null);
   const [signal, setSignal] = useState(null);
+  const [locate,finishLocate]=useState(null);
   useLayoutEffect(() => {
     if (!client.apply) return;
     function launch(id) {
+      if(id?.type==='map-rank'){
+        setSignal(null);
+        finishLocate(id);
+        setOpen(null);
+        return;
+      }
       if (['data','calculate','join','spatial','sql','merge','group','export','export-selected'].includes(id)) {
         setSignal(null);
         setOpen(id);
@@ -111,6 +118,7 @@ function Workspace({ stats, client }) {
       client={client}
       layout={layout?.firstPage === firstPage ? layout.data : layoutState}
       setLayout={data => changeLayout({firstPage, data})}
+      locate={locate} finishLocate={finishLocate}
       signal={signal}
       consume={setSignal}
       query={state}
@@ -120,7 +128,7 @@ function Workspace({ stats, client }) {
   );
 }
 
-function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layout, setLayout }) {
+function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layout, setLayout, locate, finishLocate }) {
   const { epoch, rev, rows, selected, name, x, y } = stats;
   const { start, sort, desc } = query;
   const [page, setPage] = useState(null);
@@ -203,7 +211,32 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
   const items = page?.items ?? [];
   const onPage = items.filter((item) => item.selected).length;
 
+  const [rankColumn,ranked]=useState(null);
+  const rankTarget=useRef(null);
+  useLayoutEffect(()=>{
+    if(!locate||!ready)return;
+    finishLocate(null);
+    const index=columns.indexOf(locate.field);
+    if(index<0||grouped.resolve(index)!==index||locate.epoch!==epoch||
+       !Number.isInteger(locate.rank)||locate.rank<1||locate.rank>rows)return;
+    if(!orderIds.includes(index))toggle(index);
+    ranked(index);
+    rankTarget.current=locate.rank;
+    setQuery({sort:index,desc:false,start:Math.floor((locate.rank-1)/limit)*limit});
+  },[locate,ready,epoch,columns]);
+  useLayoutEffect(()=>{
+    const target=rankTarget.current;
+    if(!ready||target==null||rankColumn!==sort)return;
+    const row=viewport.current.querySelector('tr[data-rank="'+target+'"]');
+    const cell=row?.querySelector('td[data-cell-index="'+sort+'"]');
+    if(!cell)return;
+    row.focus({preventScroll:true});
+    cell.scrollIntoView({block:'center',inline:'center'});
+    rankTarget.current=null;
+  },[query,ready,rankColumn]);
+  const showRanks=rankColumn!==null&&rankColumn===sort&&!desc;
   function order(column) {
+    ranked(null);
     setQuery(gridSort(query, column));
   }
   function changePage(offset) {
@@ -332,13 +365,17 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
           close={()=>setColumnDialog(null)} />
       )}
       <section ref={viewport} aria-label="Attribute table">
+        {showRanks&&<style>{`
+          tbody tr[data-rank] th::before{content:attr(data-rank) " · ";color:#216665;font-weight:700}
+          tbody tr[data-rank]:focus th{outline:2px solid #14847d;outline-offset:-2px}
+        `}</style>}
         <table aria-busy={!ready} aria-label={name}>
           <thead className="grid-fields">
             <tr>
               <th scope="col">
                 <button id="reset-sort" title="Restore source order" aria-pressed={!!query.front}
                   onClick={() => order(null)}>
-                  {query.front ? 'Top ↺' : 'Key ↺'}
+                  {showRanks?'Rank · Key ↺':query.front ? 'Top ↺' : 'Key ↺'}
                 </button>
               </th>
               {orderIds.map((index) => {
@@ -402,6 +439,7 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
               <tr
                 key={key}
                 data-key={key}
+                data-rank={showRanks?start+index+1:undefined}
                 aria-selected={selected}
                 tabIndex={index === 0 ? 0 : -1}
                 onClick={(event) => {
@@ -415,7 +453,8 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
                 }}
                 onKeyDown={(event) => navigate(event, index)}
               >
-                <th scope="row" title={key}>
+                <th scope="row" title={showRanks?`Rank ${start+index+1} · ${key}`:key}
+                  data-rank={showRanks?start+index+1:undefined}>
                   {key}
                 </th>
                 <Cells values={values} order={orderIds} variables={page.variables} widths={layout.widths} sourceColumns={sourceColumns} />

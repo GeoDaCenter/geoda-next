@@ -33,6 +33,18 @@ fn finite_median(a: &[f64]) -> f64 {
     )
 }
 
+// The reference GeoDa build contracts the observed subtract and product.
+// Keep the division in each simulated score after the product. A single ULP
+// determines ties in the permutation tail, including Oaxaca rows 35 and 461.
+fn geary_score(z: f64, sum: f64, square: f64, k: f64, permutation: bool) -> f64 {
+    let base = if permutation {
+        z * z - 2. * z * sum / k
+    } else {
+        (-2. * z).mul_add(sum / k, z * z)
+    };
+    base + square / k
+}
+
 struct Focal {
     statistic: Statistic,
     x: f64,
@@ -46,15 +58,7 @@ impl Focal {
         match self.statistic {
             Statistic::Moran => self.z * (sum / self.k),
             Statistic::Median => self.z * median(sample),
-            Statistic::Geary => {
-                // Preserve GeoDa's operation order for ties in the tail.
-                let cross = if permutation {
-                    2. * self.z * sum / self.k
-                } else {
-                    2. * self.z * (sum / self.k)
-                };
-                self.z * self.z - cross + square / self.k
-            }
+            Statistic::Geary => geary_score(self.z, sum, square, self.k, permutation),
             Statistic::G => {
                 let base = self.total - self.x;
                 if !self.standard {
@@ -123,13 +127,7 @@ fn multivariate(
             sum += x;
             square += x * x;
         }
-        let x = column[i];
-        let cross = if permutation {
-            2. * x * sum / k
-        } else {
-            2. * x * (sum / k)
-        };
-        score += x * x - cross + square / k;
+        score += geary_score(column[i], sum, square, k, permutation);
         lag += sum / k;
     }
     let p = (others.len() + 1) as f64;

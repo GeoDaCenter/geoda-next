@@ -226,6 +226,23 @@ async function openSpatial(file, add = false) {
     throw e;
   }
 }
+ipcMain.handle('package45',async(event,epoch,bytes,layer)=>{
+  if(!fromToolbar(event)||epoch!==latest.epoch||loading||pendingCsv||pendingAnalysis||pendingEdit)
+    throw Error('Dataset changed or busy.');
+  if(!(bytes instanceof Uint8Array)||bytes.byteLength>64*1024*1024||
+      !(layer===null||typeof layer==='string'))throw Error('Choose a GeoPackage up to 64 MiB.');
+  if(layer===null)return sql.packageFile(bytes,null);
+  loading=true;
+  try{
+    converted=await sql.packageFile(bytes,layer);
+    if(closing||epoch!==latest?.epoch)return finishImport();
+    openFile(converted.target);
+  }catch(error){
+    loading=false;
+    finishImport();
+    throw error;
+  }
+});
 function finishImport() {
   if (converted) {
     converted.cleanup().catch(e => console.warn('Temporary file cleanup',e.message));
@@ -375,9 +392,14 @@ ipcMain.on('theme', (event, epoch, settings) => {
   )
     return;
   if (settings.legend !== undefined) {
-    const {legend, base} = settings;
-    if (Number.isInteger(legend) && legend >= 0 && legend < latest.theme.legend.length && base === latest.rev)
-      send({op: 'legend', epoch, base, field, method, k, index: legend});
+    const {legend,base,rank}=settings;
+    if(Number.isInteger(legend)&&legend>=0&&legend<latest.theme.legend.length&&base===latest.rev&&
+       latest.theme.field===field&&latest.theme.method===method&&latest.theme.k===k){
+      send({op:'legend',epoch,base,field,method,k,index:legend});
+      const span=latest.theme.legend[legend].ranks;
+      if(span&&Number.isInteger(rank)&&rank>=span.first&&rank<=span.last)
+        tableTool({type:'map-rank',epoch,field,rank});
+    }
     return;
   }
   send({ op: 'theme', epoch, x, y, field, method, k });
@@ -416,7 +438,7 @@ function selectionMenu(context) {
     else if (id==='connectivity') studies.open('weights22','connectivity');
     else if (id==='heat30') studies.open(id);
     else if (id==='mapType') studies.open('categories',{method:'geoquantile',k:5});
-    else if (['baseOptions','legendOptions','saveImage','copyImage','neighbors','neighborColors'].includes(id)) {
+    else if (['statusBar','outlineVisible','mapBoundary','baseOptions','legendOptions','saveImage','copyImage','neighbors','neighborColors'].includes(id)) {
       win.focus();
       win.webContents.send('map-options',id);
     }
@@ -425,7 +447,7 @@ function selectionMenu(context) {
     else if (Object.hasOwn(rateTools,id)) studies.open(id);
     else if (Object.hasOwn(mapTools,id)) studies.open(id,mapTools[id][1]);
   };
-  require('electron').Menu.buildFromTemplate(popupTemplate({...context,pointLayer:latest.project?.pointLayer,
+  require('electron').Menu.buildFromTemplate(popupTemplate({...context,mapStyle:latest.theme?.mapStyle,pointLayer:latest.project?.pointLayer,
     activeWeights:latest.project?.activeWeights,neighbors:latest.project?.neighbors},choose)).popup({window:win});
 }
 const studies = require('./studies.cjs')({

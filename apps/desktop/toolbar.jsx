@@ -60,7 +60,7 @@ function Toolbar() {
     </button>);
   return (
     <>
-      {connect && <Connect onClose={()=>showConnect(false)} onFiles={files=>window.geo.drop(files[0],s.epoch)}
+      {connect && <Connect onPackage={(bytes,layer)=>window.geo.packageFile(s.epoch,bytes,layer)} onClose={()=>showConnect(false)} onFiles={files=>window.geo.drop(files[0],s.epoch)}
         onSample={name=>window.geo.sample(name,s.epoch)}
         onFile={()=>window.geo.action('OPEN',s.epoch,s.selectionRev)} />}
       <header>
@@ -132,7 +132,7 @@ function Toolbar() {
           <ThemeControls theme={s.theme} onEdit={facet=>window.geo.openStudy('categories',facet)} onChange={(settings) => window.geo.theme(s.epoch, settings)} />
           <MapImage33 key={s.epoch} epoch={s.epoch} request={()=>window.geo.mapImage(s.epoch)}/>
           <Legend onStyle={style=>window.geo.layer(s.epoch,mapEdit(s.project,s.theme,style))} theme={s.theme} selected={s.legendCounts} onEdit={facet=>window.geo.openStudy('categories',facet)}
-            onSelect={legend => window.geo.theme(s.epoch, {...s.theme, legend, base: s.selectionRev})} />
+            onSelect={(legend,rank) => window.geo.theme(s.epoch, {...s.theme, legend, rank, base: s.selectionRev})} />
         </footer>
       )}
     </>

@@ -392,6 +392,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
     columns = Object.keys(data.columns);
   const pca = kind==='pca', mds=kind==='mds', embedding=pca||mds;
   const tsne=kind==='tsne';
+  const [graphSlot,setGraphSlot]=useState('');
   const spectral=kind==='spectral', spirals=spectral && isSpirals(data);
   const zoning=kind==='azp'||kind==='maxp';
   const ceara=zoning&&cearaExample(data)&&columns.includes('pop');
@@ -462,7 +463,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
     go(0);
     fail('');
   };
-  async function compute(e) {
+  async function compute(e,swaps=[]) {
     e.preventDefault();
     if (busy) return;
     clear();
@@ -488,7 +489,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
         model: config.id.startsWith('1.') ? 'spatial_tool' : 'cluster_tool',
         method: kind,
         x: centroids ? [] : fields,
-        options: zoning ? {...options,statistics:true,...(schc?{initialSchc:true}:{})} : spectral ? {...options,statistics:true} : kind==='pam' ? pamInput(options,pam) : tsne ? sneOptions(options,sne) : pca ? pcaOptions : mds && (fields.length>2 || mdsOptions.localFit || mdsOptions.power || mdsOptions.match || mdsOptions.algorithm!=='classic' || mdsOptions.transform!=='z' || mdsOptions.dimensions!==2)
+        options: zoning ? {...options,statistics:true,...(schc?{initialSchc:true}:{})} : spectral ? {...options,statistics:true,...(graphSlot===''?{}:{inspect:+graphSlot})} : kind==='pam' ? {...pamInput(options,pam),...(swaps.length?{swaps}:{})} : tsne ? sneOptions(options,sne) : pca ? pcaOptions : mds && (fields.length>2 || mdsOptions.localFit || mdsOptions.power || mdsOptions.match || mdsOptions.algorithm!=='classic' || mdsOptions.transform!=='z' || mdsOptions.dimensions!==2)
           ? {...mdsOptions,neighbors:Number(mdsOptions.neighbors),iterations:Number(mdsOptions.iterations),epsilon:Number(mdsOptions.epsilon)} : options,
       });
       if (answer.values && answer.values.length !== data.keys.length) throw Error('Row count changed');
@@ -540,7 +541,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
         <h2>{title}</h2>
         <fieldset disabled={busy}>
           {embedding && <p><strong>Select Variables</strong> · {fields.length}</p>}
-          {kind==='pam' && <PamSettings options={pam} n={data.keys.length} k={+params.k} change={o=>{clear();setPam(o)}}/>}
+          {kind==='pam' && <PamSettings keys={data.keys} options={pam} n={data.keys.length} k={+params.k} change={o=>{clear();setPam(o)}}/>}
           {!centroids && fields.map((field, i) => (
             <label key={i}>
               {extra || embedding ? 'Variable ' + (i + 1) : labels[i]}
@@ -598,6 +599,12 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
               {tsne && <SneSettings columns={columns} options={sne} rows={data.keys.length}
                 setOptions={value=>{clear();setSne(value)}}
                 preset={value=>{clear();setParams({...config.options,...value,seed:params.seed})}}/>}
+              {spectral&&data.keys.length<=512&&<label>Inspect graph row
+                <select data-graph-focus="" value={graphSlot} onChange={e=>{clear();setGraphSlot(e.target.value)}}>
+                  <option value="">None</option>
+                  {data.keys.map((id,i)=><option key={id} value={i}>ID {id}</option>)}
+                </select>
+              </label>}
               {spectral && <SpectralChoices {...{spirals,params,fields}} rows={data.keys.length}
                 change={changes=>{clear();setParams({...params,...changes})}}/>}
               {zoning && <ZoningSettings {...{kind,data,params,schc}} chapter={ceara}
@@ -605,7 +612,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
               <Parameters
                 columns={columns}
                 kind={kind}
-                params={kind==='pam'&&pam.method==='clarans'?Object.fromEntries(Object.entries(params).filter(([key])=>!['iterations','fastSwap'].includes(key))):params}
+                params={kind==='pam'&&pam.method==='classic'?Object.fromEntries(Object.entries(params).filter(([key])=>key!=='fastSwap')):kind==='pam'&&pam.method==='clarans'?Object.fromEntries(Object.entries(params).filter(([key])=>!['iterations','fastSwap'].includes(key))):params}
                 change={(k, v) => {
                   clear();
                   if(zoning && (k==='initialField' || k==='starts')) setSchc(false);
@@ -663,6 +670,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
                 if (localRate) pickWeights(activeWeights||'');
                 if (mds) {setMdsOptions(mdsDefaults);setCategory('');}
                 if (zoning) setSchc(false);
+                if (spectral) setGraphSlot('');
                 if (kind==='pam') setPam(pamDefaults(pamSample));
                 if (tsne) {setSne(initialSne);setCategory('');}
                 if (pca) setPcaOptions({solver:'SVD',transform:'z'});
@@ -753,7 +761,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
               {...{data,onSelect,onPreview,onCancel,mode}}/>}
             {zoning && result.statistics && <ZoningSummary {...{data,run,result,onSelect,kind}} selected={active}/>}
             {spectral && result.statistics && <SpectralSummary {...{data,run,result,onSelect}} selected={active}/>}
-            {kind==='pam' && result.distances && <PamSummary {...{data,run,result,onSelect}} selected={active}/>}
+            {kind==='pam' && result.distances && <PamSummary {...{data,run,result,onSelect,compute}} selected={active}/>}
             {result.medoids && (
               <p data-medoids="">Medoid keys · {result.medoids.map((i) => data.keys[i]).join(' / ')}</p>
             )}

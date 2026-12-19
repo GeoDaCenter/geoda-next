@@ -53,6 +53,6 @@ function localAnalysis(out,name,legacy){
     fs.writeFileSync(join(out,id+'.json'),JSON.stringify(report,null,2));
     console.log(JSON.stringify(report));
   }
-  return {rows,run,open,send,check,same,write,get rev(){return rev;}};
+  return {rows,run,open,send,check,same,write,metrics:()=>({comparisons,maxError}),get rev(){return rev;}};
 }
 module.exports={localAnalysis};

@@ -2,9 +2,10 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {useBrush} from './Brush.jsx';
 import {inside} from './rectangle.mjs';
 import menu from './geometry18.json';
+import {PrimControls,PrimLines,primSteps} from './Prim49.jsx';
 import {gwt,mapLayout} from './geometry18.mjs';
 
-function Scene({data,state,send,owner,color,width,highlight}){
+function Scene({data,state,send,owner,color,width,highlight,trace}){
   const {locations,areas,cells}=useMemo(()=>mapLayout(data),[data]);
   const selected=new Set(state.selectedSlots||[]);
   const active=useRef(false);
@@ -22,9 +23,7 @@ function Scene({data,state,send,owner,color,width,highlight}){
   return <svg className="shape-map" viewBox="0 0 620 500" aria-label="Linked geometry map" {...bind}>
     {(areas||cells)?.map((path,i)=><path key={i} data-slot={i} d={path} fillRule="evenodd"
       fill={selected.has(i)?'#ffe3cb':'#e4eff5'} stroke="#7195ae" strokeWidth=".75"/>)}
-    {data.edges?.map(([i,j,d])=><line key={i} data-edge={i} x1={locations[i][0]} y1={locations[i][1]}
-      x2={locations[j][0]} y2={locations[j][1]} stroke={selected.has(i)||selected.has(j)?'#df641e':color}
-      strokeWidth={width} pointerEvents="none"><title>{d}</title></line>)}
+    {trace&&<PrimLines {...{data,locations,selected,color,width,trace}}/>}
     {locations.map(([cx,cy],i)=><circle key={i} data-slot={i} data-id={data.keys[i]} cx={cx} cy={cy}
       data-selected={selected.has(i)} onPointerEnter={()=>highlight(i)}
       fill={selected.has(i)?'#ec661e':'#075d6a'} stroke="white" strokeWidth="1"
@@ -47,20 +46,24 @@ export function GeometryView({kind,state,query,send,owner,onClose}){
   const [dup,setDup]=useState('DUP_IDS');
   const [custom,setCustom]=useState(null);
   const [action,setAction]=useState(facet==='duplicates'?'duplicates':facet.endsWith('Fields')?'fields':'layer');
+  const [root,setRoot]=useState(0),[center,setCenter]=useState('centroid');
+  const [progress,step]=useState(null),[showBand,band]=useState(false);
   const api=useRef(query);
   api.current=query;
   useEffect(()=>{
     let disposed=false;
     setResult(null);setError('');
-    api.current({model:'geometry',method,options:{epsg}}).then(data=>{
+    api.current({model:'geometry',method,options:tree?{epsg,root,center,trace:true}:{epsg}}).then(data=>{
       if(disposed)return;
       setResult(data);
       setField(data.identifiers?.[0]?.[0]||'');
       highlight(0);
     },e=>{if(!disposed)setError(e.message)});
     return ()=>{disposed=true;};
-  },[epoch,method,epsg]);
+  },[epoch,method,epsg,tree,root,center]);
   const data=result?.epsg===epsg&&result?.method===method?result:null;
+  const trace=useMemo(()=>data?.order?{steps:primSteps(data),index:progress,showBand:showBand&&progress!==null}:null,
+    [data,progress,showBand]);
   const title=centers?method==='mean'?'Mean Centers':'Centroids':menu[kind].label;
   const layer=custom??name+' '+title;
   const dups=data?.duplicates?.filter(v=>v!=null).length||0;
@@ -96,7 +99,7 @@ export function GeometryView({kind,state,query,send,owner,onClose}){
     <style>{css}</style>
     <section>
       <header><strong>{title}</strong><span>{name} · {state.selectedSlots?.length||0} selected</span></header>
-      {data?<Scene {...{data,state,send,owner,color,width,highlight}}/>:
+      {data?<Scene {...{data,state,send,owner,color,width,highlight,trace}}/>:
         <div role="status">{error?'Choose another layer or projection.':'Calculating geometry…'}</div>}
       <footer>{data&&<><b>ID {data.keys[index]}</b><span>X {display(data.points[index][0])}</span>
         <span>Y {display(data.points[index][1])}</span></>}</footer>
@@ -117,6 +120,10 @@ export function GeometryView({kind,state,query,send,owner,onClose}){
         {data&&<div className="shape-summary">{data.points.length} observations
           {tree?' · '+data.edges.length+' edges · '+display(data.edges.reduce((n,e)=>n+e[2],0)):
            centers?method==='mean'?' · Vertex average':' · Area weighted':' · '+dups+' duplicates'}</div>}
+        {trace&&<PrimControls {...{data,trace,step,showBand,band,center}} index={progress} selected={state.selectedSlots||[]}
+          chooseRoot={i=>{step(0);setRoot(i);}}
+          chooseCenter={v=>{if(progress!==null)step(0);setCenter(v);}}
+          select={slots=>send({owner,phase:'select',base:rev,slots,mode:'replace'})}/>}
         {tree?<><label>Edge Thickness<select id="geometry-width" value={width} onChange={e=>setWidth(+e.target.value)}>
           <option value={1}>Light</option><option value={1.8}>Normal</option><option value={3.5}>Strong</option>
         </select></label><label>Edge Color<input type="color" value={color} onChange={e=>setColor(e.target.value)}/></label>

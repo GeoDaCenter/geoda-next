@@ -76,6 +76,31 @@ pub struct Theme {
     legend: Vec<Value>,
 }
 
+// Quantile ties are kept in one class, even if its count crosses the
+// intended rank boundary. Store rank intervals only, never a list of IDs.
+fn quantile_ranks(legend:&mut [Value], sorted:&[f64], cuts:&[f64], counts:&[usize]) {
+    let mut start = 0;
+    for (entry,&n) in legend.iter_mut().zip(counts) {
+        if n>0 {
+            entry["ranks"] = json!({
+                "first":start+1,"last":start+n,
+                "min":sorted[start],"max":sorted[start+n-1],"ties":[]
+            });
+        }
+        start+=n;
+    }
+    for (i,&cut) in cuts.iter().enumerate() {
+        if i>0 && cuts[i-1]==cut { continue; }
+        let lo=sorted.partition_point(|&v| v<cut);
+        let hi=sorted.partition_point(|&v| v<=cut);
+        if hi-lo>1 {
+            let bin=Boundary::Mixed.index(cuts,cut);
+            legend[bin]["ranks"]["ties"].as_array_mut().unwrap().push(
+                json!({"value":cut,"first":lo+1,"last":hi}));
+        }
+    }
+}
+
 fn hex([r, g, b]: [u8; 3]) -> String {
     format!("#{r:02x}{g:02x}{b:02x}")
 }
@@ -375,6 +400,9 @@ impl Theme {
             };
             legend.push(json!({"label":label,"count":counts[i],"color":hex(color)}));
         }
+        if method == "geoquantile" {
+            quantile_ranks(&mut legend, &sorted, &breaks, &counts);
+        }
         if finite_count != values.len() {
             legend.push(
                 json!({"label":"No data","count":values.len()-finite_count,"color":hex(MISSING)}),
@@ -551,6 +579,23 @@ mod tests {
             .collect();
         let doc = json!({"type":"FeatureCollection","features":features});
         Dataset::from_geojson(&serde_json::to_vec(&doc).unwrap()).unwrap()
+    }
+    #[test]
+    fn quantile_rank_groups_cover_ties_and_exclude_missing_values() {
+        let ds=Dataset::from_geojson(include_bytes!("../../../assets/demo/Ceara.geojson")).unwrap();
+        let q=Theme::build(&ds,"housing","sanitation","housing","geoquantile",5,vec![]).unwrap();
+        assert_eq!(q.legend[0]["ranks"]["last"],37);
+        assert_eq!(q.legend[1]["count"],36);
+        assert_eq!(q.legend[2]["count"],38);
+        assert_eq!(q.legend[2]["ranks"]["ties"],json!([
+            {"value":0.82300001,"first":74,"last":77},
+            {"value":0.83999997,"first":109,"last":111}]));
+        let ds=data(vec![json!(0),json!(0),Value::Null,json!(0),json!(0),json!(0),json!(2)]);
+        let q=Theme::build(&ds,"x","y","x","geoquantile",5,vec![]).unwrap();
+        let ties=q.legend.iter().filter_map(|v| v["ranks"]["ties"].as_array())
+            .flatten().cloned().collect::<Vec<_>>();
+        assert_eq!(ties,vec![json!({"value":0.0,"first":1,"last":5})]);
+        assert!(q.legend.last().unwrap().get("ranks").is_none());
     }
     #[test]
     fn hinge_and_fence_ties_match_geoda() {

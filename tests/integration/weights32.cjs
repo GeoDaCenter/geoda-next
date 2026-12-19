@@ -97,9 +97,11 @@ async function test(){
   }
   const report={legacy:{mode:'frozen reader hashes',revision:legacy.revision},links:Object.fromEntries(Object.entries(files).map(([k,v])=>[k,v.length])),spaceTime:{rows:1710,first}};
   await verify.renderer();
+  const exportsOnly=study.metrics();
+  assert.equal(exportsOnly.maxError,0);
   report.italy=verify.italy(study);
   report.oaxaca=verify.oaxaca(mexico);
-  study.write('weights32-italy',{rows:261});
+  study.write('weights32-italy',{rows:261,exportsOnly});
   mexico.write('weights32',report);
 }
 test().catch(e=>{console.error(e.stack);process.exitCode=1;});

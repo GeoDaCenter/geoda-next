@@ -4,7 +4,7 @@ import {include,variables} from './Merge17.mjs';
 export function MergeSettings({main, source, config, update}) {
   const [left, setLeft] = useState([]);
   const [right, setRight] = useState([]);
-  const {fields,mode,currentKey,importKey,skip}=config;
+  const {fields,mode,currentKey,importKey,skip,stack=false,overwrite=false,name=''}=config;
   const keyList = table => variables(table).filter(c=>c.numeric || c.type==='VARCHAR')
     .map(c=><option key={c.name}>{c.name}</option>);
   const included = new Set(fields.map(f=>f.column));
@@ -13,6 +13,12 @@ export function MergeSettings({main, source, config, update}) {
   const excluded = variables(source).map(c=>c.name).filter(n=>!included.has(n) && !(skip && conflicts(n)));
   const selected = e => Array.from(e.target.selectedOptions,o=>o.value);
   function change(patch) {update({...config,...patch});}
+  function switchMode(patch){
+    setLeft([]);setRight([]);
+    const next={...config,skip:false,...patch,fields:[]};
+    next.fields=include(main,next,fields.map(f=>f.column));
+    update(next);
+  }
   function move(next) {
     setLeft([]);
     setRight([]);
@@ -29,11 +35,21 @@ export function MergeSettings({main, source, config, update}) {
   const duplicate = new Set();
   const invalid=fields.some(f=>{
     const name=f.field.trim().toLowerCase();
-    if (!name || conflicts(name) || duplicate.has(name)) return true;
+    if (!name || (conflicts(name)&&!(stack&&overwrite&&name===f.column.toLowerCase())) || duplicate.has(name)) return true;
     duplicate.add(name);
     return false;
   });
   return <>
+    <div className="spatial-method" role="group" aria-label="Operation" style={{gridTemplateColumns:'1fr 1fr'}}>
+      <button type="button" id="merge-columns" aria-pressed={!stack} onClick={()=>switchMode({stack:false,overwrite:false})}>Merge</button>
+      <button type="button" id="merge-stack" aria-pressed={stack} disabled={!source.spatial||!main.spatial}
+        title="Add observations from another spatial layer" onClick={()=>switchMode({stack:true,name:name||'Stacked'})}>Stack</button>
+    </div>
+    {stack&&<label className="tool-wide">New layer
+      <input id="stack45-name" value={name} onChange={e=>change({name:e.target.value})}/>
+      <small>{mode==='key'?'Keep existing shapes on matching keys. Add observations for new keys.':
+        'Append every imported observation after the current records.'} The original layers stay unchanged.</small>
+    </label>}
     <div className="spatial-method" role="group" aria-label="Merge by"
         style={{gridTemplateColumns:'1fr 1fr'}}>
       <button type="button" id="merge-key" aria-pressed={mode==='key'} onClick={()=>change({mode:'key'})}>
@@ -77,7 +93,11 @@ export function MergeSettings({main, source, config, update}) {
         </select>
       </label>
     </div>
-    <label className="tool-wide" style={{display:'flex',alignItems:'center'}}>
+    {stack?<label className="tool-wide" style={{display:'flex',alignItems:'center'}}>
+      <input id="stack45-overwrite" type="checkbox" style={{height:15,width:15}} checked={overwrite}
+        onChange={e=>switchMode({overwrite:e.target.checked})}/>
+      Use matching fields · overwrite matching keys in the new layer
+    </label>:<label className="tool-wide" style={{display:'flex',alignItems:'center'}}>
       <input id="merge-skip" type="checkbox" style={{height:15,width:15}} checked={skip}
         onChange={e=>{
           setLeft([]); setRight([]);
@@ -85,9 +105,9 @@ export function MergeSettings({main, source, config, update}) {
           change({skip,fields:skip?fields.filter(f=>!conflicts(f.column)):fields});
         }}/>
       Use existing field name · skip duplicates
-    </label>
+    </label>}
     {fields.length>0 && <details className="tool-wide"
-        open={invalid || fields.some(f=>conflicts(f.column))}>
+        open={invalid || (!(stack&&overwrite)&&fields.some(f=>conflicts(f.column)))}>
       <summary style={{cursor:'pointer'}}>Output field names ({fields.length})</summary>
       {fields.map(({column,field},i)=><label key={column} style={{
         display:'grid',gridTemplateColumns:'1fr 1fr',alignItems:'center',gap:12,marginTop:4}}>

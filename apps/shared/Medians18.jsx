@@ -1,11 +1,13 @@
 import React from 'react';
+import {PamTrace48} from './Inspect48.jsx';
 import { SaveHierarchy } from './Hierarchy18.jsx';
 
 export const pamDefaults=sdoh=>({
   method:'pam',centroid:sdoh?3435:0, initialization:sdoh?'lab':'build', seed:123456789
 });
 export const pamInput=(base,params)=>({
-  ...base,...(params.method==='clarans'?{}:{initialization:params.initialization}),
+  ...base,...(params.method==='classic'?{explain:true,seedRows:params.seedRows||[],fastSwap:'off'}:{}),
+  ...(params.method==='clarans'?{}:{initialization:params.initialization}),
   ...(params.method==='clara'||params.method==='clarans'?{method:params.method,samples:+params.samples,sampling:+params.sampling,seed:params.seed}:{}),
   ...(params.method==='clara'?{keepMedoids:params.keepMedoids}:{}),
   ...(params.centroid?{centroid:params.centroid}:{}),
@@ -15,7 +17,7 @@ export function samplingDefaults(method,n,k){
   return method==='clara'?{method,samples:n<=100?5:10,sampling:Math.min(n,n<=100?40+2*k:80+4*k),keepMedoids:true}:
          method==='clarans'?{method,samples:2,sampling:.025}:{method};
 }
-export function PamSettings({options:o,change,n,k}){
+export function PamSettings({options:o,change,n,k,keys}){
   const clara=o.method==='clara',clarans=o.method==='clarans';
   const set=patch=>change({...o,...patch});
   return <section aria-label="K-Medoids settings">
@@ -29,7 +31,9 @@ export function PamSettings({options:o,change,n,k}){
     </label>
     {!!o.centroid && <p>X-Centroids · Y-Centroids<br/>EPSG {o.centroid}</p>}
     <label>Method
-      <select data-sample-method="" value={o.method} onChange={e=>set(samplingDefaults(e.target.value,n,k))}>
+      <select data-sample-method="" value={o.method} onChange={e=>set(e.target.value==='classic'?
+          {method:'classic',initialization:'build',seedRows:[]}:samplingDefaults(e.target.value,n,k))}>
+        {keys&&n<=32&&<option value="classic">Classic PAM · Show steps</option>}
         <option value="pam">FastPAM</option><option value="clara">FastCLARA</option>
         <option value="clarans">FastCLARANS</option>
       </select>
@@ -47,7 +51,15 @@ export function PamSettings({options:o,change,n,k}){
         onChange={e=>set({keepMedoids:e.target.checked})}/> Include Previous Medoids</label>:
         <p>{Math.ceil(+o.sampling*(n-k))} neighbor retries per local search</p>}
     </>}
-    {!clarans&&<label>Initialization Method
+    {o.method==='classic'&&<>
+      <p>Use textbook Manhattan or Euclidean distances and one swap per pass. Set at most 100 iterations. Leave IDs blank to use greedy BUILD.</p>
+      <strong>Starting medoids · {o.seedRows.length} of {k}</strong>
+      <div className="abar">{keys.map((key,i)=><button type="button" data-pam-id={key} key={key}
+        aria-pressed={o.seedRows.includes(i)} style={o.seedRows.includes(i)?{background:'#006d71',color:'white'}:{}}
+        disabled={!o.seedRows.includes(i)&&o.seedRows.length>=k}
+        onClick={()=>set({seedRows:o.seedRows.includes(i)?o.seedRows.filter(v=>v!==i):[...o.seedRows,i]})}>{key}</button>)}</div>
+    </>}
+    {!clarans&&o.method!=='classic'&&<label>Initialization Method
       <select aria-label="Initialization Method" value={o.initialization} onChange={e=>set({initialization:e.target.value})}>
         <option value="lab">LAB · linear approximation</option>
         <option value="build">BUILD · greedy</option>
@@ -85,8 +97,9 @@ export function DistanceSummary({d,sizes,labels,selected,onSelect,medoids,keys,p
     </div>
   </section>;
 }
-export function PamSummary({data,result:r,run,selected,onSelect}){
+export function PamSummary({data,result:r,run,selected,onSelect,compute}){
   return <>
+    {r.pamSteps&&<PamTrace48 trace={r.pamSteps} keys={data.keys} {...{onSelect,compute}}/>}
     {r.sampling&&<details data-search-method={r.sampling.method}>
       <summary>{r.sampling.method==='clara'?'FastCLARA':'FastCLARANS'} · {r.sampling.samples} searches</summary>
       {r.sampling.method==='clarans'&&<p>GeoDa’s search score excludes the proposed medoid’s own gain. Final cost and distances use all observations.</p>}

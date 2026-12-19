@@ -15,7 +15,7 @@ module.exports = function service(createEngine, reply) {
     try {
       if (op === 'read') {
         engine = await createEngine();
-        reply({result:await engine.readSpatial(files)});
+        reply({result:await engine.readSpatial(files,message.options)});
       } else if (op === 'batch') {
         const {index, offset, total, rows, bytes} = message;
         if (tools || index !== next || offset !== position ||
@@ -51,10 +51,10 @@ module.exports = function service(createEngine, reply) {
           throw Error('Expired layer preview');
         reply({result:staged.parts[index]});
       } else if (op === 'tools') {
-        if (['layer', 'spatial', 'subset'].includes(message.request?.op)) staged = null;
+        if (['layer', 'spatial', 'subset', 'merge'].includes(message.request?.op)) staged = null;
         reply({result:await tools(message.request)});
       } else if (op === 'import') {
-        reply({result:await engine.importFile('overlay', files)});
+        reply({result:await engine.importFile('overlay', files, false, message.request?.layer)});
       } else if (op === 'query') {
         reply({result:await engine.query(sql)});
       } else throw Error('Unsupported request.');

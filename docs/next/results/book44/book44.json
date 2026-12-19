@@ -1,0 +1,113 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "2/6": {
+      "sections": [
+        "2/6.2.1",
+        "2/6.2.2",
+        "2/6.2.3",
+        "2/6.3.4",
+        "2/6.3.4.3"
+      ],
+      "result": {
+        "example": {
+          "total": 62.285714285714285,
+          "steps": [
+            {
+              "wss": 30.9,
+              "ratio": 0.5038990825688073,
+              "moved": ""
+            },
+            {
+              "wss": 22.666666666666668,
+              "ratio": 0.636085626911315,
+              "moved": "5"
+            },
+            {
+              "wss": 15.333333333333332,
+              "ratio": 0.753822629969419,
+              "moved": "4"
+            },
+            {
+              "wss": 15.333333333333332,
+              "ratio": 0.753822629969419,
+              "moved": ""
+            }
+          ]
+        },
+        "moved": [
+          "5"
+        ],
+        "transforms": {
+          "zscore": {
+            "within": 995.2264760680421,
+            "ratio": 0.6850549126366954
+          },
+          "raw": {
+            "within": 2089.680941564368,
+            "ratio": 0.7862679285153066
+          },
+          "demean": {
+            "within": 2089.6809415643684,
+            "ratio": 0.7862679285153066
+          },
+          "mad": {
+            "within": 1540.0846037477988,
+            "ratio": 0.6819517015536939
+          },
+          "range": {
+            "within": 22.870718760648938,
+            "ratio": 0.7412845945020969
+          },
+          "adjust": {
+            "within": 22.870718760648938,
+            "ratio": 0.7412845945020967
+          }
+        },
+        "elbow": [
+          {
+            "k": 8,
+            "within": 995.2264760680421,
+            "ratio": 0.6850549126366954,
+            "gain": 0.024848423699801114
+          },
+          {
+            "k": 9,
+            "within": 916.9189445034588,
+            "ratio": 0.7098357770558672,
+            "gain": 0.024780864419171822
+          },
+          {
+            "k": 10,
+            "within": 856.0838308426587,
+            "ratio": 0.729087395302956,
+            "gain": 0.019251618247088764
+          },
+          {
+            "k": 15,
+            "within": 675.0256210155748,
+            "ratio": 0.7863842971469699,
+            "gain": 0.007520252949904105
+          }
+        ],
+        "boundary": [
+          "The book uses manual seeds 4 and 7. KMeans++ draws are separate, using the original generator and one initialization. The worksheet keeps seed order even though final cluster labels use descending size.",
+          "Chicago PCA uses the original 16 variables followed by four scores. NumPy recomputes transforms for the original C++ K-means engine. Different transforms define different criteria."
+        ]
+      }
+    }
+  },
+  "negativeControls": 10,
+  "evidence": {
+    "native-visit44": "641f613cf66d565a713cd235413f7951e5ffca7bbf4e715984acf4d4df67712f",
+    "web-visit44": "c282116da0958880314cbc5fbab964747478c7269820ec86641fbeedc39ab06f",
+    "relocate44": "e8270d79b619bffe3a4382b61a2f3014a3b37ca14b89a207ae067f4ea568d964",
+    "sensitivity44": "d08b1c594e56369a6aa65becd0c6b4750ae994f6a452443b4fb8b820aa8e9843"
+  },
+  "screenshots": {
+    "relocation44": "296f580745d8c5996fc48f5514a0fc78017614dc6b44200d8a6492339d1b7e05",
+    "seed-choice44": "b04b5e388339da58988b5f0a4c493eb9f8103cf0614ab0703c7b118f96ad7ef1",
+    "elbow44": "2ccea3438435be561c8563891faee3b055b73cd9654e449d3ccf632a09dc16b5"
+  }
+}

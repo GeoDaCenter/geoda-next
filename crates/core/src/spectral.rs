@@ -51,6 +51,7 @@ struct Options {
     k: usize,
     affinity: Affinity,
     statistics: bool,
+    inspect: Option<usize>,
     neighbors: usize,
     sigma: f64,
     transform: Transform,
@@ -66,6 +67,7 @@ impl Default for Options {
             k: 3,
             affinity: Affinity::Knn,
             statistics: false,
+            inspect: None,
             neighbors: 8,
             sigma: 1.,
             transform: Transform::Zscore,
@@ -238,6 +240,11 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
     if !(2..=100_000).contains(&n) {
         return Err("Spectral clustering requires 2–100,000 rows".into());
     }
+    if o.inspect.is_some_and(|slot| slot >= n || n > 512) {
+        return Err(
+            "Select a valid graph row from a dataset with at most 512 observations.".into(),
+        );
+    }
     if o.affinity == Affinity::Gaussian && n > 3072 {
         return Err(
             "The full Gaussian graph supports up to 3,072 rows. Use K-NN for larger datasets."
@@ -353,6 +360,24 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
         .collect();
     let mut out = json!({"metrics":{"sizes":sizes,"eigenvalues":eigenvalues,"within":within,"ncut":ncut,"isolates":isolates},
         "values":values,"groups":groups});
+    if let (Some(slot), Graph::Full(weights)) = (o.inspect, &graph) {
+        // One inspectable affinity row, with raw and symmetric-normalized
+        // Laplacians. Preserve GeoDa's unit diagonal for isolated vertices.
+        let mut raw = vec![0.; n];
+        let mut normalized = vec![0.; n];
+        for (j, &value) in weights[slot].iter().enumerate() {
+            raw[j] = if j == slot { degrees[slot] } else { -value };
+            normalized[j] = if j == slot {
+                1.
+            } else if value == 0. {
+                0.
+            } else {
+                -value / degrees[slot].sqrt() / degrees[j].sqrt()
+            };
+        }
+        out["graphRow"] = json!({"slot":slot,"weights":weights[slot],"degrees":degrees,
+            "raw":raw,"normalized":normalized,"embedding":vectors});
+    }
     if let Some(summary) = summary {
         out["statistics"] = summary;
     }

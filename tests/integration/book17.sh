@@ -12,6 +12,7 @@ mkdir -p runs
 out=$(mktemp -d "$PWD/runs/textbook-XXXXXXXX")
 echo "Results $out"
 export GEODA_RESULTS="$out"
+python3 -B tools/classroom_compute.py "$out" --plan
 npm run prepare:data
 npm run build:web
 node apps/sql/build.cjs --native
@@ -40,7 +41,11 @@ for test in statmaps19.mjs hierarchy18.cjs partition18.cjs rates19.cjs distribut
   weightlab35.cjs loading35.cjs \
   viz36.cjs shuffle39.cjs \
   axes41.cjs \
-  weightops39.cjs; do
+  weightops39.cjs \
+  relocate44.cjs \
+  database45.cjs \
+  medoids48.cjs \
+  prim49.cjs; do
   node "tests/integration/$test" "$out"
 done
 if [[ ${1:-} == --ui ]]; then
@@ -58,7 +63,7 @@ if [[ ${1:-} == --ui ]]; then
   }
   run_visit GEODA_SELECTION16
   node tests/integration/chrome.cjs "$out/web-selection16.json" --selection16
-  batches=$(node tools/textbook.cjs batches)
+  batches=$(node -p 'require(process.argv[1]).join(" ")' "$out/planned-lessons.json")
   for n in $batches; do
     if [[ $n == 19 ]]; then
       node tests/integration/chrome.cjs "$out/association18.json" --association18
@@ -71,6 +76,7 @@ if [[ ${1:-} == --ui ]]; then
     python3 -B "tools/book${n}_gate.py" "$out" finish
   done
 else
+  python3 -B tools/classroom_compute.py "$out"
   echo 'Computed fresh textbook examples. No UI capture requested.'
 fi
 }

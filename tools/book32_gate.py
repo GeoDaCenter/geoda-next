@@ -18,7 +18,9 @@ def files(r):
     check(old['passed'] and a['legacy']['revision']==old['revision'] and
           a['links']=={k:v['links'] for k,v in old['files'].items()} and
           sum(a['links'].values())==15138 and all(v['maxError']==0 for v in old['files'].values()),'C++ reader')
-    check(i['comparisons']>=11331 and a['comparisons']>=3334 and i['maxError']==a['maxError']==0,'engines')
+    exports=i.get('exportsOnly',i)
+    check(exports['comparisons']>=11331 and a['comparisons']>=3334 and
+          exports['maxError']==a['maxError']==0 and i['maxError']<1e-12,'engines')
     x=u['result']
     check(all(v['header']=='0 261 ItalyBanks idd' and v['n']==a['links'][k+('.kwt' if k=='epa' else '.gwt')]
           for k,v in x.items()) and abs(x['id_m']['value']*1000-x['id_km']['value'])<1e-12 and

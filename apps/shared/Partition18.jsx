@@ -65,7 +65,27 @@ export function moveCluster(r,from,to){
   return updated;
 }
 
-function Elbow({rows,metric,title,current}){
+function ElbowPanel({rows,k}){
+  const [n,pick]=React.useState(k);
+  const point=rows[n-1],before=rows[n-2];
+  return <details open>
+    <summary>Elbow plots</summary>
+    <p>Choose a point to inspect the gain from adding one cluster. The fitted map stays at k = {k}.</p>
+    <label>Inspect k
+      <select aria-label="Inspect k" value={n} onChange={e=>pick(+e.target.value)}>
+        {rows.map(({k})=><option key={k}>{k}</option>)}
+      </select>
+    </label>
+    <p data-elbow-k={n} data-elbow-wss={point.within} data-elbow-ratio={point.ratio}>
+      Within SS {point.within.toFixed(3)} · Between / Total {(100*point.ratio).toFixed(2)}%
+      {before&&<span data-elbow-gain={point.ratio-before.ratio}> · Change from k = {n-1} {((point.ratio-before.ratio)*100).toFixed(2)} percentage points</span>}
+    </p>
+    <Elbow rows={rows} current={n} pick={pick} metric="within" title="Within sum of squares"/>
+    <Elbow rows={rows} current={n} pick={pick} metric="ratio" title="Between / Total"/>
+  </details>
+}
+
+function Elbow({rows,metric,title,current,pick}){
   const values=rows.map(r=>r[metric]);
   const min=Math.min(...values),range=Math.max(...values)-min||1;
   const points=values.map((v,i)=>[26+448*i/(values.length-1),109-92*(v-min)/range]);
@@ -75,7 +95,8 @@ function Elbow({rows,metric,title,current}){
       <path d="M26 9V109H480" stroke="#8ba8ba" fill="none"/>
       <polyline fill="none" stroke="#137878" strokeWidth={1.8} points={points.map(p=>p.join(',')).join(' ')}/>
       {points.map(([x,y],i)=><g key={i}>
-        <circle cx={x} cy={y} r={current===i+1?5:3.2} fill={current===i+1?'#e9651b':'#137878'}>
+        <circle cx={x} cy={y} data-inspect-k={i+1} style={{cursor:'pointer'}}
+          onClick={()=>pick(i+1)} r={current===i+1?5:3.2} fill={current===i+1?'#e9651b':'#137878'}>
           <title>{'k = '+(i+1)+' · '+values[i].toFixed(6)}</title>
         </circle>
         <text x={x} y={125} textAnchor="middle" fontSize={9}>{i+1}</text>
@@ -92,7 +113,7 @@ export function PartitionSummary({result:r,onSelect,selected,dot,keys}){
   const pos=i=>35+430*i/Math.max(1,x.length-1);
   return <>
     {r.relocation&&<Relocation44 key={JSON.stringify([r.options,r.x,r.seed,r.k])} {...{r,keys,onSelect,selected,dot}}/>}
-    {!r.relocation&&<p>{r.accepted} of {r.starts} re-runs accepted · Best restart {r.bestSeed} · {r.iterations} iterations</p>}
+    {!r.relocation&&<p data-partition-transform={r.options?.transform} data-partition-within={r.within} data-partition-ratio={r.ratio}>{r.accepted} of {r.starts} re-runs accepted · Best restart {r.bestSeed} · {r.iterations} iterations</p>}
     {!r.converged && <p className="md-notice">Iteration limit reached. Try a higher maximum.</p>}
     {r.distances && <DistanceSummary d={r.distances} sizes={r.sizes} labels={r.labels} {...{onSelect,selected}}/>}
     {r.proportion?.length>0 && <p data-sdoh-variance="">PCA variance explained · {r.proportion.map(v=>(100*v).toFixed(1)+'%').join(' + ')} = {(100*r.proportion.reduce((s,v)=>s+v,0)).toFixed(1)}%</p>}
@@ -116,10 +137,6 @@ export function PartitionSummary({result:r,onSelect,selected,dot,keys}){
       </svg>
       <p>Select a line to highlight its members. Drag a legend entry to change the cluster numbering.</p>
     </details>}
-    {r.elbow && <details open>
-      <summary>Elbow plots</summary>
-      <Elbow rows={r.elbow} current={r.k} metric="within" title="Within sum of squares"/>
-      <Elbow rows={r.elbow} current={r.k} metric="ratio" title="Between / Total"/>
-    </details>}
+    {r.elbow && <ElbowPanel key={r.k} rows={r.elbow} k={r.k}/>}
   </>
 }

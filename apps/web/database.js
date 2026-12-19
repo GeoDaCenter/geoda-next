@@ -37,6 +37,13 @@ export function database(core, latest) {
   });
 }
 
+export async function packageFile(bytes,layer){
+  const files=[{name:'database.gpkg',bytes}];
+  if(layer===null)return readSpatial(start,files,{list:true});
+  const {geojson}=await readSpatial(start,files,{layer});
+  const name=layer.replace(/[^\p{L}\p{N} _-]/gu,'_').slice(0,40).trim()||'features';
+  return new File([geojson],name+'.geojson',{type:'application/geo+json'});
+}
 export async function convertSpatial(file) {
   if (file.size > 64*1024*1024) throw Error('Choose a spatial file up to 64 MiB.');
   const bytes = new Uint8Array(await file.arrayBuffer());
