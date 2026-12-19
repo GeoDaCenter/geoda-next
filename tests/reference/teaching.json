@@ -42,7 +42,12 @@
       "lt_high"
     ],
     "k": 3,
-    "seed": 12345
+    "options": {
+      "distance": "euclidean",
+      "linkage": "ward",
+      "order": "source",
+      "transform": "zscore"
+    }
   },
   "lowess": {
     "model": "lowess",

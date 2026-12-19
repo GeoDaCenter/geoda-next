@@ -2,6 +2,8 @@
 
 供教师备课和课堂试用。桌面包面向 Apple Silicon Mac，采用本地临时签名，未公证。Web 版需要支持 WebGPU 的 Chrome。桌面和浏览器均可独立完成下面的练习。
 
+主工具栏默认使用 Modern 图标，25 个按钮的顺序和分组与原版 GeoDa 一致。对照参考书插图时，在偏好设置的 **Main toolbar icons** 选择 **Classic** 并点击 **Apply**。Mac 用 ⌘, 打开偏好设置，Web 用 **File → Preferences**。图标偏好保存在本机，随项目分享的文件不含此设置。
+
 ## 第一堂课
 
 1. 桌面端打开 **GeoDa Next 0.1 Teaching Preview.app**。Web 端在试用包目录运行 `python3 -m http.server 4173 --bind 127.0.0.1 --directory Web`，访问 本机页面 `http://127.0.0.1:4173/`。第一次加载请保持服务开启，等浏览器缓存完成。

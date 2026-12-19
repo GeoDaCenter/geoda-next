@@ -65,11 +65,55 @@ async function activeStudy(kind){
   }
   throw Error(kind+' failed to open '+document.body.innerText.slice(-160));
 }
+const {applyIcons,inspectIcons}=require('./toolbar-style.cjs');
+async function inspectEntry(tab){
+  const q=s=>document.querySelector(s);
+  for(let i=0;i<280;i++){
+    if(q('#connect-source[open] [data-source][aria-pressed=true]')?.dataset.source===tab){
+      if(tab==='File'&&(q('#input-file82')?.value!=='project'||!q('#classic-browse')))throw Error('Project filter');
+      q('#connect-source [aria-label=Close]').click();
+      return;
+    }
+    await new Promise(r=>setTimeout(r,20));
+  }
+  throw Error('Missing '+tab+' source');
+}
+async function checkMenus(h){
+  for(const [id,label,tab] of [
+    ['file-new','New','Sample Data'],['file-project','Open Project','File'],['file-recent','New From Recent','Recent']
+  ]){
+    await h.menuItem('File',id,label);
+    await h.toolbar(inspectEntry,tab);
+  }
+  for(const [section,id,label,kind] of [
+    ['Edit','edit-time','Time','timeEditor'],['Edit','edit-category','Category','categories'],
+    ['Map','map-conditional','Conditional Map','conditional']
+  ]){
+    await h.menuItem(section,id,label,kind);
+    await h.study(activeStudy,kind);
+    if(kind==='conditional'&&await h.study(()=>document.querySelector('select[aria-label=Plot]')?.value)!=='map')
+      throw Error('Expected Conditional Map');
+    await h.close();
+  }
+}
 async function visit31(h) {
   await h.load('ChicagoCCA',77);
+  const modern=await h.toolbar(inspectIcons,'modern');
+  async function switchTo(style){
+    await h.open('preferences','File');
+    await h.study(applyIcons,style);
+    if(style==='classic')await h.capture('preferences-icons');
+    await h.close();
+    const layout=await h.toolbar(inspectIcons,style);
+    if(JSON.stringify(layout)!==JSON.stringify(modern))throw Error('Changing icons moved the tools');
+  }
+  await switchTo('classic');
   const result={passed:true,...await h.toolbar(inspectToolbar),opened:[]};
+  await h.capture('classic','toolbar');
+  await switchTo('modern');
   await h.table(selectFirst);
   result.selected=await h.selected(1);
+  await checkMenus(h);
   await h.capture('toolbar','toolbar');
   // One study at a time. Cover direct commands and every popup family.
   for(const [button,kind,item,title] of [

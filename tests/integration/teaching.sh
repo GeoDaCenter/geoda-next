@@ -22,7 +22,7 @@ visit(){
 }
 trap 'bash tools/cargo.sh build --release --locked' EXIT
 bash tools/cargo.sh build --release --locked --features pixel-probe
-for batch in 106 138; do
+for batch in 31 106 138; do
   visit "$batch"
   node tests/integration/chrome.cjs "$out/web-visit$batch.json" "--book$batch"
   python3 -B "tools/book${batch}_gate.py" "$out" finish
@@ -34,5 +34,5 @@ trap - EXIT
 node tests/integration/offline.cjs "$out" --teaching
 echo "PASS teaching checks $out"
 if [[ ${1:-} == --package ]]; then
-  python3 -B tools/teaching.py "$out"
+  python3 -B tools/teaching.py "$out" "${@:2}"
 fi

@@ -683,7 +683,7 @@ function Workspace({ core, initial, ready }) {
           }}
         />
       )}
-      {picker && <Connect onRecent={recentAction} onPractice={openPractice} onWeb={(bytes,classic)=>load([new File([bytes],'Web Features.geojson')],undefined,false,null,classic)} onPackage={async(bytes,layer)=>{
+      {picker && <Connect key={picker} entry={picker} onRecent={recentAction} onPractice={openPractice} onWeb={(bytes,classic)=>load([new File([bytes],'Web Features.geojson')],undefined,false,null,classic)} onPackage={async(bytes,layer)=>{
         const result=await packageFile(bytes,layer);
         if(layer===null)return result;
         await load([result]);
@@ -705,7 +705,7 @@ function Workspace({ core, initial, ready }) {
           }}
         />
         <Studies
-          onOpen={()=>setPicker(true)}
+          onOpen={(entry='sample')=>setPicker(entry)}
           onEncode={()=>choose(true,'csv')}
           saving={saving} onSave={download}
           key={'views-' + epoch}

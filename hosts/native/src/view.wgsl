@@ -56,7 +56,9 @@ fn tint(id:u32,selected:bool)->vec3f {
      let adjacent=vec4u(feature(pixel+vec2i(1,0)),feature(pixel+vec2i(0,1)),
          feature(pixel-vec2i(1,0)),feature(pixel-vec2i(0,1)));
      if(select(any(adjacent!=vec4u(id)),any(adjacent==vec4u(0u)),outline.a<0.)){
-       fill=mix(fill,outline.rgb,abs(outline.a));
+       // A narrow selected polygon can consist entirely of outline pixels.
+       let alpha=abs(outline.a);
+       fill=mix(fill,outline.rgb,select(alpha,min(alpha,.16),selected));
      }
      c=mix(c,fill,v.opacity);
    }

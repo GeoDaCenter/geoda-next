@@ -37,7 +37,7 @@ function FloatingView({ item, focus, close, z, ...props }) {
       onPointerDownCapture={focus}
       style={{
         zIndex: z,
-        ...(item.kind==='preferences'&&!hidden?{width:'min(510px,96vw)',height:'min(420px,74vh)',minWidth:'min(395px,94vw)'}:{}),
+        ...(item.kind==='preferences'&&!hidden?{width:'min(510px,96vw)',height:'min(510px,78vh)',minWidth:'min(395px,94vw)'}:{}),
         top: Math.min(146, 82 + (item.id % 4) * 16),
         left: Math.max(5, Math.min(120, innerWidth - 1000) + (item.id % 4) * 16),
       }}
@@ -83,7 +83,7 @@ const tableTools = {
   'table-merge':'Merge…', 'table-group':'Aggregate', 'table-calculate':'Calculator', 'table-join':'Spatial Join', 'table-spatial':'Spatial Tools',
   'table-sql':'SQL Editor',
 };
-const commands = { File:fileTools, 'Sample Data': samples, Tools:{}, Table:tableTools, Map:{}, ...groups };
+const commands = { File:fileTools, 'Sample Data': samples, Edit:{}, Tools:{}, Table:tableTools, Map:{}, ...groups };
 export function Studies({ state, query, send, disabled, onSample, onOpen, onSave, saving, onEncode }) {
   const serial = useRef(0),
     bar = useRef();
@@ -211,8 +211,17 @@ export function Studies({ state, query, send, disabled, onSample, onOpen, onSave
             </button>
             {menu === title && (
               <div className="gda-dropdown" style={popup?.position}>
+                {menus.legacy[title]?.map(({id,label,kind,facet,entry})=>
+                  <button key={id} data-command={id} onClick={()=>{
+                    if(entry){setMenu(null);onOpen(entry)}
+                    else open(kind,facet);
+                  }}>{label}</button>)}
                 {title==='File' && <>
                   <button data-command="file-open" onClick={()=>{setMenu(null);onOpen()}}>Open…</button>
+                  <details><summary data-command="file-samples">Sample Data</summary>
+                    {Object.entries(samples).map(([id,label])=>
+                      <button key={id} data-command={'sample-'+id.toLowerCase()} onClick={()=>open(id)}>{label}</button>)}
+                  </details>
                   <button data-command="preferences" onClick={()=>open('preferences')}>Preferences…</button>
                   <button disabled={saving} data-command="file-save" onClick={()=>{setMenu(null);onSave()}}>Save Project</button>
                   <button data-command="map-project118" onClick={()=>open('categories','classic')}>Export Legacy GeoDa XML (.gda)…</button>

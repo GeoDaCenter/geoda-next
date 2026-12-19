@@ -1,6 +1,8 @@
 import React,{useEffect,useState} from 'react';
 import {defaults128,read128,save128,observe128,ranges128} from './preferences128.mjs';
 
+import {ToolbarAppearance,useToolbarIcons,saveToolbarIcons} from './ToolbarIcons.jsx';
+
 function local(o){
   return {fixed:o.fixed,seed:String(o.seed),ranges:String(ranges128(o))};
 }
@@ -12,6 +14,11 @@ export function useSeed128(){
 }
 
 export function Preferences128({state,onClose}){
+  const appearance=useToolbarIcons();
+  // A click can arrive before the first passive effect. Keep unsaved choices
+  // separate so a profile refresh cannot overwrite that first click.
+  const [iconDraft,selectIcons]=useState(null);
+  const icons=iconDraft??appearance;
   const [draft,update]=useState(()=>read128());
   const [error,warn]=useState(''),[saved,status]=useState(false);
   function change(next){warn('');status(false);update(next)}
@@ -21,6 +28,8 @@ export function Preferences128({state,onClose}){
     try{
       const prev=read128();
       const saved=save128({...draft,seed:draft.fixed?draft.seed:prev.seed,ranges:draft.manual?draft.ranges:defaults128.ranges});
+      saveToolbarIcons(icons);
+      selectIcons(null);
       update(saved);status(true);
       if(close)onClose();
     }catch(e){warn(e.message)}
@@ -31,6 +40,7 @@ export function Preferences128({state,onClose}){
       if(e.key==='Escape'){e.stopPropagation();onClose()}
     }}>
       <h3>System</h3>
+      <ToolbarAppearance value={icons} change={v=>{selectIcons(v);status(false);warn('')}}/>
       <fieldset>
         <legend>Method</legend>
         <label htmlFor="pref-fixed">Use specified seed
@@ -51,7 +61,7 @@ export function Preferences128({state,onClose}){
       <p>Applies to future Moran and LISA runs and pair sampling in this profile. Existing results stay unchanged.</p>
       {error?<p role="alert">{error}</p>:saved&&<p role="status">Preferences saved.</p>}
       <footer>
-        <button type="button" id="pref-defaults" onClick={()=>change(defaults128)}>Restore Defaults</button>
+        <button type="button" id="pref-defaults" onClick={()=>{change(defaults128);selectIcons("modern")}}>Restore Defaults</button>
         <button type="button" onClick={onClose}>Cancel</button>
         <button type="button" id="pref-apply" onClick={()=>submit(false)}>Apply</button>
         <button type="submit">OK</button>
@@ -68,7 +78,13 @@ const css=`
 .pref128 label,.pref128 fieldset div,.pref128 footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .pref128 label{flex:1}
 .pref128 input,.pref128 button{font:inherit;accent-color:#166f83}
-.pref128 input:not([type=checkbox]){width:108px;border:1px solid #bacbd7;border-radius:4px;padding:4px 6px;text-align:right}
+.pref128 input:not([type=checkbox],[type=radio]){width:108px;border:1px solid #bacbd7;border-radius:4px;padding:4px 6px;text-align:right}
+.pref128 fieldset.toolbar-choices{display:flex;padding:5px 8px 9px;margin-bottom:9px;gap:6px}
+.pref128 .toolbar-choices label{cursor:pointer;padding:6px;gap:5px;flex-wrap:wrap;border-radius:6px;border:1px solid #d9e3ec}
+.pref128 .toolbar-choices label:has(:checked){background:#edf8f7;border-color:#218582;color:#075f64}
+.pref128 .toolbar-choices input{width:14px;height:14px;margin:0}
+.pref128 .toolbar-choices span{display:flex;gap:3px;margin-left:auto}
+.pref128 .toolbar-choices img{width:20px;height:20px}
 .pref128 #pref-ranges{width:58px}
 .pref128 small,.pref128 p{color:#49687a;font-size:12px}
 .pref128 button{cursor:pointer;border:1px solid #adbfcd;border-radius:5px;padding:5px 10px;background:white;color:#1e4156}

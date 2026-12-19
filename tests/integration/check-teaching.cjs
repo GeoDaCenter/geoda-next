@@ -22,10 +22,11 @@ const sources = [
 const axes = ['Axis 1', 'Axis 2', 'Axis 3', 'Axis 4'];
 const plots = {
   box: ['Variable', 'Hinge'],
-  pcp: axes,
-  matrix: axes,
+  pcp: [...axes,'Color by','Classification Themes'],
+  matrix: ['Data'],
   '3d': ['X', 'Y', 'Z'],
-  conditional: ['X', 'Y', 'Columns', 'Rows', 'Plot'],
+  conditional: ['X', 'Y', 'Columns', 'Rows', 'Plot','Horizontal Bins Breaks','Horizontal Bins Breaks classes',
+    'Vertical Bins Breaks','Vertical Bins Breaks classes'],
   lowess: ['X', 'Y', 'Span', 'Delta', 'Iterations'],
 };
 const methods = {
@@ -73,6 +74,7 @@ function verify(t, report, native) {
     );
     equal(plot.marks, 77);
   }
+  equal(lessons.matrix.axes, ['lt_high', 'med_rent', 'medinc', 'noveh']);
   equal(lessons.conditional.type, 'Scatter Plot');
   for (const [model, name] of Object.entries(methods)) {
     const a = lessons[model],
@@ -87,7 +89,7 @@ function verify(t, report, native) {
         'Method',
         'Select Cluster Variables',
         'Number of Clusters',
-        ...(ward ? [] : ['Seed']),
+        ...(ward ? ['Compare pairwise dissimilarity by cut','Original GeoDa Ward tie order'] : ['Seed']),
       ]);
       equal(
         a.membership,
@@ -132,7 +134,7 @@ const cases = {
   order: (t) => t.tools.reverse(),
   method: (t) => (t.lessons.error.method = 'Error'),
   default: (t) => (t.lessons.ward.initialK = '3'),
-  variables: (t) => t.lessons.matrix.controls.pop(),
+  variables: (t) => t.lessons.matrix.axes.reverse(),
   rows: (t) => t.lessons.ols.rows.reverse(),
   labels: (t) => t.lessons.ward.membership.reverse(),
   diagnostics: (t) => t.lessons.ols.diagnostics.pop(),

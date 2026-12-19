@@ -1,6 +1,6 @@
 // Shared DOM actions for both hosts. This function is also evaluated inside
 // isolated Electron windows, so keep it self-contained.
-module.exports = async function drive(kind, action, model = 'ols') {
+module.exports = async function drive(kind, action, model = 'ols', target) {
   const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
   const root = () => document.querySelector('[data-study="' + kind + '"]');
   const q = (sel) => root()?.querySelector(sel);
@@ -126,7 +126,7 @@ module.exports = async function drive(kind, action, model = 'ols') {
     await frame();
     return {
       initialK,
-      controls: all('.md-options label:not(.vp-row),.md-options .vp-heading strong', (el) => el.firstChild.textContent.trim()),
+      controls: all('.md-options label:not(.vp-row),.md-options .vp-heading strong', (el) => el.firstChild.textContent.trim()||el.textContent.trim()),
       buttons: all('#model-reset,#model-run,#model-export', text),
       method: q('#model-method').selectedOptions[0].textContent,
       weights: q('#model-weights')?.selectedOptions[0].textContent,
@@ -168,7 +168,23 @@ module.exports = async function drive(kind, action, model = 'ols') {
   await frame();
   const canvas = q('canvas'),
     r = canvas.getBoundingClientRect();
-  const { x, y, slot } = JSON.parse(canvas.dataset.anchor);
+  let { x, y, slot } = JSON.parse(canvas.dataset.anchor);
+  if(kind==='3d'){
+    // Painter order changes with rotation. Project the reference observation
+    // using its actual field values and the displayed camera, then click it.
+    const {angles,W,H,zoom,ranges}=JSON.parse(canvas.dataset.axes);
+    const [a,b,c]=['X','Y','Z'].map((axis,i)=>{
+      const [lo,hi]=ranges[i];
+      return (target.properties[q('select[aria-label='+axis+']').value]-lo)/(hi-lo)-.5;
+    });
+    const [yaw,pitch]=angles.map(deg=>deg*Math.PI/180);
+    const depth=a*Math.sin(yaw)+c*Math.cos(yaw);
+    const scale=.57*Math.min(W-128,H-44)*zoom/(1+(depth*Math.cos(pitch)-b*Math.sin(pitch))/3.8);
+    x=W/2+scale*(a*Math.cos(yaw)-c*Math.sin(yaw));
+    y=H/2-scale*(b*Math.cos(pitch)+depth*Math.sin(pitch));
+    slot=target.slot;
+    if(!Number.isFinite(x+y))throw Error('Missing 3D coordinates');
+  }
   if (!Number.isInteger(slot) || Number(canvas.dataset.visible) !== 77)
     throw Error('Plot has missing cases ' + kind);
   const gpu = await gpuPixels();
@@ -197,6 +213,7 @@ module.exports = async function drive(kind, action, model = 'ols') {
       controls: Array.from(root().querySelectorAll('.xp-controls select'), (el) =>
         el.getAttribute('aria-label')
       ),
+      ...(kind==='matrix'?{axes:JSON.parse(canvas.dataset.axes).names}:{}),
       marks: Number(canvas.dataset.visible),
       type: q('[aria-label="Plot"]')?.selectedOptions[0].textContent,
     },

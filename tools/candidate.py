@@ -106,12 +106,15 @@ def smoke(base):
     smoke_bundle(base/"current"/APP)
 
 
-def smoke_bundle(bundle):
+def smoke_bundle(bundle, *, occluded=False):
     path = bundle/"Contents/MacOS/GeoDa Next"
     with tempfile.TemporaryDirectory(prefix="next-smoke-") as trial:
-        result = subprocess.run([path, "--smoke"], cwd=trial, text=True, capture_output=True,
+        args = [path, "--smoke"]
+        if occluded:
+            args.append("--occluded")
+        result = subprocess.run(args, cwd=trial, text=True, capture_output=True,
                                 env=dict(os.environ, GEODA_TRIAL=trial), timeout=45)
-        print(result.stdout, result.stderr[-600:])
+        print(result.stdout, result.stderr if result.returncode else result.stderr[-600:])
         result.check_returncode()
         if "PASS winit histogram" not in result.stdout or "PASS denied geolocation" not in result.stdout:
             raise RuntimeError("Packaged tests incomplete")

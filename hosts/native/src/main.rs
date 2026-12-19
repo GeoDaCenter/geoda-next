@@ -341,7 +341,9 @@ impl App {
         drawn
     }
     fn test_windows(&self) -> bool {
-        let strict = !(enabled("GEODA_LINK_TEST") && enabled("GEODA_TEST_OCCLUDED"));
+        // Both --smoke and --link-test set GEODA_SMOKE. Occluded runs still
+        // require visible, distinct native windows with nonzero IDs.
+        let strict = !(enabled("GEODA_SMOKE") && enabled("GEODA_TEST_OCCLUDED"));
         let ids: HashSet<_> = self.views.iter().map(|v| v.window_number(strict)).collect();
         ids.len() == self.views.len() && !ids.contains(&0)
     }

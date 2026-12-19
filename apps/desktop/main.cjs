@@ -699,7 +699,7 @@ ipcMain.once('ready', (event) => {
         GEODA_RUST_BENCH: bench ? '1' : '0',
         GEODA_SMOKE: smoke || link ? '1' : '0',
         GEODA_LINK_TEST: link ? '1' : '0',
-        GEODA_TEST_OCCLUDED: link && process.argv.includes('--occluded') ? '1' : '0',
+        GEODA_TEST_OCCLUDED: (link || smoke) && process.argv.includes('--occluded') ? '1' : '0',
       },
     }
   );

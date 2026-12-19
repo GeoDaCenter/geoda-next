@@ -23,7 +23,7 @@ function Toolbar() {
   const [analysis, setAnalysis] = useState(null);
   const [connect, setConnect] = useState(false);
   function showConnect(open) {
-    window.geo.expandSpatial(open);
+    window.geo.expandSpatial(Boolean(open));
     setConnect(open);
   }
   const [preview, setPreview] = useState(null);
@@ -31,6 +31,7 @@ function Toolbar() {
   const [saved, setSaved] = useState(false);
   useLayoutEffect(() => {
     window.geo.onTiles(enableTiles);
+    window.geo.onConnect(showConnect);
     window.geo.onSelection((next) => {
       if (!next.hasAnalysis) setAnalysis(null);
       set(next);
@@ -64,7 +65,7 @@ function Toolbar() {
     </button>);
   return (
     <>
-      {connect && <Connect onRecent={(op,id)=>window.geo.recent(s.epoch,op,id)} onPractice={name=>window.geo.practice(name,s.epoch)} onWeb={(bytes,classic)=>window.geo.webFile(s.epoch,bytes,classic)} onPackage={(bytes,layer)=>window.geo.packageFile(s.epoch,bytes,layer)} onClose={()=>showConnect(false)} onFiles={files=>window.geo.drop(files[0],s.epoch)}
+      {connect && <Connect key={connect} entry={connect} onRecent={(op,id)=>window.geo.recent(s.epoch,op,id)} onPractice={name=>window.geo.practice(name,s.epoch)} onWeb={(bytes,classic)=>window.geo.webFile(s.epoch,bytes,classic)} onPackage={(bytes,layer)=>window.geo.packageFile(s.epoch,bytes,layer)} onClose={()=>showConnect(false)} onFiles={files=>window.geo.drop(files[0],s.epoch)}
         onSample={name=>window.geo.sample(name,s.epoch)}
         onFile={type=>window.geo.action('OPEN',s.epoch,s.selectionRev,type)} />}
       <header>

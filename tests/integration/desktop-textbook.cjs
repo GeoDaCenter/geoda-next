@@ -41,6 +41,12 @@ module.exports=(number,visit)=>async function({getState,getTable,getToolbar,stud
       }else await activate();
       await attached(kind);
     },
+    async menuItem(section,id,label,kind){
+      const entry=menu.items.find(item=>item.label===section)?.submenu?.items.find(item=>item.id===id);
+      if(!entry?.enabled||entry.label!==label)throw Error('Missing '+section+' → '+label);
+      entry.click();
+      if(kind)await attached(kind);
+    },
     async open(command){
       const kind=/^map-(tree|centers|thiessen)-/.test(command)?command.split('-')[1]:command.startsWith('conditional-')?'conditional':command.startsWith('map-')?'categories':command;
       menu.getMenuItemById(command).click();

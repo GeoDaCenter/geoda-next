@@ -3,7 +3,7 @@ import json
 import platform
 import shutil
 import subprocess
-import sys
+import argparse
 import tempfile
 import zipfile
 from pathlib import Path
@@ -37,7 +37,7 @@ def copy_web(folder, build_id):
     return len(assets)
 
 
-def package(out):
+def package(out, *, occluded=False):
     require((platform.system(), platform.machine()) == ("Darwin", "arm64"), "Use macOS arm64")
     def report(name):
         data = json.loads((out/(name+".json")).read_bytes())
@@ -49,7 +49,7 @@ def package(out):
             offline["chicago"] == {"selected": 207, "total": 1412}, "Offline classroom test failed")
     require(len(guide["bundled"]) == 33 and guide["workflows"] >= 161, "Incomplete guide")
     require(report("table57")["updated"] == 207, "Unexpected Chicago selection")
-    for batch in [106, 138]:
+    for batch in [31, 106, 138]:
         report("book"+str(batch))
     dest = ROOT/"dist"/out.name
     archive = dest.with_suffix(".zip")
@@ -72,7 +72,7 @@ def package(out):
         palette = next(t for t in tools if t["name"] == "geoda_map_palette")
         schemes = palette["inputSchema"]["properties"]["preset"]["enum"]
         require(len(set(schemes)) == 24, "Incomplete desktop MCP palette catalog")
-        smoke_bundle(bundle)
+        smoke_bundle(bundle, occluded=occluded)
         shutil.copyfile(out/"Chicago.gda", stage/"Chicago.gda")
         shutil.copyfile(ROOT/"docs/next/teaching-preview.md", stage/"README.md")
         shutil.copyfile(ROOT/"COPYING", stage/"COPYING")
@@ -81,7 +81,7 @@ def package(out):
                       practiceFiles=len(guide["practice"]), offlineResources=count,
                       webBuild=offline["initial"], palettes=schemes,
                       chicagoSHA256=digest(stage/"Chicago.gda"), chicago=offline["chicago"],
-                      stressTested=False)
+                      requiresUnoccludedWindows=not occluded, stressTested=False)
         (stage/"preview.json").write_text(json.dumps(record, indent=2)+"\n")
         zipped = Path(work)/archive.name
         subprocess.run(["ditto", "-c", "-k", "--keepParent", stage, zipped], check=True)
@@ -95,4 +95,9 @@ def package(out):
 
 
 if __name__ == "__main__":
-    package(Path(sys.argv[1]).resolve())
+    parser = argparse.ArgumentParser()
+    parser.add_argument("out", type=Path)
+    parser.add_argument("--occluded", action="store_true",
+                        help="Test visible native windows under a locked screen without requiring foreground visibility")
+    args = parser.parse_args()
+    package(args.out.resolve(), occluded=args.occluded)

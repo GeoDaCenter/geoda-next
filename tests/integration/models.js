@@ -98,7 +98,7 @@ async function run(ctx) {
           Math.floor(v * Math.round(map.height * devicePixelRatio));
         const offset = 4 * (y * image.width + x);
         const [r, g, b] = image.pixels.subarray(offset, offset + 3);
-        check((r > 220 && g < 140 && b < 70) === slots.includes(i), 'GPU map key ' + features[i].id);
+        check((r > 220 && g < 140 && b < 70) === slots.includes(i), 'GPU map '+view+' key '+features[i].id+' RGB '+[r,g,b]);
       }
     }
     return keys;
@@ -134,7 +134,7 @@ async function run(ctx) {
         await verify([], kind);
       }
     }
-    const answer = await drive(kind, 'select');
+    const answer = await drive(kind, 'select', 'ols', kind==='3d'?{slot:31,properties:features[31].properties}:null);
     const slots =
       kind === 'regression'
         ? [0]

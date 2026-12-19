@@ -48,7 +48,9 @@ fn feature(p: vec2i) -> u32 {
         let adjacent = vec4u(feature(pixel + vec2i(1,0)),feature(pixel - vec2i(1,0)),
             feature(pixel + vec2i(0,1)),feature(pixel - vec2i(0,1)));
         if (select(any(adjacent != vec4u(id)),any(adjacent == vec4u(0u)),ink.a < 0.)) {
-          c = mix(c, ink.rgb, abs(ink.a));
+          // A narrow selected polygon can consist entirely of outline pixels.
+          let alpha = abs(ink.a);
+          c = mix(c, ink.rgb, select(alpha, min(alpha, .16), flag == 1u));
         }
         c = mix(base, c, v.opacity);
       }

@@ -2,6 +2,10 @@
 
 当前里程碑为 **[GeoDa Next 0.1 Teaching Preview](docs/next/teaching-preview.md)**。在 Apple Silicon Mac 运行 `npm run package:teaching` 构建本地试用包。每次在 `dist/teaching-*/` 生成独立目录，内含临时签名的桌面应用、Web 站点、Chicago.gda、课堂指南和清单。相邻 ZIP 包可用于本地转移。未公证，未对外发布。
 
+主工具栏沿用原版 GeoDa 的 25 个按钮和分组，默认使用[新版图标](docs/next/results/toolbar/toolbar31.png)。对照参考书时，可在 [Preferences](docs/next/results/toolbar/preferences-icons31.png) 的 **Main toolbar icons** 选择 [Classic](docs/next/results/toolbar/classic31.png)，点击 **Apply**。macOS 用 ⌘, 打开偏好设置，[Web](docs/next/results/toolbar/web.png) 用 **File → Preferences**。选择保存在各自的本机配置中。
+
+锁屏时可显式运行 `npm run package:teaching -- --occluded`。此时仍检查原生窗口 ID、显示状态和联动，允许窗口被遮挡。清单中的 `requiresUnoccludedWindows` 为 `false`，不能证明前台可见性。默认打包仍要求无遮挡。
+
 `npm run test:teaching` 只执行构建和课堂专项检查。它会实际启动 Electron 和 Chrome，检查练习册、离线恢复、色带、地图 AI 工具和项目跨端往返。练习册核对使用归档的 M12 答案页。该检查不启动 24 窗口测试，不代表逐节重新执行全部教材或通过 M15 完整稳定性验收。
 
 桌面版由 Electron + React 承载工具栏和属性表，winit + wgpu 管理独立的地图和图表窗口。浏览器版由专用 Web Worker 运行 Rust/Wasm，主线程管理 WebGPU 画布、输入和 React 表格。两个宿主共用 Rust 数据模型、选择事务、几何命中、分类、分箱和回归，也共用 React 变量选择器、图例与表格。

@@ -318,7 +318,7 @@ export function makeScene(ctx, W, H, opts) {
   }
   if (kind === 'matrix') {
     const k = vars.length, width = (W - 110) / k, height = (H - 57) / k;
-    axes = { cells:[], ranges, width, height };
+    axes = { names, cells:[], ranges, width, height };
     vars.forEach((v, row) => {
       label(names[row], 97 + (row + 0.5) * width, 15, 'center', ink, 12, true, width - 10);
       label(names[row], 86, 30 + (row + 0.5) * height, 'right', ink, 12, true, 79);

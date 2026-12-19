@@ -1,4 +1,18 @@
 {
+  "legacy": {
+    "File": [
+      {"id":"file-recent","label":"New From Recent","entry":"recent"},
+      {"id":"file-new","label":"New","entry":"sample","accelerator":"CmdOrCtrl+N"},
+      {"id":"file-project","label":"Open Project","entry":"project","accelerator":"CmdOrCtrl+O"}
+    ],
+    "Edit": [
+      {"id":"edit-time","label":"Time","kind":"timeEditor"},
+      {"id":"edit-category","label":"Category","kind":"categories","facet":"edit"}
+    ],
+    "Map": [
+      {"id":"map-conditional","label":"Conditional Map","kind":"conditional","facet":"map"}
+    ]
+  },
   "section": {
     "tools-menu": "Tools",
     "map-menu": "Map",

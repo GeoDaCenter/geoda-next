@@ -1,4 +1,4 @@
-const { BrowserWindow, Menu, ipcMain, screen, shell, dialog } = require('electron');
+const { BrowserWindow, Menu, MenuItem, ipcMain, screen, shell, dialog } = require('electron');
 const path = require('node:path');
 const menus = require('../shared/toolbarMenus.json');
 const lisaKinds = require('../shared/lisa26.json');
@@ -53,7 +53,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
     const area = screen.getDisplayMatching(toolbar().getBounds()).workArea;
     const player = kind === 'timePlayer' || kind === 'preferences';
     const width = Math.min(area.width, player ? 500 : 1090),
-      height = Math.min(area.height - 210, player ? 400 : 716);
+      height = Math.min(area.height - 210, kind==='preferences'?510:player?400:716);
     const win = new BrowserWindow({
       title: labels[kind] + ' · ' + state().name,
       width,
@@ -193,6 +193,9 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
     const tool = (label, id) => ({label, id:'table-'+id, click:()=>tableTool(id)});
     const preferences={id:'preferences',label:'Preferences…',accelerator:'CmdOrCtrl+,',click:()=>open('preferences')};
     const sep=()=>({type:'separator'});
+    const legacy=section=>menus.legacy[section].map(({id,label,entry,accelerator,kind,facet})=>({
+      id,label,accelerator,click:()=>entry?toolbar()?.webContents.send('connect-source',entry):open(kind,facet)
+    }));
     const template = [
       ...(process.platform === 'darwin' ? [{ role: 'appMenu',submenu:[
         {role:'about'},sep(),preferences,sep(),{role:'services'},sep(),
@@ -201,7 +204,8 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
       {
         label: 'File',
         submenu: [
-          { label: 'Open', accelerator: 'CmdOrCtrl+O', click: () => click('OPEN') },
+          ...legacy('File'),
+          { label: 'Open', click: () => click('OPEN') },
           {
             label: 'Sample Data',
             submenu: [
@@ -218,7 +222,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
           { role: 'close' },
         ],
       },
-      { role: 'editMenu' },
+      { role:'editMenu',id:'edit-menu' },
       { label: 'Tools', submenu: [
         { label:'Weights Manager', id:'weights22', click: () => open('weights22') },
         {label:'Shape', submenu:[tool('Points from Table','points'), tool('Create Grid','grid')]},
@@ -248,6 +252,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
         ]},
         {label:'Save Categories',id:'map-categories-save',click:()=>open('categories','save')},
         {label:'Heat Map',id:'heat30',click:()=>open('heat30')},
+        ...legacy('Map'),
         ...items(maps),
         ...Object.entries(geometry).map(([kind,{label,actions}])=>({label,submenu:Object.entries(actions).map(
           ([action,text])=>({label:text,id:'map-'+kind+'-'+action,click:()=>open(kind,action)})
@@ -273,7 +278,10 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
         }],
       },
     ];
-    Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+    const appMenu=Menu.buildFromTemplate(template);
+    const edit=appMenu.getMenuItemById('edit-menu').submenu;
+    [...legacy('Edit'),sep()].forEach((item,i)=>edit.insert(i,new MenuItem(item)));
+    Menu.setApplicationMenu(appMenu);
   }
   return {
     views,

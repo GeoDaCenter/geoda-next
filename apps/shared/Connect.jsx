@@ -13,10 +13,10 @@ function normalized(text) {
   return text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
 }
 
-export function Connect({onFile, onSample, onClose, onFiles, onPackage, onWeb, onPractice, onRecent}) {
+export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, onWeb, onPractice, onRecent}) {
   const [error,warning]=useState('');
   const [over,drag]=useState(false);
-  const [format,setFormat]=useState('');
+  const [format,setFormat]=useState(entry==='project'?'project':'');
   const [pair,setPair]=useState(null);
   function drop(e){
     e.preventDefault();
@@ -50,7 +50,7 @@ export function Connect({onFile, onSample, onClose, onFiles, onPackage, onWeb, o
       onClose();onPractice(name);
     }
   }
-  const [tab, setTab] = useState('Sample Data');
+  const [tab, setTab] = useState(entry==='project'?'File':entry==='recent'&&onRecent?'Recent':'Sample Data');
   const term = normalized(filter.trim());
   const ids = Object.keys(book).filter(k => {
     const b = book[k];

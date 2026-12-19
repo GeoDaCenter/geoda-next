@@ -53,11 +53,24 @@ module.exports = async ({
   assert.deepEqual(errors, []);
   await until(async () => (await snapshot())?.count === 77, 'Chicago table');
   await capture(getToolbar(), 'toolbar');
+  // The original M5 fixture checks the PNGs shown in Classic mode.
+  const {applyIcons,inspectIcons}=require('./toolbar-style.cjs');
+  async function style(name){
+    Menu.getApplicationMenu().getMenuItemById('preferences').click();
+    const v=await until(()=>[...studies.views.values()].find(v=>v.kind==='preferences'),'Preferences');
+    await until(()=>v.win.isVisible()&&!v.win.webContents.isLoading()&&v.win.webContents.getURL().includes('study.html'),'Preferences ready');
+    await v.win.webContents.executeJavaScript('('+applyIcons.toString()+')('+JSON.stringify(name)+')');
+    v.win.close();
+    await until(()=>v.win.isDestroyed(),'Preferences closed');
+    await getToolbar().webContents.executeJavaScript('('+inspectIcons.toString()+')('+JSON.stringify(name)+')');
+  }
+  await style('classic');
   const tools = await getToolbar().webContents.executeJavaScript(`
     Array.from(document.querySelectorAll('nav > button:enabled'),b=>[
       b.id,b.title,b.querySelector('img')?.src,b.getBoundingClientRect().width,b.getAttribute('aria-haspopup')
     ])
   `);
+  await style('modern');
   teaching.tools = tools
     .filter(([, , img, width]) => img && width > 0)
     .map(([id, title, img]) => [
@@ -142,7 +155,7 @@ module.exports = async ({
         await verify([], kind, win);
       }
     }
-    const answer = await inspect(win, kind, 'select');
+    const answer = await inspect(win, kind, 'select', 'ols', kind==='3d'?{slot:31,properties:features[31].properties}:null);
     const slots =
       kind === 'regression'
         ? [0]
