@@ -90,6 +90,36 @@ struct SolidDot { @builtin(position) pos:vec4f,@location(0) uv:vec2f,@location(1
 @fragment fn solid_dot(input:SolidDot)->@location(0) vec4f {
  return shade(Dot(input.pos,input.uv,input.tint));
 }
+// Only the selected suffix of a dense map or scatter plot. Keep exactly
+// the same projection, point radius, alpha and source order as vertex().
+struct Mark { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
+@vertex fn highlight(@builtin(instance_index) batch:u32,@builtin(vertex_index) j:u32)->Mark {
+ let k=u32(v.maxCount)+batch*16384u+(j>>2u);
+ let id=mask[arrayLength(&rows)+k];
+ let row=rows[id];
+ let uv=vec2f(f32((j<<1u)&2u),f32(j&2u))-1.;
+ var xy=row.xy;
+ if(v.kind==1.){xy=vec2f(row[u32(v.counts[0].x)],row[u32(v.counts[0].y)]);}
+ let p=v.origin+xy*v.scale;
+ let pos=(p+uv*(1.65+1.25))/v.size*vec2f(2.,-2.)+vec2f(-1.,1.);
+ return Mark(vec4f(select(vec2f(-3.),pos,all(xy>=vec2f(0.))),0.,1.),uv);
+}
+@fragment fn orange_dot(input:Mark)->@location(0) vec4f {
+ return shade(Dot(input.pos,input.uv,vec4f(1.,.39,.075,v.opacity*.94)));
+}
+// Write stencil only. The highlight quad is larger than the unselected
+// mark, and the extra half pixel protects its antialiased boundary.
+@vertex fn changed(@builtin(vertex_index) j:u32)->@builtin(position) vec4f {
+ let id=mask[2u*arrayLength(&rows)+(j>>2u)];
+ let row=rows[id];
+ var xy=row.xy;
+ if(v.kind==1.){xy=vec2f(row[u32(v.counts[0].x)],row[u32(v.counts[0].y)]);}
+ let uv=vec2f(f32((j<<1u)&2u),f32(j&2u))-1.;
+ let p=v.origin+xy*v.scale;
+ let pos=(p+uv*(3.+.5/v.dpi))/v.size*vec2f(2.,-2.)+vec2f(-1.,1.);
+ return vec4f(pos,0.,1.);
+}
+@fragment fn mark()->@location(0) vec4f {return vec4f(0.);}
 fn vertex(k:u32,j:u32)->Dot{
  let id=select(k,mask[arrayLength(&rows)+k],v.hasSelection>0.);
  let selected=mask[id]>>24u!=0u;

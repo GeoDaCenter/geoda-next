@@ -22,7 +22,7 @@ export function linkedViews(scene, windows = []) {
     histograms.push(target.histogram);
   }
   const flags = scene.polygons.length ? order.subarray(n) : new Uint8Array(n);
-  const previous = histograms.length ? new Uint8Array(n) : null;
+  const previous = histograms.length || windows.length ? new Uint8Array(n) : null;
   function update(selected) {
     flags.fill(0);
     for (let i = 0; i < selected.length; i++) flags[selected[i]] = 1;
@@ -46,7 +46,56 @@ export function linkedViews(scene, windows = []) {
     }
     if (count !== selected.length) throw Error('Expected unique in-range selection slots.');
   }
-  return { order, update, histograms };
+  // Opaque detached views keep the unselected layer on-device. The Worker
+  // already sends the selected suffix in stable source order. Avoid building
+  // a 100k-entry partition when the only CPU consumers are histogram deltas.
+  function highlights(selected) {
+    flags.fill(0);
+    let last = -1;
+    for (let j = 0; j < selected.length; j++) {
+      const slot = selected[j];
+      if (!(slot > last && slot < n)) throw Error('Expected sorted selection slots.');
+      flags[slot] = 1;
+      order[j] = slot | 0x80000000;
+      last = slot;
+    }
+    if (!previous) return;
+    const min = [Infinity, Infinity, Infinity, Infinity];
+    const max = [-Infinity, -Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < n; i++) {
+      if (flags[i] === previous[i]) continue;
+      for (let k = 0; k < 4; k++) {
+        const value = rows[4*i+k];
+        min[k] = Math.min(min[k], value);
+        max[k] = Math.max(max[k], value);
+      }
+      const delta = flags[i] - previous[i];
+      previous[i] = flags[i];
+      for (let j = 0; j < histograms.length; j++) {
+        const hist = histograms[j];
+        hist.selected[hist.bins[i]] += delta;
+      }
+    }
+    return { min, max };
+  }
+  return { order, update, highlights, histograms };
+}
+
+// Every changed glyph lies within the projected bounds plus its radius.
+// Outside that region the source order, opacity and color are unchanged.
+export function damageRect({ min, max }, axes, camera, rect, dpr) {
+  const pad = 3 * dpr + 2;
+  const out = [];
+  for (let j = 0; j < 2; j++) {
+    const a = axes[j], start = rect[j], span = rect[j+2];
+    const project = t => start + span * (camera ? ((t - camera[j]) * camera[2] + 0.5) : t);
+    const lo = Math.max(start, 2 * Math.floor((project(min[a])-pad) / 2));
+    const hi = Math.min(start+span, 2 * Math.ceil((project(max[a])+pad) / 2));
+    if (hi <= lo) return null;
+    out[j] = lo;
+    out[j+2] = hi-lo;
+  }
+  return out;
 }
 
 // Surface identity is re-evaluated every frame, so a resize or a camera,

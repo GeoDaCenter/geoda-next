@@ -13,6 +13,25 @@ export function toolPreview(result, count) {
   const layer = 'geojson' in result;
   if (!layer && (result.keys.length !== count || result.values.length !== count))
     throw Error('Expected one result for each source record.');
+  // A derived feature can cover many source rows. Never infer membership
+  // from its new feature ID or its position in a sorted result.
+  if (layer && result.members) {
+    const { name, geojson, members, preview, sourceKeys } = result;
+    if (!Array.isArray(members) || members.length !== result.rows || result.linked ||
+        preview.length !== Math.min(100, result.rows)) throw Error('Incomplete feature memberships.');
+    const keyed = sqlResult({
+      columns: ['__geoda_ids', 'Geometry'],
+      rows: preview.map(({ label }, i) => [members[i], label]),
+      keys: sourceKeys,
+    }, count);
+    keyed.rows = preview.map(({ key, label, group }, i) => {
+      const ids = members[i];
+      if (!Array.isArray(ids) || (ids.length && !keyed.links[i]) ||
+          (ids.length !== (keyed.links[i]?.length ?? 0))) throw Error('Invalid feature membership.');
+      return [group !== undefined ? group ?? 'NULL' : key ?? '#' + (i + 1), label];
+    });
+    return { ...keyed, count: result.rows, apply: { name, geojson, linked: false, members } };
+  }
   const rows = layer
     ? result.preview.map(({ key, label }) => [result.linked ? key : null, label])
     : result.keys.slice(0, 100).map((key, i) => [key, result.values[i]]);

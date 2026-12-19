@@ -3,7 +3,7 @@ const path = require('node:path');
 const groups = require('../shared/commands.json');
 const conditional = require('../shared/conditional.json');
 const labels = Object.assign({}, ...Object.values(groups));
-module.exports = function studies({ send, sample, toolbar, state, click }) {
+module.exports = function studies({ send, sample, toolbar, state, click, tableTool }) {
   const views = new Map(),
     pending = new Map();
   let serial = 0;
@@ -127,6 +127,7 @@ module.exports = function studies({ send, sample, toolbar, state, click }) {
     );
   }
   function menu() {
+    const tool = (label, id) => ({label, id:'table-'+id, click:()=>tableTool(id)});
     const template = [
       ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
       {
@@ -141,13 +142,25 @@ module.exports = function studies({ send, sample, toolbar, state, click }) {
               })),
             ],
           },
+          tool('Save Selected As…','subset'),
           { label: 'Save Project', accelerator: 'CmdOrCtrl+S', click: () => click('SAVE') },
           { role: 'close' },
         ],
       },
       { role: 'editMenu' },
-      { label: 'Tools', submenu: [{ label: 'Weights Manager', click: () => click('spatial-open') }] },
-      { label: 'Table', submenu: [{ label: 'Table', click: () => click('TABLE') }] },
+      { label: 'Tools', submenu: [
+        { label: 'Weights Manager', click: () => click('spatial-open') },
+        tool('Spatial Join','join'), tool('Dissolve','spatial'),
+      ] },
+      { label: 'Table', submenu: [
+        { label: 'Table', click: () => click('TABLE') },
+        tool('Data Manager','data'), {label:'Spatial Tools',id:'open-spatial-tools',click:()=>tableTool('spatial')},
+        { type:'separator' },
+        tool('Selection Tool','tool'), tool('Invert Selection','invert'),
+        tool('Clear Selection','clear'), tool('Save Selection','indicator'),
+        { type:'separator' },
+        tool('Calculator','calculate'), tool('SQL Editor','sql'),
+      ] },
       { label: 'Map', submenu: [{ label: 'Map', click: () => click('MAP') },
         { label:'Rates-Calculated Map', submenu: Object.entries(groups.Rates)
             .filter(([id])=>id!=='change').map(([id,label])=>({

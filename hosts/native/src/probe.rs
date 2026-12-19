@@ -4,7 +4,7 @@ use wgpu as g;
 // Only diagnostics capture the unselected surface and the first warmup
 // brush. Preserve the original M7 filenames in the repeated-view test.
 pub fn dump_stage(calls: u32) -> Option<&'static str> {
-    if calls > 1
+    if calls > 6
         || !crate::enabled("GEODA_MULTI")
         || std::env::var_os("GEODA_CAPTURE_MULTI").is_none()
     {
@@ -13,6 +13,11 @@ pub fn dump_stage(calls: u32) -> Option<&'static str> {
     match (crate::enabled("GEODA_HETERO"), calls) {
         (true, 0) => Some("before-"),
         (true, 1) => Some("after-"),
+        // Opt-in independent pixel check only. Samples 2–6 are warmups.
+        // Keep the historical probe, deadlines and measured frames intact.
+        (true, 2) if crate::enabled("GEODA_CAPTURE_DAMAGE") => Some("wide-"),
+        (true, 3) if crate::enabled("GEODA_CAPTURE_DAMAGE") => Some("first-delta-"),
+        (true, 6) if crate::enabled("GEODA_CAPTURE_DAMAGE") => Some("last-delta-"),
         (false, 1) => Some(""),
         _ => None,
     }

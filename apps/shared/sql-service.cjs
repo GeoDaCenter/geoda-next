@@ -3,7 +3,12 @@ const { createTools } = require('./data-tools.cjs');
 const table = index => index ? 'layer_' + index : 'geoda';
 
 module.exports = function service(createEngine, reply) {
-  let engine, tools;
+  let engine, tools, staged;
+  function stage(parts, size) {
+    const id = crypto.randomUUID();
+    staged = {id, parts};
+    return {id, size, chunks:parts.length};
+  }
   let next = 0, position = 0, expected = 0;
   return async (message) => {
     const { op, layers, files, sql } = message;
@@ -36,11 +41,17 @@ module.exports = function service(createEngine, reply) {
         } else if (tools || !engine || position || !next || message.count !== next) {
           throw Error('Incomplete Arrow registration');
         }
-        tools = createTools(engine);
+        tools = createTools(engine, stage);
         reply({result:true});
       } else if (!tools) {
         throw Error('Register all project layers before running SQL');
+      } else if (op === 'fetchLayer') {
+        const {id, index} = message;
+        if (!staged || id !== staged.id || !Number.isSafeInteger(index) || !staged.parts[index])
+          throw Error('Expired layer preview');
+        reply({result:staged.parts[index]});
       } else if (op === 'tools') {
+        if (['layer', 'spatial', 'subset'].includes(message.request?.op)) staged = null;
         reply({result:await tools(message.request)});
       } else if (op === 'import') {
         reply({result:await engine.importFile('overlay', files)});

@@ -2,7 +2,7 @@
 
 桌面版由 Electron + React 承载工具栏和属性表，winit + wgpu 管理独立的地图和图表窗口。浏览器版由专用 Web Worker 运行 Rust/Wasm，主线程管理 WebGPU 画布、输入和 React 表格。两个宿主共用 Rust 数据模型、选择事务、几何命中、分类、分箱和回归，也共用 React 变量选择器、图例与表格。
 
-[M14 数据管理、字段计算、空间连接与查询图层](docs/next/m14.md) · [M13 Arrow、SQL 与空间连接](docs/next/m13.md) · [M12 动态刷选、约束区域化与 t-SNE 对照](docs/next/m12.md) · [M11 大样本分析、原版差异与逐章核对](docs/next/m11.md) · [M10 进阶教材与原版对照](docs/next/m10.md) · [M9 双端课堂与 Box Map](docs/next/m9.md) · [M8 独立绘制与性能对照](docs/next/m8.md) · [M7 逐章课堂练习、GPU 图表与联动](docs/next/m7.md) · [M6 课堂兼容与 24 窗口实测](docs/next/m6.md) · [M5 回归、复杂图、聚类与课堂练习](docs/next/models.md) · [M4 空间分析与原版核对](docs/next/spatial.md) · [多图层项目与 M4 计算验证](docs/next/projects.md) · [10 万行持续刷选实测](docs/next/continuous.md) · [Desktop 与 Web 验证结果](docs/next/parity.md) · [四视图截图](docs/next/results/workspace.png) · [早期桌面验证](docs/next/guerry.md)
+[M15 开发预览、教材案例与无窗口复核](docs/next/m15.md) · [M14 数据管理、字段计算、空间连接与查询图层](docs/next/m14.md) · [M13 Arrow、SQL 与空间连接](docs/next/m13.md) · [M12 动态刷选、约束区域化与 t-SNE 对照](docs/next/m12.md) · [M11 大样本分析、原版差异与逐章核对](docs/next/m11.md) · [M10 进阶教材与原版对照](docs/next/m10.md) · [M9 双端课堂与 Box Map](docs/next/m9.md) · [M8 独立绘制与性能对照](docs/next/m8.md) · [M7 逐章课堂练习、GPU 图表与联动](docs/next/m7.md) · [M6 课堂兼容与 24 窗口实测](docs/next/m6.md) · [M5 回归、复杂图、聚类与课堂练习](docs/next/models.md) · [M4 空间分析与原版核对](docs/next/spatial.md) · [多图层项目与 M4 计算验证](docs/next/projects.md) · [10 万行持续刷选实测](docs/next/continuous.md) · [Desktop 与 Web 验证结果](docs/next/parity.md) · [四视图截图](docs/next/results/workspace.png) · [早期桌面验证](docs/next/guerry.md)
 
 [架构与计划](docs/next/README.md) · [开发任务板](docs/next/board.html) · [功能对照与教材](docs/next/coverage.md) · [原型迁入清单](docs/import.json) · [迁移测量](docs/migration-benchmark.json)
 
@@ -66,14 +66,18 @@ Desktop 当前打包 macOS arm64 的 DuckDB Native。首次构建若没有通过
 
 ## 复测
 
+日常运行 `npm test` 或 `npm run test:perf`，默认不启动 24 窗口。只有明确安排前台压测时才在单条命令前加 `GEODA_ALLOW_24_WINDOWS=1`，例如 `GEODA_ALLOW_24_WINDOWS=1 npm run test:m15`。不要全局导出。未授权的压测和依赖它的里程碑会提前退出，不会被算成通过。即使复用了六轮计时，完整验收仍会打开窗口检查生命周期。其他 GUI 功能测试也可能打开少量窗口。
+
 保持 macOS 桌面已解锁、窗口可见。24 窗口基准要求 2× 主显示器和至少 1728 × 1026 逻辑像素的可用区域。自动测试会打开和关闭自己创建的窗口。
 
 ```sh
 npm run verify          # 完整 M2 至 M5，通过后运行 M6 项目安全测试
 npm run test:perf -- --plan   # 仅查看本次改动的测试档位
-npm run test:perf       # 按改动范围选择功能回归、双端短测或完整长测
+npm run test:perf       # 默认只跑功能检查，同时提示建议的性能档位
 npm run test:advanced   # 仅重跑 18 组双端进阶案例
 npm run test:advanced11 # 13 组新增高级 UI 实验及原版对照
+npm run test:replay     # 不启动应用，复核 M15 与教材留存结果
+npm run test:spatial    # M15 空间操作专项，会打开少量界面窗口
 npm run test:data       # M14 双端 UI、计算与 Arrow 分批专项验收
 npm run test:m14        # 完整回归，验证通过后执行 M15 区域合并
 npm run test:sql        # 仅双端 SQL、GDAL、Arrow 与联动，需 ogr2ogr 和 Chrome

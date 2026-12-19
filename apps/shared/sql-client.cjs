@@ -63,10 +63,25 @@ function createSession({ start, snapshot, current, subscribe = () => {} }) {
             await cleanup?.();
           }
         }
-        const result = await s.request({op,sql,files,request:tool}, files?.map(f => f.bytes.buffer) || []);
+        let request=tool;
+        if (op==='tools' && ['indicator','subset'].includes(tool?.op)) {
+          if (!Array.isArray(tool.slots) || tool.slots.length>s.keys.length ||
+              tool.slots.some(i=>!Number.isSafeInteger(i) || i<0 || i>=s.keys.length))
+            throw Error('Invalid selected row.');
+          const {slots,...params}=tool;
+          request={...params,selectedKeys:slots.map(i=>s.keys[i])};
+        }
+        const result = await s.request({op,sql,files,request}, files?.map(f => f.bytes.buffer) || []);
         valid();
         if (op === 'tools') {
-          return ['calculate','join','layer'].includes(tool?.op) ? {...result,sourceKeys:s.keys} : result;
+          if (tool?.op==='selection') {
+            const index=new Map(s.keys.map((k,i)=>[k,i]));
+            if (result.rows!==s.keys.length || index.size!==s.keys.length ||
+                new Set(result.keys).size!==result.keys.length || result.keys.some(k=>!index.has(k)))
+              throw Error('Selection source changed.');
+            return {slots:result.keys.map(k=>index.get(k)).sort((a,b)=>a-b),sourceKeys:s.keys};
+          }
+          return ['calculate','join','layer','spatial','indicator','subset'].includes(tool?.op) ? {...result,sourceKeys:s.keys} : result;
         }
         return op === 'query' ? {...result,keys:s.keys} : {...result,layer:'overlay'};
       };
@@ -80,7 +95,38 @@ function createSession({ start, snapshot, current, subscribe = () => {} }) {
       s.abort = null;
     }
   }
-  return {invoke, close, refresh};
+  // Only the preview descriptor crosses the renderer boundary. Pull one
+  // chunk per acknowledgement and recheck the snapshot on every await.
+  async function readLayer(epoch, {id, size, chunks}, write) {
+    refresh();
+    const s = session;
+    if (!s?.request || s.busy || epoch !== current().epoch || typeof id !== 'string' ||
+        !Number.isSafeInteger(chunks) || chunks < 1 || chunks > 1024 ||
+        !Number.isSafeInteger(size) || size < 1 || size > 256 * 1024 * 1024)
+      throw Error('Invalid or expired layer preview.');
+    s.busy = true;
+    let received = 0, timer;
+    try {
+      const abort = new Promise((_, reject) => {
+        s.abort = reject;
+        timer = setTimeout(() => close('Layer transfer timed out.'), 120000);
+      });
+      for (let index = 0; index < chunks; index++) {
+        const bytes = await Promise.race([s.request({op:'fetchLayer', id, index}), abort]);
+        if (session !== s || s.version !== current().version || !(bytes instanceof Uint8Array) ||
+            !bytes.byteLength || (received += bytes.byteLength) > size)
+          throw Error('Invalid or expired layer chunk.');
+        await write(bytes);
+      }
+      if (received !== size || session !== s || s.version !== current().version)
+        throw Error('Incomplete layer transfer.');
+    } finally {
+      clearTimeout(timer);
+      s.busy = false;
+      s.abort = null;
+    }
+  }
+  return {invoke, close, refresh, readLayer};
 }
 
 // Single-flight RPC. A canceled worker cannot satisfy a subsequent request.

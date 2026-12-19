@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { linkedViews, surfaceSources, QUADS, writeQuadIndices, drawPointBatches } from '../../apps/web/linked-views.mjs';
+import { linkedViews, damageRect, surfaceSources, QUADS, writeQuadIndices, drawPointBatches } from '../../apps/web/linked-views.mjs';
 
 const views = JSON.parse(readFileSync(new URL('views.json', import.meta.url)));
 const windows = views.map(view => ({ view }));
@@ -31,6 +31,31 @@ test('Independent selected-bin counters follow adds, removes, unchanged and empt
       assert.deepEqual([...histogram.selected], selected);
     }
   }
+});
+
+test('Cached point highlights and full redraws can alternate without stale bins', () => {
+  const n = 1024;
+  const rows = Float32Array.from({ length: 4*n }, (_, i) => (i % 137) / 136);
+  const init = () => linkedViews({ rows, rowCount: n, polygons: [] }, views.map(view => ({ view })));
+  const expected = init(), actual = init();
+  for (let i = 0; i < 20; i++) {
+    const selected = Uint32Array.from(Array.from({length: n}, (_, j) => j).filter(j => j % 10 < i % 11));
+    expected.update(selected);
+    if (i % 3) actual.highlights(selected); else actual.update(selected);
+    const bins = linked => linked.histograms.map(h => [...h.selected]);
+    assert.deepEqual(bins(actual), bins(expected));
+  }
+  for (const invalid of [[3, 2], [7, 7], [1024]]) assert.throws(() => actual.highlights(invalid));
+});
+
+test('Changed additions and removals project into independently clipped windows', () => {
+  const rows = new Float32Array([0,1,0.5,0.6, 0.1,0.99,0.501,0.4, 0.9,0.4,0.1,0.3]);
+  const linked = linkedViews({ rows, rowCount: 3, polygons: [] }, [{}, {}]);
+  linked.update([0,2]);
+  const delta = linked.highlights([1,2]);
+  assert.deepEqual(damageRect(delta, [3,2], null, [30,20,500,320], 2), [222,172,118,18]);
+  assert.deepEqual(damageRect(delta, [0,1], [0.5,0.5,1.5], [30,20,500,320], 2), null);
+  assert.equal(damageRect(linked.highlights([1,2]), [3,2], null, [30,20,500,320], 2), null);
 });
 
 test('Stable point order and independent polygon lookup across uint16 batch boundaries', () => {

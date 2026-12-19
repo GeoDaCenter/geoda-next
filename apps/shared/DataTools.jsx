@@ -2,7 +2,7 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
 import { quoted, spatialFiles, tableQuery, toolPreview, vectorFiles } from './DataTools.mjs';
 import { rowSlots } from './SqlRows.mjs';
 
-const titles = { data: 'Data Manager', calculate: 'Calculator', join: 'Spatial Join', layer: 'New Layer' };
+const titles = { data: 'Data Manager', calculate: 'Calculator', join: 'Spatial Join', layer: 'New Layer', spatial: 'Spatial Tools' };
 const predicates = {
   intersects: 'Intersects',
   contains: 'Contains',
@@ -43,6 +43,8 @@ function Insert({ label, entries, insert }) {
 
 function Calculator({ tables, field, setField, expression, setExpression }) {
   const editor = useRef(null);
+  const [dateColumn, setDateColumn] = useState('');
+  const [dateFormat, setDateFormat] = useState('%m/%d/%Y %I:%M:%S %p');
   function insert(text) {
     const el = editor.current;
     const start = el.selectionStart;
@@ -89,6 +91,39 @@ function Calculator({ tables, field, setField, expression, setExpression }) {
           insert={insert}
         />
       </div>
+      <details className="tool-wide">
+        <summary style={{cursor:'pointer'}}>Date &amp; Time</summary>
+        <div className="tool-insert">
+          <label>Variable
+            <select id="calc-date-column" value={dateColumn} onChange={e=>setDateColumn(e.target.value)}>
+              <option value="">Choose a date column</option>
+              {fields.filter(c=>!c.type.startsWith('GEOMETRY')).map(c=>
+                <option key={c.name} value={c.name}>{c.name}</option>)}
+            </select>
+          </label>
+          <label>Input format
+            <select id="calc-date-format" value={dateFormat} onChange={e=>setDateFormat(e.target.value)}>
+              <option value="%m/%d/%Y %I:%M:%S %p">MM/DD/YYYY hh:mm:ss AM/PM</option>
+              <option value="%m/%d/%Y">MM/DD/YYYY</option>
+              <option value="%d/%m/%Y">DD/MM/YYYY</option>
+              <option value="%Y-%m-%d">YYYY-MM-DD</option>
+              <option value="%Y-%m-%d %H:%M:%S">YYYY-MM-DD HH:mm:ss</option>
+            </select>
+          </label>
+          <label>Extract
+            <select id="calc-date-part" value="" disabled={!dateColumn} onChange={e=>{
+              const part=e.target.value;
+              if(!part) return;
+              setExpression(part.toLowerCase()+"(try_strptime("+quoted(dateColumn)+"::VARCHAR, '"+dateFormat+"'))");
+              if(!field || ['Year','Month','Day','Hour','Minute'].includes(field)) setField(part);
+            }}>
+              <option value="">Use function…</option>
+              {['Year','Month','Day','Hour','Minute'].map(p=><option key={p}>{p}</option>)}
+            </select>
+          </label>
+        </div>
+        <small>Choosing a function replaces the expression. Unrecognized dates become missing values.</small>
+      </details>
       <label className="tool-wide">
         Expression
         <textarea
@@ -101,6 +136,62 @@ function Calculator({ tables, field, setField, expression, setExpression }) {
           placeholder={'e.g. ' + quoted(fields.find((c) => c.numeric)?.name ?? 'x') + ' * 2'}
         />
       </label>
+    </>
+  );
+}
+
+const spatialMethods = {
+  dissolve: ['Dissolve', 'Merge polygons by a common field or combine all polygons.'],
+  buffer: ['Buffer', 'Expand each feature by a fixed distance. Negative values shrink polygons.'],
+  clip: ['Clip', 'Keep the part of each input feature inside the combined mask.'],
+  intersect: ['Intersect', 'Keep a separate overlap for each intersecting pair.'],
+  union: ['Union', 'Combine two polygon layers, keeping overlaps and unmatched areas.'],
+  aggregate: ['Spatial Aggregate', 'Summarize matching records for each active feature.'],
+};
+
+function SpatialSettings({ method, changeMethod, columns, group, setGroup, distance, setDistance, units, setUnits }) {
+  return (
+    <>
+      <div role="group" aria-label="Spatial operation" className="spatial-method">
+        {Object.entries(spatialMethods).map(([id, [label]]) => (
+          <button key={id} id={'spatial-' + id} aria-pressed={method === id} onClick={() => changeMethod(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <p className="tool-wide spatial-help">{spatialMethods[method][1]}</p>
+      {method === 'dissolve' && (
+        <label>
+          Group by
+          <select id="spatial-group" value={group} onChange={(e) => setGroup(e.target.value)}>
+            <option value="">All polygons</option>
+            {columns.filter((c) => !c.type.startsWith('GEOMETRY') && c.name !== '__geoda_id')
+              .map((c) => <option key={c.name}>{c.name}</option>)}
+          </select>
+        </label>
+      )}
+      {method === 'buffer' && (
+        <>
+          <label>
+            Distance
+            <input type="number" id="spatial-distance" value={distance} step="any"
+              onChange={(e) => setDistance(e.target.value)} />
+          </label>
+          <label>
+            Units
+            <select id="spatial-units" value={units} onChange={(e) => setUnits(e.target.value)}>
+              <option value="">WGS84 degrees</option>
+              <option value="m">Meters</option>
+              <option value="km">Kilometers</option>
+            </select>
+          </label>
+          {units && (
+            <small className="tool-wide">
+              Each feature uses a local azimuthal equidistant projection. Use regional data away from the poles and date line.
+            </small>
+          )}
+        </>
+      )}
     </>
   );
 }
@@ -129,13 +220,15 @@ function Preview({ stats, client, result, busy, fail }) {
     <div className="tool-result" aria-label="Preview">
       <p>
         Preview · {format(result.rows.length)} of {format(result.count)} rows
-        {result.linked ? ' · ' + format(selected) + ' selected' : ' · Unlinked'}
+        {result.linked ? ' · ' + format(selected) + ' selected in source' : ' · Unlinked'}
       </p>
       <table aria-busy={!ready} aria-label="Preview rows">
         <thead>
           <tr>
-            <th>Key</th>
+            <th>{result.groupLabel || 'Key'}</th>
             <th>{result.columns[1]}</th>
+            {result.detail && <th>Source rows</th>}
+            {result.metric && <th>{result.metric}</th>}
           </tr>
         </thead>
         <tbody data-preview="" data-epoch={epoch} data-rev={rev}>
@@ -143,6 +236,7 @@ function Preview({ stats, client, result, busy, fail }) {
             <tr
               key={i}
               data-key={key}
+              data-members={result.detail ? (result.links[i]?.length || 0) : undefined}
               aria-disabled={!ready || !result.links[i]}
               aria-selected={!!result.links[i]?.some((slot) => active.has(slot))}
               onClick={(e) => choose(e, i)}
@@ -151,6 +245,8 @@ function Preview({ stats, client, result, busy, fail }) {
             >
               <th scope="row">{key ?? '—'}</th>
               <td className={v == null ? 'missing' : typeof v}>{v == null ? 'NULL' : String(v)}</td>
+              {result.detail && <td className="number">{result.links[i]?.length || 0}</td>}
+              {result.metric && <td className="number">{result.detail[i].value ?? 'NULL'}</td>}
             </tr>
           ))}
         </tbody>
@@ -170,7 +266,7 @@ export function DataTools({ initial, stats, client, statement, backToSql, close,
   const [predicate, setPredicate] = useState('intersects');
   const [aggregate, setAggregate] = useState('count');
   const [column, setColumn] = useState('');
-  const [field, setField] = useState(initial === 'join' ? 'JoinCount' : '');
+  const [field, setField] = useState(initial === 'join' ? 'JoinCount' : initial === 'spatial' ? spatialMethods.dissolve[0] : '');
   const [expression, setExpression] = useState('');
   const [rename, setRename] = useState('');
   const [confirm, setConfirm] = useState(false);
@@ -181,7 +277,24 @@ export function DataTools({ initial, stats, client, statement, backToSql, close,
   const data = tool === 'data';
   const join = tool === 'join';
   const layer = tool === 'layer';
-  const projectLayers = stats.project?.layers?.filter((l) => !l.active) || [];
+  const spatial = tool === 'spatial';
+  const [method, setMethod] = useState('dissolve');
+  const [group, setGroup] = useState('');
+  const [units, setUnits] = useState('');
+  const [distance, setDistance] = useState('0.01');
+  const overlay = spatial && !['dissolve', 'buffer'].includes(method);
+  const grouped = spatial && method === 'dissolve';
+  const relation = join || (spatial && method === 'aggregate');
+  const allLayers = stats.project?.layers || [];
+  const projectLayers = allLayers.filter((l) => !l.active);
+  function changeMethod(id) {
+    if (id === method) return;
+    const nextName = spatialMethods[id][0];
+    if (!field || field === spatialMethods[method][0]) setField(nextName);
+    setMethod(id);
+    setResult(null);
+    setError('');
+  }
   function sourceLabel(table) {
     if (table.name === 'geoda') return stats.name + ' (geoda)';
     if (/^layer_\d+$/.test(table.name)) {
@@ -190,19 +303,25 @@ export function DataTools({ initial, stats, client, statement, backToSql, close,
     }
     return table.name;
   }
-  const choices = join ? tables.filter((t) => t.spatial) : tables;
+  const choices = join || overlay ? tables.filter((t) => t.spatial) : tables;
+  const main = tables.find((t) => t.name === 'geoda');
   const active =
     choices.find((t) => t.name === source) ??
-    (join ? choices.find((t) => t.name !== 'geoda') : null) ??
+    (join || overlay ? choices.find((t) => t.name !== 'geoda') : null) ??
     choices[0];
-  const numeric = active?.columns.filter((c) => c.numeric) ?? [];
+  const projectLayer = !active || active.managed ? null : active.name === 'geoda'
+    ? allLayers.find((l) => l.active)
+    : projectLayers[Number(active?.name.slice(6)) - 1];
+  const numeric = (grouped ? main : active)?.columns.filter((c) => c.numeric) ?? [];
   const variable = numeric.find((c) => c.name === column)?.name ?? numeric[0]?.name;
   const ready = !busy && tables.length > 0;
   const canPreview =
-    !data &&
-    ready &&
-    !!field.trim() &&
-    (join ? active && (aggregate === 'count' || variable) : layer ? statement : expression.trim());
+    !data && ready && !!field.trim() &&
+    (!(join || overlay) || !!active) &&
+    (!(relation || grouped) || aggregate === 'count' || !!variable) &&
+    (!(spatial && method === 'buffer') || (Number.isFinite(+distance) && +distance !== 0)) &&
+    (!layer || statement) &&
+    (tool !== 'calculate' || expression.trim());
   const request = (payload) => client.sql({ epoch, op: 'tools', request: payload });
   const fail = (e) => setError(e.message || String(e));
 
@@ -259,6 +378,11 @@ export function DataTools({ initial, stats, client, statement, backToSql, close,
     });
   }
 
+  function editLayer(action) {
+    if (!projectLayer || busy) return;
+    execute(() => client.apply({ epoch, action, index: allLayers.indexOf(projectLayer), value: rename.trim() }));
+  }
+
   function upload(input) {
     execute(async (current) => {
       const files = await spatialFiles(input);
@@ -273,7 +397,16 @@ export function DataTools({ initial, stats, client, statement, backToSql, close,
     setResult(null);
     execute(async (current) => {
       const name = field.trim();
-      const params = layer
+      const params = spatial
+        ? {
+            method, name,
+            ...(overlay && { table: active.name }),
+            ...(grouped && { group: group || undefined }),
+            ...(method === 'buffer' && { distance: +distance, units: units || undefined }),
+            ...(relation && { predicate }),
+            ...((grouped || relation) && { aggregate, column: aggregate === 'count' ? undefined : variable }),
+          }
+        : layer
         ? { name, sql: statement }
         : join
         ? {
@@ -285,7 +418,14 @@ export function DataTools({ initial, stats, client, statement, backToSql, close,
           }
         : { field: name, expression };
       const result = await request({ op: tool, ...params });
-      if (current()) setResult(toolPreview(result, stats.rows));
+      if (!current()) return;
+      const next = toolPreview(result, stats.rows);
+      if (spatial) {
+        next.detail = result.preview;
+        if (grouped) next.groupLabel = group || 'Group';
+        if (grouped || relation) next.metric = aggregate === 'count' ? 'Count' : summaries[aggregate] + ' · ' + variable;
+      }
+      setResult(next);
     });
   }
 
@@ -352,12 +492,16 @@ export function DataTools({ initial, stats, client, statement, backToSql, close,
             setError('');
           }}
         >
-          {(data || join) && (
+          {spatial && (
+            <SpatialSettings {...{ method, changeMethod, group, setGroup, distance, setDistance, units, setUnits }}
+              columns={main?.columns || []} />
+          )}
+          {(data || join || overlay) && (
             <>
               <label>
-                {join ? 'Join layer' : 'Table'}
+                {join ? 'Join layer' : overlay ? (method === 'clip' ? 'Mask layer' : 'Overlay layer') : 'Table'}
                 <select
-                  id={join ? 'join-source' : 'data-table'}
+                  id={join ? 'join-source' : overlay ? 'spatial-source' : 'data-table'}
                   value={active?.name ?? ''}
                   onChange={(e) => {
                     setSource(e.target.value);
@@ -403,6 +547,31 @@ export function DataTools({ initial, stats, client, statement, backToSql, close,
                 <span>{active.columns.length} columns</span>
                 <span>{active.managed ? 'Session table' : 'Project layer'}</span>
               </div>
+              {projectLayer && (
+                <>
+                  <label>
+                    New layer name
+                    <input id="project-name" value={rename} placeholder={projectLayer.name}
+                      onChange={(e) => setRename(e.target.value)} />
+                  </label>
+                  <div className="tool-open">
+                    <button id="project-rename" disabled={!rename.trim() || confirm}
+                      onClick={() => editLayer('rename')}>Rename</button>
+                    {!projectLayer.active && (
+                      <button id="project-activate" disabled={confirm}
+                        onClick={() => editLayer('activate')}>Make Active</button>
+                    )}
+                    <button id="project-remove" disabled={allLayers.length < 2}
+                      onClick={() => setConfirm(!confirm)}>{confirm ? 'Cancel' : 'Remove…'}</button>
+                  </div>
+                  {confirm && (
+                    <div className="tool-wide tool-open">
+                      Remove {projectLayer.name} from the project?
+                      <button id="data-confirm" onClick={() => editLayer('remove')}>Remove</button>
+                    </div>
+                  )}
+                </>
+              )}
               {active.managed && (
                 <>
                   <label>
@@ -449,7 +618,7 @@ export function DataTools({ initial, stats, client, statement, backToSql, close,
               </table>
             </>
           )}
-          {join && (
+          {relation && (
             <>
               <label>
                 Active layer
@@ -457,10 +626,14 @@ export function DataTools({ initial, stats, client, statement, backToSql, close,
                   {options(predicates)}
                 </select>
               </label>
+            </>
+          )}
+          {(relation || grouped) && (
+            <>
               <label>
                 Operation
                 <select id="join-aggregate" value={aggregate} onChange={(e) => setAggregate(e.target.value)}>
-                  {options(summaries)}
+                  {options(grouped ? { ...summaries, count: 'Count features' } : summaries)}
                 </select>
               </label>
               <label>
@@ -476,6 +649,10 @@ export function DataTools({ initial, stats, client, statement, backToSql, close,
                   ))}
                 </select>
               </label>
+            </>
+          )}
+          {join && (
+            <>
               <label>
                 Target · New field
                 <input id="join-field" value={field} onChange={(e) => setField(e.target.value)} />
@@ -487,6 +664,22 @@ export function DataTools({ initial, stats, client, statement, backToSql, close,
             </>
           )}
           {tool === 'calculate' && <Calculator {...{ tables, field, setField, expression, setExpression }} />}
+          {spatial && (
+            <>
+              <label>
+                Output layer
+                <input id="spatial-name" value={field} onChange={(e) => setField(e.target.value)} />
+              </label>
+              {overlay && (
+                <small className="tool-wide">
+                  {method === 'aggregate' && stats.name + ' ' + predicates[predicate].toLowerCase() + ' ' + active?.name + '. '}
+                  {active?.name === 'geoda' ? 'Using the active layer twice. ' : ''}
+                  {method !== 'aggregate' && 'Use a polygon overlay. '}
+                  Use the same coordinates for both layers.
+                </small>
+              )}
+            </>
+          )}
           {layer && (
             <>
               <label>
@@ -498,7 +691,7 @@ export function DataTools({ initial, stats, client, statement, backToSql, close,
                   placeholder="Layer name"
                 />
               </label>
-              <small>Preview reruns the query. Include geometry or a unique source key.</small>
+              <small>Preview reruns the full query, including rows omitted from the SQL display. Include geometry or a unique source key.</small>
               <pre className="tool-wide">{statement}</pre>
             </>
           )}
@@ -553,7 +746,7 @@ export function DataTools({ initial, stats, client, statement, backToSql, close,
               Preview
             </button>
             <button id="tools-apply" disabled={!ready || !result} onClick={apply}>
-              {layer ? 'Add Layer' : join ? 'Apply' : 'Assign To Target'}
+              {layer || spatial ? 'Add Layer' : join ? 'Apply' : 'Assign To Target'}
             </button>
           </>
         )}

@@ -240,7 +240,7 @@ nav button { width: 26px; font-size: 16px; }
 }
 #sql-select { color: #006861; font-weight: 550; padding: 0 5px; }
 
-/* Keep all four tools one click away, even in the narrow LISA table. */
+/* Keep all tools one click away, even in the narrow LISA table. */
 .grid-heading {
   container-type: inline-size;
   gap: 7px;
@@ -257,11 +257,11 @@ nav button { width: 26px; font-size: 16px; }
   width: 15px;
   height: 15px;
 }
-@container (max-width: 690px) {
+@container (max-width: 948px) {
   .grid-tools span { display: none; }
   .grid-tools button { padding-inline: 6px; }
 }
-@container (max-width: 440px) {
+@container (max-width: 480px) {
   .grid-heading h1 { display: none; }
   .grid-heading > div[role=status] { overflow: hidden; text-overflow: ellipsis; margin-left: auto; }
   .grid-tools button { padding-inline: 4px; }
@@ -362,9 +362,101 @@ nav button { width: 26px; font-size: 16px; }
   color: #8a3519;
 }
 .tool-result p { margin: 0; padding: 5px 10px; color: #006861; font-size: 11px; }
+.tool-grid .spatial-method { grid-column: 1 / -1; display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.spatial-method button { font-weight: 500; background: #e6eef8; color: #174475; }
+.spatial-method button[aria-pressed=true] { color: white; background: #19548e; }
+.spatial-method button[aria-pressed=true]:hover { background: #144673; }
+.tool-grid .spatial-method button { height: auto; min-height: 30px; padding: 4px; white-space: normal; }
+.tool-grid .spatial-help { margin: 0; color: #526a83; overflow-wrap: anywhere; }
+.tool-grid .spatial-help b { color: #12665e; }
+.tool-result tr[aria-disabled=true] { color: #62798c; }
 @container (max-width: 470px) {
   .sql-workspace header button { font-size: 11px; padding: 0 6px; }
   .sql-workspace header h1 { font-size: 12px; }
   .tool-insert { flex-wrap: wrap; }
   .tool-workspace > footer button { padding-inline: 7px; }
+}
+
+/* Keep the inspector out of auto-placement. Table rows must retain their
+   grid tracks while the modeless selection form is open. */
+main:has(> .selection-dialog) { position: relative; }
+.selection-menu {
+  position: fixed;
+  z-index: 30;
+  padding: 5px;
+  background: white;
+  border: 1px solid #c8d4df;
+  border-radius: 7px;
+  box-shadow: 0 5px 24px #19365630;
+  max-height: calc(100vh - 8px);
+  overflow: auto;
+}
+.selection-menu button { width: 100%; justify-content: flex-start; padding: 0 10px; cursor: pointer; }
+.selection-dialog {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: min(412px, 100%);
+  min-width: 0;
+  min-height: 0;
+  z-index: 5;
+  background: #f8fafc;
+  box-shadow: -2px 0 13px #19365625;
+  border-left: 1px solid #c9d8e6;
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+}
+.selection-dialog button {
+  min-width: 0;
+  padding: 3px 8px;
+  font-weight: 540;
+  white-space: normal;
+  color: #154d82;
+  background: #e1edf8;
+  cursor: pointer;
+  height: auto;
+  min-height: 26px;
+}
+.selection-dialog button:enabled:hover { background: #cee2f6; }
+.selection-dialog button:disabled { color: #75899b; background: #e9eff4; cursor: default; }
+.selection-dialog .primary:enabled { background: #006e68; color: white; }
+.selection-dialog .primary:enabled:hover { background: #005852; }
+.selection-title {
+  padding: 7px 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.selection-title h1 { font-size: 14px; }
+.selection-title span { font-size: 11px; color: #8c3906; }
+.selection-tabs { display: flex; padding: 0 10px; border-bottom: 1px solid #c6d4e3; }
+.selection-tabs button { flex: 1 1 auto; border-bottom: 2px solid transparent; border-radius: 0; background: none; }
+.selection-tabs button[aria-pressed=true] { color: #00635e; border-color: currentColor; background: #e1f3ed; }
+.selection-dialog form { overflow: auto; padding: 10px 14px; min-height: 0; }
+.selection-dialog fieldset { display: grid; align-items: center; min-width: 0; gap: 10px; border: 0; margin: 0; padding: 0; }
+.selection-dialog label { min-width: 0; display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+.selection-dialog :is(input[type=text],select) {
+  font: 12px system-ui;
+  min-width: 0;
+  flex: 1;
+  background-color: white;
+  color: #174475;
+  height: 27px;
+  padding-inline: 5px;
+  border: 1px solid #bccede;
+  border-radius: 5px;
+  user-select: text;
+}
+.selection-dialog :is(input[type=text],select):focus { outline: 1.5px solid #167c76; outline-offset: -2px; }
+.selection-modes { display: grid; gap: 4px; }
+.selection-modes input { accent-color: #006e68; margin: 0 1px; }
+.selection-bounds { display: flex; gap: 6px; align-items: center; }
+.selection-bounds b { max-width: 35%; text-overflow: ellipsis; overflow: hidden; }
+.selection-buttons { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+.selection-dialog small { font-size: 11px; color: #526a83; }
+.selection-dialog [role=alert] { margin-bottom: 8px; color: #8a3519; background: #ffebdf; padding: 5px; overflow-wrap: anywhere; }
+@container (max-width: 334px) {
+  .selection-buttons { grid-template-columns: 1fr; }
+  .selection-tabs button { padding-inline: 3px; font-size: 11px; }
 }

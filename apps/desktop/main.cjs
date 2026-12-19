@@ -10,6 +10,10 @@ if (sustained) console.log('ROOTPID', process.pid);
 const link = !app.isPackaged && process.argv.includes('--link-test');
 const bench = !app.isPackaged && process.argv.includes('--benchmark'),
   smoke = process.argv.includes('--smoke');
+if ((bench || (sustained && process.env.GEODA_MULTI === '1')) && process.env.GEODA_ALLOW_24_WINDOWS !== '1') {
+  console.error('Multi-window run deferred. Requires GEODA_ALLOW_24_WINDOWS=1.');
+  app.exit(2);
+}
 // Keep the benchmark's 24-window geometry independent of the interactive controls.
 const panelHeight = bench || smoke ? 0 : sustained ? 92 : 124;
 function drawingArea() {
@@ -49,18 +53,27 @@ function fromTable(event, epoch) {
     event.senderFrame === event.sender.mainFrame;
 }
 let pendingEdit;
-ipcMain.handle('table-apply', (event, {epoch, ...edit}) => {
+ipcMain.handle('table-apply', async (event, {epoch, ...edit}) => {
   if (!fromTable(event, epoch) || loading || pendingAnalysis || pendingEdit)
     throw Error('Wait for the active operation and refresh the preview.');
-  return new Promise((resolve, reject) => {
-    pendingEdit = {resolve, reject};
-    try {
-      send({op: 'applydata', epoch, edit});
-    } catch (error) {
-      pendingEdit = null;
-      reject(error);
+  let staged;
+  pendingEdit = {};
+  try {
+    if (edit.geojson && typeof edit.geojson === 'object') {
+      staged = await sql.stageLayer(epoch, edit.geojson);
+      edit.geojson = '';
     }
-  });
+    if (!fromTable(event, epoch) || loading || pendingAnalysis)
+      throw Error('The active layer changed.');
+    // Only the main process can supply a path to the native host.
+    await new Promise((resolve, reject) => {
+      pendingEdit = {resolve, reject};
+      send({op: 'applydata', epoch, edit, source:staged?.target});
+    });
+  } finally {
+    pendingEdit = null;
+    await staged?.cleanup();
+  }
 });
 ipcMain.handle('table-sql', (event, message) => {
   // Remounting after a commit unmounts the old editor after its session
@@ -307,6 +320,13 @@ const click = (id) =>
   win.webContents.executeJavaScript('document.getElementById(' + JSON.stringify(id) + ').click()');
 const studies = require('./studies.cjs')({
   send,
+  tableTool(id) {
+    showTable();
+    const target=table.webContents;
+    const open=()=>{if (!target.isDestroyed()) target.send('table-tool',id);};
+    if (target.isLoadingMainFrame()) target.once('did-finish-load',open);
+    else open();
+  },
   sample: (name) => {
     if (!loading && !pendingCsv && !pendingAnalysis)
       openFile(path.resolve(__dirname, '../../assets/demo', name + '.geojson'));
@@ -386,7 +406,7 @@ ipcMain.once('ready', (event) => {
       return;
     }
     if (line === 'GEODA_APPLIED') {
-      pendingEdit?.resolve();
+      pendingEdit?.resolve?.();
       pendingEdit = null;
       return;
     }
@@ -431,7 +451,7 @@ ipcMain.once('ready', (event) => {
     if (tag === 'GEODA_LINK') return evidence.push(message);
     if (tag === 'GEODA_ERROR') {
       if (message.op === 'applydata') {
-        pendingEdit?.reject(Error(message.error));
+        pendingEdit?.reject?.(Error(message.error));
         pendingEdit = null;
         return;
       }
@@ -522,7 +542,7 @@ ipcMain.once('ready', (event) => {
   child.on('close', (code) => {
     finishImport();
     sql.close();
-    pendingEdit?.reject(Error('The workspace closed.'));
+    pendingEdit?.reject?.(Error('The workspace closed.'));
     pendingEdit = null;
     assert.equal(code, 0);
     if (bench) {

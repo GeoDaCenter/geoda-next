@@ -11,6 +11,7 @@ import sys
 import tempfile
 import time
 from prepare import ROOT, prepare
+from display_policy import require_display
 
 # Low to high frame indices, one u8 per row from abcd-ketp4omk.
 MASK_HASHES = {
@@ -49,6 +50,7 @@ def check(ok, what):
 
 
 def run(out, case):
+    require_display()
     target = out / case
     target.mkdir()
     cmd = [ROOT / 'GeoDa Next.command', '--benchmark']
@@ -118,6 +120,7 @@ def verify(target, case, text, samples):
 
 
 if __name__ == '__main__':
+    require_display()
     cases = sys.argv[1:] or ['scatter','map']
     check(set(cases) <= MASK_HASHES.keys() and len(set(cases))==len(cases), 'use scatter, map or long')
     prepare()

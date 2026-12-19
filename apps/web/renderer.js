@@ -1,4 +1,4 @@
-import { linkedViews, surfaceSources, QUADS, writeQuadIndices, drawPointBatches } from './linked-views.mjs';
+import { linkedViews, damageRect, surfaceSources, QUADS, writeQuadIndices, drawPointBatches } from './linked-views.mjs';
 import shader from './renderer.wgsl';
 
 // Static vector content is redrawn only on project, camera or viewport changes.
@@ -505,13 +505,14 @@ export async function createRenderer(canvas, onError = console.error) {
   // At DPR >= 2 a highlight grows by >= 2.5 physical pixels. This covers the
   // entire old glyph with alpha 1 even at a 2 px derivative bound. The
   // top layer still draws all selected glyphs in stable source order.
-  function layered(target, texture, encoder, begin, binding, i, rect, n, count) {
+  function layered(target, texture, encoder, begin, binding, i, rect, n, count, dirty) {
     const [x, y, w, h] = rect;
     const { width, height } = texture;
     const key = [width, height, x, y, w, h, devicePixelRatio].join(',');
     let base = target.base;
     if (base?.binding !== binding || base.key !== key) {
       base?.texture.destroy();
+      base?.last?.destroy();
       base = target.base = { binding, key, texture: device.createTexture({
         size: [width, height], format,
         usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
@@ -526,18 +527,41 @@ export async function createRenderer(canvas, onError = console.error) {
       drawPointBatches(pass, n);
       pass.end();
     }
-    encoder.copyTextureToTexture({ texture: base.texture }, { texture }, [width, height]);
-    const pass = begin(texture, i, 'load');
-    pass.setScissorRect(x, y, w, h);
-    pass.setBindGroup(0, binding, [i * stride]);
-    pass.setPipeline(pipeline.highlight);
-    pass.setIndexBuffer(indices, 'uint16');
-    drawPointBatches(pass, count);
+    // Keep only this view's most recent attachment. A fallback redraw or
+    // skipped frame, projection change, or layer change invalidates it.
+    const retain = dirty !== undefined && width * height <= 2000000;
+    let surface = texture;
+    if (retain) {
+      base.last ??= device.createTexture({ size: [width, height], format,
+        usage: GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
+      surface = base.last;
+    }
+    const incremental = retain && base.revision === revision - 1;
+    const area = incremental ? dirty : rect;
+    if (!incremental)
+      encoder.copyTextureToTexture({ texture: base.texture }, { texture: surface }, [width, height]);
+    else if (area) {
+      const [left, top, dx, dy] = area;
+      const origin = [left, top];
+      encoder.copyTextureToTexture({ texture: base.texture, origin }, { texture: surface, origin }, [dx, dy]);
+    }
+    const pass = begin(surface, i, 'load');
+    if (area) {
+      pass.setScissorRect(...area);
+      pass.setBindGroup(0, binding, [i * stride]);
+      pass.setPipeline(pipeline.highlight);
+      pass.setIndexBuffer(indices, 'uint16');
+      drawPointBatches(pass, count);
+    }
     pass.end();
+    if (retain) {
+      base.revision = revision;
+      encoder.copyTextureToTexture({ texture: surface }, { texture }, [width, height]);
+    }
     layers++;
   }
 
-  let layers = 0;
+  let layers = 0, revision = 0;
   function draw(scene, state, rects, fullRedraw = false) {
     if (stopped) return;
     let { width, height } = canvas;
@@ -573,9 +597,20 @@ export async function createRenderer(canvas, onError = console.error) {
     const camera = scene.project?.camera ?? [0.5, 0.5, 1];
     const map = maps[0];
     upload(scene, { width: Math.max(1, map?.width ?? 0), height: Math.max(1, map?.height ?? 0) }, camera);
-    linked.update(state.selected);
-    queue.writeBuffer(buffers[2], 0, linked.order);
     const selection = state.selected.length > 0;
+    const layeredPoints = windows && !fullRedraw && selection && devicePixelRatio >= 2 &&
+      scene.rowCount >= 1000 && scene.rowCount <= 0xffffff && !scene.polygons.length;
+    const onlyHighlights = layeredPoints && !hasAbove && opacity === 1 &&
+      views.every(({kind}) => kind === 0 || kind === 1 || kind === 2);
+    revision++;
+    let damage;
+    if (onlyHighlights) {
+      damage = linked.highlights(state.selected);
+      queue.writeBuffer(buffers[2], 0, linked.order, 0, state.selected.length);
+    } else {
+      linked.update(state.selected);
+      queue.writeBuffer(buffers[2], 0, linked.order);
+    }
     copied = 0;
     layers = 0;
     const sources = windows && (independent ?? surfaceSources(windows));
@@ -640,7 +675,7 @@ export async function createRenderer(canvas, onError = console.error) {
           ...(target?.camera ?? camera),
           scene.analysis?.summary.stats.moran ?? 0,
           ...axes,
-          scene.rowCount - state.selected.length,
+          onlyHighlights ? 0 : scene.rowCount - state.selected.length,
         ],
         (i * stride) / 4
       );
@@ -648,11 +683,16 @@ export async function createRenderer(canvas, onError = console.error) {
       const scatter = v.kind === 1 || v.kind === 3;
       const points = scatter || (isMap(v.kind) && hasMapPoints && opacity > 0);
       const top = v.kind === 0 && hasAbove;
-      if (target && !fullRedraw && points && !top && selection && devicePixelRatio >= 2 &&
-          scene.rowCount >= 1000 && scene.rowCount <= 0xffffff && !scene.polygons.length &&
+      if (layeredPoints && points && !top &&
           (v.kind === 0 || v.kind === 1) && (scatter || opacity === 1)) {
-        layered(target, texture, encoder, begin, binding, i, [x, y, w, h],
-                scene.rowCount, state.selected.length);
+        const rect = [x, y, w, h];
+        // Projection and clip rectangles only coincide for whole viewports.
+        const dirty = damage && scene.rowCount >= 16384 &&
+          x === v.x && y === v.y && w === v.width && h === v.height
+          ? damageRect(damage, axes, scatter ? null : (target.camera ?? camera), rect, devicePixelRatio)
+          : undefined;
+        layered(target, texture, encoder, begin, binding, i, rect,
+                scene.rowCount, state.selected.length, dirty);
         continue;
       }
       if (target) pass = begin(texture, i);

@@ -10,7 +10,7 @@ async function connect() {
     const header = encoder.encode(JSON.stringify({ epoch, ...body }));
     const length = parts.reduce((n, a) => n + a.byteLength, header.length);
     const ptr = wasm.prepare_command(length);
-    if (!ptr) throw Error('Combined input exceeds 128 MiB');
+    if (!ptr) throw Error('Insufficient Wasm memory or input exceeds the project budget');
     const input = new Uint8Array(wasm.memory.buffer, ptr, length);
     input.set(header);
     let offset = header.length;
@@ -42,7 +42,9 @@ async function connect() {
     const group = shp ? [data, find('dbf'), find('prj'), find('cpg')] : [data, null, null, null];
     if (shp && !group[1]) throw Error('Include the matching .dbf when selecting a Shapefile.');
     const sizes = group.map((f) => f?.size || 0);
-    if (sizes.some((n) => n > 64 * 1024 * 1024) || sizes.reduce((a, b) => a + b) > 127 * 1024 * 1024)
+    if (/\.gdan$/i.test(data.name)) {
+      if (data.size > 384 * 1024 * 1024) throw Error('Project exceeds 384 MiB.');
+    } else if (sizes.some((n) => n > 64 * 1024 * 1024) || sizes.reduce((a, b) => a + b) > 127 * 1024 * 1024)
       throw Error('Files exceed the 64 MiB per-file or 127 MiB combined limit.');
     return command(
       {
@@ -78,7 +80,14 @@ async function connect() {
     const rows = new DataView(wasm.memory.buffer, ptr, 4).getUint32(0, true);
     return {epoch, rows, bytes:bytes.slice(4)};
   }
-  return { command, open, arrow };
+  function project(expected=epoch) {
+    if (expected !== epoch) throw Error('StaleEpoch');
+    const ptr = wasm.project_bytes();
+    const view = new Uint8Array(wasm.memory.buffer, ptr || wasm.reply_ptr(), wasm.reply_len());
+    if (!ptr) throw Error(JSON.parse(decoder.decode(view)).error);
+    return view;
+  }
+  return { command, open, arrow, project, epoch:()=>epoch };
 }
 
 // Convert large, nested Rust replies to GPU-ready transferables once per
@@ -110,6 +119,10 @@ async function start() {
           ? core.arrow(message.layer, message.epoch, message.offset)
           : message.op === 'open'
           ? await core.open(message.files, message.options, message.add)
+          : message.op === 'applydata' && message.layer instanceof Blob
+          ? core.command({op:'applydata',epoch:message.epoch,edit:message.edit}, [await message.layer.arrayBuffer()])
+          : message.op === 'save'
+          ? {epoch:core.epoch(),text:decoder.decode(core.project(message.epoch))}
           : core.command(message);
       const transfers = [];
       if (result?.bytes) transfers.push(result.bytes.buffer);
@@ -123,7 +136,7 @@ async function start() {
           (message.op === 'open' && message.add)
         ) {
           try {
-            result.checkpoint = new File([core.command({ op: 'save' }).text], 'workspace.gdan');
+            result.checkpoint = new File([core.project()], 'workspace.gdan');
           } catch {
             result.checkpoint = null;
           }

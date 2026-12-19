@@ -95,6 +95,7 @@ fn linked_layer_inherits_by_key_and_owns_its_selection() {
     let layer = |ids: [&str; 3]| DataEdit::Layer {
         name: "Result".into(),
         linked: true,
+        members: None,
         geojson: json!({"type":"FeatureCollection","features":ids.iter().enumerate().map(|(i,id)|
             json!({"type":"Feature","id":id,"geometry":{"type":"Point","coordinates":[i,i]},
             "properties":{"X":i,"Y":i}})).collect::<Vec<_>>()})

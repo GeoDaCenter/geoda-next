@@ -140,8 +140,8 @@ function verify(r) {
   assert.deepEqual(r.finalTables,['geoda']);
 }
 
-async function web(run = exercise) {
-  const assets = new Map([['/data',ipc],['/', '<script src="/launch.js"></script>'],
+async function web(run = exercise, payload = ipc) {
+  const assets = new Map([['/data',payload],['/', '<script src="/launch.js"></script>'],
     ['/launch.js',`const w=new Worker('/test.js');
       const send=body=>fetch('/done',{method:'POST',body:JSON.stringify(body)});
       w.onmessage=e=>send(e.data);w.onerror=e=>send({error:e.message});`]]);

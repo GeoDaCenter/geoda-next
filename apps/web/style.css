@@ -163,6 +163,7 @@ canvas {
   z-index: 1;
 }
 .table-host {
+  position: relative;
   display: grid;
   grid-template-rows: 42px minmax(0, 1fr) 38px;
   color: #263a50;

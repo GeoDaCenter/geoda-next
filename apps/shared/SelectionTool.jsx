@@ -1,0 +1,296 @@
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { combineSelection } from './selection16.mjs';
+import { rangeRequest, saveRequest } from './SelectionForm.mjs';
+import { toolPreview } from './DataTools.mjs';
+
+const actions = {
+  tool: 'Selection Tool',
+  invert: 'Invert Selection',
+  clear: 'Clear Selection',
+  indicator: 'Save Selection',
+  subset: 'Save Selected As',
+};
+const modes = {
+  new: 'New Selection',
+  sub: 'Select From Current Selection',
+  append: 'Append To Current Selection',
+};
+const format = n => n.toLocaleString('en-US');
+
+function SelectionDialog({stats, client, close, initial}) {
+  const { epoch, selected, rows, rev, selectedSlots } = stats;
+  const [variables, setVariables] = useState([]);
+  const [column, setColumn] = useState('');
+  const [bounds, setBounds] = useState(null);
+  const [low, setLow] = useState('');
+  const [high, setHigh] = useState('');
+  const [mode, setMode] = useState('new');
+  const [field, setField] = useState('SELECTED');
+  const [name, setName] = useState(stats.name + ' selected');
+  const [yes, setYes] = useState('1');
+  const [no, setNo] = useState('0');
+  const [panel, setPanel] = useState(['indicator','subset'].includes(initial) ? initial : 'tool');
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState('');
+  const [loaded, setLoaded] = useState(false);
+  const alive = useRef(false);
+  const latest = useRef(stats);
+  const immediate = useRef(initial === 'invert' || initial === 'clear' ? initial : null);
+  const dialog = useRef();
+  const ready = loaded && !busy && selectedSlots?.length === selected;
+  useLayoutEffect(() => { latest.current = stats; }, [stats]);
+  const request = payload => client.sql({epoch, op:'tools', request:payload});
+  async function run(task) {
+    setError('');
+    setBusy(true);
+    try {
+      await task();
+    } catch (e) {
+      if (alive.current) setError(e.message || String(e));
+    } finally {
+      if (alive.current) setBusy(false);
+    }
+  }
+  async function choose(value) {
+    setColumn(value);
+    setBounds(null);
+    setLow('');
+    setHigh('');
+    if (!value) return;
+    const next = await request({op:'bounds', column:value});
+    if (!alive.current) return;
+    setBounds(next);
+    setLow(String(next.min ?? ''));
+    setHigh(String(next.max ?? ''));
+  }
+  async function load() {
+    const {tables} = await request({op:'catalog'});
+    if (!alive.current) return;
+    const fields = tables.find(t=>t.name==='geoda').columns.filter(c=>c.numeric).map(c=>c.name);
+    setVariables(fields);
+    await choose(fields.includes(stats.x) ? stats.x : fields[0] || '');
+    setLoaded(true);
+  }
+  useLayoutEffect(() => {
+    alive.current = true;
+    run(load);
+    return () => {
+      alive.current = false;
+      Promise.resolve(client.sql({epoch,op:'close'})).catch(()=>{});
+    };
+  }, []);
+  useLayoutEffect(() => {
+    dialog.current.querySelector('input:checked, input[type=text], select')?.focus();
+  }, [panel, loaded]);
+
+  function valid() {
+    if (!alive.current || latest.current.rev !== rev)
+      throw Error('Selection changed during the query. Try again.');
+  }
+  function select(operation, dismiss = false) {
+    if (!ready) return;
+    run(async () => {
+      let hits = [];
+      if (operation !== 'invert' && operation !== 'clear') {
+        const params = operation === 'missing' ? {op:'selection',column,missing:true} :
+          rangeRequest(column, low, high);
+        hits = (await request(params)).slots;
+      }
+      valid();
+      const slots = combineSelection(rows, Array.from(selectedSlots), hits, operation);
+      await client.selectSlots({epoch,base:rev,mode:'replace',slots});
+      if (dismiss && alive.current) close();
+    });
+  }
+  useLayoutEffect(() => {
+    if (ready && immediate.current) {
+      const op = immediate.current;
+      immediate.current = null;
+      select(op,true);
+    }
+  }, [ready]);
+  function save() {
+    if (!ready) return;
+    run(async () => {
+      const params = saveRequest(panel,Array.from(selectedSlots),panel === 'subset' ? name : field,yes,no);
+      const result = await request(params);
+      valid();
+      await client.apply({epoch,...toolPreview(result,rows).apply});
+    });
+  }
+  function submit(e) {
+    e.preventDefault();
+    if (panel === 'tool') select(mode);
+    else save();
+  }
+  return (
+    <aside ref={dialog} role="dialog" aria-labelledby="selection-title"
+      className="selection-dialog" id="selection-tool" data-ready={!!ready}
+      onKeyDown={e=>{if (e.key === 'Escape' && !busy) close();}}>
+      <div className="selection-title">
+        <h1 id="selection-title">Selection Tool</h1>
+        <span role="status">{busy ? 'Working…' : format(selected)+' of '+format(rows)+' selected'}</span>
+        <button id="selection-close" disabled={busy} onClick={close}>Close</button>
+      </div>
+      <div className="selection-tabs">
+        {['tool','indicator','subset'].map(key=>(
+          <button key={key} id={'selection-tab-'+key} aria-pressed={panel===key} disabled={busy}
+            onClick={()=>{setError('');setPanel(key);}}>
+            {key==='tool'?'Selection':actions[key]}
+          </button>
+        ))}
+      </div>
+      <form onSubmit={submit}>
+        {error && <div role="alert">{error}</div>}
+        {!busy && !loaded && <button type="button" onClick={()=>run(load)}>Retry</button>}
+        <fieldset disabled={!ready}>
+          {panel === 'tool' ? (
+            <>
+              <div className="selection-modes">
+                {Object.entries(modes).map(([id,label])=>(
+                  <label key={id}>
+                    <input type="radio" name="selection-mode" id={'selection-'+id}
+                      value={id} checked={mode===id} onChange={()=>setMode(id)} />
+                    {label}
+                  </label>
+                ))}
+              </div>
+              <label>
+                Selection Variable
+                <select id="selection-variable" value={column} onChange={e=>run(()=>choose(e.target.value))}>
+                  {variables.map(v=><option key={v}>{v}</option>)}
+                </select>
+              </label>
+              <div className="selection-bounds">
+                <input id="selection-min" aria-label="Minimum" type="text" value={low}
+                  onChange={e=>setLow(e.target.value)} />
+                ≤ <b title={column}>{column || 'Choose a variable'}</b> ≤
+                <input id="selection-max" aria-label="Maximum" type="text" value={high}
+                  onChange={e=>setHigh(e.target.value)} />
+              </div>
+              <div className="selection-buttons">
+                <button id="selection-range" type="submit" className="primary"
+                  disabled={!column || !low.trim() || !high.trim()}>Select All In Range</button>
+                <button id="selection-missing" type="button" disabled={!column} onClick={()=>select('missing')}>
+                  Select All Undefined{bounds ? ' ('+format(bounds.missing)+')' : ''}
+                </button>
+                <button id="selection-invert" type="button" onClick={()=>select('invert')}>Invert Selection</button>
+                <button id="selection-clear" type="button" onClick={()=>select('clear')}>Clear Selection</button>
+              </div>
+            </>
+          ) : panel === 'indicator' ? (
+            <>
+              <b>Assign Values to Currently Selected / Unselected</b>
+              <label>Target Variable
+                <input type="text" id="selection-field" value={field} onChange={e=>setField(e.target.value)} />
+              </label>
+              <div className="selection-buttons">
+                <label>Selected =
+                  <input type="text" id="selection-yes" value={yes} onChange={e=>setYes(e.target.value)} />
+                </label>
+                <label>Unselected =
+                  <input type="text" id="selection-no" value={no} onChange={e=>setNo(e.target.value)} />
+                </label>
+              </div>
+              <small>Enter a new variable name. Leave a value empty for undefined.</small>
+              <button type="submit" id="selection-apply" className="primary">Apply</button>
+            </>
+          ) : (
+            <>
+              <label>New layer name
+                <input type="text" id="selection-layer" value={name} onChange={e=>setName(e.target.value)} />
+              </label>
+              <small>The new layer keeps the selected records and their attributes. Save the project to keep both layers.</small>
+              <button type="submit" id="selection-save" className="primary" disabled={!selected}>
+                Save Selected As
+              </button>
+            </>
+          )}
+        </fieldset>
+      </form>
+    </aside>
+  );
+}
+
+// Keep the table mounted: sorting, scroll position and brush feedback survive
+// the dialog. The menu is clamped to the visible window on either host.
+export function SelectionButton({stats, client, viewport, signal, consume}) {
+  const [open,setOpen] = useState(null);
+  const [position,setPosition] = useState(null);
+  const trigger = useRef();
+  const menu = useRef();
+  function launch(key) {
+    setPosition(null);
+    setOpen(key);
+  }
+  function close() {
+    setPosition(null);
+    setOpen(null);
+    requestAnimationFrame(()=>trigger.current?.focus());
+  }
+  useEffect(() => {
+    if (!signal) return;
+    if (Object.hasOwn(actions,signal.id)) launch(signal.id);
+    consume(null);
+  }, [signal, consume]);
+  useEffect(() => {
+    const table = viewport.current;
+    const context = e => {
+      e.preventDefault();
+      if (!open) setPosition([e.clientX,e.clientY]);
+    };
+    table.addEventListener('contextmenu',context);
+    return () => {
+      table.removeEventListener('contextmenu',context);
+    };
+  }, [open]);
+  useLayoutEffect(() => {
+    if (!position) return;
+    const el = menu.current;
+    const rect = el.getBoundingClientRect();
+    el.style.left = Math.max(4,Math.min(position[0],innerWidth-rect.width-4))+'px';
+    el.style.top = Math.max(4,Math.min(position[1],innerHeight-rect.height-4))+'px';
+    el.firstElementChild.focus();
+    const outside = e => { if (!el.contains(e.target)) setPosition(null); };
+    window.addEventListener('pointerdown',outside,true);
+    window.addEventListener('focusin',outside,true);
+    return () => {
+      window.removeEventListener('pointerdown',outside,true);
+      window.removeEventListener('focusin',outside,true);
+    };
+  }, [position]);
+  function navigate(e) {
+    const el = menu.current;
+    if (e.key === 'Escape') close();
+    else if (e.key === 'ArrowDown') (e.target.nextElementSibling || el.firstElementChild).focus();
+    else if (e.key === 'ArrowUp') (e.target.previousElementSibling || el.lastElementChild).focus();
+    else return;
+    e.preventDefault();
+  }
+  return (
+    <>
+      <button id="selection-toggle" title="Selection Tool" aria-label="Selection Tool"
+        aria-haspopup="dialog" aria-expanded={!!open} onClick={()=>launch('tool')} disabled={!!open}
+        ref={trigger}>
+        <svg viewBox="0 0 20 20" aria-hidden="true">
+          <rect x="2" y="2" width="13" height="13" strokeDasharray="3 3" />
+          <path d="M9 8 18 12 14 13 13 18Z" fill="currentColor" />
+        </svg>
+        <span>Selection Tool</span>
+      </button>
+      {position && createPortal(
+        <div ref={menu} className="selection-menu" role="menu" aria-label="Table" onKeyDown={navigate}>
+          {Object.entries(actions).map(([key,label])=>(
+            <button role="menuitem" id={'selection-menu-'+key} key={key} onClick={()=>launch(key)}>
+              {label}
+            </button>
+          ))}
+        </div>,viewport.current.parentElement
+      )}
+      {open && createPortal(
+        <SelectionDialog key={open} {...{stats, client, close, initial:open}} />,viewport.current.parentElement
+      )}
+    </>
+  );
+}

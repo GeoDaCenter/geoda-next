@@ -7,11 +7,13 @@ import subprocess
 import tempfile
 import time
 from benchmark import memory, check
+from display_policy import require_display
 from prepare import ROOT
 from sustained import save
 
 
 def run(out):
+    require_display()
     env = dict(os.environ, GEODA_RUST_BENCH="1", GEODA_WINDOW_PROBE="1",
                GEODA_TRIAL=str(out), GEODA_AREA="[0,32,1728,1026]")
     cmd = [ROOT / "target/release/geoda-winit", ROOT / "assets/demo"]

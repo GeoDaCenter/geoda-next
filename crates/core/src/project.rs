@@ -7,7 +7,9 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-pub const MAX_BYTES: usize = 64 * 1024 * 1024;
+// Portable files also contain the originating datasets, themes and selections.
+pub const MAX_BYTES: usize = 384 * 1024 * 1024;
+pub const MAX_LAYER_BYTES: usize = 256 * 1024 * 1024;
 const LIMIT: usize = 20;
 const FIT: [f32; 3] = [0.5, 0.5, 1.];
 
@@ -70,15 +72,45 @@ pub enum DataEdit {
         geojson: String,
         #[serde(default)]
         linked: bool,
+        #[serde(default)]
+        members: Option<Vec<Vec<String>>>,
+    },
+    Manage {
+        action: String,
+        index: usize,
+        #[serde(default)]
+        value: Value,
     },
 }
 
 impl Data {
     pub fn apply_data(&mut self, edit: DataEdit) -> Result<(), String> {
+        self.apply_staged(edit, &[])
+    }
+
+    pub fn apply_staged(&mut self, edit: DataEdit, raw: &[u8]) -> Result<(), String> {
+        if !raw.is_empty() && !matches!(&edit,DataEdit::Layer{geojson,..} if geojson.is_empty()) {
+            return Err("Unexpected layer payload".into());
+        }
         if self.table.store.is_active() {
             return Err("Finish the current brush first".into());
         }
         match edit {
+            DataEdit::Manage {
+                action,
+                index,
+                value,
+            } => {
+                if !matches!(action.as_str(), "remove" | "activate" | "rename") {
+                    return Err("Unknown layer operation".into());
+                }
+                self.edit(Edit {
+                    action,
+                    index,
+                    value,
+                })?;
+                Ok(())
+            }
             DataEdit::Field {
                 field,
                 keys,
@@ -92,9 +124,15 @@ impl Data {
                 name,
                 geojson,
                 linked,
+                members,
             } => {
-                if !valid_name(&name) || name.trim().is_empty() || geojson.len() > MAX_BYTES {
-                    return Err("Invalid layer name or result larger than 64 MiB".into());
+                let bytes = if raw.is_empty() {
+                    geojson.as_bytes()
+                } else {
+                    raw
+                };
+                if !valid_name(&name) || name.trim().is_empty() || bytes.len() > MAX_LAYER_BYTES {
+                    return Err("Invalid layer name or result larger than 256 MiB".into());
                 }
                 if self.layers.iter().any(|l| {
                     l.data
@@ -105,13 +143,28 @@ impl Data {
                 }) {
                     return Err("Choose a unique layer name".into());
                 }
-                let dataset = Dataset::from_geojson(geojson.as_bytes())?;
+                let dataset = Dataset::from_geojson(bytes)?;
                 let mut next = Self::new(name, dataset)?;
-                if linked {
+                if linked || members.is_some() {
+                    if members
+                        .as_ref()
+                        .is_some_and(|m| linked || m.len() != next.rows.len())
+                    {
+                        return Err("Inconsistent layer membership".into());
+                    }
                     let mut slots = vec![];
-                    for (i, k) in next.table.dataset().keys.iter().enumerate() {
-                        let source = self.table.dataset().index(k).ok_or("Unknown layer key")?;
-                        if self.table.store.bits()[source] != 0 {
+                    for (i, key) in next.table.dataset().keys.iter().enumerate() {
+                        let sources = members
+                            .as_ref()
+                            .map_or(std::slice::from_ref(key), |m| &m[i]);
+                        // Validate every source, even after finding the first selected member.
+                        let mut selected = false;
+                        for k in sources {
+                            let source =
+                                self.table.dataset().index(k).ok_or("Unknown layer key")?;
+                            selected |= self.table.store.bits()[source] != 0;
+                        }
+                        if selected {
                             slots.push(i);
                         }
                     }
@@ -228,6 +281,27 @@ impl Data {
         }
         let active = self.active();
         match action.as_str() {
+            "rename" => {
+                let name = value.as_str().unwrap_or("").trim();
+                if !valid_name(name)
+                    || name.len() > 128
+                    || self.layers.iter().enumerate().any(|(j, l)| {
+                        j != i
+                            && l.data
+                                .as_deref()
+                                .unwrap_or(self)
+                                .name
+                                .eq_ignore_ascii_case(name)
+                    })
+                {
+                    return Err("Choose a unique layer name (1–128 bytes)".into());
+                }
+                if active == i {
+                    self.name = name.to_owned();
+                } else {
+                    self.layers[i].data.as_mut().unwrap().name = name.to_owned();
+                }
+            }
             "activate" => {
                 self.switch(i);
                 return Ok(i != active);
@@ -278,7 +352,7 @@ impl Data {
             let raw = serde_json::to_vec(&dataset).map_err(|e| e.to_string())?;
             bytes += raw.len();
             if bytes > MAX_BYTES {
-                return Err("Project exceeds 64 MiB".into());
+                return Err("Project exceeds 384 MiB".into());
             }
             let selected = d
                 .table
@@ -319,14 +393,14 @@ impl Data {
         };
         let bytes = serde_json::to_vec(&project).map_err(|e| e.to_string())?;
         if bytes.len() > MAX_BYTES {
-            return Err("Project exceeds 64 MiB".into());
+            return Err("Project exceeds 384 MiB".into());
         }
         Ok(bytes)
     }
 
     pub fn from_project(bytes: &[u8]) -> Result<Self, String> {
         if bytes.len() > MAX_BYTES {
-            return Err("Project exceeds 64 MiB".into());
+            return Err("Project exceeds 384 MiB".into());
         }
         let p: Project =
             serde_json::from_slice(bytes).map_err(|e| format!("Invalid project: {e}"))?;

@@ -10,6 +10,7 @@ import tempfile
 import time
 from statistics import median
 from benchmark import memory, check
+from display_policy import require_display
 from prepare import ROOT, digest, prepare
 
 POINTS = ROOT / "assets/demo/Points.geojson"
@@ -97,6 +98,8 @@ def roles(pids, root):
 
 
 def profile(folder, host, frames, diagnostic):
+    if os.environ.get("GEODA_MULTI") == "1":
+        require_display()
     output = folder / "trace.json"
     cmd = ([ROOT / "GeoDa Next.command", "--sustained"] if host == "desktop" else
            ["node", "tests/integration/chrome.cjs", output, "--sustained"])
@@ -257,6 +260,8 @@ if __name__ == "__main__":
     parser.add_argument("--resume", action="store_true",
                         help="validate the existing heterogeneous prefix and resume before measurement")
     args = parser.parse_args()
+    if os.environ.get("GEODA_MULTI") == "1":
+        require_display()
     check(60 <= args.frames <= 3600 and 1 <= args.pairs <= 10, "invalid workload")
     (ROOT/"runs").mkdir(exist_ok=True)
     target = os.environ.get("GEODA_RESULTS") or tempfile.mkdtemp(prefix="continuous-", dir=ROOT/"runs")

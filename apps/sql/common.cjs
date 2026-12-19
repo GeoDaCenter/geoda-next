@@ -122,4 +122,4 @@ function engine({ run, query, stage, loadIPC, close }) {
     },
   };
 }
-module.exports = { LIMIT, literal, value, settings, engine };
+module.exports = { LIMIT, literal, ident, value, settings, engine };

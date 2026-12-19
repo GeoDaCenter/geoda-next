@@ -1,5 +1,6 @@
 import React, { memo, useLayoutEffect, useRef, useState } from 'react';
 
+import { SelectionButton } from './SelectionTool.jsx';
 import { SqlEditor } from './SqlEditor.jsx';
 import { templates } from './SqlRows.mjs';
 import { version } from './sql-client.cjs';
@@ -55,6 +56,26 @@ export function Grid({ stats, client }) {
 
 function Workspace({ stats, client }) {
   const [open, setOpen] = useState(null);
+  const [signal, setSignal] = useState(null);
+  useLayoutEffect(() => {
+    if (!client.apply) return;
+    function launch(id) {
+      if (['data','calculate','join','spatial','sql'].includes(id)) {
+        setSignal(null);
+        setOpen(id);
+      } else if (['tool','indicator','subset','invert','clear'].includes(id)) {
+        setOpen(null);
+        setSignal({id});
+      }
+    }
+    const listen = e => launch(e.detail);
+    window.addEventListener('geoda-selection', listen);
+    const unsubscribe = window.geoTable?.onTool?.(launch);
+    return () => {
+      window.removeEventListener('geoda-selection', listen);
+      unsubscribe?.();
+    };
+  }, []);
   const [sql, setSql] = useState(templates.all[1]);
   const firstPage = React.useMemo(() => ({ start: 0, sort: null, desc: false }), [stats.analysisId]);
   const [page, setPage] = useState(null);
@@ -63,7 +84,7 @@ function Workspace({ stats, client }) {
   if (open)
     return (
       <SqlEditor
-        key={version(stats.epoch, stats.project?.layers || [])}
+        key={open + version(stats.epoch, stats.project?.layers || [])}
         stats={stats}
         client={client}
         sql={sql}
@@ -77,6 +98,8 @@ function Workspace({ stats, client }) {
       key={stats.analysisId}
       stats={stats}
       client={client}
+      signal={signal}
+      consume={setSignal}
       query={state}
       setQuery={setState}
       edit={client.sql ? setOpen : null}
@@ -84,7 +107,7 @@ function Workspace({ stats, client }) {
   );
 }
 
-function PageGrid({ stats, client, query, setQuery, edit }) {
+function PageGrid({ stats, client, query, setQuery, edit, signal, consume }) {
   const { epoch, rev, rows, selected, name, x, y } = stats;
   const { start, sort, desc } = query;
   const [page, setPage] = useState(null);
@@ -179,6 +202,7 @@ function PageGrid({ stats, client, query, setQuery, edit }) {
                   </svg>
                   <span>Data</span>
                 </button>
+                <SelectionButton {...{stats, client, viewport, signal, consume}} />
                 <button
                   id="calculator-toggle"
                   title="Calculator"
@@ -202,6 +226,17 @@ function PageGrid({ stats, client, query, setQuery, edit }) {
                     <circle cx="13" cy="10" r="6" />
                   </svg>
                   <span>Spatial Join</span>
+                </button>
+                <button
+                  id="spatial-toggle"
+                  title="Spatial Tools"
+                  aria-label="Spatial Tools"
+                  onClick={() => edit('spatial')}
+                >
+                  <svg viewBox="0 0 20 20" aria-hidden="true">
+                    <path d="M2 7 10 3 18 7 10 11Z M2 11 10 15 18 11 M2 15 10 19 18 15" />
+                  </svg>
+                  <span>Spatial Tools</span>
                 </button>
               </>
             )}

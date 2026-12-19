@@ -1,3 +1,7 @@
+import {action15,exercise15} from './drive-data15.cjs';
+import {action16,exercise16} from './drive-selection16.cjs';
+import {date16} from './car16.cjs';
+import {createLarge,exerciseLarge} from './large15.cjs';
 import {action14,exercise14} from './drive-data14.cjs';
 import {action as sqlAction,exercise as sqlExercise} from './drive-sql13.cjs';
 import {replayBrush} from './web-brush12.js';
@@ -137,6 +141,90 @@ async function run(ctx) {
   }
   if (GEODA_M3) return roundtrip(ctx,{check,until,q,frame,test,brush,records,report});
   await test('initial');
+  if (GEODA_SELECTION16) {
+    const links={};
+    const measured=await exercise16({drive:action16,features,async verify(label,keys,op){
+      if(op) {
+        const before=state();
+        await op();
+        await until(()=>state()!==before);
+      }
+      await settled();
+      await test(label);
+      check(JSON.stringify(keys)===JSON.stringify(records[label].keys),'selection '+label);
+      links[label]={keys,bins:Array.from(records[label].bins)};
+    }});
+    const raw=await (await fetch('./native16.gdan')).text();
+    check(await ctx.saveProject()===raw,'different subset');
+    await load([new File([raw],'native16.gdan')]);
+    await settled();
+    check(await ctx.saveProject()===raw,'restore different subset');
+    await load([new File([await (await fetch('./Carjackings.geojson')).blob()],'Carjackings.geojson')]);
+    await settled();
+    await until(()=>q('#calculator-toggle') && q('tbody')?.dataset.epoch===state().epoch);
+    async function tableMenu(id) {
+      q('[data-menu="Table"]').click();
+      await until(()=>q('[data-command="table-'+id+'"]'));
+      q('[data-command="table-'+id+'"]').click();
+    }
+    await tableMenu('calculate');
+    await date16('Month');
+    await tableMenu('tool');
+    await action16('range',{mode:'new',column:'Month',min:'11',max:'11'});
+    await until(()=>state().selected.length===207);
+    await settled();
+    const {selected,scene,bins}=state();
+    return report({passed:true,report:measured,links,byteIdentical:true,
+      november:{keys:Array.from(selected,i=>scene.keys[i]).sort(),bins:Array.from(bins)}});
+  }
+  if (GEODA_LARGE15) {
+    const result=await exerciseLarge(sqlAction,createLarge);
+    await settled();
+    const source=await (await fetch('./large15.gdan')).blob();
+    const raw=await source.text();
+    check(source.size>64*1024*1024,'project size');
+    const local=await ctx.saveProject();
+    check(local===raw,'large project bytes differ');
+    await load([new File([source],'large15.gdan')]);
+    await settled();
+    const {scene,selected}=state();
+    check(scene.rowCount===120000 && selected.length===1 && selected[0]===0,'restore selection');
+    check(await ctx.saveProject()===raw,'restore bytes differ');
+    return report({passed:true,...result,rows:scene.rowCount,selected:selected.length,
+      bytes:source.size,last:scene.keys.at(-1),byteIdentical:true});
+  }
+  if (GEODA_DATA15) {
+    const links={};
+    const measured=await exercise15({
+      drive:action15, features, capture:async()=>{},
+      async verify(label, expected, operation) {
+        if (operation) {
+          const seq=state();
+          if (typeof operation==='string') brush(['MAP','SCATTER','BIN'].indexOf(operation));
+          else await operation();
+          await until(()=>state()!==seq);
+        }
+        await settled();
+        await test(label);
+        const {keys,bins}=records[label];
+        if (expected) check(JSON.stringify(keys)===JSON.stringify(expected),'bad keys '+label);
+        links[label]={keys,bins:Array.from(bins)};
+      }
+    });
+    const raw=await (await fetch('./native15.gdan')).text();
+    const local=await ctx.saveProject();
+    await load([new File([raw],'native15.gdan')]);
+    await settled();
+    check((await ctx.saveProject())===raw,'restore different');
+    await test('restored');
+    const project=state().scene.project.layers;
+    await ctx.editLayer({action:'activate',index:1});
+    await settled();
+    const regions=await action15('read');
+    check(JSON.stringify(regions)===JSON.stringify(measured.renamed),'restored regions');
+    return report({passed:true,report:measured,links,project,byteIdentical:local===raw,
+      restored:records.restored.keys,regions,worker:workerInfo()});
+  }
   if (GEODA_DATA14) {
     const links={};
     const measured=await exercise14({

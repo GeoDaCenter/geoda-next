@@ -102,7 +102,15 @@ function Workspace({ core, initial, ready }) {
       sql: sql.invoke,
       async apply({epoch, ...edit}) {
         if (opening.current || latest.current.epoch !== epoch) throw Error('The active layer changed.');
-        apply(await core.command({op:'applydata',epoch,edit}));
+        let layer;
+        if (edit.geojson && typeof edit.geojson === 'object') {
+          const parts = [];
+          await sql.readLayer(epoch, edit.geojson, bytes => parts.push(new Blob([bytes])));
+          layer = new Blob(parts);
+          edit.geojson = '';
+        }
+        if (opening.current || latest.current.epoch !== epoch) throw Error('The active layer changed.');
+        apply(await core.command({op:'applydata',epoch,edit,layer}));
       },
       selectSlots({epoch, base, mode, slots}) {
         if (latest.current.epoch !== epoch || latest.current.rev !== base) return;

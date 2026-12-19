@@ -1,6 +1,10 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+# Even with cached M8 timings, M6 runs real lifecycle and benchmark windows.
+case "${1:-}" in
+    --advance|--m2|--m[6-9]|--m1[0-5]) python3 tools/display_policy.py ;;
+esac
 mkdir -p runs
 export GEODA_RESULTS=$(mktemp -d "$PWD/runs/parity-XXXXXXXX")
 echo "Results in $GEODA_RESULTS"
@@ -9,6 +13,11 @@ m11=0
 m12=0
 m13=0
 m14=0
+m15=0
+if [[ "$stage" == --m15 ]]; then
+    stage=--m14
+    m15=1
+fi
 if [[ "$stage" == --m14 ]]; then
     stage=--m13
     m14=1
@@ -86,4 +95,7 @@ if [[ "$m13" == 1 ]]; then
 fi
 if [[ "$m14" == 1 ]]; then
     bash tests/integration/m14.sh "$GEODA_RESULTS"
+fi
+if [[ "$m15" == 1 ]]; then
+    bash tests/integration/m15.sh "$GEODA_RESULTS"
 fi

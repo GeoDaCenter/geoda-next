@@ -96,5 +96,22 @@ module.exports = function database(send, state) {
       throw e;
     }
   }
-  return {...db, convert, shutdown, complete: result => pending.get(result.request)?.(result)};
+  async function stageLayer(epoch, descriptor) {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'geoda-layer-'));
+    directories.add(directory);
+    const target = path.join(directory, 'layer.geojson');
+    try {
+      const handle = await fs.open(target, 'wx', 0o600);
+      try {
+        await db.readLayer(epoch, descriptor, bytes => handle.writeFile(bytes));
+      } finally {
+        await handle.close();
+      }
+      return {target, cleanup:()=>remove(directory)};
+    } catch (e) {
+      await remove(directory);
+      throw e;
+    }
+  }
+  return {...db, stageLayer, convert, shutdown, complete: result => pending.get(result.request)?.(result)};
 };

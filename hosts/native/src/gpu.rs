@@ -16,6 +16,7 @@ use winit::{
 // Four vertices per point fit in a shared 16-bit index stream. Each GPU
 // instance processes up to 16,384 consecutive rows instead of one.
 const BATCH: u32 = (u16::MAX as u32 + 1) / 4;
+const FOOTPRINTS: usize = 4096;
 
 fn quad_indices() -> Vec<u16> {
     // Match the original triangle strip, including its winding and diagonal.
@@ -41,11 +42,15 @@ pub struct Gpu {
     mask: g::Buffer,
     staging: Vec<u32>,
     reuse: bool,
+    damage: Damage,
+    changed: Vec<u32>,
+    sparse: [g::RenderPipeline; 4],
     pub last_copies: std::cell::Cell<usize>,
     spatial: Option<SpatialBuffers>,
     layout: g::BindGroupLayout,
     backdrop: g::RenderPipeline,
     dots: g::RenderPipeline,
+    highlights: g::RenderPipeline,
     quads: Option<g::Buffer>,
     brush: g::RenderPipeline,
     overlay: g::RenderPipeline,
@@ -130,6 +135,48 @@ impl ImageKey {
     }
 }
 
+// Accumulate changed slots once in *source* coordinates. Projection is
+// different in each window. A selection recolors and resizes a mark in place;
+// unaffected marks retain their relative order everywhere outside this box.
+#[derive(Clone, Copy)]
+struct Damage {
+    min: [f32; 4],
+    max: [f32; 4],
+}
+impl Default for Damage {
+    fn default() -> Self {
+        Self {
+            min: [f32::INFINITY; 4],
+            max: [f32::NEG_INFINITY; 4],
+        }
+    }
+}
+impl Damage {
+    fn include(&mut self, row: [f32; 4]) {
+        for (j, x) in row.into_iter().enumerate() {
+            self.min[j] = self.min[j].min(x);
+            self.max[j] = self.max[j].max(x);
+        }
+    }
+    fn project(self, axes: [usize; 2], layout: Layout, dpi: f32, size: g::Extent3d) -> [u32; 4] {
+        let mut r = [0; 4];
+        for j in 0..2 {
+            let a = axes[j];
+            let start = (layout.origin[j] + layout.scale[j] * self.min[a]) * dpi;
+            let end = (layout.origin[j] + layout.scale[j] * self.max[a]) * dpi;
+            let limit = [size.width, size.height][j];
+            // Include the larger highlight footprint. Round out to physical
+            // 2x2 quads so derivative-based edge coverage stays independent.
+            let pad = 3.0 * dpi + 2.;
+            let l = (((start - pad).floor() as u32) & !1).min(limit);
+            let h = (((end + pad).ceil() as u32).saturating_add(1) & !1).min(limit);
+            r[j] = l;
+            r[j + 2] = h.saturating_sub(l);
+        }
+        r
+    }
+}
+
 pub struct View {
     pub window: Arc<Window>,
     surface: g::Surface<'static>,
@@ -143,6 +190,8 @@ pub struct View {
     overlay: bool,
     content: u64,
     pub layout: Layout,
+    retained: Option<g::Texture>,
+    stencil: Option<g::TextureView>,
 }
 // Use an AppKit layer-hosting view. wgpu can render directly into a
 // CAMetalLayer root instead of installing an observer sublayer per surface.
@@ -224,6 +273,8 @@ impl View {
         }
     }
     pub fn configure(&mut self, gpu: &Gpu, data: &Data, base: &Base) {
+        self.retained = None;
+        self.stencil = None;
         let size = self.window.inner_size();
         if size.width < 1 || size.height < 1 {
             return;
@@ -419,7 +470,9 @@ impl Gpu {
         });
         let mask = device.create_buffer(&g::BufferDescriptor {
             label: Some("selection"),
-            size: 8 * data.rows.len() as u64,
+            // Two words per source row plus at most 4096 changed slots for
+            // the incremental stencil. Larger changes use the scissor alone.
+            size: 8 * data.rows.len() as u64 + 4 * FOOTPRINTS as u64,
             usage: g::BufferUsages::STORAGE | g::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -488,7 +541,20 @@ impl Gpu {
                 usage: g::BufferUsages::INDEX,
             })
         });
-        let make = |vert: &str, frag: &str| {
+        let pipeline = |vert: &str, frag: &str, masked: bool| {
+            let write = vert == "changed";
+            let stencil_face = if write {
+                g::StencilFaceState {
+                    compare: g::CompareFunction::Always,
+                    pass_op: g::StencilOperation::Replace,
+                    ..Default::default()
+                }
+            } else {
+                g::StencilFaceState {
+                    compare: g::CompareFunction::Equal,
+                    ..Default::default()
+                }
+            };
             device.create_render_pipeline(&g::RenderPipelineDescriptor {
                 label: Some(frag),
                 layout: Some(&pl),
@@ -508,24 +574,46 @@ impl Gpu {
                         } else {
                             Some(g::BlendState::PREMULTIPLIED_ALPHA_BLENDING)
                         },
-                        write_mask: g::ColorWrites::ALL,
+                        write_mask: if write {
+                            g::ColorWrites::empty()
+                        } else {
+                            g::ColorWrites::ALL
+                        },
                     })],
                     compilation_options: Default::default(),
                 }),
                 primitive: g::PrimitiveState {
-                    topology: if vert == "batched" {
+                    topology: if matches!(vert, "batched" | "highlight" | "changed") {
                         g::PrimitiveTopology::TriangleList
                     } else {
                         g::PrimitiveTopology::TriangleStrip
                     },
                     ..Default::default()
                 },
-                depth_stencil: None,
+                depth_stencil: masked.then_some(g::DepthStencilState {
+                    format: g::TextureFormat::Stencil8,
+                    depth_write_enabled: false,
+                    depth_compare: g::CompareFunction::Always,
+                    bias: Default::default(),
+                    stencil: g::StencilState {
+                        front: stencil_face,
+                        back: stencil_face,
+                        read_mask: 1,
+                        write_mask: u32::from(write),
+                    },
+                }),
                 multisample: Default::default(),
                 multiview: None,
                 cache: None,
             })
         };
+        let sparse = [
+            pipeline("changed", "mark", true),
+            pipeline("whole", "backdrop", true),
+            pipeline("batched", "solid_dot", true),
+            pipeline("highlight", "orange_dot", true),
+        ];
+        let make = |vert: &str, frag: &str| pipeline(vert, frag, false);
         let (backdrop, dots, brush, overlay) = (
             make("whole", "backdrop"),
             if quads.is_some() {
@@ -536,6 +624,7 @@ impl Gpu {
             make("whole", "brush"),
             make("whole", "over"),
         );
+        let highlights = make("highlight", "orange_dot");
         Self {
             instance,
             adapter,
@@ -545,12 +634,16 @@ impl Gpu {
             rows,
             mask,
             staging: Vec::new(),
+            damage: Damage::default(),
+            sparse,
+            changed: Vec::new(),
             last_copies: std::cell::Cell::new(0),
             reuse: !crate::enabled("GEODA_DISTINCT"),
             spatial,
             backdrop,
             dots,
             quads,
+            highlights,
             brush,
             overlay,
         }
@@ -604,6 +697,8 @@ impl Gpu {
             uniform,
             kind,
             scene: Default::default(),
+            retained: None,
+            stencil: None,
             resources: None,
             overlay: false,
             content: 0,
@@ -617,12 +712,30 @@ impl Gpu {
     }
     pub fn upload(&mut self, data: &Data) {
         let store = &data.table.store;
+        self.damage = Damage::default();
+        self.changed.clear();
+        if store.count() > 0
+            && data.rows.len() >= 16_384
+            && self.staging.len() >= 2 * data.rows.len()
+        {
+            for (i, (&mask, &b)) in self.staging.iter().zip(store.bits()).enumerate() {
+                if mask >> 24 != b as u32 {
+                    self.damage.include(data.rows[i]);
+                    if self.changed.len() <= FOOTPRINTS {
+                        self.changed.push(i as u32);
+                    }
+                }
+            }
+        }
         prepare_rows(
             &mut self.staging,
             store.bits(),
             &data.theme.colors,
             store.count(),
         );
+        if self.changed.len() <= FOOTPRINTS {
+            self.staging.extend_from_slice(&self.changed);
+        }
         self.queue
             .write_buffer(&self.mask, 0, bytemuck::cast_slice(&self.staging));
     }
@@ -651,6 +764,8 @@ impl Gpu {
         v: &View,
         data: &Data,
         dpi: f32,
+        damage: Option<[u32; 4]>,
+        overlay_brush: bool,
     ) {
         let l = v.layout;
         let rect = v.brush.pixels(l);
@@ -678,6 +793,18 @@ impl Gpu {
                 1.
             },
         ]);
+        // Dense points are already ordered with the selected slots last.
+        // Their suffix has a constant orange tint, so the vertex stage can
+        // bypass palette/mask reads and the rasterizer needs only the UVs.
+        // The histogram count uniform is unused on these point views.
+        let n = data.rows.len() as u32;
+        let selected =
+            if matches!(v.kind, Kind::Scatter | Kind::Map) && (1_000..=0xff_ffff).contains(&n) {
+                data.table.store.count() as u32
+            } else {
+                0
+            };
+        params[14] = (n - selected) as f32;
         if v.kind == Kind::Scatter {
             let [a, b] = v.scene.scatter();
             params[16] = a as f32;
@@ -693,6 +820,10 @@ impl Gpu {
         }
         self.queue
             .write_buffer(&v.uniform, 0, bytemuck::cast_slice(&params));
+        // The brush can move even when all membership bits are unchanged.
+        if damage.is_some_and(|r| r[2] == 0 || r[3] == 0) {
+            return;
+        }
         let target = texture.create_view(&Default::default());
         let mut pass = encoder.begin_render_pass(&g::RenderPassDescriptor {
             label: None,
@@ -700,24 +831,61 @@ impl Gpu {
                 view: &target,
                 resolve_target: None,
                 ops: g::Operations {
-                    load: g::LoadOp::Clear(g::Color::WHITE),
+                    load: if damage.is_some() {
+                        g::LoadOp::Load
+                    } else {
+                        g::LoadOp::Clear(g::Color::WHITE)
+                    },
                     store: g::StoreOp::Store,
                 },
             })],
-            depth_stencil_attachment: None,
+            depth_stencil_attachment: damage.and(v.stencil.as_ref()).map(|view| {
+                g::RenderPassDepthStencilAttachment {
+                    view,
+                    depth_ops: None,
+                    stencil_ops: Some(g::Operations {
+                        load: g::LoadOp::Clear(0),
+                        store: g::StoreOp::Discard,
+                    }),
+                }
+            }),
             timestamp_writes: None,
             occlusion_query_set: None,
         });
+        if let Some([x, y, w, h]) = damage {
+            pass.set_scissor_rect(x, y, w, h);
+        }
         pass.set_bind_group(0, v.resources.as_ref().unwrap(), &[]);
-        pass.set_pipeline(&self.backdrop);
+        let sparse = damage.is_some() && v.stencil.is_some();
+        if sparse {
+            pass.set_stencil_reference(1);
+            pass.set_pipeline(&self.sparse[0]);
+            let indices = self.quads.as_ref().unwrap();
+            pass.set_index_buffer(indices.slice(..), g::IndexFormat::Uint16);
+            pass.draw_indexed(0..6 * self.changed.len() as u32, 0, 0..1);
+        }
+        pass.set_pipeline(if sparse {
+            &self.sparse[1]
+        } else {
+            &self.backdrop
+        });
         pass.draw(0..3, 0..1);
         if v.kind != Kind::Histogram && params[15] > 0. {
-            pass.set_pipeline(&self.dots);
-            let n = data.rows.len() as u32;
+            pass.set_pipeline(if sparse { &self.sparse[2] } else { &self.dots });
             if let Some(indices) = &self.quads {
                 pass.set_index_buffer(indices.slice(..), g::IndexFormat::Uint16);
-                for (count, instances) in point_batches(n) {
+                for (count, instances) in point_batches(n - selected) {
                     pass.draw_indexed(0..count, 0, instances);
+                }
+                if selected > 0 {
+                    pass.set_pipeline(if sparse {
+                        &self.sparse[3]
+                    } else {
+                        &self.highlights
+                    });
+                    for (count, instances) in point_batches(selected) {
+                        pass.draw_indexed(0..count, 0, instances);
+                    }
                 }
             } else {
                 pass.draw(0..4, 0..n);
@@ -727,7 +895,7 @@ impl Gpu {
             pass.set_pipeline(&self.overlay);
             pass.draw(0..3, 0..1);
         }
-        if rect.is_some() {
+        if rect.is_some() && overlay_brush {
             pass.set_pipeline(&self.brush);
             pass.draw(0..3, 0..1)
         }
@@ -754,10 +922,16 @@ impl Gpu {
         } else {
             None
         };
+        // Avoid repeatedly switching between Metal render and blit passes.
+        // All window-local redraws precede ordered transfers and readbacks.
+        let mut blit = self.device.create_command_encoder(&Default::default());
         let mut copies = 0;
         let mut frames: Vec<g::SurfaceTexture> = Vec::with_capacity(views.len());
         let mut images: Vec<(ImageKey, usize)> = Vec::new();
         for v in views {
+            // Take before any early return. A skipped/minimized, copied or
+            // reconfigured view must not reuse an older selection revision.
+            let previous = v.retained.take();
             if pending && (!overlap || v.kind == Kind::Histogram) {
                 data.plot.set_selection(data.table.store.bits());
                 pending = false;
@@ -807,13 +981,92 @@ impl Gpu {
             );
             if let Some(i) = source {
                 copies += 1;
-                encoder.copy_texture_to_texture(
+                blit.copy_texture_to_texture(
                     frames[i].texture.as_image_copy(),
                     frame.texture.as_image_copy(),
                     key.physical,
                 );
+            } else if publish
+                && self.quads.is_some()
+                && matches!(v.kind, Kind::Map | Kind::Scatter)
+                && data.table.store.count() > 0
+                && data.rows.len() >= 16_384
+                && data.polygons.is_empty()
+                && !v.overlay
+                && frame.texture.usage().contains(g::TextureUsages::COPY_DST)
+                && key.physical.width as u64 * key.physical.height as u64 <= 2_000_000
+            {
+                let axes = if v.kind == Kind::Map {
+                    [0, 1]
+                } else {
+                    v.scene.scatter()
+                };
+                let previous = previous.filter(|t| t.size() == key.physical);
+                let damage = previous
+                    .as_ref()
+                    .map(|_| self.damage.project(axes, l, dpi, key.physical));
+                let retained = previous.unwrap_or_else(|| {
+                    self.device.create_texture(&g::TextureDescriptor {
+                        label: Some("point view"),
+                        size: key.physical,
+                        dimension: g::TextureDimension::D2,
+                        format: frame.texture.format(),
+                        mip_level_count: 1,
+                        sample_count: 1,
+                        usage: g::TextureUsages::RENDER_ATTACHMENT | g::TextureUsages::COPY_SRC,
+                        view_formats: &[],
+                    })
+                });
+                // A tile-local stencil bounds dense overdraw by the actual
+                // changed footprints, even if the enclosing box is very wide.
+                // Use the full scissor when a broad brush changes many rows.
+                if self.changed.len() > FOOTPRINTS {
+                    v.stencil = None;
+                } else if damage.is_some() && v.stencil.is_none() {
+                    let mask = self.device.create_texture(&g::TextureDescriptor {
+                        label: Some("changed point footprints"),
+                        size: key.physical,
+                        dimension: g::TextureDimension::D2,
+                        format: g::TextureFormat::Stencil8,
+                        mip_level_count: 1,
+                        sample_count: 1,
+                        usage: g::TextureUsages::RENDER_ATTACHMENT,
+                        view_formats: &[],
+                    });
+                    v.stencil = Some(mask.create_view(&Default::default()));
+                }
+                self.draw_view(&mut encoder, &retained, v, data, dpi, damage, false);
+                blit.copy_texture_to_texture(
+                    retained.as_image_copy(),
+                    frame.texture.as_image_copy(),
+                    key.physical,
+                );
+                // The live brush belongs to the output texture only. Keeping it
+                // out of the retained image also makes the initiating view eligible
+                // for sparse updates and avoids leaving trails on cancellation.
+                if v.brush.pixels(l).is_some() {
+                    let target = frame.texture.create_view(&Default::default());
+                    let mut brush = blit.begin_render_pass(&g::RenderPassDescriptor {
+                        label: Some("live brush"),
+                        color_attachments: &[Some(g::RenderPassColorAttachment {
+                            view: &target,
+                            resolve_target: None,
+                            ops: g::Operations {
+                                load: g::LoadOp::Load,
+                                store: g::StoreOp::Store,
+                            },
+                        })],
+                        depth_stencil_attachment: None,
+                        timestamp_writes: None,
+                        occlusion_query_set: None,
+                    });
+                    brush.set_bind_group(0, v.resources.as_ref().unwrap(), &[]);
+                    brush.set_pipeline(&self.brush);
+                    brush.draw(0..3, 0..1);
+                }
+                v.retained = Some(retained);
             } else {
-                self.draw_view(&mut encoder, &frame.texture, v, data, dpi);
+                self.draw_view(&mut encoder, &frame.texture, v, data, dpi, None, true);
             }
             #[cfg(feature = "pixel-probe")]
             if dump.is_some()
@@ -824,7 +1077,7 @@ impl Gpu {
             {
                 captures.push(crate::probe::Capture::encode(
                     &self.device,
-                    &mut encoder,
+                    &mut blit,
                     &frame.texture,
                     v.kind,
                 ));
@@ -832,13 +1085,13 @@ impl Gpu {
             frames.push(frame);
             // The usual first pair is a map and a scatter plot. Keep the
             // copy sources alive and present all surfaces together as before.
-            if overlap && frames.len() == 2 {
+            if overlap && matches!(frames.len(), 2 | 11) {
                 self.queue.submit([encoder.finish()]);
                 encoder = self.device.create_command_encoder(&Default::default());
             }
         }
         self.last_copies.set(copies);
-        self.queue.submit([encoder.finish()]);
+        self.queue.submit([encoder.finish(), blit.finish()]);
         // With no histogram (including all windows minimized), there is
         // still a statistics consumer in the toolbar.
         if pending {
@@ -1112,6 +1365,28 @@ mod tests {
     }
 
     #[test]
+    fn source_damage_tracks_projection_and_aa_across_independent_axes() {
+        let mut d = Damage::default();
+        let size = g::Extent3d {
+            width: 570,
+            height: 398,
+            depth_or_array_layers: 1,
+        };
+        let layout = Layout {
+            size: [285., 199.],
+            scale: [250., 160.],
+            origin: [15., 10.],
+        };
+        assert_eq!(d.project([0, 1], layout, 2., size)[2..], [0, 0]);
+        d.include([0., 1., 0.5, 0.6]);
+        d.include([0.1, 0.99, 0.501, 0.4]);
+        assert_eq!(d.project([0, 1], layout, 2., size), [22, 328, 66, 20]);
+        assert_eq!(d.project([3, 2], layout, 2., size), [222, 172, 116, 18]);
+        d.include([1.5, 2., -1., -1.]);
+        assert_eq!(d.project([0, 1], layout, 2., size), [22, 328, 548, 70]);
+    }
+
+    #[test]
     fn validate_native_shaders() {
         use wgpu::naga::{
             front::wgsl,
@@ -1128,6 +1403,10 @@ mod tests {
             "batched",
             "dot",
             "solid_dot",
+            "highlight",
+            "orange_dot",
+            "changed",
+            "mark",
             "over",
             "brush",
         ] {

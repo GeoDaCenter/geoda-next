@@ -371,8 +371,10 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
     [busy, wait] = useState(false),
     [error, fail] = useState('');
   const [page, go] = useState(0);
+  const [dimension, mapDimension] = useState(-1);
   const active = new Set(selected);
   const clear = () => {
+    mapDimension(-1);
     show(null);
     go(0);
     fail('');
@@ -412,6 +414,16 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
       (result && kind === 'dbscan' ? data.keys.map((_, i) => fields.map((f) => data.columns[f][i])) : null),
     [result, kind, fields, data]
   );
+  const spatialScores = coords && (kind === 'pca' || kind === 'mds') &&
+    data.geometry?.some(g=>g?.type==='MultiPolygon');
+  const mapped = useMemo(()=>{
+    if (!spatialScores || dimension < 0) return null;
+    const values = coords.map(pair=>pair[dimension]);
+    const sorted = values.slice().sort((a,b)=>a-b);
+    const breaks = [...new Set([1,2,3,4].map(i=>sorted[Math.ceil(i*sorted.length/5)-1]))]
+      .filter(x=>x<sorted.at(-1));
+    return {values,metrics:{'断点':breaks}};
+  }, [spatialScores,coords,dimension]);
   return (
     <div
       className="atool"
@@ -636,7 +648,18 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
             {Object.hasOwn(commands.Rates, kind) && (
               <RateMap {...{ result, fields, data, onSelect, onPreview, onCancel }} selected={active} />
             )}
-            {coords && coords.length <= 5000 && (
+            {spatialScores && (
+              <div className="abar" role="group" aria-label="View scores">
+                {['Scatter Plot', ...(kind==='pca' ? ['PC1 Map','PC2 Map'] : ['Dimension 1 Map','Dimension 2 Map'])]
+                  .map((name,i)=><button key={name} type="button" data-dimension={i-1}
+                    aria-pressed={dimension===i-1} onClick={()=>mapDimension(i-1)}
+                    disabled={i===0 && coords.length>5000}>{name}</button>)}
+                {mapped && <span>Quantiles · {mapped.metrics['断点'].length+1} classes</span>}
+              </div>
+            )}
+            {mapped && <RateMap key={dimension} {...{fields,data,onSelect,onPreview,onCancel}}
+              selected={active} result={mapped} />}
+            {!mapped && coords && coords.length <= 5000 && (
               <div className="aplot">
                 <Scatter
                   coords={coords}

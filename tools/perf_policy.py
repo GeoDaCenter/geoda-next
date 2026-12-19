@@ -6,11 +6,12 @@ from pathlib import Path
 import subprocess
 import tempfile
 from prepare import ROOT, digest
+from display_policy import allowed, require_display
 import json
 import platform
 import shutil
 
-# Performance-critical changes and releases always get the long comparison.
+# Recommended coverage when a foreground run has been explicitly enabled.
 # Other runtime changes get one real, short desktop/Web pair. Documentation
 # and independent numerical work retain their functional tests.
 FULL = {
@@ -32,7 +33,7 @@ FULL = {
     "apps/web/worker.js", "apps/web/client.js", "apps/web/linked-views.mjs",
     "apps/web/renderer.js", "apps/web/renderer.wgsl",
     "tests/integration/views.json", "tests/integration/sustained.js",
-    "tests/integration/m8-bench.sh", "tests/integration/chrome.cjs",
+    "tests/integration/m8-bench.sh", "tests/integration/chrome.cjs", "tests/integration/native-damage15.py",
     "tools/sustained.py", "tools/benchmark.py", "tools/multi_gate.py",
     "tools/m8_gate.py", "tools/m8_views.py", "tools/window_ids.py",
 }
@@ -101,7 +102,7 @@ def remember(path, files, hardware):
 
 
 def copy_trials(source, target):
-    names = ["native-hetero.json"]
+    names = ["native-hetero.json", "native-damage15.json"]
     for case in ("heterogeneous", "repeated", "legacy", "pixels", "duplicates"):
         names.extend(case + "/" + name + ".json" for name in ("expected", "sustained"))
         for host in (source / case).glob("*-[123]"):
@@ -126,6 +127,8 @@ def milestone(folder, release=False, plan=False):
     print("Milestone performance:", tier, flush=True)
     if plan:
         return
+    if tier != "functional":
+        require_display()
     folder.mkdir(parents=True, exist_ok=False)
     if tier == "full":
         subprocess.run(["bash", "tests/integration/m8-bench.sh", folder], cwd=ROOT, check=True)
@@ -155,6 +158,7 @@ def run(mode, plan=False):
     if mode == "functional":
         subprocess.run(["npm", "test"], cwd=ROOT, check=True)
         return
+    require_display()
     for build in ("build", "build:web"):
         subprocess.run(["npm", "run", build], cwd=ROOT, check=True)
     (ROOT / "runs").mkdir(exist_ok=True)
@@ -178,4 +182,7 @@ if __name__ == "__main__":
         milestone(args.milestone, args.release or os.getenv("GEODA_PERF_FULL") == "1", args.plan)
         raise SystemExit(0)
     mode = choose(changes(args.base)) if args.mode == "auto" else args.mode
+    if args.mode == "auto" and not args.release and not allowed() and mode != "functional":
+        print(f"Recommended: {mode} (24 windows deferred). Running functional checks only.", flush=True)
+        mode = "functional"
     run("full" if args.release else mode, args.plan)

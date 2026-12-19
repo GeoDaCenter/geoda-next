@@ -65,7 +65,13 @@ function FloatingView({ item, focus, close, z, ...props }) {
   );
 }
 
-const commands = { 'Sample Data': samples, Map:{}, ...groups };
+const tableTools = {
+  'table-data':'Data Manager', 'table-tool':'Selection Tool', 'table-invert':'Invert Selection',
+  'table-clear':'Clear Selection', 'table-indicator':'Save Selection', 'table-subset':'Save Selected As…',
+  'table-calculate':'Calculator', 'table-join':'Spatial Join', 'table-spatial':'Spatial Tools',
+  'table-sql':'SQL Editor',
+};
+const commands = { 'Sample Data': samples, Table:tableTools, Map:{}, ...groups };
 export function Studies({ state, query, send, disabled, onSample }) {
   const serial = useRef(0),
     bar = useRef();
@@ -85,6 +91,11 @@ export function Studies({ state, query, send, disabled, onSample }) {
   function open(kind, facet) {
     setMenu(null);
     if (Object.hasOwn(commands['Sample Data'], kind)) return onSample(kind);
+    if (Object.hasOwn(tableTools,kind)) {
+      document.querySelector('.table-host')?.scrollIntoView({block:'nearest'});
+      window.dispatchEvent(new CustomEvent('geoda-selection',{detail:kind.slice(6)}));
+      return;
+    }
     if (kind === 'spatial-open') {
       document.getElementById(kind)?.click();
       return;

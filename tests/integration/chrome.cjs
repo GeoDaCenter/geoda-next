@@ -10,6 +10,8 @@ const build = 'dist/web/';
 const capacity = process.argv.includes('--capacity');
 const sustained = process.argv.includes('--sustained');
 const multi = sustained && process.env.GEODA_MULTI === '1';
+if (multi && process.env.GEODA_ALLOW_24_WINDOWS !== '1')
+  throw Error('Multi-window run deferred. Requires GEODA_ALLOW_24_WINDOWS=1.');
 const fallback = process.argv.includes('--fallback');
 const project = process.argv.includes('--project');
 const layers = process.argv.includes('--layers');
@@ -25,7 +27,10 @@ const plotSuite = dense || process.argv.includes('--plots');
 const classroom = process.argv.includes('--classroom');
 const chapters = process.argv.includes('--chapter-ui');
 const data14 = process.argv.includes('--data14');
-const sql = data14 || process.argv.includes('--sql13');
+const data15 = process.argv.includes('--data15');
+const large15 = process.argv.includes('--large15');
+const selection16 = process.argv.includes('--selection16');
+const sql = selection16 || large15 || data15 || data14 || process.argv.includes('--sql13');
 const entry = sql ? 'browser' : chapters ? 'web-chapters' : classroom ? 'classroom' : plotSuite ? 'plot-workspace' : ml ? 'ml-scale' : clusterScale
   ? 'cluster-scale'
   : models
@@ -60,6 +65,9 @@ const bundle = esbuild.buildSync({
     ADVANCED_PLAN: JSON.stringify(chapters && process.env.GEODA_ADVANCED ? require('./advanced.cjs')(process.env.GEODA_ADVANCED) : null),
     SENSITIVITY: JSON.stringify(chapters && process.argv.includes('--sensitivity')),
     DENSE_PLOTS: JSON.stringify(dense),
+    GEODA_DATA15: JSON.stringify(data15),
+    GEODA_SELECTION16: JSON.stringify(selection16),
+    GEODA_LARGE15: JSON.stringify(large15),
     GEODA_DATA14: JSON.stringify(data14),
     GEODA_SQL13: JSON.stringify(sql),
     GEODA_BRUSH12: JSON.stringify(process.argv.includes("--brush12")),
@@ -98,6 +106,12 @@ if (sql) {
     }
   };
   add('sql/');
+  if (data15) files.set('/native15.gdan', fs.readFileSync(path.join(path.dirname(output),'native15.gdan')));
+  if (selection16) {
+    files.set('/native16.gdan',fs.readFileSync(path.join(path.dirname(output),'native16.gdan')));
+    files.set('/Carjackings.geojson',fs.readFileSync(build+'Carjackings.geojson'));
+  }
+  if (large15) files.set('/large15.gdan', fs.readFileSync(path.join(path.dirname(output),'large15.gdan')));
   if (data14) files.set('/native14.gdan', fs.readFileSync(path.join(path.dirname(output),'native14.gdan')));
   files.set('/sql-worker.js', fs.readFileSync(build+'sql-worker.js'));
   for (const file of ['regions.fgb','regions.gpkg','Chicago.geojson']) {

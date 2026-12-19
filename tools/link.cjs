@@ -164,6 +164,16 @@ module.exports = async ({
     '89',
   ];
   const hist = ['11', '12', '15', '31', '38', '40', '42', '47', '66', '71', '72', '85'];
+  if (process.env.GEODA_SELECTION16==='1')
+    return require('../tests/integration/desktop-selection16.cjs')({
+      features,check,js,getState,getTable,until,errors,evidence,saveFile,saved
+    });
+  if (process.env.GEODA_LARGE15 === '1')
+    return require('../tests/integration/desktop-large15.cjs')({js,getState,openFile,errors,saveFile,saved});
+  if (process.env.GEODA_DATA15 === '1')
+    return require('../tests/integration/desktop-data15.cjs')({
+      features, check, js, getState, getTable, until, brush, scatter, errors, evidence, saveFile, saved,
+    });
   if (process.env.GEODA_DATA14 === '1')
     return require('../tests/integration/desktop-data14.cjs')({
       check, js, getState, getTable, until, brush, scatter, hist, errors, evidence, saveFile, saved, send,

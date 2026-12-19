@@ -126,7 +126,12 @@ fn import(
     let mut rest = bytes;
     let mut pieces = [&[][..]; 4];
     for (i, n) in sizes.into_iter().enumerate() {
-        if n > 64 * 1024 * 1024 || n > rest.len() {
+        let limit = if format == "project" && i == 0 {
+            crate::project::MAX_BYTES
+        } else {
+            64 * 1024 * 1024
+        };
+        if n > limit || n > rest.len() {
             return Err("Invalid file length".into());
         }
         (pieces[i], rest) = rest.split_at(n);
@@ -183,7 +188,7 @@ impl Workspace {
             match cmd {
                 Request::Open { .. } => unreachable!(),
                 Request::Applydata { edit } => {
-                    d.apply_data(edit)?;
+                    d.apply_staged(edit, &self.input[header..])?;
                     self.epoch += 1;
                     changed_scene = true;
                 }
@@ -392,11 +397,15 @@ impl Workspace {
 
 #[no_mangle]
 pub extern "C" fn prepare_command(n: usize) -> usize {
-    if n > 128 * 1024 * 1024 {
+    if n > crate::project::MAX_BYTES + 1024 * 1024 {
         return 0;
     }
     WORK.with(|w| {
         let mut w = w.borrow_mut();
+        let extra = n.saturating_sub(w.input.len());
+        if w.input.try_reserve_exact(extra).is_err() {
+            return 0;
+        }
         w.input.resize(n, 0);
         w.input.as_mut_ptr() as usize
     })
@@ -406,10 +415,36 @@ pub extern "C" fn dispatch(header: usize) -> usize {
     WORK.with(|w| {
         let mut w = w.borrow_mut();
         let response = w.run(header).unwrap_or_else(|e| json!({"error":e}));
+        if w.input.capacity() > 8 * 1024 * 1024 {
+            w.input = Vec::new();
+        }
         w.output = serde_json::to_vec(&response).unwrap();
         w.output.as_ptr() as usize
     })
 }
+// Keep large project snapshots out of JSON envelopes and JS string escaping.
+#[no_mangle]
+pub extern "C" fn project_bytes() -> usize {
+    WORK.with(|w| {
+        let mut w = w.borrow_mut();
+        match w
+            .data
+            .as_ref()
+            .ok_or_else(|| "No open dataset".to_owned())
+            .and_then(Data::save)
+        {
+            Ok(bytes) => {
+                w.output = bytes;
+                w.output.as_ptr() as usize
+            }
+            Err(e) => {
+                w.output = serde_json::to_vec(&json!({"error":e})).unwrap();
+                0
+            }
+        }
+    })
+}
+
 #[no_mangle]
 pub extern "C" fn reply_len() -> usize {
     WORK.with(|w| w.borrow().output.len())

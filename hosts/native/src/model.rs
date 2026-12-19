@@ -3,17 +3,27 @@ pub use geoda_plot_core::model::*;
 pub use scene::Scene;
 use std::{fs, io::Read, path::Path};
 fn bytes(path: &Path) -> Result<Vec<u8>, String> {
-    const MAX_BYTES: u64 = 64 * 1024 * 1024;
+    let limit = if path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("gdan"))
+    {
+        geoda_plot_core::project::MAX_BYTES as u64
+    } else {
+        64 * 1024 * 1024
+    };
+    bounded_bytes(path, limit)
+}
+fn bounded_bytes(path: &Path, limit: u64) -> Result<Vec<u8>, String> {
     let file = fs::File::open(path).map_err(|e| e.to_string())?;
     if !file.metadata().map_err(|e| e.to_string())?.is_file() {
         return Err("Choose a regular data file".into());
     }
     let mut bytes = Vec::new();
-    file.take(MAX_BYTES + 1)
+    file.take(limit + 1)
         .read_to_end(&mut bytes)
         .map_err(|e| e.to_string())?;
-    if bytes.len() as u64 > MAX_BYTES {
-        return Err("File exceeds 64 MiB".into());
+    if bytes.len() as u64 > limit {
+        return Err(format!("File exceeds {} MiB", limit / (1024 * 1024)));
     }
 
     Ok(bytes)
@@ -92,7 +102,10 @@ pub fn save(data: &Data, path: &Path) -> Result<(), String> {
             .and_then(|_| f.sync_all())
             .map_err(|e| e.to_string())?;
         drop(f);
-        let restored = Data::from_project(&bytes(&tmp)?)?;
+        let restored = Data::from_project(&bounded_bytes(
+            &tmp,
+            geoda_plot_core::project::MAX_BYTES as u64,
+        )?)?;
         if restored.save()? != payload {
             return Err("Project round trip changed data".into());
         }

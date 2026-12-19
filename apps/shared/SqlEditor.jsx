@@ -174,7 +174,7 @@ export function SqlEditor({ stats, client, sql, change, close, initialTool }) {
         }}
       />
     );
-  const canSave = total > 0 && !response?.truncated && response?.statement === sql;
+  const canSave = total > 0 && response?.statement === sql;
   function tools(name) {
     setFromSql(true);
     setTool(name);
@@ -203,7 +203,7 @@ export function SqlEditor({ stats, client, sql, change, close, initialTool }) {
             <button
               id="sql-layer"
               title={
-                canSave ? 'Create a layer from these results' : 'Run a query returning 1–100,000 rows first'
+                canSave ? 'Create a layer from the full query' : 'Run a query returning rows first'
               }
               disabled={!canSave || busy}
               onClick={() => tools('layer')}

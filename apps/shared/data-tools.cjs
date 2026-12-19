@@ -1,6 +1,8 @@
 // Database side of the shared Table tools, used in either isolated SQL service.
 // Output is a proposal: the project applies it after checking its epoch and keys.
-const { literal } = require('../sql/common.cjs');
+const { selection } = require('./selection16.cjs');
+const { spatial } = require('./spatial15.cjs');
+const { literal, ident } = require('../sql/common.cjs');
 
 const predicates = new Map([
   ['intersects', 'ST_Intersects'], ['within', 'ST_Within'], ['contains', 'ST_Contains'],
@@ -14,7 +16,6 @@ const numeric = /^(?:U?(?:(?:TINY|SMALL|BIG|HUGE)?INT(?:EGER)?)|FLOAT|DOUBLE|DEC
 const projectTable = /^(geoda|layer_[0-9]+)$/i;
 const projectKey = '__geoda_id';
 const bytes = new TextEncoder();
-const ident = name => '"' + name.replaceAll('"', '""') + '"';
 
 function label(value, kind) {
   const s = typeof value === 'string' && value.trim();
@@ -51,7 +52,7 @@ function project(alias, name, type) {
   throw Error('Cast ' + name + ' to VARCHAR before creating a field or layer.');
 }
 
-function createTools(engine) {
+function createTools(engine, stage) {
   async function query(sql, limit) {
     const result = await engine.query(sql, limit);
     if (result.truncated) throw Error('Too many rows to apply. Filter the result or reduce its columns.');
@@ -155,7 +156,7 @@ function createTools(engine) {
     return {field, keys, values: rows.map(r => scalar(r[1], col.type))};
   }
 
-  async function layer({name, sql}) {
+  async function layer({name, sql}, spatialMeta) {
     name = label(name, 'layer');
     const relation = select(sql);
     const columns = await schema(relation);
@@ -164,10 +165,12 @@ function createTools(engine) {
     if (spatial.length > 1) throw Error('Select only one geometry column.');
     if (key && key.type !== 'VARCHAR') throw Error('Keep __geoda_id as text.');
     if (!key && !spatial.length) throw Error('Select geometry or include __geoda_id from geoda.');
-    const attrs = columns.filter(c => c !== key && c !== spatial[0]);
+    const membership = spatialMeta?.members;
+    const attrs = columns.filter(c => c !== key && c !== spatial[0] && c.name !== membership);
     const fields = attrs.map(c => project('q', c.name, c.type));
     const geometry = spatial.length ? 'q.' + ident(spatial[0].name) : 'a.geometry';
     const join = key ? ' LEFT JOIN geoda a ON a.__geoda_id=q.' + ident(key.name) : '';
+    if (membership) fields.push('q.' + ident(membership));
     fields.push(key ? 'a.__geoda_id' : 'NULL', 'ST_AsGeoJSON(ST_Force2D(' + geometry + '))::VARCHAR');
     const limit = Math.floor(8000000 / Math.max(attrs.length, 2));
     if (attrs.length > 256) throw Error('Reduce the layer to 256 columns or fewer.');
@@ -208,8 +211,16 @@ function createTools(engine) {
 
       const seen = new Set();
       const preview = [];
-      const features = [];
-      let length = 0;
+      const members = [];
+      // Keep large results in the SQL worker. Do not create or send a
+      // second, multi-megabyte escaped JSON string through the UI process.
+      const parts = [];
+      let segment = '{"type":"FeatureCollection","features":[';
+      let length = segment.length + 2, items = 0;
+      function flush() {
+        parts.push(bytes.encode(segment));
+        segment = '';
+      }
       const page = Math.min(1024, Math.floor(65536 / fields.length));
       for (let start = 0; start < count; start += page) {
         const size = Math.min(count - start, page);
@@ -218,7 +229,7 @@ function createTools(engine) {
           ORDER BY q.${ordinal} LIMIT ${size+1}`, size);
         if (rows.length !== size) throw Error('Incomplete query layer.');
         for (const row of rows) {
-          const i = features.length;
+          const i = items++;
           const id = key ? row.at(-2) : 'feature:' + (i+1);
           if (!id || seen.has(id))
             throw Error('Expected unique, known __geoda_id values. Aggregate duplicate matches first.');
@@ -229,15 +240,28 @@ function createTools(engine) {
           const properties = Object.fromEntries(attrs.map((c, j) => [names[j], scalar(row[j], c.type)]));
           if (added.length) properties[added[0]] = i+1;
           if (added.length === 2) properties[added[1]] = 1;
-          if (i < 100) preview.push({key: key ? id : null, label: geometry.type});
+          const keys = membership ? row.at(-3) : key ? [id] : [];
+          if (membership) members.push(keys);
+          if (i < 100) {
+            const item = {key: key ? id : null, label: geometry.type};
+            if (spatialMeta) {
+              item.keys = keys;
+              if (spatialMeta.metric) item.value = properties[spatialMeta.metric];
+              if (spatialMeta.group) item.group = properties[spatialMeta.group];
+            }
+            preview.push(item);
+          }
           const feature = JSON.stringify({type:'Feature', id, geometry, properties});
-          length += bytes.encode(feature).length + 1;
-          if (length + 42 > 64 * 1024 * 1024) throw Error('Reduce the output below 64 MiB.');
-          features.push(feature);
+          length += bytes.encode(feature).length + Number(i > 0);
+          if (length > 256 * 1024 * 1024) throw Error('Layer exceeds the 256 MiB transfer budget.');
+          segment += (i ? ',' : '') + feature;
+          if (stage && segment.length >= 1024 * 1024) flush();
         }
       }
-      const geojson = '{"type":"FeatureCollection","features":[' + features.join(',') + ']}';
-      return {name, geojson, linked: !!key, rows: count, preview};
+      segment += ']}';
+      if (parts.length) flush();
+      const geojson = parts.length ? stage(parts, length) : segment;
+      return {name, geojson, linked: !!key, rows: count, preview, ...(membership ? {members} : {})};
     } finally {
       await query('DROP TABLE ' + temp);
     }
@@ -247,11 +271,16 @@ function createTools(engine) {
   return async request => {
     switch (request?.op) {
       case 'catalog': return catalog();
+      case 'bounds':
+      case 'selection':
+      case 'indicator':
+      case 'subset': return selection(request,{describe,query,layer,label});
       case 'rename':
       case 'drop': return manage(request);
       case 'join':
       case 'calculate': return fieldResult(request);
       case 'layer': return layer(request);
+      case 'spatial': return spatial(request,{tables,describe,query,aggregates,joinSql,layer});
       default: throw Error('Unknown data tool.');
     }
   };

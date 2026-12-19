@@ -4,6 +4,46 @@ from gate import trial_gate
 from multi_gate import verify_windows
 
 
+class DisplayTests(unittest.TestCase):
+    def test_foreground_requires_exact_opt_in(self):
+        from unittest.mock import patch
+        import os
+        from display_policy import require_display
+        import benchmark, lifecycle, sustained
+        with patch.dict(os.environ, {"GEODA_MULTI":"1", "GEODA_PERF_FULL":"1"}, clear=True):
+            for value in ("", "0", "true"):
+                os.environ["GEODA_ALLOW_24_WINDOWS"] = value
+                with self.assertRaises(SystemExit):
+                    benchmark.run(None, "map")
+                with self.assertRaises(SystemExit):
+                    sustained.profile(None, "desktop", 60, False)
+                with self.assertRaises(SystemExit):
+                    lifecycle.run(None)
+            os.environ["GEODA_ALLOW_24_WINDOWS"] = "1"
+            require_display()
+
+    def test_default_does_not_schedule_foreground(self):
+        from unittest.mock import patch
+        import os, runpy, sys
+        from prepare import ROOT
+        with patch.dict(os.environ, {}, clear=True), patch.object(sys, "argv", ["perf_policy.py"]), \
+             patch("subprocess.check_output", return_value=b"hosts/native/src/gpu.rs\0"), \
+             patch("subprocess.run") as launch:
+            runpy.run_path(str(ROOT / "tools/perf_policy.py"), run_name="__main__")
+            launch.assert_called_once_with(["npm","test"], cwd=ROOT, check=True)
+
+    def test_foreground_commands_are_blocked(self):
+        import os, subprocess, sys
+        from prepare import ROOT
+        env = dict(os.environ, GEODA_ALLOW_24_WINDOWS="", GEODA_PERF_FULL="1")
+        for args in (["tools/perf_policy.py", "--mode", "quick"],
+                     ["tools/perf_policy.py", "--mode", "full"],
+                     ["tools/perf_policy.py", "--release"]):
+            p = subprocess.run([sys.executable, *args], cwd=ROOT, env=env, capture_output=True, text=True)
+            self.assertNotEqual(p.returncode, 0)
+            self.assertIn("GEODA_ALLOW_24_WINDOWS", p.stderr)
+
+
 class Measurement(unittest.TestCase):
     @staticmethod
     def fixture():

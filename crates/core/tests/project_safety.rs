@@ -104,7 +104,7 @@ fn safety_project_size_cap() {
     // Valid JSON padded with whitespace, to distinguish the size guard from a parse error.
     let mut bytes = guerry().save().unwrap();
     bytes.resize(MAX_BYTES + 1, b' ');
-    reject(&bytes, "exceeds 64 MiB");
+    reject(&bytes, "exceeds 384 MiB");
 }
 
 #[test]

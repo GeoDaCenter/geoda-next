@@ -8,7 +8,22 @@ function listen(channel, callback) {
   };
 }
 
+// A menu command may create the table before its first data page arrives.
+let pending, listener;
+ipcRenderer.on('table-tool', (_, id) => {
+  if (listener) listener(id);
+  else pending = id;
+});
 contextBridge.exposeInMainWorld('geoTable', {
+  onTool(callback) {
+    listener = callback;
+    if (pending) {
+      const id = pending;
+      pending = undefined;
+      callback(id);
+    }
+    return () => { if (listener === callback) listener = undefined; };
+  },
   verify: process.argv.includes('--verify-dom'),
   apply: message => ipcRenderer.invoke('table-apply', message),
   async sql(message) {

@@ -195,6 +195,25 @@ async function inspect(kind, action, params) {
     }
     return result;
   }
+  if (action === 'scoreMaps') {
+    const pairs=all('[data-scatter] circle').map(dot=>dot.dataset.coordinate.split(',').map(Number));
+    if (pairs.length!==77) throw Error('Missing Chicago component scores');
+    for (const axis of [0,1]) {
+      const button=q('[data-dimension="'+axis+'"]');
+      button.scrollIntoView({block:'nearest'});
+      button.click();
+      await wait(()=>button.ariaPressed==='true' && all('[data-rate-map] path').length===pairs.length,'score map');
+      const paths=all('[data-rate-map] path');
+      if (!paths.every((el,i)=>+el.dataset.value===pairs[i][axis]) ||
+          paths[params].getAttribute('fill')!=='#ff6313') throw Error('Wrong score or lost plot selection');
+    }
+    const slot=(params+1)%pairs.length;
+    q('[data-rate-map] path[data-slot="'+slot+'"]').dispatchEvent(new MouseEvent('click',{bubbles:true}));
+    await wait(()=>q('[data-rate-map] path[data-slot="'+slot+'"]').getAttribute('fill')==='#ff6313','map pick');
+    q('[data-dimension="-1"]').click();
+    await wait(()=>q('[data-scatter] [data-slot="'+slot+'"]')?.getAttribute('fill')==='#ff6313','score scatter');
+    return {pairs,slot};
+  }
   if (action === 'secondary') {
     const el = all('[data-group]').find((g) => g.innerText.startsWith(params + ' ·'));
     if (!el || el.disabled) throw Error('No secondary group ' + params);
@@ -406,6 +425,10 @@ async function exercise(host, sensitivity = false, plan = null) {
         if (entry.points || entry.polygons) {
           entry.clicked = await drive('mark');
           entry.fromPlot = await host.check(1);
+          if (['pca','mds'].includes(method) && sample==='Chicago' && !plan) {
+            entry.scoreMaps=await drive('scoreMaps',entry.clicked);
+            entry.fromScoreMap=await host.check(1);
+          }
         }
         if (method === 'tsne') {
           entry.preview = await host.check(await drive('drag'));

@@ -1,0 +1,34 @@
+{
+  "passed": true,
+  "november": 207,
+  "links": {
+    "new": 32,
+    "sub": 13,
+    "append": 14,
+    "invert": 71,
+    "clear": 0,
+    "fromEmpty": 32,
+    "indicator": 32,
+    "missing": 53,
+    "restore": 32
+  },
+  "maxError": {
+    "pca": 8.881784197001252e-16,
+    "mds": 8.881784197001252e-16
+  },
+  "negativeControls": 3,
+  "reference": "0189c4af4096ec6e578a7fddd8995b72eed77abd173b97bd22387901d8024a97",
+  "evidence": {
+    "selection16": "c73510e4e5cba83a7a95a07f1bbe5cadb37735c213d25f7def136658d9020aa5",
+    "native-selection16": "2656dce487489784e88ed89f1dcffed6cc09c6e7abac22347ac22ff654057820",
+    "web-selection16": "ae260abced99111f68a392e6a3a58c8435837f8971b702e0f867e780bbdc4f6f",
+    "native-chapters": "3fae9b53a958974719663d995742de02ccf1398429c969fa3f965f74d22b6532",
+    "web-chapters": "c72e886bdd344d981b0603c0b13973da2e265d15d37a103ae53da1bec856811e"
+  },
+  "screenshots": {
+    "data16-indicator.png": "908db28208332627f416f8a121d45f5bfa788fb9cb8c3288e3a4b5926e39427e",
+    "data16-selection.png": "73bee15904ba7e740cc6a0db7e905d2a0871edab2cd45acbfeed640a71163375",
+    "data16-subset.png": "be1861cb0c7e373bbf2fb34682ce7dbe70e942985667c55fb3b2cfc6bdc5c841",
+    "data16-november.png": "3a124c2c37aeb31c73f84f59f810cea36489e232bb1b06f4dfd8189e4501ae68"
+  }
+}

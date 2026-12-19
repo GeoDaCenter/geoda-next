@@ -9,6 +9,7 @@ pub enum Command {
     Applydata {
         epoch: String,
         edit: geoda_plot_core::project::DataEdit,
+        source: Option<PathBuf>,
     },
     Sqlsubscribe {
         enabled: bool,
@@ -115,12 +116,31 @@ impl App {
             return Err("Wait for the analysis or cancel it".into());
         }
         match cmd {
-            Command::Applydata { epoch, edit } => {
+            Command::Applydata {
+                epoch,
+                edit,
+                source,
+            } => {
                 check_epoch(self.epoch, &epoch)?;
                 if self.loading || self.analysis_job.is_some() {
                     return Err("Wait for the active operation".into());
                 }
-                self.data.apply_data(edit)?;
+                if let Some(path) = source {
+                    use std::io::Read;
+                    let mut payload = Vec::new();
+                    std::fs::File::open(path)
+                        .and_then(|file| {
+                            file.take(geoda_plot_core::project::MAX_LAYER_BYTES as u64 + 1)
+                                .read_to_end(&mut payload)
+                        })
+                        .map_err(|e| e.to_string())?;
+                    if payload.is_empty() {
+                        return Err("Empty staged layer".into());
+                    }
+                    self.data.apply_staged(edit, &payload)?;
+                } else {
+                    self.data.apply_data(edit)?;
+                }
                 self.refresh(true);
                 println!("GEODA_APPLIED");
             }
