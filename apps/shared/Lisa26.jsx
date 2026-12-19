@@ -14,6 +14,11 @@ const format=v=>Number.isFinite(v)?String(Number(v.toPrecision(6))):'—';
 const mode=e=>e.shiftKey?'add':e.altKey?'subtract':e.metaKey||e.ctrlKey?'toggle':'replace';
 const matching=(ids,id)=>ids.flatMap((c,i)=>c===id?[i]:[]);
 const alternatives={lisa26:'Local Moran',medianLocal:'Median Local Moran',gearyLocal:'Local Geary',getis:'Local G',getisStar:'Local G*'};
+const methodNames={...alternatives,diffLocal:'Differential Local Moran',ebLocal:'EB Local Moran',
+  localBi:'Bivariate Local Moran',gearyMulti:'Multivariate Local Geary'};
+function comparisonTitle({kind,fields}){
+  return methodNames[kind]+' · '+fields.join(kind==='diffLocal'?' − ':kind==='ebLocal'?' / ':', ');
+}
 const titles={cluster:'Cluster Map',significance:'Significance Map'};
 const css=`
 .lisa-root{overflow:auto;position:relative}
@@ -36,6 +41,12 @@ const css=`
 .lisa-root .lisa-legend i{width:13px;height:13px;border-radius:3px;box-shadow:inset 0 0 0 1px #0001}
 .lisa-root .lisa-legend strong{font-weight:600;color:#b54b17}
 .lisa-root .lisa-popup{background:white;box-shadow:0 9px 24px #1738573d;border:1px solid #bacfd8;border-radius:9px;position:sticky;bottom:6px;align-self:flex-end;z-index:8;width:min(580px,98%);margin-right:8px;max-height:85%;overflow:auto;flex-shrink:0}
+.lisa-root .lisa-work.has-cross{flex-wrap:wrap;min-height:0;overflow:auto}
+.lisa-root .lisa-work.has-cross>.lisa-panel{min-width:224px;flex:1 1 225px;min-height:245px}
+.lisa-root .lisa-work.has-cross>.lisa-popup{position:static;margin:4px;align-self:stretch;box-shadow:none;flex:1.5 1 498px;min-height:265px;max-height:none}
+.lisa-root .lisa-work.has-cross .lisa46 {padding:4px 8px}
+.lisa-root .lisa-work.has-cross .lisa46 p {margin:0 0 4px}
+.lisa-root .lisa-work.has-cross h3 {overflow-wrap:anywhere}
 .lisa-root .lisa-popup h3{margin:0 auto 0 0}
 .lisa-root .lisa-popup fieldset{padding:8px 12px}
 .lisa-root .lisa-popup .xp-row{border:none}
@@ -154,6 +165,7 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
   const [seed,setSeed]=useState('123456789'),[ranges,setRanges]=useState('6'),[fixed,fix]=useState(true);
   const [result,accept]=useState(null);
   const [other,compare]=useState(null),[comparison,chooseOther]=useState(uni?'gearyLocal':'lisa26');
+  const [reference,referenceField]=useState('');
   const [rankFields,prepareRanks]=useState(null);
 
   const [busy,wait]=useState(false),[error,warn]=useState(''),[popup,open]=useState('');
@@ -178,7 +190,13 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
       sites:result.sites,breaks:result.breaks,
       bins:split?.groups.map(g=>g.slots.length)});
   },[result,view,split,onStatistics]);
-  function show(s){open(s);warn('');}
+  function show(s){
+    if(s==='Compare Cluster Maps'){
+      referenceField(other?.fields[0]||fields[0]);
+      chooseOther(other?.kind||(uni?'gearyLocal':'lisa26'));
+    }
+    open(s);warn('');
+  }
   function reset(){accept(null);compare(null);condition(null);show('');}
   function change(v){reset();choose(v);}
   function check(key,label){
@@ -203,10 +221,11 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
     });
   }
   function launchComparison(){
-    if(!result||!alternatives[kind]||comparison===kind)return;
+    if(!result||!methodNames[kind]||!reference)return;
     execute(async()=>{
-      const {fields,seed,ranges,permutations,inference}=result;
-      const next=await request('lisa',{kind:comparison,fields,seed,ranges,permutations,
+      const {seed,ranges,permutations,inference}=result;
+      if(comparison===kind&&reference===fields[0])throw Error('Choose a different variable or statistic.');
+      const next=await request('lisa',{kind:comparison,fields:[reference],seed,ranges,permutations,
         alpha:inference.alpha,standard,medianAxes:separate?'separate':'legacy'});
       compare(next);
     });
@@ -244,7 +263,13 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
   function savePopup(extra){
     const data=Array.isArray(extra)?extra:null;
     prepareRanks(data);
-    rename((data||outputs(result,view)).map(({field})=>({field,enabled:true})));
+    const taken=new Set(columns.map(f=>f.toLowerCase()));
+    rename((data||outputs(result,view)).map(({field})=>{
+      let name=field;
+      for(let n=2;taken.has(name.toLowerCase());n++)name=field+'_'+n;
+      taken.add(name.toLowerCase());
+      return {field:name,enabled:true};
+    }));
     show('Save Results');
   }
   function commit(){
@@ -267,7 +292,7 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
     <button id="lisa26-select" onClick={()=>show('Select All')}>Select All…</button>
     <button id="lisa26-conditional" onClick={()=>show('Show As Conditional Map')}>Show As Conditional Map…</button>
     {split&&!other&&<button onClick={()=>condition(null)}>Single map</button>}
-    {alternatives[kind]&&<button id="compare46" onClick={()=>show('Compare Cluster Maps')}>Compare Cluster Maps…</button>}
+    {methodNames[kind]&&<button id="compare46" onClick={()=>show('Compare Cluster Maps')}>Compare Cluster Maps…</button>}
     {other&&<>
       <button id="lisa46-cross" onClick={()=>show('Cluster Intersections')}>Cross Table…</button>
       <button id="lisa46-stop" onClick={()=>compare(null)}>End Comparison</button>
@@ -318,9 +343,15 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
       {result.center&&<div data-lisa-center="">Median {format(result.center.z)} · Lag median {format(result.center.lag)} · Quadrant cutoffs {result.center.reference.map(format).join(' / ')}</div>}
     </div>
     {cutoff<view.floor&&<span className="lisa-warn">The smallest possible p-value is {view.floor}. Increase the permutation count to test this cutoff.</span>}
-    <div className="lisa-work">
-      {other?<><Panel type="cluster" caption={alternatives[kind]} {...mapProps}/>
-        <Panel type="cluster" caption={alternatives[other.kind]} {...mapProps} view={otherView} result={other}/></>:<>
+    <div className={'lisa-work'+(popup==='Cluster Intersections'?' has-cross':'')}>
+      {other?<><Panel type="cluster" caption={comparisonTitle(result)} {...mapProps}/>
+        <Panel type="cluster" caption={comparisonTitle(other)} {...mapProps} view={otherView} result={other}/>
+        {popup==='Cluster Intersections'&&<fieldset className="lisa-popup" role="dialog" aria-label={popup}>
+          <div className="xp-row"><h3>{popup}</h3><button id="lisa26-done" onClick={()=>show('')}>Close</button></div>
+          <Comparison46 {...{selected,onSelect}} a={view} b={otherView}
+            leftTitle={comparisonTitle(result)} rightTitle={comparisonTitle(other)}/>
+        </fieldset>}
+      </>:<>
       {visible.significance&&<Panel type="significance" split={join?split:null} {...mapProps}/>}
       {visible.cluster&&<Panel type="cluster" split={split} {...mapProps}/>}
       {visible.scatter&&(multi?<Parallel28 {...mapProps} data={data} probe={!!onStatistics}/>:
@@ -332,27 +363,30 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
       {!join&&!getis&&kind!=='gearyLocal'&&check('scatter',multi?'Parallel Coordinate Plot':median?'Median Scatter Plot':'Moran Scatter Plot')}</>}
       <small>Drag to brush · Shift to add · Esc to clear</small>
     </fieldset>
-    {popup&&<fieldset className="lisa-popup" role="dialog" aria-label={popup} disabled={busy}>
+    {popup&&popup!=='Cluster Intersections'&&<fieldset className="lisa-popup" role="dialog" aria-label={popup} disabled={busy}>
       <div className="xp-row"><h3>{popup}</h3>
         <button id="lisa26-done" onClick={()=>show('')}>Close</button></div>
       {error&&<div role="alert">{error}</div>}
       {popup==='Ranked Tests'&&<Ranking46 result={result} keys={data.keys} {...{selected,onSelect}} save={savePopup}/>}
       {popup==='Compare Cluster Maps'&&<div className="xp-row">
-        <b>{alternatives[kind]}</b>
+        <b>{comparisonTitle(result)}</b>
         <label>Compare with <select id="lisa46-other" value={comparison} onChange={e=>chooseOther(e.target.value)}>
-          {Object.entries(alternatives).filter(([v])=>v!==kind).map(([v,title])=><option key={v} value={v}>{title}</option>)}
+          {Object.entries(alternatives).map(([v,title])=><option key={v} value={v}>{title}</option>)}
+        </select></label>
+        <label>Variable <select id="lisa50-reference" value={reference} onChange={e=>referenceField(e.target.value)}>
+          {columns.map(f=><option key={f}>{f}</option>)}
         </select></label>
         <button id="lisa46-go" className="lisa-main" onClick={launchComparison}>Compare</button>
-        <small>Uses the same field, neighbors, seed, CPU ranges and permutation count. G and G* require nonnegative values.</small>
+        <small>Uses matching neighbors, seed, CPU ranges and permutation count. G and G* require nonnegative values.
+          {kind==='diffLocal'&&' Compare the change with either original period. High and low changes are relative to the mean change.'}
+          {kind==='ebLocal'&&' Choose a crude rate to compare against the standardized rate.'}</small>
       </div>}
-      {popup==='Cluster Intersections'&&other&&<Comparison46 {...{selected,onSelect}}
-        a={view} b={otherView} leftTitle={alternatives[kind]} rightTitle={alternatives[other.kind]}/>}
       {popup==='Options'&&<div className="xp-row">
         <button onClick={()=>show('Randomization')}>Randomization…</button>
         <button onClick={savePopup}>Save Results…</button>
         <button onClick={()=>show('Custom Inference')}>Significance Filter…</button>
         <button onClick={()=>show('Ranked Tests')}>Ranked Tests…</button>
-        {alternatives[kind]&&<button onClick={()=>show('Compare Cluster Maps')}>Compare Cluster Maps…</button>}
+        {methodNames[kind]&&<button onClick={()=>show('Compare Cluster Maps')}>Compare Cluster Maps…</button>}
         <button onClick={()=>show('Select All')}>Select All…</button>
         <button onClick={()=>show('Show As Conditional Map')}>Show As Conditional Map…</button>
         <button onClick={()=>execute(()=>run({model:'plot_selection'}))}>Save Selection…</button>
@@ -370,6 +404,7 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
               disabled={!save[i].enabled} onChange={e=>edit({field:e.target.value})}/>
           </div>;
         })}
+        <small>{save.filter(v=>v.enabled).length} of {save.length} fields · {data.keys.length} rows. Existing fields are preserved.</small>
         {!join&&!rankFields&&<small>Cluster IDs use the current significance filter (p ≤ {format(cutoff)}). Non-significant locations are coded 0.</small>}
         <div className="xp-row"><button id="lisa26-commit" className="lisa-main" onClick={commit}>Save to Table</button></div>
       </div>}

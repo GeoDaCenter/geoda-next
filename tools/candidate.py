@@ -43,7 +43,7 @@ def assemble(folder):
     for module in ("node-api", "node-bindings", "node-bindings-darwin-arm64"):
         folder = Path("node_modules/@duckdb") / module
         shutil.copytree(ROOT / folder, app / folder)
-    for pattern in ["apps/shared/*.cjs", "apps/shared/*.json", "apps/sql/*.cjs", "dist/sql-native/*", "package.json","COPYING","assets/demo/*.geojson","assets/demo/MapLibre-LICENSE",
+    for pattern in ["apps/shared/*.cjs", "apps/shared/request53.js", "apps/shared/*.json", "apps/sql/*.cjs", "dist/sql-native/*", "package.json","COPYING","assets/demo/*.geojson","assets/demo/MapLibre-LICENSE",
                     "apps/desktop/*.html","apps/desktop/*.cjs","apps/desktop/table.css",
                     "dist/classroom.html","dist/toolbar.js","dist/study.js","dist/table.js","target/release/geoda-winit"]:
         for source in ROOT.glob(pattern):

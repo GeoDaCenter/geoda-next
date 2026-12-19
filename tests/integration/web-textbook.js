@@ -50,6 +50,10 @@ async function run(ctx){
       await ctx.settled();
       await click(section,cmd,cmd.startsWith('conditional-')?'conditional':undefined);
     },
+    async closeAfterSave(){
+      if(q('.floating'))q('.floating button[title="Close window"]').click();
+      await wait(()=>!q('.floating'),'close saved study');
+    },
     async close(){
       q('.floating button[title="Close window"]').click();
       await wait(()=>!q('.floating'),'close');

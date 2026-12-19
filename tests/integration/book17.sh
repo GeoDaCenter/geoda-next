@@ -45,7 +45,9 @@ for test in statmaps19.mjs hierarchy18.cjs partition18.cjs rates19.cjs distribut
   relocate44.cjs \
   database45.cjs \
   medoids48.cjs \
-  prim49.cjs; do
+  prim49.cjs \
+  replay52.cjs \
+  source53.cjs; do
   node "tests/integration/$test" "$out"
 done
 if [[ ${1:-} == --ui ]]; then
@@ -80,5 +82,6 @@ else
   echo 'Computed fresh textbook examples. No UI capture requested.'
 fi
 }
-# Parse the whole run before starting long calculations.
-run_textbook "$@"
+# Parse the call and exit together so editing this file while a long run is
+# under way cannot make bash parse a second call from a shifted file offset.
+{ run_textbook "$@"; exit $?; }

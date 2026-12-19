@@ -12,6 +12,7 @@ esbuild.buildSync({
 });
 fs.copyFileSync('target/wasm32-unknown-unknown/release/geoda_plot_core.wasm', out + 'geoda.wasm');
 fs.copyFileSync('apps/web/index.html', out + 'index.html');
+fs.copyFileSync('apps/shared/request53.js',out+'request53.js');
 fs.copyFileSync('assets/demo/MapLibre-LICENSE', out + 'MapLibre-LICENSE.txt');
 const samples = Object.keys(require('../apps/shared/samples.json'));
 for (const name of samples)
@@ -32,6 +33,7 @@ function sqlFiles(dir) {
     f.isDirectory() ? sqlFiles(dir + f.name + '/') : [dir + f.name]);
 }
 const assets = [
+  'request53.js',
   'sql-worker.js',
   ...sqlFiles('sql/'),
   'classroom.html',

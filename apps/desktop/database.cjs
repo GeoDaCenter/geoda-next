@@ -123,5 +123,5 @@ module.exports = function database(send, state) {
       throw e;
     }
   }
-  return {...db, stageLayer, convert, packageFile, shutdown, complete: result => pending.get(result.request)?.(result)};
+  return {...db, stageLayer, convert, packageFile, webFile:bytes=>stageOpen('Web Features.geojson',bytes), shutdown, complete: result => pending.get(result.request)?.(result)};
 };

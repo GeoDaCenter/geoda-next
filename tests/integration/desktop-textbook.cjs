@@ -46,6 +46,7 @@ module.exports=(number,visit)=>async function({getState,getTable,getToolbar,stud
       menu.getMenuItemById(command).click();
       await attached(kind);
     },
+    async closeAfterSave(){if(!study.isDestroyed())study.close();await until(()=>study.isDestroyed(),'close saved study');},
     async close(){study.close();await until(()=>study.isDestroyed(),'close');},
     table:(...args)=>js(getTable(),...args),
     study:(...args)=>js(study,...args),

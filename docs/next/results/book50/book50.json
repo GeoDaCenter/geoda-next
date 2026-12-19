@@ -1,0 +1,93 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/17": {
+      "sections": [
+        "1/17.2.2",
+        "1/17.2.2.2",
+        "1/17.2.3",
+        "1/17.2.3.2",
+        "1/17.3.1.1",
+        "1/17.4.1.1"
+      ],
+      "result": {
+        "assigned": 9690,
+        "fields": {
+          "diffLocal": [
+            "LISA_I",
+            "LISA_CL",
+            "LISA_P",
+            "DIFF_VAL2"
+          ],
+          "ebLocal": [
+            "LISA_I_2",
+            "LISA_CL_2",
+            "LISA_P_2",
+            "LISA_EB"
+          ],
+          "gearyLocal": [
+            "Geary_I",
+            "Geary_CL",
+            "Geary_P"
+          ],
+          "getis": [
+            "G",
+            "C_ID",
+            "PP_VAL"
+          ],
+          "getisStar": [
+            "G_STR",
+            "C_ID_2",
+            "PP_VAL_2"
+          ]
+        },
+        "maxError": 2.6645352591003757e-15,
+        "highHighByReference": {
+          "p_PHA10": [
+            14,
+            0,
+            36,
+            0,
+            7,
+            57
+          ],
+          "p_PHA20": [
+            46,
+            9,
+            0,
+            2,
+            0,
+            57
+          ],
+          "p_DIS20": [
+            4,
+            46,
+            0,
+            0,
+            0,
+            50
+          ]
+        },
+        "legacy": {
+          "comparisons": 6840,
+          "maxError": 2.6645352591003757e-15,
+          "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95"
+        }
+      }
+    }
+  },
+  "negativeControls": 8,
+  "evidence": {
+    "native-visit50": "d92747ea225d00d0a97d7f95f0b615a7556d9f2263abc38cf1b004dce886af6e",
+    "web-visit50": "fd2ea8e52fd971a202d7389fb7906a3bb91443f3f07f257c7255d3ad5bc6f0f1",
+    "lisa27": "141ea0f4331a91e2e4dbb4b88752f50225e49f5d4685760b58b9ab46a96e1c9b"
+  },
+  "screenshots": {
+    "compare-p_PHA1050": "ae252a46eeb977565b63826506dce77bcc51023dff4e7d75cc114f924df6e487",
+    "compare-p_PHA2050": "a14772fe6987a0d557b5b261025bff30adba5c565f1fee27ab89ccc5e1e94161",
+    "compare-p_DIS2050": "191b7db76d1506624109e526d8b0bf1857291d18d870adef6af4a3f070a92416",
+    "save-ebLocal50": "bdf6bf2474d2ac25defb3f41639b409d1143ba16014f8cad733c6348b6dccad6",
+    "save-getisStar50": "526265c5eda12a0f4f806ec35dc392437a671aea19ac3a6ffa81c411a790afe5"
+  }
+}

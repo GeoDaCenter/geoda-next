@@ -782,7 +782,14 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
                 onClick={()=>onSelect(result.selfNeighborSlots,'replace')}>Select affected records</button>}
             </p>}
             {tsne && !mapped && (
-              <Playback result={result}>
+              <Playback result={result} comparison={data.geometry&&data.keys.length<=5000?points=>(
+                <section data-replay-locations="" style={{minWidth:0}}>
+                  <Regions {...{data,onSelect,onPreview,onCancel,mode}} selected={active}
+                    pointColors={category?.colors||points.map(()=>'#217888')}
+                    values={points.map(pair=>pair.map(fmt).join(', '))}/>
+                  <small>Observation locations · {active.size} selected</small>
+                </section>
+              ):null}>
                 {(points,iteration,pause) => (
                   <Scatter
                     weights={{run,points,iteration,pause}}

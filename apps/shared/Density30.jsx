@@ -1,4 +1,6 @@
 import React,{useState,useMemo} from 'react';
+import {Reachability51} from './Reachability51.jsx';
+import {HeatMenu51,HeatCircles51} from './HeatMenu51.jsx';
 import {RegionFields,regionInputs,regionStyle} from './Spatial21.jsx';
 import {Regions,swatch} from './Advanced.jsx';
 import {useMapBrush} from './Brush.jsx';
@@ -102,30 +104,32 @@ function layout(points){
   const scale=300/(Math.max(right-left,top-bottom)||1);
   return {xy:points.map(([a,b])=>[175+(a-(right+left)/2)*scale,175-(b-(top+bottom)/2)*scale]),scale};
 }
-function Points({data,result:r,selected,layer,color,opacity,graph,show,...link}){
+function Points({data,result:r,selected,layer,color,opacity,graph,show,settings,...link}){
   const {xy,scale}=useMemo(()=>layout(r.points),[r.points]);
   const brush=useMapBrush(xy,link);
   const heat=!!r.counts;
-  const widths=heat?r.widths:layer==='core'?r.core:null;
-  return <svg data-plane="" {...brush.bind} viewBox="0 0 350 350" aria-label={heat?'Uniform kernel heat map':'Density clusters'}>
-    {show&&widths&&<g pointerEvents="none">
-      {xy.map(([x,y],i)=><circle key={i} cx={x} cy={y} r={Math.min(600,widths[i]*scale)}
-        fill={heat?color:palette(r.values[i])} opacity={opacity}/>)}
-    </g>}
+  const widths=heat?r.widths:layer!=='core'?null:settings.core?data.columns[settings.core]:
+    settings.radius!=null?r.core.map(()=>settings.radius):r.core;
+  const groups=heat?data.columns[settings.group]:r.values;
+  const circles=show&&widths&&<HeatCircles51 {...{xy,scale,widths,groups,color,palette,opacity,options:settings}}/>;
+  return <svg data-plane="" {...brush.bind} viewBox="0 0 350 350" aria-label={heat?'Heat Map':'Density clusters'}>
+    {!settings.top&&circles}
     {graph&&r.graph&&<g stroke="#698394" strokeOpacity=".4" strokeWidth=".55" pointerEvents="none">
       {r.graph.links.map(([i,j],g)=><line key={g} x1={xy[i][0]} y1={xy[i][1]} x2={xy[j][0]} y2={xy[j][1]}/>)}
     </g>}
     {xy.map(([x,y],i)=>{
-      const active=selected.has(i),g=r.values?.[i];
+      const active=selected.has(i),g=groups?.[i];
       const strength=r.hierarchy?.[layer]?.[i];
-      return <circle key={i} data-slot={i} cx={x} cy={y} r={active?3.1:heat?1.6:g?2.5:1.9}
+      return <circle key={i} data-slot={i} data-cluster={g} cx={x} cy={y} r={active?3.1:heat&&!groups?1.6:g?2.5:1.9}
         opacity={active?1:(selected.size?.45:1)*(strength==null?1:.13+.87*strength)}
-        fill={active?hi:heat?'#172638':palette(g)} stroke={active?'#743814':'#fff'} strokeWidth=".35"
+        fill={active?hi:heat&&!groups?'#172638':palette(g)} stroke={active?'#743814':'#fff'} strokeWidth=".35"
         onClick={e=>link.onSelect([i],mode(e))}>
-        <title>{data.keys[i]+' · '+(heat?r.counts[i]+' points':(g?'Cluster '+g:'Noise')+' · core '+fmt(r.core[i]))+
+        <title>{data.keys[i]+' · '+(heat?(groups?(g?'Cluster '+g:'Noise')+' · ':'')+r.counts[i]+' points · radius '+fmt(widths[i]):
+            (g?'Cluster '+g:'Noise')+' · core '+fmt(r.core[i]))+
           (strength!=null?' · '+layer+' '+fmt(strength):'')}</title>
       </circle>;
     })}
+    {settings.top&&circles}
     {brush.overlay}
   </svg>;
 }
@@ -172,11 +176,21 @@ function Condensed({result:r,selected,onSelect}){
   </details>;
 }
 
-export function DensityResults({data,result:r,o,fields,run,selected,onSelect,onPreview,onCancel,recut}){
+export function DensityResults({data,result:r,o,fields,run,selected,onSelect,onPreview,onCancel,recut,recompute}){
   const [layer,switchLayer]=useState('cluster'),[color,tint]=useState('#1262d8'),[show,setShow]=useState(true);
   const [opacity,alpha]=useState(.05),[graph,setGraph]=useState(false);
   const active=new Set(selected),link={selected:active,onSelect,onPreview,onCancel};
   const heat=o.method==='heat',hdb=o.method==='hdbscan';
+  const [menu,popup]=useState(false);
+  const [settings,configure]=useState({single:false,top:false,stroke:null,core:'',group:'',radius:null});
+  const eligible=heat||(hdb&&r.points[0].length===2);
+  const group=heat&&settings.group?data.columns[settings.group]:null;
+  const chosen=useMemo(()=>{
+    if(!group)return [];
+    const byId=new Map();
+    group.forEach((value,i)=>{if(!byId.has(value))byId.set(value,[]);byId.get(value).push(i)});
+    return [...byId.entries()].sort(([a],[b])=>b&&a?a-b:b-a);
+  },[group]);
   const cluster=(slots,name,index)=><button key={name} data-density-group={index} disabled={!slots.length}
     aria-pressed={slots.length>0&&active.size===slots.length&&slots.every(i=>active.has(i))} onClick={e=>onSelect(slots,mode(e))}>
     <i style={{background:palette(index)}}/>{name} ({slots.length})</button>;
@@ -196,23 +210,36 @@ export function DensityResults({data,result:r,o,fields,run,selected,onSelect,onP
         <button onClick={e=>onSelect(slots((g,i)=>g&&r.core[i]>r.radius),mode(e))}>Border</button>
       </>}
     </div>}
+    {chosen.length>0&&<div className="d30-choices">
+      {chosen.map(([id,ids])=>cluster(ids,id?'C'+id:'Noise',id))}
+    </div>}
+    {r.inspection&&<Reachability51 {...{data,o,result:r,...link}}/>}
     {hdb&&<label>Display
       <select value={layer} data-density-layer="" onChange={e=>switchLayer(e.target.value)}>
         <option value="cluster">Cluster Map</option><option value="membership">Membership probability</option>
-        <option value="outlier">GLOSH outlier score</option><option value="core">Heat Map · core distance</option>
+        <option value="outlier">GLOSH outlier score</option><option value="core">Heat Map · {settings.core|| (settings.radius!=null?'uniform bandwidth':'core distance')}</option>
       </select>
     </label>}
     {(heat||layer==='core')&&<div className="top21">
       <label><input type="checkbox" checked={show} onChange={e=>setShow(e.target.checked)}/> Display Heat Map</label>
-      {heat&&<label>Change Fill Color<input type="color" value={color} onChange={e=>tint(e.target.value)}/></label>}
+      {heat&&(!group||settings.single)&&<label>Change Fill Color<input type="color" value={color} onChange={e=>tint(e.target.value)}/></label>}
       <label>Change Transparency · {(1-opacity).toFixed(2)}<input type="range" step=".01" min="0" max="1" value={1-opacity} onChange={e=>alpha(1-Number(e.target.value))}/></label>
     </div>}
     {r.graph&&<label><input type="checkbox" checked={graph} onChange={e=>setGraph(e.target.checked)}/>
       Connectivity graph · {r.graph.count} edges{r.graph.count>5000?' (first 5,000 displayed)':''}</label>}
-    <div className="d30-maps">
-      {r.points[0].length===2&&<section><h3>{heat?'Heat Map':o.source==='mds'?'MDS · V1s × V2s':'Clustering coordinates'}</h3>
-        <Points {...{data,result:r,layer,color,opacity,graph,show,...link}}/></section>}
-      {!heat&&(o.source==='mds'||o.source==='fields')&&<section><h3>Cluster Map</h3>
+    {eligible&&<div className="top21">
+      <button data-open-heat="" onClick={()=>popup(true)}>Heat Map…</button>
+      <small>{o.source==='points'?'Projected points':o.source==='mds'?'MDS':fields.join(' × ')}
+        {heat&&o.coreField?' · '+o.coreField:''}{group?' · '+settings.group:''}
+        {hdb&&o.distance!=='euclidean'?' · circles use the scalar core distance':''}</small>
+    </div>}
+    {menu&&<HeatMenu51 {...{data,heat,recompute,layer,opacity,alpha,show,setShow,color,
+      coreField:heat?o.coreField:settings.core,uniform:heat?r.radius:settings.radius??r.bandwidth,clustered:!heat||!!group}}
+      activate={()=>switchLayer('core')} onClose={()=>popup(false)} setColor={tint} update={configure} style={settings}/>}
+    <div className="d30-maps" onContextMenu={eligible?e=>{e.preventDefault();popup(true)}:undefined}>
+      {r.points[0].length===2&&<section><h3>{group?'Cluster Map':heat?'Heat Map':o.source==='mds'?'MDS · V1s × V2s':hdb?'Cluster Map · input coordinates':'Clustering coordinates'}</h3>
+        <Points {...{data,result:r,layer,color,opacity,graph,show,settings,...link}}/></section>}
+      {!heat&&(o.source==='mds'||o.source==='fields')&&<section><h3>{hdb?'Geographic locations':'Cluster Map'}</h3>
         <Regions {...{data,values:r.values,mode,...link}}/></section>}
     </div>
     {o.source==='mds'&&<Parallel {...{fields,result:r,data,selected:active,onSelect}}/>}
@@ -235,6 +262,7 @@ export function DensityResults({data,result:r,o,fields,run,selected,onSelect,onP
 
 export function Density30({kind,data,run,onClose,selected,...link}){
   const heat=kind==='heat30',hdb=kind==='hdbscan30',bank=isBanks(data),cols=Object.keys(data.columns),n=data.keys.length;
+  const xy=['X','Y'].every(k=>Object.hasOwn(data.columns,k));
   const [o,set]=useState(()=>densitySettings(kind,data));
   const [fields,choose]=useState(()=>heat&&bank?['COORD_X','COORD_Y']:pair(data));
   const [result,show]=useState(null),[error,fail]=useState(''),[busy,wait]=useState(false);
@@ -273,9 +301,14 @@ export function Density30({kind,data,run,onClose,selected,...link}){
           {check('legacyScores','GeoDa legacy scores')}
           <small>Legacy scoring uses zero for the last branch’s maximum density. This may change membership probabilities and outlier scores.</small>
         </>}
+        {xy&&kind==='dbscan30'&&<div className="d30-choices">
+          <button type="button" data-density-preset="xy" onClick={()=>preset({transform:'raw',radius:20},['X','Y'])}>X × Y · ε 20 · MinPts 4</button>
+          <button type="button" data-density-preset="maxmin" onClick={()=>preset({transform:'raw',radius:''},['X','Y'])}>X × Y · max-min</button>
+        </div>}
         {bank&&<div className="d30-choices">
           {heat?<button type="button" data-density-preset="heat" onClick={()=>preset({radius:73000},['COORD_X','COORD_Y'])}>73,000 m</button>:
            hdb?<><button type="button" data-density-preset="banks" onClick={()=>preset({})}>XKM × YKM · 10 / 10</button>
+            <button type="button" data-density-preset="meters" onClick={()=>preset({},['COORD_X','COORD_Y'])}>COORD_X × COORD_Y · 10 / 10 · m</button>
             {isMds(data)&&<button type="button" data-density-preset="mds" onClick={()=>preset({source:'mds',minSize:7,minPts:7},bankFields)}>MDS · 7 / 7</button>}</>:
            [['dbscan',124.66,4],['dbscan',50,10],['dbscan',50,8],['star',50,10],['star',73,10]].map(([method,radius,minPts])=>
              <button key={method+radius+'-'+minPts} type="button" data-density-preset={method+radius+'-'+minPts}
@@ -288,7 +321,7 @@ export function Density30({kind,data,run,onClose,selected,...link}){
     </form>
     <article><div className="top21"><strong>{n} observations · {selected.length} selected</strong>
       <button onClick={()=>link.onSelect([],'replace')}>Clear selection</button></div>
-      {result?<DensityResults {...{data,o,fields,result,selected,run,...link}} recut={radius=>submit({...o,radius})}/>:
+      {result?<DensityResults {...{data,o,fields,result,selected,run,...link}} recut={radius=>submit({...o,radius})} recompute={patch=>submit({...o,...patch})}/>:
         <p>{heat?'Uniform circles use the same units as the coordinates. Select a core distance field to vary the radius by observation.':
           'Select an input and run to inspect the clusters. Noise is shown in gray. Select a cluster or brush the points to update linked views.'}</p>}
     </article>

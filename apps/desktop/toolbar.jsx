@@ -60,7 +60,7 @@ function Toolbar() {
     </button>);
   return (
     <>
-      {connect && <Connect onPackage={(bytes,layer)=>window.geo.packageFile(s.epoch,bytes,layer)} onClose={()=>showConnect(false)} onFiles={files=>window.geo.drop(files[0],s.epoch)}
+      {connect && <Connect onWeb={bytes=>window.geo.webFile(s.epoch,bytes)} onPackage={(bytes,layer)=>window.geo.packageFile(s.epoch,bytes,layer)} onClose={()=>showConnect(false)} onFiles={files=>window.geo.drop(files[0],s.epoch)}
         onSample={name=>window.geo.sample(name,s.epoch)}
         onFile={()=>window.geo.action('OPEN',s.epoch,s.selectionRev)} />}
       <header>

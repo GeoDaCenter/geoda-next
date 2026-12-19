@@ -607,7 +607,7 @@ function Workspace({ core, initial, ready }) {
           }}
         />
       )}
-      {picker && <Connect onPackage={async(bytes,layer)=>{
+      {picker && <Connect onWeb={bytes=>load([new File([bytes],'Web Features.geojson')])} onPackage={async(bytes,layer)=>{
         const result=await packageFile(bytes,layer);
         if(layer===null)return result;
         await load([result]);

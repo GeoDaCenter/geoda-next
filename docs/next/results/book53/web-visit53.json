@@ -1,0 +1,26 @@
+{
+  "passed": true,
+  "transport": "offline fixture",
+  "rejected": "blocked",
+  "point": {
+    "count": 9,
+    "layers": [],
+    "workers": 1,
+    "value": 10,
+    "keys": [
+      "1"
+    ]
+  },
+  "wfs": {
+    "count": 77,
+    "layers": [
+      "geo:points",
+      "geo:cca"
+    ],
+    "workers": 2,
+    "value": 21325,
+    "keys": [
+      "35"
+    ]
+  }
+}

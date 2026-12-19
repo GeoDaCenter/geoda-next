@@ -33,31 +33,44 @@ driver=driver[:driver.index('    a.CalcPseudoP_range(')] + r'''
 }
 '''
 exe=legacy.compile_reference(driver)
-data=tmp/'oaxaca.txt'
-with data.open('w') as f:
-    print(570,file=f)
-    for row in rows:
-        geo=row['geometry']
-        polys=geo['coordinates'] if geo['type']=='MultiPolygon' else [geo['coordinates']]
-        rings=[r for poly in polys for r in poly]
-        print(row['id'],row['properties']['p_PHA10'],len(rings),file=f)
-        for ring in rings:
-            print(len(ring),file=f)
-            for x,y in ring: print(x,y,file=f)
 sources=['Explore/AbstractCoordinator.cpp','Explore/LisaCoordinator.cpp',
          'ShapeOperations/PolysToContigWeights.cpp','ShapeOperations/GalWeight.cpp','GdaConst.cpp']
 out=dict(revision=subprocess.check_output(['git','-C',legacy.old,'rev-parse','HEAD'],text=True).strip(),
          files={s:legacy.digest(legacy.old/s) for s in sources},fixture=legacy.digest(source),seed=123456789,cases={})
-for ranges,n in [(6,999),(6,99999)]:
-    result=tmp/(str(ranges)+'-'+str(n)+'.txt')
-    subprocess.run([exe,data,'queen',str(n),str(out['seed']),str(ranges),tmp/'oaxaca.gal',result],
-                   cwd=tmp,check=True,timeout=120)
-    lines=[s.split() for s in result.read_text().splitlines()]
-    assert len(lines)==570
-    values={k:[t(r[i]) for r in lines] for i,(k,t) in enumerate([
-        ('keys',str),('z',float),('lag',float),('local',float),('p',float),('quadrant',int),('exceed',int)])}
-    values.update(ranges=ranges,permutations=n)
-    out['cases'][str(n)]=values
-    print(ranges,n,[sum(p<=.05 and q==label for p,q in zip(values['p'],values['quadrant'])) for label in range(1,5)],
-        [sum(p<=cut for p in values['p']) for cut in [.05,.01,.001,.0001,.00001]],flush=True)
-Path(__file__).with_name('lisa26-legacy.json').write_text(json.dumps(out,indent=2)+'\n')
+# For the extensions pass the raw change and the rate standardized by
+# GeoDa's GdaAlgs::RateStandardizeEB to the original Local Moran evaluator.
+more='--extensions' in sys.argv[2:]
+columns={'p_PHA10':[p['properties']['p_PHA10'] for p in rows]}
+if more:
+    raw=[r['properties'] for r in rows]
+    rate=json.loads(Path(__file__).with_name('moran24-legacy.json').read_bytes())
+    assert rate['fixture']==out['fixture']
+    columns.update(year20=[p['p_PHA20'] for p in raw],
+                   diffLocal=[p['p_PHA20']-p['p_PHA10'] for p in raw],
+                   ebLocal=rate['cases']['eb']['rate'],crude=[p['p_DIS20'] for p in raw])
+    del columns['p_PHA10']
+for key,values in columns.items():
+    data=tmp/'oaxaca.txt'
+    with data.open('w') as f:
+        print(570,file=f)
+        for i,row in enumerate(rows):
+            geo=row['geometry']
+            polys=geo['coordinates'] if geo['type']=='MultiPolygon' else [geo['coordinates']]
+            rings=[r for poly in polys for r in poly]
+            print(row['id'],values[i],len(rings),file=f)
+            for ring in rings:
+                print(len(ring),file=f)
+                for x,y in ring: print(x,y,file=f)
+    for ranges,n in ([(6,99999)] if more else [(6,999),(6,99999)]):
+        result=tmp/(str(ranges)+'-'+str(n)+key+'.txt')
+        subprocess.run([exe,data,'queen',str(n),str(out['seed']),str(ranges),tmp/'oaxaca.gal',result],
+                       cwd=tmp,check=True,timeout=120)
+        lines=[s.split() for s in result.read_text().splitlines()]
+        assert len(lines)==570
+        values={k:[t(r[i]) for r in lines] for i,(k,t) in enumerate([
+            ('keys',str),('z',float),('lag',float),('local',float),('p',float),('quadrant',int),('exceed',int)])}
+        values.update(ranges=ranges,permutations=n)
+        out['cases'][key if more else str(n)]=values
+        print(key,ranges,n,[sum(p<=.05 and q==label for p,q in zip(values['p'],values['quadrant'])) for label in range(1,5)],
+            [sum(p<=cut for p in values['p']) for cut in [.05,.01,.001,.0001,.00001]],flush=True)
+Path(__file__).with_name('lisa50-legacy.json' if more else 'lisa26-legacy.json').write_text(json.dumps(out,indent=None if more else 2)+'\n')

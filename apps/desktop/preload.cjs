@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('geo', {
     if(!source)throw Error('Drop a local file.');
     ipcRenderer.send('open-drop',source,epoch);
   },
+  webFile: (epoch,bytes)=>ipcRenderer.invoke('web53',epoch,bytes),
   packageFile: (epoch,bytes,layer)=>ipcRenderer.invoke('package45',epoch,bytes,layer),
   sample: (name, epoch) => ipcRenderer.send('open-sample', name, epoch),
   openStudy: (kind,facet) => ipcRenderer.send('open-study', kind,facet),

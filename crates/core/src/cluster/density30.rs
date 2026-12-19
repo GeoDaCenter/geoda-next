@@ -223,25 +223,83 @@ fn tree(edges: &[Edge]) -> (Vec<Edge>, Vec<usize>) {
     }
     (nodes, sizes)
 }
-fn classic(core: &[f64], radius: f64, d: &Distance<'_>) -> Vec<usize> {
+// Small graphs can be inspected exhaustively. At 100 points every
+// undirected edge fits the existing 5,000-link display budget. Larger
+// studies retain the original streaming O(n) distance workspace.
+const INSPECT_LIMIT: usize = 100;
+
+fn inspect(core: &[f64], radius: f64, d: &Distance<'_>, trace: Vec<Value>) -> Value {
     let n = core.len();
+    let mut matrix = Vec::with_capacity(n);
+    let mut neighbors = Vec::with_capacity(n);
+    for i in 0..n {
+        let row = (0..n).map(|j| d(i, j)).collect::<Vec<_>>();
+        neighbors.push(
+            (0..n)
+                .filter(|&j| i != j && row[j] <= radius)
+                .collect::<Vec<_>>(),
+        );
+        matrix.push(row);
+    }
+    // A directed edge can leave a core point only. Breadth-first
+    // predecessors let the user inspect an actual shortest chain, including
+    // an optional terminal border point. A border never expands the search.
+    let mut paths = Vec::with_capacity(n);
+    for start in 0..n {
+        let mut parent = vec![None; n];
+        let mut queue = VecDeque::from([start]);
+        parent[start] = Some(start);
+        while let Some(i) = queue.pop_front() {
+            if core[i] <= radius {
+                for &j in &neighbors[i] {
+                    if parent[j].is_none() {
+                        parent[j] = Some(i);
+                        queue.push_back(j);
+                    }
+                }
+            }
+        }
+        paths.push(parent);
+    }
+    json!({"distances":matrix, "neighbors":neighbors, "parents":paths, "trace":trace})
+}
+
+fn classic(core: &[f64], radius: f64, d: &Distance<'_>, trace: &mut Vec<Value>) -> Vec<usize> {
+    let n = core.len();
+    let record = n <= INSPECT_LIMIT;
     let mut labels = vec![0; n];
     let mut count = 0;
     for i in 0..n {
-        if labels[i] > 0 || core[i] > radius {
+        if labels[i] > 0 {
+            continue;
+        }
+        if core[i] > radius {
+            if record {
+                trace.push(json!({"point":i,"noise":true,"added":[]}));
+            }
             continue;
         }
         count += 1;
         let mut stack = vec![i];
         labels[i] = count;
         while let Some(j) = stack.pop() {
+            let mut added = Vec::new();
+            if record && j == i {
+                added.push(i);
+            }
             for k in 0..n {
                 if labels[k] == 0 && d(j, k) <= radius {
                     labels[k] = count;
+                    if record {
+                        added.push(k);
+                    }
                     if core[k] <= radius {
                         stack.push(k);
                     }
                 }
+            }
+            if record {
+                trace.push(json!({"point":j,"noise":false,"added":added}));
             }
         }
     }
@@ -531,8 +589,9 @@ pub(crate) fn run(ds: &Dataset, x: &[String], opts: &Value) -> Result<Value, Str
     let mut audit = Value::Null;
     let mut edges = vec![];
     let mut nodes = vec![];
+    let mut trace = Vec::new();
     let raw = if o.method == Method::Dbscan {
-        classic(&core, radius, &d)
+        classic(&core, radius, &d, &mut trace)
     } else {
         edges = mst(&core, &d, o.alpha);
         let (tree, sizes) = tree(&edges);
@@ -546,6 +605,9 @@ pub(crate) fn run(ds: &Dataset, x: &[String], opts: &Value) -> Result<Value, Str
         }
     };
     let mut result = summarize(&rows, &raw);
+    if o.method == Method::Dbscan && n <= INSPECT_LIMIT {
+        result["inspection"] = inspect(&core, radius, &d, trace);
+    }
     if o.method != Method::Hdbscan {
         let mut links = vec![];
         let mut count = 0;
@@ -569,4 +631,67 @@ pub(crate) fn run(ds: &Dataset, x: &[String], opts: &Value) -> Result<Value, Str
     result["hierarchy"] = audit;
     result["points"] = json!(rows);
     Ok(result)
+}
+
+#[cfg(test)]
+mod tests51 {
+    use super::*;
+
+    #[test]
+    fn nine_points_directed_paths_and_provisional_noise() {
+        let ds = Dataset::from_geojson(include_bytes!("../../../../assets/demo/Prim49.geojson"))
+            .unwrap();
+        let fields = ["X".to_owned(), "Y".to_owned()];
+        let r = run(&ds, &fields, &json!({"radius":20,"minPts":4})).unwrap();
+        assert_eq!(r["values"], json!([1, 1, 0, 1, 1, 1, 1, 0, 0]));
+        assert!((r["bandwidth"].as_f64().unwrap() - 850_f64.sqrt()).abs() < 1e-12);
+        let a = &r["inspection"];
+        assert_eq!(a["neighbors"][1], json!([0, 3, 4]));
+        assert_eq!(a["neighbors"][2], json!([]));
+        assert_eq!(a["parents"][1], json!([1, 1, null, 1, 1, 3, 4, null, null]));
+        assert_eq!(a["parents"][0][1], Value::Null);
+        assert_eq!(a["trace"][0]["noise"], true);
+        assert_eq!(a["trace"][1]["added"], json!([1, 0, 3, 4]));
+        assert_eq!(a["distances"][7][8], 15.0);
+        let auto = run(&ds, &fields, &json!({})).unwrap();
+        let mut degrees = auto["inspection"]["neighbors"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_array().unwrap().len())
+            .collect::<Vec<_>>();
+        degrees.sort();
+        assert_eq!((degrees[0], degrees[8]), (1, 5));
+    }
+
+    #[test]
+    fn cluster_heat_radii_follow_projected_units() {
+        let ds =
+            Dataset::from_geojson(include_bytes!("../../../../assets/demo/ItalyBanks.geojson"))
+                .unwrap();
+        let fields = ["COORD_X".to_owned(), "COORD_Y".to_owned()];
+        let r = run(
+            &ds,
+            &fields,
+            &json!({"method":"hdbscan","minPts":10,"minSize":10}),
+        )
+        .unwrap();
+        let original: Value = serde_json::from_str(include_str!(
+            "../../../../tests/reference/density51-legacy.json"
+        ))
+        .unwrap();
+        assert_eq!(r["values"], original["banks"]["values"]);
+        for i in 0..261 {
+            let radius = r["core"][i].as_f64().unwrap();
+            assert!((radius - original["banks"]["core"][i].as_f64().unwrap()).abs() < 1e-7);
+        }
+        let wide = run(&ds, &fields, &json!({"radius":50000})).unwrap();
+        assert!(wide.get("inspection").is_none());
+        assert!(run(
+            &ds,
+            &fields,
+            &json!({"method":"heat","coreField":"unknown"})
+        )
+        .is_err());
+    }
 }

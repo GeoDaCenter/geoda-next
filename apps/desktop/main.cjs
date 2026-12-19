@@ -243,6 +243,24 @@ ipcMain.handle('package45',async(event,epoch,bytes,layer)=>{
     throw error;
   }
 });
+// The renderer fetched bytes with ordinary browser CORS. No URLs or
+// renderer-selected paths are accepted here. Only parse as local GeoJSON.
+ipcMain.handle('web53',async(event,epoch,bytes)=>{
+  if(!fromToolbar(event)||epoch!==latest.epoch||loading||pendingCsv||pendingAnalysis||pendingEdit)
+    throw Error('Dataset changed or busy.');
+  if(!(bytes instanceof Uint8Array)||!bytes.byteLength||bytes.byteLength>64*1024*1024)
+    throw Error('Choose a GeoJSON file up to 64 MiB.');
+  loading=true;
+  try{
+    converted=await sql.webFile(bytes);
+    if(closing||epoch!==latest?.epoch)return finishImport();
+    openFile(converted.target);
+  }catch(error){
+    loading=false;
+    finishImport();
+    throw error;
+  }
+});
 function finishImport() {
   if (converted) {
     converted.cleanup().catch(e => console.warn('Temporary file cleanup',e.message));

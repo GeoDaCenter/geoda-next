@@ -42,7 +42,25 @@ for(const [kind,r] of Object.entries({...original.cases,lisa26:classic.cases[per
     }
   }
 }
-const report={cpp,n:rows.length,seed,permutations,ranges,book:{}};
+const periods=require('../reference/lisa50-legacy.json');
+assert.equal(periods.fixture,legacy.fixture);
+assert.equal(periods.seed,seed);
+const cpp50={comparisons:0,maxError:0,revision:periods.revision};
+for(const [kind,r] of Object.entries(periods.cases)){
+  assert.equal(r.permutations,permutations);
+  assert.equal(r.ranges,ranges);
+  for(const column of ['p','quadrant','local']){
+    const values=result[kind][column];
+    assert.equal(values.length,570);
+    for(const [i,value] of values.entries()){
+      const error=Math.abs(value-r[column][i]);
+      assert(column==='local'?error<1e-12:!error&&Number.isFinite(error),[kind,column,i,error]);
+      cpp50.maxError=Math.max(cpp50.maxError,error);
+      cpp50.comparisons++;
+    }
+  }
+}
+const report={cpp,cpp50,n:rows.length,seed,permutations,ranges,book:{}};
 const counts={
   lisa26:[453,42,48,12,15],medianLocal:[471,35,49,10,5],
   diffLocal:[412,57,78,11,12],year20:[418,51,69,16,16],

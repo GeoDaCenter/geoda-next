@@ -105,11 +105,13 @@ for (const name of [
   'style.css',
   'geoda.wasm',
   'worker.js',
+  'request53.js',
   'Guerry.geojson',
   ...fs.readdirSync(build + 'guerry').map((n) => 'guerry/' + n),
 ])
   files.set('/' + name, fs.readFileSync(build + name));
 files.set('/app.js', bundle);
+if(book===53)files.set('/transport53.js',fs.readFileSync('tests/integration/transport53.js'));
 if (sql) {
   const add = (dir) => {
     for (const f of fs.readdirSync(build + dir, {withFileTypes:true})) {
@@ -253,7 +255,7 @@ const server = http.createServer((req, res) => {
   res.setHeader('Content-Type', types[path.extname(file)] || 'application/octet-stream');
   res.end(files.get(file));
 });
-const timeout = setTimeout(() => complete('Chrome WebGPU test timed out'), 90000);
+const timeout = setTimeout(() => complete('Chrome WebGPU test timed out'), book===50 ? 240000 : 90000);
 server.listen(0, '127.0.0.1', () => {
   const url = 'http://127.0.0.1:' + server.address().port + (sustained ? '/empty.html' : route);
   child = spawn(

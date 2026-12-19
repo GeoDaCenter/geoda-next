@@ -1,0 +1,53 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/2": {
+      "sections": [
+        "1/2.2.3"
+      ],
+      "result": {
+        "transport": "offline fixture",
+        "versions": [
+          "1.0.0",
+          "1.1.0",
+          "2.0.0"
+        ],
+        "rejected": 26,
+        "responseErrors": 13,
+        "points": {
+          "count": 9,
+          "layers": [],
+          "workers": 1,
+          "value": 10,
+          "keys": [
+            "1"
+          ]
+        },
+        "features": {
+          "count": 77,
+          "layers": [
+            "geo:points",
+            "geo:cca"
+          ],
+          "workers": 2,
+          "value": 21325,
+          "keys": [
+            "35"
+          ]
+        }
+      }
+    }
+  },
+  "negativeControls": 8,
+  "evidence": {
+    "native-visit53": "13cdb1830df1f6dc642a3516614a149316ef0fd27bbce45d069d406fa10b775b",
+    "web-visit53": "3405e6967253fcd4fd2c15a442365369b80a8b98281124947e010271dd73a7f7",
+    "source53": "9b38475331318a814ff3d17b474e4f888cda0ceb4bee42ae218ca3897fc61573"
+  },
+  "screenshots": {
+    "point53": "e3d9e89490c210cd9e88b8820866bdc439d2db0f0013e0abd6cb4b5da36fab32",
+    "wfs53": "d0ecd7e56bed45cc11937f19c361b886225e03d33a2d3f3de89e29acce7efc9d",
+    "source53": "ad06687989170c822fa7745df2d9052b2656e69d37f6c73232caba418219cf5c"
+  }
+}

@@ -4,6 +4,11 @@
     "comparisons": 8550,
     "maxError": 0
   },
+  "cpp50": {
+    "comparisons": 6840,
+    "maxError": 2.6645352591003757e-15,
+    "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95"
+  },
   "n": 570,
   "seed": 123456789,
   "permutations": 99999,

@@ -188,12 +188,12 @@
   "evidence": {
     "native-visit46": "6355a8ca9e541b093f1c50faf821d3c972fa99082cc01a07d773e3691cf1fee1",
     "web-visit46": "622ca8a52f9e9085f31191b62ac85e370082ce6c9c27eae60d8a459497aa1a3a",
-    "lisa27": "a0cfe815eebf2139413fae635ee2ab4153a06f2041fd99d21ee85c49ee803487"
+    "lisa27": "141ea0f4331a91e2e4dbb4b88752f50225e49f5d4685760b58b9ab46a96e1c9b"
   },
   "screenshots": {
     "fdr-ranks46": "ed542642e75f47fd0c17bb0bb0f6e01d8314b4d1c67d8ee3bea6e0a4f977eeaa",
-    "compare-medianLocal46": "c51797fa9417d4dc080769633eb64a8d4bd537e8c862b4cdbf639fd58933a506",
-    "compare-gearyLocal46": "1bab33964ed3036409b5c37261b54dc1d806cc8e30903c7d8e3f8b93811f99cc",
-    "compare-getis46": "100969026fcae2301db55657867bc6d1ad4546e907f5252eb2b36dffc99a697f"
+    "compare-medianLocal46": "30f9151c96312de04691246c790497a9c7fa6049bdcd53f3ffb68d81c3d3e7bc",
+    "compare-gearyLocal46": "5a23c96d90b22ae2ab9b8aa81d3a04336626fd136ffa5019e6d8f7ec3df8853a",
+    "compare-getis46": "c21cb194f3c536d4b1f0c783e6727d9f7dc1b601dff1e10ffb4c0c1aaddb44cf"
   }
 }

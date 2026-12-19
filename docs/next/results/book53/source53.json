@@ -1,0 +1,172 @@
+{
+  "passed": true,
+  "transport": "offline fixture",
+  "samples": {
+    "Prim49": {
+      "sha256": "9274d4f82ad11d14aa74936aee3d412140f00718e0fc783a4c5bbd0148477bcb",
+      "rows": 9,
+      "geometry": [
+        "Point"
+      ],
+      "ids": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9"
+      ]
+    },
+    "ChicagoCCA": {
+      "sha256": "2e8ee2fdf53ebb140ca3d385ff043dcfcfb952a6ba70cf5f0584d6a186140d9d",
+      "rows": 77,
+      "geometry": [
+        "Polygon",
+        "MultiPolygon"
+      ],
+      "ids": [
+        "35",
+        "36",
+        "37",
+        "38",
+        "39",
+        "4",
+        "40",
+        "41",
+        "42",
+        "1",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19",
+        "2",
+        "20",
+        "21",
+        "22",
+        "23",
+        "24",
+        "25",
+        "26",
+        "27",
+        "28",
+        "29",
+        "3",
+        "30",
+        "31",
+        "33",
+        "34",
+        "10",
+        "8",
+        "32",
+        "43",
+        "44",
+        "45",
+        "46",
+        "47",
+        "59",
+        "6",
+        "48",
+        "49",
+        "5",
+        "50",
+        "51",
+        "52",
+        "53",
+        "54",
+        "55",
+        "56",
+        "57",
+        "58",
+        "60",
+        "61",
+        "62",
+        "63",
+        "64",
+        "65",
+        "66",
+        "67",
+        "68",
+        "69",
+        "7",
+        "70",
+        "71",
+        "72",
+        "73",
+        "74",
+        "75",
+        "76",
+        "77",
+        "9"
+      ]
+    }
+  },
+  "checks": [
+    [
+      "Prim49",
+      "/prim.geojson",
+      {}
+    ],
+    [
+      "ChicagoCCA",
+      "/wfs",
+      {
+        "service": "WFS",
+        "version": "2.0.0",
+        "request": "GetFeature",
+        "typeNames": "geo:cca",
+        "outputFormat": "application/json",
+        "srsName": "EPSG:4326"
+      }
+    ]
+  ],
+  "versions": {
+    "2.0.0": {
+      "service": "WFS",
+      "version": "2.0.0",
+      "request": "GetFeature",
+      "typeNames": "geo:cca",
+      "outputFormat": "application/json",
+      "srsName": "EPSG:4326"
+    },
+    "1.1.0": {
+      "service": "WFS",
+      "version": "1.1.0",
+      "request": "GetFeature",
+      "typeName": "geo:cca",
+      "outputFormat": "application/json",
+      "srsName": "EPSG:4326"
+    },
+    "1.0.0": {
+      "service": "WFS",
+      "version": "1.0.0",
+      "request": "GetFeature",
+      "typeName": "geo:cca",
+      "outputFormat": "application/json",
+      "srsName": "EPSG:4326"
+    }
+  },
+  "catalog": {
+    "service": "WFS",
+    "version": "2.0.0",
+    "request": "GetCapabilities"
+  },
+  "fetchPolicy": {
+    "mode": "cors",
+    "credentials": "omit",
+    "redirect": "error",
+    "cache": "no-store",
+    "referrerPolicy": "no-referrer",
+    "targetAddressSpace": "public"
+  },
+  "blocked": 26,
+  "unsafeRequests": 0,
+  "badResponses": 13
+}

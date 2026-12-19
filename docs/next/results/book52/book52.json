@@ -1,0 +1,102 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "2/4": {
+      "sections": [
+        "2/4.4.0.1",
+        "2/4.4.1",
+        "2/4.4.3"
+      ],
+      "result": {
+        "cases": {
+          "base": {
+            "kl": 0.6921335224274503,
+            "checkpoints": {
+              "final": {
+                "iteration": 5000,
+                "error": 0.6912128740423409,
+                "first": [
+                  5.677471701348444,
+                  -2.9353994155161605
+                ]
+              },
+              "early": {
+                "iteration": 250,
+                "error": 53.930917760168526,
+                "first": [
+                  0.0812581574632694,
+                  0.019503552967267367
+                ]
+              },
+              "next": {
+                "iteration": 300,
+                "error": 0.9163632730376232,
+                "first": [
+                  5.5268198263714154,
+                  -7.641726266072597
+                ]
+              },
+              "middle": {
+                "iteration": 2500,
+                "error": 0.6938629864438735,
+                "first": [
+                  5.446530134130628,
+                  -2.8576654116024125
+                ]
+              },
+              "late": {
+                "iteration": 4000,
+                "error": 0.6917949035206634,
+                "first": [
+                  5.722558199358232,
+                  -2.9586922022382924
+                ]
+              }
+            },
+            "keys": [
+              "162"
+            ]
+          },
+          "momentum": {
+            "kl": 0.5348496590668946,
+            "checkpoints": {
+              "final": {
+                "iteration": 5000,
+                "error": 0.5350671291772509,
+                "first": [
+                  -3.3977681166154587,
+                  3.730951885191031
+                ]
+              }
+            },
+            "keys": [
+              "173",
+              "194",
+              "210",
+              "284",
+              "285",
+              "41",
+              "74"
+            ]
+          }
+        },
+        "frames": 202,
+        "logSamples": 200,
+        "latsch": 1,
+        "maxMatches": 3,
+        "boundary": "Fixed seed 12345, legacy VP search and the macOS single-thread C++ engine. All 202 frames match. C++ logs give six significant digits. The book does not publish a seed. Its first example has final cost 0.714386 and last sampled error 0.713598. In its momentum run, row 67 has four common neighbors. This run finds one there and a maximum of three."
+      }
+    }
+  },
+  "negativeControls": 11,
+  "evidence": {
+    "native-visit52": "db57e0e4cf5f64342a292f0c033056c6f1fc8cbf417fe71129a582f6ef1bca2e",
+    "web-visit52": "ec7e1b80deae5a56d8cc11c0de4fbe701ca716c56f59cb51d9a68c2da1989db6",
+    "replay52": "7817d1c6c9f890d9a9c9375a912f31ad3d7f1a17ff1c078d01e58c520ed952fe"
+  },
+  "screenshots": {
+    "tsne-base52": "624af5981dccf96ccd6965842b9f68326a698e0308af7ca6f591698cba6acfd0",
+    "tsne-momentum52": "9d13ae27332cb9b5ebd4ac31e1df5996457c100080999fa11f1ef4b481647fc8"
+  }
+}

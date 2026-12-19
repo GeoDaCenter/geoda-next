@@ -1,4 +1,5 @@
 import { useMapBrush } from './Brush.jsx';
+import { ErrorTrace52 } from './ErrorTrace52.jsx';
 import React, { useEffect, useMemo, useState } from 'react';
 import { buildGeometry } from './Models.jsx';
 
@@ -117,7 +118,7 @@ export function Parameters({ kind, params, change, columns }) {
 const palette = ['#227f89', '#a74970', '#6b67b5', '#c19235', '#277aa9', '#659144', '#8d5036', '#526181'];
 export const swatch = (i) => palette[i] || 'hsl(' + Math.round((i * 137.5) % 360) + ' 47% 46%)';
 
-export function Regions({ data, values, selected, onSelect, onPreview, onCancel, mode, medoids, children }) {
+export function Regions({ data, values, selected, onSelect, onPreview, onCancel, mode, medoids, children, pointColors }) {
   const shapes = useMemo(() => buildGeometry(data.geometry), [data.geometry]);
   const brush = useMapBrush(shapes, { onSelect, onPreview, onCancel });
   if (!shapes.some(Boolean)) return null;
@@ -129,7 +130,7 @@ export function Regions({ data, values, selected, onSelect, onPreview, onCancel,
           const props = {
             'data-slot': i,
             'data-medoid': medoids?.includes(i) || undefined,
-            fill: selected.has(i) ? '#ff6313' : medoids?.includes(i) ? '#13202b' : values[i] === 0 ? '#bcc5cc' : swatch(values[i] - 1),
+            fill: selected.has(i) ? '#ff6313' : medoids?.includes(i) ? '#13202b' : pointColors?pointColors[i]:values[i] === 0 ? '#bcc5cc' : swatch(values[i] - 1),
             stroke: 'white',
             strokeWidth: 0.55,
             opacity: selected.size && !selected.has(i) ? 0.55 : 1,
@@ -214,12 +215,16 @@ export function RegionAudit({ result, params, selected, onSelect, mode }) {
   );
 }
 
-export function Playback({ result, children }) {
+export function Playback({ result, children, comparison }) {
   const frames = result.frames;
   const last = frames.length - 1;
   const [index, set] = useState(last),
     [playing, play] = useState(false),
     [speed, delay] = useState(400);
+  const [stop,freeze]=useState(null);
+  const [pair,showMap]=useState(false);
+  const limit=stop??last;
+  const seek=i=>{play(false);set(i)};
   useEffect(() => {
     if (!playing) return;
     if (index === last) {
@@ -233,7 +238,7 @@ export function Playback({ result, children }) {
     <div className="aplot">
       <div className="abar">
         <button
-          data-play=""
+          data-play="" disabled={stop!==null}
           onClick={() => {
             if (index === last) set(0);
             play(!playing);
@@ -241,7 +246,16 @@ export function Playback({ result, children }) {
         >
           {playing ? 'Pause' : 'Play'}
         </button>
-        <button disabled={!playing && index===last} onClick={()=>{play(false);set(last)}}>Final</button>
+        <button type="button" data-stop-replay="" disabled={stop!==null||index===last}
+          onClick={()=>{play(false);freeze(index)}}>Stop</button>
+        <button type="button" disabled={index===0} data-previous-frame="" onClick={()=>seek(index-1)}>Previous</button>
+        <button type="button" disabled={index===limit} data-next-frame="" onClick={()=>seek(index+1)}>Next</button>
+        <button type="button" data-final-frame="" disabled={!playing && index===last}
+          onClick={()=>{freeze(null);seek(last)}}>Final</button>
+        {comparison&&<label><input type="checkbox" style={{width:16,minHeight:15}} data-replay-map=""
+          checked={pair} onChange={e=>showMap(e.target.checked)}/> Compare with map</label>}
+      </div>
+      <div className="abar">
         <span data-iteration={frames[index].iteration}>
           Iteration {frames[index].iteration} / {frames[last].iteration}
         </span>
@@ -250,7 +264,7 @@ export function Playback({ result, children }) {
           style={{ flex: 1, minWidth: 90 }}
           aria-label="Iteration"
           min="0"
-          max={last}
+          max={limit}
           value={index}
           onChange={(e) => {
             play(false);
@@ -268,17 +282,24 @@ export function Playback({ result, children }) {
           <option value={200}>2×</option>
         </select>
       </div>
-      {children(frames[index].points,frames[index].iteration,()=>play(false))}
+      {stop!==null&&<p role="status">Replay stopped at iteration {frames[stop].iteration}. Use Final to restore the full timeline.</p>}
+      <div onPointerDownCapture={()=>play(false)} style={pair?{display:'grid',gap:8,gridTemplateColumns:'repeat(auto-fit,minmax(min(240px,100%),1fr))'}:{}}>
+        <div style={{minWidth:0}}>{children(frames[index].points,frames[index].iteration,()=>play(false))}</div>
+        {pair&&comparison?.(frames[index].points)}
+      </div>
+      {result.trace?.length>0&&<ErrorTrace52 trace={result.trace} frames={frames}
+        index={index} limit={limit} seek={seek} final={result.metrics.kl}/>}
+      <small>{frames.length} sampled frames. Play replays a completed fit. Drag on either view to pause and select.</small>
       {result.trace && <details className="region-audit" data-trace="">
         <summary>Iteration errors · final cost {result.metrics.kl.toFixed(6)}</summary>
-        <p>Errors are measured before each update. Plots show the updated coordinates. Play replays saved steps.</p>
+        <p>Only entries with saved coordinates can be opened.</p>
         <div style={{maxHeight:155,overflowY:'auto'}}>
           <table style={{width:'100%',fontVariantNumeric:'tabular-nums'}}>
             <thead><tr><th>Iteration</th><th>Error</th></tr></thead>
             <tbody>{result.trace.map(({iteration,error})=>{
               const at=frames.findIndex(f=>f.iteration===iteration);
               return <tr key={iteration} data-error-step={iteration}>
-                <td>{at<0 ? iteration : <button aria-pressed={index===at}
+                <td>{at<0 ? iteration : <button disabled={at>limit} aria-pressed={index===at}
                   onClick={()=>{play(false);set(at)}}>{iteration}</button>}</td>
                 <td>{error.toFixed(6)}</td>
               </tr>
