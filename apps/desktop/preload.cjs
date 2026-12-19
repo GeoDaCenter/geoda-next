@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('geo', {
     if(!source)throw Error('Drop a local file.');
     ipcRenderer.send('open-drop',source,epoch);
   },
+  recent: (epoch,action,id)=>ipcRenderer.invoke('recent-file',epoch,action,id),
   webFile: (epoch,bytes)=>ipcRenderer.invoke('web53',epoch,bytes),
   packageFile: (epoch,bytes,layer)=>ipcRenderer.invoke('package45',epoch,bytes,layer),
   practice: (name,epoch) => name.endsWith('.gpkg')

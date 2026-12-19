@@ -31,7 +31,7 @@ export function conditionalScene({opts,W,H,vars,names,ranges,domain,dot,label,fr
   cols.forEach((k,j)=>label(shortLabel(horizontal?.theme.legend[k].label||''),100+w*(j+.5),34,'center',ink,11,false,w-6));
   const stats=panels.map(({box})=>box&&({...box,lower:box.q1-hinge*box.iqr,upper:box.q3+hinge*box.iqr}));
   const dy=domain(stats.flatMap(s=>s?[s.min,s.max,s.lower,s.upper]:[]));
-  panels.forEach(({slots,fit},index)=>{
+  panels.forEach(({slots,fit,curve},index)=>{
     const row=Math.floor(index/cols.length),col=index%cols.length;
     const x=100+col*w,y=48+row*h;
     if(vertical&&col===0)label(shortLabel(vertical.theme.legend[rows[row]].label),90,y+h/2,'right',ink,11,false,82);
@@ -52,11 +52,25 @@ export function conditionalScene({opts,W,H,vars,names,ranges,domain,dot,label,fr
         }
         if(hi>=lo) line(X(lo),Y(fit.intercept.value+slope*lo),X(hi),Y(fit.intercept.value+slope*hi),teal,1.8);
       }
+      if(curve?.length>1){
+        const points=slots.map((slot,i)=>[vars[0][slot],curve[i]]).sort((a,b)=>a[0]-b[0]);
+        // Each subplot has a shared data domain but a different viewport.
+        // Clip at both Y limits so a local fit never bleeds into another row.
+        const [min,max]=ranges[1];
+        for(let i=1;i<points.length;i++){
+          const [a,b]=points[i-1],[c,d]=points[i];
+          if(a===c||!finite(b)||!finite(d)||Math.max(b,d)<min||Math.min(b,d)>max)continue;
+          const p=Math.max(min,Math.min(max,b)),q=Math.max(min,Math.min(max,d));
+          const start=p===b?a:a+(c-a)*(p-b)/(d-b);
+          const end=q===d?c:a+(c-a)*(q-b)/(d-b);
+          line(X(start),Y(p),X(end),Y(q),'#9c356c',2);
+        }
+      }
       for(const i of slots) dot(X(vars[0][i]),Y(vars[1][i]),i,2.7,opts.point);
     }
   });
   label(facet==='scatter'?names[1]+' × '+names[0]:names[0],center,H-12,'center',ink,11,true);
-  return facet==='scatter'?'Common scales · * p < 0.05 · ** p < 0.01':facet==='box'?'Common vertical scale · green dot = mean · line = median':'Shared intervals · separate counts';
+  return facet==='scatter'?(panels.some(p=>p.curve)?'LOWESS in purple · ':'')+'Common scales · * p < 0.05 · ** p < 0.01':facet==='box'?'Common vertical scale · green dot = mean · line = median':'Shared intervals · separate counts';
 }
 
 // Test an actual line segment, including unselected segments whose

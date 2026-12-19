@@ -1,3 +1,4 @@
+import {Loadings107} from './Loadings107.jsx';
 import {Reconstruction62} from './Reconstruction62.jsx';
 import React, {useMemo,useState} from 'react';
 import {pc,number,scoreSteps,summarizeInput,reportText,reportTables} from './pca35.mjs';
@@ -75,6 +76,10 @@ export function PcaResults({fields,options,run,fit,reversed,data,result,onSelect
   const [count,setCount]=useState(fit.recommended);
   const [names,setNames]=useState(null);
   const [mirror,setMirror]=useState(0);
+  const [grid,expand]=useState(false);
+  const [signs,setSigns]=useState([]);
+  const [orient,setOrient]=useState(false);
+  const effective=signs.filter(n=>n<=count);
   const [busy,wait]=useState(false);
   const [error,fail]=useState('');
   const [menu,showMenu]=useState(false);
@@ -95,7 +100,8 @@ export function PcaResults({fields,options,run,fit,reversed,data,result,onSelect
     fail('');
     try {
       await run({model:'save_pca',components:names.map(n=>n.trim()),x:fields,
-        options:mirror && mirror===reversed && mirror<=names.length ? {...options,reverseComponent:mirror} : options});
+        options:orient && effective.length ? {...options,reverseComponents:effective} :
+          mirror && mirror===reversed && mirror<=names.length ? {...options,reverseComponent:mirror} : options});
       setNames(null);
     } catch(e) {fail(e.message)}
     finally {wait(false)}
@@ -111,14 +117,18 @@ export function PcaResults({fields,options,run,fit,reversed,data,result,onSelect
           {fit.cumulative.map((v,i)=><option key={i} value={i+1}>{i+1} · {pct(v)}</option>)}
         </select>
       </label>
-      <button data-pca-save="" disabled={!!names} onClick={()=>{setMirror(0);setNames(Array.from({length:count},(_,i)=>pc(i)));fail('')}}>Save</button>
+      <button data-pca-save="" disabled={!!names} onClick={()=>{setOrient(false);setMirror(0);setNames(Array.from({length:count},(_,i)=>pc(i)));fail('')}}>Save</button>
       <button type="button" onClick={download}>Save Summary</button>
     </div>
     {names && <fieldset disabled={busy}>
       <strong>Save Results to Table</strong>
+      {effective.length>0&&<label>
+        <input data-use-signs="" type="checkbox" style={{width:15,minHeight:15,verticalAlign:'middle'}}
+          checked={orient} onChange={e=>{setOrient(e.target.checked);setMirror(0)}}/> Use worksheet signs · reverse {effective.map(i=>'PC'+i).join(', ')}
+      </label>}
       {reversed>0 && reversed<=names.length && <label>
         <input data-pca-mirror="" type="checkbox" style={{width:15,minHeight:15,verticalAlign:'middle'}}
-          checked={mirror===reversed} onChange={e=>setMirror(e.target.checked?reversed:0)}/> Save PC{reversed} with the reversed sign shown in the plot
+          checked={mirror===reversed} onChange={e=>{setMirror(e.target.checked?reversed:0);setOrient(false)}}/> Save PC{reversed} with the reversed sign shown in the plot
       </label>}
       <div className="alist">
         {names.map((name,i)=><label key={i}>{pc(i)} field name
@@ -132,6 +142,10 @@ export function PcaResults({fields,options,run,fit,reversed,data,result,onSelect
       </div>
       {error && <p role="alert">{error}</p>}
     </fieldset>}
+    {data&&<details data-loadings-panel="" onToggle={e=>expand(e.currentTarget.open)}>
+      <summary>Compare signed loadings and select high or low scores</summary>
+      {grid&&<Loadings107 {...{result,fields,count,setCount,signs,setSigns,onSelect}} locked={!!names} standard={options.transform==='z'}/>}
+    </details>}
     {data&&<details data-score-panel="" onToggle={e=>showSheet(e.currentTarget.open)}>
       <summary>Calculate a component score</summary>
       {worksheet&&<ScoreWorksheet key={JSON.stringify(fields)} {...{data,fields,result,onSelect}} transform={options.transform}/>}

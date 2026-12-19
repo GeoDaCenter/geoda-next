@@ -77,7 +77,7 @@ module.exports = async function drive(kind, action, model = 'ols') {
     );
   }
   await wait(() => root(), 'opening');
-  if (action === 'select' && ['3d','bubble','pcp'].includes(kind)) {
+  if (action === 'select' && ['3d','bubble','pcp','conditional'].includes(kind)) {
     await wait(() => q('[data-variables40][open] [data-variable-ok]'), 'variables');
     q('[data-variable-ok]').click();
     await wait(() => !q('[data-variables40]'), 'accept variables');

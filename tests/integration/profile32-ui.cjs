@@ -52,6 +52,7 @@ async function profile32(step,arg){
     return;
   }
   if(step==='box'){
+    await click('[data-variables40="conditional"][open] [data-variable-ok]');
     const sel=s=>'.m20 select[aria-label="'+s+'"]';
     await set(sel('Plot'),'box');
     await set(sel('X'),'PC1');

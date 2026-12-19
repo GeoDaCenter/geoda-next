@@ -110,6 +110,18 @@ export function Weights22({data,names=[],active,theme,initialFacet,onClose,run,s
       }
     });
   }
+  function precision(suggest){
+    job(async ticket=>{
+      const value=suggest?(await query({action:'precision'})).value:0;
+      if(current.current!==ticket)return;
+      const options={...params,precision:value};
+      const next=await query({action:'preview',id,name:name.trim()||'Preview',kind,params:options});
+      if(current.current!==ticket)return;
+      setParams(options);
+      setView('histogram');
+      accept(next,ticket,true);
+    });
+  }
   function load(file){
     if(!file)return;
     job(async ticket=>{
@@ -144,7 +156,7 @@ export function Weights22({data,names=[],active,theme,initialFacet,onClose,run,s
   const text=result?.entry?.name;
   const point=data.geometry.some(g=>g?.type==='Point');
   const contig=kind==='queen'||kind==='rook';
-  const count=result?.matrix.neighbors.map(row=>row.length);
+  const count=(save?.matrix||result?.matrix)?.neighbors.map(row=>row.length);
   return <div className="wm22" data-active={active||''} data-weights={text||''} data-preview={preview}>
     <style>{style}</style>
     <header>
@@ -193,10 +205,17 @@ export function Weights22({data,names=[],active,theme,initialFacet,onClose,run,s
                 {v==='queen'?'Queen':'Rook'} contiguity
               </label>)}
             </div>
-            {point?<small>Uses Thiessen polygons for point contiguity.</small>:<label className="wm-pick">Precision threshold
+            {point?<small>Uses Thiessen polygons for point contiguity.</small>:<>
+            <label className="wm-pick">Precision threshold
               <input type="number" id="weights22-precision" min={0} step="any" value={params.precision??0}
                 onChange={e=>setParams({...params,precision:+e.target.value})}/>
-            </label>}
+            </label>
+            <div className="wm-row">
+              <button type="button" id="precision108-suggest" onClick={()=>precision(true)}>Suggest and Preview</button>
+              <button type="button" id="precision108-exact" onClick={()=>precision(false)}>Exact Match</button>
+            </div>
+            <small>Use 0 for exact boundaries. A small tolerance in layer units can bridge digitizing gaps. Check the map before creating weights.</small>
+            </>}
             <label className="wm-pick">Order of contiguity
               <input type="number" id="weights22-order" min="1" max="100" value={params.order??1}
                 onChange={e=>setParams({...params,order:+e.target.value,includeLower:+e.target.value>1&&Boolean(params.includeLower)})}/>
@@ -227,19 +246,24 @@ export function Weights22({data,names=[],active,theme,initialFacet,onClose,run,s
           <div className="wm-row">
             <b>{preview?'Preview · ':''}{text}</b>
             <small>{display(result.entry.summary.mean)} mean neighbors · {result.entry.summary.islands} isolates</small>
+            {['rook','queen'].includes(result.entry.kind)&&!point&&<small data-precision108={result.entry.params.precision}>
+              {result.entry.params.precision?'Tolerance '+result.entry.params.precision:'Exact boundaries'}
+            </small>}
           </div>
           <div className="wm-tabs">
             {Object.entries(views).map(([v,label])=><button id={'weights22-'+v} aria-pressed={v===view} key={v}
               onClick={()=>setView(v)}>Connectivity {label}</button>)}
           </div>
           <Isolates {...{result,onSelect}}/>
-          <Connectivity22 key={text+view} {...{view,data,result,selected,onSelect,onPreview,onCancel}} save={()=>setSave(true)}/>
+          <Connectivity22 key={text+view} {...{view,data,result,selected,onSelect,onPreview,onCancel}}
+            query={!point?query:null} save={graph=>setSave(graph||true)}/>
           <div className="wm-row">
             <button id="weights22-save" onClick={()=>setSave(!save)}>Save Connectivity to Table…</button>
             <small>{selected.length} selected</small>
             <button disabled={!selected.length} onClick={()=>onSelect([],'replace')}>Clear</button>
           </div>
           {save&&<div className="wm-row">
+            {save.entry&&<small>Number of neighbors · {save.entry.kind}</small>}
             <input id="weights22-count-field" value={field} onChange={e=>setField(e.target.value)} aria-label="Number of neighbors variable"/>
             <button id="weights22-save-count" disabled={busy} onClick={()=>saveField(field,count)}>Save</button>
           </div>}

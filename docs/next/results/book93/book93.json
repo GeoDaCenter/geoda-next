@@ -1,0 +1,40 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/3": {
+      "sections": [
+        "1/3.3",
+        "1/3.3.1",
+        "1/3.3.1.1",
+        "1/3.3.2",
+        "1/3.3.2.1"
+      ],
+      "result": {
+        "source": "https://lanselin.github.io/introbook_vol1/pics/pics03/03_6_centers_table.png",
+        "epsg": 3435,
+        "units": "US survey feet",
+        "rows": 77,
+        "coordinates": 308,
+        "printed": 40,
+        "decimals": 6,
+        "thiessen": 77,
+        "events": 1412,
+        "duplicates": 32,
+        "comparisons": 352810
+      }
+    }
+  },
+  "negativeControls": 14,
+  "evidence": {
+    "native-visit93": "9f382edc68f9a9080ef185e7476e1124236c8060579bd824639157e85b1d638d",
+    "web-visit93": "d01ddee970003891ac8a550a7113138d1fc0491ecacb0eaf488d11c191ee4c7a",
+    "centers93": "2cfd266b5f1fcd8d1f52d21ac32af2750a772ede93718e30b82224acdc8b1767"
+  },
+  "screenshots": {
+    "meansave93": "92b89527e6f4e23af2667043d32c6d0f47a28b1a4dc67d4676fc3e49ee8e1d06",
+    "centroidsave93": "0ed8541f31928610278f4623ed98d58e498617c48c940c7da709d2341a88eee3",
+    "thiessensave93": "d0205c3fdcf83e89d888d6cc5e868665f1acf59b3c9b9c63616555d207b2fc8a",
+    "dupids93": "80b275139ce3dd131b6965a822b1a3bc0843e97a5d7c692383175a96c51365c2"
+  }
+}

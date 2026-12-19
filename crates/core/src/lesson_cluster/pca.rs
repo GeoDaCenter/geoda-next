@@ -183,12 +183,24 @@ pub(crate) fn fit(ds: &Dataset, x: &[String], options: &Value) -> Result<Fit, St
     }
     // Saving a mirrored plot is opt-in. Orient scores and loadings together,
     // leaving the covariance, variance explained and squared loadings intact.
-    if let Some(choice) = options.get("reverseComponent") {
+    let reversed = match (options.get("reverseComponent"), options.get("reverseComponents")) {
+        (Some(_), Some(_)) => return Err("Choose one component reversal setting.".into()),
+        (Some(choice), None) => std::slice::from_ref(choice),
+        (None, Some(choices)) => choices.as_array().map(Vec::as_slice)
+            .filter(|v| !v.is_empty() && v.len() <= x.len())
+            .ok_or("Choose a nonempty list of principal components to reverse.")?,
+        _ => &[],
+    };
+    let mut seen = HashSet::new();
+    for choice in reversed {
         let index = choice
             .as_u64()
             .filter(|n| (1..=x.len() as u64).contains(n))
             .ok_or("Choose a valid principal component to reverse.")? as usize
             - 1;
+        if !seen.insert(index) {
+            return Err("Choose distinct principal components to reverse.".into());
+        }
         for entry in result.scores[index]
             .iter_mut()
             .chain(&mut result.loadings[index])

@@ -1,43 +1,76 @@
 [
   [
+    "Chicago97.csv",
+    97,
+    [
+      "1/2",
+      "1/3"
+    ],
+    "File → Open",
+    "同一份 1,412 行、15 列的事件表，含经纬度和 Illinois East 平面坐标。"
+  ],
+  [
+    "Valid95.gdan",
+    95,
+    [
+      "2/12"
+    ],
+    "Clusters → Validation",
+    "Ceará 的八套分区，含原版串行 AZP、Max-p 和初始分区。"
+  ],
+  [
     "Cars89.zip",
     89,
-    ["1/3"],
+    [
+      "1/3"
+    ],
     "File → Save As → Copy CRS from file",
     "原始 Illinois East 坐标的 1,412 个事件点与随附的 EPSG:3435 定义。"
   ],
   [
     "Chicago82.zip",
     82,
-    ["1/2"],
+    [
+      "1/2"
+    ],
     "File → Open → ESRI Shapefile",
     "芝加哥 77 个社区面和选定属性，可直接打开 ZIP。"
   ],
   [
     "Cars82.zip",
     82,
-    ["1/2"],
+    [
+      "1/2"
+    ],
     "File → Open → ESRI Shapefile",
     "芝加哥 1,412 个劫车点和选定属性，压缩包内含一个子目录。"
   ],
   [
     "Layers81.gdan",
     81,
-    ["1/3"],
+    [
+      "1/3"
+    ],
     "File → Open",
     "含 14 个选中社区和 1,412 条劫车记录的关联项目。"
   ],
   [
     "Chicago77.shp",
     77,
-    ["1/2", "1/3"],
+    [
+      "1/2",
+      "1/3"
+    ],
     "Tools → Shape → Create Grid",
     "作为参考边界使用，和下方同名 PRJ 一起选择。"
   ],
   [
     "Chicago77.prj",
     77,
-    ["1/2", "1/3"],
+    [
+      "1/2",
+      "1/3"
+    ],
     "Tools → Shape → Create Grid",
     "社区参考边界的坐标系文件，和同名 SHP 一起选择。"
   ],

@@ -97,9 +97,7 @@ function engine({ run, query, stage, sqlite, loadIPC, close }) {
       if(ext==='gml'){
         // GML imports are standalone UTF-8 documents. Never follow remote
         // schema references, DTDs, XLinks or entity declarations.
-        const xml=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
-        if(!xml.includes('<')||/[\x00]|<!\s*(?:DOCTYPE|ENTITY)|(?:schemaLocation|xlink:href)\s*=|<\?xml-stylesheet/i.test(xml))
-          throw Error('Choose a standalone GML file without external references.');
+        require('./gml101.cjs').standalone(bytes);
       }
       inputs.push({ name: 'input.' + ext, bytes });
       seen.add(ext);
@@ -157,9 +155,16 @@ function engine({ run, query, stage, sqlite, loadIPC, close }) {
         const features=converted.rows.map(row=>{
           const properties=Object.fromEntries(fields.map((field,i)=>[field,row[i]]));
           const geometry=JSON.parse(row.at(-1));
-          const id=gml?featureKey(properties.fid):undefined;
+          const idKey=gml&&Object.hasOwn(properties,'gml_id')?'gml_id':'fid';
+          const id=gml?featureKey(properties[idKey]):undefined;
           if(id!==undefined){
-            delete properties.fid;
+            delete properties[idKey];
+            // The GDAL reader can expose GML 3 per-feature envelope limits
+            // as fields. Our writer reserves both names for that envelope.
+            if(idKey==='gml_id'){
+              delete properties.lowerCorner;
+              delete properties.upperCorner;
+            }
             if(Object.hasOwn(properties,'CODE_DE')&&String(properties.CODE_DE)!==id&&
               typeof properties.CODE_DE==='number'&&Number(id)===properties.CODE_DE)properties.CODE_DE=id;
           }

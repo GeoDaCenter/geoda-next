@@ -3,7 +3,7 @@
 use super::{arrow, Dataset, Geometry};
 use crate::{
     model::Data,
-    projection::{longitude_latitude, planar},
+    projection::{longitude_latitude, working_xy},
 };
 use arrow_array::RecordBatch;
 use serde::Deserialize;
@@ -176,7 +176,7 @@ fn extent(source: &Dataset, epsg: u32) -> Result<[f64; 4], String> {
         f64::NEG_INFINITY,
     ];
     let mut add = |xy: &[f64; 2]| -> Result<(), String> {
-        let p = planar(epsg, *xy)?;
+        let p = working_xy(epsg, *xy, true)?;
         for i in 0..2 {
             b[i] = b[i].min(p[i]);
             b[i + 2] = b[i + 2].max(p[i]);

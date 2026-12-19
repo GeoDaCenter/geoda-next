@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { coordinateNames, coordinateError, gridProblem, parseGrid } from './Shape17.mjs';
 import { CrsOptions } from './Csv.jsx';
+import { PointPreview } from './PointPreview.jsx';
 import { readExtent } from './Bounds77.mjs';
 
 // Common Tools > Shape dialog. The active table stays mounted while the
@@ -13,7 +14,15 @@ export function ShapeDialog({kind,stats,page,client,close}) {
   const fields=stats.numeric || stats.theme?.columns || [];
   const defaults=coordinateNames(fields,true);
   const [x,setX]=useState(defaults.x),[y,setY]=useState(defaults.y);
-  const [epsg,setEpsg]=useState(4326);
+  // A layer's CRS describes its geometry, not arbitrary numeric columns.
+  // Use it for a layer-based grid. For points the user chooses the field CRS.
+  const sourceLayer=layers.find(l=>l.active&&l.epsg) || layers.find(l=>l.epsg);
+  const [epsg,setEpsg]=useState(points?4326:sourceLayer?.epsg||4326);
+  const previewed=useRef(false);
+  function preview(request){
+    previewed.current=true;
+    return client.sql({epoch:stats.epoch,op:'tools',request});
+  }
   const [skip,setSkip]=useState(false);
   const [rows,setRows]=useState('10'),[columns,setColumns]=useState('5');
   const [bounds,setBounds]=useState(['','','','']);
@@ -34,7 +43,7 @@ export function ShapeDialog({kind,stats,page,client,close}) {
   const [asciiName,setAsciiName]=useState('');
   const box=external?reference?.bounds:(manual||ascii)?bounds.map(s=>s.trim()?Number(s):NaN):null;
   function chooseSource(value){
-    setSource(value);setReference(null);setAsciiName('');setBounds(['','','','']);setEpsg(4326);
+    setSource(value);setReference(null);setAsciiName('');setBounds(['','','','']);setEpsg(layers[value]?.epsg||4326);
   }
   async function referenceFile(e){
     const files=Array.from(e.target.files);e.target.value='';
@@ -71,7 +80,10 @@ export function ShapeDialog({kind,stats,page,client,close}) {
   useLayoutEffect(()=>{
     const el=dialog.current;
     el.showModal();
-    return ()=>el.close();
+    return ()=>{
+      el.close();
+      if(previewed.current)Promise.resolve(client.sql({epoch:stats.epoch,op:'close'})).catch(()=>{});
+    };
   },[]);
   async function submit(e) {
     e.preventDefault();
@@ -126,6 +138,8 @@ export function ShapeDialog({kind,stats,page,client,close}) {
                 <CrsOptions/>
               </select>
             </label>
+            {x && y && !problem && client.sql &&
+              <PointPreview key={JSON.stringify([stats.epoch,x,y])} {...{x,y,epsg,skip}} request={preview}/>}
             {x && y && <table className="full" aria-label="Coordinate preview">
               <thead><tr><th>Key</th><th>X</th><th>Y</th></tr></thead>
               <tbody>{sample.map(row=><tr key={row[0]}>{row.map((v,i)=><td key={i}>{v??'—'}</td>)}</tr>)}</tbody>

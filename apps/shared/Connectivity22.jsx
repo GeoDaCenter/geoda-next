@@ -1,4 +1,5 @@
 import React,{useMemo,useState,useEffect,useRef} from 'react';
+import {Histograms108} from './Histograms108.jsx';
 import {LinkRange} from './WeightLab35.jsx';
 import {useBrush,useMapBrush} from './Brush.jsx';
 
@@ -35,7 +36,13 @@ function Histogram({result,selected,onSelect,onPreview,onCancel,save}){
       const count=slots.filter(i=>active.has(i)).length;
       const gap=Math.min(w*.1,2);
       return <g key={degree} data-degree={degree} data-n={slots.length} data-selected={count}>
-        <rect data-slot={i} x={x+gap} y={y} width={w-gap*2} height={h} fill="#287390">
+        <rect data-slot={i} tabIndex={slots.length?0:undefined} role={slots.length?'button':undefined}
+          aria-label={degree+' neighbors, '+count+' selected of '+slots.length}
+          onKeyDown={e=>{
+            if(e.key!==' '&&e.key!=='Enter')return;
+            e.preventDefault();
+            onSelect(slots,e.shiftKey?'add':e.altKey?'subtract':e.metaKey||e.ctrlKey?'toggle':'replace');
+          }} x={x+gap} y={y} width={w-gap*2} height={h} fill="#287390">
           <title>{degree} neighbors · {count} selected of {slots.length}</title>
         </rect>
         {count>0&&<rect pointerEvents="none" x={x+gap} y={274-h*count/slots.length}
@@ -182,5 +189,5 @@ function MapView({result,data,graph,selected,onSelect,onPreview,onCancel}){
   </>;
 }
 export function Connectivity22(props){
-  return props.view==='histogram'?<Histogram {...props}/>:<MapView {...props} graph={props.view==='graph'}/>;
+  return props.view==='histogram'?<Histograms108 {...props} Chart={Histogram}/>:<MapView {...props} graph={props.view==='graph'}/>;
 }

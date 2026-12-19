@@ -1,0 +1,95 @@
+import React,{useMemo,useState} from 'react';
+
+const label=k=>k.slice(0,1).toUpperCase()+k.slice(1);
+const fmt=n=>n.toLocaleString('en-US',{maximumFractionDigits:2});
+
+function summary(matrix){
+  const frequency=new Map(),sparse=[];
+  matrix.neighbors.forEach((row,i)=>{
+    const k=row.length;
+    frequency.set(k,(frequency.get(k)||0)+1);
+    if(k<=1)sparse.push(i);
+  });
+  let peak=0;
+  for(const n of frequency.values())peak=Math.max(peak,n);
+  const modes=Array.from(frequency.keys()).filter(k=>frequency.get(k)===peak).sort((a,b)=>a-b);
+  return {sparse,modes};
+}
+
+function Stats({result,onSelect}){
+  const {matrix,entry}=result;
+  const s=entry.summary;
+  const {sparse,modes}=useMemo(()=>summary(matrix),[matrix]);
+  return <div data-stats108={JSON.stringify([s.n,s.min,s.max,s.mean,s.median,s.density,modes])}
+    style={{fontSize:12,fontVariantNumeric:'tabular-nums',lineHeight:1.6}}>
+    <div>{fmt(s.n)} observations · Min {s.min} · Max {s.max} · Mean <b>{fmt(s.mean)}</b></div>
+    <div>Median {fmt(s.median)} · Mode {modes.slice(0,8).join(', ')}{modes.length>8?'…':''} · {fmt(s.density)}% non-zero</div>
+    <button type="button" data-sparse108={sparse.length} disabled={!sparse.length}
+      onClick={()=>onSelect(sparse,'replace')}>0 or 1 neighbor · {fmt(sparse.length)}</button>
+  </div>;
+}
+
+function Difference({pair,selected,onSelect}){
+  const [rook,queen]=pair.map(p=>p.matrix.neighbors);
+  const changed=useMemo(()=>rook.flatMap((row,i)=>row.length===queen[i].length?[]:[i]),[rook,queen]);
+  const cells=new Map();
+  for(const i of selected){
+    const key=rook[i].length+' / '+queen[i].length;
+    if(!cells.has(key))cells.set(key,[]);
+    cells.get(key).push(i);
+  }
+  const counts=[...cells].sort((a,b)=>b[1].length-a[1].length);
+  return <section style={{display:'grid',gap:5}}>
+    <div className="wm-row">
+      <button type="button" id="diff108" disabled={!changed.length} onClick={()=>onSelect(changed,'replace')}>
+        Different neighbor counts · {fmt(changed.length)}
+      </button>
+      <small>Queen includes shared corners. Rook requires a shared edge.</small>
+    </div>
+    {counts.length>0&&<div className="wm-row" style={{maxHeight:104,overflowY:'auto'}}>
+      <b>Selected · Rook / Queen</b>
+      {counts.map(([label,slots])=><button type="button" key={label} data-pair108={label} data-count={slots.length}
+        onClick={()=>onSelect(slots,'replace')}>{label} · {fmt(slots.length)}</button>)}
+    </div>}
+  </section>;
+}
+
+// Compute the second histogram on demand, sharing only the selection.
+// Previewing a second rule must not change the project's active weights.
+export function Histograms108({Chart,query,result,selected,onSelect,onPreview,onCancel,save}){
+  const [compare,set]=useState(null),[stats,show]=useState(false);
+  const {entry}=result;
+  const paired=compare?.base===result;
+  const other=paired?compare.other:null;
+  const graphs=other?(entry.kind==='rook'?[result,other]:[other,result]):[result];
+  const canCompare=query&&['rook','queen'].includes(entry.kind)&&entry.params.order===1;
+  async function toggle(){
+    if(other){set(null);return;}
+    set({base:result,busy:true});
+    try{
+      const kind=entry.kind==='rook'?'queen':'rook';
+      const other=await query({action:'preview',name:label(kind)+' preview',id:entry.id,params:entry.params,kind});
+      if(other.ids.length!==result.ids.length||other.ids.some((v,i)=>v!==result.ids[i]))throw Error('Record order changed.');
+      set({base:result,other});
+    }catch(e){set({base:result,error:e.message});}
+  }
+  return <>
+    <div className="wm-row">
+      <label><input type="checkbox" id="stats108" checked={stats}
+        onChange={e=>show(e.target.checked)}/> Display Statistics</label>
+      {canCompare&&<button type="button" id="compare108" aria-pressed={!!other} disabled={paired&&!!compare?.busy}
+        onClick={toggle}>{paired&&compare.busy?'Comparing…':'Compare Rook and Queen'}</button>}
+    </div>
+    {paired&&compare.error&&<div role="alert">{compare.error}</div>}
+    <div style={{flex:1,display:'grid',gap:10,minHeight:'fit-content',
+      gridTemplateColumns:'repeat(auto-fit,minmax(min(248px,100%),1fr))'}}>
+      {graphs.map(graph=><div key={graph.entry.kind} data-chart108={graph.entry.kind}
+        style={{display:'flex',flexDirection:'column',minWidth:0,marginBottom:3,gap:4}}>
+        {other&&<b>{label(graph.entry.kind)} · {graph===result?'current':'comparison'}</b>}
+        <Chart {...{selected,onSelect,onPreview,onCancel}} result={graph} save={()=>save(graph)}/>
+        {stats&&<Stats result={graph} onSelect={onSelect}/>}
+      </div>)}
+    </div>
+    {other&&<Difference pair={graphs} {...{selected,onSelect}}/>}
+  </>;
+}

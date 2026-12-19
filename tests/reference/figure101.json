@@ -1,0 +1,71 @@
+{
+  "source": "https://lanselin.github.io/introbook_vol1/pics/pics02/02_6_gml.png",
+  "sha256": "8ad40e45b09579b71586a1a86f57bb28ccebb4fa058ebc536e247ba200fc001d",
+  "description": "Volume I Figure 2.6. Six attributes available in the current ChicagoCCA sample. An additional area_numbe value of 35 appears in the figure only. The last six coordinate pairs in polygon 35 and first six pairs and envelope of polygon 36 are read from the screenshot.",
+  "first": {
+    "area_num_1": 35,
+    "community": "DOUGLAS",
+    "shape_area": 46004621.1581,
+    "shape_len": 31027.0545098,
+    "districtno": 7,
+    "district": "South Side"
+  },
+  "tail": [
+    [
+      -87.6111225641177,
+      41.8452664389385
+    ],
+    [
+      -87.6109165492239,
+      41.845266448213
+    ],
+    [
+      -87.6094061454063,
+      41.8452665039859
+    ],
+    [
+      -87.6094094918227,
+      41.8452177332683
+    ],
+    [
+      -87.6093765809228,
+      41.8451533826366
+    ],
+    [
+      -87.6091408761789,
+      41.844692502654
+    ]
+  ],
+  "box": [
+    -87.6126242724032,
+    41.8168137705722,
+    -87.5921528387939,
+    41.8313662468685
+  ],
+  "head": [
+    [
+      -87.5921528387939,
+      41.8169293462668
+    ],
+    [
+      -87.5923080508337,
+      41.8169321089497
+    ],
+    [
+      -87.5948918343729,
+      41.8169406679124
+    ],
+    [
+      -87.5952614717272,
+      41.8169427647923
+    ],
+    [
+      -87.5959594527106,
+      41.8168331429737
+    ],
+    [
+      -87.5960713448987,
+      41.8168328321002
+    ]
+  ]
+}

@@ -6,8 +6,8 @@ function xml(value){
     throw Error('A value contains characters not representable in XML 1.0.');
   return text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('\r','&#13;');
 }
-function tags(columns){
-  const used=new Set(['geometryproperty','fid','gml_id','ogr_fid']);
+function tags(columns,reserved=[]){
+  const used=new Set(['geometryproperty','fid','gml_id','ogr_fid',...reserved]);
   return columns.map(({name})=>{
     let key=name.replace(/[^\p{L}\p{N}_.-]/gu,'_');
     if(!/^[\p{L}_]/u.test(key)||/^xml/i.test(key))key='_'+key;
@@ -63,4 +63,54 @@ function gml(columns,rows,geometries,extent,epsg){
   lines.push('</ogr:FeatureCollection>','');
   return new TextEncoder().encode(lines.join('\n'));
 }
-module.exports={gml,featureKey};
+// Volume I Figure 2.6 uses the OGR GML 3.2 dialect. Emit conventional
+// XY order and inline coordinates, never a reference to an external schema.
+function gml3(columns,rows,geometries,extent,epsg,layer){
+  if(typeof layer!=='string'||!layer.trim()||layer.length>200)throw Error('Choose a GML layer name.');
+  const [name]=tags([{name:layer}]);
+  const fields=tags(columns.slice(1),['lowercorner','uppercorner']),srs=' srsName="EPSG:'+epsg+'" srsDimension="2"';
+  const pos=p=>xy(p).replace(',',' ');
+  const envelope=b=>'<gml:boundedBy><gml:Envelope'+srs+'><gml:lowerCorner>'+pos(b)+
+    '</gml:lowerCorner><gml:upperCorner>'+pos(b.slice(2))+'</gml:upperCorner></gml:Envelope></gml:boundedBy>';
+  const lines=['<?xml version="1.0" encoding="utf-8"?>',
+    '<ogr:FeatureCollection xmlns:ogr="http://ogr.maptools.org/" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" gml:id="geoda.collection">',
+    envelope(extent)];
+  for(const [i,row] of rows.entries()){
+    const fid=featureId(row[0]),id=' gml:id="'+fid+'.geom"';
+    const {type,coordinates}=geometries[i];
+    const box=[Infinity,Infinity,-Infinity,-Infinity];
+    function visit(p){
+      const text=pos(p);
+      for(let j=0;j<2;j++){
+        box[j]=Math.min(box[j],p[j]);box[j+2]=Math.max(box[j+2],p[j]);
+      }
+      return text;
+    }
+    let shape;
+    if(type==='Point')shape='<gml:Point'+id+srs+'><gml:pos>'+visit(coordinates)+'</gml:pos></gml:Point>';
+    else{
+      const parts=type==='Polygon'?[coordinates]:type==='MultiPolygon'?coordinates:[];
+      if(!parts.length)throw Error('GML supports points and polygons.');
+      const polygons=parts.map((part,p)=>{
+        if(!part.length)throw Error('Cannot export an empty GML polygon.');
+        const rings=part.map((ring,r)=>{
+          if(ring.length<4||xy(ring[0])!==xy(ring.at(-1)))throw Error('Expected a closed GML boundary.');
+          const tag=r?'interior':'exterior';
+          return '<gml:'+tag+'><gml:LinearRing><gml:posList>'+ring.map(visit).join(' ')+
+            '</gml:posList></gml:LinearRing></gml:'+tag+'>';
+        });
+        return '<gml:surfaceMember><gml:Polygon gml:id="'+fid+'.geom.'+p+'">'+rings.join('')+
+          '</gml:Polygon></gml:surfaceMember>';
+      });
+      shape='<gml:MultiSurface'+id+srs+'>'+polygons.join('')+'</gml:MultiSurface>';
+    }
+    lines.push('<ogr:featureMember><ogr:'+name+' gml:id="'+fid+'">',envelope(box),
+      '<ogr:geometryProperty>'+shape+'</ogr:geometryProperty>');
+    for(const [j,tag] of fields.entries())
+      lines.push(row[j+1]==null?'<ogr:'+tag+' xsi:nil="true"/>':'<ogr:'+tag+'>'+xml(row[j+1])+'</ogr:'+tag+'>');
+    lines.push('</ogr:'+name+'></ogr:featureMember>');
+  }
+  lines.push('</ogr:FeatureCollection>','');
+  return new TextEncoder().encode(lines.join('\n'));
+}
+module.exports={gml,gml3,featureKey};

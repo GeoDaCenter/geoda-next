@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {fresh,existing,palette,request,rows,saveRequest,seed,traditional,equalRange} from './Category18.mjs';
 import {groupedFields} from './time20.mjs';
+import {Projects98} from './Projects98.jsx';
 import {CategoryStyle} from './CategoryStyle18.jsx';
 import methods18 from './category18.json';
 
@@ -193,6 +194,7 @@ function Editor({state,query,owner,send,onClose}){
             <button id="category-new" onClick={()=>{setDraft(fresh(live,'new'));confirm(false);info('');}}>New</button>
             <button id="category-delete" disabled={!draft.prior} onClick={()=>confirm(!remove)}>Delete</button>
           </div>
+          <Projects98 {...{state,draft,ready,preview,edit}}/>
           {remove&&<div className="cat-actions">Remove “{draft.prior}”?
             <button onClick={()=>confirm(false)}>Cancel</button>
             <button className="danger" onClick={()=>apply(true)}>Delete classification</button>

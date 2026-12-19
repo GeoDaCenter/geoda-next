@@ -39,7 +39,8 @@ export function GeometryView({kind,state,query,send,owner,onClose}){
   const {facet='',name,rev,epoch}=state;
   const centers=kind==='centers',tree=kind==='tree';
   const [method,setMethod]=useState(centers?(facet.startsWith('centroid')?'centroid':'mean'):kind);
-  const [epsg,setEpsg]=useState(['ChicagoCCA','ChicagoSDOH','Carjackings'].includes(name)||name.startsWith('ChicagoCCA ')?32616:4326);
+  const [epsg,setEpsg]=useState(()=>state.activeEpsg&&state.activeEpsg!==4326?state.activeEpsg:
+    ['ChicagoCCA','ChicagoSDOH','Carjackings'].includes(name)||name.startsWith('ChicagoCCA ')?32616:4326);
   const [result,setResult]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
   const [color,setColor]=useState('#354c89'),[width,setWidth]=useState(1.8);
   const [index,highlight]=useState(0);

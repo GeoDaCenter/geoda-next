@@ -1,0 +1,45 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/19": {
+      "sections": [
+        "1/19.5",
+        "1/19.5.1",
+        "1/19.5.2",
+        "1/19.5.3",
+        "1/19.5.3.1",
+        "1/19.5.3.2"
+      ],
+      "result": {
+        "cpp": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+        "figure19_6": {
+          "text": 61,
+          "actual": 69,
+          "strict": 62,
+          "smallest": 3,
+          "matched": false
+        },
+        "outlier": "17031550200",
+        "mixed": {
+          "q": 8,
+          "other": 35,
+          "both": 2,
+          "only": 6,
+          "rest": 33
+        },
+        "savedCells": 4746
+      }
+    }
+  },
+  "negativeControls": 16,
+  "evidence": {
+    "native-visit92": "18122883d22d0f718a84ebbea947a05819fd19f3c419fc85c8116f5341f10734",
+    "web-visit92": "8aa258a29fc2fc3e99c8b03eca4924c0895abffbdfc1cab3538e2d5f606e9f30"
+  },
+  "screenshots": {
+    "upper92": "d143e69d187265acd051e5ff522ff28533120a96371db5c233f985465d980284",
+    "outlier92": "b15598c1c1dccedb2b7d5bef93e59b40c0313c70bdd6f5327921071e95a06366",
+    "geary92": "b9a620fee842786628f06de2e1565fda0445016d75d05fc1d6072e6fdcdf72eb"
+  }
+}

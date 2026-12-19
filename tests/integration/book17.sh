@@ -71,7 +71,13 @@ for test in statmaps19.mjs hierarchy18.cjs partition18.cjs rates19.cjs distribut
   aggregate85.cjs \
   inspect86.cjs \
   growth87.cjs \
-  state89.cjs; do
+  state89.cjs \
+  information90.cjs \
+  enclaves91.cjs \
+  centers93.cjs \
+  borders94.cjs \
+  connectivity95.cjs \
+  points97.cjs; do
   node "tests/integration/$test" "$out"
 done
 if [[ ${1:-} == --ui ]]; then

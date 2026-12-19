@@ -1,0 +1,59 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "2/12": {
+      "sections": [
+        "2/12.2.1",
+        "2/12.2.2",
+        "2/12.2.3",
+        "2/12.2.4",
+        "2/12.2.5",
+        "2/12.2.6",
+        "2/12.3.1"
+      ],
+      "result": {
+        "winners": {
+          "ratio": "skater",
+          "fit": "kmeans",
+          "entropy": "maxp",
+          "simpson": "maxp"
+        },
+        "paths": 72,
+        "fragments": 200,
+        "linked": [
+          13,
+          24,
+          1
+        ],
+        "serialLabels": 552,
+        "printedVsCurrent": {
+          "join": [
+            0.564,
+            0.602
+          ],
+          "schc": [
+            0.677,
+            0.6848685595485083
+          ],
+          "redcap": [
+            0.7,
+            0.6779259554904
+          ]
+        },
+        "boundary": "Three serial results match GeoDa C++ on all 184 rows. Published SA outcomes differ. Distances count adjacency steps within a cluster. The traced route is one of possibly many shortest paths."
+      }
+    }
+  },
+  "negativeControls": 12,
+  "evidence": {
+    "native-visit95": "135d18ce3ab0cf699d9489f128b990572103c26be8e21f10135606ba9bc123af",
+    "web-visit95": "e9669dc162597ee557581ce2e24ee78e671fac60a2e90b0a06fb91d7b0d7516b",
+    "connectivity95": "935749273e2047ef3f864d53c0cabd4e77cdb6ef1309da009a450fd7ad5ea6c9",
+    "Valid95.gdan": "728a6f5c3ef330c21bfc8a8e935994e085ccd55684ed8a24af7583c1021aab6b"
+  },
+  "screenshots": {
+    "matrix95": "91a55897751a07c1ca15266110b39d7b14651bb0b56e2503cec3cf6e2fd5c25e",
+    "route95": "780ee7c05a16a5869f524d7e8390140b0c9e906d37ea923f5d32f1e114afa6e0"
+  }
+}

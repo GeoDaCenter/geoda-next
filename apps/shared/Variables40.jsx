@@ -2,10 +2,11 @@
 // The third list also sets the fourth. A subsequent color choice overrides it.
 import React,{useLayoutEffect,useMemo,useRef,useState} from 'react';
 
-export function Variables40({kind,data,columns,initial,apply,cancel}) {
-  const bubble=kind==='bubble';
-  const labels=bubble?['X-Axis','Y-Axis','Bubble Size','Bubble Color']:['X','Y','Z'];
-  const title=bubble?'Bubble Chart Variables':'3D Scatter Plot Variables';
+export function Variables40({kind,data,columns,initial,apply,cancel,facet}) {
+  const bubble=kind==='bubble',condition=kind==='conditional';
+  const labels=condition?['Horizontal Cells','Vertical Cells',...(facet==='scatter'?
+    ['Independent Var (x-axis)','Dependent Var (y-axis)']:['Variable'])]:bubble?['X-Axis','Y-Axis','Bubble Size','Bubble Color']:['X','Y','Z'];
+  const title=condition?'Conditional Plot Variables':bubble?'Bubble Chart Variables':'3D Scatter Plot Variables';
   const [values,set]=useState(initial);
   const [sorted,sort]=useState(false);
   const fields=useMemo(()=>sorted?columns.slice().sort((a,b)=>a.localeCompare(b,undefined,
@@ -21,24 +22,25 @@ export function Variables40({kind,data,columns,initial,apply,cancel}) {
       list.selectedOptions[0]?.scrollIntoView({block:'nearest'});
     }
   },[values,sorted]);
+  const missing=condition&&!values[0]&&!values[1];
   const n=useMemo(()=>{
-    const used=values.slice(0,3).filter(Boolean).map(name=>data.columns[name]);
+    const used=(condition?values:values.slice(0,3)).filter(Boolean).map(name=>data.columns[name]);
     let valid=0;
     for(let i=0;i<data.keys.length;i++)if(used.every(c=>Number.isFinite(c[i])))valid++;
     return valid;
-  },[values,data]);
+  },[values,data,condition]);
   const choose=(i,value)=>{
     const next=values.slice();
     next[i]=value;
     if(bubble&&i===2&&value)next[3]=value;
     set(next);
   };
-  const submit=e=>{e.preventDefault();if(n)apply(values)};
+  const submit=e=>{e.preventDefault();if(n&&!missing)apply(values)};
   return <dialog ref={dialog} data-variables40={kind} aria-label={title}
     onCancel={e=>{e.preventDefault();cancel()}} onContextMenu={e=>e.stopPropagation()}>
     <style>{`
       .m20 [data-variables40]{padding:18px;box-sizing:border-box;color:#223e58;background:white;
-        width:min(${bubble?700:550}px,95vw);max-width:95vw;max-height:92vh;overflow:auto;
+        width:min(${condition?770:bubble?700:550}px,95vw);max-width:95vw;max-height:92vh;overflow:auto;
         border:1px solid #c4d2df;border-radius:12px;box-shadow:0 15px 55px #112d4433;
         font:500 13px system-ui;-webkit-app-region:no-drag}
       .m20 [data-variables40]::backdrop{background:#142e4642}
@@ -65,19 +67,21 @@ export function Variables40({kind,data,columns,initial,apply,cancel}) {
           <select aria-label={label} data-variable={i} value={values[i]} size="10"
             onChange={e=>choose(i,e.target.value)} onDoubleClick={submit}
             onKeyDown={e=>{if(e.key==='Enter')submit(e)}}>
+            {condition&&i<2&&<option value="">No condition</option>}
             {bubble&&i===2&&<option value="">Constant</option>}
             {fields.map(field=><option key={field} value={field}>{field}</option>)}
           </select>
         </label>)}
       </div>
-      <p>{!n?'The selected variables have no complete observations.':bubble?
+      <p>{missing?'Choose at least one conditioning variable.':!n?'The selected variables have no complete observations.':
+        condition?'Condition by columns, rows or both. Use Unique Values for discrete categories.':bubble?
         'Size also sets the color. Choose another color variable to show a fourth dimension.':
         'X and Z are horizontal. Y is vertical. Double-click a variable to confirm.'}</p>
       <footer>
         <label><input type="checkbox" data-variable-sort="" checked={sorted}
           onChange={e=>sort(e.target.checked)}/>Sort variables</label>
         <button type="button" data-variable-cancel="" onClick={cancel}>Cancel</button>
-        <button type="submit" data-variable-ok="" disabled={!n}>OK</button>
+        <button type="submit" data-variable-ok="" disabled={!n||missing}>OK</button>
       </footer>
     </form>
   </dialog>;

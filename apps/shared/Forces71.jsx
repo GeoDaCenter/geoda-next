@@ -1,4 +1,5 @@
 import React,{useState} from 'react';
+import {Information90} from './Information90.jsx';
 import {coverage71} from './coverage71.mjs';
 import {snePresets} from './SNE18.jsx';
 
@@ -78,6 +79,7 @@ export function Forces71({result,data,selected,onSelect,run,fields,settings,lega
   }
   const heading=theta=>theta===d.theta?'θ '+theta+' · run':'θ '+theta;
   return <section className="region-audit" data-forces={i}>
+    <Information90 inspection={d} {...{data,selected,onSelect}}/>
     <h3>Cost and Barnes–Hut approximation · ID {data.keys[i]}</h3>
     <p>Hold the final coordinates and sparse P fixed. Select θ to inspect the same embedding under a different approximation.
       The optimizer and its playback stay unchanged.</p>

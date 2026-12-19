@@ -1,0 +1,38 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "2/4": {
+      "sections": [
+        "2/4.2",
+        "2/4.2.1"
+      ],
+      "result": {
+        "printedPowers": [
+          2.614,
+          2.318,
+          2.105
+        ],
+        "focal": "162",
+        "profiles": 6,
+        "probabilities": 1110,
+        "linked": [
+          8,
+          27,
+          2
+        ],
+        "cppLayouts": 2
+      }
+    }
+  },
+  "negativeControls": 9,
+  "evidence": {
+    "native-visit90": "a433faa3589abf427d52ae9cba4fe5059d4d102d5988fad3e5620db352d19bcc",
+    "web-visit90": "d1899d32a81f9aede495b4823a99ca19b5a156f7cd5cf9daa5ab33d4310da228",
+    "information90": "25d527f3b0b612b7095cd6fe601b7b97413834ebd52a2e5bc699a7a34b34f0f6"
+  },
+  "screenshots": {
+    "entropy90": "933c3971eaa218c2df4d8f9aef1ded416c7dac34cd5beb2b6f5ba8a9b0540294",
+    "gaussian90": "8f8e457e09fa0e088d105bd7b57a3d6700b0fdd3c68e6433e09a0a907847351d"
+  }
+}

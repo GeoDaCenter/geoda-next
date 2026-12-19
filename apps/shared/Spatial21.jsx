@@ -1,4 +1,5 @@
 import React,{useState} from 'react';
+import {Repair111} from './Repair111.jsx';
 import {Coordinates99} from './Coordinates99.jsx';
 import {Assessment67} from './Assessment67.jsx';
 import {Regions,swatch} from './Advanced.jsx';
@@ -117,7 +118,7 @@ export function Spatial21({kind,data,onBack,initial,run,selected,onClose,...link
   const clear=()=>{show(null);fail('');review(0)};
   function patch(changes){
     clear();
-    if(changes.mode && changes.mode!=='repair')changes.indicator='';
+    if(changes.mode && changes.mode!=='repair')Object.assign(changes,{indicator:'',traceRepair:false});
     if(changes.mode && changes.mode!=='only')Object.assign(changes,{cearaMercator:false,compareScale:false});
     if(changes.method)changes.seed=changes.method==='pam'?123456789:1;
     set({...o,...changes});
@@ -142,6 +143,8 @@ export function Spatial21({kind,data,onBack,initial,run,selected,onClose,...link
         {onBack&&<button type="button" onClick={onBack}>← Classic settings</button>}
         {!named && select('mode','Analysis',modes)}
         {o.mode==='repair'&&select('indicator','Select Cluster Indicator',{'':named?'Select a saved indicator':'Compute initial clusters',...indicatorOpts})}
+        {o.mode==='repair'&&data.keys.length<=512&&<label><input type="checkbox" data-trace-repair="" checked={!!o.traceRepair}
+          onChange={e=>patch({traceRepair:e.target.checked})}/> Show moves in original GeoDa order</label>}
         {!o.indicator&&!named&&select('method','Method',methods)}
         {o.mode!=='only' && <RegionFields {...{fields,columns:cols}} change={v=>{clear();choose(v)}}/>}
         {!named&&<label><input type="checkbox" data-centroids="" checked={checked} onChange={e=>patch({mode:e.target.checked?'auto':'attributes'})}/> Use geometric centroids</label>}
@@ -189,6 +192,7 @@ export function Spatial21({kind,data,onBack,initial,run,selected,onClose,...link
       <div className="top21"><strong>{data.name} · {data.keys.length} observations</strong>
         <output>{selected.length} selected</output><button onClick={onClose}>Close</button></div>
       {error&&<p role="alert">{error}</p>}
+      {o.traceRepair&&r?.spatial?.before&&<Repair111 result={r} {...{data,...link}} selected={new Set(selected)}/>}
       {r?.scaled&&<Coordinates99 result={r} unit={o.epsg===3435&&!o.cearaMercator?'ftUS':'m'}
         show={review} {...{view,data,selected,...link}}/>}
       {r?<RegionResults key={view} result={view?r.scaled:r} {...{data,selected,run,...link}} field={view?'scaled':o.mode==='repair'?'SCkm':'spatial'}/>:

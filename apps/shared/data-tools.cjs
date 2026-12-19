@@ -94,6 +94,21 @@ function createTools(engine, stage) {
     return {...table, columns, rows, geometry, geometryType, spatial: !!geometry};
   }
 
+  // Draw a bounded sample but compute the extent and excluded pair count
+  // over all rows. Resolve both columns against the active Arrow schema.
+  async function pointPreview({x,y}) {
+    const fields=await schema('geoda');
+    if(x===y||![x,y].every(key=>fields.some(c=>c.numeric&&c.name===key)))
+      throw Error('Choose two different numeric coordinate fields.');
+    const from='(SELECT '+ident(x)+'::DOUBLE AS px,'+ident(y)+'::DOUBLE AS py,__geoda_id AS k FROM geoda)';
+    const both=' FROM '+from+' WHERE isfinite(px) AND isfinite(py)';
+    const [[total,count,minX,minY,maxX,maxY]]=await query(
+      'SELECT (SELECT count(*) FROM geoda),count(*),min(px),min(py),max(px),max(py)'+both);
+    if(!count)throw Error('No complete coordinate pairs.');
+    const sample=await query('SELECT px,py'+both+' ORDER BY k LIMIT 4096',4096);
+    return {total,count,sample,bounds:[minX,minY,maxX,maxY]};
+  }
+
   async function catalog() {
     const list = [];
     for (const table of await tables()) list.push(await describe(table));
@@ -281,6 +296,7 @@ function createTools(engine, stage) {
   return async request => {
     switch (request?.op) {
       case 'catalog': return catalog();
+      case 'pointPreview': return pointPreview(request);
       case 'aggregateExport': return aggregateExport(request);
       case 'listLayers':
       case 'inspectCRS': {

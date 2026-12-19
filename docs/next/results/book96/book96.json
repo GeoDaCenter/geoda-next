@@ -1,0 +1,37 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/2": {
+      "sections": [
+        "1/2.4.2.2",
+        "1/2.4.2.3",
+        "1/2.4.2.4",
+        "1/2.4.2.5",
+        "1/2.5.1"
+      ],
+      "result": {
+        "standardized": 385,
+        "bivariate": 385,
+        "calendar": 8472,
+        "linked": [
+          1,
+          207,
+          75,
+          44
+        ],
+        "saved": 1489
+      }
+    }
+  },
+  "negativeControls": 16,
+  "evidence": {
+    "native-visit96": "c656f0c0c419ba0cae0e9a55c149db33a90a6b17ce1fa573d9af637288ad0f1d",
+    "web-visit96": "3c4225375bf9353d0cbe56c0505ea9f8c34f1448a885fffd803d9231d43a31bc"
+  },
+  "screenshots": {
+    "standard96": "39c505b1c5ccf786e66615491594d5eab9ba4e2d10fe3b82f4e1a12102c2b1b0",
+    "months96": "eef4e45cb6a903b863654952048022110cfb8aa5c347252ea816c72eed70c4b9",
+    "hours96": "118944c4e8fe1816f5fac179584cf193226368265b9a2bf6baffc0f1973527ec"
+  }
+}

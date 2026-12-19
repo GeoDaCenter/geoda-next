@@ -4,6 +4,14 @@ use crate::{category18, dataset::Dataset, scatter19, theme::box_breaks, weights:
 use serde::Deserialize;
 use serde_json::{json, Value};
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Smoother {
+    span: f64,
+    iterations: usize,
+    delta: f64,
+}
+
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct Options {
@@ -11,6 +19,7 @@ struct Options {
     horizontal: Option<Value>,
     vertical: Option<Value>,
     facet: Option<String>,
+    lowess: Option<Smoother>,
     neighbors: bool,
     distances: bool,
 }
@@ -216,6 +225,13 @@ fn cube(
 
 fn conditional(ds: &Dataset, fields: &[String], o: Options) -> Result<Value, String> {
     let facet = o.facet.as_deref().unwrap_or("scatter");
+    if let Some(p) = &o.lowess {
+        if facet != "scatter" || !(p.span > 0. && p.span <= 1.) || p.iterations > 10
+            || !(0.01..=1.).contains(&p.delta)
+        {
+            return Err("Choose a valid LOWESS smoother for a conditional scatter plot".into());
+        }
+    }
     if !matches!(facet, "scatter" | "box" | "histogram" | "map")
         || fields.len() != if facet == "scatter" { 2 } else { 1 }
     {
@@ -269,8 +285,18 @@ fn conditional(ds: &Dataset, fields: &[String], o: Options) -> Result<Value, Str
         let mut panel = json!({"slots":ids});
         if !ids.is_empty() {
             if facet == "scatter" {
-                panel["fit"] =
-                    scatter19::run(ds, fields, &json!({"selected":ids}))?["selected"].take();
+                // §8.4.1.1. Compute each fit from the complete pairs of
+                // *this* panel, independent of the current brush. Avoid
+                // visiting the entire dataset again for every cell.
+                let x: Vec<_> = ids.iter().map(|&i| values[0][i]).collect();
+                let y: Vec<_> = ids.iter().map(|&i| values[1][i]).collect();
+                panel["fit"] = scatter19::fit_pair(&x, &y, false, &vec![false; x.len()])?["full"].take();
+                if let Some(p) = &o.lowess {
+                    if ids.len() > 1 {
+                        let curve = crate::lowess::fit_conditional(&x, &y, p.span, p.iterations, p.delta)?;
+                        panel["curve"] = json!(curve);
+                    }
+                }
             } else if facet == "box" {
                 let mut sorted: Vec<_> = ids.iter().map(|&i| values[0][i]).collect();
                 sorted.sort_unstable_by(f64::total_cmp);

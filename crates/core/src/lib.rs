@@ -11,6 +11,7 @@ pub mod gal;
 mod lesson_cluster;
 mod lesson_spatial;
 pub mod lisa;
+mod legacy_order112;
 pub mod lowess;
 pub mod brush17;
 pub mod model;

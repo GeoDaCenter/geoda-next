@@ -22,6 +22,8 @@ export function HierarchySettings({options,change,rows}){
     {select('linkage','Linkage method',links)}
     {select('distance','Distance Function',distances,options.linkage==='ward')}
     {select('order','Cluster labels',{size:'Largest cluster first',source:'First observation first'})}
+    {rows<=1024&&<label><input type="checkbox" id="hierarchy-loss" checked={!!options.dissimilarity}
+      onChange={e=>change({...options,dissimilarity:e.target.checked})}/> Compare pairwise dissimilarity by cut</label>}
     {rows<=32&&<label><input type="checkbox" id="hierarchy-explain" checked={!!options.explain}
       onChange={e=>change({...options,explain:e.target.checked})}/> Show steps · linkage matrix</label>}
     {rows<=5000&&options.linkage==='ward'&&<label title="Use the GeoDa fastcluster update order on a packed distance matrix. Equal distances may change the tree.">

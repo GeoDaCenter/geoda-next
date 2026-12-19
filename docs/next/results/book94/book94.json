@@ -1,0 +1,53 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/20": {
+      "sections": [
+        "1/20.3",
+        "1/20.3.1",
+        "1/20.3.2",
+        "1/20.3.3.3"
+      ],
+      "result": {
+        "clusters": 10,
+        "fit": 0.96,
+        "noise": 38,
+        "firstCore": "431",
+        "changed": [
+          "475",
+          "476"
+        ],
+        "shared": [
+          "216",
+          "296",
+          "475",
+          "476",
+          "49"
+        ],
+        "sizes": [
+          6,
+          8
+        ],
+        "linked": [
+          6,
+          2,
+          8,
+          2,
+          5,
+          2
+        ]
+      }
+    }
+  },
+  "negativeControls": 8,
+  "evidence": {
+    "native-visit94": "91c784325da6c8f1a88ab2f706da0d801bc6333c7d2e0d81d91bb850b6d941e6",
+    "web-visit94": "2e76ef847573f0c0e0a084cd097dc8e70b62b2f8285024c83a6b94703ab7768e",
+    "borders94": "1039c2834acd84b8e7798a73cc92996d0164e9201fa2d21bb417828305193c0b"
+  },
+  "screenshots": {
+    "small94": "c0a7e7258483e33d416877dda7a17fd2852b73f15eec2c4512c913db0b7df063",
+    "shared94": "bfbd9d52388bd0b9eb478bcc002903f5dfbe86e5ab7c08e757838a67edd411a7"
+  }
+}

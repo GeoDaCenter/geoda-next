@@ -1,5 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Lessons74 } from './Lessons74.jsx';
+import { Recent } from './Recent.jsx';
 import { Web53 } from './Web53.jsx';
 import { Database45 } from './Database45.jsx';
 import fileTypes from './formats82.cjs';
@@ -11,7 +12,7 @@ function normalized(text) {
   return text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
 }
 
-export function Connect({onFile, onSample, onClose, onFiles, onPackage, onWeb, onPractice}) {
+export function Connect({onFile, onSample, onClose, onFiles, onPackage, onWeb, onPractice, onRecent}) {
   const [error,warning]=useState('');
   const [over,drag]=useState(false);
   const [format,setFormat]=useState('');
@@ -63,9 +64,9 @@ export function Connect({onFile, onSample, onClose, onFiles, onPackage, onWeb, o
     <style>{css}</style>
     <div className="co-title"><strong id="connect-title">Connect to Data Source</strong>
       <button aria-label="Close" onClick={onClose}>×</button></div>
-    <div className="co-tabs">{['File','Sample Data',...(onPackage?['Database']:[]),...(onWeb?['Web']:[]),...(onPractice?['Textbook']:[])].map(t=><button key={t} data-source={t} aria-pressed={t===tab}
+    <div className="co-tabs">{['File','Sample Data',...(onRecent?['Recent']:[]),...(onPackage?['Database']:[]),...(onWeb?['Web']:[]),...(onPractice?['Textbook']:[])].map(t=><button key={t} data-source={t} aria-pressed={t===tab}
       onClick={()=>{prepareDb('');setTab(t)}}>{t}</button>)}</div>
-    {tab==='Textbook'?<Lessons74 {...{onSample,onClose}} onPractice={openExercise}/>:tab==='Web'?<Web53 {...{onWeb,onClose}}/>:tab==='Database'?<Database45 key={dbPreset} {...{onPackage,onClose,dbPreset,onPractice}}/>:tab==='File' ? <div className="co-file">
+    {tab==='Recent'?<Recent action={onRecent} onClose={onClose}/>:tab==='Textbook'?<Lessons74 {...{onSample,onClose}} onPractice={openExercise}/>:tab==='Web'?<Web53 {...{onWeb,onClose}}/>:tab==='Database'?<Database45 key={dbPreset} {...{onPackage,onClose,dbPreset,onPractice}}/>:tab==='File' ? <div className="co-file">
       <strong>Drop files here</strong>
       <p>or select a format to browse for an input file</p>
       <div className="co-formats">
@@ -113,7 +114,7 @@ export function Connect({onFile, onSample, onClose, onFiles, onPackage, onWeb, o
     </>}
     {tab!=='Textbook'&&<div className="co-bottom"><div>{tab==='Sample Data'?'Textbook samples · Available offline':''}</div>
       <button onClick={onClose}>Cancel</button>
-      {!['Database','Web'].includes(tab)&&<button id="connect-open" disabled={tab==='Sample Data' && !id}
+      {!['Database','Web','Recent'].includes(tab)&&<button id="connect-open" disabled={tab==='Sample Data' && !id}
         onClick={()=>open(tab==='File' ? null : id)}>Open</button>}
     </div>}
   </dialog>;

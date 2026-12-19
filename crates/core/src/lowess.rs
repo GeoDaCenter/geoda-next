@@ -91,6 +91,27 @@ pub(crate) fn fit_values(
     iterations: usize,
     delta: f64,
 ) -> Result<Vec<Option<f64>>, String> {
+    fit_ordered(a, b, span, iterations, delta, false)
+}
+
+pub(crate) fn fit_conditional(
+    a: &[f64],
+    b: &[f64],
+    span: f64,
+    iterations: usize,
+    delta: f64,
+) -> Result<Vec<Option<f64>>, String> {
+    fit_ordered(a, b, span, iterations, delta, true)
+}
+
+fn fit_ordered(
+    a: &[f64],
+    b: &[f64],
+    span: f64,
+    iterations: usize,
+    delta: f64,
+    legacy_ties: bool,
+) -> Result<Vec<Option<f64>>, String> {
     if a.len() != b.len()
         || !(0.0 < span && span <= 1. && 0.01 <= delta && delta <= 1.)
         || iterations > 10
@@ -102,10 +123,18 @@ pub(crate) fn fit_values(
     let mut ids: Vec<_> = (0..a.len())
         .filter(|&i| a[i].is_finite() && b[i].is_finite())
         .collect();
-    ids.sort_by(|&i, &j| a[i].partial_cmp(&a[j]).unwrap());
     let n = ids.len();
     if n < 2 {
         return Err("LOWESS needs two complete pairs".into());
+    }
+    if legacy_ties {
+        let mut order: Vec<_> = ids.iter().map(|&i| (i, 0, a[i])).collect();
+        crate::legacy_order112::order_edges(&mut order, 2 * n.ilog2(), None);
+        for (slot, item) in ids.iter_mut().zip(order) {
+            *slot = item.0;
+        }
+    } else {
+        ids.sort_by(|&i, &j| a[i].partial_cmp(&a[j]).unwrap());
     }
     let x: Vec<_> = ids.iter().map(|&i| a[i]).collect();
     let y: Vec<_> = ids.iter().map(|&i| b[i]).collect();

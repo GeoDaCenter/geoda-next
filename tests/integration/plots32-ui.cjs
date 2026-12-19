@@ -54,7 +54,7 @@ async function exercisePlots32(kind){
     await click('[data-distribution-options]');
     return {mean,selected:await linked(5)};
   }
-  if(kind==='bubble'||kind==='3d'||kind==='pcp')await click('[data-variables40][open] [data-variable-ok]');
+  if(kind==='bubble'||kind==='3d'||kind==='pcp'||kind==='conditional')await click('[data-variables40][open] [data-variable-ok]');
   await wait(draw,'drawing');
   if(kind==='bubble'){
     const initial=await counts('[data-multi-class]',[0,90,225,152,82,21]);

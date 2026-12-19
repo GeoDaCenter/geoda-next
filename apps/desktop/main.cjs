@@ -71,6 +71,12 @@ ipcMain.handle('map-image', (event, epoch)=>{
 });
 ipcMain.handle('map-export',(event,options)=>saveExport(event,options,true));
 ipcMain.handle('table-export',(event,options)=>saveExport(event,options,false));
+ipcMain.handle('classification-export',(event,options)=>{
+  const view=studies.views.get(event.sender.id);
+  if(view?.kind!=='categories'||options?.extension!=='gda'||!(options.bytes instanceof Uint8Array)||
+     options.bytes.byteLength>2*1024*1024)throw Error('Save a classification from the Category Editor.');
+  return saveExport(event,options,false,view);
+});
 ipcMain.handle('shape-export',(event,options)=>{
   const view=studies.views.get(event.sender.id);
   if(!view||!['centers','thiessen'].includes(view.kind)||options?.extension!=='zip')
@@ -84,7 +90,7 @@ async function saveExport(event,{bytes,name,extension,epoch,rev},image,shape=nul
     image ? fromToolbar(event)&&latest?.epoch===epoch :
     fromTable(event,epoch) && (rev==null || latest.rev===rev));
   if (!valid() || savingExport) throw Error('Refresh the selection or finish the active export.');
-  const types=image?['png','svg','bmp']:['geojson','csv','zip','gpkg','dbf','gml'];
+  const types=shape?.kind==='categories'?['gda']:image?['png','svg','bmp']:['geojson','csv','zip','gpkg','dbf','gml'];
   if (!types.includes(extension) ||
       typeof name!=='string' || !name.trim() || name.startsWith('.') ||
       Buffer.byteLength(name)>200 || /[\x00-\x1f\x7f/\\:]/.test(name) ||
@@ -195,6 +201,23 @@ const saved = [],
   reports = [];
 let spatialBounds;
 let pendingCsv;
+const {localSource,checkSource}=require('./recent101.cjs');
+const recent=require('../shared/recent101.cjs').recentFiles(require('node:crypto').randomUUID);
+let pendingRecent;
+ipcMain.handle('recent-file',async(event,epoch,action,id)=>{
+  const current=()=>fromToolbar(event)&&epoch===latest.epoch&&!loading&&!pendingCsv&&!pendingAnalysis&&!pendingEdit;
+  if(!current())throw Error('Workspace changed or busy.');
+  return recent.act(action,id,async source=>{
+    const file=await checkSource(source);
+    if(!current())throw Error('Workspace changed or busy.');
+    if(spatialBounds&&(/\.(csv|tsv)$/i.test(file.name)||tabular65.extensions.test(file.name))){
+      win.setBounds(spatialBounds);
+      spatialBounds=null;
+    }
+    try{await importFile(file.key,false,file);}
+    catch{throw Error('Could not reopen the selected file. Choose it again from File.');}
+  });
+});
 ipcMain.on('spatial-expand', (event, expanded) => {
   if (!fromToolbar(event) || pendingCsv) return;
   if (expanded && !spatialBounds) {
@@ -224,13 +247,13 @@ ipcMain.on('spatial', (event, epoch, op) => {
   if (op === 'clear_analysis') send({ op, epoch });
 });
 let converted;
-async function openSpatial(file, add = false) {
+async function openSpatial(file, add = false, source) {
   if (loading || pendingAnalysis || closing) throw Error('Wait for the active operation.');
   loading = true;
   try {
     converted = await sql.convert(file);
     if (closing) return finishImport();
-    openFile(converted.target, undefined, add, converted.fields);
+    openFile(converted.target, undefined, add, converted.fields, source);
   } catch (e) {
     loading = false;
     throw e;
@@ -277,7 +300,8 @@ function finishImport() {
     converted = undefined;
   }
 }
-function openFile(path, options, add = false, fields) {
+function openFile(path, options, add = false, fields, source) {
+  pendingRecent=source;
   loading = true;
   send({ op: 'open', path, options, add, fields });
 }
@@ -295,7 +319,7 @@ function fromToolbar(event) {
 }
 // Keep filesystem paths in main. A renderer can only accept or cancel the
 // current native file pick, and only sees a small prefix for CSV preview.
-async function previewCsv(file, add = false) {
+async function previewCsv(file, add = false, source) {
   const handle = await fs.promises.open(file, 'r');
   try {
     const info = await handle.stat();
@@ -307,7 +331,7 @@ async function previewCsv(file, add = false) {
         const bytes=await handle.readFile();
         const book=await sql.tableFile(file,bytes);
         if(closing)return;
-        pendingCsv={file,add,bounds:win.getBounds(),book,bytes};
+        pendingCsv={file,add,bounds:win.getBounds(),book,bytes,source};
         win.setContentSize(win.getContentSize()[0],520);
         win.webContents.send('csv',{name:path.basename(file),book});
       }finally{loading=false;}
@@ -316,7 +340,7 @@ async function previewCsv(file, add = false) {
     const buffer = Buffer.alloc(64 * 1024);
     const { bytesRead } = await handle.read(buffer);
     if (closing) return;
-    pendingCsv = { file, add, bounds: win.getBounds() };
+    pendingCsv = { file, add, bounds: win.getBounds(), source };
     win.setContentSize(win.getContentSize()[0], 490);
     win.webContents.send('csv', { name: path.basename(file), text: buffer.toString('utf8', 0, bytesRead) });
   } finally {
@@ -339,7 +363,7 @@ ipcMain.handle('csv-sheet',async(event,sheet)=>{
 });
 ipcMain.on('csv-confirm', async (event, options) => {
   if (!fromToolbar(event) || !pendingCsv) return;
-  const { file, add, bounds, book, converted:csv } = pendingCsv;
+  const { file, add, bounds, book, converted:csv, source } = pendingCsv;
   pendingCsv = null;
   win.setBounds(bounds);
   if (!options) return;
@@ -355,13 +379,13 @@ ipcMain.on('csv-confirm', async (event, options) => {
   )
     return;
   const config={delimiter,x,y,id,epsg,missing,types};
-  if(!book)return openFile(file,config,add);
+  if(!book)return openFile(file,config,add,undefined,source);
   if(loading||!csv||delimiter!==',')return;
   loading=true;
   try{
     converted=await sql.stageTable(file,csv);
     if(closing)return finishImport();
-    openFile(converted.target,config,add);
+    openFile(converted.target,config,add,undefined,source);
   }catch(error){
     loading=false;finishImport();
     if(!closing)dialog.showErrorBox('Table import failed',error.message);
@@ -393,10 +417,10 @@ ipcMain.on('layer', (event, epoch, edit) => {
 });
 const fileTypes=require('../shared/formats82.cjs');
 const dataExtensions=fileTypes.extensions(true);
-async function importFile(file,add=false){
-  if (/\.(csv|tsv)$/i.test(file)||tabular65.extensions.test(file)) await previewCsv(file,add);
-  else if (/\.(gpkg|fgb|gml|zip)$/i.test(file)) await openSpatial(file,add);
-  else openFile(file,undefined,add);
+async function importFile(file,add=false,source){
+  if (/\.(csv|tsv)$/i.test(file)||tabular65.extensions.test(file)) await previewCsv(file,add,source);
+  else if (/\.(gpkg|fgb|gml|zip)$/i.test(file)) await openSpatial(file,add,source);
+  else openFile(file,undefined,add,undefined,source);
 }
 ipcMain.on('open-drop', async (event,file,epoch)=>{
   const current=()=>fromToolbar(event)&&epoch===latest.epoch&&!loading&&!pendingCsv&&!pendingAnalysis&&!pendingEdit;
@@ -404,7 +428,8 @@ ipcMain.on('open-drop', async (event,file,epoch)=>{
     ![...dataExtensions,'gdan'].includes(path.extname(file).slice(1).toLowerCase()))return;
   try{
     if(!(await fs.promises.stat(file)).isFile())throw Error('Drop a regular data file.');
-    if(current())await importFile(file);
+    const source=await localSource(file);
+    if(current())await importFile(file,false,source);
   }catch(e){dialog.showErrorBox('File error',e.message)}
 });
 async function fileDialog(action,filter) {
@@ -434,7 +459,9 @@ async function fileDialog(action,filter) {
       properties: ['openFile'],
     });
     if (closing || result.canceled) return;
-    await importFile(result.filePaths[0],add);
+    const file=result.filePaths[0];
+    const source=add?null:await localSource(file);
+    if(!closing&&!loading&&!pendingCsv&&!pendingAnalysis&&!pendingEdit)await importFile(file,add,source);
   } catch (error) {
     dialog.showErrorBox('File error', error.message);
   }
@@ -690,7 +717,7 @@ ipcMain.once('ready', (event) => {
         pendingAnalysis = null;
         return;
       }
-      if (message.op === 'open') loading = false;
+      if (message.op === 'open') { loading = false; pendingRecent=null; }
       if (sustained) return fail(message);
       if (link) errors.push(message);
       else if (message.op === 'analyze' || message.op === 'clear_analysis')
@@ -705,6 +732,8 @@ ipcMain.once('ready', (event) => {
     }
     const first = !latest;
     if (message.epoch !== latest?.epoch) {
+      if(pendingRecent)recent.remember(pendingRecent,message.project);
+      pendingRecent=null;
       loading = false;
       finishImport();
     }

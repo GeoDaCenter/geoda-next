@@ -208,7 +208,29 @@ fn inverse_tm(epsg: u32, x: f64, y: f64) -> Result<[f64; 2], String> {
     if delta.abs().to_degrees() > 6.00001 || !(-80.00001..=84.00001).contains(&lat.to_degrees()) {
         return Err("Coordinate outside WGS84 UTM zone".into());
     }
-    Ok([central + delta.to_degrees(), lat.to_degrees()])
+    let xy = [central + delta.to_degrees(), lat.to_degrees()];
+    if !illinois {
+        return Ok(xy);
+    }
+    // Invert the same high-precision series used for projected shape
+    // coordinates. The initial Snyder estimate is close enough for one
+    // Newton step. Probe towards the interior at either edge of the zone.
+    let [px, py] = working_xy(epsg, xy, true)?;
+    let dx = if xy[0] < -89. { 1e-5 } else { -1e-5 };
+    let dy = if xy[1] < 40. { 1e-5 } else { -1e-5 };
+    let a = working_xy(epsg, [xy[0] + dx, xy[1]], true)?;
+    let b = working_xy(epsg, [xy[0], xy[1] + dy], true)?;
+    let (ax, ay) = (a[0] - px, a[1] - py);
+    let (bx, by) = (b[0] - px, b[1] - py);
+    let det = ax * by - ay * bx;
+    let refined = [
+        xy[0] + dx * ((x - px) * by - (y - py) * bx) / det,
+        xy[1] + dy * ((y - py) * ax - (x - px) * ay) / det,
+    ];
+    if !illinois_area(refined) {
+        return Err("Outside the Illinois East area of use. Expected US survey feet.".into());
+    }
+    Ok(refined)
 }
 
 #[cfg(test)]
@@ -224,6 +246,10 @@ mod tests {
         ] {
             let geo = longitude_latitude(3435, xy).unwrap();
             let projected = planar(3435, lonlat).unwrap();
+            let restored = working_xy(3435, geo, true).unwrap();
+            for i in 0..2 {
+                assert!((restored[i] - xy[i]).abs() < 0.0000001);
+            }
             for i in 0..2 {
                 assert!((geo[i] - lonlat[i]).abs() < 1e-8);
                 assert!((projected[i] - xy[i]).abs() < 0.002);

@@ -1,0 +1,340 @@
+{
+  "fixture": "26fea3eae94a1414d4af7490efd14dc41f92df46e90c6e682c77725b03e12c5e",
+  "boost": "1_90",
+  "core": [
+    0,
+    1,
+    3,
+    4,
+    0,
+    1,
+    3,
+    2,
+    0,
+    4,
+    1,
+    4,
+    0,
+    3
+  ],
+  "exercise": {
+    "base": {
+      "affected": 1.7898722943139629,
+      "labels": [
+        0,
+        1,
+        3,
+        4,
+        0,
+        1,
+        3,
+        2,
+        3,
+        4,
+        1,
+        4,
+        1,
+        3
+      ],
+      "regions": [
+        {
+          "lower": 802188,
+          "reason": "",
+          "ss": 0.21846306607826405,
+          "upper": 0
+        },
+        {
+          "lower": 2122101,
+          "reason": "",
+          "ss": 0,
+          "upper": 0
+        },
+        {
+          "lower": 418541,
+          "reason": "",
+          "ss": 0.7512938898373105,
+          "upper": 0
+        },
+        {
+          "lower": 234253,
+          "reason": "Below minimum",
+          "ss": 1.5714092282356988,
+          "upper": 0
+        }
+      ],
+      "valid": false,
+      "within": 2.5411661841512734
+    },
+    "best": 3,
+    "changing": [
+      1,
+      4
+    ],
+    "forced": [
+      8,
+      12
+    ],
+    "free": [
+      0,
+      4
+    ],
+    "plans": [
+      {
+        "affected": 9.184206875900788,
+        "labels": [
+          1,
+          1,
+          3,
+          4,
+          1,
+          1,
+          3,
+          2,
+          3,
+          4,
+          1,
+          4,
+          1,
+          3
+        ],
+        "regions": [
+          {
+            "lower": 890333,
+            "reason": "",
+            "ss": 7.61279764766509,
+            "upper": 0
+          },
+          {
+            "lower": 2122101,
+            "reason": "",
+            "ss": 0,
+            "upper": 0
+          },
+          {
+            "lower": 418541,
+            "reason": "",
+            "ss": 0.7512938898373105,
+            "upper": 0
+          },
+          {
+            "lower": 234253,
+            "reason": "Below minimum",
+            "ss": 1.5714092282356988,
+            "upper": 0
+          }
+        ],
+        "valid": false,
+        "within": 9.935500765738098
+      },
+      {
+        "affected": 9.176383608599501,
+        "labels": [
+          1,
+          1,
+          3,
+          4,
+          4,
+          1,
+          3,
+          2,
+          3,
+          4,
+          1,
+          4,
+          1,
+          3
+        ],
+        "regions": [
+          {
+            "lower": 863779,
+            "reason": "",
+            "ss": 7.596007810111232,
+            "upper": 0
+          },
+          {
+            "lower": 2122101,
+            "reason": "",
+            "ss": 0,
+            "upper": 0
+          },
+          {
+            "lower": 418541,
+            "reason": "",
+            "ss": 0.7512938898373105,
+            "upper": 0
+          },
+          {
+            "lower": 260807,
+            "reason": "",
+            "ss": 1.5803757984882685,
+            "upper": 0
+          }
+        ],
+        "valid": true,
+        "within": 9.927677498436811
+      },
+      {
+        "affected": 6.547545652848037,
+        "labels": [
+          4,
+          1,
+          3,
+          4,
+          1,
+          1,
+          3,
+          2,
+          3,
+          4,
+          1,
+          4,
+          1,
+          3
+        ],
+        "regions": [
+          {
+            "lower": 828742,
+            "reason": "",
+            "ss": 0.6676181957511548,
+            "upper": 0
+          },
+          {
+            "lower": 2122101,
+            "reason": "",
+            "ss": 0,
+            "upper": 0
+          },
+          {
+            "lower": 418541,
+            "reason": "",
+            "ss": 0.7512938898373105,
+            "upper": 0
+          },
+          {
+            "lower": 295844,
+            "reason": "",
+            "ss": 5.8799274570968825,
+            "upper": 0
+          }
+        ],
+        "valid": true,
+        "within": 7.298839542685348
+      },
+      {
+        "affected": 6.2903617578033,
+        "labels": [
+          4,
+          1,
+          3,
+          4,
+          4,
+          1,
+          3,
+          2,
+          3,
+          4,
+          1,
+          4,
+          1,
+          3
+        ],
+        "regions": [
+          {
+            "lower": 802188,
+            "reason": "",
+            "ss": 0.21846306607826405,
+            "upper": 0
+          },
+          {
+            "lower": 2122101,
+            "reason": "",
+            "ss": 0,
+            "upper": 0
+          },
+          {
+            "lower": 418541,
+            "reason": "",
+            "ss": 0.7512938898373105,
+            "upper": 0
+          },
+          {
+            "lower": 322398,
+            "reason": "",
+            "ss": 6.0718986917250355,
+            "upper": 0
+          }
+        ],
+        "valid": true,
+        "within": 7.04165564764061
+      }
+    ]
+  },
+  "printed": [
+    1.7899,
+    9.184,
+    9.1762,
+    6.5476,
+    6.2903
+  ],
+  "variants": {
+    "equality": true,
+    "capped": null,
+    "chain": 8,
+    "multi": [
+      10.992861906570207,
+      10.934491202332133,
+      8.32796796279579,
+      7.999149916048724
+    ]
+  },
+  "rejected": 6,
+  "keys": [
+    "1",
+    "10",
+    "12",
+    "4",
+    "5"
+  ],
+  "azp": {
+    "values": [
+      3,
+      1,
+      2,
+      2,
+      3,
+      1,
+      2,
+      4,
+      2,
+      3,
+      1,
+      3,
+      1,
+      4
+    ],
+    "metrics": {
+      "betweenRatio": 0.5403534506671094,
+      "initialSS": 7.041655647640608,
+      "lowerSums": [
+        802188,
+        351043,
+        282182,
+        2229815
+      ],
+      "moves": 3,
+      "sizes": [
+        4,
+        4,
+        4,
+        2
+      ],
+      "withinSS": 5.975405141327578
+    }
+  },
+  "boundary": "Fig 11.26 compares regions 1 and 4 only. County 10 has 77,658 residents, so 12 + 4 + 10 falls short of 250,000. The original AZP comparison uses the best feasible assignment, not the random Max-p search.",
+  "source": "assets/demo/Arizona14.geojson",
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "passed": true,
+  "comparisons": 887,
+  "maxError": 0
+}

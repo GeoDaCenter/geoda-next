@@ -3,6 +3,7 @@ import {Plot,style} from './Explore.jsx';
 import {ConditionalMap20} from './ConditionalMap20.jsx';
 import {useCube} from './Cube20.jsx';
 import {Variables68} from './Variables68.jsx';
+import {Smoother112} from './Smoother112.jsx';
 import {Variables40} from './Variables40.jsx';
 import {shortLabel} from './multiview20.mjs';
 import {Explore as titles} from './commands.json';
@@ -46,7 +47,9 @@ function chooseFields(kind,columns,data,facet){
     facet==='box'?['pheal_20','pfood_20','Region','ALTID']:['peduc_20','pfood_20','pch12','ALTID']:
     kind==='pcp'?[...chapter,'pss_20']:chapter;
   if(isDefault(columns,fields))return fields;
-  return Array.from(new Set([data.x,data.y,...columns])).filter(n=>columns.includes(n)).slice(0,fields.length);
+  const chosen=Array.from(new Set([data.x,data.y,...columns])).filter(n=>columns.includes(n)).slice(0,fields.length);
+  if(kind==='conditional'&&chosen.length>=2)return [chosen[0],chosen[1],chosen[2]||chosen[1],chosen[3]||chosen[0]];
+  return chosen;
 }
 function Select({label,options,value,change,visible=label,...attrs}){
   const items=Array.isArray(options)?options.map(v=>[v,v]):Object.entries(options);
@@ -129,6 +132,7 @@ export function Multi20({kind,data,profiles=[],initialFacet='scatter',selected,o
   const [standard,setStandard]=useState(false),[hinge,setHinge]=useState(1.5);
   const [showStats,setStats]=useState(true),[showAxes,setAxes]=useState(true),[digits,setDigits]=useState(2);
   const [regression,setRegression]=useState(true);
+  const [smoother,setSmoother]=useState(null);
   const [constant,fix]=useState(names.length<3);
   const [colorField,setColorField]=useState(bubble?names[2]||names[0]:names[0]);
   const [theme,setTheme]=useState(bubble?'stddev':conditional?'box15':'none');
@@ -137,7 +141,7 @@ export function Multi20({kind,data,profiles=[],initialFacet='scatter',selected,o
   const [hCuts,setHCuts]=useState(defaultCuts),[vCuts,setVCuts]=useState(defaultCuts);
   const definitions=JSON.stringify(profiles);
   const [hm,setHm]=useState(initialFacet==='box'&&names[2]==='Region'?'unique':'geoquantile');
-  const [vm,setVm]=useState(names.length<4||initialFacet==='box'&&names[2]==='Region'?'none':'geoquantile');
+  const [vm,setVm]=useState(cols.length<4||initialFacet==='box'&&names[2]==='Region'?'none':'geoquantile');
   const [hk,setHk]=useState(initialFacet==='map'?2:3),[vk,setVk]=useState(initialFacet==='map'?2:3);
   const [scale,setScale]=useState(1),[opacity,alpha]=useState(.56);
   const [shape,setShape]=useState('rectangle'),[point,ink]=useState(bubble?'#158866':'#2c74b0');
@@ -148,9 +152,9 @@ export function Multi20({kind,data,profiles=[],initialFacet='scatter',selected,o
   executor.current=run;
   const micromap=conditional&&facet==='map';
   const cube=useCube({data,names:cube3?names:[],selected,onSelect,onPreview,onCancel});
-  const min=cube3||conditional?3:2;
+  const min=cube3?3:2;
   const ready=names.length>=min;
-  const [variables,configure]=useState(()=>(bubble||cube3||pc)&&ready?'start':null);
+  const [variables,configure]=useState(()=>(bubble||cube3||pc||conditional)&&ready?'start':null);
   const opening=variables==='start';
   const applyFields=values=>{
     if(cube3)cube.clear();
@@ -158,6 +162,11 @@ export function Multi20({kind,data,profiles=[],initialFacet='scatter',selected,o
     if(bubble){
       fix(!values[2]);setColorField(values[3]);
       setNames(values[2]?values.slice(0,3):values.slice(0,2));
+    }else if(conditional){
+      const [horizontal,vertical,x,y]=values;
+      setNames([x,y||names[1],horizontal||names[2],vertical||names[3]]);
+      setHm(horizontal?(hm==='none'?'geoquantile':hm):'none');
+      setVm(vertical?(vm==='none'?'geoquantile':vm):'none');
     }else setNames(values);
     configure(null);
   };
@@ -168,9 +177,9 @@ export function Multi20({kind,data,profiles=[],initialFacet='scatter',selected,o
     const color=spec(micromap?names[0]:colorField,theme,k,colorCuts);
     const x=conditional?names.slice(0,facet==='scatter'?2:1):bubble&&constant?names.slice(0,2):names;
     const options=conditional?{facet,horizontal:spec(names[2],hm,hk,hCuts),vertical:spec(names[3],vm,vk,vCuts),
-      color:micromap?color:null}:cube3?{neighbors:cube.neighbors,distances:cube.distances}:{color};
+      ...(facet==='scatter'&&smoother?{lowess:smoother}:{}),color:micromap?color:null}:cube3?{neighbors:cube.neighbors,distances:cube.distances}:{color};
     return {model:'multivariate',method:kind,x,options};
-  },[kind,conditional,cube3,bubble,constant,names,theme,colorField,k,hm,vm,hk,vk,facet,micromap,ready,opening,cube.neighbors,cube.distances,definitions,colorCuts,hCuts,vCuts]);
+  },[kind,conditional,cube3,bubble,constant,names,theme,colorField,k,hm,vm,hk,vk,facet,micromap,ready,opening,cube.neighbors,cube.distances,definitions,colorCuts,hCuts,vCuts,smoother]);
   useEffect(()=>{
     if(!request)return;
     let stale=false;
@@ -186,14 +195,20 @@ export function Multi20({kind,data,profiles=[],initialFacet='scatter',selected,o
   const current=answer?.request===request;
   const result=answer?.result;
   useEffect(()=>{
-    if(!onStatistics||!current||!result||!(bubble||cube3))return;
+    if(!onStatistics||!current||!result)return;
+    if(conditional){
+      onStatistics({fields:request.x,smoother:request.options.lowess||null,
+        panels:result.panels.map(({slots,curve})=>({slots,curve}))});
+      return;
+    }
+    if(!(bubble||cube3))return;
     const stats={n:result.n,fields:request.x};
     if(bubble){
       Object.assign(stats,{color:result.color?.theme.field,mean:result.mean,sd:result.sd,scale});
       stats.sample=result.radii.slice(0,5);
     }else stats.pairs=result.pairs;
     onStatistics(stats);
-  },[onStatistics,current,result,request,bubble,cube3,scale]);
+  },[onStatistics,current,result,request,bubble,cube3,conditional,scale]);
   const options=useMemo(()=>result&&({
     kind,columns:data.columns,names:answer.request.x,result,hinge,facet:answer.request.options.facet,
     standard,angles:cube.angles,zoom:cube.zoom,projectTo:cube.projectTo,radius:cube.radius,quality:cube.quality,
@@ -253,12 +268,12 @@ export function Multi20({kind,data,profiles=[],initialFacet='scatter',selected,o
       <div className="xp-title">{titles[kind]}</div>
       <div className="xp-file">{data.name}</div>
       <span className="xp-count">{selected.length} / {data.keys.length} selected</span>
-      {(bubble||cube3||pc)&&ready&&<button data-plot-variables="" onClick={()=>configure('edit')}>Variables…</button>}
+      {(bubble||cube3||pc||conditional)&&ready&&<button data-plot-variables="" onClick={()=>configure('edit')}>Variables…</button>}
       <button data-multi-options="" aria-expanded={panel} onClick={()=>show(!panel)}>Options ▾</button>
       {onClose&&<button onClick={onClose} aria-label="Close plot">Close</button>}
     </div>
-    {variables&&<Selector {...{kind,data}} columns={cols}
-      initial={bubble?[names[0],names[1],constant?'':names[2],colorField]:names}
+    {variables&&<Selector {...{kind,data,facet}} columns={cols}
+      initial={conditional?[hm==='none'?'':names[2],vm==='none'?'':names[3],...names.slice(0,facet==='scatter'?2:1)]:bubble?[names[0],names[1],constant?'':names[2],colorField]:names}
       cancel={()=>opening&&onClose?onClose():configure(null)} apply={applyFields}/>}
     {opening?null:!ready?<div className="xp-empty">Choose a layer with at least {min} numeric variables.</div>:<>
       <div className="xp-row xp-controls">
@@ -290,6 +305,7 @@ export function Multi20({kind,data,profiles=[],initialFacet='scatter',selected,o
           {facet==='box'&&<Select label="Hinge" options={[1.5,3]} value={hinge} change={v=>setHinge(+v)}/>}
           {facet==='scatter'&&<label><input type="checkbox" checked={regression}
             onChange={e=>setRegression(e.target.checked)}/>Linear Smoother</label>}
+          {facet==='scatter'&&<Smoother112 value={smoother} change={setSmoother}/>}
           {micromap&&classify}
         </>}
       </div>
@@ -328,6 +344,7 @@ export function Multi20({kind,data,profiles=[],initialFacet='scatter',selected,o
         <button disabled={!current} onClick={()=>act('categories')}>Save Categories</button>
       </>}
       {cube3&&cube.options}
+      {conditional&&facet==='scatter'&&<Smoother112 menu value={smoother} change={setSmoother}/>}
       {pc&&<label><input type="checkbox" data-pcp-standard="" checked={standard} onChange={e=>setStandard(e.target.checked)}/>View Standardized Data</label>}
       {pc&&<>
         <label><input data-pcp-stats="" type="checkbox" checked={showStats} onChange={e=>setStats(e.target.checked)}/>Display Statistics</label>

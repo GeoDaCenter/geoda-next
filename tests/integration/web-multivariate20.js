@@ -51,7 +51,7 @@ async function ready(kind){
 }
 async function open(kind,facet){
   await menu('Explore',facet?'conditional-'+facet:kind,facet?'conditional':null);
-  if(['bubble','3d','pcp'].includes(kind)){
+  if(['bubble','3d','pcp','conditional'].includes(kind)){
     await click(plot(kind)+' [data-variables40][open] [data-variable-ok]');
     await wait(()=>!q(plot(kind)+' [data-variables40]'),kind+' accept variables');
   }

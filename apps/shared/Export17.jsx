@@ -37,13 +37,15 @@ export async function writeFile({bytes,extension},name,epoch,rev) {
 export function Export17({initial,stats,client,close}) {
   const {epoch,rev,selectedSlots,selected,rows,project}=stats;
   const layers=project?.layers || [];
-  const spatial=!!layers.find(l=>l.active)?.epsg;
+  const source=layers.find(l=>l.active)?.epsg;
+  const spatial=!!source;
   const selectedOnly=initial==='export-selected';
   const [name,setName]=useState(stats.name.replace(/[/\\:]/g,'_')+(selectedOnly?' selected':' copy'));
   const [format,setFormat]=useState(spatial?'geojson':'csv');
   const [coordinates,setCoordinates]=useState(false);
-  const [code,updateCode]=useState('4326');
-  const [definition,setDefinition]=useState(proj4(4326));
+  const [version,setVersion]=useState('2');
+  const [code,updateCode]=useState(String(source||4326));
+  const [definition,setDefinition]=useState(()=>proj4(source||4326));
   function setCode(value){
     updateCode(value);
     try{setDefinition(proj4(parseCRS(value)));}catch{setDefinition('');}
@@ -106,6 +108,7 @@ export function Export17({initial,stats,client,close}) {
       const result=await request({
         op:selectedOnly?'exportSelected':'export',format,epsg,
         ...(selectedOnly && {slots:Array.from(selectedSlots)}),
+        ...(format==='gml' && {version,layerName:base}),
         coordinates:spatial && format==='csv' && coordinates,
       });
       if (!latest.current || latest.current.epoch!==epoch ||
@@ -138,11 +141,20 @@ export function Export17({initial,stats,client,close}) {
             onChange={e=>setCoordinates(e.target.checked)}/> Include geometry (X / Y for points, WKT for polygons)
         </label>}
         {format==='geojson' && <small className="tool-wide">GeoJSON uses WGS 84. Choose GeoPackage or Shapefile to change the CRS.</small>}
-        {format==='gml'&&<small className="tool-wide">GML 2 includes geometry and attributes in one XML file. Unsupported XML field characters are replaced with underscores.</small>}
+        {format==='gml'&&<>
+          <label>GML version
+            <select id="export-gml" value={version} onChange={e=>setVersion(e.target.value)}>
+              <option value="2">GML 2 · MultiPolygon</option>
+              <option value="3.2">GML 3.2 · MultiSurface</option>
+            </select>
+          </label>
+          <small className="tool-wide">Geometry and attributes are written together. Field names are adjusted for XML compatibility.</small>
+        </>}
         {format==='shp' && <small className="tool-wide">Open the ZIP directly or extract its files. Includes SHP, SHX, DBF, PRJ, UTF-8 CPG and the field name mapping.</small>}
         {['shp','dbf'].includes(format) && <small className="tool-wide">DBF names shorten to 10 characters, with up to 15 decimal places. Choose GeoPackage for full precision.</small>}
         {projected && <>
           <label>Coordinate reference system
+            {source && <small>Source EPSG:{source}</small>}
             <select id="export-crs" value={Object.hasOwn(projections,code)?code:'custom'}
                 onChange={e=>setCode(e.target.value==='custom'?'':e.target.value)}>
               {Object.entries(projections).map(([n,text])=><option key={n} value={n}>{text}</option>)}

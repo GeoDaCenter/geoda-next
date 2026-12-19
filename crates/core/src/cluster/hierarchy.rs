@@ -42,6 +42,8 @@ struct Options {
     explain: bool,
     #[serde(default)]
     legacy_ward: bool,
+    #[serde(default)]
+    dissimilarity: bool,
 }
 
 fn slot(i: usize, j: usize) -> usize {
@@ -155,6 +157,70 @@ fn linkage(rows: &Rows, method: Linkage, city: bool) -> Result<Vec<Merge>, Strin
     Ok(joins)
 }
 
+// Textbook II §5.2. Count each distinct pair once. Splitting its distance
+// equally between the two observations recovers T_i, W_i and B_i without
+// allocating a separate distance matrix for every dendrogram cut.
+struct PairDistances {
+    pairs: Vec<(f64, f64)>,
+    city: bool,
+}
+
+impl PairDistances {
+    fn new(z: &Rows, city: bool) -> Result<Self, String> {
+        let n = z.len();
+        let mut pairs = Vec::with_capacity(n * (n - 1) / 2);
+        for (i, a) in z.iter().enumerate() {
+            for b in &z[..i] {
+                let sq = squared(a, b);
+                let d = if city {
+                    a.iter().zip(b).map(|(x, y)| (x - y).abs()).sum::<f64>()
+                } else {
+                    libm::sqrt(sq)
+                };
+                if !d.is_finite() || !sq.is_finite() {
+                    return Err("Distance overflow. Standardize the variables.".into());
+                }
+                pairs.push((d, sq));
+            }
+        }
+        Ok(Self { pairs, city })
+    }
+
+    fn inspect(&self, labels: &[usize], sizes: &[usize]) -> Result<Value, String> {
+        let n = labels.len();
+        let mut contributions = vec![[0.; 2]; n];
+        let mut nearest = vec![[None; 2]; n];
+        let mut counts = [0usize; 2];
+        let mut sums = [0.; 2];
+        let mut within_ss = 0.;
+        for i in 0..n {
+            for j in 0..i {
+                let (d, sq) = self.pairs[slot(i, j)];
+                let part = usize::from(labels[i] != labels[j]);
+                counts[part] += 1;
+                sums[part] += d;
+                if part == 0 {
+                    within_ss += sq / sizes[labels[i] - 1] as f64;
+                }
+                for (a, b) in [(i, j), (j, i)] {
+                    contributions[a][part] += d / 2.;
+                    let item = &mut nearest[a][part];
+                    if item.is_none_or(|(_, distance)| d < distance) {
+                        *item = Some((b, d));
+                    }
+                }
+            }
+        }
+        let total = sums[0] + sums[1];
+        if !total.is_finite() || !within_ss.is_finite() {
+            return Err("Pair sums overflow. Standardize the variables.".into());
+        }
+        Ok(json!({"metric":if self.city{"manhattan"}else{"euclidean"},
+            "total":total,"within":sums[0],"between":sums[1],"counts":counts,"withinSS":within_ss,
+            "contributions":contributions,"nearest":nearest}))
+    }
+}
+
 fn summary(
     rows: &Rows,
     raw: &Rows,
@@ -162,7 +228,8 @@ fn summary(
     k: usize,
     size_order: bool,
     total: f64,
-) -> Value {
+    distances: Option<&PairDistances>,
+) -> Result<Value, String> {
     let n = rows.len();
     let mut parent: Vec<_> = (0..2 * n).collect();
     for (i, &(a, b, _)) in merges[..n - k].iter().enumerate().rev() {
@@ -193,8 +260,12 @@ fn summary(
     }
     let within = groups.iter().sum::<f64>();
     let between = total - within;
-    json!({"labels":labels,"k":k,"sizes":sizes,"groups":groups,"centers":centers,
-        "within":within,"total":total,"between":between,"ratio":between/total})
+    let mut cut = json!({"labels":labels,"k":k,"sizes":sizes,"groups":groups,"centers":centers,
+        "within":within,"total":total,"between":between,"ratio":between/total});
+    if let Some(d) = distances {
+        cut["loss"] = d.inspect(&labels, &sizes)?;
+    }
+    Ok(cut)
 }
 
 // Keep the explainer independent of the selected clustering engine. Rebuild each
@@ -277,11 +348,16 @@ pub(crate) fn run(ds: &Dataset, x: &[String], k: usize, options: &Value) -> Resu
     if x.is_empty() || x.len() > 32 || n > 1_000_000 / x.len() {
         return Err("Select 1–32 variables and at most one million cells.".into());
     }
+    if o.dissimilarity && n > 1024 {
+        return Err("Pairwise loss tables support up to 1,024 observations.".into());
+    }
     if o.explain && n > 32 {
         return Err("Step-by-step linkage tables support up to 32 observations.".into());
     }
     if o.legacy_ward && (o.linkage != Linkage::Ward || n > 5000) {
-        return Err("Original GeoDa Ward supports Ward linkage and up to 5000 observations.".into());
+        return Err(
+            "Original GeoDa Ward supports Ward linkage and up to 5000 observations.".into(),
+        );
     }
     let city = o.distance == Some(Distance::Manhattan);
     if o.linkage == Linkage::Ward && city {
@@ -304,11 +380,23 @@ pub(crate) fn run(ds: &Dataset, x: &[String], k: usize, options: &Value) -> Resu
     };
     let mut result = json!({"model":"ward","x":x,"n":n,"options":options});
     let mut cuts = vec![];
+    let distances = o
+        .dissimilarity
+        .then(|| PairDistances::new(&z, city))
+        .transpose()?;
     for at in 2..=20.min(n) {
         if n > 5000 && at != k {
             continue;
         }
-        let cut = summary(&z, &raw, &merges, at, o.order != Some(Order::Source), total);
+        let cut = summary(
+            &z,
+            &raw,
+            &merges,
+            at,
+            o.order != Some(Order::Source),
+            total,
+            distances.as_ref(),
+        )?;
         if at == k {
             result
                 .as_object_mut()

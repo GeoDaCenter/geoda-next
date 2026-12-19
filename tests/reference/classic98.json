@@ -1,0 +1,233 @@
+{
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "files": {
+    "DataViewer/CustomClassifPtree.cpp": "cb284027d273c0475039faa9b49c3843cac556967d5ea1b45954a38cec96cf57",
+    "Explore/CatClassification.cpp": "ba5bd5df067f5e14f8d8b3f546aed2e6c35b426b0c70d49b309448d21b4ee8df"
+  },
+  "fixture": "d22fafa06bcae23a08272cb20a2d5a06d75f6b86b54b05f78323757205a2ec6c",
+  "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<project><title>Ceara</title><layers><layer>\n    \n    \n    <datasource><type>GeoJSON</type><path>Ceara.geojson</path></datasource><layername>Ceara</layername><title>Ceara</title><custom_classifications><classification_definition><title>IBEU &amp; Services</title><type>custom</type><num_cats>5</num_cats><automatic_labels>false</automatic_labels><assoc_db_fld_name>sanitation</assoc_db_fld_name><uniform_dist_min>0</uniform_dist_min><uniform_dist_max>1</uniform_dist_max><breaks><break>0.40000000000000002</break><break>0.59999999999999998</break><break>0.80000000000000004</break><break>0.90000000000000002</break></breaks><names><name>Very low</name><name>Low</name><name>Moderate</name><name>High</name><name>Very high</name></names><colors/><color_scheme>sequential</color_scheme></classification_definition></custom_classifications></layer></layers></project>",
+  "colors": {
+    "sequential": {
+      "2": [
+        "#fec44f",
+        "#d95f0e"
+      ],
+      "3": [
+        "#fff7bc",
+        "#fec44f",
+        "#d95f0e"
+      ],
+      "4": [
+        "#ffffd4",
+        "#fed98e",
+        "#fe9929",
+        "#cc4c02"
+      ],
+      "5": [
+        "#ffffd4",
+        "#fed98e",
+        "#fe9929",
+        "#d95f0e",
+        "#993404"
+      ],
+      "6": [
+        "#ffffd4",
+        "#fee391",
+        "#fec44f",
+        "#fe9929",
+        "#d95f0e",
+        "#993404"
+      ],
+      "7": [
+        "#ffffd4",
+        "#fee391",
+        "#fec44f",
+        "#fe9929",
+        "#ec7014",
+        "#cc4c02",
+        "#8c2d04"
+      ],
+      "8": [
+        "#ffffe5",
+        "#fff7bc",
+        "#fee391",
+        "#fec44f",
+        "#fe9929",
+        "#ec7014",
+        "#cc4c02",
+        "#8c2d04"
+      ],
+      "9": [
+        "#ffffe5",
+        "#fff7bc",
+        "#fee391",
+        "#fec44f",
+        "#fe9929",
+        "#ec7014",
+        "#cc4c02",
+        "#993404",
+        "#662506"
+      ],
+      "10": [
+        "#ffffe5",
+        "#fff7bc",
+        "#fee391",
+        "#fec44f",
+        "#fe9929",
+        "#ec7014",
+        "#cc4c02",
+        "#993404",
+        "#662506",
+        "#501105"
+      ]
+    },
+    "diverging": {
+      "2": [
+        "#67a9cf",
+        "#ef8a62"
+      ],
+      "3": [
+        "#67a9cf",
+        "#f7f7f7",
+        "#ef8a62"
+      ],
+      "4": [
+        "#0571b0",
+        "#92c5de",
+        "#f4a582",
+        "#ca0020"
+      ],
+      "5": [
+        "#0571b0",
+        "#92c5de",
+        "#f7f7f7",
+        "#f4a582",
+        "#ca0020"
+      ],
+      "6": [
+        "#2166ac",
+        "#67a9cf",
+        "#d1e5f0",
+        "#fddbc7",
+        "#ef8a62",
+        "#b2182b"
+      ],
+      "7": [
+        "#2166ac",
+        "#67a9cf",
+        "#d1e5f0",
+        "#f7f7f7",
+        "#fddbc7",
+        "#ef8a62",
+        "#b2182b"
+      ],
+      "8": [
+        "#2166ac",
+        "#4393c3",
+        "#92c5de",
+        "#d1e5f0",
+        "#fddbc7",
+        "#f4a582",
+        "#d6604d",
+        "#b2182b"
+      ],
+      "9": [
+        "#2166ac",
+        "#4393c3",
+        "#92c5de",
+        "#d1e5f0",
+        "#f7f7f7",
+        "#fddbc7",
+        "#f4a582",
+        "#d6604d",
+        "#b2182b"
+      ],
+      "10": [
+        "#053061",
+        "#2166ac",
+        "#4393c3",
+        "#92c5de",
+        "#d1e5f0",
+        "#fddbc7",
+        "#f4a582",
+        "#d6604d",
+        "#b2182b",
+        "#67001f"
+      ]
+    },
+    "qualitative": {
+      "2": [
+        "#1f78b4",
+        "#fb9a99"
+      ],
+      "3": [
+        "#a6cee3",
+        "#1f78b4",
+        "#b2df8a"
+      ],
+      "4": [
+        "#a6cee3",
+        "#1f78b4",
+        "#b2df8a",
+        "#33a02c"
+      ],
+      "5": [
+        "#a6cee3",
+        "#1f78b4",
+        "#b2df8a",
+        "#33a02c",
+        "#fb9a99"
+      ],
+      "6": [
+        "#a6cee3",
+        "#1f78b4",
+        "#b2df8a",
+        "#33a02c",
+        "#fb9a99",
+        "#e31a1c"
+      ],
+      "7": [
+        "#a6cee3",
+        "#1f78b4",
+        "#b2df8a",
+        "#33a02c",
+        "#fb9a99",
+        "#e31a1c",
+        "#fdbf6f"
+      ],
+      "8": [
+        "#a6cee3",
+        "#1f78b4",
+        "#b2df8a",
+        "#33a02c",
+        "#fb9a99",
+        "#e31a1c",
+        "#fdbf6f",
+        "#ff7f00"
+      ],
+      "9": [
+        "#a6cee3",
+        "#1f78b4",
+        "#b2df8a",
+        "#33a02c",
+        "#fb9a99",
+        "#e31a1c",
+        "#fdbf6f",
+        "#ff7f00",
+        "#cab2d6"
+      ],
+      "10": [
+        "#a6cee3",
+        "#1f78b4",
+        "#b2df8a",
+        "#33a02c",
+        "#fb9a99",
+        "#e31a1c",
+        "#fdbf6f",
+        "#ff7f00",
+        "#cab2d6",
+        "#6a3d9a"
+      ]
+    }
+  }
+}

@@ -3,6 +3,7 @@ import { arm, advance, inside, outline } from '../shared/rectangle.mjs';
 import { calculatorSpec } from '../shared/rates19.cjs';
 import { shapes, mapTools, rateTools } from '../shared/Brush17.cjs';
 import { BrushMenu } from './Brush17.jsx';
+import {recentFiles,browserSource} from '../shared/recent101.cjs';
 import { Connect } from '../shared/Connect.jsx';
 import { Studies } from './Studies.jsx';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -198,12 +199,22 @@ function Workspace({ core, initial, ready }) {
     }
   }
   const [picker, setPicker] = useState(false);
+  const [recent]=useState(()=>recentFiles());
+  function recentAction(action,id){
+    return recent.act(action,id,async({files})=>{
+      if(opening.current)throw Error('Wait for the active operation.');
+      try{
+        await Promise.all(files.map(f=>f.slice(0,1).arrayBuffer()));
+      }catch{throw Error('File unavailable or changed. Choose it again from File.');}
+      await pick(files,false);
+    });
+  }
   async function openPractice(name){
     try{
       const response=await fetch('./practice/'+encodeURIComponent(name));
       if(!response.ok)throw Error('Exercise data unavailable: '+name);
       if(name.endsWith('.gpkg'))return await response.arrayBuffer();
-      await pick([new File([await response.blob()],name)],false);
+      await pick([new File([await response.blob()],name)],false,null);
     }catch(e){if(name.endsWith('.gpkg'))throw e;report(e)}
   }
   function openSample(name) {
@@ -214,7 +225,7 @@ function Workspace({ core, initial, ready }) {
     input.current.accept=fileTypes.accept(type);
     input.current.click();
   }
-  async function pick(files, add) {
+  async function pick(files, add, source=add?null:browserSource(files)) {
     if(files.length===1&&tabular65.extensions.test(files[0].name)){
       if(opening.current)return;
       opening.current=true;
@@ -222,21 +233,21 @@ function Workspace({ core, initial, ready }) {
       try{
         if(/\.xls$/i.test(files[0].name))throw Error(tabular65.legacy);
         const book=await readTable(files[0]);
-        setCsv({files,book,add});
+        setCsv({files,book,add,source});
         setError('');
       }catch(e){report(e);}
       finally{opening.current=false;setLoading(false);}
       return;
     }
-    if (files.length !== 1 || !/\.(csv|tsv)$/i.test(files[0].name)) return load(files, undefined, add);
+    if (files.length !== 1 || !/\.(csv|tsv)$/i.test(files[0].name)) return load(files, undefined, add, source);
     try {
       const text = await files[0].slice(0, 65536).text();
-      setCsv({ files, text, add });
+      setCsv({ files, text, add, source });
     } catch (e) {
       report(e);
     }
   }
-  async function load(files, options, add = false) {
+  async function load(files, options, add = false, source) {
     if (opening.current || !files?.length) return;
     cancel();
     opening.current = true;
@@ -244,7 +255,9 @@ function Workspace({ core, initial, ready }) {
     try {
       if (files.length === 1 && /\.(gpkg|fgb|gml)$/i.test(files[0].name))
         files = [await convertSpatial(files[0])];
-      apply(await core.open(files, options, add));
+      const opened=await core.open(files, options, add);
+      apply(opened);
+      if(source)recent.remember(source,opened.scene.project);
       setError('');
     } catch (e) {
       report(e);
@@ -629,11 +642,11 @@ function Workspace({ core, initial, ready }) {
           onCancel={() => setCsv(null)}
           onImport={(options,preview) => {
             setCsv(null);
-            load(preview?[preview.file]:csv.files, options, csv.add);
+            load(preview?[preview.file]:csv.files, options, csv.add, csv.source);
           }}
         />
       )}
-      {picker && <Connect onPractice={openPractice} onWeb={bytes=>load([new File([bytes],'Web Features.geojson')])} onPackage={async(bytes,layer)=>{
+      {picker && <Connect onRecent={recentAction} onPractice={openPractice} onWeb={bytes=>load([new File([bytes],'Web Features.geojson')])} onPackage={async(bytes,layer)=>{
         const result=await packageFile(bytes,layer);
         if(layer===null)return result;
         await load([result]);
@@ -669,6 +682,7 @@ function Workspace({ core, initial, ready }) {
             selectedSlots: selected,
             rows: rowCount,
             hasAnalysis: hasSpatial,
+            activeEpsg:active?.epsg,
             activeWeights:project.activeWeights, weightNames:project.weightNames,
           }}
           onSample={openSample}

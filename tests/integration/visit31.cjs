@@ -53,6 +53,11 @@ async function activeStudy(kind){
   for(let i=0;i<400;i++){
     const frame=document.querySelector('[data-study="'+kind+'"]');
     if(frame?.dataset.count==='1'&&frame.innerText.trim().length>4) {
+      if(kind==='conditional'&&frame.querySelector('[data-variables40]')){
+        frame.querySelector('[data-variable-ok]').click();
+        await new Promise(resolve=>setTimeout(resolve,20));
+        continue;
+      }
       if(frame.querySelector('[role=alert]')?.textContent)throw Error(frame.innerText.slice(-240));
       return frame.dataset.study;
     }

@@ -21,6 +21,7 @@ struct Settings {
     assess: bool,
     ceara_mercator: bool,
     compare_scale: bool,
+    trace_repair: bool,
     indicator: String,
     starts: usize,
     iterations: usize,
@@ -40,6 +41,7 @@ impl Default for Settings {
             assess: false,
             ceara_mercator: false,
             compare_scale: false,
+            trace_repair: false,
             indicator: String::new(),
             starts: 150,
             iterations: 1000,
@@ -113,7 +115,50 @@ fn counts(adj: &[Vec<usize>], labels: &[usize], k: usize) -> Vec<usize> {
     parts(adj, labels, k).iter().map(Vec::len).collect()
 }
 
+// GeoDa rebuilds the heap between choices as core sizes change. In
+// libc++ a tied left child rises when building, and ties stay in place
+// on the final upward adjustment. This also fixes the order of equal
+// candidates after a prior choice changed the backing array.
+fn serial_group(groups: &mut Vec<usize>, core_size: impl Fn(usize) -> usize) -> usize {
+    let child = |a: &[usize], i: usize| {
+        let left = 2 * i + 1;
+        if left >= a.len() {
+            None
+        } else if left + 1 < a.len() && core_size(a[left + 1]) < core_size(a[left]) {
+            Some(left + 1)
+        } else {
+            Some(left)
+        }
+    };
+    for root in (0..groups.len() / 2).rev() {
+        let mut at = root;
+        while let Some(j) = child(groups, at) {
+            if core_size(groups[j]) > core_size(groups[at]) {
+                break;
+            }
+            groups.swap(j, at);
+            at = j;
+        }
+    }
+    let chosen = groups[0];
+    let mut at = 0;
+    while let Some(j) = child(groups, at) {
+        groups[at] = groups[j];
+        at = j;
+    }
+    let last = groups.pop().unwrap();
+    if at < groups.len() {
+        while at > 0 && core_size(groups[(at - 1) / 2]) > core_size(last) {
+            groups[at] = groups[(at - 1) / 2];
+            at = (at - 1) / 2;
+        }
+        groups[at] = last;
+    }
+    chosen
+}
+
 struct Repair {
+    trace: bool,
     sets: Vec<Vec<usize>>,
     owner: Vec<usize>,
     anchor: Vec<usize>,
@@ -124,9 +169,13 @@ impl Repair {
     fn move_part(&mut self, adj: &[Vec<usize>], id: usize) -> Result<(), String> {
         let mut best = None;
         let mut largest = 0;
+        let mut targets = vec![];
         for &i in &self.sets[id] {
             for &j in &adj[i] {
                 let other = self.lookup[j];
+                if self.trace && other != id && !targets.contains(&other) {
+                    targets.push(other);
+                }
                 if other != id && self.sets[other].len() > largest {
                     best = Some(other);
                     largest = self.sets[other].len();
@@ -138,8 +187,15 @@ impl Repair {
         let from = self.owner[id];
         let to = self.owner[dest];
         let slots = std::mem::take(&mut self.sets[id]);
-        self.moves
-            .push(json!({"from":from+1,"to":to+1,"slots":slots}));
+        let mut detail = json!({"from":from+1,"to":to+1,"slots":slots});
+        if self.trace {
+            detail["targets"] = json!(targets
+                .iter()
+                .map(|&t| json!({"group":self.owner[t]+1,"slots":self.sets[t]}))
+                .collect::<Vec<_>>());
+            detail["choice"] = json!(targets.iter().position(|&v| v == dest));
+        }
+        self.moves.push(detail);
         for i in slots {
             self.lookup[i] = dest;
             self.sets[dest].push(i);
@@ -153,6 +209,7 @@ impl Repair {
         adj: &[Vec<usize>],
         labels: &[usize],
         k: usize,
+        trace: bool,
     ) -> Result<(Vec<usize>, Vec<Value>), String> {
         let mut s = Self {
             sets: vec![],
@@ -160,6 +217,7 @@ impl Repair {
             anchor: vec![],
             lookup: vec![0; labels.len()],
             moves: vec![],
+            trace,
         };
         let mut surrounded = vec![];
         for (g, cc) in parts(adj, labels, k).into_iter().enumerate() {
@@ -210,10 +268,14 @@ impl Repair {
             }
             let mut groups: Vec<_> = (0..k).filter(|&g| !candidates[g].is_empty()).collect();
             while !groups.is_empty() {
-                let at = (0..groups.len())
-                    .min_by_key(|&i| s.sets[s.anchor[groups[i]]].len())
-                    .unwrap();
-                let g = groups.swap_remove(at);
+                let g = if trace {
+                    serial_group(&mut groups, |i| s.sets[s.anchor[i]].len())
+                } else {
+                    let at = (0..groups.len())
+                        .min_by_key(|&i| s.sets[s.anchor[groups[i]]].len())
+                        .unwrap();
+                    groups.swap_remove(at)
+                };
                 for &i in &candidates[g] {
                     if s.anchor[g] != i && s.sets[i].len() == size {
                         s.move_part(adj, i)?;
@@ -443,6 +505,11 @@ pub(crate) fn run(
     if n < 2 || n > 5000 || x.len() > 30 || (!o.indicator.is_empty() && o.mode != "repair") {
         return Err("Choose 2–5,000 observations and up to 30 attributes.".into());
     }
+    if o.trace_repair && (o.mode != "repair" || n > 512) {
+        return Err(
+            "The Make Spatial walkthrough supports up to 512 observations in repair mode.".into(),
+        );
+    }
     if (o.ceara_mercator || o.compare_scale) && o.mode != "only" {
         return Err(
             "Use centroid-only clustering to compare coordinate scales or apply Ceará Mercator."
@@ -653,7 +720,23 @@ pub(crate) fn run(
         if counts(&adj, &vec![0; n], 1)[0] > 1 {
             return Err("Make Spatial requires a connected weights graph.".into());
         }
-        (labels, moves) = Repair::run(&adj, &labels, o.k)?;
+        let mut state = labels.clone();
+        (labels, moves) = Repair::run(&adj, &labels, o.k, o.trace_repair)?;
+        if o.trace_repair {
+            for m in &mut moves {
+                let next = m["to"].as_u64().unwrap() as usize - 1;
+                for slot in m["slots"].as_array().unwrap() {
+                    state[slot.as_u64().unwrap() as usize] = next;
+                }
+                let centers = means(&rows, &state, o.k).0;
+                m["withinSS"] = json!(state
+                    .iter()
+                    .zip(&rows)
+                    .map(|(&g, row)| squared(row, &centers[g]))
+                    .sum::<f64>());
+                m["components"] = json!(counts(&adj, &state, o.k));
+            }
+        }
     }
     let mut result = report(&rows, &names, &labels, o.k, &adj)?;
     result["spatial"] = json!({"mode":o.mode,"trace":trace,"weight":chosen,

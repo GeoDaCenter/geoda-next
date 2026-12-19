@@ -1,6 +1,7 @@
 import React,{useState,useMemo} from 'react';
 import {scoreMap, ScoreLegend, ZoomTree} from './Scores78.jsx';
 import {Hierarchy56} from './Hierarchy56.jsx';
+import {Borders94} from './Borders94.jsx';
 import {Reachability51} from './Reachability51.jsx';
 import {HeatMenu51,HeatCircles51} from './HeatMenu51.jsx';
 import {RegionFields,regionInputs,regionStyle} from './Spatial21.jsx';
@@ -216,6 +217,7 @@ export function DensityResults({data,result:r,o,fields,run,selected,onSelect,onP
     {chosen.length>0&&<div className="d30-choices">
       {chosen.map(([id,ids])=>cluster(ids,id?'C'+id:'Noise',id))}
     </div>}
+    {r.borders&&<Borders94 key={r.groups.length} {...{data,o,result:r,mode,...link}}/>}
     {r.inspection&&<Reachability51 {...{data,o,result:r,...link}}/>}
     {(hdb||r.pruning)&&<Hierarchy56 {...{data,o,result:r,palette,...link}}/>}
     {hdb&&<label>Display

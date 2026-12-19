@@ -13,7 +13,7 @@ async function exercise71(task){
     throw Error(task+' '+label+' '+root()?.innerText.slice(-160));
   }
   async function click(s){
-    await wait(()=>q(s)?.matches(':enabled')||q(s)?.tagName==='summary',s);
+    await wait(()=>q(s)?.matches(':enabled, summary'),s);
     q(s).click();await tick();
   }
   async function set(s,value){
@@ -26,12 +26,37 @@ async function exercise71(task){
   }
   const moved=n=>wait(()=>+root().dataset.count===n&&all('[data-scatter] [fill="#ff6313"]').length===n&&
     all('[data-replay-locations] [fill="#ff6313"]').length===n,'linked map '+n);
-  if(task==='tree'){
+  if(task==='tree'||task==='entropy'){
     await set('[data-inspect-force]','66');
     if(!q('[data-legacy-vp]').checked)await click('[data-legacy-vp]');
     await click('button[type=submit]');
     await wait(()=>q('[data-forces="66"]'),'focal row');
     await click('[data-replay-map]');
+  }
+  if(task==='entropy'||task==='gaussian'){
+    const info={};
+    if(task==='entropy'){
+      await click('[data-information] summary');
+      info.examples=all('[data-distribution]').map(row=>[+row.dataset.h,+row.dataset.book]);
+      const kl=()=>+q('[data-divergence]').dataset.divergence;
+      info.kl=[kl()];
+      await click('[data-reverse-p]');info.kl.push(kl());
+      await set('[data-from-p]','0');await set('[data-to-q]','1');info.kl.push(kl());
+    }else await set('[data-kernel]','gaussian');
+    const n=task==='entropy'?8:27;
+    await click('[data-mass-cut="'+(n===8 ? .5 : .9)+'"]');
+    await moved(n);
+    q(task==='entropy'?'[data-information] summary':'[data-effective]').scrollIntoView({block:task==='entropy'?'start':'center'});
+    const {beta,effective}=q('[data-effective]').dataset;
+    return {...info,beta:+beta,effective:+effective,size:all('[data-neighbor-rank]').length,
+      cumulative:+q('[data-neighbor-rank="'+(n-2)+'"]').dataset.total};
+  }
+  if(task==='pair'){
+    await click('[data-neighbor-rank="1"] button');
+    await moved(2);
+    return {probability:+q('[data-neighbor-rank="1"]').dataset.probability};
+  }
+  if(task==='tree'){
     await click('[data-angle="0"]');
     const exact=all('[data-box]').length;
     await click('[data-angle="0.8"]');
@@ -75,4 +100,4 @@ async function visit71(h){
   await h.close();
   return r;
 }
-module.exports={visit71};
+module.exports={visit71,exercise71};

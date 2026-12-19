@@ -1,0 +1,36 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "2/11": {
+      "sections": [
+        "2/11.3.1.1"
+      ],
+      "result": {
+        "forced": [
+          9,
+          13
+        ],
+        "linked": [
+          2,
+          5
+        ],
+        "trials": 4,
+        "feasible": 3,
+        "initialSS": 7.041655647640608,
+        "withinSS": 5.975405141327579,
+        "boundary": "Fig 11.26 compares regions 1 and 4 only. County 10 has 77,658 residents, so 12 + 4 + 10 falls short of 250,000. The original AZP comparison uses the best feasible assignment, not the random Max-p search."
+      }
+    }
+  },
+  "negativeControls": 11,
+  "evidence": {
+    "native-visit91": "c440554e24c87a611812e31cac4f19f13b4593e2f10bf3ef2396c432a5a9f463",
+    "web-visit91": "bd1334e52901f1116a6c955fc90ae7d08fabf864ffd85e4175c3858d5924c155",
+    "enclaves91": "a993e9d4863250a21325d971217f168f970f6c10c90c26fca1ab6d4a1ad84774"
+  },
+  "screenshots": {
+    "enclaves91": "bdb77f2611dc444ad6a475ca6f39df3169269984e233144af6d549f2c39bc49d",
+    "feasible91": "eaa18523b0842776a402f67350ea59bbdc4aca8a8b4c9415a012ebd2d18e4841"
+  }
+}
