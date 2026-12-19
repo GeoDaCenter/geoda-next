@@ -4,6 +4,20 @@ const os = require('node:os');
 const path = require('node:path');
 const {createSession, rpc, version, readSpatial} = require('../shared/sql-client.cjs');
 
+const activeWorkers = new Map();
+const directories = new Set();
+async function remove(directory) {
+  await fs.rm(directory, {recursive:true,force:true});
+  directories.delete(directory);
+}
+// Electron exits immediately with app.exit. Finish worker and staging file
+// cleanup first, including an in-flight export when the toolbar is closed.
+async function shutdown() {
+  const workers = Array.from(activeWorkers);
+  for (const [worker] of workers) worker.kill();
+  await Promise.all(workers.map(([,done])=>done));
+  await Promise.allSettled(Array.from(directories,remove));
+}
 function start() {
   // Keep the native DB off Electron's event loop. Terminating the process
   // cancels even a long-running native query or a stalled extension call.
@@ -13,7 +27,12 @@ function start() {
     env: {...process.env, TMPDIR:tmp, ELECTRON_RUN_AS_NODE:'1'},
     serialization:'advanced',
   });
-  worker.once('exit', () => fs.rm(tmp,{recursive:true,force:true}).catch(e => console.warn(e.message)));
+  directories.add(tmp);
+  activeWorkers.set(worker, new Promise(resolve => worker.once('close', async () => {
+    try { await remove(tmp); } catch (e) { console.warn(e.message); }
+    activeWorkers.delete(worker);
+    resolve();
+  })));
   return rpc(message => worker.send(message), () => worker.kill(), (receive, failed) => {
     worker.on('message', receive);
     worker.on('exit', () => failed(Error('The database process stopped.')));
@@ -27,7 +46,9 @@ module.exports = function database(send, state) {
   async function snapshot(epoch) {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'geoda-ipc-'));
     const request = ++serial;
-    let timeout;
+    let timeout, handedOff = false;
+    directories.add(directory);
+    const cleanup = () => remove(directory);
     try {
       const result = await new Promise((resolve, reject) => {
         pending.set(request, resolve);
@@ -36,14 +57,17 @@ module.exports = function database(send, state) {
       });
       if (result.error) throw Error(result.error);
       if (result.epoch !== epoch || result.keys.length !== state().rows) throw Error('Stale Arrow export');
-      const layers = [];
-      for (let i=0; i<result.layers; i++)
-        layers.push(await fs.readFile(path.join(directory, i+'.arrow')));
-      return {keys: result.keys, layers};
+      // Only send private file descriptors to the SQL child. No whole-layer
+      // Buffer is read, cloned or re-serialized by Electron.
+      const layers = Array.from({length:result.layers}, (_, i) => ({
+        file:path.join(directory, i+'.arrow'), batches:result.batches[i],
+      }));
+      handedOff = true;
+      return {keys:result.keys, layers, cleanup};
     } finally {
       clearTimeout(timeout);
       pending.delete(request);
-      await fs.rm(directory, {recursive:true,force:true});
+      if (!handedOff) await cleanup();
     }
   }
   const db = createSession({
@@ -62,7 +86,8 @@ module.exports = function database(send, state) {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'geoda-gdal-'));
     const name = path.parse(file).name + '.geojson';
     const target = path.join(directory, name);
-    const cleanup = () => fs.rm(directory, {recursive:true,force:true});
+    directories.add(directory);
+    const cleanup = () => remove(directory);
     try {
       await fs.writeFile(target, geojson, {flag:'wx'});
       return {target,cleanup};
@@ -71,5 +96,5 @@ module.exports = function database(send, state) {
       throw e;
     }
   }
-  return {...db, convert, complete: result => pending.get(result.request)?.(result)};
+  return {...db, convert, shutdown, complete: result => pending.get(result.request)?.(result)};
 };

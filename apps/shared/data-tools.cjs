@@ -1,0 +1,260 @@
+// Database side of the shared Table tools, used in either isolated SQL service.
+// Output is a proposal: the project applies it after checking its epoch and keys.
+const { literal } = require('../sql/common.cjs');
+
+const predicates = new Map([
+  ['intersects', 'ST_Intersects'], ['within', 'ST_Within'], ['contains', 'ST_Contains'],
+  ['touches', 'ST_Touches'], ['covers', 'ST_Covers'], ['coveredby', 'ST_CoveredBy'],
+]);
+const aggregates = new Map([
+  ['avg', 'avg'], ['sum', 'sum'], ['min', 'min'], ['max', 'max'],
+  ['median', 'median'], ['stddev', 'stddev_pop'],
+]);
+const numeric = /^(?:U?(?:(?:TINY|SMALL|BIG|HUGE)?INT(?:EGER)?)|FLOAT|DOUBLE|DECIMAL\(\d+,\d+\))$/;
+const projectTable = /^(geoda|layer_[0-9]+)$/i;
+const projectKey = '__geoda_id';
+const bytes = new TextEncoder();
+const ident = name => '"' + name.replaceAll('"', '""') + '"';
+
+function label(value, kind) {
+  const s = typeof value === 'string' && value.trim();
+  if (!s || /[\x00-\x1f\x7f-\x9f]/.test(s) || bytes.encode(s).length > 128)
+    throw Error('Use a ' + kind + ' name of 1–128 bytes without control characters.');
+  return s;
+}
+
+// DuckDB parses query() as a single SELECT, even for SQL pasted from a file.
+// Parameters are SQL string literals here; generated column names are identifiers.
+function select(sql) {
+  if (typeof sql !== 'string' || !sql.trim() || sql.length > 1000000 || sql.includes('\0'))
+    throw Error('Enter one SELECT statement up to 1 MB.');
+  return 'query(' + literal(sql) + ')';
+}
+
+function scalar(value, type) {
+  if (value == null) return null;
+  if (numeric.test(type)) {
+    if (!Number.isFinite(value) || (Number.isInteger(value) && !Number.isSafeInteger(value)))
+      throw Error('Numeric value outside the safe range. Use NULLIF for zero divisors or cast to VARCHAR.');
+    return value;
+  }
+  if (typeof value === 'string' || typeof value === 'boolean') return value;
+  throw Error('Use number, text or boolean values. Cast complex attributes to VARCHAR.');
+}
+
+// Decimal results use different JS representations in the two DuckDB clients.
+function project(alias, name, type) {
+  const ref = alias + '.' + ident(name);
+  if (type.startsWith('DECIMAL(')) return 'CAST(' + ref + ' AS DOUBLE)';
+  if (numeric.test(type) || ['VARCHAR', 'BOOLEAN', 'NULL', '"NULL"'].includes(type)) return ref;
+  if (/^(?:DATE|TIME|UUID|INTERVAL|JSON)/.test(type)) return 'CAST(' + ref + ' AS VARCHAR)';
+  throw Error('Cast ' + name + ' to VARCHAR before creating a field or layer.');
+}
+
+function createTools(engine) {
+  async function query(sql, limit) {
+    const result = await engine.query(sql, limit);
+    if (result.truncated) throw Error('Too many rows to apply. Filter the result or reduce its columns.');
+    return result.rows;
+  }
+  const schema = async source => (await query('DESCRIBE SELECT * FROM ' + source)).map(
+    ([name, type]) => ({name, type, numeric: numeric.test(type)})
+  );
+
+  async function tables() {
+    const rows = await query(`SELECT table_name, table_type FROM information_schema.tables
+      WHERE table_schema='main' AND table_catalog IN (current_database(), 'temp')
+      ORDER BY table_name, table_catalog`);
+    const names = new Set();
+    return rows.map(([name, kind]) => {
+      if (names.has(name.toLowerCase())) throw Error('Ambiguous table name: ' + name);
+      names.add(name.toLowerCase());
+      return {name, kind, managed: !projectTable.test(name)};
+    });
+  }
+
+  async function describe(table) {
+    const from = ident(table.name);
+    const columns = await schema(from);
+    const geometry = columns.find(c => c.type.startsWith('GEOMETRY'))?.name ?? null;
+    const [[rows]] = await query('SELECT count(*) FROM ' + from);
+    let geometryType = null;
+    if (geometry) {
+      const g = ident(geometry);
+      const first = await query(`SELECT ST_GeometryType(${g})::VARCHAR FROM ${from}
+        WHERE ${g} IS NOT NULL LIMIT 1`);
+      const kind = first[0]?.[0];
+      geometryType = {POINT:'Point', POLYGON:'Polygon', MULTIPOLYGON:'MultiPolygon'}[kind] || kind || null;
+    }
+    return {...table, columns, rows, geometry, geometryType, spatial: !!geometry};
+  }
+
+  async function catalog() {
+    const list = [];
+    for (const table of await tables()) list.push(await describe(table));
+    return {tables: list};
+  }
+
+  async function manage({op, table, name}) {
+    const all = await tables();
+    const target = all.find(t => t.name === table);
+    if (!target?.managed) throw Error('Only additional SQL tables or views may be changed.');
+    const ref = (target.kind === 'VIEW' ? 'VIEW ' : 'TABLE ') + ident(table);
+    if (op === 'rename') {
+      name = label(name, 'table');
+      if (projectTable.test(name) || all.some(t => t.name.toLowerCase() === name.toLowerCase()))
+        throw Error('Choose a new table name.');
+      await query('ALTER ' + ref + ' RENAME TO ' + ident(name));
+    } else {
+      await query('DROP ' + ref);
+    }
+    return catalog();
+  }
+
+  async function joinSql({table, predicate, aggregate, column}) {
+    const target = (await tables()).find(t => t.name === table);
+    const fn = predicates.get(predicate);
+    if (!target || !fn) throw Error('Choose a spatial table and relationship.');
+    const right = await describe(target);
+    if (!right.geometry) throw Error('The join table needs geometry.');
+    const g = 'b.' + ident(right.geometry);
+    const count = 'count(' + g + ')';
+    let metric = count;
+    if (aggregate !== 'count') {
+      const agg = aggregates.get(aggregate);
+      if (!agg || !right.columns.some(c => c.name === column && c.numeric))
+        throw Error('Choose a numeric field and an aggregation.');
+      metric = agg + '(b.' + ident(column) + ')';
+      // GeoDa SpatialJoinDlg returns zero for an empty set and uses population
+      // standard deviation. Matched records with only missing values stay NULL.
+      if (['sum', 'avg', 'median', 'stddev'].includes(aggregate))
+        metric = 'CASE WHEN ' + count + '=0 THEN 0 ELSE ' + metric + ' END';
+    }
+    return `SELECT a.__geoda_id, ${metric} AS result FROM geoda a
+      LEFT JOIN ${ident(table)} b ON ${fn}(a.geometry,${g}) GROUP BY a.__geoda_id`;
+  }
+
+  async function fieldResult(request) {
+    const field = label(request.field, 'field');
+    const source = await describe({name:'geoda'});
+    if (/^__geoda_ids?$/i.test(field) || source.columns.some(c => c.name.toLowerCase() === field.toLowerCase()))
+      throw Error('Choose a new field name.');
+    if (request.op === 'calculate' && (typeof request.expression !== 'string' || !request.expression.trim()))
+      throw Error('Enter a field expression.');
+    const relation = select(request.op === 'join' ? await joinSql(request) :
+      'SELECT __geoda_id, (' + request.expression + '\n) AS result FROM geoda');
+    const columns = await schema(relation);
+    if (columns.length !== 2 || columns[0].name !== projectKey || columns[1].name !== 'result')
+      throw Error('Expected one result per feature.');
+    const col = columns[1];
+    const rows = await query(`SELECT q.__geoda_id, ${project('q', col.name, col.type)}
+      FROM ${relation} q ORDER BY 1 LIMIT ${source.rows + 1}`, source.rows);
+    const keys = rows.map(r => r[0]);
+    if (rows.length !== source.rows || keys.some(k => typeof k !== 'string') || new Set(keys).size !== rows.length)
+      throw Error('Expected one unique source key per feature.');
+    return {field, keys, values: rows.map(r => scalar(r[1], col.type))};
+  }
+
+  async function layer({name, sql}) {
+    name = label(name, 'layer');
+    const relation = select(sql);
+    const columns = await schema(relation);
+    const key = columns.find(c => c.name.toLowerCase() === projectKey);
+    const spatial = columns.filter(c => c.type.startsWith('GEOMETRY'));
+    if (spatial.length > 1) throw Error('Select only one geometry column.');
+    if (key && key.type !== 'VARCHAR') throw Error('Keep __geoda_id as text.');
+    if (!key && !spatial.length) throw Error('Select geometry or include __geoda_id from geoda.');
+    const attrs = columns.filter(c => c !== key && c !== spatial[0]);
+    const fields = attrs.map(c => project('q', c.name, c.type));
+    const geometry = spatial.length ? 'q.' + ident(spatial[0].name) : 'a.geometry';
+    const join = key ? ' LEFT JOIN geoda a ON a.__geoda_id=q.' + ident(key.name) : '';
+    fields.push(key ? 'a.__geoda_id' : 'NULL', 'ST_AsGeoJSON(ST_Force2D(' + geometry + '))::VARCHAR');
+    const limit = Math.floor(8000000 / Math.max(attrs.length, 2));
+    if (attrs.length > 256) throw Error('Reduce the layer to 256 columns or fewer.');
+
+    // Evaluate the SELECT only once. A private DuckDB relation retains geometry
+    // in its binary form; only a page at a time expands to JS cells + GeoJSON.
+    // Capture the incoming order before a hash join can rearrange the rows.
+    const token = crypto.randomUUID().replaceAll('-', '');
+    const temp = 'temp.main.__layer_' + token;
+    const ordinal = '__position_' + token;
+    await query(`CREATE TEMP TABLE __layer_${token} AS
+      SELECT *, row_number() OVER () AS ${ordinal} FROM ${relation} LIMIT ${limit+1}`);
+    try {
+      const names = attrs.map(c => c.name);
+      const numericColumns = attrs.filter(c => c.numeric);
+      const stats = ['count(*)', ...numericColumns.map(c => 'count(' + ident(c.name) + ')')];
+      // The GeoJSON reader gives CODE_DE precedence over feature.id.
+      const code = names.indexOf('CODE_DE');
+      const checkCode = code >= 0 && key && attrs[code].type === 'VARCHAR';
+      if (checkCode) stats.push('count(*) FILTER (WHERE "CODE_DE" IS DISTINCT FROM __geoda_id)');
+      const [counts] = await query(`SELECT ${stats.join(',')} FROM ${temp}`);
+      const count = counts[0];
+      if (!count) throw Error('No features returned.');
+      if (count > limit) throw Error('Reduce the layer to 8 million cells or fewer.');
+      const used = new Set(names.map(n => n.toLowerCase()));
+      const fresh = name => {
+        while (used.has(name.toLowerCase())) name = '_' + name;
+        used.add(name.toLowerCase());
+        return name;
+      };
+      if (code >= 0 && (!checkCode || counts.pop() > 0)) names[code] = fresh('source_CODE_DE');
+      const axes = counts.slice(1).filter(n => n > 0).length;
+      const added = [];
+      if (axes < 2) added.push(fresh('feature_number'));
+      if (!axes) added.push(fresh('feature_count'));
+      if (names.length + added.length > 256 || (names.length + added.length) * count > 8000000)
+        throw Error('Reduce the layer to 256 columns and 8 million cells.');
+
+      const seen = new Set();
+      const preview = [];
+      const features = [];
+      let length = 0;
+      const page = Math.min(1024, Math.floor(65536 / fields.length));
+      for (let start = 0; start < count; start += page) {
+        const size = Math.min(count - start, page);
+        const rows = await query(`SELECT ${fields.join(',')} FROM ${temp} q${join}
+          WHERE q.${ordinal} BETWEEN ${start+1} AND ${start+size}
+          ORDER BY q.${ordinal} LIMIT ${size+1}`, size);
+        if (rows.length !== size) throw Error('Incomplete query layer.');
+        for (const row of rows) {
+          const i = features.length;
+          const id = key ? row.at(-2) : 'feature:' + (i+1);
+          if (!id || seen.has(id))
+            throw Error('Expected unique, known __geoda_id values. Aggregate duplicate matches first.');
+          if (key) seen.add(id);
+          const geometry = JSON.parse(row.at(-1));
+          if (!['Point', 'Polygon', 'MultiPolygon'].includes(geometry?.type))
+            throw Error('Select nonempty Point, Polygon or MultiPolygon geometries.');
+          const properties = Object.fromEntries(attrs.map((c, j) => [names[j], scalar(row[j], c.type)]));
+          if (added.length) properties[added[0]] = i+1;
+          if (added.length === 2) properties[added[1]] = 1;
+          if (i < 100) preview.push({key: key ? id : null, label: geometry.type});
+          const feature = JSON.stringify({type:'Feature', id, geometry, properties});
+          length += bytes.encode(feature).length + 1;
+          if (length + 42 > 64 * 1024 * 1024) throw Error('Reduce the output below 64 MiB.');
+          features.push(feature);
+        }
+      }
+      const geojson = '{"type":"FeatureCollection","features":[' + features.join(',') + ']}';
+      return {name, geojson, linked: !!key, rows: count, preview};
+    } finally {
+      await query('DROP TABLE ' + temp);
+    }
+
+  }
+
+  return async request => {
+    switch (request?.op) {
+      case 'catalog': return catalog();
+      case 'rename':
+      case 'drop': return manage(request);
+      case 'join':
+      case 'calculate': return fieldResult(request);
+      case 'layer': return layer(request);
+      default: throw Error('Unknown data tool.');
+    }
+  };
+}
+
+module.exports = {createTools};

@@ -1,0 +1,68 @@
+{
+  "stage": "M14",
+  "passed": true,
+  "referenceSHA256": "0918f88cc33a6b97ca1a5814f8d68d86ce3a08ef72019736529691374627f866",
+  "joinErrors": {
+    "count": 0.0,
+    "sum": 0.0,
+    "avg": 0.0,
+    "median": 0.0,
+    "stddev": 3.552713678800501e-15,
+    "min": 0,
+    "max": 0,
+    "within": 0,
+    "touches": 0,
+    "contains": 0,
+    "covers": 0,
+    "coveredby": 0
+  },
+  "export": {
+    "Guerry": {
+      "batches": 1,
+      "fullBytes": 739144,
+      "fullHeapPeakBytes": 2217408,
+      "maxPageBytes": 739144,
+      "maxRows": 85,
+      "rows": 85,
+      "streamHeapPeakBytes": 2209835
+    },
+    "Points": {
+      "batches": 13,
+      "fullBytes": 5440200,
+      "fullHeapPeakBytes": 16320576,
+      "maxPageBytes": 447560,
+      "maxRows": 8192,
+      "rows": 100000,
+      "streamHeapPeakBytes": 844924
+    },
+    "Double": {
+      "batches": 25,
+      "fullBytes": 10990088,
+      "fullHeapPeakBytes": 32970240,
+      "maxPageBytes": 455752,
+      "maxRows": 8192,
+      "rows": 200000,
+      "streamHeapPeakBytes": 844924
+    }
+  },
+  "links": 10,
+  "negativeControls": 5,
+  "evidence": {
+    "m13": "a4005d4404c64ad37b2a8f6a91ae35ea11f159fa01cc57a228e18074773b6bcf",
+    "m14-start": "24d3d1435f1c80ea56981c082c1766da0dd62b10191d74c778a87bb8a90cc53f",
+    "native-transfer14": "77ee281ddadd46a77a17d5c6c5b6ff6dd816a8d2adb46e50638489bd8cfa752a",
+    "web-transfer14": "1bf985811ee9f26e7b4ab5afc64a1326ff1028642b1b0491593081c72d47341b",
+    "performance": "b2544238018f91f9d3b9ed7fbe6b1853752b8c69c57d1beeeb474fd09d2c7124",
+    "performance-policy": "659de7298fbdb9ff4f4de3801cbf1ec7d2da3f36f674772ee6e8b0666751e20d",
+    "batch14": "556c0e6d28e181fb57cd845161e2309e52f1e63db7d9634b7c95dbce717305d2",
+    "tools14": "2d158b2244add23951db8c3109600108a7e674078d7b1e8bb52682f5cd66ddd7",
+    "native-data14": "a766ad625d433612a51acdb60f5d91f1ac896bf69eafdf4ed476925bd2ab9150",
+    "web-data14": "1d92c36f1d4fc30d8632d8202bfa344a2484e4e1d67fc7ebcdf94aaef8fcc568"
+  },
+  "screenshots": {
+    "data14-calculator.png": "930d811d952b88b734cc05d6488b1a9d94db5870808285e5b1d59d1809b63e47",
+    "data14-join.png": "129d5dc4aac67b85031df57ecc90aef453627974fa5caad4c54958cee191e7ab",
+    "data14-layer.png": "93bcf0d338a72e5bceb20955ef65e5ac0cef87743884209ddb41f98161ef84a1",
+    "data14-setup.png": "1bc3834793b07ab75ecf8eb128ec67965082ede52eca59afc4a5431b646c4b47"
+  }
+}

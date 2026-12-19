@@ -1,0 +1,785 @@
+{
+  "stage": "M12",
+  "passed": true,
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "brushes": [
+    {
+      "view": "MAP",
+      "counts": [
+        0,
+        5,
+        16,
+        16,
+        16,
+        16,
+        18,
+        21,
+        22,
+        21,
+        21,
+        21,
+        15,
+        21,
+        21,
+        21,
+        21,
+        30,
+        30,
+        30,
+        0
+      ],
+      "held": [
+        0.16,
+        0.21,
+        0.48,
+        0.62
+      ],
+      "moved": [
+        0.47,
+        0.33,
+        0.79,
+        0.74
+      ]
+    },
+    {
+      "view": "SCATTER",
+      "counts": [
+        0,
+        3,
+        18,
+        18,
+        18,
+        18,
+        16,
+        20,
+        16,
+        14,
+        14,
+        14,
+        18,
+        14,
+        14,
+        14,
+        14,
+        23,
+        23,
+        23,
+        0
+      ],
+      "held": [
+        0.16,
+        0.21,
+        0.48,
+        0.62
+      ],
+      "moved": [
+        0.47,
+        0.33,
+        0.79,
+        0.74
+      ]
+    },
+    {
+      "view": "BIN",
+      "counts": [
+        0,
+        27,
+        38,
+        38,
+        38,
+        49,
+        34,
+        31,
+        26,
+        37,
+        37,
+        37,
+        38,
+        37,
+        37,
+        37,
+        37,
+        76,
+        76,
+        76,
+        0
+      ],
+      "held": [
+        0.16,
+        0.21,
+        0.48,
+        0.62
+      ],
+      "moved": [
+        0.47,
+        0.33,
+        0.79,
+        0.74
+      ]
+    },
+    {
+      "view": "MORAN",
+      "counts": [
+        0,
+        0,
+        14,
+        14,
+        14,
+        25,
+        36,
+        24,
+        10,
+        24,
+        24,
+        24,
+        14,
+        24,
+        24,
+        24,
+        24,
+        27,
+        27,
+        27,
+        0
+      ],
+      "held": [
+        0.16,
+        0.21,
+        0.48,
+        0.62
+      ],
+      "moved": [
+        0.47,
+        0.33,
+        0.79,
+        0.74
+      ]
+    },
+    {
+      "view": "CLUSTER",
+      "counts": [
+        0,
+        5,
+        16,
+        16,
+        16,
+        16,
+        18,
+        21,
+        22,
+        21,
+        21,
+        21,
+        15,
+        21,
+        21,
+        21,
+        21,
+        30,
+        30,
+        30,
+        0
+      ],
+      "held": [
+        0.16,
+        0.21,
+        0.48,
+        0.62
+      ],
+      "moved": [
+        0.47,
+        0.33,
+        0.79,
+        0.74
+      ]
+    },
+    {
+      "view": "SIGNIFICANCE",
+      "counts": [
+        0,
+        5,
+        16,
+        16,
+        16,
+        16,
+        18,
+        21,
+        22,
+        21,
+        21,
+        21,
+        15,
+        21,
+        21,
+        21,
+        21,
+        30,
+        30,
+        30,
+        0
+      ],
+      "held": [
+        0.16,
+        0.21,
+        0.48,
+        0.62
+      ],
+      "moved": [
+        0.47,
+        0.33,
+        0.79,
+        0.74
+      ]
+    }
+  ],
+  "events": 126,
+  "trials": [
+    {
+      "method": "azp",
+      "settings": {
+        "bound": 200000,
+        "boundField": "medinc",
+        "cooling": 0.85,
+        "initialField": "",
+        "iterations": 50,
+        "k": 4,
+        "maxSize": 0,
+        "minSize": 4,
+        "search": "azp",
+        "seed": 12345,
+        "starts": 1,
+        "tabu": 10,
+        "transform": "zscore",
+        "upperBound": 0,
+        "upperField": "",
+        "weights": "queen"
+      },
+      "metrics": {
+        "betweenRatio": 0.5409637636998946,
+        "initialSS": 106.23292652318672,
+        "lowerSums": [
+          1597424,
+          849632,
+          1601028,
+          279311
+        ],
+        "moves": 3,
+        "sizes": [
+          30,
+          24,
+          18,
+          5
+        ],
+        "withinSS": 104.66026187642402
+      },
+      "comparison": {
+        "mismatched": 0,
+        "error": 1.4210854715202004e-14,
+        "contiguous": 4,
+        "lowerSums": [
+          1597424,
+          849632,
+          1601028,
+          279311
+        ],
+        "independentSS": 104.66026187642399
+      },
+      "selected": 30,
+      "last": 5,
+      "error": null
+    },
+    {
+      "method": "azp",
+      "settings": {
+        "bound": 200000,
+        "boundField": "medinc",
+        "cooling": 0.85,
+        "initialField": "",
+        "iterations": 50,
+        "k": 4,
+        "maxSize": 26,
+        "minSize": 5,
+        "search": "azp",
+        "seed": 12345,
+        "starts": 1,
+        "tabu": 10,
+        "transform": "zscore",
+        "upperBound": 1830000,
+        "upperField": "medinc",
+        "weights": "queen"
+      },
+      "metrics": {
+        "betweenRatio": 0.5215998766488383,
+        "initialSS": 115.61167934585636,
+        "lowerSums": [
+          1380582,
+          913133,
+          1754369,
+          279311
+        ],
+        "moves": 5,
+        "sizes": [
+          26,
+          25,
+          21,
+          5
+        ],
+        "upperSums": [
+          1380582,
+          913133,
+          1754369,
+          279311
+        ],
+        "withinSS": 109.07522812406485
+      },
+      "comparison": {
+        "mismatched": 0,
+        "error": 4.263256414560601e-14,
+        "contiguous": 4,
+        "lowerSums": [
+          1380582,
+          913133,
+          1754369,
+          279311
+        ],
+        "upperSums": [
+          1380582,
+          913133,
+          1754369,
+          279311
+        ],
+        "independentSS": 109.07522812406489
+      },
+      "selected": 26,
+      "last": 5,
+      "error": null
+    },
+    {
+      "method": "azp",
+      "settings": {
+        "bound": 200000,
+        "boundField": "medinc",
+        "cooling": 0.85,
+        "initialField": "",
+        "iterations": 12,
+        "k": 4,
+        "maxSize": 30,
+        "minSize": 4,
+        "search": "tabu",
+        "seed": 12345,
+        "starts": 1,
+        "tabu": 10,
+        "transform": "zscore",
+        "upperBound": 30000,
+        "upperField": "med_rent",
+        "weights": "queen"
+      },
+      "metrics": {
+        "betweenRatio": 0.5395764018475271,
+        "initialSS": 106.23292652318672,
+        "lowerSums": [
+          1533923,
+          913133,
+          1601028,
+          279311
+        ],
+        "moves": 2,
+        "sizes": [
+          29,
+          25,
+          18,
+          5
+        ],
+        "upperSums": [
+          28973,
+          21762,
+          25064,
+          5978
+        ],
+        "withinSS": 104.9765803787638
+      },
+      "comparison": {
+        "mismatched": 0,
+        "error": 2.842170943040401e-14,
+        "contiguous": 4,
+        "lowerSums": [
+          1533923,
+          913133,
+          1601028,
+          279311
+        ],
+        "upperSums": [
+          28973,
+          21762,
+          25064,
+          5978
+        ],
+        "independentSS": 104.97658037876383
+      },
+      "selected": 29,
+      "last": 5,
+      "error": null
+    },
+    {
+      "method": "azp",
+      "settings": {
+        "bound": 200000,
+        "boundField": "medinc",
+        "cooling": 0.85,
+        "initialField": "",
+        "iterations": 3,
+        "k": 4,
+        "maxSize": 26,
+        "minSize": 5,
+        "search": "sa",
+        "seed": 12345,
+        "starts": 1,
+        "tabu": 10,
+        "transform": "zscore",
+        "upperBound": 1820000,
+        "upperField": "medinc",
+        "weights": "rook"
+      },
+      "metrics": {
+        "betweenRatio": 0.4891638688390356,
+        "initialSS": 121.08614033179023,
+        "lowerSums": [
+          1381330,
+          856482,
+          1753621,
+          335962
+        ],
+        "moves": 5,
+        "sizes": [
+          26,
+          23,
+          21,
+          7
+        ],
+        "upperSums": [
+          1381330,
+          856482,
+          1753621,
+          335962
+        ],
+        "withinSS": 116.47063790469987
+      },
+      "comparison": {
+        "mismatched": 0,
+        "error": 1.4210854715202004e-14,
+        "contiguous": 4,
+        "lowerSums": [
+          1381330,
+          856482,
+          1753621,
+          335962
+        ],
+        "upperSums": [
+          1381330,
+          856482,
+          1753621,
+          335962
+        ],
+        "independentSS": 116.47063790469984
+      },
+      "selected": 26,
+      "last": 7,
+      "error": null
+    },
+    {
+      "method": "azp",
+      "settings": {
+        "bound": 20000,
+        "boundField": "medinc",
+        "cooling": 0.85,
+        "initialField": "ogc_fid",
+        "iterations": 50,
+        "k": 4,
+        "maxSize": 72,
+        "minSize": 1,
+        "search": "azp",
+        "seed": 12345,
+        "starts": 1,
+        "tabu": 10,
+        "transform": "zscore",
+        "upperBound": 4130000,
+        "upperField": "medinc",
+        "weights": "queen"
+      },
+      "metrics": {
+        "betweenRatio": 0.34790814879177767,
+        "initialSS": 221.98704782249246,
+        "lowerSums": [
+          3194958,
+          689207,
+          334586,
+          108644
+        ],
+        "moves": 34,
+        "sizes": [
+          47,
+          18,
+          8,
+          4
+        ],
+        "upperSums": [
+          3194958,
+          689207,
+          334586,
+          108644
+        ],
+        "withinSS": 148.67694207547467
+      },
+      "comparison": {
+        "mismatched": 0,
+        "error": 2.842170943040401e-14,
+        "contiguous": 4,
+        "lowerSums": [
+          3194958,
+          689207,
+          334586,
+          108644
+        ],
+        "upperSums": [
+          3194958,
+          689207,
+          334586,
+          108644
+        ],
+        "independentSS": 148.67694207547467
+      },
+      "selected": 47,
+      "last": 4,
+      "error": "Check minimum size, number of regions and minimum bound"
+    },
+    {
+      "method": "maxp",
+      "settings": {
+        "bound": 0,
+        "boundField": "",
+        "cooling": 0.85,
+        "iterations": 50,
+        "maxSize": 0,
+        "minSize": 6,
+        "search": "azp",
+        "seed": 12345,
+        "starts": 10,
+        "tabu": 10,
+        "transform": "zscore",
+        "upperBound": 0,
+        "upperField": "",
+        "weights": "queen"
+      },
+      "metrics": {
+        "betweenRatio": 0.4530284303703742,
+        "initialSS": 131.43713388531572,
+        "moves": 2,
+        "regions": 12,
+        "sizes": [
+          7,
+          7,
+          7,
+          7,
+          7,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6
+        ],
+        "withinSS": 124.70951787555467
+      },
+      "comparison": {
+        "mismatched": 0,
+        "error": 2.842170943040401e-14,
+        "contiguous": 12,
+        "independentSS": 124.70951787555468,
+        "regions": 12,
+        "legacyLastInitial": 131.43713388531572
+      },
+      "selected": 7,
+      "last": 6,
+      "error": null
+    },
+    {
+      "method": "maxp",
+      "settings": {
+        "bound": 350000,
+        "boundField": "medinc",
+        "cooling": 0.85,
+        "iterations": 10,
+        "maxSize": 0,
+        "minSize": 4,
+        "search": "tabu",
+        "seed": 12345,
+        "starts": 7,
+        "tabu": 10,
+        "transform": "zscore",
+        "upperBound": 0,
+        "upperField": "",
+        "weights": "queen"
+      },
+      "metrics": {
+        "betweenRatio": 0.58530554156554,
+        "initialSS": 119.70975989538651,
+        "lowerSums": [
+          587167,
+          492727,
+          400896,
+          370357,
+          366353,
+          390633,
+          391693,
+          396906,
+          547903,
+          382760
+        ],
+        "moves": 20,
+        "regions": 10,
+        "sizes": [
+          12,
+          11,
+          11,
+          8,
+          8,
+          7,
+          5,
+          5,
+          5,
+          5
+        ],
+        "withinSS": 94.55033652305686
+      },
+      "comparison": {
+        "mismatched": 0,
+        "error": 2.842170943040401e-14,
+        "contiguous": 10,
+        "lowerSums": [
+          587167,
+          492727,
+          400896,
+          370357,
+          366353,
+          390633,
+          391693,
+          396906,
+          547903,
+          382760
+        ],
+        "independentSS": 94.55033652305683,
+        "regions": 10,
+        "legacyLastInitial": 119.70975989538653
+      },
+      "selected": 12,
+      "last": 5,
+      "error": null
+    },
+    {
+      "method": "maxp",
+      "settings": {
+        "bound": 250000,
+        "boundField": "medinc",
+        "cooling": 0.85,
+        "iterations": 3,
+        "maxSize": 0,
+        "minSize": 5,
+        "search": "sa",
+        "seed": 12345,
+        "starts": 5,
+        "tabu": 10,
+        "transform": "zscore",
+        "upperBound": 0,
+        "upperField": "",
+        "weights": "rook"
+      },
+      "metrics": {
+        "betweenRatio": 0.5931345516369628,
+        "initialSS": 115.68948346247853,
+        "lowerSums": [
+          257122,
+          408020,
+          279661,
+          515549,
+          381859,
+          291914,
+          397297,
+          312814,
+          251563,
+          324114,
+          278325,
+          629157
+        ],
+        "moves": 65,
+        "regions": 12,
+        "sizes": [
+          9,
+          7,
+          7,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6
+        ],
+        "withinSS": 92.76532222677248
+      },
+      "comparison": {
+        "mismatched": 0,
+        "error": 1.4210854715202004e-14,
+        "contiguous": 12,
+        "lowerSums": [
+          257122,
+          408020,
+          279661,
+          515549,
+          381859,
+          291914,
+          397297,
+          312814,
+          251563,
+          324114,
+          278325,
+          629157
+        ],
+        "independentSS": 92.76532222677248,
+        "regions": 12,
+        "legacyLastInitial": 115.68948346247855
+      },
+      "selected": 9,
+      "last": 6,
+      "error": "Check minimum size, number of regions and minimum bound"
+    }
+  ],
+  "negativeControls": 8,
+  "infeasible": 2,
+  "regionEvents": 32,
+  "workbookSHA256": "9472d1a22dddaacd9a32063af5f65f73418531ff66f6996425dfedb82b95df93",
+  "references": {
+    "azp12-legacy.json": "d292395bd88d439075b159bbf4c75d5389c3489c0d70050171e744d57ec66398",
+    "maxp12-legacy.json": "1e84c9d998967b03b2c216881eca08aba47b0935ac0d915f58ab16a80fb10682",
+    "brush12-legacy.json": "7a7dfb24f24ec936aa7371fb34adaec6dd1ef381be94bce6615b2f15af053578",
+    "highlight12-legacy.json": "c347fe0c8d29ea60258e26068b5397c13eb41053518b1336474718a1d21b2737",
+    "guerry-legacy.json": "3e42953c66a3293874a7bf72b687c79f53b7d542bacd3ac2b564c680c66a6d03",
+    "tsne-legacy.json": "1e3539b478a822ae88b13f36ac8907bbccfd3947ba227fd116ebd4b68209ede7",
+    "tsne11-legacy.json": "c6a2601abb592581ac2b44d17adad030566d94a2045bca770b77eededbeb64f7"
+  },
+  "evidence": {
+    "native-regions": "c855a38db7e57a529a50f287a0782b3700071c012912796b1c2a37db97f59584",
+    "web-regions": "95e6769f029065829d7b612b3a5f945c4677134aad870048f8507b4e9e58f407",
+    "native-brush12": "1eacadcdb19b53e8fbc2a30ed5b68e5177de0edbfb5aa048a8ced6256cb611d9",
+    "web-brush12": "1cfb89bebb3beddf2067aef05d9f2222b4f9b760021e945a66c76a0e1b76b3fc",
+    "tsne12": "af0cb47a799530c025f5b9723cde2b15a39a210de48d15095b992d828c88a28e",
+    "m11": "a846042657ffe5ae3f521254134c88b0df0a7420a9701eb94946da003bf3dbd5",
+    "m12-start": "35f2042bb1fa024023eba4916228e90eb3a67f606f149038de0fa464d17fadad",
+    "m12-guide": "6fcaeb0d57889302d832d6514e8644cdc4b61dbed976e1698aea282fb59261e9",
+    "performance": "b2544238018f91f9d3b9ed7fbe6b1853752b8c69c57d1beeeb474fd09d2c7124",
+    "native-bounds": "5b184d723ab675dd2659d16f549acb33fd9a6c09f01899e4127bbd2b09713a16",
+    "web-bounds": "3a5355b0be60d7ed6a6d260409195917db07b795ef8a66a40513eba479fb3db7"
+  }
+}

@@ -55,6 +55,78 @@ fn valid_camera([x, y, z]: [f32; 3]) -> bool {
 fn valid_name(name: &str) -> bool {
     !name.is_empty() && name.len() <= 1024 && !name.chars().any(char::is_control)
 }
+/// A preview is committed to a specific dataset epoch by the host. The shared
+/// implementation validates every source key before changing either view.
+#[derive(Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+pub enum DataEdit {
+    Field {
+        field: String,
+        keys: Vec<String>,
+        values: Vec<Value>,
+    },
+    Layer {
+        name: String,
+        geojson: String,
+        #[serde(default)]
+        linked: bool,
+    },
+}
+
+impl Data {
+    pub fn apply_data(&mut self, edit: DataEdit) -> Result<(), String> {
+        if self.table.store.is_active() {
+            return Err("Finish the current brush first".into());
+        }
+        match edit {
+            DataEdit::Field {
+                field,
+                keys,
+                values,
+            } => {
+                self.table.append_field(field, keys, values)?;
+                self.theme.refresh_fields(self.table.dataset());
+                Ok(())
+            }
+            DataEdit::Layer {
+                name,
+                geojson,
+                linked,
+            } => {
+                if !valid_name(&name) || name.trim().is_empty() || geojson.len() > MAX_BYTES {
+                    return Err("Invalid layer name or result larger than 64 MiB".into());
+                }
+                if self.layers.iter().any(|l| {
+                    l.data
+                        .as_deref()
+                        .unwrap_or(self)
+                        .name
+                        .eq_ignore_ascii_case(&name)
+                }) {
+                    return Err("Choose a unique layer name".into());
+                }
+                let dataset = Dataset::from_geojson(geojson.as_bytes())?;
+                let mut next = Self::new(name, dataset)?;
+                if linked {
+                    let mut slots = vec![];
+                    for (i, k) in next.table.dataset().keys.iter().enumerate() {
+                        let source = self.table.dataset().index(k).ok_or("Unknown layer key")?;
+                        if self.table.store.bits()[source] != 0 {
+                            slots.push(i);
+                        }
+                    }
+                    next.table
+                        .store
+                        .restore(&slots)
+                        .map_err(|e| e.to_string())?;
+                    next.plot.set_selection(next.table.store.bits());
+                }
+                self.add(next)
+            }
+        }
+    }
+}
+
 impl Data {
     pub fn active(&self) -> usize {
         self.layers

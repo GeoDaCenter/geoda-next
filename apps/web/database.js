@@ -17,13 +17,22 @@ export function database(core, latest) {
     },
     async snapshot(epoch) {
       const {scene} = latest.current;
-      const layers = [];
-      const indices = [-1, ...scene.project.layers.flatMap((l,i) => l.active ? [] : [i])];
-      for (const layer of indices) {
-        const answer = await core.command({op:'arrow',epoch,layer});
-        layers.push(answer.bytes);
+      const stack = scene.project.layers;
+      const indices = [-1, ...stack.flatMap((l,i) => l.active ? [] : [i])];
+      // Pull only after the previous batch was inserted into DuckDB.
+      async function* pages() {
+        for (const [index, layer] of indices.entries()) {
+          const total = layer === -1 ? scene.keys.length : stack[layer].rows;
+          for (let offset = 0; offset < total;) {
+            const {bytes, rows} = await core.command({op:'arrow', epoch, layer, offset});
+            if (!Number.isSafeInteger(rows) || rows <= 0 || rows + offset > total)
+              throw Error('Invalid Arrow batch size');
+            yield {bytes, index, total, offset, rows};
+            offset += rows;
+          }
+        }
       }
-      return {keys:scene.keys, layers};
+      return {keys:scene.keys, pages:pages(), count:indices.length};
     }
   });
 }

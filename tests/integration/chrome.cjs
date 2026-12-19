@@ -24,7 +24,8 @@ const dense = process.argv.includes('--dense-plots');
 const plotSuite = dense || process.argv.includes('--plots');
 const classroom = process.argv.includes('--classroom');
 const chapters = process.argv.includes('--chapter-ui');
-const sql = process.argv.includes('--sql13');
+const data14 = process.argv.includes('--data14');
+const sql = data14 || process.argv.includes('--sql13');
 const entry = sql ? 'browser' : chapters ? 'web-chapters' : classroom ? 'classroom' : plotSuite ? 'plot-workspace' : ml ? 'ml-scale' : clusterScale
   ? 'cluster-scale'
   : models
@@ -59,6 +60,7 @@ const bundle = esbuild.buildSync({
     ADVANCED_PLAN: JSON.stringify(chapters && process.env.GEODA_ADVANCED ? require('./advanced.cjs')(process.env.GEODA_ADVANCED) : null),
     SENSITIVITY: JSON.stringify(chapters && process.argv.includes('--sensitivity')),
     DENSE_PLOTS: JSON.stringify(dense),
+    GEODA_DATA14: JSON.stringify(data14),
     GEODA_SQL13: JSON.stringify(sql),
     GEODA_BRUSH12: JSON.stringify(process.argv.includes("--brush12")),
     GEODA_M3: JSON.stringify(m3),
@@ -96,6 +98,7 @@ if (sql) {
     }
   };
   add('sql/');
+  if (data14) files.set('/native14.gdan', fs.readFileSync(path.join(path.dirname(output),'native14.gdan')));
   files.set('/sql-worker.js', fs.readFileSync(build+'sql-worker.js'));
   for (const file of ['regions.fgb','regions.gpkg','Chicago.geojson']) {
     files.set('/'+file,fs.readFileSync(file==='Chicago.geojson'?build+file:path.join(path.dirname(output),file)));

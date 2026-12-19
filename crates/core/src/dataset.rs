@@ -330,6 +330,74 @@ impl Dataset {
         })
     }
 
+    /// Append one verified column while retaining the existing value, geometry and validity buffers.
+    pub(crate) fn append_field(
+        &mut self,
+        field: String,
+        keys: Vec<String>,
+        values: Vec<Value>,
+    ) -> Result<(), String> {
+        let n = self.keys.len();
+        let schema = self.batch.schema();
+        if !identifier(&field)
+            || field.trim() != field
+            || field.eq_ignore_ascii_case("__geoda_ids")
+            || schema
+                .fields()
+                .iter()
+                .any(|f| f.name().eq_ignore_ascii_case(&field))
+            || self.columns.iter().any(|c| c.eq_ignore_ascii_case(&field))
+        {
+            return Err("Choose a unique non-reserved field name".into());
+        }
+        if self.columns.len() >= 256 || n > 8_000_000 / (self.columns.len() + 1) {
+            return Err("Field exceeds table limits".into());
+        }
+        if keys.len() != n || values.len() != n {
+            return Err("Expected one result per source row".into());
+        }
+        // Do not trust SQL row order or a match on row count alone.
+        let mut ordered = vec![None; n];
+        for (key, value) in keys.into_iter().zip(values) {
+            let slot = self.index(&key).ok_or("Unknown result key")?;
+            if ordered[slot].replace(value).is_some() {
+                return Err("Repeated result key".into());
+            }
+        }
+        let mut data = Column::default();
+        for (i, value) in ordered.into_iter().enumerate() {
+            let value = value.ok_or("Missing result key")?;
+            if let Some(s) = value.as_str() {
+                let bytes: usize = self
+                    .batch
+                    .columns()
+                    .iter()
+                    .filter_map(|a| a.as_any().downcast_ref::<arrow_array::StringArray>())
+                    .skip(1)
+                    .map(|a| a.value(i).len())
+                    .sum();
+                if bytes + s.len() > 4096 {
+                    return Err("Row text exceeds 4096 bytes".into());
+                }
+            }
+            data.insert(i, value)?;
+        }
+        data.fill_to(n);
+        let array = data.freeze(n)?;
+        let mut fields = schema.fields().to_vec();
+        let mut arrays = self.batch.columns().to_vec();
+        let col = self.columns.len() + 1;
+        let info = arrow_schema::Field::new(&field, array.data_type().clone(), true)
+            .with_metadata(HashMap::from([("geoda:source".into(), field.clone())]));
+        fields.insert(col, std::sync::Arc::new(info));
+        arrays.insert(col, array);
+        let schema = arrow_schema::Schema::new_with_metadata(fields, schema.metadata().clone());
+        self.batch = arrow_array::RecordBatch::try_new(std::sync::Arc::new(schema), arrays)
+            .map_err(|e| e.to_string())?;
+        self.columns.push(field);
+        Ok(())
+    }
+
     pub fn snapshot(&self) -> Value {
         let mut value = serde_json::json!({
             "epsg":self.epsg, "keys":self.keys, "columns":self.columns,

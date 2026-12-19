@@ -100,6 +100,10 @@ function Workspace({ core, initial, ready }) {
     };
     return {
       sql: sql.invoke,
+      async apply({epoch, ...edit}) {
+        if (opening.current || latest.current.epoch !== epoch) throw Error('The active layer changed.');
+        apply(await core.command({op:'applydata',epoch,edit}));
+      },
       selectSlots({epoch, base, mode, slots}) {
         if (latest.current.epoch !== epoch || latest.current.rev !== base) return;
         return command({op:'brush', epoch, brush:{owner:0,phase:'select',slots,base,mode}});

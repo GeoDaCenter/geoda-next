@@ -1,0 +1,41 @@
+{
+  "stage": "M13",
+  "passed": true,
+  "versions": {
+    "native": "v1.4.4",
+    "web": "v1.4.3"
+  },
+  "drivers": [
+    "ESRI Shapefile",
+    "FlatGeobuf",
+    "GPKG",
+    "GeoJSON",
+    "KML"
+  ],
+  "linked": {
+    "ranked": 1,
+    "map": 1,
+    "paris": 1,
+    "group": 17,
+    "multi": 1,
+    "histogram": 12,
+    "scatter": 19
+  },
+  "edges": 420,
+  "negativeControls": 4,
+  "evidence": {
+    "m12": "c078846738f6a793a1bc111b0d76531c984aebc4637ae3410a7aeb144d67c996",
+    "m13-start": "308c3ff05e3f732e149666f9fc8d6d0f834bd82512b99a4c9c33d223f2e55e29",
+    "native-transfer12": "ec7e6552269040bad838d9fe3a1ad414915975065680bd9307de3a36587380ae",
+    "web-transfer12": "6e1dfdbb8546a2b38ac2af25afbb55ef8945c8faf932328373fe6cc1cc6225d8",
+    "performance": "b2544238018f91f9d3b9ed7fbe6b1853752b8c69c57d1beeeb474fd09d2c7124",
+    "arrow13": "80a861e0f625d063783b4213981cfa13acc7406ac5d606ae67fa8c0cceef44ad",
+    "native-sql13": "da7294b569166354a85c4009367a8bb6f39c39cc02aae2fdfd7015ee9458b81a",
+    "web-sql13": "4b29c6fcc81346e5912a873ca3027ff9fdda8eb53c00599044d41515a0090dc4",
+    "sql-pair": "ca0286994ec2eb4dd50e298a010235974ff781fec2c99ffb7722bf602c671473"
+  },
+  "screenshots": {
+    "sql-join.png": "7f6a9701f0b2094e827c6d7ad16c3559cd3161c281446002d831c9bbef24add1",
+    "sql-paris.png": "8f3c480856da95cb88299380af494d5399f96d3206698618aa19874b2ccc293e"
+  }
+}

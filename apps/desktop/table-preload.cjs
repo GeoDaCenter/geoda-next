@@ -10,6 +10,7 @@ function listen(channel, callback) {
 
 contextBridge.exposeInMainWorld('geoTable', {
   verify: process.argv.includes('--verify-dom'),
+  apply: message => ipcRenderer.invoke('table-apply', message),
   async sql(message) {
     try {
       return await ipcRenderer.invoke('table-sql',message);

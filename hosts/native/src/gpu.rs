@@ -732,7 +732,19 @@ impl Gpu {
             pass.draw(0..3, 0..1)
         }
     }
-    pub fn render(&self, views: &mut [View], data: &Data, base: &Base, bench: bool) -> usize {
+    pub fn render(
+        &self,
+        views: &mut [View],
+        data: &mut Data,
+        base: &Base,
+        bench: bool,
+        publish: bool,
+    ) -> usize {
+        // Point and polygon draws consume the uploaded store, not Plot's
+        // regression or counts. Submit that work first. Always finish the
+        // statistics before a histogram or the table observes this revision.
+        let overlap = self.quads.is_some() && views.len() >= 9;
+        let mut pending = publish;
         let mut encoder = self.device.create_command_encoder(&Default::default());
         #[cfg(feature = "pixel-probe")]
         let mut captures = Vec::new();
@@ -745,8 +757,11 @@ impl Gpu {
         let mut copies = 0;
         let mut frames: Vec<g::SurfaceTexture> = Vec::with_capacity(views.len());
         let mut images: Vec<(ImageKey, usize)> = Vec::new();
-        let overlap = self.quads.is_some() && views.len() >= 9;
         for v in views {
+            if pending && (!overlap || v.kind == Kind::Histogram) {
+                data.plot.set_selection(data.table.store.bits());
+                pending = false;
+            }
             if !bench && v.window.is_minimized() == Some(true) {
                 continue;
             }
@@ -815,16 +830,20 @@ impl Gpu {
                 ));
             }
             frames.push(frame);
-            // Start the first three surfaces on Metal while we acquire the remaining
-            // drawables and compute per-window histograms. Submission order
-            // preserves copy dependencies. All frames are still presented together.
-            if overlap && frames.len() == 3 {
+            // The usual first pair is a map and a scatter plot. Keep the
+            // copy sources alive and present all surfaces together as before.
+            if overlap && frames.len() == 2 {
                 self.queue.submit([encoder.finish()]);
                 encoder = self.device.create_command_encoder(&Default::default());
             }
         }
         self.last_copies.set(copies);
         self.queue.submit([encoder.finish()]);
+        // With no histogram (including all windows minimized), there is
+        // still a statistics consumer in the toolbar.
+        if pending {
+            data.plot.set_selection(data.table.store.bits());
+        }
         #[cfg(feature = "pixel-probe")]
         for (i, capture) in captures.into_iter().enumerate() {
             let strict_map = data.layers.len() <= 1

@@ -54,7 +54,7 @@ export function Grid({ stats, client }) {
 }
 
 function Workspace({ stats, client }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(null);
   const [sql, setSql] = useState(templates.all[1]);
   const firstPage = React.useMemo(() => ({ start: 0, sort: null, desc: false }), [stats.analysisId]);
   const [page, setPage] = useState(null);
@@ -68,7 +68,8 @@ function Workspace({ stats, client }) {
         client={client}
         sql={sql}
         change={setSql}
-        close={() => setOpen(false)}
+        initialTool={open}
+        close={() => setOpen(null)}
       />
     );
   return (
@@ -78,7 +79,7 @@ function Workspace({ stats, client }) {
       client={client}
       query={state}
       setQuery={setState}
-      edit={client.sql ? () => setOpen(true) : null}
+      edit={client.sql ? setOpen : null}
     />
   );
 }
@@ -160,12 +161,54 @@ function PageGrid({ stats, client, query, setQuery, edit }) {
 
   return (
     <>
-      <header>
+      <header className="grid-heading">
         <h1 title={name}>{name}</h1>
         {edit && (
-          <button id="sql-toggle" title="SQL Editor" onClick={edit}>
-            SQL
-          </button>
+          <div className="grid-tools" role="group" aria-label="Table tools">
+            {client.apply && (
+              <>
+                <button
+                  id="data-toggle"
+                  title="Data Manager"
+                  aria-label="Data Manager"
+                  onClick={() => edit('data')}
+                >
+                  <svg viewBox="0 0 20 20" aria-hidden="true">
+                    <ellipse cx="10" cy="5" rx="7" ry="3" />
+                    <path d="M3 5v10a7 3 0 0 0 14 0V5 M3 10a7 3 0 0 0 14 0" />
+                  </svg>
+                  <span>Data</span>
+                </button>
+                <button
+                  id="calculator-toggle"
+                  title="Calculator"
+                  aria-label="Calculator"
+                  onClick={() => edit('calculate')}
+                >
+                  <svg viewBox="0 0 20 20" aria-hidden="true">
+                    <rect x="3" y="2" width="14" height="16" rx="2" />
+                    <path d="M6 6h8 M6 10h1m3 0h.1m3 0h1M6 14h1m3 0h.1m3 0h1" />
+                  </svg>
+                  <span>Calculator</span>
+                </button>
+                <button
+                  id="join-toggle"
+                  title="Spatial Join"
+                  aria-label="Spatial Join"
+                  onClick={() => edit('join')}
+                >
+                  <svg viewBox="0 0 20 20" aria-hidden="true">
+                    <circle cx="7" cy="10" r="6" />
+                    <circle cx="13" cy="10" r="6" />
+                  </svg>
+                  <span>Spatial Join</span>
+                </button>
+              </>
+            )}
+            <button id="sql-toggle" title="SQL Editor" onClick={() => edit('sql')}>
+              SQL
+            </button>
+          </div>
         )}
         <div role="status">
           <strong>{format(selected)}</strong> of {format(rows)} selected

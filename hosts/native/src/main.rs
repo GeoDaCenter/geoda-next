@@ -49,7 +49,9 @@ fn dispatch_command(
         .map_err(|error| {
             let envelope = serde_json::from_str::<Envelope>(line).ok();
             let op = match envelope.as_ref().map(|e| e.op.as_str()) {
-                Some(op @ ("open" | "save" | "layer" | "analyze" | "clear_analysis")) => op,
+                Some(
+                    op @ ("applydata" | "open" | "save" | "layer" | "analyze" | "clear_analysis"),
+                ) => op,
                 _ => "command",
             };
             json!({"op": op, "error": error})
@@ -249,8 +251,13 @@ impl App {
         self.link();
     }
     fn render(&mut self) -> usize {
-        self.gpu
-            .render(&mut self.views, &self.data, &self.base, self.bench)
+        self.gpu.render(
+            &mut self.views,
+            &mut self.data,
+            &self.base,
+            self.bench,
+            false,
+        )
     }
     fn notify(&mut self) {
         self.seq += 1;
@@ -281,9 +288,14 @@ impl App {
             let series = std::array::from_fn(|_| &mut charts.next().unwrap().scene);
             model::Scene::update(series, self.data.plot.selection(), mask);
         }
-        self.data.plot.set_selection(mask);
         self.gpu.upload(&self.data);
-        let drawn = self.render();
+        let drawn = self.gpu.render(
+            &mut self.views,
+            &mut self.data,
+            &self.base,
+            self.bench,
+            true,
+        );
         if enabled("GEODA_LINK_TEST") {
             self.gpu.wait();
             let d = &self.data;
@@ -638,8 +650,13 @@ impl ApplicationHandler<Event> for App {
         }
         match e {
             WindowEvent::RedrawRequested => {
-                self.gpu
-                    .render(std::slice::from_mut(v), &self.data, &self.base, false);
+                self.gpu.render(
+                    std::slice::from_mut(v),
+                    &mut self.data,
+                    &self.base,
+                    false,
+                    false,
+                );
             }
             WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => {
                 v.configure(&self.gpu, &self.data, &self.base);

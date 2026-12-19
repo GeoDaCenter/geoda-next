@@ -48,7 +48,24 @@ function fromTable(event, epoch) {
   return !closing && latest?.epoch === epoch && event.sender === table?.webContents &&
     event.senderFrame === event.sender.mainFrame;
 }
+let pendingEdit;
+ipcMain.handle('table-apply', (event, {epoch, ...edit}) => {
+  if (!fromTable(event, epoch) || loading || pendingAnalysis || pendingEdit)
+    throw Error('Wait for the active operation and refresh the preview.');
+  return new Promise((resolve, reject) => {
+    pendingEdit = {resolve, reject};
+    try {
+      send({op: 'applydata', epoch, edit});
+    } catch (error) {
+      pendingEdit = null;
+      reject(error);
+    }
+  });
+});
 ipcMain.handle('table-sql', (event, message) => {
+  // Remounting after a commit unmounts the old editor after its session
+  // has already been closed. Never let that cleanup close the new session.
+  if (message?.op === 'close' && message.epoch !== latest?.epoch) return;
   if (!fromTable(event, message?.epoch) || loading) throw Error('Inactive table.');
   return sql.invoke(message);
 });
@@ -368,6 +385,11 @@ ipcMain.once('ready', (event) => {
       visible = true;
       return;
     }
+    if (line === 'GEODA_APPLIED') {
+      pendingEdit?.resolve();
+      pendingEdit = null;
+      return;
+    }
     if (line.startsWith('GEODA_ARROW ')) return sql.complete(JSON.parse(line.slice(12)));
     if (line.startsWith('GEODA_STUDY ')) {
       const message = JSON.parse(line.slice('GEODA_STUDY '.length));
@@ -408,6 +430,11 @@ ipcMain.once('ready', (event) => {
     if (tag === 'GEODA_PAGE') return publish('page', message);
     if (tag === 'GEODA_LINK') return evidence.push(message);
     if (tag === 'GEODA_ERROR') {
+      if (message.op === 'applydata') {
+        pendingEdit?.reject(Error(message.error));
+        pendingEdit = null;
+        return;
+      }
       if (message.op === 'open') finishImport();
       if (message.op === 'analyze' && pendingAnalysis) {
         pendingAnalysis.reject(Error(message.error));
@@ -495,6 +522,8 @@ ipcMain.once('ready', (event) => {
   child.on('close', (code) => {
     finishImport();
     sql.close();
+    pendingEdit?.reject(Error('The workspace closed.'));
+    pendingEdit = null;
     assert.equal(code, 0);
     if (bench) {
       const count = process.env.GEODA_LONG_BRUSH === '1' ? 360 : 60;
@@ -514,7 +543,7 @@ ipcMain.once('ready', (event) => {
       assert(tested);
       console.log('PASS winit histogram, invert, clear, linked map and scatter drags, new windows');
     }
-    app.exit(0);
+    sql.shutdown().finally(() => app.exit(0));
   });
 });
 app.whenReady().then(async () => {

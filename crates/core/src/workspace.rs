@@ -21,6 +21,9 @@ enum Request {
         #[serde(default)]
         add: bool,
     },
+    Applydata {
+        edit: crate::project::DataEdit,
+    },
     Ols {
         y: String,
         x: Vec<String>,
@@ -179,6 +182,11 @@ impl Workspace {
             let rev = d.table.store.revision();
             match cmd {
                 Request::Open { .. } => unreachable!(),
+                Request::Applydata { edit } => {
+                    d.apply_data(edit)?;
+                    self.epoch += 1;
+                    changed_scene = true;
+                }
                 Request::Analyze { config } => {
                     d.analyze(config)?;
                     changed_scene = true;
@@ -423,6 +431,15 @@ pub extern "C" fn selected_slots_len() -> usize {
 /// -1 selects the active dataset. Otherwise the index is in scene.project.layers.
 #[no_mangle]
 pub extern "C" fn arrow_ipc(layer: i32) -> usize {
+    export_arrow(layer, None)
+}
+
+#[no_mangle]
+pub extern "C" fn arrow_ipc_page(layer: i32, offset: usize) -> usize {
+    export_arrow(layer, Some(offset))
+}
+
+fn export_arrow(layer: i32, offset: Option<usize>) -> usize {
     WORK.with(|w| {
         let mut w = w.borrow_mut();
         let stream = (|| -> Result<Vec<u8>, String> {
@@ -437,7 +454,11 @@ pub extern "C" fn arrow_ipc(layer: i32) -> usize {
                     .as_deref()
                     .unwrap_or(d)
             };
-            source.table.dataset().arrow_ipc()
+            let ds = source.table.dataset();
+            match offset {
+                Some(start) => ds.arrow_ipc_page(start),
+                None => ds.arrow_ipc(),
+            }
         })();
         match stream {
             Ok(bytes) => {

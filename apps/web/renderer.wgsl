@@ -69,7 +69,15 @@ fn feature(p: vec2i) -> u32 {
 }
 
 @fragment fn foreground(@builtin(position) pos: vec4f) -> @location(0) vec4f {
-  return textureLoad(above, vec2i(pos.xy - v.origin), 0);
+  let pixel = vec2i(pos.xy - v.origin);
+  let layer = textureLoad(above, pixel, 0);
+  // Keep an opaque result layer from obscuring the active selection.
+  if (v.hasSelection > 0. && v.opacity > 0.) {
+    if (v.polygons == 0.) { return layer * .08; }
+    let id = feature(pixel);
+    if (id > 0u && order[arrayLength(&rows) + id - 1u] != 0u) { return vec4f(0.); }
+  }
+  return layer;
 }
 
 struct Dot {

@@ -33,7 +33,7 @@ const settings = (dir) => [
 // ST_Read() defaults to the first layer. Use that layer's CRS for the map
 // and spatial predicates. Never silently treat projected values as lon/lat.
 function engine({ run, query, stage, loadIPC, close }) {
-  async function materialize(name, src, ipc, crs) {
+  async function materialize(name, src, ipc, crs, append = false) {
     const columns = (await query('DESCRIBE SELECT * FROM ' + src)).rows;
     const geom = columns.filter(([key, t]) => (ipc ? key === 'geometry' : t.startsWith('GEOMETRY')));
     if (geom.length !== 1) throw Error('Expected one geometry column in ' + name);
@@ -52,7 +52,8 @@ function engine({ run, query, stage, loadIPC, close }) {
       geomSQL = 'ST_Transform(' + geomSQL + ',' + literal(crs) + ", 'EPSG:4326', always_xy := true)";
     fields.push(geomSQL + ' AS geometry');
     const dest = table(name);
-    await run('CREATE OR REPLACE TABLE ' + dest + ' AS SELECT ' + fields.join(',') + ' FROM ' + src);
+    const statement = append ? 'INSERT INTO ' + dest : 'CREATE OR REPLACE TABLE ' + dest + ' AS';
+    await run(statement + ' SELECT ' + fields.join(',') + ' FROM ' + src);
     const keys = (await query('DESCRIBE ' + dest)).rows.map((r) => r[0]);
     const count = await query('SELECT count(*) FROM ' + dest);
     return { columns: keys, rows: count.rows[0][0] };
@@ -90,11 +91,11 @@ function engine({ run, query, stage, loadIPC, close }) {
     });
   }
   return {
-    query: (sql) => query(sql),
+    query: (sql, limit) => query(sql, limit),
     close,
     importFile,
-    register(name, bytes) {
-      return loadIPC(bytes, (src) => materialize(name, src, true));
+    register(name, bytes, append = false) {
+      return loadIPC(bytes, (src) => materialize(name, src, true, undefined, append));
     },
     async readSpatial(files) {
       const name = '__spatial_import';

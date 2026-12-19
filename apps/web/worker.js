@@ -62,9 +62,10 @@ async function connect() {
       await Promise.all(group.filter(Boolean).map((f) => f.arrayBuffer()))
     );
   }
-  function arrow(layer, expected) {
+  function arrow(layer, expected, offset) {
     if (expected !== epoch) throw Error('Stale Arrow export');
-    const ptr = wasm.arrow_ipc(layer);
+    const paged = offset !== undefined;
+    const ptr = paged ? wasm.arrow_ipc_page(layer, offset) : wasm.arrow_ipc(layer);
     const size = wasm.reply_len();
     if (!ptr) {
       const error = decoder.decode(new Uint8Array(wasm.memory.buffer, wasm.reply_ptr(), size));
@@ -72,7 +73,10 @@ async function connect() {
     }
     // The Wasm heap stays with the computation worker. Transfer the resulting
     // IPC bytes onwards without structured-cloning them through the UI.
-    return {epoch, bytes:new Uint8Array(wasm.memory.buffer, ptr, size).slice()};
+    const bytes = new Uint8Array(wasm.memory.buffer, ptr, size);
+    if (!paged) return {epoch, bytes:bytes.slice()};
+    const rows = new DataView(wasm.memory.buffer, ptr, 4).getUint32(0, true);
+    return {epoch, rows, bytes:bytes.slice(4)};
   }
   return { command, open, arrow };
 }
@@ -103,7 +107,7 @@ async function start() {
       if (message.op === 'restore' || message.op === 'recover') message.slots = Array.from(message.slots);
       const result =
         message.op === 'arrow'
-          ? core.arrow(message.layer, message.epoch)
+          ? core.arrow(message.layer, message.epoch, message.offset)
           : message.op === 'open'
           ? await core.open(message.files, message.options, message.add)
           : core.command(message);
@@ -115,7 +119,7 @@ async function start() {
         // Snapshot inactive layers only when the row domain or stack changes.
         // Oversized projects remain usable but cannot be auto-restored.
         if (
-          ['layer', 'analyze', 'clear_analysis'].includes(message.op) ||
+          ['layer', 'analyze', 'clear_analysis', 'applydata'].includes(message.op) ||
           (message.op === 'open' && message.add)
         ) {
           try {

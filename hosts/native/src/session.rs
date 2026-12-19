@@ -6,6 +6,10 @@ use std::path::PathBuf;
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "lowercase")]
 pub enum Command {
+    Applydata {
+        epoch: String,
+        edit: geoda_plot_core::project::DataEdit,
+    },
     Sqlsubscribe {
         enabled: bool,
     },
@@ -111,6 +115,15 @@ impl App {
             return Err("Wait for the analysis or cancel it".into());
         }
         match cmd {
+            Command::Applydata { epoch, edit } => {
+                check_epoch(self.epoch, &epoch)?;
+                if self.loading || self.analysis_job.is_some() {
+                    return Err("Wait for the active operation".into());
+                }
+                self.data.apply_data(edit)?;
+                self.refresh(true);
+                println!("GEODA_APPLIED");
+            }
             Command::Sqlsubscribe { enabled } => {
                 self.sql_view = enabled;
                 if enabled {
@@ -138,19 +151,19 @@ impl App {
                     }
                 }
                 std::thread::spawn(move || {
-                    use std::io::Write;
-                    let export = || -> Result<(), String> {
+                    let export = || -> Result<Vec<usize>, String> {
+                        let mut batches = Vec::new();
                         for (i, ds) in datasets.iter().enumerate() {
-                            let bytes = ds.arrow_ipc()?;
-                            std::fs::File::create_new(directory.join(format!("{i}.arrow")))
-                                .and_then(|mut file| file.write_all(&bytes))
-                                .map_err(|e| e.to_string())?;
+                            let file =
+                                std::fs::File::create_new(directory.join(format!("{i}.arrow")))
+                                    .map_err(|e| e.to_string())?;
+                            batches.push(ds.write_arrow_batches(file)?);
                         }
-                        Ok(())
+                        Ok(batches)
                     };
                     let response = match export() {
-                        Ok(()) => {
-                            json!({"request":request,"epoch":epoch,"keys":datasets[0].keys,"layers":datasets.len()})
+                        Ok(batches) => {
+                            json!({"request":request,"epoch":epoch,"keys":datasets[0].keys,"layers":datasets.len(),"batches":batches})
                         }
                         Err(error) => json!({"request":request,"error":error}),
                     };

@@ -1,3 +1,4 @@
+import {action14,exercise14} from './drive-data14.cjs';
 import {action as sqlAction,exercise as sqlExercise} from './drive-sql13.cjs';
 import {replayBrush} from './web-brush12.js';
 import {boxMapAction, exerciseMap} from './box-map.cjs';
@@ -136,6 +137,38 @@ async function run(ctx) {
   }
   if (GEODA_M3) return roundtrip(ctx,{check,until,q,frame,test,brush,records,report});
   await test('initial');
+  if (GEODA_DATA14) {
+    const links={};
+    const measured=await exercise14({
+      drive:action14,sql:sqlAction,capture:async()=>{},
+      file:new File([await (await fetch('./regions.fgb')).blob()],'regions.fgb'),
+      async verify(label, expected, operation) {
+        if (operation) {
+          const seq=state();
+          if (typeof operation==='string') brush(['MAP','SCATTER','BIN'].indexOf(operation));
+          else await operation();
+          await until(()=>state()!==seq);
+        }
+        await settled();
+        await test(label);
+        const {keys,bins}=records[label];
+        if (expected) check(JSON.stringify(keys)===JSON.stringify(expected),'bad keys '+label);
+        links[label]={keys,bins:Array.from(bins)};
+      }
+    });
+    const raw=await (await fetch('./native14.gdan')).text();
+    const local=await ctx.saveProject();
+    check(local===raw,'different native and web projects');
+    await load([new File([raw],'native14.gdan')]);
+    await settled();
+    check((await ctx.saveProject())===raw,'restore different');
+    await test('restored');
+    await ctx.editLayer({action:'activate',index:0});
+    await settled();
+    await test('original');
+    return report({passed:true,report:measured,links,project:state().scene.project.layers,byteIdentical:true,
+      restored:records.restored.keys,original:records.original.keys,worker:workerInfo()});
+  }
   if (GEODA_SQL13) {
     const links={};
     const file=async name=>new File([await (await fetch('./'+name)).blob()],name);

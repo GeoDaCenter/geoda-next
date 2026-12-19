@@ -1,0 +1,14 @@
+{
+  "stage": "M14 entry",
+  "passed": true,
+  "sample": "Guerry",
+  "rows": 85,
+  "sql": "SELECT a.__geoda_id, avg(b.Litercy) AS lag_value\nFROM geoda AS a JOIN geoda AS b\n  ON ST_Intersects(a.geometry, b.geometry) AND a.__geoda_id <> b.__geoda_id\nGROUP BY 1 ORDER BY 1",
+  "m13SHA256": "a4005d4404c64ad37b2a8f6a91ae35ea11f159fa01cc57a228e18074773b6bcf",
+  "evidence": {
+    "native-transfer14": "77ee281ddadd46a77a17d5c6c5b6ff6dd816a8d2adb46e50638489bd8cfa752a",
+    "web-transfer14": "1bf985811ee9f26e7b4ab5afc64a1326ff1028642b1b0491593081c72d47341b",
+    "native-chapters": "fad829887447cf9788ee973150fa7fd69d8cacac647bfee46ad01f467add6501",
+    "web-chapters": "0ba05a3c070cc94d48f526b5ea2bdab880c6c44165568411f6fe4e86cc7a0ec9"
+  }
+}

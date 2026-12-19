@@ -307,7 +307,37 @@ def check_m13_archive():
     require(report('web-transfer14')['hits'] == 0, 'M14 offline SQL')
 
 
+def check_m14_archive():
+    folder = HERE / 'results/m14'
+
+    def report(name):
+        return json.loads((folder / (name + '.json')).read_bytes())
+
+    def verify(file, expected):
+        require(sha256((folder / file).read_bytes()).hexdigest() == expected, 'M14 stale ' + file)
+
+    m, entry = report('m14'), report('m15-start')
+    require(m['passed'] and m['links'] == 10 and m['negativeControls'] == 5, 'M14 UI')
+    require(entry['passed'] and len(entry['regions']) == 5 and sum(entry['counts']) == 85, 'M15 entry')
+    verify('m14.json', entry['m14SHA256'])
+    verify('performance.json', report('performance-policy')['fullSHA256'])
+    for gate in (m, entry):
+        for key, sha in gate['evidence'].items():
+            verify(key + '.json', sha)
+    for name, sha in m['screenshots'].items():
+        verify(name, sha)
+    failed = report('before14')
+    require(not failed['passed'] and failed['means']['desktop'] > failed['limits']['desktop'], 'M14 initial result')
+    require(report('web-data14')['byteIdentical'] and
+            report('native-data14')['links'] == report('web-data14')['links'], 'M14 project')
+    for sample, batches in [('Points', 13), ('Double', 25)]:
+        p = m['export'][sample]
+        require(p['batches'] == batches and p['streamHeapPeakBytes'] < p['fullHeapPeakBytes'] / 5,
+                'M14 Arrow export')
+
+
 def main():
+    check_m14_archive()
     check_m13_archive()
     check_advanced_archive(12)
     check_advanced_archive(11)

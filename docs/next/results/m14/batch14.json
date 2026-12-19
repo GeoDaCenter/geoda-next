@@ -1,0 +1,103 @@
+{
+  "passed": true,
+  "native": {
+    "Guerry": {
+      "heap": {
+        "batches": 1,
+        "fullBytes": 739144,
+        "fullHeapPeakBytes": 2217408,
+        "maxPageBytes": 739144,
+        "maxRows": 85,
+        "rows": 85,
+        "streamHeapPeakBytes": 2209835
+      },
+      "row": [
+        85,
+        85,
+        85,
+        85,
+        "8567740396785412585"
+      ]
+    },
+    "Points": {
+      "heap": {
+        "batches": 13,
+        "fullBytes": 5440200,
+        "fullHeapPeakBytes": 16320576,
+        "maxPageBytes": 447560,
+        "maxRows": 8192,
+        "rows": 100000,
+        "streamHeapPeakBytes": 844924
+      },
+      "row": [
+        100000,
+        100000,
+        100000,
+        49990,
+        "9887022869582987690"
+      ]
+    },
+    "Double": {
+      "heap": {
+        "batches": 25,
+        "fullBytes": 10990088,
+        "fullHeapPeakBytes": 32970240,
+        "maxPageBytes": 455752,
+        "maxRows": 8192,
+        "rows": 200000,
+        "streamHeapPeakBytes": 844924
+      },
+      "row": [
+        200000,
+        200000,
+        200000,
+        99980,
+        "10204441490101904638"
+      ]
+    }
+  },
+  "wasm": {
+    "Guerry": {
+      "rows": 85,
+      "batches": 1,
+      "maxRows": 85,
+      "maxPageBytes": 739144,
+      "transferred": true,
+      "row": [
+        85,
+        85,
+        85,
+        85,
+        "8567740396785412585"
+      ]
+    },
+    "Points": {
+      "rows": 100000,
+      "batches": 13,
+      "maxRows": 8192,
+      "maxPageBytes": 447560,
+      "transferred": true,
+      "row": [
+        100000,
+        100000,
+        100000,
+        49990,
+        "9887022869582987690"
+      ]
+    },
+    "Double": {
+      "rows": 200000,
+      "batches": 25,
+      "maxRows": 8192,
+      "maxPageBytes": 455752,
+      "transferred": true,
+      "row": [
+        200000,
+        200000,
+        200000,
+        99980,
+        "10204441490101904638"
+      ]
+    }
+  }
+}

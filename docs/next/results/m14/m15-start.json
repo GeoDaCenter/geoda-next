@@ -1,0 +1,22 @@
+{
+  "stage": "M15 entry",
+  "passed": true,
+  "regions": [
+    "C",
+    "E",
+    "N",
+    "S",
+    "W"
+  ],
+  "counts": [
+    17,
+    17,
+    17,
+    17,
+    17
+  ],
+  "m14SHA256": "8b2ef95276d4700c70bd5bfbad191ca727817ed1235cb760dcaf457496151cbe",
+  "evidence": {
+    "dissolve15": "7ffc3a53d06fbd47b665ceba252e75cbe04d691eebf336e325737676fa9d5524"
+  }
+}

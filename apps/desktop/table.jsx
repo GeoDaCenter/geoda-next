@@ -10,6 +10,7 @@ function pageClient({ epoch, rev, pageFlags }) {
   let receive;
   return {
     sql: client.sql,
+    apply: client.apply,
     selectSlots: client.selectSlots,
     onPage(callback) {
       receive = callback;

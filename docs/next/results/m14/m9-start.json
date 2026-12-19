@@ -1,0 +1,78 @@
+{
+  "stage": "M9 entry",
+  "passed": true,
+  "m8SHA256": "48b821b26efc9ef9e9d852117850da0e65c8411efb71e495af2a60847e224437",
+  "chapter": "1.05",
+  "scope": "Guerry Donatns outliers via linked Box Plot, map and table. No dedicated Box Map yet.",
+  "five": [
+    1246,
+    3446,
+    4964,
+    9242,
+    27830
+  ],
+  "steps": {
+    "native": [
+      {
+        "name": "hinge 1.5",
+        "keys": [
+          "14",
+          "29"
+        ],
+        "upper": 17936,
+        "hash": 162131223,
+        "orange": 573
+      },
+      {
+        "name": "table 79",
+        "keys": [
+          "79"
+        ],
+        "hash": 1119047719,
+        "orange": 180
+      },
+      {
+        "name": "hinge 3",
+        "keys": [
+          "14"
+        ],
+        "upper": 26630,
+        "hash": 445973568,
+        "orange": 288
+      }
+    ],
+    "web": [
+      {
+        "name": "hinge 1.5",
+        "keys": [
+          "14",
+          "29"
+        ],
+        "upper": 17936,
+        "hash": 3940199834,
+        "orange": 576
+      },
+      {
+        "name": "table 79",
+        "keys": [
+          "79"
+        ],
+        "hash": 2321522541,
+        "orange": 180
+      },
+      {
+        "name": "hinge 3",
+        "keys": [
+          "14"
+        ],
+        "upper": 26630,
+        "hash": 1135611280,
+        "orange": 288
+      }
+    ]
+  },
+  "evidence": {
+    "native-box": "8c293563be93b56c5b725a24192d3fe0c5aad728a902d9582f9c8a773dcfa665",
+    "web-box": "3d7bd4ad44748685acc92e5043b6fa59efb35076d391dd4a0c28687ef88d8873"
+  }
+}

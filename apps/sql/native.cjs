@@ -1,5 +1,5 @@
 const { DuckDBInstance } = require('@duckdb/node-api');
-const { mkdtemp, writeFile, rm } = require('node:fs/promises');
+const { mkdtemp, writeFile, rm, rename } = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
 const { LIMIT, literal, value, settings, engine } = require('./common.cjs');
@@ -34,9 +34,17 @@ async function createEngine() {
       stage,
       close,
       loadIPC(bytes, use) {
-        return stage([{ name: 'project.arrow', bytes }], (dir) =>
-          use('read_arrow(' + literal(dir + 'project.arrow') + ')')
-        );
+        const useArrow = dir => use('read_arrow(' + literal(dir + 'project.arrow') + ')');
+        if (!bytes.file) return stage([{ name: 'project.arrow', bytes }], useArrow);
+        // Only the main process can initiate registration. Move the completed
+        // Rust stream inside DuckDB's restricted staging root for this scan.
+        if (!/^\d+\.arrow$/.test(path.basename(bytes.file)) ||
+            !/^geoda-ipc-[A-Za-z0-9]+$/.test(path.basename(path.dirname(bytes.file))))
+          throw Error('Unexpected Arrow snapshot');
+        return stage([], async dir => {
+          await rename(bytes.file, dir + 'project.arrow');
+          return useArrow(dir);
+        });
       },
       async query(sql, limit = LIMIT) {
         const r =

@@ -239,3 +239,132 @@ nav button { width: 26px; font-size: 16px; }
   #sql-editor { padding-block: 4px; }
 }
 #sql-select { color: #006861; font-weight: 550; padding: 0 5px; }
+
+/* Keep all four tools one click away, even in the narrow LISA table. */
+.grid-heading {
+  container-type: inline-size;
+  gap: 7px;
+  padding-inline: 9px;
+}
+.grid-heading > button { min-width: 0; padding: 0 6px; }
+.grid-tools { display: flex; gap: 3px; }
+.grid-tools button { min-width: 0; padding: 0 7px; gap: 4px; cursor: pointer; }
+.grid-tools svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  width: 15px;
+  height: 15px;
+}
+@container (max-width: 690px) {
+  .grid-tools span { display: none; }
+  .grid-tools button { padding-inline: 6px; }
+}
+@container (max-width: 440px) {
+  .grid-heading h1 { display: none; }
+  .grid-heading > div[role=status] { overflow: hidden; text-overflow: ellipsis; margin-left: auto; }
+  .grid-tools button { padding-inline: 4px; }
+}
+
+.sql-workspace #sql-layer:enabled { background: #d4efea; color: #00635d; }
+.tool-workspace header span,
+.tool-workspace footer span {
+  color: #4f6b82;
+  max-width: 45%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-size: 11px;
+}
+.tool-workspace > footer { flex-basis: 39px; gap: 6px; }
+.tool-workspace > footer span { margin-right: auto; min-width: 0; }
+.tool-workspace button:enabled { font-weight: 550; }
+.tool-workspace footer button,
+.tool-workspace .tool-open button {
+  padding: 0 10px;
+  border-radius: 5px;
+  color: #125397;
+  background: #e1edf8;
+  font-weight: 550;
+}
+.tool-workspace footer button:enabled:hover,
+.tool-workspace .tool-open button:enabled:hover { background: #cce1f5; }
+.tool-workspace button:disabled { color: #7f92a6; background: #ebeff4; }
+#tools-apply:enabled, #data-sql:enabled { color: white; background: #006e68; }
+#tools-apply:enabled:hover, #data-sql:enabled:hover { background: #005852; }
+.tool-workspace #data-confirm { background: #a13424; color: white; }
+.tool-workspace #data-confirm:hover:enabled { background: #892512; }
+
+.tool-grid {
+  min-width: 0;
+  padding: 9px 10px 11px;
+  margin: 0;
+  border: 0;
+  display: grid;
+  align-items: end;
+  gap: 9px 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.tool-wide { grid-column: 1 / -1; }
+.tool-grid label {
+  font-size: 11.5px;
+  font-weight: 550;
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.tool-grid input:not([hidden]), .tool-grid select, .tool-grid textarea {
+  background-color: white;
+  font: 12px system-ui;
+  color: #174475;
+  min-width: 0;
+  width: 100%;
+  height: 27px;
+  border-radius: 5px;
+  border: 1px solid #bccede;
+  padding-inline: 6px;
+  user-select: text;
+}
+.tool-grid :is(input, textarea, select):focus { outline: 1.5px solid #167c76; outline-offset: -1px; }
+.tool-grid select:disabled { opacity: .55; }
+.tool-grid textarea, .tool-grid pre {
+  margin: 0;
+  height: auto;
+  padding: 6px 8px;
+  min-height: 48px;
+  resize: vertical;
+  font: 12px/1.45 ui-monospace, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.tool-grid pre {
+  background: #f1f5f9;
+  border-radius: 5px;
+  resize: none;
+}
+.tool-insert, .tool-open, .tool-summary { display: flex; gap: 6px; align-items: center; }
+.tool-open { flex-wrap: wrap; overflow-wrap: anywhere; }
+.tool-summary { flex-wrap: wrap; gap: 8px; color: #536d88; font-size: 11px; }
+.tool-summary b { background: #d9f1ec; color: #086964; padding: 3px 6px; border-radius: 4px; }
+.tool-grid small { color: #526a83; font-size: 11px; overflow-wrap: anywhere; }
+.tool-grid table { border: 1px solid #e1e7ee; }
+.tool-grid tr { cursor: default; }
+.tool-workspace thead th { padding: 5px 10px; }
+.tool-error {
+  max-height: 28cqh;
+  padding: 5px 10px;
+  overflow: auto;
+  user-select: text;
+  overflow-wrap: anywhere;
+  background: #ffebdf;
+  color: #8a3519;
+}
+.tool-result p { margin: 0; padding: 5px 10px; color: #006861; font-size: 11px; }
+@container (max-width: 470px) {
+  .sql-workspace header button { font-size: 11px; padding: 0 6px; }
+  .sql-workspace header h1 { font-size: 12px; }
+  .tool-insert { flex-wrap: wrap; }
+  .tool-workspace > footer button { padding-inline: 7px; }
+}

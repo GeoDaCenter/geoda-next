@@ -1,6 +1,9 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { orderRows, rowSlots, sqlResult, templates } from './SqlRows.mjs';
 
+import { DataTools } from './DataTools.jsx';
+import { spatialFiles, vectorFiles } from './DataTools.mjs';
+
 const pageSize = 100;
 const count = (n) => n.toLocaleString('en-US');
 const text = (value) => {
@@ -20,7 +23,9 @@ const SqlCell = React.memo(function SqlCell({ value }) {
   );
 });
 
-export function SqlEditor({ stats, client, sql, change, close }) {
+export function SqlEditor({ stats, client, sql, change, close, initialTool }) {
+  const [tool, setTool] = useState(initialTool);
+  const [fromSql, setFromSql] = useState(false);
   const { epoch, rev, selectedSlots, selected } = stats;
   const [response, setResponse] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -53,7 +58,7 @@ export function SqlEditor({ stats, client, sql, change, close }) {
 
   useLayoutEffect(() => {
     anchor.current = null;
-    viewport.current.scrollTop = 0;
+    if (viewport.current) viewport.current.scrollTop = 0;
   }, [ordered, start]);
 
   async function run(input) {
@@ -80,14 +85,7 @@ export function SqlEditor({ stats, client, sql, change, close }) {
           }
           return;
         }
-        if (input.reduce((n, f) => n + f.size, 0) > 64 * 1024 * 1024)
-          throw Error('Choose spatial files up to 64 MiB in total.');
-        const list = await Promise.all(
-          input.map(async (f) => ({
-            name: f.name,
-            bytes: new Uint8Array(await f.arrayBuffer()),
-          }))
-        );
+        const list = await spatialFiles(input);
         if (!valid()) return;
         const loaded = await client.sql({ epoch, op: 'import', files: list });
         if (!valid()) return;
@@ -99,7 +97,7 @@ export function SqlEditor({ stats, client, sql, change, close }) {
         if (!valid()) return;
         if (reply.epoch != null && reply.epoch !== epoch)
           throw Error('Dataset changed. Run the query again.');
-        setResponse(sqlResult(reply, stats.rows));
+        setResponse({ ...sqlResult(reply, stats.rows), statement: sql });
       }
     } catch (e) {
       if (valid()) setError(e.message || String(e));
@@ -151,6 +149,37 @@ export function SqlEditor({ stats, client, sql, change, close }) {
     event.preventDefault();
   }
 
+  if (tool !== 'sql')
+    return (
+      <DataTools
+        initial={tool}
+        stats={stats}
+        client={client}
+        statement={response?.statement}
+        backToSql={fromSql}
+        close={fromSql ? () => setTool('sql') : close}
+        changed={(overlay) => {
+          setResponse(null);
+          setMessage('');
+          setError('');
+          setLayer(overlay ? 'overlay' : '');
+        }}
+        openSql={(query) => {
+          change(query);
+          setResponse(null);
+          setFolded(false);
+          setError('');
+          setMessage('');
+          setTool('sql');
+        }}
+      />
+    );
+  const canSave = total > 0 && !response?.truncated && response?.statement === sql;
+  function tools(name) {
+    setFromSql(true);
+    setTool(name);
+  }
+
   const summary = response
     ? !total
       ? 'No rows'
@@ -166,6 +195,23 @@ export function SqlEditor({ stats, client, sql, change, close }) {
           ‹ Table
         </button>
         <h1 title={stats.name + (layer ? ' + ' + layer : '')}>SQL Editor</h1>
+        {client.apply && (
+          <>
+            <button id="sql-tools" title="Data Manager" disabled={busy} onClick={() => tools('data')}>
+              Data
+            </button>
+            <button
+              id="sql-layer"
+              title={
+                canSave ? 'Create a layer from these results' : 'Run a query returning 1–100,000 rows first'
+              }
+              disabled={!canSave || busy}
+              onClick={() => tools('layer')}
+            >
+              + Layer
+            </button>
+          </>
+        )}
         <button
           id="sql-fold"
           title={folded ? 'Show editor' : 'Hide editor'}
@@ -220,7 +266,7 @@ export function SqlEditor({ stats, client, sql, change, close }) {
               ref={files}
               type="file"
               multiple
-              accept=".sql,.geojson,.json,.gpkg,.fgb,.shp,.shx,.dbf,.prj,.cpg,.kml"
+              accept={'.sql,' + vectorFiles}
               onChange={(e) => {
                 const input = [...e.target.files];
                 e.target.value = '';

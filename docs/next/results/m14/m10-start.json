@@ -1,0 +1,79 @@
+{
+  "passed": true,
+  "stage": "M10 entry",
+  "m9SHA256": "79843783886782f834424dcc1943657b14e0d36429ea00d1c509c24436b93789",
+  "scenarios": [
+    {
+      "sample": "Guerry",
+      "k": 1,
+      "links": 85,
+      "selected": [
+        "69"
+      ]
+    },
+    {
+      "sample": "Guerry",
+      "k": 4,
+      "links": 340,
+      "selected": [
+        "38",
+        "39",
+        "69",
+        "71"
+      ]
+    },
+    {
+      "sample": "Guerry",
+      "k": 8,
+      "links": 680,
+      "selected": [
+        "07",
+        "25",
+        "26",
+        "38",
+        "39",
+        "42",
+        "69",
+        "71"
+      ]
+    },
+    {
+      "sample": "Chicago",
+      "k": 1,
+      "links": 77,
+      "selected": [
+        "2"
+      ]
+    },
+    {
+      "sample": "Chicago",
+      "k": 4,
+      "links": 308,
+      "selected": [
+        "2",
+        "4",
+        "34",
+        "35"
+      ]
+    },
+    {
+      "sample": "Chicago",
+      "k": 8,
+      "links": 616,
+      "selected": [
+        "2",
+        "3",
+        "4",
+        "5",
+        "33",
+        "34",
+        "35",
+        "58"
+      ]
+    }
+  ],
+  "evidence": {
+    "native": "ed5c28671a2ab41c45fa28868050a46cc42446401471bc00731fec8ab672f109",
+    "web": "5ae6b4ea3876b7644c7d812fb21a2f12461839ee16961ab301029d168eecf2af"
+  }
+}

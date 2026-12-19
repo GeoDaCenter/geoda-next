@@ -1,0 +1,563 @@
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import { quoted, spatialFiles, tableQuery, toolPreview, vectorFiles } from './DataTools.mjs';
+import { rowSlots } from './SqlRows.mjs';
+
+const titles = { data: 'Data Manager', calculate: 'Calculator', join: 'Spatial Join', layer: 'New Layer' };
+const predicates = {
+  intersects: 'Intersects',
+  contains: 'Contains',
+  within: 'Within',
+  touches: 'Touches',
+  covers: 'Covers',
+  coveredby: 'Covered by',
+};
+const summaries = {
+  count: 'Count matches',
+  sum: 'Sum',
+  avg: 'Mean',
+  median: 'Median',
+  min: 'Minimum',
+  max: 'Maximum',
+  stddev: 'Std. deviation',
+};
+const format = (n) => n.toLocaleString('en-US');
+
+function options(entries) {
+  return Object.entries(entries).map(([value, label]) => (
+    <option key={value} value={value}>
+      {label}
+    </option>
+  ));
+}
+
+function Insert({ label, entries, insert }) {
+  return (
+    <select aria-label={label} value="" onChange={(e) => insert(e.target.value)}>
+      <option disabled value="">
+        {label}…
+      </option>
+      {options(entries)}
+    </select>
+  );
+}
+
+function Calculator({ tables, field, setField, expression, setExpression }) {
+  const editor = useRef(null);
+  function insert(text) {
+    const el = editor.current;
+    const start = el.selectionStart;
+    const input = expression.slice(start, el.selectionEnd);
+    const value = text.endsWith('()') ? text.slice(0, -1) + input + ')' : text;
+    setExpression(expression.slice(0, start) + value + expression.slice(el.selectionEnd));
+    const pos = start + value.length - Number(!input && text.endsWith('()'));
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(pos, pos);
+    });
+  }
+  const fields = tables.find((t) => t.name === 'geoda')?.columns || [];
+  return (
+    <>
+      <label>
+        Target · New field
+        <input
+          id="calc-field"
+          value={field}
+          onChange={(e) => setField(e.target.value)}
+          placeholder="Field name"
+        />
+      </label>
+      <div className="tool-insert">
+        <Insert
+          label="Variable"
+          entries={Object.fromEntries(fields.map((c) => [quoted(c.name), c.name]))}
+          insert={insert}
+        />
+        <Insert
+          label="Function"
+          entries={{
+            'abs()': 'Absolute value',
+            'sqrt()': 'Square root',
+            'ln()': 'Natural log',
+            'round()': 'Round',
+            'coalesce()': 'Coalesce',
+            'ST_Area()': 'Area',
+            'ST_Length()': 'Length',
+            'ST_X()': 'Point longitude',
+            'ST_Y()': 'Point latitude',
+          }}
+          insert={insert}
+        />
+      </div>
+      <label className="tool-wide">
+        Expression
+        <textarea
+          id="calc-expression"
+          value={expression}
+          ref={editor}
+          spellCheck={false}
+          rows={2}
+          onChange={(e) => setExpression(e.target.value)}
+          placeholder={'e.g. ' + quoted(fields.find((c) => c.numeric)?.name ?? 'x') + ' * 2'}
+        />
+      </label>
+    </>
+  );
+}
+
+function Preview({ stats, client, result, busy, fail }) {
+  const { epoch, rev, selected, selectedSlots } = stats;
+  const active = new Set(selectedSlots || []);
+  const ready = !busy && active.size === selected;
+  const anchor = useRef(null);
+  function choose(e, index) {
+    if (!ready || !result.links[index]) return;
+    if (!e.shiftKey || anchor.current == null) anchor.current = index;
+    const multi = e.ctrlKey || e.metaKey;
+    const mode = e.altKey ? 'subtract' : multi ? (e.shiftKey ? 'add' : 'toggle') : 'replace';
+    const slots = rowSlots(result, result.sorted, anchor.current, index);
+    Promise.resolve(client.selectSlots({ epoch, base: rev, mode, slots })).catch(fail);
+  }
+  function navigate(e, index) {
+    if (e.key === 'ArrowDown') e.currentTarget.nextElementSibling?.focus();
+    else if (e.key === 'ArrowUp') e.currentTarget.previousElementSibling?.focus();
+    else if (e.key === ' ' || e.key === 'Enter') choose(e, index);
+    else return;
+    e.preventDefault();
+  }
+  return (
+    <div className="tool-result" aria-label="Preview">
+      <p>
+        Preview · {format(result.rows.length)} of {format(result.count)} rows
+        {result.linked ? ' · ' + format(selected) + ' selected' : ' · Unlinked'}
+      </p>
+      <table aria-busy={!ready} aria-label="Preview rows">
+        <thead>
+          <tr>
+            <th>Key</th>
+            <th>{result.columns[1]}</th>
+          </tr>
+        </thead>
+        <tbody data-preview="" data-epoch={epoch} data-rev={rev}>
+          {result.rows.map(([key, v], i) => (
+            <tr
+              key={i}
+              data-key={key}
+              aria-disabled={!ready || !result.links[i]}
+              aria-selected={!!result.links[i]?.some((slot) => active.has(slot))}
+              onClick={(e) => choose(e, i)}
+              onKeyDown={(e) => navigate(e, i)}
+              tabIndex={i ? -1 : 0}
+            >
+              <th scope="row">{key ?? '—'}</th>
+              <td className={v == null ? 'missing' : typeof v}>{v == null ? 'NULL' : String(v)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function DataTools({ initial, stats, client, statement, backToSql, close, openSql, changed }) {
+  const { epoch } = stats;
+  const [tool, setTool] = useState(initial);
+  const [busy, setBusy] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [tables, setTables] = useState([]);
+  const [source, setSource] = useState('');
+  const [predicate, setPredicate] = useState('intersects');
+  const [aggregate, setAggregate] = useState('count');
+  const [column, setColumn] = useState('');
+  const [field, setField] = useState(initial === 'join' ? 'JoinCount' : '');
+  const [expression, setExpression] = useState('');
+  const [rename, setRename] = useState('');
+  const [confirm, setConfirm] = useState(false);
+  const [result, setResult] = useState(null);
+  const generation = useRef(0);
+  const viewport = useRef(null);
+  const file = useRef(null);
+  const data = tool === 'data';
+  const join = tool === 'join';
+  const layer = tool === 'layer';
+  const projectLayers = stats.project?.layers?.filter((l) => !l.active) || [];
+  function sourceLabel(table) {
+    if (table.name === 'geoda') return stats.name + ' (geoda)';
+    if (/^layer_\d+$/.test(table.name)) {
+      const layer = projectLayers[Number(table.name.slice(6)) - 1];
+      if (layer) return layer.name + ' (' + table.name + ')';
+    }
+    return table.name;
+  }
+  const choices = join ? tables.filter((t) => t.spatial) : tables;
+  const active =
+    choices.find((t) => t.name === source) ??
+    (join ? choices.find((t) => t.name !== 'geoda') : null) ??
+    choices[0];
+  const numeric = active?.columns.filter((c) => c.numeric) ?? [];
+  const variable = numeric.find((c) => c.name === column)?.name ?? numeric[0]?.name;
+  const ready = !busy && tables.length > 0;
+  const canPreview =
+    !data &&
+    ready &&
+    !!field.trim() &&
+    (join ? active && (aggregate === 'count' || variable) : layer ? statement : expression.trim());
+  const request = (payload) => client.sql({ epoch, op: 'tools', request: payload });
+  const fail = (e) => setError(e.message || String(e));
+
+  async function execute(task) {
+    const id = ++generation.current;
+    const current = () => id === generation.current;
+    setBusy(true);
+    setError('');
+    try {
+      await task(current);
+    } catch (e) {
+      if (current()) fail(e);
+    } finally {
+      if (current()) setBusy(false);
+    }
+  }
+
+  async function catalog(current, next) {
+    const info = await request({ op: 'catalog' });
+    if (current()) updateCatalog(info, next);
+  }
+
+  function updateCatalog(info, next) {
+    setTables(info.tables);
+    if (next != null) {
+      changed(info.tables.some((t) => t.name === 'overlay'));
+      setSource(next);
+      setRename('');
+      setConfirm(false);
+    }
+  }
+
+  useLayoutEffect(() => {
+    execute(catalog);
+    return () => {
+      ++generation.current;
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    if (result) {
+      const box = viewport.current;
+      const offset =
+        box.querySelector('.tool-result').getBoundingClientRect().top - box.getBoundingClientRect().top;
+      if (offset > box.clientHeight - 128) box.scrollTop += offset;
+    }
+  }, [result]);
+
+  function manage(op) {
+    execute(async (current) => {
+      const name = rename.trim();
+      const info = await request({ op, table: active.name, name });
+      if (current()) updateCatalog(info, op === 'drop' ? 'geoda' : name);
+    });
+  }
+
+  function upload(input) {
+    execute(async (current) => {
+      const files = await spatialFiles(input);
+      if (!current()) return;
+      const imported = await client.sql({ epoch, op: 'import', files });
+      if (current()) await catalog(current, imported.layer);
+    });
+  }
+
+  function preview() {
+    if (!canPreview || busy) return;
+    setResult(null);
+    execute(async (current) => {
+      const name = field.trim();
+      const params = layer
+        ? { name, sql: statement }
+        : join
+        ? {
+            field: name,
+            table: active.name,
+            predicate,
+            aggregate,
+            column: aggregate === 'count' ? undefined : variable,
+          }
+        : { field: name, expression };
+      const result = await request({ op: tool, ...params });
+      if (current()) setResult(toolPreview(result, stats.rows));
+    });
+  }
+
+  async function apply() {
+    if (!result || busy) return;
+    setSaving(true);
+    try {
+      await execute(async () => {
+        await client.apply({ epoch, ...result.apply });
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  useLayoutEffect(() => {
+    viewport.current.scrollTop = 0;
+  }, [tool]);
+
+  const back =
+    tool !== initial
+      ? () => {
+          setTool(initial);
+          setResult(null);
+          setField('');
+          setError('');
+        }
+      : close;
+
+  return (
+    <div
+      className="sql-workspace tool-workspace"
+      id="tools-ready"
+      data-ready={ready}
+      data-tool={tool}
+      onKeyDown={(e) => {
+        if (busy) return;
+        if (e.key === 'Escape') back();
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault();
+          preview();
+        }
+      }}
+    >
+      <header>
+        <button
+          id="tools-close"
+          disabled={saving || (busy && (backToSql || tool !== initial))}
+          onClick={back}
+        >
+          ‹ {tool !== initial ? 'Data' : backToSql ? 'SQL' : 'Table'}
+        </button>
+        <h1>{titles[tool]}</h1>
+        <span title={stats.name}>
+          {stats.name} · {format(stats.rows)}
+        </span>
+      </header>
+      <section ref={viewport} aria-label={titles[tool]}>
+        <fieldset
+          disabled={busy}
+          className="tool-grid"
+          onChange={() => {
+            setResult(null);
+            setError('');
+          }}
+        >
+          {(data || join) && (
+            <>
+              <label>
+                {join ? 'Join layer' : 'Table'}
+                <select
+                  id={join ? 'join-source' : 'data-table'}
+                  value={active?.name ?? ''}
+                  onChange={(e) => {
+                    setSource(e.target.value);
+                    setConfirm(false);
+                    setRename('');
+                  }}
+                >
+                  {choices.map((t) => (
+                    <option key={t.name} value={t.name}>
+                      {sourceLabel(t)} · {format(t.rows)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="tool-open">
+                <button
+                  id="data-open"
+                  onClick={() => file.current.click()}
+                  title="Load a spatial dataset as overlay"
+                >
+                  Open file…
+                </button>
+                <input
+                  id="data-files"
+                  type="file"
+                  hidden
+                  multiple
+                  ref={file}
+                  accept={vectorFiles}
+                  onChange={(e) => {
+                    const input = [...e.target.files];
+                    e.target.value = '';
+                    if (input.length) upload(input);
+                  }}
+                />
+              </div>
+            </>
+          )}
+          {data && active && (
+            <>
+              <div className="tool-wide tool-summary">
+                <b>{active.geometryType ?? (active.spatial ? 'Geometry' : 'Attributes')}</b>
+                <span>{active.columns.length} columns</span>
+                <span>{active.managed ? 'Session table' : 'Project layer'}</span>
+              </div>
+              {active.managed && (
+                <>
+                  <label>
+                    New table name
+                    <input id="data-rename" value={rename} onChange={(e) => setRename(e.target.value)} />
+                  </label>
+                  <div className="tool-open">
+                    <button
+                      id="data-save"
+                      disabled={!rename.trim() || confirm}
+                      onClick={() => manage('rename')}
+                    >
+                      Rename
+                    </button>
+                    <button id="data-drop" onClick={() => setConfirm(!confirm)}>
+                      {confirm ? 'Cancel' : 'Delete…'}
+                    </button>
+                  </div>
+                  {confirm && (
+                    <div className="tool-wide tool-open">
+                      Remove {active.name} from this session?
+                      <button id="data-confirm" onClick={() => manage('drop')}>
+                        Delete
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+              <table className="tool-wide" aria-busy={busy} aria-label="Columns">
+                <thead>
+                  <tr>
+                    <th>Column</th>
+                    <th>Type</th>
+                  </tr>
+                </thead>
+                <tbody data-schema="" data-epoch={epoch} data-rev={stats.rev}>
+                  {active.columns.map((c) => (
+                    <tr key={c.name}>
+                      <td>{c.name}</td>
+                      <td>{c.type}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )}
+          {join && (
+            <>
+              <label>
+                Active layer
+                <select id="join-predicate" value={predicate} onChange={(e) => setPredicate(e.target.value)}>
+                  {options(predicates)}
+                </select>
+              </label>
+              <label>
+                Operation
+                <select id="join-aggregate" value={aggregate} onChange={(e) => setAggregate(e.target.value)}>
+                  {options(summaries)}
+                </select>
+              </label>
+              <label>
+                Variable
+                <select
+                  id="join-column"
+                  disabled={aggregate === 'count'}
+                  value={variable ?? ''}
+                  onChange={(e) => setColumn(e.target.value)}
+                >
+                  {numeric.map((c) => (
+                    <option key={c.name}>{c.name}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Target · New field
+                <input id="join-field" value={field} onChange={(e) => setField(e.target.value)} />
+              </label>
+              <small className="tool-wide">
+                {stats.name} {predicates[predicate].toLowerCase()} {active?.name}.
+                {active?.name === 'geoda' && ' Joining the active layer to itself.'}
+              </small>
+            </>
+          )}
+          {tool === 'calculate' && <Calculator {...{ tables, field, setField, expression, setExpression }} />}
+          {layer && (
+            <>
+              <label>
+                Layer name
+                <input
+                  id="layer-name"
+                  value={field}
+                  onChange={(e) => setField(e.target.value)}
+                  placeholder="Layer name"
+                />
+              </label>
+              <small>Preview reruns the query. Include geometry or a unique source key.</small>
+              <pre className="tool-wide">{statement}</pre>
+            </>
+          )}
+        </fieldset>
+        {result && <Preview stats={stats} client={client} result={result} busy={busy} fail={fail} />}
+      </section>
+      {error && (
+        <div role="alert" className="tool-error">
+          {error}
+        </div>
+      )}
+      <footer>
+        <span role="status">
+          {saving
+            ? 'Applying…'
+            : busy
+            ? 'Working…'
+            : result
+            ? format(result.count) + ' rows'
+            : data
+            ? 'DuckDB'
+            : 'Preview before applying'}
+        </span>
+        {!tables.length && !busy ? (
+          <button id="tools-retry" onClick={() => execute(catalog)}>
+            Retry
+          </button>
+        ) : data ? (
+          <>
+            <button
+              id="data-join"
+              disabled={!ready || !active?.spatial}
+              onClick={() => {
+                setSource(active.name);
+                setTool('join');
+                setField('JoinCount');
+              }}
+            >
+              Spatial Join
+            </button>
+            <button
+              id="data-sql"
+              disabled={!ready || !active}
+              onClick={() => openSql(tableQuery(active.name))}
+            >
+              SQL Editor
+            </button>
+          </>
+        ) : (
+          <>
+            <button id="tools-preview" disabled={!canPreview} onClick={preview}>
+              Preview
+            </button>
+            <button id="tools-apply" disabled={!ready || !result} onClick={apply}>
+              {layer ? 'Add Layer' : join ? 'Apply' : 'Assign To Target'}
+            </button>
+          </>
+        )}
+      </footer>
+    </div>
+  );
+}

@@ -240,6 +240,10 @@ impl Theme {
             legend,
         })
     }
+    pub(crate) fn refresh_fields(&mut self, ds: &crate::dataset::Dataset) {
+        self.columns = ds.numeric_names();
+    }
+
     pub fn metadata(&self) -> Value {
         json!({"x":self.x,"y":self.y,"field":self.field,"method":self.method,"k":self.k,
            "columns":self.columns,"breaks":self.breaks,"legend":self.legend})

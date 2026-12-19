@@ -1,0 +1,177 @@
+{
+  "passed": true,
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "trials": [
+    {
+      "sample": "Chicago",
+      "rows": 77,
+      "settings": {
+        "perplexity": 5,
+        "theta": 0,
+        "iterations": 400,
+        "learningRate": 8,
+        "momentum": 0.5,
+        "finalMomentum": 0.8,
+        "switch": 50,
+        "seed": 12345
+      },
+      "selected": 40,
+      "slides": [
+        19,
+        39,
+        39
+      ],
+      "brush": 37,
+      "bitwiseMatch": true,
+      "maxPointError": 0,
+      "maxFirstError": 0,
+      "legacyGroupSymmetricDifference": 0,
+      "metrics": {
+        "kl": 0.18304465389170604,
+        "overlap": 0.812987012987013,
+        "iterations": 400
+      },
+      "firstSHA256": "2b461dc2abcd1535d11a42ccfd160883a59aaa2315a49b9b58bff548d5627ff3",
+      "finalSHA256": "202f564c4ef4120cc9b159981ec313192b83a3f02c11b55ec4f6d00c60d31196"
+    },
+    {
+      "sample": "Chicago",
+      "rows": 77,
+      "settings": {
+        "perplexity": 10,
+        "theta": 0.5,
+        "iterations": 500,
+        "learningRate": 12,
+        "momentum": 0.5,
+        "finalMomentum": 0.8,
+        "switch": 100,
+        "seed": 42
+      },
+      "selected": 40,
+      "slides": [
+        28,
+        49,
+        49
+      ],
+      "brush": 37,
+      "bitwiseMatch": true,
+      "maxPointError": 0,
+      "maxFirstError": 0,
+      "legacyGroupSymmetricDifference": 0,
+      "metrics": {
+        "kl": 0.12406703305322539,
+        "overlap": 0.8233766233766234,
+        "iterations": 500
+      },
+      "firstSHA256": "569d23d495313a53a1ee3986ff2f643a55ec1211d2c54ab30b7e77b5b9e0fb8a",
+      "finalSHA256": "ef0b6d485057477b3f8df83ee70a772204910e65e04e48193c4d1945f2e66171"
+    },
+    {
+      "sample": "Chicago",
+      "rows": 77,
+      "settings": {
+        "perplexity": 15,
+        "theta": 0.5,
+        "iterations": 500,
+        "learningRate": 200,
+        "momentum": 0.5,
+        "finalMomentum": 0.8,
+        "switch": 250,
+        "seed": 12345
+      },
+      "selected": 27,
+      "slides": [
+        60,
+        26,
+        26
+      ],
+      "brush": 55,
+      "bitwiseMatch": true,
+      "maxPointError": 0,
+      "maxFirstError": 0,
+      "legacyGroupSymmetricDifference": 0,
+      "metrics": {
+        "kl": 0.148542939427331,
+        "overlap": 0.7896103896103897,
+        "iterations": 500
+      },
+      "firstSHA256": "48f2d14fdf3e141a53c7444fbff4f198b775ea51f12913d77b67090ed16dae2e",
+      "finalSHA256": "6f52517bde3b12acb1ee8fd35584c15cc5b577bd2fe8957eecfffae8a5b44f7f"
+    },
+    {
+      "sample": "CountyPanel",
+      "rows": 6170,
+      "settings": {
+        "perplexity": 10,
+        "theta": 0.5,
+        "iterations": 60,
+        "learningRate": 12,
+        "momentum": 0.5,
+        "finalMomentum": 0.8,
+        "switch": 20,
+        "seed": 42
+      },
+      "selected": 3022,
+      "slides": [
+        4642,
+        5772,
+        5772
+      ],
+      "brush": 2495,
+      "bitwiseMatch": true,
+      "maxPointError": 0,
+      "maxFirstError": 0,
+      "legacyGroupSymmetricDifference": 0,
+      "metrics": {
+        "kl": 6.021514952047259,
+        "overlap": 0.022690437601296597,
+        "iterations": 60
+      },
+      "firstSHA256": "b50a9898cfcfd8da7de8ffe53cfce7829348f639a6e0a7137b53f1273fa11556",
+      "finalSHA256": "0d333f35fee15eb7902d966a90d81e74a40f3c9e3b38c75e96f3ea232dd22185"
+    },
+    {
+      "sample": "CountyPanel",
+      "rows": 6170,
+      "settings": {
+        "perplexity": 10,
+        "theta": 0.5,
+        "iterations": 500,
+        "learningRate": 200,
+        "momentum": 0.5,
+        "finalMomentum": 0.8,
+        "switch": 250,
+        "seed": 42
+      },
+      "selected": 3063,
+      "slides": [
+        3928,
+        4024,
+        4024
+      ],
+      "brush": 3045,
+      "bitwiseMatch": true,
+      "maxPointError": 0,
+      "maxFirstError": 0,
+      "legacyGroupSymmetricDifference": 0,
+      "metrics": {
+        "kl": 1.779003200485416,
+        "overlap": 0.6917017828200972,
+        "iterations": 500
+      },
+      "firstSHA256": "e5e31809bb933a5447be802035abc8b7774175d0a3e9ae5abb448d9563855af0",
+      "finalSHA256": "2cf2831e427327d6b8f145ca68fc8478852c68678a821df31ef8c9d6c933cdb8"
+    }
+  ],
+  "negativeControls": 2,
+  "evidence": {
+    "native-advanced": "f41b82efc04ebb1475b9fa4288ee324c5d96b0429f6afe25a053222fdbe87e9a",
+    "web-advanced": "e5bf05949f5aa67d896b15cfb71e0565dda920a44274be780e4e230625f5ba54",
+    "native-panel": "89ab87e607ceeaa7e56b6c03dbb095107cb6dc9d8825f7b1c6b914a0f93892be",
+    "web-panel": "2a6d1deb52ba34e0f79defcb7c630d6e5bf0a641262766c5a89d580f2597955a"
+  },
+  "references": {
+    "tsne-legacy.json": "1e3539b478a822ae88b13f36ac8907bbccfd3947ba227fd116ebd4b68209ede7",
+    "tsne11-legacy.json": "c6a2601abb592581ac2b44d17adad030566d94a2045bca770b77eededbeb64f7"
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "first": {
+    "desktop": {
+      "p50": 7.09,
+      "p95": 10.052,
+      "p99": 10.554,
+      "brushMiB": 488.14,
+      "pausedMiB": 372.77,
+      "finalMs": 6.051,
+      "peakMiB": 510.66,
+      "delivered": 3600,
+      "skipped": 0
+    },
+    "web": {
+      "p50": 7.867,
+      "p95": 9.567,
+      "p99": 10.667,
+      "brushMiB": 866.74,
+      "pausedMiB": 698.16,
+      "finalMs": 8.467,
+      "peakMiB": 1057.7,
+      "delivered": 3600,
+      "skipped": 0
+    }
+  },
+  "confirm": {
+    "desktop": {
+      "p50": 8.127,
+      "p95": 10.071,
+      "p99": 10.762,
+      "brushMiB": 488.9,
+      "pausedMiB": 374.82,
+      "finalMs": 9.762,
+      "peakMiB": 502.3,
+      "delivered": 3600,
+      "skipped": 0
+    },
+    "web": {
+      "p50": 8.467,
+      "p95": 10.167,
+      "p99": 11.433,
+      "brushMiB": 896.65,
+      "pausedMiB": 753.01,
+      "finalMs": 10.667,
+      "peakMiB": 1044.59,
+      "delivered": 3600,
+      "skipped": 0
+    }
+  },
+  "limits": {
+    "desktop": 9.9728,
+    "web": 17.633
+  },
+  "means": {
+    "desktop": 10.061499999999999,
+    "web": 9.867
+  },
+  "passed": false
+}

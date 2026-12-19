@@ -164,6 +164,10 @@ module.exports = async ({
     '89',
   ];
   const hist = ['11', '12', '15', '31', '38', '40', '42', '47', '66', '71', '72', '85'];
+  if (process.env.GEODA_DATA14 === '1')
+    return require('../tests/integration/desktop-data14.cjs')({
+      check, js, getState, getTable, until, brush, scatter, hist, errors, evidence, saveFile, saved, send,
+    });
   if (process.env.GEODA_SQL13 === '1')
     return require('../tests/integration/desktop-sql13.cjs')({
       check, js, getState, openSpatial, getTable, until, brush, scatter, hist, errors, evidence,

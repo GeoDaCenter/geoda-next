@@ -2,13 +2,15 @@
 
 桌面版由 Electron + React 承载工具栏和属性表，winit + wgpu 管理独立的地图和图表窗口。浏览器版由专用 Web Worker 运行 Rust/Wasm，主线程管理 WebGPU 画布、输入和 React 表格。两个宿主共用 Rust 数据模型、选择事务、几何命中、分类、分箱和回归，也共用 React 变量选择器、图例与表格。
 
-[M13 Arrow、SQL 与空间连接](docs/next/m13.md) · [M12 动态刷选、约束区域化与 t-SNE 对照](docs/next/m12.md) · [M11 大样本分析、原版差异与逐章核对](docs/next/m11.md) · [M10 进阶教材与原版对照](docs/next/m10.md) · [M9 双端课堂与 Box Map](docs/next/m9.md) · [M8 独立绘制与性能对照](docs/next/m8.md) · [M7 逐章课堂练习、GPU 图表与联动](docs/next/m7.md) · [M6 课堂兼容与 24 窗口实测](docs/next/m6.md) · [M5 回归、复杂图、聚类与课堂练习](docs/next/models.md) · [M4 空间分析与原版核对](docs/next/spatial.md) · [多图层项目与 M4 计算验证](docs/next/projects.md) · [10 万行持续刷选实测](docs/next/continuous.md) · [Desktop 与 Web 验证结果](docs/next/parity.md) · [四视图截图](docs/next/results/workspace.png) · [早期桌面验证](docs/next/guerry.md)
+[M14 数据管理、字段计算、空间连接与查询图层](docs/next/m14.md) · [M13 Arrow、SQL 与空间连接](docs/next/m13.md) · [M12 动态刷选、约束区域化与 t-SNE 对照](docs/next/m12.md) · [M11 大样本分析、原版差异与逐章核对](docs/next/m11.md) · [M10 进阶教材与原版对照](docs/next/m10.md) · [M9 双端课堂与 Box Map](docs/next/m9.md) · [M8 独立绘制与性能对照](docs/next/m8.md) · [M7 逐章课堂练习、GPU 图表与联动](docs/next/m7.md) · [M6 课堂兼容与 24 窗口实测](docs/next/m6.md) · [M5 回归、复杂图、聚类与课堂练习](docs/next/models.md) · [M4 空间分析与原版核对](docs/next/spatial.md) · [多图层项目与 M4 计算验证](docs/next/projects.md) · [10 万行持续刷选实测](docs/next/continuous.md) · [Desktop 与 Web 验证结果](docs/next/parity.md) · [四视图截图](docs/next/results/workspace.png) · [早期桌面验证](docs/next/guerry.md)
 
 [架构与计划](docs/next/README.md) · [开发任务板](docs/next/board.html) · [功能对照与教材](docs/next/coverage.md) · [原型迁入清单](docs/import.json) · [迁移测量](docs/migration-benchmark.json)
 
 课堂上可在 Desktop 的 **Help → Classroom Exercises** 或 Web 的 **Sample Data → Classroom Exercises** 打开离线练习册。按卷、章节或分析方法查找练习，完成后展开核对结果。每张卡片标明哪些步骤已在两端实际运行，另见[进阶练习与限制](docs/next/m12.md)。
 
 使用 Chicago 可从 **Clusters** 菜单打开 t-SNE、Spectral、AZP 或 max-p。拖动框选后松开，按住框内移动即可连续刷选。右键收起框，拖动时按 Esc 还原。使用 SIDS 时选择 **Map → Rates-Calculated Map** 比较四种率地图。打开[带实测值的 33 章练习册](docs/next/results/m12/m12-classroom.html)查看参数和原版结果。
+
+使用 **Table → Calculator** 预览并添加计算字段，或用 **Spatial Join** 将匹配数量和汇总值写入活动图层。**Data Manager** 可检查图层、导入空间表和管理临时关系。查询生成的图层及选区可随项目保存。[课堂演练和限制](docs/next/m14.md)
 
 在 **Table → SQL Editor** 中选择 **Neighbors** 并执行。Guerry 应返回 420 条有向邻接记录。点结果行可联动地图和图表，返回属性表后保留选区。详见[空间文件、SQL 模板、关联键与限制](docs/next/m13.md)。
 
@@ -72,6 +74,8 @@ npm run test:perf -- --plan   # 仅查看本次改动的测试档位
 npm run test:perf       # 按改动范围选择功能回归、双端短测或完整长测
 npm run test:advanced   # 仅重跑 18 组双端进阶案例
 npm run test:advanced11 # 13 组新增高级 UI 实验及原版对照
+npm run test:data       # M14 双端 UI、计算与 Arrow 分批专项验收
+npm run test:m14        # 完整回归，验证通过后执行 M15 区域合并
 npm run test:sql        # 仅双端 SQL、GDAL、Arrow 与联动，需 ogr2ogr 和 Chrome
 npm run test:m13        # 完整验收，通过后用安装包及断网 Web 验证空间滞后
 npm run test:m12        # 完整验收，通过后进行 M13 的 Guerry max-p 迁移实验

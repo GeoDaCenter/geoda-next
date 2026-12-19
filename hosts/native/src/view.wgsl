@@ -12,7 +12,15 @@ struct View {
 @group(0) @binding(6) var<storage,read> palette:array<vec2u>;
 fn isMap()->bool { return v.kind==0. || v.kind>=4.; }
 @fragment fn over(@builtin(position) pos:vec4f)->@location(0) vec4f {
- return textureLoad(upper,vec2i(pos.xy),0);
+ let pixel=vec2i(pos.xy);
+ let layer=textureLoad(upper,pixel,0);
+ // A selection on a visible lower layer must survive an opaque query overlay.
+ if(v.hasSelection>0. && v.opacity>0.){
+   if(v.polygons==0.){return layer*.08;}
+   let id=feature(pixel);
+   if(id>0u && (mask[id-1u]>>24u)!=0u){return vec4f(0.);}
+ }
+ return layer;
 }
 fn feature(p:vec2i)->u32 {
  let rgb=textureLoad(slots,clamp(p,vec2i(0),vec2i(textureDimensions(slots))-1),0).rgb;

@@ -13,11 +13,11 @@ function createSession({ start, snapshot, current, subscribe = () => {} }) {
   function refresh() {
     if (session && session.version !== current().version) close('The dataset changed.');
   }
-  async function invoke({ epoch, op, sql, files }) {
+  async function invoke({ epoch, op, sql, files, request: tool }) {
     if (!epoch || epoch !== current().epoch) throw Error('This dataset has been replaced.');
     refresh();
     if (op === 'close' || op === 'cancel') return close(op === 'cancel' ? 'Query canceled' : undefined);
-    if (!['query', 'import'].includes(op)) throw Error('Unknown SQL operation.');
+    if (!['query', 'import', 'tools'].includes(op)) throw Error('Unknown SQL operation.');
     if (op === 'query' && (!sql?.trim() || sql.length > 1000000)) throw Error('Enter a query up to 1 MB.');
     if (op === 'import' && (!Array.isArray(files) || !files.length || files.length > 12 ||
          files.some(f => !(f.bytes instanceof Uint8Array) || !/^[^/\\\x00]{1,255}$/.test(f.name) || f.name === '..') ||
@@ -41,17 +41,33 @@ function createSession({ start, snapshot, current, subscribe = () => {} }) {
       });
       const run = async () => {
         if (!s.request) {
-          const {keys, layers} = await snapshot(epoch);
-          valid();
-          const {stop, request} = start();
-          s.stop = stop;
-          s.keys = keys;
-          await request({op:'register',layers}, layers.map(b => b.buffer));
-          valid();
-          s.request = request;
+          const {keys, layers, pages, count, cleanup} = await snapshot(epoch);
+          try {
+            valid();
+            const {stop, request} = start();
+            s.stop = stop;
+            s.keys = keys;
+            if (pages) {
+              for await (const page of pages) {
+                valid();
+                await request({op:'batch', ...page}, [page.bytes.buffer]);
+                valid();
+              }
+              await request({op:'register', count});
+            } else {
+              await request({op:'register', layers}, layers.filter(b => b.buffer).map(b => b.buffer));
+            }
+            valid();
+            s.request = request;
+          } finally {
+            await cleanup?.();
+          }
         }
-        const result = await s.request({op,sql,files}, files?.map(f => f.bytes.buffer) || []);
+        const result = await s.request({op,sql,files,request:tool}, files?.map(f => f.bytes.buffer) || []);
         valid();
+        if (op === 'tools') {
+          return ['calculate','join','layer'].includes(tool?.op) ? {...result,sourceKeys:s.keys} : result;
+        }
         return op === 'query' ? {...result,keys:s.keys} : {...result,layer:'overlay'};
       };
       return await Promise.race([run(), canceled]);

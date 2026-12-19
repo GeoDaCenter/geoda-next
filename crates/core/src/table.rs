@@ -106,6 +106,20 @@ impl Table {
             order: None,
         }
     }
+    pub(crate) fn append_field(
+        &mut self,
+        field: String,
+        keys: Vec<String>,
+        values: Vec<Value>,
+    ) -> Result<(), String> {
+        // An outstanding native study holds a read-only Arc. Avoid a deep
+        // geometry clone and let the user retry once it releases the snapshot.
+        let data =
+            Arc::get_mut(&mut self.dataset).ok_or("Wait for the current analysis to finish")?;
+        data.append_field(field, keys, values)?;
+        self.order = None;
+        Ok(())
+    }
     pub fn share(&self) -> Arc<Dataset> {
         Arc::clone(&self.dataset)
     }

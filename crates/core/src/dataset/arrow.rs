@@ -12,7 +12,7 @@ use arrow_schema::{DataType, Field, Schema};
 use std::{cmp::Ordering, collections::HashMap, sync::Arc};
 
 impl Column {
-    fn freeze(self, n: usize) -> Result<ArrayRef, String> {
+    pub(super) fn freeze(self, n: usize) -> Result<ArrayRef, String> {
         let nulls = NullBuffer::new(BooleanBuffer::new(self.valid.into(), 0, n));
         let nulls = (nulls.null_count() > 0).then_some(nulls);
         Ok(match self.values {
@@ -151,6 +151,79 @@ impl Dataset {
             .as_any()
             .downcast_ref::<Float64Array>()?;
         Some(values.values().clone())
+    }
+
+    /// Bound the transient encoder buffer, including the payload of variable
+    /// width fields. Keep a single oversized geometry intact even if it alone
+    /// exceeds the target. The immutable source array remains shared.
+    pub fn arrow_batch_len(&self, offset: usize) -> Result<usize, String> {
+        const MAX_ROWS: usize = 8192;
+        const TARGET: usize = 2 * 1024 * 1024;
+        let total = self.batch.num_rows();
+        if offset >= total {
+            return Err("Arrow batch starts outside the layer".into());
+        }
+        let mut rows = (total - offset).min(MAX_ROWS);
+        while rows > 1 {
+            // Fixed-width values or offsets, including a byte for validity.
+            let mut bytes = rows
+                .saturating_mul(self.batch.num_columns())
+                .saturating_mul(9);
+            for c in self.batch.columns() {
+                let offsets = match c.data_type() {
+                    DataType::Utf8 => c
+                        .as_any()
+                        .downcast_ref::<StringArray>()
+                        .unwrap()
+                        .value_offsets(),
+                    DataType::Binary => c
+                        .as_any()
+                        .downcast_ref::<BinaryArray>()
+                        .unwrap()
+                        .value_offsets(),
+                    _ => continue,
+                };
+                bytes = bytes.saturating_add((offsets[offset + rows] - offsets[offset]) as usize);
+            }
+            if bytes <= TARGET {
+                break;
+            }
+            rows /= 2;
+        }
+        Ok(rows)
+    }
+
+    /// Native nanoarrow reads one stream containing many record batches.
+    pub fn write_arrow_batches<W: std::io::Write>(&self, output: W) -> Result<usize, String> {
+        let mut writer = StreamWriter::try_new(output, self.batch.schema().as_ref())
+            .map_err(|e| e.to_string())?;
+        let mut offset = 0;
+        let mut batches = 0;
+        while offset < self.batch.num_rows() {
+            let rows = self.arrow_batch_len(offset)?;
+            writer
+                .write(&self.batch.slice(offset, rows))
+                .map_err(|e| e.to_string())?;
+            offset += rows;
+            batches += 1;
+        }
+        writer.finish().map_err(|e| e.to_string())?;
+        Ok(batches)
+    }
+
+    /// One independent IPC stream per Worker transfer. The first four bytes
+    /// carry the row count, consumed by the Rust Worker before transfer.
+    pub fn arrow_ipc_page(&self, offset: usize) -> Result<Vec<u8>, String> {
+        let rows = self.arrow_batch_len(offset)?;
+        let mut writer = StreamWriter::try_new(
+            (rows as u32).to_le_bytes().to_vec(),
+            self.batch.schema().as_ref(),
+        )
+        .map_err(|e| e.to_string())?;
+        writer
+            .write(&self.batch.slice(offset, rows))
+            .map_err(|e| e.to_string())?;
+        writer.into_inner().map_err(|e| e.to_string())
     }
 
     pub fn arrow_ipc(&self) -> Result<Vec<u8>, String> {
