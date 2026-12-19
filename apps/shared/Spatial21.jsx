@@ -1,3 +1,4 @@
+import {VariablePicker} from './VariablePicker.jsx';
 import React,{useState} from 'react';
 import {Repair111} from './Repair111.jsx';
 import {Features127} from './Features127.jsx';
@@ -86,14 +87,8 @@ export function RegionResults({result:r,data,selected,onSelect,onPreview,onCance
   </>
 }
 
-export function RegionFields({columns,fields,change,disabled}){
-  return <label>Select Variables · {fields.length}
-    <select multiple size={8} value={fields} disabled={disabled}
-      onChange={e=>{const next=Array.from(e.target.selectedOptions,opt=>opt.value);
-        change([...fields.filter(c=>next.includes(c)),...next.filter(c=>!fields.includes(c))]);}}>
-      {columns.map(c=><option key={c}>{c}</option>)}
-    </select>
-  </label>;
+export function RegionFields({columns,fields,change,min=1,max=32}){
+  return <VariablePicker {...{columns,fields,min,max}} onChange={change}/>;
 }
 export function regionInputs(settings,set){
   const select=(key,title,choices)=><label>{title}
@@ -114,6 +109,7 @@ export function Spatial21({kind,data,onBack,initial,run,selected,onClose,...link
   const [o,set]=useState(reset);
   const initFields=()=>cearaExample(data)?cearaFields:initial?.fields||cols.slice(0,3);
   const [fields,choose]=useState(initFields);
+  const [pickerKey,resetPicker]=useState(0);
   const [r,show]=useState(null),[busy,wait]=useState(false),[error,fail]=useState('');
   const [view,review]=useState(0);
   const [axis,setAxis]=useState('xy');
@@ -150,7 +146,7 @@ export function Spatial21({kind,data,onBack,initial,run,selected,onClose,...link
         {o.mode==='repair'&&data.keys.length<=512&&<label><input type="checkbox" data-trace-repair="" checked={!!o.traceRepair}
           onChange={e=>patch({traceRepair:e.target.checked})}/> Show component moves</label>}
         {!o.indicator&&!named&&select('method','Method',methods)}
-        {o.mode!=='only' && <RegionFields {...{fields,columns:cols}} change={v=>{clear();choose(v)}}/>}
+        {o.mode!=='only' && <RegionFields max={30} key={pickerKey} {...{fields,columns:cols}} change={v=>{clear();choose(v)}}/>}
         {!named&&<label><input type="checkbox" data-centroids="" checked={checked} onChange={e=>patch({mode:e.target.checked?'auto':'attributes'})}/> Use geometric centroids</label>}
         {['include','only'].includes(o.mode)&&<>
           <label><input type="checkbox" data-ceara-projection="" checked={!!o.cearaMercator}
@@ -191,7 +187,7 @@ export function Spatial21({kind,data,onBack,initial,run,selected,onClose,...link
         </>}
         <div className="top21">
           <button type="submit" disabled={(o.mode!=='only'&&!fields.length)||(named&&!o.indicator)}>{busy?'Computing…':o.mode==='auto'?'Run Auto Weighting':'Run'}</button>
-          <button type="button" onClick={()=>{clear();set(reset());choose(initFields())}}>Reset</button>
+          <button type="button" onClick={()=>{clear();set(reset());choose(initFields());resetPicker(n=>n+1)}}>Reset</button>
         </div>
       </fieldset>
     </form>

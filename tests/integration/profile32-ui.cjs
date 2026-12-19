@@ -26,7 +26,7 @@ async function profile32(step,arg){
     q(s).click();await tick();
   }
   if(step==='pca'){
-    await wait(()=>all('select[data-variable]').length===16,'16 SDOH fields');
+    await wait(()=>all('[data-variable]').length===16,'16 SDOH fields');
     await click('.atool form button[type=submit]');
     await set('[data-pca-count]','1');
     await click('[data-pca-save]');

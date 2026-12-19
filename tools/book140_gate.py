@@ -1,0 +1,33 @@
+import sys
+from pathlib import Path
+from benchmark import check
+from book18_gate import run_gate
+from book20_gate import same
+from multi_gate import read
+from sustained import save
+
+NAMES=['native-visit140','web-visit140']
+IMAGES=['mds140','pca140','regression140']
+
+def picker(r):
+    initial=dict(pca=16,mds=2,tsne=3,kmeans=16,kmedians=16,ward=2,pam=3,spectral=3,
+                 azp=3,maxp=3,skater=3,schc=3,redcap=3,scmeans=3,regression=1,colocation=2)
+    counts=dict(regression=50,colocation=16)
+    expected={k:dict(n=counts.get(k,51),initial=v) for k,v in initial.items()}
+    check(r[NAMES[0]]==dict(passed=True,**expected),'eligible variables and initial selection')
+    return dict(dialogs=len(initial),candidates=expected['pca']['n'])
+
+CASES=[('2/2','2.3.1',picker)]
+CHANGES=[(NAMES[0],[k,key],0,picker) for k,key in
+         [('pca','initial'),('mds','initial'),('regression','n'),('colocation','n')]]
+
+def verify(folder):
+    return run_gate(folder,NAMES,IMAGES,CASES,CHANGES,'visit140',same)
+
+if __name__=='__main__':
+    folder=Path(sys.argv[1])
+    result=verify(folder)
+    if sys.argv[2]=='finish':
+        save(folder/'book140.json',result)
+    else:
+        check(sys.argv[2]=='require' and result==read(folder/'book140.json'),'changed book140 evidence')

@@ -34,7 +34,7 @@ Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → 
 | 1/20 | [调整密度阈值，辨认噪声点](#v1-c20) | 28 / 33 | [book26](results/book26/book26.json) · [book94](results/book94/book94.json) · [book51](results/book51/book51.json) · [book56](results/book56/book56.json) · [book78](results/book78/book78.json) |
 | 1/21 | [检验空间聚合对回归的影响](#v1-c21) | 1 / 1 | [book26](results/book26/book26.json) |
 | 2/1 | [多变量样本](#v2-c1) | 3 / 3 | [book74](results/book74/book74.json) · [book17](results/book17/book17.json) |
-| 2/2 | [多少主成分足够](#v2-c2) | 21 / 23 | [book62](results/book62/book62.json) · [book17](results/book17/book17.json) · [book38](results/book38/book38.json) · [book27](results/book27/book27.json) |
+| 2/2 | [多少主成分足够](#v2-c2) | 21 / 23 | [book62](results/book62/book62.json) · [book17](results/book17/book17.json) · [book140](results/book140/book140.json) · [book38](results/book38/book38.json) · [book27](results/book27/book27.json) |
 | 2/3 | [比较二维距离保真度](#v2-c3) | 25 / 27 | [book66](results/book66/book66.json) · [book17](results/book17/book17.json) · [book18](results/book18/book18.json) · [book41](results/book41/book41.json) · [book70](results/book70/book70.json) · [book39](results/book39/book39.json) · [book30](results/book30/book30.json) · [book26](results/book26/book26.json) |
 | 2/4 | [比较邻域与随机种子](#v2-c4) | 19 / 21 | [book90](results/book90/book90.json) · [book71](results/book71/book71.json) · [book26](results/book26/book26.json) · [book52](results/book52/book52.json) · [book18](results/book18/book18.json) |
 | 2/5 | [树状图的切分](#v2-c5) | 15 / 18 | [book103](results/book103/book103.json) · [book55](results/book55/book55.json) · [book37](results/book37/book37.json) · [book19](results/book19/book19.json) |
@@ -1748,7 +1748,7 @@ DBSCAN 有 7 个簇，70 个噪声点。用 DBSCAN* 时噪声增至 149 个，�
 | [2.2.2.1](https://lanselin.github.io/introbook_vol2/matrix-algebra-review.html#spectraldecomposition) | [book62](results/book62/book62.json) |
 | [2.2.2.2](https://lanselin.github.io/introbook_vol2/matrix-algebra-review.html#svd) | [book62](results/book62/book62.json) |
 | [2.3](https://lanselin.github.io/introbook_vol2/principal-components.html) | [book62](results/book62/book62.json) |
-| [2.3.1](https://lanselin.github.io/introbook_vol2/principal-components.html#implementation) | [book17](results/book17/book17.json) |
+| [2.3.1](https://lanselin.github.io/introbook_vol2/principal-components.html#implementation) | [book17](results/book17/book17.json) · [book140](results/book140/book140.json) |
 | [2.3.1.1](https://lanselin.github.io/introbook_vol2/principal-components.html#saving-the-principal-components) | [book17](results/book17/book17.json) |
 | [2.3.1.2](https://lanselin.github.io/introbook_vol2/principal-components.html#saving-the-result-summary) | [book38](results/book38/book38.json) |
 | [2.3.2](https://lanselin.github.io/introbook_vol2/principal-components.html#pcainterpretation) | [book62](results/book62/book62.json) |

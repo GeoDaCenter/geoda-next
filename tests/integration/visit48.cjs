@@ -33,9 +33,9 @@ async function inspect48(task){
     await set('[data-setting=k]','2');
     await set('[data-setting=transform]','raw');
     await set('[data-setting=distance]','manhattan');
-    await click('[data-remove="2"]');
-    await set('[data-variable="0"]','X');
-    await set('[data-variable="1"]','Y');
+    await click('[data-clear-variables]');
+    await click('[data-candidate][value=X]');
+    await click('[data-candidate][value=Y]');
     await click('[data-pam-id="4"]');
     await click('[data-pam-id="7"]');
     await run();

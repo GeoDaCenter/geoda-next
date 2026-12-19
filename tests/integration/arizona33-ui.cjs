@@ -21,10 +21,10 @@ async function exerciseArizona33(kind){
     await tick();
     await wait(()=>q(s)?.value===value,s+' '+value);
   }
-  await wait(()=>q('.region21 select[multiple]'),'input');
-  const fields=q('.region21 select[multiple]');
-  for(const opt of fields.options)opt.selected=opt.value==='ue90';
-  fields.dispatchEvent(new Event('change',{bubbles:true}));
+  await wait(()=>q('.region21 [data-candidate]'),'input');
+  q('[data-clear-variables]').click();
+  await tick();
+  q('[data-candidate][value=ue90]').click();
   await tick();
   if(kind!=='skater')await set('[data-regional-setting="linkage"]','complete');
   await set('[data-regional-setting="k"]','4');

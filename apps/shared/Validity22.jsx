@@ -177,7 +177,7 @@ export function Validity22({kind,data,run,onClose,...link}){
         {select('weights','Spatial weights',weightsChoices(data))}
         {select('epsg','Compactness projection',{3857:'Web Mercator',32724:'UTM 24S',...Object.fromEntries(
           [32600,32700].flatMap(code=>Array.from({length:60},(_,i)=>[code+i+1,'UTM '+(i+1)+(code===32600?'N':'S')])) )})}
-        <RegionFields fields={fields} columns={cols} change={v=>{choose(v);patch({});}}/>
+        <RegionFields max={30} min={saved?0:1} fields={fields} columns={cols} change={v=>{choose(v);patch({});}}/>
         {!match&&<details>
           <summary>Compare more indicators ({o.additional.length})</summary>
           <p>Select up to six more indicators to build an ARI and NID matrix.</p>

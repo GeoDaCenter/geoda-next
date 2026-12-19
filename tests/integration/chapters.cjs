@@ -57,17 +57,17 @@ async function inspect(kind, action, params) {
           .click();
         await frame();
       }
-      while (all('[data-variable]').length > x.length) {
-        q('[data-remove]').click();
-        await frame();
-      }
-      while (all('[data-variable]').length < x.length) {
-        if (!q('[data-add]:enabled')) throw Error('Cannot add a field');
-        q('[data-add]').click();
-        await frame();
-      }
     }
-    for (const [i, v] of x.entries()) {
+    if(q('.variable-picker')){
+      q('[data-clear-variables]').click();
+      await frame();
+      for(const name of x){
+        const field=all('[data-candidate]').find(el=>el.value===name);
+        if(!field||field.disabled)throw Error('Cannot select '+name);
+        field.click();
+        await frame();
+      }
+    }else for (const [i, v] of x.entries()) {
       const el = q('[data-variable="' + i + '"]');
       const other = Array.from(el.options, (o) => o.value).find((a) => a !== v);
       if (other) await change(el, other);
@@ -95,7 +95,7 @@ async function inspect(kind, action, params) {
     const result = {
       id: q('[data-chapter]').dataset.chapter,
       title: q('h2').innerText,
-      fields: all('[data-variable]').map((el) => el.value),
+      fields: all('[data-variable]').sort((a,b)=>a.dataset.variable-b.dataset.variable).map((el) => el.value),
       params: Object.fromEntries(all('[data-setting]').map((el) => [el.dataset.setting, el.value])),
       metrics: metric(),
       groups: all('[data-group]').map((el) => el.innerText),

@@ -20,8 +20,13 @@ async function inspect51(action,arg){
   const degree=()=>q('[data-degree]').dataset.degree.split(',').map(Number);
   async function linked(slots){
     const ids=slots.slice().sort((a,b)=>a-b).join();
-    const hits=s=>all(s+' [data-slot][fill="#ff6313"]').map(el=>+el.dataset.slot).join();
-    await wait(()=>+root().dataset.count===slots.length&&hits('[data-plane]')===ids&&hits('[data-regions]')===ids);
+    // The border audit also renders a region map. Verify each view separately.
+    const linkedViews=s=>{
+      const views=all(s);
+      return views.length&&views.every(view=>Array.from(view.querySelectorAll('[data-slot][fill="#ff6313"]'),
+        el=>+el.dataset.slot).join()===ids);
+    };
+    await wait(()=>+root().dataset.count===slots.length&&linkedViews('[data-plane]')&&linkedViews('[data-regions]'));
   }
   if(action==='solve'){
     const preset='[data-density-preset='+arg+']';
@@ -108,7 +113,7 @@ async function core51(action,arg){
     const preset='[data-density-preset='+arg+']';
     await wait(()=>q(preset));
     q(preset).click();
-    await wait(()=>all('select[multiple] option:checked').map(el=>el.value).join()==='COORD_X,COORD_Y');
+    await wait(()=>all('[data-candidate]:checked').sort((a,b)=>a.dataset.variable-b.dataset.variable).map(el=>el.value).join()==='COORD_X,COORD_Y');
     q('button[type=submit]').click();
     await wait(()=>plane()&&all('[data-plane] [data-slot]').length===261);
     if(arg==='heat')return true;

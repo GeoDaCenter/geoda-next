@@ -30,7 +30,7 @@ async function maps19(step){
   }
   if(step==='save'){q('#colocation-save').click();return;}
   await wait(()=>all('svg [data-slot]').length>=184);
-  const fields=all('[data-stat-field]').map(el=>el.value);
+  const fields=all('[data-stat-field],[data-variable]').sort((a,b)=>a.dataset.variable-b.dataset.variable).map(el=>el.value);
   if(step==='movie'){
     const slider=q('#movie-frame');
     const seek=n=>{

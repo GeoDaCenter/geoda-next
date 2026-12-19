@@ -28,9 +28,9 @@ async function explore44(task){
   const transform='[data-kmeans-setting="transform"]';
   if(task==='manual'){
     await wait(()=>q('#model-x'),'variables');
-    const el=q('#model-x');
-    for(const opt of el.options)opt.selected=opt.value==='X'||opt.value==='Y';
-    el.dispatchEvent(new Event('change',{bubbles:true}));
+    for(const option of q('#model-x').querySelectorAll('[data-candidate]')){
+      if(option.checked!==['X','Y'].includes(option.value))option.click();
+    }
     await delay();
     await set('#model-k','2');
     await set('#model-seed','12345');

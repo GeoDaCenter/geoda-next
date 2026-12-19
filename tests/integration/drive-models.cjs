@@ -17,7 +17,13 @@ module.exports = async function drive(kind, action, model = 'ols') {
     const el = q(sel);
     if (!el) throw Error('Missing input ' + sel);
     if (Array.isArray(v)) {
-      for (const o of el.options) o.selected = v.includes(o.value);
+      el.querySelector('[data-clear-variables]').click();
+      await frame();
+      for(const name of v){
+        Array.from(el.querySelectorAll('[data-candidate]')).find(input=>input.value===name).click();
+        await frame();
+      }
+      return;
     } else el.value = v;
     el.dispatchEvent(new Event('change', { bubbles: true }));
     await frame();
@@ -120,7 +126,7 @@ module.exports = async function drive(kind, action, model = 'ols') {
     await frame();
     return {
       initialK,
-      controls: all('.md-options label', (el) => el.firstChild.textContent.trim()),
+      controls: all('.md-options label:not(.vp-row),.md-options .vp-heading strong', (el) => el.firstChild.textContent.trim()),
       buttons: all('#model-reset,#model-run,#model-export', text),
       method: q('#model-method').selectedOptions[0].textContent,
       weights: q('#model-weights')?.selectedOptions[0].textContent,

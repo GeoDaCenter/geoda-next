@@ -289,7 +289,7 @@ export function Density30({kind,data,run,onClose,selected,...link}){
       <fieldset disabled={busy}>
         {!heat&&!hdb&&select('method','Method',{dbscan:methods.dbscan,star:methods.star})}
         {select('source','Input Variables',{fields:'Table variables',...(pointMap(data)?{points:'Point coordinates · EPSG '+zone(data)}:{}),...(hdb?{mds:'MDS · SMACOF (Euclidean)'}:{})})}
-        {o.source!=='points'&&<RegionFields columns={cols} fields={fields} change={v=>{choose(v);patch({radius:''});}}/>}
+        {o.source!=='points'&&<RegionFields key={o.source} min={o.source==='mds'?2:1} columns={cols} fields={fields} change={v=>{choose(v);patch({radius:''});}}/>}
         {o.source==='mds'&&<small>Standardize the attributes, then fit two dimensions. Transformation below applies to the scores.</small>}
         {!heat&&<>
           {select('transform','Transformation',transforms)}{select('distance','Distance Function',distances)}
@@ -325,7 +325,7 @@ export function Density30({kind,data,run,onClose,selected,...link}){
              <button key={method+radius+'-'+minPts} type="button" data-density-preset={method+radius+'-'+minPts}
                 onClick={()=>preset({method,radius,minPts,minSize:minPts})}>{methods[method]} · {radius} km · {minPts}</button>)}
         </div>}
-        <div className="top21"><button type="submit" disabled={o.source!=='points'&&!fields.length}>{busy?'Computing…':'Run'}</button>
+        <div className="top21"><button type="submit" disabled={o.source!=='points'&&fields.length<(o.source==='mds'?2:1)}>{busy?'Computing…':'Run'}</button>
           <button type="button" onClick={onClose}>Close</button></div>
       </fieldset>
       {error&&<p role="alert">{error}</p>}

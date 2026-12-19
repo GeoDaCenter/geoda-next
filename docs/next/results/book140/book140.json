@@ -1,0 +1,25 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "2/2": {
+      "sections": [
+        "2/2.3.1"
+      ],
+      "result": {
+        "dialogs": 16,
+        "candidates": 51
+      }
+    }
+  },
+  "negativeControls": 4,
+  "evidence": {
+    "native-visit140": "dc617768c5cf2d6d60224bdeb013649a1b483d3809b760b0f7341239498e2a3c",
+    "web-visit140": "aa907975c66194ece762b65ce0441b763fcc9dd10bbaaca2cb393060f9ad9eb2"
+  },
+  "screenshots": {
+    "mds140": "f0ea0b9526aa576d8c852dcc046a07f898a37465b78e0cd00105ddd7ae5a549c",
+    "pca140": "f0b8263dbd028135e1c8e762f76f8c5a1ec48aebeb402f4e082f0a74391817b0",
+    "regression140": "9b4e435eed275dd829f8b0398cb9c21287e70e5a4ed93b753213b62979d8f288"
+  }
+}

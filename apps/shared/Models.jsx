@@ -1,3 +1,4 @@
+import {VariablePicker} from './VariablePicker.jsx';
 import {refit135,checked135} from './elbow135.mjs';
 import { sdohFields, partitionDefaults, PartitionSettings, PartitionSummary, moveCluster } from './Partition18.jsx';
 import { useBrush, useMapBrush } from './Brush.jsx';
@@ -817,12 +818,7 @@ export function Models({ kind, data, onSpatial, selected, onSelect, onClose, run
     if(canCut)setLatest(prev=>recut(prev,Number(value)));
   }
   const changed = latest && JSON.stringify(latest.config) !== JSON.stringify(config);
-  function inputs(e) {
-    const now = Array.from(e.target.selectedOptions, (opt) => opt.value);
-    // Retain insertion order for regression coefficients, independent of
-    // alphabetical presentation in the source list.
-    setX([...x.filter((c) => now.includes(c)), ...now.filter((c) => !x.includes(c))]);
-  }
+  const [pickerKey,resetPicker]=useState(0);
   function choose(next) {
     if (!reg && next !== model) setK(next === 'ward' ? 2 : '');
     setModel(next);
@@ -832,6 +828,7 @@ export function Models({ kind, data, onSpatial, selected, onSelect, onClose, run
     setModel(reg ? 'ols' : kind);
     setHierarchy(hierarchyDefaults(chapter));
     setX(startX);
+    resetPicker(n=>n+1);
     setY(startY);
     setK(kind === 'ward' ? 2 : median&&sdoh?8:'');
     setSeed(sdoh||median?1:12345);
@@ -858,6 +855,7 @@ export function Models({ kind, data, onSpatial, selected, onSelect, onClose, run
   }
   async function execute(e) {
     e.preventDefault();
+    if(busy||!x.length)return;
     setBusy(true);
     setError('');
     try {
@@ -928,17 +926,8 @@ export function Models({ kind, data, onSpatial, selected, onSelect, onClose, run
                   </select>
                 </label>
               )}
-              <label>
-                {reg ? 'Covariates' : 'Select Cluster Variables'}
-                <select id="model-x" size={6} multiple value={x} onChange={inputs} aria-describedby="md-help">
-                  {names
-                    .filter((v) => !reg || v !== y)
-                    .map((v) => (
-                      <option key={v}>{v}</option>
-                    ))}
-                </select>
-              </label>
-              <small id="md-help">⌘ / Ctrl + click to select multiple variables.</small>
+              <VariablePicker key={pickerKey} id="model-x" title={reg?'Covariates':'Select Cluster Variables'}
+                columns={reg?names.filter(v=>v!==y):names} fields={x} onChange={setX} max={reg?16:32}/>
               <div className="md-tags">
                 {x.map((v, i) => (
                   <span key={v}>
@@ -1124,9 +1113,7 @@ const styles = `
 .gdn-models .md-options{flex:1}
 .gdn-models button,.gdn-models select,.gdn-models input{background:white;border:1px solid #bbcfdd;color:#153954;border-radius:6px;font:500 12px/1.4 system-ui;min-height:0;height:auto;margin:0;padding:6px 10px;cursor:pointer;max-width:100%}
 .gdn-models input,.gdn-models select{display:block;margin:5px 0 11px;width:100%;font-size:13px}
-.gdn-models select[multiple]{padding:0;margin-bottom:2px;height:118px}
 .gdn-models option{padding:3px 7px}
-.gdn-models select[multiple] option:checked{background:#cdebe8;color:#104a53}
 .gdn-models button:hover,.gdn-models tr[data-slot]:hover{background:#edf6fa}
 .gdn-models :focus-visible{outline:2px solid #067e85;outline-offset:1px}
 .gdn-models button:disabled{opacity:.5;cursor:default}

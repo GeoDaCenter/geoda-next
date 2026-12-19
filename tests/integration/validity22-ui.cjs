@@ -25,7 +25,7 @@ async function exerciseValidity22(){
     if(Math.abs(ari-expected)>.0005||!(nid>0&&nid<1))throw Error('ARI '+ari+' NID '+nid);
     return {ari:+ari.toFixed(6),nid:+nid.toFixed(6)};
   }
-  await wait(()=>q('button[type=submit]:enabled')&&q('select[multiple]').selectedOptions.length===6,'Ceará variables');
+  await wait(()=>q('button[type=submit]:enabled')&&root().querySelectorAll('[data-candidate]:checked').length===6,'Ceará variables');
   const classic=await run(.352);
   const row=JSON.parse(q('[data-validity-row="0"]').dataset.detail);
   if(row.fragmentation.n!==9||Math.abs(row.ratio-.405)>.0005)throw Error('Ward fragmentation');

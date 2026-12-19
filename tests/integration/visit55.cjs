@@ -25,9 +25,9 @@ async function exercise55(task){
   const click=async s=>{await wait(()=>q(s)&&!q(s).disabled,s);q(s).click();await tick()};
   const brush=async n=>wait(()=>+root().dataset.count===n&&all('[data-leaf][fill="#ff681d"]').length===n,'brush '+n);
   if(task==='seven'){
-    const input=q('#model-x');
-    for(const opt of input.options)opt.selected=['X','Y'].includes(opt.value);
-    input.dispatchEvent(new Event('change',{bubbles:true}));
+    for(const option of q('#model-x').querySelectorAll('[data-candidate]')){
+      if(option.checked!==['X','Y'].includes(option.value))option.click();
+    }
     await tick();
     await set('#model-k','2');
     await set('#hierarchy-transform','raw');

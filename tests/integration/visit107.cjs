@@ -32,7 +32,7 @@ async function loading107(step,arg){
     return n;
   };
   if(step==='above'){
-    await wait(()=>all('select[data-variable]').length===16,'SDOH');
+    await wait(()=>all('[data-variable]').length===16,'SDOH');
     await click('.atool form button[type=submit]');
     await click('[data-loadings-panel] summary');
     await click('[data-use-kaiser]');
@@ -68,15 +68,14 @@ async function loading107(step,arg){
     return pcs;
   }
   await set('[data-kmeans-setting=components]','0');
-  const el=q('#model-x');
-  for(const opt of el.options)opt.selected=pcs.includes(opt.value);
-  el.dispatchEvent(new Event('change',{bubbles:true}));
-  await wait(()=>q('#model-x').selectedOptions.length===4,'loaded components');
+  await click('#model-x [data-clear-variables]');
+  for(const name of pcs)await click('#model-x [data-candidate][value="'+name+'"]');
+  await wait(()=>all('#model-x [data-candidate]:checked').length===4,'loaded components');
   await set('#model-k','8');
   await set('#model-seed','1');
   await click('#model-run');
   await wait(()=>q('[data-partition-ratio]'),'K Means');
-  return {ratio:+q('[data-partition-ratio]').dataset.partitionRatio,fields:Array.from(q('#model-x').selectedOptions,e=>e.value)};
+  return {ratio:+q('[data-partition-ratio]').dataset.partitionRatio,fields:all('#model-x [data-candidate]:checked').map(e=>e.value)};
 }
 async function visit107(h){
   await h.load('ChicagoSDOH',791);

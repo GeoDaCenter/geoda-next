@@ -74,8 +74,11 @@ async function regression100(y,x,link){
   await set('#model-method',['ols']);
   await set('#model-weights',['none']);
   await set('#model-y',[y]);
-  await set('#model-x',[]);
-  for(let i=1;i<=x.length;i++)await set('#model-x',x.slice(0,i));
+  q('#model-x [data-clear-variables]').click();await pause();
+  for(const name of x){
+    all('#model-x [data-candidate]').find(input=>input.value===name).click();
+    await pause();
+  }
   q('#model-run').click();
   const formula=y+' ~ 1 + '+x.join(' + ');
   await wait(()=>q('#model-run:enabled')&&!q('#model-output .md-notice')&&

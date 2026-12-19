@@ -111,6 +111,7 @@ export function Regional21({kind,data,run,onClose,selected,...link}){
   const cols=Object.keys(data.columns);
   const defaults=()=>regionalDefaults(kind,data);
   const initial=()=>cearaExample(data)?cearaFields:cols.slice(0,3);
+  const [pickerKey,resetPicker]=useState(0);
   const [fields,choose]=useState(initial),[o,set]=useState(defaults);
   const [r,show]=useState(null),[busy,wait]=useState(false),[error,fail]=useState('');
   const clear=()=>{show(null);fail('')};
@@ -137,7 +138,7 @@ export function Regional21({kind,data,run,onClose,selected,...link}){
     <form onSubmit={compute}>
       <h2>{titles[kind]} Settings</h2>
       <fieldset disabled={busy}>
-        <RegionFields {...{fields,columns:cols}} change={v=>{clear();choose(v)}}/>
+        <RegionFields key={pickerKey} {...{fields,columns:cols}} change={v=>{clear();choose(v)}}/>
         {select('weights','Select Spatial Weights',weightsChoices(data))}
         {kind!=='skater'&&select('linkage','Method',kind==='schc'?links:fullOrder)}
         {select('transform','Transformation',transforms)}
@@ -154,7 +155,7 @@ export function Regional21({kind,data,run,onClose,selected,...link}){
         </label>}
         <div className="top21">
           <button type="submit" disabled={!fields.length}>{busy?'Computing…':'Run'}</button>
-          <button type="button" onClick={()=>{clear();set(defaults());choose(initial())}}>Reset</button>
+          <button type="button" onClick={()=>{clear();set(defaults());choose(initial());resetPicker(n=>n+1)}}>Reset</button>
         </div>
       </fieldset>
     </form>

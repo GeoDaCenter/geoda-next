@@ -1,0 +1,67 @@
+{
+  "passed": true,
+  "pca": {
+    "n": 51,
+    "initial": 16
+  },
+  "mds": {
+    "n": 51,
+    "initial": 2
+  },
+  "tsne": {
+    "n": 51,
+    "initial": 3
+  },
+  "kmeans": {
+    "n": 51,
+    "initial": 16
+  },
+  "kmedians": {
+    "n": 51,
+    "initial": 16
+  },
+  "ward": {
+    "n": 51,
+    "initial": 2
+  },
+  "pam": {
+    "n": 51,
+    "initial": 3
+  },
+  "spectral": {
+    "n": 51,
+    "initial": 3
+  },
+  "azp": {
+    "n": 51,
+    "initial": 3
+  },
+  "maxp": {
+    "n": 51,
+    "initial": 3
+  },
+  "skater": {
+    "n": 51,
+    "initial": 3
+  },
+  "schc": {
+    "n": 51,
+    "initial": 3
+  },
+  "redcap": {
+    "n": 51,
+    "initial": 3
+  },
+  "scmeans": {
+    "n": 51,
+    "initial": 3
+  },
+  "regression": {
+    "n": 50,
+    "initial": 1
+  },
+  "colocation": {
+    "n": 16,
+    "initial": 2
+  }
+}

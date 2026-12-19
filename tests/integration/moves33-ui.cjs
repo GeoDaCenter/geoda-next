@@ -23,7 +23,7 @@ async function exerciseMoves33(kind){
   await wait(()=>q('button[type=submit]'),'settings');
   const first=kind==='azp';
   const setting=k=>q('[data-setting="'+k+'"]')?.value;
-  if(all('select[data-variable]').map(v=>v.value).join()!=='ue90'||
+  if(all('[data-variable]').sort((a,b)=>a.dataset.variable-b.dataset.variable).map(v=>v.value).join()!=='ue90'||
     (first?setting('initialField')!=='INITIAL':setting('boundField')!=='PO90'||+setting('bound')!==250000))
     throw Error('Unexpected Arizona fields '+root().innerText.slice(0,220));
   await click('button[type=submit]');

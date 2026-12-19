@@ -1,3 +1,4 @@
+import {VariablePicker} from './VariablePicker.jsx';
 import { useBrush, useMapBrush } from './Brush.jsx';
 import React, { useEffect, useMemo, useState } from 'react';
 import {PairedMap} from './PairedMap70.jsx';
@@ -428,6 +429,9 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
   const pamSample=kind==='pam' && sdohFields.every(c=>columns.includes(c));
   const [pam,setPam]=useState(()=>pamDefaults(pamSample));
   const centroids=kind==='pam' && !!pam.centroid;
+  const multiple=embedding || (extra && kind!=='inference' && !centroids);
+  const minimum=embedding||tsne?2:1;
+  const [pickerKey,resetPicker]=useState(0);
   const banks=bank2013;
   const chapter=(embedding || tsne) && banks.every(f=>columns.includes(f));
   const isRate=smooth || kind==='rate';
@@ -497,9 +501,15 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
     go(0);
     fail('');
   };
+  const incomplete=multiple && fields.length<minimum;
+  function selectFields(next){
+    clear();
+    if(mds && next.length<3 && mdsOptions.dimensions===3)setMdsOptions({...mdsOptions,dimensions:2});
+    setFields(next);
+  }
   async function compute(e,swaps=[]) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || incomplete) return;
     clear();
     wait(true);
     const options = extra
@@ -593,7 +603,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
     <div
       className="atool"
       data-chapter={config.id}
-      style={extra ? { gridTemplateColumns: '245px minmax(0,1fr)' } : undefined}
+      style={extra || embedding ? { gridTemplateColumns: '245px minmax(0,1fr)' } : undefined}
     >
       <style>{style}</style>
       <form onSubmit={compute}>
@@ -602,25 +612,11 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
         </small>
         <h2>{title}</h2>
         <fieldset disabled={busy}>
-          {embedding && <p><strong>Select Variables</strong> · {fields.length}</p>}
           {kind==='pam' && <PamSettings keys={data.keys} options={pam} n={data.keys.length} k={+params.k} change={o=>{clear();setPam(o)}}/>}
-          {!centroids && fields.map((field, i) => (
+          {multiple && <VariablePicker key={pickerKey} {...{columns,fields}} min={minimum} onChange={selectFields}/>}
+          {!multiple && !centroids && fields.map((field, i) => (
             <label key={i}>
-              {extra || embedding ? 'Variable ' + (i + 1) : labels[i]}
-              {(extra || embedding) && fields.length > (kind === 'tsne' || embedding ? 2 : 1) && (
-                <button
-                  type="button"
-                  data-remove={i}
-                  style={{ float: 'right', padding: '0 5px', minHeight: 18 }}
-                  aria-label={'Remove ' + field}
-                  onClick={() => {
-                    clear();
-                    setFields(fields.filter((_, j) => i !== j));
-                  }}
-                >
-                  −
-                </button>
-              )}
+              {labels[i]||'Variable'}
               <select
                 data-variable={i}
                 value={field}
@@ -640,24 +636,11 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
             preset={c=>{clear();setFields(c.x);setClassification(c.classification);setParams(defaults())}}
             change={v=>{clear();setClassification(v)}}/>}
           {mds && <MdsSettings {...{fields,columns}} options={mdsOptions}
-            change={x=>{clear();setFields(x)}} onOptions={next=>{clear();setMdsOptions(next)}}/>}
-          {pca && <PcaSettings {...{fields,columns,...pcaOptions}}
-            change={x=>{clear();setFields(x)}} onOptions={next=>{clear();setPcaOptions(next)}}/>}
+            onOptions={next=>{clear();setMdsOptions(next)}}/>}
+          {pca && <PcaSettings {...pcaOptions}
+            onOptions={next=>{clear();setPcaOptions(next)}}/>}
           {extra ? (
             <>
-              <button
-                type="button"
-                hidden={kind === 'inference' || centroids}
-                data-add=""
-                disabled={fields.length >= 32 || !columns.some((c) => !fields.includes(c))}
-                style={{ marginBottom: 14 }}
-                onClick={() => {
-                  clear();
-                  setFields([...fields, columns.find((c) => !fields.includes(c))]);
-                }}
-              >
-                + Add Variable
-              </button>
               {tsne && <SneSettings columns={columns} options={sne} rows={data.keys.length} ids={data.keys}
                 setOptions={value=>{clear();setSne(value)}}
                 preset={value=>{clear();setParams({...config.options,...value,seed:params.seed})}}/>}
@@ -669,7 +652,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
               </label>}
               {spectral && data.keys.length<=512 && params.affinity!=='gaussian' && <ModeControls79
                 choice={modeChoice} change={choice=>{clear();setModeChoice(choice)}}/>}
-              {spectral && <SpectralChoices {...{spirals,params,fields}} rows={data.keys.length}
+              {spectral && fields.length>0 && <SpectralChoices {...{spirals,params,fields}} rows={data.keys.length}
                 change={changes=>{clear();setParams({...params,...changes})}}/>}
               {zoning && <ZoningSettings {...{kind,data,params,schc}} chapter={ceara}
                 change={(changes,init)=>{clear();setSchc(init);setParams({...params,...changes})}}/>}
@@ -694,7 +677,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
                     ...(kind==='azp' && k==='starts' && +v>1?{initialField:''}:{}),
                     [k]: v,
                     ...(spirals && k==='affinity' && v==='gaussian' && +params.sigma===config.options.sigma ?
-                      {sigma:affinityChoices(data.keys.length,fields.length).sigma[0]} : {}),
+                      {sigma:affinityChoices(data.keys.length,Math.max(1,fields.length)).sigma[0]} : {}),
                     ...(k === 'boundField' && !v ? { bound: 0 } : {}),
                     ...(k === 'upperField' && !v ? { upperBound: 0 } : {}),
                   });
@@ -732,12 +715,13 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
                 : undefined
             }
           >
-            <button type="submit">{busy ? 'Running…' : 'Run'}</button>
+            <button type="submit" disabled={incomplete}>{busy ? 'Running…' : 'Run'}</button>
             <button
               type="button"
               onClick={() => {
                 clear();
                 setFields(init());
+                resetPicker(n=>n+1);
                 setParams(defaults());
                 if (isRate) setClassification(initialTheme);
                 if (localRate) pickWeights(activeWeights||'');

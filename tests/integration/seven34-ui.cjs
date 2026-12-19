@@ -22,9 +22,9 @@ async function exerciseSeven34(){
     await wait(()=>q(s)?.value===value,s+' '+value);
   }
   await wait(()=>q('#model-x'),'inputs');
-  const input=q('#model-x');
-  for(const opt of input.options)opt.selected=['X','Y'].includes(opt.value);
-  input.dispatchEvent(new Event('change',{bubbles:true}));
+  for(const option of q('#model-x').querySelectorAll('[data-candidate]')){
+    if(option.checked!==['X','Y'].includes(option.value))option.click();
+  }
   await tick();
   await set('#model-k','2');
   await set('#hierarchy-transform','raw');

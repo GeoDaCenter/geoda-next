@@ -1,3 +1,4 @@
+import {VariablePicker} from './VariablePicker.jsx';
 import React,{useState,useEffect,useRef,useMemo} from 'react';
 import {useBrush} from './Brush.jsx';
 import {inside} from './rectangle.mjs';
@@ -140,6 +141,7 @@ function Tool({kind,state,owner,send,query,onClose,meta,outline}){
   const columns=match?meta.integer:meta.fields;
   const [x,choose]=useState(()=>{
     const initial=compare?['pop','popdens']:match?['zika_d','mic_d']:['sanitation','infra'];
+    if(match)return [...new Set([...initial.filter(f=>columns.includes(f)),...columns])].slice(0,2);
     return initial.map((f,i)=>columns.includes(f)?f:columns[i]||columns[0]||'');
   });
   const [secondary,setSecond]=useState(''),[bars,showBars]=useState(false);
@@ -167,6 +169,7 @@ function Tool({kind,state,owner,send,query,onClose,meta,outline}){
     display(null);fail('');
     queue.current=queue.current.then(async()=>{
       if(stale)return;
+      if(match&&x.length<2)return;
       if(x.some(v=>!v)||match&&new Set(x).size!==x.length){fail('Select two or more distinct integer fields.');return;}
       try{
         const next=await live.current.query(settings);
@@ -177,9 +180,9 @@ function Tool({kind,state,owner,send,query,onClose,meta,outline}){
   },[settings]);
   const layout=useMemo(()=>mapLayout(outline),[outline]);
   const selected=new Set(state.selectedSlots||[]);
-  const fields=match?['Variable 1','Variable 2']:['Variable','Compare with'];
+  const fields=['Variable','Compare with'];
   async function save(){
-    if(!data||busy)return;
+    if(!data||busy||x.length<2)return;
     wait(true);fail('');
     try{await query({model:'save_colocation',keys:meta.keys,fields:[{field:output.trim(),values:data.codes}]});}
     catch(e){fail(e.message);}
@@ -190,20 +193,18 @@ function Tool({kind,state,owner,send,query,onClose,meta,outline}){
     <style>{css}</style>
     <section>{panels.length?panels.map((p,i)=><Panel key={i+JSON.stringify(settings)+bars} bars={compare&&i===1&&bars} method={compare?(i&&secondary||style):null} title={match?x.join(' ∩ '):x[i]}
       style={p} compare={compare} values={p.values} {...{layout,selected,links}} keys={meta.keys}/>):
-      <span role="status">{error?'Check map options.':'Preparing map…'}</span>}</section>
+      <span role="status">{match&&x.length<2?'Select at least two integer variables.':error?'Check map options.':'Preparing map…'}</span>}</section>
     <aside>
       <h2>{maps[kind]}</h2><small>{state.name} · {selected.size} selected</small>
       <fieldset disabled={busy}>
-        {x.map((value,i)=><label key={i}>{fields[i]||'Variable '+(i+1)}
+        {!match&&x.map((value,i)=><label key={i}>{fields[i]||'Variable '+(i+1)}
           <select data-stat-field={i} value={value} onChange={e=>choose(x.map((v,j)=>i===j?e.target.value:v))}>
-            {columns.map(c=><option key={c} disabled={match&&x.includes(c)&&c!==value}>{c}</option>)}
+            {columns.map(c=><option key={c}>{c}</option>)}
           </select></label>)}
         {compare&&<Compare34 result={data} onSelect={links.onSelect} {...{x,selected,style,shade,secondary,setSecond,bars,showBars}}/>}
         {match&&<>
-          <div className="stat-row">
-            <button disabled={x.length>=Math.min(columns.length,16)} onClick={()=>choose([...x,columns.find(c=>!x.includes(c))])}>Add Variable</button>
-            <button disabled={x.length<=2} onClick={()=>choose(x.slice(0,-1))}>Remove</button>
-          </div>
+          <VariablePicker title="Integer Variables" columns={columns} fields={x} min={2} max={16}
+            onChange={next=>{display(null);choose(next)}}/>
           <small>Matching codes keep their value. Mismatch is saved as {data?.mismatch??'a separate code'}. Missing values remain empty.</small>
           <label>Result variable<input id="colocation-name" value={output} onChange={e=>rename(e.target.value)}/></label>
           <button className="primary" disabled={!data||!output.trim()} id="colocation-save" onClick={save}>Save Categories</button>

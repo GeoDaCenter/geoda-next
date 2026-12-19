@@ -6,10 +6,8 @@ import {pc,number,scoreSteps,summarizeInput,reportText,reportTables} from './pca
 const pct = n => (100*n).toFixed(2)+'%';
 
 
-export function PcaSettings({fields,columns,change,solver,transform,onOptions}) {
+export function PcaSettings({solver,transform,onOptions}) {
   return <>
-    <button data-add="" type="button" disabled={fields.length>=32 || columns.length<=fields.length}
-      onClick={()=>change([...fields,columns.find(x=>!fields.includes(x))])}>+ Add Variable</button>
     <label style={{marginTop:12}}>Method
       <select data-pca-method="" value={solver} onChange={e=>onOptions({solver:e.target.value,transform})}>
         <option>SVD</option><option>Eigen</option>

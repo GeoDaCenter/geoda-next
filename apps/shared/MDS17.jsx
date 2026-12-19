@@ -4,12 +4,10 @@ import {neighborsOf} from './mds36.mjs';
 
 export const mdsDefaults={algorithm:'classic',distance:'euclidean',dimensions:2,transform:'z',power:false,neighbors:6,ties:'first',iterations:1000,epsilon:1e-6};
 
-export function MdsSettings({options,onOptions,fields,columns,change}){
+export function MdsSettings({options,onOptions,fields,columns}){
   const modify=patch=>onOptions({...options,...patch});
   const metric=options.algorithm==='classic';
   return <>
-    <button data-add="" type="button" disabled={fields.length>=32 || columns.length<=fields.length}
-      onClick={()=>change([...fields,columns.find(c=>!fields.includes(c))])}>+ Add Variable</button>
     <label style={{marginTop:12}}>Method
       <select data-mds-method="" value={options.algorithm} onChange={e=>modify({algorithm:e.target.value,power:false,distance:'euclidean'})}>
         <option value="classic">classic metric</option><option value="smacof">smacof</option>

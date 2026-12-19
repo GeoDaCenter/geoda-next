@@ -37,7 +37,7 @@ async function drive18(step,arg){
   if(step==='mds'){
     await wait(()=>q('[data-mds-method]'));
     if(q('[data-mds-method]').value!=='classic')throw Error('Default method');
-    const fields=all('select[data-variable]').map(el=>el.value);
+    const fields=all('[data-variable]').sort((a,b)=>a.dataset.variable-b.dataset.variable).map(el=>el.value);
     if(fields.length!==10)throw Error('Variable count');
     q('.atool form button[type=submit]').click();
     await wait(()=>q('[data-mds-save]')&&all('[data-scatter] circle').length===261);

@@ -50,7 +50,7 @@ async function exercise17(step, arg) {
   }
   if(step==='pca') {
     await wait(()=>q('[data-pca-method]'));
-    const fields=all('select[data-variable]').map(s=>s.value);
+    const fields=all('[data-variable]').sort((a,b)=>a.dataset.variable-b.dataset.variable).map(s=>s.value);
     if(fields.length!==10) throw Error('Wrong columns '+JSON.stringify(fields));
     await click('.atool form button[type=submit]');
     await wait(()=>q('[data-pca-results]'));
