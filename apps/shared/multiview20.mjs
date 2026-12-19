@@ -1,0 +1,142 @@
+// Plot coordinates stay in CSS pixels, with source slots retained through
+// depth sorting, category ordering and all subplots.
+const ink='#183e61',teal='#07776f';
+const finite=Number.isFinite;
+const unit=(x,[a,b])=>(x-a)/(b-a);
+export const shortLabel=s=>s.replace(/-?\d+\.\d{5,}(?:e[+-]?\d+)?/gi,n=>String(+Number(n).toPrecision(4)));
+export const swatch=(color,i,fallback)=>color?.theme.legend[color.classes[i]]?.color || fallback;
+export function bubbleScene({dot,axis,label,valid,ranges,vars,names,W,H,opts}){
+  const {result,scale,point}=opts;
+  const [a,b]=vars;
+  const pad=([u,v])=>[u-.1*(v-u),v+.1*(v-u)];
+  const dx=pad(ranges[0]),dy=pad(ranges[1]);
+  const w=W-125,h=H-86,x=80,y=34;
+  axis(x,y,w,h,dx,dy);
+  label(names[0],x+w/2,y+h+37,'center',ink,12,true,w);
+  label(names[1],x,y-19,'left',ink,12,true,w);
+  const slots=valid.slice().sort((i,j)=>result.radii[j]-result.radii[i]);
+  for(const i of slots) if (finite(result.radii[i]))
+    dot(x+w*unit(a[i],dx),y+h*(1-unit(b[i],dy)),i,result.radii[i]*scale,swatch(result.color,i,point));
+  return {caption:'Bubble size · '+(names[2]||'Constant')+'　Color · '+(result.color?.theme.field||'Themeless'),
+    axes:{x,y,w,h,dx,dy}};
+}
+
+export function conditionalScene({opts,W,H,vars,names,ranges,domain,dot,label,frame,line,box,histogram}){
+  const {facet,hinge,result}=opts;
+  const {panels,cols,rows,horizontal,vertical}=result;
+  const w=(W-116)/cols.length,h=(H-74)/rows.length;
+  const center=100+(W-116)/2;
+  label(horizontal?.theme.field||'',center,14,'center',ink,12,true,W-128);
+  if(vertical)label(vertical.theme.field,90,35,'right',ink,12,true,80);
+  cols.forEach((k,j)=>label(shortLabel(horizontal?.theme.legend[k].label||''),100+w*(j+.5),34,'center',ink,11,false,w-6));
+  const stats=panels.map(({box})=>box&&({...box,lower:box.q1-hinge*box.iqr,upper:box.q3+hinge*box.iqr}));
+  const dy=domain(stats.flatMap(s=>s?[s.min,s.max,s.lower,s.upper]:[]));
+  panels.forEach(({slots,fit},index)=>{
+    const row=Math.floor(index/cols.length),col=index%cols.length;
+    const x=100+col*w,y=48+row*h;
+    if(vertical&&col===0)label(shortLabel(vertical.theme.legend[rows[row]].label),90,y+h/2,'right',ink,11,false,82);
+    frame(x,y,w-6,h-6);
+    const slope=fit?.slope?.value,p=fit?.slope?.p;
+    const stars=p==null?'':p<.01?'**':p<.05?'*':'';
+    label('n = '+slots.length+(finite(slope)?' · β '+(+slope.toPrecision(3))+stars:''),
+      x+7,y+11,'left',ink,10,false,w-15);
+    if(facet==='box') box(slots,vars[0],dy,x+5,y+10,w-16,h-26,stats[index]);
+    else if(facet==='histogram') histogram(slots,vars[0],ranges[0],x+5,y+22,w-16,h-33);
+    else {
+      const X=v=>x+8+(w-22)*unit(v,ranges[0]),Y=v=>y+20+(h-34)*(1-unit(v,ranges[1]));
+      if (fit && opts.regression!==false) {
+        let [lo,hi]=ranges[0];
+        if(slope!==0){
+          const ends=ranges[1].map(v=>(v-fit.intercept.value)/slope).sort((a,b)=>a-b);
+          lo=Math.max(lo,ends[0]);hi=Math.min(hi,ends[1]);
+        }
+        if(hi>=lo) line(X(lo),Y(fit.intercept.value+slope*lo),X(hi),Y(fit.intercept.value+slope*hi),teal,1.8);
+      }
+      for(const i of slots) dot(X(vars[0][i]),Y(vars[1][i]),i,2.7,opts.point);
+    }
+  });
+  label(facet==='scatter'?names[1]+' × '+names[0]:names[0],center,H-12,'center',ink,11,true);
+  return facet==='scatter'?'Common scales · * p < 0.05 · ** p < 0.01':facet==='box'?'Common vertical scale':'Shared intervals · separate counts';
+}
+
+export function cubePoint(columns,names,slot,ranges){
+  return names.map((field,j)=>unit(columns[field][slot],ranges[j])-.5);
+}
+export function cubeBounds(columns,names){
+  return names.map(f=>{
+    let a=Infinity,b=-Infinity;
+    for(const x of columns[f]) if(finite(x)){a=Math.min(a,x);b=Math.max(b,x);}
+    return a===b?[a-1,b+1]:[a,b];
+  });
+}
+export function cubeSelection(columns,names,ranges,{center,size}){
+  const slots=[];
+  for(let i=0;i<columns[names[0]].length;i++){
+    const p=cubePoint(columns,names,i,ranges);
+    if(p.every((v,j)=>Math.abs(v-center[j])<=size[j]/2+1e-12))slots.push(i);
+  }
+  return slots;
+}
+export function project([x,y,z],{angles,W,H,zoom=1}){
+  // +Y is vertical before rotating. X and Z span the floor.
+  const [yaw,pitch]=angles.map(a=>a*Math.PI/180);
+  const u=x*Math.cos(yaw)-z*Math.sin(yaw),v=x*Math.sin(yaw)+z*Math.cos(yaw);
+  const depth=v*Math.cos(pitch)-y*Math.sin(pitch);
+  const scale=3.8/(3.8+depth);
+  const length=Math.max(1,Math.min(W-128,H-44))*.57*zoom;
+  return [W/2+length*u*scale,H/2-length*(v*Math.sin(pitch)+y*Math.cos(pitch))*scale,depth,scale];
+}
+function edges(center,size,segment){
+  for(let j=0;j<3;j++)for(let mask=0;mask<8;mask++){
+    if(mask&(1<<j))continue;
+    const from=center.map((v,k)=>v+size[k]*(mask&(1<<k)?.5:-.5));
+    const to=from.slice();to[j]+=size[j];segment(from,to,j,mask);
+  }
+}
+export function cubeScene({opts,W,H,valid,dot,path,label,ranges,names,ctx}){
+  const {columns,angles,zoom=1,projectTo=[],radius=4.5,point}=opts;
+  const axes={angles,W,H,zoom,ranges};
+  const view=p=>project(p,axes);
+  const hues=['#138573','#3977a6','#8b5ab2'];
+  edges([0,0,0],[1,1,1],(from,to,j,mask)=>{
+    path([view(from),view(to)],mask?'#c9d9e1':hues[j],mask?1:1.8);
+    if(!mask){
+      const [u,v]=view(to);
+      label('XYZ'[j]+' · '+names[j],u+(u>W/2?9:-9),v,u>W/2?'left':'right',hues[j],12,true,Math.max(1,Math.min(116,u-10,W-u-10)));
+    }
+  });
+  const xyz=valid.map(i=>{
+    const p=cubePoint(columns,names,i,ranges);
+    for(const axis of projectTo){
+      const projected=p.slice(); projected[axis]=-.5;
+      const [x,y]=view(projected);
+      ctx.beginPath();ctx.arc(x,y,Math.max(1,radius*.6),0,2*Math.PI);
+      ctx.fillStyle=hues[axis]+'66';ctx.fill();
+    }
+    return [i,...view(p)];
+  });
+  xyz.sort((u,v)=>v[3]-u[3]);
+  for(const [i,x,y,z,scale] of xyz)dot(x,y,i,radius*scale,point||(z>0?'#508db2':'#116190'));
+  return {axes,caption:'Perspective · '+angles[0]+'° azimuth · '+angles[1]+'° elevation · '+Math.round(zoom*100)+'%'};
+}
+export function cubeOverlay(ctx,axes,options){
+  const {names,columns,box,selected,neighbors,connections,lineWidth,lineColor}=options;
+  const view=p=>project(p,axes);
+  const slot=i=>view(cubePoint(columns,names,i,axes.ranges));
+  const line=(a,b,color,width)=>{
+    ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
+  };
+  if(neighbors){
+    const active=new Set(selected),seen=new Set();
+    for(const i of selected)for(const j of neighbors[i]||[]){
+      const from=slot(i),to=slot(j);
+      if(![...from,...to].every(finite))continue;
+      if(connections)line(from,to,lineColor,lineWidth);
+      if(!active.has(j)&&!seen.has(j)){
+        seen.add(j);ctx.beginPath();ctx.arc(to[0],to[1],6,0,2*Math.PI);
+        ctx.strokeStyle=teal;ctx.lineWidth=2;ctx.stroke();
+      }
+    }
+  }
+  if(box)edges(box.center,box.size,(a,b)=>line(view(a),view(b),'#c93340',1.6));
+}

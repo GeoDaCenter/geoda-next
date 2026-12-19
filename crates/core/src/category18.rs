@@ -63,7 +63,10 @@ pub struct Definition {
 }
 
 pub fn rgb(input: &str) -> Result<[u8; 3], String> {
-    if input.len() != 7 || !input.starts_with('#') || !input.is_ascii() {
+    if input.len() != 7
+        || !input.starts_with('#')
+        || !input.as_bytes()[1..].iter().all(u8::is_ascii_hexdigit)
+    {
         return Err("Expected a #RRGGBB color".into());
     }
     let mut result = [0; 3];
@@ -268,6 +271,35 @@ pub fn preview(ds: &Dataset, options: &Value) -> Result<Value, String> {
         }
     }
     Ok(json!({"theme":result.metadata(),"range":[lo,hi],"classes":result.assignments()}))
+}
+
+pub fn sources(ds: &Dataset) -> Value {
+    // A table can have many high-cardinality identifiers. Stop scanning a
+    // column once the renderer's unique-values limit is exceeded.
+    let mut candidates = Vec::new();
+    for field in ds.numeric_names() {
+        let Some(values) = ds.numeric_buffer(&field) else {
+            continue;
+        };
+        let mut whole = true;
+        let mut distinct = std::collections::HashSet::new();
+        for &v in values.iter().filter(|v| v.is_finite()) {
+            whole &= v.fract() == 0.;
+            distinct.insert(if v == 0. { 0 } else { v.to_bits() });
+            if distinct.len() > 64 {
+                break;
+            }
+        }
+        if (1..=64).contains(&distinct.len()) {
+            candidates.push((field, whole, distinct.len()));
+        }
+    }
+    candidates.sort_by_key(|(_, whole, n)| (!*whole, *n == 1));
+    let fields: Vec<_> = candidates
+        .into_iter()
+        .map(|(field, integer, count)| json!({ "field":field,"integer":integer,"count":count }))
+        .collect();
+    json!(fields)
 }
 
 /// Gda::percentile (GenUtils.cpp) interpolates adjacent center ranks.

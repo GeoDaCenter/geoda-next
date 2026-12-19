@@ -1,0 +1,49 @@
+import {mount} from '../../apps/web/app.jsx';
+import {visit20} from './visit20.cjs';
+const post=result=>fetch(location.pathname,{method:'POST',body:JSON.stringify(result)});
+const q=s=>document.querySelector(s);
+async function wait(test,name){
+  for(let i=0;i<600;i++){
+    if(q('[role=alert]')?.innerText)throw Error(q('[role=alert]').innerText);
+    if(test())return;
+    await new Promise(r=>setTimeout(r,25));
+  }
+  throw Error(name);
+}
+async function click(title,cmd,parent){
+  q('[data-menu="'+title+'"]').click();
+  const sel='[data-command="'+cmd+'"]';
+  await wait(()=>q(sel),cmd);
+  if(parent)q('[data-command="'+parent+'"]').click();
+  q(sel).click();
+}
+async function run(ctx){
+  const invoke=(fn,...args)=>fn(...args);
+  const r=await visit20({
+    async load(name,n){
+      await click('Sample Data',name);
+      await wait(()=>ctx.state().scene.rowCount===n,name);
+      await ctx.settled();
+    },
+    async open(cmd,section){
+      await ctx.settled();
+      await click(section,cmd);
+    },
+    async close(){
+      q('.floating button[title="Close window"]').click();
+      await wait(()=>!q('.floating'),'close');
+    },
+    toolbar:invoke,study:invoke,table:invoke,
+    async capture(){},
+    async selected(n){
+      await ctx.settled();
+      const {selected,scene,bins}=ctx.state();
+      if(ctx.drawn()!==ctx.state()||selected.length!==n||bins.reduce((a,b)=>a+b,0)!==n)
+        throw Error('Draw mismatch '+JSON.stringify({n,bins,selected:selected.length}));
+      return Array.from(selected,i=>scene.keys[i]).sort();
+    }
+  });
+  await post(r);
+}
+const fail=e=>post({error:String(e.stack||e)});
+mount(ctx=>run(ctx).catch(fail)).catch(fail);

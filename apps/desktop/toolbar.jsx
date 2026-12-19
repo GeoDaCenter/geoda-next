@@ -100,6 +100,7 @@ function Toolbar() {
             disabled={!s || s.bench || (id === 'UNDO' && !s.undo)}
             onClick={() =>
               id === 'OPEN' ? showConnect(true) :
+              s.showLayers && ['HISTOGRAM', 'SCATTER'].includes(id) ? window.geo.openStudy(id) :
               id === id.toUpperCase()
                 ? window.geo.action(id, s.epoch, s.selectionRev)
                 : window.geo.openStudy(id)
@@ -155,8 +156,8 @@ function Toolbar() {
               onChange={(edit) => window.geo.layer(s.epoch, edit)}
             />
           )}
-          <ThemeControls theme={s.theme} onChange={(settings) => window.geo.theme(s.epoch, settings)} />
-          <Legend theme={s.theme} selected={s.legendCounts}
+          <ThemeControls theme={s.theme} onEdit={facet=>window.geo.openStudy('categories',facet)} onChange={(settings) => window.geo.theme(s.epoch, settings)} />
+          <Legend theme={s.theme} selected={s.legendCounts} onEdit={facet=>window.geo.openStudy('categories',facet)}
             onSelect={legend => window.geo.theme(s.epoch, {...s.theme, legend, base: s.selectionRev})} />
         </footer>
       )}

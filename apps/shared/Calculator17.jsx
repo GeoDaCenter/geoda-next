@@ -1,7 +1,8 @@
 import React from 'react';
+import { rateTools } from './rates19.cjs';
 import { operations } from './Calculator17.mjs';
 
-const labels = {special:'Special', univariate:'Univariate', bivariate:'Bivariate', date:'Date & Time', expression:'Expression'};
+const labels = {special:'Special', univariate:'Univariate', bivariate:'Bivariate', rates:'Rates', date:'Date & Time', expression:'Expression'};
 const hints = {
   enumerate: 'Number the current table order from 1. Ties stay in table order.',
   normal: 'A new sample is drawn for each preview. Apply keeps the previewed values.',
@@ -26,6 +27,11 @@ export function Calculator17({fields, settings, update, warning}) {
   function change(next) { update({...settings,...next}); }
   function choose(id) {
     if (mode === id) return;
+    if (id==='rates') {
+      const names=numeric.map(c=>c.name);
+      const [x,y]=['gdp','pop'].every(c=>names.includes(c))?['gdp','pop']:names;
+      return change({mode:id,op:'rate',x:x??'',y:y??'',scale:'1'});
+    }
     change({mode:id, op:operations[id] ? Object.keys(operations[id])[0] : '',
       x:numeric[0]?.name || '', y:numeric[1]?.name || '', a:'0', b:'1'});
   }
@@ -55,6 +61,23 @@ export function Calculator17({fields, settings, update, warning}) {
         <button key={id} id={'calc-'+id+(id==='expression' ? '-mode':'')} type="button"
           aria-pressed={mode===id} onClick={()=>choose(id)}>{label}</button>)}
     </div>
+    {mode==='rates' && <>
+      <label>Method
+        <select id="calc-operation" value={op} onChange={e=>change({op:e.target.value})}>
+          {Object.entries(rateTools).map(([id,label])=><option key={id} value={id}>{label}</option>)}
+        </select>
+      </label>
+      {op!=='risk' && constant('scale','Rate multiplier',settings.scale)}
+      {['x','y'].map((key,i)=><label key={key}>{i?'Base Variable':'Event Variable'}
+        <select id={'calc-'+key} value={settings[key]} onChange={e=>change({[key]:e.target.value})}>
+          {!settings[key] && <option value="">Choose a variable…</option>}
+          {numeric.map(c=><option key={c.name}>{c.name}</option>)}
+        </select>
+      </label>)}
+      <small className="tool-wide">{op.startsWith('spatial')?'Queen neighbors include the focal area. ':
+        op==='risk'?'Observed events divided by expected events. ':'Use 1 for the rate per person, or 100000 for a rate per 100,000. '}
+        Events must be nonnegative and the base must be positive.</small>
+    </>}
     {operations[mode] && <>
       <label className={mode==='univariate' ? undefined:'tool-wide'}>Operation
         <select id="calc-operation" value={op} onChange={e=>change({op:e.target.value})}>

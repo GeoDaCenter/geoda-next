@@ -1480,3 +1480,7 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+#[path="association_probe18.rs"]
+mod association_probe18;

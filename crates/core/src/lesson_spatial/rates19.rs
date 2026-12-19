@@ -1,0 +1,263 @@
+//! Vol. I §6. Raw and smoothed rates share a single calculation for
+//! the map, Save Rates and Table → Calculator → Rates.
+use super::{column, group, matching, mean, Options};
+use crate::{
+    dataset::{Dataset, Geometry},
+    theme::Theme,
+    weights::{Contiguity, Weights},
+};
+use serde_json::{json, Value};
+
+struct Sample {
+    events: Vec<f64>,
+    base: Vec<f64>,
+    raw: Vec<f64>,
+}
+
+impl Sample {
+    fn read(ds: &Dataset, fields: &[String]) -> Result<Self, String> {
+        let events = column(ds, &fields[0])?;
+        let base = column(ds, &fields[1])?;
+        let mut raw = Vec::with_capacity(events.len());
+        for (i, (&e, &d)) in events.iter().zip(&base).enumerate() {
+            if e < 0. || d <= 0. {
+                return Err(format!(
+                    "Row {} needs nonnegative events and a positive denominator",
+                    ds.keys[i]
+                ));
+            }
+            raw.push(e / d);
+        }
+        Ok(Self { events, base, raw })
+    }
+    fn scaled(&self, scale: f64) -> Result<Vec<f64>, String> {
+        let rates: Vec<_> = self.raw.iter().map(|&x| x * scale).collect();
+        if rates.iter().all(|v| v.is_finite()) {
+            Ok(rates)
+        } else {
+            Err("Rate outside numeric range".into())
+        }
+    }
+
+    // Poisson-Gamma empirical Bayes. Never scale the raw rate before
+    // estimating the between-area variance. Small negative estimates clip to 0.
+    fn moments(&self, rows: &[usize]) -> Result<(f64, f64), String> {
+        let total = rows.iter().map(|&i| self.base[i]).sum::<f64>();
+        let mu = rows.iter().map(|&i| self.events[i]).sum::<f64>() / total;
+        let ss = rows
+            .iter()
+            .map(|&i| self.base[i] * (self.raw[i] - mu) * (self.raw[i] - mu))
+            .sum::<f64>();
+        let variance = ss / total - mu / (total / rows.len() as f64);
+        if !total.is_finite() || !mu.is_finite() || !variance.is_finite() {
+            return Err("Pooled rate or variance outside numeric range".into());
+        }
+        Ok((mu, variance.max(0.)))
+    }
+}
+
+pub(super) fn rates(
+    method: &str,
+    ds: &Dataset,
+    fields: &[String],
+    options: &Options,
+) -> Result<Value, String> {
+    let scale = if method == "risk" {
+        1.
+    } else {
+        options.scale.unwrap_or(1000.)
+    };
+    if scale <= 0. || !scale.is_finite() {
+        return Err("Set a positive rate multiplier".into());
+    }
+    let sample = Sample::read(ds, fields)?;
+    let mut first = sample.scaled(scale)?;
+    if method == "change" {
+        let second = Sample::read(ds, &fields[2..])?.scaled(scale)?;
+        let delta: Vec<_> = second.iter().zip(&first).map(|(b, a)| b - a).collect();
+        let up = matching(&delta, |v| *v > 0.);
+        let same = matching(&delta, |v| *v == 0.);
+        let down = matching(&delta, |v| *v < 0.);
+        let avg = mean(&delta);
+        if !avg.is_finite() {
+            return Err("Mean change outside numeric range".into());
+        }
+        return Ok(json!({
+            "metrics":{"上升":up.len(),"持平":same.len(),"下降":down.len(),"平均变化":avg},
+            "groups":[group("Increase",&up),group("No change",&same),group("Decrease",&down)],
+            "values":delta,"periods":[first,second]
+        }));
+    }
+    let global = sample.moments(&(0..first.len()).collect::<Vec<_>>())?;
+    if method == "risk" && global.0 == 0. {
+        return Err("Excess risk requires positive total events".into());
+    }
+    let neighbors = if matches!(method, "spatialrate" | "spatialeb") {
+        Some(Weights::build(ds, Contiguity::Queen)?.neighbors)
+    } else {
+        None
+    };
+    let mut weights = Vec::new();
+    if method != "rate" {
+        for (i, value) in first.iter_mut().enumerate() {
+            let (mu, var) = if let Some(graph) = &neighbors {
+                if graph[i].is_empty() {
+                    return Err(format!("Row {} has no Queen neighbors", ds.keys[i]));
+                }
+                let mut hood = vec![i];
+                hood.extend_from_slice(&graph[i]);
+                sample.moments(&hood)?
+            } else {
+                global
+            };
+            *value = match method {
+                "risk" => sample.events[i] / (sample.base[i] * mu),
+                "spatialrate" => scale * mu,
+                _ => {
+                    let denom = var + mu / sample.base[i];
+                    let w = if denom > 0. { var / denom } else { 0. };
+                    weights.push(w);
+                    scale * (w * sample.raw[i] + (1. - w) * mu)
+                }
+            };
+            if !value.is_finite() {
+                return Err("Rate outside numeric range".into());
+            }
+        }
+    }
+    if options.table {
+        return Ok(json!({"keys":ds.keys,"values":first}));
+    }
+    let (breaks, legend, classes) = classify(method, ds, &first, options)?;
+    let mut bins = vec![Vec::new(); legend.len()];
+    for (i, &class) in classes.iter().enumerate() {
+        bins[class as usize].push(i);
+    }
+    let groups: Vec<_> = bins
+        .iter()
+        .zip(&legend)
+        .map(|(b, item)| group(item["label"].as_str().unwrap(), b))
+        .collect();
+    let avg = mean(&first);
+    let pooled = if method == "risk" {
+        1.
+    } else {
+        global.0 * scale
+    };
+    if !avg.is_finite() || !pooled.is_finite() {
+        return Err("Mean rate outside numeric range".into());
+    }
+    Ok(
+        json!({"metrics":{"总体率":pooled,"县均值":avg,"断点":breaks},
+        "map":{"legend":legend,"classes":classes},
+        "rate":{"events":sample.events.iter().sum::<f64>(),"population":sample.base.iter().sum::<f64>(),
+          "reference":global.0,"variance":global.1,"weights":weights,"scale":scale},
+        "groups":groups,"values":first}),
+    )
+}
+
+type Categories = (Vec<f64>, Vec<Value>, Vec<u8>);
+fn classify(
+    method: &str,
+    ds: &Dataset,
+    values: &[f64],
+    options: &Options,
+) -> Result<Categories, String> {
+    if method == "risk" {
+        // GeoDa CatClassification.cpp. Equality joins the higher bin for
+        // .25, .5 and 1, but the lower bin for 2 and 4.
+        let breaks = vec![0.25, 0.5, 1., 2., 4.];
+        let labels = [
+            "< 0.25",
+            "[0.25, 0.50)",
+            "[0.50, 1.00)",
+            "[1.00, 2.00]",
+            "(2.00, 4.00]",
+            "> 4.00",
+        ];
+        let colors = [
+            "#2166ac", "#67a9cf", "#d1e5f0", "#fddbc7", "#ef8a62", "#b2182b",
+        ];
+        let classes: Vec<u8> = values
+            .iter()
+            .map(|&v| breaks.partition_point(|&b| if b <= 1. { b <= v } else { b < v }) as u8)
+            .collect();
+        let legend = labels
+            .iter()
+            .zip(colors)
+            .enumerate()
+            .map(|(i, (label, color))| {
+                let count = classes.iter().filter(|&&c| c as usize == i).count();
+                json!({"label":label,"color":color,"count":count})
+            })
+            .collect();
+        return Ok((breaks, legend, classes));
+    }
+    let table = Dataset::from_rows(
+        0,
+        vec!["rate".into()],
+        ds.keys
+            .iter()
+            .zip(values)
+            .map(|(key, v)| Ok((key.clone(), Geometry::Empty, vec![json!(v)]))),
+    )?;
+    let theme = Theme::new(
+        &table,
+        "rate",
+        "rate",
+        "rate",
+        options.classification.as_deref().unwrap_or("quantile"),
+        options.classes.unwrap_or(4),
+    )?;
+    let legend = theme.metadata()["legend"].as_array().unwrap().clone();
+    Ok((theme.breaks.clone(), legend, theme.assignments().to_vec()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn sample(rows: &[(f64, f64)]) -> Dataset {
+        Dataset::from_rows(
+            0,
+            vec!["events".into(), "base".into()],
+            rows.iter()
+                .enumerate()
+                .map(|(i, &(e, p))| Ok((i.to_string(), Geometry::Empty, vec![json!(e), json!(p)]))),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn excess_risk_joins_exact_boundaries_to_the_original_categories() {
+        let data = sample(&[(0., 1.), (1., 1.)]);
+        let (_, legend, classes) = classify(
+            "risk",
+            &data,
+            &[0., 0.25, 0.5, 1., 2., 4., 4.00001],
+            &Options::default(),
+        )
+        .unwrap();
+        assert_eq!(classes, vec![0, 1, 2, 3, 3, 4, 5]);
+        assert_eq!(legend[3]["count"], 2);
+    }
+
+    #[test]
+    fn zero_events_collapse_the_prior_and_invalid_inputs_cannot_be_saved() {
+        let data = sample(&[(0., 100.), (0., 300.)]);
+        let fields = ["events".into(), "base".into()];
+        let opts = Options {
+            table: true,
+            scale: Some(1.),
+            ..Options::default()
+        };
+        let output = rates("eb", &data, &fields, &opts).unwrap();
+        assert_eq!(output, json!({"keys":["0","1"],"values":[0.,0.]}));
+        assert!(rates("risk", &data, &fields, &opts).is_err());
+        for bad in [(-1., 1.), (0., 0.), (1., -1.)] {
+            let bad_input = sample(&[(1., 1.), bad]);
+            for method in ["rate", "risk", "eb", "spatialrate", "spatialeb"] {
+                assert!(rates(method, &bad_input, &fields, &opts).is_err());
+            }
+        }
+    }
+}

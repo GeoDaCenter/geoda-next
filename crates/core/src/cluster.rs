@@ -3,6 +3,7 @@
 use crate::dataset::Dataset;
 use serde_json::{json, Value};
 pub(crate) mod hierarchy;
+pub(crate) mod partition;
 mod index;
 mod lloyd;
 mod ward;

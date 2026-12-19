@@ -29,6 +29,8 @@ export function boxStats(values, hinge = 1.5) {
 
 const titles = {
   box: 'Box Plot',
+  HISTOGRAM: 'Histogram',
+  SCATTER: 'Scatter Plot',
   pcp: 'Parallel Coordinate Plot',
   matrix: 'Scatter Plot Matrix',
   conditional: 'Conditional Plot',
@@ -69,14 +71,14 @@ const groupLabel = (k, [lo, hi]) => ['≤ ' + fmt(lo), fmt(lo) + ' – ' + fmt(h
 
 // A single display list supplies both visible marks and brush targets. Matrix
 // duplicates and histogram bins resolve to sets of immutable source slots.
-function makeScene(ctx, W, H, opts) {
+export function makeScene(ctx, W, H, opts) {
   const { kind, columns, names, hinge, angles, facet, standard, curve, delta } = opts;
   const vars = names.map((k) => columns[k]);
   const [a, b, c, d] = vars;
   const ranges = vars.map(domain);
   // A four-variable matrix draws twelve point marks per row. Keep dense
   // geometry in typed arrays, with one exact source slot per mark.
-  const multiplier = kind === 'matrix' ? vars.length * (vars.length - 1) : kind === 'pcp' ? 0 : 1;
+  const multiplier = kind === 'matrix' ? vars.length * (vars.length - 1) : ['pcp','HISTOGRAM'].includes(kind) ? 0 : 1;
   const capacity = a.length * multiplier;
   const points = {
     count: 0,
@@ -91,7 +93,7 @@ function makeScene(ctx, W, H, opts) {
     annotations = [],
     lines = [],
     bars = [];
-  let smooth = [];
+  let smooth = [], axes;
   const visible = new Set();
   function dot(x, y, i, r = 3, color = blue) {
     const j = points.count++;
@@ -139,7 +141,8 @@ function makeScene(ctx, W, H, opts) {
       if (dy) {
         const yp = y + h * (1 - f);
         line(x, yp, x + w, yp);
-        label(fmt(dy[0] + f * (dy[1] - dy[0])), x - 8, yp, 'right', muted, 11, false, x - 10);
+        const tick = dy[0] + f * (dy[1] - dy[0]);
+        label(opts.axisDigits == null ? fmt(tick) : tick.toFixed(opts.axisDigits), x - 8, yp, 'right', muted, 11, false, x - 10);
       }
       if (dx) {
         const xp = x + w * f;
@@ -178,13 +181,49 @@ function makeScene(ctx, W, H, opts) {
     for (const i of rows) {
       const offset = (((i * 0.61803398875) % 1) - 0.5) * bw * 0.84;
       const outlier = v[i] < lower || v[i] > upper;
-      dot(center + offset, Y(v[i]), i, outlier ? 4 : w < 240 ? 2.3 : 3, outlier ? '#ac3781' : blue);
+      dot(center + offset, Y(v[i]), i, outlier ? 4 : w < 240 ? 2.3 : 3, outlier ? '#ac3781' : opts.markColor || blue);
     }
   }
   const ids = Array.from({ length: a.length }, (_, i) => i);
   const valid =
-    kind === 'matrix' || kind === 'conditional' ? [] : ids.filter((i) => vars.every((v) => finite(v[i])));
+    ['matrix','conditional','HISTOGRAM'].includes(kind) ? [] : ids.filter((i) => vars.every((v) => finite(v[i])));
   let caption = '';
+  if (kind === 'HISTOGRAM') {
+    const { bins, summary } = opts.distribution;
+    const x = opts.axes ? 63 : 12, y = 23;
+    const w = W - x - 24, h = H - y - (opts.axes ? 49 : 13);
+    const peak = Math.max(1, ...bins.map(b => b.count));
+    const step = w / bins.length;
+    const stride = Math.max(1, Math.ceil(57 / step));
+    if (opts.axes) {
+      label('Frequency', 5, 10, 'left', ink, 11, true);
+      const ticks = Math.min(4, peak);
+      for (let i = 0; i <= ticks; ++i) {
+        const tick = Math.round(i * peak / ticks), py = y + h * (1 - tick / peak);
+        line(x, py, x + w, py);
+        label(tick.toLocaleString('en-US'), x - 7, py, 'right');
+      }
+      label(names[0], x + w / 2, H - 12, 'center', ink, 12, true, w);
+    }
+    const axisValue = v => v.toFixed(opts.axisDigits);
+    bins.forEach(({ slots, count, lo, hi, label: name, color }, index) => {
+      const left = x + index * step, mid = left + step / 2, height = h * count / peak;
+      if (opts.axes && !(index % stride)) {
+        const centered = opts.unique || name;
+        const text = name || axisValue(lo);
+        label(text, centered ? mid : left, y + h + 14, 'center', muted, 11, false, stride * step - 2);
+      }
+      if (opts.axes && !name && !opts.unique && index === bins.length - 1 && !(bins.length % stride))
+        label(axisValue(hi), x + w, y + h + 14, 'center', muted, 11, false, 46);
+      if (step >= 31) label(count, mid, y + h - height - 9, 'center', ink, 11, true, step - 2);
+      if (!count) return;
+      bars.push({ index, slots, x: left, y: y + h - height, w: step - Math.min(1, step / 4), h: height,
+        color: color || opts.markColor, name: name || (opts.unique ? String(lo) :
+          '[' + lo.toFixed(opts.digits) + ', ' + hi.toFixed(opts.digits) + (index === bins.length - 1 ? ']' : ')')) });
+      for (const i of slots) visible.add(i);
+    });
+    caption = bins.length + (opts.unique ? ' unique values' : ' intervals') + ' · ' + summary.n + ' valid observations';
+  }
   if (kind === 'box') {
     const stat = opts.box;
     if (stat) {
@@ -192,9 +231,9 @@ function makeScene(ctx, W, H, opts) {
       const dy = domain([min, max, lower, upper]);
       const x = 78,
         y = 27,
-        w = W - 285,
+        w = W - (opts.showStats === false ? 110 : 285),
         h = H - 67;
-      axis(x, y, w, h, null, dy);
+      if (opts.axes !== false) axis(x, y, w, h, null, dy);
       box(valid, a, dy, x, y, w, h, stat);
       label(names[0], x + w / 2, H - 16, 'center', ink, 12, true, w);
       const items = [
@@ -208,11 +247,11 @@ function makeScene(ctx, W, H, opts) {
       ];
       const gap = Math.min((H - 32) / 8, 37),
         top = (H - gap * 8) / 2;
-      frame(W - 187, top, 171, gap * 8);
-      items.forEach(([name, v], i) => {
+      if (opts.showStats !== false) frame(W - 187, top, 171, gap * 8);
+      if (opts.showStats !== false) items.forEach(([name, v], i) => {
         const py = top + (i + 1) * gap;
         label(name, W - 176, py, 'left', muted);
-        label(fmt(v), W - 27, py, 'right', i === 6 ? '#ac3781' : ink, 12, true, 79);
+        label(opts.digits == null || i === 6 ? fmt(v) : v.toFixed(opts.digits), W - 27, py, 'right', i === 6 ? '#ac3781' : ink, 12, true, 79);
       });
       caption = 'Fences ' + fmt(lower) + ' to ' + fmt(upper) + ' · purple marks indicate outliers';
     }
@@ -254,32 +293,27 @@ function makeScene(ctx, W, H, opts) {
       : 'Original values · each axis has its own range';
   }
   if (kind === 'matrix') {
-    const k = vars.length,
-      w = (W - 110) / k,
-      h = (H - 38) / k;
-    vars.forEach((v, j) => {
-      label(names[j], 97 + (j + 0.5) * w, 15, 'center', ink, 12, true, w - 10);
-      label(names[j], 86, 30 + (j + 0.5) * h, 'right', ink, 12, true, 79);
-      vars.forEach((u, l) => {
-        const x = 97 + l * w,
-          y = 30 + j * h;
-        frame(x, y, w - 4, h - 4);
-        const rows = ids.filter((i) => finite(v[i]) && finite(u[i]));
-        if (j === l) {
-          histogram(rows, v, ranges[j], x + 6, y + 8, w - 16, h - 20);
-        } else {
-          for (const i of rows)
-            dot(
-              x + 7 + (w - 18) * unit(u[i], ranges[l]),
-              y + 7 + (h - 18) * (1 - unit(v[i], ranges[j])),
-              i,
-              2.1,
-              j > l ? blue : teal
-            );
+    const k = vars.length, width = (W - 110) / k, height = (H - 57) / k;
+    axes = { cells:[], ranges, width, height };
+    vars.forEach((v, row) => {
+      label(names[row], 97 + (row + 0.5) * width, 15, 'center', ink, 12, true, width - 10);
+      label(names[row], 86, 30 + (row + 0.5) * height, 'right', ink, 12, true, 79);
+      vars.forEach((u, col) => {
+        const left = 97 + col * width, top = 30 + row * height;
+        const x = left + 8, y = top + 21, w = width - 20, h = height - 33;
+        frame(left, top, width - 4, height - 4);
+        const rows = ids.filter(i => finite(v[i]) && finite(u[i]));
+        if (row === col) {
+          histogram(rows, v, ranges[row], x, top + 9, w, height - 21);
+          return;
         }
+        const dx = ranges[col], dy = ranges[row];
+        axes.cells.push({ row, col, x, y, w, h, dx, dy });
+        for (const i of rows)
+          dot(x + w * unit(u[i],dx), y + h * (1 - unit(v[i],dy)), i, 2.1, opts.point || blue);
       });
     });
-    caption = 'Columns X · rows Y · diagonal histograms use eight equal-width bins';
+    caption = 'Columns X · rows Y · ** p < 0.01 · * p < 0.05 · drag inside a selection to move it';
   }
   if (kind === 'conditional') {
     const s = cuts(c),
@@ -336,6 +370,30 @@ function makeScene(ctx, W, H, opts) {
     caption =
       'Quantile groups · ties stay together' +
       (facet === 'histogram' ? ' · separate count scales' : ' · shared value scales');
+  }
+  if (kind === 'SCATTER') {
+    // Sample ranges include only complete pairs. The extra margin keeps
+    // end points brushable on every side of the plotting frame.
+    const pad = ([lo,hi]) => [lo - .1*(hi-lo), hi + .1*(hi-lo)];
+    const dx = pad(domain(valid.map(i=>a[i]))),
+      dy = pad(domain([...valid.map(i=>b[i]), ...curve]));
+    const w = opts.fixed ? Math.min(W-125,H-86) : W-125,
+      h = opts.fixed ? w : H-86, x = 80 + (W-125-w)/2, y = 34 + (H-86-h)/2;
+    axes = {x,y,w,h,dx,dy};
+    const X=v=>x+w*unit(v,dx), Y=v=>y+h*(1-unit(v,dy));
+    axis(x,y,w,h,dx,dy);
+    if (opts.origin) {
+      ctx.setLineDash([6,4]);
+      if (dx[0]<=0 && dx[1]>=0) line(X(0),y,X(0),y+h,muted);
+      if (dy[0]<=0 && dy[1]>=0) line(x,Y(0),x+w,Y(0),muted);
+      ctx.setLineDash([]);
+    }
+    label(names[0],x+w/2,y+h+37,'center',ink,12,true,w);
+    label(names[1],x,y-19,'left',ink,12,true,w);
+    for (const i of valid) dot(X(a[i]),Y(b[i]),i,3,opts.point);
+    if (curve.length) smooth = valid.slice().sort((i,j)=>a[i]-a[j]).map(i=>[X(a[i]),Y(curve[i])]);
+    caption = (standard ? 'Standardized data' : 'Original data') +
+      (smooth.length ? ' · LOWESS' : '') + ' · Drag to brush, drag inside to move, Esc to clear';
   }
   if (kind === 'lowess') {
     const dx = ranges[0],
@@ -406,6 +464,7 @@ function makeScene(ctx, W, H, opts) {
     annotations,
     boxes,
     curve: smooth,
+    axes,
     lineAlpha,
     rows: a.length,
     palette,
@@ -460,8 +519,10 @@ function fallbackLayer(scene, canvas) {
       2.5
     );
   }
-  ctx.fillStyle = blue;
-  for (const b of bars) ctx.fillRect(b.x, b.y, b.w, b.h);
+  for (const b of bars) {
+    ctx.fillStyle = b.color || blue;
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+  }
   if (curve.length) stroke(curve, teal, 2.7);
   ctx.globalAlpha = scene.lineAlpha;
   for (const l of lines) stroke(l.coords, blue, 1.15);
@@ -498,7 +559,8 @@ function intersects([x, y], [xx, yy], left, top, right, bottom) {
   }
   return start <= end;
 }
-function hits(scene, [x, y], [xx, yy]) {
+export function hits(scene, [x, y], [xx, yy], shape = 'rectangle') {
+  const dx=xx-x, dy=yy-y, length2=dx*dx+dy*dy;
   const single = Math.abs(x - xx) < 3 && Math.abs(y - yy) < 3;
   const selected = new Set();
   const left = Math.min(x, xx),
@@ -520,7 +582,11 @@ function hits(scene, [x, y], [xx, yy]) {
     if (single) {
       const d2 = (x - u) ** 2 + (y - v) ** 2;
       if (d2 <= (points.radius[j] + 4) ** 2) pick(points.slots[j], d2);
-    } else if (u >= left && u <= right && v >= top && v <= bottom) selected.add(points.slots[j]);
+    } else if (shape==='circle') {
+      if ((u-x)**2+(v-y)**2<=length2) selected.add(points.slots[j]);
+    } else if (u>=left && u<=right && v>=top && v<=bottom) {
+      if (shape!=='line' || Math.abs((u-x)*dy-(v-y)*dx)<=3*Math.sqrt(length2)) selected.add(points.slots[j]);
+    }
   }
   for (const { coords, i } of scene.lines) {
     for (let j = 1; j < coords.length; j++) {
@@ -542,8 +608,12 @@ function hits(scene, [x, y], [xx, yy]) {
   }
   if (slot >= 0) return [slot];
   for (const b of scene.bars) {
-    if (b.x <= right && b.x + b.w >= left && b.y <= bottom && b.y + b.h >= top)
-      for (const i of b.slots) selected.add(i);
+    const covered = shape === 'circle' && !single
+      ? Math.max(b.x-x, x-b.x-b.w, 0)**2 + Math.max(b.y-y, y-b.y-b.h, 0)**2 <= length2
+      : shape === 'line' && !single
+      ? intersects([x,y], [xx,yy], b.x, b.y, b.x+b.w, b.y+b.h)
+      : b.x <= right && b.x + b.w >= left && b.y <= bottom && b.y + b.h >= top;
+    if (covered) for (const i of b.slots) selected.add(i);
   }
   return Array.from(selected).sort((a, b) => a - b);
 }
@@ -619,6 +689,7 @@ function paint(canvas, scene, selected, gesture) {
       ctx.fillText(text, x, y);
     }
   }
+  if (scene.axes && scene.overlay) scene.overlay(ctx,scene.axes);
   if (gesture?.box && !gesture.rotation) canvas.dataset.brush = gesture.box.join(',');
   else delete canvas.dataset.brush;
   if (gesture && !gesture.rotation) {
@@ -627,8 +698,12 @@ function paint(canvas, scene, selected, gesture) {
     ctx.fillStyle = '#007d7520';
     ctx.strokeStyle = teal;
     ctx.lineWidth = 1.4;
-    ctx.fillRect(x, y, u - x, v - y);
-    ctx.strokeRect(x, y, u - x, v - y);
+    ctx.beginPath();
+    if (gesture.shape==='circle') ctx.arc(x,y,Math.hypot(u-x,v-y),0,2*Math.PI);
+    else if (gesture.shape==='line') { ctx.moveTo(x,y); ctx.lineTo(u,v); }
+    else ctx.rect(x,y,u-x,v-y);
+    if (gesture.shape!=='line') ctx.fill();
+    ctx.stroke();
   }
 }
 function anchor(scene) {
@@ -648,7 +723,7 @@ function anchor(scene) {
   return null;
 }
 const camera = [35, 23];
-function Plot({ options, data, probe, selected, onSelect, onPreview, onCancel, rotate, setAngles }) {
+export function Plot({ options, data, probe, selected, onSelect, onPreview, onCancel, rotate, setAngles, exportPlot, overlay }) {
   const canvas = useRef(),
     layout = useRef(),
     marks = useRef(),
@@ -660,7 +735,28 @@ function Plot({ options, data, probe, selected, onSelect, onPreview, onCancel, r
   const [caption, setCaption] = useState(''),
     [hover, setHover] = useState('');
   const latest = useRef();
-  latest.current = { selected, onCancel };
+  latest.current = { selected, onCancel, overlay };
+  // Read the shared display list on demand. GPU presentation textures may
+  // already have been discarded by the time a menu command arrives.
+  useLayoutEffect(() => {
+    if (!exportPlot) return;
+    exportPlot.current = (background = '#ffffff') => {
+      if (!scene.current) throw Error('Waiting for the plot to be ready.');
+      const layer = layout.current, overlay = document.createElement('canvas');
+      const image = document.createElement('canvas');
+      image.width = overlay.width = layer.width;
+      image.height = overlay.height = layer.height;
+      const context = image.getContext('2d');
+      context.fillStyle = background;
+      context.fillRect(0, 0, image.width, image.height);
+      context.drawImage(layer, 0, 0);
+      paint(overlay, { ...scene.current, driver: { failed: true } }, latest.current.selected, held.current);
+      context.drawImage(overlay, 0, 0);
+      return new Promise((resolve, reject) =>
+        image.toBlob(blob => blob ? resolve(blob) : reject(Error('Could not encode the plot.')), 'image/png'));
+    };
+    return () => { exportPlot.current = null; };
+  }, [exportPlot]);
   function stop() {
     cancelAnimationFrame(tick.current);
     tick.current = undefined;
@@ -730,8 +826,11 @@ function Plot({ options, data, probe, selected, onSelect, onPreview, onCancel, r
       ctx.clearRect(0, 0, el.width, el.height);
       ctx.scale(dpr, dpr);
       const model = makeScene(ctx, W, H, options);
-      scene.current = { ...model, dpr, driver: engine.current };
+      scene.current = { ...model, dpr, driver: engine.current, overlay: latest.current.overlay };
+      if (model.axes && probe) el.dataset.axes = JSON.stringify(model.axes);
       el.dataset.anchor = JSON.stringify(anchor(model));
+      if (probe && options.kind === 'HISTOGRAM') el.dataset.intervals = JSON.stringify(
+        model.bars.map(({index, x, y, w, h}) => [index, x + w / 2, y + h / 2]));
       setCaption(model.caption);
       setHover('');
       paint(el, scene.current, latest.current.selected);
@@ -749,8 +848,10 @@ function Plot({ options, data, probe, selected, onSelect, onPreview, onCancel, r
     return () => observer.disconnect();
   }, [options, probe]);
   useLayoutEffect(() => {
-    if (scene.current) paint(canvas.current, scene.current, selected, drag.current || held.current);
-  }, [selected]);
+    if (!scene.current) return;
+    scene.current.overlay = overlay;
+    paint(canvas.current, scene.current, selected, drag.current || held.current);
+  }, [selected,overlay]);
   useLayoutEffect(() => {
     window.addEventListener('blur', stop);
     return () => {
@@ -776,7 +877,7 @@ function Plot({ options, data, probe, selected, onSelect, onPreview, onCancel, r
       }
     }
     drag.current = {
-      ...arm(e, pos, rotate ? null : held.current?.box),
+      ...arm(e, pos, rotate ? null : held.current?.box, options.shape),
       start: pos,
       current: pos,
 
@@ -807,7 +908,7 @@ function Plot({ options, data, probe, selected, onSelect, onPreview, onCancel, r
       ]);
       return;
     }
-    const slots = hits(scene.current, g.start, g.current);
+    const slots = hits(scene.current, g.start, g.current, g.shape);
     if (finish) onSelect(slots, g.mode);
     else {
       if (onPreview) {
@@ -821,7 +922,7 @@ function Plot({ options, data, probe, selected, onSelect, onPreview, onCancel, r
     const g = drag.current,
       p = point(e);
     if (!g && scene.current) {
-      canvas.current.style.cursor = rotate ? 'grab' : inside(held.current?.box, p) ? 'move' : 'crosshair';
+      canvas.current.style.cursor = rotate ? 'grab' : inside(held.current?.box, p, options.shape) ? 'move' : 'crosshair';
       if (tick.current) return;
       tick.current = requestAnimationFrame(() => {
         tick.current = null;
@@ -832,6 +933,14 @@ function Plot({ options, data, probe, selected, onSelect, onPreview, onCancel, r
           return;
         }
         const i = slots[0];
+        if (options.kind === 'HISTOGRAM') {
+          const bar = scene.current.bars.find(b => b.slots[0] === i);
+          if (bar) {
+            const n = new Set(latest.current.selected);
+            setHover(bar.name + ' · ' + slots.length + ' observations · ' + slots.filter(slot => n.has(slot)).length + ' selected');
+            return;
+          }
+        }
         setHover(
           slots.length > 1
             ? slots.length + ' observations in bin'
@@ -879,7 +988,7 @@ function Plot({ options, data, probe, selected, onSelect, onPreview, onCancel, r
           onPointerDown={down}
           onContextMenu={(e) => {
             e.preventDefault();
-            dismiss();
+            if (!options.contextMenu) dismiss();
           }}
           onPointerMove={move}
           onPointerUp={up}
@@ -920,7 +1029,7 @@ function Plot({ options, data, probe, selected, onSelect, onPreview, onCancel, r
   );
 }
 
-const style = `
+export const style = `
 .xp-root,.xp-root *{box-sizing:border-box;-webkit-app-region:no-drag}
 .xp-root{display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0;background:white;font:13px system-ui,sans-serif;color:#173f60;user-select:none;font-variant-numeric:tabular-nums}
 .xp-root .xp-row{display:flex;gap:9px;align-items:center;flex-wrap:wrap;padding:9px 14px;border-bottom:1px solid #d9e3eb}

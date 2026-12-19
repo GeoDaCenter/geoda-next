@@ -1,4 +1,6 @@
+import maps from '../shared/statmaps19.json';
 import geometry from '../shared/geometry18.json';
+import methods18 from '../shared/category18.json';
 import samples from '../shared/samples.json';
 import { createPortal } from 'react-dom';
 import React, { useState, useRef, useEffect } from 'react';
@@ -96,6 +98,9 @@ export function Studies({ state, query, send, disabled, onSample }) {
   }, []);
   useEffect(()=>{
     const launch=e=>{
+      if(!disabled && e.detail==='mapType') open('categories',{method:'geoquantile',k:5});
+      if(!disabled && ['editCategories','saveCategories'].includes(e.detail)) open('categories',e.detail==='saveCategories'?'save':'edit');
+      if(!disabled && Object.hasOwn(groups.Rates,e.detail)) open(e.detail);
       if(!disabled && Object.hasOwn(geometry,e.detail)) open(e.detail,e.detail==='centers'?'mean':'display');
     };
     window.addEventListener('geoda-map-options',launch);
@@ -111,12 +116,6 @@ export function Studies({ state, query, send, disabled, onSample }) {
     }
     if (kind === 'spatial-open') {
       document.getElementById(kind)?.click();
-      return;
-    }
-    if (kind === 'HISTOGRAM' || kind === 'SCATTER') {
-      const panel = document.querySelectorAll('.board .panel')[kind === 'HISTOGRAM' ? 2 : 1];
-      panel?.scrollIntoView({ block: 'nearest' });
-      panel?.animate([{ outline: '3px solid #008f93' }, { outline: '3px solid transparent' }], 900);
       return;
     }
     const item = { kind, facet, id: ++serial.current };
@@ -172,6 +171,23 @@ export function Studies({ state, query, send, disabled, onSample }) {
                   <button data-command="tools-join" onClick={()=>open('table-join')}>Spatial Join</button>
                   <button data-command="tools-dissolve" onClick={()=>open('table-spatial')}>Dissolve</button>
                 </>}
+                {title==='Map' && <>
+                  {Object.entries(methods18).map(([method,label])=>!method.startsWith('geo')?
+                    <button key={method} data-command={'map-'+method} onClick={()=>open('categories',{method,k:method==='unique'?5:6})}>{label}</button>:
+                    <details key={method}>
+                      <summary data-command={'map-'+method}>{label}</summary>
+                      {Array.from({length:9},(_,i)=><button key={i} data-command={'map-'+method+'-'+(i+2)}
+                        onClick={()=>open('categories',{method,k:i+2})}>{i+2}</button>)}
+                    </details>)}
+                  <details><summary data-command="map-custom">Custom Breaks</summary>
+                    <button data-command="map-custom-new" onClick={()=>open('categories','new')}>Create New Custom</button>
+                    <button data-command="map-custom-edit" onClick={()=>open('categories','edit')}>Category Editor</button>
+                  </details>
+                  <button data-command="map-categories-save" onClick={()=>open('categories','save')}>Save Categories</button>
+                </>}
+                {title==='Map' && Object.entries(maps).map(([id,label])=>(
+                  <button key={id} data-command={id} onClick={()=>open(id)}>{label}</button>
+                ))}
                 {title==='Map' && Object.entries(geometry).map(([kind,{label,actions}])=>(
                   <details key={kind}>
                     <summary data-command={'map-'+kind}>{label}</summary>

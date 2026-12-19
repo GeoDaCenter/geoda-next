@@ -23,6 +23,11 @@ done
 for test in sql/export17.cjs integration/brush17-wasm.mjs integration/geometry18.mjs sql/assign18.cjs integration/sne18.cjs; do
   node "tests/$test" "$out"
 done
+GEODA_THEME18_BUILT=1 node tests/integration/themes18.mjs "$out"
+export GEODA_DISTRIBUTION19_BUILT=1
+for test in statmaps19.mjs hierarchy18.cjs partition18.cjs rates19.cjs distribution19.mjs scatter19.mjs medians18.cjs spectral18.cjs; do
+  node "tests/integration/$test" "$out"
+done
 if [[ ${1:-} == --ui ]]; then
   python3 tests/integration/prepare13.py "$out"
   GEODA_SQL13=1 GEODA_SELECTION16=1 npm run test:link
@@ -33,6 +38,10 @@ if [[ ${1:-} == --ui ]]; then
   GEODA_SQL13=1 GEODA_BOOK18=1 npm run test:link
   GEODA_HEADLESS=1 node tests/integration/chrome.cjs "$out/web-visit18.json" --book18
   python3 -B tools/book18_gate.py "$out" finish
+  GEODA_HEADLESS=1 node tests/integration/chrome.cjs "$out/association18.json" --association18
+  GEODA_SQL13=1 GEODA_BOOK19=1 npm run test:link
+  GEODA_HEADLESS=1 node tests/integration/chrome.cjs "$out/web-visit19.json" --book19
+  python3 -B tools/book19_gate.py "$out" finish
 else
   echo 'Computed fresh textbook examples. No UI capture requested.'
 fi

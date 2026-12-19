@@ -2,15 +2,16 @@
 //! "keys" selects rows to inspect in the summary, never a subset for fitting.
 use crate::{
     analysis::{center, distance, km},
-    dataset::{Dataset, Geometry},
+    dataset::Dataset,
     lisa,
-    theme::Theme,
     weights::{Contiguity, Weights},
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
 
 mod density;
+mod rates19;
+use rates19::rates;
 
 #[derive(Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -18,6 +19,8 @@ struct Options {
     keys: Option<Vec<String>>,
     scale: Option<f64>,
     classes: Option<usize>,
+    classification: Option<String>,
+    table: bool,
     k: Option<usize>,
     interval: Option<f64>,
     threshold: Option<f64>,
@@ -88,144 +91,6 @@ fn standardize(mut x: Vec<f64>, sample: bool) -> Result<Vec<f64>, String> {
         *v = (*v - m) / sd;
     }
     Ok(x)
-}
-
-fn rates(
-    method: &str,
-    ds: &Dataset,
-    fields: &[String],
-    options: &Options,
-) -> Result<Value, String> {
-    let scale = options.scale.unwrap_or(1000.);
-    if scale <= 0. || !scale.is_finite() {
-        return Err("Set a positive rate multiplier".into());
-    }
-    let rate = |a: &str, b: &str| -> Result<(Vec<f64>, f64), String> {
-        let events = column(ds, a)?;
-        let base = column(ds, b)?;
-        let mut out = Vec::with_capacity(events.len());
-        for (i, (&e, &d)) in events.iter().zip(&base).enumerate() {
-            if e < 0. || d <= 0. {
-                return Err(format!(
-                    "Row {} needs nonnegative events and a positive denominator",
-                    ds.keys[i]
-                ));
-            }
-            let value = scale * e / d;
-            if !value.is_finite() {
-                return Err("Rate outside numeric range".into());
-            }
-            out.push(value);
-        }
-        let pooled = scale * mean(&events) / mean(&base);
-        if !pooled.is_finite() {
-            return Err("Pooled rate outside numeric range".into());
-        }
-        Ok((out, pooled))
-    };
-    let (mut first, mut pooled) = rate(&fields[0], &fields[1])?;
-    if fields.len() == 4 {
-        let (second, _) = rate(&fields[2], &fields[3])?;
-        let delta: Vec<_> = second.iter().zip(&first).map(|(b, a)| b - a).collect();
-        let up = matching(&delta, |v| *v > 0.);
-        let same = matching(&delta, |v| *v == 0.);
-        let down = matching(&delta, |v| *v < 0.);
-        let avg = mean(&delta);
-        if !avg.is_finite() {
-            return Err("Mean change outside numeric range".into());
-        }
-        return Ok(json!({
-            "metrics":{"上升":up.len(),"持平":same.len(),"下降":down.len(),"平均变化":avg},
-            "groups":[group("Increase",&up),group("No change",&same),group("Decrease",&down)],
-            "values":delta,"periods":[first,second]
-        }));
-    }
-    if !matches!(method, "rate" | "change") {
-        let p = column(ds, &fields[1])?;
-        let events = column(ds, &fields[0])?;
-        let n = p.len();
-        let raw: Vec<_> = (0..n).map(|i| events[i] / p[i]).collect();
-        // Empirical Bayes uses the unscaled rate; scale only the final estimate.
-        let moments = |rows: &[usize]| {
-            let total = rows.iter().map(|&i| p[i]).sum::<f64>();
-            let mu = rows.iter().map(|&i| events[i]).sum::<f64>() / total;
-            let ss = rows
-                .iter()
-                .map(|&i| p[i] * (raw[i] - mu) * (raw[i] - mu))
-                .sum::<f64>();
-            (mu, (ss / total - mu / (total / rows.len() as f64)).max(0.))
-        };
-        let global = moments(&(0..n).collect::<Vec<_>>());
-        let neighbors = if matches!(method, "spatialrate" | "spatialeb") {
-            Some(Weights::build(ds, Contiguity::Queen)?.neighbors)
-        } else {
-            None
-        };
-        if method == "risk" {
-            if global.0 == 0. {
-                return Err("Excess risk requires positive total events".into());
-            }
-            pooled = 1.;
-        }
-        for i in 0..n {
-            let (mu, var) = if let Some(graph) = &neighbors {
-                if graph[i].is_empty() {
-                    return Err(format!("Row {} has no Queen neighbors", ds.keys[i]));
-                }
-                let mut hood = vec![i];
-                hood.extend_from_slice(&graph[i]);
-                moments(&hood)
-            } else {
-                global
-            };
-            first[i] = match method {
-                "risk" => events[i] / (p[i] * mu),
-                "spatialrate" => scale * mu,
-                _ => {
-                    let denom = var + mu / p[i];
-                    let w = if denom > 0. { var / denom } else { 1. };
-                    scale * (w * raw[i] + (1. - w) * mu)
-                }
-            };
-            if !first[i].is_finite() {
-                return Err("Rate outside numeric range".into());
-            }
-        }
-    }
-    // Use exactly the map classifier's treatment of quantile ties.
-    let table = Dataset::from_rows(
-        0,
-        vec!["rate".into()],
-        ds.keys
-            .iter()
-            .zip(&first)
-            .map(|(key, v)| Ok((key.clone(), Geometry::Empty, vec![json!(v)]))),
-    )?;
-    let theme = Theme::new(
-        &table,
-        "rate",
-        "rate",
-        "rate",
-        "quantile",
-        options.classes.unwrap_or(4),
-    )?;
-    let mut bins = vec![Vec::new(); theme.breaks.len() + 1];
-    for (i, v) in first.iter().enumerate() {
-        bins[theme.breaks.partition_point(|b| b < v)].push(i);
-    }
-    let groups: Vec<_> = bins
-        .iter()
-        .enumerate()
-        .map(|(i, b)| group(&format!("Quantile {}", i + 1), b))
-        .collect();
-    let avg = mean(&first);
-    if !avg.is_finite() {
-        return Err("Mean rate outside numeric range".into());
-    }
-    Ok(
-        json!({"metrics":{"总体率":pooled,"县均值":avg,"断点":theme.breaks},
-        "groups":groups,"values":first}),
-    )
 }
 
 fn nearest(ds: &Dataset, options: &Options) -> Result<Value, String> {

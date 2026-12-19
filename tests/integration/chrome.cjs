@@ -30,10 +30,16 @@ const data14 = process.argv.includes('--data14');
 const data15 = process.argv.includes('--data15');
 const large15 = process.argv.includes('--large15');
 const selection16 = process.argv.includes('--selection16');
-const book18=process.argv.includes('--book18');
-const book17=book18||process.argv.includes('--book17');
+const association18=process.argv.includes('--association18');
+const rates19=process.argv.includes('--rates19');
+if (rates19 && (sustained || process.env.GEODA_HEADLESS!=='1'))
+  throw Error('Rates UI checks run headlessly. Set GEODA_HEADLESS=1.');
+const book20=process.argv.includes('--book20');
+const book19=book20||process.argv.includes('--book19');
+const book18=book19||process.argv.includes('--book18');
+const book17=rates19||association18||book18||process.argv.includes('--book17');
 const sql = book17 || selection16 || large15 || data15 || data14 || process.argv.includes('--sql13');
-const entry = book18 ? 'web-visit18' : book17 ? 'web-visit17' : sql ? 'browser' : chapters ? 'web-chapters' : classroom ? 'classroom' : plotSuite ? 'plot-workspace' : ml ? 'ml-scale' : clusterScale
+const entry = book20?'web-visit20':rates19?'web-rates19':book19?'web-visit19':association18?'web-association18':book18 ? 'web-visit18' : book17 ? 'web-visit17' : sql ? 'browser' : chapters ? 'web-chapters' : classroom ? 'classroom' : plotSuite ? 'plot-workspace' : ml ? 'ml-scale' : clusterScale
   ? 'cluster-scale'
   : models
   ? 'models'
@@ -116,7 +122,7 @@ if (sql) {
   if (large15) files.set('/large15.gdan', fs.readFileSync(path.join(path.dirname(output),'large15.gdan')));
   if (data14) files.set('/native14.gdan', fs.readFileSync(path.join(path.dirname(output),'native14.gdan')));
   files.set('/sql-worker.js', fs.readFileSync(build+'sql-worker.js'));
-  for (const file of ['regions.fgb','regions.gpkg','Chicago.geojson']) {
+  if (!association18 && !rates19 && !book20) for (const file of ['regions.fgb','regions.gpkg','Chicago.geojson']) {
     files.set('/'+file,fs.readFileSync(file==='Chicago.geojson'?build+file:path.join(path.dirname(output),file)));
   }
 }

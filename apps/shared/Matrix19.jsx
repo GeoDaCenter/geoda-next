@@ -1,0 +1,266 @@
+import React,{useEffect,useMemo,useRef,useState} from 'react';
+import { Plot, style } from './Explore.jsx';
+import { defaults, maxVariables, coefficient, drawMatrix, selectedColor, otherColor, curveColor } from './matrix19.mjs';
+
+const matrixStyle=`
+.mx19{position:relative}
+.mx19 .xp-row{gap:7px 11px}
+.mx19 .xp-row button{max-width:none}
+.mx19 .mx-board{display:flex;flex-direction:column;overflow:auto;min-height:0;flex:1}
+.mx19 .mx-board .xp-area{min-height:var(--mx-h);min-width:var(--mx-w)}
+.mx19 .mx-board .xp-caption{flex-shrink:0}
+.mx19 .mx-dlg{position:absolute;top:50px;right:12px;z-index:5;width:340px;max-width:96%;
+ max-height:calc(100% - 60px);overflow:auto;border:1px solid #b3c7d7;background:white;box-shadow:0 7px 25px #12284129;
+ border-radius:10px;padding:12px;display:grid;gap:10px;font-size:12px}
+.mx19 .mx-dlg button{max-width:none}
+.mx19 .mx-dlg strong{font-size:14px}
+.mx19 .mx-dual{display:grid;grid-template-columns:minmax(0,1fr) 32px minmax(0,1fr);gap:8px;align-items:center}
+.mx19 .mx-dual>div{display:grid;gap:6px}
+.mx19 .mx-dual label{display:grid;gap:5px}
+.mx19 .mx-dual select{max-width:none;padding:0;overflow:auto;width:100%}
+.mx19 .mx-dual select option{padding:3px 7px}
+.mx19 .mx-dlg p{margin:0;line-height:1.55;color:#49637a}
+.mx19 .mx-dlg footer{display:flex;gap:7px;justify-content:flex-end}
+.mx19 .mx-dlg footer button:last-child{background:#05756e;border:1px solid #05756e;color:white}
+.mx19 button:disabled{opacity:.5;cursor:default}
+.mx19 .mx-dlg fieldset{margin:0;display:flex;flex-wrap:wrap;gap:5px 9px;border:1px solid #c7d9e6;border-radius:7px}
+.mx19 .mx-dlg legend{color:#4c6981;font-weight:600}
+.mx19 .mx-dlg details,.mx19 .mx-dlg details label{width:100%}
+.mx19 .mx-dlg details label{justify-content:space-between;margin-top:5px}
+.mx19 .mx-dlg input[type=number]{width:68px}
+.mx19 .mx-dlg input[type=color]{width:33px;height:20px;border:0;background:none;padding:0}
+.mx19 .mx-dlg summary{cursor:pointer;color:#155c86}
+.mx19 .mx-foot{display:flex;flex-wrap:wrap;align-items:center;gap:7px 14px;padding:7px 14px;font-size:12px;
+ border-top:1px solid #d6e3ec;background:#f6fafc}
+.mx19 .mx-foot button{margin-left:auto}
+.mx19 .mx-foot b{font-weight:600}
+.mx19 .mx-foot output{color:#525c66}
+.mx19 .mx-stats{max-height:150px;overflow:auto;border-top:1px solid #d6e3ec}
+.mx19 table{width:100%;text-align:right;border-spacing:0;font:12px system-ui}
+.mx19 th,.mx19 td{padding:4px 10px;text-align:right;border-bottom:1px solid #e2ecf3}
+.mx19 th{position:sticky;top:0;background:#f1f7fb}
+.mx19 [role=alert]{padding:7px 14px;background:#fff4e9;color:#873514}
+`;
+
+function Variables({fields,include,update,limit,close,apply}) {
+  const [left,choose]=useState(''),[right,mark]=useState('');
+  const available=fields.filter(f=>!include.includes(f));
+  const add=field=>{
+    if(!available.includes(field)||include.length>=limit)return;
+    const i=available.indexOf(field);
+    update([...include,field]);
+    mark(field);
+    choose(available[i+1]||available[i-1]||'');
+  };
+  const remove=field=>{
+    if(!include.includes(field))return;
+    const i=include.indexOf(field);
+    update(include.filter(f=>f!==field));
+    mark(include[i+1]||include[i-1]||'');
+    choose(field);
+  };
+  return <aside className="mx-dlg" role="dialog" aria-label="Scatter Plot Matrix Variables Add/Remove">
+    <strong>Scatter Plot Matrix Variables Add/Remove</strong>
+    <div className="mx-dual">
+      <label>Variables
+        <select aria-label="Variables" size={9} value={left} autoFocus onChange={e=>choose(e.target.value)}
+          onDoubleClick={e=>add(e.currentTarget.value)} onKeyDown={e=>{if(e.key==='Enter')add(left);}}>
+          {available.map(k=><option key={k}>{k}</option>)}
+        </select>
+      </label>
+      <div>
+        <button aria-label="Add variable" disabled={!left||include.length>=limit} onClick={()=>add(left)}>&gt;</button>
+        <button aria-label="Remove variable" disabled={!right} onClick={()=>remove(right)}>&lt;</button>
+      </div>
+      <label>Include · {include.length}
+        <select aria-label="Include" size={9} value={right} onChange={e=>mark(e.target.value)}
+          onDoubleClick={e=>remove(e.currentTarget.value)} onKeyDown={e=>{if(e.key==='Delete')remove(right);}}>
+          {include.map(k=><option key={k}>{k}</option>)}
+        </select>
+      </label>
+    </div>
+    <p>{include.length>=limit?'Matrix limit for this layer: '+limit+' variables.':
+      include.length<2?'Select two variables for a live preview. Double-click to add or remove.':
+      'Preview updated. Columns correspond to X, rows to Y.'}</p>
+    <footer>
+      <button onClick={()=>{update([]);choose('');mark('');}} disabled={!include.length}>Remove All</button>
+      <button onClick={close}>Cancel</button>
+      <button onClick={apply} disabled={include.length<2}>Done</button>
+    </footer>
+  </aside>;
+}
+
+const labels={linear:'Show Linear Smoother',lowess:'Show LOWESS Smoother',regimes:'Regimes Regression',slopes:'Display Slope Values'};
+function Settings({v,set,choose,save,close}) {
+  const toggle=id=><label key={id}>
+    <input type="checkbox" checked={v[id]} onChange={e=>set(id,e.target.checked)}/>{labels[id]}
+  </label>;
+  const number=(id,label,min,max,step=1)=><label>{label}
+    <input aria-label={label} value={v[id]} type="number" min={min} max={max} step={step}
+      onChange={e=>{if(e.target.value && e.target.validity.valid)set(id,+e.target.value);}}/>
+  </label>;
+  return <aside className="mx-dlg" role="dialog" aria-label="Scatter Plot Matrix Options">
+    <button onClick={choose} autoFocus>Add/Remove Variables…</button>
+    <fieldset><legend>Selection Shape</legend>
+      {['rectangle','circle','line'].map(shape=><button key={shape} aria-pressed={v.shape===shape}
+        onClick={()=>set('shape',shape)}>{shape[0].toUpperCase()+shape.slice(1)}</button>)}
+    </fieldset>
+    <fieldset><legend>Data</legend>
+      {[false,true].map(z=><button key={String(z)} aria-pressed={v.standard===z} onClick={()=>set('standard',z)}>
+        {z?'View Standardized Data':'View Original Data'}
+      </button>)}
+    </fieldset>
+    <fieldset><legend>Smoother</legend>
+      {toggle('linear')}{toggle('lowess')}
+      <details><summary>Edit LOWESS Parameters</summary>
+        {number('span','Bandwidth',.01,1,.01)}
+        {number('iterations','Iterations',0,10)}
+        {number('delta','Delta Factor',.01,1,.01)}
+      </details>
+    </fieldset>
+    <fieldset><legend>View</legend>
+      {number('axisDigits','Set Display Precision on Axes',0,8)}
+      {toggle('regimes')}{toggle('slopes')}
+    </fieldset>
+    <fieldset><legend>Color</legend>
+      <label>Regression Line Color<input type="color" value={v.line} onChange={e=>set('line',e.target.value)}/></label>
+      <label>Point Color<input type="color" value={v.point} onChange={e=>set('point',e.target.value)}/></label>
+    </fieldset>
+    <footer><button onClick={save}>Save Image As…</button><button onClick={close}>Done</button></footer>
+  </aside>;
+}
+
+function Estimates({results,regimes}) {
+  return <div className="mx-stats">
+    <table aria-label="Matrix estimates">
+      <thead><tr>
+        <th>Y</th><th>X</th><th>n</th><th>{results.standard?'Correlation':'Slope'}</th><th>p</th>
+        {regimes&&<><th>Selected n</th><th>Selected slope</th><th>Other slope</th></>}
+      </tr></thead>
+      <tbody>{results.cells.map(({row,col,fit,error})=><tr key={row+'-'+col} title={error}>
+        <td>{results.names[row]}</td><td>{results.names[col]}</td>
+        <td>{fit?.n??'—'}</td><td>{coefficient(fit?.full)}</td>
+        <td>{fit?.full?.slope.p?.toPrecision(4)??'—'}</td>
+        {regimes&&<><td>{fit?.marked??'—'}</td><td>{coefficient(fit?.selected)}</td><td>{coefficient(fit?.other)}</td></>}
+      </tr>)}</tbody>
+    </table>
+  </div>;
+}
+
+export function Matrix19({data,selected=[],onSelect,onPreview,onCancel,onClose,onStatistics,run}) {
+  const fields=useMemo(()=>Object.keys(data.columns),[data.columns]);
+  const limit=maxVariables(data.keys.length,fields.length);
+  const [committed,commit]=useState(()=>Array.from(new Set([data.x,data.y,...fields].filter(f=>fields.includes(f)))).slice(0,Math.min(4,limit)));
+  const [draft,update]=useState([]);
+  const [panel,show]=useState('variables');
+  const [v,configure]=useState(defaults);
+  const [details,expand]=useState(false);
+  const [fit,showFit]=useState(),[lines,showLines]=useState(),[error,warn]=useState('');
+  const names=panel==='variables' && draft.length>=2?draft:committed;
+  const ready=names.length>=2;
+  const submit=useRef(run),queue=useRef(Promise.resolve()),exportPlot=useRef();
+  submit.current=run;
+  const geometry=useMemo(()=>({kind:'matrix',columns:data.columns,names,point:v.point,shape:v.shape,contextMenu:true}),
+    [names,data.columns,v.point,v.shape]);
+  const group=v.regimes?selected:null;
+  const key=JSON.stringify([names,v.standard,v.regimes]);
+  const smoothKey=JSON.stringify([names,v.span,v.iterations,v.delta]);
+  const results=fit?.key===key?fit.values:null;
+  const curves=lines?.key===smoothKey?lines.values:null;
+  useEffect(()=>{
+    if(!ready)return;
+    let obsolete=false;
+    queue.current=queue.current.then(async()=>{
+      if(obsolete)return;
+      const values=await submit.current({model:'matrix',x:names,
+        options:{operation:'fit',standard:v.standard,selected:group?Array.from(group):[]}});
+      if(!obsolete) {
+        showFit({key,values});
+        warn('');
+      }
+    }).catch(e=>{if(!obsolete)warn(e.message);});
+    return ()=>{obsolete=true;};
+  },[key,ready,group]);
+  useEffect(()=>{
+    if(!ready||!v.lowess||curves)return;
+    let obsolete=false;
+    queue.current=queue.current.then(async()=>{
+      if(obsolete)return;
+      const values=await submit.current({model:'matrix',x:names,
+        options:{operation:'smooth',span:v.span,iterations:v.iterations,delta:v.delta}});
+      if(!obsolete) {
+        showLines({key:smoothKey,values});
+        warn('');
+      }
+    }).catch(e=>{if(!obsolete){configure(old=>({...old,lowess:false}));warn(e.message);}});
+    return ()=>{obsolete=true;};
+  },[smoothKey,ready,v.lowess,curves]);
+  useEffect(()=>{
+    if(!results || !onStatistics)return;
+    const pairs=results.cells.map(({row,col,fit})=>({
+      row,col,n:fit?.n,value:fit?.full?.slope.value,p:fit?.full?.slope.p,marked:fit?.marked,
+      selected:fit?.selected?.slope.value,other:fit?.other?.slope.value,
+    }));
+    onStatistics({names,standard:v.standard,regimes:v.regimes,pairs,
+      curves:v.lowess?curves?.cells.map(c=>c.points?.length||0):[],span:curves?.span});
+  },[results,curves,v.lowess,onStatistics]);
+
+  const set=(id,value)=>configure(prev=>({...prev,[id]:value}));
+  const choose=()=>{ update(names); show('variables'); };
+  const close=()=>show('');
+  async function save(){
+    try {
+      const url=URL.createObjectURL(await exportPlot.current());
+      const a=document.createElement('a');
+      a.download='Scatter Plot Matrix.png';
+      a.href=url;
+      a.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+      close();
+    }catch(e){warn(e.message);}
+  }
+  const count=v.lowess&&curves ? curves.cells.filter(c=>c.points?.length).length : 0;
+  const issue=results?.cells.find(c=>c.error) || (v.lowess && curves?.cells.find(c=>c.error));
+  const k=names.length;
+  return <section className="xp-root mx19" data-explore="matrix" data-matrix-size={k}
+    data-standard={v.standard} data-shape={v.shape} data-curves={count} data-slopes={v.slopes} data-linear={v.linear}
+    style={{'--mx-w':(110+k*112)+'px','--mx-h':(57+k*75)+'px'}}
+    onKeyDown={e=>{if(e.key==='Escape' && panel){e.stopPropagation();close();}}}
+    onContextMenu={e=>{if(e.target.closest('.xp-area')){e.preventDefault(); show('options');}}}>
+    <style>{style+matrixStyle}</style>
+    <div className="xp-row">
+      <div className="xp-title">Scatter Plot Matrix</div>
+      <div className="xp-file">{data.name}</div>
+      <span className="xp-count">{selected.length} / {data.keys.length} selected</span>
+      <button onClick={()=>show(panel==='options'?'':'options')} aria-haspopup="dialog">Options ▾</button>
+      <button onClick={onClose} aria-label="Close plot">Close</button>
+    </div>
+    {!ready?<div className="xp-empty">Choose a layer with at least two numeric variables.</div>:<>
+      <div className="xp-row xp-controls">
+        <button onClick={choose}>Add/Remove Variables…</button>
+        <select aria-label="Data" value={v.standard?'standard':'raw'} onChange={e=>set('standard',e.target.value==='standard')}>
+          <option value="raw">Original Data</option><option value="standard">Standardized Data</option>
+        </select>
+        {[['linear','Linear'],['lowess','LOWESS'],['regimes','Regimes Regression']].map(([id,label])=>
+          <label key={id}><input type="checkbox" checked={v[id]} onChange={()=>set(id,!v[id])}/>{label}</label>)}
+        <button aria-pressed={details} onClick={()=>expand(!details)}>Estimates</button>
+      </div>
+      {error && <div role="alert">{error}</div>}
+      <div className="mx-board">
+        <Plot {...{data,selected,onSelect,onPreview,onCancel,exportPlot}} options={geometry}
+          probe={Boolean(onStatistics)} overlay={drawMatrix(results,curves,v)}/>
+      </div>
+      {details && results && <Estimates {...{results,regimes:v.regimes}}/>}
+      <div className="mx-foot">
+        <b style={{color:v.line}}>{v.standard?'Correlation':'Slope'}</b>
+        {v.regimes&&<><b style={{color:selectedColor}}>Selected</b><b style={{color:otherColor}}>Unselected</b></>}
+        {v.lowess && <b style={{color:curveColor}}>LOWESS · {v.span}</b>}
+        <output>{issue?issue.error:!results||v.lowess&&!curves?'Fitting…':k*(k-1)+' scatter plots · '+k+' histograms'}</output>
+        <button disabled={!selected.length} onClick={()=>onSelect([],'replace')}>Clear</button>
+      </div>
+      {panel==='variables' && <Variables fields={fields} include={draft} update={update}
+        {...{limit,close}} apply={()=>{commit(draft);close();}}/>}
+      {panel==='options' && <Settings {...{v,set,choose,save,close}}/>}
+    </>}
+  </section>;
+}

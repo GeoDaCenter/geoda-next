@@ -15,6 +15,7 @@
     "mds": "Multidimensional Scaling",
     "tsne": "t-SNE",
     "kmeans": "K Means",
+    "kmedians": "K Medians",
     "pam": "K Medoids",
     "spectral": "Spectral",
     "ward": "Hierarchical",

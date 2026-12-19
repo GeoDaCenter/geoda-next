@@ -35,3 +35,12 @@
 
 * 普通桌面与无头浏览器均完成 visit18，两端 JSON 全字段一致。实际导出通过模拟原生保存路径/浏览器最终下载手势核查单条面 ID 38。桌面截图、数值报告、5 个变异保护均归档 docs/next/results/book18。npm run test:replay 与 npm test（194 个 Rust 项通过、2 项忽略，48 个 JS 通过）成功。新增 test:book 脚本在无界面模式下也重新运行全部第二批数值，--ui 仅显式启用，永不启动压测。
 * 当前 grid17 完成分类数值，继续第 4 章编辑器和 §5.2。tables17 继续 §3.8 与图层设置。pca17 已核验第 5 章 7 棵树，继续第 6 章。主线程补 §5.3.2–5.5 的 Co-location、Cartogram 和 Map Movie。Ceará 两类同时为 1 有 17 个，同时为 0 有 115 个，不匹配 52 个。sanitation 升序第 21 个阈值 0.53600001，键 2301208。独立原版对照优先，测试通过后继续。
+
+### 22:55 MST · Third batch
+- Recorded docs/next/results/book19 with five rejection checks and real Desktop / browser interactions. Vol I custom breaks, categories, seven thematic choices, co-location and map movie. Ceará 184 municipalities, 17 positive for both, 115 neither, 52 discordant. At sanitation .53600001 cumulative playback reaches 21. Original GeoDa Dorling code vs Rust checked at 1, 100 and 200 iterations across 184 circles using 513 rook links. All improved positions changed. Native and Web selections and legend counts agree.
+- Vol II hierarchical and partition workflows exercised on Chicago data. 7 trees, 532 merges, 133 cuts and four C++ K-means++ comparisons, lower bound and elbow. Next work on Vol I rates and Oaxaca exploration and Vol II medoids. No 24-window runs.
+
+### 23:07 MST · 第四批数字与界面
+
+* Vol I §6 原版 C++ 1472 个 rate 数值相同，Native 和 Wasm 30 组。Web 实际操作保存 3 列、复查 300 个值。§7.2–7.3 双端真实窗口和 headless 结果逐项一致，histogram 7/12 档，CATMAX20 前两档 26+73=99，箱线图 15 和 5 个上离群点。§7.3 图 7.11 从公开截图估计横轴选择范围，用 35–77.3% 复原，206+364=570（正文 384 有误），Chow F=3.2539444，p=.0393453，移动选框至 272 个区，标准化相关系数 .301412。四种 LOWESS 带宽与原版误差不超 2.7e-12。全部键双端相同。下一步加 Averages Chart 后再归档 book20。
+* Vol II 两种 FastPAM 初始化和 K-Medians 791 行均匹配原版。谱聚类 9/9 双端相同，原版匹配 8/9，Mutual KNN 3 的图有 10 个非孤立连通分量和 3 个孤立点，划分不唯一，不作为原版一致。npm test 通过，51 个 JS 用例。

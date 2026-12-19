@@ -140,11 +140,11 @@ fn clip(input: &[Point], out: &mut Ring, p: Point, q: Point) {
     }
 }
 
-struct Tessellation {
-    rings: Vec<Ring>,
-    duplicates: Vec<Option<usize>>,
+pub(super) struct Tessellation {
+    pub(super) rings: Vec<Ring>,
+    pub(super) duplicates: Vec<Option<usize>>,
 }
-fn voronoi(points: &[Point]) -> Result<Tessellation, String> {
+pub(super) fn voronoi(points: &[Point]) -> Result<Tessellation, String> {
     if !(2..=4096).contains(&points.len()) {
         return Err("Thiessen Polygons requires 2–4,096 point records.".into());
     }

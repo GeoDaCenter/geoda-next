@@ -78,7 +78,7 @@ export function pack(scene, buffer) {
     emit(l, median, r, median, 2.5, ink, 0, segment);
   }
   for (const [j, b] of bars.entries())
-    emit(b.x, b.y, b.w, b.h, b.slots.length, blue, scene.rows + 1 + j, rectangle);
+    emit(b.x, b.y, b.w, b.h, b.slots.length, b.color ? rgba(b.color) : blue, scene.rows + 1 + j, rectangle);
   function polyline(coords, width, color, key) {
     for (let j = 1; j < coords.length; j++) {
       const a = coords[j - 1],

@@ -51,7 +51,7 @@ function run(message) {
     theme=reply.scene.theme;
     colors=reply.scene.colors;
     classes=variable(theme.field).map(value=>{
-      const split=theme.method==='geoquantile'||theme.method.startsWith('custom:')?
+      const split=['geoquantile','box15','box30','percentile','stddev'].includes(theme.method)||theme.method.startsWith('custom:')?
         Math.ceil(theme.breaks.length/2):theme.breaks.length;
       return theme.breaks.filter((b,i)=>i<split?value>=b:value>b).length;
     });
@@ -76,8 +76,8 @@ function run(message) {
   web.push({theme,colors,classes,selected,saved,bins:reply.bins});
   return selected;
 }
-function standard(method) {
-  run({op:'theme',method,k:5,field:'housing',x:'housing',y:'sanitation'});
+function standard(method,k=5) {
+  run({op:'theme',method,k,field:'housing',x:'housing',y:'sanitation'});
   return {breaks:theme.breaks,counts:theme.legend.map(c=>c.count)};
 }
 const housing={quantile:standard('geoquantile'),equal:standard('geoequal'),natural:standard('geojenks')};
@@ -110,6 +110,47 @@ for(const n of housing.natural.counts) {
   offset+=n;
 }
 assert(Math.abs(error-cost[5][obs.length])<1e-11,'Natural breaks optimum');
+const extreme={};
+const ordered=variable('housing').sort((a,b)=>a-b);
+const mean=ordered.reduce((a,b)=>a+b,0)/ordered.length;
+const sd=Math.sqrt(ordered.reduce((s,x)=>s+(x-mean)**2,0)/(ordered.length-1));
+for (const method of ['percentile','box15','box30','stddev']){
+  const summary=standard(method,6);
+  const linked=[];
+  for(const index of [0,5]) {
+    const chosen=run({op:'legend',base:rev,field:'housing',method,k:6,index});
+    match(chosen,keys.filter((_,i)=>classes[i]===index));
+    linked.push(chosen);
+  }
+  const close=(x,y)=>assert(Math.abs(x-y)<1e-12);
+  if(method==='percentile'){
+    const ref=[1,10,50,90,99].map(p=>{
+      const r=p*ordered.length/100-0.5,j=Math.floor(r);
+      return ordered[j]+(ordered[j+1]-ordered[j])*(r-j);
+    });
+    ref.forEach((b,i)=>close(b,summary.breaks[i]));
+    match(linked.map(a=>a.length),[2,2]);
+    // Figure 5.1 reports legend spans [minimum, cut1] and [cut99, maximum],
+    // not the two lowest/highest observed values.
+    match([ordered[0],summary.breaks[0],summary.breaks[4],ordered.at(-1)].map(v=>Number(v.toFixed(3))),
+      [0.697,0.715,0.927,0.93]);
+    match([...ordered.slice(0,2),...ordered.slice(-2)].map(v=>Number(v.toFixed(3))),
+      [0.697,0.713,0.928,0.93]);
+  }else if(method==='stddev'){
+    summary.breaks.forEach((b,i)=>close(b,mean+(i-2)*sd));
+    match(linked.map(a=>a.length),[8,4]);
+    assert.equal(sd.toFixed(3),'0.040');
+  }else{
+    const median=i=>(ordered[i-1]+ordered[i])/2;
+    const q1=median(46),q3=median(138),span=(q3-q1)*(method==='box15'?1.5:3);
+    [q1-span,q1,median(92),q3,q3+span].forEach((b,i)=>close(b,summary.breaks[i]));
+    if(method==='box15') {
+      match(linked.map(a=>a.length),[6,1]);
+      assert.equal(summary.counts[1],40);assert.equal(summary.counts[4],43);
+    }
+  }
+  extreme[method]={...summary,linked};
+}
 const definition={title:'Custom1',breaks:[0.4,0.6,0.8,0.9],
   colors:['#fff7ec','#fdd49e','#fc8d59','#d7301f','#7f0000'],
   labels:['Low','Below average','Middle','Above average','High'],boundary:'mixed'};
@@ -148,6 +189,7 @@ for(let i=0;i<web.length;i++) {
 const evidence={passed:true,sources:['commonclassifications','mapoptions','customclassification']
   .map(p=>'https://lanselin.github.io/introbook_vol1/'+p+'.html'),sample:'Ceara',rows:keys.length,
   sha256:createHash('sha256').update(bytes).digest('hex'),housing,naturalSSE:error,
-  custom,definition,savedCodes:saved.length,checks,projectByteIdentical:true};
+  custom,definition,extreme,sd,mean,savedCodes:saved.length,checks,projectByteIdentical:true};
+evidence.sources.push('https://lanselin.github.io/introbook_vol1/extremevaluemaps.html');
 writeFileSync(join(out,'themes18.json'),JSON.stringify(evidence,null,2)+'\n');
 console.log('PASS Desktop + Wasm · 184 municipalities ·',housing,custom);

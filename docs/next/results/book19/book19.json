@@ -1,0 +1,115 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/3": {
+      "sections": [
+        "1/3.6.1.1",
+        "1/3.6.3",
+        "1/3.8.1",
+        "1/3.8.2"
+      ],
+      "result": {
+        "related": 117,
+        "areas": [
+          "26",
+          "31",
+          "68"
+        ],
+        "gestures": 4
+      }
+    },
+    "1/4": {
+      "sections": [
+        "1/4.2.4",
+        "1/4.4.1",
+        "1/4.4.2",
+        "1/4.4.3",
+        "1/4.5.4",
+        "1/4.6.1",
+        "1/4.6.1.2",
+        "1/4.6.2",
+        "1/4.6.3"
+      ],
+      "result": {
+        "sanitation": [
+          0,
+          75,
+          95,
+          12,
+          2
+        ],
+        "infra": [
+          16,
+          139,
+          28,
+          1,
+          0
+        ]
+      }
+    },
+    "1/5": {
+      "sections": [
+        "1/5.2.1",
+        "1/5.2.2",
+        "1/5.2.3",
+        "1/5.3.2.1",
+        "1/5.3.2.2",
+        "1/5.4.2",
+        "1/5.5"
+      ],
+      "result": {
+        "cartogram": 184,
+        "both": 17,
+        "cutoff": 0.536,
+        "selected": 21
+      }
+    },
+    "2/5": {
+      "sections": [
+        "2/5.3.2",
+        "2/5.4.1",
+        "2/5.4.2",
+        "2/5.4.3",
+        "2/5.4.4",
+        "2/5.4.5"
+      ],
+      "result": {
+        "trees": 7,
+        "merges": 532,
+        "cuts": 133
+      }
+    },
+    "2/6": {
+      "sections": [
+        "2/6.3.1",
+        "2/6.3.2",
+        "2/6.3.3",
+        "2/6.3.4.1",
+        "2/6.3.4.2",
+        "2/6.3.4.4"
+      ],
+      "result": {
+        "tracts": 791,
+        "partitions": 4,
+        "components": 4
+      }
+    }
+  },
+  "negativeControls": 5,
+  "evidence": {
+    "association18": "d90f1544cb8da803fdb600bd26ac8c5b876cd4eb009bb8db768eefdcd6dfc740",
+    "themes18": "c9225edf8e12f17231ab813dbcbcd196d0b06d0225849245f274fb17694f50a4",
+    "statmaps19": "978a9ca98d772910cf9be825e4415c7372a784020cc739469fa8d7a9b46b6772",
+    "native-visit19": "2235224740c2f85c81a7c1bb45d75a17306589e289696a07fc38ec046fb49693",
+    "web-visit19": "d56f5fcf31df6d72370c5635eef4cc4a0e005ced49e62b68ba43bf1e5a8800a1",
+    "hierarchy18": "ca5bb7a2f733fd8630606120ac4fb72b7f79f6593d106c224acb15f3d5dfa941",
+    "partition18": "d10fcca06d764472cc641351ecc7983af4024db592adca39c228c500e3bb84cb"
+  },
+  "screenshots": {
+    "category19": "531d0340a27429cb7de7ff175e4ab487eeb9508fcc5a1e1878fb0ec4a86d35d4",
+    "cartogram19": "d2c60b6d5e2bb7d424334871e2de24a21b03bf23de4de431aabb49e15742a7f1",
+    "movie19": "8e8bb63299bbe8bbc7bd62c70fc7916acf123f81504a6ca51eaf9cc12d0bd971",
+    "colocation19": "514f3572706ae56fbb8a8bd14920e237cb4142ba2a723f9af709f70926f50c36"
+  }
+}

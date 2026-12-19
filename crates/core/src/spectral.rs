@@ -50,6 +50,7 @@ enum Init {
 struct Options {
     k: usize,
     affinity: Affinity,
+    statistics: bool,
     neighbors: usize,
     sigma: f64,
     transform: Transform,
@@ -64,6 +65,7 @@ impl Default for Options {
         Self {
             k: 3,
             affinity: Affinity::Knn,
+            statistics: false,
             neighbors: 8,
             sigma: 1.,
             transform: Transform::Zscore,
@@ -97,42 +99,53 @@ pub(crate) fn transform(ds: &Dataset, fields: &[String], mode: &Transform) -> Re
     let mut rows = vec![Vec::with_capacity(fields.len()); n];
     for f in fields {
         let col = ds.numeric(f);
-        if col.len() != n || col.iter().any(|v| !v.is_finite()) {
-            return Err(format!("Choose a complete numeric column for {f}"));
-        }
-        let mean = col.iter().sum::<f64>() / n as f64;
-        let (offset, scale) = match mode {
-            Transform::Zscore => (
-                mean,
-                (col.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (n - 1) as f64).sqrt(),
-            ),
-            Transform::Mad => (
-                mean,
-                col.iter().map(|v| (v - mean).abs()).sum::<f64>() / n as f64,
-            ),
-            Transform::Raw => (0., 1.),
-            Transform::Demean => (mean, 1.),
-            Transform::Range | Transform::Adjust => {
-                let min = col.iter().copied().fold(f64::INFINITY, f64::min);
-                let max = col.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-                (
-                    if matches!(mode, Transform::Range) {
-                        min
-                    } else {
-                        0.
-                    },
-                    max - min,
-                )
-            }
-        };
-        if scale <= 0. || !scale.is_finite() {
-            return Err(format!("Cannot scale {f}. Check variation and range."));
-        }
+        let (offset, scale) = transformation(&col, n, f, mode)?;
         for (r, v) in rows.iter_mut().zip(col) {
             r.push((v - offset) / scale)
         }
     }
     Ok(rows)
+}
+
+pub(crate) fn transformation(
+    col: &[f64],
+    n: usize,
+    f: &str,
+    mode: &Transform,
+) -> Result<(f64, f64), String> {
+    if col.len() != n || col.iter().any(|v| !v.is_finite()) {
+        return Err(format!("Choose a complete numeric column for {f}"));
+    }
+    let mean = col.iter().sum::<f64>() / n as f64;
+    let (offset, scale) = match mode {
+        Transform::Zscore => (
+            mean,
+            (col.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (n - 1) as f64).sqrt(),
+        ),
+        Transform::Mad => (
+            mean,
+            col.iter().map(|v| (v - mean).abs()).sum::<f64>() / n as f64,
+        ),
+        Transform::Raw => (0., 1.),
+        Transform::Demean => (mean, 1.),
+        Transform::Range | Transform::Adjust => {
+            let min = col.iter().copied().fold(f64::INFINITY, f64::min);
+            let max = col.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+            (
+                if matches!(mode, Transform::Range) {
+                    min
+                } else {
+                    0.
+                },
+                max - min,
+            )
+        }
+    };
+    if scale <= 0. || !scale.is_finite() {
+        return Err(format!("Cannot scale {f}. Check variation and range."));
+    }
+
+    Ok((offset, scale))
 }
 
 fn affinity(rows: &Rows, o: &Options) -> Result<Rows, String> {
@@ -177,6 +190,45 @@ fn affinity(rows: &Rows, o: &Options) -> Result<Rows, String> {
         }
     }
     Ok(a)
+}
+
+// Decompose transformed source variables, not the normalized spectral
+// coordinates. This is the distinct BSS/TSS reported in GeoDa Chapter 8.
+fn statistics(
+    ds: &Dataset,
+    x: &[String],
+    o: &Options,
+    groups: &[Vec<usize>],
+    graph: &Graph,
+    degrees: &[f64],
+) -> Result<Value, String> {
+    let n = ds.keys.len();
+    let mut centers = vec![Vec::new(); o.k];
+    let mut parts = vec![0.; o.k];
+    let mut total = 0.;
+    for name in x {
+        let mut values = ds.numeric(name);
+        let (a, b) = transformation(&values, n, name, &o.transform)?;
+        for v in &mut values {
+            *v = (*v - a) / b;
+        }
+        let mean = values.iter().sum::<f64>() / n as f64;
+        total += values.iter().map(|v| (v - mean).powi(2)).sum::<f64>();
+        for (i, slots) in groups.iter().enumerate() {
+            let m = slots.iter().map(|&j| values[j]).sum::<f64>() / slots.len() as f64;
+            centers[i].push(m);
+            parts[i] += slots.iter().map(|&j| (values[j] - m).powi(2)).sum::<f64>();
+        }
+    }
+    if !total.is_finite() || total <= 0. {
+        return Err("Select variables with finite, positive variance.".into());
+    }
+    let within = parts.iter().sum::<f64>();
+    let (components, edges) = graph.components(degrees);
+    Ok(
+        json!({"components":components,"edges":edges,"fields":x,"centers":centers,
+       "groups":parts,"total":total,"within":within,"between":total-within,"ratio":1.-within/total}),
+    )
 }
 
 pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String> {
@@ -289,15 +341,22 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
             cut / volume
         })
         .sum();
+    let summary = if o.statistics {
+        Some(statistics(ds, x, &o, &groups, &graph, &degrees)?)
+    } else {
+        None
+    };
     let groups: Vec<_> = groups
         .into_iter()
         .enumerate()
         .map(|(i, slots)| json!({"label":format!("Cluster {}",i+1),"slots":slots}))
         .collect();
-    Ok(
-        json!({"metrics":{"sizes":sizes,"eigenvalues":eigenvalues,"within":within,"ncut":ncut,"isolates":isolates},
-        "values":values,"groups":groups}),
-    )
+    let mut out = json!({"metrics":{"sizes":sizes,"eigenvalues":eigenvalues,"within":within,"ncut":ncut,"isolates":isolates},
+        "values":values,"groups":groups});
+    if let Some(summary) = summary {
+        out["statistics"] = summary;
+    }
+    Ok(out)
 }
 
 #[cfg(test)]

@@ -135,7 +135,7 @@ async function start() {
         // Snapshot inactive layers only when the row domain or stack changes.
         // Oversized projects remain usable but cannot be auto-restored.
         if (
-          ['layer', 'analyze', 'clear_analysis', 'applydata'].includes(message.op) ||
+          ['layer', 'analyze', 'clear_analysis', 'applydata', 'categories'].includes(message.op) ||
           (message.op === 'open' && message.add)
         ) {
           try {

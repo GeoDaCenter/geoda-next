@@ -1,0 +1,114 @@
+const {exerciseThemes19,exerciseCategories19,exerciseLegend19,saveCategories19}=require('./category19.cjs');
+
+async function axes19(){
+  for(const [id,value] of [['theme-x','sanitation'],['theme-y','infra']]){
+    const input=document.getElementById(id);
+    if(!input)throw Error('Missing '+id);
+    input.value=value;
+    input.dispatchEvent(new Event('change',{bubbles:true}));
+    for(let i=0;i<300;i++){
+      await new Promise(r=>setTimeout(r,25));
+      if(document.getElementById(id).value===value)break;
+    }
+    if(document.getElementById(id).value!==value)throw Error('Plot axes '+id);
+  }
+}
+
+async function maps19(step){
+  const q=s=>document.querySelector('.stat-view '+s);
+  const all=s=>Array.from(document.querySelectorAll('.stat-view '+s));
+  const active=()=>all('svg [data-selected=true]');
+  const sleep=()=>new Promise(r=>setTimeout(r,20));
+  async function wait(test){
+    for(let i=0;i<600;i++){
+      const error=document.querySelector('[role=alert]')?.textContent;
+      if(error)throw Error(step+' '+error);
+      if(test())return;
+      await sleep();
+    }
+    throw Error(step+' '+test+' '+document.body.innerText.slice(-220));
+  }
+  if(step==='save'){q('#colocation-save').click();return;}
+  await wait(()=>all('svg [data-slot]').length>=184);
+  const fields=all('[data-stat-field]').map(el=>el.value);
+  if(step==='movie'){
+    const slider=q('#movie-frame');
+    const seek=n=>{
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(slider,n);
+      slider.dispatchEvent(new Event('input',{bubbles:true}));
+    };
+    seek(21);
+    await wait(()=>active().length===42);
+    const summary=q('output').textContent;
+    if(!summary.includes('2301208')||!summary.endsWith('0.536'))throw Error(summary);
+    const panels=all('svg').map(el=>Array.from(el.querySelectorAll('[data-selected=true]'),x=>+x.dataset.slot));
+    if(panels.length!==2||panels[0].join()!==panels[1].join())throw Error('Maps not linked');
+    q('#movie-cumulative').click();
+    await wait(()=>active().length===2);
+    q('#movie-next').click();
+    await wait(()=>q('output').dataset.frame==='22'&&active()[0].dataset.slot!=='13');
+    q('#movie-back').click();
+    await wait(()=>q('output').dataset.frame==='21'&&active()[0].dataset.slot==='13');
+    q('#movie-cumulative').click();
+    await wait(()=>active().length===42);
+    return {summary,fields,slots:panels[0]};
+  }
+  if(step==='cartogram'){
+    const before=all('circle').map(c=>+c.getAttribute('cx'));
+    if(before.length!==184)throw Error('Cartogram incomplete');
+    q('[data-extra="100"]').click();
+    await wait(()=>q('[data-iterations="200"]')&&all('circle').length===184);
+    const moved=all('circle').filter((c,i)=>Math.abs(c.getAttribute('cx')-before[i])>1e-5).length;
+    if(moved<170)throw Error('No cartogram improvement '+moved);
+    q('[data-bin="0"]').click();
+    await wait(()=>active().length===6);
+    return {fields,moved,slots:active().map(c=>+c.dataset.slot)};
+  }
+  const counts=all('[data-bin]').map(el=>+el.dataset.count);
+  q('[data-bin="1"]').click();
+  await wait(()=>active().length===17);
+  return {fields,counts,slots:active().map(c=>+c.dataset.slot)};
+}
+
+async function table19(field){
+  for(let i=0;i<600;i++){
+    const t=document.querySelector('tbody[data-epoch]');
+    if(t?.closest('table').ariaBusy==='false'&&document.querySelector('[data-column="'+field+'"]')){
+      const index=Array.from(document.querySelectorAll('button[data-column]'),b=>b.dataset.column).indexOf(field);
+      if(index<0)throw Error('Column not available');
+      return Array.from(t.rows,r=>[r.dataset.key,Number(r.cells[1+index].title)]);
+    }
+    await new Promise(r=>setTimeout(r,25));
+  }
+  throw Error('Table update '+field);
+}
+
+async function visit19(h){
+  const report={passed:true};
+  await h.load();
+  await h.toolbar(axes19);
+  report.themes=await h.toolbar(exerciseThemes19);
+  report.box=await h.selected(6);
+  await h.open('map-custom-new');
+  report.custom=await h.study(exerciseCategories19);
+  report.first=await h.selected(16);
+  await h.capture('category');
+  await h.close();
+  report.legend=await h.toolbar(exerciseLegend19,'custom:Custom1','infra',3);
+  report.last=await h.selected(1);
+  await h.open('map-categories-save');
+  report.field=await h.study(saveCategories19);
+  report.categories=await h.table(table19,report.field);
+  for(const [kind,count] of [['movie',21],['cartogram',6],['colocation',17]]){
+    await h.open(kind);
+    report[kind]=await h.study(maps19,kind);
+    report[kind].keys=await h.selected(count);
+    await h.capture(kind);
+    if(kind==='colocation'){
+      await h.study(maps19,'save');
+      report.codes=await h.table(table19,'COLOC');
+    }else await h.close();
+  }
+  return report;
+}
+module.exports={visit19};

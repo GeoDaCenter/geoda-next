@@ -74,7 +74,7 @@ fn hex([r, g, b]: [u8; 3]) -> String {
 }
 
 // HingeStats in GenUtils.cpp includes the middle observation in both halves.
-fn box_breaks(sorted: &[f64], hinge: f64) -> Result<Vec<f64>, String> {
+pub(crate) fn box_breaks(sorted: &[f64], hinge: f64) -> Result<Vec<f64>, String> {
     let median = |s: &[f64]| s[(s.len() - 1) / 2].midpoint(s[s.len() / 2]);
     let q1 = median(&sorted[..sorted.len().div_ceil(2)]);
     let q3 = median(&sorted[sorted.len() / 2..]);
@@ -127,7 +127,14 @@ impl Theme {
     pub fn box_counts(&self, mask: &[u8]) -> Option<Vec<usize>> {
         if !matches!(
             self.method.as_str(),
-            "box15" | "box30" | "unique" | "geoquantile" | "geoequal" | "geojenks"
+            "box15"
+                | "box30"
+                | "stddev"
+                | "percentile"
+                | "unique"
+                | "geoquantile"
+                | "geoequal"
+                | "geojenks"
         ) && !self.method.starts_with("custom:")
         {
             return None;
@@ -169,7 +176,7 @@ impl Theme {
             Some(def.boundary)
         } else {
             match method {
-                "geoquantile" => Some(Boundary::Mixed),
+                "geoquantile" | "percentile" | "stddev" => Some(Boundary::Mixed),
                 "geoequal" | "geojenks" => Some(Boundary::Lower),
                 _ => None,
             }
@@ -190,8 +197,9 @@ impl Theme {
             "box30" => Some(3.),
             _ => None,
         };
-        if hinge.is_some() && k != 6 {
-            return Err("Box Maps require six classes".into());
+        let extreme = hinge.is_some() || matches!(method, "percentile" | "stddev");
+        if extreme && k != 6 {
+            return Err("Extreme value maps require six classes".into());
         }
         if hinge.is_none()
             && boundary.is_none()
@@ -222,6 +230,23 @@ impl Theme {
                     }
                 })
                 .collect(),
+            "percentile" => [1, 10, 50, 90, 99]
+                .into_iter()
+                .map(|p| category18::quantile(&sorted, p, 100))
+                .collect(),
+            "stddev" => {
+                // Sample standard deviation (Bessel correction). Center first
+                // to avoid subtracting two large, nearly equal squares.
+                let mean = if min == max {
+                    min
+                } else {
+                    sorted.iter().sum::<f64>() / sorted.len() as f64
+                };
+                let variance = sorted.iter().map(|v| (v - mean) * (v - mean)).sum::<f64>()
+                    / (sorted.len() - 1).max(1) as f64;
+                let sd = variance.sqrt();
+                (-2..=2).map(|j| mean + sd * j as f64).collect()
+            }
             "geoquantile" => (1..k)
                 .map(|i| category18::quantile(&sorted, i, k))
                 .collect(),
@@ -247,7 +272,10 @@ impl Theme {
             breaks.retain(|&v| v < max);
             breaks.dedup();
         }
-        if definition.is_none() && boundary.is_some() && min == max {
+        if breaks.iter().any(|n| !n.is_finite()) {
+            return Err("Classification outside supported numeric range".into());
+        }
+        if !extreme && definition.is_none() && boundary.is_some() && min == max {
             breaks.clear();
         }
         let classes = breaks.len() + 1;
@@ -261,7 +289,7 @@ impl Theme {
                 .map(|i| {
                     if method == "unique" {
                         category(i)
-                    } else if hinge.is_some() {
+                    } else if extreme {
                         BOX_PALETTE[i]
                     } else if classes == 1 {
                         RAMP[4]
@@ -297,7 +325,25 @@ impl Theme {
             let label = if let Some(labels) = definition.and_then(|d| d.labels.as_ref()) {
                 labels[i].clone()
             } else if let Some(rule) = boundary.filter(|_| classes > 1) {
-                rule.label(&breaks, i)
+                let interval = rule.label(&breaks, i);
+                match method {
+                    "percentile" => format!(
+                        "{} · {interval}",
+                        ["< 1%", "1–10%", "10–50%", "50–90%", "90–99%", "> 99%"][i]
+                    ),
+                    "stddev" => format!(
+                        "{} · {interval}",
+                        [
+                            "< −2 SD",
+                            "−2 to −1 SD",
+                            "−1 SD to mean",
+                            "Mean to +1 SD",
+                            "+1 to +2 SD",
+                            "> +2 SD"
+                        ][i]
+                    ),
+                    _ => interval,
+                }
             } else if method == "unique" {
                 sorted[i].to_string()
             } else if hinge.is_some() {

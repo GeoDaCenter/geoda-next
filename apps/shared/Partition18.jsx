@@ -1,0 +1,122 @@
+import React from 'react';
+import {DistanceSummary} from './Medians18.jsx';
+import {transforms,distances} from './Hierarchy18.jsx';
+
+// Actual GeoDa sample names for the 16 SDOH indicators in Vol. 2 §6.3.
+export const sdohFields='EP_MINRTY Ovr6514P EP_AGE17 EP_DISABL EP_NOHSDP EP_LIMENG EP_SNGPNT Pov14 EP_PCI Unemp14 EP_UNINSUR EP_CROWD EP_NOVEH ChldPvt14 HealthLit FORCLRISK'.split(' ');
+export const partitionDefaults=chapter=>({components:chapter?4:0,transform:'zscore',init:'kmeans++',
+  distance:'euclidean',starts:150,iterations:1000,bound:0,boundField:'',elbow:false});
+export const populationFloor=values=>Math.floor(values.reduce((s,v)=>s+v,0)/10);
+export function PartitionSettings({median,settings,change,names,data,fields}){
+  const opts=settings||partitionDefaults(false);
+  const update=patch=>change({...opts,...patch});
+  const select=(field,title,values)=><div>
+    <span>{title}</span>
+    <select aria-label={title} data-kmeans-setting={field} value={opts[field]}
+      onChange={e=>update({[field]:e.target.value})}>
+      {Object.entries(values).map(([k,v])=><option key={k} value={k}>{v}</option>)}
+    </select>
+  </div>;
+  function numeric(field,title,min,max,step=1){
+    return <div><span>{title}</span>
+      <input aria-label={title} data-kmeans-setting={field} type="number" min={min} max={max}
+        step={step} required value={opts[field]} onChange={e=>update({[field]:+e.target.value})}/>
+    </div>
+  }
+  const checkStyle={display:'inline',width:16,marginRight:6,verticalAlign:'middle'};
+  function bound(name){
+    update({boundField:name,bound:name?Math.max(1,populationFloor(data.columns[name])):0,elbow:false});
+  }
+  return <section aria-label="Partition settings">
+    {numeric('components','First principal components (0 = original variables)',0,Math.min(fields.length,data.keys.length-1))}
+    {opts.components>0 && <p>PCA uses all selected variables standardized as Z scores. Transformation applies to the resulting scores.</p>}
+    {select('transform','Transformation',transforms)}
+    {median?<p>Random initialization · Manhattan distance</p>:select('init','Initialization Method',{'kmeans++':'KMeans++',random:'Random'})}
+    {numeric('starts','Initialization Re-runs',1,1000)}
+    {numeric('iterations','Maximum Iterations',1,10000)}
+    {!median&&select('distance','Distance Function',distances)}
+    <div>
+      <input type="checkbox" aria-label="Minimum Bound" style={checkStyle} checked={!!opts.boundField}
+        onChange={e=>bound(e.target.checked?(names.includes('Pop2014')?'Pop2014':names[0]):'')}/>Minimum Bound
+    </div>
+    {opts.boundField && <>
+      <select aria-label="Bound Variable" value={opts.boundField} onChange={e=>bound(e.target.value)}>
+        {names.map(v=><option key={v}>{v}</option>)}
+      </select>
+      {numeric('bound','Minimum Sum',Number.EPSILON,undefined,'any')}
+    </>}
+    {!median && <div><input type="checkbox" aria-label="Elbow plot" checked={opts.elbow} style={checkStyle}
+      disabled={!!opts.boundField || data.keys.length>5000} onChange={e=>update({elbow:e.target.checked})}/>Elbow plot · k = 1–{Math.min(20,data.keys.length)}</div>}
+    {settings && <p>Seed is the first restart index. Every re-run advances it by one.</p>}
+    {!settings && <p>Using the original fast KMeans++ profile. Edit any setting above to use the configurable GeoDa search.</p>}
+  </section>
+}
+
+export function moveCluster(r,from,to){
+  if(from===to || from<0 || to<0 || from>=r.k || to>=r.k)return r;
+  const order=r.sizes.map((_,i)=>i);
+  order.splice(to,0,order.splice(from,1)[0]);
+  const updated={...r,labels:r.labels.map(i=>order.indexOf(i-1)+1)};
+  for (const key of ['sizes','centers','groups','boundSums'])
+    if(r[key]) updated[key]=order.map(i=>r[key][i]);
+  if(r.distances)updated.distances={...r.distances,groups:order.map(i=>r.distances.groups[i])};
+  return updated;
+}
+
+function Elbow({rows,metric,title,current}){
+  const values=rows.map(r=>r[metric]);
+  const min=Math.min(...values),range=Math.max(...values)-min||1;
+  const points=values.map((v,i)=>[26+448*i/(values.length-1),109-92*(v-min)/range]);
+  return <div>
+    <strong>{title}</strong>
+    <svg viewBox="0 0 500 130" style={{display:'block',width:'100%'}} data-elbow={metric}>
+      <path d="M26 9V109H480" stroke="#8ba8ba" fill="none"/>
+      <polyline fill="none" stroke="#137878" strokeWidth={1.8} points={points.map(p=>p.join(',')).join(' ')}/>
+      {points.map(([x,y],i)=><g key={i}>
+        <circle cx={x} cy={y} r={current===i+1?5:3.2} fill={current===i+1?'#e9651b':'#137878'}>
+          <title>{'k = '+(i+1)+' · '+values[i].toFixed(6)}</title>
+        </circle>
+        <text x={x} y={125} textAnchor="middle" fontSize={9}>{i+1}</text>
+      </g>)}
+    </svg>
+  </div>;
+}
+export function PartitionSummary({result:r,onSelect,selected,dot}){
+  const x=r.x;
+  const scale=x.map((_,i)=>{
+    const v=r.centers.map(c=>c[i]);
+    return [Math.min(...v),Math.max(...v)-Math.min(...v)||1];
+  });
+  const pos=i=>35+430*i/Math.max(1,x.length-1);
+  return <>
+    <p>{r.accepted} of {r.starts} re-runs accepted · Best restart {r.bestSeed} · {r.iterations} iterations</p>
+    {!r.converged && <p className="md-notice">Iteration limit reached. Try a higher maximum.</p>}
+    {r.distances && <DistanceSummary d={r.distances} sizes={r.sizes} labels={r.labels} {...{onSelect,selected}}/>}
+    {r.proportion?.length>0 && <p data-sdoh-variance="">PCA variance explained · {r.proportion.map(v=>(100*v).toFixed(1)+'%').join(' + ')} = {(100*r.proportion.reduce((s,v)=>s+v,0)).toFixed(1)}%</p>}
+    {r.boundSums && <p data-bound-sums="">{r.options.boundField} · {r.boundSums.map((v,i)=>'C'+(i+1)+' '+v.toLocaleString()).join(' · ')}</p>}
+    {x.length>=2 && x.length<=12 && <details open>
+      <summary>Parallel Coordinate Plot · cluster centers</summary>
+      <svg viewBox="0 0 500 176" data-center-plot="" style={{width:'100%'}}>
+        {x.map((name,i)=><g key={name}>
+          <line x1={pos(i)} x2={pos(i)} y1={16} y2={146} stroke="#c8d9df"/>
+          <text x={pos(i)} y={165} textAnchor="middle" fontSize={10}>{name}</text>
+        </g>)}
+        {r.centers.map((c,g)=>{
+          const slots=r.labels.flatMap((id,i)=>id===g+1?[i]:[]);
+          return <polyline key={g} data-center-id={g+1} fill="none" stroke={dot(g+1)}
+            opacity={selected.size&&!slots.some(i=>selected.has(i)) ? .22 : 1}
+            strokeWidth={2.6} style={{cursor:'pointer'}} onClick={()=>onSelect(slots,'replace')}
+            points={c.map((v,j)=>pos(j)+','+(146-130*(v-scale[j][0])/scale[j][1])).join(' ')}>
+            <title>{'Cluster '+(g+1)+' · '+c.map(v=>v.toFixed(3)).join(' / ')}</title>
+          </polyline>
+        })}
+      </svg>
+      <p>Select a line to highlight its members. Drag a legend entry to change the cluster numbering.</p>
+    </details>}
+    {r.elbow && <details open>
+      <summary>Elbow plots</summary>
+      <Elbow rows={r.elbow} current={r.k} metric="within" title="Within sum of squares"/>
+      <Elbow rows={r.elbow} current={r.k} metric="ratio" title="Between / Total"/>
+    </details>}
+  </>
+}

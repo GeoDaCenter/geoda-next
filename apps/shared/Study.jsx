@@ -5,12 +5,20 @@ import extensions from './extensions.json';
 import advanced from './advanced.json';
 import { Models } from './Models.jsx';
 import { Explore } from './Explore.jsx';
+import { Scatter19 } from './Scatter19.jsx';
+import { Matrix19 } from './Matrix19.jsx';
+import { Distribution19 } from './Distribution19.jsx';
 import commands from './commands.json';
+import maps from './statmaps19.json';
+import { StatMap } from './StatMap19.jsx';
 import geometry from './geometry18.json';
 import { GeometryView } from './Geometry18.jsx';
-export const labels = Object.assign({}, ...Object.values(commands),Object.fromEntries(Object.entries(geometry).map(([k,v])=>[k,v.label])));
+import { Categories } from './Category18.jsx';
+export const labels = Object.assign({categories:'Category Editor'},maps, ...Object.values(commands),Object.fromEntries(Object.entries(geometry).map(([k,v])=>[k,v.label])));
 
 export function Study(props) {
+  if(Object.hasOwn(maps,props.kind))return <StatMap {...props}/>;
+  if(props.kind==='categories')return <Categories {...props}/>;
   return Object.hasOwn(geometry,props.kind) ? <GeometryView {...props} /> : <StatisticalStudy {...props} />;
 }
 
@@ -28,7 +36,7 @@ function StatisticalStudy({ kind, state, query, send, onClose, owner }) {
   useEffect(() => {
     let disposed = false;
     current.current
-      .query({ model: 'data', geometry: (kind==='tsne' && !(state.rows>5000)) || ['pca','mds','kmeans', 'ward', 'azp', 'maxp', 'spectral', 'pam', 'inference', ...Object.keys(commands.Rates)].includes(kind) })
+      .query({ model: 'data', geometry: (kind==='tsne' && !(state.rows>5000)) || ['pca','mds','kmeans','kmedians', 'ward', 'azp', 'maxp', 'spectral', 'pam', 'inference', ...Object.keys(commands.Rates)].includes(kind) })
       .then((result) => {
         if (!disposed) setSample({ ...result, name, x, y, hasWeights: hasAnalysis });
       })
@@ -93,8 +101,14 @@ function StatisticalStudy({ kind, state, query, send, onClose, owner }) {
     >
       {analysis ? (
         <AnalysisTool {...props} title={labels[kind]} />
-      ) : ['kmeans', 'ward', 'regression'].includes(kind) ? (
+      ) : ['kmeans', 'kmedians', 'ward', 'regression'].includes(kind) ? (
         <Models {...props} />
+      ) : kind==='HISTOGRAM' || kind==='box' ? (
+        <Distribution19 {...props} profiles={state.theme?.profiles} />
+      ) : kind==='SCATTER' ? (
+        <Scatter19 {...props} />
+      ) : kind==='matrix' ? (
+        <Matrix19 {...props} />
       ) : (
         <Explore {...props} />
       )}

@@ -1,7 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('geo', {
   sample: (name, epoch) => ipcRenderer.send('open-sample', name, epoch),
-  openStudy: (kind) => ipcRenderer.send('open-study', kind),
+  openStudy: (kind,facet) => ipcRenderer.send('open-study', kind,facet),
   runAnalysis: (epoch, config) => ipcRenderer.invoke('run-analysis', epoch, config),
   onProgress: (callback) => ipcRenderer.on('analysis-progress', (_, v) => callback(v)),
   onAnalysis: (callback) => ipcRenderer.on('analysis', (_, report) => callback(report)),

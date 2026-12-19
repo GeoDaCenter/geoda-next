@@ -11,7 +11,7 @@
       "classes": 4
     },
     "value": "Raw rate",
-    "note": "Event count divided by population at risk. Quantile breaks, no smoothing."
+    "note": "Divide events by the population at risk. Use 1 for rates per person or 100000 for rates per 100,000."
   },
   "change": {
     "id": "1.09",

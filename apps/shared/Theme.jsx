@@ -1,9 +1,11 @@
 import React from 'react';
+import methods18 from './category18.json';
 
 const methods = [
-  ['quantile', 'Quantile'],
-  ['equal', 'Equal interval'],
-  ['jenks', 'Natural breaks'],
+  ...Object.entries(methods18).filter(([id])=>id!=='unique'&&!id.startsWith('box')),
+  ['quantile', 'Quantile (legacy)'],
+  ['equal', 'Equal interval (legacy)'],
+  ['jenks', 'Natural breaks (legacy)'],
   ['box', 'Box Map'],
   ['unique', 'Unique Values'],
 ];
@@ -11,11 +13,14 @@ const counts = Array.from({ length: 8 }, (_, i) => [i + 2, i + 2]);
 
 // Both hosts use the same controlled fields. Only the Rust response provides
 // the legend and row colors. Changing a variable never issues a brush.
-export function ThemeControls({ theme, onChange }) {
+export function ThemeControls({ theme, onChange, onEdit }) {
   if (!theme) return null;
   const { x, y, field, method, k, columns } = theme;
   const box = method === 'box15' || method === 'box30';
+  const custom=method.startsWith('custom:');
+  const extreme=['percentile','stddev'].includes(method);
   const current = { x, y, field, method, k };
+  const withProfiles=[...methods,...(theme.profiles||[]).map(p=>['custom:'+p.title,p.title])];
   const valueFor = (name) => {
     if (name === 'hinge') return method === 'box15' ? '1.5' : '3';
     if (name === 'method' && box) return 'box';
@@ -24,6 +29,10 @@ export function ThemeControls({ theme, onChange }) {
   function change(name, value) {
     if (name === 'hinge' || (name === 'method' && value === 'box')) {
       onChange({ ...current, method: value === '3' ? 'box30' : 'box15', k: 6 });
+    } else if (name==='method') {
+      const definition=theme.profiles?.find(p=>'custom:'+p.title===value);
+      onChange({...current,method:value,k:definition?definition.colors.length:
+        ['percentile','stddev'].includes(value)?6:Math.min(k,9)});
     } else {
       onChange({ ...current, [name]: name === 'k' ? Number(value) : value });
     }
@@ -54,6 +63,9 @@ export function ThemeControls({ theme, onChange }) {
         .gda-controls .gda-picker{display:flex;gap:6px;align-items:center;min-width:0;
           white-space:nowrap;flex:1 1 134px}
         .gda-controls .gda-picker-field{flex-basis:150px}
+        .gda-controls .gda-editor{font:550 12px system-ui;color:#175d72;background:#e0f1f1;
+          height:28px;border:1px solid #a4cbca;border-radius:5px;padding:0 9px;cursor:pointer}
+        .gda-controls .gda-editor:hover{background:#c6e7e7}
         .gda-controls .gda-picker-method{flex-basis:186px}
         .gda-controls .gda-picker-k,.gda-controls .gda-picker-hinge{flex:0 0 110px}
         .gda-picker select{flex:1 1 auto;width:0;min-width:0;height:28px;padding:0 4px;
@@ -67,30 +79,38 @@ export function ThemeControls({ theme, onChange }) {
       {input('x', 'X', 'Scatter X and histogram', numeric)}
       {input('y', 'Y', 'Scatter Y', numeric)}
       {input('field', 'Map', 'Map variable', numeric)}
-      {input('method', 'Method', 'Classification method', methods)}
-      {method === 'unique' ? <span>{theme.legend.length} categories</span> : box ? input('hinge', 'Hinge', 'IQR multiplier', [['1.5', '1.5'], ['3', '3']])
-           : input('k', 'Classes', 'Number of classes', counts)}
+      {input('method', 'Method', 'Classification method', withProfiles)}
+      {method === 'unique'||custom||extreme ? <span>{theme.breaks.length+1} categories</span> : box ? input('hinge', 'Hinge', 'IQR multiplier', [['1.5', '1.5'], ['3', '3']])
+           : input('k', 'Classes', 'Number of classes', method.startsWith('geo')?[...counts,[10,10]]:counts)}
+      {onEdit&&<button type="button" className="gda-editor" id="category-editor" onClick={()=>onEdit('edit')}>Category Editor</button>}
     </div>
   );
 }
 
-export function Legend({ theme, onSelect, selected }) {
-  if (!theme) return null;
-  const { legend, field } = theme;
+export function compactLegend(legend) {
   // Preserve distinct intervals and expose unrounded endpoints in the tooltip.
   const endpoints = [
     ...new Set(legend.flatMap(({ label }) => label.match(/[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?/g) || [])),
   ];
   let precision = 4;
   const compact = (value) => String(Number(Number(value).toPrecision(precision)));
-  while (precision < 16 && new Set(endpoints.map(compact)).size < endpoints.length) precision++;
+  while (precision < 17 && new Set(endpoints.map(compact)).size < endpoints.length) precision++;
+  return compact;
+}
+
+export function Legend({ theme, onSelect, selected, onEdit }) {
+  if (!theme) return null;
+  const { legend, field } = theme;
+  const definition=theme.profiles?.find(d=>'custom:'+d.title===theme.method);
+  const compact = compactLegend(legend);
   return (
     <div className="gda-legend" role="list"
       data-map-field={field} data-method={theme.method} data-k={theme.k} data-breaks={JSON.stringify(theme.breaks)} aria-label={field + ' legend, all observations'}>
       <style>{`
         .gda-legend{display:flex;align-items:center;gap:6px 14px;min-width:0;flex-wrap:wrap;
           color:#30465e;font:12px system-ui;font-variant-numeric:tabular-nums}
-        .gda-legend[data-method=unique]{overflow:auto;max-height:58px;padding:3px}
+        .gda-legend[data-method=percentile],.gda-legend[data-method=stddev],
+        .gda-legend[data-method=unique],.gda-legend[data-method^="custom:"],.gda-legend[data-method^="geo"]{overflow:auto;max-height:58px;padding:3px}
         .gda-legend-title{font-weight:650;color:#174475;overflow:hidden;
           white-space:nowrap;text-overflow:ellipsis;max-width:125px}
         .gda-class{display:flex;align-items:center;gap:5px;white-space:nowrap;min-width:0;
@@ -109,8 +129,8 @@ export function Legend({ theme, onSelect, selected }) {
         .gda-class-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
         .gda-class-content .gda-class-total{color:#65758a;font-size:11px}
       `}</style>
-      <span className="gda-legend-title" title={field}>
-        {field}
+      <span className="gda-legend-title" title={definition?definition.title+' · '+field:field}>
+        {definition?definition.title+' · '+field:field}
       </span>
       {legend.map(({ label, count, color }, index) => {
         const Tag = onSelect ? 'button' : 'span';
@@ -121,6 +141,7 @@ export function Legend({ theme, onSelect, selected }) {
         return (
           <span role="listitem" className="gda-class" key={index}>
             <Tag
+              onContextMenu={onEdit?e=>{e.preventDefault();onEdit('edit');}:undefined}
               className="gda-class-content"
               data-legend-item=""
               data-count={count}
@@ -137,7 +158,7 @@ export function Legend({ theme, onSelect, selected }) {
             >
               <span className="gda-swatch" aria-hidden="true" style={{ backgroundColor: color }} />
               <span className="gda-class-label">
-                {label.replace(/[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?/g, compact)}
+                {definition?.labels?label:label.replace(/[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?/g, compact)}
               </span>
               <span className="gda-class-total">({active > 0 ? active + '/' : ''}{total})</span>
             </Tag>

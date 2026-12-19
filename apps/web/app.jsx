@@ -1,5 +1,6 @@
 import { arm, advance, inside, outline } from '../shared/rectangle.mjs';
-import { shapes, mapTools } from '../shared/Brush17.cjs';
+import { calculatorSpec } from '../shared/rates19.cjs';
+import { shapes, mapTools, rateTools } from '../shared/Brush17.cjs';
 import { BrushMenu } from './Brush17.jsx';
 import { Connect } from '../shared/Connect.jsx';
 import { Studies } from './Studies.jsx';
@@ -33,6 +34,9 @@ function axes(lo, hi, axis) {
       {format(lo + p * (hi - lo))}
     </span>
   ));
+}
+function openCategories(){
+  window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:'editCategories'}));
 }
 function Workspace({ core, initial, ready }) {
   const [data, setData] = useState(initial),
@@ -103,6 +107,9 @@ function Workspace({ core, initial, ready }) {
     };
     return {
       sql: sql.invoke,
+      async rates({epoch,settings}) {
+        return (await core.command({op:'study',epoch,spec:calculatorSpec(settings)})).result;
+      },
       async apply({epoch, ...edit}) {
         if (opening.current || latest.current.epoch !== epoch) throw Error('The active layer changed.');
         let layer;
@@ -431,7 +438,7 @@ function Workspace({ core, initial, ready }) {
       window.dispatchEvent(new CustomEvent('geoda-selection',{detail:id}));
     } else if(id==='invert') command({op:'invert'});
     else if(id==='background') editLayer({action:id,index:0,value:!project.background});
-    else if(Object.hasOwn(mapTools,id))
+    else if(Object.hasOwn(rateTools,id)||Object.hasOwn(mapTools,id)||['mapType','saveCategories','editCategories'].includes(id))
       window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:id}));
   }
   const retained = useRef(new Map());
@@ -610,6 +617,7 @@ function Workspace({ core, initial, ready }) {
             rev,
             x: theme.x,
             y: theme.y,
+            theme,
             name,
             selectedSlots: selected,
             rows: rowCount,
@@ -618,11 +626,22 @@ function Workspace({ core, initial, ready }) {
           onSample={openSample}
           disabled={loading || running}
           query={async (spec) => {
+            if (spec.model==='plot_selection') {
+              document.querySelector('.table-host')?.scrollIntoView({block:'nearest'});
+              window.dispatchEvent(new CustomEvent('geoda-selection',{detail:'indicator'}));
+              return;
+            }
+            if (spec.model==='save_categories') return table.apply({epoch,categories:spec.categories});
+            if (spec.model==='category_edit') {
+              const next=await core.command({op:'categories',epoch,edit:spec.edit});
+              apply(next);
+              return next.scene.theme;
+            }
             if (spec.model==='save_shape'){
               const {name,method,epsg}=spec;
               return table.apply({epoch,name,shape:{kind:'derived',method,epsg}});
             }
-            if (spec.model==='save_mds'||spec.model==='shape_fields')
+            if (spec.model==='save_rates'||spec.model==='save_mds'||spec.model==='shape_fields'||spec.model==='save_colocation')
               return table.apply({epoch,keys:spec.keys,fields:spec.fields});
             if (spec.model==='save_pca') {
               const {components,x,options}=spec;
@@ -668,7 +687,7 @@ function Workspace({ core, initial, ready }) {
         </div>
       </div>
       <div className="tools" inert={loading || !!csv}>
-        <ThemeControls theme={theme} onChange={(settings) => command({ op: 'theme', ...settings })} />
+        <ThemeControls theme={theme} onEdit={openCategories} onChange={(settings) => command({ op: 'theme', ...settings })} />
       </div>
       <div inert={loading || !!csv}>
         <Layers project={project} counts={data.associationCounts} onChange={editLayer} onAdd={() => choose(true)} />
@@ -752,7 +771,7 @@ function Workspace({ core, initial, ready }) {
             {i === 0 && !mapDisabled && (
               <Legend
                 theme={theme}
-                selected={data.legendCounts}
+                selected={data.legendCounts} onEdit={openCategories}
                 onSelect={(index) =>
                   command({
                     op: 'legend',

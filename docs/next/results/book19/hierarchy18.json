@@ -1,0 +1,142 @@
+{
+  "source": "https://lanselin.github.io/introbook_vol2/implementation-3.html",
+  "sha256": "2e8ee2fdf53ebb140ca3d385ff043dcfcfb952a6ba70cf5f0584d6a186140d9d",
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "fields": [
+    "INCPERCAP",
+    "Und20",
+    "Ov65",
+    "Minrty",
+    "Unemprt",
+    "Noveh",
+    "Lt_high",
+    "Rentocc",
+    "Rntburd",
+    "Noeng"
+  ],
+  "rows": 77,
+  "cases": {
+    "ward-euclidean": {
+      "ratio": 0.6440887130764761,
+      "total": 759.9999999999998,
+      "within": 270.4925780618781,
+      "between": 489.5074219381217,
+      "sizes": [
+        21,
+        15,
+        15,
+        13,
+        13
+      ]
+    },
+    "single-euclidean": {
+      "ratio": 0.12039149130951603,
+      "total": 759.9999999999998,
+      "within": 668.5024666047676,
+      "between": 91.49753339523215,
+      "sizes": [
+        73,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "single-manhattan": {
+      "ratio": 0.10546328935052268,
+      "total": 759.9999999999998,
+      "within": 679.8479000936026,
+      "between": 80.15209990639721,
+      "sizes": [
+        73,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "complete-euclidean": {
+      "ratio": 0.6006294138237698,
+      "total": 759.9999999999998,
+      "within": 303.52164549393484,
+      "between": 456.47835450606493,
+      "sizes": [
+        29,
+        21,
+        14,
+        10,
+        3
+      ]
+    },
+    "complete-manhattan": {
+      "ratio": 0.5715224623384431,
+      "total": 759.9999999999998,
+      "within": 325.6429286227832,
+      "between": 434.3570713772166,
+      "sizes": [
+        33,
+        18,
+        13,
+        10,
+        3
+      ]
+    },
+    "average-euclidean": {
+      "ratio": 0.5229711725610736,
+      "total": 759.9999999999998,
+      "within": 362.54190885358395,
+      "between": 397.4580911464158,
+      "sizes": [
+        30,
+        27,
+        18,
+        1,
+        1
+      ]
+    },
+    "average-manhattan": {
+      "ratio": 0.530630255413536,
+      "total": 759.9999999999998,
+      "within": 356.72100588571254,
+      "between": 403.27899411428723,
+      "sizes": [
+        27,
+        26,
+        22,
+        1,
+        1
+      ]
+    }
+  },
+  "cuts": 133,
+  "mergeChecks": 532,
+  "textbookDiscrepancies": [
+    {
+      "method": "single",
+      "printed": 0.120291,
+      "actual": 0.12039149130951603
+    },
+    {
+      "method": "average",
+      "printed": 0.522972,
+      "actual": 0.5229711725610736
+    }
+  ],
+  "selectedSlots": [
+    0,
+    1,
+    3,
+    6,
+    26,
+    38,
+    39,
+    52,
+    65,
+    66
+  ],
+  "passed": true,
+  "host": "native, Wasm, React static markup",
+  "nativeWasmIdentical": true,
+  "legacyTrees": 7,
+  "saved": "CLward"
+}

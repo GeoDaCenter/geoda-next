@@ -49,8 +49,18 @@ pub fn planar(epsg: u32, xy: [f64; 2]) -> Result<[f64; 2], String> {
     match epsg {
         4326 => Ok(xy),
         3857 => Ok([A * lon.to_radians(), A * lat.to_radians().tan().asinh()]),
-        32601..=32660 | 32701..=32760 => {
-            let central = (epsg % 100) as f64 * 6. - 183.;
+        // EPSG:3435 is a forward working plane for Chicago shape
+        // centers only. The input and inverse CRS lists are unchanged.
+        3435 | 32601..=32660 | 32701..=32760 => {
+            let illinois = epsg == 3435;
+            if illinois && (!(-90.5..=-87.0).contains(&lon) || !(36.5..=42.6).contains(&lat)) {
+                return Err("Outside the Illinois East area of use.".into());
+            }
+            let central = if illinois {
+                -88. - 1. / 3.
+            } else {
+                (epsg % 100) as f64 * 6. - 183.
+            };
             let south = epsg >= 32700;
             if (lon - central).abs() > 6.
                 || !(-80.0..=84.).contains(&lat)
@@ -63,31 +73,52 @@ pub fn planar(epsg: u32, xy: [f64; 2]) -> Result<[f64; 2], String> {
                 );
             }
             let phi = lat.to_radians();
-            let f = 1. / 298.257223563;
+            let f = 1.
+                / if illinois {
+                    298.257222101
+                } else {
+                    298.257223563
+                };
             let e = f * (2. - f);
             let ep = e / (1. - e);
-            let n = A / (1. - e * phi.sin().powi(2)).sqrt();
-            let t = phi.tan().powi(2);
-            let c = ep * phi.cos().powi(2);
-            let a = phi.cos() * (lon - central).to_radians();
-            let m = A
-                * ((1. - e / 4. - 3. * e.powi(2) / 64. - 5. * e.powi(3) / 256.) * phi
+            // Use the same trig functions on Native and Wasm for the Chicago
+            // teaching plane. Leave prior UTM calculations unchanged.
+            let sin = |v: f64| if illinois { libm::sin(v) } else { v.sin() };
+            let cos = if illinois { libm::cos(phi) } else { phi.cos() };
+            let tan = if illinois { libm::tan(phi) } else { phi.tan() };
+            let n = A / (1. - e * sin(phi).powi(2)).sqrt();
+            let t = tan.powi(2);
+            let c = ep * cos.powi(2);
+            let a = cos * (lon - central).to_radians();
+            let meridian = |phi: f64| {
+                A * ((1. - e / 4. - 3. * e.powi(2) / 64. - 5. * e.powi(3) / 256.) * phi
                     - (3. * e / 8. + 3. * e.powi(2) / 32. + 45. * e.powi(3) / 1024.)
-                        * (2. * phi).sin()
-                    + (15. * e.powi(2) / 256. + 45. * e.powi(3) / 1024.) * (4. * phi).sin()
-                    - (35. * e.powi(3) / 3072.) * (6. * phi).sin());
-            let x = 500000.
-                + 0.9996
+                        * sin(2. * phi)
+                    + (15. * e.powi(2) / 256. + 45. * e.powi(3) / 1024.) * sin(4. * phi)
+                    - (35. * e.powi(3) / 3072.) * sin(6. * phi))
+            };
+            let m = meridian(phi)
+                - if illinois {
+                    meridian((36_f64 + 2. / 3.).to_radians())
+                } else {
+                    0.
+                };
+            let scale = if illinois { 0.999975 } else { 0.9996 };
+            let x = if illinois { 300000. } else { 500000. }
+                + scale
                     * n
                     * (a + (1. - t + c) * a.powi(3) / 6.
                         + (5. - 18. * t + t * t + 72. * c - 58. * ep) * a.powi(5) / 120.);
             let y = if south { 1e7 } else { 0. }
-                + 0.9996
+                + scale
                     * (m + n
-                        * phi.tan()
+                        * tan
                         * (a * a / 2.
                             + (5. - t + 9. * c + 4. * c * c) * a.powi(4) / 24.
                             + (61. - 58. * t + t * t + 600. * c - 330. * ep) * a.powi(6) / 720.));
+            if illinois {
+                return Ok([x * 3937. / 1200., y * 3937. / 1200.]);
+            }
             if !(100000.0..=900000.).contains(&x) {
                 return Err("Outside supported UTM extent.".into());
             }

@@ -1,3 +1,4 @@
+import { sdohFields, partitionDefaults, PartitionSettings, PartitionSummary, moveCluster } from './Partition18.jsx';
 import { useBrush, useMapBrush } from './Brush.jsx';
 import { Dendrogram, HierarchySettings, SaveHierarchy, describe, communityFields, hierarchyDefaults, recut } from './Hierarchy18.jsx';
 import React, { useState, useMemo, useRef, useEffect } from 'react';
@@ -7,6 +8,7 @@ const models = {
   lag: 'Spatial Lag',
   error: 'Spatial Error',
   kmeans: 'K-Means',
+  kmedians: 'K-Medians',
   ward: 'Hierarchical Clustering',
 };
 const titles = {
@@ -14,6 +16,7 @@ const titles = {
   lag: 'Spatial Lag Model · Maximum Likelihood',
   error: 'Spatial Error Model · Maximum Likelihood',
   kmeans: 'K-Means Clustering',
+  kmedians: 'K-Medians Clustering',
   ward: 'Hierarchical Clustering · Ward',
 };
 const choices = {
@@ -115,9 +118,9 @@ function report(name, config, r) {
   if (r.labels) {
     const [,transform,distance]=config.options ? describe(config.options) : [null,'Standardize (Z)','Euclidean'];
     lines.push('Transformation  '+transform, 'Distance  '+distance, 'Number of clusters  ' + r.k);
-    if (model === 'kmeans')
+    if (model === 'kmeans' || model === 'kmedians')
       lines.push(
-        'KMeans++  Seed ' + config.seed + '  Starts ' + r.starts + '  Maximum iterations ' + r.max_iterations
+        (config.options?.init==='random'?'Random':'KMeans++')+'  Seed ' + config.seed + '  Starts ' + r.starts + '  Maximum iterations ' + r.max_iterations
       );
     lines.push(
       'Total sum of squares  ' + r.total,
@@ -126,9 +129,12 @@ function report(name, config, r) {
       'Between / Total  ' + r.ratio,
       '',
       'Cluster centers (original units)',
-      ['Cluster', 'Count', 'Within SS', ...x].join('\t')
+      ['Cluster', 'Count', 'Within SS', ...r.x].join('\t')
     );
     r.centers.forEach((v, i) => lines.push([i + 1, r.sizes[i], r.groups[i], ...v].join('\t')));
+    if(r.distances)lines.push('Total Manhattan distance  '+r.distances.total,'Within Manhattan distance  '+r.distances.within,'Within / Total distance  '+r.distances.ratio,'Within by cluster  '+r.distances.groups.join(', '));
+    if(r.boundSums)lines.push(config.options.boundField+' totals  '+r.boundSums.join(', '));
+    if(r.proportion?.length)lines.push('PCA variance shares  '+r.proportion.join(', '));
   } else {
     lines.push('Dependent Variable  ' + y, 'Weights File  ' + choices[weights]);
     summary(r).forEach(([label, v]) => lines.push(label + '  ' + v));
@@ -560,7 +566,7 @@ export function buildGeometry(geometry) {
       : row.map((ring) => 'M' + ring.map((p) => xy(p).join(',')).join('L') + 'Z').join('')
   );
 }
-export function ClusterView({ data, result: r, selected, onSelect, onPreview, onCancel, onCut }) {
+export function ClusterView({ data, result: r, selected, onSelect, onPreview, onCancel, onCut, onReorder }) {
   const shapes = useMemo(() => buildGeometry(data.geometry), [data.geometry]);
   const brush = useMapBrush(shapes, { onSelect, onPreview, onCancel });
   const groups = useMemo(() => {
@@ -620,8 +626,8 @@ export function ClusterView({ data, result: r, selected, onSelect, onPreview, on
         <Marks
           {...{ onPreview, onCancel }}
           keys={data.keys}
-          x={data.columns[r.x[0]]}
-          y={data.columns[r.x[1] || r.x[0]]}
+          x={r.projected?.[0]||data.columns[r.x[0]]}
+          y={r.projected?.[1]||r.projected?.[0]||data.columns[r.x[1] || r.x[0]]}
           xName={r.x[0]}
           yName={r.x[1] || r.x[0]}
           labels={r.labels}
@@ -632,7 +638,22 @@ export function ClusterView({ data, result: r, selected, onSelect, onPreview, on
       )}
       <div id="cluster-legend">
         {groups.map((slots, i) => (
-          <button type="button" data-label={i + 1} key={i} onClick={(e) => onSelect(slots, mode(e))}>
+          <button type="button" data-label={i + 1} key={i} onClick={(e) => onSelect(slots, mode(e))}
+            draggable={!!onReorder}
+            title={onReorder?'Drag to reorder, or press Alt + ↑ / ↓':undefined}
+            onDragStart={e=>e.dataTransfer.setData('application/x-geoda-cluster',String(i))}
+            onDragOver={e=>{if(onReorder)e.preventDefault()}}
+            onDrop={e=>{
+              if(!onReorder)return;
+              e.preventDefault();
+              const text=e.dataTransfer.getData('application/x-geoda-cluster');
+              if(/^\d+$/.test(text))onReorder(+text,i);
+            }}
+            onKeyDown={e=>{
+              if(onReorder && e.altKey && ['ArrowUp','ArrowDown'].includes(e.key)){
+                e.preventDefault();onReorder(i,i+(e.key==='ArrowUp'?-1:1));
+              }
+            }}>
             <span style={{ background: dot(i + 1) }} />
             Cluster {i + 1} · {slots.length}
           </button>
@@ -667,7 +688,7 @@ export function ClusterView({ data, result: r, selected, onSelect, onPreview, on
   );
 }
 
-function Output({ data, reportData, selected, onSelect, changed, onPreview, onCancel, onCut, run }) {
+function Output({ data, reportData, selected, onSelect, changed, onPreview, onCancel, onCut, run, onReorder }) {
   const { result: r, config } = reportData;
   return (
     <article id="model-output" data-model={config.model}>
@@ -726,11 +747,12 @@ function Output({ data, reportData, selected, onSelect, changed, onPreview, onCa
           ↑
         </button>
       </div>
-      {config.model==='ward' && !changed && <SaveHierarchy key={config.options.linkage} {...{data,run}} result={r}/>}
+      {r.labels && !changed && <SaveHierarchy key={config.options?.linkage||config.model} {...{data,run}} result={r}/>}
       <Numbers result={r} />
+      {['kmeans','kmedians'].includes(config.model) && config.options && <PartitionSummary result={r} {...{onSelect,selected,dot}}/>}
       {r.labels ? (
         <ClusterView
-          {...{ onPreview, onCancel, onCut }}
+          {...{ onPreview, onCancel, onCut, onReorder }}
           data={data}
           result={r}
           selected={selected}
@@ -765,19 +787,23 @@ export function Models({ kind, data, selected, onSelect, onClose, run, onPreview
   const startY = names.includes(data.y) ? data.y : names.at(-1);
   const chapter=kind==='ward' && communityFields.every(c=>names.includes(c));
   const [hierarchy,setHierarchy]=useState(()=>hierarchyDefaults(chapter));
-  const startX = chapter ? communityFields : [...new Set([data.x, data.y].filter((v) => names.includes(v) && (!reg || v !== startY)))];
+  const median=kind==='kmedians';
+  const sdoh=(kind==='kmeans'||median) && sdohFields.every(c=>names.includes(c));
+  const initialPartition=()=>median?{...partitionDefaults(sdoh),init:'random',distance:'manhattan'}:sdoh?partitionDefaults(true):null;
+  const [partition,setPartition]=useState(initialPartition);
+  const startX = chapter ? communityFields : sdoh ? sdohFields : [...new Set([data.x, data.y].filter((v) => names.includes(v) && (!reg || v !== startY)))];
   const [model, setModel] = useState(reg ? 'ols' : kind);
   const [x, setX] = useState(startX);
   const [y, setY] = useState(startY);
   const [weights, setWeights] = useState(data.hasWeights ? 'active' : 'none');
-  const [k, setK] = useState(kind === 'ward' ? 2 : ''),
-    [seed, setSeed] = useState(12345);
+  const [k, setK] = useState(kind === 'ward' ? 2 : median&&sdoh?8:''),
+    [seed, setSeed] = useState(sdoh||median?1:12345);
   const [latest, setLatest] = useState(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   const selection = useMemo(() => new Set(selected), [selected]);
   const rhs = useRef(null);
-  const config = reg ? { model, y, x, weights } : model==='ward' ? {model,x,k:+k,options:hierarchy} : { model, x, k: +k, seed: +seed };
+  const config = reg ? { model, y, x, weights } : model==='ward' ? {model,x,k:+k,options:hierarchy} : { model, x, k: +k, seed: +seed,...(partition?{options:partition}:{}) };
   const canCut=model==='ward' && latest?.config.model==='ward' && latest.config.x===x && latest.config.options===hierarchy;
   function setCut(value){
     setK(value);
@@ -800,8 +826,9 @@ export function Models({ kind, data, selected, onSelect, onClose, run, onPreview
     setHierarchy(hierarchyDefaults(chapter));
     setX(startX);
     setY(startY);
-    setK(kind === 'ward' ? 2 : '');
-    setSeed(12345);
+    setK(kind === 'ward' ? 2 : median&&sdoh?8:'');
+    setSeed(sdoh||median?1:12345);
+    setPartition(initialPartition());
     setWeights(data.hasWeights ? 'active' : 'none');
     setError('');
     setLatest(null);
@@ -833,7 +860,7 @@ export function Models({ kind, data, selected, onSelect, onClose, run, onPreview
               ? 'Regression'
               : model === 'ward'
               ? 'Hierarchical Clustering Settings'
-              : 'K-Means Clustering Settings'}
+              : median ? 'K-Medians Clustering Settings' : 'K-Means Clustering Settings'}
           </strong>
           <span>
             {data.name} · {data.keys.length} observations
@@ -851,7 +878,7 @@ export function Models({ kind, data, selected, onSelect, onClose, run, onPreview
               <label>
                 {reg ? 'Models' : 'Method'}
                 <select id="model-method" value={model} onChange={(e) => choose(e.target.value)}>
-                  {(reg ? ['ols', 'lag', 'error'] : ['kmeans', 'ward']).map((v) => (
+                  {(reg ? ['ols', 'lag', 'error'] : median ? ['kmedians'] : ['kmeans', 'ward']).map((v) => (
                     <option key={v} value={v}>
                       {v === 'ols' ? 'Classic (OLS)' : v === 'ward' ? 'Hierarchical · '+(hierarchy.linkage==='ward'?'Ward':describe(hierarchy)[0]) : models[v]}
                     </option>
@@ -949,14 +976,14 @@ export function Models({ kind, data, selected, onSelect, onClose, run, onPreview
                         onChange={(e) => setCut(e.target.value)}
                       />
                     </label>
-                    {model === 'kmeans' && (
+                    {(model === 'kmeans'||median) && (
                       <label>
                         Seed
                         <input
                           id="model-seed"
                           type="number"
-                          min={0}
-                          max={2147483647}
+                          min={partition?1:0}
+                          max={partition?2147480000:2147483647}
                           value={seed}
                           required
                           onChange={(e) => setSeed(e.target.value)}
@@ -965,7 +992,7 @@ export function Models({ kind, data, selected, onSelect, onClose, run, onPreview
                     )}
                   </div>
                   {model==='ward' ? <HierarchySettings options={hierarchy} change={setHierarchy}/> :
-                    <p>Standardize (Z) · Euclidean<br/>KMeans++ · 150 starts · 1,000 iterations max.</p>}
+                    <PartitionSettings median={median} settings={partition} change={setPartition} fields={x} {...{data,names}}/>}
                 </>
               )}
             </div>
@@ -987,6 +1014,8 @@ export function Models({ kind, data, selected, onSelect, onClose, run, onPreview
               data={data}
               reportData={latest}
               run={run} onCut={canCut?setCut:undefined}
+              onReorder={(model==='kmeans'||median) && partition && !changed ?
+                (from,to)=>setLatest(prev=>({...prev,result:moveCluster(prev.result,from,to)})) : undefined}
               selected={selection}
               onSelect={onSelect}
               changed={changed}

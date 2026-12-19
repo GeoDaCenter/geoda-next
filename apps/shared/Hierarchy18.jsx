@@ -5,8 +5,8 @@ import { wardTree } from './ward-tree.mjs';
 export const communityFields='INCPERCAP Und20 Ov65 Minrty Unemprt Noveh Lt_high Rentocc Rntburd Noeng'.split(' ');
 export const hierarchyDefaults=chapter=>({linkage:'ward',distance:'euclidean',transform:'zscore',order:chapter?'size':'source'});
 const links={single:'Single-linkage',ward:"Ward’s-linkage",complete:'Complete-linkage',average:'Average-linkage'};
-const transforms={zscore:'Standardize (Z)',mad:'Standardize (MAD)',raw:'Raw',range:'Range Standardize',adjust:'Range Adjust',demean:'Demean'};
-const distances={euclidean:'Euclidean',manhattan:'Manhattan'};
+export const transforms={zscore:'Standardize (Z)',mad:'Standardize (MAD)',raw:'Raw',range:'Range Standardize',adjust:'Range Adjust',demean:'Demean'};
+export const distances={euclidean:'Euclidean',manhattan:'Manhattan'};
 export const describe=({linkage,transform,distance})=>[links[linkage],transforms[transform],distances[distance]];
 
 export function HierarchySettings({options,change}){
@@ -30,7 +30,7 @@ export function saveMembership(keys,result,field){
   return {model:'save_mds',keys,fields:[{field:field.trim(),values:result.labels}]};
 }
 export function SaveHierarchy({data,result,run}){
-  const [name,setName]=useState('CL'+result.options.linkage);
+  const [name,setName]=useState('CL'+(result.options?.linkage||result.model));
   const [saving,busy]=useState(false),[error,fail]=useState('');
   async function save(e){
     const map=e.currentTarget.closest('article').querySelector('#model-chart');

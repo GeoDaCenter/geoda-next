@@ -7,12 +7,16 @@ const advanced = { ...profiles, ...extensions };
 import commands from './commands.json';
 import { Parameters, Playback, Regions, RegionAudit, optionsForRun, swatch } from './Advanced.jsx';
 import { exportCSV } from './Models.jsx';
+import {affinityChoices,isSpirals,spiralDefaults,SpectralChoices,SpectralSummary} from './Spectral18.jsx';
+import { PamSettings, PamSummary, pamDefaults, pamInput } from './Medians18.jsx';
+import { sdohFields } from './Partition18.jsx';
 import { SneSettings, snePresets, sneOptions } from "./SNE18.jsx";
 import { MdsSettings, MdsResults, mdsDefaults, grouped, project3D } from './MDS17.jsx';
 import { PcaAxes, PcaResults, PcaSettings, ContributionPlot, reverseVertical } from './PCA17.jsx';
 
+import { RateSettings, RateResult, rateLabel, rateCases } from './Rates19.jsx';
 const names = {
-  rate: ['Events', 'Base population'],
+  rate: ['Event Variable', 'Base Variable'],
   change: ['First events', 'First base', 'Second events', 'Second base'],
   constrained: ['Linkage field'],
   relocate: ['X', 'Y', 'Linkage field'],
@@ -267,7 +271,8 @@ function RateMap({ data, result, fields, selected, onSelect, onPreview, onCancel
   const [lo, hi] = range(pair && step < 2 ? pair.flat() : values);
   const breaks =
     result.metrics['断点'] || (step === 2 ? [0] : [1, 2, 3].map((i) => lo + (i * (hi - lo)) / 4));
-  const fill = (v) =>
+  const fill = (v,i) =>
+    result.map ? result.map.legend[result.map.classes[i]].color :
     v == null
       ? '#e6e9ec'
       : pair && step === 2
@@ -322,7 +327,7 @@ function RateMap({ data, result, fields, selected, onSelect, onPreview, onCancel
                 data-value={values[i]}
                 stroke="#fff"
                 strokeWidth=".65"
-                fill={selected.has(i) ? '#ff6313' : fill(values[i])}
+                fill={selected.has(i) ? '#ff6313' : fill(values[i],i)}
                 onClick={(e) => onSelect([i], mode(e))}
               >
                 <title>
@@ -333,7 +338,7 @@ function RateMap({ data, result, fields, selected, onSelect, onPreview, onCancel
         )}
         {brush.overlay}
       </svg>
-      <p>
+      {!result.map && <p>
         {pair && step === 2
           ? ['Decrease', 'Unchanged', 'Increase'].map((x, i) => (
               <span key={x}>
@@ -346,12 +351,19 @@ function RateMap({ data, result, fields, selected, onSelect, onPreview, onCancel
                 <i className="akey" style={{ '--swatch': colors[Math.min(colors.length-1,i)] }} />≤ {+b.toFixed(4)}{' '}
               </span>
             ))}
-      </p>
+      </p>}
     </div>
   );
 }
 
-export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClose, onPreview, onCancel }) {
+export function AnalysisTool(props) {
+  const [method,setMethod]=useState(null);
+  const kind=method ?? props.kind;
+  return <AnalysisPanel key={kind} {...props} kind={kind} title={method?commands.Rates[method]:props.title}
+    switchRate={setMethod}/>;
+}
+
+function AnalysisPanel({ kind, title, data, run, onSelect, selected, onClose, onPreview, onCancel, switchRate }) {
   const smooth = Object.hasOwn(commands.Rates, kind) && kind !== 'rate' && kind !== 'change';
   const extra = Object.hasOwn(advanced, kind);
   const regions = ['spectral', 'azp', 'maxp', 'pam', 'inference'].includes(kind);
@@ -360,7 +372,7 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
       : smooth
       ? {
           ...tools.rate,
-          options: kind === 'risk' ? { classes: 4 } : tools.rate.options,
+          options: kind === 'risk' ? { classes: 6 } : tools.rate.options,
           value: title,
           note:
             kind === 'risk'
@@ -373,10 +385,22 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
     columns = Object.keys(data.columns);
   const pca = kind==='pca', mds=kind==='mds', embedding=pca||mds;
   const tsne=kind==='tsne';
+  const spectral=kind==='spectral', spirals=spectral && isSpirals(data);
+  const pamSample=kind==='pam' && sdohFields.every(c=>columns.includes(c));
+  const [pam,setPam]=useState(()=>pamDefaults(pamSample));
+  const centroids=kind==='pam' && !!pam.centroid;
   const banks=['CAPRAT13','Z_13','LIQASS_13','NPL_13','LLP_13','INTR_13','DEPO_13','EQLN_13','SERV_13','EXPE_13'];
   const chapter=(embedding || tsne) && banks.every(f=>columns.includes(f));
+  const isRate=smooth || kind==='rate';
+  const examples=isRate ? rateCases(columns,kind) : [];
+  const initialTheme=examples[0]?.classification || (columns.includes('sid74')?'quantile':'geoquantile');
+  const [classification,setClassification]=useState(initialTheme);
+  const fixedClasses=kind==='risk'||['box15','box30','stddev','percentile','unique'].includes(classification);
   const init = () => {
+    if (examples.length) return examples[0].x;
     if (chapter) return banks;
+    if (spirals) return ['x','y'];
+    if (pca && sdohFields.every(c=>columns.includes(c)))return sdohFields;
     if (embedding) {
       if (!config.x.every(f=>columns.includes(f))) return columns.slice(0,2);
     }
@@ -385,8 +409,9 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
     return [...new Set([...cols, ...columns])].slice(0, config.x.length);
   };
   const defaults = () =>
+    isRate && !columns.includes('sid74') ? (kind==='risk'?{classes:6}:{classes:6,scale:1}) :
     Object.fromEntries(
-      Object.entries(tsne && chapter ? {...config.options,...snePresets[0].params} : config.options).map(([k, v]) => [
+      Object.entries(spirals ? spiralDefaults(config.options) : pamSample ? {...config.options,k:8,distance:'manhattan'} : tsne && chapter ? {...config.options,...snePresets[0].params} : config.options).map(([k, v]) => [
         k,
         k === 'keys' && !v.split(', ').every((s) => data.keys.includes(s))
           ? data.keys.slice(0, v.split(', ').length).join(', ')
@@ -432,12 +457,16 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
             k === 'keys' ? v.split(',').map((s) => s.trim()) : Number(v),
           ])
         );
+    if (isRate && kind!=='risk') {
+      options.classification=classification;
+      if (fixedClasses) options.classes=classification==='unique'?5:6;
+    }
     try {
       const answer = await run({
         model: config.id.startsWith('1.') ? 'spatial_tool' : 'cluster_tool',
         method: kind,
-        x: fields,
-        options: tsne ? sneOptions(options,sne) : pca ? pcaOptions : mds && (fields.length>2 || mdsOptions.localFit || mdsOptions.power || mdsOptions.match || mdsOptions.algorithm!=='classic' || mdsOptions.transform!=='z' || mdsOptions.dimensions!==2)
+        x: centroids ? [] : fields,
+        options: spectral ? {...options,statistics:true} : kind==='pam' ? pamInput(options,pam) : tsne ? sneOptions(options,sne) : pca ? pcaOptions : mds && (fields.length>2 || mdsOptions.localFit || mdsOptions.power || mdsOptions.match || mdsOptions.algorithm!=='classic' || mdsOptions.transform!=='z' || mdsOptions.dimensions!==2)
           ? {...mdsOptions,neighbors:Number(mdsOptions.neighbors),iterations:Number(mdsOptions.iterations),epsilon:Number(mdsOptions.epsilon)} : options,
       });
       if (answer.values && answer.values.length !== data.keys.length) throw Error('Row count changed');
@@ -489,7 +518,8 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
         <h2>{title}</h2>
         <fieldset disabled={busy}>
           {embedding && <p><strong>Select Variables</strong> · {fields.length}</p>}
-          {fields.map((field, i) => (
+          {kind==='pam' && <PamSettings options={pam} change={o=>{clear();setPam(o)}}/>}
+          {!centroids && fields.map((field, i) => (
             <label key={i}>
               {extra || embedding ? 'Variable ' + (i + 1) : labels[i]}
               {(extra || embedding) && fields.length > (kind === 'tsne' || embedding ? 2 : 1) && (
@@ -520,6 +550,9 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
               </select>
             </label>
           ))}
+          {isRate && <RateSettings cases={examples} kind={kind} classification={classification}
+            preset={c=>{clear();setFields(c.x);setClassification(c.classification);setParams(defaults())}}
+            change={v=>{clear();setClassification(v)}}/>}
           {mds && <MdsSettings {...{fields,columns}} options={mdsOptions}
             change={x=>{clear();setFields(x)}} onOptions={next=>{clear();setMdsOptions(next)}}/>}
           {pca && <PcaSettings {...{fields,columns,...pcaOptions}}
@@ -528,7 +561,7 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
             <>
               <button
                 type="button"
-                hidden={kind === 'inference'}
+                hidden={kind === 'inference' || centroids}
                 data-add=""
                 disabled={fields.length >= 32 || !columns.some((c) => !fields.includes(c))}
                 style={{ marginBottom: 14 }}
@@ -542,6 +575,8 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
               {tsne && <SneSettings columns={columns} options={sne} rows={data.keys.length}
                 setOptions={value=>{clear();setSne(value)}}
                 preset={value=>{clear();setParams({...config.options,...value,seed:params.seed})}}/>}
+              {spectral && <SpectralChoices {...{spirals,params,fields}} rows={data.keys.length}
+                change={changes=>{clear();setParams({...params,...changes})}}/>}
               <Parameters
                 columns={columns}
                 kind={kind}
@@ -551,6 +586,8 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
                   setParams({
                     ...params,
                     [k]: v,
+                    ...(spirals && k==='affinity' && v==='gaussian' && +params.sigma===config.options.sigma ?
+                      {sigma:affinityChoices(data.keys.length,fields.length).sigma[0]} : {}),
                     ...(k === 'boundField' && !v ? { bound: 0 } : {}),
                     ...(k === 'upperField' && !v ? { upperBound: 0 } : {}),
                   });
@@ -559,8 +596,8 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
             </>
           ) : (
             Object.entries(params).map(([k, v]) => (
-              <label key={k}>
-                {k === 'k' && kind === 'knn' ? 'Neighbors' : settings[k]}
+              <label key={k} hidden={isRate && k==='classes' && fixedClasses}>
+                {isRate && k==='classes' ? 'Categories' : k === 'k' && kind === 'knn' ? 'Neighbors' : settings[k]}
                 <input
                   required
                   data-setting={k}
@@ -595,7 +632,9 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
                 clear();
                 setFields(init());
                 setParams(defaults());
+                if (isRate) setClassification(initialTheme);
                 if (mds) {setMdsOptions(mdsDefaults);setCategory('');}
+                if (kind==='pam') setPam(pamDefaults(pamSample));
                 if (tsne) {setSne(initialSne);setCategory('');}
                 if (pca) setPcaOptions({solver:'SVD',transform:'z'});
               }}
@@ -644,7 +683,7 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
             <dl className="asummary">
               {Object.entries(result.metrics).map(([key, value]) => (
                 <div key={key}>
-                  <dt>{metrics[key] || key}</dt>
+                  <dt>{spectral && key==='within'?'Spectral embedding · Within SS':metrics[key] || key}</dt>
                   <dd data-metric={key} title={JSON.stringify(value)}>
                     {(Array.isArray(value) ? value : [value]).map((v, i) => (
                       <React.Fragment key={i}>
@@ -672,7 +711,8 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
                       (kind === 'pam' ? i < result.metrics.sizes.length : kind !== 'inference' || i < 3) && (
                         <i className="akey" style={{ '--swatch': swatch(i) }} />
                       )}
-                    {label} · {slots.length}
+                    {result.map && <i className="akey" style={{'--swatch':result.map.legend[i].color}}/>}
+                    <span title={label}>{result.map?rateLabel(label):label}</span> · {slots.length}
                   </button>
                 ))}
               </div>
@@ -680,6 +720,8 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
             {['azp', 'maxp'].includes(kind) && (
               <RegionAudit {...{ result, params, mode, onSelect, selected: active }} />
             )}
+            {spectral && result.statistics && <SpectralSummary {...{data,run,result,onSelect}} selected={active}/>}
+            {kind==='pam' && result.distances && <PamSummary {...{data,run,result,onSelect}} selected={active}/>}
             {result.medoids && (
               <p data-medoids="">Medoid keys · {result.medoids.map((i) => data.keys[i]).join(' / ')}</p>
             )}
@@ -691,7 +733,7 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
             )}
             {regions && (
               <Regions
-                {...{ data, selected: active, onSelect, onPreview, onCancel, mode, values: result.values }}
+                {...{ data, selected: active, onSelect, onPreview, onCancel, mode, values: result.values, medoids:result.medoids }}
               />
             )}
             {tsne && !mapped && (
@@ -708,7 +750,10 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
                 )}
               </Playback>
             )}
-            {Object.hasOwn(commands.Rates, kind) && (
+            {isRate && result.map && <RateResult {...{kind,fields,data,result,run,onSelect,mode,switchRate}} selected={active}>
+              <RateMap {...{result,fields,data,onSelect,onPreview,onCancel}} selected={active}/>
+            </RateResult>}
+            {kind==='change' && (
               <RateMap {...{ result, fields, data, onSelect, onPreview, onCancel }} selected={active} />
             )}
             {(result.mds || tsne) && <MdsResults {...{result,run,data,category,setCategory,axes,chooseAxes,onSelect,angles,setAngles}}

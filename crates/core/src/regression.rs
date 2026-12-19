@@ -102,7 +102,7 @@ fn chi(stat: f64, df: usize) -> f64 {
         (v * f).clamp(0., 1.)
     }
 }
-fn ibeta(a: f64, b: f64, x: f64) -> f64 {
+pub(crate) fn ibeta(a: f64, b: f64, x: f64) -> f64 {
     if x <= 0. {
         return 0.;
     }

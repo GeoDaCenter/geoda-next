@@ -34,7 +34,12 @@ impl Spec {
     pub fn run(&self, ds: &Dataset, active: Option<&Weights>) -> Result<Value, String> {
         let model = self.model.as_str();
         match model {
+            "multivariate" => crate::multivariate20::run(ds, self.method.as_deref().unwrap_or(""), &self.x, &self.options,active),
+            "matrix" => crate::matrix19::run(ds, &self.x, &self.options),
+            "scatter" => crate::scatter19::run(ds, &self.x, &self.options),
+            "distribution" => crate::distribution19::run(ds, &self.options),
             "category_preview" => crate::category18::preview(ds, &self.options),
+            "category_sources" => Ok(crate::category18::sources(ds)),
             "spatial_tool" | "cluster_tool" => {
                 let method = self.method.as_deref().ok_or("Select an analysis")?;
                 if !self.options.is_object()
@@ -53,6 +58,12 @@ impl Spec {
                     }
                 }
             }
+            "statmap" => crate::dataset::statmaps19::run(
+                ds,
+                self.method.as_deref().ok_or("Choose a statistical map")?,
+                &self.x,
+                &self.options,
+            ),
             "geometry" => crate::dataset::geometry18::preview(
                 ds,
                 self.method.as_deref().ok_or("Choose geometry operation")?,
@@ -90,6 +101,9 @@ impl Spec {
                 self.iterations.unwrap_or(5),
                 self.delta.unwrap_or(0.02)
             )?)),
+            "kmedians" | "kmeans" if !self.options.is_null() => crate::cluster::partition::run(
+                ds, &self.x, self.k.ok_or("Specify the number of clusters")?, self.seed.unwrap_or(1), &self.options, model=="kmedians",
+            ),
             "ward" if !self.options.is_null() => crate::cluster::hierarchy::run(
                 ds,
                 &self.x,

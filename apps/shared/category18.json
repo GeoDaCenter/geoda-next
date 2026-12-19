@@ -1,0 +1,10 @@
+{
+  "geoquantile": "Quantile Map",
+  "geoequal": "Equal Intervals Map",
+  "geojenks": "Natural Breaks Map",
+  "unique": "Unique Values Map",
+  "percentile": "Percentile Map",
+  "box15": "Box Map (Hinge=1.5)",
+  "box30": "Box Map (Hinge=3.0)",
+  "stddev": "Standard Deviation Map"
+}

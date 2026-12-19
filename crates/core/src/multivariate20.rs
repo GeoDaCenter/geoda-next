@@ -1,0 +1,238 @@
+//! Vol. I §8. Every plot result stays in immutable source row order.
+//! A projection, zoom or selection never changes the data used to estimate it.
+use crate::{category18, dataset::Dataset, scatter19, theme::box_breaks, weights::Weights};
+use serde::Deserialize;
+use serde_json::{json, Value};
+
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct Options {
+    color: Option<Value>,
+    horizontal: Option<Value>,
+    vertical: Option<Value>,
+    facet: Option<String>,
+    neighbors: bool,
+    distances: bool,
+}
+
+fn theme(ds: &Dataset, request: Option<Value>) -> Result<Value, String> {
+    match request {
+        Some(v) => category18::preview(ds, &v),
+        None => Ok(Value::Null),
+    }
+}
+
+// The original GeoDa bubble plot maps a population z score to area.
+// Pi cancels in the conversion from area to radius. Constants use 10px.
+fn bubble(ds: &Dataset, fields: &[String], o: Options) -> Result<Value, String> {
+    if !(2..=3).contains(&fields.len()) {
+        return Err("Select X, Y and optionally a bubble size variable".into());
+    }
+    let color = theme(ds, o.color)?;
+    let columns: Vec<_> = fields.iter().map(|s| ds.numeric(s)).collect();
+    let valid: Vec<_> = (0..ds.keys.len())
+        .filter(|&i| columns.iter().all(|c| c[i].is_finite()))
+        .collect();
+    if valid.is_empty() {
+        return Err("No complete observations".into());
+    }
+    let mut radii = vec![None; ds.keys.len()];
+    let mut mean = 1.;
+    let mut sd = 0.;
+    if let Some(c) = columns.get(2) {
+        mean = valid.iter().map(|&i| c[i]).sum::<f64>() / valid.len() as f64;
+        let (lo, hi) = valid
+            .iter()
+            .fold((mean, mean), |(a, b), &i| (a.min(c[i]), b.max(c[i])));
+        if hi - lo > 1e-8 {
+            sd = (valid.iter().map(|&i| (c[i] - mean).powi(2)).sum::<f64>() / valid.len() as f64)
+                .sqrt();
+        }
+        if !mean.is_finite() || !sd.is_finite() {
+            return Err("Bubble sizes outside numeric range".into());
+        }
+    }
+    for &i in &valid {
+        radii[i] = Some(if sd == 0. {
+            10.
+        } else {
+            (509. + 300. * ((columns[2][i] - mean) / sd)).max(9.).sqrt()
+        });
+    }
+    Ok(json!({"color":color,"radii":radii,"mean":mean,"sd":sd,"n":valid.len()}))
+}
+
+// Search by the widest attribute, and prune candidates by their lower bound
+// in that dimension. No n-by-n distance matrix is needed. The same complete
+// cases are used for the 1D, 2D and 3D comparisons.
+fn closest(columns: &[Vec<f64>], rows: &[usize]) -> Result<Value, String> {
+    let span = |col: &Vec<f64>| {
+        let (lo, hi) = rows
+            .iter()
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), &i| {
+                (l.min(col[i]), h.max(col[i]))
+            });
+        hi - lo
+    };
+    let axis = columns
+        .iter()
+        .max_by(|a, b| span(a).total_cmp(&span(b)))
+        .unwrap();
+    let mut sorted = rows.to_vec();
+    sorted.sort_unstable_by(|&a, &b| axis[a].total_cmp(&axis[b]).then(a.cmp(&b)));
+    let mut best = f64::INFINITY;
+    let mut pair = [usize::MAX; 2];
+    for (j, &a) in sorted.iter().enumerate() {
+        for &b in &sorted[j + 1..] {
+            if axis[b] - axis[a] > best {
+                break;
+            }
+            let distance = columns.iter().fold(0_f64, |r, c| r.hypot(c[a] - c[b]));
+            let ids = [a.min(b), a.max(b)];
+            if distance < best || (distance == best && ids < pair) {
+                best = distance;
+                pair = ids;
+            }
+            if best == 0. {
+                break;
+            }
+        }
+    }
+    if !best.is_finite() {
+        return Err("Closest pair distance is outside numeric range".into());
+    }
+    Ok(
+        json!({"dimensions":columns.len(),"slots":pair,"distance":best,"grid":10usize.pow(columns.len() as u32)}),
+    )
+}
+
+fn cube(
+    ds: &Dataset,
+    fields: &[String],
+    o: Options,
+    active: Option<&Weights>,
+) -> Result<Value, String> {
+    if fields.len() != 3 {
+        return Err("Choose X, Y and Z variables".into());
+    }
+    let c: Vec<_> = fields.iter().map(|f| ds.numeric(f)).collect();
+    let rows: Vec<_> = (0..ds.keys.len())
+        .filter(|&i| c.iter().all(|col| col[i].is_finite()))
+        .collect();
+    if rows.is_empty() {
+        return Err("No complete observations".into());
+    }
+    let mut pairs = Vec::new();
+    if o.distances {
+        if rows.len() < 2 {
+            return Err("Closest pairs require at least two complete rows".into());
+        }
+        for d in 1..=3 {
+            pairs.push(closest(&c[..d], &rows)?);
+        }
+    }
+    let neighbors = if o.neighbors {
+        let w = active.ok_or("Activate a spatial weights matrix first")?;
+        if w.keys != ds.keys {
+            return Err("Weights belong to a different layer".into());
+        }
+        Some(&w.neighbors)
+    } else {
+        None
+    };
+    Ok(json!({"n":rows.len(),"pairs":pairs,"neighbors":neighbors}))
+}
+
+fn conditional(ds: &Dataset, fields: &[String], o: Options) -> Result<Value, String> {
+    let facet = o.facet.as_deref().unwrap_or("scatter");
+    if !matches!(facet, "scatter" | "box" | "histogram" | "map")
+        || fields.len() != if facet == "scatter" { 2 } else { 1 }
+    {
+        return Err("Choose a conditional plot type and matching variables".into());
+    }
+    let horizontal = theme(ds, o.horizontal)?;
+    let vertical = theme(ds, o.vertical)?;
+    if horizontal.is_null() && vertical.is_null() {
+        return Err("Choose at least one condition".into());
+    }
+    let color = theme(ds, o.color)?;
+    let bins = |axis: &Value| -> Vec<usize> {
+        axis["theme"]["legend"]
+            .as_array()
+            .map(|entries| {
+                entries
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, e)| {
+                        (e["count"].as_u64().unwrap_or(0) > 0 && e["label"] != "No data")
+                            .then_some(i)
+                    })
+                    .collect()
+            })
+            .unwrap_or_else(|| vec![0])
+    };
+    let cols = bins(&horizontal);
+    let rows = bins(&vertical).into_iter().rev().collect::<Vec<_>>();
+    if cols.is_empty() || rows.is_empty() || cols.len() * rows.len() > 64 {
+        return Err("Choose conditions with 1 to 64 nonempty axis combinations".into());
+    }
+    let locate = |axis: &Value, levels: &[usize], i: usize| {
+        if axis.is_null() {
+            return Some(0);
+        }
+        let class = axis["classes"][i].as_u64()? as usize;
+        levels.iter().position(|&k| k == class)
+    };
+    let values: Vec<_> = fields.iter().map(|f| ds.numeric(f)).collect();
+    let mut groups = vec![Vec::new(); cols.len() * rows.len()];
+    for i in 0..ds.keys.len() {
+        if values.iter().any(|col| !col[i].is_finite()) {
+            continue;
+        }
+        if let (Some(x), Some(y)) = (locate(&horizontal, &cols, i), locate(&vertical, &rows, i)) {
+            groups[y * cols.len() + x].push(i);
+        }
+    }
+    let mut panels = Vec::new();
+    for ids in &groups {
+        let mut panel = json!({"slots":ids});
+        if !ids.is_empty() {
+            if facet == "scatter" {
+                panel["fit"] =
+                    scatter19::run(ds, fields, &json!({"selected":ids}))?["selected"].take();
+            } else if facet == "box" {
+                let mut sorted: Vec<_> = ids.iter().map(|&i| values[0][i]).collect();
+                sorted.sort_unstable_by(f64::total_cmp);
+                let cuts = box_breaks(&sorted, 1.5)?;
+                panel["box"] = json!({"min":sorted[0],"max":sorted.last(),"q1":cuts[1],
+                    "median":cuts[2],"q3":cuts[3],"lower":cuts[0],"upper":cuts[4],
+                    "iqr":cuts[3]-cuts[1]});
+            }
+        }
+        panels.push(panel);
+    }
+    Ok(
+        json!({"horizontal":horizontal,"vertical":vertical,"cols":cols,"rows":rows,"panels":panels,"color":color}),
+    )
+}
+
+pub(super) fn run(
+    ds: &Dataset,
+    method: &str,
+    fields: &[String],
+    raw: &Value,
+    active: Option<&Weights>,
+) -> Result<Value, String> {
+    let allowed = ds.numeric_names();
+    if fields.iter().any(|f| !allowed.contains(f)) {
+        return Err("Choose numeric variables".into());
+    }
+    let opts: Options = serde_json::from_value(raw.clone()).map_err(|e| e.to_string())?;
+    match method {
+        "bubble" => bubble(ds, fields, opts),
+        "3d" => cube(ds, fields, opts, active),
+        "conditional" => conditional(ds, fields, opts),
+        "pcp" if fields.len() >= 2 => Ok(json!({"color":theme(ds,opts.color)?})),
+        _ => Err("Choose a multivariate plot and its variables".into()),
+    }
+}

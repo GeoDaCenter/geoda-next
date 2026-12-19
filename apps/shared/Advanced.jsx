@@ -114,7 +114,7 @@ export function Parameters({ kind, params, change, columns }) {
 const palette = ['#227f89', '#a74970', '#6b67b5', '#c19235', '#277aa9', '#659144', '#8d5036', '#526181'];
 export const swatch = (i) => palette[i] || 'hsl(' + Math.round((i * 137.5) % 360) + ' 47% 46%)';
 
-export function Regions({ data, values, selected, onSelect, onPreview, onCancel, mode }) {
+export function Regions({ data, values, selected, onSelect, onPreview, onCancel, mode, medoids }) {
   const shapes = useMemo(() => buildGeometry(data.geometry), [data.geometry]);
   const brush = useMapBrush(shapes, { onSelect, onPreview, onCancel });
   if (!shapes.some(Boolean)) return null;
@@ -125,7 +125,8 @@ export function Regions({ data, values, selected, onSelect, onPreview, onCancel,
           if (!shape) return null;
           const props = {
             'data-slot': i,
-            fill: selected.has(i) ? '#ff6313' : values[i] === 0 ? '#bcc5cc' : swatch(values[i] - 1),
+            'data-medoid': medoids?.includes(i) || undefined,
+            fill: selected.has(i) ? '#ff6313' : medoids?.includes(i) ? '#13202b' : values[i] === 0 ? '#bcc5cc' : swatch(values[i] - 1),
             stroke: 'white',
             strokeWidth: 0.55,
             opacity: selected.size && !selected.has(i) ? 0.55 : 1,
@@ -133,7 +134,7 @@ export function Regions({ data, values, selected, onSelect, onPreview, onCancel,
           };
           const title = (
             <title>
-              {data.keys[i]} · {values[i]}
+              {data.keys[i]+' · '+values[i]}
             </title>
           );
           return Array.isArray(shape) ? (

@@ -9,7 +9,7 @@ BOOKS = {
     "ItalyBanks": (261, [1,2], "Italy · 2011–17", "Community bank balance sheets", "idd"),
     "ChicagoCCA": (77, [1,2], "Chicago · 2020", "Community areas and population by district", "area_num_1"),
     "ChicagoSDOH": (791, [1,2], "Chicago · 2014", "Social determinants of health by census tract", "geoid10"),
-    "Spirals": (300, [1,2], "Synthetic", "Three intertwined point clusters", "id"),
+    "Spirals": (300, [1,2], "Synthetic", "Two interlocking point spirals", "id"),
 }
 
 

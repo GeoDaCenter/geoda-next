@@ -1,10 +1,13 @@
 const { BrowserWindow, Menu, ipcMain, screen, shell, dialog } = require('electron');
 const path = require('node:path');
 const groups = require('../shared/commands.json');
+const {calculatorSpec,rateTools}=require('../shared/rates19.cjs');
 const conditional = require('../shared/conditional.json');
+const maps = require('../shared/statmaps19.json');
 const geometry = require('../shared/geometry18.json');
-const labels = Object.assign({}, ...Object.values(groups),Object.fromEntries(Object.entries(geometry).map(([k,v])=>[k,v.label])));
-module.exports = function studies({ send, sample, toolbar, state, click, tableTool, savePca, saveMds, saveShape }) {
+const methods18 = require('../shared/category18.json');
+const labels = Object.assign({categories:'Category Editor'},maps, ...Object.values(groups),Object.fromEntries(Object.entries(geometry).map(([k,v])=>[k,v.label])));
+module.exports = function studies({ send, sample, toolbar, state, click, tableTool, savePca, saveMds, saveShape, saveCategories }) {
   const views = new Map(),
     pending = new Map();
   let serial = 0;
@@ -24,7 +27,8 @@ module.exports = function studies({ send, sample, toolbar, state, click, tableTo
         owner: v.id,
         kind: v.kind,
         facet: v.facet,
-        probe: process.env.GEODA_M5 === '1',
+        ...(['categories','HISTOGRAM'].includes(v.kind)?{theme:s.theme}:{}),
+        probe: process.env.GEODA_M5 === '1' || process.env.GEODA_BOOK20 === '1',
       });
   }
   function cancel(v) {
@@ -39,7 +43,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, tableTo
   function open(kind, facet) {
     if (kind === 'conditional' && !Object.hasOwn(conditional, facet)) return;
     if (!state() || !Object.hasOwn(labels, kind) || !toolbar()) return;
-    if (['SCATTER', 'HISTOGRAM', 'spatial-open'].includes(kind)) return click(kind);
+    if (kind === 'spatial-open') return click(kind);
     const area = screen.getDisplayMatching(toolbar().getBounds()).workArea;
     const width = Math.min(area.width, 1090),
       height = Math.min(area.height - 210, 716);
@@ -71,13 +75,14 @@ module.exports = function studies({ send, sample, toolbar, state, click, tableTo
     });
     win.loadFile(path.join(__dirname, 'study.html'));
   }
-  ipcMain.on('open-study', (e, kind) => {
+  ipcMain.on('open-study', (e, kind, facet) => {
     if (e.sender === toolbar()?.webContents && e.senderFrame === e.sender.mainFrame) {
       if (kind === 'conditional' || kind === 'clusters') {
         Menu.buildFromTemplate(kind === 'conditional' ? facets() : items(groups.Clusters)).popup({
           window: toolbar(),
         });
-      } else open(kind);
+      } else if (kind==='categories') open(kind,facet==='save'?'save':'edit');
+      else open(kind);
     }
   });
   ipcMain.on('study-ready', (e) => {
@@ -86,21 +91,30 @@ module.exports = function studies({ send, sample, toolbar, state, click, tableTo
   });
   ipcMain.handle('study-query', (e, epoch, spec) => {
     const v = find(e);
+    const category=v?.kind==='categories' && v.epoch===epoch && state()?.epoch===epoch;
+    if (spec?.model==='plot_selection' && ['HISTOGRAM','box','SCATTER'].includes(v?.kind) &&
+        !v.busy && v.epoch===epoch && state()?.epoch===epoch) return tableTool('indicator');
+    if (category && !v.busy && spec?.model==='save_categories') return saveCategories(epoch,spec.categories);
     if (v && Object.hasOwn(geometry,v.kind) && !v.busy && v.epoch===epoch && state()?.epoch===epoch) {
       if(spec?.model==='save_shape' && (v.kind==='centers' ? ['mean','centroid'].includes(spec.method) :
           v.kind==='thiessen' && spec.method==='thiessen')) return saveShape(epoch,spec);
       if(spec?.model==='shape_fields' && v.kind!=='tree') return saveMds(epoch,spec);
     }
-    if (spec?.model==='save_mds' && ['mds','tsne','ward','kmeans','pam'].includes(v?.kind) && !v.busy &&
+    if (spec?.model==='save_rates' && v && Object.hasOwn(rateTools,v.kind) && !v.busy &&
+        v.epoch===epoch && state()?.epoch===epoch) return saveMds(epoch,spec);
+    if (spec?.model==='save_mds' && ['mds','tsne','ward','kmeans','kmedians','pam','spectral'].includes(v?.kind) && !v.busy &&
         v.epoch===epoch && state()?.epoch===epoch)
       return saveMds(epoch,spec);
+    if (spec?.model==='save_colocation' && v?.kind==='colocation' && !v.busy &&
+        v.epoch===epoch && state()?.epoch===epoch) return saveMds(epoch,spec);
     if (spec?.model==='save_pca' && v?.kind==='pca' && !v.busy &&
         v.epoch===epoch && state()?.epoch===epoch)
       return savePca(epoch,spec);
     if (
       !v ||
       state()?.epoch !== epoch ||
-      !['ols', 'lag', 'error', 'kmeans', 'ward', 'lowess', 'data', 'geometry', 'spatial_tool', 'cluster_tool'].includes(spec?.model)
+      (!(category && ['category_preview','category_edit','category_sources'].includes(spec?.model)) &&
+        !['ols', 'lag', 'error', 'kmeans', 'kmedians', 'ward', 'lowess', 'scatter', 'matrix', 'data', 'distribution', 'geometry', 'statmap', 'spatial_tool', 'cluster_tool'].includes(spec?.model))
     )
       throw Error('Unavailable study');
     if (v.busy) throw Error('Please wait for the current calculation.');
@@ -108,7 +122,8 @@ module.exports = function studies({ send, sample, toolbar, state, click, tableTo
     return new Promise((resolve, reject) => {
       const request = ++serial;
       pending.set(request, { v, resolve, reject });
-      send({ op: 'study', request, epoch, spec });
+      if(spec.model==='category_edit') send({op:'categories',epoch,request,edit:spec.edit??null});
+      else send({ op: 'study', request, epoch, spec });
     }).finally(() => {
       v.busy = false;
     });
@@ -180,6 +195,16 @@ module.exports = function studies({ send, sample, toolbar, state, click, tableTo
         tool('Merge…','merge'), tool('Aggregate','group'), tool('Calculator','calculate'), tool('SQL Editor','sql'),
       ] },
       { label: 'Map', submenu: [{ label: 'Map', click: () => click('MAP') },
+        ...Object.entries(methods18).map(([method,label])=>!method.startsWith('geo')?
+          {label,id:'map-'+method,click:()=>open('categories',{method,k:method==='unique'?5:6})}:
+          {label,submenu:Array.from({length:9},(_,i)=>({label:String(i+2),id:'map-'+method+'-'+(i+2),
+            click:()=>open('categories',{method,k:i+2})}))}),
+        {label:'Custom Breaks',submenu:[
+          {label:'Create New Custom',id:'map-custom-new',click:()=>open('categories','new')},
+          {label:'Category Editor',id:'map-custom-edit',click:()=>open('categories','edit')},
+        ]},
+        {label:'Save Categories',id:'map-categories-save',click:()=>open('categories','save')},
+        ...items(maps),
         ...Object.entries(geometry).map(([kind,{label,actions}])=>({label,submenu:Object.entries(actions).map(
           ([action,text])=>({label:text,id:'map-'+kind+'-'+action,click:()=>open(kind,action)})
         )})),
@@ -209,6 +234,14 @@ module.exports = function studies({ send, sample, toolbar, state, click, tableTo
   return {
     views,
     open,
+    tableRates(epoch,settings,win) {
+      const spec=calculatorSpec(settings);
+      return new Promise((resolve,reject)=>{
+        const request=++serial;
+        pending.set(request,{v:{win},resolve,reject});
+        send({op:'study',request,epoch,spec});
+      });
+    },
     menu,
     publish(s) {
       for (const v of views.values()) {

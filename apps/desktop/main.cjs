@@ -106,6 +106,10 @@ async function applyEdit(epoch, edit, valid) {
     await staged?.cleanup();
   }
 }
+ipcMain.handle('table-rates', (event, {epoch, settings}) => {
+  if (!fromTable(event, epoch) || loading) throw Error('Inactive table.');
+  return studies.tableRates(epoch, settings, table);
+});
 ipcMain.handle('table-sql', (event, message) => {
   // Remounting after a commit unmounts the old editor after its session
   // has already been closed. Never let that cleanup close the new session.
@@ -323,12 +327,15 @@ ipcMain.on('theme', (event, epoch, settings) => {
     return;
   const { x, y, field, method, k } = settings;
   if (
+    typeof method!=='string' ||
     ![x, y, field].every((name) => latest.theme.columns.includes(name)) ||
-    !['quantile', 'equal', 'jenks', 'unique', 'box15', 'box30'].includes(method) ||
-    (method.startsWith('box') && k !== 6) ||
+    !(Object.hasOwn(require('../shared/category18.json'),method) ||
+      ['quantile', 'equal', 'jenks', 'box15', 'box30'].includes(method) ||
+      latest.theme.profiles?.some(p=>'custom:'+p.title===method)) ||
+    (['box15','box30','stddev','percentile'].includes(method) && k !== 6) ||
     !Number.isInteger(k) ||
     k < 2 ||
-    k > 9
+    k > (method.startsWith('geo')||method.startsWith('custom:')?10:9)
   )
     return;
   if (settings.legend !== undefined) {
@@ -363,19 +370,26 @@ function tableTool(id) {
 function selectionMenu(context) {
   const {epoch,window} = context;
   if (closing || loading || !latest || epoch !== latest.epoch) return;
-  const {shapes,mapTools,popupTemplate} = require('../shared/Brush17.cjs');
+  const {shapes,mapTools,rateTools,popupTemplate} = require('../shared/Brush17.cjs');
   const choose=id=>{
     if (closing || loading || epoch!==latest?.epoch) return;
     if (Object.hasOwn(shapes,id)) send({op:'selectionshape',epoch,window,shape:id});
     else if (id==='indicator') tableTool(id);
     else if (id==='invert') send({op:'action',epoch,action:'INVERT',base:latest.rev});
     else if (id==='background') send({op:'layer',epoch,edit:{action:id,index:0,value:!context.background}});
+    else if (id==='mapType') studies.open('categories',{method:'geoquantile',k:5});
+    else if (id==='saveCategories') studies.open('categories','save');
+    else if (id==='editCategories') studies.open('categories','edit');
+    else if (Object.hasOwn(rateTools,id)) studies.open(id);
     else if (Object.hasOwn(mapTools,id)) studies.open(id,mapTools[id][1]);
   };
   require('electron').Menu.buildFromTemplate(popupTemplate(context,choose)).popup({window:win});
 }
 const studies = require('./studies.cjs')({
   send,
+  saveCategories(epoch,categories) {
+    return applyEdit(epoch,{categories},()=> !closing && latest?.epoch===epoch);
+  },
   saveShape(epoch, {name,method,epsg}) {
     return applyEdit(epoch,{name,shape:{kind:'derived',method,epsg}},()=> !closing && latest?.epoch===epoch);
   },

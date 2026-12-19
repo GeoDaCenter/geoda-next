@@ -92,20 +92,26 @@ CASES=[
 ]
 
 
+changes=[('brush17',['cases',2,3],0,editing),('geometry18',['edges'],75,geometry),
+        ('assign18',['unmatched',2],'38',geometry),('native-visit18',['mds','saved',1],0,dimensions),
+        ('sne18',['cases','0','options','theta'],.4,embedding)]
+
+
 def verify(folder):
-    reports={k:read(folder/(k+'.json')) for k in NAMES}
+    return run_gate(folder,NAMES,IMAGES,CASES,changes,'visit18')
+
+
+def run_gate(folder,names,images,cases,changes,ui):
+    reports={k:read(folder/(k+'.json')) for k in names}
     check(all(o['passed'] is True for o in reports.values()),'missing result')
-    check(reports['native-visit18']==reports['web-visit18'],'host UI differences')
+    check(reports['native-'+ui]==reports['web-'+ui],'host UI differences')
     index=read(INDEX)
     results={}
-    for chapter,ids,case in CASES:
+    for chapter,ids,case in cases:
         sections=[chapter[0]+'/'+s for s in ids.split()]
         check(all(s in index for s in sections),'unknown section')
         results[chapter]=dict(sections=sections,result=case(reports))
         print('PASS',chapter,case.__name__)
-    changes=[('brush17',['cases',2,3],0,editing),('geometry18',['edges'],75,geometry),
-        ('assign18',['unmatched',2],'38',geometry),('native-visit18',['mds','saved',1],0,dimensions),
-        ('sne18',['cases','0','options','theta'],.4,embedding)]
     for name,keys,bad,case in changes:
         copy=deepcopy(reports)
         target=copy[name]
@@ -118,8 +124,8 @@ def verify(folder):
             continue
         raise ValueError('missed mutation '+name)
     return dict(passed=True,scope='selected textbook exercises',checks=results,negativeControls=len(changes),
-                evidence={k:digest(folder/(k+'.json')) for k in NAMES},
-                screenshots={k:digest(folder/(k+'.png')) for k in IMAGES})
+                evidence={k:digest(folder/(k+'.json')) for k in names},
+                screenshots={k:digest(folder/(k+'.png')) for k in images})
 
 
 if __name__=='__main__':

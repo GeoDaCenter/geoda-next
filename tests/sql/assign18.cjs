@@ -91,7 +91,8 @@ async function exercise(make,createTools,payload) {
     assert(error<1e-10,error);
     hosts[name]={error,assigned:sa.keys.length-unmatched.length,total:sc.values.reduce((a,b)=>a+b),failures};
   }
-  assert.equal(unmatched.length,3);
+  assert.deepEqual(unmatched.slice().sort(),['12008441','12202245','12206880']);
+  assert.equal(different.length,30);
   fs.writeFileSync(path.join(out,'assign18.json'),JSON.stringify({passed:true,unmatched,different,hosts},null,2)+'\n');
   console.log('PASS Spatial Assign, Spatial Count and multi-field aggregates',hosts);
 })().catch(e=>{console.error(e);process.exitCode=1;});

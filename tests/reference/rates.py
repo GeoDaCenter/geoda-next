@@ -1,4 +1,4 @@
-"""GeoDa rate routines on complete SIDS observations. Supply independently built Queen adjacency."""
+"""GeoDa rate routines on complete observations. Supply independently built Queen adjacency."""
 from collections import defaultdict
 from hashlib import sha256
 from pathlib import Path
@@ -54,11 +54,11 @@ def original(name):
     return subprocess.check_output(['git','-C',ROOT.parent/'geoda','show',REV+':'+name])
 
 
-def generate():
+def generate(sample='SIDS', fields=(('sid74', 'bir74'), ('sid79', 'bir79')), scale=1000, classes=4):
     source = original('ShapeOperations/RateSmoothing.cpp')
     code = source.decode().split('bool GdaAlgs::RateSmoother_ExcessRisk',1)[1]
     code = 'bool RateSmoother_ExcessRisk'+code.replace('bool GdaAlgs::','bool ')
-    raw = (ROOT/'assets/demo/SIDS.geojson').read_bytes()
+    raw = (ROOT/'assets/demo'/(sample+'.geojson')).read_bytes()
     rows = json.loads(raw)['features']
     touches = defaultdict(set)
     graph = [set() for f in rows]
@@ -82,16 +82,15 @@ def generate():
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(['clang++','-std=c++17','-ffp-contract=off','-x','c++','-','-o','rates'],
                        cwd=tmp,input=HEADER+code+DRIVER,text=True,check=True)
-        for year in ['74','79']:
-            e,p = 'sid'+year,'bir'+year
+        for e,p in fields:
             lines = [len(rows)]
             for r,ids in zip(rows,graph):
                 lines.extend([r['properties'][p],r['properties'][e],len(ids),*sorted(ids)])
             output = subprocess.check_output(['./rates'],cwd=tmp,input=' '.join(map(str,lines)),text=True)
             for kind,line in zip(methods,output.splitlines()):
-                opts = dict(classes=4)
+                opts = dict(classes=classes)
                 if kind!='risk':
-                    opts.update(scale=1000)
+                    opts.update(scale=scale)
                 values = [float(a)*opts.get('scale',1) for a in line.split()]
                 if len(values)!=len(rows):
                     raise ValueError('rate reference shape')

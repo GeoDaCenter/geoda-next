@@ -4,6 +4,7 @@ import { Export17 } from './Export17.jsx';
 import { MergeSettings } from './Merge17.jsx';
 import { initialMerge, mergePreview } from './Merge17.mjs';
 import { Calculator17 } from './Calculator17.jsx';
+import { rateFields } from './rates19.cjs';
 import { dateFormula, dates, formats, formula, enumerate } from './Calculator17.mjs';
 import { groups } from './group17.cjs';
 import { rowSlots } from './SqlRows.mjs';
@@ -295,11 +296,14 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
   const [expression, setExpression] = useState('');
   const [settings, setSettings] = useState({mode:'expression'});
   let calculated = expression, warning = '';
-  if (tool==='calculate' && !['expression','date'].includes(settings.mode)) {
+  const rates=tool==='calculate' && settings.mode==='rates';
+  if (tool==='calculate' && !rates && !['expression','date'].includes(settings.mode)) {
     try { calculated = formula(settings); }
     catch (e) { warning = e.message; calculated = ''; }
   }
   function update(next) {
+    if (next.mode==='rates' && (!field.trim() || (rates && field===rateFields[settings.op])))
+      setField(rateFields[next.op]);
     setResult(null);
     setError('');
     setSettings(next);
@@ -388,7 +392,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
     (!(relation || grouped) || aggregate === 'count' || !!variable) &&
     (!(spatial && method === 'buffer') || (Number.isFinite(+distance) && +distance !== 0)) &&
     (!layer || statement) &&
-    (tool !== 'calculate' || calculated.trim());
+    (tool !== 'calculate' || (rates ? settings.x && settings.y : calculated.trim()));
   const request = (payload) => client.sql({ epoch, op: 'tools', request: payload });
   const fail = (e) => setError(e.message || String(e));
 
@@ -472,6 +476,11 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
     setResult(null);
     execute(async (current) => {
       const name = field.trim();
+      if (rates) {
+        const {keys,values}=await client.rates({epoch,settings});
+        if (current()) setResult(toolPreview({field:name,keys,values,sourceKeys:keys},stats.rows));
+        return;
+      }
       const params = merging ? merge : spatial
         ? {
             method, name,

@@ -51,6 +51,50 @@ impl Graph {
         }
     }
 
+    fn neighbors(&self, j: usize, mut add: impl FnMut(usize)) {
+        match self {
+            Self::Knn(a) => {
+                for &(other, _) in &a[j] {
+                    add(other);
+                }
+            }
+            Self::Full(a) => {
+                for (other, &w) in a[j].iter().enumerate() {
+                    if w > 0. {
+                        add(other);
+                    }
+                }
+            }
+        }
+    }
+
+    // Isolates have L_ii = 1. Each other connected component adds one
+    // zero eigenvalue. More than k such modes makes the embedding nonunique.
+    pub(super) fn components(&self, degrees: &[f64]) -> (usize, usize) {
+        let mut done = vec![false; degrees.len()];
+        let mut count = 0;
+        let mut edges = 0;
+        let mut stack = Vec::new();
+        for (i, &degree) in degrees.iter().enumerate() {
+            if done[i] || degree == 0. {
+                continue;
+            }
+            count += 1;
+            done[i] = true;
+            stack.push(i);
+            while let Some(j) = stack.pop() {
+                self.neighbors(j, |other| {
+                    edges += 1;
+                    if !done[other] {
+                        done[other] = true;
+                        stack.push(other);
+                    }
+                });
+            }
+        }
+        (count, edges / 2)
+    }
+
     fn nullspace(&self, degrees: &[f64], k: usize) -> Result<Rows, String> {
         let mut done = vec![false; degrees.len()];
         let mut q = Vec::new();
@@ -66,26 +110,12 @@ impl Graph {
             done[i] = true;
             while let Some(j) = stack.pop() {
                 v[j] = degrees[j].sqrt();
-                let mut add = |other: usize| {
+                self.neighbors(j, |other: usize| {
                     if !done[other] {
                         done[other] = true;
                         stack.push(other)
                     }
-                };
-                match self {
-                    Self::Knn(a) => {
-                        for &(other, _) in &a[j] {
-                            add(other);
-                        }
-                    }
-                    Self::Full(a) => {
-                        for (other, &w) in a[j].iter().enumerate() {
-                            if w > 0. {
-                                add(other);
-                            }
-                        }
-                    }
-                }
+                });
             }
             let norm = dot(&v, &v).sqrt();
             for x in &mut v {
