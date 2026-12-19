@@ -1,0 +1,42 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/15": {
+      "sections": [
+        "1/15.3.2.2",
+        "1/15.4.1",
+        "1/15.4.2",
+        "1/15.4.3",
+        "1/15.4.3.1"
+      ],
+      "result": {
+        "cpp": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+        "distinct": 6579,
+        "legacy": 197151,
+        "selfPairs": 3947,
+        "linked": {
+          "euclidean": 44,
+          "cityblock": 37,
+          "rootL1": 47
+        },
+        "closest": [
+          "8",
+          "30"
+        ],
+        "diagonal": 719092.3881843567,
+        "diagonalCount": 27338
+      }
+    }
+  },
+  "negativeControls": 17,
+  "evidence": {
+    "native-visit80": "f671c662dc721c46e227f5a52ec6645a9d264f4fa0d3cedab9bd225093806039",
+    "web-visit80": "9aaec999a9f24fe962f0e92f0f7c63cccaf5004b2f431051c71348436522c6cd"
+  },
+  "screenshots": {
+    "draws80": "530d170600bc233aac06cc3ea91954e071bd89f4280a8897a9f1552f6329e8eb",
+    "euclidean80": "d9c31d7f6ddef2172f5d5e0b1e1f21b6eb5dab7950f76b470f89eb0c1001c9fc",
+    "legacy80": "f45a909689d307bb5f55590c8806926d3a32bfe6991377190a9a0ae8dc405d70"
+  }
+}

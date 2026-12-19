@@ -1,4 +1,5 @@
 import React,{useState,useMemo} from 'react';
+import {scoreMap, ScoreLegend, ZoomTree} from './Scores78.jsx';
 import {Hierarchy56} from './Hierarchy56.jsx';
 import {Reachability51} from './Reachability51.jsx';
 import {HeatMenu51,HeatCircles51} from './HeatMenu51.jsx';
@@ -105,7 +106,7 @@ function layout(points){
   const scale=300/(Math.max(right-left,top-bottom)||1);
   return {xy:points.map(([a,b])=>[175+(a-(right+left)/2)*scale,175-(b-(top+bottom)/2)*scale]),scale};
 }
-function Points({data,result:r,selected,layer,color,opacity,graph,show,settings,...link}){
+function Points({data,result:r,selected,layer,color,opacity,graph,show,settings,score,...link}){
   const {xy,scale}=useMemo(()=>layout(r.points),[r.points]);
   const brush=useMapBrush(xy,link);
   const heat=!!r.counts;
@@ -122,8 +123,8 @@ function Points({data,result:r,selected,layer,color,opacity,graph,show,settings,
       const active=selected.has(i),g=groups?.[i];
       const strength=r.hierarchy?.[layer]?.[i];
       return <circle key={i} data-slot={i} data-cluster={g} cx={x} cy={y} r={active?3.1:heat&&!groups?1.6:g?2.5:1.9}
-        opacity={active?1:(selected.size?.45:1)*(strength==null?1:.13+.87*strength)}
-        fill={active?hi:heat&&!groups?'#172638':palette(g)} stroke={active?'#743814':'#fff'} strokeWidth=".35"
+        opacity={active?1:(selected.size?.45:1)*(score||strength==null?1:.13+.87*strength)}
+        fill={active?hi:score?score.colors[i]:heat&&!groups?'#172638':palette(g)} stroke={active?'#743814':'#fff'} strokeWidth=".35"
         onClick={e=>link.onSelect([i],mode(e))}>
         <title>{data.keys[i]+' · '+(heat?(groups?(g?'Cluster '+g:'Noise')+' · ':'')+r.counts[i]+' points · radius '+fmt(widths[i]):
             (g?'Cluster '+g:'Noise')+' · core '+fmt(r.core[i]))+
@@ -159,7 +160,7 @@ function Condensed({result:r,selected,onSelect}){
   parent.forEach((p,i)=>{for(;;){hits[p].push(i);if(!p)break;p=branches[p].parent;}});
   return <details open className="d30-panel"><summary>Condensed Tree · λ</summary>
     <small>Each column shows the life of a branch. Select a bar to brush its members. Ovals mark the retained clusters.</small>
-    <svg data-condensed="" viewBox={'0 0 '+(step*branches.length+40)+' 240'}>
+    <ZoomTree width={step*branches.length+40}>
       {branches.map((b,i)=>i?<path key={i} d={'M'+branchesX(b.parent)+' '+y(b.birth)+'H'+branchesX(i)}
         stroke="#8aa8b8" fill="none"/>:null)}
       {branches.map((b,i)=>{
@@ -173,7 +174,7 @@ function Condensed({result:r,selected,onSelect}){
           <title>{b.size+' observations · stability '+fmt(b.stability)+' · λ '+fmt(b.birth)+'–'+fmt(b.death)}</title>
         </g>;
       })}
-    </svg>
+    </ZoomTree>
   </details>;
 }
 
@@ -184,6 +185,7 @@ export function DensityResults({data,result:r,o,fields,run,selected,onSelect,onP
   const heat=o.method==='heat',hdb=o.method==='hdbscan';
   const [menu,popup]=useState(false);
   const [settings,configure]=useState({single:false,top:false,stroke:null,core:'',group:'',radius:null});
+  const score=useMemo(()=>scoreMap(r.hierarchy,layer),[r.hierarchy,layer]);
   const eligible=heat||(hdb&&r.points[0].length===2);
   const group=heat&&settings.group?data.columns[settings.group]:null;
   const chosen=useMemo(()=>{
@@ -222,6 +224,7 @@ export function DensityResults({data,result:r,o,fields,run,selected,onSelect,onP
         <option value="outlier">GLOSH outlier score</option><option value="core">Heat Map · {settings.core|| (settings.radius!=null?'uniform bandwidth':'core distance')}</option>
       </select>
     </label>}
+    {score&&<ScoreLegend {...{score,selected:active,onSelect,mode}}/>}
     {(heat||layer==='core')&&<div className="top21">
       <label><input type="checkbox" checked={show} onChange={e=>setShow(e.target.checked)}/> Display Heat Map</label>
       {heat&&(!group||settings.single)&&<label>Change Fill Color<input type="color" value={color} onChange={e=>tint(e.target.value)}/></label>}
@@ -239,10 +242,10 @@ export function DensityResults({data,result:r,o,fields,run,selected,onSelect,onP
       coreField:heat?o.coreField:settings.core,uniform:heat?r.radius:settings.radius??r.bandwidth,clustered:!heat||!!group}}
       activate={()=>switchLayer('core')} onClose={()=>popup(false)} setColor={tint} update={configure} style={settings}/>}
     <div className="d30-maps" onContextMenu={eligible?e=>{e.preventDefault();popup(true)}:undefined}>
-      {r.points[0].length===2&&<section><h3>{group?'Cluster Map':heat?'Heat Map':o.source==='mds'?'MDS · V1s × V2s':hdb?'Cluster Map · input coordinates':'Clustering coordinates'}</h3>
-        <Points {...{data,result:r,layer,color,opacity,graph,show,settings,...link}}/></section>}
+      {r.points[0].length===2&&<section><h3>{score?score.name:group?'Cluster Map':heat?'Heat Map':o.source==='mds'?'MDS · V1s × V2s':hdb?'Cluster Map · input coordinates':'Clustering coordinates'}</h3>
+        <Points {...{data,result:r,layer,color,opacity,graph,show,settings,score,...link}}/></section>}
       {!heat&&(o.source==='mds'||o.source==='fields')&&<section><h3>{hdb?'Geographic locations':'Cluster Map'}</h3>
-        <Regions {...{data,values:r.values,mode,...link}}/></section>}
+        <Regions {...{data,values:score?.values??r.values,pointColors:score?.colors,mode,...link}}/></section>}
     </div>
     {o.source==='mds'&&<Parallel {...{fields,result:r,data,selected:active,onSelect}}/>}
     {r.tree?.length>0&&<details className="d30-panel" open><summary>Mutual reachability · {r.tree.length} merges</summary>

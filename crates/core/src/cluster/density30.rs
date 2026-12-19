@@ -445,10 +445,18 @@ fn hierarchy(nodes: &[Edge], sizes: &[usize], o: &Options) -> (Vec<usize>, Value
             (1. - exit[i] / death(parent[i])).clamp(0., 1.)
         };
     }
+    // Figures 20.21–22 classify the saved scores across *all* input
+    // observations. Keep noise (zero membership) in the first interval.
+    let breaks = |v: &[f64]| {
+        let mut sorted = v.to_vec();
+        sorted.sort_unstable_by(f64::total_cmp);
+        crate::theme::jenks(&sorted, 6)
+    };
+    let score_breaks = json!({"membership":breaks(&p), "outlier":breaks(&outlier)});
     let branch_data = density56::detail(&branches, &parent, &exit, &owners, &mass);
     (
         labels,
-        json!({"branches":branch_data,"parent":parent,"exit":exit,"membership":p,"outlier":outlier}),
+        json!({"branches":branch_data,"parent":parent,"exit":exit,"membership":p,"outlier":outlier,"scoreBreaks":score_breaks}),
     )
 }
 

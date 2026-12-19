@@ -1,0 +1,132 @@
+{
+  "area": "2e8ee2fdf53ebb140ca3d385ff043dcfcfb952a6ba70cf5f0584d6a186140d9d",
+  "point": "72f462167f4f20745ba596b29a3bee34d66cadd9ede5e2dfb7e1e24f3d74d11a",
+  "files": {
+    "Chicago77.shp": "02552c331d113ef8d730026ba449cea309a9851e7eb04b39888d9247111dd803",
+    "Chicago77.prj": "a02a27b1d1982c8516d83398e85a3c8b1aef1713c13ef4d84d7bde17430c07c4"
+  },
+  "ext": {
+    "name": "Chicago77.shp",
+    "bounds": [
+      -87.9401140825235,
+      41.644543121506054,
+      -87.52413710389523,
+      42.023038586147585
+    ],
+    "features": 77,
+    "points": 52641,
+    "recomputed": false,
+    "epsg": 4326
+  },
+  "counts": [
+    0,
+    2,
+    12,
+    15,
+    0,
+    1,
+    1,
+    27,
+    16,
+    0,
+    0,
+    8,
+    63,
+    57,
+    0,
+    0,
+    2,
+    246,
+    126,
+    0,
+    0,
+    0,
+    140,
+    81,
+    0,
+    0,
+    0,
+    15,
+    60,
+    23,
+    0,
+    1,
+    22,
+    119,
+    50,
+    0,
+    0,
+    6,
+    108,
+    107,
+    0,
+    0,
+    1,
+    70,
+    11,
+    0,
+    0,
+    1,
+    18,
+    3
+  ],
+  "empty": [
+    "1",
+    "10",
+    "11",
+    "15",
+    "16",
+    "20",
+    "21",
+    "22",
+    "25",
+    "26",
+    "27",
+    "31",
+    "36",
+    "37",
+    "41",
+    "42",
+    "46",
+    "47",
+    "5"
+  ],
+  "outside": 0,
+  "projections": {
+    "3857": {
+      "first": [
+        -87.8552347868892,
+        41.92666139845997
+      ],
+      "max": 1.4210854715202004e-14
+    },
+    "32616": {
+      "first": [
+        -87.8452129743195,
+        41.99890379387993
+      ],
+      "max": 9.085212582249369e-10
+    }
+  },
+  "errors": [
+    "missing source",
+    "two layers",
+    "wrong sidecar",
+    "duplicate sidecar",
+    "invalid projection",
+    "truncated",
+    "invalid coordinates",
+    "zero extent",
+    "invalid CRS",
+    "too many cells",
+    "collapsed cells",
+    "outside projection",
+    "reversed",
+    "ambiguous"
+  ],
+  "source": "assets/demo/Carjackings.geojson",
+  "revision": "GeoDa I §2.3.2",
+  "passed": true,
+  "comparisons": 3211,
+  "maxError": 9.085212582249369e-10
+}

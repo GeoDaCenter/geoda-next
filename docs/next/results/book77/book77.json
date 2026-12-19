@@ -1,0 +1,55 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/2": {
+      "sections": [
+        "1/2.3",
+        "1/2.3.2"
+      ],
+      "result": {
+        "cells": 50,
+        "points": 1412,
+        "empty": 19,
+        "maxCount": 246,
+        "crs": [
+          4326,
+          32616,
+          3857
+        ],
+        "rejected": 14
+      }
+    },
+    "1/3": {
+      "sections": [
+        "1/3.7",
+        "1/3.7.2"
+      ],
+      "result": {
+        "cells": 50,
+        "points": 1412,
+        "empty": 19,
+        "maxCount": 246,
+        "crs": [
+          4326,
+          32616,
+          3857
+        ],
+        "rejected": 14
+      }
+    }
+  },
+  "negativeControls": 15,
+  "evidence": {
+    "native-visit77": "f71d3a23bcd046ab44146f274e9ed19f77d196e3ef775f4717c887277b2a3001",
+    "web-visit77": "66988b9e30e9e8df1a0fe5ba795c1230650ddae6f964b1ad19a3980fe2c755cf",
+    "grid77": "bf51127905d6a332aca012ec3418acadd2f932f97368605cf2e7674c3a862e3d",
+    "Chicago77.shp": "02552c331d113ef8d730026ba449cea309a9851e7eb04b39888d9247111dd803",
+    "Chicago77.prj": "a02a27b1d1982c8516d83398e85a3c8b1aef1713c13ef4d84d7bde17430c07c4"
+  },
+  "screenshots": {
+    "gridfile77": "a1aa47f28b2b5549b61eab9cd9955f8636ba436c8c802cd3c457cda67d76a64f",
+    "quadrat77": "46d26ca2ba272f46806c77a508ee16f0a58249daad4c529893aa46ed6fc0265a",
+    "gridcounts77": "a1f328a73bfa5b00ae112a30461c7d3ffa6661d91a82fdd382dc698d91f2aae6"
+  }
+}

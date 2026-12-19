@@ -1,0 +1,38 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "2/8": {
+      "sections": [
+        "2/8.3.1",
+        "2/8.4.2",
+        "2/8.5.2.1"
+      ],
+      "result": {
+        "settings": 26,
+        "linked": [
+          150,
+          41,
+          67,
+          3,
+          31
+        ],
+        "disagreement": [
+          139,
+          0
+        ],
+        "boundary": "No saved axes supplied. The dense solver retains the lowest k modes by default. Projecting a single initial vector can reproduce the iterative solver when it skipped repeated modes. It does not reproduce every historical basis."
+      }
+    }
+  },
+  "negativeControls": 12,
+  "evidence": {
+    "native-visit79": "10bf1decd652f6f11341cab1e9613bf3e48d0ba368023ccc7bd82d89bb9c0809",
+    "web-visit79": "55c86651aff6d2785919833032e6ecfa0fae4f83031928fcef02f6365b065b0e",
+    "modes79": "e199e19edd7809e45b1617bd3ce3b6a109ff9c50f6f0483a02e6202acfdce673"
+  },
+  "screenshots": {
+    "spectrum79": "a5fd8095accdb2de6f7345533796b57f628fa0267014e64b6c84b6d65e008dd0",
+    "projected79": "e0a4bda03be8bc15709e28969b732716e7a1f19ce1429636aac9a855ef0aa4e5"
+  }
+}

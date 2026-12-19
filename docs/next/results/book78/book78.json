@@ -1,0 +1,53 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/20": {
+      "sections": [
+        "1/20.5.5.1",
+        "1/20.5.5.2"
+      ],
+      "result": {
+        "rows": 261,
+        "maps": 20,
+        "selectedBranch": 41,
+        "histograms": {
+          "membership": [
+            78,
+            20,
+            31,
+            30,
+            31,
+            71
+          ],
+          "outlier": [
+            88,
+            57,
+            34,
+            31,
+            31,
+            20
+          ]
+        },
+        "original": [
+          6,
+          78
+        ],
+        "bookFigure2018": [
+          7,
+          69
+        ]
+      }
+    }
+  },
+  "negativeControls": 12,
+  "evidence": {
+    "native-visit78": "370bc1cd5ce240d7a0d03b7eef5a82316ec26185999e5b3db699ee354182aa47",
+    "web-visit78": "0154502df773125ef60798f39d7889a9aeb6c392002f067b89158a17e9fd6163",
+    "scores78": "8d6f5f183919589962330cdc153c627ee589c63f9295d7164a071a9e3a7c5e25"
+  },
+  "screenshots": {
+    "membership78": "8430a95dd5c0c0a0b0b7dbe8f8e48f7ae9b0074ba2f4892e748f312ccd322401",
+    "zoom78": "79f77df493e2d7784acefd8fcea625c4130ddd2ab93596686b330d61ce9d84a6"
+  }
+}

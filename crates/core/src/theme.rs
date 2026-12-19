@@ -513,7 +513,7 @@ fn optimize(
         best..starts.end,
     );
 }
-fn jenks(sorted: &[f64], k: usize) -> Vec<f64> {
+pub(crate) fn jenks(sorted: &[f64], k: usize) -> Vec<f64> {
     let mut unique = Vec::new();
     let mut prefix = vec![Prefix::default()];
     let scale = sorted[0].abs().max(sorted[sorted.len() - 1].abs());
