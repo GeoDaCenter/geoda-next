@@ -69,6 +69,7 @@ enum Request {
         limit: usize,
         sort: Option<usize>,
         desc: bool,
+        front: Option<String>,
         request: u64,
     },
     Flags {
@@ -261,14 +262,20 @@ impl Workspace {
                     limit,
                     sort,
                     desc,
+                    front,
                     request,
                 } => {
-                    let (columns, items) =
-                        d.table
-                            .analysis_page(d.analysis.as_ref(), start, limit, sort, desc)?;
+                    let (columns, items) = d.table.ordered_page(
+                        d.analysis.as_ref(),
+                        start,
+                        limit,
+                        sort,
+                        desc,
+                        front.as_deref(),
+                    )?;
                     return Ok(
                         json!({"epoch":epoch,"rev":rev.to_string(),"request":request,
-                        "start":start,"columns":columns,"sourceColumns":d.table.dataset().columns.len(),"items":items}),
+                        "start":start,"columns":columns,"sourceColumns":d.table.dataset().columns.len(),"variables":d.table.dataset().variable_info(),"items":items}),
                     );
                 }
                 Request::Flags {

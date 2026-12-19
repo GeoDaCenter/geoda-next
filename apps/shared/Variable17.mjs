@@ -1,0 +1,33 @@
+export const variableTools={
+  properties:'Edit Variable Properties',
+  rename:'Rename Variable',
+  addVariable:'Add Variable',
+  dropVariable:'Delete Variable',
+  format:'Setup Number Formatting',
+};
+export const typeNames={
+  number:'Real', integer:'Integer', text:'String', datetime:'Date/Time',
+  bool:'Boolean', unknown:'Undefined',
+};
+const formatters=new Map();
+export function displayValue(value,format) {
+  if (typeof value!=='number' || !format) return value;
+  const {digits,style='plain'}=format;
+  if (style==='plain') return digits==null ? value : value.toFixed(digits);
+  const key=style+'-'+digits;
+  if(!formatters.has(key)) {
+    const options=digits==null?{maximumSignificantDigits:17}:
+      {minimumFractionDigits:digits,maximumFractionDigits:digits};
+    formatters.set(key,new Intl.NumberFormat(style==='comma'?'en-US':'de-DE',options));
+  }
+  return formatters.get(key).format(value);
+}
+export function validateVariable(name,fields,prior){
+  if(!name || name.trim()!==name || new TextEncoder().encode(name).length>128 || /[\x00-\x1F\x7F]/.test(name))
+    return 'Enter a variable name of 1–128 bytes without leading or trailing spaces.';
+  if(name===prior) return '';
+  if(['geometry','__geoda_id','__geoda_ids',...fields.filter(f=>f!==prior)]
+    .some(s=>s.toLowerCase()===name.toLowerCase()))
+    return 'Choose a unique, non-reserved variable name.';
+  return '';
+}

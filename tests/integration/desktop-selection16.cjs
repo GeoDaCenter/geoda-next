@@ -2,7 +2,7 @@ const path=require('node:path'),fs=require('node:fs'),assert=require('node:asser
 const {Menu}=require('electron');
 const {action16,exercise16}=require('./drive-selection16.cjs');
 const {date16}=require('./car16.cjs');
-module.exports=async function desktop({features,check,js,getState,getTable,until,errors,evidence,saveFile,saved}){
+module.exports=async function desktop({features,check,js,getState,getTable,getToolbar,until,errors,evidence,saveFile,saved}){
   const out=process.env.GEODA_RESULTS;
   const links={};
   const run=fn=>(...args)=>js('('+fn.toString()+')(...'+JSON.stringify(args)+')');
@@ -23,6 +23,7 @@ module.exports=async function desktop({features,check,js,getState,getTable,until
     const image=await getTable().webContents.capturePage();
     fs.writeFileSync(path.join(out,'data16-'+label+'.png'),image.toPNG());
   };
+  const calculator=await run(require('./calculator17.cjs').driveCalculator17)();
   const report=await exercise16({drive,features,capture,async verify(label,keys,operation) {
     await check(label,keys,operation);
     const {keys:ids,bins}=evidence.at(-1);
@@ -32,7 +33,12 @@ module.exports=async function desktop({features,check,js,getState,getTable,until
   await until(()=>saved.length||errors.length,'subset');
   const menu=Menu.getApplicationMenu();
   const table=menu.items.find(i=>i.label==='Table').submenu;
-  menu.getMenuItemById('sample-carjackings').click();
+  const connect=require('./samples17.cjs').chooseSample17;
+  const toolbar=getToolbar().webContents;
+  const catalog=await toolbar.executeJavaScript('('+connect.toString()+')("Carjackings", false)');
+  const image=await toolbar.capturePage();
+  fs.writeFileSync(path.join(out,'connect17.png'),image.toPNG());
+  await toolbar.executeJavaScript('document.querySelector("#connect-open").click()');
   await until(()=>getState().rows===1412,'Chicago Carjackings');
   await until(()=>js('document.querySelector("tbody")?.dataset.epoch') .then(x=>x===getState().epoch),'table');
   table.getMenuItemById('table-calculate').click();
@@ -46,6 +52,8 @@ module.exports=async function desktop({features,check,js,getState,getTable,until
   assert.deepEqual(errors,[]);
   await until(()=>js("document.querySelector('.selection-title span')?.textContent.startsWith('207 of')"),'selected total');
   await capture('november');
+  const grid=await run(require('./Grid17.cjs').exerciseGrid17)();
+  fs.writeFileSync(path.join(out,'native-ui17.json'),JSON.stringify({passed:true,catalog,calculator,grid},null,2)+'\n');
   fs.writeFileSync(path.join(out,'native-selection16.json'),JSON.stringify({passed:true,report,links,
     november:{keys:keys.sort(),bins}},null,2)+'\n');
   console.log('PASS Table > Selection Tool, 207 Chicago incidents');

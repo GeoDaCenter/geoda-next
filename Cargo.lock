@@ -610,6 +610,7 @@ dependencies = [
  "arrow-buffer",
  "arrow-ipc",
  "arrow-schema",
+ "chrono",
  "crc32fast",
  "libm",
  "serde",

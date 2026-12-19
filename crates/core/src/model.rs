@@ -206,6 +206,16 @@ impl Data {
         }
         self.extent = bounds;
     }
+    pub(crate) fn replace_plot(&mut self, mut plot: Plot) {
+        plot.set_selection(self.table.store.bits());
+        for (i, row) in self.rows.iter_mut().enumerate() {
+            let [u, v] = plot.normalized(i);
+            row[2] = if u.is_finite() { u } else { -1. };
+            row[3] = if v.is_finite() { v } else { -1. };
+        }
+        self.plot = plot;
+    }
+
     pub fn set_theme(
         &mut self,
         x: &str,
@@ -220,14 +230,7 @@ impl Data {
         let ds = self.table.dataset();
         let theme = Theme::new(ds, x, y, field, method, k)?;
         if x != self.theme.x || y != self.theme.y {
-            let mut plot = Plot::from_dataset(ds, x, y, 8)?;
-            plot.set_selection(self.table.store.bits());
-            for (i, row) in self.rows.iter_mut().enumerate() {
-                let [u, v] = plot.normalized(i);
-                row[2] = if u.is_finite() { u } else { -1. };
-                row[3] = if v.is_finite() { v } else { -1. };
-            }
-            self.plot = plot;
+            self.replace_plot(Plot::from_dataset(ds, x, y, 8)?);
         }
         self.theme = theme;
         Ok(())

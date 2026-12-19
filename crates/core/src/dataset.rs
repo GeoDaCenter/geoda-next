@@ -12,6 +12,11 @@ use std::{
 };
 
 mod arrow;
+pub mod shape17;
+pub mod variable17;
+
+// Oaxaca has 411 attributes. Retain the independent cell and row-text budgets.
+pub const MAX_COLUMNS: usize = 512;
 
 type Position = [f64; 2];
 type Polygon = Vec<Vec<Position>>;
@@ -182,6 +187,7 @@ pub struct Dataset {
     pub y_name: String,
     index: HashMap<String, usize>,
     batch: arrow_array::RecordBatch,
+    formats: BTreeMap<String, variable17::Format>,
 }
 
 // Projection metadata can arrive after the features; encode WKB once,
@@ -230,6 +236,8 @@ struct Snapshot {
     keys: Vec<String>,
     columns: Vec<String>,
     types: Vec<String>,
+    #[serde(default)]
+    formats: BTreeMap<String, variable17::Format>,
     rows: Vec<Vec<Value>>,
     geometries: Vec<Geometry>,
 }
@@ -245,13 +253,15 @@ impl Dataset {
         if epsg != 0 && !projection::supported(epsg) {
             return Err("Unsupported source projection".into());
         }
-        if !(1..=256).contains(&columns.len())
+        if !(1..=MAX_COLUMNS).contains(&columns.len())
             || columns
                 .iter()
                 .enumerate()
                 .any(|(i, c)| !identifier(c) || columns[..i].contains(c))
         {
-            return Err("Expected 1–256 unique, non-empty columns".into());
+            return Err(format!(
+                "Expected 1–{MAX_COLUMNS} unique, non-empty columns"
+            ));
         }
         let mut keys = vec![];
         let mut index = HashMap::new();
@@ -324,17 +334,61 @@ impl Dataset {
             keys,
             index,
             batch,
+            formats: BTreeMap::new(),
             geometries,
             x_name,
             y_name,
         })
     }
 
-    /// Append one verified column while retaining the existing value, geometry and validity buffers.
-    pub(crate) fn append_field(
+    /// Apply a group of columns to one immutable table snapshot. Validate
+    /// the permutation once for all fields. None means trusted Rust scores.
+    pub(crate) fn append_fields(
+        &mut self,
+        keys: Option<Vec<String>>,
+        fields: Vec<(String, Vec<Value>)>,
+    ) -> Result<(), String> {
+        let n = self.keys.len();
+        if fields.is_empty()
+            || self.columns.len() + fields.len() > MAX_COLUMNS
+            || n > 8_000_000 / (self.columns.len() + fields.len())
+        {
+            return Err("Field exceeds table limits".into());
+        }
+        let order = if let Some(keys) = keys {
+            if keys.len() != n {
+                return Err("Expected one result per source row".into());
+            }
+            let mut seen = vec![false; n];
+            let mut order = Vec::with_capacity(n);
+            for key in keys {
+                let slot = self.index(&key).ok_or("Unknown result key")?;
+                if std::mem::replace(&mut seen[slot], true) {
+                    return Err("Repeated result key".into());
+                }
+                order.push(slot);
+            }
+            Some(order)
+        } else {
+            None
+        };
+        // Cloning a RecordBatch shares its immutable Arrow buffers.
+        let before = self.batch.clone();
+        let count = self.columns.len();
+        for (name, values) in fields {
+            if let Err(err) = self.append_column(name, order.as_deref(), values) {
+                self.batch = before;
+                self.columns.truncate(count);
+                return Err(err);
+            }
+        }
+        Ok(())
+    }
+
+    fn append_column(
         &mut self,
         field: String,
-        keys: Vec<String>,
+        order: Option<&[usize]>,
         values: Vec<Value>,
     ) -> Result<(), String> {
         let n = self.keys.len();
@@ -350,23 +404,20 @@ impl Dataset {
         {
             return Err("Choose a unique non-reserved field name".into());
         }
-        if self.columns.len() >= 256 || n > 8_000_000 / (self.columns.len() + 1) {
-            return Err("Field exceeds table limits".into());
-        }
-        if keys.len() != n || values.len() != n {
+        if values.len() != n {
             return Err("Expected one result per source row".into());
         }
-        // Do not trust SQL row order or a match on row count alone.
-        let mut ordered = vec![None; n];
-        for (key, value) in keys.into_iter().zip(values) {
-            let slot = self.index(&key).ok_or("Unknown result key")?;
-            if ordered[slot].replace(value).is_some() {
-                return Err("Repeated result key".into());
+        let ordered = if let Some(order) = order {
+            let mut ordered = vec![Value::Null; n];
+            for (&slot, value) in order.iter().zip(values) {
+                ordered[slot] = value;
             }
-        }
+            ordered
+        } else {
+            values
+        };
         let mut data = Column::default();
         for (i, value) in ordered.into_iter().enumerate() {
-            let value = value.ok_or("Missing result key")?;
             if let Some(s) = value.as_str() {
                 let bytes: usize = self
                     .batch
@@ -398,11 +449,33 @@ impl Dataset {
         Ok(())
     }
 
+    /// Scores were computed by Rust on this dataset, already in source order.
+    /// Stage new columns by sharing the original Arrow buffers and roll back
+    /// the entire edit on a name collision or cell-budget failure.
+    pub(crate) fn append_components(
+        &mut self,
+        names: Vec<String>,
+        scores: Vec<Vec<f64>>,
+    ) -> Result<(), String> {
+        if names.is_empty() || names.len() > scores.len() {
+            return Err("Invalid component count".into());
+        }
+        let fields = names
+            .into_iter()
+            .zip(scores)
+            .map(|(name, col)| (name, col.into_iter().map(Value::from).collect()))
+            .collect();
+        self.append_fields(None, fields)
+    }
+
     pub fn snapshot(&self) -> Value {
         let mut value = serde_json::json!({
             "epsg":self.epsg, "keys":self.keys, "columns":self.columns,
             "types":self.types(), "geometries":self.geometries,
         });
+        if !self.formats.is_empty() {
+            value["formats"] = serde_json::json!(self.formats);
+        }
         value["rows"] = Value::Array(
             (0..self.keys.len())
                 .map(|i| Value::Array((0..self.columns.len()).map(|j| self.cell(i, j)).collect()))
@@ -417,6 +490,7 @@ impl Dataset {
             keys,
             columns,
             types,
+            formats,
             rows,
             geometries,
         } = serde_json::from_value(v).map_err(|e| e.to_string())?;
@@ -431,7 +505,9 @@ impl Dataset {
             .zip(geometries)
             .zip(rows)
             .map(|((k, g), v)| Ok((k, g, v)));
-        let dataset = Self::from_rows(epsg, columns, records)?;
+        let mut dataset = Self::from_rows(epsg, columns, records)?;
+        dataset.formats = formats;
+        dataset.validate_formats()?;
         if dataset.types() != types {
             return Err("Column type mismatch".into());
         }
@@ -509,8 +585,8 @@ fn read_features<'de, D: Deserializer<'de>>(d: D) -> Result<Parsed, D::Error> {
                     }
                 }
                 // A late property can expand a sparse file into a dense table.
-                if fields.len() > 256 || row + 1 > 8_000_000 / fields.len().max(1) {
-                    return Err(problem("limit of 256 columns or 8 million cells exceeded"));
+                if fields.len() > MAX_COLUMNS || row + 1 > 8_000_000 / fields.len().max(1) {
+                    return Err(problem("limit of 512 columns or 8 million cells exceeded"));
                 }
                 // Bound text even when a full page is requested in table sort order.
                 if props

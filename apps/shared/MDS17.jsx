@@ -1,0 +1,207 @@
+import React, {useState} from 'react';
+
+export const mdsDefaults={algorithm:'classic',distance:'euclidean',dimensions:2,transform:'z',power:false,neighbors:6,ties:'first',iterations:1000,epsilon:1e-6};
+
+export function MdsSettings({options,onOptions,fields,columns,change}){
+  const modify=patch=>onOptions({...options,...patch});
+  const metric=options.algorithm==='classic';
+  return <>
+    <button data-add="" type="button" disabled={fields.length>=32 || columns.length<=fields.length}
+      onClick={()=>change([...fields,columns.find(c=>!fields.includes(c))])}>+ Add Variable</button>
+    <label style={{marginTop:12}}>Method
+      <select data-mds-method="" value={options.algorithm} onChange={e=>modify({algorithm:e.target.value,power:false,distance:'euclidean'})}>
+        <option value="classic">classic metric</option><option value="smacof">smacof</option>
+      </select>
+    </label>
+    <label>Distance Function
+      <select data-mds-distance="" value={options.distance} disabled={metric}
+        onChange={e=>modify({distance:e.target.value})}>
+        <option value="euclidean">Euclidean</option><option value="manhattan">Manhattan block</option>
+      </select>
+    </label>
+    <label># of Dimensions
+      <select data-mds-dimensions="" value={options.dimensions} onChange={e=>modify({dimensions:+e.target.value})}>
+        <option>2</option><option disabled={fields.length<3}>3</option>
+      </select>
+    </label>
+    <label>Transformation
+      <select data-mds-transform="" value={options.transform} onChange={e=>modify({transform:e.target.value})}>
+        <option value="z">Standardize (Z)</option><option value="center">Demean</option>
+      </select>
+    </label>
+    <label><input style={{width:15,minHeight:15,verticalAlign:'middle'}} type="checkbox"
+      data-mds-power="" checked={options.power} disabled={!metric} onChange={e=>modify({power:e.target.checked})}/> Power Iteration</label>
+    <label>Maximum # of iterations
+      <input data-mds-iterations="" type="number" min={1} max={10000} disabled={metric && !options.power} required
+        value={options.iterations} onChange={e=>modify({iterations:e.target.value})}/>
+    </label>
+    <label>Convergence Criterion
+      <input data-mds-epsilon="" type="number" step="any" min={0} disabled={metric} required
+        value={options.epsilon} onChange={e=>modify({epsilon:e.target.value})}/>
+    </label>
+    <label>Local Neighbor Match Test
+      <select data-mds-match="" value={options.match||''} onChange={e=>modify({match:e.target.value||undefined})}>
+        <option value="">Off</option>
+        <option value="dimensions">MDS coordinates</option>
+        <option value="variables">Input variables</option>
+      </select>
+    </label>
+    {options.match && <>
+      <label>Number of neighbors
+        <input data-mds-k="" type="number" min={1} max={32} required value={options.neighbors} onChange={e=>modify({neighbors:e.target.value})}/>
+      </label>
+      <label>Equal attribute distances
+        <select data-mds-ties="" value={options.ties} onChange={e=>modify({ties:e.target.value})}>
+          <option value="first">Earlier row first</option><option value="last">Later row first</option>
+        </select>
+      </label>
+      <label>Intersect with
+        <select value={options.compare?'saved':'geo'} onChange={e=>modify({compare:e.target.value==='geo'?null:columns.slice(0,2)})}>
+          <option value="geo">Geographic KNN (arc)</option>
+          <option value="saved">Saved coordinates</option>
+        </select>
+      </label>
+      {options.compare?.map((name,i)=><label key={i}>Saved {i?'Y':'X'}
+        <select value={name} onChange={e=>modify({compare:options.compare.map((v,j)=>i===j?e.target.value:v)})}>
+          {columns.map(c=><option key={c}>{c}</option>)}
+        </select>
+      </label>)}
+    </>}
+    <p>{metric?'Principal coordinates for Euclidean distances.':'GeoDa distance conventions. Up to 512 rows and 200 million pair updates.'}</p>
+  </>
+}
+
+export function MdsResults({result,run,data,category,setCategory,axes,chooseAxes,onSelect,showMap,angles,setAngles}) {
+  const [names,setNames]=useState(null);
+  const [busy,wait]=useState(false),[error,fail]=useState('');
+  const {mds}=result;
+  const intFields=Object.keys(data.columns).filter(c=>data.columns[c].every(Number.isInteger));
+  async function save(){
+    wait(true); fail('');
+    try {
+      const fields=names.map((name,i)=>({field:name.trim(),
+        values:i<2?result.coordinates.map(pair=>pair[i]):mds.third}));
+      await run({model:'save_mds',keys:data.keys,fields});
+      setNames(null);
+    } catch(e){fail(e.message)}
+    finally{wait(false)}
+  }
+  return <section className="region-audit">
+    {!mds.diagnostic && <p>Exact fit diagnostics require at most one million pairs.</p>}
+    {!mds.converged && <p>Iteration limit reached. Increase the maximum to check convergence.</p>}
+    <div className="abar">
+      {mds.third && <label>Dimension pair
+        <select value={axes.join(',')} onChange={e=>{chooseAxes(e.target.value.split(',').map(Number));setAngles([0,0]);}}>
+          <option value="0,1">V1 × V2</option><option value="0,2">V1 × V3</option><option value="1,2">V2 × V3</option>
+        </select></label>}
+      <label>Category Variable
+        <select data-mds-category="" value={category?.name||''} onChange={e=>setCategory(e.target.value)}>
+          <option value="">None</option>
+          {intFields.map(c=><option key={c}>{c}</option>)}
+        </select>
+      </label>
+      <button data-mds-save="" disabled={!!names} onClick={()=>setNames(Array.from({length:mds.dimensions},(_,i)=>'V'+(i+1)))}>Save Results</button>
+    </div>
+    {mds.third && <div className="abar">
+      {['Rotate horizontally','Rotate vertically'].map((label,i)=><label key={i}>
+        {label} · {angles[i]}°
+        <input type="range" min={-180} max={180} value={angles[i]}
+          onChange={e=>{chooseAxes([0,1]);setAngles(angles.map((v,j)=>i===j?+e.target.value:v))}}/>
+      </label>)}
+      <button onClick={()=>setAngles([0,0])}>Reset Rotation</button>
+    </div>}
+    {mds.intersection && <NeighborResults fit={mds.intersection} {...{data,run,onSelect,showMap}}/>}
+    {category && <div className="abar">
+      {category.groups.map(({label,color,slots})=><button key={label} onClick={()=>onSelect(slots,'replace')}>
+        <i className="akey" style={{'--swatch':color}}/>{label} ({slots.length})
+      </button>)}
+    </div>}
+    {names && <fieldset disabled={busy}>
+      <strong>Save Results to Table</strong>
+      <div className="alist">
+        {names.map((v,i)=><label key={i}>Dimension {i+1}
+          <input data-mds-field={i} value={v} onChange={e=>setNames(names.map((x,j)=>j===i?e.target.value:x))}/>
+        </label>)}
+      </div>
+      {error && <p role="alert">{error}</p>}
+      <div className="abar"><button data-mds-apply="" disabled={names.some(x=>!x.trim())} onClick={save}>OK</button>
+        <button onClick={()=>{setNames(null);fail('')}}>Cancel</button></div>
+    </fieldset>}
+  </section>
+}
+
+export function grouped(data,name){
+  if (!name) return null;
+  const bins=new Map();
+  const colors=data.columns[name].map((label,i)=>{
+    if (!bins.has(label)) bins.set(label,{label,color:'hsl('+Math.round((bins.size*137.508+182)%360)+' 57% 43%)',slots:[]});
+    const g=bins.get(label);
+    g.slots.push(i);
+    return g.color;
+  });
+  return {name,groups:[...bins.values()],colors};
+}
+
+function saveGal(filename,body) {
+  const el=document.createElement('a');
+  el.download=filename;
+  el.href=URL.createObjectURL(new Blob([body],{type:'text/plain'}));
+  el.click();
+  setTimeout(()=>URL.revokeObjectURL(el.href),1000);
+}
+
+function NeighborResults({fit,data,run,onSelect,showMap}){
+  const [names,setNames]=useState(null);
+  const [busy,wait]=useState(false);
+  const [error,fail]=useState('');
+  async function save(){
+    wait(true);
+    fail('');
+    try {
+      await run({model:'save_mds',keys:data.keys,fields:names.map((v,i)=>({field:v.trim(),values:i?fit.cpval:fit.card}))});
+      setNames(null);
+    }catch(e){fail(e.message)}
+    finally{wait(false)}
+  }
+  const levels=[...new Set(fit.card)].sort((a,b)=>a-b);
+  return <>
+    <strong>Local Neighbor Match Test · {fit.k} nearest neighbors</strong>
+    <p>{fit.links} shared directed links · {fit.density.toFixed(3)}% non-zero · {fit.coverage.toFixed(2)}% overlap</p>
+    <p>Select a match count to highlight the corresponding observations. Probabilities are for exactly that number of matches.</p>
+    <div className="abar">
+      {levels.map(m=>{
+        const slots=fit.card.flatMap((v,i)=>v===m?[i]:[]);
+        const p=fit.cpval[slots[0]];
+        return <button data-match-count={m} key={m} onClick={()=>onSelect(slots,'replace')}>
+          {m} ({slots.length}) {p!=null && ' · p = '+p.toPrecision(4)}
+        </button>
+      })}
+    </div>
+    <div className="abar">
+      {data.geometry?.some(g=>g) && <button onClick={showMap}>Connectivity Map</button>}
+      <button onClick={()=>saveGal('attribute-k'+fit.k+'.gal',fit.attribute)}>Save KNN</button>
+      <button onClick={()=>saveGal('common-k'+fit.k+'.gal',fit.intersection)}>Save Intersection</button>
+      <button onClick={()=>setNames(['card','cpval'])}>Save Connectivity to Table</button>
+    </div>
+    {names && <fieldset disabled={busy}>
+      <div className="alist">{names.map((name,i)=><label key={i}>{i?'Probability':'Cardinality'}
+        <input value={name} onChange={e=>setNames(names.map((v,j)=>i===j?e.target.value:v))}/>
+      </label>)}</div>
+      <div className="abar">
+        <button disabled={names.some(n=>!n.trim())} onClick={save}>OK</button>
+        <button onClick={()=>{setNames(null);fail('')}}>Cancel</button>
+      </div>
+      {error && <p role="alert">{error}</p>}
+    </fieldset>}
+  </>;
+}
+
+export function project3D(result,angles) {
+  const [yaw,pitch]=angles.map(v=>v*Math.PI/180);
+  return result.coordinates.map(([x,y],i)=>{
+    const z=result.mds.third[i];
+    const u=x*Math.cos(yaw)-z*Math.sin(yaw);
+    const w=z*Math.cos(yaw)+x*Math.sin(yaw);
+    return [u,y*Math.cos(pitch)-w*Math.sin(pitch)];
+  });
+}

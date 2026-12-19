@@ -25,6 +25,11 @@ struct Options {
     seed: u32,
     transform: Option<crate::spectral::Transform>,
     distance: Option<String>,
+    #[serde(default)]
+    trace: bool,
+    #[serde(default)]
+    local_fit: bool,
+    match_test: Option<Value>,
 }
 
 impl Options {
@@ -43,6 +48,9 @@ impl Options {
             || self.switch >= self.iterations
         {
             return Err("Use 2–100000 iterations, an earlier momentum switch and a positive learning rate at most 100000.".into());
+        }
+        if (self.local_fit || self.match_test.is_some()) && n > 5000 {
+            return Err("Local fit and neighbor matching support at most 5000 rows.".into());
         }
         // Distances are streamed, never materialized as an n x n matrix.
         // Bound both the neighbor graph and work sent to a foreground host.
@@ -327,7 +335,11 @@ impl Cell {
     }
 }
 
-fn optimize(adj: &mut Edges, opt: &Options) -> Result<(Vec<Point>, Vec<Value>, f64), String> {
+fn optimize(
+    adj: &mut Edges,
+    opt: &Options,
+    trace: &mut Vec<Value>,
+) -> Result<(Vec<Point>, Vec<Value>, f64), String> {
     let n = adj.len();
     let mut rng = Random(opt.seed as u64);
     rng.pivots(n);
@@ -358,6 +370,12 @@ fn optimize(adj: &mut Edges, opt: &Options) -> Result<(Vec<Point>, Vec<Value>, f
         if !z.is_finite() || z <= 0. {
             return Err("Divergent t-SNE. Reduce the learning rate.".into());
         }
+        // GeoDa's log evaluates the gradient objective before the update.
+        // evaluateError evaluates the final coordinates after that update.
+        let log_step = opt.trace
+            && iter < opt.iterations
+            && ((iter + 1) % 50 == 0 || iter + 1 == opt.iterations);
+        let mut mass = 0.;
         let mut cost = 0.;
         for (i, row) in adj.iter().enumerate() {
             let mut attraction = [0.; 2];
@@ -370,6 +388,11 @@ fn optimize(adj: &mut Edges, opt: &Options) -> Result<(Vec<Point>, Vec<Value>, f
                         cost += p * log.eval((p + eps) / (q + eps));
                     }
                 } else {
+                    if log_step {
+                        let eps = f32::MIN_POSITIVE as f64;
+                        mass += p;
+                        cost += p * log.eval((p + eps) / (1. / r + eps));
+                    }
                     for l in 0..2 {
                         attraction[l] += p / r * (points[i][l] - points[j][l]);
                     }
@@ -390,6 +413,13 @@ fn optimize(adj: &mut Edges, opt: &Options) -> Result<(Vec<Point>, Vec<Value>, f
                 };
                 *v = momentum * *v - opt.learning_rate * *g * grad;
             }
+        }
+        if log_step {
+            cost += mass * log.eval(z);
+            if !cost.is_finite() {
+                return Err("Non-finite t-SNE iteration error".into());
+            }
+            trace.push(json!({"iteration":iter+1,"error":cost}));
         }
         if iter == opt.iterations {
             if !cost.is_finite() {
@@ -414,11 +444,20 @@ fn optimize(adj: &mut Edges, opt: &Options) -> Result<(Vec<Point>, Vec<Value>, f
             momentum = opt.final_momentum;
         }
         // Limit serialized replay memory, retaining first and last iterations.
-        let intervals = (150_000 / n).clamp(2, 20);
-        if iter == 0
-            || (iter + 1) % opt.iterations.div_ceil(intervals) == 0
-            || iter + 1 == opt.iterations
-        {
+        let intervals = (150_000 / n).clamp(
+            2,
+            if opt.trace {
+                opt.iterations.div_ceil(50).max(2)
+            } else {
+                20
+            },
+        );
+        let stride = if opt.trace {
+            50 * opt.iterations.div_ceil(intervals * 50)
+        } else {
+            opt.iterations.div_ceil(intervals)
+        };
+        if iter == 0 || (iter + 1) % stride == 0 || iter + 1 == opt.iterations {
             frames.push(json!({"iteration":iter+1,"points":points}));
         }
     }
@@ -439,6 +478,18 @@ fn rank_correlation(data: &[Vec<f64>], points: &[Point], city: bool) -> Option<f
             distance(a, b)
         }
     };
+    let mut before = Vec::with_capacity(count);
+    let mut after = Vec::with_capacity(count);
+    for i in 1..points.len() {
+        for j in 0..i {
+            before.push(metric(&data[i], &data[j]));
+            after.push(metric(&points[i], &points[j]));
+        }
+    }
+    spearman(before, after)
+}
+
+pub(crate) fn spearman(before: Vec<f64>, after: Vec<f64>) -> Option<f64> {
     fn ranks(mut d: Vec<f64>) -> Vec<f64> {
         let mut order: Vec<_> = (0..d.len()).collect();
         order.sort_unstable_by(|&a, &b| d[a].total_cmp(&d[b]));
@@ -455,14 +506,6 @@ fn rank_correlation(data: &[Vec<f64>], points: &[Point], city: bool) -> Option<f
             start = end;
         }
         d
-    }
-    let mut before = Vec::with_capacity(count);
-    let mut after = Vec::with_capacity(count);
-    for i in 1..points.len() {
-        for j in 0..i {
-            before.push(metric(&data[i], &data[j]));
-            after.push(metric(&points[i], &points[j]));
-        }
     }
     let a = ranks(before);
     let b = ranks(after);
@@ -487,7 +530,8 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
         opt.transform.unwrap_or(crate::spectral::Transform::Zscore),
     )?;
     let (mut adj, near) = similarities(&data, opt.perplexity)?;
-    let (points, frames, cost) = optimize(&mut adj, &opt)?;
+    let mut trace = vec![];
+    let (points, frames, cost) = optimize(&mut adj, &opt, &mut trace)?;
     let index = kd::Index::new(&points);
     let mut hits = 0;
     for (i, top) in near.iter().enumerate() {
@@ -504,9 +548,28 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
     if let Some(rank) = rank_correlation(&data, &points, city) {
         metrics["rank"] = json!(rank);
     }
-    Ok(json!({"metrics":metrics,
+    let mut result = json!({"metrics":metrics,
         "groups":[{"label":"TSNE1 ≥ 0","slots":a},{"label":"TSNE1 < 0","slots":b}],
-        "values":values,"points":points,"frames":frames}))
+        "values":values,"points":points,"frames":frames});
+    if opt.trace {
+        result["trace"] = Value::Array(trace);
+    }
+    if opt.local_fit || opt.match_test.is_some() {
+        use crate::lesson_cluster::mds;
+        let input = (0..x.len())
+            .map(|d| data.iter().map(|p| p[d]).collect())
+            .collect();
+        let z = (0..2)
+            .map(|d| points.iter().map(|p| p[d]).collect())
+            .collect();
+        if opt.local_fit {
+            result["localFit"] = mds::local_fit(&z, &input)?;
+        }
+        if let Some(test) = opt.match_test {
+            result["intersection"] = mds::overlap(ds, &z, &input, &test)?;
+        }
+    }
+    Ok(result)
 }
 #[cfg(test)]
 mod tests {

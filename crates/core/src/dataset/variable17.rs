@@ -1,0 +1,433 @@
+//! Variable operations are staged against a single immutable revision. Only
+//! the affected Arrow column is rebuilt. Row keys and geometry never change.
+use super::{identifier, Column, Dataset, MAX_COLUMNS};
+use crate::{theme::Theme, Plot};
+use arrow_array::{ArrayRef, RecordBatch, StringArray};
+use arrow_schema::{Field, Schema};
+use chrono::{Datelike, NaiveDate, NaiveDateTime};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::{collections::HashMap, sync::Arc};
+
+const ISO: &str = "%Y-%m-%d %H:%M:%S";
+
+#[derive(Serialize, Deserialize, Debug, PartialEq, Clone, Copy)]
+#[serde(rename_all = "lowercase")]
+enum Kind {
+    Number,
+    Integer,
+    Text,
+    Datetime,
+    Bool,
+    Unknown,
+}
+#[derive(Serialize, Deserialize, Debug, PartialEq, Clone, Copy, Default)]
+#[serde(rename_all = "lowercase")]
+enum Style {
+    #[default]
+    Plain,
+    Comma,
+    Dot,
+}
+
+#[derive(Serialize, Deserialize, Debug, PartialEq, Clone, Copy)]
+#[serde(deny_unknown_fields)]
+pub struct Format {
+    kind: Kind,
+    #[serde(default)]
+    digits: Option<u8>,
+    #[serde(default)]
+    style: Style,
+}
+
+impl Format {
+    fn check(self) -> Result<(), String> {
+        if self
+            .digits
+            .is_some_and(|d| d > 15 || self.kind != Kind::Number)
+            || (self.style != Style::Plain && !matches!(self.kind, Kind::Integer | Kind::Number))
+        {
+            return Err("Use 0–15 decimal places for real numbers only".into());
+        }
+        Ok(())
+    }
+    fn physical(self) -> &'static str {
+        match self.kind {
+            Kind::Number | Kind::Integer => "number",
+            Kind::Text | Kind::Datetime => "text",
+            Kind::Bool => "bool",
+            Kind::Unknown => "unknown",
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "action", rename_all = "lowercase", deny_unknown_fields)]
+pub enum Edit {
+    Add {
+        name: String,
+        format: Format,
+        initial: String,
+    },
+    Drop {
+        field: String,
+        confirm: String,
+    },
+    Set {
+        field: String,
+        name: String,
+        format: Format,
+        pattern: Option<String>,
+    },
+    Cell {
+        field: String,
+        key: String,
+        input: Option<String>,
+    },
+}
+
+fn canonical_date(s: &str, pattern: &str) -> Result<String, &'static str> {
+    // Accept only clock/calendar tokens. Time zone offsets or fractions
+    // cannot be silently discarded when creating a second-resolution value.
+    let mut tokens = pattern.chars();
+    if pattern.len() > 128 {
+        return Err("date/time format too long");
+    }
+    while let Some(c) = tokens.next() {
+        if c == '%'
+            && !tokens
+                .next()
+                .is_some_and(|token| "YymdHeIMSp%".contains(token))
+        {
+            return Err("unsupported date/time token");
+        }
+    }
+    let time = if pattern.contains("%H") || pattern.contains("%I") {
+        NaiveDateTime::parse_from_str(s, pattern).ok()
+    } else if pattern.contains("%S") || pattern.contains("%M") || pattern.contains("%p") {
+        None
+    } else {
+        NaiveDate::parse_from_str(s, pattern)
+            .ok()
+            .and_then(|d| d.and_hms_opt(0, 0, 0))
+    };
+    let dt = time
+        .filter(|d| (1..=9999).contains(&d.year()))
+        .ok_or("date/time does not match the input format")?;
+    Ok(dt.format(ISO).to_string())
+}
+
+fn convert(value: Value, kind: Kind, pattern: &str) -> Result<Value, &'static str> {
+    if value.is_null() {
+        return Ok(Value::Null);
+    }
+    if let Some(v) = value.as_f64() {
+        if kind == Kind::Number {
+            return Ok(value);
+        }
+        if kind == Kind::Integer && (v.fract() != 0. || v.abs() >= 9007199254740992.) {
+            return Err("expected an exact integer in the safe range");
+        }
+    }
+    let raw = match value {
+        Value::String(s) => s,
+        Value::Number(v) => v.as_f64().ok_or("invalid number")?.to_string(),
+        Value::Bool(b) => b.to_string(),
+        _ => return Err("expected a scalar"),
+    };
+    let s = raw.trim();
+    Ok(match kind {
+        Kind::Number => {
+            let number = s
+                .parse::<f64>()
+                .ok()
+                .filter(|v| v.is_finite())
+                .ok_or("expected a finite number")?;
+            if number.abs() >= 9007199254740992.
+                && s.trim_start_matches(['-', '+'])
+                    .bytes()
+                    .all(|c| c.is_ascii_digit())
+            {
+                return Err("keep large identifiers as strings");
+            }
+            number.into()
+        }
+        Kind::Integer => s
+            .parse::<i64>()
+            .ok()
+            .filter(|v| v.unsigned_abs() < 1u64 << 53)
+            .ok_or("expected an exact integer in the safe range")?
+            .into(),
+        Kind::Text => raw.into(),
+        Kind::Datetime => canonical_date(s, pattern)?.into(),
+        Kind::Bool => s
+            .parse::<bool>()
+            .map_err(|_| "expected true or false")?
+            .into(),
+        Kind::Unknown => return Err("choose a type before entering a value"),
+    })
+}
+
+impl Dataset {
+    fn format_at(&self, i: usize, storage: &str) -> Format {
+        self.formats
+            .get(&self.columns[i])
+            .copied()
+            .unwrap_or_else(|| Format {
+                kind: match storage {
+                    "number" => Kind::Number,
+                    "text" => Kind::Text,
+                    "bool" => Kind::Bool,
+                    _ => Kind::Unknown,
+                },
+                style: Style::Plain,
+                digits: None,
+            })
+    }
+    pub fn variable_info(&self) -> Vec<Value> {
+        self.types().into_iter().enumerate().map(|(i,t)|
+            json!({"format":self.format_at(i,t),"missing":self.batch.column(i+1).null_count()})).collect()
+    }
+    pub(super) fn validate_formats(&self) -> Result<(), String> {
+        let types = self.types();
+        for (name, f) in &self.formats {
+            f.check()?;
+            let i = self
+                .columns
+                .iter()
+                .position(|c| c == name)
+                .ok_or("Format refers to an unknown field")?;
+            if types[i] != "unknown" && types[i] != f.physical() {
+                return Err("Field format does not match storage".into());
+            }
+            if matches!(f.kind, Kind::Integer | Kind::Datetime) {
+                for row in 0..self.keys.len() {
+                    let value = self.cell(row, i);
+                    let v = convert(value.clone(), f.kind, ISO)?;
+                    if f.kind == Kind::Datetime && v != value {
+                        return Err("Noncanonical datetime".into());
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn replacement<F>(
+        &self,
+        index: usize,
+        kind: Kind,
+        pattern: &str,
+        mut input: F,
+    ) -> Result<ArrayRef, String>
+    where
+        F: FnMut(usize) -> Value,
+    {
+        let text: Vec<_> = self
+            .batch
+            .columns()
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| *i != 0 && *i != index + 1)
+            .filter_map(|(_, a)| a.as_any().downcast_ref::<StringArray>())
+            .collect();
+        let mut column = Column::default();
+        let mut bytes = 0;
+        for i in 0..self.keys.len() {
+            let value = convert(input(i), kind, pattern)
+                .map_err(|e| format!("Record {}: {e}", self.keys[i]))?;
+            if let Some(s) = value.as_str() {
+                if s.len() + text.iter().map(|a| a.value(i).len()).sum::<usize>() > 4096 {
+                    return Err(format!(
+                        "Record {}: combined text exceeds 4096 bytes",
+                        self.keys[i]
+                    ));
+                }
+                bytes += s.len();
+                if bytes > crate::project::MAX_LAYER_BYTES {
+                    return Err("Text exceeds the layer budget".into());
+                }
+            }
+            column.insert(i, value)?;
+        }
+        column.fill_to(self.keys.len());
+        column.freeze(self.keys.len())
+    }
+
+    pub(crate) fn edit_variable(
+        &mut self,
+        edit: Edit,
+        theme: &Theme,
+        analysis: bool,
+    ) -> Result<(Theme, Plot), String> {
+        let mut names = self.columns.clone();
+        let schema = self.batch.schema();
+        let mut fields = schema.fields().to_vec();
+        let mut arrays = self.batch.columns().to_vec();
+        let mut formats = self.formats.clone();
+        let lookup = |name: &String| {
+            self.columns
+                .iter()
+                .position(|s| s == name)
+                .ok_or("Select a source variable")
+        };
+        let check_name = |name: &String, except: Option<usize>| {
+            if !identifier(name)
+                || name.trim() != name
+                || name.eq_ignore_ascii_case("__geoda_ids")
+                || schema.fields().iter().enumerate().any(|(i, f)| {
+                    Some(i) != except.map(|j| j + 1) && f.name().eq_ignore_ascii_case(name)
+                })
+                || self
+                    .columns
+                    .iter()
+                    .enumerate()
+                    .any(|(i, s)| Some(i) != except && s.eq_ignore_ascii_case(name))
+            {
+                return Err("Choose a unique non-reserved variable name");
+            }
+            Ok(())
+        };
+        let protected = || {
+            if analysis {
+                Err("Close the spatial analysis before changing its source data")
+            } else {
+                Ok(())
+            }
+        };
+        let types = self.types();
+        let mut renamed = None;
+        let field_info = |name: &String, array: &ArrayRef| {
+            Arc::new(
+                Field::new(name, array.data_type().clone(), true)
+                    .with_metadata(HashMap::from([("geoda:source".into(), name.clone())])),
+            )
+        };
+        match edit {
+            Edit::Add {
+                name,
+                format,
+                initial,
+            } => {
+                format.check()?;
+                check_name(&name, None)?;
+                if names.len() >= MAX_COLUMNS || self.keys.len() > 8_000_000 / (names.len() + 1) {
+                    return Err("Field exceeds table limits".into());
+                }
+                let i = names.len();
+                let array =
+                    self.replacement(i, format.kind, ISO, |_| Value::String(initial.clone()))?;
+                fields.insert(i + 1, field_info(&name, &array));
+                arrays.insert(i + 1, array);
+                formats.insert(name.clone(), format);
+                names.push(name);
+            }
+            Edit::Drop { field, confirm } => {
+                protected()?;
+                if confirm != field {
+                    return Err("Confirm the variable name before removing it".into());
+                }
+                let i = lookup(&field)?;
+                names.remove(i);
+                fields.remove(i + 1);
+                arrays.remove(i + 1);
+                formats.remove(&field);
+            }
+            Edit::Set {
+                field,
+                name,
+                format,
+                pattern,
+            } => {
+                format.check()?;
+                let i = lookup(&field)?;
+                let prior = self.format_at(i, types[i]);
+                let old_name = fields[i + 1].name().clone();
+                if name != field {
+                    protected()?;
+                    check_name(&name, Some(i))?;
+                    names[i] = name.clone();
+                    renamed = Some((field.clone(), name.clone()));
+                }
+                if format.kind != prior.kind {
+                    protected()?;
+                    arrays[i + 1] = self.replacement(
+                        i,
+                        format.kind,
+                        pattern.as_deref().unwrap_or(ISO),
+                        |row| self.cell(row, i),
+                    )?;
+                }
+                if name != field || format.kind != prior.kind {
+                    let mut f = field_info(&name, &arrays[i + 1]);
+                    if name == field {
+                        f = Arc::new(f.as_ref().clone().with_name(old_name));
+                    }
+                    fields[i + 1] = f;
+                }
+                formats.remove(&field);
+                formats.insert(name, format);
+            }
+            Edit::Cell { field, key, input } => {
+                protected()?;
+                let i = lookup(&field)?;
+                let slot = self.index(&key).ok_or("Unknown source row")?;
+                let format = self.format_at(i, types[i]);
+                arrays[i + 1] = self.replacement(i, format.kind, ISO, |row| {
+                    if row == slot {
+                        input.clone().map_or(Value::Null, Value::String)
+                    } else {
+                        self.cell(row, i)
+                    }
+                })?;
+                fields[i + 1] = Arc::new(
+                    fields[i + 1]
+                        .as_ref()
+                        .clone()
+                        .with_data_type(arrays[i + 1].data_type().clone()),
+                );
+                formats.insert(field, format);
+            }
+        }
+        let batch = RecordBatch::try_new(
+            Arc::new(Schema::new_with_metadata(fields, schema.metadata().clone())),
+            arrays,
+        )
+        .map_err(|e| e.to_string())?;
+        // Only temporarily exchange two shared snapshots for theme validation.
+        // Even a classification failure leaves the active table unchanged.
+        let old_batch = std::mem::replace(&mut self.batch, batch);
+        let old_names = std::mem::replace(&mut self.columns, names);
+        let result = (|| {
+            let available = self.numeric_names();
+            if available.is_empty() {
+                return Err("Keep at least one numeric column for plots".to_string());
+            }
+            let resolve = |wanted: &str, fallback: usize| {
+                let name = renamed
+                    .as_ref()
+                    .filter(|(from, _)| from == wanted)
+                    .map_or(wanted, |(_, to)| to.as_str());
+                available
+                    .iter()
+                    .find(|c| c.as_str() == name)
+                    .unwrap_or(&available[fallback.min(available.len() - 1)])
+                    .clone()
+            };
+            let x = resolve(&theme.x, 0);
+            let y = resolve(&theme.y, 1);
+            let field = resolve(&theme.field, 0);
+            let next = Theme::new(self, &x, &y, &field, &theme.method, theme.k)?;
+            let plot = Plot::from_dataset(self, &x, &y, 8)?;
+            self.x_name = resolve(&self.x_name, 0);
+            self.y_name = resolve(&self.y_name, 1);
+            self.formats = formats;
+            Ok((next, plot))
+        })();
+        if result.is_err() {
+            self.batch = old_batch;
+            self.columns = old_names;
+        }
+        result
+    }
+}

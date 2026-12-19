@@ -8,7 +8,9 @@ use crate::{
 };
 use serde_json::{json, Value};
 
+pub(crate) mod mds;
 mod pam;
+pub(crate) mod pca;
 
 type Point = [f64; 2];
 type Graph = [Vec<usize>];
@@ -119,10 +121,7 @@ fn dimensions(method: &str, s: Scores) -> Result<Value, String> {
             [(x + sign * y) * h, (x - sign * y) * h]
         })
         .collect();
-    let metrics = if method == "pca" {
-        let first = 1. + r.abs();
-        json!({"特征值":[first,1.-r.abs()],"第一主成分占比":first/2.})
-    } else {
+    let metrics = {
         // Classical MDS on Euclidean data: B = -J D² J / 2 = (JZ)(JZ)'.
         // Its principal coordinates are Z times the PCA eigenvectors.
         // Double-center actual distances independently for the reconstruction
@@ -513,6 +512,12 @@ pub fn run(ds: &Dataset, method: &str, x: &[String], options: &Value) -> Result<
     if method == "maxp" {
         return crate::azp::maxp(ds, x, options);
     }
+    if method == "mds" && (x.len() != 2 || options.get("algorithm").is_some()) {
+        return mds::run(ds, x, options);
+    }
+    if method == "pca" {
+        return pca::run(ds, x, options);
+    }
     if method == "pam" {
         return pam::run(ds, x, options);
     }
@@ -547,7 +552,7 @@ pub fn run(ds: &Dataset, method: &str, x: &[String], options: &Value) -> Result<
             json!({"metrics":{"组人数":sizes,"切边":cut},"groups":buttons(&groups,"Region"),"values":values}),
         );
     }
-    if matches!(method, "scale" | "pca" | "mds" | "sne") {
+    if matches!(method, "scale" | "mds" | "sne") {
         let scores = Scores::new(ds, x)?;
         if method == "sne" {
             return sne(&scores.z, options);

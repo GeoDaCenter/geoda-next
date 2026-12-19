@@ -1,0 +1,73 @@
+import React from 'react';
+import { operations } from './Calculator17.mjs';
+
+const labels = {special:'Special', univariate:'Univariate', bivariate:'Bivariate', date:'Date & Time', expression:'Expression'};
+const hints = {
+  enumerate: 'Number the current table order from 1. Ties stay in table order.',
+  normal: 'A new sample is drawn for each preview. Apply keeps the previewed values.',
+  uniform: 'Uniform draws from 0 up to 1. Apply keeps the previewed values.',
+  shuffle: 'Randomly reassign the values, including missing observations. Apply keeps this permutation.',
+  center: 'Subtract the mean. Requires complete values.',
+  z: 'Subtract the mean and divide by the sample standard deviation. Requires complete values.',
+  mad: 'Center and divide by the mean absolute deviation. Missing values stay missing.',
+  adjust: 'Divide each value by the range. Constant columns stay unchanged.',
+  range: 'Subtract the minimum and divide by the range. Constant columns stay unchanged.',
+  invert: 'Zero becomes a missing value.',
+  divide: 'Division by zero produces a missing value.',
+  sqrt: 'Negative values become missing.',
+  log10: 'Zero and negative values become missing.',
+  ln: 'Zero and negative values become missing.',
+  power: 'Results outside the real numbers become missing.',
+};
+
+export function Calculator17({fields, settings, update, warning}) {
+  const {mode, op, x, y, a, b} = settings;
+  const numeric = fields.filter(c=>c.numeric);
+  function change(next) { update({...settings,...next}); }
+  function choose(id) {
+    if (mode === id) return;
+    change({mode:id, op:operations[id] ? Object.keys(operations[id])[0] : '',
+      x:numeric[0]?.name || '', y:numeric[1]?.name || '', a:'0', b:'1'});
+  }
+  function constant(key, title, value) {
+    return <label>{title}
+      <input id={'calc-'+key} type="number" step="any" value={value}
+        onChange={e=>change({[key]:e.target.value})} />
+    </label>;
+  }
+  function operand(key, title, value, ckey, number) {
+    return (
+      <div className="tool-insert" style={{alignItems:'end'}}>
+        <label style={{flex:1}}>{title}
+          <select id={'calc-'+key} value={value} onChange={e=>change({[key]:e.target.value})}>
+            <option value="">Constant…</option>
+            {numeric.map(c=><option key={c.name}>{c.name}</option>)}
+          </select>
+        </label>
+        {!value && <div style={{width:'44%'}}>{constant(ckey,'Value',number)}</div>}
+      </div>
+    );
+  }
+  return <>
+    <div className="spatial-method" role="group" aria-label="Calculator mode"
+      style={{gridTemplateColumns:'repeat(auto-fit, minmax(85px, 1fr))'}}>
+      {Object.entries(labels).map(([id,label])=>
+        <button key={id} id={'calc-'+id+(id==='expression' ? '-mode':'')} type="button"
+          aria-pressed={mode===id} onClick={()=>choose(id)}>{label}</button>)}
+    </div>
+    {operations[mode] && <>
+      <label className={mode==='univariate' ? undefined:'tool-wide'}>Operation
+        <select id="calc-operation" value={op} onChange={e=>change({op:e.target.value})}>
+          {Object.entries(operations[mode]).map(([name,label])=>
+            <option key={name} value={name}>{label}</option>)}
+        </select>
+      </label>
+      {mode!=='special' && operand('x',mode==='univariate' ? 'Variable':'Left variable',x,'a',a)}
+      {mode==='bivariate' && operand('y','Right variable',y,'b',b)}
+      {op==='normal' && <>{constant('a','Mean',a)}{constant('b','Standard deviation',b)}</>}
+      {(warning || hints[op]) && <small className="tool-wide" role={warning?'alert':undefined}>
+        {warning || hints[op]}
+      </small>}
+    </>}
+  </>;
+}

@@ -1,0 +1,67 @@
+{
+  "passed": true,
+  "data": {
+    "Carjackings": {
+      "rows": 1412,
+      "fields": 16,
+      "sha256": "72f462167f4f20745ba596b29a3bee34d66cadd9ede5e2dfb7e1e24f3d74d11a",
+      "volumes": [
+        1
+      ]
+    },
+    "Ceara": {
+      "rows": 184,
+      "fields": 35,
+      "sha256": "d22fafa06bcae23a08272cb20a2d5a06d75f6b86b54b05f78323757205a2ec6c",
+      "volumes": [
+        1,
+        2
+      ]
+    },
+    "Oaxaca": {
+      "rows": 570,
+      "fields": 411,
+      "sha256": "67d112a1178f072cc4309b869ce1336fec7f86def2acc62037d13b9d60fe2254",
+      "volumes": [
+        1
+      ]
+    },
+    "ItalyBanks": {
+      "rows": 261,
+      "fields": 101,
+      "sha256": "77c871de2c8d790cc02b96f516694b1fa76a8bc8f188fc70f637d8b460f8a168",
+      "volumes": [
+        1,
+        2
+      ]
+    },
+    "ChicagoCCA": {
+      "rows": 77,
+      "fields": 232,
+      "sha256": "2e8ee2fdf53ebb140ca3d385ff043dcfcfb952a6ba70cf5f0584d6a186140d9d",
+      "volumes": [
+        1,
+        2
+      ]
+    },
+    "ChicagoSDOH": {
+      "rows": 791,
+      "fields": 51,
+      "sha256": "1182717536ef8391aa090d598b252b8475e390816ab8dd1c3097746c4bd1823d",
+      "volumes": [
+        1,
+        2
+      ]
+    },
+    "Spirals": {
+      "rows": 300,
+      "fields": 3,
+      "sha256": "5a0507d8f6ba77b8e14400d7e8f7d08c32f8916ff61ed439c505956667c47fcc",
+      "volumes": [
+        1,
+        2
+      ]
+    }
+  },
+  "overflowRejected": true
+}

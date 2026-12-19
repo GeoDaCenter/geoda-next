@@ -33,6 +33,7 @@ async function createEngine() {
       run,
       stage,
       close,
+      sqlite:()=>require('../../dist/sql-native/sql-wasm.js')(),
       loadIPC(bytes, use) {
         const useArrow = dir => use('read_arrow(' + literal(dir + 'project.arrow') + ')');
         if (!bytes.file) return stage([{ name: 'project.arrow', bytes }], useArrow);

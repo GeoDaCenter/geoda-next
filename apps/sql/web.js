@@ -1,3 +1,4 @@
+import initSqlite from 'sql.js';
 import * as duckdb from '@duckdb/duckdb-wasm';
 import { LIMIT, literal, value, settings, engine } from './common.cjs';
 
@@ -34,6 +35,7 @@ export async function createEngine() {
     return engine({
       run,
       close,
+      sqlite:()=>initSqlite({locateFile:name=>new URL(name,base).href}),
       async stage(files, use) {
         const names = [];
         try {

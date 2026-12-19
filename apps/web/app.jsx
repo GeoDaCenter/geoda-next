@@ -1,4 +1,5 @@
 import { arm, advance, inside } from '../shared/rectangle.mjs';
+import { Connect } from '../shared/Connect.jsx';
 import { Studies } from './Studies.jsx';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -179,6 +180,10 @@ function Workspace({ core, initial, ready }) {
     } catch (e) {
       report(e);
     }
+  }
+  const [picker, setPicker] = useState(false);
+  function openSample(name) {
+    sample(name).then(files=>load(files)).catch(report);
   }
   function choose(add) {
     adding.current = add;
@@ -392,6 +397,7 @@ function Workspace({ core, initial, ready }) {
         state: () => latest.current,
         read: () => gpu.current.readback(),
         load,
+        pick,
         editLayer,
         analyze,
         clearAnalysis,
@@ -524,6 +530,7 @@ function Workspace({ core, initial, ready }) {
     selectedSlots: selected,
     project,
     rows: rowCount,
+    numeric: theme.columns,
     epoch,
     rev,
     name,
@@ -544,11 +551,12 @@ function Workspace({ core, initial, ready }) {
           }}
         />
       )}
+      {picker && <Connect onClose={()=>setPicker(false)} onFile={()=>choose(false)} onSample={openSample} />}
       <div className="bar" inert={!!csv}>
         <h1>
           GeoDa <span>Next</span>
         </h1>
-        <button className="primary" disabled={loading} onClick={() => choose(false)}>
+        <button id="OPEN" className="primary" disabled={loading || running} onClick={() => setPicker(true)}>
           {loading ? 'Opening…' : 'Open data or project'}
         </button>
         <button id="project-save" disabled={loading} onClick={download}>
@@ -578,13 +586,15 @@ function Workspace({ core, initial, ready }) {
             selectedSlots: selected,
             hasAnalysis: hasSpatial,
           }}
-          onSample={(name) =>
-            sample(name)
-              .then((files) => load(files))
-              .catch(report)
-          }
+          onSample={openSample}
           disabled={loading || running}
           query={async (spec) => {
+            if (spec.model==='save_mds')
+              return table.apply({epoch,keys:spec.keys,fields:spec.fields});
+            if (spec.model==='save_pca') {
+              const {components,x,options}=spec;
+              return table.apply({epoch,components,x,options});
+            }
             const { result } = await core.command({ op: 'study', epoch, spec });
             if (spec.model !== 'data') studyProbe.current?.(spec, result);
             return result;

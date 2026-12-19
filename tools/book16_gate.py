@@ -81,6 +81,8 @@ def verify(out):
           and sql["reference"] == read(LEGACY) and sql["cases"] == sql["reference"]["cases"],
           "selection reference")
     desktop, web = [read(out/(host+"-selection16.json")) for host in ("native","web")]
+    if "ui17" in web:
+        check(web.pop("ui17") == read(out/"native-ui17.json"), "sample picker, calculator or table order")
     check(web == dict(desktop, byteIdentical=True), "selection hosts")
     links = selections(desktop)
     a,b = [read(out/(host+"-chapters.json")) for host in ("native","web")]

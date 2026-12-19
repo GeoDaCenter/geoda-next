@@ -1,3 +1,4 @@
+import { Connect } from '../shared/Connect.jsx';
 import commands from '../shared/commands.json';
 const labels = Object.assign({ MAP: 'Maps and Rates' }, ...Object.values(commands));
 import box from '../../assets/icons/32x32/14.png';
@@ -25,6 +26,11 @@ function Toolbar() {
   const [s, set] = useState(null);
   const [progress, setProgress] = useState(0);
   const [analysis, setAnalysis] = useState(null);
+  const [connect, setConnect] = useState(false);
+  function showConnect(open) {
+    window.geo.expandSpatial(open);
+    setConnect(open);
+  }
   const [preview, setPreview] = useState(null);
   const [saved, setSaved] = useState(false);
   useLayoutEffect(() => {
@@ -55,6 +61,9 @@ function Toolbar() {
   }
   return (
     <>
+      {connect && <Connect onClose={()=>showConnect(false)}
+        onSample={name=>window.geo.sample(name,s.epoch)}
+        onFile={()=>window.geo.action('OPEN',s.epoch,s.selectionRev)} />}
       <header>
         <strong>GeoDa</strong>
         <small title={s?.name}>{s?.name ?? 'WebGPU'}</small>
@@ -90,6 +99,7 @@ function Toolbar() {
             aria-haspopup={['conditional', 'clusters'].includes(id) ? 'menu' : undefined}
             disabled={!s || s.bench || (id === 'UNDO' && !s.undo)}
             onClick={() =>
+              id === 'OPEN' ? showConnect(true) :
               id === id.toUpperCase()
                 ? window.geo.action(id, s.epoch, s.selectionRev)
                 : window.geo.openStudy(id)

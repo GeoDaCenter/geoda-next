@@ -1,0 +1,157 @@
+{
+  "scope": "selected textbook workflows",
+  "passed": true,
+  "checks": {
+    "1/1": {
+      "title": "Sample Data \u00b7 seven examples",
+      "sections": [
+        "1/1.2.1",
+        "1/1.3"
+      ],
+      "result": [
+        "Carjackings",
+        "Ceara",
+        "Oaxaca",
+        "ItalyBanks",
+        "ChicagoCCA",
+        "ChicagoSDOH",
+        "Spirals"
+      ]
+    },
+    "2/1": {
+      "title": "Sample Data \u00b7 five examples",
+      "sections": [
+        "2/1.2"
+      ],
+      "result": [
+        "Ceara",
+        "ItalyBanks",
+        "ChicagoCCA",
+        "ChicagoSDOH",
+        "Spirals"
+      ]
+    },
+    "1/2": {
+      "title": "Points, grid, table, calculator, merge and selection",
+      "sections": [
+        "1/2.2.2",
+        "1/2.3.1",
+        "1/2.3.2",
+        "1/2.4.1.4",
+        "1/2.4.2.1",
+        "1/2.4.2.2",
+        "1/2.4.2.3",
+        "1/2.4.2.4",
+        "1/2.4.2.5",
+        "1/2.4.3",
+        "1/2.5.1.1",
+        "1/2.5.1.2",
+        "1/2.5.2"
+      ],
+      "result": {
+        "guerry": {
+          "new": 32,
+          "sub": 13,
+          "append": 14,
+          "invert": 71,
+          "clear": 0,
+          "fromEmpty": 32,
+          "indicator": 32,
+          "missing": 53,
+          "restore": 32
+        },
+        "november": 207,
+        "merged": 77,
+        "grid": 50
+      }
+    },
+    "2/2": {
+      "title": "PCA \u00b7 scores, maps and save",
+      "sections": [
+        "2/2.3.1",
+        "2/2.3.1.1",
+        "2/2.3.2.1",
+        "2/2.4.1",
+        "2/2.4.2",
+        "2/2.5.1"
+      ],
+      "result": {
+        "first": [
+          2.262443786441298,
+          1.1768593578344129
+        ],
+        "cumulative": [
+          0.9163201166256539,
+          0.9586932011672689
+        ]
+      }
+    },
+    "1/3": {
+      "title": "Chicago \u00b7 district sums and dissolved polygons",
+      "sections": [
+        "1/3.5.1",
+        "1/3.5.2"
+      ],
+      "result": [
+        77,
+        2895668,
+        2695598,
+        2708500
+      ]
+    },
+    "2/3": {
+      "title": "Italy \u00b7 MDS and SMACOF",
+      "sections": [
+        "2/3.2.2",
+        "2/3.2.2.1",
+        "2/3.3.2",
+        "2/3.3.2.1",
+        "2/3.5.2.1",
+        "2/3.5.2.2",
+        "2/3.5.3"
+      ],
+      "result": {
+        "classic": {
+          "rank": 0.8036518791370375,
+          "stress": 0.39408273620145207
+        },
+        "euclidean": {
+          "iterations": 421,
+          "rank": 0.9099226271983767,
+          "stress": 0.5927578793152645
+        },
+        "manhattan": {
+          "iterations": 713,
+          "rank": 0.7820882846856738,
+          "stress": 0.3634796397512988
+        }
+      }
+    }
+  },
+  "indexed": 698,
+  "indexSHA256": "55d9e76b92c78247c98fece7374f0cea4e4044b2457e400a18ccdfca8c64d7a2",
+  "negativeControls": 6,
+  "evidence": {
+    "samples17": "0728c83f00b7eee0fc4455a4575e4a5a2aee8d91efe1ff9d0c4b7dc9fd97104d",
+    "selection16": "c73510e4e5cba83a7a95a07f1bbe5cadb37735c213d25f7def136658d9020aa5",
+    "native-selection16": "2656dce487489784e88ed89f1dcffed6cc09c6e7abac22347ac22ff654057820",
+    "web-selection16": "960aa50afe52da090addbfb429a5fda86af9b698529f2951cbd7c6cffc483723",
+    "native-ui17": "b3e90b8a69039dd54540b3198be5cf7f9454fd1e88daa2c85914890cacdd6135",
+    "calculator17": "53e9675a8b8b2b53f6c11094d1247f31829051f77251d6771b5f9ea2237a45e4",
+    "merge17": "eb5c9172097398636e0fe272e47d2fedefc8b9db5b3fbd9f04c9c1de2ca49323",
+    "districts17": "cc4f6a3a12440fa18dedbd4a8430fcb5751df02560e301e7db569f430f6031f2",
+    "native-visit17": "3ae168e18fe7ca57a4d4afa2b28022cdd2c0771cf9d09eccae580400644d51ee",
+    "web-visit17": "6a1812bb54ef467ec41b1f7f9de73221d824d3ef9831f71524cc4df392f3cc73",
+    "pca17": "17f318b499636ce4535f746edad5c0572087cf841f4b155cb4dc64a9fd105ae9",
+    "mds17": "36ac96cece31fdbf1254bd1d4f2db53aae334a77b58f4e30bfa21a1e853154ff",
+    "contributions17": "f770daf0ee78ef789cabd07ff284d888b7fdcd2eec1ba68e35ac0a26f90eae81",
+    "neighbors17": "69ea63ea7bd56146abb81e789045a0b76f772c76ee5772456674d8d9799e6392"
+  },
+  "screenshots": {
+    "connect17": "f3a39de615badea8a3da56e1398014dc2c48ccf869f170b1179ce4bcfe7f5d2c",
+    "banks17": "f82c914cb47bcad11411a62b435477ac2502c282745cd2b45188aa793cd98f83",
+    "dissolve17": "59f0b6216863e8eb1c4a7a9153e61f0ec9f790c12d778efb7d02c0e214901462",
+    "group17": "bbc7ef5501e537f33e5d53930ba8a90f39d690a379064b14f55652d573bd3f5d",
+    "data16-november": "dab05d852bf737d8a1e15273cccbf2823ecaf957fb2f0271f207c501b2c5951c"
+  }
+}

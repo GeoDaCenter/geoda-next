@@ -1,6 +1,7 @@
 // Shared DuckDB Spatial planner. Only catalog identifiers and validated constants enter SQL.
 // The input geometry column is WGS84. Metric buffers use local projections.
 const {ident} = require('../sql/common.cjs');
+const {groups} = require('./group17.cjs');
 const polygons = "('POLYGON','MULTIPOLYGON')";
 
 async function spatial(request, {tables,describe,query,aggregates,joinSql,layer}) {
@@ -31,17 +32,8 @@ async function spatial(request, {tables,describe,query,aggregates,joinSql,layer}
   const metric = count ? 'match_count' : aggregate+'_'+column;
   if (method === 'dissolve') {
     await check(source,true);
-    if (group && !fields.some(c=>c.name===group))
-      throw Error('Choose a field to dissolve by.');
-    const by = group ? 'a.'+ident(group) : "'All'";
-    const fn = aggregates.get(aggregate);
-    if (!count && !(fn && fields.some(c=>c.name===column && c.numeric)))
-      throw Error('Choose a numeric field and an aggregation.');
-    const measure = count ? '' : ', '+fn+'(a.'+ident(column)+') AS '+ident(metric);
-    return result(`SELECT ${by} AS group_value, count(*) AS source_count${measure},
-        list(__geoda_id ORDER BY __geoda_id) AS ${members},
-        ST_Union_Agg(geometry ORDER BY __geoda_id) AS geometry
-      FROM geoda a GROUP BY 1 ORDER BY 1`, {members,metric: count ? 'source_count' : metric,group:'group_value'});
+    const plan=groups(request,fields,members);
+    return result(plan.sql,{members,metric:plan.metric,metrics:plan.metrics,group:'group_value'});
   }
   if (method === 'buffer') {
     const {units='degrees'} = request;

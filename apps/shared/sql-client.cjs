@@ -64,7 +64,7 @@ function createSession({ start, snapshot, current, subscribe = () => {} }) {
           }
         }
         let request=tool;
-        if (op==='tools' && ['indicator','subset'].includes(tool?.op)) {
+        if (op==='tools' && ['indicator','subset','exportSelected'].includes(tool?.op)) {
           if (!Array.isArray(tool.slots) || tool.slots.length>s.keys.length ||
               tool.slots.some(i=>!Number.isSafeInteger(i) || i<0 || i>=s.keys.length))
             throw Error('Invalid selected row.');
@@ -81,7 +81,7 @@ function createSession({ start, snapshot, current, subscribe = () => {} }) {
               throw Error('Selection source changed.');
             return {slots:result.keys.map(k=>index.get(k)).sort((a,b)=>a-b),sourceKeys:s.keys};
           }
-          return ['calculate','join','layer','spatial','indicator','subset'].includes(tool?.op) ? {...result,sourceKeys:s.keys} : result;
+          return ['calculate','merge','join','layer','spatial','indicator','subset'].includes(tool?.op) ? {...result,sourceKeys:s.keys} : result;
         }
         return op === 'query' ? {...result,keys:s.keys} : {...result,layer:'overlay'};
       };

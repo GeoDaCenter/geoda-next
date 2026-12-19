@@ -32,7 +32,7 @@ const settings = (dir) => [
 
 // ST_Read() defaults to the first layer. Use that layer's CRS for the map
 // and spatial predicates. Never silently treat projected values as lon/lat.
-function engine({ run, query, stage, loadIPC, close }) {
+function engine({ run, query, stage, sqlite, loadIPC, close }) {
   async function materialize(name, src, ipc, crs, append = false) {
     const columns = (await query('DESCRIBE SELECT * FROM ' + src)).rows;
     const geom = columns.filter(([key, t]) => (ipc ? key === 'geometry' : t.startsWith('GEOMETRY')));
@@ -58,8 +58,24 @@ function engine({ run, query, stage, loadIPC, close }) {
     const count = await query('SELECT count(*) FROM ' + dest);
     return { columns: keys, rows: count.rows[0][0] };
   }
-  async function importFile(name, files) {
+  async function importFile(name, files, inspect = false) {
     if (name.toLowerCase() === 'geoda') throw Error('The project table is reserved');
+    if (!inspect && files.length===1 && /\.(csv|tsv)$/i.test(files[0].name)) {
+      // Only a generated file name enters the private staging directory.
+      const sep=/\.tsv$/i.test(files[0].name) ? '\t' : ',';
+      return stage([{name:'input.csv',bytes:files[0].bytes}], async dir=>{
+        const path=literal(dir+'input.csv');
+        const src=`read_csv(${path}, delim=${literal(sep)}, header=true, sample_size=-1,
+          auto_type_candidates=['BIGINT','DOUBLE','VARCHAR'], strict_mode=true, ignore_errors=false)`;
+        const info=await query('DESCRIBE SELECT * FROM '+src);
+        if (info.rows.length>512 || info.rows.some(([key])=>/^__geoda_ids?$/i.test(key)))
+          throw Error('Choose at most 512 columns without reserved GeoDa field names.');
+        const dest=table(name);
+        await run('CREATE OR REPLACE TABLE '+dest+' AS SELECT * FROM '+src);
+        const count=await query('SELECT count(*) FROM '+dest);
+        return {columns:info.rows.map(([key])=>key), rows:count.rows[0][0]};
+      });
+    }
     const inputs = [],
       seen = new Set();
     const stem = files[0]?.name.replace(/\.[^.]+$/, '').toLowerCase();
@@ -86,12 +102,14 @@ function engine({ run, query, stage, loadIPC, close }) {
       const crs = String(authority + ':' + code).toUpperCase();
       if (!/^(EPSG:\d+|OGC:CRS84)$/.test(crs))
         throw Error('Missing or unsupported CRS. Export with an EPSG code or include a .prj file.');
+      if (inspect) return {crs};
       const info = await materialize(name, 'ST_Read(' + path + ')', false, crs);
       return { ...info, crs };
     });
   }
   return {
     query: (sql, limit) => query(sql, limit),
+    sqlite,
     close,
     importFile,
     register(name, bytes, append = false) {

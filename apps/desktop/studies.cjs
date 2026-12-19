@@ -3,7 +3,7 @@ const path = require('node:path');
 const groups = require('../shared/commands.json');
 const conditional = require('../shared/conditional.json');
 const labels = Object.assign({}, ...Object.values(groups));
-module.exports = function studies({ send, sample, toolbar, state, click, tableTool }) {
+module.exports = function studies({ send, sample, toolbar, state, click, tableTool, savePca, saveMds }) {
   const views = new Map(),
     pending = new Map();
   let serial = 0;
@@ -84,6 +84,12 @@ module.exports = function studies({ send, sample, toolbar, state, click, tableTo
   });
   ipcMain.handle('study-query', (e, epoch, spec) => {
     const v = find(e);
+    if (spec?.model==='save_mds' && ['mds','tsne'].includes(v?.kind) && !v.busy &&
+        v.epoch===epoch && state()?.epoch===epoch)
+      return saveMds(epoch,spec);
+    if (spec?.model==='save_pca' && v?.kind==='pca' && !v.busy &&
+        v.epoch===epoch && state()?.epoch===epoch)
+      return savePca(epoch,spec);
     if (
       !v ||
       state()?.epoch !== epoch ||
@@ -142,7 +148,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, tableTo
               })),
             ],
           },
-          tool('Save Selected As…','subset'),
+          tool('Save As…','export'), tool('Save Selected As…','export-selected'),
           { label: 'Save Project', accelerator: 'CmdOrCtrl+S', click: () => click('SAVE') },
           { role: 'close' },
         ],
@@ -150,16 +156,21 @@ module.exports = function studies({ send, sample, toolbar, state, click, tableTo
       { role: 'editMenu' },
       { label: 'Tools', submenu: [
         { label: 'Weights Manager', click: () => click('spatial-open') },
+        {label:'Shape', submenu:[tool('Points from Table','points'), tool('Create Grid','grid')]},
         tool('Spatial Join','join'), tool('Dissolve','spatial'),
       ] },
       { label: 'Table', submenu: [
         { label: 'Table', click: () => click('TABLE') },
         tool('Data Manager','data'), {label:'Spatial Tools',id:'open-spatial-tools',click:()=>tableTool('spatial')},
         { type:'separator' },
+        tool('Edit Variable Properties','properties'), tool('Rename Variable','rename'),
+        tool('Add Variable','addVariable'), tool('Delete Variable','dropVariable'),
+        tool('Setup Number Formatting','format'), tool('Save Selected As Layer…','subset'),
+        tool('Move Selected to Top','top'), tool('Columns…','columns'),
         tool('Selection Tool','tool'), tool('Invert Selection','invert'),
         tool('Clear Selection','clear'), tool('Save Selection','indicator'),
         { type:'separator' },
-        tool('Calculator','calculate'), tool('SQL Editor','sql'),
+        tool('Merge…','merge'), tool('Aggregate','group'), tool('Calculator','calculate'), tool('SQL Editor','sql'),
       ] },
       { label: 'Map', submenu: [{ label: 'Map', click: () => click('MAP') },
         { label:'Rates-Calculated Map', submenu: Object.entries(groups.Rates)

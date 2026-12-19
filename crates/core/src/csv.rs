@@ -15,6 +15,7 @@ pub struct Options {
     pub y: Option<String>,
     pub id: Option<String>,
     pub epsg: Option<u32>,
+    pub missing: Option<String>,
 }
 
 struct Records<'a> {
@@ -31,8 +32,8 @@ impl<'a> Records<'a> {
         let mut fields = vec![];
         let mut pos = 0;
         loop {
-            if fields.len() == 256 {
-                return Err("CSV exceeds 256 columns".into());
+            if fields.len() == crate::dataset::MAX_COLUMNS {
+                return Err("CSV exceeds 512 columns".into());
             }
             let quoted = bytes.get(pos) == Some(&b'"');
             pos += usize::from(quoted);
@@ -156,6 +157,15 @@ pub fn read(bytes: &[u8], opts: &Options) -> Result<Dataset, String> {
     if xy.is_some() && !projection::supported(epsg) {
         return Err(format!("Unsupported EPSG:{epsg}"));
     }
+    let marker = opts.missing.as_deref().unwrap_or("").trim();
+    if marker.len() > 128 || marker.chars().any(char::is_control) {
+        return Err("Invalid missing value marker".into());
+    }
+    // An identifier is literal text, never a missing-value sentinel.
+    let missing = |j: usize, value: &str| {
+        let text = value.trim();
+        text.is_empty() || (Some(j) != id && text == marker)
+    };
     let mut numeric: Vec<bool> = (0..columns.len()).map(|i| Some(i) != id).collect();
     for (i, record) in records.enumerate() {
         let fields = record?;
@@ -170,7 +180,7 @@ pub fn read(bytes: &[u8], opts: &Options) -> Result<Dataset, String> {
             return Err("CSV exceeds eight million cells".into());
         }
         for (j, s) in fields.iter().enumerate() {
-            if !s.trim().is_empty() && numeric[j] && number(s).is_none() {
+            if !missing(j, s) && numeric[j] && number(s).is_none() {
                 numeric[j] = false;
             }
         }
@@ -183,10 +193,13 @@ pub fn read(bytes: &[u8], opts: &Options) -> Result<Dataset, String> {
         };
         let geometry = if let Some((x, y)) = xy {
             let coord = |j: usize| {
+                if missing(j,&fields[j]){
+                    return Err(format!("CSV record {}: missing coordinate {}. Open as a table and use Points from Table to skip missing coordinates.",i+2,columns[j]));
+                }
                 fields[j]
                     .trim()
                     .parse::<f64>()
-                    .map_err(|_| format!("CSV record {}: invalid or missing coordinate", i + 2))
+                    .map_err(|_| format!("CSV record {}: invalid coordinate {}", i + 2,columns[j]))
             };
             Geometry::Point(
                 projection::longitude_latitude(epsg, [coord(x)?, coord(y)?])
@@ -199,7 +212,7 @@ pub fn read(bytes: &[u8], opts: &Options) -> Result<Dataset, String> {
             .into_iter()
             .enumerate()
             .map(|(j, s)| {
-                if s.trim().is_empty() {
+                if missing(j,&s) {
                     Value::Null
                 } else if numeric[j] {
                     Value::from(number(&s).expect("numeric type validated on first pass"))
@@ -210,7 +223,7 @@ pub fn read(bytes: &[u8], opts: &Options) -> Result<Dataset, String> {
             .collect();
         Ok((key, geometry, values))
     });
-    Dataset::from_rows(epsg, columns, rows)
+    Dataset::from_rows(epsg, columns.clone(), rows)
 }
 
 #[cfg(test)]

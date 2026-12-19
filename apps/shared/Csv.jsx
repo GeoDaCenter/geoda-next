@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { coordinateNames, csvProblem, missingCell } from './Shape17.mjs';
 
 const separators = [
   [',', 'Comma'],
@@ -27,7 +28,7 @@ function sample(prefix, separator) {
     else if (c === separator) {
       fields.push(cell);
       cell = '';
-      if (fields.length >= 256) return [];
+      if (fields.length >= 512) return [];
     } else if (c === '\r' || c === '\n' || c === undefined) {
       if (fields.length || cell) records.push([...fields, cell]);
       if (records.length >= 5) break;
@@ -42,15 +43,13 @@ function infer(text, delimiter) {
   const [header = [], ...rows] = sample(text, delimiter);
   const fields = header.map((h) => h.trim());
   const find = (...names) => fields.find((f) => names.includes(f.toLowerCase())) || '';
-  const x = find('longitude', 'lon', 'long', 'lng');
-  const y = find('latitude', 'lat');
+  const {x,y} = coordinateNames(fields);
   return {
     delimiter,
     fields,
     rows,
     id: find('code_de', 'id', 'geoid', 'fips'),
-    x: x && y ? x : '',
-    y: x && y ? y : '',
+    x, y, mode:x && y ? 'points' : 'table', missing:'',
     epsg: 4326,
   };
 }
@@ -59,17 +58,38 @@ function initial(text) {
   return separators.map(([sep]) => infer(text, sep)).sort((a, b) => b.fields.length - a.fields.length)[0];
 }
 
+export function CrsOptions() {
+  return <>
+    <option value="4326">WGS 84 · 4326</option>
+    <option value="3857">Web Mercator · 3857</option>
+    {['N', 'S'].map((letter, i) => (
+      <optgroup key={letter} label={'WGS 84 / UTM ' + letter}>
+        {Array.from({ length: 60 }, (_, j) => {
+          const zone = j + 1,
+            code = 32600 + 100 * i + zone;
+          return (
+            <option value={code} key={code}>
+              UTM {zone}
+              {letter} · {code}
+            </option>
+          );
+        })}
+      </optgroup>
+    ))}
+  </>;
+}
+
 export function CsvDialog({ text, name, onImport, onCancel }) {
   const guess = useMemo(() => initial(text), [text]);
   const [options, setOptions] = useState(guess);
-  const { fields, rows, x, y, id, delimiter, epsg } = options;
-  const invalid =
-    fields.length < 1 || fields.includes('') || new Set(fields).size !== fields.length
-      ? 'Choose a separator that gives unique, non-empty headers.'
-      : Boolean(x) !== Boolean(y) || (x && x === y)
-      ? 'Select different X and Y fields, or clear both for table mode.'
-      : '';
-  const update = (field, value) => setOptions({ ...options, [field]: value });
+  const { fields, rows, x, y, id, delimiter, epsg, mode, missing } = options;
+  const invalid = csvProblem(options);
+  function update(field,value) {
+    const next={...options,[field]:value};
+    if (field==='mode') Object.assign(next,value==='points' ? coordinateNames(fields,true) : {x:'',y:''});
+    if (field==='x'||field==='y') next.mode=next.x || next.y ? 'points' : 'table';
+    setOptions(next);
+  }
   const field = (key, label, empty) => (
     <label>
       {label}
@@ -85,7 +105,7 @@ export function CsvDialog({ text, name, onImport, onCancel }) {
   );
   const submit = (event) => {
     event.preventDefault();
-    if (!invalid) onImport({ delimiter, x: x || null, y: y || null, id: id || null, epsg: x ? epsg : null });
+    if (!invalid) onImport({ delimiter, x: x || null, y: y || null, id: id || null, epsg: x ? epsg : null, missing:missing.trim() || null });
   };
   return (
     <div
@@ -105,7 +125,13 @@ export function CsvDialog({ text, name, onImport, onCancel }) {
         .csv-sheet h2{font:650 17px system-ui;margin:0 0 13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         .csv-sheet .csv-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(116px,1fr));gap:10px}
         .csv-sheet label{display:grid;gap:6px;min-width:0;font:500 12px system-ui}
-        .csv-sheet select{border:1px solid #b3c6d6;border-radius:5px;padding:5px;min-width:0;
+        .csv-sheet .csv-mode{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+        .csv-sheet .csv-mode button[aria-pressed=true]{background:#dcf0ec;border-color:#198270;color:#07584d}
+        .csv-sheet .csv-mode label{display:flex;align-items:center;margin-left:auto}
+        .csv-sheet .csv-mode input{width:94px}
+        .csv-sheet .csv-preview [data-axis]{background:#d7efed;color:#076760}
+        .csv-sheet .csv-preview td.csv-null{background:#faf1e3;color:#875523}
+        .csv-sheet select,.csv-sheet input{border:1px solid #b3c6d6;border-radius:5px;padding:5px;min-width:0;
           height:31px;font:13px system-ui;background:#fff;color:inherit}
         .csv-sheet .csv-preview{margin:12px 0;overflow:auto;max-height:155px;border:1px solid #d9e2eb;border-radius:5px}
         .csv-sheet table{width:100%;border-collapse:collapse;font:12px system-ui;font-variant-numeric:tabular-nums}
@@ -130,6 +156,16 @@ export function CsvDialog({ text, name, onImport, onCancel }) {
         <h2 id="csv-title" title={name}>
           Import CSV · {name}
         </h2>
+        <div className="csv-mode" role="group" aria-label="Import as">
+          <button type="button" id="csv-table" aria-pressed={mode==='table'}
+            onClick={()=>update('mode','table')}>Table only</button>
+          <button type="button" id="csv-points" aria-pressed={mode==='points'}
+            onClick={()=>update('mode','points')}>Points from Table</button>
+          <label>Missing value
+            <input id="csv-missing" maxLength={128} value={missing} placeholder="Blank"
+              onChange={e=>update('missing',e.target.value)}/>
+          </label>
+        </div>
         <div className="csv-fields">
           <label>
             Separator
@@ -157,22 +193,7 @@ export function CsvDialog({ text, name, onImport, onCancel }) {
               disabled={!x || !y}
               onChange={(e) => update('epsg', Number(e.target.value))}
             >
-              <option value="4326">WGS 84 · 4326</option>
-              <option value="3857">Web Mercator · 3857</option>
-              {['N', 'S'].map((letter, i) => (
-                <optgroup key={letter} label={'WGS 84 / UTM ' + letter}>
-                  {Array.from({ length: 60 }, (_, j) => {
-                    const zone = j + 1,
-                      code = 32600 + 100 * i + zone;
-                    return (
-                      <option value={code} key={code}>
-                        UTM {zone}
-                        {letter} · {code}
-                      </option>
-                    );
-                  })}
-                </optgroup>
-              ))}
+              <CrsOptions />
             </select>
           </label>
         </div>
@@ -181,16 +202,20 @@ export function CsvDialog({ text, name, onImport, onCancel }) {
             <thead>
               <tr>
                 {fields.map((f, i) => (
-                  <th key={i}>{f}</th>
+                  <th key={i} data-axis={f===x?'x':f===y?'y':undefined}>
+                    {f===x?'X · ':f===y?'Y · ':''}{f}
+                  </th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {rows.map((row, i) => (
                 <tr key={i}>
-                  {fields.map((_, j) => (
-                    <td key={j}>{row[j] || '—'}</td>
-                  ))}
+                  {fields.map((f, j) => {
+                    const absent=missingCell(row[j],f===id ? '' : missing);
+                    return <td key={j} title={row[j] || 'Missing'} className={absent?'csv-null':undefined}
+                      data-axis={f===x?'x':f===y?'y':undefined}>{absent ? '—' : row[j]}</td>;
+                  })}
                 </tr>
               ))}
             </tbody>
@@ -201,7 +226,7 @@ export function CsvDialog({ text, name, onImport, onCancel }) {
           numeric field. A single variable appears on both axes.
           {x && y
             ? ' Coordinates are transformed to WGS 84. Original columns keep their units.'
-            : ' Leave both coordinates empty to open a table without geometry.'}
+            : ' Open without geometry. Add coordinates later with Tools → Shape → Points from Table.'}
         </p>
         {invalid && <p role="alert">{invalid}</p>}
         <div className="csv-actions">

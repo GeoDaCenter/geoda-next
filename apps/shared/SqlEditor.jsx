@@ -61,7 +61,7 @@ export function SqlEditor({ stats, client, sql, change, close, initialTool }) {
     if (viewport.current) viewport.current.scrollTop = 0;
   }, [ordered, start]);
 
-  async function run(input) {
+  async function run(input, statement=sql) {
     if (busy) return;
     const id = ++generation.current;
     const valid = () => id === generation.current;
@@ -93,11 +93,11 @@ export function SqlEditor({ stats, client, sql, change, close, initialTool }) {
         setMessage('Loaded ' + input[0].name + ' as ' + loaded.layer + '.');
         change(templates.join[1]);
       } else {
-        const reply = await client.sql({ epoch, op: 'query', sql });
+        const reply = await client.sql({ epoch, op: 'query', sql:statement });
         if (!valid()) return;
         if (reply.epoch != null && reply.epoch !== epoch)
           throw Error('Dataset changed. Run the query again.');
-        setResponse({ ...sqlResult(reply, stats.rows), statement: sql });
+        setResponse({ ...sqlResult(reply, stats.rows), statement });
       }
     } catch (e) {
       if (valid()) setError(e.message || String(e));
@@ -164,13 +164,17 @@ export function SqlEditor({ stats, client, sql, change, close, initialTool }) {
           setError('');
           setLayer(overlay ? 'overlay' : '');
         }}
-        openSql={(query) => {
+        openSql={(query, executeNow=false) => {
           change(query);
           setResponse(null);
           setFolded(false);
           setError('');
           setMessage('');
           setTool('sql');
+          if (executeNow) {
+            setFolded(true);
+            run(null,query);
+          }
         }}
       />
     );

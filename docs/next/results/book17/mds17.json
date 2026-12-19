@@ -1,0 +1,55 @@
+{
+  "sources": [
+    "https://lanselin.github.io/introbook_vol2/classic-metric-scaling.html",
+    "https://lanselin.github.io/introbook_vol2/smacof.html"
+  ],
+  "sha256": "77c871de2c8d790cc02b96f516694b1fa76a8bc8f188fc70f637d8b460f8a168",
+  "features": 261,
+  "fields": [
+    "CAPRAT13",
+    "Z_13",
+    "LIQASS_13",
+    "NPL_13",
+    "LLP_13",
+    "INTR_13",
+    "DEPO_13",
+    "EQLN_13",
+    "SERV_13",
+    "EXPE_13"
+  ],
+  "cases": {
+    "classic": {
+      "metrics": {
+        "rank": 0.8036518791370375,
+        "stress": 0.39408273620145207
+      },
+      "fullResultSHA256": "00d414be1ab58ba04df7b338262a7ae3898035fe0dd60a0aa73f700dd1781329"
+    },
+    "euclidean": {
+      "metrics": {
+        "iterations": 421,
+        "rank": 0.9099226271983767,
+        "stress": 0.5927578793152645
+      },
+      "fullResultSHA256": "922815c36c20e1d0e98c61bd51099d0fc7f18e55f0bd9eed1fc580cc923fccd2"
+    },
+    "manhattan": {
+      "metrics": {
+        "iterations": 713,
+        "rank": 0.7820882846856738,
+        "stress": 0.3634796397512988
+      },
+      "fullResultSHA256": "825caa6db5dc1c5d24429016038813bcc72fd0c6eaef0cf0fdd6e1feb552d6b7"
+    }
+  },
+  "passed": true,
+  "nativeWasmIdentical": true,
+  "saved": [
+    "V1",
+    "V2"
+  ],
+  "selectedSlots": [
+    6,
+    9
+  ]
+}

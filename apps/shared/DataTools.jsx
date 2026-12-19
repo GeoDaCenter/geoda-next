@@ -1,8 +1,14 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { quoted, spatialFiles, tableQuery, toolPreview, vectorFiles } from './DataTools.mjs';
+import { Export17 } from './Export17.jsx';
+import { MergeSettings } from './Merge17.jsx';
+import { initialMerge, mergePreview } from './Merge17.mjs';
+import { Calculator17 } from './Calculator17.jsx';
+import { dateFormula, dates, formats, formula, enumerate } from './Calculator17.mjs';
+import { groups } from './group17.cjs';
 import { rowSlots } from './SqlRows.mjs';
 
-const titles = { data: 'Data Manager', calculate: 'Calculator', join: 'Spatial Join', layer: 'New Layer', spatial: 'Spatial Tools' };
+const titles = { merge:'Merge', group:'Aggregate', data: 'Data Manager', calculate: 'Calculator', join: 'Spatial Join', layer: 'New Layer', spatial: 'Spatial Tools' };
 const predicates = {
   intersects: 'Intersects',
   contains: 'Contains',
@@ -41,7 +47,7 @@ function Insert({ label, entries, insert }) {
   );
 }
 
-function Calculator({ tables, field, setField, expression, setExpression }) {
+function Calculator({ tables, field, setField, expression, setExpression, settings, update, warning }) {
   const editor = useRef(null);
   const [dateColumn, setDateColumn] = useState('');
   const [dateFormat, setDateFormat] = useState('%m/%d/%Y %I:%M:%S %p');
@@ -60,7 +66,7 @@ function Calculator({ tables, field, setField, expression, setExpression }) {
   const fields = tables.find((t) => t.name === 'geoda')?.columns || [];
   return (
     <>
-      <label>
+      <label className="tool-wide">
         Target · New field
         <input
           id="calc-field"
@@ -69,30 +75,36 @@ function Calculator({ tables, field, setField, expression, setExpression }) {
           placeholder="Field name"
         />
       </label>
-      <div className="tool-insert">
-        <Insert
-          label="Variable"
-          entries={Object.fromEntries(fields.map((c) => [quoted(c.name), c.name]))}
-          insert={insert}
-        />
-        <Insert
-          label="Function"
-          entries={{
-            'abs()': 'Absolute value',
-            'sqrt()': 'Square root',
-            'ln()': 'Natural log',
-            'round()': 'Round',
-            'coalesce()': 'Coalesce',
-            'ST_Area()': 'Area',
-            'ST_Length()': 'Length',
-            'ST_X()': 'Point longitude',
-            'ST_Y()': 'Point latitude',
-          }}
-          insert={insert}
-        />
-      </div>
-      <details className="tool-wide">
-        <summary style={{cursor:'pointer'}}>Date &amp; Time</summary>
+      <Calculator17 {...{fields, settings, update, warning}} />
+      {settings.mode === 'expression' && (
+        <div className="tool-insert">
+          <Insert
+            label="Variable"
+            entries={Object.fromEntries(fields.map((c) => [quoted(c.name), c.name]))}
+            insert={insert}
+          />
+          <Insert
+            label="Function"
+            entries={{
+              'abs()': 'Absolute value',
+              'sqrt()': 'Square root',
+              'ln()': 'Natural log',
+              'round()': 'Round',
+              'coalesce()': 'Coalesce',
+              'ST_Area()': 'Area',
+              'ST_Length()': 'Length',
+              'ST_X()': 'Point longitude',
+              'ST_Y()': 'Point latitude',
+            }}
+            insert={insert}
+          />
+        </div>
+      )}
+      {['expression','date'].includes(settings.mode) &&
+      <details className="tool-wide" open={settings.mode==='date'} onToggle={e=>{
+        if(e.currentTarget.open && settings.mode!=='date') update({mode:'date'});
+      }}>
+        <summary hidden>Date &amp; Time</summary>
         <div className="tool-insert">
           <label>Variable
             <select id="calc-date-column" value={dateColumn} onChange={e=>setDateColumn(e.target.value)}>
@@ -103,28 +115,24 @@ function Calculator({ tables, field, setField, expression, setExpression }) {
           </label>
           <label>Input format
             <select id="calc-date-format" value={dateFormat} onChange={e=>setDateFormat(e.target.value)}>
-              <option value="%m/%d/%Y %I:%M:%S %p">MM/DD/YYYY hh:mm:ss AM/PM</option>
-              <option value="%m/%d/%Y">MM/DD/YYYY</option>
-              <option value="%d/%m/%Y">DD/MM/YYYY</option>
-              <option value="%Y-%m-%d">YYYY-MM-DD</option>
-              <option value="%Y-%m-%d %H:%M:%S">YYYY-MM-DD HH:mm:ss</option>
+              {options(formats)}
             </select>
           </label>
           <label>Extract
             <select id="calc-date-part" value="" disabled={!dateColumn} onChange={e=>{
               const part=e.target.value;
               if(!part) return;
-              setExpression(part.toLowerCase()+"(try_strptime("+quoted(dateColumn)+"::VARCHAR, '"+dateFormat+"'))");
-              if(!field || ['Year','Month','Day','Hour','Minute'].includes(field)) setField(part);
+              setExpression(dateFormula(dateColumn, dateFormat, part));
+              if(!field || dates.includes(field)) setField(part);
             }}>
               <option value="">Use function…</option>
-              {['Year','Month','Day','Hour','Minute'].map(p=><option key={p}>{p}</option>)}
+              {dates.map(p=><option key={p}>{p}</option>)}
             </select>
           </label>
         </div>
         <small>Choosing a function replaces the expression. Unrecognized dates become missing values.</small>
-      </details>
-      <label className="tool-wide">
+      </details>}
+      {['expression','date'].includes(settings.mode) && <label className="tool-wide">
         Expression
         <textarea
           id="calc-expression"
@@ -135,7 +143,7 @@ function Calculator({ tables, field, setField, expression, setExpression }) {
           onChange={(e) => setExpression(e.target.value)}
           placeholder={'e.g. ' + quoted(fields.find((c) => c.numeric)?.name ?? 'x') + ' * 2'}
         />
-      </label>
+      </label>}
     </>
   );
 }
@@ -222,6 +230,9 @@ function Preview({ stats, client, result, busy, fail }) {
         Preview · {format(result.rows.length)} of {format(result.count)} rows
         {result.linked ? ' · ' + format(selected) + ' selected in source' : ' · Unlinked'}
       </p>
+      {result.merge && <p data-merge-summary="">
+        {format(result.merge.matched)} matched · {format(result.merge.unmatched)} unmatched · {format(result.merge.unused)} unused import rows
+      </p>}
       <table aria-busy={!ready} aria-label="Preview rows">
         <thead>
           <tr>
@@ -229,6 +240,7 @@ function Preview({ stats, client, result, busy, fail }) {
             <th>{result.columns[1]}</th>
             {result.detail && <th>Source rows</th>}
             {result.metric && <th>{result.metric}</th>}
+            {result.extra?.map(label=><th key={label}>{label}</th>)}
           </tr>
         </thead>
         <tbody data-preview="" data-epoch={epoch} data-rev={rev}>
@@ -245,8 +257,13 @@ function Preview({ stats, client, result, busy, fail }) {
             >
               <th scope="row">{key ?? '—'}</th>
               <td className={v == null ? 'missing' : typeof v}>{v == null ? 'NULL' : String(v)}</td>
+              {result.merge?.columns.map(({field,values})=>
+                <td key={field} className={values[i]==null?'missing':typeof values[i]}>
+                  {values[i]==null?'NULL':String(values[i])}
+                </td>)}
               {result.detail && <td className="number">{result.links[i]?.length || 0}</td>}
               {result.metric && <td className="number">{result.detail[i].value ?? 'NULL'}</td>}
+              {result.detail?.[i].extra?.map((v,j)=><td key={j} className="number">{v??'NULL'}</td>)}
             </tr>
           ))}
         </tbody>
@@ -255,7 +272,12 @@ function Preview({ stats, client, result, busy, fail }) {
   );
 }
 
-export function DataTools({ initial, stats, client, statement, backToSql, close, openSql, changed }) {
+export function DataTools(props) {
+  if (['export','export-selected'].includes(props.initial)) return <Export17 {...props} />;
+  return <ToolPanel {...props}/>;
+}
+
+function ToolPanel({ initial, stats, client, statement, backToSql, close, openSql, changed }) {
   const { epoch } = stats;
   const [tool, setTool] = useState(initial);
   const [busy, setBusy] = useState(true);
@@ -268,6 +290,17 @@ export function DataTools({ initial, stats, client, statement, backToSql, close,
   const [column, setColumn] = useState('');
   const [field, setField] = useState(initial === 'join' ? 'JoinCount' : initial === 'spatial' ? spatialMethods.dissolve[0] : '');
   const [expression, setExpression] = useState('');
+  const [settings, setSettings] = useState({mode:'expression'});
+  let calculated = expression, warning = '';
+  if (tool==='calculate' && !['expression','date'].includes(settings.mode)) {
+    try { calculated = formula(settings); }
+    catch (e) { warning = e.message; calculated = ''; }
+  }
+  function update(next) {
+    setResult(null);
+    setError('');
+    setSettings(next);
+  }
   const [rename, setRename] = useState('');
   const [confirm, setConfirm] = useState(false);
   const [result, setResult] = useState(null);
@@ -275,6 +308,8 @@ export function DataTools({ initial, stats, client, statement, backToSql, close,
   const viewport = useRef(null);
   const file = useRef(null);
   const data = tool === 'data';
+  const merging = tool === 'merge';
+  const [mergePlan,setMergePlan] = useState(null);
   const join = tool === 'join';
   const layer = tool === 'layer';
   const spatial = tool === 'spatial';
@@ -283,7 +318,9 @@ export function DataTools({ initial, stats, client, statement, backToSql, close,
   const [units, setUnits] = useState('');
   const [distance, setDistance] = useState('0.01');
   const overlay = spatial && !['dissolve', 'buffer'].includes(method);
-  const grouped = spatial && method === 'dissolve';
+  const groupTable = tool === 'group';
+  const grouped = groupTable || (spatial && method === 'dissolve');
+  const [extra, setExtra] = useState([]);
   const relation = join || (spatial && method === 'aggregate');
   const allLayers = stats.project?.layers || [];
   const projectLayers = allLayers.filter((l) => !l.active);
@@ -303,12 +340,19 @@ export function DataTools({ initial, stats, client, statement, backToSql, close,
     }
     return table.name;
   }
-  const choices = join || overlay ? tables.filter((t) => t.spatial) : tables;
+  const choices = merging ? tables.filter(t=>t.name!=='geoda') : join || overlay ? tables.filter((t) => t.spatial) : tables;
   const main = tables.find((t) => t.name === 'geoda');
   const active =
     choices.find((t) => t.name === source) ??
     (join || overlay ? choices.find((t) => t.name !== 'geoda') : null) ??
     choices[0];
+  const merge = merging && active && main
+    ? (mergePlan?.source===active ? mergePlan.config : initialMerge(main,active)) : null;
+  function updateMerge(config) {
+    setMergePlan({source:active,config});
+    setResult(null);
+    setError('');
+  }
   const projectLayer = !active || active.managed ? null : active.name === 'geoda'
     ? allLayers.find((l) => l.active)
     : projectLayers[Number(active?.name.slice(6)) - 1];
@@ -316,12 +360,12 @@ export function DataTools({ initial, stats, client, statement, backToSql, close,
   const variable = numeric.find((c) => c.name === column)?.name ?? numeric[0]?.name;
   const ready = !busy && tables.length > 0;
   const canPreview =
-    !data && ready && !!field.trim() &&
+    !data && ready && (merging ? !!merge?.fields.length : groupTable || !!field.trim()) &&
     (!(join || overlay) || !!active) &&
     (!(relation || grouped) || aggregate === 'count' || !!variable) &&
     (!(spatial && method === 'buffer') || (Number.isFinite(+distance) && +distance !== 0)) &&
     (!layer || statement) &&
-    (tool !== 'calculate' || expression.trim());
+    (tool !== 'calculate' || calculated.trim());
   const request = (payload) => client.sql({ epoch, op: 'tools', request: payload });
   const fail = (e) => setError(e.message || String(e));
 
@@ -394,14 +438,22 @@ export function DataTools({ initial, stats, client, statement, backToSql, close,
 
   function preview() {
     if (!canPreview || busy) return;
+    const additional = extra.filter(c=>c!==variable);
+    if (groupTable) {
+      try {
+        const plan=groups({group,aggregate,column:variable,additional},main.columns);
+        openSql(plan.sql,true);
+      } catch (e) { fail(e); }
+      return;
+    }
     setResult(null);
     execute(async (current) => {
       const name = field.trim();
-      const params = spatial
+      const params = merging ? merge : spatial
         ? {
             method, name,
             ...(overlay && { table: active.name }),
-            ...(grouped && { group: group || undefined }),
+            ...(grouped && { group: group || undefined, additional }),
             ...(method === 'buffer' && { distance: +distance, units: units || undefined }),
             ...(relation && { predicate }),
             ...((grouped || relation) && { aggregate, column: aggregate === 'count' ? undefined : variable }),
@@ -416,13 +468,18 @@ export function DataTools({ initial, stats, client, statement, backToSql, close,
             aggregate,
             column: aggregate === 'count' ? undefined : variable,
           }
-        : { field: name, expression };
-      const result = await request({ op: tool, ...params });
+        : { field: name, expression: calculated };
+      let result = await request({ op: tool, ...params });
+      if (tool==='calculate' && settings.op==='enumerate' && current())
+        result = await enumerate(result, stats, client, current);
       if (!current()) return;
-      const next = toolPreview(result, stats.rows);
+      const next = merging ? mergePreview(result,stats.rows) : toolPreview(result, stats.rows);
       if (spatial) {
         next.detail = result.preview;
-        if (grouped) next.groupLabel = group || 'Group';
+        if (grouped) {
+          next.groupLabel = group || 'Group';
+          if (aggregate!=='count') next.extra=additional.map(c=>summaries[aggregate]+' · '+c);
+        }
         if (grouped || relation) next.metric = aggregate === 'count' ? 'Count' : summaries[aggregate] + ' · ' + variable;
       }
       setResult(next);
@@ -496,12 +553,19 @@ export function DataTools({ initial, stats, client, statement, backToSql, close,
             <SpatialSettings {...{ method, changeMethod, group, setGroup, distance, setDistance, units, setUnits }}
               columns={main?.columns || []} />
           )}
-          {(data || join || overlay) && (
+          {groupTable && <label>Group by
+            <select id="aggregate-group" value={group} onChange={e=>setGroup(e.target.value)}>
+              <option value="">All observations</option>
+              {main?.columns.filter(c=>!c.type.startsWith('GEOMETRY') && c.name!=='__geoda_id')
+                .map(c=><option key={c.name}>{c.name}</option>)}
+            </select>
+          </label>}
+          {(data || join || overlay || merging) && (
             <>
               <label>
-                {join ? 'Join layer' : overlay ? (method === 'clip' ? 'Mask layer' : 'Overlay layer') : 'Table'}
+                {merging ? 'Select datasource' : join ? 'Join layer' : overlay ? (method === 'clip' ? 'Mask layer' : 'Overlay layer') : 'Table'}
                 <select
-                  id={join ? 'join-source' : overlay ? 'spatial-source' : 'data-table'}
+                  id={merging ? 'merge-source' : join ? 'join-source' : overlay ? 'spatial-source' : 'data-table'}
                   value={active?.name ?? ''}
                   onChange={(e) => {
                     setSource(e.target.value);
@@ -520,7 +584,7 @@ export function DataTools({ initial, stats, client, statement, backToSql, close,
                 <button
                   id="data-open"
                   onClick={() => file.current.click()}
-                  title="Load a spatial dataset as overlay"
+                  title={merging?'Choose a CSV, TSV or spatial dataset':'Load a spatial dataset as overlay'}
                 >
                   Open file…
                 </button>
@@ -530,7 +594,7 @@ export function DataTools({ initial, stats, client, statement, backToSql, close,
                   hidden
                   multiple
                   ref={file}
-                  accept={vectorFiles}
+                  accept={merging ? '.csv,.tsv,'+vectorFiles : vectorFiles}
                   onChange={(e) => {
                     const input = [...e.target.files];
                     e.target.value = '';
@@ -540,6 +604,8 @@ export function DataTools({ initial, stats, client, statement, backToSql, close,
               </div>
             </>
           )}
+          {merging && ready && !active && <small className="tool-wide">Open a CSV, TSV or spatial dataset. You can also merge another project layer.</small>}
+          {merge && <MergeSettings key={active.name} main={main} source={active} config={merge} update={updateMerge} />}
           {data && active && (
             <>
               <div className="tool-wide tool-summary">
@@ -651,6 +717,13 @@ export function DataTools({ initial, stats, client, statement, backToSql, close,
               </label>
             </>
           )}
+          {grouped && aggregate!=='count' && numeric.length>1 && <label className="tool-wide">
+            Additional variables · {extra.filter(c=>c!==variable).length} selected
+            <select multiple id="aggregate-more" size={4} style={{height:86}} value={extra}
+              onChange={e=>setExtra(Array.from(e.target.selectedOptions,o=>o.value))}>
+              {numeric.filter(c=>c.name!==variable).map(c=><option key={c.name}>{c.name}</option>)}
+            </select>
+          </label>}
           {join && (
             <>
               <label>
@@ -663,7 +736,7 @@ export function DataTools({ initial, stats, client, statement, backToSql, close,
               </small>
             </>
           )}
-          {tool === 'calculate' && <Calculator {...{ tables, field, setField, expression, setExpression }} />}
+          {tool === 'calculate' && <Calculator {...{ tables, field, setField, expression, setExpression, settings, update, warning }} />}
           {spatial && (
             <>
               <label>
@@ -711,6 +784,7 @@ export function DataTools({ initial, stats, client, statement, backToSql, close,
             ? 'Working…'
             : result
             ? format(result.count) + ' rows'
+            : groupTable ? 'Select a result row to highlight its members.'
             : data
             ? 'DuckDB'
             : 'Preview before applying'}
@@ -719,8 +793,15 @@ export function DataTools({ initial, stats, client, statement, backToSql, close,
           <button id="tools-retry" onClick={() => execute(catalog)}>
             Retry
           </button>
+        ) : groupTable ? (
+          <button id="aggregate-run" disabled={!canPreview} onClick={preview}>Aggregate</button>
         ) : data ? (
           <>
+            <button id="data-merge" disabled={!ready} onClick={()=>{
+              setSource(active?.name || '');
+              setTool('merge');
+              setMergePlan(null);
+            }}>Merge</button>
             <button
               id="data-join"
               disabled={!ready || !active?.spatial}
@@ -746,7 +827,7 @@ export function DataTools({ initial, stats, client, statement, backToSql, close,
               Preview
             </button>
             <button id="tools-apply" disabled={!ready || !result} onClick={apply}>
-              {layer || spatial ? 'Add Layer' : join ? 'Apply' : 'Assign To Target'}
+              {merging ? 'Merge' : layer || spatial ? 'Add Layer' : join ? 'Apply' : 'Assign To Target'}
             </button>
           </>
         )}

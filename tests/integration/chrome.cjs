@@ -30,8 +30,9 @@ const data14 = process.argv.includes('--data14');
 const data15 = process.argv.includes('--data15');
 const large15 = process.argv.includes('--large15');
 const selection16 = process.argv.includes('--selection16');
-const sql = selection16 || large15 || data15 || data14 || process.argv.includes('--sql13');
-const entry = sql ? 'browser' : chapters ? 'web-chapters' : classroom ? 'classroom' : plotSuite ? 'plot-workspace' : ml ? 'ml-scale' : clusterScale
+const book17=process.argv.includes('--book17');
+const sql = book17 || selection16 || large15 || data15 || data14 || process.argv.includes('--sql13');
+const entry = book17 ? 'web-visit17' : sql ? 'browser' : chapters ? 'web-chapters' : classroom ? 'classroom' : plotSuite ? 'plot-workspace' : ml ? 'ml-scale' : clusterScale
   ? 'cluster-scale'
   : models
   ? 'models'
@@ -134,7 +135,7 @@ if (ml) {
     files.set('/' + file, fs.readFileSync(path.join(path.dirname(output), file)));
 }
 if (spatial) files.set('/spatial.gdan', fs.readFileSync(path.join(path.dirname(output), 'spatial.gdan')));
-if (chapters) {
+if (chapters || book17) {
   for (const name of Object.keys(require('../../apps/shared/samples.json'))) files.set('/'+name+'.geojson', fs.readFileSync(build+name+'.geojson'));
 }
 if (chapters || models || plotSuite) files.set('/Chicago.geojson', fs.readFileSync(build + 'Chicago.geojson'));
@@ -238,13 +239,14 @@ server.listen(0, '127.0.0.1', () => {
   child = spawn(
     process.env.CHROME_BIN || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     [
+      ...(process.env.GEODA_HEADLESS==='1' && !sustained ? ['--headless=new','--enable-unsafe-webgpu'] : []),
       '--user-data-dir=' + profile,
       '--no-first-run',
       '--no-default-browser-check',
       '--disable-background-networking',
       ...(multi ? [] : ['--window-size=1470,960']),
       ...(multi ? ['--disable-popup-blocking'] : []),
-      '--app=' + url,
+      (process.env.GEODA_HEADLESS==='1' && !sustained ? '' : '--app=') + url,
     ],
     { stdio: ['ignore', 'ignore', 'inherit'] }
   );

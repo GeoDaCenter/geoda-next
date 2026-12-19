@@ -1,6 +1,8 @@
 // Database side of the shared Table tools, used in either isolated SQL service.
 // Output is a proposal: the project applies it after checking its epoch and keys.
 const { selection } = require('./selection16.cjs');
+const { merge } = require('./merge17.cjs');
+const { exportData } = require('./export17.cjs');
 const { spatial } = require('./spatial15.cjs');
 const { literal, ident } = require('../sql/common.cjs');
 
@@ -173,7 +175,7 @@ function createTools(engine, stage) {
     if (membership) fields.push('q.' + ident(membership));
     fields.push(key ? 'a.__geoda_id' : 'NULL', 'ST_AsGeoJSON(ST_Force2D(' + geometry + '))::VARCHAR');
     const limit = Math.floor(8000000 / Math.max(attrs.length, 2));
-    if (attrs.length > 256) throw Error('Reduce the layer to 256 columns or fewer.');
+    if (attrs.length > 512) throw Error('Reduce the layer to 512 columns or fewer.');
 
     // Evaluate the SELECT only once. A private DuckDB relation retains geometry
     // in its binary form; only a page at a time expands to JS cells + GeoJSON.
@@ -206,8 +208,8 @@ function createTools(engine, stage) {
       const added = [];
       if (axes < 2) added.push(fresh('feature_number'));
       if (!axes) added.push(fresh('feature_count'));
-      if (names.length + added.length > 256 || (names.length + added.length) * count > 8000000)
-        throw Error('Reduce the layer to 256 columns and 8 million cells.');
+      if (names.length + added.length > 512 || (names.length + added.length) * count > 8000000)
+        throw Error('Reduce the layer to 512 columns and 8 million cells.');
 
       const seen = new Set();
       const preview = [];
@@ -247,6 +249,8 @@ function createTools(engine, stage) {
             if (spatialMeta) {
               item.keys = keys;
               if (spatialMeta.metric) item.value = properties[spatialMeta.metric];
+              if (spatialMeta.metrics?.length>1)
+                item.extra=spatialMeta.metrics.slice(1).map(k=>properties[k]);
               if (spatialMeta.group) item.group = properties[spatialMeta.group];
             }
             preview.push(item);
@@ -271,6 +275,17 @@ function createTools(engine, stage) {
   return async request => {
     switch (request?.op) {
       case 'catalog': return catalog();
+      case 'inspectCRS': {
+        const {files}=request;
+        if(!Array.isArray(files) || !files.length || files.length>12 ||
+           files.some(f=>!(f.bytes instanceof Uint8Array) || typeof f.name!=='string') ||
+           files.reduce((n,f)=>n+f.bytes.length,0)>64*1024*1024)
+          throw Error('Choose a spatial layer up to 64 MiB.');
+        return engine.importFile('crs',files,true);
+      }
+      case 'export':
+      case 'exportSelected': return exportData(request,{query,describe,project,scalar,sqlite:engine.sqlite});
+      case 'merge': return merge(request,{tables,describe,query,project,scalar,label});
       case 'bounds':
       case 'selection':
       case 'indicator':

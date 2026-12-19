@@ -96,6 +96,8 @@ pub struct Table {
     dataset: Arc<Dataset>,
     pub store: SelectionStore,
     order: Option<Sorted>,
+    // One request snapshots the order, subsequent brush messages only change flags.
+    front: Option<(u64, Vec<usize>)>,
 }
 impl Table {
     pub fn new(dataset: Dataset) -> Self {
@@ -104,21 +106,44 @@ impl Table {
             dataset: Arc::new(dataset),
             store,
             order: None,
+            front: None,
         }
     }
-    pub(crate) fn append_field(
+    pub(crate) fn append_fields(
         &mut self,
-        field: String,
         keys: Vec<String>,
-        values: Vec<Value>,
+        fields: Vec<(String, Vec<Value>)>,
     ) -> Result<(), String> {
         // An outstanding native study holds a read-only Arc. Avoid a deep
         // geometry clone and let the user retry once it releases the snapshot.
         let data =
             Arc::get_mut(&mut self.dataset).ok_or("Wait for the current analysis to finish")?;
-        data.append_field(field, keys, values)?;
+        data.append_fields(Some(keys), fields)?;
         self.order = None;
         Ok(())
+    }
+    pub(crate) fn append_components(
+        &mut self,
+        names: Vec<String>,
+        scores: Vec<Vec<f64>>,
+    ) -> Result<(), String> {
+        let data =
+            Arc::get_mut(&mut self.dataset).ok_or("Wait for the current analysis to finish")?;
+        data.append_components(names, scores)?;
+        self.order = None;
+        Ok(())
+    }
+    pub(crate) fn edit_variable(
+        &mut self,
+        edit: crate::dataset::variable17::Edit,
+        theme: &crate::theme::Theme,
+        analysis: bool,
+    ) -> Result<(crate::theme::Theme, crate::Plot), String> {
+        let data =
+            Arc::get_mut(&mut self.dataset).ok_or("Wait for the current analysis to finish")?;
+        let result = data.edit_variable(edit, theme, analysis)?;
+        self.order = None;
+        Ok(result)
     }
     pub fn share(&self) -> Arc<Dataset> {
         Arc::clone(&self.dataset)
@@ -145,6 +170,18 @@ impl Table {
         sort: Option<usize>,
         desc: bool,
     ) -> Result<(Vec<String>, Vec<Value>), String> {
+        self.ordered_page(analysis, start, limit, sort, desc, None)
+    }
+
+    pub fn ordered_page(
+        &mut self,
+        analysis: Option<&ResultSet>,
+        start: usize,
+        limit: usize,
+        sort: Option<usize>,
+        desc: bool,
+        front: Option<&str>,
+    ) -> Result<(Vec<String>, Vec<Value>), String> {
         let ds = &self.dataset;
         let source = ds.columns.len();
         if !(1..=100).contains(&limit) || start >= ds.keys.len() {
@@ -168,25 +205,47 @@ impl Table {
         if sort.is_some_and(|i| i >= columns.len()) {
             return Err("Invalid page".into());
         }
-        let order = sort.map(|column| {
-            let metric = column.checked_sub(source).map(|i| METRICS[i].0);
-            let analysis_id = metric.and(analysis).map(ResultSet::id);
-            if !self.order.as_ref().is_some_and(|cache| {
-                cache.column == column && cache.desc == desc && cache.analysis_id == analysis_id
-            }) {
-                let slots = match (metric, analysis) {
-                    (Some(m), Some(a)) => m.sorted(a, desc),
-                    _ => ds.sorted(column, desc),
-                };
-                self.order = Some(Sorted {
-                    column,
-                    desc,
-                    analysis_id,
-                    slots,
-                });
+        // TableBase::MoveSelectedToTop partitions *source* slots regardless of
+        // the previous field sort. Page boundaries must not affect membership.
+        let order = if let Some(token) = front {
+            let id = token.parse::<u64>().map_err(|_| "Invalid table order")?;
+            if sort.is_some() || desc || id > self.store.revision() {
+                return Err("Invalid table order".into());
             }
-            &self.order.as_ref().unwrap().slots
-        });
+            if !self.front.as_ref().is_some_and(|(key, _)| *key == id) {
+                self.order = None;
+                let mut slots = vec![0; ds.keys.len()];
+                let mut offsets = [self.store.count(), 0];
+                for (i, bit) in self.store.bits().iter().enumerate() {
+                    let pos = &mut offsets[usize::from(*bit != 0)];
+                    slots[*pos] = i;
+                    *pos += 1;
+                }
+                self.front = Some((id, slots));
+            }
+            self.front.as_ref().map(|(_, slots)| slots)
+        } else {
+            self.front = None;
+            sort.map(|column| {
+                let metric = column.checked_sub(source).map(|i| METRICS[i].0);
+                let analysis_id = metric.and(analysis).map(ResultSet::id);
+                if !self.order.as_ref().is_some_and(|cache| {
+                    cache.column == column && cache.desc == desc && cache.analysis_id == analysis_id
+                }) {
+                    let slots = match (metric, analysis) {
+                        (Some(m), Some(a)) => m.sorted(a, desc),
+                        _ => ds.sorted(column, desc),
+                    };
+                    self.order = Some(Sorted {
+                        column,
+                        desc,
+                        analysis_id,
+                        slots,
+                    });
+                }
+                &self.order.as_ref().unwrap().slots
+            })
+        };
         let items = (start..(start + limit).min(ds.keys.len()))
             .map(|i| {
                 let slot = order.map_or(i, |indices| indices[i]);
@@ -256,6 +315,86 @@ mod tests {
         )
         .unwrap();
     }
+    #[test]
+    fn move_selected_to_top_is_one_stable_source_partition_across_pages() {
+        let ds = Dataset::from_geojson(include_bytes!("../../../assets/demo/Carjackings.geojson"))
+            .unwrap();
+        let mut t = Table::new(ds);
+        let keys = t.dataset().keys.clone();
+        assert_eq!(keys.len(), 1412);
+        let date = t
+            .dataset()
+            .columns
+            .iter()
+            .position(|s| s == "Date")
+            .unwrap();
+        let november: Vec<_> = (0..keys.len())
+            .filter(|&i| {
+                t.dataset()
+                    .cell(i, date)
+                    .as_str()
+                    .unwrap()
+                    .starts_with("11/")
+            })
+            .collect();
+        // GeoDa Volume 1, Fig. 2.25.
+        assert_eq!(november.len(), 207);
+        t.store.apply(0, Mode::Replace, &november).unwrap();
+        t.page(0, 100, Some(date), true).unwrap();
+        let frozen = t.store.revision().to_string();
+        let read = |t: &mut Table, start| {
+            t.ordered_page(None, start, 100, None, false, Some(&frozen))
+                .unwrap()
+                .1
+        };
+        let first = read(&mut t, 0);
+        assert!(first.iter().all(|row| row["selected"] == true));
+        let mut actual: Vec<_> = first
+            .iter()
+            .map(|r| r["key"].as_str().unwrap().to_owned())
+            .collect();
+        let target = keys[november[102]].clone();
+        t.rows(&frozen, "replace", std::slice::from_ref(&target))
+            .unwrap();
+        assert_eq!(read(&mut t, 100)[2]["key"], target);
+        assert!(read(&mut t, 0).iter().all(|row| row["selected"] == false));
+        for start in (100..keys.len()).step_by(100) {
+            actual.extend(
+                read(&mut t, start)
+                    .iter()
+                    .map(|r| r["key"].as_str().unwrap().to_owned()),
+            );
+        }
+        let mut expected = november
+            .iter()
+            .map(|&i| keys[i].clone())
+            .collect::<Vec<_>>();
+        expected.extend(
+            keys.iter()
+                .enumerate()
+                .filter(|(i, _)| !november.contains(i))
+                .map(|(_, k)| k.clone()),
+        );
+        assert_eq!(actual, expected);
+        assert!(t
+            .ordered_page(None, 0, 100, Some(1), false, Some(&frozen))
+            .is_err());
+        assert!(t
+            .ordered_page(None, 0, 100, None, false, Some("99999"))
+            .is_err());
+        assert!(t
+            .ordered_page(None, 0, 100, None, false, Some("bad"))
+            .is_err());
+        let live = t.store.revision().to_string();
+        assert_eq!(
+            t.ordered_page(None, 0, 100, None, false, Some(&live))
+                .unwrap()
+                .1[0]["key"],
+            target
+        );
+        assert_eq!(t.page(0, 100, None, false).unwrap()[0]["key"], keys[0]);
+    }
+
     #[test]
     fn virtual_analysis_sort_and_selection_follow_source_keys() {
         let mut d = data("Litercy");

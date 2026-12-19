@@ -1,4 +1,7 @@
 import {action15,exercise15} from './drive-data15.cjs';
+import {driveCalculator17} from './calculator17.cjs';
+import {exerciseGrid17} from './Grid17.cjs';
+import {chooseSample17} from './samples17.cjs';
 import {action16,exercise16} from './drive-selection16.cjs';
 import {date16} from './car16.cjs';
 import {createLarge,exerciseLarge} from './large15.cjs';
@@ -143,6 +146,7 @@ async function run(ctx) {
   await test('initial');
   if (GEODA_SELECTION16) {
     const links={};
+    const calculator=await driveCalculator17();
     const measured=await exercise16({drive:action16,features,async verify(label,keys,op){
       if(op) {
         const before=state();
@@ -159,7 +163,8 @@ async function run(ctx) {
     await load([new File([raw],'native16.gdan')]);
     await settled();
     check(await ctx.saveProject()===raw,'restore different subset');
-    await load([new File([await (await fetch('./Carjackings.geojson')).blob()],'Carjackings.geojson')]);
+    const catalog=await chooseSample17('Carjackings');
+    await until(()=>state().scene.keys.length===1412);
     await settled();
     await until(()=>q('#calculator-toggle') && q('tbody')?.dataset.epoch===state().epoch);
     async function tableMenu(id) {
@@ -174,7 +179,8 @@ async function run(ctx) {
     await until(()=>state().selected.length===207);
     await settled();
     const {selected,scene,bins}=state();
-    return report({passed:true,report:measured,links,byteIdentical:true,
+    const grid=await exerciseGrid17();
+    return report({passed:true,report:measured,links,byteIdentical:true,ui17:{passed:true,catalog,calculator,grid},
       november:{keys:Array.from(selected,i=>scene.keys[i]).sort(),bins:Array.from(bins)}});
   }
   if (GEODA_LARGE15) {

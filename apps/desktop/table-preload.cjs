@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld('geoTable', {
   },
   verify: process.argv.includes('--verify-dom'),
   apply: message => ipcRenderer.invoke('table-apply', message),
+  saveExport: message => ipcRenderer.invoke('table-export', message),
   async sql(message) {
     try {
       return await ipcRenderer.invoke('table-sql',message);

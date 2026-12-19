@@ -16,7 +16,9 @@ function tableCommand(message) {
     const { request, start, limit, sort, desc } = message;
     if (!uint(request) || !uint(start) || !uint(limit) || !limit || limit > 100) return;
     if ((sort !== null && !uint(sort)) || typeof desc !== 'boolean') return;
-    return { op, epoch, request, start, limit, sort, desc };
+    const { front } = message;
+    if (front !== undefined && (!revision(front) || sort !== null || desc)) return;
+    return { op, epoch, request, start, limit, sort, desc, front };
   }
   if (op === 'rows' || op === 'flags') {
     const { base, mode, keys } = message;

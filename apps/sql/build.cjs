@@ -50,3 +50,10 @@ if (native) {
   for (const file of ['duckdb-browser-eh.worker.js', 'duckdb-eh.wasm'])
     copyFileSync(path.join(root, 'node_modules/@duckdb/duckdb-wasm/dist', file), path.join(out, file));
 }
+
+// SQLite is instantiated lazily for GeoPackage saves, with no network access.
+const sqlJs = path.join(root,'node_modules/sql.js');
+for (const file of native ? ['sql-wasm.js','sql-wasm.wasm'] : ['sql-wasm-browser.wasm'])
+  copyFileSync(path.join(sqlJs,'dist',file),path.join(out,file));
+for (const file of ['LICENSE','AUTHORS'])
+  copyFileSync(path.join(sqlJs,file),path.join(out,'sql.js-'+file+'.txt'));

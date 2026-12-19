@@ -164,9 +164,11 @@ module.exports = async ({
     '89',
   ];
   const hist = ['11', '12', '15', '31', '38', '40', '42', '47', '66', '71', '72', '85'];
+  if (process.env.GEODA_BOOK17==='1')
+    return require('../tests/integration/desktop-visit17.cjs')({getState,getTable,getToolbar,previewCsv,studies,until,evidence,errors});
   if (process.env.GEODA_SELECTION16==='1')
     return require('../tests/integration/desktop-selection16.cjs')({
-      features,check,js,getState,getTable,until,errors,evidence,saveFile,saved
+      features,check,js,getState,getTable,getToolbar,until,errors,evidence,saveFile,saved
     });
   if (process.env.GEODA_LARGE15 === '1')
     return require('../tests/integration/desktop-large15.cjs')({js,getState,openFile,errors,saveFile,saved});

@@ -1,0 +1,119 @@
+{
+  "source": "https://lanselin.github.io/introbook_vol2/spatializemds.html",
+  "sha256": "77c871de2c8d790cc02b96f516694b1fa76a8bc8f188fc70f637d8b460f8a168",
+  "k": 6,
+  "rows": 261,
+  "graphs": {
+    "classic": {
+      "links": 97,
+      "counts": [
+        184,
+        60,
+        14,
+        3
+      ],
+      "density": 0.1423936818308598,
+      "coverage": 6.194125159642401
+    },
+    "power": {
+      "links": 97,
+      "counts": [
+        184,
+        60,
+        14,
+        3
+      ],
+      "density": 0.1423936818308598,
+      "coverage": 6.194125159642401,
+      "iterations": 78
+    },
+    "power3": {
+      "links": 109,
+      "counts": [
+        172,
+        74,
+        11,
+        3,
+        1
+      ],
+      "density": 0.16000939504704864,
+      "coverage": 6.960408684546616,
+      "iterations": 101
+    },
+    "exact3": {
+      "links": 109,
+      "counts": [
+        172,
+        74,
+        11,
+        3,
+        1
+      ],
+      "density": 0.16000939504704864,
+      "coverage": 6.960408684546616
+    },
+    "euclidean": {
+      "links": 109,
+      "counts": [
+        173,
+        67,
+        21
+      ],
+      "density": 0.16000939504704864,
+      "coverage": 6.960408684546616,
+      "iterations": 421
+    },
+    "manhattan": {
+      "links": 108,
+      "counts": [
+        170,
+        77,
+        12,
+        1,
+        1
+      ],
+      "density": 0.15854141894569956,
+      "coverage": 6.896551724137931,
+      "iterations": 713
+    },
+    "earlier": {
+      "links": 137,
+      "counts": [
+        155,
+        81,
+        19,
+        6
+      ],
+      "density": 0.2011127258848226,
+      "coverage": 8.748403575989784
+    },
+    "later": {
+      "links": 136,
+      "counts": [
+        155,
+        82,
+        18,
+        6
+      ],
+      "density": 0.19964474978347352,
+      "coverage": 8.684546615581098
+    }
+  },
+  "tie": {
+    "id": "306",
+    "earlier": "75",
+    "later": "445"
+  },
+  "between": {
+    "classicEuclidean": 726,
+    "euclideanManhattan": 956,
+    "classicManhattan": 666,
+    "minimumClassicManhattan": 116,
+    "printedPercent": 0.08,
+    "recomputedPercent": 0.9776720834984807,
+    "status": "textbook-conflict"
+  },
+  "passed": true,
+  "nativeWasmIdentical": true,
+  "independentChecks": true
+}

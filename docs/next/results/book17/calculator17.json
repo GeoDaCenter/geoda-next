@@ -1,0 +1,53 @@
+{
+  "passed": true,
+  "native": {
+    "maxError": 8.881784197001252e-16,
+    "deterministic": 24,
+    "randomChecks": [
+      "shuffle",
+      "uniform",
+      "normal"
+    ],
+    "keys": 85,
+    "negative": [
+      "z",
+      "center",
+      "constantZ"
+    ],
+    "dates": [
+      "Year",
+      "Month",
+      "Day",
+      "Hour",
+      "Minute",
+      "Second"
+    ],
+    "rows": 1412,
+    "november": 207
+  },
+  "web": {
+    "maxError": 8.881784197001252e-16,
+    "deterministic": 24,
+    "randomChecks": [
+      "shuffle",
+      "uniform",
+      "normal"
+    ],
+    "keys": 85,
+    "negative": [
+      "z",
+      "center",
+      "constantZ"
+    ],
+    "dates": [
+      "Year",
+      "Month",
+      "Day",
+      "Hour",
+      "Minute",
+      "Second"
+    ],
+    "rows": 1412,
+    "november": 207
+  }
+}

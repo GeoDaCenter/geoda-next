@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { combineSelection } from './selection16.mjs';
 import { rangeRequest, saveRequest } from './SelectionForm.mjs';
+import { variableTools } from './Variable17.mjs';
 import { toolPreview } from './DataTools.mjs';
 
 const actions = {
@@ -10,6 +11,11 @@ const actions = {
   clear: 'Clear Selection',
   indicator: 'Save Selection',
   subset: 'Save Selected As',
+  top: 'Move Selected to Top',
+  columns: 'Columns…',
+  points: 'Points from Table…',
+  grid: 'Create Grid…',
+  ...variableTools,
 };
 const modes = {
   new: 'New Selection',
@@ -203,7 +209,11 @@ function SelectionDialog({stats, client, close, initial}) {
               </label>
               <small>The new layer keeps the selected records and their attributes. Save the project to keep both layers.</small>
               <button type="submit" id="selection-save" className="primary" disabled={!selected}>
-                Save Selected As
+                Save Selected As Layer
+              </button>
+              <button type="button" id="selection-export" disabled={!selected}
+                onClick={()=>window.dispatchEvent(new CustomEvent('geoda-selection',{detail:'export-selected'}))}>
+                Save Selected As File…
               </button>
             </>
           )}
@@ -215,14 +225,17 @@ function SelectionDialog({stats, client, close, initial}) {
 
 // Keep the table mounted: sorting, scroll position and brush feedback survive
 // the dialog. The menu is clamped to the visible window on either host.
-export function SelectionButton({stats, client, viewport, signal, consume}) {
+export function SelectionButton({stats, client, viewport, signal, consume, tableAction}) {
   const [open,setOpen] = useState(null);
   const [position,setPosition] = useState(null);
   const trigger = useRef();
   const menu = useRef();
-  function launch(key) {
+  function launch(key, index) {
     setPosition(null);
-    setOpen(key);
+    if (['top','columns','points','grid'].includes(key) || Object.hasOwn(variableTools,key)) {
+      setOpen(null);
+      tableAction(key, index);
+    } else setOpen(key);
   }
   function close() {
     setPosition(null);
@@ -238,7 +251,13 @@ export function SelectionButton({stats, client, viewport, signal, consume}) {
     const table = viewport.current;
     const context = e => {
       e.preventDefault();
-      if (!open) setPosition([e.clientX,e.clientY]);
+      if (open) return;
+      const column=e.target.closest('thead th[data-field-index]');
+      if (column) launch('columns', Number(column.dataset.fieldIndex));
+      else {
+        const cell=e.target.closest('td[data-cell-index]');
+        setPosition([e.clientX,e.clientY,cell ? Number(cell.dataset.cellIndex) : undefined]);
+      }
     };
     table.addEventListener('contextmenu',context);
     return () => {
@@ -282,7 +301,9 @@ export function SelectionButton({stats, client, viewport, signal, consume}) {
       {position && createPortal(
         <div ref={menu} className="selection-menu" role="menu" aria-label="Table" onKeyDown={navigate}>
           {Object.entries(actions).map(([key,label])=>(
-            <button role="menuitem" id={'selection-menu-'+key} key={key} onClick={()=>launch(key)}>
+            <button role="menuitem" id={'selection-menu-'+key} key={key}
+              aria-disabled={key==='top' && !stats.selected}
+              onClick={()=>launch(key,position[2])}>
               {label}
             </button>
           ))}

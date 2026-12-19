@@ -63,7 +63,7 @@ fn polygon(out: &mut Vec<u8>, part: &Polygon) {
     }
 }
 
-fn wkb(geometries: &[Geometry]) -> Result<BinaryArray, String> {
+pub(super) fn wkb(geometries: &[Geometry]) -> Result<BinaryArray, String> {
     let mut builder = BinaryBuilder::new();
     let mut bytes = vec![];
     let mut total = 0usize;

@@ -57,11 +57,34 @@ fn valid_camera([x, y, z]: [f32; 3]) -> bool {
 fn valid_name(name: &str) -> bool {
     !name.is_empty() && name.len() <= 1024 && !name.chars().any(char::is_control)
 }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MergedField {
+    pub field: String,
+    pub values: Vec<Value>,
+}
+
 /// A preview is committed to a specific dataset epoch by the host. The shared
 /// implementation validates every source key before changing either view.
 #[derive(Deserialize)]
 #[serde(untagged, deny_unknown_fields)]
 pub enum DataEdit {
+    Variable {
+        variable: crate::dataset::variable17::Edit,
+    },
+    Shape {
+        name: String,
+        shape: crate::dataset::shape17::Shape,
+    },
+    Components {
+        components: Vec<String>,
+        x: Vec<String>,
+        options: Value,
+    },
+    Fields {
+        keys: Vec<String>,
+        fields: Vec<MergedField>,
+    },
     Field {
         field: String,
         keys: Vec<String>,
@@ -84,6 +107,25 @@ pub enum DataEdit {
 }
 
 impl Data {
+    fn validate_new_layer(&self, name: &str) -> Result<(), String> {
+        if !valid_name(name) || name.trim().is_empty() {
+            return Err("Choose a valid layer name".into());
+        }
+        if self.layers.iter().any(|l| {
+            l.data
+                .as_deref()
+                .unwrap_or(self)
+                .name
+                .eq_ignore_ascii_case(name)
+        }) {
+            return Err("Choose a unique layer name".into());
+        }
+        if self.layers.len() >= LIMIT {
+            return Err("A project can have up to 20 layers".into());
+        }
+        Ok(())
+    }
+
     pub fn apply_data(&mut self, edit: DataEdit) -> Result<(), String> {
         self.apply_staged(edit, &[])
     }
@@ -96,6 +138,18 @@ impl Data {
             return Err("Finish the current brush first".into());
         }
         match edit {
+            DataEdit::Variable { variable } => {
+                let (theme, plot) =
+                    self.table
+                        .edit_variable(variable, &self.theme, self.analysis.is_some())?;
+                self.replace_plot(plot);
+                self.theme = theme;
+                Ok(())
+            }
+            DataEdit::Shape { name, shape } => {
+                self.validate_new_layer(&name)?;
+                self.add(shape.build(self, name)?)
+            }
             DataEdit::Manage {
                 action,
                 index,
@@ -111,12 +165,31 @@ impl Data {
                 })?;
                 Ok(())
             }
+            DataEdit::Components {
+                components,
+                x,
+                options,
+            } => {
+                if components.is_empty() || components.len() > x.len() || !options.is_object() {
+                    return Err("Choose a valid number of principal components.".into());
+                }
+                let fit = crate::lesson_cluster::pca::fit(self.table.dataset(), &x, &options)?;
+                self.table.append_components(components, fit.scores)?;
+                self.theme.refresh_fields(self.table.dataset());
+                Ok(())
+            }
+            DataEdit::Fields { keys, fields } => {
+                let columns = fields.into_iter().map(|f| (f.field, f.values)).collect();
+                self.table.append_fields(keys, columns)?;
+                self.theme.refresh_fields(self.table.dataset());
+                Ok(())
+            }
             DataEdit::Field {
                 field,
                 keys,
                 values,
             } => {
-                self.table.append_field(field, keys, values)?;
+                self.table.append_fields(keys, vec![(field, values)])?;
                 self.theme.refresh_fields(self.table.dataset());
                 Ok(())
             }
@@ -131,17 +204,9 @@ impl Data {
                 } else {
                     raw
                 };
-                if !valid_name(&name) || name.trim().is_empty() || bytes.len() > MAX_LAYER_BYTES {
-                    return Err("Invalid layer name or result larger than 256 MiB".into());
-                }
-                if self.layers.iter().any(|l| {
-                    l.data
-                        .as_deref()
-                        .unwrap_or(self)
-                        .name
-                        .eq_ignore_ascii_case(&name)
-                }) {
-                    return Err("Choose a unique layer name".into());
+                self.validate_new_layer(&name)?;
+                if bytes.len() > MAX_LAYER_BYTES {
+                    return Err("Result larger than 256 MiB".into());
                 }
                 let dataset = Dataset::from_geojson(bytes)?;
                 let mut next = Self::new(name, dataset)?;

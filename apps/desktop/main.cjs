@@ -52,9 +52,40 @@ function fromTable(event, epoch) {
   return !closing && latest?.epoch === epoch && event.sender === table?.webContents &&
     event.senderFrame === event.sender.mainFrame;
 }
+let savingExport=false;
+ipcMain.handle('table-export', async (event, {bytes,name,extension,epoch,rev})=>{
+  const valid=()=>fromTable(event,epoch) && !loading && (rev==null || latest.rev===rev);
+  if (!valid() || savingExport) throw Error('Refresh the selection or finish the active export.');
+  if (!['geojson','csv','zip','gpkg','dbf'].includes(extension) ||
+      typeof name!=='string' || !name.trim() || name.startsWith('.') ||
+      Buffer.byteLength(name)>200 || /[\x00-\x1f\x7f/\\:]/.test(name) ||
+      !(bytes instanceof Uint8Array) || bytes.length<1 || bytes.length>96*1024*1024)
+    throw Error('Invalid export request.');
+  savingExport=true;
+  try {
+    // Paths come exclusively from the native dialog. Exclusive creation also
+    // protects the source dataset, existing exports and symbolic links.
+    const {canceled,filePath}=await dialog.showSaveDialog(table,{
+      title:'Save a new file',defaultPath:name+'.'+extension,
+      filters:[{name:extension.toUpperCase(),extensions:[extension]}],
+    });
+    if(canceled || !filePath) return 'Canceled';
+    if(!valid()) throw Error('Selection or dataset changed. Try again.');
+    if(path.extname(filePath).toLowerCase()!=='.'+extension) throw Error('Choose a .'+extension+' file.');
+    try {
+      await fs.promises.writeFile(filePath,bytes,{flag:'wx',mode:0o600});
+    } catch(e) {
+      if (e.code==='EEXIST') throw Error('File exists. Choose a new name to keep the original.');
+      throw e;
+    }
+    return 'Saved '+path.basename(filePath);
+  } finally {savingExport=false;}
+});
 let pendingEdit;
-ipcMain.handle('table-apply', async (event, {epoch, ...edit}) => {
-  if (!fromTable(event, epoch) || loading || pendingAnalysis || pendingEdit)
+ipcMain.handle('table-apply', (event, {epoch, ...edit}) =>
+  applyEdit(epoch, edit, () => fromTable(event,epoch)));
+async function applyEdit(epoch, edit, valid) {
+  if (!valid() || loading || pendingAnalysis || pendingEdit)
     throw Error('Wait for the active operation and refresh the preview.');
   let staged;
   pendingEdit = {};
@@ -63,7 +94,7 @@ ipcMain.handle('table-apply', async (event, {epoch, ...edit}) => {
       staged = await sql.stageLayer(epoch, edit.geojson);
       edit.geojson = '';
     }
-    if (!fromTable(event, epoch) || loading || pendingAnalysis)
+    if (!valid() || loading || pendingAnalysis)
       throw Error('The active layer changed.');
     // Only the main process can supply a path to the native host.
     await new Promise((resolve, reject) => {
@@ -74,7 +105,7 @@ ipcMain.handle('table-apply', async (event, {epoch, ...edit}) => {
     pendingEdit = null;
     await staged?.cleanup();
   }
-});
+}
 ipcMain.handle('table-sql', (event, message) => {
   // Remounting after a commit unmounts the old editor after its session
   // has already been closed. Never let that cleanup close the new session.
@@ -213,14 +244,15 @@ ipcMain.on('csv-confirm', (event, options) => {
   pendingCsv = null;
   win.setBounds(bounds);
   if (!options) return;
-  const { delimiter, x, y, id, epsg } = options;
+  const { delimiter, x, y, id, epsg, missing = null } = options;
   if (
     ![',', '\t', ';', '|'].includes(delimiter) ||
     ![x, y, id].every((v) => v === null || typeof v === 'string') ||
+    !(missing === null || (typeof missing === "string" && missing.length <= 128)) ||
     !(epsg === null || Number.isInteger(epsg))
   )
     return;
-  openFile(file, { delimiter, x, y, id, epsg }, add);
+  openFile(file, { delimiter, x, y, id, epsg, missing }, add);
 });
 ipcMain.on('layer', (event, epoch, edit) => {
   if (!fromToolbar(event) || loading || pendingCsv || epoch !== latest.epoch || !edit) return;
@@ -320,6 +352,12 @@ const click = (id) =>
   win.webContents.executeJavaScript('document.getElementById(' + JSON.stringify(id) + ').click()');
 const studies = require('./studies.cjs')({
   send,
+  saveMds(epoch, {keys,fields}) {
+    return applyEdit(epoch,{keys,fields},()=> !closing && latest?.epoch===epoch);
+  },
+  savePca(epoch, {components,x,options}) {
+    return applyEdit(epoch,{components,x,options},()=> !closing && latest?.epoch===epoch);
+  },
   tableTool(id) {
     showTable();
     const target=table.webContents;
@@ -334,6 +372,11 @@ const studies = require('./studies.cjs')({
   toolbar: () => win,
   state: () => latest,
   click,
+});
+ipcMain.on('open-sample', (event, name, epoch) => {
+  if (!fromToolbar(event) || epoch !== latest?.epoch || loading || pendingCsv || pendingAnalysis ||
+      typeof name !== 'string' || !Object.hasOwn(require('../shared/samples.json'), name)) return;
+  openFile(path.resolve(__dirname, '../../assets/demo', name + '.geojson'));
 });
 const studyResults = [];
 ipcMain.on('commit', (event, rev, n) => {

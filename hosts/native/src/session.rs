@@ -46,6 +46,7 @@ pub enum Command {
         limit: usize,
         sort: Option<usize>,
         desc: bool,
+        front: Option<String>,
     },
     Flags {
         epoch: String,
@@ -275,21 +276,23 @@ impl App {
                 limit,
                 sort,
                 desc,
+                front,
             } => {
                 check_epoch(self.epoch, &epoch)?;
-                let (columns, items) = self.data.table.analysis_page(
+                let (columns, items) = self.data.table.ordered_page(
                     self.data.analysis.as_ref(),
                     start,
                     limit,
                     sort,
                     desc,
+                    front.as_deref(),
                 )?;
                 self.page_keys = items
                     .iter()
                     .map(|r| r["key"].as_str().unwrap().to_owned())
                     .collect();
                 let page = json!({"epoch":epoch,"request":request,"rev":self.data.table.store.revision().to_string(),
-                    "start":start,"columns":columns,"sourceColumns":self.data.table.dataset().columns.len(),"items":items});
+                    "start":start,"columns":columns,"sourceColumns":self.data.table.dataset().columns.len(),"variables":self.data.table.dataset().variable_info(),"items":items});
                 println!("GEODA_PAGE {page}");
             }
             Command::Flags {

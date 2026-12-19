@@ -1,5 +1,10 @@
 import React, { memo, useLayoutEffect, useRef, useState } from 'react';
 
+import { gridSort, gridTop, arrangeColumns, moveColumn, resizeColumn, size } from './Grid17.mjs';
+import { ColumnDialog, WidthHandle } from './Grid17.jsx';
+import { displayValue, variableTools } from './Variable17.mjs';
+import { VariableDialog } from './Variable17.jsx';
+import { ShapeDialog } from './Shape17.jsx';
 import { SelectionButton } from './SelectionTool.jsx';
 import { SqlEditor } from './SqlEditor.jsx';
 import { templates } from './SqlRows.mjs';
@@ -30,14 +35,17 @@ function columnOrder({ columns, items, sourceColumns = columns.length }, x, y) {
 
 // A brush changes flags but normally leaves the visible attribute values intact.
 const Cells = memo(
-  function Cells({ values, order, sourceColumns }) {
+  function Cells({ values, order, widths, variables, sourceColumns }) {
     return order.map((index) => {
       const value = values[index];
       const diagnostic = index >= sourceColumns;
-      const label = diagnostic && typeof value === 'number' ? Number(value.toPrecision(6)) : value;
+      const label = diagnostic && typeof value === 'number' ? Number(value.toPrecision(6))
+        : displayValue(value,variables?.[index]?.format);
       return (
         <td
           key={index}
+          style={size(widths[index])}
+          data-cell-index={diagnostic ? undefined : index}
           data-metric={diagnostic ? index - sourceColumns : undefined}
           className={value == null ? 'missing' : typeof value}
           title={String(value ?? 'Missing')}
@@ -47,7 +55,7 @@ const Cells = memo(
       );
     });
   },
-  (a, b) => a.order === b.order && a.values.every((v, i) => v === b.values[i])
+  (a, b) => a.order === b.order && a.widths === b.widths && a.variables === b.variables && a.values.every((v, i) => v === b.values[i])
 );
 
 export function Grid({ stats, client }) {
@@ -60,10 +68,10 @@ function Workspace({ stats, client }) {
   useLayoutEffect(() => {
     if (!client.apply) return;
     function launch(id) {
-      if (['data','calculate','join','spatial','sql'].includes(id)) {
+      if (['data','calculate','join','spatial','sql','merge','group','export','export-selected'].includes(id)) {
         setSignal(null);
         setOpen(id);
-      } else if (['tool','indicator','subset','invert','clear'].includes(id)) {
+      } else if (['tool','indicator','subset','invert','clear','top','columns','points','grid'].includes(id) || Object.hasOwn(variableTools,id)) {
         setOpen(null);
         setSignal({id});
       }
@@ -78,6 +86,8 @@ function Workspace({ stats, client }) {
   }, []);
   const [sql, setSql] = useState(templates.all[1]);
   const firstPage = React.useMemo(() => ({ start: 0, sort: null, desc: false }), [stats.analysisId]);
+  const [layout, changeLayout] = useState(null);
+  const layoutState = React.useMemo(() => ({order:[],hidden:[],widths:{}}),[firstPage]);
   const [page, setPage] = useState(null);
   const state = page?.firstPage === firstPage ? page.query : firstPage;
   const setState = (query) => setPage({ firstPage, query });
@@ -85,7 +95,7 @@ function Workspace({ stats, client }) {
     return (
       <SqlEditor
         key={open + version(stats.epoch, stats.project?.layers || [])}
-        stats={stats}
+        stats={{...stats, tableOrder:state}}
         client={client}
         sql={sql}
         change={setSql}
@@ -98,6 +108,8 @@ function Workspace({ stats, client }) {
       key={stats.analysisId}
       stats={stats}
       client={client}
+      layout={layout?.firstPage === firstPage ? layout.data : layoutState}
+      setLayout={data => changeLayout({firstPage, data})}
       signal={signal}
       consume={setSignal}
       query={state}
@@ -107,13 +119,18 @@ function Workspace({ stats, client }) {
   );
 }
 
-function PageGrid({ stats, client, query, setQuery, edit, signal, consume }) {
+function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layout, setLayout }) {
   const { epoch, rev, rows, selected, name, x, y } = stats;
   const { start, sort, desc } = query;
   const [page, setPage] = useState(null);
   const displayed = useRef(null);
   const anchor = useRef(null);
   const viewport = useRef(null);
+  const dragged = useRef(null);
+  const [variable,setVariable] = useState(null);
+  const activeCell = useRef(null);
+  const [shape,setShape] = useState(null);
+  const [columnDialog, setColumnDialog] = useState(null);
 
   useLayoutEffect(() => {
     anchor.current = null;
@@ -148,13 +165,35 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume }) {
   const ready = page?.rev === rev && page.query === query;
   const columns = page?.columns ?? [];
   const sourceColumns = page?.sourceColumns ?? columns.length;
-  const orderIds = React.useMemo(() => (page ? columnOrder(page, x, y) : []), [page?.columns, x, y]);
+  const {all, shown:orderIds} = React.useMemo(
+    () => arrangeColumns(page ? columnOrder(page, x, y) : [], layout.order, layout.hidden),
+    [page?.columns, x, y, layout.order, layout.hidden]);
+  function move(source, target) {
+    setLayout({...layout, order:moveColumn(all, source, target)});
+  }
+  function resize(index, width) {
+    setLayout({...layout, widths:resizeColumn(layout.widths, index, width)});
+  }
+  function toggle(index) {
+    const hidden = new Set(layout.hidden);
+    if (!hidden.delete(index)) {
+      if (orderIds.length === 1) return;
+      hidden.add(index);
+      if (index === sort) order(null);
+    }
+    setLayout({...layout, hidden:[...hidden]});
+  }
+  function tableAction(key, index) {
+    if (Object.hasOwn(variableTools,key)) setVariable({action:key,index:index ?? activeCell.current});
+    if (key === 'grid' || key === 'points') setShape(key);
+    if (key === 'top' && selected) setQuery(gridTop(rev));
+    if (key === 'columns') setColumnDialog(index ?? -1);
+  }
   const items = page?.items ?? [];
   const onPage = items.filter((item) => item.selected).length;
 
   function order(column) {
-    if (column === sort && desc) column = null;
-    setQuery({ start: 0, sort: column, desc: column !== null && column === sort });
+    setQuery(gridSort(query, column));
   }
   function changePage(offset) {
     setQuery({ ...query, start: offset });
@@ -170,10 +209,17 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume }) {
       .map((item) => item.key);
     client.send({ op: 'rows', epoch, base: page.rev, mode, keys });
   }
+  function editCell(row, index) {
+    if (ready && client.apply && index != null && index < sourceColumns) {
+      const item = items[row];
+      setVariable({action:'cell',index,key:item.key,value:item.values[index]});
+    }
+  }
   function navigate(event, index) {
     const row = event.currentTarget;
     if (event.key === 'ArrowDown') row.nextElementSibling?.focus();
     else if (event.key === 'ArrowUp') row.previousElementSibling?.focus();
+    else if (event.key === 'F2') editCell(index,activeCell.current ?? orderIds.find(i=>i<sourceColumns));
     else if (event.key === 'Enter' || event.key === ' ') choose(event, index);
     else return;
     event.preventDefault();
@@ -202,7 +248,14 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume }) {
                   </svg>
                   <span>Data</span>
                 </button>
-                <SelectionButton {...{stats, client, viewport, signal, consume}} />
+                <SelectionButton {...{stats, client, viewport, signal, consume, tableAction}} />
+                <button id="grid-columns" title="Columns" aria-label="Columns" aria-haspopup="dialog"
+                  onClick={()=>tableAction('columns')} disabled={!ready}>
+                  <svg viewBox="0 0 20 20" aria-hidden="true">
+                    <rect x="2" y="3" width="16" height="14" rx="2"/>
+                    <path d="M7 3v14 M13 3v14"/>
+                  </svg>
+                </button>
                 <button
                   id="calculator-toggle"
                   title="Calculator"
@@ -256,13 +309,25 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume }) {
           {ready ? format(onPage) + ' on page' : 'Updating…'}
         </button>
       </header>
+      {variable && page?.variables && <VariableDialog request={variable} {...{stats,page,client}} close={()=>setVariable(null)} />}
+      {shape && page && <ShapeDialog key={shape} kind={shape} {...{stats,page,client}} close={()=>setShape(null)} />}
+      {columnDialog !== null && page && (
+        <ColumnDialog properties={index=>{
+            setColumnDialog(null);
+            tableAction('properties',index);
+          }} sourceColumns={sourceColumns} names={columns} shown={orderIds} widths={layout.widths} focus={columnDialog}
+          {...{all, move, resize, toggle}}
+          reset={()=>setLayout({order:[], hidden:[], widths:{}})}
+          close={()=>setColumnDialog(null)} />
+      )}
       <section ref={viewport} aria-label="Attribute table">
         <table aria-busy={!ready} aria-label={name}>
-          <thead>
+          <thead className="grid-fields">
             <tr>
               <th scope="col">
-                <button id="reset-sort" title="Restore source order" onClick={() => order(null)}>
-                  Key ↺
+                <button id="reset-sort" title="Restore source order" aria-pressed={!!query.front}
+                  onClick={() => order(null)}>
+                  {query.front ? 'Top ↺' : 'Key ↺'}
                 </button>
               </th>
               {orderIds.map((index) => {
@@ -271,18 +336,45 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume }) {
                   <th
                     key={field}
                     scope="col"
-                    style={index >= sourceColumns ? { color: '#0d665f' } : undefined}
+                    data-field-index={index}
+                    style={{...size(layout.widths[index]),color:index >= sourceColumns ? '#0d665f' : undefined}}
+                    onDragOver={e=>{
+                      if (dragged.current === null) return;
+                      e.preventDefault();
+                      e.currentTarget.dataset.dragOver='true';
+                    }}
+                    onDragLeave={e=>{delete e.currentTarget.dataset.dragOver;}}
+                    onDrop={e=>{
+                      if (dragged.current === null) return;
+                      e.preventDefault();
+                      delete e.currentTarget.dataset.dragOver;
+                      move(dragged.current,index);
+                      dragged.current=null;
+                    }}
                     aria-sort={sort !== index ? 'none' : desc ? 'descending' : 'ascending'}
                   >
                     <button
                       data-column={field}
-                      onClick={() => order(index)}
-                      title={(index >= sourceColumns ? 'LISA result · Sort by ' : 'Sort by ') + field}
+                      draggable
+                      onDragStart={e=>{
+                        dragged.current=index;
+                        e.dataTransfer.effectAllowed='move';
+                        e.dataTransfer.setData('text/plain',field);
+                      }}
+                      onDragEnd={()=>{dragged.current=null;}}
+                      onClick={e=>{if(e.detail < 2) order(index);}}
+                      onKeyDown={e=>{
+                        if (!(e.ctrlKey && e.shiftKey && ['ArrowLeft','ArrowRight'].includes(e.key))) return;
+                        e.preventDefault();
+                        move(index,orderIds[orderIds.indexOf(index)+(e.key==='ArrowLeft' ? -1 : 1)]);
+                      }}
+                      title={'Sort by '+field+' · Drag or Ctrl+Shift+←/→ to move · Right-click for Columns'}
                     >
                       {field === x || field === y ? <small>{field === x ? 'X' : 'Y'}</small> : null}
                       <span>{field}</span>
                       <i aria-hidden="true">{sort === index ? (desc ? '↓' : '↑') : '↕'}</i>
                     </button>
+                    <WidthHandle name={field} resize={width=>resize(index,width)}/>
                   </th>
                 );
               })}
@@ -301,13 +393,21 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume }) {
                 data-key={key}
                 aria-selected={selected}
                 tabIndex={index === 0 ? 0 : -1}
-                onClick={(event) => choose(event, index)}
+                onClick={(event) => {
+                  const col=event.target.dataset.cellIndex;
+                  if(col!=null) activeCell.current=Number(col);
+                  if(event.detail<2) choose(event,index);
+                }}
+                onDoubleClick={event=>{
+                  const col=event.target.dataset.cellIndex;
+                  if(col!=null) editCell(index,Number(col));
+                }}
                 onKeyDown={(event) => navigate(event, index)}
               >
                 <th scope="row" title={key}>
                   {key}
                 </th>
-                <Cells values={values} order={orderIds} sourceColumns={sourceColumns} />
+                <Cells values={values} order={orderIds} variables={page.variables} widths={layout.widths} sourceColumns={sourceColumns} />
               </tr>
             ))}
           </tbody>

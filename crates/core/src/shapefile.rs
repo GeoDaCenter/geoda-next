@@ -232,7 +232,7 @@ impl<'a> Dbf<'a> {
         let count = le(&mut &header[4..])?;
         let offset = u16::from_le_bytes([header[8], header[9]]) as usize;
         let stride = u16::from_le_bytes([header[10], header[11]]) as usize;
-        if offset < 65 || (offset - 33) % 32 != 0 || offset > 33 + 32 * 256 || stride == 0 {
+        if offset < 65 || (offset - 33) % 32 != 0 || offset > 33 + 32 * crate::dataset::MAX_COLUMNS || stride == 0 {
             return Err("Invalid DBF header or too many fields".into());
         }
         let descriptors = take(&mut data, offset - 33)?;

@@ -7,6 +7,8 @@ const advanced = { ...profiles, ...extensions };
 import commands from './commands.json';
 import { Parameters, Playback, Regions, RegionAudit, optionsForRun, swatch } from './Advanced.jsx';
 import { exportCSV } from './Models.jsx';
+import { MdsSettings, MdsResults, mdsDefaults, grouped, project3D } from './MDS17.jsx';
+import { PcaAxes, PcaResults, PcaSettings, ContributionPlot, reverseVertical } from './PCA17.jsx';
 
 const names = {
   rate: ['Events', 'Base population'],
@@ -40,6 +42,7 @@ const metrics = {
   bonferroni: 'Bonferroni cutoff',
   kl: 'KL divergence',
   rank: 'Rank correlation',
+  stress: 'Stress value',
   overlap: '5-neighbor overlap',
   iterations: 'Iterations',
   sizes: 'Group sizes',
@@ -153,7 +156,7 @@ function range(a) {
   return [min, max];
 }
 
-function Scatter({ coords, keys, selected, onSelect, axis, categories, onPreview, onCancel }) {
+function Scatter({ coords, keys, selected, onSelect, axis, categories, pointColors, onPreview, onCancel }) {
   const positions = useMemo(() => {
     const [a, b] = range(coords.map((p) => p[0])),
       [c, d] = range(coords.map((p) => p[1]));
@@ -196,7 +199,7 @@ function Scatter({ coords, keys, selected, onSelect, axis, categories, onPreview
           fill={
             selected.has(i)
               ? '#ff6313'
-              : categories
+              : pointColors ? pointColors[i] : categories
               ? colors[(categories[i] || 0) % colors.length]
               : '#217888'
           }
@@ -223,14 +226,23 @@ function RateMap({ data, result, fields, selected, onSelect, onPreview, onCancel
   }, [playing]);
   const shapes = useMemo(() => {
     const rings = data.geometry.map((g) => (g?.type === 'MultiPolygon' ? g.coordinates.flat() : []));
-    const points = rings.flat(2);
+    const points = rings.flat(2).concat(data.geometry.filter(g=>g?.type==='Point').map(g=>g.coordinates));
     const [w, e] = range(points.map((p) => p[0])),
       [s, n] = range(points.map((p) => p[1]));
     const ratio = Math.cos(((n + s) * Math.PI) / 360);
-    const h = Math.max(1, (480 * (n - s)) / ((e - w) * ratio));
+    const width = e-w || n-s || 1;
+    const height = n-s || width;
+    const h = Math.max(1, (480 * height) / (width * ratio));
     return {
       h,
-      paths: rings.map((parts) =>
+      paths: rings.map((parts,i) => {
+        const g=data.geometry[i];
+        if (g?.type==='Point') {
+          const x=(e===w?240:(g.coordinates[0]-w)/width*480);
+          const y=(s===n?h/2:(n-g.coordinates[1])/height*h);
+          return 'M'+x+','+(y-4)+'L'+(x+4)+','+y+'L'+x+','+(y+4)+'L'+(x-4)+','+y+'Z';
+        }
+        return (
         parts
           .map(
             (r) =>
@@ -244,7 +256,8 @@ function RateMap({ data, result, fields, selected, onSelect, onPreview, onCancel
               'Z'
           )
           .join('')
-      ),
+        );
+      }),
     };
   }, [data.geometry]);
   const brush = useMapBrush(shapes.paths, { onSelect, onPreview, onCancel });
@@ -262,7 +275,7 @@ function RateMap({ data, result, fields, selected, onSelect, onPreview, onCancel
         : v < 0
         ? '#3c739c'
         : '#a34870'
-      : colors[breaks.filter((b) => v > b).length];
+      : colors[Math.min(colors.length-1,breaks.filter((b) => v > b).length)];
   return (
     <div className="aplot">
       {pair && (
@@ -291,6 +304,12 @@ function RateMap({ data, result, fields, selected, onSelect, onPreview, onCancel
         </div>
       )}
       <svg {...brush.bind} data-rate-map="" viewBox={`-5 -5 490 ${shapes.h + 10}`}>
+        {result.neighbors && data.geometry.every(g=>g?.type==='Point') && <g stroke="#265473" opacity=".4" pointerEvents="none">
+          {result.neighbors.map((row,i)=>row.map(j=>{
+            const from=shapes.paths[i].split('L')[0], to=shapes.paths[j].split('L')[0];
+            return <path transform="translate(0 4)" key={i+'-'+j} d={from+'L'+to.slice(1)}/>;
+          }))}
+        </g>}
         {shapes.paths.map(
           (d, i) =>
             d && (
@@ -323,7 +342,7 @@ function RateMap({ data, result, fields, selected, onSelect, onPreview, onCancel
             ))
           : [...breaks, hi].map((b, i) => (
               <span key={i}>
-                <i className="akey" style={{ '--swatch': colors[i] }} />≤ {+b.toFixed(4)}{' '}
+                <i className="akey" style={{ '--swatch': colors[Math.min(colors.length-1,i)] }} />≤ {+b.toFixed(4)}{' '}
               </span>
             ))}
       </p>
@@ -351,7 +370,13 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
         }
       : tools[kind],
     columns = Object.keys(data.columns);
+  const pca = kind==='pca', mds=kind==='mds', embedding=pca||mds;
   const init = () => {
+    if (embedding) {
+      const defaults=['CAPRAT13','Z_13','LIQASS_13','NPL_13','LLP_13','INTR_13','DEPO_13','EQLN_13','SERV_13','EXPE_13'];
+      if (defaults.every(f=>columns.includes(f))) return defaults;
+      if (!config.x.every(f=>columns.includes(f))) return columns.slice(0,2);
+    }
     if (!extra) return config.x.map((x, i) => (columns.includes(x) ? x : columns[i % columns.length]));
     const cols = config.x.filter((x) => columns.includes(x));
     return [...new Set([...cols, ...columns])].slice(0, config.x.length);
@@ -371,10 +396,20 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
     [busy, wait] = useState(false),
     [error, fail] = useState('');
   const [page, go] = useState(0);
+  const [pcaOptions,setPcaOptions]=useState({solver:'SVD',transform:'z'});
+  const [axes,chooseAxes]=useState([0,1]);
+  const [angles,setAngles]=useState([0,0]);
+  const [reverse,setReverse]=useState(false);
+  const [mdsOptions,setMdsOptions]=useState(mdsDefaults);
+  const [categoryName,setCategory]=useState('');
+  const category=useMemo(()=>grouped(data,categoryName),[data,categoryName]);
   const [dimension, mapDimension] = useState(-1);
   const active = new Set(selected);
   const clear = () => {
     mapDimension(-1);
+    if (embedding) chooseAxes([0,1]);
+    if (mds) setAngles([0,0]);
+    if (pca) setReverse(false);
     show(null);
     go(0);
     fail('');
@@ -397,7 +432,8 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
         model: config.id.startsWith('1.') ? 'spatial_tool' : 'cluster_tool',
         method: kind,
         x: fields,
-        options,
+        options: pca ? pcaOptions : mds && (fields.length>2 || mdsOptions.power || mdsOptions.match || mdsOptions.algorithm!=='classic' || mdsOptions.transform!=='z' || mdsOptions.dimensions!==2)
+          ? {...mdsOptions,neighbors:Number(mdsOptions.neighbors),iterations:Number(mdsOptions.iterations),epsilon:Number(mdsOptions.epsilon)} : options,
       });
       if (answer.values && answer.values.length !== data.keys.length) throw Error('Row count changed');
       show(answer);
@@ -408,22 +444,31 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
     }
   }
   const labels = smooth ? names.rate : names[kind] || (fields.length === 1 ? ['Variable'] : ['X', 'Y']);
-  const coords = useMemo(
+  const baseCoords = useMemo(
     () =>
-      result?.coordinates ||
+      (result?.mds?.third && angles.some(Boolean) ? project3D(result,angles) :
+        result?.mds?.third && axes[1]===2 ? result.coordinates.map((p,i)=>[p[axes[0]],result.mds.third[i]]) : result?.pca && (axes[0]!==0 || axes[1]!==1)
+        ? result.coordinates.map((pair,i)=>axes.map(axis=>axis<2 ? pair[axis] : result.pca.remaining[axis-2][i]))
+        : result?.coordinates) ||
       (result && kind === 'dbscan' ? data.keys.map((_, i) => fields.map((f) => data.columns[f][i])) : null),
-    [result, kind, fields, data]
+    [result, kind, fields, data, axes, angles]
   );
+  const coords=useMemo(()=>reverse ? reverseVertical(baseCoords) : baseCoords,[reverse,baseCoords]);
   const spatialScores = coords && (kind === 'pca' || kind === 'mds') &&
-    data.geometry?.some(g=>g?.type==='MultiPolygon');
+    data.geometry?.some(g=>g?.type==='MultiPolygon' || g?.type==='Point');
   const mapped = useMemo(()=>{
     if (!spatialScores || dimension < 0) return null;
+    if (dimension===2 && result?.mds?.intersection) {
+      const {card,neighbors}=result.mds.intersection;
+      const levels=[...new Set(card)].sort((a,b)=>a-b);
+      return {values:card,neighbors,metrics:{'断点':levels.slice(0,-1)}};
+    }
     const values = coords.map(pair=>pair[dimension]);
     const sorted = values.slice().sort((a,b)=>a-b);
     const breaks = [...new Set([1,2,3,4].map(i=>sorted[Math.ceil(i*sorted.length/5)-1]))]
       .filter(x=>x<sorted.at(-1));
     return {values,metrics:{'断点':breaks}};
-  }, [spatialScores,coords,dimension]);
+  }, [spatialScores,coords,dimension,result]);
   return (
     <div
       className="atool"
@@ -437,10 +482,11 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
         </small>
         <h2>{title}</h2>
         <fieldset disabled={busy}>
+          {embedding && <p><strong>Select Variables</strong> · {fields.length}</p>}
           {fields.map((field, i) => (
             <label key={i}>
-              {extra ? 'Variable ' + (i + 1) : labels[i]}
-              {extra && fields.length > (kind === 'tsne' ? 2 : 1) && (
+              {extra || embedding ? 'Variable ' + (i + 1) : labels[i]}
+              {(extra || embedding) && fields.length > (kind === 'tsne' || embedding ? 2 : 1) && (
                 <button
                   type="button"
                   data-remove={i}
@@ -468,6 +514,10 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
               </select>
             </label>
           ))}
+          {mds && <MdsSettings {...{fields,columns}} options={mdsOptions}
+            change={x=>{clear();setFields(x)}} onOptions={next=>{clear();setMdsOptions(next)}}/>}
+          {pca && <PcaSettings {...{fields,columns,...pcaOptions}}
+            change={x=>{clear();setFields(x)}} onOptions={next=>{clear();setPcaOptions(next)}}/>}
           {extra ? (
             <>
               <button
@@ -518,7 +568,7 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
           )}
           <div
             style={
-              extra
+              extra || embedding
                 ? {
                     position: 'sticky',
                     bottom: -18,
@@ -536,13 +586,15 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
                 clear();
                 setFields(init());
                 setParams(defaults());
+                if (mds) {setMdsOptions(mdsDefaults);setCategory('');}
+                if (pca) setPcaOptions({solver:'SVD',transform:'z'});
               }}
             >
               Reset
             </button>
           </div>
         </fieldset>
-        <p>{config.note}</p>
+        <p>{embedding ? 'Select 2–32 complete numeric variables. Save scores to the active table.' : config.note}</p>
       </form>
       <article>
         <div className="astatus">
@@ -648,13 +700,23 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
             {Object.hasOwn(commands.Rates, kind) && (
               <RateMap {...{ result, fields, data, onSelect, onPreview, onCancel }} selected={active} />
             )}
+            {result.mds && <MdsResults {...{result,run,data,category,setCategory,axes,chooseAxes,onSelect,angles,setAngles}}
+              showMap={()=>mapDimension(2)}/>}
+            {result.pca && <>
+              <PcaResults fields={fields} options={pcaOptions} run={run} fit={result.pca}/>
+              <PcaAxes axes={axes} fields={fields} setAxes={chooseAxes}/>
+              <label><input style={{width:15,minHeight:15,verticalAlign:'middle'}} type="checkbox" data-pca-reverse=""
+                checked={reverse} onChange={e=>setReverse(e.target.checked)}/> Reverse PC{axes[1]+1} sign in plots and maps only</label>
+              {data.keys.length<=5000 && <ContributionPlot {...{fields,data,result,onSelect}} selected={active} index={axes[0]}/>}
+
+            </>}
             {spatialScores && (
               <div className="abar" role="group" aria-label="View scores">
-                {['Scatter Plot', ...(kind==='pca' ? ['PC1 Map','PC2 Map'] : ['Dimension 1 Map','Dimension 2 Map'])]
+                {['Scatter Plot', ...(kind==='pca' ? axes.map((i,j)=>(j&&reverse?'−':'')+'PC'+(i+1)+' Map') : axes.map(i=>'Dimension '+(i+1)+' Map'))]
                   .map((name,i)=><button key={name} type="button" data-dimension={i-1}
                     aria-pressed={dimension===i-1} onClick={()=>mapDimension(i-1)}
                     disabled={i===0 && coords.length>5000}>{name}</button>)}
-                {mapped && <span>Quantiles · {mapped.metrics['断点'].length+1} classes</span>}
+                {mapped && <span>{dimension===2?'Common neighbors':'Quantiles'} · {mapped.metrics['断点'].length+1} classes</span>}
               </div>
             )}
             {mapped && <RateMap key={dimension} {...{fields,data,onSelect,onPreview,onCancel}}
@@ -664,9 +726,10 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
                 <Scatter
                   coords={coords}
                   keys={data.keys}
+                  pointColors={category?.colors}
                   categories={kind === 'dbscan' ? result.values : null}
                   axis={
-                    kind === 'pca' ? 'PC1 × PC2' : kind === 'mds' ? 'Dimension 1 × 2' : fields.join(' × ')
+                    kind === 'pca' ? axes.map((i,j)=>(j&&reverse?'−':'')+'PC'+(i+1)).join(' × ') : kind === 'mds' ? angles.some(Boolean) ? '3D MDS · rotated projection' : 'Dimension '+axes.map(i=>i+1).join(' × ') : fields.join(' × ')
                   }
                   selected={active}
                   {...{ onSelect, onPreview, onCancel }}

@@ -65,13 +65,18 @@ function FloatingView({ item, focus, close, z, ...props }) {
   );
 }
 
+const fileTools = {'table-export':'Save As…', 'table-export-selected':'Save Selected As…'};
 const tableTools = {
+  'table-properties':'Edit Variable Properties', 'table-rename':'Rename Variable',
+  'table-addVariable':'Add Variable', 'table-dropVariable':'Delete Variable',
+  'table-format':'Setup Number Formatting',
   'table-data':'Data Manager', 'table-tool':'Selection Tool', 'table-invert':'Invert Selection',
-  'table-clear':'Clear Selection', 'table-indicator':'Save Selection', 'table-subset':'Save Selected As…',
-  'table-calculate':'Calculator', 'table-join':'Spatial Join', 'table-spatial':'Spatial Tools',
+  'table-top':'Move Selected to Top', 'table-columns':'Columns…',
+  'table-clear':'Clear Selection', 'table-indicator':'Save Selection', 'table-subset':'Save Selected As Layer…',
+  'table-merge':'Merge…', 'table-group':'Aggregate', 'table-calculate':'Calculator', 'table-join':'Spatial Join', 'table-spatial':'Spatial Tools',
   'table-sql':'SQL Editor',
 };
-const commands = { 'Sample Data': samples, Table:tableTools, Map:{}, ...groups };
+const commands = { File:fileTools, 'Sample Data': samples, Tools:{}, Table:tableTools, Map:{}, ...groups };
 export function Studies({ state, query, send, disabled, onSample }) {
   const serial = useRef(0),
     bar = useRef();
@@ -91,7 +96,7 @@ export function Studies({ state, query, send, disabled, onSample }) {
   function open(kind, facet) {
     setMenu(null);
     if (Object.hasOwn(commands['Sample Data'], kind)) return onSample(kind);
-    if (Object.hasOwn(tableTools,kind)) {
+    if (Object.hasOwn(tableTools,kind) || Object.hasOwn(fileTools,kind) || ['table-points','table-grid'].includes(kind)) {
       document.querySelector('.table-host')?.scrollIntoView({block:'nearest'});
       window.dispatchEvent(new CustomEvent('geoda-selection',{detail:kind.slice(6)}));
       return;
@@ -150,6 +155,15 @@ export function Studies({ state, query, send, disabled, onSample }) {
             </button>
             {menu === title && (
               <div className="gda-dropdown">
+                {title==='File' && <button data-command="file-open" onClick={()=>{setMenu(null);document.getElementById('OPEN').click()}}>Open…</button>}
+                {title==='Tools' && <>
+                  <details><summary data-command="shape">Shape</summary>
+                    <button data-command="table-points" onClick={()=>open('table-points')}>Points from Table</button>
+                    <button data-command="table-grid" onClick={()=>open('table-grid')}>Create Grid</button>
+                  </details>
+                  <button data-command="tools-join" onClick={()=>open('table-join')}>Spatial Join</button>
+                  <button data-command="tools-dissolve" onClick={()=>open('table-spatial')}>Dissolve</button>
+                </>}
                 {title==='Map' && <details>
                   <summary data-command="maps">Rates-Calculated Map</summary>
                   {Object.entries(groups.Rates).filter(([id])=>id!=='change').map(([id,label])=>(
