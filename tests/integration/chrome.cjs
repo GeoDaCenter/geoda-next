@@ -24,7 +24,8 @@ const dense = process.argv.includes('--dense-plots');
 const plotSuite = dense || process.argv.includes('--plots');
 const classroom = process.argv.includes('--classroom');
 const chapters = process.argv.includes('--chapter-ui');
-const entry = chapters ? 'web-chapters' : classroom ? 'classroom' : plotSuite ? 'plot-workspace' : ml ? 'ml-scale' : clusterScale
+const sql = process.argv.includes('--sql13');
+const entry = sql ? 'browser' : chapters ? 'web-chapters' : classroom ? 'classroom' : plotSuite ? 'plot-workspace' : ml ? 'ml-scale' : clusterScale
   ? 'cluster-scale'
   : models
   ? 'models'
@@ -58,6 +59,7 @@ const bundle = esbuild.buildSync({
     ADVANCED_PLAN: JSON.stringify(chapters && process.env.GEODA_ADVANCED ? require('./advanced.cjs')(process.env.GEODA_ADVANCED) : null),
     SENSITIVITY: JSON.stringify(chapters && process.argv.includes('--sensitivity')),
     DENSE_PLOTS: JSON.stringify(dense),
+    GEODA_SQL13: JSON.stringify(sql),
     GEODA_BRUSH12: JSON.stringify(process.argv.includes("--brush12")),
     GEODA_M3: JSON.stringify(m3),
     GEODA_FRAMES: JSON.stringify(frames),
@@ -73,6 +75,7 @@ const bundle = esbuild.buildSync({
   format: 'esm',
   write: false,
 }).outputFiles[0].contents;
+const output = process.argv[2];
 const files = new Map();
 for (const name of [
   'index.html',
@@ -84,6 +87,20 @@ for (const name of [
 ])
   files.set('/' + name, fs.readFileSync(build + name));
 files.set('/app.js', bundle);
+if (sql) {
+  const add = (dir) => {
+    for (const f of fs.readdirSync(build + dir, {withFileTypes:true})) {
+      const relative = dir+f.name;
+      if (f.isDirectory()) add(relative+'/');
+      else files.set('/'+relative, fs.readFileSync(build+relative));
+    }
+  };
+  add('sql/');
+  files.set('/sql-worker.js', fs.readFileSync(build+'sql-worker.js'));
+  for (const file of ['regions.fgb','regions.gpkg','Chicago.geojson']) {
+    files.set('/'+file,fs.readFileSync(file==='Chicago.geojson'?build+file:path.join(path.dirname(output),file)));
+  }
+}
 if (capacity || sustained || dense) files.set('/Points.geojson', fs.readFileSync('assets/demo/Points.geojson'));
 const types = {
   '.html': 'text/html',
@@ -91,7 +108,6 @@ const types = {
   '.js': 'text/javascript',
   '.wasm': 'application/wasm',
 };
-const output = process.argv[2];
 if (classroom) {
   files.set('/guide.html', fs.readFileSync(build + 'classroom.html'));
   files.set('/checked.html', fs.readFileSync(path.join(path.dirname(output), process.argv.includes('--m12-guide') ? 'm12-classroom.html' : process.argv.includes('--m11-guide') ? 'm11-classroom.html' : process.argv.includes('--advanced-guide') ? 'm10-classroom.html' : process.argv.includes('--ui-guide') ? 'ui-classroom.html' : 'classroom.html')));
@@ -175,7 +191,7 @@ const server = http.createServer((req, res) => {
           'PASS browser',
           sustained
             ? [result.frames, result.samples.length, result.visible, result.worker]
-            : chapters || classroom || plotSuite || ml || weights || spatial || ols || models || clusterScale
+            : sql || chapters || classroom || plotSuite || ml || weights || spatial || ols || models || clusterScale
             ? Object.keys(result)
             : m3 || process.argv.includes('--box-lesson')
             ? Object.keys(result.records)

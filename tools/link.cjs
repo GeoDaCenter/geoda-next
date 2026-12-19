@@ -48,6 +48,7 @@ module.exports = async ({
   click,
   send,
   openFile,
+  openSpatial,
   previewCsv,
   saveFile,
   saved,
@@ -163,6 +164,10 @@ module.exports = async ({
     '89',
   ];
   const hist = ['11', '12', '15', '31', '38', '40', '42', '47', '66', '71', '72', '85'];
+  if (process.env.GEODA_SQL13 === '1')
+    return require('../tests/integration/desktop-sql13.cjs')({
+      check, js, getState, openSpatial, getTable, until, brush, scatter, hist, errors, evidence,
+    });
   if (process.env.GEODA_BRUSH12 === '1')
     return require('../tests/integration/desktop-brush12.cjs')({
       check, brush, brushReports, evidence, errors, until, getState, snapshot, js, send, reports, spatialVisible, surface,

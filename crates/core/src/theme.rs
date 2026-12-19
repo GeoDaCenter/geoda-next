@@ -135,7 +135,9 @@ impl Theme {
         if hinge.is_none() && !matches!(method, "quantile" | "equal" | "jenks") {
             return Err("Unknown classification method".into());
         }
-        let values = ds.numeric(field);
+        let values = ds
+            .numeric_buffer(field)
+            .ok_or("Expected a numeric map variable")?;
         let mut sorted: Vec<_> = values.iter().copied().filter(|v| v.is_finite()).collect();
         if sorted.is_empty() {
             return Err("No finite map values".into());

@@ -14,6 +14,7 @@ import shutil
 # Other runtime changes get one real, short desktop/Web pair. Documentation
 # and independent numerical work retain their functional tests.
 FULL = {
+    "apps/shared/sql-client.cjs", "apps/desktop/database.cjs", "apps/web/database.js",
     "crates/core/src/dataset.rs", "apps/web/style.css", "apps/desktop/table.css",
     "apps/desktop/table-preload.cjs", "apps/desktop/table.html", "apps/web/index.html",
     "tools/web-build.cjs", "tools/cargo.sh", "tools/points.py", "tools/prepare.py",
@@ -38,7 +39,7 @@ FULL = {
 
 
 def choose(paths, release=False):
-    if release or any(p in FULL or p.startswith(("hosts/native/src/", "crates/core/src/selection/",
+    if release or any(p in FULL or p.startswith(("crates/core/src/arrow", "hosts/native/src/", "crates/core/src/selection/",
             "crates/core/src/table/", "crates/core/src/model/", "crates/core/src/dataset/")) or p.endswith((".wgsl", "/Cargo.toml")) for p in paths):
         return "full"
     if any(p.startswith(("apps/", "hosts/", "crates/core/src/", "assets/"))

@@ -1,0 +1,62 @@
+{
+  "passed": true,
+  "synthetic": true,
+  "rows": 100000,
+  "spec": {
+    "model": "cluster_tool",
+    "method": "spectral",
+    "x": [
+      "Litercy",
+      "Crm_prs"
+    ],
+    "options": {
+      "k": 3,
+      "affinity": "knn",
+      "neighbors": 16,
+      "sigma": 1,
+      "transform": "zscore",
+      "init": "kmeans++",
+      "starts": 3,
+      "iterations": 300,
+      "distance": "euclidean",
+      "seed": 12345
+    }
+  },
+  "metrics": {
+    "eigenvalues": [
+      0,
+      0.000041444661806052544,
+      0.00011037117225129387
+    ],
+    "isolates": 0,
+    "ncut": 0.014521267286739102,
+    "sizes": [
+      35923,
+      34498,
+      29579
+    ],
+    "within": 0.04489856510012308
+  },
+  "independentNCut": 0.014521267286739102,
+  "cut": [
+    4757,
+    5072,
+    5479
+  ],
+  "volume": [
+    1149617,
+    1103874,
+    946509
+  ],
+  "inputSHA256": "6d361c10852b1afcc9bb34c1a1794938f897a3d2b5a3c05af1224aac9db37f40",
+  "nativeSHA256": "96c4e8616e61bf0bc79f4b9877333725bbb2e35f4888004f5ae8317412a7fb63",
+  "wasmSHA256": "96c4e8616e61bf0bc79f4b9877333725bbb2e35f4888004f5ae8317412a7fb63",
+  "engines": [
+    "Native Rust study",
+    "Rust workspace Wasm in Node"
+  ],
+  "timings": {
+    "nativeMs": 10952.044375,
+    "wasmMs": 13042.923583000002
+  }
+}

@@ -1,0 +1,124 @@
+const LIMIT = 100000;
+const literal = (s) => "'" + s.replaceAll("'", "''") + "'";
+const ident = (s) => '"' + s.replaceAll('"', '""') + '"';
+function table(s) {
+  if (!/^[a-z][a-z0-9_]*$/i.test(s)) throw Error('Use a simple table name');
+  return ident(s);
+}
+
+function value(v) {
+  if (v == null) return null;
+  if (typeof v === 'bigint') return Number.isSafeInteger(Number(v)) ? Number(v) : String(v);
+  if (typeof v === 'number' && !Number.isFinite(v)) return String(v);
+  if (typeof v !== 'object') return v;
+  if (v instanceof Uint8Array) return Array.from(v, (b) => b.toString(16).padStart(2, '0')).join('');
+  if (v instanceof Date) return v.toISOString();
+  if (Array.isArray(v) || v.toArray) return Array.from(v, value);
+  if (v.toJSON) return value(v.toJSON());
+  return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, value(x)]));
+}
+
+// Only the private staging directory is accessible during ingestion. All
+// external paths and settings are locked before the first user statement.
+const settings = (dir) => [
+  'SET autoinstall_known_extensions=false',
+  'SET autoload_known_extensions=false',
+  "SET memory_limit='512MB'",
+  "SET temp_directory=''",
+  'SET allowed_directories=[' + literal(dir) + ']',
+  'SET enable_external_access=false',
+  'SET lock_configuration=true',
+];
+
+// ST_Read() defaults to the first layer. Use that layer's CRS for the map
+// and spatial predicates. Never silently treat projected values as lon/lat.
+function engine({ run, query, stage, loadIPC, close }) {
+  async function materialize(name, src, ipc, crs) {
+    const columns = (await query('DESCRIBE SELECT * FROM ' + src)).rows;
+    const geom = columns.filter(([key, t]) => (ipc ? key === 'geometry' : t.startsWith('GEOMETRY')));
+    if (geom.length !== 1) throw Error('Expected one geometry column in ' + name);
+    const [g, type] = geom[0];
+    const fields = columns
+      .filter(([key]) => key !== g)
+      .map(([key]) => {
+        const original = ident(key);
+        return !ipc && /^(geometry|__geoda_ids?)$/i.test(key)
+          ? original + ' AS ' + ident('source_' + key)
+          : original;
+      });
+    if (!fields.length) fields.push('row_number() OVER () AS feature_number');
+    let geomSQL = type === 'BLOB' ? 'ST_GeomFromWKB(' + ident(g) + ')' : ident(g);
+    if (crs && crs !== 'EPSG:4326' && crs !== 'OGC:CRS84')
+      geomSQL = 'ST_Transform(' + geomSQL + ',' + literal(crs) + ", 'EPSG:4326', always_xy := true)";
+    fields.push(geomSQL + ' AS geometry');
+    const dest = table(name);
+    await run('CREATE OR REPLACE TABLE ' + dest + ' AS SELECT ' + fields.join(',') + ' FROM ' + src);
+    const keys = (await query('DESCRIBE ' + dest)).rows.map((r) => r[0]);
+    const count = await query('SELECT count(*) FROM ' + dest);
+    return { columns: keys, rows: count.rows[0][0] };
+  }
+  async function importFile(name, files) {
+    if (name.toLowerCase() === 'geoda') throw Error('The project table is reserved');
+    const inputs = [],
+      seen = new Set();
+    const stem = files[0]?.name.replace(/\.[^.]+$/, '').toLowerCase();
+    for (const { name, bytes } of files) {
+      const ext = name.split('.').pop().toLowerCase();
+      if (
+        !/^(fgb|gpkg|geojson|json|shp|shx|dbf|prj|cpg|kml)$/.test(ext) ||
+        seen.has(ext) ||
+        name.replace(/\.[^.]+$/, '').toLowerCase() !== stem
+      )
+        throw Error('Select a single vector dataset, with its sidecar files if needed');
+      inputs.push({ name: 'input.' + ext, bytes });
+      seen.add(ext);
+    }
+    const main = inputs.filter((f) => !/\.(shx|dbf|prj|cpg)$/.test(f.name));
+    if (main.length !== 1 || (files.length > 1 && !seen.has('shp'))) throw Error('Select one vector file');
+    return stage(inputs, async (dir) => {
+      const path = literal(dir + main[0].name);
+      const field = 'layers[1].geometry_fields[1].crs';
+      const meta = await query(
+        'SELECT ' + field + '.auth_name, ' + field + '.auth_code FROM ST_Read_Meta(' + path + ')'
+      );
+      const [authority, code] = meta.rows[0] ?? [];
+      const crs = String(authority + ':' + code).toUpperCase();
+      if (!/^(EPSG:\d+|OGC:CRS84)$/.test(crs))
+        throw Error('Missing or unsupported CRS. Export with an EPSG code or include a .prj file.');
+      const info = await materialize(name, 'ST_Read(' + path + ')', false, crs);
+      return { ...info, crs };
+    });
+  }
+  return {
+    query: (sql) => query(sql),
+    close,
+    importFile,
+    register(name, bytes) {
+      return loadIPC(bytes, (src) => materialize(name, src, true));
+    },
+    async readSpatial(files) {
+      const name = '__spatial_import';
+      const source = await importFile('temp_geoda_import', files);
+      try {
+        const converted = await query(
+          'SELECT * EXCLUDE (geometry), ST_AsGeoJSON(ST_Force2D(geometry))::VARCHAR AS ' +
+            ident(name) +
+            ' FROM temp_geoda_import',
+          Infinity
+        );
+        if (converted.rows.length !== source.rows || converted.truncated)
+          throw Error('Incomplete spatial read');
+        const fields = converted.columns.slice(0, -1);
+        const features = converted.rows.map((row) => ({
+          type: 'Feature',
+          geometry: JSON.parse(row.at(-1)),
+          properties: Object.fromEntries(fields.map((field, i) => [field, row[i]])),
+        }));
+        return { geojson: JSON.stringify({ type: 'FeatureCollection', features }), crs: source.crs };
+      } finally {
+        await run('DROP TABLE temp_geoda_import');
+      }
+    },
+  };
+}
+module.exports = { LIMIT, literal, value, settings, engine };

@@ -43,6 +43,21 @@ let table,
 const send = (cmd) => {
   if (!closing && child?.stdin.writable) child.stdin.write(JSON.stringify(cmd) + '\n');
 };
+const sql = require('./database.cjs')(send, () => latest);
+function fromTable(event, epoch) {
+  return !closing && latest?.epoch === epoch && event.sender === table?.webContents &&
+    event.senderFrame === event.sender.mainFrame;
+}
+ipcMain.handle('table-sql', (event, message) => {
+  if (!fromTable(event, message?.epoch) || loading) throw Error('Inactive table.');
+  return sql.invoke(message);
+});
+ipcMain.on('table-sql-select', (event, {epoch, base, mode, slots}) => {
+  if (!fromTable(event, epoch) || loading || latest.rev !== base ||
+      !['replace','add','subtract','toggle'].includes(mode) || !Array.isArray(slots) ||
+      slots.length > latest.rows || !slots.every(i => Number.isSafeInteger(i) && i >= 0 && i < latest.rows)) return;
+  send({op:'brush', epoch, brush:{slots,mode,phase:'select',base,owner:event.sender.id}});
+});
 function publish(channel, value) {
   if (table && !table.isDestroyed()) table.webContents.send(channel, value);
 }
@@ -73,6 +88,7 @@ function showTable() {
     if (latest) publish('stats', latest);
   });
   table.on('closed', () => {
+    sql.close();
     table = undefined;
   });
   table.webContents.on('render-process-gone', (_, info) => fail(info.reason));
@@ -109,6 +125,25 @@ ipcMain.on('spatial', (event, epoch, op) => {
   if (op === 'views' && latest.hasAnalysis) child.stdin.write('SPATIAL_VIEWS\n');
   if (op === 'clear_analysis') send({ op, epoch });
 });
+let converted;
+async function openSpatial(file, add = false) {
+  if (loading || pendingAnalysis || closing) throw Error('Wait for the active operation.');
+  loading = true;
+  try {
+    converted = await sql.convert(file);
+    if (closing) return finishImport();
+    openFile(converted.target, undefined, add);
+  } catch (e) {
+    loading = false;
+    throw e;
+  }
+}
+function finishImport() {
+  if (converted) {
+    converted.cleanup().catch(e => console.warn('Temporary file cleanup',e.message));
+    converted = undefined;
+  }
+}
 function openFile(path, options, add = false) {
   loading = true;
   send({ op: 'open', path, options, add });
@@ -190,12 +225,12 @@ async function fileDialog(action) {
       return;
     }
     const add = action === 'ADD';
-    const extensions = ['geojson', 'json', 'shp', 'csv', 'tsv'];
+    const extensions = ['geojson', 'json', 'shp', 'csv', 'tsv', 'gpkg', 'fgb'];
     const result = await dialog.showOpenDialog(win, {
       title: add ? 'Add layer' : 'Open project or data',
       filters: [
         {
-          name: 'GeoJSON, Shapefile or CSV' + (add ? '' : ' or project'),
+          name: 'GeoJSON, Shapefile, GeoPackage, FlatGeobuf or CSV' + (add ? '' : ' or project'),
           extensions: add ? extensions : [...extensions, ...project.extensions],
         },
       ],
@@ -204,6 +239,7 @@ async function fileDialog(action) {
     if (closing || result.canceled) return;
     const file = result.filePaths[0];
     if (/\.(csv|tsv)$/i.test(file)) await previewCsv(file, add);
+    else if (/\.(gpkg|fgb)$/i.test(file)) await openSpatial(file, add);
     else openFile(file, undefined, add);
   } catch (error) {
     dialog.showErrorBox('File error', error.message);
@@ -332,6 +368,7 @@ ipcMain.once('ready', (event) => {
       visible = true;
       return;
     }
+    if (line.startsWith('GEODA_ARROW ')) return sql.complete(JSON.parse(line.slice(12)));
     if (line.startsWith('GEODA_STUDY ')) {
       const message = JSON.parse(line.slice('GEODA_STUDY '.length));
       if (link && !message.result?.columns) studyResults.push(message);
@@ -371,6 +408,7 @@ ipcMain.once('ready', (event) => {
     if (tag === 'GEODA_PAGE') return publish('page', message);
     if (tag === 'GEODA_LINK') return evidence.push(message);
     if (tag === 'GEODA_ERROR') {
+      if (message.op === 'open') finishImport();
       if (message.op === 'analyze' && pendingAnalysis) {
         pendingAnalysis.reject(Error(message.error));
         pendingAnalysis = null;
@@ -390,8 +428,12 @@ ipcMain.once('ready', (event) => {
       return;
     }
     const first = !latest;
-    if (message.epoch !== latest?.epoch) loading = false;
+    if (message.epoch !== latest?.epoch) {
+      loading = false;
+      finishImport();
+    }
     latest = message;
+    sql.refresh();
     studies.publish(message);
     publish('stats', message);
     if (first && !bench && !smoke) showTable();
@@ -424,7 +466,7 @@ ipcMain.once('ready', (event) => {
         getState: () => latest,
         click,
         send,
-        openFile,
+        openSpatial, openFile,
         previewCsv,
         saveFile,
         saved,
@@ -451,6 +493,8 @@ ipcMain.once('ready', (event) => {
         .catch(fail);
   });
   child.on('close', (code) => {
+    finishImport();
+    sql.close();
     assert.equal(code, 0);
     if (bench) {
       const count = process.env.GEODA_LONG_BRUSH === '1' ? 360 : 60;
@@ -503,6 +547,7 @@ app.whenReady().then(async () => {
     if (!child || child.exitCode !== null) return;
     event.preventDefault();
     if (!closing) {
+      sql.close();
       closing = true;
       child.stdin.end('EXIT\n');
     }
@@ -517,5 +562,5 @@ app.whenReady().then(async () => {
     console.log('PASS denied geolocation');
   }
   if (bench || smoke || link || sustained)
-    setTimeout(() => fail('toolbar timeout'), sustained ? 120000 : bench ? 90000 : 30000);
+    setTimeout(() => fail('toolbar timeout'), sustained || process.env.GEODA_SQL13 === '1' ? 120000 : bench ? 90000 : 30000);
 });

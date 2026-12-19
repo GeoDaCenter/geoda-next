@@ -276,7 +276,39 @@ def check_advanced_archive(stage_number):
                 and all(seq == [77, 0, 77, 0] for seq in canvas.values()), "moving plot brushes")
 
 
+def check_m13_archive():
+    folder = HERE / 'results/m13'
+
+    def report(name):
+        return json.loads((folder / (name + '.json')).read_bytes())
+
+    def verify(file, expected):
+        require(sha256((folder / file).read_bytes()).hexdigest() == expected, 'M13 stale ' + file)
+
+    m, entry = report('m13'), report('m14-start')
+    require(m['passed'] and m['edges'] == 420 and len(m['drivers']) == 5, 'M13 SQL')
+    require(entry['passed'] and entry['rows'] == 85 and entry['sample'] == 'Guerry', 'M14 entry')
+    verify('m13.json', entry['m13SHA256'])
+    for name in ('performance-policy', 'perf-recheck'):
+        policy = report(name)
+        verify('performance.json', policy['fullSHA256'])
+    verify('quick.json', report('perf-recheck')['quickSHA256'])
+    for gate in (m, entry):
+        for key, sha in gate['evidence'].items():
+            verify(key + '.json', sha)
+    for name, sha in m['screenshots'].items():
+        verify(name, sha)
+    require(report('native-sql13')['links'] == report('web-sql13')['links'], 'M13 brush')
+    for sample, rows in [('Guerry', 85), ('Points', 100000)]:
+        for host in ('native', 'wasm'):
+            p = report('arrow13')[sample][host]
+            require(p['sharedAxisBytes'] == 16 * rows and p['sharedBuffers'] == p['checkedBuffers'],
+                    'M13 Arrow buffers')
+    require(report('web-transfer14')['hits'] == 0, 'M14 offline SQL')
+
+
 def main():
+    check_m13_archive()
     check_advanced_archive(12)
     check_advanced_archive(11)
     check_m10_archive()

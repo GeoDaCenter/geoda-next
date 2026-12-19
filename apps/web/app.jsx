@@ -7,6 +7,7 @@ import { Layers } from '../shared/Layers.jsx';
 import { Spatial } from '../shared/Spatial.jsx';
 import { Grid } from '../shared/Grid.jsx';
 import { Legend, ThemeControls } from '../shared/Theme.jsx';
+import { database, convertSpatial } from './database.js';
 import { connect } from './client.js';
 import { createRenderer } from './renderer.js';
 
@@ -79,6 +80,9 @@ function Workspace({ core, initial, ready }) {
       report(e);
     }
   }
+  const sql = React.useMemo(() => database(core, latest), [core]);
+  useLayoutEffect(() => { sql.refresh(); }, [sql, epoch, project.layers]);
+  useEffect(() => () => sql.close(), [sql]);
   const table = React.useMemo(() => {
     const listeners = new Set();
     // Keep only a page worth of key-to-slot mappings. Worker selection
@@ -95,6 +99,11 @@ function Workspace({ core, initial, ready }) {
       return selected[lo] === slot;
     };
     return {
+      sql: sql.invoke,
+      selectSlots({epoch, base, mode, slots}) {
+        if (latest.current.epoch !== epoch || latest.current.rev !== base) return;
+        return command({op:'brush', epoch, brush:{owner:0,phase:'select',slots,base,mode}});
+      },
       onPage(fn) {
         listeners.add(fn);
         return () => listeners.delete(fn);
@@ -178,6 +187,8 @@ function Workspace({ core, initial, ready }) {
     opening.current = true;
     setLoading(true);
     try {
+      if (files.length === 1 && /\.(gpkg|fgb)$/i.test(files[0].name))
+        files = [await convertSpatial(files[0])];
       apply(await core.open(files, options, add));
       setError('');
     } catch (e) {
@@ -498,6 +509,8 @@ function Workspace({ core, initial, ready }) {
   const stats = {
     analysisId: analysis?.id,
     selected: selected.length,
+    selectedSlots: selected,
+    project,
     rows: rowCount,
     epoch,
     rev,
@@ -534,7 +547,7 @@ function Workspace({ core, initial, ready }) {
           hidden
           multiple
           type="file"
-          accept=".geojson,.json,.shp,.shx,.dbf,.cpg,.prj,.csv,.tsv,.gdan"
+          accept=".geojson,.json,.shp,.shx,.dbf,.cpg,.prj,.csv,.tsv,.gdan,.gpkg,.fgb"
           onChange={(e) => {
             pick([...e.target.files], adding.current);
             adding.current = false;

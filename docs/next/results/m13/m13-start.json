@@ -1,0 +1,24 @@
+{
+  "stage": "M13 entry",
+  "passed": true,
+  "sample": "Guerry",
+  "regions": 10,
+  "sizes": [
+    12,
+    9,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8
+  ],
+  "independentSS": 4.365337758889082,
+  "m12SHA256": "a3290627180671ac5cdecde1577927ebda77c1c49a223e58f1f53f997dadf906",
+  "evidence": {
+    "native": "ec7e6552269040bad838d9fe3a1ad414915975065680bd9307de3a36587380ae",
+    "web": "6e1dfdbb8546a2b38ac2af25afbb55ef8945c8faf932328373fe6cc1cc6225d8"
+  }
+}

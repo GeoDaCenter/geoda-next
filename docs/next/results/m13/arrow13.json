@@ -1,0 +1,66 @@
+{
+  "Guerry": {
+    "native": {
+      "checkedBuffers": 33,
+      "columns": 28,
+      "copiedAxesMedianNs": 292,
+      "ipcBytes": 739144,
+      "ipcEncodeUs": 334,
+      "iterations": 256,
+      "rows": 85,
+      "sharedAxes": 2,
+      "sharedAxesMedianNs": 167,
+      "sharedAxisBytes": 1360,
+      "sharedBuffers": 33,
+      "sharedSlices": 28
+    },
+    "wasm": {
+      "checkedBuffers": 33,
+      "columns": 28,
+      "rows": 85,
+      "sharedAxes": 2,
+      "sharedAxisBytes": 1360,
+      "sharedBuffers": 33,
+      "sharedSlices": 28,
+      "ipcEncodeUs": 1573
+    },
+    "rows": 85,
+    "source": "ef7fc14135c2ad912d57925274357ff0839b055caa383c5ccc60570493597cbc",
+    "nativeIPC": "b44d2443ed21d220a98a32d342733d928f2434c9e6cf0d0aec39d57c412624f2",
+    "wasmIPC": "b44d2443ed21d220a98a32d342733d928f2434c9e6cf0d0aec39d57c412624f2",
+    "byteIdentical": true,
+    "columnsIdentical": true
+  },
+  "Points": {
+    "native": {
+      "checkedBuffers": 6,
+      "columns": 4,
+      "copiedAxesMedianNs": 26375,
+      "ipcBytes": 5440200,
+      "ipcEncodeUs": 908,
+      "iterations": 256,
+      "rows": 100000,
+      "sharedAxes": 2,
+      "sharedAxesMedianNs": 41,
+      "sharedAxisBytes": 1600000,
+      "sharedBuffers": 6,
+      "sharedSlices": 4
+    },
+    "wasm": {
+      "checkedBuffers": 6,
+      "columns": 4,
+      "rows": 100000,
+      "sharedAxes": 2,
+      "sharedAxisBytes": 1600000,
+      "sharedBuffers": 6,
+      "sharedSlices": 4,
+      "ipcEncodeUs": 362
+    },
+    "rows": 100000,
+    "source": "6d361c10852b1afcc9bb34c1a1794938f897a3d2b5a3c05af1224aac9db37f40",
+    "nativeIPC": "2a1a0645a1168196224002d2509271c8dd381a48fa3fb339b290dc22af255bd5",
+    "wasmIPC": "2a1a0645a1168196224002d2509271c8dd381a48fa3fb339b290dc22af255bd5",
+    "byteIdentical": true,
+    "columnsIdentical": true
+  }
+}

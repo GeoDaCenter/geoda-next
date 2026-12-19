@@ -85,11 +85,7 @@ impl Data {
             "quantile",
             5,
         )?;
-        let plot = Plot::new(
-            dataset.numeric(&dataset.x_name),
-            dataset.numeric(&dataset.y_name),
-            8,
-        );
+        let plot = Plot::from_dataset(&dataset, &dataset.x_name, &dataset.y_name, 8)?;
         let mut lo = [f64::INFINITY; 2];
         let mut hi = [f64::NEG_INFINITY; 2];
         let mut include = |p: &[f64; 2]| {
@@ -224,7 +220,7 @@ impl Data {
         let ds = self.table.dataset();
         let theme = Theme::new(ds, x, y, field, method, k)?;
         if x != self.theme.x || y != self.theme.y {
-            let mut plot = Plot::new(ds.numeric(x), ds.numeric(y), 8);
+            let mut plot = Plot::from_dataset(ds, x, y, 8)?;
             plot.set_selection(self.table.store.bits());
             for (i, row) in self.rows.iter_mut().enumerate() {
                 let [u, v] = plot.normalized(i);

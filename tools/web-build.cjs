@@ -3,7 +3,7 @@ const esbuild = require('esbuild');
 const out = 'dist/web/';
 fs.mkdirSync(out + 'guerry', { recursive: true });
 esbuild.buildSync({
-  entryPoints: { app: 'apps/web/main.js', worker: 'apps/web/worker.js' },
+  entryPoints: { app: 'apps/web/main.js', worker: 'apps/web/worker.js', 'sql-worker': 'apps/web/sql-worker.js' },
   bundle: true,
   minify: true,
   format: 'esm',
@@ -26,7 +26,14 @@ fs.writeFileSync(
 );
 const digest = (data) => require('node:crypto').createHash('sha256').update(data).digest('hex');
 fs.writeFileSync(out + 'classroom.html', require('./classroom.cjs')());
+require('node:child_process').execFileSync(process.execPath,['apps/sql/build.cjs',out],{stdio:'inherit'});
+function sqlFiles(dir) {
+  return fs.readdirSync(out + dir,{withFileTypes:true}).flatMap(f =>
+    f.isDirectory() ? sqlFiles(dir + f.name + '/') : [dir + f.name]);
+}
 const assets = [
+  'sql-worker.js',
+  ...sqlFiles('sql/'),
   'classroom.html',
   'index.html',
   'style.css',

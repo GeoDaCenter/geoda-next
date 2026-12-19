@@ -2,13 +2,15 @@
 
 桌面版由 Electron + React 承载工具栏和属性表，winit + wgpu 管理独立的地图和图表窗口。浏览器版由专用 Web Worker 运行 Rust/Wasm，主线程管理 WebGPU 画布、输入和 React 表格。两个宿主共用 Rust 数据模型、选择事务、几何命中、分类、分箱和回归，也共用 React 变量选择器、图例与表格。
 
-[M12 动态刷选、约束区域化与 t-SNE 对照](docs/next/m12.md) · [M11 大样本分析、原版差异与逐章核对](docs/next/m11.md) · [M10 进阶教材与原版对照](docs/next/m10.md) · [M9 双端课堂与 Box Map](docs/next/m9.md) · [M8 独立绘制与性能对照](docs/next/m8.md) · [M7 逐章课堂练习、GPU 图表与联动](docs/next/m7.md) · [M6 课堂兼容与 24 窗口实测](docs/next/m6.md) · [M5 回归、复杂图、聚类与课堂练习](docs/next/models.md) · [M4 空间分析与原版核对](docs/next/spatial.md) · [多图层项目与 M4 计算验证](docs/next/projects.md) · [10 万行持续刷选实测](docs/next/continuous.md) · [Desktop 与 Web 验证结果](docs/next/parity.md) · [四视图截图](docs/next/results/workspace.png) · [早期桌面验证](docs/next/guerry.md)
+[M13 Arrow、SQL 与空间连接](docs/next/m13.md) · [M12 动态刷选、约束区域化与 t-SNE 对照](docs/next/m12.md) · [M11 大样本分析、原版差异与逐章核对](docs/next/m11.md) · [M10 进阶教材与原版对照](docs/next/m10.md) · [M9 双端课堂与 Box Map](docs/next/m9.md) · [M8 独立绘制与性能对照](docs/next/m8.md) · [M7 逐章课堂练习、GPU 图表与联动](docs/next/m7.md) · [M6 课堂兼容与 24 窗口实测](docs/next/m6.md) · [M5 回归、复杂图、聚类与课堂练习](docs/next/models.md) · [M4 空间分析与原版核对](docs/next/spatial.md) · [多图层项目与 M4 计算验证](docs/next/projects.md) · [10 万行持续刷选实测](docs/next/continuous.md) · [Desktop 与 Web 验证结果](docs/next/parity.md) · [四视图截图](docs/next/results/workspace.png) · [早期桌面验证](docs/next/guerry.md)
 
 [架构与计划](docs/next/README.md) · [开发任务板](docs/next/board.html) · [功能对照与教材](docs/next/coverage.md) · [原型迁入清单](docs/import.json) · [迁移测量](docs/migration-benchmark.json)
 
 课堂上可在 Desktop 的 **Help → Classroom Exercises** 或 Web 的 **Sample Data → Classroom Exercises** 打开离线练习册。按卷、章节或分析方法查找练习，完成后展开核对结果。每张卡片标明哪些步骤已在两端实际运行，另见[进阶练习与限制](docs/next/m12.md)。
 
 使用 Chicago 可从 **Clusters** 菜单打开 t-SNE、Spectral、AZP 或 max-p。拖动框选后松开，按住框内移动即可连续刷选。右键收起框，拖动时按 Esc 还原。使用 SIDS 时选择 **Map → Rates-Calculated Map** 比较四种率地图。打开[带实测值的 33 章练习册](docs/next/results/m12/m12-classroom.html)查看参数和原版结果。
+
+在 **Table → SQL Editor** 中选择 **Neighbors** 并执行。Guerry 应返回 420 条有向邻接记录。点结果行可联动地图和图表，返回属性表后保留选区。详见[空间文件、SQL 模板、关联键与限制](docs/next/m13.md)。
 
 ## 桌面版
 
@@ -18,7 +20,7 @@
 2. 在散点图拖框或选择直方图的箱。Shift 追加、⌘ 或 Ctrl 切换、Option 减选。Esc 取消拖动，空闲时清空选区。
 3. 点击表头 **Litercy** 升序排序。点首行再按 Shift 点第三行，三张图应标出 `19、03、18`。表格支持页内范围选择、⌘ 切换、⌘ + Shift 追加、Option 减选。工具栏提供 Undo、Invert 和 Clear。
 4. 在工具栏选择 X、Y 和地图变量。X 同时用于散点横轴和直方图。地图独立设置分位数、等距或自然断点和 2 至 9 类，图例显示各类的全表记录数。选择 **Method → Box Map** 可切换 1.5 或 3 倍四分位距的六类地图。点击图例选中该组，表格反选时可查看各组的选中数。
-5. 点 **Open** 打开 GeoJSON、Shapefile、CSV、TSV 或 `.gdan` 项目。同名 .dbf 应在 .shp 所在目录，存在 .prj 和 .cpg 时也会读取。导入失败保留原状态。
+5. 点 **Open** 打开 GeoPackage、FlatGeobuf、GeoJSON、Shapefile、CSV、TSV 或 `.gdan` 项目。同名 .dbf 应在 .shp 所在目录，存在 .prj 和 .cpg 时也会读取。导入失败保留原状态。
 6. 用 **+ Layer** 叠加数据，切换活动层、调整顺序和透明度。各图层的选区和专题设置独立。用 **Save** 保存完整项目，在另一端重新打开。
 7. 点 **Spatial**，选择变量、权重、置换数和种子，点击 **Run Moran & LISA**。新增 Moran 散点、聚类图和显著性图与原有四视图联动。[操作与限制](docs/next/spatial.md)
 
@@ -45,6 +47,8 @@ npm test
 npm start
 ```
 
+Desktop 当前打包 macOS arm64 的 DuckDB Native。首次构建若没有通过校验的扩展缓存，需联网下载固定版本的 DuckDB 扩展。构建后可离线使用 SQL 和 Spatial。
+
 `npm run build` 生成并验证示例、打包 React、编译 release Rust 应用。修改源码后重新执行。构建脚本优先使用可选的本机 `.local/rust/bin` 与 `.local/cargo`，不存在时使用系统 Rust 和默认 Cargo 缓存。工具链、生成的 Points、编译输出和用户配置都不进入 Git。
 
 | 路径 | 用途 |
@@ -68,6 +72,8 @@ npm run test:perf -- --plan   # 仅查看本次改动的测试档位
 npm run test:perf       # 按改动范围选择功能回归、双端短测或完整长测
 npm run test:advanced   # 仅重跑 18 组双端进阶案例
 npm run test:advanced11 # 13 组新增高级 UI 实验及原版对照
+npm run test:sql        # 仅双端 SQL、GDAL、Arrow 与联动，需 ogr2ogr 和 Chrome
+npm run test:m13        # 完整验收，通过后用安装包及断网 Web 验证空间滞后
 npm run test:m12        # 完整验收，通过后进行 M13 的 Guerry max-p 迁移实验
 npm run test:advanced12 # 聚焦刷选、区域约束和 t-SNE，不自动推进
 npm run test:m11        # 完整验收，通过后进行 M12 约束区域化实验

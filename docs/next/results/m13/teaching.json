@@ -1,0 +1,99 @@
+{
+  "passed": true,
+  "sources": [
+    "GeoDa rc/menus.xrc, rc/dialogs.xrc and rc/toolbar.xrc at 4052f761b8c694d9a40d3902f6bed6c926881c95",
+    "https://lanselin.github.io/introbook_vol1/analyzing-the-distribution-of-a-single-variable.html",
+    "https://lanselin.github.io/introbook_vol2/implementation-3.html",
+    "https://lanselin.github.io/introbook_vol2/implementation-4.html"
+  ],
+  "workflows": [
+    "ols",
+    "lag",
+    "error",
+    "kmeans",
+    "ward",
+    "box",
+    "pcp",
+    "matrix",
+    "3d",
+    "conditional",
+    "lowess"
+  ],
+  "menu": {
+    "HISTOGRAM": [
+      "Explore",
+      "Histogram"
+    ],
+    "box": [
+      "Explore",
+      "Box Plot"
+    ],
+    "SCATTER": [
+      "Explore",
+      "Scatter Plot"
+    ],
+    "matrix": [
+      "Explore",
+      "Scatter Plot Matrix"
+    ],
+    "3d": [
+      "Explore",
+      "3D Scatter Plot"
+    ],
+    "pcp": [
+      "Explore",
+      "Parallel Coordinate Plot"
+    ],
+    "conditional-histogram": [
+      "Explore",
+      "Conditional Plot",
+      "Histogram"
+    ],
+    "conditional-scatter": [
+      "Explore",
+      "Conditional Plot",
+      "Scatter Plot"
+    ],
+    "conditional-box": [
+      "Explore",
+      "Conditional Plot",
+      "Box Plot"
+    ],
+    "kmeans": [
+      "Clusters",
+      "K Means"
+    ],
+    "ward": [
+      "Clusters",
+      "Hierarchical"
+    ],
+    "spatial-open": [
+      "Space",
+      "Univariate Local Moran's I"
+    ],
+    "regression": [
+      "Regression",
+      "Regression"
+    ]
+  },
+  "desktopIcons": 13,
+  "webKeyboard": true,
+  "defaults": {
+    "ward": 2,
+    "kmeans": "required"
+  },
+  "negativeControls": [
+    "moved",
+    "flattened",
+    "icon",
+    "order",
+    "method",
+    "default",
+    "variables",
+    "rows",
+    "labels",
+    "diagnostics",
+    "number"
+  ],
+  "m5SHA256": "57fa0573a7de045e0570e6a4cce59157a19851083b29a94d18c882e528d17448"
+}

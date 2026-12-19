@@ -62,7 +62,19 @@ async function connect() {
       await Promise.all(group.filter(Boolean).map((f) => f.arrayBuffer()))
     );
   }
-  return { command, open };
+  function arrow(layer, expected) {
+    if (expected !== epoch) throw Error('Stale Arrow export');
+    const ptr = wasm.arrow_ipc(layer);
+    const size = wasm.reply_len();
+    if (!ptr) {
+      const error = decoder.decode(new Uint8Array(wasm.memory.buffer, wasm.reply_ptr(), size));
+      throw Error(JSON.parse(error).error);
+    }
+    // The Wasm heap stays with the computation worker. Transfer the resulting
+    // IPC bytes onwards without structured-cloning them through the UI.
+    return {epoch, bytes:new Uint8Array(wasm.memory.buffer, ptr, size).slice()};
+  }
+  return { command, open, arrow };
 }
 
 // Convert large, nested Rust replies to GPU-ready transferables once per
@@ -90,10 +102,13 @@ async function start() {
     try {
       if (message.op === 'restore' || message.op === 'recover') message.slots = Array.from(message.slots);
       const result =
-        message.op === 'open'
+        message.op === 'arrow'
+          ? core.arrow(message.layer, message.epoch)
+          : message.op === 'open'
           ? await core.open(message.files, message.options, message.add)
           : core.command(message);
       const transfers = [];
+      if (result?.bytes) transfers.push(result.bytes.buffer);
       if (result?.selected) transfers.push(result.selected.buffer);
       if (result?.scene) {
         pack(result.scene, transfers);

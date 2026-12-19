@@ -15,7 +15,8 @@ const mime = {
   '.wasm': 'application/wasm',
   '.css': 'text/css',
 };
-async function exercise(token) {
+async function exercise(token, sql) {
+  const results = [];
   const send = (body) => fetch(token, { method: 'POST', body: JSON.stringify(body) });
   const check = (ok, text) => {
     if (!ok) throw Error(text);
@@ -71,6 +72,25 @@ async function exercise(token) {
         () => [...rows()].some((r) => r.dataset.key === key && r.ariaSelected === 'true'),
         'offline row selection failed'
       );
+      if (sql) {
+        const win = iframe.contentWindow;
+        const q = (s) => win.document.querySelector(s);
+        q('#sql-toggle').click();
+        await waitFor(() => q('#sql-editor'), 'SQL editor missing');
+        const editor = q('#sql-editor');
+        Object.getOwnPropertyDescriptor(win.HTMLTextAreaElement.prototype, 'value').set.call(editor, sql);
+        editor.dispatchEvent(new win.Event('input', { bubbles: true }));
+        await wait(50);
+        q('#sql-run').click();
+        await waitFor(() => q('#sql-status')?.dataset.total === '85' || q('#sql-status[role=alert]'),
+          'offline spatial query timed out');
+        check(q('#sql-status').dataset.linked === 'true', q('#sql-status').textContent);
+        const body = q('tbody[data-sql]');
+        results.push(Array.from(body.rows, r => Array.from(r.cells, c => c.textContent)));
+        const paris = 'tbody[data-sql] tr[data-key="75"]';
+        q(paris).click();
+        await waitFor(() => q(paris).ariaSelected === 'true', 'offline query did not link');
+      }
       iframe.src = '/app/classroom.html#2.12';
       await waitFor(
         () => iframe.contentDocument?.querySelector('#list [aria-current]')?.hash === '#2.12',
@@ -88,6 +108,7 @@ async function exercise(token) {
     check((await boot()) === first, 'different offline selection');
     await send({
       passed: true,
+      ...(sql ? { sql, results } : {}),
       first,
       offlineChapter: '2.12',
       initial: initial[0].split(':').at(-1),
@@ -123,7 +144,7 @@ const server = http.createServer((req, res) => {
         assert.equal(rollbackWaited, true, 'rollback left requests in flight');
         assert.equal(hits, 0, 'network requests escaped offline build');
         fs.writeFileSync(
-          path.join(process.argv[2], 'offline.json'),
+          path.join(process.argv[2], process.env.GEODA_M14 ? 'web-transfer14.json' : 'offline.json'),
           JSON.stringify({ ...data, phases, hits }, null, 2) + '\n'
         );
         console.log('PASS offline worker, bad upgrade, retry and second boot');
@@ -136,7 +157,8 @@ const server = http.createServer((req, res) => {
   }
   if (req.url === token) {
     res.setHeader('Content-Type', 'text/html');
-    res.end('<!doctype html><body><script>(' + exercise + ')(' + JSON.stringify(token) + ')</script>');
+    res.end('<!doctype html><body><script>(' + exercise + ')(' + JSON.stringify(token) + ',' +
+      JSON.stringify(process.env.GEODA_M14 || null).replaceAll('<', '\\u003c') + ')</script>');
     return;
   }
   if (phase === 'outage' && req.url.startsWith('/app/')) {

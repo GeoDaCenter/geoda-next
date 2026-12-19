@@ -39,7 +39,11 @@ def assemble(folder):
     # This copy is private to the new bundle. Electron otherwise runs its
     # development launcher before looking for the packaged app entry.
     (app.parent/"default_app.asar").unlink()
-    for pattern in ["package.json","COPYING","assets/demo/*.geojson","assets/demo/MapLibre-LICENSE",
+    run("node", "apps/sql/build.cjs", "--native")
+    for module in ("node-api", "node-bindings", "node-bindings-darwin-arm64"):
+        folder = Path("node_modules/@duckdb") / module
+        shutil.copytree(ROOT / folder, app / folder)
+    for pattern in ["apps/shared/sql-*.cjs", "apps/sql/*.cjs", "dist/sql-native/*", "package.json","COPYING","assets/demo/*.geojson","assets/demo/MapLibre-LICENSE",
                     "apps/desktop/*.html","apps/desktop/*.cjs","apps/desktop/table.css",
                     "apps/shared/commands.json","apps/shared/conditional.json","apps/shared/samples.json",
                     "dist/classroom.html","dist/toolbar.js","dist/study.js","dist/table.js","target/release/geoda-winit"]:

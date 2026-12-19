@@ -1,3 +1,4 @@
+import {action as sqlAction,exercise as sqlExercise} from './drive-sql13.cjs';
 import {replayBrush} from './web-brush12.js';
 import {boxMapAction, exerciseMap} from './box-map.cjs';
 import { boxAction, exercise } from './box-lesson.cjs';
@@ -135,6 +136,32 @@ async function run(ctx) {
   }
   if (GEODA_M3) return roundtrip(ctx,{check,until,q,frame,test,brush,records,report});
   await test('initial');
+  if (GEODA_SQL13) {
+    const links={};
+    const file=async name=>new File([await (await fetch('./'+name)).blob()],name);
+    const measured=await sqlExercise({
+      files:{scatter:[],hist:[]},drive:sqlAction,
+      async verify(label, expected, operation) {
+        if (operation) {
+          if (typeof operation==='string') brush(['MAP','SCATTER','BIN'].indexOf(operation));
+          else await operation();
+        }
+        if(expected.length) await until(()=>JSON.stringify(Array.from(state().selected,i=>state().scene.keys[i]).sort())===JSON.stringify(expected));
+        await settled();
+        await test(label);
+        const {keys,bins}=records[label];
+        links[label]={keys,bins:Array.from(bins)};
+      },
+      upload:async name=>sqlAction('file',name,await file(name)),
+      async load(name,add) {
+        const epoch=state().epoch;
+        await load([await file(name)],undefined,add);
+        if(state().epoch===epoch)throw Error(q('.alert')?.textContent || 'GDAL epoch '+name);
+        await settled();
+      }
+    });
+    return report({passed:true,report:measured,links,worker:workerInfo()});
+  }
   if (GEODA_BRUSH12) return report(await replayBrush(ctx,test,check,records));
   if (GEODA_M9) {
     const verify = async (name, keys, action) => {

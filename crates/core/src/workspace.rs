@@ -418,3 +418,55 @@ pub extern "C" fn selected_slots_ptr() -> usize {
 pub extern "C" fn selected_slots_len() -> usize {
     WORK.with(|w| w.borrow().selected.len())
 }
+
+/// Arrow IPC stream, borrowed until the next dispatch or export. Passing
+/// -1 selects the active dataset. Otherwise the index is in scene.project.layers.
+#[no_mangle]
+pub extern "C" fn arrow_ipc(layer: i32) -> usize {
+    WORK.with(|w| {
+        let mut w = w.borrow_mut();
+        let stream = (|| -> Result<Vec<u8>, String> {
+            let d = w.data.as_ref().ok_or("No open dataset")?;
+            let source = if layer == -1 {
+                d
+            } else {
+                d.layers
+                    .get(layer as usize)
+                    .ok_or("Unknown layer")?
+                    .data
+                    .as_deref()
+                    .unwrap_or(d)
+            };
+            source.table.dataset().arrow_ipc()
+        })();
+        match stream {
+            Ok(bytes) => {
+                w.output = bytes;
+                w.output.as_ptr() as usize
+            }
+            Err(e) => {
+                w.output = serde_json::to_vec(&json!({"error":e})).unwrap();
+                0
+            }
+        }
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn reply_ptr() -> usize {
+    WORK.with(|w| w.borrow().output.as_ptr() as usize)
+}
+
+#[no_mangle]
+pub extern "C" fn arrow_profile() -> usize {
+    WORK.with(|w| {
+        let mut w = w.borrow_mut();
+        let result = w
+            .data
+            .as_ref()
+            .map(Data::arrow_profile)
+            .unwrap_or_else(|| json!({"error":"No open dataset"}));
+        w.output = serde_json::to_vec(&result).unwrap();
+        w.output.as_ptr() as usize
+    })
+}

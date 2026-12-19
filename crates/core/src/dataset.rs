@@ -7,10 +7,11 @@ use serde::{
 };
 use serde_json::Value;
 use std::{
-    cmp::Ordering,
     collections::{BTreeMap, HashMap},
     fmt,
 };
+
+mod arrow;
 
 type Position = [f64; 2];
 type Polygon = Vec<Vec<Position>>;
@@ -84,7 +85,7 @@ struct Collection {
     kind: String,
     crs: Option<Value>,
     #[serde(deserialize_with = "read_features")]
-    features: Dataset,
+    features: Parsed,
 }
 
 #[derive(Deserialize)]
@@ -168,30 +169,6 @@ impl Column {
         self.valid[row / 8] |= 1 << (row % 8);
         Ok(())
     }
-
-    fn present(&self, row: usize) -> bool {
-        self.valid
-            .get(row / 8)
-            .is_some_and(|byte| byte & (1 << (row % 8)) != 0)
-    }
-
-    fn compare(&self, a: usize, b: usize, descending: bool) -> Ordering {
-        let (has_a, has_b) = (self.present(a), self.present(b));
-        if !(has_a && has_b) {
-            return has_b.cmp(&has_a);
-        }
-        let order = match &self.values {
-            Values::Unknown => Ordering::Equal,
-            Values::Number(v) => v[a].partial_cmp(&v[b]).unwrap(),
-            Values::Text(v) => v[a].cmp(&v[b]),
-            Values::Bool(v) => v[a].cmp(&v[b]),
-        };
-        if descending {
-            order.reverse()
-        } else {
-            order
-        }
-    }
 }
 
 #[derive(Debug)]
@@ -204,7 +181,17 @@ pub struct Dataset {
     pub x_name: String,
     pub y_name: String,
     index: HashMap<String, usize>,
+    batch: arrow_array::RecordBatch,
+}
+
+// Projection metadata can arrive after the features; encode WKB once,
+// only after the whole collection has been validated and normalized.
+struct Parsed {
+    columns: Vec<String>,
     data: Vec<Column>,
+    index: HashMap<String, usize>,
+    keys: Vec<String>,
+    geometries: Vec<Geometry>,
 }
 
 fn axes(
@@ -308,29 +295,39 @@ impl Dataset {
         for col in &mut data {
             col.fill_to(keys.len());
         }
-        let (x_name, y_name) = axes(&columns, &data, true)?;
+        Self::freeze(
+            epsg,
+            Parsed {
+                columns,
+                data,
+                keys,
+                geometries,
+                index,
+            },
+            true,
+        )
+    }
+
+    fn freeze(epsg: u32, parsed: Parsed, allow_single: bool) -> Result<Self, String> {
+        let Parsed {
+            columns,
+            data,
+            keys,
+            geometries,
+            index,
+        } = parsed;
+        let (x_name, y_name) = axes(&columns, &data, allow_single)?;
+        let batch = arrow::freeze(&keys, &columns, data, &geometries)?;
         Ok(Self {
             epsg,
             columns,
             keys,
             index,
-            data,
+            batch,
             geometries,
             x_name,
             y_name,
         })
-    }
-
-    fn types(&self) -> Vec<&'static str> {
-        self.data
-            .iter()
-            .map(|c| match c.values {
-                Values::Number(_) => "number",
-                Values::Text(_) => "text",
-                Values::Bool(_) => "bool",
-                Values::Unknown => "unknown",
-            })
-            .collect()
     }
 
     pub fn snapshot(&self) -> Value {
@@ -398,69 +395,26 @@ impl Dataset {
             g.normalize(source)
                 .map_err(|e| format!("feature {}: {e}", i + 1))?;
         }
-        ds.epsg = source;
-        Ok(ds)
+        Self::freeze(source, ds, false)
     }
 
     pub fn index(&self, key: &str) -> Option<usize> {
         self.index.get(key).copied()
     }
-
-    pub fn numeric_names(&self) -> Vec<String> {
-        self.columns
-            .iter()
-            .zip(&self.data)
-            .filter(|(_, column)| matches!(column.values, Values::Number(_)))
-            .map(|(name, _)| name.clone())
-            .collect()
-    }
-
-    /// Analysis columns use NaN for unavailable values. The table returns JSON null.
-    pub fn numeric(&self, name: &str) -> Vec<f64> {
-        if let Some(col) = self.columns.iter().position(|n| n == name) {
-            if let Values::Number(values) = &self.data[col].values {
-                return values.clone();
-            }
-        }
-        vec![f64::NAN; self.keys.len()]
-    }
-
-    pub fn cell(&self, row: usize, col: usize) -> Value {
-        let Some(c) = self.data.get(col) else {
-            return Value::Null;
-        };
-        if !c.present(row) {
-            return Value::Null;
-        }
-        match &c.values {
-            Values::Unknown => Value::Null,
-            Values::Number(v) => Value::from(v[row]),
-            Values::Text(v) => Value::from(v[row].as_str()),
-            Values::Bool(v) => Value::from(v[row]),
-        }
-    }
-
-    pub fn sorted(&self, col: usize, descending: bool) -> Vec<usize> {
-        let mut order: Vec<_> = (0..self.keys.len()).collect();
-        if let Some(c) = self.data.get(col) {
-            order.sort_by(|&a, &b| c.compare(a, b, descending));
-        }
-        order
-    }
 }
 
 // Stream a single feature at a time, so the 100k point workload doesn't need
 // an additional full JSON tree or a second set of geometries.
-fn read_features<'de, D: Deserializer<'de>>(d: D) -> Result<Dataset, D::Error> {
+fn read_features<'de, D: Deserializer<'de>>(d: D) -> Result<Parsed, D::Error> {
     struct Features;
     impl<'de> Visitor<'de> for Features {
-        type Value = Dataset;
+        type Value = Parsed;
 
         fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
             write!(f, "an array of GeoJSON features")
         }
 
-        fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Dataset, A::Error> {
+        fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Parsed, A::Error> {
             let mut keys = Vec::new();
             let mut index = HashMap::new();
             let mut geometries = Vec::new();
@@ -518,16 +472,12 @@ fn read_features<'de, D: Deserializer<'de>>(d: D) -> Result<Dataset, D::Error> {
                     (name, column)
                 })
                 .unzip();
-            let (x_name, y_name) = axes(&columns, &data, false).map_err(A::Error::custom)?;
-            Ok(Dataset {
-                epsg: 4326,
+            Ok(Parsed {
                 keys,
                 index,
                 geometries,
                 columns,
                 data,
-                x_name,
-                y_name,
             })
         }
     }
@@ -620,7 +570,10 @@ mod tests {
                 .collect(),
         )
         .unwrap();
-        assert_eq!(d.data[0].valid, [0x80, 0x01, 0x01]);
+        assert_eq!(
+            d.arrow_batch().column(1).nulls().unwrap().validity(),
+            [0x80, 0x01, 0x01]
+        );
         assert_eq!(&d.sorted(0, true)[..3], [7, 8, 16]);
         assert!(d.cell(17, 0).is_null());
     }

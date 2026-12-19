@@ -6,6 +6,14 @@ use std::path::PathBuf;
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "lowercase")]
 pub enum Command {
+    Sqlsubscribe {
+        enabled: bool,
+    },
+    Snapshot {
+        request: u64,
+        epoch: String,
+        directory: PathBuf,
+    },
     Study {
         epoch: String,
         request: u64,
@@ -103,6 +111,52 @@ impl App {
             return Err("Wait for the analysis or cancel it".into());
         }
         match cmd {
+            Command::Sqlsubscribe { enabled } => {
+                self.sql_view = enabled;
+                if enabled {
+                    self.notify();
+                }
+            }
+            Command::Snapshot {
+                request,
+                epoch,
+                directory,
+            } => {
+                if check_epoch(self.epoch, &epoch).is_err() || self.loading {
+                    println!(
+                        "GEODA_ARROW {}",
+                        json!({"request":request,"error":"Stale or loading dataset"})
+                    );
+                    return Ok(());
+                }
+                // Hold the original immutable Arrow arrays, even if the user
+                // switches projects while the background writer is running.
+                let mut datasets = vec![self.data.table.share()];
+                for layer in &self.data.layers {
+                    if let Some(d) = layer.data.as_ref() {
+                        datasets.push(d.table.share());
+                    }
+                }
+                std::thread::spawn(move || {
+                    use std::io::Write;
+                    let export = || -> Result<(), String> {
+                        for (i, ds) in datasets.iter().enumerate() {
+                            let bytes = ds.arrow_ipc()?;
+                            std::fs::File::create_new(directory.join(format!("{i}.arrow")))
+                                .and_then(|mut file| file.write_all(&bytes))
+                                .map_err(|e| e.to_string())?;
+                        }
+                        Ok(())
+                    };
+                    let response = match export() {
+                        Ok(()) => {
+                            json!({"request":request,"epoch":epoch,"keys":datasets[0].keys,"layers":datasets.len()})
+                        }
+                        Err(error) => json!({"request":request,"error":error}),
+                    };
+                    println!("GEODA_ARROW {response}");
+                });
+            }
             Command::Subscribe { enabled } => {
                 self.study_views = enabled;
                 if enabled {

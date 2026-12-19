@@ -10,6 +10,14 @@ function listen(channel, callback) {
 
 contextBridge.exposeInMainWorld('geoTable', {
   verify: process.argv.includes('--verify-dom'),
+  async sql(message) {
+    try {
+      return await ipcRenderer.invoke('table-sql',message);
+    } catch (e) {
+      throw Error(e.message.replace(/^Error invoking remote method 'table-sql': (?:Error: )?/, ''));
+    }
+  },
+  selectSlots: message => ipcRenderer.send('table-sql-select', message),
   onStats: (callback) => listen('stats', callback),
   onPage: (callback) => listen('page', callback),
   send: (message) => ipcRenderer.send('table-command', message),

@@ -93,6 +93,7 @@ struct App {
     generation: u64,
     views: Vec<View>,
     study_views: bool,
+    sql_view: bool,
     bench: bool,
     scatter: bool,
     next: Option<Instant>,
@@ -261,7 +262,7 @@ impl App {
         if let Some(counts) = d.theme.box_counts(d.table.store.bits()) {
             stats["legendCounts"] = json!(counts);
         }
-        if d.analysis.is_some() || self.study_views {
+        if d.analysis.is_some() || self.study_views || self.sql_view {
             stats["selectedSlots"] = json!(self.selected_slots());
         }
         if !self.page_keys.is_empty() {
@@ -745,6 +746,7 @@ fn main() {
         generation: 0,
         views: vec![],
         study_views: false,
+        sql_view: false,
         bench,
         scatter: enabled("GEODA_SCATTER_ONLY"),
         next: None,

@@ -7,6 +7,11 @@ echo "Results in $GEODA_RESULTS"
 stage="${1:-}"
 m11=0
 m12=0
+m13=0
+if [[ "$stage" == --m13 ]]; then
+    stage=--m12
+    m13=1
+fi
 if [[ "$stage" == --m12 ]]; then
     stage=--m11
     m12=1
@@ -70,4 +75,7 @@ if [[ "$m11" == 1 ]]; then
 fi
 if [[ "$m12" == 1 ]]; then
     bash tests/integration/m12.sh "$GEODA_RESULTS"
+fi
+if [[ "$m13" == 1 ]]; then
+    bash tests/integration/m13.sh "$GEODA_RESULTS"
 fi

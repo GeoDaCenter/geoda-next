@@ -1,5 +1,9 @@
 import React, { memo, useLayoutEffect, useRef, useState } from 'react';
 
+import { SqlEditor } from './SqlEditor.jsx';
+import { templates } from './SqlRows.mjs';
+import { version } from './sql-client.cjs';
+
 const limit = 100;
 // A completed analysis can change columns without changing selection or
 // dataset epoch. Keep requests unique across all table remounts.
@@ -46,12 +50,41 @@ const Cells = memo(
 );
 
 export function Grid({ stats, client }) {
-  return <PageGrid key={JSON.stringify([stats.epoch, stats.analysisId])} stats={stats} client={client} />;
+  return <Workspace key={stats.epoch} stats={stats} client={client} />;
 }
 
-function PageGrid({ stats, client }) {
+function Workspace({ stats, client }) {
+  const [open, setOpen] = useState(false);
+  const [sql, setSql] = useState(templates.all[1]);
+  const firstPage = React.useMemo(() => ({ start: 0, sort: null, desc: false }), [stats.analysisId]);
+  const [page, setPage] = useState(null);
+  const state = page?.firstPage === firstPage ? page.query : firstPage;
+  const setState = (query) => setPage({ firstPage, query });
+  if (open)
+    return (
+      <SqlEditor
+        key={version(stats.epoch, stats.project?.layers || [])}
+        stats={stats}
+        client={client}
+        sql={sql}
+        change={setSql}
+        close={() => setOpen(false)}
+      />
+    );
+  return (
+    <PageGrid
+      key={stats.analysisId}
+      stats={stats}
+      client={client}
+      query={state}
+      setQuery={setState}
+      edit={client.sql ? () => setOpen(true) : null}
+    />
+  );
+}
+
+function PageGrid({ stats, client, query, setQuery, edit }) {
   const { epoch, rev, rows, selected, name, x, y } = stats;
-  const [query, setQuery] = useState({ start: 0, sort: null, desc: false });
   const { start, sort, desc } = query;
   const [page, setPage] = useState(null);
   const displayed = useRef(null);
@@ -129,6 +162,11 @@ function PageGrid({ stats, client }) {
     <>
       <header>
         <h1 title={name}>{name}</h1>
+        {edit && (
+          <button id="sql-toggle" title="SQL Editor" onClick={edit}>
+            SQL
+          </button>
+        )}
         <div role="status">
           <strong>{format(selected)}</strong> of {format(rows)} selected
         </div>

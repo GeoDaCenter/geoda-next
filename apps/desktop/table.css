@@ -136,3 +136,106 @@ nav button { width: 26px; font-size: 16px; }
   .hint { display: none; }
   .short-hint { display: inline; }
 }
+
+/* Both the desktop Table and the smaller Web panels use this workspace. */
+#sql-toggle {
+  min-width: 40px;
+  color: #006c66;
+  background: #e0f3ef;
+  letter-spacing: .2px;
+}
+#sql-toggle:hover { background: #ccebe4; }
+.sql-workspace {
+  grid-column: 1;
+  grid-row: 1 / -1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  container-type: size;
+  background: #f7f9fc;
+  color: #263a50;
+}
+.sql-workspace header { flex: 0 0 38px; padding: 0 10px; gap: 7px; }
+.sql-workspace header h1 { font-size: 14px; }
+.sql-workspace button { cursor: pointer; min-width: 0; }
+.sql-workspace button:disabled { cursor: default; }
+.sql-workspace header button { padding: 0 9px; font-size: 12px; }
+#sql-run:enabled { background: #006e68; color: white; }
+#sql-run:enabled:hover { background: #005852; }
+#sql-cancel { background: #ffe9d9; color: #9a3d19; }
+.sql-compose {
+  display: flex;
+  flex-direction: column;
+  padding: 0 10px 6px;
+  gap: 5px;
+}
+.sql-actions { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.sql-actions select, .sql-actions button {
+  font: 500 11.5px system-ui;
+  height: 25px;
+  border-radius: 5px;
+  border: 1px solid #cbd8e5;
+  padding: 0 6px;
+  background-color: white;
+  color: #274864;
+}
+.sql-actions select { width: 108px; }
+.sql-actions span, .sql-workspace footer > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #526a83;
+}
+.sql-actions span { font: 11px ui-monospace, monospace; margin-left: auto; }
+#sql-editor {
+  display: block;
+  resize: vertical;
+  min-height: 42px;
+  height: clamp(50px, 20cqh, 154px);
+  max-height: 42cqh;
+  width: 100%;
+  border-radius: 5px;
+  border: 1px solid #b8cbdd;
+  background: white;
+  color: #154068;
+  padding: 6px 8px;
+  font: 12px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace;
+  user-select: text;
+  tab-size: 2;
+}
+#sql-editor:focus { outline: 1px solid #137c76; outline-offset: -1px; }
+#sql-status {
+  padding: 3px 10px 6px;
+  color: #456078;
+  font-size: 11px;
+  overflow: auto;
+  flex: none;
+  max-height: min(60px, 14cqh);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+#sql-status[data-linked="true"] { color: #006861; }
+#sql-status[role="alert"] { color: #8a3519; background: #ffebdf; }
+.sql-workspace section { min-height: 0; flex: 1; }
+.sql-workspace th button { min-width: 72px; }
+.sql-workspace td { user-select: text; }
+.sql-workspace td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: inherit;
+}
+.sql-workspace tr[aria-selected="true"] td:first-child { box-shadow: inset 4px 0 #ff6413; }
+.sql-workspace tr[aria-disabled="true"] { cursor: text; }
+.sql-workspace footer { flex: 0 0 34px; padding: 0 9px; gap: 4px; }
+.sql-workspace nav { gap: 1px; }
+@container (max-height: 290px) {
+  .sql-workspace header { flex-basis: 32px; }
+  .sql-workspace footer { flex-basis: 27px; }
+  .sql-compose { padding-bottom: 2px; gap: 3px; }
+  #sql-status { padding-block: 2px; }
+  #sql-editor { padding-block: 4px; }
+}
+#sql-select { color: #006861; font-weight: 550; padding: 0 5px; }

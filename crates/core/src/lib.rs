@@ -54,10 +54,42 @@ impl Moments {
     }
 }
 
+// The standalone JS plot adapter accepts caller-written inputs. The
+// workspace always holds immutable, reference-counted Arrow buffers.
+enum Axis {
+    Input(Vec<f64>),
+    Shared(arrow_buffer::ScalarBuffer<f64>),
+}
+impl std::ops::Deref for Axis {
+    type Target = [f64];
+    fn deref(&self) -> &Self::Target {
+        match self {
+            Self::Input(v) => v,
+            Self::Shared(v) => v,
+        }
+    }
+}
+
+impl Default for Axis {
+    fn default() -> Self {
+        Self::Input(Vec::new())
+    }
+}
+
+#[cfg(any(test, target_arch = "wasm32"))]
+impl Axis {
+    fn input(&mut self) -> &mut [f64] {
+        match self {
+            Self::Input(v) => v,
+            Self::Shared(_) => unreachable!("Only the standalone adapter writes axis values"),
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct Plot {
-    x: Vec<f64>,
-    y: Vec<f64>,
+    x: Axis,
+    y: Axis,
     mask: Vec<u8>,
     // Stable between axis changes. u32::MAX represents an undefined X.
     bins: Vec<u32>,
@@ -86,6 +118,19 @@ fn extent(column: &[f64]) -> [f64; 2] {
 
 impl Plot {
     pub fn new(x: Vec<f64>, y: Vec<f64>, bins: usize) -> Self {
+        Self::from_axes(Axis::Input(x), Axis::Input(y), bins)
+    }
+
+    fn from_dataset(ds: &dataset::Dataset, x: &str, y: &str, bins: usize) -> Result<Self, String> {
+        let shared = |name| {
+            ds.numeric_buffer(name)
+                .map(Axis::Shared)
+                .ok_or("Expected a numeric axis")
+        };
+        Ok(Self::from_axes(shared(x)?, shared(y)?, bins))
+    }
+
+    fn from_axes(x: Axis, y: Axis, bins: usize) -> Self {
         assert!(bins > 0 && bins <= u32::MAX as usize && x.len() == y.len());
         let mut p = Self {
             mask: vec![0; x.len()],
@@ -214,8 +259,8 @@ mod wasm {
         PLOT.with(|p| {
             let mut p = p.borrow_mut();
             match column {
-                0 => p.x.as_mut_ptr() as usize,
-                1 => p.y.as_mut_ptr() as usize,
+                0 => p.x.input().as_mut_ptr() as usize,
+                1 => p.y.input().as_mut_ptr() as usize,
                 2 => p.mask.as_mut_ptr() as usize,
                 3 => p.total.as_mut_ptr() as usize,
                 4 => p.selected.as_mut_ptr() as usize,
@@ -245,8 +290,9 @@ mod tests {
     fn cached_geometry_obeys_axis_changes_and_all_masks() {
         let mut p = Plot::new(vec![0.; 6], vec![1.; 6], 3);
         // The Wasm host writes into the allocated columns before initialize.
-        p.x.copy_from_slice(&[f64::NAN, 0., 1., 2., 3., 4.]);
-        p.y.copy_from_slice(&[8., 4., 7., f64::NAN, 11., 13.]);
+        p.x.input().copy_from_slice(&[f64::NAN, 0., 1., 2., 3., 4.]);
+        p.y.input()
+            .copy_from_slice(&[8., 4., 7., f64::NAN, 11., 13.]);
         p.initialize();
         for bits in 0..64 {
             let mask: Vec<_> = (0..6).map(|i| (bits >> i) & 1).collect();
