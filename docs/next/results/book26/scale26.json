@@ -1,0 +1,21 @@
+{
+  "passed": true,
+  "hosts": [
+    "native",
+    "wasm"
+  ],
+  "areas": {
+    "n": 77,
+    "r2": 0.9009609304580943,
+    "slope": 0.8966784925470089,
+    "intercept": 1454.7634135504704
+  },
+  "districts": {
+    "n": 9,
+    "r2": 0.9474290580746785,
+    "slope": 0.8103158223301248,
+    "intercept": 40232.711487219145
+  },
+  "source": "https://lanselin.github.io/introbook_vol1/CHlimits.html",
+  "derived": true
+}

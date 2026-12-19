@@ -1,0 +1,222 @@
+{
+  "sources": [
+    "https://lanselin.github.io/introbook_vol1/heat-map.html",
+    "https://lanselin.github.io/introbook_vol1/dbscan.html",
+    "https://lanselin.github.io/introbook_vol1/dbscanstar.html",
+    "https://lanselin.github.io/introbook_vol1/HDBSCAN.html",
+    "https://lanselin.github.io/introbook_vol2/vizmds.html",
+    "https://lanselin.github.io/introbook_vol2/spatializemds.html"
+  ],
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "sha256": "77c871de2c8d790cc02b96f516694b1fa76a8bc8f188fc70f637d8b460f8a168",
+  "rows": 261,
+  "cases": {
+    "default_dbscan": {
+      "fit": 0.28766720550143154,
+      "noise": 0,
+      "sizes": [
+        242,
+        19
+      ],
+      "totalSS": 33552284.96580127,
+      "withinSS": 23900392.911501523,
+      "cppExactLabels": true
+    },
+    "fifty_dbscan": {
+      "fit": 0.9574823334430312,
+      "noise": 70,
+      "sizes": [
+        110,
+        19,
+        16,
+        14,
+        11,
+        11,
+        10
+      ],
+      "totalSS": 24066237.63082207,
+      "withinSS": 1023240.2668680662,
+      "cppExactLabels": true
+    },
+    "fifty_star": {
+      "fit": 0.8939263638805968,
+      "noise": 149,
+      "sizes": [
+        100,
+        12
+      ],
+      "totalSS": 7211667.761368716,
+      "withinSS": 764967.8219334562,
+      "cppExactLabels": true
+    },
+    "fifty_hdbscan": {
+      "fit": 0.9663511429521514,
+      "noise": 78,
+      "sizes": [
+        68,
+        41,
+        21,
+        21,
+        20,
+        12
+      ],
+      "totalSS": 27132921.40117449,
+      "withinSS": 912991.7935186329,
+      "cppExactLabels": true,
+      "correctedMembership": 11,
+      "legacyScoresVerified": true
+    },
+    "k9_hdbscan": {
+      "fit": 0.9670956336476697,
+      "noise": 67,
+      "sizes": [
+        66,
+        42,
+        23,
+        20,
+        20,
+        13,
+        10
+      ],
+      "totalSS": 27780028.619457293,
+      "withinSS": 914084.2389728437,
+      "cppExactLabels": true,
+      "correctedMembership": 10,
+      "legacyScoresVerified": true
+    },
+    "k11_hdbscan": {
+      "fit": 0.9662614129758412,
+      "noise": 81,
+      "sizes": [
+        70,
+        42,
+        21,
+        20,
+        17,
+        10
+      ],
+      "totalSS": 27241938.36641685,
+      "withinSS": 919104.5082821231,
+      "cppExactLabels": true,
+      "correctedMembership": 11,
+      "legacyScoresVerified": true
+    },
+    "k12_hdbscan": {
+      "fit": 0.9690915752998996,
+      "noise": 80,
+      "sizes": [
+        69,
+        41,
+        22,
+        20,
+        19,
+        10
+      ],
+      "totalSS": 27206508.2817295,
+      "withinSS": 840910.3125784944,
+      "cppExactLabels": true,
+      "correctedMembership": 12,
+      "legacyScoresVerified": true
+    },
+    "border_dbscan": {
+      "fit": 0.9595074269570063,
+      "noise": 38,
+      "sizes": [
+        110,
+        22,
+        16,
+        15,
+        14,
+        11,
+        11,
+        10,
+        8,
+        6
+      ],
+      "totalSS": 27082512.93694713,
+      "withinSS": 1096640.6332871541,
+      "cppExactLabels": true
+    },
+    "seventy_star": {
+      "fit": 0.8546673372453901,
+      "noise": 53,
+      "sizes": [
+        151,
+        33,
+        13,
+        11
+      ],
+      "totalSS": 24516131.912053924,
+      "withinSS": 3562994.7312220605,
+      "cppExactLabels": true
+    },
+    "leaf_hdbscan": {
+      "fit": 0.9663511429521514,
+      "noise": 78,
+      "sizes": [
+        68,
+        41,
+        21,
+        21,
+        20,
+        12
+      ],
+      "totalSS": 27132921.40117449,
+      "withinSS": 912991.7935186329,
+      "cppExactLabels": true,
+      "correctedMembership": 11,
+      "legacyScoresVerified": true
+    },
+    "mds_hdbscan": {
+      "fit": 0.7108722767264326,
+      "noise": 186,
+      "sizes": [
+        54,
+        13,
+        8
+      ],
+      "totalSS": 15.848143097883952,
+      "withinSS": 4.582137532004889,
+      "cppExactLabels": true,
+      "correctedMembership": 1,
+      "legacyScoresVerified": true
+    },
+    "mdsz_hdbscan": {
+      "fit": 0.7108722767264326,
+      "noise": 186,
+      "sizes": [
+        54,
+        13,
+        8
+      ],
+      "totalSS": 15.848143097883963,
+      "withinSS": 4.582137532004892,
+      "cppExactLabels": true,
+      "correctedMembership": 1,
+      "legacyScoresVerified": true
+    }
+  },
+  "passed": true,
+  "host": "Native, Wasm, React static markup",
+  "nativeWasmIdentical": true,
+  "heat": {
+    "peak": 60,
+    "bandwidth": 124659.9812053089
+  },
+  "selected": 54,
+  "saved": [
+    "CL",
+    "HDB_CORE",
+    "HDB_PVAL",
+    "HDB_OUT",
+    "V1s",
+    "V2s"
+  ],
+  "printedHdbscan": {
+    "clusters": 7,
+    "noise": 69,
+    "fit": 0.97,
+    "matched": false
+  },
+  "boundary": "I §20.5.5, raw XKM/YKM and 10/10: current GeoDa C++ and both engines give 6 clusters and 78 noise. This differs from the printed 7 and 69. Default membership and GLOSH use the final branch maximum. Optional legacy scores reproduce the original zero for that maximum. II §3.5.4 uses an independently rerun C++ density analysis on the shared SMACOF coordinates."
+}

@@ -31,9 +31,10 @@ export function PcaAxes({axes,setAxes,fields}) {
   </div>
 }
 
-export function PcaResults({fields,options,run,fit}){
+export function PcaResults({fields,options,run,fit,reversed}){
   const [count,setCount]=useState(fit.recommended);
   const [names,setNames]=useState(null);
+  const [mirror,setMirror]=useState(0);
   const [busy,wait]=useState(false);
   const [error,fail]=useState('');
   const [menu,showMenu]=useState(false);
@@ -64,7 +65,8 @@ export function PcaResults({fields,options,run,fit}){
     wait(true);
     fail('');
     try {
-      await run({model:'save_pca',components:names.map(n=>n.trim()),x:fields,options});
+      await run({model:'save_pca',components:names.map(n=>n.trim()),x:fields,
+        options:mirror && mirror===reversed && mirror<=names.length ? {...options,reverseComponent:mirror} : options});
       setNames(null);
     } catch(e) {fail(e.message)}
     finally {wait(false)}
@@ -80,11 +82,15 @@ export function PcaResults({fields,options,run,fit}){
           {fit.cumulative.map((v,i)=><option key={i} value={i+1}>{i+1} · {pct(v)}</option>)}
         </select>
       </label>
-      <button data-pca-save="" disabled={!!names} onClick={()=>{setNames(Array.from({length:count},(_,i)=>pc(i)));fail('')}}>Save</button>
+      <button data-pca-save="" disabled={!!names} onClick={()=>{setMirror(0);setNames(Array.from({length:count},(_,i)=>pc(i)));fail('')}}>Save</button>
       <button type="button" onClick={download}>Save Summary</button>
     </div>
     {names && <fieldset disabled={busy}>
       <strong>Save Results to Table</strong>
+      {reversed>0 && reversed<=names.length && <label>
+        <input data-pca-mirror="" type="checkbox" style={{width:15,minHeight:15,verticalAlign:'middle'}}
+          checked={mirror===reversed} onChange={e=>setMirror(e.target.checked?reversed:0)}/> Save PC{reversed} with the reversed sign shown in the plot
+      </label>}
       <div className="alist">
         {names.map((name,i)=><label key={i}>{pc(i)} field name
           <input data-pca-field={i} value={name} maxLength={128}

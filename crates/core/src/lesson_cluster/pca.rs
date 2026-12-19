@@ -181,6 +181,21 @@ pub(crate) fn fit(ds: &Dataset, x: &[String], options: &Value) -> Result<Fit, St
         result.scores.push(score);
         result.loadings.push(v);
     }
+    // Saving a mirrored plot is opt-in. Orient scores and loadings together,
+    // leaving the covariance, variance explained and squared loadings intact.
+    if let Some(choice) = options.get("reverseComponent") {
+        let index = choice
+            .as_u64()
+            .filter(|n| (1..=x.len() as u64).contains(n))
+            .ok_or("Choose a valid principal component to reverse.")? as usize
+            - 1;
+        for entry in result.scores[index]
+            .iter_mut()
+            .chain(&mut result.loadings[index])
+        {
+            *entry = -*entry;
+        }
+    }
     Ok(result)
 }
 

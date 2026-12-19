@@ -1,4 +1,4 @@
-//! GeoDa I Chapter 17. Conditional randomization in immutable row order.
+//! GeoDa I Chapters 16–18. Conditional randomization in immutable row order.
 //! Keep the observed weights separate from the sampling pool. Each trial
 //! samples without replacement, excludes the focal observation, and uses
 //! the same last-in, first-out order as GeoDaSet.
@@ -72,6 +72,70 @@ impl Focal {
     }
 }
 
+fn standardize(
+    raw: &[f64],
+    eligible: &[bool],
+    pool: usize,
+    total: f64,
+) -> Result<Vec<f64>, String> {
+    let mean = total / pool as f64;
+    let ss = raw
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| eligible[*i])
+        .map(|(_, &x)| (x - mean).powi(2))
+        .sum::<f64>();
+    let sd = (ss / (pool - 1) as f64).sqrt();
+    if sd <= 0. || !sd.is_finite() {
+        return Err("Choose a nonconstant numeric variable".into());
+    }
+    let z: Vec<_> = raw
+        .iter()
+        .enumerate()
+        .map(|(i, &x)| {
+            if !eligible[i] {
+                f64::NAN
+            } else {
+                (x - mean) / sd
+            }
+        })
+        .collect();
+    Ok(z)
+}
+
+// A single permutation moves entire attribute tuples, preserving correlation.
+// Use the same operation order as LocalGearyCoordinator for exact tail ties.
+fn multivariate(
+    i: usize,
+    row: &[usize],
+    first: &[f64],
+    others: &[Vec<f64>],
+    permutation: bool,
+) -> (f64, f64) {
+    let mut score = 0.;
+    let mut lag = 0.;
+    let k = row.len() as f64;
+    for column in std::iter::once(first).chain(others.iter().map(Vec::as_slice)) {
+        let mut sum = 0.;
+        let mut square = 0.;
+        for &j in row {
+            let x = column[j];
+            sum += x;
+            square += x * x;
+        }
+        let x = column[i];
+        let cross = if permutation {
+            2. * x * sum / k
+        } else {
+            2. * x * (sum / k)
+        };
+        score += x * x - cross + square / k;
+        lag += sum / k;
+    }
+    let p = (others.len() + 1) as f64;
+    (score / p, lag / p)
+}
+
 pub fn run(
     ds: &Dataset,
     w: &Weights,
@@ -95,7 +159,43 @@ pub fn run(
         return Err("The spatial weights do not match this layer".into());
     }
     let mut extra = vec![];
+    let mut others = Vec::new();
+    let multi = kind == "gearyMulti";
+    let bi = kind == "localBi";
     let (statistic, raw) = match kind {
+        "gearyMulti" | "localBi" => {
+            if fields.len() < 2
+                || (bi && fields.len() != 2)
+                || fields
+                    .iter()
+                    .collect::<std::collections::HashSet<_>>()
+                    .len()
+                    != fields.len()
+                || fields
+                    .iter()
+                    .any(|field| ds.numeric_buffer(field).is_none())
+            {
+                return Err("Select distinct numeric variables.".into());
+            }
+            let mut first = ds.numeric(&fields[0]);
+            for field in &fields[1..] {
+                let column = ds.numeric(field);
+                for (x, &y) in first.iter_mut().zip(&column) {
+                    if !y.is_finite() {
+                        *x = f64::NAN
+                    }
+                }
+                others.push(column);
+            }
+            (
+                if multi {
+                    Statistic::Geary
+                } else {
+                    Statistic::Moran
+                },
+                first,
+            )
+        }
         "diffLocal" | "ebLocal" => {
             let (method, label, field) = if kind == "diffLocal" {
                 ("moranDiff", "Diff Values", "DIFF_VAL2")
@@ -151,7 +251,10 @@ pub fn run(
         return Err("At least two locations with valid neighbors are required".into());
     }
     let draws = rows.iter().map(Vec::len).sum::<usize>();
-    if draws > 450_000_000 / permutations {
+    // Chicago SDOH Queen, 5,186 links × 99,999 draws. Keep the rejection
+    // budget above this limit, and cap the additional multivariate work.
+    let width = if multi { fields.len() } else { 1 };
+    if draws > 530_000_000 / permutations || draws > 1_590_000_000 / width / permutations {
         return Err("Reduce the permutation count or use sparser weights".into());
     }
     let total = raw
@@ -166,28 +269,16 @@ pub fn run(
     if getis && raw.iter().any(|v| v.is_finite() && *v < 0.) {
         return Err("Getis-Ord requires nonnegative values".into());
     }
-    let mean = total / pool as f64;
-    let ss = raw
-        .iter()
-        .enumerate()
-        .filter(|(i, _)| eligible[*i])
-        .map(|(_, &x)| (x - mean).powi(2))
-        .sum::<f64>();
-    let sd = (ss / (pool - 1) as f64).sqrt();
-    if sd <= 0. || !sd.is_finite() {
-        return Err("Choose a nonconstant numeric variable".into());
+    let z = standardize(&raw, &eligible, pool, total)?;
+    let mut standardized = Vec::new();
+    for column in others {
+        let total = column
+            .iter()
+            .zip(&eligible)
+            .filter_map(|(&x, &valid)| valid.then_some(x))
+            .sum();
+        standardized.push(standardize(&column, &eligible, pool, total)?);
     }
-    let z: Vec<_> = raw
-        .iter()
-        .enumerate()
-        .map(|(i, &x)| {
-            if !eligible[i] {
-                f64::NAN
-            } else {
-                (x - mean) / sd
-            }
-        })
-        .collect();
     let mut local = vec![f64::NAN; n];
     let mut p = local.clone();
     let mut lag = local.clone();
@@ -231,22 +322,34 @@ pub fn run(
             total,
             standard,
         };
-        let values = if getis { &raw } else { &z };
+        let values = if getis {
+            &raw
+        } else if bi {
+            &standardized[0]
+        } else {
+            &z
+        };
         let sum = row.iter().map(|&j| values[j]).sum::<f64>();
         let square = row.iter().map(|&j| values[j] * values[j]).sum::<f64>();
         buffer.clear();
         if mid {
             buffer.extend(row.iter().map(|&j| values[j]))
         }
-        local[i] = site.score(sum, square, &mut buffer, false);
+        if multi {
+            (local[i], lag[i]) = multivariate(i, row, &z, &standardized, false);
+        } else {
+            local[i] = site.score(sum, square, &mut buffer, false);
+            lag[i] = if mid {
+                median(&mut buffer)
+            } else if getis {
+                row.iter().map(|&j| z[j]).sum::<f64>() / k
+            } else {
+                sum / k
+            };
+        }
         if !local[i].is_finite() {
             continue;
         }
-        lag[i] = if mid {
-            median(&mut buffer)
-        } else {
-            row.iter().map(|&j| z[j]).sum::<f64>() / k
-        };
         let mut larger = 0usize;
         let mut score_sum = 0.;
         for _ in 0..permutations {
@@ -260,6 +363,17 @@ pub fn run(
                     seen[j] = true;
                     sample.push(j)
                 }
+            }
+            if multi {
+                sample.reverse();
+                let (score, _) = multivariate(i, &sample, &z, &standardized, true);
+                for &j in &sample {
+                    seen[j] = false
+                }
+                sample.clear();
+                score_sum += score;
+                larger += usize::from(score <= local[i]);
+                continue;
             }
             let mut sum = 0.;
             let mut square = 0.;
@@ -294,7 +408,13 @@ pub fn run(
                 permutations - larger
             };
             p[i] = (count + 1) as f64 / (permutations + 1) as f64;
-            cluster[i] = if !positive {
+            cluster[i] = if multi {
+                if positive {
+                    1
+                } else {
+                    2
+                }
+            } else if !positive {
                 4
             } else if z[i] > 0. && lag[i] > 0. {
                 1
@@ -356,6 +476,12 @@ pub fn run(
                 "C_ID",
                 "PP_VAL"
             ]),
+        )
+    } else if multi {
+        (
+            json!(["Not Significant", "Positive", "Negative"]),
+            json!(["#dedede", "#bf412f", "#2767ba"]),
+            json!(["Geary_I", "Geary_CL", "Geary_P"]),
         )
     } else if geary {
         (

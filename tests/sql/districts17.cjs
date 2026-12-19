@@ -31,14 +31,18 @@ async function exercise(createEngine,createTools,bytes) {
     for(const bad of invalid) {
       try { await tool({...spec,...bad}); } catch { rejected++; }
     }
-    return {rows,dissolved,rejected};
+    return {rows,dissolved,rejected,geojson:d.geojson};
   } finally {await db.close();}
 }
 (async()=>{
   const bytes=Buffer.from(JSON.stringify({sql,spec,ipc:Array.from(fs.readFileSync(path.join(out,'ChicagoCCA.arrow')))}));
   const native=await exercise(createEngine,createTools,bytes);
   const wasm=await web(exercise,bytes);
-  assert.deepEqual(native,wasm);
+  const {geojson,...summary}=native;
+  const {geojson:webLayer,...webSummary}=wasm;
+  assert.deepEqual(summary,webSummary);
+  fs.writeFileSync(path.join(out,'Districts17.geojson'),geojson);
+  assert.equal(JSON.parse(webLayer).features.length,9);
   assert.equal(native.rejected,5);
   const expected=Array.from({length:9},(_,i)=>{
     const group=source.filter(f=>f.properties.districtno===i+1);

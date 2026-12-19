@@ -14,6 +14,7 @@ module.exports=(number,visit)=>async function({getState,getTable,getToolbar,stud
       await until(async()=>getState().epoch!==epoch&&getState().rows===n&&await getTable().webContents.executeJavaScript(
         'document.querySelector("tbody")?.dataset.epoch')===getState().epoch,name);
     },
+    async dissolve(){menu.getMenuItemById('table-spatial').click();},
     async open(command){
       const kind=command.startsWith('map-')?'categories':command;
       menu.getMenuItemById(command).click();

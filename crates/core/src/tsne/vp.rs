@@ -214,3 +214,48 @@ impl<'a> Index<'a> {
         out
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // GeoDa drops the first item at zero distance, even when its id differs
+    // from the focal id. Compare distances, not a made-up order among ties.
+    #[test]
+    fn tied_points_still_return_the_right_distances() {
+        for n in [2, 3, 7, 8, 21, 64, 131] {
+            for period in [1, 3, 8, n] {
+                let data = (0..n)
+                    .map(|i| {
+                        let v = (i % period) as f64;
+                        vec![v, (v * v) % 17., (v + 2.) % 5.]
+                    })
+                    .collect::<Vec<_>>();
+                for seed in [1, 42, 12345] {
+                    let index = Index::new(&data, seed);
+                    for i in 0..n {
+                        let mut all = data
+                            .iter()
+                            .map(|row| distance(row, &data[i]).sqrt())
+                            .collect::<Vec<_>>();
+                        all.sort_by(f64::total_cmp);
+                        for k in [1, n / 2, n - 1] {
+                            let hits = index.nearest(i, k);
+                            assert_eq!(hits.len(), k);
+                            let mut seen = vec![false; n];
+                            for (rank, (id, d)) in hits.into_iter().enumerate() {
+                                assert!(!seen[id]);
+                                seen[id] = true;
+                                assert_eq!(d, all[rank + 1]);
+                                assert_eq!(d, distance(&data[i], &data[id]).sqrt());
+                                if period == n {
+                                    assert_ne!(i, id);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

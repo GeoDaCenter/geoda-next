@@ -132,7 +132,11 @@ pub fn run(
                 }
             });
             if name.trim().is_empty()
-                || extra.iter().any(|col: &Value| col["field"] == name)
+                || extra.iter().any(|col: &Value| {
+                    col["field"]
+                        .as_str()
+                        .is_some_and(|s| s.trim().eq_ignore_ascii_case(name.trim()))
+                })
                 || ["JC", "PP_VAL", "NN"]
                     .iter()
                     .any(|s| s.eq_ignore_ascii_case(name.trim()))
@@ -174,6 +178,16 @@ pub fn run(
             "No eligible locations. For no co-location, select two non-overlapping variables."
                 .into(),
         );
+    }
+    let upper_tail = options
+        .get("upperTail")
+        .map(|v| v.as_bool().ok_or("Invalid permutation tail."))
+        .transpose()?
+        .unwrap_or(false);
+    let population = valid.iter().filter(|&&v| v).count();
+    let positives = target.iter().filter(|&&v| v).count();
+    if positives == population {
+        return Err("Use an indicator with both zero and one values.".into());
     }
     let mut local = vec![None; n];
     let mut nn = vec![None; n];
@@ -228,7 +242,12 @@ pub fn run(
             larger += usize::from(hits >= count);
         }
         // Match GeoDa MLJCCoordinator::CalcPseudoP_range, including ties.
-        p[i] = Some(pseudo_p(larger, permutations));
+        // The textbook's excess-join alternative uses the upper tail alone.
+        p[i] = Some(if upper_tail {
+            (larger + 1) as f64 / (permutations + 1) as f64
+        } else {
+            pseudo_p(larger, permutations)
+        });
     }
     extra.insert(
         0,
@@ -237,6 +256,81 @@ pub fn run(
     Ok(json!({
         "local":local,"p":p,"quadrant":cluster,"labels":["Not Significant","Significant"],
         "colors":["#dedede","#25804a"],"save":["JC",null,"PP_VAL"],"extra":extra,
-        "ranges":ranges,"sites":sites,"breaks":breaks,"noColocation":separate
+        "ranges":ranges,"sites":sites,"breaks":breaks,"noColocation":separate,
+        "upperTail":upper_tail,"targetCount":positives,"population":population
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ties_zeroes_and_negatives_remain_in_a_quantile() {
+        // Treat the first lower limit as −∞. numeric_limits<double>::min()
+        // is positive and silently dropped valid zeros in the wx dialog.
+        let values = [-2., 0., 0., 1., 2., 3., f64::NAN];
+        let classify = |at| {
+            let mut x = values;
+            indicator(
+                &mut x,
+                &Bin {
+                    k: 2,
+                    at,
+                    field: None,
+                },
+            )
+            .unwrap();
+            x
+        };
+        let a = classify(1);
+        let b = classify(2);
+        assert_eq!(&a[..6], &[1., 1., 1., 0., 0., 0.]);
+        for i in 0..6 {
+            assert_eq!(a[i] + b[i], 1.)
+        }
+        assert!(a[6].is_nan() && b[6].is_nan());
+    }
+
+    #[test]
+    fn conditional_tails_missing_values_islands_and_ineligible_sites() {
+        let ds=Dataset::from_geojson(br#"{"type":"FeatureCollection","features":[
+        {"type":"Feature","geometry":{"type":"Point","coordinates":[0,0]},"properties":{"x":1,"y":0,"constant":1}},
+        {"type":"Feature","geometry":{"type":"Point","coordinates":[1,0]},"properties":{"x":0,"y":1,"constant":1}},
+        {"type":"Feature","geometry":{"type":"Point","coordinates":[2,0]},"properties":{"x":0,"y":1,"constant":1}},
+        {"type":"Feature","geometry":{"type":"Point","coordinates":[3,0]},"properties":{"x":0,"y":1,"constant":1}},
+        {"type":"Feature","geometry":{"type":"Point","coordinates":[4,0]},"properties":{"x":null,"y":0,"constant":1}}
+        ]}"#).unwrap();
+        let w = Weights::from_gal(&ds, b"5\n1 3\n2 3 5\n2 1\n1\n3 1\n1\n4 0\n\n5 1\n1\n").unwrap();
+        let test = |upper| {
+            run(
+                &ds,
+                &w,
+                "joinBi",
+                &["x".into(), "y".into()],
+                99,
+                123,
+                0.05,
+                &json!({"upperTail":upper}),
+            )
+            .unwrap()
+        };
+        let a = test(true);
+        assert_eq!(a["local"], json!([2, 0, 0, 0, null]));
+        assert_eq!(a["extra"][0]["values"], json!([2, 1, 1, 0, null]));
+        assert_eq!(a["quadrant"], json!([1, 0, 0, -1, -2]));
+        assert_eq!(a["p"], json!([1.0, null, null, null, null]));
+        assert_eq!(test(false)["p"][0], 0.01);
+        assert!(run(
+            &ds,
+            &w,
+            "joinLocal",
+            &["constant".into()],
+            99,
+            123,
+            0.05,
+            &json!({})
+        )
+        .is_err());
+    }
 }

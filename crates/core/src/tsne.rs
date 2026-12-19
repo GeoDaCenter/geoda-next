@@ -255,9 +255,21 @@ impl Cell {
     fn branch(&self, p: Point) -> usize {
         usize::from(p[0] > self.center[0]) + 2 * usize::from(p[1] > self.center[1])
     }
-    fn insert(cells: &mut Vec<Self>, data: &[Point], idx: usize, i: usize, depth: usize) {
+    fn insert(
+        cells: &mut Vec<Self>,
+        data: &[Point],
+        idx: usize,
+        i: usize,
+        depth: usize,
+        legacy: bool,
+    ) -> bool {
         let p = data[i];
         let cell = &mut cells[idx];
+        // Near-coincident projections can lie in sub-ulp gaps between rounded
+        // child bounds. The C++ replay tests each closed box in index order.
+        if legacy && (0..2).any(|d| (p[d] - cell.center[d]).abs() > cell.half[d]) {
+            return false;
+        }
         let n = cell.count as f64;
         cell.count += 1;
         for (m, x) in cell.mass.iter_mut().zip(p) {
@@ -265,12 +277,12 @@ impl Cell {
         }
         if cell.count == 1 {
             cell.first = i;
-            return;
+            return true;
         }
         if cell.children.is_none() {
             let first = cell.first;
             if depth >= 60 || p == data[first] {
-                return;
+                return true;
             }
             let half = cell.half.map(|h| h * 0.5);
             let center = cell.center;
@@ -291,15 +303,29 @@ impl Cell {
                     ..Self::default()
                 });
             }
-            let prev = children + cells[idx].branch(data[first]);
-            for _ in 0..cells[idx].count - 1 {
-                Self::insert(cells, data, prev, first, depth + 1);
+            if legacy {
+                for child in children..children + 4 {
+                    if Self::insert(cells, data, child, first, depth + 1, true) {
+                        break;
+                    }
+                }
+            } else {
+                let prev = children + cells[idx].branch(data[first]);
+                for _ in 0..cells[idx].count - 1 {
+                    Self::insert(cells, data, prev, first, depth + 1, false);
+                }
             }
         }
-        let next = cells[idx].children.unwrap() + cells[idx].branch(p);
-        Self::insert(cells, data, next, i, depth + 1);
+        let children = cells[idx].children.unwrap();
+        if legacy {
+            (children..children + 4)
+                .any(|child| Self::insert(cells, data, child, i, depth + 1, true))
+        } else {
+            let next = children + cells[idx].branch(p);
+            Self::insert(cells, data, next, i, depth + 1, false)
+        }
     }
-    fn rebuild(cells: &mut Vec<Self>, data: &[Point]) {
+    fn rebuild(cells: &mut Vec<Self>, data: &[Point], legacy: bool) {
         cells.clear();
         let center =
             std::array::from_fn(|d| data.iter().map(|p| p[d]).sum::<f64>() / data.len() as f64);
@@ -315,7 +341,7 @@ impl Cell {
             ..Self::default()
         });
         for i in 0..data.len() {
-            Self::insert(cells, data, 0, i, 0);
+            Self::insert(cells, data, 0, i, 0, legacy);
         }
     }
     fn repulsion(
@@ -324,17 +350,26 @@ impl Cell {
         p: Point,
         theta: f64,
         own: bool,
+        legacy_slot: Option<usize>,
         force: &mut Point,
         sum: &mut f64,
     ) {
-        if self.count == 0 {
+        if self.count == 0 || self.children.is_none() && legacy_slot == Some(self.first) {
             return;
         }
         let d = distance(&p, &self.mass);
         if let Some(children) = self.children {
             if self.half[0].max(self.half[1]) / d.sqrt() >= theta {
                 for (b, node) in cells[children..children + 4].iter().enumerate() {
-                    node.repulsion(cells, p, theta, own && self.branch(p) == b, force, sum);
+                    node.repulsion(
+                        cells,
+                        p,
+                        theta,
+                        own && self.branch(p) == b,
+                        legacy_slot,
+                        force,
+                        sum,
+                    );
                 }
                 return;
             }
@@ -342,7 +377,10 @@ impl Cell {
         let q = 1. / (1. + d);
         // GeoDa tests the opening angle even for a cell containing the
         // query. Suppress self-interaction only on reaching the leaf.
-        let weight = (self.count - usize::from(self.children.is_none() && own)) as f64 * q;
+        let weight = (self.count
+            - usize::from(legacy_slot.is_none() && self.children.is_none() && own))
+            as f64
+            * q;
         *sum += weight;
         for l in 0..2 {
             force[l] += weight * q * (p[l] - self.mass[l]);
@@ -372,14 +410,22 @@ fn optimize(
         *p *= 12.;
     }
     for iter in 0..=opt.iterations {
-        Cell::rebuild(&mut cells, &points);
+        Cell::rebuild(&mut cells, &points, opt.legacy_vp);
         let mut z = 0.;
         for (i, p) in points.iter().enumerate() {
             repulsion[i] = [0.; 2];
             // GeoDa evaluateError accumulates all leaves into one sum.
             // During optimization computeGradient first sums each row.
             let mut sum = if iter == opt.iterations { z } else { 0. };
-            cells[0].repulsion(&cells, *p, opt.theta, true, &mut repulsion[i], &mut sum);
+            cells[0].repulsion(
+                &cells,
+                *p,
+                opt.theta,
+                true,
+                opt.legacy_vp.then_some(i),
+                &mut repulsion[i],
+                &mut sum,
+            );
             z = if iter == opt.iterations { sum } else { z + sum };
         }
         if !z.is_finite() || z <= 0. {
@@ -669,11 +715,11 @@ mod tests {
     fn exact_repulsion_including_duplicates() {
         let y = [[0., 0.], [0., 0.], [-1., 2.], [2., 1.]];
         let mut cells = vec![];
-        Cell::rebuild(&mut cells, &y);
+        Cell::rebuild(&mut cells, &y, false);
         for (i, p) in y.iter().enumerate() {
             let mut force = [0.; 2];
             let mut z = 0.;
-            cells[0].repulsion(&cells, *p, 0., true, &mut force, &mut z);
+            cells[0].repulsion(&cells, *p, 0., true, None, &mut force, &mut z);
             let mut exact = [0.; 2];
             let mut norm = 0.;
             for (j, other) in y.iter().enumerate() {

@@ -150,6 +150,10 @@ impl Search {
                                 .sqrt(),
                         )
                     }
+                    "mad" => {
+                        units = "mean absolute deviations";
+                        (mean,axis.iter().map(|v| (v-mean).abs()).sum::<f64>() / n as f64)
+                    }
                     "range" => {
                         units = "range units";
                         (lo, hi - lo)

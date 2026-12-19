@@ -1,0 +1,132 @@
+{
+  "n": 791,
+  "seed": 123456789,
+  "permutations": 99999,
+  "ranges": 6,
+  "book": {
+    "hisp": {
+      "sites": 173,
+      "counts": [
+        659,
+        29,
+        35,
+        28,
+        27,
+        13
+      ],
+      "tested": 170
+    },
+    "blk": {
+      "sites": 287,
+      "counts": [
+        564,
+        39,
+        81,
+        97,
+        9,
+        1
+      ],
+      "tested": 284
+    },
+    "hispBlk": {
+      "sites": 173,
+      "counts": [
+        779,
+        11,
+        1,
+        0,
+        0,
+        0
+      ],
+      "tested": 63
+    },
+    "blkHisp": {
+      "sites": 287,
+      "counts": [
+        784,
+        5,
+        1,
+        0,
+        0,
+        1
+      ],
+      "tested": 46
+    },
+    "blkCar": {
+      "sites": 167,
+      "counts": [
+        701,
+        33,
+        29,
+        17,
+        8,
+        3
+      ],
+      "tested": 161
+    },
+    "top": {
+      "sites": 158,
+      "counts": [
+        713,
+        13,
+        31,
+        18,
+        13,
+        3
+      ],
+      "tested": 145
+    },
+    "lowHigh": {
+      "sites": 158,
+      "counts": [
+        790,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "tested": 19
+    },
+    "highLow": {
+      "sites": 158,
+      "counts": [
+        791,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "tested": 22
+    },
+    "mixed": {
+      "sites": 19,
+      "counts": [
+        783,
+        2,
+        3,
+        3,
+        0,
+        0
+      ],
+      "tested": 14
+    }
+  },
+  "figure19_6": {
+    "reported": 61,
+    "observed": 69,
+    "strict": 62,
+    "highest": 3,
+    "matched": false,
+    "reference": "GeoDa C++"
+  },
+  "selected": 12,
+  "outlier": 17031843500,
+  "neighbors": 11,
+  "source": "assets/demo/ChicagoSDOH.geojson",
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "passed": true,
+  "comparisons": 43082,
+  "maxError": 0
+}

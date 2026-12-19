@@ -11,6 +11,7 @@ import { Models } from './Models.jsx';
 import { Explore } from './Explore.jsx';
 import { Weights22 } from './Weights22.jsx';
 import { Pairs23 } from './Pairs23.jsx';
+import { Neighbor28 } from './Neighbor28.jsx';
 import { Lisa26 } from './Lisa26.jsx';
 import lisaKinds from './lisa26.json';
 import { Moran23 } from './Moran23.jsx';
@@ -117,6 +118,8 @@ function StatisticalStudy({ kind, state, query, send, onClose, owner }) {
     >
       {['spatialCorrelogram','distanceScatter'].includes(kind) ? (
         <Pairs23 {...props}/>
+      ) : kind==='neighborMatch' ? (
+        <Neighbor28 {...props}/>
       ) : lisaKinds.includes(kind) ? (
         <Lisa26 {...props} activeWeights={state.activeWeights} weightNames={state.weightNames}/>
       ) : ['moran','moranDiff','moranBi','moranEB'].includes(kind) ? (

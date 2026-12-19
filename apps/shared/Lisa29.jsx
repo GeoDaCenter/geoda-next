@@ -88,6 +88,11 @@ export function Lisa29({data,time,kind,fields,onChange,options,update}){
       {multi&&<label><input id="lisa29-separate" type="checkbox" checked={options.noColocation} disabled={fields.length>2}
         onChange={e=>update({...options,noColocation:e.target.checked})}/>No co-location</label>}
     </div>}
+    <label>Permutation tail<select id="lisa29-tail" value={options.upperTail?'upper':'legacy'}
+      onChange={e=>update({...options,upperTail:e.target.value==='upper'})}>
+      <option value="legacy">GeoDa · smaller tail</option>
+      <option value="upper">Upper tail · excess joins</option>
+    </select></label>
     {multi&&<small>{options.noColocation?'Select two non-overlapping variables. The first defines the focal locations, the second defines the neighbors.':'Select two or more variables with overlapping observations.'}
       {quantile&&' Save Results writes the quantile indicators to the table.'}</small>}
   </div>;

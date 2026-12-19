@@ -12,7 +12,7 @@ export const snePresets=[
 ];
 export function sneOptions(params,options){
   const {localFit,match,neighbors,ties,compare}=options;
-  return {...params,trace:true,localFit,
+  return {...params,trace:true,localFit,...(options.legacyVp?{legacyVp:true}:{}),
     ...(match ? {matchTest:{match,neighbors:Number(neighbors),ties,compare}} : {})};
 }
 export function SneSettings({columns,options,setOptions,preset,rows}){
@@ -24,6 +24,12 @@ export function SneSettings({columns,options,setOptions,preset,rows}){
         type="button" data-sne-preset={i} disabled={3*params.perplexity>=rows}
         onClick={()=>preset(params)}>{label}</button>)}
     </details>
+    <label>
+      <input data-legacy-vp="" type="checkbox" style={{width:16,minHeight:16,verticalAlign:'middle'}}
+        checked={!!options.legacyVp} onChange={e=>setOptions({...options,legacyVp:e.target.checked})}/>
+      GeoDa 1.x compatibility
+    </label>
+    {options.legacyVp&&<small>Replay the original macOS neighbor search. Tied observations can retain themselves as neighbors.</small>}
     <NeighborSettings {...{columns,options}} modify={value=>setOptions({...options,...value})} label="t-SNE"/>
   </>;
 }

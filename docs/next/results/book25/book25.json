@@ -1,0 +1,119 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/18": {
+      "sections": [
+        "1/18.3.1",
+        "1/18.3.1.1",
+        "1/18.3.1.2",
+        "1/18.3.1.3",
+        "1/18.3.1.4",
+        "1/18.4.1",
+        "1/18.4.1.1",
+        "1/18.4.1.2",
+        "1/18.4.1.3",
+        "1/18.5.1",
+        "1/18.5.1.1",
+        "1/18.5.1.2",
+        "1/18.5.2"
+      ],
+      "result": {
+        "rows": 791,
+        "linked": [
+          34,
+          72,
+          6,
+          10
+        ],
+        "lowHigh": [
+          15,
+          38
+        ],
+        "geary": [
+          447,
+          342,
+          2
+        ],
+        "overlap": {
+          "uni": [
+            15,
+            74
+          ],
+          "geary": [
+            10,
+            39
+          ],
+          "cutoff": 1.2642225031605563e-05,
+          "bonferroni": 23,
+          "coincident": 12,
+          "matched": 6
+        },
+        "host": 54098,
+        "reference": 19216
+      }
+    },
+    "1/19": {
+      "sections": [
+        "1/19.2.1",
+        "1/19.2.1.1",
+        "1/19.2.1.2",
+        "1/19.3.1",
+        "1/19.4.1",
+        "1/19.5.1",
+        "1/19.5.2",
+        "1/19.5.3",
+        "1/19.5.3.1",
+        "1/19.5.3.2"
+      ],
+      "result": {
+        "counts": {
+          "hisp": 132,
+          "blk": 227,
+          "hispBlk": 12,
+          "blkHisp": 7,
+          "blkCar": 90,
+          "top": 78,
+          "lowHigh": 1,
+          "highLow": 0,
+          "mixed": 8
+        },
+        "linked": [
+          98,
+          7,
+          59,
+          78,
+          1,
+          8
+        ],
+        "figure19_6": {
+          "reported": 61,
+          "observed": 69,
+          "strict": 62,
+          "highest": 3,
+          "matched": false,
+          "reference": "GeoDa C++"
+        },
+        "checks": 43082
+      }
+    }
+  },
+  "negativeControls": 6,
+  "evidence": {
+    "native-visit25": "b4cc2c6f00c7e1b0816a70730110ec14d05d3125def6e8f6b3581373e5fc524f",
+    "web-visit25": "283e53c5221d07f4bc7bec6a6f797e52ae4af920a11522e71e54df5c8fa93b86",
+    "lisa28": "a30db7eb162de0f32fe5566bb19f3f075f53e7642ea6e99c53270889c9bb7840",
+    "lisa29": "20fff8cc8d874b52badfc3d9013361fd71c405ea7d13e4235e2f0bd263d4c88d"
+  },
+  "screenshots": {
+    "lisa-bivariate25": "20fa4dd9a2ef108be46e8440943ba7e77071f7e2691224374d423fe2ea7037c2",
+    "lisa-geary-multi25": "b9183d09e8955a95041f12dd51441779f3e9303e8773e5c4f2e49b452f1983a0",
+    "neighbor-match25": "74b8cc27d6dedc0f10676142960da064bb5c8e3a2ce8764d24568b894527e424",
+    "joinLocal25": "a5bf2ebdc7dd06ec8a1688f148f21d67e0968ef2f6a294b7df25baac4af39d93",
+    "joinBi25": "9db5bb57cf75f5e35a411d2f6746b7c2ae52cee6f5600a59c4cb2457bab725bb",
+    "joinCo25": "aca6ee54554a060a9f4f9126e289f9063715ea1b3e447922ae68bb99d657fca1",
+    "quantileLocal25": "1a8fc5eff33f29d2d3804c5e2cde8bbe04ff74fa5744884c1e2090a842f23a35",
+    "quantileOutlier25": "3582a3fac10b9ceae94b297cf36d55c08aee91f460ba33991d3dc348858d6d4f",
+    "quantileMulti25": "bfe35509060b4a493667e7d98a6809d995fa486c83de8b73a887a409400c77bd"
+  }
+}

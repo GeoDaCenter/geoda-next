@@ -758,6 +758,11 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
                 {...{ data, selected: active, onSelect, onPreview, onCancel, mode, values: result.values, medoids:result.medoids }}
               />
             )}
+            {tsne && result.selfNeighborSlots && <p data-self-slots={result.selfNeighborSlots.join(',')}>
+              GeoDa 1.x compatibility · {result.selfNeighborSlots.length} self-neighbors
+              {!!result.selfNeighborSlots.length&&<button type="button" data-self-select=""
+                onClick={()=>onSelect(result.selfNeighborSlots,'replace')}>Select affected records</button>}
+            </p>}
             {tsne && !mapped && (
               <Playback result={result}>
                 {(points) => (
@@ -781,10 +786,11 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
             {(result.mds || tsne) && <MdsResults {...{result,run,data,category,setCategory,axes,chooseAxes,onSelect,angles,setAngles}}
               showMap={()=>mapDimension(2)}/>}
             {result.pca && <>
-              <PcaResults fields={fields} options={pcaOptions} run={run} fit={result.pca}/>
+              <PcaResults fields={fields} options={pcaOptions} run={run} fit={result.pca}
+                reversed={reverse ? axes[1]+1 : 0}/>
               <PcaAxes axes={axes} fields={fields} setAxes={chooseAxes}/>
               <label><input style={{width:15,minHeight:15,verticalAlign:'middle'}} type="checkbox" data-pca-reverse=""
-                checked={reverse} onChange={e=>setReverse(e.target.checked)}/> Reverse PC{axes[1]+1} sign in plots and maps only</label>
+                checked={reverse} onChange={e=>setReverse(e.target.checked)}/> Reverse PC{axes[1]+1} sign in plots and maps</label>
               {data.keys.length<=5000 && <ContributionPlot {...{fields,data,result,onSelect}} selected={active} index={axes[0]}/>}
 
             </>}

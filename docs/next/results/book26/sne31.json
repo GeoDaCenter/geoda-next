@@ -1,0 +1,122 @@
+{
+  "source": "https://lanselin.github.io/introbook_vol2/implementation-2.html",
+  "fixture": "77c871de2c8d790cc02b96f516694b1fa76a8bc8f188fc70f637d8b460f8a168",
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "rows": 261,
+  "cases": [
+    {
+      "options": {
+        "perplexity": 30,
+        "theta": 0.5,
+        "iterations": 5000,
+        "learningRate": 200,
+        "momentum": 0.5,
+        "finalMomentum": 0.8,
+        "switch": 250,
+        "seed": 12345
+      },
+      "kl": 0.6921335224274503,
+      "firstSHA256": "71b04fcaad0c321bc0ad1857bd95dd9958a4951c132ba5e8acd97d6ecd02bb19",
+      "pointsSHA256": "b0cf1ceb2a50252a2dc33be06a197bec00b476b1e25550888607d1cecc01a813",
+      "legacySelfNeighbors": [
+        25,
+        89
+      ],
+      "rank": 0.6351980537683369
+    },
+    {
+      "options": {
+        "perplexity": 30,
+        "theta": 0,
+        "iterations": 5000,
+        "learningRate": 200,
+        "momentum": 0.5,
+        "finalMomentum": 0.8,
+        "switch": 250,
+        "seed": 12345
+      },
+      "kl": 0.7615015571972791,
+      "firstSHA256": "d3f5038cfdd940b4ad258566914fd93a4378ce7ffb3a5126a52e8648917a241b",
+      "pointsSHA256": "8ab2625e7ae6b237e99cb5eb59e5ae84ba6601602e9c532cca39799adcd65199",
+      "legacySelfNeighbors": [
+        25,
+        89
+      ],
+      "rank": 0.6293908038828205
+    },
+    {
+      "options": {
+        "perplexity": 50,
+        "theta": 0.5,
+        "iterations": 5000,
+        "learningRate": 200,
+        "momentum": 0.5,
+        "finalMomentum": 0.8,
+        "switch": 250,
+        "seed": 12345
+      },
+      "kl": 0.5157704452836969,
+      "firstSHA256": "57f3085adc2ea4a6dfb48e0939b484c55e2ec171ba80aec0af118e151ab91385",
+      "pointsSHA256": "12b64d099ef92b99f8f7d0ded314edcd8d6e0f3ad6566ec27450e602e2b02a57",
+      "legacySelfNeighbors": [
+        89,
+        253
+      ],
+      "rank": 0.6961171531854765
+    },
+    {
+      "options": {
+        "perplexity": 50,
+        "theta": 0.5,
+        "iterations": 5000,
+        "learningRate": 200,
+        "momentum": 0.5,
+        "finalMomentum": 0.8,
+        "switch": 100,
+        "seed": 12345
+      },
+      "kl": 0.5348496590668946,
+      "firstSHA256": "57f3085adc2ea4a6dfb48e0939b484c55e2ec171ba80aec0af118e151ab91385",
+      "pointsSHA256": "3bee6257186ee7d9df9e784dbf21e33588963e5ac004d6126d01d30851927b09",
+      "legacySelfNeighbors": [
+        89,
+        253
+      ],
+      "rank": 0.7001511314560214
+    }
+  ],
+  "passed": true,
+  "nativeWasmIdentical": true,
+  "selected": 2,
+  "cppExactBankCases": 4,
+  "highRate": {
+    "rows": 6170,
+    "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+    "fixture": "7af5fb75ebc9ec6087af11f72659ecd123421a5d0abdf527dd5d631ccd6f8768",
+    "options": {
+      "perplexity": 10,
+      "theta": 0.5,
+      "iterations": 500,
+      "learningRate": 200,
+      "momentum": 0.5,
+      "finalMomentum": 0.8,
+      "switch": 250,
+      "seed": 42
+    },
+    "panelRuns": [
+      {
+        "legacyVp": false,
+        "kl": 1.779003200485416,
+        "selected": 3063,
+        "pointsSHA256": "2cf2831e427327d6b8f145ca68fc8478852c68678a821df31ef8c9d6c933cdb8"
+      },
+      {
+        "legacyVp": true,
+        "kl": 1.779003200485416,
+        "selected": 3063,
+        "pointsSHA256": "2cf2831e427327d6b8f145ca68fc8478852c68678a821df31ef8c9d6c933cdb8"
+      }
+    ]
+  },
+  "boundary": "Fixed-seed macOS, single-lane GeoDa C++ replay. Book coordinates and random seed are unpublished. The default excludes self by ID. Legacy VP is opt-in and can retain the query itself in tied data."
+}

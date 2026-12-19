@@ -4,6 +4,7 @@ import {layout} from './Connectivity22.jsx';
 import {useMapBrush} from './Brush.jsx';
 import {Variable} from './Moran23.jsx';
 import {initial29,Lisa29,ready29} from './Lisa29.jsx';
+import {geographic,initial28,Knn28,Parallel28,Variables28} from './Neighbor28.jsx';
 import {initial27,Lisa27} from './Lisa27.jsx';
 import {facets,levels,screen,outputs} from './lisa26.mjs';
 import commands from './commands.json';
@@ -142,8 +143,10 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
   const uni=kind==='lisa26',getis=kind==='getis'||kind==='getisStar',median=kind==='medianLocal';
   const join=['joinLocal','joinBi','joinCo','quantileLocal','quantileMulti'].includes(kind);
   const [options,setOptions]=useState({quantiles:[{k:5,at:5}],noColocation:false});
-  const [fields,choose]=useState(()=>uni?['p_PHA10' in data.columns?'p_PHA10':data.x]:join?initial29(data,time,kind):initial27(data,time,kind));
-  const [name,pick]=useState(activeWeights||'');
+  const multi=kind==='gearyMulti',advanced=kind==='localBi'||multi;
+  const [knn,configure]=useState(()=>geographic(data));
+  const [fields,choose]=useState(()=>advanced?initial28(data,time,kind):uni?['p_PHA10' in data.columns?'p_PHA10':data.x]:join?initial29(data,time,kind):initial27(data,time,kind));
+  const [name,pick]=useState(activeWeights||(advanced?'@knn':''));
   const [standard,normalize]=useState(true),[separate,axes]=useState(false);
   const [count,setCount]=useState('999'),[custom,setCustom]=useState('9999');
   const [seed,setSeed]=useState('123456789'),[ranges,setRanges]=useState('6'),[fixed,fix]=useState(true);
@@ -160,7 +163,7 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
   const cutoff=result?.inference[method];
   const view=useMemo(()=>result&&screen(result,cutoff),[result,cutoff]);
   const ready=(join?ready29(kind,fields,options):kind==='gearyMulti'?fields.length>=2:fields.length===(['diffLocal','ebLocal','localBi'].includes(kind)?2:1))&&fields.every(field=>field in data.columns)&&
-    (name===''||name==='@rook'||weightNames.includes(name));
+    (name===''||name==='@rook'||name==='@knn'||weightNames.includes(name));
   useEffect(()=>{
     if(!onStatistics)return;
     if(!result){onStatistics(null);return}
@@ -177,7 +180,8 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
       disabled={visible[key]&&Object.values(visible).filter(Boolean).length===1}
       onChange={e=>toggle({...visible,[key]:e.target.checked})}/>{label}</label>;
   }
-  const request=(action,params)=>run({model:'weights22',options:{action,name,params}});
+  const request=(action,params)=>run({model:'weights22',options:name==='@knn'?
+    {action,name:'',params:{...params,knn}}:{action,name,params}});
   async function execute(fn){
     if(busy)return;
     wait(true);warn('');
@@ -256,13 +260,16 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
     </div>
     <fieldset className="xp-row xp-controls" disabled={busy||!!popup}>
       {uni?<Variable id="lisa26-variable" data={data} time={time} field={fields[0]} onChange={change}/>:
+        advanced?<Variables28 {...{data,time,kind,fields}} onChange={change}/>:
         join?<Lisa29 {...{kind,data,time,fields,options}} onChange={change} update={next=>{reset();setOptions(next)}}/>:
         <Lisa27 {...{kind,data,time,fields}} onChange={change}/>}
       <label>Weights<select id="lisa26-weights" value={name} onChange={e=>{reset();pick(e.target.value)}}>
         <option value="">Queen · first order</option>
         {!weightNames.includes('@rook')&&<option value="@rook">Rook · first order</option>}
+        <option value="@knn">K-Nearest Neighbors…</option>
         {weightNames.map(k=><option key={k}>{k}</option>)}
       </select></label>
+      {name==='@knn'&&<Knn28 config={knn} change={patch=>{reset();configure(patch)}}/>}
       {getis&&<label><input id="lisa26-standard" type="checkbox" checked={standard}
         onChange={e=>{reset();normalize(e.target.checked)}}/>Row-standardized weights</label>}
       {median&&<label><input id="lisa26-separate" type="checkbox" checked={separate}
@@ -287,11 +294,12 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
     <div className="lisa-work">
       {visible.significance&&<Panel type="significance" split={join?split:null} {...mapProps}/>}
       {visible.cluster&&<Panel type="cluster" split={split} {...mapProps}/>}
-      {visible.scatter&&<Scatter {...mapProps} probe={!!onStatistics}/>}
+      {visible.scatter&&(multi?<Parallel28 {...mapProps} data={data} probe={!!onStatistics}/>:
+        <Scatter {...mapProps} probe={!!onStatistics}/>)}
     </div></>:<div className="xp-empty">{busy?'Running conditional permutations…':'Choose variables and weights, then click OK.'}</div>}
     <fieldset className="xp-row" disabled={busy||!!popup}>
       {!join&&check('cluster','Cluster Map')}{check('significance','Significance Map')}
-      {!join&&!getis&&kind!=='gearyLocal'&&check('scatter',median?'Median Scatter Plot':'Moran Scatter Plot')}
+      {!join&&!getis&&kind!=='gearyLocal'&&check('scatter',multi?'Parallel Coordinate Plot':median?'Median Scatter Plot':'Moran Scatter Plot')}
       <small>Drag to brush · Shift to add · Esc to clear</small>
     </fieldset>
     {popup&&<fieldset className="lisa-popup" role="dialog" aria-label={popup} disabled={busy}>

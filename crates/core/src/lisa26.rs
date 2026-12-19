@@ -47,7 +47,14 @@ pub fn run(ds: &Dataset, manager: &Manager, options: &Value) -> Result<Value, St
             params["alpha"].as_f64().ok_or("Set a target alpha.")?,
         );
     }
-    let w = weights(ds, manager, name)?;
+    let w = if let Some(spec) = params.get("knn") {
+        if !name.is_empty() {
+            return Err("Specify a named matrix or geographic neighbors.".into());
+        }
+        crate::lisa28::geographic(ds, spec)?
+    } else {
+        weights(ds, manager, name)?
+    };
     if options["action"] == "lisaSelect" {
         let cores = params["cores"].as_array().ok_or("Choose cluster cores.")?;
         let mut selected = vec![false; n];

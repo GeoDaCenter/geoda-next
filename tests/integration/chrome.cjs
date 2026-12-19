@@ -36,6 +36,8 @@ const multivariate20=process.argv.includes('--multivariate20');
 const weights22=process.argv.includes('--weights22');
 if ((weights22 || rates19 || multivariate20) && (sustained || process.env.GEODA_HEADLESS!=='1'))
   throw Error('Chapter UI checks run headlessly. Set GEODA_HEADLESS=1.');
+const book26=process.argv.includes('--book26');
+const book25=process.argv.includes('--book25');
 const book24=process.argv.includes('--book24');
 const book23=process.argv.includes('--book23');
 const book22=process.argv.includes('--book22');
@@ -43,9 +45,9 @@ const book21=book22||process.argv.includes('--book21');
 const book20=book21||process.argv.includes('--book20');
 const book19=book20||process.argv.includes('--book19');
 const book18=book19||process.argv.includes('--book18');
-const book17=book24||book23||weights22||multivariate20||rates19||association18||book18||process.argv.includes('--book17');
+const book17=book26||book25||book24||book23||weights22||multivariate20||rates19||association18||book18||process.argv.includes('--book17');
 const sql = book17 || selection16 || large15 || data15 || data14 || process.argv.includes('--sql13');
-const entry = weights22?'web-weights22':multivariate20?'web-multivariate20':book24?'web-visit24':book23?'web-visit23':book22?'web-visit22':book21?'web-visit21':book20?'web-visit20':rates19?'web-rates19':book19?'web-visit19':association18?'web-association18':book18 ? 'web-visit18' : book17 ? 'web-visit17' : sql ? 'browser' : chapters ? 'web-chapters' : classroom ? 'classroom' : plotSuite ? 'plot-workspace' : ml ? 'ml-scale' : clusterScale
+const entry = weights22?'web-weights22':multivariate20?'web-multivariate20':book26?'web-visit26':book25?'web-visit25':book24?'web-visit24':book23?'web-visit23':book22?'web-visit22':book21?'web-visit21':book20?'web-visit20':rates19?'web-rates19':book19?'web-visit19':association18?'web-association18':book18 ? 'web-visit18' : book17 ? 'web-visit17' : sql ? 'browser' : chapters ? 'web-chapters' : classroom ? 'classroom' : plotSuite ? 'plot-workspace' : ml ? 'ml-scale' : clusterScale
   ? 'cluster-scale'
   : models
   ? 'models'

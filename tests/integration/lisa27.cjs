@@ -1,32 +1,13 @@
 // GeoDa I 17.2–17.4. No GUI. Run after building both Wasm and examples/study.
-const assert=require('node:assert/strict'),fs=require('node:fs'),{join}=require('node:path');
-const {execFileSync}=require('node:child_process'),{createHash}=require('node:crypto');
+const assert=require('node:assert/strict');
+const {localAnalysis}=require('./local-analysis.cjs');
 const legacy=require('../reference/moran24-legacy.json');
-const out=process.argv[2];
-assert(out,'Supply an output directory');fs.mkdirSync(out,{recursive:true});
-const source='assets/demo/Oaxaca.geojson',bytes=fs.readFileSync(source);
-assert.equal(createHash('sha256').update(bytes).digest('hex'),legacy.fixture);
-const rows=JSON.parse(bytes).features.map(f=>f.properties);
+const study=localAnalysis(process.argv[2],'Oaxaca',legacy);
+const {rows,run,open,send,check,same,write}=study;
 assert.equal(rows.length,570);
-
-const w=new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync('target/wasm32-unknown-unknown/release/geoda_plot_core.wasm'))).exports;
-let epoch='0',rev='0';
-function send(message,body=Buffer.alloc(0)){
-  const header=Buffer.from(JSON.stringify({epoch,...message}));
-  const pos=w.prepare_command(header.length+body.length);assert(pos);
-  new Uint8Array(w.memory.buffer).set(Buffer.concat([header,body]),pos);
-  const reply=w.dispatch(header.length);
-  const r=JSON.parse(Buffer.from(w.memory.buffer,reply,w.reply_len()));
-  if(r.error)throw Error(r.error);
-  if(r.epoch)epoch=r.epoch;if(r.rev)rev=r.rev;
-  return r;
-}
-const open=(bytes,format)=>send({op:'open',name:'Oaxaca',format,sizes:[bytes.length,0,0,0]},bytes);
-open(bytes,'geojson');
 send({op:'time',edit:{action:'define',labels:['2000','2010','2020'],groups:[{name:'p_PHA',fields:['p_PHA00','p_PHA10','p_PHA20']}]}});
 send({op:'weights22',edit:{action:'create',kind:'queen',name:'oaxaca_q',id:'mun'}});
 const query=options=>({model:'weights22',options:{name:'oaxaca_q',...options}});
-const run=spec=>send({op:'study',spec}).result;
 const permutations=99999, seed=123456789, ranges=6;
 const lisa=(kind,...fields)=>query({action:'lisa',params:{kind,fields,seed,ranges,permutations,alpha:.05}});
 const recipe={
@@ -35,27 +16,8 @@ const recipe={
   ebLocal:lisa('ebLocal','DIS20','PTOT20'), crude:lisa('lisa26','p_DIS20'),
   gearyLocal:lisa('gearyLocal','p_PHA10'), getis:lisa('getis','p_PHA10'), getisStar:lisa('getisStar','p_PHA10'),
 };
-const file=join(out,'lisa27.gdan'),calc=join(out,'lisa27-recipe.json');
-fs.writeFileSync(file,send({op:'save'}).text);
-fs.writeFileSync(calc,JSON.stringify(recipe,null,2));
-const native=JSON.parse(execFileSync('target/release/examples/study',[file,calc],{maxBuffer:10*1024*1024}));
-let comparisons=0,maxError=0;
-function same(a,b,eps=2e-12){
-  if(typeof b==='number'){
-    assert(Number.isFinite(a)&&Math.abs(a-b)<=eps*Math.max(1,Math.abs(b)),a+' != '+b);
-    comparisons++;maxError=Math.max(maxError,Math.abs(a-b));
-  }else if(b&&typeof b==='object'){
-    if(Array.isArray(b))assert.equal(a.length,b.length);
-    else assert.deepEqual(Object.keys(a).sort(),Object.keys(b).sort());
-    for(const k of Object.keys(b))same(a[k],b[k],eps);
-  }else assert.equal(a,b);
-}
-const result={};
-for(const [name,spec] of Object.entries(recipe)){
-  result[name]=run(spec);
-  same(result[name],native[name]);
-}
-const report={source,revision:legacy.revision,n:rows.length,seed,permutations,ranges,book:{}};
+const result=check('lisa27',recipe);
+const report={n:rows.length,seed,permutations,ranges,book:{}};
 const counts={
   lisa26:[453,42,48,12,15],medianLocal:[471,35,49,10,5],
   diffLocal:[412,57,78,11,12],year20:[418,51,69,16,16],
@@ -95,7 +57,7 @@ for(const i of rows.keys()){
   if(code(getis,i))assert.equal(code(getis,i),lisa26.lag[i]>0?1:2);
 }
 const slots=Array.from(rows.keys()).filter(i=>code(gearyLocal,i)===1);
-assert.equal(send({op:'brush',brush:{owner:27,phase:'select',mode:'replace',slots,base:rev}}).selectedCount,51);
+assert.equal(send({op:'brush',brush:{owner:27,phase:'select',mode:'replace',slots,base:study.rev}}).selectedCount,51);
 const project=send({op:'save'}).text;
 assert.equal(open(Buffer.from(project),'project').selectedCount,51);
 const fields=[...diffLocal.extra,...ebLocal.extra].map(({field,values})=>({field,values}));
@@ -107,6 +69,4 @@ const columns=run({model:'data'}).columns;
 for(const {field,values} of fields)same(columns[field],values);
 for(const invalid of [lisa('diffLocal','p_PHA10','p_PHA10'),lisa('ebLocal','DIS20','missing'),
   lisa('medianLocal'),lisa('gearyLocal','p_PHA10','p_PHA20')])assert.throws(()=>run(invalid));
-Object.assign(report,{passed:true,selected:slots.length,comparisons,maxError});
-fs.writeFileSync(join(out,'lisa27.json'),JSON.stringify(report,null,2));
-console.log(JSON.stringify(report));
+write('lisa27',{...report,selected:slots.length});

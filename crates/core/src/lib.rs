@@ -40,6 +40,7 @@ pub mod distance22;
 pub mod advanced22;
 pub mod lisa26;
 pub mod lisa27;
+pub mod lisa28;
 pub mod lisa29;
 pub mod moran23;
 pub mod moran24;

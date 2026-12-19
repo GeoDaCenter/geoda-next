@@ -1,0 +1,126 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/20": {
+      "sections": [
+        "1/20.2.1",
+        "1/20.2.1.1",
+        "1/20.3.3",
+        "1/20.3.3.1",
+        "1/20.3.3.2",
+        "1/20.3.3.3",
+        "1/20.4.2",
+        "1/20.4.2.1",
+        "1/20.5.3",
+        "1/20.5.4",
+        "1/20.5.5",
+        "1/20.5.5.1",
+        "1/20.5.5.2"
+      ],
+      "result": {
+        "cases": 12,
+        "peak": 60,
+        "linked": [
+          1,
+          151,
+          20,
+          54
+        ],
+        "printed": {
+          "clusters": 7,
+          "noise": 69,
+          "fit": 0.97,
+          "matched": false
+        },
+        "computed": {
+          "noise": 78,
+          "sizes": [
+            68,
+            41,
+            21,
+            21,
+            20,
+            12
+          ],
+          "fit": 0.966351
+        }
+      }
+    },
+    "1/21": {
+      "sections": [
+        "1/21"
+      ],
+      "result": {
+        "derived": true,
+        "areas": {
+          "n": 77,
+          "r2": 0.9009609304580943,
+          "slope": 0.8966784925470089,
+          "intercept": 1454.7634135504704
+        },
+        "districts": {
+          "n": 9,
+          "r2": 0.9474290580746785,
+          "slope": 0.8103158223301248,
+          "intercept": 40232.711487219145
+        }
+      }
+    },
+    "2/3": {
+      "sections": [
+        "2/3.5.4"
+      ],
+      "result": {
+        "noise": 186,
+        "sizes": [
+          54,
+          13,
+          8
+        ],
+        "fit": 0.710872
+      }
+    },
+    "2/4": {
+      "sections": [
+        "2/4.3.2.1",
+        "2/4.4",
+        "2/4.4.2",
+        "2/4.4.2.1",
+        "2/4.4.2.2",
+        "2/4.4.2.3",
+        "2/4.5.1"
+      ],
+      "result": {
+        "legacyVp": true,
+        "linked": [
+          "185",
+          "75"
+        ],
+        "kl": [
+          0.6921335224274503,
+          0.7615015571972791,
+          0.5157704452836969,
+          0.5348496590668946
+        ],
+        "highRate": 6170
+      }
+    }
+  },
+  "negativeControls": 8,
+  "evidence": {
+    "native-visit26": "ca61f3e504201b36cbe0cbcfbea317abaf8f9078b2c319f8d91eb824f57d2b4a",
+    "web-visit26": "c1dc74d12c009895627260be7ff5efc60e7495797128db452d769da47c4ae238",
+    "density30": "eb36835f7027a09a321b7f753df9aa23f9c0f140899733d922fefb11989c3ba9",
+    "scale26": "71dc8a1cd81142665e007b53ab89107a2e27e64836170ecad6bfc999ad820fa6",
+    "sne31": "8661e5e0fbaddeee18961ce3421d4e4ac8a0968a7c9a3aa66c8c34fc01268083"
+  },
+  "screenshots": {
+    "heat3026": "421299f736b6160f88d88ce87ae1b33f8ddb7ef6e9b411133a0b1783cfefc555",
+    "dbscan3026": "b4f14b0010f50b3ae06aef00a9c5c58cef7482dd85d8c8161bd44127467d34eb",
+    "hdbscan3026": "b3e405d8914df4ac16ba110b547ca422216971328dbb37eaf5c302912f676335",
+    "tsne26": "0d7f3a69620a2d186638928e0815142e38acbc6dbf3a04489c951fc019966155",
+    "areas26": "26515a93557ea22e5e6ba497bf30b3652672753b4c8dd0aefdf8482545e38a2a",
+    "districts26": "b5b44c62fddfbd03adb76ce7c9e5b0fd66d396df936b9a62278ab1c2165e31af"
+  }
+}
