@@ -31,12 +31,16 @@ struct Project {
     background: bool,
     camera: [f32; 3],
     layers: Vec<Saved>,
+    #[serde(default, skip_serializing_if="Vec::is_empty")]
+    associations: Vec<crate::association18::Config>,
 }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Saved {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     analysis: Option<crate::analysis::Config>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    appearance: Option<crate::association18::Appearance>,
     name: String,
     visible: bool,
     opacity: f32,
@@ -49,6 +53,8 @@ struct Saved {
     method: String,
     k: usize,
     breaks: Vec<f64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    profiles: Vec<crate::category18::Definition>,
 }
 fn valid_camera([x, y, z]: [f32; 3]) -> bool {
     (0.0..=1.0).contains(&x) && (0.0..=1.0).contains(&y) && (1.0..=24.0).contains(&z)
@@ -69,6 +75,9 @@ pub struct MergedField {
 #[derive(Deserialize)]
 #[serde(untagged, deny_unknown_fields)]
 pub enum DataEdit {
+    Categories {
+        categories: crate::category18::Save,
+    },
     Variable {
         variable: crate::dataset::variable17::Edit,
     },
@@ -138,7 +147,9 @@ impl Data {
             return Err("Finish the current brush first".into());
         }
         match edit {
+            DataEdit::Categories { categories } => self.save_categories(categories),
             DataEdit::Variable { variable } => {
+                self.validate_associated_field(&variable)?;
                 let (theme, plot) =
                     self.table
                         .edit_variable(variable, &self.theme, self.analysis.is_some())?;
@@ -262,11 +273,19 @@ impl Data {
             .iter()
             .map(|l| {
                 let d = l.data.as_deref().unwrap_or(self);
-                json!({"name":d.name,"visible":l.visible,"opacity":l.opacity,"rows":d.rows.len(),
-                "epsg":d.table.dataset().epsg,"active":l.data.is_none()})
+                let mut layer=json!({"name":d.name,"visible":l.visible,"opacity":l.opacity,"rows":d.rows.len(),
+                "epsg":d.table.dataset().epsg,"active":l.data.is_none()});
+                if self.layers.len()>1 {
+                    layer["fields"]=json!(d.table.dataset().columns);
+                    layer["polygons"]=json!(!d.polygons.is_empty());
+                    if let Some(style)=&d.appearance {layer["appearance"]=json!(style);}
+                }
+                layer
             })
             .collect();
-        json!({"layers":layers,"background":self.background,"coverage":self.coverage(),"camera":self.camera})
+        let mut info=json!({"layers":layers,"background":self.background,"coverage":self.coverage(),"camera":self.camera});
+        if !self.associations.is_empty() { info["associations"]=json!(self.association_config()); }
+        info
     }
 
     fn switch(&mut self, index: usize) {
@@ -276,6 +295,7 @@ impl Data {
         }
         let mut stack = std::mem::take(&mut self.layers);
         let mut next = stack[index].data.take().unwrap();
+        next.associations=std::mem::take(&mut self.associations);
         next.camera = self.camera;
         next.background = self.background;
         std::mem::swap(self, &mut next);
@@ -367,6 +387,33 @@ impl Data {
                     self.layers[i].data.as_mut().unwrap().name = name.to_owned();
                 }
             }
+            "appearance" => {
+                let source=self.layers[i].data.as_mut().ok_or("Style the current map through its legend.")?;
+                let opacity=value.get("opacity").and_then(Value::as_f64).filter(|v|(0.0..=1.0).contains(v)).ok_or("Invalid opacity.")?;
+                let style:Option<crate::association18::Appearance>=serde_json::from_value(value["style"].clone()).map_err(|_|"Invalid layer style.")?;
+                if style.as_ref().is_some_and(|s|s.boundary && (source.polygons.is_empty()||!s.visible)) {
+                    return Err("A map boundary requires visible polygon outlines.".into());
+                }
+                source.appearance=style;
+                self.layers[i].opacity=opacity as f32;
+            }
+            "move" => {
+                let dest=value.as_u64().filter(|&j|j<n as u64).ok_or("Invalid layer position.")? as usize;
+                let mut start=i;
+                while start!=dest {
+                    let next=if start<dest {start+1} else {start-1};
+                    self.layers.swap(start,next);
+                    for link in &mut self.associations {link.move_layer(start,Some(next));}
+                    start=next;
+                }
+            }
+            "associate" => self.set_association(i,value)?,
+            "clear_association" => self.clear_association(i)?,
+            "select_associated" => {
+                self.select_associated(i)?;
+                self.switch(i);
+                return Ok(true);
+            }
             "activate" => {
                 self.switch(i);
                 return Ok(i != active);
@@ -375,12 +422,17 @@ impl Data {
                 if active == i {
                     self.switch(if i == 0 { 1 } else { i - 1 })
                 }
+                self.remove_associated_layer(i);
                 self.layers.remove(i);
                 self.fit();
                 return Ok(i == active);
             }
-            "up" if i + 1 < n => self.layers.swap(i, i + 1),
-            "down" if i > 0 => self.layers.swap(i, i - 1),
+            "up" | "down" => {
+                let j=if action=="up" {i+1} else {i.wrapping_sub(1)};
+                if j>=n {return Err("Layer is already at the edge".into());}
+                self.layers.swap(i,j);
+                for relation in &mut self.associations {relation.move_layer(i,Some(j));}
+            }
             "visible" => self.layers[i].visible = value.as_bool().ok_or("Expected visibility")?,
             "opacity" => {
                 self.layers[i].opacity = value
@@ -430,6 +482,7 @@ impl Data {
                 .collect();
             layers.push(Saved {
                 analysis: d.analysis.as_ref().map(|a| a.config.clone()),
+                appearance: d.appearance.clone(),
                 name: d.name.clone(),
                 visible: l.visible,
                 opacity: l.opacity,
@@ -442,6 +495,7 @@ impl Data {
                 method: t.method.clone(),
                 k: t.k,
                 breaks: t.breaks.clone(),
+                profiles: t.profiles.clone(),
             });
         }
         let project = Project {
@@ -452,6 +506,7 @@ impl Data {
                 1
             },
             active: self.active(),
+            associations: self.association_config(),
             camera: self.camera,
             background: self.background,
             layers,
@@ -494,9 +549,14 @@ impl Data {
             }
             let mut d = Self::new(l.name, Dataset::from_snapshot(l.dataset)?)?;
             d.layers.clear();
+            if l.appearance.as_ref().is_some_and(|s|s.boundary && (d.polygons.is_empty()||!s.visible)) {
+                return Err("Invalid boundary style.".into());
+            }
+            d.appearance=l.appearance;
             if let Some(config) = l.analysis {
                 d.analyze(config)?;
             }
+            d.theme.profiles = l.profiles;
             d.set_theme(&l.x, &l.y, &l.field, &l.method, l.k)?;
             if d.theme.breaks != l.breaks {
                 return Err("Classification changed on restore".into());
@@ -520,6 +580,7 @@ impl Data {
         if d.layers.len() > 1 {
             d.fit()
         }
+        for config in p.associations {d.install_association(config,false)?;}
         d.background = p.background;
         d.camera = p.camera;
         Ok(d)

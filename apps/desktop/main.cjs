@@ -260,7 +260,8 @@ ipcMain.on('layer', (event, epoch, edit) => {
   if (
     !Number.isInteger(index) ||
     !latest.project?.layers[index] ||
-    !['activate', 'visible', 'opacity', 'up', 'down', 'remove', 'camera', 'background'].includes(action)
+    !['activate', 'visible', 'opacity', 'up', 'down', 'remove', 'camera', 'background', 'move', 'appearance',
+      'associate', 'clear_association', 'select_associated'].includes(action)
   )
     return;
   if (
@@ -268,7 +269,9 @@ ipcMain.on('layer', (event, epoch, edit) => {
       value === null ||
       typeof value === 'boolean' ||
       Number.isFinite(value) ||
-      (Array.isArray(value) && value.length === 3 && value.every(Number.isFinite))
+      (Array.isArray(value) && value.length === 3 && value.every(Number.isFinite)) ||
+      (['appearance','associate'].includes(action) && typeof value==='object' &&
+        !Array.isArray(value) && JSON.stringify(value).length<=4096)
     )
   )
     return;
@@ -321,7 +324,7 @@ ipcMain.on('theme', (event, epoch, settings) => {
   const { x, y, field, method, k } = settings;
   if (
     ![x, y, field].every((name) => latest.theme.columns.includes(name)) ||
-    !['quantile', 'equal', 'jenks', 'box15', 'box30'].includes(method) ||
+    !['quantile', 'equal', 'jenks', 'unique', 'box15', 'box30'].includes(method) ||
     (method.startsWith('box') && k !== 6) ||
     !Number.isInteger(k) ||
     k < 2 ||
@@ -330,7 +333,7 @@ ipcMain.on('theme', (event, epoch, settings) => {
     return;
   if (settings.legend !== undefined) {
     const {legend, base} = settings;
-    if (Number.isInteger(legend) && legend >= 0 && legend <= 9 && base === latest.rev)
+    if (Number.isInteger(legend) && legend >= 0 && legend < latest.theme.legend.length && base === latest.rev)
       send({op: 'legend', epoch, base, field, method, k, index: legend});
     return;
   }
@@ -350,21 +353,39 @@ const evidence = [],
   errors = [];
 const click = (id) =>
   win.webContents.executeJavaScript('document.getElementById(' + JSON.stringify(id) + ').click()');
+function tableTool(id) {
+  showTable();
+  const target=table.webContents;
+  const open=()=>{if (!target.isDestroyed()) target.send('table-tool',id);};
+  if (target.isLoadingMainFrame()) target.once('did-finish-load',open);
+  else open();
+}
+function selectionMenu(context) {
+  const {epoch,window} = context;
+  if (closing || loading || !latest || epoch !== latest.epoch) return;
+  const {shapes,mapTools,popupTemplate} = require('../shared/Brush17.cjs');
+  const choose=id=>{
+    if (closing || loading || epoch!==latest?.epoch) return;
+    if (Object.hasOwn(shapes,id)) send({op:'selectionshape',epoch,window,shape:id});
+    else if (id==='indicator') tableTool(id);
+    else if (id==='invert') send({op:'action',epoch,action:'INVERT',base:latest.rev});
+    else if (id==='background') send({op:'layer',epoch,edit:{action:id,index:0,value:!context.background}});
+    else if (Object.hasOwn(mapTools,id)) studies.open(id,mapTools[id][1]);
+  };
+  require('electron').Menu.buildFromTemplate(popupTemplate(context,choose)).popup({window:win});
+}
 const studies = require('./studies.cjs')({
   send,
+  saveShape(epoch, {name,method,epsg}) {
+    return applyEdit(epoch,{name,shape:{kind:'derived',method,epsg}},()=> !closing && latest?.epoch===epoch);
+  },
   saveMds(epoch, {keys,fields}) {
     return applyEdit(epoch,{keys,fields},()=> !closing && latest?.epoch===epoch);
   },
   savePca(epoch, {components,x,options}) {
     return applyEdit(epoch,{components,x,options},()=> !closing && latest?.epoch===epoch);
   },
-  tableTool(id) {
-    showTable();
-    const target=table.webContents;
-    const open=()=>{if (!target.isDestroyed()) target.send('table-tool',id);};
-    if (target.isLoadingMainFrame()) target.once('did-finish-load',open);
-    else open();
-  },
+  tableTool,
   sample: (name) => {
     if (!loading && !pendingCsv && !pendingAnalysis)
       openFile(path.resolve(__dirname, '../../assets/demo', name + '.geojson'));
@@ -453,6 +474,8 @@ ipcMain.once('ready', (event) => {
       pendingEdit = null;
       return;
     }
+    if (line.startsWith('GEODA_SELECTION_MENU '))
+      return selectionMenu(JSON.parse(line.slice('GEODA_SELECTION_MENU '.length)));
     if (line.startsWith('GEODA_ARROW ')) return sql.complete(JSON.parse(line.slice(12)));
     if (line.startsWith('GEODA_STUDY ')) {
       const message = JSON.parse(line.slice('GEODA_STUDY '.length));

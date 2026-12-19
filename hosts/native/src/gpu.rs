@@ -54,6 +54,7 @@ pub struct Gpu {
     quads: Option<g::Buffer>,
     brush: g::RenderPipeline,
     overlay: g::RenderPipeline,
+    association: g::RenderPipeline,
 }
 // All diagnostic windows sample the same selection buffer as ordinary
 // plots. Immutable LISA colors and normalized Moran coordinates are uploaded
@@ -532,7 +533,18 @@ impl Gpu {
             bind_group_layouts: &[&layout],
             push_constant_ranges: &[],
         });
-        let module = device.create_shader_module(g::include_wgsl!("view.wgsl"));
+        let module = device.create_shader_module(g::ShaderModuleDescriptor {
+            label: Some("views"),
+            source: g::ShaderSource::Wgsl(concat!(
+                include_str!("view.wgsl"),
+                include_str!("../../../apps/shared/association18.wgsl")
+            ).into()),
+        });
+        let segments = [g::VertexBufferLayout {
+            array_stride: 32,
+            step_mode: g::VertexStepMode::Instance,
+            attributes: &g::vertex_attr_array![0 => Float32x4, 1 => Float32x4],
+        }];
         let quads = (!crate::enabled("GEODA_LEGACY_DRAW")).then(|| {
             let indices = quad_indices();
             device.create_buffer_init(&BufferInitDescriptor {
@@ -561,7 +573,7 @@ impl Gpu {
                 vertex: g::VertexState {
                     module: &module,
                     entry_point: Some(vert),
-                    buffers: &[],
+                    buffers: if vert=="association_vertex" {&segments} else {&[]},
                     compilation_options: Default::default(),
                 },
                 fragment: Some(g::FragmentState {
@@ -625,6 +637,7 @@ impl Gpu {
             make("whole", "over"),
         );
         let highlights = make("highlight", "orange_dot");
+        let association = make("association_vertex","association_fragment");
         Self {
             instance,
             adapter,
@@ -646,6 +659,7 @@ impl Gpu {
             highlights,
             brush,
             overlay,
+            association,
         }
     }
     pub fn view(&self, window: Window, kind: Kind, data: &Data, base: &Base) -> View {
@@ -766,6 +780,7 @@ impl Gpu {
         dpi: f32,
         damage: Option<[u32; 4]>,
         overlay_brush: bool,
+        association: Option<&g::Buffer>,
     ) {
         let l = v.layout;
         let rect = v.brush.pixels(l);
@@ -809,6 +824,19 @@ impl Gpu {
             let [a, b] = v.scene.scatter();
             params[16] = a as f32;
             params[17] = b as f32;
+        }
+        // Non-histogram views use only the first two count slots (axes).
+        // A directed shape needs both endpoints, not a sorted bounding box.
+        if v.kind != Kind::Histogram {
+            use geoda_plot_core::brush17::BrushShape;
+            params[18] = match v.brush.shape {
+                BrushShape::Rectangle => 0.,
+                BrushShape::Circle => 1.,
+                BrushShape::Line => 2.,
+            };
+            if params[18] > 0. {
+                params[8..12].copy_from_slice(&[x, y, u, w]);
+            }
         }
         if v.kind == Kind::Histogram {
             let (total, selected) = v.scene.histogram(data);
@@ -895,6 +923,11 @@ impl Gpu {
             pass.set_pipeline(&self.overlay);
             pass.draw(0..3, 0..1);
         }
+        if let Some(buffer) = association.filter(|_| v.kind == Kind::Map) {
+            pass.set_pipeline(&self.association);
+            pass.set_vertex_buffer(0,buffer.slice(..));
+            pass.draw(0..4,0..(buffer.size()/32) as u32);
+        }
         if rect.is_some() && overlay_brush {
             pass.set_pipeline(&self.brush);
             pass.draw(0..3, 0..1)
@@ -926,6 +959,14 @@ impl Gpu {
         // All window-local redraws precede ordered transfers and readbacks.
         let mut blit = self.device.create_command_encoder(&Default::default());
         let mut copies = 0;
+        let association = if views.iter().any(|v| v.kind == Kind::Map) {
+            let lines = data.association_segments();
+            (!lines.is_empty()).then(|| self.device.create_buffer_init(&BufferInitDescriptor {
+                label: Some("associated features"),
+                contents: bytemuck::cast_slice(&lines),
+                usage: g::BufferUsages::VERTEX,
+            }))
+        } else { None };
         let mut frames: Vec<g::SurfaceTexture> = Vec::with_capacity(views.len());
         let mut images: Vec<(ImageKey, usize)> = Vec::new();
         for v in views {
@@ -993,6 +1034,7 @@ impl Gpu {
                 && data.rows.len() >= 16_384
                 && data.polygons.is_empty()
                 && !v.overlay
+                && (v.kind != Kind::Map || association.is_none())
                 && frame.texture.usage().contains(g::TextureUsages::COPY_DST)
                 && key.physical.width as u64 * key.physical.height as u64 <= 2_000_000
             {
@@ -1035,7 +1077,7 @@ impl Gpu {
                     });
                     v.stencil = Some(mask.create_view(&Default::default()));
                 }
-                self.draw_view(&mut encoder, &retained, v, data, dpi, damage, false);
+                self.draw_view(&mut encoder, &retained, v, data, dpi, damage, false, None);
                 blit.copy_texture_to_texture(
                     retained.as_image_copy(),
                     frame.texture.as_image_copy(),
@@ -1066,7 +1108,7 @@ impl Gpu {
                 }
                 v.retained = Some(retained);
             } else {
-                self.draw_view(&mut encoder, &frame.texture, v, data, dpi, None, true);
+                self.draw_view(&mut encoder, &frame.texture, v, data, dpi, None, true, association.as_ref());
             }
             #[cfg(feature = "pixel-probe")]
             if dump.is_some()
@@ -1120,6 +1162,27 @@ impl Gpu {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn association_shaders_validate_for_both_hosts() {
+        use g::naga::{front::wgsl, valid::*};
+        for host in [include_str!("view.wgsl"), include_str!("../../../apps/web/renderer.wgsl")] {
+            let source = format!("{host}{}", include_str!("../../../apps/shared/association18.wgsl"));
+            let shader = wgsl::parse_str(&source).unwrap_or_else(|e|panic!("{}",e.emit_to_string(&source)));
+            Validator::new(ValidationFlags::all(), Capabilities::empty())
+                .validate(&shader)
+                .unwrap();
+        }
+    }
+
+    #[test]
+    fn brush_shader_validates_without_a_window_or_device() {
+        use g::naga::{front::wgsl, valid::*};
+        let shader = wgsl::parse_str(include_str!("view.wgsl")).unwrap();
+        Validator::new(ValidationFlags::all(), Capabilities::empty())
+            .validate(&shader)
+            .unwrap();
+    }
 
     #[test]
     fn real_diagnostic_legends_moran_and_camera() {

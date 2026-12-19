@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import {LayerSettings} from './Association18.jsx';
 
 // A pointer drag previews a percentage locally. Publish one edit on release
 // rather than reprojecting all layers for every pixel the thumb travels.
@@ -48,7 +49,8 @@ function Opacity({ value, disabled, commit }) {
 
 // Project order is bottom to top. List the frontmost layer first, but keep
 // option values in project order. Only the active layer drives plots/table.
-export function Layers({ project, onChange, onAdd }) {
+export function Layers({ project, counts, onChange, onAdd }) {
+  const [settings,setSettings]=useState(false);
   if (!project?.layers.length) return null;
   const { layers, coverage, background, camera } = project;
   const index = layers.findIndex((l) => l.active);
@@ -100,7 +102,13 @@ export function Layers({ project, onChange, onAdd }) {
         .gda-layers .gda-layer-actions {gap:3px}
       `}</style>
       {button('add', '+ Layer', 'Add layer', layers.length >= 20, onAdd)}
+      {layers.length>1 && <>
+        {button('settings',counts?.length?'Layers · '+counts.reduce((n,c)=>n+c.related,0)+' linked':'Layers…',
+          'Map Layer Settings',false,()=>setSettings(true))}
+        {settings && <LayerSettings {...{project,counts,onChange}} close={()=>setSettings(false)}/>}
+      </>}
       <select
+        onContextMenu={e=>{if(layers.length>1) {e.preventDefault();setSettings(true);}}}
         id="layer-active"
         aria-label="Active layer for brushing, plots and table"
         title={current.name + ' · ' + current.rows.toLocaleString() + ' observations'}

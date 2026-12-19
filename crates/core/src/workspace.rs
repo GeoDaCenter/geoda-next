@@ -2,6 +2,7 @@
 //! replies are JSON except for the hot selection path, which exposes a
 //! borrowed u32 slot buffer. File bytes follow the header without base64.
 use crate::{
+    brush17::BrushShape,
     dataset::Dataset,
     model::{Data, Kind, Layout},
     selection::Mode,
@@ -57,6 +58,9 @@ enum Request {
         k: usize,
         index: usize,
     },
+    Categories {
+        edit: crate::category18::Edit,
+    },
     Theme {
         x: String,
         y: String,
@@ -89,12 +93,16 @@ enum Request {
         mode: String,
     },
     Preview {
+        #[serde(default)]
+        shape: BrushShape,
         view: usize,
         size: [f32; 2],
         a: [f32; 2],
         b: [f32; 2],
     },
     Finish {
+        #[serde(default)]
+        shape: BrushShape,
         view: usize,
         size: [f32; 2],
         a: [f32; 2],
@@ -114,6 +122,7 @@ struct Workspace {
     input: Vec<u8>,
     output: Vec<u8>,
     selected: Vec<u32>,
+    association: Vec<[f32;8]>,
 }
 thread_local! {static WORK:RefCell<Workspace>=RefCell::default();}
 
@@ -247,6 +256,10 @@ impl Workspace {
                     k,
                     index,
                 } => d.select_legend(&base, &field, &method, k, index)?,
+                Request::Categories { edit } => {
+                    d.edit_categories(edit)?;
+                    changed_scene = true;
+                }
                 Request::Theme {
                     x,
                     y,
@@ -303,9 +316,9 @@ impl Workspace {
                     d.table.store.begin(rev, mode).map_err(|e| e.to_string())?;
                     return Ok(Value::Null);
                 }
-                Request::Preview { view, size, a, b }
+                Request::Preview { view, size, a, b, shape }
                 | Request::Finish {
-                    view, size, a, b, ..
+                    view, size, a, b, shape, ..
                 } => {
                     let kind = *[
                         Kind::Map,
@@ -317,7 +330,11 @@ impl Workspace {
                     ]
                     .get(view)
                     .ok_or("Invalid view")?;
-                    if !size.iter().all(|v| v.is_finite() && *v > 0.) {
+                    if !size.iter().all(|v| v.is_finite() && *v > 0.)
+                        || !a.iter().chain(&b).all(|v| v.is_finite())
+                        || (kind == Kind::Histogram && shape != BrushShape::Rectangle)
+                    {
+                        let _ = d.table.store.cancel();
                         return Err("Invalid viewport".into());
                     }
                     if (kind.is_spatial() && d.analysis.is_none())
@@ -337,7 +354,7 @@ impl Workspace {
                         scale: [size[0] * z, size[1] * z],
                     };
                     let click = matches!(cmd, Request::Finish { click: true, .. });
-                    let hits = d.hits(kind, layout, a, b, click);
+                    let hits = d.shape_hits(kind, layout, a, b, click, shape);
                     if matches!(cmd, Request::Finish { .. }) {
                         d.table.store.finish(&hits)
                     } else {
@@ -374,6 +391,13 @@ impl Workspace {
             "selectedCount":self.selected.len(),"undo":store.can_undo(),"statistics":d.plot.statistics(),"bins":d.plot.counts().1});
         if let Some(counts) = d.theme.box_counts(store.bits()) {
             reply["legendCounts"] = json!(counts);
+        }
+        if !d.associations.is_empty() {
+            self.association=d.association_segments();
+            reply["associationLength"]=json!(self.association.len()*8);
+            reply["associationCounts"]=d.association_counts();
+        } else if !self.association.is_empty() {
+            self.association=Vec::new();
         }
         if settings {
             reply["project"] = d.metadata();
@@ -459,6 +483,10 @@ pub extern "C" fn reply_len() -> usize {
 
 // Copy before the next dispatch. The Worker transfers its copy to the UI,
 // never the underlying Wasm memory. Only selection replies carry the count.
+#[no_mangle]
+pub extern "C" fn association_ptr() -> usize {
+    WORK.with(|w| w.borrow().association.as_ptr() as usize)
+}
 #[no_mangle]
 pub extern "C" fn selected_slots_ptr() -> usize {
     WORK.with(|w| w.borrow().selected.as_ptr() as usize)

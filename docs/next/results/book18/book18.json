@@ -1,0 +1,85 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/2": {
+      "sections": [
+        "1/2.4.1.1",
+        "1/2.4.1.2",
+        "1/2.4.1.3",
+        "1/2.5.3",
+        "1/2.5.4.1"
+      ],
+      "result": {
+        "files": 14,
+        "gestures": 6,
+        "checks": 42
+      }
+    },
+    "1/3": {
+      "sections": [
+        "1/3.2.3",
+        "1/3.3.1",
+        "1/3.3.1.1",
+        "1/3.3.2",
+        "1/3.3.2.1",
+        "1/3.4.2",
+        "1/3.7.1",
+        "1/3.7.2"
+      ],
+      "result": {
+        "centers": 77,
+        "cells": 77,
+        "edges": 76,
+        "assigned": 1409,
+        "unmatched": 3
+      }
+    },
+    "2/3": {
+      "sections": [
+        "2/3.2.2",
+        "2/3.2.2.1"
+      ],
+      "result": {
+        "fields": 10,
+        "saved": [
+          2.262443786441298,
+          0.43330507340860097
+        ]
+      }
+    },
+    "2/4": {
+      "sections": [
+        "2/4.4.2.1",
+        "2/4.4.2.2",
+        "2/4.4.2.3",
+        "2/4.4.3.1",
+        "2/4.5.1",
+        "2/4.5.2"
+      ],
+      "result": {
+        "presets": 4,
+        "rows": 261,
+        "cppExactRows": 259,
+        "fullSampleCppExact": false
+      }
+    }
+  },
+  "negativeControls": 5,
+  "evidence": {
+    "native-visit18": "852d2e6e9cba66e0dd65bb6ee8e42eaaf5da66892924d3ed28a8460c9f96f662",
+    "web-visit18": "2ead9e55572e85ca3ab6d44636292a60e40663784728492d29fb071cb3e42cf6",
+    "geometry18": "848af9fe92778bcc3339cb1da13dba08ae6fe23a14daa6df0f4c5e934b27f0b0",
+    "assign18": "17c4f29da8bcec12eb4bdae3749a5377acc0cfbe793661cb3ca10da0aed9730c",
+    "brush17": "237a008c9d114ecad5e8a7b7b10e1373077b6d65a8cb4bf49f4b4cfb3d4769dd",
+    "export17": "a4d5885493e7bb594f14e02dbe92803be4b11ce449de8a8fdfac0573bb7ee7cd",
+    "sne18": "9981517cbc35770b50119a7a13bc1c6c0eeee75740be8d2e1333b39406c121e6"
+  },
+  "screenshots": {
+    "centroid18": "c0ed2eccaef99dde6160f5e6f7db62a6255ad1225ba4d9c7c6ca4ad4a4d0ed7e",
+    "mean18": "dbb2e2b97722c679078606292146bb291a87886a9314912f0c3a6d25a0fbfbf8",
+    "tree18": "157ceab33c91b04efae76edd5dccf4ad3457b3aa52412eb6decf2ebcd88cce65",
+    "thiessen18": "64e764ddabaa63b6d1b12e14e9bc52030d16b97c9c1b2cf9664061a7eaea6c5c",
+    "mds18": "69d156ade2697ee72df4fda5380780338d31396db329dd009f5c24b79cc3c56a"
+  }
+}

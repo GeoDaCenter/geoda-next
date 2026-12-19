@@ -1,9 +1,9 @@
-//! One retained rectangle per viewport. Committed corners live in data
+//! One retained shape per viewport. Committed endpoints live in data
 //! coordinates, so resizing keeps the same brush on the data.
 //! Drag offsets use logical pixels relative to the initial press. Computing
 //! each step from this snapshot avoids cumulative rounding and undo entries.
 use crate::{model::Layout, App, Base, Kind, Mode};
-use geoda_plot_core::selection::SelectionStore;
+use geoda_plot_core::{brush17::BrushShape, selection::SelectionStore};
 
 type Point = [f32; 2];
 type Rect = [Point; 2];
@@ -22,6 +22,7 @@ fn ordered([a, b]: Rect) -> [f32; 4] {
 
 #[derive(Default)]
 pub struct Brush {
+    pub shape: BrushShape,
     retained: Option<Rect>,
     drag: Option<Drag>,
 }
@@ -54,10 +55,8 @@ impl Brush {
     }
 
     fn inside(&self, layout: Layout, p: Point) -> Option<Rect> {
-        self.pixels(layout).filter(|&rect| {
-            let [x0, y0, x1, y1] = ordered(rect);
-            (x0..=x1).contains(&p[0]) && (y0..=y1).contains(&p[1])
-        })
+        self.pixels(layout)
+            .filter(|&[a, b]| self.shape.region(a, b).movable(p))
     }
 
     fn begin(
@@ -89,6 +88,7 @@ impl Brush {
     // Keep the historical replay's fixed anchor, final frame without an
     // overlay, and existing selection-store timing for benchmark continuity.
     pub fn scripted(&mut self, press: Point) {
+        self.shape = BrushShape::Rectangle;
         self.drag = Some(Drag {
             press,
             moving: None,
@@ -136,7 +136,7 @@ impl App {
     pub(super) fn reset_brushes(&mut self) {
         debug_assert!(!self.data.table.store.is_active());
         for v in &mut self.views {
-            v.brush = Brush::default();
+            v.brush.retained = None;
         }
     }
 
@@ -170,7 +170,9 @@ impl App {
             }
             return;
         };
-        let hits = self.data.hits(v.kind, v.layout, a, b, click);
+        let hits = self
+            .data
+            .shape_hits(v.kind, v.layout, a, b, click, v.brush.shape);
         self.data.calls += 1;
         if released {
             self.data.table.store.finish(&hits).unwrap();
@@ -203,9 +205,49 @@ impl App {
         } else {
             let store = &mut self.data.table.store;
             store.clear(store.revision()).unwrap();
-            self.views[i].brush = Brush::default();
+            self.views[i].brush.retained = None;
             self.link();
         }
+    }
+
+    pub(super) fn selection_menu(&mut self, i: usize) {
+        // Preserve right-click dismissal of the outline without clearing
+        // selections in any linked view. Histogram tools remain rectangular.
+        self.dismiss(i);
+        let v = &self.views[i];
+        if v.kind == Kind::Histogram || self.data.table.store.is_active() {
+            return;
+        }
+        println!(
+            "GEODA_SELECTION_MENU {}",
+            serde_json::json!({
+                "epoch": self.epoch.to_string(),
+                "window": u64::from(v.window.id()).to_string(),
+                "shape": v.brush.shape, "map": v.kind.is_map(),
+                "background": self.data.background,
+            })
+        );
+    }
+
+    pub(super) fn set_brush_shape(
+        &mut self,
+        window: &str,
+        shape: BrushShape,
+    ) -> Result<(), String> {
+        let v = self
+            .views
+            .iter_mut()
+            .find(|v| u64::from(v.window.id()).to_string() == window)
+            .ok_or("The selected window has closed")?;
+        if v.kind == Kind::Histogram || self.data.table.store.is_active() {
+            return Err("Choose an idle map or scatter plot".into());
+        }
+        v.brush = Brush {
+            shape,
+            ..Default::default()
+        };
+        v.window.request_redraw();
+        Ok(())
     }
 
     // Test coordinates are relative to plot axes or the map extent. Use
@@ -231,6 +273,12 @@ impl App {
         }
         let seq = self.seq;
         match phase {
+            "shape" => {
+                let id = u64::from(self.views[i].window.id()).to_string();
+                let shape =
+                    serde_json::from_value(serde_json::json!(words.next().unwrap())).unwrap();
+                self.set_brush_shape(&id, shape).unwrap();
+            }
             "down" => {
                 let mode = match words.next().unwrap_or("replace") {
                     "replace" => Mode::Replace,
@@ -286,8 +334,41 @@ mod tests {
 
     fn saved() -> Brush {
         Brush {
+            shape: BrushShape::Rectangle,
             retained: Some([[0.75, 0.5], [0.25, 0.25]]),
             drag: None,
+        }
+    }
+
+    #[test]
+    fn circle_and_line_keep_direction_and_preserve_linked_selection_on_cancel() {
+        for shape in [BrushShape::Circle, BrushShape::Line] {
+            let mut b = Brush {
+                shape,
+                ..Default::default()
+            };
+            let mut store = SelectionStore::new(3);
+            assert!(b.begin(&mut store, L, [112., 64.], Mode::Replace));
+            let start = [[112., 64.], [80., 96.]];
+            assert_eq!(b.step(L, start[1], true), Some((start, false)));
+            store.finish(&[0, 2]).unwrap();
+            let middle = [96., 80.];
+            assert!(b.movable(L, middle));
+            assert_eq!(b.movable(L, [80., 64.]), shape == BrushShape::Circle);
+            assert!(b.begin(&mut store, L, middle, Mode::Add));
+            let shifted = [[144., 48.], [112., 80.]];
+            assert_eq!(b.step(L, [128., 64.], false), Some((shifted, false)));
+            store.preview(&[1]).unwrap();
+            assert_eq!(store.bits(), &[0, 1, 0]);
+            assert!(b.cancel(&mut store));
+            assert_eq!(store.bits(), &[1, 0, 1]);
+            assert_eq!(b.pixels(L), Some(start));
+            assert!(b.begin(&mut store, L, middle, Mode::Subtract));
+            assert_eq!(b.step(L, [128., 64.], true), Some((shifted, false)));
+            store.finish(&[1]).unwrap();
+            assert_eq!(b.pixels(L), Some(shifted));
+            store.undo(store.revision()).unwrap();
+            assert_eq!(store.bits(), &[1, 0, 1]);
         }
     }
 

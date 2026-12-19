@@ -1,0 +1,151 @@
+import React, { useMemo, useRef, useState } from 'react';
+import { useBrush } from './Brush.jsx';
+import { wardTree } from './ward-tree.mjs';
+
+export const communityFields='INCPERCAP Und20 Ov65 Minrty Unemprt Noveh Lt_high Rentocc Rntburd Noeng'.split(' ');
+export const hierarchyDefaults=chapter=>({linkage:'ward',distance:'euclidean',transform:'zscore',order:chapter?'size':'source'});
+const links={single:'Single-linkage',ward:"Ward’s-linkage",complete:'Complete-linkage',average:'Average-linkage'};
+const transforms={zscore:'Standardize (Z)',mad:'Standardize (MAD)',raw:'Raw',range:'Range Standardize',adjust:'Range Adjust',demean:'Demean'};
+const distances={euclidean:'Euclidean',manhattan:'Manhattan'};
+export const describe=({linkage,transform,distance})=>[links[linkage],transforms[transform],distances[distance]];
+
+export function HierarchySettings({options,change}){
+  const select=(field,title,values,disabled=false)=><div>
+    <span id={'hierarchy-'+field+'-label'}>{title}</span>
+    <select id={'hierarchy-'+field} aria-labelledby={'hierarchy-'+field+'-label'} value={options[field]} disabled={disabled}
+      onChange={e=>change({...options,[field]:e.target.value,...(field==='linkage' && e.target.value==='ward'?{distance:'euclidean'}:{})})}>
+      {Object.entries(values).map(([value,label])=><option key={value} value={value}>{label}</option>)}
+    </select>
+  </div>;
+  return <section aria-label="Hierarchical Clustering Settings">
+    {select('transform','Transformation',transforms)}
+    {select('linkage','Linkage method',links)}
+    {select('distance','Distance Function',distances,options.linkage==='ward')}
+    {select('order','Cluster labels',{size:'Largest cluster first',source:'First observation first'})}
+    <small>{options.linkage==='ward'?'Ward minimizes the increase in within-cluster sum of squares.':'Up to 5,000 observations.'}</small>
+  </section>
+}
+
+export function saveMembership(keys,result,field){
+  return {model:'save_mds',keys,fields:[{field:field.trim(),values:result.labels}]};
+}
+export function SaveHierarchy({data,result,run}){
+  const [name,setName]=useState('CL'+result.options.linkage);
+  const [saving,busy]=useState(false),[error,fail]=useState('');
+  async function save(e){
+    const map=e.currentTarget.closest('article').querySelector('#model-chart');
+    map?.scrollIntoView({block:'center'});
+    busy(true);fail('');
+    try{
+      await run(saveMembership(data.keys,result,name));
+
+    }catch(e){fail(e.message)}
+    finally{busy(false)}
+  }
+  return <section>
+    <div style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap',marginTop:12}}>
+      <label htmlFor="hierarchy-field">Save Cluster in Field</label>
+      <input id="hierarchy-field" value={name} style={{margin:0,width:118}} disabled={saving} onChange={e=>setName(e.target.value)}/>
+      <button id="hierarchy-save" type="button" disabled={saving || !name.trim()} onClick={save}>Save / Show Map</button>
+    </div>
+    {error && <p role="alert">{error}</p>}
+  </section>
+}
+
+// The shared tree lays out merge heights vertically. GeoDa draws leaves
+// on the right, so rotate the distances and keep the same slot order.
+const horizontal=y=>20+2.7*(y-12);
+export function cutPosition(merges,n,k){
+  const max=merges.at(-1)[2] || 1;
+  const x=index=>452-432*Math.sqrt((merges[index]?.[2]||0)/max);
+  return (x(n-k-1)+x(n-k))/2;
+}
+export function cutFromPosition(result,x){
+  let best=result.k;
+  const distance=k=>Math.abs(cutPosition(result.merges,result.n,k)-x);
+  for (const {k} of result.cuts) if(distance(k)<distance(best))best=k;
+  return best;
+}
+export function recut(latest,k){
+  const row=latest.result.cuts?.find(c=>c.k===k);
+  if(!row)return latest;
+  return {config:{...latest.config,k},result:{...latest.result,...row}};
+}
+export function leafSlots(tree,[left,top,right,bottom],height){
+  if(left>486 || right<454)return [];
+  const step=height/(tree.leaves-1);
+  return tree.order.filter(slot=>{
+    const y=10+step*tree.bucket[slot];
+    return y>=top && y<=bottom;
+  });
+}
+export function Dendrogram({result:r,keys,selected,onSelect,onPreview,onCancel,onCut,dot,highlight,mode}){
+  const {n,merges,labels}=r;
+  const tree=useMemo(()=>wardTree({n,merges,labels}),[n,merges,labels]);
+  const drag=useRef(null);
+  const height=Math.max(215,tree.leaves*5.5);
+  const y=node=>10+height*(node.x-8)/484;
+  const prefix=new Uint32Array(tree.leaves+1);
+  const bins=Array.from({length:tree.leaves},()=>[]);
+  for(const id of tree.order)bins[tree.bucket[id]].push(id);
+  for(const id of selected)prefix[tree.bucket[id]+1]++;
+  for(let j=1;j<prefix.length;j++)prefix[j]+=prefix[j-1];
+  const brush=useBrush(tree,area=>leafSlots(tree,area,height),{onSelect,onPreview,onCancel},
+    (_,i)=>i===undefined?[]:bins[tree.bucket[+i]]);
+  const x=cutPosition(merges,n,r.k);
+  const interactive=!!r.cuts?.length && !!onCut;
+  function shift(e){
+    if(!drag.current || drag.current.id!==e.pointerId)return;
+    e.stopPropagation();
+    const svg=e.currentTarget.ownerSVGElement;
+    const local=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+    const k=cutFromPosition(r,local.x);
+    if(k!==r.k)onCut(k);
+  }
+  return <>
+    <h3>Dendrogram</h3>
+    {tree.leaves<n && <p>Showing the top {tree.edges.length} merges. Each rectangle represents a branch.</p>}
+    {interactive && <p>Drag the dashed cut line or change Number of Clusters. Brush the rectangles on the right or click a branch.</p>}
+    {!r.cuts?.length && r.options && <p>Choose the number of clusters and run again to change this cut.</p>}
+    <svg className="md-tree" {...brush.bind} viewBox={'0 0 500 '+(height+20)}
+      style={{...brush.bind.style,maxHeight:Math.min(900,height+60)}} aria-label="Select a branch">
+      {tree.edges.map(({left,right,parent},i)=>{
+        const edge=node=>{
+          const active=prefix[node.after]>prefix[node.first];
+          return <path d={'M'+horizontal(node.y)+' '+y(node)+'H'+horizontal(parent.y)+'V'+y(parent)}
+            strokeWidth={active?2:1.2} stroke={active?highlight:node.label?dot(node.label):'#7b91a1'}
+            fill="none" onPointerDown={e=>e.stopPropagation()}
+            onClick={e=>onSelect(tree.order.slice(node.start,node.end),mode(e))}>
+            <title>{(node.end-node.start)+' observations'}</title>
+          </path>;
+        };
+        return <g key={i}>{edge(left)}{edge(right)}</g>;
+      })}
+      {bins.map((ids,i)=>{
+        const active=prefix[i+1]>prefix[i];
+        const step=height/(bins.length-1),h=Math.min(15,step*.86);
+        return <rect key={i} data-leaf={i} data-slot={ids[0]} x={454} y={10+step*i-h/2} width={32} height={h}
+          fill={active?highlight:dot(labels[ids[0]])} opacity={selected.size&&!active ? .48 : 1}>
+          <title>{'Cluster '+labels[ids[0]]+' · '+(ids.length===1?'ID '+keys[ids[0]]:ids.length+' observations')}</title>
+        </rect>;
+      })}
+      {brush.overlay}
+      {interactive && <g role="slider" data-cut={r.k} tabIndex={0} aria-label="Dendrogram cut"
+        aria-valuenow={r.k} aria-valuemin={2} aria-valuemax={r.cuts.at(-1).k}
+        onKeyDown={e=>{
+          const delta={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.key];
+          if(delta){e.preventDefault();e.stopPropagation();onCut(Math.min(r.cuts.at(-1).k,Math.max(2,r.k+delta)));}
+        }}
+        onPointerDown={e=>{e.stopPropagation();e.currentTarget.setPointerCapture(e.pointerId);drag.current={id:e.pointerId,k:r.k}}}
+        onPointerMove={shift}
+        onPointerUp={e=>{shift(e);drag.current=null}}
+        onPointerCancel={()=>{if(drag.current)onCut(drag.current.k);drag.current=null}}
+        onLostPointerCapture={()=>{drag.current=null}}
+        style={{cursor:'ew-resize',outlineOffset:2}}>
+        <line x1={x} x2={x} y1={3} y2={height+17} stroke="#bf3546" strokeWidth={1.8} strokeDasharray="6 3"/>
+        <line x1={x} x2={x} y1={3} y2={height+17} stroke="transparent" strokeWidth={14}/>
+        <title>{'Cut at '+r.k+' clusters'}</title>
+      </g>}
+    </svg>
+  </>;
+}

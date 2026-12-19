@@ -1,0 +1,41 @@
+{
+  "passed": true,
+  "source": "https://lanselin.github.io/introbook_vol1/points2polygons.html",
+  "sha256": "2e8ee2fdf53ebb140ca3d385ff043dcfcfb952a6ba70cf5f0584d6a186140d9d",
+  "epsg": 32616,
+  "areas": 77,
+  "sites": 77,
+  "edges": 76,
+  "cells": 77,
+  "gwt": {
+    "id": "GEOID",
+    "links": 152
+  },
+  "linked": [
+    "35",
+    "4",
+    "31"
+  ],
+  "numericComparisons": 212434,
+  "tolerance": 0.000001,
+  "reference": {
+    "maxErrorMeters": {
+      "means": 0.00018121115865567803,
+      "centroids": 0.00018115900458401567,
+      "afterSave": 0.00026151817323900276,
+      "edges": 0.0000013265757843328174
+    },
+    "area": 1247934201.3195221,
+    "coverError": 1.432187701766452e-14,
+    "overlap": 2.5646151868841116e-14,
+    "length": 189111.59897575478,
+    "firstMean": [
+      448841.3414542407,
+      4631774.544419356
+    ],
+    "firstCentroid": [
+      448630.40874398645,
+      4631654.816269452
+    ]
+  }
+}

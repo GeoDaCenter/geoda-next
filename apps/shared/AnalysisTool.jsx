@@ -7,6 +7,7 @@ const advanced = { ...profiles, ...extensions };
 import commands from './commands.json';
 import { Parameters, Playback, Regions, RegionAudit, optionsForRun, swatch } from './Advanced.jsx';
 import { exportCSV } from './Models.jsx';
+import { SneSettings, snePresets, sneOptions } from "./SNE18.jsx";
 import { MdsSettings, MdsResults, mdsDefaults, grouped, project3D } from './MDS17.jsx';
 import { PcaAxes, PcaResults, PcaSettings, ContributionPlot, reverseVertical } from './PCA17.jsx';
 
@@ -371,10 +372,12 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
       : tools[kind],
     columns = Object.keys(data.columns);
   const pca = kind==='pca', mds=kind==='mds', embedding=pca||mds;
+  const tsne=kind==='tsne';
+  const banks=['CAPRAT13','Z_13','LIQASS_13','NPL_13','LLP_13','INTR_13','DEPO_13','EQLN_13','SERV_13','EXPE_13'];
+  const chapter=(embedding || tsne) && banks.every(f=>columns.includes(f));
   const init = () => {
+    if (chapter) return banks;
     if (embedding) {
-      const defaults=['CAPRAT13','Z_13','LIQASS_13','NPL_13','LLP_13','INTR_13','DEPO_13','EQLN_13','SERV_13','EXPE_13'];
-      if (defaults.every(f=>columns.includes(f))) return defaults;
       if (!config.x.every(f=>columns.includes(f))) return columns.slice(0,2);
     }
     if (!extra) return config.x.map((x, i) => (columns.includes(x) ? x : columns[i % columns.length]));
@@ -383,7 +386,7 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
   };
   const defaults = () =>
     Object.fromEntries(
-      Object.entries(config.options).map(([k, v]) => [
+      Object.entries(tsne && chapter ? {...config.options,...snePresets[0].params} : config.options).map(([k, v]) => [
         k,
         k === 'keys' && !v.split(', ').every((s) => data.keys.includes(s))
           ? data.keys.slice(0, v.split(', ').length).join(', ')
@@ -401,6 +404,8 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
   const [angles,setAngles]=useState([0,0]);
   const [reverse,setReverse]=useState(false);
   const [mdsOptions,setMdsOptions]=useState(mdsDefaults);
+  const initialSne={localFit:chapter,neighbors:6,ties:'first'};
+  const [sne,setSne]=useState(initialSne);
   const [categoryName,setCategory]=useState('');
   const category=useMemo(()=>grouped(data,categoryName),[data,categoryName]);
   const [dimension, mapDimension] = useState(-1);
@@ -432,7 +437,7 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
         model: config.id.startsWith('1.') ? 'spatial_tool' : 'cluster_tool',
         method: kind,
         x: fields,
-        options: pca ? pcaOptions : mds && (fields.length>2 || mdsOptions.power || mdsOptions.match || mdsOptions.algorithm!=='classic' || mdsOptions.transform!=='z' || mdsOptions.dimensions!==2)
+        options: tsne ? sneOptions(options,sne) : pca ? pcaOptions : mds && (fields.length>2 || mdsOptions.localFit || mdsOptions.power || mdsOptions.match || mdsOptions.algorithm!=='classic' || mdsOptions.transform!=='z' || mdsOptions.dimensions!==2)
           ? {...mdsOptions,neighbors:Number(mdsOptions.neighbors),iterations:Number(mdsOptions.iterations),epsilon:Number(mdsOptions.epsilon)} : options,
       });
       if (answer.values && answer.values.length !== data.keys.length) throw Error('Row count changed');
@@ -449,17 +454,18 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
       (result?.mds?.third && angles.some(Boolean) ? project3D(result,angles) :
         result?.mds?.third && axes[1]===2 ? result.coordinates.map((p,i)=>[p[axes[0]],result.mds.third[i]]) : result?.pca && (axes[0]!==0 || axes[1]!==1)
         ? result.coordinates.map((pair,i)=>axes.map(axis=>axis<2 ? pair[axis] : result.pca.remaining[axis-2][i]))
-        : result?.coordinates) ||
+        : tsne ? result?.points : result?.coordinates) ||
       (result && kind === 'dbscan' ? data.keys.map((_, i) => fields.map((f) => data.columns[f][i])) : null),
     [result, kind, fields, data, axes, angles]
   );
   const coords=useMemo(()=>reverse ? reverseVertical(baseCoords) : baseCoords,[reverse,baseCoords]);
-  const spatialScores = coords && (kind === 'pca' || kind === 'mds') &&
+  const spatialScores = coords && (embedding || (tsne && coords.length<=5000)) &&
     data.geometry?.some(g=>g?.type==='MultiPolygon' || g?.type==='Point');
   const mapped = useMemo(()=>{
     if (!spatialScores || dimension < 0) return null;
-    if (dimension===2 && result?.mds?.intersection) {
-      const {card,neighbors}=result.mds.intersection;
+    const fit=result?.mds?.intersection || result?.intersection;
+    if (dimension===2 && fit) {
+      const {card,neighbors}=fit;
       const levels=[...new Set(card)].sort((a,b)=>a-b);
       return {values:card,neighbors,metrics:{'断点':levels.slice(0,-1)}};
     }
@@ -533,6 +539,9 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
               >
                 + Add Variable
               </button>
+              {tsne && <SneSettings columns={columns} options={sne} rows={data.keys.length}
+                setOptions={value=>{clear();setSne(value)}}
+                preset={value=>{clear();setParams({...config.options,...value,seed:params.seed})}}/>}
               <Parameters
                 columns={columns}
                 kind={kind}
@@ -587,6 +596,7 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
                 setFields(init());
                 setParams(defaults());
                 if (mds) {setMdsOptions(mdsDefaults);setCategory('');}
+                if (tsne) {setSne(initialSne);setCategory('');}
                 if (pca) setPcaOptions({solver:'SVD',transform:'z'});
               }}
             >
@@ -684,13 +694,14 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
                 {...{ data, selected: active, onSelect, onPreview, onCancel, mode, values: result.values }}
               />
             )}
-            {kind === 'tsne' && (
+            {tsne && !mapped && (
               <Playback result={result}>
                 {(points) => (
                   <Scatter
                     coords={points}
                     keys={data.keys}
                     axis="t-SNE 1 × 2"
+                    pointColors={category?.colors}
                     selected={active}
                     {...{ onSelect, onPreview, onCancel }}
                   />
@@ -700,7 +711,7 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
             {Object.hasOwn(commands.Rates, kind) && (
               <RateMap {...{ result, fields, data, onSelect, onPreview, onCancel }} selected={active} />
             )}
-            {result.mds && <MdsResults {...{result,run,data,category,setCategory,axes,chooseAxes,onSelect,angles,setAngles}}
+            {(result.mds || tsne) && <MdsResults {...{result,run,data,category,setCategory,axes,chooseAxes,onSelect,angles,setAngles}}
               showMap={()=>mapDimension(2)}/>}
             {result.pca && <>
               <PcaResults fields={fields} options={pcaOptions} run={run} fit={result.pca}/>
@@ -721,7 +732,7 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
             )}
             {mapped && <RateMap key={dimension} {...{fields,data,onSelect,onPreview,onCancel}}
               selected={active} result={mapped} />}
-            {!mapped && coords && coords.length <= 5000 && (
+            {!tsne && !mapped && coords && coords.length <= 5000 && (
               <div className="aplot">
                 <Scatter
                   coords={coords}

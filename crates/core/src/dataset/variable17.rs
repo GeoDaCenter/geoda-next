@@ -417,7 +417,7 @@ impl Dataset {
             let x = resolve(&theme.x, 0);
             let y = resolve(&theme.y, 1);
             let field = resolve(&theme.field, 0);
-            let next = Theme::new(self, &x, &y, &field, &theme.method, theme.k)?;
+            let next = Theme::build(self, &x, &y, &field, &theme.method, theme.k, theme.profiles.clone())?;
             let plot = Plot::from_dataset(self, &x, &y, 8)?;
             self.x_name = resolve(&self.x_name, 0);
             self.y_name = resolve(&self.y_name, 1);

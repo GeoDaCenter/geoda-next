@@ -1,3 +1,4 @@
+import geometry from '../shared/geometry18.json';
 import samples from '../shared/samples.json';
 import { createPortal } from 'react-dom';
 import React, { useState, useRef, useEffect } from 'react';
@@ -93,6 +94,13 @@ export function Studies({ state, query, send, disabled, onSample }) {
       window.removeEventListener('keydown', cancel);
     };
   }, []);
+  useEffect(()=>{
+    const launch=e=>{
+      if(!disabled && Object.hasOwn(geometry,e.detail)) open(e.detail,e.detail==='centers'?'mean':'display');
+    };
+    window.addEventListener('geoda-map-options',launch);
+    return ()=>window.removeEventListener('geoda-map-options',launch);
+  },[disabled]);
   function open(kind, facet) {
     setMenu(null);
     if (Object.hasOwn(commands['Sample Data'], kind)) return onSample(kind);
@@ -164,6 +172,15 @@ export function Studies({ state, query, send, disabled, onSample }) {
                   <button data-command="tools-join" onClick={()=>open('table-join')}>Spatial Join</button>
                   <button data-command="tools-dissolve" onClick={()=>open('table-spatial')}>Dissolve</button>
                 </>}
+                {title==='Map' && Object.entries(geometry).map(([kind,{label,actions}])=>(
+                  <details key={kind}>
+                    <summary data-command={'map-'+kind}>{label}</summary>
+                    {Object.entries(actions).map(([action,text])=>(
+                      <button type="button" key={action} data-command={'map-'+kind+'-'+action}
+                        onClick={()=>open(kind,action)}>{text}</button>
+                    ))}
+                  </details>
+                ))}
                 {title==='Map' && <details>
                   <summary data-command="maps">Rates-Calculated Map</summary>
                   {Object.entries(groups.Rates).filter(([id])=>id!=='change').map(([id,label])=>(

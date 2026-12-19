@@ -1,7 +1,9 @@
 //! Numeric operations in project row order. No UI or platform dependencies.
 pub mod analysis;
+pub mod association18;
 mod azp;
 pub mod cluster;
+pub mod category18;
 pub mod csv;
 pub mod dataset;
 pub mod gal;
@@ -9,6 +11,7 @@ mod lesson_cluster;
 mod lesson_spatial;
 pub mod lisa;
 pub mod lowess;
+pub mod brush17;
 pub mod model;
 pub mod ols;
 pub mod polygon;

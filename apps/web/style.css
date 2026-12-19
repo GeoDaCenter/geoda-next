@@ -190,6 +190,34 @@ canvas {
   color: #872e16;
   background: #ffeadb;
 }
+
+/* Native-style plot options. Keep keyboard focus visible at any zoom. */
+#brush-menu {
+  position:fixed;
+  z-index:40;
+  width:min(224px,calc(100vw - 8px));
+  max-height:calc(100vh - 8px);
+  padding:5px;
+  overflow:auto;
+  background:white;
+  border:1px solid #bfcfdb;
+  border-radius:8px;
+  box-shadow:0 10px 30px #18324730;
+}
+#brush-menu strong { display:block; padding:5px 10px; color:#426077; font-size:12px; }
+#brush-menu button {
+  display:block; position:relative;
+  border:0; border-radius:4px; background:none;
+  width:100%; height:28px; padding:0 10px 0 26px;
+  text-align:left; color:inherit; font:inherit; cursor:pointer;
+}
+#brush-menu button:hover,#brush-menu button:focus-visible { background:#e0edf8; outline:none; }
+#brush-menu button[aria-checked=true]::before { position:absolute; left:9px; content:'✓'; color:#086869; }
+#brush-menu hr { border:none; border-top:1px solid #e0e8ef; margin:4px 5px; }
+.plot[data-selection-shape=circle] .brush { border-radius:50%; }
+.plot[data-selection-shape=line] .brush {
+  background:#0767b9; border:0; box-shadow:none; transform-origin:left center;
+}
 .brush {
   box-sizing: border-box;
   box-shadow: inset 0 0 0 1px #ffffff9e;

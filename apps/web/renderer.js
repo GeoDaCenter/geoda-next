@@ -1,5 +1,6 @@
 import { linkedViews, damageRect, surfaceSources, QUADS, writeQuadIndices, drawPointBatches } from './linked-views.mjs';
 import shader from './renderer.wgsl';
+import associationShader from '../shared/association18.wgsl';
 
 // Static vector content is redrawn only on project, camera or viewport changes.
 // Both the vector painter and the active polygon ID pass use physical pixels.
@@ -78,6 +79,37 @@ function paintLayer(ctx, { rows, polygons, colors }, projection, dpi) {
   }
 }
 
+// Keep an outline visible when the polygon fill is transparent. Edges
+// between two nonempty cells disappear in Only Map Boundary mode.
+function paintStyled(ctx, layer, overlay, projection, dpi) {
+  const {width,height}=ctx.canvas;
+  const {appearance:style,opacity}=layer;
+  const {polygons,rows,colors}=overlay;
+  const scratch=new OffscreenCanvas(width,height).getContext('2d');
+  if (polygons.length) {
+    const ids=rasterize(polygons,width,height,projection);
+    const img=scratch.createImageData(width,height);
+    const rgba=img.data;
+    for(let i=0;i<ids.length;i++){
+      const id=ids[i];
+      if (!id) continue;
+      const different=j=>style.boundary?!ids[j]:ids[j]!==id;
+      const edge=style.visible && ((i%width && different(i-1)) ||
+        (i%width+1<width && different(i+1)) || (i>=width && different(i-width)) ||
+        (i+width<ids.length && different(i+width)));
+      if (!edge && (!opacity || style.boundary)) continue;
+      rgba.set(edge?style.outline:(style.fill||colors[id-1]),i*4);
+      rgba[i*4+3]=edge?255:Math.round(opacity*255);
+    }
+    scratch.putImageData(img,0,0);
+  }
+  if (!style.boundary && opacity>0 && rows.some(p=>p[0]>=0 && p[1]>=0)) {
+    scratch.globalAlpha=opacity;
+    paintLayer(scratch,{polygons:[],rows,colors:style.fill?rows.map(()=>style.fill):colors},projection,dpi);
+  }
+  ctx.drawImage(scratch.canvas,0,0);
+}
+
 function staticMap(scene, width, height, projection, dpi) {
   const { project, tiles, overlays } = scene;
   if (!project) return {};
@@ -90,7 +122,8 @@ function staticMap(scene, width, height, projection, dpi) {
     paintTiles(below, tiles, projection, dpi);
   }
   for (const [i, layer] of layers.entries()) {
-    if (i === active || !layer.visible || !layer.opacity || !layer.epsg) continue;
+    if (i === active || !layer.visible || !layer.epsg ||
+        (!layer.opacity && !(layer.appearance?.visible && layer.polygons))) continue;
     if (i < active && !below) {
       below = surface();
       below.fillStyle = 'white';
@@ -98,7 +131,8 @@ function staticMap(scene, width, height, projection, dpi) {
     }
     if (i > active && !above) above = surface();
     const ctx = i < active ? below : above;
-    if (layer.opacity < 1) {
+    if (layer.appearance) paintStyled(ctx,layer,overlays[i],projection,dpi);
+    else if (layer.opacity < 1) {
       // Apply opacity once per layer, including overlapping features.
       scratch ??= surface();
       scratch.clearRect(0, 0, width, height);
@@ -160,7 +194,7 @@ function pointIndices(device) {
 }
 
 async function pipelines(device, format) {
-  const module = device.createShaderModule({ code: shader });
+  const module = device.createShaderModule({ code: shader+associationShader });
   const entries = ['read-only-storage', 'read-only-storage', 'read-only-storage', 'uniform'].map(
     (type, binding) => ({
       binding,
@@ -180,6 +214,9 @@ async function pipelines(device, format) {
       vertex: {
         module,
         entryPoint: vertex,
+        buffers: vertex==='association_vertex'?[{arrayStride:32,stepMode:'instance',attributes:[
+          {shaderLocation:0,offset:0,format:'float32x4'},{shaderLocation:1,offset:16,format:'float32x4'}
+        ]}]:[],
         constants: vertex === 'point' ? { quads: QUADS, pointLayer } : {},
       },
       fragment: {
@@ -187,16 +224,17 @@ async function pipelines(device, format) {
         entryPoint: fragment,
         targets: [{ format, blend: { color: blend, alpha: blend } }],
       },
-      primitive: { topology: 'triangle-list' },
+      primitive: { topology: vertex==='association_vertex'?'triangle-strip':'triangle-list' },
     });
-  const [backdrop, points, foreground, dim, highlight] = await Promise.all([
+  const [backdrop, points, foreground, dim, highlight, association] = await Promise.all([
     make('whole', 'backdrop'),
     make('point', 'dot'),
     make('whole', 'foreground'),
     make('point', 'dot', 1),
     make('point', 'dot', 2),
+    make('association_vertex','association_fragment'),
   ]);
-  return { group, backdrop, points, foreground, dim, highlight };
+  return { group, backdrop, points, foreground, dim, highlight, association };
 }
 
 // Diagnostic builds only. Keep timestamps on-device for the whole stroke.
@@ -561,7 +599,7 @@ export async function createRenderer(canvas, onError = console.error) {
     layers++;
   }
 
-  let layers = 0, revision = 0;
+  let layers = 0, revision = 0, associationBuffer;
   function draw(scene, state, rects, fullRedraw = false) {
     if (stopped) return;
     let { width, height } = canvas;
@@ -598,7 +636,21 @@ export async function createRenderer(canvas, onError = console.error) {
     const map = maps[0];
     upload(scene, { width: Math.max(1, map?.width ?? 0), height: Math.max(1, map?.height ?? 0) }, camera);
     const selection = state.selected.length > 0;
-    const layeredPoints = windows && !fullRedraw && selection && devicePixelRatio >= 2 &&
+    const association=state.association;
+    if (association?.length) {
+      if (!associationBuffer || associationBuffer.size<association.byteLength) {
+        associationBuffer?.destroy();
+        associationBuffer=device.createBuffer({
+          size:2**Math.ceil(Math.log2(association.byteLength)),
+          usage:GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+        });
+      }
+      queue.writeBuffer(associationBuffer,0,association);
+    } else if (associationBuffer && !scene.project?.associations) {
+      associationBuffer.destroy();
+      associationBuffer=null;
+    }
+    const layeredPoints = windows && !fullRedraw && !association?.length && selection && devicePixelRatio >= 2 &&
       scene.rowCount >= 1000 && scene.rowCount <= 0xffffff && !scene.polygons.length;
     const onlyHighlights = layeredPoints && !hasAbove && opacity === 1 &&
       views.every(({kind}) => kind === 0 || kind === 1 || kind === 2);
@@ -715,6 +767,12 @@ export async function createRenderer(canvas, onError = console.error) {
         pass.executeBundles(target.bundle.commands);
       } else {
         record(pass, binding, i, scene.rowCount, points, top, expanded);
+      }
+      if (v.kind===0 && association?.length) {
+        pass.setBindGroup(0,binding,[i*stride]);
+        pass.setPipeline(pipeline.association);
+        pass.setVertexBuffer(0,associationBuffer);
+        pass.draw(4,association.length/8);
       }
       if (windows) pass.end();
     }

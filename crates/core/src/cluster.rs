@@ -2,6 +2,7 @@
 //! partition. Labels are canonicalized by the first source row of a cluster.
 use crate::dataset::Dataset;
 use serde_json::{json, Value};
+pub(crate) mod hierarchy;
 mod index;
 mod lloyd;
 mod ward;

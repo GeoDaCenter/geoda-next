@@ -34,6 +34,7 @@ impl Spec {
     pub fn run(&self, ds: &Dataset, active: Option<&Weights>) -> Result<Value, String> {
         let model = self.model.as_str();
         match model {
+            "category_preview" => crate::category18::preview(ds, &self.options),
             "spatial_tool" | "cluster_tool" => {
                 let method = self.method.as_deref().ok_or("Select an analysis")?;
                 if !self.options.is_object()
@@ -52,6 +53,11 @@ impl Spec {
                     }
                 }
             }
+            "geometry" => crate::dataset::geometry18::preview(
+                ds,
+                self.method.as_deref().ok_or("Choose geometry operation")?,
+                &self.options,
+            ),
             "data" => {
                 let columns = ds
                     .numeric_names()
@@ -84,6 +90,12 @@ impl Spec {
                 self.iterations.unwrap_or(5),
                 self.delta.unwrap_or(0.02)
             )?)),
+            "ward" if !self.options.is_null() => crate::cluster::hierarchy::run(
+                ds,
+                &self.x,
+                self.k.ok_or("Specify the number of clusters")?,
+                &self.options,
+            ),
             "kmeans" | "ward" => crate::cluster::fit(
                 ds,
                 model,

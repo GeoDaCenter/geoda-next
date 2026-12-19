@@ -5,6 +5,7 @@ const methods = [
   ['equal', 'Equal interval'],
   ['jenks', 'Natural breaks'],
   ['box', 'Box Map'],
+  ['unique', 'Unique Values'],
 ];
 const counts = Array.from({ length: 8 }, (_, i) => [i + 2, i + 2]);
 
@@ -67,7 +68,7 @@ export function ThemeControls({ theme, onChange }) {
       {input('y', 'Y', 'Scatter Y', numeric)}
       {input('field', 'Map', 'Map variable', numeric)}
       {input('method', 'Method', 'Classification method', methods)}
-      {box ? input('hinge', 'Hinge', 'IQR multiplier', [['1.5', '1.5'], ['3', '3']])
+      {method === 'unique' ? <span>{theme.legend.length} categories</span> : box ? input('hinge', 'Hinge', 'IQR multiplier', [['1.5', '1.5'], ['3', '3']])
            : input('k', 'Classes', 'Number of classes', counts)}
     </div>
   );
@@ -89,6 +90,7 @@ export function Legend({ theme, onSelect, selected }) {
       <style>{`
         .gda-legend{display:flex;align-items:center;gap:6px 14px;min-width:0;flex-wrap:wrap;
           color:#30465e;font:12px system-ui;font-variant-numeric:tabular-nums}
+        .gda-legend[data-method=unique]{overflow:auto;max-height:58px;padding:3px}
         .gda-legend-title{font-weight:650;color:#174475;overflow:hidden;
           white-space:nowrap;text-overflow:ellipsis;max-width:125px}
         .gda-class{display:flex;align-items:center;gap:5px;white-space:nowrap;min-width:0;
@@ -117,7 +119,7 @@ export function Legend({ theme, onSelect, selected }) {
         const title = label + ' · ' + total + ' observations' +
           (selected ? ' · ' + active + ' selected' : '');
         return (
-          <span role="listitem" className="gda-class" key={color}>
+          <span role="listitem" className="gda-class" key={index}>
             <Tag
               className="gda-class-content"
               data-legend-item=""

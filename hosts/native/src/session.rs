@@ -6,6 +6,11 @@ use std::path::PathBuf;
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "lowercase")]
 pub enum Command {
+    Selectionshape {
+        epoch: String,
+        window: String,
+        shape: geoda_plot_core::brush17::BrushShape,
+    },
     Applydata {
         epoch: String,
         edit: geoda_plot_core::project::DataEdit,
@@ -68,6 +73,11 @@ pub enum Command {
         k: usize,
         index: usize,
     },
+    Categories {
+        epoch: String,
+        request: u64,
+        edit: serde_json::Value,
+    },
     Theme {
         epoch: String,
         x: String,
@@ -117,6 +127,10 @@ impl App {
             return Err("Wait for the analysis or cancel it".into());
         }
         match cmd {
+            Command::Selectionshape { epoch, window, shape } => {
+                check_epoch(self.epoch, &epoch)?;
+                self.set_brush_shape(&window, shape)?;
+            }
             Command::Applydata {
                 epoch,
                 edit,
@@ -348,6 +362,23 @@ impl App {
                 check_epoch(self.epoch, &epoch)?;
                 self.data.select_legend(&base, &field, &method, k, index)?;
                 self.link();
+            }
+            Command::Categories { epoch, request, edit } => {
+                let result = check_epoch(self.epoch, &epoch)
+                    .and_then(|_| serde_json::from_value(edit).map_err(|e| e.to_string()))
+                    .and_then(|edit| self.data.edit_categories(edit));
+                let message = match result {
+                    Ok(()) => {
+                        self.gpu.reload(&self.data);
+                        for v in &mut self.views {
+                            v.configure(&self.gpu, &self.data, &self.base);
+                        }
+                        self.link();
+                        json!({"request":request,"epoch":epoch,"result":self.data.theme.metadata()})
+                    }
+                    Err(error) => json!({"request":request,"epoch":epoch,"error":error}),
+                };
+                println!("GEODA_STUDY {message}");
             }
             Command::Theme {
                 epoch,

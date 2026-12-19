@@ -266,6 +266,9 @@ impl App {
             "selected":d.table.store.count(),"rows":d.rows.len(),"slope":d.plot.statistics()[6],"calls":d.calls,
             "analysisId":d.analysis.as_ref().map(|a|a.id()),"hasAnalysis":d.analysis.is_some(),
             "undo":d.table.store.can_undo(),"project":d.metadata(),"name":d.name,"x":d.theme.x,"y":d.theme.y,"theme":d.theme.metadata()});
+        if stats["project"].get("associations").is_some() {
+            stats["associationCounts"]=d.association_counts();
+        }
         if let Some(counts) = d.theme.box_counts(d.table.store.bits()) {
             stats["legendCounts"] = json!(counts);
         }
@@ -698,13 +701,7 @@ impl ApplicationHandler<Event> for App {
                 state: ElementState::Pressed,
                 ..
             } => {
-                if !self.dismiss(i)
-                    && self.views[i].kind.is_map()
-                    && !self.data.table.store.is_active()
-                {
-                    self.data.background = !self.data.background;
-                    self.refresh_maps();
-                }
+                self.selection_menu(i);
             }
             WindowEvent::MouseWheel { delta, .. } if v.kind.is_map() => {
                 let dy = match delta {

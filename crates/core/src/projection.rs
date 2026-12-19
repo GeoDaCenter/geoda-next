@@ -42,6 +42,61 @@ pub fn longitude_latitude(epsg: u32, [x, y]: [f64; 2]) -> Result<[f64; 2], Strin
     Ok([lon, lat])
 }
 
+/// Project the normalized map coordinates into a working plane for shape
+/// calculations. The forward Snyder series matches inverse_utm below.
+pub fn planar(epsg: u32, xy: [f64; 2]) -> Result<[f64; 2], String> {
+    let [lon, lat] = longitude_latitude(4326, xy)?;
+    match epsg {
+        4326 => Ok(xy),
+        3857 => Ok([A * lon.to_radians(), A * lat.to_radians().tan().asinh()]),
+        32601..=32660 | 32701..=32760 => {
+            let central = (epsg % 100) as f64 * 6. - 183.;
+            let south = epsg >= 32700;
+            if (lon - central).abs() > 6.
+                || !(-80.0..=84.).contains(&lat)
+                || (south && lat > 0.)
+                || (!south && lat < 0.)
+            {
+                return Err(
+                    "Outside the chosen UTM zone or hemisphere. Choose a suitable projection."
+                        .into(),
+                );
+            }
+            let phi = lat.to_radians();
+            let f = 1. / 298.257223563;
+            let e = f * (2. - f);
+            let ep = e / (1. - e);
+            let n = A / (1. - e * phi.sin().powi(2)).sqrt();
+            let t = phi.tan().powi(2);
+            let c = ep * phi.cos().powi(2);
+            let a = phi.cos() * (lon - central).to_radians();
+            let m = A
+                * ((1. - e / 4. - 3. * e.powi(2) / 64. - 5. * e.powi(3) / 256.) * phi
+                    - (3. * e / 8. + 3. * e.powi(2) / 32. + 45. * e.powi(3) / 1024.)
+                        * (2. * phi).sin()
+                    + (15. * e.powi(2) / 256. + 45. * e.powi(3) / 1024.) * (4. * phi).sin()
+                    - (35. * e.powi(3) / 3072.) * (6. * phi).sin());
+            let x = 500000.
+                + 0.9996
+                    * n
+                    * (a + (1. - t + c) * a.powi(3) / 6.
+                        + (5. - 18. * t + t * t + 72. * c - 58. * ep) * a.powi(5) / 120.);
+            let y = if south { 1e7 } else { 0. }
+                + 0.9996
+                    * (m + n
+                        * phi.tan()
+                        * (a * a / 2.
+                            + (5. - t + 9. * c + 4. * c * c) * a.powi(4) / 24.
+                            + (61. - 58. * t + t * t + 600. * c - 330. * ep) * a.powi(6) / 720.));
+            if !(100000.0..=900000.).contains(&x) {
+                return Err("Outside supported UTM extent.".into());
+            }
+            Ok([x, y])
+        }
+        _ => Err("Choose WGS 84, Web Mercator or WGS 84 UTM".into()),
+    }
+}
+
 // Standard inverse Transverse Mercator series on WGS84 (Snyder, eqs.
 // 3-26, 8-17, 8-18). Restrict to near-zone coordinates where the truncated
 // series is valid. UTM's special Norway/Svalbard zones can be 12° wide.

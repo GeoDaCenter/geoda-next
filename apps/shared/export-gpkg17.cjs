@@ -50,7 +50,15 @@ async function geopackage(sqlite,epsg,columns,rows,wkb,extent,geometryType) {
     try {
       rows.forEach((row,i)=>insert.run([wrap(wkb[i],epsg),...row.map(v=>typeof v==='boolean'?+v:v)]));
     } finally { insert.free(); }
-    db.run('COMMIT');
+    // GDAL can use the single-threaded Arrow fast path in WebAssembly when
+    // the consecutive feature ids have an exact count. Keep it valid on edits.
+    db.run(`CREATE TABLE gpkg_ogr_contents(table_name TEXT NOT NULL PRIMARY KEY, feature_count INTEGER);
+      INSERT INTO gpkg_ogr_contents SELECT 'features', count(*) FROM features;
+      CREATE TRIGGER trigger_insert_feature_count_features AFTER INSERT ON features BEGIN
+        UPDATE gpkg_ogr_contents SET feature_count=feature_count+1 WHERE table_name='features'; END;
+      CREATE TRIGGER trigger_delete_feature_count_features AFTER DELETE ON features BEGIN
+        UPDATE gpkg_ogr_contents SET feature_count=feature_count-1 WHERE table_name='features'; END;
+      COMMIT;`);
     return db.export();
   } finally { db.close(); }
 }

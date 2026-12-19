@@ -150,6 +150,7 @@ function Toolbar() {
           {s.showLayers && (
             <Layers
               project={s.project}
+              counts={s.associationCounts}
               onAdd={() => window.geo.action('ADD', s.epoch, s.selectionRev)}
               onChange={(edit) => window.geo.layer(s.epoch, edit)}
             />

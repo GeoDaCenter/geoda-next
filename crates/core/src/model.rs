@@ -1,3 +1,4 @@
+use crate::brush17::BrushShape;
 use crate::polygon::Polygon;
 use crate::theme::Theme;
 use crate::Plot;
@@ -62,6 +63,8 @@ pub struct Layer {
 pub struct Data {
     pub analysis: Option<crate::analysis::ResultSet>,
     pub layers: Vec<Layer>,
+    pub appearance: Option<crate::association18::Appearance>,
+    pub(crate) associations: Vec<crate::association18::Association>,
     pub background: bool,
     pub camera: [f32; 3],
     pub bounds: [f64; 4],
@@ -118,6 +121,8 @@ impl Data {
         let (rows, polygons) = Self::geometry(&dataset, &plot, extent)?;
         Ok(Self {
             analysis: None,
+            associations: Vec::new(),
+            appearance: None,
             layers: vec![Layer {
                 data: None,
                 visible: true,
@@ -228,7 +233,7 @@ impl Data {
             return Err("Finish the active brush first".into());
         }
         let ds = self.table.dataset();
-        let theme = Theme::new(ds, x, y, field, method, k)?;
+        let theme = Theme::build(ds, x, y, field, method, k, self.theme.profiles.clone())?;
         if x != self.theme.x || y != self.theme.y {
             self.replace_plot(Plot::from_dataset(ds, x, y, 8)?);
         }
@@ -255,12 +260,25 @@ impl Data {
     }
 
     pub fn hits(&self, kind: Kind, l: Layout, a: [f32; 2], b: [f32; 2], click: bool) -> Vec<usize> {
+        self.shape_hits(kind, l, a, b, click, BrushShape::Rectangle)
+    }
+
+    pub fn shape_hits(
+        &self,
+        kind: Kind,
+        l: Layout,
+        a: [f32; 2],
+        b: [f32; 2],
+        click: bool,
+        shape: BrushShape,
+    ) -> Vec<usize> {
         if kind.is_map() && !self.map_selectable() {
             return vec![];
         }
         if kind.is_spatial() && self.analysis.is_none() {
             return vec![];
         }
+        let region = shape.region(a, b);
         let left = a[0].min(b[0]);
         let right = a[0].max(b[0]);
         let top = a[1].min(b[1]);
@@ -269,7 +287,7 @@ impl Data {
         // screen-space f32 comparisons (including both edges) identical to
         // picking. Always writing the candidate avoids an unpredictable
         // branch per row and repeated Vec growth for large selections.
-        if !click && kind == Kind::Scatter {
+        if !click && kind == Kind::Scatter && shape == BrushShape::Rectangle {
             let mut slots = vec![0; self.rows.len()];
             let mut count = 0;
             for (i, &[_, _, u, v]) in self.rows.iter().enumerate() {
@@ -299,6 +317,8 @@ impl Data {
             for p in &self.polygons {
                 let hit = if click {
                     p.intersects(rect)
+                } else if shape != BrushShape::Rectangle {
+                    p.brush_center.is_some_and(|center| region.contains(l.point(center)))
                 } else {
                     p.brush_center.is_some_and(|[x, y]| {
                         rect[0][0] <= x && x <= rect[1][0] && rect[0][1] <= y && y <= rect[1][1]
@@ -339,7 +359,7 @@ impl Data {
                 if click {
                     (x - b[0]).hypot(y - b[1]) <= 6.
                 } else {
-                    left <= x && x <= right && top <= y && y <= bottom
+                    region.contains([x, y])
                 }
             };
             if hit {

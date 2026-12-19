@@ -230,6 +230,9 @@ function Preview({ stats, client, result, busy, fail }) {
         Preview · {format(result.rows.length)} of {format(result.count)} rows
         {result.linked ? ' · ' + format(selected) + ' selected in source' : ' · Unlinked'}
       </p>
+      {result.assigned && <p id="join-summary">
+        {format(result.assigned.matched)} assigned · {format(result.assigned.unmatched)} unmatched (−1)
+      </p>}
       {result.merge && <p data-merge-summary="">
         {format(result.merge.matched)} matched · {format(result.merge.unmatched)} unmatched · {format(result.merge.unused)} unused import rows
       </p>}
@@ -257,7 +260,7 @@ function Preview({ stats, client, result, busy, fail }) {
             >
               <th scope="row">{key ?? '—'}</th>
               <td className={v == null ? 'missing' : typeof v}>{v == null ? 'NULL' : String(v)}</td>
-              {result.merge?.columns.map(({field,values})=>
+              {(result.summaries||result.merge?.columns)?.map(({field,values})=>
                 <td key={field} className={values[i]==null?'missing':typeof values[i]}>
                   {values[i]==null?'NULL':String(values[i])}
                 </td>)}
@@ -288,7 +291,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
   const [predicate, setPredicate] = useState('intersects');
   const [aggregate, setAggregate] = useState('count');
   const [column, setColumn] = useState('');
-  const [field, setField] = useState(initial === 'join' ? 'JoinCount' : initial === 'spatial' ? spatialMethods.dissolve[0] : '');
+  const [field, setField] = useState(initial === 'join' ? 'SC' : initial === 'spatial' ? spatialMethods.dissolve[0] : '');
   const [expression, setExpression] = useState('');
   const [settings, setSettings] = useState({mode:'expression'});
   let calculated = expression, warning = '';
@@ -346,6 +349,26 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
     choices.find((t) => t.name === source) ??
     (join || overlay ? choices.find((t) => t.name !== 'geoda') : null) ??
     choices[0];
+  const pointAssign=join && main?.geometryType==='Point' && /Polygon$/.test(active?.geometryType);
+  const areaCount=join && /Polygon$/.test(main?.geometryType) && active?.geometryType==='Point';
+  function setJoinOperation(next) {
+    setAggregate(next);
+    if (!join) return;
+    if (!field || ['SA','SC','JoinResult'].includes(field))
+      setField(next==='assign'?'SA':next==='count'?'SC':'JoinResult');
+    if (next==='assign') setPredicate('within');
+    if (aggregate==='assign' && next!=='assign') setPredicate('intersects');
+  }
+  useLayoutEffect(()=>{
+    if (!join || !active) return;
+    setExtra([]);
+    setColumn('');
+    if (pointAssign) setJoinOperation('assign');
+    else if (aggregate==='assign' || areaCount) {
+      setJoinOperation('count');
+      setPredicate(areaCount?'contains':'intersects');
+    }
+  },[join,active?.name,pointAssign,areaCount]);
   const merge = merging && active && main
     ? (mergePlan?.source===active ? mergePlan.config : initialMerge(main,active)) : null;
   function updateMerge(config) {
@@ -464,6 +487,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
         ? {
             field: name,
             table: active.name,
+            ...(!['assign','count'].includes(aggregate) && {additional}),
             predicate,
             aggregate,
             column: aggregate === 'count' ? undefined : variable,
@@ -473,7 +497,18 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
       if (tool==='calculate' && settings.op==='enumerate' && current())
         result = await enumerate(result, stats, client, current);
       if (!current()) return;
-      const next = merging ? mergePreview(result,stats.rows) : toolPreview(result, stats.rows);
+      const multiple=join && result.fields;
+      const next = merging ? mergePreview(result,stats.rows)
+        : toolPreview(multiple?{...result,...result.fields[0]}:result, stats.rows);
+      if (multiple) {
+        next.apply={keys:result.keys,fields:result.fields};
+        next.summaries=result.fields.slice(1);
+        next.extra=next.summaries.map(f=>f.field);
+      }
+      if (join && aggregate==='assign') {
+        const unmatched=result.values.filter(v=>v===-1).length;
+        next.assigned={matched:result.keys.length-unmatched,unmatched};
+      }
       if (spatial) {
         next.detail = result.preview;
         if (grouped) {
@@ -689,7 +724,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
               <label>
                 Active layer
                 <select id="join-predicate" value={predicate} onChange={(e) => setPredicate(e.target.value)}>
-                  {options(predicates)}
+                  {options(join && aggregate==='assign'?{within:'Within',coveredby:'Covered by'}:predicates)}
                 </select>
               </label>
             </>
@@ -698,12 +733,13 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
             <>
               <label>
                 Operation
-                <select id="join-aggregate" value={aggregate} onChange={(e) => setAggregate(e.target.value)}>
-                  {options(grouped ? { ...summaries, count: 'Count features' } : summaries)}
+                <select id="join-aggregate" value={aggregate} onChange={(e) => setJoinOperation(e.target.value)}>
+                  {options(grouped ? { ...summaries, count: 'Count features' }
+                    : join ? {...(pointAssign && {assign:'Spatial Assign'}),...summaries,count:'Spatial Count'} : summaries)}
                 </select>
               </label>
               <label>
-                Variable
+                {join && aggregate==='assign'?'ID Variable':'Variable'}
                 <select
                   id="join-column"
                   disabled={aggregate === 'count'}
@@ -717,7 +753,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
               </label>
             </>
           )}
-          {grouped && aggregate!=='count' && numeric.length>1 && <label className="tool-wide">
+          {(grouped||join) && !['count','assign'].includes(aggregate) && numeric.length>1 && <label className="tool-wide">
             Additional variables · {extra.filter(c=>c!==variable).length} selected
             <select multiple id="aggregate-more" size={4} style={{height:86}} value={extra}
               onChange={e=>setExtra(Array.from(e.target.selectedOptions,o=>o.value))}>
@@ -733,6 +769,9 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
               <small className="tool-wide">
                 {stats.name} {predicates[predicate].toLowerCase()} {active?.name}.
                 {active?.name === 'geoda' && ' Joining the active layer to itself.'}
+                {aggregate==='assign' && ' Use a unique integer ID. Unmatched points receive −1.'}
+                {!['count','assign'].includes(aggregate) && extra.some(c=>c!==variable) &&
+                  ' Also save '+extra.filter(c=>c!==variable).map(c=>aggregate+'_'+c).join(', ')+'.'}
               </small>
             </>
           )}
@@ -808,7 +847,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
               onClick={() => {
                 setSource(active.name);
                 setTool('join');
-                setField('JoinCount');
+                setField('SC');
               }}
             >
               Spatial Join

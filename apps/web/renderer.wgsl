@@ -111,3 +111,6 @@ override pointLayer: u32 = 0u;
   let alpha = 1. - smoothstep(1. - max(.01, fwidth(r)), 1., r);
   return vec4f(p.color * alpha, alpha) * v.opacity;
 }
+
+fn association_pixels(p:vec2f) -> vec2f {return v.origin + ((p-v.center)*v.zoom+vec2f(.5))*v.size;}
+fn association_surface() -> vec2f {return v.canvas;}

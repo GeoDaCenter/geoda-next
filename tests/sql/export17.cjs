@@ -24,7 +24,7 @@ async function exportFixture(make,createTools,payload) {
     const files={};
     const result={negative:[],files};
     async function save(name,params) {
-      const r=await request(params);
+      const r=await request(params).catch(e=>{throw Error(name+' '+params.format+': '+e.message);});
       if (!r.bytes.length) throw Error('Empty file '+name);
       files[name+'.'+r.extension]={rows:r.rows,epsg:r.epsg,bytes:encode(r.bytes)};
       return r;
@@ -36,8 +36,8 @@ async function exportFixture(make,createTools,payload) {
     await save('November',{...common,format:'shp',epsg:32616});
     const gpkg=await save('November',{...common,format:'gpkg',epsg:3435});
     const source=[{name:'November.gpkg',bytes:gpkg.bytes.slice()}];
-    result.copyCRS=await request({op:'inspectCRS',files:source});
-    const layer=await db.importFile('overlay',[{name:'November.gpkg',bytes:gpkg.bytes.slice()}]);
+    result.copyCRS=await request({op:'inspectCRS',files:source}).catch(e=>{throw Error('Copy CRS: '+e.message);});
+    const layer=await db.importFile('overlay',[{name:'November.gpkg',bytes:gpkg.bytes.slice()}]).catch(e=>{throw Error('reopen: '+e.message);});
     result.reopen={crs:layer.crs,rows:layer.rows};
     for (const [label,bad] of Object.entries({
       none:{selectedKeys:[]},duplicate:{selectedKeys:[selectedKeys[0],selectedKeys[0]]},

@@ -6,9 +6,15 @@ import advanced from './advanced.json';
 import { Models } from './Models.jsx';
 import { Explore } from './Explore.jsx';
 import commands from './commands.json';
-export const labels = Object.assign({}, ...Object.values(commands));
+import geometry from './geometry18.json';
+import { GeometryView } from './Geometry18.jsx';
+export const labels = Object.assign({}, ...Object.values(commands),Object.fromEntries(Object.entries(geometry).map(([k,v])=>[k,v.label])));
 
-export function Study({ kind, state, query, send, onClose, owner }) {
+export function Study(props) {
+  return Object.hasOwn(geometry,props.kind) ? <GeometryView {...props} /> : <StatisticalStudy {...props} />;
+}
+
+function StatisticalStudy({ kind, state, query, send, onClose, owner }) {
   const [sample, setSample] = useState(null),
     [error, setError] = useState('');
   const { epoch, rev, x, y, name, selectedSlots, hasAnalysis } = state;
@@ -22,7 +28,7 @@ export function Study({ kind, state, query, send, onClose, owner }) {
   useEffect(() => {
     let disposed = false;
     current.current
-      .query({ model: 'data', geometry: ['pca','mds','kmeans', 'ward', 'azp', 'maxp', 'spectral', 'pam', 'inference', ...Object.keys(commands.Rates)].includes(kind) })
+      .query({ model: 'data', geometry: (kind==='tsne' && !(state.rows>5000)) || ['pca','mds','kmeans', 'ward', 'azp', 'maxp', 'spectral', 'pam', 'inference', ...Object.keys(commands.Rates)].includes(kind) })
       .then((result) => {
         if (!disposed) setSample({ ...result, name, x, y, hasWeights: hasAnalysis });
       })

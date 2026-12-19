@@ -236,6 +236,7 @@ export function Playback({ result, children }) {
         >
           {playing ? 'Pause' : 'Play'}
         </button>
+        <button disabled={!playing && index===last} onClick={()=>{play(false);set(last)}}>Final</button>
         <span data-iteration={frames[index].iteration}>
           Iteration {frames[index].iteration} / {frames[last].iteration}
         </span>
@@ -263,6 +264,23 @@ export function Playback({ result, children }) {
         </select>
       </div>
       {children(frames[index].points)}
+      {result.trace && <details className="region-audit" data-trace="">
+        <summary>Iteration errors · final cost {result.metrics.kl.toFixed(6)}</summary>
+        <p>Errors are measured before each update. Plots show the updated coordinates. Play replays saved steps.</p>
+        <div style={{maxHeight:155,overflowY:'auto'}}>
+          <table style={{width:'100%',fontVariantNumeric:'tabular-nums'}}>
+            <thead><tr><th>Iteration</th><th>Error</th></tr></thead>
+            <tbody>{result.trace.map(({iteration,error})=>{
+              const at=frames.findIndex(f=>f.iteration===iteration);
+              return <tr key={iteration} data-error-step={iteration}>
+                <td>{at<0 ? iteration : <button aria-pressed={index===at}
+                  onClick={()=>{play(false);set(at)}}>{iteration}</button>}</td>
+                <td>{error.toFixed(6)}</td>
+              </tr>
+            })}</tbody>
+          </table>
+        </div>
+      </details>}
       {index !== last && (
         <p>Preview only. Statistics, groups and saved coordinates use the final iteration.</p>
       )}

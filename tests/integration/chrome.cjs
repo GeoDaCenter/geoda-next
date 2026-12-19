@@ -30,9 +30,10 @@ const data14 = process.argv.includes('--data14');
 const data15 = process.argv.includes('--data15');
 const large15 = process.argv.includes('--large15');
 const selection16 = process.argv.includes('--selection16');
-const book17=process.argv.includes('--book17');
+const book18=process.argv.includes('--book18');
+const book17=book18||process.argv.includes('--book17');
 const sql = book17 || selection16 || large15 || data15 || data14 || process.argv.includes('--sql13');
-const entry = book17 ? 'web-visit17' : sql ? 'browser' : chapters ? 'web-chapters' : classroom ? 'classroom' : plotSuite ? 'plot-workspace' : ml ? 'ml-scale' : clusterScale
+const entry = book18 ? 'web-visit18' : book17 ? 'web-visit17' : sql ? 'browser' : chapters ? 'web-chapters' : classroom ? 'classroom' : plotSuite ? 'plot-workspace' : ml ? 'ml-scale' : clusterScale
   ? 'cluster-scale'
   : models
   ? 'models'

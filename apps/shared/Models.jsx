@@ -1,5 +1,5 @@
 import { useBrush, useMapBrush } from './Brush.jsx';
-import { wardTree } from './ward-tree.mjs';
+import { Dendrogram, HierarchySettings, SaveHierarchy, describe, communityFields, hierarchyDefaults, recut } from './Hierarchy18.jsx';
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 
 const models = {
@@ -102,17 +102,19 @@ function methodNote(result) {
     fmt(solver.relative_residual)
   );
 }
+const heading=(model,options)=>model==='ward' && options ? models.ward+' · '+describe(options)[0] : titles[model];
 function report(name, config, r) {
   const { model, y, x, weights } = config;
   const lines = [
-    'SUMMARY OF OUTPUT  ' + titles[model].toUpperCase(),
+    'SUMMARY OF OUTPUT  ' + heading(model,config.options).toUpperCase(),
     'Data set  ' + name,
     'Observations  ' + r.n,
     'Variables  ' + x.join(', '),
   ];
   if (methodNote(r)) lines.push(methodNote(r));
   if (r.labels) {
-    lines.push('Transformation  Standardize (Z)', 'Distance  Euclidean', 'Number of clusters  ' + r.k);
+    const [,transform,distance]=config.options ? describe(config.options) : [null,'Standardize (Z)','Euclidean'];
+    lines.push('Transformation  '+transform, 'Distance  '+distance, 'Number of clusters  ' + r.k);
     if (model === 'kmeans')
       lines.push(
         'KMeans++  Seed ' + config.seed + '  Starts ' + r.starts + '  Maximum iterations ' + r.max_iterations
@@ -558,7 +560,7 @@ export function buildGeometry(geometry) {
       : row.map((ring) => 'M' + ring.map((p) => xy(p).join(',')).join('L') + 'Z').join('')
   );
 }
-export function ClusterView({ data, result: r, selected, onSelect, onPreview, onCancel }) {
+export function ClusterView({ data, result: r, selected, onSelect, onPreview, onCancel, onCut }) {
   const shapes = useMemo(() => buildGeometry(data.geometry), [data.geometry]);
   const brush = useMapBrush(shapes, { onSelect, onPreview, onCancel });
   const groups = useMemo(() => {
@@ -598,9 +600,7 @@ export function ClusterView({ data, result: r, selected, onSelect, onPreview, on
                   onClick: (e) => onSelect([i], mode(e)),
                 };
                 const label = (
-                  <title>
-                    {data.keys[i]} · Cluster {r.labels[i]}
-                  </title>
+                  <title>{data.keys[i]+' · Cluster '+r.labels[i]}</title>
                 );
                 return Array.isArray(shape) ? (
                   <circle key={i} {...style} cx={shape[0]} cy={shape[1]} r={3}>
@@ -638,7 +638,7 @@ export function ClusterView({ data, result: r, selected, onSelect, onPreview, on
           </button>
         ))}
       </div>
-      {r.merges?.length > 0 && <WardTree result={r} selected={selected} onSelect={onSelect} />}
+      {r.merges?.length > 0 && <Dendrogram result={r} keys={data.keys} {...{selected,onSelect,onPreview,onCancel,onCut,dot,highlight,mode}}/>}
       <h3>Cluster centers · original units</h3>
       <section className="md-scroll">
         <table>
@@ -667,47 +667,7 @@ export function ClusterView({ data, result: r, selected, onSelect, onPreview, on
   );
 }
 
-function WardTree({ result: r, selected, onSelect }) {
-  const { n, merges, labels } = r;
-  // Tree IDs 0..n-1 denote source slots. Each subsequent ID joins two nodes.
-  const tree = useMemo(() => wardTree({ n, merges, labels }), [n, merges, labels]);
-  const prefix = new Uint32Array(tree.leaves + 1);
-  for (const id of selected) prefix[tree.bucket[id] + 1]++;
-  for (let k = 1; k < prefix.length; k++) prefix[k] += prefix[k - 1];
-  return (
-    <>
-      <h3>Dendrogram</h3>
-      {tree.leaves < n && (
-        <p>Showing the top {tree.edges.length} merges. Select a branch to highlight all rows in it.</p>
-      )}
-      <svg className="md-tree" viewBox="0 0 500 186" aria-label="Select a branch">
-        {tree.edges.map(({ left: a, right: b, parent: p }, m) => {
-          function edge(node) {
-            const active = prefix[node.after] > prefix[node.first];
-            return (
-              <path
-                d={'M' + node.x + ' ' + node.y + 'V' + p.y + 'H' + p.x}
-                strokeWidth={active ? 2 : 1.2}
-                stroke={active ? highlight : node.label ? dot(node.label) : '#7b91a1'}
-                fill="none"
-                onClick={(e) => onSelect(tree.order.slice(node.start, node.end), mode(e))}
-              >
-                <title>{node.end - node.start} rows</title>
-              </path>
-            );
-          }
-          return (
-            <g key={m}>
-              {edge(a)}
-              {edge(b)}
-            </g>
-          );
-        })}
-      </svg>
-    </>
-  );
-}
-function Output({ data, reportData, selected, onSelect, changed, onPreview, onCancel }) {
+function Output({ data, reportData, selected, onSelect, changed, onPreview, onCancel, onCut, run }) {
   const { result: r, config } = reportData;
   return (
     <article id="model-output" data-model={config.model}>
@@ -722,10 +682,10 @@ function Output({ data, reportData, selected, onSelect, changed, onPreview, onCa
           </button>
         </div>
       </div>
-      <h2>{titles[config.model]}</h2>
+      <h2>{heading(config.model,config.options)}</h2>
       <p>
         {r.labels
-          ? config.x.join(', ') + ' · Standardize (Z)'
+          ? config.x.join(', ') + ' · '+ (config.options ? describe(config.options).slice(1).join(' · ') : 'Standardize (Z)')
           : config.y + ' ~ 1 + ' + config.x.join(' + ') + ' · ' + choices[config.weights]}{' '}
         · {r.n} observations
       </p>
@@ -733,7 +693,7 @@ function Output({ data, reportData, selected, onSelect, changed, onPreview, onCa
       {changed && <p className="md-notice">Inputs changed. Run to update these results.</p>}
       <div className="md-jump" aria-label="Results">
         {(r.labels
-          ? [['#model-chart', 'Clusters'], ...(r.merges?.length ? [['.md-tree', 'Dendrogram']] : [])]
+          ? [['#model-chart', 'Clusters'], ...(r.merges?.length ? [['.md-tree', 'Dendrogram'],['.md-metrics','Summary']] : [])]
           : [
               ['#model-coefficients', 'Coefficients'],
               ['#model-diagnostics', 'Diagnostics'],
@@ -766,10 +726,11 @@ function Output({ data, reportData, selected, onSelect, changed, onPreview, onCa
           ↑
         </button>
       </div>
+      {config.model==='ward' && !changed && <SaveHierarchy key={config.options.linkage} {...{data,run}} result={r}/>}
       <Numbers result={r} />
       {r.labels ? (
         <ClusterView
-          {...{ onPreview, onCancel }}
+          {...{ onPreview, onCancel, onCut }}
           data={data}
           result={r}
           selected={selected}
@@ -802,7 +763,9 @@ export function Models({ kind, data, selected, onSelect, onClose, run, onPreview
   const reg = kind === 'regression';
   const names = Object.keys(data.columns);
   const startY = names.includes(data.y) ? data.y : names.at(-1);
-  const startX = [...new Set([data.x, data.y].filter((v) => names.includes(v) && (!reg || v !== startY)))];
+  const chapter=kind==='ward' && communityFields.every(c=>names.includes(c));
+  const [hierarchy,setHierarchy]=useState(()=>hierarchyDefaults(chapter));
+  const startX = chapter ? communityFields : [...new Set([data.x, data.y].filter((v) => names.includes(v) && (!reg || v !== startY)))];
   const [model, setModel] = useState(reg ? 'ols' : kind);
   const [x, setX] = useState(startX);
   const [y, setY] = useState(startY);
@@ -814,7 +777,12 @@ export function Models({ kind, data, selected, onSelect, onClose, run, onPreview
     [error, setError] = useState('');
   const selection = useMemo(() => new Set(selected), [selected]);
   const rhs = useRef(null);
-  const config = reg ? { model, y, x, weights } : { model, x, k: +k, seed: +seed };
+  const config = reg ? { model, y, x, weights } : model==='ward' ? {model,x,k:+k,options:hierarchy} : { model, x, k: +k, seed: +seed };
+  const canCut=model==='ward' && latest?.config.model==='ward' && latest.config.x===x && latest.config.options===hierarchy;
+  function setCut(value){
+    setK(value);
+    if(canCut)setLatest(prev=>recut(prev,Number(value)));
+  }
   const changed = latest && JSON.stringify(latest.config) !== JSON.stringify(config);
   function inputs(e) {
     const now = Array.from(e.target.selectedOptions, (opt) => opt.value);
@@ -829,6 +797,7 @@ export function Models({ kind, data, selected, onSelect, onClose, run, onPreview
   }
   function reset() {
     setModel(reg ? 'ols' : kind);
+    setHierarchy(hierarchyDefaults(chapter));
     setX(startX);
     setY(startY);
     setK(kind === 'ward' ? 2 : '');
@@ -884,7 +853,7 @@ export function Models({ kind, data, selected, onSelect, onClose, run, onPreview
                 <select id="model-method" value={model} onChange={(e) => choose(e.target.value)}>
                   {(reg ? ['ols', 'lag', 'error'] : ['kmeans', 'ward']).map((v) => (
                     <option key={v} value={v}>
-                      {v === 'ols' ? 'Classic (OLS)' : v === 'ward' ? 'Hierarchical · Ward' : models[v]}
+                      {v === 'ols' ? 'Classic (OLS)' : v === 'ward' ? 'Hierarchical · '+(hierarchy.linkage==='ward'?'Ward':describe(hierarchy)[0]) : models[v]}
                     </option>
                   ))}
                 </select>
@@ -977,7 +946,7 @@ export function Models({ kind, data, selected, onSelect, onClose, run, onPreview
                         max={Math.min(20, data.keys.length)}
                         value={k}
                         required
-                        onChange={(e) => setK(e.target.value)}
+                        onChange={(e) => setCut(e.target.value)}
                       />
                     </label>
                     {model === 'kmeans' && (
@@ -995,13 +964,8 @@ export function Models({ kind, data, selected, onSelect, onClose, run, onPreview
                       </label>
                     )}
                   </div>
-                  <p>
-                    Standardize (Z) · Euclidean
-                    <br />
-                    {model === 'kmeans'
-                      ? 'KMeans++ · 150 starts · 1,000 iterations max.'
-                      : 'Ward minimum variance.'}
-                  </p>
+                  {model==='ward' ? <HierarchySettings options={hierarchy} change={setHierarchy}/> :
+                    <p>Standardize (Z) · Euclidean<br/>KMeans++ · 150 starts · 1,000 iterations max.</p>}
                 </>
               )}
             </div>
@@ -1022,6 +986,7 @@ export function Models({ kind, data, selected, onSelect, onClose, run, onPreview
               {...{ onPreview, onCancel }}
               data={data}
               reportData={latest}
+              run={run} onCut={canCut?setCut:undefined}
               selected={selection}
               onSelect={onSelect}
               changed={changed}
@@ -1031,7 +996,7 @@ export function Models({ kind, data, selected, onSelect, onClose, run, onPreview
               <div className="md-line">
                 <strong>Input preview</strong>
               </div>
-              <h2>{titles[model]}</h2>
+              <h2>{heading(model,hierarchy)}</h2>
               <p>{reg ? y + ' ~ 1' + x.map((v) => ' + ' + v).join('') : x.join(' · ')}</p>
               {preview && (
                 <Marks

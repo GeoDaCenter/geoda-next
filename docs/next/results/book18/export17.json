@@ -1,0 +1,136 @@
+{
+  "passed": true,
+  "native": {
+    "negative": [
+      "none",
+      "duplicate",
+      "foreign",
+      "invalid",
+      "unsupported",
+      "projectedGeojson"
+    ],
+    "files": {
+      "November.geojson": {
+        "rows": 207,
+        "epsg": 4326,
+        "bytes": 94847
+      },
+      "November.csv": {
+        "rows": 207,
+        "epsg": 3435,
+        "bytes": 41001
+      },
+      "November.dbf": {
+        "rows": 207,
+        "epsg": null,
+        "bytes": 70958
+      },
+      "November.zip": {
+        "rows": 207,
+        "epsg": 32616,
+        "bytes": 80061
+      },
+      "November.gpkg": {
+        "rows": 207,
+        "epsg": 3435,
+        "bytes": 86016
+      },
+      "Communities.zip": {
+        "rows": 77,
+        "epsg": 3435,
+        "bytes": 1215577
+      },
+      "Communities.gpkg": {
+        "rows": 77,
+        "epsg": 32616,
+        "bytes": 1056768
+      }
+    },
+    "copyCRS": {
+      "crs": "EPSG:3435"
+    },
+    "reopen": {
+      "crs": "EPSG:3435",
+      "rows": 207
+    },
+    "tables": [
+      "geoda",
+      "overlay"
+    ]
+  },
+  "web": {
+    "negative": [
+      "none",
+      "duplicate",
+      "foreign",
+      "invalid",
+      "unsupported",
+      "projectedGeojson"
+    ],
+    "files": {
+      "November.geojson": {
+        "rows": 207,
+        "epsg": 4326,
+        "bytes": 94847
+      },
+      "November.csv": {
+        "rows": 207,
+        "epsg": 3435,
+        "bytes": 40999
+      },
+      "November.dbf": {
+        "rows": 207,
+        "epsg": null,
+        "bytes": 70958
+      },
+      "November.zip": {
+        "rows": 207,
+        "epsg": 32616,
+        "bytes": 80061
+      },
+      "November.gpkg": {
+        "rows": 207,
+        "epsg": 3435,
+        "bytes": 86016
+      },
+      "Communities.zip": {
+        "rows": 77,
+        "epsg": 3435,
+        "bytes": 1215577
+      },
+      "Communities.gpkg": {
+        "rows": 77,
+        "epsg": 32616,
+        "bytes": 1056768
+      }
+    },
+    "copyCRS": {
+      "crs": "EPSG:3435"
+    },
+    "reopen": {
+      "crs": "EPSG:3435",
+      "rows": 207
+    },
+    "tables": [
+      "geoda",
+      "overlay"
+    ]
+  },
+  "independent": {
+    "passed": true,
+    "hosts": {
+      "native": {
+        "pointErrorDegrees": 5.684341886080802e-14,
+        "communityPolygons": 77,
+        "november": 207,
+        "files": 7
+      },
+      "web": {
+        "pointErrorDegrees": 5.684341886080802e-14,
+        "communityPolygons": 77,
+        "november": 207,
+        "files": 7
+      }
+    }
+  }
+}

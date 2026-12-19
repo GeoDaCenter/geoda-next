@@ -1,0 +1,163 @@
+import React,{useEffect,useMemo,useRef,useState} from 'react';
+import {useBrush} from './Brush.jsx';
+import {inside} from './rectangle.mjs';
+import menu from './geometry18.json';
+import {gwt,mapLayout} from './geometry18.mjs';
+
+function Scene({data,state,send,owner,color,width,highlight}){
+  const {locations,areas,cells}=useMemo(()=>mapLayout(data),[data]);
+  const selected=new Set(state.selectedSlots||[]);
+  const active=useRef(false);
+  const invoke=(phase,slots=[],mode='replace')=>{
+    if(slots.length===1)highlight(slots[0]);
+    send({owner,phase,base:state.rev,slots,mode});
+    active.current=phase==='start'||phase==='preview';
+  };
+  const {bind,overlay}=useBrush(data,
+    box=>locations.flatMap((xy,i)=>inside(box,xy)?[i]:[]),
+    {onPreview:(slots,mode)=>invoke(active.current?'preview':'start',slots,mode),
+     onSelect:(slots,mode)=>invoke(active.current?'finish':'select',slots,mode),
+     onCancel:()=>{if(active.current)invoke('cancel');}},
+    (_,slot)=>slot==null?[]:[Number(slot)]);
+  return <svg className="shape-map" viewBox="0 0 620 500" aria-label="Linked geometry map" {...bind}>
+    {(areas||cells)?.map((path,i)=><path key={i} data-slot={i} d={path} fillRule="evenodd"
+      fill={selected.has(i)?'#ffe3cb':'#e4eff5'} stroke="#7195ae" strokeWidth=".75"/>)}
+    {data.edges?.map(([i,j,d])=><line key={i} data-edge={i} x1={locations[i][0]} y1={locations[i][1]}
+      x2={locations[j][0]} y2={locations[j][1]} stroke={selected.has(i)||selected.has(j)?'#df641e':color}
+      strokeWidth={width} pointerEvents="none"><title>{d}</title></line>)}
+    {locations.map(([cx,cy],i)=><circle key={i} data-slot={i} data-id={data.keys[i]} cx={cx} cy={cy}
+      data-selected={selected.has(i)} onPointerEnter={()=>highlight(i)}
+      fill={selected.has(i)?'#ec661e':'#075d6a'} stroke="white" strokeWidth="1"
+      r={selected.has(i)?5:locations.length>500?2.5:4}>
+      <title>{data.keys[i]+' · '+data.points[i].join(', ')}</title>
+    </circle>)}
+    {overlay}
+  </svg>;
+}
+
+export function GeometryView({kind,state,query,send,owner,onClose}){
+  const {facet='',name,rev,epoch}=state;
+  const centers=kind==='centers',tree=kind==='tree';
+  const [method,setMethod]=useState(centers?(facet.startsWith('centroid')?'centroid':'mean'):kind);
+  const [epsg,setEpsg]=useState(['ChicagoCCA','ChicagoSDOH','Carjackings'].includes(name)||name.startsWith('ChicagoCCA ')?32616:4326);
+  const [result,setResult]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+  const [color,setColor]=useState('#354c89'),[width,setWidth]=useState(1.8);
+  const [index,highlight]=useState(0);
+  const [field,setField]=useState(''),[x,setX]=useState('COORD_X'),[y,setY]=useState('COORD_Y');
+  const [dup,setDup]=useState('DUP_IDS');
+  const [custom,setCustom]=useState(null);
+  const [action,setAction]=useState(facet==='duplicates'?'duplicates':facet.endsWith('Fields')?'fields':'layer');
+  const api=useRef(query);
+  api.current=query;
+  useEffect(()=>{
+    let disposed=false;
+    setResult(null);setError('');
+    api.current({model:'geometry',method,options:{epsg}}).then(data=>{
+      if(disposed)return;
+      setResult(data);
+      setField(data.identifiers?.[0]?.[0]||'');
+      highlight(0);
+    },e=>{if(!disposed)setError(e.message)});
+    return ()=>{disposed=true;};
+  },[epoch,method,epsg]);
+  const data=result?.epsg===epsg&&result?.method===method?result:null;
+  const title=centers?method==='mean'?'Mean Centers':'Centroids':menu[kind].label;
+  const layer=custom??name+' '+title;
+  const dups=data?.duplicates?.filter(v=>v!=null).length||0;
+  const unit=epsg===4326?'°':' m';
+  const display=v=>v.toLocaleString('en-US',{maximumFractionDigits:epsg===4326?7:3})+unit;
+  const values=action==='fields'?[x.trim(),y.trim()]:[dup.trim()];
+  const problem=tree?!field?'The tree needs a unique ID column for GWT export.':''
+    :action==='layer'?!layer.trim()?'Enter a layer name.':''
+    :action==='duplicates'&&!dups?'No duplicate points in this projection.'
+    :values.some(v=>!v)||new Set(values.map(v=>v.toLowerCase())).size!==values.length||
+       values.some(v=>data?.columns.some(c=>c.toLowerCase()===v.toLowerCase()))?'Use new, distinct field names.':'';
+  async function save(e){
+    e.preventDefault();
+    if(!data||busy||problem)return;
+    setBusy(true);setError('');
+    try{
+      if(tree){
+        const content=gwt(data,name,field);
+        const a=document.createElement('a');
+        a.download=name+' MST.gwt';
+        const url=URL.createObjectURL(new Blob([content],{type:'text/plain'}));
+        a.href=url;
+        a.click();
+        setTimeout(()=>URL.revokeObjectURL(url),2000);
+      }else if(action==='layer') await query({model:'save_shape',name:layer.trim(),method,epsg});
+      else await query({model:'shape_fields',keys:data.keys,fields:values.map((field,i)=>({
+        field,values:action==='fields'?data.points.map(p=>p[i]):data.duplicates
+      }))});
+    }catch(e){setError(e.message);}
+    finally{setBusy(false);}
+  }
+  return <div className="geometry-view" data-study={kind} data-revision={rev} data-count={state.selectedSlots?.length||0}>
+    <style>{css}</style>
+    <section>
+      <header><strong>{title}</strong><span>{name} · {state.selectedSlots?.length||0} selected</span></header>
+      {data?<Scene {...{data,state,send,owner,color,width,highlight}}/>:
+        <div role="status">{error?'Choose another layer or projection.':'Calculating geometry…'}</div>}
+      <footer>{data&&<><b>ID {data.keys[index]}</b><span>X {display(data.points[index][0])}</span>
+        <span>Y {display(data.points[index][1])}</span></>}</footer>
+    </section>
+    <form onSubmit={save} onChange={()=>setError('')}>
+      <fieldset disabled={busy}>
+        <legend>Map options</legend>
+        {centers&&<label>Shape Centers<select value={method} id="geometry-method" onChange={e=>setMethod(e.target.value)}>
+          <option value="mean">Mean Centers</option><option value="centroid">Centroids</option></select></label>}
+        <label>Working projection<select value={epsg} id="geometry-crs" onChange={e=>setEpsg(Number(e.target.value))}>
+          <option value={4326}>WGS 84 · degrees</option>
+          <option value={3857}>Web Mercator · meters</option>
+          {[32600,32700].map(root=><optgroup key={root} label={'WGS 84 UTM '+(root===32600?'North':'South')}>
+            {Array.from({length:60},(_,i)=><option value={root+i+1} key={i}>UTM {i+1}{root===32600?'N':'S'} · meters</option>)}
+          </optgroup>)}
+        </select></label>
+        {epsg===4326&&<small>Planar calculations in degrees. Use a local UTM zone to measure distance in meters.</small>}
+        {data&&<div className="shape-summary">{data.points.length} observations
+          {tree?' · '+data.edges.length+' edges · '+display(data.edges.reduce((n,e)=>n+e[2],0)):
+           centers?method==='mean'?' · Vertex average':' · Area weighted':' · '+dups+' duplicates'}</div>}
+        {tree?<><label>Edge Thickness<select id="geometry-width" value={width} onChange={e=>setWidth(+e.target.value)}>
+          <option value={1}>Light</option><option value={1.8}>Normal</option><option value={3.5}>Strong</option>
+        </select></label><label>Edge Color<input type="color" value={color} onChange={e=>setColor(e.target.value)}/></label>
+        <label>ID variable<select id="geometry-id" value={field} onChange={e=>setField(e.target.value)}>
+          {data?.identifiers.map(([f])=><option key={f}>{f}</option>)}</select></label></>:
+         <><label>Output<select value={action} id="geometry-action" onChange={e=>setAction(e.target.value)}>
+            <option value="layer">Save {title}</option>
+            {centers?<option value="fields">Add {title} to Table</option>:<option value="duplicates">Save Duplicate IDs to Table</option>}
+          </select></label>
+          {action==='layer'?<><label>New layer<input id="geometry-layer" value={layer} onChange={e=>setCustom(e.target.value)}/></label>
+             <small>Keeps the current selection. Use File → Save As to export the new layer.</small></>:
+           action==='fields'?<><label>X field<input value={x} onChange={e=>setX(e.target.value)}/></label>
+             <label>Y field<input value={y} onChange={e=>setY(e.target.value)}/></label></>:
+             <label>Duplicate field<input value={dup} onChange={e=>setDup(e.target.value)}/></label>}
+         </>}
+        {(error||data&&problem)&&<div role="alert">{error||problem}</div>}
+        <div className="shape-actions"><button type="button" onClick={onClose}>Close</button>
+          <button type="submit" disabled={!data||!!problem} id="geometry-save">
+          {busy?'Saving…':tree?'Save GWT…':action==='layer'?'Save Layer':'Add to Table'}</button>
+        </div>
+      </fieldset>
+    </form>
+  </div>;
+}
+
+const css=`
+.geometry-view{height:100%;display:grid;grid-template-columns:minmax(250px,1fr) minmax(240px,28%);color:#15395b;background:#f6f9fc;font:13px system-ui;font-variant-numeric:tabular-nums}
+.geometry-view section{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;background:white;border-right:1px solid #d6e1eb}
+.geometry-view header,.geometry-view footer{display:flex;gap:18px;align-items:center;flex-wrap:wrap;padding:12px 16px;color:#47708a}
+.geometry-view strong{color:#15395b;font-size:17px}
+.geometry-view .shape-map{width:100%;height:100%;cursor:crosshair}
+.geometry-view form{overflow:auto;padding:16px}
+.geometry-view fieldset{border:0;padding:0;min-width:0;display:grid;gap:14px}
+.geometry-view legend{font-size:16px;font-weight:650;margin-bottom:16px}
+.geometry-view label{display:grid;gap:5px;font-size:12px;font-weight:550;min-width:0}
+.geometry-view input,.geometry-view select,.geometry-view button{box-sizing:border-box;width:100%;min-width:0;border-radius:6px;background:white;border:1px solid #b8cad8;color:#15395b;height:32px;padding:4px 7px;font:13px system-ui}
+.geometry-view .shape-actions{display:flex;gap:8px}
+.geometry-view button{cursor:pointer;font-weight:600}
+.geometry-view button[type=submit]{background:#056b6c;border-color:#056b6c;color:white}
+.geometry-view button:disabled{opacity:.45;cursor:default}
+.geometry-view small{font-size:12px;line-height:1.45;color:#527086}
+.geometry-view [role=alert]{color:#9c341c}
+.geometry-view .shape-summary{background:#e1f2ef;border-radius:7px;padding:10px;color:#046a65;font-weight:600}
+`;

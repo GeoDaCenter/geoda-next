@@ -1,5 +1,6 @@
 //! Thematic color and legend are computed from the full dataset, independently
 //! of selection. Box Maps have their own asymmetric tie rules.
+use crate::category18::{self, Boundary, Definition};
 use crate::dataset::Dataset;
 use serde_json::{json, Value};
 
@@ -26,6 +27,34 @@ const BOX_PALETTE: [[u8; 3]; 6] = [
 
 const MISSING: [u8; 3] = [171, 176, 187];
 
+// The first twelve colors keep every month distinct. Additional categories
+// alternate lightness and hue, with the full key always present in the legend.
+fn category(i: usize) -> [u8; 3] {
+    const MONTHS: [[u8; 3]; 12] = [
+        [39, 105, 167],
+        [237, 136, 39],
+        [32, 150, 125],
+        [190, 65, 75],
+        [146, 110, 184],
+        [193, 155, 56],
+        [33, 160, 185],
+        [229, 114, 161],
+        [132, 161, 55],
+        [101, 69, 132],
+        [19, 83, 94],
+        [168, 88, 38],
+    ];
+    if i < MONTHS.len() {
+        return MONTHS[i];
+    }
+    let h = (i * 137 % 360) as i32;
+    [0, 240, 120].map(|d| {
+        let offset = ((h + d) % 360 - 180).abs();
+        let scale = if i % 2 == 0 { 125 } else { 175 };
+        (40 + scale * (offset - 60).clamp(0, 60) / 60) as u8
+    })
+}
+
 pub struct Theme {
     pub x: String,
     pub y: String,
@@ -34,6 +63,7 @@ pub struct Theme {
     pub k: usize,
     pub colors: Vec<[u8; 3]>,
     pub breaks: Vec<f64>,
+    pub(crate) profiles: Vec<Definition>,
     classes: Vec<u8>,
     columns: Vec<String>,
     legend: Vec<Value>,
@@ -95,7 +125,11 @@ impl crate::model::Data {
 
 impl Theme {
     pub fn box_counts(&self, mask: &[u8]) -> Option<Vec<usize>> {
-        if !matches!(self.method.as_str(), "box15" | "box30") {
+        if !matches!(
+            self.method.as_str(),
+            "box15" | "box30" | "unique" | "geoquantile" | "geoequal" | "geojenks"
+        ) && !self.method.starts_with("custom:")
+        {
             return None;
         }
         assert_eq!(mask.len(), self.classes.len());
@@ -114,6 +148,32 @@ impl Theme {
         method: &str,
         k: usize,
     ) -> Result<Self, String> {
+        Self::build(ds, x, y, field, method, k, Vec::new())
+    }
+
+    pub(crate) fn build(
+        ds: &Dataset,
+        x: &str,
+        y: &str,
+        field: &str,
+        method: &str,
+        k: usize,
+        profiles: Vec<Definition>,
+    ) -> Result<Self, String> {
+        category18::validate_all(&profiles)?;
+        let definition = profiles.iter().find(|d| d.method() == method);
+        if definition.is_some_and(|d| d.breaks.len() + 1 != k) {
+            return Err("Custom breaks do not match the requested number of classes".into());
+        }
+        let boundary = if let Some(def) = definition {
+            Some(def.boundary)
+        } else {
+            match method {
+                "geoquantile" => Some(Boundary::Mixed),
+                "geoequal" | "geojenks" => Some(Boundary::Lower),
+                _ => None,
+            }
+        };
         let columns = ds.numeric_names();
         if ![x, y, field]
             .iter()
@@ -121,8 +181,9 @@ impl Theme {
         {
             return Err("Choose numeric columns for X, Y and the map".into());
         }
-        if !(2..=9).contains(&k) {
-            return Err("Choose 2 to 9 classes".into());
+        let limit = if boundary.is_some() { 10 } else { 9 };
+        if !(2..=limit).contains(&k) {
+            return Err(format!("Choose 2 to {limit} classes"));
         }
         let hinge = match method {
             "box15" => Some(1.5),
@@ -132,7 +193,10 @@ impl Theme {
         if hinge.is_some() && k != 6 {
             return Err("Box Maps require six classes".into());
         }
-        if hinge.is_none() && !matches!(method, "quantile" | "equal" | "jenks") {
+        if hinge.is_none()
+            && boundary.is_none()
+            && !matches!(method, "quantile" | "equal" | "jenks" | "unique")
+        {
             return Err("Unknown classification method".into());
         }
         let values = ds
@@ -142,11 +206,12 @@ impl Theme {
         if sorted.is_empty() {
             return Err("No finite map values".into());
         }
+        let finite_count = sorted.len();
         sorted.sort_unstable_by(f64::total_cmp);
         let min = sorted[0];
         let max = sorted[sorted.len() - 1];
         let mut breaks: Vec<f64> = match method {
-            "equal" => (1..k)
+            "equal" | "geoequal" => (1..k)
                 .map(|i| {
                     let t = i as f64 / k as f64;
                     // Interpolate without overflowing opposite-sign extremes.
@@ -157,28 +222,55 @@ impl Theme {
                     }
                 })
                 .collect(),
+            "geoquantile" => (1..k)
+                .map(|i| category18::quantile(&sorted, i, k))
+                .collect(),
+            "geojenks" => jenks(&sorted, k)
+                .into_iter()
+                .map(|v| sorted[sorted.partition_point(|&x| x <= v)])
+                .collect(),
             "quantile" => (1..k)
                 .map(|i| sorted[(i * sorted.len()).div_ceil(k) - 1])
                 .collect(),
+            "unique" => {
+                sorted.dedup();
+                if sorted.len() > 64 {
+                    return Err("Unique Values supports up to 64 categories. Choose another field or method.".into());
+                }
+                sorted[..sorted.len() - 1].to_vec()
+            }
             "jenks" => jenks(&sorted, k),
+            _ if definition.is_some() => definition.unwrap().breaks.clone(),
             _ => box_breaks(&sorted, hinge.unwrap())?,
         };
-        if hinge.is_none() {
+        if hinge.is_none() && boundary.is_none() {
             breaks.retain(|&v| v < max);
             breaks.dedup();
         }
+        if definition.is_none() && boundary.is_some() && min == max {
+            breaks.clear();
+        }
         let classes = breaks.len() + 1;
-        let palette: Vec<_> = (0..classes)
-            .map(|i| {
-                if hinge.is_some() {
-                    BOX_PALETTE[i]
-                } else if classes == 1 {
-                    RAMP[4]
-                } else {
-                    RAMP[(8 * i + breaks.len() / 2) / breaks.len()]
-                }
-            })
-            .collect();
+        let palette: Vec<_> = if let Some(def) = definition {
+            def.colors
+                .iter()
+                .map(|s| category18::rgb(s))
+                .collect::<Result<_, _>>()?
+        } else {
+            (0..classes)
+                .map(|i| {
+                    if method == "unique" {
+                        category(i)
+                    } else if hinge.is_some() {
+                        BOX_PALETTE[i]
+                    } else if classes == 1 {
+                        RAMP[4]
+                    } else {
+                        RAMP[(8 * i + breaks.len() / 2) / breaks.len()]
+                    }
+                })
+                .collect()
+        };
         let mut counts = vec![0usize; classes];
         let mut assignments = Vec::with_capacity(values.len());
         let colors = values
@@ -190,6 +282,8 @@ impl Theme {
                 }
                 let i = if hinge.is_some() {
                     box_index(&breaks, *v)
+                } else if let Some(rule) = boundary {
+                    rule.index(&breaks, *v)
                 } else {
                     breaks.partition_point(|cut| cut < v)
                 };
@@ -200,7 +294,13 @@ impl Theme {
             .collect();
         let mut legend = Vec::new();
         for (i, &color) in palette.iter().enumerate() {
-            let label = if hinge.is_some() {
+            let label = if let Some(labels) = definition.and_then(|d| d.labels.as_ref()) {
+                labels[i].clone()
+            } else if let Some(rule) = boundary.filter(|_| classes > 1) {
+                rule.label(&breaks, i)
+            } else if method == "unique" {
+                sorted[i].to_string()
+            } else if hinge.is_some() {
                 match i {
                     0 => format!("Lower outlier < {}", breaks[0]),
                     1 => format!("[{}, {})", breaks[0], breaks[1]),
@@ -222,9 +322,9 @@ impl Theme {
             };
             legend.push(json!({"label":label,"count":counts[i],"color":hex(color)}));
         }
-        if sorted.len() != values.len() {
+        if finite_count != values.len() {
             legend.push(
-                json!({"label":"No data","count":values.len()-sorted.len(),"color":hex(MISSING)}),
+                json!({"label":"No data","count":values.len()-finite_count,"color":hex(MISSING)}),
             );
         }
         Ok(Self {
@@ -235,6 +335,7 @@ impl Theme {
             k,
             colors,
             classes: assignments,
+            profiles,
             breaks,
             columns,
             legend,
@@ -244,9 +345,28 @@ impl Theme {
         self.columns = ds.numeric_names();
     }
 
+    pub fn assignments(&self) -> &[u8] {
+        &self.classes
+    }
+    pub(crate) fn category_values(&self) -> Vec<Value> {
+        self.classes
+            .iter()
+            .map(|&i| {
+                if i as usize > self.breaks.len() {
+                    Value::Null
+                } else {
+                    Value::from(i + 1)
+                }
+            })
+            .collect()
+    }
     pub fn metadata(&self) -> Value {
-        json!({"x":self.x,"y":self.y,"field":self.field,"method":self.method,"k":self.k,
-           "columns":self.columns,"breaks":self.breaks,"legend":self.legend})
+        let mut data = json!({"x":self.x,"y":self.y,"field":self.field,"method":self.method,"k":self.k,
+           "columns":self.columns,"breaks":self.breaks,"legend":self.legend});
+        if !self.profiles.is_empty() {
+            data["profiles"] = json!(self.profiles);
+        }
+        data
     }
 }
 
@@ -398,6 +518,69 @@ mod tests {
         assert!(box_breaks(&[-f64::MAX, f64::MAX], 1.5).is_err());
     }
 
+    #[test]
+    fn unique_month_legend_keeps_all_classes_and_source_keys() {
+        use crate::model::Data;
+        let mut geo: Value =
+            serde_json::from_slice(include_bytes!("../../../assets/demo/Carjackings.geojson"))
+                .unwrap();
+        let mut expected = vec![];
+        for f in geo["features"].as_array_mut().unwrap() {
+            let month = f["properties"]["Date"]
+                .as_str()
+                .unwrap()
+                .split('/')
+                .next()
+                .unwrap()
+                .parse::<usize>()
+                .unwrap();
+            f["properties"]["Month"] = json!(month);
+            if month == 11 {
+                expected.push(f["id"].as_str().unwrap().to_owned());
+            }
+        }
+        let ds = Dataset::from_geojson(&serde_json::to_vec(&geo).unwrap()).unwrap();
+        let mut d = Data::new("Incidents".into(), ds).unwrap();
+        d.set_theme("Ward", "Beat", "Month", "unique", 5).unwrap();
+        assert_eq!(d.theme.legend.len(), 12);
+        assert_eq!(d.theme.legend[10]["label"], "11");
+        assert_eq!(d.theme.legend[10]["count"], 207);
+        assert_eq!(
+            d.theme
+                .legend
+                .iter()
+                .map(|l| l["color"].as_str().unwrap())
+                .collect::<std::collections::HashSet<_>>()
+                .len(),
+            12
+        );
+        d.select_legend("0", "Month", "unique", 5, 10).unwrap();
+        assert!(d.select_legend("1", "Month", "unique", 5, 12).is_err());
+        let restored = Data::from_project(&d.save().unwrap()).unwrap();
+        assert_eq!(restored.theme.metadata(), d.theme.metadata());
+        assert_eq!(
+            restored
+                .theme
+                .box_counts(restored.table.store.bits())
+                .unwrap()[10],
+            207
+        );
+        let keys: Vec<_> = restored
+            .table
+            .dataset()
+            .keys
+            .iter()
+            .zip(restored.table.store.bits())
+            .filter(|(_, b)| **b != 0)
+            .map(|(k, _)| k.clone())
+            .collect();
+        assert_eq!(keys, expected);
+        let ds = data(vec![json!(-2), Value::Null, json!(-2), json!(1)]);
+        let theme = Theme::new(&ds, "x", "y", "x", "unique", 5).unwrap();
+        assert_eq!(theme.classes, [0, 2, 0, 1]);
+        let many = data((0..65).map(Value::from).collect());
+        assert!(Theme::new(&many, "x", "y", "x", "unique", 5).is_err());
+    }
     #[test]
     fn guerry_box_map_selection_and_project() {
         use crate::model::Data;

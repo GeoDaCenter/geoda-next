@@ -1,0 +1,71 @@
+{
+  "passed": true,
+  "variables": {
+    "date": "2020-12-11 23:45:00",
+    "longitude": "-87,6482",
+    "edited": [
+      "12130750",
+      "12.25"
+    ],
+    "selected": "0"
+  },
+  "centroid": {
+    "epsg": 32616,
+    "first": "35",
+    "count": 77,
+    "key": "35",
+    "values": [
+      448630.4087439838,
+      4631654.8164468175
+    ]
+  },
+  "mean": {
+    "epsg": 32616,
+    "first": "35",
+    "count": 77,
+    "key": "36"
+  },
+  "tree": {
+    "epsg": 32616,
+    "first": "35",
+    "count": 77,
+    "edges": 76,
+    "field": "GEOID",
+    "key": "37"
+  },
+  "thiessen": {
+    "epsg": 32616,
+    "first": "35",
+    "count": 77,
+    "cells": 77,
+    "key": "38"
+  },
+  "exported": [
+    "38"
+  ],
+  "mds": {
+    "fields": [
+      "CAPRAT13",
+      "Z_13",
+      "LIQASS_13",
+      "NPL_13",
+      "LLP_13",
+      "INTR_13",
+      "DEPO_13",
+      "EQLN_13",
+      "SERV_13",
+      "EXPE_13"
+    ],
+    "pair": [
+      2.262443786441298,
+      0.43330507340860097
+    ],
+    "keys": [
+      "1"
+    ],
+    "saved": [
+      2.262443786441298,
+      0.43330507340860097
+    ]
+  }
+}

@@ -1,0 +1,218 @@
+//! Hierarchical Clustering Settings (Vol. 2, Ch. 5). Ward retains the
+//! linear-space engine. The other methods use packed dissimilarities and
+//! a reciprocal-nearest-neighbor chain. Every branch ID addresses source
+//! slots (0..n) or a prior merge (n..2n-1). Costs are squared for the
+//! shared dendrogram renderer, which draws distance rather than variance.
+use super::{squared, ward, Merge, Rows};
+use crate::{
+    dataset::Dataset,
+    spectral::{transform, Transform},
+};
+use serde::Deserialize;
+use serde_json::{json, Value};
+
+#[derive(Clone, Copy, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+enum Linkage {
+    Ward,
+    Single,
+    Complete,
+    Average,
+}
+#[derive(Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+enum Distance {
+    Euclidean,
+    Manhattan,
+}
+#[derive(Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+enum Order {
+    Size,
+    Source,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Options {
+    linkage: Linkage,
+    distance: Option<Distance>,
+    transform: Option<Transform>,
+    order: Option<Order>,
+}
+
+fn slot(i: usize, j: usize) -> usize {
+    debug_assert_ne!(i, j);
+    let a = i.max(j);
+    a * (a - 1) / 2 + i.min(j)
+}
+
+fn linkage(rows: &Rows, method: Linkage, city: bool) -> Result<Vec<Merge>, String> {
+    let n = rows.len();
+    let mut dist = Vec::with_capacity(n * (n - 1) / 2);
+    for (i, a) in rows.iter().enumerate() {
+        for b in &rows[..i] {
+            let d = if city {
+                a.iter().zip(b).map(|(x, y)| (x - y).abs()).sum()
+            } else {
+                squared(a, b).sqrt()
+            };
+            if !(d * d).is_finite() {
+                return Err("Pairwise distance overflow. Standardize the variables.".into());
+            }
+            dist.push(d);
+        }
+    }
+    let mut sizes = vec![1usize; n];
+    let mut chain = Vec::new();
+    let mut joins = Vec::with_capacity(n - 1);
+    while joins.len() < n - 1 {
+        if chain.is_empty() {
+            chain.push(sizes.iter().position(|s| *s > 0).unwrap());
+        }
+        let a = *chain.last().unwrap();
+        // Preserve the previous endpoint on a tie. This guarantees the
+        // chain terminates even for identical or equidistant rows.
+        let prev = chain.iter().rev().nth(1).copied();
+        let mut b = prev.unwrap_or_else(|| {
+            sizes
+                .iter()
+                .enumerate()
+                .position(|(i, s)| *s > 0 && i != a)
+                .unwrap()
+        });
+        for (i, s) in sizes.iter().enumerate() {
+            if *s > 0 && i != a && dist[slot(a, i)] < dist[slot(a, b)] {
+                b = i;
+            }
+        }
+        if Some(b) != prev {
+            chain.push(b);
+            continue;
+        }
+        chain.truncate(chain.len() - 2);
+        let height = dist[slot(a, b)];
+        joins.push((a, b, height * height));
+        for i in 0..n {
+            if i == a || i == b || sizes[i] == 0 {
+                continue;
+            }
+            let (x, y) = (dist[slot(a, i)], dist[slot(b, i)]);
+            dist[slot(a, i)] = match method {
+                Linkage::Single => x.min(y),
+                Linkage::Complete => x.max(y),
+                Linkage::Average => {
+                    // Preserve monotonicity under roundoff for tied distances.
+                    ((x * sizes[a] as f64 + y * sizes[b] as f64) / (sizes[a] + sizes[b]) as f64)
+                        .clamp(x.min(y), x.max(y))
+                }
+                Linkage::Ward => unreachable!(),
+            };
+        }
+        sizes[a] += sizes[b];
+        sizes[b] = 0;
+    }
+    // Disjoint branches can finish out of height order. A stable sort
+    // keeps children before their parents when merge distances are equal.
+    joins.sort_by(|a, b| a.2.total_cmp(&b.2));
+    let mut roots: Vec<_> = (0..n).collect();
+    for (i, (a, b, _)) in joins.iter_mut().enumerate() {
+        let (u, v) = (roots[*a], roots[*b]);
+        roots[*a] = n + i;
+        *a = u.min(v);
+        *b = u.max(v);
+    }
+    Ok(joins)
+}
+
+fn summary(
+    rows: &Rows,
+    raw: &Rows,
+    merges: &[Merge],
+    k: usize,
+    size_order: bool,
+    total: f64,
+) -> Value {
+    let n = rows.len();
+    let mut parent: Vec<_> = (0..2 * n).collect();
+    for (i, &(a, b, _)) in merges[..n - k].iter().enumerate().rev() {
+        parent[a] = parent[n + i];
+        parent[b] = parent[n + i];
+    }
+    let mut sizes = vec![0; 2 * n];
+    let mut roots = Vec::with_capacity(k);
+    for &node in &parent[..n] {
+        if sizes[node] == 0 {
+            roots.push(node);
+        }
+        sizes[node] += 1;
+    }
+    if size_order {
+        roots.sort_by_key(|id| std::cmp::Reverse(sizes[*id]));
+    }
+    for (i, &node) in roots.iter().enumerate() {
+        sizes[node] = i;
+    }
+    let mut labels: Vec<_> = parent[..n].iter().map(|&node| sizes[node]).collect();
+    let (means, sizes) = super::means(rows, &labels, k);
+    let (centers, _) = super::means(raw, &labels, k);
+    let mut groups = vec![0.; k];
+    for (row, id) in rows.iter().zip(&mut labels) {
+        groups[*id] += squared(row, &means[*id]);
+        *id += 1;
+    }
+    let within = groups.iter().sum::<f64>();
+    let between = total - within;
+    json!({"labels":labels,"k":k,"sizes":sizes,"groups":groups,"centers":centers,
+        "within":within,"total":total,"between":between,"ratio":between/total})
+}
+
+pub(crate) fn run(ds: &Dataset, x: &[String], k: usize, options: &Value) -> Result<Value, String> {
+    let o: Options = serde_json::from_value(options.clone())
+        .map_err(|e| format!("Invalid hierarchy settings: {e}"))?;
+    let n = ds.keys.len();
+    if !(2..=n.min(20)).contains(&k) {
+        return Err("Choose 2–20 clusters, no more than the row count.".into());
+    }
+    if x.is_empty() || x.len() > 32 || n > 1_000_000 / x.len() {
+        return Err("Select 1–32 variables and at most one million cells.".into());
+    }
+    let city = o.distance == Some(Distance::Manhattan);
+    if o.linkage == Linkage::Ward && city {
+        return Err("Ward’s method requires Euclidean distance.".into());
+    }
+    if o.linkage != Linkage::Ward && n > 5000 {
+        return Err("Single, complete and average linkage support up to 5000 observations. Choose Ward for larger data.".into());
+    }
+    let z = transform(ds, x, &o.transform.unwrap_or(Transform::Zscore))?;
+    let raw = transform(ds, x, &Transform::Raw)?;
+    let center = super::means(&z, &vec![0; n], 1).0;
+    let total = z.iter().map(|r| squared(r, &center[0])).sum::<f64>();
+    if !total.is_finite() || total <= 0. {
+        return Err("Clustering requires nonconstant, finite input.".into());
+    }
+    let merges = if o.linkage == Linkage::Ward {
+        ward(&z, k).1
+    } else {
+        linkage(&z, o.linkage, city)?
+    };
+    let mut result = json!({"model":"ward","x":x,"n":n,"options":options});
+    let mut cuts = vec![];
+    for at in 2..=20.min(n) {
+        if n > 5000 && at != k {
+            continue;
+        }
+        let cut = summary(&z, &raw, &merges, at, o.order != Some(Order::Source), total);
+        if at == k {
+            result
+                .as_object_mut()
+                .unwrap()
+                .extend(cut.as_object().unwrap().clone());
+        }
+        if n <= 5000 {
+            cuts.push(cut);
+        }
+    }
+    result["cuts"] = Value::Array(cuts);
+    result["merges"] = json!(merges);
+    Ok(result)
+}

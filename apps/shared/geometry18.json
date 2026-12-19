@@ -1,0 +1,28 @@
+{
+  "centers": {
+    "label": "Shape Centers",
+    "actions": {
+      "meanFields": "Add Mean Centers to Table",
+      "centroidFields": "Add Centroids to Table",
+      "mean": "Display Mean Centers",
+      "centroid": "Display Centroids",
+      "meanSave": "Save Mean Centers",
+      "centroidSave": "Save Centroids"
+    }
+  },
+  "thiessen": {
+    "label": "Thiessen Polygons",
+    "actions": {
+      "display": "Display Thiessen Polygons",
+      "save": "Save Thiessen Polygons",
+      "duplicates": "Save Duplicate Thiessen Polygons to Table"
+    }
+  },
+  "tree": {
+    "label": "Minimum Spanning Tree",
+    "actions": {
+      "display": "Display Minimum Spanning Tree",
+      "save": "Save Minimum Spanning Tree"
+    }
+  }
+}

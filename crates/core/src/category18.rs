@@ -1,0 +1,299 @@
+//! Named classification definitions live alongside a layer's theme, never
+//! inside a dataset column. A definition can be applied to another variable
+//! without rescaling the cut-offs (GeoDa vol. 1, Figure 4.19).
+use crate::{dataset::Dataset, model::Data, theme::Theme};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+
+const LIMIT: usize = 32;
+const PREFIX: &str = "custom:";
+
+#[derive(Clone, Copy, Default, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Boundary {
+    /// Lower half strict, upper half inclusive (GeoDa user-defined breaks).
+    #[default]
+    Mixed,
+    /// [a, b) as used by equal intervals and natural breaks.
+    Lower,
+    /// (a, b] matches the original Next v1 codec and unique values.
+    Upper,
+}
+impl Boundary {
+    pub fn split(self, count: usize) -> usize {
+        match self {
+            Self::Mixed => count.div_ceil(2),
+            Self::Lower => count,
+            Self::Upper => 0,
+        }
+    }
+    pub fn index(self, cuts: &[f64], value: f64) -> usize {
+        let split = self.split(cuts.len());
+        cuts[..split].partition_point(|&v| v <= value)
+            + cuts[split..].partition_point(|&v| v < value)
+    }
+    pub fn label(self, cuts: &[f64], i: usize) -> String {
+        let n = cuts.len();
+        let split = self.split(n);
+        if i == 0 {
+            return format!("{} {}", if split > 0 { "<" } else { "≤" }, cuts[0]);
+        }
+        if i == n {
+            return format!("{} {}", if split == n { "≥" } else { ">" }, cuts[n - 1]);
+        }
+        format!(
+            "{}{}, {}{}",
+            if i <= split { "[" } else { "(" },
+            cuts[i - 1],
+            cuts[i],
+            if i < split { ")" } else { "]" }
+        )
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Definition {
+    pub title: String,
+    pub breaks: Vec<f64>,
+    pub colors: Vec<String>,
+    pub labels: Option<Vec<String>>,
+    #[serde(default)]
+    pub boundary: Boundary,
+}
+
+pub fn rgb(input: &str) -> Result<[u8; 3], String> {
+    if input.len() != 7 || !input.starts_with('#') || !input.is_ascii() {
+        return Err("Expected a #RRGGBB color".into());
+    }
+    let mut result = [0; 3];
+    for (i, c) in result.iter_mut().enumerate() {
+        *c = u8::from_str_radix(&input[1 + i * 2..3 + i * 2], 16)
+            .map_err(|_| "Invalid category color")?;
+    }
+    Ok(result)
+}
+fn valid(s: &str) -> bool {
+    !s.is_empty() && s.trim() == s && s.len() <= 128 && !s.chars().any(char::is_control)
+}
+impl Definition {
+    pub fn validate(&self) -> Result<(), String> {
+        if !valid(&self.title) {
+            return Err("Enter a categories title of 1 to 128 bytes".into());
+        }
+        let n = self.breaks.len() + 1;
+        if !(2..=10).contains(&n)
+            || self.breaks.iter().any(|v| !v.is_finite())
+            || self.breaks.windows(2).any(|p| p[0] >= p[1])
+        {
+            return Err("Enter 1 to 9 strictly increasing, finite cut-offs".into());
+        }
+        if self.colors.len() != n
+            || self
+                .labels
+                .as_ref()
+                .is_some_and(|labels| labels.len() != n || labels.iter().any(|s| !valid(s)))
+        {
+            return Err(
+                "Provide one color and one name per category, or choose automatic labels".into(),
+            );
+        }
+        for c in &self.colors {
+            rgb(c)?;
+        }
+        Ok(())
+    }
+    pub fn method(&self) -> String {
+        format!("{PREFIX}{}", self.title)
+    }
+}
+
+pub fn validate_all(profiles: &[Definition]) -> Result<(), String> {
+    if profiles.len() > LIMIT {
+        return Err(format!("Choose up to {LIMIT} named classifications"));
+    }
+    for (i, p) in profiles.iter().enumerate() {
+        p.validate()?;
+        if profiles[..i]
+            .iter()
+            .any(|d| d.title.eq_ignore_ascii_case(&p.title))
+        {
+            return Err("Choose a unique categories title".into());
+        }
+    }
+    Ok(())
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "action", rename_all = "lowercase", deny_unknown_fields)]
+pub enum Edit {
+    Put {
+        prior: Option<String>,
+        field: String,
+        definition: Definition,
+    },
+    Set {
+        field: String,
+        method: String,
+        k: usize,
+    },
+    Remove {
+        title: String,
+    },
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Save {
+    pub name: String,
+    pub field: String,
+    pub method: String,
+    pub k: usize,
+    pub breaks: Vec<f64>,
+}
+
+impl Data {
+    pub fn edit_categories(&mut self, edit: Edit) -> Result<(), String> {
+        if self.table.store.is_active() {
+            return Err("Finish the current brush first".into());
+        }
+        let t = &self.theme;
+        let mut profiles = t.profiles.clone();
+        let (field, method, k) = match edit {
+            Edit::Put {
+                prior,
+                field,
+                definition,
+            } => {
+                let method = definition.method();
+                let k = definition.breaks.len() + 1;
+                if let Some(prior) = prior {
+                    let slot = profiles
+                        .iter_mut()
+                        .find(|d| d.title == prior)
+                        .ok_or("Unknown classification")?;
+                    *slot = definition;
+                } else {
+                    profiles.push(definition);
+                }
+                (field, method, k)
+            }
+            Edit::Set { field, method, k } => (field, method, k),
+            Edit::Remove { title } => {
+                let pos = profiles
+                    .iter()
+                    .position(|d| d.title == title)
+                    .ok_or("Unknown classification")?;
+                if profiles.remove(pos).method() == t.method {
+                    (t.field.clone(), "geoquantile".to_string(), 5)
+                } else {
+                    (t.field.clone(), t.method.clone(), t.k)
+                }
+            }
+        };
+        let next = Theme::build(
+            self.table.dataset(),
+            &t.x,
+            &t.y,
+            &field,
+            &method,
+            k,
+            profiles,
+        )?;
+        self.theme = next;
+        Ok(())
+    }
+    pub(crate) fn save_categories(&mut self, save: Save) -> Result<(), String> {
+        let t = &self.theme;
+        if t.field != save.field
+            || t.method != save.method
+            || t.k != save.k
+            || t.breaks != save.breaks
+        {
+            return Err("The map classification changed. Reopen Save Categories.".into());
+        }
+        let name = save.name;
+        let ds = self.table.dataset();
+        if !valid(&name)
+            || matches!(
+                name.to_ascii_lowercase().as_str(),
+                "geometry" | "__geoda_id" | "__geoda_ids"
+            )
+            || ds
+                .columns
+                .iter()
+                .any(|field| field.eq_ignore_ascii_case(&name))
+        {
+            return Err("Choose a new, non-reserved field name".into());
+        }
+        let keys = ds.keys.clone();
+        self.table
+            .append_fields(keys, vec![(name, t.category_values())])?;
+        self.theme.refresh_fields(self.table.dataset());
+        Ok(())
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Preview {
+    field: String,
+    method: String,
+    k: usize,
+    definition: Option<Definition>,
+}
+pub fn preview(ds: &Dataset, options: &Value) -> Result<Value, String> {
+    let request: Preview = serde_json::from_value(options.clone()).map_err(|e| e.to_string())?;
+    let profiles = request.definition.into_iter().collect();
+    let column = request.field.as_str();
+    let result = Theme::build(
+        ds,
+        column,
+        column,
+        column,
+        &request.method,
+        request.k,
+        profiles,
+    )?;
+    let mut lo = f64::INFINITY;
+    let mut hi = f64::NEG_INFINITY;
+    for &v in ds
+        .numeric_buffer(column)
+        .ok_or("Choose a numeric variable")?
+        .iter()
+    {
+        if v.is_finite() {
+            lo = lo.min(v);
+            hi = hi.max(v);
+        }
+    }
+    Ok(json!({"theme":result.metadata(),"range":[lo,hi],"classes":result.assignments()}))
+}
+
+/// Gda::percentile (GenUtils.cpp) interpolates adjacent center ranks.
+pub fn quantile(sorted: &[f64], i: usize, k: usize) -> f64 {
+    let n = sorted.len();
+    let q = 100. * i as f64 / k as f64;
+    let step = 100. / n as f64;
+    let j = (((q / step) + 0.5).floor() as usize).min(n);
+    if j < n && q == step * (j as f64 + 0.5) {
+        return sorted[j];
+    }
+    if j > 0 && q == step * (j as f64 - 0.5) {
+        return sorted[j - 1];
+    }
+    if j == 0 {
+        return sorted[0];
+    }
+    if j == n {
+        return sorted[n - 1];
+    }
+    let p = step * (j as f64 - 0.5);
+    let t = (n as f64 * ((q - p) / 100.)).clamp(0., 1.);
+    let (a, b) = (sorted[j - 1], sorted[j]);
+    if a < 0. && b > 0. {
+        a * (1. - t) + b * t
+    } else {
+        a + t * (b - a)
+    }
+}

@@ -48,11 +48,15 @@ async function exportData(request,{query,describe,project,scalar,sqlite}) {
       names.add(name.toLowerCase());
       return name;
     }
+    const position=available('__geo_position_'+token);
     const id=available('geoda_id');
     const attrs=columns.map(c=>project('a',c.name,c.type)+' AS '+ident(c.name));
     columns.unshift({name:id,type:'VARCHAR',numeric:false});
     attrs.unshift('a.__geoda_id AS '+ident(id));
     if (useGeom) attrs.push('ST_Force2D('+shape+') AS geometry');
+    // Never depend on rowid (it may be a user field), or rescan and
+    // sort a potentially very large prefix on every batch.
+    attrs.push((selected?'s.pos':'row_number() OVER ()')+' AS '+position);
     await query(`CREATE TEMP TABLE ${data} AS SELECT ${attrs.join(',')} FROM geoda a `+
       (selected?`JOIN ${ids} s ON a.__geoda_id=s.k ORDER BY s.pos`:''));
     const [[count]]=await query('SELECT count(*) FROM '+data);
@@ -85,10 +89,10 @@ async function exportData(request,{query,describe,project,scalar,sqlite}) {
     const rows=[], geometry=[], output=[];
     if (format==='csv') output.push(csv(columns.map(c=>c.name)));
     const size=Math.min(2048,Math.floor(65536/columns.length));
-    const sql=`SELECT *${useGeom?' EXCLUDE(geometry)':''}${geom} FROM ${data}`;
+    const sql=`SELECT * EXCLUDE(${position}${useGeom?',geometry':''})${geom} FROM ${data}`;
     let estimate=0;
     for(let offset=0;offset<total;offset+=size) {
-      const batch=await query(sql+` ORDER BY rowid LIMIT ${size} OFFSET ${offset}`,size);
+      const batch=await query(sql+` WHERE ${position} BETWEEN ${offset+1} AND ${offset+size} ORDER BY ${position}`,size);
       if (batch.length!==Math.min(size,total-offset)) throw Error('Incomplete export.');
       for(const raw of batch) {
         const row=columns.map((c,i)=>scalar(raw[i],c.type));

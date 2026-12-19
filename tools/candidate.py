@@ -43,9 +43,9 @@ def assemble(folder):
     for module in ("node-api", "node-bindings", "node-bindings-darwin-arm64"):
         folder = Path("node_modules/@duckdb") / module
         shutil.copytree(ROOT / folder, app / folder)
-    for pattern in ["apps/shared/sql-*.cjs", "apps/shared/data-tools.cjs", "apps/shared/spatial15.cjs", "apps/shared/group17.cjs", "apps/shared/merge17.cjs", "apps/shared/export*.cjs", "apps/shared/selection16.cjs", "apps/sql/*.cjs", "dist/sql-native/*", "package.json","COPYING","assets/demo/*.geojson","assets/demo/MapLibre-LICENSE",
+    for pattern in ["apps/shared/Brush17.cjs", "apps/shared/sql-*.cjs", "apps/shared/data-tools.cjs", "apps/shared/spatial15.cjs", "apps/shared/group17.cjs", "apps/shared/merge17.cjs", "apps/shared/export*.cjs", "apps/shared/selection16.cjs", "apps/sql/*.cjs", "dist/sql-native/*", "package.json","COPYING","assets/demo/*.geojson","assets/demo/MapLibre-LICENSE",
                     "apps/desktop/*.html","apps/desktop/*.cjs","apps/desktop/table.css",
-                    "apps/shared/commands.json","apps/shared/conditional.json","apps/shared/samples.json",
+                    "apps/shared/commands.json","apps/shared/conditional.json","apps/shared/geometry18.json","apps/shared/samples.json",
                     "dist/classroom.html","dist/toolbar.js","dist/study.js","dist/table.js","target/release/geoda-winit"]:
         for source in ROOT.glob(pattern):
             path = app/source.relative_to(ROOT)

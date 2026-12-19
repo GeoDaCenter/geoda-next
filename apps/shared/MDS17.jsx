@@ -39,10 +39,22 @@ export function MdsSettings({options,onOptions,fields,columns,change}){
       <input data-mds-epsilon="" type="number" step="any" min={0} disabled={metric} required
         value={options.epsilon} onChange={e=>modify({epsilon:e.target.value})}/>
     </label>
+    <NeighborSettings {...{columns,options,modify}} label="MDS"/>
+    <p>{metric?'Principal coordinates for Euclidean distances.':'GeoDa distance conventions. Up to 512 rows and 200 million pair updates.'}</p>
+  </>
+}
+
+export function NeighborSettings({columns,options,modify,label}){
+  return <>
+    <label>
+      <input style={{width:15,minHeight:15,verticalAlign:'middle'}} data-local-fit="" type="checkbox"
+        checked={!!options.localFit} onChange={e=>modify({localFit:e.target.checked})}/>
+      Common Coverage Percentage
+    </label>
     <label>Local Neighbor Match Test
       <select data-mds-match="" value={options.match||''} onChange={e=>modify({match:e.target.value||undefined})}>
         <option value="">Off</option>
-        <option value="dimensions">MDS coordinates</option>
+        <option value="dimensions">{label} coordinates</option>
         <option value="variables">Input variables</option>
       </select>
     </label>
@@ -67,28 +79,51 @@ export function MdsSettings({options,onOptions,fields,columns,change}){
         </select>
       </label>)}
     </>}
-    <p>{metric?'Principal coordinates for Euclidean distances.':'GeoDa distance conventions. Up to 512 rows and 200 million pair updates.'}</p>
+    {(options.localFit || options.match) && <p>Up to 5,000 rows. Neighbor comparisons use Euclidean distance.</p>}
   </>
+}
+
+// Vol. 2 Fig. 4.11 uses densities printed to two decimal places in
+// Weights Manager. Keep that display calculation separate from raw counts.
+export function printedCoverage(density,k,n){
+  return +(Number(density.toFixed(2))*n/k).toFixed(2);
+}
+
+export function LocalFit({rows,n}){
+  return <section data-coverage="">
+    <strong>Local Fit · Common Coverage Percentage</strong>
+    <p>Shared directed neighbors between the input variables and embedded coordinates. Equal distances favor earlier rows.</p>
+    <table style={{width:'100%',textAlign:'right',fontVariantNumeric:'tabular-nums'}}>
+      <thead><tr><th>k</th><th>Shared links</th><th>Non-zero</th><th>Coverage</th><th>Textbook</th></tr></thead>
+      <tbody>{rows.map(({k,links,density,coverage})=><tr key={k} data-fit-k={k}>
+        <th scope="row">{k}</th><td>{links}</td><td>{density.toFixed(2)}%</td><td>{coverage.toFixed(2)}%</td>
+        <td>{printedCoverage(density,k,n).toFixed(2)}%</td>
+      </tr>)}</tbody>
+    </table>
+    <p>Coverage uses exact link counts. The textbook column divides the displayed non-zero percentage by k / n. Rounding matters most for small k.</p>
+  </section>
 }
 
 export function MdsResults({result,run,data,category,setCategory,axes,chooseAxes,onSelect,showMap,angles,setAngles}) {
   const [names,setNames]=useState(null);
   const [busy,wait]=useState(false),[error,fail]=useState('');
-  const {mds}=result;
+  const mds=result.mds || {dimensions:2,intersection:result.intersection,localFit:result.localFit};
+  const points=result.coordinates || result.points;
   const intFields=Object.keys(data.columns).filter(c=>data.columns[c].every(Number.isInteger));
   async function save(){
     wait(true); fail('');
     try {
       const fields=names.map((name,i)=>({field:name.trim(),
-        values:i<2?result.coordinates.map(pair=>pair[i]):mds.third}));
+        values:i<2?points.map(pair=>pair[i]):mds.third}));
       await run({model:'save_mds',keys:data.keys,fields});
       setNames(null);
     } catch(e){fail(e.message)}
     finally{wait(false)}
   }
   return <section className="region-audit">
-    {!mds.diagnostic && <p>Exact fit diagnostics require at most one million pairs.</p>}
-    {!mds.converged && <p>Iteration limit reached. Increase the maximum to check convergence.</p>}
+    {mds.localFit && <LocalFit rows={mds.localFit} n={data.keys.length}/>}
+    {result.mds && !mds.diagnostic && <p>Exact fit diagnostics require at most one million pairs.</p>}
+    {result.mds && !mds.converged && <p>Iteration limit reached. Increase the maximum to check convergence.</p>}
     <div className="abar">
       {mds.third && <label>Dimension pair
         <select value={axes.join(',')} onChange={e=>{chooseAxes(e.target.value.split(',').map(Number));setAngles([0,0]);}}>

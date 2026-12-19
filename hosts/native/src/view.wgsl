@@ -71,6 +71,21 @@ fn tint(id:u32,selected:bool)->vec3f {
 }
 @fragment fn brush(@builtin(position) pos:vec4f)->@location(0) vec4f{
  let p=pos.xy/v.dpi;
+ let shape=select(v.counts[0].z,0.,v.kind==2.);
+ let ink=vec3f(.03,.38,.78);
+ if(shape==1.){
+   let edge=distance(v.rect.xy,v.rect.zw)-distance(p,v.rect.xy);
+   let a=select(0.,select(.06,.94,edge<1.4),edge>=-.5);
+   return vec4f(ink*a,a);
+ }
+ if(shape==2.){
+   let segment=v.rect.zw-v.rect.xy;
+   let delta=p-v.rect.xy;
+   let len2=max(.000001,segment.x*segment.x+segment.y*segment.y);
+   let t=clamp((delta.x*segment.x+delta.y*segment.y)/len2,0.,1.);
+   let a=.94*(1.-smoothstep(.6,1.6,length(delta-t*segment)));
+   return vec4f(ink*a,a);
+ }
  let d=min(p-v.rect.xy,v.rect.zw-p);
  // Keep selection orange legible inside a retained box. Extend by
  // half a logical pixel to show horizontal and vertical drags as well.
@@ -139,3 +154,6 @@ fn shade(input:Dot)->vec4f{
  let a=input.tint.a*(1.-smoothstep(1.-max(.01,fwidth(d)),1.,d));
  return vec4f(input.tint.rgb*a,a);
 }
+
+fn association_pixels(p:vec2f) -> vec2f {return (v.origin + p*v.scale)*v.dpi;}
+fn association_surface() -> vec2f {return v.size*v.dpi;}

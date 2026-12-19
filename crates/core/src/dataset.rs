@@ -12,6 +12,7 @@ use std::{
 };
 
 mod arrow;
+pub(crate) mod geometry18;
 pub mod shape17;
 pub mod variable17;
 

@@ -1,0 +1,45 @@
+{
+  "passed": true,
+  "rows": 1412,
+  "gestures": 6,
+  "checks": 42,
+  "flagsPages": 630,
+  "cases": [
+    [
+      0,
+      "rectangle",
+      11,
+      44
+    ],
+    [
+      0,
+      "circle",
+      24,
+      10
+    ],
+    [
+      0,
+      "line",
+      18,
+      19
+    ],
+    [
+      1,
+      "rectangle",
+      11,
+      40
+    ],
+    [
+      1,
+      "circle",
+      24,
+      10
+    ],
+    [
+      1,
+      "line",
+      19,
+      19
+    ]
+  ]
+}

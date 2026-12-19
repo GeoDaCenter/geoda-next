@@ -9,6 +9,10 @@ use std::sync::Arc;
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Shape {
+    Derived {
+        method: String,
+        epsg: u32,
+    },
     Points {
         x: String,
         y: String,
@@ -27,6 +31,25 @@ pub enum Shape {
 impl Shape {
     pub(crate) fn build(self, source: &Data, name: String) -> Result<Data, String> {
         match self {
+            Self::Derived { method, epsg } => {
+                let ds = source.table.dataset();
+                let geometries = super::geometry18::derive(ds, &method, epsg)?;
+                let mut data = Data::new(name, ds.replace_geometry(epsg, geometries)?)?;
+                let selected: Vec<_> = source
+                    .table
+                    .store
+                    .bits()
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, &bit)| (bit != 0).then_some(i))
+                    .collect();
+                data.table
+                    .store
+                    .restore(&selected)
+                    .map_err(|e| e.to_string())?;
+                data.plot.set_selection(data.table.store.bits());
+                Ok(data)
+            }
             Self::Points {
                 x,
                 y,
@@ -109,6 +132,9 @@ impl Dataset {
             dataset.validate_formats()?;
             return Ok(dataset);
         }
+        self.replace_geometry(epsg, geometries)
+    }
+    fn replace_geometry(&self, epsg: u32, geometries: Vec<Geometry>) -> Result<Dataset, String> {
         // No filtering: only WKB is new. The Arrow ID and all attributes
         // reference the same immutable buffers as the original table.
         let mut arrays = self.batch.columns().to_vec();

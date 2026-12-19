@@ -1,0 +1,536 @@
+{
+  "sources": [
+    "https://lanselin.github.io/introbook_vol2/implementation-2.html",
+    "https://lanselin.github.io/introbook_vol2/comparing-distance-preserving-methods.html",
+    "https://lanselin.github.io/introbook_vol2/basics-of-information-theory.html"
+  ],
+  "fields": [
+    "CAPRAT13",
+    "Z_13",
+    "LIQASS_13",
+    "NPL_13",
+    "LLP_13",
+    "INTR_13",
+    "DEPO_13",
+    "EQLN_13",
+    "SERV_13",
+    "EXPE_13"
+  ],
+  "rows": 261,
+  "fixture": "77c871de2c8d790cc02b96f516694b1fa76a8bc8f188fc70f637d8b460f8a168",
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "duplicates": [
+    [
+      89,
+      159
+    ],
+    [
+      25,
+      253
+    ]
+  ],
+  "cases": {
+    "0": {
+      "options": {
+        "perplexity": 30,
+        "theta": 0.5,
+        "iterations": 5000,
+        "learningRate": 200,
+        "momentum": 0.5,
+        "finalMomentum": 0.8,
+        "switch": 250,
+        "seed": 12345,
+        "trace": true,
+        "localFit": true,
+        "matchTest": {
+          "match": "dimensions",
+          "neighbors": 6
+        }
+      },
+      "metrics": {
+        "iterations": 5000,
+        "kl": 0.7217216811493545,
+        "overlap": 0.5187739463601533,
+        "rank": 0.6297695608772208
+      },
+      "localFit": [
+        {
+          "coverage": 56.70498084291188,
+          "density": 0.21726046299966237,
+          "k": 1,
+          "links": 148
+        },
+        {
+          "coverage": 53.065134099616856,
+          "density": 0.4066293800736924,
+          "k": 2,
+          "links": 277
+        },
+        {
+          "coverage": 52.39463601532567,
+          "density": 0.8029829274379413,
+          "k": 4,
+          "links": 547
+        },
+        {
+          "coverage": 52.490421455938694,
+          "density": 1.2066763553089355,
+          "k": 6,
+          "links": 822
+        },
+        {
+          "coverage": 51.53256704980843,
+          "density": 1.5795422850515994,
+          "k": 8,
+          "links": 1076
+        }
+      ],
+      "sha256": "8e35c09283f54435d4c0e4647cb9fddfe406e9237d1f6ea52939b46e27afe459",
+      "printedCostRank": [
+        0.714386,
+        0.64
+      ],
+      "first": "24ee83a0e4033bea9ab8c0e05e7a48dc6285057b0c0a13334c76fec512263f1e",
+      "independent": {
+        "kl": 0.7217216811493637,
+        "exact": 0.7524248568562715,
+        "rank": 0.6297695608772208
+      },
+      "trace": [
+        {
+          "error": 53.91477781036326,
+          "iteration": 250
+        },
+        {
+          "error": 1.0875751039764063,
+          "iteration": 300
+        },
+        {
+          "error": 0.7215982483620902,
+          "iteration": 5000
+        }
+      ],
+      "geographicLinks": 139,
+      "cpp": {
+        "kl": 0.6921335224274503,
+        "overlap": 0.5149425287356322,
+        "iterations": 5000
+      },
+      "cppSelfKeys": [
+        "75",
+        "185"
+      ],
+      "cppExact": false
+    },
+    "1": {
+      "options": {
+        "perplexity": 30,
+        "theta": 0,
+        "iterations": 5000,
+        "learningRate": 200,
+        "momentum": 0.5,
+        "finalMomentum": 0.8,
+        "switch": 250,
+        "seed": 12345,
+        "trace": true,
+        "localFit": true,
+        "matchTest": {
+          "match": "dimensions",
+          "neighbors": 6
+        }
+      },
+      "metrics": {
+        "iterations": 5000,
+        "kl": 0.6939465567502192,
+        "overlap": 0.5233716475095785,
+        "rank": 0.6784914621330717
+      },
+      "localFit": [
+        {
+          "coverage": 57.088122605363985,
+          "density": 0.21872843910101145,
+          "k": 1,
+          "links": 149
+        },
+        {
+          "coverage": 54.78927203065134,
+          "density": 0.419841164985834,
+          "k": 2,
+          "links": 286
+        },
+        {
+          "coverage": 53.54406130268199,
+          "density": 0.8205986406541301,
+          "k": 4,
+          "links": 559
+        },
+        {
+          "coverage": 52.490421455938694,
+          "density": 1.2066763553089355,
+          "k": 6,
+          "links": 822
+        },
+        {
+          "coverage": 50.622605363984675,
+          "density": 1.551650739125967,
+          "k": 8,
+          "links": 1057
+        }
+      ],
+      "sha256": "c2d3c5570cb282fd751aff7870653a8d0c54ed33a864f06850a88799b9844310",
+      "printedCostRank": [
+        0.737581,
+        0.635
+      ],
+      "first": "f0a5b266ab0c604f93364b473afed8d2ff0730b763ba0d803ddb3071fed0449f",
+      "independent": {
+        "kl": 0.6939465567502386,
+        "exact": 0.6939465567502261,
+        "rank": 0.6784914621330717
+      },
+      "trace": [
+        {
+          "error": 53.83448923277838,
+          "iteration": 250
+        },
+        {
+          "error": 0.8307019996622245,
+          "iteration": 300
+        },
+        {
+          "error": 0.6939465567502037,
+          "iteration": 5000
+        }
+      ],
+      "geographicLinks": 124,
+      "cpp": {
+        "kl": 0.7615015571972791,
+        "overlap": 0.518007662835249,
+        "iterations": 5000
+      },
+      "cppSelfKeys": [
+        "75",
+        "185"
+      ],
+      "cppExact": false
+    },
+    "2": {
+      "options": {
+        "perplexity": 50,
+        "theta": 0.5,
+        "iterations": 5000,
+        "learningRate": 200,
+        "momentum": 0.5,
+        "finalMomentum": 0.8,
+        "switch": 250,
+        "seed": 12345,
+        "trace": true,
+        "localFit": true,
+        "matchTest": {
+          "match": "dimensions",
+          "neighbors": 6
+        }
+      },
+      "metrics": {
+        "iterations": 5000,
+        "kl": 0.5452948042478503,
+        "overlap": 0.48659003831417624,
+        "rank": 0.6766454509844358
+      },
+      "localFit": [
+        {
+          "coverage": 41.76245210727969,
+          "density": 0.16000939504704864,
+          "k": 1,
+          "links": 109
+        },
+        {
+          "coverage": 44.6360153256705,
+          "density": 0.34203843161433334,
+          "k": 2,
+          "links": 233
+        },
+        {
+          "coverage": 48.18007662835249,
+          "density": 0.7383919789785822,
+          "k": 4,
+          "links": 503
+        },
+        {
+          "coverage": 48.85057471264368,
+          "density": 1.1230017175320386,
+          "k": 6,
+          "links": 765
+        },
+        {
+          "coverage": 48.32375478927203,
+          "density": 1.4811878862612116,
+          "k": 8,
+          "links": 1009
+        }
+      ],
+      "sha256": "67a8c69b4a4c3ea405c71522fd8c12f5be36508af7cd5c61aca709c962da87e2",
+      "printedCostRank": [
+        0.540604,
+        0.689
+      ],
+      "first": "24b86a5086764eba9bc87c68f06a397eccdb9a2998e3933cc1bfed96cf47b2ae",
+      "independent": {
+        "kl": 0.5452948042478495,
+        "exact": 0.5740665351521604,
+        "rank": 0.6766454509844358
+      },
+      "trace": [
+        {
+          "error": 47.92884321241766,
+          "iteration": 250
+        },
+        {
+          "error": 0.6557095471242365,
+          "iteration": 300
+        },
+        {
+          "error": 0.5451778097977735,
+          "iteration": 5000
+        }
+      ],
+      "geographicLinks": 121,
+      "cpp": {
+        "kl": 0.5157704452836969,
+        "overlap": 0.47126436781609193,
+        "iterations": 5000
+      },
+      "cppSelfKeys": [
+        "185",
+        "445"
+      ],
+      "cppExact": false
+    },
+    "3": {
+      "options": {
+        "perplexity": 50,
+        "theta": 0.5,
+        "iterations": 5000,
+        "learningRate": 200,
+        "momentum": 0.5,
+        "finalMomentum": 0.8,
+        "switch": 100,
+        "seed": 12345,
+        "trace": true,
+        "localFit": true,
+        "matchTest": {
+          "match": "dimensions",
+          "neighbors": 6
+        }
+      },
+      "metrics": {
+        "iterations": 5000,
+        "kl": 0.564247570732551,
+        "overlap": 0.4727969348659004,
+        "rank": 0.6634656087471826
+      },
+      "localFit": [
+        {
+          "coverage": 39.46360153256705,
+          "density": 0.1512015384389542,
+          "k": 1,
+          "links": 103
+        },
+        {
+          "coverage": 44.44444444444444,
+          "density": 0.34057045551298426,
+          "k": 2,
+          "links": 232
+        },
+        {
+          "coverage": 47.89272030651341,
+          "density": 0.733988050674535,
+          "k": 4,
+          "links": 500
+        },
+        {
+          "coverage": 48.21200510855683,
+          "density": 1.1083219565185478,
+          "k": 6,
+          "links": 755
+        },
+        {
+          "coverage": 49.13793103448276,
+          "density": 1.5061434799841458,
+          "k": 8,
+          "links": 1026
+        }
+      ],
+      "sha256": "16d48be6db042c39f19929f6edf219a7fee45e1a8ed64e1faffd815ad9be428d",
+      "printedCostRank": [
+        0.525096,
+        0.7
+      ],
+      "first": "24b86a5086764eba9bc87c68f06a397eccdb9a2998e3933cc1bfed96cf47b2ae",
+      "independent": {
+        "kl": 0.564247570732559,
+        "exact": 0.5950740669645156,
+        "rank": 0.6634656087471826
+      },
+      "trace": [
+        {
+          "error": 0.6197374668112472,
+          "iteration": 250
+        },
+        {
+          "error": 0.6150911127495986,
+          "iteration": 300
+        },
+        {
+          "error": 0.5643734394275102,
+          "iteration": 5000
+        }
+      ],
+      "geographicLinks": 128,
+      "cpp": {
+        "kl": 0.5348496590668946,
+        "overlap": 0.47586206896551725,
+        "iterations": 5000
+      },
+      "cppSelfKeys": [
+        "185",
+        "445"
+      ],
+      "cppExact": false
+    },
+    "classic": {
+      "options": {
+        "algorithm": "classic",
+        "localFit": true
+      },
+      "metrics": {
+        "rank": 0.8036518791370375,
+        "stress": 0.39408273620145207
+      },
+      "localFit": [
+        {
+          "coverage": 7.2796934865900385,
+          "density": 0.02789154592563233,
+          "k": 1,
+          "links": 19
+        },
+        {
+          "coverage": 11.302681992337165,
+          "density": 0.08661058997959513,
+          "k": 2,
+          "links": 59
+        },
+        {
+          "coverage": 15.421455938697317,
+          "density": 0.23634415231720027,
+          "k": 4,
+          "links": 161
+        },
+        {
+          "coverage": 20.242656449553003,
+          "density": 0.4653484241276552,
+          "k": 6,
+          "links": 317
+        },
+        {
+          "coverage": 23.563218390804597,
+          "density": 0.7222442418637425,
+          "k": 8,
+          "links": 492
+        }
+      ],
+      "sha256": "60bc9581148d261e58ee21692f039c7c5e38cf5d4ddd7c3c99d4af92608e8bdb"
+    },
+    "smacof": {
+      "options": {
+        "algorithm": "smacof",
+        "localFit": true
+      },
+      "metrics": {
+        "iterations": 421,
+        "rank": 0.9099226271983767,
+        "stress": 0.5927578793152645
+      },
+      "localFit": [
+        {
+          "coverage": 9.578544061302683,
+          "density": 0.03669940253372675,
+          "k": 1,
+          "links": 25
+        },
+        {
+          "coverage": 13.601532567049809,
+          "density": 0.10422630319578398,
+          "k": 2,
+          "links": 71
+        },
+        {
+          "coverage": 18.007662835249043,
+          "density": 0.2759795070536252,
+          "k": 4,
+          "links": 188
+        },
+        {
+          "coverage": 24.71264367816092,
+          "density": 0.5681067512220901,
+          "k": 6,
+          "links": 387
+        },
+        {
+          "coverage": 28.35249042145594,
+          "density": 0.8690418519986495,
+          "k": 8,
+          "links": 592
+        }
+      ],
+      "sha256": "9638e6832e44d376e3c593de4d0feab60554f0124b469774568f56b63c1dd1f9"
+    }
+  },
+  "boundary": "Book seed and coordinates unspecified. Duplicate attribute rows result in self-neighbors in GeoDa VP search. GeoDa Next excludes self by slot. Full-sample C++ and book coordinates are not equality gates.",
+  "between": {
+    "k": 6,
+    "links": 994,
+    "coverage": 63.47381864623244,
+    "density": 1.4591682447409755,
+    "printedCoverage": 62.2
+  },
+  "saved": [
+    "V1tsne",
+    "V2tsne",
+    "card",
+    "cpval"
+  ],
+  "selectedSlots": [
+    10,
+    24,
+    66,
+    93,
+    114,
+    183,
+    184
+  ],
+  "uniqueControl": {
+    "rows": 259,
+    "cppExact": true,
+    "kl": 0.7112243926091101,
+    "sha256": "6edcbe7b85d2097ca4a34082241fef1731d5646a014a47b44cd6f34bb594b857"
+  },
+  "smacofEndpoints": {
+    "textbook": [
+      10.44,
+      28.38
+    ],
+    "exact": [
+      9.578544061302683,
+      28.35249042145594
+    ]
+  },
+  "controls": {
+    "host": "React static markup",
+    "iterations": 100,
+    "presets": 4,
+    "variables": 10
+  },
+  "nativeWasmIdentical": true,
+  "passed": true
+}

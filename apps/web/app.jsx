@@ -1,4 +1,6 @@
-import { arm, advance, inside } from '../shared/rectangle.mjs';
+import { arm, advance, inside, outline } from '../shared/rectangle.mjs';
+import { shapes, mapTools } from '../shared/Brush17.cjs';
+import { BrushMenu } from './Brush17.jsx';
 import { Connect } from '../shared/Connect.jsx';
 import { Studies } from './Studies.jsx';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -407,6 +409,31 @@ function Workspace({ core, initial, ready }) {
       });
     }
   }, [online]);
+  const [brushMenu,setBrushMenu]=useState(null);
+  function options(e,view) {
+    e.preventDefault();
+    const el=e.currentTarget;
+    dismiss(el);
+    if(view===2 || opening.current || gesture.current) return;
+    const r=el.getBoundingClientRect();
+    setBrushMenu({el,shape:el.dataset.selectionShape || 'rectangle',map:isMap(view),
+      background:project.background,x:e.clientX || r.left+8,y:e.clientY || r.top+8});
+  }
+  function chooseBrush(id) {
+    const el=brushMenu.el;
+    setBrushMenu(null);
+    if(!el.isConnected || opening.current) return;
+    if(Object.hasOwn(shapes,id)) {
+      el.dataset.selectionShape=id;
+      el.focus();
+    } else if(id==='indicator') {
+      document.querySelector('.table-host')?.scrollIntoView({block:'nearest'});
+      window.dispatchEvent(new CustomEvent('geoda-selection',{detail:id}));
+    } else if(id==='invert') command({op:'invert'});
+    else if(id==='background') editLayer({action:id,index:0,value:!project.background});
+    else if(Object.hasOwn(mapTools,id))
+      window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:id}));
+  }
   const retained = useRef(new Map());
   function showBox(el, box) {
     let node = retained.current.get(el)?.node;
@@ -421,8 +448,7 @@ function Workspace({ core, initial, ready }) {
       node.className = 'brush';
       el.appendChild(node);
     }
-    const [x, y, u, v] = box;
-    Object.assign(node.style, { left: x + 'px', top: y + 'px', width: u - x + 'px', height: v - y + 'px' });
+    Object.assign(node.style,outline(box,el.dataset.selectionShape));
     const r = gesture.current?.el === el ? gesture.current.r : el.getBoundingClientRect();
     retained.current.set(el, { node, box, size: [r.width, r.height] });
   }
@@ -445,6 +471,8 @@ function Workspace({ core, initial, ready }) {
   useLayoutEffect(() => {
     if (gesture.current) delete gesture.current.el.dataset.brushing;
     // The old gesture belongs to the discarded worker session.
+    setBrushMenu(null);
+    for(const el of boxes.current) if(el) delete el.dataset.selectionShape;
     gesture.current = null;
     resetBoxes();
   }, [epoch]);
@@ -485,7 +513,7 @@ function Workspace({ core, initial, ready }) {
     if (isMap(view) && mapDisabled) return;
     if (opening.current || !online || gesture.current || e.button !== 0) return;
     const r = el.getBoundingClientRect();
-    const g = arm(e, [e.clientX - r.left, e.clientY - r.top], retained.current.get(el)?.box);
+    const g = arm(e, [e.clientX - r.left, e.clientY - r.top], retained.current.get(el)?.box, el.dataset.selectionShape);
     if (e.isTrusted) el.setPointerCapture(e.pointerId);
     el.dataset.brushing = 'true';
     gesture.current = { ...g, el, view, r, size: [r.width, r.height] };
@@ -500,7 +528,7 @@ function Workspace({ core, initial, ready }) {
         const box = retained.current.get(el)?.box;
         if (box) {
           const r = el.getBoundingClientRect();
-          el.style.cursor = inside(box, [e.clientX - r.left, e.clientY - r.top]) ? 'move' : '';
+          el.style.cursor = inside(box, [e.clientX - r.left, e.clientY - r.top], el.dataset.selectionShape) ? 'move' : '';
         }
       }
       return;
@@ -521,8 +549,8 @@ function Workspace({ core, initial, ready }) {
     if (final) {
       delete el.dataset.brushing;
       gesture.current = null;
-      command({ op: 'finish', view, size, a, b, click: !g.moved }, tag);
-    } else command({ op: 'preview', view, size, a, b }, tag);
+      command({ op: 'finish', view, size, a, b, shape:g.shape, click: !g.moved }, tag);
+    } else command({ op: 'preview', view, size, a, b, shape:g.shape }, tag);
   }
   const stats = {
     analysisId: analysis?.id,
@@ -584,12 +612,17 @@ function Workspace({ core, initial, ready }) {
             y: theme.y,
             name,
             selectedSlots: selected,
+            rows: rowCount,
             hasAnalysis: hasSpatial,
           }}
           onSample={openSample}
           disabled={loading || running}
           query={async (spec) => {
-            if (spec.model==='save_mds')
+            if (spec.model==='save_shape'){
+              const {name,method,epsg}=spec;
+              return table.apply({epoch,name,shape:{kind:'derived',method,epsg}});
+            }
+            if (spec.model==='save_mds'||spec.model==='shape_fields')
               return table.apply({epoch,keys:spec.keys,fields:spec.fields});
             if (spec.model==='save_pca') {
               const {components,x,options}=spec;
@@ -638,7 +671,7 @@ function Workspace({ core, initial, ready }) {
         <ThemeControls theme={theme} onChange={(settings) => command({ op: 'theme', ...settings })} />
       </div>
       <div inert={loading || !!csv}>
-        <Layers project={project} onChange={editLayer} onAdd={() => choose(true)} />
+        <Layers project={project} counts={data.associationCounts} onChange={editLayer} onAdd={() => choose(true)} />
       </div>
       {error && (
         <div className="alert" role="alert">
@@ -693,10 +726,7 @@ function Workspace({ core, initial, ready }) {
                 onPointerUp={(e) => move(e, true)}
                 onLostPointerCapture={cancel}
                 onPointerCancel={cancel}
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  dismiss(e.currentTarget);
-                }}
+                onContextMenu={e=>options(e,i)}
                 onKeyDown={(e) => {
                   if (e.key === 'Escape') {
                     if (gesture.current) cancel();
@@ -749,9 +779,10 @@ function Workspace({ core, initial, ready }) {
           <Grid key={epoch} stats={stats} client={table} />
         </div>
       </div>
+      {brushMenu && <BrushMenu menu={brushMenu} close={()=>setBrushMenu(null)} choose={chooseBrush}/>}
       <div className="hintbar">
         <span>
-          Drag to brush · Drag inside to move · Right-click to dismiss · Shift add · ⌥ subtract · ⌘ toggle ·
+          Drag to brush · Drag inside to move · Right-click for Selection Shape · Shift add · ⌥ subtract · ⌘ toggle ·
           Esc clear
         </span>
         <b>{online ? 'WebGPU' : 'Table mode'} · Rust / Wasm</b>

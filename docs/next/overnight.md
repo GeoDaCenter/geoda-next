@@ -22,3 +22,16 @@
 
 * 新鲜无窗口计算 npm run test:book 已通过，目录 runs/textbook-BpEyWy0U。加入贡献图和有向 6 近邻匹配后，第一批归档包含 14 份 JSON 和 5 张界面截图。工具逐一验证结果和 6 种破坏性变体。npm run test:replay、npm test（40 个 JS 测试）和后加入的 2 个字段测试通过。完整重新采集 UI 是显式命令 npm run test:book -- --ui，仅针对普通窗口。原版区间选择编译自相邻 geoda 的 RangeSelectionDlg.cpp。
 * dist/GeoDa Next Textbook.app 本地构建完成，已通过签名验证，未启动安装包。该阶段的字段编辑和导出还需单独验证。原版邻居交集差异见 docs/next/results/book17/neighbors17.json。下一批主线程负责第一卷几何、唯一值地图和 UI 集成，grid17 负责三种刷选形状，tables17 负责多图层联动，pca17 负责第二卷第 4 章。
+
+## 22:39 MST · 第二批
+
+* 第一批提交 588e1d2。仓库本地 SSH 提交签名需要口令，沿用本仓库历史的未签名本地提交（git commit --no-gpg-sign），未改 Git 配置，不推送。
+* 第一卷第 2 章新增 Unique Values 地图，支持数值型字段 64 类、图例选择、缺失值和项目恢复，已验 12 个月中的 11 月 207 条。三种形状运行 tests/integration/brush17-wasm.mjs、brush17.test.mjs、Rust brush17 和原生刷选单元测试。tests/sql/export17.cjs 以 GDAL 与 SQLite 核查 207 条 5 格式和 77 区 2 格式。tests/sql/assign18.cjs 验证空间分配和计数，1409 + 3 个未命中，原始社区字段不符另计 30 个。
+* 第一卷第 3 章 Geometry18 已接入 Map 菜单、地图右键和联动窗口。tests/integration/geometry18.mjs 在 Native/Wasm 及独立 PROJ、Shapely/GEOS 和 SciPy 中验证了 77 个均值中心、77 个面质心、77 个泰森多边形、76 条最小生成树边与 152 条 GWT 链接。UTM 16N 树长约 189111.599 米属于样例独立推算值。形状预览上限 5 万，树 1 万，泰森 4096。新 Web/桌面自动化 tests/integration/{web-visit18.js,desktop-visit18.cjs,visit18.cjs} 涵盖字段、形状、选择和导出、意大利银行 MDS 保存。Web 已通过，Desktop 会话 2093 待收结果。
+* 第二卷第 4 章 t-SNE tests/integration/sne18.cjs 已有四套 5000 步的双端一致结果、独立 KL 与近邻核算。原版 C++ 两对重复数据的近邻包含自身，完整 261 行有差异；259 行去重诊断对照相同。未以删行作为正式结果。后续 pca17 负责第 5 章层级聚类，grid17 负责第 4 章专题分类和编辑器，tables17 负责 §3.8 跨层联动。
+* 正在进行第二批数值与 UI 归档，扩展 tools/book18_gate.py 和 npm 命令。运行 export17、assign18、sne18、geometry18、brush17-wasm 命令均传入 runs/book17.path 指向的目录，需先构建 npm run build:web、Rust study example；桌面用 GEODA_SQL13=1 GEODA_BOOK18=1 npm run test:link，浏览器 GEODA_HEADLESS=1 node tests/integration/chrome.cjs "$d/web-visit18.json" --book18（均设 GEODA_RESULTS="$d"，普通功能测试，永不启用压力测试）。要区分存档与新运行、原版精确对照与教材可见数值。
+
+## 22:43 MST · 第二批已归档
+
+* 普通桌面与无头浏览器均完成 visit18，两端 JSON 全字段一致。实际导出通过模拟原生保存路径/浏览器最终下载手势核查单条面 ID 38。桌面截图、数值报告、5 个变异保护均归档 docs/next/results/book18。npm run test:replay 与 npm test（194 个 Rust 项通过、2 项忽略，48 个 JS 通过）成功。新增 test:book 脚本在无界面模式下也重新运行全部第二批数值，--ui 仅显式启用，永不启动压测。
+* 当前 grid17 完成分类数值，继续第 4 章编辑器和 §5.2。tables17 继续 §3.8 与图层设置。pca17 已核验第 5 章 7 棵树，继续第 6 章。主线程补 §5.3.2–5.5 的 Co-location、Cartogram 和 Map Movie。Ceará 两类同时为 1 有 17 个，同时为 0 有 115 个，不匹配 52 个。sanitation 升序第 21 个阈值 0.53600001，键 2301208。独立原版对照优先，测试通过后继续。

@@ -1,0 +1,186 @@
+{
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "files": {
+    "tsne.cpp": "223d2b220c7fa92498f8e2779c8042e40462b297916b90e9541ac30299ecee9d",
+    "tsne.h": "cda780a7880448dc0876ef30864b80c7a593736242e7057713a0a049744ec211",
+    "splittree.cpp": "0af2b8e975387ee5c5f99974124e29e23f597a04c19d5056c2fa7f61ac17ab86",
+    "splittree.h": "bc7808b57b1b0cdcc79122251313a557b39aaa224770bc58c3554ffe77528026",
+    "vptree.h": "41f7273cc4397d33410fd571b3b17c86af89e38c91fa74031a0313541f3031b5"
+  },
+  "fixture": "77c871de2c8d790cc02b96f516694b1fa76a8bc8f188fc70f637d8b460f8a168",
+  "sample": "ItalyBanks",
+  "cases": [
+    {
+      "x": [
+        "CAPRAT13",
+        "Z_13",
+        "LIQASS_13",
+        "NPL_13",
+        "LLP_13",
+        "INTR_13",
+        "DEPO_13",
+        "EQLN_13",
+        "SERV_13",
+        "EXPE_13"
+      ],
+      "options": {
+        "perplexity": 30,
+        "theta": 0.5,
+        "iterations": 5000,
+        "learningRate": 200,
+        "momentum": 0.5,
+        "finalMomentum": 0.8,
+        "switch": 250,
+        "seed": 12345
+      },
+      "metrics": {
+        "kl": 0.6921335224274503,
+        "overlap": 0.5149425287356322,
+        "iterations": 5000
+      },
+      "selfNeighborSlots": [
+        25,
+        89
+      ],
+      "firstSHA256": "71b04fcaad0c321bc0ad1857bd95dd9958a4951c132ba5e8acd97d6ecd02bb19",
+      "pointsSHA256": "b0cf1ceb2a50252a2dc33be06a197bec00b476b1e25550888607d1cecc01a813"
+    },
+    {
+      "x": [
+        "CAPRAT13",
+        "Z_13",
+        "LIQASS_13",
+        "NPL_13",
+        "LLP_13",
+        "INTR_13",
+        "DEPO_13",
+        "EQLN_13",
+        "SERV_13",
+        "EXPE_13"
+      ],
+      "options": {
+        "perplexity": 30,
+        "theta": 0,
+        "iterations": 5000,
+        "learningRate": 200,
+        "momentum": 0.5,
+        "finalMomentum": 0.8,
+        "switch": 250,
+        "seed": 12345
+      },
+      "metrics": {
+        "kl": 0.7615015571972791,
+        "overlap": 0.518007662835249,
+        "iterations": 5000
+      },
+      "selfNeighborSlots": [
+        25,
+        89
+      ],
+      "firstSHA256": "d3f5038cfdd940b4ad258566914fd93a4378ce7ffb3a5126a52e8648917a241b",
+      "pointsSHA256": "8ab2625e7ae6b237e99cb5eb59e5ae84ba6601602e9c532cca39799adcd65199"
+    },
+    {
+      "x": [
+        "CAPRAT13",
+        "Z_13",
+        "LIQASS_13",
+        "NPL_13",
+        "LLP_13",
+        "INTR_13",
+        "DEPO_13",
+        "EQLN_13",
+        "SERV_13",
+        "EXPE_13"
+      ],
+      "options": {
+        "perplexity": 50,
+        "theta": 0.5,
+        "iterations": 5000,
+        "learningRate": 200,
+        "momentum": 0.5,
+        "finalMomentum": 0.8,
+        "switch": 250,
+        "seed": 12345
+      },
+      "metrics": {
+        "kl": 0.5157704452836969,
+        "overlap": 0.47126436781609193,
+        "iterations": 5000
+      },
+      "selfNeighborSlots": [
+        89,
+        253
+      ],
+      "firstSHA256": "57f3085adc2ea4a6dfb48e0939b484c55e2ec171ba80aec0af118e151ab91385",
+      "pointsSHA256": "12b64d099ef92b99f8f7d0ded314edcd8d6e0f3ad6566ec27450e602e2b02a57"
+    },
+    {
+      "x": [
+        "CAPRAT13",
+        "Z_13",
+        "LIQASS_13",
+        "NPL_13",
+        "LLP_13",
+        "INTR_13",
+        "DEPO_13",
+        "EQLN_13",
+        "SERV_13",
+        "EXPE_13"
+      ],
+      "options": {
+        "perplexity": 50,
+        "theta": 0.5,
+        "iterations": 5000,
+        "learningRate": 200,
+        "momentum": 0.5,
+        "finalMomentum": 0.8,
+        "switch": 100,
+        "seed": 12345
+      },
+      "metrics": {
+        "kl": 0.5348496590668946,
+        "overlap": 0.47586206896551725,
+        "iterations": 5000
+      },
+      "selfNeighborSlots": [
+        89,
+        253
+      ],
+      "firstSHA256": "57f3085adc2ea4a6dfb48e0939b484c55e2ec171ba80aec0af118e151ab91385",
+      "pointsSHA256": "3bee6257186ee7d9df9e784dbf21e33588963e5ac004d6126d01d30851927b09"
+    }
+  ],
+  "uniqueControl": {
+    "x": [
+      "CAPRAT13",
+      "Z_13",
+      "LIQASS_13",
+      "NPL_13",
+      "LLP_13",
+      "INTR_13",
+      "DEPO_13",
+      "EQLN_13",
+      "SERV_13",
+      "EXPE_13"
+    ],
+    "options": {
+      "perplexity": 30,
+      "theta": 0.5,
+      "iterations": 5000,
+      "learningRate": 200,
+      "momentum": 0.5,
+      "finalMomentum": 0.8,
+      "switch": 250,
+      "seed": 12345
+    },
+    "metrics": {
+      "kl": 0.7112243926091101,
+      "overlap": 0.5111969111969112,
+      "iterations": 5000
+    },
+    "rows": 259,
+    "firstSHA256": "c636f8fd702f23bb0bca340d3d59b8331b1716ae2f970730ddd783633324d06f",
+    "pointsSHA256": "6edcbe7b85d2097ca4a34082241fef1731d5646a014a47b44cd6f34bb594b857"
+  }
+}

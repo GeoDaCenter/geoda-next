@@ -51,6 +51,11 @@ export function Export17({initial,stats,client,close}) {
   const enabled=!busy && name.trim() && count>0 && (!selectedOnly || selectedSlots?.length===selected);
   const projected=spatial && (['gpkg','shp'].includes(format) || (format==='csv' && coordinates));
   const request=payload=>client.sql({epoch,op:'tools',request:payload});
+  // The desktop host only publishes selected slots while SQL is subscribed.
+  // Prime its snapshot for File > Save Selected As opened from a fresh table.
+  useLayoutEffect(()=>{
+    if (selectedOnly && !selectedSlots) run(()=>request({op:'catalog'}));
+  },[epoch,selectedOnly]);
   async function run(task){
     if(busy) return;
     setBusy(true);setError('');setStatus('');

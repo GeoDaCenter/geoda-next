@@ -27,6 +27,8 @@ async function connect() {
       if (n !== result.selectedCount) throw Error('Wasm selection length mismatch.');
       // Never transfer the live Wasm heap. Copy just the sorted row slots.
       result.selected = new Uint32Array(wasm.memory.buffer, wasm.selected_slots_ptr(), n).slice();
+      if (result.associationLength)
+        result.association = new Float32Array(wasm.memory.buffer, wasm.association_ptr(), result.associationLength).slice();
     }
     return result;
   }
@@ -127,6 +129,7 @@ async function start() {
       const transfers = [];
       if (result?.bytes) transfers.push(result.bytes.buffer);
       if (result?.selected) transfers.push(result.selected.buffer);
+      if (result?.association) transfers.push(result.association.buffer);
       if (result?.scene) {
         pack(result.scene, transfers);
         // Snapshot inactive layers only when the row domain or stack changes.

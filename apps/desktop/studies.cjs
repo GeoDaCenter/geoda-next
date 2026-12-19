@@ -2,8 +2,9 @@ const { BrowserWindow, Menu, ipcMain, screen, shell, dialog } = require('electro
 const path = require('node:path');
 const groups = require('../shared/commands.json');
 const conditional = require('../shared/conditional.json');
-const labels = Object.assign({}, ...Object.values(groups));
-module.exports = function studies({ send, sample, toolbar, state, click, tableTool, savePca, saveMds }) {
+const geometry = require('../shared/geometry18.json');
+const labels = Object.assign({}, ...Object.values(groups),Object.fromEntries(Object.entries(geometry).map(([k,v])=>[k,v.label])));
+module.exports = function studies({ send, sample, toolbar, state, click, tableTool, savePca, saveMds, saveShape }) {
   const views = new Map(),
     pending = new Map();
   let serial = 0;
@@ -19,6 +20,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, tableTo
         rev,
         selectedSlots,
         hasAnalysis,
+        rows: s.rows,
         owner: v.id,
         kind: v.kind,
         facet: v.facet,
@@ -84,7 +86,12 @@ module.exports = function studies({ send, sample, toolbar, state, click, tableTo
   });
   ipcMain.handle('study-query', (e, epoch, spec) => {
     const v = find(e);
-    if (spec?.model==='save_mds' && ['mds','tsne'].includes(v?.kind) && !v.busy &&
+    if (v && Object.hasOwn(geometry,v.kind) && !v.busy && v.epoch===epoch && state()?.epoch===epoch) {
+      if(spec?.model==='save_shape' && (v.kind==='centers' ? ['mean','centroid'].includes(spec.method) :
+          v.kind==='thiessen' && spec.method==='thiessen')) return saveShape(epoch,spec);
+      if(spec?.model==='shape_fields' && v.kind!=='tree') return saveMds(epoch,spec);
+    }
+    if (spec?.model==='save_mds' && ['mds','tsne','ward','kmeans','pam'].includes(v?.kind) && !v.busy &&
         v.epoch===epoch && state()?.epoch===epoch)
       return saveMds(epoch,spec);
     if (spec?.model==='save_pca' && v?.kind==='pca' && !v.busy &&
@@ -93,7 +100,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, tableTo
     if (
       !v ||
       state()?.epoch !== epoch ||
-      !['ols', 'lag', 'error', 'kmeans', 'ward', 'lowess', 'data', 'spatial_tool', 'cluster_tool'].includes(spec?.model)
+      !['ols', 'lag', 'error', 'kmeans', 'ward', 'lowess', 'data', 'geometry', 'spatial_tool', 'cluster_tool'].includes(spec?.model)
     )
       throw Error('Unavailable study');
     if (v.busy) throw Error('Please wait for the current calculation.');
@@ -173,6 +180,9 @@ module.exports = function studies({ send, sample, toolbar, state, click, tableTo
         tool('Merge…','merge'), tool('Aggregate','group'), tool('Calculator','calculate'), tool('SQL Editor','sql'),
       ] },
       { label: 'Map', submenu: [{ label: 'Map', click: () => click('MAP') },
+        ...Object.entries(geometry).map(([kind,{label,actions}])=>({label,submenu:Object.entries(actions).map(
+          ([action,text])=>({label:text,id:'map-'+kind+'-'+action,click:()=>open(kind,action)})
+        )})),
         { label:'Rates-Calculated Map', submenu: Object.entries(groups.Rates)
             .filter(([id])=>id!=='change').map(([id,label])=>({
                id:'map-'+id,label:id==='rate'?'Raw Rate':label,click:()=>open(id)
@@ -198,6 +208,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, tableTo
   }
   return {
     views,
+    open,
     menu,
     publish(s) {
       for (const v of views.values()) {

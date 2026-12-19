@@ -20,7 +20,16 @@ assert len(expected)==207 and len(areas)==77
 def convert(path, spatial=True):
     cmd=['ogr2ogr','-f','GeoJSON','/vsistdout/',str(path)]
     if spatial:
-        cmd.extend(['-t_srs','EPSG:4326'])
+        target=4326
+        if path.suffix in ('.shp','.gpkg'):
+            illinois=(path.stem=='November' or path.parent.name=='Communities-shape')
+            epsg=3435 if illinois else 32616
+            assert subprocess.check_output(['gdalsrsinfo','-o','epsg',str(path)],text=True).strip()=='EPSG:'+str(epsg)
+            # DuckDB's embedded PROJ uses NAD83 to WGS 84 (1), the null
+            # transformation. Invert Illinois East to its geographic base
+            # explicitly so optional NOAA grids on the test host don't change it.
+            if illinois: target=4269
+        cmd.extend(['-t_srs','EPSG:'+str(target)])
     return json.loads(subprocess.check_output(cmd))['features']
 
 def unpack(path):
@@ -41,6 +50,7 @@ def validate_db(path,epsg,n):
         assert db.execute('pragma foreign_key_check').fetchall()==[]
         assert db.execute('select srs_id from gpkg_geometry_columns').fetchone()==(epsg,)
         assert db.execute('select count(*) from features').fetchone()==(n,)
+        assert db.execute('select feature_count from gpkg_ogr_contents').fetchone()==(n,)
     finally:
         db.close()
 
@@ -60,7 +70,7 @@ for host in ['native','web']:
         records=list(csv.DictReader(source))
     assert len(records)==207 and {r['geoda_id'] for r in records}==expected.keys()
     xy=''.join('{} {}\n'.format(r['X'],r['Y']) for r in records)
-    coords=subprocess.check_output(['gdaltransform','-s_srs','EPSG:3435','-t_srs','EPSG:4326'],
+    coords=subprocess.check_output(['gdaltransform','-s_srs','EPSG:3435','-t_srs','EPSG:4269'],
         input=xy,text=True).splitlines()
     error=max(abs(float(v)-ref) for r,line in zip(records,coords)
               for v,ref in zip(line.split(),expected[r['geoda_id']]['geometry']['coordinates']))
