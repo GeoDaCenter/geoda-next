@@ -1,5 +1,6 @@
 import React,{useLayoutEffect,useRef,useState} from 'react';
-import {coloredClasses,recolor,palette,presets,mapStyle} from './palette106.mjs';
+import {coloredClasses,recolor,mapStyle} from './palette106.mjs';
+import {PalettePicker} from './PalettePicker.jsx';
 import {legendOrder} from './legend34.mjs';
 
 // Presentation only. The Rust theme retains numeric breaks, class membership,
@@ -67,34 +68,18 @@ export async function copyPng(png){
 function Palettes106({theme,colors,change}){
   const ids=coloredClasses(theme);
   if(!ids.length)return null;
-  const schemes=Object.keys(presets);
   function set(ramp){change({colors:recolor(theme,colors,ramp)})}
   return <div aria-label="GeoDa palettes" style={{marginTop:12}}>
     <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:6}}>
       <strong>Color scheme</strong>
       <button type="button" id="legend-reverse" onClick={()=>set(ids.map(i=>colors[i]).reverse())}>Reverse colors</button>
     </div>
-    <div style={{display:'grid',gap:5,gridTemplateColumns:'repeat(3,1fr)'}}>
-      {schemes.map(key=>{
-        const [label]=presets[key],ramp=palette(key,ids.length);
-        const active=ids.every((id,k)=>colors[id]===ramp[k]);
-        return <button type="button" key={key} data-ramp={key} aria-pressed={active} onClick={()=>set(ramp)}
-          style={{flex:1,background:active?'#d9efee':'white',borderColor:active?'#00746f':undefined}}>
-          <span style={{display:'flex',height:12,marginBottom:4,borderRadius:3,overflow:'hidden'}}>
-            {ramp.map((color,k)=><span key={k} data-sample={color} style={{background:color,flex:1}}/>)}
-          </span>
-          {label}
-        </button>;
-      })}
-    </div>
+    <PalettePicker colors={ids.map(id=>colors[id])} onChange={set}/>
     <div style={{display:'flex',alignItems:'center',gap:5,marginTop:12}}>
       <strong style={{marginRight:'auto'}}>Edit colors</strong>
       {ids.map((id,i)=><input key={id} type="color" aria-label={'Class '+(i+1)+' color'} title={theme.legend[id].label}
         value={colors[id]} data-swatch={id} style={{minWidth:0,width:27,height:29,padding:0,cursor:'pointer'}}
         onChange={e=>change({colors:colors.map((c,k)=>k===id?e.target.value:c)})}/>)}
-    </div>
-    <div aria-label="Preview" style={{height:13,display:'flex',borderRadius:4,overflow:'hidden',marginTop:8}}>
-      {ids.map(id=><span key={id} style={{flex:1,background:colors[id]}}/>)}
     </div>
   </div>;
 }

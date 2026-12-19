@@ -19,9 +19,11 @@ async function schemes106(action){
   items()[3].dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
   await wait(()=>q('#legend-options[open]'));
   const selector='[data-ramp="'+(action==='cancel'?'sequential':action)+'"]';
-  await click(selector);
+  await click('#legend-palette');
+  await wait(()=>q('#palette-menu:popover-open'));
   const ramp=Array.from(q(selector).querySelectorAll('[data-sample]'),el=>el.dataset.sample);
-  if(q(selector).ariaPressed!=='true')throw Error('Inactive ramp');
+  await click(selector);
+  if(q('#legend-palette').dataset.preset!==q(selector).dataset.ramp||q('#palette-menu:popover-open'))throw Error('Inactive ramp');
   if(action==='thematic')await click('#legend-reverse');
   if(action==='cancel'){
     q('#legend-options').dispatchEvent(new Event('cancel',{cancelable:true}));

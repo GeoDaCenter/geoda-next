@@ -2,11 +2,11 @@
 
 桌面端用地图窗口顶部的图层图标，Web 端用地图面板内的 **Layers & style**，都能切换地图变量、分类和活动图层。平移、框选、缩放、全图、配色和底图也从地图工具栏进入。主工具栏保留散点图与直方图的 X、Y 设置。同一工作区的多张地图继续共用视角和当前工具。
 
-[地图和工具栏](results/map141/dark.png) · [色带编辑](results/map141/palette141.png) · [底图主题](results/map141/basemap141.png)
+[地图和工具栏](results/map141/dark.png) · [下拉色带](results/map141/picker141.png) · [色带编辑](results/map141/palette141.png) · [底图主题](results/map141/basemap141.png)
 
 ## 配色和底图
 
-- 点击彩色色带，选择预设或逐个编辑色块。支持 2 到 10 类。反转时保留缺失值颜色和分类断点。点击 **OK** 应用，**Cancel** 放弃。
+- 点击地图工具栏的色带，在 **Color scheme** 中展开下拉列表。24 套预设分为 GeoDa 原版、顺序色、发散色和分类色。可搜索名称或分组，用方向键预览选项，按 Enter 选择或 Esc 收起。也可以逐个编辑色块。支持 2 到 10 类。反转时保留缺失值颜色和分类断点。点击 **OK** 应用，**Cancel** 放弃。
 - **Base Map** 提供离线世界轮廓、西欧示例瓦片和带公路、边界及地名的 Natural Earth 区域底图。离线道路经过简化，适合区域浏览。
 - 选择 Positron、Liberty、Bright 或 Dark，然后点击 **Apply**。预览是示意图。MapLibre GL JS 从 [OpenFreeMap](https://openfreemap.org/quick_start/) 请求样式、矢量瓦片、字体和图标，范围会透露地图的大致位置。应用不向瓦片提供商上传属性表或自有几何。底图数据来自 [OpenMapTiles](https://openmaptiles.org/) 和 [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)。
 - 在线底图由两端共用的 MapLibre 渲染器生成。相机停止移动后，应用按 Web Mercator 坐标合成最新底图和 GPU 专题图。瓦片加载期间或连接不可用时显示 Natural Earth，连接恢复后自动重试。在线图像是有限范围的栅格快照，极宽的视口或导出尺寸可能在边缘显示离线底图。导出文件保留已加载的在线图像和署名。

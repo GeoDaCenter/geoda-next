@@ -3,21 +3,47 @@
 import ramps from './GeoDaPalettes98.json' with {type:'json'};
 import {legendOrder} from './legend34.mjs';
 
+// The selector and both AI transports enumerate this catalog. Categorical
+// palettes use distinct colors in order rather than interpolating between them.
+function scheme(group,label,hex=''){
+  return {group,label,stops:hex?hex.split(' ').map(c=>'#'+c):[]};
+}
+const sequential=(label,hex)=>scheme('Sequential',label,hex);
+const diverging=(label,hex)=>scheme('Diverging',label,hex);
+const categorical=(label,hex)=>scheme('Categorical',label,hex);
+
 export const presets={
-  sequential:['Sequential'],diverging:['Diverging'],thematic:['Thematic'],
-  lagoon:['Lagoon','#e4f7ec','#87d4c5','#259fa5','#19648d','#133257'],
-  ember:['Ember','#fff3d3','#ffbc76','#f36a46','#bd3151','#641545'],
-  iris:['Iris','#f3f0ff','#c9b7ed','#9279d1','#6053a1','#332553'],
-  terrain:['Terrain','#2e6478','#7ebfa6','#f8f4d9','#d39666','#87453b'],
-  balance:['Balance','#3c3093','#897dc8','#f6f6f3','#83c3a6','#00675e'],
-  mosaic:['Mosaic','#238989','#dc6934','#6560b0','#c34572','#88a541','#3377b3','#dfa723','#755446','#ae71c0','#556675']
+  sequential:scheme('GeoDa','Sequential'),
+  diverging:scheme('GeoDa','Diverging'),
+  thematic:scheme('GeoDa','Thematic'),
+  lagoon:sequential('Lagoon','e4f7ec 87d4c5 259fa5 19648d 133257'),
+  ember:sequential('Ember','fff3d3 ffbc76 f36a46 bd3151 641545'),
+  iris:sequential('Iris','f3f0ff c9b7ed 9279d1 6053a1 332553'),
+  forest:sequential('Forest','eff9df badd9e 65b480 258066 0a463e'),
+  ocean:sequential('Ocean','edf8ff a9d6f5 5b9dd6 285d9b 132b5e'),
+  rose:sequential('Rose','fff0f1 f8bccc e6719e b83470 741044'),
+  slate:sequential('Slate','f3f5f6 c1cdd5 8799a7 4a6374 172b3b'),
+  aurora:sequential('Aurora','341354 454694 207e9b 34b797 b6ec76'),
+  gold:sequential('Gold','fff9da ffe193 f6af3a c57011 70360d'),
+  terrain:diverging('Terrain','2e6478 7ebfa6 f8f4d9 d39666 87453b'),
+  balance:diverging('Balance','3c3093 897dc8 f6f6f3 83c3a6 00675e'),
+  temperature:diverging('Temperature','144b98 7eb6e2 f9f7ef f18a66 a21736'),
+  tide:diverging('Tide','006168 62b9b4 f3f3ee dc95b9 911657'),
+  dusk:diverging('Dusk','5b3588 b196d0 f9f6ea f3bf64 b75507'),
+  frost:diverging('Frost','924117 eda370 faf9f2 80bfe7 205483'),
+  mosaic:categorical('Mosaic','238989 dc6934 6560b0 c34572 88a541 3377b3 dfa723 755446 ae71c0 556675'),
+  harbor:categorical('Harbor','125f88 ff993e 2da798 b54764 8675bb e3bb47 628640 d67653 67b7d4 674934'),
+  orchard:categorical('Orchard','558343 e88929 7e4f92 d54658 3b9b9d c5a33f 9d623a 4777b1 b6ca69 c27da5'),
+  pastel:categorical('Pastel','8dbdda f5ab99 98d4ad c3a6dd f2d580 7dceca e7a6c2 c4d483 b3b9df d7b496'),
+  jewel:categorical('Jewel','2855ab c83162 018275 db8a0c 803ba0 78a108 1784ab d14c21 525573 923c35'),
+  metro:categorical('Metro','007c83 ef6348 5453b7 f5b41c d73783 3496cc 94b844 8d6459 9946be 364358')
 };
 
 export function palette(scheme,k) {
   if(!Number.isInteger(k)||k<2||k>10)throw Error('Use a GeoDa palette with 2 to 10 classes.');
-  if(Object.hasOwn(presets,scheme)&&presets[scheme].length>1){
-    const stops=presets[scheme].slice(1);
-    if(scheme==='mosaic')return stops.slice(0,k);
+  if(Object.hasOwn(presets,scheme)&&presets[scheme].stops.length){
+    const {group,stops}=presets[scheme];
+    if(group==='Categorical')return stops.slice(0,k);
     return Array.from({length:k},(_,i)=>{
       const t=i*(stops.length-1)/(k-1),left=Math.floor(t),right=Math.ceil(t);
       return '#'+[1,3,5].map(j=>{

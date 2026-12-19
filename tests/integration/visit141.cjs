@@ -32,7 +32,7 @@ async function control(step,online){
       else delete navigator.onLine;
     }
   }
-  if(step==='palette'){
+  if(step==='picker'){
     await wait(()=>q('#layer-palette')&&colors().length>1);
     if(!window.geo&&!q('.panel .map-tools'))throw Error('Missing map toolbar');
     if(window.geo&&q('.map-tools').getClientRects().length)throw Error('Main toolbar leak');
@@ -44,11 +44,33 @@ async function control(step,online){
     await delay(250);
     if(window.geo)options('legendOptions');else q('#layer-palette').click();
     await wait(()=>q('#legend-options[open]'));
+    q('#legend-palette').click();
+    await wait(()=>q('#palette-menu:popover-open')&&q('#palette-filter')===document.activeElement);
+    if(document.querySelectorAll('#palette-list [role=option]').length!==24)throw Error('Missing palettes');
+    return true;
+  }
+  if(step==='palette'){
+    const key=k=>q('#palette-filter').dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true}));
+    await set(q('#palette-filter'),'categorical');
+    key('ArrowDown');
+    await wait(()=>q('#palette-list [data-active=true]')?.dataset.ramp==='harbor');
+    await set(q('#palette-filter'),'Harb');
+    if(q('#palette-list [data-active=true]')?.dataset.ramp!=='harbor')throw Error('Palette search');
+    key('Enter');
+    await wait(()=>q('#legend-palette').dataset.preset==='harbor'&&!q('#palette-menu:popover-open'));
+    q('#legend-palette').click();
+    await wait(()=>q('#palette-menu:popover-open')&&q('[data-ramp=harbor]')?.ariaSelected==='true');
+    key('Escape');
+    await wait(()=>!q('#palette-menu:popover-open')&&q('#legend-options[open]'));
+    q('#legend-palette').click();
+    await wait(()=>q('#palette-menu:popover-open')&&q('[data-ramp=lagoon]'));
     q('[data-ramp=lagoon]').click();
     await delay(50);
     q('#legend-reverse').click();
     await delay(50);
+    if(!q('#legend-palette').textContent.includes('Lagoon · reversed'))throw Error('Reversed name');
     await set(q('[data-swatch="1"]'),'#327aa2');
+    if(q('#legend-palette').dataset.preset!=='custom')throw Error('Edited palette');
     const expected=Array.from(document.querySelectorAll('[data-swatch]'),el=>el.value);
     if(expected[1]!=='#327aa2'||expected[0]!=='#133257')throw Error('Unexpected ramp '+expected);
     return expected;
@@ -85,6 +107,8 @@ async function control(step,online){
 }
 async function visit141(h,themes=[]){
   await h.load('Ceara',184);
+  await h.toolbar(control,'picker');
+  await h.capture('picker','toolbar');
   const expected=await h.toolbar(control,'palette');
   await h.capture('palette','toolbar');
   const colors=await h.toolbar(control,'save');

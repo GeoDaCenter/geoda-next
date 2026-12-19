@@ -21,9 +21,12 @@ test('Map tools validate edits before submitting any mutation',()=>{
   assert.equal(cmd('layer',{index:0,visible:false}).value,false);
 });
 test('Every preset matches class count and custom colors preserve missing values and visual order',()=>{
+  assert.equal(Object.keys(presets).length,24);
+  assert.deepEqual(mapTools.find(t=>t.name==='geoda_map_palette').inputSchema.properties.preset.enum,Object.keys(presets));
   for(const name of Object.keys(presets))for(let k=2;k<=10;k++){
     const ramp=palette(name,k);
     assert.equal(ramp.length,k);
+    assert.equal(new Set(ramp).size,k,name);
     assert(ramp.every(hex=>/^#[0-9a-f]{6}$/i.test(hex)));
   }
   const colors=['#aabbcc','#445566'];
