@@ -68,12 +68,48 @@ pub struct Assignment {
     value: Value,
 }
 
-/// Keep just the previous Arrow array, not a copy of the map or all rows.
-/// This is session history. It is never written into a project.
-pub(crate) struct Previous {
-    pub field: String,
-    data: ArrayRef,
+// Session history retains only the previous Arrow columns. A project saved
+// after a deletion must not persist the removed values or their history.
+struct Removed {
+    index: usize,
+    name: String,
+    schema: Arc<Field>,
+    array: ArrayRef,
     format: Option<Format>,
+}
+
+pub(crate) struct Deletion {
+    removed: Vec<Removed>,
+    axes: [String; 3],
+    fallback: [String; 3],
+    method: String,
+    k: usize,
+    style: Option<crate::theme::MapStyle>,
+    defaults: [String; 2],
+}
+
+fn axes(t: &Theme) -> [String; 3] {
+    [t.x.clone(), t.y.clone(), t.field.clone()]
+}
+
+pub(crate) enum Previous {
+    Assignment {
+        field: String,
+        data: ArrayRef,
+        format: Option<Format>,
+    },
+    Deletion(Box<Deletion>),
+}
+
+impl Previous {
+    pub(crate) fn describe(&self, info: &mut Value) {
+        match self {
+            Self::Assignment { field, .. } => info["undoAssignment"] = json!(field),
+            Self::Deletion(d) => {
+                info["undoDeletion"] = json!(d.removed.iter().map(|v| &v.name).collect::<Vec<_>>())
+            }
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -87,6 +123,13 @@ pub enum Edit {
     Drop {
         field: String,
         confirm: String,
+    },
+    DropMany {
+        fields: Vec<String>,
+        confirm: String,
+    },
+    Undrop {
+        fields: Vec<String>,
     },
     Set {
         field: String,
@@ -112,14 +155,15 @@ pub enum Edit {
 }
 
 impl Edit {
-    pub(crate) fn target(&self) -> Option<&String> {
+    pub(crate) fn targets(&self) -> &[String] {
         match self {
-            Self::Add { .. } => None,
+            Self::Add { .. } | Self::Undrop { .. } => &[],
+            Self::DropMany { fields, .. } => fields,
             Self::Drop { field, .. }
             | Self::Set { field, .. }
             | Self::Assign { field, .. }
             | Self::Restore { field }
-            | Self::Cell { field, .. } => Some(field),
+            | Self::Cell { field, .. } => std::slice::from_ref(field),
         }
     }
 }
@@ -231,14 +275,14 @@ impl Input {
         }
     }
 
-    pub(crate) fn read(self, s:String) -> Result<Value,&'static str> {
+    pub(crate) fn read(self, s: String) -> Result<Value, &'static str> {
         // Decimal spellings such as 21325.0 are common in exported CSV.
         // Strip zero fractions lexically so a rounded f64 cannot turn a
         // nonintegral value or a large identifier into a valid integer.
         if self == Self::Integer {
             if let Some((whole, fraction)) = s.trim().split_once('.') {
                 if !fraction.is_empty() && fraction.bytes().all(|b| b == b'0') {
-                    return convert(Value::String(whole.into()),Kind::Integer,ISO);
+                    return convert(Value::String(whole.into()), Kind::Integer, ISO);
                 }
             }
         }
@@ -248,16 +292,21 @@ impl Input {
             Self::UsDateTime => "%m/%d/%Y %I:%M:%S %p",
             _ => ISO,
         };
-        convert(Value::String(s),self.kind(),pattern)
+        convert(Value::String(s), self.kind(), pattern)
     }
 }
 
 impl Dataset {
-    pub(crate) fn input_formats(&mut self, types:&std::collections::BTreeMap<String,Input>) {
-        for (name,value) in types {
-            self.formats.insert(name.clone(), Format {
-                kind:value.kind(),style:Style::Plain,digits:None,
-            });
+    pub(crate) fn input_formats(&mut self, types: &std::collections::BTreeMap<String, Input>) {
+        for (name, value) in types {
+            self.formats.insert(
+                name.clone(),
+                Format {
+                    kind: value.kind(),
+                    style: Style::Plain,
+                    digits: None,
+                },
+            );
         }
     }
 
@@ -346,6 +395,19 @@ impl Dataset {
         column.freeze(self.keys.len())
     }
 
+    fn matches_key(&self, i: usize) -> bool {
+        self.columns[i].eq_ignore_ascii_case("CODE_DE")
+            || self
+                .keys
+                .iter()
+                .enumerate()
+                .all(|(row, key)| match self.cell(row, i) {
+                    Value::String(s) => s == *key,
+                    Value::Number(n) => n.as_f64().is_some_and(|v| v.to_string() == *key),
+                    _ => false,
+                })
+    }
+
     pub(crate) fn edit_variable(
         &mut self,
         edit: Edit,
@@ -398,8 +460,9 @@ impl Dataset {
             )
         };
         let keep_style = matches!(edit, Edit::Assign { .. } | Edit::Restore { .. })
-            || edit.target() != Some(&theme.field);
+            || !edit.targets().contains(&theme.field);
         let mut backup = None;
+        let mut restore = None;
         match edit {
             Edit::Add {
                 name,
@@ -419,16 +482,70 @@ impl Dataset {
                 formats.insert(name.clone(), format);
                 names.push(name);
             }
-            Edit::Drop { field, confirm } => {
+            remove @ (Edit::Drop { .. } | Edit::DropMany { .. }) => {
                 protected()?;
-                if confirm != field {
-                    return Err("Confirm the variable name before removing it".into());
+                let targets = remove.targets();
+                match &remove {
+                    Edit::Drop { field, confirm } if confirm == field => {}
+                    Edit::DropMany { confirm, .. }
+                        if (2..=names.len()).contains(&targets.len())
+                            && confirm == &format!("DELETE {}", targets.len()) => {}
+                    _ => return Err("Confirm the variable selection before removing it".into()),
                 }
-                let i = lookup(&field)?;
-                names.remove(i);
-                fields.remove(i + 1);
-                arrays.remove(i + 1);
-                formats.remove(&field);
+                let mut indexes = targets.iter().map(lookup).collect::<Result<Vec<_>, _>>()?;
+                indexes.sort_unstable();
+                if indexes.windows(2).any(|pair| pair[0] == pair[1]) {
+                    return Err("Choose distinct variables".into());
+                }
+                let mut removed = Vec::with_capacity(indexes.len());
+                for &i in indexes.iter().rev() {
+                    if self.matches_key(i) {
+                        return Err(format!("Keep row identifier {}.", names[i]));
+                    }
+                    removed.push(Removed {
+                        index: i,
+                        format: formats.remove(&names[i]),
+                        name: names.remove(i),
+                        schema: fields.remove(i + 1),
+                        array: arrays.remove(i + 1),
+                    });
+                }
+                removed.reverse();
+                backup = Some(Previous::Deletion(Box::new(Deletion {
+                    removed,
+                    axes: axes(theme),
+                    fallback: Default::default(),
+                    method: theme.method.clone(),
+                    k: theme.k,
+                    style: theme.style.clone(),
+                    defaults: [self.x_name.clone(), self.y_name.clone()],
+                })));
+            }
+            Edit::Undrop { fields: requested } => {
+                protected()?;
+                let Some(Previous::Deletion(d)) = previous.as_ref() else {
+                    return Err("No deletion to undo on this layer.".into());
+                };
+                if !d.removed.iter().map(|v| &v.name).eq(requested.iter()) {
+                    return Err("The removed variables changed. Reopen Delete Variable(s).".into());
+                }
+                let count = names.len() + d.removed.len();
+                if count > MAX_COLUMNS || self.keys.len() > 8_000_000 / count {
+                    return Err("Restoring these fields would exceed table limits.".into());
+                }
+                for old in &d.removed {
+                    check_name(&old.name, None)?;
+                    if old.index > names.len() {
+                        return Err("Column order has changed.".into());
+                    }
+                    names.insert(old.index, old.name.clone());
+                    fields.insert(old.index + 1, old.schema.clone());
+                    arrays.insert(old.index + 1, old.array.clone());
+                    if let Some(fmt) = old.format {
+                        formats.insert(old.name.clone(), fmt);
+                    }
+                }
+                restore = Some(d.as_ref());
             }
             Edit::Set {
                 field,
@@ -465,7 +582,13 @@ impl Dataset {
                 formats.remove(&field);
                 formats.insert(name, format);
             }
-            Edit::Assign { field, confirm, selected, unselected, .. } => {
+            Edit::Assign {
+                field,
+                confirm,
+                selected,
+                unselected,
+                ..
+            } => {
                 protected()?;
                 if confirm != field {
                     return Err("Confirm the target variable before replacing values.".into());
@@ -477,10 +600,7 @@ impl Dataset {
                 }
                 // The internal key is never editable. Also protect an imported
                 // ID column if it mirrors that key under a different name.
-                if field.eq_ignore_ascii_case("CODE_DE") ||
-                    self.keys.iter().enumerate().all(|(row,k)| {
-                        self.cell(row,i).as_f64().is_some_and(|v| v.to_string() == *k)
-                    }) {
+                if self.matches_key(i) {
                     return Err("Keep row identifiers unchanged. Choose another variable.".into());
                 }
                 for side in [&selected, &unselected] {
@@ -489,32 +609,59 @@ impl Dataset {
                     }
                     convert(side.value.clone(), format.kind, ISO)?;
                 }
-                let choice = |row: usize| if bits[row] != 0 { &selected } else { &unselected };
+                let choice = |row: usize| {
+                    if bits[row] != 0 {
+                        &selected
+                    } else {
+                        &unselected
+                    }
+                };
                 if bits.len() != self.keys.len() || !(0..bits.len()).any(|row| choice(row).write) {
                     return Err("Choose a group with at least one record to update.".into());
                 }
-                backup = Some(Previous {
-                    field: field.clone(), data: arrays[i + 1].clone(),
+                backup = Some(Previous::Assignment {
+                    field: field.clone(),
+                    data: arrays[i + 1].clone(),
                     format: formats.get(&field).copied(),
                 });
                 arrays[i + 1] = self.replacement(i, format.kind, ISO, |row| {
                     let side = choice(row);
-                    if side.write { side.value.clone() } else { self.cell(row, i) }
+                    if side.write {
+                        side.value.clone()
+                    } else {
+                        self.cell(row, i)
+                    }
                 })?;
-                fields[i + 1] = Arc::new(fields[i + 1].as_ref().clone()
-                    .with_data_type(arrays[i + 1].data_type().clone()));
+                fields[i + 1] = Arc::new(
+                    fields[i + 1]
+                        .as_ref()
+                        .clone()
+                        .with_data_type(arrays[i + 1].data_type().clone()),
+                );
                 formats.insert(field, format);
             }
             Edit::Restore { field } => {
                 protected()?;
                 let i = lookup(&field)?;
-                let before = previous.as_ref().filter(|p| p.field == field)
-                    .ok_or("No saved assignment for this variable.")?;
-                arrays[i + 1] = before.data.clone();
-                fields[i + 1] = Arc::new(fields[i + 1].as_ref().clone()
-                    .with_data_type(arrays[i + 1].data_type().clone()));
+                let (data, format) = match previous.as_ref() {
+                    Some(Previous::Assignment {
+                        field: f,
+                        data,
+                        format,
+                    }) if *f == field => (data, *format),
+                    _ => return Err("No saved assignment for this variable.".into()),
+                };
+                arrays[i + 1] = data.clone();
+                fields[i + 1] = Arc::new(
+                    fields[i + 1]
+                        .as_ref()
+                        .clone()
+                        .with_data_type(arrays[i + 1].data_type().clone()),
+                );
                 formats.remove(&field);
-                if let Some(f) = before.format { formats.insert(field, f); }
+                if let Some(f) = format {
+                    formats.insert(field, f);
+                }
             }
             Edit::Cell { field, key, input } => {
                 protected()?;
@@ -562,17 +709,44 @@ impl Dataset {
                     .unwrap_or(&available[fallback.min(available.len() - 1)])
                     .clone()
             };
-            let x = resolve(&theme.x, 0);
-            let y = resolve(&theme.y, 1);
-            let field = resolve(&theme.field, 0);
-            let mut next = Theme::build(self, &x, &y, &field, &theme.method, theme.k, theme.profiles.clone())?;
-            if keep_style && next.field == theme.field {
+            // Preserve changes made after deleting columns. Restore the old
+            // axes and map style only when still showing their fallbacks.
+            let prior = restore.filter(|d| {
+                d.fallback == axes(theme) && d.method == theme.method && d.k == theme.k
+            });
+            let [x, y, field] = prior.map(|d| d.axes.clone()).unwrap_or_else(|| {
+                [
+                    resolve(&theme.x, 0),
+                    resolve(&theme.y, 1),
+                    resolve(&theme.field, 0),
+                ]
+            });
+            let mut next = Theme::build(
+                self,
+                &x,
+                &y,
+                &field,
+                &theme.method,
+                theme.k,
+                theme.profiles.clone(),
+            )?;
+            if let Some(d) = prior.filter(|_| next.field != theme.field && theme.style.is_none()) {
+                next.apply_style(d.style.clone())?;
+            } else if keep_style && next.field == theme.field {
                 next.apply_style(theme.style.clone())?;
             }
-            next.time = theme.time.as_ref().map(|v| v.renamed(renamed.as_ref(), self)).transpose()?;
+            next.time = theme
+                .time
+                .as_ref()
+                .map(|v| v.renamed(renamed.as_ref(), self))
+                .transpose()?;
             let plot = Plot::from_dataset(self, &x, &y, 8)?;
-            self.x_name = resolve(&self.x_name, 0);
-            self.y_name = resolve(&self.y_name, 1);
+            if let Some(Previous::Deletion(d)) = backup.as_mut() {
+                d.fallback = axes(&next);
+            }
+            [self.x_name, self.y_name] = restore
+                .map(|d| d.defaults.clone())
+                .unwrap_or_else(|| [resolve(&self.x_name, 0), resolve(&self.y_name, 1)]);
             self.formats = formats;
             Ok((next, plot))
         })();

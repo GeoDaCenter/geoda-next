@@ -6,23 +6,29 @@ import {Isolates} from './Neighbors32.jsx';
 import {WeightOperations} from './WeightOps39.jsx';
 import {WeightsFile32} from './WeightsFile32.jsx';
 
+import {Components120,Threshold120} from './Threshold120.jsx';
+import {automatic120,units120} from './components120.mjs';
+
 const tabs={queen:'Contiguity',distance:'Distance Weight',advanced:'Advanced'};
 const views={histogram:'Histogram',map:'Map',graph:'Graph'};
 const display=x=>Number(x).toLocaleString('en-US',{maximumFractionDigits:2});
 const keyName=key=>key==='__geoda_id'?'Record key':key;
-function Properties({entry}){
+function Properties({entry,matrix,epsg}){
   const {id,kind,summary:s,params:p}=entry;
+  const method=p.method||(kind==='distance'?'band':'');
+  const threshold=useMemo(()=>p.threshold??(kind==='distance'&&method==='band'?automatic120(matrix.values):null),
+    [matrix,kind,method,p.threshold]);
   const fields={
-    Type:[kind,p.family,p.method].filter(Boolean).join(' · '),
+    Type:[kind,p.family,method].filter(Boolean).join(' · '),
     'ID variable':keyName(id),
     ...(p.order?{Order:p.order,'Include lower orders':String(p.includeLower),'Precision threshold':p.precision}:{}),
     ...(p.k?{'Neighbors (k)':p.k}:{}),
     ...(p.method==='knn'?{'Ties at k':p.ties==='random'?'Random · '+(p.tieSeed??123456789):p.ties==='all'?'All':'Source order'}:{}),
     ...(p.left?{'Source matrices':[p.left,p.right,...(Array.isArray(p.additional)?p.additional:[])].filter(Boolean).join(' · ')}:{}),
     ...(p.block?{'Block variables':[p.block,...(Array.isArray(p.blockFields)?p.blockFields:[])].join(' · ')}:{}),
-    ...(p.method==='knn'||p.method==='band'?{'Distance source':Array.isArray(p.fields)&&p.fields.length?p.fields.join(' · '):
+    ...(method==='knn'||method==='band'?{'Distance units':units120(p,epsg),'Distance source':Array.isArray(p.fields)&&p.fields.length?p.fields.join(' · '):
         p.center==='mean'?'Mean Center':'Centroid','Metric':({km:'Arc (km)',mi:'Arc (mi)',manhattan:'Manhattan'})[p.metric]||'Euclidean'}:{}),
-    ...(p.threshold!=null?{Threshold:p.threshold}:{}),
+    ...(threshold!=null?{Threshold:threshold}:{}),
     Observations:s.n,Links:s.links,
     Symmetric:s.symmetric?'Yes':'No',
     'Min / Max':s.min+' / '+s.max,
@@ -45,6 +51,7 @@ export function Weights22({data,names=[],active,theme,initialFacet,onClose,run,s
   const [name,setName]=useState(data.name.replace(/[/\\"]/g,'_')+'_q');
   const [newId,setNewId]=useState('POLY_ID');
   const [addId,setAddId]=useState(false);
+  const [warning,setWarning]=useState(null);
   const [field,setField]=useState('NUM_NBRS');
   const [view,setView]=useState(thematic?'map':'histogram');
   const [creating,create]=useState(!active);
@@ -80,6 +87,7 @@ export function Weights22({data,names=[],active,theme,initialFacet,onClose,run,s
   }
   const signature=JSON.stringify([active,names,thematic?theme:null]);
   useEffect(()=>{
+    setWarning(null);
     job(async t=>{
       if(!active){accept(null,t);create(true);return}
       const next=await query({action:'inspect',name:active,theme:thematic?theme:undefined});
@@ -100,6 +108,17 @@ export function Weights22({data,names=[],active,theme,initialFacet,onClose,run,s
         const next=await query({...edit,action:'preview'});
         accept(next,ticket,true);
       }else{
+        if(action==='create'&&!other&&kind==='distance'&&(params.method||'band')==='band'&&params.threshold!=null){
+          // Use actual adjacency, including coincident locations. Preview does
+          // not change the active weights or the saved project.
+          const next=await query({...edit,action:'preview'});
+          if(current.current!==ticket)return;
+          if(next.entry.summary.islands){
+            const {threshold}=await query({action:'distance',params});
+            if(current.current===ticket)setWarning({edit,summary:next.entry.summary,minimum:threshold});
+            return;
+          }
+        }
         await submit({model:'weights_edit',edit});
         create(false);
         if(ticket===current.current){
@@ -171,6 +190,8 @@ export function Weights22({data,names=[],active,theme,initialFacet,onClose,run,s
       <button onClick={onClose} aria-label="Close Weights Manager">×</button>
     </header>
     {error&&<div role="alert">{error}</div>}
+    {warning&&<Threshold120 warning={warning} epsg={data.epsg} onClose={()=>setWarning(null)}
+      onCreate={()=>{setWarning(null);handle('create',warning.edit)}}/>}
     {file&&result&&text===active&&<WeightsFile32 {...{file,result,onSelect,download,busy}} onClose={()=>setFile(null)}/>}
     <div className="wm-body">
       <section className="wm-options">
@@ -232,7 +253,7 @@ export function Weights22({data,names=[],active,theme,initialFacet,onClose,run,s
           </div>
         </fieldset>:result&&<>
           <strong>Properties</strong>
-          <Properties entry={result.entry}/>
+          <Properties entry={result.entry} matrix={result.matrix} epsg={data.epsg}/>
           <WeightOperations key={text} entry={result.entry} entries={entries}
             busy={busy} create={edit=>handle('create',edit)}/>
           <small>Save the project to retain the method and all weights on this layer.</small>
@@ -255,6 +276,7 @@ export function Weights22({data,names=[],active,theme,initialFacet,onClose,run,s
               onClick={()=>setView(v)}>Connectivity {label}</button>)}
           </div>
           <Isolates {...{result,onSelect}}/>
+          {view==='graph'&&result.entry.kind==='distance'&&<Components120 key={text} {...{result,selected,onSelect}}/>}
           <Connectivity22 key={text+view} {...{view,data,result,selected,onSelect,onPreview,onCancel}}
             query={!point?query:null} save={graph=>setSave(graph||true)}/>
           <div className="wm-row">

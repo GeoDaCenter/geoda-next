@@ -74,7 +74,7 @@ function FloatingView({ item, focus, close, z, ...props }) {
 const fileTools = {'table-export':'Save As…', 'table-export-selected':'Save Selected As…'};
 const tableTools = {
   'table-properties':'Edit Variable Properties', 'table-rename':'Rename Variable',
-  'table-addVariable':'Add Variable', 'table-dropVariable':'Delete Variable',
+  'table-addVariable':'Add Variable', 'table-dropVariable':'Delete Variable(s)',
   'table-format':'Setup Number Formatting',
   'table-data':'Data Manager', 'table-tool':'Selection Tool', 'table-invert':'Invert Selection',
   'table-top':'Move Selected to Top', 'table-columns':'Columns…',

@@ -2,7 +2,7 @@
 
 由 `node tools/textbook.cjs write` 根据教材目录和已归档的验收报告生成。
 
-共 698 个目录编号，含章标题、理论内容和操作小节。其中 591 个在本轮验收报告中被明确引用。每个编号只计一次。
+共 698 个目录编号，含章标题、理论内容和操作小节。其中 595 个在本轮验收报告中被明确引用。每个编号只计一次。
 
 “有案例”表示至少一项操作或计算已接受检查。它只适用于对应样本、参数和步骤。不同算法或版本的差异列在各章。无报告编号可能涉及理论讨论、既有功能或待补工作。
 
@@ -15,7 +15,7 @@ Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → 
 | 1/1 | [从教材找数据](#v1-c1) | 13 / 13 | [book74](results/book74/book74.json) · [book31](results/book31/book31.json) · [book17](results/book17/book17.json) |
 | 1/2 | [从日期筛选到地图](#v1-c2) | 33 / 37 | [book65](results/book65/book65.json) · [book82](results/book82/book82.json) · [book29](results/book29/book29.json) · [book45](results/book45/book45.json) · [book17](results/book17/book17.json) · [book97](results/book97/book97.json) · [book53](results/book53/book53.json) · [book77](results/book77/book77.json) · [book57](results/book57/book57.json) · [book18](results/book18/book18.json) · [book27](results/book27/book27.json) · [book96](results/book96/book96.json) |
 | 1/3 | [从社区合并到区](#v1-c3) | 29 / 31 | [book89](results/book89/book89.json) · [book29](results/book29/book29.json) · [book97](results/book97/book97.json) · [book18](results/book18/book18.json) · [book45](results/book45/book45.json) · [book93](results/book93/book93.json) · [book49](results/book49/book49.json) · [book85](results/book85/book85.json) · [book17](results/book17/book17.json) · [book81](results/book81/book81.json) · [book19](results/book19/book19.json) · [book61](results/book61/book61.json) · [book77](results/book77/book77.json) · [book57](results/book57/book57.json) |
-| 1/4 | [在两张地图间复用界限](#v1-c4) | 28 / 32 | [book73](results/book73/book73.json) · [book86](results/book86/book86.json) · [book19](results/book19/book19.json) · [book33](results/book33/book33.json) · [book47](results/book47/book47.json) · [book39](results/book39/book39.json) |
+| 1/4 | [在两张地图间复用界限](#v1-c4) | 29 / 32 | [book73](results/book73/book73.json) · [book86](results/book86/book86.json) · [book19](results/book19/book19.json) · [book33](results/book33/book33.json) · [book47](results/book47/book47.json) · [book39](results/book39/book39.json) · [book98](results/book98/book98.json) |
 | 1/5 | [观察地图随数值变化](#v1-c5) | 13 / 15 | [book60](results/book60/book60.json) · [book19](results/book19/book19.json) · [book36](results/book36/book36.json) |
 | 1/6 | [极端率和分母](#v1-c6) | 16 / 18 | [book64](results/book64/book64.json) · [book36](results/book36/book36.json) · [book20](results/book20/book20.json) · [book30](results/book30/book30.json) · [book27](results/book27/book27.json) |
 | 1/7 | [分组选区与回归线](#v1-c7) | 27 / 31 | [book68](results/book68/book68.json) · [book20](results/book20/book20.json) · [book30](results/book30/book30.json) · [book43](results/book43/book43.json) |
@@ -25,7 +25,7 @@ Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → 
 | 1/11 | [定位没有邻居的银行](#v1-c11) | 25 / 30 | [book22](results/book22/book22.json) · [book42](results/book42/book42.json) · [book35](results/book35/book35.json) · [book38](results/book38/book38.json) · [book32](results/book32/book32.json) |
 | 1/12 | [空间平均与空间和](#v1-c12) | 27 / 31 | [book22](results/book22/book22.json) · [book32](results/book32/book32.json) · [book69](results/book69/book69.json) · [book35](results/book35/book35.json) · [book38](results/book38/book38.json) |
 | 1/13 | [全局 Moran 及随机化](#v1-c13) | 28 / 33 | [book34](results/book34/book34.json) · [book23](results/book23/book23.json) · [book39](results/book39/book39.json) · [book72](results/book72/book72.json) |
-| 1/14 | [时间变化的空间相关](#v1-c14) | 11 / 15 | [book76](results/book76/book76.json) · [book23](results/book23/book23.json) |
+| 1/14 | [时间变化的空间相关](#v1-c14) | 13 / 15 | [book76](results/book76/book76.json) · [book23](results/book23/book23.json) · [book100](results/book100/book100.json) |
 | 1/15 | [空间相关随距离衰减](#v1-c15) | 12 / 14 | [book76](results/book76/book76.json) · [book23](results/book23/book23.json) · [book80](results/book80/book80.json) |
 | 1/16 | [从散点象限到局部显著性](#v1-c16) | 19 / 21 | [book58](results/book58/book58.json) · [book24](results/book24/book24.json) · [book86](results/book86/book86.json) · [book46](results/book46/book46.json) |
 | 1/17 | [比较统计量给出的热点](#v1-c17) | 24 / 28 | [book58](results/book58/book58.json) · [book46](results/book46/book46.json) · [book24](results/book24/book24.json) · [book50](results/book50/book50.json) |
@@ -41,7 +41,7 @@ Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → 
 | 2/6 | [从社会指标得到分区](#v2-c6) | 15 / 19 | [book44](results/book44/book44.json) · [book19](results/book19/book19.json) · [book28](results/book28/book28.json) · [book75](results/book75/book75.json) |
 | 2/7 | [比较抽样代表点](#v2-c7) | 14 / 18 | [book20](results/book20/book20.json) · [book75](results/book75/book75.json) · [book48](results/book48/book48.json) · [book23](results/book23/book23.json) |
 | 2/8 | [连接图如何影响谱聚类](#v2-c8) | 8 / 14 | [book48](results/book48/book48.json) · [book79](results/book79/book79.json) · [book20](results/book20/book20.json) |
-| 2/9 | [给位置适当权重](#v2-c9) | 7 / 12 | [book21](results/book21/book21.json) · [book67](results/book67/book67.json) |
+| 2/9 | [给位置适当权重](#v2-c9) | 8 / 12 | [book99](results/book99/book99.json) · [book21](results/book21/book21.json) · [book67](results/book67/book67.json) |
 | 2/10 | [人口下限与可行区数](#v2-c10) | 10 / 15 | [book32](results/book32/book32.json) · [book21](results/book21/book21.json) · [book67](results/book67/book67.json) |
 | 2/11 | [比较区域化搜索方法](#v2-c11) | 18 / 22 | [book34](results/book34/book34.json) · [book59](results/book59/book59.json) · [book83](results/book83/book83.json) · [book22](results/book22/book22.json) · [book87](results/book87/book87.json) · [book91](results/book91/book91.json) |
 | 2/12 | [检查两个分区的重叠](#v2-c12) | 14 / 17 | [book63](results/book63/book63.json) · [book22](results/book22/book22.json) · [book95](results/book95/book95.json) |
@@ -372,6 +372,14 @@ sanitation 的最高一组有 2 个市镇。infra 的最低一组有 16 个市�
 
 233 个市镇落在高–高象限，其中 42 个显著。4 个显著市镇低于中位数，却高于均值。
 
+**Ceará Zika　·　Map → Custom Breaks → Category Editor → GeoDa project**
+
+打开 Ceará 样本。在 GeoDa project 中打开配套的 .gda 分类文件，预览并应用到 sanitation。点图例最后一档。切换到 infra，再次应用，点第一档，另存为 .gda。
+
+sanitation 最高档有 2 个市镇，infra 最低档有 16 个。重新导入同名分类会保留原有定义并给新分类加序号。
+
+> 另存为 .gda 仅写入一个自定义分类，引用同名 GeoJSON。用 .gdan 保存完整的 GeoDa Next 项目。
+
 | 教材原文 | 有案例的报告 |
 |---|---|
 | [4](https://lanselin.github.io/introbook_vol1/CHmappingprimer.html) | — |
@@ -399,13 +407,13 @@ sanitation 的最高一组有 2 个市镇。infra 的最低一组有 16 个市�
 | [4.5.4](https://lanselin.github.io/introbook_vol1/mapoptions.html#saving-the-classification-as-a-categorical-variable) | [book19](results/book19/book19.json) |
 | [4.5.5](https://lanselin.github.io/introbook_vol1/mapoptions.html#savemapimage) | [book33](results/book33/book33.json) |
 | [4.5.6](https://lanselin.github.io/introbook_vol1/mapoptions.html#other-map-options) | [book47](results/book47/book47.json) |
-| [4.6](https://lanselin.github.io/introbook_vol1/customclassification.html) | — |
+| [4.6](https://lanselin.github.io/introbook_vol1/customclassification.html) | [book98](results/book98/book98.json) |
 | [4.6.1](https://lanselin.github.io/introbook_vol1/customclassification.html#category-editor) | [book19](results/book19/book19.json) |
 | [4.6.1.1](https://lanselin.github.io/introbook_vol1/customclassification.html#design) | [book47](results/book47/book47.json) |
 | [4.6.1.2](https://lanselin.github.io/introbook_vol1/customclassification.html#editing-break-points) | [book19](results/book19/book19.json) |
-| [4.6.1.3](https://lanselin.github.io/introbook_vol1/customclassification.html#categorylabels) | [book47](results/book47/book47.json) |
-| [4.6.2](https://lanselin.github.io/introbook_vol1/customclassification.html#applications-of-custom-categories) | [book19](results/book19/book19.json) |
-| [4.6.3](https://lanselin.github.io/introbook_vol1/customclassification.html#customprojectfile) | [book19](results/book19/book19.json) |
+| [4.6.1.3](https://lanselin.github.io/introbook_vol1/customclassification.html#categorylabels) | [book47](results/book47/book47.json) · [book98](results/book98/book98.json) |
+| [4.6.2](https://lanselin.github.io/introbook_vol1/customclassification.html#applications-of-custom-categories) | [book19](results/book19/book19.json) · [book98](results/book98/book98.json) |
+| [4.6.3](https://lanselin.github.io/introbook_vol1/customclassification.html#customprojectfile) | [book19](results/book19/book19.json) · [book98](results/book98/book98.json) |
 
 <a id="v1-c5"></a>
 
@@ -932,6 +940,12 @@ I 分别为 −0.13808、0.53041 和 −0.79073。SAR 系数和样本 Moran’s 
 
 > 2010 年 z 值与当前原版一致，约为 8.37193，书中为 8.371。
 
+**Oaxaca Development　·　Time → Time Editor → Space → Bivariate Moran’s I → Regression**
+
+把 p_PHA 的时间列编组，对照 2020 和 2010。切换时间、邻居和时空关系，交换坐标轴。保存 Z2020、Z2010、W2020、W2010。以 Z2020 为因变量、Z2010 和 W2010 为自变量做 OLS。
+
+保存 570 × 4 个数值。时空相关约为 −0.027918。两期的邻居高值交集有 171 个市镇，交换时空坐标轴前后高值交集均为 173 个。
+
 | 教材原文 | 有案例的报告 |
 |---|---|
 | [14](https://lanselin.github.io/introbook_vol1/CHadvancedglobalsa.html) | — |
@@ -941,14 +955,14 @@ I 分别为 −0.13808、0.53041 和 −0.79073。SAR 系数和样本 Moran’s 
 | [14.2.1.1](https://lanselin.github.io/introbook_vol1/specialized-moran-scatter-plots.html#implementation-9) | [book23](results/book23/book23.json) · [book76](results/book76/book76.json) |
 | [14.2.2](https://lanselin.github.io/introbook_vol1/specialized-moran-scatter-plots.html#EBmoranscatter) | [book23](results/book23/book23.json) |
 | [14.2.2.1](https://lanselin.github.io/introbook_vol1/specialized-moran-scatter-plots.html#ebmoranimplementation) | [book23](results/book23/book23.json) |
-| [14.3](https://lanselin.github.io/introbook_vol1/bivariate-spatial-correlation.html) | — |
-| [14.3.1](https://lanselin.github.io/introbook_vol1/bivariate-spatial-correlation.html#bivariatemorscat) | [book23](results/book23/book23.json) |
-| [14.3.1.1](https://lanselin.github.io/introbook_vol1/bivariate-spatial-correlation.html#creating-a-bivariate-moran-scatter-plot) | [book23](results/book23/book23.json) |
-| [14.4](https://lanselin.github.io/introbook_vol1/manyfacesspacetime.html) | — |
-| [14.4.1](https://lanselin.github.io/introbook_vol1/manyfacesspacetime.html#serial-temporal-correlation) | [book23](results/book23/book23.json) |
-| [14.4.2](https://lanselin.github.io/introbook_vol1/manyfacesspacetime.html#serial-temporal-correlation-between-spatial-lags) | [book23](results/book23/book23.json) |
-| [14.4.3](https://lanselin.github.io/introbook_vol1/manyfacesspacetime.html#space-time-regression) | [book23](results/book23/book23.json) |
-| [14.4.4](https://lanselin.github.io/introbook_vol1/manyfacesspacetime.html#serial-and-space-time-regression) | [book23](results/book23/book23.json) |
+| [14.3](https://lanselin.github.io/introbook_vol1/bivariate-spatial-correlation.html) | [book100](results/book100/book100.json) |
+| [14.3.1](https://lanselin.github.io/introbook_vol1/bivariate-spatial-correlation.html#bivariatemorscat) | [book23](results/book23/book23.json) · [book100](results/book100/book100.json) |
+| [14.3.1.1](https://lanselin.github.io/introbook_vol1/bivariate-spatial-correlation.html#creating-a-bivariate-moran-scatter-plot) | [book23](results/book23/book23.json) · [book100](results/book100/book100.json) |
+| [14.4](https://lanselin.github.io/introbook_vol1/manyfacesspacetime.html) | [book100](results/book100/book100.json) |
+| [14.4.1](https://lanselin.github.io/introbook_vol1/manyfacesspacetime.html#serial-temporal-correlation) | [book23](results/book23/book23.json) · [book100](results/book100/book100.json) |
+| [14.4.2](https://lanselin.github.io/introbook_vol1/manyfacesspacetime.html#serial-temporal-correlation-between-spatial-lags) | [book23](results/book23/book23.json) · [book100](results/book100/book100.json) |
+| [14.4.3](https://lanselin.github.io/introbook_vol1/manyfacesspacetime.html#space-time-regression) | [book23](results/book23/book23.json) · [book100](results/book100/book100.json) |
+| [14.4.4](https://lanselin.github.io/introbook_vol1/manyfacesspacetime.html#serial-and-space-time-regression) | [book23](results/book23/book23.json) · [book100](results/book100/book100.json) |
 
 <a id="v1-c15"></a>
 
@@ -1763,12 +1777,20 @@ P1 到 P3 的 KL 约 0.291，反向约 0.313。原版距离权重下前 7 个邻
 
 > 二分搜索只能给出候选权重。0.25 下分区相同，按六个和八个字段评分分别为 0.584854、0.618359。
 
+**Ceará Zika　·　Clusters → SC K Means → X-Centroids and Y-Centroids only**
+
+勾选 Ceará sample projection 和 Compare Raw and Standardize (Z)。依次运行 K-Means、Ward、PAM、Spectral，点两种量纲下的交集切换地图，保存标准化方案。
+
+按原样例的椭球墨卡托投影并标准化，前三种拟合依次为 0.941、0.937、0.933。谱聚类最大组含 20 个市镇。
+
+> 谱聚类的拟合为 0.931710，教材约 0.929。原样例数据库内部的坐标系编号不能作为 EPSG 编号使用。
+
 | 教材原文 | 有案例的报告 |
 |---|---|
 | [9](https://lanselin.github.io/introbook_vol2/CHspatialclassicclustering.html) | — |
 | [9.1](https://lanselin.github.io/introbook_vol2/topics-covered-7.html) | — |
-| [9.2](https://lanselin.github.io/introbook_vol2/clustering-on-geographic-coordinates.html) | — |
-| [9.2.1](https://lanselin.github.io/introbook_vol2/clustering-on-geographic-coordinates.html#implementation-7) | [book21](results/book21/book21.json) |
+| [9.2](https://lanselin.github.io/introbook_vol2/clustering-on-geographic-coordinates.html) | [book99](results/book99/book99.json) |
+| [9.2.1](https://lanselin.github.io/introbook_vol2/clustering-on-geographic-coordinates.html#implementation-7) | [book21](results/book21/book21.json) · [book99](results/book99/book99.json) |
 | [9.3](https://lanselin.github.io/introbook_vol2/including-geographical-coordinates-in-the-feature-set.html) | — |
 | [9.3.1](https://lanselin.github.io/introbook_vol2/including-geographical-coordinates-in-the-feature-set.html#implementation-8) | [book21](results/book21/book21.json) |
 | [9.4](https://lanselin.github.io/introbook_vol2/spatialweightedcluster.html) | [book67](results/book67/book67.json) |

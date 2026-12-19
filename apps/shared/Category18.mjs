@@ -1,16 +1,9 @@
 // Helpers for the editor draft. Only the Rust engine assigns classes.
-const schemes={
-  diverging:['#a50026','#d73027','#f46d43','#fdae61','#fee090','#e0f3f8','#abd9e9','#74add1','#4575b4','#313695'],
-  sequential:['#f7fbff','#deebf7','#c6dbef','#9ecae1','#78b4d4','#56a0ce','#3182bd','#2171b5','#08519c','#08306b'],
-  thematic:['#1f78b4','#33a02c','#e31a1c','#ff7f00','#6a3d9a','#a6cee3','#b2df8a','#fb9a99','#fdbf6f','#cab2d6'],
-};
+import {palette} from './palette106.mjs';
+export {palette};
 export const traditional={
   geoquantile:'Quantile', geoequal:'Equal Intervals', geojenks:'Natural Breaks', unique:'Unique Values',
 };
-export function palette(scheme,k) {
-  const colors=schemes[scheme]||schemes.diverging;
-  return Array.from({length:k},(_,i)=>colors[scheme==='thematic'?i:Math.round(i*9/(k-1))]);
-}
 export const profileOf=t=>t?.profiles?.find(d=>'custom:'+d.title===t.method);
 export const rows=[2,3,4,5,6,7,8,9,10];
 export function nextTitle(profiles=[]) {
@@ -62,7 +55,7 @@ export function seed(draft,result) {
     for(let i=1;i<draft.k;i++) cuts.push(center+step*(i-draft.k/2));
   }
   const k=cuts.length+1;
-  const colors=draft.scheme==='custom' && draft.colors.length===k?draft.colors:palette(draft.scheme,k);
+  const colors=draft.scheme==='custom' && draft.colors.length===k?draft.colors:palette(draft.scheme==='custom'?'diverging':draft.scheme,k);
   const labels=unique?theme.legend.slice(0,k).map(c=>c.label):draft.labels?.length===k?draft.labels:null;
   return {...draft,...bounds,breaks:cuts.map(String),k,colors,labels,
     boundary:['geoequal','geojenks'].includes(draft.source)?'lower':unique?'upper':'mixed'};

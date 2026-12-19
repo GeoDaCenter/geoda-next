@@ -29,12 +29,17 @@ export function VariableDialog({request,page,stats,client,close}) {
   const rename=action==='rename', properties=action==='properties', formatOnly=action==='format';
   const start=formatOnly && !isNumeric(entries[request.index]?.format.kind)
     ? entries.findIndex(v=>isNumeric(v.format.kind)) : request.index;
-  const [index,setIndex]=useState(start>=0 && start<fields.length?start:0);
+  const [index,setIndex]=useState(Number.isInteger(start) && start>=0 && start<fields.length?start:0);
   const field=fields[index];
   const current=entries[index].format;
   const [name,setName]=useState(add?'':field);
   const [format,setFormat]=useState(add?initialFormat:current);
   const [confirm,setConfirm]=useState('');
+  const [marked,setMarked]=useState([index]);
+  const targets=marked.map(i=>fields[i]);
+  const restore=stats.project?.undoDeletion;
+  const required=targets.length>1?'DELETE '+targets.length:targets[0];
+  const affectedAxes=targets.filter(f=>f===stats.x||f===stats.y);
   const [input,setInput]=useState(add?'0':String(request.value??''));
   const [missing,setMissing]=useState(request.value==null);
   const [pattern,setPattern]=useState(Object.keys(formats)[0]);
@@ -48,7 +53,7 @@ export function VariableDialog({request,page,stats,client,close}) {
   const rememberable=validPattern(pattern)&&entries[index].missing<stats.rows;
   const canFormat=isNumeric(format.kind) && !cell && !drop && !rename;
   const preview=page.items.find(r=>r.values[index]!=null)?.values[index];
-  const problem=drop ? (confirm===field?'':'Type the variable name below to confirm removal.') :
+  const problem=drop ? (required&&confirm===required?'':'Confirm the selected variables.') :
     cell ? '' : validateVariable(name,fields,add?undefined:field);
   useLayoutEffect(()=>{
     const el=dialog.current;
@@ -63,10 +68,12 @@ export function VariableDialog({request,page,stats,client,close}) {
     setFormat(kind===current.kind && !add ? current : {...initialFormat,kind});
     if (add) setInput(isNumeric(kind)?'0':kind==='datetime'?'2000-01-01 00:00:00':'');
   }
-  async function submit(e) {
+  async function submit(e,undo=false) {
     e.preventDefault();
-    if(problem || busy) return;
-    const variable=cell?{action:'cell',key:request.key,field,input:missing?null:input}:
+    if(busy || (undo?!restore:problem)) return;
+    const variable=undo?{action:'undrop',fields:restore}:
+      drop&&targets.length>1?{action:'dropmany',fields:targets,confirm}:
+      cell?{action:'cell',key:request.key,field,input:missing?null:input}:
       add?{action:'add',name,format,initial:input}:
       drop?{action:'drop',field,confirm}:
       {action:'set',field,name,format,...(dateInput?{pattern}:{})};
@@ -90,15 +97,26 @@ export function VariableDialog({request,page,stats,client,close}) {
       </div>
       <form onSubmit={submit} onChange={()=>setError('')}>
         <fieldset disabled={busy}>
-          {!cell&&!add&&<label className="full">Variable
-            <select id="variable-field" value={index} onChange={e=>choose(Number(e.target.value))}>
+          {drop&&restore&&<div className="full" style={{padding:10,borderRadius:6,background:'#edf6f6'}}>
+            <p>Removed in the last variable edit · {restore.join(', ')}</p>
+            <button id="variable-restore" type="button" onClick={e=>submit(e,true)}
+              style={{marginTop:6,border:0,borderRadius:6,padding:'6px 10px'}}>Undo Deletion</button>
+          </div>}
+          {!cell&&!add&&<label className="full">{drop?'Variables · Shift or Ctrl / ⌘ to select more':'Variable'}
+            <select id="variable-field" value={drop?marked:index} multiple={drop} style={drop?{height:135}:undefined}
+              onChange={e=>{
+                if(!drop)return choose(Number(e.target.value));
+                const selected=Array.from(e.target.selectedOptions,o=>Number(o.value));
+                setMarked(selected);
+                choose(selected[0]??index);
+              }}>
               {fields.map((f,i)=><option value={i} key={i}
                 disabled={formatOnly&&!isNumeric(entries[i].format.kind)}>
                 {f} · {typeNames[entries[i].format.kind]}
               </option>)}
             </select>
           </label>}
-          {!add && <p>{cell?'Key '+request.key+' · '+field+' · ':''}{typeNames[current.kind]} · {entries[index].missing} missing of {stats.rows.toLocaleString('en-US')}</p>}
+          {!add && (!drop||targets.length===1) && <p>{cell?'Key '+request.key+' · '+field+' · ':''}{typeNames[current.kind]} · {entries[index].missing} missing of {stats.rows.toLocaleString('en-US')}</p>}
           {(properties || rename || add) && <label className={rename?'full':''}>Name
             <input id="variable-name" value={name} onChange={e=>setName(e.target.value)}/>
           </label>}
@@ -115,9 +133,17 @@ export function VariableDialog({request,page,stats,client,close}) {
           </label>}
           {cell && <label className="full check"><input type="checkbox" id="variable-null" checked={missing}
             onChange={e=>setMissing(e.target.checked)}/>Undefined (missing)</label>}
-          {drop && <label className="full">Type {field} to remove it
-            <input id="variable-confirm" value={confirm} onChange={e=>setConfirm(e.target.value)}/>
-          </label>}
+          {drop && <>
+            <div className="full" id="variable-remove-preview" style={{padding:9,background:'#fff4ed',borderRadius:6}}>
+              <strong>{targets.length} selected · {targets.length*stats.rows} cells</strong>
+              <p>{targets.join(', ')||'Choose a variable above.'}</p>
+              {affectedAxes.length>0&&<p>Plot axes using {affectedAxes.join(', ')} will change.</p>}
+            </div>
+            {!!required&&<label className="full">Type {required} to confirm removal
+              <input id="variable-confirm" autoComplete="off" value={confirm} onChange={e=>setConfirm(e.target.value)}/>
+            </label>}
+            <p>To undo, reopen Delete Variable(s) before another variable edit or closing this workspace.</p>
+          </>}
           {dateInput && saved.length>0 && <label className="full">Saved input formats
             <select id="variable-saved" value={saved.includes(pattern)?pattern:''}
               onChange={e=>setPattern(e.target.value)}>
@@ -157,7 +183,7 @@ export function VariableDialog({request,page,stats,client,close}) {
             </label>
             <p>Display only · <output id="variable-example">{displayValue(typeof preview==='number' && !add ? preview : 1234.56,format)}</output></p>
           </>}
-          {!cell && !add && preview!=null && <p>Current sample · {String(preview)}</p>}
+          {!cell && !add && (!drop||targets.length===1) && preview!=null && <p>Current sample · {String(preview)}</p>}
           <p>{drop?'Removal affects all rows of this project layer. ':''}
             Save the project to keep changes. Source files and internal row keys stay unchanged.</p>
           {(error || (problem && !drop && name)) && <p role="alert">{error||problem}</p>}

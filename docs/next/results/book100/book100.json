@@ -1,0 +1,41 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/14": {
+      "sections": [
+        "1/14.3",
+        "1/14.3.1",
+        "1/14.3.1.1",
+        "1/14.4",
+        "1/14.4.1",
+        "1/14.4.2",
+        "1/14.4.3",
+        "1/14.4.4"
+      ],
+      "result": {
+        "cells": 2280,
+        "linked": [
+          202,
+          171,
+          173,
+          173
+        ],
+        "models": 5,
+        "permutationP": 0.363,
+        "spaceTime": -0.027918,
+        "jointP": 0.036898
+      }
+    }
+  },
+  "negativeControls": 16,
+  "evidence": {
+    "native-visit100": "37ebcb7e012ab10b1e44db8346df4dd036cb03ccf74fb1fe5a3a9980fcd94cbd",
+    "web-visit100": "4af825321079d0a3c3988f99a774334097d5a26fe312d298ec1251932ccf7e5a"
+  },
+  "screenshots": {
+    "orientation100": "b781758720442a088ba001d4ba59c81af6df7f7efafadba0821df930edd19d55",
+    "space-time100": "515b45103dbbe7e09960056d7eeec6b58f9d97fcbf7be9469028da9e59ac8b96",
+    "joint100": "f039c86f30ed4f28b991ec8278308d615cbb77f521ba0d299d496a567183434c"
+  }
+}

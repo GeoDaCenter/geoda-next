@@ -1,0 +1,53 @@
+import React,{useEffect,useRef,useState} from 'react';
+import {pair102} from './project98.mjs';
+
+export function Classic102({onOpen,onClose,files}){
+  const [state,update]=useState(null),[pos,set]=useState(0);
+  const [error,report]=useState(''),[busy,wait]=useState(false);
+  const revision=useRef(0),picker=useRef();
+  async function read(files){
+    const token=++revision.current;
+    update(null);set(0);report('');wait(true);
+    try{
+      const result=await pair102(files);
+      if(revision.current===token)update(result);
+    }catch(e){if(revision.current===token)report(e.message)}
+    finally{if(revision.current===token)wait(false)}
+  }
+  useEffect(()=>{
+    if(files)read(files);
+    return ()=>{revision.current++};
+  },[files]);
+  async function open(){
+    const token=++revision.current;
+    const {items,name,file}=state;
+    wait(true);report('');
+    try{
+      const bytes=new Uint8Array(await file.arrayBuffer());
+      const profiles=items.map(({title,breaks,colors,labels,boundary})=>({title,breaks,colors,labels,boundary}));
+      if(token!==revision.current)return;
+      await onOpen(bytes,{name,profiles,field:items[pos].field,active:pos});
+      if(token===revision.current)onClose();
+    }catch(e){if(token===revision.current)report(e.message)}
+    finally{if(token===revision.current)wait(false)}
+  }
+  return <section style={{borderTop:'1px solid #d1dfe9',marginTop:16,paddingTop:12}}>
+    <input hidden type="file" multiple accept=".gda,.geojson" id="classic-files" ref={picker}
+      onChange={e=>{if(e.target.files.length)read(Array.from(e.target.files));e.target.value=''}}/>
+    <button type="button" disabled={busy} id="classic-browse" onClick={()=>picker.current.click()}>GeoDa project (.gda) + GeoJSON…</button>
+    <p>Select both files together to load the data and user-defined breaks. Weights and time settings stay in the original project.</p>
+    {state&&<>
+      <p id="classic-name">{state.name} · {state.file.name}</p>
+      <div className="co-formats">
+        <label>Apply classification
+          <select id="classic-choice" disabled={busy} value={pos} onChange={e=>set(+e.target.value)}>
+            {state.items.map((v,i)=><option key={i} value={i}>{v.title} · {v.field||'No variable'}</option>)}
+          </select>
+        </label>
+        <button id="classic-open" type="button" disabled={busy||!state.items[pos].field} onClick={open}>Open</button>
+      </div>
+      {!state.items[pos].field&&<p>Use the Category Editor to associate this definition with a variable.</p>}
+    </>}
+    {error&&<p id="classic-error" role="alert" style={{color:'#96330f'}}>{error}</p>}
+  </section>;
+}

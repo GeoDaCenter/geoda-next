@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {export116} from '../../apps/shared/panel116.mjs';
+const data={keys:['normal','=extra','ignored'],columns:{x:[2,4,7],y:[3,5,null],z:[8,10,15]}};
+const config={data,fields:['x','y','z'],labels:['2000','2010','2020'],first:2,last:0,group:'all',
+  variable:'TIME',selected:[1],results:true,
+  report:{n:4,coefficients:[{term:'CONSTANT',estimate:9},{term:'TIME',estimate:-6}]}};
+
+test('reversed period labels keep original order and use the actual first period as baseline',async()=>{
+  const panel=export116(config);
+  assert.deepEqual(panel.columns,['STID','KEY','PERIOD','Y_TIME','TIME','OLS_PREDIC','OLS_RESIDU']);
+  assert.deepEqual(panel.preview,[
+    [1,'normal','2000',2,1,3,-1],[2,'=extra','2000',4,1,3,1],
+    [3,'normal','2020',8,0,9,-1],[4,'=extra','2020',10,0,9,1]]);
+  assert.match(await panel.file('tsv').text(),/"'=extra"\t"2000"/);
+  assert.throws(()=>export116({...config,report:{...config.report,n:6}}),/sample has changed/);
+});
+
+test('a within-group time comparison omits unrelated observations and all missing periods',()=>{
+  const panel=export116({...config,group:'selected',results:false,report:{...config.report,n:2}});
+  assert.deepEqual(panel.columns,['STID','KEY','PERIOD','Y_TIME','TIME']);
+  assert.deepEqual(panel.preview,[[1,'=extra','2000',4,1],[2,'=extra','2020',10,0]]);
+});

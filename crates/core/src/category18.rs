@@ -155,6 +155,58 @@ pub struct Save {
     pub breaks: Vec<f64>,
 }
 
+/// Decoded user-defined classifications for an explicitly selected GeoJSON.
+/// No paths, connection strings or other .gda metadata enter the importer.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Classic {
+    pub name: String,
+    pub field: String,
+    pub profiles: Vec<Definition>,
+    pub active: usize,
+}
+
+impl Data {
+    /// Apply to a newly loaded candidate so validation precedes publication.
+    pub fn with_classic(
+        mut self,
+        transfer: Option<Classic>,
+        standalone_geojson: bool,
+    ) -> Result<Self, String> {
+        if let Some(c) = transfer {
+            if !standalone_geojson
+                || c.name.trim().is_empty()
+                || c.name.len() > 255
+                || c.name
+                    .chars()
+                    .any(|ch| ch.is_control() || matches!(ch, '/' | '\\' | ':'))
+            {
+                return Err("Select a GeoDa project with its matching GeoJSON.".into());
+            }
+            let selected = c
+                .profiles
+                .get(c.active)
+                .ok_or("Choose a custom classification.")?;
+            if c.profiles.iter().any(|p| p.boundary != Boundary::Mixed) {
+                return Err("GeoDa requires mixed boundaries for user-defined breaks.".into());
+            }
+            let method = selected.method();
+            let k = selected.colors.len();
+            self.theme = Theme::build(
+                self.table.dataset(),
+                &self.theme.x,
+                &self.theme.y,
+                &c.field,
+                &method,
+                k,
+                c.profiles,
+            )?;
+            self.name = c.name;
+        }
+        Ok(self)
+    }
+}
+
 impl Data {
     pub fn edit_categories(&mut self, edit: Edit) -> Result<(), String> {
         if self.table.store.is_active() {
@@ -272,17 +324,30 @@ pub fn preview(ds: &Dataset, options: &Value) -> Result<Value, String> {
             hi = hi.max(v);
         }
     }
-    let mut result = json!({"theme":result.metadata(),"range":[lo,hi],"classes":result.assignments()});
+    let mut result =
+        json!({"theme":result.metadata(),"range":[lo,hi],"classes":result.assignments()});
     if let Some(fields) = request.periods {
-        if fields.is_empty() || fields.len() > ds.columns.len() ||
-            !fields.contains(&request.field) ||
-            fields.iter().collect::<std::collections::HashSet<_>>().len() != fields.len() {
+        if fields.is_empty()
+            || fields.len() > ds.columns.len()
+            || !fields.contains(&request.field)
+            || fields
+                .iter()
+                .collect::<std::collections::HashSet<_>>()
+                .len()
+                != fields.len()
+        {
             return Err("Select distinct columns from the same time series.".into());
         }
         // Read the Arrow data in place. Never assemble a temporary n × t matrix.
         for field in &fields {
-            if field == column { continue; }
-            for &v in ds.numeric_buffer(field).ok_or("Unknown time variable")?.iter() {
+            if field == column {
+                continue;
+            }
+            for &v in ds
+                .numeric_buffer(field)
+                .ok_or("Unknown time variable")?
+                .iter()
+            {
                 if v.is_finite() {
                     lo = lo.min(v);
                     hi = hi.max(v);
@@ -356,14 +421,19 @@ mod fixed_periods {
     use super::*;
     #[test]
     fn car_ownership_ranges() {
-        let ds=Dataset::from_geojson(include_bytes!("../../../assets/demo/Oaxaca.geojson")).unwrap();
-        let mut o=json!({"field":"p_CAR00","periods":["p_CAR00","p_CAR10","p_CAR20"],"method":"geoequal","k":6});
-        let p=preview(&ds,&o).unwrap();
-        assert_eq!(p["range"],json!([0.,46.75467547]));
-        assert_eq!(p["periodRange"],json!([0.,65.81103222]));
-        for bad in [json!(["p_CAR00","absent"]),json!(["p_CAR00","p_CAR00"]),json!(["p_CAR20"])] {
-            o["periods"]=bad;
-            assert!(preview(&ds,&o).is_err());
+        let ds =
+            Dataset::from_geojson(include_bytes!("../../../assets/demo/Oaxaca.geojson")).unwrap();
+        let mut o = json!({"field":"p_CAR00","periods":["p_CAR00","p_CAR10","p_CAR20"],"method":"geoequal","k":6});
+        let p = preview(&ds, &o).unwrap();
+        assert_eq!(p["range"], json!([0., 46.75467547]));
+        assert_eq!(p["periodRange"], json!([0., 65.81103222]));
+        for bad in [
+            json!(["p_CAR00", "absent"]),
+            json!(["p_CAR00", "p_CAR00"]),
+            json!(["p_CAR20"]),
+        ] {
+            o["periods"] = bad;
+            assert!(preview(&ds, &o).is_err());
         }
     }
 }

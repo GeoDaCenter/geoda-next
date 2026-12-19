@@ -1,4 +1,5 @@
 import React,{useMemo,useState} from 'react';
+import {FurtherCuts119} from './FurtherCuts119.jsx';
 import {TreeSteps33} from './TreeSteps33.jsx';
 import {RegionFields,RegionResults,regionInputs,regionStyle,cearaExample,cearaFields,weightsChoices} from './Spatial21.jsx';
 import {transforms,Dendrogram} from './Hierarchy18.jsx';
@@ -54,18 +55,20 @@ function anchor(g){
   });
   return {type:'Point',coordinates:w?[x0+x/w,y0+y/w]:[x0,y0]};
 }
-export function TreeOverlay({geometry,result:r,complete}){
+export function TreeOverlay({geometry,result:r,complete,focus}){
   const points=useMemo(()=>buildGeometry([...geometry,...geometry.map(anchor)]).slice(geometry.length),[geometry]);
   return <g pointerEvents="none" stroke="#172f49" strokeWidth=".85" data-spanning-tree="">
     {r.edges.map(([i,j],id)=>{
       const cut=r.values[i]!==r.values[j];
       if((cut&&!complete)||!points[i]||!points[j])return null;
-      return <line key={id} x1={points[i][0]} y1={points[i][1]} x2={points[j][0]} y2={points[j][1]}
-        stroke={cut?'#ffd09e':undefined} strokeDasharray={cut?'2 1':undefined}/>;
+      const active=focus&&focus[0]===Math.min(i,j)&&focus[1]===Math.max(i,j);
+      return <line data-focus119={active?'true':undefined} strokeWidth={active?3:undefined} key={id} x1={points[i][0]} y1={points[i][1]} x2={points[j][0]} y2={points[j][1]}
+        stroke={active?'#b91047':cut?'#ffd09e':undefined} strokeDasharray={cut?'2 1':undefined}/>;
     })}
   </g>;
 }
-export function TreeResult({result:r,data,kind,selected,onCut,...link}){
+export function TreeResult({result:r,data,kind,selected,onCut,options,...link}){
+  const [focus,setFocus]=useState(null);
   const [complete,setComplete]=useState(false),[overlay,draw]=useState(kind!=='schc'),[error,fail]=useState('');
   const edges=complete?r.edges.length:r.n-r.k;
   return <>
@@ -74,13 +77,15 @@ export function TreeResult({result:r,data,kind,selected,onCut,...link}){
     </p>}
     {r.boundSums && <p>Bound totals · {r.boundSums.map(v=>v.toLocaleString()).join(' / ')}</p>}
     <RegionResults {...{result:r,data,selected,...link}} field={kind}
-      overlay={overlay&&data.geometry?.length?<TreeOverlay result={r} geometry={data.geometry} complete={complete}/>:null}>
+      overlay={overlay&&data.geometry?.length?<TreeOverlay result={r} geometry={data.geometry} focus={focus} complete={complete}/>:null}>
       <div className="top21">
         <label><input type="checkbox" checked={overlay} onChange={e=>draw(e.target.checked)}/> Show tree</label>
         <label><input type="checkbox" checked={complete} onChange={e=>setComplete(e.target.checked)}/> Save Complete Spanning Tree</label>
         <button type="button" onClick={()=>{try{saveTree(data,r,complete);fail('')}catch(e){fail(e.message)}}}>Save Spanning Tree · GWT</button>
         <small>{edges} edges</small>
       </div>
+      {kind!=='schc'&&<FurtherCuts119 {...{data,result:r,options}} onSelect={link.onSelect}
+        onEdge={edge=>{setFocus(edge);if(edge)draw(true)}}/>}
       {error&&<p role="alert">{error}</p>}
     </RegionResults>
     {r.steps&&<TreeSteps33 result={r} keys={data.keys} onSelect={link.onSelect}/>}
@@ -152,7 +157,7 @@ export function Regional21({kind,data,run,onClose,selected,...link}){
       <div className="top21"><strong>{data.name} · {data.keys.length} observations</strong>
         <output>{selected.length} selected</output><button onClick={onClose}>Close</button></div>
       {error&&<p role="alert">{error}</p>}
-      {r?<TreeResult result={r} {...{data,kind,selected,run,...link}} onCut={k=>patch({k})}/>:
+      {r?<TreeResult result={r} options={o} {...{data,kind,selected,run,...link}} onCut={k=>patch({k})}/>:
         <p>{kind==='schc'?'Only adjacent clusters can merge. Run to explore alternative cuts in the dendrogram.':
         'Build a spanning tree and split it into contiguous regions. Use a minimum bound to restrict eligible cuts.'}</p>}
     </article>

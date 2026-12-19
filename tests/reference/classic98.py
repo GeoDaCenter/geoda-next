@@ -94,7 +94,7 @@ def main(t):
                 for k in range(2,11):
                     rgb=list(map(int,next(f).split()))
                     assert len(rgb)==k*3
-                    colors[scheme][k]=['#%02x%02x%02x'%tuple(rgb[i:i+3]) for i in range(0,len(rgb),3)]
+                    colors[scheme][str(k)]=['#%02x%02x%02x'%tuple(rgb[i:i+3]) for i in range(0,len(rgb),3)]
         data=dict(revision=subprocess.check_output(['git','-C',old,'rev-parse','HEAD'],text=True).strip(),
                   files={s:legacy.digest(old/s) for s in ['DataViewer/CustomClassifPtree.cpp','Explore/CatClassification.cpp']},
                   fixture=legacy.digest(root/'assets/demo/Ceara.geojson'),xml=(t/'out.gda').read_text(),colors=colors)

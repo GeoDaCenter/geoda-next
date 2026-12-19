@@ -1,4 +1,5 @@
 import React, {useState} from 'react';
+import {Methods115} from './Methods115.jsx';
 import {SaveHierarchy} from './Hierarchy18.jsx';
 
 export const affinityChoices=(n,p)=>({
@@ -82,10 +83,12 @@ function Comparison({data,result:r,onSelect,selected}){
 
 import {SpectralGraph48} from './Inspect48.jsx';
 import {Modes79} from './Modes79.jsx';
-export function SpectralSummary({data,result:r,run,onSelect,selected}){
+export function SpectralSummary({data,result:r,run,onSelect,selected,params}){
   const s=r.statistics;
   const fmt=v=>v.toFixed(6);
   return <section>
+    <Methods115 {...{data,result:r,params,run,onSelect,selected}}
+      agreement={isSpirals(data)?labels=>crossTab(data.columns.cl,labels,2).ari:undefined}/>
     {r.modes&&<Modes79 {...{data,result:r,run,onSelect,selected}}/>}
     {r.graphRow&&<SpectralGraph48 result={r} keys={data.keys} onSelect={onSelect}/>}
     <SaveHierarchy {...{data,run}} result={{labels:r.values,model:'spectral'}}/>

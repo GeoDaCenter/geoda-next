@@ -1,0 +1,128 @@
+{
+  "source": "https://lanselin.github.io/introbook_vol1/pics/pics02/02_23_mergedtable.png",
+  "sha256": "e2f7f7da0aed2e68dfa9c2fafcbdcba600348f27125810a4a5deb4522cea4f78",
+  "description": "Vol I, Figure 2.23. The six currently available boundary attributes and three merged variables. The screenshot also shows area_numbe duplicating area_num_1, absent from the current sample.",
+  "fields": [
+    "area_num_1",
+    "community",
+    "shape_area",
+    "shape_len",
+    "districtno",
+    "district",
+    "GEOID",
+    "GEOG",
+    "2000_POP"
+  ],
+  "rows": [
+    [
+      35,
+      "DOUGLAS",
+      46004621.1581,
+      31027.05451,
+      7,
+      "South Side",
+      35,
+      "Douglas",
+      26470
+    ],
+    [
+      36,
+      "OAKLAND",
+      16913961.0408,
+      19565.506153,
+      7,
+      "South Side",
+      36,
+      "Oakland",
+      6110
+    ],
+    [
+      37,
+      "FULLER PARK",
+      19916704.8692,
+      25339.08975,
+      7,
+      "South Side",
+      37,
+      "Fuller Park",
+      3420
+    ],
+    [
+      38,
+      "GRAND BOULEVARD",
+      48492503.1554,
+      28196.837157,
+      7,
+      "South Side",
+      38,
+      "Grand Boulevard",
+      28006
+    ],
+    [
+      39,
+      "KENWOOD",
+      29071741.9283,
+      23325.167906,
+      7,
+      "South Side",
+      39,
+      "Kenwood",
+      18363
+    ],
+    [
+      4,
+      "LINCOLN SQUARE",
+      71352328.2399,
+      36624.603085,
+      1,
+      "Far North",
+      4,
+      "Lincoln Square",
+      44574
+    ],
+    [
+      40,
+      "WASHINGTON PARK",
+      42373881.4842,
+      28175.316087,
+      7,
+      "South Side",
+      40,
+      "Washington Park",
+      14146
+    ],
+    [
+      41,
+      "HYDE PARK",
+      45105380.1732,
+      29746.708202,
+      7,
+      "South Side",
+      41,
+      "Hyde Park",
+      29920
+    ],
+    [
+      42,
+      "WOODLAWN",
+      57815179.512,
+      46936.959244,
+      7,
+      "South Side",
+      42,
+      "Woodlawn",
+      27086
+    ],
+    [
+      1,
+      "ROGERS PARK",
+      51259902.4506,
+      34052.397576,
+      1,
+      "Far North",
+      1,
+      "Rogers Park",
+      63484
+    ]
+  ]
+}

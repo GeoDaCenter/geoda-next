@@ -278,7 +278,8 @@ ipcMain.handle('package45',async(event,epoch,bytes,layer)=>{
 });
 // The renderer fetched bytes with ordinary browser CORS. No URLs or
 // renderer-selected paths are accepted here. Only parse as local GeoJSON.
-ipcMain.handle('web53',async(event,epoch,bytes)=>{
+ipcMain.handle('web53',async(event,epoch,bytes,classic)=>{
+  if(classic&&Buffer.byteLength(JSON.stringify(classic))>256*1024)throw Error('Project categories exceed 256 KiB.');
   if(!fromToolbar(event)||epoch!==latest.epoch||loading||pendingCsv||pendingAnalysis||pendingEdit)
     throw Error('Dataset changed or busy.');
   if(!(bytes instanceof Uint8Array)||!bytes.byteLength||bytes.byteLength>64*1024*1024)
@@ -287,7 +288,7 @@ ipcMain.handle('web53',async(event,epoch,bytes)=>{
   try{
     converted=await sql.webFile(bytes);
     if(closing||epoch!==latest?.epoch)return finishImport();
-    openFile(converted.target);
+    openFile(converted.target,undefined,false,undefined,undefined,classic);
   }catch(error){
     loading=false;
     finishImport();
@@ -300,10 +301,10 @@ function finishImport() {
     converted = undefined;
   }
 }
-function openFile(path, options, add = false, fields, source) {
+function openFile(path, options, add = false, fields, source, classic) {
   pendingRecent=source;
   loading = true;
-  send({ op: 'open', path, options, add, fields });
+  send({ op: 'open', path, options, add, fields, classic });
 }
 function saveFile(path) {
   send({ op: 'save', epoch: latest.epoch, path });
@@ -574,9 +575,14 @@ const studies = require('./studies.cjs')({
   click,
 });
 ipcMain.handle('practice-database',async(event,name,epoch)=>{
-  if(!fromToolbar(event)||epoch!==latest.epoch||typeof name!=='string'||!name.endsWith('.gpkg')||
-     !require('../shared/practice.json').some(([file])=>file===name))throw Error('Unavailable classroom database');
-  return fs.promises.readFile(path.join(__dirname,'../../dist/practice',name));
+  const item=require('../shared/practice.json').find(([file])=>file===name);
+  if(!fromToolbar(event)||epoch!==latest.epoch||!item||!/\.(?:gpkg|gda)$/.test(name))throw Error('Unavailable classroom file');
+  const bytes=await fs.promises.readFile(path.join(__dirname,'../../dist/practice',name));
+  if(name.endsWith('.gpkg'))return bytes;
+  const source=item[5];
+  if(!Object.hasOwn(require('../shared/samples.json'),source))throw Error('Missing example layer.');
+  const geo=await fs.promises.readFile(path.resolve(__dirname,'../../assets/demo',source+'.geojson'));
+  return {source,geo,bytes};
 });
 ipcMain.on('open-practice',async(event,name,epoch)=>{
   if(!fromToolbar(event)||epoch!==latest?.epoch||loading||pendingCsv||pendingAnalysis||pendingEdit||

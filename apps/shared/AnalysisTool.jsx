@@ -796,7 +796,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
             {kind==='azp' && result.searchTrace && <Search59 {...{result,data,onSelect}}/>}
             {kind==='maxp' && result.growth && <Growth87 {...{result,onSelect}} selected={active}/>}
             {zoning && result.statistics && <ZoningSummary {...{data,run,result,onSelect,kind}} selected={active}/>}
-            {spectral && result.statistics && <SpectralSummary {...{data,run,result,onSelect}} selected={active}/>}
+            {spectral && result.statistics && <SpectralSummary {...{data,run,result,onSelect,params}} selected={active}/>}
             {kind==='pam' && result.distances && <PamSummary {...{data,run,result,onSelect,compute}} selected={active}/>}
             {result.medoids && (
               <p data-medoids="">Medoid keys · {result.medoids.map((i) => data.keys[i]).join(' / ')}</p>

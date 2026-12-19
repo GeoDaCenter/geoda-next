@@ -4,7 +4,7 @@ import { Export17, writeFile } from './Export17.jsx';
 import { Aggregate85 } from './Aggregate85.jsx';
 import { LayerChoice,initialLayer } from './Database45.jsx';
 import { MergeSettings } from './Merge17.jsx';
-import { initialMerge, mergePreview } from './Merge17.mjs';
+import { initialMerge, mergePreview, fieldProblem } from './Merge17.mjs';
 import { Calculator17 } from './Calculator17.jsx';
 import { Calculation96 } from './Calculation96.jsx';
 import { profile96 } from './calculation96.mjs';
@@ -435,7 +435,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
   const byOrder=join&&aggregate==='assign'&&recordOrder;
   const problems=invalidNames(metrics,main?.columns||[]);
   const canPreview =
-    !data && !database && ready && (merging ? !!merge?.fields.length && (!merge.stack||!!merge.name?.trim()) : mixed ? metrics.length>0&&!problems.some(Boolean) : groupTable || !!field.trim()) &&
+    !data && !database && ready && (merging ? !!merge?.fields.length && !fieldProblem(main,merge) && (!merge.stack||!!merge.name?.trim()) : mixed ? metrics.length>0&&!problems.some(Boolean) : groupTable || !!field.trim()) &&
     (!(join || overlay) || !!active) &&
     (!grouped || aggregate==='count' || measures.length<=510) &&
     (!(relation || grouped) || aggregate === 'count' || byOrder || !!variable) &&

@@ -21,7 +21,7 @@ export function Repair111({result:r,data,onSelect,onPreview,onCancel,selected}){
   const initial=start.values.flatMap((g,i)=>g===m.from?[i]:[]);
   return <section data-repair-step={index+1} data-repair-length={moves.length} data-repair-from={m.from} data-repair-to={m.to}>
     <h3>Make Spatial · component moves</h3>
-    <p>Small disconnected parts join their largest adjoining part. A part can grow before it moves again. The two maps below replay the original GeoDa serial order.</p>
+    <p>Small disconnected parts join their largest adjoining part. A part can grow before it moves again. The maps use a fixed order for ties. GeoDa may visit tied parts in a different order.</p>
     <div className="top21">
       <button type="button" data-previous-move="" disabled={!index} onClick={()=>pick(index-1)}>Previous</button>
       <label>Move <select data-move111="" value={index+1} onChange={e=>pick(+e.target.value-1)}>

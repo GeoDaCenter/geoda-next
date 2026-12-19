@@ -87,9 +87,9 @@ extern "C" int geoda_reference(int argc,char**argv){
         std::cout<<"\n";
         for(int j=0;j<n;j++){
             std::cout<<"panel "<<mode<<" "<<newids[j]<<" "<<id_stack[j]<<" "<<period_stack[j];
-            if(!t.empty())std::cout<<" "<<t[j];
-            if(!s.empty())std::cout<<" "<<s[j];
-            if(!d.empty())std::cout<<" "<<d[j];
+            if(!dummy_time_stack.empty())std::cout<<" "<<dummy_time_stack[j];
+            if(!dummy_select_stack.empty())std::cout<<" "<<dummy_select_stack[j];
+            if(!interaction_stack.empty())std::cout<<" "<<interaction_stack[j];
             std::cout<<"\n";
         }
         delete[] report.GetResidual();
@@ -115,6 +115,8 @@ extern "C" int geoda_reference(int argc,char**argv){
     for m,name in enumerate(['before','after','time','did','reverse']):
         prefix=f'panel {m} '
         payload=[line[len(prefix):] for line in output if line.startswith(prefix)]
+        # Hash the exported integers, independent of any formatting in the solver.
+        assert payload[0].startswith('1 0 '),payload[:3]
         summary=next(line for line in output if line.startswith(f'summary {m} ')).split()
         n=int(summary[2])
         assert n==len(payload)==(570 if m<2 else 1140)

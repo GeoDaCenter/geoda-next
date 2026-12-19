@@ -1,10 +1,10 @@
 import React, {useState} from 'react';
-import {include,variables} from './Merge17.mjs';
+import {include,variables,dbfFields,fieldProblem} from './Merge17.mjs';
 
 export function MergeSettings({main, source, config, update}) {
   const [left, setLeft] = useState([]);
   const [right, setRight] = useState([]);
-  const {fields,mode,currentKey,importKey,skip,stack=false,overwrite=false,name=''}=config;
+  const {fields,mode,currentKey,importKey,skip,stack=false,overwrite=false,dbf=false,name=''}=config;
   const keyList = table => variables(table).filter(c=>c.numeric || c.type==='VARCHAR')
     .map(c=><option key={c.name}>{c.name}</option>);
   const included = new Set(fields.map(f=>f.column));
@@ -15,7 +15,7 @@ export function MergeSettings({main, source, config, update}) {
   function change(patch) {update({...config,...patch});}
   function switchMode(patch){
     setLeft([]);setRight([]);
-    const next={...config,skip:false,...patch,fields:[]};
+    const next={...config,skip:false,dbf:false,...patch,fields:[]};
     next.fields=include(main,next,fields.map(f=>f.column));
     update(next);
   }
@@ -32,13 +32,8 @@ export function MergeSettings({main, source, config, update}) {
   function rename(index,field) {
     change({fields:fields.map((f,i)=>index===i?{...f,field}:f)});
   }
-  const duplicate = new Set();
-  const invalid=fields.some(f=>{
-    const name=f.field.trim().toLowerCase();
-    if (!name || (conflicts(name)&&!(stack&&overwrite&&name===f.column.toLowerCase())) || duplicate.has(name)) return true;
-    duplicate.add(name);
-    return false;
-  });
+  const problem=fieldProblem(main,config);
+  const tooLong=fields.some(f=>f.field.length>10);
   return <>
     <div className="spatial-method" role="group" aria-label="Operation" style={{gridTemplateColumns:'1fr 1fr'}}>
       <button type="button" id="merge-columns" aria-pressed={!stack} onClick={()=>switchMode({stack:false,overwrite:false})}>Merge</button>
@@ -106,8 +101,17 @@ export function MergeSettings({main, source, config, update}) {
         }}/>
       Use existing field name · skip duplicates
     </label>}
+    {!stack&&<div className="tool-wide">
+      <label style={{display:'flex',alignItems:'center'}}>
+        <input id="merge-dbf" type="checkbox" style={{height:15,width:15}} checked={dbf}
+          onChange={e=>change({dbf:e.target.checked,fields:dbfFields(main,fields,e.target.checked)})}/>
+        Use DBF field names · 10 characters
+      </label>
+      {dbf?<small>Review the suggested names below. Uncheck to restore your original names.</small>:
+        tooLong&&<small>Some names exceed 10 characters. Choose DBF names before saving a Shapefile.</small>}
+    </div>}
     {fields.length>0 && <details className="tool-wide"
-        open={invalid || (!(stack&&overwrite)&&fields.some(f=>conflicts(f.column)))}>
+        open={!!problem||dbf||tooLong||(!(stack&&overwrite)&&fields.some(f=>conflicts(f.column)))}>
       <summary style={{cursor:'pointer'}}>Output field names ({fields.length})</summary>
       {fields.map(({column,field},i)=><label key={column} style={{
         display:'grid',gridTemplateColumns:'1fr 1fr',alignItems:'center',gap:12,marginTop:4}}>
@@ -115,6 +119,6 @@ export function MergeSettings({main, source, config, update}) {
         <input value={field} data-merge-field={column} onChange={e=>rename(i,e.target.value)}/>
       </label>)}
     </details>}
-    {invalid && <small role="alert" className="tool-wide">Enter unique new field names.</small>}
+    {problem && <small role="alert" id="merge-problem" className="tool-wide">{problem}</small>}
   </>;
 }

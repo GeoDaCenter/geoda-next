@@ -214,8 +214,14 @@ function Workspace({ core, initial, ready }) {
       const response=await fetch('./practice/'+encodeURIComponent(name));
       if(!response.ok)throw Error('Exercise data unavailable: '+name);
       if(name.endsWith('.gpkg'))return await response.arrayBuffer();
+      if(name.endsWith('.gda')){
+        const source=require('../shared/practice.json').find(([file])=>file===name)?.[5];
+        if(!source)throw Error('Missing example layer.');
+        const [geo]=await sample(source);
+        return {source,geo,bytes:await response.arrayBuffer()};
+      }
       await pick([new File([await response.blob()],name)],false,null);
-    }catch(e){if(name.endsWith('.gpkg'))throw e;report(e)}
+    }catch(e){if(/\.(?:gpkg|gda)$/.test(name))throw e;report(e)}
   }
   function openSample(name) {
     sample(name).then(files=>load(files)).catch(report);
@@ -247,19 +253,23 @@ function Workspace({ core, initial, ready }) {
       report(e);
     }
   }
-  async function load(files, options, add = false, source) {
-    if (opening.current || !files?.length) return;
+  async function load(files, options, add = false, source, classic) {
+    if (opening.current || !files?.length) {
+      if(classic)throw Error('Finish opening the active file first.');
+      return;
+    }
     cancel();
     opening.current = true;
     setLoading(true);
     try {
       if (files.length === 1 && /\.(gpkg|fgb|gml)$/i.test(files[0].name))
         files = [await convertSpatial(files[0])];
-      const opened=await core.open(files, options, add);
+      const opened=await core.open(files, options, add, classic);
       apply(opened);
       if(source)recent.remember(source,opened.scene.project);
       setError('');
     } catch (e) {
+      if(classic)throw e;
       report(e);
     } finally {
       opening.current = false;
@@ -646,7 +656,7 @@ function Workspace({ core, initial, ready }) {
           }}
         />
       )}
-      {picker && <Connect onRecent={recentAction} onPractice={openPractice} onWeb={bytes=>load([new File([bytes],'Web Features.geojson')])} onPackage={async(bytes,layer)=>{
+      {picker && <Connect onRecent={recentAction} onPractice={openPractice} onWeb={(bytes,classic)=>load([new File([bytes],'Web Features.geojson')],undefined,false,null,classic)} onPackage={async(bytes,layer)=>{
         const result=await packageFile(bytes,layer);
         if(layer===null)return result;
         await load([result]);

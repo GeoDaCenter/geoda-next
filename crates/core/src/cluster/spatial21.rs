@@ -115,48 +115,6 @@ fn counts(adj: &[Vec<usize>], labels: &[usize], k: usize) -> Vec<usize> {
     parts(adj, labels, k).iter().map(Vec::len).collect()
 }
 
-// GeoDa rebuilds the heap between choices as core sizes change. In
-// libc++ a tied left child rises when building, and ties stay in place
-// on the final upward adjustment. This also fixes the order of equal
-// candidates after a prior choice changed the backing array.
-fn serial_group(groups: &mut Vec<usize>, core_size: impl Fn(usize) -> usize) -> usize {
-    let child = |a: &[usize], i: usize| {
-        let left = 2 * i + 1;
-        if left >= a.len() {
-            None
-        } else if left + 1 < a.len() && core_size(a[left + 1]) < core_size(a[left]) {
-            Some(left + 1)
-        } else {
-            Some(left)
-        }
-    };
-    for root in (0..groups.len() / 2).rev() {
-        let mut at = root;
-        while let Some(j) = child(groups, at) {
-            if core_size(groups[j]) > core_size(groups[at]) {
-                break;
-            }
-            groups.swap(j, at);
-            at = j;
-        }
-    }
-    let chosen = groups[0];
-    let mut at = 0;
-    while let Some(j) = child(groups, at) {
-        groups[at] = groups[j];
-        at = j;
-    }
-    let last = groups.pop().unwrap();
-    if at < groups.len() {
-        while at > 0 && core_size(groups[(at - 1) / 2]) > core_size(last) {
-            groups[at] = groups[(at - 1) / 2];
-            at = (at - 1) / 2;
-        }
-        groups[at] = last;
-    }
-    chosen
-}
-
 struct Repair {
     trace: bool,
     sets: Vec<Vec<usize>>,
@@ -268,14 +226,13 @@ impl Repair {
             }
             let mut groups: Vec<_> = (0..k).filter(|&g| !candidates[g].is_empty()).collect();
             while !groups.is_empty() {
-                let g = if trace {
-                    serial_group(&mut groups, |i| s.sets[s.anchor[i]].len())
-                } else {
-                    let at = (0..groups.len())
-                        .min_by_key(|&i| s.sets[s.anchor[groups[i]]].len())
-                        .unwrap();
-                    groups.swap_remove(at)
-                };
+                // The original heap rebuild uses core sizes but pop_heap
+                // compares pointers. Break ties by deterministic candidate
+                // order here, with the same policy in the walkthrough.
+                let at = (0..groups.len())
+                    .min_by_key(|&i| s.sets[s.anchor[groups[i]]].len())
+                    .unwrap();
+                let g = groups.swap_remove(at);
                 for &i in &candidates[g] {
                     if s.anchor[g] != i && s.sets[i].len() == size {
                         s.move_part(adj, i)?;
@@ -720,7 +677,7 @@ pub(crate) fn run(
         if counts(&adj, &vec![0; n], 1)[0] > 1 {
             return Err("Make Spatial requires a connected weights graph.".into());
         }
-        let mut state = labels.clone();
+        let mut state = if o.trace_repair { labels.clone() } else { vec![] };
         (labels, moves) = Repair::run(&adj, &labels, o.k, o.trace_repair)?;
         if o.trace_repair {
             for m in &mut moves {

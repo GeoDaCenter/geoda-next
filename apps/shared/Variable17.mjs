@@ -2,7 +2,7 @@ export const variableTools={
   properties:'Edit Variable Properties',
   rename:'Rename Variable',
   addVariable:'Add Variable',
-  dropVariable:'Delete Variable',
+  dropVariable:'Delete Variable(s)',
   format:'Setup Number Formatting',
 };
 export const typeNames={

@@ -149,7 +149,7 @@ export async function connect() {
   }
   return {
     command,
-    open: (files, options, add = false) => command({ op: 'open', files: Array.from(files), options, add }),
+    open: (files, options, add = false, classic) => command({ op: 'open', files: Array.from(files), options, add, classic }),
     canRestore: () => !!source,
     depth: () => channel.depth() + Number(recovering),
     workerInfo: () => ({ ...channel.workerInfo(), restarts }),

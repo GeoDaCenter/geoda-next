@@ -20,6 +20,7 @@ enum Request {
         sizes: [usize; 4],
         options: Option<crate::csv::Options>,
         fields: Option<crate::shapefile::FieldMap>,
+        classic: Option<crate::category18::Classic>,
         #[serde(default)]
         add: bool,
     },
@@ -181,13 +182,15 @@ impl Workspace {
             sizes,
             options,
             fields,
+            classic,
             add,
         } = cmd
         {
             if add && format == "project" {
                 return Err("Open projects separately".into());
             }
-            let next = import(name, &format, sizes, options, fields, &self.input[header..])?;
+            let next = import(name, &format, sizes, options, fields, &self.input[header..])?
+                .with_classic(classic, format == "geojson" && !add)?;
             if add {
                 self.data.as_mut().ok_or("No open dataset")?.add(next)?;
             } else {

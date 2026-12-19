@@ -191,4 +191,4 @@ async function visitMap33(h){
   if((await h.selected(6)).join()!==keys.join())throw Error('Export changed selection');
   return {passed:true,legend,keys,cameras,images};
 }
-module.exports={visitMap33};
+module.exports={visitMap33,driveMap33};

@@ -1,0 +1,55 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "2/9": {
+      "sections": [
+        "2/9.2",
+        "2/9.2.1"
+      ],
+      "result": {
+        "partitions": 8,
+        "linked": [
+          25,
+          17,
+          18,
+          15
+        ],
+        "maxCoordinateError": 7.82310962677002e-08,
+        "printedRawStandardized": {
+          "kmeans": [
+            0.941,
+            0.944841,
+            0.941248
+          ],
+          "pam": [
+            0.933,
+            0.938156,
+            0.933294
+          ],
+          "ward": [
+            0.937,
+            0.93547,
+            0.93666
+          ],
+          "spectral": [
+            0.929,
+            0.937526,
+            0.93171
+          ]
+        },
+        "boundary": "The book recommends Raw. Standardized projected centroids reproduce three of four displayed fit values. Spectral KNN 8 differs. GeoDa original C++ and both current engines agree on all eight partitions up to category numbering."
+      }
+    }
+  },
+  "negativeControls": 12,
+  "evidence": {
+    "native-visit99": "95c331ac6c6e263bdf08c4ba6841a5b620ac36b82406ecca04fa93fd611539b4",
+    "web-visit99": "41fb1319e22559faa0b3f2811ca66437bf1f85572b45d88fdaf4cf995395483e",
+    "coordinates99": "0c1a380aabc6fc1d01072a122aa696bc562f479a96b297a5f2ad26b9534525b1"
+  },
+  "screenshots": {
+    "ward99": "80b4aab025c81fb9aeb51211cd809402d6bf5c94d230c07143a8ec01fca63761",
+    "spectral99": "9700f70e94119e49ae5243b998e79645b84ab59afd849258343bfddc94e59892"
+  }
+}

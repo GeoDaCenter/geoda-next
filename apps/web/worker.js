@@ -32,7 +32,7 @@ async function connect() {
     }
     return result;
   }
-  async function open(files, options, add) {
+  async function open(files, options, add, classic) {
     let fields, set = Array.from(files);
     if(set.length===1&&/\.zip$/i.test(set[0].name)){
       const [file]=set;
@@ -61,6 +61,7 @@ async function connect() {
         name,
         options,
         fields,
+        classic,
         add,
         sizes,
         format: shp
@@ -128,7 +129,7 @@ async function start() {
         message.op === 'arrow'
           ? core.arrow(message.layer, message.epoch, message.offset)
           : message.op === 'open'
-          ? await core.open(message.files, message.options, message.add)
+          ? await core.open(message.files, message.options, message.add, message.classic)
           : message.op === 'applydata' && message.layer instanceof Blob
           ? core.command({op:'applydata',epoch:message.epoch,edit:message.edit}, [await message.layer.arrayBuffer()])
           : message.op === 'save'

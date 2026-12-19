@@ -10,8 +10,11 @@ import numpy as np
 ROOT=Path(__file__).resolve().parents[2]
 OLD=ROOT.parent/'geoda'
 az=sys.argv[1:]==['--arizona']
-if sys.argv[1:] and not az:
-    raise SystemExit('Usage: regional21.py [--arizona]')
+bounds=sys.argv[1:]==['--bounds']
+if sys.argv[1:] and not (az or bounds):
+    raise SystemExit('Usage: regional21.py [--arizona | --bounds]')
+if bounds:
+    subprocess.run(['git','-C',OLD,'diff','--exit-code','HEAD','--','Algorithms/redcap.cpp','Algorithms/redcap.h'],check=True)
 if az:
     from shapely.geometry import shape
     src=ROOT/'assets/demo/Arizona14.geojson'
@@ -129,6 +132,11 @@ with TemporaryDirectory() as tmp:
         solve('schc','schc','complete',4)
         solve('skater','skater','first',4)
         solve('redcap','redcap','complete',4)
+    elif bounds:
+        for k in [12,13,14,15]:
+            solve('size'+str(k),'skater','first',k,10)
+        for k in [6,7]:
+            solve('pop'+str(k),'skater','first',k,845238,True)
     else:
         for method in ['schc','redcap']:
             for link in ['ward','complete','single','average']:
@@ -137,4 +145,4 @@ with TemporaryDirectory() as tmp:
         solve('skater','skater','first')
         solve('size','skater','first',12,10)
         solve('population','skater','first',7,845238,True)
-Path(__file__).with_name('arizona33-legacy.json' if az else 'regional21-legacy.json').write_text(json.dumps(result,separators=(',',':'))+'\n')
+Path(__file__).with_name('arizona33-legacy.json' if az else 'bounds119-legacy.json' if bounds else 'regional21-legacy.json').write_text(json.dumps(result,separators=(',',':'))+'\n')

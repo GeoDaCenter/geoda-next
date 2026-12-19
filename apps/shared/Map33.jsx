@@ -1,4 +1,5 @@
 import React,{useLayoutEffect,useRef,useState} from 'react';
+import {coloredClasses,recolor,palette} from './palette106.mjs';
 import {legendOrder} from './legend34.mjs';
 
 // Presentation only. The Rust theme retains numeric breaks, class membership,
@@ -69,6 +70,32 @@ export async function copyPng(png){
   await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
 }
 
+function Palettes106({theme,colors,change}){
+  const ids=coloredClasses(theme);
+  if(!ids.length)return null;
+  const schemes=['Sequential','Diverging','Thematic'];
+  function set(ramp){change({colors:recolor(theme,colors,ramp)})}
+  return <section aria-label="GeoDa palettes" style={{marginTop:12}}>
+    <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:6}}>
+      <strong>Color scheme</strong>
+      <button type="button" id="legend-reverse" onClick={()=>set(ids.map(i=>colors[i]).reverse())}>Reverse colors</button>
+    </div>
+    <div style={{display:'flex',gap:5,flexWrap:'wrap'}}>
+      {schemes.map(label=>{
+        const key=label.toLowerCase(),ramp=palette(key,ids.length);
+        const active=ids.every((id,k)=>colors[id]===ramp[k]);
+        return <button type="button" key={key} data-ramp={key} aria-pressed={active} onClick={()=>set(ramp)}
+          style={{flex:1,background:active?'#d9efee':'white',borderColor:active?'#00746f':undefined}}>
+          <span style={{display:'flex',height:12,marginBottom:4,borderRadius:3,overflow:'hidden'}}>
+            {ramp.map((color,k)=><span key={k} data-sample={color} style={{background:color,flex:1}}/>)}
+          </span>
+          {label}
+        </button>;
+      })}
+    </div>
+  </section>;
+}
+
 export function LegendOptions({theme,index,compact,edit,apply,close,inspect}){
   const [style,set]=useState(()=>mapStyle(theme));
   const ranks=theme.legend[index].ranks;
@@ -124,6 +151,7 @@ export function LegendOptions({theme,index,compact,edit,apply,close,inspect}){
           {compact(value)} · {last-first+1} tied · ranks {first}–{last}
         </button>)}
       </div>}
+      <Palettes106 theme={theme} colors={style.colors} change={change}/>
       <div className="lg-grid">
         <label>Fill Color<input type="color" id="legend-fill" value={style.colors[index]} onChange={e=>fill(e.target.value)}/></label>
         <label>Outline Color<input type="color" id="legend-outline" value={style.outline} onChange={e=>change({outline:e.target.value})}/></label>

@@ -1,3 +1,4 @@
+import {dbfSuggestions,unfit} from './dbf105.cjs';
 import {toolPreview} from './DataTools.mjs';
 
 export function variables(table) {
@@ -34,7 +35,34 @@ export function include(main, config, columns) {
     used.add(field.toLowerCase());
     fields.push({column,field});
   }
+  if(config.dbf&&!config.stack){
+    const aliases=dbfSuggestions(main,fields);
+    for(let i=config.fields.length;i<fields.length;i++){
+      const item=fields[i];
+      fields[i]={...item,field:aliases[i],original:item.field};
+    }
+  }
   return fields;
+}
+
+export function dbfFields(main,fields,enabled){
+  const aliases=dbfSuggestions(main,fields);
+  return fields.map(({column,field,original},i)=>enabled?
+    {column,field:aliases[i],original:original??field}:
+    {column,field:original??field});
+}
+
+export function fieldProblem(main,{fields,stack,overwrite,dbf}){
+  const existing=new Set(main.columns.map(c=>c.name.toLowerCase()));
+  const seen=new Set();
+  for(const {field,column} of fields){
+    const name=field.trim().toLowerCase();
+    if(!name||seen.has(name)||(existing.has(name)&&!(stack&&overwrite&&name===column.toLowerCase())))
+      return 'Enter unique new field names.';
+    seen.add(name);
+  }
+  if(dbf&&!stack&&unfit(main,fields))return 'Use at most 10 characters. Begin with a letter or underscore, then use letters, digits or underscores. Avoid existing DBF names.';
+  return '';
 }
 
 export function mergePreview(result,count) {

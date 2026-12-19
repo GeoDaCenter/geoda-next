@@ -28,6 +28,7 @@ async function exerciseDistance22(part){
   async function save(name,links){
     await set('#weights22-name',name);
     await click('#weights22-create');
+    if(name==='italy_d73')await click('#threshold120-yes');
     await wait(()=>root().dataset.active===name&&root().dataset.weights===name&&prop('Links'),name);
     if(+prop('Links')!==links||prop('ID variable')!=='idd')throw Error(name+' '+root().innerText);
     return {links,isolates:+prop('Isolates'),density:prop('Non-zero'),symmetric:prop('Symmetric')};

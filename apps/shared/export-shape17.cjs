@@ -91,16 +91,11 @@ function shapes(geometry) {
   return {shp:shp.bytes,shx:shx.bytes};
 }
 
+const {dbfNames}=require('./dbf105.cjs');
 function dbase(columns, rows) {
-  const used=new Set();
+  const names=dbfNames(columns.map(c=>c.name));
   const schema=columns.map(({name,numeric,type},i)=>{
-    const base=name.replace(/[^A-Za-z0-9_]/g,'_').replace(/^(?=\d)/,'_');
-    let key=base.slice(0,10);
-    for(let j=1;used.has(key.toLowerCase());j++) {
-      const suffix='_'+j;
-      key=base.slice(0,10-suffix.length)+suffix;
-    }
-    used.add(key.toLowerCase());
+    const key=names[i];
     const kind=numeric?'N':type==='BOOLEAN'?'L':'C';
     let width=1,precision=0;
     for(const row of rows) {

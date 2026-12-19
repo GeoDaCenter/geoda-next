@@ -53,6 +53,7 @@ async function weights69(){
     }
     await set('#weights22-name',name);
     await click('#weights22-create');
+    if(name==='d73')await click('#threshold120-yes');
     await wait(()=>q('#weights22-active:enabled')?.value===name&&q('.wm22')?.dataset.weights===name&&
       q('[data-property=Links]')&&!q('#weights22-create'));
     result[name]=+q('[data-property=Links]').textContent.replaceAll(',','');

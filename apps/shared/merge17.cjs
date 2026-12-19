@@ -2,6 +2,7 @@
 // both key domains before joining so repeated IDs never silently multiply rows.
 const {ident} = require('../sql/common.cjs');
 const {stack}=require('./stack45.cjs');
+const {unfit}=require('./dbf105.cjs');
 
 async function merge(request, {tables,describe,query,project,scalar,label,layer}) {
   const {table,mode,currentKey,importKey,fields} = request;
@@ -25,6 +26,9 @@ async function merge(request, {tables,describe,query,project,scalar,label,layer}
     targets.add(name.toLowerCase());
     return {field:name, type:attr.type, sql:project('b',column,attr.type)};
   });
+
+  if(request.dbf&&unfit(left,fields))
+    throw Error('Choose distinct DBF field names of up to 10 characters.');
 
   async function joinKey(info,key) {
     const c = info.columns.find(c=>c.name===key && (c.numeric || c.type==='VARCHAR'));

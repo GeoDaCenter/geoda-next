@@ -1,0 +1,38 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/4": {
+      "sections": [
+        "1/4.6",
+        "1/4.6.1.3",
+        "1/4.6.2",
+        "1/4.6.3"
+      ],
+      "result": {
+        "palettes": 27,
+        "rejected": 9,
+        "labels": 5,
+        "linked": [
+          2,
+          16,
+          1
+        ],
+        "fields": [
+          "sanitation",
+          "infra"
+        ],
+        "scope": "One user-defined classification with a relative GeoJSON reference. Data files stay separate."
+      }
+    }
+  },
+  "negativeControls": 6,
+  "evidence": {
+    "native-visit98": "e76e945198afda217f10ab438607d3ad34fe57304b3b4d717bef44c6c6cc8aa6",
+    "web-visit98": "3c4307547945f9b15c8c56ea9240c7578dcf880d8a990690e0a9481251f25c15"
+  },
+  "screenshots": {
+    "original98": "72a49e4ad7b2aaf1e84f7e5bafb6c0314455afb4b51a7b7e7d1b607ce96d4075",
+    "exported98": "ac3f224134a8de0a47a86d6f7cda2102b003e97acf3687ac5ec6f6827ad7ede1"
+  }
+}

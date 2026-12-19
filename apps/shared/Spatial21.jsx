@@ -144,7 +144,7 @@ export function Spatial21({kind,data,onBack,initial,run,selected,onClose,...link
         {!named && select('mode','Analysis',modes)}
         {o.mode==='repair'&&select('indicator','Select Cluster Indicator',{'':named?'Select a saved indicator':'Compute initial clusters',...indicatorOpts})}
         {o.mode==='repair'&&data.keys.length<=512&&<label><input type="checkbox" data-trace-repair="" checked={!!o.traceRepair}
-          onChange={e=>patch({traceRepair:e.target.checked})}/> Show moves in original GeoDa order</label>}
+          onChange={e=>patch({traceRepair:e.target.checked})}/> Show component moves</label>}
         {!o.indicator&&!named&&select('method','Method',methods)}
         {o.mode!=='only' && <RegionFields {...{fields,columns:cols}} change={v=>{clear();choose(v)}}/>}
         {!named&&<label><input type="checkbox" data-centroids="" checked={checked} onChange={e=>patch({mode:e.target.checked?'auto':'attributes'})}/> Use geometric centroids</label>}

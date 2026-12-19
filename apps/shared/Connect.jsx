@@ -1,5 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Lessons74 } from './Lessons74.jsx';
+import { Classic102 } from './Classic102.jsx';
 import { Recent } from './Recent.jsx';
 import { Web53 } from './Web53.jsx';
 import { Database45 } from './Database45.jsx';
@@ -16,10 +17,16 @@ export function Connect({onFile, onSample, onClose, onFiles, onPackage, onWeb, o
   const [error,warning]=useState('');
   const [over,drag]=useState(false);
   const [format,setFormat]=useState('');
+  const [pair,setPair]=useState(null);
   function drop(e){
     e.preventDefault();
     drag(false);
     try{
+      const inputs=Array.from(e.dataTransfer.files);
+      if(onWeb&&inputs.some(f=>/\.gda$/i.test(f.name))){
+        setFormat('');setTab('File');warning('');setPair(inputs);
+        return;
+      }
       const files=datasetFiles(e.dataTransfer.files,Boolean(window.geo?.drop));
       onFiles(files);
       onClose();
@@ -30,8 +37,14 @@ export function Connect({onFile, onSample, onClose, onFiles, onPackage, onWeb, o
   const [volume, setVolume] = useState(0);
   const [chosen, setChosen] = useState('Carjackings');
   const [dbPreset,prepareDb]=useState('');
-  function openExercise(name){
-    if(name.endsWith('.gpkg')){
+  async function openExercise(name){
+    if(name.endsWith('.gda')){
+      try{
+        const {source,geo,bytes}=await onPractice(name);
+        setPair([new File([bytes],name),new File([geo],source+'.geojson')]);
+        setFormat('');warning('');setTab('File');
+      }catch(e){setTab('File');warning(e.message)}
+    }else if(name.endsWith('.gpkg')){
       prepareDb(name);setTab('Database');
     }else{
       onClose();onPractice(name);
@@ -79,6 +92,7 @@ export function Connect({onFile, onSample, onClose, onFiles, onPackage, onWeb, o
       {(!format||format==='shp')&&<p data-hint82="">
         {window.geo?.drop?'Open a .shp to include its companion files from the same folder.':'Select a .shp with its .dbf and, for projected coordinates, .prj.'}
         {' '}You can also open a ZIP containing a single Shapefile.</p>}
+      {onWeb&&!format&&<Classic102 files={pair} onOpen={onWeb} onClose={onClose}/>}
       {format==='workbook'&&<p>Save legacy .xls spreadsheets as .xlsx, .ods or CSV before opening.</p>}
       {error&&<p role="alert" style={{color:'#96330f'}}>{error}</p>}
     </div> : <>
@@ -154,7 +168,7 @@ const css = `
 #connect-source .co-formats select{max-width:100%;width:315px;min-height:32px}
 #connect-source .co-formats button{background:#096970;color:white;min-height:32px}
 #connect-source .co-file p{max-width:470px;margin:12px auto;color:#476478;font-size:13px}
-#connect-source .co-file{padding:38px 18px;margin:16px 20px;border:1px dashed #8aabba;border-radius:8px;text-align:center;background:#f6fafb}
+#connect-source .co-file{padding:24px 18px;overflow:auto;margin:16px 20px;border:1px dashed #8aabba;border-radius:8px;text-align:center;background:#f6fafb}
 #connect-source[data-drag=true]{outline:3px solid #007d72}
 #connect-source[data-drag=true] .co-file{background:#e2f3ef}
 #connect-source .co-bottom{border-top:1px solid #dae3ec;background:#f8fafc}

@@ -100,6 +100,7 @@ pub enum Command {
         path: PathBuf,
         options: Option<geoda_plot_core::csv::Options>,
         fields: Option<geoda_plot_core::shapefile::FieldMap>,
+        classic: Option<geoda_plot_core::category18::Classic>,
         #[serde(default)]
         add: bool,
     },
@@ -476,7 +477,7 @@ impl App {
                     self.refresh(domain);
                 }
             }
-            Command::Open { path, options, fields, add } => {
+            Command::Open { path, options, fields, add, classic } => {
                 if add
                     && path
                         .extension()
@@ -490,8 +491,10 @@ impl App {
                 self.loading = true;
                 let proxy = self.proxy.clone();
                 std::thread::spawn(move || {
-                    let result =
-                        crate::model::load_options(&path, options, fields).map(|d| Box::new((d, add)));
+                    let geojson = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("geojson"));
+                    let result = crate::model::load_options(&path, options, fields)
+                        .and_then(|d| d.with_classic(classic, geojson && !add))
+                        .map(|d| Box::new((d, add)));
                     let _ = proxy.send_event(Event::Loaded(result));
                 });
             }

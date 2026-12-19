@@ -44,10 +44,16 @@ function definition(node){
   return {field,title,breaks,colors,labels,boundary:'mixed'};
 }
 export function parse98(xml){
+  return definitions98(document98(xml));
+}
+function document98(xml){
   if(typeof xml!=='string'||new TextEncoder().encode(xml).length>maxXmlBytes||
      /<!\s*(?:DOCTYPE|ENTITY)|<\?(?!xml\s)/i.test(xml))reject('Use plain GeoDa project XML up to 2 MiB, without external definitions.');
   const doc=new DOMParser().parseFromString(xml,'application/xml');
   if(doc.documentElement.tagName!=='project'||doc.querySelector('parsererror'))reject('Choose a GeoDa project (.gda).');
+  return doc;
+}
+function definitions98(doc){
   const result=[];
   for(const layer of children(one(doc.documentElement,'layers'),'layer')){
     const container=one(layer,'custom_classifications',false);
@@ -95,4 +101,26 @@ export function project98(layer,{field,definition:d},legend,range){
   }
   if(copy.field!==field)reject('Choose a variable without leading or trailing spaces.');
   return xml;
+}
+
+// Read a companion only from files explicitly chosen together. Ignore the
+// directory recorded by GeoDa and never resolve paths or open remote URLs.
+export async function pair102(files){
+  const list=Array.from(files);
+  const project=list.find(f=>/\.gda$/i.test(f.name));
+  const file=list.find(f=>/\.geojson$/i.test(f.name));
+  if(!project||!file||list.length!==2)reject('Select one .gda file together with its .geojson layer.');
+  if(project.size>maxXmlBytes||file.size>64*1024*1024)reject('Select project XML up to 2 MiB and GeoJSON up to 64 MiB.');
+  const xml=new TextDecoder('utf-8',{fatal:true}).decode(await project.arrayBuffer());
+  const doc=document98(xml);
+  const layers=children(one(doc.documentElement,'layers'),'layer');
+  if(layers.length!==1)reject('Choose a single-layer GeoDa project.');
+  const layer=layers[0],source=one(layer,'datasource');
+  if(read(source,'type')!=='GeoJSON')reject('Use a GeoJSON data source for this import.');
+  const path=read(source,'path'),name=read(layer,'layername');
+  if(/:\/\//.test(path)||path.split(/[\\/]/).pop()!==file.name)
+    reject('The GeoJSON filename does not match the project.');
+  const items=definitions98(doc);
+  if(items.length>32)reject('Choose up to 32 named classifications.');
+  return {file,name,items};
 }

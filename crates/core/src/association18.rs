@@ -319,11 +319,11 @@ impl Data {
     }
 
     pub(crate) fn validate_associated_field(&self, edit: &Variable) -> Result<(), String> {
-        let Some(field) = edit.target() else { return Ok(()); };
+        let targets = edit.targets();
         let current = self.active();
         if self.associations.iter().any(|r| {
             r.side(current)
-                .is_some_and(|i| &r.config.fields[i] == field)
+                .is_some_and(|i| targets.contains(&r.config.fields[i]))
         }) {
             return Err("Clear Highlight Association before changing its key field.".into());
         }

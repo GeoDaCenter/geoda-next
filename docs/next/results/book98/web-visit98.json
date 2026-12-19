@@ -1,0 +1,110 @@
+{
+  "passed": true,
+  "read": {
+    "title": "IBEU & Services",
+    "field": "sanitation",
+    "labels": [
+      "Very low",
+      "Low",
+      "Moderate",
+      "High",
+      "Very high"
+    ],
+    "colors": [
+      "#ffffd4",
+      "#fed98e",
+      "#fe9929",
+      "#d95f0e",
+      "#993404"
+    ],
+    "counts": [
+      0,
+      75,
+      95,
+      12,
+      2
+    ],
+    "rejected": 9,
+    "keys": [
+      "2302503",
+      "2304350"
+    ]
+  },
+  "saved": {
+    "title": "IBEU & Services",
+    "field": "infra",
+    "labels": [
+      "Very low",
+      "Low",
+      "Moderate",
+      "High",
+      "Very high"
+    ],
+    "colors": [
+      "#ffffd4",
+      "#fed98e",
+      "#fe9929",
+      "#d95f0e",
+      "#993404"
+    ],
+    "counts": [
+      16,
+      139,
+      28,
+      1,
+      0
+    ],
+    "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<project>\n<title>Ceara</title>\n<layers><layer>\n<datasource><type>GeoJSON</type><path>Ceara.geojson</path></datasource>\n<layername>Ceara</layername>\n<title>Ceara</title>\n<custom_classifications><classification_definition>\n<title>IBEU &amp; Services</title>\n<type>custom</type>\n<num_cats>5</num_cats>\n<automatic_labels>false</automatic_labels>\n<assoc_db_fld_name>infra</assoc_db_fld_name>\n<uniform_dist_min>0.28299999</uniform_dist_min>\n<uniform_dist_max>0.85900003</uniform_dist_max>\n<breaks><break>0.4</break><break>0.6</break><break>0.8</break><break>0.9</break></breaks>\n<names><name>Very low</name><name>Low</name><name>Moderate</name><name>High</name><name>Very high</name></names>\n<color_scheme>custom</color_scheme>\n<colors><color><red>255</red><green>255</green><blue>212</blue></color><color><red>254</red><green>217</green><blue>142</blue></color><color><red>254</red><green>153</green><blue>41</blue></color><color><red>217</red><green>95</green><blue>14</blue></color><color><red>153</red><green>52</green><blue>4</blue></color></colors>\n</classification_definition></custom_classifications>\n</layer></layers></project>\n",
+    "keys": [
+      "2301000",
+      "2301950",
+      "2302008",
+      "2304459",
+      "2305902",
+      "2306256",
+      "2306603",
+      "2307106",
+      "2309201",
+      "2309458",
+      "2310001",
+      "2310852",
+      "2310902",
+      "2311504",
+      "2311801",
+      "2313500"
+    ]
+  },
+  "copy": {
+    "title": "IBEU & Services 2",
+    "field": "infra",
+    "labels": [
+      "Very low",
+      "Low",
+      "Moderate",
+      "High",
+      "Very high"
+    ],
+    "colors": [
+      "#ffffd4",
+      "#fed98e",
+      "#fe9929",
+      "#d95f0e",
+      "#993404"
+    ],
+    "counts": [
+      16,
+      139,
+      28,
+      1,
+      0
+    ],
+    "profiles": [
+      "",
+      "IBEU & Services",
+      "IBEU & Services 2"
+    ],
+    "keys": [
+      "2306801"
+    ]
+  }
+}

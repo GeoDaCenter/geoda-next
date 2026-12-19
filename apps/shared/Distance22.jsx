@@ -37,7 +37,7 @@ export function Distance22({data,entries=[],params={},onChange,run,advanced=fals
   },[sample,distance]);
   const info=stat?.sample===sample?stat:null;
   const edit=patch=>onChange({...params,...patch});
-  const variables=patch=>edit({threshold:undefined,...patch});
+  const variables=patch=>edit({threshold:undefined,xyUnits:undefined,...patch});
   const names=cols.map(s=><option key={s}>{s}</option>);
   const matrixNames=entries.map(e=><option key={e.name}>{e.name}</option>);
   const pick=(k,label,list,value)=><label>{label}
@@ -112,6 +112,13 @@ export function Distance22({data,entries=[],params={},onChange,run,advanced=fals
           <select aria-label={'Distance '+s} value={fields[i]||''} onChange={e=>{
             const next=[...fields];next[i]=e.target.value;variables({fields:next});
           }}><option disabled value="">Choose…</option>{names}</select></label>)}</div>}
+        {!advanced&&distance&&planar&&!geo&&!variablesMode&&<label>Coordinate units
+          <select aria-label="Coordinate units" value={params.xyUnits||''}
+            title="Label only. Use the units of the selected coordinates."
+            onChange={e=>edit({xyUnits:e.target.value||undefined})}>
+            <option value="">Field units</option><option value="m">Meters</option>
+            <option value="km">Kilometers</option><option value="mi">Miles</option><option value="ft">Feet</option>
+          </select></label>}
         {distance&&<label>Distance metric<select aria-label="Distance metric" value={metric}
           onChange={e=>variables({metric:e.target.value})}>
           {options(variablesMode?{euclidean:metrics.euclidean,manhattan:metrics.manhattan}:metrics)}
@@ -132,7 +139,7 @@ export function Distance22({data,entries=[],params={},onChange,run,advanced=fals
           value={params.k??4} onChange={e=>edit({k:e.target.value===''?0:+e.target.value})}/></label>}
         {method==='knn'&&<TieSettings {...{params,edit}}/>}
         {message?<small className="d22-notice">{message}</small>:info?<div className="d22-info" data-threshold={info.threshold}>
-          Max–min distance <b>{round(info.threshold)}</b> {info.units}
+          Max–min distance <b>{round(info.threshold)}</b> {params.xyUnits||info.units}
           <br/>{info.exact?'Maximum':'Upper bound'} {round(info.maxDistance)}
           {info.duplicates>0&&<div>{info.duplicates} rows have coincident positions.</div>}
           {method==='band'&&params.threshold!=null&&params.threshold<info.threshold&&<div className="d22-notice">Below max–min. This band leaves isolates.</div>}

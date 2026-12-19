@@ -35,6 +35,7 @@ async function operations39(step){
   }
   async function newMatrix(name){
     await set('#weights22-name',name);await click('#weights22-create');
+    if(name==='d73')await click('#threshold120-yes');
     return ready(name);
   }
   async function start(method){

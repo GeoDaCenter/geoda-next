@@ -13,6 +13,7 @@ struct Options {
     first: usize,
     last: usize,
     groups: Option<[Group; 2]>,
+    regression: bool,
 }
 #[derive(Clone, Copy, PartialEq, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -71,20 +72,50 @@ fn anova(a: Stats, b: Stats) -> Value {
     json!({"df":df,"difference":diff,"f":f,"p":p})
 }
 fn difference(a: Period, b: Period) -> Value {
-    let cells = [a.other, a.selected, b.other, b.selected];
-    let n = a.all.n + b.all.n;
-    if n <= 4 || cells.iter().any(|g| g.n == 0) {
+    ols(
+        [a.other, a.selected, b.other, b.selected],
+        (a.all.mean + b.all.mean) * 0.5,
+        [
+            ("CONSTANT", [1., 0., 0., 0.]),
+            ("SPACE", [-1., 1., 0., 0.]),
+            ("TIME", [-1., 0., 1., 0.]),
+            ("INTERACT", [1., -1., -1., 1.]),
+        ],
+    )
+}
+
+// Simple dummy regressions. SPACE is always selected minus unselected,
+// regardless of the order chosen in the ANOVA group controls. TIME always
+// means period 2 minus period 1, including when the order is reversed.
+fn dummy(first: Stats, last: Stats, term: &str) -> Value {
+    let n = first.n + last.n;
+    if n == 0 {
+        return Value::Null;
+    }
+    let mean = first.mean + (last.mean - first.mean) * last.n as f64 / n as f64;
+    ols(
+        [first, last],
+        mean,
+        [("CONSTANT", [1., 0.]), (term, [-1., 1.])],
+    )
+}
+
+// Conventional OLS covariance for disjoint groups and a saturated model.
+// Each parameter is an explicit linear combination of the N cell means.
+fn ols<const N: usize>(cells: [Stats; N], mean: f64, contrasts: [(&str, [f64; N]); N]) -> Value {
+    let n = cells.iter().map(|g| g.n).sum::<usize>();
+    if n <= N || cells.iter().any(|g| g.n == 0) {
         return Value::Null;
     }
     let sse = cells.iter().map(|g| g.ss).sum::<f64>();
-    let mean = (a.all.mean + b.all.mean) * 0.5;
     let tss = sse
         + cells
             .iter()
             .map(|g| (g.mean - mean).powi(2) * g.n as f64)
             .sum::<f64>();
-    let df = (n - 4) as f64;
-    let coef = |term: &str, weights: [f64; 4]| {
+    let df = (n - N) as f64;
+    let terms = (N - 1) as f64;
+    let coef = |term: &str, weights: [f64; N]| {
         let mut estimate = 0.;
         let mut variance = 0.;
         for (w, g) in weights.iter().zip(cells) {
@@ -96,16 +127,14 @@ fn difference(a: Period, b: Period) -> Value {
         let p = t.map(|v| ibeta(df / 2., 0.5, df / (df + v * v)));
         json!({"term":term,"estimate":estimate,"se":se,"t":t,"p":p})
     };
-    let coefficients = [
-        coef("CONSTANT", [1., 0., 0., 0.]),
-        coef("SPACE", [-1., 1., 0., 0.]),
-        coef("TIME", [-1., 0., 1., 0.]),
-        coef("INTERACT", [1., -1., -1., 1.]),
-    ];
+    let coefficients = contrasts
+        .into_iter()
+        .map(|(term, w)| coef(term, w))
+        .collect::<Vec<_>>();
     let r2 = (tss > 0.).then(|| 1. - sse / tss);
-    let f = (sse > 0.).then(|| (tss - sse) / 3. * df / sse);
-    let prob = f.map(|_| ibeta(df / 2., 1.5, (sse / tss).clamp(0., 1.)));
-    json!({"n":n,"df":n-4,"sse":sse,"r2":r2,"adjusted":r2.map(|r|1.-(1.-r)*(n-1)as f64/df),
+    let f = (sse > 0.).then(|| (tss - sse) / terms * df / sse);
+    let prob = f.map(|_| ibeta(df / 2., terms / 2., (sse / tss).clamp(0., 1.)));
+    json!({"n":n,"df":n-N,"sse":sse,"r2":r2,"adjusted":r2.map(|r|1.-(1.-r)*(n-1)as f64/df),
       "f":f,"p":prob,"sigma":(sse/df).sqrt(),"coefficients":coefficients})
 }
 
@@ -162,10 +191,19 @@ pub fn run(ds: &Dataset, names: &[String], raw: &Value) -> Result<Value, String>
     } else {
         Value::Null
     };
-    Ok(
-        json!({"periods":periods.iter().map(Period::report).collect::<Vec<_>>(),
-        "omitted":ds.keys.len()-a.all.n,"comparison":comparison,"interaction":interaction}),
-    )
+    let mut result = json!({"periods":periods.iter().map(Period::report).collect::<Vec<_>>(),
+        "omitted":ds.keys.len()-a.all.n,"comparison":comparison,"interaction":interaction});
+    if o.regression {
+        result["dummy"] = if same_period && !same_group && left != Group::All && right != Group::All
+        {
+            dummy(a.other, a.selected, "SPACE")
+        } else if !same_period && same_group {
+            dummy(first, last, "TIME")
+        } else {
+            Value::Null
+        };
+    }
+    Ok(result)
 }
 
 #[cfg(test)]
@@ -187,6 +225,26 @@ mod tests {
         };
         assert!(difference(a, a).is_null());
     }
+    #[test]
+    fn dummy_direction_and_covariance() {
+        let mut groups = [Stats::default(); 2];
+        for (j, g) in groups.iter_mut().enumerate() {
+            for x in [-1., 0., 1.] {
+                g.add(x + 2. * j as f64);
+            }
+        }
+        let [a, b] = groups;
+        let forward = dummy(a, b, "SPACE");
+        let reverse = dummy(b, a, "TIME");
+        assert_eq!(forward["coefficients"][1]["estimate"], 2.);
+        assert_eq!(reverse["coefficients"][1]["estimate"], -2.);
+        assert_eq!(forward["df"], 4);
+        assert_eq!(forward["sse"], 4.);
+        assert_eq!(forward["f"], anova(a, b)["f"]);
+        assert_eq!(forward["coefficients"][1]["se"], (2.0_f64 / 3.).sqrt());
+        assert!(dummy(a, Stats::default(), "SPACE").is_null());
+    }
+
     #[test]
     fn exact_contrast() {
         let mut cells = [Period::default(); 2];
