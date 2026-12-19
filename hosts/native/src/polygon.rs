@@ -209,10 +209,7 @@ pub fn composite(background: &mut Pixmap, d: &Data, l: Layout, dpi: f32) -> Opti
 }
 
 pub fn active_opacity(d: &Data) -> f32 {
-    d.layers
-        .iter()
-        .find(|l| l.data.is_none())
-        .map_or(1., |l| if l.visible { l.opacity } else { 0. })
+    d.map_opacity()
 }
 
 #[cfg(test)]

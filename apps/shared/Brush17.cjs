@@ -31,7 +31,7 @@ function popupTemplate({shape,map,background,pointLayer,activeWeights,neighbors}
       {type:'separator'},
       ...Object.entries(mapTools).map(([id,[label]])=>({label,click:()=>choose(id)})),
       {type:'separator'},
-      {label:'Basemap',type:'checkbox',checked:!!background,click:()=>choose('background')},
+      {label:'Basemap…',click:()=>choose('baseOptions')},
       {label:'Copy Image to Clipboard',click:()=>choose('copyImage')},
       {label:'Save Image As…',click:()=>choose('saveImage')},
     ]:[]),

@@ -1,6 +1,7 @@
 //! GeoDa-style multi-start partitioning (Vol. 2 Ch. 6–7).
 //! Use one restart index per initialization as in KClusterDlg::Run, so
 //! platform and worker availability do not change the search order.
+mod relocate44;
 use super::{means, squared, Rows};
 use crate::{
     dataset::Dataset,
@@ -101,6 +102,10 @@ struct Options {
     bound_field: Option<String>,
     #[serde(default)]
     elbow: bool,
+    #[serde(default)]
+    explain: bool,
+    #[serde(default)]
+    seed_rows: Vec<usize>,
 }
 
 // Combined L'Ecuyer generator. Integer modular arithmetic avoids signed
@@ -222,7 +227,17 @@ fn medians(rows: &Rows, labels: &[usize], k: usize) -> (Rows, Vec<usize>) {
     (centers, sizes)
 }
 
-fn initialize(rows: &Rows, k: usize, seed: i64, o: &Options) -> Result<Vec<usize>, String> {
+fn initialize(
+    rows: &Rows,
+    k: usize,
+    seed: i64,
+    o: &Options,
+    seeds: &mut Vec<usize>,
+) -> Result<Vec<usize>, String> {
+    if !o.seed_rows.is_empty() {
+        seeds.extend_from_slice(&o.seed_rows);
+        return relocate44::from_seeds(rows, seeds);
+    }
     let n = rows.len();
     let mut rng = Generator(seed, seed);
     for _ in 0..n {
@@ -244,6 +259,9 @@ fn initialize(rows: &Rows, k: usize, seed: i64, o: &Options) -> Result<Vec<usize
     }
     let mut labels = vec![0; n];
     let first = (rng.next() * n as f64) as usize;
+    if o.explain {
+        seeds.push(first);
+    }
     let mut costs: Vec<_> = rows
         .iter()
         .map(|x| distance(x, &rows[first], &o.distance))
@@ -275,6 +293,9 @@ fn initialize(rows: &Rows, k: usize, seed: i64, o: &Options) -> Result<Vec<usize
                 chosen = candidate;
             }
         }
+        if o.explain {
+            seeds.push(chosen);
+        }
         for (i, x) in rows.iter().enumerate() {
             let v = distance(x, &rows[chosen], &o.distance);
             if v < costs[i] {
@@ -291,9 +312,16 @@ struct Trial {
     labels: Vec<usize>,
     iterations: usize,
     converged: bool,
+    seeds: Vec<usize>,
+    history: Vec<Vec<usize>>,
 }
 fn relocate(rows: &Rows, k: usize, seed: i64, o: &Options) -> Result<Trial, String> {
-    let mut labels = initialize(rows, k, seed, o)?;
+    let mut seeds = Vec::new();
+    let mut labels = initialize(rows, k, seed, o, &mut seeds)?;
+    let mut history = Vec::new();
+    if o.explain {
+        history.push(labels.clone());
+    }
     let mut previous = f64::INFINITY;
     for it in 1..=o.iterations {
         let (centers, mut sizes) = if o.median {
@@ -326,6 +354,9 @@ fn relocate(rows: &Rows, k: usize, seed: i64, o: &Options) -> Result<Trial, Stri
             }
             cost += best.1;
         }
+        if o.explain {
+            history.push(labels.clone());
+        }
         let converged = !moved || cost >= previous;
         if converged || it == o.iterations {
             return Ok(Trial {
@@ -333,6 +364,8 @@ fn relocate(rows: &Rows, k: usize, seed: i64, o: &Options) -> Result<Trial, Stri
                 labels,
                 iterations: it,
                 converged,
+                seeds,
+                history,
             });
         }
         previous = cost;
@@ -423,6 +456,15 @@ fn best(
     let mut result = json!({"k":k,"labels":labels,"sizes":sizes,"centers":centers,"groups":groups,
         "total":total,"within":within,"between":total-within,"ratio":1.-within/total,
         "accepted":accepted,"bestSeed":best_seed,"iterations":best.iterations,"converged":best.converged});
+    if o.explain {
+        result["relocation"] = relocate44::summary(
+            &data.scaled,
+            &best.seeds,
+            &best.history,
+            !o.seed_rows.is_empty(),
+            total,
+        );
+    }
     if o.median {
         result["distances"] = distances;
     }
@@ -456,6 +498,21 @@ pub(crate) fn run(
             "Choose 2–20 clusters, 1–1000 re-runs, 1–10000 iterations and a seed in 1–2147480000."
                 .into(),
         );
+    }
+    if !o.seed_rows.is_empty() && (!o.explain || o.seed_rows.len() != k) {
+        return Err("Choose one seed per cluster and enable Show steps.".into());
+    }
+    if o.explain
+        && (median
+            || o.init != Init::Plus
+            || o.distance != Distance::Euclidean
+            || n > 32
+            || o.starts != 1
+            || o.iterations > 100
+            || o.bound > 0.
+            || o.elbow)
+    {
+        return Err("Show steps requires at most 32 rows, one start, up to 100 iterations, Euclidean KMeans++ or explicit seeds, no bound or elbow plot.".into());
     }
     if o.elbow && (n > 5000 || o.bound > 0.) {
         return Err(

@@ -1,4 +1,5 @@
 import React,{useState} from 'react';
+import {MatrixRow} from './WeightLab35.jsx';
 import {spaceTimeRow} from './weights32.mjs';
 
 export function SpaceTime32({time,rows,active,query,onSelect,busy,setBusy}){
@@ -66,6 +67,7 @@ export function WeightsFile32({file,result,onSelect,onClose,download,busy}){
       <button onClick={()=>onSelect([slot],'replace')}>Select origin</button>
       <button id="weights32-neighbors" disabled={!row.length} onClick={()=>onSelect(row.filter(j=>j!==slot),'replace')}>Select neighbors</button>
     </div>
+    <MatrixRow {...{entry,slot,matrix,ids,onSelect}}/>
     <div style={{maxHeight:170,overflow:'auto',marginTop:10}}>
       <table style={{width:'100%',textAlign:'left',fontVariantNumeric:'tabular-nums'}}>
         <thead><tr><th>Destination</th><th>Weight</th><th>Link</th></tr></thead>

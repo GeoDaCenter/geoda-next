@@ -2,6 +2,7 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {Plot,style} from './Explore.jsx';
 import {ConditionalMap20} from './ConditionalMap20.jsx';
 import {useCube} from './Cube20.jsx';
+import {Variables40} from './Variables40.jsx';
 import {shortLabel} from './multiview20.mjs';
 import {Explore as titles} from './commands.json';
 import facets from './conditional.json';
@@ -31,7 +32,9 @@ const methods={none:'Themeless',...themes};
 const splitMethods={none:'No condition',...themes};
 const defaultCuts=()=>custom32('0');
 const isDefault=(cols,fields)=>fields.every(f=>cols.includes(f));
+import {bank2013} from './mds36.mjs';
 function chooseFields(kind,columns,data,facet){
+  if(kind==='pcp'&&isDefault(columns,bank2013))return bank2013;
   const fields=kind==='conditional'?facet==='map'?['ppov_20','pfood_20','peduc_20','pheal_20']:
     facet==='box'?['pheal_20','pfood_20','Region','ALTID']:['peduc_20','pfood_20','pch12','ALTID']:
     kind==='pcp'?[...chapter,'pss_20']:chapter;
@@ -135,8 +138,18 @@ export function Multi20({kind,data,profiles=[],initialFacet='scatter',selected,o
   const cube=useCube({data,names:cube3?names:[],selected,onSelect,onPreview,onCancel});
   const min=cube3||conditional?3:2;
   const ready=names.length>=min;
+  const [variables,configure]=useState(()=>(bubble||cube3)&&ready?'start':null);
+  const opening=variables==='start';
+  const applyFields=values=>{
+    if(cube3)cube.clear();
+    if(bubble){
+      fix(!values[2]);setColorField(values[3]);
+      setNames(values[2]?values.slice(0,3):values.slice(0,2));
+    }else setNames(values);
+    configure(null);
+  };
   const request=useMemo(()=>{
-    if(!ready)return null;
+    if(!ready||opening)return null;
     const stored=JSON.parse(definitions);
     const spec=(field,method,k,cuts)=>plotClass(field,method,k,stored.find(p=>'custom:'+p.title===method),cuts);
     const color=spec(micromap?names[0]:colorField,theme,k,colorCuts);
@@ -144,7 +157,7 @@ export function Multi20({kind,data,profiles=[],initialFacet='scatter',selected,o
     const options=conditional?{facet,horizontal:spec(names[2],hm,hk,hCuts),vertical:spec(names[3],vm,vk,vCuts),
       color:micromap?color:null}:cube3?{neighbors:cube.neighbors,distances:cube.distances}:{color};
     return {model:'multivariate',method:kind,x,options};
-  },[kind,conditional,cube3,bubble,constant,names,theme,colorField,k,hm,vm,hk,vk,facet,micromap,ready,cube.neighbors,cube.distances,definitions,colorCuts,hCuts,vCuts]);
+  },[kind,conditional,cube3,bubble,constant,names,theme,colorField,k,hm,vm,hk,vk,facet,micromap,ready,opening,cube.neighbors,cube.distances,definitions,colorCuts,hCuts,vCuts]);
   useEffect(()=>{
     if(!request)return;
     let stale=false;
@@ -159,6 +172,15 @@ export function Multi20({kind,data,profiles=[],initialFacet='scatter',selected,o
   },[request]);
   const current=answer?.request===request;
   const result=answer?.result;
+  useEffect(()=>{
+    if(!onStatistics||!current||!result||!(bubble||cube3))return;
+    const stats={n:result.n,fields:request.x};
+    if(bubble){
+      Object.assign(stats,{color:result.color?.theme.field,mean:result.mean,sd:result.sd,scale});
+      stats.sample=result.radii.slice(0,5);
+    }else stats.pairs=result.pairs;
+    onStatistics(stats);
+  },[onStatistics,current,result,request,bubble,cube3,scale]);
   const options=useMemo(()=>result&&({
     kind,columns:data.columns,names:answer.request.x,result,hinge,facet:answer.request.options.facet,
     standard,angles:cube.angles,zoom:cube.zoom,projectTo:cube.projectTo,radius:cube.radius,quality:cube.quality,
@@ -215,10 +237,14 @@ export function Multi20({kind,data,profiles=[],initialFacet='scatter',selected,o
       <div className="xp-title">{titles[kind]}</div>
       <div className="xp-file">{data.name}</div>
       <span className="xp-count">{selected.length} / {data.keys.length} selected</span>
+      {(bubble||cube3)&&ready&&<button data-plot-variables="" onClick={()=>configure('edit')}>Variables…</button>}
       <button data-multi-options="" aria-expanded={panel} onClick={()=>show(!panel)}>Options ▾</button>
       {onClose&&<button onClick={onClose} aria-label="Close plot">Close</button>}
     </div>
-    {!ready?<div className="xp-empty">Choose a layer with at least {min} numeric variables.</div>:<>
+    {variables&&<Variables40 {...{kind,data}} columns={cols}
+      initial={bubble?[names[0],names[1],constant?'':names[2],colorField]:names}
+      cancel={()=>opening&&onClose?onClose():configure(null)} apply={applyFields}/>}
+    {opening?null:!ready?<div className="xp-empty">Choose a layer with at least {min} numeric variables.</div>:<>
       <div className="xp-row xp-controls">
         {names.map((n,j)=>{
           if((conditional&&j===1&&facet!=='scatter')||(bubble&&j===2))return null;
@@ -228,7 +254,7 @@ export function Multi20({kind,data,profiles=[],initialFacet='scatter',selected,o
         })}
         {bubble&&<>
           <Select label="Bubble Size" data-field={2} options={{'':'Constant',...Object.fromEntries(cols.map(c=>[c,c]))}}
-            value={constant?'':names[2]} change={v=>{fix(!v);if(v)change(2,v)}}/>
+            value={constant?'':names[2]} change={v=>{fix(!v);if(v){change(2,v);setColorField(v)}}}/>
           <Select label="Bubble Color" data-field={3} options={cols} value={colorField} change={setColorField}/>
           {size}{classify}
         </>}

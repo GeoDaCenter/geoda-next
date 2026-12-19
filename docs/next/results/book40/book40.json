@@ -1,0 +1,41 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/8": {
+      "sections": [
+        "1/8.2",
+        "1/8.3",
+        "1/8.3.1.1",
+        "1/8.3.2.1"
+      ],
+      "result": {
+        "rows": 570,
+        "classes": [
+          0,
+          90,
+          225,
+          152,
+          82,
+          21
+        ],
+        "linked": 21,
+        "nearest": [
+          "20156",
+          "20405"
+        ],
+        "distance": 0.4582575694955828,
+        "cppRadii": 570
+      }
+    }
+  },
+  "negativeControls": 7,
+  "evidence": {
+    "native-visit40": "338075bd1a8d0aae6f2e1aaac5f5a111d8e102c7c1ffa8fdbb4aaf33924732ea",
+    "web-visit40": "f49a6018fa3d636077e3fe217b75ebb46ba88aa7d6828c482399f98c6c8f6367"
+  },
+  "screenshots": {
+    "bubble-variables40": "c4cc175ba54db6c74f64339fe1e97ad8ca1d5c54b3463c1b14dfdd8142da602e",
+    "cube-variables40": "46e7f36ab15e57854c7ed3fd322abc3fc13f3983a5d9c685d2c75ec5701043fd"
+  }
+}

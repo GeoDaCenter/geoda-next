@@ -7,6 +7,9 @@ use crate::{
 use serde::Deserialize;
 use serde_json::{json, Value};
 
+#[path = "inference34.rs"]
+mod inference34;
+
 pub struct Inputs {
     pub x: Vec<f64>,
     pub y: Option<Vec<f64>>,
@@ -31,6 +34,7 @@ struct Config {
     selected: Vec<usize>,
     dynamic: Option<bool>,
     standard: Option<bool>,
+    analytical: bool,
     lowess: bool,
     span: Option<f64>,
     iterations: Option<usize>,
@@ -236,6 +240,12 @@ pub fn run(ds: &Dataset, manager: &Manager, name: &str, params: &Value) -> Resul
                 || w.neighbors[i].is_empty()
         })
         .collect();
+    if opts.analytical {
+        if opts.kind != "moran" {
+            return Err("Choose Univariate Moran’s I for analytical inference.".into());
+        }
+        return inference34::report(&x, &w.neighbors, &missing);
+    }
     standardize(&mut x, &missing)?;
     if let Some(v) = &mut y {
         standardize(v, &missing)?;

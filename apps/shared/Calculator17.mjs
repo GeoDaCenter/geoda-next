@@ -34,7 +34,43 @@ function number(text) {
   return n;
 }
 
-export function formula({ op, x, y, a, b }) {
+// GeoDa I §13.2.3. Fisher–Yates on one source snapshot, never on a
+// database scan order. Applying the same permutation to every period
+// moves the whole record through space without scrambling its history.
+function seed32(seed) {
+  const value=Number(seed);
+  if(!/^\d+$/.test(String(seed))||!Number.isInteger(value)||value<0||value>0xffffffff)
+    throw Error('Enter a whole-number seed between 0 and 4294967295.');
+  return value;
+}
+export function shuffled(result,settings) {
+  if(settings.mode!=='univariate'||settings.op!=='shuffle'||!settings.fixedShuffle)return result;
+  let state=seed32(settings.shuffleSeed);
+  // Mulberry32, using unsigned integer draws and rejection before modulo.
+  function next(){
+    let t=state=(state+0x6D2B79F5)>>>0;
+    t=Math.imul(t^t>>>15,1|t);
+    t^=t+Math.imul(t^t>>>7,61|t);
+    return (t^t>>>14)>>>0;
+  }
+  const keys=result.sourceKeys;
+  if(!Array.isArray(keys)||!keys.length||keys.length!==result.keys.length||
+      result.values.length!==keys.length||new Set(keys).size!==keys.length)
+    throw Error('Expected one value per source row.');
+  const byId=new Map(result.keys.map((key,i)=>[key,result.values[i]]));
+  if(byId.size!==keys.length||keys.some(key=>!byId.has(key)))throw Error('Source keys changed.');
+  const values=keys.map(key=>byId.get(key));
+  for(let i=keys.length-1;i>0;--i){
+    const limit=Math.floor(4294967296/(i+1))*(i+1);
+    let draw;
+    do{draw=next();}while(draw>=limit);
+    const j=draw%(i+1);
+    [values[i],values[j]]=[values[j],values[i]];
+  }
+  return {...result,keys,values};
+}
+
+export function formula({ op, x, y, a, b, fixedShuffle, shuffleSeed }) {
   // Blank variable selectors designate a typed numeric constant.
   const input = (field, value) => '(' + (field ? quoted(field) : number(value)) + '::DOUBLE)';
   if (op === 'enumerate') return '1'; // replaced using the actual paged table order
@@ -73,7 +109,9 @@ export function formula({ op, x, y, a, b }) {
     }
     case 'adjust': return `coalesce(${l} / nullif(${span}, 0), ${l})`;
     case 'range': return `coalesce((${l} - min(${l}) OVER ()) / nullif(${span}, 0), ${l})`;
-    case 'shuffle': return `(SELECT v FROM
+    case 'shuffle':
+      if(fixedShuffle){seed32(shuffleSeed);return l;}
+      return `(SELECT v FROM
       (SELECT __geoda_id AS k, row_number() OVER (ORDER BY __geoda_id) AS ix FROM geoda) AS src
       JOIN (SELECT ${l} AS v, row_number() OVER (ORDER BY random()) AS ix FROM geoda) AS perm USING(ix)
       WHERE src.k=geoda.__geoda_id)`;

@@ -147,7 +147,7 @@ impl crate::model::Data {
             .collect::<Vec<_>>();
         let tiles = self
             .basemap()
-            .then(|| crate::tiles::Basemap::for_extent(self.extent));
+            .then(|| self.tiles());
         json!({"name":self.name,"project":project,"theme":self.theme.metadata(),"extent":self.extent,
         "layers":layers,"selected":selected,"tiles":tiles,"links":self.association_segments()})
     }

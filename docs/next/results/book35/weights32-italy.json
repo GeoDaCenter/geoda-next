@@ -1,0 +1,8 @@
+{
+  "rows": 261,
+  "source": "assets/demo/ItalyBanks.geojson",
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "passed": true,
+  "comparisons": 27169,
+  "maxError": 8.881784197001252e-16
+}

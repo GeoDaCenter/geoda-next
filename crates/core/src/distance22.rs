@@ -28,8 +28,12 @@ struct Options {
     k: Option<usize>,
     threshold: Option<f64>,
     block: String,
+    block_fields: Vec<String>,
     left: String,
     right: String,
+    additional: Vec<String>,
+    ties: Ties,
+    tie_seed: Option<u32>,
 }
 fn parse(v: &Value) -> Result<Options, String> {
     serde_json::from_value(v.clone()).map_err(|e| e.to_string())
@@ -152,7 +156,10 @@ impl Search {
                     }
                     "mad" => {
                         units = "mean absolute deviations";
-                        (mean,axis.iter().map(|v| (v-mean).abs()).sum::<f64>() / n as f64)
+                        (
+                            mean,
+                            axis.iter().map(|v| (v - mean).abs()).sum::<f64>() / n as f64,
+                        )
                     }
                     "range" => {
                         units = "range units";
@@ -319,6 +326,53 @@ pub fn describe(ds: &Dataset, params: &Value) -> Result<Value, String> {
     )
 }
 
+// Existing stored settings without an explicit policy retain their old
+// source-order tie break. A seeded Randik permutation gives every member
+// of a tie at the boundary a chance, without randomizing nearer ranks.
+#[derive(Default, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+enum Ties {
+    #[default]
+    Source,
+    Random,
+    All,
+}
+fn tied_row(
+    s: &Search,
+    i: usize,
+    k: usize,
+    ties: &Ties,
+    rng: &mut crate::lisa::Randik,
+    budget: &mut usize,
+) -> Result<Vec<(usize, f64)>, String> {
+    let mut row = s.scan(i, k + 1, f64::INFINITY)?;
+    let cutoff = row[k - 1].1;
+    if row.len() <= k || row[k].1 != cutoff {
+        row.truncate(k);
+        return Ok(row);
+    }
+    // Only rows with a tie crossing k need a second distance query.
+    row = s.scan(i, s.order.len(), cutoff)?;
+    *budget = budget
+        .checked_sub(row.len())
+        .ok_or("Too many coincident points or tied neighbors")?;
+    if *ties == Ties::All {
+        return Ok(row);
+    }
+    let first = row.partition_point(|v| v.1 < cutoff);
+    let m = row.len() - first;
+    let mut permutation = vec![0; m];
+    rng.shuffle(
+        &mut permutation,
+        &mut vec![0; m],
+        &vec![false; m],
+        &mut vec![0; m],
+    );
+    let pool = row.split_off(first);
+    row.extend(permutation[..k - first].iter().map(|&j| pool[j]));
+    Ok(row)
+}
+
 pub fn distances(ds: &Dataset, params: &Value) -> Result<Graph, String> {
     let o = parse(params)?;
     let s = Search::new(ds, &o)?;
@@ -348,9 +402,15 @@ pub fn distances(ds: &Dataset, params: &Value) -> Result<Graph, String> {
         _ => return Err("Choose distance band or k-nearest neighbors".into()),
     };
     let mut budget = LINKS;
+    let mut tie_budget = LINKS;
+    let mut rng = crate::lisa::Randik::new(o.tie_seed.unwrap_or(123456789) as u64);
     (0..n)
         .map(|i| {
-            let row = s.scan(i, k, limit)?;
+            let row = if o.method == "knn" && o.ties != Ties::Source {
+                tied_row(&s, i, k, &o.ties, &mut rng, &mut tie_budget)?
+            } else {
+                s.scan(i, k, limit)?
+            };
             budget = budget
                 .checked_sub(row.len())
                 .ok_or("Too many links. Reduce the threshold.")?;
@@ -414,20 +474,36 @@ pub fn points(ds: &Dataset, rook: bool) -> Result<Matrix, String> {
     tessellate(&pts, rook)
 }
 
-fn block(ds: &Dataset, name: &str) -> Result<Matrix, String> {
-    let col = ds
-        .columns
-        .iter()
-        .position(|s| s == name)
-        .ok_or("Choose a block field")?;
+fn block(ds: &Dataset, options: &Options) -> Result<Matrix, String> {
+    // GeoDa intersects the categorical matrices. The equivalent compound
+    // key avoids materializing a dense intermediate matrix for each field.
+    let mut columns = BTreeSet::new();
+    for name in std::iter::once(&options.block).chain(&options.block_fields) {
+        let col = ds
+            .columns
+            .iter()
+            .position(|s| s == name)
+            .ok_or("Choose a block field")?;
+        if !columns.insert(col) {
+            return Err("Choose distinct block fields".into());
+        }
+    }
     let n = ds.keys.len();
     let mut sets = BTreeMap::new();
     for i in 0..n {
-        let key = match ds.cell(i, col) {
-            Value::String(s) if !s.is_empty() => s,
-            Value::Number(v) if v.as_f64().is_some_and(|x| x.fract() == 0.) => v.to_string(),
-            _ => return Err("Block identifiers require complete integer or string values".into()),
-        };
+        let mut key = Vec::with_capacity(columns.len());
+        for &col in &columns {
+            let value = match ds.cell(i, col) {
+                Value::String(s) if !s.is_empty() => s,
+                Value::Number(v) if v.as_f64().is_some_and(|x| x.fract() == 0.) => v.to_string(),
+                _ => {
+                    return Err(
+                        "Block identifiers require complete integer or string values".into(),
+                    )
+                }
+            };
+            key.push(value);
+        }
         sets.entry(key).or_insert_with(Vec::new).push(i);
     }
     let mut rows = vec![vec![]; n];
@@ -451,33 +527,47 @@ fn combine(o: &Options, entries: &[Entry], n: usize) -> Result<Matrix, String> {
         entries
             .iter()
             .find(|e| e.name == name && e.matrix.neighbors.len() == n)
-            .map(|e| &e.matrix.neighbors)
             .ok_or("Choose existing weights on this layer")
     };
-    let left = read(&o.left)?;
+    let first = read(&o.left)?;
+    let left = &first.matrix.neighbors;
     let mut transpose = vec![];
-    let right = if matches!(o.method.as_str(), "inclusive" | "mutual") {
+    let mut matrices = vec![left];
+    if matches!(o.method.as_str(), "inclusive" | "mutual" | "average") {
+        if !o.additional.is_empty() {
+            return Err("Make Symmetric takes a single matrix".into());
+        }
         transpose.resize_with(n, Vec::new);
         for (i, row) in left.iter().enumerate() {
             for &j in row {
                 transpose.get_mut(j).ok_or("Unknown destination")?.push(i)
             }
         }
-        &transpose
+        matrices.push(&transpose);
     } else {
-        if o.left == o.right {
-            return Err("Choose two different weights".into());
+        let mut seen = BTreeSet::from([&o.left]);
+        for name in std::iter::once(&o.right).chain(&o.additional) {
+            if !seen.insert(name) {
+                return Err("Choose different weights".into());
+            }
+            let next = read(name)?;
+            if next.id != first.id {
+                return Err("Choose matrices with the same ID variable".into());
+            }
+            matrices.push(&next.matrix.neighbors);
         }
-        read(&o.right)?
-    };
+    }
+    let take_all = matches!(o.method.as_str(), "inclusive" | "average" | "union");
+    let mut values = (o.method == "average").then(|| Vec::with_capacity(n));
     let mut neighbors = Vec::with_capacity(n);
     let mut budget = LINKS;
-    for (i, (x, y)) in left.iter().zip(right).enumerate() {
-        let mut row: Vec<_> = if matches!(o.method.as_str(), "inclusive" | "union") {
-            x.iter().chain(y).copied().collect()
+    for i in 0..n {
+        let mut row: Vec<_> = if take_all {
+            matrices.iter().flat_map(|m| m[i].iter().copied()).collect()
         } else {
-            x.iter()
-                .filter(|j| y.binary_search(j).is_ok())
+            left[i]
+                .iter()
+                .filter(|j| matrices[1..].iter().all(|m| m[i].binary_search(j).is_ok()))
                 .copied()
                 .collect()
         };
@@ -487,18 +577,29 @@ fn combine(o: &Options, entries: &[Entry], n: usize) -> Result<Matrix, String> {
         budget = budget
             .checked_sub(row.len())
             .ok_or("Too many links in combined weights")?;
+        if let Some(v) = &mut values {
+            v.push(
+                row.iter()
+                    .map(|j| {
+                        if left[i].binary_search(j).is_ok() && transpose[i].binary_search(j).is_ok()
+                        {
+                            1.
+                        } else {
+                            0.5
+                        }
+                    })
+                    .collect(),
+            );
+        }
         neighbors.push(row);
     }
-    Ok(Matrix {
-        neighbors,
-        values: None,
-    })
+    Ok(Matrix { neighbors, values })
 }
 
 pub fn build(ds: &Dataset, entries: &[Entry], params: &Value) -> Result<Matrix, String> {
     let o = parse(params)?;
     match o.method.as_str() {
-        "block" => block(ds, &o.block),
+        "block" => block(ds, &o),
         "queen" | "rook" => {
             if o.fields.is_empty() {
                 return points(ds, o.method == "rook");
@@ -512,7 +613,9 @@ pub fn build(ds: &Dataset, entries: &[Entry], params: &Value) -> Result<Matrix, 
                 .collect::<Vec<_>>();
             tessellate(&pts, o.method == "rook")
         }
-        "intersection" | "union" | "inclusive" | "mutual" => combine(&o, entries, ds.keys.len()),
+        "intersection" | "union" | "inclusive" | "mutual" | "average" => {
+            combine(&o, entries, ds.keys.len())
+        }
         _ => {
             let graph = distances(ds, params)?;
             let (neighbors, values) = graph.into_iter().map(|row| row.into_iter().unzip()).unzip();

@@ -168,7 +168,7 @@ module.exports = async ({
   if(book) {
     const driver=require('../tests/integration/desktop-visit'+book+'.cjs');
     return driver({getState,getTable,getToolbar,previewCsv,studies,until,evidence,errors,openFile,
-      ...(book===33?{brush,brushReports}:{})});
+      ...([33,43].includes(book)?{brush,brushReports}:{})});
   }
   if (process.env.GEODA_SELECTION16==='1')
     return require('../tests/integration/desktop-selection16.cjs')({

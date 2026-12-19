@@ -6,9 +6,77 @@ use serde::Serialize;
 use serde_json::Value;
 use std::f64::consts::PI;
 
+// Vol I §4.5.3. Transparency is a display setting, separate from layer
+// opacity. Hiding the base map restores the exact original thematic layer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Source {
+    Earth,
+    MapLibre,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BaseStyle {
+    pub source: Source,
+    pub monochrome: bool,
+    pub rivers: bool,
+    pub labels: bool,
+    transparency: u8,
+}
+impl BaseStyle {
+    pub fn validate(self) -> Result<Self, String> {
+        if self.transparency > 100 {
+            return Err("Map transparency must be between 0 and 100 percent.".into());
+        }
+        Ok(self)
+    }
+    fn covers(self, extent: [f64; 4]) -> bool {
+        self.source == Source::Earth || covers(extent)
+    }
+}
+impl crate::model::Data {
+    pub fn tiles(&self) -> Basemap {
+        Basemap::styled(self.extent, self.base_style)
+    }
+    pub fn map_opacity(&self) -> f32 {
+        let layer = &self.layers[self.active()];
+        if !layer.visible {
+            return 0.;
+        }
+        let factor = self
+            .base_style
+            .filter(|_| self.basemap())
+            .map_or(1., |s| f32::from(100 - s.transparency) / 100.);
+        layer.opacity * factor
+    }
+    pub fn coverage(&self) -> bool {
+        self.base_style
+            .map_or_else(|| covers(self.extent), |s| s.covers(self.extent))
+    }
+}
+
+// RGB triples are shared by tiny-skia, web canvas, and vector export.
+#[derive(Serialize)]
+pub struct Palette {
+    pub water: [u8; 3],
+    pub land: [u8; 3],
+    pub river: [u8; 3],
+}
+impl Default for Palette {
+    fn default() -> Self {
+        Self {
+            water: [193, 221, 237],
+            land: [246, 246, 230],
+            river: [104, 173, 210],
+        }
+    }
+}
+
 pub type Line = Vec<[f32; 2]>;
 #[derive(Default, Serialize)]
 pub struct Basemap {
+    pub palette: Palette,
     pub land: Vec<Vec<Line>>,
     pub rivers: Vec<Line>,
     pub cities: Vec<([f32; 2], String)>,
@@ -115,23 +183,74 @@ pub fn covers([ox, oy, dx, dy]: [f64; 4]) -> bool {
 }
 
 impl Basemap {
-    pub fn for_extent([ox, oy, dx, dy]: [f64; 4]) -> Self {
+    pub fn for_extent(extent: [f64; 4]) -> Self {
+        Self::styled(extent, None)
+    }
+
+    pub fn styled([ox, oy, dx, dy]: [f64; 4], style: Option<BaseStyle>) -> Self {
         let mut out = Self::default();
-        if !covers([ox, oy, dx, dy]) {
+        let extent = [ox, oy, dx, dy];
+        if dx <= 0. || dy <= 0. || !style.map_or_else(|| covers(extent), |s| s.covers(extent)) {
             return out;
         }
+        if style.is_some_and(|s| s.monochrome) {
+            out.palette = Palette {
+                water: [207; 3],
+                land: [248; 3],
+                river: [140; 3],
+            };
+        }
         let norm = |[x, y]: [f64; 2]| [((x - ox) / dx) as f32, ((y - oy) / dy) as f32];
-        for (tx, ty, bytes) in COUNTRY_TILES {
-            if let Some(land) = countries(bytes, tx, ty, norm) {
-                out.land.extend(land);
+        if style.is_some_and(|s| s.source == Source::Earth) {
+            let land: Vec<Vec<Vec<[f64; 2]>>> =
+                serde_json::from_slice(include_bytes!("../../../assets/demo/ne_110m_land.json"))
+                    .expect("embedded Natural Earth coastline");
+            for polygon in land {
+                // A small viewport can be completely inside a large landmass.
+                // Test the bounding box, not just individual vertex inclusion.
+                let mut lo = [f32::INFINITY; 2];
+                let mut hi = [f32::NEG_INFINITY; 2];
+                let rings = polygon
+                    .into_iter()
+                    .map(|ring| {
+                        ring.into_iter()
+                            .map(|[lon, lat]| {
+                                let p = norm(project([lon, lat.clamp(-85.05112878, 85.05112878)]));
+                                for j in 0..2 {
+                                    lo[j] = lo[j].min(p[j]);
+                                    hi[j] = hi[j].max(p[j]);
+                                }
+                                p
+                            })
+                            .collect()
+                    })
+                    .collect();
+                if (0..2).all(|j| hi[j] >= -2. && lo[j] <= 3.) {
+                    out.land.push(rings);
+                }
+            }
+        } else {
+            for (tx, ty, bytes) in COUNTRY_TILES {
+                if let Some(land) = countries(bytes, tx, ty, norm) {
+                    out.land.extend(land);
+                }
             }
         }
         let coord = |p: &Value| norm(project([p[0].as_f64().unwrap(), p[1].as_f64().unwrap()]));
         let near = |p: &[f32; 2]| p.iter().all(|x| (-2.0..=3.).contains(x));
-        for bytes in [
-            &include_bytes!("../../../assets/demo/rivers_lake_centerlines.geojson")[..],
-            &include_bytes!("../../../assets/demo/populated_places_simple.geojson")[..],
+        for (enabled, bytes) in [
+            (
+                style.map_or(true, |s| s.rivers),
+                &include_bytes!("../../../assets/demo/rivers_lake_centerlines.geojson")[..],
+            ),
+            (
+                style.map_or(true, |s| s.labels),
+                &include_bytes!("../../../assets/demo/populated_places_simple.geojson")[..],
+            ),
         ] {
+            if !enabled {
+                continue;
+            }
             let geo: Value = serde_json::from_slice(bytes).expect("embedded Natural Earth data");
             for f in geo["features"].as_array().unwrap() {
                 let g = &f["geometry"];
@@ -169,6 +288,54 @@ impl Basemap {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn ceara_basemap_is_portable_and_optional() {
+        use crate::{dataset::Dataset, model::Data, project::Edit};
+        use serde_json::json;
+        let mut data = Data::new(
+            "Ceara".into(),
+            Dataset::from_geojson(include_bytes!("../../../assets/demo/Ceara.geojson")).unwrap(),
+        )
+        .unwrap();
+        let original = data.save().unwrap();
+        assert!(!data.coverage());
+        assert_eq!(
+            Data::from_project(&original).unwrap().save().unwrap(),
+            original
+        );
+        let edit = |n| Edit {
+            action: "basemap".into(),
+            index: 0,
+            value: json!({
+            "source":"earth","monochrome":true,"rivers":true,"labels":true,"transparency":n}),
+        };
+        assert!(data.edit(edit(101)).is_err());
+        assert_eq!(data.save().unwrap(), original);
+        data.edit(edit(69)).unwrap();
+        assert!((data.map_opacity() - 0.31).abs() < 1e-6);
+        data.edit(edit(40)).unwrap();
+        let saved = data.save().unwrap();
+        let mut restored = Data::from_project(&saved).unwrap();
+        assert_eq!(restored.save().unwrap(), saved);
+        let tiles = restored.tiles();
+        assert!(tiles
+            .cities
+            .iter()
+            .any(|(p, name)| name == "Fortaleza" && p.iter().all(|v| (0.0..=1.0).contains(v))));
+        assert!(!tiles.land.is_empty());
+        assert_eq!(tiles.palette.water, [207; 3]);
+        assert!(restored.basemap());
+        assert!((restored.map_opacity() - 0.6).abs() < 1e-6);
+        restored.edit(edit(100)).unwrap();
+        assert!(!restored.map_selectable());
+        restored.background = false;
+        assert!(restored.map_selectable());
+        assert_eq!(restored.map_opacity(), 1.);
+        let mut bad: Value = serde_json::from_slice(&saved).unwrap();
+        bad["base_style"]["transparency"] = json!(101);
+        assert!(Data::from_project(&serde_json::to_vec(&bad).unwrap()).is_err());
+    }
+
     #[test]
     fn decode_bundled_z4_and_reject_truncation() {
         for ((x, y, bytes), count) in COUNTRY_TILES.into_iter().zip([3, 8, 8, 8, 34, 12]) {

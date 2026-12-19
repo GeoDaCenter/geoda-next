@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formula, dateFormula, enumerate } from '../../apps/shared/Calculator17.mjs';
+import { formula, dateFormula, enumerate, shuffled } from '../../apps/shared/Calculator17.mjs';
 import { toolPreview } from '../../apps/shared/DataTools.mjs';
 
 const keys = Array.from({length:208},(_,i)=>'key:'+(12*i));
@@ -60,4 +60,24 @@ test('Calculator validates constants and escapes field names',()=>{
   assert.throws(()=>formula({op:'unrecognized',a:'4'}));
   assert.throws(()=>dateFormula('Date','bad','Month'));
   assert.throws(()=>dateFormula('Date','%d/%m/%Y','bad'));
+});
+
+test('Seeded SHUFFLE preserves IDs and missing values across query order and time slices',()=>{
+  const settings={mode:'univariate',op:'shuffle',x:'income',fixedShuffle:true,shuffleSeed:'123456789'};
+  assert.equal(formula(settings),'("income"::DOUBLE)');
+  const sourceKeys=['A','B','C','D','E','F'];
+  const r={sourceKeys,keys:sourceKeys,values:[1,2,null,4,5,6]};
+  const mixed=shuffled(r,settings);
+  assert.deepEqual(mixed.values.slice().sort(),r.values.slice().sort());
+  assert.notDeepEqual(mixed.values,r.values);
+  const reversed={...r,keys:r.keys.slice().reverse(),values:r.values.slice().reverse()};
+  assert.deepEqual(shuffled(reversed,settings),mixed);
+  const second=r.values.map(n=>n===null?null:n+10);
+  assert.deepEqual(shuffled({...r,values:second},settings).values,mixed.values.map(n=>n===null?null:n+10));
+  for(const shuffleSeed of ['-1','+9','1.5','0x10','4294967296','']){
+    assert.throws(()=>formula({...settings,shuffleSeed}),/seed/);
+  }
+  assert.throws(()=>shuffled({...r,keys:r.keys.map(()=>1)},settings),/keys/);
+  assert.notDeepEqual(shuffled(r,{...settings,shuffleSeed:'0'}),mixed);
+  assert.equal(shuffled(r,{...settings,fixedShuffle:false}),r);
 });

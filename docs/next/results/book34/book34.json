@@ -1,0 +1,125 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/13": {
+      "sections": [
+        "1/13.2.1",
+        "1/13.4.1",
+        "1/13.4.2",
+        "1/13.4.3",
+        "1/13.4.3.1",
+        "1/13.4.3.2",
+        "1/13.4.3.3",
+        "1/13.5.2.1",
+        "1/13.6.2.3"
+      ],
+      "result": {
+        "passed": true,
+        "queen": {
+          "i": 0.601129005163678,
+          "expected": -0.013157894736842105,
+          "c": 0.3733405567180535,
+          "meanGap": 11447.755261801694,
+          "smooth": 77,
+          "normal": {
+            "z": 8.54051437813147,
+            "twoSided": 1.3362566154017186e-17
+          },
+          "random": {
+            "z": 8.700010940222537,
+            "twoSided": 3.3185217982045103e-18
+          }
+        },
+        "pairs": [
+          [
+            "7",
+            "8"
+          ],
+          [
+            "33",
+            "34"
+          ]
+        ],
+        "rook": {
+          "i": 0.6287919536975329,
+          "expected": -0.013157894736842105,
+          "c": 0.34697240700615506,
+          "meanGap": 11008.268047825195,
+          "smooth": 77,
+          "normal": {
+            "z": 8.523070759001453,
+            "twoSided": 1.553777951767677e-17
+          },
+          "random": {
+            "z": 8.68235251453487,
+            "twoSided": 3.8766572467357105e-18
+          }
+        }
+      }
+    },
+    "2/11": {
+      "sections": [
+        "2/11.2.1",
+        "2/11.2.1.1",
+        "2/11.3.1",
+        "2/11.3.1.1"
+      ],
+      "result": {
+        "trials": [
+          {
+            "from": 4,
+            "reason": "disconnect",
+            "slot": 1,
+            "to": 3,
+            "within": 6.313995190128912
+          },
+          {
+            "from": 1,
+            "reason": "noGain",
+            "slot": 13,
+            "to": 3,
+            "within": 6.249256111583252
+          },
+          {
+            "from": 2,
+            "reason": "improve",
+            "slot": 2,
+            "to": 3,
+            "within": 2.521302046145174
+          }
+        ],
+        "population": {
+          "county10": 77658,
+          "county7": 120739,
+          "region": [
+            12,
+            4,
+            10
+          ],
+          "observed": 234253,
+          "book": 277334,
+          "add5": 260807
+        },
+        "sums": [
+          802188,
+          351043,
+          282182,
+          2229815
+        ]
+      }
+    }
+  },
+  "negativeControls": 5,
+  "evidence": {
+    "native-visit34": "25c3932bd097f2468fda94a2c4ffc9cd4e561b3a3b1988d88881c9be39928985",
+    "web-visit34": "610ec0def80f72d697f7cc716f8f50d207369e5a6906ba532951ce708d0139a8",
+    "moves33": "2ae1ef397988e3fe7eac6f93d005e2f070268d1da34c91aaf29025947aa4c733",
+    "inference34": "290737c6350266ef61ed3d4c8428c8fbe9c3970acbf46a12c4e4149b57f23371"
+  },
+  "screenshots": {
+    "azp-moves34": "d191f27f20a6a9edf8e296ec5e05f607dc71d5d962cf90c957b224dd86e7c5b0",
+    "maxp-moves34": "4903173fe1d788cbdb70606375a6a4fbf58332efd4fdd1a9c845f5fa1b755e7e",
+    "analytical34": "1fcfa28a792ffcacd98681b926363ff666bfa5702707cf37587a2b53c71191e2"
+  }
+}

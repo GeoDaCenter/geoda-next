@@ -25,7 +25,7 @@ export function Lag22({settings,change,numeric,client,epoch,project}){
   const {name,x,standard,diagonal,median=false,binary=false}=settings;
   const entry=catalog?.entries.find(e=>e.name===name);
   const kernel=entry?.params.family==='kernel'||entry?.params.format==='kwt';
-  const weighted=entry?.summary.weighted && entry?.kind!=='distance';
+  const weighted=entry?.summary.weighted && (entry.kind!=='distance'||entry.params.method==='average');
   const locked=kernel||median;
   const reset={median:false,binary:false,standard:undefined,diagonal:undefined};
   function check(label,id,checked,disabled,onChange){
@@ -56,7 +56,7 @@ export function Lag22({settings,change,numeric,client,epoch,project}){
       {check('Median spatial lag','median',median,kernel,median=>change({median}))}
       {weighted && !kernel && check('Use binary weights','binary',binary,median,binary=>change({...reset,binary}))}
       <small className="tool-wide">{kernel?'Kernel values include the diagonal. ':
-        median?'Median excludes the focal value. ':weighted&&!binary?'Distances are weighted. The focal value, if included, is added after standardization. ':
+        median?'Median excludes the focal value. ':weighted&&!binary?'Stored weights apply. The focal value, if included, is added after standardization. ':
         'Each neighbor counts once. '}Isolates are blank. Missing neighboring values are omitted.</small>
     </>}
   </>;

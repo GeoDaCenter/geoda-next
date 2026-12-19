@@ -34,7 +34,13 @@ for test in statmaps19.mjs hierarchy18.cjs partition18.cjs rates19.cjs distribut
   profile32.cjs \
   ../sql/data32.cjs \
   embedding32.cjs \
-  weights32.cjs arizona33.cjs; do
+  weights32.cjs arizona33.cjs \
+  moves33.cjs inference34.cjs \
+  seven34.cjs \
+  weightlab35.cjs loading35.cjs \
+  viz36.cjs shuffle39.cjs \
+  axes41.cjs \
+  weightops39.cjs; do
   node "tests/integration/$test" "$out"
 done
 if [[ ${1:-} == --ui ]]; then

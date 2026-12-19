@@ -1,0 +1,66 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "2/5": {
+      "sections": [
+        "2/5.3.1.1",
+        "2/5.3.1.2",
+        "2/5.3.1.3",
+        "2/5.3.1.4",
+        "2/5.3.1.5"
+      ],
+      "result": {
+        "records": [
+          {
+            "pair": "4,5",
+            "ties": 1,
+            "cost": 1
+          },
+          {
+            "pair": "4,5,7",
+            "ties": 1,
+            "cost": 2
+          },
+          {
+            "pair": "1,2",
+            "ties": 3,
+            "cost": 2.23606797749979
+          },
+          {
+            "pair": "3,4,5,7",
+            "ties": 2,
+            "cost": 2.23606797749979
+          },
+          {
+            "pair": "3,4,5,7,6",
+            "ties": 1,
+            "cost": 2.23606797749979
+          },
+          {
+            "pair": "1,2,3,4,5,6,7",
+            "ties": 1,
+            "cost": 2.8284271247461903
+          }
+        ],
+        "selected": [
+          "3",
+          "4",
+          "5",
+          "7"
+        ],
+        "checks": 7,
+        "boundary": "Illustrative points from Fig. 5.3. Ward default resolves a tie at merge four differently from C++. The original Ward option reproduces the C++ tree. All seven original linkage and distance combinations checked."
+      }
+    }
+  },
+  "negativeControls": 3,
+  "evidence": {
+    "native-visit37": "d1f762bbc0d0e2da8f5e91a9ce67770d3033d651988d988a9f7a35d1878536bb",
+    "web-visit37": "104d2aa2652b79ae4a8f01d423c692961630e92d319800f7707ec6433342c9f7",
+    "seven34": "b7798bd7c349b2db0ee758a77db3fd41631a41a1401c943644be9eae795dcbd0"
+  },
+  "screenshots": {
+    "single-linkage37": "a83fc224befc4de862cbc4f22fe9cebae52f1e3bba8d64e2e3c0524c6670d8e3"
+  }
+}

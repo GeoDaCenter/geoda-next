@@ -1,0 +1,137 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "2/3": {
+      "sections": [
+        "2/3.2.2.2",
+        "2/3.2.2.3",
+        "2/3.3.2.2"
+      ],
+      "result": {
+        "rows": 261,
+        "fits": {
+          "smacof2": {
+            "fields": [
+              "V2",
+              "SM2"
+            ],
+            "n": 261,
+            "r2": 0.8314256732384686,
+            "slope": -0.6866948456436227
+          },
+          "smacof1": {
+            "fields": [
+              "V1",
+              "SM1"
+            ],
+            "n": 261,
+            "r2": 0.8936225791990106,
+            "slope": -0.5469882454062405
+          },
+          "power2": {
+            "fields": [
+              "V2",
+              "PW2"
+            ],
+            "n": 261,
+            "r2": 1,
+            "slope": 0.9999999999999992
+          },
+          "power1": {
+            "fields": [
+              "V1",
+              "PW1"
+            ],
+            "n": 261,
+            "r2": 1,
+            "slope": 0.9999999999999991
+          },
+          "pca2": {
+            "fields": [
+              "V2",
+              "PC2"
+            ],
+            "n": 261,
+            "r2": 1,
+            "slope": 1
+          },
+          "pca1": {
+            "fields": [
+              "V1",
+              "PC1"
+            ],
+            "n": 261,
+            "r2": 1,
+            "slope": -1
+          }
+        },
+        "keys": [
+          "1",
+          "103",
+          "147",
+          "149",
+          "152",
+          "156",
+          "157",
+          "163",
+          "165",
+          "166",
+          "170",
+          "176",
+          "180",
+          "185",
+          "191",
+          "192",
+          "193",
+          "194",
+          "197",
+          "199",
+          "201",
+          "202",
+          "207",
+          "218",
+          "227",
+          "231",
+          "246",
+          "249",
+          "260",
+          "266",
+          "270",
+          "271",
+          "277",
+          "282",
+          "290",
+          "309",
+          "318",
+          "320",
+          "332",
+          "361",
+          "41",
+          "422",
+          "427",
+          "428",
+          "457",
+          "70",
+          "8",
+          "83",
+          "94",
+          "96"
+        ],
+        "maxPowerError": 3.1444180592643534e-11,
+        "boundary": "Both classic solvers use the same orientation as PCA by default. Reversing V1 on export for classic and power MDS gives the signs in the book. This reflection preserves all distances."
+      }
+    }
+  },
+  "negativeControls": 8,
+  "evidence": {
+    "native-visit41": "f3aa8ca7cecfe69c7cfcb331ccea96a1b40aeccea7a0ff119e1ab09c906bf724",
+    "web-visit41": "2edc9f1ae6fccbd5c5a15a7bd59d23632949b8b6828361f96f386e121ce7450b",
+    "axes41": "1836ad28845d0f7cd3c8d58fdfcc0582bb6af6cc78dd6697b7cde78bf5282527"
+  },
+  "screenshots": {
+    "axes-smacof41": "e3666d352da3f8fab56f3b4bf7053c2039d9228f31df6b245406f24b29b1c347",
+    "axes-power41": "23a328c925d7e83483346ca79d0a0d7d4b78fd4a84b873a21eadaf3f8146675c",
+    "axes-pca41": "34b9c5df7244bfa3da7c1173f5663981473eeaf2919b32579c0461fbac2cd228"
+  }
+}

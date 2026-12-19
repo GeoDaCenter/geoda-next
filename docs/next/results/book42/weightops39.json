@@ -1,0 +1,373 @@
+{
+  "fixture": "77c871de2c8d790cc02b96f516694b1fa76a8bc8f188fc70f637d8b460f8a168",
+  "summary": {
+    "d73": {
+      "links": 5358,
+      "min": 0,
+      "max": 59,
+      "median": 13,
+      "density": 7.87,
+      "symmetric": true,
+      "isolated": [
+        "269",
+        "287"
+      ],
+      "fingerprint": "3f603fa7ae0512a3e3516b235e4a5346feb7bfd4a1895659fc8babadeae30d3c"
+    },
+    "k6": {
+      "links": 1566,
+      "min": 6,
+      "max": 6,
+      "median": 6,
+      "density": 2.3,
+      "symmetric": false,
+      "isolated": [],
+      "fingerprint": "2dc305a332dabc6cb083aa3ba2f17cce426a98de05199ca82b79db0cad89226d"
+    },
+    "intersection": {
+      "links": 1509,
+      "min": 0,
+      "max": 6,
+      "median": 6,
+      "density": 2.22,
+      "symmetric": false,
+      "isolated": [
+        "269",
+        "287"
+      ],
+      "fingerprint": "b699f0ccd8ad2c79ac51f5ae177d4e057f86ee9ca48363c73a750580dd1c4f9c"
+    },
+    "union": {
+      "links": 5415,
+      "min": 6,
+      "max": 59,
+      "median": 13,
+      "density": 7.95,
+      "symmetric": false,
+      "isolated": [],
+      "fingerprint": "cc860e7c385846fdae50dafdd91ca672a8fc8cd973dba38ade16d31601c67ab9"
+    },
+    "inclusive": {
+      "links": 1954,
+      "min": 6,
+      "max": 13,
+      "median": 7,
+      "density": 2.87,
+      "symmetric": true,
+      "isolated": [],
+      "fingerprint": "399c66bf4577c9c50a4f2a80819682bdb2575c1a53adae39223c55f0a532dfd8"
+    },
+    "mutual": {
+      "links": 1178,
+      "min": 0,
+      "max": 6,
+      "median": 5,
+      "density": 1.73,
+      "symmetric": true,
+      "isolated": [
+        "187",
+        "191",
+        "269"
+      ],
+      "fingerprint": "9ba39a65201a0cb0ecee72e320ef06fb9f20fa8db27971d78b643b44e455dd47"
+    },
+    "average": {
+      "links": 1954,
+      "min": 6,
+      "max": 13,
+      "median": 7,
+      "density": 2.87,
+      "symmetric": true,
+      "isolated": [],
+      "fingerprint": "399c66bf4577c9c50a4f2a80819682bdb2575c1a53adae39223c55f0a532dfd8"
+    },
+    "three": {
+      "links": 5462,
+      "min": 6,
+      "max": 59,
+      "median": 14,
+      "density": 8.02,
+      "symmetric": true,
+      "isolated": [],
+      "fingerprint": "3e89842ebb101b6ed06f25598711c316ce15c66109c50b33a4eb8cb04d7b48c5"
+    },
+    "source": {
+      "links": 783,
+      "min": 3,
+      "max": 3,
+      "median": 3,
+      "density": 1.15,
+      "symmetric": false,
+      "isolated": [],
+      "fingerprint": "c00e92f04d51dffa67ef815dbd0500de475498beac72f5ff9f8e3c6606a77ac7"
+    },
+    "random": {
+      "links": 783,
+      "min": 3,
+      "max": 3,
+      "median": 3,
+      "density": 1.15,
+      "symmetric": false,
+      "isolated": [],
+      "fingerprint": "6c8a1777eff60dc60c798c463607d7f5e1a2fb15494252ff737f0d7834442f08"
+    },
+    "alternate": {
+      "links": 783,
+      "min": 3,
+      "max": 3,
+      "median": 3,
+      "density": 1.15,
+      "symmetric": false,
+      "isolated": [],
+      "fingerprint": "53c571df4d5b513ba9cf9866a8bde9bffdabc390dd5b9376e13ec43e4c38b531"
+    },
+    "all": {
+      "links": 809,
+      "min": 3,
+      "max": 7,
+      "median": 3,
+      "density": 1.19,
+      "symmetric": false,
+      "isolated": [],
+      "fingerprint": "3b99847ac9f0d27ca0ace29f823dba4272c666d9ad7c5c2347f283bff7f76782"
+    }
+  },
+  "threshold": 124.65998120530925,
+  "ties": [
+    {
+      "source": "13",
+      "all": [
+        "128",
+        "265",
+        "299",
+        "430",
+        "431"
+      ],
+      "random": [
+        "265",
+        "299",
+        "430"
+      ],
+      "alternate": [
+        "128",
+        "265",
+        "431"
+      ]
+    },
+    {
+      "source": "22",
+      "all": [
+        "13",
+        "128",
+        "265",
+        "299",
+        "407",
+        "430",
+        "431"
+      ],
+      "random": [
+        "13",
+        "265",
+        "407"
+      ],
+      "alternate": [
+        "13",
+        "265",
+        "407"
+      ]
+    },
+    {
+      "source": "128",
+      "all": [
+        "13",
+        "265",
+        "299",
+        "430",
+        "431"
+      ],
+      "random": [
+        "265",
+        "430",
+        "431"
+      ],
+      "alternate": [
+        "265",
+        "299",
+        "430"
+      ]
+    },
+    {
+      "source": "265",
+      "all": [
+        "13",
+        "128",
+        "299",
+        "430",
+        "431"
+      ],
+      "random": [
+        "13",
+        "128",
+        "431"
+      ],
+      "alternate": [
+        "13",
+        "128",
+        "431"
+      ]
+    },
+    {
+      "source": "299",
+      "all": [
+        "13",
+        "128",
+        "265",
+        "430",
+        "431"
+      ],
+      "random": [
+        "13",
+        "430",
+        "431"
+      ],
+      "alternate": [
+        "128",
+        "265",
+        "430"
+      ]
+    },
+    {
+      "source": "300",
+      "all": [
+        "75",
+        "221",
+        "424",
+        "445"
+      ],
+      "random": [
+        "221",
+        "424",
+        "445"
+      ],
+      "alternate": [
+        "75",
+        "221",
+        "424"
+      ]
+    },
+    {
+      "source": "301",
+      "all": [
+        "9",
+        "185",
+        "189",
+        "260"
+      ],
+      "random": [
+        "9",
+        "185",
+        "189"
+      ],
+      "alternate": [
+        "9",
+        "189",
+        "260"
+      ]
+    },
+    {
+      "source": "392",
+      "all": [
+        "13",
+        "18",
+        "128",
+        "265",
+        "299",
+        "430",
+        "431"
+      ],
+      "random": [
+        "18",
+        "128",
+        "430"
+      ],
+      "alternate": [
+        "18",
+        "128",
+        "265"
+      ]
+    },
+    {
+      "source": "407",
+      "all": [
+        "13",
+        "22",
+        "128",
+        "265",
+        "299",
+        "430",
+        "431"
+      ],
+      "random": [
+        "13",
+        "22",
+        "431"
+      ],
+      "alternate": [
+        "22",
+        "265",
+        "430"
+      ]
+    },
+    {
+      "source": "430",
+      "all": [
+        "13",
+        "128",
+        "265",
+        "299",
+        "431"
+      ],
+      "random": [
+        "128",
+        "265",
+        "299"
+      ],
+      "alternate": [
+        "128",
+        "265",
+        "299"
+      ]
+    },
+    {
+      "source": "431",
+      "all": [
+        "13",
+        "128",
+        "265",
+        "299",
+        "430"
+      ],
+      "random": [
+        "13",
+        "128",
+        "265"
+      ],
+      "alternate": [
+        "13",
+        "128",
+        "299"
+      ]
+    }
+  ],
+  "negative": 8,
+  "first": {
+    "sum": 3.27863445,
+    "weighted": 0.5961153545454546,
+    "binary": 0.6185833714285714
+  },
+  "source": "assets/demo/ItalyBanks.geojson",
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "passed": true,
+  "comparisons": 42525,
+  "maxError": 0
+}

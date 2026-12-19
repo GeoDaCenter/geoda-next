@@ -1,8 +1,8 @@
-import React, {useState} from 'react';
+import React, {useMemo,useState} from 'react';
+import {pc,number,scoreSteps,summarizeInput,reportText,reportTables} from './pca35.mjs';
 
 const pct = n => (100*n).toFixed(2)+'%';
-const number = n => +n.toPrecision(7);
-const pc = i => 'PC'+(i+1);
+
 
 export function PcaSettings({fields,columns,change,solver,transform,onOptions}) {
   return <>
@@ -31,29 +31,57 @@ export function PcaAxes({axes,setAxes,fields}) {
   </div>
 }
 
-export function PcaResults({fields,options,run,fit,reversed}){
+function ScoreWorksheet({data,fields,result,transform,onSelect}){
+  const [component,pick]=useState(0);
+  const [row,show]=useState(0);
+  const [reverse,flip]=useState(false);
+  const [rank,sort]=useState(false);
+  const stats=useMemo(()=>summarizeInput(data.columns,fields),[data.columns,fields]);
+  const {rows,sum,score}=scoreSteps(data.columns,stats,result,transform,component,row,reverse);
+  if(rank)rows.sort((a,b)=>b.r2-a.r2);
+  return <div data-score-worksheet="">
+    <div className="abar">
+      <label>Component<select data-score-pc="" value={component} onChange={e=>pick(+e.target.value)}>
+        {fields.map((f,i)=><option value={i} key={f}>{pc(i)}</option>)}
+      </select></label>
+      <label>Row<input type="number" data-score-row="" min={1} max={data.keys.length} style={{width:84}}
+        value={row+1} onChange={e=>{const i=+e.target.value-1;if(Number.isInteger(i)&&i>=0&&i<data.keys.length)show(i)}}/></label>
+      <button type="button" data-score-link="" onClick={()=>onSelect([row],'replace')}>Select ID {data.keys[row]}</button>
+    </div>
+    <div className="abar">
+      <label><input type="checkbox" data-score-rank="" style={{width:15,minHeight:15}}
+        checked={rank} onChange={e=>sort(e.target.checked)}/> Rank by squared correlation</label>
+      <label><input type="checkbox" data-score-sign="" style={{width:15,minHeight:15}}
+        checked={reverse} onChange={e=>flip(e.target.checked)}/> Reverse sign in worksheet</label>
+    </div>
+    <p>Both solvers orient the first nonzero loading positively. Reversing all signs for a component
+      changes its scores and leaves squared correlations unchanged.</p>
+    <div style={{overflow:'auto'}}><table aria-label="Score calculation">
+      <thead><tr><th>Variable</th><th>Value</th><th>{transform==='z'?'Z':'Centered'}</th>
+        <th>Loading</th><th>Product</th><th>r²</th></tr></thead>
+      <tbody>{rows.map(({field,value,input,loading,product,r2})=>
+        <tr key={field} data-score-name={field} data-score-r2={r2} data-score-product={product}>
+          <th scope="row">{field}</th>
+          {[value,input,loading,product].map((v,i)=><td key={i} title={String(v)}>{number(v)}</td>)}
+          <td title={String(r2)} style={{background:'linear-gradient(to right,#bfe6df '+pct(r2)+',transparent 0)'}}>{(100*r2).toFixed(1)}%</td>
+        </tr>)}</tbody>
+    </table></div>
+    <p>Sum of products <b data-score-sum={sum}>{number(sum)}</b> · {pc(component)} score <b data-score-value={score}>{number(score)}</b></p>
+  </div>
+}
+
+export function PcaResults({fields,options,run,fit,reversed,data,result,onSelect}){
   const [count,setCount]=useState(fit.recommended);
   const [names,setNames]=useState(null);
   const [mirror,setMirror]=useState(0);
   const [busy,wait]=useState(false);
   const [error,fail]=useState('');
   const [menu,showMenu]=useState(false);
-  const matrices = [
-    ['Variance decomposition',[
-      ['Standard deviation',...fit.eigenvalues.map(Math.sqrt)],
-      ['Eigenvalues',...fit.eigenvalues],
-      ['Proportion',...fit.proportion],
-      ['Cumulative proportion',...fit.cumulative]
-    ]],
-    ...[['Variable Loadings',fit.loadings],['Squared correlations',fit.squared]]
-      .map(([label,values])=>[label,fields.map((f,i)=>[f,...values.map(col=>col[i])])])
-  ];
+  const [preview,showText]=useState(false);
+  const [worksheet,showSheet]=useState(false);
+  const matrices=reportTables(fields,fit);
+  const text=reportText(fields,fit,options,matrices);
   function download() {
-    const text = ['PCA · '+fit.solver+' · '+(options.transform==='z'?'Standardize (Z)':'Demean'),
-      'GeoDa suggested count: '+fit.recommended,'First count reaching 95%: '+fit.reaches95,
-      ...(options.transform==='z'?['Kaiser criterion: '+fit.kaiser]:[]),
-      ...matrices.flatMap(([label,rows])=>[label,['Variable',...fields.map((_,i)=>pc(i))].join('\t'),
-        ...rows.map(([name,...values])=>[name,...values.map(number)].join('\t'))])].join('\n');
     const link=document.createElement('a');
     link.download='PCA-results.txt';
     link.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));
@@ -103,9 +131,17 @@ export function PcaResults({fields,options,run,fit,reversed}){
       </div>
       {error && <p role="alert">{error}</p>}
     </fieldset>}
-    <div onContextMenu={e=>{e.preventDefault();showMenu(true)}}>
+    {data&&<details data-score-panel="" onToggle={e=>showSheet(e.currentTarget.open)}>
+      <summary>Calculate a component score</summary>
+      {worksheet&&<ScoreWorksheet key={JSON.stringify(fields)} {...{data,fields,result,onSelect}} transform={options.transform}/>}
+    </details>}
+    <div data-pca-summary="" onContextMenu={e=>{e.preventDefault();showMenu(true)}}>
       {menu && <div className="abar"><button onClick={download}>Save Results as Text</button>
+        <button type="button" data-summary-preview="" onClick={()=>{showText(true);showMenu(false)}}>Preview Text</button>
         <button onClick={()=>showMenu(false)}>Cancel</button></div>}
+      {preview&&<div><textarea aria-label="PCA text summary" readOnly value={text}
+        style={{width:'100%',height:180,whiteSpace:'pre'}} onFocus={e=>e.target.select()}/>
+        <button type="button" onClick={()=>showText(false)}>Close Preview</button></div>}
       {matrices.map(([label,rows])=><details key={label} open={label==='Variance decomposition' && fields.length>2}>
         <summary>{label}</summary>
         <div style={{overflow:'auto',marginBottom:10}}>

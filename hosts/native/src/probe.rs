@@ -1,5 +1,5 @@
 // Exercise actual window surface textures only in the optional diagnostic build.
-use crate::model::Kind;
+use crate::model::{Data, Kind, Layout};
 use wgpu as g;
 // Only diagnostics capture the unselected surface and the first warmup
 // brush. Preserve the original M7 filenames in the repeated-view test.
@@ -29,6 +29,9 @@ pub struct Capture {
     height: u32,
     pitch: u32,
     kind: Kind,
+    layout: Layout,
+    dpi: f32,
+    base: Option<tiny_skia::Pixmap>,
 }
 impl Capture {
     pub fn encode(
@@ -36,6 +39,9 @@ impl Capture {
         encoder: &mut g::CommandEncoder,
         tex: &g::Texture,
         kind: Kind,
+        layout: Layout,
+        dpi: f32,
+        base: Option<tiny_skia::Pixmap>,
     ) -> Self {
         let width = tex.width();
         let height = tex.height();
@@ -64,15 +70,19 @@ impl Capture {
             height,
             pitch,
             kind,
+            layout,
+            dpi,
+            base,
         }
     }
     pub fn check(
         self,
         device: &g::Device,
-        selected: usize,
+        data: &Data,
         strict_map: bool,
         dump: Option<(&str, usize)>,
     ) {
+        let selected = data.table.store.count();
         let s = self.buffer.slice(..);
         s.map_async(g::MapMode::Read, |result| result.unwrap());
         device.poll(g::Maintain::Wait);
@@ -102,7 +112,7 @@ impl Capture {
             for (px, bgra) in out.chunks_exact_mut(4).zip(row.chunks_exact(4)) {
                 px.copy_from_slice(&[bgra[2], bgra[1], bgra[0], bgra[3]]);
                 // Red high-high and pink low-high are not selection orange.
-                if px[0] > 225 && (83..=117).contains(&px[1]) && px[2] < 53 {
+                if highlight(px) {
                     orange += 1
                 }
             }
@@ -110,12 +120,37 @@ impl Capture {
         // Hidden, translucent or occluded map features are tested separately
         // at known witness pixels instead of by a fixed orange pixel count.
         if !self.kind.is_map() || strict_map {
-            assert_eq!(
-                selected > 0,
-                orange > 32,
-                "wrong highlight pixels in {:?}",
-                self.kind
-            );
+            if self.kind == Kind::Map
+                && selected > 0
+                && (orange <= 32 || self.base.is_some())
+                && !data.polygons.is_empty()
+            {
+                let ids = crate::polygon::raster(
+                    &data.polygons,
+                    self.layout,
+                    self.dpi,
+                    self.width,
+                    self.height,
+                );
+                let covered = polygon_match(
+                    &ids,
+                    image.data(),
+                    data.table.store.bits(),
+                    self.base.as_ref().map(|p| (p.data(), data.map_opacity())),
+                );
+                assert!(
+                    covered > 0,
+                    "missing or misplaced polygon selection, orange={orange}"
+                );
+                eprintln!("PIXELS checked all {covered} polygon interior pixels");
+            } else {
+                assert_eq!(
+                    selected > 0,
+                    orange > 32,
+                    "wrong highlight pixels in {:?}, orange={orange}",
+                    self.kind
+                );
+            }
         }
         if let Ok(path) = std::env::var("GEODA_CAPTURE") {
             image
@@ -126,5 +161,96 @@ impl Capture {
                 .unwrap()
         }
         eprintln!("PIXELS {:?} selected={selected} orange={orange}", self.kind);
+    }
+}
+
+// A small polygon's entire interior can occupy fewer than 33 pixels. In
+// this case require every selected interior pixel at its exact location,
+// with no orange outside the selection. Ignore only the 1-pixel outline.
+// Translucent active shapes must match the alpha blend with the underlying
+// map at the corresponding pixel. This path only exists for diagnostics.
+fn polygon_match(
+    ids: &tiny_skia::Pixmap,
+    rgba: &[u8],
+    flags: &[u8],
+    base: Option<(&[u8], f32)>,
+) -> usize {
+    let width = ids.width() as usize;
+    let len = ids.data().len() / 4;
+    let id = |p: usize| {
+        let x = &ids.data()[4 * p..4 * p + 3];
+        u32::from_le_bytes([x[0], x[1], x[2], 0]) as usize
+    };
+    let mut interior = 0;
+    for (p, px) in rgba.chunks_exact(4).enumerate() {
+        let v = id(p);
+        let selected = v > 0 && flags[v - 1] != 0;
+        if !selected {
+            if highlight(px) {
+                return 0;
+            }
+            continue;
+        }
+        if p >= width
+            && p + width < len
+            && p % width != 0
+            && p % width != width - 1
+            && [p - 1, p + 1, p - width, p + width]
+                .iter()
+                .all(|&q| id(q) == v)
+        {
+            if let Some((bg, alpha)) = base {
+                for (ch, value) in [255., 99.45, 19.125].into_iter().enumerate() {
+                    let expected = bg[4 * p + ch] as f32 * (1. - alpha) + value * alpha;
+                    if (px[ch] as f32 - expected).abs() > 1.5 {
+                        return 0;
+                    }
+                }
+            } else if !highlight(px) {
+                return 0;
+            }
+            interior += 1;
+        }
+    }
+    interior
+}
+fn highlight(px: &[u8]) -> bool {
+    px[0] > 225 && (83..=117).contains(&px[1]) && px[2] < 53
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn small_polygon_match(ids: &tiny_skia::Pixmap, rgba: &[u8], flags: &[u8]) -> usize {
+        polygon_match(ids, rgba, flags, None)
+    }
+    #[test]
+    fn small_selection_needs_actual_coverage() {
+        let mut ids = tiny_skia::Pixmap::new(7, 7).unwrap();
+        for y in 1..=5 {
+            for x in 1..=5 {
+                ids.data_mut()[4 * (7 * y + x)] = 1;
+            }
+        }
+        let mut image = vec![0; 7 * 7 * 4];
+        assert_eq!(small_polygon_match(&ids, &image, &[1]), 0);
+        for y in 2..=4 {
+            for x in 2..=4 {
+                let pos = 4 * (7 * y + x);
+                image[pos..pos + 4].copy_from_slice(&[255, 99, 19, 255]);
+            }
+        }
+        assert_eq!(small_polygon_match(&ids, &image, &[1]), 9);
+        let base = vec![255; image.len()];
+        let blended: Vec<_> = image
+            .iter()
+            .map(|&x| ((x as u16 + 255) / 2) as u8)
+            .collect();
+        assert_eq!(polygon_match(&ids, &blended, &[1], Some((&base, 0.5))), 9);
+        assert_eq!(polygon_match(&ids, &blended, &[1], Some((&base, 0.6))), 0);
+        image[..4].copy_from_slice(&[255, 99, 19, 255]);
+        assert_eq!(small_polygon_match(&ids, &image, &[1]), 0);
+        image[..4].fill(0);
+        image[4 * (7 * 3 + 3)] = 0;
+        assert_eq!(small_polygon_match(&ids, &image, &[1]), 0);
     }
 }

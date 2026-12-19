@@ -1,0 +1,30 @@
+{
+  "passed": true,
+  "neighbors": {
+    "passed": true,
+    "isolates": [
+      "269",
+      "287"
+    ],
+    "none": 0,
+    "knn": 12,
+    "connected": 259,
+    "window": {
+      "sum": 0.733908521,
+      "window": 1.204542535
+    },
+    "rates": {
+      "oaxaca_q": 0.103271126,
+      "oaxaca_k6": 0.113559322,
+      "oaxaca_idk6": 0.113559322,
+      "block": 0.053500614
+    },
+    "municipality": [
+      "20001"
+    ],
+    "queen": 6,
+    "ID_EVENT": 62.257720281,
+    "ID_BASE": 518.465111341,
+    "ratio": 0.120080829
+  }
+}

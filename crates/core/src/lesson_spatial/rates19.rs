@@ -65,6 +65,35 @@ pub(super) fn rates(
     smooth(method, ds, fields, options, None)
 }
 
+// Compare a mapped rate with the crude one, retaining source slots so a
+// click on a range endpoint is a normal linked selection. Correlation is
+// undefined for a constant series, including a completely pooled estimate.
+fn comparison(raw: &[f64], mapped: &[f64]) -> Value {
+    let extrema = |x: &[f64]| {
+        let mut min = 0;
+        let mut max = 0;
+        for (i, &value) in x.iter().enumerate() {
+            if value < x[min] {
+                min = i;
+            }
+            if value > x[max] {
+                max = i;
+            }
+        }
+        [min, max]
+    };
+    let (a, b) = (mean(raw), mean(mapped));
+    let (mut aa, mut bb, mut cross) = (0., 0., 0.);
+    for (&x, &y) in raw.iter().zip(mapped) {
+        let (dx, dy) = (x - a, y - b);
+        aa += dx * dx;
+        bb += dy * dy;
+        cross += dx * dy;
+    }
+    let r = cross / (aa.sqrt() * bb.sqrt());
+    json!({"raw":extrema(raw),"mapped":extrema(mapped),"correlation":r.is_finite().then(||r.clamp(-1.,1.))})
+}
+
 pub(super) fn smooth(
     method: &str,
     ds: &Dataset,
@@ -167,7 +196,8 @@ pub(super) fn smooth(
         json!({"metrics":{"总体率":pooled,"县均值":avg,"断点":breaks},
         "map":{"legend":legend,"classes":classes},
         "rate":{"events":sample.events.iter().sum::<f64>(),"population":sample.base.iter().sum::<f64>(),
-          "reference":global.0,"variance":global.1,"weights":weights,"scale":scale},
+          "reference":global.0,"variance":global.1,"weights":weights,"scale":scale,
+          "comparison":comparison(&sample.raw,&first)},
         "groups":groups,"values":first}),
     )
 }

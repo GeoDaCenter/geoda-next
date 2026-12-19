@@ -103,6 +103,15 @@ export function Calculator17({fields, settings, update, warning, client, stats})
       </label>
       {mode!=='special' && operand('x',mode==='univariate' ? 'Variable':'Left variable',x,'a',a)}
       {mode==='bivariate' && operand('y','Right variable',y,'b',b)}
+      {op==='shuffle' && <>
+        <label><input type="checkbox" id="calc-fixed-shuffle" checked={!!settings.fixedShuffle}
+          onChange={e=>change({fixedShuffle:e.target.checked,shuffleSeed:settings.shuffleSeed??'123456789'})}/>Use specified seed</label>
+        {settings.fixedShuffle&&<label>Seed
+          <input id="calc-shuffle-seed" type="number" min="0" max="4294967295" step="1"
+            value={settings.shuffleSeed} onChange={e=>change({shuffleSeed:e.target.value})}/>
+        </label>}
+        {settings.fixedShuffle&&<small className="tool-wide">Repeatable for the same source row order. Grouped periods move together.</small>}
+      </>}
       {op==='normal' && <>{constant('a','Mean',a)}{constant('b','Standard deviation',b)}</>}
       {(warning || hints[op]) && <small className="tool-wide" role={warning?'alert':undefined}>
         {warning || hints[op]}

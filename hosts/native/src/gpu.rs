@@ -1140,6 +1140,12 @@ impl Gpu {
                     &mut blit,
                     &frame.texture,
                     v.kind,
+                    v.layout,
+                    dpi,
+                    (dump.is_none() && v.kind == Kind::Map && data.layers.len() == 1
+                        && !data.polygons.is_empty() && data.map_opacity() < 1.
+                        && data.table.store.count() > 0)
+                        .then(|| base.scene_image(v.kind, v.layout, dpi, v.layer, data, &v.scene)),
                 ));
             }
             frames.push(frame);
@@ -1161,10 +1167,11 @@ impl Gpu {
         for (i, capture) in captures.into_iter().enumerate() {
             let strict_map = data.layers.len() <= 1
                 && data.table.dataset().epsg != 0
+                && (data.map_opacity() == 1. || (!data.polygons.is_empty() && data.map_opacity() > 0.))
                 && data.layers.iter().all(|l| l.visible && l.opacity == 1.);
             capture.check(
                 &self.device,
-                data.table.store.count(),
+                data,
                 strict_map,
                 dump.map(|stage| (stage, i)),
             )
@@ -1213,7 +1220,7 @@ mod tests {
             .unwrap(),
         )
         .unwrap();
-        let base = Base::load(data.extent);
+        let base = Base::load(&data);
         let a = data.analysis.as_ref().unwrap();
         for size in [[384., 280.], [620., 363.]] {
             for (kind, legend) in [

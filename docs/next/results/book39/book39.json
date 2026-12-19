@@ -1,0 +1,142 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/4": {
+      "sections": [
+        "1/4.5.3",
+        "1/4.5.3.1"
+      ],
+      "result": {
+        "passed": true,
+        "source": "Natural Earth",
+        "city": "Fortaleza",
+        "counts": [
+          9,
+          36,
+          66,
+          67,
+          6
+        ],
+        "keys": [
+          "2301703",
+          "2305605",
+          "2307601",
+          "2308906",
+          "2312502",
+          "2313104"
+        ],
+        "transparency": [
+          0.69,
+          0.4
+        ],
+        "opacity": [
+          0.31,
+          0.6,
+          1
+        ]
+      }
+    },
+    "1/13": {
+      "sections": [
+        "1/13.2.3",
+        "1/13.3.1",
+        "1/13.3.2"
+      ],
+      "result": {
+        "Chicago": [
+          0.601129005163678,
+          0.16806002065564918
+        ],
+        "same": 8,
+        "selected": [
+          "27",
+          "30",
+          "67",
+          "68"
+        ],
+        "illustrative": {
+          "IID": -0.13808195874633045,
+          "POSITIVE": 0.5304085079662078,
+          "NEGATIVE": -0.7907250347746401
+        }
+      }
+    },
+    "2/3": {
+      "sections": [
+        "2/3.4.1",
+        "2/3.4.2",
+        "2/3.4.3"
+      ],
+      "result": {
+        "region": 63,
+        "pair": {
+          "ids": [
+            "268"
+          ],
+          "distance": [
+            0.1471335192984809
+          ],
+          "full": [
+            0.1471335192984809
+          ],
+          "current": [
+            0.1471335192984809
+          ],
+          "selected": 2,
+          "keys": [
+            "250",
+            "268"
+          ]
+        },
+        "rotate": {
+          "ids": [
+            "422",
+            "8",
+            "266"
+          ],
+          "distance": [
+            0.21436028655686293,
+            0.2570355594583174,
+            0.3133581615613279
+          ],
+          "full": [
+            3.9723183718728854,
+            5.008605799950571,
+            6.143789478441225
+          ],
+          "current": [
+            3.9679137814912657,
+            5.004212380141394,
+            6.143642422767272
+          ],
+          "selected": 4,
+          "keys": [
+            "266",
+            "41",
+            "422",
+            "8"
+          ]
+        },
+        "boundary": "The figures omit selected IDs. The region uses all records with REGCODE 4. Deterministic examples use neighbors of IDs 250 and 41. The five close values are within 0.1 sample SD; this is an explicit exercise criterion."
+      }
+    }
+  },
+  "negativeControls": 6,
+  "evidence": {
+    "native-visit39": "bb49143c19476f8c840c79c3d0d881aca822738ba50c6f28e87e975fd3a8662a",
+    "web-visit39": "465ae01e3f32aca54bdf8f4157ec0728f6be48e6c86a0b2df37e84cbb71b1f03",
+    "viz36": "aa75db6f960fdd528bd87cfaed1bdca35fc5a2b58561f6d9a15aa6b2a07e38cf",
+    "shuffle39": "7aebfab6b2838550cd7eaca2593ae05df3089b58919f5dbe0fa08427ed0695d0",
+    "grid39": "37e482c719ef4cc29c8c283d1c8911cd7a5a94ee91cdf32db0d17c46d36c85b0"
+  },
+  "screenshots": {
+    "basemap-settings39": "69e2c10f90b5bfc483372075a9a6e629782f869c2b4c9e7251c6077c54936689",
+    "mds-region39": "eef15f17bc15e036584ddf69edfa752321337679ded087b46d32be83e146b914",
+    "mds-pair39": "d587ea50441a308116d1ce4deb3f9bd486a91c287cb7bbff06dd06227ce1a7ff",
+    "mds-pcp39": "a3ad78d3c45bb3acbfd67d24612e9d9a46a5b270e05ced0dd9b92370ea36991b",
+    "mds-rotate39": "7520502ddb866f665a8a262cfa3b7293bc07d42562d1e3fbe76fa4d56616f3ad",
+    "compare-shuffle39": "41e441b89c2dc95b11eee60b88f0eddd9e0ef20c5fabd7641b9b44885a5c82d1",
+    "grid-shuffle39": "efa5e2d6d919c5cb5e1ae365b917c3402c31a532b6e3d710ae997b4eb96f2976"
+  }
+}

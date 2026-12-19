@@ -6,10 +6,11 @@ import {movieFrame,nextFrame,circleLayout,matchLegend} from './statmaps19.mjs';
 import {moveCategory,transpose} from './legend34.mjs';
 import {compactLegend} from './Theme.jsx';
 import maps from './statmaps19.json';
+import {Compare34} from './Compare34.jsx';
 
 const format=x=>x==null?'No data':Number(x.toFixed(6)).toLocaleString('en-US',{maximumFractionDigits:6});
 
-function Panel({title,layout,style,keys,links,selected,values}){
+function Panel({title,layout,style,keys,links,selected,values,compare}){
   const {locations,areas,radius}=layout;
   const {classes,legend}=style;
   const compact=compactLegend(legend);
@@ -43,16 +44,17 @@ function Panel({title,layout,style,keys,links,selected,values}){
     </svg>
     <div className="stat-legend" aria-label={title+' legend'}>
       {order.map((i,j)=><div key={i} {...(style.codes?moveCategory(drag,i,order,swap):{})}>
+        {compare?<span style={{display:'block',width:14,height:14,borderRadius:3,background:fill(i)}}/>:
         <input type="color" aria-label={'Change color of '+legend[i].label}
           value={fill(i).startsWith('#')?fill(i):'#647189'} style={{background:fill(i)}}
-          onChange={e=>paint({...colors,[i]:e.target.value})}/>
+          onChange={e=>paint({...colors,[i]:e.target.value})}/>}
         <button type="button" data-bin={i} data-count={legend[i].count} data-active={n[i]}
           title={legend[i].label} disabled={!legend[i].count}
           onClick={e=>links.onSelect(classes.flatMap((c,index)=>c===i?[index]:[]),e.shiftKey?'add':'replace')}>
           <span>{legend[i].label.replace(/[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?/g,compact)}</span><b>{n[i]?n[i]+'/':''}{legend[i].count}</b>
         </button>
-        <button disabled={!j} aria-label="Move category up" onClick={()=>swap(i,order[j-1])}>↑</button>
-        <button disabled={j===order.length-1} aria-label="Move category down" onClick={()=>swap(i,order[j+1])}>↓</button>
+        {!compare&&<><button disabled={!j} aria-label="Move category up" onClick={()=>swap(i,order[j-1])}>↑</button>
+        <button disabled={j===order.length-1} aria-label="Move category down" onClick={()=>swap(i,order[j+1])}>↓</button></>}
       </div>)}
     </div>
   </div>;
@@ -102,10 +104,10 @@ function Movie({result,keys,links,field}){
 }
 
 function Tool({kind,state,owner,send,query,onClose,meta,outline}){
-  const movie=kind==='movie',cart=kind==='cartogram',match=kind==='colocation';
+  const movie=kind==='movie',cart=kind==='cartogram',match=kind==='colocation',compare=kind==='compare';
   const columns=match?meta.integer:meta.fields;
   const [x,choose]=useState(()=>{
-    const initial=match?['zika_d','mic_d']:movie?['sanitation','infra']:['housing','housing'];
+    const initial=compare?['pop','popdens']:match?['zika_d','mic_d']:movie?['sanitation','infra']:['housing','housing'];
     return initial.map((f,i)=>columns.includes(f)?f:columns[i]||columns[0]||'');
   });
   const [descending,desc]=useState(false),[iterations,improve]=useState(100),[style,shade]=useState('box15');
@@ -142,7 +144,7 @@ function Tool({kind,state,owner,send,query,onClose,meta,outline}){
   },[settings]);
   const layout=useMemo(()=>outline?mapLayout(outline):data?circleLayout(data):null,[outline,cart&&data]);
   const selected=new Set(state.selectedSlots||[]);
-  const fields=match?['Variable 1','Variable 2']:movie?['Variable','Compare with']:['Circle Size','Circle Color'];
+  const fields=match?['Variable 1','Variable 2']:(movie||compare)?['Variable','Compare with']:['Circle Size','Circle Color'];
   async function save(){
     if(!data||busy)return;
     wait(true);fail('');
@@ -150,11 +152,11 @@ function Tool({kind,state,owner,send,query,onClose,meta,outline}){
     catch(e){fail(e.message);}
     finally{wait(false);}
   }
-  const panels=data?movie?[data.left,data.right]:cart?[data.color]:[{...data,legend:matchLegend(data)}]:[];
+  const panels=data?(movie||compare)?[data.left,data.right]:cart?[data.color]:[{...data,legend:matchLegend(data)}]:[];
   return <div className="stat-view" data-study={kind} data-count={selected.size} data-revision={state.rev}>
     <style>{css}</style>
     <section>{panels.length?panels.map((p,i)=><Panel key={i+JSON.stringify(settings)} title={match?x.join(' ∩ '):cart?x[0]+' · '+x[1]:x[i]}
-      style={p} values={cart?data.size:p.values} {...{layout,selected,links}} keys={meta.keys}/>):
+      style={p} compare={compare} values={cart?data.size:p.values} {...{layout,selected,links}} keys={meta.keys}/>):
       <span role="status">{error?'Check map options.':'Preparing map…'}</span>}</section>
     <aside>
       <h2>{maps[kind]}</h2><small>{state.name} · {selected.size} selected</small>
@@ -163,6 +165,7 @@ function Tool({kind,state,owner,send,query,onClose,meta,outline}){
           <select data-stat-field={i} value={value} onChange={e=>{choose(x.map((v,j)=>i===j?e.target.value:v));improve(100);}}>
             {columns.map(c=><option key={c} disabled={match&&x.includes(c)&&c!==value}>{c}</option>)}
           </select></label>)}
+        {compare&&<Compare34 result={data} onSelect={links.onSelect} {...{x,selected,style,shade}}/>}
         {match&&<>
           <div className="stat-row">
             <button disabled={x.length>=Math.min(columns.length,16)} onClick={()=>choose([...x,columns.find(c=>!x.includes(c))])}>Add Variable</button>

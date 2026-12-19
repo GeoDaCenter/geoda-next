@@ -1,4 +1,5 @@
 import React,{useMemo,useState,useEffect,useRef} from 'react';
+import {LinkRange} from './WeightLab35.jsx';
 import {useBrush,useMapBrush} from './Brush.jsx';
 
 export function histogram(rows){
@@ -89,6 +90,17 @@ function MapView({result,data,graph,selected,onSelect,onPreview,onCancel}){
   const {centers,paths}=useMemo(()=>layout(data.geometry),[data.geometry]);
   const {matrix:{neighbors:rows},ids,colors}=result;
   const [focus,setFocus]=useState(null);
+  const [minimum,setMinimum]=useState('');
+  const knn=graph&&result.entry.kind==='distance'&&result.entry.params.method==='knn'&&!!result.matrix.values;
+  const marked=useMemo(()=>{
+    if(!knn||minimum==='')return '';
+    const list=[];
+    rows.forEach((row,i)=>row.forEach((j,p)=>{
+      if(i!==j&&centers[i]&&centers[j]&&result.matrix.values[i][p]>=+minimum)
+        list.push('M'+centers[i]+'L'+centers[j]);
+    }));
+    return list.join('');
+  },[knn,minimum,result,centers,rows]);
   const held=useRef(false);
   const [edge,setEdge]=useState('#151f29'),[width,setWidth]=useState('1');
   const [fill,setFill]=useState('#ffbd59'),[outline,setOutline]=useState('#8f5512');
@@ -137,6 +149,7 @@ function MapView({result,data,graph,selected,onSelect,onPreview,onCancel}){
       <button disabled={zoom<=1} aria-label="Zoom out" onClick={()=>setZoom(Math.max(1,zoom/1.4))}>−</button>
       <button disabled={zoom>=8} aria-label="Zoom in" onClick={()=>setZoom(zoom*1.4)}>+</button>
     </div>
+    {knn&&<LinkRange {...{result,minimum,setMinimum,onSelect}}/>}
     <div className="wm-viewport">
       <svg {...brush.bind} viewBox="0 0 584 370" width={zoom*100+'%'} height={zoom*100+'%'} aria-label={graph?'Connectivity Graph':'Connectivity Map'}
         onPointerMove={e=>{brush.bind.onPointerMove(e);over(e)}} onPointerLeave={leave}
@@ -154,6 +167,7 @@ function MapView({result,data,graph,selected,onSelect,onPreview,onCancel}){
           <title>{ids[i]} · {rows[i].length} neighbors</title></path>)}
         {graph&&<>
           <path d={lines} fill="none" stroke={edge} strokeWidth={+width} pointerEvents="none"/>
+          {marked&&<path data-links35="" d={marked} fill="none" stroke="#0072d4" strokeWidth="2.4" pointerEvents="none"/>}
           {centers.map((p,i)=>p&&<circle key={i} data-slot={i} data-related={around.has(i)} cx={p[0]} cy={p[1]}
             r={active.has(i)?4:around.has(i)?3:2} fill={active.has(i)?'#f3621c':around.has(i)?fill:edge}>
             <title>{ids[i]} · {rows[i].length} neighbors</title></circle>)}

@@ -1,0 +1,84 @@
+// GeoDa VariableSettingsDlg uses three or four independent list boxes.
+// The third list also sets the fourth. A subsequent color choice overrides it.
+import React,{useLayoutEffect,useMemo,useRef,useState} from 'react';
+
+export function Variables40({kind,data,columns,initial,apply,cancel}) {
+  const bubble=kind==='bubble';
+  const labels=bubble?['X-Axis','Y-Axis','Bubble Size','Bubble Color']:['X','Y','Z'];
+  const title=bubble?'Bubble Chart Variables':'3D Scatter Plot Variables';
+  const [values,set]=useState(initial);
+  const [sorted,sort]=useState(false);
+  const fields=useMemo(()=>sorted?columns.slice().sort((a,b)=>a.localeCompare(b,undefined,
+    {numeric:true,sensitivity:'base'})):columns,[columns,sorted]);
+  const dialog=useRef(null);
+  useLayoutEffect(()=>{
+    const el=dialog.current;
+    el.showModal();
+    return ()=>el.close();
+  },[]);
+  useLayoutEffect(()=>{
+    for(const list of dialog.current.querySelectorAll('select')){
+      list.selectedOptions[0]?.scrollIntoView({block:'nearest'});
+    }
+  },[values,sorted]);
+  const n=useMemo(()=>{
+    const used=values.slice(0,3).filter(Boolean).map(name=>data.columns[name]);
+    let valid=0;
+    for(let i=0;i<data.keys.length;i++)if(used.every(c=>Number.isFinite(c[i])))valid++;
+    return valid;
+  },[values,data]);
+  const choose=(i,value)=>{
+    const next=values.slice();
+    next[i]=value;
+    if(bubble&&i===2&&value)next[3]=value;
+    set(next);
+  };
+  const submit=e=>{e.preventDefault();if(n)apply(values)};
+  return <dialog ref={dialog} data-variables40={kind} aria-label={title}
+    onCancel={e=>{e.preventDefault();cancel()}} onContextMenu={e=>e.stopPropagation()}>
+    <style>{`
+      .m20 [data-variables40]{padding:18px;box-sizing:border-box;color:#223e58;background:white;
+        width:min(${bubble?700:550}px,95vw);max-width:95vw;max-height:92vh;overflow:auto;
+        border:1px solid #c4d2df;border-radius:12px;box-shadow:0 15px 55px #112d4433;
+        font:500 13px system-ui;-webkit-app-region:no-drag}
+      .m20 [data-variables40]::backdrop{background:#142e4642}
+      .m20 [data-variables40] h2{font:650 18px system-ui;color:#174475;margin:0}
+      .m20 [data-variables40] p{font:500 12px system-ui;color:#49687c;margin:8px 0 12px;white-space:normal}
+      .m20 .vars40-grid{display:grid;grid-template-columns:repeat(${labels.length},minmax(0,1fr));gap:9px}
+      .m20 .vars40-grid label{display:grid;gap:6px;min-width:0;font-weight:600;color:#2b556b}
+      .m20 .vars40-grid select{width:100%;max-width:none;min-width:0;font:500 13px system-ui;
+        height:clamp(100px,42vh,244px);border:1px solid #b7cbda;border-radius:6px;padding:3px;background:#fbfdff;color:#254158}
+      .m20 .vars40-grid option{padding:3px 6px;border-radius:3px}
+      .m20 .vars40-grid option:checked{background:#157673;color:white}
+      .m20 [data-variables40] footer{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+      .m20 [data-variables40] footer label{margin-right:auto;display:flex;gap:5px;align-items:center}
+      .m20 [data-variables40] button{padding:5px 13px;min-width:68px}
+      .m20 [data-variables40] button[type=submit]{background:#00746f;color:white;border-color:#00746f}
+      @media(max-width:510px){.m20 .vars40-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+        .m20 .vars40-grid select{height:25vh}}
+    `}</style>
+    <form onSubmit={submit}>
+      <h2>{title}</h2>
+      <p>{data.name} · <output data-usable={n}>{n.toLocaleString()} of {data.keys.length.toLocaleString()} observations</output></p>
+      <div className="vars40-grid">
+        {labels.map((label,i)=><label key={label}>{label}
+          <select aria-label={label} data-variable={i} value={values[i]} size="10"
+            onChange={e=>choose(i,e.target.value)} onDoubleClick={submit}
+            onKeyDown={e=>{if(e.key==='Enter')submit(e)}}>
+            {bubble&&i===2&&<option value="">Constant</option>}
+            {fields.map(field=><option key={field} value={field}>{field}</option>)}
+          </select>
+        </label>)}
+      </div>
+      <p>{!n?'The selected variables have no complete observations.':bubble?
+        'Size also sets the color. Choose another color variable to show a fourth dimension.':
+        'X and Z are horizontal. Y is vertical. Double-click a variable to confirm.'}</p>
+      <footer>
+        <label><input type="checkbox" data-variable-sort="" checked={sorted}
+          onChange={e=>sort(e.target.checked)}/>Sort variables</label>
+        <button type="button" data-variable-cancel="" onClick={cancel}>Cancel</button>
+        <button type="submit" data-variable-ok="" disabled={!n}>OK</button>
+      </footer>
+    </form>
+  </dialog>;
+}

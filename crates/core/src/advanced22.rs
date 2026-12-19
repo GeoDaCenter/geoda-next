@@ -162,7 +162,9 @@ pub fn transform(ds: &Dataset, entry: &Entry, params: &Value) -> Result<Value, S
         .numeric_buffer(&opts.x)
         .ok_or("Choose a numeric variable.")?;
     let kernel = entry.params["family"] == "kernel" || entry.params["format"] == "kwt";
-    let continuous = entry.matrix.values.is_some() && entry.kind != "distance" && !opts.binary;
+    let continuous = entry.matrix.values.is_some()
+        && (entry.kind != "distance" || entry.params["method"] == "average")
+        && !opts.binary;
     let standard = opts.standard.unwrap_or(!continuous);
     let diagonal = opts.diagonal.unwrap_or(kernel);
     if kernel && (standard || !diagonal || opts.binary || opts.median) {

@@ -1,0 +1,67 @@
+import React from 'react';
+
+// Vol I §6.2.1. Keep each marginal legend in its own units. Each cell owns
+// the exact intersection of the two classes supplied by the shared core.
+export function Compare34({x,result,selected,onSelect,style,shade}){
+  const labels=c=>style.startsWith('box')?['Low outlier','First quartile','Second quartile',
+    'Third quartile','Fourth quartile','High outlier','No data'][c]:'Class '+(c+1);
+  const {left,right,cells}=result||{};
+  const outlier=style.startsWith('box')&&result;
+  const title=(r,c)=>x[0]+' · '+labels(r)+' ('+left.legend[r].label+') / '+
+    x[1]+' · '+labels(c)+' ('+right.legend[c].label+')';
+  return <>
+    <style>{`
+      .stat-view .compare-box {overflow:auto}
+      .stat-view .compare-grid {display:grid;gap:2px;margin:8px 0;align-items:center}
+      .stat-view .compare-grid button {font:550 11px system-ui;font-variant-numeric:tabular-nums;
+        border-radius:4px;padding:0;min-height:24px;width:100%;min-width:0;border:1px solid #c4d4df;
+        display:grid;align-content:center;background:white}
+      .stat-view .compare-grid button:disabled {border-color:transparent;background:#e5edf1}
+      .stat-view .compare-grid button:enabled:hover {border-color:#148d89;background:#def2f0}
+      .stat-view .compare-grid button[data-hit=true] {background:#ffdec6;border-color:#ec9049;color:#743400}
+      .stat-view .compare-grid i{display:block;border:1px solid #53699a22;box-sizing:border-box;height:15px;border-radius:4px}
+      .stat-view .compare-box small {overflow-wrap:anywhere}
+    `}</style>
+    <label>Map Type<select value={style} id="compare-style" onChange={e=>shade(e.target.value)}>
+      <option value="box15">Box Map · 1.5</option>
+      <option value="box30">Box Map · 3.0</option>
+      <option value="quartiles">Quantile Map · 4</option>
+      <option value="geoquantile">Quantile Map · 5</option>
+      <option value="sextiles">Quantile Map · 6</option>
+      <option value="octiles">Quantile Map · 8</option>
+      <option value="geoequal">Equal Intervals · 5</option>
+      <option value="geojenks">Natural Breaks · 5</option>
+      <option value="stddev">Standard Deviation Map</option>
+      <option value="percentile">Percentile Map</option>
+    </select></label>
+    {outlier&&<output id="compare-upper">Upper outliers · {left.legend[5].count} / {right.legend[5].count}</output>}
+    {result&&<div className="compare-box">
+      <p>Class intersections</p>
+      {style==='octiles'&&<output id="compare-preserved" style={{display:'block',padding:'7px 9px',background:'#e7f3f3',borderRadius:5}}>
+        Same class · {cells.reduce((n,row,i)=>n+(i<8?row[i].length:0),0)}
+        <br/>{left.legend.length===right.legend.length&&left.legend.every((a,i)=>a.count===right.legend[i].count)
+          ?'Class counts match':'Class counts differ'}
+      </output>}
+      <small>Rows · {x[0]}<br/>Columns · {x[1]}</small>
+      <div id="compare-cells" className="compare-grid"
+        style={{gridTemplateColumns:'14px repeat('+right.legend.length+',minmax(20px,1fr))'}}>
+        <span/>
+        {right.legend.map(({color,label},j)=><i key={j} title={label} style={{background:color}}/>)}
+        {cells.map((row,i)=><React.Fragment key={i}>
+          <i title={left.legend[i].label} style={{background:left.legend[i].color,height:24}}/>
+          {row.map((slots,j)=>{
+            const count=slots.reduce((n,k)=>n+Number(selected.has(k)),0);
+            const hint=title(i,j)+' · '+count+' of '+slots.length+' selected';
+            return <button key={j} title={hint} aria-label={hint} data-cell={i+'-'+j}
+              data-hit={count>0} data-count={slots.length} data-selected={count}
+              type="button" disabled={!slots.length} onClick={e=>onSelect(slots,e.altKey?'subtract':
+                e.shiftKey?'add':e.ctrlKey||e.metaKey?'toggle':'replace')}>
+              {slots.length}
+            </button>;
+          })}
+        </React.Fragment>)}
+      </div>
+      <small>Choose a cell to highlight the same observations in both maps. Shift adds to the selection.</small>
+    </div>}
+  </>;
+}

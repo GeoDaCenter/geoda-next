@@ -121,7 +121,7 @@ function report(name, config, r) {
     lines.push('Transformation  '+transform, 'Distance  '+distance, 'Number of clusters  ' + r.k);
     if (model === 'kmeans' || model === 'kmedians')
       lines.push(
-        (config.options?.init==='random'?'Random':'KMeans++')+'  Seed ' + config.seed + '  Starts ' + r.starts + '  Maximum iterations ' + r.max_iterations
+        (r.options?.seedRows?.length?'Initial rows '+r.options.seedRows.map(i=>i+1).join(', '):(config.options?.init==='random'?'Random':'KMeans++')+'  Seed ' + config.seed) + '  Starts ' + r.starts + '  Maximum iterations ' + r.max_iterations
       );
     lines.push(
       'Total sum of squares  ' + r.total,
@@ -751,7 +751,7 @@ function Output({ data, reportData, selected, onSelect, changed, onPreview, onCa
       </div>
       {r.labels && !changed && <SaveHierarchy key={config.options?.linkage||config.model} {...{data,run}} result={r}/>}
       <Numbers result={r} />
-      {['kmeans','kmedians'].includes(config.model) && config.options && <PartitionSummary result={r} {...{onSelect,selected,dot}}/>}
+      {['kmeans','kmedians'].includes(config.model) && config.options && <PartitionSummary keys={data.keys} result={r} {...{onSelect,selected,dot}}/>}
       {r.labels ? (
         <ClusterView
           {...{ onPreview, onCancel, onCut, onReorder }}
@@ -997,7 +997,7 @@ export function Models({ kind, data, onSpatial, selected, onSelect, onClose, run
                     )}
                   </div>
                   {model==='ward' ? <HierarchySettings options={hierarchy} rows={data.keys.length} change={setHierarchy}/> :
-                    <PartitionSettings median={median} settings={partition} change={setPartition} fields={x} {...{data,names}}/>}
+                    <PartitionSettings k={k} median={median} settings={partition} change={setPartition} fields={x} {...{data,names}}/>}
                 </>
               )}
             </div>

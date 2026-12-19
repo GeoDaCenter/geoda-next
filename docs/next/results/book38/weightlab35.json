@@ -1,0 +1,114 @@
+{
+  "classroom": {
+    "asymmetric": [
+      0.3333333333333333,
+      0.25
+    ],
+    "second": [
+      3
+    ],
+    "queen": [
+      1,
+      2,
+      3,
+      4,
+      6,
+      7,
+      8,
+      9
+    ],
+    "rook": [
+      2,
+      4,
+      6,
+      8
+    ],
+    "rook2": [
+      1,
+      3,
+      7,
+      9
+    ],
+    "nestedHash": "17d7714521b037d30735fae5bcf23deadeae59b646e7ee7adb2d6edccfd5b282"
+  },
+  "italy": {
+    "edges": {
+      "d73": 5358,
+      "k6": 1566,
+      "inverse": 1566,
+      "kernel": 2088,
+      "intersection": 1509,
+      "union": 5415
+    },
+    "maxLegacyError": 1.7763568394002505e-15,
+    "maxRateError": 0,
+    "maxRelativeError": 8.480846148014574e-16,
+    "observations": 2610,
+    "correlation": 0.3501165688614037,
+    "isolates": [
+      269,
+      287
+    ],
+    "source": "assets/demo/ItalyBanks.geojson",
+    "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+    "passed": true,
+    "comparisons": 31044,
+    "maxError": 0
+  },
+  "oaxaca": {
+    "edges": {
+      "region": 54226,
+      "queen": 3306,
+      "rook": 3182,
+      "queen2": 12748,
+      "k6": 3420,
+      "inverse": 3420,
+      "k6mean": 3420
+    },
+    "maxLegacyError": 5.232504918240011e-7,
+    "maxRateError": 2.7755575615628914e-17,
+    "maxRelativeError": 1.2170024323964478e-11,
+    "observations": 5700
+  },
+  "correlations": {
+    "rawEB": 0.9838649734745494,
+    "rawQueen": 0.5042948127974699,
+    "rawQueen2": 0.46794131359500885,
+    "ebBlock": 0.9964920339559318
+  },
+  "ranges": {
+    "raw": [
+      0.014903671392221011,
+      0.3160919540229885
+    ],
+    "eb": [
+      0.01739100332876916,
+      0.21643252250054085
+    ],
+    "q1": [
+      0.03896103896103896,
+      0.13696872493985565
+    ],
+    "q2": [
+      0.046816341837780155,
+      0.11635293568125554
+    ],
+    "ebBlock": [
+      0.016740694284434816,
+      0.2389033033606127
+    ]
+  },
+  "differing": 402,
+  "weighted": 0.12008082881364117,
+  "reference": {
+    "mode": "frozen GeoDa C++",
+    "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+    "graphs": 13,
+    "columns": 20
+  },
+  "source": "assets/demo/Oaxaca.geojson",
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "passed": true,
+  "comparisons": 118591,
+  "maxError": 0
+}

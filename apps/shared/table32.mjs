@@ -3,7 +3,7 @@
 // at commit. The native/Wasm transaction enforces the same condition.
 import {groupOf} from './time20.mjs';
 import {toolPreview} from './DataTools.mjs';
-import {formula} from './Calculator17.mjs';
+import {formula,shuffled} from './Calculator17.mjs';
 
 export function operands(settings) {
   switch(settings.mode){
@@ -48,8 +48,9 @@ export async function seriesPreview({time,settings,target,count,calculate,curren
     const rate=step.mode==='rates'||step.mode==='lag';
     try{
       const expression=rate?undefined:formula(step);
-      const result=await calculate({rate,field,settings:step,expression});
+      const raw=await calculate({rate,field,settings:step,expression});
       if(!current())return null;
+      const result=shuffled(raw,step);
       const {values}=result;
       keys??=result.sourceKeys||result.keys;
       if(!Array.isArray(keys)||keys.length!==count||!Array.isArray(values)||values.length!==count||

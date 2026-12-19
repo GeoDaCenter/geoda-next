@@ -25,13 +25,14 @@ export function sceneImage(snapshot,width,height){
   const path=rings=>rings.map(ring=>'M'+ring.map(([a,b])=>x(a)+','+y(b)).join('L')+'Z').join('');
   const chosen=new Set(selected);
   const style=theme.mapStyle;
+  const color=(key,fallback)=>tiles?.palette?rgb(tiles.palette[key]):fallback;
   const unit=Math.min(width,height)/600;
   const out=['<title>'+esc(snapshot.name+' · '+theme.field)+'</title>',
-    box(width,height,tiles?'#c1dded':style?.map_background||'#ffffff')];
+    box(width,height,tiles?color('water','#c1dded'):style?.map_background||'#ffffff')];
   if(tiles){
-    out.push('<g fill="#f6f6e6" fill-rule="evenodd">');
+    out.push('<g fill="'+color('land','#f6f6e6')+'" fill-rule="evenodd">');
     for(const rings of tiles.land)out.push('<path d="'+path(rings)+'"/>');
-    out.push('</g><g fill="none" stroke="#68add2" stroke-width="'+unit+'">');
+    out.push('</g><g fill="none" stroke="'+color('river','#68add2')+'" stroke-width="'+unit+'">');
     for(const river of tiles.rivers)out.push('<path d="'+path([river]).slice(0,-1)+'"/>');
     out.push('</g><g font-size="'+12*unit+'" fill="#253c51">');
     for(const [[a,b],label] of tiles.cities)
@@ -47,15 +48,16 @@ export function sceneImage(snapshot,width,height){
     const edge=l.active?style?.outline:a?rgb(a.outline):null;
     const boundary=l.active?style?.boundary:a?.boundary;
     const stroke=edge||'#f7faff';
-    const alpha=j=>n(l.opacity*(l.active&&chosen.size&&!chosen.has(j)?.3:1));
+    const opacity=l.active?project.mapOpacity??l.opacity:l.opacity;
+    const alpha=j=>n(opacity*(l.active&&chosen.size&&!chosen.has(j)?.3:1));
     const fill=j=>rgb(a?.fill||colors[j]);
     out.push('<g fill-rule="evenodd" stroke-width="'+unit+'" stroke-linejoin="round">');
     if(!a?.boundary)for(const [slot,rings] of polygons){
       const d=path(rings);
       out.push('<path d="'+d+'" fill="'+fill(slot)+'" fill-opacity="'+alpha(slot)+
-        '" stroke="'+(show?stroke:'none')+'" stroke-opacity="'+(l.active?l.opacity:1)+'"/>');
-      if(l.active&&l.opacity&&chosen.has(slot))
-        selectedShapes.push('<path fill-rule="evenodd" d="'+d+'" fill-opacity="'+l.opacity+'"/>');
+        '" stroke="'+(show?stroke:'none')+'" stroke-opacity="'+(l.active?opacity:1)+'"/>');
+      if(l.active&&opacity&&chosen.has(slot))
+        selectedShapes.push('<path fill-rule="evenodd" d="'+d+'" fill-opacity="'+opacity+'"/>');
     }
     if(boundary&&polygons.length){
       // Erode the combined fill once to isolate the outside boundary,
@@ -72,7 +74,7 @@ export function sceneImage(snapshot,width,height){
     for(const [slot,u,v] of points){
       const attrs=' cx="'+x(u)+'" cy="'+y(v)+'" r="'+n(radius)+'"';
       out.push('<circle'+attrs+' fill="'+fill(slot)+'" fill-opacity="'+alpha(slot)+'"/>');
-      if(l.active&&l.opacity&&chosen.has(slot))selectedShapes.push('<circle'+attrs+' fill-opacity="'+l.opacity+'"/>');
+      if(l.active&&opacity&&chosen.has(slot))selectedShapes.push('<circle'+attrs+' fill-opacity="'+opacity+'"/>');
     }
     out.push('</g>');
   }

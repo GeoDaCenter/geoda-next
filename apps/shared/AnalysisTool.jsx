@@ -15,6 +15,7 @@ import { PamSettings, PamSummary, pamDefaults, pamInput } from './Medians18.jsx'
 import { sdohFields } from './Partition18.jsx';
 import { SneSettings, snePresets, sneOptions } from "./SNE18.jsx";
 import { EmbeddingWeights } from './Embedding32.jsx';
+import { bank2013 } from './mds36.mjs';
 import { MdsSettings, MdsResults, mdsDefaults, grouped, project3D } from './MDS17.jsx';
 import { PcaAxes, PcaResults, PcaSettings, ContributionPlot, reverseVertical } from './PCA17.jsx';
 
@@ -399,7 +400,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
   const pamSample=kind==='pam' && sdohFields.every(c=>columns.includes(c));
   const [pam,setPam]=useState(()=>pamDefaults(pamSample));
   const centroids=kind==='pam' && !!pam.centroid;
-  const banks=['CAPRAT13','Z_13','LIQASS_13','NPL_13','LLP_13','INTR_13','DEPO_13','EQLN_13','SERV_13','EXPE_13'];
+  const banks=bank2013;
   const chapter=(embedding || tsne) && banks.every(f=>columns.includes(f));
   const isRate=smooth || kind==='rate';
   const localRate=kind==='spatialrate'||kind==='spatialeb';
@@ -793,10 +794,10 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
             {kind==='change' && (
               <RateMap {...{ result, fields, data, onSelect, onPreview, onCancel }} selected={active} />
             )}
-            {(result.mds || tsne) && <MdsResults {...{result,run,data,category,setCategory,axes,chooseAxes,onSelect,angles,setAngles}}
+            {(result.mds || tsne) && <MdsResults coords={coords} selected={active} {...{result,run,data,category,setCategory,axes,chooseAxes,onSelect,angles,setAngles}}
               showMap={()=>mapDimension(2)}/>}
             {result.pca && <>
-              <PcaResults fields={fields} options={pcaOptions} run={run} fit={result.pca}
+              <PcaResults fields={fields} options={pcaOptions} run={run} fit={result.pca} {...{data,result,onSelect}}
                 reversed={reverse ? axes[1]+1 : 0}/>
               <PcaAxes axes={axes} fields={fields} setAxes={chooseAxes}/>
               <label><input style={{width:15,minHeight:15,verticalAlign:'middle'}} type="checkbox" data-pca-reverse=""

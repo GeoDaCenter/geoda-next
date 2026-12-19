@@ -21,11 +21,12 @@ function path(ctx, lines, projection, closed) {
   }
 }
 
-function paintTiles(ctx, { land, rivers, cities }, projection, dpi) {
+function paintTiles(ctx, { land, rivers, cities, palette }, projection, dpi) {
   const { width, height } = ctx.canvas;
-  ctx.fillStyle = '#c1dded';
+  const color=(key,fallback)=>palette?'rgb('+palette[key].join(',')+')':fallback;
+  ctx.fillStyle = color('water','#c1dded');
   ctx.fillRect(0, 0, width, height);
-  ctx.strokeStyle = ctx.fillStyle = '#f6f6e6';
+  ctx.strokeStyle = ctx.fillStyle = color('land','#f6f6e6');
   ctx.lineWidth = 0.7 * dpi;
   for (const rings of land) {
     path(ctx, rings, projection, true);
@@ -33,7 +34,7 @@ function paintTiles(ctx, { land, rivers, cities }, projection, dpi) {
     ctx.stroke();
   }
   path(ctx, rivers, projection, false);
-  ctx.strokeStyle = '#68add2';
+  ctx.strokeStyle = color('river','#68add2');
   ctx.stroke();
 
   const used = [];
@@ -450,6 +451,7 @@ export async function createRenderer(canvas, onError = console.error) {
       dpi,
       ...camera,
       scene.project?.background,
+      JSON.stringify(scene.project?.baseMap),
       scene.theme?.mapStyle?.map_background,
       ...(scene.project?.layers.map((layer) =>
         layer.active ? 'active' : layer.visible ? layer.opacity : 0
@@ -636,7 +638,7 @@ export async function createRenderer(canvas, onError = console.error) {
     if (maps.some((m) => m.width !== maps[0].width || m.height !== maps[0].height))
       throw Error('Shared maps require identical projected dimensions.');
     const active = scene.project?.layers.find((layer) => layer.active);
-    const opacity = active ? (active.visible ? active.opacity : 0) : 1;
+    const opacity = scene.project?.mapOpacity ?? (active ? (active.visible ? active.opacity : 0) : 1);
     const camera = scene.project?.camera ?? [0.5, 0.5, 1];
     const map = maps[0];
     upload(scene, { width: Math.max(1, map?.width ?? 0), height: Math.max(1, map?.height ?? 0) }, camera);

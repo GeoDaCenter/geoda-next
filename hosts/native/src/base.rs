@@ -2,18 +2,19 @@
 // are rebuilt on changes to the scene or viewport, never on a brush.
 use crate::model::{Data, Kind, Layout, Scene};
 use fontdue::Font;
-use geoda_plot_core::tiles::{Basemap, Line};
+use geoda_plot_core::tiles::{Basemap, BaseStyle, Line};
 use std::fs;
 use tiny_skia::{Color, FillRule, Paint, PathBuilder, Pixmap, Stroke, Transform};
 pub struct Base {
     extent: [f64; 4],
     map: Basemap,
+    style: Option<BaseStyle>,
     font: Font,
 }
 
 impl Base {
-    pub fn load(extent: [f64; 4]) -> Self {
-        let map = Basemap::for_extent(extent);
+    pub fn load(data: &Data) -> Self {
+        let map = data.tiles();
         let font = std::env::var_os("GEODA_FONT")
             .into_iter()
             .chain(
@@ -28,12 +29,13 @@ impl Base {
             )
             .find_map(|path| Font::from_bytes(fs::read(path).ok()?, Default::default()).ok())
             .expect("No supported font. Set GEODA_FONT to the path of a TrueType font.");
-        Self { extent, map, font }
+        Self { extent: data.extent, style: data.base_style, map, font }
     }
 
-    pub fn set_extent(&mut self, extent: [f64; 4]) {
-        if self.extent != extent {
-            self.map = Basemap::for_extent(extent);
+    pub fn set_map(&mut self, extent: [f64; 4], style: Option<BaseStyle>) {
+        if self.extent != extent || self.style != style {
+            self.map = Basemap::styled(extent, style);
+            self.style = style;
             self.extent = extent;
         }
     }
@@ -79,7 +81,8 @@ impl Base {
         let [w, h] = l.size;
         let mut pix = Pixmap::new((w * dpi).round() as u32, (h * dpi).round() as u32).unwrap();
         pix.fill(if k.is_map() && layer {
-            Color::from_rgba8(193, 221, 237, 255)
+            let [r, g, b] = self.map.palette.water;
+            Color::from_rgba8(r, g, b, 255)
         } else if k==Kind::Map {
             let [r,g,b]=data.theme.map_background();
             Color::from_rgba8(r,g,b,255)
@@ -105,7 +108,7 @@ impl Base {
             let Some(path) = b.finish() else { return };
             let mut paint = Paint::default();
             if land {
-                paint.set_color_rgba8(246, 246, 230, 255);
+                paint.set_color_rgba8(rgb[0], rgb[1], rgb[2], 255);
                 pix.fill_path(
                     &path,
                     &paint,
@@ -130,9 +133,9 @@ impl Base {
             if layer {
                 for paths in &self.map.land {
                     // Tile clipping edges do not represent national borders.
-                    draw(paths, true, [246, 246, 230]);
+                    draw(paths, true, self.map.palette.land);
                 }
-                draw(&self.map.rivers, false, [104, 173, 210]);
+                draw(&self.map.rivers, false, self.map.palette.river);
                 let mut used: Vec<[f32; 3]> = vec![];
                 let margin = Self::map_margin(k, l.size, data);
                 let normalized = |x: f32, y: f32| {
@@ -371,11 +374,11 @@ mod tests {
     fn offline_layers_and_frequency_labels() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/demo");
         let d = crate::model::load(&dir.join("Points.geojson")).unwrap();
-        let mut b = Base::load(d.extent);
+        let mut b = Base::load(&d);
         assert!(!b.map.cities.is_empty() && !b.map.land.is_empty() && !b.map.rivers.is_empty());
-        b.set_extent([-1., -1., 0.1, 0.1]);
+        b.set_map([-1., -1., 0.1, 0.1], None);
         assert!(b.map.land.is_empty() && b.map.rivers.is_empty() && b.map.cities.is_empty());
-        b.set_extent(d.extent);
+        b.set_map(d.extent, None);
         for size in [[285., 199.], [858., 430.]] {
             let layout = |kind| d.layout(kind, size, [0., 0., 1.]);
             let hist = b.image(Kind::Histogram, layout(Kind::Histogram), 2., true, &d);

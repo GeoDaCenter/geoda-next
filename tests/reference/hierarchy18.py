@@ -83,6 +83,12 @@ with TemporaryDirectory() as tmp:
             else:
                 assert np.allclose(merges,tree[:,:3],rtol=1e-12,atol=1e-12)
             classes=cut_tree(tree,n_clusters=5).ravel()
+            if seven:
+                # cut_tree sorts equal heights independently of the input order.
+                # Use the actual first n-5 merges to cut the C++ tree.
+                classes=np.arange(n)
+                for index,(a,b,_) in enumerate(merges[:n-5]):
+                    classes[(classes==a)|(classes==b)]=n+index
             groups=sorted([np.where(classes==c)[0] for c in np.unique(classes)],key=lambda ids:(-len(ids),ids[0]))
             labels=np.zeros(n,int)
             within=0.

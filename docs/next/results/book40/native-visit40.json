@@ -1,0 +1,158 @@
+{
+  "passed": true,
+  "charts": {
+    "passed": true,
+    "bubble": {
+      "dialog": {
+        "title": "Bubble Chart Variables",
+        "labels": [
+          "X-Axis",
+          "Y-Axis",
+          "Bubble Size",
+          "Bubble Color"
+        ],
+        "copied": "pfood_20",
+        "initial": [
+          "peduc_20",
+          "pserv_20",
+          "pepov_20",
+          "pepov_20"
+        ],
+        "n": 570
+      },
+      "plot": {
+        "n": 570,
+        "fields": [
+          "peduc_20",
+          "pserv_20",
+          "pepov_20"
+        ],
+        "color": "pepov_20",
+        "mean": 28.709824561403497,
+        "sd": 16.874135974369235,
+        "scale": 0.5,
+        "sample": [
+          20.750882021337336,
+          18.145538918529848,
+          11.171645796271944,
+          24.809221282196873,
+          16.717662995699246
+        ],
+        "counts": [
+          0,
+          90,
+          225,
+          152,
+          82,
+          21
+        ]
+      },
+      "keys": [
+        "20016",
+        "20040",
+        "20085",
+        "20116",
+        "20134",
+        "20171",
+        "20240",
+        "20242",
+        "20271",
+        "20284",
+        "20352",
+        "20354",
+        "20391",
+        "20396",
+        "20416",
+        "20426",
+        "20448",
+        "20450",
+        "20466",
+        "20497",
+        "20535"
+      ],
+      "restored": [
+        "peduc_20",
+        "pserv_20",
+        "pepov_20",
+        "pepov_20"
+      ]
+    },
+    "cube": {
+      "dialog": {
+        "title": "3D Scatter Plot Variables",
+        "labels": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "copied": "pfood_20",
+        "initial": [
+          "peduc_20",
+          "pserv_20",
+          "pepov_20"
+        ],
+        "n": 570
+      },
+      "plot": {
+        "n": 570,
+        "fields": [
+          "peduc_20",
+          "pserv_20",
+          "pepov_20"
+        ],
+        "pairs": [
+          {
+            "dimensions": 1,
+            "distance": 0,
+            "grid": 10,
+            "slots": [
+              0,
+              154
+            ]
+          },
+          {
+            "dimensions": 2,
+            "distance": 0.09999999999999432,
+            "grid": 100,
+            "slots": [
+              234,
+              274
+            ]
+          },
+          {
+            "dimensions": 3,
+            "distance": 0.4582575694955828,
+            "grid": 1000,
+            "slots": [
+              157,
+              554
+            ]
+          }
+        ],
+        "ids": [
+          [
+            "20001",
+            "20153"
+          ],
+          [
+            "20231",
+            "20271"
+          ],
+          [
+            "20156",
+            "20405"
+          ]
+        ]
+      },
+      "keys": [
+        "20156",
+        "20405"
+      ],
+      "restored": [
+        "peduc_20",
+        "pserv_20",
+        "pepov_20"
+      ]
+    }
+  }
+}

@@ -287,7 +287,7 @@ ipcMain.on('layer', (event, epoch, edit) => {
   if (
     !Number.isInteger(index) ||
     !latest.project?.layers[index] ||
-    !['activate', 'visible', 'opacity', 'up', 'down', 'remove', 'camera', 'background', 'move', 'appearance', 'mapstyle', 'maptool',
+    !['activate', 'visible', 'opacity', 'up', 'down', 'remove', 'camera', 'background', 'basemap', 'move', 'appearance', 'mapstyle', 'maptool',
       'neighbors', 'associate', 'clear_association', 'select_associated'].includes(action)
   )
     return;
@@ -298,7 +298,7 @@ ipcMain.on('layer', (event, epoch, edit) => {
       Number.isFinite(value) ||
       (Array.isArray(value) && value.length === 3 && value.every(Number.isFinite)) ||
       (action==='maptool' && ['select','zoomIn','zoomOut','pan'].includes(value)) ||
-      (['appearance','associate','mapstyle','neighbors'].includes(action) && typeof value==='object' &&
+      (['appearance','associate','mapstyle','neighbors','basemap'].includes(action) && typeof value==='object' &&
         !Array.isArray(value) && JSON.stringify(value).length<=4096)
     )
   )
@@ -416,7 +416,7 @@ function selectionMenu(context) {
     else if (id==='connectivity') studies.open('weights22','connectivity');
     else if (id==='heat30') studies.open(id);
     else if (id==='mapType') studies.open('categories',{method:'geoquantile',k:5});
-    else if (['legendOptions','saveImage','copyImage','neighbors','neighborColors'].includes(id)) {
+    else if (['baseOptions','legendOptions','saveImage','copyImage','neighbors','neighborColors'].includes(id)) {
       win.focus();
       win.webContents.send('map-options',id);
     }

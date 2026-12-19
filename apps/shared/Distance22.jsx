@@ -1,9 +1,10 @@
 import React,{useEffect,useRef,useState} from 'react';
 
+import {TieSettings} from './WeightOps39.jsx';
 const operations={
   band:'Distance Band',knn:'K-Nearest Neighbors',queen:'Thiessen · Queen',rook:'Thiessen · Rook',
   block:'Block Weights',intersection:'Intersection',union:'Union',
-  inclusive:'Make Symmetric · Union',mutual:'Make Symmetric · Intersection'
+  inclusive:'Make Symmetric · Union',mutual:'Make Symmetric · Intersection',average:'Average with transpose'
 };
 const transformations={raw:'Raw',demean:'Demean',standardize:'Standardize (Z)',range:'Range adjust',rangesd:'Range standardize'};
 const metrics={euclidean:'Euclidean Distance',manhattan:'Manhattan Distance',km:'Arc Distance (km)',mi:'Arc Distance (mi)'};
@@ -64,18 +65,30 @@ export function Distance22({data,entries=[],params={},onChange,run,advanced=fals
     `}</style>
     {!(advanced&&params.family==='kernel')&&<label>Method
       <select id="distance22-method" aria-label="Distance method" value={method}
-        onChange={e=>advanced?edit({method:e.target.value}):onChange(
-          ['knn','band'].includes(e.target.value)&&distance?{...params,method:e.target.value}:{method:e.target.value})}>
+        onChange={e=>{
+          const method=e.target.value;
+          const carry=distance&&['knn','band'].includes(method);
+          onChange({...(advanced||carry?params:{}),method,
+            ...(method==='knn'?{ties:carry&&params.ties||'random'}:{})});
+        }}>
         {options(advanced?{band:operations.band,knn:operations.knn}:operations)}
       </select>
     </label>}
     {method==='block'?<>
-      {pick('block','Block variable',(data.fields||cols).map(f=><option key={f}>{f}</option>),params.block)}
-      <small>Each observation connects to all other members of its block. A one-member block is an isolate.</small>
-    </>:['intersection','union','inclusive','mutual'].includes(method)?<>
+      {pick('block','Block variable',(data.fields||cols).filter(f=>!params.blockFields?.includes(f))
+        .map(f=><option key={f}>{f}</option>),params.block)}
+      {params.block&&<label>Additional fields
+        <select id="block35-extra" multiple value={params.blockFields||[]}
+          onChange={e=>edit({blockFields:Array.from(e.target.selectedOptions,o=>o.value)})}>
+          {(data.fields||cols).filter(f=>f!==params.block).map(f=><option key={f}>{f}</option>)}
+        </select>
+      </label>}
+      <small>Members must match on every selected field. A one-member block is an isolate.</small>
+    </>:['intersection','union','inclusive','mutual','average'].includes(method)?<>
       {pair('left','First weights')}
       {['intersection','union'].includes(method)&&pair('right','Second weights')}
-      <small>Combine the binary links in source row order. The result excludes self-links.</small>
+      <small>{method==='average'?'(W + Wᵀ) / 2 · A reciprocal link receives 1 and a one-way link receives ½ in each direction.':
+        'Combine binary links in source row order.'} The result excludes self-links.</small>
     </>:<>
       <div className="d22-outline">
         <label>Variables<select id="distance22-source" aria-label="Source of distance" value={geo?'geometry':variablesMode?'variables':'xy'}
@@ -117,6 +130,7 @@ export function Distance22({data,entries=[],params={},onChange,run,advanced=fals
             onChange={e=>edit({threshold:+e.target.value})}/>}
         </>:<label>Neighbors<input type="number" min={1} max={data.keys.length-1} step={1} aria-label="Number of neighbors"
           value={params.k??4} onChange={e=>edit({k:e.target.value===''?0:+e.target.value})}/></label>}
+        {method==='knn'&&<TieSettings {...{params,edit}}/>}
         {message?<small className="d22-notice">{message}</small>:info?<div className="d22-info" data-threshold={info.threshold}>
           Max–min distance <b>{round(info.threshold)}</b> {info.units}
           <br/>{info.exact?'Maximum':'Upper bound'} {round(info.maxDistance)}

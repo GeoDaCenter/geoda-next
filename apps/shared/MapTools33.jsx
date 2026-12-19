@@ -1,5 +1,6 @@
 // Same order and icons as GeoDa's rc/toolbar.xrc / ToolBar_MAP.
-import React from 'react';
+import React,{useEffect,useState} from 'react';
+import {BaseMap36} from './BaseMap36.jsx';
 import select from '../../assets/icons/24x24/28.png';
 import invert from '../../assets/icons/24x24/29.png';
 import add from '../../assets/icons/24x24/39.png';
@@ -15,7 +16,13 @@ export function MapTools({project,counts,onAdd,onInvert,settings,change}){
   const {mapTool='select',camera,coverage,background}=project;
   const spatial=project.layers.some(l=>l.epsg);
   const active=project.layers.find(l=>l.active);
-  const disabled=!active?.epsg||!active.visible||!active.opacity;
+  const disabled=!active?.epsg||!active.visible||!(project.mapOpacity??active.opacity);
+  const [base,setBase]=useState(false);
+  useEffect(()=>{
+    const open=e=>{if(e.detail==='baseOptions'&&spatial)setBase(true)};
+    window.addEventListener('geoda-map-options',open);
+    return ()=>window.removeEventListener('geoda-map-options',open);
+  },[spatial]);
   function tool(id,icon,title,action,blocked,pressed,text){
     return <button type="button" id={'layer-'+id}
       aria-label={title} title={title} disabled={!!blocked} aria-pressed={pressed}
@@ -23,7 +30,7 @@ export function MapTools({project,counts,onAdd,onInvert,settings,change}){
   }
   const mode=(id,icon,title)=>tool(id,icon,title,()=>change('maptool',id),id!=='select'&&disabled,mapTool===id);
   return <div className="map-tools" data-camera={JSON.stringify(camera)} data-tool={mapTool}
-      role="toolbar" aria-label="Map toolbar">
+      role="toolbar" aria-label="Map toolbar" data-opacity={project.mapOpacity??active?.opacity}>
     <style>{`
       .gda-layers .map-tools {display:flex;align-items:center;gap:2px;flex-shrink:0}
       .gda-layers .map-tools button,.gda-layers .map-tools label {position:relative;padding:1px;
@@ -37,7 +44,7 @@ export function MapTools({project,counts,onAdd,onInvert,settings,change}){
       .gda-layers .map-tools button:disabled,.gda-layers .map-tools label:has(input:disabled){
         opacity:.48;cursor:default}
       .gda-layers .map-tools label:focus-within{outline:2px solid #007a78}
-      .gda-layers .map-tools input {position:absolute;inset:0;height:100%;width:100%;margin:0;opacity:0}
+      .gda-layers .map-tools #layer-background {width:13px;height:13px;flex-shrink:0}
     `}</style>
     {mode('select',select,'Select')}
     {tool('invert',invert,'Invert Select',onInvert,!onInvert)}
@@ -50,11 +57,10 @@ export function MapTools({project,counts,onAdd,onInvert,settings,change}){
     {mode('pan',pan,'Pan')}
     {tool('fit',fit,'Full Extent',()=>change('camera',[.5,.5,1]),!spatial)}
     <hr/>
-    <label title={coverage?'Base Map · Offline vector tiles':'Base Map · Outside offline tile coverage'}>
-      <input type="checkbox" id="layer-background" aria-label="Base Map" disabled={!coverage}
-        checked={!!(coverage&&background)} onChange={e=>change('background',e.target.checked)}/>
-      <img alt="" src={basemap}/>
-    </label>
+    {tool('base-options',basemap,'Base Map',()=>setBase(true),!spatial,!!(coverage&&background))}
+    {coverage&&<input type="checkbox" id="layer-background" aria-label="Show base map"
+      checked={!!background} title="Show base map" onChange={e=>change('background',e.target.checked)}/>}
+    {base&&spatial&&<BaseMap36 {...{project,change}} close={()=>setBase(false)}/>}
     {tool('refresh',refresh,'Refresh',()=>change('camera',camera),!spatial)}
   </div>;
 }

@@ -763,7 +763,7 @@ fn main() {
         "Guerry.geojson"
     };
     let data = model::load(&dir.join(sample)).expect("bundled demo");
-    let base = Base::load(data.extent);
+    let base = Base::load(&data);
     let gpu = Gpu::new(&data);
     let mut app = App {
         data,

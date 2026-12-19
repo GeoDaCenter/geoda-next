@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {fresh,existing,palette,request,rows,saveRequest,seed,traditional} from './Category18.mjs';
+import {fresh,existing,palette,request,rows,saveRequest,seed,traditional,equalRange} from './Category18.mjs';
 import {groupedFields} from './time20.mjs';
 import {CategoryStyle} from './CategoryStyle18.jsx';
 import methods18 from './category18.json';
@@ -81,7 +81,7 @@ function Editor({state,query,owner,send,onClose}){
   const [candidates,setCandidates]=useState(null);
   const unique=standard && draft.method==='unique';
   const fixed=standard && !draft.method.startsWith('geo');
-  const edit=patch=>{setDraft(d=>({...d,...patch}));confirm(false);info('');};
+  const edit=patch=>{setLoading(true);setDraft(d=>({...d,...patch}));confirm(false);info('');};
   // Desktop studies allow one calculation at a time. Discard obsolete
   // previews before the next request, even during continuous slider input.
   useEffect(()=>{
@@ -102,6 +102,10 @@ function Editor({state,query,owner,send,onClose}){
             }
           }
           const options=request(draft);
+          if(!standard&&draft.source==='geoequal'&&!draft.breaks){
+            const group=live.time?.groups.find(g=>g.fields.includes(draft.field));
+            if(group)options.periods=group.fields;
+          }
           const result=await current.current({model:'category_preview',options});
           if(stale)return;
           if(!standard&&!draft.breaks){
@@ -224,6 +228,21 @@ function Editor({state,query,owner,send,onClose}){
               Automatic Labels
             </label>
           </div>
+          {draft.source==='geoequal'&&draft.breaks&&draft.fixedRange&&<div>
+            <h3>Equal Intervals · Fixed Range</h3>
+            <div className="cat-pair">
+              {['Minimum','Maximum'].map((label,i)=><label key={label}>{label}
+                <input id={'category-limit-'+i} inputMode="decimal" value={draft.fixedRange[i]}
+                  onChange={e=>edit(equalRange(draft,replace(draft.fixedRange,i,e.target.value)))}/>
+              </label>)}
+            </div>
+            {draft.periodRange&&<div className="cat-actions">
+              <button type="button" id="category-all-periods"
+                onClick={()=>edit(equalRange(draft,draft.periodRange.map(String)))}>Use All Time Periods</button>
+              <small>All periods · {draft.periodRange.map(compact).join(' – ')}</small>
+            </div>}
+            <small>These breaks stay fixed when the Time Player advances.</small>
+          </div>}
           <h3>Edit Custom Breaks</h3>
           {draft.colors.map((color,i)=>{
             const labels=draft.labels;

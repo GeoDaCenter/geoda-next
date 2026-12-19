@@ -117,5 +117,5 @@ npm run bench -- scatter map long
 旧版按原路径独立保留。只有主动使用 [旧仓库快照检查工具](docs/next/reference.py) 才需指定旧版路径。新仓库包含独立的 Guerry 样例，运行时不读取旧仓库。
 
 - 继承原项目 [COPYING](COPYING) 和 GeoDa 版权声明。旧版工具栏图标和新旧路径见 [来源清单](docs/import.json)。
-- 底图采用 [MapLibre 演示瓦片](https://demotiles.maplibre.org/) 的 6 个固定样本，附 [BSD 3-Clause 声明](assets/demo/MapLibre-LICENSE)。河流和地名来自 [Natural Earth](https://www.naturalearthdata.com/) 的 1:50m 数据。示例解析器面向这些固定资产。
+- 底图采用 [MapLibre 演示瓦片](https://demotiles.maplibre.org/) 的 6 个固定样本，附 [BSD 3-Clause 声明](assets/demo/MapLibre-LICENSE)。河流和地名来自 [Natural Earth](https://www.naturalearthdata.com/) 的 1:50m 数据。离线全球底图另含该项目的 [1:110m 公有域陆地矢量](https://www.naturalearthdata.com/downloads/110m-physical-vectors/110m-land/)，仅保留 127 个多边形的经纬度，精确到小数点后四位。示例解析器面向这些固定资产。
 - 字体优先使用 GEODA_FONT 指向的字体文件，缺省时查找系统字体。第三方依赖分别遵循各自许可证。当前仓库用于本地开发。

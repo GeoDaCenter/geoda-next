@@ -1,6 +1,7 @@
 import React,{useRef,useState} from 'react';
 import {rateFields,rateTools,saveRates} from './rates19.cjs';
 import methods from './category18.json';
+import {RateExtrema} from './WeightLab35.jsx';
 import {RateSteps32} from './RateSteps32.jsx';
 
 const cases=[
@@ -42,8 +43,7 @@ function CompareRates({data,kind,fields,result,onSelect,selected,mode}){
     return {i,key,base:y[i],raw:x[i]/y[i]*per,value:result.values[i]/scale*(risk?1:per)};
   });
   const value=sort==='high'?'value':'base', order=sort==='small'?1:-1;
-  rows.sort((a,b)=>order*(a[value]-b[value]));
-  const shown=rows.slice(0,10);
+  const shown=rows.slice().sort((a,b)=>order*(a[value]-b[value])).slice(0,10);
   return <details data-rate-comparison="" style={{margin:'8px 0'}}>
     <summary style={{cursor:'pointer'}}>Compare {risk?'raw rates and excess risk':'raw and mapped rates'}</summary>
     <div className="abar">
@@ -56,6 +56,7 @@ function CompareRates({data,kind,fields,result,onSelect,selected,mode}){
         {[1,1000,100000].map(n=><option key={n} value={n}>Raw {risk?'':'and mapped '}per {n.toLocaleString('en-US')}</option>)}
       </select>
     </div>
+    <RateExtrema comparison={result.rate.comparison} {...{rows,onSelect,mode,risk}}/>
     <table style={{width:'100%',textAlign:'right',fontVariantNumeric:'tabular-nums'}}>
       <thead><tr><th>Key</th><th>{fields[1]}</th><th>Raw</th>
         {weights.length>0 && <th title="Weight on the raw rate">Weight</th>}

@@ -68,6 +68,7 @@ pub struct Data {
     pub appearance: Option<crate::association18::Appearance>,
     pub(crate) associations: Vec<crate::association18::Association>,
     pub background: bool,
+    pub base_style: Option<crate::tiles::BaseStyle>,
     pub camera: [f32; 3],
     pub map_tool: crate::navigate33::MapTool,
     pub bounds: [f64; 4],
@@ -134,6 +135,7 @@ impl Data {
                 opacity: 1.,
             }],
             background: true,
+            base_style: None,
             camera: [0.5, 0.5, 1.],
             map_tool: Default::default(),
             bounds: extent,
@@ -400,9 +402,6 @@ impl Data {
     }
     pub fn basemap(&self) -> bool {
         self.background && self.coverage()
-    }
-    pub fn coverage(&self) -> bool {
-        crate::tiles::covers(self.extent)
     }
 }
 

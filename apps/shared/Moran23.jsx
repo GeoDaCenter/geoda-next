@@ -1,4 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
+import {Inference34} from './Inference34.jsx';
 import {Plot,style} from './Explore.jsx';
 import {Moran24,initial24,Serial24} from './Moran24.jsx';
 import {groupOf} from './time20.mjs';
@@ -134,6 +135,7 @@ export function Moran23({kind,data,time,activeWeights,weightNames=[],selected,on
   const [busy,wait]=useState(false);
   const [result,accept]=useState(null);
   const [revision,submit]=useState(0);
+  const [analysis,analyze]=useState(null);
   const [random,setRandom]=useState(null);
   const [permutations,setPerm]=useState('999');
   const [custom,setCustom]=useState('9999');
@@ -156,12 +158,12 @@ export function Moran23({kind,data,time,activeWeights,weightNames=[],selected,on
   const ready=fields.length===(uni?1:2)&&fields.every(field=>field in data.columns)&&
     (name===''||name==='@rook'||weightNames.includes(name));
   const spec=params=>({model:'weights22',options:{action:'moran',name,params:{kind,fields,...params}}});
-  function reset(){submit(0);accept(null);warn('');setRandom(null);open('');}
+  function reset(){submit(0);accept(null);warn('');setRandom(null);analyze(null);open('');}
   function change(v){reset();choose(v);}
   function update(patch){set(old=>({...old,...patch}));}
   function show(view){warn('');open(view===popup?'':view);}
   function go(){
-    warn('');accept(null);setRandom(null);submit(revision+1);
+    warn('');accept(null);setRandom(null);analyze(null);open('');submit(revision+1);
   }
   useEffect(()=>{
     if(!revision||!ready)return;
@@ -185,6 +187,10 @@ export function Moran23({kind,data,time,activeWeights,weightNames=[],selected,on
   async function task(fn){
     warn('');wait(true);
     try{await fn();}catch(e){warn(e.message);}finally{wait(false);}
+  }
+  function analytical(){
+    show('Analytical Inference');
+    if(!analysis)task(async()=>analyze(await schedule(spec({analytical:true}))));
   }
   function simulate(){
     task(async()=>{
@@ -240,6 +246,7 @@ export function Moran23({kind,data,time,activeWeights,weightNames=[],selected,on
       <b className="xp-title">{commands.Space[kind]}</b>
       <span className="xp-count">{selected.length} / {data.keys.length} selected</span>
       <button id="moran23-random" disabled={!result||busy} onClick={()=>show('Randomization')}>Randomization…</button>
+      {uni&&<button id="analytical34" disabled={!result||busy} onClick={analytical}>Analytical Inference…</button>}
       <button id="moran23-save" disabled={!result||busy} onClick={savePopup}>Save Results…</button>
       <button id="moran23-options" disabled={!result||busy} onClick={()=>show('Options')}>Options</button>
       <button onClick={onClose}>Close</button>
@@ -263,6 +270,7 @@ export function Moran23({kind,data,time,activeWeights,weightNames=[],selected,on
         {toggle('regimes','Regimes Regression')}
         {regimes&&toggle('dynamic','Dynamic weights')}
         {toggle('lowess','LOWESS')}
+        {lowess&&result.full.curve?.length>0&&<span data-curve={result.full.curve.filter(Number.isFinite).length}>Bandwidth {span.toFixed(2)} · {iterations} iterations</span>}
         <small>{result.full.n} observations · {data.keys.length-result.full.n} missing or isolated</small>
       </div>
       <div className="mor-panels" onPointerDown={()=>open('')}>
@@ -284,6 +292,8 @@ export function Moran23({kind,data,time,activeWeights,weightNames=[],selected,on
       <div className="xp-row"><h3>{popup}</h3>
         <button id="moran23-done" onClick={()=>open('')}>Done</button></div>
       {error&&<div role="alert">{error}</div>}
+      {popup==='Analytical Inference'&&(busy?<p>Computing weight moments…</p>:
+        <Inference34 value={analysis} keys={data.keys} select={(slots,e)=>onSelect(slots,modes(e))}/>)}
       {popup==='Options'&&<>
         <div className="xp-row"><b>Selection Shape</b>
           {['rectangle','circle','line'].map(shape=><button key={shape} aria-pressed={settings.shape===shape}
@@ -296,6 +306,7 @@ export function Moran23({kind,data,time,activeWeights,weightNames=[],selected,on
           {number('span','Bandwidth',.01,1,.01)}{number('iterations','Iterations',0,10)}{number('delta','Delta Factor',.01,1,.01)}
         </div>
         <div className="xp-row">
+          {uni&&<button disabled={busy} onClick={analytical}>Analytical Inference…</button>}
           <button onClick={()=>show('Randomization')}>Randomization…</button><button onClick={savePopup}>Save Results…</button>
           <button disabled={!selected.length} onClick={()=>action('selection')}>Save Selection</button>
           <button onClick={()=>action('copy')}>Copy Image to Clipboard</button>

@@ -6,7 +6,7 @@ import { initialMerge, mergePreview } from './Merge17.mjs';
 import { Calculator17 } from './Calculator17.jsx';
 import { allTimes, seriesPreview } from './table32.mjs';
 import { rateFields } from './rates19.cjs';
-import { dateFormula, dates, formats, formula, enumerate } from './Calculator17.mjs';
+import { dateFormula, dates, formats, formula, enumerate, shuffled } from './Calculator17.mjs';
 import { groups } from './group17.cjs';
 import { rowSlots } from './SqlRows.mjs';
 
@@ -516,6 +516,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
           }
         : { field: name, expression: calculated };
       let result = await request({ op: tool, ...params });
+      if (tool==='calculate' && current()) result=shuffled(result,settings);
       if (tool==='calculate' && settings.op==='enumerate' && current())
         result = await enumerate(result, stats, client, current);
       if (!current()) return;

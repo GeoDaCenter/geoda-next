@@ -1,0 +1,24 @@
+{
+  "edges": {
+    "d73": 5358,
+    "k6": 1566,
+    "inverse": 1566,
+    "kernel": 2088,
+    "intersection": 1509,
+    "union": 5415
+  },
+  "maxLegacyError": 1.7763568394002505e-15,
+  "maxRateError": 0,
+  "maxRelativeError": 8.480846148014574e-16,
+  "observations": 2610,
+  "correlation": 0.3501165688614037,
+  "isolates": [
+    269,
+    287
+  ],
+  "source": "assets/demo/ItalyBanks.geojson",
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "passed": true,
+  "comparisons": 31044,
+  "maxError": 0
+}

@@ -1,4 +1,5 @@
-import React, {useState} from 'react';
+import React, {useMemo,useState} from 'react';
+import {neighborsOf} from './mds36.mjs';
 
 export const mdsDefaults={algorithm:'classic',distance:'euclidean',dimensions:2,transform:'z',power:false,neighbors:6,ties:'first',iterations:1000,epsilon:1e-6};
 
@@ -104,9 +105,43 @@ export function LocalFit({rows,n}){
   </section>
 }
 
-export function MdsResults({result,run,data,category,setCategory,axes,chooseAxes,onSelect,showMap,angles,setAngles}) {
+function InspectNeighborhood({result,data,coords,onSelect,selected}){
+  const [name,setName]=useState(String(data.keys[0]));
+  const [count,pickCount]=useState(result.mds.third?Math.min(3,data.keys.length-1):1);
+  const anchor=data.keys.findIndex(key=>String(key)===name.trim());
+  const nearest=useMemo(()=>anchor<0?[]:neighborsOf(result,anchor,count),[result,anchor,count]);
+  const slots=[anchor,...nearest.map(({slot})=>slot)];
+  const focus=selected.values().next().value;
+  const third=!!result.mds.third;
+  return <section>
+    <p>Find neighbors in V1 × V2. {third&&'Rotate the plot to compare the same rows in the current projection.'}</p>
+    <div className="abar">
+      <label>ID<input type="text" data-mds-anchor="" style={{width:110}} value={name}
+        onChange={e=>setName(e.target.value)}/></label>
+      <button type="button" disabled={focus==null} onClick={()=>setName(String(data.keys[focus]))}>Use selected ID</button>
+      <label>Neighbors<select data-mds-count="" value={count} onChange={e=>pickCount(+e.target.value)}>
+        {Array.from({length:Math.min(12,data.keys.length-1)},(_,i)=><option key={i}>{i+1}</option>)}
+      </select></label>
+      <button type="button" data-mds-near-select="" disabled={anchor<0} onClick={()=>onSelect(slots,'replace')}>Select group</button>
+    </div>
+    {anchor<0?<p>Enter a row ID from the table.</p>:<table>
+      <thead><tr><th>ID</th><th>V1 × V2</th>{third&&<><th>Current projection</th><th>3D distance</th></>}</tr></thead>
+      <tbody>{nearest.map(({slot,d,full})=>{
+        const current=Math.hypot(coords[anchor][0]-coords[slot][0],coords[anchor][1]-coords[slot][1]);
+        return <tr data-near-id={data.keys[slot]} data-near-d={d} data-near-current={current} data-near-full={full} key={slot}>
+          <td><button type="button" onClick={()=>onSelect([anchor,slot],'replace')}>{data.keys[slot]}</button></td>
+          <td>{d.toFixed(4)}</td>{third&&<><td>{current.toFixed(4)}</td><td>{full.toFixed(4)}</td></>}
+        </tr>;
+      })}</tbody>
+    </table>}
+  </section>
+}
+
+export function MdsResults({result,coords,selected,run,data,category,setCategory,axes,chooseAxes,onSelect,showMap,angles,setAngles}) {
   const [names,setNames]=useState(null);
   const [busy,wait]=useState(false),[error,fail]=useState('');
+  const [inspect,showInspector]=useState(false);
+  const [mirror,setMirror]=useState(false);
   const mds=result.mds || {dimensions:2,intersection:result.intersection,localFit:result.localFit};
   const points=result.coordinates || result.points;
   const intFields=Object.keys(data.columns).filter(c=>data.columns[c].every(Number.isInteger));
@@ -114,7 +149,7 @@ export function MdsResults({result,run,data,category,setCategory,axes,chooseAxes
     wait(true); fail('');
     try {
       const fields=names.map((name,i)=>({field:name.trim(),
-        values:i<2?points.map(pair=>pair[i]):mds.third}));
+        values:i<2?points.map(pair=>i===0&&mirror?-pair[i]:pair[i]):mds.third}));
       await run({model:'save_mds',keys:data.keys,fields});
       setNames(null);
     } catch(e){fail(e.message)}
@@ -135,24 +170,34 @@ export function MdsResults({result,run,data,category,setCategory,axes,chooseAxes
           {intFields.map(c=><option key={c}>{c}</option>)}
         </select>
       </label>
-      <button data-mds-save="" disabled={!!names} onClick={()=>setNames(Array.from({length:mds.dimensions},(_,i)=>'V'+(i+1)))}>Save Results</button>
+      <button data-mds-save="" disabled={!!names} onClick={()=>{setMirror(false);setNames(Array.from({length:mds.dimensions},(_,i)=>'V'+(i+1)))}}>Save Results</button>
     </div>
     {mds.third && <div className="abar">
       {['Rotate horizontally','Rotate vertically'].map((label,i)=><label key={i}>
         {label} · {angles[i]}°
-        <input type="range" min={-180} max={180} value={angles[i]}
+        <input type="range" data-mds-rotation={i} min={-180} max={180} value={angles[i]}
           onChange={e=>{chooseAxes([0,1]);setAngles(angles.map((v,j)=>i===j?+e.target.value:v))}}/>
       </label>)}
       <button onClick={()=>setAngles([0,0])}>Reset Rotation</button>
     </div>}
+    {result.mds&&coords&&<details data-near-panel="" onToggle={e=>showInspector(e.currentTarget.open)}>
+      <summary>Inspect neighbors</summary>
+      {inspect&&<InspectNeighborhood key={mds.dimensions} {...{result,data,coords,onSelect,selected}}/>}
+    </details>}
     {mds.intersection && <NeighborResults fit={mds.intersection} {...{data,run,onSelect,showMap}}/>}
     {category && <div className="abar">
-      {category.groups.map(({label,color,slots})=><button key={label} onClick={()=>onSelect(slots,'replace')}>
+      {category.groups.map(({label,color,slots})=><button data-mds-group={label} key={label} onClick={()=>onSelect(slots,'replace')}>
         <i className="akey" style={{'--swatch':color}}/>{label} ({slots.length})
       </button>)}
     </div>}
     {names && <fieldset disabled={busy}>
       <strong>Save Results to Table</strong>
+      {result.mds&&<label>
+        <input type="checkbox" style={{width:15,minHeight:15}} data-mds-mirror=""
+          checked={mirror} onChange={e=>setMirror(e.target.checked)}/>
+        Reverse V1 sign when saving
+        <small>Reflect the first axis to compare orientations. Pairwise distances are preserved.</small>
+      </label>}
       <div className="alist">
         {names.map((v,i)=><label key={i}>Dimension {i+1}
           <input data-mds-field={i} value={v} onChange={e=>setNames(names.map((x,j)=>j===i?e.target.value:x))}/>

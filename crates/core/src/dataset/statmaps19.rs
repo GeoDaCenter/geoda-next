@@ -7,6 +7,8 @@ use super::{
 };
 use crate::theme::Theme;
 use serde_json::{json, Value};
+#[path = "compare34.rs"]
+mod compare34;
 
 fn field(ds: &Dataset, name: &str) -> Result<Vec<f64>, String> {
     ds.numeric_buffer(name)
@@ -315,6 +317,7 @@ pub(crate) fn run(
             Ok(json!({"keys":ds.keys,"fields":numeric,"integer":integer}))
         }
         "outlines" => preview(ds, "centroid", &json!({"epsg":4326})),
+        "compare" => compare34::compare(ds, fields, options),
         "colocation" => category(ds, fields),
         "movie" => movie(ds, fields, options["descending"].as_bool().unwrap_or(false)),
         "cartogram" => cartogram(ds, fields, options),

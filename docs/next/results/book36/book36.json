@@ -1,0 +1,89 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/5": {
+      "sections": [
+        "1/5.3.1",
+        "1/5.3.2"
+      ],
+      "result": {
+        "positive": 32,
+        "matches": [
+          17,
+          115,
+          52
+        ]
+      }
+    },
+    "1/6": {
+      "sections": [
+        "1/6.2.1"
+      ],
+      "result": {
+        "passed": true,
+        "population": {
+          "fields": [
+            "pop",
+            "popdens"
+          ],
+          "outliers": [
+            10,
+            13
+          ],
+          "cell": "4-1",
+          "count": 6,
+          "keys": [
+            "2302404",
+            "2304707",
+            "2308500",
+            "2311405",
+            "2312205",
+            "2313302"
+          ]
+        },
+        "gdp": {
+          "fields": [
+            "gdp",
+            "gdpcap"
+          ],
+          "outliers": [
+            25,
+            18
+          ],
+          "cell": "5-5",
+          "count": 17,
+          "keys": [
+            "2301000",
+            "2301109",
+            "2301901",
+            "2303709",
+            "2304285",
+            "2304400",
+            "2305233",
+            "2305506",
+            "2306306",
+            "2307304",
+            "2307650",
+            "2309607",
+            "2309706",
+            "2311504",
+            "2311801",
+            "2312403",
+            "2312908"
+          ]
+        }
+      }
+    }
+  },
+  "negativeControls": 4,
+  "evidence": {
+    "native-visit36": "eed4f01472862aca5d54605b422d5c2457ea866f057ff66556b8f9a39a3cd12e",
+    "web-visit36": "d89dbcc3df74d47ae277c10f12493e326a876f1d0d6504f8cf5c96d71d51ef35"
+  },
+  "screenshots": {
+    "category-swap36": "8cb7106c0ca2f43878f53cdf44a3b3371bcd6238123e39e701ee8544687c2ec9",
+    "compare-pop36": "aae7f3ce2060210846f569b026151857175436dae0e42e824cf8f96159c2d164",
+    "compare-gdp36": "12793673f6f7fad894663ad767e8bc9468b90d53d8335ee84ac4b5b2b4cce69d"
+  }
+}

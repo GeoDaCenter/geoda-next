@@ -1,0 +1,67 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/10": {
+      "sections": [
+        "1/10.4.5",
+        "1/10.4.5.1"
+      ],
+      "result": {
+        "isolates": [
+          269,
+          287
+        ],
+        "knn": 12,
+        "connected": 259
+      }
+    },
+    "1/11": {
+      "sections": [
+        "1/11.4.2.1"
+      ],
+      "result": {
+        "isolates": [
+          269,
+          287
+        ],
+        "knn": 12,
+        "connected": 259
+      }
+    },
+    "1/12": {
+      "sections": [
+        "1/12.3.2.3",
+        "1/12.4.1.2",
+        "1/12.4.2.2"
+      ],
+      "result": {
+        "window": {
+          "sum": 0.733908521,
+          "window": 1.204542535
+        },
+        "rates": {
+          "oaxaca_q": 0.103271126,
+          "oaxaca_k6": 0.113559322,
+          "oaxaca_idk6": 0.113559322,
+          "block": 0.053500614
+        },
+        "weighted": 0.120080829
+      }
+    }
+  },
+  "negativeControls": 4,
+  "evidence": {
+    "native-visit35": "e8d8c83b5bf4f347f7209bca3bafb6f89d9cb86a2ee12cbc0dee34f44de85609",
+    "web-visit35": "cc26191094317526d3a148e166a4dc2052ec13ac44cd63c5761bd5b86c011c5b",
+    "weights32": "4ab981f54378d6b34ce69c3367d60c0ba09f14f2d6e25ee05011a920773542a9",
+    "weights32-italy": "ea46eae46f7470116f9c03d8e2e3d04bbf80711ca97d2472d8f381d1829efc79"
+  },
+  "screenshots": {
+    "isolates3235": "d2150787cf8764950b2484c238417d86d86cac0fae1b3e777780aaa6394a9935",
+    "neighbors3235": "67341e6d8b3c2a5059a1dbcaffb99b9c2db7bb2079b41f68cc97fa01d24bfea1",
+    "inverse3235": "b1876e5d501343c9936dfb73bafae1064f7141dd43660c958c6fcc709c258433",
+    "rateCalc3235": "abcb4a91db894e0652b1e645531754ee673ddb07d5e498b0702a7294328e0f11",
+    "weightedRate3235": "c1c5eeafb679d6f196caaa54e68b69c8aa8cc6da4293741627f6932ea3a42ee7"
+  }
+}

@@ -46,6 +46,11 @@ async function run(ctx) {
       await frame();
       q('[data-command="conditional-scatter"]').click();
     }
+    if (kind === '3d') {
+      const ok = '[data-variables40="3d"][open] [data-variable-ok]';
+      await wait(() => q(ok), '3D Scatter Plot Variables');
+      q(ok).click();
+    }
     await wait(
       () => plot(kind)?.dataset.renderer === 'webgpu' && Number(plot(kind).dataset.visible) === rows,
       'GPU unavailable ' + kind

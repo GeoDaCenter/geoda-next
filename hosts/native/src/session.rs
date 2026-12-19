@@ -544,7 +544,7 @@ impl App {
         if self.data.analysis.is_none() {
             self.views.retain(|v| !v.kind.is_spatial());
         }
-        self.base.set_extent(self.data.extent);
+        self.base.set_map(self.data.extent, self.data.base_style);
         self.gpu.reload(&self.data);
         for (i, v) in self.views.iter_mut().enumerate() {
             v.brush = Default::default();

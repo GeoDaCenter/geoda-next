@@ -245,6 +245,7 @@ struct Preview {
     method: String,
     k: usize,
     definition: Option<Definition>,
+    periods: Option<Vec<String>>,
 }
 pub fn preview(ds: &Dataset, options: &Value) -> Result<Value, String> {
     let request: Preview = serde_json::from_value(options.clone()).map_err(|e| e.to_string())?;
@@ -271,7 +272,26 @@ pub fn preview(ds: &Dataset, options: &Value) -> Result<Value, String> {
             hi = hi.max(v);
         }
     }
-    Ok(json!({"theme":result.metadata(),"range":[lo,hi],"classes":result.assignments()}))
+    let mut result = json!({"theme":result.metadata(),"range":[lo,hi],"classes":result.assignments()});
+    if let Some(fields) = request.periods {
+        if fields.is_empty() || fields.len() > ds.columns.len() ||
+            !fields.contains(&request.field) ||
+            fields.iter().collect::<std::collections::HashSet<_>>().len() != fields.len() {
+            return Err("Select distinct columns from the same time series.".into());
+        }
+        // Read the Arrow data in place. Never assemble a temporary n × t matrix.
+        for field in &fields {
+            if field == column { continue; }
+            for &v in ds.numeric_buffer(field).ok_or("Unknown time variable")?.iter() {
+                if v.is_finite() {
+                    lo = lo.min(v);
+                    hi = hi.max(v);
+                }
+            }
+        }
+        result["periodRange"] = json!([lo, hi]);
+    }
+    Ok(result)
 }
 
 pub fn sources(ds: &Dataset) -> Value {
@@ -328,5 +348,22 @@ pub fn quantile(sorted: &[f64], i: usize, k: usize) -> f64 {
         a * (1. - t) + b * t
     } else {
         a + t * (b - a)
+    }
+}
+
+#[cfg(test)]
+mod fixed_periods {
+    use super::*;
+    #[test]
+    fn car_ownership_ranges() {
+        let ds=Dataset::from_geojson(include_bytes!("../../../assets/demo/Oaxaca.geojson")).unwrap();
+        let mut o=json!({"field":"p_CAR00","periods":["p_CAR00","p_CAR10","p_CAR20"],"method":"geoequal","k":6});
+        let p=preview(&ds,&o).unwrap();
+        assert_eq!(p["range"],json!([0.,46.75467547]));
+        assert_eq!(p["periodRange"],json!([0.,65.81103222]));
+        for bad in [json!(["p_CAR00","absent"]),json!(["p_CAR00","p_CAR00"]),json!(["p_CAR20"])] {
+            o["periods"]=bad;
+            assert!(preview(&ds,&o).is_err());
+        }
     }
 }

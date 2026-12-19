@@ -54,7 +54,7 @@ function Workspace({ core, initial, ready }) {
   const mapDisabled =
     !active.epsg || (!scene.hasMapPoints && !scene.polygons.length)
       ? 'No geometry on active layer'
-      : !active.visible || !active.opacity
+      : !active.visible || !(project.mapOpacity??active.opacity)
       ? 'Active layer hidden'
       : '';
   const input = useRef(),
@@ -445,7 +445,7 @@ function Workspace({ core, initial, ready }) {
       window.dispatchEvent(new CustomEvent('geoda-selection',{detail:id}));
     } else if(id==='invert') command({op:'invert'});
     else if(id==='background') editLayer({action:id,index:0,value:!project.background});
-    else if(Object.hasOwn(rateTools,id)||Object.hasOwn(mapTools,id)||['heat30','connectivity','neighbors','neighborColors','mapType','saveCategories','editCategories','legendOptions','saveImage','copyImage'].includes(id))
+    else if(Object.hasOwn(rateTools,id)||Object.hasOwn(mapTools,id)||['heat30','connectivity','neighbors','neighborColors','mapType','saveCategories','editCategories','baseOptions','legendOptions','saveImage','copyImage'].includes(id))
       window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:id}));
   }
   const retained = useRef(new Map());

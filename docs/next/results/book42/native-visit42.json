@@ -1,0 +1,135 @@
+{
+  "passed": true,
+  "weights": {
+    "passed": true,
+    "threshold": 124.65998120530925,
+    "d73": {
+      "min": 0,
+      "max": 59,
+      "links": 5358,
+      "median": 13,
+      "density": 7.87,
+      "symmetric": true,
+      "isolates": 2
+    },
+    "k6": {
+      "min": 6,
+      "max": 6,
+      "links": 1566,
+      "median": 6,
+      "density": 2.3,
+      "symmetric": false,
+      "isolates": 0
+    },
+    "intersection": {
+      "min": 0,
+      "max": 6,
+      "links": 1509,
+      "median": 6,
+      "density": 2.22,
+      "symmetric": false,
+      "isolates": 2
+    },
+    "union": {
+      "min": 6,
+      "max": 59,
+      "links": 5415,
+      "median": 13,
+      "density": 7.95,
+      "symmetric": false,
+      "isolates": 0
+    },
+    "inclusive": {
+      "min": 6,
+      "max": 13,
+      "links": 1954,
+      "median": 7,
+      "density": 2.87,
+      "symmetric": true,
+      "isolates": 0
+    },
+    "mutual": {
+      "min": 0,
+      "max": 6,
+      "links": 1178,
+      "median": 5,
+      "density": 1.73,
+      "symmetric": true,
+      "isolates": 3
+    },
+    "isolated": [
+      "187",
+      "191",
+      "269"
+    ],
+    "three": {
+      "min": 6,
+      "max": 59,
+      "links": 5462,
+      "median": 14,
+      "density": 8.02,
+      "symmetric": true,
+      "isolates": 0
+    },
+    "ties": {
+      "random": {
+        "stats": {
+          "min": 3,
+          "max": 3,
+          "links": 783,
+          "median": 3,
+          "density": 1.15,
+          "symmetric": false,
+          "isolates": 0
+        },
+        "ids": [
+          "265",
+          "299",
+          "430"
+        ]
+      },
+      "all": {
+        "stats": {
+          "min": 3,
+          "max": 7,
+          "links": 809,
+          "median": 3,
+          "density": 1.19,
+          "symmetric": false,
+          "isolates": 0
+        },
+        "ids": [
+          "128",
+          "265",
+          "299",
+          "430",
+          "431"
+        ]
+      }
+    },
+    "ends": [
+      "128",
+      "265",
+      "299",
+      "430",
+      "431"
+    ],
+    "average": {
+      "min": 6,
+      "max": 13,
+      "links": 1954,
+      "median": 7,
+      "density": 2.87,
+      "symmetric": true,
+      "isolates": 0
+    },
+    "first": {
+      "sum": 3.27863445,
+      "weighted": 0.5961153545454546,
+      "binary": 0.6185833714285714
+    },
+    "focus": [
+      "1"
+    ]
+  }
+}

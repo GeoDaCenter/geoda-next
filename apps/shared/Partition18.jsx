@@ -1,4 +1,5 @@
 import React from 'react';
+import {RelocationSettings,Relocation44} from './Relocation44.jsx';
 import {DistanceSummary} from './Medians18.jsx';
 import {transforms,distances} from './Hierarchy18.jsx';
 
@@ -7,12 +8,12 @@ export const sdohFields='EP_MINRTY Ovr6514P EP_AGE17 EP_DISABL EP_NOHSDP EP_LIME
 export const partitionDefaults=chapter=>({components:chapter?4:0,transform:'zscore',init:'kmeans++',
   distance:'euclidean',starts:150,iterations:1000,bound:0,boundField:'',elbow:false});
 export const populationFloor=values=>Math.floor(values.reduce((s,v)=>s+v,0)/10);
-export function PartitionSettings({median,settings,change,names,data,fields}){
+export function PartitionSettings({median,settings,change,names,data,fields,k}){
   const opts=settings||partitionDefaults(false);
   const update=patch=>change({...opts,...patch});
   const select=(field,title,values)=><div>
     <span>{title}</span>
-    <select aria-label={title} data-kmeans-setting={field} value={opts[field]}
+    <select aria-label={title} disabled={!!opts.explain&&['init','distance'].includes(field)} data-kmeans-setting={field} value={opts[field]}
       onChange={e=>update({[field]:e.target.value})}>
       {Object.entries(values).map(([k,v])=><option key={k} value={k}>{v}</option>)}
     </select>
@@ -20,7 +21,7 @@ export function PartitionSettings({median,settings,change,names,data,fields}){
   function numeric(field,title,min,max,step=1){
     return <div><span>{title}</span>
       <input aria-label={title} data-kmeans-setting={field} type="number" min={min} max={max}
-        step={step} required value={opts[field]} onChange={e=>update({[field]:+e.target.value})}/>
+        step={step} required disabled={field==='starts'&&!!opts.explain} value={opts[field]} onChange={e=>update({[field]:+e.target.value})}/>
     </div>
   }
   const checkStyle={display:'inline',width:16,marginRight:6,verticalAlign:'middle'};
@@ -33,10 +34,10 @@ export function PartitionSettings({median,settings,change,names,data,fields}){
     {select('transform','Transformation',transforms)}
     {median?<p>Random initialization · Manhattan distance</p>:select('init','Initialization Method',{'kmeans++':'KMeans++',random:'Random'})}
     {numeric('starts','Initialization Re-runs',1,1000)}
-    {numeric('iterations','Maximum Iterations',1,10000)}
+    {numeric('iterations','Maximum Iterations',1,opts.explain?100:10000)}
     {!median&&select('distance','Distance Function',distances)}
     <div>
-      <input type="checkbox" aria-label="Minimum Bound" style={checkStyle} checked={!!opts.boundField}
+      <input type="checkbox" aria-label="Minimum Bound" disabled={!!opts.explain} style={checkStyle} checked={!!opts.boundField}
         onChange={e=>bound(e.target.checked?(names.includes('Pop2014')?'Pop2014':names[0]):'')}/>Minimum Bound
     </div>
     {opts.boundField && <>
@@ -46,8 +47,9 @@ export function PartitionSettings({median,settings,change,names,data,fields}){
       {numeric('bound','Minimum Sum',Number.EPSILON,undefined,'any')}
     </>}
     {!median && <div><input type="checkbox" aria-label="Elbow plot" checked={opts.elbow} style={checkStyle}
-      disabled={!!opts.boundField || data.keys.length>5000} onChange={e=>update({elbow:e.target.checked})}/>Elbow plot · k = 1–{Math.min(20,data.keys.length)}</div>}
-    {settings && <p>Seed is the first restart index. Every re-run advances it by one.</p>}
+      disabled={!!opts.explain || !!opts.boundField || data.keys.length>5000} onChange={e=>update({elbow:e.target.checked})}/>Elbow plot · k = 1–{Math.min(20,data.keys.length)}</div>}
+    {!median&&data.keys.length<=32&&<RelocationSettings {...{opts,update,k}} keys={data.keys}/>}
+    {settings&&!opts.explain && <p>Seed is the first restart index. Every re-run advances it by one.</p>}
     {!settings && <p>Using the original fast KMeans++ profile. Edit any setting above to use the configurable GeoDa search.</p>}
   </section>
 }
@@ -81,7 +83,7 @@ function Elbow({rows,metric,title,current}){
     </svg>
   </div>;
 }
-export function PartitionSummary({result:r,onSelect,selected,dot}){
+export function PartitionSummary({result:r,onSelect,selected,dot,keys}){
   const x=r.x;
   const scale=x.map((_,i)=>{
     const v=r.centers.map(c=>c[i]);
@@ -89,7 +91,8 @@ export function PartitionSummary({result:r,onSelect,selected,dot}){
   });
   const pos=i=>35+430*i/Math.max(1,x.length-1);
   return <>
-    <p>{r.accepted} of {r.starts} re-runs accepted · Best restart {r.bestSeed} · {r.iterations} iterations</p>
+    {r.relocation&&<Relocation44 key={JSON.stringify([r.options,r.x,r.seed,r.k])} {...{r,keys,onSelect,selected,dot}}/>}
+    {!r.relocation&&<p>{r.accepted} of {r.starts} re-runs accepted · Best restart {r.bestSeed} · {r.iterations} iterations</p>}
     {!r.converged && <p className="md-notice">Iteration limit reached. Try a higher maximum.</p>}
     {r.distances && <DistanceSummary d={r.distances} sizes={r.sizes} labels={r.labels} {...{onSelect,selected}}/>}
     {r.proportion?.length>0 && <p data-sdoh-variance="">PCA variance explained · {r.proportion.map(v=>(100*v).toFixed(1)+'%').join(' + ')} = {(100*r.proportion.reduce((s,v)=>s+v,0)).toFixed(1)}%</p>}

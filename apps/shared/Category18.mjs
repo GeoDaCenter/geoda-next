@@ -40,8 +40,19 @@ export function fresh(theme,facet) {
   return {prior:null,title,field:theme.field,k:4,source:'manual',boundary:'mixed',scheme:'diverging',
     breaks:null,labels:null,colors:palette('diverging',4)};
 }
+// Keep editable text for both bounds, including intermediate blank input.
+// The usual request validator rejects invalid or rounded-together breaks.
+export function equalRange(draft, fixedRange) {
+  const [lo,hi]=fixedRange.map(v=>Number(v.trim()||NaN));
+  const cuts=Array.from({length:draft.k-1},(_,i)=>{
+    const v=lo+(hi-lo)*(i+1)/draft.k;
+    return v>lo&&v<hi?String(v):'';
+  });
+  return {fixedRange,breaks:cuts,boundary:'lower',labels:null};
+}
 export function seed(draft,result) {
   const {theme,range}=result;
+  const bounds=draft.source==='geoequal'?{fixedRange:range.map(String),periodRange:result.periodRange}:{};
   const unique=draft.source==='unique';
   const cuts=[...new Set(theme.breaks)];
   if(!cuts.length || cuts.length>9) {
@@ -53,7 +64,7 @@ export function seed(draft,result) {
   const k=cuts.length+1;
   const colors=draft.scheme==='custom' && draft.colors.length===k?draft.colors:palette(draft.scheme,k);
   const labels=unique?theme.legend.slice(0,k).map(c=>c.label):draft.labels?.length===k?draft.labels:null;
-  return {...draft,breaks:cuts.map(String),k,colors,labels,
+  return {...draft,...bounds,breaks:cuts.map(String),k,colors,labels,
     boundary:['geoequal','geojenks'].includes(draft.source)?'lower':unique?'upper':'mixed'};
 }
 export function request(draft) {
@@ -62,7 +73,7 @@ export function request(draft) {
   const {field,k,title,colors,labels,boundary}=draft;
   const breaks=draft.breaks.map(s=>Number(String(s).trim()||NaN));
   if(breaks.some((v,i)=>!Number.isFinite(v)||(i>0&&v<=breaks[i-1])))
-    throw Error('Cut-offs must be numbers in increasing order.');
+    throw Error(draft.source==='geoequal'?'Enter a finite minimum below the maximum.':'Cut-offs must be numbers in increasing order.');
   if(!title.trim())throw Error('Choose a categories title.');
   return {field,method:'custom:'+title,k,definition:{title,breaks,colors,labels,boundary}};
 }

@@ -3,6 +3,7 @@ import {Connectivity22} from './Connectivity22.jsx';
 import {Distance22} from './Distance22.jsx';
 import {Advanced22} from './Advanced22.jsx';
 import {Isolates} from './Neighbors32.jsx';
+import {WeightOperations} from './WeightOps39.jsx';
 import {WeightsFile32} from './WeightsFile32.jsx';
 
 const tabs={queen:'Contiguity',distance:'Distance Weight',advanced:'Advanced'};
@@ -16,6 +17,11 @@ function Properties({entry}){
     'ID variable':keyName(id),
     ...(p.order?{Order:p.order,'Include lower orders':String(p.includeLower),'Precision threshold':p.precision}:{}),
     ...(p.k?{'Neighbors (k)':p.k}:{}),
+    ...(p.method==='knn'?{'Ties at k':p.ties==='random'?'Random · '+(p.tieSeed??123456789):p.ties==='all'?'All':'Source order'}:{}),
+    ...(p.left?{'Source matrices':[p.left,p.right,...(Array.isArray(p.additional)?p.additional:[])].filter(Boolean).join(' · ')}:{}),
+    ...(p.block?{'Block variables':[p.block,...(Array.isArray(p.blockFields)?p.blockFields:[])].join(' · ')}:{}),
+    ...(p.method==='knn'||p.method==='band'?{'Distance source':Array.isArray(p.fields)&&p.fields.length?p.fields.join(' · '):
+        p.center==='mean'?'Mean Center':'Centroid','Metric':({km:'Arc (km)',mi:'Arc (mi)',manhattan:'Manhattan'})[p.metric]||'Euclidean'}:{}),
     ...(p.threshold!=null?{Threshold:p.threshold}:{}),
     Observations:s.n,Links:s.links,
     Symmetric:s.symmetric?'Yes':'No',
@@ -208,6 +214,8 @@ export function Weights22({data,names=[],active,theme,initialFacet,onClose,run,s
         </fieldset>:result&&<>
           <strong>Properties</strong>
           <Properties entry={result.entry}/>
+          <WeightOperations key={text} entry={result.entry} entries={entries}
+            busy={busy} create={edit=>handle('create',edit)}/>
           <small>Save the project to retain the method and all weights on this layer.</small>
         </>}
       </section>

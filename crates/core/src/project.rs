@@ -29,6 +29,8 @@ struct Project {
     version: u32,
     active: usize,
     background: bool,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    base_style: Option<crate::tiles::BaseStyle>,
     camera: [f32; 3],
     layers: Vec<Saved>,
     #[serde(default, skip_serializing_if="Vec::is_empty")]
@@ -304,8 +306,7 @@ impl Data {
             .expect("active row domain")
     }
     pub fn map_selectable(&self) -> bool {
-        let l = &self.layers[self.active()];
-        l.visible && l.opacity > 0. && self.table.dataset().epsg != 0
+        self.map_opacity() > 0. && self.table.dataset().epsg != 0
     }
     pub fn metadata(&self) -> Value {
         let layers: Vec<_> = self
@@ -324,6 +325,11 @@ impl Data {
             })
             .collect();
         let mut info=json!({"layers":layers,"background":self.background,"coverage":self.coverage(),"camera":self.camera});
+        if let Some(style)=self.base_style {
+            info["baseMap"]=json!(style);
+            info["mapLibreCoverage"]=json!(crate::tiles::covers(self.extent));
+            info["mapOpacity"]=json!(self.map_opacity());
+        }
         if self.map_tool != crate::navigate33::MapTool::Select { info["mapTool"]=json!(self.map_tool); }
         if self.polygons.is_empty() && self.table.dataset().epsg != 0 {
             info["pointLayer"]=json!(true);
@@ -348,6 +354,7 @@ impl Data {
         next.camera = self.camera;
         next.map_tool = Default::default();
         next.background = self.background;
+        next.base_style = self.base_style;
         std::mem::swap(self, &mut next);
         stack[current].data = Some(next);
         self.layers = stack;
@@ -504,6 +511,14 @@ impl Data {
                     .filter(|v| (0.0..=1.0).contains(v))
                     .ok_or("Invalid opacity")? as f32
             }
+            "basemap" => {
+                let style: crate::tiles::BaseStyle = serde_json::from_value(value).map_err(|_|"Invalid base map style")?;
+                if style.source==crate::tiles::Source::MapLibre && !crate::tiles::covers(self.extent){
+                    return Err("Outside the offline MapLibre tiles. Select Natural Earth.".into());
+                }
+                self.base_style=Some(style.validate()?);
+                self.background=true;
+            }
             "background" => self.background = value.as_bool().ok_or("Expected basemap toggle")?,
             "camera" => {
                 let camera = serde_json::from_value(value).map_err(|_| "Invalid camera")?;
@@ -577,6 +592,7 @@ impl Data {
             associations: self.association_config(),
             camera: self.camera,
             background: self.background,
+            base_style: self.base_style,
             layers,
         };
         let bytes = serde_json::to_vec(&project).map_err(|e| e.to_string())?;
@@ -661,6 +677,7 @@ impl Data {
         }
         for config in p.associations {d.install_association(config,false)?;}
         d.background = p.background;
+        d.base_style = p.base_style.map(crate::tiles::BaseStyle::validate).transpose()?;
         d.camera = p.camera;
         Ok(d)
     }

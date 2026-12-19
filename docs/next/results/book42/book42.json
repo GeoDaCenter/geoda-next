@@ -1,0 +1,58 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/11": {
+      "sections": [
+        "1/11.2.1",
+        "1/11.3",
+        "1/11.3.1",
+        "1/11.3.2",
+        "1/11.3.3",
+        "1/11.6",
+        "1/11.6.1",
+        "1/11.6.2"
+      ],
+      "result": {
+        "links": {
+          "d73": 5358,
+          "k6": 1566,
+          "source": 783,
+          "all": 809,
+          "random": 783,
+          "alternate": 783,
+          "intersection": 1509,
+          "union": 5415,
+          "mutual": 1178,
+          "inclusive": 1954,
+          "average": 1954,
+          "three": 5462
+        },
+        "threshold": 124.65998120530925,
+        "ties": 11,
+        "isolated": [
+          "187",
+          "191",
+          "269"
+        ],
+        "first": {
+          "sum": 3.27863445,
+          "weighted": 0.5961153545454546,
+          "binary": 0.6185833714285714
+        }
+      }
+    }
+  },
+  "negativeControls": 8,
+  "evidence": {
+    "native-visit42": "dc81e825147a0d3748268953cbec4ec0c5ed33d08bbd377d28d1ed764baf0b06",
+    "web-visit42": "58909a1f29ecb3782ab8a2fac36347a3f361db7d912beddc23d1194ebb4b1cab",
+    "weightops39": "85e75808362f105acc272e31adcf4932f460d3bdbf3f85e5226029f1bef5189a"
+  },
+  "screenshots": {
+    "mutual3942": "0ddbed34f9b4a2cec3f8d43f396b7072168596538d33515340e0b9124b52291b",
+    "sets3942": "a50098ddd331a9c26e779c48ce4b39feedf0e4830a9afd57c6bf8be6bf18f133",
+    "ties3942": "ee2f7546c907a37fdc460ddf14f6984beaf97c57fdbf64efded9c3500d844d3e",
+    "average3942": "d507bceeb6333bf127c95a7f589630673e01b8b2c33f232bd86a1600a9a35665"
+  }
+}

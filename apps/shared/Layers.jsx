@@ -146,7 +146,7 @@ export function Layers({ project, counts, neighborCount, onChange, onAdd, onInve
         {button('down', '↓', 'Lower layer', index === 0)}
         {button('remove', '×', 'Remove active layer', layers.length === 1)}
       </div>
-      {coverage && background && <span className="gda-source">MapLibre · Natural Earth</span>}
+      {coverage && background && <span className="gda-source">{project.baseMap?.source==='earth'?'Natural Earth':'MapLibre · Natural Earth'}</span>}
       <div className="gda-layer-actions">
         {button('out', '−', 'Zoom out', !spatial || z <= 1, () => zoom(0.5))}
         {button('in', '+', 'Zoom in', !spatial || z >= 24, () => zoom(2))}
