@@ -279,7 +279,7 @@ ipcMain.handle('package45',async(event,epoch,bytes,layer)=>{
 // The renderer fetched bytes with ordinary browser CORS. No URLs or
 // renderer-selected paths are accepted here. Only parse as local GeoJSON.
 ipcMain.handle('web53',async(event,epoch,bytes,classic)=>{
-  if(classic&&Buffer.byteLength(JSON.stringify(classic))>256*1024)throw Error('Project categories exceed 256 KiB.');
+  if(classic&&Buffer.byteLength(JSON.stringify(classic))>256*1024)throw Error('Project settings and weights exceed 256 KiB.');
   if(!fromToolbar(event)||epoch!==latest.epoch||loading||pendingCsv||pendingAnalysis||pendingEdit)
     throw Error('Dataset changed or busy.');
   if(!(bytes instanceof Uint8Array)||!bytes.byteLength||bytes.byteLength>64*1024*1024)

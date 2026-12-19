@@ -155,7 +155,17 @@ pub struct Save {
     pub breaks: Vec<f64>,
 }
 
-/// Decoded user-defined classifications for an explicitly selected GeoJSON.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Companion {
+    name: String,
+    kind: String,
+    text: String,
+    #[serde(default)]
+    primary: bool,
+}
+
+/// Decoded settings for an explicitly selected GeoJSON and matrix files.
 /// No paths, connection strings or other .gda metadata enter the importer.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -163,7 +173,11 @@ pub struct Classic {
     pub name: String,
     pub field: String,
     pub profiles: Vec<Definition>,
-    pub active: usize,
+    pub active: Option<usize>,
+    #[serde(default)]
+    pub time: Option<crate::time20::Config>,
+    #[serde(default)]
+    pub weights: Vec<Companion>,
 }
 
 impl Data {
@@ -183,24 +197,59 @@ impl Data {
             {
                 return Err("Select a GeoDa project with its matching GeoJSON.".into());
             }
-            let selected = c
-                .profiles
-                .get(c.active)
-                .ok_or("Choose a custom classification.")?;
-            if c.profiles.iter().any(|p| p.boundary != Boundary::Mixed) {
-                return Err("GeoDa requires mixed boundaries for user-defined breaks.".into());
+            if let Some(active) = c.active {
+                let selected = c
+                    .profiles
+                    .get(active)
+                    .ok_or("Choose a custom classification.")?;
+                if c.profiles.iter().any(|p| p.boundary != Boundary::Mixed) {
+                    return Err("GeoDa requires mixed boundaries for user-defined breaks.".into());
+                }
+                let method = selected.method();
+                let k = selected.colors.len();
+                self.theme = Theme::build(
+                    self.table.dataset(),
+                    &self.theme.x,
+                    &self.theme.y,
+                    &c.field,
+                    &method,
+                    k,
+                    c.profiles,
+                )?;
+            } else if !c.profiles.is_empty() || !c.field.is_empty() {
+                return Err("Choose a custom classification.".into());
             }
-            let method = selected.method();
-            let k = selected.colors.len();
-            self.theme = Theme::build(
-                self.table.dataset(),
-                &self.theme.x,
-                &self.theme.y,
-                &c.field,
-                &method,
-                k,
-                c.profiles,
-            )?;
+            if let Some(time) = c.time {
+                self.edit_time(crate::time20::Edit::Define {
+                    before: None,
+                    labels: time.labels,
+                    groups: time.groups,
+                })?;
+            }
+            let mut primary = None;
+            for companion in c.weights {
+                if !matches!(companion.kind.as_str(), "gal" | "gwt") {
+                    return Err("Choose a GAL or GWT companion file.".into());
+                }
+                if companion.primary && primary.replace(companion.name.clone()).is_some() {
+                    return Err("The project specifies multiple default weights.".into());
+                }
+                self.weights22.apply(
+                    self.table.dataset(),
+                    crate::weights22::Edit::Create {
+                        name: companion.name,
+                        id: "__geoda_id".into(),
+                        kind: companion.kind,
+                        params: serde_json::json!({"text": companion.text}),
+                    },
+                )?;
+            }
+            if let Some(name) = primary {
+                self.weights22.apply(
+                    self.table.dataset(),
+                    crate::weights22::Edit::Activate { name },
+                )?;
+            }
             self.name = c.name;
         }
         Ok(self)

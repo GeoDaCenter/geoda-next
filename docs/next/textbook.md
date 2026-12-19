@@ -12,7 +12,7 @@ Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → 
 
 | 卷与章 | 课堂案例 | 有案例的编号 / 本章编号 | 报告 |
 |---|---|---:|---|
-| 1/1 | [从教材找数据](#v1-c1) | 13 / 13 | [book74](results/book74/book74.json) · [book31](results/book31/book31.json) · [book17](results/book17/book17.json) · [book126](results/book126/book126.json) |
+| 1/1 | [从教材找数据](#v1-c1) | 13 / 13 | [book74](results/book74/book74.json) · [book31](results/book31/book31.json) · [book17](results/book17/book17.json) · [book126](results/book126/book126.json) · [book137](results/book137/book137.json) |
 | 1/2 | [从日期筛选到地图](#v1-c2) | 34 / 37 | [book65](results/book65/book65.json) · [book82](results/book82/book82.json) · [book101](results/book101/book101.json) · [book29](results/book29/book29.json) · [book45](results/book45/book45.json) · [book17](results/book17/book17.json) · [book97](results/book97/book97.json) · [book53](results/book53/book53.json) · [book77](results/book77/book77.json) · [book105](results/book105/book105.json) · [book57](results/book57/book57.json) · [book109](results/book109/book109.json) · [book18](results/book18/book18.json) · [book113](results/book113/book113.json) · [book117](results/book117/book117.json) · [book104](results/book104/book104.json) · [book27](results/book27/book27.json) · [book121](results/book121/book121.json) · [book96](results/book96/book96.json) |
 | 1/3 | [从社区合并到区](#v1-c3) | 29 / 31 | [book89](results/book89/book89.json) · [book29](results/book29/book29.json) · [book97](results/book97/book97.json) · [book18](results/book18/book18.json) · [book45](results/book45/book45.json) · [book93](results/book93/book93.json) · [book49](results/book49/book49.json) · [book85](results/book85/book85.json) · [book17](results/book17/book17.json) · [book81](results/book81/book81.json) · [book19](results/book19/book19.json) · [book61](results/book61/book61.json) · [book77](results/book77/book77.json) · [book57](results/book57/book57.json) |
 | 1/4 | [在两张地图间复用界限](#v1-c4) | 30 / 32 | [book73](results/book73/book73.json) · [book86](results/book86/book86.json) · [book19](results/book19/book19.json) · [book33](results/book33/book33.json) · [book47](results/book47/book47.json) · [book106](results/book106/book106.json) · [book39](results/book39/book39.json) · [book98](results/book98/book98.json) · [book102](results/book102/book102.json) · [book114](results/book114/book114.json) · [book118](results/book118/book118.json) |
@@ -20,7 +20,7 @@ Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → 
 | 1/6 | [极端率和分母](#v1-c6) | 16 / 18 | [book64](results/book64/book64.json) · [book36](results/book36/book36.json) · [book20](results/book20/book20.json) · [book30](results/book30/book30.json) · [book27](results/book27/book27.json) |
 | 1/7 | [分组选区与回归线](#v1-c7) | 29 / 31 | [book68](results/book68/book68.json) · [book20](results/book20/book20.json) · [book130](results/book130/book130.json) · [book30](results/book30/book30.json) · [book110](results/book110/book110.json) · [book43](results/book43/book43.json) |
 | 1/8 | [在三维空间中移动选区](#v1-c8) | 21 / 24 | [book40](results/book40/book40.json) · [book30](results/book30/book30.json) · [book20](results/book20/book20.json) · [book112](results/book112/book112.json) · [book68](results/book68/book68.json) |
-| 1/9 | [比较三个时间截面](#v1-c9) | 14 / 16 | [book27](results/book27/book27.json) · [book21](results/book21/book21.json) · [book43](results/book43/book43.json) · [book116](results/book116/book116.json) · [book20](results/book20/book20.json) |
+| 1/9 | [比较三个时间截面](#v1-c9) | 14 / 16 | [book27](results/book27/book27.json) · [book21](results/book21/book21.json) · [book137](results/book137/book137.json) · [book43](results/book43/book43.json) · [book116](results/book116/book116.json) · [book20](results/book20/book20.json) |
 | 1/10 | [Queen 与 Rook](#v1-c10) | 23 / 28 | [book38](results/book38/book38.json) · [book108](results/book108/book108.json) · [book22](results/book22/book22.json) · [book35](results/book35/book35.json) |
 | 1/11 | [定位没有邻居的银行](#v1-c11) | 26 / 30 | [book22](results/book22/book22.json) · [book42](results/book42/book42.json) · [book120](results/book120/book120.json) · [book35](results/book35/book35.json) · [book38](results/book38/book38.json) · [book32](results/book32/book32.json) |
 | 1/12 | [空间平均与空间和](#v1-c12) | 28 / 31 | [book22](results/book22/book22.json) · [book32](results/book32/book32.json) · [book69](results/book69/book69.json) · [book35](results/book35/book35.json) · [book124](results/book124/book124.json) · [book38](results/book38/book38.json) |
@@ -84,7 +84,7 @@ Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → 
 | [1.2.1](https://lanselin.github.io/introbook_vol1/a-quick-tour-of-geoda.html#data-entry) | [book17](results/book17/book17.json) · [book31](results/book31/book31.json) · [book74](results/book74/book74.json) · [book126](results/book126/book126.json) |
 | [1.2.2](https://lanselin.github.io/introbook_vol1/a-quick-tour-of-geoda.html#data-manipulation) | [book31](results/book31/book31.json) |
 | [1.2.3](https://lanselin.github.io/introbook_vol1/a-quick-tour-of-geoda.html#gis-operations) | [book31](results/book31/book31.json) |
-| [1.2.4](https://lanselin.github.io/introbook_vol1/a-quick-tour-of-geoda.html#weights-manager) | [book31](results/book31/book31.json) |
+| [1.2.4](https://lanselin.github.io/introbook_vol1/a-quick-tour-of-geoda.html#weights-manager) | [book31](results/book31/book31.json) · [book137](results/book137/book137.json) |
 | [1.2.5](https://lanselin.github.io/introbook_vol1/a-quick-tour-of-geoda.html#mapping-and-geovisualization) | [book31](results/book31/book31.json) |
 | [1.2.6](https://lanselin.github.io/introbook_vol1/a-quick-tour-of-geoda.html#exploratory-data-analysis-eda) | [book31](results/book31/book31.json) |
 | [1.2.7](https://lanselin.github.io/introbook_vol1/a-quick-tour-of-geoda.html#space-time-analysis) | [book31](results/book31/book31.json) |
@@ -877,9 +877,9 @@ Guaramiranga 分母 3720，0 例的平滑率为每十万约 5.5。Fortaleza 分�
 | [9.1](https://lanselin.github.io/introbook_vol1/topics-covered-7.html) | — |
 | [9.2](https://lanselin.github.io/introbook_vol1/time-editor.html) | [book27](results/book27/book27.json) |
 | [9.2.1](https://lanselin.github.io/introbook_vol1/time-editor.html#creatinggroupedvars) | [book21](results/book21/book21.json) · [book27](results/book27/book27.json) |
-| [9.2.1.1](https://lanselin.github.io/introbook_vol1/time-editor.html#groupproject) | [book21](results/book21/book21.json) |
+| [9.2.1.1](https://lanselin.github.io/introbook_vol1/time-editor.html#groupproject) | [book21](results/book21/book21.json) · [book137](results/book137/book137.json) |
 | [9.2.1.2](https://lanselin.github.io/introbook_vol1/time-editor.html#savingspacetimedata) | [book21](results/book21/book21.json) |
-| [9.3](https://lanselin.github.io/introbook_vol1/time-player---comparative-statics.html) | [book43](results/book43/book43.json) |
+| [9.3](https://lanselin.github.io/introbook_vol1/time-player---comparative-statics.html) | [book43](results/book43/book43.json) · [book137](results/book137/book137.json) |
 | [9.3.1](https://lanselin.github.io/introbook_vol1/time-player---comparative-statics.html#box-plot-over-time) | [book21](results/book21/book21.json) |
 | [9.3.1.1](https://lanselin.github.io/introbook_vol1/time-player---comparative-statics.html#dynamic-box-plot-options) | [book21](results/book21/book21.json) |
 | [9.3.2](https://lanselin.github.io/introbook_vol1/time-player---comparative-statics.html#scatter-plot-with-a-time-lagged-variable) | [book21](results/book21/book21.json) |

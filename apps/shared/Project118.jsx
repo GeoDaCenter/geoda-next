@@ -15,7 +15,7 @@ export function Project118({state,query,onClose}){
   function reset(){info('');report('');}
   async function save(e){
     e.preventDefault();
-    if(busy||!entries.length)return;
+    if(busy||(!entries.length&&!theme.time))return;
     work(true);reset();
     try{
       const base=layer.trim().replace(/\.geojson$/i,'');
@@ -26,7 +26,7 @@ export function Project118({state,query,onClose}){
         const result=await query({model:'category_preview',options});
         items.push({options,legend:result.theme.legend,range:result.range});
       }
-      const xml=project118(base,items);
+      const xml=project118(base,items,theme.time,theme.columns);
       info(await saveClassic(base,xml,epoch));
     }catch(problem){report(problem.message)}
     finally{work(false)}
@@ -35,8 +35,8 @@ export function Project118({state,query,onClose}){
     <CategoryStyle/>
     <form onSubmit={save} style={{margin:'auto',maxWidth:710}}>
       <h2>Save Project for GeoDa</h2>
-      <p>Save custom classifications for one GeoJSON layer. Keep the named data file beside the .gda file.
-        Use Save Project (.gdan) for layers, weights, time settings and selections.</p>
+      <p>Save custom classifications and time groups for one GeoJSON layer. Keep the named data file beside the .gda file.
+        Use Save Project (.gdan) for layers, weights, the current period and selections.</p>
       <label>GeoJSON layer name
         <input value={layer} disabled={busy} required id="project118-name" onChange={e=>{rename(e.target.value);reset();}}/>
       </label>
@@ -58,7 +58,7 @@ export function Project118({state,query,onClose}){
         </div>)}
       <div className="cat-actions">
         <button type="button" disabled={busy} onClick={onClose}>Close</button>
-        <button className="main-action" type="submit" data-save118 disabled={busy||!layer.trim()||!entries.length}>
+        <button className="main-action" type="submit" data-save118 disabled={busy||!layer.trim()||(!entries.length&&!theme.time)}>
           {busy?'Preparing…':'Save .gda…'}</button>
       </div>
       {error&&<p role="alert">{error}</p>}

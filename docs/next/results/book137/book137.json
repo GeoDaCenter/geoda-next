@@ -1,0 +1,36 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/9": {
+      "sections": [
+        "1/9.2.1.1",
+        "1/9.3"
+      ],
+      "result": {
+        "periods": 2,
+        "weights": 2,
+        "rejected": 3
+      }
+    },
+    "1/1": {
+      "sections": [
+        "1/1.2.4"
+      ],
+      "result": {
+        "periods": 2,
+        "weights": 2,
+        "rejected": 3
+      }
+    }
+  },
+  "negativeControls": 4,
+  "evidence": {
+    "native-visit137": "13e2faba998366dca6fdd63a8be80b997d6c4fc0b14f711e6b235e3de3de9461",
+    "web-visit137": "1e083a9737aad0082a525c295cc67bbeeb8743041d7fbc17efd0f1f61aa024e4"
+  },
+  "screenshots": {
+    "timePlayer137": "05154a51b2411078482a72dd2dccd1a9de9b11d871bebcf941a9dedef6758da5",
+    "weights22137": "46d642b3033b75ca8855f8396e2cfe9b3f169f0be56ea99a2968aba7c86b1770"
+  }
+}

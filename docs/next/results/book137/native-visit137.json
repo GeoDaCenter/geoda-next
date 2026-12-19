@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "project": {
+    "periods": "Time groups · 1 · 2000 → 2020",
+    "rejected": 3
+  },
+  "timePlayer": "2020",
+  "weights22": [
+    "Chain",
+    "Flow"
+  ],
+  "exported": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<project>\n<title>Panel</title>\n<layers><layer>\n<datasource><type>GeoJSON</type><path>Panel.geojson</path></datasource>\n<layername>Panel</layername>\n<title>Panel</title>\n<variable_order><time_ids><id>2000</id><id>2020</id></time_ids><var>id</var><group><name>Rate</name><var>a</var><var>b</var></group></variable_order>\n<custom_classifications></custom_classifications>\n</layer></layers></project>\n"
+}

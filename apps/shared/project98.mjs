@@ -1,4 +1,4 @@
-// Vol. I §4.6.3. Read only custom classifications. Never resolve a project
+// Read classifications, time groups and selected matrix metadata. Never resolve a project
 // path, network resource, layer credentials or data source from XML.
 import palettes from './GeoDaPalettes98.json' with {type:'json'};
 export const maxXmlBytes=2*1024*1024;
@@ -53,7 +53,7 @@ function document98(xml){
   if(doc.documentElement.tagName!=='project'||doc.querySelector('parsererror'))reject('Choose a GeoDa project (.gda).');
   return doc;
 }
-function definitions98(doc){
+function definitions98(doc,required=true){
   const result=[];
   for(const layer of children(one(doc.documentElement,'layers'),'layer')){
     const container=one(layer,'custom_classifications',false);
@@ -65,7 +65,7 @@ function definitions98(doc){
       result.push({name,...definition(el)});
     }
   }
-  if(!result.length)reject('No user-defined breaks found in this project.');
+  if(required&&!result.length)reject('No user-defined breaks found in this project.');
   return result;
 }
 
@@ -93,19 +93,50 @@ function definitionXML({options:{field,definition:d},legend,range}){
   ].join('\n');
 }
 
-export function project118(layer,items){
+function timeGroups(layer){
+  const order=one(layer,'variable_order',false);
+  if(!order)return null;
+  const groups=children(order,'group').map(group=>{
+    if(children(group,'placeholder').length)reject('Time groups with empty periods are not supported.');
+    return {name:read(group,'name'),fields:children(group,'var').map(text)};
+  });
+  if(!groups.length)return null;
+  const labels=children(one(order,'time_ids'),'id').map(text);
+  if(labels.length<2||groups.some(g=>g.fields.length!==labels.length))
+    reject('Supply one variable per time period for every group.');
+  return {groups,labels,index:0};
+}
+
+function variableOrder(time,columns){
+  if(!time)return '';
+  const used=new Set(time.groups.flatMap(g=>g.fields));
+  return '<variable_order><time_ids>'+time.labels.map(t=>tag('id',t)).join('')+'</time_ids>'+
+    columns.filter(c=>!used.has(c)).map(c=>tag('var',c)).join('')+
+    time.groups.map(g=>'<group>'+tag('name',g.name)+g.fields.map(f=>tag('var',f)).join('')+'</group>').join('')+
+    '</variable_order>';
+}
+
+export function project118(layer,items,time=null,columns=[]){
   if(!layer.trim()||layer.startsWith('.')||/[\x00-\x1f\x7f/\\:]/.test(layer)||layer.length>120)
     reject('Enter a local GeoJSON layer name without a path or extension.');
-  if(!items.length||items.length>32)reject('Choose 1–32 custom definitions.');
+  if((!items.length&&!time)||items.length>32)reject('Choose 1–32 custom definitions.');
   const xml=[
     '<?xml version="1.0" encoding="utf-8"?>',
     '<project>',tag('title',layer),'<layers><layer>',
     '<datasource><type>GeoJSON</type>'+tag('path',layer+'.geojson')+'</datasource>',
     tag('layername',layer),tag('title',layer),
+    variableOrder(time,columns),
     '<custom_classifications>'+items.map(definitionXML).join('\n')+'</custom_classifications>',
     '</layer></layers></project>',''
   ].join('\n');
-  const restored=parse98(xml);
+  const doc=document98(xml);
+  const restored=definitions98(doc,!time);
+  if(time){
+    const copy=timeGroups(one(one(doc.documentElement,'layers'),'layer'));
+    if(JSON.stringify(copy?.labels)!==JSON.stringify(time.labels)||copy.groups.length!==time.groups.length||
+      copy.groups.some((g,i)=>g.name!==time.groups[i].name||JSON.stringify(g.fields)!==JSON.stringify(time.groups[i].fields)))
+      reject('Check the time group labels and variables.');
+  }
   if(restored.length!==items.length)reject('Check the number of classifications.');
   for(const [index,copy] of restored.entries()){
     const {field,definition:d}=items[index].options;
@@ -119,11 +150,12 @@ export function project118(layer,items){
 
 // Read a companion only from files explicitly chosen together. Ignore the
 // directory recorded by GeoDa and never resolve paths or open remote URLs.
-export async function pair102(files){
-  const list=Array.from(files);
+export async function pair102(selectedFiles){
+  const list=Array.from(selectedFiles);
   const project=list.find(f=>/\.gda$/i.test(f.name));
   const file=list.find(f=>/\.geojson$/i.test(f.name));
-  if(!project||!file||list.length!==2)reject('Select one .gda file together with its .geojson layer.');
+  const matrices=list.filter(f=>/\.(gal|gwt)$/i.test(f.name));
+  if(!project||!file||list.length!==2+matrices.length)reject('Select one .gda file together with its .geojson layer.');
   if(project.size>maxXmlBytes||file.size>64*1024*1024)reject('Select project XML up to 2 MiB and GeoJSON up to 64 MiB.');
   const xml=new TextDecoder('utf-8',{fatal:true}).decode(await project.arrayBuffer());
   const doc=document98(xml);
@@ -134,7 +166,28 @@ export async function pair102(files){
   const path=read(source,'path'),name=read(layer,'layername');
   if(/:\/\//.test(path)||path.split(/[\\/]/).pop()!==file.name)
     reject('The GeoJSON filename does not match the project.');
-  const items=definitions98(doc);
+  const time=timeGroups(layer);
+  const entries=one(layer,'weights_entries',false);
+  const files=new Map(matrices.map(f=>[f.name,f]));
+  if(files.size!==matrices.length||matrices.reduce((n,f)=>n+f.size,0)>256*1024)
+    reject('Choose distinct weights files up to 256 KiB combined.');
+  const weights=[];
+  for(const item of entries?children(entries,'weights'):[]){
+    const meta=one(item,'meta_info');
+    const filename=read(meta,'path').split(/[\\/]/).pop();
+    const companion=files.get(filename);
+    if(!companion)reject('Select the referenced weights file with this project: '+filename);
+    const text=new TextDecoder('utf-8',{fatal:true}).decode(await companion.arrayBuffer());
+    const id=read(meta,'id_variable','');
+    const header=text.trimStart().split(/[\r\n]/,1)[0].trim().split(/\s+/);
+    if(id&&(header.length<4||header.at(-1)!==id))reject('Weights ID does not match '+filename);
+    weights.push({name:read(item,'title','')||filename.slice(0,-4),kind:filename.slice(-3).toLowerCase(),
+      primary:!!one(item,'default',false),text});
+    files.delete(filename);
+  }
+  if(files.size)reject('Select only the weights files listed in this project.');
+  if(weights.filter(w=>w.primary).length>1)reject('Choose a project with one default weights file.');
+  const items=definitions98(doc,false);
   if(items.length>32)reject('Choose up to 32 named classifications.');
-  return {file,name,items};
+  return {file,name,items,time,weights};
 }
