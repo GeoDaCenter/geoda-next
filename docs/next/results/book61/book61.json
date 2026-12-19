@@ -1,0 +1,53 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/3": {
+      "sections": [
+        "1/3.7",
+        "1/3.7.1",
+        "1/3.7.2"
+      ],
+      "result": {
+        "joined": 1409,
+        "unmatched": [
+          "12008441",
+          "12202245",
+          "12206880"
+        ],
+        "areas": 77,
+        "fields": [
+          "SC",
+          "MonthTotal",
+          "MonthAvg",
+          "MiddleDay",
+          "BeatSD",
+          "DayTotal"
+        ],
+        "empty": [
+          "18",
+          "47"
+        ],
+        "missing": [
+          "26"
+        ],
+        "repeated": 74,
+        "controlPairs": 1483,
+        "rejected": 14
+      }
+    }
+  },
+  "negativeControls": 11,
+  "evidence": {
+    "native-visit61": "48150e94257a114628def392ab50c3383aa1c3b7e842fcd37e5fda9401f74db6",
+    "web-visit61": "b8b297f91e3903811ddd5652d243089ae8659713b788cffb92b22c686f6d721a",
+    "join61": "68504f573b1497263e048b7c19502f38d4e8ef6fa7468fa5742adc852fb94df2",
+    "Join61.gdan": "bc623436bae4980feb3ea90c5bc568e036254ce26fb37e2b8060eff2f83ef352"
+  },
+  "screenshots": {
+    "pointjoin61": "3fed30f6d5ed2440f03e92af480a065a8f47cfe4d016fc16e1ae6e4f5e80fae6",
+    "operations61": "9cc717a847f86cc0f7b9397a0976de24ef6b32ff5735e29e828aae0eaf27b13c",
+    "groupjoin61": "f960be8aa887419a6c493c3246dcfc92260f0b96ffd839bf95e086d4c12b3f88",
+    "repeatjoin61": "aed5ba5e007362cb1b4655b04f2189e03632ba1e590dd25be7e03559f377ed6c"
+  }
+}

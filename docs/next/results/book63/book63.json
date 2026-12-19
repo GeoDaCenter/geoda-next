@@ -1,0 +1,52 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "2/12": {
+      "sections": [
+        "2/12.2",
+        "2/12.2.1",
+        "2/12.2.2",
+        "2/12.2.3",
+        "2/12.2.4",
+        "2/12.2.5",
+        "2/12.2.6",
+        "2/12.3",
+        "2/12.3.1",
+        "2/12.3.1.1",
+        "2/12.3.1.2",
+        "2/12.3.2",
+        "2/12.3.2.1",
+        "2/12.3.2.2"
+      ],
+      "result": {
+        "classifications": 8,
+        "referenceSets": 2,
+        "pairwiseComparisons": 56,
+        "pairsPerComparison": 16836,
+        "linked": [
+          31,
+          2,
+          2,
+          21,
+          16,
+          11
+        ],
+        "boundary": "Original C++ validation used twice, on its zoning outcomes and on GeoDa Next outcomes. AZP-SA, AZP initiated by SCHC and max-p 5% do not give identical assignments. ARI and NID are independently recomputed, not original GeoDa commands."
+      }
+    }
+  },
+  "negativeControls": 13,
+  "evidence": {
+    "native-visit63": "1d8cc91dfd6266c54afc2046dfa399e462bcfa556486c277f436168a040fd826",
+    "web-visit63": "406345d6260e9880ce3eabd02c320c9c9f1faff6ba23297b30df52eea518dcf3",
+    "validity63": "5a371c46e198055d90a227b79efa7c1812300b8906d70e400200c6d64d43c32e",
+    "Valid63.gdan": "a403fa3555ad8a4034b9a7cb9f7a89ed96f1b859175a89127f22ad5d8ae8892f"
+  },
+  "screenshots": {
+    "matrix63": "7a81f001c0d1101a7fa5052ea3a10ae86a357b1ca648358f7991d0f4e3982d64",
+    "n0163": "4be2ee35d33e27ca625657aaaf9317fe24c973974cde27e662cad2e228f99f9f",
+    "schc63": "9f7622a418498842761bf66562f312666e890b2866dc15f96ca234a0a24a7479",
+    "match63": "bdc1b5c4298af9e056de80558a03ea92f7645e28889bbc798cd7a4c3695569af"
+  }
+}

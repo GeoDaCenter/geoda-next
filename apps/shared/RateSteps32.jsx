@@ -3,7 +3,7 @@ import React from 'react';
 // The posterior uses the rate parameterization of Gamma(α, β).
 export function RateSteps32({data,kind,fields,result,onSelect,selected,mode}){
   if(!['rate','risk','eb'].includes(kind))return null;
-  const {reference:mu,variance,weights,scale}=result.rate;
+  const {reference:mu,variance,dispersion,correction,weights,scale}=result.rate;
   const [x,y]=fields.map(f=>data.columns[f]);
   const i=selected.values().next().value??0;
   const events=x[i],base=y[i],expected=mu*base;
@@ -21,10 +21,14 @@ export function RateSteps32({data,kind,fields,result,onSelect,selected,mode}){
     ['Expected events · μP',expected],['Relative risk · O / (μP)',expected>0?events/expected:null]
   ];
   if(eb)details.push(
+    ['Weighted variation · ∑Pᵢ(rᵢ − μ)² / ∑Pᵢ',dispersion*per**2],
+    ['Sampling correction · μ / mean(P)',correction*per**2],
+    ['Between-area variance · σ² = max(0, variation − correction)',variance*per**2],
     ['Poisson sampling variance · μ / P',mu/base*per**2],
-    ['Between-area variance · σ²',variance*per**2],
     ['Weight on the crude rate · σ² / (σ² + μ / P)',weight],
     ['Prior shape · α = μ² / σ²',alpha],['Prior rate · β = μ / σ²',beta],
+    ['Posterior shape · α + O',alpha!=null?alpha+events:null],
+    ['Posterior rate · β + P',beta!=null?beta+base:null],
     ['Posterior mean · (O + α) / (P + β)',posterior*per],
     ['Posterior variance · (O + α) / (P + β)²',beta!=null?posterior/(base+beta)*per**2:0],
     ['Mapped rate · w × crude + (1 − w) × μ',estimate*per]
@@ -46,8 +50,13 @@ export function RateSteps32({data,kind,fields,result,onSelect,selected,mode}){
     </div>
     <p>{selected.size?'Selected':'First record'} · {data.keys[i]}{selected.size>1?' (first of '+selected.size+')':''}
       {eb&&' · rates per 100,000, variances in squared units'}</p>
+    {eb&&variance>0&&<p data-bayes64="">
+      <strong>Bayes’ rule</strong> · Posterior ∝ likelihood × prior<br/>
+      O given π ∼ Poisson(Pπ) · π ∼ Gamma(α, β) → π given O ∼ Gamma(α + O, β + P).
+      {' '}Here β is the rate parameter. Shape and rate use the original counts.
+    </p>}
     <table style={{width:'100%',textAlign:'right',fontVariantNumeric:'tabular-nums'}}
-      data-rate32-slot={i} data-rate32-values={JSON.stringify({events,base,raw,expected,mu,variance,weight,estimate,posterior})}>
+      data-rate32-slot={i} data-rate32-values={JSON.stringify({events,base,raw,expected,mu,variance,weight,estimate,posterior,...(eb?{dispersion,correction,alpha,beta}:{})})}>
       <tbody>{details.map(([label,value])=><tr key={label}>
         <td style={{textAlign:'left',padding:'4px 6px'}}>{label}</td><td>{fmt(value)}</td>
       </tr>)}</tbody>

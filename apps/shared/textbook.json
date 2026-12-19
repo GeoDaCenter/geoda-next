@@ -93,6 +93,15 @@
     "11 月选中的事件落入 55 个社区。查看所有月份仍无匹配的社区为 18 和 47。"
   ],
   [
+    "1/3",
+    "ChicagoCCA",
+    "在空间连接中复核漏配和重复匹配",
+    "File → Open → Join61.gdan → Table → Spatial Join",
+    "按位置将 Carjackings 分配给社区，点选未匹配记录并查看 ID。切换为社区汇总，检查没有记录的社区，保存字段后核对 Table。",
+    "1,412 条记录匹配 1,409 条。未匹配的 ID 是 12008441、12202245、12206880。18 和 47 号社区没有记录。",
+    "ChicagoOverlap 复制 26 号社区作为 1026，额外形成 74 个重复匹配。NullableDay 的缺失值也是测试用的。"
+  ],
+  [
     "1/4",
     "Ceara",
     "在两张地图间复用界限",
@@ -181,6 +190,15 @@
     "Map → Compare Maps",
     "选 Box Map，系数 1.5。先对照 pop 和 popdens，再用 gdp 和 gdpcap。点击右上界离群值交叉格。",
     "两张人口地图分别有 10 和 13 个上界离群值。GDP 和人均 GDP 分别有 25 和 18 个，共有 17 个。"
+  ],
+  [
+    "1/6",
+    "Ceara",
+    "并排比较原始率、相对风险和经验贝叶斯估计",
+    "Map → Rates → Excess Risk / Empirical Bayes",
+    "先看 GDP 与人口的比值和相对风险，再换成 Zika 事件数和人口，比较零事件地区的平滑值。试着框选 Guaramiranga、Mulungu、Pacoti，检查两幅图与 Table 的选区。",
+    "184 个市镇按六分位分组的人数为 31、30、31、31、30、31。选择不同的市镇可检查估计如何随分母变化。",
+    "这里给出的三个市镇用于复现框选操作。教材图中没有标注这些地名。"
   ],
   [
     "1/7",
@@ -565,6 +583,14 @@
     "LLP 的名次由样本计算得出。摘要检查发生在系统文件保存前。"
   ],
   [
+    "2/2",
+    "ItalyBanks",
+    "用特征向量还原银行指标",
+    "Clusters → PCA → Reconstruct values from principal components",
+    "先展开 Textbook example，检查矩阵乘法和两个特征值。用十个标准化指标运行 SVD，选第 2 条记录的 INTR_13，比较保留 1、8、10 个主成分。",
+    "向量 (1, 2) 变换为 (7, 7)。前八个成分解释约 95.869% 的方差。全部还原后 ID 8 的原始值为 0.0154723，标准化值约 0.185052。"
+  ],
+  [
     "2/3",
     "ItalyBanks",
     "比较二维距离保真度",
@@ -773,5 +799,14 @@
     "Clusters → Validation",
     "比较 Ward 与 K Means，再改为 SKATER 与 K Means，选择 SKATER 的第 2 组和 K Means 的第 3 组。",
     "前一对的调整兰德指数约 0.352，后一对约 0.062。41 个成员中有 11 个落在所选的交集。"
+  ],
+  [
+    "2/12",
+    "Ceara",
+    "对照八个分区并保存重合的市镇",
+    "File → Open → Valid63.gdan → Clusters → Validation / Cluster Match Map",
+    "在 Compare more indicators 中加上另外六组，切换 ARI 和 NID。再用 Cluster Match Map 选 SKATER 第 2 组和 K-Means 第 3 组，保存为 CL_COM。",
+    "八个分区可作 28 组比较。K-Means 和 SKATER 的 ARI 约为 0.062。两组交集为 11 个市镇，保存后可在 Table 中反查。",
+    "练习使用固定分区。CLinit 等结果依赖具体划分，部分与书中截图不同，详见 volume2-notes。"
   ]
 ]

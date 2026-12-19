@@ -1,0 +1,47 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/6": {
+      "sections": [
+        "1/6.2",
+        "1/6.2.2",
+        "1/6.3",
+        "1/6.3.1",
+        "1/6.3.2",
+        "1/6.4",
+        "1/6.4.1",
+        "1/6.4.2",
+        "1/6.4.2.1",
+        "1/6.4.2.2",
+        "1/6.4.3",
+        "1/6.4.3.1",
+        "1/6.4.3.2"
+      ],
+      "result": {
+        "cpp": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+        "areas": 184,
+        "aboveReference": 9,
+        "zero": 152,
+        "aboveMedian": 60,
+        "brush": [
+          "2305100",
+          "2309102",
+          "2309805"
+        ],
+        "smallestPer100k": 5.547721333368818,
+        "verifiedTableCells": 368
+      }
+    }
+  },
+  "negativeControls": 19,
+  "evidence": {
+    "native-visit64": "c98bad5a6e8548a7147e9404639af598a9a172f92172a823bfe13df476ebbf4c",
+    "web-visit64": "717801484aeba6842f87bd53dbc4007dd6156a0403c0a6ecddc073f588c893b9"
+  },
+  "screenshots": {
+    "risk-pair64": "b67444ac588e8c451e3f3b5a69e11daee18440aa0b92207f8fdd8185db99375b",
+    "eb-pair64": "be726ef92343e009e05573054028ed3f86c86b02d2a1c52e9f4789be2fd92ccd",
+    "posterior64": "5fe5c293d099f66dae0d98be9cf83a7c213b5383e227b3556d2b8b70508c903c"
+  }
+}

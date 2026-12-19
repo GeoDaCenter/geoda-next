@@ -13,7 +13,7 @@ mkdir -p runs/classroom
 node tests/integration/component32.cjs runs/classroom
 ```
 
-把 `component32` 替换为下表中的脚本名。各脚本在输出目录写同名 JSON。`sensitivity44` 由 `relocate44` 生成，`starts48`、`laplacian48` 由 `medoids48` 生成，`compare55` 由 `updates55` 生成。检查退出状态和 `passed`，并阅读报告中的 `boundary`、`exceptions` 与逐项比较。通过表示脚本列出的断言成立。图书舍入值、当前 C++ 的固定种子输出和双端一致性是三种不同的证据。原版数值来自 `tests/reference/` 下的参考文件和对应生成脚本。交互操作另看同一版本的 Desktop 和 Web 课堂访问报告，数值脚本本身不启动 GUI。
+把 `component32` 替换为下表中的脚本名。各脚本在输出目录写同名 JSON。`sensitivity44` 由 `relocate44` 生成，`starts48`、`laplacian48` 由 `medoids48` 生成，`compare55` 由 `updates55` 生成，`validity63` 和 `Valid63.gdan` 由 `compare63` 生成。检查退出状态和 `passed`，并阅读报告中的 `boundary`、`exceptions` 与逐项比较。通过表示脚本列出的断言成立。图书舍入值、当前 C++ 的固定种子输出和双端一致性是三种不同的证据。原版数值来自 `tests/reference/` 下的参考文件和对应生成脚本。交互操作另看同一版本的 Desktop 和 Web 课堂访问报告，数值脚本本身不启动 GUI。
 
 ## 课堂路线
 
@@ -50,6 +50,8 @@ node tests/integration/component32.cjs runs/classroom
 | [11.2.2–5、11.2.7–8](https://lanselin.github.io/introbook_vol2/automatic-zoning-procedure-azp.html) | Ceara → SCHC，Ward、12 区，Save / Show Map 保存 CLschc。AZP 勾选 Inspect search steps，Tabu 保留空白 ConvTabu，再试 50 / 25。SA 依次运行 0.85 / 1、0.85 / 5、0.8 / 5，开启 ARiSeL 10、50 次，再从 Initial Regions 选 CLschc | Tabu 默认自动取 15，改 8 区时取 23。Tabu 50 / 25 的第 17 步涉及 ID 2308609。ARiSeL 50 次有 49 个不同起始种子，最优 123456833。用 CLschc 起始 SS 588.39149，最终 SS 549.59651，26 个市镇改变分区 | `search59` |
 | 11.2.1.1、11.3.1.1 | Arizona Counties (1990) → AZP，ue90、4 区、初始字段 INITIAL → Compare boundary moves，目的区 3。max-p → PO90 下限 250000 → Test a region against bounds，依次点 12、4、10、5 | 移出 2 会导致不连通。移入 14 会使总组内平方和由 6.240869 增至 6.249256，移入 3 降至 2.521302。练习可检查候选并联动，不改变求解器最终分区 | `moves33` |
 | [12 验证](https://lanselin.github.io/introbook_vol2/external-validity.html) | Ceara → Validation / Cluster Match Map，对照连通性、碎片度、紧凑度和一致性。点交集格后对照地图和表 | K-Means 与 Ward 的 ARI 约 0.352，SCHC 与 REDCAP 约 0.910。匹配图的 41 个成员中有一个含 11 个市镇的交集 | `validity22` |
+| [12.2 内部效度](https://lanselin.github.io/introbook_vol2/internal-validity.html) 与 [12.3 外部效度](https://lanselin.github.io/introbook_vol2/external-validity.html) | 打开 Valid63.gdan → Clusters → Validation。选择 K-Means 和 Ward，展开 Compare more indicators，添加 SKATER、SCHC、REDCAP、表字段 CLazp、CLinit、CLmaxp。切换 ARI / NID，点选 K-Means × SKATER → Classic measures | 8 个分区共 28 组比较。184 条记录组成 16836 对，K-Means 与 SKATER 同类 907 对，仅前者同类 851 对，仅后者同类 5710 对，两者均不在同类 9368 对。点选计数联动一对样例 | `compare63` |
+| [12.3.2 可视化](https://lanselin.github.io/introbook_vol2/external-validity.html#visualizing-cluster-match) | 上例点 SCHC × REDCAP，选 SCHC 第 3 组。打开 Clusters → Cluster Match Map，保留 SKATER 到 K-Means 和原组 2，选目标组 3，Save match | SCHC 的 21 条分别落入 REDCAP 第 4 组 16 条和第 2 组 5 条。SKATER 第 2 组 41 条匹配，CL_COM 保存目标原值，其余 143 行留空。另勾选原组 1 后，剩余 36 行未匹配 | `compare63` |
 | [第一卷 20](https://lanselin.github.io/introbook_vol1/) | ItalyBanks → 地图 Heat Map，或 Clusters → DBScan / HDBSCAN。切换 DBSCAN*、距离阈值和最小点数 | 73 km 热力半径下最高邻域计数 60。50 km、10 点的 DBSCAN 产生 7 类与 70 个噪声点。DBSCAN* 有 149 个噪声点 | `density30` |
 
 ## 尚未复现或需要区分的结果
@@ -64,5 +66,5 @@ node tests/integration/component32.cjs runs/classroom
 - **9–10** 仅坐标 K-Means 取 EPSG:32724 投影质心，实测约 0.944875，书中为 0.941。需确认原始质心计算和坐标系。区域化按成员集合比较，同规模类的编号可交换。GWT 边表在内存核对，未覆盖跨系统文件对话框。
 - **亚利桑那示例** 从原版 samples.sqlite 读取，重建使用 `python3 tests/reference/arizona33.py`、`python3 tests/reference/regional21.py --arizona`、`python3 tests/reference/zoning22.py --arizona`。图 11.2 中 2 号县属于第 4 区，正文误记为第 2 区。Navajo（10 号）人口为 77658。教材误用了 7 号县的 120739，导致 12、4、10 合计写成 277334。实际合计 234253，低于下限，增加相邻的 5 号县后合计 260807。课堂验收保留原始数据和正文差异。
 - **11** 12 组中 greedy、tabu、tabu50、max10 精确复现 C++ 分区。其余 8 组包括退火、不同初始化和 max-p 5% / 3%，均单列 C++ 目标值，未达到逐区一致。需逐步跟踪初始解、随机数消耗和候选访问顺序。当前断言覆盖区域数量、连通性、约束、独立目标值重算和双端一致。`search59` 进一步核对 9 组 AZP 初始 SS、49 个起始划分、192 个 Tabu 步骤和 89 个温度阶段。用 CLschc 时本实现、单线程 C++、教材给出的终值分别为 549.59651、545.53676、545.063。完整区域分配仅记录初始和最终两次，过程最多展示 1024 步。
-- **12** C++ 直接对照包含 5 组空间验证。Ward 标签来自 SciPy，ARI、NID 另按公式核算。整数逐项相等，连续指标允许 1e-13 级浮点差。
+- **12** `validity22` 有 5 组，`validity63` 有 8 组。§12.3.1.1 的网页公式若按字面以 `2N00·N11 − N01·N10` 为分子，K-Means 与 SKATER 会得到 0.103064。使用标准调整兰德指数的分子 `2(N00·N11 − N01·N10)` 得 0.061792，按三位小数显示与正文的 0.062 相同。Ward 标签来自 SciPy，原版 C++ 对同一分区重算内部空间效度，ARI 和 NID 独立核算。原版与本实现分别生成的 CLazp、CLinit、CLmaxp 成员不同。以 CLinit 为例，本实现、单线程 C++、教材的总体 join count ratio 分别是 0.578、0.602、0.564。SCHC 对 CLinit 的 ARI 分别为 0.649、0.685、0.677。K-Means 第 1 组落入 SKATER 的编号为 1、2、3、8，正文图 12.8 提到的 6 与 8 各有 3 个成员，核对时按成员身份判断。重建参考用 `python3 tests/reference/validity22.py --all`，另将 `node tests/integration/compare63.cjs runs/classroom --labels` 产生的标签交给 `python3 tests/reference/validity22.py --next runs/classroom/labels63.json`。§12.4 提醒读者，较高的一致性不能单独解释空间过程，未将此讨论题列为数值测试。
 - **第一卷 20.5.5** XKM、YKM 原始值和 10/10 下，当前 C++、Native、Wasm 得 6 类、78 个噪声点，拟合度 0.966351。书中是 7 类、69 个噪声点和 0.970。可先比较互达距离、最小生成树与压缩树。原版最后一支的最大 λ 可能漏记，默认使用完整分支最大值，兼容分数选项仅复现其成员概率与 GLOSH 算法。

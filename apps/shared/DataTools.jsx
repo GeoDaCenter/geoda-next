@@ -9,6 +9,7 @@ import { allTimes, seriesPreview } from './table32.mjs';
 import { rateFields } from './rates19.cjs';
 import { dateFormula, dates, formats, formula, enumerate, shuffled } from './Calculator17.mjs';
 import { groups } from './group17.cjs';
+import {JoinStyles,JoinModes,JoinList,MatchReport,invalidNames,reviewJoin} from './Join61.jsx';
 import { rowSlots } from './SqlRows.mjs';
 
 const titles = { merge:'Merge', group:'Aggregate', data: 'Data Manager', calculate: 'Calculator', join: 'Spatial Join', layer: 'New Layer', spatial: 'Spatial Tools' };
@@ -236,6 +237,8 @@ function Preview({ stats, client, result, busy, fail }) {
       {result.assigned && <p id="join-summary">
         {format(result.assigned.matched)} assigned · {format(result.assigned.unmatched)} unmatched (−1)
       </p>}
+      {result.review&&<MatchReport report={result.review} ready={ready}
+        select={slots=>Promise.resolve(client.selectSlots({epoch,base:rev,mode:'replace',slots})).catch(fail)}/>}
       {result.stack&&<p id="stack45-summary" data-appended={result.stack.appended} data-matched={result.stack.matched}>
         {format(result.stack.existing)} current · {format(result.stack.matched)} matched · {format(result.stack.appended)} added
       </p>}
@@ -326,6 +329,9 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
   const [mergePlan,setMergePlan] = useState(null);
   const [database,setDatabase]=useState(null);
   const join = tool === 'join';
+  const [metrics,setMetrics]=useState([]);
+  const [recordOrder,setRecordOrder]=useState(false);
+  const mixed=join&&aggregate==='mixed';
   const layer = tool === 'layer';
   const spatial = tool === 'spatial';
   const [method, setMethod] = useState('dissolve');
@@ -375,6 +381,8 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
     if (!join || !active) return;
     setExtra([]);
     setColumn('');
+    setRecordOrder(false);
+    setMetrics([]);
     if (pointAssign) setJoinOperation('assign');
     else if (aggregate==='assign' || areaCount) {
       setJoinOperation('count');
@@ -394,10 +402,12 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
   const numeric = (grouped ? main : active)?.columns.filter((c) => c.numeric) ?? [];
   const variable = numeric.find((c) => c.name === column)?.name ?? numeric[0]?.name;
   const ready = !busy && tables.length > 0;
+  const byOrder=join&&aggregate==='assign'&&recordOrder;
+  const problems=invalidNames(metrics,main?.columns||[]);
   const canPreview =
-    !data && !database && ready && (merging ? !!merge?.fields.length && (!merge.stack||!!merge.name?.trim()) : groupTable || !!field.trim()) &&
+    !data && !database && ready && (merging ? !!merge?.fields.length && (!merge.stack||!!merge.name?.trim()) : mixed ? metrics.length>0&&!problems.some(Boolean) : groupTable || !!field.trim()) &&
     (!(join || overlay) || !!active) &&
-    (!(relation || grouped) || aggregate === 'count' || !!variable) &&
+    (!(relation || grouped) || aggregate === 'count' || byOrder || !!variable) &&
     (!(spatial && method === 'buffer') || (Number.isFinite(+distance) && +distance !== 0)) &&
     (!layer || statement) &&
     (tool !== 'calculate' || (rates ? settings.x && (settings.mode==='lag' ? settings.name : settings.y) : calculated.trim()));
@@ -529,10 +539,9 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
         ? {
             field: name,
             table: active.name,
-            ...(!['assign','count'].includes(aggregate) && {additional}),
-            predicate,
-            aggregate,
-            column: aggregate === 'count' ? undefined : variable,
+            review:true, predicate, aggregate,
+            ...(mixed?{metrics}:byOrder?{recordOrder:true}:aggregate==='count'?{}:
+              {column:variable,...(aggregate!=='assign'&&{additional})}),
           }
         : { field: name, expression: calculated };
       let result = await request({ op: tool, ...params });
@@ -554,6 +563,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
         next.summaries=result.fields.slice(1);
         next.extra=next.summaries.map(f=>f.field);
       }
+      if (join)next.review=reviewJoin(result);
       if (join && aggregate==='assign') {
         const unmatched=result.values.filter(v=>v===-1).length;
         next.assigned={matched:result.keys.length-unmatched,unmatched};
@@ -585,6 +595,11 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
   useLayoutEffect(() => {
     viewport.current.scrollTop = 0;
   }, [tool]);
+
+  useLayoutEffect(()=>{
+    if(result?.review&&(mixed||result.review.summary?.repeated))
+      viewport.current.querySelector('#join61-review')?.scrollIntoView({block:'nearest'});
+  },[result,mixed]);
 
   const back =
     tool !== initial
@@ -783,7 +798,11 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
               </label>
             </>
           )}
-          {(relation || grouped) && (
+          {join&&<JoinStyles/>}
+          {join&&!pointAssign&&<JoinModes aggregate={aggregate} choose={setJoinOperation}/>}
+          {mixed&&<JoinList key={active?.name} metrics={metrics} numeric={numeric} problems={problems}
+            change={next=>{setMetrics(next);setResult(null);setError('');}}/>}
+          {!mixed&&(relation || grouped) && (
             <>
               <label>
                 Operation
@@ -796,10 +815,11 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
                 {join && aggregate==='assign'?'ID Variable':'Variable'}
                 <select
                   id="join-column"
-                  disabled={aggregate === 'count'}
-                  value={variable ?? ''}
+                  disabled={aggregate === 'count'||byOrder}
+                  value={byOrder?'':variable ?? ''}
                   onChange={(e) => setColumn(e.target.value)}
                 >
+                  {byOrder&&<option value="">Record number</option>}
                   {numeric.map((c) => (
                     <option key={c.name}>{c.name}</option>
                   ))}
@@ -807,15 +827,20 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
               </label>
             </>
           )}
-          {(grouped||join) && !['count','assign'].includes(aggregate) && numeric.length>1 && <label className="tool-wide">
+          {(grouped||join) && !['count','assign','mixed'].includes(aggregate) && numeric.length>1 && <label className="tool-wide">
             Additional variables · {extra.filter(c=>c!==variable).length} selected
             <select multiple id="aggregate-more" size={4} style={{height:86}} value={extra}
               onChange={e=>setExtra(Array.from(e.target.selectedOptions,o=>o.value))}>
               {numeric.filter(c=>c.name!==variable).map(c=><option key={c.name}>{c.name}</option>)}
             </select>
           </label>}
-          {join && (
+          {join&&!mixed && (
             <>
+              {aggregate==='assign'&&/^layer_\d+$/.test(active?.name)&&<label className="tool-wide join61-check">
+                <input type="checkbox" id="join61-order" style={{width:14,height:14,margin:0}}
+                  checked={recordOrder} onChange={e=>setRecordOrder(e.target.checked)}/>
+                Use polygon record order (starts at 0)
+              </label>}
               <label>
                 Target · New field
                 <input id="join-field" value={field} onChange={(e) => setField(e.target.value)} />
@@ -823,7 +848,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
               <small className="tool-wide">
                 {stats.name} {predicates[predicate].toLowerCase()} {active?.name}.
                 {active?.name === 'geoda' && ' Joining the active layer to itself.'}
-                {aggregate==='assign' && ' Use a unique integer ID. Unmatched points receive −1.'}
+                {aggregate==='assign' && (byOrder?' Record numbers follow the original layer order. Unmatched points receive −1.':' Use a unique integer ID. Unmatched points receive −1.')}
                 {!['count','assign'].includes(aggregate) && extra.some(c=>c!==variable) &&
                   ' Also save '+extra.filter(c=>c!==variable).map(c=>aggregate+'_'+c).join(', ')+'.'}
               </small>

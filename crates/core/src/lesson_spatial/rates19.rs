@@ -14,6 +14,19 @@ struct Sample {
     raw: Vec<f64>,
 }
 
+// §6.4.2.2. Expose both terms before clipping. This makes the zero-variance
+// case distinguishable from a prior inferred from genuinely constant rates.
+#[derive(Clone, Copy)]
+struct Prior {
+    mean: f64,
+    dispersion: f64,
+    correction: f64,
+}
+impl Prior {
+    fn variance(self) -> f64 {
+        (self.dispersion - self.correction).max(0.)
+    }
+}
 impl Sample {
     fn read(ds: &Dataset, fields: &[String]) -> Result<Self, String> {
         let events = column(ds, &fields[0])?;
@@ -41,18 +54,27 @@ impl Sample {
 
     // Poisson-Gamma empirical Bayes. Never scale the raw rate before
     // estimating the between-area variance. Small negative estimates clip to 0.
-    fn moments(&self, rows: &[usize]) -> Result<(f64, f64), String> {
+    fn moments(&self, rows: &[usize]) -> Result<Prior, String> {
         let total = rows.iter().map(|&i| self.base[i]).sum::<f64>();
         let mu = rows.iter().map(|&i| self.events[i]).sum::<f64>() / total;
         let ss = rows
             .iter()
             .map(|&i| self.base[i] * (self.raw[i] - mu) * (self.raw[i] - mu))
             .sum::<f64>();
-        let variance = ss / total - mu / (total / rows.len() as f64);
-        if !total.is_finite() || !mu.is_finite() || !variance.is_finite() {
+        let dispersion = ss / total;
+        let correction = mu / (total / rows.len() as f64);
+        if !total.is_finite()
+            || !mu.is_finite()
+            || !dispersion.is_finite()
+            || !correction.is_finite()
+        {
             return Err("Pooled rate or variance outside numeric range".into());
         }
-        Ok((mu, variance.max(0.)))
+        Ok(Prior {
+            mean: mu,
+            dispersion,
+            correction,
+        })
     }
 }
 
@@ -128,7 +150,7 @@ pub(super) fn smooth(
         }));
     }
     let global = sample.moments(&(0..first.len()).collect::<Vec<_>>())?;
-    if method == "risk" && global.0 == 0. {
+    if method == "risk" && global.mean == 0. {
         return Err("Excess risk requires positive total events".into());
     }
     let fallback;
@@ -143,7 +165,7 @@ pub(super) fn smooth(
     let mut weights = Vec::new();
     if method != "rate" {
         for (i, value) in first.iter_mut().enumerate() {
-            let (mu, var) = if let Some(graph) = &neighbors {
+            let prior = if let Some(graph) = &neighbors {
                 // §12.4 GeoDa rate maps use connectivity only, even for
                 // continuous weights. Count the focal row exactly once.
                 let mut hood = vec![i];
@@ -155,6 +177,7 @@ pub(super) fn smooth(
             } else {
                 global
             };
+            let (mu, var) = (prior.mean, prior.variance());
             *value = match method {
                 "risk" => sample.events[i] / (sample.base[i] * mu),
                 "spatialrate" => scale * mu,
@@ -187,7 +210,7 @@ pub(super) fn smooth(
     let pooled = if method == "risk" {
         1.
     } else {
-        global.0 * scale
+        global.mean * scale
     };
     if !avg.is_finite() || !pooled.is_finite() {
         return Err("Mean rate outside numeric range".into());
@@ -196,7 +219,7 @@ pub(super) fn smooth(
         json!({"metrics":{"总体率":pooled,"县均值":avg,"断点":breaks},
         "map":{"legend":legend,"classes":classes},
         "rate":{"events":sample.events.iter().sum::<f64>(),"population":sample.base.iter().sum::<f64>(),
-          "reference":global.0,"variance":global.1,"weights":weights,"scale":scale,
+          "reference":global.mean,"variance":global.variance(),"dispersion":global.dispersion,"correction":global.correction,"weights":weights,"scale":scale,
           "comparison":comparison(&sample.raw,&first)},
         "groups":groups,"values":first}),
     )
@@ -257,6 +280,69 @@ fn classify(
     )?;
     let legend = theme.metadata()["legend"].as_array().unwrap().clone();
     Ok((theme.breaks.clone(), legend, theme.assignments().to_vec()))
+}
+
+#[cfg(test)]
+mod tests64 {
+    use super::*;
+    fn posterior(rows: &[(f64, f64)], scale: f64) -> Value {
+        let names = vec!["events".into(), "people".into()];
+        let ds = Dataset::from_rows(
+            0,
+            names.clone(),
+            rows.iter()
+                .enumerate()
+                .map(|(i, (x, y))| Ok((i.to_string(), Geometry::Empty, vec![json!(x), json!(y)]))),
+        )
+        .unwrap();
+        rates(
+            "eb",
+            &ds,
+            &names,
+            &Options {
+                scale: Some(scale),
+                classes: Some(2),
+                ..Options::default()
+            },
+        )
+        .unwrap()
+    }
+    #[test]
+    fn tiny_positive_exposure_lends_almost_all_weight_to_prior() {
+        let sample = [(0., 1e-12), (1., 1000.), (100., 1000.)];
+        let result = posterior(&sample, 1e5);
+        let rate = &result["rate"];
+        let mu = rate["reference"].as_f64().unwrap();
+        let var = rate["variance"].as_f64().unwrap();
+        let beta = mu / var;
+        assert!(beta.is_finite() && beta > 0.);
+        let weight = rate["weights"][0].as_f64().unwrap();
+        assert!(weight > 0. && weight < 1e-12);
+        for (i, &(observed, base)) in sample.iter().enumerate() {
+            let expected = 1e5 * (observed + mu * beta) / (base + beta);
+            let estimate = result["values"][i].as_f64().unwrap();
+            assert!((expected - estimate).abs() < 1e-10);
+        }
+        let unscaled = posterior(&sample, 1.);
+        for key in [
+            "reference",
+            "variance",
+            "dispersion",
+            "correction",
+            "weights",
+        ] {
+            assert_eq!(rate[key], unscaled["rate"][key]);
+        }
+    }
+    #[test]
+    fn negative_prior_variance_clips_before_shrinkage() {
+        let result = posterior(&[(1., 10.), (3., 20.)], 1.);
+        let rate = &result["rate"];
+        assert!(rate["dispersion"].as_f64().unwrap() < rate["correction"].as_f64().unwrap());
+        assert_eq!(rate["variance"], 0.);
+        assert_eq!(rate["weights"], json!([0., 0.]));
+        assert_eq!(result["values"], json!([4. / 30., 4. / 30.]));
+    }
 }
 
 #[cfg(test)]

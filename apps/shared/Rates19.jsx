@@ -3,6 +3,7 @@ import {rateFields,rateTools,saveRates} from './rates19.cjs';
 import methods from './category18.json';
 import {RateExtrema} from './WeightLab35.jsx';
 import {RateSteps32} from './RateSteps32.jsx';
+import {RatePair64} from './RatePair64.jsx';
 
 const cases=[
   {x:['DIS20','PTOT20'],classification:'box15',label:'Disability · 2020'},
@@ -69,8 +70,24 @@ function CompareRates({data,kind,fields,result,onSelect,selected,mode}){
     </table>
   </details>;
 }
-export function RateResult({data,kind,fields,result,run,children,switchRate,...selection}){
+export function RateResult({data,kind,fields,result,run,children,switchRate,rawOptions,...selection}){
   const [name,setName]=useState(rateFields[kind]);
+  const [rawName,setRawName]=useState(rateFields.rate);
+  const [raw,setRaw]=useState(null);
+  const [saveBoth,setBoth]=useState(false);
+  const pairable=['risk','eb'].includes(kind)&&data.geometry.some(g=>g?.type==='Point'||g?.type==='MultiPolygon');
+  async function togglePair(){
+    if(busy)return;
+    setMessage('');
+    if(raw){setRaw(null);setBoth(false);return;}
+    setBusy(true);
+    try {
+      const answer=await run({model:'spatial_tool',method:'rate',x:fields,options:rawOptions});
+      if(answer.values.length!==data.keys.length)throw Error('Row count changed');
+      setRaw(answer);
+    }catch(e){setMessage(e.message)}
+    finally{setBusy(false)}
+  }
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
   const [at,setAt]=useState(null);
@@ -80,7 +97,13 @@ export function RateResult({data,kind,fields,result,run,children,switchRate,...s
     if (busy) return;
     setBusy(true); setMessage('');
     try{
-      await run(saveRates(name,data.keys,result.values));
+      const spec=saveRates(name,data.keys,result.values);
+      if(raw&&saveBoth)spec.fields.unshift(...saveRates(rawName,data.keys,raw.values).fields);
+      const names=spec.fields.map(f=>f.field.toLowerCase());
+      if(new Set(names).size!==names.length)throw Error('Choose different field names for the two rates.');
+      if(Object.keys(data.columns).some(col=>names.includes(col.toLowerCase())))
+        throw Error('A field with this name already exists. Choose a new field name.');
+      await run(spec);
     }catch(e){ setMessage(e.message); }
     finally{ setBusy(false); }
   }
@@ -95,16 +118,25 @@ export function RateResult({data,kind,fields,result,run,children,switchRate,...s
       {'　'}Reference rate · {fmt(reference)}
     </p>
     <div className="abar">
-      <input ref={input} style={{width:150,marginTop:0}} data-rate-field="" aria-label="New rate field" value={name}
+      {pairable&&<button type="button" data-compare64="" disabled={busy} aria-pressed={!!raw} onClick={togglePair}>
+        {raw?'Single Map':'Compare with Raw Rate'}
+      </button>}
+      <input ref={input} style={{width:120,marginTop:0}} data-rate-field="" aria-label="New rate field" value={name}
         onChange={e=>{setName(e.target.value);setMessage('')}} disabled={busy}/>
-      <button data-save-rates="" type="button" disabled={!name.trim()||busy} onClick={save}>
+      {raw&&<label style={{margin:0}}><input type="checkbox" data-both64="" disabled={busy}
+        style={{minHeight:0,width:'auto',verticalAlign:'middle',margin:0}} checked={saveBoth}
+        onChange={e=>{setBoth(e.target.checked);setMessage('')}}/> Also save raw rate</label>}
+      {raw&&saveBoth&&<input style={{width:120,marginTop:0}} data-raw64="" aria-label="New raw rate field"
+        value={rawName} disabled={busy} onChange={e=>{setRawName(e.target.value);setMessage('')}}/>}
+      <button data-save-rates="" type="button" disabled={!name.trim()||busy||(saveBoth&&!rawName.trim())} onClick={save}>
         {busy?'Saving…':'Save Rates'}</button>
       {message && <small role="alert">{message}</small>}
     </div>
     <CompareRates {...{kind,data,fields,result,...selection}}/>
     <RateSteps32 {...{kind,data,fields,result,...selection}}/>
     <div onContextMenu={context}>
-      {children}
+      {raw?<RatePair64 {...{raw,kind,result,...selection}} classification={rawOptions.classification}
+        label={rateLabel}>{children}</RatePair64>:children}
       {at && <div style={{position:'fixed',...at,zIndex:2000,padding:8,borderRadius:8,
           boxShadow:'0 4px 15px #13283844',background:'white',display:'grid',gap:4,width:220,
           maxHeight:'95vh',overflowY:'auto'}} role="menu" aria-label="Rate map options"

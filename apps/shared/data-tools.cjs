@@ -4,6 +4,7 @@ const { selection } = require('./selection16.cjs');
 const { merge } = require('./merge17.cjs');
 const { exportData } = require('./export17.cjs');
 const { spatial } = require('./spatial15.cjs');
+const {makeJoin,coverage}=require('./spatialjoin61.cjs');
 const { literal, ident } = require('../sql/common.cjs');
 
 const predicates = new Map([
@@ -114,69 +115,26 @@ function createTools(engine, stage) {
     return catalog();
   }
 
-  async function joinSql({table, predicate, aggregate, column, additional=[]}) {
-    const target = (await tables()).find(t => t.name === table);
-    const fn = predicates.get(predicate);
-    if (!target || !fn) throw Error('Choose a spatial table and relationship.');
-    const right = await describe(target);
-    if (!right.geometry) throw Error('The join table needs geometry.');
-    const g = 'b.' + ident(right.geometry);
-    const count = 'count(' + g + ')';
-    if (!Array.isArray(additional) || additional.length>31 ||
-        (additional.length && ['assign','count'].includes(aggregate)) ||
-        new Set([column,...additional]).size!==additional.length+1)
-      throw Error('Choose up to 32 distinct variables.');
-    if (aggregate==='assign') {
-      if (!right.columns.some(c=>c.name===column && c.numeric) || !['within','coveredby'].includes(predicate))
-        throw Error('Use Within or Covered by and select a unique integer ID variable.');
-      const id='b.'+ident(column);
-      const [[badSource]]=await query("SELECT count(*) FROM geoda WHERE ST_GeometryType(geometry)::VARCHAR <> 'POINT'");
-      const [[valid]]=await query(`SELECT count(*)=count(distinct ${id})
-        AND bool_and(${id}<>-1 AND trunc(${id})=${id} AND abs(${id}::DOUBLE)<=9007199254740991)
-        AND bool_and(ST_GeometryType(${g})::VARCHAR IN ('POLYGON','MULTIPOLYGON'))
-        FROM ${ident(table)} b`);
-      if (badSource || !valid) throw Error('Use points with polygons having unique integer IDs. −1 is reserved for unmatched points.');
-      return `SELECT a.__geoda_id, CASE WHEN ${count}>1 THEN error('A point matches multiple polygons.')
-        ELSE coalesce(min(${id})::BIGINT,-1) END AS result FROM geoda a
-        LEFT JOIN ${ident(table)} b ON ${fn}(a.geometry,${g}) GROUP BY a.__geoda_id`;
-    }
-    const metrics=[column,...additional].map((key,i)=>{
-      if (aggregate==='count') return count+' AS result';
-      const agg=aggregates.get(aggregate);
-      if (!agg || !right.columns.some(c=>c.name===key && c.numeric))
-        throw Error('Choose a numeric field and an aggregation.');
-      const metric=agg+'(b.'+ident(key)+')';
-      // GeoDa SpatialJoinDlg uses population SD and zero for empty sets.
-      // A nonempty group with no valid values still has a NULL statistic.
-      return (['sum','avg','median','stddev'].includes(aggregate)
-        ? 'CASE WHEN '+count+'=0 THEN 0 ELSE '+metric+' END' : metric)+' AS result'+(i||'');
-    });
-    return `SELECT a.__geoda_id, ${metrics.join(',')} FROM geoda a
-      LEFT JOIN ${ident(table)} b ON ${fn}(a.geometry,${g}) GROUP BY a.__geoda_id`;
-  }
+  const planJoin=request=>makeJoin(request,{tables,describe,query,aggregates,predicates});
+  const joinSql=async request=>(await planJoin(request)).sql;
 
   async function fieldResult(request) {
-    const field = label(request.field, 'field');
-    const source = await describe({name:'geoda'});
-    if (/^__geoda_ids?$/i.test(field) || source.columns.some(c => c.name.toLowerCase() === field.toLowerCase()))
-      throw Error('Choose a new field name.');
-    if (request.op === 'calculate' && (typeof request.expression !== 'string' || !request.expression.trim()))
-      throw Error('Enter a field expression.');
-    const relation = select(request.op === 'join' ? await joinSql(request) :
-      'SELECT __geoda_id, (' + request.expression + '\n) AS result FROM geoda');
-    const columns = await schema(relation);
-    const names = [field];
-    if (request.op==='join') {
-      for (const key of request.additional||[]) {
-        const extra=label(request.aggregate+'_'+key,'field');
-        if (source.columns.some(c=>c.name.toLowerCase()===extra.toLowerCase()) ||
-            names.some(n=>n.toLowerCase()===extra.toLowerCase()))
-          throw Error('Field already exists: '+extra);
-        names.push(extra);
-      }
+    const source=await describe({name:'geoda'});
+    const plan=request.op==='join'?await planJoin(request):null;
+    const names=(plan?plan.fields:[request.field]).map(n=>label(n,'field'));
+    const occupied=new Set(source.columns.map(c=>c.name.toLowerCase()));
+    for(const name of names){
+      if(/^__geoda_ids?$/i.test(name)||occupied.has(name.toLowerCase()))
+        throw Error('Choose a new field name. Already used: '+name);
+      occupied.add(name.toLowerCase());
     }
-    if (columns.length!==names.length+1 || columns[0].name!==projectKey ||
-        names.some((_,i)=>columns[i+1].name!=='result'+(i||'')))
+    if(request.op==='calculate'&&(typeof request.expression!=='string'||!request.expression.trim()))
+      throw Error('Enter a field expression.');
+    const relation=select(plan?plan.sql:'SELECT __geoda_id, ('+request.expression+'\n) AS result FROM geoda');
+    const columns=await schema(relation);
+    const diagnostic=plan?.targets!=null;
+    const expected=[projectKey,...names.map((_,i)=>'result'+(i||'')),...(diagnostic?['hits','used','repeated']:[])];
+    if(columns.length!==expected.length||columns.some((c,i)=>c.name!==expected[i]))
       throw Error('Expected one result per feature.');
     const selectList=columns.slice(1).map(c=>project('q', c.name, c.type));
     const rows = await query(`SELECT q.__geoda_id, ${selectList.join(',')}
@@ -185,8 +143,9 @@ function createTools(engine, stage) {
     if (rows.length !== source.rows || keys.some(k => typeof k !== 'string') || new Set(keys).size !== rows.length)
       throw Error('Expected one unique source key per feature.');
     const result=names.map((name,i)=>({field:name,values:rows.map(r=>scalar(r[i+1],columns[i+1].type))}));
-    if (result.length>1) return {keys,fields:result};
-    return {keys,...result[0]};
+    const extra=diagnostic?{coverage:coverage(rows,plan.targets)}:{};
+    if (result.length>1) return {keys,fields:result,...extra};
+    return {keys,...result[0],...extra};
   }
 
   async function layer({name, sql}, spatialMeta) {

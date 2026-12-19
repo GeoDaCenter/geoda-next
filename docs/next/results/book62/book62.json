@@ -1,0 +1,64 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "2/2": {
+      "sections": [
+        "2/2.2",
+        "2/2.2.1",
+        "2/2.2.2",
+        "2/2.2.2.1",
+        "2/2.2.2.2",
+        "2/2.3",
+        "2/2.3.2",
+        "2/2.4"
+      ],
+      "result": {
+        "eigen": [
+          4.541381265149109,
+          -1.5413812651491097
+        ],
+        "n": 261,
+        "identified": "8",
+        "trace": 10.000000000000014,
+        "retained": 8,
+        "reconstructions": {
+          "one": {
+            "cov": -0.47501750739416715,
+            "estimate": -0.5348141334961467,
+            "input": 0.18505161249248145,
+            "spectral": -0.5945351398417034,
+            "restored": 0.012867582303959851,
+            "share": 0.2986745007369862
+          },
+          "limit": {
+            "cov": -0.47501750739416715,
+            "estimate": 0.23487216386037385,
+            "input": 0.18505161249248145,
+            "spectral": -0.4821121634968253,
+            "restored": 0.015652567601976544,
+            "share": 0.9586932011672689
+          },
+          "full": {
+            "cov": -0.47501750739416715,
+            "estimate": 0.18505161249248106,
+            "input": 0.18505161249248145,
+            "spectral": -0.47501750739416815,
+            "restored": 0.015472299999999998,
+            "share": 1
+          }
+        }
+      }
+    }
+  },
+  "negativeControls": 7,
+  "evidence": {
+    "native-visit62": "4f3e214e7b2b180dec88a9b06a18c43fb528e7b14c7d91d0e7033bcc2c7ff410",
+    "web-visit62": "687261148367b354028bdf5059789f2433d2f1cb7546cee038275aaf5912e866",
+    "factors62": "425771a8783f8e0b24624c1452985caf7ec6dc28c5141165b9f9a8f15804286c"
+  },
+  "screenshots": {
+    "eigenvector62": "8be80e7f0ddb7a3a9af072bf73590cf466606fda3e464df28b2a17ad0f72c072",
+    "reconstruction62": "5fbc956716e40a9ba5e5d8a477581d00c55131998a9c022bc3826bbef432b921"
+  }
+}

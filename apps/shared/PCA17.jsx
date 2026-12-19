@@ -1,3 +1,4 @@
+import {Reconstruction62} from './Reconstruction62.jsx';
 import React, {useMemo,useState} from 'react';
 import {pc,number,scoreSteps,summarizeInput,reportText,reportTables} from './pca35.mjs';
 
@@ -135,6 +136,7 @@ export function PcaResults({fields,options,run,fit,reversed,data,result,onSelect
       <summary>Calculate a component score</summary>
       {worksheet&&<ScoreWorksheet key={JSON.stringify(fields)} {...{data,fields,result,onSelect}} transform={options.transform}/>}
     </details>}
+    {data&&<Reconstruction62 {...{data,fields,result,onSelect}} transform={options.transform}/>}
     <div data-pca-summary="" onContextMenu={e=>{e.preventDefault();showMenu(true)}}>
       {menu && <div className="abar"><button onClick={download}>Save Results as Text</button>
         <button type="button" data-summary-preview="" onClick={()=>{showText(true);showMenu(false)}}>Preview Text</button>

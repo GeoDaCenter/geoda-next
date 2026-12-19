@@ -1,4 +1,6 @@
 import React,{useState} from 'react';
+import {match63,pair63} from './validity63.mjs';
+import {Counts63,Matrix63,SaveMatch63} from './Validation63.jsx';
 import {Regions,swatch} from './Advanced.jsx';
 import {regionInputs,RegionFields,regionStyle,weightsChoices,cearaFields,cearaExample} from './Spatial21.jsx';
 
@@ -27,7 +29,7 @@ function ValidityTable({name,part:p,select}){
   const b=p.balance;
   return <details open><summary>{name} · {p.connected?'Connected regions':'Fragmentation'}</summary>
     <div className="measure22">
-      {p.fit&&<><span>WSS<strong>{fmt(p.fit.withinSS)}</strong></span><span>BSS / TSS<strong>{fmt(p.fit.betweenRatio)}</strong></span></>}
+      {p.fit&&<><span>TSS<strong>{fmt(p.fit.totalSS)}</strong></span><span>BSS<strong>{fmt(p.fit.totalSS-p.fit.withinSS)}</strong></span><span>WSS<strong>{fmt(p.fit.withinSS)}</strong></span><span>BSS / TSS<strong>{fmt(p.fit.betweenRatio)}</strong></span></>}
       <span>Entropy · standardized<strong>{fmt(b.entropy)} · {fmt(b.stdEntropy)}</strong></span>
       <span>Simpson · standardized<strong>{fmt(b.simpson)} · {fmt(b.stdSimpson)}</strong></span>
       <span>Join count ratio<strong>{fmt(p.ratio)}</strong></span>
@@ -54,12 +56,15 @@ function ValidityTable({name,part:p,select}){
   </details>;
 }
 
-export function ValidityResults({data,result:r,settings:o,selected,onSelect,onPreview,onCancel}){
+export function ValidityResults({data,result:r,settings:o,selected,onSelect,onPreview,onCancel,run,match=false}){
   const {origin:a,target:b,comparison:c}=r;
-  const [focus,setFocus]=useState(o.origin==='skater'?1:0),[mask,setMask]=useState(false);
+  const [checked,check]=useState([o.origin==='skater'?1:0]),[mask,setMask]=useState(match);
+  const focus=checked[0];
+  const setFocus=i=>check([i]);
+  const {masked,sizes,unmatched,values}=match63(r,checked);
   const active=new Set(selected);
   const select=(i,j,e)=>{if(i!=null)setFocus(i);onSelect(overlap22(r,i,j),mode(e));};
-  const unmatched=a.values.length-a.sizes[focus];
+  const matchedSlots=j=>masked.flatMap((v,i)=>v===j+1?[i]:[]);
   const heat=Math.max(...c.counts.flat());
   return <>
     <div className="measure22">
@@ -67,19 +72,20 @@ export function ValidityResults({data,result:r,settings:o,selected,onSelect,onPr
       <span>Normalized Information Distance<strong data-nid={c.nid}>{fmt(c.nid)}</strong></span>
       <span>Mutual information<strong>{fmt(c.mi)}</strong></span>
     </div>
+    <Counts63 {...{r,data,focus,onSelect}}/>
     <div className="maps22">
       {[a,b].map((p,k)=><section key={k}>
         <h3 style={{color:colors[k]}}>{k?'Target':'Origin'} · {title(k?o.target:o.origin)}</h3>
         <Regions {...{data,mode,onSelect,onPreview,onCancel}} selected={active}
-          values={k&&mask?p.values.map((v,i)=>a.values[i]===focus+1?v:0):p.values}/>
+          values={k&&mask?masked:p.values}/>
         <div className="legend22">
           {p.ids.map((id,i)=>{
-            const count=k&&mask?c.counts[focus][i]:p.sizes[i];
+            const count=k&&mask?sizes[i]:p.sizes[i];
             return <button key={id} data-cluster={k+'-'+i} disabled={!count}
-                onClick={e=>k?select(mask?focus:null,i,e):select(i,null,e)}>
+                onClick={e=>k?mask?onSelect(matchedSlots(i),mode(e)):select(null,i,e):select(i,null,e)}>
               {dot(i)}{id} ({count})</button>;
           })}
-          {k===1&&mask&&<button onClick={e=>onSelect(a.values.flatMap((v,i)=>v===focus+1?[]:[i]),mode(e))}>Unmatched ({unmatched})</button>}
+          {k===1&&mask&&<button onClick={e=>onSelect(matchedSlots(-1),mode(e))}>Unmatched ({unmatched})</button>}
         </div>
       </section>)}
     </div>
@@ -91,8 +97,18 @@ export function ValidityResults({data,result:r,settings:o,selected,onSelect,onPr
         </select>
       </label>
       <button data-mask="" aria-pressed={mask} onClick={()=>setMask(!mask)}>{mask?'Show all targets':'Map matching categories'}</button>
-      <span data-unmatched={unmatched}>{a.sizes[focus]} matched · {unmatched} unmatched</span>
+      <span data-unmatched={unmatched}>{a.values.length-unmatched} matched · {unmatched} unmatched</span>
     </div>
+    <details open={match}>
+      <summary>Select clusters to compare</summary>
+      <div className="legend22">{a.ids.map((id,i)=><label key={id}>
+        <input type="checkbox" data-origin-check={i} checked={checked.includes(i)}
+          disabled={checked.length===1&&i===focus} onChange={e=>{
+            check(e.target.checked?[...checked,i]:checked.filter(k=>k!==i));
+            setMask(true);
+          }}/> {id} ({a.sizes[i]})</label>)}</div>
+      {run&&<SaveMatch63 {...{data,run,values}}/>}
+    </details>
     <p>Select a cell to highlight the intersection on both maps. Rows show origin clusters and columns show target clusters.</p>
     <div style={{overflowX:'auto'}}>
       <table className="matrix22">
@@ -100,7 +116,7 @@ export function ValidityResults({data,result:r,settings:o,selected,onSelect,onPr
           {b.ids.map((v,j)=><th key={v}><button onClick={e=>select(null,j,e)}>{dot(j)}{v}</button></th>)}<th>N</th></tr>
         </thead>
         <tbody>{c.counts.map((row,i)=><tr key={i}>
-          <th><button aria-pressed={focus===i} onClick={e=>select(i,null,e)}>{dot(i)}{a.ids[i]}</button></th>
+          <th><button aria-pressed={checked.includes(i)} onClick={e=>select(i,null,e)}>{dot(i)}{a.ids[i]}</button></th>
           {row.map((n,j)=><td key={j} style={{background:'rgba(0,123,133,'+Math.sqrt(n/heat)*.35+')'}}>
             {n?<button data-overlap={i+'-'+j} style={{background:'transparent'}} title={a.ids[i]+' × '+b.ids[j]}
               onClick={e=>select(i,j,e)}>{n}</button>:'·'}
@@ -114,14 +130,28 @@ export function ValidityResults({data,result:r,settings:o,selected,onSelect,onPr
   </>;
 }
 
+function Compare63({r,o,...rest}){
+  const [pair,pick]=useState([0,1]);
+  const keys=[o.origin,o.target,...o.additional];
+  const [origin,target]=pair.map(i=>keys[i]);
+  return <>
+    {r.matrix&&<Matrix63 result={r} labels={keys.map(title)} current={pair} choose={pick}/>}
+    <ValidityResults key={pair.join('-')} result={pair63(r,...pair)} settings={{origin,target}} {...rest}/>
+  </>;
+}
+
 export function Validity22({kind,data,run,onClose,...link}){
   const match=kind==='match22',cols=Object.keys(data.columns),demo=cearaExample(data);
   const [o,set]=useState({origin:match?'skater':'ward',target:'kmeans',k:demo?12:Math.min(3,data.keys.length),
-    weights:'queen',epsg:demo?32724:3857});
+    weights:'queen',epsg:demo?32724:3857,additional:[]});
   const [fields,choose]=useState(demo?cearaFields:cols.slice(0,3));
   const [busy,wait]=useState(false),[error,fail]=useState(''),[r,show]=useState(null);
-  const saved=o.origin.startsWith('field:')&&o.target.startsWith('field:');
-  function patch(part){show(null);fail('');set({...o,...part});}
+  const saved=[o.origin,o.target,...o.additional].every(v=>v.startsWith('field:'));
+  function patch(part){
+    show(null);fail('');
+    const next={...o,...part};
+    set({...next,additional:next.additional.filter(k=>k!==next.origin&&k!==next.target)});
+  }
   async function submit(e){
     e.preventDefault();if(busy)return;
     wait(true);fail('');show(null);
@@ -141,6 +171,15 @@ export function Validity22({kind,data,run,onClose,...link}){
         {select('epsg','Compactness projection',{3857:'Web Mercator',32724:'UTM 24S',...Object.fromEntries(
           [32600,32700].flatMap(code=>Array.from({length:60},(_,i)=>[code+i+1,'UTM '+(i+1)+(code===32600?'N':'S')])) )})}
         <RegionFields fields={fields} columns={cols} change={v=>{choose(v);patch({});}}/>
+        {!match&&<details>
+          <summary>Compare more indicators ({o.additional.length})</summary>
+          <p>Select up to six more indicators to build an ARI and NID matrix.</p>
+          <select aria-label="Additional indicators" multiple size="8" value={o.additional}
+            onChange={e=>patch({additional:Array.from(e.target.selectedOptions,s=>s.value)})}>
+            {Object.entries(choices).filter(([v])=>v!==o.origin&&v!==o.target).map(([v,name])=>
+              <option key={v} value={v} disabled={o.additional.length>=6&&!o.additional.includes(v)}>{name}</option>)}
+          </select>
+        </details>}
         <small>{saved?'Clear the variables to omit measures of fit.':'New solutions use standardized variables and default algorithm settings.'}</small>
         <p className="top21"><button type="submit" disabled={!fields.length&&!saved}>{busy?'Computing…':'Run'}</button>
           <button type="button" onClick={onClose}>Close</button></p>
@@ -149,7 +188,7 @@ export function Validity22({kind,data,run,onClose,...link}){
     </form>
     <article><div className="top21"><strong>{data.keys.length} observations · {link.selected.length} selected</strong>
       <button onClick={()=>link.onSelect([],'replace')}>Clear selection</button></div>
-      {r?<ValidityResults result={r} data={data} settings={o} {...link}/>:
+      {r?<Compare63 {...{r,o,data,run,match,...link}}/>:
         <p>Choose two saved integer cluster indicators or compute new solutions. Run to compare spatial cohesion, fit and membership.</p>}
     </article>
   </div>;

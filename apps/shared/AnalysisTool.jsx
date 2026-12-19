@@ -333,6 +333,7 @@ function RateMap({ data, result, fields, selected, onSelect, onPreview, onCancel
                 fillRule="evenodd"
                 data-slot={i}
                 data-value={values[i]}
+                data-class={result.map?.classes[i]}
                 stroke="#fff"
                 strokeWidth=".65"
                 fill={selected.has(i) ? '#ff6313' : fill(values[i],i)}
@@ -366,12 +367,12 @@ function RateMap({ data, result, fields, selected, onSelect, onPreview, onCancel
 
 export function AnalysisTool(props) {
   const [method,setMethod]=useState(null);
-  const kind=method ?? props.kind;
-  return <AnalysisPanel key={kind} {...props} kind={kind} title={method?commands.Rates[method]:props.title}
+  const kind=method?.id ?? props.kind;
+  return <AnalysisPanel key={kind} {...props} kind={kind} title={method?commands.Rates[kind]:props.title} rateSetup={method}
     switchRate={setMethod}/>;
 }
 
-function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onSelect, selected, onClose, onPreview, onCancel, switchRate }) {
+function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onSelect, selected, onClose, onPreview, onCancel, switchRate, rateSetup }) {
   const smooth = Object.hasOwn(commands.Rates, kind) && kind !== 'rate' && kind !== 'change';
   const extra = Object.hasOwn(advanced, kind);
   const regions = ['spectral', 'azp', 'maxp', 'pam', 'inference'].includes(kind);
@@ -380,7 +381,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
       : smooth
       ? {
           ...tools.rate,
-          options: kind === 'risk' ? { classes: 6 } : tools.rate.options,
+          options: kind === 'risk' ? { classes: 6, scale: 1 } : tools.rate.options,
           value: title,
           note:
             kind === 'risk'
@@ -406,10 +407,10 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
   const chapter=(embedding || tsne) && banks.every(f=>columns.includes(f));
   const isRate=smooth || kind==='rate';
   const localRate=kind==='spatialrate'||kind==='spatialeb';
-  const [weightsName,pickWeights]=useState(activeWeights||'');
+  const [weightsName,pickWeights]=useState(rateSetup?.weightsName??activeWeights??'');
   const examples=isRate ? rateCases(columns,kind) : [];
   const initialTheme=examples[0]?.classification || (columns.includes('sid74')?'quantile':'geoquantile');
-  const [classification,setClassification]=useState(initialTheme);
+  const [classification,setClassification]=useState(rateSetup?.classification??initialTheme);
   const fixedClasses=kind==='risk'||['box15','box30','stddev','percentile','unique'].includes(classification);
   const init = () => {
     if (examples.length) return examples[0].x;
@@ -429,7 +430,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
     ceara ? zoningDefaults(kind,config.options,data) :
     azExample ? {...config.options,seed:123456789,...(kind==='azp'?{initialField:'INITIAL',k:4}:
       {boundField:'PO90',bound:250000,minSize:1,starts:99})} :
-    isRate && !columns.includes('sid74') ? (kind==='risk'?{classes:6}:{classes:6,scale:1}) :
+    isRate && !columns.includes('sid74') ? {classes:6,scale:1} :
     Object.fromEntries(
       Object.entries(spirals ? spiralDefaults(config.options) : pamSample ? {...config.options,k:8,distance:'manhattan'} : tsne && chapter ? {...config.options,...snePresets[0].params} : config.options).map(([k, v]) => [
         k,
@@ -438,8 +439,14 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
           : v,
       ])
     );
-  const [fields, setFields] = useState(init),
-    [params, setParams] = useState(defaults);
+  const [fields, setFields] = useState(rateSetup?.fields??init),
+    [params, setParams] = useState(rateSetup?.params??defaults);
+  // Rates is a change of method within the current map. Keep the event,
+  // base and classification, even while displaying the fixed SMR bands.
+  function changeRate(id){switchRate({id,fields,classification,params,weightsName})}
+  const rawOptions={classification,scale:Number(params.scale??1),
+    classes:['box15','box30','stddev','percentile'].includes(classification)?6:
+      classification==='unique'?5:Number(params.classes??6)};
   const [result, show] = useState(null),
     [busy, wait] = useState(false),
     [error, fail] = useState('');
@@ -478,7 +485,10 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
             k === 'keys' ? v.split(',').map((s) => s.trim()) : Number(v),
           ])
         );
-    if (isRate && kind!=='risk') {
+    if (kind==='risk') {
+      options.scale=1;
+      options.classes=6;
+    } else if (isRate) {
       options.classification=classification;
       if (fixedClasses) options.classes=classification==='unique'?5:6;
     }
@@ -640,7 +650,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
             </>
           ) : (
             Object.entries(params).map(([k, v]) => (
-              <label key={k} hidden={isRate && k==='classes' && fixedClasses}>
+              <label key={k} hidden={isRate && ((k==='classes' && fixedClasses)||(kind==='risk'&&k==='scale'))}>
                 {isRate && k==='classes' ? 'Categories' : k === 'k' && kind === 'knn' ? 'Neighbors' : settings[k]}
                 <input
                   required
@@ -814,7 +824,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
                 )}
               </Playback>
             )}
-            {isRate && result.map && <RateResult {...{kind,fields,data,result,run,onSelect,mode,switchRate}} selected={active}>
+            {isRate && result.map && <RateResult {...{kind,fields,data,result,run,onSelect,mode,rawOptions}} switchRate={changeRate} selected={active}>
               <RateMap {...{result,fields,data,onSelect,onPreview,onCancel}} selected={active}/>
             </RateResult>}
             {kind==='change' && (

@@ -1,0 +1,85 @@
+import React,{useState} from 'react';
+import {example63,pair63} from './validity63.mjs';
+
+const fixed=x=>x.toFixed(4);
+
+export function Matrix63({result,labels,current,choose}){
+  const parts=[result.origin,result.target,...result.matrix.additional];
+  const [measure,pick]=useState('ari');
+  const ari=measure==='ari';
+  return <section>
+    <div className="top21">
+      <strong>Compare solutions</strong>
+      {['ari','nid'].map(key=><button type="button" key={key} data-index={key} aria-pressed={measure===key}
+        onClick={()=>pick(key)}>{key.toUpperCase()}</button>)}
+      <span>{ari?'Higher ARI':'Lower NID'} indicates closer agreement.</span>
+    </div>
+    <p>Click a value to show the two maps. Columns use the numbers in the first column.</p>
+    <div style={{overflowX:'auto'}}>
+      <table className="matrix22">
+        <thead><tr><th>Indicator</th><th>K</th><th>BSS / TSS</th><th>Joins / neighbors</th>
+          {labels.slice(1).map((name,i)=><th key={name} title={name}>{i+2}</th>)}</tr></thead>
+        <tbody>{labels.map((name,i)=><tr key={name}>
+          <th>{i+1} · {name}</th><td>{parts[i].ids.length}</td>
+          <td>{parts[i].fit?fixed(parts[i].fit.betweenRatio):'—'}</td><td>{fixed(parts[i].ratio)}</td>
+          {labels.map((_,j)=>{
+            if(!j)return null;
+            if(i>=j)return <td key={j}/>;
+            const value=pair63(result,i,j).comparison[measure];
+            const color=Math.max(0,ari?value:1-value);
+            return <td key={j} style={{background:'rgba(0,137,142,'+color*.42+')'}}>
+              <button type="button" style={{background:'transparent'}} data-compare={i+'-'+j}
+                data-agreement={value} aria-pressed={current[0]===i&&current[1]===j}
+                title={name+' × '+labels[j]} onClick={()=>choose([i,j])}>{value.toFixed(3)}</button></td>;
+          })}
+        </tr>)}</tbody>
+      </table>
+    </div>
+  </section>;
+}
+
+const meanings={n11:'Same in both',n01:'Same only in origin',n10:'Same only in target',n00:'Different in both'};
+export function Counts63({r,data,focus,onSelect}){
+  const [sample,set]=useState(null);
+  const c=r.comparison;
+  if(!c.pairs)return null;
+  const {n11,n01,n10,n00}=c.pairs;
+  const ids=slots=>slots.map(i=>data.keys[i]).join(' and ');
+  const assignments=(part,slots)=>slots.map(i=>part.ids[part.values[i]-1]).join(' and ');
+  function show(kind){
+    const slots=example63(r,kind,focus);
+    set(slots);
+    onSelect(slots,'replace');
+  }
+  return <details data-derive="">
+    <summary>Classic measures · inspect the {n11+n01+n10+n00} observation pairs</summary>
+    <p>Click a count to link one example across the maps. The contrast starts in the active origin group when possible.</p>
+    <div className="legend22">{Object.entries(meanings).map(([key,label])=>
+      <button key={key} type="button" data-pair={key} data-pairs={c.pairs[key]} disabled={!c.pairs[key]}
+        onClick={()=>show(key)}>{key.toUpperCase()} · {label} ({c.pairs[key]})</button>)}</div>
+    {sample&&<p data-pair-ids={sample.join(',')}>IDs {ids(sample)} · Origin labels {assignments(r.origin,sample)} · Target labels {assignments(r.target,sample)}</p>}
+    <p>Pairs together in origin = {n11+n01}, target = {n11+n10}. Expected together by chance = {fixed(c.expected)}.</p>
+    <p>ARI = (observed − expected) / (average − expected) = ({n11} − {fixed(c.expected)}) / ({(n11+n01/2+n10/2)} − {fixed(c.expected)}) = {fixed(c.ari)}.</p>
+    <p>NID = 1 − mutual information / larger entropy = 1 − {fixed(c.mi)} / max({c.entropy.map(fixed).join(', ')}) = {fixed(c.nid)}.</p>
+    <small>Compare spatial cohesion, fit and membership separately. Agreement alone does not establish a spatial process.</small>
+  </details>;
+}
+
+export function SaveMatch63({data,run,values}){
+  const [field,edit]=useState('CL_COM'),[busy,wait]=useState(false),[error,fail]=useState('');
+  async function save(){
+    wait(true);fail('');
+    try{
+      await run({model:'save_mds',keys:data.keys,fields:[{field:field.trim(),values}]});
+    }catch(e){fail(e.message)}
+    finally{wait(false)}
+  }
+  return <section>
+    <div className="top21">
+      <label>Save Cluster in Field<input data-match-field="" value={field} onChange={e=>edit(e.target.value)}/></label>
+      <button type="button" data-match-save="" disabled={busy||!field.trim()} onClick={save}>Save match</button>
+      <span>Target indicator IDs are saved. Unmatched rows remain empty.</span>
+    </div>
+    {error&&<p role="alert">{error}</p>}
+  </section>;
+}

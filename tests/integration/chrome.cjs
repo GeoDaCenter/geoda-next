@@ -125,6 +125,7 @@ if (sql) {
     57:['Table57.gdan'],
     61:['Join61.gdan'],
     63:['Valid63.gdan'],
+    65:['Chicago65.xlsx','Chicago65.ods','Chicago65.dbf','Chicago65.csv'],
     22:['ItalyBanks.gdan','Oaxaca.gdan'],
     32:['Weights32Italy.gdan','Weights32Oaxaca.gdan'],
     35:['Weights32Italy.gdan','Weights32Oaxaca.gdan'],

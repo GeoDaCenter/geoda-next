@@ -2,7 +2,7 @@
 
 由 `node tools/textbook.cjs write` 根据教材目录和已归档的验收报告生成。
 
-共 698 个目录编号，含章标题、理论内容和操作小节。其中 516 个在本轮验收报告中被明确引用。每个编号只计一次。
+共 698 个目录编号，含章标题、理论内容和操作小节。其中 533 个在本轮验收报告中被明确引用。每个编号只计一次。
 
 “有案例”表示至少一项操作或计算已接受检查。它只适用于对应样本、参数和步骤。不同算法或版本的差异列在各章。无报告编号可能涉及理论讨论、既有功能或待补工作。
 
@@ -14,10 +14,10 @@ Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → 
 |---|---|---:|---|
 | 1/1 | [从教材找数据](#v1-c1) | 11 / 13 | [book31](results/book31/book31.json) · [book17](results/book17/book17.json) |
 | 1/2 | [从日期筛选到地图](#v1-c2) | 30 / 37 | [book29](results/book29/book29.json) · [book45](results/book45/book45.json) · [book17](results/book17/book17.json) · [book53](results/book53/book53.json) · [book57](results/book57/book57.json) · [book18](results/book18/book18.json) · [book27](results/book27/book27.json) |
-| 1/3 | [从社区合并到区](#v1-c3) | 24 / 31 | [book29](results/book29/book29.json) · [book18](results/book18/book18.json) · [book45](results/book45/book45.json) · [book49](results/book49/book49.json) · [book17](results/book17/book17.json) · [book19](results/book19/book19.json) · [book57](results/book57/book57.json) |
+| 1/3 | [从社区合并到区](#v1-c3) | 25 / 31 | [book29](results/book29/book29.json) · [book18](results/book18/book18.json) · [book45](results/book45/book45.json) · [book49](results/book49/book49.json) · [book17](results/book17/book17.json) · [book19](results/book19/book19.json) · [book61](results/book61/book61.json) · [book57](results/book57/book57.json) |
 | 1/4 | [在两张地图间复用界限](#v1-c4) | 22 / 32 | [book19](results/book19/book19.json) · [book33](results/book33/book33.json) · [book47](results/book47/book47.json) · [book39](results/book39/book39.json) |
 | 1/5 | [观察地图随数值变化](#v1-c5) | 13 / 15 | [book60](results/book60/book60.json) · [book19](results/book19/book19.json) · [book36](results/book36/book36.json) |
-| 1/6 | [极端率和分母](#v1-c6) | 12 / 18 | [book36](results/book36/book36.json) · [book20](results/book20/book20.json) · [book30](results/book30/book30.json) · [book27](results/book27/book27.json) |
+| 1/6 | [极端率和分母](#v1-c6) | 16 / 18 | [book64](results/book64/book64.json) · [book36](results/book36/book36.json) · [book20](results/book20/book20.json) · [book30](results/book30/book30.json) · [book27](results/book27/book27.json) |
 | 1/7 | [分组选区与回归线](#v1-c7) | 26 / 31 | [book20](results/book20/book20.json) · [book30](results/book30/book30.json) · [book43](results/book43/book43.json) |
 | 1/8 | [在三维空间中移动选区](#v1-c8) | 20 / 24 | [book40](results/book40/book40.json) · [book30](results/book30/book30.json) · [book20](results/book20/book20.json) |
 | 1/9 | [比较三个时间截面](#v1-c9) | 13 / 16 | [book27](results/book27/book27.json) · [book21](results/book21/book21.json) · [book43](results/book43/book43.json) · [book20](results/book20/book20.json) |
@@ -34,7 +34,7 @@ Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → 
 | 1/20 | [调整密度阈值，辨认噪声点](#v1-c20) | 25 / 33 | [book26](results/book26/book26.json) · [book51](results/book51/book51.json) · [book56](results/book56/book56.json) |
 | 1/21 | [检验空间聚合对回归的影响](#v1-c21) | 1 / 1 | [book26](results/book26/book26.json) |
 | 2/1 | [多变量样本](#v2-c1) | 1 / 3 | [book17](results/book17/book17.json) |
-| 2/2 | [多少主成分足够](#v2-c2) | 13 / 23 | [book17](results/book17/book17.json) · [book38](results/book38/book38.json) · [book27](results/book27/book27.json) |
+| 2/2 | [多少主成分足够](#v2-c2) | 21 / 23 | [book62](results/book62/book62.json) · [book17](results/book17/book17.json) · [book38](results/book38/book38.json) · [book27](results/book27/book27.json) |
 | 2/3 | [比较二维距离保真度](#v2-c3) | 15 / 27 | [book17](results/book17/book17.json) · [book18](results/book18/book18.json) · [book41](results/book41/book41.json) · [book39](results/book39/book39.json) · [book30](results/book30/book30.json) · [book26](results/book26/book26.json) |
 | 2/4 | [比较邻域与随机种子](#v2-c4) | 12 / 21 | [book26](results/book26/book26.json) · [book52](results/book52/book52.json) · [book18](results/book18/book18.json) |
 | 2/5 | [树状图的切分](#v2-c5) | 13 / 18 | [book55](results/book55/book55.json) · [book37](results/book37/book37.json) · [book19](results/book19/book19.json) |
@@ -44,7 +44,7 @@ Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → 
 | 2/9 | [给位置适当权重](#v2-c9) | 5 / 12 | [book21](results/book21/book21.json) |
 | 2/10 | [人口下限与可行区数](#v2-c10) | 9 / 15 | [book32](results/book32/book32.json) · [book21](results/book21/book21.json) |
 | 2/11 | [比较区域化搜索方法](#v2-c11) | 18 / 22 | [book34](results/book34/book34.json) · [book59](results/book59/book59.json) · [book22](results/book22/book22.json) |
-| 2/12 | [检查两个分区的重叠](#v2-c12) | 10 / 17 | [book22](results/book22/book22.json) |
+| 2/12 | [检查两个分区的重叠](#v2-c12) | 14 / 17 | [book63](results/book63/book63.json) · [book22](results/book22/book22.json) |
 
 <a id="v1-c1"></a>
 
@@ -190,6 +190,14 @@ features 含 33 个社区，使用 EPSG:32616。Other areas 含 44 个社区，�
 
 11 月选中的事件落入 55 个社区。查看所有月份仍无匹配的社区为 18 和 47。
 
+**Chicago CCA Profiles (2020)　·　File → Open → Join61.gdan → Table → Spatial Join**
+
+按位置将 Carjackings 分配给社区，点选未匹配记录并查看 ID。切换为社区汇总，检查没有记录的社区，保存字段后核对 Table。
+
+1,412 条记录匹配 1,409 条。未匹配的 ID 是 12008441、12202245、12206880。18 和 47 号社区没有记录。
+
+> ChicagoOverlap 复制 26 号社区作为 1026，额外形成 74 个重复匹配。NullableDay 的缺失值也是测试用的。
+
 | 教材原文 | 有案例的报告 |
 |---|---|
 | [3](https://lanselin.github.io/introbook_vol1/CHgisoperations.html) | — |
@@ -217,9 +225,9 @@ features 含 33 个社区，使用 EPSG:32616。Other areas 含 44 个社区，�
 | [3.6.1.2](https://lanselin.github.io/introbook_vol1/multilayer.html#layer-position) | [book29](results/book29/book29.json) |
 | [3.6.2](https://lanselin.github.io/introbook_vol1/multilayer.html#automatic-reprojection) | [book29](results/book29/book29.json) · [book45](results/book45/book45.json) |
 | [3.6.3](https://lanselin.github.io/introbook_vol1/multilayer.html#selection-in-multiple-layers) | [book19](results/book19/book19.json) |
-| [3.7](https://lanselin.github.io/introbook_vol1/spatialjoin.html) | — |
-| [3.7.1](https://lanselin.github.io/introbook_vol1/spatialjoin.html#spatial-assign) | [book18](results/book18/book18.json) |
-| [3.7.2](https://lanselin.github.io/introbook_vol1/spatialjoin.html#spatial-count) | [book18](results/book18/book18.json) |
+| [3.7](https://lanselin.github.io/introbook_vol1/spatialjoin.html) | [book61](results/book61/book61.json) |
+| [3.7.1](https://lanselin.github.io/introbook_vol1/spatialjoin.html#spatial-assign) | [book18](results/book18/book18.json) · [book61](results/book61/book61.json) |
+| [3.7.2](https://lanselin.github.io/introbook_vol1/spatialjoin.html#spatial-count) | [book18](results/book18/book18.json) · [book61](results/book61/book61.json) |
 | [3.8](https://lanselin.github.io/introbook_vol1/linkedmultilayer.html) | [book57](results/book57/book57.json) |
 | [3.8.1](https://lanselin.github.io/introbook_vol1/linkedmultilayer.html#specifying-an-inter-layer-linkage) | [book19](results/book19/book19.json) |
 | [3.8.2](https://lanselin.github.io/introbook_vol1/linkedmultilayer.html#visualizing-linked-selections) | [book19](results/book19/book19.json) · [book57](results/book57/book57.json) |
@@ -359,26 +367,34 @@ Guaramiranga 分母 3720，0 例的平滑率为每十万约 5.5。Fortaleza 分�
 
 两张人口地图分别有 10 和 13 个上界离群值。GDP 和人均 GDP 分别有 25 和 18 个，共有 17 个。
 
+**Ceará Zika　·　Map → Rates → Excess Risk / Empirical Bayes**
+
+先看 GDP 与人口的比值和相对风险，再换成 Zika 事件数和人口，比较零事件地区的平滑值。试着框选 Guaramiranga、Mulungu、Pacoti，检查两幅图与 Table 的选区。
+
+184 个市镇按六分位分组的人数为 31、30、31、31、30、31。选择不同的市镇可检查估计如何随分母变化。
+
+> 这里给出的三个市镇用于复现框选操作。教材图中没有标注这些地名。
+
 | 教材原文 | 有案例的报告 |
 |---|---|
 | [6](https://lanselin.github.io/introbook_vol1/CHratemaps.html) | — |
 | [6.1](https://lanselin.github.io/introbook_vol1/topics-covered-4.html) | — |
-| [6.2](https://lanselin.github.io/introbook_vol1/choropleth-maps-for-rates.html) | — |
+| [6.2](https://lanselin.github.io/introbook_vol1/choropleth-maps-for-rates.html) | [book64](results/book64/book64.json) |
 | [6.2.1](https://lanselin.github.io/introbook_vol1/choropleth-maps-for-rates.html#spatially-extensive-and-spatially-intensive-variables) | [book36](results/book36/book36.json) |
-| [6.2.2](https://lanselin.github.io/introbook_vol1/choropleth-maps-for-rates.html#rawratemap) | [book20](results/book20/book20.json) · [book30](results/book30/book30.json) |
+| [6.2.2](https://lanselin.github.io/introbook_vol1/choropleth-maps-for-rates.html#rawratemap) | [book20](results/book20/book20.json) · [book30](results/book30/book30.json) · [book64](results/book64/book64.json) |
 | [6.2.2.1](https://lanselin.github.io/introbook_vol1/choropleth-maps-for-rates.html#ratesintable) | [book20](results/book20/book20.json) · [book27](results/book27/book27.json) |
-| [6.3](https://lanselin.github.io/introbook_vol1/excess-risk---smr---lq.html) | — |
-| [6.3.1](https://lanselin.github.io/introbook_vol1/excess-risk---smr---lq.html#relative-risk) | [book30](results/book30/book30.json) |
-| [6.3.2](https://lanselin.github.io/introbook_vol1/excess-risk---smr---lq.html#excess-risk-map) | [book20](results/book20/book20.json) · [book30](results/book30/book30.json) |
+| [6.3](https://lanselin.github.io/introbook_vol1/excess-risk---smr---lq.html) | [book64](results/book64/book64.json) |
+| [6.3.1](https://lanselin.github.io/introbook_vol1/excess-risk---smr---lq.html#relative-risk) | [book30](results/book30/book30.json) · [book64](results/book64/book64.json) |
+| [6.3.2](https://lanselin.github.io/introbook_vol1/excess-risk---smr---lq.html#excess-risk-map) | [book20](results/book20/book20.json) · [book30](results/book30/book30.json) · [book64](results/book64/book64.json) |
 | [6.3.2.1](https://lanselin.github.io/introbook_vol1/excess-risk---smr---lq.html#saving-and-calculating-excess-risk) | [book20](results/book20/book20.json) |
-| [6.4](https://lanselin.github.io/introbook_vol1/ratesmoothing.html) | — |
-| [6.4.1](https://lanselin.github.io/introbook_vol1/ratesmoothing.html#varianceinstability) | [book30](results/book30/book30.json) |
-| [6.4.2](https://lanselin.github.io/introbook_vol1/ratesmoothing.html#borrowing-strength) | [book30](results/book30/book30.json) |
-| [6.4.2.1](https://lanselin.github.io/introbook_vol1/ratesmoothing.html#bayes-law) | — |
-| [6.4.2.2](https://lanselin.github.io/introbook_vol1/ratesmoothing.html#empiricalbayes) | [book30](results/book30/book30.json) |
-| [6.4.3](https://lanselin.github.io/introbook_vol1/ratesmoothing.html#empirical-bayes-smoothed-rate-map) | [book20](results/book20/book20.json) |
-| [6.4.3.1](https://lanselin.github.io/introbook_vol1/ratesmoothing.html#the-effect-of-smoothing) | [book20](results/book20/book20.json) · [book30](results/book30/book30.json) |
-| [6.4.3.2](https://lanselin.github.io/introbook_vol1/ratesmoothing.html#EBintable) | [book20](results/book20/book20.json) |
+| [6.4](https://lanselin.github.io/introbook_vol1/ratesmoothing.html) | [book64](results/book64/book64.json) |
+| [6.4.1](https://lanselin.github.io/introbook_vol1/ratesmoothing.html#varianceinstability) | [book30](results/book30/book30.json) · [book64](results/book64/book64.json) |
+| [6.4.2](https://lanselin.github.io/introbook_vol1/ratesmoothing.html#borrowing-strength) | [book30](results/book30/book30.json) · [book64](results/book64/book64.json) |
+| [6.4.2.1](https://lanselin.github.io/introbook_vol1/ratesmoothing.html#bayes-law) | [book64](results/book64/book64.json) |
+| [6.4.2.2](https://lanselin.github.io/introbook_vol1/ratesmoothing.html#empiricalbayes) | [book30](results/book30/book30.json) · [book64](results/book64/book64.json) |
+| [6.4.3](https://lanselin.github.io/introbook_vol1/ratesmoothing.html#empirical-bayes-smoothed-rate-map) | [book20](results/book20/book20.json) · [book64](results/book64/book64.json) |
+| [6.4.3.1](https://lanselin.github.io/introbook_vol1/ratesmoothing.html#the-effect-of-smoothing) | [book20](results/book20/book20.json) · [book30](results/book30/book30.json) · [book64](results/book64/book64.json) |
+| [6.4.3.2](https://lanselin.github.io/introbook_vol1/ratesmoothing.html#EBintable) | [book20](results/book20/book20.json) · [book64](results/book64/book64.json) |
 
 <a id="v1-c7"></a>
 
@@ -1156,25 +1172,31 @@ DBSCAN 有 7 个簇，70 个噪声点。用 DBSCAN* 时噪声增至 149 个，�
 
 > LLP 的名次由样本计算得出。摘要检查发生在系统文件保存前。
 
+**Italy Community Banks　·　Clusters → PCA → Reconstruct values from principal components**
+
+先展开 Textbook example，检查矩阵乘法和两个特征值。用十个标准化指标运行 SVD，选第 2 条记录的 INTR_13，比较保留 1、8、10 个主成分。
+
+向量 (1, 2) 变换为 (7, 7)。前八个成分解释约 95.869% 的方差。全部还原后 ID 8 的原始值为 0.0154723，标准化值约 0.185052。
+
 | 教材原文 | 有案例的报告 |
 |---|---|
 | [2](https://lanselin.github.io/introbook_vol2/CHPCA.html) | — |
 | [2.1](https://lanselin.github.io/introbook_vol2/topics-covered.html) | — |
-| [2.2](https://lanselin.github.io/introbook_vol2/matrix-algebra-review.html) | — |
-| [2.2.1](https://lanselin.github.io/introbook_vol2/matrix-algebra-review.html#eigenvalues-and-eigenvectors) | — |
-| [2.2.2](https://lanselin.github.io/introbook_vol2/matrix-algebra-review.html#matrix-decompositions) | — |
-| [2.2.2.1](https://lanselin.github.io/introbook_vol2/matrix-algebra-review.html#spectraldecomposition) | — |
-| [2.2.2.2](https://lanselin.github.io/introbook_vol2/matrix-algebra-review.html#svd) | — |
-| [2.3](https://lanselin.github.io/introbook_vol2/principal-components.html) | — |
+| [2.2](https://lanselin.github.io/introbook_vol2/matrix-algebra-review.html) | [book62](results/book62/book62.json) |
+| [2.2.1](https://lanselin.github.io/introbook_vol2/matrix-algebra-review.html#eigenvalues-and-eigenvectors) | [book62](results/book62/book62.json) |
+| [2.2.2](https://lanselin.github.io/introbook_vol2/matrix-algebra-review.html#matrix-decompositions) | [book62](results/book62/book62.json) |
+| [2.2.2.1](https://lanselin.github.io/introbook_vol2/matrix-algebra-review.html#spectraldecomposition) | [book62](results/book62/book62.json) |
+| [2.2.2.2](https://lanselin.github.io/introbook_vol2/matrix-algebra-review.html#svd) | [book62](results/book62/book62.json) |
+| [2.3](https://lanselin.github.io/introbook_vol2/principal-components.html) | [book62](results/book62/book62.json) |
 | [2.3.1](https://lanselin.github.io/introbook_vol2/principal-components.html#implementation) | [book17](results/book17/book17.json) |
 | [2.3.1.1](https://lanselin.github.io/introbook_vol2/principal-components.html#saving-the-principal-components) | [book17](results/book17/book17.json) |
 | [2.3.1.2](https://lanselin.github.io/introbook_vol2/principal-components.html#saving-the-result-summary) | [book38](results/book38/book38.json) |
-| [2.3.2](https://lanselin.github.io/introbook_vol2/principal-components.html#pcainterpretation) | — |
+| [2.3.2](https://lanselin.github.io/introbook_vol2/principal-components.html#pcainterpretation) | [book62](results/book62/book62.json) |
 | [2.3.2.1](https://lanselin.github.io/introbook_vol2/principal-components.html#pcaexplainedvar) | [book17](results/book17/book17.json) |
 | [2.3.2.2](https://lanselin.github.io/introbook_vol2/principal-components.html#variable-loadings) | [book38](results/book38/book38.json) |
 | [2.3.2.3](https://lanselin.github.io/introbook_vol2/principal-components.html#loadingsandpca) | [book38](results/book38/book38.json) |
 | [2.3.2.4](https://lanselin.github.io/introbook_vol2/principal-components.html#substantive-interpretation---squared-correlation) | [book38](results/book38/book38.json) |
-| [2.4](https://lanselin.github.io/introbook_vol2/vizpca.html) | — |
+| [2.4](https://lanselin.github.io/introbook_vol2/vizpca.html) | [book62](results/book62/book62.json) |
 | [2.4.1](https://lanselin.github.io/introbook_vol2/vizpca.html#scatter-plot) | [book17](results/book17/book17.json) |
 | [2.4.2](https://lanselin.github.io/introbook_vol2/vizpca.html#multivariate-decomposition) | [book17](results/book17/book17.json) |
 | [2.5](https://lanselin.github.io/introbook_vol2/spatializing-principal-components.html) | [book27](results/book27/book27.json) |
@@ -1585,22 +1607,30 @@ Tabu 第 17 步和退火第 4 步分别定位 2308609 和 2303709。和初始区
 
 前一对的调整兰德指数约 0.352，后一对约 0.062。41 个成员中有 11 个落在所选的交集。
 
+**Ceará Zika　·　File → Open → Valid63.gdan → Clusters → Validation / Cluster Match Map**
+
+在 Compare more indicators 中加上另外六组，切换 ARI 和 NID。再用 Cluster Match Map 选 SKATER 第 2 组和 K-Means 第 3 组，保存为 CL_COM。
+
+八个分区可作 28 组比较。K-Means 和 SKATER 的 ARI 约为 0.062。两组交集为 11 个市镇，保存后可在 Table 中反查。
+
+> 练习使用固定分区。CLinit 等结果依赖具体划分，部分与书中截图不同，详见 volume2-notes。
+
 | 教材原文 | 有案例的报告 |
 |---|---|
 | [12](https://lanselin.github.io/introbook_vol2/CHclustervalidation.html) | — |
 | [12.1](https://lanselin.github.io/introbook_vol2/topics-covered-10.html) | — |
-| [12.2](https://lanselin.github.io/introbook_vol2/internal-validity.html) | — |
-| [12.2.1](https://lanselin.github.io/introbook_vol2/internal-validity.html#traditional-measures-of-fit) | [book22](results/book22/book22.json) |
-| [12.2.2](https://lanselin.github.io/introbook_vol2/internal-validity.html#clusterbalance) | [book22](results/book22/book22.json) |
-| [12.2.3](https://lanselin.github.io/introbook_vol2/internal-validity.html#join-count-ratio) | [book22](results/book22/book22.json) |
-| [12.2.4](https://lanselin.github.io/introbook_vol2/internal-validity.html#compactness) | [book22](results/book22/book22.json) |
-| [12.2.5](https://lanselin.github.io/introbook_vol2/internal-validity.html#connectedness) | [book22](results/book22/book22.json) |
-| [12.2.6](https://lanselin.github.io/introbook_vol2/internal-validity.html#implementation-14) | [book22](results/book22/book22.json) |
-| [12.3](https://lanselin.github.io/introbook_vol2/external-validity.html) | — |
-| [12.3.1](https://lanselin.github.io/introbook_vol2/external-validity.html#classic-measures) | — |
-| [12.3.1.1](https://lanselin.github.io/introbook_vol2/external-validity.html#adjusted-rand-index) | [book22](results/book22/book22.json) |
-| [12.3.1.2](https://lanselin.github.io/introbook_vol2/external-validity.html#normalized-information-distance) | [book22](results/book22/book22.json) |
-| [12.3.2](https://lanselin.github.io/introbook_vol2/external-validity.html#visualizing-cluster-match) | — |
-| [12.3.2.1](https://lanselin.github.io/introbook_vol2/external-validity.html#linking-cluster-maps) | [book22](results/book22/book22.json) |
-| [12.3.2.2](https://lanselin.github.io/introbook_vol2/external-validity.html#cluster-match-map) | [book22](results/book22/book22.json) |
+| [12.2](https://lanselin.github.io/introbook_vol2/internal-validity.html) | [book63](results/book63/book63.json) |
+| [12.2.1](https://lanselin.github.io/introbook_vol2/internal-validity.html#traditional-measures-of-fit) | [book22](results/book22/book22.json) · [book63](results/book63/book63.json) |
+| [12.2.2](https://lanselin.github.io/introbook_vol2/internal-validity.html#clusterbalance) | [book22](results/book22/book22.json) · [book63](results/book63/book63.json) |
+| [12.2.3](https://lanselin.github.io/introbook_vol2/internal-validity.html#join-count-ratio) | [book22](results/book22/book22.json) · [book63](results/book63/book63.json) |
+| [12.2.4](https://lanselin.github.io/introbook_vol2/internal-validity.html#compactness) | [book22](results/book22/book22.json) · [book63](results/book63/book63.json) |
+| [12.2.5](https://lanselin.github.io/introbook_vol2/internal-validity.html#connectedness) | [book22](results/book22/book22.json) · [book63](results/book63/book63.json) |
+| [12.2.6](https://lanselin.github.io/introbook_vol2/internal-validity.html#implementation-14) | [book22](results/book22/book22.json) · [book63](results/book63/book63.json) |
+| [12.3](https://lanselin.github.io/introbook_vol2/external-validity.html) | [book63](results/book63/book63.json) |
+| [12.3.1](https://lanselin.github.io/introbook_vol2/external-validity.html#classic-measures) | [book63](results/book63/book63.json) |
+| [12.3.1.1](https://lanselin.github.io/introbook_vol2/external-validity.html#adjusted-rand-index) | [book22](results/book22/book22.json) · [book63](results/book63/book63.json) |
+| [12.3.1.2](https://lanselin.github.io/introbook_vol2/external-validity.html#normalized-information-distance) | [book22](results/book22/book22.json) · [book63](results/book63/book63.json) |
+| [12.3.2](https://lanselin.github.io/introbook_vol2/external-validity.html#visualizing-cluster-match) | [book63](results/book63/book63.json) |
+| [12.3.2.1](https://lanselin.github.io/introbook_vol2/external-validity.html#linking-cluster-maps) | [book22](results/book22/book22.json) · [book63](results/book63/book63.json) |
+| [12.3.2.2](https://lanselin.github.io/introbook_vol2/external-validity.html#cluster-match-map) | [book22](results/book22/book22.json) · [book63](results/book63/book63.json) |
 | [12.4](https://lanselin.github.io/introbook_vol2/beyond-clustering.html) | — |
