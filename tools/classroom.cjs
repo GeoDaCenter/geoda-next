@@ -147,6 +147,10 @@ function build(report, measured) {
   }
   const displayed = !report || report.dualUI ? lessons.map(classroomSteps) : lessons;
   if (!report || measured) advancedExercises(displayed, measured, !report || measured.some(c=>c.method==='pam'));
+  if(!report){
+    const index=require('./textbook.cjs')();
+    for(const c of displayed)c.book=index[c.volume+'/'+c.chapter];
+  }
   const page = fs.readFileSync('apps/shared/classroom.html', 'utf8').replaceAll('\r\n', '\n');
   const script = page.match(/<script>([\s\S]*?)<\/script>/)[1];
   const hash = crypto.createHash('sha256').update(script).digest('base64');

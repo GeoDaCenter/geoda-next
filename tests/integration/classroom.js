@@ -15,7 +15,7 @@ async function inspect(name, measured) {
   const q = (sel) => doc.querySelector(sel);
   const cases = JSON.parse(q('#cases').textContent);
   const ids = [];
-  let comparisons=0;
+  let comparisons=0,sections=0,workflows=0;
   for (const c of cases) {
     check(q('#title').textContent === c.title && q('#scope').dataset.scope === c.scope, c.id);
     check(q('#list [aria-current]').hash === '#' + c.id && q('#source').href === c.source, c.id + ' links');
@@ -28,6 +28,23 @@ async function inspect(name, measured) {
     if (modern && c.id === '2.11') {
       check(['Check constraints', 'Clusters → max-p', 'ConvTabu 10', 'AZP-SA'].every(
         (s) => instructions.includes(s)), 'regionalization instructions');
+    }
+    if(!measured){
+      const links=Array.from(doc.querySelectorAll('#textbook a'));
+      const tasks=Array.from(doc.querySelectorAll('#textbook button'));
+      check(links.length===c.book.sections.length&&links.every((e,i)=>e.href===c.book.sections[i].url&&
+        e.innerText===c.book.sections[i].number&&e.dataset.tested===String(!!c.book.sections[i].reports.length)),c.id+' anchors');
+      check(tasks.length===c.book.exercises.length,c.id+' workflows');
+      sections+=links.length;
+      for(const [i,b] of tasks.entries()){
+        const answer=b.nextElementSibling;
+        check(answer.hidden&&b.getAttribute('aria-expanded')==='false','hidden expected values');
+        b.click();
+        check(!answer.hidden&&answer.innerText.includes(c.book.exercises[i].answer),'reveal expected values');
+        b.click();
+        check(answer.hidden,'hide expected values');
+        workflows++;
+      }
     }
     q('summary').click();
     const table = q('tbody');
@@ -67,12 +84,21 @@ async function inspect(name, measured) {
   }
   check(q('#next').disabled && new Set(ids).size === 33, 'incomplete chapters');
   if(!measured||ADVANCED_GUIDE)check(comparisons===(!measured||REGION_GUIDE?39:EXTENDED_GUIDE?31:18),'comparison total');
+  if(!measured){
+    check(sections===698&&workflows>=29,'textbook links or exercises missing');
+    const search=q('#search');
+    search.value='CLARANS';search.dispatchEvent(new Event('input'));
+    check(Array.from(doc.querySelectorAll('#list a')).some(a=>a.hash==='#2.07'),'find method');
+    search.value='7.3.4.1';search.dispatchEvent(new Event('input'));
+    check(q('#list a')?.hash==='#2.07','find section');
+    return {ids,sections,workflows};
+  }
   return ids;
 }
 async function run() {
-  const bundled = await inspect('guide', false);
+  const {ids:bundled,sections,workflows} = await inspect('guide', false);
   const measured = await inspect('checked', true);
   check(JSON.stringify(bundled) === JSON.stringify(measured), 'chapter order');
-  await post({ passed: true, bundled, measured, ...(ADVANCED_GUIDE?{comparisons:REGION_GUIDE?39:EXTENDED_GUIDE?31:18}:{}) });
+  await post({ passed: true, bundled, measured,sections,workflows, ...(ADVANCED_GUIDE?{comparisons:REGION_GUIDE?39:EXTENDED_GUIDE?31:18}:{}) });
 }
 run().catch((e) => post({ error: String(e.stack || e) }));

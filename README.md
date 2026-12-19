@@ -2,6 +2,8 @@
 
 桌面版由 Electron + React 承载工具栏和属性表，winit + wgpu 管理独立的地图和图表窗口。浏览器版由专用 Web Worker 运行 Rust/Wasm，主线程管理 WebGPU 画布、输入和 React 表格。两个宿主共用 Rust 数据模型、选择事务、几何命中、分类、分箱和回归，也共用 React 变量选择器、图例与表格。
 
+[两卷教材逐节验收索引](docs/next/textbook.md)列出课堂步骤、数据、原版差异和对应报告。用 `npm run test:book` 重新计算案例，或用 `npm run test:book:replay` 离线复核。两个命令默认都不打开窗口。
+
 [M15 开发预览、教材案例与无窗口复核](docs/next/m15.md) · [M14 数据管理、字段计算、空间连接与查询图层](docs/next/m14.md) · [M13 Arrow、SQL 与空间连接](docs/next/m13.md) · [M12 动态刷选、约束区域化与 t-SNE 对照](docs/next/m12.md) · [M11 大样本分析、原版差异与逐章核对](docs/next/m11.md) · [M10 进阶教材与原版对照](docs/next/m10.md) · [M9 双端课堂与 Box Map](docs/next/m9.md) · [M8 独立绘制与性能对照](docs/next/m8.md) · [M7 逐章课堂练习、GPU 图表与联动](docs/next/m7.md) · [M6 课堂兼容与 24 窗口实测](docs/next/m6.md) · [M5 回归、复杂图、聚类与课堂练习](docs/next/models.md) · [M4 空间分析与原版核对](docs/next/spatial.md) · [多图层项目与 M4 计算验证](docs/next/projects.md) · [10 万行持续刷选实测](docs/next/continuous.md) · [Desktop 与 Web 验证结果](docs/next/parity.md) · [四视图截图](docs/next/results/workspace.png) · [早期桌面验证](docs/next/guerry.md)
 
 [架构与计划](docs/next/README.md) · [开发任务板](docs/next/board.html) · [功能对照与教材](docs/next/coverage.md) · [原型迁入清单](docs/import.json) · [迁移测量](docs/migration-benchmark.json)

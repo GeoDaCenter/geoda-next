@@ -1,0 +1,96 @@
+// One ordered index for the offline student guide and the engineering ledger.
+// A reference means that the named exercise was checked. It says nothing
+// about other controls, parameters, or claims in the same section.
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const read=p=>JSON.parse(fs.readFileSync(path.join(__dirname,'..',p)));
+const sampleNames=read('apps/shared/samples.json');
+const chapters=read('tests/lessons/catalog.json');
+const topics=read('tests/lessons/sections.json');
+const guides=read('apps/shared/textbook.json');
+const code=(v,c)=>v+'/'+c;
+const dir=path.join(__dirname,'../docs/next/results');
+const workbook='docs/next/textbook.md';
+function compile(){
+  const lookup={},index={};
+  for(const c of chapters){
+    const key=code(c.volume,c.chapter);
+    assert(!index[key],key);
+    index[key]={sections:[],exercises:[]};
+  }
+  assert.equal(Object.keys(index).length,33);
+  for(const [id,url] of Object.entries(topics)){
+    const chapter=id.split('.')[0];
+    assert(/^[12]\/[1-9]\d*(\.\d+)*$/.test(id)&&index[chapter],id);
+    assert(/^[\w-]+\.html(#[\w.-]+)?$/.test(url),url);
+    const item={number:id.slice(2),url:'https://lanselin.github.io/introbook_vol'+id[0]+'/'+url,reports:[]};
+    lookup[id]=item;
+    index[chapter].sections.push(item);
+  }
+  for(const [volume,n] of [['1',489],['2',209]]){
+    const urls=Object.entries(lookup).filter(([k])=>k.startsWith(volume+'/')).map(([,v])=>v.url);
+    assert.equal(urls.length,n);assert.equal(new Set(urls).size,n);
+  }
+  for(const folder of fs.readdirSync(dir).filter(s=>/^book\d+$/.test(s)).sort()){
+    const source=read('docs/next/results/'+folder+'/'+folder+'.json');
+    assert(source.passed===true && Object.keys(source.checks).length,folder);
+    for(const [key,{sections}] of Object.entries(source.checks)){
+      assert(index[key] && sections.length>0 && new Set(sections).size===sections.length,key);
+      for(const id of sections){
+        assert(id.split('.')[0]===key && lookup[id],folder+' / '+key+' / '+id);
+        lookup[id].reports.push(folder);
+      }
+    }
+  }
+  for(const [key,sample,title,menu,steps,answer,caveat] of guides){
+    const chapter=index[key];
+    assert(chapter&&sampleNames[sample]&&title&&menu&&steps&&answer,'Incomplete exercise '+key);
+    assert(!chapter.exercises.some(e=>e.title===title),title);
+    chapter.exercises.push({sample:sampleNames[sample],title,menu,steps,answer,caveat});
+  }
+  return index;
+}
+function markdown(index){
+  const parts=Object.values(index).flatMap(c=>c.sections);
+  const total=parts.filter(i=>i.reports.length).length;
+  const title='# 两卷教材逐节验收索引';
+  const lines=[title,'','由 `node tools/textbook.cjs write` 根据教材目录和已归档的验收报告生成。','',
+    '共 '+parts.length+' 个目录编号，含章标题、理论内容和操作小节。其中 '+total+' 个在本轮验收报告中被明确引用。每个编号只计一次。','',
+    '“有案例”表示至少一项操作或计算已接受检查。它只适用于对应样本、参数和步骤。不同算法或版本的差异列在各章。无报告编号可能涉及理论讨论、既有功能或待补工作。','',
+    'Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → Classroom Exercises** 打开。课堂练习中可按编号、数据名和菜单名查找。','',
+    '日常检查使用 `npm run test:book:replay` 重读报告。使用 `npm run test:book` 重新计算，无需窗口。这两项均不启动压力测试。','',
+    '| 卷与章 | 课堂案例 | 有案例的编号 / 本章编号 | 报告 |','|---|---|---:|---|'];
+  const detail=[];
+  const link=report=>'['+report+'](results/'+report+'/'+report+'.json)';
+  for(const c of chapters){
+    const key=code(c.volume,c.chapter);
+    const {sections,exercises}=index[key];
+    const title=exercises[0]?.title||c.title;
+    const tested=sections.filter(t=>t.reports.length);
+    const reports=[...new Set(tested.flatMap(t=>t.reports))];
+    const anchor='v'+c.volume+'-c'+c.chapter;
+    lines.push('| '+key+' | ['+title+'](#'+anchor+') | '+tested.length+' / '+sections.length+' | '+(reports.map(link).join(' · ')||'—')+' |');
+    detail.push('','<a id="'+anchor+'"></a>','','## '+key+'　'+title,'');
+    for(const t of exercises){
+      detail.push('**'+t.sample+'　·　'+t.menu+'**','',t.steps,'',t.answer,'');
+      if(t.caveat)detail.push('> '+t.caveat,'');
+    }
+    detail.push('| 教材原文 | 有案例的报告 |','|---|---|');
+    for(const t of sections)detail.push('| ['+t.number+']('+t.url+') | '+(t.reports.map(link).join(' · ')||'—')+' |');
+  }
+  return lines.concat(detail).join('\n')+'\n';
+}
+module.exports=compile;
+if(require.main===module){
+  const index=compile();
+  const output=markdown(index);
+  const file=path.join(__dirname,'..',workbook);
+  if(process.argv[2]==='write')fs.writeFileSync(file,output);
+  else {
+    assert(process.argv[2]==='check','use write or check');
+    assert(output===fs.readFileSync(file,'utf8'),'Run node tools/textbook.cjs write after updating evidence');
+  }
+  assert.equal((output.match(/https:\/\/lanselin\.github\.io\/introbook_vol/g)||[]).length,698);
+  console.log('PASS',output.split('\n')[4]);
+}

@@ -52,6 +52,19 @@ td:not(:first-child){font:13px/1.65 ui-monospace,monospace}
 #trials p{font-size:14px;margin:3px 0}#trials small{overflow-wrap:anywhere}
 #trials .measured{color:#006d72;font-weight:550}
 footer{margin-top:30px;justify-content:space-between;border-top:1px solid #dce4ea;padding-top:18px}
+#textbook{margin:0 0 26px;padding:18px 20px;border-radius:10px;border:1px solid #c5dedf;background:#f5fbfa}
+#textbook section+section{padding-top:15px;border-top:1px solid #d5e8e7;margin-top:15px}
+#textbook small{color:#456574;font-size:13px;display:block}
+#textbook h2{margin:6px 0 10px;font-size:21px;color:#104045}
+#textbook p{margin:11px 0}
+#textbook code{font-family:inherit;font-weight:600;font-size:14px;color:#0c6161}
+#textbook button{border:1px solid #87bab9;color:#005e60;background:white;padding:5px 12px;border-radius:5px}
+#textbook button:hover{background:#dcefeb}
+.book-answer{margin-top:10px;padding:1px 14px 10px;background:white;border-left:3px solid #137873}
+.book-index>div{display:flex;flex-wrap:wrap;gap:4px;margin:7px 0}
+.book-index a{font-variant-numeric:tabular-nums;font-size:13px;text-decoration:none;color:#506778;padding:2px 6px;border-radius:4px}
+.book-index a[data-tested=true]{color:#00665e;background:#e0f2ed;text-decoration:underline;text-underline-offset:3px}
+.book-index a:hover{background:#c4e6de}
 @media(max-width:750px){main{grid-template-columns:1fr;margin:14px auto;padding:0 12px;gap:14px}aside{position:static}#list{max-height:165px}header span{display:none}}
 @media print{aside,footer{display:none}main{display:block}article{border:0}}
 </style>
@@ -63,7 +76,8 @@ footer{margin-top:30px;justify-content:space-between;border-top:1px solid #dce4e
 <div id="list"></div><small id="count" aria-live="polite"></small></aside>
 <article><div class="meta"><span id="chapter"></span><span id="scope"></span><span id="data"></span></div>
 <h1 id="title"></h1><p id="goal"></p>
-<h2>练习步骤</h2><ol id="steps"></ol><p id="limit"></p>
+<div id="textbook" hidden></div>
+<h2>基础练习</h2><ol id="steps"></ol><p id="limit"></p>
 <details><summary>查看核对结果</summary><table><thead><tr id="columns"></tr></thead><tbody></tbody></table><small id="note"></small></details>
 <div id="trials" hidden></div>
 <footer><button id="prev">← 上一章</button><a id="source" target="_blank" rel="noopener noreferrer">阅读教材 ↗</a><button id="next">下一章 →</button></footer>
@@ -83,7 +97,8 @@ function list(){
   const query=q('#search').value.trim().toLowerCase();
   const filter=q('#filter').value;
   const found=cases.filter(c=>c.volume===current.volume && (!filter||c.scope===filter)&&
-    [c.id,c.goal,c.title,c.data,...c.steps].join(' ').toLowerCase().includes(query));
+    [c.id,c.goal,c.title,c.data,...c.steps,...(c.book?.exercises||[]).flatMap(x=>[x.title,x.sample,x.menu,x.steps]),
+      ...(c.book?.sections||[]).map(s=>s.number)].join(' ').toLowerCase().includes(query));
   q('#list').replaceChildren(...found.map(c=>{
     const link=item('a',c.title);
     link.prepend(item('span',String(c.chapter).padStart(2,'0')));
@@ -92,6 +107,48 @@ function list(){
     return link;
   }));
   text('#count',found.length?'本卷找到 '+found.length+' 章':'没有匹配的章节');
+}
+function renderTextbook(c){
+  const box=q('#textbook');
+  box.replaceChildren();
+  if(!c.book){box.hidden=true;return}
+  box.hidden=false;
+  const {exercises,sections}=c.book;
+  for(const task of exercises){
+    const group=document.createElement('section');
+    group.append(item('small','教材案例　·　'+task.sample),item('h2',task.title),item('code',task.menu),item('p',task.steps));
+    const check=item('button','展开核对结果');
+    const answer=item('div','');
+    answer.className='book-answer';
+    answer.hidden=true;
+    answer.append(item('p',task.answer));
+    if(task.caveat)answer.append(item('small',task.caveat));
+    check.setAttribute('aria-expanded','false');
+    check.onclick=()=>{
+      answer.hidden=!answer.hidden;
+      check.setAttribute('aria-expanded',String(!answer.hidden));
+      check.textContent=answer.hidden?'展开核对结果':'收起核对结果';
+    };
+    group.append(check,answer);
+    box.append(group);
+  }
+  const group=document.createElement('section');
+  group.className='book-index';
+  group.append(item('small','教材原文　·　按编号打开网页'));
+  const links=document.createElement('div');
+  for(const {number,url,reports} of sections){
+    const link=item('a',number);
+    link.href=url;link.target='_blank';link.rel='noopener noreferrer';
+    link.dataset.tested=String(reports.length>0);
+    link.title=reports.length?'有对应案例 · '+reports.join(', '):'本轮未单列验收';
+    link.setAttribute('aria-label',number+'　'+link.title);
+    links.append(link);
+  }
+  group.append(links);
+  if(sections.some(s=>s.reports.length)){
+    group.append(item('small','带下划线的编号有自动验收案例。每个案例仅覆盖特定的步骤和参数。'));
+  }
+  box.append(group);
 }
 function show(){
   const c=cases.find(r=>r.id===location.hash.slice(1))||cases[0];
@@ -103,6 +160,7 @@ function show(){
   text('#scope',labels[c.scope]);q('#scope').dataset.scope=c.scope;
   text('#goal',c.goal);text('#data',c.data);text('#limit',c.limit);
   q('#steps').replaceChildren(...c.steps.map(s=>item('li',s)));
+  renderTextbook(c);
   q('#source').href=c.source;
   const keys=Object.keys(c.expected);
   const values=v=>typeof v==='string'?v:JSON.stringify(v);
@@ -135,7 +193,7 @@ function show(){
       extra.append(row);
     }
   }
-  text('#note',c.observed?'记录来自本地自动验收。数值按各练习的误差范围核对。':'预期值用于课堂核对。运行 npm run test:m11 可生成带实测值的练习册。');
+  text('#note',c.observed?'记录来自本地自动验收。数值按各练习的误差范围核对。':'预期值用于课堂核对。核对时请先确认示例数据、选中行和参数。');
   q('#prev').disabled=c===cases[0];q('#next').disabled=c===cases.at(-1);
   q('#list [aria-current]')?.scrollIntoView({block:'nearest'});
 }
