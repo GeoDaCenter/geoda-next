@@ -64,15 +64,23 @@ fn tint(id:u32,selected:bool)->vec3f {
 @fragment fn brush(@builtin(position) pos:vec4f)->@location(0) vec4f{
  let p=pos.xy/v.dpi;
  let d=min(p-v.rect.xy,v.rect.zw-p);
- let a=select(0.,select(.12,.94,min(d.x,d.y)<1.4),all(d>=vec2f(0.)));
+ // Keep selection orange legible inside a retained box. Extend by
+ // half a logical pixel to show horizontal and vertical drags as well.
+ let a=select(0.,select(.06,.94,min(d.x,d.y)<1.4),all(d>=vec2f(-.5)));
  return vec4f(vec3f(.03,.38,.78)*a,a);
 }
 struct Dot { @builtin(position) pos:vec4f,@location(0) uv:vec2f,@location(1) tint:vec4f }
 @vertex fn point(@builtin(instance_index) k:u32,@builtin(vertex_index) j:u32)->Dot {
  return vertex(k,j);
 }
-@vertex fn batched(@builtin(instance_index) batch:u32,@builtin(vertex_index) j:u32)->Dot {
- return vertex(batch*16384u+(j>>2u),j&3u);
+// All four corners have the same tint. Interpolate only the UVs.
+struct SolidDot { @builtin(position) pos:vec4f,@location(0) uv:vec2f,@location(1) @interpolate(flat) tint:vec4f }
+@vertex fn batched(@builtin(instance_index) batch:u32,@builtin(vertex_index) j:u32)->SolidDot {
+ let d=vertex(batch*16384u+(j>>2u),j&3u);
+ return SolidDot(d.pos,d.uv,d.tint);
+}
+@fragment fn solid_dot(input:SolidDot)->@location(0) vec4f {
+ return shade(Dot(input.pos,input.uv,input.tint));
 }
 fn vertex(k:u32,j:u32)->Dot{
  let id=select(k,mask[arrayLength(&rows)+k],v.hasSelection>0.);
@@ -87,7 +95,8 @@ fn vertex(k:u32,j:u32)->Dot{
  let color=tint(id,selected);
  return Dot(vec4f(select(vec2f(-3.),pos,show),0.,1.),uv,vec4f(color,v.opacity*select(.94,.18,v.hasSelection>0.&&!selected)));
 }
-@fragment fn dot(input:Dot)->@location(0) vec4f{
+@fragment fn dot(input:Dot)->@location(0) vec4f{ return shade(input); }
+fn shade(input:Dot)->vec4f{
  let d=length(input.uv);
  let a=input.tint.a*(1.-smoothstep(1.-max(.01,fwidth(d)),1.,d));
  return vec4f(input.tint.rgb*a,a);

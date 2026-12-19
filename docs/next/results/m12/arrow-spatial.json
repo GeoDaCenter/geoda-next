@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "sample": "Guerry",
+  "sha256": "ef7fc14135c2ad912d57925274357ff0839b055caa383c5ccc60570493597cbc",
+  "pyarrow": "21.0.0",
+  "duckdb": "1.4.4",
+  "shapely": "2.0.7",
+  "sharedBuffers": 5,
+  "geometryScan": "BLOB",
+  "matches": 85,
+  "edges": 420,
+  "selected": [
+    "01",
+    "75"
+  ],
+  "highlightedJoinRows": 6,
+  "queryResultReusedInputBuffer": false
+}

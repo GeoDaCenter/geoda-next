@@ -27,7 +27,7 @@ const limits = {
   ncut: '下表评估 K Means 分组的切边与归一化割。进阶任务使用谱嵌入重新分组。',
   connected: '检查各组的 Queen 连通分量，不修改分组。',
   constrained: '按相邻地区属性差做约束单链接，只涵盖一种空间约束聚类。',
-  relocate: '下表评价一次可行的边界移动。进阶任务通过 AZP 搜索连通分区。',
+  relocate: '下表评价一次可行的边界移动。进阶任务比较固定区数的 AZP 和按约束搜索区数的 max-p。',
   agreement: '比较 Ward 和 K Means 分区，不要求组编号一致。'
 };
 
@@ -44,7 +44,12 @@ function classroomSteps(c) {
     '点 Upper outlier 图例，对照高亮行和箱线图。从表格改选 79，观察图例计数。',
     '点 Clear，把 Hinge 改为 3，再选 Upper outlier 并比较行键。'
   ], limit:'核对两个上界和六类计数。下表给出 1.5 倍时的上端离群值。'};
-  if (c.scope==='ui') return c;
+  if (c.scope==='ui') {
+    if(['1.01','1.07','1.08'].includes(c.id)) return {...c,steps:[...c.steps,
+      '在地图或散点图拖出选框。松开后从框内按住拖动，观察表格和直方图连续更新。',
+      '拖动中按 Esc 还原。在框外重画，按 Shift 追加。右键仅收起框，按 Esc 清除选择。']};
+    return c;
+  }
   const [method,tool]=Object.entries(tools).find(([,t])=>t.id===c.id);
   const sample={'SIDS NC':'SIDS North Carolina',Spirals:'Spirals (synthetic)',Chicago:'Chicago Community Areas'}[c.data]||c.data;
   const settings=[tool.x.join('、'),...Object.entries(tool.options).map(([k,v])=>k+' = '+v)].filter(Boolean).join('，');
@@ -55,11 +60,15 @@ function classroomSteps(c) {
     ...c.steps,
     '点击结果分组，对照地图与表格，再从表格反向选择一行。',
     ...(method==='correction'?['在 Space → Inference Settings 选择 Litercy、Queen、Seed 12345 和显著性水平 0.05。比较 999 与 9999 次置换的最小 p 和 FDR cutoff。点击 All unadjusted 和 FDR，核对地图和表格。']:[]),
-    ...(method==='sne'?['打开 Sample Data → US Homicides · 1980 & 1990。以 hr、ue、rd 运行 t-SNE，设 Perplexity 10、Learning Rate 200、500 轮和 Seed 42。框选邻域。一个县的两期记录在地图上重叠，请用表格中的县年键区分。']:[]),
+    ...(method==='sne'?['打开 Sample Data → US Homicides · 1980 & 1990。以 hr、ue、rd 运行 t-SNE，设 Perplexity 10、Learning Rate 200、500 轮和 Seed 42。框选邻域，松开后拖动框内任意一点，对比表格高亮。一个县的两期记录在地图上重叠，请用表格中的县年键区分。']:[]),
     ...(method==='relocate'?['在 Chicago 选 Initial Regions 为 ogc_fid，4 个区用 1–4 号行作种子。再打开 US Homicides · Counties，选 hr90、ue90、rd90，设 8 区与 Queen，不指定种子列。']:[]),
+    ...(method==='relocate'?[
+      '重新打开 Chicago Community Areas，进入 Clusters → AZP。使用默认变量和 Queen，设 4 区、Min Region Size 5、Max Region Size 26。上下限列均用 medinc，最小合计 200000，最大合计 1830000。运行后展开 Check constraints，点区号查成员。',
+      '进入 Clusters → max-p。无需指定区数。先用默认 6 个社区的下限，再试 AZP-Tabu、Re-runs 7、ConvTabu 10、最少 4 个社区、medinc 合计至少 350000。最后选 Rook、AZP-SA，设 Re-runs 5、Max Iteration 3、最少 5 个社区和 medinc 合计至少 250000。比较区域数和组内平方和。medinc 为示例约束列，各区收入中位数之和不代表总收入。'
+    ]:[]),
     ...(method==='ncut'?['打开 Natural Earth · Populated Places。用 longitude、latitude，K-NN 设 16，3 组，Re-runs 20。改用 Gaussian、Sigma 0.75，比较空间分区。南极站只在地图显示时截到 Web Mercator 边界。']:[]),
     ...(method==='rate'?['进阶练习　Map → Rates-Calculated Map。使用 sid74 和 bir74，依次试验 Excess Risk、Empirical Bayes、Spatial Rate、Spatial Empirical Bayes。保持 4 类，率的乘数为 1000。再换成 sid79 和 bir79。']:[]),
-    ...(extension?['进阶练习　Clusters → '+extension[0]+'。选择 unemprt、lt_high、medinc。'+extension[1], '点击图中的一个地区，再从 Table 选择另一行。用 Save Results CSV 核对行键。']:[])
+    ...(extension?['进阶练习　重新打开 Chicago Community Areas，进入 Clusters → '+extension[0]+'，选择 unemprt、lt_high、medinc。'+extension[1], '点击图中的一个地区，再从 Table 选择另一行。用 Save Results CSV 核对行键。']:[])
   ], limit:limits[method]};
 }
 
@@ -74,12 +83,13 @@ function advancedExercises(chapters, measured, extended) {
     labels.filter(label=>label===i+1).length).join(' / ');
   const summary = (name,c) => {
     if (name==='tsne') return 'KL '+format(c.metrics.kl)+' · 5 近邻保留率 '+format(c.metrics.overlap*100)+'%';
-    if (name==='azp') return counts(c.values)+' · 组内平方和 '+format(c.withinSS??c.metrics.withinSS);
+    if (name==='azp'||name==='maxp') return counts(c.values)+' · 组内平方和 '+format(c.withinSS??c.metrics.withinSS);
     if (name==='spectral') return counts(c.values)+' · 嵌入平方和 '+format(c.within??c.metrics.within);
     if (name==='pam') return counts(c.values)+' · 总相异度 '+format(c.cost??c.metrics.cost);
     if (name==='inference') return 'FDR '+format(c.cutoff??c.metrics.fdr)+' · 显著 '+c.values.filter(v=>v===1).length+' 行';
     return 'Ashe · '+format(c.values[0]);
   };
+  const regional=!measured||measured.some(c=>c.method==='maxp');
   function add(id,name,c) {
     const chapter=chapters.find(ch=>ch.id===id);
     const opts = Object.entries(c.options);
@@ -91,7 +101,7 @@ function advancedExercises(chapters, measured, extended) {
     };
     if (measured) {
       const matches=measured.filter(r=>r.method===name&&(!c.sample||r.sample===c.sample)&&
-        (name!=='azp'||r.params.initialField===(c.options.initialField??''))&&r.fields.join()===c.x.join()&&
+        (name!=='azp'||Object.entries({...profiles.azp.options,...c.options}).every(([key,v])=>r.params[key]===String(v)))&&r.fields.join()===c.x.join()&&
         opts.every(([k,v])=>r.params[k]===String(v)));
       assert.equal(matches.length,1,name+' scenario');
       trial.observed=summary(name,matches[0].output);
@@ -108,7 +118,9 @@ function advancedExercises(chapters, measured, extended) {
     for (const [name,sample] of [['azp'],['spectral','Places'],['tsne','CountyPanel']])
       for (const c of reference(name+'11').cases) add(profiles[name].id,name,{sample,...c});
   }
-  assert.equal(chapters.flatMap(c=>c.trials||[]).length,extended?31:18);
+  if(regional) for(const name of ['azp','maxp'])
+    for(const c of reference(name+'12').cases) add('2.11',name,c);
+  assert.equal(chapters.flatMap(c=>c.trials||[]).length,regional?39:extended?31:18);
 }
 
 function build(report, measured) {
@@ -146,7 +158,8 @@ function build(report, measured) {
 if (require.main === module) {
   const [file, data, extra] = process.argv.slice(2);
   const stages=['advanced','rates'];
-  if (process.argv.includes('--m11')) stages.push('fdr','medoids','counties','places','panel');
+  if (process.argv.includes('--m12')) stages.push('regions');
+  if (process.argv.includes('--m11')||process.argv.includes('--m12')) stages.push('fdr','medoids','counties','places','panel');
   const measured=extra?stages.flatMap(stage=>
     JSON.parse(fs.readFileSync(path.join(extra,'native-'+stage+'.json'))).results):null;
   fs.mkdirSync(path.dirname(file), { recursive: true });

@@ -1,0 +1,540 @@
+{
+  "stage": "M11",
+  "passed": true,
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "trials": [
+    {
+      "method": "inference",
+      "sample": "Guerry",
+      "x": [
+        "Litercy"
+      ],
+      "options": {
+        "alpha": 0.05,
+        "permutations": 999,
+        "seed": 12345
+      },
+      "rows": 85,
+      "selected": 38,
+      "comparison": {
+        "tested": 85,
+        "significant": 0,
+        "cutoff": 0.0005882352941176471
+      },
+      "metrics": {
+        "bonferroni": 0.0005882352941176471,
+        "fdr": 0.0005882352941176471,
+        "significant": 0,
+        "tests": 85,
+        "\u6700\u5c0f\u53ef\u8fbe p": 0.001
+      }
+    },
+    {
+      "method": "inference",
+      "sample": "Guerry",
+      "x": [
+        "Litercy"
+      ],
+      "options": {
+        "alpha": 0.05,
+        "permutations": 9999,
+        "seed": 12345
+      },
+      "rows": 85,
+      "selected": 24,
+      "comparison": {
+        "tested": 85,
+        "significant": 24,
+        "cutoff": 0.014117647058823532
+      },
+      "metrics": {
+        "bonferroni": 0.0005882352941176471,
+        "fdr": 0.014117647058823532,
+        "significant": 24,
+        "tests": 85,
+        "\u6700\u5c0f\u53ef\u8fbe p": 0.0001
+      }
+    },
+    {
+      "method": "inference",
+      "sample": "Guerry",
+      "x": [
+        "MainCty"
+      ],
+      "options": {
+        "alpha": 0.05,
+        "permutations": 999,
+        "seed": 12345
+      },
+      "rows": 85,
+      "selected": 67,
+      "comparison": {
+        "tested": 85,
+        "significant": 0,
+        "cutoff": 0.0005882352941176471
+      },
+      "metrics": {
+        "bonferroni": 0.0005882352941176471,
+        "fdr": 0.0005882352941176471,
+        "significant": 0,
+        "tests": 85,
+        "\u6700\u5c0f\u53ef\u8fbe p": 0.001
+      }
+    },
+    {
+      "method": "pam",
+      "sample": "Chicago",
+      "x": [
+        "unemprt",
+        "lt_high",
+        "medinc"
+      ],
+      "options": {
+        "k": 3,
+        "transform": "zscore",
+        "distance": "euclidean",
+        "iterations": 100,
+        "fastSwap": "on"
+      },
+      "rows": 77,
+      "selected": 35,
+      "comparison": {
+        "matched": 77,
+        "costError": 4.263256414560601e-14,
+        "medoids": [
+          "20",
+          "43",
+          "73"
+        ]
+      },
+      "metrics": {
+        "cost": 78.40946418356339,
+        "sizes": [
+          35,
+          26,
+          16
+        ],
+        "swaps": 4
+      }
+    },
+    {
+      "method": "pam",
+      "sample": "Chicago",
+      "x": [
+        "unemprt",
+        "lt_high",
+        "medinc"
+      ],
+      "options": {
+        "k": 4,
+        "transform": "zscore",
+        "distance": "manhattan",
+        "iterations": 100,
+        "fastSwap": "off"
+      },
+      "rows": 77,
+      "selected": 27,
+      "comparison": {
+        "matched": 77,
+        "costError": 1.4210854715202004e-14,
+        "medoids": [
+          "70",
+          "13",
+          "73",
+          "56"
+        ]
+      },
+      "metrics": {
+        "cost": 72.72812610466401,
+        "sizes": [
+          27,
+          22,
+          15,
+          13
+        ],
+        "swaps": 1
+      }
+    },
+    {
+      "method": "azp",
+      "sample": "Chicago",
+      "x": [
+        "unemprt",
+        "lt_high",
+        "medinc"
+      ],
+      "options": {
+        "cooling": 0.85,
+        "initialField": "ogc_fid",
+        "iterations": 50,
+        "k": 4,
+        "search": "azp",
+        "seed": 12345,
+        "starts": 1,
+        "tabu": 10,
+        "weights": "queen"
+      },
+      "rows": 77,
+      "selected": 47,
+      "comparison": {
+        "mismatched": 0,
+        "error": 2.842170943040401e-14,
+        "contiguous": 4
+      },
+      "metrics": {
+        "betweenRatio": 0.34790814879177767,
+        "initialSS": 221.98704782249246,
+        "moves": 34,
+        "sizes": [
+          47,
+          18,
+          8,
+          4
+        ],
+        "withinSS": 148.67694207547467
+      }
+    },
+    {
+      "method": "azp",
+      "sample": "Counties",
+      "x": [
+        "hr90",
+        "ue90",
+        "rd90"
+      ],
+      "options": {
+        "cooling": 0.85,
+        "initialField": "",
+        "iterations": 50,
+        "k": 8,
+        "search": "azp",
+        "seed": 12345,
+        "starts": 1,
+        "tabu": 10,
+        "weights": "queen"
+      },
+      "rows": 3085,
+      "selected": 978,
+      "comparison": {
+        "mismatched": 0,
+        "error": 9.094947017729282e-13,
+        "contiguous": 8
+      },
+      "metrics": {
+        "betweenRatio": 0.35137533006348953,
+        "initialSS": 6397.3755847451275,
+        "moves": 312,
+        "sizes": [
+          978,
+          760,
+          511,
+          413,
+          298,
+          107,
+          15,
+          3
+        ],
+        "withinSS": 6001.075446252594
+      }
+    },
+    {
+      "method": "spectral",
+      "sample": "Places",
+      "x": [
+        "longitude",
+        "latitude"
+      ],
+      "options": {
+        "k": 3,
+        "affinity": "knn",
+        "neighbors": 16,
+        "sigma": 1,
+        "transform": "zscore",
+        "init": "kmeans++",
+        "starts": 20,
+        "iterations": 300,
+        "distance": "euclidean",
+        "seed": 12345
+      },
+      "rows": 1251,
+      "selected": 700,
+      "comparison": {
+        "matched": 1251,
+        "eigenvalueMaxError": 5.607493636095029e-16,
+        "withinError": 5.279856413187289e-12,
+        "cutError": 0.0,
+        "legacyWithin": 0.017907208504176222,
+        "legacyWithinError": 5.279856413187289e-12,
+        "zeroModes": 1,
+        "legacyZeroModes": 1,
+        "objectiveReference": "original"
+      },
+      "metrics": {
+        "eigenvalues": [
+          0,
+          0.0009343549035009205,
+          0.002407699386111947
+        ],
+        "isolates": 0,
+        "ncut": 0.019024039262384683,
+        "sizes": [
+          700,
+          352,
+          199
+        ],
+        "within": 0.01790720850945608
+      }
+    },
+    {
+      "method": "spectral",
+      "sample": "Places",
+      "x": [
+        "longitude",
+        "latitude"
+      ],
+      "options": {
+        "k": 4,
+        "affinity": "mutual",
+        "neighbors": 32,
+        "sigma": 1,
+        "transform": "zscore",
+        "init": "kmeans++",
+        "starts": 20,
+        "iterations": 300,
+        "distance": "euclidean",
+        "seed": 12345
+      },
+      "rows": 1251,
+      "selected": 858,
+      "comparison": {
+        "matched": 1251,
+        "eigenvalueMaxError": 2.484760610877724e-15,
+        "withinError": 9.642801964901415e-14,
+        "cutError": 0.0,
+        "legacyWithin": 0.03803333828393384,
+        "legacyWithinError": 0.03792482243365217,
+        "zeroModes": 3,
+        "legacyZeroModes": 2,
+        "objectiveReference": "full"
+      },
+      "metrics": {
+        "eigenvalues": [
+          0,
+          0,
+          0,
+          9.969007592865516e-05
+        ],
+        "isolates": 0,
+        "ncut": 0.00014554851701856946,
+        "sizes": [
+          858,
+          387,
+          4,
+          2
+        ],
+        "within": 0.0001085158502816782
+      }
+    },
+    {
+      "method": "spectral",
+      "sample": "Places",
+      "x": [
+        "longitude",
+        "latitude"
+      ],
+      "options": {
+        "k": 3,
+        "affinity": "gaussian",
+        "neighbors": 16,
+        "sigma": 0.75,
+        "transform": "zscore",
+        "init": "kmeans++",
+        "starts": 20,
+        "iterations": 300,
+        "distance": "euclidean",
+        "seed": 12345
+      },
+      "rows": 1251,
+      "selected": 809,
+      "comparison": {
+        "matched": 1251,
+        "eigenvalueMaxError": 2.7200464103316335e-15,
+        "withinError": 1.0135026498603317e-12,
+        "cutError": 1.2434497875801753e-14,
+        "legacyWithin": 0.004750579620217505,
+        "legacyWithinError": 1.0135026498603317e-12,
+        "zeroModes": 1,
+        "legacyZeroModes": 1,
+        "objectiveReference": "original"
+      },
+      "metrics": {
+        "eigenvalues": [
+          0,
+          0.2614963465213995,
+          0.3159473813823987
+        ],
+        "isolates": 0,
+        "ncut": 0.9326853169088059,
+        "sizes": [
+          809,
+          260,
+          182
+        ],
+        "within": 0.004750579619204003
+      }
+    },
+    {
+      "method": "spectral",
+      "sample": "Places",
+      "x": [
+        "longitude",
+        "latitude"
+      ],
+      "options": {
+        "k": 4,
+        "affinity": "mutual",
+        "neighbors": 128,
+        "sigma": 1,
+        "transform": "zscore",
+        "init": "kmeans++",
+        "starts": 20,
+        "iterations": 300,
+        "distance": "euclidean",
+        "seed": 12345
+      },
+      "rows": 1251,
+      "selected": 389,
+      "comparison": {
+        "matched": 1251,
+        "eigenvalueMaxError": 5.065392549852277e-16,
+        "withinError": 2.332049484077281e-13,
+        "cutError": 0.0,
+        "legacyWithin": 0.006850113512535203,
+        "legacyWithinError": 2.332049484077281e-13,
+        "zeroModes": 1,
+        "legacyZeroModes": 1,
+        "objectiveReference": "original"
+      },
+      "metrics": {
+        "eigenvalues": [
+          0,
+          0.010973952740257831,
+          0.03649532622183157,
+          0.048414714972224764
+        ],
+        "isolates": 0,
+        "ncut": 0.29214026848985986,
+        "sizes": [
+          389,
+          371,
+          283,
+          208
+        ],
+        "within": 0.006850113512301998
+      }
+    },
+    {
+      "method": "tsne",
+      "sample": "CountyPanel",
+      "x": [
+        "hr",
+        "ue",
+        "rd"
+      ],
+      "options": {
+        "perplexity": 10,
+        "theta": 0.5,
+        "iterations": 60,
+        "learningRate": 12,
+        "momentum": 0.5,
+        "finalMomentum": 0.8,
+        "switch": 20,
+        "seed": 42
+      },
+      "rows": 6170,
+      "selected": 3022,
+      "comparison": {
+        "comparison": "coordinates",
+        "maxFirstError": 0.0,
+        "maxPointError": 0.0,
+        "kl": 6.021514952047214,
+        "legacyKL": 6.021514952047259,
+        "recall": 0.022690437601296597,
+        "legacyRecall": 0.022690437601296597,
+        "sharedNeighbors": 1.0,
+        "legacyGroupSymmetricDifference": 0
+      },
+      "metrics": {
+        "iterations": 60,
+        "kl": 6.021514952047259,
+        "overlap": 0.022690437601296597
+      }
+    },
+    {
+      "method": "tsne",
+      "sample": "CountyPanel",
+      "x": [
+        "hr",
+        "ue",
+        "rd"
+      ],
+      "options": {
+        "perplexity": 10,
+        "theta": 0.5,
+        "iterations": 500,
+        "learningRate": 200,
+        "momentum": 0.5,
+        "finalMomentum": 0.8,
+        "switch": 250,
+        "seed": 42
+      },
+      "rows": 6170,
+      "selected": 3063,
+      "comparison": {
+        "comparison": "quality",
+        "maxFirstError": 0.0,
+        "maxPointError": 0.0,
+        "kl": 1.7790032004853724,
+        "legacyKL": 1.779003200485416,
+        "recall": 0.6917017828200972,
+        "legacyRecall": 0.6917017828200972,
+        "sharedNeighbors": 1.0,
+        "legacyGroupSymmetricDifference": 0
+      },
+      "metrics": {
+        "iterations": 500,
+        "kl": 1.779003200485416,
+        "overlap": 0.6917017828200972
+      }
+    }
+  ],
+  "negativeControls": 13,
+  "workbookSHA256": "005e9fd5dc67b643d6ed0837aa82a00feeca7d2b9e23d527118ffc56d8bf3327",
+  "referenceEvents": 39,
+  "references": {
+    "lessons11-legacy.json": "076bc45f18e991aabb52e1cc09385c9369f5dfeb3c0639ee5f68084aa7e457f6",
+    "azp11-legacy.json": "fe9fba1a6a3060394c345f90dc3a935481112969205b2ee87cceb8beeab2b5b6",
+    "spectral11-legacy.json": "b0cae4e5e3964ea1401cd32a73807da00782ce1a68849ffa2d7c81cee4f4f5cf",
+    "tsne11-legacy.json": "c6a2601abb592581ac2b44d17adad030566d94a2045bca770b77eededbeb64f7",
+    "highlight11-legacy.json": "4ba0051155d4a9d362eee68df3a7fb0c1de5de0dbef6f64051736f67459d218f",
+    "guerry-legacy.json": "3e42953c66a3293874a7bf72b687c79f53b7d542bacd3ac2b564c680c66a6d03"
+  },
+  "evidence": {
+    "native-fdr": "dc101bffd535bad7632b25fe4fefd56aec8464c69c7225a2bd781f8254d3fffa",
+    "web-fdr": "012c0d2d480c04303069801c173feb8b72204ceb842ef77f6646e77f34d277ab",
+    "native-medoids": "e88d8dfe4d34d3f7c96798e4a9d0b24c087fc14601de5771c8ec7ad441c33d9b",
+    "web-medoids": "b8a3baad4dd2187294a82eb5a62e8a8981f262a28f9c8743bb0283c59016a5e3",
+    "native-counties": "dc1318997d97431be89883b34f6bffd866c3b760879b0604b1cdeecb5d3cf045",
+    "web-counties": "e8553eed4b225b6c1b7cc895defb39640edd8757087b959d901d4774f3b8a608",
+    "native-places": "acf69ce9955fd12c3d0e8df8129902bda988b45177fae72648d876c83941673e",
+    "web-places": "ac869cebf6b97de12002c25794c575cc51cf6e5f6c6df64661d2c6cc887e4985",
+    "native-panel": "89ab87e607ceeaa7e56b6c03dbb095107cb6dc9d8825f7b1c6b914a0f93892be",
+    "web-panel": "2a6d1deb52ba34e0f79defcb7c630d6e5bf0a641262766c5a89d580f2597955a",
+    "m10": "121f1a8462942c9d0892c68741c9c150f6579ffaba188edd997d07035d2da253",
+    "m11-start": "db9c55e897473afadb5e136335813f3c6ca3bf45a9f85255cad5ec24b35451c2",
+    "azp-scale": "0b1a8c59ebf17289dac692eb9585e67582ce9522b34ee473112c02622a714f8a",
+    "spectral-scale": "4a9f0a2997e8d1e5ec0563bab2ccc751079336bf71095e6f127a95d53e594c33",
+    "performance": "e412f389dd4616ae05da0550627c1def7c7a3091108e32e1484216630052c1b6",
+    "m11-guide": "83bd4a9bcba8ea31aee7fa7e733d1249e839ba98acc9813f529b8c8c8996b0fa"
+  }
+}

@@ -1,3 +1,4 @@
+import { arm, advance, inside } from './rectangle.mjs';
 import { plotGPU } from './plot-gpu.mjs';
 import conditional from './conditional.json';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -618,6 +619,8 @@ function paint(canvas, scene, selected, gesture) {
       ctx.fillText(text, x, y);
     }
   }
+  if (gesture?.box && !gesture.rotation) canvas.dataset.brush = gesture.box.join(',');
+  else delete canvas.dataset.brush;
   if (gesture && !gesture.rotation) {
     const [x, y] = gesture.start,
       [u, v] = gesture.current;
@@ -645,15 +648,13 @@ function anchor(scene) {
   return null;
 }
 const camera = [35, 23];
-const mode = (e) =>
-  e.altKey ? 'subtract' : e.metaKey || e.ctrlKey ? 'toggle' : e.shiftKey ? 'add' : 'replace';
-
 function Plot({ options, data, probe, selected, onSelect, onPreview, onCancel, rotate, setAngles }) {
   const canvas = useRef(),
     layout = useRef(),
     marks = useRef(),
     engine = useRef(),
     scene = useRef(),
+    held = useRef(),
     drag = useRef(),
     tick = useRef();
   const [caption, setCaption] = useState(''),
@@ -666,7 +667,8 @@ function Plot({ options, data, probe, selected, onSelect, onPreview, onCancel, r
     const g = drag.current;
     drag.current = null;
     if (g && g.preview) latest.current.onCancel?.();
-    if (canvas.current && scene.current) paint(canvas.current, scene.current, latest.current.selected);
+    if (canvas.current && scene.current)
+      paint(canvas.current, scene.current, latest.current.selected, held.current);
   }
   useLayoutEffect(() => {
     const el = canvas.current,
@@ -683,7 +685,7 @@ function Plot({ options, data, probe, selected, onSelect, onPreview, onCancel, r
         el.dataset.gpuError = String(error.message || error);
         delete el.geodaPixels;
         delete el.geodaLoseDevice;
-        if (scene.current) paint(el, scene.current, latest.current.selected, drag.current);
+        if (scene.current) paint(el, scene.current, latest.current.selected, drag.current || held.current);
       },
     };
     engine.current = driver;
@@ -699,7 +701,7 @@ function Plot({ options, data, probe, selected, onSelect, onPreview, onCancel, r
           el.geodaLoseDevice = gpu.lose;
         }
         el.dataset.renderer = 'webgpu';
-        if (scene.current) paint(el, scene.current, latest.current.selected, drag.current);
+        if (scene.current) paint(el, scene.current, latest.current.selected, drag.current || held.current);
       })
       .catch(driver.fallback);
     return () => {
@@ -721,6 +723,8 @@ function Plot({ options, data, probe, selected, onSelect, onPreview, onCancel, r
         if (layer.width !== Math.round(W * dpr)) layer.width = Math.round(W * dpr);
         if (layer.height !== Math.round(H * dpr)) layer.height = Math.round(H * dpr);
       }
+      held.current = null;
+      if (drag.current && !drag.current.rotation) stop();
       const ctx = layout.current.getContext('2d');
       ctx.resetTransform();
       ctx.clearRect(0, 0, el.width, el.height);
@@ -745,7 +749,7 @@ function Plot({ options, data, probe, selected, onSelect, onPreview, onCancel, r
     return () => observer.disconnect();
   }, [options, probe]);
   useLayoutEffect(() => {
-    if (scene.current) paint(canvas.current, scene.current, selected, drag.current);
+    if (scene.current) paint(canvas.current, scene.current, selected, drag.current || held.current);
   }, [selected]);
   useLayoutEffect(() => {
     window.addEventListener('blur', stop);
@@ -772,12 +776,25 @@ function Plot({ options, data, probe, selected, onSelect, onPreview, onCancel, r
       }
     }
     drag.current = {
-      id: e.pointerId,
+      ...arm(e, pos, rotate ? null : held.current?.box),
       start: pos,
       current: pos,
-      mode: mode(e),
+
       rotation: rotate ? options.angles : null,
     };
+  }
+  function update(g, p) {
+    if (g.rotation) {
+      g.current = p;
+      return;
+    }
+    g.box = advance(g, p);
+    g.start = g.box.slice(0, 2);
+    g.current = g.box.slice(2);
+  }
+  function dismiss() {
+    held.current = null;
+    stop();
   }
   function apply(g, finish) {
     if (g.rotation) {
@@ -804,6 +821,7 @@ function Plot({ options, data, probe, selected, onSelect, onPreview, onCancel, r
     const g = drag.current,
       p = point(e);
     if (!g && scene.current) {
+      canvas.current.style.cursor = rotate ? 'grab' : inside(held.current?.box, p) ? 'move' : 'crosshair';
       if (tick.current) return;
       tick.current = requestAnimationFrame(() => {
         tick.current = null;
@@ -826,7 +844,8 @@ function Plot({ options, data, probe, selected, onSelect, onPreview, onCancel, r
       return;
     }
     if (!g || g.id !== e.pointerId) return;
-    g.current = p;
+    update(g, p);
+    if (!g.rotation && !g.moved) return;
     if (!tick.current)
       tick.current = requestAnimationFrame(() => {
         tick.current = null;
@@ -839,8 +858,12 @@ function Plot({ options, data, probe, selected, onSelect, onPreview, onCancel, r
     drag.current = null;
     cancelAnimationFrame(tick.current);
     tick.current = null;
-    g.current = point(e);
-    paint(canvas.current, scene.current, selected);
+    update(g, point(e));
+    if (!g.rotation) {
+      if (g.moving && !g.moved) return;
+      held.current = g.moved ? g : null;
+    }
+    paint(canvas.current, scene.current, selected, held.current);
     apply(g, true);
   }
   return (
@@ -854,6 +877,10 @@ function Plot({ options, data, probe, selected, onSelect, onPreview, onCancel, r
           tabIndex={0}
           style={{ cursor: rotate ? 'grab' : 'crosshair' }}
           onPointerDown={down}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            dismiss();
+          }}
           onPointerMove={move}
           onPointerUp={up}
           onPointerLeave={() => setHover('')}
@@ -865,7 +892,10 @@ function Plot({ options, data, probe, selected, onSelect, onPreview, onCancel, r
             if (e.key === 'Escape') {
               e.stopPropagation();
               if (drag.current) stop();
-              else onSelect([], 'replace');
+              else {
+                dismiss();
+                onSelect([], 'replace');
+              }
             }
             if (
               options.kind === '3d' &&
@@ -1106,7 +1136,7 @@ export function Explore({
             <span>Linked selection</span>
             {rotate
               ? 'Drag or use arrow keys to rotate'
-              : 'Drag to brush · Shift add · Alt subtract · Ctrl / ⌘ toggle'}
+              : 'Drag inside a box to move · Shift add · Alt subtract · Ctrl / ⌘ toggle'}
             <button onClick={() => onSelect([], 'replace')} disabled={!selected.length}>
               Clear
             </button>

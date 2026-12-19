@@ -52,11 +52,13 @@ const bundle = esbuild.buildSync({
   entryPoints: [`tests/integration/${entry}.js`],
   minify: sustained,
   define: {
-    EXTENDED_GUIDE: JSON.stringify(process.argv.includes('--m11-guide')),
-    ADVANCED_GUIDE: JSON.stringify(process.argv.includes('--advanced-guide') || process.argv.includes('--m11-guide')),
+    REGION_GUIDE: JSON.stringify(process.argv.includes('--m12-guide')),
+    EXTENDED_GUIDE: JSON.stringify(process.argv.includes('--m11-guide') || process.argv.includes('--m12-guide')),
+    ADVANCED_GUIDE: JSON.stringify(process.argv.includes('--advanced-guide') || process.argv.includes('--m11-guide') || process.argv.includes('--m12-guide')),
     ADVANCED_PLAN: JSON.stringify(chapters && process.env.GEODA_ADVANCED ? require('./advanced.cjs')(process.env.GEODA_ADVANCED) : null),
     SENSITIVITY: JSON.stringify(chapters && process.argv.includes('--sensitivity')),
     DENSE_PLOTS: JSON.stringify(dense),
+    GEODA_BRUSH12: JSON.stringify(process.argv.includes("--brush12")),
     GEODA_M3: JSON.stringify(m3),
     GEODA_FRAMES: JSON.stringify(frames),
     GEODA_MULTI: JSON.stringify(multi),
@@ -92,7 +94,7 @@ const types = {
 const output = process.argv[2];
 if (classroom) {
   files.set('/guide.html', fs.readFileSync(build + 'classroom.html'));
-  files.set('/checked.html', fs.readFileSync(path.join(path.dirname(output), process.argv.includes('--m11-guide') ? 'm11-classroom.html' : process.argv.includes('--advanced-guide') ? 'm10-classroom.html' : process.argv.includes('--ui-guide') ? 'ui-classroom.html' : 'classroom.html')));
+  files.set('/checked.html', fs.readFileSync(path.join(path.dirname(output), process.argv.includes('--m12-guide') ? 'm12-classroom.html' : process.argv.includes('--m11-guide') ? 'm11-classroom.html' : process.argv.includes('--advanced-guide') ? 'm10-classroom.html' : process.argv.includes('--ui-guide') ? 'ui-classroom.html' : 'classroom.html')));
 }
 if (ml) {
   for (const file of ['rook.geojson', 'study.json'])

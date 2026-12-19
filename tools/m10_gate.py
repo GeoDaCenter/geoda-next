@@ -63,6 +63,9 @@ def controls(r,name,sample,menu,c):
         params.update(distance='euclidean',transform='zscore')
     if name=='azp':
         params = dict(dict(transform='zscore',minSize=1,boundField='',bound=0,initialField=''), **params)
+        # M10/M11 archived UI reports predate the paired controls.
+        if 'maxSize' in r['params']:
+            params = dict(dict(maxSize=0,upperField='',upperBound=0), **params)
     check(r['params']=={k:str(v) for k,v in params.items()}, name+' parameters')
     check(out['metrics'].keys()==r['metrics'].keys(),name+' metric count')
     for k,value in out['metrics'].items():
@@ -77,7 +80,7 @@ def controls(r,name,sample,menu,c):
     if name=='tsne':
         check(out['header']=='Key,TSNE1,TSNE2' and r['points']==len(ids),'coordinates')
     else:
-        header = 'Key,Cluster' if name in (*TOOLS,'pam') else 'Key,'+menu[1]
+        header = 'Key,Cluster' if name in (*TOOLS,'pam','maxp') else 'Key,'+menu[1]
         check(out['header']==header and r['polygons']==len(ids) and r['map']==out['values'],name+' map vs CSV')
 
 

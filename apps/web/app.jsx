@@ -1,3 +1,4 @@
+import { arm, advance, inside } from '../shared/rectangle.mjs';
 import { Studies } from './Studies.jsx';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -296,6 +297,14 @@ function Workspace({ core, initial, ready }) {
       .catch(loss);
     const resized = () => {
       cancel();
+      for (const [el, { box, size }] of retained.current) {
+        const { width, height } = el.getBoundingClientRect();
+        if (width && height && size)
+          showBox(
+            el,
+            box.map((v, i) => (v * (i % 2 ? height : width)) / size[i % 2])
+          );
+      }
       draw();
     };
     const observer = new ResizeObserver(resized);
@@ -369,13 +378,48 @@ function Workspace({ core, initial, ready }) {
       });
     }
   }, [online]);
-  function cancel() {
+  const retained = useRef(new Map());
+  function showBox(el, box) {
+    let node = retained.current.get(el)?.node;
+    if (!box) {
+      node?.remove();
+      retained.current.delete(el);
+      el.style.cursor = '';
+      return;
+    }
+    if (!node) {
+      node = document.createElement('div');
+      node.className = 'brush';
+      el.appendChild(node);
+    }
+    const [x, y, u, v] = box;
+    Object.assign(node.style, { left: x + 'px', top: y + 'px', width: u - x + 'px', height: v - y + 'px' });
+    const r = gesture.current?.el === el ? gesture.current.r : el.getBoundingClientRect();
+    retained.current.set(el, { node, box, size: [r.width, r.height] });
+  }
+  function cancel(e) {
     const g = gesture.current;
-    if (!g) return;
-    g.brush.remove();
+    if (!g || (e?.pointerId != null && g.id !== e.pointerId)) return;
     gesture.current = null;
+    delete g.el.dataset.brushing;
+    showBox(g.el, g.prior);
     command({ op: 'cancel' });
   }
+  function dismiss(el) {
+    if (gesture.current?.el === el) cancel();
+    showBox(el, null);
+  }
+  function resetBoxes() {
+    cancel();
+    for (const el of retained.current.keys()) showBox(el, null);
+  }
+  useLayoutEffect(() => {
+    if (gesture.current) delete gesture.current.el.dataset.brushing;
+    // The old gesture belongs to the discarded worker session.
+    gesture.current = null;
+    resetBoxes();
+  }, [epoch]);
+  useLayoutEffect(resetBoxes, [theme.x, theme.y, analysis?.id, active?.id, ...project.camera]);
   useEffect(() => {
     const maps = boxes.current.filter((box, i) => isMap(i));
     // Keep the geographic point under the pointer fixed as the scale changes.
@@ -407,43 +451,49 @@ function Workspace({ core, initial, ready }) {
     return () => maps.forEach((map) => map.removeEventListener('wheel', wheel));
   }, [hasSpatial]);
   function start(e, view) {
+    const el = e.currentTarget;
+    if (e.button === 2) return dismiss(el);
     if (isMap(view) && mapDisabled) return;
     if (opening.current || !online || gesture.current || e.button !== 0) return;
-    const el = e.currentTarget,
-      r = el.getBoundingClientRect();
-    const a = [e.clientX - r.left, e.clientY - r.top];
-    const mode = e.altKey ? 'subtract' : e.ctrlKey || e.metaKey ? 'toggle' : e.shiftKey ? 'add' : 'replace';
-    command({ op: 'begin', mode });
+    const r = el.getBoundingClientRect();
+    const g = arm(e, [e.clientX - r.left, e.clientY - r.top], retained.current.get(el)?.box);
     if (e.isTrusted) el.setPointerCapture(e.pointerId);
-    const brush = document.createElement('div');
-    brush.className = 'brush';
-    el.appendChild(brush);
-    gesture.current = { el, view, brush, id: e.pointerId, a, r, size: [r.width, r.height] };
+    el.dataset.brushing = 'true';
+    gesture.current = { ...g, el, view, r, size: [r.width, r.height] };
+    if (!g.moving) showBox(el, null);
+    command({ op: 'begin', mode: g.mode });
   }
   function move(e, final) {
-    const g = gesture.current;
-    if (!g || g.id !== e.pointerId || g.el !== e.currentTarget) return;
-    const { view, a, r, size, brush } = g;
-    const b = [e.clientX - r.left, e.clientY - r.top];
-    const dx = b[0] - a[0],
-      dy = b[1] - a[1],
-      click = Math.hypot(dx, dy) < 3;
-    if (final) {
-      brush.remove();
-      gesture.current = null;
-      command({ op: 'finish', view, size, a, b, click }, e.nativeEvent.geodaTag);
-    } else {
-      Object.assign(brush.style, {
-        left: Math.min(a[0], b[0]) + 'px',
-        top: Math.min(a[1], b[1]) + 'px',
-        width: Math.abs(dx) + 'px',
-        height: Math.abs(dy) + 'px',
-      });
-      if (!click || g.moved) {
-        g.moved = true;
-        command({ op: 'preview', view, size, a, b }, e.nativeEvent.geodaTag);
+    const el = e.currentTarget,
+      g = gesture.current;
+    if (!g) {
+      if (!final) {
+        const box = retained.current.get(el)?.box;
+        if (box) {
+          const r = el.getBoundingClientRect();
+          el.style.cursor = inside(box, [e.clientX - r.left, e.clientY - r.top]) ? 'move' : '';
+        }
       }
+      return;
     }
+    if (g.id !== e.pointerId || g.el !== el) return;
+    const { view, r, size } = g;
+    const p = [e.clientX - r.left, e.clientY - r.top],
+      box = advance(g, p);
+    if (!g.moved && g.moving) {
+      if (final) cancel();
+      return;
+    }
+    if (!g.moved && !final) return;
+    const a = g.moved ? box.slice(0, 2) : p,
+      b = g.moved ? box.slice(2) : p;
+    const tag = e.nativeEvent.geodaTag;
+    if (g.moved) showBox(el, box);
+    if (final) {
+      delete el.dataset.brushing;
+      gesture.current = null;
+      command({ op: 'finish', view, size, a, b, click: !g.moved }, tag);
+    } else command({ op: 'preview', view, size, a, b }, tag);
   }
   const stats = {
     analysisId: analysis?.id,
@@ -533,7 +583,10 @@ function Workspace({ core, initial, ready }) {
               key={label}
               id={label.toUpperCase()}
               disabled={loading || (label === 'Undo' && !data.undo)}
-              onClick={() => command({ op: label.toLowerCase() })}
+              onClick={() => {
+                if (label === 'Clear') resetBoxes();
+                command({ op: label.toLowerCase() });
+              }}
             >
               {label}
             </button>
@@ -605,8 +658,18 @@ function Workspace({ core, initial, ready }) {
                 onPointerUp={(e) => move(e, true)}
                 onLostPointerCapture={cancel}
                 onPointerCancel={cancel}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  dismiss(e.currentTarget);
+                }}
                 onKeyDown={(e) => {
-                  if (e.key === 'Escape') gesture.current ? cancel() : command({ op: 'clear' });
+                  if (e.key === 'Escape') {
+                    if (gesture.current) cancel();
+                    else {
+                      dismiss(e.currentTarget);
+                      command({ op: 'clear' });
+                    }
+                  }
                 }}
               >
                 {(i === 1 || i === 2) && axes(s[0], s[1], 'x')}
@@ -621,8 +684,22 @@ function Workspace({ core, initial, ready }) {
                 {(i === 1 || i === 2) && axes(i === 1 ? s[2] : 0, i === 1 ? s[3] : Math.max(...total), 'y')}
               </div>
             </div>
-            {i === 0 && !mapDisabled && <Legend theme={theme} selected={data.legendCounts}
-              onSelect={index => command({op:'legend',base:data.rev,field:theme.field,method:theme.method,k:theme.k,index})} />}
+            {i === 0 && !mapDisabled && (
+              <Legend
+                theme={theme}
+                selected={data.legendCounts}
+                onSelect={(index) =>
+                  command({
+                    op: 'legend',
+                    base: data.rev,
+                    field: theme.field,
+                    method: theme.method,
+                    k: theme.k,
+                    index,
+                  })
+                }
+              />
+            )}
             {i >= 4 && !mapDisabled && (
               <Legend
                 theme={{
@@ -638,7 +715,10 @@ function Workspace({ core, initial, ready }) {
         </div>
       </div>
       <div className="hintbar">
-        <span>Drag to brush · Scroll map to zoom · Shift add · ⌥ subtract · ⌘ toggle · Esc clear</span>
+        <span>
+          Drag to brush · Drag inside to move · Right-click to dismiss · Shift add · ⌥ subtract · ⌘ toggle ·
+          Esc clear
+        </span>
         <b>{online ? 'WebGPU' : 'Table mode'} · Rust / Wasm</b>
       </div>
     </>

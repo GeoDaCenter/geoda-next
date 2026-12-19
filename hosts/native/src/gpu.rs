@@ -137,7 +137,7 @@ pub struct View {
     pub scene: crate::model::Scene,
     pub layer: bool,
     pub cursor: [f32; 2],
-    pub anchor: Option<[f32; 2]>,
+    pub brush: crate::brush::Brush,
     uniform: g::Buffer,
     resources: Option<g::BindGroup>,
     overlay: bool,
@@ -528,7 +528,11 @@ impl Gpu {
         };
         let (backdrop, dots, brush, overlay) = (
             make("whole", "backdrop"),
-            make(if quads.is_some() { "batched" } else { "point" }, "dot"),
+            if quads.is_some() {
+                make("batched", "solid_dot")
+            } else {
+                make("point", "dot")
+            },
             make("whole", "brush"),
             make("whole", "over"),
         );
@@ -570,8 +574,12 @@ impl Gpu {
     pub fn restore(&self, v: View, data: &Data, base: &Base) -> View {
         // Release the old surface before binding the same native window.
         let (window, kind, layer) = (v.window.clone(), v.kind, v.layer);
+        let mut v = v;
+        let brush = std::mem::take(&mut v.brush).restored();
         drop(v);
-        self.attach(window, kind, data, base, layer)
+        let mut view = self.attach(window, kind, data, base, layer);
+        view.brush = brush;
+        view
     }
 
     fn attach(
@@ -600,7 +608,7 @@ impl Gpu {
             overlay: false,
             content: 0,
             layer,
-            anchor: None,
+            brush: Default::default(),
             cursor: [0.; 2],
             layout,
         };
@@ -645,8 +653,8 @@ impl Gpu {
         dpi: f32,
     ) {
         let l = v.layout;
-        let [x, y] = v.anchor.unwrap_or_default();
-        let [u, w] = v.cursor;
+        let rect = v.brush.pixels(l);
+        let [[x, y], [u, w]] = rect.unwrap_or_default();
         let mut params = [0f32; 32];
         params[..16].copy_from_slice(&[
             l.size[0],
@@ -719,7 +727,7 @@ impl Gpu {
             pass.set_pipeline(&self.overlay);
             pass.draw(0..3, 0..1);
         }
-        if v.anchor.is_some() {
+        if rect.is_some() {
             pass.set_pipeline(&self.brush);
             pass.draw(0..3, 0..1)
         }
@@ -780,7 +788,7 @@ impl Gpu {
                         .texture
                         .usage()
                         .contains(g::TextureUsages::COPY_SRC | g::TextureUsages::COPY_DST),
-                v.anchor,
+                v.brush.pixels(l).map(|r| r[0]),
             );
             if let Some(i) = source {
                 copies += 1;
@@ -807,10 +815,10 @@ impl Gpu {
                 ));
             }
             frames.push(frame);
-            // Start the first surface on Metal while we acquire the remaining
+            // Start the first three surfaces on Metal while we acquire the remaining
             // drawables and compute per-window histograms. Submission order
             // preserves copy dependencies. All frames are still presented together.
-            if overlap && frames.len() == 1 {
+            if overlap && frames.len() == 3 {
                 self.queue.submit([encoder.finish()]);
                 encoder = self.device.create_command_encoder(&Default::default());
             }
@@ -1095,7 +1103,14 @@ mod tests {
             .validate(&shader)
             .unwrap();
         for entry in [
-            "whole", "backdrop", "point", "batched", "dot", "over", "brush",
+            "whole",
+            "backdrop",
+            "point",
+            "batched",
+            "dot",
+            "solid_dot",
+            "over",
+            "brush",
         ] {
             assert!(
                 shader.entry_points.iter().any(|e| e.name == entry),

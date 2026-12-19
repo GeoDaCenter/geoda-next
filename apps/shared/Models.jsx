@@ -1,3 +1,4 @@
+import { useBrush, useMapBrush } from './Brush.jsx';
 import { wardTree } from './ward-tree.mjs';
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 
@@ -261,9 +262,10 @@ function scale([lo, hi], a, b) {
 }
 // A fixed-size backing layer replaces one DOM node per row. The selected
 // overlay uses original row slots so no thinning changes membership.
-function Raster({ shapes, points, labels, selected, onSelect }) {
+function Raster({ shapes, points, labels, selected, onSelect, onPreview, onCancel }) {
   const ref = useRef();
   const h = points ? 235 : 250;
+  const brush = useMapBrush(shapes, { onSelect, onPreview, onCancel }, pick);
   const layer = useMemo(() => {
     const base = document.createElement('canvas');
     base.width = 1500;
@@ -300,12 +302,16 @@ function Raster({ shapes, points, labels, selected, onSelect }) {
     ctx.globalAlpha = 1;
     ctx.scale(3, 3);
     for (const i of selected) layer.draw(ctx, i, true);
+    if (brush.box) {
+      const [x, y, r, b] = brush.box;
+      ctx.fillStyle = '#2280d325';
+      ctx.strokeStyle = '#0767b9';
+      ctx.fillRect(x, y, r - x, b - y);
+      ctx.strokeRect(x, y, r - x, b - y);
+    }
     ctx.resetTransform();
-  }, [layer, selected, h]);
-  function pick(e) {
-    const rect = ref.current.getBoundingClientRect();
-    const x = (500 * (e.clientX - rect.left)) / rect.width,
-      y = (h * (e.clientY - rect.top)) / rect.height;
+  }, [layer, selected, h, brush.box]);
+  function pick([x, y]) {
     const ctx = ref.current.getContext('2d');
     let best = 16,
       slot;
@@ -325,7 +331,7 @@ function Raster({ shapes, points, labels, selected, onSelect }) {
         }
       }
     }
-    onSelect(slot == null ? [] : [slot], mode(e));
+    return slot == null ? [] : [slot];
   }
   return (
     <canvas
@@ -336,13 +342,11 @@ function Raster({ shapes, points, labels, selected, onSelect }) {
       className={points ? 'md-cloud' : 'md-map'}
       aria-label={points ? 'Observations' : 'Cluster Map'}
       data-slots={points?.length ?? shapes.length}
-      onClick={points ? undefined : pick}
+      {...(points ? {} : brush.bind)}
     />
   );
 }
 function Marks({ keys, x, y, xName, yName, labels, selected, onSelect, onPreview, onCancel, chartId }) {
-  const [drag, setDrag] = useState(null);
-  const gesture = useRef(null);
   const [xb, yb, points] = useMemo(() => {
     const xb = box(x),
       yb = box(y);
@@ -356,74 +360,24 @@ function Marks({ keys, x, y, xName, yName, labels, selected, onSelect, onPreview
       ),
     ];
   }, [x, y, keys]);
-  function local(e) {
-    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(e.currentTarget.getScreenCTM().inverse());
-    return [p.x, p.y];
-  }
-  function start(e) {
-    if (e.button !== 0 || gesture.current) return;
-    if (e.currentTarget.hasPointerCapture?.(e.pointerId) === false && e.isTrusted)
-      e.currentTarget.setPointerCapture(e.pointerId);
-    e.currentTarget.focus({ preventScroll: true });
-    const [a, b] = local(e);
-    gesture.current = { a, b, id: e.pointerId, mode: mode(e), slot: e.target.dataset.slot };
-  }
-  function rect(e) {
-    const { a, b } = gesture.current;
-    const [u, v] = local(e);
-    return { x: Math.min(u, a), y: Math.min(v, b), width: Math.abs(u - a), height: Math.abs(v - b) };
-  }
-  const rollback = useRef();
-  rollback.current = onCancel;
-  function clearDrag() {
-    gesture.current = null;
-    setDrag(null);
-  }
-  function cancel() {
-    if (gesture.current?.preview) rollback.current?.();
-    clearDrag();
-  }
-  useEffect(() => {
-    window.addEventListener('blur', cancel);
-    return () => {
-      if (gesture.current?.preview) rollback.current?.();
-      window.removeEventListener('blur', cancel);
-    };
-  }, []);
-  function hits({ x, y, width, height }) {
-    if (width + height < 4) {
-      if (gesture.current.slot != null) return [Number(gesture.current.slot)];
+  const brush = useBrush(
+    points,
+    ([l, t, r, b]) => points.filter((p) => p.a >= l && p.a <= r && p.b >= t && p.b <= b).map((p) => p.i),
+    { onSelect, onPreview, onCancel },
+    ([x, y], slot) => {
+      if (slot != null) return [Number(slot)];
       let best = 25,
-        slot = null;
+        nearest = null;
       for (const p of points) {
         const d = (p.a - x) ** 2 + (p.b - y) ** 2;
         if (d < best) {
           best = d;
-          slot = p.i;
+          nearest = p.i;
         }
       }
-      return slot == null ? [] : [slot];
+      return nearest == null ? [] : [nearest];
     }
-    return points
-      .filter((p) => p.a >= x && p.a <= x + width && p.b >= y && p.b <= y + height)
-      .map((p) => p.i);
-  }
-  function move(e) {
-    if (e.pointerId !== gesture.current?.id) return;
-    const box = rect(e);
-    setDrag(box);
-    if (onPreview && (box.width + box.height >= 4 || gesture.current.preview)) {
-      gesture.current.preview = true;
-      onPreview(hits(box), gesture.current.mode);
-    }
-  }
-  function end(e) {
-    if (e.pointerId !== gesture.current?.id) return;
-    const ids = hits(rect(e)),
-      mode = gesture.current.mode;
-    clearDrag();
-    onSelect(ids, mode);
-  }
+  );
   const dense = points.length > 3000;
   const marks = dense
     ? []
@@ -451,15 +405,7 @@ function Marks({ keys, x, y, xName, yName, labels, selected, onSelect, onPreview
       id={chartId}
       viewBox="0 0 500 235"
       aria-label={yName + ' against ' + xName}
-      onPointerDown={start}
-      tabIndex={0}
-      onPointerMove={move}
-      onPointerUp={end}
-      onPointerCancel={cancel}
-      onLostPointerCapture={cancel}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') cancel();
-      }}
+      {...brush.bind}
     >
       <rect x="59" y="15" width="423" height="179" fill="#f8fafc" stroke="#d4e1e9" />
       {yb[0] < 0 && yb[1] > 0 && (
@@ -492,7 +438,7 @@ function Marks({ keys, x, y, xName, yName, labels, selected, onSelect, onPreview
       )}
       {marks.filter((_, i) => !selected.has(points[i].i))}
       {marks.filter((_, i) => selected.has(points[i].i))}
-      {drag && <rect {...drag} fill="#2b89bd22" stroke="#177ba4" pointerEvents="none" />}
+      {brush.overlay}
     </svg>
   );
 }
@@ -614,6 +560,7 @@ export function buildGeometry(geometry) {
 }
 export function ClusterView({ data, result: r, selected, onSelect, onPreview, onCancel }) {
   const shapes = useMemo(() => buildGeometry(data.geometry), [data.geometry]);
+  const brush = useMapBrush(shapes, { onSelect, onPreview, onCancel });
   const groups = useMemo(() => {
     const groups = r.sizes.map(() => []);
     r.labels.forEach((g, i) => groups[g - 1].push(i));
@@ -625,9 +572,21 @@ export function ClusterView({ data, result: r, selected, onSelect, onPreview, on
         <>
           <h3>Cluster Map</h3>
           {shapes.length > 3000 ? (
-            <Raster shapes={shapes} labels={r.labels} selected={selected} onSelect={onSelect} />
+            <Raster
+              {...{ onPreview, onCancel }}
+              shapes={shapes}
+              labels={r.labels}
+              selected={selected}
+              onSelect={onSelect}
+            />
           ) : (
-            <svg id="model-chart" className="md-map" viewBox="0 0 500 250" aria-label="Cluster Map">
+            <svg
+              {...brush.bind}
+              id="model-chart"
+              className="md-map"
+              viewBox="0 0 500 250"
+              aria-label="Cluster Map"
+            >
               {shapes.map((shape, i) => {
                 if (!shape) return null;
                 const style = {
@@ -653,6 +612,7 @@ export function ClusterView({ data, result: r, selected, onSelect, onPreview, on
                   </path>
                 );
               })}
+              {brush.overlay}
             </svg>
           )}
         </>

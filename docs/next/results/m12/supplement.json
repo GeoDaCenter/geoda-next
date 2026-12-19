@@ -1,0 +1,36 @@
+{
+  "evidence": {
+    "arrow-spatial": "5a1317b45d67550d1e6eb94ccbf59ac4f70553a5c98b59bff053c9645eb091b4",
+    "perf-reuse": "67423cd47dec11721330a670a5e1e82168522ee182db0533bf83dc29db0b951e",
+    "native-filter": "11c0aa031366e72687de653e14926ffa4b93e5fb368c19248b685ac8a4eebdc7",
+    "web-filter": "ff574555018909d8e4c246af3fea79f61c98b070d5d9eeece43ab9c53a6ce08e",
+    "quick": "f9ab57661e5824bbd3e519c2ef7eafec71c9d9804abfdde7228f43a3cbe09078",
+    "candidate1": "04419658de6ab3e41cec6212efa4a05968288ff8c0e63df15f850a1e74e2652d"
+  },
+  "rejected": {
+    "attempt": 1,
+    "control": "repeated",
+    "host": "web",
+    "accepted": false,
+    "reason": "Workspace visibility changed",
+    "hidden": [
+      7,
+      8,
+      9,
+      10,
+      13,
+      14,
+      15,
+      16
+    ],
+    "phases": [
+      "blank",
+      "load",
+      "ready",
+      "warmup",
+      "measure",
+      "pause"
+    ],
+    "logSHA256": "a8d2cacfce029e1938f3f9148ec96e4cb0b540795c8e58a8f86db8b7333636e9"
+  }
+}

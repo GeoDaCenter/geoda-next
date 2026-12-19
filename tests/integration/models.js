@@ -155,6 +155,8 @@ async function run(ctx) {
     q('#CLEAR').click();
     await verify([], kind);
     if (!models.length) report.plots[kind].clear = await drive(kind, 'pixels');
+    report.translations??={};
+    report.translations[kind]=await drive(kind,'translate');
     q('.handle button[title="Close window"]').click();
     await wait(() => !q('[data-study]'), 'close');
   }

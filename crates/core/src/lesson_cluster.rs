@@ -510,6 +510,9 @@ pub fn run(ds: &Dataset, method: &str, x: &[String], options: &Value) -> Result<
     if n < 2 {
         return Err("At least two rows required".into());
     }
+    if method == "maxp" {
+        return crate::azp::maxp(ds, x, options);
+    }
     if method == "pam" {
         return pam::run(ds, x, options);
     }

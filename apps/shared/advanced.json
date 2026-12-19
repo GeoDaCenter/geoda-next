@@ -64,11 +64,14 @@
       "seed": 12345,
       "transform": "zscore",
       "minSize": 1,
+      "maxSize": 0,
       "boundField": "",
       "bound": 0,
+      "upperField": "",
+      "upperBound": 0,
       "initialField": ""
     },
     "value": "Region",
-    "note": "Regions stay connected. The minimum sum applies to the raw values of a nonnegative field."
+    "note": "Regions stay connected. Size and sum limits are inclusive. Max size 0 means no limit. Sums use raw, nonnegative values."
   }
 }

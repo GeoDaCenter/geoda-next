@@ -249,7 +249,7 @@ impl App {
         if begin {
             let store = &mut self.data.table.store;
             store.begin(store.revision(), Mode::Replace).unwrap();
-            v.anchor = Some([x + 64., y + 48.]);
+            v.brush.scripted([x + 64., y + 48.]);
         }
         let [u, w] = endpoint(i);
         v.cursor = [x + u, y + w];

@@ -1,0 +1,78 @@
+{
+  "stage": "M3",
+  "passed": true,
+  "baselineChecks": 24,
+  "sourceSHA256": "ef7fc14135c2ad912d57925274357ff0839b055caa383c5ccc60570493597cbc",
+  "rows": 85,
+  "sourceFields": 26,
+  "csvFields": 30,
+  "additionalMissing": 29,
+  "browser": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+  "adapter": "apple",
+  "architecture": "metal-3",
+  "desktopToWebSHA256": "c5a0c1e659b971aad8f031c111fc503f8fef9f79c1dbfbb432b76348051dd94e",
+  "webToDesktopSHA256": "41c8a6eabca3f564d8bf4d6384ae7bac45f5af45b8c90ad901f46d0c6869fe7b",
+  "roundTripBytesExact": true,
+  "maxProjectionErrorDegrees": 1.4210854715202004e-14,
+  "desktopWasmDeltaDegrees": 7.105427357601002e-15,
+  "selectionCounts": {
+    "restored scatter": 19,
+    "map Paris": 1,
+    "scatter": 19,
+    "histogram": 12,
+    "table": 1,
+    "new axes": 7
+  },
+  "selected": [
+    "29",
+    "30",
+    "42",
+    "56",
+    "79",
+    "81",
+    "82"
+  ],
+  "breaks": [
+    13945,
+    19602,
+    26747
+  ],
+  "statistics": [
+    1,
+    86,
+    2660,
+    62486,
+    120.35738257344677,
+    13738.17946997592,
+    97.75883838383845,
+    24667.4356060606,
+    132.51691522465322,
+    12290.885357677216
+  ],
+  "bins": [
+    0,
+    0,
+    3,
+    2,
+    2,
+    0,
+    0,
+    0
+  ],
+  "workerRestarts": 1,
+  "pixelChecks": [
+    "active",
+    "brush",
+    "sea",
+    "white",
+    "above",
+    "aboveAlpha",
+    "activeAlpha",
+    "lower",
+    "land",
+    "zoomPoint",
+    "zoomPolygon",
+    "zoomAbove"
+  ],
+  "restoredFrameSHA256": "dfb90028c6dfd6331185861498a378c26483ba0c81b094c79c0b3579b5f9377e"
+}

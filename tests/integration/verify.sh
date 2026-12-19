@@ -6,6 +6,11 @@ export GEODA_RESULTS=$(mktemp -d "$PWD/runs/parity-XXXXXXXX")
 echo "Results in $GEODA_RESULTS"
 stage="${1:-}"
 m11=0
+m12=0
+if [[ "$stage" == --m12 ]]; then
+    stage=--m11
+    m12=1
+fi
 if [[ "$stage" == --m11 ]]; then
     stage=--m10
     m11=1
@@ -62,4 +67,7 @@ if [[ "$stage" == --m10 ]]; then
 fi
 if [[ "$m11" == 1 ]]; then
     bash tests/integration/m11.sh "$GEODA_RESULTS"
+fi
+if [[ "$m12" == 1 ]]; then
+    bash tests/integration/m12.sh "$GEODA_RESULTS"
 fi

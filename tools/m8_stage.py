@@ -41,9 +41,17 @@ def accept(out, perf):
         check(digest(out / (name + ".json")) == sha, name + " evidence changed")
     for key in ("performance", "native-hetero", "web-hetero"):
         shutil.copyfile(perf / (key + ".json"), out / (key + ".json"))
+    if (perf / "policy.json").exists():
+        policy = read(perf / "policy.json")
+        check(policy["fullSHA256"] == digest(out / "performance.json"), "wrong full trial")
+        if policy["tier"] == "quick":
+            check(policy["quickSHA256"] == digest(perf / "quick.json"), "wrong quick trial")
+            shutil.copyfile(perf / "quick.json", out / "performance-quick.json")
+        shutil.copyfile(perf / "policy.json", out / "performance-policy.json")
     evidence = {key: digest(out / (key + ".json")) for key in EVIDENCE}
     save(out / "m8.json", dict(stage="M8", passed=True, publicRelease=False, evidence=evidence,
-                               workbookSHA256=digest(out / "classroom.html")))
+                               workbookSHA256=digest(out / "classroom.html"),
+                               performancePolicy=read(perf / "policy.json") if (perf / "policy.json").exists() else None))
     print("PASS M8. Starting the Guerry box plot lesson.")
 
 
@@ -52,6 +60,15 @@ def require(out):
     check(result["stage"] == "M8" and result["passed"] is True, "M8 not passed")
     check(set(result["evidence"]) == set(EVIDENCE), "incomplete M8 evidence")
     check(result["workbookSHA256"] == digest(out / "classroom.html"), "changed workbook")
+    policy = result.get("performancePolicy")
+    if policy is not None:
+        tier = policy["tier"]
+        check(tier in ("functional", "quick", "full") and policy["reused"] == (tier != "full")
+              and policy["fullSHA256"] == result["evidence"]["performance"]
+              and read(out / "performance-policy.json") == policy, "inconsistent performance provenance")
+        if tier == "quick":
+            short = out / "performance-quick.json"
+            check(policy["quickSHA256"] == digest(short) and read(short)["passed"], "missing short test")
     for key, sha in result["evidence"].items():
         check(digest(out / (key + ".json")) == sha, "changed evidence " + key)
 

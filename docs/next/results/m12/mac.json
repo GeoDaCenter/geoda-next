@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "system": "26.6.2",
+  "arch": "arm64",
+  "signing": "ad hoc",
+  "notarized": false,
+  "installation": "isolated local slots",
+  "corruptUpdateRejected": true,
+  "boots": [
+    "first",
+    "second",
+    "first"
+  ],
+  "distinctVersions": false,
+  "geolocation": "denied",
+  "nativeSHA256": "054e4024e7b4d868dd25695ca6f9b900d9f8c469f882c1e2c9862b80e97bba0a"
+}

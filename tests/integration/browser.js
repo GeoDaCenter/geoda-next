@@ -1,3 +1,4 @@
+import {replayBrush} from './web-brush12.js';
 import {boxMapAction, exerciseMap} from './box-map.cjs';
 import { boxAction, exercise } from './box-lesson.cjs';
 import { roundtrip } from './roundtrip.js';
@@ -134,6 +135,7 @@ async function run(ctx) {
   }
   if (GEODA_M3) return roundtrip(ctx,{check,until,q,frame,test,brush,records,report});
   await test('initial');
+  if (GEODA_BRUSH12) return report(await replayBrush(ctx,test,check,records));
   if (GEODA_M9) {
     const verify = async (name, keys, action) => {
       await action();

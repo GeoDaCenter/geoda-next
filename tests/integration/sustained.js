@@ -171,6 +171,9 @@ async function run(ctx) {
     // handler pins its local coordinates at pointerdown. Do the same for
     // the detached-window bridge and verify the actual gesture extent.
     if (type === 'down') {
+      // Each run begins a fresh corner-to-corner drag. Dismiss the previous
+      // rectangle using the public gesture without changing the selection.
+      scatter.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true, cancelable:true}));
       plotRect = scatter.getBoundingClientRect();
       check(plotRect.width === plot[0] && plotRect.height === plot[1], 'Scatter resized before drag');
     }

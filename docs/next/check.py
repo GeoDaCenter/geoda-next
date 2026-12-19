@@ -191,14 +191,14 @@ def check_m10_archive():
     require(report("m10-guide")["comparisons"] == 18, "advanced guide")
 
 
-def check_m11_archive():
-    folder = HERE / "results/m11"
+def check_advanced_archive(stage_number):
+    folder = HERE / f"results/m{stage_number}"
 
     def report(name):
         return json.loads((folder / (name + ".json")).read_bytes())
 
     def verify(file, expected):
-        require(sha256(file.read_bytes()).hexdigest() == expected, f"M11 evidence changed {file.name}")
+        require(sha256(file.read_bytes()).hexdigest() == expected, f"M{stage_number} evidence changed {file.name}")
 
     for name in ("m6", "m8", "m9", "m9-start", "m10", "m11", "lessons", "ui-lessons", "supplement"):
         data = report(name)
@@ -231,7 +231,7 @@ def check_m11_archive():
     for name in ("azp-scale", "spectral-scale"):
         s = report(name)
         require(s["passed"] and s["rows"] == 100000 and s["nativeSHA256"] == s["wasmSHA256"], name)
-    require(report("custom-inference")["inference"] == {"threshold": 0.05/85, "significant": 0,
+    require(report("m4" if stage_number == 12 else "custom-inference")["inference"] == {"threshold": 0.05/85, "significant": 0,
             "preservedSelection": "75"}, "inference and existing selection")
     require(report("quick")["passed"] and report("performance")["full"]
             and report("supplement")["rejected"]["accepted"] is False, "performance tiers")
@@ -240,8 +240,45 @@ def check_m11_archive():
             g["size"] >= 6 and g["sum"] >= 200000 for g in groups), "M12 bounds")
 
 
+    if stage_number == 12:
+        for name in ("m12", "tsne12"):
+            data = report(name)
+            require(data["passed"] and data["evidence"] and data["references"], name)
+            for key, digest in data["evidence"].items():
+                verify(folder / (key + ".json"), digest)
+            for key, digest in data["references"].items():
+                require(Path(key).name == key, "reference filename")
+                verify(HERE.parents[1] / "tests/reference" / key, digest)
+        entry, m = report("m13-start"), report("m12")
+        verify(folder / "m12-classroom.html", m["workbookSHA256"])
+        verify(folder / "m12.json", entry["m12SHA256"])
+        require(entry["passed"] and sum(entry["sizes"]) == 85 and min(entry["sizes"]) >= 7, "M13 Guerry")
+        for host in ("native", "web"):
+            verify(folder / (host + "-transfer12.json"), entry["evidence"][host])
+        for stage, count in (("regions", 8), ("transfer12", 1)):
+            a, b = (report(h + "-" + stage)["results"] for h in ("native", "web"))
+            require(a == b and len(a) == count, stage + " desktop/web")
+        exact = report("tsne12")
+        require(len(exact["trials"]) == 5 and exact["negativeControls"] == 2 and all(
+            c["bitwiseMatch"] and c["maxPointError"] == c["legacyGroupSymmetricDifference"] == 0
+            for c in exact["trials"]), "M12 exact t-SNE")
+        require(m["events"] == 126 and len(m["brushes"]) == 6 and len(m["trials"]) == m["negativeControls"] == 8
+                and report("m12-guide")["comparisons"] == 39, "M12 brush and region checks")
+        reuse = report("perf-reuse")
+        require(reuse["reused"] and reuse["tier"] == "functional", "local tier reuse")
+        verify(folder / "performance.json", reuse["fullSHA256"])
+        probe = report("arrow-spatial")
+        require(probe["passed"] and probe["matches"] == 85 and probe["edges"] == 420
+                and probe["sharedBuffers"] == 5 and probe["highlightedJoinRows"] == 6, "Arrow spatial probe")
+        verify(HERE.parents[1] / "assets/demo/Guerry.geojson", probe["sha256"])
+        canvas = report("native-models")["translations"]
+        require(len(canvas) == 9 and canvas == report("web-models")["translations"]
+                and all(seq == [77, 0, 77, 0] for seq in canvas.values()), "moving plot brushes")
+
+
 def main():
-    check_m11_archive()
+    check_advanced_archive(12)
+    check_advanced_archive(11)
     check_m10_archive()
     check_m9_archive()
     check_m7_archive()

@@ -1,0 +1,100 @@
+{
+  "passed": false,
+  "reason": "no independent redraw improvement",
+  "heterogeneous": [
+    {
+      "host": "desktop",
+      "trial": 1,
+      "delivered": 3600,
+      "skipped": 0,
+      "p95": 15.958,
+      "brushMiB": 563.77,
+      "peakMiB": 595.16,
+      "traceSHA256": "3116a30e06b89d55eeca88fa40d63fffb3c53a17a7ad0f53b95bedcb6e8bd580"
+    },
+    {
+      "host": "web",
+      "trial": 1,
+      "delivered": 3600,
+      "skipped": 0,
+      "p95": 15.733,
+      "brushMiB": 923.8,
+      "peakMiB": 1119.61,
+      "traceSHA256": "f02f78c5b2e6207dabe11d53168db6cd84d03871104073af5396debb0c197649"
+    },
+    {
+      "host": "web",
+      "trial": 2,
+      "delivered": 3600,
+      "skipped": 0,
+      "p95": 19.3,
+      "brushMiB": 932.05,
+      "peakMiB": 1116.76,
+      "traceSHA256": "d9bdd9053f50606b668967d60c0dc889f17b1b5a4bf598802597308905dab964"
+    },
+    {
+      "host": "desktop",
+      "trial": 2,
+      "delivered": 3600,
+      "skipped": 0,
+      "p95": 19.358,
+      "brushMiB": 584.4,
+      "peakMiB": 619.43,
+      "traceSHA256": "544e84f4f5236bfacf2506c71d212b3052f6cee8e9f030c858770f5face2d533"
+    },
+    {
+      "host": "desktop",
+      "trial": 3,
+      "delivered": 3600,
+      "skipped": 0,
+      "p95": 18.317,
+      "brushMiB": 580.22,
+      "peakMiB": 628.99,
+      "traceSHA256": "733331036ef3d2ba200eb0e04c6531c879320bd0868913c01b66b03d8a3fe3e7"
+    },
+    {
+      "host": "web",
+      "trial": 3,
+      "delivered": 3600,
+      "skipped": 0,
+      "p95": 14.133,
+      "brushMiB": 923.29,
+      "peakMiB": 1117.26,
+      "traceSHA256": "377a65896e3b298ab5668c8ea7f546bf7db1414cfadccac941ddfc47a3f245dc"
+    }
+  ],
+  "repeated": [
+    {
+      "host": "desktop",
+      "trial": 1,
+      "delivered": 3600,
+      "skipped": 0,
+      "p95": 7.757,
+      "brushMiB": 507.22,
+      "peakMiB": 534.23,
+      "traceSHA256": "7245a09289903542dd4ca44b99f31c6ff5e400ae7f3b1dab963c69aa3d5a7479"
+    },
+    {
+      "host": "web",
+      "trial": 1,
+      "delivered": 3600,
+      "skipped": 0,
+      "p95": 9.867,
+      "brushMiB": 863.59,
+      "peakMiB": 1048.67,
+      "traceSHA256": "1abafa7b38358f423ed0ed8dd1ccb64f676d6ec63c045ae4544798b6f0ad45a2"
+    }
+  ],
+  "legacy": [
+    {
+      "host": "desktop",
+      "trial": 1,
+      "delivered": 3600,
+      "skipped": 0,
+      "p95": 17.432,
+      "brushMiB": 557.02,
+      "peakMiB": 576.05,
+      "traceSHA256": "246e3e5c2d7d2e6e3349ed13fe3d0f5e01592d1adb440b4f815f1604a54a6fdf"
+    }
+  ]
+}

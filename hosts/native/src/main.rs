@@ -1,4 +1,5 @@
 mod base;
+mod brush;
 mod gpu;
 #[cfg(feature = "window-probe")]
 mod lifecycle;
@@ -398,30 +399,6 @@ impl App {
             self.next = Some(start + Duration::from_micros(33333));
         }
     }
-    fn pointer(&mut self, i: usize, released: bool) {
-        let v = &mut self.views[i];
-        let Some(a) = v.anchor else { return };
-        let b = v.cursor;
-        let click = (b[0] - a[0]).hypot(b[1] - a[1]) < 3.;
-        if click && !released {
-            return;
-        }
-        let hits = self.data.hits(v.kind, v.layout, a, b, click);
-        self.data.calls += 1;
-        if released {
-            v.anchor = None;
-            self.data.table.store.finish(&hits).unwrap();
-        } else {
-            self.data.table.store.preview(&hits).unwrap();
-        }
-        self.link();
-    }
-    fn cancel(&mut self, i: usize) {
-        if self.views[i].anchor.take().is_some() {
-            self.data.table.store.cancel().unwrap();
-            self.link();
-        }
-    }
 }
 impl ApplicationHandler<Event> for App {
     fn resumed(&mut self, el: &ActiveEventLoop) {
@@ -550,6 +527,7 @@ impl ApplicationHandler<Event> for App {
                 self.render();
                 println!("GEODA_OPEN {} {}", msg, self.views.len())
             }
+            s if s.starts_with("TEST_BRUSH ") && enabled("GEODA_LINK_TEST") => self.test_brush(s),
             "TEST_DEVICE" if enabled("GEODA_LINK_TEST") => {
                 let ids: Vec<_> = self.views.iter().map(|v| v.window.id()).collect();
                 self.rebuild();
@@ -584,7 +562,7 @@ impl ApplicationHandler<Event> for App {
                     .store
                     .begin(self.data.table.store.revision(), Mode::Replace)
                     .unwrap();
-                v.anchor = Some(l.point([0.26, 0.22]));
+                v.brush.scripted(l.point([0.26, 0.22]));
                 v.cursor = l.point([if kind == Kind::Histogram { 0.34 } else { 0.59 }, 0.66]);
                 if kind.is_map() && enabled("GEODA_LINK_TEST") {
                     // Exercise the current viewport including restored camera and shared extent.
@@ -598,7 +576,7 @@ impl ApplicationHandler<Event> for App {
                     let [x, y] = model::project([2.35, 48.855]);
                     let [a, b, w, h] = self.data.extent;
                     v.cursor = l.point([((x - a) / w) as f32, ((y - b) / h) as f32]);
-                    v.anchor = Some(v.cursor);
+                    v.brush.scripted(v.cursor);
                 }
                 self.pointer(i, true);
                 assert_eq!(
@@ -670,6 +648,11 @@ impl ApplicationHandler<Event> for App {
             WindowEvent::CursorMoved { position, .. } => {
                 let p = position.to_logical::<f32>(v.window.scale_factor());
                 v.cursor = [p.x, p.y];
+                v.window.set_cursor(if v.brush.movable(v.layout, v.cursor) {
+                    winit::window::CursorIcon::Move
+                } else {
+                    winit::window::CursorIcon::Default
+                });
                 self.pointer(i, false)
             }
             WindowEvent::MouseInput {
@@ -678,15 +661,6 @@ impl ApplicationHandler<Event> for App {
                 ..
             } => {
                 if state == ElementState::Pressed {
-                    if v.kind.is_map() {
-                        let margin = Base::map_margin(v.kind, v.layout.size, &self.data);
-                        if !self.data.map_selectable()
-                            || (margin > 0.
-                                && (v.cursor[1] < 20. || v.cursor[1] > v.layout.size[1] - margin))
-                        {
-                            return;
-                        }
-                    }
                     let mode = if self.mods.alt_key() {
                         Mode::Subtract
                     } else if self.mods.super_key() || self.mods.control_key() {
@@ -696,15 +670,7 @@ impl ApplicationHandler<Event> for App {
                     } else {
                         Mode::Replace
                     };
-                    if self
-                        .data
-                        .table
-                        .store
-                        .begin(self.data.table.store.revision(), mode)
-                        .is_ok()
-                    {
-                        v.anchor = Some(v.cursor);
-                    }
+                    self.press(i, mode);
                 } else {
                     self.pointer(i, true)
                 }
@@ -713,8 +679,11 @@ impl ApplicationHandler<Event> for App {
                 button: MouseButton::Right,
                 state: ElementState::Pressed,
                 ..
-            } if v.kind.is_map() => {
-                if !self.data.table.store.is_active() {
+            } => {
+                if !self.dismiss(i)
+                    && self.views[i].kind.is_map()
+                    && !self.data.table.store.is_active()
+                {
                     self.data.background = !self.data.background;
                     self.refresh_maps();
                 }
@@ -727,24 +696,18 @@ impl ApplicationHandler<Event> for App {
                 if self.data.table.store.is_active() {
                     return;
                 }
-                self.data.camera = gpu::zoom_camera(self.data.camera, v.layout, v.cursor, dy);
-                self.refresh_maps();
+                let camera = gpu::zoom_camera(self.data.camera, v.layout, v.cursor, dy);
+                if camera != self.data.camera {
+                    self.reset_brushes();
+                    self.data.camera = camera;
+                    self.refresh_maps();
+                }
             }
             WindowEvent::KeyboardInput { event, .. }
                 if event.state == ElementState::Pressed
                     && event.logical_key == Key::Named(NamedKey::Escape) =>
             {
-                if self.data.table.store.is_active() {
-                    self.cancel(i)
-                } else if self
-                    .data
-                    .table
-                    .store
-                    .clear(self.data.table.store.revision())
-                    .is_ok()
-                {
-                    self.link();
-                }
+                self.escape(i);
             }
             _ => (),
         }

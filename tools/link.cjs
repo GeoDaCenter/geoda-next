@@ -57,6 +57,7 @@ module.exports = async ({
   reports,
   spatialVisible,
   allVisible,
+  brushReports,
   brush,
   demo,
 }) => {
@@ -162,6 +163,10 @@ module.exports = async ({
     '89',
   ];
   const hist = ['11', '12', '15', '31', '38', '40', '42', '47', '66', '71', '72', '85'];
+  if (process.env.GEODA_BRUSH12 === '1')
+    return require('../tests/integration/desktop-brush12.cjs')({
+      check, brush, brushReports, evidence, errors, until, getState, snapshot, js, send, reports, spatialVisible, surface,
+    });
   if (process.env.GEODA_CHAPTERS === '1')
     return require('../tests/integration/desktop-chapters.cjs')({
       studies,errors,getState,js,snapshot,evidence,until

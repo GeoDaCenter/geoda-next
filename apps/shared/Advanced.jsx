@@ -1,3 +1,4 @@
+import { useMapBrush } from './Brush.jsx';
 import React, { useEffect, useMemo, useState } from 'react';
 import { buildGeometry } from './Models.jsx';
 
@@ -41,19 +42,27 @@ const labels = {
   tabu: 'Tabu Length',
   cooling: 'Cooling Rate',
   minSize: 'Min Region Size',
+  maxSize: 'Max Region Size (0 = none)',
+  upperField: 'Upper Bound Variable',
+  upperBound: 'Maximum Sum',
   bound: 'Minimum Sum',
   boundField: 'Bound Variable',
   initialField: 'Initial Regions',
 };
 export function optionsForRun(params) {
   return Object.fromEntries(
-    Object.entries(params).map(([k, v]) => [k, choices[k] || ['boundField', 'initialField'].includes(k) ? v : Number(v)])
+    Object.entries(params).map(([k, v]) => [
+      k,
+      choices[k] || ['boundField', 'upperField', 'initialField'].includes(k) ? v : Number(v),
+    ])
   );
 }
 
 export function Parameters({ kind, params, change, columns }) {
   const disabled = (k) =>
-    (k === 'iterations' && params.search === 'azp') || (k === 'bound' && !params.boundField)
+    (k === 'iterations' && params.search === 'azp') ||
+    (k === 'bound' && !params.boundField) ||
+    (k === 'upperBound' && !params.upperField)
       ? true
       : k === 'neighbors'
       ? params.affinity === 'gaussian'
@@ -71,6 +80,7 @@ export function Parameters({ kind, params, change, columns }) {
     };
     return (
       <label key={k}>
+        {k === 'minSize' && <span className="region-divider">Region constraints</span>}
         {k === 'k'
           ? kind === 'azp'
             ? 'Number of Regions'
@@ -78,7 +88,7 @@ export function Parameters({ kind, params, change, columns }) {
           : k === 'iterations' && params.search === 'tabu'
           ? 'ConvTabu'
           : labels[k]}
-        {['boundField', 'initialField'].includes(k) ? (
+        {['boundField', 'upperField', 'initialField'].includes(k) ? (
           <select {...binding}>
             <option value="">None</option>
             {columns.map((c) => (
@@ -104,12 +114,13 @@ export function Parameters({ kind, params, change, columns }) {
 const palette = ['#227f89', '#a74970', '#6b67b5', '#c19235', '#277aa9', '#659144', '#8d5036', '#526181'];
 export const swatch = (i) => palette[i] || 'hsl(' + Math.round((i * 137.5) % 360) + ' 47% 46%)';
 
-export function Regions({ data, values, selected, onSelect, mode }) {
+export function Regions({ data, values, selected, onSelect, onPreview, onCancel, mode }) {
   const shapes = useMemo(() => buildGeometry(data.geometry), [data.geometry]);
+  const brush = useMapBrush(shapes, { onSelect, onPreview, onCancel });
   if (!shapes.some(Boolean)) return null;
   return (
     <div className="aplot">
-      <svg aria-label="Cluster Map" data-regions="" viewBox="0 0 500 250">
+      <svg {...brush.bind} aria-label="Cluster Map" data-regions="" viewBox="0 0 500 250">
         {shapes.map((shape, i) => {
           if (!shape) return null;
           const props = {
@@ -135,8 +146,66 @@ export function Regions({ data, values, selected, onSelect, mode }) {
             </path>
           );
         })}
+        {brush.overlay}
       </svg>
     </div>
+  );
+}
+
+export function RegionAudit({ result, params, selected, onSelect, mode }) {
+  const { sizes, lowerSums, upperSums } = result.metrics;
+  const cols = [
+    ['Members', sizes, Number(params.minSize), Number(params.maxSize) || Infinity],
+    ...(lowerSums ? [[params.boundField + ' sum', lowerSums, Number(params.bound), Infinity]] : []),
+    ...(upperSums ? [[params.upperField + ' sum', upperSums, 0, Number(params.upperBound)]] : []),
+  ];
+  return (
+    <details className="region-audit">
+      <summary>Check constraints · {sizes.length} regions</summary>
+      <table>
+        <thead>
+          <tr>
+            <th>Region</th>
+            {cols.map(([name, , lo, hi], i) => (
+              <th key={i}>
+                {name}
+                <br />
+                {lo > 0 ? '≥ ' + lo : ''} {isFinite(hi) ? '≤ ' + hi : ''}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {sizes.map((_, i) => {
+            const slots = result.groups[i].slots;
+            return (
+              <tr key={i} data-region={i + 1}>
+                <th>
+                  <button
+                    type="button"
+                    aria-pressed={slots.length === selected.size && slots.every((j) => selected.has(j))}
+                    onClick={(e) => onSelect(slots, mode(e))}
+                  >
+                    <i className="akey" style={{ '--swatch': swatch(i) }} />
+                    {i + 1}
+                  </button>
+                </th>
+                {cols.map(([, values, lo, hi], j) => {
+                  const v = values[i],
+                    pass = v >= lo && v <= hi;
+                  return (
+                    <td key={j} data-sum={v} data-pass={pass} title={String(v)}>
+                      {Number(v.toPrecision(10)).toLocaleString('en-US', { maximumSignificantDigits: 10 })}
+                      {!pass && <strong> Out of bounds</strong>}
+                    </td>
+                  );
+                })}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </details>
   );
 }
 

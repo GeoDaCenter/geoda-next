@@ -21,6 +21,7 @@
     "dbscan": "DBSCAN*",
     "constrained": "Spatially Constrained Clustering",
     "azp": "AZP",
+    "maxp": "max-p",
     "agreement": "Compare Clusters",
     "sne": "Neighbor Probabilities",
     "medoids": "Cluster Medoids",

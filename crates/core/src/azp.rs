@@ -10,6 +10,8 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 
+mod maxp;
+
 type Graph = [Vec<usize>];
 type Rows = [Vec<f64>];
 
@@ -31,6 +33,9 @@ struct Options {
     search: Search,
     transform: Transform,
     min_size: usize,
+    max_size: usize,
+    upper_field: String,
+    upper_bound: f64,
     bound: f64,
     bound_field: String,
     initial_field: String,
@@ -49,6 +54,9 @@ impl Default for Options {
             search: Search::Azp,
             transform: Transform::Zscore,
             min_size: 1,
+            max_size: 0,
+            upper_field: String::new(),
+            upper_bound: 0.0,
             bound: 0.0,
             bound_field: String::new(),
             initial_field: String::new(),
@@ -134,6 +142,7 @@ struct Region {
     len: usize,
     sums: Vec<f64>,
     bound_sum: f64,
+    upper_sum: f64,
     boundary: BTreeSet<usize>,
 }
 impl Region {
@@ -145,6 +154,7 @@ impl Region {
             len: 0,
             sums: vec![0.0; m],
             bound_sum: 0.0,
+            upper_sum: 0.0,
             boundary: BTreeSet::new(),
         }
     }
@@ -219,6 +229,9 @@ impl Region {
         if work.floor > 0.0 {
             self.bound_sum += work.values[i];
         }
+        if work.ceiling > 0.0 {
+            self.upper_sum += work.upper_values[i];
+        }
         for (v, x) in self.sums.iter_mut().zip(&data[i]) {
             *v += x;
         }
@@ -234,6 +247,9 @@ impl Region {
         self.len -= 1;
         if work.floor > 0.0 {
             self.bound_sum -= work.values[i];
+        }
+        if work.ceiling > 0.0 {
+            self.upper_sum -= work.upper_values[i];
         }
         for (v, x) in self.sums.iter_mut().zip(&data[i]) {
             *v -= x;
@@ -355,7 +371,7 @@ impl Solution {
         }
         Ok(())
     }
-    fn destinations(&self, i: usize, graph: &Graph) -> Vec<usize> {
+    fn destinations(&self, i: usize, graph: &Graph, work: &SearchState) -> Vec<usize> {
         let mut candidates: Vec<_> = graph[i]
             .iter()
             .map(|&j| self.labels[j])
@@ -363,6 +379,14 @@ impl Solution {
             .collect();
         candidates.sort_unstable();
         candidates.dedup();
+        // GeoDa getPossibleMove rejects the area if ANY adjoining
+        // region cannot accept it, even when another neighbor could.
+        if candidates
+            .iter()
+            .any(|&r| !work.can_add(&self.regions[r], i))
+        {
+            candidates.clear();
+        }
         candidates
     }
     fn delta(&self, i: usize, r: usize, data: &Rows) -> f64 {
@@ -424,14 +448,18 @@ struct SearchState {
     epoch: u64,
     queue: Vec<usize>,
     min_size: usize,
+    max_size: usize,
+    ceiling: f64,
+    upper_values: Vec<f64>,
     floor: f64,
     values: Vec<f64>,
     epsilon: f64,
+    maxp: bool,
 }
 impl SearchState {
     fn new(ds: &Dataset, o: &Options) -> Result<Self, String> {
         if o.min_size == 0
-            || o.min_size > ds.keys.len() / o.k
+            || o.min_size > ds.keys.len() / o.k.max(1)
             || !o.bound.is_finite()
             || o.bound < 0.0
         {
@@ -441,11 +469,41 @@ impl SearchState {
         if o.bound > 0.0 {
             values = ds.numeric(&o.bound_field);
             let sum = values.iter().sum::<f64>();
-            if !sum.is_finite() || values.iter().any(|&v| v < 0.0) || sum < o.bound * o.k as f64 {
+            if !sum.is_finite()
+                || values.iter().any(|&v| v < 0.0)
+                || sum < o.bound * o.k.max(1) as f64
+            {
                 return Err(
                     "Minimum bound requires a complete nonnegative variable with sufficient total"
                         .into(),
                 );
+            }
+        }
+        // 0 means that no upper limit is requested. Check totals before
+        // growing any region. All tests use raw, not transformed, values.
+        let max_size = if o.max_size == 0 {
+            ds.keys.len()
+        } else {
+            o.max_size
+        };
+        if o.k > 0 && max_size < ds.keys.len().div_ceil(o.k) {
+            return Err("Max Region Size is too small for this number of regions".into());
+        }
+        if !o.upper_bound.is_finite()
+            || o.upper_bound < 0.0
+            || (o.upper_bound > 0.0 && o.upper_field == o.bound_field && o.upper_bound < o.bound)
+        {
+            return Err("Check the upper and lower sum limits".into());
+        }
+        let mut upper_values = Vec::new();
+        if o.upper_bound > 0.0 {
+            upper_values = ds.numeric(&o.upper_field);
+            let sum = upper_values.iter().sum::<f64>();
+            if !sum.is_finite()
+                || upper_values.iter().any(|&v| v < 0.0 || v > o.upper_bound)
+                || (o.k > 0 && sum > o.upper_bound * o.k as f64)
+            {
+                return Err("Upper bound requires a complete nonnegative variable, an attainable total and no single area above the limit".into());
             }
         }
         let mut seeds = Vec::new();
@@ -479,9 +537,13 @@ impl SearchState {
             seen: vec![0; ds.keys.len()],
             queue: Vec::new(),
             min_size: o.min_size,
+            max_size,
+            ceiling: o.upper_bound,
+            upper_values,
             floor: o.bound,
             values,
             epsilon: 1e-12,
+            maxp: o.k == 0,
         })
     }
     fn valid(&self, region: &Region, remove: Option<usize>) -> bool {
@@ -503,12 +565,31 @@ impl SearchState {
             .sum::<f64>()
             >= self.floor
     }
+    fn can_add(&self, region: &Region, i: usize) -> bool {
+        if region.len >= self.max_size {
+            return false;
+        }
+        if self.ceiling == 0.0 {
+            return true;
+        }
+        let sum = region.upper_sum + self.upper_values[i];
+        if (sum - self.ceiling).abs() > self.ceiling * 1e-9 {
+            return sum < self.ceiling;
+        }
+        region.members().map(|j| self.upper_values[j]).sum::<f64>() + self.upper_values[i]
+            <= self.ceiling
+    }
     fn feasible(&self, s: &Solution) -> bool {
-        s.regions.iter().all(|region| {
-            region.len >= self.min_size
-                && (self.floor == 0.0
-                    || region.members().map(|i| self.values[i]).sum::<f64>() >= self.floor)
-        })
+        !s.labels.contains(&EMPTY)
+            && s.regions.iter().all(|region| {
+                region.len >= self.min_size
+                    && region.len <= self.max_size
+                    && (self.ceiling == 0.0
+                        || region.members().map(|i| self.upper_values[i]).sum::<f64>()
+                            <= self.ceiling)
+                    && (self.floor == 0.0
+                        || region.members().map(|i| self.values[i]).sum::<f64>() >= self.floor)
+            })
     }
 
     fn spend(&mut self, amount: usize) -> Result<(), String> {
@@ -535,9 +616,12 @@ impl Front {
         self.slots
             .extend(graph[i].iter().copied().filter(|&j| labels[j] == EMPTY));
     }
-    fn update(&mut self, region: &Region, data: &Rows) {
+    fn update(&mut self, region: &Region, data: &Rows, work: &SearchState) {
         self.cost = f64::INFINITY;
         for &i in &self.slots {
+            if !work.can_add(region, i) {
+                continue;
+            }
             let d = region.dist(&data[i]);
             if d < self.cost {
                 self.cost = d;
@@ -592,6 +676,12 @@ fn construct(
     if assigned > 0 {
         let mut covered = vec![false; count];
         for &(i, r) in &work.seeds {
+            if !work.can_add(&s.regions[r], i) {
+                return Err(format!(
+                    "Initial Regions exceeds an upper limit in region {}",
+                    r + 1
+                ));
+            }
             covered[components[i]] = true;
             s.assign(i, r, data, false, work);
         }
@@ -645,13 +735,22 @@ fn construct(
     }
     // Grow undersized regions round-robin, using the smallest bordering
     // unassigned source index, then switch to the nearest-centroid phase.
-    loop {
+    // InitFromRegion instead goes straight to centroid growth.
+    while work.seeds.is_empty() {
         let previous = assigned;
         for r in 0..k {
             if work.valid(&s.regions[r], None) {
                 continue;
             }
-            if let Some(&i) = fronts[r].slots.first() {
+            let mut next = None;
+            for &i in &fronts[r].slots {
+                work.spend(1)?;
+                if work.can_add(&s.regions[r], i) {
+                    next = Some(i);
+                    break;
+                }
+            }
+            if let Some(i) = next {
                 work.spend(graph[i].len() + 1)?;
                 add_border(&mut s, &mut fronts, graph, data, i, r, work);
                 assigned += 1;
@@ -672,7 +771,13 @@ fn construct(
             }
             if f.nearest.is_empty() {
                 work.spend(f.slots.len())?;
-                f.update(&s.regions[r], data);
+                f.update(&s.regions[r], data, work);
+                // Nonnegative sums can only grow. A blocked front
+                // stays blocked until another area exposes a new border.
+                if f.nearest.is_empty() {
+                    f.slots.clear();
+                    continue;
+                }
             }
             if f.cost < best {
                 best = f.cost;
@@ -685,9 +790,11 @@ fn construct(
         }
         // Preserve GeoDa's map<pair<area,region>, double> tie order.
         ties.sort_unstable();
-        let &(i, r) = ties
-            .get(rng.index(ties.len()))
-            .ok_or("No connected growth frontier")?;
+        // A tight upper bound may block every remaining frontier.
+        // Keep this run infeasible and let ARiSeL try its other seeds.
+        let Some(&(i, r)) = ties.get(rng.index(ties.len())) else {
+            return Ok(s);
+        };
         work.spend(graph[i].len())?;
         add_border(&mut s, &mut fronts, graph, data, i, r, work);
     }
@@ -713,7 +820,7 @@ fn tabu(
         let mut aspiration = None;
         for i in 0..data.len() {
             work.spend(graph[i].len() + 1)?;
-            let candidates = s.destinations(i, graph);
+            let candidates = s.destinations(i, graph, work);
             if candidates.is_empty() {
                 continue;
             }
@@ -793,9 +900,16 @@ fn local(
                 let mut selected = None;
                 'slots: for i in s.regions[r].candidates() {
                     work.spend(graph[i].len() + 1)?;
-                    for dest in s.destinations(i, graph) {
+                    for dest in s.destinations(i, graph, work) {
                         let delta = s.delta(i, dest, data);
-                        let gain = s.ss + delta < best_ss - work.epsilon;
+                        // Max-p / AZPSA TrySwapSA also accepts a return to
+                        // the saved optimum without consuming a random draw.
+                        // Restrict ties to uphill reversals to avoid cycles.
+                        let restoring = work.maxp
+                            && temp > 0.0
+                            && s.ss > best_ss + work.epsilon
+                            && (s.ss + delta - best_ss).abs() <= work.epsilon;
+                        let gain = s.ss + delta < best_ss - work.epsilon || restoring;
                         if !gain && temp == 0.0 {
                             continue;
                         }
@@ -833,12 +947,59 @@ fn local(
     }
 }
 
+fn improve(
+    mut s: Solution,
+    data: &Rows,
+    graph: &Graph,
+    o: &Options,
+    rng: &mut Random,
+    work: &mut SearchState,
+) -> Result<Solution, String> {
+    match o.search {
+        Search::Azp => s = local(s, data, graph, rng, 0.0, work)?,
+        Search::Tabu => s = tabu(s, data, graph, o, work)?,
+        Search::Sa => {
+            let mut temp = 1.0;
+            let mut stale = 0;
+            while stale < 3 {
+                let previous = s.ss;
+                for _ in 0..o.iterations {
+                    s = local(s, data, graph, rng, temp, work)?;
+                }
+                if s.ss < previous - work.epsilon {
+                    stale = 0;
+                } else {
+                    stale += 1;
+                }
+                temp *= o.cooling;
+            }
+        }
+    }
+    Ok(s)
+}
+
 pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String> {
-    let o: Options = serde_json::from_value(options.clone())
+    solve(ds, x, options, false)
+}
+
+pub fn maxp(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String> {
+    if options.get("k").is_some() || options.get("initialField").is_some() {
+        return Err(
+            "Max-p determines the number of regions. Do not specify k or Initial Regions.".into(),
+        );
+    }
+    solve(ds, x, options, true)
+}
+
+fn solve(ds: &Dataset, x: &[String], options: &Value, variable: bool) -> Result<Value, String> {
+    let mut o: Options = serde_json::from_value(options.clone())
         .map_err(|e| format!("Invalid AZP parameters: {e}"))?;
+    if variable {
+        o.k = 0;
+    }
     let n = ds.keys.len();
     if !(3..=100_000).contains(&n)
-        || !(2..n).contains(&o.k)
+        || (!variable && !(2..n).contains(&o.k))
         || o.k > 128
         || x.is_empty()
         || x.len() > 32
@@ -874,54 +1035,40 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
         return Err("Check variation and range of variables".into());
     }
     let (ids, count) = components(&graph);
-    if count > o.k {
+    if !variable && count > o.k {
         return Err(format!(
             "At least {count} regions needed for the connected components"
         ));
     }
     let mut work = SearchState::new(ds, &o)?;
     work.epsilon = 1e-12 * total.min(1.0);
-    let mut rng = Random::new(o.seed);
-    let mut s = construct(&data, &graph, o.k, &ids, count, &mut rng, &mut work)?;
-    // ARiSeL construction reruns. GeoDa's first rerun repeats the initial
-    // seed. Skip that duplicate without shifting the search random stream.
-    for i in 1..o.starts.saturating_sub(1) {
-        let mut fresh = Random::new(o.seed + i as u64);
-        let alt = construct(&data, &graph, o.k, &ids, count, &mut fresh, &mut work)?;
-        if work.feasible(&alt) && (alt.ss < s.ss || !work.feasible(&s)) {
-            s = alt;
-        }
-    }
-    if !work.feasible(&s) {
-        return Err(
-            "No feasible construction. Try more re-runs, a different seed or a smaller bound."
-                .into(),
-        );
-    }
-    let initial = s.ss;
-    match o.search {
-        Search::Azp => s = local(s, &data, &graph, &mut rng, 0.0, &mut work)?,
-        Search::Tabu => s = tabu(s, &data, &graph, &o, &mut work)?,
-        Search::Sa => {
-            let mut temp = 1.0;
-            let mut stale = 0;
-            while stale < 3 {
-                let previous = s.ss;
-                for _ in 0..o.iterations {
-                    s = local(s, &data, &graph, &mut rng, temp, &mut work)?;
-                }
-                if s.ss < previous - work.epsilon {
-                    stale = 0;
-                } else {
-                    stale += 1;
-                }
-                temp *= o.cooling;
+    let (mut s, initial) = if variable {
+        maxp::search(&data, &graph, &ids, count, &o, &mut work)?
+    } else {
+        let mut rng = Random::new(o.seed);
+        let mut s = construct(&data, &graph, o.k, &ids, count, &mut rng, &mut work)?;
+        // ARiSeL construction reruns. GeoDa's first rerun repeats the initial
+        // seed. Skip that duplicate without shifting the search random stream.
+        for i in 1..o.starts.saturating_sub(1) {
+            let mut fresh = Random::new(o.seed + i as u64);
+            let alt = construct(&data, &graph, o.k, &ids, count, &mut fresh, &mut work)?;
+            if work.feasible(&alt) && (alt.ss < s.ss || !work.feasible(&s)) {
+                s = alt;
             }
         }
-    }
+        if !work.feasible(&s) {
+            return Err(
+                "No feasible construction. Try more re-runs, a different seed or a smaller bound."
+                    .into(),
+            );
+        }
+        let initial = s.ss;
+
+        (improve(s, &data, &graph, &o, &mut rng, &mut work)?, initial)
+    };
     s.refresh(&data);
     s.check_connectivity(&graph)?;
-    let mut ordered: Vec<_> = (0..o.k).map(|_| vec![]).collect();
+    let mut ordered: Vec<_> = (0..s.regions.len()).map(|_| vec![]).collect();
     for (i, &r) in s.labels.iter().enumerate() {
         ordered[r].push(i);
     }
@@ -943,10 +1090,23 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
     if !work.feasible(&s) {
         return Err("No feasible AZP solution".into());
     }
-    Ok(
-        json!({"values":labels,"groups":groups,"metrics":{"initialSS":initial,"withinSS":s.ss,
-       "betweenRatio":1.0-s.ss/total,"moves":s.moves,"sizes":sizes}}),
-    )
+    let mut metrics = json!({"initialSS":initial,"withinSS":s.ss,
+       "betweenRatio":1.0-s.ss/total,"moves":s.moves,"sizes":sizes});
+    if variable {
+        metrics["regions"] = json!(s.regions.len());
+    }
+    for (key, v) in [
+        ("lowerSums", &work.values),
+        ("upperSums", &work.upper_values),
+    ] {
+        if !v.is_empty() {
+            metrics[key] = json!(ordered
+                .iter()
+                .map(|g| g.iter().map(|&i| v[i]).sum::<f64>())
+                .collect::<Vec<_>>());
+        }
+    }
+    Ok(json!({"values":labels,"groups":groups,"metrics":metrics}))
 }
 
 #[cfg(test)]
@@ -1113,6 +1273,54 @@ mod tests {
             }),
         )
         .unwrap()
+    }
+
+    #[test]
+    fn matches_geoda_zone_controls() {
+        let ds = chicago();
+        let reference: Value =
+            serde_json::from_str(include_str!("../../../tests/reference/azp12-legacy.json"))
+                .unwrap();
+        let cases = reference["cases"].as_array().unwrap();
+        assert_eq!(cases.len(), 5);
+        for case in cases {
+            let x: Vec<String> = serde_json::from_value(case["x"].clone()).unwrap();
+            let result = run(&ds, &x, &case["options"]).unwrap();
+            assert_eq!(result["values"], case["values"]);
+            for m in ["initialSS", "withinSS"] {
+                assert!(
+                    (result["metrics"][m].as_f64().unwrap() - case[m].as_f64().unwrap()).abs()
+                        < 1e-9
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn validates_upper_limits_and_recovers_after_blocked_growth() {
+        let ds = chicago();
+        let x = ["unemprt".into(), "lt_high".into(), "medinc".into()];
+        for opts in [
+            json!({"maxSize":19}), // 4*19 < 77
+            json!({"upperBound":1.0e6,"upperField":"medinc"}),
+            json!({"upperBound":1.0e9,"upperField":"unknown"}),
+            json!({"upperBound":-1,"upperField":"medinc"}),
+            json!({"minSize":4,"initialField":"ogc_fid"}),
+            json!({"maxSize":20,"minSize":19}), // construction dead end
+        ] {
+            assert!(run(&ds, &x, &opts).is_err(), "{opts}");
+        }
+        // A capacity equal to the actual sum or size is legal.
+        let grid = grid(10, 10);
+        let opts = json!({"k":2,"initialField":"start","minSize":50,"maxSize":50,
+            "boundField":"y","bound":14.0625,"upperField":"y","upperBound":14.0625});
+        let result = run(&grid, &["x".into(), "y".into()], &opts).unwrap();
+        assert_eq!(result["metrics"]["upperSums"], json!([14.0625, 14.0625]));
+        let mut excessive = opts;
+        excessive["bound"] = json!(0);
+        excessive["upperField"] = json!("x");
+        let err = run(&grid, &["x".into()], &excessive).unwrap_err();
+        assert!(err.contains("Initial Regions"), "{err}");
     }
 
     #[test]

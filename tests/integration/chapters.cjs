@@ -133,19 +133,24 @@ async function inspect(kind, action, params) {
         exported.push(values.map(Number));
       }
       result.output = { metrics, header, keys, values: exported.map((r) => r[0]) };
-      if (kind === 'pam') result.output.representatives = q('[data-medoids]').innerText.split(' · ')[1].split(' / ');
+      if (kind === 'pam')
+        result.output.representatives = q('[data-medoids]').innerText.split(' · ')[1].split(' / ');
       if (kind === 'inference') {
         result.output.warning = root().innerText.includes('below permutation resolution');
         result.output.probabilities = [];
         do {
-          for (const el of all('[data-record]')) result.output.probabilities.push(+el.innerText.split('p ')[1]);
-          const next = all('button').find(b => b.textContent === 'Next');
+          for (const el of all('[data-record]'))
+            result.output.probabilities.push(+el.innerText.split('p ')[1]);
+          const next = all('button').find((b) => b.textContent === 'Next');
           if (next.disabled) break;
           next.click();
           await frame();
         } while (result.output.probabilities.length <= keys.length);
-        const prev = all('button').find(b => b.textContent === 'Previous');
-        while (!prev.disabled) { prev.click(); await frame(); }
+        const prev = all('button').find((b) => b.textContent === 'Previous');
+        while (!prev.disabled) {
+          prev.click();
+          await frame();
+        }
       }
       if (kind === 'tsne') {
         const coordinates = () =>
@@ -191,7 +196,7 @@ async function inspect(kind, action, params) {
     return result;
   }
   if (action === 'secondary') {
-    const el = all('[data-group]').find(g => g.innerText.startsWith(params + ' ·'));
+    const el = all('[data-group]').find((g) => g.innerText.startsWith(params + ' ·'));
     if (!el || el.disabled) throw Error('No secondary group ' + params);
     el.click();
     await wait(() => el.ariaPressed === 'true', 'secondary highlight');
@@ -218,6 +223,49 @@ async function inspect(kind, action, params) {
     if (q('svg [data-slot]') && marks.length !== 1) throw Error('Plot selection not visible');
     return { key: row.dataset.record, marked: marks.map((m) => +m.dataset.slot), metrics: metric() };
   }
+  if (action === 'audit') {
+    const details = q('.region-audit');
+    if (!details.open) details.querySelector('summary').click();
+    await frame();
+    const rows = all('[data-region]');
+    const values = rows.map((row, i) => {
+      const cells = Array.from(row.querySelectorAll('[data-sum]'));
+      if (
+        +row.dataset.region !== i + 1 ||
+        !cells.length ||
+        cells.some(
+          (td) =>
+            !visible(td) ||
+            td.dataset.pass !== 'true' ||
+            +td.textContent.replaceAll(',', '') !== +td.dataset.sum
+        )
+      )
+        throw Error('Constraint audit cells');
+      return cells.map((td) => +td.dataset.sum);
+    });
+    rows.at(-1).querySelector('button').click();
+    await wait(() => rows.at(-1).querySelector('button').ariaPressed === 'true', 'last region linked');
+    details.querySelector('summary').click();
+    return values;
+  }
+  if (action === 'invalid') {
+    const el = q('[data-setting=minSize]');
+    await change(el, 1000);
+    q('button[type=submit]').click();
+    for (let i = 0; i < 150; i++) {
+      const error = q('[role=alert]');
+      if (error && !q('[data-metric]') && !q('[data-export]')) {
+        const text = error.textContent;
+        all('form button')
+          .find((el) => el.textContent === 'Reset')
+          .click();
+        await frame();
+        return text;
+      }
+      await frame();
+    }
+    throw Error('Infeasible region settings were not rejected');
+  }
   if (action === 'mark') {
     const dots = all('[data-scatter] circle');
     let slot = 2;
@@ -228,7 +276,9 @@ async function inspect(kind, action, params) {
       );
       if (slot < 0 && xy.length > 1500) {
         // Dense click goes to the nearest mark. Avoid ties and pixel rounding.
-        slot = xy.findIndex(([x,y],i)=>i>=2 && xy.every(([u,v],j)=>i===j || Math.hypot(u-x,v-y)>2));
+        slot = xy.findIndex(
+          ([x, y], i) => i >= 2 && xy.every(([u, v], j) => i === j || Math.hypot(u - x, v - y) > 2)
+        );
       }
       if (slot < 0) throw Error('Need an isolated point');
       const svg = q('[data-scatter]');
@@ -254,6 +304,39 @@ async function inspect(kind, action, params) {
     );
     return slot;
   }
+  if (action === 'slide') {
+    const svg = q('[data-scatter]');
+    const expected = all('[data-scatter] circle').filter((c) => {
+      const x = +c.getAttribute('cx');
+      return x >= 20 + params.dx && x <= 250 + params.dx;
+    });
+    function pointer(type, dx) {
+      const { x, y } = new DOMPoint(105 + dx, 100).matrixTransform(svg.getScreenCTM());
+      svg.dispatchEvent(
+        new PointerEvent('pointer' + type, {
+          bubbles: true,
+          clientX: x,
+          clientY: y,
+          button: 0,
+          pointerId: 72,
+        })
+      );
+    }
+    if (params.start) pointer('down', 0);
+    pointer(params.finish ? 'up' : 'move', params.dx);
+    await wait(() => {
+      const rect = q('[data-scatter] [data-brush]');
+      return (
+        rect &&
+        rect.dataset.brush === (params.finish ? 'held' : 'active') &&
+        Math.abs(+rect.getAttribute('x') - 20 - params.dx) < 0.002 &&
+        Math.abs(+rect.getAttribute('width') - 230) < 0.002 &&
+        +root().dataset.count === expected.length
+      );
+    }, 'translate retained t-SNE rectangle');
+    if (expected.some((c) => c.getAttribute('fill') !== '#ff6313')) throw Error('Missing translated mark');
+    return expected.length;
+  }
   if (action === 'drag' || action === 'release') {
     const svg = q('[data-scatter]');
     const pointer = async (type, u, v) => {
@@ -271,7 +354,7 @@ async function inspect(kind, action, params) {
       await wait(() => Number(root().dataset.count) > 1, 'drag preview');
     } else {
       await pointer('pointerup', 250, 253);
-      await wait(() => !q('[data-scatter] rect'), 'drag release');
+      await wait(() => q('[data-scatter] [data-brush=held]'), 'retained brush on release');
     }
     return Number(root().dataset.count);
   }
@@ -302,7 +385,9 @@ async function exercise(host, sensitivity = false, plan = null) {
   for (const [sample, rows, methods] of schedule) {
     await host.load(sample, rows);
     for (const method of methods) {
-      const config = plan ? { menu: plan.menu || (plan.stage === 'rates' ? 'Map' : 'Clusters') } : cases[method];
+      const config = plan
+        ? { menu: plan.menu || (plan.stage === 'rates' ? 'Map' : 'Clusters') }
+        : cases[method];
       const drive = await host.open(config.menu, method);
       for (const k of plan ? plan.methods[method] : sensitivity ? [1, 4, 8] : [null]) {
         const settings = plan
@@ -325,12 +410,22 @@ async function exercise(host, sensitivity = false, plan = null) {
         if (method === 'tsne') {
           entry.preview = await host.check(await drive('drag'));
           entry.release = await host.check(await drive('release'));
+          entry.slides = [];
+          for (const step of [{ dx: 61, start: true }, { dx: 163 }, { dx: 163, finish: true }])
+            entry.slides.push(await host.check(await drive('slide', step)));
         }
         if (plan) {
           entry.rowKey = await drive('row');
           entry.fromRow = await host.check(1);
           if (method === 'pam' || method === 'inference')
-            entry.secondary = await host.check(await drive('secondary', method === 'pam' ? 'Medoids' : 'All unadjusted'));
+            entry.secondary = await host.check(
+              await drive('secondary', method === 'pam' ? 'Medoids' : 'All unadjusted')
+            );
+        }
+        if (plan && ['regions', 'transfer12'].includes(plan.stage)) {
+          entry.audit = await drive('audit');
+          entry.lastRegion = await host.check(entry.audit.at(-1)[0]);
+          if (k === plan.methods[method].at(-1)) entry.infeasible = await drive('invalid');
         }
         results.push({ ...entry, sample, rows, method, menu: config.menu, first, group, reverse, table });
       }

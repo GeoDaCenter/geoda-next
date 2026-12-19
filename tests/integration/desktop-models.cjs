@@ -162,6 +162,8 @@ module.exports = async ({
     await click('CLEAR');
     await verify([], kind, win);
     if (!models.length) report.plots[kind].clear = await inspect(win, kind, 'pixels');
+    report.translations??={};
+    report.translations[kind]=await inspect(win,kind,'translate');
     win.close();
     await until(() => !studies.views.has(view.id), 'close ' + kind);
   }

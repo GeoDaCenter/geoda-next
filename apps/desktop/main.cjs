@@ -247,6 +247,7 @@ ipcMain.on('action', async (event, action, epoch, base) => {
   if (['MAP', 'SCATTER', 'HISTOGRAM'].includes(action)) child.stdin.write(action + '\n');
 });
 let visible = false;
+const brushReports = [];
 const evidence = [],
   errors = [];
 const click = (id) =>
@@ -350,12 +351,13 @@ ipcMain.once('ready', (event) => {
     }
     const [tag] = line.split(' ', 1);
     if (
-      !['GEODA_STATS', 'GEODA_PAGE', 'GEODA_ERROR', 'GEODA_LINK', 'GEODA_SAVED', 'GEODA_ANALYSIS'].includes(
+      !['GEODA_STATS', 'GEODA_PAGE', 'GEODA_ERROR', 'GEODA_LINK', 'GEODA_SAVED', 'GEODA_ANALYSIS','GEODA_BRUSH'].includes(
         tag
       )
     )
       return;
     const message = JSON.parse(line.slice(tag.length + 1));
+    if (tag === 'GEODA_BRUSH' && link) return brushReports.push(message);
     if (tag === 'GEODA_ANALYSIS') {
       if (link) reports.push(message);
       if (!win.isDestroyed()) win.webContents.send('analysis', message);
@@ -438,6 +440,7 @@ ipcMain.once('ready', (event) => {
           if (!visible) child.stdin.write('TEST_VISIBLE\n');
           return visible;
         },
+        brushReports,
         brush: (kind) => child.stdin.write('TEST_' + kind + '\n'),
         demo: (name) => path.resolve(__dirname, '../../assets/demo', name),
       })

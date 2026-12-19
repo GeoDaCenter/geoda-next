@@ -1,10 +1,11 @@
+import { useBrush, useMapBrush } from './Brush.jsx';
 import React, { useEffect, useMemo, useState } from 'react';
 import tools from './analysis-tools.json';
 import profiles from './advanced.json';
 import extensions from './extensions.json';
 const advanced = { ...profiles, ...extensions };
 import commands from './commands.json';
-import { Parameters, Playback, Regions, optionsForRun, swatch } from './Advanced.jsx';
+import { Parameters, Playback, Regions, RegionAudit, optionsForRun, swatch } from './Advanced.jsx';
 import { exportCSV } from './Models.jsx';
 
 const names = {
@@ -30,6 +31,9 @@ const settings = {
 const metrics = {
   cost: 'Total dissimilarity',
   swaps: 'Accepted swaps',
+  regions: 'Regions found',
+  lowerSums: 'Lower bound sums',
+  upperSums: 'Upper bound sums',
   tests: 'Tests',
   fdr: 'FDR cutoff',
   significant: 'FDR significant',
@@ -122,6 +126,13 @@ const style = `
 .atool .astatus{justify-content:space-between;border-bottom:1px solid #d6e4eb;padding-bottom:10px}
 .atool .asummary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));gap:8px;margin:0 0 14px}
 .atool .asummary div{border:1px solid #d4e3ea;border-radius:8px;padding:11px;background:white;overflow-wrap:anywhere}
+.atool .region-divider{display:block;padding-top:12px;border-top:1px solid #c5d6df;font-size:14px;color:#17354d;margin:15px 0 10px}
+.atool .region-audit{margin:12px 0;padding:10px;border:1px solid #bbd0d8;background:white;border-radius:8px;overflow:auto}
+.atool .region-audit summary{cursor:pointer;color:#006c6c;font-weight:600}
+.atool .region-audit table{border-collapse:collapse;width:100%;margin-top:8px;font-size:12px;text-align:right}
+.atool .region-audit td,.atool .region-audit th{padding:4px 8px;border-top:1px solid #dfebef}
+.atool .region-audit td strong{color:#b14418}
+.atool .region-audit button[aria-pressed=true]{border-color:#b75a06;background:#fff1dc}
 .atool dt{font-size:12px;color:#506c81}.atool dd{font-weight:600;font-size:15px;margin:4px 0 0}
 .atool .aplot{background:white;border:1px solid #d4e3ea;border-radius:9px;padding:10px;margin:10px 0}
 .atool svg{display:block;width:100%;max-height:285px;touch-action:none;cursor:crosshair}
@@ -143,7 +154,6 @@ function range(a) {
 }
 
 function Scatter({ coords, keys, selected, onSelect, axis, categories, onPreview, onCancel }) {
-  const [drag, setDrag] = useState(null);
   const positions = useMemo(() => {
     const [a, b] = range(coords.map((p) => p[0])),
       [c, d] = range(coords.map((p) => p[1]));
@@ -152,60 +162,25 @@ function Scatter({ coords, keys, selected, onSelect, axis, categories, onPreview
       240 - ((y - c) / (d - c || 1)) * 215,
     ]);
   }, [coords]);
-  function point(e) {
-    const m = e.currentTarget.getScreenCTM().inverse();
-    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m);
-    return [p.x, p.y];
-  }
-  function finish(e, preview = false) {
-    if (!drag) return;
-    const [x, y] = point(e),
-      [a, b] = drag;
-    const single = Math.hypot(x - a, y - b) < 4;
-    const slots = positions.flatMap(([u, v], i) =>
-      single
-        ? Math.hypot(x - u, y - v) < 5
-          ? [i]
-          : []
-        : u >= Math.min(a, x) && u <= Math.max(a, x) && v >= Math.min(b, y) && v <= Math.max(b, y)
-        ? [i]
-        : []
-    );
-    if (single && slots.length > 1) {
-      const distance = (i) => Math.hypot(x - positions[i][0], y - positions[i][1]);
-      const nearest = slots.reduce((a, b) => distance(b) < distance(a) ? b : a);
-      slots.splice(0, slots.length, nearest);
+  const brush = useBrush(
+    positions,
+    ([l, t, r, b]) => positions.flatMap(([x, y], i) => (x >= l && x <= r && y >= t && y <= b ? [i] : [])),
+    { onSelect, onPreview, onCancel },
+    ([x, y]) => {
+      let best = 25,
+        slot = null;
+      positions.forEach(([u, v], i) => {
+        const d = (x - u) ** 2 + (y - v) ** 2;
+        if (d < best) {
+          best = d;
+          slot = i;
+        }
+      });
+      return slot == null ? [] : [slot];
     }
-    if (preview) {
-      if (!single) onPreview(slots, mode(e));
-      return;
-    }
-    setDrag(null);
-    onSelect(slots, mode(e));
-  }
+  );
   return (
-    <svg
-      data-scatter=""
-      viewBox="0 0 500 268"
-      aria-label={axis}
-      onPointerDown={(e) => {
-        if (e.button === 0) {
-          if (e.isTrusted) e.currentTarget.setPointerCapture(e.pointerId);
-          setDrag([...point(e), ...point(e)]);
-        }
-      }}
-      onPointerMove={(e) => {
-        if (drag) {
-          setDrag([...drag.slice(0, 2), ...point(e)]);
-          if (onPreview) finish(e, true);
-        }
-      }}
-      onPointerUp={finish}
-      onPointerCancel={() => {
-        setDrag(null);
-        onCancel?.();
-      }}
-    >
+    <svg data-scatter="" viewBox="0 0 500 268" aria-label={axis} {...brush.bind}>
       <path d="M25 15V247H475" fill="none" stroke="#94aab8" />
       <text x="250" y="264" fontSize="11" fill="#536c7a" textAnchor="middle">
         {axis}
@@ -232,21 +207,12 @@ function Scatter({ coords, keys, selected, onSelect, axis, categories, onPreview
           </title>
         </circle>
       ))}
-      {drag && (
-        <rect
-          x={Math.min(drag[0], drag[2])}
-          y={Math.min(drag[1], drag[3])}
-          width={Math.abs(drag[0] - drag[2])}
-          height={Math.abs(drag[1] - drag[3])}
-          fill="#10888922"
-          stroke="#108889"
-        />
-      )}
+      {brush.overlay}
     </svg>
   );
 }
 
-function RateMap({ data, result, fields, selected, onSelect }) {
+function RateMap({ data, result, fields, selected, onSelect, onPreview, onCancel }) {
   const [step, move] = useState(2),
     [playing, play] = useState(false);
   const pair = result.periods;
@@ -281,6 +247,7 @@ function RateMap({ data, result, fields, selected, onSelect }) {
       ),
     };
   }, [data.geometry]);
+  const brush = useMapBrush(shapes.paths, { onSelect, onPreview, onCancel });
   if (!shapes.paths.some(Boolean)) return null;
   const values = pair && step < 2 ? pair[step] : result.values;
   const [lo, hi] = range(pair && step < 2 ? pair.flat() : values);
@@ -323,7 +290,7 @@ function RateMap({ data, result, fields, selected, onSelect }) {
           </button>
         </div>
       )}
-      <svg data-rate-map="" viewBox={`-5 -5 490 ${shapes.h + 10}`}>
+      <svg {...brush.bind} data-rate-map="" viewBox={`-5 -5 490 ${shapes.h + 10}`}>
         {shapes.paths.map(
           (d, i) =>
             d && (
@@ -344,6 +311,7 @@ function RateMap({ data, result, fields, selected, onSelect }) {
               </path>
             )
         )}
+        {brush.overlay}
       </svg>
       <p>
         {pair && step === 2
@@ -366,7 +334,7 @@ function RateMap({ data, result, fields, selected, onSelect }) {
 export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClose, onPreview, onCancel }) {
   const smooth = Object.hasOwn(commands.Rates, kind) && kind !== 'rate' && kind !== 'change';
   const extra = Object.hasOwn(advanced, kind);
-  const regions = ['spectral','azp','pam','inference'].includes(kind);
+  const regions = ['spectral', 'azp', 'maxp', 'pam', 'inference'].includes(kind);
   const config = extra
       ? advanced[kind]
       : smooth
@@ -438,9 +406,12 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
     }
   }
   const labels = smooth ? names.rate : names[kind] || (fields.length === 1 ? ['Variable'] : ['X', 'Y']);
-  const coords =
-    result?.coordinates ||
-    (result && kind === 'dbscan' ? data.keys.map((_, i) => fields.map((f) => data.columns[f][i])) : null);
+  const coords = useMemo(
+    () =>
+      result?.coordinates ||
+      (result && kind === 'dbscan' ? data.keys.map((_, i) => fields.map((f) => data.columns[f][i])) : null),
+    [result, kind, fields, data]
+  );
   return (
     <div
       className="atool"
@@ -506,7 +477,12 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
                 params={params}
                 change={(k, v) => {
                   clear();
-                  setParams({ ...params, [k]: v, ...(k === 'boundField' && !v ? { bound: 0 } : {}) });
+                  setParams({
+                    ...params,
+                    [k]: v,
+                    ...(k === 'boundField' && !v ? { bound: 0 } : {}),
+                    ...(k === 'upperField' && !v ? { upperBound: 0 } : {}),
+                  });
                 }}
               />
             </>
@@ -599,7 +575,7 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
                     {(Array.isArray(value) ? value : [value]).map((v, i) => (
                       <React.Fragment key={i}>
                         {i ? ', ' : ''}
-                        <span style={{whiteSpace: 'nowrap'}}>{fmt(v)}</span>
+                        <span style={{ whiteSpace: 'nowrap' }}>{fmt(v)}</span>
                       </React.Fragment>
                     ))}
                   </dd>
@@ -618,17 +594,32 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
                     }
                     onClick={(e) => onSelect(slots, mode(e))}
                   >
-                    {regions && (kind === 'pam' ? i < result.metrics.sizes.length : kind !== 'inference' || i < 3) && <i className="akey" style={{ '--swatch': swatch(i) }} />}
+                    {regions &&
+                      (kind === 'pam' ? i < result.metrics.sizes.length : kind !== 'inference' || i < 3) && (
+                        <i className="akey" style={{ '--swatch': swatch(i) }} />
+                      )}
                     {label} · {slots.length}
                   </button>
                 ))}
               </div>
             )}
-            {result.medoids && <p data-medoids="">Medoid keys · {result.medoids.map(i => data.keys[i]).join(' / ')}</p>}
-            {kind === 'inference' && result.metrics.fdr < result.metrics['最小可达 p'] && (
-              <p>The FDR cutoff is below permutation resolution. Increase Permutations to test smaller probabilities.</p>
+            {['azp', 'maxp'].includes(kind) && (
+              <RegionAudit {...{ result, params, mode, onSelect, selected: active }} />
             )}
-            {regions && <Regions {...{ data, selected: active, onSelect, mode, values: result.values }} />}
+            {result.medoids && (
+              <p data-medoids="">Medoid keys · {result.medoids.map((i) => data.keys[i]).join(' / ')}</p>
+            )}
+            {kind === 'inference' && result.metrics.fdr < result.metrics['最小可达 p'] && (
+              <p>
+                The FDR cutoff is below permutation resolution. Increase Permutations to test smaller
+                probabilities.
+              </p>
+            )}
+            {regions && (
+              <Regions
+                {...{ data, selected: active, onSelect, onPreview, onCancel, mode, values: result.values }}
+              />
+            )}
             {kind === 'tsne' && (
               <Playback result={result}>
                 {(points) => (
@@ -643,7 +634,7 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
               </Playback>
             )}
             {Object.hasOwn(commands.Rates, kind) && (
-              <RateMap {...{ result, fields, data, onSelect }} selected={active} />
+              <RateMap {...{ result, fields, data, onSelect, onPreview, onCancel }} selected={active} />
             )}
             {coords && coords.length <= 5000 && (
               <div className="aplot">
@@ -655,7 +646,7 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
                     kind === 'pca' ? 'PC1 × PC2' : kind === 'mds' ? 'Dimension 1 × 2' : fields.join(' × ')
                   }
                   selected={active}
-                  onSelect={onSelect}
+                  {...{ onSelect, onPreview, onCancel }}
                 />
               </div>
             )}
@@ -711,7 +702,9 @@ export function AnalysisTool({ kind, title, data, run, onSelect, selected, onClo
                     <strong>{key}</strong>{' '}
                     {kind === 'tsne'
                       ? result.points[i].map((v) => +v.toPrecision(4)).join(', ')
-                      : result.probabilities ? 'p ' + fmt(result.probabilities[i]) : result.values && fmt(result.values[i])}
+                      : result.probabilities
+                      ? 'p ' + fmt(result.probabilities[i])
+                      : result.values && fmt(result.values[i])}
                   </button>
                 );
               })}

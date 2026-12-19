@@ -161,12 +161,24 @@ impl Data {
                 Geometry::Empty => [-1., -1.],
                 Geometry::Point(p) => norm(p),
                 Geometry::Polygons(parts) => {
-                    for part in parts {
+                    // GdaShapeAlgs::calculateMeanCenter averages every supplied
+                    // vertex (including ring closure) before view projection.
+                    let mut n = 0.;
+                    let mut center = [0., 0.];
+                    for point in parts.iter().flatten().flatten() {
+                        center[0] += point[0];
+                        center[1] += point[1];
+                        n += 1.;
+                    }
+                    let center = norm(&[center[0] / n, center[1] / n]);
+                    for (index, part) in parts.iter().enumerate() {
                         let rings = part
                             .iter()
                             .map(|ring| ring.iter().map(norm).collect())
                             .collect();
-                        polygons.push(Polygon::new(slot, rings));
+                        let mut polygon = Polygon::new(slot, rings);
+                        polygon.brush_center = (index == 0).then_some(center);
+                        polygons.push(polygon);
                     }
                     [-1., -1.]
                 }
@@ -286,12 +298,26 @@ impl Data {
                 [local([left, top]), local([right, bottom])]
             };
             for p in &self.polygons {
-                if hits.last() != Some(&p.slot) && p.intersects(rect) {
+                let hit = if click {
+                    p.intersects(rect)
+                } else {
+                    p.brush_center.is_some_and(|[x, y]| {
+                        rect[0][0] <= x && x <= rect[1][0] && rect[0][1] <= y && y <= rect[1][1]
+                    })
+                };
+                if hits.last() != Some(&p.slot) && hit {
                     hits.push(p.slot);
                 }
             }
         }
         let (lo, hi) = (l.bin(left), l.bin(right));
+        // Histogram brushing tests the painted height as well as the bin.
+        let total = self.plot.counts().0;
+        let peak = if kind == Kind::Histogram {
+            total.iter().copied().max().unwrap_or(0).max(1) as f32
+        } else {
+            1.
+        };
         let rows = if kind == Kind::Moran {
             &self.analysis.as_ref().unwrap().moran_rows
         } else {
@@ -301,10 +327,12 @@ impl Data {
             let hit = if kind == Kind::Histogram {
                 right >= l.origin[0]
                     && left <= l.origin[0] + l.scale[0]
-                    && self
-                        .plot
-                        .row_bin(i)
-                        .is_some_and(|bin| lo <= bin && bin <= hi)
+                    && self.plot.row_bin(i).is_some_and(|bin| {
+                        lo <= bin
+                            && bin <= hi
+                            && bottom >= l.origin[1] + l.scale[1] * (1. - total[bin] as f32 / peak)
+                            && top <= l.origin[1] + l.scale[1]
+                    })
             } else if row[k] < 0. || row[k + 1] < 0. {
                 false
             } else {
@@ -367,6 +395,42 @@ mod tests {
         let hits = d.hits(Kind::Map, l, p, p, true);
         assert_eq!(hits, vec![d.table.dataset().index("75").unwrap()]);
         assert_eq!(d.plot.counts().0[2], 12);
+    }
+    #[test]
+    fn rectangle_uses_mean_center_but_clicks_use_geometry() {
+        let d = Data::new(
+            "Guerry".into(),
+            Dataset::from_geojson(include_bytes!("../../../assets/demo/Guerry.geojson")).unwrap(),
+        )
+        .unwrap();
+        let l = Layout {
+            size: [1.; 2],
+            origin: [0.; 2],
+            scale: [1.; 2],
+        };
+        let p = &d.polygons[0];
+        let vertex = p.rings[0][0];
+        let center = p.brush_center.unwrap();
+        assert!(d.hits(Kind::Map, l, vertex, vertex, true).contains(&p.slot));
+        assert!(!d
+            .hits(Kind::Map, l, vertex, vertex, false)
+            .contains(&p.slot));
+        assert!(d
+            .hits(Kind::Map, l, center, center, false)
+            .contains(&p.slot));
+        let totals = d.plot.counts().0;
+        let j = totals
+            .iter()
+            .position(|&n| n > 0 && n < *totals.iter().max().unwrap())
+            .unwrap();
+        let x = (j as f32 + 0.5) / 8.;
+        assert!(d
+            .hits(Kind::Histogram, l, [x, 0.], [x, 0.001], false)
+            .is_empty());
+        assert_eq!(
+            d.hits(Kind::Histogram, l, [x, 0.9], [x, 1.], false).len(),
+            totals[j] as usize
+        );
     }
     #[test]
     fn scatter_drag_keeps_source_order_and_inclusive_edges() {

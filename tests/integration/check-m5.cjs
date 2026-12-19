@@ -38,6 +38,9 @@ function verify(a, b) {
       .map((f) => f.id)
       .sort();
   }
+  assert.equal(Object.keys(a.translations).length,9);
+  assert.deepEqual(a.translations,b.translations);
+  for (const states of Object.values(a.translations)) assert.deepEqual(states,[77,0,77,0]);
   assert.deepEqual(a.links, b.links);
   assert.deepEqual(a.links, expected);
 }

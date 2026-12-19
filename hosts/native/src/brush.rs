@@ -1,0 +1,380 @@
+//! One retained rectangle per viewport. Committed corners live in data
+//! coordinates, so resizing keeps the same brush on the data.
+//! Drag offsets use logical pixels relative to the initial press. Computing
+//! each step from this snapshot avoids cumulative rounding and undo entries.
+use crate::{model::Layout, App, Base, Kind, Mode};
+use geoda_plot_core::selection::SelectionStore;
+
+type Point = [f32; 2];
+type Rect = [Point; 2];
+
+fn normalized(layout: Layout, rect: Rect) -> Rect {
+    rect.map(|p| std::array::from_fn(|j| (p[j] - layout.origin[j]) / layout.scale[j]))
+}
+fn ordered([a, b]: Rect) -> [f32; 4] {
+    [
+        a[0].min(b[0]),
+        a[1].min(b[1]),
+        a[0].max(b[0]),
+        a[1].max(b[1]),
+    ]
+}
+
+#[derive(Default)]
+pub struct Brush {
+    retained: Option<Rect>,
+    drag: Option<Drag>,
+}
+
+struct Drag {
+    press: Point,
+    moving: Option<Rect>,
+    preview: Option<Rect>,
+    retain: bool,
+}
+
+impl Brush {
+    pub fn pixels(&self, layout: Layout) -> Option<Rect> {
+        if let Some(drag) = &self.drag {
+            return drag.preview.or(drag.moving);
+        }
+        self.retained.map(|rect| rect.map(|p| layout.point(p)))
+    }
+
+    pub fn restored(mut self) -> Self {
+        self.drag = None;
+        self
+    }
+
+    pub fn movable(&self, layout: Layout, p: Point) -> bool {
+        match &self.drag {
+            Some(drag) => drag.moving.is_some(),
+            None => self.inside(layout, p).is_some(),
+        }
+    }
+
+    fn inside(&self, layout: Layout, p: Point) -> Option<Rect> {
+        self.pixels(layout).filter(|&rect| {
+            let [x0, y0, x1, y1] = ordered(rect);
+            (x0..=x1).contains(&p[0]) && (y0..=y1).contains(&p[1])
+        })
+    }
+
+    fn begin(
+        &mut self,
+        store: &mut SelectionStore,
+        layout: Layout,
+        press: Point,
+        mode: Mode,
+    ) -> bool {
+        let moving = self.inside(layout, press);
+        // TemplateCanvas cancels Shift when dragging inside a brush.
+        let mode = if moving.is_some() {
+            Mode::Replace
+        } else {
+            mode
+        };
+        if store.begin(store.revision(), mode).is_err() {
+            return false;
+        }
+        self.drag = Some(Drag {
+            press,
+            moving,
+            preview: None,
+            retain: true,
+        });
+        true
+    }
+
+    // Keep the historical replay's fixed anchor, final frame without an
+    // overlay, and existing selection-store timing for benchmark continuity.
+    pub fn scripted(&mut self, press: Point) {
+        self.drag = Some(Drag {
+            press,
+            moving: None,
+            preview: None,
+            retain: false,
+        });
+    }
+
+    fn cancel(&mut self, store: &mut SelectionStore) -> bool {
+        if self.drag.take().is_none() {
+            return false;
+        }
+        store.cancel().unwrap();
+        true
+    }
+
+    pub fn active(&self) -> bool {
+        self.drag.is_some()
+    }
+
+    fn step(&mut self, layout: Layout, cursor: Point, release: bool) -> Option<(Rect, bool)> {
+        let drag = self.drag.as_mut()?;
+        let dx = cursor[0] - drag.press[0];
+        let dy = cursor[1] - drag.press[1];
+        let click = drag.preview.is_none() && dx.abs() + dy.abs() <= 2.;
+        if click && (!release || drag.moving.is_some()) {
+            return None;
+        }
+        let rect = if let Some(original) = drag.moving {
+            original.map(|[x, y]| [x + dx, y + dy])
+        } else {
+            [drag.press, cursor]
+        };
+        if release {
+            self.retained = (drag.retain && !click).then(|| normalized(layout, rect));
+            self.drag = None;
+        } else {
+            drag.preview = Some(rect);
+        }
+        Some((rect, click))
+    }
+}
+
+impl App {
+    pub(super) fn reset_brushes(&mut self) {
+        debug_assert!(!self.data.table.store.is_active());
+        for v in &mut self.views {
+            v.brush = Brush::default();
+        }
+    }
+
+    pub(super) fn press(&mut self, i: usize, mode: Mode) -> bool {
+        let v = &mut self.views[i];
+        if v.kind.is_map() {
+            let margin = Base::map_margin(v.kind, v.layout.size, &self.data);
+            if !self.data.map_selectable()
+                || (margin > 0. && (v.cursor[1] < 20. || v.cursor[1] > v.layout.size[1] - margin))
+            {
+                return false;
+            }
+        }
+        if !v
+            .brush
+            .begin(&mut self.data.table.store, v.layout, v.cursor, mode)
+        {
+            return false;
+        }
+        v.window.request_redraw();
+        true
+    }
+
+    pub(super) fn pointer(&mut self, i: usize, released: bool) {
+        let v = &mut self.views[i];
+        let Some(([a, b], click)) = v.brush.step(v.layout, v.cursor, released) else {
+            // An inside click without a drag must preserve a selection that
+            // another linked view may have changed since this box was drawn.
+            if released {
+                self.cancel(i);
+            }
+            return;
+        };
+        let hits = self.data.hits(v.kind, v.layout, a, b, click);
+        self.data.calls += 1;
+        if released {
+            self.data.table.store.finish(&hits).unwrap();
+        } else {
+            self.data.table.store.preview(&hits).unwrap();
+        }
+        // The rectangle can move even if the hit set and revision do not.
+        self.link();
+    }
+
+    pub(super) fn cancel(&mut self, i: usize) {
+        if self.views[i].brush.cancel(&mut self.data.table.store) {
+            self.link();
+        }
+    }
+
+    pub(super) fn dismiss(&mut self, i: usize) -> bool {
+        let brush = &mut self.views[i].brush;
+        if !brush.cancel(&mut self.data.table.store) && brush.retained.is_none() {
+            return false;
+        }
+        brush.retained = None;
+        self.link();
+        true
+    }
+
+    pub(super) fn escape(&mut self, i: usize) {
+        if self.data.table.store.is_active() {
+            self.cancel(i);
+        } else {
+            let store = &mut self.data.table.store;
+            store.clear(store.revision()).unwrap();
+            self.views[i].brush = Brush::default();
+            self.link();
+        }
+    }
+
+    // Test coordinates are relative to plot axes or the map extent. Use
+    // the same press, preview, release and rollback code as window events.
+    pub(super) fn test_brush(&mut self, command: &str) {
+        let mut words = command.split_whitespace().skip(1);
+        let name = words.next().unwrap();
+        let kind = match name {
+            "MAP" => Kind::Map,
+            "SCATTER" => Kind::Scatter,
+            "BIN" | "HISTOGRAM" => Kind::Histogram,
+            "MORAN" => Kind::Moran,
+            "CLUSTER" => Kind::Cluster,
+            "SIGNIFICANCE" => Kind::Significance,
+            _ => panic!("Unknown brush view {name}"),
+        };
+        let i = self.views.iter().position(|v| v.kind == kind).unwrap();
+        let phase = words.next().unwrap();
+        if matches!(phase, "down" | "move" | "up") {
+            let point = std::array::from_fn(|_| words.next().unwrap().parse().unwrap());
+            let view = &mut self.views[i];
+            view.cursor = view.layout.point(point);
+        }
+        let seq = self.seq;
+        match phase {
+            "down" => {
+                let mode = match words.next().unwrap_or("replace") {
+                    "replace" => Mode::Replace,
+                    "add" => Mode::Add,
+                    "subtract" => Mode::Subtract,
+                    "toggle" => Mode::Toggle,
+                    _ => panic!("Unknown brush mode"),
+                };
+                assert!(self.press(i, mode));
+            }
+            "up" | "move" => {
+                assert!(self.views[i].brush.active());
+                self.pointer(i, phase == "up");
+            }
+            "cancel" => self.cancel(i),
+            "clear" => self.escape(i),
+            "dismiss" => {
+                self.dismiss(i);
+            }
+            _ => panic!("Unknown brush phase {phase}"),
+        }
+        // A press or dismissal can change the outline without modifying
+        // the selection. Capture fresh window IDs and pixels for those too.
+        if seq == self.seq {
+            self.link();
+        }
+        let v = &self.views[i];
+        let rect = v
+            .brush
+            .pixels(v.layout)
+            .map(|r| ordered(normalized(v.layout, r)));
+        let keys: Vec<_> = self
+            .selected_slots()
+            .iter()
+            .map(|&j| &self.data.table.dataset().keys[j])
+            .collect();
+        println!(
+            "GEODA_BRUSH {}",
+            serde_json::json!({"kind":name,"phase":phase,"active":v.brush.active(),"box":rect,"keys":keys})
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const L: Layout = Layout {
+        size: [512., 512.],
+        origin: [16., 32.],
+        scale: [256., 128.],
+    };
+
+    fn saved() -> Brush {
+        Brush {
+            retained: Some([[0.75, 0.5], [0.25, 0.25]]),
+            drag: None,
+        }
+    }
+
+    #[test]
+    fn moving_reversed_box_preserves_offset_and_is_one_undo() {
+        let mut store = SelectionStore::new(4);
+        // Another linked view has selected a record outside this rectangle.
+        store.restore(&[3]).unwrap();
+        let mut b = saved();
+        assert!(b.movable(L, [80., 64.]));
+        assert!(!b.movable(L, [79., 64.]));
+        assert!(b.begin(&mut store, L, [90., 77.], Mode::Add));
+        for (i, p) in [[93., 78.], [86., 55.], [97., 56.]].into_iter().enumerate() {
+            let delta = [p[0] - 90., p[1] - 77.];
+            let expected = [[208., 96.], [80., 64.]].map(|[x, y]| [x + delta[0], y + delta[1]]);
+            assert_eq!(b.step(L, p, false), Some((expected, false)));
+            assert_eq!(b.pixels(L), Some(expected));
+            store.preview(&[i]).unwrap();
+            assert_eq!(store.count(), 1);
+            assert_eq!(store.bits()[i], 1);
+        }
+        let moved = [[224., 120.], [96., 88.]];
+        assert_eq!(b.step(L, [106., 101.], true), Some((moved, false)));
+        store.finish(&[1, 2]).unwrap();
+        assert_eq!(b.pixels(L), Some(moved));
+        assert!(!b.active());
+        store.undo(store.revision()).unwrap();
+        assert_eq!(store.bits(), &[0, 0, 0, 1]);
+        assert!(!store.can_undo());
+    }
+
+    #[test]
+    fn cancelled_creation_and_inside_click_keep_box_and_selection() {
+        let mut store = SelectionStore::new(3);
+        store.restore(&[0, 2]).unwrap();
+        let mut b = saved();
+        let old = b.pixels(L);
+        assert!(b.begin(&mut store, L, [100., 70.], Mode::Toggle));
+        assert_eq!(b.step(L, [100., 70.], true), None);
+        assert!(b.cancel(&mut store));
+        assert_eq!(b.pixels(L), old);
+        assert!(b.begin(&mut store, L, [72., 64.], Mode::Subtract));
+        assert_eq!(b.pixels(L), None);
+        assert!(b.step(L, [73., 65.], false).is_none());
+        assert!(b.step(L, [75., 65.], false).is_some());
+        store.preview(&[2]).unwrap();
+        assert_eq!(store.bits(), &[1, 0, 0]);
+        // A second window cannot steal the current gesture or cancel it.
+        let mut other = Brush::default();
+        assert!(!other.begin(&mut store, L, [90., 70.], Mode::Replace));
+        assert!(!other.cancel(&mut store));
+        assert!(b.cancel(&mut store));
+        assert_eq!(store.bits(), &[1, 0, 1]);
+        assert_eq!(b.pixels(L), old);
+        assert!(!store.can_undo());
+    }
+
+    #[test]
+    fn resize_and_device_recovery_reproject_the_last_committed_box() {
+        let mut store = SelectionStore::new(2);
+        let mut b = saved();
+        assert!(b.begin(&mut store, L, [105., 81.], Mode::Replace));
+        b.step(L, [125., 110.], false).unwrap();
+        store.preview(&[1]).unwrap();
+        store.cancel().unwrap();
+        let recovered = b.restored();
+        let bigger = Layout {
+            origin: [50., 24.],
+            scale: [512., 256.],
+            size: [640., 360.],
+        };
+        assert!(!recovered.active());
+        assert_eq!(recovered.pixels(bigger), Some([[434., 152.], [178., 88.]]));
+    }
+
+    #[test]
+    fn new_click_removes_box_and_scripted_strokes_end_without_overlay() {
+        let mut b = saved();
+        let mut store = SelectionStore::new(2);
+        assert!(b.begin(&mut store, L, [20., 20.], Mode::Replace));
+        assert_eq!(b.step(L, [20., 20.], true), Some(([[20., 20.]; 2], true)));
+        store.finish(&[]).unwrap();
+        assert_eq!(b.pixels(L), None);
+        b.scripted([10., 30.]);
+        b.step(L, [50., 70.], false).unwrap();
+        assert_eq!(b.pixels(L), Some([[10., 30.], [50., 70.]]));
+        b.step(L, [50., 70.], true).unwrap();
+        assert_eq!(b.pixels(L), None);
+    }
+}

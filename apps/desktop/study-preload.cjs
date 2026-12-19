@@ -1,6 +1,13 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('study', {
-  query: (epoch, spec) => ipcRenderer.invoke('study-query', epoch, spec),
+  async query(epoch, spec) {
+    try {
+      return await ipcRenderer.invoke('study-query', epoch, spec);
+    } catch (error) {
+      // Keep the computation's validation message identical to Web.
+      throw new Error(error.message.replace(/^Error invoking remote method 'study-query': (?:Error: )?/, ''));
+    }
+  },
   brush: (epoch, brush) => ipcRenderer.send('study-brush', epoch, brush),
   subscribe: (callback) => {
     ipcRenderer.on('study-state', (_, s) => callback(s));

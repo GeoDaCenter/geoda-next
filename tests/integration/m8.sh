@@ -9,7 +9,7 @@ node tests/integration/chrome.cjs "$out/dense-plots.json" --dense-plots
 if [[ -n "${2:-}" ]]; then
     python3 tools/m8_gate.py "$bench"
 else
-    bash tests/integration/m8-bench.sh "$bench"
+    python3 tools/perf_policy.py --milestone "$bench"
 fi
 # Reuse measured raw traces for the existing general verification suite.
 bash tests/integration/m6.sh "$out" "$bench/heterogeneous"

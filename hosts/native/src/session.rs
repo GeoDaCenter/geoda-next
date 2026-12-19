@@ -242,6 +242,9 @@ impl App {
                     _ => return Err("Unknown action".into()),
                 }
                 .map_err(|e| e.to_string())?;
+                if action == "CLEAR" {
+                    self.reset_brushes();
+                }
                 self.link();
             }
             Command::Legend {
@@ -266,6 +269,7 @@ impl App {
             } => {
                 check_epoch(self.epoch, &epoch)?;
                 self.data.set_theme(&x, &y, &field, &method, k)?;
+                self.reset_brushes();
                 self.gpu.reload(&self.data);
                 for v in &mut self.views {
                     v.configure(&self.gpu, &self.data, &self.base);
@@ -289,7 +293,11 @@ impl App {
                     edit.action.as_str(),
                     "camera" | "background" | "opacity" | "visible"
                 );
+                let previous = self.data.camera;
                 let domain = self.data.edit(edit)?;
+                if previous != self.data.camera {
+                    self.reset_brushes();
+                }
                 if settings {
                     self.refresh_maps();
                 } else {
@@ -368,7 +376,7 @@ impl App {
         self.base.set_extent(self.data.extent);
         self.gpu.reload(&self.data);
         for (i, v) in self.views.iter_mut().enumerate() {
-            v.anchor = None;
+            v.brush = Default::default();
             v.layer = self.data.basemap();
             v.window.set_title(&self.data.title(v.kind, i));
             v.configure(&self.gpu, &self.data, &self.base);

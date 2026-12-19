@@ -152,6 +152,18 @@ class Measurement(unittest.TestCase):
         self.assertEqual(choose(["crates/core/src/selection.rs"]), "full")
         self.assertEqual(choose(["apps/web/renderer.wgsl"]), "full")
         self.assertEqual(choose([], release=True), "full")
+        from perf_policy import decide
+        gpu = "hosts/native/src/gpu.rs"
+        old = dict(files={gpu: "v1"}, machine=["mac"])
+        self.assertEqual(decide(None, {}, ["mac"]), "full")
+        self.assertEqual(decide(old, {gpu: "v1"}, ["mac"]), "functional")
+        self.assertEqual(decide(old, {gpu: "v1"}, ["mac"], True), "full")
+        self.assertEqual(decide(old, {gpu: "v1"}, ["other"]), "full")
+        self.assertEqual(decide(old, {gpu: "v2"}, ["mac"]), "full")
+        self.assertEqual(decide(old, {}, ["mac"]), "full")
+        self.assertEqual(decide(old, {gpu: "v1", "apps/shared/Advanced.jsx": "x"}, ["mac"]), "quick")
+        self.assertEqual(choose(["crates/core/src/dataset.rs"]), "full")
+        self.assertEqual(choose(["hosts/native/src/future.rs"]), "full")
 
     def test_m8_short_or_incomplete_evidence_cannot_advance(self):
         from tempfile import TemporaryDirectory

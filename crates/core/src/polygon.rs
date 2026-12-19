@@ -3,6 +3,7 @@ type Point = [f32; 2];
 type Rect = [Point; 2];
 pub struct Polygon {
     pub slot: usize,
+    pub(crate) brush_center: Option<Point>,
     pub rings: Vec<Vec<Point>>,
     bounds: Rect,
 }
@@ -17,6 +18,7 @@ impl Polygon {
         }
         Self {
             slot,
+            brush_center: None,
             rings,
             bounds,
         }

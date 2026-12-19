@@ -24,6 +24,51 @@ module.exports = async function drive(kind, action, model = 'ols') {
   }
   const reg = kind === 'regression',
     cluster = kind === 'kmeans' || kind === 'ward';
+  if (action === 'translate') {
+    const node = q(reg || cluster ? '#model-chart' : 'canvas[data-layer=fallback]');
+    const svg = node instanceof SVGSVGElement;
+    const pos = () => (svg ? node.viewBox.baseVal : node.getBoundingClientRect());
+    const { width: w, height: h } = pos();
+    const box = () => {
+      if (!svg) return node.dataset.brush?.split(',').map(Number);
+      const mark = node.querySelector('[data-brush]');
+      if (mark) return ['x', 'y', 'width', 'height'].map((k) => +mark.getAttribute(k));
+    };
+    async function pointer(phase, x, y) {
+      const r = node.getBoundingClientRect();
+      const p = svg
+        ? new DOMPoint(x * w, y * h).matrixTransform(node.getScreenCTM())
+        : { x: r.x + x * w, y: r.y + y * h };
+      node.dispatchEvent(
+        new PointerEvent('pointer' + phase, {
+          bubbles: true,
+          button: 0,
+          pointerId: 35,
+          clientX: p.x,
+          clientY: p.y,
+        })
+      );
+      await frame();
+    }
+    // Full coverage and a translation entirely outside avoid differences in
+    // window aspect ratio, labels, projections and the number of PCP axes.
+    await pointer('down', 0, 0);
+    await pointer('move', 1, 1);
+    await wait(() => root().dataset.count === '77', 'full live brush');
+    await pointer('up', 1, 1);
+    await wait(() => box() && Math.abs(box()[2] - w) < 0.1, 'held rectangle');
+    await pointer('down', 0.4, 0.4);
+    await pointer('move', 1.5, 0.4);
+    await wait(() => box()?.[0] > w && root().dataset.count === '0', 'translation preview');
+    await pointer('cancel', 1.5, 0.4);
+    await wait(
+      () => Math.abs(box()?.[0]) < 0.1 && root().dataset.count === '77',
+      'restore retained rectangle'
+    );
+    node.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }));
+    await wait(() => !box() && root().dataset.count === '0', 'clear retained rectangle');
+    return [77, 0, 77, 0];
+  }
   if (action === 'verify') {
     const requested = Number(model);
     if (!reg && !cluster) return Number(q('canvas')?.dataset.selected) === requested;

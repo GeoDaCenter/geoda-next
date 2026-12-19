@@ -1,0 +1,456 @@
+{
+  "stage": "M10",
+  "passed": true,
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "chapters": 33,
+  "negativeControls": 18,
+  "workbookSHA256": "573d8ab7eb58557a6346fff74f03aafd4052987d0d7834f5a7041e4475c22b73",
+  "references": {
+    "tsne-legacy.json": "1e3539b478a822ae88b13f36ac8907bbccfd3947ba227fd116ebd4b68209ede7",
+    "spectral-legacy.json": "6aa5cb0eec26a20bdcafb470f0daa3eca1377da90c537c36de7b4a98a6efa6b0",
+    "azp-legacy.json": "13bea43bc3c680dd907d98742fce74c6e701c92a0103eee3ea99bb85a084318c",
+    "highlight-legacy.json": "043193d4cfdadf25d6c05b4b6ac282cb0318baeb73bb8aa1d1fe03d445e6d0bd",
+    "rates-legacy.json": "fdc7782e8a33179ae42b19f1382288cc8eaccb59281cdbeac89f39768514bd95",
+    "tsne-controls.json": "afd3d3d8f803a75bf7efb2f027c8e1773e474c397ad439cea2ca71ef90c18fca"
+  },
+  "evidence": {
+    "m10-guide": "e4b19d0def0616d77bbc7d38c5f79f2239a56052268f4dc00408d14a858be234",
+    "m9": "5335e2800969b9f77fc6673d0df105310bdc76f50646a9ef6bb26046f1982a30",
+    "m10-start": "69f87bb49d3d69e3ab490e81b9f562947540016cb637abdfcb917d4acd9ff246",
+    "performance": "e412f389dd4616ae05da0550627c1def7c7a3091108e32e1484216630052c1b6",
+    "native-advanced": "f41b82efc04ebb1475b9fa4288ee324c5d96b0429f6afe25a053222fdbe87e9a",
+    "web-advanced": "e5bf05949f5aa67d896b15cfb71e0565dda920a44274be780e4e230625f5ba54",
+    "native-rates": "666bde00804a150ecc32e04fcc4e544037230c79a4c631f7e41add36f5882dd1",
+    "web-rates": "1ebc4b563d9a62b78425dffddf031e4e3ae157b3a7c10f07b853dcbf6bb88e47"
+  },
+  "advanced": [
+    {
+      "method": "tsne",
+      "settings": {
+        "perplexity": 5,
+        "theta": 0,
+        "iterations": 400,
+        "learningRate": 8,
+        "momentum": 0.5,
+        "finalMomentum": 0.8,
+        "switch": 50,
+        "seed": 12345
+      },
+      "selected": 40,
+      "legacyGroupSymmetricDifference": 0,
+      "metrics": {
+        "iterations": 400,
+        "kl": 0.18304465389170604,
+        "overlap": 0.812987012987013,
+        "rank": 0.7981162730483933
+      },
+      "comparison": {
+        "rankCorrelation": 0.7981162730483933,
+        "legacyLayoutRank": 0.7981162730483933,
+        "comparison": "coordinates",
+        "bitwiseMatch": true,
+        "maxFirstError": 0.0,
+        "maxPointError": 0.0,
+        "kl": 0.18304465389170557,
+        "legacyKL": 0.18304465389170604,
+        "exactKL": 0.1830446538917078,
+        "legacyExactKL": 0.1830446538917078,
+        "recall": 0.812987012987013,
+        "legacyRecall": 0.812987012987013,
+        "sharedNeighbors": 1.0
+      }
+    },
+    {
+      "method": "tsne",
+      "settings": {
+        "perplexity": 10,
+        "theta": 0.5,
+        "iterations": 500,
+        "learningRate": 12,
+        "momentum": 0.5,
+        "finalMomentum": 0.8,
+        "switch": 100,
+        "seed": 42
+      },
+      "selected": 40,
+      "legacyGroupSymmetricDifference": 0,
+      "metrics": {
+        "iterations": 500,
+        "kl": 0.12406703305322539,
+        "overlap": 0.8233766233766234,
+        "rank": 0.9160833000575507
+      },
+      "comparison": {
+        "rankCorrelation": 0.9160833000575507,
+        "legacyLayoutRank": 0.9160833000575507,
+        "comparison": "coordinates",
+        "bitwiseMatch": true,
+        "maxFirstError": 0.0,
+        "maxPointError": 0.0,
+        "kl": 0.12406703305322579,
+        "legacyKL": 0.12406703305322539,
+        "exactKL": 0.14091424593476012,
+        "legacyExactKL": 0.14091424593476012,
+        "recall": 0.8233766233766234,
+        "legacyRecall": 0.8233766233766234,
+        "sharedNeighbors": 1.0
+      }
+    },
+    {
+      "method": "tsne",
+      "settings": {
+        "perplexity": 15,
+        "theta": 0.5,
+        "iterations": 500,
+        "learningRate": 200,
+        "momentum": 0.5,
+        "finalMomentum": 0.8,
+        "switch": 250,
+        "seed": 12345
+      },
+      "selected": 27,
+      "legacyGroupSymmetricDifference": 0,
+      "metrics": {
+        "iterations": 500,
+        "kl": 0.148542939427331,
+        "overlap": 0.7896103896103897,
+        "rank": 0.8833654399353067
+      },
+      "comparison": {
+        "rankCorrelation": 0.8833654399353067,
+        "legacyLayoutRank": 0.8833654399353067,
+        "comparison": "coordinates",
+        "bitwiseMatch": true,
+        "maxFirstError": 0.0,
+        "maxPointError": 0.0,
+        "kl": 0.148542939427326,
+        "legacyKL": 0.148542939427331,
+        "exactKL": 0.1640716366496734,
+        "legacyExactKL": 0.1640716366496734,
+        "recall": 0.7896103896103897,
+        "legacyRecall": 0.7896103896103897,
+        "sharedNeighbors": 1.0
+      }
+    },
+    {
+      "method": "spectral",
+      "settings": {
+        "k": 3,
+        "affinity": "knn",
+        "neighbors": 8,
+        "sigma": 1,
+        "transform": "zscore",
+        "init": "kmeans++",
+        "starts": 150,
+        "iterations": 300,
+        "distance": "euclidean",
+        "seed": 12345
+      },
+      "selected": 37,
+      "legacyGroupSymmetricDifference": 0,
+      "metrics": {
+        "eigenvalues": [
+          0,
+          0.010819792003387441,
+          0.02726838963560212
+        ],
+        "isolates": 0,
+        "ncut": 0.06438655977157404,
+        "sizes": [
+          37,
+          27,
+          13
+        ],
+        "within": 0.016395190851717974
+      },
+      "comparison": {
+        "matched": 77,
+        "cutError": 0.0,
+        "eigenvalueMaxError": 1.1050188541972261e-15,
+        "withinError": 1.8647479393951727e-12
+      }
+    },
+    {
+      "method": "spectral",
+      "settings": {
+        "k": 4,
+        "affinity": "gaussian",
+        "neighbors": 8,
+        "sigma": 0.75,
+        "transform": "zscore",
+        "init": "kmeans++",
+        "starts": 150,
+        "iterations": 300,
+        "distance": "euclidean",
+        "seed": 2026
+      },
+      "selected": 27,
+      "legacyGroupSymmetricDifference": 0,
+      "metrics": {
+        "eigenvalues": [
+          0,
+          0.11545715888638661,
+          0.24379133764223798,
+          0.3170602597748755
+        ],
+        "isolates": 0,
+        "ncut": 0.8973016558807839,
+        "sizes": [
+          27,
+          25,
+          13,
+          12
+        ],
+        "within": 0.035644476698524545
+      },
+      "comparison": {
+        "matched": 77,
+        "cutError": 1.1102230246251565e-16,
+        "eigenvalueMaxError": 1.3877787807814457e-15,
+        "withinError": 6.398354068792855e-13
+      }
+    },
+    {
+      "method": "spectral",
+      "settings": {
+        "k": 2,
+        "affinity": "mutual",
+        "neighbors": 14,
+        "sigma": 1,
+        "transform": "zscore",
+        "init": "kmeans++",
+        "starts": 150,
+        "iterations": 300,
+        "distance": "euclidean",
+        "seed": 8192
+      },
+      "selected": 60,
+      "legacyGroupSymmetricDifference": 0,
+      "metrics": {
+        "eigenvalues": [
+          0,
+          0.02561320291524514
+        ],
+        "isolates": 0,
+        "ncut": 0.09646092680701296,
+        "sizes": [
+          60,
+          17
+        ],
+        "within": 0.01885501857104286
+      },
+      "comparison": {
+        "matched": 77,
+        "cutError": 0.0,
+        "eigenvalueMaxError": 1.9081958235744878e-16,
+        "withinError": 4.115111029712182e-14
+      }
+    },
+    {
+      "method": "azp",
+      "settings": {
+        "cooling": 0.85,
+        "iterations": 50,
+        "k": 4,
+        "search": "azp",
+        "seed": 12345,
+        "starts": 1,
+        "tabu": 10,
+        "weights": "queen"
+      },
+      "selected": 34,
+      "legacyGroupSymmetricDifference": 0,
+      "metrics": {
+        "betweenRatio": 0.5822640519845383,
+        "initialSS": 107.10308413086803,
+        "moves": 8,
+        "sizes": [
+          34,
+          18,
+          17,
+          8
+        ],
+        "withinSS": 95.24379614752523
+      },
+      "comparison": {
+        "mismatched": 0,
+        "error": 1.4210854715202004e-14,
+        "contiguous": 4
+      }
+    },
+    {
+      "method": "azp",
+      "settings": {
+        "cooling": 0.85,
+        "iterations": 50,
+        "k": 5,
+        "search": "azp",
+        "seed": 42,
+        "starts": 1,
+        "tabu": 10,
+        "weights": "rook"
+      },
+      "selected": 31,
+      "legacyGroupSymmetricDifference": 0,
+      "metrics": {
+        "betweenRatio": 0.6074127189596383,
+        "initialSS": 113.83072741044684,
+        "moves": 12,
+        "sizes": [
+          31,
+          18,
+          18,
+          8,
+          2
+        ],
+        "withinSS": 89.50990007720246
+      },
+      "comparison": {
+        "mismatched": 0,
+        "error": 0.0,
+        "contiguous": 5
+      }
+    },
+    {
+      "method": "azp",
+      "settings": {
+        "cooling": 0.85,
+        "iterations": 25,
+        "k": 6,
+        "search": "tabu",
+        "seed": 77,
+        "starts": 4,
+        "tabu": 10,
+        "weights": "queen"
+      },
+      "selected": 26,
+      "legacyGroupSymmetricDifference": 0,
+      "metrics": {
+        "betweenRatio": 0.6592498075470719,
+        "initialSS": 88.03529838390429,
+        "moves": 18,
+        "sizes": [
+          26,
+          18,
+          14,
+          10,
+          8,
+          1
+        ],
+        "withinSS": 77.6910438792676
+      },
+      "comparison": {
+        "mismatched": 0,
+        "error": 0.0,
+        "contiguous": 6
+      }
+    },
+    {
+      "method": "azp",
+      "settings": {
+        "cooling": 0.8,
+        "iterations": 3,
+        "k": 5,
+        "search": "sa",
+        "seed": 13,
+        "starts": 1,
+        "tabu": 10,
+        "weights": "queen"
+      },
+      "selected": 30,
+      "legacyGroupSymmetricDifference": 0,
+      "metrics": {
+        "betweenRatio": 0.6166911221587115,
+        "initialSS": 93.83708367575007,
+        "moves": 54,
+        "sizes": [
+          30,
+          21,
+          13,
+          10,
+          3
+        ],
+        "withinSS": 87.39442414781378
+      },
+      "comparison": {
+        "mismatched": 0,
+        "error": 1.4210854715202004e-14,
+        "contiguous": 5
+      }
+    }
+  ],
+  "rates": [
+    {
+      "method": "risk",
+      "variables": [
+        "sid74",
+        "bir74"
+      ],
+      "selected": 25,
+      "maxError": 0.0
+    },
+    {
+      "method": "risk",
+      "variables": [
+        "sid79",
+        "bir79"
+      ],
+      "selected": 25,
+      "maxError": 0.0
+    },
+    {
+      "method": "eb",
+      "variables": [
+        "sid74",
+        "bir74"
+      ],
+      "selected": 25,
+      "maxError": 0.0
+    },
+    {
+      "method": "eb",
+      "variables": [
+        "sid79",
+        "bir79"
+      ],
+      "selected": 25,
+      "maxError": 0.0
+    },
+    {
+      "method": "spatialrate",
+      "variables": [
+        "sid74",
+        "bir74"
+      ],
+      "selected": 25,
+      "maxError": 0.0
+    },
+    {
+      "method": "spatialrate",
+      "variables": [
+        "sid79",
+        "bir79"
+      ],
+      "selected": 25,
+      "maxError": 0.0
+    },
+    {
+      "method": "spatialeb",
+      "variables": [
+        "sid74",
+        "bir74"
+      ],
+      "selected": 25,
+      "maxError": 0.0
+    },
+    {
+      "method": "spatialeb",
+      "variables": [
+        "sid79",
+        "bir79"
+      ],
+      "selected": 25,
+      "maxError": 0.0
+    }
+  ]
+}

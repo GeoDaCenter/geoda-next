@@ -83,13 +83,13 @@ impl Random {
             self.pivots(n - n / 2);
         }
     }
-    fn normal(&mut self) -> f64 {
+    fn normal(&mut self, log: &scalar::Log) -> f64 {
         loop {
             let x = 2. * self.draw() - 1.;
             let y = 2. * self.draw() - 1.;
             let r = x * x + y * y;
             if 0. < r && r < 1. {
-                return x * (-2. * scalar::log_radius(r) / r).sqrt();
+                return x * (-2. * log.eval(r) / r).sqrt();
             }
         }
     }
@@ -144,12 +144,13 @@ fn nearest<T: AsRef<[f64]>>(data: &[T], i: usize, k: usize) -> Vec<(usize, f64)>
 
 fn conditional(
     exp: &scalar::Exp,
+    log: &scalar::Log,
     row: &[(usize, f64)],
     perplexity: f64,
 ) -> Result<Vec<f64>, String> {
     // GeoDa weights exp(-beta * Euclidean distance), not squared distance.
     let mut p = vec![0.; row.len()];
-    let target = libm::log(perplexity);
+    let target = log.eval(perplexity);
     let (mut beta, mut lower, mut upper) = (1., 0., f64::INFINITY);
     for _ in 0..200 {
         let mut sum = f64::MIN_POSITIVE;
@@ -160,7 +161,7 @@ fn conditional(
             sum += *v;
             energy += beta * (dist * *v);
         }
-        let diff = energy / sum + libm::log(sum) - target;
+        let diff = energy / sum + log.eval(sum) - target;
         if diff.abs() < 1e-5 {
             for v in &mut p {
                 *v /= sum;
@@ -185,6 +186,7 @@ fn similarities(data: &[Vec<f64>], perplexity: f64) -> Result<(Edges, Vec<Vec<us
     let n = data.len();
     let k = (3. * perplexity) as usize;
     let exp = scalar::Exp::new();
+    let log = scalar::Log::new();
     let index = kd::Index::new(data);
     let mut top = Vec::with_capacity(n);
     let mut adj = vec![vec![]; n];
@@ -194,7 +196,7 @@ fn similarities(data: &[Vec<f64>], perplexity: f64) -> Result<(Edges, Vec<Vec<us
         let nearest = index.nearest(i, k.max(5));
         top.push(nearest.iter().take(5).map(|p| p.0).collect());
         let row = &nearest[..k];
-        for (&(j, _), v) in row.iter().zip(conditional(&exp, row, perplexity)?) {
+        for (&(j, _), v) in row.iter().zip(conditional(&exp, &log, row, perplexity)?) {
             if let Some((a, b)) = positions.remove(&(i, j)) {
                 let edge: &mut (usize, f64) = &mut adj[i][a];
                 edge.1 += v * 0.5;
@@ -329,7 +331,10 @@ fn optimize(adj: &mut Edges, opt: &Options) -> Result<(Vec<Point>, Vec<Value>, f
     let n = adj.len();
     let mut rng = Random(opt.seed as u64);
     rng.pivots(n);
-    let mut points: Vec<Point> = (0..n).map(|_| [rng.normal(), rng.normal()]).collect();
+    let log = scalar::Log::new();
+    let mut points: Vec<Point> = (0..n)
+        .map(|_| [rng.normal(&log), rng.normal(&log)])
+        .collect();
     let mut velocity = vec![[0f64; 2]; n];
     let mut gain = vec![[1f64; 2]; n];
     let mut repulsion = vec![[0.; 2]; n];
@@ -344,9 +349,11 @@ fn optimize(adj: &mut Edges, opt: &Options) -> Result<(Vec<Point>, Vec<Value>, f
         let mut z = 0.;
         for (i, p) in points.iter().enumerate() {
             repulsion[i] = [0.; 2];
-            let mut sum = 0.;
+            // GeoDa evaluateError accumulates all leaves into one sum.
+            // During optimization computeGradient first sums each row.
+            let mut sum = if iter == opt.iterations { z } else { 0. };
             cells[0].repulsion(&cells, *p, opt.theta, true, &mut repulsion[i], &mut sum);
-            z += sum;
+            z = if iter == opt.iterations { sum } else { z + sum };
         }
         if !z.is_finite() || z <= 0. {
             return Err("Divergent t-SNE. Reduce the learning rate.".into());
@@ -358,7 +365,9 @@ fn optimize(adj: &mut Edges, opt: &Options) -> Result<(Vec<Point>, Vec<Value>, f
                 let r = 1. + distance(&points[i], &points[j]);
                 if iter == opt.iterations {
                     if p > 0. {
-                        cost += p * libm::log(p * (r * z));
+                        let eps = f32::MIN_POSITIVE as f64;
+                        let q = (1. / r) / z;
+                        cost += p * log.eval((p + eps) / (q + eps));
                     }
                 } else {
                     for l in 0..2 {
@@ -531,15 +540,14 @@ mod tests {
             };
             let e = error(&frames[0]["points"], &case["first"]);
             let last = error(&res["points"], &case["points"]);
-            assert!(e < 1e-10);
+            assert_eq!(e, 0.);
             let gap = |key: &str| {
                 (res["metrics"][key].as_f64().unwrap() - case["metrics"][key].as_f64().unwrap())
                     .abs()
             };
-            assert!(last < 1e-5 && gap("kl") < 1e-8 && gap("overlap") == 0.);
-            if case["options"]["learningRate"] == 200 {
-                assert_eq!(last, 0., "preserve the high-rate reference trajectory");
-            }
+            assert_eq!(last, 0.);
+            assert_eq!(gap("kl"), 0.);
+            assert_eq!(gap("overlap"), 0.);
         }
     }
 
@@ -563,7 +571,13 @@ mod tests {
                 assert!(adj[j].contains(&(i, p)));
             }
         }
-        assert!(conditional(&scalar::Exp::new(), &[(1, 0.), (2, 0.), (3, 0.)], 1.).is_err());
+        assert!(conditional(
+            &scalar::Exp::new(),
+            &scalar::Log::new(),
+            &[(1, 0.), (2, 0.), (3, 0.)],
+            1.
+        )
+        .is_err());
     }
 
     #[test]
@@ -623,13 +637,27 @@ mod tests {
         let ds = Dataset::from_geojson(include_bytes!("../../../assets/demo/CountyPanel.geojson"))
             .unwrap();
         let fields = ["hr".into(), "ue".into(), "rd".into()];
-        let mut opts = legacy()["cases"][1]["options"].clone();
-        opts["switch"] = json!(20);
-        opts["iterations"] = json!(60);
-        let result = run(&ds, &fields, &opts).unwrap();
-        assert_eq!(result["values"].as_array().unwrap().len(), 6170);
-        assert!(result["metrics"]["kl"].as_f64().unwrap().is_finite());
-        assert!(result["metrics"]["overlap"].as_f64().unwrap() > 0.);
+        let reference: Value =
+            serde_json::from_str(include_str!("../../../tests/reference/tsne11-legacy.json"))
+                .unwrap();
+        for case in reference["cases"].as_array().unwrap() {
+            let result = run(&ds, &fields, &case["options"]).unwrap();
+            assert_eq!(result["values"].as_array().unwrap().len(), 6170);
+            assert_eq!(result["metrics"], case["metrics"]);
+            for (actual, expected) in [
+                (&result["frames"][0]["points"], &case["first"]),
+                (&result["points"], &case["points"]),
+            ] {
+                let coords = |frame: &Value| -> Vec<Point> {
+                    serde_json::from_value(frame.clone()).unwrap()
+                };
+                let (a, b) = (coords(actual), coords(expected));
+                assert_eq!(a.len(), b.len());
+                for (i, (p, q)) in a.iter().zip(b.iter()).enumerate() {
+                    assert_eq!(p.map(f64::to_bits), q.map(f64::to_bits), "row {i}");
+                }
+            }
+        }
     }
     #[test]
     fn reject_invalid_inputs() {

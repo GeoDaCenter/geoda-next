@@ -20,6 +20,15 @@ async function inspect(name, measured) {
     check(q('#title').textContent === c.title && q('#scope').dataset.scope === c.scope, c.id);
     check(q('#list [aria-current]').hash === '#' + c.id && q('#source').href === c.source, c.id + ' links');
     check(q('#steps').children.length === c.steps.length, c.id + ' steps');
+    const modern = !measured || cases.every((chapter) => chapter.scope === 'ui');
+    const instructions = q('#steps').textContent;
+    if (modern && ['1.01', '1.07', '1.08'].includes(c.id)) {
+      check(['框内', 'Esc', 'Shift', '右键'].every((s) => instructions.includes(s)), c.id + ' brush controls');
+    }
+    if (modern && c.id === '2.11') {
+      check(['Check constraints', 'Clusters → max-p', 'ConvTabu 10', 'AZP-SA'].every(
+        (s) => instructions.includes(s)), 'regionalization instructions');
+    }
     q('summary').click();
     const table = q('tbody');
     check(q('details').open && table.rows.length === Object.keys(c.expected).length, c.id + ' metrics');
@@ -29,7 +38,7 @@ async function inspect(name, measured) {
       if (measured) check(row.cells[2].textContent.length > 0 && key in c.observed, key + ' observed');
     }
     if(!measured||ADVANCED_GUIDE) {
-      const totals=!measured||EXTENDED_GUIDE ? {'1.06':8,'1.21':3,'2.04':5,'2.07':2,'2.08':7,'2.11':6}
+      const totals=!measured||EXTENDED_GUIDE ? {'1.06':8,'1.21':3,'2.04':5,'2.07':2,'2.08':7,'2.11':!measured||REGION_GUIDE?14:6}
         : {'1.06':8,'2.04':3,'2.08':3,'2.11':4};
       const n=totals[c.id]||0;
       const trials=[...doc.querySelectorAll('#trials section')];
@@ -57,13 +66,13 @@ async function inspect(name, measured) {
     await next;
   }
   check(q('#next').disabled && new Set(ids).size === 33, 'incomplete chapters');
-  if(!measured||ADVANCED_GUIDE)check(comparisons===(!measured||EXTENDED_GUIDE?31:18),'comparison total');
+  if(!measured||ADVANCED_GUIDE)check(comparisons===(!measured||REGION_GUIDE?39:EXTENDED_GUIDE?31:18),'comparison total');
   return ids;
 }
 async function run() {
   const bundled = await inspect('guide', false);
   const measured = await inspect('checked', true);
   check(JSON.stringify(bundled) === JSON.stringify(measured), 'chapter order');
-  await post({ passed: true, bundled, measured, ...(ADVANCED_GUIDE?{comparisons:EXTENDED_GUIDE?31:18}:{}) });
+  await post({ passed: true, bundled, measured, ...(ADVANCED_GUIDE?{comparisons:REGION_GUIDE?39:EXTENDED_GUIDE?31:18}:{}) });
 }
 run().catch((e) => post({ error: String(e.stack || e) }));
