@@ -30,11 +30,12 @@ fn bounded_bytes(path: &Path, limit: u64) -> Result<Vec<u8>, String> {
 }
 
 pub fn load(path: &Path) -> Result<Data, String> {
-    load_options(path, None)
+    load_options(path, None, None)
 }
 pub fn load_options(
     path: &Path,
     options: Option<geoda_plot_core::csv::Options>,
+    fields: Option<geoda_plot_core::shapefile::FieldMap>,
 ) -> Result<Data, String> {
     let data = bytes(path)?;
     let ext = path.extension().unwrap_or_default();
@@ -62,11 +63,12 @@ pub fn load_options(
             bytes(&p).map(Some)
         };
         let dbf = companion("dbf")?.ok_or("Missing .dbf attributes beside .shp")?;
-        geoda_plot_core::shapefile::read(
+        geoda_plot_core::shapefile::read_mapped(
             &data,
             &dbf,
             companion("prj")?.as_deref(),
             companion("cpg")?.as_deref(),
+            fields,
         )?
     } else {
         geoda_plot_core::dataset::Dataset::from_geojson(&data)?

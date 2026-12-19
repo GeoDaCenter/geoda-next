@@ -72,10 +72,14 @@ pub(super) fn search(
         return Err("Max-p needs Min Region Size ≥ 2 or a positive minimum sum".into());
     }
     let mut largest = 0;
-    let mut candidates: Vec<(f64, Vec<usize>)> = Vec::new();
+    let mut candidates: Vec<(f64, Vec<usize>, u64)> = Vec::new();
+    let mut counts = vec![];
     for attempt in 0..o.starts {
         let mut rng = Random::new(o.seed + attempt as u64);
         let k = grow(data, graph, &mut rng, work)?;
+        if o.inspect_growth {
+            counts.push(k);
+        }
         if k < largest || k < count || k == 0 {
             continue;
         }
@@ -99,17 +103,30 @@ pub(super) fn search(
             candidates.clear();
             largest = k;
         }
-        if let Some(slot) = candidates.iter_mut().find(|(cost, _)| *cost == s.ss) {
-            slot.1 = s.labels;
+        let candidate = (s.ss, s.labels, o.seed + attempt as u64);
+        if let Some(slot) = candidates
+            .iter_mut()
+            .find(|(cost, _, _)| *cost == candidate.0)
+        {
+            *slot = candidate;
         } else {
-            candidates.push((s.ss, s.labels));
+            candidates.push(candidate);
         }
     }
     candidates.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut best: Option<(Solution, f64)> = None;
-    for (initial, labels) in candidates {
+    let mut finalists = vec![];
+    let mut winner = 0;
+    if o.inspect_growth && candidates.len() > 200_000 / data.len() {
+        return Err("More than 200,000 finalist row assignments. Reduce iterations or turn off Inspect construction.".into());
+    }
+    for (initial, labels, seed) in candidates {
+        let initial_ids = o
+            .inspect_growth
+            .then(|| labels.iter().map(|v| v + 1).collect::<Vec<_>>());
         work.seeds = labels.into_iter().enumerate().collect();
-        let mut rng = Random::new((o.seed as f64 + initial) as u64);
+        let search_seed = (o.seed as f64 + initial) as u64;
+        let mut rng = Random::new(search_seed);
         // Reconstruct the complete solution in source order, like
         // RegionMaker::InitFromRegion, then run the selected optimizer.
         let mut s = construct(data, graph, largest, ids, count, &mut rng, work)?;
@@ -122,12 +139,29 @@ pub(super) fn search(
         if work.min_size > 1 {
             work.min_size += 1;
         }
-        s = improve(s, data, graph, o, &mut rng, work)?;
+        s = if o.serial_sa {
+            anneal83::run(s, data, graph, o, &mut rng, work)?
+        } else {
+            improve(s, data, graph, o, &mut rng, work)?
+        };
         work.floor = floor;
         work.min_size = o.min_size;
+        if let Some(ids) = initial_ids {
+            let end = s.labels.iter().map(|v| v + 1).collect::<Vec<_>>();
+            finalists.push(json!({"seed":seed,"searchSeed":search_seed,"initialSS":initial,"withinSS":s.ss,"initial":ids,"final":end}));
+        }
         if best.as_ref().is_none_or(|(old, _)| s.ss < old.ss) {
+            if o.inspect_growth {
+                winner = finalists.len() - 1;
+            }
             best = Some((s, initial));
         }
+    }
+    if o.inspect_growth {
+        work.growth = Some(
+            json!({"counts":counts,"best":winner,"finalists":finalists,"bound":o.bound,
+            "field":o.bound_field,"minSize":o.min_size,"serial":o.serial_sa}),
+        );
     }
     best.ok_or_else(|| {
         "No feasible Max-p partition. Check bounds and connected components or try more starts."

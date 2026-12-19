@@ -15,6 +15,7 @@ import {MoveWorksheet33} from './MoveWorksheet33.jsx';
 import {Forces71} from './Forces71.jsx';
 import {autoTabu59,prepareSearch59,Search59} from './Search59.jsx';
 import {ZoningSettings,ZoningSummary,zoningDefaults} from './Zoning22.jsx';
+import {GrowthControls87,Growth87} from './Growth87.jsx';
 import { PamSettings, PamSummary, pamDefaults, pamInput } from './Medians18.jsx';
 import { sdohFields } from './Partition18.jsx';
 import { SneSettings, snePresets, sneOptions } from "./SNE18.jsx";
@@ -506,7 +507,9 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
         model: config.id.startsWith('1.') ? 'spatial_tool' : 'cluster_tool',
         method: kind,
         x: centroids ? [] : fields,
-        options: zoning ? (azpOptions||{...options,statistics:true}) : spectral ? {...options,statistics:true,...modeOptions79(modeChoice,options.affinity),...(graphSlot===''?{}:{inspect:+graphSlot})} : kind==='pam' ? {...pamInput(options,pam),...(swaps.length?{swaps}:{})} : tsne ? sneOptions(options,sne) : pca ? pcaOptions : mds && (mdsOptions.inspectFit || fields.length>2 || mdsOptions.localFit || mdsOptions.power || mdsOptions.match || mdsOptions.algorithm!=='classic' || mdsOptions.transform!=='z' || mdsOptions.dimensions!==2)
+        options: zoning ? (azpOptions||{...options,statistics:true,
+          ...(searchSettings.growth?{inspectGrowth:true}:{}),
+          ...(searchSettings.serial&&params.search==='sa'?{serialSa:true}:{})}) : spectral ? {...options,statistics:true,...modeOptions79(modeChoice,options.affinity),...(graphSlot===''?{}:{inspect:+graphSlot})} : kind==='pam' ? {...pamInput(options,pam),...(swaps.length?{swaps}:{})} : tsne ? sneOptions(options,sne) : pca ? pcaOptions : mds && (mdsOptions.inspectFit || fields.length>2 || mdsOptions.localFit || mdsOptions.power || mdsOptions.match || mdsOptions.algorithm!=='classic' || mdsOptions.transform!=='z' || mdsOptions.dimensions!==2)
           ? {...mdsOptions,neighbors:Number(mdsOptions.neighbors),iterations:Number(mdsOptions.iterations),epsilon:Number(mdsOptions.epsilon)} : options,
       });
       if (answer.values && answer.values.length !== data.keys.length) throw Error('Row count changed');
@@ -628,6 +631,8 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
                 change={changes=>{clear();setParams({...params,...changes})}}/>}
               {zoning && <ZoningSettings {...{kind,data,params,schc}} chapter={ceara}
                 change={(changes,init)=>{clear();setSchc(init);setParams({...params,...changes})}}/>}
+              {kind==='maxp' && <GrowthControls87 settings={searchSettings} search={params.search}
+                change={patch=>{clear();updateSearch({...searchSettings,...patch})}}/>}
               <Parameters
                 search59={kind==='azp'?{
                   ...searchSettings,auto:autoTabu59(data.keys.length,params.k),
@@ -786,6 +791,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
             {zoning && result.worksheet && <MoveWorksheet33 w={result.worksheet} selected={active}
               {...{data,onSelect,onPreview,onCancel,mode}}/>}
             {kind==='azp' && result.searchTrace && <Search59 {...{result,data,onSelect}}/>}
+            {kind==='maxp' && result.growth && <Growth87 {...{result,onSelect}} selected={active}/>}
             {zoning && result.statistics && <ZoningSummary {...{data,run,result,onSelect,kind}} selected={active}/>}
             {spectral && result.statistics && <SpectralSummary {...{data,run,result,onSelect}} selected={active}/>}
             {kind==='pam' && result.distances && <PamSummary {...{data,run,result,onSelect,compute}} selected={active}/>}

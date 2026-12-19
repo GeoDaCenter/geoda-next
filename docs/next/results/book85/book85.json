@@ -1,0 +1,60 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/3": {
+      "sections": [
+        "1/3.5",
+        "1/3.5.1",
+        "1/3.5.2"
+      ],
+      "result": {
+        "districts": 9,
+        "source": 77,
+        "methods": [
+          "count",
+          "avg",
+          "min",
+          "max",
+          "sum"
+        ],
+        "exports": [
+          "csv",
+          "dbf",
+          "shp"
+        ],
+        "figure": "https://lanselin.github.io/introbook_vol1/pics/pics03/03_18_chicagodistricttable.png",
+        "match": [
+          "districtno",
+          "AGG_COUNT",
+          "2000_POP",
+          "2010_POP"
+        ],
+        "sample2020": 2708500.0,
+        "figure2020": 2708522,
+        "sampleMinusFigure": [
+          -4.0,
+          -2.0,
+          -2.0,
+          -1.0,
+          -3.0,
+          -3.0,
+          -2.0,
+          -1.0,
+          -4.0
+        ]
+      }
+    }
+  },
+  "negativeControls": 17,
+  "evidence": {
+    "native-visit85": "189491eb289b764e0d3c13a153387007c5c5c426d92a43ab6193fdc398426deb",
+    "web-visit85": "7853b57730c390bec1d5c33b8c732bd4fcd2534593cd44813893b3c48dccae02",
+    "aggregate85": "5c936606250b539e2a81cd4518f86460cfda2f8b1f74ef4d65834366bdf952e0"
+  },
+  "screenshots": {
+    "aggvars85": "f9c999bbe6676e5ab3ef071a4321f265ec7da27cfdb4052629b1635fe6045e17",
+    "dissolvevars85": "cb542cf18a6d06d98bfd9922a4faea563b5783eba799d2b50d8793bfeb3c7698",
+    "districts85": "fe0856da8648a2ed70cb7d7c62245233b0edecad4f1e073d839a81813e1fe086"
+  }
+}

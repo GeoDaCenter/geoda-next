@@ -1,3 +1,4 @@
+import fileTypes from '../shared/formats82.cjs';
 import { arm, advance, inside, outline } from '../shared/rectangle.mjs';
 import { calculatorSpec } from '../shared/rates19.cjs';
 import { shapes, mapTools, rateTools } from '../shared/Brush17.cjs';
@@ -208,8 +209,9 @@ function Workspace({ core, initial, ready }) {
   function openSample(name) {
     sample(name).then(files=>load(files)).catch(report);
   }
-  function choose(add) {
+  function choose(add,type) {
     adding.current = add;
+    input.current.accept=fileTypes.accept(type);
     input.current.click();
   }
   async function pick(files, add) {
@@ -635,7 +637,7 @@ function Workspace({ core, initial, ready }) {
         const result=await packageFile(bytes,layer);
         if(layer===null)return result;
         await load([result]);
-      }} onClose={()=>setPicker(false)} onFiles={files=>pick(files,false)} onFile={()=>choose(false)} onSample={openSample} />}
+      }} onClose={()=>setPicker(false)} onFiles={files=>pick(files,false)} onFile={type=>choose(false,type)} onSample={openSample} />}
       <div className="bar" inert={!!csv}>
         <h1>
           GeoDa <span>Next</span>
@@ -645,7 +647,7 @@ function Workspace({ core, initial, ready }) {
           hidden
           multiple
           type="file"
-          accept=".geojson,.json,.shp,.shx,.dbf,.cpg,.prj,.csv,.tsv,.gdan,.gpkg,.fgb,.gml,.xlsx,.ods,.xls"
+          accept={fileTypes.accept()}
           onChange={(e) => {
             pick([...e.target.files], adding.current);
             adding.current = false;
@@ -749,7 +751,7 @@ function Workspace({ core, initial, ready }) {
       <div inert={loading || !!csv}>
         <MapImage33 key={epoch} epoch={epoch} request={async()=>
           (await core.command({op:'study',epoch,spec:{model:'map_image'}})).result}/>
-        <Layers project={project} mapStatus={theme.mapStyle?.hide_status?null:selected.length} neighborCount={data.neighbors?.length} counts={data.associationCounts} onChange={editLayer} onInvert={()=>command({op:'invert'})} onAdd={() => choose(true)} />
+        <Layers project={project} selectionCount={selected.length} mapStatus={theme.mapStyle?.hide_status?null:selected.length} neighborCount={data.neighbors?.length} counts={data.associationCounts} onChange={editLayer} onInvert={()=>command({op:'invert'})} onAdd={() => choose(true)} />
       </div>
       {error && (
         <div className="alert" role="alert">

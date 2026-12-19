@@ -29,5 +29,5 @@ contextBridge.exposeInMainWorld('geo', {
   ready: () => ipcRenderer.send('ready'),
   committed: (revision, selected) => ipcRenderer.send('commit', revision, selected),
   theme: (epoch, settings) => ipcRenderer.send('theme', epoch, settings),
-  action: (name, epoch, base) => ipcRenderer.send('action', name, epoch, base),
+  action: (name, epoch, base, fileType) => ipcRenderer.send('action', name, epoch, base, fileType),
 });

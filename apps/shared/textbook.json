@@ -94,6 +94,19 @@
     "可用二维 Shapefile 或 GeoJSON。缺失坐标系时要手选。"
   ],
   [
+    "1/2",
+    "ChicagoCCA",
+    "选择 GIS 文件格式并打开压缩的图层",
+    "File → Open → File → Input file",
+    "选择 ESRI Shapefile。用 Browse 打开 Chicago82.zip，检查第 1 行 Douglas。再打开 Cars82.zip，或直接把它拖入对话框。",
+    "77 个社区，第 1 行 ID 为 35，人口为 21,325。1,412 个事件点中第 1 行 ID 为 12243012。这两份练习包使用原始几何和部分属性。",
+    "支持一个 ZIP 内一个二维点或面图层。GeoDa Next 导出包可还原键和字段名，普通压缩包沿用 DBF 字段名。",
+    [
+      "Chicago82.zip",
+      "Cars82.zip"
+    ]
+  ],
+  [
     "1/3",
     "ChicagoCCA",
     "从社区合并到区",
@@ -157,6 +170,27 @@
     "Tools → Shape → Create Grid → Spatial Join",
     "用 Chicago77.shp 和 Chicago77.prj 定义 10 行、5 列的格网。激活格网层，选择 Carjackings 作为点来源，做 Spatial Count，再查看零值格。",
     "1,412 条记录全部落入格网，19 格没有记录，最多的一格有 246 条。"
+  ],
+  [
+    "1/3",
+    "ChicagoCCA",
+    "缩放到选区并调整关联点大小",
+    "Map Layer Settings → Zoom to Selected",
+    "打开 Layers81.gdan，在图层列表右键选择 Zoom to Selected，再用 Layer Full Extent 恢复范围。右键点图层，把 Change Point Radius 调为 7。切换激活层检查关联选区。",
+    "选中的 14 个社区联动 297 条劫车记录。返回社区层，14 个社区仍然选中。",
+    "14 个社区的 ID 从教材图 3.23 的高亮边界读取，也用图示选框和平均中心点独立核对。正文没有列出这组 ID。",
+    [
+      "Layers81.gdan"
+    ]
+  ],
+  [
+    "1/3",
+    "ChicagoCCA",
+    "按九个地区合并人口数据",
+    "Table → Aggregate / Tools → Dissolve",
+    "按 districtno 分组，双击或用箭头移入 2000_POP、2010_POP、TOT_POP，选择 Sum，比较汇总表和合并后的地图。",
+    "77 个社区组成 9 区，AGG_COUNT 合计 77。各区的 2000_POP、2010_POP 与图 3.18 相符。",
+    "当前官方数据 TOT_POP 汇总为 2,708,500，图 3.18 合计为 2,708,522。相差 22 人，两个版本分别保留。"
   ],
   [
     "1/4",
@@ -624,6 +658,14 @@
     "连接方式只影响已显著核心的分组，权重矩阵和显著性检验保持不变。"
   ],
   [
+    "1/18",
+    "ChicagoSDOH",
+    "哪些近邻匹配也通过了局部 Geary 检验",
+    "Space → Local Neighbor Match Test",
+    "变量选 ChldPvt14、EP_CROWD、EP_UNINSUR，使用 EPSG 3435。查看双重匹配后与 Multivariate Local Geary 比较。设 99,999 次置换，启用 Bonferroni。依次选 Both 和 Match only。",
+    "10 个匹配地区中 6 个通过校正后的 Geary 检验，另外 4 个可以逐一查看各自的 10 条邻接记录。仅 Geary 显著的有 17 个。"
+  ],
+  [
     "1/19",
     "ChicagoSDOH",
     "识别分位数内的局部相邻关系",
@@ -1007,6 +1049,15 @@
     "先运行 SCHC 并保存 CLschc。以指定种子 123456789 依次试用 Tabu、Simulated Annealing 和 ARiSeL，再用 CLschc 作为 Initial Regions。逐步选取迁移对象并核对组内平方和。",
     "Tabu 第 17 步和退火第 4 步分别定位 2308609 和 2303709。和初始区域相比，手动案例中有 26 个市镇重新分配。",
     "三组贪心和 Tabu 最终划分及九个初始值与原版参考一致。退火终值与教材和原版仍有差异。"
+  ],
+  [
+    "2/11",
+    "Ceara",
+    "用原版顺序回放模拟退火",
+    "Clusters → AZP → Simulated Annealing",
+    "先以 Queen 权重、Ward 法形成 12 区，保存 CLschc。切换 AZP，勾选 Use GeoDa serial search order，种子取 123456789。对比起始方案、5 次迭代和降温系数 0.8，再改用 ARiSeL 50 次或 CLschc 起步。",
+    "默认参数下组间与总离差之比为 0.414391；在本练习最后两步分别得到 0.468780 和 0.503154。点温度轨迹检查单个候选区。",
+    "串行顺序按固定版本 C++ 和 Boost 验证。随机更新结果依赖编译环境和起始参数。"
   ],
   [
     "2/12",

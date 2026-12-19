@@ -21,6 +21,9 @@ export const formats = {
   '%d/%m/%Y': 'DD/MM/YYYY',
   '%Y-%m-%d': 'YYYY-MM-DD',
   '%Y-%m-%d %H:%M:%S': 'YYYY-MM-DD HH:mm:ss',
+  '%Y%m%d%H%M%S': 'YYYYMMDDHHmmss',
+  '%H:%M:%S': 'HH:mm:ss',
+  '%I:%M:%S %p': 'hh:mm:ss AM/PM',
 };
 
 export function dateFormula(column, format, part) {

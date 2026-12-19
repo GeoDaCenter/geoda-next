@@ -7,7 +7,9 @@ const format=n=>n.toLocaleString('en-US');
 function Appearance({layer,edit}) {
   const [fill,setFill]=useState(layer.appearance?.fill||null);
   const [outline,setOutline]=useState(layer.appearance?.outline||[37,72,106]);
-  const [visible,setVisible]=useState(layer.appearance?.visible??true);
+  const [visible,setVisible]=useState(layer.appearance?.visible??layer.polygons);
+  const [radius,setRadius]=useState(layer.appearance?.radius??'');
+  const invalid=radius!=='' && (!Number.isInteger(+radius) || +radius<1 || +radius>32);
   const [boundary,setBoundary]=useState(layer.appearance?.boundary||false);
   const [opacity,setOpacity]=useState(layer.opacity);
   return <div className="layer-properties">
@@ -22,7 +24,7 @@ function Appearance({layer,edit}) {
       <input id="overlay-opacity" type="range" min="0" max="1" step=".01" value={opacity}
         disabled={boundary} onChange={e=>setOpacity(e.target.valueAsNumber)}/>
     </label>
-    {layer.polygons && <>
+    <>
       <label>
         Change Outline Color
         <input id="overlay-outline" type="color" value={hex(outline)}
@@ -32,15 +34,21 @@ function Appearance({layer,edit}) {
         <input id="overlay-visible" type="checkbox" checked={visible} disabled={boundary}
           onChange={e=>setVisible(e.target.checked)}/> Outline Visible
       </label>
-      <label>
+      {layer.polygons?<label>
         <input id="overlay-boundary" type="checkbox" checked={boundary}
           onChange={e=>{setBoundary(e.target.checked);if(e.target.checked) setVisible(true);}}/>
         Only Map Boundary
-      </label>
-    </>}
+      </label>:<label>
+        Change Point Radius
+        <input type="number" id="overlay-radius" min="1" step="1" max="32" placeholder="Auto"
+          style={{width:'68px'}} value={radius} aria-invalid={invalid} onChange={e=>setRadius(e.target.value)}/> px
+        {invalid && <small role="alert">Enter a whole number from 1 to 32, or leave blank for Auto.</small>}
+      </label>}
+    </>
     <div className="layer-buttons">
       <button type="button" id="overlay-reset" onClick={()=>edit('appearance',{opacity:1,style:null})}>Reset</button>
-      <button type="button" id="overlay-apply" onClick={()=>edit('appearance',{opacity,style:{fill,outline,visible,boundary}})}>Apply style</button>
+      <button type="button" id="overlay-apply" disabled={invalid}
+        onClick={()=>edit('appearance',{opacity,style:{fill,outline,visible,boundary,...(radius===''?{}:{radius:+radius})}})}>Apply style</button>
     </div>
   </div>;
 }
@@ -89,9 +97,79 @@ function Association({active,source,layer,link,count,edit}) {
   </div>;
 }
 
+function LayerMenu({menu,layer,source,link,picked,edit,dismiss,confirm}) {
+  const ref=useRef(null);
+  const current=layer.active;
+  useLayoutEffect(()=>{
+    const el=ref.current;
+    const {width,height}=el.getBoundingClientRect();
+    el.style.left=Math.max(5,Math.min(menu.x,window.innerWidth-width-5))+'px';
+    el.style.top=Math.max(5,Math.min(menu.y,window.innerHeight-height-5))+'px';
+    el.querySelector('button:enabled')?.focus();
+    function outside(e){if(!el.contains(e.target))dismiss();}
+    document.addEventListener('pointerdown',outside,true);
+    return ()=>document.removeEventListener('pointerdown',outside,true);
+  },[menu]);
+  function move(e) {
+    if(e.key==='Escape'){
+      e.preventDefault();
+      e.stopPropagation();
+      dismiss();
+      document.querySelector('[data-layer="'+menu.index+'"]')?.focus();
+      return;
+    }
+    if(e.key==='Tab'){dismiss();return;}
+    if(!['ArrowUp','ArrowDown','Home','End'].includes(e.key))return;
+    e.preventDefault();
+    const items=Array.from(ref.current.querySelectorAll('button:enabled'));
+    const idx=items.indexOf(document.activeElement);
+    items[e.key==='Home'?0:e.key==='End'?items.length-1:
+      (idx+items.length+(e.key==='ArrowUp'?-1:1))%items.length]?.focus();
+  }
+  function item(id,text,run,disabled=false){
+    return <button type="button" role="menuitem" id={'layer-menu-'+id}
+      disabled={disabled} onClick={()=>{dismiss();run();}}>{text}</button>;
+  }
+  // Style and key edits are reviewed together in the settings panel.
+  function focus(id,toggle=false,requires=null) {
+    const el=document.getElementById(id);
+    if(requires && el.disabled)document.getElementById(requires).click();
+    requestAnimationFrame(()=>{
+      if(toggle)el.click();
+      el.focus();
+      el.scrollIntoView({block:'nearest'});
+    });
+  }
+  return <div className="layer-menu" role="menu" aria-label={layer.name} ref={ref} onKeyDown={move}>
+    {layer.epsg>0 && <>
+      {item('full','Layer Full Extent',()=>edit('fitlayer',null,menu.index),!layer.visible)}
+      {item('zoom','Zoom to Selected',()=>edit('fitselection',null,menu.index),!layer.visible||!picked)}
+      {!current && source.epsg>0 && <>
+        <hr/>
+        {item('associate','Set Highlight Association…',()=>focus('associate-field'))}
+        {item('clear','Clear Highlight Association',()=>edit('clear_association'),!link)}
+        {item('color','Change Associate Line Color…',()=>focus('associate-color',false,'associate-lines'),!link)}
+      </>}
+      {!current && <>
+        <hr/>
+        {item('fill','Change Fill Color…',()=>focus('overlay-fill',false,'overlay-boundary'))}
+        {item('outline','Change Outline Color…',()=>focus('overlay-outline',false,'overlay-visible'))}
+        {item('visible','Outline Visible',()=>focus('overlay-visible',true,'overlay-boundary'))}
+        {layer.polygons?item('boundary','Only Map Boundary',()=>focus('overlay-boundary',true))
+          :item('radius','Change Point Radius…',()=>focus('overlay-radius'))}
+      </>}
+      <hr/>
+    </>}
+    {item('show',layer.visible?'Hide':'Show',()=>edit('visible',!layer.visible,menu.index))}
+    {!current && item('activate','Make Current',()=>edit('activate'))}
+    {!current && item('remove','Remove…',confirm)}
+  </div>;
+}
+
 // The active domain is independent of paint order. Only inactive layer
 // styles are exposed here. The active layer keeps its own thematic legend.
-export function LayerSettings({project,counts,onChange,close}) {
+export function LayerSettings({project,counts,selectionCount,onChange,close}) {
+  const [menu,setMenu]=useState(null);
   const dialog=useRef(null);
   const drag=useRef(null);
   const {layers,associations=[]}=project;
@@ -114,7 +192,14 @@ export function LayerSettings({project,counts,onChange,close}) {
     el.showModal();
     return ()=>{el.close();window.geo?.expandSpatial?.(false);};
   },[]);
+  function context(e,i) {
+    e.preventDefault();
+    choose(i);
+    const box=e.currentTarget.getBoundingClientRect();
+    setMenu({index:i,x:e.clientX||box.left+30,y:e.clientY||box.bottom});
+  }
   function choose(i) {
+    setMenu(null);
     if(i!==active) {setSelected(i);setRemove(false);}
   }
   return <dialog ref={dialog} id="layer-settings-dialog" aria-labelledby="map-settings-title" onCancel={close}>
@@ -132,6 +217,12 @@ export function LayerSettings({project,counts,onChange,close}) {
       #layer-settings-dialog label {display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-start;overflow-wrap:anywhere}
       #layer-settings-dialog select {width:100%;display:block;overflow:hidden;text-overflow:ellipsis}
       #layer-settings-dialog button {min-height:29px;height:auto;white-space:normal;padding:5px 8px}
+      #layer-settings-dialog .layer-menu {position:fixed;z-index:5;display:grid;background:white;padding:5px;
+        max-height:calc(100vh - 24px);max-width:calc(100vw - 24px);overflow:auto;box-sizing:border-box;
+        border-radius:8px;border:1px solid #b5c9d8;box-shadow:0 7px 23px #1b344b33}
+      #layer-settings-dialog .layer-menu button {justify-content:flex-start;border:0;cursor:pointer}
+      #layer-settings-dialog .layer-menu button:focus {background:#e5f5f1;color:#07504e}
+      #layer-settings-dialog .layer-menu hr {height:1px;border:none;background:#d9e4eb;width:100%;margin:3px 0}
       #layer-settings-dialog .layer-primary {background:#086d6c;color:white;border-color:#086d6c}
       #layer-settings-dialog .layer-buttons {display:flex;gap:6px;flex-wrap:wrap}
       #layer-settings-dialog .layer-stack {display:grid;gap:4px;max-height:245px;overflow:auto}
@@ -160,7 +251,9 @@ export function LayerSettings({project,counts,onChange,close}) {
           {order.map(i=>{
             const l=layers[i],current=i===active;
             return <button key={i} type="button" draggable data-layer={i} data-current={current} aria-pressed={i===target}
-              onClick={()=>choose(i)} onContextMenu={e=>{e.preventDefault();choose(i);}}
+              aria-haspopup="menu" aria-expanded={menu?.index===i}
+              onClick={()=>choose(i)} onContextMenu={e=>context(e,i)}
+              onKeyDown={e=>{if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')) context(e,i);}}
               onDragStart={e=>{drag.current=i;e.dataTransfer.setData('text/plain',String(i));}}
               onDragEnd={()=>{drag.current=null;}}
               onDragOver={e=>e.preventDefault()}
@@ -173,7 +266,13 @@ export function LayerSettings({project,counts,onChange,close}) {
             </button>;
           })}
         </div>
-        <small>Drag to reorder, or select a layer to edit its settings.</small>
+        <small>Drag to reorder. Right-click a layer for options or press Shift + F10.</small>
+        {menu && <LayerMenu {...{menu,source,link,edit}} layer={layers[menu.index]}
+          picked={menu.index===active?selectionCount:link?count?.related:layer.selected}
+          dismiss={()=>setMenu(null)} confirm={()=>{
+            setRemove(true);
+            requestAnimationFrame(()=>document.getElementById('layer-confirm-remove')?.focus());
+          }}/>}
         {layer && <>
           <label>Select layer
             <select id="associate-layer" value={target} onChange={e=>choose(+e.target.value)}>
@@ -185,7 +284,7 @@ export function LayerSettings({project,counts,onChange,close}) {
             <button type="button" disabled={!target} onClick={()=>edit('down')}>Move down</button>
             <button type="button" onClick={()=>edit('visible',!layer.visible)}>{layer.visible?'Hide':'Show'}</button>
             <button type="button" onClick={()=>edit('activate')}>Make Current</button>
-            <button type="button" onClick={()=>remove?edit('remove'):setRemove(true)}>{remove?'Confirm removal':'Remove'}</button>
+            <button type="button" id="layer-confirm-remove" onClick={()=>remove?edit('remove'):setRemove(true)}>{remove?'Confirm removal':'Remove'}</button>
           </div>
         </>}
       </div>

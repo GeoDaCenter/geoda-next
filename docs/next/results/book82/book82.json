@@ -1,0 +1,41 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/2": {
+      "sections": [
+        "1/2.2.1",
+        "1/2.2.1.1",
+        "1/2.2.1.2",
+        "1/2.2.1.4"
+      ],
+      "result": {
+        "ChicagoCCA": {
+          "count": 77,
+          "vertices": 52641,
+          "first": "35",
+          "columns": 5
+        },
+        "Carjackings": {
+          "count": 1412,
+          "vertices": 1412,
+          "first": "12243012",
+          "columns": 4
+        }
+      }
+    }
+  },
+  "negativeControls": 10,
+  "evidence": {
+    "native-visit82": "250087e317905e7d4989f8f3a94a088f9159b8dc40ea811b8ce36e76e7da69e0",
+    "web-visit82": "c77038449de39ee35d2a5bfc61909987f72129925b539351e7c399a0152f374c",
+    "shape82": "2aa0b9496ad5420473093e667f1ec8b5b01621563a3fe989ab5013c6ce49c227",
+    "Chicago82.zip": "4b6ad3e45e579a461391b210d1e6a345d69eef0f5747b9371a3282ce75e1046c",
+    "Cars82.zip": "5c379d6a7cfe2aa4f220e7ac96a50b2332efd5b53797c538db776ccfe67b3b90"
+  },
+  "screenshots": {
+    "format82": "93bb0e50f39eaa1b9e1b2e246e681eb9a05b0783116f3190c695249684ef0890",
+    "communities82": "492bb459d21ced26bbd3276b3a8ecba33c19be212ed2526aa57b41fabf959c6d",
+    "points82": "b004155a5c30c106b5cb2768a210ced7b5d6b05761ad4c91dc652ec354cb1b58"
+  }
+}

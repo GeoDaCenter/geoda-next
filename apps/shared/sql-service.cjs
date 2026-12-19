@@ -13,7 +13,10 @@ module.exports = function service(createEngine, reply) {
   return async (message) => {
     const { op, layers, files, sql } = message;
     try {
-      if (op === 'read') {
+      if (op === 'read' && message.options?.shapeZip) {
+        if(files.length!==1)throw Error('Open one Shapefile ZIP at a time.');
+        reply({result:await require('./archive82.cjs').readShapeZip(files[0].bytes)});
+      } else if (op === 'read') {
         engine = await createEngine();
         reply({result:await engine.readSpatial(files,message.options)});
       } else if (op === 'batch') {

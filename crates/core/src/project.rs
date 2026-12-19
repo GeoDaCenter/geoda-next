@@ -317,6 +317,7 @@ impl Data {
                 "epsg":d.table.dataset().epsg,"active":l.data.is_none()});
                 if self.layers.len()>1 {
                     layer["fields"]=json!(d.table.dataset().columns);
+                    if l.data.is_some() {layer["selected"]=json!(d.table.store.count());}
                     layer["polygons"]=json!(!d.polygons.is_empty());
                     if let Some(style)=&d.appearance {layer["appearance"]=json!(style);}
                 }
@@ -458,13 +459,12 @@ impl Data {
                 if i!=active { return Err("Select the active map first.".into()); }
                 self.theme.change_style(value)?;
             }
+            "fitlayer" | "fitselection" => self.fit_layer(i, action == "fitselection")?,
             "appearance" => {
                 let source=self.layers[i].data.as_mut().ok_or("Style the current map through its legend.")?;
                 let opacity=value.get("opacity").and_then(Value::as_f64).filter(|v|(0.0..=1.0).contains(v)).ok_or("Invalid opacity.")?;
                 let style:Option<crate::association18::Appearance>=serde_json::from_value(value["style"].clone()).map_err(|_|"Invalid layer style.")?;
-                if style.as_ref().is_some_and(|s|s.boundary && (source.polygons.is_empty()||!s.visible)) {
-                    return Err("A map boundary requires visible polygon outlines.".into());
-                }
+                if let Some(s)=&style {s.validate(source)?;}
                 source.appearance=style;
                 self.layers[i].opacity=opacity as f32;
             }
@@ -634,9 +634,7 @@ impl Data {
             }
             let mut d = Self::new(l.name, Dataset::from_snapshot(l.dataset)?)?;
             d.layers.clear();
-            if l.appearance.as_ref().is_some_and(|s|s.boundary && (d.polygons.is_empty()||!s.visible)) {
-                return Err("Invalid boundary style.".into());
-            }
+            if let Some(s)=&l.appearance {s.validate(&d)?;}
             d.appearance=l.appearance;
             d.weights22=l.weights22;
             d.weights22.validate(d.table.dataset())?;

@@ -1,6 +1,8 @@
 """Generate Chapter 19 C++ references without opening a GeoDa project.
 
-Run python3 -B tests/reference/lisa29.py runs/lisa29/ref. The two methods
+Run python3 -B tests/reference/lisa29.py runs/lisa29/ref [--full].
+--full computes the 99,999-draw reference and records the Queen graph.
+The two methods
 which normally access a wx Project run on in-memory, complete data.
 """
 from pathlib import Path
@@ -86,6 +88,10 @@ driver=driver[:driver.index('    a.CalcPseudoP_range')] +r'''
     return 0;
 }
 '''
+full='--full' in sys.argv
+if full:
+    driver=legacy.once(driver,'if(reps>999 && fields!=std::vector<int>{3})continue;','')
+    driver=legacy.once(driver,'if(reps>999){','if(false){')
 exe=legacy.compile_reference(driver)
 source=tmp/'chicago.txt'
 with source.open('w') as f:
@@ -102,7 +108,7 @@ with source.open('w') as f:
         print(*(r['properties'][field] for r in rows),file=f)
 target=tmp/'lisa.txt'
 seed=123456789
-perms=999
+perms=99999 if full else 999
 subprocess.run([exe,source,'queen',str(perms),str(seed),'0.05',tmp/'chicago.gal',target],cwd=tmp,timeout=80,check=True)
 sources=['Explore/MLJCCoordinator.cpp','Explore/LisaCoordinator.cpp','Explore/AbstractCoordinator.cpp','GenUtils.cpp','ShapeOperations/PolysToContigWeights.cpp','ShapeOperations/GalWeight.cpp']
 out=dict(revision=subprocess.check_output(['git','-C',legacy.old,'rev-parse','HEAD'],text=True).strip(),
@@ -115,6 +121,17 @@ for j,name in enumerate(['hisp','blk','hispBlk','blkHisp','blkCar','top','mixed'
     p=[float(r[2]) if count else None for r,count in zip(case,local)]
     out['cases'][name]=dict(local=local,p=p)
     print(name,sum(v is not None and v<=.05 for v in p))
+if full:
+    gal=(tmp/'chicago.gal').read_text().splitlines()
+    assert int(gal[0])==len(rows)
+    out['queen']=[]
+    for i in range(len(rows)):
+        slot,degree=map(int,gal[2*i+1].split())
+        neighbors=sorted(int(j)-1 for j in gal[2*i+2].split())
+        assert slot==i+1 and len(neighbors)==degree
+        out['queen'].append(neighbors)
+    Path(__file__).with_name('lisa88-legacy.json').write_text(json.dumps(out,allow_nan=False)+'\n')
+    sys.exit(0)
 # Recheck the cross-map claim of Figure 19.6. Reuse the independent, PROJ-based
 # six nearest neighbors from Figure 18.3, including identical source row order.
 graph=json.loads(Path(__file__).with_name('lisa28-legacy.json').read_bytes())

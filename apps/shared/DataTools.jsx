@@ -1,10 +1,13 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { quoted, spatialFiles, tableQuery, toolPreview, vectorFiles } from './DataTools.mjs';
-import { Export17 } from './Export17.jsx';
+import { Export17, writeFile } from './Export17.jsx';
+import { Aggregate85 } from './Aggregate85.jsx';
 import { LayerChoice,initialLayer } from './Database45.jsx';
 import { MergeSettings } from './Merge17.jsx';
 import { initialMerge, mergePreview } from './Merge17.mjs';
 import { Calculator17 } from './Calculator17.jsx';
+import { Calculation96 } from './Calculation96.jsx';
+import { profile96 } from './calculation96.mjs';
 import { LagDetail69 } from './Lag69.jsx';
 import { allTimes, seriesPreview, seriesPlan } from './table32.mjs';
 import { rateFields } from './rates19.cjs';
@@ -54,8 +57,12 @@ function Insert({ label, entries, insert }) {
 
 function Calculator({ tables, client, stats, field, setField, expression, setExpression, settings, update, warning }) {
   const editor = useRef(null);
-  const [dateColumn, setDateColumn] = useState('');
-  const [dateFormat, setDateFormat] = useState('%m/%d/%Y %I:%M:%S %p');
+  const {dateColumn='',dateFormat='%m/%d/%Y %I:%M:%S %p',datePart=''}=settings;
+  function changeDate(patch) {
+    const next={mode:'date',dateColumn,dateFormat,datePart,...patch};
+    update(next);
+    if(patch.datePart&&(!field||field===datePart))setField(patch.datePart);
+  }
   function insert(text) {
     const el = editor.current;
     const start = el.selectionStart;
@@ -112,30 +119,25 @@ function Calculator({ tables, client, stats, field, setField, expression, setExp
         <summary hidden>Date &amp; Time</summary>
         <div className="tool-insert">
           <label>Variable
-            <select id="calc-date-column" value={dateColumn} onChange={e=>setDateColumn(e.target.value)}>
+            <select id="calc-date-column" value={dateColumn} onChange={e=>changeDate({dateColumn:e.target.value})}>
               <option value="">Choose a date column</option>
               {fields.filter(c=>!c.type.startsWith('GEOMETRY')).map(c=>
                 <option key={c.name} value={c.name}>{c.name}</option>)}
             </select>
           </label>
           <label>Input format
-            <select id="calc-date-format" value={dateFormat} onChange={e=>setDateFormat(e.target.value)}>
+            <select id="calc-date-format" value={dateFormat} onChange={e=>changeDate({dateFormat:e.target.value})}>
               {options(formats)}
             </select>
           </label>
           <label>Extract
-            <select id="calc-date-part" value="" disabled={!dateColumn} onChange={e=>{
-              const part=e.target.value;
-              if(!part) return;
-              setExpression(dateFormula(dateColumn, dateFormat, part));
-              if(!field || dates.includes(field)) setField(part);
-            }}>
-              <option value="">Use function…</option>
-              {dates.map(p=><option key={p}>{p}</option>)}
+            <select id="calc-date-part" value={datePart} disabled={!dateColumn} onChange={e=>changeDate({datePart:e.target.value})}>
+              <option disabled value="">Use function…</option>
+              {dates.map(p=><option key={p} value={p}>Get {p}</option>)}
             </select>
           </label>
         </div>
-        <small>Choosing a function replaces the expression. Unrecognized dates become missing values.</small>
+        <small>Select a value in the preview to highlight matching records. Unrecognized dates become missing values.</small>
       </details>}
       {['expression','date'].includes(settings.mode) && <label className="tool-wide">
         Expression
@@ -145,7 +147,10 @@ function Calculator({ tables, client, stats, field, setField, expression, setExp
           ref={editor}
           spellCheck={false}
           rows={2}
-          onChange={(e) => setExpression(e.target.value)}
+          onChange={(e) => {
+            if(settings.mode==='date')update({mode:'expression'});
+            setExpression(e.target.value);
+          }}
           placeholder={'e.g. ' + quoted(fields.find((c) => c.numeric)?.name ?? 'x') + ' * 2'}
         />
       </label>}
@@ -235,6 +240,8 @@ function Preview({ stats, client, result, busy, fail }) {
         Preview · {format(result.rows.length)} of {format(result.count)} rows
         {result.linked ? ' · ' + format(selected) + ' selected in source' : ' · Unlinked'}
       </p>
+      {result.profile&&<Calculation96 profile={result.profile} {...{active,ready}}
+        select={slots=>Promise.resolve(client.selectSlots({epoch,base:rev,mode:'replace',slots})).catch(fail)}/>}
       {result.lagSteps&&<LagDetail69 steps={result.lagSteps} apply={result.apply} {...{epoch,client,active,ready}}
         select={slots=>Promise.resolve(client.selectSlots({epoch,base:rev,mode:'replace',slots})).catch(fail)}/>}
       {result.assigned && <p id="join-summary">
@@ -253,7 +260,7 @@ function Preview({ stats, client, result, busy, fail }) {
           <tr>
             <th>{result.groupLabel || 'Key'}</th>
             <th>{result.columns[1]}</th>
-            {result.detail && <th>Source rows</th>}
+            {result.detail && <th>{result.groupLabel?'AGG_COUNT':'Source rows'}</th>}
             {result.metric && <th>{result.metric}</th>}
             {result.extra?.map(label=><th key={label}>{label}</th>)}
           </tr>
@@ -307,12 +314,17 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
   const [expression, setExpression] = useState('');
   const [settings, setSettings] = useState({mode:'expression'});
   let calculated = expression, warning = '';
+  if(tool==='calculate'&&settings.mode==='date'){
+    const {dateColumn,dateFormat,datePart}=settings;
+    calculated=dateColumn&&datePart?dateFormula(dateColumn,dateFormat,datePart):'';
+  }
   const rates=tool==='calculate' && ['rates','lag'].includes(settings.mode);
   if (tool==='calculate' && !rates && !['expression','date'].includes(settings.mode)) {
     try { calculated = formula(settings); }
     catch (e) { warning = e.message; calculated = ''; }
   }
   function update(next) {
+    if(settings.mode==='date'&&next.mode==='expression')setExpression(calculated);
     if (next.mode==='rates' && (!field.trim() || (rates && field===rateFields[settings.op])))
       setField(rateFields[next.op]);
     if (next.mode==='lag' && (!field.trim() || field===rateFields[settings.op] || field==='W_'+settings.x))
@@ -345,6 +357,19 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
   const groupTable = tool === 'group';
   const grouped = groupTable || (spatial && method === 'dissolve');
   const [extra, setExtra] = useState([]);
+  const [groupFields,setGroupFields]=useState([]);
+  const [saveName,setSaveName]=useState('Aggregate');
+  const [saved,setSaved]=useState('');
+  function pickGroupFields(fields){
+    setGroupFields(fields);
+    setResult(null);
+    setError('');
+    setSaved('');
+  }
+  function chooseKey(key){
+    setGroup(key);
+    pickGroupFields(groupFields.filter(f=>f!==key));
+  }
   const relation = join || (spatial && method === 'aggregate');
   const allLayers = stats.project?.layers || [];
   const projectLayers = allLayers.filter((l) => !l.active);
@@ -403,13 +428,16 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
     ? allLayers.find((l) => l.active)
     : projectLayers[Number(active?.name.slice(6)) - 1];
   const numeric = (grouped ? main : active)?.columns.filter((c) => c.numeric) ?? [];
-  const variable = numeric.find((c) => c.name === column)?.name ?? numeric[0]?.name;
+  const groupOptions=numeric.map(c=>c.name).filter(f=>f!==group);
+  const measures=groupFields.filter(f=>groupOptions.includes(f));
+  const variable = grouped?measures[0]:numeric.find((c) => c.name === column)?.name ?? numeric[0]?.name;
   const ready = !busy && tables.length > 0;
   const byOrder=join&&aggregate==='assign'&&recordOrder;
   const problems=invalidNames(metrics,main?.columns||[]);
   const canPreview =
     !data && !database && ready && (merging ? !!merge?.fields.length && (!merge.stack||!!merge.name?.trim()) : mixed ? metrics.length>0&&!problems.some(Boolean) : groupTable || !!field.trim()) &&
     (!(join || overlay) || !!active) &&
+    (!grouped || aggregate==='count' || measures.length<=510) &&
     (!(relation || grouped) || aggregate === 'count' || byOrder || !!variable) &&
     (!(spatial && method === 'buffer') || (Number.isFinite(+distance) && +distance !== 0)) &&
     (!layer || statement) &&
@@ -499,12 +527,27 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
     });
   }
 
+  function saveGroups(format) {
+    if(!grouped||!canPreview)return;
+    const base=(spatial?field:saveName).trim().replace(/\.(?:csv|dbf|zip|shp)$/i,'');
+    setSaved('');
+    execute(async current=>{
+      if(!base||/[\x00-\x1f\x7f/\\:]/.test(base)||base.startsWith('.')||new TextEncoder().encode(base).length>200)
+        throw Error('Choose a file name without a path, up to 200 bytes.');
+      const output=await request({op:'aggregateExport',format,aggregate,group,column:variable,
+        additional:aggregate==='count'?[]:measures.slice(1)});
+      if(!current())return;
+      const info=await writeFile(output,base,epoch,null);
+      if(current())setSaved(info+' · '+output.rows+' rows');
+    });
+  }
+
   function preview() {
     if (!canPreview || busy) return;
-    const additional = extra.filter(c=>c!==variable);
+    const additional = grouped ? (aggregate==='count'?[]:measures.slice(1)) : extra.filter(c=>c!==variable);
     if (groupTable) {
       try {
-        const plan=groups({group,aggregate,column:variable,additional},main.columns);
+        const plan=groups({group,aggregate,column:variable,additional,original:true},main.columns);
         openSql(plan.sql,true);
       } catch (e) { fail(e); }
       return;
@@ -537,7 +580,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
         ? {
             method, name,
             ...(overlay && { table: active.name }),
-            ...(grouped && { group: group || undefined, additional }),
+            ...(grouped && { group: group || undefined, additional, original:true }),
             ...(method === 'buffer' && { distance: +distance, units: units || undefined }),
             ...(relation && { predicate }),
             ...((grouped || relation) && { aggregate, column: aggregate === 'count' ? undefined : variable }),
@@ -561,6 +604,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
       const multiple=join && result.fields;
       const next = merging && !merge.stack ? mergePreview(result,stats.rows)
         : toolPreview(multiple?{...result,...result.fields[0]}:result, stats.rows);
+      if(tool==='calculate')next.profile=profile96(result,settings);
       if (result.stack) {
         next.stack=result.stack;
         next.detail=result.preview;
@@ -590,7 +634,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
   }
 
   async function apply() {
-    if (!result || busy) return;
+    if (!result || busy || result.profile?.emptyDate) return;
     setSaving(true);
     try {
       await execute(async () => {
@@ -655,14 +699,15 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
           onChange={() => {
             setResult(null);
             setError('');
+            setSaved('');
           }}
         >
           {spatial && (
-            <SpatialSettings {...{ method, changeMethod, group, setGroup, distance, setDistance, units, setUnits }}
+            <SpatialSettings {...{ method, changeMethod, group, setGroup:chooseKey, distance, setDistance, units, setUnits }}
               columns={main?.columns || []} />
           )}
-          {groupTable && <label>Group by
-            <select id="aggregate-group" value={group} onChange={e=>setGroup(e.target.value)}>
+          {groupTable && <label>Select key
+            <select id="aggregate-group" value={group} onChange={e=>chooseKey(e.target.value)}>
               <option value="">All observations</option>
               {main?.columns.filter(c=>!c.type.startsWith('GEOMETRY') && c.name!=='__geoda_id')
                 .map(c=><option key={c.name}>{c.name}</option>)}
@@ -814,13 +859,13 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
           {!mixed&&(relation || grouped) && (
             <>
               <label>
-                Operation
+                {grouped?'Method':'Operation'}
                 <select id="join-aggregate" value={aggregate} onChange={(e) => setJoinOperation(e.target.value)}>
-                  {options(grouped ? { ...summaries, count: 'Count features' }
+                  {options(grouped ? {count:'Count',avg:'Average',max:'Max',min:'Min',sum:'Sum',median:'Median',stddev:'Std. deviation'}
                     : join ? {...(pointAssign && {assign:'Spatial Assign'}),...summaries,count:'Spatial Count'} : summaries)}
                 </select>
               </label>
-              <label>
+              {!grouped && <label>
                 {join && aggregate==='assign'?'ID Variable':'Variable'}
                 <select
                   id="join-column"
@@ -833,10 +878,13 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
                     <option key={c.name}>{c.name}</option>
                   ))}
                 </select>
-              </label>
+              </label>}
             </>
           )}
-          {(grouped||join) && !['count','assign','mixed'].includes(aggregate) && numeric.length>1 && <label className="tool-wide">
+          {grouped && <Aggregate85 key={group} columns={groupOptions} fields={measures} setFields={pickGroupFields}
+            count={aggregate==='count'} spatial={spatial} name={spatial?field:saveName} setName={setSaveName}
+            ready={canPreview} save={saveGroups} status={saved}/>}
+          {join && !['count','assign','mixed'].includes(aggregate) && numeric.length>1 && <label className="tool-wide">
             Additional variables · {extra.filter(c=>c!==variable).length} selected
             <select multiple id="aggregate-more" size={4} style={{height:86}} value={extra}
               onChange={e=>setExtra(Array.from(e.target.selectedOptions,o=>o.value))}>
@@ -863,7 +911,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
               </small>
             </>
           )}
-          {tool === 'calculate' && <Calculator {...{ tables, client, stats, field, setField, expression, setExpression, settings, update, warning }} />}
+          {tool === 'calculate' && <Calculator {...{ tables, client, stats, field, setField, expression:calculated, setExpression, settings, update, warning }} />}
           {spatial && (
             <>
               <label>
@@ -951,9 +999,9 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
         ) : (
           <>
             <button id="tools-preview" disabled={!canPreview} onClick={preview}>
-              Preview
+              {grouped?'Dissolve':'Preview'}
             </button>
-            <button id="tools-apply" disabled={!ready || !result} onClick={apply}>
+            <button id="tools-apply" disabled={!ready || !result || !!result.profile?.emptyDate} onClick={apply}>
               {merging ? (merge?.stack?'Stack':'Merge') : layer || spatial ? 'Add Layer' : join ? 'Apply' : 'Assign To Target'}
             </button>
           </>

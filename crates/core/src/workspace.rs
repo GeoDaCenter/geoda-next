@@ -19,6 +19,7 @@ enum Request {
         format: String,
         sizes: [usize; 4],
         options: Option<crate::csv::Options>,
+        fields: Option<crate::shapefile::FieldMap>,
         #[serde(default)]
         add: bool,
     },
@@ -135,6 +136,7 @@ fn import(
     format: &str,
     sizes: [usize; 4],
     opts: Option<crate::csv::Options>,
+    fields: Option<crate::shapefile::FieldMap>,
     bytes: &[u8],
 ) -> Result<Data, String> {
     let mut rest = bytes;
@@ -155,11 +157,12 @@ fn import(
         "project" => return Data::from_project(main),
         "csv" => crate::csv::read(main, &opts.ok_or("Choose CSV fields")?)?,
         "geojson" => Dataset::from_geojson(main)?,
-        "shp" => crate::shapefile::read(
+        "shp" => crate::shapefile::read_mapped(
             main,
             dbf,
             (!prj.is_empty()).then_some(prj),
             (!cpg.is_empty()).then_some(cpg),
+            fields,
         )?,
         _ => return Err("Unsupported format".into()),
     };
@@ -177,13 +180,14 @@ impl Workspace {
             format,
             sizes,
             options,
+            fields,
             add,
         } = cmd
         {
             if add && format == "project" {
                 return Err("Open projects separately".into());
             }
-            let next = import(name, &format, sizes, options, &self.input[header..])?;
+            let next = import(name, &format, sizes, options, fields, &self.input[header..])?;
             if add {
                 self.data.as_mut().ok_or("No open dataset")?.add(next)?;
             } else {
@@ -241,7 +245,7 @@ impl Workspace {
                 Request::Layer { edit } => {
                     settings = matches!(
                         edit.action.as_str(),
-                        "camera" | "background" | "opacity" | "visible" | "maptool" | "navigate" | "neighbors"
+                        "camera" | "background" | "opacity" | "visible" | "maptool" | "navigate" | "neighbors" | "fitlayer" | "fitselection"
                     );
                     if d.edit(edit)? {
                         self.epoch += 1;

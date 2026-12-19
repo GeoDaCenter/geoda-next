@@ -46,7 +46,7 @@ function compile(){
   const inputs=new Set(read('apps/shared/practice.json').map(row=>row[0]));
   for(const [key,sample,title,menu,steps,answer,caveat,files=[]] of guides){
     assert(Array.isArray(files)&&files.every(file=>inputs.has(file)),key+' invalid classroom input');
-    for(const [name] of (menu+' '+steps+' '+(caveat||'')).matchAll(/\b[A-Za-z]+\d+\.(?:gdan|gpkg|xlsx|ods|dbf|csv)\b/g))
+    for(const [name] of (menu+' '+steps+' '+(caveat||'')).matchAll(/\b[A-Za-z]+\d+\.(?:gdan|gpkg|xlsx|ods|dbf|csv|zip)\b/g))
       if(inputs.has(name))assert(files.includes(name),key+' exercise needs '+name);
     const chapter=index[key];
     assert(chapter&&sampleNames[sample]&&title&&menu&&steps&&answer,'Incomplete exercise '+key);

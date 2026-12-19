@@ -17,19 +17,22 @@ function csv(values) {
   }).join(',')+'\r\n';
 }
 
-async function exportData(request,{query,describe,project,scalar,sqlite}) {
+async function exportData(request,{query,describe,project,scalar,sqlite},summary=null) {
   const {format,epsg=4326,selectedKeys,coordinates=false}=request;
   if (!['csv','geojson','shp','gpkg','dbf','gml'].includes(format)) throw Error('Unsupported export format.');
   if (format==='geojson' && epsg!==4326) throw Error('GeoJSON requires WGS84 longitude and latitude.');
   wkt(epsg);
-  const main=await describe({name:'geoda'});
+  // summary is an internal groups() plan. Never accept a renderer-supplied
+  // FROM clause, membership list or generated identity field for an aggregate.
+  const main=summary??await describe({name:'geoda'});
+  const relation=summary?'('+summary.sql+')':'geoda';
   const useGeom=!(format==='dbf' || (format==='csv' && !coordinates));
   if (useGeom && !main.geometryType) throw Error('No spatial features. Save the table as CSV or DBF.');
   const selected=request.op==='exportSelected';
   if (selected && (!Array.isArray(selectedKeys) || !selectedKeys.length ||
        selectedKeys.length>main.rows || selectedKeys.some(k=>typeof k!=='string'||!k||k.includes('\0')) ||
        new Set(selectedKeys).size!==selectedKeys.length)) throw Error('Select records before exporting.');
-  const total=selected?selectedKeys.length:main.rows;
+  let total=selected?selectedKeys.length:main.rows;
   const token=crypto.randomUUID().replaceAll('-','');
   const ids='__geo_ids_'+token, data='__geo_data_'+token;
   try {
@@ -52,15 +55,18 @@ async function exportData(request,{query,describe,project,scalar,sqlite}) {
     const position=available('__geo_position_'+token);
     const id=available('geoda_id');
     const attrs=columns.map(c=>project('a',c.name,c.type)+' AS '+ident(c.name));
-    columns.unshift({name:id,type:'VARCHAR',numeric:false});
-    attrs.unshift('a.__geoda_id AS '+ident(id));
+    if(!summary){
+      columns.unshift({name:id,type:'VARCHAR',numeric:false});
+      attrs.unshift('a.__geoda_id AS '+ident(id));
+    }
     if (useGeom) attrs.push('ST_Force2D('+shape+') AS geometry');
     // Never depend on rowid (it may be a user field), or rescan and
     // sort a potentially very large prefix on every batch.
     attrs.push((selected?'s.pos':'row_number() OVER ()')+' AS '+position);
-    await query(`CREATE TEMP TABLE ${data} AS SELECT ${attrs.join(',')} FROM geoda a `+
+    await query(`CREATE TEMP TABLE ${data} AS SELECT ${attrs.join(',')} FROM ${relation} a `+
       (selected?`JOIN ${ids} s ON a.__geoda_id=s.k ORDER BY s.pos`:''));
     const [[count]]=await query('SELECT count(*) FROM '+data);
+    if(summary)total=count;
     if (count!==total) throw Error('The selected features changed. Retry the export.');
     let extent, geometryType;
     if (useGeom) {

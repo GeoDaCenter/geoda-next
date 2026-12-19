@@ -76,6 +76,11 @@ export function Lisa29({data,time,kind,fields,onChange,options,update}){
     </div>:fields.map((field,i)=><label key={i}>{kind==='joinBi'?(i?'Second Variable (Y)':'First Variable (X)'):'Variable'}
       <select value={field} id={'lisa29-variable-'+i} onChange={e=>onChange(fields.map((v,j)=>i===j?e.target.value:v))}>{variables}</select>
     </label>)}
+    {kind==='quantileMulti'&&options.noColocation&&fields.length===2&&<button id="swap92" onClick={()=>{
+      update({...options,quantiles:bins.slice().reverse()});
+      onChange(fields.slice().reverse());
+    }}>Swap X and Y</button>}
+    {kind==='joinBi'&&<button id="swap88" onClick={()=>onChange(fields.slice().reverse())}>Swap X and Y</button>}
     {quantile&&<div className="lisa29-quantiles">
       <label>Number of Quantiles<input id="lisa29-k" type="number" min={2} max={100} value={bin.k||''} onChange={e=>{
         const k=+e.target.value;

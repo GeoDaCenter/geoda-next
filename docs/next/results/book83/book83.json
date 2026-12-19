@@ -1,0 +1,41 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "2/11": {
+      "sections": [
+        "2/11.2.3",
+        "2/11.2.4",
+        "2/11.2.5",
+        "2/11.2.7.3",
+        "2/11.2.8.1",
+        "2/11.2.8.2"
+      ],
+      "result": {
+        "temperatures": 96,
+        "events": 174534,
+        "labels": 1104,
+        "linked": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          23
+        ],
+        "boundary": "Serial AZP-SA matches the pinned GeoDa C++ driver on the six recorded settings. Boost 1.90, disabled floating-point contraction, skip increment of an erased iterator. Printed textbook optima differ. Max-p and the standard search keep their previous order."
+      }
+    }
+  },
+  "negativeControls": 11,
+  "evidence": {
+    "native-visit83": "c68cfefffaae26fd0ea0c904b45272525ae870de74040d4f3c6f946c0f5a768b",
+    "web-visit83": "aa118eef32790fe3250a6594e4f622dbe303b6bb05dd44573b8901500d53e386",
+    "anneal83": "a3f59b7bb22ca91872dd2b70eeea12d50cf84ed318ca754e8344152118ec5d2a"
+  },
+  "screenshots": {
+    "sa83": "d0b783162544bc874d64a37238dccf79c158ae88514f3ea1f53e4fcdfc873ca1",
+    "arisel5083": "64d0edeb7faf115b8a9fae1a587c5ef2bdaff38c750269e1404ea6d7b07d0329",
+    "schc83": "a8334d6def9c965c9dde103b329b9b715b02095d4e1bc2848405825691b3fa6f"
+  }
+}

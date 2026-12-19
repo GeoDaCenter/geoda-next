@@ -62,7 +62,7 @@ function Toolbar() {
     <>
       {connect && <Connect onPractice={name=>window.geo.practice(name,s.epoch)} onWeb={bytes=>window.geo.webFile(s.epoch,bytes)} onPackage={(bytes,layer)=>window.geo.packageFile(s.epoch,bytes,layer)} onClose={()=>showConnect(false)} onFiles={files=>window.geo.drop(files[0],s.epoch)}
         onSample={name=>window.geo.sample(name,s.epoch)}
-        onFile={()=>window.geo.action('OPEN',s.epoch,s.selectionRev)} />}
+        onFile={type=>window.geo.action('OPEN',s.epoch,s.selectionRev,type)} />}
       <header>
         <strong>GeoDa</strong>
         <small title={s?.name}>{s?.name ?? 'WebGPU'}</small>
@@ -123,7 +123,7 @@ function Toolbar() {
             <Layers
               project={s.project}
               counts={s.associationCounts}
-              neighborCount={s.neighborCount} mapStatus={s.theme.mapStyle?.hide_status?null:s.selected}
+              neighborCount={s.neighborCount} selectionCount={s.selected} mapStatus={s.theme.mapStyle?.hide_status?null:s.selected}
               onInvert={() => window.geo.action('INVERT', s.epoch, s.selectionRev)}
               onAdd={() => window.geo.action('ADD', s.epoch, s.selectionRev)}
               onChange={(edit) => window.geo.layer(s.epoch, edit)}

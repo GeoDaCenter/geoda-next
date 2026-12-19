@@ -118,6 +118,12 @@ export function Parameters({ kind, params, change, columns, search59 }) {
         {auto && <span>Leave blank to use max(10, rows ÷ regions) rounded down.</span>}
         {search59&&k==='initialField'&&<span>Choose a saved cluster indicator with labels from 1 to the number of regions.</span>}
       </label>
+      {seed&&params.search==='sa'&&<label>
+        <input type="checkbox" data-serial-order="" style={{width:'auto'}} checked={!!search59.serial}
+          onChange={e=>search59.change({serial:e.target.checked,...(e.target.checked?{trace:true}:{})})}/>
+        Use GeoDa serial search order
+        <span>Reproduce the Boost 1.90 candidate order and rounding. This can take longer on large data.</span>
+      </label>}
       {seed&&<label><input type="checkbox" data-search-trace="" style={{width:'auto'}} checked={search59.trace}
         onChange={e=>search59.change({trace:e.target.checked})}/> Inspect search steps</label>}
       </React.Fragment>

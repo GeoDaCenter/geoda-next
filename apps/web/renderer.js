@@ -55,7 +55,7 @@ function paintTiles(ctx, { land, rivers, cities, palette }, projection, dpi) {
   }
 }
 
-function paintLayer(ctx, { rows, polygons, colors }, projection, dpi) {
+function paintLayer(ctx, { rows, polygons, colors }, projection, dpi, style) {
   const { width, height } = ctx.canvas;
   const color = (slot) => 'rgb(' + colors[slot].join(',') + ')';
   ctx.lineWidth = 1;
@@ -66,7 +66,11 @@ function paintLayer(ctx, { rows, polygons, colors }, projection, dpi) {
     ctx.fill('evenodd');
     ctx.stroke();
   }
-  const radius = (rows.length < 1000 ? 4 : 1.65) * dpi;
+  const radius = (style?.radius ?? (rows.length < 1000 ? 4 : 1.65)) * dpi;
+  if (style?.visible) {
+    ctx.strokeStyle = 'rgb(' + style.outline.join(',') + ')';
+    ctx.lineWidth = dpi;
+  }
   for (let i = 0; i < rows.length; i++) {
     const [u, v] = rows[i];
     if (u < 0 || v < 0) continue;
@@ -77,6 +81,12 @@ function paintLayer(ctx, { rows, polygons, colors }, projection, dpi) {
     ctx.beginPath();
     ctx.arc(x, y, radius, 0, 2 * Math.PI);
     ctx.fill();
+    if (style?.visible) {
+      const opacity = ctx.globalAlpha;
+      ctx.globalAlpha = 1;
+      ctx.stroke();
+      ctx.globalAlpha = opacity;
+    }
   }
 }
 
@@ -104,9 +114,9 @@ function paintStyled(ctx, layer, overlay, projection, dpi) {
     }
     scratch.putImageData(img,0,0);
   }
-  if (!style.boundary && opacity>0 && rows.some(p=>p[0]>=0 && p[1]>=0)) {
+  if (!style.boundary && (opacity>0 || style.visible) && rows.some(p=>p[0]>=0 && p[1]>=0)) {
     scratch.globalAlpha=opacity;
-    paintLayer(scratch,{polygons:[],rows,colors:style.fill?rows.map(()=>style.fill):colors},projection,dpi);
+    paintLayer(scratch,{polygons:[],rows,colors:style.fill?rows.map(()=>style.fill):colors},projection,dpi,style);
   }
   ctx.drawImage(scratch.canvas,0,0);
 }
@@ -128,7 +138,7 @@ function staticMap(scene, width, height, projection, dpi) {
   }
   for (const [i, layer] of layers.entries()) {
     if (i === active || !layer.visible || !layer.epsg ||
-        (!layer.opacity && !(layer.appearance?.visible && layer.polygons))) continue;
+        (!layer.opacity && !layer.appearance?.visible)) continue;
     if (i < active && !below) {
       below = surface();
       below.fillStyle = 'white';

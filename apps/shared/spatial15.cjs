@@ -33,7 +33,7 @@ async function spatial(request, {tables,describe,query,aggregates,joinSql,layer}
   if (method === 'dissolve') {
     await check(source,true);
     const plan=groups(request,fields,members);
-    return result(plan.sql,{members,metric:plan.metric,metrics:plan.metrics,group:'group_value'});
+    return result(plan.sql,{members,metric:plan.metric,metrics:plan.metrics,group:plan.key});
   }
   if (method === 'buffer') {
     const {units='degrees'} = request;

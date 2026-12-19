@@ -1,0 +1,62 @@
+import React,{useState} from 'react';
+
+export function GrowthControls87({settings,change,search}){
+  return <section>
+    <label><input type="checkbox" data-inspect-growth="" style={{width:'auto'}} checked={!!settings.growth}
+      onChange={e=>change({growth:e.target.checked})}/> Inspect construction and finalists</label>
+    {search==='sa'&&<label><input type="checkbox" data-serial-maxp="" style={{width:'auto'}} checked={!!settings.serial}
+      onChange={e=>change({serial:e.target.checked})}/> Use GeoDa serial search order</label>}
+    {settings.growth&&<p>Compare each retained partition before and after local search. The table supports up to 200,000 finalist row assignments.</p>}
+    {settings.serial&&search==='sa'&&<p>GeoDa’s serial candidate order can take longer, especially with many tied constructions.</p>}
+  </section>;
+}
+
+export function Growth87({result:r,onSelect,selected}){
+  const g=r.growth,rows=g.finalists;
+  const [index,pick]=useState(g.best);
+  const row=rows[index];
+  const moved=row.final.flatMap((v,i)=>v===row.initial[i]?[]:[i]);
+  const freq={};
+  g.counts.forEach(p=>freq[p]=(freq[p]||0)+1);
+  const max=Math.max(...Object.values(freq)),p=r.groups.length;
+  const num=x=>x.toFixed(3);
+  return <section className="region-audit" data-maxp-candidates={rows.length} data-serial={g.serial}
+      data-growth-bound={g.bound} data-winner={g.best} data-map-p={p}>
+    <strong>Construction · {g.counts.length.toLocaleString()} attempts</strong>
+    <p>Each bar counts how often growth produced p regions before enclave assignment. The largest feasible p was {p}. Local search compared {rows.length} retained candidates.</p>
+    <div style={{maxHeight:190,overflow:'auto'}}>
+      {Object.entries(freq).map(([k,count])=><div key={k} data-growth-p={k} data-frequency={count}
+        style={{display:'grid',gridTemplateColumns:'56px 1fr 64px',alignItems:'center',marginBottom:4,fontVariantNumeric:'tabular-nums'}}>
+        <span>p = {k}</span><span style={{background:'#e5eff1',height:11}}>
+          <span style={{display:'block',height:'100%',background:+k===p?'#b5441e':'#167e8b',width:count/max*100+'%',minWidth:2}}/>
+        </span>
+        <span style={{textAlign:'right'}}>{count.toLocaleString()}</span>
+      </div>)}
+    </div>
+    <p>Finalists are sorted by initial within SS. The map shows the lowest final within SS.</p>
+    <label>Inspect finalist
+      <select data-pick-finalist="" value={index} onChange={e=>pick(+e.target.value)}>
+        {rows.map((v,i)=><option key={i} value={i}>
+          {i+1} · {num(v.initialSS)} → {num(v.withinSS)}{i===g.best?' · Winner':''}
+        </option>)}
+      </select>
+    </label>
+    <p data-finalist-index={index} data-start-cost={row.initialSS} data-end-cost={row.withinSS}
+      data-growth-seed={row.seed} data-local-seed={row.searchSeed}>
+      Construction seed {row.seed} · Local search seed {row.searchSeed}<br/>
+      Within SS {num(row.initialSS)} → {num(row.withinSS)} · Gain {num(row.initialSS-row.withinSS)}
+    </p>
+    <div className="abar">
+      <button type="button" data-pick-best="" onClick={()=>pick(g.best)}>Winner · {g.best+1}</button>
+      <button type="button" data-maxp-moved={moved.length} disabled={!moved.length} onClick={()=>onSelect(moved,'replace')}>
+        Select reassigned · {moved.length}
+      </button>
+    </div>
+    <p>{moved.filter(i=>selected.has(i)).length} of {moved.length} reassigned observations selected. Region IDs follow construction order during search.</p>
+    <details>
+      <summary>Compare the legacy initial value</summary>
+      <p>The serial C++ report uses the last candidate’s initial SS ({num(rows.at(-1).initialSS)}).
+        The winning candidate started at {num(rows[g.best].initialSS)}.</p>
+    </details>
+  </section>;
+}

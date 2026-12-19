@@ -99,6 +99,7 @@ pub enum Command {
     Open {
         path: PathBuf,
         options: Option<geoda_plot_core::csv::Options>,
+        fields: Option<geoda_plot_core::shapefile::FieldMap>,
         #[serde(default)]
         add: bool,
     },
@@ -461,7 +462,7 @@ impl App {
                 }
                 let settings = matches!(
                     edit.action.as_str(),
-                    "camera" | "background" | "opacity" | "visible" | "maptool" | "navigate" | "neighbors"
+                    "camera" | "background" | "opacity" | "visible" | "maptool" | "navigate" | "neighbors" | "fitlayer" | "fitselection"
                 );
                 let previous = self.data.camera;
                 let previous_tool = self.data.map_tool;
@@ -475,7 +476,7 @@ impl App {
                     self.refresh(domain);
                 }
             }
-            Command::Open { path, options, add } => {
+            Command::Open { path, options, fields, add } => {
                 if add
                     && path
                         .extension()
@@ -490,7 +491,7 @@ impl App {
                 let proxy = self.proxy.clone();
                 std::thread::spawn(move || {
                     let result =
-                        crate::model::load_options(&path, options).map(|d| Box::new((d, add)));
+                        crate::model::load_options(&path, options, fields).map(|d| Box::new((d, add)));
                     let _ = proxy.send_event(Event::Loaded(result));
                 });
             }

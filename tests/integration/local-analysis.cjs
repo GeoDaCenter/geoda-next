@@ -17,6 +17,7 @@ function localAnalysis(out,name,legacy){
     new Uint8Array(w.memory.buffer).set(Buffer.concat([header,body]),pos);
     const reply=w.dispatch(header.length);
     const r=JSON.parse(Buffer.from(w.memory.buffer,reply,w.reply_len()));
+    if(message.op==='begin' && r===null)return null; // A brush begins without a scene update.
     if(r.error)throw Error(r.error);
     if(r.epoch)epoch=r.epoch;if(r.rev)rev=r.rev;
     return r;

@@ -2,6 +2,7 @@ import React,{useEffect,useMemo,useState} from 'react';
 import {Moran24,initial24} from './Moran24.jsx';
 import {Plot,style} from './Explore.jsx';
 import {layout} from './Connectivity22.jsx';
+import {Match84} from './Match84.jsx';
 import {useMapBrush} from './Brush.jsx';
 
 const sample=['ChldPvt14','EP_CROWD','EP_UNINSUR'];
@@ -15,15 +16,15 @@ export function geographic(data){
   // Our lightweight GeoJSON copy stores WGS84 vertices.
   return {k:6,metric:'euclidean',epsg:sdoh(data)?3435:data.epsg||4326};
 }
-export function Knn28({config,change}){
+export function Knn28({config,change,prefix='lisa28'}){
   const set=patch=>change({...config,...patch});
   return <>
-    <label>Number of Neighbors<input id="lisa28-k" min={1} type="number" value={config.k||''}
+    <label>Number of Neighbors<input id={prefix+'-k'} min={1} type="number" value={config.k||''}
       onChange={e=>set({k:+e.target.value})}/></label>
-    <label>Geographic Distance Metric<select id="lisa28-geo" value={config.metric} onChange={e=>set({metric:e.target.value})}>
+    <label>Geographic Distance Metric<select id={prefix+'-geo'} value={config.metric} onChange={e=>set({metric:e.target.value})}>
       <option value="euclidean">Euclidean</option><option value="mi">Arc Distance (mi)</option><option value="km">Arc Distance (km)</option>
     </select></label>
-    {config.metric==='euclidean'&&<label>EPSG<input id="lisa28-epsg" min={1} type="number" value={config.epsg||''}
+    {config.metric==='euclidean'&&<label>EPSG<input id={prefix+'-epsg'} min={1} type="number" value={config.epsg||''}
       onChange={e=>set({epsg:+e.target.value})}/></label>}
   </>;
 }
@@ -65,29 +66,35 @@ const css=`
 const palette=['#e6edf2','#ffcc6c','#c94a33','#83417c','#21466e'];
 const swatch=n=>palette[Math.min(palette.length-1,n)];
 const modes=e=>e.shiftKey?'add':e.altKey?'subtract':e.metaKey||e.ctrlKey?'toggle':'replace';
-function MatchMap({result,data,geo,network,selected,onSelect,onPreview,onCancel}){
+function MatchMap({result,data,geo,network,selected,onSelect,onPreview,onCancel,view,geary,overlay}){
+  const legend=view&&new Map(view.legends.cluster.map(entry=>[entry.i,entry]));
   const brush=useMapBrush(geo.centers,{onSelect,onPreview,onCancel});
   const active=new Set(selected);
   const lines=useMemo(()=>{
+    if(view||overlay)return '';
     const strokes=[];
     for(let i=0;i<data.keys.length;i++){
       if(active.size&&!active.has(i))continue;
       for(const j of result[network][i])strokes.push('M'+geo.centers[i]+'L'+geo.centers[j]);
     }
     return strokes.join('');
-  },[result,network,geo,selected]);
+  },[result,network,geo,selected,view,overlay]);
   return <div className="nm-side" data-match-graph={network}>
-    <h3>{{matches:'Cardinality Map',spatial:'Geographic neighbors',attribute:'Attribute neighbors'}[network]}</h3>
+    <h3>{overlay?'Geographic and attribute neighbors':{matches:'Cardinality Map',geary:'Multivariate Local Geary',spatial:'Geographic neighbors',attribute:'Attribute neighbors'}[network]}</h3>
     <svg viewBox="0 0 584 370" {...brush.bind} aria-label={'Neighbor links · '+network}>
-      {geo.paths.map((d,i)=><path key={i} d={d} data-slot={i} fillRule="evenodd" fill={swatch(result.card[i])}
+      {geo.paths.map((d,i)=><path key={i} d={d} data-slot={i} data-marked={active.has(i)} data-group={view?view.cluster[i]:result.card[i]}
+        fillRule="evenodd" fill={view?legend.get(view.cluster[i]).color:swatch(result.card[i])}
         stroke={active.has(i)?'#162f45':'white'} strokeWidth={active.has(i)?1.6:.25}
         opacity={active.size&&!active.has(i) ? .48 : 1}>
-        <title>{data.keys[i]} · {result.card[i]} shared · Probability {result.p[i]?.toPrecision(5)||'—'}</title>
+        <title>{data.keys[i]} · {view?legend.get(view.cluster[i]).label:result.card[i]+' shared'} · Probability {(geary||result).p[i]?.toPrecision(5)||'—'}</title>
       </path>)}
       <path pointerEvents="none" d={lines} stroke={network==='matches'?'#cf271e':'#126980'} opacity={active.size?1:.40}
         strokeWidth={active.size?1.2:.45} fill="none"/>
+      {overlay}
       {brush.overlay}
     </svg>
+    {view&&<small>{view.legends.cluster.map(item=><span key={item.i}><i className="nm-key" style={{background:item.color}}/>{item.label} ({item.n})　</span>)}</small>}
+    {overlay&&<small>Red · both　Blue · geographic　Purple · attribute</small>}
   </div>;
 }
 
@@ -96,6 +103,7 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
   const [config,configure]=useState(()=>geographic(data));
   const [transform,scale]=useState('standardize'),[distance,metric]=useState('euclidean');
   const [busy,wait]=useState(false),[error,warn]=useState(''),[result,set]=useState(null);
+  const [compare,compareWith]=useState(false);
   const [panel,open]=useState(''),[graphs,show]=useState(false),[cutoff,filter]=useState('.001');
   const [name,rename]=useState('Neighbor Match'),[status,message]=useState('');
   const [card,cardName]=useState('card'),[p,pName]=useState('cpval');
@@ -112,7 +120,7 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
     onStatistics?.(result&&{fields:result.fields,k:result.k,epsg:config.epsg,
       counts:groups.map(([count,slots])=>({count,n:slots.length,p:result.p[slots[0]]}))});
   },[onStatistics,result,groups]);
-  function clear(){set(null);warn('');open('');message('');}
+  function clear(){compareWith(false);set(null);warn('');open('');message('');}
   async function submit(action){
     if(busy)return;
     wait(true);warn('');message('');
@@ -167,12 +175,15 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
         {groups.map(([n,slots])=><button key={n} data-match-card={n} onClick={e=>onSelect(slots,modes(e))}>
           <i className="nm-key" style={{background:swatch(n)}}/>{n} ({slots.length}) {n>0?'· p = '+result.p[slots[0]].toPrecision(4):''}
         </button>)}
-        <button id="neighbor28-graphs" aria-pressed={graphs} onClick={()=>show(!graphs)}>Connectivity Graphs</button>
+        <button id="neighbor28-graphs" aria-pressed={graphs&&!compare} disabled={busy}
+          onClick={()=>{show(compare||!graphs);compareWith(false)}}>Connectivity Graphs</button>
+        <button id="compare84" aria-pressed={compare} disabled={busy} onClick={()=>{compareWith(!compare);show(false);warn('')}}>Compare Local Geary</button>
       </div>
+      {compare?<Match84 MapPanel={MatchMap} {...{config,run,cutoff,busy,wait,warn,fields,transform,distance,data,result,geo,selected,onSelect,onPreview,onCancel}}/>:
       <div className="nm-work">
         {(graphs?['matches','spatial','attribute']:['matches']).map(network=>
           <MatchMap key={network} {...{network,data,result,geo,selected,onSelect,onPreview,onCancel}}/>)}
-      </div>
+      </div>}
       <div className="xp-row">
         <label>Probability ≤<input min={0} max={1} step="any" type="number" value={cutoff} onChange={e=>filter(e.target.value)}/></label>
         <button id="neighbor28-select" disabled={!cutoff||+cutoff<0||+cutoff>1}

@@ -221,7 +221,7 @@ async function openSpatial(file, add = false) {
   try {
     converted = await sql.convert(file);
     if (closing) return finishImport();
-    openFile(converted.target, undefined, add);
+    openFile(converted.target, undefined, add, converted.fields);
   } catch (e) {
     loading = false;
     throw e;
@@ -268,9 +268,9 @@ function finishImport() {
     converted = undefined;
   }
 }
-function openFile(path, options, add = false) {
+function openFile(path, options, add = false, fields) {
   loading = true;
-  send({ op: 'open', path, options, add });
+  send({ op: 'open', path, options, add, fields });
 }
 function saveFile(path) {
   send({ op: 'save', epoch: latest.epoch, path });
@@ -365,7 +365,7 @@ ipcMain.on('layer', (event, epoch, edit) => {
     !Number.isInteger(index) ||
     !latest.project?.layers[index] ||
     !['activate', 'visible', 'opacity', 'up', 'down', 'remove', 'camera', 'background', 'basemap', 'move', 'appearance', 'mapstyle', 'maptool',
-      'neighbors', 'associate', 'clear_association', 'select_associated', 'select_unmatched'].includes(action)
+      'fitlayer', 'fitselection', 'neighbors', 'associate', 'clear_association', 'select_associated', 'select_unmatched'].includes(action)
   )
     return;
   if (
@@ -382,10 +382,11 @@ ipcMain.on('layer', (event, epoch, edit) => {
     return;
   send({ op: 'layer', epoch, edit: { action, index, value } });
 });
-const dataExtensions = ['geojson','json','shp','csv','tsv','gpkg','fgb','gml','dbf','xlsx','ods','xls'];
+const fileTypes=require('../shared/formats82.cjs');
+const dataExtensions=fileTypes.extensions(true);
 async function importFile(file,add=false){
   if (/\.(csv|tsv)$/i.test(file)||tabular65.extensions.test(file)) await previewCsv(file,add);
-  else if (/\.(gpkg|fgb|gml)$/i.test(file)) await openSpatial(file,add);
+  else if (/\.(gpkg|fgb|gml|zip)$/i.test(file)) await openSpatial(file,add);
   else openFile(file,undefined,add);
 }
 ipcMain.on('open-drop', async (event,file,epoch)=>{
@@ -397,7 +398,7 @@ ipcMain.on('open-drop', async (event,file,epoch)=>{
     if(current())await importFile(file);
   }catch(e){dialog.showErrorBox('File error',e.message)}
 });
-async function fileDialog(action) {
+async function fileDialog(action,filter) {
   const project = { name: 'GeoDa Next project', extensions: ['gdan'] };
   try {
     if (action === 'SAVE') {
@@ -411,9 +412,11 @@ async function fileDialog(action) {
     }
     const add = action === 'ADD';
     const extensions = dataExtensions;
+    const chosen = !add && fileTypes.filter(filter);
     const result = await dialog.showOpenDialog(win, {
       title: add ? 'Add layer' : 'Open project or data',
       filters: [
+        ...(chosen?[{name:chosen[1],extensions:chosen[2]}]:[]),
         {
           name: 'Spatial data, CSV, TSV, DBF, XLSX or ODS' + (add ? '' : ' or project'),
           extensions: add ? extensions : [...extensions, ...project.extensions],
@@ -464,10 +467,10 @@ ipcMain.on('theme', (event, epoch, settings) => {
   }
   send({ op: 'theme', epoch, x, y, field, method, k });
 });
-ipcMain.on('action', async (event, action, epoch, base) => {
+ipcMain.on('action', async (event, action, epoch, base, fileType) => {
   if (!fromToolbar(event) || pendingCsv) return;
   if (action === 'TABLE') return showTable();
-  if (['OPEN', 'ADD', 'SAVE'].includes(action) && !loading) return fileDialog(action);
+  if (['OPEN', 'ADD', 'SAVE'].includes(action) && !loading) return fileDialog(action,fileType);
   if (['CLEAR', 'INVERT', 'UNDO'].includes(action) && epoch === latest.epoch && base === latest.rev)
     send({ op: 'action', action, epoch, base });
   if (['MAP', 'SCATTER', 'HISTOGRAM'].includes(action)) child.stdin.write(action + '\n');
@@ -828,5 +831,5 @@ app.whenReady().then(async () => {
     console.log('PASS denied geolocation');
   }
   if (bench || smoke || link || sustained)
-    setTimeout(() => fail('toolbar timeout'), sustained || process.env.GEODA_SQL13 === '1' ? 120000 : bench ? 90000 : 30000);
+    setTimeout(() => fail('toolbar timeout'), process.env.GEODA_BOOK87 === '1' ? 240000 : sustained || process.env.GEODA_SQL13 === '1' ? 120000 : bench ? 90000 : 30000);
 });

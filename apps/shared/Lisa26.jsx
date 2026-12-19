@@ -6,6 +6,8 @@ import {Plot,style} from './Explore.jsx';
 import {layout} from './Connectivity22.jsx';
 import {useMapBrush} from './Brush.jsx';
 import {Variable} from './Moran23.jsx';
+import {Cross92} from './Cross92.jsx';
+import {Indicator88,focalFields88} from './Indicator88.jsx';
 import {initial29,Lisa29,ready29} from './Lisa29.jsx';
 import {geographic,initial28,Knn28,Parallel28,Variables28} from './Neighbor28.jsx';
 import {initial27,Lisa27} from './Lisa27.jsx';
@@ -21,7 +23,7 @@ const methodNames={...alternatives,diffLocal:'Differential Local Moran',ebLocal:
 function comparisonTitle({kind,fields}){
   return methodNames[kind]+' · '+fields.join(kind==='diffLocal'?' − ':kind==='ebLocal'?' / ':', ');
 }
-const titles={cluster:'Cluster Map',significance:'Significance Map'};
+const titles={binary:'Indicator Map',cluster:'Cluster Map',significance:'Significance Map'};
 const css=`
 .lisa-root{overflow:auto;position:relative}
 .lisa-root .xp-row{flex-shrink:0}
@@ -62,7 +64,7 @@ const css=`
 .lisa-root .lisa-note{padding:7px 14px;color:#45657b;font-size:12px;background:#f5f9fc}
 `;
 
-function GeoMap({type,geo,keys,selected,onSelect,onPreview,onCancel,result,view,slots}){
+function GeoMap({type,geo,keys,selected,onSelect,onPreview,onCancel,result,view,slots,overlay}){
   const centers=useMemo(()=>{
     const include=slots&&new Set(slots);
     return geo.centers.map((p,i)=>p&&(!include||include.has(i))?p:[NaN,NaN]);
@@ -83,6 +85,7 @@ function GeoMap({type,geo,keys,selected,onSelect,onPreview,onCancel,result,view,
   };
   return <svg {...brush.bind} viewBox="0 0 584 370" aria-label={titles[type]}>
     {slots?slots.map(paint):geo.paths.map((_,i)=>paint(i))}
+    {overlay}
     {brush.overlay}
   </svg>;
 }
@@ -171,6 +174,8 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
   const [groups,setGroups]=useState(null);
   const [reference,referenceField]=useState('');
   const [rankFields,prepareRanks]=useState(null);
+  const [cross,inspectQuantiles]=useState(false);
+  const [binary,displayBinary]=useState(false),[focalOnly,limitRows]=useState(false);
 
   const [busy,wait]=useState(false),[error,warn]=useState(''),[popup,open]=useState('');
   const [visible,toggle]=useState({cluster:!join,significance:true,scatter:false});
@@ -267,7 +272,7 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
       const preview=options=>run({model:'category_preview',options});
       const x=await preview(horizontal),y=vertical.field?await preview(vertical):null;
       setGroups(null);compare(null);
-      condition({...facets(x,y),title:[horizontal.field,vertical.field].filter(Boolean).join(' × ')});
+      inspectQuantiles(false);condition({...facets(x,y),title:[horizontal.field,vertical.field].filter(Boolean).join(' × ')});
       toggle({cluster:!join,significance:join,scatter:false});
     });
   }
@@ -285,7 +290,9 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
   }
   function commit(){
     execute(async()=>{
-      const fields=(rankFields||outputs(result,view)).flatMap(({values},i)=>save[i].enabled?[{field:save[i].field.trim(),values}]:[]);
+      const prepared=rankFields||outputs(result,view);
+      const valuesToSave=join&&focalOnly&&!rankFields?focalFields88(prepared,result,data.columns):prepared;
+      const fields=valuesToSave.flatMap(({values},i)=>save[i].enabled?[{field:save[i].field.trim(),values}]:[]);
       const names=fields.map(f=>f.field.toLowerCase());
       if(!names.length||names.includes('')||new Set(names).size!==names.length||columns.some(s=>names.includes(s.toLowerCase())))
         throw Error('Choose distinct new field names.');
@@ -300,6 +307,9 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
       <option value="custom">{method==='alpha'?'Custom Inference…':method==='fdr'?'FDR':'Bonferroni'}</option>
     </select></label>
     <button id="lisa26-inference" onClick={()=>{input(String(result.inference.alpha));show('Custom Inference')}}>Custom Inference…</button>
+    {kind.startsWith('quantile')&&<button id="compare-quantile92" aria-pressed={cross}
+      onClick={()=>{displayBinary(false);inspectQuantiles(!cross)}}>Compare Continuous Values</button>}
+    {join&&<button id="binary88" aria-pressed={binary} onClick={()=>{inspectQuantiles(false);displayBinary(!binary)}}>Indicator Map</button>}
     {!join&&<button id="sensitivity58" aria-pressed={sensitivity} onClick={()=>{setGroups(null);showSensitivity(!sensitivity)}}>Sensitivity…</button>}
     <button id="lisa26-select" onClick={()=>show('Select All')}>Select All…</button>
     <button id="lisa26-conditional" onClick={()=>show('Show As Conditional Map')}>Show As Conditional Map…</button>
@@ -355,6 +365,9 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
       {result.center&&<div data-lisa-center="">Median {format(result.center.z)} · Lag median {format(result.center.lag)} · Quadrant cutoffs {result.center.reference.map(format).join(' / ')}</div>}
     </div>
     {cutoff<view.floor&&<span className="lisa-warn">The smallest possible p-value is {view.floor}. Increase the permutation count to test this cutoff.</span>}
+    {cross&&kind.startsWith('quantile')?<Cross92
+      key={JSON.stringify([result.fields,result.seed,result.permutations,result.ranges,result.breaks,result.noColocation,name,knn])}
+      {...mapProps} {...{run,name,weightNames,knn,execute}} disabled={busy||!!popup} Panel={Panel}/>:
     <div className={'lisa-work'+(popup==='Cluster Intersections'?' has-cross':'')}>
       {other?<><Panel type="cluster" caption={comparisonTitle(result)} {...mapProps}/>
         <Panel type="cluster" caption={comparisonTitle(other)} {...mapProps} view={otherView} result={other}/>
@@ -364,11 +377,13 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
             leftTitle={comparisonTitle(result)} rightTitle={comparisonTitle(other)}/>
         </fieldset>}
       </>:<>
+      {join&&binary&&<Indicator88 key={JSON.stringify([result.fields,result.seed,result.permutations,result.breaks])}
+        Panel={Panel} columns={data.columns} request={request} execute={execute} disabled={busy||!!popup} {...mapProps}/>}
       {visible.significance&&<Panel type="significance" split={join?split:null} {...mapProps}/>}
       {visible.cluster&&<Panel type="cluster" split={split} {...mapProps}/>}
       {visible.scatter&&(multi?<Parallel28 {...mapProps} data={data} probe={!!onStatistics}/>:
         <Scatter {...mapProps} probe={!!onStatistics}/>)}</>}
-    </div>
+    </div>}
     {sensitivity&&popup!=='Cluster Intersections'&&<Sensitivity58 a={result} b={other}
       {...{selected,onSelect,filter,method}} disabled={busy||!!popup}
       close={()=>showSensitivity(false)} extend={(ids,type)=>expand(type,ids)}/>}
@@ -427,6 +442,11 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
           </div>;
         })}
         <small>{save.filter(v=>v.enabled).length} of {save.length} fields · {data.keys.length} rows. Existing fields are preserved.</small>
+        {join&&!rankFields&&<div className="xp-row">
+          <label><input type="checkbox" id="focal88" checked={focalOnly} onChange={e=>limitRows(e.target.checked)}/>
+            Focal locations only · {result.sites} rows</label>
+          <small>{focalOnly?'JC and NN will be missing outside the focal group.':'GeoDa saves JC and NN on all complete rows.'} PP_VAL is missing for zero joins.</small>
+        </div>}
         {!join&&!rankFields&&<small>Cluster IDs use the current significance filter (p ≤ {format(cutoff)}). Non-significant locations are coded 0.</small>}
         <div className="xp-row"><button id="lisa26-commit" className="lisa-main" onClick={commit}>Save to Table</button></div>
       </div>}

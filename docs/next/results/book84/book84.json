@@ -1,0 +1,70 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/18": {
+      "sections": [
+        "1/18.2",
+        "1/18.5",
+        "1/18.5.1",
+        "1/18.5.1.1",
+        "1/18.5.1.2",
+        "1/18.5.2"
+      ],
+      "result": {
+        "cpp": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+        "maxErrorFeet": 1.2771473848260939e-05,
+        "groups": {
+          "all": 10,
+          "both": 6,
+          "only": 4,
+          "geary": 17
+        },
+        "exceptions": {
+          "17031834200": {
+            "averages": [
+              1.6530663005584738,
+              0.08242434167694453
+            ],
+            "farthest": "17031842900",
+            "feet": 46149.40698617545
+          },
+          "17031300800": {
+            "averages": [
+              9.353818218249073,
+              0.7223876946513142
+            ],
+            "farthest": "17031191200",
+            "feet": 29987.484624416906
+          },
+          "17031062600": {
+            "averages": [
+              0.25640506566727406,
+              0.015903871090719588
+            ],
+            "farthest": "17031390600",
+            "feet": 51753.61419627839
+          },
+          "17031120100": {
+            "averages": [
+              1.9140341477442813,
+              0.0026170653558376155
+            ],
+            "farthest": "17031836200",
+            "feet": 90416.23809662076
+          }
+        }
+      }
+    }
+  },
+  "negativeControls": 15,
+  "evidence": {
+    "native-visit84": "15d552978a01c94512abd98bbc79c4453b80d0fbc28a0815d535fa55da93af4a",
+    "web-visit84": "f536b23f1babc8fe206525b7a48109b8711fe3095d20153451cd6f278a20df6c"
+  },
+  "screenshots": {
+    "intersection84": "51efdbf9b9891d763bb7a424ffeb1735bfd4c3397afb6b58afc2ab75cb3853a0",
+    "exceptions84": "18359f310764a20f592bd4bb6b556e5d2395ed330673d097400952a7014a3b6e",
+    "neighbors84": "025a1d1ba8d0c670ccf901a1b5e6a9463e965f43704ad2ef66c8b9522d8a74b6"
+  }
+}

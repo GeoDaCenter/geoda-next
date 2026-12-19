@@ -33,7 +33,14 @@ async function connect() {
     return result;
   }
   async function open(files, options, add) {
-    const set = Array.from(files);
+    let fields, set = Array.from(files);
+    if(set.length===1&&/\.zip$/i.test(set[0].name)){
+      const [file]=set;
+      if(file.size>64*1024*1024)throw Error('Choose a Shapefile ZIP up to 64 MiB.');
+      const {fields:mapping,...parts}=await require('../shared/archive82.cjs').readShapeZip(new Uint8Array(await file.arrayBuffer()));
+      fields=mapping;
+      set=Object.entries(parts).map(([ext,bytes])=>new File([bytes],file.name.slice(0,-3)+ext));
+    }
     const main = set.filter((f) => /\.(shp|geojson|json|csv|tsv|gdan)$/i.test(f.name));
     if (main.length !== 1)
       throw Error('Select one CSV, TSV, project, GeoJSON or one .shp with its matching .dbf, .prj and .cpg.');
@@ -53,6 +60,7 @@ async function connect() {
         op: 'open',
         name,
         options,
+        fields,
         add,
         sizes,
         format: shp

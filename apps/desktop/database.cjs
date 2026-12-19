@@ -81,7 +81,12 @@ module.exports = function database(send, state) {
   async function convert(file) {
     const info = await fs.stat(file);
     if (!info.isFile() || info.size > 64*1024*1024) throw Error('Choose a spatial file up to 64 MiB.');
-    const {geojson} = await readSpatial(start, [{name:path.basename(file),bytes:await fs.readFile(file)}]);
+    const files=[{name:path.basename(file),bytes:await fs.readFile(file)}];
+    if(/\.zip$/i.test(file)){
+      const {shp,dbf,prj,cpg,fields}=await readSpatial(start,files,{shapeZip:true});
+      return {...await stageOpen(file,shp,'.shp',{dbf,prj,cpg}),fields};
+    }
+    const {geojson} = await readSpatial(start, files);
     return stageOpen(file,geojson);
   }
   async function packageFile(bytes,layer) {
@@ -94,7 +99,7 @@ module.exports = function database(send, state) {
   function tableFile(file,bytes,sheet){
     return readSpatial(start,[{name:path.basename(file),bytes}],{tabular:true,sheet});
   }
-  async function stageOpen(file,geojson,extension='.geojson') {
+  async function stageOpen(file,geojson,extension='.geojson',sidecars={}) {
     if (Buffer.byteLength(geojson) > 64*1024*1024) throw Error('Converted file exceeds 64 MiB.');
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'geoda-gdal-'));
     const name = path.parse(file).name + extension;
@@ -103,6 +108,9 @@ module.exports = function database(send, state) {
     const cleanup = () => remove(directory);
     try {
       await fs.writeFile(target, geojson, {flag:'wx'});
+      for(const suffix of ['dbf','prj','cpg']){
+        if(sidecars[suffix])await fs.writeFile(target.slice(0,-4)+'.'+suffix,sidecars[suffix],{flag:'wx'});
+      }
       return {target,cleanup};
     } catch (e) {
       await cleanup();

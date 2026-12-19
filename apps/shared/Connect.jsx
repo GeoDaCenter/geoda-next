@@ -2,6 +2,7 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Lessons74 } from './Lessons74.jsx';
 import { Web53 } from './Web53.jsx';
 import { Database45 } from './Database45.jsx';
+import fileTypes from './formats82.cjs';
 import {datasetFiles} from './data32.mjs';
 import samples from './samples.json';
 import book from './book-samples.json';
@@ -13,6 +14,7 @@ function normalized(text) {
 export function Connect({onFile, onSample, onClose, onFiles, onPackage, onWeb, onPractice}) {
   const [error,warning]=useState('');
   const [over,drag]=useState(false);
+  const [format,setFormat]=useState('');
   function drop(e){
     e.preventDefault();
     drag(false);
@@ -53,7 +55,7 @@ export function Connect({onFile, onSample, onClose, onFiles, onPackage, onWeb, o
   function open(value) {
     onClose();
     if (value) onSample(value);
-    else onFile();
+    else onFile(format);
   }
   return <dialog id="connect-source" ref={ref} aria-labelledby="connect-title"
     onCancel={onClose} onDrop={drop} onDragOver={e=>{e.preventDefault();drag(true);}}
@@ -65,10 +67,19 @@ export function Connect({onFile, onSample, onClose, onFiles, onPackage, onWeb, o
       onClick={()=>{prepareDb('');setTab(t)}}>{t}</button>)}</div>
     {tab==='Textbook'?<Lessons74 {...{onSample,onClose}} onPractice={openExercise}/>:tab==='Web'?<Web53 {...{onWeb,onClose}}/>:tab==='Database'?<Database45 key={dbPreset} {...{onPackage,onClose,dbPreset,onPractice}}/>:tab==='File' ? <div className="co-file">
       <strong>Drop files here</strong>
-      <p>GeoJSON, Shapefile, GeoPackage, GML, FlatGeobuf, CSV, TSV, DBF, Excel (.xlsx), OpenDocument (.ods) or GeoDa Next project</p>
-      <p>{window.geo?.drop?'Drop a .shp to include its companion files from the same folder.':'Drop a .shp with its .dbf and, for projected coordinates, .prj.'}</p>
+      <p>or select a format to browse for an input file</p>
+      <div className="co-formats">
+        <label>Input file<select id="input-file82" value={format} onChange={e=>{setFormat(e.target.value);warning('');}}>
+          <option value="">All supported files</option>
+          {fileTypes.formats.map(([id,label,extensions])=><option key={id} value={id}>{label} ({extensions.map(e=>'*.'+e).join(', ')})</option>)}
+        </select></label>
+        <button id="connect-file" onClick={()=>open(null)}>Browse…</button>
+      </div>
+      {(!format||format==='shp')&&<p data-hint82="">
+        {window.geo?.drop?'Open a .shp to include its companion files from the same folder.':'Select a .shp with its .dbf and, for projected coordinates, .prj.'}
+        {' '}You can also open a ZIP containing a single Shapefile.</p>}
+      {format==='workbook'&&<p>Save legacy .xls spreadsheets as .xlsx, .ods or CSV before opening.</p>}
       {error&&<p role="alert" style={{color:'#96330f'}}>{error}</p>}
-      <button id="connect-file" onClick={()=>open(null)}>Browse…</button>
     </div> : <>
       <div className="co-find">
         <input type="search" aria-label="Search sample data" placeholder="Search datasets or variables"
@@ -137,6 +148,11 @@ const css = `
 #connect-source .co-items b{grid-column:2;grid-row:1/3;font:500 12px system-ui;font-variant-numeric:tabular-nums}
 #connect-source .co-detail{display:flex;flex-direction:column;gap:9px;overflow-wrap:anywhere;color:#425f75}
 #connect-source .co-detail svg{width:100%;height:163px;flex:none;background:#f1f6fa;border-radius:7px}
+#connect-source .co-formats{display:flex;justify-content:center;align-items:end;gap:10px}
+#connect-source .co-formats label{display:grid;text-align:left;gap:5px;color:#315471}
+#connect-source .co-formats select{max-width:100%;width:315px;min-height:32px}
+#connect-source .co-formats button{background:#096970;color:white;min-height:32px}
+#connect-source .co-file p{max-width:470px;margin:12px auto;color:#476478;font-size:13px}
 #connect-source .co-file{padding:38px 18px;margin:16px 20px;border:1px dashed #8aabba;border-radius:8px;text-align:center;background:#f6fafb}
 #connect-source[data-drag=true]{outline:3px solid #007d72}
 #connect-source[data-drag=true] .co-file{background:#e2f3ef}

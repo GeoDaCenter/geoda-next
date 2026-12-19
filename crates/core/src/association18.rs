@@ -22,6 +22,25 @@ pub struct Appearance {
     pub outline: [u8; 3],
     pub visible: bool,
     pub boundary: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub radius: Option<u8>,
+}
+
+impl Appearance {
+    pub(crate) fn validate(&self, d: &Data) -> Result<(), String> {
+        if self.boundary && (d.polygons.is_empty() || !self.visible) {
+            return Err("A map boundary requires visible polygon outlines.".into());
+        }
+        if let Some(radius) = self.radius {
+            if !(1..=32).contains(&radius)
+                || !d.polygons.is_empty()
+                || !d.rows.iter().any(|[u,v,_,_]| *u >= 0. && *v >= 0.)
+            {
+                return Err("Use a point layer and a radius of 1–32 pixels.".into());
+            }
+        }
+        Ok(())
+    }
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -101,6 +120,55 @@ fn centers(ds: &Dataset) -> Vec<Option<[f64; 2]>> {
 impl Data {
     fn linked_data(&self, index: usize) -> &Data {
         self.layers[index].data.as_deref().unwrap_or(self)
+    }
+
+    /// Full extents include all rings of all selected features. An association
+    /// previews linked rows without overwriting the other table's selection.
+    pub(crate) fn fit_layer(&mut self, index: usize, selected: bool) -> Result<(), String> {
+        if !self.layers[index].visible {
+            return Err("Show this layer before zooming.".into());
+        }
+        let d = self.linked_data(index);
+        let mut flags = d.table.store.bits();
+        let mut linked;
+        if selected && self.associations.iter().any(|a| a.joins(self.active(), index)) {
+            linked = vec![0; d.rows.len()];
+            for slot in self.associated_slots(index)? {
+                linked[slot] = 1;
+            }
+            flags = &linked;
+        }
+        let include = |slot: usize| !selected || flags[slot] != 0;
+        let mut lo = [f32::INFINITY; 2];
+        let mut hi = [f32::NEG_INFINITY; 2];
+        let mut push = |point: [f32; 2]| {
+            for i in 0..2 {
+                lo[i] = lo[i].min(point[i]);
+                hi[i] = hi[i].max(point[i]);
+            }
+        };
+        for (i, &[u, v, _, _]) in d.rows.iter().enumerate() {
+            if u >= 0. && v >= 0. && include(i) {
+                push([u, v]);
+            }
+        }
+        for polygon in &d.polygons {
+            if include(polygon.slot) {
+                for &xy in polygon.rings.iter().flatten() {
+                    push(xy);
+                }
+            }
+        }
+        if !lo[0].is_finite() {
+            return Err("No matching features with geometry to zoom to.".into());
+        }
+        let span = (hi[0] - lo[0]).max(hi[1] - lo[1]);
+        let fraction = if selected { 0.9 } else { 1. };
+        let zoom = (fraction / span.max(1e-6)).clamp(1., 24.);
+        let half = 0.5 / zoom;
+        let center = |i: usize| lo[i].midpoint(hi[i]).clamp(half, 1. - half);
+        self.camera = [center(0), center(1), zoom];
+        Ok(())
     }
 
     pub(crate) fn association_config(&self) -> Vec<Config> {
@@ -383,7 +451,9 @@ impl Data {
                 }
                 if let Geometry::Point(_) = other.table.dataset().geometries[slot] {
                     let [x, y, _, _] = other.rows[slot];
-                    segments.push([x, y, x, y, 1., 0.39, 0.075, 3.5]);
+                    let size = other.appearance.as_ref().and_then(|s| s.radius)
+                        .map_or(3.5, |r| (f32::from(r) + 1.).max(3.5));
+                    segments.push([x, y, x, y, 1., 0.39, 0.075, size]);
                 }
             }
             for poly in &other.polygons {

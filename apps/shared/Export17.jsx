@@ -17,7 +17,7 @@ const projections={
   32616:'WGS 84 / UTM zone 16N · meters',
 };
 
-async function writeFile({bytes,extension},name,epoch,rev) {
+export async function writeFile({bytes,extension},name,epoch,rev) {
   const filename=name+'.'+extension;
   if(window.geoTable?.saveExport)
     return window.geoTable.saveExport({bytes,extension,name,epoch,rev});
@@ -133,7 +133,7 @@ export function Export17({initial,stats,client,close}) {
         </label>}
         {format==='geojson' && <small className="tool-wide">GeoJSON uses WGS 84. Choose GeoPackage or Shapefile to change the CRS.</small>}
         {format==='gml'&&<small className="tool-wide">GML 2 includes geometry and attributes in one XML file. Unsupported XML field characters are replaced with underscores.</small>}
-        {format==='shp' && <small className="tool-wide">Unzip before opening. Includes SHP, SHX, DBF, PRJ, UTF-8 CPG and the field name mapping.</small>}
+        {format==='shp' && <small className="tool-wide">Open the ZIP directly or extract its files. Includes SHP, SHX, DBF, PRJ, UTF-8 CPG and the field name mapping.</small>}
         {['shp','dbf'].includes(format) && <small className="tool-wide">DBF names shorten to 10 characters, with up to 15 decimal places. Choose GeoPackage for full precision.</small>}
         {projected && <>
           <label>Coordinate reference system

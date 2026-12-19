@@ -1,0 +1,54 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/3": {
+      "sections": [
+        "1/3.6",
+        "1/3.6.1",
+        "1/3.6.1.1",
+        "1/3.6.2",
+        "1/3.6.3",
+        "1/3.8.2"
+      ],
+      "result": {
+        "fig": "3.23",
+        "ids": [
+          7,
+          8,
+          22,
+          24,
+          28,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          58,
+          59,
+          60
+        ],
+        "points": 1412,
+        "related": 297,
+        "radius": 7,
+        "crs": [
+          4326,
+          3857
+        ],
+        "negative": 8
+      }
+    }
+  },
+  "negativeControls": 15,
+  "evidence": {
+    "native-visit81": "6ed563760389552d53a99f2f2c07ff6320bfa77c096f72366aee706a1383856e",
+    "web-visit81": "f030b0061f8c3131f2acc5e1e0850966d2a3bfdafb7b131163f3d02107d39157",
+    "layers81": "84f080475faf7ad8bda2a383063848d5dc3498a50af053a3f96ef48809e747db",
+    "Layers81.gdan": "63867e411d7e238e88d645af7815fe0e4622be2dec63b4159bf25aeaa909c342"
+  },
+  "screenshots": {
+    "mapmenu81": "e6729f27f80a63149ff0caf6a54e1d284d41f1f766822cc78adcdfb619c9c4a6",
+    "pointradius81": "376b267e2b5fbc92f694c3df5af6976747184a9a1f99409eb7009ae24d9a8c8b"
+  }
+}

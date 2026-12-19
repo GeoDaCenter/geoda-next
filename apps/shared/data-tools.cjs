@@ -3,6 +3,7 @@
 const { selection } = require('./selection16.cjs');
 const { merge } = require('./merge17.cjs');
 const { exportData } = require('./export17.cjs');
+const { groups } = require('./group17.cjs');
 const { spatial } = require('./spatial15.cjs');
 const {makeJoin,coverage}=require('./spatialjoin61.cjs');
 const { literal, ident } = require('../sql/common.cjs');
@@ -262,9 +263,25 @@ function createTools(engine, stage) {
 
   }
 
+  async function aggregateExport(request) {
+    const {format}=request;
+    const dissolve=format==='shp';
+    if(!dissolve&&!['csv','dbf'].includes(format))throw Error('Choose Shapefile, CSV or DBF.');
+    const source=await describe({name:'geoda'});
+    const config={...request,original:true};
+    let sql;
+    if(dissolve){
+      // Run the same polygon validation and calculation used by Add Layer.
+      sql=await spatial({...config,method:'dissolve'},{describe,query,layer:({sql})=>sql});
+    }else sql=groups(config,source.columns).sql;
+    const columns=(await schema(select(sql))).filter(c=>!c.type.endsWith('[]'));
+    return exportData({format},{query,project,scalar},{columns,sql,geometryType:dissolve?'Polygon':null});
+  }
+
   return async request => {
     switch (request?.op) {
       case 'catalog': return catalog();
+      case 'aggregateExport': return aggregateExport(request);
       case 'listLayers':
       case 'inspectCRS': {
         const {files}=request;

@@ -378,12 +378,29 @@ struct Feature<'a> {
     #[serde(rename = "type")]
     kind: &'static str,
     geometry: Shape,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    id: Option<Value>,
     properties: BTreeMap<&'a str, Value>,
 }
 
 /// The DBF and SHP must come from the same dataset. No .shx index is needed
 /// for a sequential read. An absent .prj assumes WGS84 longitude/latitude.
-pub fn read(mut shp: &[u8], dbf: &[u8], prj: Option<&[u8]>, cpg: Option<&[u8]>) -> Result<Dataset> {
+pub fn read(shp: &[u8], dbf: &[u8], prj: Option<&[u8]>, cpg: Option<&[u8]>) -> Result<Dataset> {
+    read_mapped(shp, dbf, prj, cpg, None)
+}
+
+pub type FieldMap = BTreeMap<String, String>;
+
+/// A GeoDa Next export stores the row key in the first DBF column and
+/// the full names in fields.json. Check the entire mapping before any
+/// records are decoded. Ordinary SHP imports do not use a name map.
+pub fn read_mapped(
+    mut shp: &[u8],
+    dbf: &[u8],
+    prj: Option<&[u8]>,
+    cpg: Option<&[u8]>,
+    mapping: Option<FieldMap>,
+) -> Result<Dataset> {
     if shp.len() > MAX_BYTES
         || dbf.len() > MAX_BYTES - shp.len()
         || prj.is_some_and(|b| b.len() > 65_536)
@@ -405,7 +422,31 @@ pub fn read(mut shp: &[u8], dbf: &[u8], prj: Option<&[u8]>, cpg: Option<&[u8]>) 
     if !matches!(kind, 1 | 5) {
         return Err("Only XY Point and Polygon Shapefiles are supported".into());
     }
-    let table = Dbf::parse(dbf, cpg)?;
+    let mut table = Dbf::parse(dbf, cpg)?;
+    let mut id_name = None;
+    if let Some(mut names) = mapping {
+        let mut used = std::collections::BTreeSet::new();
+        let invalid = "Invalid Shapefile field mapping";
+        for field in &mut table.fields {
+            let full = names.remove(&field.name).ok_or(invalid)?;
+            if full.trim().is_empty()
+                || full.len() > 128
+                || full.chars().any(char::is_control)
+                || !used.insert(full.clone())
+            {
+                return Err(invalid.into());
+            }
+            field.name = full;
+        }
+        let first = &table.fields[0];
+        if !names.is_empty()
+            || first.kind != b'C'
+            || !first.name.trim_start_matches('_').eq_ignore_ascii_case("geoda_id")
+        {
+            return Err(invalid.into());
+        }
+        id_name = Some(first.name.as_str());
+    }
     let mut budget = 32_000_000;
     // Bound the temporary encoding. Reuse Dataset's type inference, stable
     // keys, validity checks and projection limits for both formats.
@@ -420,7 +461,7 @@ pub fn read(mut shp: &[u8], dbf: &[u8], prj: Option<&[u8]>, cpg: Option<&[u8]>) 
         let record = take(&mut shp, length)?;
         let geometry =
             shape(record, kind, &mut budget).map_err(|e| format!("Shape {}: {e}", i + 1))?;
-        let properties = table
+        let mut properties = table
             .properties(row)
             .map_err(|e| format!("DBF row {}: {e}", i + 1))?;
         if i != 0 {
@@ -431,6 +472,7 @@ pub fn read(mut shp: &[u8], dbf: &[u8], prj: Option<&[u8]>, cpg: Option<&[u8]>) 
             &Feature {
                 kind: "Feature",
                 geometry,
+                id: id_name.and_then(|name| properties.remove(name)),
                 properties,
             },
         )

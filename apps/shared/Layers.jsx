@@ -51,7 +51,7 @@ function Opacity({ value, disabled, commit }) {
 
 // Project order is bottom to top. List the frontmost layer first, but keep
 // option values in project order. Only the active layer drives plots/table.
-export function Layers({ project, counts, neighborCount, onChange, onAdd, onInvert, mapStatus }) {
+export function Layers({ project, counts, neighborCount, onChange, onAdd, onInvert, mapStatus, selectionCount = mapStatus }) {
   const [settings,setSettings]=useState(false);
   if (!project?.layers.length) return null;
   const { layers, coverage, background, camera } = project;
@@ -106,7 +106,7 @@ export function Layers({ project, counts, neighborCount, onChange, onAdd, onInve
       <MapTools {...{project,counts,onAdd,onInvert,change}} settings={()=>setSettings(true)}/>
       {current.epsg>0&&project.activeWeights&&<NeighborControls key={index+':'+project.activeWeights}
         project={project} count={neighborCount} change={change}/>}
-      {layers.length>1&&settings&&<LayerSettings {...{project,counts,onChange}} close={()=>setSettings(false)}/>}
+      {layers.length>1&&settings&&<LayerSettings {...{project,counts,selectionCount,onChange}} close={()=>setSettings(false)}/>}
 
       <select
         onContextMenu={e=>{if(layers.length>1) {e.preventDefault();setSettings(true);}}}
@@ -118,7 +118,7 @@ export function Layers({ project, counts, neighborCount, onChange, onAdd, onInve
       >
         {layers
           .map((layer, i) => (
-            <option key={i} value={i}>
+            <option key={i} value={i} data-radius={layer.appearance?.radius} data-boundary={layer.appearance?.boundary}>
               {i + 1} · {layer.name} {layer.epsg ? '(EPSG:' + layer.epsg + ')' : '(table)'}
               {layer.visible ? '' : ' · hidden'}
             </option>

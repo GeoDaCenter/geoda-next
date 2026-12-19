@@ -10,7 +10,12 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 
+mod anneal83;
+mod enclaves91;
 mod maxp;
+const BUCKETS: &[usize] = &[
+    13, 29, 53, 97, 193, 389, 769, 1543, 3079, 6151, 12289, 24593, 49157, 98317, 196613,
+];
 
 type Graph = [Vec<usize>];
 type Rows = [Vec<f64>];
@@ -40,6 +45,9 @@ struct Options {
     bound_field: String,
     initial_field: String,
     initial_schc: bool,
+    serial_sa: bool,
+    inspect_growth: bool,
+    enclave_core: Option<Vec<usize>>,
     search_trace: bool,
     statistics: bool,
     tabu: usize,
@@ -64,6 +72,9 @@ impl Default for Options {
             bound_field: String::new(),
             initial_field: String::new(),
             initial_schc: false,
+            serial_sa: false,
+            inspect_growth: false,
+            enclave_core: None,
             search_trace: false,
             statistics: false,
             tabu: 10,
@@ -189,22 +200,7 @@ impl Region {
         // Within a bucket insertion prepends. A successful TrySwapSA copies
         // the map twice, placing the newly arrived area at its bucket's end.
         if self.len == self.buckets.len() {
-            let n = match self.len {
-                13 => 29,
-                29 => 53,
-                53 => 97,
-                97 => 193,
-                193 => 389,
-                389 => 769,
-                769 => 1543,
-                1543 => 3079,
-                3079 => 6151,
-                6151 => 12289,
-                12289 => 24593,
-                24593 => 49157,
-                49157 => 98317,
-                _ => 196613,
-            };
+            let n = BUCKETS.iter().copied().find(|&n| n > self.len).unwrap();
             let mut old = std::mem::replace(&mut self.buckets, vec![vec![]; n]);
             self.groups = vec![n / 64];
             self.counts = vec![0; n / 64 + 1];
@@ -471,6 +467,7 @@ impl SearchTrace {
 // Bound candidate scans and relocations even for pathological inputs.
 struct SearchState {
     trace: Option<SearchTrace>,
+    growth: Option<Value>,
     budget: u64,
     seeds: Vec<(usize, usize)>,
     seen: Vec<u64>,
@@ -558,6 +555,7 @@ impl SearchState {
         }
         Ok(Self {
             trace: o.search_trace.then(SearchTrace::default),
+            growth: None,
             // Count vertex/edge visits, cost evaluations and snapshot
             // sizes. Weighted search effort still limits expensive settings.
             // Give explicitly requested multi-thousand-start searches more
@@ -1080,6 +1078,12 @@ fn first_moves(
 fn solve(ds: &Dataset, x: &[String], options: &Value, variable: bool) -> Result<Value, String> {
     let mut o: Options = serde_json::from_value(options.clone())
         .map_err(|e| format!("Invalid AZP parameters: {e}"))?;
+    if o.serial_sa && o.search != Search::Sa {
+        return Err("Serial move order requires Simulated Annealing.".into());
+    }
+    if o.inspect_growth && !variable {
+        return Err("Inspect construction is available for Max-p.".into());
+    }
     if variable {
         o.search_trace = false;
         o.k = 0;
@@ -1135,6 +1139,12 @@ fn solve(ds: &Dataset, x: &[String], options: &Value, variable: bool) -> Result<
         ));
     }
     let mut work = SearchState::new(ds, &o)?;
+    if let Some(core) = &o.enclave_core {
+        if !variable || !o.initial_field.is_empty() || o.initial_schc || o.inspect_growth {
+            return Err("Enclave assignments require a separate Max-p worksheet.".into());
+        }
+        return enclaves91::evaluate(core, &data, &graph, &work);
+    }
     if o.initial_schc {
         if variable || !o.initial_field.is_empty() || o.starts != 1 {
             return Err(
@@ -1184,6 +1194,9 @@ fn solve(ds: &Dataset, x: &[String], options: &Value, variable: bool) -> Result<
             }
             if better {
                 s = alt;
+                if o.serial_sa {
+                    anneal83::copy_regions(&mut s, &graph, &data, &mut work)?;
+                }
             }
         }
         if !work.feasible(&s) {
@@ -1200,7 +1213,12 @@ fn solve(ds: &Dataset, x: &[String], options: &Value, variable: bool) -> Result<
             worksheet = Some(first_moves(&s, ds, &data, &graph, &o)?);
         }
 
-        (improve(s, &data, &graph, &o, &mut rng, &mut work)?, initial)
+        let optimized = if o.serial_sa {
+            anneal83::run(s, &data, &graph, &o, &mut rng, &mut work)?
+        } else {
+            improve(s, &data, &graph, &o, &mut rng, &mut work)?
+        };
+        (optimized, initial)
     };
     s.refresh(&data);
     s.check_connectivity(&graph)?;
@@ -1243,6 +1261,9 @@ fn solve(ds: &Dataset, x: &[String], options: &Value, variable: bool) -> Result<
         }
     }
     let mut response = json!({"values":labels,"groups":groups,"metrics":metrics});
+    if let Some(growth) = work.growth.take() {
+        response["growth"] = growth;
+    }
     if !variable {
         if let Some(t) = work.trace.take() {
             // The summary map renumbers regions by final size. Keep both

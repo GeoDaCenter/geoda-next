@@ -1,0 +1,21 @@
+// File → Open. The native chooser accepts a primary file. In a browser
+// users also grant access to the individual sidecars of a Shapefile.
+const formats=[
+  ['shp','ESRI Shapefile',['shp','zip'],['shx','dbf','prj','cpg']],
+  ['json','GeoJSON',['geojson','json']],
+  ['gpkg','GeoPackage',['gpkg']],
+  ['gml','Geography Markup Language',['gml']],
+  ['fgb','FlatGeobuf',['fgb']],
+  ['csv','Delimited text',['csv','tsv']],
+  ['dbf','dBASE table',['dbf']],
+  ['workbook','Excel or OpenDocument',['xlsx','ods','xls']],
+  ['project','GeoDa Next project',['gdan']],
+];
+const extensions=(add=false)=>formats.filter(([id])=>!add||id!=='project').flatMap(([, ,list])=>list);
+const filter=id=>formats.find(item=>item[0]===id);
+function accept(id){
+  const selected=filter(id);
+  const list=selected?[selected]:formats;
+  return [...new Set(list.flatMap(([, ,primary,extra=[]])=>[...primary,...extra]))].map(s=>'.'+s).join(',');
+}
+module.exports={formats,filter,extensions,accept};

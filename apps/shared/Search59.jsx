@@ -1,10 +1,12 @@
 import React,{useState} from 'react';
+import {Acceptance83} from './Acceptance83.jsx';
 
 const n=v=>v.toFixed(4);
 export const autoTabu59=(rows,k)=>Math.max(10,Math.floor(rows/Math.max(2,+k||2)));
 export function prepareSearch59(opts,rows,params,schc,settings){
   const auto=params.search==='tabu' && params.iterations==='';
   return {...opts,statistics:true,searchTrace:settings.trace,
+    ...(params.search==='sa'&&settings.serial?{serialSa:true}:{}),
     seed:settings.seeded?opts.seed:Math.floor(Math.random()*2147483647),
     iterations:auto?autoTabu59(rows,opts.k):opts.iterations,
     ...(schc?{initialSchc:true}:{})};
@@ -53,6 +55,7 @@ export function Search59({result,data,onSelect}){
       </svg>
       <label>{tabu?'Move':'Temperature step'} {index+1} / {t.total}{t.total>t.steps.length?' · first '+t.steps.length+' available':''}
         <input aria-label="Search step" type="range" min={1} max={t.steps.length} step="1" value={index+1} onChange={e=>pick(+e.target.value-1)}/></label>
+      {step.audit&&<Acceptance83 steps={t.steps} index={index} pick={pick}/>}
       <div data-search-step={index+1} data-search-wss={step.wss} data-counter={step.counter}>
         {tabu?<p>Region {step.from} → {step.to} · SS {n(step.wss)} · best {n(step.best)}
           {step.aspiration?' · Aspiration overrides the tabu list':''}. ConvTabu counter {step.counter} (resets to 1 on improvement).</p>:

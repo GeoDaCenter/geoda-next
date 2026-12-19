@@ -129,8 +129,10 @@ fn styled(
             .premultiply();
         }
     }
-    let radius = dpi * if d.rows.len() < 1000 { 4. } else { 1.65 };
-    if !style.boundary && opacity > 0. {
+    let radius = dpi * style.radius.map(f32::from)
+        .unwrap_or(if d.rows.len() < 1000 { 4. } else { 1.65 });
+    let stroke = Stroke { width: dpi, ..Stroke::default() };
+    if !style.boundary && (opacity > 0. || style.visible) {
         for (i, &[u, v, _, _]) in d.rows.iter().enumerate() {
             if u < 0. || v < 0. {
                 continue;
@@ -146,6 +148,11 @@ fn styled(
                     Transform::identity(),
                     None,
                 );
+                if style.visible {
+                    let [r, g, b] = style.outline;
+                    paint.set_color_rgba8(r, g, b, 255);
+                    one.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
+                }
             }
         }
     }
@@ -175,7 +182,7 @@ pub fn composite(background: &mut Pixmap, d: &Data, l: Layout, dpi: f32) -> Opti
                 && !source
                     .appearance
                     .as_ref()
-                    .is_some_and(|s| s.visible && !source.polygons.is_empty()))
+                    .is_some_and(|s| s.visible))
         {
             continue;
         }
@@ -232,6 +239,32 @@ mod tests {
         let mut data = Data::new("sample".into(), dataset).unwrap();
         data.theme.colors.fill(rgb);
         data
+    }
+
+    #[test]
+    fn point_radius_and_outlines_on_transparent_fill() {
+        let mut active = sample([255, 0, 0]);
+        let mut points = sample([0, 255, 0]);
+        points.appearance = Some(geoda_plot_core::association18::Appearance {
+            fill: None,
+            outline: [0, 0, 255],
+            visible: true,
+            boundary: false,
+            radius: Some(8),
+        });
+        active.layers.push(Layer {
+            data: Some(Box::new(points)),
+            visible: true,
+            opacity: 0.,
+        });
+        let mut bg = Pixmap::new(24, 24).unwrap();
+        let ring = composite(&mut bg, &active, LAYOUT, 1.).unwrap();
+        assert_eq!(ring.pixel(12, 12).unwrap().alpha(), 0);
+        assert!(ring.pixel(19, 12).unwrap().blue() > 0);
+        assert_eq!(ring.pixel(22, 12).unwrap().alpha(), 0);
+        active.layers[1].opacity = 1.;
+        let disk = composite(&mut bg, &active, LAYOUT, 1.).unwrap();
+        assert_eq!(disk.pixel(18, 12).unwrap().green(), 255);
     }
 
     #[test]

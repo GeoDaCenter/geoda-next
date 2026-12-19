@@ -1,64 +1,19 @@
 // Shared import worker. Packages are never extracted to the filesystem.
-const {crc}=require('../shared/export-shape17.cjs');
+const {directory}=require('../shared/archive82.cjs');
 const limit=64*1024*1024;
 const decoder=new TextDecoder('utf-8',{fatal:true});
 const extensions=/\.(xlsx|ods|dbf|xls)$/i;
 const legacy='Legacy Excel .xls files cannot be read by this build. Save as .xlsx, .ods or CSV first.';
 
 function archive(bytes,ext){
-  const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
-  const u16=i=>view.getUint16(i,true),u32=i=>view.getUint32(i,true);
-  const invalid=()=>{throw Error('Use a valid, unencrypted '+ext.toUpperCase()+' workbook.');};
-  if(u32(0)!==0x04034b50)invalid();
-  let end=bytes.length-22;
-  while(end>=0&&end>=bytes.length-65557&&u32(end)!==0x06054b50)end--;
-  if(end<0||end<bytes.length-65557||end+22+u16(end+20)!==bytes.length||
-     u32(end+4)!==0||u16(end+8)!==u16(end+10)||u16(end+10)>8192)invalid();
-  const root=u32(end+16),entries=new Map(),intervals=[];
-  let at=root,total=0;
-  for(let n=0;n<u16(end+10);n++){
-    if(at+46>end||u32(at)!==0x02014b50||(u16(at+8)&1)||![0,8].includes(u16(at+10)))invalid();
-    const start=u32(at+42),length=u16(at+28),compressed=u32(at+20),size=u32(at+24),method=u16(at+10);
-    if((total+=size)>96*1024*1024)throw Error('Expanded workbook exceeds 96 MiB.');
-    if(start+30>root||u32(start)!==0x04034b50||u16(start+6)!==u16(at+8)||
-       u16(start+8)!==method||u16(start+26)!==length||u16(at+34)!==0)invalid();
-    const offset=start+30+length+u16(start+28);
-    if(offset+compressed>root)invalid();
-    intervals.push([start,offset+compressed]);
-    const entry=decoder.decode(bytes.subarray(at+46,at+46+length));
-    if(!entry||entries.has(entry)||/^[\/]|[\\:\x00-\x1F]|(?:^|\/)\.{1,2}(?:\/|$)/.test(entry)||
-       entry!==decoder.decode(bytes.subarray(start+30,start+30+length)))invalid();
-    if(/(?:vbaProject\.bin|^xl\/externalLinks\/|^Basic\/|^Scripts\/)/i.test(entry))
-      throw Error('Choose a workbook without macros or external workbook links.');
-    entries.set(entry,{offset,size,compressed,method,checksum:u32(at+16)});
-    at+=46+length+u16(at+30)+u16(at+32);
-  }
-  intervals.sort((a,b)=>a[0]-b[0]);
-  if(intervals.some(([a],i)=>i&&a<intervals[i-1][1])||at!==end||at-root!==u32(end+12)||
-     !entries.has(ext==='ods'?'content.xml':'xl/workbook.xml'))invalid();
-
-  // Bounds apply to actual decompressed bytes as well as the directory claims.
+  const {names,read}=directory(bytes,ext.toUpperCase()+' workbook');
+  if(!names.includes(ext==='ods'?'content.xml':'xl/workbook.xml'))
+    throw Error('Use a valid '+ext.toUpperCase()+' workbook.');
+  if(names.some(name=>/(?:vbaProject\.bin|^xl\/externalLinks\/|^Basic\/|^Scripts\/)/i.test(name)))
+    throw Error('Choose a workbook without macros or external workbook links.');
   return async(name,optional=false)=>{
-    const item=entries.get(name);
-    if(!item&&optional)return null;
-    if(!item)invalid();
-    entries.delete(name);
-    const {offset,compressed,size,method,checksum}=item;
-    let out=bytes.subarray(offset,offset+compressed);
-    if(method===8){
-      const reader=new Blob([out]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
-      out=new Uint8Array(size);
-      let at=0;
-      for(;;){
-        const {done,value}=await reader.read();
-        if(done)break;
-        if(at+value.length>size){await reader.cancel();invalid();}
-        out.set(value,at);at+=value.length;
-      }
-      if(at!==size)invalid();
-    }
-    if(out.length!==size||crc(out)!==checksum)invalid();
-    return decoder.decode(out);
+    const content=await read(name,optional);
+    return content===null?null:decoder.decode(content);
   };
 }
 
