@@ -91,12 +91,12 @@ function Editor({state,query,owner,send,onClose}){
       queue.current=queue.current.then(async()=>{
         if(stale)return;
         try{
-          if(unique && !candidates) {
-            const values=await current.current({model:'category_sources'});
+          if(unique) {
+            const values=candidates??(await current.current({model:'category_sources'})).filter(v=>v.integer);
             if(stale)return;
-            setCandidates(values);
-            if(!values.length)throw Error('No numeric fields with up to 64 unique values.');
-            if(!values.some(v=>v.field===draft.field&&v.integer)){
+            if(!candidates)setCandidates(values);
+            if(!values.length)throw Error('Unique Values Map requires an integer field with up to 64 values.');
+            if(!values.some(v=>v.field===draft.field)){
               setDraft({...draft,field:values[0].field});
               return;
             }
@@ -157,7 +157,7 @@ function Editor({state,query,owner,send,onClose}){
       {rows.map(n=><option key={n}>{n}</option>)}
     </select>
   </label>;
-  return <div className="category-editor" data-study="categories" data-revision={state.rev}>
+  return <div className="category-editor" data-study="categories" data-count={state.selectedSlots?.length||0} data-revision={state.rev}>
     <CategoryStyle/>
     <header><h2>{standard?methods18[draft.method]:'Category Editor'}</h2>
       <span>{state.name} · {state.selectedSlots?.length||0} selected</span>

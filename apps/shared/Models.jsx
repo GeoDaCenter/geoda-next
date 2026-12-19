@@ -1,5 +1,6 @@
 import { sdohFields, partitionDefaults, PartitionSettings, PartitionSummary, moveCluster } from './Partition18.jsx';
 import { useBrush, useMapBrush } from './Brush.jsx';
+import { TreeSteps33 } from './TreeSteps33.jsx';
 import { Dendrogram, HierarchySettings, SaveHierarchy, describe, communityFields, hierarchyDefaults, recut } from './Hierarchy18.jsx';
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 
@@ -660,6 +661,7 @@ export function ClusterView({ data, result: r, selected, onSelect, onPreview, on
         ))}
       </div>
       {r.merges?.length > 0 && <Dendrogram result={r} keys={data.keys} {...{selected,onSelect,onPreview,onCancel,onCut,dot,highlight,mode}}/>}
+      {r.steps && <TreeSteps33 key={JSON.stringify([r.x,r.options])} result={r} keys={data.keys} onSelect={onSelect}/>}
       <h3>Cluster centers · original units</h3>
       <section className="md-scroll">
         <table>
@@ -994,7 +996,7 @@ export function Models({ kind, data, onSpatial, selected, onSelect, onClose, run
                       </label>
                     )}
                   </div>
-                  {model==='ward' ? <HierarchySettings options={hierarchy} change={setHierarchy}/> :
+                  {model==='ward' ? <HierarchySettings options={hierarchy} rows={data.keys.length} change={setHierarchy}/> :
                     <PartitionSettings median={median} settings={partition} change={setPartition} fields={x} {...{data,names}}/>}
                 </>
               )}

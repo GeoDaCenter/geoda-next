@@ -266,6 +266,9 @@ impl App {
             "selected":d.table.store.count(),"rows":d.rows.len(),"slope":d.plot.statistics()[6],"calls":d.calls,
             "analysisId":d.analysis.as_ref().map(|a|a.id()),"hasAnalysis":d.analysis.is_some(),
             "undo":d.table.store.can_undo(),"project":d.metadata(),"name":d.name,"x":d.theme.x,"y":d.theme.y,"theme":d.theme.metadata()});
+        if let Some(slots)=d.neighbor_slots() {
+            stats["neighborCount"]=json!(slots.len());
+        }
         if stats["project"].get("associations").is_some() {
             stats["associationCounts"]=d.association_counts();
         }
@@ -669,7 +672,16 @@ impl ApplicationHandler<Event> for App {
             WindowEvent::CursorMoved { position, .. } => {
                 let p = position.to_logical::<f32>(v.window.scale_factor());
                 v.cursor = [p.x, p.y];
-                v.window.set_cursor(if v.brush.movable(v.layout, v.cursor) {
+                use geoda_plot_core::navigate33::MapTool;
+                v.window.set_cursor(if v.kind.is_map() && self.data.map_tool != MapTool::Select {
+                    use winit::window::CursorIcon;
+                    match self.data.map_tool {
+                        MapTool::Pan if v.brush.navigation.is_some()=>CursorIcon::Grabbing,
+                        MapTool::Pan=>CursorIcon::Grab,
+                        MapTool::ZoomOut=>CursorIcon::ZoomOut,
+                        _=>CursorIcon::ZoomIn,
+                    }
+                } else if v.brush.movable(v.layout, v.cursor) {
                     winit::window::CursorIcon::Move
                 } else {
                     winit::window::CursorIcon::Default

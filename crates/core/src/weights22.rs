@@ -309,10 +309,18 @@ impl Entry {
                 .collect(),
         }
     }
-    fn export(&self, ds: &Dataset, format: &str, layer: &str) -> Result<String, String> {
+    fn export(&self, ds: &Dataset, format: &str, layer: &str, order: bool) -> Result<String, String> {
         use std::fmt::Write;
-        let keys = ids(ds, &self.id)?;
-        let field = if self.id == "__geoda_id" {
+        // __key__ is private to Next. Legacy GeoDa can read one-based
+        // record numbers when there is no source ID field in the table.
+        let keys = if order {
+            (1..=ds.keys.len()).map(|i| i.to_string()).collect()
+        } else {
+            ids(ds, &self.id)?
+        };
+        let field = if order {
+            "ogc_fid"
+        } else if self.id == "__geoda_id" {
             "__key__"
         } else {
             &self.id
@@ -595,7 +603,8 @@ impl Manager {
                     },
                 );
                 let layer = options["layer"].as_str().unwrap_or(&e.name);
-                return Ok(json!({"text":e.export(ds,format,layer)?,"format":format}));
+                let order = options["recordOrder"].as_bool().unwrap_or(false);
+                return Ok(json!({"text":e.export(ds,format,layer,order)?,"format":format}));
             }
             "preview" => {
                 preview = self.create(

@@ -5,6 +5,8 @@
 use crate::{model::Layout, App, Base, Kind, Mode};
 use geoda_plot_core::{brush17::BrushShape, selection::SelectionStore};
 
+use geoda_plot_core::navigate33::{Gesture, MapTool};
+
 type Point = [f32; 2];
 type Rect = [Point; 2];
 
@@ -24,6 +26,7 @@ fn ordered([a, b]: Rect) -> [f32; 4] {
 pub struct Brush {
     pub shape: BrushShape,
     retained: Option<Rect>,
+    pub(super) navigation: Option<Rect>,
     drag: Option<Drag>,
 }
 
@@ -36,6 +39,7 @@ struct Drag {
 
 impl Brush {
     pub fn pixels(&self, layout: Layout) -> Option<Rect> {
+        if let Some(rect)=self.navigation { return Some(rect); }
         if let Some(drag) = &self.drag {
             return drag.preview.or(drag.moving);
         }
@@ -43,6 +47,7 @@ impl Brush {
     }
 
     pub fn restored(mut self) -> Self {
+        self.navigation = None;
         self.drag = None;
         self
     }
@@ -98,6 +103,7 @@ impl Brush {
     }
 
     fn cancel(&mut self, store: &mut SelectionStore) -> bool {
+        if self.navigation.take().is_some(){ return true; }
         if self.drag.take().is_none() {
             return false;
         }
@@ -106,7 +112,7 @@ impl Brush {
     }
 
     pub fn active(&self) -> bool {
-        self.drag.is_some()
+        self.drag.is_some() || self.navigation.is_some()
     }
 
     fn step(&mut self, layout: Layout, cursor: Point, release: bool) -> Option<(Rect, bool)> {
@@ -136,6 +142,7 @@ impl App {
     pub(super) fn reset_brushes(&mut self) {
         debug_assert!(!self.data.table.store.is_active());
         for v in &mut self.views {
+            v.brush.navigation = None;
             v.brush.retained = None;
         }
     }
@@ -148,6 +155,12 @@ impl App {
                 || (margin > 0. && (v.cursor[1] < 20. || v.cursor[1] > v.layout.size[1] - margin))
             {
                 return false;
+            }
+            if self.data.map_tool != MapTool::Select {
+                if self.data.table.store.is_active() {return false;}
+                v.brush.retained=None;
+                v.brush.navigation=Some([v.cursor,v.cursor]);
+                return true;
             }
         }
         if !v
@@ -162,6 +175,21 @@ impl App {
 
     pub(super) fn pointer(&mut self, i: usize, released: bool) {
         let v = &mut self.views[i];
+        if let Some([press,_])=v.brush.navigation {
+            if !released {
+                v.brush.navigation=Some([press,v.cursor]);
+                v.window.request_redraw();
+                return;
+            }
+            v.brush.navigation=None;
+            let click=(v.cursor[0]-press[0]).abs()+(v.cursor[1]-press[1]).abs()<=2.;
+            let [a,b]=normalized(v.layout,[press,v.cursor]);
+            if self.data.navigate(Gesture {tool:self.data.map_tool,a,b,click}).is_ok(){
+                self.reset_brushes();
+                self.refresh_maps();
+            } else {v.window.request_redraw();}
+            return;
+        }
         let Some(([a, b], click)) = v.brush.step(v.layout, v.cursor, released) else {
             // An inside click without a drag must preserve a selection that
             // another linked view may have changed since this box was drawn.
@@ -200,7 +228,12 @@ impl App {
     }
 
     pub(super) fn escape(&mut self, i: usize) {
-        if self.data.table.store.is_active() {
+        if self.views[i].brush.navigation.is_some() {
+            self.cancel(i);
+        } else if self.views[i].kind.is_map() && self.data.map_tool!=MapTool::Select {
+            self.data.map_tool=MapTool::Select;
+            self.link();
+        } else if self.data.table.store.is_active() {
             self.cancel(i);
         } else {
             let store = &mut self.data.table.store;
@@ -247,6 +280,10 @@ impl App {
             ..Default::default()
         };
         v.window.request_redraw();
+        if v.kind.is_map() && self.data.map_tool!=MapTool::Select {
+            self.data.map_tool=MapTool::Select;
+            self.link();
+        }
         Ok(())
     }
 
@@ -336,6 +373,7 @@ mod tests {
         Brush {
             shape: BrushShape::Rectangle,
             retained: Some([[0.75, 0.5], [0.25, 0.25]]),
+            navigation: None,
             drag: None,
         }
     }

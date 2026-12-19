@@ -1,5 +1,6 @@
-import React,{useState,useEffect} from 'react';
-import {legendLabel,LegendOptions,ink} from './Map33.jsx';
+import React,{useState,useEffect,useRef} from 'react';
+import {legendOrder,transpose,moveCategory} from './legend34.mjs';
+import {legendLabel,LegendOptions,ink,mapStyle} from './Map33.jsx';
 import { groupedFields } from './time20.mjs';
 import methods18 from './category18.json';
 
@@ -101,7 +102,7 @@ export function compactLegend(legend) {
 }
 
 export function Legend({ theme, onSelect, selected, onEdit, onStyle }) {
-  const [chosen,show]=useState(null);
+  const [chosen,show]=useState(null),drag=useRef(null);
   useEffect(()=>{
     if(!onStyle)return;
     const launch=e=>{if(e.detail==='legendOptions')show(0)};
@@ -111,6 +112,11 @@ export function Legend({ theme, onSelect, selected, onEdit, onStyle }) {
   useEffect(()=>show(null),[theme?.field,theme?.method,theme?.k]);
   if (!theme) return null;
   const style=theme.mapStyle;
+  const order=legendOrder(theme);
+  function swap(from,to){
+    const draft=mapStyle(theme),next=transpose(order,draft.colors,from,to);
+    if(next)onStyle({...draft,...next});
+  }
   const { legend, field } = theme;
   const definition=theme.profiles?.find(d=>'custom:'+d.title===theme.method);
   const compact = compactLegend(legend);
@@ -146,7 +152,8 @@ export function Legend({ theme, onSelect, selected, onEdit, onStyle }) {
       <span className="gda-legend-title" title={definition?definition.title+' · '+field:field}>
         {definition?definition.title+' · '+field:field}
       </span>
-      {legend.map(({ label, count, color }, index) => {
+      {order.map(index => {
+        const {label,count,color}=legend[index];
         const Tag = onSelect ? 'button' : 'span';
         const active = selected?.[index] || 0;
         const total = count.toLocaleString('en-US');
@@ -158,6 +165,7 @@ export function Legend({ theme, onSelect, selected, onEdit, onStyle }) {
               onContextMenu={onEdit?e=>{e.preventDefault();if(onStyle)show(index);else onEdit('edit');}:undefined}
               className="gda-class-content"
               data-legend-item=""
+              {...(onStyle&&theme.method==='unique'?moveCategory(drag,index,order,swap):{})}
               data-count={count}
               data-color={color}
               data-selected={selected?.[index]}

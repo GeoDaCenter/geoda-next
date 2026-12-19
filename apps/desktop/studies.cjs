@@ -1,5 +1,6 @@
 const { BrowserWindow, Menu, ipcMain, screen, shell, dialog } = require('electron');
 const path = require('node:path');
+const menus = require('../shared/toolbarMenus.json');
 const lisaKinds = require('../shared/lisa26.json');
 const groups = require('../shared/commands.json');
 const {calculatorSpec,rateTools}=require('../shared/rates19.cjs');
@@ -8,7 +9,7 @@ const maps = require('../shared/statmaps19.json');
 const geometry = require('../shared/geometry18.json');
 const methods18 = require('../shared/category18.json');
 const labels = Object.assign({heat30:'Heat Map',weights22:'Weights Manager',categories:'Category Editor'},maps, ...Object.values(groups),Object.fromEntries(Object.entries(geometry).map(([k,v])=>[k,v.label])));
-module.exports = function studies({ send, sample, toolbar, state, click, tableTool, savePca, saveMds, saveShape, saveCategories }) {
+module.exports = function studies({ send, sample, toolbar, state, click, newMap, tableTool, savePca, saveMds, saveShape, saveCategories }) {
   const views = new Map(),
     pending = new Map();
   let serial = 0;
@@ -29,7 +30,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, tableTo
         owner: v.id,
         kind: v.kind,
         facet: v.facet,
-        ...(['weights22','categories','HISTOGRAM','timeEditor','timePlayer'].includes(v.kind)?{theme:s.theme}:
+        ...(['weights22','categories','HISTOGRAM','timeEditor','timePlayer','pcp','bubble','conditional'].includes(v.kind)?{theme:s.theme}:
           s.theme.time?{theme:{time:s.theme.time}}:{}),
         probe: require('../shared/visit.cjs').nativeVisit(process.env)>=20 || process.env.GEODA_M5 === '1',
       });
@@ -71,6 +72,13 @@ module.exports = function studies({ send, sample, toolbar, state, click, tableTo
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     win.on('closed', () => {
       cancel(v);
+      // A closed study has no renderer to receive a late IPC rejection.
+      // Only detach its own requests. Keep table operations and other views.
+      for (const [request,job] of pending) {
+        if (job.v!==v)continue;
+        pending.delete(request);
+        job.resolve(null);
+      }
       views.delete(v.id);
       if (!views.size) send({ op: 'subscribe', enabled: false });
     });
@@ -81,23 +89,16 @@ module.exports = function studies({ send, sample, toolbar, state, click, tableTo
   }
   ipcMain.on('open-study', (e, kind, facet) => {
     if (e.sender === toolbar()?.webContents && e.senderFrame === e.sender.mainFrame) {
-      if (kind==='pair-menu') {
-        Menu.buildFromTemplate(['spatialCorrelogram','distanceScatter'].map(id=>({
-          label:labels[id],click:()=>open(id)
-        }))).popup({window:toolbar()});
-      } else if (kind==='lisa-menu') {
-        Menu.buildFromTemplate(lisaKinds.map(id=>({
-          label:labels[id],click:()=>open(id)
-        }))).popup({window:toolbar()});
-      } else if (kind==='moran-menu') {
-        Menu.buildFromTemplate(['moran','moranBi','moranDiff','moranEB'].map(id=>({
-          label:labels[id],click:()=>open(id)
-        }))).popup({window:toolbar()});
-      } else if (kind === 'conditional' || kind === 'clusters') {
-        Menu.buildFromTemplate(kind === 'conditional' ? facets() : items(groups.Clusters)).popup({
-          window: toolbar(),
-        });
-      } else if (kind==='time') { open('timeEditor'); open('timePlayer'); }
+      const section=Object.hasOwn(menus.section,kind) && menus.section[kind];
+      if(section){
+        const item=Menu.getApplicationMenu()?.items.find(i=>i.label===section);
+        item?.submenu?.popup({window:toolbar()});
+      }else if(Object.hasOwn(menus.space,kind)||kind==='lisa-menu'){
+        const ids=kind==='lisa-menu'?lisaKinds:menus.space[kind];
+        Menu.buildFromTemplate(ids.map(id=>({label:labels[id],click:()=>open(id)}))).popup({window:toolbar()});
+      }else if(kind==='conditional'){
+        Menu.buildFromTemplate(facets()).popup({window:toolbar()});
+      }
       else if (kind==='categories') open(kind,facet==='save'?'save':'edit');
       else open(kind);
     }
@@ -203,6 +204,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, tableTo
           },
           tool('Save As…','export'), tool('Save Selected As…','export-selected'),
           { label: 'Save Project', accelerator: 'CmdOrCtrl+S', click: () => click('SAVE') },
+          { label: 'Close Workspace…', click: () => click('CLOSE') },
           { role: 'close' },
         ],
       },
@@ -225,7 +227,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, tableTo
         { type:'separator' },
         tool('Merge…','merge'), tool('Aggregate','group'), tool('Calculator','calculate'), tool('SQL Editor','sql'),
       ] },
-      { label: 'Map', submenu: [{ label: 'Map', click: () => click('MAP') },
+      { label: 'Map', submenu: [{ label: 'Map', id:'new-map', click: newMap },
         ...Object.entries(methods18).map(([method,label])=>!method.startsWith('geo')?
           {label,id:'map-'+method,click:()=>open('categories',{method,k:method==='unique'?5:6})}:
           {label,submenu:Array.from({length:9},(_,i)=>({label:String(i+2),id:'map-'+method+'-'+(i+2),
@@ -266,6 +268,13 @@ module.exports = function studies({ send, sample, toolbar, state, click, tableTo
   return {
     views,
     open,
+    mapImage(epoch,win) {
+      return new Promise((resolve,reject)=>{
+        const request=++serial;
+        pending.set(request,{v:{win},resolve,reject});
+        send({op:'study',request,epoch,spec:{model:'map_image'}});
+      });
+    },
     tableWeights(epoch,options,win){
       return new Promise((resolve,reject)=>{
         const request=++serial;

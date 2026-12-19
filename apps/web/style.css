@@ -406,3 +406,14 @@ canvas {
 
 .gda-classroom{display:block;padding:9px 12px;color:#056a72;font-weight:600;text-decoration:none;border-bottom:1px solid #dce6eb}
 .gda-classroom:hover,.gda-classroom:focus-visible{background:#e3f4f3}
+
+/* Original GeoDa toolbar positions stay on one line. Only this strip scrolls. */
+.bar > [data-classic] {
+  order:10; flex:1 0 100%; width:100%; margin:0; padding:4px 0;
+  border-top:1px solid #e1e9ef; justify-content:safe center;
+}
+.bar:has([data-classic]) {row-gap:5px;padding-block:6px 2px}
+.bar .gda-menubar{flex-wrap:wrap}
+.gda-menu:has(>button:is([data-menu=Regression],[data-menu=Rates])) .gda-dropdown{left:auto;right:0}
+.gda-menu .gda-dropdown{z-index:4000}
+.gda-dropdown button:focus-visible,.gda-dropdown summary:focus-visible{outline-offset:-2px}

@@ -31,6 +31,15 @@ def once(src, old_text, new_text):
     return src.replace(old_text, new_text)
 
 
+def require_source(*files):
+    """Fail before any live-reference setup when the original build is absent."""
+    for path in (old/'Explore/LisaCoordinator.cpp', old/'DialogTools/RandomizationDlg.cpp',
+                 build/'build.ninja', build/'compile_commands.json', *(old/f for f in files)):
+        if not path.is_file():
+            name=Path(sys.argv[0]).stem
+            raise SystemExit(f"Original GeoDa unavailable ({path}). Set GEODA_SOURCE and GEODA_BUILD for a live C++ check or run node tests/integration/{name}.cjs <out> for the frozen reference.")
+
+
 def compile_reference(driver=None):
     # Keep the same CMake compile and link options, with no bundle/copy steps.
     commands = json.loads((build / "compile_commands.json").read_text())

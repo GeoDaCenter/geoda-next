@@ -2,7 +2,7 @@
 
 由 `node tools/textbook.cjs write` 根据教材目录和已归档的验收报告生成。
 
-共 698 个目录编号，含章标题、理论内容和操作小节。其中 354 个在本轮验收报告中被明确引用。每个编号只计一次。
+共 698 个目录编号，含章标题、理论内容和操作小节。其中 376 个在本轮验收报告中被明确引用。每个编号只计一次。
 
 “有案例”表示至少一项操作或计算已接受检查。它只适用于对应样本、参数和步骤。不同算法或版本的差异列在各章。无报告编号可能涉及理论讨论、既有功能或待补工作。
 
@@ -12,18 +12,18 @@ Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → 
 
 | 卷与章 | 课堂案例 | 有案例的编号 / 本章编号 | 报告 |
 |---|---|---:|---|
-| 1/1 | [从教材找数据](#v1-c1) | 2 / 13 | [book17](results/book17/book17.json) |
+| 1/1 | [从教材找数据](#v1-c1) | 11 / 13 | [book31](results/book31/book31.json) · [book17](results/book17/book17.json) |
 | 1/2 | [从日期筛选到地图](#v1-c2) | 26 / 37 | [book29](results/book29/book29.json) · [book17](results/book17/book17.json) · [book18](results/book18/book18.json) · [book27](results/book27/book27.json) |
 | 1/3 | [从社区合并到区](#v1-c3) | 20 / 31 | [book29](results/book29/book29.json) · [book18](results/book18/book18.json) · [book17](results/book17/book17.json) · [book19](results/book19/book19.json) |
-| 1/4 | [在两张地图间复用界限](#v1-c4) | 9 / 32 | [book19](results/book19/book19.json) |
+| 1/4 | [在两张地图间复用界限](#v1-c4) | 15 / 32 | [book19](results/book19/book19.json) · [book33](results/book33/book33.json) |
 | 1/5 | [观察地图随数值变化](#v1-c5) | 7 / 15 | [book19](results/book19/book19.json) |
 | 1/6 | [极端率和分母](#v1-c6) | 11 / 18 | [book20](results/book20/book20.json) · [book30](results/book30/book30.json) · [book27](results/book27/book27.json) |
 | 1/7 | [分组选区与回归线](#v1-c7) | 23 / 31 | [book20](results/book20/book20.json) · [book30](results/book30/book30.json) |
 | 1/8 | [在三维空间中移动选区](#v1-c8) | 16 / 24 | [book30](results/book30/book30.json) · [book20](results/book20/book20.json) |
 | 1/9 | [比较三个时间截面](#v1-c9) | 12 / 16 | [book27](results/book27/book27.json) · [book21](results/book21/book21.json) · [book20](results/book20/book20.json) |
 | 1/10 | [Queen 与 Rook](#v1-c10) | 15 / 28 | [book22](results/book22/book22.json) |
-| 1/11 | [定位没有邻居的银行](#v1-c11) | 16 / 30 | [book22](results/book22/book22.json) |
-| 1/12 | [空间平均与空间和](#v1-c12) | 19 / 31 | [book22](results/book22/book22.json) |
+| 1/11 | [定位没有邻居的银行](#v1-c11) | 17 / 30 | [book22](results/book22/book22.json) · [book32](results/book32/book32.json) |
+| 1/12 | [空间平均与空间和](#v1-c12) | 21 / 31 | [book22](results/book22/book22.json) · [book32](results/book32/book32.json) |
 | 1/13 | [全局 Moran 及随机化](#v1-c13) | 12 / 33 | [book23](results/book23/book23.json) |
 | 1/14 | [时间变化的空间相关](#v1-c14) | 10 / 15 | [book23](results/book23/book23.json) |
 | 1/15 | [空间相关随距离衰减](#v1-c15) | 9 / 14 | [book23](results/book23/book23.json) |
@@ -42,7 +42,7 @@ Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → 
 | 2/7 | [比较抽样代表点](#v2-c7) | 11 / 18 | [book20](results/book20/book20.json) · [book23](results/book23/book23.json) |
 | 2/8 | [连接图如何影响谱聚类](#v2-c8) | 3 / 14 | [book20](results/book20/book20.json) |
 | 2/9 | [给位置适当权重](#v2-c9) | 5 / 12 | [book21](results/book21/book21.json) |
-| 2/10 | [人口下限与可行区数](#v2-c10) | 5 / 15 | [book21](results/book21/book21.json) |
+| 2/10 | [人口下限与可行区数](#v2-c10) | 9 / 15 | [book32](results/book32/book32.json) · [book21](results/book21/book21.json) |
 | 2/11 | [比较区域化搜索方法](#v2-c11) | 10 / 22 | [book22](results/book22/book22.json) |
 | 2/12 | [检查两个分区的重叠](#v2-c12) | 10 / 17 | [book22](results/book22/book22.json) |
 
@@ -56,20 +56,28 @@ Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → 
 
 77 个社区。取消选择后，表格和直方图也应同时清空高亮。
 
+**Chicago CCA Profiles (2020)　·　Table · Tools · Map · Explore · Time · Space · Clusters**
+
+打开表格选中 Douglas，再试 Cartogram、Map Movie 和 Category Editor。用工具栏右端的 Moran、距离、LISA 三个下拉菜单查找分析工具。按 Home 或 End 到工具栏两端，左右键移动。
+
+两端 25 个图标与原版主工具栏顺序一致。依次打开和关闭分析视图时，应保留选中的记录 35。
+
+> 右键 Save 或 Table 可打开对应菜单。Close 会先提示，确认后桌面关闭工作区，网页返回初始示例。
+
 | 教材原文 | 有案例的报告 |
 |---|---|
 | [1](https://lanselin.github.io/introbook_vol1/introduction.html) | — |
 | [1.1](https://lanselin.github.io/introbook_vol1/overview-of-volume-1.html) | — |
-| [1.2](https://lanselin.github.io/introbook_vol1/a-quick-tour-of-geoda.html) | — |
-| [1.2.1](https://lanselin.github.io/introbook_vol1/a-quick-tour-of-geoda.html#data-entry) | [book17](results/book17/book17.json) |
-| [1.2.2](https://lanselin.github.io/introbook_vol1/a-quick-tour-of-geoda.html#data-manipulation) | — |
-| [1.2.3](https://lanselin.github.io/introbook_vol1/a-quick-tour-of-geoda.html#gis-operations) | — |
-| [1.2.4](https://lanselin.github.io/introbook_vol1/a-quick-tour-of-geoda.html#weights-manager) | — |
-| [1.2.5](https://lanselin.github.io/introbook_vol1/a-quick-tour-of-geoda.html#mapping-and-geovisualization) | — |
-| [1.2.6](https://lanselin.github.io/introbook_vol1/a-quick-tour-of-geoda.html#exploratory-data-analysis-eda) | — |
-| [1.2.7](https://lanselin.github.io/introbook_vol1/a-quick-tour-of-geoda.html#space-time-analysis) | — |
-| [1.2.8](https://lanselin.github.io/introbook_vol1/a-quick-tour-of-geoda.html#spatial-autocorrelation-analysis) | — |
-| [1.2.9](https://lanselin.github.io/introbook_vol1/a-quick-tour-of-geoda.html#cluster-analysis) | — |
+| [1.2](https://lanselin.github.io/introbook_vol1/a-quick-tour-of-geoda.html) | [book31](results/book31/book31.json) |
+| [1.2.1](https://lanselin.github.io/introbook_vol1/a-quick-tour-of-geoda.html#data-entry) | [book17](results/book17/book17.json) · [book31](results/book31/book31.json) |
+| [1.2.2](https://lanselin.github.io/introbook_vol1/a-quick-tour-of-geoda.html#data-manipulation) | [book31](results/book31/book31.json) |
+| [1.2.3](https://lanselin.github.io/introbook_vol1/a-quick-tour-of-geoda.html#gis-operations) | [book31](results/book31/book31.json) |
+| [1.2.4](https://lanselin.github.io/introbook_vol1/a-quick-tour-of-geoda.html#weights-manager) | [book31](results/book31/book31.json) |
+| [1.2.5](https://lanselin.github.io/introbook_vol1/a-quick-tour-of-geoda.html#mapping-and-geovisualization) | [book31](results/book31/book31.json) |
+| [1.2.6](https://lanselin.github.io/introbook_vol1/a-quick-tour-of-geoda.html#exploratory-data-analysis-eda) | [book31](results/book31/book31.json) |
+| [1.2.7](https://lanselin.github.io/introbook_vol1/a-quick-tour-of-geoda.html#space-time-analysis) | [book31](results/book31/book31.json) |
+| [1.2.8](https://lanselin.github.io/introbook_vol1/a-quick-tour-of-geoda.html#spatial-autocorrelation-analysis) | [book31](results/book31/book31.json) |
+| [1.2.9](https://lanselin.github.io/introbook_vol1/a-quick-tour-of-geoda.html#cluster-analysis) | [book31](results/book31/book31.json) |
 | [1.3](https://lanselin.github.io/introbook_vol1/sample-data-sets.html) | [book17](results/book17/book17.json) |
 
 <a id="v1-c2"></a>
@@ -182,6 +190,12 @@ Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → 
 
 两组频数分别为 0、75、95、12、2 和 16、139、28、1、0。第一类为空也应保留。
 
+**Ceará Zika　·　Map → Natural Breaks → Legend Options → Save Image As**
+
+选 housing 和 5 类。点击最高档，右键更改颜色、轮廓和数值精度。框选放大、平移后复位，导出 900 × 600 的图片。
+
+图 4.7 的频数为 9、36、66、67、6。缩放中保留 6 个市镇，PNG 和 BMP 为 300 dpi，SVG 保留矢量图形。
+
 | 教材原文 | 有案例的报告 |
 |---|---|
 | [4](https://lanselin.github.io/introbook_vol1/CHmappingprimer.html) | — |
@@ -192,22 +206,22 @@ Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → 
 | [4.2.3](https://lanselin.github.io/introbook_vol1/eda2esda.html#exploratory-spatial-data-analysis-esda) | — |
 | [4.2.4](https://lanselin.github.io/introbook_vol1/eda2esda.html#linking-and-brushing) | [book19](results/book19/book19.json) |
 | [4.3](https://lanselin.github.io/introbook_vol1/thematic-maps-overview.html) | — |
-| [4.3.1](https://lanselin.github.io/introbook_vol1/thematic-maps-overview.html#choropleth-map) | — |
-| [4.3.2](https://lanselin.github.io/introbook_vol1/thematic-maps-overview.html#map-classification) | — |
-| [4.3.3](https://lanselin.github.io/introbook_vol1/thematic-maps-overview.html#legend-and-color) | — |
+| [4.3.1](https://lanselin.github.io/introbook_vol1/thematic-maps-overview.html#choropleth-map) | [book33](results/book33/book33.json) |
+| [4.3.2](https://lanselin.github.io/introbook_vol1/thematic-maps-overview.html#map-classification) | [book33](results/book33/book33.json) |
+| [4.3.3](https://lanselin.github.io/introbook_vol1/thematic-maps-overview.html#legend-and-color) | [book33](results/book33/book33.json) |
 | [4.3.4](https://lanselin.github.io/introbook_vol1/thematic-maps-overview.html#implementation) | — |
 | [4.4](https://lanselin.github.io/introbook_vol1/commonclassifications.html) | — |
 | [4.4.1](https://lanselin.github.io/introbook_vol1/commonclassifications.html#quantile-map) | [book19](results/book19/book19.json) |
 | [4.4.1.1](https://lanselin.github.io/introbook_vol1/commonclassifications.html#problemwquantile) | — |
 | [4.4.2](https://lanselin.github.io/introbook_vol1/commonclassifications.html#equalintervals) | [book19](results/book19/book19.json) |
-| [4.4.3](https://lanselin.github.io/introbook_vol1/commonclassifications.html#natural-breaks-map) | [book19](results/book19/book19.json) |
+| [4.4.3](https://lanselin.github.io/introbook_vol1/commonclassifications.html#natural-breaks-map) | [book19](results/book19/book19.json) · [book33](results/book33/book33.json) |
 | [4.5](https://lanselin.github.io/introbook_vol1/mapoptions.html) | — |
-| [4.5.1](https://lanselin.github.io/introbook_vol1/mapoptions.html#maplegend) | — |
-| [4.5.2](https://lanselin.github.io/introbook_vol1/mapoptions.html#maptoolbar) | — |
+| [4.5.1](https://lanselin.github.io/introbook_vol1/mapoptions.html#maplegend) | [book33](results/book33/book33.json) |
+| [4.5.2](https://lanselin.github.io/introbook_vol1/mapoptions.html#maptoolbar) | [book33](results/book33/book33.json) |
 | [4.5.3](https://lanselin.github.io/introbook_vol1/mapoptions.html#mapbaselayer) | — |
 | [4.5.3.1](https://lanselin.github.io/introbook_vol1/mapoptions.html#detailedlayeroptions) | — |
 | [4.5.4](https://lanselin.github.io/introbook_vol1/mapoptions.html#saving-the-classification-as-a-categorical-variable) | [book19](results/book19/book19.json) |
-| [4.5.5](https://lanselin.github.io/introbook_vol1/mapoptions.html#savemapimage) | — |
+| [4.5.5](https://lanselin.github.io/introbook_vol1/mapoptions.html#savemapimage) | [book33](results/book33/book33.json) |
 | [4.5.6](https://lanselin.github.io/introbook_vol1/mapoptions.html#other-map-options) | — |
 | [4.6](https://lanselin.github.io/introbook_vol1/customclassification.html) | — |
 | [4.6.1](https://lanselin.github.io/introbook_vol1/customclassification.html#category-editor) | [book19](results/book19/book19.json) |
@@ -457,6 +471,12 @@ Queen 有 1,000 条有向连接，Rook 有 936 条。36 个选中市镇在 Rook 
 
 自动阈值约 124,659.981 米。73 公里时共 5,358 条有向连接，孤岛为 269 和 287。
 
+**Oaxaca Development　·　Time → Time Editor**
+
+使用一阶 Queen 权重和三个年份的分组变量。在空间时间权重导出区查看各期的首条记录。
+
+1710 个时空观察的编号分为三块。1、571 和 1141 的邻居编号整体相差 570，选择对应地区时，底图上始终为 6 个邻居。
+
 | 教材原文 | 有案例的报告 |
 |---|---|
 | [11](https://lanselin.github.io/introbook_vol1/CHdistanceweights.html) | — |
@@ -485,7 +505,7 @@ Queen 有 1,000 条有向连接，Rook 有 936 条。36 个选中市镇在 Rook 
 | [11.5.2](https://lanselin.github.io/introbook_vol1/broadening-the-concept-of-contiguity.html#distance-based-weights-for-polygons) | — |
 | [11.5.3](https://lanselin.github.io/introbook_vol1/broadening-the-concept-of-contiguity.html#blockweights) | [book22](results/book22/book22.json) |
 | [11.5.3.1](https://lanselin.github.io/introbook_vol1/broadening-the-concept-of-contiguity.html#weights-characteristics-3) | [book22](results/book22/book22.json) |
-| [11.5.4](https://lanselin.github.io/introbook_vol1/broadening-the-concept-of-contiguity.html#spacetimeweights) | — |
+| [11.5.4](https://lanselin.github.io/introbook_vol1/broadening-the-concept-of-contiguity.html#spacetimeweights) | [book32](results/book32/book32.json) |
 | [11.6](https://lanselin.github.io/introbook_vol1/manipulating-weights.html) | — |
 | [11.6.1](https://lanselin.github.io/introbook_vol1/manipulating-weights.html#weightsintersection) | [book22](results/book22/book22.json) |
 | [11.6.2](https://lanselin.github.io/introbook_vol1/manipulating-weights.html#weightsmakesymmetric) | [book22](results/book22/book22.json) |
@@ -508,12 +528,12 @@ Queen 有 1,000 条有向连接，Rook 有 936 条。36 个选中市镇在 Rook 
 | [12.2.1](https://lanselin.github.io/introbook_vol1/spatial-weights-as-distance-functions.html#invdistanceweights) | [book22](results/book22/book22.json) |
 | [12.2.1.1](https://lanselin.github.io/introbook_vol1/spatial-weights-as-distance-functions.html#implementation-8) | [book22](results/book22/book22.json) |
 | [12.2.1.2](https://lanselin.github.io/introbook_vol1/spatial-weights-as-distance-functions.html#knninversedist) | [book22](results/book22/book22.json) |
-| [12.2.1.3](https://lanselin.github.io/introbook_vol1/spatial-weights-as-distance-functions.html#gwt-file-1) | — |
+| [12.2.1.3](https://lanselin.github.io/introbook_vol1/spatial-weights-as-distance-functions.html#gwt-file-1) | [book32](results/book32/book32.json) |
 | [12.2.2](https://lanselin.github.io/introbook_vol1/spatial-weights-as-distance-functions.html#kernelweights) | [book22](results/book22/book22.json) |
 | [12.2.2.1](https://lanselin.github.io/introbook_vol1/spatial-weights-as-distance-functions.html#specification-of-the-kernel-weights) | [book22](results/book22/book22.json) |
 | [12.2.2.2](https://lanselin.github.io/introbook_vol1/spatial-weights-as-distance-functions.html#creating-kernel-weights) | [book22](results/book22/book22.json) |
 | [12.2.2.3](https://lanselin.github.io/introbook_vol1/spatial-weights-as-distance-functions.html#characteristics-of-kernel-weights) | [book22](results/book22/book22.json) |
-| [12.2.2.4](https://lanselin.github.io/introbook_vol1/spatial-weights-as-distance-functions.html#kwt-file) | — |
+| [12.2.2.4](https://lanselin.github.io/introbook_vol1/spatial-weights-as-distance-functions.html#kwt-file) | [book32](results/book32/book32.json) |
 | [12.3](https://lanselin.github.io/introbook_vol1/spatial-transformations.html) | — |
 | [12.3.1](https://lanselin.github.io/introbook_vol1/spatial-transformations.html#spatiallylaggedvars) | [book22](results/book22/book22.json) |
 | [12.3.1.1](https://lanselin.github.io/introbook_vol1/spatial-transformations.html#creatingspatiallag) | [book22](results/book22/book22.json) |
@@ -1154,21 +1174,27 @@ DBSCAN 有 7 个簇，70 个噪声点。用 DBSCAN* 时噪声增至 149 个，�
 
 满足约束时得到 6 个区。核查每区人口和连通性，不能把请求区数当成实际产出。
 
+**Arizona Counties (1990)　·　Clusters → SCHC · SKATER · REDCAP**
+
+以 ue90 为变量，标准化，取 4 个区域，打开 Show steps。比较完整链接的前两步和 SKATER 第一次切边。
+
+先合并 8 与 14，再加入 9。SKATER 切开 5–10、8–11、1–10，平方和分别减少约 9.821、1.442、0.958。
+
 | 教材原文 | 有案例的报告 |
 |---|---|
 | [10](https://lanselin.github.io/introbook_vol2/CHspatialhierarchical.html) | — |
 | [10.1](https://lanselin.github.io/introbook_vol2/topics-covered-8.html) | — |
 | [10.2](https://lanselin.github.io/introbook_vol2/spatially-constrained-hierarchical-clustering-schc.html) | — |
-| [10.2.1](https://lanselin.github.io/introbook_vol2/spatially-constrained-hierarchical-clustering-schc.html#schcalgillustration) | — |
-| [10.2.1.1](https://lanselin.github.io/introbook_vol2/spatially-constrained-hierarchical-clustering-schc.html#schccompletelinkage) | — |
+| [10.2.1](https://lanselin.github.io/introbook_vol2/spatially-constrained-hierarchical-clustering-schc.html#schcalgillustration) | [book32](results/book32/book32.json) |
+| [10.2.1.1](https://lanselin.github.io/introbook_vol2/spatially-constrained-hierarchical-clustering-schc.html#schccompletelinkage) | [book32](results/book32/book32.json) |
 | [10.2.2](https://lanselin.github.io/introbook_vol2/spatially-constrained-hierarchical-clustering-schc.html#schcimplement) | [book21](results/book21/book21.json) |
 | [10.3](https://lanselin.github.io/introbook_vol2/skater.html) | — |
-| [10.3.1](https://lanselin.github.io/introbook_vol2/skater.html#skaterpruning) | — |
+| [10.3.1](https://lanselin.github.io/introbook_vol2/skater.html#skaterpruning) | [book32](results/book32/book32.json) |
 | [10.3.2](https://lanselin.github.io/introbook_vol2/skater.html#implementation-11) | [book21](results/book21/book21.json) |
 | [10.3.2.1](https://lanselin.github.io/introbook_vol2/skater.html#saveMST) | [book21](results/book21/book21.json) |
 | [10.3.2.2](https://lanselin.github.io/introbook_vol2/skater.html#setskaterminsize) | [book21](results/book21/book21.json) |
 | [10.4](https://lanselin.github.io/introbook_vol2/redcap.html) | — |
-| [10.4.1](https://lanselin.github.io/introbook_vol2/redcap.html#illustration---fullorder-completelinkage) | — |
+| [10.4.1](https://lanselin.github.io/introbook_vol2/redcap.html#illustration---fullorder-completelinkage) | [book32](results/book32/book32.json) |
 | [10.4.2](https://lanselin.github.io/introbook_vol2/redcap.html#redcapimplementation) | [book21](results/book21/book21.json) |
 | [10.5](https://lanselin.github.io/introbook_vol2/assessment.html) | — |
 

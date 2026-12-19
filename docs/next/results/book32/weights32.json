@@ -1,0 +1,28 @@
+{
+  "legacy": {
+    "mode": "frozen reader hashes",
+    "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95"
+  },
+  "links": {
+    "id_m.gwt": 1566,
+    "id_km.gwt": 1566,
+    "epa.kwt": 2088,
+    "space_time.gal": 9918
+  },
+  "spaceTime": {
+    "rows": 1710,
+    "first": [
+      177,
+      178,
+      218,
+      264,
+      298,
+      362
+    ]
+  },
+  "source": "assets/demo/Oaxaca.geojson",
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "passed": true,
+  "comparisons": 3334,
+  "maxError": 0
+}

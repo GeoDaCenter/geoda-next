@@ -158,6 +158,7 @@ impl Spec {
 impl Data {
     pub fn study(&self, spec: Value) -> Result<Value, String> {
         let ds=self.table.dataset();
+        if spec["model"]=="map_image" {return Ok(self.image_snapshot())}
         if spec["model"]=="weights22" {return self.weights22.run(ds,&spec["options"])}
         let spec=Spec::parse(spec)?;
         if spec.weights.as_deref()==Some("active") {

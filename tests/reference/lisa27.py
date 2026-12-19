@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 import legacy
 
+legacy.require_source('Explore/GStatCoordinator.cpp')
 tmp=Path(sys.argv[1]).resolve()
 tmp.mkdir(parents=True,exist_ok=True)
 legacy.tmp=tmp

@@ -747,6 +747,11 @@ impl Gpu {
             &data.theme.colors,
             store.count(),
         );
+        // Bit 24 remains the selection used by every view. Bit 25 is
+        // exclusively for the current thematic map, never for statistics.
+        if let Some(slots) = data.neighbor_slots() {
+            for slot in slots { self.staging[slot] |= 2 << 24; }
+        }
         if self.changed.len() <= FOOTPRINTS {
             self.staging.extend_from_slice(&self.changed);
         }
@@ -828,12 +833,21 @@ impl Gpu {
         // Map views share the unused final four histogram slots with WebGPU.
         if v.kind == Kind::Map {
             params[28..32].copy_from_slice(&data.theme.outline_uniform());
+            if let Some(style)=data.neighbor_style(){
+                params[24..26].copy_from_slice(&style.uniform());
+            }
         }
         // Brush shape comes after the two axis slots.
         // A directed shape needs both endpoints, not a sorted bounding box.
         if v.kind != Kind::Histogram {
             use geoda_plot_core::brush17::BrushShape;
-            params[18] = match v.brush.shape {
+            let shape=if v.brush.navigation.is_some(){
+                match data.map_tool {
+                    geoda_plot_core::navigate33::MapTool::Pan=>BrushShape::Line,
+                    _=>BrushShape::Rectangle
+                }
+            } else {v.brush.shape};
+            params[18] = match shape {
                 BrushShape::Rectangle => 0.,
                 BrushShape::Circle => 1.,
                 BrushShape::Line => 2.,
@@ -1038,7 +1052,7 @@ impl Gpu {
                 && data.rows.len() >= 16_384
                 && data.polygons.is_empty()
                 && !v.overlay
-                && (v.kind != Kind::Map || association.is_none())
+                && (v.kind != Kind::Map || (association.is_none() && data.neighbor_style().is_none()))
                 && frame.texture.usage().contains(g::TextureUsages::COPY_DST)
                 && key.physical.width as u64 * key.physical.height as u64 <= 2_000_000
             {

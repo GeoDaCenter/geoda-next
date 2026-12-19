@@ -39,6 +39,8 @@ struct Project {
 struct Saved {
     #[serde(default, skip_serializing_if = "crate::weights22::Manager::empty")]
     weights22: crate::weights22::Manager,
+    #[serde(default, skip_serializing_if="Option::is_none")]
+    neighbors: Option<crate::neighbors32::NeighborStyle>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     analysis: Option<crate::analysis::Config>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -322,11 +324,13 @@ impl Data {
             })
             .collect();
         let mut info=json!({"layers":layers,"background":self.background,"coverage":self.coverage(),"camera":self.camera});
+        if self.map_tool != crate::navigate33::MapTool::Select { info["mapTool"]=json!(self.map_tool); }
         if self.polygons.is_empty() && self.table.dataset().epsg != 0 {
             info["pointLayer"]=json!(true);
         }
         if let Some(active)=&self.weights22.active {
             info["activeWeights"]=json!(active);
+            if let Some(style)=self.neighbor_style() { info["neighbors"]=json!(style); }
             info["weightNames"]=json!(self.weights22.entries.iter().map(|e|&e.name).collect::<Vec<_>>());
         }
         if !self.associations.is_empty() { info["associations"]=json!(self.association_config()); }
@@ -342,6 +346,7 @@ impl Data {
         let mut next = stack[index].data.take().unwrap();
         next.associations=std::mem::take(&mut self.associations);
         next.camera = self.camera;
+        next.map_tool = Default::default();
         next.background = self.background;
         std::mem::swap(self, &mut next);
         stack[current].data = Some(next);
@@ -432,6 +437,16 @@ impl Data {
                     self.layers[i].data.as_mut().unwrap().name = name.to_owned();
                 }
             }
+            "neighbors" => {
+                if i!=active || self.weights22.current().is_none(){
+                    return Err("Choose active weights for this map first.".into());
+                }
+                self.neighbors=serde_json::from_value(value).map_err(|_|"Invalid neighbor colors.")?;
+            }
+            "maptool" => {
+                self.map_tool=serde_json::from_value(value).map_err(|_|"Invalid map tool.")?;
+            }
+            "navigate" => self.navigate(serde_json::from_value(value).map_err(|_|"Invalid map gesture.")?)?,
             "mapstyle" => {
                 if i!=active { return Err("Select the active map first.".into()); }
                 self.theme.change_style(value)?;
@@ -531,6 +546,7 @@ impl Data {
                 .collect();
             layers.push(Saved {
                 weights22: d.weights22.clone(),
+                neighbors: d.neighbor_style(),
                 analysis: d.analysis.as_ref().map(|a| a.config.clone()),
                 appearance: d.appearance.clone(),
                 map_style: d.theme.style.clone(),
@@ -607,6 +623,10 @@ impl Data {
             d.appearance=l.appearance;
             d.weights22=l.weights22;
             d.weights22.validate(d.table.dataset())?;
+            d.neighbors=l.neighbors;
+            if d.neighbors.is_some() && d.weights22.current().is_none(){
+                return Err("Neighbor display requires active weights.".into());
+            }
             if let Some(config) = l.analysis {
                 d.analyze(config)?;
             }

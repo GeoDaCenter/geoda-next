@@ -241,7 +241,7 @@ impl Workspace {
                 Request::Layer { edit } => {
                     settings = matches!(
                         edit.action.as_str(),
-                        "camera" | "background" | "opacity" | "visible"
+                        "camera" | "background" | "opacity" | "visible" | "maptool" | "navigate" | "neighbors"
                     );
                     if d.edit(edit)? {
                         self.epoch += 1;
@@ -401,6 +401,9 @@ impl Workspace {
         self.selected.truncate(used);
         let mut reply = json!({"epoch":self.epoch.to_string(),"rev":store.revision().to_string(),
             "selectedCount":self.selected.len(),"undo":store.can_undo(),"statistics":d.plot.statistics(),"bins":d.plot.counts().1});
+        if let Some(slots) = d.neighbor_slots() {
+            reply["neighbors"]=json!(slots);
+        }
         if let Some(counts) = d.theme.box_counts(store.bits()) {
             reply["legendCounts"] = json!(counts);
         }

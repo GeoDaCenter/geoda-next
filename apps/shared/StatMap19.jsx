@@ -2,7 +2,8 @@ import React,{useState,useEffect,useRef,useMemo} from 'react';
 import {useBrush} from './Brush.jsx';
 import {inside} from './rectangle.mjs';
 import {mapLayout} from './geometry18.mjs';
-import {movieFrame,nextFrame,circleLayout,matchLegend,moveItem} from './statmaps19.mjs';
+import {movieFrame,nextFrame,circleLayout,matchLegend} from './statmaps19.mjs';
+import {moveCategory,transpose} from './legend34.mjs';
 import {compactLegend} from './Theme.jsx';
 import maps from './statmaps19.json';
 
@@ -21,6 +22,11 @@ function Panel({title,layout,style,keys,links,selected,values}){
   const n=legend.map(()=>0);
   selected.forEach(i=>n[classes[i]]++);
   const fill=id=>colors[id]||legend[id].color;
+  const drag=useRef(null);
+  function swap(from,to){
+    const next=transpose(order,legend.map((_,i)=>fill(i)),from,to);
+    if(next){reorder(next.order);if(style.codes)paint(next.colors)}
+  }
   return <div className="stat-panel">
     <header><strong>{title}</strong>
       <span>{hover==null?keys.length+' records':keys[hover]+' · '+(values?format(values[hover]):legend[classes[hover]].label)}</span>
@@ -36,7 +42,7 @@ function Panel({title,layout,style,keys,links,selected,values}){
       {overlay}
     </svg>
     <div className="stat-legend" aria-label={title+' legend'}>
-      {order.map((i,j)=><div key={i}>
+      {order.map((i,j)=><div key={i} {...(style.codes?moveCategory(drag,i,order,swap):{})}>
         <input type="color" aria-label={'Change color of '+legend[i].label}
           value={fill(i).startsWith('#')?fill(i):'#647189'} style={{background:fill(i)}}
           onChange={e=>paint({...colors,[i]:e.target.value})}/>
@@ -45,8 +51,8 @@ function Panel({title,layout,style,keys,links,selected,values}){
           onClick={e=>links.onSelect(classes.flatMap((c,index)=>c===i?[index]:[]),e.shiftKey?'add':'replace')}>
           <span>{legend[i].label.replace(/[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?/g,compact)}</span><b>{n[i]?n[i]+'/':''}{legend[i].count}</b>
         </button>
-        <button disabled={!j} aria-label="Move category up" onClick={()=>reorder(moveItem(order,i,-1))}>↑</button>
-        <button disabled={j===order.length-1} aria-label="Move category down" onClick={()=>reorder(moveItem(order,i,1))}>↓</button>
+        <button disabled={!j} aria-label="Move category up" onClick={()=>swap(i,order[j-1])}>↑</button>
+        <button disabled={j===order.length-1} aria-label="Move category down" onClick={()=>swap(i,order[j+1])}>↓</button>
       </div>)}
     </div>
   </div>;

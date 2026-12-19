@@ -9,6 +9,7 @@ import subprocess
 import sys
 import legacy
 
+legacy.require_source('Explore/MLJCCoordinator.cpp')
 tmp=Path(sys.argv[1]).resolve()
 tmp.mkdir(parents=True,exist_ok=True)
 legacy.tmp=tmp

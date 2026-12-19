@@ -1,4 +1,5 @@
 import React,{useLayoutEffect,useRef,useState} from 'react';
+import {legendOrder} from './legend34.mjs';
 
 // Presentation only. The Rust theme retains numeric breaks, class membership,
 // and exact labels in both hosts even when displayed precision is reduced.
@@ -17,7 +18,7 @@ export function legendLabel(theme,label,auto,style=theme.mapStyle){
 
 export const mapStyle=theme=>theme.mapStyle || {
   colors:theme.legend.map(c=>c.color),outline:'#f7faff',outlines:true,
-  background:'#ffffff',precision:null,scientific:false,
+  background:'#ffffff',map_background:'#ffffff',precision:null,scientific:false,boundary:false,hide_status:false,
 };
 export function mapEdit(project,{field,method,k},style){
   return {action:'mapstyle',index:project.layers.findIndex(l=>l.active),value:{field,method,k,style}};
@@ -26,7 +27,8 @@ export function mapEdit(project,{field,method,k},style){
 export function legendImage(theme,style=mapStyle(theme),compact){
   const canvas=document.createElement('canvas');
   const ctx=canvas.getContext('2d');
-  const rows=theme.legend.map(c=>legendLabel(theme,c.label,compact,style)+' ('+c.count.toLocaleString('en-US')+')');
+  const order=legendOrder(theme);
+  const rows=order.map(i=>theme.legend[i]).map(c=>legendLabel(theme,c.label,compact,style)+' ('+c.count.toLocaleString('en-US')+')');
   ctx.font='bold 15px system-ui';
   const width=Math.max(215,Math.ceil(Math.max(...[theme.field,...rows].map(text=>ctx.measureText(text).width)))+51);
   canvas.width=width*2;
@@ -40,7 +42,7 @@ export function legendImage(theme,style=mapStyle(theme),compact){
   ctx.font='14px system-ui';
   rows.forEach((label,i)=>{
     const y=40+i*26;
-    ctx.fillStyle=style.colors[i];
+    ctx.fillStyle=style.colors[order[i]];
     ctx.fillRect(13,y,18,17);
     if(style.outlines){ctx.strokeStyle=style.outline;ctx.strokeRect(13,y,18,17)}
     ctx.fillStyle=ink(style.background);
@@ -58,6 +60,11 @@ async function copyLegend(theme,style,compact){
   // Browser clipboard writes need transient user activation: start the write
   // within the click handler and let the browser await the PNG promise.
   const png=new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('PNG encoding failed.'))));
+  await copyPng(png);
+}
+
+export async function copyPng(png){
+  if(window.geo?.copyImage)return window.geo.copyImage(new Uint8Array(await (await png).arrayBuffer()));
   if(!navigator.clipboard?.write||!window.ClipboardItem)throw Error('Image clipboard unavailable. Use a secure window.');
   await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
 }
@@ -110,15 +117,21 @@ export function LegendOptions({theme,index,compact,edit,apply,close}){
         <label>Fill Color<input type="color" id="legend-fill" value={style.colors[index]} onChange={e=>fill(e.target.value)}/></label>
         <label>Outline Color<input type="color" id="legend-outline" value={style.outline} onChange={e=>change({outline:e.target.value})}/></label>
         <label>Background Color<input type="color" id="legend-bg" value={style.background} onChange={e=>change({background:e.target.value})}/></label>
-        <label>Outlines Visible<input type="checkbox" id="legend-outlines" checked={style.outlines} onChange={e=>change({outlines:e.target.checked})}/></label>
+        <label>Outlines Visible<input type="checkbox" id="legend-outlines" checked={style.outlines} onChange={e=>change({outlines:e.target.checked,boundary:false})}/></label>
+        <label>Map Background<input id="map-background" type="color" value={style.map_background||'#ffffff'} onChange={e=>change({map_background:e.target.value})}/></label>
+        <label>Show Map Boundary<input type="checkbox" id="map-boundary" disabled={style.outlines} checked={!!style.boundary}
+          onChange={e=>change({boundary:e.target.checked})}/></label>
         <label>Display Precision<select id="legend-precision" value={style.precision??''}
             onChange={e=>change({precision:e.target.value===''?null:+e.target.value})}>
           <option value="">Auto</option>{Array.from({length:16},(_,i)=><option key={i}>{i}</option>)}
         </select></label>
         <label>Scientific Notation<input type="checkbox" id="legend-scientific" checked={style.scientific} onChange={e=>change({scientific:e.target.checked})}/></label>
+        <label>Show Status Bar<input id="map-show-status" type="checkbox" checked={!style.hide_status}
+          onChange={e=>change({hide_status:!e.target.checked})}/></label>
       </div>
       <div className="lg-actions">
         <button type="button" id="legend-copy" onClick={copy}>Copy Legend to Clipboard</button>
+        <button type="button" id="legend-export" onClick={()=>{close();window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:'saveImage'}))}}>Save Image As…</button>
         <button type="button" onClick={()=>{close();edit('edit')}}>Category Editor…</button>
       </div>
       {status&&<p role="status">{status}</p>}

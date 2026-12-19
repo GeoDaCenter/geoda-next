@@ -3,7 +3,7 @@
 // Polygons also need a direct slot lookup, stored after the instance order.
 export function linkedViews(scene, windows = []) {
   const { rows, rowCount: n } = scene;
-  if (n >= 0x80000000) throw Error('Too many source slots for linked views.');
+  if (n >= 0x40000000) throw Error('Too many source slots for linked views.');
   const order = new Uint32Array(scene.polygons.length ? n * 2 : n);
   const histograms = [];
   for (const target of windows) {
@@ -23,7 +23,7 @@ export function linkedViews(scene, windows = []) {
   }
   const flags = scene.polygons.length ? order.subarray(n) : new Uint8Array(n);
   const previous = histograms.length || windows.length ? new Uint8Array(n) : null;
-  function update(selected) {
+  function update(selected, neighbors) {
     flags.fill(0);
     for (let i = 0; i < selected.length; i++) flags[selected[i]] = 1;
     const split = n - selected.length;
@@ -45,6 +45,17 @@ export function linkedViews(scene, windows = []) {
       }
     }
     if (count !== selected.length) throw Error('Expected unique in-range selection slots.');
+    // Only mark neighbors after selection and histogram updates. The map
+    // reads a second flag from polygon slots and bit 30 on point instances.
+    if (neighbors?.length) {
+      for (const slot of neighbors) {
+        if (flags[slot] !== 0) throw Error('Neighbors must be distinct unselected source slots.');
+        flags[slot] = 2;
+      }
+      for (let j = 0; j < split; j++) {
+        if (flags[order[j]] === 2) order[j] |= 0x40000000;
+      }
+    }
   }
   // Opaque detached views keep the unselected layer on-device. The Worker
   // already sends the selected suffix in stable source order. Avoid building

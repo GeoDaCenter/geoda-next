@@ -12,6 +12,7 @@ import sys
 
 import legacy
 
+legacy.require_source('ShapeOperations/RateSmoothing.cpp')
 tmp=Path(sys.argv[1]).resolve()
 tmp.mkdir(parents=True,exist_ok=True)
 legacy.tmp=tmp

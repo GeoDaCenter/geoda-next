@@ -1,0 +1,145 @@
+// Headless harness for chapters 10–12. Algorithms are supplied by a built
+// GeoDa checkout. Input includes only original values and coordinates.
+#include "ShapeOperations/RateSmoothing.h"
+#include "ShapeOperations/GwtWeight.h"
+#include "ShapeOperations/WeightUtils.h"
+#include "SpatialIndAlgs.h"
+#include "GdaShape.h"
+#include "ogr_geometry.h"
+#include <boost/unordered_map.hpp>
+#include <memory>
+
+using Numbers=std::vector<double>;
+struct Manager35 {
+    GalWeight* matrix;
+    GalWeight* GetGal(boost::uuids::uuid) {return matrix;}
+};
+struct Check35 {
+    bool value;
+    bool IsChecked() {return value;}
+};
+static std::ofstream output;
+static void column(const std::string& name,const Numbers& data,const std::vector<bool>& missing){
+    output<<"C "<<name;
+    for(size_t i=0;i<data.size();++i){
+        output<<" ";
+        if(missing[i])output<<"null";
+        else output<<data[i];
+    }
+    output<<"\n";
+}
+static void adjacency(const std::string& name,int n,GalElement* w){
+    output<<"A "<<name<<"\n";
+    for(int i=0;i<n;i++) {
+        for(long j:w[i].GetNbrs()) output<<j<<" ";
+        output<<"\n";
+    }
+}
+static void lag(const std::string& name,int rows,GalElement* W,Numbers data,
+                bool not_binary_w,bool standard,bool diagonal,bool median=false){
+    Numbers r_data(rows);
+    std::vector<bool> undefined(rows,false),r_undefined(rows,false);
+    Check35 a{standard},b{diagonal},c{median};
+    Check35 *m_row_stand=&a,*m_self_neighbor=&b,*m_median_lag=&c;
+    // GEODA_LAG
+    column(name,r_data,r_undefined);
+}
+// GEODA_SMOOTH
+static void rate(const std::string& key,int n,Numbers& events,Numbers& population,
+                 GalElement* W=nullptr,bool eb=false){
+    Numbers output(n);
+    std::vector<bool> missing(n,false);
+    auto E=events.data(), P=population.data(), R=output.data();
+    if(W){
+        GalWeight graph;
+        graph.gal=W;
+        graph.num_obs=n;
+        Manager35 manager{&graph};
+        if(eb)RateSmoother_SEBS(n,&manager,{},P,E,R,missing);
+        else RateSmoother_SRS(n,&manager,{},P,E,R,missing);
+        graph.gal=nullptr;
+    }else if(eb)GdaAlgs::RateSmoother_EBS(n,P,E,R,missing);
+    else GdaAlgs::RateSmoother_RawRate(n,P,E,R,missing);
+    column(key,output,missing);
+}
+static GalElement* block(int m_num_obs,std::vector<wxInt64> cat_vals){
+    // GEODA_BLOCK
+    return gal;
+}
+static GalWeight* convert(const std::string& key,int n,GwtWeight* input){
+    std::unique_ptr<GwtWeight> original(input);
+    GalWeight* g=new GalWeight;
+    g->num_obs=n;
+    g->gal=new GalElement[n];
+    for(int i=0;i<n;++i){
+        auto& row=original->gwt[i];
+        g->gal[i].SetSizeNbrs(row.Size());
+        for(int j=0;j<row.Size();j++){
+            auto edge=row.elt(j);
+            g->gal[i].SetNbr(j,edge.nbx,edge.weight);
+        }
+    }
+    adjacency(key,n,g->gal);
+    return g;
+}
+extern "C" int geoda_reference(int argc,char** argv){
+    if(argc!=3)return 1;
+    wxLog::EnableLogging(false);
+    std::ifstream src(argv[1]);
+    output.open(argv[2]);output<<std::setprecision(17);
+    int n;src>>n;
+    if(!src||!(n==261||n==570))return 2;
+    Numbers x(n),y(n),values(n),base(n),mx(n),my(n);
+    using namespace SpatialIndAlgs;
+    using Graph=std::unique_ptr<GalWeight>;
+    if(n==261){
+        for(int i=0;i<n;i++)src>>x[i]>>y[i]>>values[i];
+        if(!src)return 3;
+        Graph d73(convert("d73",n,thresh_build(x,y,73.,1.,false,false)));
+        Graph knn(convert("k6",n,knn_build(x,y,6,false,false)));
+        Graph inv(convert("inverse",n,knn_build(x,y,6,false,false,true,-1.)));
+        Graph epa(convert("kernel",n,knn_build(x,y,7,false,false,false,1.,"epanechnikov",0.,true,true)));
+        Graph both(WeightUtils::WeightsIntersection({d73.get(),knn.get()}));
+        Graph either(WeightUtils::WeightsUnion({d73.get(),knn.get()}));
+        adjacency("intersection",n,both->gal);
+        adjacency("union",n,either->gal);
+        lag("mean",n,both->gal,values,false,true,false);
+        lag("sum",n,both->gal,values,false,false,false);
+        lag("median",n,both->gal,values,false,false,false,true);
+        lag("window",n,both->gal,values,false,true,true);
+        lag("windowSum",n,both->gal,values,false,false,true);
+        lag("potential",n,inv->gal,values,true,false,false);
+        lag("standard",n,inv->gal,values,true,true,false);
+        lag("inverseWindow",n,inv->gal,values,true,false,true);
+        lag("standardWindow",n,inv->gal,values,true,true,true);
+        lag("kernelLag",n,epa->gal,values,true,false,true);
+    }else{
+        std::vector<wxInt64> region(n);
+        // GEODA_SHAPES
+        using GAL=std::unique_ptr<GalElement[]>;
+        GAL queen(PolysToContigWeights(data,true));
+        GAL rook(PolysToContigWeights(data,false));
+        GAL groups(block(n,region));
+        if(!queen||!rook||!groups)return 5;
+        adjacency("region",n,groups.get());
+        adjacency("queen",n,queen.get());
+        adjacency("rook",n,rook.get());
+        rate("raw",n,values,base);
+        rate("eb",n,values,base,nullptr,true);
+        rate("q1",n,values,base,queen.get());
+        rate("ebQ1",n,values,base,queen.get(),true);
+        rate("ebBlock",n,values,base,groups.get(),true);
+        Gda::MakeHigherOrdContiguity(2,n,queen.get(),true);
+        adjacency("queen2",n,queen.get());
+        rate("q2",n,values,base,queen.get());
+        Graph k6(convert("k6",n,knn_build(x,y,6,true,false)));
+        Graph inv(convert("inverse",n,knn_build(x,y,6,true,false,true,-1.)));
+        Graph mean(convert("k6mean",n,knn_build(mx,my,6,true,false)));
+        rate("binaryK6",n,values,base,k6->gal);
+        rate("binaryInverse",n,values,base,inv->gal);
+        lag("numerator",n,inv->gal,values,true,false,false);
+        lag("denominator",n,inv->gal,base,true,false,false);
+    }
+    output.close();
+    return output.fail()?6:0;
+}

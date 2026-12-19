@@ -33,6 +33,19 @@ async function run(ctx){
     },
     async aggregate(){await click('Table','table-group');},
     async dissolve(){await click('Tools','tools-dissolve');},
+    async quick(button,kind,item,title){
+      await ctx.settled();
+      q('[data-tool="'+button+'"]').click();
+      if(item){
+        const opt=()=>q('.gda-dropdown [data-command="'+item+'"]');
+        await wait(opt,item);
+        const group=opt().closest('details');
+        if(group&&!group.open)group.querySelector('summary').click();
+        await wait(()=>opt()?.getClientRects().length,item+' visible');
+        if(opt().innerText!==title)throw Error(item+' title '+opt().innerText);
+        opt().click();
+      }
+    },
     async open(cmd,section){
       await ctx.settled();
       await click(section,cmd,cmd.startsWith('conditional-')?'conditional':undefined);

@@ -12,6 +12,7 @@ import { Spatial } from '../shared/Spatial.jsx';
 import { Grid } from '../shared/Grid.jsx';
 import { Legend, ThemeControls } from '../shared/Theme.jsx';
 import {mapEdit} from '../shared/Map33.jsx';
+import {MapImage33} from '../shared/MapImage33.jsx';
 import { database, convertSpatial } from './database.js';
 import { connect } from './client.js';
 import { createRenderer } from './renderer.js';
@@ -428,13 +429,15 @@ function Workspace({ core, initial, ready }) {
     if(view===2 || opening.current || gesture.current) return;
     const r=el.getBoundingClientRect();
     setBrushMenu({el,shape:el.dataset.selectionShape || 'rectangle',map:isMap(view),
-      pointLayer:project.pointLayer,background:project.background,x:e.clientX || r.left+8,y:e.clientY || r.top+8});
+      pointLayer:project.pointLayer,background:project.background,
+      activeWeights:project.activeWeights,neighbors:project.neighbors,x:e.clientX || r.left+8,y:e.clientY || r.top+8});
   }
   function chooseBrush(id) {
     const el=brushMenu.el;
     setBrushMenu(null);
     if(!el.isConnected || opening.current) return;
     if(Object.hasOwn(shapes,id)) {
+      if(brushMenu.map&&project.mapTool)editLayer({action:'maptool',index:0,value:'select'});
       el.dataset.selectionShape=id;
       el.focus();
     } else if(id==='indicator') {
@@ -442,7 +445,7 @@ function Workspace({ core, initial, ready }) {
       window.dispatchEvent(new CustomEvent('geoda-selection',{detail:id}));
     } else if(id==='invert') command({op:'invert'});
     else if(id==='background') editLayer({action:id,index:0,value:!project.background});
-    else if(Object.hasOwn(rateTools,id)||Object.hasOwn(mapTools,id)||['heat30','connectivity','mapType','saveCategories','editCategories','legendOptions'].includes(id))
+    else if(Object.hasOwn(rateTools,id)||Object.hasOwn(mapTools,id)||['heat30','connectivity','neighbors','neighborColors','mapType','saveCategories','editCategories','legendOptions','saveImage','copyImage'].includes(id))
       window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:id}));
   }
   const retained = useRef(new Map());
@@ -459,7 +462,7 @@ function Workspace({ core, initial, ready }) {
       node.className = 'brush';
       el.appendChild(node);
     }
-    Object.assign(node.style,outline(box,el.dataset.selectionShape));
+    Object.assign(node.style,outline(box,gesture.current?.tool?gesture.current.shape:el.dataset.selectionShape));
     const r = gesture.current?.el === el ? gesture.current.r : el.getBoundingClientRect();
     retained.current.set(el, { node, box, size: [r.width, r.height] });
   }
@@ -469,7 +472,7 @@ function Workspace({ core, initial, ready }) {
     gesture.current = null;
     delete g.el.dataset.brushing;
     showBox(g.el, g.prior);
-    command({ op: 'cancel' });
+    if(!g.tool)command({ op: 'cancel' });
   }
   function dismiss(el) {
     if (gesture.current?.el === el) cancel();
@@ -487,7 +490,7 @@ function Workspace({ core, initial, ready }) {
     gesture.current = null;
     resetBoxes();
   }, [epoch]);
-  useLayoutEffect(resetBoxes, [theme.x, theme.y, analysis?.id, active?.id, ...project.camera]);
+  useLayoutEffect(resetBoxes, [theme.x, theme.y, analysis?.id, active?.id, project.mapTool, ...project.camera]);
   useEffect(() => {
     const maps = boxes.current.filter((box, i) => isMap(i));
     // Keep the geographic point under the pointer fixed as the scale changes.
@@ -524,12 +527,14 @@ function Workspace({ core, initial, ready }) {
     if (isMap(view) && mapDisabled) return;
     if (opening.current || !online || gesture.current || e.button !== 0) return;
     const r = el.getBoundingClientRect();
-    const g = arm(e, [e.clientX - r.left, e.clientY - r.top], retained.current.get(el)?.box, el.dataset.selectionShape);
+    const tool=isMap(view)?project.mapTool:undefined;
+    const g = arm(e, [e.clientX - r.left, e.clientY - r.top], tool?undefined:retained.current.get(el)?.box,
+      tool?(tool==='pan'?'line':'rectangle'):el.dataset.selectionShape);
     if (e.isTrusted) el.setPointerCapture(e.pointerId);
     el.dataset.brushing = 'true';
-    gesture.current = { ...g, el, view, r, size: [r.width, r.height] };
+    gesture.current = { ...g, el, view, r, tool, size: [r.width, r.height] };
     if (!g.moving) showBox(el, null);
-    command({ op: 'begin', mode: g.mode });
+    if(!tool)command({ op: 'begin', mode: g.mode });
   }
   function move(e, final) {
     const el = e.currentTarget,
@@ -555,6 +560,17 @@ function Workspace({ core, initial, ready }) {
     if (!g.moved && !final) return;
     const a = g.moved ? box.slice(0, 2) : p,
       b = g.moved ? box.slice(2) : p;
+    if(g.tool){
+      if(final){
+        gesture.current=null;
+        delete el.dataset.brushing;
+        showBox(el,null);
+        const [x,y,z]=project.camera;
+        const world=([a,b])=>[x+(a/r.width-.5)/z,y+(b/r.height-.5)/z];
+        editLayer({action:'navigate',value:{tool:g.tool,a:world(g.anchor),b:world(p),click:!g.moved}});
+      } else if(g.tool!=='zoomOut')showBox(el,box);
+      return;
+    }
     const tag = e.nativeEvent.geodaTag;
     if (g.moved) showBox(el, box);
     if (final) {
@@ -596,12 +612,6 @@ function Workspace({ core, initial, ready }) {
         <h1>
           GeoDa <span>Next</span>
         </h1>
-        <button id="OPEN" className="primary" disabled={loading || running} onClick={() => setPicker(true)}>
-          {loading ? 'Opening…' : 'Open data or project'}
-        </button>
-        <button id="project-save" disabled={loading} onClick={download}>
-          Save project
-        </button>
         <input
           ref={input}
           hidden
@@ -615,6 +625,8 @@ function Workspace({ core, initial, ready }) {
           }}
         />
         <Studies
+          onOpen={()=>setPicker(true)}
+          onSave={download}
           key={'views-' + epoch}
           state={{
             probe: Boolean(ready),
@@ -707,7 +719,9 @@ function Workspace({ core, initial, ready }) {
         <ThemeControls theme={theme} onEdit={openCategories} onChange={(settings) => command({ op: 'theme', ...settings })} />
       </div>
       <div inert={loading || !!csv}>
-        <Layers project={project} counts={data.associationCounts} onChange={editLayer} onAdd={() => choose(true)} />
+        <MapImage33 key={epoch} epoch={epoch} request={async()=>
+          (await core.command({op:'study',epoch,spec:{model:'map_image'}})).result}/>
+        <Layers project={project} mapStatus={theme.mapStyle?.hide_status?null:selected.length} neighborCount={data.neighbors?.length} counts={data.associationCounts} onChange={editLayer} onInvert={()=>command({op:'invert'})} onAdd={() => choose(true)} />
       </div>
       {error && (
         <div className="alert" role="alert">
@@ -756,6 +770,7 @@ function Workspace({ core, initial, ready }) {
                 role="application"
                 aria-label={title}
                 aria-disabled={isMap(i) && !!mapDisabled}
+                style={isMap(i)&&project.mapTool?{cursor:({pan:'grab',zoomIn:'zoom-in',zoomOut:'zoom-out'})[project.mapTool]}:undefined}
                 tabIndex={isMap(i) && mapDisabled ? -1 : 0}
                 onPointerDown={(e) => start(e, i)}
                 onPointerMove={(e) => move(e, false)}
@@ -766,6 +781,7 @@ function Workspace({ core, initial, ready }) {
                 onKeyDown={(e) => {
                   if (e.key === 'Escape') {
                     if (gesture.current) cancel();
+                    else if(isMap(i)&&project.mapTool)editLayer({action:'maptool',index:0,value:'select'});
                     else {
                       dismiss(e.currentTarget);
                       command({ op: 'clear' });

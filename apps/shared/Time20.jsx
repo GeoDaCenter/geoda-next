@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {nextPeriod,spaceTimeFiles,suggestedGroup} from './time20.mjs';
+import {SpaceTime32} from './WeightsFile32.jsx';
 
 const style=`
 .time20{height:100%;box-sizing:border-box;display:flex;flex-direction:column;overflow:auto;font:13px system-ui;
@@ -47,7 +48,7 @@ function download(blob,name){
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
-function Editor({state,query}){
+function Editor({state,query,onSelect}){
   const {theme:{time,columns},name:layer,selectedSlots,hasAnalysis}=state;
   const [name,rename]=useState(''),[draft,setDraft]=useState([]);
   const [labels,setLabels]=useState(time?.labels||[]);
@@ -163,6 +164,9 @@ function Editor({state,query}){
       </section>
     </div>
     {error&&<div role="alert">{error}</div>}
+    {time&&<SpaceTime32 key={JSON.stringify([time.labels,time.groups,state.activeWeights])}
+      {...{time,busy,query,onSelect}} setBusy={wait} rows={state.rows}
+      active={state.activeWeights||(hasAnalysis?'Analysis weights':'')}/>}
     <footer>
       <button disabled={!time||busy} onClick={save}>Save Space-Time Table/Weights</button>
       {files?.gal&&<button onClick={()=>download(files.gal,layer+' Space-Time.gal')}>Save Weights</button>}
@@ -216,15 +220,16 @@ function Player({state,query}){
   </section>;
 }
 
-export function Time20({kind,state,query,onClose}){
+export function Time20({kind,state,query,onClose,owner,send}){
   const editing=kind==='timeEditor';
-  return <div className="time20" data-study={kind} data-time-index={state.theme.time?.index}>
+  return <div className="time20" data-study={kind} data-count={state.selectedSlots?.length||0} data-time-index={state.theme.time?.index}>
     <style>{style}</style>
     <div className="t20-row">
       <strong>{editing?'Time Editor':'Time Player'}</strong>
       <small>{state.name}</small>
       <button className="t20-end" onClick={onClose}>Close</button>
     </div>
-    {editing?<Editor key={state.epoch} {...{state,query}}/>:<Player key={state.epoch} {...{state,query}}/>}
+    {editing?<Editor key={state.epoch} {...{state,query}}
+      onSelect={slots=>send({owner,phase:'select',mode:'replace',slots,base:state.rev})}/>:<Player key={state.epoch} {...{state,query}}/>}
   </div>;
 }

@@ -1,0 +1,22 @@
+{
+  "section": {
+    "tools-menu": "Tools",
+    "map-menu": "Map",
+    "file-menu": "File",
+    "table-menu": "Table",
+    "time": "Time",
+    "clusters": "Clusters"
+  },
+  "space": {
+    "pair-menu": [
+      "spatialCorrelogram",
+      "distanceScatter"
+    ],
+    "moran-menu": [
+      "moran",
+      "moranBi",
+      "moranDiff",
+      "moranEB"
+    ]
+  }
+}

@@ -63,11 +63,13 @@ pub struct Layer {
 pub struct Data {
     pub analysis: Option<crate::analysis::ResultSet>,
     pub weights22: crate::weights22::Manager,
+    pub neighbors: Option<crate::neighbors32::NeighborStyle>,
     pub layers: Vec<Layer>,
     pub appearance: Option<crate::association18::Appearance>,
     pub(crate) associations: Vec<crate::association18::Association>,
     pub background: bool,
     pub camera: [f32; 3],
+    pub map_tool: crate::navigate33::MapTool,
     pub bounds: [f64; 4],
     pub name: String,
     pub table: Table,
@@ -123,6 +125,7 @@ impl Data {
         Ok(Self {
             analysis: None,
             weights22: Default::default(),
+            neighbors: None,
             associations: Vec::new(),
             appearance: None,
             layers: vec![Layer {
@@ -132,6 +135,7 @@ impl Data {
             }],
             background: true,
             camera: [0.5, 0.5, 1.],
+            map_tool: Default::default(),
             bounds: extent,
             name,
             theme,

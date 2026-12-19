@@ -994,6 +994,44 @@ pub fn maxp(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String
     solve(ds, x, options, true)
 }
 
+// Expose candidate moves from the actual initial partition, before labels
+// are reordered by size. A separate scratch buffer keeps these checks out
+// of the search budget and leaves the random stream untouched.
+fn first_moves(
+    s: &Solution,
+    ds: &Dataset,
+    data: &Rows,
+    graph: &Graph,
+    o: &Options,
+) -> Result<Value, String> {
+    let mut work = SearchState::new(ds, o)?;
+    let mut moves = Vec::new();
+    for slot in 0..s.labels.len() {
+        let source = s.labels[slot];
+        let from = &s.regions[source];
+        let enough = work.valid(from, Some(slot));
+        let connected = enough && s.removable(slot, graph, &mut work)?;
+        for target in s.destinations(slot, graph, &work) {
+            let total = (from.len > 1).then(|| s.ss + s.delta(slot, target, data));
+            let reason = if !enough {
+                "bound"
+            } else if !connected {
+                "disconnect"
+            } else if total.is_some_and(|v| v < s.ss) {
+                "improve"
+            } else {
+                "noGain"
+            };
+            moves.push(
+                json!({"slot":slot,"from":source+1,"to":target+1,"within":total,"reason":reason}),
+            );
+        }
+    }
+    Ok(
+        json!({"initial":s.labels.iter().map(|v|v+1).collect::<Vec<_>>(),"within":s.ss,"moves":moves}),
+    )
+}
+
 fn solve(ds: &Dataset, x: &[String], options: &Value, variable: bool) -> Result<Value, String> {
     let mut o: Options = serde_json::from_value(options.clone())
         .map_err(|e| format!("Invalid AZP parameters: {e}"))?;
@@ -1070,6 +1108,8 @@ fn solve(ds: &Dataset, x: &[String], options: &Value, variable: bool) -> Result<
             .collect();
     }
     work.epsilon = 1e-12 * total.min(1.0);
+    let explain = o.statistics && n <= 32;
+    let mut worksheet = None;
     let (mut s, initial) = if variable {
         maxp::search(&data, &graph, &ids, count, &o, &mut work)?
     } else {
@@ -1091,6 +1131,9 @@ fn solve(ds: &Dataset, x: &[String], options: &Value, variable: bool) -> Result<
             );
         }
         let initial = s.ss;
+        if explain {
+            worksheet = Some(first_moves(&s, ds, &data, &graph, &o)?);
+        }
 
         (improve(s, &data, &graph, &o, &mut rng, &mut work)?, initial)
     };
@@ -1135,6 +1178,17 @@ fn solve(ds: &Dataset, x: &[String], options: &Value, variable: bool) -> Result<
         }
     }
     let mut response = json!({"values":labels,"groups":groups,"metrics":metrics});
+    if explain {
+        if variable && o.bound > 0. {
+            worksheet = Some(
+                json!({"graph":graph,"field":o.bound_field,"values":work.values,"minimum":o.bound,"minSize":o.min_size,
+                "maxSize":work.max_size,"upperValues":work.upper_values,"ceiling":work.ceiling}),
+            );
+        }
+        if let Some(details) = worksheet {
+            response["worksheet"] = details;
+        }
+    }
     if o.statistics {
         let ids = labels.iter().map(|g| g - 1).collect::<Vec<_>>();
         let mut summary = crate::cluster::spatial21::report(&data, x, &ids, ordered.len(), &graph)?;

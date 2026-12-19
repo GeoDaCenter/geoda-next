@@ -4,7 +4,7 @@ const {rateTools} = require('./rates19.cjs');
 const shapes = {rectangle:'Rectangle',circle:'Circle',line:'Line'};
 const mapTools = Object.fromEntries(Object.entries(require('./geometry18.json'))
   .map(([id,{label}])=>[id,[label,id==='centers'?'mean':'display']]));
-function popupTemplate({shape,map,background,pointLayer},choose) {
+function popupTemplate({shape,map,background,pointLayer,activeWeights,neighbors},choose) {
   return [
     {label:'Selection Shape',submenu:Object.entries(shapes).map(([id,label])=>({
       id:'brush-'+id,label,type:'radio',checked:shape===id,click:()=>choose(id),
@@ -15,7 +15,13 @@ function popupTemplate({shape,map,background,pointLayer},choose) {
       {type:'separator'},
       {label:'Change Current Map Type',click:()=>choose('mapType')},
       ...(pointLayer?[{label:'Heat Map',click:()=>choose('heat30')}]:[]),
-      {label:'Connectivity',submenu:[{label:'Show Selection and Neighbors',click:()=>choose('connectivity')}]},
+      {label:'Connectivity',submenu:[
+        {id:'brush-neighbors',type:'checkbox',label:'Show Selection and Neighbors',enabled:!!activeWeights,
+          checked:!!neighbors,click:()=>choose('neighbors')},
+        ...(neighbors?[{id:'brush-neighbor-colors',label:'Change Fill and Outline Colors of Neighbors…',
+          click:()=>choose('neighborColors')}]:[]),
+        {id:'brush-connectivity',label:'Connectivity Map…',click:()=>choose('connectivity')},
+      ]},
       {label:'Rates',submenu:Object.entries(rateTools).map(([id,label])=>({
         id:'rates-'+id,label,click:()=>choose(id),
       }))},
@@ -26,6 +32,8 @@ function popupTemplate({shape,map,background,pointLayer},choose) {
       ...Object.entries(mapTools).map(([id,[label]])=>({label,click:()=>choose(id)})),
       {type:'separator'},
       {label:'Basemap',type:'checkbox',checked:!!background,click:()=>choose('background')},
+      {label:'Copy Image to Clipboard',click:()=>choose('copyImage')},
+      {label:'Save Image As…',click:()=>choose('saveImage')},
     ]:[]),
   ];
 }

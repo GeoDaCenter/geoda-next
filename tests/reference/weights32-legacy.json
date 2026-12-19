@@ -1,0 +1,27 @@
+{
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "source": "ca7bac0c1cd24e835954d2ea6fc88efaabfdab99b0428dc01cdd8f7d6d2657d0",
+  "files": {
+    "id_m.gwt": {
+      "links": 1566,
+      "maxError": 0.0,
+      "sha256": "b2b2654ba1c7efb4825646ecdd28e5fa4ac4c30fcc8570929d880d977b6b2610"
+    },
+    "id_km.gwt": {
+      "links": 1566,
+      "maxError": 0.0,
+      "sha256": "94c31587f856c78cf9761307a65bd8a0aa246ec406816f8b4da3845327f39fa7"
+    },
+    "epa.kwt": {
+      "links": 2088,
+      "maxError": 0.0,
+      "sha256": "ff7fcf619f2ab7170002db768d5f54b1485224caee6f901d576d5c5994a4d82f"
+    },
+    "space_time.gal": {
+      "links": 9918,
+      "maxError": 0.0,
+      "sha256": "b1756bc63f0be6a9f11ce6efc044d9b97ba524b36a06143ca32c2e611ab2571c"
+    }
+  },
+  "passed": true
+}

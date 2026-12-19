@@ -38,11 +38,17 @@ fn feature(p: vec2i) -> u32 {
     if (v.polygons > 0. && v.opacity > 0.) {
       let id = feature(pixel);
       if (id > 0u) {
-        c = tint(id - 1u, order[arrayLength(&rows) + id - 1u] != 0u);
-        if (feature(pixel + vec2i(1,0)) != id || feature(pixel - vec2i(1,0)) != id ||
-            feature(pixel + vec2i(0,1)) != id || feature(pixel - vec2i(0,1)) != id) {
-          let ink = select(vec4f(1.,1.,1.,.76), v.counts[3], v.kind == 0.);
-          c = mix(c, ink.rgb, ink.a);
+        let flag = order[arrayLength(&rows) + id - 1u];
+        c = tint(id - 1u, flag == 1u);
+        var ink = select(vec4f(1.,1.,1.,.76), v.counts[3], v.kind == 0.);
+        if(v.kind == 0. && flag == 2u) {
+          c = unpack4x8unorm(u32(v.counts[2].x)).rgb;
+          ink = vec4f(unpack4x8unorm(u32(v.counts[2].y)).rgb, 1.);
+        }
+        let adjacent = vec4u(feature(pixel + vec2i(1,0)),feature(pixel - vec2i(1,0)),
+            feature(pixel + vec2i(0,1)),feature(pixel - vec2i(0,1)));
+        if (select(any(adjacent != vec4u(id)),any(adjacent == vec4u(0u)),ink.a < 0.)) {
+          c = mix(c, ink.rgb, abs(ink.a));
         }
         c = mix(base, c, v.opacity);
       }
@@ -95,7 +101,7 @@ override pointLayer: u32 = 0u;
   var instance = k;
   if (pointLayer == 0u) { instance = order[k]; }
   if (pointLayer == 2u) { instance = order[u32(v.offset) + k]; }
-  let slot = instance & 0x7fffffffu;
+  let slot = instance & 0x3fffffffu;
   let row = rows[slot];
   let xy = vec2f(row[u32(v.axes.x)], row[u32(v.axes.y)]);
   let chosen = (instance >> 31u) != 0u;
@@ -105,7 +111,11 @@ override pointLayer: u32 = 0u;
   let projected = select(xy, (xy - v.center) * v.zoom + vec2f(.5), is_map());
   let p = v.origin + projected * v.size + uv * radius;
   let pos = p / v.canvas * vec2f(2., -2.) + vec2f(-1., 1.);
-  return Dot(vec4f(select(vec2f(-3.), pos, show), 0., 1.), uv, tint(slot, chosen));
+  var color=tint(slot, chosen);
+  if(v.kind == 0. && (instance & 0x40000000u) != 0u){
+    color=unpack4x8unorm(u32(v.counts[2].x)).rgb;
+  }
+  return Dot(vec4f(select(vec2f(-3.), pos, show), 0., 1.), uv, color);
 }
 @fragment fn dot(p: Dot) -> @location(0) vec4f {
   let r = length(p.uv);

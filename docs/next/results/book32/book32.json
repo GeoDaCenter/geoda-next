@@ -1,0 +1,177 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/11": {
+      "sections": [
+        "1/11.5.4"
+      ],
+      "result": {
+        "links": {
+          "id_m.gwt": 1566,
+          "id_km.gwt": 1566,
+          "epa.kwt": 2088,
+          "space_time.gal": 9918
+        },
+        "linked": [
+          7,
+          6
+        ],
+        "blocks": [
+          {
+            "id": 1,
+            "links": [
+              177,
+              178,
+              218,
+              264,
+              298,
+              362
+            ]
+          },
+          {
+            "id": 571,
+            "links": [
+              747,
+              748,
+              788,
+              834,
+              868,
+              932
+            ]
+          },
+          {
+            "id": 1141,
+            "links": [
+              1317,
+              1318,
+              1358,
+              1404,
+              1438,
+              1502
+            ]
+          }
+        ]
+      }
+    },
+    "1/12": {
+      "sections": [
+        "1/12.2.1.3",
+        "1/12.2.2.4"
+      ],
+      "result": {
+        "links": {
+          "id_m.gwt": 1566,
+          "id_km.gwt": 1566,
+          "epa.kwt": 2088,
+          "space_time.gal": 9918
+        },
+        "linked": [
+          7,
+          6
+        ],
+        "blocks": [
+          {
+            "id": 1,
+            "links": [
+              177,
+              178,
+              218,
+              264,
+              298,
+              362
+            ]
+          },
+          {
+            "id": 571,
+            "links": [
+              747,
+              748,
+              788,
+              834,
+              868,
+              932
+            ]
+          },
+          {
+            "id": 1141,
+            "links": [
+              1317,
+              1318,
+              1358,
+              1404,
+              1438,
+              1502
+            ]
+          }
+        ]
+      }
+    },
+    "2/10": {
+      "sections": [
+        "2/10.2.1",
+        "2/10.2.1.1",
+        "2/10.3.1",
+        "2/10.4.1"
+      ],
+      "result": {
+        "merges": [
+          {
+            "cost": 0.02647000166236957,
+            "ids": [
+              8,
+              14
+            ]
+          },
+          {
+            "cost": 0.04276289082092677,
+            "ids": [
+              8,
+              9,
+              14
+            ]
+          }
+        ],
+        "splits": [
+          {
+            "cost": 9.820550227382041,
+            "ids": [
+              5,
+              10
+            ]
+          },
+          {
+            "cost": 1.4415198342544746,
+            "ids": [
+              8,
+              11
+            ]
+          },
+          {
+            "cost": 0.9577435768632029,
+            "ids": [
+              1,
+              10
+            ]
+          }
+        ],
+        "candidates": 108
+      }
+    }
+  },
+  "negativeControls": 5,
+  "evidence": {
+    "native-visit32": "0b3d52c6b8c90ac0c3da347ba60968fffbdcd050eb81154b53c21b0240ceebf8",
+    "web-visit32": "b00b54f02041a8eba7c97a582c933eadf77fd003de384c167e04e3a8ba4bae49",
+    "weights32": "adc12caa7eac6e15778cd8fed3c9801219a54db15d5919f9914456af6db032ed",
+    "weights32-italy": "6cd18bf80aa3a832b2a7a0a83d0661f011f9ad53124ff51220c914e88db55d19",
+    "arizona33": "0729f2682451cb66b77789aba607b21c777e347ff5c6ae0778415ec45b7a6ec1"
+  },
+  "screenshots": {
+    "weightsFile3232": "d61aec4d159e63e7953c8396d2feae39dbf6955ee84f52993ed28f33290e4776",
+    "spaceTime3232": "e2a3f02791f25f7fa9c3a93af9dbfc3238135edd2c93e6bb10255a058fa2a6f0",
+    "az-schc32": "0019a610a7b5ee8774a9b7a9ce6f063c817511503f2c37118bf8edbdc8d2f38e",
+    "az-skater32": "9a009492dbd9a07e7587cefb69e9e470d7e3451835bb950d2ee0ac1dd421e820",
+    "az-redcap32": "19d9f5061d3ed1a058498c435d73e3a66399bd9909c4a85524d84882faf24516"
+  }
+}

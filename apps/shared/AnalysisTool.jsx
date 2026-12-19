@@ -9,6 +9,7 @@ import { Parameters, Playback, Regions, RegionAudit, optionsForRun, swatch } fro
 import { exportCSV } from './Models.jsx';
 import {affinityChoices,isSpirals,spiralDefaults,SpectralChoices,SpectralSummary} from './Spectral18.jsx';
 import {cearaFields,cearaExample} from './Spatial21.jsx';
+import {MoveWorksheet33} from './MoveWorksheet33.jsx';
 import {ZoningSettings,ZoningSummary,zoningDefaults} from './Zoning22.jsx';
 import { PamSettings, PamSummary, pamDefaults, pamInput } from './Medians18.jsx';
 import { sdohFields } from './Partition18.jsx';
@@ -393,6 +394,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
   const spectral=kind==='spectral', spirals=spectral && isSpirals(data);
   const zoning=kind==='azp'||kind==='maxp';
   const ceara=zoning&&cearaExample(data)&&columns.includes('pop');
+  const azExample=zoning && data.name==='Arizona14' && ['ue90','PO90','INITIAL'].every(f=>columns.includes(f));
   const [schc,setSchc]=useState(false);
   const pamSample=kind==='pam' && sdohFields.every(c=>columns.includes(c));
   const [pam,setPam]=useState(()=>pamDefaults(pamSample));
@@ -411,6 +413,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
     if (chapter) return banks;
     if (spirals) return ['x','y'];
     if (ceara) return cearaFields;
+    if (azExample) return ['ue90'];
     if (pca && sdohFields.every(c=>columns.includes(c)))return sdohFields;
     if (embedding) {
       if (!config.x.every(f=>columns.includes(f))) return columns.slice(0,2);
@@ -421,6 +424,8 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
   };
   const defaults = () =>
     ceara ? zoningDefaults(kind,config.options,data) :
+    azExample ? {...config.options,seed:123456789,...(kind==='azp'?{initialField:'INITIAL',k:4}:
+      {boundField:'PO90',bound:250000,minSize:1,starts:99})} :
     isRate && !columns.includes('sid74') ? (kind==='risk'?{classes:6}:{classes:6,scale:1}) :
     Object.fromEntries(
       Object.entries(spirals ? spiralDefaults(config.options) : pamSample ? {...config.options,k:8,distance:'manhattan'} : tsne && chapter ? {...config.options,...snePresets[0].params} : config.options).map(([k, v]) => [
@@ -743,6 +748,8 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
             {['azp', 'maxp'].includes(kind) && (
               <RegionAudit {...{ result, params, mode, onSelect, selected: active }} />
             )}
+            {zoning && result.worksheet && <MoveWorksheet33 w={result.worksheet} selected={active}
+              {...{data,onSelect,onPreview,onCancel,mode}}/>}
             {zoning && result.statistics && <ZoningSummary {...{data,run,result,onSelect,kind}} selected={active}/>}
             {spectral && result.statistics && <SpectralSummary {...{data,run,result,onSelect}} selected={active}/>}
             {kind==='pam' && result.distances && <PamSummary {...{data,run,result,onSelect}} selected={active}/>}

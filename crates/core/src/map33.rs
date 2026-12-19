@@ -9,14 +9,30 @@ use serde_json::{json, Value};
 #[serde(deny_unknown_fields)]
 pub struct MapStyle {
     colors: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    order: Option<Vec<usize>>,
     outline: String,
     outlines: bool,
+    #[serde(default)]
+    boundary: bool,
+    #[serde(default)]
+    map_background: Option<String>,
+    #[serde(default)]
+    hide_status: bool,
     background: String,
     precision: Option<u8>,
     scientific: bool,
 }
 
 impl Theme {
+    pub fn map_background(&self) -> [u8; 3] {
+        self.style
+            .as_ref()
+            .and_then(|s| s.map_background.as_deref())
+            .and_then(|s| rgb(s).ok())
+            .unwrap_or([255; 3])
+    }
+
     pub fn outline_uniform(&self) -> [f32; 4] {
         match &self.style {
             None => [0.97, 0.98, 1., 0.8],
@@ -24,7 +40,18 @@ impl Theme {
                 let [r, g, b] = rgb(&style.outline)
                     .expect("validated map color")
                     .map(|v| v as f32 / 255.);
-                [r, g, b, if style.outlines { 0.8 } else { 0. }]
+                [
+                    r,
+                    g,
+                    b,
+                    if style.boundary {
+                        -0.8
+                    } else if style.outlines {
+                        0.8
+                    } else {
+                        0.
+                    },
+                ]
             }
         }
     }
@@ -50,6 +77,21 @@ impl Theme {
             if s.colors.len() != self.legend.len() || s.precision.is_some_and(|n| n > 15) {
                 return Err("Check the number of classes and display precision.".into());
             }
+            if let Some(order) = &s.order {
+                let mut indices = order.clone();
+                indices.sort_unstable();
+                if self.method != "unique" || indices.iter().copied().ne(0..self.legend.len()) {
+                    return Err(
+                        "Category order must include each unique value exactly once.".into(),
+                    );
+                }
+            }
+            if s.outlines && s.boundary {
+                return Err("Turn off individual outlines before showing the map boundary.".into());
+            }
+            if let Some(color) = &s.map_background {
+                rgb(color)?;
+            }
             rgb(&s.outline)?;
             rgb(&s.background)?;
             s.colors
@@ -70,10 +112,81 @@ impl Theme {
     }
 }
 
+// Export snapshots are generated on demand. Keep project geometry in f32
+// normalized map space so both hosts use the same camera and polygon holes.
+impl crate::model::Data {
+    pub fn image_snapshot(&self) -> Value {
+        let project = self.metadata();
+        let layers = self
+            .layers
+            .iter()
+            .map(|l| {
+                let d = l.data.as_deref().unwrap_or(self);
+                let polygons = d
+                    .polygons
+                    .iter()
+                    .map(|p| json!([p.slot, p.rings]))
+                    .collect::<Vec<_>>();
+                let points = d
+                    .rows
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, p)| p[0] >= 0. && p[1] >= 0.)
+                    .map(|(slot, p)| json!([slot, p[0], p[1]]))
+                    .collect::<Vec<_>>();
+                json!({"polygons":polygons,"points":points,"colors":d.theme.colors})
+            })
+            .collect::<Vec<_>>();
+        let selected = self
+            .table
+            .store
+            .bits()
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &flag)| (flag != 0).then_some(i))
+            .collect::<Vec<_>>();
+        let tiles = self
+            .basemap()
+            .then(|| crate::tiles::Basemap::for_extent(self.extent));
+        json!({"name":self.name,"project":project,"theme":self.theme.metadata(),"extent":self.extent,
+        "layers":layers,"selected":selected,"tiles":tiles,"links":self.association_segments()})
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::{dataset::Dataset, model::Data, project::Edit};
     use serde_json::json;
+
+    #[test]
+    fn zika_legend_swap_keeps_integer_keys_and_counts() {
+        let ds =
+            Dataset::from_geojson(include_bytes!("../../../assets/demo/Ceara.geojson")).unwrap();
+        let mut d = Data::new("Ceara".into(), ds).unwrap();
+        d.set_theme("housing", "sanitation", "zika_d", "unique", 5)
+            .unwrap();
+        let categories = d.theme.assignments().to_vec();
+        let legend = d.theme.metadata()["legend"].clone();
+        assert_eq!(legend[1]["count"], 32);
+        let change = |order| Edit {
+            action: "mapstyle".into(),
+            index: 0,
+            value: json!({"field":"zika_d","method":"unique","k":5,"style":{
+            "order":order,"colors":[legend[1]["color"],legend[0]["color"]],
+            "outline":"#fffafa","outlines":true,"background":"#effbfc","precision":null,"scientific":false}}),
+        };
+        for bad in [vec![0, 0], vec![1, 2], vec![1], vec![0, 1, 2]] {
+            assert!(d.edit(change(bad)).is_err());
+        }
+        d.edit(change(vec![1, 0])).unwrap();
+        d.select_legend("0", "zika_d", "unique", 5, 1).unwrap();
+        let r = Data::from_project(&d.save().unwrap()).unwrap();
+        assert_eq!(r.table.store.count(), 32);
+        assert_eq!(r.theme.assignments(), categories);
+        assert_eq!(r.theme.metadata()["mapStyle"]["order"], json!([1, 0]));
+        assert_eq!(r.theme.metadata()["legend"][1]["color"], legend[0]["color"]);
+        assert_eq!(r.table.store.bits(), categories);
+    }
 
     #[test]
     fn legacy_and_styled_projects_keep_class_keys() {

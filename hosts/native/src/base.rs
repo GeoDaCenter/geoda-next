@@ -80,6 +80,9 @@ impl Base {
         let mut pix = Pixmap::new((w * dpi).round() as u32, (h * dpi).round() as u32).unwrap();
         pix.fill(if k.is_map() && layer {
             Color::from_rgba8(193, 221, 237, 255)
+        } else if k==Kind::Map {
+            let [r,g,b]=data.theme.map_background();
+            Color::from_rgba8(r,g,b,255)
         } else {
             Color::WHITE
         });

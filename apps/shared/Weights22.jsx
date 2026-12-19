@@ -2,6 +2,8 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {Connectivity22} from './Connectivity22.jsx';
 import {Distance22} from './Distance22.jsx';
 import {Advanced22} from './Advanced22.jsx';
+import {Isolates} from './Neighbors32.jsx';
+import {WeightsFile32} from './WeightsFile32.jsx';
 
 const tabs={queen:'Contiguity',distance:'Distance Weight',advanced:'Advanced'};
 const views={histogram:'Histogram',map:'Map',graph:'Graph'};
@@ -44,6 +46,7 @@ export function Weights22({data,names=[],active,theme,initialFacet,onClose,run,s
   const [preview,showPreview]=useState(false);
   const [entries,setEntries]=useState([]);
   const [save,setSave]=useState(false);
+  const [file,setFile]=useState(null);
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
   const input=useRef(),queue=useRef(Promise.resolve()),api=useRef(run);
   api.current=run;
@@ -66,7 +69,7 @@ export function Weights22({data,names=[],active,theme,initialFacet,onClose,run,s
   function accept(next,ticket,isPreview=false){
     if(current.current!==ticket)return;
     setResult(next?.entry?next:null);setEntries(next?.entries||[]);
-    setSave(false);showPreview(isPreview);
+    setSave(false);setFile(null);showPreview(isPreview);
     if(next?.entry)onStatistics?.(next.entry);
   }
   const signature=JSON.stringify([active,names,thematic?theme:null]);
@@ -111,9 +114,18 @@ export function Weights22({data,names=[],active,theme,initialFacet,onClose,run,s
       if(ticket===current.current)handle('load',{action:'create',name,kind:format,id:'__geoda_id',params:{text}});
     });
   }
+  function readFile(){
+    return query({action:'export',name:active,layer:data.name,recordOrder:result?.entry.id==='__geoda_id'});
+  }
+  function viewFile(){
+    job(async ticket=>{
+      const snapshot=await readFile();
+      if(ticket===current.current)setFile(snapshot);
+    });
+  }
   function download(){
     job(async ()=>{
-      const {text,format}=await query({action:'export',name:active,layer:data.name});
+      const {text,format}=file||await readFile();
       const url=URL.createObjectURL(new Blob([text],{type:'text/plain'}));
       const a=document.createElement('a');a.download=active+'.'+format;a.href=url;a.click();
       setTimeout(()=>URL.revokeObjectURL(url),3000);
@@ -135,11 +147,13 @@ export function Weights22({data,names=[],active,theme,initialFacet,onClose,run,s
       <button id="weights22-new" onClick={()=>{create(true);setError('')}} disabled={busy}>Create…</button>
       <button id="weights22-load" onClick={()=>input.current.click()} disabled={busy}>Load…</button>
       <input ref={input} hidden type="file" accept=".gal,.gwt,.kwt" onChange={e=>{load(e.target.files[0]);e.target.value=''}}/>
+      <button id="weights32-view" disabled={busy||!active||text!==active||preview} onClick={viewFile}>View File…</button>
       <button disabled={!active||busy} id="weights22-download" onClick={download}>Save As…</button>
       <button disabled={!active||busy} id="weights22-remove" onClick={()=>handle('remove',{action:'remove',name:active})}>Remove</button>
       <button onClick={onClose} aria-label="Close Weights Manager">×</button>
     </header>
     {error&&<div role="alert">{error}</div>}
+    {file&&result&&text===active&&<WeightsFile32 {...{file,result,onSelect,download,busy}} onClose={()=>setFile(null)}/>}
     <div className="wm-body">
       <section className="wm-options">
         <label className="wm-pick">Weights Name
@@ -210,6 +224,7 @@ export function Weights22({data,names=[],active,theme,initialFacet,onClose,run,s
             {Object.entries(views).map(([v,label])=><button id={'weights22-'+v} aria-pressed={v===view} key={v}
               onClick={()=>setView(v)}>Connectivity {label}</button>)}
           </div>
+          <Isolates {...{result,onSelect}}/>
           <Connectivity22 key={text+view} {...{view,data,result,selected,onSelect,onPreview,onCancel}} save={()=>setSave(true)}/>
           <div className="wm-row">
             <button id="weights22-save" onClick={()=>setSave(!save)}>Save Connectivity to Table…</button>

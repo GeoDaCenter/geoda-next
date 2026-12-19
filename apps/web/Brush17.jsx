@@ -38,7 +38,8 @@ export function BrushMenu({menu,close,choose}) {
       submenu?<details key={label} onToggle={e=>{if (e.currentTarget.open)
         e.currentTarget.scrollIntoView({block:'nearest'});}}>
         <summary role="menuitem" style={{padding:'5px 12px',cursor:'pointer'}}>{label}</summary>
-        {submenu.map(item=><button key={item.id} id={item.id} role="menuitem"
+        {submenu.map(item=><button key={item.id} id={item.id} role={item.type==='checkbox'?'menuitemcheckbox':'menuitem'}
+          aria-checked={item.checked} disabled={item.enabled===false}
           style={{paddingLeft:28}} onClick={item.click}>{item.label}</button>)}
       </details>:
       <button key={label} role={type==='checkbox'?'menuitemcheckbox':'menuitem'}

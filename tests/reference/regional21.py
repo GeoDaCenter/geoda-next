@@ -1,21 +1,33 @@
 """Ceará regionalization reference from GeoDa's Algorithms/redcap.cpp.
+Pass --arizona to regenerate the 14-county worked examples in sections 10.2-10.4.
 Use an adjacency-only GalElement adapter, run the original tree classes,
 and cut the SCHC tree after n-k merges. No window or event loop.
 """
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import hashlib,json,shlex,subprocess
+import hashlib,json,shlex,subprocess,sys
 import numpy as np
 ROOT=Path(__file__).resolve().parents[2]
 OLD=ROOT.parent/'geoda'
-src=ROOT/'assets/demo/Ceara.geojson'
-base=json.loads(Path(__file__).with_name('spatial21-legacy.json').read_bytes())
-assert base['sha256']==hashlib.sha256(src.read_bytes()).hexdigest()
+az=sys.argv[1:]==['--arizona']
+if sys.argv[1:] and not az:
+    raise SystemExit('Usage: regional21.py [--arizona]')
+if az:
+    from shapely.geometry import shape
+    src=ROOT/'assets/demo/Arizona14.geojson'
+    polygons=[shape(f['geometry']) for f in json.loads(src.read_bytes())['features']]
+    assert len(polygons)==14
+    base={'fields':['ue90'],'adjacency':[[j for j,q in enumerate(polygons) if i!=j and p.intersects(q)]
+         for i,p in enumerate(polygons)]}
+else:
+    src=ROOT/'assets/demo/Ceara.geojson'
+    base=json.loads(Path(__file__).with_name('spatial21-legacy.json').read_bytes())
+    assert base['sha256']==hashlib.sha256(src.read_bytes()).hexdigest()
 adj=base['adjacency']
 props=[f['properties'] for f in json.loads(src.read_bytes())['features']]
 a=np.array([[p[x] for x in base['fields']] for p in props])
 z=(a-a.mean(0))/a.std(0,ddof=1)
-result=dict(sha256=base['sha256'],revision=subprocess.check_output(['git','-C',OLD,'rev-parse','HEAD'],text=True).strip(),cases={})
+result=dict(sha256=hashlib.sha256(src.read_bytes()).hexdigest(),revision=subprocess.check_output(['git','-C',OLD,'rev-parse','HEAD'],text=True).strip(),cases={})
 pre=r"""
 #include <iostream>
 #include <vector>
@@ -98,24 +110,31 @@ with TemporaryDirectory() as tmp:
     subprocess.run(['clang++','-std=c++17','-O2','-I/opt/homebrew/include',
             'main.cpp',*flags,'-lboost_thread','-o','regional'],cwd=work,check=True)
     def solve(name,method,linkage='ward',k=12,limit=0,pop=False):
-        text=[f'{method} {linkage} 184 6 {k} {limit}']
+        n,p=z.shape
+        text=[f'{method} {linkage} {n} {p} {k} {limit}']
         for i,neighbors in enumerate(adj):
             text.append(' '.join(map(str,[len(neighbors),props[i]['pop'] if pop else 1,*neighbors,*z[i]])))
         out=subprocess.check_output([work/'regional'],input='\n'.join(text),text=True,timeout=20).splitlines()
-        edges=np.fromstring(out[0],dtype=int,sep=' ').reshape(183,2)
+        edges=np.fromstring(out[0],dtype=int,sep=' ').reshape(n-1,2)
         labels=np.fromstring(out[1],dtype=int,sep=' ')
-        assert len(labels)==184 and min(labels)==1
+        assert len(labels)==n and min(labels)==1
         groups=[z[labels==i] for i in sorted(set(labels))]
         ratio=1-sum(np.sum((group-group.mean(0))**2) for group in groups)/np.sum(z**2)
         options=dict(method=method,linkage=linkage,k=k,minSize=1 if pop else max(1,limit),
                      bound=limit if pop else 0,boundField='pop' if pop else '')
         result['cases'][name]=dict(options=options,edges=edges.tolist(),labels=labels.tolist(),ratio=ratio)
         print(name,ratio,[len(g) for g in groups])
-    for method in ['schc','redcap']:
-        for link in ['ward','complete','single','average']:
-            solve(method+link,method,link)
-    solve('first','redcap','first')
-    solve('skater','skater','first')
-    solve('size','skater','first',12,10)
-    solve('population','skater','first',7,845238,True)
-Path(__file__).with_name('regional21-legacy.json').write_text(json.dumps(result,separators=(',',':'))+'\n')
+    if az:
+        result.update(adjacency=adj,fields=base['fields'])
+        solve('schc','schc','complete',4)
+        solve('skater','skater','first',4)
+        solve('redcap','redcap','complete',4)
+    else:
+        for method in ['schc','redcap']:
+            for link in ['ward','complete','single','average']:
+                solve(method+link,method,link)
+        solve('first','redcap','first')
+        solve('skater','skater','first')
+        solve('size','skater','first',12,10)
+        solve('population','skater','first',7,845238,True)
+Path(__file__).with_name('arizona33-legacy.json' if az else 'regional21-legacy.json').write_text(json.dumps(result,separators=(',',':'))+'\n')

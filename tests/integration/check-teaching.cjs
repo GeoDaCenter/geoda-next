@@ -50,7 +50,9 @@ function verify(t, report, native) {
   equal(menu.lowess, ['Explore', 'LOWESS']);
   if (native) {
     equal(menu['sample-chicago'], ['File', 'Sample Data', 'Chicago Community Areas']);
-    equal(t.popups, ['conditional', 'clusters']);
+    // Compare the two original popup routes in this older exercise.
+    // The complete toolbar is independently checked by book31.
+    equal(t.popups.filter(id=>['conditional','clusters'].includes(id)), ['conditional', 'clusters']);
     const tools = t.tools.filter(([id]) => legacy.tools.some(([key]) => key === id));
     equal(tools, legacy.tools);
   } else {

@@ -119,7 +119,12 @@ if (sql) {
     }
   };
   add('sql/');
-  if(book===22)for(const name of ['ItalyBanks.gdan','Oaxaca.gdan'])
+  const projects={
+    22:['ItalyBanks.gdan','Oaxaca.gdan'],
+    32:['Weights32Italy.gdan','Weights32Oaxaca.gdan'],
+    35:['Weights32Italy.gdan','Weights32Oaxaca.gdan'],
+  };
+  for(const name of projects[book]||[])
     files.set('/'+name,fs.readFileSync(path.join(path.dirname(output),name)));
   if (data15) files.set('/native15.gdan', fs.readFileSync(path.join(path.dirname(output),'native15.gdan')));
   if (selection16) {

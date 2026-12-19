@@ -1,0 +1,101 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/4": {
+      "sections": [
+        "1/4.3.1",
+        "1/4.3.2",
+        "1/4.3.3",
+        "1/4.4.3",
+        "1/4.5.1",
+        "1/4.5.2",
+        "1/4.5.5"
+      ],
+      "result": {
+        "passed": true,
+        "legend": {
+          "counts": [
+            9,
+            36,
+            66,
+            67,
+            6
+          ],
+          "breaks": [
+            0.759,
+            0.80500001,
+            0.84200001,
+            0.89899999
+          ],
+          "label": "\u2265 8.990e-1",
+          "icons": 10
+        },
+        "keys": [
+          "2301703",
+          "2305605",
+          "2307601",
+          "2308906",
+          "2312502",
+          "2313104"
+        ],
+        "cameras": [
+          [
+            0.5,
+            0.5,
+            2
+          ],
+          [
+            0.625,
+            0.375,
+            2
+          ],
+          [
+            0.5,
+            0.5,
+            1
+          ],
+          [
+            0.75,
+            0.75,
+            2
+          ],
+          [
+            0.5,
+            0.5,
+            1
+          ]
+        ],
+        "images": [
+          {
+            "format": "png",
+            "width": 900,
+            "height": 600,
+            "dpi": 300
+          },
+          {
+            "format": "bmp",
+            "width": 900,
+            "height": 600,
+            "dpi": 300
+          },
+          {
+            "format": "svg",
+            "width": 900,
+            "height": 600,
+            "dpi": 300
+          }
+        ]
+      }
+    }
+  },
+  "negativeControls": 4,
+  "evidence": {
+    "native-visit33": "80b8a665701e79ffa42cc1c6ebe029f410e60a07d658c0e6867e911a71073ffb",
+    "web-visit33": "fdcd28f1be238dd8a76cb6caff0132a77f3d24af179d5b2140291bb57de557cf"
+  },
+  "screenshots": {
+    "mapLegend33": "1eb63aa72e5caca2a7c9793a1c0731fc376486f94df856ceb2158cd68bd66160",
+    "imageExport33": "dda9e766e8b2b9d63d74e4fbd52d882c75ebb0312da09f8ea791e931290cfe50"
+  }
+}

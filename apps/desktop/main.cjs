@@ -53,10 +53,29 @@ function fromTable(event, epoch) {
     event.senderFrame === event.sender.mainFrame;
 }
 let savingExport=false;
-ipcMain.handle('table-export', async (event, {bytes,name,extension,epoch,rev})=>{
-  const valid=()=>fromTable(event,epoch) && !loading && (rev==null || latest.rev===rev);
+ipcMain.handle('copy-map-image',(event,bytes)=>{
+  if(!fromToolbar(event)||!win.isFocused()||!(bytes instanceof Uint8Array)||bytes.length<33||bytes.length>96*1024*1024)
+    throw Error('Activate the toolbar to copy an image.');
+  const png=Buffer.from(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  if(png.readUInt32BE(0)!==0x89504e47||png.readUInt32BE(16)*png.readUInt32BE(20)>25000000)
+    throw Error('Expected a PNG of at most 25 megapixels.');
+  const {nativeImage,clipboard}=require('electron');
+  const image=nativeImage.createFromBuffer(png);
+  if(image.isEmpty())throw Error('The PNG cannot be copied.');
+  clipboard.writeImage(image);
+});
+ipcMain.handle('map-image', (event, epoch)=>{
+  if(!fromToolbar(event) || epoch!==latest?.epoch || loading)throw Error('The map has changed.');
+  return studies.mapImage(epoch,win);
+});
+ipcMain.handle('map-export',(event,options)=>saveExport(event,options,true));
+ipcMain.handle('table-export',(event,options)=>saveExport(event,options,false));
+async function saveExport(event,{bytes,name,extension,epoch,rev},image){
+  const valid=()=>!loading && (image ? fromToolbar(event)&&latest?.epoch===epoch :
+    fromTable(event,epoch) && (rev==null || latest.rev===rev));
   if (!valid() || savingExport) throw Error('Refresh the selection or finish the active export.');
-  if (!['geojson','csv','zip','gpkg','dbf','gml'].includes(extension) ||
+  const types=image?['png','svg','bmp']:['geojson','csv','zip','gpkg','dbf','gml'];
+  if (!types.includes(extension) ||
       typeof name!=='string' || !name.trim() || name.startsWith('.') ||
       Buffer.byteLength(name)>200 || /[\x00-\x1f\x7f/\\:]/.test(name) ||
       !(bytes instanceof Uint8Array) || bytes.length<1 || bytes.length>96*1024*1024)
@@ -65,7 +84,7 @@ ipcMain.handle('table-export', async (event, {bytes,name,extension,epoch,rev})=>
   try {
     // Paths come exclusively from the native dialog. Exclusive creation also
     // protects the source dataset, existing exports and symbolic links.
-    const {canceled,filePath}=await dialog.showSaveDialog(table,{
+    const {canceled,filePath}=await dialog.showSaveDialog(image?win:table,{
       title:'Save a new file',defaultPath:name+'.'+extension,
       filters:[{name:extension.toUpperCase(),extensions:[extension]}],
     });
@@ -80,7 +99,7 @@ ipcMain.handle('table-export', async (event, {bytes,name,extension,epoch,rev})=>
     }
     return 'Saved '+path.basename(filePath);
   } finally {savingExport=false;}
-});
+}
 let pendingEdit;
 ipcMain.handle('table-apply', (event, {epoch, ...edit}) =>
   applyEdit(epoch, edit, () => fromTable(event,epoch)));
@@ -268,8 +287,8 @@ ipcMain.on('layer', (event, epoch, edit) => {
   if (
     !Number.isInteger(index) ||
     !latest.project?.layers[index] ||
-    !['activate', 'visible', 'opacity', 'up', 'down', 'remove', 'camera', 'background', 'move', 'appearance', 'mapstyle',
-      'associate', 'clear_association', 'select_associated'].includes(action)
+    !['activate', 'visible', 'opacity', 'up', 'down', 'remove', 'camera', 'background', 'move', 'appearance', 'mapstyle', 'maptool',
+      'neighbors', 'associate', 'clear_association', 'select_associated'].includes(action)
   )
     return;
   if (
@@ -278,7 +297,8 @@ ipcMain.on('layer', (event, epoch, edit) => {
       typeof value === 'boolean' ||
       Number.isFinite(value) ||
       (Array.isArray(value) && value.length === 3 && value.every(Number.isFinite)) ||
-      (['appearance','associate','mapstyle'].includes(action) && typeof value==='object' &&
+      (action==='maptool' && ['select','zoomIn','zoomOut','pan'].includes(value)) ||
+      (['appearance','associate','mapstyle','neighbors'].includes(action) && typeof value==='object' &&
         !Array.isArray(value) && JSON.stringify(value).length<=4096)
     )
   )
@@ -396,13 +416,17 @@ function selectionMenu(context) {
     else if (id==='connectivity') studies.open('weights22','connectivity');
     else if (id==='heat30') studies.open(id);
     else if (id==='mapType') studies.open('categories',{method:'geoquantile',k:5});
-    else if (id==='legendOptions') win.webContents.send('map-options',id);
+    else if (['legendOptions','saveImage','copyImage','neighbors','neighborColors'].includes(id)) {
+      win.focus();
+      win.webContents.send('map-options',id);
+    }
     else if (id==='saveCategories') studies.open('categories','save');
     else if (id==='editCategories') studies.open('categories','edit');
     else if (Object.hasOwn(rateTools,id)) studies.open(id);
     else if (Object.hasOwn(mapTools,id)) studies.open(id,mapTools[id][1]);
   };
-  require('electron').Menu.buildFromTemplate(popupTemplate({...context,pointLayer:latest.project?.pointLayer},choose)).popup({window:win});
+  require('electron').Menu.buildFromTemplate(popupTemplate({...context,pointLayer:latest.project?.pointLayer,
+    activeWeights:latest.project?.activeWeights,neighbors:latest.project?.neighbors},choose)).popup({window:win});
 }
 const studies = require('./studies.cjs')({
   send,
@@ -419,6 +443,7 @@ const studies = require('./studies.cjs')({
     return applyEdit(epoch,{components,x,options},()=> !closing && latest?.epoch===epoch);
   },
   tableTool,
+  newMap:()=>{if(!closing && !loading && child?.stdin.writable)child.stdin.write('MAP\n');},
   sample: (name) => {
     if (!loading && !pendingCsv && !pendingAnalysis)
       openFile(path.resolve(__dirname, '../../assets/demo', name + '.geojson'));
@@ -671,7 +696,7 @@ app.whenReady().then(async () => {
   session.defaultSession.setPermissionRequestHandler((_view, _name, reply) => reply(false));
   session.defaultSession.setPermissionCheckHandler(() => false);
   const { x, y, width } = screen.getPrimaryDisplay().workArea;
-  const toolbarWidth = panelHeight > 92 ? Math.min(width, 1380) : 1050;
+  const toolbarWidth = panelHeight > 92 ? Math.min(width, 1580) : 1050;
   win = new BrowserWindow({
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 14, y: 30 },

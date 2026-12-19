@@ -1,0 +1,163 @@
+{
+  "fixture": "26fea3eae94a1414d4af7490efd14dc41f92df46e90c6e682c77725b03e12c5e",
+  "chapters": [
+    "https://lanselin.github.io/introbook_vol2/spatially-constrained-hierarchical-clustering-schc.html",
+    "https://lanselin.github.io/introbook_vol2/skater.html",
+    "https://lanselin.github.io/introbook_vol2/redcap.html"
+  ],
+  "rows": 14,
+  "distances": 1820,
+  "candidates": 108,
+  "cases": {
+    "schc": {
+      "edges": [
+        "8-14",
+        "9-14",
+        "2-13",
+        "4-12",
+        "3-4",
+        "8-11",
+        "2-6",
+        "4-5",
+        "2-5",
+        "7-11",
+        "1-10",
+        "11-12",
+        "5-10"
+      ],
+      "cppPartitionChecked": true,
+      "ratio": 0.9022241239593934,
+      "sizes": [
+        7,
+        5,
+        1,
+        1
+      ],
+      "splits": []
+    },
+    "skater": {
+      "edges": [
+        "8-14",
+        "9-14",
+        "2-13",
+        "2-6",
+        "4-12",
+        "3-4",
+        "8-11",
+        "11-12",
+        "4-5",
+        "2-11",
+        "7-11",
+        "5-10",
+        "1-10"
+      ],
+      "cppPartitionChecked": true,
+      "ratio": 0.9399856644999782,
+      "sizes": [
+        9,
+        3,
+        1,
+        1
+      ],
+      "splits": [
+        {
+          "cut": "5-10",
+          "reduction": 9.820550227382041
+        },
+        {
+          "cut": "8-11",
+          "reduction": 1.4415198342544746
+        },
+        {
+          "cut": "1-10",
+          "reduction": 0.9577435768632029
+        }
+      ]
+    },
+    "redcap": {
+      "edges": [
+        "8-14",
+        "9-14",
+        "2-13",
+        "4-12",
+        "3-4",
+        "8-11",
+        "2-6",
+        "4-5",
+        "2-5",
+        "7-11",
+        "1-10",
+        "11-12",
+        "5-10"
+      ],
+      "cppPartitionChecked": true,
+      "ratio": 0.9399856644999782,
+      "sizes": [
+        9,
+        3,
+        1,
+        1
+      ],
+      "splits": [
+        {
+          "cut": "5-10",
+          "reduction": 9.820550227382041
+        },
+        {
+          "cut": "8-11",
+          "reduction": 1.4415198342544746
+        },
+        {
+          "cut": "1-10",
+          "reduction": 0.9577435768632029
+        }
+      ]
+    },
+    "minSize": {
+      "edges": [
+        "8-14",
+        "9-14",
+        "2-13",
+        "2-6",
+        "4-12",
+        "3-4",
+        "8-11",
+        "11-12",
+        "4-5",
+        "2-11",
+        "7-11",
+        "5-10",
+        "1-10"
+      ],
+      "cppPartitionChecked": false,
+      "ratio": 0.8772476333291939,
+      "sizes": [
+        6,
+        3,
+        3,
+        2
+      ],
+      "splits": [
+        {
+          "cut": "5-10",
+          "reduction": 9.820550227382041
+        },
+        {
+          "cut": "8-11",
+          "reduction": 1.4415198342544746
+        },
+        {
+          "cut": "4-12",
+          "reduction": 0.14214917164300647
+        }
+      ]
+    }
+  },
+  "selected": 3,
+  "boundary": "The published cut reductions have three decimal places. Absolute difference below 0.001 against the full UE90 sample. SKATER edge membership compared independent of order.",
+  "source": "assets/demo/Arizona14.geojson",
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "passed": true,
+  "comparisons": 5605,
+  "maxError": 0
+}

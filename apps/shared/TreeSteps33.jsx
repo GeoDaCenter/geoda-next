@@ -1,0 +1,94 @@
+import React,{useState} from 'react';
+
+const number=x=>x.toFixed(4);
+const style=`
+.steps33{background:white;border:1px solid #c9dae6;border-radius:8px;margin:12px 0;padding:12px}
+.steps33 .scroll33{max-height:315px;overflow:auto;margin-top:10px}
+.steps33 thead th{position:sticky;top:0;z-index:1}
+.steps33 tbody th{position:sticky;left:0}
+.steps33 td button{padding:2px 5px;border:0}
+.steps33 td button:focus-visible{outline:2px solid #003e42}
+.steps33 button[data-adjacent=false]{color:#67798c}
+.steps33 button[data-adjacent=true]{background:#e6f5f3;color:#006962;font-weight:600}
+.steps33 tr[data-picked=true] td,.steps33 button[data-picked=true]{background:#ffe1bd;color:#893f00}
+.steps33 [data-minimum=true]{box-shadow:inset 0 -3px #e79b29}
+.steps33 .top21{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.steps33 .edge33{border:1px solid #dfb078;background:#fff2df}
+.steps33 .top21 label{display:flex;align-items:center;gap:7px}
+.steps33 .top21 select{width:auto}
+.steps33 .plain33{background:#eaf1f6;border:0;padding:2px 4px}
+`;
+export function TreeSteps33({result:r,keys,onSelect}){
+  const {merges,adjacency,transformed,fields}=r.steps;
+  const [stage,change]=useState(merges.length?'merge':'cut');
+  const [index,go]=useState(0);
+  const join=stage==='merge';
+  const spatial=!!adjacency;
+  const list=join?merges:r.trace;
+  const round=list[index];
+  const cost=join&&round?round.costs[round.pair[0]][round.pair[1]]:null;
+  const eligible=(i,j)=>!spatial||round.available[i][j];
+  const minimum=(i,j)=>eligible(i,j)&&Math.abs(round.costs[i][j]-cost)<=1e-12*Math.max(1,cost);
+  const ties=join&&round?round.costs.reduce((n,row,i)=>n+row.filter((_,j)=>j<i&&minimum(i,j)).length,0):0;
+  const label=slots=>slots.map(i=>keys[i]).join(', ');
+  const select=slots=>onSelect(slots,'replace');
+  const edge=id=>r.edges[id].slice(0,2);
+  const pair=round&&(join?round.pair.flatMap(i=>round.groups[i]):edge(round.edge));
+  const side=(slots,id)=>(
+    <button type="button" data-side={id} onClick={()=>select(slots)} title={label(slots)}>
+      {slots.length} · {label(slots)}
+    </button>);
+  return <section className="steps33" data-tree-steps="" aria-label="Step by step">
+    <style>{style}</style>
+    <div className="top21">
+      <strong>Step by step</strong>
+      {merges.length>0&&r.trace?.length>0&&<select aria-label="Tree operation" style={{width:'auto'}}
+        value={stage} onChange={e=>{change(e.target.value);go(0)}}>
+        <option value="merge">Build tree</option><option value="cut">Cut tree</option>
+      </select>}
+      {round&&<>
+        <button type="button" data-previous-step="" disabled={index===0} onClick={()=>go(index-1)}>Previous</button>
+        <label>Step<select data-step-number="" value={index+1} onChange={e=>go(+e.target.value-1)}>
+          {list.map((_,i)=><option key={i}>{i+1}</option>)}
+        </select>of {list.length}</label>
+        <button type="button" data-next-step="" disabled={index===list.length-1} onClick={()=>go(index+1)}>Next</button>
+      </>}
+    </div>
+    <details><summary>Input values after transformation{spatial?' and spatial neighbors':''}</summary>
+      <div className="scroll33"><table><thead><tr><th>ID</th>{fields.map(c=><th key={c}>{c}</th>)}{spatial&&<th>Neighbors</th>}</tr></thead>
+        <tbody>{keys.map((key,i)=><tr key={key}><th><button type="button" className="plain33" onClick={()=>select([i])}>{key}</button></th>
+          {transformed[i].map((x,j)=><td key={j}>{number(x)}</td>)}{spatial&&<td>{side(adjacency[i],'neighbors')}</td>}
+        </tr>)}</tbody>
+      </table></div>
+    </details>
+    {!round?<p>No split satisfies the constraints.</p>:<>
+      <p><button type="button" className="edge33" data-step-pick={label(pair)} onClick={()=>select(pair)}>
+        {join?'Merge':'Cut'} {join?round.pair.map(i=>label(round.groups[i])).join(' + '):pair.map(i=>keys[i]).join(' – ')}
+      </button> · {join?'Linkage cost':'Reduction in within SS'} <strong data-step-cost={join?round.costs[round.pair[0]][round.pair[1]]:round.reduction}>
+        {number(join?round.costs[round.pair[0]][round.pair[1]]:round.reduction)}
+      </strong>{join&&<span data-tied-pairs={ties}> · {ties===1?'Unique minimum':ties+' pairs share the minimum'}</span>}</p>
+      <small>{join?(spatial?'Teal cells are eligible adjacent pairs. ':'')+'Orange marks the chosen pair. Underlines mark all minima. Select a cell to highlight both groups.':
+        'The largest eligible decrease determines the cut. Choose a side to highlight its members.'}</small>
+      <div className="scroll33">
+        {join?<table aria-label="Linkage matrix"><thead><tr><th>ID</th>
+          {round.groups.map((slots,i)=><th key={i}>{label(slots)}</th>)}
+        </tr></thead><tbody>{round.groups.map((slots,i)=><tr key={i}>
+          <th><button type="button" className="plain33" onClick={()=>select(slots)}>{label(slots)}</button></th>
+          {round.groups.map((other,j)=><td key={j}>{i===j?'—':
+            <button type="button" data-adjacent={eligible(i,j)} data-minimum={minimum(i,j)} data-picked={round.pair.includes(i)&&round.pair.includes(j)}
+              title={label(slots)+' × '+label(other)} onClick={()=>select([...slots,...other])}>{number(round.costs[i][j])}</button>}
+          </td>)}
+        </tr>)}</tbody></table>:<table aria-label="Candidate cuts">
+          <thead><tr><th>Edge</th><th>Side A</th><th>SS(A)</th><th>Side B</th><th>SS(B)</th><th>Reduction</th></tr></thead>
+          <tbody>{round.candidates.map(({edge:id,a,b,sa,sb,reduction,eligible})=>
+            <tr key={id} data-picked={round.edge===id} data-eligible={eligible}>
+              <th><button type="button" className="plain33" onClick={()=>select(edge(id))}>{edge(id).map(i=>keys[i]).join(' – ')}</button></th>
+              <td>{side(a,'A')}</td><td>{number(sa)}</td>
+              <td>{side(b,'B')}</td><td>{number(sb)}</td>
+              <td>{number(reduction)}{eligible?'':' · bound'}</td>
+            </tr>)}</tbody>
+        </table>}
+      </div>
+    </>}
+  </section>;
+}

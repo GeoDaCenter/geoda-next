@@ -1,0 +1,221 @@
+{
+  "passed": true,
+  "list": [
+    {
+      "id": "OPEN",
+      "title": "Open",
+      "menu": false,
+      "sha256": "64081e584b0da9f42ba5de6dcd4f4e46b9c20ad82d3c72c140ee65301fdf65a4"
+    },
+    {
+      "id": "CLOSE",
+      "title": "Close",
+      "menu": false,
+      "sha256": "1630e89f7418aea7998388cf537b61ccaffc2e2915bffdd9bf01669f8b28fe25"
+    },
+    {
+      "id": "SAVE",
+      "title": "Save",
+      "menu": false,
+      "sha256": "0e6b82b7d1bd9db4ad4c51af7ca3642aa271572e157bf1db247993e3b532d579"
+    },
+    {
+      "id": "TABLE",
+      "title": "Table",
+      "menu": false,
+      "sha256": "60ed2de54c998051a0941ffdf57321347cb76538ddef2dc878234f20bf3d2a1f"
+    },
+    {
+      "id": "tools-menu",
+      "title": "Tools",
+      "menu": true,
+      "sha256": "facbefc29d79929bedc22a1cf5b149572290b60927f3ed366e0604211be8f034"
+    },
+    {
+      "id": "weights22",
+      "title": "Weights Manager",
+      "menu": false,
+      "sha256": "8633db44863f5a43aa37e490d3229ab44d8db0498f14ef85aaa20b0d48b44f3f"
+    },
+    {
+      "id": "MAP",
+      "title": "Maps and Rates",
+      "menu": true,
+      "sha256": "9f9f8778a4f8dbd1b2759a3af13fa10652e0c0b5e7353f30609a545ebf3fcbcc"
+    },
+    {
+      "id": "cartogram",
+      "title": "Cartogram",
+      "menu": false,
+      "sha256": "a1cbef49c61b4c9ed545db1ba279dd96ff280e017e37b1db75ede8eb363e660a"
+    },
+    {
+      "id": "movie",
+      "title": "Map Movie",
+      "menu": false,
+      "sha256": "1e9f2a7ae50520d185d923cf54231739dd2b93aa45b5ca3bd57a4ecb2b6982c9"
+    },
+    {
+      "id": "categories",
+      "title": "Category Editor",
+      "menu": false,
+      "sha256": "9f0e3b6d31b9022395e452a44887515a1e2c328944bc9735621fb3cb8a0d0ccb"
+    },
+    {
+      "id": "HISTOGRAM",
+      "title": "Histogram",
+      "menu": false,
+      "sha256": "5f104890a22b470ee22c23e3c6e60afb11b0e1814a2cc4cebd36ec941f23fb32"
+    },
+    {
+      "id": "box",
+      "title": "Box Plot",
+      "menu": false,
+      "sha256": "fed447fd524b12d94b9731abf06f49091f8d6006ef34fb2fdd1e69ce5f052508"
+    },
+    {
+      "id": "SCATTER",
+      "title": "Scatter Plot",
+      "menu": false,
+      "sha256": "1586dfac019d8c9c671960215968a84ecba878fa2c5155950fa6d68993272a9a"
+    },
+    {
+      "id": "matrix",
+      "title": "Scatter Plot Matrix",
+      "menu": false,
+      "sha256": "781db3654b51de6221ad507d301c456eddb93044dda0dfcbb5d28407fa1b6ee1"
+    },
+    {
+      "id": "bubble",
+      "title": "Bubble Chart",
+      "menu": false,
+      "sha256": "2efa38e7e2a10f5f3f064bfa0507ab6536cd2ec1ce310d41d7f5fd6744517c1b"
+    },
+    {
+      "id": "3d",
+      "title": "3D Scatter Plot",
+      "menu": false,
+      "sha256": "235750a78aafff71bd087442f7d01b23db427d88a1bb2256a4ca4da60f6cef26"
+    },
+    {
+      "id": "pcp",
+      "title": "Parallel Coordinate Plot",
+      "menu": false,
+      "sha256": "b41479cb7c88d34955a8f15fbbe22b4bedb9a7df05477f70d883fe35c780a38c"
+    },
+    {
+      "id": "conditional",
+      "title": "Conditional Plot",
+      "menu": true,
+      "sha256": "02b1aced4508a48a8c383af007255e7dc16c30c8acee7a54cde38fd75c7d0ef6"
+    },
+    {
+      "id": "clusters",
+      "title": "Clusters",
+      "menu": true,
+      "sha256": "56bfce7abfb904971fc05994ab14c164eb68b76dae985517e34fb17fa305836b"
+    },
+    {
+      "id": "moran-menu",
+      "title": "Moran Scatter Plot",
+      "menu": true,
+      "sha256": "63cd18c1e0a7e146dfc3507d27fa8a620062d0dac3f76309ba40a86ac6d75be9"
+    },
+    {
+      "id": "pair-menu",
+      "title": "Spatial Correlogram",
+      "menu": true,
+      "sha256": "8413b16608be566fecf6430f28f11048f74d1c1104398bd9ca805765a33da1a7"
+    },
+    {
+      "id": "lisa-menu",
+      "title": "Cluster Maps",
+      "menu": true,
+      "sha256": "10eaf67e279f6b9bdee895cf9d3c6b0a58f6344971de80310fb7ac8eb37fb476"
+    },
+    {
+      "id": "time",
+      "title": "Time",
+      "menu": true,
+      "sha256": "8e19ce422f8aa52b52837c97c1cb6be10667f1f8a9e19acaadd9679fba38c4e1"
+    },
+    {
+      "id": "averages",
+      "title": "Averages Chart",
+      "menu": false,
+      "sha256": "cb8259aebcefa77d3ab4bae2df2995d01a606f38191fa2a149c084535e982443"
+    },
+    {
+      "id": "regression",
+      "title": "Regression",
+      "menu": false,
+      "sha256": "e3bd9ab1c682ad7ef88b1d55cf606b177049a0fb19e0679d01192fcb7d66f2d0"
+    }
+  ],
+  "keys": [
+    "regression",
+    "OPEN",
+    "regression",
+    "OPEN"
+  ],
+  "opened": [
+    [
+      "tools-menu",
+      "weights22"
+    ],
+    [
+      "MAP",
+      "categories"
+    ],
+    [
+      "cartogram",
+      "cartogram"
+    ],
+    [
+      "movie",
+      "movie"
+    ],
+    [
+      "categories",
+      "categories"
+    ],
+    [
+      "box",
+      "box"
+    ],
+    [
+      "conditional",
+      "conditional"
+    ],
+    [
+      "clusters",
+      "pca"
+    ],
+    [
+      "moran-menu",
+      "moran"
+    ],
+    [
+      "pair-menu",
+      "distanceScatter"
+    ],
+    [
+      "lisa-menu",
+      "lisa26"
+    ],
+    [
+      "time",
+      "timeEditor"
+    ],
+    [
+      "averages",
+      "averages"
+    ]
+  ],
+  "selected": [
+    "35"
+  ],
+  "retained": [
+    "35"
+  ]
+}

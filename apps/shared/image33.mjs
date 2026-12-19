@@ -1,0 +1,171 @@
+// Vol I §4.5.5. SVG remains vector all the way to disk. Raster output
+// renders that same document at the requested pixel size and physical DPI.
+const n=v=>+v.toFixed(3);
+const rgb=c=>'rgb('+c.join(',')+')';
+const esc=text=>String(text).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'')
+  .replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const box=(w,h,fill)=>'<rect width="'+w+'" height="'+h+'" fill="'+fill+'"/>';
+const type={png:'image/png',svg:'image/svg+xml',bmp:'image/bmp'};
+
+export function dimensions({width:w,height:h,dpi}){
+  return [w,h,dpi].every(Number.isInteger)&&w>=100&&h>=100&&w<=10000&&h<=10000&&w*h<=25e6&&dpi>=36&&dpi<=2400;
+}
+export function svg(w,h,body,dpi){
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+
+    '" font-family="Arial,sans-serif"'+(dpi?' data-dpi="'+dpi+'"':'')+'>'+body+'</svg>';
+}
+export const uri=xml=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml);
+
+export function sceneImage(snapshot,width,height){
+  const {project,theme,selected,layers,extent,tiles,links}=snapshot;
+  const [cx,cy,z]=project.camera;
+  const [, ,dx,dy]=extent;
+  const scale=Math.min(width/dx,height/dy)*.94*z;
+  const x=u=>n(width/2+(u-cx)*scale*dx),y=v=>n(height/2+(v-cy)*scale*dy);
+  const path=rings=>rings.map(ring=>'M'+ring.map(([a,b])=>x(a)+','+y(b)).join('L')+'Z').join('');
+  const chosen=new Set(selected);
+  const style=theme.mapStyle;
+  const unit=Math.min(width,height)/600;
+  const out=['<title>'+esc(snapshot.name+' · '+theme.field)+'</title>',
+    box(width,height,tiles?'#c1dded':style?.map_background||'#ffffff')];
+  if(tiles){
+    out.push('<g fill="#f6f6e6" fill-rule="evenodd">');
+    for(const rings of tiles.land)out.push('<path d="'+path(rings)+'"/>');
+    out.push('</g><g fill="none" stroke="#68add2" stroke-width="'+unit+'">');
+    for(const river of tiles.rivers)out.push('<path d="'+path([river]).slice(0,-1)+'"/>');
+    out.push('</g><g font-size="'+12*unit+'" fill="#253c51">');
+    for(const [[a,b],label] of tiles.cities)
+      out.push('<text x="'+x(a)+'" y="'+y(b)+'">'+esc(label)+'</text>');
+    out.push('</g>');
+  }
+  const selectedShapes=[];
+  for(const [i,l] of project.layers.entries()){
+    if(!l.visible||!l.epsg)continue;
+    const {points,polygons,colors}=layers[i];
+    const a=l.active?null:l.appearance;
+    const show=l.active?(style?.outlines??true):a?.visible??true;
+    const edge=l.active?style?.outline:a?rgb(a.outline):null;
+    const boundary=l.active?style?.boundary:a?.boundary;
+    const stroke=edge||'#f7faff';
+    const alpha=j=>n(l.opacity*(l.active&&chosen.size&&!chosen.has(j)?.3:1));
+    const fill=j=>rgb(a?.fill||colors[j]);
+    out.push('<g fill-rule="evenodd" stroke-width="'+unit+'" stroke-linejoin="round">');
+    if(!a?.boundary)for(const [slot,rings] of polygons){
+      const d=path(rings);
+      out.push('<path d="'+d+'" fill="'+fill(slot)+'" fill-opacity="'+alpha(slot)+
+        '" stroke="'+(show?stroke:'none')+'" stroke-opacity="'+(l.active?l.opacity:1)+'"/>');
+      if(l.active&&l.opacity&&chosen.has(slot))
+        selectedShapes.push('<path fill-rule="evenodd" d="'+d+'" fill-opacity="'+l.opacity+'"/>');
+    }
+    if(boundary&&polygons.length){
+      // Erode the combined fill once to isolate the outside boundary,
+      // with a binary alpha threshold to suppress internal seams.
+      const id='boundary'+i;
+      out.push('<filter id="'+id+'" color-interpolation-filters="sRGB"><feComponentTransfer in="SourceAlpha" result="shape"><feFuncA type="discrete" tableValues="0 1 1 1"/></feComponentTransfer>'+
+        '<feMorphology in="shape" operator="erode" radius="'+Math.max(1,n(unit))+'" result="inside"/>'+
+        '<feComposite in="shape" in2="inside" operator="out" result="border"/><feFlood flood-color="'+stroke+'"/>'+
+        '<feComposite in2="border" operator="in"/></filter><g filter="url(#'+id+')">');
+      for(const [,rings] of polygons)out.push('<path d="'+path(rings)+'"/>');
+      out.push('</g>');
+    }
+    const radius=unit*(points.length<1000?3.8:1.6);
+    for(const [slot,u,v] of points){
+      const attrs=' cx="'+x(u)+'" cy="'+y(v)+'" r="'+n(radius)+'"';
+      out.push('<circle'+attrs+' fill="'+fill(slot)+'" fill-opacity="'+alpha(slot)+'"/>');
+      if(l.active&&l.opacity&&chosen.has(slot))selectedShapes.push('<circle'+attrs+' fill-opacity="'+l.opacity+'"/>');
+    }
+    out.push('</g>');
+  }
+  out.push('<g fill="#ff6313">',selectedShapes.join(''),'</g>');
+  for(const [a,b,c,d,r,g,j,w] of links){
+    const stroke=rgb([r,g,j].map(v=>Math.round(v*255)));
+    out.push('<path d="M'+x(a)+','+y(b)+'L'+x(c)+','+y(d)+'" stroke="'+stroke+
+      '" stroke-linecap="round" stroke-width="'+n(2*unit*w)+'"/>');
+  }
+  if(tiles)out.push('<text x="8" y="'+(height-7)+'" font-size="'+10*unit+'">MapLibre · Natural Earth</text>');
+  return out.join('');
+}
+
+export function legendBox(theme,colors,labels,ink){
+  const width=Math.max(180,...[theme.field,...labels].map(s=>s.length*8+50)),height=44+22*labels.length;
+  const out=[box(width,height,colors.background),
+    '<g fill="'+ink+'" font-size="14"><text font-weight="bold" x="13" y="23">'+esc(theme.field)+'</text>'];
+  for(const [i,s] of labels.entries()){
+    const y=i*22+34;
+    out.push('<rect x="13" y="'+y+'" width="15" height="14" fill="'+colors.colors[i]+
+      '" stroke="'+(colors.outlines?colors.outline:'none')+'"/><text x="37" y="'+(y+12)+'">'+esc(s)+'</text>');
+  }
+  return {width,height,body:out.join('')+'</g>'};
+}
+
+export function placeLegend(box,{width,height,x,y,scale}){
+  const factor=Math.min(.95*width/box.width,.95*height/box.height,
+    Math.min(width,height)*scale/600);
+  const w=box.width*factor,h=box.height*factor;
+  return {w,h,left:x*(width-w),top:y*(height-h),factor};
+}
+
+export function compose(body,legend,options){
+  const {width,height,dpi,show,opacity}=options;
+  const {left,top,factor}=placeLegend(legend,options);
+  const stamp=show?'<g transform="translate('+n(left)+' '+n(top)+') scale('+n(factor)+')" opacity="'+opacity+'">'+legend.body+'</g>':'';
+  return svg(width,height,body+stamp,dpi);
+}
+
+// Chromium writes PNGs at a fixed default density. Replace any pHYs chunk
+// and write pixels/metre before IDAT, including the chunk-specific CRC32.
+export function density(bytes,dpi){
+  const p=new Uint8Array(21),v=new DataView(p.buffer);
+  v.setUint32(0,9);
+  p.set([112,72,89,115],4);
+  v.setUint32(8,Math.round(dpi/.0254));
+  v.setUint32(12,Math.round(dpi/.0254));
+  p[16]=1;
+  let crc=0xffffffff;
+  for(const byte of p.subarray(4,17)){
+    crc^=byte;
+    for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);
+  }
+  v.setUint32(17,~crc);
+  const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  const chunks=[bytes.subarray(0,33),p];
+  for(let i=33;i<bytes.length;){
+    const next=i+12+d.getUint32(i);
+    if(d.getUint32(i+4)!==0x70485973)chunks.push(bytes.subarray(i,next));
+    i=next;
+  }
+  return new Blob(chunks,{type:type.png});
+}
+export function bitmap({width,height,data},dpi){
+  const stride=(width*3+3)&~3;
+  const out=new Uint8Array(54+stride*height),d=new DataView(out.buffer);
+  const put=(offset,n)=>d.setUint32(offset,n,true);
+  out.set([66,77]);
+  put(2,out.length);put(10,54);put(14,40);put(18,width);put(22,height);
+  out[26]=1;out[28]=24;put(34,stride*height);
+  put(38,Math.round(dpi/.0254));put(42,Math.round(dpi/.0254));
+  for(let i=0;i<height;i++){
+    let at=54+(height-i-1)*stride;
+    for(let j=i*width*4;j<(i+1)*width*4;j+=4){
+      out[at++]=data[j+2];out[at++]=data[j+1];out[at++]=data[j];
+    }
+  }
+  return new Blob([out],{type:type.bmp});
+}
+
+export async function encodeImage(body,legend,options,format){
+  if(!dimensions(options))throw Error('Check image size and resolution.');
+  const xml=compose(body,legend,options);
+  if(format==='svg')return new Blob([xml],{type:type.svg});
+  const img=new Image();
+  img.src=uri(xml);
+  await img.decode();
+  const canvas=document.createElement('canvas');
+  const {width,height,dpi}=options;
+  canvas.width=width;canvas.height=height;
+  const ctx=canvas.getContext('2d');
+  ctx.drawImage(img,0,0,width,height);
+  if(format==='bmp')return bitmap(ctx.getImageData(0,0,width,height),dpi);
+  const png=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('PNG encoding failed.'))));
+  return density(new Uint8Array(await png.arrayBuffer()),dpi);
+}

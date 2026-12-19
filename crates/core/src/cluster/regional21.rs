@@ -39,6 +39,7 @@ struct Options {
     min_size: usize,
     bound: f64,
     bound_field: String,
+    explain: bool,
 }
 impl Default for Options {
     fn default() -> Self {
@@ -52,6 +53,7 @@ impl Default for Options {
             min_size: 1,
             bound: 0.,
             bound_field: String::new(),
+            explain: false,
         }
     }
 }
@@ -64,7 +66,79 @@ struct Edge {
 }
 type Merge = (usize, usize, usize);
 
-fn tree(rows: &Rows, adj: &[Vec<usize>], o: &Options) -> Result<(Vec<Edge>, Vec<Merge>), String> {
+// Snapshots are optional on small datasets. Store the actual linkage
+// matrix before each update, including pairs excluded by contiguity.
+fn merge_snapshot(group: &[usize], costs: &Rows, edges: &[Edge], a: usize, b: usize) -> Value {
+    let mut ids = group.to_vec();
+    ids.sort_unstable();
+    ids.dedup();
+    let ix = |id| ids.binary_search(&id).unwrap();
+    let mut available = vec![vec![false; ids.len()]; ids.len()];
+    let mut members = vec![vec![]; ids.len()];
+    for (i, &id) in group.iter().enumerate() {
+        members[ix(id)].push(i);
+    }
+    for edge in edges {
+        let (u, v) = (ix(group[edge.a]), ix(group[edge.b]));
+        if u != v {
+            available[u][v] = true;
+            available[v][u] = true;
+        }
+    }
+    let matrix = ids
+        .iter()
+        .map(|&u| ids.iter().map(|&v| costs[u][v]).collect::<Vec<_>>())
+        .collect::<Rows>();
+    json!({"groups":members,"costs":matrix,"available":available,"pair":[ix(a),ix(b)]})
+}
+
+fn cut_snapshot(
+    rows: &Rows,
+    edges: &[Edge],
+    keep: &[bool],
+    controls: &[f64],
+    o: &Options,
+) -> Value {
+    // Calculate both sums of squares explicitly for the instructional
+    // table, independent of the post-order gain used to choose the split.
+    let ss = |slots: &[usize]| {
+        (0..rows[0].len())
+            .map(|j| {
+                let mean = slots.iter().map(|&i| rows[i][j]).sum::<f64>() / slots.len() as f64;
+                slots
+                    .iter()
+                    .map(|&i| (rows[i][j] - mean).powi(2))
+                    .sum::<f64>()
+            })
+            .sum::<f64>()
+    };
+    let eligible = |slots: &[usize]| {
+        slots.len() >= o.min_size && slots.iter().map(|&i| controls[i]).sum::<f64>() >= o.bound
+    };
+    let mut candidates = vec![];
+    for (index, e) in edges.iter().enumerate().filter(|(i, _)| keep[*i]) {
+        let mut mask = keep.to_vec();
+        mask[index] = false;
+        let (groups, _) = labels(&forest(rows.len(), edges, &mask));
+        let side = |v: usize| {
+            (0..rows.len())
+                .filter(|&i| groups[i] == groups[v])
+                .collect::<Vec<_>>()
+        };
+        let (a, b) = (side(e.a), side(e.b));
+        let (sa, sb) = (ss(&a), ss(&b));
+        let before = ss(&[a.as_slice(), b.as_slice()].concat());
+        candidates.push(json!({"edge":index,"a":a,"b":b,"sa":sa,"sb":sb,"reduction":before-sa-sb,"eligible":eligible(&a)&&eligible(&b)}));
+    }
+    Value::Array(candidates)
+}
+
+fn tree(
+    rows: &Rows,
+    adj: &[Vec<usize>],
+    o: &Options,
+    snapshots: &mut Vec<Value>,
+) -> Result<(Vec<Edge>, Vec<Merge>), String> {
     let n = rows.len();
     let first = o.linkage == Linkage::First;
     let d = |i: usize, j: usize| {
@@ -133,6 +207,9 @@ fn tree(rows: &Rows, adj: &[Vec<usize>], o: &Options) -> Result<(Vec<Edge>, Vec<
         }
         let e = candidate.ok_or("Weights graph is disconnected. Choose a connected graph.")?;
         let (a, b) = (group[e.a], group[e.b]);
+        if o.explain && !first {
+            snapshots.push(merge_snapshot(&group, &matrix, &edges, a, b));
+        }
         merges.push((node[a], node[b], step));
         tree.push(e);
         if !first {
@@ -273,8 +350,12 @@ fn prune(rows: &Rows, edges: &[Edge], controls: &[f64], o: &Options) -> (Vec<boo
         let Some(id) = cut else {
             break;
         };
+        let mut round = json!({"edge":id,"reduction":best});
+        if o.explain {
+            round["candidates"] = cut_snapshot(rows, edges, &keep, controls, o);
+        }
         keep[id] = false;
-        trace.push(json!({"edge":id,"reduction":best}));
+        trace.push(round);
     }
     (keep, trace)
 }
@@ -328,7 +409,11 @@ pub(crate) fn run(
         return Err("Reduce the number of links for tree clustering.".into());
     }
     let rows = transform(ds, x, &o.transform)?;
-    let (edges, merges) = tree(&rows, &adj, &o)?;
+    if o.explain && n > 32 {
+        return Err("Step-by-step matrices support up to 32 observations.".into());
+    }
+    let mut snapshots = vec![];
+    let (edges, merges) = tree(&rows, &adj, &o, &mut snapshots)?;
     let mut cuts = vec![];
     let (keep, trace) = if o.method == Method::Schc {
         // GeoDa's SCHC slider uses merge rank, not the dissimilarity.
@@ -348,6 +433,9 @@ pub(crate) fn run(
     result["k"] = json!(count);
     result["requested"] = json!(o.k);
     result["trace"] = json!(trace);
+    if o.explain {
+        result["steps"] = json!({"merges":snapshots,"adjacency":adj,"transformed":rows,"fields":x});
+    }
     if o.bound > 0. {
         let mut sums = vec![0.; count];
         for (&id, v) in ids.iter().zip(controls) {

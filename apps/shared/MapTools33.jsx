@@ -1,0 +1,60 @@
+// Same order and icons as GeoDa's rc/toolbar.xrc / ToolBar_MAP.
+import React from 'react';
+import select from '../../assets/icons/24x24/28.png';
+import invert from '../../assets/icons/24x24/29.png';
+import add from '../../assets/icons/24x24/39.png';
+import layers from '../../assets/icons/24x24/40.png';
+import zoomIn from '../../assets/icons/24x24/30.png';
+import zoomOut from '../../assets/icons/24x24/31.png';
+import pan from '../../assets/icons/24x24/32.png';
+import fit from '../../assets/icons/24x24/33.png';
+import basemap from '../../assets/icons/24x24/34.png';
+import refresh from '../../assets/icons/24x24/36.png';
+
+export function MapTools({project,counts,onAdd,onInvert,settings,change}){
+  const {mapTool='select',camera,coverage,background}=project;
+  const spatial=project.layers.some(l=>l.epsg);
+  const active=project.layers.find(l=>l.active);
+  const disabled=!active?.epsg||!active.visible||!active.opacity;
+  function tool(id,icon,title,action,blocked,pressed,text){
+    return <button type="button" id={'layer-'+id}
+      aria-label={title} title={title} disabled={!!blocked} aria-pressed={pressed}
+      onClick={action}><img alt="" src={icon}/>{text}</button>
+  }
+  const mode=(id,icon,title)=>tool(id,icon,title,()=>change('maptool',id),id!=='select'&&disabled,mapTool===id);
+  return <div className="map-tools" data-camera={JSON.stringify(camera)} data-tool={mapTool}
+      role="toolbar" aria-label="Map toolbar">
+    <style>{`
+      .gda-layers .map-tools {display:flex;align-items:center;gap:2px;flex-shrink:0}
+      .gda-layers .map-tools button,.gda-layers .map-tools label {position:relative;padding:1px;
+        width:auto;min-width:28px;height:27px;box-sizing:border-box;cursor:pointer;
+        display:flex;align-items:center;justify-content:center;border-radius:5px;
+        border:1px solid transparent;background:none;color:#205776}
+      .gda-layers .map-tools img {width:22px;height:22px;margin:0}
+      .gda-layers .map-tools hr {width:1px;height:18px;border:none;background:#b7c6ce;margin:0 4px}
+      .gda-layers .map-tools button[aria-pressed=true],.gda-layers .map-tools label:has(input:checked){
+        background:#d9f1ed;color:#086c66;border-color:#648f91}
+      .gda-layers .map-tools button:disabled,.gda-layers .map-tools label:has(input:disabled){
+        opacity:.48;cursor:default}
+      .gda-layers .map-tools label:focus-within{outline:2px solid #007a78}
+      .gda-layers .map-tools input {position:absolute;inset:0;height:100%;width:100%;margin:0;opacity:0}
+    `}</style>
+    {mode('select',select,'Select')}
+    {tool('invert',invert,'Invert Select',onInvert,!onInvert)}
+    {tool('add',add,'Add Map Layer',onAdd,project.layers.length>=20)}
+    {tool('settings',layers,'Map Layer Settings',settings,project.layers.length<2,undefined,
+      counts?.length?' · '+counts.reduce((n,c)=>n+c.related,0)+' linked':null)}
+    <hr/>
+    {mode('zoomIn',zoomIn,'Zoom In')}
+    {mode('zoomOut',zoomOut,'Zoom Out')}
+    {mode('pan',pan,'Pan')}
+    {tool('fit',fit,'Full Extent',()=>change('camera',[.5,.5,1]),!spatial)}
+    <hr/>
+    <label title={coverage?'Base Map · Offline vector tiles':'Base Map · Outside offline tile coverage'}>
+      <input type="checkbox" id="layer-background" aria-label="Base Map" disabled={!coverage}
+        checked={!!(coverage&&background)} onChange={e=>change('background',e.target.checked)}/>
+      <img alt="" src={basemap}/>
+    </label>
+    {tool('refresh',refresh,'Refresh',()=>change('camera',camera),!spatial)}
+  </div>;
+}

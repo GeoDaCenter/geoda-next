@@ -238,6 +238,11 @@ impl App {
                     );
                     return Ok(());
                 }
+                if spec["model"]=="map_image" {
+                    let result=self.data.image_snapshot();
+                    println!("GEODA_STUDY {}",json!({"request":request,"epoch":epoch,"result":result}));
+                    return Ok(());
+                }
                 let ds = self.data.table.share();
                 let manager=(spec["model"]=="weights22").then(||self.data.weights22.clone());
                 let time_id=(spec["model"]=="time_table" && spec["weights"]=="active")
@@ -456,11 +461,12 @@ impl App {
                 }
                 let settings = matches!(
                     edit.action.as_str(),
-                    "camera" | "background" | "opacity" | "visible"
+                    "camera" | "background" | "opacity" | "visible" | "maptool" | "navigate" | "neighbors"
                 );
                 let previous = self.data.camera;
+                let previous_tool = self.data.map_tool;
                 let domain = self.data.edit(edit)?;
-                if previous != self.data.camera {
+                if previous != self.data.camera || previous_tool != self.data.map_tool {
                     self.reset_brushes();
                 }
                 if settings {

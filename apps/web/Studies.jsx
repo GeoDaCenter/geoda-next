@@ -1,3 +1,6 @@
+import {ClassicTools} from '../shared/ClassicTools.jsx';
+import menus from '../shared/toolbarMenus.json';
+import lisaKinds from '../shared/lisa26.json';
 import maps from '../shared/statmaps19.json';
 import geometry from '../shared/geometry18.json';
 import methods18 from '../shared/category18.json';
@@ -80,18 +83,22 @@ const tableTools = {
   'table-sql':'SQL Editor',
 };
 const commands = { File:fileTools, 'Sample Data': samples, Tools:{}, Table:tableTools, Map:{}, ...groups };
-export function Studies({ state, query, send, disabled, onSample }) {
+export function Studies({ state, query, send, disabled, onSample, onOpen, onSave }) {
   const serial = useRef(0),
     bar = useRef();
   const [menu, setMenu] = useState(null),
     [views, update] = useState([]);
   useEffect(() => {
     const cancel = (e) => {
+      if(e.target?.closest?.('[data-classic]') && e.key!=='Escape')return;
       if (e.key === 'Escape' || !bar.current?.contains(e.target)) setMenu(null);
     };
+    const hide=()=>setMenu(null);
+    window.addEventListener('resize',hide);
     window.addEventListener('pointerdown', cancel);
     window.addEventListener('keydown', cancel);
     return () => {
+      window.removeEventListener('resize',hide);
       window.removeEventListener('pointerdown', cancel);
       window.removeEventListener('keydown', cancel);
     };
@@ -123,6 +130,43 @@ export function Studies({ state, query, send, disabled, onSample }) {
     const item = { kind, facet, id: ++serial.current };
     update((prev) => [...prev, item]);
   }
+  // Use the same command definitions as the main menus. The icon may
+  // narrow the list (e.g. local statistics), but never creates a second view.
+  const [popup,place]=useState(null);
+  function shortcut(id,button){
+    const key=id==='MAP'?'map-menu':id;
+    const section=Object.hasOwn(menus.section,key)&&menus.section[key];
+    const subset=key==='lisa-menu'?lisaKinds:Object.hasOwn(menus.space,key)&&menus.space[key];
+    if(section||subset||id==='conditional'){
+      const title=section||(subset?'Space':'Explore');
+      if(popup?.id===id&&menu===title){setMenu(null);return;}
+      const b=button.getBoundingClientRect();
+      place({id,button,only:subset||(id==='conditional'?['conditional']:null),
+        position:{position:'fixed',left:Math.max(4,Math.min(innerWidth-270,b.left)),
+          width:Math.min(innerWidth-8,260),top:b.bottom+4,maxHeight:Math.max(88,innerHeight-b.bottom-18)}});
+      setMenu(title);
+      if(button.matches(':focus-visible'))requestAnimationFrame(()=>{
+        bar.current?.querySelector('.gda-dropdown [data-command]')?.focus();
+      });
+      return;
+    }
+    setMenu(null);
+    if(id==='OPEN')return onOpen();
+    if(id==='SAVE')return onSave();
+    if(id==='TABLE'){
+      const panel=document.querySelector('.table-host');
+      if(panel) {
+        panel.scrollIntoView({block:'nearest'});
+        panel.querySelector('button:enabled')?.focus({preventScroll:true});
+      }
+      return;
+    }
+    if(id==='categories')return open('categories','edit');
+    open(id);
+  }
+  useEffect(()=>{
+    if(!menu)place(null);
+  },[menu]);
   function navigation(e) {
     const target = e.target;
     const toggle = target.closest('.gda-menu')?.querySelector('[data-menu]');
@@ -138,9 +182,10 @@ export function Studies({ state, query, send, disabled, onSample }) {
     };
     if (e.key === 'Escape') {
       setMenu(null);
-      toggle.focus();
+      (popup?.button||toggle).focus();
     } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       next('[data-menu]', e.key === 'ArrowLeft' ? -1 : 1);
+      place(null);
       if (menu) setMenu(document.activeElement.dataset.menu);
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       setMenu(active);
@@ -158,13 +203,16 @@ export function Studies({ state, query, send, disabled, onSample }) {
               disabled={disabled}
               data-menu={title}
               aria-expanded={menu === title}
-              onClick={() => setMenu(menu === title ? null : title)}
+              onClick={() => {place(null);setMenu(menu === title && !popup ? null : title);}}
             >
               {title} <span>▾</span>
             </button>
             {menu === title && (
-              <div className="gda-dropdown">
-                {title==='File' && <button data-command="file-open" onClick={()=>{setMenu(null);document.getElementById('OPEN').click()}}>Open…</button>}
+              <div className="gda-dropdown" style={popup?.position}>
+                {title==='File' && <>
+                  <button data-command="file-open" onClick={()=>{setMenu(null);onOpen()}}>Open…</button>
+                  <button data-command="file-save" onClick={()=>{setMenu(null);onSave()}}>Save Project</button>
+                </>}
                 {title==='Tools' && <>
                   <button data-command="weights22" onClick={()=>open('weights22')}>Weights Manager</button>
                   <details><summary data-command="shape">Shape</summary>
@@ -213,9 +261,9 @@ export function Studies({ state, query, send, disabled, onSample }) {
                   <a className="gda-classroom" href="./classroom.html" target="_blank" rel="noopener noreferrer"
                     onClick={() => setMenu(null)}>Classroom Exercises ↗</a>
                 )}
-                {Object.entries(items).map(([kind, label]) =>
+                {(popup?.only?popup.only.map(id=>[id,items[id]]):Object.entries(items)).map(([kind, label]) =>
                   kind === 'conditional' ? (
-                    <details key={kind}>
+                    <details key={kind} open={popup?.id==='conditional'||undefined}>
                       <summary data-command={kind}>{label}</summary>
                       {Object.entries(conditional).map(([facet, title]) => (
                         <button
@@ -239,6 +287,7 @@ export function Studies({ state, query, send, disabled, onSample }) {
           </div>
         ))}
       </nav>
+      <ClassicTools web name={state.name} disabled={disabled} run={shortcut} popup={menu&&popup?.id}/>
       {views.map((v, i) =>
         createPortal(
           <FloatingView

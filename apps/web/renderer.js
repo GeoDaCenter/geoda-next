@@ -120,6 +120,10 @@ function staticMap(scene, width, height, projection, dpi) {
   if (background && coverage && tiles) {
     below = surface();
     paintTiles(below, tiles, projection, dpi);
+  } else if (scene.theme?.mapStyle?.map_background){
+    below=surface();
+    below.fillStyle=scene.theme.mapStyle.map_background;
+    below.fillRect(0,0,width,height);
   }
   for (const [i, layer] of layers.entries()) {
     if (i === active || !layer.visible || !layer.epsg ||
@@ -446,6 +450,7 @@ export async function createRenderer(canvas, onError = console.error) {
       dpi,
       ...camera,
       scene.project?.background,
+      scene.theme?.mapStyle?.map_background,
       ...(scene.project?.layers.map((layer) =>
         layer.active ? 'active' : layer.visible ? layer.opacity : 0
       ) ?? []),
@@ -650,7 +655,7 @@ export async function createRenderer(canvas, onError = console.error) {
       associationBuffer.destroy();
       associationBuffer=null;
     }
-    const layeredPoints = windows && !fullRedraw && !association?.length && selection && devicePixelRatio >= 2 &&
+    const layeredPoints = windows && !scene.project?.neighbors && !fullRedraw && !association?.length && selection && devicePixelRatio >= 2 &&
       scene.rowCount >= 1000 && scene.rowCount <= 0xffffff && !scene.polygons.length;
     const onlyHighlights = layeredPoints && !hasAbove && opacity === 1 &&
       views.every(({kind}) => kind === 0 || kind === 1 || kind === 2);
@@ -660,7 +665,7 @@ export async function createRenderer(canvas, onError = console.error) {
       damage = linked.highlights(state.selected);
       queue.writeBuffer(buffers[2], 0, linked.order, 0, state.selected.length);
     } else {
-      linked.update(state.selected);
+      linked.update(state.selected, scene.project?.neighbors ? state.neighbors : null);
       queue.writeBuffer(buffers[2], 0, linked.order);
     }
     copied = 0;
@@ -733,10 +738,15 @@ export async function createRenderer(canvas, onError = console.error) {
       );
       // As on Desktop, map outlines use the last four histogram slots.
       if(v.kind===0){
+        const neighbors=scene.project?.neighbors;
+        if(neighbors){
+          const packed=([r,g,b])=>r|(g<<8)|(b<<16);
+          params.set([packed(neighbors.fill),packed(neighbors.outline)],(i*stride)/4+20);
+        }
         const style=scene.theme?.mapStyle;
         const color=parseInt(style?.outline?.slice(1)||'f7faff',16);
         params.set([(color>>16)/255,((color>>8)&255)/255,(color&255)/255,
-          style?.outlines===false?0:.8], (i*stride)/4+24);
+          style?.boundary?-.8:style?.outlines===false?0:.8], (i*stride)/4+24);
       }
       const binding = v.kind < 3 ? (target?.group ?? group) : spatialGroups[v.kind - 3];
       const scatter = v.kind === 1 || v.kind === 3;

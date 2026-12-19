@@ -1,19 +1,5 @@
 import { Connect } from '../shared/Connect.jsx';
-import commands from '../shared/commands.json';
-const labels = Object.assign({ MAP: 'Maps and Rates', 'pair-menu':'Spatial Correlogram and Distance Scatter Plot' }, ...Object.values(commands));
-import box from '../../assets/icons/32x32/14.png';
-import matrix from '../../assets/icons/32x32/16.png';
-import bubble from '../../assets/icons/32x32/17.png';
-import three from '../../assets/icons/32x32/18.png';
-import pcp from '../../assets/icons/32x32/19.png';
-import conditional from '../../assets/icons/32x32/20.png';
-import correlogram from '../../assets/icons/32x32/22.png';
-import lisa from '../../assets/icons/32x32/23.png';
-import moran from '../../assets/icons/32x32/21.png';
-import time from '../../assets/icons/32x32/25.png';
-import averages from '../../assets/icons/32x32/26.png';
-import regression from '../../assets/icons/32x32/27.png';
-import clusters from '../../assets/icons/32x32/38.png';
+import { ClassicTools } from '../shared/ClassicTools.jsx';
 import { Spatial } from '../shared/Spatial.jsx';
 import React, { useLayoutEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -22,7 +8,7 @@ import { CsvDialog } from '../shared/Csv.jsx';
 import { Layers } from '../shared/Layers.jsx';
 import open from '../../assets/icons/32x32/01.png';
 import {mapEdit} from '../shared/Map33.jsx';
-import weightsIcon from '../../assets/icons/32x32/05.png';
+import {MapImage33} from '../shared/MapImage33.jsx';
 import table from '../../assets/icons/32x32/04.png';
 import hist from '../../assets/icons/32x32/13.png';
 import map from '../../assets/icons/32x32/09.png';
@@ -67,6 +53,11 @@ function Toolbar() {
     };
     return <CsvDialog {...preview} onImport={close} onCancel={() => close(null)} />;
   }
+  const selection=[['UNDO','Undo',null],['INVERT','Invert',invert],['CLEAR','Clear',null]].map(([id,name,icon])=>
+    <button key={id} id={id} title={name} aria-label={name} disabled={!s||s.bench||(id==='UNDO'&&!s.undo)}
+      onClick={()=>window.geo.action(id,s.epoch,s.selectionRev)}>
+      {icon?<img src={icon} alt=""/>:<span aria-hidden="true">{id==='CLEAR'?'∅':'↶'}</span>}{name}
+    </button>);
   return (
     <>
       {connect && <Connect onClose={()=>showConnect(false)} onFiles={files=>window.geo.drop(files[0],s.epoch)}
@@ -76,55 +67,12 @@ function Toolbar() {
         <strong>GeoDa</strong>
         <small title={s?.name}>{s?.name ?? 'WebGPU'}</small>
       </header>
-      <nav>
-        {[
-          ['OPEN', 'Open', open],
-          ['SAVE', saved ? 'Saved' : 'Save', save],
-          ['TABLE', 'Table', table],
-          ...(s?.showLayers ? [['weights22', 'Weights Manager', weightsIcon]] : []),
-          ['MAP', 'Map', map],
-          ['HISTOGRAM', 'Histogram', hist],
-          ...(s?.showLayers ? [['box', 'Box', box]] : []),
-          ['SCATTER', 'Scatter', scatter],
-          ...(s?.showLayers
-            ? [
-                ['matrix', 'Matrix', matrix],
-                ['bubble', 'Bubble', bubble],
-                ['3d', '3D', three],
-                ['pcp', 'PCP', pcp],
-                ['conditional', 'Conditional', conditional],
-                ['moran-menu','Moran',moran],
-                ['lisa-menu','LISA',lisa],
-                ['pair-menu','Dist.',correlogram],
-                ['clusters', 'Clusters', clusters],
-                ['time', 'Time', time],
-                ['averages', 'Averages', averages],
-                ['regression', 'Regression', regression],
-              ]
-            : []),
-          ['UNDO', 'Undo', null],
-          ['INVERT', 'Invert', invert],
-          ['CLEAR', 'Clear', null],
-        ].map(([id, name, icon]) => (
-          <button
-            key={id}
-            title={id==='lisa-menu'?'Cluster Maps':id==='moran-menu'?'Moran Scatter Plot':id==='pair-menu'?'Spatial Correlogram':labels[id] || name}
-            aria-label={labels[id] || name}
-            id={id}
-            aria-haspopup={['conditional', 'clusters','pair-menu','moran-menu','lisa-menu'].includes(id) ? 'menu' : undefined}
-            disabled={!s || s.bench || (id === 'UNDO' && !s.undo)}
-            onClick={() =>
-              id === 'OPEN' ? showConnect(true) :
-              s.showLayers && ['HISTOGRAM', 'SCATTER'].includes(id) ? window.geo.openStudy(id) :
-              id === id.toUpperCase()
-                ? window.geo.action(id, s.epoch, s.selectionRev)
-                : window.geo.openStudy(id)
-            }
-          >
-            {icon ? <img src={icon} alt="" /> : <span aria-hidden="true">{id === 'CLEAR' ? '∅' : '↶'}</span>}
-            {name}
-          </button>
-        ))}
+      {s?.showLayers?<ClassicTools name={s.name} disabled={s.bench} saved={saved} run={id=>{
+        if(id==='OPEN')showConnect(true);
+        else if(['TABLE','SAVE'].includes(id))window.geo.action(id,s.epoch,s.selectionRev);
+        else window.geo.openStudy(id==='MAP'?'map-menu':id);
+      }}>
+        {selection}
         {s?.showLayers && (
           <Spatial
             key={s.epoch}
@@ -147,9 +95,17 @@ function Toolbar() {
             onViews={() => window.geo.spatial(s.epoch, 'views')}
           />
         )}
-      </nav>
-      <section>
-        <small>Selected observations</small>
+      </ClassicTools>:<nav>
+        {[['OPEN','Open',open],['SAVE',saved?'Saved':'Save',save],['TABLE','Table',table],
+          ['MAP','Map',map],['HISTOGRAM','Histogram',hist],['SCATTER','Scatter',scatter]].map(([id,name,icon])=>
+          <button key={id} title={name} id={id} disabled={!s||s.bench}
+            onClick={()=>id==='OPEN'?showConnect(true):window.geo.action(id,s.epoch,s.selectionRev)}>
+            <img src={icon} alt=""/>{name}
+          </button>)}
+        {selection}
+      </nav>}
+      <section title={Number.isFinite(s?.slope)?'OLS slope · selected '+s.slope.toFixed(4):'Selected observations'}>
+        <small>{s?.showLayers?'Selected':'Selected observations'}</small>
         <b>
           {s ? s.selected.toLocaleString('en-US') : 'Loading…'} <em>/ {s?.rows.toLocaleString('en-US')}</em>
         </b>
@@ -167,11 +123,14 @@ function Toolbar() {
             <Layers
               project={s.project}
               counts={s.associationCounts}
+              neighborCount={s.neighborCount} mapStatus={s.theme.mapStyle?.hide_status?null:s.selected}
+              onInvert={() => window.geo.action('INVERT', s.epoch, s.selectionRev)}
               onAdd={() => window.geo.action('ADD', s.epoch, s.selectionRev)}
               onChange={(edit) => window.geo.layer(s.epoch, edit)}
             />
           )}
           <ThemeControls theme={s.theme} onEdit={facet=>window.geo.openStudy('categories',facet)} onChange={(settings) => window.geo.theme(s.epoch, settings)} />
+          <MapImage33 key={s.epoch} epoch={s.epoch} request={()=>window.geo.mapImage(s.epoch)}/>
           <Legend onStyle={style=>window.geo.layer(s.epoch,mapEdit(s.project,s.theme,style))} theme={s.theme} selected={s.legendCounts} onEdit={facet=>window.geo.openStudy('categories',facet)}
             onSelect={legend => window.geo.theme(s.epoch, {...s.theme, legend, base: s.selectionRev})} />
         </footer>

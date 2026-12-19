@@ -6,6 +6,11 @@ module.exports=(number,visit)=>async function({getState,getTable,getToolbar,stud
   const out=process.env.GEODA_RESULTS;
   const js=(win,fn,...args)=>win.webContents.executeJavaScript('('+fn.toString()+')(...'+JSON.stringify(args)+')');
   let study;
+  async function attached(kind){
+      study=(await until(()=>[...studies.views.values()].find(v=>v.kind===kind),'study '+kind)).win;
+      await until(()=>study.isVisible()&&!study.webContents.isLoading()&&
+          study.webContents.getURL().includes('study.html'),'study '+kind);
+  }
   const result=await visit({
     ...(number===29?require('./data32-host.cjs')({out,menu}):{}),
     async load(name,n,format){
@@ -17,19 +22,36 @@ module.exports=(number,visit)=>async function({getState,getTable,getToolbar,stud
     },
     async aggregate(){menu.getMenuItemById('table-group').click();},
     async dissolve(){menu.getMenuItemById('table-spatial').click();},
+    async quick(button,kind,item,title){
+      const activate=()=>js(getToolbar(),id=>document.querySelector('[data-tool="'+id+'"]').click(),button);
+      if(item){
+        // Inspect the actual Electron Menu routed by the icon without a system
+        // tracking loop. Dispatch its real click handler and await the window.
+        const popup=Menu.prototype.popup;
+        let menu;
+        Menu.prototype.popup=function(){menu=this;};
+        try{
+          await activate();
+          await until(()=>menu,'open '+button);
+          const flatten=m=>m.items.flatMap(i=>i.submenu?flatten(i.submenu):[i]);
+          const target=menu.getMenuItemById(item)||flatten(menu).find(i=>i.label===title);
+          if(!target||!target.enabled||target.label!==title)throw Error('Menu '+item+' / '+target?.label);
+          target.click();
+        }finally{Menu.prototype.popup=popup;}
+      }else await activate();
+      await attached(kind);
+    },
     async open(command){
       const kind=command.startsWith('conditional-')?'conditional':command.startsWith('map-')?'categories':command;
       menu.getMenuItemById(command).click();
-      study=(await until(()=>[...studies.views.values()].find(v=>v.kind===kind),'study '+kind)).win;
-      await until(()=>study.isVisible()&&!study.webContents.isLoading()&&
-          study.webContents.getURL().includes('study.html'),'study '+kind);
+      await attached(kind);
     },
     async close(){study.close();await until(()=>study.isDestroyed(),'close');},
     table:(...args)=>js(getTable(),...args),
     study:(...args)=>js(study,...args),
     toolbar:(...args)=>js(getToolbar(),...args),
-    async capture(name){
-      const frame=study && !study.isDestroyed()?study:getTable();
+    async capture(name,source){
+      const frame=source==='toolbar'?getToolbar():study && !study.isDestroyed()?study:getTable();
       await js(frame,()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)))));
       const image=await frame.webContents.capturePage();
       fs.writeFileSync(path.join(out,name+number+'.png'),image.resize({width:frame.getContentSize()[0]}).toPNG());

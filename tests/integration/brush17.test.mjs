@@ -72,6 +72,6 @@ test('Shared map and scatter context menus dispatch shape, selection and geometr
     assert.deepEqual(group.submenu.filter(b=>b.checked).map(b=>b.label),['Circle']);
     for(const item of [...group.submenu,...items]) item.click?.();
     assert.deepEqual(fired,['rectangle','circle','line','invert','indicator',
-      ...(map?['mapType','saveCategories','editCategories','centers','thiessen','tree','background']:[])]);
+      ...(map?['mapType','legendOptions','saveCategories','editCategories','centers','thiessen','tree','background','copyImage','saveImage']:[])]);
   }
 });

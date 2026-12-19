@@ -44,14 +44,19 @@ fn tint(id:u32,selected:bool)->vec3f {
    let pixel=vec2i(pos.xy);
    let id=feature(pixel);
    if(id>0u){
-     let selected=mask[id-1u]>>24u!=0u;
-     let color=tint(id-1u,selected);
-     let faded=v.hasSelection>0. && !selected;
+     let flag=mask[id-1u]>>24u;
+     let selected=flag==1u;
+     let neighbor=v.kind==0. && flag==2u;
+     var color=tint(id-1u,selected);
+     if(neighbor){color=unpack4x8unorm(u32(v.counts[2].x)).rgb;}
+     let faded=v.hasSelection>0. && !selected && !neighbor;
      var fill=mix(c,color,select(1.,.28,faded));
-     if(feature(pixel+vec2i(1,0))!=id || feature(pixel+vec2i(0,1))!=id ||
-        feature(pixel-vec2i(1,0))!=id || feature(pixel-vec2i(0,1))!=id){
-       let outline=select(vec4f(.97,.98,1.,.8),v.counts[3],v.kind==0.);
-       fill=mix(fill,outline.rgb,outline.a);
+     var outline=select(vec4f(.97,.98,1.,.8),v.counts[3],v.kind==0.);
+     if(neighbor){outline=vec4f(unpack4x8unorm(u32(v.counts[2].y)).rgb,1.);}
+     let adjacent=vec4u(feature(pixel+vec2i(1,0)),feature(pixel+vec2i(0,1)),
+         feature(pixel-vec2i(1,0)),feature(pixel-vec2i(0,1)));
+     if(select(any(adjacent!=vec4u(id)),any(adjacent==vec4u(0u)),outline.a<0.)){
+       fill=mix(fill,outline.rgb,abs(outline.a));
      }
      c=mix(c,fill,v.opacity);
    }
@@ -138,7 +143,9 @@ struct Mark { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
 @fragment fn mark()->@location(0) vec4f {return vec4f(0.);}
 fn vertex(k:u32,j:u32)->Dot{
  let id=select(k,mask[arrayLength(&rows)+k],v.hasSelection>0.);
- let selected=mask[id]>>24u!=0u;
+ let flag=mask[id]>>24u;
+ let selected=flag==1u;
+ let neighbor=v.kind==0. && flag==2u;
  let row=rows[id];
  let uv=vec2f(f32((j<<1u)&2u),f32(j&2u))-1.;
  var xy=select(row.zw,row.xy,isMap());
@@ -146,8 +153,9 @@ fn vertex(k:u32,j:u32)->Dot{
  let p=v.origin+xy*v.scale;
  let pos=(p+uv*(select(1.65,4.,arrayLength(&rows)<1000u)+select(0.,1.25,selected)))/v.size*vec2f(2.,-2.)+vec2f(-1.,1.);
  let show=all(xy>=vec2f(0.));
- let color=tint(id,selected);
- return Dot(vec4f(select(vec2f(-3.),pos,show),0.,1.),uv,vec4f(color,v.opacity*select(.94,.18,v.hasSelection>0.&&!selected)));
+ var color=tint(id,selected);
+ if(neighbor){color=unpack4x8unorm(u32(v.counts[2].x)).rgb;}
+ return Dot(vec4f(select(vec2f(-3.),pos,show),0.,1.),uv,vec4f(color,v.opacity*select(.94,.18,v.hasSelection>0.&&!selected&&!neighbor)));
 }
 @fragment fn dot(input:Dot)->@location(0) vec4f{ return shade(input); }
 fn shade(input:Dot)->vec4f{

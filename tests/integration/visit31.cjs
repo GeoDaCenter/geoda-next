@@ -1,0 +1,87 @@
+// Exercise the actual controls. Both hosts return the icon data to an
+// independent verifier, so reordering two titles or bitmaps cannot pass.
+async function inspectToolbar() {
+  const q=s=>document.querySelector(s);
+  const wait=async f=>{
+    for(let t=0;t<320;t++){
+      if(f())return;
+      await new Promise(resolve=>setTimeout(resolve,15));
+    }
+    throw Error('Toolbar: '+f);
+  };
+  const tools=Array.from(document.querySelectorAll('[data-classic] > button[data-tool]'));
+  if(tools.length!==25)throw Error('Missing toolbar positions '+tools.length);
+  const list=[];
+  for(const b of tools){
+    const img=b.querySelector('img');
+    await img.decode();
+    if(b.disabled||b.title!==b.getAttribute('aria-label')||img.naturalWidth<32||img.naturalWidth!==img.naturalHeight||
+      b.offsetWidth<28||b.offsetHeight<28||img.clientWidth<20)throw Error('Invisible tool '+b.title);
+    const bytes=Uint8Array.from(atob(img.src.split(',')[1]),c=>c.charCodeAt(0));
+    const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+    list.push({id:b.dataset.tool,title:b.title,menu:b.hasAttribute('aria-haspopup'),
+      sha256:Array.from(hash,x=>x.toString(16).padStart(2,'0')).join('')});
+  }
+  const keys=[];
+  tools[0].focus();
+  for(const key of ['End','ArrowRight','ArrowLeft','Home']){
+    document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));
+    keys.push(document.activeElement.dataset.tool);
+  }
+  tools[1].click();
+  await wait(()=>q('.close-workspace[open]'));
+  q('[data-stay]').click();
+  await wait(()=>!q('.close-workspace[open]'));
+  tools[0].click();
+  await wait(()=>q('#connect-source[open]'));
+  q('#connect-source [aria-label=Close]').click();
+  await wait(()=>!q('#connect-source'));
+  tools[3].click();
+  return {list,keys};
+}
+async function selectFirst(){
+  const first=()=>document.querySelector('tbody tr[data-key="35"]');
+  if(!first())throw Error('Expected Douglas');
+  first().click();
+  for(let i=0;i<300;i++){
+    if(first()?.ariaSelected==='true')return;
+    await new Promise(resolve=>setTimeout(resolve,20));
+  }
+  throw Error('Missing table selection');
+}
+async function activeStudy(kind){
+  for(let i=0;i<400;i++){
+    const frame=document.querySelector('[data-study="'+kind+'"]');
+    if(frame?.dataset.count==='1'&&frame.innerText.trim().length>4) {
+      if(frame.querySelector('[role=alert]')?.textContent)throw Error(frame.innerText.slice(-240));
+      return frame.dataset.study;
+    }
+    await new Promise(resolve=>setTimeout(resolve,20));
+  }
+  throw Error(kind+' failed to open '+document.body.innerText.slice(-160));
+}
+async function visit31(h) {
+  await h.load('ChicagoCCA',77);
+  const result={passed:true,...await h.toolbar(inspectToolbar),opened:[]};
+  await h.table(selectFirst);
+  result.selected=await h.selected(1);
+  await h.capture('toolbar','toolbar');
+  // One study at a time. Cover direct commands and every popup family.
+  for(const [button,kind,item,title] of [
+    ['tools-menu','weights22','weights22','Weights Manager'],
+    ['MAP','categories','map-custom-edit','Category Editor'],
+    ['cartogram','cartogram'],['movie','movie'],['categories','categories'],
+    ['box','box'],['conditional','conditional','conditional-box','Box Plot'],
+    ['clusters','pca','pca','PCA'],['moran-menu','moran','moran','Univariate Moran’s I'],
+    ['pair-menu','distanceScatter','distanceScatter','Distance Scatter Plot'],
+    ['lisa-menu','lisa26','lisa26','Univariate Local Moran’s I…'],
+    ['time','timeEditor','timeEditor','Time Editor'],['averages','averages'],
+  ]){
+    await h.quick(button,kind,item,title);
+    result.opened.push([button,await h.study(activeStudy,kind)]);
+    await h.close();
+  }
+  result.retained=await h.selected(1);
+  return result;
+}
+module.exports={visit31};

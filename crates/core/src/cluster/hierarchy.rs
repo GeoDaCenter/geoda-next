@@ -38,6 +38,10 @@ struct Options {
     distance: Option<Distance>,
     transform: Option<Transform>,
     order: Option<Order>,
+    #[serde(default)]
+    explain: bool,
+    #[serde(default)]
+    legacy_ward: bool,
 }
 
 fn slot(i: usize, j: usize) -> usize {
@@ -51,12 +55,14 @@ fn linkage(rows: &Rows, method: Linkage, city: bool) -> Result<Vec<Merge>, Strin
     let mut dist = Vec::with_capacity(n * (n - 1) / 2);
     for (i, a) in rows.iter().enumerate() {
         for b in &rows[..i] {
-            let d = if city {
+            let d = if method == Linkage::Ward {
+                squared(a, b)
+            } else if city {
                 a.iter().zip(b).map(|(x, y)| (x - y).abs()).sum()
             } else {
                 squared(a, b).sqrt()
             };
-            if !(d * d).is_finite() {
+            if !d.is_finite() || (method != Linkage::Ward && !(d * d).is_finite()) {
                 return Err("Pairwise distance overflow. Standardize the variables.".into());
             }
             dist.push(d);
@@ -90,8 +96,26 @@ fn linkage(rows: &Rows, method: Linkage, city: bool) -> Result<Vec<Merge>, Strin
             continue;
         }
         chain.truncate(chain.len() - 2);
+        // fastcluster Ward keeps the higher active index and starts a fresh
+        // reciprocal path when only one point remains on the chain.
+        let (a, b) = if method == Linkage::Ward {
+            if chain.len() == 1 {
+                chain.clear();
+            }
+            (a.max(b), a.min(b))
+        } else {
+            (a, b)
+        };
         let height = dist[slot(a, b)];
-        joins.push((a, b, height * height));
+        joins.push((
+            a,
+            b,
+            if method == Linkage::Ward {
+                height
+            } else {
+                height * height
+            },
+        ));
         for i in 0..n {
             if i == a || i == b || sizes[i] == 0 {
                 continue;
@@ -105,7 +129,14 @@ fn linkage(rows: &Rows, method: Linkage, city: bool) -> Result<Vec<Merge>, Strin
                     ((x * sizes[a] as f64 + y * sizes[b] as f64) / (sizes[a] + sizes[b]) as f64)
                         .clamp(x.min(y), x.max(y))
                 }
-                Linkage::Ward => unreachable!(),
+                Linkage::Ward => {
+                    let (s, t, v) = (sizes[b] as f64, sizes[a] as f64, sizes[i] as f64);
+                    let d = ((v + s) * y - v * height + (v + t) * x) / (s + t + v);
+                    if !d.is_finite() {
+                        return Err("Ward distance overflow. Standardize the variables.".into());
+                    }
+                    d.max(0.)
+                }
             };
         }
         sizes[a] += sizes[b];
@@ -166,6 +197,76 @@ fn summary(
         "within":within,"total":total,"between":between,"ratio":between/total})
 }
 
+// Keep the explainer independent of the selected clustering engine. Rebuild each
+// dissimilarity from the original member sets, only for classroom-sized inputs.
+fn worksheet(
+    rows: &Rows,
+    fields: &[String],
+    merges: &[Merge],
+    method: Linkage,
+    city: bool,
+) -> Value {
+    let n = rows.len();
+    let mut ids: Vec<usize> = (0..n).collect();
+    let mut groups: Vec<Vec<usize>> = (0..n).map(|i| vec![i]).collect();
+    let mut steps = Vec::new();
+    let cost = |a: &[usize], b: &[usize]| {
+        if method == Linkage::Ward {
+            let mean =
+                |g: &[usize], d: usize| g.iter().map(|&i| rows[i][d]).sum::<f64>() / g.len() as f64;
+            let d2 = (0..fields.len())
+                .map(|i| (mean(a, i) - mean(b, i)).powi(2))
+                .sum::<f64>();
+            return (2. * a.len() as f64 * b.len() as f64 / (a.len() + b.len()) as f64 * d2).sqrt();
+        }
+        let mut cost = if method == Linkage::Single {
+            f64::INFINITY
+        } else {
+            0.
+        };
+        for &u in a {
+            for &v in b {
+                let d = if city {
+                    rows[u]
+                        .iter()
+                        .zip(&rows[v])
+                        .map(|(x, y)| (x - y).abs())
+                        .sum()
+                } else {
+                    squared(&rows[u], &rows[v]).sqrt()
+                };
+                cost = match method {
+                    Linkage::Single => cost.min(d),
+                    Linkage::Complete => cost.max(d),
+                    Linkage::Average => cost + d / (a.len() * b.len()) as f64,
+                    Linkage::Ward => unreachable!(),
+                }
+            }
+        }
+        cost
+    };
+    for (i, &(a, b, _)) in merges.iter().enumerate() {
+        let pos = |x| ids.iter().position(|&k| k == x).unwrap();
+        let (u, v) = (pos(a), pos(b));
+        let (p, q) = (u.min(v), u.max(v));
+        let mut costs = vec![vec![0.; groups.len()]; groups.len()];
+        for j in 0..groups.len() {
+            for k in 0..j {
+                let d = cost(&groups[k], &groups[j]);
+                costs[k][j] = d;
+                costs[j][k] = d;
+            }
+        }
+        steps.push(json!({"groups":groups,"costs":costs,"pair":[p,q]}));
+        let members = groups.remove(q);
+        groups[p].extend(members);
+        groups[p].sort_unstable();
+        ids.remove(q);
+        ids[p] = n + i;
+    }
+    json!({"fields":fields,"transformed":rows,"merges":steps})
+}
+
 pub(crate) fn run(ds: &Dataset, x: &[String], k: usize, options: &Value) -> Result<Value, String> {
     let o: Options = serde_json::from_value(options.clone())
         .map_err(|e| format!("Invalid hierarchy settings: {e}"))?;
@@ -175,6 +276,12 @@ pub(crate) fn run(ds: &Dataset, x: &[String], k: usize, options: &Value) -> Resu
     }
     if x.is_empty() || x.len() > 32 || n > 1_000_000 / x.len() {
         return Err("Select 1–32 variables and at most one million cells.".into());
+    }
+    if o.explain && n > 32 {
+        return Err("Step-by-step linkage tables support up to 32 observations.".into());
+    }
+    if o.legacy_ward && (o.linkage != Linkage::Ward || n > 5000) {
+        return Err("Original GeoDa Ward supports Ward linkage and up to 5000 observations.".into());
     }
     let city = o.distance == Some(Distance::Manhattan);
     if o.linkage == Linkage::Ward && city {
@@ -190,7 +297,7 @@ pub(crate) fn run(ds: &Dataset, x: &[String], k: usize, options: &Value) -> Resu
     if !total.is_finite() || total <= 0. {
         return Err("Clustering requires nonconstant, finite input.".into());
     }
-    let merges = if o.linkage == Linkage::Ward {
+    let merges = if o.linkage == Linkage::Ward && !o.legacy_ward {
         ward(&z, k).1
     } else {
         linkage(&z, o.linkage, city)?
@@ -213,6 +320,9 @@ pub(crate) fn run(ds: &Dataset, x: &[String], k: usize, options: &Value) -> Resu
         }
     }
     result["cuts"] = Value::Array(cuts);
+    if o.explain {
+        result["steps"] = worksheet(&z, x, &merges, o.linkage, city);
+    }
     result["merges"] = json!(merges);
     Ok(result)
 }

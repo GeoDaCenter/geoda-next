@@ -9,11 +9,11 @@ export const transforms={zscore:'Standardize (Z)',mad:'Standardize (MAD)',raw:'R
 export const distances={euclidean:'Euclidean',manhattan:'Manhattan'};
 export const describe=({linkage,transform,distance})=>[links[linkage],transforms[transform],distances[distance]];
 
-export function HierarchySettings({options,change}){
+export function HierarchySettings({options,change,rows}){
   const select=(field,title,values,disabled=false)=><div>
     <span id={'hierarchy-'+field+'-label'}>{title}</span>
     <select id={'hierarchy-'+field} aria-labelledby={'hierarchy-'+field+'-label'} value={options[field]} disabled={disabled}
-      onChange={e=>change({...options,[field]:e.target.value,...(field==='linkage' && e.target.value==='ward'?{distance:'euclidean'}:{})})}>
+      onChange={e=>change({...options,[field]:e.target.value,...(field==='linkage' && e.target.value==='ward'?{distance:'euclidean'}:field==='linkage'?{legacy_ward:false}:{})})}>
       {Object.entries(values).map(([value,label])=><option key={value} value={value}>{label}</option>)}
     </select>
   </div>;
@@ -22,6 +22,11 @@ export function HierarchySettings({options,change}){
     {select('linkage','Linkage method',links)}
     {select('distance','Distance Function',distances,options.linkage==='ward')}
     {select('order','Cluster labels',{size:'Largest cluster first',source:'First observation first'})}
+    {rows<=32&&<label><input type="checkbox" id="hierarchy-explain" checked={!!options.explain}
+      onChange={e=>change({...options,explain:e.target.checked})}/> Show steps · linkage matrix</label>}
+    {rows<=5000&&options.linkage==='ward'&&<label title="Use the GeoDa fastcluster update order on a packed distance matrix. Equal distances may change the tree.">
+      <input type="checkbox" id="hierarchy-original" checked={!!options.legacy_ward}
+        onChange={e=>change({...options,legacy_ward:e.target.checked})}/> Original GeoDa Ward tie order</label>}
     <small>{options.linkage==='ward'?'Ward minimizes the increase in within-cluster sum of squares.':'Up to 5,000 observations.'}</small>
   </section>
 }

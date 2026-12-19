@@ -2,6 +2,7 @@
 The original source files are compiled unchanged. No GUI or desktop session.
 """
 import hashlib
+import sys
 import json
 from pathlib import Path
 import shlex
@@ -42,9 +43,15 @@ int main(){
 """
 source=ROOT/'assets/demo/ChicagoCCA.geojson'
 fields="INCPERCAP Und20 Ov65 Minrty Unemprt Noveh Lt_high Rentocc Rntburd Noeng".split()
+seven='--seven' in sys.argv
+if seven:
+    source=ROOT/'assets/demo/SevenPoints.geojson'
+    fields=['X','Y']
 features=json.loads(source.read_bytes())['features']
 raw=np.array([[f['properties'][c] for c in fields] for f in features])
 z=(raw-raw.mean(0))/raw.std(0,ddof=1)
+if seven:
+    z=raw.astype(float)
 n=len(z)
 reference=dict(fields=fields,sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
     revision=check_output(['git','-C',OLD,'rev-parse','HEAD'],text=True).strip(),cases={})
@@ -66,7 +73,15 @@ with TemporaryDirectory() as tmp:
             merges=np.array([list(map(float,line.split())) for line in cpp.splitlines()])
             if method==0:
                 merges[:,2]=np.sqrt(merges[:,2])
-            assert np.allclose(merges,tree[:,:3],rtol=1e-12,atol=1e-12)
+            if seven:
+                # SciPy may break ties differently. Keep both complete trees for inspection.
+                reference.setdefault('scipy',{})[name+'-'+metric]=tree[:,:3].tolist()
+                sizes=[1]*n
+                for row,(a,b,d) in enumerate(merges):
+                    sizes.append(sizes[int(a)]+sizes[int(b)])
+                    tree[row]=[a,b,d,sizes[-1]]
+            else:
+                assert np.allclose(merges,tree[:,:3],rtol=1e-12,atol=1e-12)
             classes=cut_tree(tree,n_clusters=5).ravel()
             groups=sorted([np.where(classes==c)[0] for c in np.unique(classes)],key=lambda ids:(-len(ids),ids[0]))
             labels=np.zeros(n,int)
@@ -75,6 +90,6 @@ with TemporaryDirectory() as tmp:
                 labels[ids]=i
                 within+=np.sum((z[ids]-z[ids].mean(0))**2)
             reference['cases'][name+'-'+metric]=dict(labels=labels.tolist(),within=within,
-                    ratio=1-within/np.sum(z**2),merges=merges.tolist())
-(ROOT/'tests/reference/hierarchy18-legacy.json').write_text(json.dumps(reference,separators=(',',':'))+'\n')
-print('PASS original GeoDa fastcluster and SciPy match across 7 complete dendrograms')
+                    ratio=1-within/np.sum((z-z.mean(0))**2 if seven else z**2),merges=merges.tolist())
+(ROOT/'tests/reference'/('seven34-legacy.json' if seven else 'hierarchy18-legacy.json')).write_text(json.dumps(reference,separators=(',',':'))+'\n')
+print('Saved original GeoDa and SciPy trees for seven textbook points' if seven else 'PASS original GeoDa fastcluster and SciPy match across 7 complete dendrograms')

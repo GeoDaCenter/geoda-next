@@ -1,4 +1,5 @@
 import React,{useMemo,useState} from 'react';
+import {TreeSteps33} from './TreeSteps33.jsx';
 import {RegionFields,RegionResults,regionInputs,regionStyle,cearaExample,cearaFields,weightsChoices} from './Spatial21.jsx';
 import {transforms,Dendrogram} from './Hierarchy18.jsx';
 import {swatch} from './Advanced.jsx';
@@ -82,6 +83,7 @@ export function TreeResult({result:r,data,kind,selected,onCut,...link}){
       </div>
       {error&&<p role="alert">{error}</p>}
     </RegionResults>
+    {r.steps&&<TreeSteps33 result={r} keys={data.keys} onSelect={link.onSelect}/>}
     {r.merges && <Dendrogram {...link} result={{...r,labels:r.values}} keys={data.keys} selected={new Set(selected)}
       onCut={onCut} dot={i=>swatch(i-1)} highlight="#e35912" mode={e=>e.shiftKey?'add':e.ctrlKey||e.metaKey?'toggle':'replace'}/>}
     {r.trace.length>0&&<details><summary>Tree cuts · reduction in within SS</summary>
@@ -136,6 +138,10 @@ export function Regional21({kind,data,run,onClose,selected,...link}){
           {select('boundField','Minimum Bound',{'':'None',...Object.fromEntries(cols.map(c=>[c,c]))})}
           {o.boundField&&numeric('bound','Minimum Sum',0,undefined,'any')}
         </>}
+        {data.keys.length<=32&&<label>
+          <input type="checkbox" data-region-explain="" checked={!!o.explain} onChange={e=>patch({explain:e.target.checked})}/>
+          Show steps · {kind==='schc'?'linkage matrices':kind==='skater'?'candidate cuts':'tree and candidate cuts'}
+        </label>}
         <div className="top21">
           <button type="submit" disabled={!fields.length}>{busy?'Computing…':'Run'}</button>
           <button type="button" onClick={()=>{clear();set(defaults());choose(initial())}}>Reset</button>
