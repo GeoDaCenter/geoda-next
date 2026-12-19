@@ -106,6 +106,10 @@ async function applyEdit(epoch, edit, valid) {
     await staged?.cleanup();
   }
 }
+ipcMain.handle('table-weights22', (event, {epoch, options}) => {
+  if (!fromTable(event, epoch) || loading) throw Error('Inactive table.');
+  return studies.tableWeights(epoch, options, table);
+});
 ipcMain.handle('table-rates', (event, {epoch, settings}) => {
   if (!fromTable(event, epoch) || loading) throw Error('Inactive table.');
   return studies.tableRates(epoch, settings, table);
@@ -377,6 +381,7 @@ function selectionMenu(context) {
     else if (id==='indicator') tableTool(id);
     else if (id==='invert') send({op:'action',epoch,action:'INVERT',base:latest.rev});
     else if (id==='background') send({op:'layer',epoch,edit:{action:id,index:0,value:!context.background}});
+    else if (id==='connectivity') studies.open('weights22','connectivity');
     else if (id==='mapType') studies.open('categories',{method:'geoquantile',k:5});
     else if (id==='saveCategories') studies.open('categories','save');
     else if (id==='editCategories') studies.open('categories','edit');

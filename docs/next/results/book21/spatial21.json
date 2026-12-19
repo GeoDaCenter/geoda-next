@@ -1,0 +1,447 @@
+{
+  "sources": [
+    "https://lanselin.github.io/introbook_vol2/clustering-on-geographic-coordinates.html",
+    "https://lanselin.github.io/introbook_vol2/including-geographical-coordinates-in-the-feature-set.html",
+    "https://lanselin.github.io/introbook_vol2/spatialweightedcluster.html",
+    "https://lanselin.github.io/introbook_vol2/constructingspatialcontiguous.html"
+  ],
+  "sha256": "d22fafa06bcae23a08272cb20a2d5a06d75f6b86b54b05f78323757205a2ec6c",
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "rows": 184,
+  "epsg": 32724,
+  "fields": [
+    "mobility",
+    "environ",
+    "housing",
+    "sanitation",
+    "infra",
+    "gdpcap"
+  ],
+  "cases": {
+    "attributes": {
+      "components": [
+        14,
+        12,
+        9,
+        13,
+        12,
+        12,
+        6,
+        7,
+        4,
+        4,
+        1,
+        4
+      ],
+      "sizes": [
+        31,
+        25,
+        24,
+        23,
+        17,
+        17,
+        13,
+        10,
+        9,
+        7,
+        4,
+        4
+      ],
+      "betweenRatio": 0.6820384045784327,
+      "cppEqualLabels": true
+    },
+    "only": {
+      "components": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "sizes": [
+        26,
+        21,
+        21,
+        18,
+        18,
+        15,
+        12,
+        12,
+        12,
+        11,
+        9,
+        9
+      ],
+      "betweenRatio": 0.9448747156897491,
+      "cppEqualLabels": true
+    },
+    "include": {
+      "components": [
+        8,
+        8,
+        3,
+        3,
+        7,
+        8,
+        3,
+        9,
+        3,
+        2,
+        1,
+        4
+      ],
+      "sizes": [
+        26,
+        23,
+        23,
+        21,
+        20,
+        19,
+        16,
+        14,
+        8,
+        6,
+        4,
+        4
+      ],
+      "betweenRatio": 0.6183591790312193,
+      "cppEqualLabels": true
+    },
+    "auto": {
+      "components": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "sizes": [
+        24,
+        18,
+        18,
+        17,
+        17,
+        17,
+        17,
+        14,
+        14,
+        13,
+        10,
+        5
+      ],
+      "betweenRatio": 0.2473915395193288,
+      "cppEqualLabels": true
+    },
+    "manual": {
+      "components": [
+        1,
+        3,
+        1,
+        4,
+        2,
+        2,
+        3,
+        3,
+        5,
+        3,
+        1,
+        3
+      ],
+      "sizes": [
+        29,
+        23,
+        21,
+        21,
+        20,
+        19,
+        16,
+        12,
+        11,
+        5,
+        4,
+        3
+      ],
+      "betweenRatio": 0.5172787288280463,
+      "cppEqualLabels": true
+    },
+    "repair": {
+      "components": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "sizes": [
+        33,
+        10,
+        77,
+        10,
+        5,
+        6,
+        10,
+        17,
+        8,
+        3,
+        4,
+        1
+      ],
+      "betweenRatio": 0.285235382042043,
+      "cppEqualLabels": true
+    },
+    "pam": {
+      "components": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "sizes": [
+        31,
+        19,
+        17,
+        14,
+        14,
+        14,
+        14,
+        13,
+        13,
+        13,
+        12,
+        10
+      ],
+      "betweenRatio": 0.9381295091230429,
+      "cppEqualLabels": null
+    },
+    "ward": {
+      "components": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "sizes": [
+        32,
+        27,
+        18,
+        17,
+        17,
+        15,
+        11,
+        11,
+        10,
+        10,
+        9,
+        7
+      ],
+      "betweenRatio": 0.935434736055989,
+      "cppEqualLabels": null
+    },
+    "spectral": {
+      "components": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "sizes": [
+        23,
+        22,
+        20,
+        16,
+        15,
+        15,
+        14,
+        14,
+        13,
+        11,
+        11,
+        10
+      ],
+      "betweenRatio": 0.9367099152751254,
+      "cppEqualLabels": null
+    },
+    "kmedians": {
+      "components": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "sizes": [
+        22,
+        20,
+        19,
+        19,
+        17,
+        17,
+        15,
+        13,
+        12,
+        11,
+        10,
+        9
+      ],
+      "betweenRatio": 0.9427488525906643,
+      "cppEqualLabels": null
+    }
+  },
+  "passed": true,
+  "selected": 114,
+  "saved": [
+    "CLkm",
+    "CLSCkm"
+  ],
+  "autoWeight": 0.8900146484375,
+  "appliedWeight": 0.89,
+  "trace": [
+    {
+      "applied": 0.5,
+      "components": 31,
+      "connected": false,
+      "weight": 0.5
+    },
+    {
+      "applied": 0.75,
+      "components": 20,
+      "connected": false,
+      "weight": 0.75
+    },
+    {
+      "applied": 0.87,
+      "components": 15,
+      "connected": false,
+      "weight": 0.875
+    },
+    {
+      "applied": 0.93,
+      "components": 12,
+      "connected": true,
+      "weight": 0.9375
+    },
+    {
+      "applied": 0.9,
+      "components": 12,
+      "connected": true,
+      "weight": 0.90625
+    },
+    {
+      "applied": 0.89,
+      "components": 12,
+      "connected": true,
+      "weight": 0.890625
+    },
+    {
+      "applied": 0.88,
+      "components": 16,
+      "connected": false,
+      "weight": 0.8828125
+    },
+    {
+      "applied": 0.88,
+      "components": 16,
+      "connected": false,
+      "weight": 0.88671875
+    },
+    {
+      "applied": 0.88,
+      "components": 16,
+      "connected": false,
+      "weight": 0.888671875
+    },
+    {
+      "applied": 0.88,
+      "components": 16,
+      "connected": false,
+      "weight": 0.8896484375
+    },
+    {
+      "applied": 0.89,
+      "components": 12,
+      "connected": true,
+      "weight": 0.89013671875
+    },
+    {
+      "applied": 0.88,
+      "components": 16,
+      "connected": false,
+      "weight": 0.889892578125
+    },
+    {
+      "applied": 0.89,
+      "components": 12,
+      "connected": true,
+      "weight": 0.8900146484375
+    },
+    {
+      "applied": 0.88,
+      "components": 16,
+      "connected": false,
+      "weight": 0.88995361328125
+    }
+  ],
+  "moves": 86,
+  "maxRelativeWithinDifference": 1.7399644931944155e-16,
+  "nativeWasmEqualLabels": true,
+  "host": "Native, Wasm, React static markup",
+  "printedCoordinates": {
+    "only": 0.941,
+    "ward": 0.937,
+    "pam": 0.933,
+    "spectral": 0.929
+  },
+  "boundary": "Projected coordinate-only partitions use WGS 84 UTM zone 24S. Their fit ratios differ from the printed values. Six GeoDa comparisons cover K-Means and Make Spatial. GUI interaction not tested."
+}

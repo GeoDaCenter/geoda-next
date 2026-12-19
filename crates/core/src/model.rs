@@ -62,6 +62,7 @@ pub struct Layer {
 
 pub struct Data {
     pub analysis: Option<crate::analysis::ResultSet>,
+    pub weights22: crate::weights22::Manager,
     pub layers: Vec<Layer>,
     pub appearance: Option<crate::association18::Appearance>,
     pub(crate) associations: Vec<crate::association18::Association>,
@@ -121,6 +122,7 @@ impl Data {
         let (rows, polygons) = Self::geometry(&dataset, &plot, extent)?;
         Ok(Self {
             analysis: None,
+            weights22: Default::default(),
             associations: Vec::new(),
             appearance: None,
             layers: vec![Layer {
@@ -233,7 +235,8 @@ impl Data {
             return Err("Finish the active brush first".into());
         }
         let ds = self.table.dataset();
-        let theme = Theme::build(ds, x, y, field, method, k, self.theme.profiles.clone())?;
+        let mut theme = Theme::build(ds, x, y, field, method, k, self.theme.profiles.clone())?;
+        theme.time = self.theme.time.clone();
         if x != self.theme.x || y != self.theme.y {
             self.replace_plot(Plot::from_dataset(ds, x, y, 8)?);
         }

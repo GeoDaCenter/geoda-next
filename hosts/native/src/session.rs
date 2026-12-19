@@ -73,6 +73,16 @@ pub enum Command {
         k: usize,
         index: usize,
     },
+    Weights22 {
+        epoch: String,
+        request: u64,
+        edit: serde_json::Value,
+    },
+    Time {
+        epoch: String,
+        request: u64,
+        edit: serde_json::Value,
+    },
     Categories {
         epoch: String,
         request: u64,
@@ -229,14 +239,23 @@ impl App {
                     return Ok(());
                 }
                 let ds = self.data.table.share();
+                let manager=(spec["model"]=="weights22").then(||self.data.weights22.clone());
+                let time_id=(spec["model"]=="time_table" && spec["weights"]=="active")
+                    .then(||self.data.weights22.current().map(|e|e.id.clone())).flatten();
                 let active = if spec["weights"] == "active" {
-                    self.data.analysis.as_ref().map(|a| a.weights.clone())
+                    self.data.weights22.current().map(|e|e.topology(&ds))
+                        .or_else(||self.data.analysis.as_ref().map(|a| a.weights.clone()))
                 } else {
                     None
                 };
                 std::thread::spawn(move || {
-                    let answer = geoda_plot_core::study::Spec::parse(spec)
-                        .and_then(|q| q.run(&ds, active.as_ref()));
+                    let answer = if let Some(manager)=manager{
+                        manager.run(&ds,&spec["options"])
+                    }else if let Some(id)=time_id{
+                        geoda_plot_core::time20::export_with_id(&ds,active.as_ref(),&spec["options"],Some(&id))
+                    }else{
+                        geoda_plot_core::study::Spec::parse(spec).and_then(|q|q.run(&ds,active.as_ref()))
+                    };
                     let msg = match answer {
                         Ok(result) => json!({"request":request,"result":result,"epoch":epoch}),
                         Err(e) => json!({"request":request,"error":e,"epoch":epoch}),
@@ -363,10 +382,35 @@ impl App {
                 self.data.select_legend(&base, &field, &method, k, index)?;
                 self.link();
             }
-            Command::Categories { epoch, request, edit } => {
-                let result = check_epoch(self.epoch, &epoch)
-                    .and_then(|_| serde_json::from_value(edit).map_err(|e| e.to_string()))
-                    .and_then(|edit| self.data.edit_categories(edit));
+            Command::Weights22 {epoch,request,edit} => {
+                let result=check_epoch(self.epoch,&epoch)
+                    .and_then(|_|serde_json::from_value(edit).map_err(|e|e.to_string()))
+                    .and_then(|edit|self.data.weights22.apply(self.data.table.dataset(),edit));
+                let message=match result{
+                    Ok(())=>{
+                        self.link();
+                        json!({"request":request,"epoch":epoch,"result":true})
+                    }
+                    Err(error)=>json!({"request":request,"epoch":epoch,"error":error}),
+                };
+                println!("GEODA_STUDY {message}");
+            }
+            command @ (Command::Categories { .. } | Command::Time { .. }) => {
+                let (epoch, request, result) = match command {
+                    Command::Categories { epoch, request, edit } => {
+                        let result = check_epoch(self.epoch, &epoch)
+                            .and_then(|_| serde_json::from_value(edit).map_err(|e| e.to_string()))
+                            .and_then(|edit| self.data.edit_categories(edit));
+                        (epoch,request,result)
+                    }
+                    Command::Time { epoch, request, edit } => {
+                        let result = check_epoch(self.epoch, &epoch)
+                            .and_then(|_| serde_json::from_value(edit).map_err(|e| e.to_string()))
+                            .and_then(|edit| self.data.edit_time(edit));
+                        (epoch,request,result)
+                    }
+                    _ => unreachable!(),
+                };
                 let message = match result {
                     Ok(()) => {
                         self.gpu.reload(&self.data);

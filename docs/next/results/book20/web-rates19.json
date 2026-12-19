@@ -1,0 +1,61 @@
+{
+  "passed": true,
+  "rows": 184,
+  "results": {
+    "rate": {
+      "groups": [
+        0,
+        46,
+        46,
+        46,
+        28,
+        18
+      ],
+      "field": "R_RAW_RT",
+      "reference": 9.212250514056397
+    },
+    "risk": {
+      "groups": [
+        0,
+        104,
+        71,
+        5,
+        3,
+        1
+      ],
+      "field": "R_EXCESS",
+      "reference": 9.212250514056397
+    },
+    "crude": {
+      "groups": [
+        0,
+        0,
+        0,
+        152,
+        1,
+        31
+      ],
+      "field": "R_RAW_RT",
+      "reference": 0.00025403003147074965
+    },
+    "eb": {
+      "groups": [
+        31,
+        30,
+        31,
+        31,
+        30,
+        31
+      ],
+      "field": "R_EBS",
+      "reference": 0.00025403003147074965
+    }
+  },
+  "saved": [
+    "R_RAW_RT",
+    "R_EBS",
+    "R_EXCESS"
+  ],
+  "previewComparisons": 300,
+  "selectionChecks": 7
+}

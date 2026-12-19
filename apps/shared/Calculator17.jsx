@@ -1,8 +1,9 @@
 import React from 'react';
+import { Lag22, RateWeights22 } from './Lag22.jsx';
 import { rateTools } from './rates19.cjs';
 import { operations } from './Calculator17.mjs';
 
-const labels = {special:'Special', univariate:'Univariate', bivariate:'Bivariate', rates:'Rates', date:'Date & Time', expression:'Expression'};
+const labels = {special:'Special', univariate:'Univariate', bivariate:'Bivariate', lag:'Spatial Lag', rates:'Rates', date:'Date & Time', expression:'Expression'};
 const hints = {
   enumerate: 'Number the current table order from 1. Ties stay in table order.',
   normal: 'A new sample is drawn for each preview. Apply keeps the previewed values.',
@@ -21,16 +22,21 @@ const hints = {
   power: 'Results outside the real numbers become missing.',
 };
 
-export function Calculator17({fields, settings, update, warning}) {
+export function Calculator17({fields, settings, update, warning, client, stats}) {
   const {mode, op, x, y, a, b} = settings;
   const numeric = fields.filter(c=>c.numeric);
   function change(next) { update({...settings,...next}); }
   function choose(id) {
     if (mode === id) return;
+    const name=stats.project?.activeWeights||'';
+    if (id==='lag') {
+      const x=numeric.find(c=>c.name==='SERV_16')?.name||numeric[0]?.name||'';
+      return update({mode:id,op:'lag',x,name});
+    }
     if (id==='rates') {
       const names=numeric.map(c=>c.name);
-      const [x,y]=['gdp','pop'].every(c=>names.includes(c))?['gdp','pop']:names;
-      return change({mode:id,op:'rate',x:x??'',y:y??'',scale:'1'});
+      const [x,y]=[['gdp','pop'],['DIS20','PTOT20']].find(pair=>pair.every(c=>names.includes(c)))||names;
+      return update({mode:id,op:'rate',x:x??'',y:y??'',scale:'1',name});
     }
     change({mode:id, op:operations[id] ? Object.keys(operations[id])[0] : '',
       x:numeric[0]?.name || '', y:numeric[1]?.name || '', a:'0', b:'1'});
@@ -61,6 +67,7 @@ export function Calculator17({fields, settings, update, warning}) {
         <button key={id} id={'calc-'+id+(id==='expression' ? '-mode':'')} type="button"
           aria-pressed={mode===id} onClick={()=>choose(id)}>{label}</button>)}
     </div>
+    {mode==='lag' && <Lag22 {...{settings,change,numeric,client}} epoch={stats.epoch} project={stats.project}/>}
     {mode==='rates' && <>
       <label>Method
         <select id="calc-operation" value={op} onChange={e=>change({op:e.target.value})}>
@@ -74,7 +81,9 @@ export function Calculator17({fields, settings, update, warning}) {
           {numeric.map(c=><option key={c.name}>{c.name}</option>)}
         </select>
       </label>)}
-      <small className="tool-wide">{op.startsWith('spatial')?'Queen neighbors include the focal area. ':
+      {op.startsWith('spatial') && <RateWeights22 names={stats.project?.weightNames} value={settings.name}
+        onChange={name=>change({name})}/>}
+      <small className="tool-wide">{op.startsWith('spatial')?'The focal area and neighbors each count once. For continuous weights divide two spatial lags. ':
         op==='risk'?'Observed events divided by expected events. ':'Use 1 for the rate per person, or 100000 for a rate per 100,000. '}
         Events must be nonnegative and the base must be positive.</small>
     </>}

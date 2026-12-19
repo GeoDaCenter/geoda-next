@@ -1,0 +1,40 @@
+{
+  "passed": true,
+  "stage": [
+    "bubble",
+    "3d",
+    "pcp",
+    "conditional/scatter",
+    "conditional/box",
+    "conditional/map"
+  ],
+  "selected": [
+    121,
+    2,
+    3,
+    9,
+    3,
+    1,
+    81,
+    1
+  ],
+  "low": [
+    35,
+    157,
+    350
+  ],
+  "high": 450,
+  "medians": [
+    15.8,
+    22.4,
+    24.9,
+    19.7,
+    27.65,
+    18.35,
+    18.5,
+    35.8
+  ],
+  "smallCube": 3,
+  "largerCube": 9,
+  "maps": 570
+}

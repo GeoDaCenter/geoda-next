@@ -1,0 +1,213 @@
+{
+  "sources": [
+    "https://lanselin.github.io/introbook_vol2/internal-validity.html",
+    "https://lanselin.github.io/introbook_vol2/external-validity.html"
+  ],
+  "sha256": "d22fafa06bcae23a08272cb20a2d5a06d75f6b86b54b05f78323757205a2ec6c",
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "rows": 184,
+  "fields": [
+    "mobility",
+    "environ",
+    "housing",
+    "sanitation",
+    "infra",
+    "gdpcap"
+  ],
+  "cases": {
+    "kmeans": {
+      "balance": {
+        "entropy": 2.320906674681324,
+        "max": 31,
+        "mean": 15.333333333333334,
+        "min": 4,
+        "n": 12,
+        "simpson": 0.10928638941398866,
+        "stdEntropy": 0.9340015548991879,
+        "stdSimpson": 1.311436672967864
+      },
+      "connected": false,
+      "joinCountRatio": 0.226,
+      "fit": 0.6820384045784327,
+      "first": {
+        "fragmentation": {
+          "entropy": 2.497695106125707,
+          "max": 5,
+          "mean": 2.2142857142857144,
+          "min": 1,
+          "n": 14,
+          "simpson": 0.09261186264308012,
+          "stdEntropy": 0.9464345765045731,
+          "stdSimpson": 1.2965660770031218
+        },
+        "joins": 40,
+        "neighbors": 155,
+        "ratio": 0.25806451612903225
+      }
+    },
+    "ward": {
+      "balance": {
+        "entropy": 2.338934155867162,
+        "max": 29,
+        "mean": 15.333333333333334,
+        "min": 4,
+        "n": 12,
+        "simpson": 0.10645085066162571,
+        "stdEntropy": 0.9412563470208057,
+        "stdSimpson": 1.2774102079395084
+      },
+      "connected": false,
+      "joinCountRatio": 0.212,
+      "fit": 0.668495556844274,
+      "first": {
+        "fragmentation": {
+          "entropy": 1.7511755822413677,
+          "max": 13,
+          "mean": 3.2222222222222223,
+          "min": 1,
+          "n": 9,
+          "simpson": 0.25089179548156965,
+          "stdEntropy": 0.7969943538335921,
+          "stdSimpson": 2.258026159334127
+        },
+        "joins": 64,
+        "neighbors": 158,
+        "ratio": 0.4050632911392405
+      }
+    },
+    "skater": {
+      "balance": {
+        "entropy": 1.3353283743165625,
+        "max": 107,
+        "mean": 15.333333333333334,
+        "min": 1,
+        "n": 12,
+        "simpson": 0.3963256143667298,
+        "stdEntropy": 0.5373756693960661,
+        "stdSimpson": 4.755907372400758
+      },
+      "connected": true,
+      "joinCountRatio": 0.794,
+      "fit": 0.4325240208096639,
+      "first": {
+        "diameter": 17,
+        "ipq": 0.00385296097883815,
+        "joins": 530,
+        "neighbors": 582,
+        "ratio": 0.9106529209621993,
+        "stepsPerObservation": 0.1588785046728972
+      }
+    },
+    "schc": {
+      "balance": {
+        "entropy": 1.612955216823577,
+        "max": 79,
+        "mean": 15.333333333333334,
+        "min": 1,
+        "n": 12,
+        "simpson": 0.2757561436672969,
+        "stdEntropy": 0.6491009297919446,
+        "stdSimpson": 3.309073724007563
+      },
+      "connected": true,
+      "joinCountRatio": 0.678,
+      "fit": 0.4641243254743196,
+      "first": {
+        "diameter": 19,
+        "ipq": 0.005265548396253043,
+        "joins": 328,
+        "neighbors": 424,
+        "ratio": 0.7735849056603774,
+        "stepsPerObservation": 0.24050632911392406
+      }
+    },
+    "redcap": {
+      "balance": {
+        "entropy": 1.5972969879708594,
+        "max": 77,
+        "mean": 15.333333333333334,
+        "min": 1,
+        "n": 12,
+        "simpson": 0.2771739130434783,
+        "stdEntropy": 0.6427995949494251,
+        "stdSimpson": 3.32608695652174
+      },
+      "connected": true,
+      "joinCountRatio": 0.662,
+      "fit": 0.4627398599103767,
+      "first": {
+        "diameter": 20,
+        "ipq": 0.005370098094977111,
+        "joins": 316,
+        "neighbors": 415,
+        "ratio": 0.7614457831325301,
+        "stepsPerObservation": 0.2597402597402597
+      }
+    }
+  },
+  "pairs": {
+    "kmeans-ward": {
+      "ari": 0.3519532490456113,
+      "nid": 0.3892500467630977
+    },
+    "kmeans-skater": {
+      "ari": 0.061791840139332595,
+      "nid": 0.7478952073242887
+    },
+    "kmeans-schc": {
+      "ari": 0.14397639810258214,
+      "nid": 0.6784629643790019
+    },
+    "kmeans-redcap": {
+      "ari": 0.15514005066243872,
+      "nid": 0.6729121909763014
+    },
+    "ward-skater": {
+      "ari": 0.07501927133136319,
+      "nid": 0.7546968246677054
+    },
+    "ward-schc": {
+      "ari": 0.12852713297950338,
+      "nid": 0.706756799133154
+    },
+    "ward-redcap": {
+      "ari": 0.14427739318715502,
+      "nid": 0.7005177624295618
+    },
+    "skater-schc": {
+      "ari": 0.4108755631279608,
+      "nid": 0.46146266640921796
+    },
+    "skater-redcap": {
+      "ari": 0.3736476562730273,
+      "nid": 0.507756906552904
+    },
+    "schc-redcap": {
+      "ari": 0.910418071918324,
+      "nid": 0.1076888919852883
+    }
+  },
+  "passed": true,
+  "nativeWasmIdentical": false,
+  "maxNativeWasmError": 1.0408340855860843e-17,
+  "maxNativeWasmPath": "kmeans-schc.target.detail.2.ipq",
+  "selected": 11,
+  "origin": 41,
+  "unmatched": 143,
+  "overlaps": [
+    6,
+    4,
+    11,
+    10,
+    8,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0
+  ],
+  "host": "Native, Wasm, React static markup",
+  "boundary": "GeoDa C++ spatial_validation and sub_joincount_ratio checked for 5 partitions. SciPy supplies Ward labels. ARI and NID checked independently against book equations. Equal-size cluster IDs are compared by membership."
+}

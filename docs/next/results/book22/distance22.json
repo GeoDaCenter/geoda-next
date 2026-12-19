@@ -1,0 +1,205 @@
+{
+  "passed": true,
+  "sha256": "77c871de2c8d790cc02b96f516694b1fa76a8bc8f188fc70f637d8b460f8a168",
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "description": {
+    "duplicates": 0,
+    "exact": true,
+    "maxDistance": 1194423.38976708,
+    "threshold": 124659.9812053089,
+    "units": "field units"
+  },
+  "rows": 261,
+  "cases": {
+    "default": {
+      "density": 15.155385270327798,
+      "islands": 0,
+      "links": 10324,
+      "max": 95,
+      "mean": 39.55555555555556,
+      "median": 29,
+      "min": 1,
+      "n": 261,
+      "symmetric": true,
+      "weighted": true,
+      "sha256": "5d21933067bbdcf422c5feaa603aec7da408f9c2303219f1c6cfb0708bea5a49",
+      "isolates": []
+    },
+    "band": {
+      "density": 7.865415951028317,
+      "islands": 2,
+      "links": 5358,
+      "max": 59,
+      "mean": 20.528735632183906,
+      "median": 13,
+      "min": 0,
+      "n": 261,
+      "symmetric": true,
+      "weighted": true,
+      "sha256": "3f603fa7ae0512a3e3516b235e4a5346feb7bfd4a1895659fc8babadeae30d3c",
+      "isolates": [
+        "269",
+        "287"
+      ]
+    },
+    "knn": {
+      "density": 2.2988505747126435,
+      "islands": 0,
+      "links": 1566,
+      "max": 6,
+      "mean": 6,
+      "median": 6,
+      "min": 6,
+      "n": 261,
+      "symmetric": false,
+      "weighted": true,
+      "sha256": "2dc305a332dabc6cb083aa3ba2f17cce426a98de05199ca82b79db0cad89226d",
+      "isolates": []
+    },
+    "block": {
+      "density": 10.281704613848886,
+      "islands": 2,
+      "links": 7004,
+      "max": 62,
+      "mean": 26.835249042145595,
+      "median": 19,
+      "min": 0,
+      "n": 261,
+      "symmetric": true,
+      "weighted": false,
+      "sha256": "377ab5b2a44b74644e7aeb10d7b49a8d72a2be544ed3cfe96c988f6a2069b339",
+      "isolates": [
+        "266",
+        "269"
+      ]
+    },
+    "queen": {
+      "density": 2.2137079608343977,
+      "islands": 0,
+      "links": 1508,
+      "max": 11,
+      "mean": 5.777777777777778,
+      "median": 6,
+      "min": 3,
+      "n": 261,
+      "symmetric": true,
+      "weighted": false,
+      "sha256": "9e5ce8bc960e69ed1987fdf40f721bf114f8a136279232eb5aeff86615a607cf",
+      "isolates": []
+    },
+    "rook": {
+      "density": 2.2137079608343977,
+      "islands": 0,
+      "links": 1508,
+      "max": 11,
+      "mean": 5.777777777777778,
+      "median": 6,
+      "min": 3,
+      "n": 261,
+      "symmetric": true,
+      "weighted": false,
+      "sha256": "9e5ce8bc960e69ed1987fdf40f721bf114f8a136279232eb5aeff86615a607cf",
+      "isolates": []
+    },
+    "euclidean": {
+      "density": 2.2988505747126435,
+      "islands": 0,
+      "links": 1566,
+      "max": 6,
+      "mean": 6,
+      "median": 6,
+      "min": 6,
+      "n": 261,
+      "symmetric": false,
+      "weighted": true,
+      "sha256": "afb28b31254868823002cccdd6f76b75b75d945cf7127d5341cd3e1bf63de9df",
+      "isolates": []
+    },
+    "cityblock": {
+      "density": 2.2988505747126435,
+      "islands": 0,
+      "links": 1566,
+      "max": 6,
+      "mean": 6,
+      "median": 6,
+      "min": 6,
+      "n": 261,
+      "symmetric": false,
+      "weighted": true,
+      "sha256": "6706df6a31b886713c87fc61ead73ab9bf905fdf1e70eddba04dcad93d0bed1f",
+      "isolates": []
+    },
+    "union": {
+      "density": 7.949090588805214,
+      "islands": 0,
+      "links": 5415,
+      "max": 59,
+      "mean": 20.74712643678161,
+      "median": 13,
+      "min": 6,
+      "n": 261,
+      "symmetric": false,
+      "weighted": false,
+      "sha256": "cc860e7c385846fdae50dafdd91ca672a8fc8cd973dba38ade16d31601c67ab9",
+      "isolates": []
+    },
+    "intersection": {
+      "density": 2.2151759369357467,
+      "islands": 2,
+      "links": 1509,
+      "max": 6,
+      "mean": 5.781609195402299,
+      "median": 6,
+      "min": 0,
+      "n": 261,
+      "symmetric": false,
+      "weighted": false,
+      "sha256": "b699f0ccd8ad2c79ac51f5ae177d4e057f86ee9ca48363c73a750580dd1c4f9c",
+      "isolates": [
+        "269",
+        "287"
+      ]
+    },
+    "inclusive": {
+      "density": 2.868425302036083,
+      "islands": 0,
+      "links": 1954,
+      "max": 13,
+      "mean": 7.486590038314176,
+      "median": 7,
+      "min": 6,
+      "n": 261,
+      "symmetric": true,
+      "weighted": false,
+      "sha256": "399c66bf4577c9c50a4f2a80819682bdb2575c1a53adae39223c55f0a532dfd8",
+      "isolates": []
+    },
+    "mutual": {
+      "density": 1.7292758473892045,
+      "islands": 3,
+      "links": 1178,
+      "max": 6,
+      "mean": 4.513409961685824,
+      "median": 5,
+      "min": 0,
+      "n": 261,
+      "symmetric": true,
+      "weighted": false,
+      "sha256": "9ba39a65201a0cb0ecee72e320ef06fb9f20fa8db27971d78b643b44e455dd47",
+      "isolates": [
+        "187",
+        "191",
+        "269"
+      ]
+    }
+  },
+  "maxRelativeDelta": 5.996869667512783e-13,
+  "computed": 10,
+  "restored": 12,
+  "negative": 5,
+  "selectedIds": [
+    "269",
+    "287"
+  ],
+  "gwtRecords": 5358
+}

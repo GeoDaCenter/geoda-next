@@ -1,4 +1,5 @@
 import React from 'react';
+import { groupedFields } from './time20.mjs';
 import methods18 from './category18.json';
 
 const methods = [
@@ -78,7 +79,7 @@ export function ThemeControls({ theme, onChange, onEdit }) {
       `}</style>
       {input('x', 'X', 'Scatter X and histogram', numeric)}
       {input('y', 'Y', 'Scatter Y', numeric)}
-      {input('field', 'Map', 'Map variable', numeric)}
+      {input('field', 'Map', 'Map variable', groupedFields(columns,theme.time))}
       {input('method', 'Method', 'Classification method', withProfiles)}
       {method === 'unique'||custom||extreme ? <span>{theme.breaks.length+1} categories</span> : box ? input('hinge', 'Hinge', 'IQR multiplier', [['1.5', '1.5'], ['3', '3']])
            : input('k', 'Classes', 'Number of classes', method.startsWith('geo')?[...counts,[10,10]]:counts)}

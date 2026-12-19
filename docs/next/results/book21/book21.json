@@ -1,0 +1,78 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/9": {
+      "sections": [
+        "1/9.2.1",
+        "1/9.2.1.1",
+        "1/9.2.1.2",
+        "1/9.3.1",
+        "1/9.3.1.1",
+        "1/9.3.2",
+        "1/9.3.3",
+        "1/9.4.2.1"
+      ],
+      "result": {
+        "periods": 3,
+        "rows": 1710,
+        "groups": 4,
+        "upper": [
+          16,
+          13,
+          22
+        ],
+        "treated": 190
+      }
+    },
+    "2/9": {
+      "sections": [
+        "2/9.2.1",
+        "2/9.3.1",
+        "2/9.4.1.1",
+        "2/9.4.2",
+        "2/9.5.1"
+      ],
+      "result": {
+        "cases": 10,
+        "legacy": 6,
+        "moved": 86,
+        "changed": 114,
+        "limitation": "Projected-only ratios differ from printed results"
+      }
+    },
+    "2/10": {
+      "sections": [
+        "2/10.2.2",
+        "2/10.3.2",
+        "2/10.3.2.1",
+        "2/10.3.2.2",
+        "2/10.4.2"
+      ],
+      "result": {
+        "cuts": 76,
+        "trees": 12,
+        "requested": 7,
+        "achieved": 6,
+        "population": 845238
+      }
+    }
+  },
+  "negativeControls": 5,
+  "evidence": {
+    "native-visit21": "a95af0d7e6a416b5f7fd59b1237f5e0d335c135bad0f7c5b6fb346acae4e5064",
+    "web-visit21": "4814383b8b17b1d3cf7354db42937d152efd1fcf7bbd0427125cad831e6245b9",
+    "time20": "d946422260b90863381f317273d6723acb199575cda2bcf316681396d2ad71fa",
+    "spatial21": "239e803c33de690fb2c58ef7ca0438c856fa23b5e8ec2613c7826c49f8367e4b",
+    "regional21": "70d6c41569bb567f3ffe4be1f65b859443de44571627c98429ca929ab83c3b47"
+  },
+  "screenshots": {
+    "editor21": "5a4f09c5e72e0c803b61016acdf32851574a2c6f5b26d7fea6d291ff30f11327",
+    "player21": "423fce8680ecc4209ef28fc2a7c1a11488a5021e440aebad66fe45b31459206f",
+    "periods21": "773aead95ea57163df44f69d0972865f72dd76dba4799f5a85812819e067daa9",
+    "lagged21": "873faca69a14b2dcba9b180449db6edccd1107660672268b953989f76d472232",
+    "policy21": "b565fc9483273b3a95147bebad50821addfc2d8c2ce95ba9422008006fe9349e",
+    "spatial21": "62178ee8b32bd71b3df112361b940585592d70f3b1a3450e1ca9e4f11bd5c9df",
+    "regional21": "8c1d30c12e92241724a839521f55b974d48a99ba0cb7d71647068141c0c68e31"
+  }
+}

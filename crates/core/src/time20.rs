@@ -1,0 +1,295 @@
+//! One ordered, balanced sequence per layer. Group names are virtual table
+//! headings and never replace or duplicate the Arrow source columns.
+use crate::{
+    dataset::{Dataset, MAX_COLUMNS},
+    model::Data,
+    scatter19::selection_mask,
+    weights::Weights,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::collections::HashSet;
+use std::fmt::Write;
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Group {
+    pub name: String,
+    pub fields: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Config {
+    pub labels: Vec<String>,
+    pub groups: Vec<Group>,
+    pub index: usize,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "action", rename_all = "lowercase", deny_unknown_fields)]
+pub enum Edit {
+    Define {
+        before: Option<Config>,
+        labels: Vec<String>,
+        groups: Vec<Group>,
+    },
+    Seek {
+        index: usize,
+    },
+}
+
+fn valid(s: &str) -> bool {
+    !s.is_empty() && s == s.trim() && s.len() <= 128 && !s.chars().any(char::is_control)
+}
+impl Config {
+    pub fn validate(&self, ds: &Dataset) -> Result<(), String> {
+        if self.labels.len() < 2
+            || self.groups.is_empty()
+            || self.index >= self.labels.len()
+            || self.labels.len() + self.groups.len() + 4 > MAX_COLUMNS
+        {
+            return Err(
+                "Choose at least two periods and one group with a valid current time".into(),
+            );
+        }
+        let mut headers: HashSet<_> = ["stid", "id", "time", "select"]
+            .map(String::from)
+            .into_iter()
+            .collect();
+        for label in &self.labels {
+            if !valid(label) || !headers.insert(format!("t_{}", label.to_lowercase())) {
+                return Err("Use distinct, nonempty time labels of at most 128 bytes".into());
+            }
+        }
+        let mut used = HashSet::new();
+        for group in &self.groups {
+            if !valid(&group.name)
+                || !headers.insert(group.name.to_lowercase())
+                || ds
+                    .columns
+                    .iter()
+                    .any(|s| s.eq_ignore_ascii_case(&group.name))
+            {
+                return Err(format!(
+                    "Choose a new, distinct group name instead of '{}'",
+                    group.name
+                ));
+            }
+            if group.fields.len() != self.labels.len() {
+                return Err("Every group must have exactly one variable per time period".into());
+            }
+            for f in &group.fields {
+                if ds.numeric_buffer(f).is_none() || !used.insert(f) {
+                    return Err(format!(
+                        "Variable '{f}' must be numeric and belong to a single period and group"
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+    pub fn resolve(&self, source: &str) -> String {
+        self.groups
+            .iter()
+            .find(|group| group.fields.iter().any(|f| f == source))
+            .map(|g| g.fields[self.index].clone())
+            .unwrap_or_else(|| source.to_owned())
+    }
+    pub(crate) fn renamed(
+        &self,
+        rename: Option<&(String, String)>,
+        ds: &Dataset,
+    ) -> Result<Self, String> {
+        let mut next = self.clone();
+        if let Some((before, after)) = rename {
+            for field in next.groups.iter_mut().flat_map(|g| &mut g.fields) {
+                if field == before {
+                    *field = after.clone();
+                }
+            }
+        }
+        next.validate(ds)
+            .map_err(|e| format!("Edit the affected group in Time Editor first. {e}"))?;
+        Ok(next)
+    }
+}
+
+impl Data {
+    pub fn edit_time(&mut self, edit: Edit) -> Result<(), String> {
+        if self.table.store.is_active() {
+            return Err("Finish the active brush first".into());
+        }
+        let time = match edit {
+            Edit::Define {
+                before,
+                labels,
+                groups,
+            } => {
+                let current = self.theme.time.as_ref();
+                // Playback may change during editing. Only a structural edit
+                // conflicts with a pending variable definition.
+                let structure = |v: &Config| (v.labels.clone(), v.groups.clone());
+                if before.as_ref().map(structure) != current.map(structure) {
+                    return Err(
+                        "Time groups changed. Reopen Time Editor to refresh the definition.".into(),
+                    );
+                }
+                if groups.is_empty() {
+                    if !labels.is_empty() {
+                        return Err("Remove time labels when ungrouping the final variable".into());
+                    }
+                    self.theme.time = None;
+                    return Ok(());
+                }
+                if current.is_some_and(|v| v.labels.len() != labels.len()) {
+                    return Err(
+                        "Ungroup the current variables before changing the number of periods"
+                            .into(),
+                    );
+                }
+                let index = current.map_or(0, |v| v.index);
+                Config {
+                    labels,
+                    groups,
+                    index,
+                }
+            }
+            Edit::Seek { index } => {
+                let mut current = self
+                    .theme
+                    .time
+                    .clone()
+                    .ok_or("Create a group in Time Editor first")?;
+                current.index = index;
+                current
+            }
+        };
+        time.validate(self.table.dataset())?;
+        let t = &self.theme;
+        let y = time.resolve(&t.y);
+        let field = time.resolve(&t.field);
+        // The dependent axis and map follow the player. Independent X
+        // remains anchored for the time-lagged scatter in Figure 9.9.
+        if y != t.y || field != t.field {
+            self.set_theme(&t.x.clone(), &y, &field, &t.method.clone(), t.k)?;
+        }
+        self.theme.time = Some(time);
+        Ok(())
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Export {
+    time: Config,
+    #[serde(default)]
+    selected: Vec<usize>,
+    start: usize,
+    limit: usize,
+}
+
+fn text(csv: &mut String, s: &str) {
+    if s.contains([',', '"', '\n', '\r']) {
+        csv.push('"');
+        csv.push_str(&s.replace('"', "\"\""));
+        csv.push('"');
+    } else {
+        csv.push_str(s);
+    }
+}
+
+// Export one bounded row batch at a time. STID is 1-based and the default
+// cross-sectional ID is 0-based in GeoDa VarGroupingEditorDlg.cpp.
+pub fn export(ds: &Dataset, active: Option<&Weights>, raw: &Value) -> Result<Value, String> {
+    export_with_id(ds,active,raw,None)
+}
+pub fn export_with_id(ds:&Dataset,active:Option<&Weights>,raw:&Value,id:Option<&str>)->Result<Value,String>{
+    let source=id.filter(|s|*s!="__geoda_id");
+    let codes=source.map(|field|crate::weights22::ids(ds,field)).transpose()?;
+    let Export {
+        time,
+        selected,
+        start,
+        limit,
+    } = serde_json::from_value(raw.clone()).map_err(|e| e.to_string())?;
+    time.validate(ds)?;
+    let mask = selection_mask(ds.keys.len(), &selected)?;
+    let n = ds.keys.len();
+    let total = n
+        .checked_mul(time.labels.len())
+        .ok_or("Too many space-time rows")?;
+    if !(1..=4096).contains(&limit) || start >= total || active.is_some_and(|w| w.keys != ds.keys) {
+        return Err("Invalid space-time export range or weights".into());
+    }
+    let mut csv = String::new();
+    let mut gal = active.map(|_| String::new());
+    if start == 0 {
+        csv.push_str("STID,");
+        text(&mut csv,source.unwrap_or("ID"));
+        csv.push(',');
+        if !selected.is_empty() {
+            csv.push_str("SELECT,");
+        }
+        csv.push_str("TIME");
+        for label in &time.labels {
+            csv.push(',');
+            text(&mut csv, &format!("T_{label}"));
+        }
+        for g in &time.groups {
+            csv.push(',');
+            text(&mut csv, &g.name);
+        }
+        csv.push('\n');
+        if let Some(out) = gal.as_mut() {
+            writeln!(out, "0 {total} SpaceTime STID").unwrap();
+        }
+    }
+    let end = (start + limit).min(total);
+    for t in start / n..=(end - 1) / n {
+        let offset = t * n;
+        let buffers = time
+            .groups
+            .iter()
+            .map(|g| ds.numeric_buffer(&g.fields[t]).unwrap())
+            .collect::<Vec<_>>();
+        for i in start.saturating_sub(offset)..n.min(end - offset) {
+            let stid = offset + i + 1;
+            write!(csv, "{stid},").unwrap();
+            if let Some(ids)=&codes{
+                text(&mut csv,&ids[i]);
+            }else if let Some(w) = active {
+                text(&mut csv, &w.keys[i]);
+            } else {
+                write!(csv, "{i}").unwrap();
+            }
+            if !selected.is_empty() {
+                write!(csv, ",{}", u8::from(mask[i])).unwrap();
+            }
+            csv.push(',');
+            text(&mut csv, &time.labels[t]);
+            for j in 0..time.labels.len() {
+                csv.push_str(if t == j { ",1" } else { ",0" });
+            }
+            for v in &buffers {
+                csv.push(',');
+                if v[i].is_finite() {
+                    write!(csv, "{}", v[i]).unwrap();
+                }
+            }
+            csv.push('\n');
+            if let (Some(w), Some(out)) = (active, gal.as_mut()) {
+                let neighbors = &w.neighbors[i];
+                writeln!(out, "{stid} {}", neighbors.len()).unwrap();
+                for (j, k) in neighbors.iter().enumerate() {
+                    if j > 0 {
+                        out.push(' ');
+                    }
+                    write!(out, "{}", offset + k + 1).unwrap();
+                }
+                out.push('\n');
+            }
+        }
+    }
+    Ok(json!({"csv":csv,"gal":gal,"total":total,"end":end}))
+}

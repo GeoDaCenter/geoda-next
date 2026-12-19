@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {fresh,existing,palette,request,rows,saveRequest,seed,traditional} from './Category18.mjs';
+import {groupedFields} from './time20.mjs';
 import {CategoryStyle} from './CategoryStyle18.jsx';
 import methods18 from './category18.json';
 
@@ -147,7 +148,7 @@ function Editor({state,query,owner,send,onClose}){
       onChange={e=>edit({field:e.target.value,...(draft.source&&draft.source!=='manual'?{breaks:null}:{})})}>
       {unique&&candidates?candidates.map(({field,count,integer})=>
         <option key={field} value={field}>{field} · {integer?'Integer':'Real'} ({count})</option>):
-        live.columns.map(c=><option key={c}>{c}</option>)}
+        groupedFields(live.columns,live.time).map(([key,label])=><option key={key} value={key}>{label}</option>)}
     </select>
   </label>;
   const classes=<label>Categories

@@ -48,7 +48,7 @@ function Insert({ label, entries, insert }) {
   );
 }
 
-function Calculator({ tables, field, setField, expression, setExpression, settings, update, warning }) {
+function Calculator({ tables, client, stats, field, setField, expression, setExpression, settings, update, warning }) {
   const editor = useRef(null);
   const [dateColumn, setDateColumn] = useState('');
   const [dateFormat, setDateFormat] = useState('%m/%d/%Y %I:%M:%S %p');
@@ -76,7 +76,7 @@ function Calculator({ tables, field, setField, expression, setExpression, settin
           placeholder="Field name"
         />
       </label>
-      <Calculator17 {...{fields, settings, update, warning}} />
+      <Calculator17 {...{fields, settings, update, warning, client, stats}} />
       {settings.mode === 'expression' && (
         <div className="tool-insert">
           <Insert
@@ -296,7 +296,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
   const [expression, setExpression] = useState('');
   const [settings, setSettings] = useState({mode:'expression'});
   let calculated = expression, warning = '';
-  const rates=tool==='calculate' && settings.mode==='rates';
+  const rates=tool==='calculate' && ['rates','lag'].includes(settings.mode);
   if (tool==='calculate' && !rates && !['expression','date'].includes(settings.mode)) {
     try { calculated = formula(settings); }
     catch (e) { warning = e.message; calculated = ''; }
@@ -304,6 +304,8 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
   function update(next) {
     if (next.mode==='rates' && (!field.trim() || (rates && field===rateFields[settings.op])))
       setField(rateFields[next.op]);
+    if (next.mode==='lag' && (!field.trim() || field===rateFields[settings.op] || field==='W_'+settings.x))
+      setField('W_'+next.x);
     setResult(null);
     setError('');
     setSettings(next);
@@ -392,7 +394,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
     (!(relation || grouped) || aggregate === 'count' || !!variable) &&
     (!(spatial && method === 'buffer') || (Number.isFinite(+distance) && +distance !== 0)) &&
     (!layer || statement) &&
-    (tool !== 'calculate' || (rates ? settings.x && settings.y : calculated.trim()));
+    (tool !== 'calculate' || (rates ? settings.x && (settings.mode==='lag' ? settings.name : settings.y) : calculated.trim()));
   const request = (payload) => client.sql({ epoch, op: 'tools', request: payload });
   const fail = (e) => setError(e.message || String(e));
 
@@ -784,7 +786,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
               </small>
             </>
           )}
-          {tool === 'calculate' && <Calculator {...{ tables, field, setField, expression, setExpression, settings, update, warning }} />}
+          {tool === 'calculate' && <Calculator {...{ tables, client, stats, field, setField, expression, setExpression, settings, update, warning }} />}
           {spatial && (
             <>
               <label>

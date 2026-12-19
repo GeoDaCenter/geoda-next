@@ -1,0 +1,301 @@
+{
+  "sources": [
+    "https://lanselin.github.io/introbook_vol2/spatially-constrained-hierarchical-clustering-schc.html",
+    "https://lanselin.github.io/introbook_vol2/skater.html",
+    "https://lanselin.github.io/introbook_vol2/redcap.html"
+  ],
+  "sha256": "d22fafa06bcae23a08272cb20a2d5a06d75f6b86b54b05f78323757205a2ec6c",
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "rows": 184,
+  "fields": [
+    "mobility",
+    "environ",
+    "housing",
+    "sanitation",
+    "infra",
+    "gdpcap"
+  ],
+  "cases": {
+    "schcward": {
+      "requested": 12,
+      "k": 12,
+      "betweenRatio": 0.4641243254743196,
+      "sizes": [
+        79,
+        48,
+        21,
+        17,
+        5,
+        4,
+        3,
+        2,
+        2,
+        1,
+        1,
+        1
+      ],
+      "treeEdges": 183,
+      "cppPartition": true,
+      "cppSameNumbers": true
+    },
+    "schccomplete": {
+      "requested": 12,
+      "k": 12,
+      "betweenRatio": 0.44901901839868263,
+      "sizes": [
+        117,
+        28,
+        13,
+        6,
+        6,
+        6,
+        3,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "treeEdges": 183,
+      "cppPartition": true,
+      "cppSameNumbers": true
+    },
+    "schcsingle": {
+      "requested": 12,
+      "k": 12,
+      "betweenRatio": 0.32037449888726643,
+      "sizes": [
+        172,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "treeEdges": 183,
+      "cppPartition": true,
+      "cppSameNumbers": true
+    },
+    "schcaverage": {
+      "requested": 12,
+      "k": 12,
+      "betweenRatio": 0.3624796077938004,
+      "sizes": [
+        167,
+        4,
+        3,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "treeEdges": 183,
+      "cppPartition": true,
+      "cppSameNumbers": true
+    },
+    "redcapward": {
+      "requested": 12,
+      "k": 12,
+      "betweenRatio": 0.4627398599103767,
+      "sizes": [
+        77,
+        52,
+        21,
+        16,
+        5,
+        3,
+        3,
+        2,
+        2,
+        1,
+        1,
+        1
+      ],
+      "treeEdges": 183,
+      "cppPartition": true,
+      "cppSameNumbers": false
+    },
+    "redcapcomplete": {
+      "requested": 12,
+      "k": 12,
+      "betweenRatio": 0.4597267768198272,
+      "sizes": [
+        99,
+        28,
+        23,
+        13,
+        6,
+        4,
+        4,
+        2,
+        2,
+        1,
+        1,
+        1
+      ],
+      "treeEdges": 183,
+      "cppPartition": true,
+      "cppSameNumbers": false
+    },
+    "redcapsingle": {
+      "requested": 12,
+      "k": 12,
+      "betweenRatio": 0.41595621088037116,
+      "sizes": [
+        94,
+        42,
+        21,
+        8,
+        5,
+        4,
+        3,
+        3,
+        1,
+        1,
+        1,
+        1
+      ],
+      "treeEdges": 183,
+      "cppPartition": true,
+      "cppSameNumbers": false
+    },
+    "redcapaverage": {
+      "requested": 12,
+      "k": 12,
+      "betweenRatio": 0.43842224337567115,
+      "sizes": [
+        113,
+        39,
+        15,
+        4,
+        3,
+        3,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "treeEdges": 183,
+      "cppPartition": true,
+      "cppSameNumbers": false
+    },
+    "first": {
+      "requested": 12,
+      "k": 12,
+      "betweenRatio": 0.4325240208096639,
+      "sizes": [
+        107,
+        41,
+        15,
+        4,
+        4,
+        3,
+        3,
+        3,
+        1,
+        1,
+        1,
+        1
+      ],
+      "treeEdges": 183,
+      "cppPartition": true,
+      "cppSameNumbers": false
+    },
+    "skater": {
+      "requested": 12,
+      "k": 12,
+      "betweenRatio": 0.4325240208096639,
+      "sizes": [
+        107,
+        41,
+        15,
+        4,
+        4,
+        3,
+        3,
+        3,
+        1,
+        1,
+        1,
+        1
+      ],
+      "treeEdges": 183,
+      "cppPartition": true,
+      "cppSameNumbers": false
+    },
+    "size": {
+      "requested": 12,
+      "k": 12,
+      "betweenRatio": 0.2660687173761499,
+      "sizes": [
+        36,
+        21,
+        21,
+        17,
+        14,
+        12,
+        11,
+        11,
+        11,
+        10,
+        10,
+        10
+      ],
+      "treeEdges": 183,
+      "cppPartition": true,
+      "cppSameNumbers": false
+    },
+    "population": {
+      "requested": 7,
+      "k": 6,
+      "betweenRatio": 0.2231032356491056,
+      "sizes": [
+        43,
+        40,
+        36,
+        32,
+        26,
+        7
+      ],
+      "treeEdges": 183,
+      "cppPartition": true,
+      "cppSameNumbers": true,
+      "boundSums": [
+        1182462,
+        1132062,
+        1142939,
+        909897,
+        852570,
+        3232450
+      ]
+    }
+  },
+  "minSize10": {
+    "printed": "half",
+    "observed10to12": 7
+  },
+  "passed": true,
+  "selected": 43,
+  "saved": "CLskater",
+  "cuts": 76,
+  "gwtDirectedRecords": [
+    344,
+    366
+  ],
+  "nativeWasmIdentical": true,
+  "host": "Native, Wasm, React static markup",
+  "boundary": "C++ comparison uses group membership. Equal-size groups can have different labels. GWT content checked in memory. No GUI interaction tested."
+}

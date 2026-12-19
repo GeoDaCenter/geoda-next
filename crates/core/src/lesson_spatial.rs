@@ -13,6 +13,18 @@ mod density;
 mod rates19;
 use rates19::rates;
 
+pub(crate) fn spatial_rates(
+    ds: &Dataset,
+    entry: &crate::weights22::Entry,
+    params: &Value,
+) -> Result<Value, String> {
+    let method = params["op"].as_str().ok_or("Choose a smoothing method")?;
+    let fields = ["x", "y"].map(|k| params[k].as_str().unwrap_or_default().to_string());
+    let opts: Options = serde_json::from_value(params.clone())
+        .map_err(|e| format!("Invalid spatial rate options: {e}"))?;
+    rates19::smooth(method, ds, &fields, &opts, Some(&entry.matrix.neighbors))
+}
+
 #[derive(Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 struct Options {

@@ -781,7 +781,7 @@ function Output({ data, reportData, selected, onSelect, changed, onPreview, onCa
   );
 }
 
-export function Models({ kind, data, selected, onSelect, onClose, run, onPreview, onCancel }) {
+export function Models({ kind, data, onSpatial, selected, onSelect, onClose, run, onPreview, onCancel }) {
   const reg = kind === 'regression';
   const names = Object.keys(data.columns);
   const startY = names.includes(data.y) ? data.y : names.at(-1);
@@ -875,6 +875,9 @@ export function Models({ kind, data, selected, onSelect, onClose, run, onPreview
         <form onSubmit={execute}>
           <fieldset disabled={busy}>
             <div className="md-options">
+              {!reg && onSpatial && <button type="button" data-spatial21="" onClick={()=>onSpatial({method:model,fields:x})}>
+                Use geometric centroids…
+              </button>}
               <label>
                 {reg ? 'Models' : 'Method'}
                 <select id="model-method" value={model} onChange={(e) => choose(e.target.value)}>

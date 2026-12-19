@@ -8,6 +8,8 @@ import commands from './commands.json';
 import { Parameters, Playback, Regions, RegionAudit, optionsForRun, swatch } from './Advanced.jsx';
 import { exportCSV } from './Models.jsx';
 import {affinityChoices,isSpirals,spiralDefaults,SpectralChoices,SpectralSummary} from './Spectral18.jsx';
+import {cearaFields,cearaExample} from './Spatial21.jsx';
+import {ZoningSettings,ZoningSummary,zoningDefaults} from './Zoning22.jsx';
 import { PamSettings, PamSummary, pamDefaults, pamInput } from './Medians18.jsx';
 import { sdohFields } from './Partition18.jsx';
 import { SneSettings, snePresets, sneOptions } from "./SNE18.jsx";
@@ -15,6 +17,7 @@ import { MdsSettings, MdsResults, mdsDefaults, grouped, project3D } from './MDS1
 import { PcaAxes, PcaResults, PcaSettings, ContributionPlot, reverseVertical } from './PCA17.jsx';
 
 import { RateSettings, RateResult, rateLabel, rateCases } from './Rates19.jsx';
+import { RateWeights22 } from './Lag22.jsx';
 const names = {
   rate: ['Event Variable', 'Base Variable'],
   change: ['First events', 'First base', 'Second events', 'Second base'],
@@ -363,7 +366,7 @@ export function AnalysisTool(props) {
     switchRate={setMethod}/>;
 }
 
-function AnalysisPanel({ kind, title, data, run, onSelect, selected, onClose, onPreview, onCancel, switchRate }) {
+function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onSelect, selected, onClose, onPreview, onCancel, switchRate }) {
   const smooth = Object.hasOwn(commands.Rates, kind) && kind !== 'rate' && kind !== 'change';
   const extra = Object.hasOwn(advanced, kind);
   const regions = ['spectral', 'azp', 'maxp', 'pam', 'inference'].includes(kind);
@@ -379,19 +382,24 @@ function AnalysisPanel({ kind, title, data, run, onSelect, selected, onClose, on
               ? 'Observed / expected events. A value of one matches the pooled rate.'
               : kind === 'eb'
               ? 'Shrink each raw rate toward the pooled rate.'
-              : 'Queen contiguity. The local estimate includes the focal county and its neighbors.',
+              : 'The focal area and neighbors each count once. To apply inverse or kernel values, divide spatial lags of the event and base variables in Calculator.',
         }
       : tools[kind],
     columns = Object.keys(data.columns);
   const pca = kind==='pca', mds=kind==='mds', embedding=pca||mds;
   const tsne=kind==='tsne';
   const spectral=kind==='spectral', spirals=spectral && isSpirals(data);
+  const zoning=kind==='azp'||kind==='maxp';
+  const ceara=zoning&&cearaExample(data)&&columns.includes('pop');
+  const [schc,setSchc]=useState(false);
   const pamSample=kind==='pam' && sdohFields.every(c=>columns.includes(c));
   const [pam,setPam]=useState(()=>pamDefaults(pamSample));
   const centroids=kind==='pam' && !!pam.centroid;
   const banks=['CAPRAT13','Z_13','LIQASS_13','NPL_13','LLP_13','INTR_13','DEPO_13','EQLN_13','SERV_13','EXPE_13'];
   const chapter=(embedding || tsne) && banks.every(f=>columns.includes(f));
   const isRate=smooth || kind==='rate';
+  const localRate=kind==='spatialrate'||kind==='spatialeb';
+  const [weightsName,pickWeights]=useState(activeWeights||'');
   const examples=isRate ? rateCases(columns,kind) : [];
   const initialTheme=examples[0]?.classification || (columns.includes('sid74')?'quantile':'geoquantile');
   const [classification,setClassification]=useState(initialTheme);
@@ -400,6 +408,7 @@ function AnalysisPanel({ kind, title, data, run, onSelect, selected, onClose, on
     if (examples.length) return examples[0].x;
     if (chapter) return banks;
     if (spirals) return ['x','y'];
+    if (ceara) return cearaFields;
     if (pca && sdohFields.every(c=>columns.includes(c)))return sdohFields;
     if (embedding) {
       if (!config.x.every(f=>columns.includes(f))) return columns.slice(0,2);
@@ -409,6 +418,7 @@ function AnalysisPanel({ kind, title, data, run, onSelect, selected, onClose, on
     return [...new Set([...cols, ...columns])].slice(0, config.x.length);
   };
   const defaults = () =>
+    ceara ? zoningDefaults(kind,config.options,data) :
     isRate && !columns.includes('sid74') ? (kind==='risk'?{classes:6}:{classes:6,scale:1}) :
     Object.fromEntries(
       Object.entries(spirals ? spiralDefaults(config.options) : pamSample ? {...config.options,k:8,distance:'manhattan'} : tsne && chapter ? {...config.options,...snePresets[0].params} : config.options).map(([k, v]) => [
@@ -462,15 +472,19 @@ function AnalysisPanel({ kind, title, data, run, onSelect, selected, onClose, on
       if (fixedClasses) options.classes=classification==='unique'?5:6;
     }
     try {
-      const answer = await run({
+      const useSaved=localRate && weightsName;
+      const answer = await run(useSaved ? {
+        model:'weights22',options:{action:'transform',name:weightsName,
+          params:{...options,op:kind,x:fields[0],y:fields[1]}}
+      } : {
         model: config.id.startsWith('1.') ? 'spatial_tool' : 'cluster_tool',
         method: kind,
         x: centroids ? [] : fields,
-        options: spectral ? {...options,statistics:true} : kind==='pam' ? pamInput(options,pam) : tsne ? sneOptions(options,sne) : pca ? pcaOptions : mds && (fields.length>2 || mdsOptions.localFit || mdsOptions.power || mdsOptions.match || mdsOptions.algorithm!=='classic' || mdsOptions.transform!=='z' || mdsOptions.dimensions!==2)
+        options: zoning ? {...options,statistics:true,...(schc?{initialSchc:true}:{})} : spectral ? {...options,statistics:true} : kind==='pam' ? pamInput(options,pam) : tsne ? sneOptions(options,sne) : pca ? pcaOptions : mds && (fields.length>2 || mdsOptions.localFit || mdsOptions.power || mdsOptions.match || mdsOptions.algorithm!=='classic' || mdsOptions.transform!=='z' || mdsOptions.dimensions!==2)
           ? {...mdsOptions,neighbors:Number(mdsOptions.neighbors),iterations:Number(mdsOptions.iterations),epsilon:Number(mdsOptions.epsilon)} : options,
       });
       if (answer.values && answer.values.length !== data.keys.length) throw Error('Row count changed');
-      show(answer);
+      show(useSaved?{...answer,weightsName}:answer);
     } catch (e) {
       fail(e.message);
     } finally {
@@ -550,6 +564,7 @@ function AnalysisPanel({ kind, title, data, run, onSelect, selected, onClose, on
               </select>
             </label>
           ))}
+          {localRate && <RateWeights22 names={weightNames} value={weightsName} onChange={v=>{clear();pickWeights(v)}}/>}
           {isRate && <RateSettings cases={examples} kind={kind} classification={classification}
             preset={c=>{clear();setFields(c.x);setClassification(c.classification);setParams(defaults())}}
             change={v=>{clear();setClassification(v)}}/>}
@@ -577,14 +592,18 @@ function AnalysisPanel({ kind, title, data, run, onSelect, selected, onClose, on
                 preset={value=>{clear();setParams({...config.options,...value,seed:params.seed})}}/>}
               {spectral && <SpectralChoices {...{spirals,params,fields}} rows={data.keys.length}
                 change={changes=>{clear();setParams({...params,...changes})}}/>}
+              {zoning && <ZoningSettings {...{kind,data,params,schc}} chapter={ceara}
+                change={(changes,init)=>{clear();setSchc(init);setParams({...params,...changes})}}/>}
               <Parameters
                 columns={columns}
                 kind={kind}
                 params={params}
                 change={(k, v) => {
                   clear();
+                  if(zoning && (k==='initialField' || k==='starts')) setSchc(false);
                   setParams({
                     ...params,
+                    ...(ceara && k==='search' && v!=='azp'?{iterations:v==='tabu'?Math.max(10,Math.floor(data.keys.length/(+params.k||12))):1}:{}),
                     [k]: v,
                     ...(spirals && k==='affinity' && v==='gaussian' && +params.sigma===config.options.sigma ?
                       {sigma:affinityChoices(data.keys.length,fields.length).sigma[0]} : {}),
@@ -633,7 +652,9 @@ function AnalysisPanel({ kind, title, data, run, onSelect, selected, onClose, on
                 setFields(init());
                 setParams(defaults());
                 if (isRate) setClassification(initialTheme);
+                if (localRate) pickWeights(activeWeights||'');
                 if (mds) {setMdsOptions(mdsDefaults);setCategory('');}
+                if (zoning) setSchc(false);
                 if (kind==='pam') setPam(pamDefaults(pamSample));
                 if (tsne) {setSne(initialSne);setCategory('');}
                 if (pca) setPcaOptions({solver:'SVD',transform:'z'});
@@ -720,6 +741,7 @@ function AnalysisPanel({ kind, title, data, run, onSelect, selected, onClose, on
             {['azp', 'maxp'].includes(kind) && (
               <RegionAudit {...{ result, params, mode, onSelect, selected: active }} />
             )}
+            {zoning && result.statistics && <ZoningSummary {...{data,run,result,onSelect,kind}} selected={active}/>}
             {spectral && result.statistics && <SpectralSummary {...{data,run,result,onSelect}} selected={active}/>}
             {kind==='pam' && result.distances && <PamSummary {...{data,run,result,onSelect}} selected={active}/>}
             {result.medoids && (

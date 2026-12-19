@@ -101,10 +101,10 @@ def verify(folder):
     return run_gate(folder,NAMES,IMAGES,CASES,changes,'visit18')
 
 
-def run_gate(folder,names,images,cases,changes,ui):
+def run_gate(folder,names,images,cases,changes,ui,equal=lambda a,b:a==b):
     reports={k:read(folder/(k+'.json')) for k in names}
     check(all(o['passed'] is True for o in reports.values()),'missing result')
-    check(reports['native-'+ui]==reports['web-'+ui],'host UI differences')
+    check(equal(reports['native-'+ui],reports['web-'+ui]),'host UI differences')
     index=read(INDEX)
     results={}
     for chapter,ids,case in cases:

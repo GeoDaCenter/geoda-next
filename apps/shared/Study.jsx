@@ -3,9 +3,16 @@ import { AnalysisTool } from './AnalysisTool.jsx';
 import tools from './analysis-tools.json';
 import extensions from './extensions.json';
 import advanced from './advanced.json';
+import { Validity22 } from './Validity22.jsx';
+import { Regional21 } from './Regional21.jsx';
+import { Spatial21 } from './Spatial21.jsx';
 import { Models } from './Models.jsx';
 import { Explore } from './Explore.jsx';
+import { Weights22 } from './Weights22.jsx';
+import { Multi20 } from './Multi20.jsx';
+import { Averages20 } from './Averages20.jsx';
 import { Scatter19 } from './Scatter19.jsx';
+import { Time20 } from './Time20.jsx';
 import { Matrix19 } from './Matrix19.jsx';
 import { Distribution19 } from './Distribution19.jsx';
 import commands from './commands.json';
@@ -14,9 +21,10 @@ import { StatMap } from './StatMap19.jsx';
 import geometry from './geometry18.json';
 import { GeometryView } from './Geometry18.jsx';
 import { Categories } from './Category18.jsx';
-export const labels = Object.assign({categories:'Category Editor'},maps, ...Object.values(commands),Object.fromEntries(Object.entries(geometry).map(([k,v])=>[k,v.label])));
+export const labels = Object.assign({weights22:'Weights Manager',categories:'Category Editor'},maps, ...Object.values(commands),Object.fromEntries(Object.entries(geometry).map(([k,v])=>[k,v.label])));
 
 export function Study(props) {
+  if (Object.hasOwn(commands.Time,props.kind)) return <Time20 {...props}/>;
   if(Object.hasOwn(maps,props.kind))return <StatMap {...props}/>;
   if(props.kind==='categories')return <Categories {...props}/>;
   return Object.hasOwn(geometry,props.kind) ? <GeometryView {...props} /> : <StatisticalStudy {...props} />;
@@ -25,7 +33,9 @@ export function Study(props) {
 function StatisticalStudy({ kind, state, query, send, onClose, owner }) {
   const [sample, setSample] = useState(null),
     [error, setError] = useState('');
-  const { epoch, rev, x, y, name, selectedSlots, hasAnalysis } = state;
+  const [spatial,setSpatial]=useState(null);
+  const { epoch, rev, x, y, name, selectedSlots } = state;
+  const hasAnalysis=Boolean(state.hasAnalysis || state.activeWeights);
   const container = useRef();
   const capture = React.useCallback((value) => {
     if (container.current) container.current.dataset.numbers = JSON.stringify(value);
@@ -36,7 +46,7 @@ function StatisticalStudy({ kind, state, query, send, onClose, owner }) {
   useEffect(() => {
     let disposed = false;
     current.current
-      .query({ model: 'data', geometry: (kind==='tsne' && !(state.rows>5000)) || ['pca','mds','kmeans','kmedians', 'ward', 'azp', 'maxp', 'spectral', 'pam', 'inference', ...Object.keys(commands.Rates)].includes(kind) })
+      .query({ model: 'data', geometry: kind==='weights22' || kind==='conditional' || (kind==='tsne' && !(state.rows>5000)) || ['pca','mds','kmeans','kmedians','scmeans','makespatial','validity22','match22','schc','skater','redcap', 'ward', 'azp', 'maxp', 'spectral', 'pam', 'inference', ...Object.keys(commands.Rates)].includes(kind) })
       .then((result) => {
         if (!disposed) setSample({ ...result, name, x, y, hasWeights: hasAnalysis });
       })
@@ -77,6 +87,7 @@ function StatisticalStudy({ kind, state, query, send, onClose, owner }) {
     kind,
     initialFacet: state.facet,
     data: input,
+    time: state.theme?.time,
     selected: selectedSlots || [],
     onClose,
     onSelect(slots, mode) {
@@ -99,14 +110,26 @@ function StatisticalStudy({ kind, state, query, send, onClose, owner }) {
       data-count={props.selected.length}
       style={{ height: '100%', width: '100%', minHeight: 0 }}
     >
-      {analysis ? (
-        <AnalysisTool {...props} title={labels[kind]} />
+      {kind==='weights22' ? (
+        <Weights22 {...props} theme={state.theme} active={state.activeWeights} names={state.weightNames}/>
+      ) : ['validity22','match22'].includes(kind) ? (
+        <Validity22 {...props}/>
+      ) : ['schc','skater','redcap'].includes(kind) ? (
+        <Regional21 {...props}/>
+      ) : spatial || kind==='scmeans' || kind==='makespatial' ? (
+        <Spatial21 {...props} initial={spatial} onBack={spatial?()=>setSpatial(null):undefined}/>
+      ) : analysis ? (
+        <AnalysisTool {...props} title={labels[kind]} activeWeights={state.activeWeights} weightNames={state.weightNames} />
       ) : ['kmeans', 'kmedians', 'ward', 'regression'].includes(kind) ? (
-        <Models {...props} />
+        <Models {...props} onSpatial={setSpatial}/>
       ) : kind==='HISTOGRAM' || kind==='box' ? (
         <Distribution19 {...props} profiles={state.theme?.profiles} />
+      ) : kind==='averages' ? (
+        <Averages20 {...props} />
       ) : kind==='SCATTER' ? (
         <Scatter19 {...props} />
+      ) : ['pcp','3d','conditional','bubble'].includes(kind) ? (
+        <Multi20 {...props} />
       ) : kind==='matrix' ? (
         <Matrix19 {...props} />
       ) : (

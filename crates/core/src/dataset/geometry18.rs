@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 type Ring = Vec<Point>;
 type Edge = (usize, usize, f64);
 
-fn project_geometry(g: &Geometry, epsg: u32) -> Result<Geometry, String> {
+pub(crate) fn project_geometry(g: &Geometry, epsg: u32) -> Result<Geometry, String> {
     let project = |&p: &Point| planar(epsg, p);
     Ok(match g {
         Geometry::Point(p) => Geometry::Point(project(p)?),
@@ -140,11 +140,11 @@ fn clip(input: &[Point], out: &mut Ring, p: Point, q: Point) {
     }
 }
 
-pub(super) struct Tessellation {
-    pub(super) rings: Vec<Ring>,
-    pub(super) duplicates: Vec<Option<usize>>,
+pub(crate) struct Tessellation {
+    pub(crate) rings: Vec<Ring>,
+    pub(crate) duplicates: Vec<Option<usize>>,
 }
-pub(super) fn voronoi(points: &[Point]) -> Result<Tessellation, String> {
+pub(crate) fn voronoi(points: &[Point]) -> Result<Tessellation, String> {
     if !(2..=4096).contains(&points.len()) {
         return Err("Thiessen Polygons requires 2–4,096 point records.".into());
     }

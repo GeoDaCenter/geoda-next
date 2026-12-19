@@ -5,14 +5,20 @@ const rateFields={
 };
 const rateTools=Object.fromEntries(Object.keys(rateFields).map(id=>[id,id==='rate'?'Raw Rate':Rates[id]]));
 
-// The calculator submits only a method, column names and a multiplier.
-// Both hosts construct the same restricted study request.
-function calculatorSpec({op,x,y,scale}) {
+// Both hosts forward only the calculator settings supported by Rust.
+function calculatorSpec({op,x,y,scale,name,standard,diagonal,median,binary}) {
+  const transform=params=>({model:'weights22',options:{action:'transform',name,params}});
+  if(op==='lag'){
+    if(![name,x].every(v=>typeof v==='string'&&v.trim()))throw Error('Choose weights and a variable.');
+    return transform({op,x,standard,diagonal,median,binary});
+  }
   if (!Object.hasOwn(rateTools,op)) throw Error('Unknown rate calculation.');
   if (![x,y].every(s=>typeof s==='string' && s.trim()))
     throw Error('Choose an event and a base variable.');
   const multiplier=op==='risk'?1:Number(scale??1);
   if (!Number.isFinite(multiplier) || multiplier<=0) throw Error('Set a positive rate multiplier.');
+  if(name && (op==='spatialrate'||op==='spatialeb'))
+    return transform({op,x,y,scale:multiplier,table:true});
   return {model:'spatial_tool',method:op,x:[x,y],options:{scale:multiplier,table:true}};
 }
 function saveRates(field,keys,values){

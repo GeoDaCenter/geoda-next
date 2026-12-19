@@ -59,8 +59,23 @@ export function conditionalScene({opts,W,H,vars,names,ranges,domain,dot,label,fr
   return facet==='scatter'?'Common scales · * p < 0.05 · ** p < 0.01':facet==='box'?'Common vertical scale':'Shared intervals · separate counts';
 }
 
+// Test an actual line segment, including unselected segments whose
+// bounding boxes overlap a circle or a slanted line.
+export function strokeHit(u,v,a,b,x,y,xx,yy,circle){
+  const dx=a-u,dy=b-v,sx=xx-x,sy=yy-y;
+  if(circle){
+    const t=Math.min(1,Math.max(0,((x-u)*dx+(y-v)*dy)/(dx*dx+dy*dy||1)));
+    return (u+t*dx-x)**2+(v+t*dy-y)**2<=sx*sx+sy*sy;
+  }
+  const divisor=dx*sy-dy*sx;
+  const cross=(x-u)*dy-(y-v)*dx;
+  if(!divisor)return !cross&&Math.max(u,a)>=Math.min(x,xx)&&Math.max(x,xx)>=Math.min(u,a)
+    &&Math.max(v,b)>=Math.min(y,yy)&&Math.max(y,yy)>=Math.min(v,b);
+  const s=cross/divisor,t=((x-u)*sy-(y-v)*sx)/divisor;
+  return s>=0&&s<=1&&t>=0&&t<=1;
+}
 export function cubePoint(columns,names,slot,ranges){
-  return names.map((field,j)=>unit(columns[field][slot],ranges[j])-.5);
+  return names.map((field,j)=>finite(columns[field][slot])?unit(columns[field][slot],ranges[j])-.5:NaN);
 }
 export function cubeBounds(columns,names){
   return names.map(f=>{

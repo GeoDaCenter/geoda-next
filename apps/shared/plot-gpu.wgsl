@@ -64,7 +64,9 @@ struct Quad {
 }
 @fragment fn fragment(q:Quad) -> @location(0) vec4f {
   let edge = abs(q.local)-q.radius;
-  let d = select(max(edge.x,edge.y),length(q.local)-q.radius.x,q.kind==2u);
-  let alpha = q.color.a * (1.-smoothstep(-view.pixel*.6,view.pixel*.6,d));
+  let d = select(max(edge.x,edge.y),length(q.local)-q.radius.x,q.kind==2u || q.kind==4u);
+  // Keep a visible 1px outline even for fully transparent bubble fills.
+  let opacity = select(q.color.a,max(q.color.a,.90),q.kind==4u && d > -1.);
+  let alpha = opacity * (1.-smoothstep(-view.pixel*.6,view.pixel*.6,d));
   return vec4f(q.color.rgb*alpha,alpha);
 }

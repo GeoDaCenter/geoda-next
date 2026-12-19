@@ -32,14 +32,18 @@ const large15 = process.argv.includes('--large15');
 const selection16 = process.argv.includes('--selection16');
 const association18=process.argv.includes('--association18');
 const rates19=process.argv.includes('--rates19');
-if (rates19 && (sustained || process.env.GEODA_HEADLESS!=='1'))
-  throw Error('Rates UI checks run headlessly. Set GEODA_HEADLESS=1.');
-const book20=process.argv.includes('--book20');
+const multivariate20=process.argv.includes('--multivariate20');
+const weights22=process.argv.includes('--weights22');
+if ((weights22 || rates19 || multivariate20) && (sustained || process.env.GEODA_HEADLESS!=='1'))
+  throw Error('Chapter UI checks run headlessly. Set GEODA_HEADLESS=1.');
+const book22=process.argv.includes('--book22');
+const book21=book22||process.argv.includes('--book21');
+const book20=book21||process.argv.includes('--book20');
 const book19=book20||process.argv.includes('--book19');
 const book18=book19||process.argv.includes('--book18');
-const book17=rates19||association18||book18||process.argv.includes('--book17');
+const book17=weights22||multivariate20||rates19||association18||book18||process.argv.includes('--book17');
 const sql = book17 || selection16 || large15 || data15 || data14 || process.argv.includes('--sql13');
-const entry = book20?'web-visit20':rates19?'web-rates19':book19?'web-visit19':association18?'web-association18':book18 ? 'web-visit18' : book17 ? 'web-visit17' : sql ? 'browser' : chapters ? 'web-chapters' : classroom ? 'classroom' : plotSuite ? 'plot-workspace' : ml ? 'ml-scale' : clusterScale
+const entry = weights22?'web-weights22':multivariate20?'web-multivariate20':book22?'web-visit22':book21?'web-visit21':book20?'web-visit20':rates19?'web-rates19':book19?'web-visit19':association18?'web-association18':book18 ? 'web-visit18' : book17 ? 'web-visit17' : sql ? 'browser' : chapters ? 'web-chapters' : classroom ? 'classroom' : plotSuite ? 'plot-workspace' : ml ? 'ml-scale' : clusterScale
   ? 'cluster-scale'
   : models
   ? 'models'
@@ -114,6 +118,8 @@ if (sql) {
     }
   };
   add('sql/');
+  if(book22)for(const name of ['ItalyBanks.gdan','Oaxaca.gdan'])
+    files.set('/'+name,fs.readFileSync(path.join(path.dirname(output),name)));
   if (data15) files.set('/native15.gdan', fs.readFileSync(path.join(path.dirname(output),'native15.gdan')));
   if (selection16) {
     files.set('/native16.gdan',fs.readFileSync(path.join(path.dirname(output),'native16.gdan')));
@@ -122,7 +128,7 @@ if (sql) {
   if (large15) files.set('/large15.gdan', fs.readFileSync(path.join(path.dirname(output),'large15.gdan')));
   if (data14) files.set('/native14.gdan', fs.readFileSync(path.join(path.dirname(output),'native14.gdan')));
   files.set('/sql-worker.js', fs.readFileSync(build+'sql-worker.js'));
-  if (!association18 && !rates19 && !book20) for (const file of ['regions.fgb','regions.gpkg','Chicago.geojson']) {
+  if (!weights22 && !association18 && !rates19 && !multivariate20 && !book20) for (const file of ['regions.fgb','regions.gpkg','Chicago.geojson']) {
     files.set('/'+file,fs.readFileSync(file==='Chicago.geojson'?build+file:path.join(path.dirname(output),file)));
   }
 }

@@ -58,6 +58,10 @@ enum Request {
         k: usize,
         index: usize,
     },
+    Weights22 {edit: crate::weights22::Edit},
+    Time {
+        edit: crate::time20::Edit,
+    },
     Categories {
         edit: crate::category18::Edit,
     },
@@ -256,6 +260,14 @@ impl Workspace {
                     k,
                     index,
                 } => d.select_legend(&base, &field, &method, k, index)?,
+                Request::Weights22 { edit } => {
+                    d.weights22.apply(d.table.dataset(),edit)?;
+                    changed_scene = true;
+                }
+                Request::Time { edit } => {
+                    d.edit_time(edit)?;
+                    changed_scene = true;
+                }
                 Request::Categories { edit } => {
                     d.edit_categories(edit)?;
                     changed_scene = true;

@@ -34,8 +34,11 @@ impl Spec {
     pub fn run(&self, ds: &Dataset, active: Option<&Weights>) -> Result<Value, String> {
         let model = self.model.as_str();
         match model {
+            "weights22" => crate::weights22::Manager::default().run(ds,&self.options),
             "multivariate" => crate::multivariate20::run(ds, self.method.as_deref().unwrap_or(""), &self.x, &self.options,active),
+            "time_table" => crate::time20::export(ds, active, &self.options),
             "matrix" => crate::matrix19::run(ds, &self.x, &self.options),
+            "averages" => crate::averages20::run(ds, &self.x, &self.options),
             "scatter" => crate::scatter19::run(ds, &self.x, &self.options),
             "distribution" => crate::distribution19::run(ds, &self.options),
             "category_preview" => crate::category18::preview(ds, &self.options),
@@ -52,6 +55,9 @@ impl Spec {
                 } else {
                     match method {
                         "tsne" => crate::tsne::run(ds, &self.x, &self.options),
+                        "validity22" => crate::cluster::validity22::run(ds,&self.x,&self.options,active),
+                        "regional21" => crate::cluster::regional21::run(ds,&self.x,&self.options,active),
+                        "spatial21" => crate::cluster::spatial21::run(ds,&self.x,&self.options,active),
                         "spectral" => crate::spectral::run(ds, &self.x, &self.options),
                         "azp" => crate::azp::run(ds, &self.x, &self.options),
                         _ => crate::lesson_cluster::run(ds, method, &self.x, &self.options),
@@ -92,7 +98,7 @@ impl Spec {
                 } else {
                     Vec::new()
                 };
-                Ok(json!({"keys":ds.keys,"columns":columns,"geometry":geometry}))
+                Ok(json!({"keys":ds.keys,"columns":columns,"geometry":geometry,"epsg":ds.epsg,"fields":ds.columns}))
             }
             "lowess" => Ok(json!(crate::lowess::fit(
                 ds,
@@ -149,9 +155,19 @@ impl Spec {
 }
 impl Data {
     pub fn study(&self, spec: Value) -> Result<Value, String> {
-        Spec::parse(spec)?.run(
-            self.table.dataset(),
-            self.analysis.as_ref().map(|a| &a.weights),
-        )
+        let ds=self.table.dataset();
+        if spec["model"]=="weights22" {return self.weights22.run(ds,&spec["options"])}
+        let spec=Spec::parse(spec)?;
+        if spec.weights.as_deref()==Some("active") {
+            if let Some(entry)=self.weights22.current(){
+                if spec.model=="time_table"{
+                    return crate::time20::export_with_id(ds,Some(&entry.topology(ds)),&spec.options,Some(&entry.id))
+                }
+                // Connectivity, GAL and the legacy binary statistics use the graph support.
+                return spec.run(ds,Some(&entry.topology(ds)));
+            }
+        }
+        let active=if spec.weights.as_deref()==Some("active"){self.analysis.as_ref().map(|a|&a.weights)}else{None};
+        spec.run(ds,active)
     }
 }

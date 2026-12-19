@@ -87,10 +87,10 @@ export function pack(scene, buffer) {
     }
   }
   const wire = rgba('#2c74b0', scene.lineAlpha);
-  for (const l of lines) polyline(l.coords, 1.15, wire, l.i + 1);
+  for (const l of lines) polyline(l.coords, 1.15, l.color ? rgba(l.color, scene.lineAlpha) : wire, l.i + 1);
   polyline(curve, 2.7, teal, 0);
-  const dense = points.count > 50000;
-  const colors = scene.palette.map((c) => rgba(c, dense ? 1 : 0.72));
+  const dense = !scene.bubble && points.count > 50000;
+  const colors = scene.palette.map((c) => rgba(c, dense ? 1 : (scene.opacity ?? 0.72)));
   for (let j = 0; j < points.count; j++)
     emit(
       points.x[j],
@@ -100,7 +100,7 @@ export function pack(scene, buffer) {
       dense ? 1 : points.radius[j],
       colors[scene.colors[j]],
       points.slots[j] + 1,
-      dense ? square : disc
+      scene.bubble ? 4 : dense ? square : disc
     );
   if (Math.max(stride, offset * 4) !== buffer.byteLength) throw Error('Incorrect plot geometry size');
 }

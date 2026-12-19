@@ -1,0 +1,256 @@
+import React,{useEffect,useMemo,useRef,useState} from 'react';
+import {Connectivity22} from './Connectivity22.jsx';
+import {Distance22} from './Distance22.jsx';
+import {Advanced22} from './Advanced22.jsx';
+
+const tabs={queen:'Contiguity',distance:'Distance Weight',advanced:'Advanced'};
+const views={histogram:'Histogram',map:'Map',graph:'Graph'};
+const display=x=>Number(x).toLocaleString('en-US',{maximumFractionDigits:2});
+const keyName=key=>key==='__geoda_id'?'Record key':key;
+function Properties({entry}){
+  const {id,kind,summary:s,params:p}=entry;
+  const fields={
+    Type:[kind,p.family,p.method].filter(Boolean).join(' · '),
+    'ID variable':keyName(id),
+    ...(p.order?{Order:p.order,'Include lower orders':String(p.includeLower),'Precision threshold':p.precision}:{}),
+    ...(p.k?{'Neighbors (k)':p.k}:{}),
+    ...(p.threshold!=null?{Threshold:p.threshold}:{}),
+    Observations:s.n,Links:s.links,
+    Symmetric:s.symmetric?'Yes':'No',
+    'Min / Max':s.min+' / '+s.max,
+    'Mean neighbors':display(s.mean),
+    Median:display(s.median),
+    'Non-zero':display(s.density)+'%',
+    Isolates:s.islands
+  };
+  return <dl className="wm-summary">
+    {Object.entries(fields).map(([k,v])=><React.Fragment key={k}>
+      <dt>{k}</dt><dd data-property={k}>{v}</dd>
+    </React.Fragment>)}
+  </dl>;
+}
+
+export function Weights22({data,names=[],active,theme,initialFacet,onClose,run,selected,onSelect,onPreview,onCancel,onStatistics}){
+  const thematic=initialFacet==='connectivity';
+  const [kind,setKind]=useState('queen'),[params,setParams]=useState({});
+  const [id,setId]=useState(['code7','mun','ID','id'].find(c=>data.fields.includes(c))||'__geoda_id');
+  const [name,setName]=useState(data.name.replace(/[/\\"]/g,'_')+'_q');
+  const [newId,setNewId]=useState('POLY_ID');
+  const [addId,setAddId]=useState(false);
+  const [field,setField]=useState('NUM_NBRS');
+  const [view,setView]=useState(thematic?'map':'histogram');
+  const [creating,create]=useState(!active);
+  const [result,setResult]=useState(null);
+  const [preview,showPreview]=useState(false);
+  const [entries,setEntries]=useState([]);
+  const [save,setSave]=useState(false);
+  const [busy,setBusy]=useState(false),[error,setError]=useState('');
+  const input=useRef(),queue=useRef(Promise.resolve()),api=useRef(run);
+  api.current=run;
+  // A desktop study accepts one IPC at a time. Serialize the threshold
+  // preview, settings changes and catalog requests within this window.
+  const submit=useMemo(()=>spec=>{
+    const job=queue.current.then(()=>api.current(spec));
+    queue.current=job.catch(()=>{});
+    return job;
+  },[]);
+  function query(options){return submit({model:'weights22',options})}
+  const current=useRef(0);
+  async function job(task){
+    const ticket=++current.current;
+    setError('');setBusy(true);
+    try {await task(ticket)}
+    catch(e){if(current.current===ticket)setError(e.message)}
+    finally{if(current.current===ticket)setBusy(false)}
+  }
+  function accept(next,ticket,isPreview=false){
+    if(current.current!==ticket)return;
+    setResult(next?.entry?next:null);setEntries(next?.entries||[]);
+    setSave(false);showPreview(isPreview);
+    if(next?.entry)onStatistics?.(next.entry);
+  }
+  const signature=JSON.stringify([active,names,thematic?theme:null]);
+  useEffect(()=>{
+    job(async t=>{
+      if(!active){accept(null,t);create(true);return}
+      const next=await query({action:'inspect',name:active,theme:thematic?theme:undefined});
+      accept(next,t);
+    });
+    return ()=>{current.current++};
+  },[signature]);
+  function change(next){
+    setKind(next);setParams({});setError('');
+    if(preview){setResult(null);showPreview(false)}
+    if(name===data.name+'_q'||name===data.name+'_r'||name===data.name+'_w')
+      setName(data.name+({queen:'_q',rook:'_r'}[next]||'_w'));
+  }
+  function handle(action,other){
+    job(async ticket=>{
+      const edit=other||{action:'create',id,name:name.trim(),kind,params};
+      if(action==='preview'){
+        const next=await query({...edit,action:'preview'});
+        accept(next,ticket,true);
+      }else{
+        await submit({model:'weights_edit',edit});
+        create(false);
+        if(ticket===current.current){
+          const next=await query({action:'catalog'});
+          if(!next.active){accept(next,ticket);create(true)}
+          else accept(await query({action:'inspect',name:next.active,theme:thematic?theme:undefined}),ticket);
+        }
+      }
+    });
+  }
+  function load(file){
+    if(!file)return;
+    job(async ticket=>{
+      const format=file.name.split('.').pop().toLowerCase();
+      if(!['gal','gwt','kwt'].includes(format)||file.size>64*1024*1024)throw Error('Choose a GAL, GWT or KWT file up to 64 MiB.');
+      const text=await file.text();
+      const name=file.name.slice(0,-4);
+      if(ticket===current.current)handle('load',{action:'create',name,kind:format,id:'__geoda_id',params:{text}});
+    });
+  }
+  function download(){
+    job(async ()=>{
+      const {text,format}=await query({action:'export',name:active,layer:data.name});
+      const url=URL.createObjectURL(new Blob([text],{type:'text/plain'}));
+      const a=document.createElement('a');a.download=active+'.'+format;a.href=url;a.click();
+      setTimeout(()=>URL.revokeObjectURL(url),3000);
+    });
+  }
+  function saveField(name,values){
+    job(async ()=>{await submit({model:'weights_field',keys:data.keys,fields:[{field:name.trim(),values}]})});
+  }
+  const child={data,id,entries,params,onChange:setParams,run:submit};
+  const text=result?.entry?.name;
+  const point=data.geometry.some(g=>g?.type==='Point');
+  const contig=kind==='queen'||kind==='rook';
+  const count=result?.matrix.neighbors.map(row=>row.length);
+  return <div className="wm22" data-active={active||''} data-weights={text||''} data-preview={preview}>
+    <style>{style}</style>
+    <header>
+      <strong>Weights Manager</strong>
+      <small>{data.name} · {display(data.keys.length)} observations</small>
+      <button id="weights22-new" onClick={()=>{create(true);setError('')}} disabled={busy}>Create…</button>
+      <button id="weights22-load" onClick={()=>input.current.click()} disabled={busy}>Load…</button>
+      <input ref={input} hidden type="file" accept=".gal,.gwt,.kwt" onChange={e=>{load(e.target.files[0]);e.target.value=''}}/>
+      <button disabled={!active||busy} id="weights22-download" onClick={download}>Save As…</button>
+      <button disabled={!active||busy} id="weights22-remove" onClick={()=>handle('remove',{action:'remove',name:active})}>Remove</button>
+      <button onClick={onClose} aria-label="Close Weights Manager">×</button>
+    </header>
+    {error&&<div role="alert">{error}</div>}
+    <div className="wm-body">
+      <section className="wm-options">
+        <label className="wm-pick">Weights Name
+          <select id="weights22-active" disabled={!active||busy} value={active||''}
+            onChange={e=>{handle('activate',{action:'activate',name:e.target.value})}}>
+            {!active&&<option value="">No weights yet</option>}
+            {names.map(n=><option key={n}>{n}</option>)}
+          </select>
+        </label>
+        {creating?<fieldset disabled={busy}>
+          <legend>Create Weights</legend>
+          <label className="wm-pick">ID Variable
+            <select id="weights22-id" value={id} onChange={e=>setId(e.target.value)}>
+              <option value="__geoda_id">Record key</option>
+              {data.fields.map(f=><option key={f}>{f}</option>)}
+            </select>
+          </label>
+          <button onClick={()=>setAddId(!addId)}>Add ID Variable…</button>
+          {addId&&<div className="wm-row">
+            <input type="text" aria-label="New ID variable" value={newId} onChange={e=>setNewId(e.target.value)}/>
+            <button onClick={()=>saveField(newId,data.keys.map((_,i)=>i+1))}>Save 1–{data.keys.length}</button>
+          </div>}
+          <div className="wm-tabs">
+            {Object.entries(tabs).map(([key,label])=><button key={key} id={'weights22-'+(key==='queen'?'contiguity':key)}
+              aria-pressed={key==='queen'?contig:kind===key} onClick={()=>change(key)}>{label}</button>)}
+          </div>
+          {contig?<>
+            <div className="wm-row">
+              {['queen','rook'].map(v=><label key={v}>
+                <input id={'weights22-'+v} type="radio" checked={kind===v} onChange={()=>change(v)}/>
+                {v==='queen'?'Queen':'Rook'} contiguity
+              </label>)}
+            </div>
+            {point?<small>Uses Thiessen polygons for point contiguity.</small>:<label className="wm-pick">Precision threshold
+              <input type="number" id="weights22-precision" min={0} step="any" value={params.precision??0}
+                onChange={e=>setParams({...params,precision:+e.target.value})}/>
+            </label>}
+            <label className="wm-pick">Order of contiguity
+              <input type="number" id="weights22-order" min="1" max="100" value={params.order??1}
+                onChange={e=>setParams({...params,order:+e.target.value,includeLower:+e.target.value>1&&Boolean(params.includeLower)})}/>
+            </label>
+            <label><input type="checkbox" id="weights22-lower" disabled={!(params.order>1)}
+              checked={!!params.includeLower} onChange={e=>setParams({...params,includeLower:e.target.checked})}/>
+              Include lower orders</label>
+          </>:kind==='distance'?<Distance22 {...child}/>:<Advanced22 {...child}/>}
+          <label className="wm-pick">Save as<input type="text" id="weights22-name" value={name} onChange={e=>setName(e.target.value)}/></label>
+          <div className="wm-row">
+            <button id="weights22-preview" onClick={()=>handle('preview')}>Preview</button>
+            <button id="weights22-create" onClick={()=>handle('create')} className="wm-primary">Create</button>
+            {active&&<button onClick={()=>{create(false);job(async ticket=>accept(await query({action:'inspect',name:active,theme:thematic?theme:undefined}),ticket))}}>Cancel</button>}
+          </div>
+        </fieldset>:result&&<>
+          <strong>Properties</strong>
+          <Properties entry={result.entry}/>
+          <small>Save the project to retain the method and all weights on this layer.</small>
+        </>}
+      </section>
+      <main>
+        {!result?<div className="wm-empty"><strong>{busy?'Reading weights…':'Choose a spatial relationship'}</strong>
+          <p>Use a unique ID for each observation. Preview the distribution of neighbors or load a GAL, GWT or KWT file.</p>
+          <small>Queen neighbors share a corner or an edge. Rook neighbors share an edge.</small>
+        </div>:<>
+          <div className="wm-row">
+            <b>{preview?'Preview · ':''}{text}</b>
+            <small>{display(result.entry.summary.mean)} mean neighbors · {result.entry.summary.islands} isolates</small>
+          </div>
+          <div className="wm-tabs">
+            {Object.entries(views).map(([v,label])=><button id={'weights22-'+v} aria-pressed={v===view} key={v}
+              onClick={()=>setView(v)}>Connectivity {label}</button>)}
+          </div>
+          <Connectivity22 key={text+view} {...{view,data,result,selected,onSelect,onPreview,onCancel}} save={()=>setSave(true)}/>
+          <div className="wm-row">
+            <button id="weights22-save" onClick={()=>setSave(!save)}>Save Connectivity to Table…</button>
+            <small>{selected.length} selected</small>
+            <button disabled={!selected.length} onClick={()=>onSelect([],'replace')}>Clear</button>
+          </div>
+          {save&&<div className="wm-row">
+            <input id="weights22-count-field" value={field} onChange={e=>setField(e.target.value)} aria-label="Number of neighbors variable"/>
+            <button id="weights22-save-count" disabled={busy} onClick={()=>saveField(field,count)}>Save</button>
+          </div>}
+        </>}
+      </main>
+    </div>
+  </div>;
+}
+
+const style=`
+.wm22{height:100%;display:flex;flex-direction:column;gap:10px;padding:12px;background:#f4f7fa;color:#233e57;font:13px/1.45 system-ui;box-sizing:border-box;overflow:auto}
+.wm22 *{box-sizing:border-box}.wm22 small{font:12px/1.45 system-ui;color:#4a6379}
+.wm22>header,.wm22 .wm-row,.wm22 .wm-tabs,.wm22 .wm-tools,.wm22 label{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.wm22>header{padding:0 0 10px;background:transparent;height:auto;border-bottom:1px solid #d4dfe8}
+.wm22>header strong{font:650 16px system-ui;color:#163e60}.wm22>header small,.wm22 .wm-row small{margin-right:auto}
+.wm22 .wm-row b{overflow-wrap:anywhere}
+.wm22 button,.wm22 input:not([type=checkbox]):not([type=radio]),.wm22 select{font:inherit;color:inherit;border-radius:5px;border:1px solid #c0d0de;background:white;min-height:28px;padding:3px 7px;max-width:100%}
+.wm22 button:enabled{cursor:pointer}.wm22 button:enabled:hover{border-color:#27768d;background:#e4f3f6;color:#12466b}
+.wm22 button:disabled,.wm22 select:disabled{opacity:.6}
+.wm22 input:is([type=radio],[type=checkbox]){width:auto;accent-color:#116f79;margin:0}
+.wm22 input[type=color]{width:38px}.wm22 input[type=range]{width:90px}
+.wm22 button[aria-pressed=true],.wm22 .wm-primary{color:#fff;border-color:#0f6472;background:#116f79}
+.wm22 .wm-body{display:grid;grid-template-columns:minmax(288px,36%) 1fr;gap:12px;min-height:325px;flex:1}
+.wm22 .wm-options,.wm22 main{background:white;display:flex;min-width:0;flex-direction:column;gap:11px;padding:13px;border:1px solid #d6e1ea;border-radius:9px;overflow:auto}
+.wm22 main{position:static;height:auto;max-width:none;min-height:260px}
+.wm22 .wm-pick{display:grid;grid-template-columns:auto 1fr;gap:10px}.wm22 .wm-pick>*{min-width:40px;width:100%}
+.wm22 fieldset{margin:0;min-width:0;padding:9px 0 0;border:none;border-top:1px solid #dde6ef;display:flex;flex-direction:column;gap:10px}
+.wm22 legend{font-weight:650}.wm22 .wm-tabs{gap:4px;font-size:12px}
+.wm22 .wm-tabs button{flex:auto;padding:5px}
+.wm22 .wm-summary{display:grid;grid-template-columns:auto 1fr;margin:0;font-variant-numeric:tabular-nums}
+.wm-summary dt,.wm-summary dd{margin:0;padding:5px 0;border-bottom:1px solid #e4edf4;overflow-wrap:anywhere}
+.wm-summary dd{text-align:right;font-weight:580}
+.wm22 .wm-chart,.wm22 .wm-viewport{flex:1;min-height:170px;width:100%;overflow:auto;background:#f9fbfc;border-radius:7px}
+.wm22 svg text{font:12px system-ui;fill:#27445f;pointer-events:none}.wm22 .wm-status{font-size:12px;max-height:64px;overflow:auto;user-select:text}
+.wm22 .wm-tools{font-size:12px}.wm22 .wm-empty{align-self:center;max-width:320px;margin:auto}
+.wm22 [role=alert]{background:#ffecdf;color:#943913;padding:6px 10px;border-radius:5px}
+`;

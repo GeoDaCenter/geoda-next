@@ -25,6 +25,7 @@ contextBridge.exposeInMainWorld('geoTable', {
     return () => { if (listener === callback) listener = undefined; };
   },
   verify: process.argv.includes('--verify-dom'),
+  weights22: message => ipcRenderer.invoke('table-weights22',message),
   rates: message => ipcRenderer.invoke('table-rates',message),
   apply: message => ipcRenderer.invoke('table-apply', message),
   saveExport: message => ipcRenderer.invoke('table-export', message),

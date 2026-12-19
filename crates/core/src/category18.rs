@@ -194,7 +194,7 @@ impl Data {
                 }
             }
         };
-        let next = Theme::build(
+        let mut next = Theme::build(
             self.table.dataset(),
             &t.x,
             &t.y,
@@ -203,6 +203,7 @@ impl Data {
             k,
             profiles,
         )?;
+        next.time = t.time.clone();
         self.theme = next;
         Ok(())
     }

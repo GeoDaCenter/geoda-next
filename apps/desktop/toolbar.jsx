@@ -3,9 +3,12 @@ import commands from '../shared/commands.json';
 const labels = Object.assign({ MAP: 'Maps and Rates' }, ...Object.values(commands));
 import box from '../../assets/icons/32x32/14.png';
 import matrix from '../../assets/icons/32x32/16.png';
+import bubble from '../../assets/icons/32x32/17.png';
 import three from '../../assets/icons/32x32/18.png';
 import pcp from '../../assets/icons/32x32/19.png';
 import conditional from '../../assets/icons/32x32/20.png';
+import time from '../../assets/icons/32x32/25.png';
+import averages from '../../assets/icons/32x32/26.png';
 import regression from '../../assets/icons/32x32/27.png';
 import clusters from '../../assets/icons/32x32/38.png';
 import { Spatial } from '../shared/Spatial.jsx';
@@ -15,6 +18,7 @@ import { ThemeControls, Legend } from '../shared/Theme.jsx';
 import { CsvDialog } from '../shared/Csv.jsx';
 import { Layers } from '../shared/Layers.jsx';
 import open from '../../assets/icons/32x32/01.png';
+import weightsIcon from '../../assets/icons/32x32/05.png';
 import table from '../../assets/icons/32x32/04.png';
 import hist from '../../assets/icons/32x32/13.png';
 import map from '../../assets/icons/32x32/09.png';
@@ -73,6 +77,7 @@ function Toolbar() {
           ['OPEN', 'Open', open],
           ['SAVE', saved ? 'Saved' : 'Save', save],
           ['TABLE', 'Table', table],
+          ...(s?.showLayers ? [['weights22', 'Weights Manager', weightsIcon]] : []),
           ['MAP', 'Map', map],
           ['HISTOGRAM', 'Histogram', hist],
           ...(s?.showLayers ? [['box', 'Box', box]] : []),
@@ -80,10 +85,13 @@ function Toolbar() {
           ...(s?.showLayers
             ? [
                 ['matrix', 'Matrix', matrix],
+                ['bubble', 'Bubble', bubble],
                 ['3d', '3D', three],
                 ['pcp', 'PCP', pcp],
                 ['conditional', 'Conditional', conditional],
                 ['clusters', 'Clusters', clusters],
+                ['time', 'Time', time],
+                ['averages', 'Averages', averages],
                 ['regression', 'Regression', regression],
               ]
             : []),

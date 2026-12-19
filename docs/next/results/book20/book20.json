@@ -1,0 +1,140 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/6": {
+      "sections": [
+        "1/6.2.2",
+        "1/6.2.2.1",
+        "1/6.3.2",
+        "1/6.3.2.1",
+        "1/6.4.3",
+        "1/6.4.3.1",
+        "1/6.4.3.2"
+      ],
+      "result": {
+        "municipalities": 184,
+        "recipes": 30,
+        "legacyValues": 1472
+      }
+    },
+    "1/7": {
+      "sections": [
+        "1/7.2.1",
+        "1/7.2.1.1",
+        "1/7.2.1.2",
+        "1/7.2.1.3",
+        "1/7.2.1.4",
+        "1/7.2.2",
+        "1/7.2.2.1",
+        "1/7.2.2.2",
+        "1/7.3.1",
+        "1/7.3.1.1",
+        "1/7.3.1.2",
+        "1/7.3.2",
+        "1/7.3.2.1",
+        "1/7.4.1",
+        "1/7.4.1.1",
+        "1/7.4.1.2",
+        "1/7.4.1.3",
+        "1/7.5.1.1",
+        "1/7.5.1.2",
+        "1/7.5.1.3",
+        "1/7.5.2.1",
+        "1/7.5.2.2"
+      ],
+      "result": {
+        "rows": 570,
+        "selected": 206,
+        "moved": 272,
+        "lowess": 4,
+        "pairs": 12,
+        "region": 121,
+        "rectangles": 6
+      }
+    },
+    "1/8": {
+      "sections": [
+        "1/8.3.1",
+        "1/8.3.2",
+        "1/8.4.1",
+        "1/8.4.2",
+        "1/8.4.3",
+        "1/8.5.1",
+        "1/8.5.1.2",
+        "1/8.5.2"
+      ],
+      "result": {
+        "panels": 6,
+        "selections": 8
+      }
+    },
+    "1/9": {
+      "sections": [
+        "1/9.4.1",
+        "1/9.4.2",
+        "1/9.4.2.1",
+        "1/9.4.2.2"
+      ],
+      "result": {
+        "treated": 190,
+        "panel": 1140,
+        "interaction": 9.90215
+      }
+    },
+    "2/7": {
+      "sections": [
+        "2/7.2.1",
+        "2/7.2.2",
+        "2/7.3.1.1",
+        "2/7.3.1.2",
+        "2/7.3.2.3",
+        "2/7.3.3",
+        "2/7.3.3.1"
+      ],
+      "result": {
+        "tracts": 791,
+        "partitions": 3
+      }
+    },
+    "2/8": {
+      "sections": [
+        "2/8.5.1",
+        "2/8.5.2.1",
+        "2/8.5.2.2"
+      ],
+      "result": {
+        "points": 300,
+        "cases": 9,
+        "legacyMatches": 8,
+        "nonunique": [
+          "mutual3"
+        ]
+      }
+    }
+  },
+  "negativeControls": 7,
+  "evidence": {
+    "native-visit20": "b6e35cb60d102cb4ebbd3b5ebcf5e179fe077884f3b36d8fede5e580d526fe67",
+    "web-visit20": "3690bdb3e579827fc9dc80f9b4309b1f1bf4055005b7353dea369df61bb69c10",
+    "rates19": "602d7e8324d55cb94684f36b2e8c9c2e5ecee85cadac3b17be11c9efa1a2c335",
+    "web-rates19": "6a71780315e5283963b85aa6a0d6e51b66f5229509b2f5a50853b9dfb55fad29",
+    "distribution19": "648916a0b42a7a7fcea67e656ef9617ca0ff740146c52e1a5f697fffdd5ea852",
+    "scatter19": "cec42a51502f40e82e8f0e9bc06c17f2c9c9a0ee441345a95a9d304820bb9b37",
+    "matrix19": "5d4ae48c5f168286b9251e4ccc2a6c96406d390372bb4f50cbea6d5c17624854",
+    "averages20": "72bc6000847c29f820af55ad731ccc779a3fc2171385ce1f99e9cbc72e2db012",
+    "medians18": "095ad00e02830f4888a94f7f015e9d5907a42c97b1704d8d142342ab387ca759",
+    "spectral18": "b15634692233ee6e20e48850257745bf80ef855476f5b5b01ccb7622c72fe91c",
+    "multivariate20": "2687c908a195af21f26783744e9e83c420f3edb7d8605578ca3b5f51a30a28a0",
+    "web-multivariate20": "afaeca582f597c1f0d52858f1dc5735518fa75ad50e788a84aa7eb8b1b4254b4"
+  },
+  "screenshots": {
+    "histogram20": "908f140e5fd3dfda4e7eb4773ef03c5b3d4e706c049bdf0c0c032d3a38634690",
+    "box20": "54cbf107c615008bca0fa7dfb8a7d67434d9a44a951d505c96f506bd6bb5956b",
+    "regimes20": "e94cd2ec60324b87254373f1fe9644a46176273610d9707eefca0f0f4c441fa2",
+    "smooth20": "0ce110f0cbe8a84992836c26b3c6b028280f8598a8eaf35726dc91fb72e36671",
+    "matrix20": "c1e9ac2b4bf32f6b3a00a8a8d3dd770ba2d161b4496ac4efbb2fd8a27e223498",
+    "averages20": "d65b2289c40b32e31941017db26a233310eebcd094d04245a0c24773e5d4858e",
+    "did20": "d74d313df13702b5e51ff17b6d5f9a0cab35e6120de154353d11a4eba6a6307a"
+  }
+}

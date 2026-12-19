@@ -1,0 +1,169 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/10": {
+      "sections": [
+        "1/10.3.1",
+        "1/10.3.1.1",
+        "1/10.3.2",
+        "1/10.3.2.1",
+        "1/10.3.3",
+        "1/10.3.4",
+        "1/10.3.5",
+        "1/10.3.6",
+        "1/10.3.7",
+        "1/10.4.1",
+        "1/10.4.2",
+        "1/10.4.2.1",
+        "1/10.4.3",
+        "1/10.4.4",
+        "1/10.4.5.2"
+      ],
+      "result": {
+        "rows": 184,
+        "orders": [
+          1000,
+          2220,
+          3220
+        ],
+        "expanded": [
+          1,
+          14,
+          40
+        ],
+        "panelLinks": 9918
+      }
+    },
+    "1/11": {
+      "sections": [
+        "1/11.2.1",
+        "1/11.2.2",
+        "1/11.2.3",
+        "1/11.4.1",
+        "1/11.4.1.1",
+        "1/11.4.1.2",
+        "1/11.4.2",
+        "1/11.4.3",
+        "1/11.4.3.1",
+        "1/11.4.4",
+        "1/11.5.1",
+        "1/11.5.1.1",
+        "1/11.5.3",
+        "1/11.5.3.1",
+        "1/11.6.1",
+        "1/11.6.2"
+      ],
+      "result": {
+        "cases": 12,
+        "threshold": 124659.9812053089,
+        "isolates": [
+          "269",
+          "287"
+        ],
+        "linked": 5358
+      }
+    },
+    "1/12": {
+      "sections": [
+        "1/12.2.1",
+        "1/12.2.1.1",
+        "1/12.2.1.2",
+        "1/12.2.2",
+        "1/12.2.2.1",
+        "1/12.2.2.2",
+        "1/12.2.2.3",
+        "1/12.3.1",
+        "1/12.3.1.1",
+        "1/12.3.1.2",
+        "1/12.3.1.3",
+        "1/12.3.1.4",
+        "1/12.3.2.1",
+        "1/12.3.2.2",
+        "1/12.3.3",
+        "1/12.4.1",
+        "1/12.4.1.1",
+        "1/12.4.2",
+        "1/12.4.2.1"
+      ],
+      "result": {
+        "comparisons": 35,
+        "lag": 0.60584,
+        "epa": 1.508157,
+        "outliers": [
+          23,
+          21,
+          10
+        ]
+      }
+    },
+    "2/11": {
+      "sections": [
+        "2/11.2.6",
+        "2/11.2.7",
+        "2/11.2.7.1",
+        "2/11.2.7.2",
+        "2/11.2.7.3",
+        "2/11.2.8",
+        "2/11.2.8.1",
+        "2/11.2.8.2",
+        "2/11.3.2",
+        "2/11.3.3"
+      ],
+      "result": {
+        "cases": 12,
+        "cppEqual": 4,
+        "maxP": [
+          6,
+          12,
+          19
+        ],
+        "bound": 845238,
+        "limitations": "Simulated annealing solutions differ from C++ and printed examples. Tests cover fixed seeds, complete connected partitions, independently recomputed objectives, bounds and region counts. Only both tabu ratios reproduce the printed ratios.",
+        "driver": "Serial, skip invalidated iterator increment after a successful move."
+      }
+    },
+    "2/12": {
+      "sections": [
+        "2/12.2.1",
+        "2/12.2.2",
+        "2/12.2.3",
+        "2/12.2.4",
+        "2/12.2.5",
+        "2/12.2.6",
+        "2/12.3.1.1",
+        "2/12.3.1.2",
+        "2/12.3.2.1",
+        "2/12.3.2.2"
+      ],
+      "result": {
+        "pairs": 10,
+        "cells": 1440,
+        "focus": 41,
+        "selected": 11,
+        "maxError": 1.0408340855860843e-17
+      }
+    }
+  },
+  "negativeControls": 9,
+  "evidence": {
+    "native-visit22": "a0b5618047baa31513199421d2c9cfa54a2110315d5c640efd8cace3c64c4e38",
+    "web-visit22": "4e6c64fc63b92670aeffc13ca07189e4ea8f68ced736773721f9419a93d24358",
+    "weights22": "4e32d43412674de86a2b8fa10d53f031b1d6254d74db7c177a70690f277581ac",
+    "distance22": "060d17832e2a835dfee6a6f1d36b7d8fb352025705c3ac937260fe1a8199acc7",
+    "advanced22": "fac8ca0864338197e9b25f4c784d0e029542e6d8f55dc37d6e355712efc1707b",
+    "zoning22": "8e16b7dc5ad9a8199e912587087139fa66455cb4658632c950a1379cc46c698f",
+    "validity22": "0b683db48f1b90d39fa528d4c486ae442b7a9d6b119c64a467c090b525f59fa8"
+  },
+  "screenshots": {
+    "connectivity22": "6557a07a55cb66f9bc9d78108588efe9b2da90403c504ebb133934e2a3e9c7c6",
+    "distance22": "a5628f2299602814e6a96e3316416f4937c730fdebeb1060bf5a4c0044bc34cd",
+    "mutual22": "64e0b1d19cfb5f8671904705e465a2bf70f57cbec71efe4fafff4b1b6d81165b",
+    "kernel22": "89263ed1bd65ae7db27408a63f5e8808296ba4f569e12af790e0338aef1287ca",
+    "rate-q222": "c08ebd32fd2080c55ba97905cffbc3466f8cc67c10da554e9c347f3977d8c615",
+    "rate-region22": "1e6a84bb501e873f28d817ef869affe01b425db03c8876c75a73a801bc22e0be",
+    "azp22": "14b7839094dd3fb702c18758d86f9025149dc800b64a8146017a8ebcc8cee310",
+    "maxp22": "4c88dc12d8436b6371534c0bd985129658bb0de888e00ed5414c9c63c0b92af1",
+    "validity22": "0b4da232c59270d8d2d363c880f736b6f17841fa65de98a2b7c3d49cb3cb4b26"
+  }
+}

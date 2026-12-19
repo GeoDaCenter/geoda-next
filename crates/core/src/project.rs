@@ -37,6 +37,8 @@ struct Project {
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Saved {
+    #[serde(default, skip_serializing_if = "crate::weights22::Manager::empty")]
+    weights22: crate::weights22::Manager,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     analysis: Option<crate::analysis::Config>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -55,6 +57,8 @@ struct Saved {
     breaks: Vec<f64>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     profiles: Vec<crate::category18::Definition>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    time: Option<crate::time20::Config>,
 }
 fn valid_camera([x, y, z]: [f32; 3]) -> bool {
     (0.0..=1.0).contains(&x) && (0.0..=1.0).contains(&y) && (1.0..=24.0).contains(&z)
@@ -75,6 +79,7 @@ pub struct MergedField {
 #[derive(Deserialize)]
 #[serde(untagged, deny_unknown_fields)]
 pub enum DataEdit {
+    Weights { weights22: crate::weights22::Edit },
     Categories {
         categories: crate::category18::Save,
     },
@@ -146,10 +151,28 @@ impl Data {
         if self.table.store.is_active() {
             return Err("Finish the current brush first".into());
         }
+        if let Some(time)=&self.theme.time {
+            let reserved=|field:&str|time.groups.iter().any(|g|g.name.eq_ignore_ascii_case(field));
+            let collision=match &edit {
+                DataEdit::Categories { categories }=>reserved(&categories.name),
+                DataEdit::Components { components,.. }=>components.iter().any(|c|reserved(c)),
+                DataEdit::Fields { fields,.. }=>fields.iter().any(|f|reserved(&f.field)),
+                DataEdit::Field { field,.. }=>reserved(field),
+                _=>false,
+            };
+            if collision { return Err("Choose a field name distinct from grouped variables".into()); }
+        }
         match edit {
+            DataEdit::Weights { weights22 } => self.weights22.apply(self.table.dataset(),weights22),
             DataEdit::Categories { categories } => self.save_categories(categories),
             DataEdit::Variable { variable } => {
                 self.validate_associated_field(&variable)?;
+                use crate::dataset::variable17::Edit;
+                if let Edit::Drop {field,..} | Edit::Set {field,..} | Edit::Cell {field,..} = &variable {
+                    if self.weights22.entries.iter().any(|e|e.id==*field){
+                        return Err("Remove weights that depend on this ID field before editing it".into())
+                    }
+                }
                 let (theme, plot) =
                     self.table
                         .edit_variable(variable, &self.theme, self.analysis.is_some())?;
@@ -284,6 +307,10 @@ impl Data {
             })
             .collect();
         let mut info=json!({"layers":layers,"background":self.background,"coverage":self.coverage(),"camera":self.camera});
+        if let Some(active)=&self.weights22.active {
+            info["activeWeights"]=json!(active);
+            info["weightNames"]=json!(self.weights22.entries.iter().map(|e|&e.name).collect::<Vec<_>>());
+        }
         if !self.associations.is_empty() { info["associations"]=json!(self.association_config()); }
         info
     }
@@ -481,6 +508,7 @@ impl Data {
                 .map(|(k, _)| k.clone())
                 .collect();
             layers.push(Saved {
+                weights22: d.weights22.clone(),
                 analysis: d.analysis.as_ref().map(|a| a.config.clone()),
                 appearance: d.appearance.clone(),
                 name: d.name.clone(),
@@ -496,6 +524,7 @@ impl Data {
                 k: t.k,
                 breaks: t.breaks.clone(),
                 profiles: t.profiles.clone(),
+                time: t.time.clone(),
             });
         }
         let project = Project {
@@ -553,8 +582,14 @@ impl Data {
                 return Err("Invalid boundary style.".into());
             }
             d.appearance=l.appearance;
+            d.weights22=l.weights22;
+            d.weights22.validate(d.table.dataset())?;
             if let Some(config) = l.analysis {
                 d.analyze(config)?;
+            }
+            if let Some(time) = l.time {
+                time.validate(d.table.dataset())?;
+                d.theme.time = Some(time);
             }
             d.theme.profiles = l.profiles;
             d.set_theme(&l.x, &l.y, &l.field, &l.method, l.k)?;

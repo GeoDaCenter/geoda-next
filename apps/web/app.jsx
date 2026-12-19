@@ -107,6 +107,9 @@ function Workspace({ core, initial, ready }) {
     };
     return {
       sql: sql.invoke,
+      async weights22({epoch,options}) {
+        return (await core.command({op:'study',epoch,spec:{model:'weights22',options}})).result;
+      },
       async rates({epoch,settings}) {
         return (await core.command({op:'study',epoch,spec:calculatorSpec(settings)})).result;
       },
@@ -438,7 +441,7 @@ function Workspace({ core, initial, ready }) {
       window.dispatchEvent(new CustomEvent('geoda-selection',{detail:id}));
     } else if(id==='invert') command({op:'invert'});
     else if(id==='background') editLayer({action:id,index:0,value:!project.background});
-    else if(Object.hasOwn(rateTools,id)||Object.hasOwn(mapTools,id)||['mapType','saveCategories','editCategories'].includes(id))
+    else if(Object.hasOwn(rateTools,id)||Object.hasOwn(mapTools,id)||['connectivity','mapType','saveCategories','editCategories'].includes(id))
       window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:id}));
   }
   const retained = useRef(new Map());
@@ -566,6 +569,7 @@ function Workspace({ core, initial, ready }) {
     project,
     rows: rowCount,
     numeric: theme.columns,
+    time: theme.time,
     epoch,
     rev,
     name,
@@ -622,6 +626,7 @@ function Workspace({ core, initial, ready }) {
             selectedSlots: selected,
             rows: rowCount,
             hasAnalysis: hasSpatial,
+            activeWeights:project.activeWeights, weightNames:project.weightNames,
           }}
           onSample={openSample}
           disabled={loading || running}
@@ -631,7 +636,18 @@ function Workspace({ core, initial, ready }) {
               window.dispatchEvent(new CustomEvent('geoda-selection',{detail:'indicator'}));
               return;
             }
+            if(spec.model==='weights_edit'){
+              const next=await core.command({op:'weights22',epoch,edit:spec.edit});
+              apply(next);
+              return true;
+            }
+            if(spec.model==='weights_field')return table.apply({epoch,keys:spec.keys,fields:spec.fields});
             if (spec.model==='save_categories') return table.apply({epoch,categories:spec.categories});
+            if (spec.model==='time_edit') {
+              const next=await core.command({op:'time',epoch,edit:spec.edit});
+              apply(next);
+              return next.scene.theme;
+            }
             if (spec.model==='category_edit') {
               const next=await core.command({op:'categories',epoch,edit:spec.edit});
               apply(next);
@@ -641,7 +657,7 @@ function Workspace({ core, initial, ready }) {
               const {name,method,epsg}=spec;
               return table.apply({epoch,name,shape:{kind:'derived',method,epsg}});
             }
-            if (spec.model==='save_rates'||spec.model==='save_mds'||spec.model==='shape_fields'||spec.model==='save_colocation')
+            if (spec.model==='save_multivariate'||spec.model==='save_rates'||spec.model==='save_mds'||spec.model==='shape_fields'||spec.model==='save_colocation')
               return table.apply({epoch,keys:spec.keys,fields:spec.fields});
             if (spec.model==='save_pca') {
               const {components,x,options}=spec;

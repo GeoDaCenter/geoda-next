@@ -49,7 +49,7 @@ fn cutoff(p: f64) -> u8 {
 
 // LisaCoordinator::Calc uses strict signs and falls through to HH on
 // either zero. Changing this to >= sign tests changes Guerry MainCty.
-fn quadrant(z: f64, lag: f64) -> u8 {
+pub(crate) fn quadrant(z: f64, lag: f64) -> u8 {
     if z > 0. && lag < 0. {
         4
     } else if z < 0. && lag > 0. {
@@ -61,7 +61,7 @@ fn quadrant(z: f64, lag: f64) -> u8 {
     }
 }
 
-fn pseudo_p(count: usize, permutations: usize) -> f64 {
+pub(crate) fn pseudo_p(count: usize, permutations: usize) -> f64 {
     (1 + count.min(permutations - count)) as f64 / (permutations + 1) as f64
 }
 
@@ -77,14 +77,14 @@ fn draw(mut x: u64, n: usize) -> usize {
 
 // The global permutation experiment uses a different stream: Randik's
 // subtractive generator and an index sort. Keep the legacy tie order.
-struct Randik {
+pub(crate) struct Randik {
     state: [i64; 55],
     cursor: usize,
 }
 
 impl Randik {
     const MOD: i64 = 1_000_000_000;
-    fn new(seed: u64) -> Self {
+    pub(crate) fn new(seed: u64) -> Self {
         // The original constructor narrows to int before taking -abs(seed).
         let mut state = [0; 55];
         let mut a = (161_803_398 - (seed as i32 as i64).abs().max(1)) % Self::MOD;
@@ -108,7 +108,7 @@ impl Randik {
         self.state[self.cursor] = if x < 0 { x + Self::MOD } else { x };
         self.state[self.cursor]
     }
-    fn shuffle(
+    pub(crate) fn shuffle(
         &mut self,
         slots: &mut [usize],
         random: &mut [i64],

@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {TimeBox20} from './TimeBox20.jsx';
+import {groupOf,groupedFields} from './time20.mjs';
 import { Plot, style } from './Explore.jsx';
 
 const distributionStyle = `
@@ -74,10 +76,16 @@ function Precision({label, value, onChange}) {
   </label>;
 }
 
-export function Distribution19({ kind, data, selected=[], onSelect, onPreview, onCancel, onClose, onStatistics, run, profiles=[] }) {
+export function Distribution19({ kind, data, selected=[], onSelect, onPreview, onCancel, onClose, onStatistics, run, time, profiles=[] }) {
   const histogram = kind === 'HISTOGRAM';
   const columns = Object.keys(data.columns);
-  const [field, choose] = useState(() => columns.includes(data.x) ? data.x : columns[0]);
+  const [source, choose] = useState(() => columns.includes(data.x) ? data.x : columns[0]);
+  const [sync,follow] = useState(true), [manual,seek] = useState(0);
+  const [fixed,lock] = useState(true), [count,showPeriods] = useState(0);
+  const group = groupOf(time,source);
+  const index = group ? Math.min(sync?time.index:manual,time.labels.length-1) : 0;
+  const field = group ? group.fields[index] : source;
+  const dynamic = !histogram && Boolean(group);
   const [hinge, changeHinge] = useState(1.5);
   const [method, classify] = useState('histogram');
   const [intervals, setIntervals] = useState(Math.min(7, data.keys.length));
@@ -96,14 +104,14 @@ export function Distribution19({ kind, data, selected=[], onSelect, onPreview, o
   const profile = JSON.stringify(profiles.find(p=>'custom:'+p.title === method));
   const active = method.startsWith('custom:') && !profile ? 'histogram' : method;
   const request = useMemo(() => {
-    if (!field) return null;
+    if (!field || dynamic) return null;
     const options = { field };
     if (!histogram) options.method = 'box';
     else if (active === 'histogram') Object.assign(options,{method:active, bins:intervals});
     else if (active === 'unique') options.method = active;
     else Object.assign(options,{method:'custom',definition:JSON.parse(profile)});
     return {model:'distribution', options};
-  }, [field,histogram,active,intervals,profile]);
+  }, [field,histogram,active,intervals,profile,dynamic]);
 
   useEffect(() => {
     if (!request) return;
@@ -121,7 +129,7 @@ export function Distribution19({ kind, data, selected=[], onSelect, onPreview, o
   }, [request]);
 
   const current = response?.request === request;
-  const result = response?.result;
+  const result = dynamic ? null : response?.result;
   const options = useMemo(() => {
     if (!result) return null;
     const box = histogram ? null : {...result.summary,...(hinge===1.5 ? result.box15 : result.box30)};
@@ -142,14 +150,20 @@ export function Distribution19({ kind, data, selected=[], onSelect, onPreview, o
     return () => document.removeEventListener('pointerdown',close,true);
   }, [panel]);
   function changeField(value) {
-    choose(value);
+    const chosen=time?.groups.find(g=>g.name===value);
+    choose(chosen?.fields[0]||value);
+    follow(true);
+    showPeriods(0);
     show('');
   }
   async function command(name) {
     show('');
     warn('');
     try {
-      if (name==='saveSelection') return await run({model:'plot_selection'});
+      if (name==='saveSelection') {
+        await queue.current;
+        return await run({model:'plot_selection'});
+      }
       const image = exportPlot.current(background);
       if (name==='copy') {
         if (!navigator.clipboard?.write || !window.ClipboardItem) throw Error('Clipboard unavailable. Use Save Image As.');
@@ -166,7 +180,25 @@ export function Distribution19({ kind, data, selected=[], onSelect, onPreview, o
   }
   const unique = active==='unique';
   const available = Math.min(200,data.keys.length);
-  const choices = columns.map(key=><option key={key} value={key}>{key}</option>);
+  const choices = groupedFields(columns,time).map(([key,label])=>{
+    const owner = groupOf(time,key);
+    return <option key={key} value={owner?.name||key}>{owner?.name||label}</option>;
+  });
+  const timeOptions=group && <>
+    <label>Time<select aria-label="Time period" value={index} onChange={e=>{follow(false);seek(+e.target.value);}}>
+      {time.labels.map((t,i)=><option key={i} value={i}>{t}</option>)}
+    </select></label>
+    <label><input type="checkbox" checked={sync} onChange={()=>{seek(index);follow(!sync);}}/>Synchronize with Time Player</label>
+    {dynamic && <>
+      <label>Number of Box Plots
+        <select aria-label="Number of Box Plots" value={count} onChange={e=>showPeriods(+e.target.value)}>
+          <option value={0}>All</option>
+          {time.labels.slice(1).map((_,i)=><option key={i} value={i+1}>{i+1}</option>)}
+        </select>
+      </label>
+      <label><input type="checkbox" checked={fixed} onChange={()=>lock(!fixed)}/>Fixed scale over time</label>
+    </>}
+  </>;
   const summary = result?.summary, box = options?.box;
   const toggle = () => classify(unique ? 'histogram' : 'unique');
   const classification = <select aria-label="Histogram Classification" value={active} onChange={e=>classify(e.target.value)}>
@@ -194,7 +226,7 @@ export function Distribution19({ kind, data, selected=[], onSelect, onPreview, o
     {!field ? <div className="xp-empty">Choose a layer with a numeric variable.</div> : <>
       <div className="xp-row xp-controls">
         <label>Variable
-          <select aria-label="Variable" data-field="0" value={field} onChange={e=>changeField(e.target.value)}>{choices}</select>
+          <select aria-label="Variable" data-field="0" value={group?.name||field} onChange={e=>changeField(e.target.value)}>{choices}</select>
         </label>
         <button onClick={()=>show('variable')}>Variable Settings…</button>
         {histogram ? <>
@@ -207,8 +239,11 @@ export function Distribution19({ kind, data, selected=[], onSelect, onPreview, o
         </label>}
         <label><input type="checkbox" checked={showStats} onChange={()=>stats(!showStats)} />Display Statistics</label>
       </div>
+      {group && <div className="xp-row xp-controls">{timeOptions}</div>}
       {error && <div className="d19-alert" role="alert">{error} <button onClick={()=>warn('')}>Dismiss</button></div>}
-      {!options ? <div className="xp-empty" role={response?.error?'alert':'status'}>{response?.error || 'Calculating…'}</div> : <>
+      {dynamic ? <TimeBox20 {...{group,time,data,queue,submit,exportPlot,selected,onSelect,onPreview,onCancel,onStatistics}}
+        settings={{hinge,digits,axisDigits,showStats,axes,markColor,fixed,count,index}}/> :
+        !options ? <div className="xp-empty" role={response?.error?'alert':'status'}>{response?.error || 'Calculating…'}</div> : <>
         <Plot {...{options,data,selected,onSelect,onPreview,onCancel,exportPlot}} probe={Boolean(onStatistics)}/>
         {showStats && histogram && <IntervalTable {...{bins:result.bins,digits,selected,onSelect,markColor,unique:options.unique}}/>}
         <div className="xp-foot">
@@ -243,6 +278,7 @@ export function Distribution19({ kind, data, selected=[], onSelect, onPreview, o
         {[1.5,3].map(value=><button autoFocus={value===1.5} key={value} data-hinge={value} aria-pressed={hinge===value}
           onClick={()=>{changeHinge(value);show('');}}>{value.toFixed(1)}</button>)}
       </>}
+      {group && <><b>Time Variable Options</b>{timeOptions}</>}
       <b>View</b>
       {histogram && <label><input type="checkbox" checked={unique} onChange={toggle} />Set as Unique Value</label>}
       <Precision label="Set Display Precision" value={digits} onChange={precision}/>
@@ -253,9 +289,9 @@ export function Distribution19({ kind, data, selected=[], onSelect, onPreview, o
       <b>Color</b>
       <label>Background<input type="color" value={background} onChange={e=>fill(e.target.value)}/></label>
       {!profile && <label>{histogram?'Bars':'Points'}<input type="color" value={markColor} onChange={e=>marks(e.target.value)}/></label>}
-      <button disabled={!current || !selected.length} onClick={()=>command('saveSelection')}>Save Selection</button>
-      <button disabled={!options || !current} onClick={()=>command('copy')}>Copy Image to Clipboard</button>
-      <button disabled={!options || !current} onClick={()=>command('image')}>Save Image As…</button>
+      <button disabled={!dynamic && !current || !selected.length} onClick={()=>command('saveSelection')}>Save Selection</button>
+      <button disabled={!dynamic && (!options || !current)} onClick={()=>command('copy')}>Copy Image to Clipboard</button>
+      <button disabled={!dynamic && (!options || !current)} onClick={()=>command('image')}>Save Image As…</button>
       <button onClick={()=>show('')}>Close Options</button>
     </div>}
     {field && ['variable','intervals'].includes(panel) && <div className="d19-modal" role="dialog"
@@ -269,7 +305,7 @@ export function Distribution19({ kind, data, selected=[], onSelect, onPreview, o
         {panel==='variable' ? <>
           <strong>Variable Settings</strong>
           <select autoFocus name="setting" aria-label="Numeric variable" size={Math.min(9,Math.max(3,columns.length))}
-            defaultValue={field} onDoubleClick={e=>changeField(e.currentTarget.value)} required>{choices}</select>
+            defaultValue={group?.name||field} onDoubleClick={e=>changeField(e.currentTarget.value)} required>{choices}</select>
         </> : <>
           <strong>Choose Intervals</strong>
           <label>Number of intervals (1–{available})

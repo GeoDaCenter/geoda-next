@@ -1,0 +1,145 @@
+import React,{useState,useMemo,useEffect} from 'react';
+import {Plot,style} from './Explore.jsx';
+import {groupOf} from './time20.mjs';
+
+export function initial24(data,time,kind){
+  if(kind==='moranDiff'){
+    const group=groupOf(time,data.x)||time?.groups[0];
+    return group?group.fields.slice(-2).reverse():[];
+  }
+  const fields=Object.keys(data.columns);
+  return Array.from(new Set([data.x,data.y,...fields].filter(f=>fields.includes(f)))).slice(0,2);
+}
+
+export function Moran24({data,time,kind,fields,onChange}){
+  const diff=kind==='moranDiff',eb=kind==='moranEB';
+  if(diff&&!time?.groups?.length){
+    return <span role="status">Use Time → Time Editor to group at least two observations of the same variable across time.</span>;
+  }
+  const labels=diff?['Time 1','Time 2']:eb?['Event','Base']:['First Variable (X)','Second Variable (Y)'];
+  const options=(time?.groups||[]).map(g=>[g.fields[0],g.name]);
+  if(!diff)for(const f of Object.keys(data.columns))if(!groupOf(time,f))options.push([f,f]);
+  function set(i,field){
+    const next=fields.slice();
+    next[i]=field;
+    onChange(next);
+  }
+  return <>
+    {labels.map((label,i)=>{
+      const field=fields[i];
+      const group=groupOf(time,field);
+      const period=group?.fields.indexOf(field);
+      const title=diff?'Select variable':label;
+      return <React.Fragment key={i}>
+        {(!diff||i===0)&&<label>{title}
+          <select aria-label={title} id={'moran24-variable-'+i} value={group?.fields[0]||field||''}
+            onChange={e=>{
+              const key=e.target.value;
+              const selected=groupOf(time,key);
+              if(diff)onChange([0,1].map(j=>{
+                const at=group?.fields.indexOf(fields[j]);
+                return selected.fields[at]||selected.fields.at(-j-1);
+              }));
+              else set(i,selected?.fields[period??time.index]||key);
+            }}>
+            {options.map(([key,name])=><option key={key} value={key}>{name}</option>)}
+          </select>
+        </label>}
+        {group&&<label>{diff?label:'Time'}
+          <select aria-label={diff?label:label+' time'} id={'moran24-period-'+i} value={period}
+            onChange={e=>set(i,group.fields[+e.target.value])}>
+            {time.labels.map((name,j)=><option key={j} value={j}>{name}</option>)}
+          </select>
+        </label>}
+        {diff&&i===0&&<span aria-hidden="true">−</span>}
+      </React.Fragment>
+    })}
+    {diff&&fields.length===2&&<small>Δ = {fields[0]} − {fields[1]}</small>}
+  </>;
+}
+
+const comparisons=[
+  ['serial','Serial correlation',1,0],
+  ['neighbors','Correlation of spatial lags',3,2],
+  ['space_time','Space-time regression',3,0],
+];
+function line(model){
+  return (ctx,{x,y,w,h,dx,dy})=>{
+    if(!model)return;
+    ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
+    const out=a=>y+h*(dy[1]-model.intercept.value-model.slope.value*a)/(dy[1]-dy[0]);
+    ctx.beginPath();ctx.moveTo(x,out(dx[0]));ctx.lineTo(x+w,out(dx[1]));
+    ctx.strokeStyle='#803777';ctx.lineWidth=2;ctx.stroke();ctx.restore();
+  };
+}
+const number=(v,n=4)=>Number.isFinite(v)?v.toFixed(n):'—';
+function Comparison({data,value,selected,onSelect,onCancel,onPreview,close}){
+  const {fields:[x,y],raw,joint}=value;
+  const labels=['z('+x+')','z('+y+')','W·z('+x+')','W·z('+y+')'];
+  const [index,show]=useState(0);
+  const [key,,a,b]=comparisons[index];
+  const plot=useMemo(()=>{
+    const names=[labels[a],labels[b]];
+    const columns={[names[0]]:raw[a],[names[1]]:raw[b]};
+    return {kind:'SCATTER',names,columns,shape:'rectangle',fixed:false,curve:[],origin:true,standard:true,point:'#277899',axisDigits:2};
+  },[a,b,raw]);
+  return <section className="serial24" role="dialog" aria-label="Space-time correlation">
+    <style>{style+serialStyle}</style>
+    <div className="s24-title"><b>Space-time correlation</b>
+      <small>Current · {x} &nbsp; Previous · {y}</small><button type="button" onClick={close}>Close</button>
+    </div>
+    <table><thead><tr>{['Regression','Dependent','Predictor','Slope','p-value','R²'].map(k=><th key={k}>{k}</th>)}</tr></thead>
+      <tbody>{comparisons.map(([k,title,from,to],i)=>{
+        const fit=value[k];
+        return <tr key={k} data-serial={k} aria-current={i===index}>
+          <td><button type="button" disabled={!fit} onClick={()=>show(i)}>{title}</button></td>
+          <td>{labels[to]}</td><td>{labels[from]}</td>
+          <td>{number(fit?.slope.value)}</td><td>{number(fit?.slope.p)}</td><td>{number(fit?.r2)}</td>
+        </tr>;
+      })}</tbody>
+    </table>
+    <div className="s24-plot xp-root">
+      {value[key]?<Plot options={plot} data={{columns:plot.columns,keys:data.keys}} selected={selected}
+        onSelect={onSelect} onPreview={onPreview} onCancel={onCancel} overlay={line(value[key])}/>:<p>Insufficient variation for this fit.</p>}
+    </div>
+    <div className="s24-title"><strong>Serial and space-time regression</strong>
+      {joint.error?<span>{joint.error}</span>:<span data-serial-joint="">
+        n = {joint.n} · R² = {number(joint.r2)} · Adjusted R² = {number(joint.adjusted)}
+      </span>}
+    </div>
+    {!joint.error&&<table><thead><tr><th>Predictor of {labels[0]}</th><th>Coefficient</th><th>Std. error</th><th>p-value</th></tr></thead>
+      <tbody>{['Constant',labels[1],labels[3]].map((label,i)=><tr key={label}>
+        <td>{label}</td><td>{number(joint.beta[i])}</td><td>{number(joint.se[i])}</td><td>{number(joint.p[i])}</td>
+      </tr>)}</tbody></table>}
+  </section>;
+}
+
+export function Serial24({data,fields,name,run,selected,onSelect,onPreview,onCancel}){
+  const [value,set]=useState(null),[error,note]=useState(''),[busy,wait]=useState(false);
+  const key=JSON.stringify([fields,name]);
+  useEffect(()=>{set(null);note('')},[key]);
+  async function open(){
+    wait(true);note('');
+    try{
+      const result=await run({model:'weights22',options:{action:'serial',name:name||'',params:{fields}}});
+      set({key,result});
+    }catch(e){note(e.message)}finally{wait(false)}
+  }
+  return <>
+    <button type="button" id="moran24-compare" disabled={busy} onClick={open}>Space-time correlation…</button>
+    {error&&<span role="alert">{error}</span>}
+    {value?.key===key&&<Comparison value={value.result} close={()=>set(null)}
+      {...{data,selected,onSelect,onCancel,onPreview}}/>}
+  </>;
+}
+
+const serialStyle=`
+.serial24{position:absolute;inset:8px;display:flex;flex-direction:column;gap:8px;background:white;color:#203d58;z-index:12;
+  border:1px solid #9cb5c9;border-radius:8px;font:12px/1.4 system-ui;overflow:auto;padding:12px;box-shadow:0 5px 18px #0c3a5220}
+.s24-title{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.serial24 table{width:100%;font-variant-numeric:tabular-nums;border-collapse:collapse;font-size:12px}
+.serial24 td,.serial24 th{text-align:right;padding:3px 7px;border-bottom:1px solid #d3e0eb}
+.serial24 td:first-child,.serial24 th:first-child{text-align:left}
+.serial24 tr[aria-current=true]{background:#e1f3f4}
+.serial24 .s24-plot{min-height:220px;flex:1}
+`;

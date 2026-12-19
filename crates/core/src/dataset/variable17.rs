@@ -417,7 +417,8 @@ impl Dataset {
             let x = resolve(&theme.x, 0);
             let y = resolve(&theme.y, 1);
             let field = resolve(&theme.field, 0);
-            let next = Theme::build(self, &x, &y, &field, &theme.method, theme.k, theme.profiles.clone())?;
+            let mut next = Theme::build(self, &x, &y, &field, &theme.method, theme.k, theme.profiles.clone())?;
+            next.time = theme.time.as_ref().map(|v| v.renamed(renamed.as_ref(), self)).transpose()?;
             let plot = Plot::from_dataset(self, &x, &y, 8)?;
             self.x_name = resolve(&self.x_name, 0);
             self.y_name = resolve(&self.y_name, 1);

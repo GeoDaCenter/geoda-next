@@ -26,6 +26,7 @@ const format = n => n.toLocaleString('en-US');
 
 function SelectionDialog({stats, client, close, initial}) {
   const { epoch, selected, rows, rev, selectedSlots } = stats;
+  const [weights,setWeights]=useState('');
   const [variables, setVariables] = useState([]);
   const [column, setColumn] = useState('');
   const [bounds, setBounds] = useState(null);
@@ -93,6 +94,15 @@ function SelectionDialog({stats, client, close, initial}) {
   function valid() {
     if (!alive.current || latest.current.rev !== rev)
       throw Error('Selection changed during the query. Try again.');
+  }
+  function neighbors() {
+    if (!ready || !selected || !stats.project?.activeWeights) return;
+    run(async()=>{
+      const name=weights||stats.project.activeWeights;
+      const result=await client.weights22({epoch,options:{action:'expand',name,slots:Array.from(selectedSlots)}});
+      valid();
+      await client.selectSlots({epoch,base:rev,mode:'replace',slots:result.slots});
+    });
   }
   function select(operation, dismiss = false) {
     if (!ready) return;
@@ -168,6 +178,14 @@ function SelectionDialog({stats, client, close, initial}) {
                   {variables.map(v=><option key={v}>{v}</option>)}
                 </select>
               </label>
+              {stats.project?.activeWeights && client.weights22 && <div className="selection-buttons">
+                <label>Weights
+                  <select id="selection-weights" value={weights||stats.project.activeWeights} onChange={e=>setWeights(e.target.value)}>
+                    {stats.project.weightNames.map(name=><option key={name}>{name}</option>)}
+                  </select>
+                </label>
+                <button id="selection-neighbors" type="button" disabled={!ready||!selected} onClick={neighbors}>Add Neighbors to Selection</button>
+              </div>}
               <div className="selection-bounds">
                 <input id="selection-min" aria-label="Minimum" type="text" value={low}
                   onChange={e=>setLow(e.target.value)} />

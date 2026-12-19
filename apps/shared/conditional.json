@@ -1,5 +1,6 @@
 {
   "histogram": "Histogram",
   "scatter": "Scatter Plot",
-  "box": "Box Plot"
+  "box": "Box Plot",
+  "map": "Map"
 }

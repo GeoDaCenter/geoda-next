@@ -1,5 +1,6 @@
 import React, { memo, useLayoutEffect, useRef, useState } from 'react';
 
+import { groupGrid } from './time20.mjs';
 import { gridSort, gridTop, arrangeColumns, moveColumn, resizeColumn, size } from './Grid17.mjs';
 import { ColumnDialog, WidthHandle } from './Grid17.jsx';
 import { displayValue, variableTools } from './Variable17.mjs';
@@ -165,9 +166,19 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
   const ready = page?.rev === rev && page.query === query;
   const columns = page?.columns ?? [];
   const sourceColumns = page?.sourceColumns ?? columns.length;
+  const time=stats.time ?? stats.theme?.time;
+  const timeKey=JSON.stringify(time);
+  const grouped=React.useMemo(()=>groupGrid(columns,time,page?columnOrder(page,x,y):[]),
+    [page?.columns,x,y,timeKey]);
   const {all, shown:orderIds} = React.useMemo(
-    () => arrangeColumns(page ? columnOrder(page, x, y) : [], layout.order, layout.hidden),
-    [page?.columns, x, y, layout.order, layout.hidden]);
+    () => arrangeColumns(grouped.order, layout.order.map(grouped.resolve), layout.hidden.map(grouped.resolve)),
+    [grouped, layout.order, layout.hidden]);
+  useLayoutEffect(()=>{
+    if(!page || !time)return;
+    const index=grouped.resolve(sort);
+    if(index!==sort)setQuery({...query,start:0,sort:index});
+    if(activeCell.current!=null)activeCell.current=grouped.resolve(activeCell.current);
+  },[grouped,query]);
   function move(source, target) {
     setLayout({...layout, order:moveColumn(all, source, target)});
   }
@@ -175,7 +186,7 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
     setLayout({...layout, widths:resizeColumn(layout.widths, index, width)});
   }
   function toggle(index) {
-    const hidden = new Set(layout.hidden);
+    const hidden = new Set(layout.hidden.map(grouped.resolve));
     if (!hidden.delete(index)) {
       if (orderIds.length === 1) return;
       hidden.add(index);
@@ -315,7 +326,7 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
         <ColumnDialog properties={index=>{
             setColumnDialog(null);
             tableAction('properties',index);
-          }} sourceColumns={sourceColumns} names={columns} shown={orderIds} widths={layout.widths} focus={columnDialog}
+          }} sourceColumns={sourceColumns} names={grouped.names} shown={orderIds} widths={layout.widths} focus={columnDialog}
           {...{all, move, resize, toggle}}
           reset={()=>setLayout({order:[], hidden:[], widths:{}})}
           close={()=>setColumnDialog(null)} />
@@ -371,7 +382,7 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
                       title={'Sort by '+field+' · Drag or Ctrl+Shift+←/→ to move · Right-click for Columns'}
                     >
                       {field === x || field === y ? <small>{field === x ? 'X' : 'Y'}</small> : null}
-                      <span>{field}</span>
+                      <span>{grouped.names[index]}</span>
                       <i aria-hidden="true">{sort === index ? (desc ? '↓' : '↑') : '↕'}</i>
                     </button>
                     <WidthHandle name={field} resize={width=>resize(index,width)}/>

@@ -1,0 +1,55 @@
+import React from 'react';
+import {SaveHierarchy} from './Hierarchy18.jsx';
+import {RegionTable} from './Spatial21.jsx';
+
+export const populationBound=(column,percent)=>Math.floor(column.reduce((s,v)=>s+v,0)*percent/100);
+export function zoningDefaults(method,options,data){
+  return {...options,seed:123456789,...(method==='azp'?{k:12,iterations:1}:
+    {boundField:'pop',bound:populationBound(data.columns.pop,10),minSize:1,starts:99,iterations:1})};
+}
+export const annealing={search:'sa',cooling:.8,iterations:5};
+export const zonePresets={
+  greedy:{search:'azp',starts:1},tabu:{search:'tabu',tabu:10,iterations:15,starts:1},
+  tabu50:{search:'tabu',tabu:50,iterations:25,starts:1},
+  sa:{search:'sa',cooling:.85,iterations:1,starts:1},
+  sa5:{search:'sa',cooling:.85,iterations:5,starts:1},
+  anneal:{...annealing,starts:1},arisel10:{...annealing,starts:10},arisel50:{...annealing,starts:50},
+  schc:{...annealing,starts:1}
+};
+export function populationPreset(percent,pop){
+  return {boundField:'pop',bound:populationBound(pop,percent),minSize:1,
+    ...(percent===10?{starts:99,search:'azp',iterations:1,cooling:.85}
+      :{starts:9999,search:'sa',iterations:5,cooling:.9})};
+}
+const labels={greedy:'AZP',tabu:'Tabu',tabu50:'Tabu 50 / 25',sa:'SA',sa5:'SA · Maxit 5',
+  anneal:'SA · 0.8',arisel10:'ARiSeL 10',arisel50:'ARiSeL 50',schc:'Start with SCHC'};
+export function ZoningSettings({kind,data,chapter,params,change,schc}){
+  const variable=kind==='maxp';
+  return <section>
+    {!variable && <>
+      <label><input type="checkbox" style={{width:'auto',marginRight:5}} checked={+params.starts>1}
+        onChange={e=>change({starts:e.target.checked?10:1,initialField:''},false)}/> ARiSeL · multiple initial regions</label>
+      <label><input type="checkbox" style={{width:'auto',marginRight:5}} checked={schc}
+        onChange={e=>change({starts:1,initialField:''},e.target.checked)}/> Start with SCHC · Ward</label>
+    </>}
+    {chapter && <details open>
+      <summary>Ceará · {variable?'Population thresholds':'Search options'}</summary>
+      <div style={{display:'flex',gap:4,flexWrap:'wrap',padding:'7px 0'}}>
+        {variable?[10,5,3].map(p=><button type="button" key={p} data-zone={'max'+p}
+          onClick={()=>change(populationPreset(p,data.columns.pop),false)}>{p}% of population</button>):
+          Object.entries(zonePresets).map(([name,o])=><button type="button" key={name} data-zone={name}
+            onClick={()=>change({...o,initialField:''},name==='schc')}>{labels[name]}</button>)}
+      </div>
+    </details>}
+    {variable && +params.starts>100 && <p>Searching {params.starts} initial partitions. This can take longer than a default run.</p>}
+  </section>
+}
+export function ZoningSummary({result:r,data,selected,onSelect,run,kind}){
+  return <>
+    <SaveHierarchy {...{data,run}} result={{labels:r.values,model:kind}}/>
+    <details>
+      <summary>Region centers and within SS</summary>
+      <RegionTable result={r} {...{selected,onSelect}}/>
+    </details>
+  </>;
+}

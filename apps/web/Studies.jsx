@@ -98,6 +98,7 @@ export function Studies({ state, query, send, disabled, onSample }) {
   }, []);
   useEffect(()=>{
     const launch=e=>{
+      if(!disabled && e.detail==='connectivity')open('weights22','connectivity');
       if(!disabled && e.detail==='mapType') open('categories',{method:'geoquantile',k:5});
       if(!disabled && ['editCategories','saveCategories'].includes(e.detail)) open('categories',e.detail==='saveCategories'?'save':'edit');
       if(!disabled && Object.hasOwn(groups.Rates,e.detail)) open(e.detail);
@@ -164,6 +165,7 @@ export function Studies({ state, query, send, disabled, onSample }) {
               <div className="gda-dropdown">
                 {title==='File' && <button data-command="file-open" onClick={()=>{setMenu(null);document.getElementById('OPEN').click()}}>Open…</button>}
                 {title==='Tools' && <>
+                  <button data-command="weights22" onClick={()=>open('weights22')}>Weights Manager</button>
                   <details><summary data-command="shape">Shape</summary>
                     <button data-command="table-points" onClick={()=>open('table-points')}>Points from Table</button>
                     <button data-command="table-grid" onClick={()=>open('table-grid')}>Create Grid</button>

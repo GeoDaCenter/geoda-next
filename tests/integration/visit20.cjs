@@ -1,5 +1,48 @@
 const {exerciseHistogram19,exerciseBox19}=require('./distribution19.cjs');
 
+const {exerciseMatrix19}=require('./matrix19.cjs');
+const {action16}=require('./drive-selection16.cjs');
+
+async function averages(step){
+  const root=()=>document.querySelector('[data-study=averages]'),q=s=>root()?.querySelector(s);
+  const data=()=>JSON.parse(root()?.dataset.numbers||'null');
+  async function wait(test,reason){
+    for(let i=0;i<400;i++){
+      if(test())return;
+      if(q('[role=alert]'))throw Error(q('[role=alert]').textContent);
+      await new Promise(r=>setTimeout(r,20));
+    }
+    throw Error('Averages '+reason+' '+root()?.textContent.slice(-420));
+  }
+  async function change(label,value){
+    const el=q('select[aria-label="'+label+'"]');
+    el.value=value;
+    el.dispatchEvent(new Event('change',{bubbles:true}));
+    await wait(()=>q('.avg20[aria-busy=false]')&&el.value===value,label);
+  }
+  await wait(()=>q('.avg20[aria-busy=false]'),'load');
+  if(step==='cross'){
+    await change('Averages variable','pfood_20');
+    await wait(()=>Math.abs(data()?.comparison?.f-64.99)<.005,'Valles Centrales');
+    const rows=Array.from(q('tbody').rows,row=>Array.from(row.cells,c=>c.textContent));
+    q('.av-graph').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2}));
+    await wait(()=>q('.av-options'),'axis options');
+    q('.av-options label:nth-child(2) input').click();
+    await wait(()=>q('.av-options input[type=number]'),'custom range');
+    q('.av-options label:nth-child(2) input').click();
+    q('header button').click();
+    return {rows,f:+data().comparison.f.toFixed(6),df:data().comparison.df};
+  }
+  await wait(()=>data()?.periods[0]?.selected.n===190,'upper quantiles');
+  await change('Averages variable','p_PHA00');
+  await change('Second period column','p_PHA20');
+  await wait(()=>data()?.interaction?.n===1140,'time comparison');
+  q('.av-primary').click();
+  await wait(()=>q('tr[data-term=INTERACT]'),'report');
+  return {coefficients:Array.from(q('.av-report tbody').rows,row=>+row.cells[1].textContent),
+    r2:+data().interaction.r2.toFixed(6)};
+}
+
 async function scatter(step){
   const q=s=>document.querySelector('.s19 '+s);
   const root=()=>document.querySelector('[data-study="SCATTER"]');
@@ -93,6 +136,22 @@ async function visit20(h){
   r.moved=await h.selected(272);
   r.z=await h.study(scatter,'z');
   await h.capture('smooth');
+  await h.close();
+  await h.open('matrix','Explore');
+  r.matrix=await h.study(exerciseMatrix19);
+  r.matrix.keys=await h.selected(12);
+  await h.capture('matrix');
+  await h.close();
+  await h.table(action16,'button');
+  await h.table(action16,'range',{mode:'new',column:'Region',min:'8',max:'8'});
+  r.region=await h.selected(121);
+  await h.open('averages','Explore');
+  r.means=await h.study(averages,'cross');
+  await h.capture('averages');
+  await h.table(action16,'range',{mode:'new',column:'ALTID',min:'1807',max:'2616'});
+  r.treated=await h.selected(190);
+  r.did=await h.study(averages,'did');
+  await h.capture('did');
   await h.close();
   return r;
 }

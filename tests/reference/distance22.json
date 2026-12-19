@@ -1,0 +1,122 @@
+{
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "sha256": "77c871de2c8d790cc02b96f516694b1fa76a8bc8f188fc70f637d8b460f8a168",
+  "threshold": 124659.9812053089,
+  "cases": {
+    "default": {
+      "links": 10324,
+      "minimum": 1,
+      "maximum": 95,
+      "median": 29.0,
+      "islands": [],
+      "sha256": "5d21933067bbdcf422c5feaa603aec7da408f9c2303219f1c6cfb0708bea5a49"
+    },
+    "band": {
+      "links": 5358,
+      "minimum": 0,
+      "maximum": 59,
+      "median": 13.0,
+      "islands": [
+        168,
+        186
+      ],
+      "sha256": "3f603fa7ae0512a3e3516b235e4a5346feb7bfd4a1895659fc8babadeae30d3c"
+    },
+    "knn": {
+      "links": 1566,
+      "minimum": 6,
+      "maximum": 6,
+      "median": 6.0,
+      "islands": [],
+      "sha256": "2dc305a332dabc6cb083aa3ba2f17cce426a98de05199ca82b79db0cad89226d"
+    },
+    "block": {
+      "links": 7004,
+      "minimum": 0,
+      "maximum": 62,
+      "median": 19.0,
+      "islands": [
+        165,
+        168
+      ],
+      "sha256": "377ab5b2a44b74644e7aeb10d7b49a8d72a2be544ed3cfe96c988f6a2069b339"
+    },
+    "intersection": {
+      "links": 1509,
+      "minimum": 0,
+      "maximum": 6,
+      "median": 6.0,
+      "islands": [
+        168,
+        186
+      ],
+      "sha256": "b699f0ccd8ad2c79ac51f5ae177d4e057f86ee9ca48363c73a750580dd1c4f9c"
+    },
+    "union": {
+      "links": 5415,
+      "minimum": 6,
+      "maximum": 59,
+      "median": 13.0,
+      "islands": [],
+      "sha256": "cc860e7c385846fdae50dafdd91ca672a8fc8cd973dba38ade16d31601c67ab9"
+    },
+    "mutual": {
+      "links": 1178,
+      "minimum": 0,
+      "maximum": 6,
+      "median": 5.0,
+      "islands": [
+        91,
+        95,
+        168
+      ],
+      "sha256": "9ba39a65201a0cb0ecee72e320ef06fb9f20fa8db27971d78b643b44e455dd47"
+    },
+    "inclusive": {
+      "links": 1954,
+      "minimum": 6,
+      "maximum": 13,
+      "median": 7.0,
+      "islands": [],
+      "sha256": "399c66bf4577c9c50a4f2a80819682bdb2575c1a53adae39223c55f0a532dfd8"
+    },
+    "queen": {
+      "links": 1508,
+      "minimum": 3,
+      "maximum": 11,
+      "median": 6.0,
+      "islands": [],
+      "sha256": "9e5ce8bc960e69ed1987fdf40f721bf114f8a136279232eb5aeff86615a607cf"
+    },
+    "rook": {
+      "links": 1508,
+      "minimum": 3,
+      "maximum": 11,
+      "median": 6.0,
+      "islands": [],
+      "sha256": "9e5ce8bc960e69ed1987fdf40f721bf114f8a136279232eb5aeff86615a607cf"
+    },
+    "euclidean": {
+      "links": 1566,
+      "minimum": 6,
+      "maximum": 6,
+      "median": 6.0,
+      "islands": [],
+      "sha256": "afb28b31254868823002cccdd6f76b75b75d945cf7127d5341cd3e1bf63de9df"
+    },
+    "cityblock": {
+      "links": 1566,
+      "minimum": 6,
+      "maximum": 6,
+      "median": 6.0,
+      "islands": [],
+      "sha256": "6706df6a31b886713c87fc61ead73ab9bf905fdf1e70eddba04dcad93d0bed1f"
+    }
+  },
+  "attributes": [
+    "TE_IN_11",
+    "TE_IN_12",
+    "TE_IN_13",
+    "TE_IN_14"
+  ]
+}

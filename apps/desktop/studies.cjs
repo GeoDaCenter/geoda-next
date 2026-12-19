@@ -6,7 +6,7 @@ const conditional = require('../shared/conditional.json');
 const maps = require('../shared/statmaps19.json');
 const geometry = require('../shared/geometry18.json');
 const methods18 = require('../shared/category18.json');
-const labels = Object.assign({categories:'Category Editor'},maps, ...Object.values(groups),Object.fromEntries(Object.entries(geometry).map(([k,v])=>[k,v.label])));
+const labels = Object.assign({weights22:'Weights Manager',categories:'Category Editor'},maps, ...Object.values(groups),Object.fromEntries(Object.entries(geometry).map(([k,v])=>[k,v.label])));
 module.exports = function studies({ send, sample, toolbar, state, click, tableTool, savePca, saveMds, saveShape, saveCategories }) {
   const views = new Map(),
     pending = new Map();
@@ -23,12 +23,14 @@ module.exports = function studies({ send, sample, toolbar, state, click, tableTo
         rev,
         selectedSlots,
         hasAnalysis,
+        activeWeights:s.project?.activeWeights, weightNames:s.project?.weightNames,
         rows: s.rows,
         owner: v.id,
         kind: v.kind,
         facet: v.facet,
-        ...(['categories','HISTOGRAM'].includes(v.kind)?{theme:s.theme}:{}),
-        probe: process.env.GEODA_M5 === '1' || process.env.GEODA_BOOK20 === '1',
+        ...(['weights22','categories','HISTOGRAM','timeEditor','timePlayer'].includes(v.kind)?{theme:s.theme}:
+          s.theme.time?{theme:{time:s.theme.time}}:{}),
+        probe: process.env.GEODA_M5 === '1' || process.env.GEODA_BOOK20 === '1' || process.env.GEODA_BOOK21 === '1' || process.env.GEODA_BOOK22 === '1',
       });
   }
   function cancel(v) {
@@ -45,16 +47,17 @@ module.exports = function studies({ send, sample, toolbar, state, click, tableTo
     if (!state() || !Object.hasOwn(labels, kind) || !toolbar()) return;
     if (kind === 'spatial-open') return click(kind);
     const area = screen.getDisplayMatching(toolbar().getBounds()).workArea;
-    const width = Math.min(area.width, 1090),
-      height = Math.min(area.height - 210, 716);
+    const player = kind === 'timePlayer';
+    const width = Math.min(area.width, player ? 500 : 1090),
+      height = Math.min(area.height - 210, player ? 400 : 716);
     const win = new BrowserWindow({
       title: labels[kind] + ' · ' + state().name,
       width,
       height,
       x: area.x + Math.max(0, Math.round((area.width - width) / 2) + ((views.size % 4) - 2) * 20),
       y: area.y + 206,
-      minWidth: 680,
-      minHeight: 420,
+      minWidth: player ? 412 : 680,
+      minHeight: player ? 350 : 420,
       webPreferences: {
         preload: path.join(__dirname, 'study-preload.cjs'),
         contextIsolation: true,
@@ -81,7 +84,8 @@ module.exports = function studies({ send, sample, toolbar, state, click, tableTo
         Menu.buildFromTemplate(kind === 'conditional' ? facets() : items(groups.Clusters)).popup({
           window: toolbar(),
         });
-      } else if (kind==='categories') open(kind,facet==='save'?'save':'edit');
+      } else if (kind==='time') { open('timeEditor'); open('timePlayer'); }
+      else if (kind==='categories') open(kind,facet==='save'?'save':'edit');
       else open(kind);
     }
   });
@@ -91,8 +95,10 @@ module.exports = function studies({ send, sample, toolbar, state, click, tableTo
   });
   ipcMain.handle('study-query', (e, epoch, spec) => {
     const v = find(e);
+    const weights=v?.kind==='weights22' && v.epoch===epoch && state()?.epoch===epoch;
+    if(weights && !v.busy && spec?.model==='weights_field') return saveMds(epoch,spec);
     const category=v?.kind==='categories' && v.epoch===epoch && state()?.epoch===epoch;
-    if (spec?.model==='plot_selection' && ['HISTOGRAM','box','SCATTER'].includes(v?.kind) &&
+    if (spec?.model==='plot_selection' && ['HISTOGRAM','box','SCATTER','bubble','pcp','3d','conditional'].includes(v?.kind) &&
         !v.busy && v.epoch===epoch && state()?.epoch===epoch) return tableTool('indicator');
     if (category && !v.busy && spec?.model==='save_categories') return saveCategories(epoch,spec.categories);
     if (v && Object.hasOwn(geometry,v.kind) && !v.busy && v.epoch===epoch && state()?.epoch===epoch) {
@@ -100,9 +106,11 @@ module.exports = function studies({ send, sample, toolbar, state, click, tableTo
           v.kind==='thiessen' && spec.method==='thiessen')) return saveShape(epoch,spec);
       if(spec?.model==='shape_fields' && v.kind!=='tree') return saveMds(epoch,spec);
     }
+    if (spec?.model==='save_multivariate' && ['bubble','pcp','conditional'].includes(v?.kind) && !v.busy &&
+        v.epoch===epoch && state()?.epoch===epoch) return saveMds(epoch,spec);
     if (spec?.model==='save_rates' && v && Object.hasOwn(rateTools,v.kind) && !v.busy &&
         v.epoch===epoch && state()?.epoch===epoch) return saveMds(epoch,spec);
-    if (spec?.model==='save_mds' && ['mds','tsne','ward','kmeans','kmedians','pam','spectral'].includes(v?.kind) && !v.busy &&
+    if (spec?.model==='save_mds' && ['mds','tsne','ward','kmeans','kmedians','pam','spectral','scmeans','makespatial','schc','skater','redcap','azp','maxp'].includes(v?.kind) && !v.busy &&
         v.epoch===epoch && state()?.epoch===epoch)
       return saveMds(epoch,spec);
     if (spec?.model==='save_colocation' && v?.kind==='colocation' && !v.busy &&
@@ -113,8 +121,10 @@ module.exports = function studies({ send, sample, toolbar, state, click, tableTo
     if (
       !v ||
       state()?.epoch !== epoch ||
-      (!(category && ['category_preview','category_edit','category_sources'].includes(spec?.model)) &&
-        !['ols', 'lag', 'error', 'kmeans', 'kmedians', 'ward', 'lowess', 'scatter', 'matrix', 'data', 'distribution', 'geometry', 'statmap', 'spatial_tool', 'cluster_tool'].includes(spec?.model))
+      (!(['timeEditor','timePlayer'].includes(v.kind) && ['time_edit','time_table'].includes(spec?.model)) &&
+        !(weights && spec?.model==='weights_edit') &&
+        !(category && ['category_preview','category_edit','category_sources'].includes(spec?.model)) &&
+        !['weights22','ols', 'lag', 'error', 'kmeans', 'kmedians', 'ward', 'lowess', 'averages', 'scatter', 'matrix', 'data', 'distribution', 'multivariate', 'geometry', 'statmap', 'spatial_tool', 'cluster_tool'].includes(spec?.model))
     )
       throw Error('Unavailable study');
     if (v.busy) throw Error('Please wait for the current calculation.');
@@ -122,7 +132,9 @@ module.exports = function studies({ send, sample, toolbar, state, click, tableTo
     return new Promise((resolve, reject) => {
       const request = ++serial;
       pending.set(request, { v, resolve, reject });
-      if(spec.model==='category_edit') send({op:'categories',epoch,request,edit:spec.edit??null});
+      if(spec.model==='weights_edit') send({op:'weights22',epoch,request,edit:spec.edit});
+      else if(spec.model==='time_edit') send({op:'time',epoch,request,edit:spec.edit??null});
+      else if(spec.model==='category_edit') send({op:'categories',epoch,request,edit:spec.edit??null});
       else send({ op: 'study', request, epoch, spec });
     }).finally(() => {
       v.busy = false;
@@ -177,7 +189,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, tableTo
       },
       { role: 'editMenu' },
       { label: 'Tools', submenu: [
-        { label: 'Weights Manager', click: () => click('spatial-open') },
+        { label:'Weights Manager', id:'weights22', click: () => open('weights22') },
         {label:'Shape', submenu:[tool('Points from Table','points'), tool('Create Grid','grid')]},
         tool('Spatial Join','join'), tool('Dissolve','spatial'),
       ] },
@@ -234,6 +246,13 @@ module.exports = function studies({ send, sample, toolbar, state, click, tableTo
   return {
     views,
     open,
+    tableWeights(epoch,options,win){
+      return new Promise((resolve,reject)=>{
+        const request=++serial;
+        pending.set(request,{v:{win},resolve,reject});
+        send({op:'study',request,epoch,spec:{model:'weights22',options}});
+      });
+    },
     tableRates(epoch,settings,win) {
       const spec=calculatorSpec(settings);
       return new Promise((resolve,reject)=>{

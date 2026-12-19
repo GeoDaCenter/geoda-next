@@ -111,4 +111,4 @@ async function visit19(h){
   }
   return report;
 }
-module.exports={visit19};
+module.exports={visit19,axes19};

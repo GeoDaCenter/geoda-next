@@ -39,6 +39,8 @@ struct Options {
     bound: f64,
     bound_field: String,
     initial_field: String,
+    initial_schc: bool,
+    statistics: bool,
     tabu: usize,
     cooling: f64,
     iterations: usize,
@@ -60,6 +62,8 @@ impl Default for Options {
             bound: 0.0,
             bound_field: String::new(),
             initial_field: String::new(),
+            initial_schc: false,
+            statistics: false,
             tabu: 10,
             cooling: 0.85,
             iterations: 50,
@@ -454,7 +458,6 @@ struct SearchState {
     floor: f64,
     values: Vec<f64>,
     epsilon: f64,
-    maxp: bool,
 }
 impl SearchState {
     fn new(ds: &Dataset, o: &Options) -> Result<Self, String> {
@@ -531,7 +534,9 @@ impl SearchState {
         Ok(Self {
             // Count vertex/edge visits, cost evaluations and snapshot
             // sizes. Weighted search effort still limits expensive settings.
-            budget: 600_000_000,
+            // Give explicitly requested multi-thousand-start searches more
+            // visits without lifting the existing budget on normal jobs.
+            budget: 600_000_000 * (o.starts.div_ceil(1000) as u64),
             seeds,
             epoch: 0,
             seen: vec![0; ds.keys.len()],
@@ -543,7 +548,6 @@ impl SearchState {
             floor: o.bound,
             values,
             epsilon: 1e-12,
-            maxp: o.k == 0,
         })
     }
     fn valid(&self, region: &Region, remove: Option<usize>) -> bool {
@@ -905,8 +909,7 @@ fn local(
                         // Max-p / AZPSA TrySwapSA also accepts a return to
                         // the saved optimum without consuming a random draw.
                         // Restrict ties to uphill reversals to avoid cycles.
-                        let restoring = work.maxp
-                            && temp > 0.0
+                        let restoring = temp > 0.0
                             && s.ss > best_ss + work.epsilon
                             && (s.ss + delta - best_ss).abs() <= work.epsilon;
                         let gain = s.ss + delta < best_ss - work.epsilon || restoring;
@@ -1008,14 +1011,21 @@ fn solve(ds: &Dataset, x: &[String], options: &Value, variable: bool) -> Result<
             "AZP needs 3–100,000 rows, 1–32 variables and 2–128 regions, fewer than rows".into(),
         );
     }
+    // Limit the total candidate-label storage to the previous worst case
+    // (100 starts × 100,000 rows), allowing the book's 9,999 small starts.
+    let max_starts = if variable {
+        (10_000_000 / n).min(9999)
+    } else {
+        100
+    };
     if o.seed > 9007199254740991
-        || !(1..=100).contains(&o.starts)
+        || !(1..=max_starts).contains(&o.starts)
         || !(1..=1000).contains(&o.tabu)
         || !(1..=1000).contains(&o.iterations)
         || !(0.0 < o.cooling && o.cooling < 1.0)
         || (o.search == Search::Tabu && o.iterations < 2)
     {
-        return Err("Check seed, starts (1–100), iterations, tabu length (1–1000), and cooling (0–1 exclusive)".into());
+        return Err(format!("Check seed, starts (1–{max_starts}), iterations, tabu length (1–1000), and cooling (0–1 exclusive)"));
     }
     let kind = match o.weights.as_str() {
         "queen" => Contiguity::Queen,
@@ -1041,6 +1051,24 @@ fn solve(ds: &Dataset, x: &[String], options: &Value, variable: bool) -> Result<
         ));
     }
     let mut work = SearchState::new(ds, &o)?;
+    if o.initial_schc {
+        if variable || !o.initial_field.is_empty() || o.starts != 1 {
+            return Err(
+                "SCHC initialization requires AZP with a single start and no other initial field."
+                    .into(),
+            );
+        }
+        let settings = json!({"method":"schc","linkage":"ward","weights":o.weights,"k":o.k,
+            "transform":options.get("transform").cloned().unwrap_or_else(||json!("zscore"))});
+        let mut ward = crate::cluster::regional21::run(ds, x, &settings, None)?;
+        let labels: Vec<usize> =
+            serde_json::from_value(ward["values"].take()).map_err(|e| e.to_string())?;
+        work.seeds = labels
+            .into_iter()
+            .enumerate()
+            .map(|(i, g)| (i, g - 1))
+            .collect();
+    }
     work.epsilon = 1e-12 * total.min(1.0);
     let (mut s, initial) = if variable {
         maxp::search(&data, &graph, &ids, count, &o, &mut work)?
@@ -1106,7 +1134,15 @@ fn solve(ds: &Dataset, x: &[String], options: &Value, variable: bool) -> Result<
                 .collect::<Vec<_>>());
         }
     }
-    Ok(json!({"values":labels,"groups":groups,"metrics":metrics}))
+    let mut response = json!({"values":labels,"groups":groups,"metrics":metrics});
+    if o.statistics {
+        let ids = labels.iter().map(|g| g - 1).collect::<Vec<_>>();
+        let mut summary = crate::cluster::spatial21::report(&data, x, &ids, ordered.len(), &graph)?;
+        response["statistics"] = summary["statistics"].take();
+        response["metrics"]["components"] = summary["metrics"]["components"].take();
+        response["metrics"]["totalSS"] = json!(total);
+    }
+    Ok(response)
 }
 
 #[cfg(test)]

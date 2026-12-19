@@ -72,7 +72,26 @@ pub fn fit(
     iterations: usize,
     delta: f64,
 ) -> Result<Vec<Option<f64>>, String> {
-    if names.len() != 2
+    if names.len() != 2 {
+        return Err("Choose X and Y".into());
+    }
+    fit_values(
+        &ds.numeric(&names[0]),
+        &ds.numeric(&names[1]),
+        span,
+        iterations,
+        delta,
+    )
+}
+
+pub(crate) fn fit_values(
+    a: &[f64],
+    b: &[f64],
+    span: f64,
+    iterations: usize,
+    delta: f64,
+) -> Result<Vec<Option<f64>>, String> {
+    if a.len() != b.len()
         || !(0.0 < span && span <= 1. && 0.01 <= delta && delta <= 1.)
         || iterations > 10
     {
@@ -80,7 +99,6 @@ pub fn fit(
             "Choose X and Y, span in (0,1], delta in [0.01,1] and up to 10 iterations".into(),
         );
     }
-    let (a, b) = (ds.numeric(&names[0]), ds.numeric(&names[1]));
     let mut ids: Vec<_> = (0..a.len())
         .filter(|&i| a[i].is_finite() && b[i].is_finite())
         .collect();

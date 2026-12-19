@@ -1,0 +1,188 @@
+{
+  "source": "https://lanselin.github.io/introbook_vol2/implementation-6.html",
+  "sha256": "5a0507d8f6ba77b8e14400d7e8f7d08c32f8916ff61ed439c505956667c47fcc",
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "rows": 300,
+  "choices": {
+    "neighbors": [
+      3,
+      6
+    ],
+    "sigma": [
+      0.707107,
+      3.477121,
+      6.703782
+    ]
+  },
+  "cases": {
+    "knn3": {
+      "sizes": [
+        150,
+        150
+      ],
+      "ari": 1,
+      "ratio": 0.04081289953265421,
+      "ncut": 0,
+      "components": 2,
+      "edges": 532,
+      "isolates": 0,
+      "eigenvalues": [
+        0,
+        0
+      ],
+      "cppEqualLabels": true,
+      "cppDifferencesAfterRelabeling": 0
+    },
+    "knn6": {
+      "sizes": [
+        241,
+        59
+      ],
+      "ari": 0.15292075514193426,
+      "ratio": 0.02535815868166269,
+      "ncut": 0.02283239800187245,
+      "components": 1,
+      "edges": 954,
+      "isolates": 0,
+      "eigenvalues": [
+        0,
+        0.0019407025374936437
+      ],
+      "cppEqualLabels": true,
+      "cppDifferencesAfterRelabeling": 0
+    },
+    "mutual3": {
+      "sizes": [
+        276,
+        24
+      ],
+      "ari": 0.024639645189109376,
+      "ratio": 0.006481449026114361,
+      "ncut": 0,
+      "components": 10,
+      "edges": 368,
+      "isolates": 3,
+      "eigenvalues": [
+        0,
+        0
+      ],
+      "cppEqualLabels": false,
+      "cppDifferencesAfterRelabeling": 139
+    },
+    "mutual6": {
+      "sizes": [
+        180,
+        120
+      ],
+      "ari": 0.6388404241041471,
+      "ratio": 0.014819005667826679,
+      "ncut": 0.012299604406340547,
+      "components": 1,
+      "edges": 846,
+      "isolates": 0,
+      "eigenvalues": [
+        0,
+        0.0003371338829210919
+      ],
+      "cppEqualLabels": true,
+      "cppDifferencesAfterRelabeling": 0
+    },
+    "sigma0.707107": {
+      "sizes": [
+        150,
+        150
+      ],
+      "ari": 0.04230812826249066,
+      "ratio": 0.3906898156860643,
+      "ncut": 0.41031711835673146,
+      "components": 1,
+      "edges": 44850,
+      "isolates": 0,
+      "eigenvalues": [
+        0,
+        0.23303924912857418
+      ],
+      "cppEqualLabels": true,
+      "cppDifferencesAfterRelabeling": 0
+    },
+    "sigma3.477121": {
+      "sizes": [
+        151,
+        149
+      ],
+      "ari": 0.024515432585319585,
+      "ratio": 0.3910421853153937,
+      "ncut": 0.9423048790127876,
+      "components": 1,
+      "edges": 44850,
+      "isolates": 0,
+      "eigenvalues": [
+        0,
+        0.9158957497619985
+      ],
+      "cppEqualLabels": true,
+      "cppDifferencesAfterRelabeling": 0
+    },
+    "sigma6.703782": {
+      "sizes": [
+        150,
+        150
+      ],
+      "ari": 0.02233020134228186,
+      "ratio": 0.39101670102468866,
+      "ncut": 0.986317166836663,
+      "components": 1,
+      "edges": 44850,
+      "isolates": 0,
+      "eigenvalues": [
+        0,
+        0.9790222873517468
+      ],
+      "cppEqualLabels": true,
+      "cppDifferencesAfterRelabeling": 0
+    },
+    "sigma0.08": {
+      "sizes": [
+        150,
+        150
+      ],
+      "ari": 1,
+      "ratio": 0.04081289953265421,
+      "ncut": 0.00008865647549762456,
+      "components": 1,
+      "edges": 41352,
+      "isolates": 0,
+      "eigenvalues": [
+        0,
+        0.00007905492161237857
+      ],
+      "cppEqualLabels": true,
+      "cppDifferencesAfterRelabeling": 0
+    },
+    "sigma0.07": {
+      "sizes": [
+        150,
+        150
+      ],
+      "ari": 1,
+      "ratio": 0.04081289953265421,
+      "ncut": 0.00001262010396257209,
+      "components": 1,
+      "edges": 37528,
+      "isolates": 0,
+      "eigenvalues": [
+        0,
+        0.000012203027611186256
+      ],
+      "cppEqualLabels": true,
+      "cppDifferencesAfterRelabeling": 0
+    }
+  },
+  "passed": true,
+  "selected": 150,
+  "saved": "CLspectral",
+  "cppExactPartitions": 8,
+  "nativeWasmIdentical": true,
+  "host": "Native, Wasm, React static markup",
+  "boundary": "Mutual 3 has 10 non-isolated components for k=2. Zero modes are nonunique. The eigenspectrum agrees but the partition differs from C++. No GUI interaction tested."
+}

@@ -85,6 +85,9 @@ export function Parameters({ kind, params, change, columns }) {
           ? kind === 'azp'
             ? 'Number of Regions'
             : 'Number of Clusters'
+          : k==='starts' && kind==='maxp' ? 'Number of Iterations'
+          : k==='starts' && kind==='azp' ? 'ARiSeL Re-runs'
+          : k==='iterations' && params.search==='sa' ? 'Maxit'
           : k === 'iterations' && params.search === 'tabu'
           ? 'ConvTabu'
           : labels[k]}
@@ -114,7 +117,7 @@ export function Parameters({ kind, params, change, columns }) {
 const palette = ['#227f89', '#a74970', '#6b67b5', '#c19235', '#277aa9', '#659144', '#8d5036', '#526181'];
 export const swatch = (i) => palette[i] || 'hsl(' + Math.round((i * 137.5) % 360) + ' 47% 46%)';
 
-export function Regions({ data, values, selected, onSelect, onPreview, onCancel, mode, medoids }) {
+export function Regions({ data, values, selected, onSelect, onPreview, onCancel, mode, medoids, children }) {
   const shapes = useMemo(() => buildGeometry(data.geometry), [data.geometry]);
   const brush = useMapBrush(shapes, { onSelect, onPreview, onCancel });
   if (!shapes.some(Boolean)) return null;
@@ -147,6 +150,7 @@ export function Regions({ data, values, selected, onSelect, onPreview, onCancel,
             </path>
           );
         })}
+        {children}
         {brush.overlay}
       </svg>
     </div>

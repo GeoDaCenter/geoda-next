@@ -1,0 +1,79 @@
+{
+  "passed": true,
+  "source": "assets/demo/Ceara.geojson",
+  "rows": 184,
+  "summary": {
+    "ceara_r": {
+      "density": 2.764650283553875,
+      "islands": 0,
+      "links": 936,
+      "max": 13,
+      "mean": 5.086956521739131,
+      "median": 5,
+      "min": 1,
+      "n": 184,
+      "symmetric": true,
+      "weighted": false
+    },
+    "ceara_q": {
+      "density": 2.9536862003780717,
+      "islands": 0,
+      "links": 1000,
+      "max": 13,
+      "mean": 5.434782608695652,
+      "median": 5,
+      "min": 1,
+      "n": 184,
+      "symmetric": true,
+      "weighted": false
+    },
+    "ceara_q2": {
+      "density": 6.55718336483932,
+      "islands": 0,
+      "links": 2220,
+      "max": 30,
+      "mean": 12.065217391304348,
+      "median": 11.5,
+      "min": 4,
+      "n": 184,
+      "symmetric": true,
+      "weighted": false
+    },
+    "ceara_q2i": {
+      "density": 9.51086956521739,
+      "islands": 0,
+      "links": 3220,
+      "max": 39,
+      "mean": 17.5,
+      "median": 17,
+      "min": 6,
+      "n": 184,
+      "symmetric": true,
+      "weighted": false
+    }
+  },
+  "thirteen": [
+    "2308708",
+    "2312205"
+  ],
+  "six": {
+    "4": 2,
+    "5": 12,
+    "6": 22
+  },
+  "expanded": [
+    1,
+    14,
+    40
+  ],
+  "spaceTime": {
+    "rows": 1710,
+    "links": 9918,
+    "id": "mun",
+    "periods": [
+      "2000",
+      "2010",
+      "2020"
+    ]
+  }
+}

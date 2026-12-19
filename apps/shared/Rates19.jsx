@@ -3,6 +3,7 @@ import {rateFields,rateTools,saveRates} from './rates19.cjs';
 import methods from './category18.json';
 
 const cases=[
+  {x:['DIS20','PTOT20'],classification:'box15',label:'Disability · 2020'},
   {x:['gdp','pop'],classification:'box15',label:'GDP per capita'},
   {x:['acu_zik_3q','pop_zikv'],classification:'geoquantile',label:'Zika incidence'},
 ];
@@ -86,7 +87,7 @@ export function RateResult({data,kind,fields,result,run,children,switchRate,...s
     setAt({left:Math.max(4,Math.min(e.clientX,window.innerWidth-228)),top:Math.max(4,Math.min(e.clientY,window.innerHeight-250))});
   }
   return <>
-    <strong data-rate-title="">{rateTools[kind]} {fields[0]} over {fields[1]}</strong>
+    <strong data-rate-title="">{rateTools[kind]} {fields[0]} over {fields[1]}{result.weightsName && ' · '+result.weightsName}</strong>
     <p data-rate-reference={reference}>
       {fields[0]} · {events.toLocaleString('en-US')}　/　{fields[1]} · {population.toLocaleString('en-US')}
       {'　'}Reference rate · {fmt(reference)}

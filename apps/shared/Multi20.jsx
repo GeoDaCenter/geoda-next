@@ -1,0 +1,289 @@
+import React,{useEffect,useMemo,useRef,useState} from 'react';
+import {Plot,style} from './Explore.jsx';
+import {ConditionalMap20} from './ConditionalMap20.jsx';
+import {useCube} from './Cube20.jsx';
+import {shortLabel} from './multiview20.mjs';
+import {Explore as titles} from './commands.json';
+import facets from './conditional.json';
+import themes from './category18.json';
+
+const styles=`
+.m20{position:relative}.m20 .xp-controls{max-height:38%;overflow:auto;flex-shrink:0}
+.m20 .xp-controls select{max-width:128px}.m20 input[type=range]{width:95px}
+.m20 .m20-options{position:absolute;z-index:8;right:12px;top:47px;background:white;border-radius:10px;
+box-shadow:0 5px 26px #0b284255;width:min(305px,95%);max-height:calc(100% - 60px);overflow:auto;
+display:grid;gap:9px;padding:14px;border:1px solid #d8e5ed}
+.m20 .m20-options label{justify-content:space-between}
+.m20 .m20-options button{max-width:none;text-align:left}
+.m20 .m20-legend{display:flex;overflow:auto;gap:5px;padding:6px 12px;flex-shrink:0}
+.m20 .m20-legend button{white-space:nowrap;max-width:none;display:flex;align-items:center;gap:5px}
+.m20 .m20-legend i{width:12px;height:12px;display:inline-block;border:1px solid #0002;border-radius:3px}
+.m20 .m20-error{color:#932e24;padding:2px 14px}
+.m20 .m20-cube{display:flex;flex-wrap:wrap;gap:6px 12px;width:100%;align-items:center;justify-content:space-between}
+.m20 .m20-cube div{display:grid;gap:1px}.m20 .m20-cube label{justify-content:space-between}
+.m20 .m20-handle{position:absolute;z-index:3;left:6px;padding:0;width:17px;min-height:17px;height:17px;
+border-radius:50%;border:2px solid #007671;background:#e0f7f6;cursor:ns-resize;touch-action:none}
+`;
+const chapter=['peduc_20','pserv_20','pepov_20'];
+const methods={none:'Themeless',...themes};
+const splitMethods={none:'No condition',...themes};
+const spec=(field,method,k)=>method==='none'?null:{field,method,k:
+  ['stddev','box15','box30','percentile'].includes(method)?6:method==='unique'?5:k};
+const isDefault=(cols,fields)=>fields.every(f=>cols.includes(f));
+function chooseFields(kind,columns,data,facet){
+  const fields=kind==='conditional'?facet==='map'?['ppov_20','pfood_20','peduc_20','pheal_20']:
+    facet==='box'?['pheal_20','pfood_20','Region','ALTID']:['peduc_20','pfood_20','pch12','ALTID']:
+    kind==='pcp'?[...chapter,'pss_20']:chapter;
+  if(isDefault(columns,fields))return fields;
+  return Array.from(new Set([data.x,data.y,...columns])).filter(n=>columns.includes(n)).slice(0,fields.length);
+}
+function Select({label,options,value,change,visible=label,...attrs}){
+  const items=Array.isArray(options)?options.map(v=>[v,v]):Object.entries(options);
+  return <label>{visible}<select aria-label={label} value={value} onChange={e=>change(e.target.value)} {...attrs}>
+    {items.map(([id,text])=><option key={id} value={id}>{text}</option>)}
+  </select></label>;
+}
+function Classification({label,method,change,k,count,split}){
+  return <>
+    <Select label={label} options={split?splitMethods:methods} value={method} change={change}/>
+    {method.startsWith('geo')&&<Select visible="Classes" label={label+' classes'} value={k}
+      options={[2,3,4,5,6,7,8,9,10]} change={v=>count(+v)}/>}
+  </>;
+}
+function AxisHandles({names,reorder}){
+  const drag=useRef(null);
+  function move(e){
+    if(!drag.current)return;
+    const {y,height}=e.currentTarget.parentElement.getBoundingClientRect();
+    const pos=(e.clientY-y-32)/(height-65);
+    drag.current.to=Math.max(0,Math.min(names.length-1,Math.round(pos*(names.length-1))));
+    e.currentTarget.style.transform='translateY('+(e.clientY-drag.current.y)+'px)';
+  }
+  function end(e,cancel){
+    e.currentTarget.style.transform='';
+    const d=drag.current;drag.current=null;
+    if (!cancel&&d&&d.from!==d.to)reorder(d.from,d.to);
+  }
+  return names.map((name,index)=><button className="m20-handle" key={name} data-handle={index}
+    style={{top:'calc(23px + (100% - 65px) * '+(index/(names.length-1))+')'}}
+    aria-label={'Move axis '+name} title="Drag or use arrow keys to reorder axes"
+    onPointerDown={e=>{
+      e.stopPropagation();if(e.isTrusted)e.currentTarget.setPointerCapture(e.pointerId);
+      drag.current={from:index,to:index,y:e.clientY};
+    }} onPointerMove={move} onPointerUp={e=>end(e,false)} onPointerCancel={e=>end(e,true)}
+    onKeyDown={e=>{
+      const step=e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0;
+      if(step&&names[index+step]){e.preventDefault();reorder(index,index+step);}
+    }}/>);
+}
+function Legend({color,selected,onSelect}){
+  const chosen=new Set(selected);
+  const slots=color.theme.legend.map(()=>[]);
+  color.classes.forEach((c,i)=>slots[c].push(i));
+  return <div className="m20-legend" aria-label={color.theme.field}>
+    {color.theme.legend.map(({label,count,color},i)=>
+      <button key={i} data-multi-class={i} data-count={count} title={label} disabled={!count}
+        aria-pressed={!!count&&chosen.size===count&&slots[i].every(slot=>chosen.has(slot))}
+        onClick={e=>onSelect(slots[i],e.shiftKey?'add':e.altKey?'subtract':e.ctrlKey||e.metaKey?'toggle':'replace')}>
+        <i style={{background:color}}/>{shortLabel(label)} · {count}
+      </button>)}
+  </div>;
+}
+function Panels({result,onSelect}){
+  return <div className="m20-legend" aria-label="Conditioned panels">
+    {result.panels.map(({slots,fit,box},i)=>
+      <button key={i} data-panel={i} data-count={slots.length} data-median={box?.median}
+        data-slope={fit?.slope.value} data-prob={fit?.slope.p} disabled={!slots.length}
+        onClick={()=>onSelect(slots,'replace')}>
+        {i+1} · n = {slots.length}
+        {box?' · median '+(+box.median.toPrecision(4)):''}
+        {fit?.slope.p!=null?' · p = '+(+fit.slope.p.toPrecision(3)):''}
+      </button>)}
+  </div>;
+}
+
+export function Multi20({kind,data,initialFacet='scatter',selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
+  const pc=kind==='pcp',bubble=kind==='bubble',cube3=kind==='3d',conditional=kind==='conditional';
+  const cols=useMemo(()=>Object.keys(data.columns),[data.columns]);
+  const [names,setNames]=useState(()=>chooseFields(kind,cols,data,initialFacet));
+  const [facet,setFacet]=useState(initialFacet);
+  const [standard,setStandard]=useState(false),[hinge,setHinge]=useState(1.5);
+  const [regression,setRegression]=useState(true);
+  const [constant,fix]=useState(names.length<3);
+  const [colorField,setColorField]=useState(bubble?names[2]||names[0]:names[0]);
+  const [theme,setTheme]=useState(bubble?'stddev':conditional?'box15':'none');
+  const [k,setK]=useState(6);
+  const [hm,setHm]=useState(initialFacet==='box'&&names[2]==='Region'?'unique':'geoquantile');
+  const [vm,setVm]=useState(names.length<4||initialFacet==='box'&&names[2]==='Region'?'none':'geoquantile');
+  const [hk,setHk]=useState(initialFacet==='map'?2:3),[vk,setVk]=useState(initialFacet==='map'?2:3);
+  const [scale,setScale]=useState(1),[opacity,alpha]=useState(.56);
+  const [shape,setShape]=useState('rectangle'),[point,ink]=useState(bubble?'#158866':'#2c74b0');
+  const [panel,show]=useState(false),[status,toggleStatus]=useState(true);
+  const [field,name]=useState('CATEGORIES'),[error,warn]=useState('');
+  const [answer,setAnswer]=useState(null);
+  const popup=useRef(),exportPlot=useRef(),queue=useRef(Promise.resolve()),executor=useRef();
+  executor.current=run;
+  const micromap=conditional&&facet==='map';
+  const cube=useCube({data,names:cube3?names:[],selected,onSelect,onPreview,onCancel});
+  const min=cube3||conditional?3:2;
+  const ready=names.length>=min;
+  const request=useMemo(()=>{
+    if(!ready)return null;
+    const color=spec(micromap?names[0]:colorField,theme,k);
+    const x=conditional?names.slice(0,facet==='scatter'?2:1):bubble&&constant?names.slice(0,2):names;
+    const options=conditional?{facet,horizontal:spec(names[2],hm,hk),vertical:spec(names[3],vm,vk),
+      color:micromap?color:null}:cube3?{neighbors:cube.neighbors,distances:cube.distances}:{color};
+    return {model:'multivariate',method:kind,x,options};
+  },[kind,conditional,cube3,bubble,constant,names,theme,colorField,k,hm,vm,hk,vk,facet,micromap,ready,cube.neighbors,cube.distances]);
+  useEffect(()=>{
+    if(!request)return;
+    let stale=false;
+    queue.current=queue.current.then(async()=>{
+      if(stale)return;
+      try{
+        const result=await executor.current(request);
+        if(!stale)setAnswer({request,result});
+      }catch(e){if(!stale)setAnswer({request,error:e.message});}
+    });
+    return ()=>{stale=true};
+  },[request]);
+  const current=answer?.request===request;
+  const result=answer?.result;
+  const options=useMemo(()=>result&&({
+    kind,columns:data.columns,names:answer.request.x,result,hinge,facet:answer.request.options.facet,
+    standard,angles:cube.angles,zoom:cube.zoom,projectTo:cube.projectTo,radius:cube.radius,quality:cube.quality,
+    point,scale,opacity,shape,regression,contextMenu:true
+  }),[answer,kind,data.columns,result,hinge,standard,cube.angles,cube.zoom,cube.projectTo,cube.radius,cube.quality,point,scale,opacity,shape,regression]);
+  useEffect(()=>{
+    if(!panel)return;
+    const close=e=>{if(!popup.current?.contains(e.target)&&!e.target.closest('[data-multi-options]'))show(false);};
+    window.addEventListener('pointerdown',close,true);
+    return ()=>window.removeEventListener('pointerdown',close,true);
+  },[panel]);
+  function change(index,value){
+    if(cube3)cube.clear();
+    const next=names.slice(),prev=next.indexOf(value);
+    if(pc&&prev>=0)next[prev]=next[index];
+    next[index]=value;
+    setNames(next);
+  }
+  function reorder(a,b){
+    const next=names.slice();
+    const [moved]=next.splice(a,1);next.splice(b,0,moved);setNames(next);
+  }
+  async function act(action){
+    show(false);warn('');
+    try{
+      if(action==='selection')return await run({model:'plot_selection'});
+      if(action==='categories'){
+        if(!field.trim())throw Error('Enter a new field name.');
+        const {classes,theme}=result.color;
+        const values=classes.map(i=>theme.legend[i].label==='No data'?null:i+1);
+        return await run({model:'save_multivariate',keys:data.keys,fields:[{field:field.trim(),values}]});
+      }
+      const image=exportPlot.current();
+      if(action==='copy'){
+        if(!navigator.clipboard?.write||!window.ClipboardItem)throw Error('Clipboard unavailable.');
+        await navigator.clipboard.write([new ClipboardItem({'image/png':image})]);
+      }else{
+        const url=URL.createObjectURL(await image),a=document.createElement('a');
+        a.href=url;a.download=titles[kind]+'.png';a.click();
+        setTimeout(()=>URL.revokeObjectURL(url),1000);
+      }
+    }catch(e){warn(e.message);}
+  }
+  const classify=<Classification label="Classification Themes" method={theme} change={v=>{if(micromap&&v==='none')return;setTheme(v)}}
+    k={k} count={setK}/>;
+  const size=<label>Adjust Bubble Size<input type="range" aria-label="Adjust Bubble Size"
+    data-bubble-scale="" min=".1" max="2" step=".05" value={scale} onChange={e=>setScale(+e.target.value)}/></label>;
+  const classes=result?.color;
+  return <div data-explore={kind} className="xp-root m20" aria-busy={!!request&&!current}
+    onContextMenu={e=>{e.preventDefault();show(true)}} onKeyDown={e=>{if(e.key==='Escape')show(false)}}
+    {...(cube3?cube.bind:{})}>
+    <style>{style+styles}</style>
+    <div className="xp-row">
+      <div className="xp-title">{titles[kind]}</div>
+      <div className="xp-file">{data.name}</div>
+      <span className="xp-count">{selected.length} / {data.keys.length} selected</span>
+      <button data-multi-options="" aria-expanded={panel} onClick={()=>show(!panel)}>Options ▾</button>
+      {onClose&&<button onClick={onClose} aria-label="Close plot">Close</button>}
+    </div>
+    {!ready?<div className="xp-empty">Choose a layer with at least {min} numeric variables.</div>:<>
+      <div className="xp-row xp-controls">
+        {names.map((n,j)=>{
+          if((conditional&&j===1&&facet!=='scatter')||(bubble&&j===2))return null;
+          const label=pc?'Axis '+(j+1):conditional?['X','Y','Columns','Rows'][j]:'XYZ'[j];
+          return <Select key={j} data-field={j} label={label} visible={pc?j+1:label} options={cols} value={n}
+            change={v=>change(j,v)}/>;
+        })}
+        {bubble&&<>
+          <Select label="Bubble Size" data-field={2} options={{'':'Constant',...Object.fromEntries(cols.map(c=>[c,c]))}}
+            value={constant?'':names[2]} change={v=>{fix(!v);if(v)change(2,v)}}/>
+          <Select label="Bubble Color" data-field={3} options={cols} value={colorField} change={setColorField}/>
+          {size}{classify}
+        </>}
+        {cube3&&cube.controls}
+        {pc&&<>
+          <button disabled={names.length>=Math.min(cols.length,32)}
+            onClick={()=>setNames([...names,cols.find(v=>!names.includes(v))])}>+ Axis</button>
+          <button disabled={names.length<=2} onClick={()=>setNames(names.slice(0,-1))}>− Axis</button>
+          <label><input type="checkbox" checked={standard} onChange={e=>setStandard(e.target.checked)}/>Standardized data</label>
+          <Select label="Color by" value={colorField} change={setColorField} options={cols}/>
+          {classify}
+        </>}
+        {conditional&&<>
+          <Select label="Plot" value={facet} options={facets} change={setFacet}/>
+          <Classification split label="Horizontal Bins Breaks" method={hm} change={setHm} k={hk} count={setHk}/>
+          {names[3]&&<Classification split label="Vertical Bins Breaks" method={vm} change={setVm} k={vk} count={setVk}/>}
+          {facet==='box'&&<Select label="Hinge" options={[1.5,3]} value={hinge} change={v=>setHinge(+v)}/>}
+          {facet==='scatter'&&<label><input type="checkbox" checked={regression}
+            onChange={e=>setRegression(e.target.checked)}/>Linear Smoother</label>}
+          {micromap&&classify}
+        </>}
+      </div>
+      {error&&<p className="m20-error" role="alert">{error}</p>}
+      {(!result||!current&&micromap)?<div className="xp-empty" role={answer?.error?'alert':'status'}>
+        {answer?.error||'Calculating…'}</div>:<>
+        {classes&&<Legend color={classes} {...{selected,onSelect}}/>}
+        {cube3&&result.pairs.length>0&&<div className="m20-legend" aria-label="Nearest pairs">
+          {result.pairs.map(({slots,distance,dimensions,grid})=><button key={dimensions}
+            data-nearest={dimensions} title={slots.map(i=>data.keys[i]).join(' ↔ ')}
+            onClick={()=>onSelect(slots,'replace')}>
+            {dimensions}D · {grid} grid points · min {+distance.toPrecision(5)}
+          </button>)}
+        </div>}
+        {conditional&&<Panels {...{result,onSelect}}/>}
+        {micromap?<ConditionalMap20 {...{data,result,selected,onSelect,onPreview,onCancel}}/>:
+          <Plot {...{options,data,selected,onSelect,onPreview,onCancel,exportPlot}} probe={Boolean(onStatistics)}
+            rotate={cube3&&cube.rotate} setAngles={cube.setAngles}
+            overlay={cube3?cube.overlay(result):undefined}>
+            {pc&&<AxisHandles names={names} reorder={reorder}/>}
+          </Plot>}
+      </>}
+      {status&&<div className="xp-foot">
+        <span>Linked selection</span>
+        {pc?'Drag a handle to reorder axes':cube3&&cube.rotate?'Drag to rotate · Scroll to zoom':'Drag inside a selection to move it'}
+        <button disabled={!selected.length} onClick={()=>{cube.clear();onSelect([],'replace')}}>Clear</button>
+      </div>}
+    </>}
+    {panel&&<div className="m20-options" ref={popup} role="dialog" aria-label="Plot options">
+      {bubble&&size}
+      {(bubble||pc||micromap)&&classify}
+      {classes&&<>
+        <label>New field<input data-save-name="" style={{width:130}} value={field} onChange={e=>name(e.target.value)}/></label>
+        <button disabled={!current} onClick={()=>act('categories')}>Save Categories</button>
+      </>}
+      {cube3&&cube.options}
+      {!micromap&&<label>Color<input type="color" value={point} onChange={e=>ink(e.target.value)}/></label>}
+      {bubble&&<label>Fill opacity <input data-fill-opacity="" type="range" min="0" max="1" step=".01" value={opacity}
+        onChange={e=>alpha(+e.target.value)}/></label>}
+      {!micromap&&<Select label="Selection Shape" options={{rectangle:'Rectangle',circle:'Circle',line:'Line'}} value={shape} change={setShape}/>}
+      <label><input type="checkbox" checked={status} onChange={e=>toggleStatus(e.target.checked)}/>Show Status Bar</label>
+      <button disabled={!selected.length} onClick={()=>act('selection')}>Save Selection</button>
+      {!micromap&&<>
+        <button disabled={!current||!result} onClick={()=>act('copy')}>Copy Image to Clipboard</button>
+        <button disabled={!current||!result} onClick={()=>act('image')}>Save Image As…</button>
+      </>}
+    </div>}
+  </div>;
+}

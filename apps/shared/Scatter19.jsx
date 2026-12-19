@@ -1,5 +1,6 @@
 import React,{useState,useEffect,useMemo,useRef} from 'react';
 import {Plot,style} from './Explore.jsx';
+import {groupOf,groupedFields} from './time20.mjs';
 
 const initial = {fixed:true,regimes:true,statistics:true,origin:true,status:true,
   linear:true,lowess:false,standard:false,shape:'rectangle',
@@ -87,10 +88,25 @@ function Statistics({fit,v}) {
   </div>;
 }
 
-export function Scatter19({data,selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
+export function Scatter19({data,time,selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
   const fields=useMemo(()=>Object.keys(data.columns),[data.columns]);
   const [names,setNames]=useState(()=>Array.from(new Set([data.x,data.y,...fields].filter(x=>fields.includes(x)))).slice(0,2));
   const [v,set]=useState(initial), [menu,show]=useState(false);
+  const periods=groupedFields(fields,time).map(([key])=>groupOf(time,key)?.name||key);
+  function axis(i,value) {
+    const group=time?.groups.find(g=>g.name===value);
+    const source=group?.fields[time.index]||value;
+    setNames(old=>old.map((n,j)=>j===i?source:n));
+  }
+  // GeoDa I Fig. 9.9. Player steps affect only dependent Y, so the
+  // independent reference year stays fixed until explicitly changed.
+  useEffect(()=>{
+    if(!time)return;
+    setNames(old=>{
+      const next=groupOf(time,old[1])?.fields[time.index];
+      return !next||next===old[1]?old:[old[0],next];
+    });
+  },[time?.index]);
   const [computed,update]=useState(null), [smooth,curve]=useState(null),[error,warn]=useState('');
   const queue=useRef(Promise.resolve()), submit=useRef(run), exportPlot=useRef(null);
   submit.current=run;
@@ -164,10 +180,21 @@ export function Scatter19({data,selected,onSelect,onPreview,onCancel,onClose,run
     onContextMenu={e=>{e.preventDefault();show(true);}}>
     <style>{style+css}</style>
     <header className="xp-row"><b className="xp-title">Scatter Plot</b>
-      {names.map((name,i)=><label key={i}>{i?'Y':'X'}
-        <select aria-label={'Scatter Plot '+(i?'Y':'X')} value={name} onChange={e=>setNames(names.map((n,j)=>j===i?e.target.value:n))}>
-          {fields.map(n=><option key={n}>{n}</option>)}
-        </select></label>)}
+      {names.map((name,i)=>{
+        const group=groupOf(time,name),title=i?'Y':'X';
+        return <React.Fragment key={i}>
+          <label>{title}
+            <select aria-label={'Scatter Plot '+title} value={group?.name||name} onChange={e=>axis(i,e.target.value)}>
+              {periods.map(n=><option key={n}>{n}</option>)}
+            </select>
+          </label>
+          {group && <label>Time
+            <select aria-label={'Scatter Plot '+title+' Time'} value={name} onChange={e=>axis(i,e.target.value)}>
+              {group.fields.map((f,j)=><option key={f} value={f}>{time.labels[j]}</option>)}
+            </select>
+          </label>}
+        </React.Fragment>;
+      })}
       <button aria-label="Swap X and Y" onClick={()=>setNames([...names].reverse())}>⇄</button>
       <span className="xp-count">{selected.length} / {data.keys.length} selected</span>
       <button aria-expanded={menu} onClick={()=>show(!menu)}>Options</button>

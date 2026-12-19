@@ -9,10 +9,9 @@ function pageClient({ epoch, rev, pageFlags }) {
   if (!pageFlags) return client;
   let receive;
   return {
-    sql: client.sql,
-    rates: client.rates,
-    apply: client.apply,
-    selectSlots: client.selectSlots,
+    // Cached flags only replace the matching page request. Preserve every
+    // other table action, including weights, menu commands and exports.
+    ...client,
     onPage(callback) {
       receive = callback;
       return client.onPage(callback);

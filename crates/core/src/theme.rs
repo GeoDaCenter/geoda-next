@@ -64,6 +64,7 @@ pub struct Theme {
     pub colors: Vec<[u8; 3]>,
     pub breaks: Vec<f64>,
     pub(crate) profiles: Vec<Definition>,
+    pub time: Option<crate::time20::Config>,
     classes: Vec<u8>,
     columns: Vec<String>,
     legend: Vec<Value>,
@@ -382,6 +383,7 @@ impl Theme {
             colors,
             classes: assignments,
             profiles,
+            time: None,
             breaks,
             columns,
             legend,
@@ -409,6 +411,9 @@ impl Theme {
     pub fn metadata(&self) -> Value {
         let mut data = json!({"x":self.x,"y":self.y,"field":self.field,"method":self.method,"k":self.k,
            "columns":self.columns,"breaks":self.breaks,"legend":self.legend});
+        if let Some(time) = &self.time {
+            data["time"] = json!(time);
+        }
         if !self.profiles.is_empty() {
             data["profiles"] = json!(self.profiles);
         }

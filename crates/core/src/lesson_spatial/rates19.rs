@@ -62,6 +62,16 @@ pub(super) fn rates(
     fields: &[String],
     options: &Options,
 ) -> Result<Value, String> {
+    smooth(method, ds, fields, options, None)
+}
+
+pub(super) fn smooth(
+    method: &str,
+    ds: &Dataset,
+    fields: &[String],
+    options: &Options,
+    saved: Option<&[Vec<usize>]>,
+) -> Result<Value, String> {
     let scale = if method == "risk" {
         1.
     } else {
@@ -92,8 +102,12 @@ pub(super) fn rates(
     if method == "risk" && global.0 == 0. {
         return Err("Excess risk requires positive total events".into());
     }
-    let neighbors = if matches!(method, "spatialrate" | "spatialeb") {
-        Some(Weights::build(ds, Contiguity::Queen)?.neighbors)
+    let fallback;
+    let neighbors = if saved.is_some() {
+        saved
+    } else if matches!(method, "spatialrate" | "spatialeb") {
+        fallback = Weights::build(ds, Contiguity::Queen)?;
+        Some(fallback.neighbors.as_slice())
     } else {
         None
     };
@@ -101,11 +115,13 @@ pub(super) fn rates(
     if method != "rate" {
         for (i, value) in first.iter_mut().enumerate() {
             let (mu, var) = if let Some(graph) = &neighbors {
-                if graph[i].is_empty() {
-                    return Err(format!("Row {} has no Queen neighbors", ds.keys[i]));
-                }
+                // §12.4 GeoDa rate maps use connectivity only, even for
+                // continuous weights. Count the focal row exactly once.
                 let mut hood = vec![i];
-                hood.extend_from_slice(&graph[i]);
+                hood.extend(graph[i].iter().copied().filter(|&j| j != i));
+                if hood.len() == 1 {
+                    return Err(format!("Row {} has no neighbors", ds.keys[i]));
+                }
                 sample.moments(&hood)?
             } else {
                 global

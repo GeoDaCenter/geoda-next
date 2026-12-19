@@ -31,7 +31,7 @@ def once(src, old_text, new_text):
     return src.replace(old_text, new_text)
 
 
-def compile_reference():
+def compile_reference(driver=None):
     # Keep the same CMake compile and link options, with no bundle/copy steps.
     commands = json.loads((build / "compile_commands.json").read_text())
     entry = next(c for c in commands if c["file"].endswith("/Explore/LisaCoordinator.cpp"))
@@ -57,7 +57,7 @@ def compile_reference():
         parts.append(panel[start:end].replace("RandomizationPanel::",""))
     call = "rng->Perm(undefs, num_obs, perm, theRands);"
     methods = once("\n".join(parts),call,call+"\nfor(int j=0;j<num_obs;j++) fingerprint(hash,perm[j]);")
-    driver = Path(__file__).with_name("legacy.cpp.in").read_text()
+    driver = driver or Path(__file__).with_name("legacy.cpp.in").read_text()
     ref = compile_file("reference.cpp",once(driver,"// ORIGINAL_PANEL_METHODS",methods))
     cmds = subprocess.check_output(["ninja","-C",str(build),"-t","commands","geoda"],text=True)
     link = shlex.split(cmds.splitlines()[-1].split("&&")[1])

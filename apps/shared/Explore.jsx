@@ -1,5 +1,6 @@
 import { arm, advance, inside } from './rectangle.mjs';
 import { plotGPU } from './plot-gpu.mjs';
+import { cubeScene,bubbleScene,conditionalScene,swatch,strokeHit } from './multiview20.mjs';
 import conditional from './conditional.json';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
@@ -30,8 +31,10 @@ export function boxStats(values, hinge = 1.5) {
 const titles = {
   box: 'Box Plot',
   HISTOGRAM: 'Histogram',
+  timebox: 'Box Plot over Time',
   SCATTER: 'Scatter Plot',
   pcp: 'Parallel Coordinate Plot',
+  bubble: 'Bubble Chart',
   matrix: 'Scatter Plot Matrix',
   conditional: 'Conditional Plot',
   '3d': '3D Scatter Plot',
@@ -62,13 +65,6 @@ function domain(v) {
   return [min, max];
 }
 const unit = (x, [a, b]) => (x - a) / (b - a);
-function cuts(v) {
-  const sorted = v.filter(finite).sort((a, b) => a - b);
-  return [1, 2].map((k) => sorted[Math.ceil((sorted.length * k) / 3) - 1]);
-}
-const bucket = (v, [lo, hi]) => (v <= lo ? 0 : v <= hi ? 1 : 2);
-const groupLabel = (k, [lo, hi]) => ['≤ ' + fmt(lo), fmt(lo) + ' – ' + fmt(hi), '> ' + fmt(hi)][k];
-
 // A single display list supplies both visible marks and brush targets. Matrix
 // duplicates and histogram bins resolve to sets of immutable source slots.
 export function makeScene(ctx, W, H, opts) {
@@ -78,7 +74,8 @@ export function makeScene(ctx, W, H, opts) {
   const ranges = vars.map(domain);
   // A four-variable matrix draws twelve point marks per row. Keep dense
   // geometry in typed arrays, with one exact source slot per mark.
-  const multiplier = kind === 'matrix' ? vars.length * (vars.length - 1) : ['pcp','HISTOGRAM'].includes(kind) ? 0 : 1;
+  const multiplier = kind === 'matrix' ? vars.length * (vars.length - 1) :
+    kind === 'timebox' ? vars.length : ['pcp','HISTOGRAM'].includes(kind) ? 0 : 1;
   const capacity = a.length * multiplier;
   const points = {
     count: 0,
@@ -186,7 +183,7 @@ export function makeScene(ctx, W, H, opts) {
   }
   const ids = Array.from({ length: a.length }, (_, i) => i);
   const valid =
-    ['matrix','conditional','HISTOGRAM'].includes(kind) ? [] : ids.filter((i) => vars.every((v) => finite(v[i])));
+    ['matrix','conditional','HISTOGRAM','timebox'].includes(kind) ? [] : ids.filter((i) => vars.every((v) => finite(v[i])));
   let caption = '';
   if (kind === 'HISTOGRAM') {
     const { bins, summary } = opts.distribution;
@@ -223,6 +220,17 @@ export function makeScene(ctx, W, H, opts) {
       for (const i of slots) visible.add(i);
     });
     caption = bins.length + (opts.unique ? ' unique values' : ' intervals') + ' · ' + summary.n + ' valid observations';
+  }
+  if (kind === 'timebox') {
+    const dy=domain(opts.limits);
+    const x=opts.axes?78:15, y=24, w=W-x-15, h=H-60, step=w/vars.length;
+    if(opts.axes)axis(x,y,w,h,null,dy);
+    vars.forEach((v,i)=>{
+      const rows=ids.filter(slot=>finite(v[slot]));
+      box(rows,v,dy,x+step*i,y,step,h,opts.boxes[i]);
+      label(opts.labels[i],x+(i+.5)*step,H-16,'center',ink,12,true,step-4);
+    });
+    caption='Shared scale · purple marks indicate outliers';
   }
   if (kind === 'box') {
     const stat = opts.box;
@@ -285,7 +293,7 @@ export function makeScene(ctx, W, H, opts) {
     });
     for (const i of valid) {
       const coords = vars.map((v, j) => [X(j, v[i]), y(j)]);
-      lines.push({ coords, i });
+      lines.push({coords,i,color:swatch(opts.result?.color,i,opts.point)});
       visible.add(i);
     }
     caption = standard
@@ -316,60 +324,10 @@ export function makeScene(ctx, W, H, opts) {
     caption = 'Columns X · rows Y · ** p < 0.01 · * p < 0.05 · drag inside a selection to move it';
   }
   if (kind === 'conditional') {
-    const s = cuts(c),
-      t = d ? cuts(d) : null;
-    const rows = d ? 3 : 1,
-      w = (W - 122) / 3,
-      h = (H - 75) / rows;
-    const groups = Array.from({ length: rows * 3 }, () => []);
-    for (const i of ids)
-      if (finite(a[i]) && (facet !== 'scatter' || finite(b[i])) && finite(c[i]) && (!d || finite(d[i]))) {
-        groups[(d ? 2 - bucket(d[i], t) : 0) * 3 + bucket(c[i], s)].push(i);
-      }
-    const stats =
-      facet !== 'box'
-        ? []
-        : groups.map((g) =>
-            boxStats(
-              g.map((i) => a[i]),
-              hinge
-            )
-          );
-    const dy = domain(stats.flatMap((s) => (s ? [s.min, s.max, s.lower, s.upper] : [])));
-    label(names[2], 100 + w * 1.5, 14, 'center', ink, 12, true, W - 128);
-    if (d) label(names[3], 90, 35, 'right', ink, 12, true, 80);
-    for (let j = 0; j < 3; j++)
-      label(groupLabel(j, s), 100 + w * (j + 0.5), 34, 'center', muted, 11, false, w - 6);
-    groups.forEach((group, k) => {
-      const j = Math.floor(k / 3),
-        x = 100 + (k % 3) * w,
-        y = 48 + j * h;
-      if (d && k % 3 === 0) label(groupLabel(2 - j, t), 90, y + h / 2, 'right', muted, 11, false, 82);
-      frame(x, y, w - 6, h - 6);
-      label('n = ' + group.length, x + 7, y + 11, 'left', muted, 10);
-      if (facet === 'box') box(group, a, dy, x + 5, y + 10, w - 16, h - 26, stats[k]);
-      else if (facet === 'histogram') histogram(group, a, ranges[0], x + 5, y + 22, w - 16, h - 33);
-      else
-        for (const i of group)
-          dot(
-            x + 8 + (w - 22) * unit(a[i], ranges[0]),
-            y + 20 + (h - 34) * (1 - unit(b[i], ranges[1])),
-            i,
-            2.7
-          );
-    });
-    label(
-      facet === 'scatter' ? names[1] + ' × ' + names[0] : names[0],
-      100 + w * 1.5,
-      H - 12,
-      'center',
-      ink,
-      11,
-      true
-    );
-    caption =
-      'Quantile groups · ties stay together' +
-      (facet === 'histogram' ? ' · separate count scales' : ' · shared value scales');
+    caption=conditionalScene({opts,W,H,vars,names,ranges,domain,dot,label,frame,line,box,histogram});
+  }
+  if (kind === 'bubble') {
+    ({axes,caption}=bubbleScene({dot,axis,label,valid,ranges,vars,names,W,H,opts}));
   }
   if (kind === 'SCATTER') {
     // Sample ranges include only complete pairs. The extra margin keeps
@@ -415,42 +373,7 @@ export function makeScene(ctx, W, H, opts) {
     caption = 'Teal curve · LOWESS smoother · delta ' + delta;
   }
   if (kind === '3d') {
-    const [yaw, pitch] = angles.map((a) => (a * Math.PI) / 180);
-    const size = Math.max(1, Math.min(W - 110, H - 37)) * 0.5;
-    const view = ([x, y, z]) => {
-      const X = x * Math.cos(yaw) - y * Math.sin(yaw),
-        Y = x * Math.sin(yaw) + y * Math.cos(yaw);
-      const depth = Y * Math.cos(pitch) - z * Math.sin(pitch);
-      const Z = Y * Math.sin(pitch) + z * Math.cos(pitch);
-      const scale = 3.8 / (3.8 + depth);
-      return [W / 2 + size * X * scale, H / 2 - size * Z * scale, depth, scale];
-    };
-    const corner = [-0.5, -0.5, -0.5];
-    const endpoints = [0, 1, 2].map((j) => corner.map((v, k) => (j === k ? 0.5 : v)));
-    for (let j = 0; j < 3; j++) {
-      for (let mask = 0; mask < 8; mask++) {
-        if (mask & (1 << j)) continue;
-        const from = corner.map((v, i) => (mask & (1 << i) ? 0.5 : v));
-        const to = from.slice();
-        to[j] = 0.5;
-        path([view(from), view(to)], mask ? '#bcd0de' : ink, mask ? 1 : 1.7);
-      }
-      const [u, v] = view(endpoints[j]);
-      label(
-        names[j],
-        u + (u > W / 2 ? 9 : -9),
-        v,
-        u > W / 2 ? 'left' : 'right',
-        ink,
-        12,
-        true,
-        Math.min(116, Math.min(u, W - u) - 10)
-      );
-    }
-    const xyz = valid.map((i) => [i, ...view(vars.map((v, j) => unit(v[i], ranges[j]) - 0.5))]);
-    xyz.sort((u, v) => v[3] - u[3]);
-    for (const [i, x, y, z, scale] of xyz) dot(x, y, i, 4.5 * scale, z > 0 ? '#508db2' : '#116190');
-    caption = 'Perspective · ' + angles[0] + '° azimuth · ' + angles[1] + '° elevation';
+    ({axes,caption}=cubeScene({opts,W,H,valid,dot,path,label,ranges,names,ctx}));
   }
   if (!visible.size)
     label('No complete observations for these variables', W / 2, H / 2, 'center', ink, 13, true);
@@ -466,6 +389,8 @@ export function makeScene(ctx, W, H, opts) {
     curve: smooth,
     axes,
     lineAlpha,
+    bubble:kind==='bubble',
+    opacity:kind==='bubble'?opts.opacity:undefined,
     rows: a.length,
     palette,
     colors,
@@ -525,10 +450,10 @@ function fallbackLayer(scene, canvas) {
   }
   if (curve.length) stroke(curve, teal, 2.7);
   ctx.globalAlpha = scene.lineAlpha;
-  for (const l of lines) stroke(l.coords, blue, 1.15);
+  for (const l of lines) stroke(l.coords, l.color || blue, 1.15);
   ctx.globalAlpha = 1;
-  const dense = points.count > 50000;
-  if (!dense) ctx.globalAlpha = 0.72;
+  const dense = !scene.bubble && points.count > 50000;
+  if (!dense) ctx.globalAlpha = scene.opacity ?? 0.72;
   for (let j = 0; j < points.count; j++) {
     if (!j || colors[j] !== colors[j - 1]) ctx.fillStyle = palette[colors[j]];
     if (dense) ctx.fillRect(points.x[j] - 1, points.y[j] - 1, 2, 2);
@@ -536,6 +461,10 @@ function fallbackLayer(scene, canvas) {
       ctx.beginPath();
       ctx.arc(points.x[j], points.y[j], points.radius[j], 0, Math.PI * 2);
       ctx.fill();
+      if(scene.bubble){
+        ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=1;ctx.globalAlpha=.90;
+        ctx.stroke();ctx.globalAlpha=scene.opacity;
+      }
     }
   }
   ctx.globalAlpha = 1;
@@ -593,7 +522,10 @@ export function hits(scene, [x, y], [xx, yy], shape = 'rectangle') {
       const [u, v] = coords[j - 1],
         [a, b] = coords[j];
       if (!single) {
-        if (intersects(coords[j - 1], coords[j], left, top, right, bottom)) {
+        const touched=shape==='circle'||shape==='line'?
+          strokeHit(u,v,a,b,x,y,xx,yy,shape==='circle'):
+          intersects(coords[j - 1],coords[j],left,top,right,bottom);
+        if (touched) {
           selected.add(i);
           break;
         }
@@ -638,7 +570,7 @@ function fallbackPaint(ctx, canvas, scene, slots, n) {
     const { points } = scene;
     for (let j = 0; j < points.count; j++) {
       if (!slots.has(points.slots[j])) continue;
-      if (points.count > 50000) ctx.fillRect(points.x[j] - 1.5, points.y[j] - 1.5, 3, 3);
+      if (!scene.bubble && points.count > 50000) ctx.fillRect(points.x[j] - 1.5, points.y[j] - 1.5, 3, 3);
       else {
         ctx.beginPath();
         ctx.arc(points.x[j], points.y[j], points.radius[j] + 1, 0, Math.PI * 2);
@@ -723,7 +655,7 @@ function anchor(scene) {
   return null;
 }
 const camera = [35, 23];
-export function Plot({ options, data, probe, selected, onSelect, onPreview, onCancel, rotate, setAngles, exportPlot, overlay }) {
+export function Plot({ options, data, probe, selected, onSelect, onPreview, onCancel, rotate, setAngles, exportPlot, overlay, children }) {
   const canvas = useRef(),
     layout = useRef(),
     marks = useRef(),
@@ -814,7 +746,7 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
       const W = el.clientWidth,
         H = el.clientHeight;
       if (!W || !H) return;
-      const dpr = Math.min(3, window.devicePixelRatio || 1);
+      const dpr = Math.min(options.quality ?? 3, window.devicePixelRatio || 1);
       for (const layer of [el, layout.current, marks.current]) {
         if (layer.width !== Math.round(W * dpr)) layer.width = Math.round(W * dpr);
         if (layer.height !== Math.round(H * dpr)) layer.height = Math.round(H * dpr);
@@ -829,8 +761,8 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
       scene.current = { ...model, dpr, driver: engine.current, overlay: latest.current.overlay };
       if (model.axes && probe) el.dataset.axes = JSON.stringify(model.axes);
       el.dataset.anchor = JSON.stringify(anchor(model));
-      if (probe && options.kind === 'HISTOGRAM') el.dataset.intervals = JSON.stringify(
-        model.bars.map(({index, x, y, w, h}) => [index, x + w / 2, y + h / 2]));
+      if (probe && ['HISTOGRAM','matrix'].includes(options.kind)) el.dataset.intervals = JSON.stringify(
+        model.bars.map(({index, x, y, w, h}, j) => [index ?? j, x + w / 2, y + h / 2]));
       setCaption(model.caption);
       setHover('');
       paint(el, scene.current, latest.current.selected);
@@ -1021,6 +953,7 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
         />
         <canvas ref={marks} aria-hidden="true" data-layer="marks" />
         <canvas ref={layout} aria-hidden="true" data-layer="layout" />
+        {children}
       </div>
       <div className="xp-caption" title={hover || caption}>
         {hover || caption}

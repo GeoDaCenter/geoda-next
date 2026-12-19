@@ -14,6 +14,7 @@ function popupTemplate({shape,map,background},choose) {
     ...(map?[
       {type:'separator'},
       {label:'Change Current Map Type',click:()=>choose('mapType')},
+      {label:'Connectivity',submenu:[{label:'Show Selection and Neighbors',click:()=>choose('connectivity')}]},
       {label:'Rates',submenu:Object.entries(rateTools).map(([id,label])=>({
         id:'rates-'+id,label,click:()=>choose(id),
       }))},

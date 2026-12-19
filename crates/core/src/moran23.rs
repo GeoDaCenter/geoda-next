@@ -1,0 +1,271 @@
+//! Global Moran and the regimes shown by GeoDa's LisaScatterPlotCanvas.
+use crate::{
+    dataset::Dataset,
+    weights::{Contiguity, Weights},
+    weights22::Manager,
+};
+use serde::Deserialize;
+use serde_json::{json, Value};
+
+pub struct Inputs {
+    pub x: Vec<f64>,
+    pub y: Option<Vec<f64>>,
+    pub save: Option<(String, Vec<f64>)>,
+}
+pub fn weights(ds: &Dataset, manager: &Manager, name: &str) -> Result<Weights, String> {
+    if let Some(e) = manager.entries.iter().find(|e| e.name == name) {
+        return Ok(e.topology(ds));
+    }
+    match name {
+        "" => Weights::build(ds, Contiguity::Queen),
+        "@rook" => Weights::build(ds, Contiguity::Rook),
+        _ => Err("Choose an existing spatial weight.".into()),
+    }
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+struct Config {
+    kind: String,
+    fields: Vec<String>,
+    selected: Vec<usize>,
+    dynamic: Option<bool>,
+    standard: Option<bool>,
+    lowess: bool,
+    span: Option<f64>,
+    iterations: Option<usize>,
+    delta: Option<f64>,
+    permutations: usize,
+    seed: Option<u64>,
+}
+fn standardize(values: &mut [f64], missing: &[bool]) -> Result<(), String> {
+    let n = missing.iter().filter(|&&v| !v).count();
+    if n < 2 {
+        return Err("At least two valid observations with neighbors are required.".into());
+    }
+    let m = values
+        .iter()
+        .zip(missing)
+        .filter(|&(_, omit)| !*omit)
+        .map(|(v, _)| *v)
+        .sum::<f64>()
+        / n as f64;
+    let mut ss = 0.;
+    for (x, &omit) in values.iter_mut().zip(missing) {
+        if omit {
+            *x = f64::NAN;
+        } else {
+            *x -= m;
+            ss += *x * *x;
+        }
+    }
+    let sd = (ss / (n - 1) as f64).sqrt();
+    if !sd.is_finite() || sd == 0. {
+        return Err("Choose a nonconstant variable with finite variance.".into());
+    }
+    for x in values {
+        *x /= sd;
+    }
+    Ok(())
+}
+
+// The full scatter always uses the complete neighborhood. The side panels
+// share the same z-scores, but GeoDa recomputes the lag on each induced graph,
+// dropping new islands. In static mode only the fitted sample changes.
+struct Sample<'a> {
+    z: &'a [f64],
+    target: &'a [f64],
+    neighbors: &'a [Vec<usize>],
+    selected: &'a [bool],
+}
+struct Fit {
+    data: Value,
+    slope: f64,
+    slots: Vec<usize>,
+}
+impl Sample<'_> {
+    fn fit(&self, group: Option<bool>, o: &Config) -> Result<Option<Fit>, String> {
+        let n = self.z.len();
+        let mut lag = vec![f64::NAN; n];
+        let mut quadrant = vec![0u8; n];
+        let mut slots = Vec::new();
+        let mut sx = 0.;
+        let mut sy = 0.;
+        let mut sxx = 0.;
+        let mut sxy = 0.;
+        let dynamic = o.dynamic.unwrap_or(true);
+        for (i, &x) in self.z.iter().enumerate() {
+            if !x.is_finite() || group.is_some_and(|g| self.selected[i] != g) {
+                continue;
+            }
+            let (mut sum, mut count) = (0., 0usize);
+            for &j in &self.neighbors[i] {
+                let v = self.target[j];
+                if v.is_finite()
+                    && (!dynamic || group.is_none() || self.selected[j] == self.selected[i])
+                {
+                    sum += v;
+                    count += 1;
+                }
+            }
+            if count == 0 {
+                continue;
+            }
+            let y = sum / count as f64;
+            lag[i] = y;
+            slots.push(i);
+            quadrant[i] = crate::lisa::quadrant(x, y);
+            sx += x;
+            sy += y;
+            sxx += x * x;
+            sxy += x * y;
+        }
+        if slots.len() < 2 {
+            return Ok(None);
+        }
+        let m = slots.len() as f64;
+        let variance = sxx / m - (sx / m) * (sx / m);
+        if variance <= 0. || slots.iter().all(|&i| self.z[i] == self.z[slots[0]]) {
+            return Ok(None);
+        }
+        let slope = (sxy / m - (sx / m) * (sy / m)) / variance;
+        let intercept = sy / m - slope * sx / m;
+        if !slope.is_finite() || !intercept.is_finite() {
+            return Ok(None);
+        }
+        let curve = if o.lowess {
+            crate::lowess::fit_values(
+                self.z,
+                &lag,
+                o.span.unwrap_or(0.2),
+                o.iterations.unwrap_or(5),
+                o.delta.unwrap_or(0.02),
+            )?
+        } else {
+            Vec::new()
+        };
+        let data = json!({"i":slope,"intercept":intercept,"n":slots.len(),"slots":slots,
+            "z":self.z,"lag":lag,"quadrant":quadrant,"curve":curve});
+        Ok(Some(Fit { data, slope, slots }))
+    }
+
+    fn random(&self, fit: &Fit, o: &Config, missing: &[bool]) -> Result<Value, String> {
+        if o.permutations == 0 {
+            return Ok(Value::Null);
+        }
+        let seed = o.seed.unwrap_or(123456789);
+        if !(9..=99999).contains(&o.permutations) || seed > 9_007_199_254_740_991 {
+            return Err("Use 9–99,999 permutations and a nonnegative safe integer seed.".into());
+        }
+        let n = self.z.len();
+        let work = n + self.neighbors.iter().map(Vec::len).sum::<usize>();
+        if work > 200_000_000 / o.permutations {
+            return Err("Reduce the number of permutations or use sparser weights.".into());
+        }
+        let m = fit.slots.len() as f64;
+        let mut rng = crate::lisa::Randik::new(seed);
+        let mut perm = vec![0; n];
+        let mut pos = vec![0; n];
+        let mut keys = vec![0; n];
+        let mut values = Vec::with_capacity(o.permutations);
+        let mut le = 0;
+        for _ in 0..o.permutations {
+            rng.shuffle(&mut perm, &mut keys, missing, &mut pos);
+            let mut sum = 0.;
+            for &i in &fit.slots {
+                let mut count = 0usize;
+                let mut lag = 0.;
+                for &j in &self.neighbors[i] {
+                    if !missing[j] {
+                        lag += self.target[perm[j]];
+                        count += 1;
+                    }
+                }
+                sum += (lag / count as f64) * self.z[perm[i]];
+            }
+            let value = sum / (m - 1.);
+            if value <= fit.slope {
+                le += 1;
+            }
+            values.push(value);
+        }
+        // RandomizationPanel::UpdateStatistics uses population variance
+        // and the smaller inclusive-left vs exclusive-right permutation tail.
+        let count = values.len() as f64;
+        let mean = values.iter().sum::<f64>() / count;
+        let sd = (values.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / count).sqrt();
+        Ok(
+            json!({"p":crate::lisa::pseudo_p(le,o.permutations),"seed":seed,"permutations":o.permutations,
+            "expected":-1./(m-1.),"mean":mean,"sd":sd,"z":(sd>0.).then(||(fit.slope-mean)/sd),
+            "values":values,"le":le}),
+        )
+    }
+}
+
+pub fn run(ds: &Dataset, manager: &Manager, name: &str, params: &Value) -> Result<Value, String> {
+    let opts: Config = serde_json::from_value(params.clone())
+        .map_err(|e| format!("Invalid Moran options: {e}"))?;
+    if opts.standard == Some(false) {
+        return Err("Moran scatter plots use standardized data.".into());
+    }
+    let Inputs { mut x, mut y, save } = if opts.kind == "moran" {
+        if opts.fields.len() != 1 || ds.numeric_buffer(&opts.fields[0]).is_none() {
+            return Err("Choose one numeric variable.".into());
+        }
+        Inputs {
+            x: ds.numeric(&opts.fields[0]),
+            y: None,
+            save: None,
+        }
+    } else {
+        crate::moran24::values(ds, &opts.kind, &opts.fields)?
+    };
+    let n = x.len();
+    let mut selected = vec![false; n];
+    for &i in &opts.selected {
+        if i >= n || selected[i] {
+            return Err("Invalid or duplicate selected observation.".into());
+        }
+        selected[i] = true;
+    }
+    let w = weights(ds, manager, name)?;
+    let missing: Vec<_> = (0..n)
+        .map(|i| {
+            !x[i].is_finite()
+                || y.as_ref().is_some_and(|v| !v[i].is_finite())
+                || w.neighbors[i].is_empty()
+        })
+        .collect();
+    standardize(&mut x, &missing)?;
+    if let Some(v) = &mut y {
+        standardize(v, &missing)?;
+    }
+    let sample = Sample {
+        z: &x,
+        target: y.as_deref().unwrap_or(&x),
+        neighbors: &w.neighbors,
+        selected: &selected,
+    };
+    let mut full = sample
+        .fit(None, &opts)?
+        .ok_or("At least two distinct observations with valid neighbors are required.")?;
+    let random = sample.random(&full, &opts, &missing)?;
+    let mut result = json!({"name":name,"kind":opts.kind,"fields":opts.fields,"save":save,
+      "selected":null,"other":null});
+    if !opts.selected.is_empty() && opts.selected.len() < n {
+        for (key, group) in [("selected", true), ("other", false)] {
+            if let Some(fit) = sample.fit(Some(group), &opts)? {
+                result[key] = fit.data;
+            }
+        }
+    }
+    // A valid X without a valid lag cannot appear in the plotted or saved pair.
+    for i in 0..n {
+        if full.data["lag"][i].is_null() {
+            full.data["z"][i] = Value::Null;
+        }
+    }
+    result["full"] = full.data;
+    result["random"] = random;
+    Ok(result)
+}

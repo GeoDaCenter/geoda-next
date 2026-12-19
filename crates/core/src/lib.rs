@@ -22,6 +22,7 @@ pub mod regression;
 mod multivariate20;
 mod matrix19;
 mod scatter19;
+mod averages20;
 pub mod selection;
 pub mod shapefile;
 pub mod spatial;
@@ -29,9 +30,15 @@ mod spectral;
 pub mod study;
 pub mod table;
 pub mod theme;
+pub mod time20;
 pub mod tiles;
 mod tsne;
 pub mod weights;
+pub mod weights22;
+pub mod distance22;
+pub mod advanced22;
+pub mod moran23;
+pub mod moran24;
 #[cfg(target_arch = "wasm32")]
 mod workspace;
 
