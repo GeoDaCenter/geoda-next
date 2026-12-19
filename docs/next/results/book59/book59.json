@@ -1,0 +1,35 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "2/11": {
+      "sections": [
+        "2/11.2.2",
+        "2/11.2.3",
+        "2/11.2.4",
+        "2/11.2.5",
+        "2/11.2.7",
+        "2/11.2.8"
+      ],
+      "result": {
+        "checks": 70684,
+        "searchSteps": 281,
+        "starts": 49,
+        "moved": 26,
+        "boundary": "The current serial C++ reference matches initial objectives and greedy/Tabu labels. Annealing paths differ. ARiSeL reuses the first seed once. The trace records distinct seeds, final search IDs before size sorting, and the first uphill proposal per temperature."
+      }
+    }
+  },
+  "negativeControls": 14,
+  "evidence": {
+    "native-visit59": "a60ad2962e5338d1e2530d620bcf7dc0688549cc1143261858c39525a40c06ff",
+    "web-visit59": "4a50da89ee4eda27773ff52200239295ff0d8173b85adb4c1df319964f13718c",
+    "search59": "80356de740cbcf38b551d438f1bf6c0a0b21fffa9f0ad5d220f16e4c98338b37"
+  },
+  "screenshots": {
+    "tabu59": "ea59c8a70ad720390520297f4bd8385da3f82f67ed26b1692266602b845b033e",
+    "cool59": "9167df2ac054c2c7086ccee2602edd4a3c07fb6321c48898068ba836370d8ba3",
+    "arisel59": "9e932c08dc0401ee7b18e21a16ebcc0a29a88249837271d55011895ba9d44974",
+    "initial59": "87e05452f9172c1eb739289f1f210133c9b63cf7a1962bdd2e289a0389b07076"
+  }
+}

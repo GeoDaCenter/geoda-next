@@ -1,0 +1,107 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/18": {
+      "sections": [
+        "1/18.3",
+        "1/18.3.2",
+        "1/18.4",
+        "1/18.4.2",
+        "1/18.4.2.1"
+      ],
+      "result": {
+        "legacyChecks": 9492,
+        "cross": [
+          [
+            473,
+            57,
+            43,
+            36,
+            0,
+            609
+          ],
+          [
+            41,
+            15,
+            0,
+            2,
+            0,
+            58
+          ],
+          [
+            19,
+            0,
+            74,
+            0,
+            2,
+            95
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            0,
+            15
+          ],
+          [
+            12,
+            0,
+            2,
+            0,
+            0,
+            14
+          ],
+          [
+            560,
+            72,
+            119,
+            38,
+            2,
+            791
+          ]
+        ],
+        "sizes": [
+          3,
+          3,
+          3,
+          2,
+          2,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "highlighted": [
+          "17031720300",
+          "17031720500",
+          "17031720600"
+        ],
+        "unilateralExpansion": [
+          "17031720300",
+          "17031720500",
+          "17031720600",
+          "17031740200"
+        ]
+      }
+    }
+  },
+  "negativeControls": 8,
+  "evidence": {
+    "native-visit54": "36b86dbccacaa6a189169bc0d8c4117e64601b0d5c19592e2b9fd2a4f3a5e1d3",
+    "web-visit54": "793af2e98e7e60475ec5de5a12568c7cb4a7629d3310acfca1ef801f3aafbea4",
+    "lisa28": "e7fd1f94c28b4e4baa4ff40e757c39a561ec00babd838389b3a16f8ddca362ec"
+  },
+  "screenshots": {
+    "directions54": "0404a6e35b4c636da2b162ac83ac4ef4fbda908445843e5e8f0030f4c392bc88",
+    "profiles54": "a1937ba92bafb5597c8b43ba19348a53a3a92c3574a2dadf349646870d0e73e3",
+    "either54": "e23321fff66d5904b1cf9f7e5102c3a3f384e7032fa71d2896f6da311e479606"
+  }
+}

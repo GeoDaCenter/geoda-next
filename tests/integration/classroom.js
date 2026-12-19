@@ -15,6 +15,17 @@ async function inspect(name, measured) {
   const q = (sel) => doc.querySelector(sel);
   const cases = JSON.parse(q('#cases').textContent);
   const ids = [];
+  const saved=new Set(),objects=new Map();
+  // Observe the bytes actually handed to createObjectURL without starting
+  // a download or adding blob: to the guide's network policy.
+  if(!measured){
+    const api=frame.contentWindow.URL,create=api.createObjectURL.bind(api);
+    api.createObjectURL=blob=>{
+      const url=create(blob);
+      objects.set(url,blob);
+      return url;
+    };
+  }
   let comparisons=0,sections=0,workflows=0;
   for (const c of cases) {
     check(q('#title').textContent === c.title && q('#scope').dataset.scope === c.scope, c.id);
@@ -30,6 +41,17 @@ async function inspect(name, measured) {
         (s) => instructions.includes(s)), 'regionalization instructions');
     }
     if(!measured){
+      const downloads=Array.from(doc.querySelectorAll('#practice a'));
+      check(downloads.length===(c.practice?.length||0),c.id+' exercise download links');
+      for(const [i,link] of downloads.entries()){
+        const meta=c.practice[i];
+        check(link.download===meta.name&&link.href.startsWith('blob:'),'local download');
+        check(objects.has(link.href),'untracked exercise data '+meta.name);
+        const bytes=await objects.get(link.href).arrayBuffer();
+        const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+        check(bytes.byteLength===meta.size&&hash===meta.sha256,meta.name);
+        saved.add(meta.name);
+      }
       const links=Array.from(doc.querySelectorAll('#textbook a'));
       const tasks=Array.from(doc.querySelectorAll('#textbook button'));
       check(links.length===c.book.sections.length&&links.every((e,i)=>e.href===c.book.sections[i].url&&
@@ -91,14 +113,15 @@ async function inspect(name, measured) {
     check(Array.from(doc.querySelectorAll('#list a')).some(a=>a.hash==='#2.07'),'find method');
     search.value='7.3.4.1';search.dispatchEvent(new Event('input'));
     check(q('#list a')?.hash==='#2.07','find section');
-    return {ids,sections,workflows};
+    check(['Chicago45.gpkg','Table57.gdan'].every(k=>saved.has(k)),'Missing practice inputs');
+    return {ids,sections,workflows,practice:[...saved]};
   }
   return ids;
 }
 async function run() {
-  const {ids:bundled,sections,workflows} = await inspect('guide', false);
+  const {ids:bundled,sections,workflows,practice} = await inspect('guide', false);
   const measured = await inspect('checked', true);
   check(JSON.stringify(bundled) === JSON.stringify(measured), 'chapter order');
-  await post({ passed: true, bundled, measured,sections,workflows, ...(ADVANCED_GUIDE?{comparisons:REGION_GUIDE?39:EXTENDED_GUIDE?31:18}:{}) });
+  await post({ passed: true, bundled, measured,sections,workflows,practice, ...(ADVANCED_GUIDE?{comparisons:REGION_GUIDE?39:EXTENDED_GUIDE?31:18}:{}) });
 }
 run().catch((e) => post({ error: String(e.stack || e) }));

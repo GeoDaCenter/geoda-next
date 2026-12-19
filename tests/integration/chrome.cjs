@@ -122,6 +122,9 @@ if (sql) {
   };
   add('sql/');
   const projects={
+    57:['Table57.gdan'],
+    61:['Join61.gdan'],
+    63:['Valid63.gdan'],
     22:['ItalyBanks.gdan','Oaxaca.gdan'],
     32:['Weights32Italy.gdan','Weights32Oaxaca.gdan'],
     35:['Weights32Italy.gdan','Weights32Oaxaca.gdan'],
@@ -255,7 +258,7 @@ const server = http.createServer((req, res) => {
   res.setHeader('Content-Type', types[path.extname(file)] || 'application/octet-stream');
   res.end(files.get(file));
 });
-const timeout = setTimeout(() => complete('Chrome WebGPU test timed out'), book===50 ? 240000 : 90000);
+const timeout = setTimeout(() => complete('Chrome WebGPU test timed out'), [50,54].includes(book) ? 240000 : 90000);
 server.listen(0, '127.0.0.1', () => {
   const url = 'http://127.0.0.1:' + server.address().port + (sustained ? '/empty.html' : route);
   child = spawn(

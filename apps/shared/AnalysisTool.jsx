@@ -10,6 +10,7 @@ import { exportCSV } from './Models.jsx';
 import {affinityChoices,isSpirals,spiralDefaults,SpectralChoices,SpectralSummary} from './Spectral18.jsx';
 import {cearaFields,cearaExample} from './Spatial21.jsx';
 import {MoveWorksheet33} from './MoveWorksheet33.jsx';
+import {autoTabu59,prepareSearch59,Search59} from './Search59.jsx';
 import {ZoningSettings,ZoningSummary,zoningDefaults} from './Zoning22.jsx';
 import { PamSettings, PamSummary, pamDefaults, pamInput } from './Medians18.jsx';
 import { sdohFields } from './Partition18.jsx';
@@ -450,6 +451,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
   const [mdsOptions,setMdsOptions]=useState(mdsDefaults);
   const initialSne={localFit:chapter,neighbors:6,ties:'first'};
   const [sne,setSne]=useState(initialSne);
+  const [searchSettings,updateSearch]=useState({seeded:true,trace:ceara});
   const [categoryName,setCategory]=useState('');
   const category=useMemo(()=>grouped(data,categoryName),[data,categoryName]);
   const [dimension, mapDimension] = useState(-1);
@@ -482,6 +484,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
     }
     try {
       const useSaved=localRate && weightsName;
+      const azpOptions=kind==='azp'?prepareSearch59(options,data.keys.length,params,schc,searchSettings):null;
       const answer = await run(useSaved ? {
         model:'weights22',options:{action:'transform',name:weightsName,
           params:{...options,op:kind,x:fields[0],y:fields[1]}}
@@ -489,11 +492,11 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
         model: config.id.startsWith('1.') ? 'spatial_tool' : 'cluster_tool',
         method: kind,
         x: centroids ? [] : fields,
-        options: zoning ? {...options,statistics:true,...(schc?{initialSchc:true}:{})} : spectral ? {...options,statistics:true,...(graphSlot===''?{}:{inspect:+graphSlot})} : kind==='pam' ? {...pamInput(options,pam),...(swaps.length?{swaps}:{})} : tsne ? sneOptions(options,sne) : pca ? pcaOptions : mds && (fields.length>2 || mdsOptions.localFit || mdsOptions.power || mdsOptions.match || mdsOptions.algorithm!=='classic' || mdsOptions.transform!=='z' || mdsOptions.dimensions!==2)
+        options: zoning ? (azpOptions||{...options,statistics:true}) : spectral ? {...options,statistics:true,...(graphSlot===''?{}:{inspect:+graphSlot})} : kind==='pam' ? {...pamInput(options,pam),...(swaps.length?{swaps}:{})} : tsne ? sneOptions(options,sne) : pca ? pcaOptions : mds && (fields.length>2 || mdsOptions.localFit || mdsOptions.power || mdsOptions.match || mdsOptions.algorithm!=='classic' || mdsOptions.transform!=='z' || mdsOptions.dimensions!==2)
           ? {...mdsOptions,neighbors:Number(mdsOptions.neighbors),iterations:Number(mdsOptions.iterations),epsilon:Number(mdsOptions.epsilon)} : options,
       });
       if (answer.values && answer.values.length !== data.keys.length) throw Error('Row count changed');
-      show(useSaved?{...answer,weightsName}:answer);
+      show(useSaved?{...answer,weightsName}:azpOptions?{...answer,searchOptions:azpOptions}:answer);
     } catch (e) {
       fail(e.message);
     } finally {
@@ -610,6 +613,10 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
               {zoning && <ZoningSettings {...{kind,data,params,schc}} chapter={ceara}
                 change={(changes,init)=>{clear();setSchc(init);setParams({...params,...changes})}}/>}
               <Parameters
+                search59={kind==='azp'?{
+                  ...searchSettings,auto:autoTabu59(data.keys.length,params.k),
+                  change:setting=>{clear();updateSearch({...searchSettings,...setting})}
+                }:null}
                 columns={columns}
                 kind={kind}
                 params={kind==='pam'&&pam.method==='classic'?Object.fromEntries(Object.entries(params).filter(([key])=>key!=='fastSwap')):kind==='pam'&&pam.method==='clarans'?Object.fromEntries(Object.entries(params).filter(([key])=>!['iterations','fastSwap'].includes(key))):params}
@@ -618,7 +625,10 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
                   if(zoning && (k==='initialField' || k==='starts')) setSchc(false);
                   setParams({
                     ...params,
-                    ...(ceara && k==='search' && v!=='azp'?{iterations:v==='tabu'?Math.max(10,Math.floor(data.keys.length/(+params.k||12))):1}:{}),
+                    ...(kind==='azp' && k==='search'?{iterations:v==='tabu'?'':1}:
+                      ceara && k==='search' && v!=='azp'?{iterations:v==='tabu'?Math.max(10,Math.floor(data.keys.length/(+params.k||12))):1}:{}),
+                    ...(kind==='azp' && k==='initialField' && v?{starts:1}:{}),
+                    ...(kind==='azp' && k==='starts' && +v>1?{initialField:''}:{}),
                     [k]: v,
                     ...(spirals && k==='affinity' && v==='gaussian' && +params.sigma===config.options.sigma ?
                       {sigma:affinityChoices(data.keys.length,fields.length).sigma[0]} : {}),
@@ -669,7 +679,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
                 if (isRate) setClassification(initialTheme);
                 if (localRate) pickWeights(activeWeights||'');
                 if (mds) {setMdsOptions(mdsDefaults);setCategory('');}
-                if (zoning) setSchc(false);
+                if (zoning) {setSchc(false);updateSearch({seeded:true,trace:ceara});}
                 if (spectral) setGraphSlot('');
                 if (kind==='pam') setPam(pamDefaults(pamSample));
                 if (tsne) {setSne(initialSne);setCategory('');}
@@ -759,6 +769,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
             )}
             {zoning && result.worksheet && <MoveWorksheet33 w={result.worksheet} selected={active}
               {...{data,onSelect,onPreview,onCancel,mode}}/>}
+            {kind==='azp' && result.searchTrace && <Search59 {...{result,data,onSelect}}/>}
             {zoning && result.statistics && <ZoningSummary {...{data,run,result,onSelect,kind}} selected={active}/>}
             {spectral && result.statistics && <SpectralSummary {...{data,run,result,onSelect}} selected={active}/>}
             {kind==='pam' && result.distances && <PamSummary {...{data,run,result,onSelect,compute}} selected={active}/>}

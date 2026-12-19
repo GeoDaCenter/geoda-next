@@ -21,6 +21,7 @@ struct Options {
     k: usize,
     weights: String,
     epsg: u32,
+    additional: Vec<String>,
 }
 impl Default for Options {
     fn default() -> Self {
@@ -30,6 +31,7 @@ impl Default for Options {
             k: 12,
             weights: "queen".into(),
             epsg: 32724,
+            additional: vec![],
         }
     }
 }
@@ -279,7 +281,10 @@ fn compare(a: &Partition, b: &Partition) -> Value {
             .sum::<f64>()
     };
     let nid = (1. - mi / h(a).max(h(b))).clamp(0., 1.);
-    json!({"ari":ari,"nid":nid,"mi":mi,"counts":counts})
+    json!({"ari":ari,"nid":nid,"mi":mi,"counts":counts,
+        "pairs":{"n11":joint as usize,"n01":(x-joint) as usize,"n10":(y-joint) as usize,
+        "n00":(pairs(a.labels.len())-x-y+joint) as usize},"expected":expected,
+        "entropy":[h(a),h(b)]})
 }
 
 pub(crate) fn run(
@@ -298,6 +303,20 @@ pub(crate) fn run(
     if x.is_empty() && (!o.origin.starts_with("field:") || !o.target.starts_with("field:")) {
         return Err("Select attributes to compute new cluster solutions.".into());
     }
+    if o.additional.len() > 6
+        || o.additional.iter().enumerate().any(|(i, key)| {
+            key == &o.origin
+                || key == &o.target
+                || o.additional[..i].contains(key)
+                || (x.is_empty() && !key.starts_with("field:"))
+        })
+        || (!o.additional.is_empty() && o.origin == o.target)
+    {
+        return Err(
+            "Compare up to eight distinct indicators. Choose attributes to compute new solutions."
+                .into(),
+        );
+    }
     let rows = if x.is_empty() {
         vec![]
     } else {
@@ -308,5 +327,24 @@ pub(crate) fn run(
     let b = classify(ds, x, &o.target, &o, active)?;
     let origin = validate(ds, x, &rows, &a, &adj, o.epsg)?;
     let target = validate(ds, x, &rows, &b, &adj, o.epsg)?;
-    Ok(json!({"origin":origin,"target":target,"comparison":compare(&a,&b)}))
+    let mut result = json!({"origin":origin,"target":target,"comparison":compare(&a,&b)});
+    if !o.additional.is_empty() {
+        let mut partitions = vec![a, b];
+        let mut extra = vec![];
+        let mut comparisons = vec![];
+        for source in &o.additional {
+            let p = classify(ds, x, source, &o, active)?;
+            extra.push(validate(ds, x, &rows, &p, &adj, o.epsg)?);
+            // For column j include comparisons with rows i < j once.
+            comparisons.push(
+                partitions
+                    .iter()
+                    .map(|left| compare(left, &p))
+                    .collect::<Vec<_>>(),
+            );
+            partitions.push(p);
+        }
+        result["matrix"] = json!({"additional":extra,"columns":comparisons});
+    }
+    Ok(result)
 }

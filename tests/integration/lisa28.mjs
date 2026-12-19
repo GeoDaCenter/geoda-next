@@ -96,6 +96,15 @@ for(const [key,s]of Object.entries(fine)){
   report.book.precise[key]=counts;
   clusters[key]=cluster;
 }
+const full=JSON.parse(readFileSync('tests/reference/lisa54-legacy.json'));
+assert.equal(full.fixture,legacy.fixture);
+assert.deepEqual(keys,full.keys);
+assert.equal(full.permutations,99999);
+report.preciseChecks=0;
+for(const name of ['forward','reverse','multi']){
+  for(const key of ['local','quadrant','p','lag'])
+    compare(r[name][key],full.cases[name][key],'preciseChecks');
+}
 const exact=report.book.precise;
 assert.deepEqual(exact.chld.slice(1,3),[101,118]);
 assert.deepEqual(exact.crowd.slice(1,3),[67,102]);
@@ -109,6 +118,14 @@ assert.deepEqual(uni,bi);assert.deepEqual(uni.map(v=>v.length),[15,74]);
 assert.deepEqual(g.map(v=>v.length),[10,39]);
 const adjust=screen(r.multi,.01/791);
 assert.equal(adjust.cores.length,23);
+report.components={};
+for(const mutual of [true,false]){
+  const q={model:'weights22',options:{name:'',action:'lisaGroups',params:{knn,mutual,cluster:adjust.cluster}}};
+  const {groups}=study(q);
+  assert.deepEqual(groups.flat().sort((a,b)=>a-b),adjust.cores);
+  assert.equal(groups[0].length,mutual?3:4);
+  report.components[mutual?'mutual':'either']=groups;
+}
 const coincident=adjust.cores.filter(i=>g.flat().includes(i));
 assert.equal(coincident.length,12);
 assert.equal(twice.filter(i=>adjust.cluster[i]>0).length,6);

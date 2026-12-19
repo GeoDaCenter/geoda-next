@@ -1,5 +1,5 @@
 """Rebuild Chicago SDOH multivariate LISA and neighbor matches.
-python3 -B tests/reference/lisa28.py runs/lisa28/ref
+python3 -B tests/reference/lisa28.py runs/lisa28/ref [--full]
 Geometry via PROJ/GEOS, neighbors and probabilities via SciPy, conditional
 tests via GeoDa's linked C++ code. No application or renderer is started.
 """
@@ -89,16 +89,17 @@ extern "C" int geoda_reference(int argc,char** argv){
 '''
 exe=legacy.compile_reference(driver)
 target=tmp/'results.txt'
-subprocess.run([exe,src,gal,'999',target],cwd=tmp,timeout=75,check=True)
+permutations=99999 if '--full' in sys.argv[2:] else 999
+subprocess.run([exe,src,gal,str(permutations),target],cwd=tmp,timeout=600,check=True)
 sources=['Explore/LisaCoordinator.cpp','Explore/AbstractCoordinator.cpp','Explore/LocalGearyCoordinator.cpp',
          'DialogTools/nbrMatchDlg.cpp','GenUtils.cpp','ShapeOperations/GalWeight.cpp']
 out=dict(revision=subprocess.check_output(['git','-C',legacy.old,'rev-parse','HEAD'],text=True).strip(),
          files={f:legacy.digest(legacy.old/f) for f in sources},fixture=legacy.digest(file),
-         fields=names,seed=123456789,permutations=999,ranges=6,epsg=3435,cases={},
+         fields=names,seed=123456789,permutations=permutations,ranges=6,epsg=3435,cases={},
          keys=[row['id'] for row in rows],spatial=spatial,attribute=attr,matches=matches,
          p=[float(hypergeom.pmf(len(row),n-1,6,6)) if row else None for row in matches])
 values=np.loadtxt(target).reshape(3,n,4)
 for name,v in zip(['forward','reverse','multi'],values):
     out['cases'][name]={k:a.tolist() for k,a in zip(['local','p','quadrant','lag'],v.T)}
     print(name, np.bincount(np.where(v[:,1]<=.05,v[:,2],0).astype(int)))
-Path(__file__).with_name('lisa28-legacy.json').write_text(json.dumps(out,allow_nan=False)+'\n')
+Path(__file__).with_name('lisa54-legacy.json' if permutations==99999 else 'lisa28-legacy.json').write_text(json.dumps(out,allow_nan=False)+'\n')

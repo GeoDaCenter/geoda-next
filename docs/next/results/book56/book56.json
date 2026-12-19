@@ -1,0 +1,66 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/20": {
+      "sections": [
+        "1/20.4.1",
+        "1/20.5.1",
+        "1/20.5.1.1",
+        "1/20.5.1.2",
+        "1/20.5.1.3",
+        "1/20.5.2",
+        "1/20.5.2.1",
+        "1/20.5.2.2"
+      ],
+      "result": {
+        "cpp": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+        "minPts": [
+          2,
+          4
+        ],
+        "cuts": 16,
+        "profile": "illustrative",
+        "exact": [
+          0.47805987400868505,
+          0.04136547471327594,
+          0.02239329408828751
+        ],
+        "printed": [
+          0.4780102535416007,
+          0.0414,
+          0.022408
+        ],
+        "figure2014Point8": {
+          "printed": 18.03,
+          "coordinateDistance": 15.0,
+          "matched": false
+        },
+        "finalPartition": [
+          [
+            "1",
+            "2",
+            "4",
+            "5",
+            "6",
+            "7"
+          ],
+          [
+            "8",
+            "9"
+          ]
+        ]
+      }
+    }
+  },
+  "negativeControls": 17,
+  "evidence": {
+    "native-visit56": "6d5f531379c482bbe20d2fcc6bed3ecb506e1c76a309a2bc87b19efd8e3446a7",
+    "web-visit56": "08c14b0dbec676d44c5d607d10aca5b8916902611ded6611167de36ef4f2587f"
+  },
+  "screenshots": {
+    "prune-mst56": "6cf2024771243d751b44d516aee1fc814fafce487447c9a22546940bfbec6779",
+    "stability56": "34e4ea5e529faccfb307715e514eeeffad318f0e015824d2563c4c8803909889",
+    "level-set56": "79170138a2c48c94a980799f375675916b7aa69a1c0d4181806a3c16cd215017"
+  }
+}

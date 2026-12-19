@@ -59,7 +59,7 @@ export function optionsForRun(params) {
   );
 }
 
-export function Parameters({ kind, params, change, columns }) {
+export function Parameters({ kind, params, change, columns, search59 }) {
   const disabled = (k) =>
     (k === 'iterations' && params.search === 'azp') ||
     (k === 'bound' && !params.boundField) ||
@@ -73,14 +73,19 @@ export function Parameters({ kind, params, change, columns }) {
       ? params.search !== 'tabu'
       : k === 'cooling' && params.search !== 'sa';
   return Object.entries(params).map(([k, v]) => {
+    const seed=search59 && k==='seed';
+    const auto=search59 && k==='iterations' && params.search==='tabu';
     const binding = {
       'data-setting': k,
       value: v,
-      disabled: disabled(k),
+      disabled: disabled(k)||(seed&&!search59.seeded),
       onChange: (e) => change(k, e.target.value),
     };
     return (
-      <label key={k}>
+      <React.Fragment key={k}>
+      {seed&&<label><input type="checkbox" data-seed-check="" style={{width:'auto'}} checked={search59.seeded}
+          onChange={e=>search59.change({seeded:e.target.checked})}/> Use Specified Seed</label>}
+      <label>
         {k === 'minSize' && <span className="region-divider">Region constraints</span>}
         {k === 'k'
           ? kind === 'azp'
@@ -91,7 +96,7 @@ export function Parameters({ kind, params, change, columns }) {
           : k==='iterations' && params.search==='sa' ? 'Maxit'
           : k === 'iterations' && params.search === 'tabu'
           ? 'ConvTabu'
-          : labels[k]}
+          : seed ? 'Random seed' : labels[k]}
         {['boundField', 'upperField', 'initialField'].includes(k) ? (
           <select {...binding}>
             <option value="">None</option>
@@ -101,16 +106,21 @@ export function Parameters({ kind, params, change, columns }) {
           </select>
         ) : choices[k] ? (
           <select {...binding}>
-            {Object.entries(choices[k]).map(([key, name]) => (
+            {Object.entries(search59 && k==='search'?{azp:'AZP',tabu:'AZP-Tabu Search',sa:'AZP-Simulated Annealing'}:choices[k]).map(([key, name]) => (
               <option key={key} value={key}>
                 {name}
               </option>
             ))}
           </select>
         ) : (
-          <input {...binding} required type="number" step="any" />
+          <input {...binding} required={!auto} type="number" step="any" placeholder={auto?'Auto · '+search59.auto:undefined} />
         )}
+        {auto && <span>Leave blank to use max(10, rows ÷ regions) rounded down.</span>}
+        {search59&&k==='initialField'&&<span>Choose a saved cluster indicator with labels from 1 to the number of regions.</span>}
       </label>
+      {seed&&<label><input type="checkbox" data-search-trace="" style={{width:'auto'}} checked={search59.trace}
+        onChange={e=>search59.change({trace:e.target.checked})}/> Inspect search steps</label>}
+      </React.Fragment>
     );
   });
 }

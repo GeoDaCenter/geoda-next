@@ -1,4 +1,5 @@
 import React,{useState,useMemo} from 'react';
+import {Hierarchy56} from './Hierarchy56.jsx';
 import {Reachability51} from './Reachability51.jsx';
 import {HeatMenu51,HeatCircles51} from './HeatMenu51.jsx';
 import {RegionFields,regionInputs,regionStyle} from './Spatial21.jsx';
@@ -214,6 +215,7 @@ export function DensityResults({data,result:r,o,fields,run,selected,onSelect,onP
       {chosen.map(([id,ids])=>cluster(ids,id?'C'+id:'Noise',id))}
     </div>}
     {r.inspection&&<Reachability51 {...{data,o,result:r,...link}}/>}
+    {(hdb||r.pruning)&&<Hierarchy56 {...{data,o,result:r,palette,...link}}/>}
     {hdb&&<label>Display
       <select value={layer} data-density-layer="" onChange={e=>switchLayer(e.target.value)}>
         <option value="cluster">Cluster Map</option><option value="membership">Membership probability</option>
@@ -301,6 +303,10 @@ export function Density30({kind,data,run,onClose,selected,...link}){
           {check('legacyScores','GeoDa legacy scores')}
           <small>Legacy scoring uses zero for the last branch’s maximum density. This may change membership probabilities and outlier scores.</small>
         </>}
+        {xy&&hdb&&<div className="d30-choices">
+          {[2,4].filter(v=>v<=n).map(v=><button type="button" key={v} data-density-preset={'tree'+v}
+            onClick={()=>preset({transform:'raw',minPts:v,minSize:2},['X','Y'])}>X × Y · Min size 2 · MinPts {v}</button>)}
+        </div>}
         {xy&&kind==='dbscan30'&&<div className="d30-choices">
           <button type="button" data-density-preset="xy" onClick={()=>preset({transform:'raw',radius:20},['X','Y'])}>X × Y · ε 20 · MinPts 4</button>
           <button type="button" data-density-preset="maxmin" onClick={()=>preset({transform:'raw',radius:''},['X','Y'])}>X × Y · max-min</button>

@@ -608,8 +608,23 @@ function paint(canvas, scene, selected, gesture) {
   for (const i of selected) if (scene.visible.has(i)) n++;
   canvas.dataset.selected = n;
   canvas.dataset.visible = scene.visible.size;
-  if (driver.failed) fallbackPaint(ctx, canvas, scene, new Set(selected), n);
-  else ctx.scale(scene.dpr, scene.dpr);
+  // A new Electron renderer may need several frames to compile its first
+  // pipeline. Keep classroom-size plots visible during setup and drop the
+  // temporary bitmap when GPU rendering starts.
+  if (driver.failed || (!driver.gpu && scene.visible.size<=10000)) {
+    fallbackPaint(ctx, canvas, scene, new Set(selected), n);
+  } else {
+    scene.base=null;
+    ctx.scale(scene.dpr, scene.dpr);
+    if (!driver.gpu) {
+      ctx.save();
+      ctx.font='13px system-ui,sans-serif';
+      ctx.fillStyle='#43667a';
+      ctx.textAlign='center';
+      ctx.fillText('Preparing plot…',canvas.width/(2*scene.dpr),canvas.height/(2*scene.dpr));
+      ctx.restore();
+    }
+  }
   if (scene.annotations.length) {
     ctx.font = '11px system-ui,sans-serif';
     ctx.textBaseline = 'middle';

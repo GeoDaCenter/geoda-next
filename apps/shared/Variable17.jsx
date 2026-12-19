@@ -2,6 +2,20 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
 import { displayValue, typeNames, validateVariable, variableTools } from './Variable17.mjs';
 import { formats } from './Calculator17.mjs';
 
+const historyKey='geoda.datePatterns.v1';
+const validPattern=s=>typeof s==='string' && s.length<=128 && /%[Yy]/.test(s) && /%m/.test(s) &&
+  /%[de]/.test(s) && /^(?:%[YymdHeIMSp%]|[-/., :])+$/.test(s);
+function readPatterns() {
+  try {
+    return JSON.parse(localStorage.getItem(historyKey)||'[]').filter(validPattern).slice(0,8);
+  } catch { return []; }
+}
+// Store only the pattern, never an input value. Conversion remains usable
+// when a browser disallows persistent preferences.
+function writePatterns(patterns) {
+  try { localStorage.setItem(historyKey,JSON.stringify(patterns)); return true; }
+  catch { return false; }
+}
 const iso='%Y-%m-%d %H:%M:%S';
 const initialFormat={kind:'number',style:'plain',digits:null};
 const isNumeric=kind=>['integer','number'].includes(kind);
@@ -24,10 +38,14 @@ export function VariableDialog({request,page,stats,client,close}) {
   const [input,setInput]=useState(add?'0':String(request.value??''));
   const [missing,setMissing]=useState(request.value==null);
   const [pattern,setPattern]=useState(Object.keys(formats)[0]);
+  const [remember,setRemember]=useState(false);
+  const [saved,setSaved]=useState(readPatterns);
+  const [persistence]=useState(()=>{ try { return !!localStorage; } catch { return false; } });
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const converting=!add && format.kind!==current.kind;
   const dateInput=converting && format.kind==='datetime';
+  const rememberable=validPattern(pattern)&&entries[index].missing<stats.rows;
   const canFormat=isNumeric(format.kind) && !cell && !drop && !rename;
   const preview=page.items.find(r=>r.values[index]!=null)?.values[index];
   const problem=drop ? (confirm===field?'':'Type the variable name below to confirm removal.') :
@@ -55,6 +73,8 @@ export function VariableDialog({request,page,stats,client,close}) {
     setBusy(true);
     try {
       await client.apply({epoch:stats.epoch,variable});
+      if(dateInput && remember && rememberable)
+        writePatterns([pattern,...readPatterns().filter(f=>f!==pattern)].slice(0,8));
       close();
     } catch(e){
       setError(e.message||String(e));
@@ -98,11 +118,26 @@ export function VariableDialog({request,page,stats,client,close}) {
           {drop && <label className="full">Type {field} to remove it
             <input id="variable-confirm" value={confirm} onChange={e=>setConfirm(e.target.value)}/>
           </label>}
+          {dateInput && saved.length>0 && <label className="full">Saved input formats
+            <select id="variable-saved" value={saved.includes(pattern)?pattern:''}
+              onChange={e=>setPattern(e.target.value)}>
+              <option value="" disabled>Choose a saved format</option>
+              {saved.map(p=><option key={p}>{p}</option>)}
+            </select>
+          </label>}
           {dateInput && <label className="full">Input format
             <input id="variable-pattern" list="variable-patterns" value={pattern} onChange={e=>setPattern(e.target.value)}/>
             <datalist id="variable-patterns">{Object.entries(formats).map(([id,label])=>
               <option value={id} key={id}>{label}</option>)}</datalist>
           </label>}
+          {dateInput && persistence && (saved.includes(pattern)?
+            <button type="button" id="variable-forget" onClick={()=>{
+              const next=readPatterns().filter(f=>f!==pattern);
+              if(writePatterns(next)){setSaved(next);setRemember(false);}
+              else setError('Could not update saved formats.');
+            }}>Forget this format</button>:
+            <label className="full check"><input type="checkbox" id="variable-remember" checked={remember&&rememberable}
+              disabled={!rememberable} onChange={e=>setRemember(e.target.checked)}/>Remember after successful conversion</label>)}
           {format.kind==='datetime' && !drop && !rename && <p>Stored as {iso} in local calendar time. No time zone conversion.</p>}
           {format.kind==='integer' && (converting || add || cell) && <p>Exact whole numbers only. Numeric conversion removes leading zeros.</p>}
           {canFormat && <>

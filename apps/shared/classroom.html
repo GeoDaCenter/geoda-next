@@ -52,6 +52,13 @@ td:not(:first-child){font:13px/1.65 ui-monospace,monospace}
 #trials p{font-size:14px;margin:3px 0}#trials small{overflow-wrap:anywhere}
 #trials .measured{color:#006d72;font-weight:550}
 footer{margin-top:30px;justify-content:space-between;border-top:1px solid #dce4ea;padding-top:18px}
+#practice{border-left:3px solid #077770;margin:15px 0 24px;padding:4px 16px;background:#f5f8fa;border-radius:4px}
+#practice div{display:flex;align-items:center;flex-wrap:wrap;gap:4px 16px;padding:10px 0}
+#practice div+div{border-top:1px solid #d5e1e8}
+#practice a{font-size:14px;font-weight:620;white-space:nowrap}
+#practice span{font-size:13px}
+#practice small{flex-basis:100%}
+@media print{#practice a{display:none}}
 #textbook{margin:0 0 26px;padding:18px 20px;border-radius:10px;border:1px solid #c5dedf;background:#f5fbfa}
 #textbook section+section{padding-top:15px;border-top:1px solid #d5e8e7;margin-top:15px}
 #textbook small{color:#456574;font-size:13px;display:block}
@@ -76,6 +83,7 @@ footer{margin-top:30px;justify-content:space-between;border-top:1px solid #dce4e
 <div id="list"></div><small id="count" aria-live="polite"></small></aside>
 <article><div class="meta"><span id="chapter"></span><span id="scope"></span><span id="data"></span></div>
 <h1 id="title"></h1><p id="goal"></p>
+<section id="practice" aria-label="配套练习数据" hidden></section>
 <div id="textbook" hidden></div>
 <h2>基础练习</h2><ol id="steps"></ol><p id="limit"></p>
 <details><summary>查看核对结果</summary><table><thead><tr id="columns"></tr></thead><tbody></tbody></table><small id="note"></small></details>
@@ -83,6 +91,7 @@ footer{margin-top:30px;justify-content:space-between;border-top:1px solid #dce4e
 <footer><button id="prev">← 上一章</button><a id="source" target="_blank" rel="noopener noreferrer">阅读教材 ↗</a><button id="next">下一章 →</button></footer>
 </article>
 </main>
+<script type="application/json" id="files">COURSE_FILES</script>
 <script type="application/json" id="cases">COURSE_DATA</script>
 <script>
 const cases=JSON.parse(document.querySelector('#cases').textContent);
@@ -150,6 +159,26 @@ function renderTextbook(c){
   }
   box.append(group);
 }
+const downloads=new Map();
+function renderFiles(chapter){
+  const container=q('#practice');
+  container.replaceChildren();
+  container.hidden=!chapter.practice?.length;
+  if(container.hidden)return;
+  const files=JSON.parse(q('#files').textContent);
+  for(const {name,menu,notes,size} of chapter.practice){
+    if(!downloads.has(name)){
+      const bytes=Uint8Array.from(atob(files[name]),c=>c.charCodeAt(0));
+      downloads.set(name,URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'})));
+    }
+    const row=document.createElement('div');
+    const link=item('a','下载 '+name);
+    link.download=name;
+    link.href=downloads.get(name);
+    row.append(link,item('span',(size/1048576).toFixed(2)+' MiB · '+menu),item('small',notes));
+    container.append(row);
+  }
+}
 function show(){
   const c=cases.find(r=>r.id===location.hash.slice(1))||cases[0];
   if(current?.volume!==c.volume){q('#search').value=q('#filter').value=''}
@@ -160,6 +189,7 @@ function show(){
   text('#scope',labels[c.scope]);q('#scope').dataset.scope=c.scope;
   text('#goal',c.goal);text('#data',c.data);text('#limit',c.limit);
   q('#steps').replaceChildren(...c.steps.map(s=>item('li',s)));
+  renderFiles(c);
   renderTextbook(c);
   q('#source').href=c.source;
   const keys=Object.keys(c.expected);

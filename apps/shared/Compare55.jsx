@@ -43,7 +43,7 @@ export function SensitiveCut55({result:r,onSelect}){
   const [base,keep]=useState(null);
   const stat=useMemo(()=>base&&compare55(base.labels,r.labels),[base,r.labels]);
   const select=slots=>onSelect(slots,'replace');
-  return <section style={{border:'1px solid #c5d8e8',borderRadius:8,padding:12,margin:'12px 0'}} data-cuts-compare="">
+  return <section style={{border:'1px solid #c5d8e8',borderRadius:8,padding:12,margin:'12px 0'}} data-cuts-compare={[r.options.transform,r.options.linkage,r.options.distance,r.k].join("-")}>
     <strong>Compare partitions</strong>
     <p>Pin a result, then move the tree cut or run a different linkage, distance or transformation.</p>
     <button type="button" data-pin-cut="" onClick={()=>keep({k:r.k,options:r.options,x:r.x,labels:r.labels,ratio:r.ratio})}>

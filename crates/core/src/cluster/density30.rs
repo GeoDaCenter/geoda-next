@@ -1,6 +1,8 @@
 //! Density estimators for Vol I §20 and the MDS application in Vol II §3.5.4.
 //! Keep all arrays in source row order, including noise (class zero).
 use super::Rows;
+#[path = "density56.rs"]
+mod density56;
 use crate::{
     dataset::{Dataset, Geometry},
     projection::planar,
@@ -443,9 +445,7 @@ fn hierarchy(nodes: &[Edge], sizes: &[usize], o: &Options) -> (Vec<usize>, Value
             (1. - exit[i] / death(parent[i])).clamp(0., 1.)
         };
     }
-    let branch_data=branches.iter().enumerate().map(|(i,b)|json!({
-        "node":b.node,"id":i,"parent":b.parent,"size":b.size,"birth":b.birth,"death":b.death,"stability":b.stability,"selected":owners[i]==i+1
-    })).collect::<Vec<_>>();
+    let branch_data = density56::detail(&branches, &parent, &exit, &owners, &mass);
     (
         labels,
         json!({"branches":branch_data,"parent":parent,"exit":exit,"membership":p,"outlier":outlier}),
@@ -626,6 +626,9 @@ pub(crate) fn run(ds: &Dataset, x: &[String], opts: &Value) -> Result<Value, Str
     result["radius"] = json!(radius);
     result["bandwidth"] = json!(nearest);
     result["core"] = json!(core);
+    if !edges.is_empty() && n <= INSPECT_LIMIT {
+        result["pruning"] = density56::levels(&edges, &d);
+    }
     result["edges"] = json!(edges);
     result["tree"] = json!(nodes);
     result["hierarchy"] = audit;

@@ -1,4 +1,6 @@
 import React,{useEffect,useMemo,useState} from 'react';
+import {Sensitivity58} from './Sensitivity58.jsx';
+import {Connected54} from './Connected54.jsx';
 import {Ranking46,Comparison46} from './Comparison46.jsx';
 import {Plot,style} from './Explore.jsx';
 import {layout} from './Connectivity22.jsx';
@@ -165,6 +167,8 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
   const [seed,setSeed]=useState('123456789'),[ranges,setRanges]=useState('6'),[fixed,fix]=useState(true);
   const [result,accept]=useState(null);
   const [other,compare]=useState(null),[comparison,chooseOther]=useState(uni?'gearyLocal':'lisa26');
+  const [sensitivity,showSensitivity]=useState(false);
+  const [groups,setGroups]=useState(null);
   const [reference,referenceField]=useState('');
   const [rankFields,prepareRanks]=useState(null);
 
@@ -197,7 +201,7 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
     }
     open(s);warn('');
   }
-  function reset(){accept(null);compare(null);condition(null);show('');}
+  function reset(){showSensitivity(false);setGroups(null);accept(null);compare(null);condition(null);show('');}
   function change(v){reset();choose(v);}
   function check(key,label){
     return <label><input type="checkbox" checked={visible[key]} id={'lisa26-show-'+key}
@@ -217,17 +221,18 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
       if(!seed.trim()&&fixed)throw Error('Enter a random seed.');
       const next=await request('lisa',{...(join?options:{}),kind,fields,seed:value,ranges:Number(ranges),permutations:n,
         standard,medianAxes:separate?'separate':'legacy'});
-      compare(null);accept(next);adjust('alpha');input('0.05');condition(null);
+      setGroups(null);compare(null);accept(next);adjust('alpha');input('0.05');condition(null);
     });
   }
   function launchComparison(){
     if(!result||!methodNames[kind]||!reference)return;
     execute(async()=>{
       const {seed,ranges,permutations,inference}=result;
-      if(comparison===kind&&reference===fields[0])throw Error('Choose a different variable or statistic.');
-      const next=await request('lisa',{kind:comparison,fields:[reference],seed,ranges,permutations,
+      if(comparison!=='localBi'&&comparison===kind&&reference===fields[0])throw Error('Choose a different variable or statistic.');
+      const refs=comparison==='localBi'?fields.slice().reverse():[reference];
+      const next=await request('lisa',{kind:comparison,fields:refs,seed,ranges,permutations,
         alpha:inference.alpha,standard,medianAxes:separate?'separate':'legacy'});
-      compare(next);
+      setGroups(null);compare(next);
     });
   }
   function filter(value,method='alpha'){
@@ -241,12 +246,18 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
         }
         accept({...result,inference});
       }
-      adjust(method);input(String(alpha));
+      setGroups(null);adjust(method);input(String(alpha));
     });
   }
-  function expand(key){
+  function connect(mutual=true){
     execute(async()=>{
-      const {cores}=view;
+      const summary=await request('lisaGroups',{cluster:view.cluster,mutual});
+      showSensitivity(false);compare(null);condition(null);setGroups(summary);
+      toggle({cluster:true,significance:false,scatter:multi});
+    });
+  }
+  function expand(key,cores=view.cores){
+    execute(async()=>{
       const slots=key==='cores'?cores:(await request('lisaSelect',{cores}))[key];
       onSelect(slots,'replace');
     });
@@ -255,7 +266,7 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
     execute(async()=>{
       const preview=options=>run({model:'category_preview',options});
       const x=await preview(horizontal),y=vertical.field?await preview(vertical):null;
-      compare(null);
+      setGroups(null);compare(null);
       condition({...facets(x,y),title:[horizontal.field,vertical.field].filter(Boolean).join(' × ')});
       toggle({cluster:!join,significance:join,scatter:false});
     });
@@ -289,6 +300,7 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
       <option value="custom">{method==='alpha'?'Custom Inference…':method==='fdr'?'FDR':'Bonferroni'}</option>
     </select></label>
     <button id="lisa26-inference" onClick={()=>{input(String(result.inference.alpha));show('Custom Inference')}}>Custom Inference…</button>
+    {!join&&<button id="sensitivity58" aria-pressed={sensitivity} onClick={()=>{setGroups(null);showSensitivity(!sensitivity)}}>Sensitivity…</button>}
     <button id="lisa26-select" onClick={()=>show('Select All')}>Select All…</button>
     <button id="lisa26-conditional" onClick={()=>show('Show As Conditional Map')}>Show As Conditional Map…</button>
     {split&&!other&&<button onClick={()=>condition(null)}>Single map</button>}
@@ -356,7 +368,13 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
       {visible.cluster&&<Panel type="cluster" split={split} {...mapProps}/>}
       {visible.scatter&&(multi?<Parallel28 {...mapProps} data={data} probe={!!onStatistics}/>:
         <Scatter {...mapProps} probe={!!onStatistics}/>)}</>}
-    </div></>:<div className="xp-empty">{busy?'Running conditional permutations…':'Choose variables and weights, then click OK.'}</div>}
+    </div>
+    {sensitivity&&popup!=='Cluster Intersections'&&<Sensitivity58 a={result} b={other}
+      {...{selected,onSelect,filter,method}} disabled={busy||!!popup}
+      close={()=>showSensitivity(false)} extend={(ids,type)=>expand(type,ids)}/>}
+    {groups&&<Connected54 key={String(groups.mutual)} summary={groups}
+      {...{view,result,data,selected,onSelect,busy}} change={connect} close={()=>setGroups(null)}/>}
+    </>:<div className="xp-empty">{busy?'Running conditional permutations…':'Choose variables and weights, then click OK.'}</div>}
     <fieldset className="xp-row" disabled={busy||!!popup}>
       {other?<small>Significance filters apply to both maps. Select All and Save Results use the first map.</small>:<>
       {!join&&check('cluster','Cluster Map')}{check('significance','Significance Map')}
@@ -371,11 +389,13 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
       {popup==='Compare Cluster Maps'&&<div className="xp-row">
         <b>{comparisonTitle(result)}</b>
         <label>Compare with <select id="lisa46-other" value={comparison} onChange={e=>chooseOther(e.target.value)}>
+          {kind==='localBi'&&<option value="localBi">Reverse X and Y</option>}
           {Object.entries(alternatives).map(([v,title])=><option key={v} value={v}>{title}</option>)}
         </select></label>
+        {comparison==='localBi'?<small>{fields[1]} with spatial lag of {fields[0]}</small>:
         <label>Variable <select id="lisa50-reference" value={reference} onChange={e=>referenceField(e.target.value)}>
           {columns.map(f=><option key={f}>{f}</option>)}
-        </select></label>
+        </select></label>}
         <button id="lisa46-go" className="lisa-main" onClick={launchComparison}>Compare</button>
         <small>Uses matching neighbors, seed, CPU ranges and permutation count. G and G* require nonnegative values.
           {kind==='diffLocal'&&' Compare the change with either original period. High and low changes are relative to the mean change.'}
@@ -387,11 +407,13 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
         <button onClick={()=>show('Custom Inference')}>Significance Filter…</button>
         <button onClick={()=>show('Ranked Tests')}>Ranked Tests…</button>
         {methodNames[kind]&&<button onClick={()=>show('Compare Cluster Maps')}>Compare Cluster Maps…</button>}
+        {!join&&<button onClick={()=>{setGroups(null);showSensitivity(true);show('')}}>Sensitivity…</button>}
         <button onClick={()=>show('Select All')}>Select All…</button>
         <button onClick={()=>show('Show As Conditional Map')}>Show As Conditional Map…</button>
         <button onClick={()=>execute(()=>run({model:'plot_selection'}))}>Save Selection…</button>
       </div>}
       {popup==='Select All'&&<div className="xp-row">
+        {!join&&<button id="connected54" onClick={()=>connect()}>Connected Cores…</button>}
         {Object.entries({cores:'Cores',neighbors:'Neighbors',both:'Cores and Neighbors'}).map(([key,label])=>
           <button key={key} id={'lisa26-'+key} onClick={()=>expand(key)}>{label}</button>)}
       </div>}

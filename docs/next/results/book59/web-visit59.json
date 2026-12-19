@@ -1,0 +1,139 @@
+{
+  "passed": true,
+  "ratio": 0.464124,
+  "field": "CLschc",
+  "cases": {
+    "tabu": {
+      "auto": "Auto · 15",
+      "fewer": "Auto · 23",
+      "tabu": {
+        "source": "Region growth",
+        "searchMethod": "tabu",
+        "seed": 123456789,
+        "initialSS": 751.8893406160029,
+        "withinSS": 689.0832995389422,
+        "betweenRatio": 0.37241958147637355,
+        "moved": 33
+      },
+      "tabu50": {
+        "source": "Region growth",
+        "searchMethod": "tabu",
+        "seed": 123456789,
+        "initialSS": 751.8893406160029,
+        "withinSS": 658.3262641697979,
+        "betweenRatio": 0.40043145339727004,
+        "moved": 55
+      },
+      "step": {
+        "i": 17,
+        "slot": 115,
+        "wss": 705.6404212929176,
+        "counter": 1,
+        "aspiration": true
+      },
+      "keys": [
+        "2308609"
+      ]
+    },
+    "cool": {
+      "sa": {
+        "source": "Region growth",
+        "searchMethod": "sa",
+        "seed": 123456789,
+        "initialSS": 751.8893406160029,
+        "withinSS": 614.826176736721,
+        "betweenRatio": 0.4400490193654639,
+        "moved": 104
+      },
+      "sa5": {
+        "source": "Region growth",
+        "searchMethod": "sa",
+        "seed": 123456789,
+        "initialSS": 751.8893406160029,
+        "withinSS": 628.6565342115468,
+        "betweenRatio": 0.4274530653811053,
+        "moved": 69
+      },
+      "anneal": {
+        "source": "Region growth",
+        "searchMethod": "sa",
+        "seed": 123456789,
+        "initialSS": 751.8893406160029,
+        "withinSS": 629.8575880278627,
+        "betweenRatio": 0.4263592094463914,
+        "moved": 99
+      },
+      "step": {
+        "i": 4,
+        "slot": 43,
+        "wss": 728.0412924308815,
+        "counter": 0,
+        "aspiration": false
+      },
+      "keys": [
+        "2303709"
+      ]
+    },
+    "arisel": {
+      "arisel10": {
+        "source": "ARiSeL",
+        "searchMethod": "sa",
+        "seed": 123456789,
+        "initialSS": 706.9654226231144,
+        "withinSS": 635.0086173493185,
+        "betweenRatio": 0.4216679259113679,
+        "moved": 83
+      },
+      "arisel50": {
+        "source": "ARiSeL",
+        "searchMethod": "sa",
+        "seed": 123456789,
+        "initialSS": 687.8645367049322,
+        "withinSS": 599.2748785132803,
+        "betweenRatio": 0.45421231465092904,
+        "moved": 76
+      },
+      "seed": 123456833,
+      "count": 49
+    },
+    "initial": {
+      "schc": {
+        "source": "CLschc",
+        "searchMethod": "sa",
+        "seed": 123456789,
+        "initialSS": 588.3914906291974,
+        "withinSS": 549.5965094541718,
+        "betweenRatio": 0.49945673091605514,
+        "moved": 26
+      },
+      "keys": [
+        "2300200",
+        "2300705",
+        "2302305",
+        "2302701",
+        "2303303",
+        "2303501",
+        "2304004",
+        "2304251",
+        "2304608",
+        "2304806",
+        "2306306",
+        "2307254",
+        "2307601",
+        "2307700",
+        "2308302",
+        "2308906",
+        "2309003",
+        "2309904",
+        "2310852",
+        "2311207",
+        "2311231",
+        "2312502",
+        "2312809",
+        "2313104",
+        "2313906",
+        "2314003"
+      ]
+    }
+  }
+}

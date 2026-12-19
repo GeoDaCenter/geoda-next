@@ -174,8 +174,7 @@ impl Data {
             DataEdit::Categories { categories } => self.save_categories(categories),
             DataEdit::Variable { variable } => {
                 self.validate_associated_field(&variable)?;
-                use crate::dataset::variable17::Edit;
-                if let Edit::Drop {field,..} | Edit::Set {field,..} | Edit::Cell {field,..} = &variable {
+                if let Some(field) = variable.target() {
                     if self.weights22.entries.iter().any(|e|e.id==*field){
                         return Err("Remove weights that depend on this ID field before editing it".into())
                     }
@@ -339,6 +338,7 @@ impl Data {
             if let Some(style)=self.neighbor_style() { info["neighbors"]=json!(style); }
             info["weightNames"]=json!(self.weights22.entries.iter().map(|e|&e.name).collect::<Vec<_>>());
         }
+        if let Some(previous)=&self.table.previous { info["undoAssignment"]=json!(previous.field); }
         if !self.associations.is_empty() { info["associations"]=json!(self.association_config()); }
         info
     }
@@ -480,6 +480,7 @@ impl Data {
             }
             "associate" => self.set_association(i,value)?,
             "clear_association" => self.clear_association(i)?,
+            "select_unmatched" => self.select_unmatched(i)?,
             "select_associated" => {
                 self.select_associated(i)?;
                 self.switch(i);

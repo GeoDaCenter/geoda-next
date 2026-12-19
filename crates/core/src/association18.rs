@@ -46,6 +46,7 @@ pub(crate) struct Association {
     pub config: Config,
     rgb: [f32; 3],
     pairs: Vec<[u32; 2]>,
+    unmatched: [Vec<usize>; 2],
     centers: [Vec<Option<[f64; 2]>>; 2],
 }
 
@@ -192,7 +193,15 @@ impl Data {
         } else {
             Default::default()
         };
+        let mut matched = [vec![false; left.keys.len()], vec![false; right.keys.len()]];
+        for &[l, r] in &pairs {
+            matched[0][l as usize] = true;
+            matched[1][r as usize] = true;
+        }
+        let unmatched = matched.map(|side| side.into_iter().enumerate()
+            .filter_map(|(i, hit)| (!hit).then_some(i)).collect());
         let association = Association {
+            unmatched,
             config,
             rgb,
             pairs,
@@ -242,12 +251,7 @@ impl Data {
     }
 
     pub(crate) fn validate_associated_field(&self, edit: &Variable) -> Result<(), String> {
-        let field = match edit {
-            Variable::Add { .. } => return Ok(()),
-            Variable::Drop { field, .. }
-            | Variable::Cell { field, .. }
-            | Variable::Set { field, .. } => field,
-        };
+        let Some(field) = edit.target() else { return Ok(()); };
         let current = self.active();
         if self.associations.iter().any(|r| {
             r.side(current)
@@ -297,6 +301,20 @@ impl Data {
         Ok(())
     }
 
+    pub(crate) fn select_unmatched(&mut self, target: usize) -> Result<(), String> {
+        let source = self.active();
+        let link = self.associations.iter().find(|r| r.joins(source, target))
+            .ok_or("No such association.")?;
+        let slots = &link.unmatched[link.side(source).unwrap()];
+        if slots.is_empty() {
+            return Err("All source records have matching keys.".into());
+        }
+        let store = &mut self.table.store;
+        store.apply(store.revision(), Mode::Replace, slots).map_err(|e| e.to_string())?;
+        self.plot.set_selection(store.bits());
+        Ok(())
+    }
+
     pub fn association_counts(&self) -> Value {
         let active = self.active();
         Value::Array(
@@ -306,7 +324,14 @@ impl Data {
                     let side = link.side(active)?;
                     let target = link.config.layers[1 - side];
                     let slots = self.associated_slots(target).ok()?;
-                    Some(json!({"target":target,"related":slots.len(),"pairs":link.pairs.len()}))
+                    let mut info = json!({"target":target,"related":slots.len(),"pairs":link.pairs.len()});
+                    let unmatched = &link.unmatched[side];
+                    if !unmatched.is_empty() {
+                        let bits = self.table.store.bits();
+                        info["unmatched"] = json!(unmatched.len());
+                        info["selectedUnmatched"] = json!(unmatched.iter().filter(|&&i| bits[i] != 0).count());
+                    }
+                    Some(info)
                 })
                 .collect(),
         )

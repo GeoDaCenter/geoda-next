@@ -154,23 +154,91 @@ fn limits(values: impl Iterator<Item = f64>) -> (f64, f64) {
     })
 }
 
-// Reimplement Dorling's force equations using the same sizing transform as
-// Explore/CartogramNewView.cpp. Stop at a requested count, not a wall time.
-fn cartogram(ds: &Dataset, fields: &[String], options: &Value) -> Result<Value, String> {
-    let [size, color] = fields else {
-        return Err("Choose Circle Size and Circle Color".into());
-    };
-    let n = ds.keys.len();
-    let iterations = options["iterations"].as_u64().unwrap_or(100);
-    if !(2..=4096).contains(&n)
-        || !(1..=5000).contains(&iterations)
-        || iterations * (n as u64).pow(2) > 500_000_000
-    {
-        return Err(
-            "Use 2–4,096 locations, 1–5,000 iterations and at most 500 million pair steps".into(),
-        );
+type Points = Vec<[f64; 2]>;
+type Edges = Vec<Vec<usize>>;
+
+// Only accept a continuation for the same records and the same size column.
+// Sizes, adjacency, positions and momentum stay in raw layout units. SVG
+// fitting is presentation only and must never feed back into a later step.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct Continuation {
+    source: String,
+    keys: Vec<String>,
+    size: Vec<f64>,
+    iterations: u64,
+    locations: Points,
+    velocity: Points,
+    neighbors: Edges,
+    radius: Vec<f64>,
+}
+impl Continuation {
+    fn validate(&self, ds: &Dataset, name: &str, sizes: &[f64]) -> Result<(), String> {
+        let n = ds.keys.len();
+        let invalid = || "Invalid cartogram state. Reset before improving this layout.".to_string();
+        if self.source != name
+            || self.keys != ds.keys
+            || self.size.len() != n
+            || self
+                .size
+                .iter()
+                .zip(sizes)
+                .any(|(v, w)| (*v - *w).abs() > w.abs().max(1.) * 1e-14)
+            || self.iterations == 0
+            || self.iterations > u32::MAX as u64
+            || self.locations.len() != n
+            || self.velocity.len() != n
+            || self.radius.len() != n
+            || self.neighbors.len() != n
+            || self.neighbors.iter().map(Vec::len).sum::<usize>() > 6 * n
+            || self
+                .locations
+                .iter()
+                .chain(&self.velocity)
+                .flatten()
+                .any(|&v| !v.is_finite() || v.abs() > 1e30)
+            || self.radius.iter().any(|&v| !(v > 0. && v < 1e30))
+        {
+            return Err(invalid());
+        }
+        for (i, row) in self.neighbors.iter().enumerate() {
+            if row.is_empty()
+                || row.windows(2).any(|p| p[0] >= p[1])
+                || row
+                    .iter()
+                    .any(|&j| j >= n || i == j || self.neighbors[j].binary_search(&i).is_err())
+            {
+                return Err(invalid());
+            }
+        }
+        Ok(())
     }
-    let mut data = field(ds, size)?;
+}
+
+fn cart_color(ds: &Dataset, color: &str, options: &Value) -> Result<Value, String> {
+    let method = options["style"].as_str().unwrap_or("box15");
+    let k = match method {
+        "box15" | "box30" | "percentile" | "stddev" => 6,
+        "unique" => {
+            if field(ds, color)?
+                .iter()
+                .any(|v| v.is_finite() && v.fract() != 0.)
+            {
+                return Err("Choose an integer Circle Color field for Unique Values.".into());
+            }
+            5
+        }
+        _ => options["k"].as_u64().unwrap_or(5) as usize,
+    };
+    let theme = Theme::new(ds, color, color, color, method, k)?;
+    Ok(
+        json!({"classes":theme.assignments(),"legend":theme.metadata()["legend"],
+        "values":field(ds,color)?,"codes":theme.category_values()}),
+    )
+}
+
+fn cart_start(ds: &Dataset, mut data: Vec<f64>) -> Result<(Points, Edges, Vec<f64>), String> {
+    let n = data.len();
     if data.iter().any(|v| !v.is_finite()) {
         return Err("Choose a complete Circle Size field.".into());
     }
@@ -229,8 +297,42 @@ fn cartogram(ds: &Dataset, fields: &[String], options: &Value) -> Result<Value, 
     for r in &mut radius {
         *r *= distance / widths;
     }
+
+    Ok((p, neighbors, radius))
+}
+
+// Reimplement Dorling's force equations using the same sizing transform as
+// Explore/CartogramNewView.cpp. Stop at a requested count, not a wall time.
+fn cartogram(ds: &Dataset, fields: &[String], options: &Value) -> Result<Value, String> {
+    let [size, color] = fields else {
+        return Err("Choose Circle Size and Circle Color".into());
+    };
+    let n = ds.keys.len();
+    let iterations = options["iterations"].as_u64().unwrap_or(100);
+    if !(2..=4096).contains(&n)
+        || !(1..=5000).contains(&iterations)
+        || iterations * (n as u64).pow(2) > 500_000_000
+    {
+        return Err(
+            "Use 2–4,096 locations, 1–5,000 iterations and at most 500 million pair steps".into(),
+        );
+    }
+    let sizes = field(ds, size)?;
+    let (mut p, neighbors, radius, mut velocity, prior) = if let Some(raw) = options.get("resume") {
+        let state: Continuation = serde_json::from_value(raw.clone()).map_err(|e| e.to_string())?;
+        state.validate(ds, size, &sizes)?;
+        (
+            state.locations,
+            state.neighbors,
+            state.radius,
+            state.velocity,
+            state.iterations,
+        )
+    } else {
+        let (p, neighbors, radius) = cart_start(ds, sizes.clone())?;
+        (p, neighbors, radius, vec![[0., 0.]; n], 0)
+    };
     let widest = radius.iter().copied().fold(0., f64::max);
-    let mut velocity = vec![[0., 0.]; n];
     for _ in 0..iterations {
         for i in 0..n {
             let mut near = widest;
@@ -285,11 +387,13 @@ fn cartogram(ds: &Dataset, fields: &[String], options: &Value) -> Result<Value, 
             point[1] += v[1];
         }
     }
-    let style = options["style"].as_str().unwrap_or("box15");
-    let k = if style.starts_with("box") { 6 } else { 5 };
+
+    if p.iter().chain(&velocity).flatten().any(|v| !v.is_finite()) {
+        return Err("Non-finite cartogram coordinates. Reset the layout.".into());
+    }
     Ok(
-        json!({"locations":p,"radius":radius,"iterations":iterations,"neighbors":neighbors,
-        "size":field(ds,size)?,"color":classification(ds,color,k,style)?}),
+        json!({"source":size,"keys":ds.keys,"locations":p,"radius":radius,"velocity":velocity,
+        "iterations":prior+iterations,"neighbors":neighbors,"size":sizes,"color":cart_color(ds,color,options)?}),
     )
 }
 
@@ -321,6 +425,53 @@ pub(crate) fn run(
         "colocation" => category(ds, fields),
         "movie" => movie(ds, fields, options["descending"].as_bool().unwrap_or(false)),
         "cartogram" => cartogram(ds, fields, options),
+        "cart_color" if fields.len() == 1 => cart_color(ds, &fields[0], options),
         _ => Err("Unknown statistical map".into()),
+    }
+}
+
+#[cfg(test)]
+mod tests60 {
+    use super::*;
+
+    #[test]
+    fn split_batches_match_one_run_and_class_changes_do_not_move_circles() {
+        let ds =
+            Dataset::from_geojson(include_bytes!("../../../../assets/demo/Ceara.geojson")).unwrap();
+        let fields = ["housing".to_owned(), "housing".to_owned()];
+        let first = cartogram(&ds, &fields, &json!({"iterations":100})).unwrap();
+        let mut state = first.clone();
+        state.as_object_mut().unwrap().remove("color");
+        let next = cartogram(
+            &ds,
+            &fields,
+            &json!({"resume":state,"iterations":100,"style":"percentile"}),
+        )
+        .unwrap();
+        let once = cartogram(&ds, &fields, &json!({"iterations":200})).unwrap();
+        assert_eq!(next["iterations"], 200);
+        assert_eq!(next["locations"], once["locations"]);
+        assert_eq!(next["velocity"], once["velocity"]);
+        assert_eq!(next["radius"], first["radius"]);
+        assert_ne!(next["color"]["classes"], first["color"]["classes"]);
+        assert_eq!(next["color"]["legend"][0]["count"], 2);
+        let c = cart_color(&ds, "zika_d", &json!({"style":"unique"})).unwrap();
+        assert_eq!(c["legend"][1]["count"], 32);
+        assert!(cart_color(&ds, "housing", &json!({"style":"unique"})).is_err());
+        for (key, value) in [
+            ("neighbors", json!(999)),
+            ("keys", json!("bad")),
+            ("size", json!(6)),
+            ("velocity", json!([1e35, 0.])),
+            ("radius", json!(-1.0)),
+        ] {
+            let mut bad = state.clone();
+            if key == "neighbors" {
+                bad[key][0][0] = value
+            } else {
+                bad[key][0] = value
+            }
+            assert!(cartogram(&ds, &fields, &json!({"resume":bad,"iterations":1})).is_err());
+        }
     }
 }

@@ -2,7 +2,8 @@ import React,{useState,useEffect,useRef,useMemo} from 'react';
 import {useBrush} from './Brush.jsx';
 import {inside} from './rectangle.mjs';
 import {mapLayout} from './geometry18.mjs';
-import {movieFrame,nextFrame,circleLayout,matchLegend} from './statmaps19.mjs';
+import {Cartogram60} from './Cartogram60.jsx';
+import {movieFrame,nextFrame,matchLegend} from './statmaps19.mjs';
 import {moveCategory,transpose} from './legend34.mjs';
 import {compactLegend} from './Theme.jsx';
 import maps from './statmaps19.json';
@@ -10,12 +11,13 @@ import {Compare34} from './Compare34.jsx';
 
 const format=x=>x==null?'No data':Number(x.toFixed(6)).toLocaleString('en-US',{maximumFractionDigits:6});
 
-function Panel({title,layout,style,keys,links,selected,values,compare}){
+function Panel({title,layout,style,keys,links,selected,values,compare,sharedColors}){
   const {locations,areas,radius}=layout;
   const {classes,legend}=style;
   const compact=compactLegend(legend);
   const [order,reorder]=useState(()=>legend.map((_,i)=>i));
-  const [colors,paint]=useState({});
+  const localColors=useState({});
+  const [colors,paint]=sharedColors||localColors;
   const [hover,inspect]=useState(null);
   const {bind,overlay}=useBrush(layout,
     box=>locations.flatMap((p,i)=>inside(box,p)?[i]:[]),links,
@@ -104,13 +106,13 @@ function Movie({result,keys,links,field}){
 }
 
 function Tool({kind,state,owner,send,query,onClose,meta,outline}){
-  const movie=kind==='movie',cart=kind==='cartogram',match=kind==='colocation',compare=kind==='compare';
+  const movie=kind==='movie',match=kind==='colocation',compare=kind==='compare';
   const columns=match?meta.integer:meta.fields;
   const [x,choose]=useState(()=>{
-    const initial=compare?['pop','popdens']:match?['zika_d','mic_d']:movie?['sanitation','infra']:['housing','housing'];
+    const initial=compare?['pop','popdens']:match?['zika_d','mic_d']:['sanitation','infra'];
     return initial.map((f,i)=>columns.includes(f)?f:columns[i]||columns[0]||'');
   });
-  const [descending,desc]=useState(false),[iterations,improve]=useState(100),[style,shade]=useState('box15');
+  const [descending,desc]=useState(false),[style,shade]=useState('box15');
   const [data,display]=useState(null),[error,fail]=useState(''),[busy,wait]=useState(false);
   const [output,rename]=useState('COLOC');
   const live=useRef();
@@ -125,8 +127,8 @@ function Tool({kind,state,owner,send,query,onClose,meta,outline}){
     onSelect:(s,m)=>emit(active.current?'finish':'select',s,m),
     onCancel:()=>{if(active.current)emit('cancel');}
   };
-  const settings=useMemo(()=>({model:'statmap',method:kind,x,options:{descending,iterations,style}}),
-    [kind,x,descending,iterations,style]);
+  const settings=useMemo(()=>({model:'statmap',method:kind,x,options:{descending,style}}),
+    [kind,x,descending,style]);
   // Serialize rapid changes: desktop allows one outstanding study per window.
   const queue=useRef(Promise.resolve());
   useEffect(()=>{
@@ -142,9 +144,9 @@ function Tool({kind,state,owner,send,query,onClose,meta,outline}){
     });
     return ()=>{stale=true;links.onCancel();};
   },[settings]);
-  const layout=useMemo(()=>outline?mapLayout(outline):data?circleLayout(data):null,[outline,cart&&data]);
+  const layout=useMemo(()=>mapLayout(outline),[outline]);
   const selected=new Set(state.selectedSlots||[]);
-  const fields=match?['Variable 1','Variable 2']:(movie||compare)?['Variable','Compare with']:['Circle Size','Circle Color'];
+  const fields=match?['Variable 1','Variable 2']:['Variable','Compare with'];
   async function save(){
     if(!data||busy)return;
     wait(true);fail('');
@@ -152,17 +154,17 @@ function Tool({kind,state,owner,send,query,onClose,meta,outline}){
     catch(e){fail(e.message);}
     finally{wait(false);}
   }
-  const panels=data?(movie||compare)?[data.left,data.right]:cart?[data.color]:[{...data,legend:matchLegend(data)}]:[];
+  const panels=data?(movie||compare)?[data.left,data.right]:[{...data,legend:matchLegend(data)}]:[];
   return <div className="stat-view" data-study={kind} data-count={selected.size} data-revision={state.rev}>
     <style>{css}</style>
-    <section>{panels.length?panels.map((p,i)=><Panel key={i+JSON.stringify(settings)} title={match?x.join(' ∩ '):cart?x[0]+' · '+x[1]:x[i]}
-      style={p} compare={compare} values={cart?data.size:p.values} {...{layout,selected,links}} keys={meta.keys}/>):
+    <section>{panels.length?panels.map((p,i)=><Panel key={i+JSON.stringify(settings)} title={match?x.join(' ∩ '):x[i]}
+      style={p} compare={compare} values={p.values} {...{layout,selected,links}} keys={meta.keys}/>):
       <span role="status">{error?'Check map options.':'Preparing map…'}</span>}</section>
     <aside>
       <h2>{maps[kind]}</h2><small>{state.name} · {selected.size} selected</small>
       <fieldset disabled={busy}>
         {x.map((value,i)=><label key={i}>{fields[i]||'Variable '+(i+1)}
-          <select data-stat-field={i} value={value} onChange={e=>{choose(x.map((v,j)=>i===j?e.target.value:v));improve(100);}}>
+          <select data-stat-field={i} value={value} onChange={e=>choose(x.map((v,j)=>i===j?e.target.value:v))}>
             {columns.map(c=><option key={c} disabled={match&&x.includes(c)&&c!==value}>{c}</option>)}
           </select></label>)}
         {compare&&<Compare34 result={data} onSelect={links.onSelect} {...{x,selected,style,shade}}/>}
@@ -179,18 +181,6 @@ function Tool({kind,state,owner,send,query,onClose,meta,outline}){
           <option value="asc">Ascending</option><option value="desc">Descending</option>
         </select></label>
         {data&&<Movie key={JSON.stringify(settings)} result={data} keys={meta.keys} links={links} field={x[0]}/>}</>}
-        {cart&&<>
-          <label>Map type<select id="cartogram-style" value={style} onChange={e=>shade(e.target.value)}>
-            <option value="box15">Box Map · 1.5</option><option value="box30">Box Map · 3.0</option>
-            <option value="geoquantile">Quantile Map · 5</option><option value="geoequal">Equal Intervals · 5</option>
-          </select></label>
-          <small>Area uses GeoDa’s exponential transform of standardized circle sizes. Color uses the selected map classification.</small>
-          <p>Improve Cartogram</p>
-          <output data-iterations={iterations}>{iterations} iterations</output>
-          <div className="stat-row">{[10,100,500].map(n=><button key={n} data-extra={n} disabled={!data||iterations+n>5000||(iterations+n)*meta.keys.length**2>5e8}
-            onClick={()=>improve(iterations+n)}>+{n}</button>)}</div>
-          <button onClick={()=>improve(100)}>Reset</button>
-        </>}
         {error&&<div role="alert">{error}</div>}
         <button onClick={onClose}>Close</button>
       </fieldset>
@@ -214,6 +204,7 @@ export function StatMap(props){
     return ()=>{stale=true;};
   },[kind,props.state.epoch]);
   if(error)return <div role="alert">{error} <button onClick={props.onClose}>Close</button></div>;
+  if(info&&kind==='cartogram')return <Cartogram60 {...props} meta={info.meta} Panel={Panel} sharedStyle={css}/>;
   return info?<Tool {...props} {...info}/>:<p role="status">Loading map variables…</p>;
 }
 

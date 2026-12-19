@@ -1,0 +1,29 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "2/5": {
+      "sections": [
+        "2/5.3.1",
+        "2/5.4.6"
+      ],
+      "result": {
+        "updates": 105,
+        "cuts": 42,
+        "maxUpdateError": 1.7763568394002505e-15,
+        "boundary": "Compare cuts by joint membership instead of numeric labels. Range and Z use different scales; between/total ratios are reported separately."
+      }
+    }
+  },
+  "negativeControls": 12,
+  "evidence": {
+    "native-visit55": "d6065a095f1cf38f564993252cb7c43766b83c82056a4de09e77531f7cc81ce7",
+    "web-visit55": "ba79f1542fa1657bdb3e246db0047e2965ba31f91bb4edd8eb4edfe752377614",
+    "updates55": "d1f4f90b8a305d1e1ac005c3bee1d7bb49980f076b1779f2bdb320d3076d82e9",
+    "compare55": "0b15ec2cbb754c698e621bebc062d58c242273bef3cb090a8bb5352ff1812b32"
+  },
+  "screenshots": {
+    "update55": "ee89e5b73e59179143db04492d873068417ee03bb29d943a1d5275d36ab3a7b5",
+    "compare-cut55": "9b7ff678dc21fa7cbbbc821f7457d11ddce3bbc67ae051d0f9bc69ca425fde1b"
+  }
+}

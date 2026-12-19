@@ -96,6 +96,7 @@ pub struct Table {
     dataset: Arc<Dataset>,
     pub store: SelectionStore,
     order: Option<Sorted>,
+    pub(crate) previous: Option<crate::dataset::variable17::Previous>,
     // One request snapshots the order, subsequent brush messages only change flags.
     front: Option<(u64, Vec<usize>)>,
 }
@@ -106,6 +107,7 @@ impl Table {
             dataset: Arc::new(dataset),
             store,
             order: None,
+            previous: None,
             front: None,
         }
     }
@@ -153,7 +155,12 @@ impl Table {
     ) -> Result<(crate::theme::Theme, crate::Plot), String> {
         let data =
             Arc::get_mut(&mut self.dataset).ok_or("Wait for the current analysis to finish")?;
-        let result = data.edit_variable(edit, theme, analysis)?;
+        if let crate::dataset::variable17::Edit::Assign { base, .. } = &edit {
+            if *base != self.store.revision().to_string() {
+                return Err("Selection changed. Review the current counts and retry.".into());
+            }
+        }
+        let result = data.edit_variable(edit, theme, analysis, self.store.bits(), &mut self.previous)?;
         self.order = None;
         Ok(result)
     }

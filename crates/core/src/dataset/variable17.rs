@@ -62,6 +62,21 @@ impl Format {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Assignment {
+    write: bool,
+    value: Value,
+}
+
+/// Keep just the previous Arrow array, not a copy of the map or all rows.
+/// This is session history. It is never written into a project.
+pub(crate) struct Previous {
+    pub field: String,
+    data: ArrayRef,
+    format: Option<Format>,
+}
+
+#[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Edit {
     Add {
@@ -79,11 +94,34 @@ pub enum Edit {
         format: Format,
         pattern: Option<String>,
     },
+    Assign {
+        field: String,
+        confirm: String,
+        base: String,
+        selected: Assignment,
+        unselected: Assignment,
+    },
+    Restore {
+        field: String,
+    },
     Cell {
         field: String,
         key: String,
         input: Option<String>,
     },
+}
+
+impl Edit {
+    pub(crate) fn target(&self) -> Option<&String> {
+        match self {
+            Self::Add { .. } => None,
+            Self::Drop { field, .. }
+            | Self::Set { field, .. }
+            | Self::Assign { field, .. }
+            | Self::Restore { field }
+            | Self::Cell { field, .. } => Some(field),
+        }
+    }
 }
 
 fn canonical_date(s: &str, pattern: &str) -> Result<String, &'static str> {
@@ -259,6 +297,8 @@ impl Dataset {
         edit: Edit,
         theme: &Theme,
         analysis: bool,
+        bits: &[u8],
+        previous: &mut Option<Previous>,
     ) -> Result<(Theme, Plot), String> {
         let mut names = self.columns.clone();
         let schema = self.batch.schema();
@@ -303,6 +343,9 @@ impl Dataset {
                     .with_metadata(HashMap::from([("geoda:source".into(), name.clone())])),
             )
         };
+        let keep_style = matches!(edit, Edit::Assign { .. } | Edit::Restore { .. })
+            || edit.target() != Some(&theme.field);
+        let mut backup = None;
         match edit {
             Edit::Add {
                 name,
@@ -368,6 +411,57 @@ impl Dataset {
                 formats.remove(&field);
                 formats.insert(name, format);
             }
+            Edit::Assign { field, confirm, selected, unselected, .. } => {
+                protected()?;
+                if confirm != field {
+                    return Err("Confirm the target variable before replacing values.".into());
+                }
+                let i = lookup(&field)?;
+                let format = self.format_at(i, types[i]);
+                if !matches!(format.kind, Kind::Number | Kind::Integer) {
+                    return Err("Choose an existing numeric variable.".into());
+                }
+                // The internal key is never editable. Also protect an imported
+                // ID column if it mirrors that key under a different name.
+                if field.eq_ignore_ascii_case("CODE_DE") ||
+                    self.keys.iter().enumerate().all(|(row,k)| {
+                        self.cell(row,i).as_f64().is_some_and(|v| v.to_string() == *k)
+                    }) {
+                    return Err("Keep row identifiers unchanged. Choose another variable.".into());
+                }
+                for side in [&selected, &unselected] {
+                    if !side.value.is_null() && (!side.write || !side.value.is_number()) {
+                        return Err("Enter a number or leave the value blank.".into());
+                    }
+                    convert(side.value.clone(), format.kind, ISO)?;
+                }
+                let choice = |row: usize| if bits[row] != 0 { &selected } else { &unselected };
+                if bits.len() != self.keys.len() || !(0..bits.len()).any(|row| choice(row).write) {
+                    return Err("Choose a group with at least one record to update.".into());
+                }
+                backup = Some(Previous {
+                    field: field.clone(), data: arrays[i + 1].clone(),
+                    format: formats.get(&field).copied(),
+                });
+                arrays[i + 1] = self.replacement(i, format.kind, ISO, |row| {
+                    let side = choice(row);
+                    if side.write { side.value.clone() } else { self.cell(row, i) }
+                })?;
+                fields[i + 1] = Arc::new(fields[i + 1].as_ref().clone()
+                    .with_data_type(arrays[i + 1].data_type().clone()));
+                formats.insert(field, format);
+            }
+            Edit::Restore { field } => {
+                protected()?;
+                let i = lookup(&field)?;
+                let before = previous.as_ref().filter(|p| p.field == field)
+                    .ok_or("No saved assignment for this variable.")?;
+                arrays[i + 1] = before.data.clone();
+                fields[i + 1] = Arc::new(fields[i + 1].as_ref().clone()
+                    .with_data_type(arrays[i + 1].data_type().clone()));
+                formats.remove(&field);
+                if let Some(f) = before.format { formats.insert(field, f); }
+            }
             Edit::Cell { field, key, input } => {
                 protected()?;
                 let i = lookup(&field)?;
@@ -418,6 +512,9 @@ impl Dataset {
             let y = resolve(&theme.y, 1);
             let field = resolve(&theme.field, 0);
             let mut next = Theme::build(self, &x, &y, &field, &theme.method, theme.k, theme.profiles.clone())?;
+            if keep_style && next.field == theme.field {
+                next.apply_style(theme.style.clone())?;
+            }
             next.time = theme.time.as_ref().map(|v| v.renamed(renamed.as_ref(), self)).transpose()?;
             let plot = Plot::from_dataset(self, &x, &y, 8)?;
             self.x_name = resolve(&self.x_name, 0);
@@ -428,6 +525,8 @@ impl Dataset {
         if result.is_err() {
             self.batch = old_batch;
             self.columns = old_names;
+        } else {
+            *previous = backup;
         }
         result
     }

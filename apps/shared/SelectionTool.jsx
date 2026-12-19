@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { combineSelection } from './selection16.mjs';
-import { rangeRequest, saveRequest } from './SelectionForm.mjs';
+import { numberOrNull, rangeRequest, saveRequest } from './SelectionForm.mjs';
 import { variableTools } from './Variable17.mjs';
 import { toolPreview } from './DataTools.mjs';
 
@@ -34,6 +34,12 @@ function SelectionDialog({stats, client, close, initial}) {
   const [high, setHigh] = useState('');
   const [mode, setMode] = useState('new');
   const [field, setField] = useState('SELECTED');
+  const [target,setTarget] = useState('');
+  const [writeYes,setWriteYes] = useState(true);
+  const [writeNo,setWriteNo] = useState(true);
+  const [confirmed,setConfirmed] = useState(false);
+  const undo = stats.project?.undoAssignment;
+  const affected = (writeYes?selected:0)+(writeNo?rows-selected:0);
   const [name, setName] = useState(stats.name + ' selected');
   const [yes, setYes] = useState('1');
   const [no, setNo] = useState('0');
@@ -126,9 +132,21 @@ function SelectionDialog({stats, client, close, initial}) {
       select(op,true);
     }
   }, [ready]);
+  useLayoutEffect(()=>{
+    setConfirmed(false);
+    setError('');
+  },[target,rev,yes,no,writeYes,writeNo,panel]);
   function save() {
     if (!ready) return;
     run(async () => {
+      if(panel==='indicator' && target) {
+        if(!confirmed || !affected) throw Error('Review the target and confirm the update.');
+        const group = (write,text)=>({write,value:write?numberOrNull(text):null});
+        valid();
+        await client.apply({epoch,variable:{action:'assign',field:target,confirm:target,base:String(rev),
+          selected:group(writeYes,yes),unselected:group(writeNo,no)}});
+        return;
+      }
       const params = saveRequest(panel,Array.from(selectedSlots),panel === 'subset' ? name : field,yes,no);
       const result = await request(params);
       valid();
@@ -207,18 +225,42 @@ function SelectionDialog({stats, client, close, initial}) {
             <>
               <b>Assign Values to Currently Selected / Unselected</b>
               <label>Target Variable
-                <input type="text" id="selection-field" value={field} onChange={e=>setField(e.target.value)} />
+                <select id="selection-target" value={target} onChange={e=>setTarget(e.target.value)}>
+                  <option value="">Add Variable…</option>
+                  {variables.map(v=><option key={v}>{v}</option>)}
+                </select>
               </label>
-              <div className="selection-buttons">
-                <label>Selected =
-                  <input type="text" id="selection-yes" value={yes} onChange={e=>setYes(e.target.value)} />
-                </label>
-                <label>Unselected =
-                  <input type="text" id="selection-no" value={no} onChange={e=>setNo(e.target.value)} />
-                </label>
+              {!target && <label>New variable
+                <input type="text" id="selection-field" value={field} onChange={e=>setField(e.target.value)} />
+              </label>}
+              <div className={target?'':'selection-buttons'}>
+                {['yes','no'].map((id,i)=>{
+                  const enabled=!target||(i?writeNo:writeYes);
+                  const label=i?'Unselected':'Selected';
+                  return <label key={id} style={target?{marginBottom:6}:undefined}>
+                    {target && <input type="checkbox" id={'selection-write-'+id}
+                      aria-label={'Assign to '+label} checked={enabled}
+                      onChange={e=>(i?setWriteNo:setWriteYes)(e.target.checked)}/>}
+                    {label}{target?' ('+format(i?rows-selected:selected)+')':''} =
+                    <input type="text" id={'selection-'+id} disabled={!enabled} aria-label={label+' value'}
+                      value={enabled?(i?no:yes):''} placeholder={enabled?'Undefined':'Keep existing values'}
+                      onChange={e=>(i?setNo:setYes)(e.target.value)} />
+                  </label>;
+                })}
               </div>
-              <small>Enter a new variable name. Leave a value empty for undefined.</small>
-              <button type="submit" id="selection-apply" className="primary">Apply</button>
+              <small>Leave a value empty for undefined. {target && 'Unchecked groups keep their values. The original file stays unchanged.'}</small>
+              {!!target && <label style={{whiteSpace:'normal',overflowWrap:'anywhere'}}>
+                <input type="checkbox" id="selection-replace" checked={confirmed} disabled={!affected}
+                  onChange={e=>setConfirmed(e.target.checked)}/>
+                Update {format(affected)} records in {target}
+              </label>}
+              <button type="submit" id="selection-apply" className="primary"
+                disabled={!!target&&(!confirmed||!affected)}>Apply</button>
+              {undo && <>
+                <button type="button" id="selection-restore" onClick={()=>run(()=>
+                  client.apply({epoch,variable:{action:'restore',field:undo}}))}>Undo last assignment to {undo}</button>
+                <small>Available until another variable edit or project reload.</small>
+              </>}
             </>
           ) : (
             <>

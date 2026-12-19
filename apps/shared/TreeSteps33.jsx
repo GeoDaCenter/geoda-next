@@ -1,4 +1,5 @@
 import React,{useState} from 'react';
+import {LinkageFormula55} from './Compare55.jsx';
 
 const number=x=>x.toFixed(4);
 const style=`
@@ -67,6 +68,7 @@ export function TreeSteps33({result:r,keys,onSelect}){
       </button> · {join?'Linkage cost':'Reduction in within SS'} <strong data-step-cost={join?round.costs[round.pair[0]][round.pair[1]]:round.reduction}>
         {number(join?round.costs[round.pair[0]][round.pair[1]]:round.reduction)}
       </strong>{join&&<span data-tied-pairs={ties}> · {ties===1?'Unique minimum':ties+' pairs share the minimum'}</span>}</p>
+      {join&&!spatial&&<LinkageFormula55 key={index} step={round} next={merges[index+1]} linkage={r.options.linkage} {...{keys,onSelect}}/>}
       <small>{join?(spatial?'Teal cells are eligible adjacent pairs. ':'')+'Orange marks the chosen pair. Underlines mark all minima. Select a cell to highlight both groups.':
         'The largest eligible decrease determines the cut. Choose a side to highlight its members.'}</small>
       <div className="scroll33">

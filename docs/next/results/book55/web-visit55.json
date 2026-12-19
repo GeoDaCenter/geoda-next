@@ -1,0 +1,145 @@
+{
+  "passed": true,
+  "seven": {
+    "methods": {
+      "single": {
+        "rows": [
+          {
+            "p": "1",
+            "calculated": 5,
+            "observed": 5
+          },
+          {
+            "p": "2",
+            "calculated": 4.47213595499958,
+            "observed": 4.47213595499958
+          },
+          {
+            "p": "3",
+            "calculated": 2.23606797749979,
+            "observed": 2.23606797749979
+          },
+          {
+            "p": "6",
+            "calculated": 2.23606797749979,
+            "observed": 2.23606797749979
+          }
+        ],
+        "formula": "min(u, v)"
+      },
+      "complete": {
+        "rows": [
+          {
+            "p": "3",
+            "calculated": 3,
+            "observed": 3
+          },
+          {
+            "p": "4, 5",
+            "calculated": 5.830951894845301,
+            "observed": 5.830951894845301
+          },
+          {
+            "p": "6",
+            "calculated": 7.810249675906654,
+            "observed": 7.810249675906654
+          },
+          {
+            "p": "7",
+            "calculated": 7.615773105863909,
+            "observed": 7.615773105863909
+          }
+        ],
+        "formula": "max(u, v)"
+      },
+      "average": {
+        "rows": [
+          {
+            "p": "3",
+            "calculated": 2.914213562373095,
+            "observed": 2.914213562373095
+          },
+          {
+            "p": "4, 5",
+            "calculated": 5.07577196246122,
+            "observed": 5.07577196246122
+          },
+          {
+            "p": "6",
+            "calculated": 7.510676113417317,
+            "observed": 7.510676113417317
+          },
+          {
+            "p": "7",
+            "calculated": 7.009448671648379,
+            "observed": 7.009448671648379
+          }
+        ],
+        "formula": "(m × u + n × v) / (m + n)"
+      },
+      "ward": {
+        "rows": [
+          {
+            "p": "3",
+            "calculated": 3.1091263510296048,
+            "observed": 3.1091263510296048
+          },
+          {
+            "p": "4, 5",
+            "calculated": 7,
+            "observed": 7
+          },
+          {
+            "p": "6",
+            "calculated": 8.582928793055821,
+            "observed": 8.582928793055821
+          },
+          {
+            "p": "7",
+            "calculated": 8.020806277010642,
+            "observed": 8.020806277010642
+          }
+        ],
+        "formula": "√[((m + p) × u² + (n + p) × v² − p × d²) / (m + n + p)]"
+      }
+    },
+    "selected": 2,
+    "keys": [
+      "4",
+      "5"
+    ]
+  },
+  "compare": {
+    "stats": {
+      "zscore-ward-euclidean-5": {
+        "lost": 0,
+        "gained": 0,
+        "changed": 0
+      },
+      "zscore-ward-euclidean-8": {
+        "lost": 154,
+        "gained": 0,
+        "changed": 51
+      },
+      "zscore-complete-manhattan-5": {
+        "lost": 138,
+        "gained": 369,
+        "changed": 64
+      },
+      "range-complete-manhattan-5": {
+        "lost": 88,
+        "gained": 131,
+        "changed": 64
+      }
+    },
+    "overlap": "2-1",
+    "selected": 4,
+    "warning": true,
+    "keys": [
+      "45",
+      "48",
+      "73",
+      "75"
+    ]
+  }
+}

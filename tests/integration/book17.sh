@@ -47,7 +47,10 @@ for test in statmaps19.mjs hierarchy18.cjs partition18.cjs rates19.cjs distribut
   medoids48.cjs \
   prim49.cjs \
   replay52.cjs \
-  source53.cjs; do
+  source53.cjs \
+  updates55.cjs \
+  table57.cjs \
+  search59.cjs; do
   node "tests/integration/$test" "$out"
 done
 if [[ ${1:-} == --ui ]]; then

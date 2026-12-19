@@ -128,10 +128,11 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
         v.epoch===epoch && state()?.epoch===epoch) return saveMds(epoch,spec);
     if (spec?.model==='save_rates' && v && Object.hasOwn(rateTools,v.kind) && !v.busy &&
         v.epoch===epoch && state()?.epoch===epoch) return saveMds(epoch,spec);
-    if (spec?.model==='save_mds' && ['heat30','dbscan30','hdbscan30','mds','tsne','ward','kmeans','kmedians','pam','spectral','scmeans','makespatial','schc','skater','redcap','azp','maxp'].includes(v?.kind) && !v.busy &&
+    if (spec?.model==='save_mds' && ['match22','validity22','heat30','dbscan30','hdbscan30','mds','tsne','ward','kmeans','kmedians','pam','spectral','scmeans','makespatial','schc','skater','redcap','azp','maxp'].includes(v?.kind) && !v.busy &&
         v.epoch===epoch && state()?.epoch===epoch)
       return saveMds(epoch,spec);
-    if (spec?.model==='save_colocation' && v?.kind==='colocation' && !v.busy &&
+    if (((spec?.model==='save_colocation' && v?.kind==='colocation') ||
+         (spec?.model==='save_cartogram' && v?.kind==='cartogram')) && !v.busy &&
         v.epoch===epoch && state()?.epoch===epoch) return saveMds(epoch,spec);
     if (spec?.model==='save_pca' && v?.kind==='pca' && !v.busy &&
         v.epoch===epoch && state()?.epoch===epoch)

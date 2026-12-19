@@ -40,6 +40,7 @@ struct Options {
     bound_field: String,
     initial_field: String,
     initial_schc: bool,
+    search_trace: bool,
     statistics: bool,
     tabu: usize,
     cooling: f64,
@@ -63,6 +64,7 @@ impl Default for Options {
             bound_field: String::new(),
             initial_field: String::new(),
             initial_schc: false,
+            search_trace: false,
             statistics: false,
             tabu: 10,
             cooling: 0.85,
@@ -444,8 +446,31 @@ impl Solution {
     }
 }
 
+// Tracing never consumes random numbers. Keep only the first 1,024 search
+// steps plus every construction and the two end partitions.
+#[derive(Default)]
+struct SearchTrace {
+    starts: Vec<Value>,
+    chosen: usize,
+    initial: Vec<usize>,
+    steps: Vec<Value>,
+    total: usize,
+    proposal: Option<Value>,
+}
+
+impl SearchTrace {
+    fn record(&mut self, step: Value) {
+        self.total += 1;
+        if self.steps.len() < 1024 {
+            self.steps.push(step);
+        }
+        self.proposal = None;
+    }
+}
+
 // Bound candidate scans and relocations even for pathological inputs.
 struct SearchState {
+    trace: Option<SearchTrace>,
     budget: u64,
     seeds: Vec<(usize, usize)>,
     seen: Vec<u64>,
@@ -532,6 +557,7 @@ impl SearchState {
             }
         }
         Ok(Self {
+            trace: o.search_trace.then(SearchTrace::default),
             // Count vertex/edge visits, cost evaluations and snapshot
             // sizes. Weighted search effort still limits expensive settings.
             // Give explicitly requested multi-thousand-start searches more
@@ -862,6 +888,7 @@ fn tabu(
         }
         let (_, i, r) = choice;
         let inverse = (i, s.labels[i]);
+        let override_tabu = forbid.contains(&(i, r));
         forbid.retain(|pair| *pair != inverse);
         forbid.insert(0, inverse);
         forbid.truncate(o.tabu);
@@ -871,6 +898,9 @@ fn tabu(
             stale = 1;
             work.spend(data.len())?;
             best = s.clone();
+        }
+        if let Some(t) = work.trace.as_mut() {
+            t.record(json!({"slot":i,"from":inverse.1+1,"to":r+1,"wss":s.ss,"best":best.ss,"counter":stale,"aspiration":override_tabu}));
         }
     }
     Ok(best)
@@ -921,7 +951,18 @@ fn local(
                         }
                         if !gain {
                             let p = libm::exp(-delta * data.len() as f64 / (temp * s.ss));
-                            if p.is_nan() || p <= rng.unit() {
+                            if p.is_nan() {
+                                continue;
+                            }
+                            let draw = rng.unit();
+                            if let Some(t) = work.trace.as_mut() {
+                                if t.proposal.is_none() && delta > 0.0 {
+                                    t.proposal = Some(
+                                        json!({"slot":i,"to":dest+1,"current":s.ss,"delta":delta,"draw":draw,"probability":p}),
+                                    );
+                                }
+                            }
+                            if p <= draw {
                                 continue;
                             }
                         }
@@ -973,6 +1014,10 @@ fn improve(
                     stale = 0;
                 } else {
                     stale += 1;
+                }
+                if let Some(t) = work.trace.as_mut() {
+                    let proposal = t.proposal.take();
+                    t.record(json!({"temperature":temp,"before":previous,"wss":s.ss,"counter":stale,"proposal":proposal}));
                 }
                 temp *= o.cooling;
             }
@@ -1036,6 +1081,7 @@ fn solve(ds: &Dataset, x: &[String], options: &Value, variable: bool) -> Result<
     let mut o: Options = serde_json::from_value(options.clone())
         .map_err(|e| format!("Invalid AZP parameters: {e}"))?;
     if variable {
+        o.search_trace = false;
         o.k = 0;
     }
     let n = ds.keys.len();
@@ -1115,12 +1161,28 @@ fn solve(ds: &Dataset, x: &[String], options: &Value, variable: bool) -> Result<
     } else {
         let mut rng = Random::new(o.seed);
         let mut s = construct(&data, &graph, o.k, &ids, count, &mut rng, &mut work)?;
+        if o.search_trace {
+            let feasible = work.feasible(&s);
+            if let Some(t) = work.trace.as_mut() {
+                t.starts
+                    .push(json!({"seed":o.seed,"wss":s.ss,"feasible":feasible}));
+            }
+        }
         // ARiSeL construction reruns. GeoDa's first rerun repeats the initial
         // seed. Skip that duplicate without shifting the search random stream.
         for i in 1..o.starts.saturating_sub(1) {
             let mut fresh = Random::new(o.seed + i as u64);
             let alt = construct(&data, &graph, o.k, &ids, count, &mut fresh, &mut work)?;
-            if work.feasible(&alt) && (alt.ss < s.ss || !work.feasible(&s)) {
+            let feasible = work.feasible(&alt);
+            let better = feasible && (alt.ss < s.ss || !work.feasible(&s));
+            if let Some(t) = work.trace.as_mut() {
+                t.starts
+                    .push(json!({"seed":o.seed+i as u64,"wss":alt.ss,"feasible":feasible}));
+                if better {
+                    t.chosen = i;
+                }
+            }
+            if better {
                 s = alt;
             }
         }
@@ -1131,6 +1193,9 @@ fn solve(ds: &Dataset, x: &[String], options: &Value, variable: bool) -> Result<
             );
         }
         let initial = s.ss;
+        if let Some(t) = work.trace.as_mut() {
+            t.initial = s.labels.iter().map(|v| v + 1).collect();
+        }
         if explain {
             worksheet = Some(first_moves(&s, ds, &data, &graph, &o)?);
         }
@@ -1178,6 +1243,15 @@ fn solve(ds: &Dataset, x: &[String], options: &Value, variable: bool) -> Result<
         }
     }
     let mut response = json!({"values":labels,"groups":groups,"metrics":metrics});
+    if !variable {
+        if let Some(t) = work.trace.take() {
+            // The summary map renumbers regions by final size. Keep both
+            // partitions in growth order so moves can be followed by ID.
+            let final_groups: Vec<_> = s.labels.iter().map(|v| v + 1).collect();
+            response["searchTrace"] = json!({"starts":t.starts,"chosen":t.chosen,"initial":t.initial,
+                "final":final_groups,"steps":t.steps,"total":t.total});
+        }
+    }
     if explain {
         if variable && o.bound > 0. {
             worksheet = Some(

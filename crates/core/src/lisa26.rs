@@ -1,4 +1,5 @@
 //! GeoDa I §§16.3–16.6. LISA inference can be refiltered without resampling.
+mod connected;
 use crate::{dataset::Dataset, lesson_spatial::geoda_fdr, moran23::weights, weights22::Manager};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -55,6 +56,9 @@ pub fn run(ds: &Dataset, manager: &Manager, options: &Value) -> Result<Value, St
     } else {
         weights(ds, manager, name)?
     };
+    if options["action"] == "lisaGroups" {
+        return connected::components(&w.neighbors, params);
+    }
     if options["action"] == "lisaSelect" {
         let cores = params["cores"].as_array().ok_or("Choose cluster cores.")?;
         let mut selected = vec![false; n];

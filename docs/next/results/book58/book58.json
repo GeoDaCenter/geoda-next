@@ -1,0 +1,84 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/16": {
+      "sections": [
+        "1/16.2",
+        "1/16.3",
+        "1/16.4",
+        "1/16.5",
+        "1/16.5.2",
+        "1/16.5.3"
+      ],
+      "result": {
+        "minimum": [
+          0.001,
+          1e-05
+        ],
+        "size": [
+          17,
+          84,
+          101
+        ],
+        "links": 3306
+      }
+    },
+    "1/17": {
+      "sections": [
+        "1/17.2",
+        "1/17.5"
+      ],
+      "result": {
+        "regular": [
+          "0.05",
+          0.05,
+          0.05,
+          117,
+          33,
+          84,
+          15,
+          false
+        ],
+        "fdr": [
+          "fdr",
+          0.0014912280701754389,
+          0.00026315789473684215,
+          17,
+          14,
+          3,
+          0,
+          false
+        ],
+        "counts": [
+          [
+            553,
+            6,
+            7,
+            0,
+            4
+          ],
+          [
+            567,
+            2,
+            1,
+            0,
+            0
+          ]
+        ]
+      }
+    }
+  },
+  "negativeControls": 7,
+  "evidence": {
+    "native-visit58": "f47b274d87e92b6a3fdaa7b3a48a86dc9e830e246fc2d2277a0d62e6b64f5280",
+    "web-visit58": "2d16b5132cb736d527291af42c7f9e5850c4c17ef6490703fe66b563ae3365f8",
+    "lisa26": "388188b662069aeeec6929d182f431e3e4932aeb819f2e08a4d51a75f20309c0",
+    "lisa27": "141ea0f4331a91e2e4dbb4b88752f50225e49f5d4685760b58b9ab46a96e1c9b"
+  },
+  "screenshots": {
+    "minimum58": "949864754ca3cb06913286f5961348e5a977c6103ce791c08073658aac2c95ff",
+    "sensitivity58": "22a974d63eaed5a0b397c0ae75a3af8de0af19f55ed453fe0e8928c0e3bc324e",
+    "extent58": "3496cbe07a983a408db91a58b53eb4fa3af774c79e18b0ac9e4b4e22ee29eda0"
+  }
+}

@@ -44,6 +44,8 @@ int main(){
 source=ROOT/'assets/demo/ChicagoCCA.geojson'
 fields="INCPERCAP Und20 Ov65 Minrty Unemprt Noveh Lt_high Rentocc Rntburd Noeng".split()
 seven='--seven' in sys.argv
+sensitivity='--sensitivity' in sys.argv
+assert not (seven and sensitivity)
 if seven:
     source=ROOT/'assets/demo/SevenPoints.geojson'
     fields=['X','Y']
@@ -52,6 +54,8 @@ raw=np.array([[f['properties'][c] for c in fields] for f in features])
 z=(raw-raw.mean(0))/raw.std(0,ddof=1)
 if seven:
     z=raw.astype(float)
+elif sensitivity:
+    z=(raw-raw.min(0))/np.ptp(raw,axis=0)
 n=len(z)
 reference=dict(fields=fields,sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
     revision=check_output(['git','-C',OLD,'rev-parse','HEAD'],text=True).strip(),cases={})
@@ -73,7 +77,7 @@ with TemporaryDirectory() as tmp:
             merges=np.array([list(map(float,line.split())) for line in cpp.splitlines()])
             if method==0:
                 merges[:,2]=np.sqrt(merges[:,2])
-            if seven:
+            if seven or sensitivity:
                 # SciPy may break ties differently. Keep both complete trees for inspection.
                 reference.setdefault('scipy',{})[name+'-'+metric]=tree[:,:3].tolist()
                 sizes=[1]*n
@@ -83,7 +87,7 @@ with TemporaryDirectory() as tmp:
             else:
                 assert np.allclose(merges,tree[:,:3],rtol=1e-12,atol=1e-12)
             classes=cut_tree(tree,n_clusters=5).ravel()
-            if seven:
+            if seven or sensitivity:
                 # cut_tree sorts equal heights independently of the input order.
                 # Use the actual first n-5 merges to cut the C++ tree.
                 classes=np.arange(n)
@@ -96,6 +100,9 @@ with TemporaryDirectory() as tmp:
                 labels[ids]=i
                 within+=np.sum((z[ids]-z[ids].mean(0))**2)
             reference['cases'][name+'-'+metric]=dict(labels=labels.tolist(),within=within,
-                    ratio=1-within/np.sum((z-z.mean(0))**2 if seven else z**2),merges=merges.tolist())
-(ROOT/'tests/reference'/('seven34-legacy.json' if seven else 'hierarchy18-legacy.json')).write_text(json.dumps(reference,separators=(',',':'))+'\n')
-print('Saved original GeoDa and SciPy trees for seven textbook points' if seven else 'PASS original GeoDa fastcluster and SciPy match across 7 complete dendrograms')
+                    ratio=1-within/np.sum((z-z.mean(0))**2 if seven or sensitivity else z**2),merges=merges.tolist())
+(ROOT/'tests/reference'/('seven34-legacy.json' if seven else 'sensitivity55-legacy.json' if sensitivity else 'hierarchy18-legacy.json')).write_text(json.dumps(reference,separators=(',',':'))+'\n')
+if sensitivity:
+    print('Saved C++ and SciPy trees for 77 Chicago range-standardized community profiles')
+else:
+    print('Saved original GeoDa and SciPy trees for seven textbook points' if seven else 'PASS original GeoDa fastcluster and SciPy match across 7 complete dendrograms')

@@ -1,0 +1,43 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/5": {
+      "sections": [
+        "1/5.2",
+        "1/5.3",
+        "1/5.4",
+        "1/5.4.1",
+        "1/5.4.2"
+      ],
+      "result": {
+        "cpp": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+        "iterations": [
+          100,
+          200
+        ],
+        "moved": 184,
+        "maxSvgDifference": 2.2924950826563872e-10,
+        "inferredFigure510": "Baixio \u00b7 2301802",
+        "selected": [
+          6,
+          46,
+          2,
+          4,
+          32
+        ],
+        "verifiedTableRows": 100
+      }
+    }
+  },
+  "negativeControls": 14,
+  "evidence": {
+    "native-visit60": "d0226486941daa0fa895b8a958436a21a8934b807e0aecd17d3dc012aa917b37",
+    "web-visit60": "356dceca3203dfbb18f75b7084cdfce2a2f2c7f30dedad9c11126be64019ae00"
+  },
+  "screenshots": {
+    "cart-link60": "d8bd7f187cdf006b6b06195580458d28002b48e5b2aee18dd1803fdefd88542a",
+    "cart-percentile60": "826976fc2071c296bebe2564f6ec8c56d642f07ad0f538e32332e686a8c179ee",
+    "cart-unique60": "5557bdf88addf09736374c19f606a66d7114bebf50c890cdf2dcb0fa2bc5d54e"
+  }
+}

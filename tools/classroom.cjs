@@ -151,11 +151,13 @@ function build(report, measured) {
     const index=require('./textbook.cjs')();
     for(const c of displayed)c.book=index[c.volume+'/'+c.chapter];
   }
+  const files=report?{}:require('./classroom-files.cjs')(displayed);
   const page = fs.readFileSync('apps/shared/classroom.html', 'utf8').replaceAll('\r\n', '\n');
   const script = page.match(/<script>([\s\S]*?)<\/script>/)[1];
   const hash = crypto.createHash('sha256').update(script).digest('base64');
   return page
     .replace('SCRIPT_HASH', hash)
+    .replace('COURSE_FILES',()=>JSON.stringify(files))
     .replace('COURSE_DATA', () => JSON.stringify(displayed).replaceAll('<', '\\u003c'));
 }
 

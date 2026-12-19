@@ -27,9 +27,9 @@ export function ZoningSettings({kind,data,chapter,params,change,schc}){
   const variable=kind==='maxp';
   return <section>
     {!variable && <>
-      <label><input type="checkbox" style={{width:'auto',marginRight:5}} checked={+params.starts>1}
+      <label><input type="checkbox" style={{width:'auto',marginRight:5}} data-arisel="" checked={+params.starts>1}
         onChange={e=>change({starts:e.target.checked?10:1,initialField:''},false)}/> ARiSeL · multiple initial regions</label>
-      <label><input type="checkbox" style={{width:'auto',marginRight:5}} checked={schc}
+      <label><input type="checkbox" style={{width:'auto',marginRight:5}} data-schc-start="" checked={schc}
         onChange={e=>change({starts:1,initialField:''},e.target.checked)}/> Start with SCHC · Ward</label>
     </>}
     {chapter && <details open>

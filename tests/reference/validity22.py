@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from itertools import combinations
 from math import log,comb
-import json,hashlib,subprocess
+import json,hashlib,subprocess,sys
 import numpy as np
 from scipy.cluster.hierarchy import linkage,cut_tree
 from pyproj import Transformer
@@ -33,6 +33,23 @@ for i,g in enumerate(sorted([np.flatnonzero(classes==c) for c in np.unique(class
     ward[g]=i
 labels=dict(kmeans=base['cases']['attributes']['labels'],ward=ward.tolist(),skater=region['skater']['labels'],
     schc=region['schcward']['labels'],redcap=region['redcapward']['labels'])
+output='validity22-legacy.json'
+if sys.argv[1:]==['--all']:
+    # The three stochastic classifications are independent legacy C++ runs.
+    zoning=saved('zoning22')['cases']
+    labels.update(azp=zoning['anneal']['values'],init=zoning['schc']['values'],maxp=zoning['max5']['values'])
+    output='validity63-legacy.json'
+elif len(sys.argv)==3 and sys.argv[1]=='--next':
+    # Validation-only reference. Feed the three actual Rust classifications
+    # to GeoDa C++ without assuming their assignments match its own search.
+    later=json.loads(Path(sys.argv[2]).read_text())
+    assert later['fixture']==base['sha256'] and set(later['labels'])=={'azp','init','maxp'}
+    for values in later['labels'].values():
+        assert len(values)==n and set(values)==set(range(1,13))
+    labels.update(later['labels'])
+    output='validity63-next.json'
+elif sys.argv[1:]:
+    raise SystemExit('usage: validity22.py [--all | --next path/to/labels63.json]')
 ref=dict(sha256=base['sha256'],fields=base['fields'],revision=subprocess.check_output(['git','-C',OLD,'rev-parse','HEAD'],text=True).strip(),cases={},pairs={})
 pre=r"""
 #define __NO_THREAD__
@@ -145,4 +162,4 @@ for first,second in combinations(labels,2):
     nid=1-(hx+hy-entropy(p.flat))/max(hx,hy)
     ref['pairs'][first+'-'+second]=dict(ari=ari,nid=nid)
     print(first,second,ari,nid)
-Path(__file__).with_name('validity22-legacy.json').write_text(json.dumps(ref,separators=(',',':'))+'\n')
+Path(__file__).with_name(output).write_text(json.dumps(ref,separators=(',',':'))+'\n')

@@ -323,7 +323,7 @@ ipcMain.on('layer', (event, epoch, edit) => {
     !Number.isInteger(index) ||
     !latest.project?.layers[index] ||
     !['activate', 'visible', 'opacity', 'up', 'down', 'remove', 'camera', 'background', 'basemap', 'move', 'appearance', 'mapstyle', 'maptool',
-      'neighbors', 'associate', 'clear_association', 'select_associated'].includes(action)
+      'neighbors', 'associate', 'clear_association', 'select_associated', 'select_unmatched'].includes(action)
   )
     return;
   if (

@@ -75,6 +75,14 @@ function Association({active,source,layer,link,count,edit}) {
     </div>
     {link && count && <>
       <small id="associate-summary">{format(count.pairs)} matching pairs · {format(count.related)} related records</small>
+      {!!count.unmatched && <>
+        <small id="associate-coverage" data-total={count.unmatched} data-selected={count.selectedUnmatched}>
+          {format(count.unmatched)} unmatched in {source.name} · {format(count.selectedUnmatched)} selected
+        </small>
+        <button type="button" id="associate-unmatched" onClick={()=>edit('select_unmatched')}>
+          Select Unmatched Records
+        </button>
+      </>}
       <button type="button" id="associate-select" disabled={!count.related} onClick={()=>edit('select_associated')}>Select Linked Records</button>
     </>}
     <small>Brush the current map, plots or table to highlight related features. Select Linked Records switches to the linked layer and updates its selection.</small>
