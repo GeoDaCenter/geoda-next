@@ -204,7 +204,11 @@ fn conditional(ds: &Dataset, fields: &[String], o: Options) -> Result<Value, Str
                 let mut sorted: Vec<_> = ids.iter().map(|&i| values[0][i]).collect();
                 sorted.sort_unstable_by(f64::total_cmp);
                 let cuts = box_breaks(&sorted, 1.5)?;
-                panel["box"] = json!({"min":sorted[0],"max":sorted.last(),"q1":cuts[1],
+                let mean = sorted.iter().map(|v| v / sorted.len() as f64).sum::<f64>();
+                if !mean.is_finite() {
+                    return Err("Box plot mean outside supported numeric range".into());
+                }
+                panel["box"] = json!({"min":sorted[0],"max":sorted.last(),"mean":mean,"q1":cuts[1],
                     "median":cuts[2],"q3":cuts[3],"lower":cuts[0],"upper":cuts[4],
                     "iqr":cuts[3]-cuts[1]});
             }

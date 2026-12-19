@@ -56,7 +56,7 @@ export function conditionalScene({opts,W,H,vars,names,ranges,domain,dot,label,fr
     }
   });
   label(facet==='scatter'?names[1]+' × '+names[0]:names[0],center,H-12,'center',ink,11,true);
-  return facet==='scatter'?'Common scales · * p < 0.05 · ** p < 0.01':facet==='box'?'Common vertical scale':'Shared intervals · separate counts';
+  return facet==='scatter'?'Common scales · * p < 0.05 · ** p < 0.01':facet==='box'?'Common vertical scale · green dot = mean · line = median':'Shared intervals · separate counts';
 }
 
 // Test an actual line segment, including unselected segments whose

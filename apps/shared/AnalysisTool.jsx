@@ -13,6 +13,7 @@ import {ZoningSettings,ZoningSummary,zoningDefaults} from './Zoning22.jsx';
 import { PamSettings, PamSummary, pamDefaults, pamInput } from './Medians18.jsx';
 import { sdohFields } from './Partition18.jsx';
 import { SneSettings, snePresets, sneOptions } from "./SNE18.jsx";
+import { EmbeddingWeights } from './Embedding32.jsx';
 import { MdsSettings, MdsResults, mdsDefaults, grouped, project3D } from './MDS17.jsx';
 import { PcaAxes, PcaResults, PcaSettings, ContributionPlot, reverseVertical } from './PCA17.jsx';
 
@@ -164,7 +165,7 @@ function range(a) {
   return [min, max];
 }
 
-function Scatter({ coords, keys, selected, onSelect, axis, categories, pointColors, onPreview, onCancel }) {
+function Scatter({ coords, keys, selected, onSelect, axis, categories, pointColors, onPreview, onCancel, weights }) {
   const positions = useMemo(() => {
     const [a, b] = range(coords.map((p) => p[0])),
       [c, d] = range(coords.map((p) => p[1]));
@@ -190,7 +191,7 @@ function Scatter({ coords, keys, selected, onSelect, axis, categories, pointColo
       return slot == null ? [] : [slot];
     }
   );
-  return (
+  const plot = (
     <svg data-scatter="" viewBox="0 0 500 268" aria-label={axis} {...brush.bind}>
       <path d="M25 15V247H475" fill="none" stroke="#94aab8" />
       <text x="250" y="264" fontSize="11" fill="#536c7a" textAnchor="middle">
@@ -221,6 +222,7 @@ function Scatter({ coords, keys, selected, onSelect, axis, categories, pointColo
       {brush.overlay}
     </svg>
   );
+  return weights && keys.length<=5000 ? <EmbeddingWeights {...weights} keys={keys}>{plot}</EmbeddingWeights> : plot;
 }
 
 function RateMap({ data, result, fields, selected, onSelect, onPreview, onCancel }) {
@@ -765,8 +767,9 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
             </p>}
             {tsne && !mapped && (
               <Playback result={result}>
-                {(points) => (
+                {(points,iteration,pause) => (
                   <Scatter
+                    weights={{run,points,iteration,pause}}
                     coords={points}
                     keys={data.keys}
                     axis="t-SNE 1 × 2"
@@ -808,6 +811,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
             {!tsne && !mapped && coords && coords.length <= 5000 && (
               <div className="aplot">
                 <Scatter
+                  weights={mds?{run,points:result.coordinates,third:result.mds?.third}:null}
                   coords={coords}
                   keys={data.keys}
                   pointColors={category?.colors}

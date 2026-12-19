@@ -89,19 +89,22 @@ export function useCube({data,names,selected,onSelect,onPreview,onCancel}){
     </div>}
   </>;
   const options=<>
+    <strong title="Rendering controls from the GeoDa OpenGL pane">Rendering</strong>
     <label>Rendering quality<select aria-label="Rendering quality" value={quality} onChange={e=>setQuality(+e.target.value)}>
       <option value="1">1×</option><option value="2">Up to 2×</option><option value="3">Up to 3×</option>
     </select></label>
-    <label>Point radius <input type="range" min="1" max="12" step=".5" value={radius}
+    <label>Point radius <input aria-label="Point radius" type="range" min="1" max="12" step=".5" value={radius}
       onChange={e=>setRadius(+e.target.value)}/></label>
+    <label>Line color <input aria-label="Line color" type="color" value={lineColor} onChange={e=>color(e.target.value)}/></label>
+    <label>Line width <input aria-label="Line width" type="range" min=".5" max="5" step=".5" value={lineWidth}
+      onChange={e=>width(+e.target.value)}/></label>
+    <strong>Data</strong>
     <label title={data.hasWeights?'':'Activate spatial weights first'}>
       <input type="checkbox" disabled={!data.hasWeights} checked={neighbor&&data.hasWeights}
         onChange={e=>setNeighbor(e.target.checked)}/>Show selection and neighbors</label>
     <label><input type="checkbox" disabled={!neighbor||!data.hasWeights} checked={connections}
       onChange={e=>setConnections(e.target.checked)}/>Show connection line</label>
-    <label>Line color <input type="color" value={lineColor} onChange={e=>color(e.target.value)}/></label>
-    <label>Line width <input type="range" min=".5" max="5" step=".5" value={lineWidth}
-      onChange={e=>width(+e.target.value)}/></label>
+    {!data.hasWeights&&<small>Activate spatial weights to display neighbors and connection lines.</small>}
   </>;
   return {angles,setAngles,rotate,zoom,projectTo,radius,quality,overlay,controls,options,
     distances:showDistances,neighbors:!!(neighbor&&data.hasWeights),clear:()=>setBox(null),

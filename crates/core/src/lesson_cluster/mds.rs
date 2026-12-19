@@ -268,15 +268,7 @@ fn choose(n: usize, k: usize) -> f64 {
     (1..=k.min(n - k)).fold(1., |v, i| v * (n + 1 - i) as f64 / i as f64)
 }
 
-// Directed KNN. Preserve isolates and count each directed edge once.
-// GeoDa nbrMatchDlg.cpp uses P(X=m), not P(X>=m), and null for no match.
-pub(crate) fn overlap(
-    ds: &Dataset,
-    z: &Matrix,
-    input: &Matrix,
-    options: &Value,
-) -> Result<Value, String> {
-    let n = ds.keys.len();
+fn neighbor_settings(n: usize, options: &Value) -> Result<(usize, bool), String> {
     let k = super::index(options, "neighbors", 6)?;
     if n > 5000 || !(1..=32).contains(&k) || k >= n {
         return Err(
@@ -290,6 +282,80 @@ pub(crate) fn overlap(
         Some(v) if v == "last" => true,
         _ => return Err("Choose earlier or later row for ties.".into()),
     };
+    Ok((k, last))
+}
+
+// A scatter plot can be a time-specific t-SNE frame or a rotated view of
+// three MDS coordinates. Compute in the original embedding, never pixels.
+pub(super) fn embedding_weights(ds: &Dataset, options: &Value) -> Result<Value, String> {
+    let n = ds.keys.len();
+    let (k, last) = neighbor_settings(n, options)?;
+    let keys = options["keys"].as_array().ok_or("Missing embedding keys")?;
+    if keys.len() != n
+        || !keys
+            .iter()
+            .zip(&ds.keys)
+            .all(|(a, b)| a.as_str() == Some(b.as_str()))
+    {
+        return Err("Embedding keys do not match this layer".into());
+    }
+    let rows = options["points"]
+        .as_array()
+        .filter(|v| v.len() == n)
+        .ok_or("Supply one coordinate per observation")?;
+    let d = rows
+        .first()
+        .and_then(Value::as_array)
+        .map(Vec::len)
+        .filter(|d| matches!(d, 2 | 3))
+        .ok_or("Choose two or three embedding dimensions")?;
+    let mut coords = vec![Vec::with_capacity(n); d];
+    for row in rows {
+        let values = row
+            .as_array()
+            .filter(|v| v.len() == d)
+            .ok_or("Inconsistent embedding dimensions")?;
+        for (col, v) in coords.iter_mut().zip(values) {
+            // Squared Euclidean distances must stay finite on all three axes.
+            let x = v
+                .as_f64()
+                .filter(|x| x.abs() <= (f64::MAX / 12.).sqrt())
+                .ok_or("Invalid embedding coordinate")?;
+            col.push(x)
+        }
+    }
+    let mut graph = crate::weights::Weights {
+        keys: ds.keys.clone(),
+        neighbors: knn(&coords, k, last),
+    };
+    let layer = match options["graph"].as_str() {
+        Some("knn") => "Embedding",
+        Some("intersection") => {
+            let geo = crate::analysis::distance(ds, Some(k), 1.)?;
+            for (row, other) in graph.neighbors.iter_mut().zip(geo.neighbors) {
+                row.retain(|j| other.binary_search(j).is_ok());
+            }
+            "Intersection"
+        }
+        _ => return Err("Choose KNN or its intersection with geographic KNN".into()),
+    };
+    let links = graph.neighbors.iter().map(Vec::len).sum::<usize>();
+    let islands = graph.neighbors.iter().filter(|row| row.is_empty()).count();
+    Ok(
+        json!({"k":k,"links":links,"islands":islands,"dimensions":d,"gal":graph.to_gal(layer,"ogc_fid")?}),
+    )
+}
+
+// Directed KNN. Preserve isolates and count each directed edge once.
+// GeoDa nbrMatchDlg.cpp uses P(X=m), not P(X>=m), and null for no match.
+pub(crate) fn overlap(
+    ds: &Dataset,
+    z: &Matrix,
+    input: &Matrix,
+    options: &Value,
+) -> Result<Value, String> {
+    let n = ds.keys.len();
+    let (k, last) = neighbor_settings(n, options)?;
     let target = match options.get("compare") {
         None | Some(Value::Null) => crate::analysis::distance(ds, Some(k), 1.)?.neighbors,
         Some(v) => {

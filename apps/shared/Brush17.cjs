@@ -19,6 +19,7 @@ function popupTemplate({shape,map,background,pointLayer},choose) {
       {label:'Rates',submenu:Object.entries(rateTools).map(([id,label])=>({
         id:'rates-'+id,label,click:()=>choose(id),
       }))},
+      {label:'Legend Options…',click:()=>choose('legendOptions')},
       {label:'Save Categories',click:()=>choose('saveCategories')},
       {label:'Custom Breaks',click:()=>choose('editCategories')},
       {type:'separator'},

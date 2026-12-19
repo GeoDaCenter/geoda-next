@@ -1,0 +1,148 @@
+{
+  "chapter": "https://lanselin.github.io/introbook_vol2/spatializemds.html",
+  "fixture": "77c871de2c8d790cc02b96f516694b1fa76a8bc8f188fc70f637d8b460f8a168",
+  "n": 261,
+  "k": 6,
+  "cases": {
+    "smacof_knn": {
+      "dimensions": 2,
+      "links": 1566,
+      "islands": 0,
+      "counts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        261
+      ]
+    },
+    "smacof_intersection": {
+      "dimensions": 2,
+      "links": 109,
+      "islands": 173,
+      "counts": [
+        173,
+        67,
+        21,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "classic3_knn": {
+      "dimensions": 3,
+      "links": 1566,
+      "islands": 0,
+      "counts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        261
+      ]
+    },
+    "classic3_intersection": {
+      "dimensions": 3,
+      "links": 109,
+      "islands": 172,
+      "counts": [
+        172,
+        74,
+        11,
+        3,
+        1,
+        0,
+        0
+      ]
+    },
+    "first_knn": {
+      "dimensions": 2,
+      "links": 1566,
+      "islands": 0,
+      "counts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        261
+      ]
+    },
+    "first_intersection": {
+      "dimensions": 2,
+      "links": 38,
+      "islands": 225,
+      "counts": [
+        225,
+        34,
+        2,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "tsne_knn": {
+      "dimensions": 2,
+      "links": 1566,
+      "islands": 0,
+      "counts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        261
+      ]
+    },
+    "tsne_intersection": {
+      "dimensions": 2,
+      "links": 129,
+      "islands": 174,
+      "counts": [
+        174,
+        52,
+        30,
+        3,
+        2,
+        0,
+        0
+      ]
+    }
+  },
+  "keys": [
+    "155",
+    "162",
+    "167",
+    "175",
+    "189",
+    "193",
+    "199",
+    "237",
+    "249",
+    "263",
+    "268",
+    "276",
+    "283",
+    "284",
+    "291",
+    "305",
+    "314",
+    "421",
+    "74",
+    "8",
+    "92"
+  ],
+  "selected": 21,
+  "source": "assets/demo/ItalyBanks.geojson",
+  "passed": true,
+  "comparisons": 21645,
+  "maxError": 0
+}

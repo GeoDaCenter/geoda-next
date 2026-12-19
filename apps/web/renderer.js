@@ -731,6 +731,13 @@ export async function createRenderer(canvas, onError = console.error) {
         ],
         (i * stride) / 4
       );
+      // As on Desktop, map outlines use the last four histogram slots.
+      if(v.kind===0){
+        const style=scene.theme?.mapStyle;
+        const color=parseInt(style?.outline?.slice(1)||'f7faff',16);
+        params.set([(color>>16)/255,((color>>8)&255)/255,(color&255)/255,
+          style?.outlines===false?0:.8], (i*stride)/4+24);
+      }
       const binding = v.kind < 3 ? (target?.group ?? group) : spatialGroups[v.kind - 3];
       const scatter = v.kind === 1 || v.kind === 3;
       const points = scatter || (isMap(v.kind) && hasMapPoints && opacity > 0);

@@ -145,7 +145,7 @@ function StatisticalStudy({ kind, state, query, send, onClose, owner }) {
       ) : kind==='SCATTER' ? (
         <Scatter19 {...props} />
       ) : ['pcp','3d','conditional','bubble'].includes(kind) ? (
-        <Multi20 {...props} />
+        <Multi20 {...props} profiles={state.theme?.profiles} />
       ) : kind==='matrix' ? (
         <Matrix19 {...props} />
       ) : (

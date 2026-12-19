@@ -1,0 +1,132 @@
+import React,{useLayoutEffect,useRef,useState} from 'react';
+
+// Presentation only. The Rust theme retains numeric breaks, class membership,
+// and exact labels in both hosts even when displayed precision is reduced.
+export function legendLabel(theme,label,auto,style=theme.mapStyle){
+  const custom=theme.profiles?.find(d=>'custom:'+d.title===theme.method);
+  if(custom?.labels || theme.method==='unique')return label;
+  const at=label.lastIndexOf(' · ')+3;
+  const start=at===2?0:at;
+  const format=s=>{
+    if(style?.scientific)return Number(s).toExponential(style.precision??4);
+    if(style?.precision!=null)return Number(s).toFixed(style.precision);
+    return auto?auto(s):s;
+  };
+  return label.slice(0,start)+label.slice(start).replace(/[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?/g,format);
+}
+
+export const mapStyle=theme=>theme.mapStyle || {
+  colors:theme.legend.map(c=>c.color),outline:'#f7faff',outlines:true,
+  background:'#ffffff',precision:null,scientific:false,
+};
+export function mapEdit(project,{field,method,k},style){
+  return {action:'mapstyle',index:project.layers.findIndex(l=>l.active),value:{field,method,k,style}};
+}
+
+export function legendImage(theme,style=mapStyle(theme),compact){
+  const canvas=document.createElement('canvas');
+  const ctx=canvas.getContext('2d');
+  const rows=theme.legend.map(c=>legendLabel(theme,c.label,compact,style)+' ('+c.count.toLocaleString('en-US')+')');
+  ctx.font='bold 15px system-ui';
+  const width=Math.max(215,Math.ceil(Math.max(...[theme.field,...rows].map(text=>ctx.measureText(text).width)))+51);
+  canvas.width=width*2;
+  canvas.height=(48+26*rows.length)*2;
+  ctx.scale(2,2);
+  ctx.fillStyle=style.background;
+  ctx.fillRect(0,0,width,canvas.height/2);
+  ctx.fillStyle=ink(style.background);
+  ctx.font='bold 15px system-ui';
+  ctx.fillText(theme.field,13,25);
+  ctx.font='14px system-ui';
+  rows.forEach((label,i)=>{
+    const y=40+i*26;
+    ctx.fillStyle=style.colors[i];
+    ctx.fillRect(13,y,18,17);
+    if(style.outlines){ctx.strokeStyle=style.outline;ctx.strokeRect(13,y,18,17)}
+    ctx.fillStyle=ink(style.background);
+    ctx.fillText(label,39,y+14);
+  });
+  return canvas;
+}
+export function ink(hex){
+  const [r,g,b]=hex.slice(1).match(/../g).map(n=>parseInt(n,16));
+  return r*.3+g*.59+b*.11<140?'#fff':'#112b43';
+}
+
+async function copyLegend(theme,style,compact){
+  const canvas=legendImage(theme,style,compact);
+  // Browser clipboard writes need transient user activation: start the write
+  // within the click handler and let the browser await the PNG promise.
+  const png=new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('PNG encoding failed.'))));
+  if(!navigator.clipboard?.write||!window.ClipboardItem)throw Error('Image clipboard unavailable. Use a secure window.');
+  await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
+}
+
+export function LegendOptions({theme,index,compact,edit,apply,close}){
+  const [style,set]=useState(()=>mapStyle(theme));
+  const [status,notify]=useState('');
+  const dialog=useRef(null);
+  const change=patch=>{set(old=>({...old,...patch}));notify('')};
+  const fill=color=>change({colors:style.colors.map((c,i)=>i===index?color:c)});
+  useLayoutEffect(()=>{
+    const el=dialog.current;
+    window.geo?.expandSpatial?.(true);
+    el.showModal();
+    return ()=>{el.close();window.geo?.expandSpatial?.(false)};
+  },[]);
+  const save=next=>{apply(next);close()};
+  const copy=async()=>{
+    try{await copyLegend(theme,style,compact);notify('Copied legend.')}
+    catch(e){notify(e.message)}
+  };
+  return <dialog id="legend-options" aria-labelledby="legend-title" ref={dialog} onCancel={close}>
+    <style>{`
+      #legend-options{font:500 13px system-ui;white-space:normal;color:#203b55;background:white;
+        box-shadow:0 14px 48px #132e4630;padding:16px;border:1px solid #b5c7d9;border-radius:12px;
+        max-height:93vh;width:min(450px,94vw);max-width:none;box-sizing:border-box;-webkit-app-region:no-drag}
+      #legend-options::backdrop{background:#1b344b33}
+      #legend-options h2{font:650 17px system-ui;color:#174475;margin:0 0 12px}
+      #legend-options .lg-preview{display:flex;align-items:center;gap:8px;padding:10px;border-radius:6px;
+        font-variant-numeric:tabular-nums;overflow-wrap:anywhere;border:1px solid #cad8de}
+      #legend-options .lg-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin:15px 0}
+      #legend-options label{display:flex;align-items:center;justify-content:space-between;gap:5px}
+      #legend-options input[type=color]{width:34px;height:26px;border-radius:4px;background:white;border:1px solid #b5c7d9}
+      #legend-options input[type=checkbox]{width:16px;height:16px;accent-color:#00746f}
+      #legend-options select{padding:3px;border:1px solid #b5c7d9;border-radius:5px}
+      #legend-options .lg-actions{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-top:10px}
+      #legend-options button{font:inherit;display:block;height:auto;width:auto;color:#205776;background:#f1f7fa;
+        border:1px solid #c0d4e1;padding:6px 10px;border-radius:6px;cursor:pointer}
+      #legend-options button:hover{border-color:#00746f}
+      #legend-options #legend-apply{background:#00746f;color:#fff;border-color:#00746f;min-width:64px}
+    `}</style>
+    <form onSubmit={e=>{e.preventDefault();save(style)}}>
+      <h2 id="legend-title">Legend Options · {theme.field}</h2>
+      <div className="lg-preview" style={{background:style.background,color:ink(style.background)}}>
+        <span style={{width:17,height:17,flex:'none',background:style.colors[index],
+          border:style.outlines?'1px solid '+style.outline:'none'}}/>
+        {legendLabel(theme,theme.legend[index].label,compact,style)} ({theme.legend[index].count})
+      </div>
+      <div className="lg-grid">
+        <label>Fill Color<input type="color" id="legend-fill" value={style.colors[index]} onChange={e=>fill(e.target.value)}/></label>
+        <label>Outline Color<input type="color" id="legend-outline" value={style.outline} onChange={e=>change({outline:e.target.value})}/></label>
+        <label>Background Color<input type="color" id="legend-bg" value={style.background} onChange={e=>change({background:e.target.value})}/></label>
+        <label>Outlines Visible<input type="checkbox" id="legend-outlines" checked={style.outlines} onChange={e=>change({outlines:e.target.checked})}/></label>
+        <label>Display Precision<select id="legend-precision" value={style.precision??''}
+            onChange={e=>change({precision:e.target.value===''?null:+e.target.value})}>
+          <option value="">Auto</option>{Array.from({length:16},(_,i)=><option key={i}>{i}</option>)}
+        </select></label>
+        <label>Scientific Notation<input type="checkbox" id="legend-scientific" checked={style.scientific} onChange={e=>change({scientific:e.target.checked})}/></label>
+      </div>
+      <div className="lg-actions">
+        <button type="button" id="legend-copy" onClick={copy}>Copy Legend to Clipboard</button>
+        <button type="button" onClick={()=>{close();edit('edit')}}>Category Editor…</button>
+      </div>
+      {status&&<p role="status">{status}</p>}
+      <div className="lg-actions">
+        <button type="button" id="legend-reset" onClick={()=>save(null)}>Restore Defaults</button>
+        <button type="button" onClick={close}>Cancel</button>
+        <button id="legend-apply">OK</button>
+      </div>
+    </form>
+  </dialog>;
+}

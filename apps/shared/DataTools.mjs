@@ -52,7 +52,7 @@ export function toolPreview(result, count) {
   };
 }
 
-export const vectorFiles = '.geojson,.json,.gpkg,.fgb,.shp,.shx,.dbf,.prj,.cpg,.kml';
+export const vectorFiles = '.geojson,.json,.gpkg,.fgb,.gml,.shp,.shx,.dbf,.prj,.cpg,.kml';
 
 export async function spatialFiles(input) {
   if (input.reduce((n, f) => n + f.size, 0) > 64 * 1024 * 1024)

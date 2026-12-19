@@ -1,0 +1,21 @@
+{
+  "passed": true,
+  "data": {
+    "passed": true,
+    "format": "GML",
+    "epsg": 32616,
+    "rows": 77,
+    "population": 21325,
+    "keys": [
+      "35"
+    ],
+    "before": [
+      "Chicago32 (current)",
+      "Carjackings"
+    ],
+    "after": [
+      "Carjackings",
+      "Chicago32 (current)"
+    ]
+  }
+}

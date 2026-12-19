@@ -43,6 +43,8 @@ struct Saved {
     analysis: Option<crate::analysis::Config>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     appearance: Option<crate::association18::Appearance>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    map_style: Option<crate::theme::MapStyle>,
     name: String,
     visible: bool,
     opacity: f32,
@@ -430,6 +432,10 @@ impl Data {
                     self.layers[i].data.as_mut().unwrap().name = name.to_owned();
                 }
             }
+            "mapstyle" => {
+                if i!=active { return Err("Select the active map first.".into()); }
+                self.theme.change_style(value)?;
+            }
             "appearance" => {
                 let source=self.layers[i].data.as_mut().ok_or("Style the current map through its legend.")?;
                 let opacity=value.get("opacity").and_then(Value::as_f64).filter(|v|(0.0..=1.0).contains(v)).ok_or("Invalid opacity.")?;
@@ -527,6 +533,7 @@ impl Data {
                 weights22: d.weights22.clone(),
                 analysis: d.analysis.as_ref().map(|a| a.config.clone()),
                 appearance: d.appearance.clone(),
+                map_style: d.theme.style.clone(),
                 name: d.name.clone(),
                 visible: l.visible,
                 opacity: l.opacity,
@@ -609,6 +616,7 @@ impl Data {
             }
             d.theme.profiles = l.profiles;
             d.set_theme(&l.x, &l.y, &l.field, &l.method, l.k)?;
+            d.theme.apply_style(l.map_style)?;
             if d.theme.breaks != l.breaks {
                 return Err("Classification changed on restore".into());
             }

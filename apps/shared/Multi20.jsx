@@ -6,6 +6,8 @@ import {shortLabel} from './multiview20.mjs';
 import {Explore as titles} from './commands.json';
 import facets from './conditional.json';
 import themes from './category18.json';
+import {plotClass,custom32} from './plots32.mjs';
+import {Breaks32,Outliers32} from './PlotOptions32.jsx';
 
 const styles=`
 .m20{position:relative}.m20 .xp-controls{max-height:38%;overflow:auto;flex-shrink:0}
@@ -27,8 +29,7 @@ border-radius:50%;border:2px solid #007671;background:#e0f7f6;cursor:ns-resize;t
 const chapter=['peduc_20','pserv_20','pepov_20'];
 const methods={none:'Themeless',...themes};
 const splitMethods={none:'No condition',...themes};
-const spec=(field,method,k)=>method==='none'?null:{field,method,k:
-  ['stddev','box15','box30','percentile'].includes(method)?6:method==='unique'?5:k};
+const defaultCuts=()=>custom32('0');
 const isDefault=(cols,fields)=>fields.every(f=>cols.includes(f));
 function chooseFields(kind,columns,data,facet){
   const fields=kind==='conditional'?facet==='map'?['ppov_20','pfood_20','peduc_20','pheal_20']:
@@ -43,9 +44,11 @@ function Select({label,options,value,change,visible=label,...attrs}){
     {items.map(([id,text])=><option key={id} value={id}>{text}</option>)}
   </select></label>;
 }
-function Classification({label,method,change,k,count,split}){
+function Classification({label,method,change,k,count,split,profiles,cuts,setCuts}){
+  const saved=Object.fromEntries(profiles.map(p=>['custom:'+p.title,p.title]));
   return <>
-    <Select label={label} options={split?splitMethods:methods} value={method} change={change}/>
+    <Select label={label} options={{...(split?splitMethods:methods),inline:'Custom Breaks…',...saved}} value={method} change={change}/>
+    {method==='inline'&&<Breaks32 {...{label,cuts}} change={setCuts}/>}
     {method.startsWith('geo')&&<Select visible="Classes" label={label+' classes'} value={k}
       options={[2,3,4,5,6,7,8,9,10]} change={v=>count(+v)}/>}
   </>;
@@ -93,16 +96,18 @@ function Panels({result,onSelect}){
   return <div className="m20-legend" aria-label="Conditioned panels">
     {result.panels.map(({slots,fit,box},i)=>
       <button key={i} data-panel={i} data-count={slots.length} data-median={box?.median}
+        data-mean={box?.mean} data-q1={box?.q1} data-q3={box?.q3}
+        title={box?['min','q1','median','mean','q3','max'].map(k=>k+' '+(+box[k].toPrecision(6))).join(' · '):undefined}
         data-slope={fit?.slope.value} data-prob={fit?.slope.p} disabled={!slots.length}
         onClick={()=>onSelect(slots,'replace')}>
         {i+1} · n = {slots.length}
-        {box?' · median '+(+box.median.toPrecision(4)):''}
+        {box&&<span> · median {+box.median.toPrecision(4)} · <span style={{color:'#00723d'}}>●</span> mean {+box.mean.toPrecision(4)}</span>}
         {fit?.slope.p!=null?' · p = '+(+fit.slope.p.toPrecision(3)):''}
       </button>)}
   </div>;
 }
 
-export function Multi20({kind,data,initialFacet='scatter',selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
+export function Multi20({kind,data,profiles=[],initialFacet='scatter',selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
   const pc=kind==='pcp',bubble=kind==='bubble',cube3=kind==='3d',conditional=kind==='conditional';
   const cols=useMemo(()=>Object.keys(data.columns),[data.columns]);
   const [names,setNames]=useState(()=>chooseFields(kind,cols,data,initialFacet));
@@ -113,6 +118,9 @@ export function Multi20({kind,data,initialFacet='scatter',selected,onSelect,onPr
   const [colorField,setColorField]=useState(bubble?names[2]||names[0]:names[0]);
   const [theme,setTheme]=useState(bubble?'stddev':conditional?'box15':'none');
   const [k,setK]=useState(6);
+  const [colorCuts,setColorCuts]=useState(defaultCuts);
+  const [hCuts,setHCuts]=useState(defaultCuts),[vCuts,setVCuts]=useState(defaultCuts);
+  const definitions=JSON.stringify(profiles);
   const [hm,setHm]=useState(initialFacet==='box'&&names[2]==='Region'?'unique':'geoquantile');
   const [vm,setVm]=useState(names.length<4||initialFacet==='box'&&names[2]==='Region'?'none':'geoquantile');
   const [hk,setHk]=useState(initialFacet==='map'?2:3),[vk,setVk]=useState(initialFacet==='map'?2:3);
@@ -129,12 +137,14 @@ export function Multi20({kind,data,initialFacet='scatter',selected,onSelect,onPr
   const ready=names.length>=min;
   const request=useMemo(()=>{
     if(!ready)return null;
-    const color=spec(micromap?names[0]:colorField,theme,k);
+    const stored=JSON.parse(definitions);
+    const spec=(field,method,k,cuts)=>plotClass(field,method,k,stored.find(p=>'custom:'+p.title===method),cuts);
+    const color=spec(micromap?names[0]:colorField,theme,k,colorCuts);
     const x=conditional?names.slice(0,facet==='scatter'?2:1):bubble&&constant?names.slice(0,2):names;
-    const options=conditional?{facet,horizontal:spec(names[2],hm,hk),vertical:spec(names[3],vm,vk),
+    const options=conditional?{facet,horizontal:spec(names[2],hm,hk,hCuts),vertical:spec(names[3],vm,vk,vCuts),
       color:micromap?color:null}:cube3?{neighbors:cube.neighbors,distances:cube.distances}:{color};
     return {model:'multivariate',method:kind,x,options};
-  },[kind,conditional,cube3,bubble,constant,names,theme,colorField,k,hm,vm,hk,vk,facet,micromap,ready,cube.neighbors,cube.distances]);
+  },[kind,conditional,cube3,bubble,constant,names,theme,colorField,k,hm,vm,hk,vk,facet,micromap,ready,cube.neighbors,cube.distances,definitions,colorCuts,hCuts,vCuts]);
   useEffect(()=>{
     if(!request)return;
     let stale=false;
@@ -193,7 +203,7 @@ export function Multi20({kind,data,initialFacet='scatter',selected,onSelect,onPr
     }catch(e){warn(e.message);}
   }
   const classify=<Classification label="Classification Themes" method={theme} change={v=>{if(micromap&&v==='none')return;setTheme(v)}}
-    k={k} count={setK}/>;
+    profiles={profiles} cuts={colorCuts} setCuts={setColorCuts} k={k} count={setK}/>;
   const size=<label>Adjust Bubble Size<input type="range" aria-label="Adjust Bubble Size"
     data-bubble-scale="" min=".1" max="2" step=".05" value={scale} onChange={e=>setScale(+e.target.value)}/></label>;
   const classes=result?.color;
@@ -233,8 +243,8 @@ export function Multi20({kind,data,initialFacet='scatter',selected,onSelect,onPr
         </>}
         {conditional&&<>
           <Select label="Plot" value={facet} options={facets} change={setFacet}/>
-          <Classification split label="Horizontal Bins Breaks" method={hm} change={setHm} k={hk} count={setHk}/>
-          {names[3]&&<Classification split label="Vertical Bins Breaks" method={vm} change={setVm} k={vk} count={setVk}/>}
+          <Classification split label="Horizontal Bins Breaks" profiles={profiles} cuts={hCuts} setCuts={setHCuts} method={hm} change={setHm} k={hk} count={setHk}/>
+          {names[3]&&<Classification split label="Vertical Bins Breaks" profiles={profiles} cuts={vCuts} setCuts={setVCuts} method={vm} change={setVm} k={vk} count={setVk}/>}
           {facet==='box'&&<Select label="Hinge" options={[1.5,3]} value={hinge} change={v=>setHinge(+v)}/>}
           {facet==='scatter'&&<label><input type="checkbox" checked={regression}
             onChange={e=>setRegression(e.target.checked)}/>Linear Smoother</label>}
@@ -252,6 +262,7 @@ export function Multi20({kind,data,initialFacet='scatter',selected,onSelect,onPr
             {dimensions}D · {grid} grid points · min {+distance.toPrecision(5)}
           </button>)}
         </div>}
+        {pc&&standard&&<Outliers32 names={names} columns={data.columns} onSelect={onSelect}/>}
         {conditional&&<Panels {...{result,onSelect}}/>}
         {micromap?<ConditionalMap20 {...{data,result,selected,onSelect,onPreview,onCancel}}/>:
           <Plot {...{options,data,selected,onSelect,onPreview,onCancel,exportPlot}} probe={Boolean(onStatistics)}
@@ -274,6 +285,7 @@ export function Multi20({kind,data,initialFacet='scatter',selected,onSelect,onPr
         <button disabled={!current} onClick={()=>act('categories')}>Save Categories</button>
       </>}
       {cube3&&cube.options}
+      {pc&&<label><input type="checkbox" data-pcp-standard="" checked={standard} onChange={e=>setStandard(e.target.checked)}/>View Standardized Data</label>}
       {!micromap&&<label>Color<input type="color" value={point} onChange={e=>ink(e.target.value)}/></label>}
       {bubble&&<label>Fill opacity <input data-fill-opacity="" type="range" min="0" max="1" step=".01" value={opacity}
         onChange={e=>alpha(+e.target.value)}/></label>}

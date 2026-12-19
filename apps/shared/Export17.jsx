@@ -1,9 +1,10 @@
 import React, {useLayoutEffect, useRef, useState} from 'react';
-import {parseCRS,wkt} from './export-crs17.cjs';
+import {parseCRS,wkt,proj4} from './export-crs17.cjs';
 import {spatialFiles,vectorFiles} from './DataTools.mjs';
 
 const types={
   geojson:'GeoJSON (*.geojson)',
+  gml:'Geography Markup Language (*.gml)',
   csv:'Comma Separated Values (*.csv)',
   gpkg:'GeoPackage (*.gpkg)',
   shp:'ESRI Shapefile (*.zip)',
@@ -40,7 +41,16 @@ export function Export17({initial,stats,client,close}) {
   const [name,setName]=useState(stats.name.replace(/[/\\:]/g,'_')+(selectedOnly?' selected':' copy'));
   const [format,setFormat]=useState(spatial?'geojson':'csv');
   const [coordinates,setCoordinates]=useState(false);
-  const [code,setCode]=useState('4326');
+  const [code,updateCode]=useState('4326');
+  const [definition,setDefinition]=useState(proj4(4326));
+  function setCode(value){
+    updateCode(value);
+    try{setDefinition(proj4(parseCRS(value)));}catch{setDefinition('');}
+  }
+  function setProjection(value){
+    setDefinition(value);
+    try{updateCode(String(parseCRS(value)));}catch{updateCode('');}
+  }
   const [busy,setBusy]=useState(false);
   const [status,setStatus]=useState('');
   const [error,setError]=useState('');
@@ -49,7 +59,7 @@ export function Export17({initial,stats,client,close}) {
   useLayoutEffect(()=>{latest.current=stats;return ()=>{latest.current=null;};},[stats]);
   const count=selectedOnly?selected:rows;
   const enabled=!busy && name.trim() && count>0 && (!selectedOnly || selectedSlots?.length===selected);
-  const projected=spatial && (['gpkg','shp'].includes(format) || (format==='csv' && coordinates));
+  const projected=spatial && (['gpkg','shp','gml'].includes(format) || (format==='csv' && coordinates));
   const request=payload=>client.sql({epoch,op:'tools',request:payload});
   // The desktop host only publishes selected slots while SQL is subscribed.
   // Prime its snapshot for File > Save Selected As opened from a fresh table.
@@ -86,7 +96,7 @@ export function Export17({initial,stats,client,close}) {
       const base=name.trim();
       if(/[\x00-\x1f\x7f/\\:]/.test(base) || base.startsWith('.') || new TextEncoder().encode(base).length>200)
         throw Error('Choose a file name without a path, up to 200 bytes.');
-      const epsg=projected?parseCRS(code):4326;
+      const epsg=projected?parseCRS(code||definition):4326;
       const result=await request({
         op:selectedOnly?'exportSelected':'export',format,epsg,
         ...(selectedOnly && {slots:Array.from(selectedSlots)}),
@@ -122,6 +132,7 @@ export function Export17({initial,stats,client,close}) {
             onChange={e=>setCoordinates(e.target.checked)}/> Include geometry (X / Y for points, WKT for polygons)
         </label>}
         {format==='geojson' && <small className="tool-wide">GeoJSON uses WGS 84. Choose GeoPackage or Shapefile to change the CRS.</small>}
+        {format==='gml'&&<small className="tool-wide">GML 2 includes geometry and attributes in one XML file. Unsupported XML field characters are replaced with underscores.</small>}
         {format==='shp' && <small className="tool-wide">Unzip before opening. Includes SHP, SHX, DBF, PRJ, UTF-8 CPG and the field name mapping.</small>}
         {['shp','dbf'].includes(format) && <small className="tool-wide">DBF names shorten to 10 characters, with up to 15 decimal places. Choose GeoPackage for full precision.</small>}
         {projected && <>
@@ -136,14 +147,21 @@ export function Export17({initial,stats,client,close}) {
             <input id="export-epsg" placeholder="32601–32660 / 32701–32760" value={code}
               onChange={e=>setCode(e.target.value)}/>
           </label>
-          <div className="tool-open tool-wide">
+          <label className="tool-wide">CRS (proj4 format)
+            <input id="export-proj4" value={definition} onChange={e=>setProjection(e.target.value)}
+              placeholder="Paste PROJ.4 or an EPSG code" spellCheck={false}/>
+          </label>
+          <div className="tool-open tool-wide" id="export-drop" onDragOver={e=>e.preventDefault()} onDrop={e=>{
+            e.preventDefault();
+            if(!busy&&e.dataTransfer.files.length)inspect([...e.dataTransfer.files]);
+          }}>
             <button type="button" id="export-copy" onClick={()=>file.current.click()}>Copy CRS from file…</button>
             <input type="file" hidden multiple ref={file} accept={vectorFiles} id="export-source"
               onChange={e=>{const files=[...e.target.files];e.target.value='';if(files.length) inspect(files);}} />
             {layers.filter(l=>!l.active && l.epsg).map((l,i)=>
               <button type="button" key={i} onClick={()=>setCode(String(l.epsg))}>Copy from {l.name}</button>)}
           </div>
-          <small className="tool-wide">Choose a layer and its sidecars, or a supported .prj file. Coordinates are exported in X, Y order.</small>
+          <small className="tool-wide">Drop a layer with its sidecars or a .prj file on Copy CRS. Coordinates are exported in X, Y order.</small>
         </>}
         {selectedOnly && !count && <small className="tool-wide">Select observations in the map, plot or table first.</small>}
         {status && <p id="export-result" className="tool-wide" role="status">{status}</p>}

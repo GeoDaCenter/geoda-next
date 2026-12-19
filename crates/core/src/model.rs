@@ -237,6 +237,9 @@ impl Data {
         let ds = self.table.dataset();
         let mut theme = Theme::build(ds, x, y, field, method, k, self.theme.profiles.clone())?;
         theme.time = self.theme.time.clone();
+        if field == self.theme.field && method == self.theme.method && k == self.theme.k {
+            theme.apply_style(self.theme.style.clone())?;
+        }
         if x != self.theme.x || y != self.theme.y {
             self.replace_plot(Plot::from_dataset(ds, x, y, 8)?);
         }

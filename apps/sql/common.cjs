@@ -1,3 +1,4 @@
+const {featureKey}=require('../shared/gml32.cjs');
 const LIMIT = 100000;
 const literal = (s) => "'" + s.replaceAll("'", "''") + "'";
 const ident = (s) => '"' + s.replaceAll('"', '""') + '"';
@@ -82,11 +83,18 @@ function engine({ run, query, stage, sqlite, loadIPC, close }) {
     for (const { name, bytes } of files) {
       const ext = name.split('.').pop().toLowerCase();
       if (
-        !/^(fgb|gpkg|geojson|json|shp|shx|dbf|prj|cpg|kml)$/.test(ext) ||
+        !/^(fgb|gpkg|geojson|json|shp|shx|dbf|prj|cpg|kml|gml)$/.test(ext) ||
         seen.has(ext) ||
         name.replace(/\.[^.]+$/, '').toLowerCase() !== stem
       )
         throw Error('Select a single vector dataset, with its sidecar files if needed');
+      if(ext==='gml'){
+        // GML imports are standalone UTF-8 documents. Never follow remote
+        // schema references, DTDs, XLinks or entity declarations.
+        const xml=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+        if(!xml.includes('<')||/[\x00]|<!\s*(?:DOCTYPE|ENTITY)|(?:schemaLocation|xlink:href)\s*=|<\?xml-stylesheet/i.test(xml))
+          throw Error('Choose a standalone GML file without external references.');
+      }
       inputs.push({ name: 'input.' + ext, bytes });
       seen.add(ext);
     }
@@ -128,11 +136,18 @@ function engine({ run, query, stage, sqlite, loadIPC, close }) {
         if (converted.rows.length !== source.rows || converted.truncated)
           throw Error('Incomplete spatial read');
         const fields = converted.columns.slice(0, -1);
-        const features = converted.rows.map((row) => ({
-          type: 'Feature',
-          geometry: JSON.parse(row.at(-1)),
-          properties: Object.fromEntries(fields.map((field, i) => [field, row[i]])),
-        }));
+        const gml=files.length===1&&/\.gml$/i.test(files[0].name);
+        const features=converted.rows.map(row=>{
+          const properties=Object.fromEntries(fields.map((field,i)=>[field,row[i]]));
+          const geometry=JSON.parse(row.at(-1));
+          const id=gml?featureKey(properties.fid):undefined;
+          if(id!==undefined){
+            delete properties.fid;
+            if(Object.hasOwn(properties,'CODE_DE')&&String(properties.CODE_DE)!==id&&
+              typeof properties.CODE_DE==='number'&&Number(id)===properties.CODE_DE)properties.CODE_DE=id;
+          }
+          return {type:'Feature',id,geometry,properties};
+        });
         return { geojson: JSON.stringify({ type: 'FeatureCollection', features }), crs: source.crs };
       } finally {
         await run('DROP TABLE temp_geoda_import');

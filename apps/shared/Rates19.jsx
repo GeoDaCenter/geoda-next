@@ -1,6 +1,7 @@
 import React,{useRef,useState} from 'react';
 import {rateFields,rateTools,saveRates} from './rates19.cjs';
 import methods from './category18.json';
+import {RateSteps32} from './RateSteps32.jsx';
 
 const cases=[
   {x:['DIS20','PTOT20'],classification:'box15',label:'Disability · 2020'},
@@ -100,6 +101,7 @@ export function RateResult({data,kind,fields,result,run,children,switchRate,...s
       {message && <small role="alert">{message}</small>}
     </div>
     <CompareRates {...{kind,data,fields,result,...selection}}/>
+    <RateSteps32 {...{kind,data,fields,result,...selection}}/>
     <div onContextMenu={context}>
       {children}
       {at && <div style={{position:'fixed',...at,zIndex:2000,padding:8,borderRadius:8,

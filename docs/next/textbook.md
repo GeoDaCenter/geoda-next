@@ -2,7 +2,7 @@
 
 由 `node tools/textbook.cjs write` 根据教材目录和已归档的验收报告生成。
 
-共 698 个目录编号，含章标题、理论内容和操作小节。其中 323 个在本轮验收报告中被明确引用。每个编号只计一次。
+共 698 个目录编号，含章标题、理论内容和操作小节。其中 354 个在本轮验收报告中被明确引用。每个编号只计一次。
 
 “有案例”表示至少一项操作或计算已接受检查。它只适用于对应样本、参数和步骤。不同算法或版本的差异列在各章。无报告编号可能涉及理论讨论、既有功能或待补工作。
 
@@ -13,13 +13,13 @@ Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → 
 | 卷与章 | 课堂案例 | 有案例的编号 / 本章编号 | 报告 |
 |---|---|---:|---|
 | 1/1 | [从教材找数据](#v1-c1) | 2 / 13 | [book17](results/book17/book17.json) |
-| 1/2 | [从日期筛选到地图](#v1-c2) | 19 / 37 | [book17](results/book17/book17.json) · [book18](results/book18/book18.json) · [book27](results/book27/book27.json) |
-| 1/3 | [从社区合并到区](#v1-c3) | 14 / 31 | [book18](results/book18/book18.json) · [book17](results/book17/book17.json) · [book19](results/book19/book19.json) |
+| 1/2 | [从日期筛选到地图](#v1-c2) | 26 / 37 | [book29](results/book29/book29.json) · [book17](results/book17/book17.json) · [book18](results/book18/book18.json) · [book27](results/book27/book27.json) |
+| 1/3 | [从社区合并到区](#v1-c3) | 20 / 31 | [book29](results/book29/book29.json) · [book18](results/book18/book18.json) · [book17](results/book17/book17.json) · [book19](results/book19/book19.json) |
 | 1/4 | [在两张地图间复用界限](#v1-c4) | 9 / 32 | [book19](results/book19/book19.json) |
 | 1/5 | [观察地图随数值变化](#v1-c5) | 7 / 15 | [book19](results/book19/book19.json) |
-| 1/6 | [极端率和分母](#v1-c6) | 7 / 18 | [book20](results/book20/book20.json) · [book27](results/book27/book27.json) |
-| 1/7 | [分组选区与回归线](#v1-c7) | 22 / 31 | [book20](results/book20/book20.json) |
-| 1/8 | [在三维空间中移动选区](#v1-c8) | 8 / 24 | [book20](results/book20/book20.json) |
+| 1/6 | [极端率和分母](#v1-c6) | 11 / 18 | [book20](results/book20/book20.json) · [book30](results/book30/book30.json) · [book27](results/book27/book27.json) |
+| 1/7 | [分组选区与回归线](#v1-c7) | 23 / 31 | [book20](results/book20/book20.json) · [book30](results/book30/book30.json) |
+| 1/8 | [在三维空间中移动选区](#v1-c8) | 16 / 24 | [book30](results/book30/book30.json) · [book20](results/book20/book20.json) |
 | 1/9 | [比较三个时间截面](#v1-c9) | 12 / 16 | [book27](results/book27/book27.json) · [book21](results/book21/book21.json) · [book20](results/book20/book20.json) |
 | 1/10 | [Queen 与 Rook](#v1-c10) | 15 / 28 | [book22](results/book22/book22.json) |
 | 1/11 | [定位没有邻居的银行](#v1-c11) | 16 / 30 | [book22](results/book22/book22.json) |
@@ -35,10 +35,10 @@ Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → 
 | 1/21 | [检验空间聚合对回归的影响](#v1-c21) | 1 / 1 | [book26](results/book26/book26.json) |
 | 2/1 | [多变量样本](#v2-c1) | 1 / 3 | [book17](results/book17/book17.json) |
 | 2/2 | [多少主成分足够](#v2-c2) | 9 / 23 | [book17](results/book17/book17.json) · [book27](results/book27/book27.json) |
-| 2/3 | [比较二维距离保真度](#v2-c3) | 8 / 27 | [book17](results/book17/book17.json) · [book18](results/book18/book18.json) · [book26](results/book26/book26.json) |
+| 2/3 | [比较二维距离保真度](#v2-c3) | 9 / 27 | [book17](results/book17/book17.json) · [book18](results/book18/book18.json) · [book30](results/book30/book30.json) · [book26](results/book26/book26.json) |
 | 2/4 | [比较邻域与随机种子](#v2-c4) | 9 / 21 | [book26](results/book26/book26.json) · [book18](results/book18/book18.json) |
 | 2/5 | [树状图的切分](#v2-c5) | 6 / 18 | [book19](results/book19/book19.json) |
-| 2/6 | [从社会指标得到分区](#v2-c6) | 6 / 19 | [book19](results/book19/book19.json) |
+| 2/6 | [从社会指标得到分区](#v2-c6) | 10 / 19 | [book19](results/book19/book19.json) · [book28](results/book28/book28.json) |
 | 2/7 | [比较抽样代表点](#v2-c7) | 11 / 18 | [book20](results/book20/book20.json) · [book23](results/book23/book23.json) |
 | 2/8 | [连接图如何影响谱聚类](#v2-c8) | 3 / 14 | [book20](results/book20/book20.json) |
 | 2/9 | [给位置适当权重](#v2-c9) | 5 / 12 | [book21](results/book21/book21.json) |
@@ -88,15 +88,15 @@ Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → 
 | [2.1](https://lanselin.github.io/introbook_vol1/topics-covered.html) | — |
 | [2.2](https://lanselin.github.io/introbook_vol1/spatial-data.html) | — |
 | [2.2.1](https://lanselin.github.io/introbook_vol1/spatial-data.html#gis-files) | — |
-| [2.2.1.1](https://lanselin.github.io/introbook_vol1/spatial-data.html#spatial-file-formats) | — |
-| [2.2.1.2](https://lanselin.github.io/introbook_vol1/spatial-data.html#polygon-layers) | — |
-| [2.2.1.3](https://lanselin.github.io/introbook_vol1/spatial-data.html#file-format-conversion) | — |
-| [2.2.1.4](https://lanselin.github.io/introbook_vol1/spatial-data.html#point-layers) | — |
+| [2.2.1.1](https://lanselin.github.io/introbook_vol1/spatial-data.html#spatial-file-formats) | [book29](results/book29/book29.json) |
+| [2.2.1.2](https://lanselin.github.io/introbook_vol1/spatial-data.html#polygon-layers) | [book29](results/book29/book29.json) |
+| [2.2.1.3](https://lanselin.github.io/introbook_vol1/spatial-data.html#file-format-conversion) | [book29](results/book29/book29.json) |
+| [2.2.1.4](https://lanselin.github.io/introbook_vol1/spatial-data.html#point-layers) | [book29](results/book29/book29.json) |
 | [2.2.2](https://lanselin.github.io/introbook_vol1/spatial-data.html#tabularfiles) | [book17](results/book17/book17.json) |
 | [2.2.3](https://lanselin.github.io/introbook_vol1/spatial-data.html#otherinput) | — |
 | [2.3](https://lanselin.github.io/introbook_vol1/creating-spatial-layers.html) | — |
 | [2.3.1](https://lanselin.github.io/introbook_vol1/creating-spatial-layers.html#pointfromcoord) | [book17](results/book17/book17.json) |
-| [2.3.1.1](https://lanselin.github.io/introbook_vol1/creating-spatial-layers.html#firstprojection) | — |
+| [2.3.1.1](https://lanselin.github.io/introbook_vol1/creating-spatial-layers.html#firstprojection) | [book29](results/book29/book29.json) |
 | [2.3.2](https://lanselin.github.io/introbook_vol1/creating-spatial-layers.html#grid) | [book17](results/book17/book17.json) |
 | [2.4](https://lanselin.github.io/introbook_vol1/table-manipulations.html) | — |
 | [2.4.1](https://lanselin.github.io/introbook_vol1/table-manipulations.html#variable-properties) | — |
@@ -119,8 +119,8 @@ Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → 
 | [2.5.3](https://lanselin.github.io/introbook_vol1/queries.html#saveselected) | [book18](results/book18/book18.json) |
 | [2.5.4](https://lanselin.github.io/introbook_vol1/queries.html#spatialselection) | — |
 | [2.5.4.1](https://lanselin.github.io/introbook_vol1/queries.html#selectionbyshape) | [book18](results/book18/book18.json) |
-| [2.5.4.2](https://lanselin.github.io/introbook_vol1/queries.html#selection-on-map-classification) | — |
-| [2.5.4.3](https://lanselin.github.io/introbook_vol1/queries.html#saveselectedvar2) | — |
+| [2.5.4.2](https://lanselin.github.io/introbook_vol1/queries.html#selection-on-map-classification) | [book29](results/book29/book29.json) |
+| [2.5.4.3](https://lanselin.github.io/introbook_vol1/queries.html#saveselectedvar2) | [book29](results/book29/book29.json) |
 
 <a id="v1-c3"></a>
 
@@ -132,15 +132,21 @@ Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → 
 
 9 个区。三列全市总数依次为 2,895,668、2,695,598 和 2,708,500。第一个区包含 12 个社区。
 
+**Chicago CCA Profiles (2020)　·　File → Save As…**
+
+将社区面导出为 GML，选 UTM Zone 16N（EPSG 32616）。打开 Carjackings，再用 Add Layer 加入 GML。激活面图层并选中 Douglas，拖动图层改变绘制顺序。
+
+仍应选中第 35 号社区，TOT_POP 为 21325。全部 77 个社区的形状应与原来一致。
+
 | 教材原文 | 有案例的报告 |
 |---|---|
 | [3](https://lanselin.github.io/introbook_vol1/CHgisoperations.html) | — |
 | [3.1](https://lanselin.github.io/introbook_vol1/topics-covered-1.html) | — |
 | [3.2](https://lanselin.github.io/introbook_vol1/projections.html) | — |
-| [3.2.1](https://lanselin.github.io/introbook_vol1/projections.html#coordinate-reference-system-crs) | — |
-| [3.2.2](https://lanselin.github.io/introbook_vol1/projections.html#selecting-a-projection) | — |
-| [3.2.2.1](https://lanselin.github.io/introbook_vol1/projections.html#specifying-the-crs) | — |
-| [3.2.3](https://lanselin.github.io/introbook_vol1/projections.html#reprojection) | [book18](results/book18/book18.json) |
+| [3.2.1](https://lanselin.github.io/introbook_vol1/projections.html#coordinate-reference-system-crs) | [book29](results/book29/book29.json) |
+| [3.2.2](https://lanselin.github.io/introbook_vol1/projections.html#selecting-a-projection) | [book29](results/book29/book29.json) |
+| [3.2.2.1](https://lanselin.github.io/introbook_vol1/projections.html#specifying-the-crs) | [book29](results/book29/book29.json) |
+| [3.2.3](https://lanselin.github.io/introbook_vol1/projections.html#reprojection) | [book18](results/book18/book18.json) · [book29](results/book29/book29.json) |
 | [3.3](https://lanselin.github.io/introbook_vol1/points2polygons.html) | — |
 | [3.3.1](https://lanselin.github.io/introbook_vol1/points2polygons.html#centroid) | [book18](results/book18/book18.json) |
 | [3.3.1.1](https://lanselin.github.io/introbook_vol1/points2polygons.html#shape-center-options) | [book18](results/book18/book18.json) |
@@ -154,10 +160,10 @@ Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → 
 | [3.5.1](https://lanselin.github.io/introbook_vol1/aggregation.html#dissolve) | [book17](results/book17/book17.json) |
 | [3.5.2](https://lanselin.github.io/introbook_vol1/aggregation.html#tableaggregate) | [book17](results/book17/book17.json) |
 | [3.6](https://lanselin.github.io/introbook_vol1/multilayer.html) | — |
-| [3.6.1](https://lanselin.github.io/introbook_vol1/multilayer.html#loadmultiplelayers) | — |
+| [3.6.1](https://lanselin.github.io/introbook_vol1/multilayer.html#loadmultiplelayers) | [book29](results/book29/book29.json) |
 | [3.6.1.1](https://lanselin.github.io/introbook_vol1/multilayer.html#map-layer-setting-options) | [book19](results/book19/book19.json) |
-| [3.6.1.2](https://lanselin.github.io/introbook_vol1/multilayer.html#layer-position) | — |
-| [3.6.2](https://lanselin.github.io/introbook_vol1/multilayer.html#automatic-reprojection) | — |
+| [3.6.1.2](https://lanselin.github.io/introbook_vol1/multilayer.html#layer-position) | [book29](results/book29/book29.json) |
+| [3.6.2](https://lanselin.github.io/introbook_vol1/multilayer.html#automatic-reprojection) | [book29](results/book29/book29.json) |
 | [3.6.3](https://lanselin.github.io/introbook_vol1/multilayer.html#selection-in-multiple-layers) | [book19](results/book19/book19.json) |
 | [3.7](https://lanselin.github.io/introbook_vol1/spatialjoin.html) | — |
 | [3.7.1](https://lanselin.github.io/introbook_vol1/spatialjoin.html#spatial-assign) | [book18](results/book18/book18.json) |
@@ -249,25 +255,31 @@ Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → 
 
 样本共 184 个市镇。检查分母缺失时的空白，以及小分母记录的平滑前后差异。
 
+**Ceará Zika　·　Rates → Empirical Bayes**
+
+选 acu_zik_3q 和 pop_zikv，展开 How smoothing changes a rate，依次定位最小和最大分母。
+
+Guaramiranga 分母 3720，0 例的平滑率为每十万约 5.5。Fortaleza 分母 2591188，原始观测值的权重更大。
+
 | 教材原文 | 有案例的报告 |
 |---|---|
 | [6](https://lanselin.github.io/introbook_vol1/CHratemaps.html) | — |
 | [6.1](https://lanselin.github.io/introbook_vol1/topics-covered-4.html) | — |
 | [6.2](https://lanselin.github.io/introbook_vol1/choropleth-maps-for-rates.html) | — |
 | [6.2.1](https://lanselin.github.io/introbook_vol1/choropleth-maps-for-rates.html#spatially-extensive-and-spatially-intensive-variables) | — |
-| [6.2.2](https://lanselin.github.io/introbook_vol1/choropleth-maps-for-rates.html#rawratemap) | [book20](results/book20/book20.json) |
+| [6.2.2](https://lanselin.github.io/introbook_vol1/choropleth-maps-for-rates.html#rawratemap) | [book20](results/book20/book20.json) · [book30](results/book30/book30.json) |
 | [6.2.2.1](https://lanselin.github.io/introbook_vol1/choropleth-maps-for-rates.html#ratesintable) | [book20](results/book20/book20.json) · [book27](results/book27/book27.json) |
 | [6.3](https://lanselin.github.io/introbook_vol1/excess-risk---smr---lq.html) | — |
-| [6.3.1](https://lanselin.github.io/introbook_vol1/excess-risk---smr---lq.html#relative-risk) | — |
-| [6.3.2](https://lanselin.github.io/introbook_vol1/excess-risk---smr---lq.html#excess-risk-map) | [book20](results/book20/book20.json) |
+| [6.3.1](https://lanselin.github.io/introbook_vol1/excess-risk---smr---lq.html#relative-risk) | [book30](results/book30/book30.json) |
+| [6.3.2](https://lanselin.github.io/introbook_vol1/excess-risk---smr---lq.html#excess-risk-map) | [book20](results/book20/book20.json) · [book30](results/book30/book30.json) |
 | [6.3.2.1](https://lanselin.github.io/introbook_vol1/excess-risk---smr---lq.html#saving-and-calculating-excess-risk) | [book20](results/book20/book20.json) |
 | [6.4](https://lanselin.github.io/introbook_vol1/ratesmoothing.html) | — |
-| [6.4.1](https://lanselin.github.io/introbook_vol1/ratesmoothing.html#varianceinstability) | — |
-| [6.4.2](https://lanselin.github.io/introbook_vol1/ratesmoothing.html#borrowing-strength) | — |
+| [6.4.1](https://lanselin.github.io/introbook_vol1/ratesmoothing.html#varianceinstability) | [book30](results/book30/book30.json) |
+| [6.4.2](https://lanselin.github.io/introbook_vol1/ratesmoothing.html#borrowing-strength) | [book30](results/book30/book30.json) |
 | [6.4.2.1](https://lanselin.github.io/introbook_vol1/ratesmoothing.html#bayes-law) | — |
-| [6.4.2.2](https://lanselin.github.io/introbook_vol1/ratesmoothing.html#empiricalbayes) | — |
+| [6.4.2.2](https://lanselin.github.io/introbook_vol1/ratesmoothing.html#empiricalbayes) | [book30](results/book30/book30.json) |
 | [6.4.3](https://lanselin.github.io/introbook_vol1/ratesmoothing.html#empirical-bayes-smoothed-rate-map) | [book20](results/book20/book20.json) |
-| [6.4.3.1](https://lanselin.github.io/introbook_vol1/ratesmoothing.html#the-effect-of-smoothing) | [book20](results/book20/book20.json) |
+| [6.4.3.1](https://lanselin.github.io/introbook_vol1/ratesmoothing.html#the-effect-of-smoothing) | [book20](results/book20/book20.json) · [book30](results/book30/book30.json) |
 | [6.4.3.2](https://lanselin.github.io/introbook_vol1/ratesmoothing.html#EBintable) | [book20](results/book20/book20.json) |
 
 <a id="v1-c7"></a>
@@ -293,9 +305,9 @@ Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → 
 | [7.2.1.3](https://lanselin.github.io/introbook_vol1/analyzing-the-distribution-of-a-single-variable.html#descriptive-statistics) | [book20](results/book20/book20.json) |
 | [7.2.1.4](https://lanselin.github.io/introbook_vol1/analyzing-the-distribution-of-a-single-variable.html#linkmaphistogram) | [book20](results/book20/book20.json) |
 | [7.2.2](https://lanselin.github.io/introbook_vol1/analyzing-the-distribution-of-a-single-variable.html#box-plot) | [book20](results/book20/book20.json) |
-| [7.2.2.1](https://lanselin.github.io/introbook_vol1/analyzing-the-distribution-of-a-single-variable.html#implementation-1) | [book20](results/book20/book20.json) |
+| [7.2.2.1](https://lanselin.github.io/introbook_vol1/analyzing-the-distribution-of-a-single-variable.html#implementation-1) | [book20](results/book20/book20.json) · [book30](results/book30/book30.json) |
 | [7.2.2.2](https://lanselin.github.io/introbook_vol1/analyzing-the-distribution-of-a-single-variable.html#box-plot-and-box-map) | [book20](results/book20/book20.json) |
-| [7.2.2.3](https://lanselin.github.io/introbook_vol1/analyzing-the-distribution-of-a-single-variable.html#boxplotoptions) | — |
+| [7.2.2.3](https://lanselin.github.io/introbook_vol1/analyzing-the-distribution-of-a-single-variable.html#boxplotoptions) | [book30](results/book30/book30.json) |
 | [7.3](https://lanselin.github.io/introbook_vol1/scatterplot.html) | — |
 | [7.3.1](https://lanselin.github.io/introbook_vol1/scatterplot.html#scatplotbasics) | [book20](results/book20/book20.json) |
 | [7.3.1.1](https://lanselin.github.io/introbook_vol1/scatterplot.html#viewoptions) | [book20](results/book20/book20.json) |
@@ -326,32 +338,38 @@ Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → 
 
 三个变量各自限定在中间 20% 的范围，再把第一维扩大到 40%。选中集应包含原有成员。
 
+**Oaxaca Development　·　Explore → Parallel Coordinate Plot**
+
+打开右键菜单选择标准化。将 pepov_20 往上移一轴，选取高于两个标准差的观测。
+
+应有 21 行，同时在各图和表格中选中。
+
 | 教材原文 | 有案例的报告 |
 |---|---|
 | [8](https://lanselin.github.io/introbook_vol1/CHmultieda.html) | — |
 | [8.1](https://lanselin.github.io/introbook_vol1/topics-covered-6.html) | — |
 | [8.2](https://lanselin.github.io/introbook_vol1/the-curse-of-dimensionality.html) | — |
-| [8.2.1](https://lanselin.github.io/introbook_vol1/the-curse-of-dimensionality.html#emptyspaceproblem) | — |
+| [8.2.1](https://lanselin.github.io/introbook_vol1/the-curse-of-dimensionality.html#emptyspaceproblem) | [book30](results/book30/book30.json) |
 | [8.3](https://lanselin.github.io/introbook_vol1/three-variables-bubble-chart-and-3-d-scatter-plot.html) | — |
 | [8.3.1](https://lanselin.github.io/introbook_vol1/three-variables-bubble-chart-and-3-d-scatter-plot.html#bubblechart) | [book20](results/book20/book20.json) |
 | [8.3.1.1](https://lanselin.github.io/introbook_vol1/three-variables-bubble-chart-and-3-d-scatter-plot.html#implementation-3) | — |
-| [8.3.1.2](https://lanselin.github.io/introbook_vol1/three-variables-bubble-chart-and-3-d-scatter-plot.html#bubble-chart-options) | — |
-| [8.3.1.3](https://lanselin.github.io/introbook_vol1/three-variables-bubble-chart-and-3-d-scatter-plot.html#bubblechartcategory) | — |
+| [8.3.1.2](https://lanselin.github.io/introbook_vol1/three-variables-bubble-chart-and-3-d-scatter-plot.html#bubble-chart-options) | [book30](results/book30/book30.json) |
+| [8.3.1.3](https://lanselin.github.io/introbook_vol1/three-variables-bubble-chart-and-3-d-scatter-plot.html#bubblechartcategory) | [book30](results/book30/book30.json) |
 | [8.3.2](https://lanselin.github.io/introbook_vol1/three-variables-bubble-chart-and-3-d-scatter-plot.html#threedscatplot) | [book20](results/book20/book20.json) |
 | [8.3.2.1](https://lanselin.github.io/introbook_vol1/three-variables-bubble-chart-and-3-d-scatter-plot.html#implementation-4) | — |
-| [8.3.2.2](https://lanselin.github.io/introbook_vol1/three-variables-bubble-chart-and-3-d-scatter-plot.html#interacting-with-the-3-d-scatter-plot) | — |
-| [8.3.2.3](https://lanselin.github.io/introbook_vol1/three-variables-bubble-chart-and-3-d-scatter-plot.html#threedselection) | — |
-| [8.3.2.4](https://lanselin.github.io/introbook_vol1/three-variables-bubble-chart-and-3-d-scatter-plot.html#d-scatter-options) | — |
+| [8.3.2.2](https://lanselin.github.io/introbook_vol1/three-variables-bubble-chart-and-3-d-scatter-plot.html#interacting-with-the-3-d-scatter-plot) | [book30](results/book30/book30.json) |
+| [8.3.2.3](https://lanselin.github.io/introbook_vol1/three-variables-bubble-chart-and-3-d-scatter-plot.html#threedselection) | [book30](results/book30/book30.json) |
+| [8.3.2.4](https://lanselin.github.io/introbook_vol1/three-variables-bubble-chart-and-3-d-scatter-plot.html#d-scatter-options) | [book30](results/book30/book30.json) |
 | [8.4](https://lanselin.github.io/introbook_vol1/conditionalplots.html) | — |
 | [8.4.1](https://lanselin.github.io/introbook_vol1/conditionalplots.html#implementation-5) | [book20](results/book20/book20.json) |
-| [8.4.1.1](https://lanselin.github.io/introbook_vol1/conditionalplots.html#conditional-plot-options) | — |
-| [8.4.2](https://lanselin.github.io/introbook_vol1/conditionalplots.html#conditionalgraphs) | [book20](results/book20/book20.json) |
+| [8.4.1.1](https://lanselin.github.io/introbook_vol1/conditionalplots.html#conditional-plot-options) | [book30](results/book30/book30.json) |
+| [8.4.2](https://lanselin.github.io/introbook_vol1/conditionalplots.html#conditionalgraphs) | [book20](results/book20/book20.json) · [book30](results/book30/book30.json) |
 | [8.4.3](https://lanselin.github.io/introbook_vol1/conditionalplots.html#conditionalmaps) | [book20](results/book20/book20.json) |
 | [8.5](https://lanselin.github.io/introbook_vol1/parallel-coordinate-plot.html) | — |
 | [8.5.1](https://lanselin.github.io/introbook_vol1/parallel-coordinate-plot.html#implementation-6) | [book20](results/book20/book20.json) |
-| [8.5.1.1](https://lanselin.github.io/introbook_vol1/parallel-coordinate-plot.html#pcp-options) | — |
-| [8.5.1.2](https://lanselin.github.io/introbook_vol1/parallel-coordinate-plot.html#brushing-the-pcp) | [book20](results/book20/book20.json) |
-| [8.5.2](https://lanselin.github.io/introbook_vol1/parallel-coordinate-plot.html#clusters-and-outliers-in-pcp) | [book20](results/book20/book20.json) |
+| [8.5.1.1](https://lanselin.github.io/introbook_vol1/parallel-coordinate-plot.html#pcp-options) | [book30](results/book30/book30.json) |
+| [8.5.1.2](https://lanselin.github.io/introbook_vol1/parallel-coordinate-plot.html#brushing-the-pcp) | [book20](results/book20/book20.json) · [book30](results/book30/book30.json) |
+| [8.5.2](https://lanselin.github.io/introbook_vol1/parallel-coordinate-plot.html#clusters-and-outliers-in-pcp) | [book20](results/book20/book20.json) · [book30](results/book30/book30.json) |
 
 <a id="v1-c9"></a>
 
@@ -898,6 +916,12 @@ DBSCAN 有 7 个簇，70 个噪声点。用 DBSCAN* 时噪声增至 149 个，�
 
 经典 MDS 的秩相关约 0.804，应力约 0.394。比较点对距离，不用旋转后的坐标方向判定优劣。
 
+**Italy Community Banks　·　Clusters → Multidimensional Scaling · Tools → Weights Manager**
+
+使用 SMACOF 两维，右键 Create Weights，创建 6 近邻及其与地理近邻的交集。到权重管理器查看两张连接直方图。
+
+两张权重表分别含 1566 和 109 条有向边。交集图中 173 个孤立点，67 个只有一个邻居，另有 21 个有两个邻居。
+
 | 教材原文 | 有案例的报告 |
 |---|---|
 | [3](https://lanselin.github.io/introbook_vol2/CHMDS.html) | — |
@@ -922,10 +946,10 @@ DBSCAN 有 7 个簇，70 个噪声点。用 DBSCAN* 时噪声增至 149 个，�
 | [3.4.3](https://lanselin.github.io/introbook_vol2/vizmds.html#d-mds) | — |
 | [3.5](https://lanselin.github.io/introbook_vol2/spatializemds.html) | — |
 | [3.5.1](https://lanselin.github.io/introbook_vol2/spatializemds.html#mds-and-map) | — |
-| [3.5.2](https://lanselin.github.io/introbook_vol2/spatializemds.html#mds-spatial-weights) | — |
-| [3.5.2.1](https://lanselin.github.io/introbook_vol2/spatializemds.html#attribute-and-geographical-neighbors) | [book17](results/book17/book17.json) |
-| [3.5.2.2](https://lanselin.github.io/introbook_vol2/spatializemds.html#MDSneighborsimilarity) | [book17](results/book17/book17.json) |
-| [3.5.3](https://lanselin.github.io/introbook_vol2/spatializemds.html#mdsneighbormatch) | [book17](results/book17/book17.json) |
+| [3.5.2](https://lanselin.github.io/introbook_vol2/spatializemds.html#mds-spatial-weights) | [book30](results/book30/book30.json) |
+| [3.5.2.1](https://lanselin.github.io/introbook_vol2/spatializemds.html#attribute-and-geographical-neighbors) | [book17](results/book17/book17.json) · [book30](results/book30/book30.json) |
+| [3.5.2.2](https://lanselin.github.io/introbook_vol2/spatializemds.html#MDSneighborsimilarity) | [book17](results/book17/book17.json) · [book30](results/book30/book30.json) |
+| [3.5.3](https://lanselin.github.io/introbook_vol2/spatializemds.html#mdsneighbormatch) | [book17](results/book17/book17.json) · [book30](results/book30/book30.json) |
 | [3.5.4](https://lanselin.github.io/introbook_vol2/spatializemds.html#hdbscan-and-mds) | [book26](results/book26/book26.json) |
 
 <a id="v2-c4"></a>
@@ -1005,6 +1029,12 @@ DBSCAN 有 7 个簇，70 个噪声点。用 DBSCAN* 时噪声增至 149 个，�
 
 默认示例各组有 154、125、116、114、89、89、60、44 条，合计 791。
 
+**Chicago SDOH (2014)　·　Clusters → K Means · Explore → Conditional Plot → Box Plot**
+
+保存 PC1。用同一组变量、8 个簇和种子 1 运行 K Means。将两个各有 89 条记录的簇按教材顺序排列，保存 CLkm。以组别为列展示 PC1，再到 Aggregate 或 Dissolve 按组求 Pop2014 总和。
+
+第 7 组有 60 个普查区、人口 213285，第 8 组有 44 个、人口 122842。合计 791 个普查区、人口 2710501。
+
 | 教材原文 | 有案例的报告 |
 |---|---|
 | [6](https://lanselin.github.io/introbook_vol2/CHPartioningCluster.html) | — |
@@ -1017,15 +1047,15 @@ DBSCAN 有 7 个簇，70 个噪声点。用 DBSCAN* 时噪声增至 149 个，�
 | [6.3.1](https://lanselin.github.io/introbook_vol2/implementation-4.html#digressionpca) | [book19](results/book19/book19.json) |
 | [6.3.2](https://lanselin.github.io/introbook_vol2/implementation-4.html#cluster-parameters) | [book19](results/book19/book19.json) |
 | [6.3.3](https://lanselin.github.io/introbook_vol2/implementation-4.html#cluster-results) | [book19](results/book19/book19.json) |
-| [6.3.3.1](https://lanselin.github.io/introbook_vol2/implementation-4.html#adjustclusterlabels) | — |
+| [6.3.3.1](https://lanselin.github.io/introbook_vol2/implementation-4.html#adjustclusterlabels) | [book28](results/book28/book28.json) |
 | [6.3.4](https://lanselin.github.io/introbook_vol2/implementation-4.html#kmeansoptions) | — |
 | [6.3.4.1](https://lanselin.github.io/introbook_vol2/implementation-4.html#initialization) | [book19](results/book19/book19.json) |
 | [6.3.4.2](https://lanselin.github.io/introbook_vol2/implementation-4.html#kmeanselbowplot) | [book19](results/book19/book19.json) |
 | [6.3.4.3](https://lanselin.github.io/introbook_vol2/implementation-4.html#standardization) | — |
 | [6.3.4.4](https://lanselin.github.io/introbook_vol2/implementation-4.html#kmeansminbound) | [book19](results/book19/book19.json) |
-| [6.4](https://lanselin.github.io/introbook_vol2/cluster-categories-as-variables.html) | — |
-| [6.4.1](https://lanselin.github.io/introbook_vol2/cluster-categories-as-variables.html#conditional-box-plot) | — |
-| [6.4.2](https://lanselin.github.io/introbook_vol2/cluster-categories-as-variables.html#clusteraggregation) | — |
+| [6.4](https://lanselin.github.io/introbook_vol2/cluster-categories-as-variables.html) | [book28](results/book28/book28.json) |
+| [6.4.1](https://lanselin.github.io/introbook_vol2/cluster-categories-as-variables.html#conditional-box-plot) | [book28](results/book28/book28.json) |
+| [6.4.2](https://lanselin.github.io/introbook_vol2/cluster-categories-as-variables.html#clusteraggregation) | [book28](results/book28/book28.json) |
 
 <a id="v2-c7"></a>
 

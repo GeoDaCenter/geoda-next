@@ -1,5 +1,6 @@
 import { arm, advance, inside } from './rectangle.mjs';
 import { plotGPU } from './plot-gpu.mjs';
+import { standardAxes } from './plots32.mjs';
 import { cubeScene,bubbleScene,conditionalScene,swatch,strokeHit } from './multiview20.mjs';
 import conditional from './conditional.json';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -174,6 +175,7 @@ export function makeScene(ctx, W, H, opts) {
       lower: Y(lower),
       upper: Y(upper),
       median: Y(median),
+      ...(finite(stats.mean) ? {mean:Y(stats.mean)} : {}),
     });
     for (const i of rows) {
       const offset = (((i * 0.61803398875) % 1) - 0.5) * bw * 0.84;
@@ -269,14 +271,14 @@ export function makeScene(ctx, W, H, opts) {
       w = W - x - 50,
       y = (j) => 32 + (j * (H - 65)) / (vars.length - 1);
     const limits = vars.map((v) => domain(valid.map((i) => v[i])));
-    const transforms = vars.map((v) => {
-      const mean = valid.reduce((s, i) => s + v[i], 0) / valid.length;
-      const sd = Math.sqrt(valid.reduce((s, i) => s + (v[i] - mean) ** 2, 0) / (valid.length - 1)) || 1;
-      return (value) => (value - mean) / sd;
-    });
+    const transforms = standardAxes(vars,valid);
     const all = domain(limits.flatMap((pair, j) => pair.map(transforms[j])));
     const X = (j, v) => x + w * (standard ? unit(transforms[j](v), all) : unit(v, limits[j]));
     if (standard) {
+      for(const z of [-2,2])if(z>all[0]&&z<all[1]){
+        const edge=x+w*unit(z,all);
+        line(edge,y(0),edge,y(vars.length-1),'#ce8b63',1);
+      }
       const zero = x + w * unit(0, all);
       line(zero, y(0), zero, y(vars.length - 1), '#8bc6c0', 2);
     }
@@ -297,7 +299,7 @@ export function makeScene(ctx, W, H, opts) {
       visible.add(i);
     }
     caption = standard
-      ? 'Standardized values · teal line at 0'
+      ? 'Standardized values · teal at 0 · orange at ±2σ'
       : 'Original values · each axis has its own range';
   }
   if (kind === 'matrix') {
@@ -620,6 +622,18 @@ function paint(canvas, scene, selected, gesture) {
       ctx.strokeText(text, x, y);
       ctx.fillText(text, x, y);
     }
+  }
+  // Cluster means are annotations. Keep them out of selectable observation
+  // buffers, including when the software renderer draws an exported image.
+  for (const {center, mean} of scene.boxes) {
+    if (!Number.isFinite(mean)) continue;
+    ctx.beginPath();
+    ctx.arc(center,mean,4.5,0,Math.PI*2);
+    ctx.fillStyle='#008146';
+    ctx.strokeStyle='white';
+    ctx.lineWidth=1.5;
+    ctx.fill();
+    ctx.stroke();
   }
   if (scene.axes && scene.overlay) scene.overlay(ctx,scene.axes);
   if (gesture?.box && !gesture.rotation) canvas.dataset.brush = gesture.box.join(',');

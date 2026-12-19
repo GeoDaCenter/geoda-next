@@ -50,7 +50,8 @@ fn tint(id:u32,selected:bool)->vec3f {
      var fill=mix(c,color,select(1.,.28,faded));
      if(feature(pixel+vec2i(1,0))!=id || feature(pixel+vec2i(0,1))!=id ||
         feature(pixel-vec2i(1,0))!=id || feature(pixel-vec2i(0,1))!=id){
-       fill=mix(fill,vec3f(.97,.98,1.),.8);
+       let outline=select(vec4f(.97,.98,1.,.8),v.counts[3],v.kind==0.);
+       fill=mix(fill,outline.rgb,outline.a);
      }
      c=mix(c,fill,v.opacity);
    }

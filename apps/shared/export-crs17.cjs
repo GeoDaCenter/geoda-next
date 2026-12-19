@@ -27,7 +27,44 @@ function wkt(code,esri=false) {
     .replace(/false_northing",0/i,m=>south?m.slice(0,-1)+'10000000':m);
 }
 
+// Match complete supported PROJ.4 definitions, not loose substrings. Never
+// silently reinterpret unsupported datum shifts or projection parameters.
+function proj4(epsg){
+  wkt(epsg);
+  if(epsg===4326)return '+proj=longlat +ellps=WGS84 +datum=WGS84 +no_defs';
+  if(epsg===3435)return '+proj=tmerc +lat_0=36.6666666666667 +lon_0=-88.3333333333333 +k=0.999975 +x_0=300000 +y_0=0 +datum=NAD83 +units=us-ft +no_defs';
+  if(epsg===3857)return '+proj=merc +a=6378137 +b=6378137 +lat_ts=0 +lon_0=0 +x_0=0 +y_0=0 +k=1 +units=m +nadgrids=@null +wktext +no_defs';
+  return '+proj=utm +zone='+(epsg%100)+(epsg>=32700?' +south':'')+' +ellps=WGS84 +datum=WGS84 +units=m +no_defs';
+}
+function parseProj4(text){
+  function parts(value){
+    const dict=new Map();
+    // Vol. I §2.3.1.1 prints "+ no_defs." with a space and final period.
+    for(const word of value.trim().replace(/\+\s*no_defs\.?$/i,'+no_defs').split(/\s+/)){
+      const token=/^\+([a-z0-9_]+)(?:=([^=\s]+))?$/i.exec(word);
+      if(!token||dict.has(token[1].toLowerCase()))throw Error('Invalid or duplicate PROJ.4 parameter.');
+      dict.set(token[1].toLowerCase(),token[2]?.toLowerCase()??true);
+    }
+    if(dict.get('type')==='crs')dict.delete('type');
+    if(dict.get('no_defs')===true)dict.delete('no_defs');
+    if(dict.get('ellps')==='wgs84'&&dict.get('datum')==='wgs84')dict.delete('ellps');
+    if(dict.get('ellps')==='grs80'&&dict.get('datum')==='nad83')dict.delete('ellps');
+    return dict;
+  }
+  const values=parts(text);
+  const id=values.get('proj');
+  const z=values.get('zone');
+  const code=id==='longlat'?4326:id==='merc'?3857:id==='tmerc'?3435:
+    id==='utm'&&/^(?:[1-9]|[1-5]\d|60)$/.test(z)?(values.has('south')?32700:32600)+Number(z):null;
+  if(code){
+    const reference=parts(proj4(code));
+    if(values.size===reference.size&&[...reference].every(([key,v])=>values.get(key)===v))return code;
+  }
+  throw Error('Unsupported PROJ.4 definition. Use WGS 84, WGS 84 UTM, Web Mercator or Illinois East (ftUS).');
+}
+
 function parseCRS(text) {
+  if(text.trim().startsWith('+'))return parseProj4(text);
   const raw=text.trim().replace(/\s+/g,'').toUpperCase();
   const direct=raw.match(/^(?:EPSG:)?(\d{4,5})$/);
   if (direct) { wkt(+direct[1]); return +direct[1]; }
@@ -38,4 +75,4 @@ function parseCRS(text) {
   throw Error('Unrecognized .prj. Choose a supported EPSG code.');
 }
 
-module.exports={wkt,parseCRS};
+module.exports={wkt,parseCRS,proj4};

@@ -1,0 +1,58 @@
+{
+  "passed": true,
+  "sample": "Ceara",
+  "rows": 184,
+  "recipes": 30,
+  "comparisons": 16170,
+  "cppChecks": 1472,
+  "cppMaxAbsError": 0,
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "fixture": "d22fafa06bcae23a08272cb20a2d5a06d75f6b86b54b05f78323757205a2ec6c",
+  "outliers": [
+    10,
+    13,
+    25,
+    18
+  ],
+  "maxRoundingError": 0.0004944237918218519,
+  "state": 9.212250514056397,
+  "excessRisk": [
+    0,
+    104,
+    71,
+    5,
+    3,
+    1
+  ],
+  "highest": "Quixeré",
+  "ratio": 4.343995911628303,
+  "crude": [
+    0,
+    0,
+    0,
+    152,
+    1,
+    31
+  ],
+  "eb": [
+    31,
+    30,
+    31,
+    31,
+    30,
+    31
+  ],
+  "reference": 0.00025403003147074965,
+  "variance": 2.4440131579645677e-7,
+  "initiallyZero": 60,
+  "small": 3.207014043327438,
+  "large": 0.1750497068422255,
+  "saved": [
+    "R_RAW_RT",
+    "R_EXCESS",
+    "R_EBS",
+    "R_SPAT_RT",
+    "R_SPAT_EBS"
+  ],
+  "selected": 9
+}

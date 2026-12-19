@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
+import {datasetFiles} from './data32.mjs';
 import samples from './samples.json';
 import book from './book-samples.json';
 
@@ -6,7 +7,18 @@ function normalized(text) {
   return text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
 }
 
-export function Connect({onFile, onSample, onClose}) {
+export function Connect({onFile, onSample, onClose, onFiles}) {
+  const [error,warning]=useState('');
+  const [over,drag]=useState(false);
+  function drop(e){
+    e.preventDefault();
+    drag(false);
+    try{
+      const files=datasetFiles(e.dataTransfer.files,Boolean(window.geo?.drop));
+      onFiles(files);
+      onClose();
+    }catch(problem){setTab('File');warning(problem.message)}
+  }
   const ref = useRef();
   const [filter, setFilter] = useState('');
   const [volume, setVolume] = useState(0);
@@ -33,15 +45,18 @@ export function Connect({onFile, onSample, onClose}) {
     else onFile();
   }
   return <dialog id="connect-source" ref={ref} aria-labelledby="connect-title"
-    onCancel={onClose}>
+    onCancel={onClose} onDrop={drop} onDragOver={e=>{e.preventDefault();drag(true);}}
+    onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget))drag(false)}} data-drag={over}>
     <style>{css}</style>
     <div className="co-title"><strong id="connect-title">Connect to Data Source</strong>
       <button aria-label="Close" onClick={onClose}>×</button></div>
     <div className="co-tabs">{['File','Sample Data'].map(t=><button key={t} aria-pressed={t===tab}
       onClick={()=>setTab(t)}>{t}</button>)}</div>
     {tab==='File' ? <div className="co-file">
-      <strong>Open data or project</strong>
-      <p>GeoJSON, Shapefile, GeoPackage, FlatGeobuf, CSV, TSV or GeoDa Next project</p>
+      <strong>Drop files here</strong>
+      <p>GeoJSON, Shapefile, GeoPackage, GML, FlatGeobuf, CSV, TSV or GeoDa Next project</p>
+      <p>{window.geo?.drop?'Drop a .shp to include its companion files from the same folder.':'Drop a .shp with its .dbf and, for projected coordinates, .prj.'}</p>
+      {error&&<p role="alert" style={{color:'#96330f'}}>{error}</p>}
       <button id="connect-file" onClick={()=>open(null)}>Browse…</button>
     </div> : <>
       <div className="co-find">
@@ -111,7 +126,9 @@ const css = `
 #connect-source .co-items b{grid-column:2;grid-row:1/3;font:500 12px system-ui;font-variant-numeric:tabular-nums}
 #connect-source .co-detail{display:flex;flex-direction:column;gap:9px;overflow-wrap:anywhere;color:#425f75}
 #connect-source .co-detail svg{width:100%;height:163px;flex:none;background:#f1f6fa;border-radius:7px}
-#connect-source .co-file{padding:55px 25px}
+#connect-source .co-file{padding:38px 18px;margin:16px 20px;border:1px dashed #8aabba;border-radius:8px;text-align:center;background:#f6fafb}
+#connect-source[data-drag=true]{outline:3px solid #007d72}
+#connect-source[data-drag=true] .co-file{background:#e2f3ef}
 #connect-source .co-bottom{border-top:1px solid #dae3ec;background:#f8fafc}
 #connect-source .co-bottom div{margin-right:auto;font-size:12px;color:#5d7185}
 #connect-source #connect-open{background:#126ba0;color:white;border-color:transparent;min-width:84px}

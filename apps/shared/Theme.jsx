@@ -1,4 +1,5 @@
-import React from 'react';
+import React,{useState,useEffect} from 'react';
+import {legendLabel,LegendOptions,ink} from './Map33.jsx';
 import { groupedFields } from './time20.mjs';
 import methods18 from './category18.json';
 
@@ -99,13 +100,23 @@ export function compactLegend(legend) {
   return compact;
 }
 
-export function Legend({ theme, onSelect, selected, onEdit }) {
+export function Legend({ theme, onSelect, selected, onEdit, onStyle }) {
+  const [chosen,show]=useState(null);
+  useEffect(()=>{
+    if(!onStyle)return;
+    const launch=e=>{if(e.detail==='legendOptions')show(0)};
+    window.addEventListener('geoda-map-options',launch);
+    return ()=>window.removeEventListener('geoda-map-options',launch);
+  },[!!onStyle]);
+  useEffect(()=>show(null),[theme?.field,theme?.method,theme?.k]);
   if (!theme) return null;
+  const style=theme.mapStyle;
   const { legend, field } = theme;
   const definition=theme.profiles?.find(d=>'custom:'+d.title===theme.method);
   const compact = compactLegend(legend);
   return (
     <div className="gda-legend" role="list"
+      style={style?{backgroundColor:style.background,color:ink(style.background),borderRadius:5}:undefined}
       data-map-field={field} data-method={theme.method} data-k={theme.k} data-breaks={JSON.stringify(theme.breaks)} aria-label={field + ' legend, all observations'}>
       <style>{`
         .gda-legend{display:flex;align-items:center;gap:6px 14px;min-width:0;flex-wrap:wrap;
@@ -127,6 +138,8 @@ export function Legend({ theme, onSelect, selected, onEdit }) {
         .gda-class-content[data-highlight=true]{background:#ffead8;box-shadow:0 0 0 2px #ffead8}
         .gda-swatch{width:14px;height:14px;box-shadow:inset 0 0 0 1px #19386022;
           border-radius:3px;flex:none}
+        .gda-legend[style] .gda-legend-title,.gda-legend[style] .gda-class-total{color:inherit}
+        .gda-legend[style] .gda-class-content[data-highlight=true]{color:#183e62}
         .gda-class-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
         .gda-class-content .gda-class-total{color:#65758a;font-size:11px}
       `}</style>
@@ -142,7 +155,7 @@ export function Legend({ theme, onSelect, selected, onEdit }) {
         return (
           <span role="listitem" className="gda-class" key={index}>
             <Tag
-              onContextMenu={onEdit?e=>{e.preventDefault();onEdit('edit');}:undefined}
+              onContextMenu={onEdit?e=>{e.preventDefault();if(onStyle)show(index);else onEdit('edit');}:undefined}
               className="gda-class-content"
               data-legend-item=""
               data-count={count}
@@ -157,15 +170,17 @@ export function Legend({ theme, onSelect, selected, onEdit }) {
                 onClick: () => onSelect(index),
               } : {})}
             >
-              <span className="gda-swatch" aria-hidden="true" style={{ backgroundColor: color }} />
+              <span className="gda-swatch" aria-hidden="true" style={{ backgroundColor: color,boxShadow:style?(style.outlines?'inset 0 0 0 1px '+style.outline:'none'):undefined }} />
               <span className="gda-class-label">
-                {definition?.labels?label:label.replace(/[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?/g, compact)}
+                {legendLabel(theme,label,compact)}
               </span>
               <span className="gda-class-total">({active > 0 ? active + '/' : ''}{total})</span>
             </Tag>
           </span>
         );
       })}
+      {chosen!==null && onStyle && legend[chosen] && <LegendOptions theme={theme} index={chosen} compact={compact}
+        edit={onEdit} apply={onStyle} close={()=>show(null)}/>}
     </div>
   );
 }

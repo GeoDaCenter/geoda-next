@@ -509,6 +509,9 @@ pub fn run(ds: &Dataset, method: &str, x: &[String], options: &Value) -> Result<
     if n < 2 {
         return Err("At least two rows required".into());
     }
+    if method == "embedding_weights" {
+        return mds::embedding_weights(ds, options);
+    }
     if method == "maxp" {
         return crate::azp::maxp(ds, x, options);
     }

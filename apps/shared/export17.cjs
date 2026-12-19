@@ -4,6 +4,7 @@
 const {ident,literal} = require('../sql/common.cjs');
 const {wkt} = require('./export-crs17.cjs');
 const {shapefile,dbase,MAX} = require('./export-shape17.cjs');
+const {gml}=require('./gml32.cjs');
 const {geopackage} = require('./export-gpkg17.cjs');
 
 const encoder=new TextEncoder();
@@ -18,7 +19,7 @@ function csv(values) {
 
 async function exportData(request,{query,describe,project,scalar,sqlite}) {
   const {format,epsg=4326,selectedKeys,coordinates=false}=request;
-  if (!['csv','geojson','shp','gpkg','dbf'].includes(format)) throw Error('Unsupported export format.');
+  if (!['csv','geojson','shp','gpkg','dbf','gml'].includes(format)) throw Error('Unsupported export format.');
   if (format==='geojson' && epsg!==4326) throw Error('GeoJSON requires WGS84 longitude and latitude.');
   wkt(epsg);
   const main=await describe({name:'geoda'});
@@ -114,6 +115,7 @@ async function exportData(request,{query,describe,project,scalar,sqlite}) {
     if (format==='geojson') bytes=encoder.encode('{"type":"FeatureCollection","features":['+output.join(',')+']}');
     if (format==='shp') bytes=shapefile(rows,columns,geometry,wkt(epsg,true));
     if (format==='dbf') bytes=dbase(columns,rows).dbf;
+    if (format==='gml') bytes=gml(columns,rows,geometry,extent,epsg);
     if (format==='gpkg') bytes=await geopackage(sqlite,epsg,columns,rows,geometry,extent,geometryType);
     if (!bytes?.length || bytes.length>MAX) throw Error('Export exceeds 96 MiB. Select fewer observations.');
     return {bytes,rows:total,extension:format==='shp'?'zip':format,epsg:useGeom?epsg:null};

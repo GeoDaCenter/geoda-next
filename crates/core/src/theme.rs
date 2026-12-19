@@ -55,7 +55,13 @@ fn category(i: usize) -> [u8; 3] {
     })
 }
 
+#[path = "map33.rs"]
+mod map33;
+pub use map33::MapStyle;
+
 pub struct Theme {
+    pub(crate) style: Option<MapStyle>,
+    default_colors: Vec<[u8; 3]>,
     pub x: String,
     pub y: String,
     pub field: String,
@@ -381,6 +387,8 @@ impl Theme {
             method: method.into(),
             k,
             colors,
+            style: None,
+            default_colors: palette.into_iter().chain((finite_count != values.len()).then_some(MISSING)).collect(),
             classes: assignments,
             profiles,
             time: None,
@@ -411,6 +419,9 @@ impl Theme {
     pub fn metadata(&self) -> Value {
         let mut data = json!({"x":self.x,"y":self.y,"field":self.field,"method":self.method,"k":self.k,
            "columns":self.columns,"breaks":self.breaks,"legend":self.legend});
+        if let Some(style) = &self.style {
+            data["mapStyle"] = json!(style);
+        }
         if let Some(time) = &self.time {
             data["time"] = json!(time);
         }

@@ -7,7 +7,7 @@ esbuild.buildSync({
   bundle: true,
   minify: true,
   format: 'esm',
-  loader: { '.wgsl': 'text' },
+  loader: { '.wgsl': 'text', '.png': 'dataurl' },
   outdir: out,
 });
 fs.copyFileSync('target/wasm32-unknown-unknown/release/geoda_plot_core.wasm', out + 'geoda.wasm');

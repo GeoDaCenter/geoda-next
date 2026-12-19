@@ -7,6 +7,7 @@ if [[ $# -gt 1 || (${1:---compute} != --compute && ${1:-} != --ui) ]]; then
   exit 2
 fi
 export GEODA_ALLOW_24_WINDOWS=0
+run_textbook() {
 mkdir -p runs
 out=$(mktemp -d "$PWD/runs/textbook-XXXXXXXX")
 echo "Results $out"
@@ -29,7 +30,10 @@ for test in statmaps19.mjs hierarchy18.cjs partition18.cjs rates19.cjs distribut
   weights22.cjs distance22.mjs advanced22.mjs zoning22.cjs validity22.cjs \
   moran23.mjs moran24.cjs pairs23.cjs sampling23.cjs \
   lisa26.mjs lisa27.cjs lisa28.mjs lisa29.cjs density30.cjs scale26.cjs sne31.cjs \
-  table32.cjs component32.cjs; do
+  table32.cjs component32.cjs \
+  profile32.cjs \
+  ../sql/data32.cjs \
+  embedding32.cjs; do
   node "tests/integration/$test" "$out"
 done
 if [[ ${1:-} == --ui ]]; then
@@ -62,3 +66,6 @@ if [[ ${1:-} == --ui ]]; then
 else
   echo 'Computed fresh textbook examples. No UI capture requested.'
 fi
+}
+# Parse the whole run before starting long calculations.
+run_textbook "$@"

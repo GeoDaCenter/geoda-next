@@ -1,5 +1,11 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
+ipcRenderer.on('map-options',(_,id)=>window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:id})));
 contextBridge.exposeInMainWorld('geo', {
+  drop: (file,epoch) => {
+    const source=webUtils.getPathForFile(file);
+    if(!source)throw Error('Drop a local file.');
+    ipcRenderer.send('open-drop',source,epoch);
+  },
   sample: (name, epoch) => ipcRenderer.send('open-sample', name, epoch),
   openStudy: (kind,facet) => ipcRenderer.send('open-study', kind,facet),
   runAnalysis: (epoch, config) => ipcRenderer.invoke('run-analysis', epoch, config),

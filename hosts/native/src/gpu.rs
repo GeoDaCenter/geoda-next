@@ -825,7 +825,11 @@ impl Gpu {
             params[16] = a as f32;
             params[17] = b as f32;
         }
-        // Non-histogram views use only the first two count slots (axes).
+        // Map views share the unused final four histogram slots with WebGPU.
+        if v.kind == Kind::Map {
+            params[28..32].copy_from_slice(&data.theme.outline_uniform());
+        }
+        // Brush shape comes after the two axis slots.
         // A directed shape needs both endpoints, not a sorted bounding box.
         if v.kind != Kind::Histogram {
             use geoda_plot_core::brush17::BrushShape;

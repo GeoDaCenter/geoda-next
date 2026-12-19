@@ -41,7 +41,8 @@ fn feature(p: vec2i) -> u32 {
         c = tint(id - 1u, order[arrayLength(&rows) + id - 1u] != 0u);
         if (feature(pixel + vec2i(1,0)) != id || feature(pixel - vec2i(1,0)) != id ||
             feature(pixel + vec2i(0,1)) != id || feature(pixel - vec2i(0,1)) != id) {
-          c = mix(c, vec3f(1.), .76);
+          let ink = select(vec4f(1.,1.,1.,.76), v.counts[3], v.kind == 0.);
+          c = mix(c, ink.rgb, ink.a);
         }
         c = mix(base, c, v.opacity);
       }

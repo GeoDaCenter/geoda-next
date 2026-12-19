@@ -7,6 +7,7 @@ module.exports=(number,visit)=>async function({getState,getTable,getToolbar,stud
   const js=(win,fn,...args)=>win.webContents.executeJavaScript('('+fn.toString()+')(...'+JSON.stringify(args)+')');
   let study;
   const result=await visit({
+    ...(number===29?require('./data32-host.cjs')({out,menu}):{}),
     async load(name,n,format){
       const epoch=getState().epoch;
       if(format==='gdan')openFile(path.join(out,name+'.gdan'));

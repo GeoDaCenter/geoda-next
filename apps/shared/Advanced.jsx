@@ -268,7 +268,7 @@ export function Playback({ result, children }) {
           <option value={200}>2×</option>
         </select>
       </div>
-      {children(frames[index].points)}
+      {children(frames[index].points,frames[index].iteration,()=>play(false))}
       {result.trace && <details className="region-audit" data-trace="">
         <summary>Iteration errors · final cost {result.metrics.kl.toFixed(6)}</summary>
         <p>Errors are measured before each update. Plots show the updated coordinates. Play replays saved steps.</p>

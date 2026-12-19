@@ -1,0 +1,50 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "2/6": {
+      "sections": [
+        "2/6.3.3.1",
+        "2/6.4",
+        "2/6.4.1",
+        "2/6.4.2"
+      ],
+      "result": {
+        "sizes": [
+          154,
+          125,
+          116,
+          114,
+          89,
+          89,
+          60,
+          44
+        ],
+        "population": [
+          413926,
+          519489,
+          470395,
+          354970,
+          329598,
+          285996,
+          213285,
+          122842
+        ],
+        "linked": [
+          60,
+          44,
+          60
+        ]
+      }
+    }
+  },
+  "negativeControls": 4,
+  "evidence": {
+    "native-visit28": "6d88064347270cf99fbf5d289a3b7a0c42ad0f5d8c508c216591c0fca7f65106",
+    "web-visit28": "decbd4186ab4445cd6ea2f57e7f65450338fa989aa1e0399e42d19ec90889206",
+    "profile32": "0d16c4b88d9149fa0ce9618345f2b5345413c1f69a0c3e78994f3417cfaa90f7"
+  },
+  "screenshots": {
+    "sdoh-box28": "2ae159453875b24ec73760b9c024430e175b6577c7d5502a5eceab19c20f9360"
+  }
+}

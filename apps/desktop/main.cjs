@@ -56,7 +56,7 @@ let savingExport=false;
 ipcMain.handle('table-export', async (event, {bytes,name,extension,epoch,rev})=>{
   const valid=()=>fromTable(event,epoch) && !loading && (rev==null || latest.rev===rev);
   if (!valid() || savingExport) throw Error('Refresh the selection or finish the active export.');
-  if (!['geojson','csv','zip','gpkg','dbf'].includes(extension) ||
+  if (!['geojson','csv','zip','gpkg','dbf','gml'].includes(extension) ||
       typeof name!=='string' || !name.trim() || name.startsWith('.') ||
       Buffer.byteLength(name)>200 || /[\x00-\x1f\x7f/\\:]/.test(name) ||
       !(bytes instanceof Uint8Array) || bytes.length<1 || bytes.length>96*1024*1024)
@@ -268,7 +268,7 @@ ipcMain.on('layer', (event, epoch, edit) => {
   if (
     !Number.isInteger(index) ||
     !latest.project?.layers[index] ||
-    !['activate', 'visible', 'opacity', 'up', 'down', 'remove', 'camera', 'background', 'move', 'appearance',
+    !['activate', 'visible', 'opacity', 'up', 'down', 'remove', 'camera', 'background', 'move', 'appearance', 'mapstyle',
       'associate', 'clear_association', 'select_associated'].includes(action)
   )
     return;
@@ -278,12 +278,27 @@ ipcMain.on('layer', (event, epoch, edit) => {
       typeof value === 'boolean' ||
       Number.isFinite(value) ||
       (Array.isArray(value) && value.length === 3 && value.every(Number.isFinite)) ||
-      (['appearance','associate'].includes(action) && typeof value==='object' &&
+      (['appearance','associate','mapstyle'].includes(action) && typeof value==='object' &&
         !Array.isArray(value) && JSON.stringify(value).length<=4096)
     )
   )
     return;
   send({ op: 'layer', epoch, edit: { action, index, value } });
+});
+const dataExtensions = ['geojson','json','shp','csv','tsv','gpkg','fgb','gml'];
+async function importFile(file,add=false){
+  if (/\.(csv|tsv)$/i.test(file)) await previewCsv(file,add);
+  else if (/\.(gpkg|fgb|gml)$/i.test(file)) await openSpatial(file,add);
+  else openFile(file,undefined,add);
+}
+ipcMain.on('open-drop', async (event,file,epoch)=>{
+  const current=()=>fromToolbar(event)&&epoch===latest.epoch&&!loading&&!pendingCsv&&!pendingAnalysis&&!pendingEdit;
+  if(!current()||typeof file!=='string'||!path.isAbsolute(file)||
+    ![...dataExtensions,'gdan'].includes(path.extname(file).slice(1).toLowerCase()))return;
+  try{
+    if(!(await fs.promises.stat(file)).isFile())throw Error('Drop a regular data file.');
+    if(current())await importFile(file);
+  }catch(e){dialog.showErrorBox('File error',e.message)}
 });
 async function fileDialog(action) {
   const project = { name: 'GeoDa Next project', extensions: ['gdan'] };
@@ -298,22 +313,19 @@ async function fileDialog(action) {
       return;
     }
     const add = action === 'ADD';
-    const extensions = ['geojson', 'json', 'shp', 'csv', 'tsv', 'gpkg', 'fgb'];
+    const extensions = dataExtensions;
     const result = await dialog.showOpenDialog(win, {
       title: add ? 'Add layer' : 'Open project or data',
       filters: [
         {
-          name: 'GeoJSON, Shapefile, GeoPackage, FlatGeobuf or CSV' + (add ? '' : ' or project'),
+          name: 'GeoJSON, Shapefile, GeoPackage, GML, FlatGeobuf or CSV' + (add ? '' : ' or project'),
           extensions: add ? extensions : [...extensions, ...project.extensions],
         },
       ],
       properties: ['openFile'],
     });
     if (closing || result.canceled) return;
-    const file = result.filePaths[0];
-    if (/\.(csv|tsv)$/i.test(file)) await previewCsv(file, add);
-    else if (/\.(gpkg|fgb)$/i.test(file)) await openSpatial(file, add);
-    else openFile(file, undefined, add);
+    await importFile(result.filePaths[0],add);
   } catch (error) {
     dialog.showErrorBox('File error', error.message);
   }
@@ -384,6 +396,7 @@ function selectionMenu(context) {
     else if (id==='connectivity') studies.open('weights22','connectivity');
     else if (id==='heat30') studies.open(id);
     else if (id==='mapType') studies.open('categories',{method:'geoquantile',k:5});
+    else if (id==='legendOptions') win.webContents.send('map-options',id);
     else if (id==='saveCategories') studies.open('categories','save');
     else if (id==='editCategories') studies.open('categories','edit');
     else if (Object.hasOwn(rateTools,id)) studies.open(id);

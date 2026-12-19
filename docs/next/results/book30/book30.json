@@ -1,0 +1,101 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/6": {
+      "sections": [
+        "1/6.2.2",
+        "1/6.3.1",
+        "1/6.3.2",
+        "1/6.4.1",
+        "1/6.4.2",
+        "1/6.4.2.2",
+        "1/6.4.3.1"
+      ],
+      "result": {
+        "relativeRisk": 4.343995911628303,
+        "smallRate": 5.547721333368818
+      }
+    },
+    "1/7": {
+      "sections": [
+        "1/7.2.2.1",
+        "1/7.2.2.3"
+      ],
+      "result": {
+        "mean": "3.9930",
+        "selected": 5,
+        "keys": [
+          "20119",
+          "20310",
+          "20342",
+          "20399",
+          "20551"
+        ]
+      }
+    },
+    "1/8": {
+      "sections": [
+        "1/8.2.1",
+        "1/8.3.1.2",
+        "1/8.3.1.3",
+        "1/8.3.2.2",
+        "1/8.3.2.3",
+        "1/8.3.2.4",
+        "1/8.4.1.1",
+        "1/8.4.2",
+        "1/8.5.1.1",
+        "1/8.5.1.2",
+        "1/8.5.2"
+      ],
+      "result": {
+        "linked": [
+          121,
+          9,
+          21,
+          202
+        ],
+        "nearest": [
+          "20001 \u2194 20153",
+          "20231 \u2194 20271",
+          "20156 \u2194 20405"
+        ]
+      }
+    },
+    "2/3": {
+      "sections": [
+        "2/3.5.2",
+        "2/3.5.2.1",
+        "2/3.5.2.2",
+        "2/3.5.3"
+      ],
+      "result": {
+        "rows": 261,
+        "links": [
+          1566,
+          109
+        ],
+        "selected": 21
+      }
+    }
+  },
+  "negativeControls": 7,
+  "evidence": {
+    "native-visit30": "962e7fe321b9fb3f3700e64027cf66e8f689e74f2c315dfaa16004919b6cee25",
+    "web-visit30": "4a88e66cc04f9cac8aa3ae725eb9bb8817414b0766c5746a7f32d045192d71e8",
+    "rates19": "602d7e8324d55cb94684f36b2e8c9c2e5ecee85cadac3b17be11c9efa1a2c335",
+    "multivariate20": "93f7afef333e7d6159e8d6d19ea996e37990320fb2037436fc0b560feacf87b5",
+    "embedding32": "2e5e996450a87c3c4e006f0e4fd676320b123ba3e26bb2a078f4a5d3b086fa2c"
+  },
+  "screenshots": {
+    "rate3230": "165a7712b2f77b25e24c89a2dc2c59bd9fbb71afad105c3be25e8a3033bfb89f",
+    "risk3230": "09dd2e393c285213fc563471ddb31b98f4ce06dd3fab6e1094fd9f7308df9eb8",
+    "eb3230": "56260c94ddb66d5f5de461fef457f4dc234b5a58695c518f899b35d14b8194ae",
+    "boxOptions3230": "a611b58cd526a167c4c2c3d3f27e93e36f7b45521745c9f03000257f4cb24ccb",
+    "bubble3230": "353bb48bdb5938ba9ce568825a1e46b48ec065eb1f44ef4f21888230e5a30656",
+    "cube3230": "3b17f9c99c1c6d6b30ba27934e3b06fd95f863d7f9002cde82c5ce0ad2fe27d6",
+    "pcp3230": "86da4f4f5e0d75816fa9edbbbde0fe481418d9a38954190f017638f9c627c77c",
+    "conditional3230": "07da9e4105b80fcc75d5a9229f23bb6eb48962a2baebca851065f70d954fa400",
+    "mds-weights30": "c20730f6aee18d278bfef4f385b99dd553d6db5dd2e4507a092678bcd457c962"
+  }
+}

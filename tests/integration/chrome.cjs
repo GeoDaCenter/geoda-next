@@ -93,7 +93,7 @@ const bundle = esbuild.buildSync({
     GEODA_PIXEL_CHECK: JSON.stringify(multi && process.env.GEODA_PIXEL_CHECK === '1'),
     GEODA_OCCLUDED: JSON.stringify(process.env.GEODA_OCCLUDED === '1'),
   },
-  loader: { '.wgsl': 'text' },
+  loader: { '.wgsl': 'text', '.png': 'dataurl' },
   bundle: true,
   format: 'esm',
   write: false,

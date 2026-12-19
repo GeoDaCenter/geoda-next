@@ -1,0 +1,22 @@
+// A single logical dataset per drop. Desktop can discover sidecars next to
+// the supplied .shp. A browser receives only the files the user granted.
+export function datasetFiles(input,desktop=false){
+  const files=Array.from(input);
+  const main=files.filter(f=>/\.(geojson|json|shp|gpkg|fgb|gml|csv|tsv|gdan)$/i.test(f.name));
+  if(main.length!==1)throw Error('Drop one dataset or project at a time.');
+  const file=main[0];
+  if(!/\.shp$/i.test(file.name)){
+    if(files.length!==1)throw Error('Drop a single file.');
+    return [file];
+  }
+  const stem=s=>s.replace(/\.[^.]+$/,'').toLowerCase();
+  const seen=new Set();
+  for(const f of files){
+    const ext=f.name.split('.').pop().toLowerCase();
+    if(stem(f.name)!==stem(file.name)||!['shp','shx','dbf','prj','cpg'].includes(ext)||seen.has(ext))
+      throw Error('Choose one Shapefile with matching sidecar files.');
+    seen.add(ext);
+  }
+  if(!desktop&&!seen.has('dbf'))throw Error('Include the matching .dbf. Add .prj for projected coordinates.');
+  return [file,...files.filter(f=>f!==file)];
+}

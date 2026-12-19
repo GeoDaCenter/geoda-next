@@ -11,6 +11,7 @@ import { Layers } from '../shared/Layers.jsx';
 import { Spatial } from '../shared/Spatial.jsx';
 import { Grid } from '../shared/Grid.jsx';
 import { Legend, ThemeControls } from '../shared/Theme.jsx';
+import {mapEdit} from '../shared/Map33.jsx';
 import { database, convertSpatial } from './database.js';
 import { connect } from './client.js';
 import { createRenderer } from './renderer.js';
@@ -216,7 +217,7 @@ function Workspace({ core, initial, ready }) {
     opening.current = true;
     setLoading(true);
     try {
-      if (files.length === 1 && /\.(gpkg|fgb)$/i.test(files[0].name))
+      if (files.length === 1 && /\.(gpkg|fgb|gml)$/i.test(files[0].name))
         files = [await convertSpatial(files[0])];
       apply(await core.open(files, options, add));
       setError('');
@@ -441,7 +442,7 @@ function Workspace({ core, initial, ready }) {
       window.dispatchEvent(new CustomEvent('geoda-selection',{detail:id}));
     } else if(id==='invert') command({op:'invert'});
     else if(id==='background') editLayer({action:id,index:0,value:!project.background});
-    else if(Object.hasOwn(rateTools,id)||Object.hasOwn(mapTools,id)||['heat30','connectivity','mapType','saveCategories','editCategories'].includes(id))
+    else if(Object.hasOwn(rateTools,id)||Object.hasOwn(mapTools,id)||['heat30','connectivity','mapType','saveCategories','editCategories','legendOptions'].includes(id))
       window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:id}));
   }
   const retained = useRef(new Map());
@@ -590,7 +591,7 @@ function Workspace({ core, initial, ready }) {
           }}
         />
       )}
-      {picker && <Connect onClose={()=>setPicker(false)} onFile={()=>choose(false)} onSample={openSample} />}
+      {picker && <Connect onClose={()=>setPicker(false)} onFiles={files=>pick(files,false)} onFile={()=>choose(false)} onSample={openSample} />}
       <div className="bar" inert={!!csv}>
         <h1>
           GeoDa <span>Next</span>
@@ -606,7 +607,7 @@ function Workspace({ core, initial, ready }) {
           hidden
           multiple
           type="file"
-          accept=".geojson,.json,.shp,.shx,.dbf,.cpg,.prj,.csv,.tsv,.gdan,.gpkg,.fgb"
+          accept=".geojson,.json,.shp,.shx,.dbf,.cpg,.prj,.csv,.tsv,.gdan,.gpkg,.fgb,.gml"
           onChange={(e) => {
             pick([...e.target.files], adding.current);
             adding.current = false;
@@ -787,7 +788,7 @@ function Workspace({ core, initial, ready }) {
             {i === 0 && !mapDisabled && (
               <Legend
                 theme={theme}
-                selected={data.legendCounts} onEdit={openCategories}
+                selected={data.legendCounts} onEdit={openCategories} onStyle={style=>editLayer(mapEdit(project,theme,style))}
                 onSelect={(index) =>
                   command({
                     op: 'legend',

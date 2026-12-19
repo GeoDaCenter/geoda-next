@@ -21,6 +21,7 @@ import { ThemeControls, Legend } from '../shared/Theme.jsx';
 import { CsvDialog } from '../shared/Csv.jsx';
 import { Layers } from '../shared/Layers.jsx';
 import open from '../../assets/icons/32x32/01.png';
+import {mapEdit} from '../shared/Map33.jsx';
 import weightsIcon from '../../assets/icons/32x32/05.png';
 import table from '../../assets/icons/32x32/04.png';
 import hist from '../../assets/icons/32x32/13.png';
@@ -68,7 +69,7 @@ function Toolbar() {
   }
   return (
     <>
-      {connect && <Connect onClose={()=>showConnect(false)}
+      {connect && <Connect onClose={()=>showConnect(false)} onFiles={files=>window.geo.drop(files[0],s.epoch)}
         onSample={name=>window.geo.sample(name,s.epoch)}
         onFile={()=>window.geo.action('OPEN',s.epoch,s.selectionRev)} />}
       <header>
@@ -171,7 +172,7 @@ function Toolbar() {
             />
           )}
           <ThemeControls theme={s.theme} onEdit={facet=>window.geo.openStudy('categories',facet)} onChange={(settings) => window.geo.theme(s.epoch, settings)} />
-          <Legend theme={s.theme} selected={s.legendCounts} onEdit={facet=>window.geo.openStudy('categories',facet)}
+          <Legend onStyle={style=>window.geo.layer(s.epoch,mapEdit(s.project,s.theme,style))} theme={s.theme} selected={s.legendCounts} onEdit={facet=>window.geo.openStudy('categories',facet)}
             onSelect={legend => window.geo.theme(s.epoch, {...s.theme, legend, base: s.selectionRev})} />
         </footer>
       )}

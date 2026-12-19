@@ -1,0 +1,34 @@
+import React,{useMemo,useState} from 'react';
+import {custom32,outliers32} from './plots32.mjs';
+
+export function Breaks32({label,cuts,change}){
+  const [text,set]=useState(cuts.breaks.join(', '));
+  const [error,warn]=useState('');
+  function apply(){
+    try{change(custom32(text));warn('');}
+    catch(e){warn(e.message);}
+  }
+  return <>
+    <label>Breaks<input type="text" value={text} aria-label={label+' custom breaks'}
+      style={{width:130,padding:'5px 8px',border:'1px solid #bdccd6',borderRadius:5}}
+      onChange={e=>{set(e.target.value);warn('');}}
+      onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();apply();}}}/></label>
+    <button type="button" aria-label={'Apply '+label} onClick={apply}>Apply</button>
+    {error&&<span className="m20-error" role="alert">{error}</span>}
+  </>;
+}
+
+export function Outliers32({names,columns,onSelect}){
+  const outliers=useMemo(()=>outliers32(names.map(name=>columns[name])),[names,columns]);
+  return <div className="m20-legend" aria-label="Values outside two standard deviations">
+    {names.map((field,i)=><React.Fragment key={field}>
+      {['low','high'].map((side,j)=>{
+        const slots=outliers[i][side];
+        return <button key={side} data-pcp-outliers={field+'-'+side} data-count={slots.length} disabled={!slots.length}
+          onClick={e=>onSelect(slots,e.shiftKey?'add':e.altKey?'subtract':e.ctrlKey||e.metaKey?'toggle':'replace')}>
+          {field} {j?'> +2':'< −2'}σ · {slots.length}
+        </button>;
+      })}
+    </React.Fragment>)}
+  </div>;
+}
