@@ -39,6 +39,8 @@ const css=`
 .lisa-root .lisa-work{display:flex;flex:1;min-height:285px;overflow-x:auto}
 .lisa-root .lisa-panel{display:flex;flex:1;flex-direction:column;min-width:245px;min-height:0;border-right:1px solid #dfe9ed}
 .lisa-root h3{font-size:14px;margin:9px 14px}
+.lisa-root .lisa-brush-menu{position:fixed;z-index:20;display:grid;gap:2px;width:144px;padding:6px;background:white;border:1px solid #c5d6df;border-radius:7px;box-shadow:0 4px 18px #17354d28}
+.lisa-root .lisa-brush-menu button{text-align:left}
 .lisa-root .lisa-panel svg{width:100%;min-height:150px;flex:1;display:block}
 .lisa-root .lisa-panel path[data-slot]:hover{stroke:#53201a;stroke-width:2}
 .lisa-root .lisa-legend{display:flex;flex-wrap:wrap;gap:2px;padding:6px 9px}
@@ -66,12 +68,26 @@ const css=`
 .lisa-root .lisa-note{padding:7px 14px;color:#45657b;font-size:12px;background:#f5f9fc}
 `;
 
-function GeoMap({type,boxValues,geo,keys,selected,onSelect,onPreview,onCancel,result,view,slots,overlay}){
+const shapes=[['rectangle','Rectangle'],['circle','Circle'],['line','Line']];
+
+function GeoMap({type,boxValues,geo,keys,selected,onSelect,onPreview,onCancel,result,view,slots,overlay,shape,setShape}){
   const centers=useMemo(()=>{
     const include=slots&&new Set(slots);
     return geo.centers.map((p,i)=>p&&(!include||include.has(i))?p:[NaN,NaN]);
   },[geo,slots]);
-  const brush=useMapBrush(centers,{onSelect,onPreview,onCancel});
+  const brush=useMapBrush(centers,{onSelect,onPreview,onCancel,shape});
+  const [menu,showMenu]=useState(null);
+  useEffect(()=>{
+    if(!menu)return;
+    const dismiss=()=>showMenu(null);
+    const escape=e=>{if(e.key==='Escape'){e.stopPropagation();dismiss();}};
+    window.addEventListener('pointerdown',dismiss);
+    window.addEventListener('keydown',escape,true);
+    return ()=>{
+      window.removeEventListener('pointerdown',dismiss);
+      window.removeEventListener('keydown',escape,true);
+    };
+  },[menu]);
   const active=new Set(selected);
   const palette=new Map(view.legends[type].map(row=>[row.i,row]));
   const paint=i=>{
@@ -85,11 +101,21 @@ function GeoMap({type,boxValues,geo,keys,selected,onSelect,onPreview,onCancel,re
       <title>{keys[i]} · {label} · {boxValues&&format(boxValues[i])+' · '}{format(result.local[i])} · p = {format(result.p[i])}</title>
     </path>;
   };
-  return <svg {...brush.bind} viewBox="0 0 584 370" aria-label={titles[type]}>
+  return <><svg {...brush.bind} viewBox="0 0 584 370" aria-label={titles[type]}
+    onContextMenu={e=>{
+      e.stopPropagation();
+      brush.bind.onContextMenu(e);
+      showMenu({left:Math.max(0,Math.min(e.clientX,innerWidth-150)),top:Math.max(0,Math.min(e.clientY,innerHeight-124))});
+    }}>
     {slots?slots.map(paint):geo.paths.map((_,i)=>paint(i))}
     {overlay}
     {brush.overlay}
-  </svg>;
+  </svg>
+  {menu&&<div className="lisa-brush-menu" role="group" aria-label="Selection shape" style={menu}
+    onPointerDown={e=>e.stopPropagation()} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))showMenu(null)}}>
+    {shapes.map(([value,label])=><button key={value} autoFocus={shape===value} aria-pressed={shape===value}
+      onClick={()=>{setShape(value);showMenu(null)}}>{label}</button>)}
+  </div>}</>;
 }
 
 function Panel({type,split,caption,...props}){
@@ -308,7 +334,8 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
       await run({model:'save_lisa',keys:data.keys,fields});
     });
   }
-  const mapProps={geo,result,view,keys:data.keys,selected,onSelect,onPreview,onCancel};
+  const [shape,setShape]=useState('rectangle');
+  const mapProps={geo,result,view,keys:data.keys,selected,onSelect,onPreview,onCancel,shape,setShape};
   const filters=result&&<>
     <label>Significance Filter<select id="lisa26-filter" value={method==='alpha'&&levels.includes(cutoff)?cutoff:'custom'}
         onChange={e=>e.target.value==='custom'?show('Custom Inference'):filter(e.target.value)}>
@@ -408,7 +435,10 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
       other?<small>Significance filters apply to both maps. Select All and Save Results use the first map.</small>:<>
       {!join&&check('cluster','Cluster Map')}{check('significance','Significance Map')}
       {!join&&!getis&&kind!=='gearyLocal'&&check('scatter',multi?'Parallel Coordinate Plot':median?'Median Scatter Plot':'Moran Scatter Plot')}</>}
-      <small>Drag to brush · Shift to add · Esc to clear</small>
+      <label>Map brush<select id="lisa-brush" value={shape} onChange={e=>setShape(e.target.value)}>
+        {shapes.map(([key,label])=><option key={key} value={key}>{label}</option>)}
+      </select></label>
+      <small>Drag to select or move · Shift to add · Esc to clear</small>
     </fieldset>
     {popup&&popup!=='Cluster Intersections'&&<fieldset className="lisa-popup" role="dialog" aria-label={popup} disabled={busy}>
       <div className="xp-row"><h3>{popup}</h3>

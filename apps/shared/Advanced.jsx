@@ -134,13 +134,24 @@ export function Parameters({ kind, params, change, columns, search59 }) {
 const palette = ['#227f89', '#a74970', '#6b67b5', '#c19235', '#277aa9', '#659144', '#8d5036', '#526181'];
 export const swatch = (i) => palette[i] || 'hsl(' + Math.round((i * 137.5) % 360) + ' 47% 46%)';
 
-export function Regions({ data, values, selected, onSelect, onPreview, onCancel, mode, medoids, children, pointColors }) {
+export function Regions({ data, values, selected, onSelect, onPreview, onCancel, mode, medoids, children, pointColors, fit=false }) {
   const shapes = useMemo(() => buildGeometry(data.geometry), [data.geometry]);
+  const viewBox=useMemo(()=>{
+    if(!fit)return '0 0 500 250';
+    let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity;
+    function add(x,y){l=Math.min(l,x);t=Math.min(t,y);r=Math.max(r,x);b=Math.max(b,y)}
+    for(const shape of shapes){
+      if(Array.isArray(shape))add(...shape);
+      else if(shape)for(const [,x,y] of shape.matchAll(/[ML]([^,]+),([^MLZ]+)/g))add(+x,+y);
+    }
+    const pad=Math.max(6,(r-l)*.035,(b-t)*.035);
+    return [l-pad,t-pad,r-l+2*pad,b-t+2*pad].join(' ');
+  },[shapes,fit]);
   const brush = useMapBrush(shapes, { onSelect, onPreview, onCancel });
   if (!shapes.some(Boolean)) return null;
   return (
     <div className="aplot">
-      <svg {...brush.bind} aria-label="Cluster Map" data-regions="" viewBox="0 0 500 250">
+      <svg {...brush.bind} aria-label="Cluster Map" data-regions="" viewBox={viewBox}>
         {shapes.map((shape, i) => {
           if (!shape) return null;
           const props = {

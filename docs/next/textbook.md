@@ -2,7 +2,7 @@
 
 由 `node tools/textbook.cjs write` 根据教材目录和已归档的验收报告生成。
 
-共 698 个目录编号，含章标题、理论内容和操作小节。其中 614 个在本轮验收报告中被明确引用。每个编号只计一次。
+共 698 个目录编号，含章标题、理论内容和操作小节。其中 615 个在本轮验收报告中被明确引用。每个编号只计一次。
 
 “有案例”表示至少一项操作或计算已接受检查。它只适用于对应样本、参数和步骤。不同算法或版本的差异列在各章。无报告编号可能涉及理论讨论、既有功能或待补工作。
 
@@ -27,7 +27,7 @@ Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → 
 | 1/13 | [全局 Moran 及随机化](#v1-c13) | 30 / 33 | [book34](results/book34/book34.json) · [book23](results/book23/book23.json) · [book39](results/book39/book39.json) · [book122](results/book122/book122.json) · [book72](results/book72/book72.json) · [book128](results/book128/book128.json) |
 | 1/14 | [时间变化的空间相关](#v1-c14) | 13 / 15 | [book76](results/book76/book76.json) · [book23](results/book23/book23.json) · [book132](results/book132/book132.json) · [book100](results/book100/book100.json) |
 | 1/15 | [空间相关随距离衰减](#v1-c15) | 12 / 14 | [book76](results/book76/book76.json) · [book23](results/book23/book23.json) · [book80](results/book80/book80.json) |
-| 1/16 | [从散点象限到局部显著性](#v1-c16) | 19 / 21 | [book58](results/book58/book58.json) · [book24](results/book24/book24.json) · [book86](results/book86/book86.json) · [book46](results/book46/book46.json) |
+| 1/16 | [从散点象限到局部显著性](#v1-c16) | 19 / 21 | [book58](results/book58/book58.json) · [book24](results/book24/book24.json) · [book136](results/book136/book136.json) · [book86](results/book86/book86.json) · [book46](results/book46/book46.json) |
 | 1/17 | [比较统计量给出的热点](#v1-c17) | 24 / 28 | [book58](results/book58/book58.json) · [book46](results/book46/book46.json) · [book24](results/book24/book24.json) · [book50](results/book50/book50.json) |
 | 1/18 | [交换变量，检查局部关联方向](#v1-c18) | 20 / 22 | [book84](results/book84/book84.json) · [book54](results/book54/book54.json) · [book25](results/book25/book25.json) |
 | 1/19 | [识别分位数内的局部相邻关系](#v1-c19) | 14 / 16 | [book88](results/book88/book88.json) · [book25](results/book25/book25.json) · [book92](results/book92/book92.json) |
@@ -43,7 +43,7 @@ Desktop 从 **Help → Classroom Exercises** 打开，Web 从 **Sample Data → 
 | 2/8 | [连接图如何影响谱聚类](#v2-c8) | 10 / 14 | [book115](results/book115/book115.json) · [book48](results/book48/book48.json) · [book79](results/book79/book79.json) · [book20](results/book20/book20.json) |
 | 2/9 | [给位置适当权重](#v2-c9) | 10 / 12 | [book99](results/book99/book99.json) · [book21](results/book21/book21.json) · [book127](results/book127/book127.json) · [book67](results/book67/book67.json) · [book111](results/book111/book111.json) |
 | 2/10 | [人口下限与可行区数](#v2-c10) | 12 / 15 | [book123](results/book123/book123.json) · [book32](results/book32/book32.json) · [book21](results/book21/book21.json) · [book119](results/book119/book119.json) · [book67](results/book67/book67.json) |
-| 2/11 | [比较区域化搜索方法](#v2-c11) | 18 / 22 | [book34](results/book34/book34.json) · [book59](results/book59/book59.json) · [book83](results/book83/book83.json) · [book22](results/book22/book22.json) · [book87](results/book87/book87.json) · [book91](results/book91/book91.json) |
+| 2/11 | [比较区域化搜索方法](#v2-c11) | 19 / 22 | [book34](results/book34/book34.json) · [book59](results/book59/book59.json) · [book83](results/book83/book83.json) · [book22](results/book22/book22.json) · [book136](results/book136/book136.json) · [book87](results/book87/book87.json) · [book91](results/book91/book91.json) |
 | 2/12 | [检查两个分区的重叠](#v2-c12) | 15 / 17 | [book63](results/book63/book63.json) · [book22](results/book22/book22.json) · [book95](results/book95/book95.json) · [book139](results/book139/book139.json) · [book131](results/book131/book131.json) |
 
 <a id="v1-c1"></a>
@@ -1337,10 +1337,10 @@ I 分别为 −0.13808、0.53041 和 −0.79073。SAR 系数和样本 Moran’s 
 | [16.3](https://lanselin.github.io/introbook_vol1/local-moran.html) | [book58](results/book58/book58.json) |
 | [16.3.1](https://lanselin.github.io/introbook_vol1/local-moran.html#formulation) | [book24](results/book24/book24.json) |
 | [16.3.2](https://lanselin.github.io/introbook_vol1/local-moran.html#implementation-10) | [book24](results/book24/book24.json) |
-| [16.3.2.1](https://lanselin.github.io/introbook_vol1/local-moran.html#significance-map-and-cluster-map) | [book24](results/book24/book24.json) |
+| [16.3.2.1](https://lanselin.github.io/introbook_vol1/local-moran.html#significance-map-and-cluster-map) | [book24](results/book24/book24.json) · [book136](results/book136/book136.json) |
 | [16.3.2.2](https://lanselin.github.io/introbook_vol1/local-moran.html#randomization-options) | [book24](results/book24/book24.json) |
 | [16.3.2.3](https://lanselin.github.io/introbook_vol1/local-moran.html#saving-the-local-moran-statistic) | [book24](results/book24/book24.json) |
-| [16.3.2.4](https://lanselin.github.io/introbook_vol1/local-moran.html#other-options) | [book24](results/book24/book24.json) |
+| [16.3.2.4](https://lanselin.github.io/introbook_vol1/local-moran.html#other-options) | [book24](results/book24/book24.json) · [book136](results/book136/book136.json) |
 | [16.4](https://lanselin.github.io/introbook_vol1/clustersandoutliers.html) | [book58](results/book58/book58.json) · [book86](results/book86/book86.json) |
 | [16.4.1](https://lanselin.github.io/introbook_vol1/clustersandoutliers.html#clusters) | [book24](results/book24/book24.json) · [book86](results/book86/book86.json) |
 | [16.4.2](https://lanselin.github.io/introbook_vol1/clustersandoutliers.html#spatial-outliers) | [book24](results/book24/book24.json) · [book86](results/book86/book86.json) |
@@ -2363,7 +2363,7 @@ Tabu 第 17 步和退火第 4 步分别定位 2308609 和 2303709。和初始区
 | [11.2.3](https://lanselin.github.io/introbook_vol2/automatic-zoning-procedure-azp.html#simulated-annealing) | [book59](results/book59/book59.json) · [book83](results/book83/book83.json) |
 | [11.2.4](https://lanselin.github.io/introbook_vol2/automatic-zoning-procedure-azp.html#arisel) | [book59](results/book59/book59.json) · [book83](results/book83/book83.json) |
 | [11.2.5](https://lanselin.github.io/introbook_vol2/automatic-zoning-procedure-azp.html#using-the-outcome-from-another-cluster-routine-as-the-initial-feasible-region) | [book59](results/book59/book59.json) · [book83](results/book83/book83.json) |
-| [11.2.6](https://lanselin.github.io/introbook_vol2/automatic-zoning-procedure-azp.html#implementation-12) | [book22](results/book22/book22.json) |
+| [11.2.6](https://lanselin.github.io/introbook_vol2/automatic-zoning-procedure-azp.html#implementation-12) | [book22](results/book22/book22.json) · [book136](results/book136/book136.json) |
 | [11.2.7](https://lanselin.github.io/introbook_vol2/automatic-zoning-procedure-azp.html#search-options) | [book22](results/book22/book22.json) · [book59](results/book59/book59.json) |
 | [11.2.7.1](https://lanselin.github.io/introbook_vol2/automatic-zoning-procedure-azp.html#local-search) | [book22](results/book22/book22.json) |
 | [11.2.7.2](https://lanselin.github.io/introbook_vol2/automatic-zoning-procedure-azp.html#tabu-search-1) | [book22](results/book22/book22.json) |
@@ -2371,7 +2371,7 @@ Tabu 第 17 步和退火第 4 步分别定位 2308609 和 2303709。和初始区
 | [11.2.8](https://lanselin.github.io/introbook_vol2/automatic-zoning-procedure-azp.html#initialization-options) | [book22](results/book22/book22.json) · [book59](results/book59/book59.json) |
 | [11.2.8.1](https://lanselin.github.io/introbook_vol2/automatic-zoning-procedure-azp.html#arisel-1) | [book22](results/book22/book22.json) · [book83](results/book83/book83.json) |
 | [11.2.8.2](https://lanselin.github.io/introbook_vol2/automatic-zoning-procedure-azp.html#initial-regions) | [book22](results/book22/book22.json) · [book83](results/book83/book83.json) |
-| [11.3](https://lanselin.github.io/introbook_vol2/max-p-region-problem.html) | — |
+| [11.3](https://lanselin.github.io/introbook_vol2/max-p-region-problem.html) | [book136](results/book136/book136.json) |
 | [11.3.1](https://lanselin.github.io/introbook_vol2/max-p-region-problem.html#max-p-heuristic) | [book34](results/book34/book34.json) · [book87](results/book87/book87.json) |
 | [11.3.1.1](https://lanselin.github.io/introbook_vol2/max-p-region-problem.html#illustration-1) | [book34](results/book34/book34.json) · [book91](results/book91/book91.json) |
 | [11.3.2](https://lanselin.github.io/introbook_vol2/max-p-region-problem.html#implementation-13) | [book22](results/book22/book22.json) · [book87](results/book87/book87.json) |

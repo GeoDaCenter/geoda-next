@@ -51,6 +51,8 @@ const metrics = {
   cost: 'Total dissimilarity',
   swaps: 'Accepted swaps',
   regions: 'Regions found',
+  components: 'Connected components',
+  totalSS: 'Total SS',
   lowerSums: 'Lower bound sums',
   upperSums: 'Upper bound sums',
   tests: 'Tests',
@@ -156,6 +158,23 @@ const style = `
 .atool dt{font-size:12px;color:#506c81}.atool dd{font-weight:600;font-size:15px;margin:4px 0 0}
 .atool .aplot{background:white;border:1px solid #d4e3ea;border-radius:9px;padding:10px;margin:10px 0}
 .atool svg{display:block;width:100%;max-height:285px;touch-action:none;cursor:crosshair}
+.atool .region-overview{display:grid;grid-template-columns:minmax(0,1fr) minmax(154px,26%);gap:10px;align-items:stretch;margin-bottom:10px}
+.atool .region-overview .aplot{padding:4px;margin:0;min-width:0}
+.atool .region-overview svg{height:clamp(304px,56vh,540px);max-height:none}
+.atool .region-overview .abar{align-content:start;display:grid;grid-template-columns:1fr;gap:3px;overflow:auto;max-height:clamp(310px,56vh,548px);margin:0}
+.atool .region-overview button{text-align:left;display:flex;align-items:center;padding:3px 4px;gap:4px;min-height:27px}
+.atool .region-overview button span{flex:1}
+.atool .region-overview button i{border-radius:2px}
+.atool .zone-results .asummary{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
+.atool .zone-results .asummary div{padding:5px 9px;flex:auto}
+.atool .zone-results dd{font-size:13px;margin:1px 0 0}
+.atool .zone-results details>summary{cursor:pointer;font-weight:600;color:#006c6c}
+.atool .zone-results .astatus{margin-bottom:8px;padding-bottom:7px}
+.atool .zone-results{container-type:inline-size;padding:12px}
+@container (max-width:520px){
+  .atool .region-overview{grid-template-columns:1fr}
+  .atool .region-overview .abar{grid-template-columns:repeat(auto-fit,minmax(120px,1fr));max-height:140px}
+}
 .atool .alist{display:grid;grid-template-columns:repeat(auto-fill,minmax(141px,1fr));gap:5px}
 .atool .alist button{display:flex;justify-content:space-between;font-size:12px;gap:6px}
 .atool [aria-pressed=true]{background:#fff1df;color:#913900;border-color:#e98b52}
@@ -548,6 +567,28 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
       .filter(x=>x<sorted.at(-1));
     return {values,metrics:{'断点':breaks}};
   }, [spatialScores,coords,dimension,result]);
+  const groupButtons = result && result.groups.length > 0 && (
+              <div className="abar">
+                {result.groups.map(({ label, slots }, i) => (
+                  <button
+                    data-group={i}
+                    key={i}
+                    disabled={!slots.length}
+                    aria-pressed={
+                      !!slots.length && slots.length === active.size && slots.every((s) => active.has(s))
+                    }
+                    onClick={(e) => onSelect(slots, mode(e))}
+                  >
+                    {regions &&
+                      (kind === 'pam' ? i < result.metrics.sizes.length : kind !== 'inference' || i < 3) && (
+                        <i className="akey" style={{ '--swatch': swatch(i) }} />
+                      )}
+                    {result.map && <i className="akey" style={{'--swatch':result.map.legend[i].color}}/>}
+                    <span title={label}>{result.map?rateLabel(label):label}</span> · {slots.length}
+                  </button>
+                ))}
+              </div>
+            );
   return (
     <div
       className="atool"
@@ -714,7 +755,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
         </fieldset>
         <p>{embedding ? 'Select 2–32 complete numeric variables. Save scores to the active table.' : config.note}</p>
       </form>
-      <article>
+      <article className={zoning?"zone-results":undefined}>
         <div className="astatus">
           <strong>
             {data.name} · {data.keys.length.toLocaleString()} rows
@@ -749,6 +790,10 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
         )}
         {result && (
           <>
+            {zoning && <div className="region-overview">
+              <Regions {...{data,selected:active,onSelect,onPreview,onCancel,mode,values:result.values}} fit/>
+              {groupButtons}
+            </div>}
             <dl className="asummary">
               {Object.entries(result.metrics).map(([key, value]) => (
                 <div key={key}>
@@ -764,28 +809,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
                 </div>
               ))}
             </dl>
-            {result.groups.length > 0 && (
-              <div className="abar">
-                {result.groups.map(({ label, slots }, i) => (
-                  <button
-                    data-group={i}
-                    key={i}
-                    disabled={!slots.length}
-                    aria-pressed={
-                      !!slots.length && slots.length === active.size && slots.every((s) => active.has(s))
-                    }
-                    onClick={(e) => onSelect(slots, mode(e))}
-                  >
-                    {regions &&
-                      (kind === 'pam' ? i < result.metrics.sizes.length : kind !== 'inference' || i < 3) && (
-                        <i className="akey" style={{ '--swatch': swatch(i) }} />
-                      )}
-                    {result.map && <i className="akey" style={{'--swatch':result.map.legend[i].color}}/>}
-                    <span title={label}>{result.map?rateLabel(label):label}</span> · {slots.length}
-                  </button>
-                ))}
-              </div>
-            )}
+            {!zoning && groupButtons}
             {['azp', 'maxp'].includes(kind) && (
               <RegionAudit {...{ result, params, mode, onSelect, selected: active }} />
             )}
@@ -807,7 +831,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
                 probabilities.
               </p>
             )}
-            {regions && (
+            {regions && !zoning && (
               <Regions
                 {...{ data, selected: active, onSelect, onPreview, onCancel, mode, values: result.values, medoids:result.medoids }}
               />

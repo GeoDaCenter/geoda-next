@@ -4,7 +4,7 @@ export function bounds(a, b) {
   return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
 }
 // Circle and line endpoints are directed. Match BrushShape::movable in
-// logical pixels. Observation membership is calculated once by Rust.
+// logical pixels. The workspace uses Rust; SVG studies use containsCenter.
 export function inside(box, [x,y], shape='rectangle') {
   if (!box) return false;
   const [a,b,c,d]=box;
@@ -15,6 +15,16 @@ export function inside(box, [x,y], shape='rectangle') {
     return Math.hypot(u-t*dx,v-t*dy)<=5;
   }
   return x>=a && x<=c && y>=b && y<=d;
+}
+
+// Like brush17::Region::contains, a line uses the bounding rectangle
+// and a 3-unit tolerance. Its 5-unit drag handle is intentionally wider.
+export function containsCenter(box, point, shape='rectangle') {
+  if(!box||!point)return false;
+  if(shape!=='line')return inside(box,point,shape);
+  const [a,b,c,d]=box,[x,y]=point;
+  return x>=Math.min(a,c)&&x<=Math.max(a,c)&&y>=Math.min(b,d)&&y<=Math.max(b,d)
+    && Math.abs((x-a)*(d-b)-(y-b)*(c-a))<=3*Math.hypot(c-a,d-b);
 }
 
 export function outline([x,y,u,v],shape='rectangle') {

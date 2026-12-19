@@ -1,0 +1,39 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/16": {
+      "sections": [
+        "1/16.3.2.1",
+        "1/16.3.2.4"
+      ],
+      "result": {
+        "rectangle": 182,
+        "circle": 247,
+        "line": 21
+      }
+    },
+    "2/11": {
+      "sections": [
+        "2/11.2.6",
+        "2/11.3"
+      ],
+      "result": {
+        "azp": 95,
+        "maxp": 59
+      }
+    }
+  },
+  "negativeControls": 5,
+  "evidence": {
+    "native-visit136": "0748b9e4266645655babd37f6e5a852306ca930d0c20c7e6f52a8832a6fbe370",
+    "web-visit136": "80ce1007de8b97d6d10e0cbe3d4b4833881bdd4d6ea66390b5b3e34e5867d5bc"
+  },
+  "screenshots": {
+    "rectangle136": "db6c2e978163cc3c3aa4eff9ba1e8176817786b11a9fd6eacd1dccda72cea89e",
+    "circle136": "c9601d70048eebe751c9578fe868732f9341238d3d0a4ed74541f998fae18369",
+    "line136": "babe29dec074aa96fe314ddc734dab750194257a0b41c4be5dd1d8e3d6a45f6a",
+    "azp136": "88a359cbd60ba3452e9a898fe990b697ee2ceb6daf77e6d599d6c1da5cfa17bc",
+    "maxp136": "198e4db1d7ff704fea94b27dcc5ef34e43164eebf1acf0314eb3a92382e44d5f"
+  }
+}
