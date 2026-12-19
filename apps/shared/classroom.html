@@ -159,25 +159,65 @@ function renderTextbook(c){
   }
   box.append(group);
 }
+let archive;
+let generation=0;
 const downloads=new Map();
-function renderFiles(chapter){
+async function practiceBlob(entry,{size,sha256}){
+  if(!globalThis.DecompressionStream)throw Error('请使用支持 gzip 解压的新版浏览器。');
+  const compressed=typeof Uint8Array.fromBase64==='function'
+    ?Uint8Array.fromBase64(entry):Uint8Array.from(atob(entry),c=>c.charCodeAt(0));
+  const stream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
+  const reader=stream.getReader();
+  const bytes=new Uint8Array(size);
+  let offset=0;
+  for(;;){
+    const {done,value}=await reader.read();
+    if(done)break;
+    if(offset+value.length>size){await reader.cancel();throw Error('练习文件长度不符。')}
+    bytes.set(value,offset);offset+=value.length;
+  }
+  if(offset!==size)throw Error('练习文件不完整。');
+  if(!globalThis.crypto?.subtle)throw Error('请使用本地文件、localhost 或 HTTPS 访问以验证数据。');
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+  if(hash!==sha256)throw Error('数据校验失败，请重新获取练习页。');
+  return new Blob([bytes],{type:'application/octet-stream'});
+}
+async function renderFiles(chapter){
+  const current=++generation;
   const container=q('#practice');
+  const files=chapter.practice||[];
   container.replaceChildren();
-  container.hidden=!chapter.practice?.length;
-  if(container.hidden)return;
-  const files=JSON.parse(q('#files').textContent);
-  for(const {name,menu,notes,size} of chapter.practice){
-    if(!downloads.has(name)){
-      const bytes=Uint8Array.from(atob(files[name]),c=>c.charCodeAt(0));
-      downloads.set(name,URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'})));
-    }
+  container.hidden=!files.length;
+  for(const [name,url] of downloads){
+    if(files.some(f=>f.name===name))continue;
+    downloads.delete(name);
+    URL.revokeObjectURL(url);
+  }
+  container.setAttribute('aria-busy',String(!!files.length));
+  if(!files.length)return;
+  archive??=JSON.parse(q('#files').textContent);
+  for(const meta of files){
+    const {name,menu,notes,size}=meta;
     const row=document.createElement('div');
-    const link=item('a','下载 '+name);
-    link.download=name;
-    link.href=downloads.get(name);
+    const link=item('a','正在校验 '+name+'…');
     row.append(link,item('span',(size/1048576).toFixed(2)+' MiB · '+menu),item('small',notes));
     container.append(row);
+    try{
+      if(!downloads.has(name)){
+        const blob=await practiceBlob(archive[name],meta);
+        if(current!==generation)return;
+        downloads.set(name,URL.createObjectURL(blob));
+      }
+      link.download=name;
+      link.href=downloads.get(name);
+      link.textContent='下载 '+name;
+    }catch(e){
+      if(current!==generation)return;
+      link.replaceWith(item('span',name+'　'+e.message));
+      row.setAttribute('role','alert');
+    }
   }
+  container.setAttribute('aria-busy','false');
 }
 function show(){
   const c=cases.find(r=>r.id===location.hash.slice(1))||cases[0];

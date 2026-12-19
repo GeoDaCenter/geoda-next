@@ -3,8 +3,8 @@
 function single(args,pattern) {
   const ids=args.map(s=>pattern.exec(s)).filter(Boolean).map(m=>Number(m[1]));
   if(!ids.length)return null;
-  if(ids.length!==1||!Number.isInteger(ids[0])||ids[0]<17||ids[0]>99)
-    throw Error('Expected a single textbook visit number between 17 and 99');
+  if(ids.length!==1||!Number.isInteger(ids[0])||ids[0]<17||ids[0]>999)
+    throw Error('Expected a single textbook visit number between 17 and 999');
   return ids[0];
 }
 const nativeVisit=env=>single(Object.keys(env).filter(k=>env[k]==='1'),/^GEODA_BOOK(\d+)$/);

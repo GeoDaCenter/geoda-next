@@ -32,7 +32,7 @@ function compile(){
     const urls=Object.entries(lookup).filter(([k])=>k.startsWith(volume+'/')).map(([,v])=>v.url);
     assert.equal(urls.length,n);assert.equal(new Set(urls).size,n);
   }
-  for(const folder of fs.readdirSync(dir).filter(s=>/^book\d+$/.test(s)).sort()){
+  for(const folder of fs.readdirSync(dir).filter(s=>/^book\d+$/.test(s)).sort((a,b)=>Number(a.slice(4))-Number(b.slice(4)))){
     const source=read('docs/next/results/'+folder+'/'+folder+'.json');
     assert(source.passed===true && Object.keys(source.checks).length,folder);
     for(const [key,{sections}] of Object.entries(source.checks)){

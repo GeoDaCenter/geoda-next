@@ -20,6 +20,8 @@ async function inspect(name, measured) {
   // a download or adding blob: to the guide's network policy.
   if(!measured){
     const api=frame.contentWindow.URL,create=api.createObjectURL.bind(api);
+    const revoke=api.revokeObjectURL.bind(api);
+    api.revokeObjectURL=url=>{objects.delete(url);revoke(url)};
     api.createObjectURL=blob=>{
       const url=create(blob);
       objects.set(url,blob);
@@ -41,7 +43,12 @@ async function inspect(name, measured) {
         (s) => instructions.includes(s)), 'regionalization instructions');
     }
     if(!measured){
+      const practice=q('#practice');
+      for(let i=0;i<600&&practice.getAttribute('aria-busy')==='true';i++)
+        await new Promise(r=>setTimeout(r,20));
+      check(practice.getAttribute('aria-busy')==='false'&&!practice.querySelector('[role=alert]'),c.id+' '+practice.innerText);
       const downloads=Array.from(doc.querySelectorAll('#practice a'));
+      check(objects.size===downloads.length,c.id+' released previous exercise files');
       check(downloads.length===(c.practice?.length||0),c.id+' exercise download links');
       for(const [i,link] of downloads.entries()){
         const meta=c.practice[i];

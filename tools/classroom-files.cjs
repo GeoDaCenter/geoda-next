@@ -24,7 +24,7 @@ module.exports=function practice(lessons){
       assert(lesson&&source.checks[key],'Unknown exercise chapter '+key);
       (lesson.practice??=[]).push({name,menu,notes,sha256,size:bytes.length});
     }
-    data[name]=bytes.toString('base64');
+    data[name]=require('node:zlib').gzipSync(bytes,{level:9}).toString('base64');
   }
   return data;
 };
