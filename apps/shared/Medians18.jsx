@@ -2,14 +2,21 @@ import React from 'react';
 import { SaveHierarchy } from './Hierarchy18.jsx';
 
 export const pamDefaults=sdoh=>({
-  centroid:sdoh?3435:0, initialization:sdoh?'lab':'build', seed:123456789
+  method:'pam',centroid:sdoh?3435:0, initialization:sdoh?'lab':'build', seed:123456789
 });
 export const pamInput=(base,params)=>({
-  ...base,initialization:params.initialization,
+  ...base,...(params.method==='clarans'?{}:{initialization:params.initialization}),
+  ...(params.method==='clara'||params.method==='clarans'?{method:params.method,samples:+params.samples,sampling:+params.sampling,seed:params.seed}:{}),
+  ...(params.method==='clara'?{keepMedoids:params.keepMedoids}:{}),
   ...(params.centroid?{centroid:params.centroid}:{}),
   ...(params.initialization==='lab'?{seed:params.seed}:{})
 });
-export function PamSettings({options:o,change}){
+export function samplingDefaults(method,n,k){
+  return method==='clara'?{method,samples:n<=100?5:10,sampling:Math.min(n,n<=100?40+2*k:80+4*k),keepMedoids:true}:
+         method==='clarans'?{method,samples:2,sampling:.025}:{method};
+}
+export function PamSettings({options:o,change,n,k}){
+  const clara=o.method==='clara',clarans=o.method==='clarans';
   const set=patch=>change({...o,...patch});
   return <section aria-label="K-Medoids settings">
     <label>Input Variables
@@ -21,13 +28,32 @@ export function PamSettings({options:o,change}){
       </select>
     </label>
     {!!o.centroid && <p>X-Centroids · Y-Centroids<br/>EPSG {o.centroid}</p>}
-    <label>Initialization Method
+    <label>Method
+      <select data-sample-method="" value={o.method} onChange={e=>set(samplingDefaults(e.target.value,n,k))}>
+        <option value="pam">FastPAM</option><option value="clara">FastCLARA</option>
+        <option value="clarans">FastCLARANS</option>
+      </select>
+    </label>
+    {(clara||clarans)&&<>
+      <label>{clara?'Number of Samples':'Number of Iterations'}
+        <input data-samples="" type="number" min={1} max={100} required value={o.samples}
+          onChange={e=>set({samples:e.target.value})}/>
+      </label>
+      <label>{clara?'Sample Size':'Sample Rate'}
+        <input data-sampling="" type="number" min={clara?3*k:.000001} max={clara?n:1} step={clara?1:'any'}
+          required value={o.sampling} onChange={e=>set({sampling:e.target.value})}/>
+      </label>
+      {clara?<label><input type="checkbox" style={{width:'auto'}} checked={o.keepMedoids}
+        onChange={e=>set({keepMedoids:e.target.checked})}/> Include Previous Medoids</label>:
+        <p>{Math.ceil(+o.sampling*(n-k))} neighbor retries per local search</p>}
+    </>}
+    {!clarans&&<label>Initialization Method
       <select aria-label="Initialization Method" value={o.initialization} onChange={e=>set({initialization:e.target.value})}>
         <option value="lab">LAB · linear approximation</option>
         <option value="build">BUILD · greedy</option>
       </select>
-    </label>
-    {o.initialization==='lab' && <label>Seed
+    </label>}
+    {(clara||clarans||o.initialization==='lab') && <label>Seed
       <input type="number" min="0" max="4294967295" required value={o.seed} onChange={e=>set({seed:+e.target.value})}/>
     </label>}
   </section>;
@@ -61,6 +87,11 @@ export function DistanceSummary({d,sizes,labels,selected,onSelect,medoids,keys,p
 }
 export function PamSummary({data,result:r,run,selected,onSelect}){
   return <>
+    {r.sampling&&<details data-search-method={r.sampling.method}>
+      <summary>{r.sampling.method==='clara'?'FastCLARA':'FastCLARANS'} · {r.sampling.samples} searches</summary>
+      {r.sampling.method==='clarans'&&<p>GeoDa’s search score excludes the proposed medoid’s own gain. Final cost and distances use all observations.</p>}
+      <p>Search scores · {r.sampling.scores.map(v=>v.toFixed(6)).join(' · ')}</p>
+    </details>}
     <SaveHierarchy {...{data,run}} result={{labels:r.values,model:'pam'}}/>
     <DistanceSummary d={r.distances} sizes={r.metrics.sizes} labels={r.values}
       medoids={r.medoids} points={r.coordinatesOfMedoids} keys={data.keys} {...{selected,onSelect}}/>

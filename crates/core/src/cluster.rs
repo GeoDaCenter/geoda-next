@@ -7,6 +7,7 @@ pub(crate) mod partition;
 pub(crate) mod spatial21;
 pub(crate) mod regional21;
 pub(crate) mod validity22;
+pub(crate) mod density30;
 mod index;
 mod lloyd;
 mod ward;

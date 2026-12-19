@@ -1,0 +1,283 @@
+{
+  "sources": [
+    "https://lanselin.github.io/introbook_vol2/kmedoids.html#clara-parameters",
+    "https://lanselin.github.io/introbook_vol2/kmedoids.html#clarans-parameters"
+  ],
+  "sha256": "1182717536ef8391aa090d598b252b8475e390816ab8dd1c3097746c4bd1823d",
+  "revision": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+  "rows": 791,
+  "cases": {
+    "clara": {
+      "settings": {
+        "method": "clara",
+        "samples": 10,
+        "sampling": 112,
+        "seed": 123456789,
+        "keepMedoids": true,
+        "initialization": "lab"
+      },
+      "medoids": [
+        471,
+        718,
+        773,
+        210,
+        297,
+        20,
+        753,
+        32
+      ],
+      "sizes": [
+        149,
+        130,
+        92,
+        90,
+        86,
+        82,
+        82,
+        80
+      ],
+      "cppSearchScore": 584.5808297756374,
+      "searchScore": 584.5808297756014,
+      "cost": 584.5808297756014,
+      "within": 475.0265455852532
+    },
+    "claraBuild": {
+      "settings": {
+        "method": "clara",
+        "samples": 10,
+        "sampling": 112,
+        "seed": 123456789,
+        "keepMedoids": true,
+        "initialization": "build"
+      },
+      "medoids": [
+        461,
+        297,
+        293,
+        150,
+        777,
+        221,
+        28,
+        148
+      ],
+      "sizes": [
+        139,
+        105,
+        103,
+        99,
+        91,
+        89,
+        88,
+        77
+      ],
+      "cppSearchScore": 586.4713461080358,
+      "searchScore": 586.471346108,
+      "cost": 586.471346108,
+      "within": 477.7735718394016
+    },
+    "independent": {
+      "settings": {
+        "method": "clara",
+        "samples": 5,
+        "sampling": 112,
+        "seed": 123456789,
+        "keepMedoids": false,
+        "initialization": "lab"
+      },
+      "medoids": [
+        343,
+        505,
+        641,
+        607,
+        297,
+        362,
+        686,
+        498
+      ],
+      "sizes": [
+        129,
+        128,
+        123,
+        100,
+        96,
+        96,
+        63,
+        56
+      ],
+      "cppSearchScore": 581.3873816801669,
+      "searchScore": 581.3873816801139,
+      "cost": 581.3873816801139,
+      "within": 462.10701578765867
+    },
+    "large": {
+      "settings": {
+        "method": "clara",
+        "samples": 2,
+        "sampling": 250,
+        "seed": 123456789,
+        "keepMedoids": true,
+        "initialization": "lab"
+      },
+      "medoids": [
+        451,
+        612,
+        50,
+        399,
+        766,
+        20,
+        159,
+        266
+      ],
+      "sizes": [
+        135,
+        122,
+        116,
+        97,
+        83,
+        82,
+        78,
+        78
+      ],
+      "cppSearchScore": 579.042586618546,
+      "searchScore": 579.042586618513,
+      "cost": 579.042586618513,
+      "within": 465.23819303824746
+    },
+    "seed": {
+      "settings": {
+        "method": "clara",
+        "samples": 7,
+        "sampling": 100,
+        "seed": 2345,
+        "keepMedoids": true,
+        "initialization": "build"
+      },
+      "medoids": [
+        383,
+        713,
+        106,
+        393,
+        336,
+        334,
+        584,
+        499
+      ],
+      "sizes": [
+        138,
+        122,
+        111,
+        110,
+        110,
+        82,
+        72,
+        46
+      ],
+      "cppSearchScore": 578.7986538263689,
+      "searchScore": 578.7986538263436,
+      "cost": 578.7986538263436,
+      "within": 454.69445613307784
+    },
+    "clarans": {
+      "settings": {
+        "method": "clarans",
+        "samples": 2,
+        "sampling": 0.025,
+        "seed": 123456789
+      },
+      "medoids": [
+        772,
+        219,
+        334,
+        437,
+        178,
+        478,
+        783,
+        464
+      ],
+      "sizes": [
+        131,
+        126,
+        99,
+        97,
+        97,
+        88,
+        82,
+        71
+      ],
+      "cppSearchScore": 584.323209198598,
+      "searchScore": 584.3232091985643,
+      "cost": 576.4922044778565,
+      "within": 453.62466044837487
+    },
+    "wide": {
+      "settings": {
+        "method": "clarans",
+        "samples": 4,
+        "sampling": 0.05,
+        "seed": 123456789
+      },
+      "medoids": [
+        718,
+        379,
+        297,
+        423,
+        86,
+        763,
+        438,
+        422
+      ],
+      "sizes": [
+        130,
+        127,
+        104,
+        100,
+        92,
+        82,
+        81,
+        75
+      ],
+      "cppSearchScore": 583.6147212181841,
+      "searchScore": 583.614721218163,
+      "cost": 574.3234306281615,
+      "within": 453.72870044287464
+    },
+    "other": {
+      "settings": {
+        "method": "clarans",
+        "samples": 3,
+        "sampling": 0.1,
+        "seed": 2345
+      },
+      "medoids": [
+        717,
+        73,
+        774,
+        273,
+        439,
+        482,
+        334,
+        286
+      ],
+      "sizes": [
+        144,
+        113,
+        106,
+        101,
+        97,
+        90,
+        78,
+        62
+      ],
+      "cppSearchScore": 582.1046097043192,
+      "searchScore": 582.1046097042782,
+      "cost": 576.48935957719,
+      "within": 455.8836393454708
+    }
+  },
+  "passed": true,
+  "nativeWasmIdentical": true,
+  "selected": 131,
+  "cppMedoidSets": 8,
+  "host": "Native, Wasm, React static markup",
+  "boundary": "C++ FastCLARANS omits the candidate’s own gain in search scores. Fit recomputed for all 791 observations. CLARA defaults follow KMeansDlg.cpp (10 samples, size 112)."
+}

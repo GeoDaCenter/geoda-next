@@ -1,0 +1,572 @@
+//! Density estimators for Vol I §20 and the MDS application in Vol II §3.5.4.
+//! Keep all arrays in source row order, including noise (class zero).
+use super::Rows;
+use crate::{
+    dataset::{Dataset, Geometry},
+    projection::planar,
+    spectral::{transform, transformation, Transform},
+};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::collections::VecDeque;
+
+#[derive(Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Method {
+    Heat,
+    Dbscan,
+    Star,
+    Hdbscan,
+}
+#[derive(Deserialize)]
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
+struct Options {
+    method: Method,
+    min_pts: usize,
+    min_size: usize,
+    radius: Option<f64>,
+    distance: String,
+    transform: Transform,
+    selection: String,
+    allow_single: bool,
+    legacy_scores: bool,
+    alpha: f64,
+    epsg: Option<u32>,
+    core_field: String,
+    mds: bool,
+}
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            method: Method::Dbscan,
+            min_pts: 4,
+            min_size: 4,
+            radius: None,
+            distance: "euclidean".into(),
+            transform: Transform::Raw,
+            selection: "eom".into(),
+            allow_single: false,
+            legacy_scores: false,
+            alpha: 1.,
+            epsg: None,
+            core_field: String::new(),
+            mds: false,
+        }
+    }
+}
+fn inputs(ds: &Dataset, x: &[String], o: &Options) -> Result<Rows, String> {
+    let n = ds.keys.len();
+    let mut rows: Rows = if o.mds {
+        if o.epsg.is_some() || o.method != Method::Hdbscan {
+            return Err("MDS coordinates are available for HDBSCAN with numeric input.".into());
+        }
+        let mut m = crate::lesson_cluster::mds::run(
+            ds,
+            x,
+            &json!({"algorithm":"smacof","distance":"euclidean","dimensions":2,"transform":"z","iterations":1000,"epsilon":1e-6}),
+        )?;
+        serde_json::from_value(m["coordinates"].take()).map_err(|e| e.to_string())?
+    } else if let Some(crs) = o.epsg {
+        if !x.is_empty() || crs == 4326 {
+            return Err("Use projected point coordinates or numeric variables.".into());
+        }
+        ds.geometries
+            .iter()
+            .map(|g| match g {
+                Geometry::Point(p) => Ok(planar(crs, *p)?.to_vec()),
+                _ => Err("Choose a point layer.".to_string()),
+            })
+            .collect::<Result<_, _>>()?
+    } else {
+        return transform(ds, x, &o.transform);
+    };
+    for j in 0..2 {
+        let v = rows.iter().map(|p| p[j]).collect::<Vec<_>>();
+        let (a, b) = transformation(&v, n, "coordinates", &o.transform)?;
+        for row in &mut rows {
+            row[j] = (row[j] - a) / b;
+        }
+    }
+    Ok(rows)
+}
+type Distance<'a> = dyn Fn(usize, usize) -> f64 + 'a;
+type Edge = (usize, usize, f64);
+// GeoDa on macOS sorts equal-weight MST edges using the non-branchless
+// libc++ introsort ordering. Their order matters when a point and a cluster
+// leave at the same lambda. Match that pivot and partition policy explicitly
+// on Native and Wasm, with a stable fallback at the introsort depth limit.
+fn order_edges(edges: &mut [Edge], depth: u32, previous: Option<f64>) {
+    fn triple(x: &mut [Edge], a: usize, b: usize, c: usize) {
+        if x[b].2 < x[a].2 {
+            x.swap(a, b);
+        }
+        if x[c].2 < x[b].2 {
+            x.swap(b, c);
+            if x[b].2 < x[a].2 {
+                x.swap(a, b);
+            }
+        }
+    }
+    fn nearly_sorted(x: &mut [Edge]) -> bool {
+        if x.len() < 3 {
+            x.sort_by(|a, b| a.2.total_cmp(&b.2));
+            return true;
+        }
+        triple(x, 0, 1, 2);
+        let mut moved = 0;
+        for i in 3..x.len() {
+            if x[i].2 < x[i - 1].2 {
+                let index = x[..i].partition_point(|e| e.2 <= x[i].2);
+                x[index..=i].rotate_right(1);
+                moved += 1;
+                if moved == 8 {
+                    return i + 1 == x.len();
+                }
+            }
+        }
+        true
+    }
+    let n = edges.len();
+    if n < 24 || depth == 0 {
+        edges.sort_by(|a, b| a.2.total_cmp(&b.2));
+        return;
+    }
+    let mid = n / 2;
+    if n > 128 {
+        triple(edges, 0, mid, n - 1);
+        triple(edges, 1, mid - 1, n - 2);
+        triple(edges, 2, mid + 1, n - 3);
+        triple(edges, mid - 1, mid, mid + 1);
+        edges.swap(0, mid);
+    } else {
+        triple(edges, mid, 0, n - 1);
+    }
+    let pivot = edges[0].2;
+    let equals = previous == Some(pivot);
+    let left = |v: f64| v < pivot || equals && v == pivot;
+    let (mut lo, mut hi) = (1, n - 1);
+    let mut perfect = true;
+    loop {
+        while lo < n && left(edges[lo].2) {
+            lo += 1;
+        }
+        while hi > 0 && !left(edges[hi].2) {
+            hi -= 1;
+        }
+        if lo >= hi {
+            break;
+        }
+        perfect = false;
+        edges.swap(lo, hi);
+        lo += 1;
+        hi -= 1;
+    }
+    let (a, b) = edges.split_at_mut(lo);
+    a.swap(0, lo - 1);
+    let a = &mut a[..lo - 1];
+    if !equals && !(perfect && nearly_sorted(a)) {
+        order_edges(a, depth - 1, previous);
+    }
+    if equals || !perfect || !nearly_sorted(b) {
+        order_edges(b, depth - 1, Some(pivot));
+    }
+}
+
+fn mst(core: &[f64], d: &Distance<'_>, alpha: f64) -> Vec<Edge> {
+    let n = core.len();
+    let mut used = vec![false; n];
+    let mut costs = vec![f64::INFINITY; n];
+    let mut parent = vec![0; n];
+    let mut current = 0;
+    let mut edges = Vec::with_capacity(n - 1);
+    for _ in 1..n {
+        used[current] = true;
+        let mut next = None;
+        for j in 0..n {
+            if used[j] {
+                continue;
+            }
+            let v = (d(current, j) / alpha).max(core[current]).max(core[j]);
+            if v < costs[j] {
+                costs[j] = v;
+                parent[j] = current;
+            }
+            if next.is_none_or(|i| costs[j] < costs[i]) {
+                next = Some(j);
+            }
+        }
+        current = next.unwrap();
+        edges.push((parent[current], current, costs[current]));
+    }
+    order_edges(&mut edges, 2 * n.ilog2(), None);
+    edges
+}
+fn tree(edges: &[Edge]) -> (Vec<Edge>, Vec<usize>) {
+    let n = edges.len() + 1;
+    let mut parent = (0..2 * n - 1).collect::<Vec<_>>();
+    let mut sizes = vec![1; 2 * n - 1];
+    let mut nodes = vec![];
+    let root = |mut v: usize, parent: &mut [usize]| {
+        while parent[v] != v {
+            parent[v] = parent[parent[v]];
+            v = parent[v];
+        }
+        v
+    };
+    for (offset, &(i, j, v)) in edges.iter().enumerate() {
+        let a = root(i, &mut parent);
+        let b = root(j, &mut parent);
+        sizes[n + offset] = sizes[a] + sizes[b];
+        parent[a] = n + offset;
+        parent[b] = n + offset;
+        nodes.push((a, b, v));
+    }
+    (nodes, sizes)
+}
+fn classic(core: &[f64], radius: f64, d: &Distance<'_>) -> Vec<usize> {
+    let n = core.len();
+    let mut labels = vec![0; n];
+    let mut count = 0;
+    for i in 0..n {
+        if labels[i] > 0 || core[i] > radius {
+            continue;
+        }
+        count += 1;
+        let mut stack = vec![i];
+        labels[i] = count;
+        while let Some(j) = stack.pop() {
+            for k in 0..n {
+                if labels[k] == 0 && d(j, k) <= radius {
+                    labels[k] = count;
+                    if core[k] <= radius {
+                        stack.push(k);
+                    }
+                }
+            }
+        }
+    }
+    labels
+}
+fn star(n: usize, edges: &[Edge], radius: f64, size: usize) -> Vec<usize> {
+    let mut labels = (1..=n).collect::<Vec<_>>();
+    for &(i, j, v) in edges {
+        if v > radius {
+            break;
+        }
+        let (a, b) = (labels[i], labels[j]);
+        for g in &mut labels {
+            if *g == b {
+                *g = a;
+            }
+        }
+    }
+    let mut counts = vec![0; n + 1];
+    for &g in &labels {
+        counts[g] += 1;
+    }
+    for g in &mut labels {
+        if counts[*g] < size {
+            *g = 0;
+        }
+    }
+    labels
+}
+#[derive(Default)]
+struct Branch {
+    parent: usize,
+    birth: f64,
+    death: f64,
+    stability: f64,
+    size: usize,
+    children: Vec<usize>,
+    node: usize,
+}
+fn hierarchy(nodes: &[Edge], sizes: &[usize], o: &Options) -> (Vec<usize>, Value) {
+    let n = nodes.len() + 1;
+    let root = 2 * n - 2;
+    let mut branches = vec![Branch {
+        node: root,
+        size: n,
+        ..Default::default()
+    }];
+    let mut parent = vec![0usize; n];
+    let mut exit = vec![0.; n];
+    let mut queue = VecDeque::from([(root, 0usize)]);
+    // Bound reciprocal distance at coincident points to keep probabilities finite.
+    let cap = (f64::MAX / (4. * n as f64)).sqrt();
+    while let Some((node, b)) = queue.pop_front() {
+        let (a, c, dist) = nodes[node - n];
+        let lambda = (1. / dist).min(cap);
+        let split = sizes[a] >= o.min_size && sizes[c] >= o.min_size;
+        for child in [a, c] {
+            if split || sizes[child] < o.min_size {
+                let branch = &mut branches[b];
+                branch.death = branch.death.max(lambda);
+                branch.stability += (lambda - branch.birth) * sizes[child] as f64;
+            }
+            if split {
+                let id = branches.len();
+                branches[b].children.push(id);
+                branches.push(Branch {
+                    parent: b,
+                    node: child,
+                    size: sizes[child],
+                    birth: lambda,
+                    ..Default::default()
+                });
+                queue.push_back((child, id));
+            } else if sizes[child] < o.min_size {
+                let mut stack = vec![child];
+                while let Some(i) = stack.pop() {
+                    if i < n {
+                        parent[i] = b;
+                        exit[i] = lambda;
+                    } else {
+                        let (left, right, _) = nodes[i - n];
+                        stack.extend([left, right]);
+                    }
+                }
+            } else {
+                queue.push_back((child, b));
+            }
+        }
+    }
+    let k = branches.len();
+    let mut mass = vec![0.; k];
+    let mut choose = vec![false; k];
+    for i in (0..k).rev() {
+        let b = &branches[i];
+        let child_mass = b.children.iter().map(|&c| mass[c]).sum::<f64>();
+        if (i != 0 || o.allow_single)
+            && (if o.selection == "leaf" {
+                b.children.is_empty()
+            } else {
+                b.stability >= child_mass
+            })
+        {
+            mass[i] = b.stability;
+            choose[i] = true;
+        } else {
+            mass[i] = child_mass;
+        }
+    }
+    let mut owners = vec![0usize; k];
+    for (i, b) in branches.iter().enumerate() {
+        owners[i] = owners[b.parent];
+        if owners[i] == 0 && choose[i] {
+            owners[i] = i + 1;
+        }
+    }
+    // Legacy max_lambdas emits an entry when the parent changes, leaving
+    // the final parent at zero. Preserve this only on explicit request.
+    let death = |g: usize| {
+        if o.legacy_scores && g + 1 == k {
+            0.
+        } else {
+            branches[g].death
+        }
+    };
+    let mut labels = vec![0; n];
+    let mut p = vec![0.; n];
+    let mut outlier = vec![0.; n];
+    for i in 0..n {
+        let id = owners[parent[i]];
+        if id > 0 && (id != 1 || exit[i] >= branches[0].death) {
+            labels[i] = id;
+            p[i] = if death(id - 1) == 0. {
+                1.
+            } else {
+                (exit[i] / death(id - 1)).min(1.)
+            };
+        }
+        outlier[i] = if death(parent[i]) == 0. {
+            0.
+        } else {
+            (1. - exit[i] / death(parent[i])).clamp(0., 1.)
+        };
+    }
+    let branch_data=branches.iter().enumerate().map(|(i,b)|json!({
+        "node":b.node,"id":i,"parent":b.parent,"size":b.size,"birth":b.birth,"death":b.death,"stability":b.stability,"selected":owners[i]==i+1
+    })).collect::<Vec<_>>();
+    (
+        labels,
+        json!({"branches":branch_data,"parent":parent,"exit":exit,"membership":p,"outlier":outlier}),
+    )
+}
+
+fn summarize(rows: &Rows, raw: &[usize]) -> Value {
+    let n = rows.len();
+    let cols = rows[0].len();
+    let mut ids = vec![vec![]; n + 1];
+    for (i, &g) in raw.iter().enumerate() {
+        ids[g].push(i);
+    }
+    let mut groups = ids.drain(1..).filter(|g| !g.is_empty()).collect::<Vec<_>>();
+    groups.sort_by_key(|g| (std::cmp::Reverse(g.len()), g[0]));
+    let mut values = vec![0; n];
+    let mut centers = vec![];
+    let mut within = vec![];
+    let stats = |slots: &[usize]| {
+        let mut center = vec![0.; cols];
+        for &i in slots {
+            for (mean, &x) in center.iter_mut().zip(&rows[i]) {
+                *mean += x / slots.len() as f64;
+            }
+        }
+        let sum = slots
+            .iter()
+            .map(|&i| super::squared(&center, &rows[i]))
+            .sum::<f64>();
+        (center, sum)
+    };
+    for (g, slots) in groups.iter().enumerate() {
+        for &i in slots {
+            values[i] = g + 1;
+        }
+        let (center, sum) = stats(slots);
+        centers.push(center);
+        within.push(sum);
+    }
+    let total = stats(&groups.iter().flatten().copied().collect::<Vec<_>>()).1;
+    let wss = within.iter().sum::<f64>();
+    let fit = if total > 0. {
+        Some(1. - wss / total)
+    } else {
+        None
+    };
+    json!({"values":values,"groups":groups,"noise":ids[0],"centers":centers,"within":within,
+        "metrics":{"totalSS":total,"withinSS":wss,"fit":fit,"sizes":groups.iter().map(Vec::len).collect::<Vec<_>>(),"noise":ids[0].len()}})
+}
+
+pub(crate) fn run(ds: &Dataset, x: &[String], opts: &Value) -> Result<Value, String> {
+    let o: Options = serde_json::from_value(opts.clone()).map_err(|e| e.to_string())?;
+    let n = ds.keys.len();
+    let heat = o.method == Method::Heat;
+    if !(2..=5000).contains(&n) || (n as u64).pow(2) * x.len().max(2) as u64 > 200_000_000 {
+        return Err(
+            "Use 2–5,000 observations and at most 200 million pairwise coordinate comparisons."
+                .into(),
+        );
+    }
+    if !heat && !(1..=n).contains(&o.min_pts)
+        || matches!(o.method, Method::Star | Method::Hdbscan) && !(2..=n).contains(&o.min_size)
+    {
+        return Err("Minimum points must be 1–n and minimum cluster size 2–n.".into());
+    }
+    if !matches!(o.distance.as_str(), "euclidean" | "manhattan")
+        || !matches!(o.selection.as_str(), "eom" | "leaf")
+        || !(o.alpha > 0. && o.alpha.is_finite())
+    {
+        return Err("Check distance, cluster selection and positive alpha.".into());
+    }
+    if heat
+        && (o.distance != "euclidean"
+            || !matches!(o.transform, Transform::Raw)
+            || ds
+                .geometries
+                .iter()
+                .any(|g| !matches!(g, Geometry::Point(_))))
+    {
+        return Err("Heat Map requires a point layer with raw planar coordinates.".into());
+    }
+    let rows = inputs(ds, x, &o)?;
+    if heat && rows[0].len() != 2 {
+        return Err("Select projected X and Y.".into());
+    }
+    let d = |i: usize, j: usize| {
+        if o.distance == "euclidean" {
+            super::squared(&rows[i], &rows[j]).sqrt()
+        } else {
+            rows[i]
+                .iter()
+                .zip(&rows[j])
+                .map(|(a, b)| (a - b).abs())
+                .sum::<f64>()
+        }
+    };
+    let mut nearest = f64::default();
+    let mut core = vec![];
+    let mut dist = Vec::with_capacity(n);
+    for i in 0..n {
+        dist.clear();
+        let mut min = f64::INFINITY;
+        for j in 0..n {
+            let v = d(i, j);
+            if !v.is_finite() {
+                return Err("Choose variables with finite distances.".into());
+            }
+            if i != j {
+                min = min.min(v);
+            }
+            dist.push(v);
+        }
+        nearest = nearest.max(min);
+        if !heat {
+            core.push(*dist.select_nth_unstable_by(o.min_pts - 1, f64::total_cmp).1);
+        }
+    }
+    let radius = o.radius.unwrap_or(nearest);
+    if o.method != Method::Heat && o.method != Method::Hdbscan && o.alpha != 1. {
+        return Err("Alpha only applies to HDBSCAN.".into());
+    }
+    if o.method != Method::Hdbscan && (!radius.is_finite() || radius < 0.) {
+        return Err("Use a nonnegative distance threshold.".into());
+    }
+    if heat {
+        let widths = if o.core_field.is_empty() {
+            vec![radius; n]
+        } else {
+            ds.numeric(&o.core_field)
+        };
+        if widths.iter().any(|v| !v.is_finite() || *v < 0.) {
+            return Err("Select a complete, nonnegative core distance variable.".into());
+        }
+        let counts = (0..n)
+            .map(|i| (0..n).filter(|&j| d(i, j) <= widths[i]).count())
+            .collect::<Vec<_>>();
+        return Ok(
+            json!({"points":rows,"counts":counts,"widths":widths,"radius":radius,"bandwidth":nearest}),
+        );
+    }
+    let mut audit = Value::Null;
+    let mut edges = vec![];
+    let mut nodes = vec![];
+    let raw = if o.method == Method::Dbscan {
+        classic(&core, radius, &d)
+    } else {
+        edges = mst(&core, &d, o.alpha);
+        let (tree, sizes) = tree(&edges);
+        nodes = tree;
+        if o.method == Method::Star {
+            star(n, &edges, radius, o.min_size)
+        } else {
+            let (labels, details) = hierarchy(&nodes, &sizes, &o);
+            audit = details;
+            labels
+        }
+    };
+    let mut result = summarize(&rows, &raw);
+    if o.method != Method::Hdbscan {
+        let mut links = vec![];
+        let mut count = 0;
+        for i in 0..n {
+            for j in 0..i {
+                if d(i, j) <= radius {
+                    count += 1;
+                    if count <= 5000 {
+                        links.push((i, j));
+                    }
+                }
+            }
+        }
+        result["graph"] = json!({"count":count,"links":links});
+    }
+    result["radius"] = json!(radius);
+    result["bandwidth"] = json!(nearest);
+    result["core"] = json!(core);
+    result["edges"] = json!(edges);
+    result["tree"] = json!(nodes);
+    result["hierarchy"] = audit;
+    result["points"] = json!(rows);
+    Ok(result)
+}

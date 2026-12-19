@@ -1,12 +1,15 @@
 import { Connect } from '../shared/Connect.jsx';
 import commands from '../shared/commands.json';
-const labels = Object.assign({ MAP: 'Maps and Rates' }, ...Object.values(commands));
+const labels = Object.assign({ MAP: 'Maps and Rates', 'pair-menu':'Spatial Correlogram and Distance Scatter Plot' }, ...Object.values(commands));
 import box from '../../assets/icons/32x32/14.png';
 import matrix from '../../assets/icons/32x32/16.png';
 import bubble from '../../assets/icons/32x32/17.png';
 import three from '../../assets/icons/32x32/18.png';
 import pcp from '../../assets/icons/32x32/19.png';
 import conditional from '../../assets/icons/32x32/20.png';
+import correlogram from '../../assets/icons/32x32/22.png';
+import lisa from '../../assets/icons/32x32/23.png';
+import moran from '../../assets/icons/32x32/21.png';
 import time from '../../assets/icons/32x32/25.png';
 import averages from '../../assets/icons/32x32/26.png';
 import regression from '../../assets/icons/32x32/27.png';
@@ -89,6 +92,9 @@ function Toolbar() {
                 ['3d', '3D', three],
                 ['pcp', 'PCP', pcp],
                 ['conditional', 'Conditional', conditional],
+                ['moran-menu','Moran',moran],
+                ['lisa-menu','LISA',lisa],
+                ['pair-menu','Dist.',correlogram],
                 ['clusters', 'Clusters', clusters],
                 ['time', 'Time', time],
                 ['averages', 'Averages', averages],
@@ -101,10 +107,10 @@ function Toolbar() {
         ].map(([id, name, icon]) => (
           <button
             key={id}
-            title={labels[id] || name}
+            title={id==='lisa-menu'?'Cluster Maps':id==='moran-menu'?'Moran Scatter Plot':id==='pair-menu'?'Spatial Correlogram':labels[id] || name}
             aria-label={labels[id] || name}
             id={id}
-            aria-haspopup={['conditional', 'clusters'].includes(id) ? 'menu' : undefined}
+            aria-haspopup={['conditional', 'clusters','pair-menu','moran-menu','lisa-menu'].includes(id) ? 'menu' : undefined}
             disabled={!s || s.bench || (id === 'UNDO' && !s.undo)}
             onClick={() =>
               id === 'OPEN' ? showConnect(true) :

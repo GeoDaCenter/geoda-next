@@ -1,0 +1,296 @@
+import React,{useState,useMemo} from 'react';
+import {RegionFields,regionInputs,regionStyle} from './Spatial21.jsx';
+import {Regions,swatch} from './Advanced.jsx';
+import {useMapBrush} from './Brush.jsx';
+import {Dendrogram,distances,transforms} from './Hierarchy18.jsx';
+
+const bankFields='CAPRAT13 Z_13 LIQASS_13 NPL_13 LLP_13 INTR_13 DEPO_13 EQLN_13 SERV_13 EXPE_13'.split(' ');
+const methods={heat:'Heat Map',dbscan:'DBSCAN',star:'DBSCAN*',hdbscan:'HDBSCAN'};
+const palette=i=>i?swatch(i-1):'#93a6b7';
+const mode=e=>e.shiftKey?'add':e.ctrlKey||e.metaKey?'toggle':'replace';
+const hi='#ff6313';
+const labels={CL:'Cluster ID',HDB_CORE:'Core distance',HDB_PVAL:'Membership probability',HDB_OUT:'GLOSH outlier score',
+  V1s:'MDS dimension 1',V2s:'MDS dimension 2',HEAT_N:'Neighbors including self'};
+const fmt=v=>v==null?'—':v.toFixed(6);
+const pointMap=data=>data.geometry?.every(g=>g?.type==='Point');
+const isBanks=data=>['XKM','YKM','COORD_X','COORD_Y'].every(f=>Object.hasOwn(data.columns,f));
+const isMds=data=>bankFields.every(f=>Object.hasOwn(data.columns,f));
+const style=regionStyle+`
+.region21 .d30-choices{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}
+.region21 .d30-choices button{padding:4px 7px;font-size:12px}
+.region21 .d30-choices button[aria-pressed=true]{border-color:#ff7417;background:#fff1dc}
+.region21 .d30-choices i{width:9px;height:9px;border-radius:2px;display:inline-block;margin-right:4px}
+.region21 .d30-maps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr));gap:12px}
+.region21 .d30-maps section{min-width:0}.region21 .d30-maps svg{display:block;background:#fff;width:100%;max-height:440px}
+.region21 .d30-maps [data-slot],.region21 [data-branch],.region21 .md-tree path{cursor:pointer}
+.region21 .d30-maps h3{font-size:13px;color:#375470;margin:4px 0}
+.region21 .d30-panel{background:white;border-radius:6px;padding:10px;margin-top:10px}
+.region21 .d30-panel svg{width:100%;display:block}.region21 .d30-save label{display:grid;grid-template-columns:1fr 120px;align-items:center}
+.region21 .d30-save span{display:flex;gap:6px;align-items:center}.region21 .md-tree {max-height:680px}
+.region21 input[type=checkbox]{width:auto;vertical-align:middle}.region21 input[type=color]{padding:2px}
+.region21 .d30-summary{font-size:14px;padding:10px 0;color:#21526c;font-variant-numeric:tabular-nums}`;
+
+function pair(data){
+  const names=Object.keys(data.columns);
+  if(isBanks(data))return ['XKM','YKM'];
+  return names.includes('x')&&names.includes('y')?['x','y']:names.slice(0,2);
+}
+function zone(data){
+  if(!pointMap(data))return null;
+  const [x,y]=data.geometry[0].coordinates;
+  return y>84||y< -80?3857:(y<0?32700:32600)+Math.min(60,Math.floor((x+180)/6)+1);
+}
+export function densitySettings(kind,data){
+  const bank=isBanks(data),heat=kind==='heat30',hdb=kind==='hdbscan30';
+  const n=data.keys.length;
+  return {method:heat?'heat':hdb?'hdbscan':'dbscan',source:heat&&!bank?'points':'fields',
+    transform:heat||bank?'raw':'zscore',distance:'euclidean',radius:bank&&!hdb&&!heat?124.66:'',
+    minSize:Math.min(10,n),minPts:Math.min(hdb?10:4,n),selection:'eom',allowSingle:false,
+    alpha:1,legacyScores:false,coreField:''};
+}
+export function densitySpec(o,fields,data){
+  const {method,minPts,minSize,distance,transform,selection,alpha,allowSingle,legacyScores,coreField}=o;
+  const options={method,distance,transform};
+  if(method!=='heat')options.minPts=minPts;
+  if(method==='star'||method==='hdbscan')options.minSize=minSize;
+  if(method!=='hdbscan'&&o.radius!=='')options.radius=+o.radius;
+  if(method==='hdbscan')Object.assign(options,{selection,alpha,allowSingle,legacyScores});
+  if(method==='heat')options.coreField=coreField;
+  const x=o.source==='points'?[]:fields;
+  if(o.source==='points'){
+    if(!pointMap(data))throw Error('Choose a point layer to use projected point coordinates.');
+    options.epsg=zone(data);
+  }
+  if(o.source==='mds')options.mds=true;
+  return {model:'cluster_tool',method:'density30',x,options};
+}
+
+export function densityValues(r,mds){
+  if(r.counts)return {HEAT_N:r.counts};
+  const fields={CL:r.values};
+  if(r.hierarchy)Object.assign(fields,{HDB_CORE:r.core,HDB_PVAL:r.hierarchy.membership,HDB_OUT:r.hierarchy.outlier});
+  if(mds)Object.assign(fields,{V1s:r.points.map(v=>v[0]),V2s:r.points.map(v=>v[1])});
+  return fields;
+}
+function Save({result:r,mds,data,run}){
+  const values=densityValues(r,mds),fields=Object.keys(values);
+  const [names,set]=useState(Object.fromEntries(fields.map(v=>[v,v])));
+  const [busy,wait]=useState(false),[error,fail]=useState(''),[saved,complete]=useState('');
+  const [checks,tick]=useState(fields);
+  async function save(){
+    wait(true);fail('');
+    try{
+      if(new Set(checks.map(k=>names[k].trim().toLowerCase())).size!==checks.length)throw Error('Choose distinct field names.');
+      const fields=checks.map(k=>({field:names[k].trim(),values:values[k]}));
+      await run({model:'save_mds',keys:data.keys,fields});
+      complete(fields.map(f=>f.field).join(', '));
+    }catch(e){fail(e.message)}finally{wait(false)}
+  }
+  return <details className="d30-save d30-panel">
+    <summary>Save Results to Table</summary>
+    {fields.map(k=><label key={k}>
+      <span><input type="checkbox" checked={checks.includes(k)} onChange={e=>tick(e.target.checked?[...checks,k]:checks.filter(x=>x!==k))}/>{labels[k]}</span>
+      <input data-density-field={k} value={names[k]} disabled={!checks.includes(k)} onChange={e=>set({...names,[k]:e.target.value})}/>
+    </label>)}
+    <button data-density-save="" disabled={busy||!checks.length||checks.some(k=>!names[k].trim())} onClick={save}>Save / Show Map</button>
+    {saved&&<p role="status">Saved {saved}</p>}{error&&<p role="alert">{error}</p>}
+  </details>;
+}
+function layout(points){
+  const x=points.map(p=>p[0]),y=points.map(p=>p[1]);
+  const left=Math.min(...x),right=Math.max(...x),bottom=Math.min(...y),top=Math.max(...y);
+  const scale=300/(Math.max(right-left,top-bottom)||1);
+  return {xy:points.map(([a,b])=>[175+(a-(right+left)/2)*scale,175-(b-(top+bottom)/2)*scale]),scale};
+}
+function Points({data,result:r,selected,layer,color,opacity,graph,show,...link}){
+  const {xy,scale}=useMemo(()=>layout(r.points),[r.points]);
+  const brush=useMapBrush(xy,link);
+  const heat=!!r.counts;
+  const widths=heat?r.widths:layer==='core'?r.core:null;
+  return <svg data-plane="" {...brush.bind} viewBox="0 0 350 350" aria-label={heat?'Uniform kernel heat map':'Density clusters'}>
+    {show&&widths&&<g pointerEvents="none">
+      {xy.map(([x,y],i)=><circle key={i} cx={x} cy={y} r={Math.min(600,widths[i]*scale)}
+        fill={heat?color:palette(r.values[i])} opacity={opacity}/>)}
+    </g>}
+    {graph&&r.graph&&<g stroke="#698394" strokeOpacity=".4" strokeWidth=".55" pointerEvents="none">
+      {r.graph.links.map(([i,j],g)=><line key={g} x1={xy[i][0]} y1={xy[i][1]} x2={xy[j][0]} y2={xy[j][1]}/>)}
+    </g>}
+    {xy.map(([x,y],i)=>{
+      const active=selected.has(i),g=r.values?.[i];
+      const strength=r.hierarchy?.[layer]?.[i];
+      return <circle key={i} data-slot={i} cx={x} cy={y} r={active?3.1:heat?1.6:g?2.5:1.9}
+        opacity={active?1:(selected.size?.45:1)*(strength==null?1:.13+.87*strength)}
+        fill={active?hi:heat?'#172638':palette(g)} stroke={active?'#743814':'#fff'} strokeWidth=".35"
+        onClick={e=>link.onSelect([i],mode(e))}>
+        <title>{data.keys[i]+' · '+(heat?r.counts[i]+' points':(g?'Cluster '+g:'Noise')+' · core '+fmt(r.core[i]))+
+          (strength!=null?' · '+layer+' '+fmt(strength):'')}</title>
+      </circle>;
+    })}
+    {brush.overlay}
+  </svg>;
+}
+function Parallel({data,fields,result:r,selected,onSelect}){
+  const cols=fields.map(f=>data.columns[f]),y=j=>14+j*19;
+  const xs=cols.map(a=>{const lo=Math.min(...a),width=Math.max(...a)-lo||1;return v=>112+(v-lo)*365/width;});
+  const values=r.values.map((_,i)=>i).sort((a,b)=>Number(selected.has(a))-Number(selected.has(b)));
+  return <details className="d30-panel" open><summary>Parallel Coordinate Plot · input attributes</summary>
+    <svg data-density-pcp="" viewBox={'0 0 500 '+(fields.length*19+10)}>
+      {fields.map((f,j)=><g key={f}><text x={4} y={y(j)+4} fontSize={11}>{f}</text>
+        <path d={'M112 '+y(j)+'H477'} stroke="#9eaebc"/></g>)}
+      {values.map(i=><polyline key={i} data-slot={i} points={cols.map((a,j)=>xs[j](a[i])+','+y(j)).join(' ')}
+        stroke={selected.has(i)?hi:palette(r.values[i])} strokeWidth={selected.has(i)?1.7:.85}
+        opacity={selected.has(i)?1:selected.size?.08:.42} fill="none" style={{cursor:'pointer'}}
+        onClick={e=>onSelect([i],mode(e))}><title>{data.keys[i]}</title></polyline>)}
+    </svg>
+  </details>;
+}
+function Condensed({result:r,selected,onSelect}){
+  const {branches,parent}=r.hierarchy;
+  const depth=Math.max(...branches.map(b=>b.death))||1;
+  const step=Math.min(44,710/branches.length);
+  const branchesX=i=>18+step*(i+.5);
+  const y=v=>222-204*(v/depth);
+  const hits=Array.from(branches,()=>[]);
+  parent.forEach((p,i)=>{for(;;){hits[p].push(i);if(!p)break;p=branches[p].parent;}});
+  return <details open className="d30-panel"><summary>Condensed Tree · λ</summary>
+    <small>Each column shows the life of a branch. Select a bar to brush its members. Ovals mark the retained clusters.</small>
+    <svg data-condensed="" viewBox={'0 0 '+(step*branches.length+40)+' 240'}>
+      {branches.map((b,i)=>i?<path key={i} d={'M'+branchesX(b.parent)+' '+y(b.birth)+'H'+branchesX(i)}
+        stroke="#8aa8b8" fill="none"/>:null)}
+      {branches.map((b,i)=>{
+        const x=branchesX(i),active=hits[i].some(id=>selected.has(id));
+        const w=Math.max(1,step*.8*Math.sqrt(b.size/r.values.length));
+        return <g key={i} data-branch={i} data-retained={b.selected} onClick={e=>onSelect(hits[i],mode(e))}>
+          <rect x={x-w/2} width={w} y={y(b.death)} height={Math.max(2,y(b.birth)-y(b.death))}
+            rx="1" fill={active?hi:'#307990'}/>
+          {b.selected&&<ellipse cx={x} cy={(y(b.death)+y(b.birth))/2} rx={step*.47}
+            ry={Math.max(5,(y(b.birth)-y(b.death))/2+3)} fill="transparent" strokeWidth={2} stroke={palette(r.values[hits[i][0]])}/>}
+          <title>{b.size+' observations · stability '+fmt(b.stability)+' · λ '+fmt(b.birth)+'–'+fmt(b.death)}</title>
+        </g>;
+      })}
+    </svg>
+  </details>;
+}
+
+export function DensityResults({data,result:r,o,fields,run,selected,onSelect,onPreview,onCancel,recut}){
+  const [layer,switchLayer]=useState('cluster'),[color,tint]=useState('#1262d8'),[show,setShow]=useState(true);
+  const [opacity,alpha]=useState(.05),[graph,setGraph]=useState(false);
+  const active=new Set(selected),link={selected:active,onSelect,onPreview,onCancel};
+  const heat=o.method==='heat',hdb=o.method==='hdbscan';
+  const cluster=(slots,name,index)=><button key={name} data-density-group={index} disabled={!slots.length}
+    aria-pressed={slots.length>0&&active.size===slots.length&&slots.every(i=>active.has(i))} onClick={e=>onSelect(slots,mode(e))}>
+    <i style={{background:palette(index)}}/>{name} ({slots.length})</button>;
+  const high=heat?Math.max(...r.counts):0;
+  const slots=fn=>r.values.flatMap((g,i)=>fn(g,i)?[i]:[]);
+  return <>
+    {heat?<div className="d30-summary">Max-min bandwidth · <strong data-bandwidth={r.bandwidth}>{fmt(r.bandwidth)}</strong>
+      {'　'}Peak neighbors · <strong data-peak={high}>{high}</strong>
+      {'　'}<button data-peak-select="" onClick={e=>onSelect(r.counts.flatMap((v,i)=>v===high?[i]:[]),mode(e))}>Select peak</button></div>:
+      <div className="d30-summary" data-density-summary={JSON.stringify(r.metrics)}>
+        {r.groups.length} clusters · {r.noise.length} noise · BSS / TSS <strong>{fmt(r.metrics.fit)}</strong></div>}
+    {!heat&&<div className="d30-choices">
+      {r.groups.map((slots,i)=>cluster(slots,'C'+(i+1),i+1))}
+      {cluster(r.noise,'Noise',0)}
+      {o.method==='dbscan'&&<>
+        <button onClick={e=>onSelect(slots((g,i)=>g&&r.core[i]<=r.radius),mode(e))}>Core</button>
+        <button onClick={e=>onSelect(slots((g,i)=>g&&r.core[i]>r.radius),mode(e))}>Border</button>
+      </>}
+    </div>}
+    {hdb&&<label>Display
+      <select value={layer} data-density-layer="" onChange={e=>switchLayer(e.target.value)}>
+        <option value="cluster">Cluster Map</option><option value="membership">Membership probability</option>
+        <option value="outlier">GLOSH outlier score</option><option value="core">Heat Map · core distance</option>
+      </select>
+    </label>}
+    {(heat||layer==='core')&&<div className="top21">
+      <label><input type="checkbox" checked={show} onChange={e=>setShow(e.target.checked)}/> Display Heat Map</label>
+      {heat&&<label>Change Fill Color<input type="color" value={color} onChange={e=>tint(e.target.value)}/></label>}
+      <label>Change Transparency · {(1-opacity).toFixed(2)}<input type="range" step=".01" min="0" max="1" value={1-opacity} onChange={e=>alpha(1-Number(e.target.value))}/></label>
+    </div>}
+    {r.graph&&<label><input type="checkbox" checked={graph} onChange={e=>setGraph(e.target.checked)}/>
+      Connectivity graph · {r.graph.count} edges{r.graph.count>5000?' (first 5,000 displayed)':''}</label>}
+    <div className="d30-maps">
+      {r.points[0].length===2&&<section><h3>{heat?'Heat Map':o.source==='mds'?'MDS · V1s × V2s':'Clustering coordinates'}</h3>
+        <Points {...{data,result:r,layer,color,opacity,graph,show,...link}}/></section>}
+      {!heat&&(o.source==='mds'||o.source==='fields')&&<section><h3>Cluster Map</h3>
+        <Regions {...{data,values:r.values,mode,...link}}/></section>}
+    </div>
+    {o.source==='mds'&&<Parallel {...{fields,result:r,data,selected:active,onSelect}}/>}
+    {r.tree?.length>0&&<details className="d30-panel" open><summary>Mutual reachability · {r.tree.length} merges</summary>
+      <Dendrogram {...link} result={{n:r.values.length,merges:r.tree,labels:r.values,k:r.groups.length}}
+        keys={data.keys} dot={palette} highlight={hi} mode={mode}
+        distanceCut={o.method==='star'?r.radius:undefined} onDistance={recut}/>
+    </details>}
+    {hdb&&<Condensed result={r} selected={active} onSelect={onSelect}/>}
+    {!heat&&<details className="d30-panel"><summary>Summary · cluster centers and within-cluster sum of squares</summary>
+      <p>Noise excluded · Within SS {fmt(r.metrics.withinSS)} · Total SS {fmt(r.metrics.totalSS)}</p>
+      <div style={{overflow:'auto'}}><table><thead><tr><th>Cluster</th><th>N</th>
+        {(o.source==='mds'?['V1s','V2s']:o.source==='points'?['X','Y']:fields).map(c=><th key={c}>{c}</th>)}<th>Within SS</th>
+      </tr></thead><tbody>{r.centers.map((row,i)=><tr key={i}><td>{i+1}</td><td>{r.groups[i].length}</td>
+        {row.map((v,j)=><td key={j}>{fmt(v)}</td>)}<td>{fmt(r.within[i])}</td></tr>)}</tbody></table></div>
+    </details>}
+    <Save {...{data,run,result:r,mds:o.source==='mds'}}/>
+  </>;
+}
+
+export function Density30({kind,data,run,onClose,selected,...link}){
+  const heat=kind==='heat30',hdb=kind==='hdbscan30',bank=isBanks(data),cols=Object.keys(data.columns),n=data.keys.length;
+  const [o,set]=useState(()=>densitySettings(kind,data));
+  const [fields,choose]=useState(()=>heat&&bank?['COORD_X','COORD_Y']:pair(data));
+  const [result,show]=useState(null),[error,fail]=useState(''),[busy,wait]=useState(false);
+  const patch=p=>{show(null);fail('');set({...o,...p});};
+  const {select,numeric}=regionInputs(o,p=>{patch(p.source?{...p,radius:''}:p);if(p.source==='mds'&&isMds(data))choose(bankFields);});
+  function preset(p,chosen=pair(data)){choose(chosen);patch({...densitySettings(kind,data),...p});}
+  async function submit(next){
+    if(busy)return;
+    wait(true);fail('');
+    try{
+      const r=await run(densitySpec(next,fields,data));set(next);show(r);
+    }catch(err){fail(err.message)}finally{wait(false)}
+  }
+  const check=(key,text)=><label><input type="checkbox" checked={o[key]} onChange={e=>patch({[key]:e.target.checked})}/> {text}</label>;
+  return <div className="region21"><style>{style}</style>
+    <form onSubmit={e=>{e.preventDefault();submit(o);}}><h2>{heat?'Heat Map Bandwidth Setup':hdb?'HDBSCAN Clustering Settings':'DBScan Clustering Settings'}</h2>
+      <fieldset disabled={busy}>
+        {!heat&&!hdb&&select('method','Method',{dbscan:methods.dbscan,star:methods.star})}
+        {select('source','Input Variables',{fields:'Table variables',...(pointMap(data)?{points:'Point coordinates · EPSG '+zone(data)}:{}),...(hdb?{mds:'MDS · SMACOF (Euclidean)'}:{})})}
+        {o.source!=='points'&&<RegionFields columns={cols} fields={fields} change={v=>{choose(v);patch({radius:''});}}/>}
+        {o.source==='mds'&&<small>Standardize the attributes, then fit two dimensions. Transformation below applies to the scores.</small>}
+        {!heat&&<>
+          {select('transform','Transformation',transforms)}{select('distance','Distance Function',distances)}
+          {numeric('minPts','Min Points',1,n)}
+          {o.method!=='dbscan'&&numeric('minSize','Min Cluster Size',2,n)}
+        </>}
+        {heat&&select('coreField','Specify Core Distance',{'':'Uniform bandwidth',...Object.fromEntries(cols.map(c=>[c,c]))})}
+        {!hdb&&!o.coreField&&<label>{heat?'Bandwidth':'Distance Threshold (epsilon)'}
+          <input type="number" data-radius="" min="0" step="any" value={o.radius} placeholder="Auto · max-min" onChange={e=>patch({radius:e.target.value})}/>
+          <small>Leave empty for max-min distance{result?' · '+fmt(result.bandwidth):''}</small>
+        </label>}
+        {hdb&&<>
+          {select('selection','Cluster Selection Method',{eom:'Excess of Mass',leaf:'Leaf'})}
+          {numeric('alpha','Alpha',.0001,100,'any')}
+          {check('allowSingle','Allow Single Cluster')}
+          {check('legacyScores','GeoDa legacy scores')}
+          <small>Legacy scoring uses zero for the last branch’s maximum density. This may change membership probabilities and outlier scores.</small>
+        </>}
+        {bank&&<div className="d30-choices">
+          {heat?<button type="button" data-density-preset="heat" onClick={()=>preset({radius:73000},['COORD_X','COORD_Y'])}>73,000 m</button>:
+           hdb?<><button type="button" data-density-preset="banks" onClick={()=>preset({})}>XKM × YKM · 10 / 10</button>
+            {isMds(data)&&<button type="button" data-density-preset="mds" onClick={()=>preset({source:'mds',minSize:7,minPts:7},bankFields)}>MDS · 7 / 7</button>}</>:
+           [['dbscan',124.66,4],['dbscan',50,10],['dbscan',50,8],['star',50,10],['star',73,10]].map(([method,radius,minPts])=>
+             <button key={method+radius+'-'+minPts} type="button" data-density-preset={method+radius+'-'+minPts}
+                onClick={()=>preset({method,radius,minPts,minSize:minPts})}>{methods[method]} · {radius} km · {minPts}</button>)}
+        </div>}
+        <div className="top21"><button type="submit" disabled={o.source!=='points'&&!fields.length}>{busy?'Computing…':'Run'}</button>
+          <button type="button" onClick={onClose}>Close</button></div>
+      </fieldset>
+      {error&&<p role="alert">{error}</p>}
+    </form>
+    <article><div className="top21"><strong>{n} observations · {selected.length} selected</strong>
+      <button onClick={()=>link.onSelect([],'replace')}>Clear selection</button></div>
+      {result?<DensityResults {...{data,o,fields,result,selected,run,...link}} recut={radius=>submit({...o,radius})}/>:
+        <p>{heat?'Uniform circles use the same units as the coordinates. Select a core distance field to vary the radius by observation.':
+          'Select an input and run to inspect the clusters. Noise is shown in gray. Select a cluster or brush the points to update linked views.'}</p>}
+    </article>
+  </div>;
+}

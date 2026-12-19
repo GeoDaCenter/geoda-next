@@ -6,6 +6,10 @@ use crate::{
 use serde::Deserialize;
 use serde_json::{json, Value};
 
+#[path = "sampling23.rs"]
+mod sampling;
+type Distance<'a> = dyn Fn(usize, usize) -> f64 + 'a;
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct Config {
@@ -17,6 +21,10 @@ struct Config {
     centroid: Option<u32>,
     initialization: Option<String>,
     seed: Option<u64>,
+    method: Option<String>,
+    samples: Option<usize>,
+    sampling: Option<f64>,
+    keep_medoids: Option<bool>,
 }
 
 fn assign(d: &[Vec<f64>], medoids: &[usize]) -> Vec<(usize, f64, f64)> {
@@ -104,7 +112,7 @@ fn lab(d: &[Vec<f64>], k: usize, rng: &mut Sampler) -> Result<Vec<usize>, String
 
 fn summary(
     z: &[Vec<f64>],
-    d: &[Vec<f64>],
+    d: &Distance<'_>,
     sets: &[Vec<usize>],
     order: &[usize],
     medoids: &[usize],
@@ -113,13 +121,18 @@ fn summary(
     let n = z.len();
     let p = z[0].len();
     let first = (0..n)
-        .min_by(|&i, &j| {
-            d[i].iter()
-                .sum::<f64>()
-                .total_cmp(&d[j].iter().sum::<f64>())
-        })
-        .unwrap();
-    let distance = |i: usize, j: usize| if city { d[i][j] * d[i][j] } else { d[i][j] };
+        .map(|i| (i, (0..n).map(|j| d(i, j)).sum::<f64>()))
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .unwrap()
+        .0;
+    let distance = |i: usize, j: usize| {
+        let v = d(i, j);
+        if city {
+            v * v
+        } else {
+            v
+        }
+    };
     let ss = |ids: &[usize]| {
         (0..p)
             .map(|col| {
@@ -230,13 +243,35 @@ fn fit(
 pub(super) fn run(ds: &Dataset, fields: &[String], opts: &Value) -> Result<Value, String> {
     let c: Config = serde_json::from_value(opts.clone()).map_err(|e| e.to_string())?;
     let n = ds.keys.len();
-    if !(2..=3000).contains(&n)
+    let sampled = match c.method.as_deref() {
+        Some("clara" | "clarans") => true,
+        Some("pam") | None
+            if c.samples.is_none() && c.sampling.is_none() && c.keep_medoids.is_none() =>
+        {
+            false
+        }
+        _ => {
+            return Err(
+                "Select FastPAM, FastCLARA or FastCLARANS and the corresponding parameters.".into(),
+            )
+        }
+    };
+    if !(2..=if sampled { 10000 } else { 3000 }).contains(&n)
         || !(2..=n.min(64)).contains(&c.k)
         || !(1..=1000).contains(&c.iterations)
-        || n * n * (c.k + c.iterations + fields.len()) > 800_000_000
+        || (n as u64).pow(2)
+            * (if sampled {
+                fields.len().max(2)
+            } else {
+                c.k + c.iterations + fields.len()
+            }) as u64
+            > 800_000_000
         || !matches!(c.distance.as_str(), "euclidean" | "manhattan")
         || !matches!(c.fast_swap.as_str(), "on" | "off")
     {
+        if sampled {
+            return Err("Choose 2–10,000 records and 2–64 clusters. Reduce variables if exact global distances exceed the work budget.".into());
+        }
         return Err("FastPAM needs 2–3,000 rows, 2–64 clusters and 1–1,000 iterations. Reduce the number of iterations or variables for a large sample.".into());
     }
     let mut coordinates: Vec<[f64; 2]> = Vec::new();
@@ -260,42 +295,58 @@ pub(super) fn run(ds: &Dataset, fields: &[String], opts: &Value) -> Result<Value
     } else {
         transform(ds, fields, &c.transform)?
     };
-    let mut d = vec![vec![0.; n]; n];
-    for i in 0..n {
-        for j in 0..i {
-            // GeoDa cluster.cpp's two equal-weight dissimilarities.
-            let v = if c.distance == "euclidean" {
-                z[i].iter()
-                    .zip(&z[j])
-                    .map(|(a, b)| (a - b) * (a - b))
-                    .sum::<f64>()
-            } else {
-                z[i].iter()
-                    .zip(&z[j])
-                    .map(|(a, b)| (a - b).abs())
-                    .sum::<f64>()
-                    .sqrt()
-            };
-            if !v.is_finite() {
-                return Err("Choose columns with finite pairwise distances".into());
-            }
-            d[i][j] = v;
-            d[j][i] = v;
+    let distance = |i: usize, j: usize| {
+        if c.distance == "euclidean" {
+            z[i].iter()
+                .zip(&z[j])
+                .map(|(a, b)| (a - b) * (a - b))
+                .sum::<f64>()
+        } else {
+            z[i].iter()
+                .zip(&z[j])
+                .map(|(a, b)| (a - b).abs())
+                .sum::<f64>()
+                .sqrt()
         }
-    }
-    let init = match c.initialization.as_deref() {
-        Some("lab") => Some(lab(
-            &d,
-            c.k,
-            &mut Sampler::new(c.seed.unwrap_or(123456789)),
-        )?),
-        Some("build") | None => None,
-        _ => return Err("Select LAB or BUILD initialization.".into()),
     };
-    let (centers, cost, swaps) = fit(&d, c.k, c.iterations, c.fast_swap == "on", init)?;
+    let (centers, swaps, details) = if sampled {
+        sampling::run(&c, n, &distance)?
+    } else {
+        let mut d = vec![vec![0.; n]; n];
+        for i in 0..n {
+            for j in 0..i {
+                // GeoDa cluster.cpp's two equal-weight dissimilarities.
+                let v = distance(i, j);
+                if !v.is_finite() {
+                    return Err("Choose columns with finite pairwise distances".into());
+                }
+                d[i][j] = v;
+                d[j][i] = v;
+            }
+        }
+        let init = match c.initialization.as_deref() {
+            Some("lab") => Some(lab(
+                &d,
+                c.k,
+                &mut Sampler::new(c.seed.unwrap_or(123456789)),
+            )?),
+            Some("build") | None => None,
+            _ => return Err("Select LAB or BUILD initialization.".into()),
+        };
+        let (centers, _, swaps) = fit(&d, c.k, c.iterations, c.fast_swap == "on", init)?;
+        (centers, swaps, Value::Null)
+    };
+    let groups = sampling::assign(n, &distance, &centers);
+    let cost = groups.iter().map(|v| v.1).sum::<f64>();
+    if !cost.is_finite() || centers.len() != c.k {
+        return Err("Select columns with finite distances.".into());
+    }
     let mut sets = vec![vec![]; c.k];
-    for (i, (j, _, _)) in assign(&d, &centers).into_iter().enumerate() {
+    for (i, (j, _, _)) in groups.into_iter().enumerate() {
         sets[j].push(i);
+    }
+    if sets.iter().any(Vec::is_empty) {
+        return Err("Reduce k or choose another sample to avoid duplicate medoids.".into());
     }
     let mut order: Vec<_> = (0..c.k).collect();
     order.sort_by_key(|&i| std::cmp::Reverse(sets[i].len()));
@@ -313,8 +364,18 @@ pub(super) fn run(ds: &Dataset, fields: &[String], opts: &Value) -> Result<Value
     }
     groups.push(json!({"label":"Medoids","slots":slots}));
     let mut result = json!({"groups":groups,"values":values,"medoids":slots,"metrics":{"sizes":sizes,"cost":cost,"swaps":swaps}});
-    if c.initialization.is_some() || c.centroid.is_some() {
-        result["distances"] = summary(&z, &d, &sets, &order, &centers, c.distance == "manhattan");
+    if sampled {
+        result["sampling"] = details;
+    }
+    if sampled || c.initialization.is_some() || c.centroid.is_some() {
+        result["distances"] = summary(
+            &z,
+            &distance,
+            &sets,
+            &order,
+            &centers,
+            c.distance == "manhattan",
+        );
         if !coordinates.is_empty() {
             result["coordinatesOfMedoids"] =
                 json!(slots.iter().map(|&id| coordinates[id]).collect::<Vec<_>>());

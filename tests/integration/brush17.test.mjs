@@ -4,6 +4,15 @@ import assert from 'node:assert/strict';
 import {advance,arm,inside,outline} from '../../apps/shared/rectangle.mjs';
 import {popupTemplate,shapes} from '../../apps/shared/Brush17.cjs';
 
+test('§20.2 · Heat Map belongs to the point map menu',()=>{
+  for(const [map,pointLayer] of [[false,true],[true,false],[true,true]]){
+    const called=[];
+    const item=popupTemplate({shape:'rectangle',map,pointLayer},id=>called.push(id)).find(o=>o.label==='Heat Map');
+    item?.click();
+    assert.deepEqual(called,map&&pointLayer?['heat30']:[]);
+  }
+});
+
 const cases=JSON.parse(readFileSync(new URL('brush17-cases.json',import.meta.url)));
 const {features}=JSON.parse(readFileSync(new URL('../../assets/demo/Carjackings.geojson',import.meta.url)));
 

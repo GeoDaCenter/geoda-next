@@ -307,6 +307,9 @@ impl Data {
             })
             .collect();
         let mut info=json!({"layers":layers,"background":self.background,"coverage":self.coverage(),"camera":self.camera});
+        if self.polygons.is_empty() && self.table.dataset().epsg != 0 {
+            info["pointLayer"]=json!(true);
+        }
         if let Some(active)=&self.weights22.active {
             info["activeWeights"]=json!(active);
             info["weightNames"]=json!(self.weights22.entries.iter().map(|e|&e.name).collect::<Vec<_>>());

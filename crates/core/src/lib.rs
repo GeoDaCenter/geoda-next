@@ -20,6 +20,7 @@ pub mod project;
 pub mod projection;
 pub mod regression;
 mod multivariate20;
+mod pairs23;
 mod matrix19;
 mod scatter19;
 mod averages20;
@@ -37,6 +38,9 @@ pub mod weights;
 pub mod weights22;
 pub mod distance22;
 pub mod advanced22;
+pub mod lisa26;
+pub mod lisa27;
+pub mod lisa29;
 pub mod moran23;
 pub mod moran24;
 #[cfg(target_arch = "wasm32")]

@@ -1,0 +1,87 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/16": {
+      "sections": [
+        "1/16.3.1",
+        "1/16.3.2",
+        "1/16.3.2.1",
+        "1/16.3.2.2",
+        "1/16.3.2.3",
+        "1/16.3.2.4",
+        "1/16.4.1",
+        "1/16.4.2",
+        "1/16.5.1.1",
+        "1/16.5.1.2",
+        "1/16.5.1.3",
+        "1/16.6"
+      ],
+      "result": {
+        "n": 570,
+        "permutations": [
+          999,
+          99999
+        ],
+        "cores": 17,
+        "combined": 101,
+        "linked": [
+          40,
+          1,
+          44,
+          230
+        ],
+        "nativeVsWasm": 6479,
+        "legacy": 5704
+      }
+    },
+    "1/17": {
+      "sections": [
+        "1/17.2.1.1",
+        "1/17.2.1.2",
+        "1/17.2.1.3",
+        "1/17.2.2.1",
+        "1/17.2.3.1",
+        "1/17.3.1",
+        "1/17.3.2",
+        "1/17.4.1",
+        "1/17.4.2",
+        "1/17.4.3"
+      ],
+      "result": {
+        "cases": 9,
+        "checks": 29709,
+        "maxError": 8.881784197001252e-16,
+        "selected": [
+          35,
+          59,
+          47,
+          53,
+          52,
+          52
+        ],
+        "medianAxes": [
+          0.16128934034670045,
+          0.17864713214800781
+        ]
+      }
+    }
+  },
+  "negativeControls": 6,
+  "evidence": {
+    "native-visit24": "7aab44cb60a41db314005303a7399a66d90732f3d3dcb76a485b419f6a09606f",
+    "web-visit24": "5e3ee9a3aa5f87de9da5efc4f11fe0c4e6029a801b7485bd011ab686c6cf5b9c",
+    "lisa26": "388188b662069aeeec6929d182f431e3e4932aeb819f2e08a4d51a75f20309c0",
+    "lisa27": "2702eb2f9679cd86e15b759ee743f1dc2a8a7900bd458888865b175f1b073a34"
+  },
+  "screenshots": {
+    "lisa-clusters24": "d482ec8f54cfca048def5e0eff17c62585c10b9a147523aee0286d1a1737a74d",
+    "lisa-conditional24": "a31e5f73d970b6588e84e3505c752bef8b14256b8b1f60f3c310fc7bc1f85b7f",
+    "medianLocal24": "fc19e3c8008e9ee0885808a05207bcbc18c40383d05443950d49bf9670417e8b",
+    "diffLocal24": "d790a1e3b9299c7aba83ba09d8878040148272c17cbfbf4656fd00136b8d24ae",
+    "ebLocal24": "77ea07a5a75b2b07f17af0c8688e1e7a628495c48584dbfae9fa0212fda8ed8a",
+    "gearyLocal24": "21faee48210bcb0fc2c428b95990348e9d12f864c424cb79ac9b0fd6c1980f94",
+    "getis24": "f826a003c2bd1fac5e89bac96b551c6e9aff1c005e55439cdba981087231ecc9",
+    "getisStar24": "34ed34f2edbd33a8db7082c924573e21c34cf5b56dd65a37bfc6c0872195bdc3"
+  }
+}

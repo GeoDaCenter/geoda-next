@@ -1,0 +1,94 @@
+import React,{useMemo,useState} from 'react';
+import {groupOf} from './time20.mjs';
+
+function choices(data,quantile){
+  return Object.keys(data.columns).filter(f=>quantile||data.columns[f].every(v=>v==null||v===0||v===1));
+}
+export function initial29(data,time,kind){
+  if(kind==='joinCo'||kind==='quantileMulti')return [];
+  const names=choices(data,kind==='quantileLocal');
+  const ordered=[...new Set([data.x,data.y,...names].filter(k=>names.includes(k)))];
+  return ordered.slice(0,kind==='joinBi'?2:1);
+}
+export function ready29(kind,fields,options){
+  if(kind==='joinBi'||(kind==='quantileMulti'&&options.noColocation))return fields.length===2;
+  if(kind==='joinCo'||kind==='quantileMulti')return fields.length>=2;
+  return fields.length===1;
+}
+const css=`
+.lisa29{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.lisa29 b{color:#203e58;font-size:13px}
+.lisa29 small{width:100%;color:#41637d}
+.lisa29 .lisa29-list{display:grid;grid-template-columns:minmax(128px,1fr) 34px minmax(160px,1.3fr);gap:6px;align-items:center}
+.lisa29-list .lisa29-buttons{display:grid;gap:4px}
+.lisa29 .lisa29-list select{height:auto;min-height:84px;width:100%;max-width:245px}
+.lisa29 .lisa29-list option{padding:2px 5px}
+.lisa29 .lisa29-quantiles{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+.lisa29 .lisa29-quantiles input[type=text]{width:92px}
+.lisa29 .lisa29-quantiles input[type=number]{width:60px}
+`;
+export function Lisa29({data,time,kind,fields,onChange,options,update}){
+  const quantile=kind.startsWith('quantile');
+  const multi=kind==='quantileMulti'||kind==='joinCo';
+  const names=useMemo(()=>choices(data,quantile),[data.columns,quantile]);
+  const [source,pick]=useState(names[0]||'');
+  const [index,cursor]=useState(0);
+  const [draft,edit]=useState({k:5,at:5,field:'QT1'});
+  const bins=options.quantiles.slice(0,fields.length);
+  const bin=multi?draft:options.quantiles[0];
+  const setBin=next=>multi?edit(next):update({...options,quantiles:[next]});
+  const label=f=>{
+    const group=groupOf(time,f);
+    return group?group.name+' ('+time.labels[group.fields.indexOf(f)]+')':f;
+  };
+  const valid=Number.isInteger(bin.k)&&bin.k>=2&&bin.k<=100&&bin.at>=1&&bin.at<=bin.k;
+  const duplicate=fields.some((f,i)=>f===source&&(!quantile||(bins[i].k===bin.k&&bins[i].at===bin.at)));
+  const conflict=quantile&&(!bin.field?.trim()||bins.some(q=>q.field?.toLowerCase()===bin.field.trim().toLowerCase()));
+  function add(){
+    if(quantile){
+      const next=[...bins,{...bin,field:bin.field.trim()}];
+      update({...options,quantiles:next});
+      let seq=1;
+      while(next.some(q=>q.field==='QT'+seq))seq++;
+      edit({...bin,field:'QT'+seq});
+    }
+    onChange([...fields,source]);cursor(fields.length);
+  }
+  function remove(){
+    if(quantile)update({...options,quantiles:bins.filter((_,i)=>i!==index)});
+    pick(fields[index]);
+    if(quantile)edit(bins[index]);
+    onChange(fields.filter((_,i)=>i!==index));cursor(Math.max(0,index-1));
+  }
+  if(names.length<(kind==='joinLocal'||quantile?1:2))return <span role="status">Create binary 0/1 variables with Table → Calculator, or use Quantile LISA for continuous measures.</span>;
+  const variables=names.map(name=><option value={name} key={name}>{label(name)}</option>);
+  return <div className="lisa29">
+    <style>{css}</style>
+    {multi?<div className="lisa29-list">
+      <select aria-label="Variables" size={4} id="lisa29-source" value={source} onChange={e=>pick(e.target.value)}>{variables}</select>
+      <div className="lisa29-buttons">
+        <button id="lisa29-add" title="Add variable" disabled={fields.length>=(options.noColocation?2:32)||duplicate||conflict||!valid} onClick={add}>&gt;</button>
+        <button id="lisa29-remove" title="Remove variable" disabled={!fields.length} onClick={remove}>&lt;</button>
+      </div>
+      <select size={4} id="lisa29-target" aria-label="Selected variables" value={index} onChange={e=>cursor(+e.target.value)}>
+        {fields.map((f,i)=><option key={i} value={i}>{label(f)}{quantile&&' · '+bins[i].at+'/'+bins[i].k+' → '+bins[i].field}</option>)}
+      </select>
+    </div>:fields.map((field,i)=><label key={i}>{kind==='joinBi'?(i?'Second Variable (Y)':'First Variable (X)'):'Variable'}
+      <select value={field} id={'lisa29-variable-'+i} onChange={e=>onChange(fields.map((v,j)=>i===j?e.target.value:v))}>{variables}</select>
+    </label>)}
+    {quantile&&<div className="lisa29-quantiles">
+      <label>Number of Quantiles<input id="lisa29-k" type="number" min={2} max={100} value={bin.k||''} onChange={e=>{
+        const k=+e.target.value;
+        setBin({...bin,k,at:bin.at===bin.k?k:Math.min(k,bin.at)});
+      }}/></label>
+      <label>Select a Quantile for LISA<select id="lisa29-at" value={bin.at} onChange={e=>setBin({...bin,at:+e.target.value})}>
+        {Array.from({length:Math.min(100,Math.max(0,bin.k))},(_,i)=><option key={i}>{i+1}</option>)}
+      </select></label>
+      <label>Save Quantile Selection in Field<input id="lisa29-field" type="text" value={bin.field??'QT'} onChange={e=>setBin({...bin,field:e.target.value})}/></label>
+      {multi&&<label><input id="lisa29-separate" type="checkbox" checked={options.noColocation} disabled={fields.length>2}
+        onChange={e=>update({...options,noColocation:e.target.checked})}/>No co-location</label>}
+    </div>}
+    {multi&&<small>{options.noColocation?'Select two non-overlapping variables. The first defines the focal locations, the second defines the neighbors.':'Select two or more variables with overlapping observations.'}
+      {quantile&&' Save Results writes the quantile indicators to the table.'}</small>}
+  </div>;
+}

@@ -532,7 +532,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
         <h2>{title}</h2>
         <fieldset disabled={busy}>
           {embedding && <p><strong>Select Variables</strong> · {fields.length}</p>}
-          {kind==='pam' && <PamSettings options={pam} change={o=>{clear();setPam(o)}}/>}
+          {kind==='pam' && <PamSettings options={pam} n={data.keys.length} k={+params.k} change={o=>{clear();setPam(o)}}/>}
           {!centroids && fields.map((field, i) => (
             <label key={i}>
               {extra || embedding ? 'Variable ' + (i + 1) : labels[i]}
@@ -597,7 +597,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
               <Parameters
                 columns={columns}
                 kind={kind}
-                params={params}
+                params={kind==='pam'&&pam.method==='clarans'?Object.fromEntries(Object.entries(params).filter(([key])=>!['iterations','fastSwap'].includes(key))):params}
                 change={(k, v) => {
                   clear();
                   if(zoning && (k==='initialField' || k==='starts')) setSchc(false);

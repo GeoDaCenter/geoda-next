@@ -427,7 +427,7 @@ function Workspace({ core, initial, ready }) {
     if(view===2 || opening.current || gesture.current) return;
     const r=el.getBoundingClientRect();
     setBrushMenu({el,shape:el.dataset.selectionShape || 'rectangle',map:isMap(view),
-      background:project.background,x:e.clientX || r.left+8,y:e.clientY || r.top+8});
+      pointLayer:project.pointLayer,background:project.background,x:e.clientX || r.left+8,y:e.clientY || r.top+8});
   }
   function chooseBrush(id) {
     const el=brushMenu.el;
@@ -441,7 +441,7 @@ function Workspace({ core, initial, ready }) {
       window.dispatchEvent(new CustomEvent('geoda-selection',{detail:id}));
     } else if(id==='invert') command({op:'invert'});
     else if(id==='background') editLayer({action:id,index:0,value:!project.background});
-    else if(Object.hasOwn(rateTools,id)||Object.hasOwn(mapTools,id)||['connectivity','mapType','saveCategories','editCategories'].includes(id))
+    else if(Object.hasOwn(rateTools,id)||Object.hasOwn(mapTools,id)||['heat30','connectivity','mapType','saveCategories','editCategories'].includes(id))
       window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:id}));
   }
   const retained = useRef(new Map());
@@ -657,7 +657,7 @@ function Workspace({ core, initial, ready }) {
               const {name,method,epsg}=spec;
               return table.apply({epoch,name,shape:{kind:'derived',method,epsg}});
             }
-            if (spec.model==='save_multivariate'||spec.model==='save_rates'||spec.model==='save_mds'||spec.model==='shape_fields'||spec.model==='save_colocation')
+            if (spec.model==='save_lisa'||spec.model==='save_moran'||spec.model==='save_multivariate'||spec.model==='save_rates'||spec.model==='save_mds'||spec.model==='shape_fields'||spec.model==='save_colocation')
               return table.apply({epoch,keys:spec.keys,fields:spec.fields});
             if (spec.model==='save_pca') {
               const {components,x,options}=spec;

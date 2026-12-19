@@ -35,6 +35,7 @@ impl Spec {
         let model = self.model.as_str();
         match model {
             "weights22" => crate::weights22::Manager::default().run(ds,&self.options),
+            "pairs" => crate::pairs23::run(ds, self.method.as_deref().unwrap_or(""), &self.x, &self.options),
             "multivariate" => crate::multivariate20::run(ds, self.method.as_deref().unwrap_or(""), &self.x, &self.options,active),
             "time_table" => crate::time20::export(ds, active, &self.options),
             "matrix" => crate::matrix19::run(ds, &self.x, &self.options),
@@ -55,6 +56,7 @@ impl Spec {
                 } else {
                     match method {
                         "tsne" => crate::tsne::run(ds, &self.x, &self.options),
+                        "density30" => crate::cluster::density30::run(ds,&self.x,&self.options),
                         "validity22" => crate::cluster::validity22::run(ds,&self.x,&self.options,active),
                         "regional21" => crate::cluster::regional21::run(ds,&self.x,&self.options,active),
                         "spatial21" => crate::cluster::spatial21::run(ds,&self.x,&self.options,active),

@@ -1,0 +1,118 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/13": {
+      "sections": [
+        "1/13.2.2",
+        "1/13.5.1",
+        "1/13.5.2.2",
+        "1/13.5.3.1",
+        "1/13.5.4",
+        "1/13.5.4.1",
+        "1/13.6.1",
+        "1/13.6.2",
+        "1/13.6.2.1",
+        "1/13.6.2.2",
+        "1/13.6.3",
+        "1/13.6.3.1"
+      ],
+      "result": {
+        "rows": 77,
+        "legacy": 1514,
+        "statistic": 0.601129005163678,
+        "selected": 18,
+        "seed": 123456789
+      }
+    },
+    "1/14": {
+      "sections": [
+        "1/14.2.1",
+        "1/14.2.1.1",
+        "1/14.2.2",
+        "1/14.2.2.1",
+        "1/14.3.1",
+        "1/14.3.1.1",
+        "1/14.4.1",
+        "1/14.4.2",
+        "1/14.4.3",
+        "1/14.4.4"
+      ],
+      "result": {
+        "rows": 570,
+        "comparisons": 41062,
+        "maxError": 1.0658141036401503e-14,
+        "selected": [
+          148,
+          156,
+          173
+        ]
+      }
+    },
+    "1/15": {
+      "sections": [
+        "1/15.3.1",
+        "1/15.3.1.1",
+        "1/15.3.2",
+        "1/15.3.2.1",
+        "1/15.3.2.2",
+        "1/15.4.1",
+        "1/15.4.2",
+        "1/15.4.3",
+        "1/15.4.3.1"
+      ],
+      "result": {
+        "comparisons": 96888,
+        "maxError": 1.11626335905319e-13,
+        "pairs": 6579,
+        "loessPoints": 140,
+        "range": {
+          "estimate": 52203.682573820915,
+          "lower": 50000,
+          "upper": 60000
+        },
+        "linked": [
+          228,
+          69,
+          92
+        ],
+        "limitations": "Source data give 104 last-bin pairs and 24320 within one half the diameter. The text reports 102 and 17095."
+      }
+    },
+    "2/7": {
+      "sections": [
+        "2/7.3.2.1",
+        "2/7.3.2.2",
+        "2/7.3.2.3",
+        "2/7.3.3",
+        "2/7.3.4.1",
+        "2/7.3.4.2"
+      ],
+      "result": {
+        "rows": 791,
+        "cppMedoids": 8,
+        "linked": 131,
+        "limitations": "C++ FastCLARANS omits the candidate\u2019s own gain in search scores. Fit recomputed for all 791 observations. CLARA defaults follow KMeansDlg.cpp (10 samples, size 112)."
+      }
+    }
+  },
+  "negativeControls": 8,
+  "evidence": {
+    "native-visit23": "7f313db88f78350daca49909c48b5a005233638615dace3dd3df7b4edd4cf5bc",
+    "web-visit23": "f6cbe99ef30f4958c8999ccc429519cf3e6abe41ab47ad80250f4c2f6093d750",
+    "moran23": "d4efd65ad7c8584dd269eb6abcf22476cc651c92108e4da2ead16db0e7018324",
+    "moran24": "2b1d7271401696828c6d28a32bf9678d08e091c4b5a117bd48c6d8248a91d3bb",
+    "pairs23": "d4b46592fac42e57dc8ec46eeb9ef2249bd65f2b67f17baf262c689952d71ca5",
+    "sampling23": "042b43464d9f2ad85f9343b6f406f5a3f30a4d167c210c7a1b45b025e4792906"
+  },
+  "screenshots": {
+    "moran-random23": "e25812aabe2166ace1280b7c000f0efe03b4390d02969139746f225dd16fb9d3",
+    "moran-regimes23": "f92f850e74cf0918c5797c03497f527e00789a808bec999e086b6e2e23969726",
+    "differential23": "73100576c272533a00852c3d3491ca391010649e3c54029de5f2d23a847b2d28",
+    "ebrate23": "0ac421d8c084f36a2a87bb99adf495bee2b6b269263fb6784dbed10746a60bde",
+    "serial23": "d04c577b989829a65ee36765d4e967805d853ddc785fde9e56b2078663163485",
+    "correlogram23": "1455f9f58f7526099cadb86b30e0b038e3e16bdcd456392f30e17cf1e9d6404f",
+    "loess23": "2849b716b8f5e05d1caeecf0160622cba333b1848e016147319a1dca6b1cd4e5",
+    "sampling23": "282ebf6111f5ac927488e52992faebdc8da574a709b3b0901925a6094e554147"
+  }
+}

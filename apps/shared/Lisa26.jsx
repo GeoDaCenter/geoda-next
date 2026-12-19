@@ -1,0 +1,355 @@
+import React,{useEffect,useMemo,useState} from 'react';
+import {Plot,style} from './Explore.jsx';
+import {layout} from './Connectivity22.jsx';
+import {useMapBrush} from './Brush.jsx';
+import {Variable} from './Moran23.jsx';
+import {initial29,Lisa29,ready29} from './Lisa29.jsx';
+import {initial27,Lisa27} from './Lisa27.jsx';
+import {facets,levels,screen,outputs} from './lisa26.mjs';
+import commands from './commands.json';
+
+const format=v=>Number.isFinite(v)?String(Number(v.toPrecision(6))):'—';
+const mode=e=>e.shiftKey?'add':e.altKey?'subtract':e.metaKey||e.ctrlKey?'toggle':'replace';
+const matching=(ids,id)=>ids.flatMap((c,i)=>c===id?[i]:[]);
+const titles={cluster:'Cluster Map',significance:'Significance Map'};
+const css=`
+.lisa-root{overflow:auto;position:relative}
+.lisa-root .xp-row{flex-shrink:0}
+.lisa-root .xp-row button,.lisa-root .xp-row select{max-width:188px}
+.lisa-root input:not([type=checkbox],[type=radio]){width:135px;padding:5px 7px;border-radius:5px;border:1px solid #bdccd6;color:inherit}
+.lisa-root input[type=number]{width:85px}
+.lisa-root input{accent-color:#007971}
+.lisa-root fieldset{margin:0;padding:0;border:none;min-width:0}
+.lisa-root button:disabled{opacity:.55;cursor:default}
+.lisa-root .lisa-main{background:#00756e;color:white;border-color:#00756e}
+.lisa-root .lisa-work{display:flex;flex:1;min-height:285px;overflow-x:auto}
+.lisa-root .lisa-panel{display:flex;flex:1;flex-direction:column;min-width:245px;min-height:0;border-right:1px solid #dfe9ed}
+.lisa-root h3{font-size:14px;margin:9px 14px}
+.lisa-root .lisa-panel svg{width:100%;min-height:150px;flex:1;display:block}
+.lisa-root .lisa-panel path[data-slot]:hover{stroke:#53201a;stroke-width:2}
+.lisa-root .lisa-legend{display:flex;flex-wrap:wrap;gap:2px;padding:6px 9px}
+.lisa-root .lisa-legend button{max-width:none;border:1px solid transparent;display:inline-flex;align-items:center;gap:4px;min-height:25px;padding:3px 4px}
+.lisa-root .lisa-legend button:hover{border-color:#00857d}
+.lisa-root .lisa-legend i{width:13px;height:13px;border-radius:3px;box-shadow:inset 0 0 0 1px #0001}
+.lisa-root .lisa-legend strong{font-weight:600;color:#b54b17}
+.lisa-root .lisa-popup{background:white;box-shadow:0 9px 24px #1738573d;border:1px solid #bacfd8;border-radius:9px;position:sticky;bottom:6px;align-self:flex-end;z-index:8;width:min(580px,98%);margin-right:8px;max-height:85%;overflow:auto;flex-shrink:0}
+.lisa-root .lisa-popup h3{margin:0 auto 0 0}
+.lisa-root .lisa-popup fieldset{padding:8px 12px}
+.lisa-root .lisa-popup .xp-row{border:none}
+.lisa-root .lisa-popup label{min-width:145px}
+.lisa-root .lisa-popup small{display:block;padding:5px 14px}
+.lisa-root .lisa-popup button{max-width:220px}
+.lisa-root [role=alert],.lisa-root .lisa-warn{color:#912a10;background:#fff3ea;padding:8px 14px}
+.lisa-root .lisa-facets{display:grid;overflow:auto;flex:1;gap:4px;padding:6px}
+.lisa-root .lisa-cell{display:flex;flex-direction:column;text-align:center;border:1px solid #e1eaf0;border-radius:6px}
+.lisa-root .lisa-cell button{max-width:100%;border:none}
+.lisa-root .lisa-note{padding:7px 14px;color:#45657b;font-size:12px;background:#f5f9fc}
+`;
+
+function GeoMap({type,geo,keys,selected,onSelect,onPreview,onCancel,result,view,slots}){
+  const centers=useMemo(()=>{
+    const include=slots&&new Set(slots);
+    return geo.centers.map((p,i)=>p&&(!include||include.has(i))?p:[NaN,NaN]);
+  },[geo,slots]);
+  const brush=useMapBrush(centers,{onSelect,onPreview,onCancel});
+  const active=new Set(selected);
+  const palette=new Map(view.legends[type].map(row=>[row.i,row]));
+  const paint=i=>{
+    const d=geo.paths[i];
+    if(!d)return null;
+    const {color,label}=palette.get(view[type][i]);
+    const mark=active.has(i);
+    return <path key={i} data-slot={i} data-category={view[type][i]} data-marked={mark} d={d}
+      fillRule="evenodd" fill={color} opacity={active.size&&!mark ? .43 : 1}
+      stroke={mark?'#ff7319':'white'} strokeWidth={mark?2:.45}>
+      <title>{keys[i]} · {label} · {format(result.local[i])} · p = {format(result.p[i])}</title>
+    </path>;
+  };
+  return <svg {...brush.bind} viewBox="0 0 584 370" aria-label={titles[type]}>
+    {slots?slots.map(paint):geo.paths.map((_,i)=>paint(i))}
+    {brush.overlay}
+  </svg>;
+}
+
+function Panel({type,split,...props}){
+  const {view,selected,onSelect}=props;
+  const tally={};
+  for(const i of selected)tally[view[type][i]]=(tally[view[type][i]]||0)+1;
+  return <div className="lisa-panel" data-lisa-map={type}>
+    <h3>{titles[type]}{split&&' · '+split.title}</h3>
+    {split?<div className="lisa-facets" style={{gridTemplateColumns:'repeat('+split.cols+', minmax(152px,1fr))'}}>
+      {split.groups.map(({label,slots},i)=><div className="lisa-cell" key={i}>
+        <button data-lisa-bin={i} onClick={e=>onSelect(slots,mode(e))}>{label} ({slots.length})</button>
+        <GeoMap {...props} type={type} slots={slots}/>
+      </div>)}
+    </div>:<GeoMap {...props} type={type}/>}
+    <div className="lisa-legend">{view.legends[type].map(({i,label,color,n})=>
+      <button key={i} {...{['data-lisa-'+type]:i}} data-n={n} data-selected={tally[i]||0}
+        onClick={e=>onSelect(matching(view[type],i),mode(e))}>
+        <i style={{background:color}}/>{label} ({n}){tally[i]>0&&<strong>{tally[i]}</strong>}
+      </button>)}</div>
+  </div>;
+}
+
+function Scatter({result,keys,onSelect,onPreview,onCancel,selected,probe}){
+  const options=useMemo(()=>{
+    const names=['Standardized value','Spatial lag'];
+    const columns={[names[0]]:result.z,[names[1]]:result.lag};
+    return {kind:'SCATTER',columns,names,origin:!result.center,fixed:true,standard:true,axisDigits:1,
+      shape:'rectangle',curve:[],point:'#327bab',contextMenu:true};
+  },[result]);
+  function overlay(ctx,{x,y,w,h,dx,dy}){
+    if(!result.center)return;
+    const [z,lag]=result.center.reference;
+    const a=x+w*(z-dx[0])/(dx[1]-dx[0]),b=y+h*(dy[1]-lag)/(dy[1]-dy[0]);
+    ctx.save();ctx.setLineDash([5,3]);ctx.strokeStyle='#5b7392';
+    ctx.beginPath();ctx.moveTo(x,b);ctx.lineTo(x+w,b);ctx.moveTo(a,y);ctx.lineTo(a,y+h);ctx.stroke();ctx.restore();
+  }
+  return <div className="lisa-panel">
+    <h3>{result.center?'Median':'Moran'} Scatter Plot</h3>
+    <Plot data={{keys,columns:options.columns}} {...{options,probe,overlay,onSelect,onPreview,onCancel,selected}}/>
+    <div className="lisa-legend">
+      {result.labels.slice(1).map((label,i)=>{
+        const slots=matching(result.quadrant,i+1);
+        return <button key={label} data-lisa-quadrant={i+1} onClick={e=>onSelect(slots,mode(e))}>
+          <i style={{background:result.colors[i+1]}}/>{label} ({slots.length})
+        </button>;
+      })}
+    </div>
+  </div>;
+}
+
+function Axis({axis,value,update,columns}){
+  const set=v=>update({...value,...v});
+  return <div className="xp-row">
+    <label>{axis}<select id={'lisa26-'+axis} value={value.field} onChange={e=>set({field:e.target.value})}>
+      {axis==='Vertical'&&<option value="">None</option>}
+      {columns.map(name=><option key={name}>{name}</option>)}
+    </select></label>
+    {value.field&&<>
+      <label>Bin Breaks<select id={'lisa26-'+axis+'-k'} value={value.k} onChange={e=>set({k:Number(e.target.value)})}>
+        {[2,3,4,5,6].map(n=><option key={n}>{n}</option>)}
+      </select></label>
+      <select id={'lisa26-'+axis+'-method'} aria-label={axis+' classification'} value={value.method} onChange={e=>set({method:e.target.value})}>
+        <option value="geoquantile">Quantile</option><option value="geoequal">Equal Intervals</option>
+        <option value="geojenks">Natural Breaks</option>
+      </select>
+    </>}
+  </div>;
+}
+
+export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
+  const uni=kind==='lisa26',getis=kind==='getis'||kind==='getisStar',median=kind==='medianLocal';
+  const join=['joinLocal','joinBi','joinCo','quantileLocal','quantileMulti'].includes(kind);
+  const [options,setOptions]=useState({quantiles:[{k:5,at:5}],noColocation:false});
+  const [fields,choose]=useState(()=>uni?['p_PHA10' in data.columns?'p_PHA10':data.x]:join?initial29(data,time,kind):initial27(data,time,kind));
+  const [name,pick]=useState(activeWeights||'');
+  const [standard,normalize]=useState(true),[separate,axes]=useState(false);
+  const [count,setCount]=useState('999'),[custom,setCustom]=useState('9999');
+  const [seed,setSeed]=useState('123456789'),[ranges,setRanges]=useState('6'),[fixed,fix]=useState(true);
+  const [result,accept]=useState(null);
+  const [busy,wait]=useState(false),[error,warn]=useState(''),[popup,open]=useState('');
+  const [visible,toggle]=useState({cluster:!join,significance:true,scatter:false});
+  const [method,adjust]=useState('alpha'),[target,input]=useState('0.05');
+  const [save,rename]=useState([]);
+  const columns=useMemo(()=>Object.keys(data.columns),[data.columns]);
+  const [horizontal,setX]=useState(()=>({field:['p_IND10','p_PIND10'].find(k=>k in data.columns)||data.x,method:'geoquantile',k:3}));
+  const [vertical,setY]=useState({field:'',method:'geoquantile',k:3});
+  const [split,condition]=useState(null);
+  const geo=useMemo(()=>layout(data.geometry),[data.geometry]);
+  const cutoff=result?.inference[method];
+  const view=useMemo(()=>result&&screen(result,cutoff),[result,cutoff]);
+  const ready=(join?ready29(kind,fields,options):kind==='gearyMulti'?fields.length>=2:fields.length===(['diffLocal','ebLocal','localBi'].includes(kind)?2:1))&&fields.every(field=>field in data.columns)&&
+    (name===''||name==='@rook'||weightNames.includes(name));
+  useEffect(()=>{
+    if(!onStatistics)return;
+    if(!result){onStatistics(null);return}
+    const {fields,seed,permutations,ranges,center,inference}=result;
+    onStatistics({kind,name,fields,seed,permutations,ranges,center,inference,cutoff,counts:view.counts,cuts:view.cuts,
+      sites:result.sites,breaks:result.breaks,
+      bins:split?.groups.map(g=>g.slots.length)});
+  },[result,view,split,onStatistics]);
+  function show(s){open(s);warn('');}
+  function reset(){accept(null);condition(null);show('');}
+  function change(v){reset();choose(v);}
+  function check(key,label){
+    return <label><input type="checkbox" checked={visible[key]} id={'lisa26-show-'+key}
+      disabled={visible[key]&&Object.values(visible).filter(Boolean).length===1}
+      onChange={e=>toggle({...visible,[key]:e.target.checked})}/>{label}</label>;
+  }
+  const request=(action,params)=>run({model:'weights22',options:{action,name,params}});
+  async function execute(fn){
+    if(busy)return;
+    wait(true);warn('');
+    try{await fn();show('');}catch(e){warn(e.message)}finally{wait(false)}
+  }
+  function calculate(){
+    execute(async()=>{
+      const n=Number(count==='other'?custom:count),value=fixed?Number(seed):Date.now();
+      if(!seed.trim()&&fixed)throw Error('Enter a random seed.');
+      const next=await request('lisa',{...(join?options:{}),kind,fields,seed:value,ranges:Number(ranges),permutations:n,
+        standard,medianAxes:separate?'separate':'legacy'});
+      accept(next);adjust('alpha');input('0.05');condition(null);
+    });
+  }
+  function filter(value,method='alpha'){
+    execute(async()=>{
+      const alpha=Number(value);
+      if(alpha!==result.inference.alpha){
+        const inference=await request('lisaFilter',{p:result.p,alpha});
+        accept({...result,inference});
+      }
+      adjust(method);input(String(alpha));
+    });
+  }
+  function expand(key){
+    execute(async()=>{
+      const {cores}=view;
+      const slots=key==='cores'?cores:(await request('lisaSelect',{cores}))[key];
+      onSelect(slots,'replace');
+    });
+  }
+  function conditional(){
+    execute(async()=>{
+      const preview=options=>run({model:'category_preview',options});
+      const x=await preview(horizontal),y=vertical.field?await preview(vertical):null;
+      condition({...facets(x,y),title:[horizontal.field,vertical.field].filter(Boolean).join(' × ')});
+      toggle({cluster:!join,significance:join,scatter:false});
+    });
+  }
+  function savePopup(){
+    rename(outputs(result,view).map(({field})=>({field,enabled:true})));
+    show('Save Results');
+  }
+  function commit(){
+    execute(async()=>{
+      const fields=outputs(result,view).flatMap(({values},i)=>save[i].enabled?[{field:save[i].field.trim(),values}]:[]);
+      const names=fields.map(f=>f.field.toLowerCase());
+      if(!names.length||names.includes('')||new Set(names).size!==names.length||columns.some(s=>names.includes(s.toLowerCase())))
+        throw Error('Choose distinct new field names.');
+      await run({model:'save_lisa',keys:data.keys,fields});
+    });
+  }
+  const mapProps={geo,result,view,keys:data.keys,selected,onSelect,onPreview,onCancel};
+  const filters=result&&<>
+    <label>Significance Filter<select id="lisa26-filter" value={method==='alpha'&&levels.includes(cutoff)?cutoff:'custom'}
+        onChange={e=>e.target.value==='custom'?show('Custom Inference'):filter(e.target.value)}>
+      {levels.map(v=><option key={v} value={v} disabled={v<view.floor}>p ≤ {v}</option>)}
+      <option value="custom">{method==='alpha'?'Custom Inference…':method==='fdr'?'FDR':'Bonferroni'}</option>
+    </select></label>
+    <button id="lisa26-inference" onClick={()=>{input(String(result.inference.alpha));show('Custom Inference')}}>Custom Inference…</button>
+    <button id="lisa26-select" onClick={()=>show('Select All')}>Select All…</button>
+    <button id="lisa26-conditional" onClick={()=>show('Show As Conditional Map')}>Show As Conditional Map…</button>
+    {split&&<button onClick={()=>condition(null)}>Single map</button>}
+  </>;
+  return <section className="xp-root lisa-root" onKeyDown={e=>{
+    if(e.key==='Escape'&&popup&&!busy){e.stopPropagation();show('');}
+  }} onContextMenu={e=>{if(result&&!busy&&!e.target.closest('input,select')){e.preventDefault();show('Options');}}}>
+    <style>{style+css}</style>
+    <div className="xp-row">
+      <b className="xp-title">{commands.Space[kind]}</b>
+      <span className="xp-count">{selected.length} / {data.keys.length} selected</span>
+      <button id="lisa26-random" disabled={busy} onClick={()=>show('Randomization')}>Randomization…</button>
+      <button id="lisa26-save" disabled={busy||!result} onClick={savePopup}>Save Results…</button>
+      <button id="lisa26-options" disabled={busy||!result} onClick={()=>show('Options')}>Options</button>
+      <button onClick={onClose}>Close</button>
+    </div>
+    <fieldset className="xp-row xp-controls" disabled={busy||!!popup}>
+      {uni?<Variable id="lisa26-variable" data={data} time={time} field={fields[0]} onChange={change}/>:
+        join?<Lisa29 {...{kind,data,time,fields,options}} onChange={change} update={next=>{reset();setOptions(next)}}/>:
+        <Lisa27 {...{kind,data,time,fields}} onChange={change}/>}
+      <label>Weights<select id="lisa26-weights" value={name} onChange={e=>{reset();pick(e.target.value)}}>
+        <option value="">Queen · first order</option>
+        {!weightNames.includes('@rook')&&<option value="@rook">Rook · first order</option>}
+        {weightNames.map(k=><option key={k}>{k}</option>)}
+      </select></label>
+      {getis&&<label><input id="lisa26-standard" type="checkbox" checked={standard}
+        onChange={e=>{reset();normalize(e.target.checked)}}/>Row-standardized weights</label>}
+      {median&&<label><input id="lisa26-separate" type="checkbox" checked={separate}
+        onChange={e=>{reset();axes(e.target.checked)}}/>Separate median for spatial lag</label>}
+      <label>Permutations<select id="lisa26-permutations" value={count} onChange={e=>{reset();setCount(e.target.value)}}>
+        {[99,199,499,999,9999,99999].map(n=><option key={n}>{n}</option>)}<option value="other">Other…</option>
+      </select></label>
+      {count==='other'&&<input type="number" aria-label="Other permutations" min={9} max={99999} value={custom}
+        onChange={e=>{reset();setCustom(e.target.value)}}/>}
+      <button className="lisa-main" id="lisa26-run" disabled={!ready} onClick={calculate}>{busy?'Working…':'OK'}</button>
+    </fieldset>
+    {error&&!popup&&<div role="alert">{error}</div>}
+    {result?<><fieldset className="xp-row" disabled={busy||!!popup}>
+      {filters}
+    </fieldset>
+    <div className="lisa-note">
+      <b>{view.cores.length} of {result.inference.tested} significant</b> · p ≤ {format(cutoff)} · {result.permutations} permutations · seed {result.seed}
+      {join&&<div data-lisa-sites="">{result.sites} focal locations · binary weights · locations with zero joins are not tested</div>}
+      {result.center&&<div data-lisa-center="">Median {format(result.center.z)} · Lag median {format(result.center.lag)} · Quadrant cutoffs {result.center.reference.map(format).join(' / ')}</div>}
+    </div>
+    {cutoff<view.floor&&<span className="lisa-warn">The smallest possible p-value is {view.floor}. Increase the permutation count to test this cutoff.</span>}
+    <div className="lisa-work">
+      {visible.significance&&<Panel type="significance" split={join?split:null} {...mapProps}/>}
+      {visible.cluster&&<Panel type="cluster" split={split} {...mapProps}/>}
+      {visible.scatter&&<Scatter {...mapProps} probe={!!onStatistics}/>}
+    </div></>:<div className="xp-empty">{busy?'Running conditional permutations…':'Choose variables and weights, then click OK.'}</div>}
+    <fieldset className="xp-row" disabled={busy||!!popup}>
+      {!join&&check('cluster','Cluster Map')}{check('significance','Significance Map')}
+      {!join&&!getis&&kind!=='gearyLocal'&&check('scatter',median?'Median Scatter Plot':'Moran Scatter Plot')}
+      <small>Drag to brush · Shift to add · Esc to clear</small>
+    </fieldset>
+    {popup&&<fieldset className="lisa-popup" role="dialog" aria-label={popup} disabled={busy}>
+      <div className="xp-row"><h3>{popup}</h3>
+        <button id="lisa26-done" onClick={()=>show('')}>Close</button></div>
+      {error&&<div role="alert">{error}</div>}
+      {popup==='Options'&&<div className="xp-row">
+        <button onClick={()=>show('Randomization')}>Randomization…</button>
+        <button onClick={savePopup}>Save Results…</button>
+        <button onClick={()=>show('Custom Inference')}>Significance Filter…</button>
+        <button onClick={()=>show('Select All')}>Select All…</button>
+        <button onClick={()=>show('Show As Conditional Map')}>Show As Conditional Map…</button>
+        <button onClick={()=>execute(()=>run({model:'plot_selection'}))}>Save Selection…</button>
+      </div>}
+      {popup==='Select All'&&<div className="xp-row">
+        {Object.entries({cores:'Cores',neighbors:'Neighbors',both:'Cores and Neighbors'}).map(([key,label])=>
+          <button key={key} id={'lisa26-'+key} onClick={()=>expand(key)}>{label}</button>)}
+      </div>}
+      {popup==='Save Results'&&<div className="lisa-save">
+        {outputs(result,view).map(({label},i)=>{
+          const edit=patch=>rename(save.map((v,j)=>i===j?{...v,...patch}:v));
+          return <div key={i} className="xp-row">
+            <label><input type="checkbox" checked={save[i].enabled} onChange={e=>edit({enabled:e.target.checked})}/>{label}</label>
+            <input type="text" aria-label={label+' field'} value={save[i].field}
+              disabled={!save[i].enabled} onChange={e=>edit({field:e.target.value})}/>
+          </div>;
+        })}
+        {!join&&<small>Cluster IDs use the current significance filter (p ≤ {format(cutoff)}). Non-significant locations are coded 0.</small>}
+        <div className="xp-row"><button id="lisa26-commit" className="lisa-main" onClick={commit}>Save to Table</button></div>
+      </div>}
+      {popup==='Randomization'&&<>
+        <div className="xp-row">
+          <label><input type="checkbox" checked={fixed} onChange={e=>fix(e.target.checked)}/>Use specified seed</label>
+          <input type="text" inputMode="numeric" id="lisa26-seed" aria-label="Random seed" disabled={!fixed}
+            value={seed} onChange={e=>setSeed(e.target.value)}/>
+          <label>CPU ranges<input type="number" min={1} max={256} value={ranges} onChange={e=>setRanges(e.target.value)}/></label>
+        </div>
+        <small>GeoDa starts one random stream per CPU range. Use 6 to reproduce the textbook examples.</small>
+        <div className="xp-row"><button className="lisa-main" disabled={!ready} onClick={calculate}>Run</button></div>
+      </>}
+      {popup==='Custom Inference'&&<>
+        <div className="xp-row">
+          <label>Target α<input type="number" step="any" min={0} max={1} id="lisa26-alpha" value={target} onChange={e=>input(e.target.value)}/></label>
+          <button id="lisa26-apply" onClick={()=>filter(target)}>Apply</button>
+        </div>
+        <div className="xp-row">
+          {Object.entries({bonferroni:'Bonferroni Bound',fdr:'False Discovery Rate'}).map(([key,label])=>
+            <button key={key} id={'lisa26-'+key} aria-pressed={method===key} onClick={()=>filter(target,key)}>
+              {label}{+target===result.inference.alpha?' · '+format(result.inference[key]):''}
+            </button>)}
+        </div>
+        <small>{result.inference.tested} valid local tests · Minimum possible pseudo p-value {view.floor}</small>
+      </>}
+      {popup==='Show As Conditional Map'&&<>
+        <Axis axis="Horizontal" value={horizontal} update={setX} columns={columns}/>
+        <Axis axis="Vertical" value={vertical} update={setY} columns={columns}/>
+        <div className="xp-row"><button className="lisa-main" id="lisa26-split" onClick={conditional}>OK</button></div>
+      </>}
+    </fieldset>}
+  </section>;
+}

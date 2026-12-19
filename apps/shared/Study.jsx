@@ -3,12 +3,17 @@ import { AnalysisTool } from './AnalysisTool.jsx';
 import tools from './analysis-tools.json';
 import extensions from './extensions.json';
 import advanced from './advanced.json';
+import { Density30 } from './Density30.jsx';
 import { Validity22 } from './Validity22.jsx';
 import { Regional21 } from './Regional21.jsx';
 import { Spatial21 } from './Spatial21.jsx';
 import { Models } from './Models.jsx';
 import { Explore } from './Explore.jsx';
 import { Weights22 } from './Weights22.jsx';
+import { Pairs23 } from './Pairs23.jsx';
+import { Lisa26 } from './Lisa26.jsx';
+import lisaKinds from './lisa26.json';
+import { Moran23 } from './Moran23.jsx';
 import { Multi20 } from './Multi20.jsx';
 import { Averages20 } from './Averages20.jsx';
 import { Scatter19 } from './Scatter19.jsx';
@@ -21,7 +26,7 @@ import { StatMap } from './StatMap19.jsx';
 import geometry from './geometry18.json';
 import { GeometryView } from './Geometry18.jsx';
 import { Categories } from './Category18.jsx';
-export const labels = Object.assign({weights22:'Weights Manager',categories:'Category Editor'},maps, ...Object.values(commands),Object.fromEntries(Object.entries(geometry).map(([k,v])=>[k,v.label])));
+export const labels = Object.assign({heat30:'Heat Map',weights22:'Weights Manager',categories:'Category Editor'},maps, ...Object.values(commands),Object.fromEntries(Object.entries(geometry).map(([k,v])=>[k,v.label])));
 
 export function Study(props) {
   if (Object.hasOwn(commands.Time,props.kind)) return <Time20 {...props}/>;
@@ -46,7 +51,7 @@ function StatisticalStudy({ kind, state, query, send, onClose, owner }) {
   useEffect(() => {
     let disposed = false;
     current.current
-      .query({ model: 'data', geometry: kind==='weights22' || kind==='conditional' || (kind==='tsne' && !(state.rows>5000)) || ['pca','mds','kmeans','kmedians','scmeans','makespatial','validity22','match22','schc','skater','redcap', 'ward', 'azp', 'maxp', 'spectral', 'pam', 'inference', ...Object.keys(commands.Rates)].includes(kind) })
+      .query({ model: 'data', geometry: lisaKinds.includes(kind) || kind==='weights22' || kind==='conditional' || (kind==='tsne' && !(state.rows>5000)) || ['pca','mds','kmeans','kmedians','scmeans','makespatial','heat30','dbscan30','hdbscan30','validity22','match22','schc','skater','redcap', 'ward', 'azp', 'maxp', 'spectral', 'pam', 'inference', ...Object.keys(commands.Rates)].includes(kind) })
       .then((result) => {
         if (!disposed) setSample({ ...result, name, x, y, hasWeights: hasAnalysis });
       })
@@ -110,8 +115,16 @@ function StatisticalStudy({ kind, state, query, send, onClose, owner }) {
       data-count={props.selected.length}
       style={{ height: '100%', width: '100%', minHeight: 0 }}
     >
-      {kind==='weights22' ? (
+      {['spatialCorrelogram','distanceScatter'].includes(kind) ? (
+        <Pairs23 {...props}/>
+      ) : lisaKinds.includes(kind) ? (
+        <Lisa26 {...props} activeWeights={state.activeWeights} weightNames={state.weightNames}/>
+      ) : ['moran','moranDiff','moranBi','moranEB'].includes(kind) ? (
+        <Moran23 {...props} activeWeights={state.activeWeights} weightNames={state.weightNames}/>
+      ) : kind==='weights22' ? (
         <Weights22 {...props} theme={state.theme} active={state.activeWeights} names={state.weightNames}/>
+      ) : ['heat30','dbscan30','hdbscan30'].includes(kind) ? (
+        <Density30 {...props}/>
       ) : ['validity22','match22'].includes(kind) ? (
         <Validity22 {...props}/>
       ) : ['schc','skater','redcap'].includes(kind) ? (

@@ -382,13 +382,14 @@ function selectionMenu(context) {
     else if (id==='invert') send({op:'action',epoch,action:'INVERT',base:latest.rev});
     else if (id==='background') send({op:'layer',epoch,edit:{action:id,index:0,value:!context.background}});
     else if (id==='connectivity') studies.open('weights22','connectivity');
+    else if (id==='heat30') studies.open(id);
     else if (id==='mapType') studies.open('categories',{method:'geoquantile',k:5});
     else if (id==='saveCategories') studies.open('categories','save');
     else if (id==='editCategories') studies.open('categories','edit');
     else if (Object.hasOwn(rateTools,id)) studies.open(id);
     else if (Object.hasOwn(mapTools,id)) studies.open(id,mapTools[id][1]);
   };
-  require('electron').Menu.buildFromTemplate(popupTemplate(context,choose)).popup({window:win});
+  require('electron').Menu.buildFromTemplate(popupTemplate({...context,pointLayer:latest.project?.pointLayer},choose)).popup({window:win});
 }
 const studies = require('./studies.cjs')({
   send,

@@ -9,6 +9,7 @@ use std::collections::HashMap;
 
 mod kd;
 mod scalar;
+mod vp;
 type Point = [f64; 2];
 type Edges = Vec<Vec<(usize, f64)>>;
 
@@ -30,6 +31,8 @@ struct Options {
     #[serde(default)]
     local_fit: bool,
     match_test: Option<Value>,
+    #[serde(default)]
+    legacy_vp: bool,
 }
 
 impl Options {
@@ -190,22 +193,34 @@ fn conditional(
     Err("Perplexity is too small for tied nearest neighbors. Increase perplexity.".into())
 }
 
-fn similarities(data: &[Vec<f64>], perplexity: f64) -> Result<(Edges, Vec<Vec<usize>>), String> {
+fn similarities(
+    data: &[Vec<f64>],
+    perplexity: f64,
+    legacy: Option<u32>,
+) -> Result<(Edges, Vec<Vec<usize>>), String> {
     let n = data.len();
     let k = (3. * perplexity) as usize;
     let exp = scalar::Exp::new();
     let log = scalar::Log::new();
+    let legacy = legacy.map(|seed| vp::Index::new(data, seed));
     let index = kd::Index::new(data);
     let mut top = Vec::with_capacity(n);
     let mut adj = vec![vec![]; n];
     // Retain the original first-encounter order of undirected edges.
     let mut positions = HashMap::new();
     for i in 0..n {
-        let nearest = index.nearest(i, k.max(5));
+        let nearest = index.nearest(i, if legacy.is_some() { 5 } else { k.max(5) });
         top.push(nearest.iter().take(5).map(|p| p.0).collect());
-        let row = &nearest[..k];
+        let old = legacy.as_ref().map(|tree| tree.nearest(i, k));
+        let row = if let Some(ref row) = old {
+            row.as_slice()
+        } else {
+            &nearest[..k]
+        };
         for (&(j, _), v) in row.iter().zip(conditional(&exp, &log, row, perplexity)?) {
-            if let Some((a, b)) = positions.remove(&(i, j)) {
+            if j == i {
+                adj[i].push((i, v));
+            } else if let Some((a, b)) = positions.remove(&(i, j)) {
                 let edge: &mut (usize, f64) = &mut adj[i][a];
                 edge.1 += v * 0.5;
                 let edge: &mut (usize, f64) = &mut adj[j][b];
@@ -529,7 +544,7 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
         x,
         opt.transform.unwrap_or(crate::spectral::Transform::Zscore),
     )?;
-    let (mut adj, near) = similarities(&data, opt.perplexity)?;
+    let (mut adj, near) = similarities(&data, opt.perplexity, opt.legacy_vp.then_some(opt.seed))?;
     let mut trace = vec![];
     let (points, frames, cost) = optimize(&mut adj, &opt, &mut trace)?;
     let index = kd::Index::new(&points);
@@ -551,6 +566,13 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
     let mut result = json!({"metrics":metrics,
         "groups":[{"label":"TSNE1 ≥ 0","slots":a},{"label":"TSNE1 < 0","slots":b}],
         "values":values,"points":points,"frames":frames});
+    if opt.legacy_vp {
+        result["selfNeighborSlots"] = json!(adj
+            .iter()
+            .enumerate()
+            .filter_map(|(i, row)| row.iter().any(|(j, _)| *j == i).then_some(i))
+            .collect::<Vec<_>>());
+    }
     if opt.trace {
         result["trace"] = Value::Array(trace);
     }
@@ -625,7 +647,7 @@ mod tests {
             vec![9.],
             vec![11.],
         ];
-        let (adj, _) = similarities(&data, 2.).unwrap();
+        let (adj, _) = similarities(&data, 2., None).unwrap();
         let sum: f64 = adj.iter().flatten().map(|pair| pair.1).sum();
         assert!((sum - 1.).abs() < 1e-12);
         for (i, row) in adj.iter().enumerate() {

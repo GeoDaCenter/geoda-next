@@ -65,9 +65,22 @@ pub(crate) fn pseudo_p(count: usize, permutations: usize) -> f64 {
     (1 + count.min(permutations - count)) as f64 / (permutations + 1) as f64
 }
 
+// Reproduce AbstractCoordinator's contiguous CPU partitions. The stream starts
+// at seed + first slot in each range, independent of the host thread count.
+pub(crate) fn range_start(i: usize, n: usize, ranges: usize) -> bool {
+    debug_assert!(ranges > 0 && n > 0 && i < n);
+    let width = n / ranges;
+    let edge = (n % ranges) * (width + 1);
+    if i < edge {
+        i % (width + 1) == 0
+    } else {
+        (i - edge) % width == 0
+    }
+}
+
 // GeoDa uses Wang's integer hash over an incrementing u64 counter, scales
 // by 2^-64 and rounds to the nearest slot in [0, n-1], endpoints included.
-fn draw(mut x: u64, n: usize) -> usize {
+pub(crate) fn draw(mut x: u64, n: usize) -> usize {
     x = (!x).wrapping_add(x << 21);
     x = (x ^ (x >> 24)).wrapping_mul(265);
     x = (x ^ (x >> 14)).wrapping_mul(21);

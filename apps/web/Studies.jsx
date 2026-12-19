@@ -98,6 +98,7 @@ export function Studies({ state, query, send, disabled, onSample }) {
   }, []);
   useEffect(()=>{
     const launch=e=>{
+      if(!disabled && e.detail==='heat30')open('heat30');
       if(!disabled && e.detail==='connectivity')open('weights22','connectivity');
       if(!disabled && e.detail==='mapType') open('categories',{method:'geoquantile',k:5});
       if(!disabled && ['editCategories','saveCategories'].includes(e.detail)) open('categories',e.detail==='saveCategories'?'save':'edit');
@@ -187,6 +188,7 @@ export function Studies({ state, query, send, disabled, onSample }) {
                   </details>
                   <button data-command="map-categories-save" onClick={()=>open('categories','save')}>Save Categories</button>
                 </>}
+                {title==='Map' && <button data-command="heat30" onClick={()=>open('heat30')}>Heat Map</button>}
                 {title==='Map' && Object.entries(maps).map(([id,label])=>(
                   <button key={id} data-command={id} onClick={()=>open(id)}>{label}</button>
                 ))}

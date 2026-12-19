@@ -79,7 +79,7 @@ export function leafSlots(tree,[left,top,right,bottom],height){
     return y>=top && y<=bottom;
   });
 }
-export function Dendrogram({result:r,keys,selected,onSelect,onPreview,onCancel,onCut,dot,highlight,mode}){
+export function Dendrogram({result:r,keys,selected,onSelect,onPreview,onCancel,onCut,dot,highlight,mode,distanceCut,onDistance}){
   const {n,merges,labels}=r;
   const tree=useMemo(()=>wardTree({n,merges,labels}),[n,merges,labels]);
   const drag=useRef(null);
@@ -92,19 +92,29 @@ export function Dendrogram({result:r,keys,selected,onSelect,onPreview,onCancel,o
   for(let j=1;j<prefix.length;j++)prefix[j]+=prefix[j-1];
   const brush=useBrush(tree,area=>leafSlots(tree,area,height),{onSelect,onPreview,onCancel},
     (_,i)=>i===undefined?[]:bins[tree.bucket[+i]]);
-  const x=cutPosition(merges,n,r.k);
+  const [dragDistance,moveDistance]=useState(null);
+  const distance=Number.isFinite(distanceCut)&&!!onDistance;
+  const limit=merges.at(-1)[2]||1;
+  const current=dragDistance??distanceCut;
+  const x=distance?452-432*Math.sqrt(Math.min(current/limit,1)):cutPosition(merges,n,r.k);
   const interactive=!!r.cuts?.length && !!onCut;
-  function shift(e){
+  function shift(e,finish=false){
     if(!drag.current || drag.current.id!==e.pointerId)return;
     e.stopPropagation();
     const svg=e.currentTarget.ownerSVGElement;
     const local=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+    if(distance){
+      const d=Math.max(0,Math.min(1,(452-local.x)/432))**2*limit;
+      if(finish){moveDistance(null);onDistance(d);}else moveDistance(d);
+      return;
+    }
     const k=cutFromPosition(r,local.x);
     if(k!==r.k)onCut(k);
   }
   return <>
     <h3>Dendrogram</h3>
     {tree.leaves<n && <p>Showing the top {tree.edges.length} merges. Each rectangle represents a branch.</p>}
+    {distance&&<p>Drag the dashed cutoff to recalculate clusters · ε {current.toFixed(4)}</p>}
     {interactive && <p>Drag the dashed cut line or change Number of Clusters. Brush the rectangles on the right or click a branch.</p>}
     {!r.cuts?.length && r.options && <p>Choose the number of clusters and run again to change this cut.</p>}
     <svg className="md-tree" {...brush.bind} viewBox={'0 0 500 '+(height+20)}
@@ -130,21 +140,21 @@ export function Dendrogram({result:r,keys,selected,onSelect,onPreview,onCancel,o
         </rect>;
       })}
       {brush.overlay}
-      {interactive && <g role="slider" data-cut={r.k} tabIndex={0} aria-label="Dendrogram cut"
-        aria-valuenow={r.k} aria-valuemin={2} aria-valuemax={r.cuts.at(-1).k}
+      {(interactive||distance) && <g role="slider" data-cut={distance?current:r.k} tabIndex={0} aria-label="Dendrogram cut"
+        aria-valuenow={distance?current:r.k} aria-valuemin={distance?0:2} aria-valuemax={distance?Math.max(limit,current):r.cuts.at(-1).k}
         onKeyDown={e=>{
           const delta={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.key];
-          if(delta){e.preventDefault();e.stopPropagation();onCut(Math.min(r.cuts.at(-1).k,Math.max(2,r.k+delta)));}
+          if(delta){e.preventDefault();e.stopPropagation();if(distance){onDistance(Math.max(0,Math.min(limit,current-delta*limit/100)));return;}onCut(Math.min(r.cuts.at(-1).k,Math.max(2,r.k+delta)));}
         }}
         onPointerDown={e=>{e.stopPropagation();e.currentTarget.setPointerCapture(e.pointerId);drag.current={id:e.pointerId,k:r.k}}}
         onPointerMove={shift}
-        onPointerUp={e=>{shift(e);drag.current=null}}
-        onPointerCancel={()=>{if(drag.current)onCut(drag.current.k);drag.current=null}}
-        onLostPointerCapture={()=>{drag.current=null}}
+        onPointerUp={e=>{shift(e,true);drag.current=null}}
+        onPointerCancel={()=>{if(distance)moveDistance(null);else if(drag.current)onCut(drag.current.k);drag.current=null}}
+        onLostPointerCapture={()=>{moveDistance(null);drag.current=null}}
         style={{cursor:'ew-resize',outlineOffset:2}}>
         <line x1={x} x2={x} y1={3} y2={height+17} stroke="#bf3546" strokeWidth={1.8} strokeDasharray="6 3"/>
         <line x1={x} x2={x} y1={3} y2={height+17} stroke="transparent" strokeWidth={14}/>
-        <title>{'Cut at '+r.k+' clusters'}</title>
+        <title>{distance?'Distance '+current:'Cut at '+r.k+' clusters'}</title>
       </g>}
     </svg>
   </>;

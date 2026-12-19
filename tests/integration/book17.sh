@@ -24,9 +24,11 @@ for test in sql/export17.cjs integration/brush17-wasm.mjs integration/geometry18
   node "tests/$test" "$out"
 done
 GEODA_THEME18_BUILT=1 node tests/integration/themes18.mjs "$out"
-export GEODA_DISTRIBUTION19_BUILT=1 GEODA_MATRIX19_BUILT=1 GEODA_TIME20_BUILT=1
+export GEODA_DISTRIBUTION19_BUILT=1 GEODA_MATRIX19_BUILT=1 GEODA_TIME20_BUILT=1 GEODA_LISA26_BUILT=1
 for test in statmaps19.mjs hierarchy18.cjs partition18.cjs rates19.cjs distribution19.mjs scatter19.mjs matrix19.mjs multivariate20.cjs averages20.mjs medians18.cjs spectral18.cjs time20.mjs spatial21.cjs regional21.cjs \
-  weights22.cjs distance22.mjs advanced22.mjs zoning22.cjs validity22.cjs; do
+  weights22.cjs distance22.mjs advanced22.mjs zoning22.cjs validity22.cjs \
+  moran23.mjs moran24.cjs pairs23.cjs sampling23.cjs \
+  lisa26.mjs lisa27.cjs; do
   node "tests/integration/$test" "$out"
 done
 if [[ ${1:-} == --ui ]]; then
@@ -54,6 +56,12 @@ if [[ ${1:-} == --ui ]]; then
   GEODA_SQL13=1 GEODA_BOOK22=1 npm run test:link
   GEODA_HEADLESS=1 node tests/integration/chrome.cjs "$out/web-visit22.json" --book22
   python3 -B tools/book22_gate.py "$out" finish
+  GEODA_SQL13=1 GEODA_BOOK23=1 npm run test:link
+  GEODA_HEADLESS=1 node tests/integration/chrome.cjs "$out/web-visit23.json" --book23
+  python3 -B tools/book23_gate.py "$out" finish
+  GEODA_SQL13=1 GEODA_BOOK24=1 npm run test:link
+  GEODA_HEADLESS=1 node tests/integration/chrome.cjs "$out/web-visit24.json" --book24
+  python3 -B tools/book24_gate.py "$out" finish
 else
   echo 'Computed fresh textbook examples. No UI capture requested.'
 fi

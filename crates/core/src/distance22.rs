@@ -51,10 +51,10 @@ impl PartialOrd for Candidate {
 
 // A balanced k-d tree over columns. Partial distances bound the far branch
 // even for L1. Great-circle ranking is monotone in the 3D unit chord.
-struct Search {
+pub(crate) struct Search {
     axes: Vec<Vec<f64>>,
     order: Vec<usize>,
-    units: &'static str,
+    pub(crate) units: &'static str,
     radius: Option<f64>,
     l1: bool,
 }
@@ -200,7 +200,24 @@ impl Search {
             deltas.map(|d| d * d).sum::<f64>().sqrt()
         }
     }
-    fn distance(&self, i: usize, j: usize) -> f64 {
+    pub(crate) fn geographic(ds: &Dataset, params: &Value) -> Result<Self, String> {
+        let options = if params.is_null() {
+            Options::default()
+        } else {
+            parse(params)?
+        };
+        if !matches!(options.fields.len(), 0 | 2)
+            || !matches!(options.transform.as_str(), "" | "raw")
+            || options.metric == "manhattan"
+        {
+            return Err(
+                "Choose geometric centers or two coordinate fields with Euclidean or arc distance"
+                    .into(),
+            );
+        }
+        Self::new(ds, &options)
+    }
+    pub(crate) fn distance(&self, i: usize, j: usize) -> f64 {
         let d = self.length(self.axes.iter().map(|a| a[i] - a[j]));
         self.radius.map_or(d, |r| 2. * r * (d * 0.5).min(1.).asin())
     }
