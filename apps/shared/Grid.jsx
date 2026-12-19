@@ -203,6 +203,7 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
     setLayout({...layout, hidden:[...hidden]});
   }
   function tableAction(key, index) {
+    if (key === 'calculate') edit('calculate');
     if (Object.hasOwn(variableTools,key)) setVariable({action:key,index:index ?? activeCell.current});
     if (key === 'grid' || key === 'points') setShape(key);
     if (key === 'top' && selected) setQuery(gridTop(rev));

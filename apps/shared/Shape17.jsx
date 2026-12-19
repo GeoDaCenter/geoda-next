@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { coordinateNames, coordinateError, gridProblem, parseGrid } from './Shape17.mjs';
 import { CrsOptions } from './Csv.jsx';
+import { readExtent } from './Bounds77.mjs';
 
 // Common Tools > Shape dialog. The active table stays mounted while the
 // independent layer is prepared and Rust validates the full dataset.
@@ -28,8 +29,23 @@ export function ShapeDialog({kind,stats,page,client,close}) {
     return label;
   });
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
-  const manual=source==='manual';
-  const box=manual?bounds.map(s=>s.trim()?Number(s):NaN):null;
+  const manual=source==='manual',external=source==='file',ascii=source==='ascii';
+  const [reference,setReference]=useState(null);
+  const [asciiName,setAsciiName]=useState('');
+  const box=external?reference?.bounds:(manual||ascii)?bounds.map(s=>s.trim()?Number(s):NaN):null;
+  function chooseSource(value){
+    setSource(value);setReference(null);setAsciiName('');setBounds(['','','','']);setEpsg(4326);
+  }
+  async function referenceFile(e){
+    const files=Array.from(e.target.files);e.target.value='';
+    if(!files.length)return;
+    setBusy(true);setReference(null);
+    try{
+      const file=await readExtent(files);
+      setReference(file);setEpsg(file.epsg||0);setError('');
+    }catch(e){setError(e.message);}
+    finally{setBusy(false);}
+  }
   const count=Number(rows)*Number(columns);
   const ix=page.columns.indexOf(x),iy=page.columns.indexOf(y);
   const sample=page.items.slice(0,4).map(item=>[item.key,item.values[ix],item.values[iy]]);
@@ -47,7 +63,11 @@ export function ShapeDialog({kind,stats,page,client,close}) {
   }
   const problem=!name.trim()?'Enter a new layer name.':
     layers.some(l=>l.name.toLowerCase()===name.trim().toLowerCase())?'Choose a unique layer name.':
-    points?pointProblem():gridProblem(Number(rows),Number(columns),box);
+    points?pointProblem():
+    external&&!reference?'Choose a spatial data source.':
+    !epsg?'Select the source CRS or supply a matching .prj file.':
+    ascii&&!asciiName?'Choose an ASCII grid definition.':
+    gridProblem(Number(rows),Number(columns),box,epsg);
   useLayoutEffect(()=>{
     const el=dialog.current;
     el.showModal();
@@ -60,7 +80,7 @@ export function ShapeDialog({kind,stats,page,client,close}) {
     setError('');
     try {
       const shape=points?{kind,x,y,epsg,skip_missing:skip}:
-        {kind,rows:Number(rows),columns:Number(columns),...(manual?{bounds:box}:{layer:Number(source)})};
+        {kind,rows:Number(rows),columns:Number(columns),epsg,...(box?{bounds:box}:{layer:Number(source)})};
       await client.apply({epoch:stats.epoch,name:name.trim(),shape});
       close();
     } catch (e) {
@@ -75,10 +95,10 @@ export function ShapeDialog({kind,stats,page,client,close}) {
     setBusy(true);
     try {
       if (file.size>4096) throw Error('Choose a text file containing six numbers only.');
-      const data=parseGrid(await file.text());
-      setSource('manual');setRows(String(data.rows));setColumns(String(data.columns));
+      const data=parseGrid(await file.text(),epsg);
+      setSource('ascii');setAsciiName(file.name);setRows(String(data.rows));setColumns(String(data.columns));
       setBounds(data.bounds.map(String));setError('');
-    } catch(e) {setError(e.message);}
+    } catch(e) {setAsciiName('');setBounds(['','','','']);setError(e.message);}
     finally {setBusy(false);}
   }
   const variable=(id,label,value,change)=>(
@@ -114,30 +134,56 @@ export function ShapeDialog({kind,stats,page,client,close}) {
               onChange={e=>setSkip(e.target.checked)}/>Skip missing coordinate pairs</label>
             <p>Longitude is X, latitude is Y. The new layer keeps source keys and copies the current selection.</p>
           </> : <>
-            <label>Number of Rows<input id="shape-rows" type="number" min="1" max="250000"
+            <label>Number of Rows<input id="shape-rows" disabled={ascii} type="number" min="1" max="250000"
               value={rows} onChange={e=>setRows(e.target.value)}/></label>
-            <label>Number of Columns<input id="shape-columns" type="number" min="1" max="250000"
+            <label>Number of Columns<input id="shape-columns" disabled={ascii} type="number" min="1" max="250000"
               value={columns} onChange={e=>setColumns(e.target.value)}/></label>
             <label className="full">Grid Bounding Box
-              <select id="shape-source" value={source} onChange={e=>setSource(e.target.value)}>
+              <select id="shape-source" value={source} onChange={e=>chooseSource(e.target.value)}>
                 {layers.map((layer,i)=>layer.epsg ? <option key={i} value={i}>{layer.name}</option>:null)}
-                <option value="manual">Enter bounds or load ASCII file…</option>
+                <option value="file">From a spatial data source…</option>
+                <option value="manual">Enter bounds manually</option>
+                <option value="ascii">From an ASCII file…</option>
               </select>
             </label>
-            {manual && <>
+            {external&&<>
+              <label className="full">Reference file · Shapefile or GeoJSON
+                <input id="shape-ref" type="file" multiple accept=".shp,.prj,.geojson,.json" onChange={referenceFile}/>
+              </label>
+              <p>Choose the .shp with its .prj or specify the CRS below. Only the extent is used.</p>
+              {reference&&<p id="shape-ref-info" data-features={reference.features} data-vertices={reference.points}
+                style={{background:'#eff6f6',borderRadius:5,padding:7}}>
+                <strong>{reference.name}</strong> · {reference.features.toLocaleString()} features
+                {reference.recomputed?' · Stale file bounds recalculated':''}
+              </p>}
+            </>}
+            <label className="full">Grid CRS
+              <select id="grid-epsg" value={epsg} disabled={!!reference?.epsg} onChange={e=>{
+                setEpsg(Number(e.target.value));
+                if(ascii){setAsciiName('');setBounds(['','','','']);}
+              }}>
+                {external&&!reference?.epsg&&<option value="0">Select coordinate system…</option>}
+                <CrsOptions/>
+              </select>
+            </label>
+            {(manual||ascii||reference)&&<>
               {['Lower-left X','Lower-left Y','Upper-right X','Upper-right Y'].map((label,i)=>(
                 <label key={i}>{label}
-                  <input id={'shape-bound-'+i} type="number" step="any" value={bounds[i]}
+                  <input id={'shape-bound-'+i} type="number" step="any" readOnly={!manual} value={external?reference.bounds[i]:bounds[i]}
                     onChange={e=>setBounds(bounds.map((v,j)=>i===j?e.target.value:v))}/>
                 </label>
               ))}
-              <label className="full">ASCII file · rows columns minX minY maxX maxY
+              {(manual||ascii)&&<label className="full">ASCII file · rows columns minX minY maxX maxY
                 <input type="file" id="shape-ascii" onChange={readFile}/>
-              </label>
+                {asciiName&&<small>{asciiName}</small>}
+              </label>}
+              {!problem&&<p id="grid77-size" data-dx={(box[2]-box[0])/Number(columns)} data-dy={(box[3]-box[1])/Number(rows)}>
+                Cell size · {Number(((box[2]-box[0])/Number(columns)).toPrecision(7))} × {Number(((box[3]-box[1])/Number(rows)).toPrecision(7))}
+                {epsg===4326?' degrees':' meters'}
+              </p>}
             </>}
             <p>{!problem && <strong id="shape-count">{count.toLocaleString('en-US')} cells · </strong>}
-              WGS 84 bounds. Cells are numbered from the top left, row by row.
-              To use another spatial file, add it as a layer first.</p>
+              Cells are numbered from the top left, row by row. Use File → Save As… to export this layer.</p>
           </>}
           <label className="full">New layer name<input id="shape-name" value={name} onChange={e=>setName(e.target.value)}/></label>
           {(error||problem) && <p role="alert">{error||problem}</p>}

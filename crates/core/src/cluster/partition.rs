@@ -85,6 +85,13 @@ enum Distance {
     Euclidean,
     Manhattan,
 }
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum RandomArithmetic {
+    #[default]
+    Fused,
+    Split,
+}
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct Options {
@@ -93,6 +100,10 @@ struct Options {
     init: Init,
     distance: Distance,
     starts: usize,
+    #[serde(default)]
+    random_arithmetic: RandomArithmetic,
+    #[serde(default)]
+    inspect_starts: bool,
     iterations: usize,
     transform: Transform,
     #[serde(default)]
@@ -106,6 +117,31 @@ struct Options {
     explain: bool,
     #[serde(default)]
     seed_rows: Vec<usize>,
+}
+
+#[cfg(test)]
+mod restart_sampling {
+    use super::{binomial, Generator, RandomArithmetic};
+
+    #[test]
+    fn geoda_arm64_and_split_rounding_match_cpp_seed_one() {
+        // Chicago SDOH. At the sixth draw 278 observations remain.
+        for (mode, expected) in [
+            (RandomArithmetic::Fused, [94, 106, 101, 103, 106, 92, 91]),
+            (RandomArithmetic::Split, [94, 106, 101, 103, 106, 91, 90]),
+        ] {
+            let mut rng = Generator(1, 1);
+            for _ in 0..791 {
+                rng.next();
+            }
+            let mut n = 791 - 8;
+            for (i, size) in expected.into_iter().enumerate() {
+                let count = binomial(&mut rng, n, 1. / (8 - i) as f64, &mode);
+                assert_eq!(count + 1, size);
+                n -= count;
+            }
+        }
+    }
 }
 
 // Combined L'Ecuyer generator. Integer modular arithmetic avoids signed
@@ -135,7 +171,7 @@ fn distance(x: &[f64], y: &[f64], kind: &Distance) -> f64 {
 // sequence of GeoDa's cluster.cpp; compare likelihood ratios directly
 // rather than using its Stirling squeeze. A group receives one guaranteed
 // member in addition to its share of the multinomial draw.
-fn binomial(rng: &mut Generator, n: usize, p: f64) -> usize {
+fn binomial(rng: &mut Generator, n: usize, p: f64, arithmetic: &RandomArithmetic) -> usize {
     let q = 1. - p;
     let mean = p * n as f64;
     let odds = p / q;
@@ -152,13 +188,20 @@ fn binomial(rng: &mut Generator, n: usize, p: f64) -> usize {
         }
         return n;
     }
-    let mode = (mean + p) as usize;
+    // cluster.cpp is built with multiply-add contraction on Apple Silicon.
+    // e.g. 278*(1/3)+1/3 rounds to 93 in one operation but just below
+    // 93 in two. A changed BTPE mode also changes subsequent RNG draws.
+    let fm = match arithmetic {
+        RandomArithmetic::Fused => (n as f64).mul_add(p, p),
+        RandomArithmetic::Split => mean + p,
+    };
+    let mode = fm as usize;
     let x0 = mode as f64 + 0.5;
     let radius = (2.195 * (mean * q).sqrt() - 4.6 * q).floor() + 0.5;
     let (left, right) = (x0 - radius, x0 + radius);
     let slope = |a: f64| a * (1. + a * 0.5);
-    let dl = slope((mean + p - left) / (mean + p - left * p));
-    let dr = slope((right - mean - p) / (right * q));
+    let dl = slope((fm - left) / (fm - left * p));
+    let dr = slope((right - fm) / (right * q));
     let c = 0.134 + 20.5 / (15.3 + mode as f64);
     let flat = radius * (1. + 2. * c);
     let tail = flat + c / dl;
@@ -247,7 +290,12 @@ fn initialize(
         let mut labels = vec![];
         let mut remaining = n - k;
         for group in 0..k - 1 {
-            let count = binomial(&mut rng, remaining, 1. / (k - group) as f64);
+            let count = binomial(
+                &mut rng,
+                remaining,
+                1. / (k - group) as f64,
+                &o.random_arithmetic,
+            );
             labels.extend(std::iter::repeat_n(group, 1 + count));
             remaining -= count;
         }
@@ -383,16 +431,26 @@ fn best(
     let mut winner: Option<Trial> = None;
     let mut accepted = 0;
     let mut best_seed = seed;
+    let mut starts = vec![];
     for i in 0..o.starts {
         let trial = relocate(&data.scaled, k, seed + i as i64, o)?;
+        let mut feasible = true;
         if !weights.is_empty() {
             let mut sums = vec![0.; k];
             for (&g, &v) in trial.labels.iter().zip(weights) {
                 sums[g] += v;
             }
-            if sums.iter().any(|&v| v < o.bound) {
-                continue;
-            }
+            feasible = sums.iter().all(|&v| v >= o.bound);
+        }
+        if o.inspect_starts {
+            // Keep construction IDs. Compare co-membership, never label
+            // numbers, against the sorted (or manually reordered) map.
+            starts.push(json!({"seed":seed + i as i64,"labels":trial.labels,
+                "iterations":trial.iterations,"cost":trial.objective,
+                "feasible":feasible,"converged":trial.converged}));
+        }
+        if !feasible {
+            continue;
         }
         accepted += 1;
         if winner
@@ -456,6 +514,9 @@ fn best(
     let mut result = json!({"k":k,"labels":labels,"sizes":sizes,"centers":centers,"groups":groups,
         "total":total,"within":within,"between":total-within,"ratio":1.-within/total,
         "accepted":accepted,"bestSeed":best_seed,"iterations":best.iterations,"converged":best.converged});
+    if o.inspect_starts {
+        result["initializations"] = Value::Array(starts);
+    }
     if o.explain {
         result["relocation"] = relocate44::summary(
             &data.scaled,
@@ -498,6 +559,9 @@ pub(crate) fn run(
             "Choose 2–20 clusters, 1–1000 re-runs, 1–10000 iterations and a seed in 1–2147480000."
                 .into(),
         );
+    }
+    if o.inspect_starts && (o.elbow || o.explain || n > 200_000 / o.starts) {
+        return Err("Inspect re-runs supports at most 200,000 row × restart assignments. Turn off Elbow plot and Show steps.".into());
     }
     if !o.seed_rows.is_empty() && (!o.explain || o.seed_rows.len() != k) {
         return Err("Choose one seed per cluster and enable Show steps.".into());

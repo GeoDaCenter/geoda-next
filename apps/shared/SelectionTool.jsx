@@ -12,6 +12,7 @@ const actions = {
   indicator: 'Save Selection',
   subset: 'Save Selected As',
   top: 'Move Selected to Top',
+  calculate: 'Calculator…',
   columns: 'Columns…',
   points: 'Points from Table…',
   grid: 'Create Grid…',
@@ -292,7 +293,7 @@ export function SelectionButton({stats, client, viewport, signal, consume, table
   const menu = useRef();
   function launch(key, index) {
     setPosition(null);
-    if (['top','columns','points','grid'].includes(key) || Object.hasOwn(variableTools,key)) {
+    if (['top','calculate','columns','points','grid'].includes(key) || Object.hasOwn(variableTools,key)) {
       setOpen(null);
       tableAction(key, index);
     } else setOpen(key);

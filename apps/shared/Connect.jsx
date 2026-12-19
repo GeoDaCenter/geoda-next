@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
+import { Lessons74 } from './Lessons74.jsx';
 import { Web53 } from './Web53.jsx';
 import { Database45 } from './Database45.jsx';
 import {datasetFiles} from './data32.mjs';
@@ -9,7 +10,7 @@ function normalized(text) {
   return text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
 }
 
-export function Connect({onFile, onSample, onClose, onFiles, onPackage, onWeb}) {
+export function Connect({onFile, onSample, onClose, onFiles, onPackage, onWeb, onPractice}) {
   const [error,warning]=useState('');
   const [over,drag]=useState(false);
   function drop(e){
@@ -25,6 +26,14 @@ export function Connect({onFile, onSample, onClose, onFiles, onPackage, onWeb}) 
   const [filter, setFilter] = useState('');
   const [volume, setVolume] = useState(0);
   const [chosen, setChosen] = useState('Carjackings');
+  const [dbPreset,prepareDb]=useState('');
+  function openExercise(name){
+    if(name.endsWith('.gpkg')){
+      prepareDb(name);setTab('Database');
+    }else{
+      onClose();onPractice(name);
+    }
+  }
   const [tab, setTab] = useState('Sample Data');
   const term = normalized(filter.trim());
   const ids = Object.keys(book).filter(k => {
@@ -52,9 +61,9 @@ export function Connect({onFile, onSample, onClose, onFiles, onPackage, onWeb}) 
     <style>{css}</style>
     <div className="co-title"><strong id="connect-title">Connect to Data Source</strong>
       <button aria-label="Close" onClick={onClose}>×</button></div>
-    <div className="co-tabs">{['File','Sample Data',...(onPackage?['Database']:[]),...(onWeb?['Web']:[])].map(t=><button key={t} data-source={t} aria-pressed={t===tab}
-      onClick={()=>setTab(t)}>{t}</button>)}</div>
-    {tab==='Web'?<Web53 {...{onWeb,onClose}}/>:tab==='Database'?<Database45 {...{onPackage,onClose}}/>:tab==='File' ? <div className="co-file">
+    <div className="co-tabs">{['File','Sample Data',...(onPackage?['Database']:[]),...(onWeb?['Web']:[]),...(onPractice?['Textbook']:[])].map(t=><button key={t} data-source={t} aria-pressed={t===tab}
+      onClick={()=>{prepareDb('');setTab(t)}}>{t}</button>)}</div>
+    {tab==='Textbook'?<Lessons74 {...{onSample,onClose}} onPractice={openExercise}/>:tab==='Web'?<Web53 {...{onWeb,onClose}}/>:tab==='Database'?<Database45 key={dbPreset} {...{onPackage,onClose,dbPreset,onPractice}}/>:tab==='File' ? <div className="co-file">
       <strong>Drop files here</strong>
       <p>GeoJSON, Shapefile, GeoPackage, GML, FlatGeobuf, CSV, TSV, DBF, Excel (.xlsx), OpenDocument (.ods) or GeoDa Next project</p>
       <p>{window.geo?.drop?'Drop a .shp to include its companion files from the same folder.':'Drop a .shp with its .dbf and, for projected coordinates, .prj.'}</p>
@@ -91,11 +100,11 @@ export function Connect({onFile, onSample, onClose, onFiles, onPackage, onWeb}) 
         </div>}
       </div>
     </>}
-    <div className="co-bottom"><div>{tab==='Sample Data'?'Textbook samples · Available offline':''}</div>
+    {tab!=='Textbook'&&<div className="co-bottom"><div>{tab==='Sample Data'?'Textbook samples · Available offline':''}</div>
       <button onClick={onClose}>Cancel</button>
       {!['Database','Web'].includes(tab)&&<button id="connect-open" disabled={tab==='Sample Data' && !id}
         onClick={()=>open(tab==='File' ? null : id)}>Open</button>}
-    </div>
+    </div>}
   </dialog>;
 }
 

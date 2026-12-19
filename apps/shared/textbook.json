@@ -17,6 +17,18 @@
     "右键 Save 或 Table 可打开对应菜单。Close 会先提示，确认后桌面关闭工作区，网页返回初始示例。"
   ],
   [
+    "1/1",
+    "ChicagoCCA",
+    "从章节直接打开练习数据",
+    "Open → Textbook → Vol. 1 · Chapter 13",
+    "搜索 Chicago72，先看操作说明，再打开 Chicago72.gdan。在 Table 中选第一条记录，同时观察地图、散点图和直方图。也可以在第 2 章查找 Chicago45，浏览同一 GeoPackage 的两张表。",
+    "工程中的第一条记录是 Douglas，键为 35。GeoPackage 的 Other areas 含 44 个社区，坐标系为 EPSG:4326。",
+    "",
+    [
+      "Chicago72.gdan"
+    ]
+  ],
+  [
     "1/2",
     "Carjackings",
     "从日期筛选到地图",
@@ -31,7 +43,10 @@
     "File → Open → Database",
     "打开配套文件 Chicago45.gpkg，检查列表中每张空间表的坐标系和记录数。先选 features。",
     "features 含 33 个社区，使用 EPSG:32616。Other areas 含 44 个社区，使用 EPSG:4326。",
-    "配套文件由 ChicagoCCA 分表生成，可在本章顶部下载。本例只涉及本地 GeoPackage。"
+    "配套文件由 ChicagoCCA 分表生成，可在本章顶部下载。本例只涉及本地 GeoPackage。",
+    [
+      "Chicago45.gpkg"
+    ]
   ],
   [
     "1/2",
@@ -49,7 +64,10 @@
     "Table → Selection Tool → Save Selection",
     "以自定义月、日、年和 12 小时时间格式解析 Date，筛选 11 月，再选已有数值列 Flag。只勾选 Selected 并填入 1，确认记录数后执行，再撤销。",
     "1,412 条记录中选中 207 条。其余 1,205 条保留原值和缺失值，撤销后选区保留。",
-    "示例在 Table57.gdan 中预先创建了 Flag。恢复仅对当前一次字段更新有效。"
+    "示例在 Table57.gdan 中预先创建了 Flag。恢复仅对当前一次字段更新有效。",
+    [
+      "Table57.gdan"
+    ]
   ],
   [
     "1/2",
@@ -58,7 +76,13 @@
     "File → Open → Chicago65.xlsx / .ods / .dbf / .csv",
     "选择 ChicagoCCA 工作表，手工把 districtno 设成 Text，把 TOT_POP 设成 Integer。再选 Carjackings 表，用 ID 作行键、Longitude 与 Latitude 建点，Date 选择美国日期和时间。",
     "社区表有 77 行，总人口 2,708,500。事件表有 1,412 行，首条 ID 12243012，时间为 2020-12-11 23:45:00。",
-    "练习文件由公开空间数据的原始字段导出。旧版 .xls 请先另存为 .xlsx。"
+    "练习文件由公开空间数据的原始字段导出。旧版 .xls 请先另存为 .xlsx。",
+    [
+      "Chicago65.xlsx",
+      "Chicago65.ods",
+      "Chicago65.dbf",
+      "Chicago65.csv"
+    ]
   ],
   [
     "1/3",
@@ -82,7 +106,11 @@
     "按相同字段上下合并社区",
     "Table → Merge → Stack",
     "打开 Chicago45.gpkg 的 features，再选同一库的 Other areas。用 Use matching fields，选择两边的 area_num_1 和所有匹配列。在预览中选 Douglas，执行 Stack。",
-    "新图层共 77 个社区，合计人口 2,708,500。Douglas 的人口为 21,325。原图层保留，只有其中已有的社区可回选。"
+    "新图层共 77 个社区，合计人口 2,708,500。Douglas 的人口为 21,325。原图层保留，只有其中已有的社区可回选。",
+    "",
+    [
+      "Chicago45.gpkg"
+    ]
   ],
   [
     "1/3",
@@ -108,7 +136,10 @@
     "File → Open → Join61.gdan → Table → Spatial Join",
     "按位置将 Carjackings 分配给社区，点选未匹配记录并查看 ID。切换为社区汇总，检查没有记录的社区，保存字段后核对 Table。",
     "1,412 条记录匹配 1,409 条。未匹配的 ID 是 12008441、12202245、12206880。18 和 47 号社区没有记录。",
-    "ChicagoOverlap 复制 26 号社区作为 1026，额外形成 74 个重复匹配。NullableDay 的缺失值也是测试用的。"
+    "ChicagoOverlap 复制 26 号社区作为 1026，额外形成 74 个重复匹配。NullableDay 的缺失值也是测试用的。",
+    [
+      "Join61.gdan"
+    ]
   ],
   [
     "1/4",
@@ -150,6 +181,15 @@
     "Map → Custom Breaks → Custom1",
     "把断点设为 0.4、0.6、0.8、0.9，先看自动标签，再改成五个自定义等级。切换 sanitation 和 infra。",
     "sanitation 的最高一组有 2 个市镇。infra 的最低一组有 16 个市镇，最高一组为空。"
+  ],
+  [
+    "1/4",
+    "Ceara",
+    "把直方图和地图放在一起比较",
+    "Map → Compare Maps… → Second classification",
+    "两边都选 housing，Map Type 和 Second classification 都设为 Equal Intervals · 5。勾选 Show histogram，点第五档。把左图切换成 Quantile 和 Natural Breaks，观察地图图例与交叉表。在第三根柱内画框，松开后把选框拖到第四根。",
+    "等距五档为 8、21、75、73、7。第五档的 7 个市镇换成自然断点后有 6 个还在第五档、1 个落入第四档。移动选框后选中数从 75 变为 73。",
+    "等距才按直方图解释。使用不等距断点时右图显示类别频数，横轴是类别编号。"
   ],
   [
     "1/5",
@@ -374,6 +414,14 @@
     "范围从 0.0149–0.3161 缩到 0.0174–0.2164，相关系数为 0.984。平滑后最高的市镇为 20503。"
   ],
   [
+    "1/12",
+    "ItalyBanks",
+    "逐项检查逆距离加权和潜力值",
+    "Tools → Weights Manager → Table → Calculator → Spatial Lag",
+    "选择 SERV_16。比较 6 近邻的平均数和窗口均值，再用原始米制坐标和 XKM、YKM 分别生成逆距离权重，查看 ID 1 的权重和贡献。选择邻居 95 并试用 Epanechnikov，保存为 EPA_SERV16。",
+    "均值为 0.6058404，加上自身后约为 0.6107501。用千米作距离的潜力为 0.09370002，换成米约为 0.0000937。在 73 千米内没有邻居的 269 和 287 保持缺失。"
+  ],
+  [
     "1/13",
     "ChicagoCCA",
     "全局 Moran 及随机化",
@@ -409,12 +457,33 @@
     "按图 13.2、13.5、13.6 的 10 × 10 网格与系数 ±0.9 生成。随机种子及 Rook 邻接为本练习指定。"
   ],
   [
+    "1/13",
+    "ChicagoCCA",
+    "比较随机化结果与选区边界的影响",
+    "File → Open → Chicago72.gdan → Space → Univariate Moran’s I",
+    "依次对照 Queen 与 8 近邻。框选南部 22 个社区，比较动态重算和保留全图滞后的结果。保存 MORAN_STD、MORAN_LAG，在 Explore → Scatter Plot 查看分组斜率和 Chow 检验。",
+    "选区跨越 58 条有向边。动态 I 约 0.0061 与 0.5826，固定全图滞后后斜率约 0.2178 与 0.5898。Chow F(2, 73) 约 5.7685，p 约 0.00472。",
+    "图 13.14 和图 13.15 未列出 ID，示例窗口按书中计数和斜率推定。",
+    [
+      "Chicago72.gdan"
+    ]
+  ],
+  [
     "1/14",
     "Oaxaca",
     "时间变化的空间相关",
     "Space → Differential Moran’s I",
     "在 Time Editor 中定义 p_PHA 的三个时期。以 2020 减 2010，用 Queen 计算差值的 Moran。再运行 Bivariate Moran’s I 比较这两个截面。",
     "差值 I 约 0.278891。以 p_PHA20 和邻居的 p_PHA10 计算的双变量 I 约 −0.008251。"
+  ],
+  [
+    "1/14",
+    "Oaxaca",
+    "按相同空间权重比较两个时期",
+    "Time → Time Editor → Space → Differential Moran’s I → Compare Periods",
+    "将两期 p_PHA 分组，在同一权重与随机种子下比较两个箱形图和 Moran 散点图。用 999 次置换核对 z 值，再从离群值组反查数据表。",
+    "均值分别约 53.4 和 75.8。选中 14 个低端离群值后，切换散点图仍保留同样的市镇。",
+    "2010 年 z 值与当前原版一致，约为 8.37193，书中为 8.371。"
   ],
   [
     "1/15",
@@ -424,6 +493,14 @@
     "选 LLP_16，以 COORD_X 和 COORD_Y 为坐标。将 Max Distance 设为 150000，分 15 箱。再到 Distance Scatter Plot，比较不同 LOESS 跨度。",
     "6,579 对。首箱约 0.503389，首次过零约 52.2 公里。最后一箱有 593 对，共涉及 228 个不同端点。",
     "全距离末箱实算 104 对，书中写 102。半径取最大两点距离的一半时实算 24,320 对，书中写 17,095。"
+  ],
+  [
+    "1/15",
+    "ItalyBanks",
+    "对比相关图与距离散点图的平滑曲线",
+    "Space → Spatial Correlogram / Distance Scatter Plot",
+    "查看 15 个距离组的 LOWESS，试调带宽，再点击第一组。打开 Distance Scatter Plot，调整 LOESS Setup、配色和纵轴上限，导出 CSV。",
+    "6,579 个点对，第一组联动 102 个观测。切换到距离散点图后可检查相同选区的 3,748 个关联点对。"
   ],
   [
     "1/16",
@@ -583,6 +660,14 @@
     "261 家银行。聚类或降维前先确认所选标准化方法。"
   ],
   [
+    "2/1",
+    "ItalyBanks",
+    "在课程目录中按变量找案例",
+    "Open → Textbook → Vol. 2 · Chapter 3",
+    "输入 TE_OUT_13，查看本例的菜单路径与数据来源。点击 Open Italy Community Banks，选中第一行，到 Clusters 菜单定位 Multidimensional Scaling。",
+    "数据集有 261 家银行，首条记录的键为 1。完成案例后可在课程目录展开 Check your result，对照教材与实际参数。"
+  ],
+  [
     "2/2",
     "ItalyBanks",
     "多少主成分足够",
@@ -659,6 +744,15 @@
     "Raw stress 使用优化时的目标和坐标。GeoDa 的最终拟合指标另按标准化坐标计算。"
   ],
   [
+    "2/3",
+    "ItalyBanks",
+    "并排查看技术效率局部聚类与银行的 MDS 点",
+    "Tools → Weights Manager → Clusters → Multidimensional Scaling → Compare with Map",
+    "先用 idd 和 COORD_X、COORD_Y 建立 Thiessen Queen 权重。在 10 个标准化指标上运行 SMACOF 欧氏距离，选择 TE_OUT_13，先按六分位看地图，再选 Local Moran、99,999 次置换、p ≤ 0.01。点 High-High，并从 MDS 图反向刷选。",
+    "权重有 1,508 条有向连接。23 个高高、8 个低低、2 个低高、4 个高低。选择高高类，两侧和表格都应选中同样的 23 家银行。",
+    "图 3.15 未给出随机种子。这里固定为 123456789 并使用六个分段，统计值和置换结果与原版 C++ 对照。"
+  ],
+  [
     "2/4",
     "ItalyBanks",
     "比较邻域与随机种子",
@@ -675,6 +769,15 @@
     "启用 GeoDa 1.x compatibility。查看第 250 步，播放、暂停和回退，再检查 2500 和 4000 步。用地图定位银行 162。在另一动量预设下比较 6 个最近邻。",
     "两个 5,000 步实验共 202 个留存帧。每帧的位置和原版参考一致，最后一次记录的误差与最后的 KL 值可分别查看。",
     "回放使用已计算的帧。当前初始配置的末次日志和最终 KL 为 0.691213 和 0.692134，教材给出 0.713598 和 0.714386。"
+  ],
+  [
+    "2/4",
+    "ItalyBanks",
+    "检查 Barnes–Hut 近似和两种布局的共同邻居",
+    "Clusters → t-SNE → Inspect cost and Barnes–Hut cells",
+    "勾选 GeoDa 1.x compatibility，选择 ID 162，运行后检查聚合方格，并选取一条 KL 贡献边。调整 θ 并对照精确逐点计算，再比较近邻覆盖率。",
+    "固定原版布局在 θ = 0.5 时 KL 约为 0.692134，逐点计算约为 0.724282。两组布局共有 931 条有向近邻边。",
+    "共同近邻覆盖率为 59.45%，书中为 62.2%。原版按方格最大半宽判断是否近似，和教材文字中的对角线描述有差别。"
   ],
   [
     "2/5",
@@ -742,6 +845,15 @@
     "791 条记录分 8、9、10 组时，组间平方和占比分别约为 0.685、0.710、0.729。"
   ],
   [
+    "2/6",
+    "ChicagoSDOH",
+    "从随机起点追踪最佳分组",
+    "Clusters → K Means → Inspect initialization re-runs",
+    "设 8 类，初始化选 Random。运行 150 次，再设人口下限 200,000。展开计算选项，核对不同浮点运算方式下的结果。点选第一轮和最终分组的交集。",
+    "默认有 7 次满足约束，最佳是第 145 个起点。交叉格选中 69 个区域。分开乘加有 6 次满足约束，最佳为第 113 个起点。",
+    "默认按本机原版的融合乘加取整。相同的随机种子在不同编译设置下未必生成相同起点。"
+  ],
+  [
     "2/7",
     "ChicagoSDOH",
     "比较抽样代表点",
@@ -758,6 +870,14 @@
     "选 X 和 Y，保留原值，使用曼哈顿距离和 2 组。以 4、7 号为中心，按书中顺序先手选 4 换 3。再比较自动选择。",
     "沿书中顺序，总距离从 20 变为 15、13、12。若第一步按最大降幅，7 换 1 或 2 可减少 6。",
     "手选路径用于演示。标准 SWAP 优先选择总距离下降最多的交换。"
+  ],
+  [
+    "2/7",
+    "ChicagoSDOH",
+    "比较 K Medians 的可行起点",
+    "Clusters → K Medians → Inspect initialization re-runs",
+    "比较未设下限和人口下限 200,000 两次运行。点击最佳起点和第一个起点，再用交叉表核对同一批区域。",
+    "150 次中满足约束的起点降至 72 个，两次最佳均为第 80 个，示例交集为 70 个区域。"
   ],
   [
     "2/8",
@@ -859,6 +979,9 @@
     "File → Open → Valid63.gdan → Clusters → Validation / Cluster Match Map",
     "在 Compare more indicators 中加上另外六组，切换 ARI 和 NID。再用 Cluster Match Map 选 SKATER 第 2 组和 K-Means 第 3 组，保存为 CL_COM。",
     "八个分区可作 28 组比较。K-Means 和 SKATER 的 ARI 约为 0.062。两组交集为 11 个市镇，保存后可在 Table 中反查。",
-    "练习使用固定分区。CLinit 等结果依赖具体划分，部分与书中截图不同，详见 volume2-notes。"
+    "练习使用固定分区。CLinit 等结果依赖具体划分，部分与书中截图不同，详见 volume2-notes。",
+    [
+      "Valid63.gdan"
+    ]
   ]
 ]

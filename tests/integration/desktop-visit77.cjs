@@ -1,0 +1,8 @@
+const {Menu}=require('electron');
+const fs=require('node:fs'),path=require('node:path');
+const {visit77}=require('./visit77.cjs');
+module.exports=require('./desktop-textbook.cjs')(77,h=>visit77({
+  ...h,async grid(){Menu.getApplicationMenu().getMenuItemById('table-grid').click();},
+  files:Object.fromEntries(['shp','prj'].map(ext=>[ext,
+    fs.readFileSync(path.join(process.env.GEODA_RESULTS,'Chicago77.'+ext)).toString('base64')])),
+}));

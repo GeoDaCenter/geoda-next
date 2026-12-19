@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 mod loess;
+mod sampling80;
 
 const MAX_PLOT: usize = 200_000;
 const MAX_SCAN: u64 = 40_000_000;
@@ -15,8 +16,13 @@ struct Config {
     cutoff: Option<f64>,
     half: bool,
     sample: Option<usize>,
+    sampling: String,
+    diagonal: bool,
     seed: Option<u64>,
     span: Option<f64>,
+    bandwidth: Option<f64>,
+    iterations: Option<usize>,
+    delta: Option<f64>,
     family: String,
     degree: Option<usize>,
     variable_distance: String,
@@ -85,6 +91,26 @@ fn crossing(bins: &[Bin]) -> Option<Value> {
     }
     None
 }
+// GeoDa fits one value per occupied bin at its distance midpoint. Empty
+// bins remain unobserved. Refitting this trace should not enumerate pairs.
+fn lowess(bound: f64, avg: &[Option<f64>], o: &Config) -> Result<Vec<Option<f64>>, String> {
+    if !(2..=200).contains(&avg.len()) || !bound.is_finite() || bound <= 0. {
+        return Err("Expected 2 to 200 equal bins and a positive distance limit".into());
+    }
+    if avg.iter().flatten().count() < 2 {
+        return Ok(vec![None; avg.len()]);
+    }
+    let width = bound / avg.len() as f64;
+    let x: Vec<_> = (0..avg.len()).map(|i| (i as f64 + 0.5) * width).collect();
+    let y: Vec<_> = avg.iter().map(|v| v.unwrap_or(f64::NAN)).collect();
+    crate::lowess::fit_values(
+        &x,
+        &y,
+        o.bandwidth.unwrap_or(0.2),
+        o.iterations.unwrap_or(5),
+        o.delta.unwrap_or(0.02),
+    )
+}
 pub fn run(
     ds: &Dataset,
     method: &str,
@@ -92,6 +118,17 @@ pub fn run(
     options: &Value,
 ) -> Result<Value, String> {
     let scatter = match method {
+        "refit" => {
+            #[derive(Deserialize)]
+            struct Trace {
+                bound: f64,
+                averages: Vec<Option<f64>>,
+            }
+            let Trace { bound, averages } =
+                serde_json::from_value(options.clone()).map_err(|e| e.to_string())?;
+            let params = serde_json::from_value(options.clone()).map_err(|e| e.to_string())?;
+            return Ok(json!(lowess(bound, &averages, &params)?));
+        }
         "scatter" => true,
         "correlogram" => false,
         _ => return Err("Pick a distance plot".into()),
@@ -100,6 +137,9 @@ pub fn run(
     let bins = o.bins.unwrap_or(10);
     if !(2..=200).contains(&bins) {
         return Err("Choose 2 to 200 bins".into());
+    }
+    if o.diagonal && (o.half || o.cutoff.is_some()) {
+        return Err("Choose only one distance limit".into());
     }
     if o.cutoff.is_some_and(|d| !d.is_finite() || d <= 0.) || (o.cutoff.is_some() && o.half) {
         return Err("Choose either a positive cutoff or the half-distance option".into());
@@ -156,21 +196,38 @@ pub fn run(
             "{total} potential pairs. Choose Random Sample for large datasets."
         ));
     }
-    let sampled = if let Some(size) = o.sample {
-        if !(1..=MAX_PLOT).contains(&size) {
-            return Err(format!("Choose 1 to {MAX_PLOT} random pairs"));
-        }
-        Some(sample(
-            total,
-            (size as u64).min(total) as usize,
-            o.seed.unwrap_or(123456789),
-        ))
-    } else {
-        None
+    let seed = o.seed.unwrap_or(123456789);
+    let legacy = match o.sampling.as_str() {
+        "" | "distinct" => false,
+        "legacy" if !scatter && o.sample.is_some() => true,
+        _ => return Err("Original GeoDa sampling is for random correlograms only".into()),
     };
+    if legacy && (rows != n || n < 3) {
+        return Err("Original GeoDa draws require at least three complete observations and no missing values. Choose distinct pairs for incomplete data.".into());
+    }
+    if legacy && seed > u32::MAX as u64 {
+        return Err("Choose a 32-bit seed for GeoDa sampling".into());
+    }
+    let max_draws = if scatter { MAX_PLOT } else { 1_000_000 };
+    if let Some(size) = o.sample {
+        if !(1..=max_draws).contains(&size) {
+            return Err(format!("Choose 1 to {max_draws} random pairs"));
+        }
+    }
+    let sampled = o
+        .sample
+        .filter(|&size| !legacy && (size as u64) < total)
+        .map(|size| sample(total, size, seed));
+    let legacy_draws = o.sample.filter(|_| legacy).unwrap_or(0);
     let visit =
         |step: &mut dyn FnMut(usize, usize, f64) -> Result<(), String>| -> Result<(), String> {
-            if let Some(keys) = &sampled {
+            if legacy {
+                let mut rng = sampling80::LegacyDraws::new(seed, n);
+                for _ in 0..legacy_draws {
+                    let (i, j) = (rng.slot(), rng.slot());
+                    step(i, j, geo.distance(i, j))?;
+                }
+            } else if let Some(keys) = &sampled {
                 for &k in keys {
                     let (i, j) = pair_index(k);
                     let (a, b) = (slots[i], slots[j]);
@@ -186,11 +243,28 @@ pub fn run(
             Ok(())
         };
     let mut maximum = 0_f64;
-    if o.cutoff.is_none() {
-        visit(&mut |_, _, d| {
-            maximum = maximum.max(d);
-            Ok(())
-        })?;
+    if o.diagonal {
+        maximum = geo.diagonal()? * 0.5;
+    } else if o.cutoff.is_none() {
+        if legacy {
+            // The original distance limit comes from all sites, including
+            // the site omitted by the historical sampling convention.
+            if total > MAX_SCAN {
+                return Err(
+                    "Specify a distance cutoff for legacy sampling of large datasets".into(),
+                );
+            }
+            for j in 1..n {
+                for i in 0..j {
+                    maximum = maximum.max(geo.distance(i, j))
+                }
+            }
+        } else {
+            visit(&mut |_, _, d| {
+                maximum = maximum.max(d);
+                Ok(())
+            })?;
+        }
     }
     let bound = o
         .cutoff
@@ -212,14 +286,16 @@ pub fn run(
     let mut members = vec![BTreeSet::new(); bins];
     let mut size = 0;
     let mut count = 0;
+    let mut self_pairs = 0;
     let (mut min, mut max) = (f64::INFINITY, 0_f64);
     visit(&mut |i, j, d| {
-        if (o.cutoff.is_some() || o.half) && d >= bound {
+        if (legacy || o.cutoff.is_some() || o.half || o.diagonal) && d >= bound {
             return Ok(());
         }
         min = min.min(d);
         max = max.max(d);
         count += 1;
+        self_pairs += usize::from(i == j);
         if scatter {
             if selected.len() >= MAX_PLOT {
                 return Err(format!(
@@ -249,7 +325,11 @@ pub fn run(
         return Err("No pairs in range. Increase Max Distance".into());
     }
     let mut result = json!({"n":n,"omitted":rows-n,"total":total,"count":count,"units":geo.units,
-        "evaluated":sampled.as_ref().map_or(total,|v|v.len() as u64),"min":min,"max":max,"bound":bound});
+        "evaluated":if legacy {legacy_draws as u64} else {sampled.as_ref().map_or(total,|v|v.len() as u64)},"min":min,"max":max,"bound":bound});
+    if let Some(size) = o.sample {
+        result["draws"] = json!({"seed":seed,"requested":size,"legacy":legacy,"selfPairs":self_pairs,
+          "sampleMaximum":sampled.is_some()&&o.cutoff.is_none()&&!o.diagonal});
+    }
     if scatter {
         selected.sort_by(|a, b| a.d.total_cmp(&b.d).then(a.i.cmp(&b.i)).then(a.j.cmp(&b.j)));
         result["curve"] = json!(loess::fit(
@@ -269,6 +349,8 @@ pub fn run(
             bin.avg = bin.avg.map(|avg| avg / bin.count as f64);
             bin.slots = group.into_iter().collect();
         }
+        let avg: Vec<_> = ranges.iter().map(|b| b.avg).collect();
+        result["lowess"] = json!(lowess(bound, &avg, &o)?);
         result["range"] = json!(crossing(&ranges));
         result["bins"] = json!(ranges);
     }
@@ -277,6 +359,64 @@ pub fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn refitting_handles_gaps_and_rejects_invalid_settings() {
+        let avg = [Some(0.4), None, Some(-0.1)];
+        let o = Config::default();
+        assert_eq!(lowess(150., &avg, &o).unwrap(), avg);
+        assert_eq!(lowess(100., &[None, Some(1.)], &o).unwrap(), [None, None]);
+        assert!(lowess(0., &avg, &o).is_err());
+        assert!(lowess(15., &[None; 201], &o).is_err());
+        for params in [
+            json!({"bandwidth":0}),
+            json!({"iterations":11}),
+            json!({"delta":0.0}),
+        ] {
+            assert!(lowess(150., &avg, &serde_json::from_value(params).unwrap()).is_err());
+        }
+    }
+    #[test]
+    fn random_correlogram_and_distance_limits() {
+        let ds = Dataset::from_geojson(include_bytes!("../../../assets/demo/ItalyBanks.geojson"))
+            .unwrap();
+        let fields = ["LLP_16".to_string()];
+        let raw = json!({"spatial":{"fields":["COORD_X","COORD_Y"]},"sample":1000000,"bins":15,"cutoff":150000});
+        let calc = |o: &Value| run(&ds, "correlogram", &fields, o);
+        let a = calc(&raw).unwrap();
+        assert_eq!(a["evaluated"], 33930);
+        assert_eq!(a["count"], 6579);
+        assert_eq!(a["draws"]["selfPairs"], 0);
+        let reference: Value =
+            serde_json::from_str(include_str!("../../../tests/reference/sampling80.json")).unwrap();
+        let mut params = raw.clone();
+        params["sampling"] = json!("legacy");
+        for example in reference["cases"].as_array().unwrap() {
+            if example["size"] != 10000 {
+                continue;
+            }
+            params["sample"] = example["size"].clone();
+            params["seed"] = example["seed"].clone();
+            let out = calc(&params).unwrap();
+            assert_eq!(out["count"], example["count"]);
+            for (i, bin) in out["bins"].as_array().unwrap().iter().enumerate() {
+                assert_eq!(bin["count"], example["counts"][i]);
+                assert!(
+                    (bin["avg"].as_f64().unwrap() - example["avg"][i].as_f64().unwrap()).abs()
+                        < 1e-12
+                );
+                assert!(!bin["slots"].as_array().unwrap().contains(&json!(260)));
+            }
+        }
+        params["seed"] = json!(4294967296u64);
+        assert!(calc(&params).is_err());
+        params["diagonal"] = json!(true);
+        assert!(calc(&params).is_err());
+        let mut params = json!({"diagonal":true,"spatial":{"fields":["COORD_X","COORD_Y"]}});
+        let a = calc(&params).unwrap();
+        assert!(a["bound"].as_f64().unwrap() > 597000.);
+        params["spatial"] = json!({"metric":"km"});
+        assert!(calc(&params).unwrap()["bound"].as_f64().unwrap() > 597.);
+    }
     #[test]
     fn sampled_indices() {
         let mut index = 0;

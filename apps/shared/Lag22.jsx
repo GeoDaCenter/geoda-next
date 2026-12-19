@@ -1,5 +1,7 @@
 import React,{useEffect,useState} from 'react';
 
+import {LagFormula69} from './Lag69.jsx';
+
 export function RateWeights22({names=[],value,onChange}){
   return <label>Weights
     <select data-rate-weights="" value={value} onChange={e=>onChange(e.target.value)}>
@@ -9,7 +11,7 @@ export function RateWeights22({names=[],value,onChange}){
   </label>;
 }
 
-export function Lag22({settings,change,numeric,client,epoch,project}){
+export function Lag22({field,settings,change,numeric,client,epoch,project}){
   const [catalog,show]=useState(null);
   const [error,fail]=useState('');
   const [refresh,reload]=useState(0);
@@ -51,10 +53,11 @@ export function Lag22({settings,change,numeric,client,epoch,project}){
       {' '}<button type="button" onClick={()=>reload(refresh+1)}>Refresh</button>
     </div>}
     {entry && <>
-      {check('Use row-standardized weights','standard',standard??!(weighted&&!binary),locked,standard=>change({standard}))}
-      {check('Include diagonal of weights matrix','diagonal',diagonal??kernel,locked,diagonal=>change({diagonal}))}
+      {check('Use row-standardized weights','standard',median?false:standard??!(weighted&&!binary),locked,standard=>change({standard}))}
+      {check('Include diagonal of weights matrix','diagonal',median?false:diagonal??kernel,locked,diagonal=>change({diagonal}))}
       {check('Median spatial lag','median',median,kernel,median=>change({median}))}
       {weighted && !kernel && check('Use binary weights','binary',binary,median,binary=>change({...reset,binary}))}
+      <LagFormula69 {...{field,settings,entry}}/>
       <small className="tool-wide">{kernel?'Kernel values include the diagonal. ':
         median?'Median excludes the focal value. ':weighted&&!binary?'Stored weights apply. The focal value, if included, is added after standardization. ':
         'Each neighbor counts once. '}Isolates are blank. Missing neighboring values are omitted.</small>

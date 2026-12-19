@@ -1,0 +1,39 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "2/4": {
+      "sections": [
+        "2/4.3",
+        "2/4.3.1",
+        "2/4.3.2",
+        "2/4.3.2.2",
+        "2/4.5",
+        "2/4.5.1",
+        "2/4.5.2"
+      ],
+      "result": {
+        "frozenLayouts": 3,
+        "cppCases": 2,
+        "angleComparisons": 15,
+        "links": 931,
+        "selected": [
+          80,
+          2,
+          3
+        ],
+        "boundary": "Two frozen single-lane C++ layouts at seed 12345. The GeoDa code uses the maximum half-side of a cell, not the diagonal. Theta zero removes cell pooling but retains sparse P. The book does not publish the seed. Coverage percentages are recomputed from these layouts."
+      }
+    }
+  },
+  "negativeControls": 13,
+  "evidence": {
+    "native-visit71": "6fcdaeea44a14fb0b38b4283ad84d00cbb4d1c14cd8c0b4530bd5aec083e0d3f",
+    "web-visit71": "abbbaec6ae4123b9161dbd5f4c7b54e73d0e399f19b9ae7a3876af3f805d519b",
+    "forces71": "3c45a24f7e2d5fb5f69e857cf9b4b76ee2a61d6f9bfb12933f2afbcd72c8ef0c"
+  },
+  "screenshots": {
+    "tree71": "f9eb88913546a9b90a1957973b0daf52a1404569ee6a7787e97d37618b75426e",
+    "coverage71": "5f9a9a7eefdb6ae3edd2e8f832adf77fec0edef7d035d8fd2f1f161b67eded40"
+  }
+}

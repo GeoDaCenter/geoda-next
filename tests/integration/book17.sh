@@ -56,7 +56,12 @@ for test in statmaps19.mjs hierarchy18.cjs partition18.cjs rates19.cjs distribut
   compare63.cjs \
   import65.cjs \
   diagnostic66.cjs \
-  weights67.cjs; do
+  weights67.cjs \
+  lag69.cjs \
+  paired70.cjs \
+  forces71.cjs \
+  classification73.cjs \
+  restarts75.cjs; do
   node "tests/integration/$test" "$out"
 done
 if [[ ${1:-} == --ui ]]; then

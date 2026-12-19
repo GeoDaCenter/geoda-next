@@ -1,0 +1,50 @@
+{
+  "passed": true,
+  "db": {
+    "visible": true,
+    "chapters": 33,
+    "count": true,
+    "unique": 33,
+    "title": "从本地数据库中打开空间表",
+    "action": "File → Open → Database",
+    "answer": "features 含 33 个社区，使用 EPSG:32616。Other areas 含 44 个社区，使用 EPSG:4326。"
+  },
+  "layers": {
+    "names": [
+      "features",
+      "Other areas"
+    ],
+    "crs": "EPSG:4326",
+    "rows": 44
+  },
+  "project": {
+    "visible": true,
+    "chapters": 33,
+    "count": true,
+    "unique": 33,
+    "title": "比较随机化结果与选区边界的影响",
+    "action": "File → Open → Chicago72.gdan → Space → Univariate Moran’s I",
+    "answer": "选区跨越 58 条有向边。动态 I 约 0.0061 与 0.5826，固定全图滞后后斜率约 0.2178 与 0.5898。Chow F(2, 73) 约 5.7685，p 约 0.00472。"
+  },
+  "chicago": {
+    "first": "35",
+    "keys": [
+      "35"
+    ]
+  },
+  "lesson": {
+    "visible": true,
+    "chapters": 33,
+    "count": true,
+    "unique": 33,
+    "title": "并排查看技术效率局部聚类与银行的 MDS 点",
+    "action": "Tools → Weights Manager → Clusters → Multidimensional Scaling → Compare with Map",
+    "answer": "权重有 1,508 条有向连接。23 个高高、8 个低低、2 个低高、4 个高低。选择高高类，两侧和表格都应选中同样的 23 家银行。"
+  },
+  "banks": {
+    "first": "1",
+    "keys": [
+      "1"
+    ]
+  }
+}

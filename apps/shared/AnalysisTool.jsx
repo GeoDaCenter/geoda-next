@@ -9,6 +9,7 @@ import commands from './commands.json';
 import { Parameters, Playback, Regions, RegionAudit, optionsForRun, swatch } from './Advanced.jsx';
 import { exportCSV } from './Models.jsx';
 import {affinityChoices,isSpirals,spiralDefaults,SpectralChoices,SpectralSummary} from './Spectral18.jsx';
+import {ModeControls79,modeOptions79} from './Modes79.jsx';
 import {cearaFields,cearaExample} from './Spatial21.jsx';
 import {MoveWorksheet33} from './MoveWorksheet33.jsx';
 import {Forces71} from './Forces71.jsx';
@@ -397,6 +398,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
   const pca = kind==='pca', mds=kind==='mds', embedding=pca||mds;
   const tsne=kind==='tsne';
   const [graphSlot,setGraphSlot]=useState('');
+  const [modeChoice,setModeChoice]=useState('');
   const spectral=kind==='spectral', spirals=spectral && isSpirals(data);
   const zoning=kind==='azp'||kind==='maxp';
   const ceara=zoning&&cearaExample(data)&&columns.includes('pop');
@@ -504,7 +506,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
         model: config.id.startsWith('1.') ? 'spatial_tool' : 'cluster_tool',
         method: kind,
         x: centroids ? [] : fields,
-        options: zoning ? (azpOptions||{...options,statistics:true}) : spectral ? {...options,statistics:true,...(graphSlot===''?{}:{inspect:+graphSlot})} : kind==='pam' ? {...pamInput(options,pam),...(swaps.length?{swaps}:{})} : tsne ? sneOptions(options,sne) : pca ? pcaOptions : mds && (mdsOptions.inspectFit || fields.length>2 || mdsOptions.localFit || mdsOptions.power || mdsOptions.match || mdsOptions.algorithm!=='classic' || mdsOptions.transform!=='z' || mdsOptions.dimensions!==2)
+        options: zoning ? (azpOptions||{...options,statistics:true}) : spectral ? {...options,statistics:true,...modeOptions79(modeChoice,options.affinity),...(graphSlot===''?{}:{inspect:+graphSlot})} : kind==='pam' ? {...pamInput(options,pam),...(swaps.length?{swaps}:{})} : tsne ? sneOptions(options,sne) : pca ? pcaOptions : mds && (mdsOptions.inspectFit || fields.length>2 || mdsOptions.localFit || mdsOptions.power || mdsOptions.match || mdsOptions.algorithm!=='classic' || mdsOptions.transform!=='z' || mdsOptions.dimensions!==2)
           ? {...mdsOptions,neighbors:Number(mdsOptions.neighbors),iterations:Number(mdsOptions.iterations),epsilon:Number(mdsOptions.epsilon)} : options,
       });
       if (answer.values && answer.values.length !== data.keys.length) throw Error('Row count changed');
@@ -620,6 +622,8 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
                   {data.keys.map((id,i)=><option key={id} value={i}>ID {id}</option>)}
                 </select>
               </label>}
+              {spectral && data.keys.length<=512 && params.affinity!=='gaussian' && <ModeControls79
+                choice={modeChoice} change={choice=>{clear();setModeChoice(choice)}}/>}
               {spectral && <SpectralChoices {...{spirals,params,fields}} rows={data.keys.length}
                 change={changes=>{clear();setParams({...params,...changes})}}/>}
               {zoning && <ZoningSettings {...{kind,data,params,schc}} chapter={ceara}
@@ -692,7 +696,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
                 if (localRate) pickWeights(activeWeights||'');
                 if (mds) {setMdsOptions(mdsDefaults);setCategory('');}
                 if (zoning) {setSchc(false);updateSearch({seeded:true,trace:ceara});}
-                if (spectral) setGraphSlot('');
+                if (spectral) {setGraphSlot('');setModeChoice('');}
                 if (kind==='pam') setPam(pamDefaults(pamSample));
                 if (tsne) {setSne(initialSne);setCategory('');}
                 if (pca) setPcaOptions({solver:'SVD',transform:'z'});

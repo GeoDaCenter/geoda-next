@@ -1,0 +1,58 @@
+import React,{useState,useRef} from 'react';
+
+const labels={
+  euclidean:'Euclidean · √Σ(Δz)²',
+  cityblock:'Manhattan · Σ|Δz|',
+  rootL1:'GeoDa legacy · √Σ|Δz|'
+};
+
+export function DrawOptions80({o,edit,scatter,number,pick,check}){
+  const [changing,set]=useState(false),line=useRef(null);
+  const legacy=!scatter&&o.sampling==='legacy';
+  return <>
+    {!scatter&&pick('sampling','Draw method',{distinct:'Distinct unordered pairs',legacy:'Original GeoDa · with replacement'})}
+    {number('size','Sample size',1,scatter?200000:1000000)}
+    {check('Use Specified Seed',o.fixed,v=>{set(false);edit({fixed:v})})}
+    {o.fixed&&<div className="seed80" ref={line}>
+      {changing?number('seed','Seed',0,4294967295):<span>Seed {o.seed}</span>}
+      <button type="button" onClick={()=>{
+        if(!changing||line.current?.querySelector('[aria-label="Seed"]')?.reportValidity())set(!changing);
+      }}>{changing?'Done':'Change'}</button>
+    </div>}
+    <small>{legacy?'Original GeoDa may repeat a pair or draw a site with itself. Its index rule excludes the last record.':
+      'Draw distinct pairs before the cutoff. If the requested size exceeds the number of pairs, all pairs are used.'}</small>
+  </>
+}
+export function DrawReport80({r}){
+  const {seed,requested,legacy,selfPairs,sampleMaximum}=r.draws;
+  const num=n=>n.toLocaleString('en-US');
+  return <div className="pair-readout" data-draws80={JSON.stringify({...r.draws,evaluated:r.evaluated})}>
+    <b>{legacy?'Original GeoDa':'Distinct pairs'}</b> · Seed {seed} · {num(requested)} requested · {num(r.evaluated)} drawn
+    {legacy?' · '+num(selfPairs)+' self-pairs':' · '+num(r.total)+' possible'}
+    {sampleMaximum?' · limit based on the sample':''}
+  </div>
+}
+export function PairDetails80({r,fields,metric,linked,data}){
+  const [index,move]=useState(0),[value,change]=useState('1');
+  const [a,b,d,v]=r.pairs[index];
+  function jump(next){
+    change(next);
+    if(Number.isInteger(+next)&&next>=1&&next<=r.count)move(+next-1);
+  }
+  return <details className="pair-details80">
+    <summary>Inspect pairs · {labels[metric]}</summary>
+    <div className="pair-range">
+      <label>Pair by distance
+        <input type="number" min="1" max={r.count} value={value} aria-label="Pair by distance"
+          onChange={e=>jump(e.target.value)} onBlur={()=>change(String(index+1))}/>
+      </label>
+      <button type="button" aria-label="Previous pair" disabled={!index} onClick={()=>jump(String(index))}>←</button>
+      <button type="button" aria-label="Next pair" disabled={index+1===r.count} onClick={()=>jump(String(index+2))}>→</button>
+      <button id="link-pair80" onClick={e=>linked.onSelect([a,b],e.shiftKey?'add':'replace')}>Select both</button>
+    </div>
+    <table><thead><tr><th>ID</th>{fields.map(f=><th key={f}>{f}</th>)}</tr></thead>
+      <tbody>{[a,b].map(i=><tr key={i}><th>{data.keys[i]}</th>{fields.map(f=><td key={f}>{data.columns[f][i]}</td>)}</tr>)}</tbody>
+    </table>
+    <p data-pair80={JSON.stringify([a,b,d,v])}>Geographic distance {d.toFixed(4)} {r.units} · Standardized attribute distance <b>{v.toFixed(6)}</b></p>
+  </details>
+}

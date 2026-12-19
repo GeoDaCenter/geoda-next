@@ -177,4 +177,4 @@ async function visit47(h){
   await h.capture('custom-legend','toolbar');
   return {passed:true,housing,descriptions,first,second,keys,options,labels,profile,sanitation,infra};
 }
-module.exports={visit47};
+module.exports={visit47,legend47};

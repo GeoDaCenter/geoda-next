@@ -23,7 +23,7 @@ const hints = {
   power: 'Results outside the real numbers become missing.',
 };
 
-export function Calculator17({fields, settings, update, warning, client, stats}) {
+export function Calculator17({field, fields, settings, update, warning, client, stats}) {
   const {mode, op, x, y, a, b} = settings;
   const numeric = fields.filter(c=>c.numeric);
   function change(next) {
@@ -74,7 +74,7 @@ export function Calculator17({fields, settings, update, warning, client, stats})
         <button key={id} id={'calc-'+id+(id==='expression' ? '-mode':'')} type="button"
           aria-pressed={mode===id} onClick={()=>choose(id)}>{label}</button>)}
     </div>
-    {mode==='lag' && <Lag22 {...{settings,change,numeric,client}} epoch={stats.epoch} project={stats.project}/>}
+    {mode==='lag' && <Lag22 {...{field,settings,change,numeric,client}} epoch={stats.epoch} project={stats.project}/>}
     {mode==='rates' && <>
       <label>Method
         <select id="calc-operation" value={op} onChange={e=>change({op:e.target.value})}>

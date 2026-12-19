@@ -1,0 +1,60 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "2/3": {
+      "sections": [
+        "2/3.4",
+        "2/3.5",
+        "2/3.5.1"
+      ],
+      "result": {
+        "links": 1508,
+        "cpp": 1305,
+        "high": [
+          "128",
+          "151",
+          "156",
+          "157",
+          "160",
+          "162",
+          "164",
+          "170",
+          "171",
+          "176",
+          "182",
+          "187",
+          "191",
+          "192",
+          "196",
+          "197",
+          "198",
+          "238",
+          "255",
+          "259",
+          "407",
+          "430",
+          "99"
+        ],
+        "brush": 167,
+        "counts": [
+          224,
+          23,
+          8,
+          2,
+          4
+        ]
+      }
+    }
+  },
+  "negativeControls": 9,
+  "evidence": {
+    "native-visit70": "d79b3c7f802f61784cce67cb0319e34cdc8cddf636ac4e81f3b1541c8fa57d82",
+    "web-visit70": "5ea89442e3c094a958695dbcb33db5a698ffb69e5d319554cee14353b7f631a8",
+    "paired70": "786ba3e2a14ec40f3e03276076066ee69d0875a3c18306a1396ff8fe469cd239"
+  },
+  "screenshots": {
+    "lisa-mds70": "dfd0a85276e9357b15f5433c505889ab66101b11f9ed5ab714de8f9578c2c7ac",
+    "selection-mds70": "91d309a21d854816db6e4280db6fd5ee1cd709ba5e6ccf2e3a4ebbb1ddf9f776"
+  }
+}

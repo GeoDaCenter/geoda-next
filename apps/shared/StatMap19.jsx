@@ -7,11 +7,12 @@ import {movieFrame,nextFrame,matchLegend} from './statmaps19.mjs';
 import {moveCategory,transpose} from './legend34.mjs';
 import {compactLegend} from './Theme.jsx';
 import maps from './statmaps19.json';
-import {Compare34} from './Compare34.jsx';
+import {ClassBars} from './ClassBars73.jsx';
+import {Compare34,types73} from './Compare34.jsx';
 
 const format=x=>x==null?'No data':Number(x.toFixed(6)).toLocaleString('en-US',{maximumFractionDigits:6});
 
-function Panel({title,layout,style,keys,links,selected,values,compare,sharedColors}){
+export function Panel({title,layout,style,keys,links,selected,values,compare,bars,method,sharedColors}){
   const {locations,areas,radius}=layout;
   const {classes,legend}=style;
   const compact=compactLegend(legend);
@@ -31,10 +32,10 @@ function Panel({title,layout,style,keys,links,selected,values,compare,sharedColo
     if(next){reorder(next.order);if(style.codes)paint(next.colors)}
   }
   return <div className="stat-panel">
-    <header><strong>{title}</strong>
-      <span>{hover==null?keys.length+' records':keys[hover]+' · '+(values?format(values[hover]):legend[classes[hover]].label)}</span>
+    <header><strong>{title}</strong>{method&&<small>{types73[method]}</small>}
+      <span>{hover==null?keys.length+' records':typeof hover==='string'?hover:keys[hover]+' · '+(values?format(values[hover]):legend[classes[hover]].label)}</span>
     </header>
-    <svg data-panel={title} viewBox="0 0 620 500" aria-label={title} {...bind}>
+    {bars?<ClassBars {...{title,style,method,links,selected,keys,inspect}}/>:<svg data-panel={title} viewBox="0 0 620 500" aria-label={title} {...bind}>
       {locations.map(([cx,cy],i)=>{
         const hit=selected.has(i),props={'data-slot':i,'data-selected':hit,'data-class':classes[i],
           fill:hit?'#ff6818':fill(classes[i]),onPointerEnter:()=>inspect(i),onPointerLeave:()=>inspect(null),
@@ -43,7 +44,7 @@ function Panel({title,layout,style,keys,links,selected,values,compare,sharedColo
           <circle key={i} cx={cx} cy={cy} r={radius?radius[i]:3} {...props}/>;
       })}
       {overlay}
-    </svg>
+    </svg>}
     <div className="stat-legend" aria-label={title+' legend'}>
       {order.map((i,j)=><div key={i} {...(style.codes?moveCategory(drag,i,order,swap):{})}>
         {compare?<span style={{display:'block',width:14,height:14,borderRadius:3,background:fill(i)}}/>:
@@ -112,6 +113,7 @@ function Tool({kind,state,owner,send,query,onClose,meta,outline}){
     const initial=compare?['pop','popdens']:match?['zika_d','mic_d']:['sanitation','infra'];
     return initial.map((f,i)=>columns.includes(f)?f:columns[i]||columns[0]||'');
   });
+  const [secondary,setSecond]=useState(''),[bars,showBars]=useState(false);
   const [descending,desc]=useState(false),[style,shade]=useState('box15');
   const [data,display]=useState(null),[error,fail]=useState(''),[busy,wait]=useState(false);
   const [output,rename]=useState('COLOC');
@@ -127,8 +129,8 @@ function Tool({kind,state,owner,send,query,onClose,meta,outline}){
     onSelect:(s,m)=>emit(active.current?'finish':'select',s,m),
     onCancel:()=>{if(active.current)emit('cancel');}
   };
-  const settings=useMemo(()=>({model:'statmap',method:kind,x,options:{descending,style}}),
-    [kind,x,descending,style]);
+  const settings=useMemo(()=>({model:'statmap',method:kind,x,options:{descending,style,...(compare&&secondary?{secondStyle:secondary}:{})}}),
+    [kind,x,descending,style,compare,secondary]);
   // Serialize rapid changes: desktop allows one outstanding study per window.
   const queue=useRef(Promise.resolve());
   useEffect(()=>{
@@ -157,7 +159,7 @@ function Tool({kind,state,owner,send,query,onClose,meta,outline}){
   const panels=data?(movie||compare)?[data.left,data.right]:[{...data,legend:matchLegend(data)}]:[];
   return <div className="stat-view" data-study={kind} data-count={selected.size} data-revision={state.rev}>
     <style>{css}</style>
-    <section>{panels.length?panels.map((p,i)=><Panel key={i+JSON.stringify(settings)} title={match?x.join(' ∩ '):x[i]}
+    <section>{panels.length?panels.map((p,i)=><Panel key={i+JSON.stringify(settings)+bars} bars={compare&&i===1&&bars} method={compare?(i&&secondary||style):null} title={match?x.join(' ∩ '):x[i]}
       style={p} compare={compare} values={p.values} {...{layout,selected,links}} keys={meta.keys}/>):
       <span role="status">{error?'Check map options.':'Preparing map…'}</span>}</section>
     <aside>
@@ -167,7 +169,7 @@ function Tool({kind,state,owner,send,query,onClose,meta,outline}){
           <select data-stat-field={i} value={value} onChange={e=>choose(x.map((v,j)=>i===j?e.target.value:v))}>
             {columns.map(c=><option key={c} disabled={match&&x.includes(c)&&c!==value}>{c}</option>)}
           </select></label>)}
-        {compare&&<Compare34 result={data} onSelect={links.onSelect} {...{x,selected,style,shade}}/>}
+        {compare&&<Compare34 result={data} onSelect={links.onSelect} {...{x,selected,style,shade,secondary,setSecond,bars,showBars}}/>}
         {match&&<>
           <div className="stat-row">
             <button disabled={x.length>=Math.min(columns.length,16)} onClick={()=>choose([...x,columns.find(c=>!x.includes(c))])}>Add Variable</button>
@@ -208,7 +210,7 @@ export function StatMap(props){
   return info?<Tool {...props} {...info}/>:<p role="status">Loading map variables…</p>;
 }
 
-const css=`
+export const css=`
 .stat-view{height:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(228px,24%);background:#f6f9fc;color:#163551;font:13px system-ui;font-variant-numeric:tabular-nums}
 .stat-view section{display:flex;gap:1px;background:#d6e1eb;min-height:0}
 .stat-panel{display:grid;grid-template-rows:auto minmax(0,1fr) auto;flex:1;min-width:0;background:white}

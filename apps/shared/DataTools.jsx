@@ -5,7 +5,8 @@ import { LayerChoice,initialLayer } from './Database45.jsx';
 import { MergeSettings } from './Merge17.jsx';
 import { initialMerge, mergePreview } from './Merge17.mjs';
 import { Calculator17 } from './Calculator17.jsx';
-import { allTimes, seriesPreview } from './table32.mjs';
+import { LagDetail69 } from './Lag69.jsx';
+import { allTimes, seriesPreview, seriesPlan } from './table32.mjs';
 import { rateFields } from './rates19.cjs';
 import { dateFormula, dates, formats, formula, enumerate, shuffled } from './Calculator17.mjs';
 import { groups } from './group17.cjs';
@@ -79,7 +80,7 @@ function Calculator({ tables, client, stats, field, setField, expression, setExp
           placeholder="Field name"
         />
       </label>
-      <Calculator17 {...{fields, settings, update, warning, client, stats}} />
+      <Calculator17 {...{field, fields, settings, update, warning, client, stats}} />
       {settings.mode === 'expression' && (
         <div className="tool-insert">
           <Insert
@@ -234,6 +235,8 @@ function Preview({ stats, client, result, busy, fail }) {
         Preview · {format(result.rows.length)} of {format(result.count)} rows
         {result.linked ? ' · ' + format(selected) + ' selected in source' : ' · Unlinked'}
       </p>
+      {result.lagSteps&&<LagDetail69 steps={result.lagSteps} apply={result.apply} {...{epoch,client,active,ready}}
+        select={slots=>Promise.resolve(client.selectSlots({epoch,base:rev,mode:'replace',slots})).catch(fail)}/>}
       {result.assigned && <p id="join-summary">
         {format(result.assigned.matched)} assigned · {format(result.assigned.unmatched)} unmatched (−1)
       </p>}
@@ -516,12 +519,18 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
             ? client.rates({epoch,settings})
             : request({op:'calculate',field,expression}),
         });
+        if(current()&&next&&settings.mode==='lag')
+          next.lagSteps=seriesPlan(stats.time??stats.theme?.time,settings,name);
         if (current()) setResult(next);
         return;
       }
       if (rates) {
         const {keys,values}=await client.rates({epoch,settings});
-        if (current()) setResult(toolPreview({field:name,keys,values,sourceKeys:keys},stats.rows));
+        if (current()){
+          const next=toolPreview({field:name,keys,values,sourceKeys:keys},stats.rows);
+          if(settings.mode==='lag')next.lagSteps=[{settings}];
+          setResult(next);
+        }
         return;
       }
       const params = merging ? merge : spatial

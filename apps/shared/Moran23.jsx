@@ -1,4 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
+import {Periods76} from './Periods76.jsx';
 import {Boundary72,Interpret72} from './Interpret72.jsx';
 import {Inference34} from './Inference34.jsx';
 import {Plot,style} from './Explore.jsx';
@@ -291,6 +292,7 @@ export function Moran23({kind,data,time,activeWeights,weightNames=[],selected,on
             {label} · {slots.length}
           </button>;
         })}
+        {kind==='moranDiff'&&<button id="periods76" disabled={busy} onClick={()=>show('Compare Periods')}>Compare Periods…</button>}
         {kind==='moranBi'&&<Serial24 {...{data,fields,result,selected,onSelect,onPreview,onCancel,name}} run={schedule}/>}
       </div>
     </>:<div className="xp-empty">{revision&&!error?'Computing…':'Choose variables and weights, then click OK. Use Tools → Weights Manager for other neighbor definitions.'}</div>}
@@ -298,6 +300,8 @@ export function Moran23({kind,data,time,activeWeights,weightNames=[],selected,on
       <div className="xp-row"><h3>{popup}</h3>
         <button id="moran23-done" onClick={()=>open('')}>Done</button></div>
       {error&&<div role="alert">{error}</div>}
+      {popup==='Compare Periods'&&<Periods76 {...{data,fields,name,settings,Panel,selected,onSelect,onPreview,onCancel}}
+        run={schedule} seed={random?.seed??123456789} permutations={random?.permutations??999}/>}
       {popup==='Analytical Inference'&&(busy?<p>Computing weight moments…</p>:
         <Inference34 value={analysis} keys={data.keys} select={(slots,e)=>onSelect(slots,modes(e))}/>)}
       {popup==='Options'&&<>

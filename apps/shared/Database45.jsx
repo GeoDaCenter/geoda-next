@@ -22,10 +22,19 @@ export function initialLayer(layers){
   return entry.name;
 }
 
-export function Database45({onPackage,onClose}){
+export function Database45({onPackage,onClose,dbPreset,onPractice}){
   const input=useRef(null);
   const [file,setFile]=useState(null),[layers,setLayers]=useState([]),[name,choose]=useState('');
   const [busy,work]=useState(false),[error,fail]=useState('');
+  React.useEffect(()=>{
+    if(!dbPreset)return;
+    let live=true;
+    work(true);
+    Promise.resolve().then(()=>onPractice(dbPreset)).then(bytes=>{
+      if(live)return run(new File([bytes],dbPreset),null);
+    }).catch(e=>{if(live){fail(e.message);work(false)}});
+    return ()=>{live=false};
+  },[dbPreset]);
   async function run(source,layer){
     work(true);fail('');
     try{

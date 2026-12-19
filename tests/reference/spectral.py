@@ -17,7 +17,7 @@ SAMPLE = ROOT / "assets/demo/Chicago.geojson"
 REVISION = "4052f761b8c694d9a40d3902f6bed6c926881c95"
 
 
-def compile_legacy(tmp):
+def compile_legacy(tmp, driver=None):
     old = Path(os.environ.get("GEODA_SOURCE", ROOT.parent / "geoda")).resolve()
     build = Path(os.environ.get("GEODA_BUILD", old / "build")).resolve()
     subprocess.run(["git", "-C", old, "diff", "--exit-code", REVISION, "--",
@@ -29,7 +29,7 @@ def compile_legacy(tmp):
     flags = flags[:flags.index("-o")] + ["-g0", "-c"]
     solver, harness = tmp / "spectral.o", tmp / "driver.o"
     subprocess.run([*flags, entry["file"], "-o", solver], cwd=build, check=True)
-    subprocess.run([*flags, Path(__file__).with_suffix(".cpp"), "-o", harness], cwd=build, check=True)
+    subprocess.run([*flags, driver or Path(__file__).with_suffix(".cpp"), "-o", harness], cwd=build, check=True)
     cmds = subprocess.check_output(["ninja", "-C", build, "-t", "commands", "geoda"], text=True)
     link = shlex.split(cmds.splitlines()[-1].split("&&")[1])
     exe = tmp / "spectral"

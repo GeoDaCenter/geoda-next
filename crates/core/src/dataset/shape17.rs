@@ -1,7 +1,10 @@
 //! Tools > Shape (GeoDa Volume 1, §§2.3.1–2.3.2). Keep source keys and
 //! attributes intact. New geometries are always stored in normalized WGS84.
 use super::{arrow, Dataset, Geometry};
-use crate::{model::Data, projection::longitude_latitude};
+use crate::{
+    model::Data,
+    projection::{longitude_latitude, planar},
+};
 use arrow_array::RecordBatch;
 use serde::Deserialize;
 use std::sync::Arc;
@@ -25,6 +28,7 @@ pub enum Shape {
         columns: usize,
         layer: Option<usize>,
         bounds: Option<[f64; 4]>,
+        epsg: Option<u32>,
     },
 }
 
@@ -77,16 +81,26 @@ impl Shape {
                 columns,
                 layer,
                 bounds,
+                epsg,
             } => {
+                // Keeping the old default makes existing projects and recipes
+                // independent of the source file's original CRS.
+                let epsg = epsg.unwrap_or(4326);
+                if !crate::projection::supported(epsg) {
+                    return Err("Unsupported grid CRS".into());
+                }
                 let bbox = match (layer, bounds) {
                     (Some(i), None) => {
                         let layer = source.layers.get(i).ok_or("Unknown grid layer")?;
-                        extent(layer.data.as_deref().unwrap_or(source).table.dataset())?
+                        extent(
+                            layer.data.as_deref().unwrap_or(source).table.dataset(),
+                            epsg,
+                        )?
                     }
                     (None, Some(b)) => b,
                     _ => return Err("Choose a layer or manual bounds".into()),
                 };
-                Data::new(name, grid(rows, columns, bbox)?)
+                Data::new(name, grid(rows, columns, bbox, epsg)?)
             }
         }
     }
@@ -154,35 +168,42 @@ impl Dataset {
     }
 }
 
-fn extent(source: &Dataset) -> Result<[f64; 4], String> {
+fn extent(source: &Dataset, epsg: u32) -> Result<[f64; 4], String> {
     let mut b = [
         f64::INFINITY,
         f64::INFINITY,
         f64::NEG_INFINITY,
         f64::NEG_INFINITY,
     ];
-    let mut add = |p: &[f64; 2]| {
+    let mut add = |xy: &[f64; 2]| -> Result<(), String> {
+        let p = planar(epsg, *xy)?;
         for i in 0..2 {
             b[i] = b[i].min(p[i]);
             b[i + 2] = b[i + 2].max(p[i]);
         }
+        Ok(())
     };
     for geometry in &source.geometries {
         match geometry {
-            Geometry::Point(p) => add(p),
-            Geometry::Polygons(parts) => parts.iter().flatten().flatten().for_each(&mut add),
+            Geometry::Point(p) => add(p)?,
+            Geometry::Polygons(parts) => parts.iter().flatten().flatten().try_for_each(&mut add)?,
             Geometry::Empty => return Err("This table has no spatial extent".into()),
         }
     }
     Ok(b)
 }
 
-fn grid(rows: usize, cols: usize, [west, south, east, north]: [f64; 4]) -> Result<Dataset, String> {
+fn grid(
+    rows: usize,
+    cols: usize,
+    [west, south, east, north]: [f64; 4],
+    epsg: u32,
+) -> Result<Dataset, String> {
     if !(west < east && south < north) {
         return Err("Grid bounds require lower-left and upper-right corners".into());
     }
-    longitude_latitude(4326, [west, south])?;
-    longitude_latitude(4326, [east, north])?;
+    longitude_latitude(epsg, [west, south])?;
+    longitude_latitude(epsg, [east, north])?;
     // Bound the combined polygon, Arrow, render and project allocations.
     let n = rows
         .checked_mul(cols)
@@ -201,15 +222,26 @@ fn grid(rows: usize, cols: usize, [west, south, east, north]: [f64; 4]) -> Resul
     };
     let x = edges(west, east, cols);
     let y = edges(south, north, rows);
+    if x.windows(2).chain(y.windows(2)).any(|p| p[0] >= p[1]) {
+        return Err("Grid cells are too small to distinguish at this precision".into());
+    }
+    // Interpolate in source units. Normalize each shared grid vertex once.
+    let mut nodes = Vec::with_capacity(x.len() * y.len());
+    for &northing in &y {
+        for &easting in &x {
+            nodes.push(longitude_latitude(epsg, [easting, northing])?);
+        }
+    }
+    let point = |col: usize, row: usize| nodes[row * (cols + 1) + col];
     let cells = (0..n).map(|i| {
         let row = rows - i / cols;
         let col = i % cols;
         let ring = vec![
-            [x[col], y[row]],
-            [x[col + 1], y[row]],
-            [x[col + 1], y[row - 1]],
-            [x[col], y[row - 1]],
-            [x[col], y[row]],
+            point(col, row),
+            point(col + 1, row),
+            point(col + 1, row - 1),
+            point(col, row - 1),
+            point(col, row),
         ];
         Ok((
             (i + 1).to_string(),
@@ -218,7 +250,7 @@ fn grid(rows: usize, cols: usize, [west, south, east, north]: [f64; 4]) -> Resul
         ))
     });
     Dataset::from_rows(
-        4326,
+        epsg,
         vec!["POLY_ID".into(), "ROW".into(), "COL".into()],
         cells,
     )

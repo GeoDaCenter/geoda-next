@@ -1,0 +1,67 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "2/6": {
+      "sections": [
+        "2/6.3.4.1",
+        "2/6.3.4.4"
+      ],
+      "result": {
+        "starts": 1392,
+        "labels": 1101072,
+        "changed": {
+          "first": 632,
+          "random": 0,
+          "bound": 204,
+          "alt": 183,
+          "k15": 745
+        },
+        "linked": [
+          48,
+          69,
+          133,
+          70,
+          70
+        ],
+        "boundary": "Random initialization matches the macOS arm64 reference by default. Split rounding matches clang -ffp-contract=off on the same sample. Label counts use size order, while split and joined compare pairs."
+      }
+    },
+    "2/7": {
+      "sections": [
+        "2/7.2.1",
+        "2/7.2.2"
+      ],
+      "result": {
+        "starts": 1392,
+        "labels": 1101072,
+        "changed": {
+          "first": 632,
+          "random": 0,
+          "bound": 204,
+          "alt": 183,
+          "k15": 745
+        },
+        "linked": [
+          48,
+          69,
+          133,
+          70,
+          70
+        ],
+        "boundary": "Random initialization matches the macOS arm64 reference by default. Split rounding matches clang -ffp-contract=off on the same sample. Label counts use size order, while split and joined compare pairs."
+      }
+    }
+  },
+  "negativeControls": 13,
+  "evidence": {
+    "native-visit75": "e7d423f5dd2251da9cc529b0409c9791e43dbff93c1d1163f2bd68439b00addf",
+    "web-visit75": "25ccbdc6c8153a7f8c9eadc27e652b94c7524773f05bea24e07c92fb50b2bf64",
+    "restarts75": "f2e82a1741a3d28de0dcd0779fd4be949af36a2678908fcbd7f2ad5cf83fdf86"
+  },
+  "screenshots": {
+    "random75": "fea7b662c0d98494b143cdf6c6763cf12caeaaeae82b1ac65338dfc117790d90",
+    "bound75": "a68c12575740de663bfaa259a1640d9aa0c4354514363b85a290c675b3cff045",
+    "medians75": "9bbc63d04e3a1b612ef63c499f5fb66e5f399b4961e74da97ef3c17ea2ae6e5b"
+  }
+}

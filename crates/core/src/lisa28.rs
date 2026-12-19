@@ -70,12 +70,59 @@ struct Config {
     geographic: Geographic,
     distance: String,
     transform: String,
+    inspect: Option<usize>,
 }
+
+// Describe only the union of one site's two kNN sets. Using the same
+// distance searches as the maps preserves source-order tie breaking.
+fn inspect(ds: &Dataset, c: &Config, slot: usize) -> Result<Value, String> {
+    use crate::distance22::Search;
+    let k = c.geographic.k;
+    if c.transform != "standardize" || c.distance != "euclidean" || c.fields.len() < 2 {
+        return Err("Comparing Local Geary requires standardized Euclidean distances on at least two variables".into());
+    }
+    let (geo, spatial) = Search::ranked(
+        ds,
+        &json!({"metric":c.geographic.metric,"epsg":c.geographic.epsg}),
+        slot,
+        k,
+    )?;
+    let (attributes, attribute) = Search::ranked(
+        ds,
+        &json!({"fields":c.fields,"transform":c.transform,"metric":c.distance}),
+        slot,
+        k,
+    )?;
+    let mut ids = std::collections::BTreeMap::<usize, [Option<usize>; 2]>::new();
+    let mut sums = [0., 0.];
+    for (j, row) in [&spatial, &attribute].iter().enumerate() {
+        for (rank, &(i, _)) in row.iter().enumerate() {
+            ids.entry(i).or_default()[j] = Some(rank + 1);
+            sums[j] += attributes.distance(slot, i).powi(2);
+        }
+    }
+    let mut rows: Vec<_> = ids.into_iter().collect();
+    rows.sort_unstable_by_key(|(_, rank)| rank[0].unwrap_or(k + rank[1].unwrap_or(0)));
+    let rows: Vec<_> = rows
+        .iter()
+        .map(|&(i, ranks)| {
+            json!({"slot":i,"ranks":ranks,
+        "geographic":geo.distance(slot,i),"squared":attributes.distance(slot,i).powi(2)})
+        })
+        .collect();
+    Ok(json!({"slot":slot,"rows":rows,"units":geo.units,
+        "spatial":sums[0]/k as f64,"attribute":sums[1]/k as f64,
+        "geary":sums[0]/(k*c.fields.len()) as f64}))
+}
+
 pub fn run(ds: &Dataset, params: &Value) -> Result<Value, String> {
     let config: Config = serde_json::from_value(params.clone()).map_err(|e| e.to_string())?;
     let k = config.geographic.k;
     if config.fields.is_empty() || !matches!(config.distance.as_str(), "euclidean" | "manhattan") {
         return Err("Choose variables and Euclidean or Manhattan distance.".into());
+    }
+    if let Some(slot) = config.inspect {
+        return inspect(ds, &config, slot);
     }
     let spatial = config.geographic.graph(ds)?;
     let attribute = knn(
@@ -113,6 +160,24 @@ pub fn run(ds: &Dataset, params: &Value) -> Result<Value, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn inspect_match_and_multivariate_geary() {
+        let ds = Dataset::from_geojson(include_bytes!("../../../assets/demo/ChicagoSDOH.geojson"))
+            .unwrap();
+        let mut spec = json!({"fields":["ChldPvt14","EP_CROWD","EP_UNINSUR"],"geographic":{"k":6,"metric":"euclidean","epsg":3435},
+            "distance":"euclidean","transform":"standardize","inspect":285});
+        let row = run(&ds, &spec).unwrap();
+        assert_eq!(row["rows"].as_array().unwrap().len(), 10);
+        assert_eq!(row["units"], "US survey feet");
+        let geary = row["geary"].as_f64().unwrap();
+        assert!((geary - 3.1179394060830212).abs() < 1e-11);
+        assert!(row["spatial"].as_f64().unwrap() > row["attribute"].as_f64().unwrap());
+        spec["inspect"] = json!(791);
+        assert!(run(&ds, &spec).is_err());
+        spec["inspect"] = json!(285);
+        spec["distance"] = json!("manhattan");
+        assert!(run(&ds, &spec).is_err());
+    }
     #[test]
     fn probability_includes_perfect_match_and_dense_graphs() {
         assert_eq!(mass(4, 3), vec![0., 0., 0., 1.]);

@@ -197,6 +197,14 @@ function Workspace({ core, initial, ready }) {
     }
   }
   const [picker, setPicker] = useState(false);
+  async function openPractice(name){
+    try{
+      const response=await fetch('./practice/'+encodeURIComponent(name));
+      if(!response.ok)throw Error('Exercise data unavailable: '+name);
+      if(name.endsWith('.gpkg'))return await response.arrayBuffer();
+      await pick([new File([await response.blob()],name)],false);
+    }catch(e){if(name.endsWith('.gpkg'))throw e;report(e)}
+  }
   function openSample(name) {
     sample(name).then(files=>load(files)).catch(report);
   }
@@ -623,7 +631,7 @@ function Workspace({ core, initial, ready }) {
           }}
         />
       )}
-      {picker && <Connect onWeb={bytes=>load([new File([bytes],'Web Features.geojson')])} onPackage={async(bytes,layer)=>{
+      {picker && <Connect onPractice={openPractice} onWeb={bytes=>load([new File([bytes],'Web Features.geojson')])} onPackage={async(bytes,layer)=>{
         const result=await packageFile(bytes,layer);
         if(layer===null)return result;
         await load([result]);

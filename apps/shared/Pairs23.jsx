@@ -1,5 +1,6 @@
 import React,{useMemo,useRef,useState} from 'react';
 import {useBrush} from './Brush.jsx';
+import {DrawOptions80,DrawReport80,PairDetails80} from './Sampling80.jsx';
 
 const format=(v,d=3)=>v==null?'—':v.toLocaleString('en-US',{maximumFractionDigits:d});
 const unique=ids=>Array.from(new Set(ids)).sort((a,b)=>a-b);
@@ -31,17 +32,36 @@ function Axis({lo,hi,top,bottom,bound,units,precision,horizontal=true}){
   </g>
 }
 
-function Corr({r,precision,statistics,linked,onMenu}){
+const defaults76={bandwidth:.2,iterations:5,delta:.02};
+const palette76={line:'#a72d47',points:'#226499',background:'#ffffff'};
+function LowessEditor({current,apply,close,busy}){
+  return <form className="lowess76" onSubmit={e=>{
+    e.preventDefault();
+    const values=Object.fromEntries(new FormData(e.currentTarget));
+    apply(Object.fromEntries(Object.entries(values).map(([k,v])=>[k,+v])));
+  }}>
+    <fieldset disabled={busy}>
+      <legend>Edit LOWESS Parameters</legend>
+      <label>Bandwidth<input name="bandwidth" type="number" min=".000001" max="1" step="any" defaultValue={current.bandwidth} required/></label>
+      <label>Iterations<input name="iterations" type="number" min="0" max="10" step="1" defaultValue={current.iterations} required/></label>
+      <label>Delta factor<input name="delta" type="number" min=".01" max="1" step="any" defaultValue={current.delta} required/></label>
+      <button>Apply</button><button type="button" onClick={()=>apply(defaults76)}>Defaults</button>
+      <button type="button" onClick={close}>Cancel</button>
+    </fieldset>
+  </form>
+}
+function Corr({r,precision,axis,showStatus,statistics,linked,onMenu,smooth}){
   const {bins,bound,units}=r;
   const [hover,set]=useState(0);
   const chosen=new Set(linked.selected);
-  const lo=Math.min(0,...bins.map(b=>b.avg??0)),hi=Math.max(.01,...bins.map(b=>b.avg??0));
+  const values=bins.flatMap((b,i)=>[b.avg??0,r.lowess[i]??0]);
+  const lo=Math.min(0,...values),hi=Math.max(.01,...values);
   const y=v=>35+175*(hi-v)/(hi-lo);
   const freq=Math.max(...bins.map(b=>b.count));
   const w=(right-left)/bins.length;
   const bars=bins.map((b,i)=>({...b,x:sx(mid(b),bound),y:b.avg==null?null:y(b.avg),
     h:97*b.count/freq,linked:b.slots.filter(s=>chosen.has(s)).length,i}));
-  const brush=useBrush(r,([l,t,h,b])=>unique(bars.flatMap(p=>
+  const brush=useBrush(bins,([l,t,h,b])=>unique(bars.flatMap(p=>
     ((p.y!=null&&l<=p.x&&p.x<=h&&t<=p.y&&p.y<=b)||
        (p.x+w/2>=l&&p.x-w/2<=h&&p.h&&t<=340&&b>=340-p.h))?p.slots:[])),linked,
        (_,i)=>bins[i]?.slots||[]);
@@ -50,24 +70,28 @@ function Corr({r,precision,statistics,linked,onMenu}){
     <svg {...brush.bind} onContextMenu={e=>{brush.bind.onContextMenu(e);onMenu()}}
       viewBox="0 0 720 390" className="pair-chart" aria-label="Spatial Correlogram">
       <text x={left} y={19} fill={ink}>Autocorrelation</text>
-      <Axis {...{lo,hi,bound,units,precision}} top={35} bottom={210} horizontal={false}/>
+      <Axis {...{lo,hi,bound,units,precision:axis}} top={35} bottom={210} horizontal={false}/>
+      <text x={right} textAnchor="end" y={19} fill="#a72d47" fontSize={12}>
+        {r.lowess.some(v=>v!=null)?'LOWESS · bandwidth '+smooth.bandwidth+' · '+smooth.iterations+' iterations · δ '+smooth.delta:'LOWESS needs two occupied bins'}
+      </text>
       <text x={left} y={233} fill={ink}>Number of pairs</text>
       <g fill={ink} fontSize={11}>
         <text x={left-9} y={247} textAnchor="end">{format(freq)}</text>
         <text x={left-9} y={344} textAnchor="end">0</text>
         <line x1={left} y1={340} x2={right} y2={340} stroke="#8aa0b1"/>
-        {Array.from({length:6},(_,i)=><text key={i} x={sx(i,5)} y={359} textAnchor="middle">{format(bound*i/5,precision)}</text>)}
+        {Array.from({length:6},(_,i)=><text key={i} x={sx(i,5)} y={359} textAnchor="middle">{format(bound*i/5,axis)}</text>)}
         <text x={371} y={381} textAnchor="middle" fontSize={13}>Geographic distance ({units})</text>
       </g>
       <line x1={left} x2={right} y1={y(0)} y2={y(0)} strokeDasharray="6 3" stroke="#5b6474"/>
       {r.range&&<line x1={sx(r.range.estimate,bound)} x2={sx(r.range.estimate,bound)}
         y1={29} y2={210} stroke="#9a6571" strokeDasharray="3 3"/>}
+      <polyline data-lowess76={JSON.stringify(r.lowess)}
+        points={r.lowess.flatMap((v,i)=>v==null?[]:[xy(bars[i].x,y(v))]).join(' ')}
+        stroke="#a72d47" strokeWidth="2.25" fill="none" pointerEvents="none"/>
       {bars.map((b,i)=>{
-        const a=bars[i-1];
         const key='bin-'+i;
         return <g key={key} data-bin={i} data-count={b.count} data-linked={b.linked} data-value={b.avg}
           onPointerEnter={()=>set(i)}>
-          {a?.y!=null&&b.y!=null&&<line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={color} strokeWidth="1.8"/>}
           {b.y!=null&&<circle data-slot={i} cx={b.x} cy={b.y} r={i===hover?5:3.5} fill={color}/>}
           <rect data-slot={i} x={b.x-w*.46} y={340-b.h} height={b.h} width={w*.92} fill={i===hover?'#10586b':color}/>
           {b.linked>0&&<rect pointerEvents="none" x={b.x-w*.46}
@@ -76,10 +100,10 @@ function Corr({r,precision,statistics,linked,onMenu}){
       })}
       {brush.overlay}
     </svg>
-    <div className="pair-readout" role="status">
+    {showStatus&&<div className="pair-readout" role="status">
       {format(status.lower,precision)} – {format(status.upper,precision)} {units} · {format(status.count)} pairs
-      {' · '}I = {format(status.avg,precision)} · {status.linked} / {status.slots.length} endpoints selected
-    </div>
+      {' · '}I = {format(status.avg,precision)} · LOWESS = {format(r.lowess[status.i],precision)} · {status.linked} / {status.slots.length} endpoints selected
+    </div>}
     {statistics&&<table><thead><tr>{['Bin','Lower','Upper','Pairs','Correlation','Selected IDs'].map(s=><th key={s}>{s}</th>)}</tr></thead>
       <tbody>{bars.map((b,i)=><tr key={i} onPointerEnter={()=>set(i)}>
         <td><button type="button" disabled={!b.count} onClick={()=>linked.onSelect(b.slots,'replace')}>{i+1}</button></td>
@@ -89,7 +113,7 @@ function Corr({r,precision,statistics,linked,onMenu}){
   </>
 }
 
-function Scatter({r,points,range,precision,linked,onMenu}){
+function Scatter({r,points,range,precision,axis,showStatus,palette,linked,onMenu}){
   const [info,show]=useState('');
   const {pairs,curve,units,max}=r;
   const domain=useMemo(()=>{
@@ -122,7 +146,7 @@ function Scatter({r,points,range,precision,linked,onMenu}){
     x>=l&&x<=r&&y>=Math.max(37,t)&&y<=Math.min(342,b)?[i,j]:[])),linked,p=>pairs[nearest(p)]?.slice(0,2)||[]);
   function hover(e){
     brush.bind.onPointerMove(e);
-    if(e.buttons||!points)return;
+    if(e.buttons||!points||!showStatus)return;
     const pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(e.currentTarget.getScreenCTM().inverse());
     const row=pairs[nearest([pt.x,pt.y])];
     show(row?'Distance '+format(row[2],precision)+' '+units+' · Variable distance '+format(row[3],precision):'');
@@ -131,19 +155,20 @@ function Scatter({r,points,range,precision,linked,onMenu}){
     <svg {...brush.bind} viewBox="0 0 720 393" className="pair-chart" data-highlighted={highlighted}
       onPointerMove={hover} onContextMenu={e=>{brush.bind.onContextMenu(e);onMenu()}} aria-label="Distance Scatter Plot">
       <text x={left} y={20} fill={ink}>Variable distance · standardized values</text>
-      <Axis {...{lo,hi,units,precision}} top={37} bottom={342} bound={max}/>
+      <rect x={left} y={37} width={right-left} height={305} fill={palette.background}/>
+      <Axis {...{lo,hi,units,precision:axis}} top={37} bottom={342} bound={max}/>
       <svg x={left} y={37} width={right-left} height={305} viewBox={left+' 37 '+(right-left)+' 305'} overflow="hidden">
         {points&&<g strokeLinecap="round" fill="none">
-          <path strokeOpacity=".3" strokeWidth="2" stroke="#226499" d={base}/>
+          <path strokeOpacity=".3" strokeWidth="2" stroke={palette.points} d={base}/>
           <path strokeOpacity=".82" strokeWidth="2.5" stroke={orange} d={active}/>
         </g>}
         <polyline data-fit={JSON.stringify(curve)} points={curve.map(([d,v])=>xy(sx(d,max),y(v))).join(' ')}
-           fill="none" stroke="#a72d47" strokeWidth={2.5}/>
+           fill="none" stroke={palette.line} strokeWidth={2.5}/>
       </svg>
       {brush.overlay}
     </svg>
-    <div role="status" className="pair-readout">{info||'Drag across distances to select both endpoints of each pair.'}
-      {' · '}{format(highlighted)} visible pairs linked</div>
+    {showStatus&&<div role="status" className="pair-readout">{(points&&info)||'Drag across distances to select both endpoints of each pair.'}
+      {' · '}{format(highlighted)} visible pairs linked</div>}
   </>
 }
 
@@ -156,12 +181,23 @@ export function Pairs23({data,kind,onClose,run,...linked}){
   const [o,configure]=useState({source:example?'xy':'geo',x:example?'COORD_X':names[0],y:example?'COORD_Y':names[1],
     variableDistance:'euclidean',metric:example||data.epsg!==4326?'euclidean':'km',bins:10,
     half:scatter,limit:scatter,cutoff:'',sample:data.keys.length>9000||scatter&&data.keys.length>632,
-    size:10000,seed:123456789,span:.75,degree:2,family:'gaussian'});
+    size:scatter?Math.min(200000,data.keys.length*(data.keys.length-1)/2):1000000,
+    sampling:'distinct',diagonal:false,fixed:true,seed:123456789,span:.75,degree:2,family:'gaussian'});
   const [r,result]=useState(null),[busy,setBusy]=useState(false),[error,note]=useState('');
   const [menu,toggle]=useState(false),[stats,statistics]=useState(false),[points,display]=useState(false);
   const [precision,precisionTo]=useState(3),[range,adjust]=useState(null);
-  const panel=useRef(null);
-  function reset(){result(null);note('');toggle(false)}
+  const [smooth,setSmooth]=useState(defaults76),[editor,setEditor]=useState(false);
+  const [palette,paint]=useState(palette76),[axis,axisTo]=useState(3),[showStatus,statusTo]=useState(true);
+  const panel=useRef(null),loessPanel=useRef(null);
+  function reset(){result(null);note('');toggle(false);setEditor(false)}
+  async function refit(next){
+    setBusy(true);note('');
+    try{
+      const lowess=await run({model:'pairs',method:'refit',x:fields,options:{...next,bound:r.bound,averages:r.bins.map(b=>b.avg)}});
+      result({...r,lowess});
+      setSmooth(next);setEditor(false);
+    }catch(err){note(err.message)}finally{setBusy(false)}
+  }
   function edit(p){reset();configure({...o,...p})}
   const options=names.map(n=><option key={n}>{n}</option>);
   function pick(k,label,dict){
@@ -179,9 +215,10 @@ export function Pairs23({data,kind,onClose,run,...linked}){
   async function submit(e){
     e.preventDefault();reset();setBusy(true);
     const spatial={metric:o.metric,fields:o.source==='xy'?[o.x,o.y]:[]};
-    const options={spatial,variableDistance:o.variableDistance,bins:+o.bins,
-      half:o.limit&&o.half,cutoff:o.limit&&!o.half?+o.cutoff:null,
-      sample:o.sample?+o.size:null,seed:+o.seed,degree:+o.degree,family:o.family,span:+o.span};
+    const options={spatial,...smooth,variableDistance:o.variableDistance,bins:+o.bins,
+      half:o.limit&&o.half,diagonal:o.limit&&o.diagonal,cutoff:o.limit&&!o.half&&!o.diagonal?+o.cutoff:null,
+      sample:o.sample?+o.size:null,sampling:o.sample?o.sampling:'distinct',
+      seed:o.sample&&!o.fixed?Math.floor(Math.random()*4294967296):+o.seed,degree:+o.degree,family:o.family,span:+o.span};
     try{
       const v=await run({model:'pairs',method:scatter?'scatter':'correlogram',x:fields,options});
       result(v);
@@ -190,7 +227,7 @@ export function Pairs23({data,kind,onClose,run,...linked}){
   const actions=r&&<div className="pair-options">
     <button type="button" onClick={()=>{toggle(false);panel.current?.focus()}}>Change Parameters</button>
     {scatter?<>{check('Show Data Points',points,display)}
-      {check('Adjust Y-Axis',!!range,b=>adjust(b?[0,2]:null))}
+      {check('Adjust Value Range of Y-Axis',!!range,b=>{note('');adjust(b?[0,2]:null)})}
       {range&&<form className="pair-range" onSubmit={e=>{
         e.preventDefault();
         const [a,b]=[+e.target.low.value,+e.target.high.value];
@@ -204,7 +241,20 @@ export function Pairs23({data,kind,onClose,run,...linked}){
     </>:check('Display Statistics',stats,statistics)}
     <label>Precision<select aria-label="Precision" value={precision} onChange={e=>precisionTo(+e.target.value)}>
       {[1,2,3,4,5,6].map(n=><option key={n}>{n}</option>)}</select></label>
+    {scatter?<button type="button" onClick={()=>{loessPanel.current.open=true;loessPanel.current.querySelector('input')?.focus()}}>LOESS Setup</button>:
+      <button type="button" aria-expanded={editor} onClick={()=>setEditor(!editor)}>Edit LOWESS Parameters</button>}
     <button type="button" onClick={()=>save(r)}>Save Results…</button>
+    {menu&&<>
+      {check('Show Status Bar',showStatus,statusTo)}
+      <label>Set Display Precision on Axes<select value={axis} onChange={e=>axisTo(+e.target.value)}>
+        {[0,1,2,3,4,5,6].map(n=><option key={n}>{n}</option>)}</select></label>
+      {scatter&&<details className="colors76"><summary>Color</summary>
+        <div>{Object.entries({line:'Regression Line',points:'Data Points',background:'Background'}).map(([k,label])=>
+          <label key={k}>{label}<input type="color" name={k} value={palette[k]} onChange={e=>paint({...palette,[k]:e.target.value})}/></label>)}
+          <button type="button" onClick={()=>paint(palette76)}>Defaults</button></div>
+      </details>}
+    </>}
+    {editor&&<LowessEditor current={smooth} apply={refit} busy={busy} close={()=>{setEditor(false);note('')}}/>}
   </div>;
   return <div className="pairs23">
     <style>{style}</style>
@@ -217,6 +267,7 @@ export function Pairs23({data,kind,onClose,run,...linked}){
             onChange={e=>{reset();setFields(Array.from(e.target.selectedOptions,x=>x.value))}}>{options}</select>
         </label>
         {scatter&&pick('variableDistance','Variable Distance',{euclidean:'Euclidean',cityblock:'Manhattan',rootL1:'GeoDa legacy · √Manhattan'})}
+        {scatter&&o.variableDistance==='rootL1'&&<small>GeoDa’s original Manhattan option takes the square root of the sum of absolute standardized differences. Choose Manhattan for the sum itself.</small>}
         {pick('source','Coordinates',{geo:'Geometric centroids',xy:'X and Y fields'})}
         {o.source==='xy'&&<div className="pair-xy">{pick('x','X')}{pick('y','Y')}</div>}
         {pick('metric','Geographic Distance',{euclidean:'Euclidean Distance',km:'Arc Distance (km)',mi:'Arc Distance (mi)'})}
@@ -224,18 +275,16 @@ export function Pairs23({data,kind,onClose,run,...linked}){
         {!scatter&&number('bins','Number of Bins',2,200)}
         {check('Max Distance',o.limit,limit=>edit({limit}))}
         {o.limit&&<>
-          {check('Half of maximum distance',o.half,half=>edit({half}))}
-          {!o.half&&number('cutoff','Distance cutoff',0,undefined,'any')}
+          {check('Half of maximum distance',o.half,half=>edit({half,diagonal:false}))}
+          {scatter&&check('1/2 diagonal of bounding box',o.diagonal,diagonal=>edit({diagonal,half:false}))}
+          {!o.half&&!o.diagonal&&number('cutoff','Distance cutoff',0,undefined,'any')}
         </>}
         <div className="pair-xy">{[false,true].map(b=><label className="pair-flag" key={String(b)}>
           <input name="sampling" type="radio" checked={o.sample===b} onChange={()=>edit({sample:b})}/>
           {b?'Random Sample':'All Pairs'}
         </label>)}</div>
-        {o.sample&&<>
-          {number('size','Sample size',1,200000)}{number('seed','Seed',0,Number.MAX_SAFE_INTEGER)}
-          <small>Draw distinct pairs before the distance cutoff. A fixed seed reproduces the same draw.</small>
-        </>}
-        {scatter&&<details open><summary>LOESS Setup</summary>
+        {o.sample&&<DrawOptions80 {...{o,edit,scatter,number,pick,check}}/>}
+        {scatter&&<details ref={loessPanel} open><summary>LOESS Setup</summary>
           {number('span','Span',.01,1,'any')}{pick('degree','Degree',{1:'Linear',2:'Quadratic'})}
           {pick('family','Family',{gaussian:'Gaussian',symmetric:'Symmetric'})}
         </details>}
@@ -259,13 +308,15 @@ export function Pairs23({data,kind,onClose,run,...linked}){
             <div data-range={r.range?.estimate}><b>{format(r.range?.estimate,precision)}</b>
               {r.range?'zero crossing · '+format(r.range.lower,precision)+' – '+format(r.range.upper,precision):'no zero crossing'}</div>}
         </div>
+        {r.draws&&<DrawReport80 r={r}/>}
         {menu&&actions}
-        {scatter?<Scatter {...{r,precision,linked,range,points}} onMenu={()=>toggle(true)}/>:
-          <Corr {...{r,precision,linked,statistics:stats}} onMenu={()=>toggle(true)}/>}
+        {scatter?<Scatter {...{r,precision,axis,showStatus,palette,linked,range,points}} onMenu={()=>toggle(true)}/>:
+          <Corr {...{r,precision,axis,showStatus,smooth,linked,statistics:stats}} onMenu={()=>toggle(true)}/>}
         {!menu&&actions}
+        {scatter&&<PairDetails80 {...{r,fields,linked,data}} metric={o.variableDistance}/>}
         <small>{format(r.n)} observations · {format(r.omitted)} omitted · {format(linked.selected.length)} selected
           {' · '}observed distances {format(r.min,precision)} – {format(r.max,precision)}
-          {o.sample&&!o.limit?' · range based on sample':''}</small>
+        </small>
       </div>:!busy&&<div className="pair-empty">
         <h3>{title}</h3><p>{scatter?'Compare standardized attribute differences with geographic distance.':'Estimate spatial autocorrelation across equal distance bands.'}</p>
         <p>{format(data.keys.length*(data.keys.length-1)/2)} possible pairs. Choose parameters and click Apply.</p>
@@ -299,8 +350,14 @@ const style=`
 .pairs23 .pair-metrics{display:flex;background:#eaf6f6;padding:11px 14px;border-radius:7px;justify-content:space-between;gap:10px;color:#3c5e69;font-size:11px;flex-wrap:wrap}
 .pairs23 .pair-metrics b{display:block;font-size:16px;color:#095b62;font-variant-numeric:tabular-nums}
 .pairs23 .pair-chart{width:100%;max-height:420px;display:block;font-size:13px;cursor:crosshair}
+.pairs23 .seed80{display:flex;justify-content:space-between;gap:6px;align-items:center}
+.pairs23 .pair-details80{overflow:auto;padding:8px 0}
 .pairs23 .pair-options,.pairs23 .pair-range{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 0;font-size:12px}
-.pairs23 .pair-range input{width:62px}
+.pairs23 .pair-range input,.pairs23 .lowess76 input{width:72px}
+.pairs23 .lowess76,.pairs23 details.colors76[open]{flex:1 0 100%;padding:9px;box-sizing:border-box;border-radius:7px;background:#edf5fa}
+.pairs23 .lowess76 fieldset,.pairs23 .colors76 div{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pairs23 .lowess76 legend{font-weight:650;color:#173955;padding-bottom:6px}
+.pairs23 .colors76 input{padding:2px;width:37px}
 .pairs23 table{width:100%;border-collapse:collapse;font:12px system-ui;font-variant-numeric:tabular-nums}
 .pairs23 :is(td,th){text-align:right;border-bottom:1px solid #e2eaf1;padding:3px}
 .pairs23 th{background:#f3f7fa}

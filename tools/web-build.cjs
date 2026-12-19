@@ -37,6 +37,7 @@ const assets = [
   'sql-worker.js',
   ...sqlFiles('sql/'),
   'classroom.html',
+  ...require('./classroom-files.cjs').publish(out),
   'index.html',
   'style.css',
   'app.js',

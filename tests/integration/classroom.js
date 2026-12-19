@@ -120,7 +120,7 @@ async function inspect(name, measured) {
     check(Array.from(doc.querySelectorAll('#list a')).some(a=>a.hash==='#2.07'),'find method');
     search.value='7.3.4.1';search.dispatchEvent(new Event('input'));
     check(q('#list a')?.hash==='#2.07','find section');
-    check(['Chicago45.gpkg','Table57.gdan','Join61.gdan','Valid63.gdan','Chicago65.xlsx','Chicago65.ods','Chicago65.dbf','Chicago65.csv'].every(k=>saved.has(k)),'Missing practice inputs');
+    check(['Chicago45.gpkg','Table57.gdan','Join61.gdan','Valid63.gdan','Chicago65.xlsx','Chicago65.ods','Chicago65.dbf','Chicago65.csv','Chicago72.gdan'].every(k=>saved.has(k)),'Missing practice inputs');
     return {ids,sections,workflows,practice:[...saved]};
   }
   return ids;

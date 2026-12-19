@@ -8,6 +8,8 @@ contextBridge.exposeInMainWorld('geo', {
   },
   webFile: (epoch,bytes)=>ipcRenderer.invoke('web53',epoch,bytes),
   packageFile: (epoch,bytes,layer)=>ipcRenderer.invoke('package45',epoch,bytes,layer),
+  practice: (name,epoch) => name.endsWith('.gpkg')
+    ?ipcRenderer.invoke('practice-database',name,epoch):ipcRenderer.send('open-practice',name,epoch),
   sample: (name, epoch) => ipcRenderer.send('open-sample', name, epoch),
   openStudy: (kind,facet) => ipcRenderer.send('open-study', kind,facet),
   runAnalysis: (epoch, config) => ipcRenderer.invoke('run-analysis', epoch, config),

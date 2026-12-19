@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 type Rows = Vec<Vec<f64>>;
 mod eigen;
 mod knn;
+mod modes79;
 mod partition;
 mod projection;
 use projection::Graph;
@@ -52,6 +53,10 @@ struct Options {
     affinity: Affinity,
     statistics: bool,
     inspect: Option<usize>,
+    #[serde(rename = "modeDetails")]
+    mode_details: bool,
+    #[serde(rename = "singleProjection")]
+    single_projection: bool,
     neighbors: usize,
     sigma: f64,
     transform: Transform,
@@ -68,6 +73,8 @@ impl Default for Options {
             affinity: Affinity::Knn,
             statistics: false,
             inspect: None,
+            mode_details: false,
+            single_projection: false,
             neighbors: 8,
             sigma: 1.,
             transform: Transform::Zscore,
@@ -240,6 +247,12 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
     if !(2..=100_000).contains(&n) {
         return Err("Spectral clustering requires 2–100,000 rows".into());
     }
+    if (o.mode_details || o.single_projection) && (n > 512 || o.affinity == Affinity::Gaussian) {
+        return Err(
+            "Compare spectral modes on K-NN or Mutual K-NN graphs of at most 512 observations."
+                .into(),
+        );
+    }
     if o.inspect.is_some_and(|slot| slot >= n || n > 512) {
         return Err(
             "Select a valid graph row from a dataset with at most 512 observations.".into(),
@@ -292,6 +305,7 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
         .iter()
         .map(|&v| if v > 0. { 1. / v.sqrt() } else { 1. })
         .collect();
+    let mut mode_details = None;
     let (eigenvalues, mut vectors) = match &graph {
         Graph::Full(a) if n <= 1024 => {
             // Diagonal is 1 even for isolates, matching GeoDa's ARPACK path.
@@ -304,7 +318,13 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
                     laplacian[j][i] = v;
                 }
             }
-            eigen::smallest(laplacian, o.k)?
+            if o.mode_details || o.single_projection {
+                let audit = modes79::solve(laplacian, a, &degrees, o.k, o.single_projection)?;
+                mode_details = Some(audit.diagnostics);
+                (audit.spectrum, audit.vectors)
+            } else {
+                eigen::smallest(laplacian, o.k)?
+            }
         }
         _ => projection::smallest(&graph, &degrees, &inv, o.k)?,
     };
@@ -377,6 +397,11 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
         }
         out["graphRow"] = json!({"slot":slot,"weights":weights[slot],"degrees":degrees,
             "raw":raw,"normalized":normalized,"embedding":vectors});
+    }
+    if let Some(mut audit) = mode_details {
+        audit["embedding"] = json!(vectors);
+        audit["degrees"] = json!(degrees);
+        out["modes"] = audit;
     }
     if let Some(summary) = summary {
         out["statistics"] = summary;

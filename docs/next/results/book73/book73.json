@@ -1,0 +1,51 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/4": {
+      "sections": [
+        "1/4.2",
+        "1/4.2.1",
+        "1/4.2.2",
+        "1/4.2.4",
+        "1/4.3",
+        "1/4.4",
+        "1/4.4.1",
+        "1/4.4.2",
+        "1/4.4.3"
+      ],
+      "result": {
+        "fifth": [
+          "2301703",
+          "2305605",
+          "2307601",
+          "2308906",
+          "2311231",
+          "2312502",
+          "2313104"
+        ],
+        "frequency": [
+          8,
+          21,
+          75,
+          73,
+          7
+        ],
+        "drop": 1,
+        "retained": 73
+      }
+    }
+  },
+  "negativeControls": 8,
+  "evidence": {
+    "native-visit73": "614fb49d0b7fb5060a3731f6d96618c0b637e54c82a09c2e0f4929b3f6ac1f9b",
+    "web-visit73": "b09f74532a8fe16c0aa17a6e17f1cd28d069e82045b4870c5851585f3360c2fa",
+    "classification73": "bce54032921ad91754d6e3cc3cdbdf5d3a7d8b0bab04f351613efd33c4e053be"
+  },
+  "screenshots": {
+    "setup73": "4d9088a04e6bf7ea9b865812057909115cf27503d39e3c444ad4f7b0013b9e11",
+    "equal73": "10a9c6130b048b3f649a826ad1373a0c14b83114e8dd3d698a8104cb41b0dbf3",
+    "move73": "62cf8af938974f2e3ee53a691d5d69e8d2f935666aa27c80063a478bc1875a7f",
+    "mixed73": "74fed6148f6d42417de81f9a39e7c17da08321adde1031b489677a6dee5e1861"
+  }
+}

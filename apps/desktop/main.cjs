@@ -534,6 +534,17 @@ const studies = require('./studies.cjs')({
   state: () => latest,
   click,
 });
+ipcMain.handle('practice-database',async(event,name,epoch)=>{
+  if(!fromToolbar(event)||epoch!==latest.epoch||typeof name!=='string'||!name.endsWith('.gpkg')||
+     !require('../shared/practice.json').some(([file])=>file===name))throw Error('Unavailable classroom database');
+  return fs.promises.readFile(path.join(__dirname,'../../dist/practice',name));
+});
+ipcMain.on('open-practice',async(event,name,epoch)=>{
+  if(!fromToolbar(event)||epoch!==latest?.epoch||loading||pendingCsv||pendingAnalysis||pendingEdit||
+    !require('../shared/practice.json').some(([file])=>file===name))return;
+  try{await importFile(path.join(__dirname,'../../dist/practice',name));}
+  catch(error){dialog.showErrorBox('Exercise data',error.message)}
+});
 ipcMain.on('open-sample', (event, name, epoch) => {
   if (!fromToolbar(event) || epoch !== latest?.epoch || loading || pendingCsv || pendingAnalysis ||
       typeof name !== 'string' || !Object.hasOwn(require('../shared/samples.json'), name)) return;

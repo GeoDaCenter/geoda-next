@@ -1,0 +1,51 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/1": {
+      "sections": [
+        "1/1",
+        "1/1.1",
+        "1/1.2.1",
+        "1/1.3"
+      ],
+      "result": {
+        "exercises": [
+          "\u4ece\u672c\u5730\u6570\u636e\u5e93\u4e2d\u6253\u5f00\u7a7a\u95f4\u8868",
+          "\u6bd4\u8f83\u968f\u673a\u5316\u7ed3\u679c\u4e0e\u9009\u533a\u8fb9\u754c\u7684\u5f71\u54cd",
+          "\u5e76\u6392\u67e5\u770b\u6280\u672f\u6548\u7387\u5c40\u90e8\u805a\u7c7b\u4e0e\u94f6\u884c\u7684 MDS \u70b9"
+        ],
+        "selected": [
+          35,
+          1
+        ]
+      }
+    },
+    "2/1": {
+      "sections": [
+        "2/1",
+        "2/1.1"
+      ],
+      "result": {
+        "exercises": [
+          "\u4ece\u672c\u5730\u6570\u636e\u5e93\u4e2d\u6253\u5f00\u7a7a\u95f4\u8868",
+          "\u6bd4\u8f83\u968f\u673a\u5316\u7ed3\u679c\u4e0e\u9009\u533a\u8fb9\u754c\u7684\u5f71\u54cd",
+          "\u5e76\u6392\u67e5\u770b\u6280\u672f\u6548\u7387\u5c40\u90e8\u805a\u7c7b\u4e0e\u94f6\u884c\u7684 MDS \u70b9"
+        ],
+        "selected": [
+          35,
+          1
+        ]
+      }
+    }
+  },
+  "negativeControls": 6,
+  "evidence": {
+    "native-visit74": "0d94a67964447f1310cd4016d40c7799072dbbee5f95ceca445cd960b7b0b923",
+    "web-visit74": "210fc50d2006297820c54cfa723aaf088f69f00f9eaa5d6aa6170e8820e54d69"
+  },
+  "screenshots": {
+    "exercise74": "a27a7979b2fa33f6a12a2bf852f8e6d103a69df36b0fd6636b312f8b855ef410",
+    "volumes74": "159bb1a9bfb1d0473e446b6592d07563b3fbe24dc6c34f17307d66738af4c651"
+  }
+}

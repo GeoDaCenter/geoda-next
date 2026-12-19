@@ -170,5 +170,7 @@ if (require.main === module) {
     JSON.parse(fs.readFileSync(path.join(extra,'native-'+stage+'.json'))).results):null;
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, build(data ? JSON.parse(fs.readFileSync(data)) : null,measured));
+  if(!data&&path.resolve(file)===path.resolve('dist/classroom.html'))
+    require('./classroom-files.cjs').publish(path.dirname(file));
 }
 module.exports = build;

@@ -1,0 +1,59 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/13": {
+      "sections": [
+        "1/13.5",
+        "1/13.5.2",
+        "1/13.5.2.2",
+        "1/13.5.3",
+        "1/13.5.3.1",
+        "1/13.6",
+        "1/13.6.1",
+        "1/13.6.2",
+        "1/13.6.2.1",
+        "1/13.6.2.2",
+        "1/13.6.3",
+        "1/13.6.3.1"
+      ],
+      "result": {
+        "cpp": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+        "saved": 154,
+        "selected": 22,
+        "boundary": [
+          14,
+          15
+        ],
+        "links": 58,
+        "interpretation": [
+          "positive",
+          "positive",
+          "positive",
+          "inconclusive"
+        ],
+        "slopes": [
+          0.6011290051636781,
+          0.21776842664057341,
+          0.5897880903194089
+        ],
+        "chow": [
+          5.768454220202264,
+          0.00472163273539412
+        ]
+      }
+    }
+  },
+  "negativeControls": 17,
+  "evidence": {
+    "native-visit72": "0c4cbbff30f661b4797d3afb0c09378e6c94b413e9b5c9938851d33bd20a6bfa",
+    "web-visit72": "b6e1c37239ce69342419d5330bd59ec4366ffb563b87f4f26d3385844a26ced9",
+    "moran23": "eda33e05c1bbf6bfaefd7d22035e0a85123966760e6ea7d544958c86bea40668",
+    "Chicago72.gdan": "32b66ab2c669a7bfaad2a2bf44376a4ec8f7994f92860743a30d9e6f4042f9df"
+  },
+  "screenshots": {
+    "compare-I72": "71a12f361108e4f6721f641ffc777906fd5e75e00d8843f054c2554584114f9d",
+    "boundary-I72": "5d81aa56e7c5e58df48336ee911859addb1951357af8c153a12f11d9f307881b",
+    "lag-chow72": "a902baf0c39afcae6034bd71efca153fc335974b893cf3ddc5e0e29c86fe666a"
+  }
+}

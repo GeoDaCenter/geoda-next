@@ -560,6 +560,7 @@ impl Manager {
             "neighborMatch" => return crate::lisa28::run(ds,&options["params"]),
             "lisa" | "lisaSelect" | "lisaFilter" | "lisaGroups" => return crate::lisa26::run(ds,self,options),
             "moran" => return crate::moran23::run(ds,self,name.unwrap_or_default(),&options["params"]),
+            "lagdetail" => return crate::advanced22::lag_detail(ds, self.entry(name)?, options),
             "transform" => {
                 return crate::advanced22::transform(ds, self.entry(name)?, &options["params"])
             }

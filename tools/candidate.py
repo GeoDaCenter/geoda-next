@@ -53,6 +53,14 @@ def assemble(folder):
             path = app/source.relative_to(ROOT)
             path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, path)
+    # Only the fixed classroom inventory travels with the app.
+    for filename,batch,*_ in json.loads((app/"apps/shared/practice.json").read_bytes()):
+        relative=Path("dist/practice")/filename
+        reference=ROOT/f"docs/next/results/book{batch}"/filename
+        if Path(filename).name!=filename or digest(ROOT/relative)!=digest(reference):
+            raise ValueError(f"Practice input changed: {filename}")
+        (app/relative).parent.mkdir(parents=True,exist_ok=True)
+        shutil.copy2(ROOT/relative,app/relative)
     # The Electron main process builds File > Sample Data at runtime.
     samples = json.loads((app/"apps/shared/samples.json").read_bytes())
     for sample in samples:

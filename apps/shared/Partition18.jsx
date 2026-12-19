@@ -1,4 +1,5 @@
 import React from 'react';
+import {Restarts75} from './Restarts75.jsx';
 import {RelocationSettings,Relocation44} from './Relocation44.jsx';
 import {DistanceSummary} from './Medians18.jsx';
 import {transforms,distances} from './Hierarchy18.jsx';
@@ -10,7 +11,7 @@ export const partitionDefaults=chapter=>({components:chapter?4:0,transform:'zsco
 export const populationFloor=values=>Math.floor(values.reduce((s,v)=>s+v,0)/10);
 export function PartitionSettings({median,settings,change,names,data,fields,k}){
   const opts=settings||partitionDefaults(false);
-  const update=patch=>change({...opts,...patch});
+  const update=patch=>change({...opts,...patch,...(patch.explain?{inspectStarts:false}:{})});
   const select=(field,title,values)=><div>
     <span>{title}</span>
     <select aria-label={title} disabled={!!opts.explain&&['init','distance'].includes(field)} data-kmeans-setting={field} value={opts[field]}
@@ -47,9 +48,26 @@ export function PartitionSettings({median,settings,change,names,data,fields,k}){
       {numeric('bound','Minimum Sum',Number.EPSILON,undefined,'any')}
     </>}
     {!median && <div><input type="checkbox" aria-label="Elbow plot" checked={opts.elbow} style={checkStyle}
-      disabled={!!opts.explain || !!opts.boundField || data.keys.length>5000} onChange={e=>update({elbow:e.target.checked})}/>Elbow plot · k = 1–{Math.min(20,data.keys.length)}</div>}
+      disabled={!!opts.explain || !!opts.boundField || data.keys.length>5000} onChange={e=>update({elbow:e.target.checked,inspectStarts:false})}/>Elbow plot · k = 1–{Math.min(20,data.keys.length)}</div>}
     {!median&&data.keys.length<=32&&<RelocationSettings {...{opts,update,k}} keys={data.keys}/>}
-    {settings&&!opts.explain && <p>Seed is the first restart index. Every re-run advances it by one.</p>}
+    {!opts.explain&&<>
+      {opts.init==='random'&&<details>
+        <summary>Random initialization · compatibility</summary>
+        <label>Sampling arithmetic
+          <select data-random-arithmetic="" value={opts.randomArithmetic||'fused'}
+            onChange={e=>update({randomArithmetic:e.target.value})}>
+            <option value="fused">GeoDa · Apple Silicon</option>
+            <option value="split">Separate multiply and add</option>
+          </select>
+        </label>
+        <p>Older results may use separate rounding when sampling group sizes. This can change the random allocation.</p>
+      </details>}
+      <div><input type="checkbox" aria-label="Inspect initialization re-runs" style={checkStyle}
+        disabled={!!opts.elbow} checked={!!opts.inspectStarts&&!opts.elbow}
+        onChange={e=>update({inspectStarts:e.target.checked})}/>Inspect initialization re-runs</div>
+      {opts.inspectStarts&&<p>{(data.keys.length*opts.starts).toLocaleString()} of 200,000 row assignments. Each re-run can be compared with the fitted map.</p>}
+    </>}
+    {settings&&!opts.explain && <p>Seed is the first restart index. To reproduce GeoDa’s seeded dialog, start at 1.</p>}
     {!settings && <p>Using the original fast KMeans++ profile. Edit any setting above to use the configurable GeoDa search.</p>}
   </section>
 }
@@ -114,6 +132,7 @@ export function PartitionSummary({result:r,onSelect,selected,dot,keys}){
   return <>
     {r.relocation&&<Relocation44 key={JSON.stringify([r.options,r.x,r.seed,r.k])} {...{r,keys,onSelect,selected,dot}}/>}
     {!r.relocation&&<p data-partition-transform={r.options?.transform} data-partition-within={r.within} data-partition-ratio={r.ratio}>{r.accepted} of {r.starts} re-runs accepted · Best restart {r.bestSeed} · {r.iterations} iterations</p>}
+    {r.initializations&&<Restarts75 key={JSON.stringify([r.options,r.x,r.seed,r.k])} {...{r,onSelect,selected}}/>}
     {!r.converged && <p className="md-notice">Iteration limit reached. Try a higher maximum.</p>}
     {r.distances && <DistanceSummary d={r.distances} sizes={r.sizes} labels={r.labels} {...{onSelect,selected}}/>}
     {r.proportion?.length>0 && <p data-sdoh-variance="">PCA variance explained · {r.proportion.map(v=>(100*v).toFixed(1)+'%').join(' + ')} = {(100*r.proportion.reduce((s,v)=>s+v,0)).toFixed(1)}%</p>}

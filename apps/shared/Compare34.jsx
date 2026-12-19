@@ -2,13 +2,21 @@ import React from 'react';
 
 // Vol I §6.2.1. Keep each marginal legend in its own units. Each cell owns
 // the exact intersection of the two classes supplied by the shared core.
-export function Compare34({x,result,selected,onSelect,style,shade}){
-  const labels=c=>style.startsWith('box')?['Low outlier','First quartile','Second quartile',
+export const types73={
+  box15:'Box Map · 1.5',box30:'Box Map · 3.0',quartiles:'Quantile Map · 4',
+  geoquantile:'Quantile Map · 5',sextiles:'Quantile Map · 6',octiles:'Quantile Map · 8',
+  geoequal:'Equal Intervals · 5',geojenks:'Natural Breaks · 5',stddev:'Standard Deviation Map',percentile:'Percentile Map'
+};
+function Choices(){return Object.entries(types73).map(([v,t])=><option key={v} value={v}>{t}</option>)}
+
+export function Compare34({x,result,selected,onSelect,style,shade,secondary,setSecond,bars,showBars}){
+  const labels=(c,method)=>method.startsWith('box')?['Low outlier','First quartile','Second quartile',
     'Third quartile','Fourth quartile','High outlier','No data'][c]:'Class '+(c+1);
   const {left,right,cells}=result||{};
-  const outlier=style.startsWith('box')&&result;
-  const title=(r,c)=>x[0]+' · '+labels(r)+' ('+left.legend[r].label+') / '+
-    x[1]+' · '+labels(c)+' ('+right.legend[c].label+')';
+  const other=secondary||style;
+  const outlier=style.startsWith('box')&&other.startsWith('box')&&result;
+  const title=(r,c)=>x[0]+' · '+labels(r,style)+' ('+left.legend[r].label+') / '+
+    x[1]+' · '+labels(c,other)+' ('+right.legend[c].label+')';
   return <>
     <style>{`
       .stat-view .compare-box {overflow:auto}
@@ -23,21 +31,21 @@ export function Compare34({x,result,selected,onSelect,style,shade}){
       .stat-view .compare-box small {overflow-wrap:anywhere}
     `}</style>
     <label>Map Type<select value={style} id="compare-style" onChange={e=>shade(e.target.value)}>
-      <option value="box15">Box Map · 1.5</option>
-      <option value="box30">Box Map · 3.0</option>
-      <option value="quartiles">Quantile Map · 4</option>
-      <option value="geoquantile">Quantile Map · 5</option>
-      <option value="sextiles">Quantile Map · 6</option>
-      <option value="octiles">Quantile Map · 8</option>
-      <option value="geoequal">Equal Intervals · 5</option>
-      <option value="geojenks">Natural Breaks · 5</option>
-      <option value="stddev">Standard Deviation Map</option>
-      <option value="percentile">Percentile Map</option>
+      <Choices/>
     </select></label>
+    <label>Second classification<select value={secondary} id="compare-second" onChange={e=>setSecond(e.target.value)}>
+      <option value="">Same as first</option>
+      <Choices/>
+    </select></label>
+    <label><input type="checkbox" id="compare-bars" checked={bars} onChange={e=>showBars(e.target.checked)}/>
+      {other==='geoequal'?' Show histogram':' Show class frequencies'}</label>
     {outlier&&<output id="compare-upper">Upper outliers · {left.legend[5].count} / {right.legend[5].count}</output>}
     {result&&<div className="compare-box">
       <p>Class intersections</p>
-      {style==='octiles'&&<output id="compare-preserved" style={{display:'block',padding:'7px 9px',background:'#e7f3f3',borderRadius:5}}>
+      {x[0]===x[1]&&left.legend.length===right.legend.length&&<output data-same73="" style={{display:'block',margin:'5px 0'}}>
+        Same class · {cells.reduce((n,row,i)=>n+row[i].length,0)}
+      </output>}
+      {style==='octiles'&&other===style&&<output id="compare-preserved" style={{display:'block',padding:'7px 9px',background:'#e7f3f3',borderRadius:5}}>
         Same class · {cells.reduce((n,row,i)=>n+(i<8?row[i].length:0),0)}
         <br/>{left.legend.length===right.legend.length&&left.legend.every((a,i)=>a.count===right.legend[i].count)
           ?'Class counts match':'Class counts differ'}

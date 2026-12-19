@@ -111,6 +111,8 @@ for (const name of [
 ])
   files.set('/' + name, fs.readFileSync(build + name));
 files.set('/app.js', bundle);
+if(book===74)for(const [name] of require('../../apps/shared/practice.json'))
+  files.set('/practice/'+name,fs.readFileSync(build+'practice/'+name));
 if(book===53)files.set('/transport53.js',fs.readFileSync('tests/integration/transport53.js'));
 if (sql) {
   const add = (dir) => {
@@ -124,6 +126,7 @@ if (sql) {
   const projects={
     57:['Table57.gdan'],
     72:['Chicago72.gdan'],
+    77:['Chicago77.shp','Chicago77.prj'],
     61:['Join61.gdan'],
     63:['Valid63.gdan'],
     65:['Chicago65.xlsx','Chicago65.ods','Chicago65.dbf','Chicago65.csv'],

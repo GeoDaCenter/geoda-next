@@ -228,6 +228,33 @@ impl Search {
         }
         Self::new(ds, &options)
     }
+    // Bounding box for the coordinate source chosen in the distance
+    // dialog. For geographic distance recover lon/lat from unit vectors
+    // and measure the great-circle arc between opposite corners.
+    pub(crate) fn diagonal(&self) -> Result<f64, String> {
+        if let Some(radius) = self.radius {
+            let mut west = f64::INFINITY;
+            let mut east = f64::NEG_INFINITY;
+            for (&x, &y) in self.axes[0].iter().zip(&self.axes[1]) {
+                let lon = y.atan2(x);
+                west = west.min(lon);
+                east = east.max(lon);
+            }
+            let (lo, hi) = limits(&self.axes[2]);
+            let south = lo.asin();
+            let north = hi.asin();
+            let h = ((north - south) * 0.5).sin().powi(2)
+                + south.cos() * north.cos() * ((east - west) * 0.5).sin().powi(2);
+            return Ok(2. * radius * h.sqrt().min(1.).asin());
+        }
+        if self.axes.len() != 2 {
+            return Err("Choose two coordinate fields for a bounding box".into());
+        }
+        Ok(self.length(self.axes.iter().map(|a| {
+            let (lo, hi) = limits(a);
+            hi - lo
+        })))
+    }
     pub(crate) fn distance(&self, i: usize, j: usize) -> f64 {
         let d = self.length(self.axes.iter().map(|a| a[i] - a[j]));
         self.radius.map_or(d, |r| 2. * r * (d * 0.5).min(1.).asin())
@@ -280,6 +307,20 @@ impl Search {
             .into_iter()
             .map(|Candidate(d, j)| (j, d))
             .collect())
+    }
+    pub(crate) fn ranked(
+        ds: &Dataset,
+        params: &Value,
+        slot: usize,
+        k: usize,
+    ) -> Result<(Self, Vec<(usize, f64)>), String> {
+        let n = ds.keys.len();
+        if slot >= n || !(1..n).contains(&k) || k > LINKS / n {
+            return Err("Choose a valid focal site and neighbor count".into());
+        }
+        let search = Self::new(ds, &parse(params)?)?;
+        let neighbors = search.scan(slot, k, f64::INFINITY)?;
+        Ok((search, neighbors))
     }
     fn nearest(&self) -> Result<(f64, usize), String> {
         let mut threshold = 0_f64;

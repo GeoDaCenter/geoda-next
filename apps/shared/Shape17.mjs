@@ -67,22 +67,22 @@ export function csvProblem({fields, rows, x, y, id, epsg, mode, missing}) {
 }
 
 // Legacy CreateGridDlg ASCII layout: dimensions, then lower-left and upper-right.
-export function parseGrid(text) {
+export function parseGrid(text,epsg=4326) {
   const fields=text.trim().split(/\s+/).map(decimal);
   if (fields.length!==6 || !fields.every(Number.isFinite)) throw Error('Expected rows columns minX minY maxX maxY.');
   const [rows,columns,...bounds]=fields;
-  const error=gridProblem(rows,columns,bounds);
+  const error=gridProblem(rows,columns,bounds,epsg);
   if (error) throw Error(error);
   return {rows,columns,bounds};
 }
 
-export function gridProblem(rows,columns,bounds) {
+export function gridProblem(rows,columns,bounds,epsg=4326) {
   if (![rows,columns].every(v=>Number.isSafeInteger(v) && v>0) || rows*columns>250000)
     return 'Choose positive dimensions with up to 250,000 cells.';
   if (bounds) {
     const [west,south,east,north]=bounds;
     if (!(west<east && south<north)) return 'The upper-right corner must be north and east of the lower-left corner.';
-    return coordinateError(west,south,4326) || coordinateError(east,north,4326);
+    return coordinateError(west,south,epsg) || coordinateError(east,north,epsg);
   }
   return '';
 }
