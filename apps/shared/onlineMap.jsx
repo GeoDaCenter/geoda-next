@@ -1,0 +1,145 @@
+import React,{useEffect,useRef,useState} from 'react';
+import {onlineThemes} from './mapCommands.mjs';
+
+// One offline-by-default renderer per workspace. Only the style and tile
+// requests leave the browser. Project paths, features and field values stay local.
+const origin='https://tiles.openfreemap.org';
+let engine,frame,granted;
+export function enableTiles(epoch){
+  granted=epoch;
+  window.dispatchEvent(new Event('geoda-tiles-enable'));
+}
+export function currentFrame(project){
+  return frame&&frame.key===keyFor(project)?frame:null;
+}
+const keyFor=p=>p?.mapExtent&&p.background?JSON.stringify([p.mapExtent,p.camera,p.baseMap]):'';
+function load(){
+  if(!engine)engine=new Promise((resolve,reject)=>{
+    const path=window.geo?'../../dist/':'./';
+    const script=document.createElement('script');
+    script.src=path+'maplibre-gl-csp.js';
+    script.onerror=()=>{engine=null;reject(Error('MapLibre unavailable'))};
+    script.onload=()=>{
+      const lib=window.maplibregl;
+      lib.setWorkerUrl(new URL(path+'maplibre-gl-csp-worker.js',document.baseURI).href);
+      lib.setWorkerCount(2);
+      resolve(lib);
+    };
+    document.head.append(script);
+  });
+  return engine;
+}
+
+export function OnlineMap({project,epoch,redraw}){
+  const source=project?.baseMap?.source;
+  const active=!!(project?.background&&project?.mapExtent&&Object.hasOwn(onlineThemes,source));
+  const [attempt,retry]=useState(0),[state,status]=useState('offline');
+  const [problem,describe]=useState('');
+  const ref=useRef(),camera=useRef(),render=useRef();
+  const key=keyFor(project);
+  render.current=redraw;
+  const request=()=>retry(n=>n+1);
+  useEffect(()=>{
+    window.addEventListener('geoda-tiles-enable',request);
+    window.addEventListener('online',request);
+    window.addEventListener('geoda-refresh-map',request);
+    const refresh=e=>{if(e.detail==='refresh')request()};
+    window.addEventListener('geoda-map-options',refresh);
+    return ()=>{
+      window.removeEventListener('geoda-tiles-enable',request);
+      window.removeEventListener('online',request);
+      window.removeEventListener('geoda-refresh-map',request);
+      window.removeEventListener('geoda-map-options',refresh);
+    };
+  },[]);
+  useEffect(()=>{
+    if(frame){frame=null;render.current?.()}
+    if(!active || granted!==epoch){status('offline');return;}
+    let canceled=false,map,timer;
+    const [ox,oy,w,h]=project.mapExtent;
+    const [u,v,z]=project.camera;
+    const tau=2*Math.PI;
+    const span=Math.max(w,h)/z;
+    const zoom=Math.max(0,Math.min(18,Math.log2((window.geo?340:470)*tau/(512*span))));
+    const center=[(ox+w*u)*360/tau,Math.atan(Math.sinh(-oy-h*v))*360/tau];
+    status('loading');
+    function fallback(e){
+      if(!canceled){status('fallback');describe(e?.message||'timeout');console.warn('MapLibre',e?.message||'Tiles unavailable');}
+    }
+    async function draw(){
+      try{
+        const gl=await load();
+        if(canceled)return;
+        if(!navigator.onLine)throw Error('Offline');
+        if(!camera.current){
+          const style=await fetch(origin+'/styles/'+source,{signal:abort.signal,credentials:'omit',referrerPolicy:'no-referrer'});
+          if(!style.ok)throw Error('Style '+style.status);
+          const spec=await style.json();
+          if(canceled)return;
+          spec.layers=spec.layers.filter(l=>(project.baseMap.labels||l.type!=='symbol')&&
+            (project.baseMap.rivers||l['source-layer']!=='waterway'));
+          map=new gl.Map({container:ref.current,style:spec,center,zoom,interactive:false,attributionControl:false,
+            pixelRatio:2,fadeDuration:0,canvasContextAttributes:{preserveDrawingBuffer:true},
+            transformRequest:url=>{
+              if(new URL(url).origin!==origin)throw Error('Unexpected map source');
+              return {url,credentials:'omit',referrerPolicy:'no-referrer'};
+            }});
+          camera.current=map;
+        }else{
+          map=camera.current;
+          map.jumpTo({center,zoom});
+        }
+        map.on('error',failed);
+        map.once('idle',finish);
+        map.triggerRepaint();
+      }catch(e){fallback(e)}
+    }
+    let error;
+    const failed=e=>{error=e.error};
+    async function finish(){
+      if(canceled)return;
+      clearTimeout(timer);
+      try{
+        if(error||!map.isSourceLoaded('openmaptiles')){fallback(error);return;}
+        const canvas=map.getCanvas(),image=document.createElement('canvas');
+        image.width=canvas.width;image.height=canvas.height;
+        const ctx=image.getContext('2d');
+        if(project.baseMap.monochrome)ctx.filter='grayscale(1)';
+        ctx.drawImage(canvas,0,0);
+        // Use the actual camera. MapLibre can constrain its center near the poles.
+        const c=map.getCenter(),scale=tau/(512*2**map.getZoom());
+        const width=ref.current.clientWidth*scale,height=ref.current.clientHeight*scale;
+        const bounds=[(c.lng*tau/360-width/2-ox)/w,(-Math.asinh(Math.tan(c.lat*tau/360))-height/2-oy)/h,width/w,height/h];
+        if(window.geo){
+          const blob=await new Promise(resolve=>image.toBlob(resolve));
+          const bytes=new Uint8Array(await blob.arrayBuffer());
+          if(canceled)return;
+          window.geo.mapFrame(epoch,source,project.camera,bounds,bytes);
+        }
+        frame={key,bounds,image};
+        status('ready');
+        render.current?.();
+      }catch(e){fallback(e)}
+    }
+    const abort=new AbortController();
+    const start=setTimeout(draw,200);
+    timer=setTimeout(()=>fallback(),20000);
+    return ()=>{
+      canceled=true;abort.abort();clearTimeout(start);clearTimeout(timer);
+      map?.off('idle',finish);map?.off('error',failed);
+    };
+  },[key,epoch,attempt]);
+  useEffect(()=>()=>{camera.current?.remove();camera.current=null;},
+    [active,epoch,source,project?.baseMap?.labels,project?.baseMap?.rivers,attempt]);
+  if(!active)return null;
+  return <>
+    <div ref={ref} aria-hidden="true" style={{position:'fixed',top:0,left:-2600,width:window.geo?1200:600,height:600,pointerEvents:'none',visibility:'hidden'}}/>
+    <div data-online-map={state} title={state==='fallback'?problem:''} data-source={source} style={{font:'11px system-ui',color:'#385266',padding:'3px 8px',background:'#f7fafc',WebkitAppRegion:'no-drag'}}>
+      {state==='ready'?'OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors':
+        state==='loading'?'Loading '+onlineThemes[source]+' · Natural Earth':<>
+        Natural Earth · {state==='offline'?'online tiles paused':'tiles unavailable'}{' '}
+        <button type="button" style={{display:'inline',padding:1,width:'auto',color:'#00686a'}} onClick={()=>enableTiles(epoch)}>
+          {state==='offline'?'Connect to OpenFreeMap':'Retry'}</button></>}
+    </div>
+  </>;
+}

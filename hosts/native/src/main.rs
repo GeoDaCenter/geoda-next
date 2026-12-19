@@ -1,4 +1,5 @@
 mod base;
+mod map_bar;
 mod brush;
 mod gpu;
 #[cfg(feature = "window-probe")]
@@ -207,7 +208,7 @@ impl App {
         let attrs = Window::default_attributes()
             .with_title(self.data.title(k, i as usize))
             .with_inner_size(LogicalSize::new(w, h))
-            .with_min_inner_size(LogicalSize::new(175, 140))
+            .with_min_inner_size(LogicalSize::new(if map_bar::height(k)>0. {342} else {175}, 140))
             .with_position(LogicalPosition::new(x, y))
             .with_window_level(
                 if self.bench || self.replay.is_some() || enabled("GEODA_SMOKE") {
@@ -266,6 +267,9 @@ impl App {
             "selected":d.table.store.count(),"rows":d.rows.len(),"slope":d.plot.statistics()[6],"calls":d.calls,
             "analysisId":d.analysis.as_ref().map(|a|a.id()),"hasAnalysis":d.analysis.is_some(),
             "undo":d.table.store.can_undo(),"project":d.metadata(),"name":d.name,"x":d.theme.x,"y":d.theme.y,"theme":d.theme.metadata()});
+        if d.base_style.is_some_and(|s|s.source.online()) && d.basemap() {
+            stats["tiles"]=json!(if self.base.has_frame(d.camera) {"ready"}else{"offline"});
+        }
         if let Some(slots)=d.neighbor_slots() {
             stats["neighborCount"]=json!(slots.len());
         }
@@ -673,7 +677,10 @@ impl ApplicationHandler<Event> for App {
                 let p = position.to_logical::<f32>(v.window.scale_factor());
                 v.cursor = [p.x, p.y];
                 use geoda_plot_core::navigate33::MapTool;
-                v.window.set_cursor(if v.kind.is_map() && self.data.map_tool != MapTool::Select {
+                v.window.set_cursor(if p.y<map_bar::height(v.kind) {
+                    if map_bar::hit(v.cursor,&self.data).is_some() {winit::window::CursorIcon::Pointer}
+                    else {winit::window::CursorIcon::Default}
+                } else if v.kind.is_map() && self.data.map_tool != MapTool::Select {
                     use winit::window::CursorIcon;
                     match self.data.map_tool {
                         MapTool::Pan if v.brush.navigation.is_some()=>CursorIcon::Grabbing,
@@ -694,6 +701,12 @@ impl ApplicationHandler<Event> for App {
                 ..
             } => {
                 if state == ElementState::Pressed {
+                    if v.cursor[1]<map_bar::height(v.kind) {
+                        if let Some(id)=map_bar::hit(v.cursor,&self.data) {
+                            println!("GEODA_MAP_TOOL {}",json!({"epoch":self.epoch.to_string(),"id":id}));
+                        }
+                        return;
+                    }
                     let mode = if self.mods.alt_key() {
                         Mode::Subtract
                     } else if self.mods.super_key() || self.mods.control_key() {
@@ -716,6 +729,7 @@ impl ApplicationHandler<Event> for App {
                 self.selection_menu(i);
             }
             WindowEvent::MouseWheel { delta, .. } if v.kind.is_map() => {
+                if v.cursor[1]<map_bar::height(v.kind) {return;}
                 let dy = match delta {
                     MouseScrollDelta::LineDelta(_, y) => y * 10.,
                     MouseScrollDelta::PixelDelta(p) => p.y as f32,

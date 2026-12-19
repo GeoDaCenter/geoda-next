@@ -16,7 +16,7 @@ const counts = Array.from({ length: 8 }, (_, i) => [i + 2, i + 2]);
 
 // Both hosts use the same controlled fields. Only the Rust response provides
 // the legend and row colors. Changing a variable never issues a brush.
-export function ThemeControls({ theme, onChange, onEdit }) {
+export function ThemeControls({ theme, onChange, onEdit, part }) {
   if (!theme) return null;
   const { x, y, field, method, k, columns } = theme;
   const box = method === 'box15' || method === 'box30';
@@ -79,13 +79,17 @@ export function ThemeControls({ theme, onChange, onEdit }) {
         .gda-controls .gda-picker-x span,.gda-controls .gda-picker-y span{
           background:#d9efec;color:#086763;text-align:center;padding:3px 6px;border-radius:4px}
       `}</style>
+      {part!=='map'&&<>
       {input('x', 'X', 'Scatter X and histogram', numeric)}
       {input('y', 'Y', 'Scatter Y', numeric)}
+      </>}
+      {part!=='axes'&&<>
       {input('field', 'Map', 'Map variable', groupedFields(columns,theme.time))}
       {input('method', 'Method', 'Classification method', withProfiles)}
       {method === 'unique'||custom||extreme ? <span>{theme.breaks.length+1} categories</span> : box ? input('hinge', 'Hinge', 'IQR multiplier', [['1.5', '1.5'], ['3', '3']])
            : input('k', 'Classes', 'Number of classes', method.startsWith('geo')?[...counts,[10,10]]:counts)}
       {onEdit&&<button type="button" className="gda-editor" id="category-editor" onClick={()=>onEdit('edit')}>Category Editor</button>}
+      </>}
     </div>
   );
 }

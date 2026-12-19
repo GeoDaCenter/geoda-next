@@ -1,3 +1,5 @@
+import {OnlineMap,enableTiles,currentFrame} from '../shared/onlineMap.jsx';
+import {mapCommand,mapState,registerWebMaps} from '../shared/mapCommands.mjs';
 import fileTypes from '../shared/formats82.cjs';
 import { arm, advance, inside, outline } from '../shared/rectangle.mjs';
 import { calculatorSpec } from '../shared/rates19.cjs';
@@ -179,7 +181,22 @@ function Workspace({ core, initial, ready }) {
     }
   }
   const clearAnalysis = () => command({ op: 'clear_analysis' });
+  useEffect(()=>registerWebMaps(async(name,args)=>{
+    if(opening.current||gesture.current)throw Error('Finish the current map operation first');
+    const {scene,epoch}=latest.current;
+    const edit=mapCommand(name,args,scene);
+    if(edit){
+      if(edit.action==='basemap'&&args.online)enableTiles(epoch);
+      const result=await core.command({op:'layer',epoch,edit});
+      if(epoch!==latest.current.epoch)throw Error('Map changed');
+      apply(result);
+    }
+    const current=latest.current.scene;
+    const tiles=currentFrame(current.project)?'ready':edit?'loading':document.querySelector('[data-online-map]')?.dataset.onlineMap;
+    return mapState({...current,epoch,tiles});
+  }),[core]);
   function editLayer(edit) {
+    if(edit.action==='basemap')enableTiles(latest.current.epoch);
     return command({ op: 'layer', edit });
   }
   async function saveProject() {
@@ -782,12 +799,11 @@ function Workspace({ core, initial, ready }) {
         </div>
       </div>
       <div className="tools" inert={loading || !!csv}>
-        <ThemeControls theme={theme} onEdit={openCategories} onChange={(settings) => command({ op: 'theme', ...settings })} />
+        <ThemeControls part="axes" theme={theme} onEdit={openCategories} onChange={(settings) => command({ op: 'theme', ...settings })} />
       </div>
       <div inert={loading || !!csv}>
         <MapImage33 key={epoch} epoch={epoch} request={async()=>
           (await core.command({op:'study',epoch,spec:{model:'map_image'}})).result}/>
-        <Layers project={project} selectionCount={selected.length} mapStatus={theme.mapStyle?.hide_status?null:selected.length} neighborCount={data.neighbors?.length} counts={data.associationCounts} onChange={editLayer} onInvert={()=>command({op:'invert'})} onAdd={() => choose(true)} />
       </div>
       {error && (
         <div className="alert" role="alert">
@@ -829,6 +845,12 @@ function Workspace({ core, initial, ready }) {
                 }
               </small>
             </div>
+            {i===0&&<>
+              <Layers project={project} theme={theme} onTheme={settings=>command({op:'theme',...settings})} onEdit={openCategories}
+                selectionCount={selected.length} mapStatus={theme.mapStyle?.hide_status?null:selected.length} neighborCount={data.neighbors?.length}
+                counts={data.associationCounts} onChange={editLayer} onInvert={()=>command({op:'invert'})} onAdd={()=>choose(true)}/>
+              <OnlineMap project={project} epoch={epoch} redraw={draw}/>
+            </>}
             <div className={isMap(i) ? 'map-window' : 'chart-window'}>
               <div
                 className={'plot ' + (isMap(i) ? 'map' : '')}

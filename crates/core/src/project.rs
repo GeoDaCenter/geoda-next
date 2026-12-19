@@ -331,6 +331,7 @@ impl Data {
         let mut info=json!({"layers":layers,"background":self.background,"coverage":self.coverage(),"camera":self.camera});
         if let Some(style)=self.base_style {
             info["baseMap"]=json!(style);
+            if style.source.online() {info["mapExtent"]=json!(self.extent);}
             info["mapLibreCoverage"]=json!(crate::tiles::covers(self.extent));
             info["mapOpacity"]=json!(self.map_opacity());
         }

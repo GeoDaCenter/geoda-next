@@ -10,6 +10,7 @@ pub struct Base {
     map: Basemap,
     style: Option<BaseStyle>,
     font: Font,
+    online: Option<([f32;3], [f32;4], Pixmap)>,
 }
 
 impl Base {
@@ -29,15 +30,30 @@ impl Base {
             )
             .find_map(|path| Font::from_bytes(fs::read(path).ok()?, Default::default()).ok())
             .expect("No supported font. Set GEODA_FONT to the path of a TrueType font.");
-        Self { extent: data.extent, style: data.base_style, map, font }
+        Self { extent: data.extent, style: data.base_style, map, font, online:None }
     }
 
     pub fn set_map(&mut self, extent: [f64; 4], style: Option<BaseStyle>) {
         if self.extent != extent || self.style != style {
+            self.online=None;
             self.map = Basemap::styled(extent, style);
             self.style = style;
             self.extent = extent;
         }
+    }
+    pub fn has_frame(&self,camera:[f32;3])->bool {
+        self.online.as_ref().is_some_and(|(c,_,_)|*c==camera)
+    }
+    pub fn clear_frame(&mut self) {self.online=None;}
+
+    pub fn frame(&mut self, camera:[f32;3], bounds:[f32;4], hex:&str) -> Result<(),String> {
+        if hex.len()>16*1024*1024 || !bounds.iter().all(|n|n.is_finite()) ||
+            bounds[2]<=0. || bounds[3]<=0. {return Err("Invalid frame".into());}
+        let bytes:Vec<_>=hex.as_bytes().chunks_exact(2).filter_map(|pair|
+            u8::from_str_radix(std::str::from_utf8(pair).ok()?,16).ok()).collect();
+        let image=Pixmap::decode_png(&bytes).map_err(|_|"Invalid MapLibre image")?;
+        self.online=Some((camera,bounds,image));
+        Ok(())
     }
     #[cfg(test)]
     pub fn image(&self, k: Kind, l: Layout, dpi: f32, layer: bool, data: &Data) -> Pixmap {
@@ -135,6 +151,10 @@ impl Base {
                     // Tile clipping edges do not represent national borders.
                     draw(paths, true, self.map.palette.land);
                 }
+                if let Some([roads,borders])=self.map.transport {
+                    draw(&self.map.roads,false,roads);
+                    draw(&self.map.borders,false,borders);
+                }
                 draw(&self.map.rivers, false, self.map.palette.river);
                 let mut used: Vec<[f32; 3]> = vec![];
                 let margin = Self::map_margin(k, l.size, data);
@@ -152,7 +172,7 @@ impl Base {
                         .sum::<f32>();
                     if x < 3.
                         || right > w - 3.
-                        || y < 18.
+                        || y < 18.+crate::map_bar::height(k)
                         || y > h - 6. - margin
                         || (margin > 0. && y < 34.)
                         || used.iter().any(|[a, b, end]| {
@@ -239,6 +259,18 @@ impl Base {
             }
         }
         self.text(&mut pix, labels, dpi);
+        if k.is_map() && layer {
+            if let Some((camera,[x,y,dx,dy],frame))=&self.online {
+                if data.camera==*camera {
+                    let [u,v]=l.point([*x,*y]);
+                    let sx=dpi*dx*l.scale[0]/frame.width() as f32;
+                    let sy=dpi*dy*l.scale[1]/frame.height() as f32;
+                    pix.draw_pixmap(0,0,frame.as_ref(),&tiny_skia::PixmapPaint{
+                        quality:tiny_skia::FilterQuality::Bilinear,..Default::default()
+                    },Transform::from_row(sx,0.,0.,sy,u*dpi,v*dpi),None);
+                }
+            }
+        }
         pix
     }
 
@@ -319,7 +351,7 @@ impl Base {
         Some(pix)
     }
 
-    fn text(&self, pix: &mut Pixmap, labels: Vec<(f32, f32, String)>, dpi: f32) {
+    pub(crate) fn text(&self, pix: &mut Pixmap, labels: Vec<(f32, f32, String)>, dpi: f32) {
         for (x, y, name) in labels {
             let mut left = (x * dpi) as i32;
             for c in name.chars() {

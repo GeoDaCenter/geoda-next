@@ -32,7 +32,9 @@ function sqlFiles(dir) {
   return fs.readdirSync(out + dir,{withFileTypes:true}).flatMap(f =>
     f.isDirectory() ? sqlFiles(dir + f.name + '/') : [dir + f.name]);
 }
+require('node:child_process').execFileSync(process.execPath,['tools/maplibre.cjs',out]);
 const assets = [
+  'maplibre-gl-csp.js','maplibre-gl-csp-worker.js','MapLibre-GL-LICENSE.txt',
   'request53.js',
   'sql-worker.js',
   ...sqlFiles('sql/'),

@@ -87,6 +87,7 @@ const bundle = esbuild.buildSync({
     GEODA_M3: JSON.stringify(m3),
     GEODA_FRAMES: JSON.stringify(frames),
     GEODA_MULTI: JSON.stringify(multi),
+    GEODA_TEST_TILES: JSON.stringify(process.env.GEODA_TEST_TILES==="1"),
     GEODA_HETERO: JSON.stringify(multi && process.env.GEODA_HETERO === '1'),
     GEODA_M9: JSON.stringify(process.argv.includes('--box-lesson')),
     GEODA_GPU_TIMING: JSON.stringify(multi && process.env.GEODA_GPU_TIMING === '1'),
@@ -174,6 +175,7 @@ if (ml) {
     files.set('/' + file, fs.readFileSync(path.join(path.dirname(output), file)));
 }
 if (spatial) files.set('/spatial.gdan', fs.readFileSync(path.join(path.dirname(output), 'spatial.gdan')));
+for(const file of ['maplibre-gl-csp.js','maplibre-gl-csp-worker.js'])files.set('/'+file,fs.readFileSync(build+file));
 if (chapters || book17) {
   for (const name of Object.keys(require('../../apps/shared/samples.json'))) files.set('/'+name+'.geojson', fs.readFileSync(build+name+'.geojson'));
 }
@@ -283,6 +285,7 @@ server.listen(0, '127.0.0.1', () => {
     process.env.CHROME_BIN || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     [
       ...(process.env.GEODA_HEADLESS==='1' && !sustained ? ['--headless=new','--enable-unsafe-webgpu'] : []),
+      ...(book===141?['--enable-features=WebMCP,WebMCPTesting','--enable-blink-features=WebMCP,WebMCPTesting']:[]),
       '--user-data-dir=' + profile,
       '--no-first-run',
       '--no-default-browser-check',

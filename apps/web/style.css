@@ -273,16 +273,15 @@ canvas {
   margin: 0;
 }
 #app .gda-layers {
-  background: white;
+  background: #f9fbfc;
   border-bottom: 1px solid #d3dfe7;
-  padding: 7px 20px;
-  flex-wrap: wrap;
+  padding: 3px 7px;
+  gap: 6px;
+  overflow-x: auto;
+  flex: none;
 }
-@media (max-width: 730px) {
-  #app .gda-layers {
-    padding: 7px 12px;
-  }
-}
+#app .gda-layers .map-tools {gap: 1px}
+#app .gda-layers .map-tools hr {margin: 0 2px}
 .plot.map[aria-disabled='true'] {
   cursor: default;
 }

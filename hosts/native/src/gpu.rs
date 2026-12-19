@@ -219,9 +219,10 @@ fn host_metal_layer(window: &Window) {
 fn project_layout(data: &Data, kind: Kind, size: [f32; 2]) -> Layout {
     let [cx, cy, zoom] = data.camera;
     let margin = Base::map_margin(kind, size, data);
-    let mut layout = data.layout(kind, [size[0], size[1] - 2. * margin], [0., 0., zoom]);
+    let top = crate::map_bar::height(kind);
+    let mut layout = data.layout(kind, [size[0], (size[1] - 2. * margin - top).max(1.)], [0., 0., zoom]);
     layout.size = size;
-    layout.origin[1] += margin;
+    layout.origin[1] += margin+top;
     if kind.is_map() {
         layout.origin[0] += (0.5 - cx) * layout.scale[0];
         layout.origin[1] += (0.5 - cy) * layout.scale[1];
@@ -236,7 +237,7 @@ pub fn zoom_camera(mut camera: [f32; 3], layout: Layout, cursor: [f32; 2], dy: f
     let z = (old * (dy * 0.006).exp()).clamp(1., 24.);
     let half = 0.5 / z;
     for j in 0..2 {
-        let p = (cursor[j] - layout.size[j] * 0.5) / layout.scale[j];
+        let p = (cursor[j] - layout.origin[j]) / layout.scale[j] - camera[j];
         camera[j] = (camera[j] + p * (1. - old / z)).clamp(half, 1. - half);
     }
     camera[2] = z;
@@ -326,6 +327,9 @@ impl View {
         } else {
             None
         };
+        if crate::map_bar::height(self.kind)>0. {
+            crate::map_bar::paint(&mut pix,dpi,data,base);
+        }
         self.overlay = upper.is_some();
         let upload = |pix: &tiny_skia::Pixmap, label: &str| {
             gpu.device.create_texture_with_data(
@@ -353,11 +357,16 @@ impl View {
         // texture keeps the common bind group layout without allocating.
         let overlay = upper.as_ref().map(|p| upload(p, "upper map layers"));
         let polygons = self.kind.is_map() && !data.polygons.is_empty();
-        let ids = if polygons {
+        let mut ids = if polygons {
             crate::polygon::raster(&data.polygons, self.layout, dpi, pix.width(), pix.height())
         } else {
             tiny_skia::Pixmap::new(1, 1).unwrap()
         };
+        let top=(crate::map_bar::height(self.kind)*dpi).round() as usize;
+        if polygons && top>0 {
+            let bytes=4*ids.width() as usize*top.min(ids.height() as usize);
+            ids.data_mut()[..bytes].fill(0);
+        }
         // Include every static shader input in equality even when two
         // windows have identical geometry. Only hash on configure.
         self.content = image_signature(pix.data(), ids.data(), upper.as_ref().map(|p| p.data()));
@@ -916,6 +925,14 @@ impl Gpu {
             &self.backdrop
         });
         pass.draw(0..3, 0..1);
+        // Preserve the toolbar over points, upper layers, associations and brush feedback.
+        let top=(crate::map_bar::height(v.kind)*dpi).round() as u32;
+        if top>0 {
+            let [x,y,w,h]=damage.unwrap_or([0,0,texture.width(),texture.height()]);
+            let start=y.max(top);
+            if start>=y+h {return;}
+            pass.set_scissor_rect(x,start,w,y+h-start);
+        }
         if v.kind != Kind::Histogram && params[15] > 0. {
             pass.set_pipeline(if sparse { &self.sparse[2] } else { &self.dots });
             if let Some(indices) = &self.quads {
@@ -1296,7 +1313,8 @@ mod tests {
             d.camera = zoom_camera(d.camera, l, cursor, 42.);
             let zoomed = project_layout(&d, Kind::Map, size);
             for i in 0..2 {
-                assert!((center[i] - size[i] * 0.5).abs() < 1e-3);
+                let top=if i==1 {crate::map_bar::height(Kind::Map)}else{0.};
+                assert!((center[i] - (size[i]+top)*0.5).abs() < 1e-3);
                 assert!((zoomed.point(anchor)[i] - cursor[i]).abs() < 1e-3);
                 assert!(zoomed.scale[i] > l.scale[i]);
             }

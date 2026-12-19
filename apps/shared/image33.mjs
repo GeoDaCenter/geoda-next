@@ -32,12 +32,21 @@ export function sceneImage(snapshot,width,height){
   if(tiles){
     out.push('<g fill="'+color('land','#f6f6e6')+'" fill-rule="evenodd">');
     for(const rings of tiles.land)out.push('<path d="'+path(rings)+'"/>');
+    if(tiles.transport)for(const [i,paths] of [tiles.roads,tiles.borders].entries()){
+      out.push('</g><g fill="none" stroke="'+rgb(tiles.transport[i])+'" stroke-width="'+unit+'">');
+      for(const line of paths||[])out.push('<path d="'+path([line]).slice(0,-1)+'"/>');
+    }
     out.push('</g><g fill="none" stroke="'+color('river','#68add2')+'" stroke-width="'+unit+'">');
     for(const river of tiles.rivers)out.push('<path d="'+path([river]).slice(0,-1)+'"/>');
     out.push('</g><g font-size="'+12*unit+'" fill="#253c51">');
     for(const [[a,b],label] of tiles.cities)
       out.push('<text x="'+x(a)+'" y="'+y(b)+'">'+esc(label)+'</text>');
     out.push('</g>');
+  }
+  if(snapshot.online){
+    const {bounds:[a,b,w,h],png}=snapshot.online;
+    out.push('<image preserveAspectRatio="none" x="'+x(a)+'" y="'+y(b)+'" width="'+n(x(w)-x(0))+
+      '" height="'+n(y(h)-y(0))+'" href="'+png+'"/>');
   }
   const selectedShapes=[];
   for(const [i,l] of project.layers.entries()){
@@ -84,7 +93,11 @@ export function sceneImage(snapshot,width,height){
     out.push('<path d="M'+x(a)+','+y(b)+'L'+x(c)+','+y(d)+'" stroke="'+stroke+
       '" stroke-linecap="round" stroke-width="'+n(2*unit*w)+'"/>');
   }
-  if(tiles)out.push('<text x="8" y="'+(height-7)+'" font-size="'+10*unit+'">MapLibre · Natural Earth</text>');
+  if(tiles){
+    const source=snapshot.online?'OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors':
+      project.mapLibreCoverage!=null&&project.baseMap?.source!=='maplibre'?'Natural Earth':'MapLibre · Natural Earth';
+    out.push('<text x="8" y="'+(height-7)+'" font-size="'+10*unit+'" stroke="white" stroke-width="3" paint-order="stroke">'+source+'</text>');
+  }
   return out.join('');
 }
 

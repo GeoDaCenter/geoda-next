@@ -3,11 +3,41 @@
 import ramps from './GeoDaPalettes98.json' with {type:'json'};
 import {legendOrder} from './legend34.mjs';
 
+export const presets={
+  sequential:['Sequential'],diverging:['Diverging'],thematic:['Thematic'],
+  lagoon:['Lagoon','#e4f7ec','#87d4c5','#259fa5','#19648d','#133257'],
+  ember:['Ember','#fff3d3','#ffbc76','#f36a46','#bd3151','#641545'],
+  iris:['Iris','#f3f0ff','#c9b7ed','#9279d1','#6053a1','#332553'],
+  terrain:['Terrain','#2e6478','#7ebfa6','#f8f4d9','#d39666','#87453b'],
+  balance:['Balance','#3c3093','#897dc8','#f6f6f3','#83c3a6','#00675e'],
+  mosaic:['Mosaic','#238989','#dc6934','#6560b0','#c34572','#88a541','#3377b3','#dfa723','#755446','#ae71c0','#556675']
+};
+
 export function palette(scheme,k) {
+  if(!Number.isInteger(k)||k<2||k>10)throw Error('Use a GeoDa palette with 2 to 10 classes.');
+  if(Object.hasOwn(presets,scheme)&&presets[scheme].length>1){
+    const stops=presets[scheme].slice(1);
+    if(scheme==='mosaic')return stops.slice(0,k);
+    return Array.from({length:k},(_,i)=>{
+      const t=i*(stops.length-1)/(k-1),left=Math.floor(t),right=Math.ceil(t);
+      return '#'+[1,3,5].map(j=>{
+        const channel=n=>parseInt(stops[n].slice(j,j+2),16);
+        return Math.round(channel(left)+(t-left)*(channel(right)-channel(left))).toString(16).padStart(2,'0');
+      }).join('');
+    });
+  }
   const key=scheme==='thematic'?'qualitative':scheme;
   const colors=Object.hasOwn(ramps,key)&&ramps[key][k];
   if(!Array.isArray(colors))throw Error('Use a GeoDa palette with 2 to 10 classes.');
   return colors.slice();
+}
+
+export const mapStyle=theme=>theme.mapStyle || {
+  colors:theme.legend.map(c=>c.color),outline:'#f7faff',outlines:true,
+  background:'#ffffff',map_background:'#ffffff',precision:null,scientific:false,boundary:false,hide_status:false,
+};
+export function mapEdit(project,{field,method,k},style){
+  return {action:'mapstyle',index:project.layers.findIndex(l=>l.active),value:{field,method,k,style}};
 }
 
 export function coloredClasses(theme){

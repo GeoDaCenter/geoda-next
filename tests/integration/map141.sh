@@ -1,0 +1,24 @@
+#!/bin/bash
+# Run against the built desktop and Web apps. Network access is opt-in.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+export GEODA_HEADLESS=1 GEODA_SQL13=1 GEODA_ALLOW_24_WINDOWS=0 GEODA_TEST_OCCLUDED=1
+mkdir -p runs
+export GEODA_RESULTS="$(mktemp -d "$PWD/runs/maps-XXXXXXXX")"
+export GEODA_MAP_DIR="$(mktemp -d /tmp/geoda-map-XXXXXXXX)"
+export GEODA_CAPTURE="$GEODA_RESULTS/frames"
+mkdir -p "$GEODA_CAPTURE"
+echo "Map evidence in $GEODA_RESULTS"
+trap 'bash tools/cargo.sh build --release --locked' EXIT
+bash tools/cargo.sh build --release --locked --features pixel-probe
+GEODA_BOOK141=1 node_modules/.bin/electron . --link-test --occluded --map-mcp
+node tests/integration/chrome.cjs "$GEODA_RESULTS/web-visit141.json" --book141
+node -e '
+const assert=require("node:assert/strict");
+const dir=process.env.GEODA_RESULTS;
+const native=require(dir+"/native-visit141.json");
+assert.deepEqual(native,require(dir+"/web-visit141.json"));
+assert.equal(native.fallback,true);
+assert.deepEqual(native.sources,["positron","liberty","bright","dark"]);
+if(process.env.GEODA_TEST_TILES==="1")for(const src of native.sources)assert.equal(native.tiles[src],"ready");
+console.log("PASS shared map commands, palette, tiles and offline recovery");'

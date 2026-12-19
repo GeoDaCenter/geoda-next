@@ -2,6 +2,7 @@ import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {dimensions,sceneImage,svg,uri,placeLegend,legendBox,encodeImage} from './image33.mjs';
 import {ink,mapStyle,legendLabel,copyPng} from './Map33.jsx';
 import {compactLegend} from './Theme.jsx';
+import {currentFrame} from './onlineMap.jsx';
 import {legendOrder} from './legend34.mjs';
 
 const defaults={width:1800,height:1200,dpi:300,x:.035,y:.04,show:true,opacity:.92,scale:1};
@@ -18,7 +19,11 @@ export function MapImage33({request,epoch}){
     const launch=async e=>{
       if(!['saveImage','copyImage'].includes(e.detail))return;
       try{
-        const pending=request();
+        const pending=request().then(scene=>{
+          const frame=currentFrame(scene.project);
+          if(frame)scene.online={bounds:frame.bounds,png:frame.image.toDataURL()};
+          return scene;
+        });
         if(e.detail==='copyImage'){
           await copyPng(pending.then(scene=>encodeImage(sceneImage(scene,defaults.width,defaults.height),
             legendFor(scene.theme),defaults,'png')));

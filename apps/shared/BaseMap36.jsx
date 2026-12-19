@@ -1,6 +1,27 @@
 // Map toolbar and context menu share this GeoDa §4.5.3 configuration.
 import React,{useLayoutEffect,useRef,useState} from 'react';
+import {onlineThemes} from './mapCommands.mjs';
 import {createPortal} from 'react-dom';
+
+// Schematic previews keep the picker usable without contacting a tile server.
+const previews={
+  positron:['#eff0ee','#ccdde4','#ffffff','#d3d8d6'],
+  liberty:['#fcf5ea','#9cd4eb','#ffb279','#c5e5c1'],
+  bright:['#f8f6ec','#78c9f6','#fff','#a1d189'],
+  dark:['#252b34','#111620','#565e68','#273b36']
+};
+function Preview({id}){
+  const [land,water,road,park]=previews[id];
+  return <svg aria-hidden="true" viewBox="0 0 90 48">
+    <rect width="90" height="48" fill={land}/>
+    <path d="M0 5L26 0L41 19L12 35L0 28Z M60 49L80 32L90 36V49Z" fill={park}/>
+    <path d="M53 -5Q33 18 52 28T41 55" fill="none" stroke={water} strokeWidth="10"/>
+    <g fill="none" stroke={road}>
+      <path d="M0 8L46 48M20 0L75 48M75 0L16 48M90 12L51 48M28 0L0 24M54 0L90 29"/>
+      <path d="M-1 44L91 4M8 -4L66 50" strokeWidth="3"/>
+    </g>
+  </svg>;
+}
 
 export function BaseMap36({project,change,close}) {
   const dialog=useRef(null);
@@ -11,6 +32,10 @@ export function BaseMap36({project,change,close}) {
   const [visible,show]=useState(project.background&&project.coverage);
   const patch=value=>update(previous=>({...previous,...value}));
   const source=visible?base.source:'none';
+  const choose=next=>{
+    show(next!=='none');
+    if(next!=='none')patch({source:next,...(Object.hasOwn(onlineThemes,next)&&base.transparency===69?{transparency:35}:{})});
+  };
   const active=project.layers.find(l=>l.active);
   const opacity=active.opacity*(visible?1-base.transparency/100:1);
   useLayoutEffect(()=>{
@@ -40,6 +65,10 @@ export function BaseMap36({project,change,close}) {
       #base36 select{flex:1;overflow:hidden}
       #base36 input{margin:0;width:auto;accent-color:#00746f;cursor:pointer}
       #base36 input[type=range]{width:100%}
+      #base36 .themes{display:grid;gap:6px;grid-template-columns:repeat(4,1fr)}
+      #base36 .themes button{display:grid;gap:3px;font-size:12px;padding:3px;background:white}
+      #base36 .themes svg{display:block;width:100%;border-radius:3px}
+      #base36 .themes button[aria-pressed=true]{background:#e0f4f2;border-color:#00746f;color:#006860}
       #base36 fieldset{display:grid;gap:9px;margin:0;border:0;background:#f0f6f8;
         border-radius:8px;padding:12px}
       #base36 fieldset:disabled{opacity:.6}
@@ -51,15 +80,25 @@ export function BaseMap36({project,change,close}) {
     <form onSubmit={apply}>
       <h2 id="base36-title">Basemap Configuration</h2>
       <label>Base Map
-        <select id="base36-source" value={source} onChange={e=>{
-          const next=e.target.value;show(next!=='none');
-          if(next!=='none')patch({source:next});
-        }}>
+        <select id="base36-source" value={source} onChange={e=>choose(e.target.value)}>
           <option value="none">No Basemap</option>
+          <optgroup label="Online · MapLibre / OpenFreeMap">
+            {Object.entries(onlineThemes).map(([key,label])=><option key={key} value={key}>{label}</option>)}
+          </optgroup>
+          <optgroup label="Offline">
+          <option value="atlas">Natural Earth · Roads and borders</option>
           <option value="earth">Natural Earth · World</option>
           <option value="maplibre" disabled={!supported}>MapLibre · Western Europe</option>
+          </optgroup>
         </select>
       </label>
+      <div>
+        <p style={{marginBottom:5}}>Online themes · OpenFreeMap</p>
+        <div className="themes">{Object.entries(onlineThemes).map(([id,title])=>
+          <button key={id} type="button" aria-pressed={source===id} onClick={()=>choose(id)} data-tile-style={id}>
+            <Preview id={id}/>{title.split(' · ')[0]}
+          </button>)}</div>
+      </div>
       <fieldset disabled={!visible}>
         <div className="base36-row">
           {[['labels','Place names'],['rivers','Rivers'],['monochrome','Monochrome']].map(([key,label])=>
@@ -73,8 +112,8 @@ export function BaseMap36({project,change,close}) {
           aria-valuetext={(base.transparency/100).toFixed(2)} onChange={e=>patch({transparency:+e.target.value})}/>
         <div className="base36-row"><p>Opaque</p><p>Transparent</p></div>
       </fieldset>
-      <p>Offline vector layers · Natural Earth. {source==='earth'&&'Generalized coastlines at 1:110 million.'}
-        {visible&&<> Active layer opacity after blending is {Math.round(opacity*100)}%.</>}</p>
+      {Object.hasOwn(onlineThemes,source)?<p>Apply to request tiles for this area from OpenFreeMap. Natural Earth stays available offline.</p>:<p>Offline vector layers · Natural Earth. {source==='atlas'&&'Regional highways, national borders and cities. Generalized for regional maps.'} {source==='earth'&&'Generalized coastlines at 1:110 million.'}
+        {visible&&<> Active layer opacity after blending is {Math.round(opacity*100)}%.</>}</p>}
       <footer>
         <button type="button" onClick={close}>Cancel</button>
         <button type="submit" id="base36-apply">Apply</button>

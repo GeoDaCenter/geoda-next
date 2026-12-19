@@ -16,6 +16,13 @@ pub enum Command {
         edit: geoda_plot_core::project::DataEdit,
         source: Option<PathBuf>,
     },
+    Mapedit {
+        request:u64, epoch:String, edit:geoda_plot_core::project::Edit,
+    },
+    Mapframe {
+        epoch: String, source:geoda_plot_core::tiles::Source,
+        camera:[f32;3], bounds:[f32;4], png:String,
+    },
     Sqlsubscribe {
         enabled: bool,
     },
@@ -171,6 +178,17 @@ impl App {
                 }
                 self.refresh(true);
                 println!("GEODA_APPLIED");
+            }
+            Command::Mapedit {request,epoch,edit} => {
+                let error=self.command(Command::Layer{epoch,edit}).err();
+                println!("GEODA_MAP_REPLY {}",json!({"request":request,"error":error}));
+            }
+            Command::Mapframe {epoch,source,camera,bounds,png} => {
+                if check_epoch(self.epoch,&epoch).is_ok() && self.data.camera==camera &&
+                    self.data.basemap() && source.online() && self.data.base_style.is_some_and(|s|s.source==source) {
+                    self.base.frame(camera,bounds,&png)?;
+                    self.refresh_maps();
+                }
             }
             Command::Sqlsubscribe { enabled } => {
                 self.sql_view = enabled;
@@ -550,6 +568,7 @@ impl App {
     fn refresh(&mut self, domain: bool) {
         if domain {
             self.page_keys.clear();
+            self.base.clear_frame();
             self.epoch += 1;
         }
         if self.data.analysis.is_none() {

@@ -26,6 +26,8 @@ contextBridge.exposeInMainWorld('geo', {
   onSaved: (callback) => ipcRenderer.on('saved', () => callback()),
   layer: (epoch, edit) => ipcRenderer.send('layer', epoch, edit),
   copyImage: bytes => ipcRenderer.invoke('copy-map-image',bytes),
+  onTiles: callback=>ipcRenderer.on('enable-tiles',(_,epoch)=>callback(epoch)),
+  mapFrame: (...args)=>ipcRenderer.send('map-frame',...args),
   mapImage: epoch => ipcRenderer.invoke('map-image',epoch),
   saveImage: options => ipcRenderer.invoke('map-export',options),
   ready: () => ipcRenderer.send('ready'),

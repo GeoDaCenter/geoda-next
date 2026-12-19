@@ -1,5 +1,5 @@
 import React,{useLayoutEffect,useRef,useState} from 'react';
-import {coloredClasses,recolor,palette} from './palette106.mjs';
+import {coloredClasses,recolor,palette,presets,mapStyle} from './palette106.mjs';
 import {legendOrder} from './legend34.mjs';
 
 // Presentation only. The Rust theme retains numeric breaks, class membership,
@@ -17,13 +17,7 @@ export function legendLabel(theme,label,auto,style=theme.mapStyle){
   return label.slice(0,start)+label.slice(start).replace(/[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?/g,format);
 }
 
-export const mapStyle=theme=>theme.mapStyle || {
-  colors:theme.legend.map(c=>c.color),outline:'#f7faff',outlines:true,
-  background:'#ffffff',map_background:'#ffffff',precision:null,scientific:false,boundary:false,hide_status:false,
-};
-export function mapEdit(project,{field,method,k},style){
-  return {action:'mapstyle',index:project.layers.findIndex(l=>l.active),value:{field,method,k,style}};
-}
+export {mapEdit,mapStyle} from './palette106.mjs';
 
 export function legendImage(theme,style=mapStyle(theme),compact){
   const canvas=document.createElement('canvas');
@@ -73,16 +67,16 @@ export async function copyPng(png){
 function Palettes106({theme,colors,change}){
   const ids=coloredClasses(theme);
   if(!ids.length)return null;
-  const schemes=['Sequential','Diverging','Thematic'];
+  const schemes=Object.keys(presets);
   function set(ramp){change({colors:recolor(theme,colors,ramp)})}
-  return <section aria-label="GeoDa palettes" style={{marginTop:12}}>
+  return <div aria-label="GeoDa palettes" style={{marginTop:12}}>
     <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:6}}>
       <strong>Color scheme</strong>
       <button type="button" id="legend-reverse" onClick={()=>set(ids.map(i=>colors[i]).reverse())}>Reverse colors</button>
     </div>
-    <div style={{display:'flex',gap:5,flexWrap:'wrap'}}>
-      {schemes.map(label=>{
-        const key=label.toLowerCase(),ramp=palette(key,ids.length);
+    <div style={{display:'grid',gap:5,gridTemplateColumns:'repeat(3,1fr)'}}>
+      {schemes.map(key=>{
+        const [label]=presets[key],ramp=palette(key,ids.length);
         const active=ids.every((id,k)=>colors[id]===ramp[k]);
         return <button type="button" key={key} data-ramp={key} aria-pressed={active} onClick={()=>set(ramp)}
           style={{flex:1,background:active?'#d9efee':'white',borderColor:active?'#00746f':undefined}}>
@@ -93,7 +87,16 @@ function Palettes106({theme,colors,change}){
         </button>;
       })}
     </div>
-  </section>;
+    <div style={{display:'flex',alignItems:'center',gap:5,marginTop:12}}>
+      <strong style={{marginRight:'auto'}}>Edit colors</strong>
+      {ids.map((id,i)=><input key={id} type="color" aria-label={'Class '+(i+1)+' color'} title={theme.legend[id].label}
+        value={colors[id]} data-swatch={id} style={{minWidth:0,width:27,height:29,padding:0,cursor:'pointer'}}
+        onChange={e=>change({colors:colors.map((c,k)=>k===id?e.target.value:c)})}/>)}
+    </div>
+    <div aria-label="Preview" style={{height:13,display:'flex',borderRadius:4,overflow:'hidden',marginTop:8}}>
+      {ids.map(id=><span key={id} style={{flex:1,background:colors[id]}}/>)}
+    </div>
+  </div>;
 }
 
 export function LegendOptions({theme,index,compact,edit,apply,close,inspect}){
@@ -118,9 +121,11 @@ export function LegendOptions({theme,index,compact,edit,apply,close,inspect}){
     <style>{`
       #legend-options{font:500 13px system-ui;white-space:normal;color:#203b55;background:white;
         box-shadow:0 14px 48px #132e4630;padding:16px;border:1px solid #b5c7d9;border-radius:12px;
-        max-height:93vh;width:min(450px,94vw);max-width:none;box-sizing:border-box;-webkit-app-region:no-drag}
+        max-height:93vh;width:min(502px,94vw);max-width:none;box-sizing:border-box;-webkit-app-region:no-drag}
       #legend-options::backdrop{background:#1b344b33}
       #legend-options h2{font:650 17px system-ui;color:#174475;margin:0 0 12px}
+      #legend-options strong{font:600 13px system-ui;letter-spacing:0}
+      #legend-options button span{font:inherit}
       #legend-options .lg-preview{display:flex;align-items:center;gap:8px;padding:10px;border-radius:6px;
         font-variant-numeric:tabular-nums;overflow-wrap:anywhere;border:1px solid #cad8de}
       #legend-options .lg-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin:15px 0}
@@ -174,7 +179,7 @@ export function LegendOptions({theme,index,compact,edit,apply,close,inspect}){
         <button type="button" onClick={()=>{close();edit('edit')}}>Category Editor…</button>
       </div>
       {status&&<p role="status">{status}</p>}
-      <div className="lg-actions">
+      <div className="lg-actions" style={{position:'sticky',bottom:-16,padding:'10px 0',background:'white'}}>
         <button type="button" id="legend-reset" onClick={()=>save(null)}>Restore Defaults</button>
         <button type="button" onClick={close}>Cancel</button>
         <button id="legend-apply">OK</button>

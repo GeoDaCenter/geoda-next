@@ -1,3 +1,4 @@
+import {OnlineMap,enableTiles} from '../shared/onlineMap.jsx';
 import { Connect } from '../shared/Connect.jsx';
 import { ClassicTools } from '../shared/ClassicTools.jsx';
 import { Spatial } from '../shared/Spatial.jsx';
@@ -29,6 +30,7 @@ function Toolbar() {
   const [saving,setSaving]=useState(false);
   const [saved, setSaved] = useState(false);
   useLayoutEffect(() => {
+    window.geo.onTiles(enableTiles);
     window.geo.onSelection((next) => {
       if (!next.hasAnalysis) setAnalysis(null);
       set(next);
@@ -123,15 +125,22 @@ function Toolbar() {
         <footer id="theme-panel">
           {s.showLayers && (
             <Layers
-              project={s.project}
+              project={s.project} theme={s.theme} onTheme={settings=>window.geo.theme(s.epoch,settings)}
+              onEdit={facet=>window.geo.openStudy('categories',facet)}
               counts={s.associationCounts}
               neighborCount={s.neighborCount} selectionCount={s.selected} mapStatus={s.theme.mapStyle?.hide_status?null:s.selected}
               onInvert={() => window.geo.action('INVERT', s.epoch, s.selectionRev)}
               onAdd={() => window.geo.action('ADD', s.epoch, s.selectionRev)}
-              onChange={(edit) => window.geo.layer(s.epoch, edit)}
+              onChange={edit=>{
+                if(edit.action==='basemap')enableTiles(s.epoch);
+                window.geo.layer(s.epoch,edit);
+              }}
             />
           )}
-          <ThemeControls theme={s.theme} onEdit={facet=>window.geo.openStudy('categories',facet)} onChange={(settings) => window.geo.theme(s.epoch, settings)} />
+          <div style={{display:'flex',alignItems:'center',gap:15}}>
+          <OnlineMap project={s.project} epoch={s.epoch}/>
+          <ThemeControls part={s.showLayers?'axes':undefined} theme={s.theme} onEdit={facet=>window.geo.openStudy('categories',facet)} onChange={(settings) => window.geo.theme(s.epoch, settings)} />
+          </div>
           <MapImage33 key={s.epoch} epoch={s.epoch} request={()=>window.geo.mapImage(s.epoch)}/>
           <Legend onStyle={style=>window.geo.layer(s.epoch,mapEdit(s.project,s.theme,style))} theme={s.theme} selected={s.legendCounts} onEdit={facet=>window.geo.openStudy('categories',facet)}
             onSelect={(legend,rank) => window.geo.theme(s.epoch, {...s.theme, legend, rank, base: s.selectionRev})} />

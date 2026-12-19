@@ -16,7 +16,8 @@ if ((bench || (sustained && process.env.GEODA_MULTI === '1')) && process.env.GEO
   app.exit(2);
 }
 // Keep the benchmark's 24-window geometry independent of the interactive controls.
-const panelHeight = bench || smoke ? 0 : sustained ? 92 : 124;
+const fullToolbar=!bench&&!smoke&&!sustained;
+const panelHeight = bench || smoke ? 0 : 92;
 function drawingArea() {
   const { x, y, width, height } = screen.getPrimaryDisplay().workArea;
   return { x, y: y + panelHeight, width, height: height - panelHeight };
@@ -42,6 +43,7 @@ function fail(e) {
 process.on('unhandledRejection', fail);
 process.on('uncaughtException', fail);
 app.on('child-process-gone', (_, info) => fail(info.reason));
+let mapMcp;
 let table,
   latest,
   loading = false;
@@ -54,6 +56,16 @@ function fromTable(event, epoch) {
     event.senderFrame === event.sender.mainFrame;
 }
 let savingExport=false;
+ipcMain.on('map-frame',(event,epoch,source,camera,bounds,bytes)=>{
+  if(!fromToolbar(event)||loading||epoch!==latest.epoch||!latest.project.background||
+      !latest.project.mapExtent||latest.project.baseMap.source!==source||
+      JSON.stringify(camera)!==JSON.stringify(latest.project.camera)||
+      !Array.isArray(bounds)||bounds.length!==4||!bounds.every(Number.isFinite)||
+      !(bytes instanceof Uint8Array)||bytes.length<32||bytes.length>8*1024*1024)return;
+  const png=Buffer.from(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  if(png.readUInt32BE(16)>3072||png.readUInt32BE(20)>3072)return;
+  send({op:'mapframe',epoch,source,camera,bounds,png:png.toString('hex')});
+});
 ipcMain.handle('copy-map-image',(event,bytes)=>{
   if(!fromToolbar(event)||!win.isFocused()||!(bytes instanceof Uint8Array)||bytes.length<33||bytes.length>96*1024*1024)
     throw Error('Activate the toolbar to copy an image.');
@@ -680,6 +692,7 @@ ipcMain.once('ready', (event) => {
       stdio: ['pipe', 'pipe', 'inherit'],
       env: {
         ...process.env,
+        GEODA_MAP_BAR: bench || smoke || sustained ? '0' : '1',
         GEODA_TRIAL: out,
         GEODA_SUSTAINED: sustained ? '1' : '0',
         GEODA_AREA: JSON.stringify([x, y, width, height]),
@@ -714,6 +727,23 @@ ipcMain.once('ready', (event) => {
     if (line === 'GEODA_APPLIED') {
       pendingEdit?.resolve?.();
       pendingEdit = null;
+      return;
+    }
+    if (line.startsWith('GEODA_MAP_REPLY '))return mapMcp?.reply(JSON.parse(line.slice('GEODA_MAP_REPLY '.length)));
+    if (line.startsWith('GEODA_MAP_TOOL ')) {
+      const {id,epoch}=JSON.parse(line.slice('GEODA_MAP_TOOL '.length));
+      if(closing||loading||pendingCsv||epoch!==latest?.epoch)return;
+      if(id==='add')return fileDialog('ADD');
+      if(id==='invert')return send({op:'action',action:'INVERT',epoch,base:latest.rev});
+      if(['layers','baseOptions','legendOptions'].includes(id)){
+        win.focus();
+        return win.webContents.send('map-options',id);
+      }
+      if(['select','pan','zoomIn','zoomOut','fit','refresh'].includes(id)){
+        if(id==='refresh')win.webContents.send('map-options','refresh');
+        const camera=id==='fit'?[.5,.5,1]:id==='refresh'?latest.project.camera:null;
+        send({op:'layer',epoch,edit:{action:camera?'camera':'maptool',index:0,value:camera||id}});
+      }
       return;
     }
     if (line.startsWith('GEODA_SELECTION_MENU '))
@@ -814,7 +844,7 @@ ipcMain.once('ready', (event) => {
       rev,
       bench,
       showTheme: panelHeight > 0,
-      showLayers: panelHeight > 92,
+      showLayers: fullToolbar,
     };
     if (bench || smoke) states.push(state);
     if (!win.isDestroyed()) win.webContents.send('stats', state);
@@ -854,6 +884,7 @@ ipcMain.once('ready', (event) => {
         .catch(fail);
   });
   child.on('close', (code) => {
+    mapMcp?.close();
     finishImport();
     sql.close();
     pendingEdit?.reject?.(Error('The workspace closed.'));
@@ -886,7 +917,7 @@ app.whenReady().then(async () => {
   session.defaultSession.setPermissionRequestHandler((_view, _name, reply) => reply(false));
   session.defaultSession.setPermissionCheckHandler(() => false);
   const { x, y, width } = screen.getPrimaryDisplay().workArea;
-  const toolbarWidth = panelHeight > 92 ? Math.min(width, 1580) : 1050;
+  const toolbarWidth = fullToolbar ? Math.min(width, 1580) : 1050;
   win = new BrowserWindow({
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 14, y: 30 },
@@ -904,7 +935,13 @@ app.whenReady().then(async () => {
       backgroundThrottling: false,
     },
   });
-  if (panelHeight > 92) studies.menu();
+  if (fullToolbar) studies.menu();
+  if(fullToolbar&&process.argv.includes('--map-mcp')){
+    mapMcp=require('./mapMcp.cjs').serve({
+      send,getState:()=>!closing&&!loading&&!pendingCsv&&!pendingAnalysis&&!pendingEdit&&latest,
+      allowTiles:epoch=>win.webContents.send('enable-tiles',epoch)
+    });
+  }
   win.webContents.on('render-process-gone', (_, info) => fail(info.reason));
   win.on('close', (event) => {
     if (!child || child.exitCode !== null) return;

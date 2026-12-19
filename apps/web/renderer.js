@@ -1,4 +1,5 @@
 import { linkedViews, damageRect, surfaceSources, QUADS, writeQuadIndices, drawPointBatches } from './linked-views.mjs';
+import {currentFrame} from '../shared/onlineMap.jsx';
 import shader from './renderer.wgsl';
 import associationShader from '../shared/association18.wgsl';
 
@@ -21,7 +22,7 @@ function path(ctx, lines, projection, closed) {
   }
 }
 
-function paintTiles(ctx, { land, rivers, cities, palette }, projection, dpi) {
+function paintTiles(ctx, { land, rivers, cities, palette, transport, roads, borders }, projection, dpi) {
   const { width, height } = ctx.canvas;
   const color=(key,fallback)=>palette?'rgb('+palette[key].join(',')+')':fallback;
   ctx.fillStyle = color('water','#c1dded');
@@ -31,6 +32,11 @@ function paintTiles(ctx, { land, rivers, cities, palette }, projection, dpi) {
   for (const rings of land) {
     path(ctx, rings, projection, true);
     ctx.fill('evenodd');
+    ctx.stroke();
+  }
+  if(transport)for(const [i,lines] of [roads,borders].entries()){
+    path(ctx,lines||[],projection,false);
+    ctx.strokeStyle='rgb('+transport[i].join(',')+')';
     ctx.stroke();
   }
   path(ctx, rivers, projection, false);
@@ -131,6 +137,11 @@ function staticMap(scene, width, height, projection, dpi) {
   if (background && coverage && tiles) {
     below = surface();
     paintTiles(below, tiles, projection, dpi);
+    const online=currentFrame(project);
+    if(online){
+      const [x,y,w,h]=online.bounds;
+      below.drawImage(online.image,projection.x(x),projection.y(y),projection.x(w)-projection.x(0),projection.y(h)-projection.y(0));
+    }
   } else if (scene.theme?.mapStyle?.map_background){
     below=surface();
     below.fillStyle=scene.theme.mapStyle.map_background;
@@ -460,7 +471,7 @@ export async function createRenderer(canvas, onError = console.error) {
       map.height,
       dpi,
       ...camera,
-      scene.project?.background,
+      scene.project?.background, currentFrame(scene.project)?.key,
       JSON.stringify(scene.project?.baseMap),
       scene.theme?.mapStyle?.map_background,
       ...(scene.project?.layers.map((layer) =>
