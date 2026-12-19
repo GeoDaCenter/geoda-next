@@ -1,6 +1,7 @@
 import React, {useLayoutEffect, useRef, useState} from 'react';
 import {parseCRS,wkt,proj4} from './export-crs17.cjs';
 import {spatialFiles,vectorFiles} from './DataTools.mjs';
+import {readShapeZip} from './archive82.cjs';
 
 const types={
   geojson:'GeoJSON (*.geojson)',
@@ -77,7 +78,12 @@ export function Export17({initial,stats,client,close}) {
     run(async()=>{
       let epsg;
       const prj=input.find(f=>/\.prj$/i.test(f.name));
-      if(input.length===1 && prj){
+      if(input.length===1 && /\.zip$/i.test(input[0].name)){
+        if(input[0].size>64*1024*1024)throw Error('Choose a ZIP up to 64 MiB.');
+        const archive=await readShapeZip(new Uint8Array(await input[0].arrayBuffer()));
+        if(!archive.prj)throw Error('Copy CRS requires a .prj in the Shapefile ZIP.');
+        epsg=parseCRS(new TextDecoder().decode(archive.prj));
+      } else if(input.length===1 && prj){
         if (prj.size>65536) throw Error('Choose a projection definition up to 64 KiB.');
         epsg=parseCRS(await prj.text());
       } else {
@@ -156,12 +162,12 @@ export function Export17({initial,stats,client,close}) {
             if(!busy&&e.dataTransfer.files.length)inspect([...e.dataTransfer.files]);
           }}>
             <button type="button" id="export-copy" onClick={()=>file.current.click()}>Copy CRS from file…</button>
-            <input type="file" hidden multiple ref={file} accept={vectorFiles} id="export-source"
+            <input type="file" hidden multiple ref={file} accept={vectorFiles+',.zip'} id="export-source"
               onChange={e=>{const files=[...e.target.files];e.target.value='';if(files.length) inspect(files);}} />
             {layers.filter(l=>!l.active && l.epsg).map((l,i)=>
               <button type="button" key={i} onClick={()=>setCode(String(l.epsg))}>Copy from {l.name}</button>)}
           </div>
-          <small className="tool-wide">Drop a layer with its sidecars or a .prj file on Copy CRS. Coordinates are exported in X, Y order.</small>
+          <small className="tool-wide">Drop a layer with its sidecars, a Shapefile ZIP or a .prj file on Copy CRS. Coordinates are exported in X, Y order.</small>
         </>}
         {selectedOnly && !count && <small className="tool-wide">Select observations in the map, plot or table first.</small>}
         {status && <p id="export-result" className="tool-wide" role="status">{status}</p>}

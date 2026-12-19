@@ -11,6 +11,7 @@ import { exportCSV } from './Models.jsx';
 import {affinityChoices,isSpirals,spiralDefaults,SpectralChoices,SpectralSummary} from './Spectral18.jsx';
 import {ModeControls79,modeOptions79} from './Modes79.jsx';
 import {cearaFields,cearaExample} from './Spatial21.jsx';
+import {Enclaves91} from './Enclaves91.jsx';
 import {MoveWorksheet33} from './MoveWorksheet33.jsx';
 import {Forces71} from './Forces71.jsx';
 import {autoTabu59,prepareSearch59,Search59} from './Search59.jsx';
@@ -790,6 +791,8 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
             )}
             {zoning && result.worksheet && <MoveWorksheet33 w={result.worksheet} selected={active}
               {...{data,onSelect,onPreview,onCancel,mode}}/>}
+            {kind==='maxp' && result.worksheet && <Enclaves91 selected={active}
+              {...{data,fields,params,run,result,azExample,onSelect,onPreview,onCancel,mode}}/>}
             {kind==='azp' && result.searchTrace && <Search59 {...{result,data,onSelect}}/>}
             {kind==='maxp' && result.growth && <Growth87 {...{result,onSelect}} selected={active}/>}
             {zoning && result.statistics && <ZoningSummary {...{data,run,result,onSelect,kind}} selected={active}/>}

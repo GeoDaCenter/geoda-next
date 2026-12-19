@@ -1,5 +1,6 @@
 import React,{useState} from 'react';
 import {match63,pair63} from './validity63.mjs';
+import {Connectivity95} from './Connectivity95.jsx';
 import {Counts63,Matrix63,SaveMatch63} from './Validation63.jsx';
 import {Regions,swatch} from './Advanced.jsx';
 import {regionInputs,RegionFields,regionStyle,weightsChoices,cearaFields,cearaExample} from './Spatial21.jsx';
@@ -135,6 +136,7 @@ function Compare63({r,o,...rest}){
   const keys=[o.origin,o.target,...o.additional];
   const [origin,target]=pair.map(i=>keys[i]);
   return <>
+    {o.inspectConnectivity&&<Connectivity95 result={r} labels={keys.map(title)} {...{...rest,mode}}/>}
     {r.matrix&&<Matrix63 result={r} labels={keys.map(title)} current={pair} choose={pick}/>}
     <ValidityResults key={pair.join('-')} result={pair63(r,...pair)} settings={{origin,target}} {...rest}/>
   </>;
@@ -180,6 +182,8 @@ export function Validity22({kind,data,run,onClose,...link}){
               <option key={v} value={v} disabled={o.additional.length>=6&&!o.additional.includes(v)}>{name}</option>)}
           </select>
         </details>}
+        {!match&&<label style={{display:'block',margin:'10px 0'}}><input style={{width:'auto'}} data-inspect-paths="" type="checkbox"
+          checked={!!o.inspectConnectivity} onChange={e=>patch({inspectConnectivity:e.target.checked})}/> Rank solutions and inspect connectivity</label>}
         <small>{saved?'Clear the variables to omit measures of fit.':'New solutions use standardized variables and default algorithm settings.'}</small>
         <p className="top21"><button type="submit" disabled={!fields.length&&!saved}>{busy?'Computing…':'Run'}</button>
           <button type="button" onClick={onClose}>Close</button></p>

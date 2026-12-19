@@ -1,4 +1,5 @@
 import {parseCRS} from './export-crs17.cjs';
+import {readShapeZip} from './archive82.cjs';
 
 function scan(){
   const bounds=[Infinity,Infinity,-Infinity,-Infinity];
@@ -83,6 +84,13 @@ function geojson(text){
 }
 
 export async function readExtent(files){
+  if(files.length===1 && /\.zip$/i.test(files[0].name)){
+    const file=files[0];
+    if(file.size>64*1024*1024)throw Error('Choose a ZIP up to 64 MiB.');
+    const {shp:source,prj}=await readShapeZip(new Uint8Array(await file.arrayBuffer()));
+    return {name:file.name,...shp(source.slice().buffer),
+      epsg:prj?parseCRS(new TextDecoder().decode(prj)):null};
+  }
   const data=files.filter(f=>/\.(?:shp|geojson|json)$/i.test(f.name));
   if(data.length!==1)throw Error('Choose one .shp or .geojson file.');
   const file=data[0];
@@ -102,6 +110,5 @@ export async function readExtent(files){
     if(files.length>1)throw Error('Choose a single GeoJSON file.');
     result=geojson(await file.text());
   }
-  if(result.epsg===3435)throw Error('Reproject Illinois East to WGS 84 or UTM before creating this grid.');
   return {name,...result};
 }

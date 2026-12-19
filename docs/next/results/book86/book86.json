@@ -1,0 +1,77 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/4": {
+      "sections": [
+        "1/4.2.3",
+        "1/4.2.4"
+      ],
+      "result": {
+        "mean": 53.38298572817544,
+        "median": 56.874592774999996,
+        "high": [
+          233,
+          42
+        ],
+        "outliers": [
+          108,
+          15
+        ],
+        "textHighLowQuadrant": 106,
+        "mixed": [
+          4,
+          9
+        ],
+        "neighbors": [
+          3,
+          12,
+          3,
+          6
+        ]
+      }
+    },
+    "1/16": {
+      "sections": [
+        "1/16.4",
+        "1/16.4.1",
+        "1/16.4.2"
+      ],
+      "result": {
+        "mean": 53.38298572817544,
+        "median": 56.874592774999996,
+        "high": [
+          233,
+          42
+        ],
+        "outliers": [
+          108,
+          15
+        ],
+        "textHighLowQuadrant": 106,
+        "mixed": [
+          4,
+          9
+        ],
+        "neighbors": [
+          3,
+          12,
+          3,
+          6
+        ]
+      }
+    }
+  },
+  "negativeControls": 12,
+  "evidence": {
+    "native-visit86": "4aae79056764d1bca8a6bfd3c67d2dbab8f39032c2128095f101bda2da23252d",
+    "web-visit86": "0ba9a32d1f664a9733df2d457bd7709c6ee2fb49311c0d8e496de658849a0a44",
+    "inspect86": "b09a057d3e695c8c0630d8653c2ec8b4267590b33204193c2b5c6d0ef3170e09"
+  },
+  "screenshots": {
+    "focal2054986": "37e5e054d8a206e8eb28d86944afc4f3a49667a2aa3aa97d48cc403e95e44f0f",
+    "focal2032386": "a175b865f7f5de2db0814ba04110da5e039bdca052dd80da6f7c400e382cba41",
+    "focal2026086": "a66dffcbf0a99bfd965fb80ee9264e1ac6a7dc9f97d3cc4fbe49abcd26aeb3cf",
+    "adjacent86": "5efc4dc938f9f14e0f1692b34cbb74caac439178a95277604c206d72ad0487d3"
+  }
+}

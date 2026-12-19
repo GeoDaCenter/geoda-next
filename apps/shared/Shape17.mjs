@@ -37,6 +37,9 @@ export function coordinateError(x,y,epsg) {
     return 'Outside the WGS 84 map range. Check X (longitude), Y (latitude) and source CRS.';
   if (epsg===3857 && Math.max(Math.abs(a),Math.abs(b))>20037508.34279)
     return 'Outside the Web Mercator range.';
+  // A quick range check. Rust validates the inverse and area of use on each row.
+  if (epsg===3435 && (a<250000 || a>1500000 || b< -100000 || b>2250000))
+    return 'Use Illinois East easting and northing in US survey feet.';
   if (epsg>=32601 && epsg<=32760 && (a<100000 || a>900000 || b<0 || b>10000000))
     return 'Check the UTM easting, northing and zone.';
   return '';

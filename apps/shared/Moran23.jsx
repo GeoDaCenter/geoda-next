@@ -293,7 +293,7 @@ export function Moran23({kind,data,time,activeWeights,weightNames=[],selected,on
           </button>;
         })}
         {kind==='moranDiff'&&<button id="periods76" disabled={busy} onClick={()=>show('Compare Periods')}>Compare Periods…</button>}
-        {kind==='moranBi'&&<Serial24 {...{data,fields,result,selected,onSelect,onPreview,onCancel,name}} run={schedule}/>}
+        {kind==='moranBi'&&<Serial24 {...{data,fields,result,selected,onSelect,onPreview,onCancel,name,random}} run={schedule}/>}
       </div>
     </>:<div className="xp-empty">{revision&&!error?'Computing…':'Choose variables and weights, then click OK. Use Tools → Weights Manager for other neighbor definitions.'}</div>}
     {popup&&result&&<div className="mor-popup" role="dialog" aria-label={popup}>

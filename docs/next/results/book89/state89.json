@@ -1,0 +1,50 @@
+{
+  "passed": true,
+  "fixtures": {
+    "Carjackings": "72f462167f4f20745ba596b29a3bee34d66cadd9ede5e2dfb7e1e24f3d74d11a",
+    "ChicagoCCA": "2e8ee2fdf53ebb140ca3d385ff043dcfcfb952a6ba70cf5f0584d6a186140d9d"
+  },
+  "sha": "4fb1aaabf7794c4cbd5ed40474d66c547993602ead29838c1f70140873eb63cb",
+  "extent": {
+    "name": "Cars89.zip",
+    "bounds": [
+      1099640,
+      1816728,
+      1203211,
+      1950354
+    ],
+    "features": 1412,
+    "points": 1412,
+    "recomputed": false,
+    "epsg": 3435
+  },
+  "pointsError": {
+    "vertices": 1412,
+    "max": 1.1881695627380395e-10
+  },
+  "areasError": {
+    "vertices": 52641,
+    "max": 1.1890222140209517e-10
+  },
+  "ftMax": 0.0002640469465404749,
+  "means": [
+    1171154.0000000433,
+    1859576.0002483
+  ],
+  "centroid": [
+    1179003.7146052034,
+    1883317.3480781782
+  ],
+  "fields": 232,
+  "negative": [
+    "unit",
+    "conversion",
+    "offset",
+    "datum",
+    "scale",
+    "meridian",
+    "origin",
+    "flattening"
+  ],
+  "comparisons": 238111
+}

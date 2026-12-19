@@ -4,6 +4,7 @@ import {inside} from './rectangle.mjs';
 import menu from './geometry18.json';
 import {PrimControls,PrimLines,primSteps} from './Prim49.jsx';
 import {gwt,mapLayout} from './geometry18.mjs';
+import {shapeFile93} from './shape93.mjs';
 
 function Scene({data,state,send,owner,color,width,highlight,trace}){
   const {locations,areas,cells}=useMemo(()=>mapLayout(data),[data]);
@@ -45,6 +46,9 @@ export function GeometryView({kind,state,query,send,owner,onClose}){
   const [field,setField]=useState(''),[x,setX]=useState('COORD_X'),[y,setY]=useState('COORD_Y');
   const [dup,setDup]=useState('DUP_IDS');
   const [custom,setCustom]=useState(null);
+  const [saved,setSaved]=useState('');
+  const current=useRef(null);
+  useEffect(()=>{current.current=epoch;return ()=>{current.current=null;};},[epoch]);
   const [action,setAction]=useState(facet==='duplicates'?'duplicates':facet.endsWith('Fields')?'fields':'layer');
   const [root,setRoot]=useState(0),[center,setCenter]=useState('centroid');
   const [progress,step]=useState(null),[showBand,band]=useState(false);
@@ -52,8 +56,8 @@ export function GeometryView({kind,state,query,send,owner,onClose}){
   api.current=query;
   useEffect(()=>{
     let disposed=false;
-    setResult(null);setError('');
-    api.current({model:'geometry',method,options:tree?{epsg,root,center,trace:true}:{epsg}}).then(data=>{
+    setResult(null);setError('');setSaved('');
+    api.current({model:'geometry',method,options:tree?{epsg,root,center,trace:true}:{epsg,precise:true}}).then(data=>{
       if(disposed)return;
       setResult(data);
       setField(data.identifiers?.[0]?.[0]||'');
@@ -67,7 +71,7 @@ export function GeometryView({kind,state,query,send,owner,onClose}){
   const title=centers?method==='mean'?'Mean Centers':'Centroids':menu[kind].label;
   const layer=custom??name+' '+title;
   const dups=data?.duplicates?.filter(v=>v!=null).length||0;
-  const unit=epsg===4326?'°':' m';
+  const unit=epsg===4326?'°':epsg===3435?' ftUS':' m';
   const display=v=>v.toLocaleString('en-US',{maximumFractionDigits:epsg===4326?7:3})+unit;
   const values=action==='fields'?[x.trim(),y.trim()]:[dup.trim()];
   const problem=tree?!field?'The tree needs a unique ID column for GWT export.':''
@@ -75,6 +79,24 @@ export function GeometryView({kind,state,query,send,owner,onClose}){
     :action==='duplicates'&&!dups?'No duplicate points in this projection.'
     :values.some(v=>!v)||new Set(values.map(v=>v.toLowerCase())).size!==values.length||
        values.some(v=>data?.columns.some(c=>c.toLowerCase()===v.toLowerCase()))?'Use new, distinct field names.':'';
+  async function saveFile(){
+    if(!data||busy||problem)return;
+    setBusy(true);setError('');setSaved('');
+    try{
+      const output=await shapeFile93(data,query,layer);
+      if(current.current!==epoch)return;
+      if(window.study?.saveShape)setSaved(await window.study.saveShape({...output,epoch}));
+      else{
+        const a=document.createElement('a');
+        const url=URL.createObjectURL(new Blob([output.bytes],{type:'application/zip'}));
+        a.href=url;
+        a.download=output.name+'.zip';
+        try{a.click();setSaved('Download requested for '+a.download);}
+        finally{setTimeout(()=>URL.revokeObjectURL(url),30000);}
+      }
+    }catch(e){setError(e.message);}
+    finally{setBusy(false);}
+  }
   async function save(e){
     e.preventDefault();
     if(!data||busy||problem)return;
@@ -104,7 +126,7 @@ export function GeometryView({kind,state,query,send,owner,onClose}){
       <footer>{data&&<><b>ID {data.keys[index]}</b><span>X {display(data.points[index][0])}</span>
         <span>Y {display(data.points[index][1])}</span></>}</footer>
     </section>
-    <form onSubmit={save} onChange={()=>setError('')}>
+    <form onSubmit={save} onChange={()=>{setError('');setSaved('');}}>
       <fieldset disabled={busy}>
         <legend>Map options</legend>
         {centers&&<label>Shape Centers<select value={method} id="geometry-method" onChange={e=>setMethod(e.target.value)}>
@@ -112,6 +134,7 @@ export function GeometryView({kind,state,query,send,owner,onClose}){
         <label>Working projection<select value={epsg} id="geometry-crs" onChange={e=>setEpsg(Number(e.target.value))}>
           <option value={4326}>WGS 84 · degrees</option>
           <option value={3857}>Web Mercator · meters</option>
+          <option value={3435}>NAD83 / Illinois East · US survey feet</option>
           {[32600,32700].map(root=><optgroup key={root} label={'WGS 84 UTM '+(root===32600?'North':'South')}>
             {Array.from({length:60},(_,i)=><option value={root+i+1} key={i}>UTM {i+1}{root===32600?'N':'S'} · meters</option>)}
           </optgroup>)}
@@ -134,10 +157,16 @@ export function GeometryView({kind,state,query,send,owner,onClose}){
             {centers?<option value="fields">Add {title} to Table</option>:<option value="duplicates">Save Duplicate IDs to Table</option>}
           </select></label>
           {action==='layer'?<><label>New layer<input id="geometry-layer" value={layer} onChange={e=>setCustom(e.target.value)}/></label>
-             <small>Keeps the current selection. Use File → Save As to export the new layer.</small></>:
-           action==='fields'?<><label>X field<input value={x} onChange={e=>setX(e.target.value)}/></label>
-             <label>Y field<input value={y} onChange={e=>setY(e.target.value)}/></label></>:
-             <label>Duplicate field<input value={dup} onChange={e=>setDup(e.target.value)}/></label>}
+             <button type="button" id="geometry-file" disabled={!data||!!problem} onClick={saveFile}>Save as Shapefile…</button>
+             <small>ZIP · EPSG:{epsg} · All {data?.columns?.length||0} fields and row IDs. Save Layer keeps the selection in this project.</small>
+             {saved&&<output id="geometry-saved" style={{fontSize:12,color:'#066c61',overflowWrap:'anywhere'}}>{saved}</output>}</>:
+           action==='fields'?<><label>X field<input id="geometry-x" value={x} onChange={e=>setX(e.target.value)}/></label>
+             <label>Y field<input id="geometry-y" value={y} onChange={e=>setY(e.target.value)}/></label></>:
+             <><label>Duplicate field<input id="geometry-duplicate" value={dup} onChange={e=>setDup(e.target.value)}/></label>
+               <small>Each duplicate stores the first matching row number (starting at 1). Original and unique points stay blank.</small>
+               <button type="button" id="geometry-duplicates" disabled={!dups}
+                 onClick={()=>send({owner,phase:'select',base:rev,mode:'replace',
+                   slots:data.duplicates.flatMap((head,i)=>head==null?[]:[i])})}>Select duplicates ({dups})</button></>}
          </>}
         {(error||data&&problem)&&<div role="alert">{error||problem}</div>}
         <div className="shape-actions"><button type="button" onClick={onClose}>Close</button>

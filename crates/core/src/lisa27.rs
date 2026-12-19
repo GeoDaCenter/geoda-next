@@ -134,6 +134,61 @@ fn multivariate(
     (score / p, lag / p)
 }
 
+fn graph(w: &Weights, raw: &[f64]) -> (Vec<Vec<usize>>, Vec<bool>) {
+    let n = raw.len();
+    let mut rows = Vec::with_capacity(n);
+    for (i, row) in w.neighbors.iter().enumerate() {
+        let valid = if raw[i].is_finite() {
+            row.iter()
+                .copied()
+                .filter(|&j| i != j && raw[j].is_finite())
+                .collect()
+        } else {
+            vec![]
+        };
+        rows.push(valid);
+    }
+    // With asymmetric weights a valid record can be a neighbor even when
+    // its own row is empty. Standardize it and retain it in the sample
+    // space, while leaving the statistic for the empty row undefined.
+    let mut eligible: Vec<_> = rows.iter().map(|r| !r.is_empty()).collect();
+    for &j in rows.iter().flatten() {
+        eligible[j] = true;
+    }
+    (rows, eligible)
+}
+
+/// Use the Local Moran graph (including asymmetric links and missing-value
+/// exclusions) for the lag, but the full finite map column for box hinges.
+pub(crate) fn box_map(ds: &Dataset, w: &Weights, params: &Value) -> Result<Value,String> {
+    let field = params["field"].as_str().ok_or("Choose a field.")?;
+    let style = match params["method"].as_str() {
+        Some("box15") => "box15",
+        Some("box30") => "box30",
+        _ => return Err("Choose a 1.5 or 3.0 hinge.".into()),
+    };
+    let theme = crate::theme::Theme::new(ds, field, field, field, style, 6)?;
+    let classes = theme.assignments();
+    let raw = ds.numeric(field);
+    let (rows, eligible) = graph(w, &raw);
+    let pool = eligible.iter().filter(|&&v| v).count();
+    if pool < 2 {
+        return Err("At least two locations with valid neighbors are required.".into());
+    }
+    let avg = raw.iter().zip(eligible).filter(|(_,ok)| *ok).map(|(&v,_)| v).sum::<f64>() / pool as f64;
+    let mut counts = Vec::with_capacity(raw.len());
+    let mut lag = Vec::with_capacity(raw.len());
+    for row in &rows {
+        let mut bins = [0u32;6];
+        for &j in row {
+            bins[classes[j] as usize] += 1;
+        }
+        counts.push(bins);
+        lag.push((!row.is_empty()).then(|| row.iter().map(|&j| raw[j]).sum::<f64>() / row.len() as f64));
+    }
+    Ok(json!({"theme":theme.metadata(),"classes":classes,"lag":lag,"counts":counts,"mean":avg,"pool":pool}))
+}
+
 pub fn run(
     ds: &Dataset,
     w: &Weights,
@@ -225,25 +280,7 @@ pub fn run(
         .map(|x| x.as_bool().ok_or("Invalid row standardization"))
         .transpose()?
         .unwrap_or(true);
-    let mut rows = Vec::with_capacity(n);
-    for (i, row) in w.neighbors.iter().enumerate() {
-        let valid = if raw[i].is_finite() {
-            row.iter()
-                .copied()
-                .filter(|&j| i != j && raw[j].is_finite())
-                .collect()
-        } else {
-            vec![]
-        };
-        rows.push(valid);
-    }
-    // With asymmetric weights a valid record can be a neighbor even when
-    // its own row is empty. Standardize it and retain it in the sample
-    // space, while leaving the statistic for the empty row undefined.
-    let mut eligible: Vec<_> = rows.iter().map(|r| !r.is_empty()).collect();
-    for &j in rows.iter().flatten() {
-        eligible[j] = true;
-    }
+    let (rows, eligible) = graph(w, &raw);
     let pool = eligible.iter().filter(|&&valid| valid).count();
     if pool < 2 {
         return Err("At least two locations with valid neighbors are required".into());

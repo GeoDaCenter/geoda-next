@@ -1,6 +1,7 @@
 import React,{useState,useMemo,useEffect} from 'react';
 import {Plot,style} from './Explore.jsx';
 import {groupOf} from './time20.mjs';
+import {Save100} from './Save100.jsx';
 
 export function initial24(data,time,kind){
   if(kind==='moranDiff'){
@@ -73,11 +74,17 @@ function line(model){
   };
 }
 const number=(v,n=4)=>Number.isFinite(v)?v.toFixed(n):'—';
-function Comparison({data,value,selected,onSelect,onCancel,onPreview,close}){
+function Comparison({data,value,selected,onSelect,onCancel,onPreview,close,result,random,run}){
   const {fields:[x,y],raw,joint}=value;
   const labels=['z('+x+')','z('+y+')','W·z('+x+')','W·z('+y+')'];
   const [index,show]=useState(0);
-  const [key,,a,b]=comparisons[index];
+  const [saving,save]=useState(false);
+  const [swapped,swap]=useState(false);
+  const [key,,from,to]=comparisons[index];
+  const reverse=swapped&&key==='space_time';
+  const [a,b]=reverse?[to,from]:[from,to];
+  const fit=reverse?{intercept:{value:result.full.intercept},slope:{value:result.full.i}}:value[key];
+  const high=useMemo(()=>raw[a].flatMap((v,i)=>v>0&&raw[b][i]>0?[i]:[]),[raw,a,b]);
   const plot=useMemo(()=>{
     const names=[labels[a],labels[b]];
     const columns={[names[0]]:raw[a],[names[1]]:raw[b]};
@@ -86,21 +93,37 @@ function Comparison({data,value,selected,onSelect,onCancel,onPreview,close}){
   return <section className="serial24" role="dialog" aria-label="Space-time correlation">
     <style>{style+serialStyle}</style>
     <div className="s24-title"><b>Space-time correlation</b>
-      <small>Current · {x} &nbsp; Previous · {y}</small><button type="button" onClick={close}>Close</button>
+      <small>First · {x} &nbsp; Second · {y}</small>
+      <button type="button" id="serial100-open" disabled={saving} onClick={()=>save(true)}>Save Results…</button>
+      <button type="button" disabled={saving} onClick={close}>Close</button>
     </div>
+    {saving&&<Save100 {...{data,labels,raw,run}} cancel={()=>save(false)}/>}
+    <small>For a time series, choose the later period first. W averages standardized values over neighbors.</small>
     <table><thead><tr>{['Regression','Dependent','Predictor','Slope','p-value','R²'].map(k=><th key={k}>{k}</th>)}</tr></thead>
       <tbody>{comparisons.map(([k,title,from,to],i)=>{
         const fit=value[k];
-        return <tr key={k} data-serial={k} aria-current={i===index}>
-          <td><button type="button" disabled={!fit} onClick={()=>show(i)}>{title}</button></td>
+        return <tr key={k} data-serial={k} aria-current={i===index&&!reverse}>
+          <td><button type="button" disabled={!fit} onClick={()=>{swap(false);show(i);}}>{title}</button></td>
           <td>{labels[to]}</td><td>{labels[from]}</td>
           <td>{number(fit?.slope.value)}</td><td>{number(fit?.slope.p)}</td><td>{number(fit?.r2)}</td>
         </tr>;
       })}</tbody>
     </table>
+    <div className="s24-title">
+      <span id="serial100-axes" data-x={labels[a]} data-y={labels[b]} data-slope={fit?.slope.value}>
+        {labels[b]} on {labels[a]} · {reverse?'Moran’s I':'Slope'} = {number(fit?.slope.value)}
+        {reverse&&random&&<span data-permutation100={random.p}> · Pseudo p = {random.p}</span>}
+      </span>
+      {key==='space_time'&&<button type="button" id="serial100-swap" aria-pressed={reverse}
+        onClick={()=>swap(!swapped)}>{reverse?'Space-time regression':'Swap axes · Moran’s I'}</button>}
+      <button type="button" id="serial100-high" disabled={!high.length} onClick={e=>onSelect(high,
+        e.shiftKey?'add':e.altKey?'subtract':e.ctrlKey||e.metaKey?'toggle':'replace')}>
+        Both positive · {high.length}
+      </button>
+    </div>
     <div className="s24-plot xp-root">
-      {value[key]?<Plot options={plot} data={{columns:plot.columns,keys:data.keys}} selected={selected}
-        onSelect={onSelect} onPreview={onPreview} onCancel={onCancel} overlay={line(value[key])}/>:<p>Insufficient variation for this fit.</p>}
+      {fit?<Plot options={plot} data={{columns:plot.columns,keys:data.keys}} selected={selected}
+        onSelect={onSelect} onPreview={onPreview} onCancel={onCancel} overlay={line(fit)}/>:<p>Insufficient variation for this fit.</p>}
     </div>
     <div className="s24-title"><strong>Serial and space-time regression</strong>
       {joint.error?<span>{joint.error}</span>:<span data-serial-joint="">
@@ -114,7 +137,7 @@ function Comparison({data,value,selected,onSelect,onCancel,onPreview,close}){
   </section>;
 }
 
-export function Serial24({data,fields,name,run,selected,onSelect,onPreview,onCancel}){
+export function Serial24({data,fields,name,run,selected,onSelect,onPreview,onCancel,result,random}){
   const [value,set]=useState(null),[error,note]=useState(''),[busy,wait]=useState(false);
   const key=JSON.stringify([fields,name]);
   useEffect(()=>{set(null);note('')},[key]);
@@ -129,7 +152,7 @@ export function Serial24({data,fields,name,run,selected,onSelect,onPreview,onCan
     <button type="button" id="moran24-compare" disabled={busy} onClick={open}>Space-time correlation…</button>
     {error&&<span role="alert">{error}</span>}
     {value?.key===key&&<Comparison value={value.result} close={()=>set(null)}
-      {...{data,selected,onSelect,onCancel,onPreview}}/>}
+      {...{data,selected,onSelect,onCancel,onPreview,run,result,random}}/>}
   </>;
 }
 

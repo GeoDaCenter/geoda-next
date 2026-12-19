@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('study', {
       throw new Error(error.message.replace(/^Error invoking remote method 'study-query': (?:Error: )?/, ''));
     }
   },
+  saveShape: options=>ipcRenderer.invoke('shape-export',options),
   brush: (epoch, brush) => ipcRenderer.send('study-brush', epoch, brush),
   subscribe: (callback) => {
     ipcRenderer.on('study-state', (_, s) => callback(s));

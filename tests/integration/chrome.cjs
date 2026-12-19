@@ -129,6 +129,8 @@ if (sql) {
     77:['Chicago77.shp','Chicago77.prj'],
     81:['Layers81.gdan'],
     82:['Chicago82.zip','Cars82.zip'],
+    89:['Cars89.zip'],
+    95:['Valid95.gdan'],
     61:['Join61.gdan'],
     63:['Valid63.gdan'],
     65:['Chicago65.xlsx','Chicago65.ods','Chicago65.dbf','Chicago65.csv'],

@@ -19,6 +19,8 @@ struct Settings {
     weights: String,
     weight: f64,
     assess: bool,
+    ceara_mercator: bool,
+    compare_scale: bool,
     indicator: String,
     starts: usize,
     iterations: usize,
@@ -36,6 +38,8 @@ impl Default for Settings {
             weights: "queen".into(),
             weight: 1.,
             assess: false,
+            ceara_mercator: false,
+            compare_scale: false,
             indicator: String::new(),
             starts: 150,
             iterations: 1000,
@@ -358,6 +362,76 @@ fn assess67(
     Ok(summary)
 }
 
+// The original GeoDa "ceara zika" SQLite layer stores this Mercator_2SP
+// definition with a database-local SRID. It has no EPSG code in the file.
+// Project polygon vertices first, then use the normal area-weighted centers.
+fn ceara_centers(ds: &Dataset) -> Result<Rows, String> {
+    let f = 1.0 / 298.257222101;
+    let e = libm::sqrt(f * (2. - f));
+    let phi0 = (-2_f64).to_radians();
+    let k = 6378137. * libm::cos(phi0) / libm::sqrt(1. - (e * libm::sin(phi0)).powi(2));
+    let project = |&[lon, lat]: &[f64; 2]| -> Result<[f64; 2], String> {
+        if !lon.is_finite() || !lat.is_finite() || lat.abs() >= 90. {
+            return Err(
+                "Ceará Mercator requires geographic coordinates away from the poles.".into(),
+            );
+        }
+        let phi = lat.to_radians();
+        let north = libm::asinh(libm::tan(phi)) - e * libm::atanh(e * libm::sin(phi));
+        Ok([
+            5000000. + k * (lon + 43.).to_radians(),
+            10000000. + k * north,
+        ])
+    };
+    ds.geometries
+        .iter()
+        .map(|shape| {
+            let g = match shape {
+                Geometry::Point(p) => Geometry::Point(project(p)?),
+                Geometry::Polygons(polys) => Geometry::Polygons(
+                    polys
+                        .iter()
+                        .map(|poly| {
+                            poly.iter()
+                                .map(|ring| ring.iter().map(project).collect())
+                                .collect()
+                        })
+                        .collect::<Result<_, _>>()?,
+                ),
+                Geometry::Empty => return Err("Select a layer with geometry.".into()),
+            };
+            Ok(crate::dataset::geometry18::center(&g, false)?.to_vec())
+        })
+        .collect()
+}
+
+// Keep raw and standardized fits separate. Reporting the fit of both
+// assignments in metres additionally permits a same-units comparison.
+fn compare_scale(
+    rows: &Rows,
+    names: &[String],
+    o: &Settings,
+    adj: &[Vec<usize>],
+) -> Result<Value, String> {
+    let mut z = rows.clone();
+    let mut scales = Vec::new();
+    for j in 0..2 {
+        let column = rows.iter().map(|p| p[j]).collect::<Vec<_>>();
+        let (mean, sd) =
+            crate::spectral::transformation(&column, rows.len(), &names[j], &Transform::Zscore)?;
+        for point in &mut z {
+            point[j] = (point[j] - mean) / sd;
+        }
+        scales.push(sd);
+    }
+    let labels = solve(&z, o)?;
+    let mut result = report(&z, names, &labels, o.k, adj)?;
+    result["rawRatio"] = report(rows, names, &labels, o.k, adj)?["metrics"]["betweenRatio"].take();
+    result["scales"] = json!(scales);
+    result["points"] = json!(rows);
+    Ok(result)
+}
+
 pub(crate) fn run(
     ds: &Dataset,
     x: &[String],
@@ -368,6 +442,12 @@ pub(crate) fn run(
     let n = ds.keys.len();
     if n < 2 || n > 5000 || x.len() > 30 || (!o.indicator.is_empty() && o.mode != "repair") {
         return Err("Choose 2–5,000 observations and up to 30 attributes.".into());
+    }
+    if (o.ceara_mercator || o.compare_scale) && o.mode != "only" {
+        return Err(
+            "Use centroid-only clustering to compare coordinate scales or apply Ceará Mercator."
+                .into(),
+        );
     }
     let mut names = x.to_vec();
     let mut rows = if o.mode == "only" {
@@ -412,10 +492,16 @@ pub(crate) fn run(
                 if o.epsg == 4326 {
                     return Err("Select projected coordinates, not latitude/longitude.".into());
                 }
-                let mut preview =
-                    crate::dataset::geometry18::preview(ds, "centroid", &json!({"epsg":o.epsg}))?;
-                let mut xy: Rows =
-                    serde_json::from_value(preview["points"].take()).map_err(|e| e.to_string())?;
+                let mut xy: Rows = if o.ceara_mercator {
+                    ceara_centers(ds)?
+                } else {
+                    let mut preview = crate::dataset::geometry18::preview(
+                        ds,
+                        "centroid",
+                        &json!({"epsg":o.epsg}),
+                    )?;
+                    serde_json::from_value(preview["points"].take()).map_err(|e| e.to_string())?
+                };
                 if o.mode != "only" {
                     for j in 0..2 {
                         let values = xy.iter().map(|p| p[j]).collect::<Vec<_>>();
@@ -572,6 +658,9 @@ pub(crate) fn run(
     let mut result = report(&rows, &names, &labels, o.k, &adj)?;
     result["spatial"] = json!({"mode":o.mode,"trace":trace,"weight":chosen,
         "applied":chosen.map(|w|slider_percent(w) as f64/100.),"before":before,"moves":moves});
+    if o.compare_scale {
+        result["scaled"] = compare_scale(&rows, &names, &o, &adj)?;
+    }
     if !review.is_null() {
         result["assessment"] = review;
     }

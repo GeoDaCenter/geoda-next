@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 
 mod inspect71;
+mod info90;
 mod kd;
 mod scalar;
 mod vp;
@@ -163,7 +164,7 @@ fn conditional(
     log: &scalar::Log,
     row: &[(usize, f64)],
     perplexity: f64,
-) -> Result<Vec<f64>, String> {
+) -> Result<(Vec<f64>, f64), String> {
     // GeoDa weights exp(-beta * Euclidean distance), not squared distance.
     let mut p = vec![0.; row.len()];
     let target = log.eval(perplexity);
@@ -182,7 +183,7 @@ fn conditional(
             for v in &mut p {
                 *v /= sum;
             }
-            return Ok(p);
+            return Ok((p, beta));
         }
         if diff > 0. {
             lower = beta;
@@ -202,7 +203,8 @@ fn similarities(
     data: &[Vec<f64>],
     perplexity: f64,
     legacy: Option<u32>,
-) -> Result<(Edges, Vec<Vec<usize>>), String> {
+    inspect: Option<usize>,
+) -> Result<(Edges, Vec<Vec<usize>>, Value), String> {
     let n = data.len();
     let k = (3. * perplexity) as usize;
     let exp = scalar::Exp::new();
@@ -213,6 +215,7 @@ fn similarities(
     let mut adj = vec![vec![]; n];
     // Retain the original first-encounter order of undirected edges.
     let mut positions = HashMap::new();
+    let mut details = Value::Null;
     for i in 0..n {
         let nearest = index.nearest(i, if legacy.is_some() { 5 } else { k.max(5) });
         top.push(nearest.iter().take(5).map(|p| p.0).collect());
@@ -222,7 +225,11 @@ fn similarities(
         } else {
             &nearest[..k]
         };
-        for (&(j, _), v) in row.iter().zip(conditional(&exp, &log, row, perplexity)?) {
+        let (p, beta) = conditional(&exp, &log, row, perplexity)?;
+        if inspect == Some(i) {
+            details = info90::report(data, i, row, &p, beta, perplexity);
+        }
+        for (&(j, _), v) in row.iter().zip(p) {
             if j == i {
                 adj[i].push((i, v));
             } else if let Some((a, b)) = positions.remove(&(i, j)) {
@@ -243,7 +250,7 @@ fn similarities(
     for (_, v) in adj.iter_mut().flatten() {
         *v /= sum;
     }
-    Ok((adj, top))
+    Ok((adj, top, details))
 }
 
 #[derive(Default)]
@@ -598,7 +605,9 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
         x,
         opt.transform.unwrap_or(crate::spectral::Transform::Zscore),
     )?;
-    let (mut adj, near) = similarities(&data, opt.perplexity, opt.legacy_vp.then_some(opt.seed))?;
+    let (mut adj, near, details) = similarities(
+        &data, opt.perplexity, opt.legacy_vp.then_some(opt.seed), opt.inspect
+    )?;
     let mut trace = vec![];
     let (points, frames, cost) = optimize(&mut adj, &opt, &mut trace)?;
     let index = kd::Index::new(&points);
@@ -629,6 +638,7 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
     }
     if let Some(slot) = opt.inspect {
         result["inspection"] = inspect71::frozen(&points, &adj, &opt, slot);
+        result["inspection"]["conditional"] = details;
     }
     if opt.trace {
         result["trace"] = Value::Array(trace);
@@ -704,7 +714,7 @@ mod tests {
             vec![9.],
             vec![11.],
         ];
-        let (adj, _) = similarities(&data, 2., None).unwrap();
+        let (adj, _, _) = similarities(&data, 2., None, None).unwrap();
         let sum: f64 = adj.iter().flatten().map(|pair| pair.1).sum();
         assert!((sum - 1.).abs() < 1e-12);
         for (i, row) in adj.iter().enumerate() {

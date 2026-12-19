@@ -1,0 +1,36 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/3": {
+      "sections": [
+        "1/3.2",
+        "1/3.2.1",
+        "1/3.2.2",
+        "1/3.2.2.1",
+        "1/3.2.3"
+      ],
+      "result": {
+        "epsg": 3435,
+        "units": "US survey foot",
+        "rows": 77,
+        "fields": 232,
+        "vertices": 52641,
+        "points": 1412,
+        "projectionMaxDegrees": 1.1890222140209517e-10,
+        "forwardMaxFt": 0.0002640469465404749
+      }
+    }
+  },
+  "negativeControls": 12,
+  "evidence": {
+    "native-visit89": "3bb150abe4e730939df0d3f90fe4394e61dbdfb0778d933d031e1247b1072362",
+    "web-visit89": "181bbb0e0b25532097a083e8e58429a5e76cd7ea66e8296f6b84110174dcd397",
+    "state89": "222ec9c771e28a67baf334093ae731fb947b906ea6651ce670970859f4bda2d6",
+    "Cars89.zip": "4fb1aaabf7794c4cbd5ed40474d66c547993602ead29838c1f70140873eb63cb"
+  },
+  "screenshots": {
+    "copycrs89": "b130348ffa2eb858cafcedbd365e193cc9b95dd48b3a958a679703e6aa674776",
+    "projected89": "1c1c1441658c929688675beaa2e87bd304bebc9502feee05ea117344c98ac4de"
+  }
+}

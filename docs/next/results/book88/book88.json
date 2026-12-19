@@ -1,0 +1,55 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "1/19": {
+      "sections": [
+        "1/19.2",
+        "1/19.2.1",
+        "1/19.2.1.1",
+        "1/19.2.1.2",
+        "1/19.3",
+        "1/19.3.1",
+        "1/19.4",
+        "1/19.4.1"
+      ],
+      "result": {
+        "cpp": "4052f761b8c694d9a40d3902f6bed6c926881c95",
+        "counts": {
+          "Hisp": [
+            132,
+            103
+          ],
+          "Blk": [
+            227,
+            188
+          ],
+          "hispBlk": [
+            12
+          ],
+          "blkHisp": [
+            7
+          ],
+          "co": [
+            90,
+            57
+          ]
+        },
+        "core": "17031843500",
+        "neighbors": 11,
+        "savedCells": 4746,
+        "note": "The minimum possible probability for 99,999 permutations is 0.00001."
+      }
+    }
+  },
+  "negativeControls": 15,
+  "evidence": {
+    "native-visit88": "905349f2c585e3afab2c768ddf30c620cfef57d9dab5ab124b1c7c51ffacbb53",
+    "web-visit88": "3114fdfa8d98ad1a77f7dd7ea77e7b6c5539b3d949179b688935d8a4ba7845f3"
+  },
+  "screenshots": {
+    "neighbors88": "9e5784e695b0e318056068aa26e0907fc1f113b2cae6d38ef7dff87fc80ba438",
+    "colocation88": "062c47d3cb6f3264d8c6d9831104d1bf46ce430b05ee1d3948e710a956bc9fbb",
+    "indicator88": "8e74e86fe58d8cc2803ed0245d93e7db70665c0cafa8ec4f4b0deb245ad49a62"
+  }
+}

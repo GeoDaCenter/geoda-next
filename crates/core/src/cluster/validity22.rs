@@ -22,6 +22,7 @@ struct Options {
     weights: String,
     epsg: u32,
     additional: Vec<String>,
+    inspect_connectivity: bool,
 }
 impl Default for Options {
     fn default() -> Self {
@@ -32,6 +33,7 @@ impl Default for Options {
             weights: "queen".into(),
             epsg: 32724,
             additional: vec![],
+            inspect_connectivity: false,
         }
     }
 }
@@ -99,7 +101,20 @@ fn balance(sizes: &[usize]) -> Value {
         "simpson":simpson,"stdSimpson":simpson*k as f64,"min":sizes.iter().min(),"max":sizes.iter().max(),"mean":n/k as f64})
 }
 
-fn diameter(slots: &[usize], labels: &[usize], adj: &[Vec<usize>]) -> usize {
+// Keep the first shortest path achieving the diameter. One predecessor
+// vector is reused for every BFS. Recover paths only for new maxima.
+fn diameter(
+    slots: &[usize],
+    labels: &[usize],
+    adj: &[Vec<usize>],
+    inspect: bool,
+) -> (usize, Vec<usize>) {
+    let mut previous = if inspect {
+        vec![0; labels.len()]
+    } else {
+        vec![]
+    };
+    let mut path = vec![slots[0]];
     let mut steps = vec![usize::MAX; labels.len()];
     let mut diameter = 0;
     let mut queue = VecDeque::new();
@@ -113,13 +128,26 @@ fn diameter(slots: &[usize], labels: &[usize], adj: &[Vec<usize>]) -> usize {
             for &j in &adj[i] {
                 if labels[i] == labels[j] && steps[j] == usize::MAX {
                     steps[j] = steps[i] + 1;
+                    if inspect {
+                        previous[j] = i;
+                        if steps[j] > diameter {
+                            path.clear();
+                            let mut at = j;
+                            path.push(at);
+                            while at != root {
+                                at = previous[at];
+                                path.push(at);
+                            }
+                            path.reverse();
+                        }
+                    }
                     diameter = diameter.max(steps[j]);
                     queue.push_back(j);
                 }
             }
         }
     }
-    diameter
+    (diameter, path)
 }
 
 type Point = [f64; 2];
@@ -200,6 +228,7 @@ fn validate(
     p: &Partition,
     adj: &[Vec<usize>],
     epsg: u32,
+    inspect: bool,
 ) -> Result<Value, String> {
     let k = p.ids.len();
     let groups = parts(adj, &p.labels, k);
@@ -230,12 +259,18 @@ fn validate(
         same += joins;
         let mut row = json!({"neighbors":neighbors,"joins":joins,"ratio":joins as f64/neighbors.max(1) as f64});
         if all {
-            let d = diameter(&subsets[0], &p.labels, adj);
+            let (d, path) = diameter(&subsets[0], &p.labels, adj, inspect);
+            if inspect {
+                row["path"] = json!(path);
+            }
             row["diameter"] = json!(d);
             row["stepsPerObservation"] = json!(d as f64 / p.sizes[g] as f64);
             row["ipq"] = json!(compactness(ds, &subsets[0], epsg)?);
         } else if subsets.len() > 1 {
             row["fragmentation"] = balance(&subsets.iter().map(Vec::len).collect::<Vec<_>>());
+        }
+        if inspect && !all {
+            row["components"] = json!(subsets);
         }
         detail.push(row);
     }
@@ -325,8 +360,8 @@ pub(crate) fn run(
     let adj = adjacency(ds, &o.weights, active)?;
     let a = classify(ds, x, &o.origin, &o, active)?;
     let b = classify(ds, x, &o.target, &o, active)?;
-    let origin = validate(ds, x, &rows, &a, &adj, o.epsg)?;
-    let target = validate(ds, x, &rows, &b, &adj, o.epsg)?;
+    let origin = validate(ds, x, &rows, &a, &adj, o.epsg, o.inspect_connectivity)?;
+    let target = validate(ds, x, &rows, &b, &adj, o.epsg, o.inspect_connectivity)?;
     let mut result = json!({"origin":origin,"target":target,"comparison":compare(&a,&b)});
     if !o.additional.is_empty() {
         let mut partitions = vec![a, b];
@@ -334,7 +369,15 @@ pub(crate) fn run(
         let mut comparisons = vec![];
         for source in &o.additional {
             let p = classify(ds, x, source, &o, active)?;
-            extra.push(validate(ds, x, &rows, &p, &adj, o.epsg)?);
+            extra.push(validate(
+                ds,
+                x,
+                &rows,
+                &p,
+                &adj,
+                o.epsg,
+                o.inspect_connectivity,
+            )?);
             // For column j include comparisons with rows i < j once.
             comparisons.push(
                 partitions

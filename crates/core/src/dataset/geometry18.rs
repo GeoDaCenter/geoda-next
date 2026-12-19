@@ -1,7 +1,7 @@
 //! Vol. 1 §§3.3–3.4. All operations use one explicit planar CRS, including
 //! the overlay, coordinates written to the table and the saved layer.
 use super::{Dataset, Geometry, Position as Point};
-use crate::projection::{longitude_latitude, planar};
+use crate::projection::{longitude_latitude, working_xy};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
@@ -9,7 +9,11 @@ type Ring = Vec<Point>;
 type Edge = (usize, usize, f64);
 
 pub(crate) fn project_geometry(g: &Geometry, epsg: u32) -> Result<Geometry, String> {
-    let project = |&p: &Point| planar(epsg, p);
+    project_shape(g, epsg, false)
+}
+
+fn project_shape(g: &Geometry, epsg: u32, precise: bool) -> Result<Geometry, String> {
+    let project = |&p: &Point| working_xy(epsg, p, precise);
     Ok(match g {
         Geometry::Point(p) => Geometry::Point(project(p)?),
         Geometry::Polygons(parts) => Geometry::Polygons(
@@ -233,7 +237,7 @@ pub(crate) fn voronoi(points: &[Point]) -> Result<Tessellation, String> {
     Ok(Tessellation { rings, duplicates })
 }
 
-fn points(ds: &Dataset, method: &str, epsg: u32) -> Result<Vec<Point>, String> {
+fn points(ds: &Dataset, method: &str, epsg: u32, precise: bool) -> Result<Vec<Point>, String> {
     if !matches!(method, "mean" | "centroid" | "tree" | "thiessen") {
         return Err("Choose a geometry operation".into());
     }
@@ -249,7 +253,7 @@ fn points(ds: &Dataset, method: &str, epsg: u32) -> Result<Vec<Point>, String> {
         .iter()
         .enumerate()
         .map(|(i, g)| {
-            project_geometry(g, epsg)
+            project_shape(g, epsg, precise)
                 .and_then(|g| center(&g, method == "mean"))
                 .map_err(|e| format!("Row {}: {e}", i + 1))
         })
@@ -257,6 +261,23 @@ fn points(ds: &Dataset, method: &str, epsg: u32) -> Result<Vec<Point>, String> {
 }
 
 pub(crate) fn preview(ds: &Dataset, method: &str, options: &Value) -> Result<Value, String> {
+    if method == "attributes" {
+        // Export only: preserve immutable slot order and Arrow scalar types.
+        // Avoid loading the attribute table when merely displaying a map.
+        let index = |key: &str| options[key].as_u64()
+            .and_then(|n| usize::try_from(n).ok()).ok_or("Invalid geometry export page.");
+        let (start, limit) = (index("start")?, index("limit")?);
+        if start >= ds.keys.len() || !(1..=1024).contains(&limit)
+            || limit * ds.columns.len() > 65536 || ds.keys.len() > 50000
+        {
+            return Err("Invalid geometry export page.".into());
+        }
+        let end = (start + limit).min(ds.keys.len());
+        let rows = (start..end)
+            .map(|i| (0..ds.columns.len()).map(|j|ds.cell(i,j)).collect::<Vec<_>>())
+            .collect::<Vec<_>>();
+        return Ok(json!({"keys":&ds.keys[start..end], "fields":ds.columns, "types":ds.types(), "rows":rows}));
+    }
     let epsg =
         serde_json::from_value(options["epsg"].clone()).map_err(|_| "Choose a planar CRS")?;
     if ds.keys.len() > 50000 {
@@ -267,7 +288,8 @@ pub(crate) fn preview(ds: &Dataset, method: &str, options: &Value) -> Result<Val
     } else {
         method
     };
-    let p = points(ds, basis, epsg)?;
+    let precise = options["precise"].as_bool().unwrap_or(false);
+    let p = points(ds, basis, epsg, precise)?;
     let mut result =
         json!({"keys":ds.keys,"points":p,"method":method,"epsg":epsg,"columns":ds.columns});
     if method == "tree" {
@@ -373,7 +395,7 @@ pub(crate) fn preview(ds: &Dataset, method: &str, options: &Value) -> Result<Val
         let mut outlines = vec![];
         for g in &ds.geometries {
             let mut rings = vec![];
-            if let Geometry::Polygons(parts) = project_geometry(g, epsg)? {
+            if let Geometry::Polygons(parts) = project_shape(g, epsg, precise)? {
                 for ring in parts.into_iter().flatten() {
                     let step = stride.min((ring.len() / 16).max(1));
                     rings.push(ring.into_iter().step_by(step).collect::<Ring>());
@@ -387,7 +409,7 @@ pub(crate) fn preview(ds: &Dataset, method: &str, options: &Value) -> Result<Val
 }
 
 pub(super) fn derive(ds: &Dataset, method: &str, epsg: u32) -> Result<Vec<Geometry>, String> {
-    let p = points(ds, method, epsg)?;
+    let p = points(ds, method, epsg, true)?;
     let unproject = |xy| longitude_latitude(epsg, xy);
     match method {
         "mean" | "centroid" => p

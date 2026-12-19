@@ -54,6 +54,11 @@ function localAnalysis(out,name,legacy){
     fs.writeFileSync(join(out,id+'.json'),JSON.stringify(report,null,2));
     console.log(JSON.stringify(report));
   }
-  return {rows,run,open,send,check,same,write,metrics:()=>({comparisons,maxError}),get rev(){return rev;}};
+  function arrow(){
+    const pointer=w.arrow_ipc(-1);
+    assert(pointer,'Missing Arrow IPC for the active layer');
+    return new Uint8Array(w.memory.buffer,pointer,w.reply_len()).slice();
+  }
+  return {rows,run,open,send,check,same,write,arrow,metrics:()=>({comparisons,maxError}),get rev(){return rev;}};
 }
 module.exports={localAnalysis};

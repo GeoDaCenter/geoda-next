@@ -1,4 +1,6 @@
 //! Persistent per-layer spatial weights in immutable source row order.
+#[path = "precision108.rs"]
+mod precision108;
 use crate::{
     dataset::Dataset,
     weights::{Contiguity, Weights},
@@ -558,7 +560,7 @@ impl Manager {
         let preview;
         let e = match options["action"].as_str().unwrap_or("catalog") {
             "neighborMatch" => return crate::lisa28::run(ds,&options["params"]),
-            "lisa" | "lisaSelect" | "lisaFilter" | "lisaGroups" => return crate::lisa26::run(ds,self,options),
+            "lisa" | "lisaSelect" | "lisaFilter" | "lisaGroups" | "lisaBox" => return crate::lisa26::run(ds,self,options),
             "moran" => return crate::moran23::run(ds,self,name.unwrap_or_default(),&options["params"]),
             "lagdetail" => return crate::advanced22::lag_detail(ds, self.entry(name)?, options),
             "transform" => {
@@ -592,6 +594,7 @@ impl Manager {
                 return crate::moran24::serial(ds,&w,&options["params"]);
             }
             "distance" => return crate::distance22::describe(ds, &options["params"]),
+            "precision" => return precision108::suggest(ds),
             "export" => {
                 let e = self.entry(name)?;
                 let format = options["format"].as_str().unwrap_or(

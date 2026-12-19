@@ -56,6 +56,9 @@ pub fn run(ds: &Dataset, manager: &Manager, options: &Value) -> Result<Value, St
     } else {
         weights(ds, manager, name)?
     };
+    if options["action"] == "lisaBox" {
+        return crate::lisa27::box_map(ds, &w, params);
+    }
     if options["action"] == "lisaGroups" {
         return connected::components(&w.neighbors, params);
     }

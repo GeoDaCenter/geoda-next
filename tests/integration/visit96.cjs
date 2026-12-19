@@ -170,4 +170,4 @@ async function visit96(h) {
   hour.saved=await h.table(read96,['Hour96'],1412);
   return {passed:true,income,calendar,hour};
 }
-module.exports={visit96};
+module.exports={visit96,read96};

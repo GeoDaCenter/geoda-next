@@ -42,7 +42,7 @@ module.exports=(number,visit)=>async function({getState,getTable,getToolbar,stud
       await attached(kind);
     },
     async open(command){
-      const kind=command==='map-tree-display'?'tree':command.startsWith('conditional-')?'conditional':command.startsWith('map-')?'categories':command;
+      const kind=/^map-(tree|centers|thiessen)-/.test(command)?command.split('-')[1]:command.startsWith('conditional-')?'conditional':command.startsWith('map-')?'categories':command;
       menu.getMenuItemById(command).click();
       await attached(kind);
     },

@@ -68,7 +68,8 @@ function parseCRS(text) {
   const raw=text.trim().replace(/\s+/g,'').toUpperCase();
   const direct=raw.match(/^(?:EPSG:)?(\d{4,5})$/);
   if (direct) { wkt(+direct[1]); return +direct[1]; }
-  const normalize=s=>s.replace(/\s+/g,'').toUpperCase().replace(/\.0+(?=,|\])/g,'');
+  const normalize=s=>s.replace(/\s+/g,'').toUpperCase().replace(/\.0+(?=,|\])/g,'')
+    .replace('UNIT["FOOT_US",','UNIT["USSURVEYFOOT",');
   for (const code of [4326,3857,3435,...Array.from({length:120},(_,i)=>i<60?32601+i:32701+i-60)]) {
     if (normalize(raw)===normalize(wkt(code)) || normalize(raw)===normalize(wkt(code,true))) return code;
   }

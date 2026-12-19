@@ -77,4 +77,4 @@ async function visitMoran24(h){
   }
   return r;
 }
-module.exports={visitMoran24};
+module.exports={visitMoran24,exerciseMoran24};

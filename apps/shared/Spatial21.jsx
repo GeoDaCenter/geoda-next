@@ -1,4 +1,5 @@
 import React,{useState} from 'react';
+import {Coordinates99} from './Coordinates99.jsx';
 import {Assessment67} from './Assessment67.jsx';
 import {Regions,swatch} from './Advanced.jsx';
 import {SaveHierarchy} from './Hierarchy18.jsx';
@@ -112,10 +113,12 @@ export function Spatial21({kind,data,onBack,initial,run,selected,onClose,...link
   const initFields=()=>cearaExample(data)?cearaFields:initial?.fields||cols.slice(0,3);
   const [fields,choose]=useState(initFields);
   const [r,show]=useState(null),[busy,wait]=useState(false),[error,fail]=useState('');
-  const clear=()=>{show(null);fail('')};
+  const [view,review]=useState(0);
+  const clear=()=>{show(null);fail('');review(0)};
   function patch(changes){
     clear();
     if(changes.mode && changes.mode!=='repair')changes.indicator='';
+    if(changes.mode && changes.mode!=='only')Object.assign(changes,{cearaMercator:false,compareScale:false});
     if(changes.method)changes.seed=changes.method==='pam'?123456789:1;
     set({...o,...changes});
   }
@@ -142,7 +145,14 @@ export function Spatial21({kind,data,onBack,initial,run,selected,onClose,...link
         {!o.indicator&&!named&&select('method','Method',methods)}
         {o.mode!=='only' && <RegionFields {...{fields,columns:cols}} change={v=>{clear();choose(v)}}/>}
         {!named&&<label><input type="checkbox" data-centroids="" checked={checked} onChange={e=>patch({mode:e.target.checked?'auto':'attributes'})}/> Use geometric centroids</label>}
-        {modesXY.includes(o.mode)&&select('epsg','Projected coordinates',{32724:'UTM 24S · Ceará',32616:'UTM 16N',3435:'Illinois East (ftUS)',3857:'Web Mercator'})}
+        {o.mode==='only'&&<>
+          <label><input type="checkbox" data-ceara-projection="" checked={!!o.cearaMercator}
+            onChange={e=>patch({cearaMercator:e.target.checked})}/> Ceará sample projection · Mercator (GRS 80)</label>
+          {o.cearaMercator&&<small>Standard parallel 2° S · Central meridian 43° W · False easting 5,000 km · False northing 10,000 km</small>}
+          <label><input type="checkbox" data-compare-scale="" checked={!!o.compareScale}
+            onChange={e=>patch({compareScale:e.target.checked})}/> Compare Raw and Standardize (Z)</label>
+        </>}
+        {modesXY.includes(o.mode)&&!o.cearaMercator&&select('epsg','Projected coordinates',{32724:'UTM 24S · Ceará',32616:'UTM 16N',3435:'Illinois East (ftUS)',3857:'Web Mercator'})}
         {checked && <div>
           <label><input type="checkbox" data-assess="" checked={!!o.assess}
             onChange={e=>patch({assess:e.target.checked})}/> Compare weights and regional methods</label>
@@ -179,7 +189,9 @@ export function Spatial21({kind,data,onBack,initial,run,selected,onClose,...link
       <div className="top21"><strong>{data.name} · {data.keys.length} observations</strong>
         <output>{selected.length} selected</output><button onClick={onClose}>Close</button></div>
       {error&&<p role="alert">{error}</p>}
-      {r?<RegionResults result={r} {...{data,selected,run,...link}} field={o.mode==='repair'?'SCkm':'spatial'}/>:
+      {r?.scaled&&<Coordinates99 result={r} unit={o.epsg===3435&&!o.cearaMercator?'ftUS':'m'}
+        show={review} {...{view,data,selected,...link}}/>}
+      {r?<RegionResults key={view} result={view?r.scaled:r} {...{data,selected,run,...link}} field={view?'scaled':o.mode==='repair'?'SCkm':'spatial'}/>:
         <p>{named?'Choose a saved cluster field and the variables used to assess fit.':'Compare attributes, projected centroids and spatial weighting. Run Make Spatial to connect separate components.'}</p>}
     </article>
   </div>;

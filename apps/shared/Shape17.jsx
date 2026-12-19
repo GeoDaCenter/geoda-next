@@ -148,9 +148,9 @@ export function ShapeDialog({kind,stats,page,client,close}) {
             </label>
             {external&&<>
               <label className="full">Reference file · Shapefile or GeoJSON
-                <input id="shape-ref" type="file" multiple accept=".shp,.prj,.geojson,.json" onChange={referenceFile}/>
+                <input id="shape-ref" type="file" multiple accept=".shp,.prj,.zip,.geojson,.json" onChange={referenceFile}/>
               </label>
-              <p>Choose the .shp with its .prj or specify the CRS below. Only the extent is used.</p>
+              <p>Choose the .shp with its .prj, a ZIP, or specify the CRS below. Only the extent is used.</p>
               {reference&&<p id="shape-ref-info" data-features={reference.features} data-vertices={reference.points}
                 style={{background:'#eff6f6',borderRadius:5,padding:7}}>
                 <strong>{reference.name}</strong> · {reference.features.toLocaleString()} features
@@ -179,7 +179,7 @@ export function ShapeDialog({kind,stats,page,client,close}) {
               </label>}
               {!problem&&<p id="grid77-size" data-dx={(box[2]-box[0])/Number(columns)} data-dy={(box[3]-box[1])/Number(rows)}>
                 Cell size · {Number(((box[2]-box[0])/Number(columns)).toPrecision(7))} × {Number(((box[3]-box[1])/Number(rows)).toPrecision(7))}
-                {epsg===4326?' degrees':' meters'}
+                {epsg===4326?' degrees':epsg===3435?' US survey feet':' meters'}
               </p>}
             </>}
             <p>{!problem && <strong id="shape-count">{count.toLocaleString('en-US')} cells · </strong>}

@@ -1,0 +1,47 @@
+{
+  "passed": true,
+  "scope": "selected textbook exercises",
+  "checks": {
+    "2/11": {
+      "sections": [
+        "2/11.3.1",
+        "2/11.3.2",
+        "2/11.3.3"
+      ],
+      "result": {
+        "attempts": 20097,
+        "finalists": 194,
+        "linked": [
+          24,
+          73,
+          64
+        ],
+        "bookVsCurrent": [
+          [
+            0.2756,
+            0.254543
+          ],
+          [
+            0.3846,
+            0.381629
+          ],
+          [
+            0.4389,
+            0.437396
+          ]
+        ],
+        "boundary": "C++ serial control with Boost 1.90 and the existing erased-iterator guard. The initial SS in the historical output is the last candidate, not necessarily the winner. GeoDa Next reports both. The textbook reports different fit ratios."
+      }
+    }
+  },
+  "negativeControls": 11,
+  "evidence": {
+    "native-visit87": "b0b1f8b1606c3ee1ca6526681aa8cff7910502931520f397de18788663eb242b",
+    "web-visit87": "6ba537f01fb7912c9e3968f6d9763bfadb9975f3502135c92037bf157f4e366c",
+    "growth87": "527606b081a8ca3cc74ddb194177d08ed1495d5895177a6e058cee374fc9062f"
+  },
+  "screenshots": {
+    "max587": "efe33d6750746798df8d9ce73ae018c89da01c03b583636c453bc930b403f04b",
+    "max387": "95d6714f24a37bc25c54303b467c0e4518a0cc5c06edbfb046d13b1b8efd3e4e"
+  }
+}

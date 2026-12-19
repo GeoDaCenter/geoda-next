@@ -71,8 +71,17 @@ ipcMain.handle('map-image', (event, epoch)=>{
 });
 ipcMain.handle('map-export',(event,options)=>saveExport(event,options,true));
 ipcMain.handle('table-export',(event,options)=>saveExport(event,options,false));
-async function saveExport(event,{bytes,name,extension,epoch,rev},image){
-  const valid=()=>!loading && (image ? fromToolbar(event)&&latest?.epoch===epoch :
+ipcMain.handle('shape-export',(event,options)=>{
+  const view=studies.views.get(event.sender.id);
+  if(!view||!['centers','thiessen'].includes(view.kind)||options?.extension!=='zip')
+    throw Error('Save a Shapefile from Shape Centers or Thiessen Polygons.');
+  return saveExport(event,options,false,view);
+});
+async function saveExport(event,{bytes,name,extension,epoch,rev},image,shape=null){
+  const valid=()=>!loading && (shape ?
+    !closing && latest?.epoch===epoch && shape.epoch===epoch && !shape.win.isDestroyed() &&
+      shape.win.webContents===event.sender && event.senderFrame===event.sender.mainFrame :
+    image ? fromToolbar(event)&&latest?.epoch===epoch :
     fromTable(event,epoch) && (rev==null || latest.rev===rev));
   if (!valid() || savingExport) throw Error('Refresh the selection or finish the active export.');
   const types=image?['png','svg','bmp']:['geojson','csv','zip','gpkg','dbf','gml'];
@@ -85,7 +94,7 @@ async function saveExport(event,{bytes,name,extension,epoch,rev},image){
   try {
     // Paths come exclusively from the native dialog. Exclusive creation also
     // protects the source dataset, existing exports and symbolic links.
-    const {canceled,filePath}=await dialog.showSaveDialog(image?win:table,{
+    const {canceled,filePath}=await dialog.showSaveDialog(shape?shape.win:image?win:table,{
       title:'Save a new file',defaultPath:name+'.'+extension,
       filters:[{name:extension.toUpperCase(),extensions:[extension]}],
     });

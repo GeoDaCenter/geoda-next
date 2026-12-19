@@ -63,6 +63,7 @@ export function CrsOptions() {
   return <>
     <option value="4326">WGS 84 · 4326</option>
     <option value="3857">Web Mercator · 3857</option>
+    <option value="3435">NAD83 / Illinois East · ftUS · 3435</option>
     {['N', 'S'].map((letter, i) => (
       <optgroup key={letter} label={'WGS 84 / UTM ' + letter}>
         {Array.from({ length: 60 }, (_, j) => {

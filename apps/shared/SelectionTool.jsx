@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { combineSelection } from './selection16.mjs';
+import { selectionReport } from './selection16.mjs';
 import { numberOrNull, rangeRequest, saveRequest } from './SelectionForm.mjs';
 import { variableTools } from './Variable17.mjs';
 import { toolPreview } from './DataTools.mjs';
@@ -25,7 +25,8 @@ const modes = {
 };
 const format = n => n.toLocaleString('en-US');
 
-function SelectionDialog({stats, client, close, initial}) {
+function SelectionDialog({stats, client, close, initial, tableAction}) {
+  const [recent,remember]=useState([]);
   const { epoch, selected, rows, rev, selectedSlots } = stats;
   const [weights,setWeights]=useState('');
   const [variables, setVariables] = useState([]);
@@ -121,9 +122,24 @@ function SelectionDialog({stats, client, close, initial}) {
         hits = (await request(params)).slots;
       }
       valid();
-      const slots = combineSelection(rows, Array.from(selectedSlots), hits, operation);
+      const {slots,...summary}=selectionReport(rows,Array.from(selectedSlots),hits,operation);
       await client.selectSlots({epoch,base:rev,mode:'replace',slots});
+      if(!dismiss&&alive.current) {
+        const text=operation==='missing'?column+' is undefined':actions[operation]||
+          (low===high?column+' = '+low:low+' ≤ '+column+' ≤ '+high);
+        // Retain only criteria and counts, never a second selection vector.
+        remember(history=>[{operation,column,low,high,text,...summary},...history.slice(0,4)]);
+      }
       if (dismiss && alive.current) close();
+    });
+  }
+  function restore(item) {
+    run(async()=>{
+      await choose(item.column);
+      if(!alive.current)return;
+      setLow(item.low);
+      setHigh(item.high);
+      setMode(item.operation);
     });
   }
   useLayoutEffect(() => {
@@ -221,6 +237,25 @@ function SelectionDialog({stats, client, close, initial}) {
                 <button id="selection-invert" type="button" onClick={()=>select('invert')}>Invert Selection</button>
                 <button id="selection-clear" type="button" onClick={()=>select('clear')}>Clear Selection</button>
               </div>
+              <button id="selection-top" type="button" disabled={!selected}
+                onClick={()=>tableAction('top')}>{actions.top}</button>
+              {recent.length>0&&<div id="selection-history" style={{display:'grid',gap:5}}>
+                <div aria-live="polite" data-last104={JSON.stringify(recent[0])}
+                  style={{padding:'7px 9px',background:'#e4f4f1',borderRadius:5,display:'grid',gap:3,
+                    overflowWrap:'anywhere',fontVariantNumeric:'tabular-nums',color:'#204b56'}}>
+                  <strong>Last query · {recent[0].text}</strong>
+                  <span>{format(recent[0].before)} → {format(recent[0].total)} selected</span>
+                  <small>{format(recent[0].kept)} kept · {format(recent[0].added)} added · {format(recent[0].removed)} removed</small>
+                </div>
+                {recent.some(item=>modes[item.operation])&&<label>Reuse range
+                  <select id="selection-reuse" value="" onChange={e=>restore(recent[+e.target.value])}>
+                    <option value="" disabled>Choose a recent query…</option>
+                    {recent.map((item,i)=>modes[item.operation]&&<option key={i} value={i}>
+                      {item.text} · {modes[item.operation]}
+                    </option>)}
+                  </select>
+                </label>}
+              </div>}
             </>
           ) : panel === 'indicator' ? (
             <>
@@ -371,7 +406,7 @@ export function SelectionButton({stats, client, viewport, signal, consume, table
         </div>,viewport.current.parentElement
       )}
       {open && createPortal(
-        <SelectionDialog key={open} {...{stats, client, close, initial:open}} />,viewport.current.parentElement
+        <SelectionDialog key={open} {...{stats, client, close, initial:open, tableAction}} />,viewport.current.parentElement
       )}
     </>
   );

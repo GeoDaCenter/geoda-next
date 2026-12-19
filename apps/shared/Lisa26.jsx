@@ -1,4 +1,5 @@
 import React,{useEffect,useMemo,useState} from 'react';
+import {Box86} from './Box86.jsx';
 import {Sensitivity58} from './Sensitivity58.jsx';
 import {Connected54} from './Connected54.jsx';
 import {Ranking46,Comparison46} from './Comparison46.jsx';
@@ -23,7 +24,7 @@ const methodNames={...alternatives,diffLocal:'Differential Local Moran',ebLocal:
 function comparisonTitle({kind,fields}){
   return methodNames[kind]+' · '+fields.join(kind==='diffLocal'?' − ':kind==='ebLocal'?' / ':', ');
 }
-const titles={binary:'Indicator Map',cluster:'Cluster Map',significance:'Significance Map'};
+const titles={box:'Box Map',binary:'Indicator Map',cluster:'Cluster Map',significance:'Significance Map'};
 const css=`
 .lisa-root{overflow:auto;position:relative}
 .lisa-root .xp-row{flex-shrink:0}
@@ -64,7 +65,7 @@ const css=`
 .lisa-root .lisa-note{padding:7px 14px;color:#45657b;font-size:12px;background:#f5f9fc}
 `;
 
-function GeoMap({type,geo,keys,selected,onSelect,onPreview,onCancel,result,view,slots,overlay}){
+function GeoMap({type,boxValues,geo,keys,selected,onSelect,onPreview,onCancel,result,view,slots,overlay}){
   const centers=useMemo(()=>{
     const include=slots&&new Set(slots);
     return geo.centers.map((p,i)=>p&&(!include||include.has(i))?p:[NaN,NaN]);
@@ -80,7 +81,7 @@ function GeoMap({type,geo,keys,selected,onSelect,onPreview,onCancel,result,view,
     return <path key={i} data-slot={i} data-category={view[type][i]} data-marked={mark} d={d}
       fillRule="evenodd" fill={color} opacity={active.size&&!mark ? .43 : 1}
       stroke={mark?'#ff7319':'white'} strokeWidth={mark?2:.45}>
-      <title>{keys[i]} · {label} · {format(result.local[i])} · p = {format(result.p[i])}</title>
+      <title>{keys[i]} · {label} · {boxValues&&format(boxValues[i])+' · '}{format(result.local[i])} · p = {format(result.p[i])}</title>
     </path>;
   };
   return <svg {...brush.bind} viewBox="0 0 584 370" aria-label={titles[type]}>
@@ -102,8 +103,8 @@ function Panel({type,split,caption,...props}){
         <GeoMap {...props} type={type} slots={slots}/>
       </div>)}
     </div>:<GeoMap {...props} type={type}/>}
-    <div className="lisa-legend">{view.legends[type].map(({i,label,color,n})=>
-      <button key={i} {...{['data-lisa-'+type]:i}} data-n={n} data-selected={tally[i]||0}
+    <div className="lisa-legend">{view.legends[type].map(({i,label,color,n,exact})=>
+      <button key={i} title={exact} {...{['data-lisa-'+type]:i}} data-n={n} data-selected={tally[i]||0}
         onClick={e=>onSelect(matching(view[type],i),mode(e))}>
         <i style={{background:color}}/>{label} ({n}){tally[i]>0&&<strong>{tally[i]}</strong>}
       </button>)}</div>
@@ -171,6 +172,7 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
   const [result,accept]=useState(null);
   const [other,compare]=useState(null),[comparison,chooseOther]=useState(uni?'gearyLocal':'lisa26');
   const [sensitivity,showSensitivity]=useState(false);
+  const [box,inspectBox]=useState(null);
   const [groups,setGroups]=useState(null);
   const [reference,referenceField]=useState('');
   const [rankFields,prepareRanks]=useState(null);
@@ -206,7 +208,7 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
     }
     open(s);warn('');
   }
-  function reset(){showSensitivity(false);setGroups(null);accept(null);compare(null);condition(null);show('');}
+  function reset(){inspectBox(null);showSensitivity(false);setGroups(null);accept(null);compare(null);condition(null);show('');}
   function change(v){reset();choose(v);}
   function check(key,label){
     return <label><input type="checkbox" checked={visible[key]} id={'lisa26-show-'+key}
@@ -226,7 +228,13 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
       if(!seed.trim()&&fixed)throw Error('Enter a random seed.');
       const next=await request('lisa',{...(join?options:{}),kind,fields,seed:value,ranges:Number(ranges),permutations:n,
         standard,medianAxes:separate?'separate':'legacy'});
-      setGroups(null);compare(null);accept(next);adjust('alpha');input('0.05');condition(null);
+      inspectBox(null);setGroups(null);compare(null);accept(next);adjust('alpha');input('0.05');condition(null);
+    });
+  }
+  function classifyBox(method){
+    execute(async()=>{
+      const next=await request('lisaBox',{field:result.fields[0],method});
+      compare(null);condition(null);showSensitivity(false);setGroups(null);inspectBox(next);
     });
   }
   function launchComparison(){
@@ -237,7 +245,7 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
       const refs=comparison==='localBi'?fields.slice().reverse():[reference];
       const next=await request('lisa',{kind:comparison,fields:refs,seed,ranges,permutations,
         alpha:inference.alpha,standard,medianAxes:separate?'separate':'legacy'});
-      setGroups(null);compare(next);
+      inspectBox(null);setGroups(null);compare(next);
     });
   }
   function filter(value,method='alpha'){
@@ -257,7 +265,7 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
   function connect(mutual=true){
     execute(async()=>{
       const summary=await request('lisaGroups',{cluster:view.cluster,mutual});
-      showSensitivity(false);compare(null);condition(null);setGroups(summary);
+      inspectBox(null);showSensitivity(false);compare(null);condition(null);setGroups(summary);
       toggle({cluster:true,significance:false,scatter:multi});
     });
   }
@@ -272,7 +280,7 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
       const preview=options=>run({model:'category_preview',options});
       const x=await preview(horizontal),y=vertical.field?await preview(vertical):null;
       setGroups(null);compare(null);
-      inspectQuantiles(false);condition({...facets(x,y),title:[horizontal.field,vertical.field].filter(Boolean).join(' × ')});
+      inspectBox(null);inspectQuantiles(false);condition({...facets(x,y),title:[horizontal.field,vertical.field].filter(Boolean).join(' × ')});
       toggle({cluster:!join,significance:join,scatter:false});
     });
   }
@@ -307,6 +315,8 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
       <option value="custom">{method==='alpha'?'Custom Inference…':method==='fdr'?'FDR':'Bonferroni'}</option>
     </select></label>
     <button id="lisa26-inference" onClick={()=>{input(String(result.inference.alpha));show('Custom Inference')}}>Custom Inference…</button>
+    {uni&&<button id="box86" aria-pressed={!!box}
+      onClick={()=>box?inspectBox(null):classifyBox('box15')}>Compare with Box Map…</button>}
     {kind.startsWith('quantile')&&<button id="compare-quantile92" aria-pressed={cross}
       onClick={()=>{displayBinary(false);inspectQuantiles(!cross)}}>Compare Continuous Values</button>}
     {join&&<button id="binary88" aria-pressed={binary} onClick={()=>{inspectQuantiles(false);displayBinary(!binary)}}>Indicator Map</button>}
@@ -365,7 +375,9 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
       {result.center&&<div data-lisa-center="">Median {format(result.center.z)} · Lag median {format(result.center.lag)} · Quadrant cutoffs {result.center.reference.map(format).join(' / ')}</div>}
     </div>
     {cutoff<view.floor&&<span className="lisa-warn">The smallest possible p-value is {view.floor}. Increase the permutation count to test this cutoff.</span>}
-    {cross&&kind.startsWith('quantile')?<Cross92
+    {box?<Box86 {...mapProps} {...{Panel,box,request,execute}} raw={data.columns[result.fields[0]]}
+      busy={busy||!!popup} change={classifyBox} close={()=>inspectBox(null)}/>:
+    cross&&kind.startsWith('quantile')?<Cross92
       key={JSON.stringify([result.fields,result.seed,result.permutations,result.ranges,result.breaks,result.noColocation,name,knn])}
       {...mapProps} {...{run,name,weightNames,knn,execute}} disabled={busy||!!popup} Panel={Panel}/>:
     <div className={'lisa-work'+(popup==='Cluster Intersections'?' has-cross':'')}>
@@ -391,7 +403,8 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
       {...{view,result,data,selected,onSelect,busy}} change={connect} close={()=>setGroups(null)}/>}
     </>:<div className="xp-empty">{busy?'Running conditional permutations…':'Choose variables and weights, then click OK.'}</div>}
     <fieldset className="xp-row" disabled={busy||!!popup}>
-      {other?<small>Significance filters apply to both maps. Select All and Save Results use the first map.</small>:<>
+      {box?<small>Brush either map or click a location in the table to highlight it across views.</small>:
+      other?<small>Significance filters apply to both maps. Select All and Save Results use the first map.</small>:<>
       {!join&&check('cluster','Cluster Map')}{check('significance','Significance Map')}
       {!join&&!getis&&kind!=='gearyLocal'&&check('scatter',multi?'Parallel Coordinate Plot':median?'Median Scatter Plot':'Moran Scatter Plot')}</>}
       <small>Drag to brush · Shift to add · Esc to clear</small>

@@ -300,11 +300,8 @@ fn source_crs(prj: &[u8]) -> Result<u32> {
     let wkt = raw
         .to_ascii_uppercase()
         .replace([' ', '\r', '\n', '\t', '_'], "");
-    let error = "Expected WGS84 geographic, Web Mercator or WGS84 UTM .prj";
+    let error = "Expected WGS84 geographic, Web Mercator, NAD83 Illinois East (ftUS) or WGS84 UTM .prj";
     if !wkt.ends_with("]]")
-        || !["WGS1984", "WGS84", "WORLDGEODETICSYSTEM1984"]
-            .iter()
-            .any(|s| wkt.contains(s))
         || !wkt.contains("UNIT[\"DEGREE\",0.01745329251994")
         || !wkt.contains("PRIMEM[\"GREENWICH\",0")
     {
@@ -319,6 +316,37 @@ fn source_crs(prj: &[u8]) -> Result<u32> {
     if number("PRIMEM[\"GREENWICH\",") != Some(0.) {
         return Err(error.into());
     }
+    let param = |name: &str| number(&format!("PARAMETER[\"{name}\","));
+    if wkt.starts_with("PROJCS[\"NAD1983STATEPLANEILLINOISEASTFIPS1201FEET\",")
+        || wkt.starts_with("PROJCS[\"NAD83/ILLINOISEAST(FTUS)\",")
+    {
+        // Require the complete Illinois East definition. A similar name
+        // can refer to the metric, international-foot or western zone.
+        let unit = number("UNIT[\"USSURVEYFOOT\",").or_else(||number("UNIT[\"FOOTUS\","));
+        if (wkt.contains("DATUM[\"DNORTHAMERICAN1983\",") ||
+            wkt.contains("DATUM[\"NORTHAMERICANDATUM1983\","))
+            && wkt.contains("PROJECTION[\"TRANSVERSEMERCATOR\"]")
+            && number("SPHEROID[\"GRS1980\",")==Some(6378137.)
+            && number("SPHEROID[\"GRS1980\",6378137.0,").or_else(||
+                number("SPHEROID[\"GRS1980\",6378137,"))==Some(298.257222101)
+            && unit.is_some_and(|v|(v-1200./3937.).abs()<1e-14)
+            && wkt.matches("PARAMETER[").count()==5
+            && wkt.matches("UNIT[").count()==2
+            && !wkt.contains("TOWGS84[")
+            && param("CENTRALMERIDIAN").is_some_and(|v|(v+88.+1./3.).abs()<1e-10)
+            && param("LATITUDEOFORIGIN").is_some_and(|v|(v-36.-2./3.).abs()<1e-10)
+            && param("FALSEEASTING")==Some(984250.)
+            && param("FALSENORTHING")==Some(0.)
+            && param("SCALEFACTOR")==Some(0.999975)
+        {
+            return Ok(3435);
+        }
+        return Err(error.into());
+    }
+    if !["WGS1984", "WGS84", "WORLDGEODETICSYSTEM1984"]
+        .iter().any(|s| wkt.contains(s)) {
+        return Err(error.into());
+    }
     if ["GEOGCS[", "GEOGCRS[", "GEOGRAPHICCRS["]
         .iter()
         .any(|s| wkt.starts_with(s))
@@ -330,7 +358,6 @@ fn source_crs(prj: &[u8]) -> Result<u32> {
     {
         return Err(error.into());
     }
-    let param = |name: &str| number(&format!("PARAMETER[\"{name}\","));
     let title = wkt.split('"').nth(1).ok_or(error)?;
     if matches!(
         title,
