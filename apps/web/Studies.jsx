@@ -1,3 +1,4 @@
+import {viewState} from '../shared/view-state.cjs';
 import {ClassicTools} from '../shared/ClassicTools.jsx';
 import menus from '../shared/toolbarMenus.json';
 import lisaKinds from '../shared/lisa26.json';
@@ -15,6 +16,19 @@ function FloatingView({ item, focus, close, z, ...props }) {
   const drag = useRef();
   const [hidden, hide] = useState(false);
   const pos = useRef();
+  const [caption,describe]=useState(item.savedView?.fields.join(' × '));
+  const rect=item.savedView?.rect;
+  React.useLayoutEffect(()=>{
+    const el=pos.current;
+    item.snapshot=()=>{
+      const view=item.settings??item.savedView;
+      if(!view)return null;
+      const {x,y,width,height}=el.getBoundingClientRect();
+      if(!hidden)item.bounds={x,y,width,height};
+      return {...view,rect:item.bounds??rect};
+    };
+    return ()=>{delete item.snapshot};
+  },[item,hidden]);
   function down(e) {
     if (e.target.tagName === 'BUTTON') return;
     const el = pos.current;
@@ -38,8 +52,9 @@ function FloatingView({ item, focus, close, z, ...props }) {
       style={{
         zIndex: z,
         ...(item.kind==='preferences'&&!hidden?{width:'min(510px,96vw)',height:'min(510px,78vh)',minWidth:'min(395px,94vw)'}:{}),
-        top: Math.min(146, 82 + (item.id % 4) * 16),
-        left: Math.max(5, Math.min(120, innerWidth - 1000) + (item.id % 4) * 16),
+        top: rect?Math.min(innerHeight-60,Math.max(0,rect.y)):Math.min(146, 82 + (item.id % 4) * 16),
+        left: rect?Math.min(innerWidth-240,Math.max(0,rect.x)):Math.max(5, Math.min(120, innerWidth - 1000) + (item.id % 4) * 16),
+        ...(rect?{width:Math.min(innerWidth*.96,rect.width),height:Math.min(innerHeight*.94,rect.height)}:{}),
       }}
     >
       <div
@@ -50,7 +65,7 @@ function FloatingView({ item, focus, close, z, ...props }) {
       >
         <strong>{labels[item.kind]}</strong>{' '}
         <span>
-          {props.state.name} · {props.state.selectedSlots.length} selected
+          {caption&&caption+' · '}{props.state.name} · {props.state.selectedSlots.length} selected
         </span>
         <button type="button" title={hidden ? 'Restore' : 'Minimize'} onClick={() => hide(!hidden)}>
           {hidden ? '□' : '−'}
@@ -62,7 +77,11 @@ function FloatingView({ item, focus, close, z, ...props }) {
       <div className="study-body">
         <Study
           {...props}
-          state={{ ...props.state, facet: item.facet }}
+          state={{ ...props.state, facet: item.facet,savedView:item.savedView }}
+          record={(fields,options)=>{
+            item.settings=viewState(item.kind,fields,options);
+            if(item.settings)describe(fields.join(' × '));
+          }}
           onClose={close}
           owner={item.id}
           kind={item.kind}
@@ -84,11 +103,15 @@ const tableTools = {
   'table-sql':'SQL Editor',
 };
 const commands = { File:fileTools, 'Sample Data': samples, Edit:{}, Tools:{}, Table:tableTools, Map:{}, ...groups };
-export function Studies({ state, query, send, disabled, onSample, onOpen, onSave, saving, onEncode }) {
-  const serial = useRef(0),
+export function Studies({ snapshot,restored=[],state, query, send, disabled, onSample, onOpen, onSave, saving, onEncode }) {
+  const serial = useRef(restored.length),
     bar = useRef();
   const [menu, setMenu] = useState(null),
-    [views, update] = useState([]);
+    [views, update] = useState(()=>restored.map((savedView,i)=>({kind:savedView.kind,id:i+1,savedView})));
+  React.useLayoutEffect(()=>{
+    snapshot.current=()=>views.map(v=>v.snapshot?.()).filter(Boolean);
+    return ()=>{snapshot.current=null};
+  },[views,snapshot]);
   useEffect(() => {
     const cancel = (e) => {
       if(e.target?.closest?.('[data-classic]') && e.key!=='Escape')return;

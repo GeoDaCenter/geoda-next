@@ -5,6 +5,22 @@ async function run(ctx){
   const res=await fetch('/desktop138.gda');
   await ctx.load([new File([await res.blob()],'portable.gda')]);
   await ctx.settled();
+  async function checkViews(){
+    if(q('#theme-x')?.getClientRects().length||q('#theme-y')?.getClientRects().length)throw Error('Global axis controls');
+    for(let i=0;i<300;i++){
+      const plots=[...document.querySelectorAll('[data-study=SCATTER][data-count="1"]')];
+      const other=['svg[data-panel=amount] [data-selected=true]','svg[data-panel=score] [data-selected=true]',
+        '[data-distribution=missing]','[data-distribution=score]'];
+      if(plots.length===2&&other.every(sel=>q('[data-study][data-count="1"] '+sel))&&plots.every(p=>p.querySelector('canvas')&&!p.querySelector('dialog[open]'))){
+        const fields=plots.map(p=>['X','Y'].map(a=>p.querySelector('select[aria-label="Scatter Plot '+a+'"]').value).join());
+        if(fields.join('|')!=='amount,score|score,amount')throw Error('Scatter fields '+fields);
+        return;
+      }
+      await new Promise(r=>setTimeout(r,25));
+    }
+    throw Error('Independent views failed to restore '+document.body.innerText.slice(-700));
+  }
+  await checkViews();
   const {scene,selected}=ctx.state();
   const first=q('.table-host tbody tr');
   if(scene.project.layers.length!==2||selected.length!==1||scene.keys[selected[0]]!=='k24'||
@@ -12,6 +28,7 @@ async function run(ctx){
     throw Error('Lost desktop selection or table '+document.body.innerText.slice(-450));
   const text=JSON.parse(await ctx.saveProject());
   const layer=text.layers[text.active],{columns,rows}=layer.dataset;
+  if(rows[0][columns.indexOf('city')]!=='Edited'||q('[data-edit-type=amount]').textContent!=='123')throw Error('Missing edited data');
   if(rows[1][columns.indexOf('中文')]!=='测试'||rows[1][columns.indexOf('city')]!=="Xi'an 1"||
      rows[1][columns.indexOf('score')]!==1/3||rows[0][columns.indexOf('missing')]!==null)
     throw Error('Changed input values');
@@ -19,6 +36,7 @@ async function run(ctx){
   await ctx.settled();
   q('.table-host tbody tr:nth-child(2)').click();
   await ctx.settled();
+  await checkViews();
   const old=HTMLAnchorElement.prototype.click;
   const create=URL.createObjectURL;
   let download,blobUrl;
@@ -40,6 +58,31 @@ async function run(ctx){
   const copy=JSON.parse(await ctx.saveProject());
   if(ctx.state().epoch===before||copy.map_tool!=='pan'||copy.layers[copy.active].selected.join()!=='k23')
     throw Error('Web round trip lost settings');
+  // Edit the first visible row of the sorted table after reopening. Validate by
+  // source row key, including survival of all six linked windows on epoch change.
+  await checkViews();
+  const city=q('[data-column=city]').closest('th').dataset.fieldIndex;
+  const cell=()=>q('.table-host tbody tr[data-key=k24] td[data-cell-index="'+city+'"]');
+  cell().dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));
+  const waitFor=async(fn,msg)=>{
+    for(let n=0;n<250;n++){
+      if(fn())return;
+      await new Promise(r=>setTimeout(r,24));
+    }
+    throw Error(msg);
+  };
+  await waitFor(()=>cell()?.querySelector('[data-edit-cell]'),'No Web cell editor');
+  const input=cell().querySelector('[data-edit-cell]');
+  input.value='Browser edit';
+  input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+  await waitFor(()=>cell()?.title==='Browser edit','Sorted Web edit failed');
+  await ctx.settled();
+  await checkViews();
+  const edited=JSON.parse(await ctx.saveProject());
+  const after=edited.layers[edited.active];
+  if(after.dataset.rows[24][columns.indexOf('city')]!=='Browser edit'||
+     after.dataset.rows[0][columns.indexOf('city')]!=='Edited'||after.selected.join()!=='k23')
+    throw Error('Web edit changed the wrong row or selection');
   const reader=new FileReader();
   const db=await new Promise((resolve,reject)=>{
     reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;

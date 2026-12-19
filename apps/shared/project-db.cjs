@@ -94,4 +94,18 @@ async function read(run){
   requireValid(encode.encode(text).length<=maxText,'Project exceeds 384 MiB.');
   return text;
 }
-module.exports={header,restrict,write,read,literal,maxFile};
+const {checkedViews}=require('./view-state.cjs');
+function attachViews(text,views){
+  if(!views?.length)return text;
+  const root=parse(text);
+  root.studyViews=checkedViews(views);
+  return json(root);
+}
+function detachViews(text){
+  const root=parse(text);
+  if(!Object.hasOwn(root,'studyViews'))return {text,views:[]};
+  const views=checkedViews(root.studyViews);
+  delete root.studyViews;
+  return {text:json(root),views};
+}
+module.exports={attachViews,detachViews,header,restrict,write,read,literal,maxFile};

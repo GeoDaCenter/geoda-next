@@ -36,6 +36,17 @@ async function exerciseTimeEditor20(groups=['p_P614NS','p_PJOB','p_PHA','p_CAR']
     create().click();
     await wait(()=>read()[i]===name && !root().querySelector('output').textContent.includes('Working'),'group '+name);
   }
+  const last=groups.at(-1);
+  for(const next of [last+'_copy',last]){
+    const btn=Array.from(root().querySelectorAll('button')).find(el=>el.textContent==='Edit group…');
+    await wait(()=>btn&&!btn.disabled,'group edit');
+    btn.click();
+    await wait(()=>q('[aria-label="Update group"]'),'edit existing');
+    input(q('[aria-label="Group name"]'),next);
+    await wait(()=>q('[aria-label="Group name"]').value===next,'rename group');
+    q('[aria-label="Update group"]').click();
+    await wait(()=>read().at(-1)===next&&create(),'saved group');
+  }
   const result={groups:read(),labels:Array.from(root().querySelectorAll('.t20-list input'),el=>el.value)};
   if(result.labels.join()!==labels.join() || result.groups.join()!==groups.join())throw Error('Time Editor groups');
   return result;

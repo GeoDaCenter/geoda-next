@@ -64,9 +64,13 @@ async function exerciseVariables17() {
   await commit('rename');
   if(field('Temporary')!=null || !cell('Temp')) throw Error('Column rename');
   cell('Temp',1).dispatchEvent(new MouseEvent('dblclick',{bubbles:true,cancelable:true}));
-  await wait(()=>q('#variable-dialog[open] #variable-input'),'cell editor');
-  change('input','12.25');
-  await commit('cell edit');
+  await wait(()=>q('td input[data-edit-cell]'),'inline cell editor');
+  const editor=q('td input[data-edit-cell]');
+  if(!editor.closest('tr').isSameNode(body().rows[1]))throw Error('Wrong row for inline editing');
+  const beforeEdit=body().dataset.epoch;
+  editor.value='12.25';
+  editor.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+  await wait(()=>!q('[data-edit-cell]')&&ready()&&body().dataset.epoch!==beforeEdit,'cell edit');
   const edited=[body().rows[1].dataset.key,cell('Temp',1).title];
   if(edited.join()!=='12130750,12.25' || cell('Temp').title!=='0')
     throw Error('Edited wrong record '+edited);

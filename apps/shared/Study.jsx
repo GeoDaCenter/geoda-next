@@ -38,7 +38,7 @@ export function Study(props) {
   return Object.hasOwn(geometry,props.kind) ? <GeometryView {...props} /> : <StatisticalStudy {...props} />;
 }
 
-function StatisticalStudy({ kind, state, query, send, onClose, owner }) {
+function StatisticalStudy({ record, kind, state, query, send, onClose, owner }) {
   const [sample, setSample] = useState(null),
     [error, setError] = useState('');
   const [spatial,setSpatial]=useState(null);
@@ -94,6 +94,7 @@ function StatisticalStudy({ kind, state, query, send, onClose, owner }) {
     onStatistics: state.probe ? capture : undefined,
     kind,
     initialFacet: state.facet,
+    view:state.savedView,record,
     data: input,
     time: state.theme?.time,
     selected: selectedSlots || [],
@@ -116,7 +117,7 @@ function StatisticalStudy({ kind, state, query, send, onClose, owner }) {
       data-study={kind}
       data-revision={rev}
       data-count={props.selected.length}
-      style={{ height: '100%', width: '100%', minHeight: 0 }}
+      style={{ position:'relative', height: '100%', width: '100%', minHeight: 0 }}
     >
       {['spatialCorrelogram','distanceScatter'].includes(kind) ? (
         <Pairs23 {...props}/>

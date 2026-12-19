@@ -1,5 +1,5 @@
 import React,{useMemo,useState} from 'react';
-import {useSeed128} from './Preferences128.jsx';
+import {useSeed128} from './useSeed128.js';
 import {randomSeed128} from './preferences128.mjs';
 import {layout} from './Connectivity22.jsx';
 import {useMapBrush} from './Brush.jsx';

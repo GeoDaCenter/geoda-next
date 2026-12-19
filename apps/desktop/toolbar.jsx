@@ -4,7 +4,7 @@ import { ClassicTools } from '../shared/ClassicTools.jsx';
 import { Spatial } from '../shared/Spatial.jsx';
 import React, { useLayoutEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ThemeControls, Legend } from '../shared/Theme.jsx';
+import { ThemeControls, Legend, OverviewVariables } from '../shared/Theme.jsx';
 import { CsvDialog } from '../shared/Csv.jsx';
 import { Layers } from '../shared/Layers.jsx';
 import open from '../../assets/icons/32x32/01.png';
@@ -109,7 +109,7 @@ function Toolbar() {
           </button>)}
         {selection}
       </nav>}
-      <section title={Number.isFinite(s?.slope)?'OLS slope · selected '+s.slope.toFixed(4):'Selected observations'}>
+      <section title="Selected observations">
         <small>{s?.showLayers?'Selected':'Selected observations'}</small>
         <b>
           {s ? s.selected.toLocaleString('en-US') : 'Loading…'} <em>/ {s?.rows.toLocaleString('en-US')}</em>
@@ -118,10 +118,11 @@ function Toolbar() {
           <i style={{ width: (s ? (100 * s.selected) / s.rows : 0) + '%' }} />
         </div>
       </section>
-      <aside>
+      {!s?.showLayers && <aside>
         <small>OLS slope · selected</small>
         <b>{Number.isFinite(s?.slope) ? s.slope.toFixed(4) : '—'}</b>
-      </aside>
+      </aside>}
+      {s?.showLayers&&s.theme&&<OverviewVariables theme={s.theme} onChange={settings=>window.geo.theme(s.epoch,settings)}/>}
       {s?.showTheme && s.theme && (
         <footer id="theme-panel">
           {s.showLayers && (
@@ -136,15 +137,16 @@ function Toolbar() {
                 if(edit.action==='basemap')enableTiles(s.epoch);
                 window.geo.layer(s.epoch,edit);
               }}
-            />
+            >
+              <Legend onStyle={style=>window.geo.layer(s.epoch,mapEdit(s.project,s.theme,style))} theme={s.theme} selected={s.legendCounts} onEdit={facet=>window.geo.openStudy('categories',facet)}
+                onSelect={(legend,rank) => window.geo.theme(s.epoch, {...s.theme, legend, rank, base: s.selectionRev})} />
+            </Layers>
           )}
-          <div style={{display:'flex',alignItems:'center',gap:15}}>
           <OnlineMap project={s.project} epoch={s.epoch}/>
-          <ThemeControls part={s.showLayers?'axes':undefined} theme={s.theme} onEdit={facet=>window.geo.openStudy('categories',facet)} onChange={(settings) => window.geo.theme(s.epoch, settings)} />
-          </div>
+          {!s.showLayers && <ThemeControls theme={s.theme} onChange={settings=>window.geo.theme(s.epoch, settings)}/>}
           <MapImage33 key={s.epoch} epoch={s.epoch} request={()=>window.geo.mapImage(s.epoch)}/>
-          <Legend onStyle={style=>window.geo.layer(s.epoch,mapEdit(s.project,s.theme,style))} theme={s.theme} selected={s.legendCounts} onEdit={facet=>window.geo.openStudy('categories',facet)}
-            onSelect={(legend,rank) => window.geo.theme(s.epoch, {...s.theme, legend, rank, base: s.selectionRev})} />
+          {!s.showLayers && <Legend theme={s.theme} selected={s.legendCounts}
+            onSelect={(legend,rank)=>window.geo.theme(s.epoch,{...s.theme,legend,rank,base:s.selectionRev})}/>}
         </footer>
       )}
     </>

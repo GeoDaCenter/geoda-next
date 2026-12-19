@@ -336,7 +336,28 @@ def check_m14_archive():
                 'M14 Arrow export')
 
 
+def check_cheatsheet():
+    """Track the audited Workbook inventory separately from execution evidence."""
+    shared = HERE.parents[1] / "apps" / "shared"
+    def catalog(name):
+        return json.loads((shared / (name + ".json")).read_text(encoding="utf-8"))
+    commands = {key for group in catalog("commands").values() for key in group}
+    commands.update(catalog("statmaps19"))
+    commands.update(catalog("category18"))
+    commands.update("conditional-" + key for key in catalog("conditional"))
+    commands.update(item["id"] for item in catalog("toolbarMenus")["legacy"]["Map"])
+    commands.add("heat30")
+    rows = re.findall(r"^\| \[.*?\]\((https://geodacenter.github.io/workbook/[^)]+)\).*? \| (.*?) \| (\d+) \|$",
+                      read("cheatsheet-plan.md"), re.MULTILINE)
+    require(len(rows) == 61 and sum(int(n) for _, _, n in rows) == 135, "Workbook link inventory")
+    require(len({url.split("#")[0] for url, _, _ in rows}) == 20, "Workbook page count")
+    for url, cell, _ in rows:
+        ids = re.findall(r"`([\w-]+)`", cell)
+        require(ids and set(ids) <= commands, f"Missing command for {url} {cell}")
+
+
 def main():
+    check_cheatsheet()
     check_m14_archive()
     check_m13_archive()
     check_advanced_archive(12)

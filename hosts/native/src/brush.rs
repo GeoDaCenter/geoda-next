@@ -256,7 +256,7 @@ impl App {
             serde_json::json!({
                 "epoch": self.epoch.to_string(),
                 "window": u64::from(v.window.id()).to_string(),
-                "shape": v.brush.shape, "map": v.kind.is_map(),
+                "shape": v.brush.shape, "map": v.kind.is_map(), "overview": v.kind == Kind::Scatter,
                 "background": self.data.background,
             })
         );

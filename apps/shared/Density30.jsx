@@ -2,7 +2,7 @@ import React,{useState,useMemo} from 'react';
 import {scoreMap, ScoreLegend, ZoomTree} from './Scores78.jsx';
 import {Hierarchy56} from './Hierarchy56.jsx';
 import {Borders94} from './Borders94.jsx';
-import {Reachability51} from './Reachability51.jsx';
+import {Reachability51,role as densityRole,colors as roleColor} from './Reachability51.jsx';
 import {HeatMenu51,HeatCircles51} from './HeatMenu51.jsx';
 import {RegionFields,regionInputs,regionStyle} from './Spatial21.jsx';
 import {Regions,swatch} from './Advanced.jsx';
@@ -12,6 +12,7 @@ import {Dendrogram,distances,transforms} from './Hierarchy18.jsx';
 const bankFields='CAPRAT13 Z_13 LIQASS_13 NPL_13 LLP_13 INTR_13 DEPO_13 EQLN_13 SERV_13 EXPE_13'.split(' ');
 const methods={heat:'Heat Map',dbscan:'DBSCAN',star:'DBSCAN*',hdbscan:'HDBSCAN'};
 const palette=i=>i?swatch(i-1):'#93a6b7';
+const dbColor=i=>['#afd3e5','#2085b7','#a7cf75'][i]||swatch(i-1);
 const mode=e=>e.shiftKey?'add':e.ctrlKey||e.metaKey?'toggle':'replace';
 const hi='#ff6313';
 const labels={CL:'Cluster ID',HDB_CORE:'Core distance',HDB_PVAL:'Membership probability',HDB_OUT:'GLOSH outlier score',
@@ -26,6 +27,13 @@ const style=regionStyle+`
 .region21 .d30-choices button[aria-pressed=true]{border-color:#ff7417;background:#fff1dc}
 .region21 .d30-choices i{width:9px;height:9px;border-radius:2px;display:inline-block;margin-right:4px}
 .region21 .d30-maps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr));gap:12px}
+.region21 .d30-maps:has(.d30-legend){grid-template-columns:172px minmax(0,1fr)}
+.region21 .d30-maps:has(.d30-legend) section:nth-of-type(2){grid-column:2}
+@media(min-width:960px){.region21 .d30-maps:has(.d30-legend):has(section+section){grid-template-columns:172px repeat(2,minmax(0,1fr))}
+.region21 .d30-maps:has(.d30-legend) section:nth-of-type(2){grid-column:3}}
+.region21 .d30-maps .d30-legend{display:flex;flex-direction:column;max-height:420px;flex-wrap:nowrap;overflow:auto;padding:8px;background:white;border-right:1px solid #d8e2ea}
+.region21 .d30-legend button{text-align:left;display:block}
+.region21 .d30-legend select{min-width:0;width:100%;font-size:11px;margin:6px 0}
 .region21 .d30-maps section{min-width:0}.region21 .d30-maps svg{display:block;background:#fff;width:100%;max-height:440px}
 .region21 .d30-maps [data-slot],.region21 [data-branch],.region21 .md-tree path{cursor:pointer}
 .region21 .d30-maps h3{font-size:13px;color:#375470;margin:4px 0}
@@ -107,7 +115,7 @@ function layout(points){
   const scale=300/(Math.max(right-left,top-bottom)||1);
   return {xy:points.map(([a,b])=>[175+(a-(right+left)/2)*scale,175-(b-(top+bottom)/2)*scale]),scale};
 }
-function Points({data,result:r,selected,layer,color,opacity,graph,show,settings,score,...link}){
+function Points({data,result:r,pointColors,selected,layer,color,opacity,graph,show,settings,score,...link}){
   const {xy,scale}=useMemo(()=>layout(r.points),[r.points]);
   const brush=useMapBrush(xy,link);
   const heat=!!r.counts;
@@ -125,7 +133,7 @@ function Points({data,result:r,selected,layer,color,opacity,graph,show,settings,
       const strength=r.hierarchy?.[layer]?.[i];
       return <circle key={i} data-slot={i} data-cluster={g} cx={x} cy={y} r={active?3.1:heat&&!groups?1.6:g?2.5:1.9}
         opacity={active?1:(selected.size?.45:1)*(score||strength==null?1:.13+.87*strength)}
-        fill={active?hi:score?score.colors[i]:heat&&!groups?'#172638':palette(g)} stroke={active?'#743814':'#fff'} strokeWidth=".35"
+        fill={active?hi:score?score.colors[i]:heat&&!groups?'#172638':pointColors?.[i]??palette(g)} stroke={active?'#743814':'#fff'} strokeWidth=".35"
         onClick={e=>link.onSelect([i],mode(e))}>
         <title>{data.keys[i]+' · '+(heat?(groups?(g?'Cluster '+g:'Noise')+' · ':'')+r.counts[i]+' points · radius '+fmt(widths[i]):
             (g?'Cluster '+g:'Noise')+' · core '+fmt(r.core[i]))+
@@ -180,7 +188,7 @@ function Condensed({result:r,selected,onSelect}){
 }
 
 export function DensityResults({data,result:r,o,fields,run,selected,onSelect,onPreview,onCancel,recut,recompute}){
-  const [layer,switchLayer]=useState('cluster'),[color,tint]=useState('#1262d8'),[show,setShow]=useState(true);
+  const [layer,switchLayer]=useState('cluster'),[color,tint]=useState(o.method==='heat'?'#111111':'#1262d8'),[show,setShow]=useState(true);
   const [opacity,alpha]=useState(.05),[graph,setGraph]=useState(false);
   const active=new Set(selected),link={selected:active,onSelect,onPreview,onCancel};
   const heat=o.method==='heat',hdb=o.method==='hdbscan';
@@ -195,9 +203,13 @@ export function DensityResults({data,result:r,o,fields,run,selected,onSelect,onP
     group.forEach((value,i)=>{if(!byId.has(value))byId.set(value,[]);byId.get(value).push(i)});
     return [...byId.entries()].sort(([a],[b])=>b&&a?a-b:b-a);
   },[group]);
+  const db=o.method==='dbscan'||o.method==='star';
+  const [roles,showRoles]=useState(false);
+  const roleView=o.method==='dbscan'&&roles;
+  const pointColors=db?r.values.map((g,i)=>roleView?roleColor[densityRole(r,i)]:dbColor(g)):null;
   const cluster=(slots,name,index)=><button key={name} data-density-group={index} disabled={!slots.length}
     aria-pressed={slots.length>0&&active.size===slots.length&&slots.every(i=>active.has(i))} onClick={e=>onSelect(slots,mode(e))}>
-    <i style={{background:palette(index)}}/>{name} ({slots.length})</button>;
+    <i style={{background:db?dbColor(index):palette(index)}}/>{name} ({slots.length})</button>;
   const high=heat?Math.max(...r.counts):0;
   const slots=fn=>r.values.flatMap((g,i)=>fn(g,i)?[i]:[]);
   return <>
@@ -205,20 +217,14 @@ export function DensityResults({data,result:r,o,fields,run,selected,onSelect,onP
       {'　'}Peak neighbors · <strong data-peak={high}>{high}</strong>
       {'　'}<button data-peak-select="" onClick={e=>onSelect(r.counts.flatMap((v,i)=>v===high?[i]:[]),mode(e))}>Select peak</button></div>:
       <div className="d30-summary" data-density-summary={JSON.stringify(r.metrics)}>
-        {r.groups.length} clusters · {r.noise.length} noise · BSS / TSS <strong>{fmt(r.metrics.fit)}</strong></div>}
-    {!heat&&<div className="d30-choices">
+        {r.groups.length} {r.groups.length===1?'cluster':'clusters'} · {r.noise.length} noise · BSS / TSS <strong>{fmt(r.metrics.fit)}</strong></div>}
+    {!heat&&!db&&<div className="d30-choices">
       {r.groups.map((slots,i)=>cluster(slots,'C'+(i+1),i+1))}
       {cluster(r.noise,'Noise',0)}
-      {o.method==='dbscan'&&<>
-        <button onClick={e=>onSelect(slots((g,i)=>g&&r.core[i]<=r.radius),mode(e))}>Core</button>
-        <button onClick={e=>onSelect(slots((g,i)=>g&&r.core[i]>r.radius),mode(e))}>Border</button>
-      </>}
     </div>}
     {chosen.length>0&&<div className="d30-choices">
       {chosen.map(([id,ids])=>cluster(ids,id?'C'+id:'Noise',id))}
     </div>}
-    {r.borders&&<Borders94 key={r.groups.length} {...{data,o,result:r,mode,...link}}/>}
-    {r.inspection&&<Reachability51 {...{data,o,result:r,...link}}/>}
     {(hdb||r.pruning)&&<Hierarchy56 {...{data,o,result:r,palette,...link}}/>}
     {hdb&&<label>Display
       <select value={layer} data-density-layer="" onChange={e=>switchLayer(e.target.value)}>
@@ -244,11 +250,26 @@ export function DensityResults({data,result:r,o,fields,run,selected,onSelect,onP
       coreField:heat?o.coreField:settings.core,uniform:heat?r.radius:settings.radius??r.bandwidth,clustered:!heat||!!group}}
       activate={()=>switchLayer('core')} onClose={()=>popup(false)} setColor={tint} update={configure} style={settings}/>}
     <div className="d30-maps" onContextMenu={eligible?e=>{e.preventDefault();popup(true)}:undefined}>
+      {db&&<div className="d30-legend d30-choices" aria-label="DBScan Cluster Map legend">
+        <strong>DBScan Cluster Map ({r.groups.length} {r.groups.length===1?'cluster':'clusters'})</strong>
+        {o.method==='dbscan'&&<select aria-label="Display clusters or roles" value={roleView?'role':'cluster'} onChange={e=>showRoles(e.target.value==='role')}>
+          <option value="cluster">Unique Values · Cluster ID</option>
+          <option value="role">Core, Border and Noise</option>
+        </select>}
+        {roleView?['Core','Border','Noise'].map(name=>{
+          const fill=roleColor[name];
+          const ids=slots((g,i)=>densityRole(r,i)===name);
+          return <button key={name} data-density-role={name} disabled={!ids.length} onClick={e=>onSelect(ids,mode(e))}>
+            <i style={{background:fill}}/>{name} ({ids.length})</button>;
+        }):<>{cluster(r.noise,'Not Clustered',0)}{r.groups.map((ids,i)=>cluster(ids,String(i+1),i+1))}</>}
+      </div>}
       {r.points[0].length===2&&<section><h3>{score?score.name:group?'Cluster Map':heat?'Heat Map':o.source==='mds'?'MDS · V1s × V2s':hdb?'Cluster Map · input coordinates':'Clustering coordinates'}</h3>
-        <Points {...{data,result:r,layer,color,opacity,graph,show,settings,score,...link}}/></section>}
+        <Points {...{data,result:r,pointColors,layer,color,opacity,graph,show,settings,score,...link}}/></section>}
       {!heat&&(o.source==='mds'||o.source==='fields')&&<section><h3>{hdb?'Geographic locations':'Cluster Map'}</h3>
-        <Regions {...{data,values:score?.values??r.values,pointColors:score?.colors,mode,...link}}/></section>}
+        <Regions {...{data,values:score?.values??r.values,pointColors:score?.colors??pointColors,mode,...link}}/></section>}
     </div>
+    {r.borders&&<Borders94 key={r.groups.length} {...{data,o,result:r,mode,...link}}/>}
+    {r.inspection&&<Reachability51 {...{data,o,result:r,...link}}/>}
     {o.source==='mds'&&<Parallel {...{fields,result:r,data,selected:active,onSelect}}/>}
     {r.tree?.length>0&&<details className="d30-panel" open><summary>Mutual reachability · {r.tree.length} merges</summary>
       <Dendrogram {...link} result={{n:r.values.length,merges:r.tree,labels:r.values,k:r.groups.length}}
@@ -334,7 +355,7 @@ export function Density30({kind,data,run,onClose,selected,...link}){
       <button onClick={()=>link.onSelect([],'replace')}>Clear selection</button></div>
       {result?<DensityResults {...{data,o,fields,result,selected,run,...link}} recut={radius=>submit({...o,radius})} recompute={patch=>submit({...o,...patch})}/>:
         <p>{heat?'Uniform circles use the same units as the coordinates. Select a core distance field to vary the radius by observation.':
-          'Select an input and run to inspect the clusters. Noise is shown in gray. Select a cluster or brush the points to update linked views.'}</p>}
+          'Run to inspect the clusters. Select a legend class or brush the points to update linked views.'}</p>}
     </article>
   </div>;
 }

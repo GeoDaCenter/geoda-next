@@ -1,8 +1,8 @@
 import React,{useMemo,useState} from 'react';
 import {useMapBrush} from './Brush.jsx';
 
-const colors={Core:'#b73c51',Border:'#7951aa',Noise:'#2776ba',Pending:'#becbd4'};
-const role=(r,i)=>r.values[i]?(r.core[i]<=r.radius?'Core':'Border'):'Noise';
+export const colors={Core:'#b73c51',Border:'#7951aa',Noise:'#2776ba',Pending:'#becbd4'};
+export const role=(r,i)=>r.values[i]?(r.core[i]<=r.radius?'Core':'Border'):'Noise';
 const fmt=v=>Number(v.toFixed(4));
 const css=`
 .region21 .trace51 .t51-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px}

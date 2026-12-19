@@ -10,6 +10,7 @@ function View() {
       key={s.epoch}
       kind={s.kind}
       owner={s.owner}
+      record={(fields,options)=>window.study.record(s.epoch,fields,options)}
       state={s}
       send={(b) => window.study.brush(s.epoch, b)}
       query={(spec) => window.study.query(s.epoch, spec)}

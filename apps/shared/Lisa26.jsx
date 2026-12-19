@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useState} from 'react';
-import {useSeed128} from './Preferences128.jsx';
+import {useSeed128} from './useSeed128.js';
 import {Box86} from './Box86.jsx';
 import {Sensitivity58} from './Sensitivity58.jsx';
 import {Connected54} from './Connected54.jsx';

@@ -1,4 +1,5 @@
 import React,{useState,useEffect,useMemo,useRef} from 'react';
+import {Variables40} from './Variables40.jsx';
 import {Plot,style} from './Explore.jsx';
 import {groupOf,groupedFields} from './time20.mjs';
 
@@ -88,10 +89,15 @@ function Statistics({fit,v}) {
   </div>;
 }
 
-export function Scatter19({data,time,selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
+export function Scatter19({view,record,data,time,selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
   const fields=useMemo(()=>Object.keys(data.columns),[data.columns]);
-  const [names,setNames]=useState(()=>Array.from(new Set([data.x,data.y,...fields].filter(x=>fields.includes(x)))).slice(0,2));
-  const [v,set]=useState(initial), [menu,show]=useState(false);
+  const restored=view?.fields.every(f=>fields.includes(f));
+  const [names,setNames]=useState(()=>restored?view.fields:Array.from(new Set([data.x,data.y,...fields].filter(x=>fields.includes(x)))).slice(0,2));
+  const [v,set]=useState(()=>({...initial,...view?.options})), [menu,show]=useState(false);
+  const [picker,pick]=useState(restored?'':'initial');
+  useEffect(()=>{
+    if(names.length===2 && picker!=='initial')record?.(names,v);
+  },[names,v,picker]);
   const periods=groupedFields(fields,time).map(([key])=>groupOf(time,key)?.name||key);
   function axis(i,value) {
     const group=time?.groups.find(g=>g.name===value);
@@ -179,7 +185,10 @@ export function Scatter19({data,time,selected,onSelect,onPreview,onCancel,onClos
     data-standard={v.standard} data-shape={v.shape} onKeyDown={e=>{if(e.key==='Escape'&&menu){e.stopPropagation();show(false);}}}
     onContextMenu={e=>{e.preventDefault();show(true);}}>
     <style>{style+css}</style>
+    {picker&&<div className="m20"><Variables40 kind="SCATTER" data={data} columns={fields} initial={names}
+      apply={next=>{setNames(next);pick('')}} cancel={()=>picker==='initial'?onClose():pick('')}/></div>}
     <header className="xp-row"><b className="xp-title">Scatter Plot</b>
+      <button type="button" aria-label="Variable Settings" title="Variable Settings" onClick={()=>pick('edit')}>Variables…</button>
       {names.map((name,i)=>{
         const group=groupOf(time,name),title=i?'Y':'X';
         return <React.Fragment key={i}>

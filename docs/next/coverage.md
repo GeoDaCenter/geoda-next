@@ -6,7 +6,7 @@
 
 ## 资料与用途
 
-- [GeoDa Cheat Sheet](https://geodacenter.github.io/cheatsheet/) 用于登记工具入口、图标、变量个数和教程链接。索引页的内嵌表格尚未逐项核对。
+- [GeoDa Cheat Sheet](https://geodacenter.github.io/cheatsheet/) 用于登记工具入口、图标、变量个数和教程链接。[已整理 61 个教材目标及下一步验收任务](cheatsheet-plan.md)。
 - [Luc Anselin 第一卷 Exploring Spatial Data](https://lanselin.github.io/introbook_vol1/) 用于挑选从导入、探索、制图到空间关联的端到端复现任务。
 - [Luc Anselin 第二卷 Clustering Spatial Data](https://lanselin.github.io/introbook_vol2/) 用于整理聚类、空间约束、结果比较和解释的回归案例。
 

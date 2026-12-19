@@ -35,6 +35,14 @@ async function inspect51(action,arg){
     await wait(()=>!q('.trace51')&&q('[data-regional-setting=transform]').value==='raw');
     q('button[type=submit]').click();
     await wait(()=>q('.trace51')&&dots().length===9);
+    if(arg==='xy'){
+      const choice=q('[aria-label="Display clusters or roles"]');
+      await choose(choice,'role');
+      await wait(()=>all('[data-density-role]').length===3);
+      if(!all('[data-density-role]').every(el=>el.innerText.includes('(3)')))throw Error('DBSCAN role counts');
+      await choose(choice,'cluster');
+      await wait(()=>q('[data-density-group="0"]')?.innerText.includes('Not Clustered (3)'));
+    }
     return {maxmin:+q('[data-maxmin]').dataset.maxmin,radius:+q('[data-maxmin]').dataset.radius,degree:degree(),roles:roles(),
       clusters:dots().map(el=>+el.dataset.cluster),core:dots().map(el=>+el.dataset.core),
       edges:all('.trace51 [data-edge]').map(el=>[...el.dataset.edge.split(',').map(Number),+el.dataset.distance])};
@@ -118,6 +126,18 @@ async function core51(action,arg){
     await wait(()=>plane()&&all('[data-plane] [data-slot]').length===261);
     if(arg==='heat')return true;
     return JSON.parse(q('[data-density-summary]').dataset.densitySummary);
+  }
+  if(action==='bandwidth'){
+    await popup('radius');
+    await wait(()=>q('[aria-label="Bandwidth slider"]'));
+    const slider=q('[aria-label="Bandwidth slider"]');
+    const radius=Math.floor(Number(slider.max)*.4);
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(slider,String(radius));
+    slider.dispatchEvent(new Event('input',{bubbles:true}));
+    await wait(()=>+q('.heat51 input[type=number]').value===radius);
+    await apply();
+    await wait(()=>circles().length===261&&circles().every(c=>+c.dataset.radius===radius));
+    return true;
   }
   if(action==='field'){
     await popup('field');
@@ -218,6 +238,8 @@ async function visit51(h){
   const saved=await h.table(saved51);
   await h.open('heat30','Map');
   await core('run','heat');
+  await core('bandwidth');
+  await h.capture('heat-uniform');
   const restored=await core('field',true);
   const options=await core('options');
   await core('pick');

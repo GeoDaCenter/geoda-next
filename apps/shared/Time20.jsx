@@ -53,11 +53,12 @@ function Editor({state,query,onSelect}){
   const [name,rename]=useState(''),[draft,setDraft]=useState([]);
   const [labels,setLabels]=useState(time?.labels||[]);
   const [left,select]=useState([]),[row,mark]=useState(0),[group,pick]=useState('');
+  const [editing,editGroup]=useState('');
   const [filter,search]=useState('');
   const [busy,wait]=useState(false),[error,warn]=useState(''),[notice,info]=useState('');
   const [files,results]=useState();
   const groups=time?.groups||[];
-  const used=new Set([...groups.flatMap(g=>g.fields),...draft]);
+  const used=new Set([...groups.filter(g=>g.name!==editing).flatMap(g=>g.fields),...draft]);
   const available=columns.filter(c=>!used.has(c) && c.toLowerCase().includes(filter.trim().toLowerCase()));
   const current=groups.find(g=>g.name===group);
   const canGroup=!busy && draft.length>=2 && draft.length===labels.length && name.trim();
@@ -84,6 +85,12 @@ function Editor({state,query,onSelect}){
     const next=[...draft];
     [next[row+d],next[row]]=[next[row],next[row+d]];
     setDraft(next);mark(row+d);
+  }
+  function commitGroup(){
+    const next={name:name.trim(),fields:draft};
+    return define(editing?groups.map(g=>g.name===editing?next:g):[...groups,next],()=>{
+      pick(next.name);editGroup('');setDraft([]);rename('');mark(0);select([]);
+    });
   }
   async function define(nextGroups,after){
     wait(true);warn('');info('');
@@ -125,7 +132,7 @@ function Editor({state,query,onSelect}){
         <button aria-label="Return variable" disabled={!draft.length||busy} onClick={remove}>&lt;</button>
       </div>
       <section>
-        <details><summary>New Group Details</summary><p>Group fields in chronological order. All groups share the same time labels.</p></details>
+        <details><summary>{editing?'Edit Group Details':'New Group Details'}</summary><p>Group fields in chronological order. All groups share the same time labels.</p></details>
         <label>Group name<input type="text" aria-label="Group name" value={name} onChange={e=>rename(e.target.value)}/></label>
         <small>{draft.length}{time?' / '+labels.length:''} variables to include</small>
         <div className="t20-list">
@@ -144,20 +151,23 @@ function Editor({state,query,onSelect}){
         </div>
       </section>
       <div>
-        <button aria-label="Create group" className="primary" disabled={!canGroup} onClick={()=>define(
-          [...groups,{name:name.trim(),fields:draft}],()=>{
-            pick(name.trim());setDraft([]);rename('');mark(0);
-          })}>&gt;</button>
-        <button aria-label="Ungroup variable" disabled={!current||busy} onClick={()=>define(
+        <button aria-label={editing?'Update group':'Create group'} className="primary" disabled={!canGroup} onClick={commitGroup}>&gt;</button>
+        <button aria-label="Ungroup variable" disabled={!current||busy||!!editing} onClick={()=>define(
           groups.filter(g=>g!==current),()=>{
             pick('');setDraft([]);rename('');mark(0);
           })}>&lt;</button>
       </div>
       <section>
         <details><summary>Grouped Variables</summary><p>Choose the left arrow to ungroup. This preserves all source fields.</p></details>
-        <select size={7} aria-label="Grouped Variables" value={group} onChange={e=>pick(e.target.value)}>
+        <select size={7} aria-label="Grouped Variables" disabled={!!editing} value={group} onChange={e=>pick(e.target.value)}>
           {groups.map(g=><option key={g.name}>{g.name}</option>)}
         </select>
+        {editing?<div className="t20-row">
+          <button disabled={!canGroup} onClick={commitGroup}>Apply changes</button>
+          <button disabled={busy} onClick={()=>{editGroup('');rename('');setDraft([]);mark(0);select([]);setLabels(time.labels)}}>Cancel</button>
+        </div>:<button disabled={!current||busy||!!draft.length} onClick={()=>{
+          editGroup(current.name);rename(current.name);setDraft(current.fields.slice());select([]);mark(0);
+        }}>Edit group…</button>}
         {current && <div className="t20-list">
           {current.fields.map((f,i)=><p key={i}><b>{time.labels[i]}</b> · {f}</p>)}
         </div>}

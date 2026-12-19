@@ -3,16 +3,6 @@ import {defaults128,read128,save128,observe128,ranges128} from './preferences128
 
 import {ToolbarAppearance,useToolbarIcons,saveToolbarIcons} from './ToolbarIcons.jsx';
 
-function local(o){
-  return {fixed:o.fixed,seed:String(o.seed),ranges:String(ranges128(o))};
-}
-export function useSeed128(){
-  const [s,change]=useState(()=>local(read128()));
-  useEffect(()=>observe128(o=>change(local(o))),[]);
-  const edit=patch=>change(prev=>({...prev,...patch}));
-  return {...s,fix:fixed=>edit({fixed}),setSeed:seed=>edit({seed}),setRanges:ranges=>edit({ranges})};
-}
-
 export function Preferences128({state,onClose}){
   const appearance=useToolbarIcons();
   // A click can arrive before the first passive effect. Keep unsaved choices

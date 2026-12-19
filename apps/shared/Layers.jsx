@@ -52,7 +52,7 @@ function Opacity({ value, disabled, commit }) {
 
 // Project order is bottom to top. List the frontmost layer first, but keep
 // option values in project order. Only the active layer drives plots/table.
-export function Layers({ project, theme, onTheme, onEdit, counts, neighborCount, onChange, onAdd, onInvert, mapStatus, selectionCount = mapStatus }) {
+export function Layers({ children, project, theme, onTheme, onEdit, counts, neighborCount, onChange, onAdd, onInvert, mapStatus, selectionCount = mapStatus }) {
   const [settings,setSettings]=useState(false);
   const drawer=useRef(null);
   const desktop=!!window.geo;
@@ -134,6 +134,7 @@ export function Layers({ project, theme, onTheme, onEdit, counts, neighborCount,
       <div className="map-head">Layers &amp; style<button type="button" onClick={()=>drawer.current.hidePopover()}>Done</button></div>
       {desktop&&toolbar}
       <ThemeControls part="map" theme={theme} onChange={onTheme} onEdit={onEdit}/>
+      {children}
       {current.epsg>0&&project.activeWeights&&<NeighborControls key={index+':'+project.activeWeights}
         project={project} count={neighborCount} change={change}/>}
       {layers.length>1&&settings&&<LayerSettings {...{project,counts,selectionCount,onChange}} close={()=>setSettings(false)}/>}

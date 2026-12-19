@@ -3,7 +3,7 @@ import React, { memo, useLayoutEffect, useRef, useState } from 'react';
 import { groupGrid } from './time20.mjs';
 import { gridSort, gridTop, arrangeColumns, moveColumn, resizeColumn, size } from './Grid17.mjs';
 import { ColumnDialog, WidthHandle } from './Grid17.jsx';
-import { displayValue, variableTools } from './Variable17.mjs';
+import { displayValue, variableTools, typeNames } from './Variable17.mjs';
 import { VariableDialog } from './Variable17.jsx';
 import { ShapeDialog } from './Shape17.jsx';
 import { SelectionButton } from './SelectionTool.jsx';
@@ -35,9 +35,47 @@ function columnOrder({ columns, items, sourceColumns = columns.length }, x, y, s
   return [...new Set([...first, ...columns.keys()])];
 }
 
+// Keep the original key and source column even if the visible order changes.
+function CellInput({cell,close,apply}) {
+  const input=useRef(),pending=useRef(false),cancelled=useRef(false);
+  const [error,warn]=useState('');
+  useLayoutEffect(()=>{input.current.focus();input.current.select()},[]);
+  async function save(missing=false){
+    const el=input.current;
+    if(pending.current||cancelled.current||!el)return;
+    const value=missing?null:el.value;
+    if(!missing&&value===String(cell.value??''))return close();
+    pending.current=true;
+    el.readOnly=true;
+    try{
+      await apply({action:'cell',field:cell.field,key:cell.key,input:value});
+      close();
+    }catch(e){
+      pending.current=false;
+      el.readOnly=false;
+      warn(e.message||String(e));el.focus();el.select();
+    }
+  }
+  const hint='Enter to save · Esc to cancel · Ctrl+Delete to set missing';
+  return <><input ref={input} data-edit-cell="" aria-label={'Edit '+cell.field+' · '+cell.key}
+    aria-invalid={!!error} defaultValue={cell.value??''} title={hint} placeholder="Missing"
+    onBlur={()=>{if(!error)save()}} onChange={()=>warn('')}
+    onClick={e=>e.stopPropagation()} onDoubleClick={e=>e.stopPropagation()}
+    onKeyDown={e=>{
+      e.stopPropagation();
+      if(e.nativeEvent.isComposing||pending.current)return;
+      if(e.key==='Escape'){cancelled.current=true;close()}
+      else if(e.key==='Enter')save();
+      else if((e.ctrlKey||e.metaKey)&&e.key==='Delete')save(true);
+      else return;
+      e.preventDefault();
+    }}/>
+    {error&&<span className="cell-problem" role="alert">{error}</span>}</>;
+}
+
 // A brush changes flags but normally leaves the visible attribute values intact.
 const Cells = memo(
-  function Cells({ values, order, widths, variables, sourceColumns }) {
+  function Cells({ values, order, widths, variables, sourceColumns, editor }) {
     return order.map((index) => {
       const value = values[index];
       const diagnostic = index >= sourceColumns;
@@ -52,12 +90,12 @@ const Cells = memo(
           className={value == null ? 'missing' : typeof value}
           title={String(value ?? 'Missing')}
         >
-          {label == null ? '—' : String(label)}
+          {editor?.index===index?editor.node:label == null ? '—' : String(label)}
         </td>
       );
     });
   },
-  (a, b) => a.order === b.order && a.widths === b.widths && a.variables === b.variables && a.values.every((v, i) => v === b.values[i])
+  (a, b) => a.editor === b.editor && a.order === b.order && a.widths === b.widths && a.variables === b.variables && a.values.every((v, i) => v === b.values[i])
 );
 
 export function Grid({ stats, client }) {
@@ -150,6 +188,9 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
   const dragged = useRef(null);
   const [variable,setVariable] = useState(null);
   const activeCell = useRef(null);
+  const [inline,editInline]=useState(null);
+  const pickTimer=useRef();
+  useLayoutEffect(()=>()=>clearTimeout(pickTimer.current),[query,epoch,rev]);
   const [shape,setShape] = useState(null);
   const [columnDialog, setColumnDialog] = useState(null);
 
@@ -266,17 +307,20 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
       .map((item) => item.key);
     client.send({ op: 'rows', epoch, base: page.rev, mode, keys });
   }
-  function editCell(row, index) {
+  function editCell(row, index, dialog=false) {
     if (ready && client.apply && index != null && index < sourceColumns) {
       const item = items[row];
-      setVariable({action:'cell',index,key:item.key,value:item.values[index]});
+      clearTimeout(pickTimer.current);
+      const cell={action:'cell',index,key:item.key,field:columns[index],value:item.values[index]};
+      if(dialog)setVariable(cell);
+      else editInline(cell);
     }
   }
   function navigate(event, index) {
     const row = event.currentTarget;
     if (event.key === 'ArrowDown') row.nextElementSibling?.focus();
     else if (event.key === 'ArrowUp') row.previousElementSibling?.focus();
-    else if (event.key === 'F2') editCell(index,activeCell.current ?? orderIds.find(i=>i<sourceColumns));
+    else if (event.key === 'F2') editCell(index,activeCell.current ?? orderIds.find(i=>i<sourceColumns),event.shiftKey);
     else if (event.key === 'Enter' || event.key === ' ') choose(event, index);
     else return;
     event.preventDefault();
@@ -431,10 +475,16 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
                       }}
                       title={'Sort by '+field+' · Drag or Ctrl+Shift+←/→ to move · Right-click for Columns'}
                     >
-                      {field === x || field === y ? <small>{field === x ? 'X' : 'Y'}</small> : null}
                       <span>{grouped.names[index]}</span>
                       <i aria-hidden="true">{sort === index ? (desc ? '↓' : '↑') : '↕'}</i>
                     </button>
+                    {client.apply&&index<sourceColumns&&page.variables?.[index]&&<button
+                      type="button" className="field-type" data-edit-type={field}
+                      aria-label={'Change type of '+field}
+                      title={typeNames[page.variables[index].format.kind]+' · Change type or edit properties'}
+                      onClick={()=>tableAction('properties',index)}>
+                      {{number:'1.2',integer:'123',text:'Abc',datetime:'Date',bool:'T/F',unknown:'?'}[page.variables[index].format.kind]}
+                    </button>}
                     <WidthHandle name={field} resize={width=>resize(index,width)}/>
                   </th>
                 );
@@ -458,7 +508,10 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
                 onClick={(event) => {
                   const col=event.target.dataset.cellIndex;
                   if(col!=null) activeCell.current=Number(col);
-                  if(event.detail<2) choose(event,index);
+                  if(col!=null&&client.apply&&event.detail>0&&!event.shiftKey&&!event.altKey&&!event.ctrlKey&&!event.metaKey){
+                    clearTimeout(pickTimer.current);
+                    if(event.detail===1)pickTimer.current=setTimeout(()=>choose(event,index),250);
+                  }else if(event.detail<2)choose(event,index);
                 }}
                 onDoubleClick={event=>{
                   const col=event.target.dataset.cellIndex;
@@ -470,7 +523,9 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
                   data-rank={showRanks?start+index+1:undefined}>
                   {key}
                 </th>
-                <Cells values={values} order={orderIds} variables={page.variables} widths={layout.widths} sourceColumns={sourceColumns} />
+                <Cells editor={inline?.key===key?{index:inline.index,node:<CellInput key={inline.index} cell={inline}
+                  apply={variable=>client.apply({epoch,variable})} close={()=>editInline(v=>v===inline?null:v)}/>} : null}
+                  values={values} order={orderIds} variables={page.variables} widths={layout.widths} sourceColumns={sourceColumns} />
               </tr>
             ))}
           </tbody>

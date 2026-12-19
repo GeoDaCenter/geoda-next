@@ -14,7 +14,7 @@ import { CsvDialog } from '../shared/Csv.jsx';
 import { Layers } from '../shared/Layers.jsx';
 import { Spatial } from '../shared/Spatial.jsx';
 import { Grid } from '../shared/Grid.jsx';
-import { Legend, ThemeControls } from '../shared/Theme.jsx';
+import { Legend, OverviewVariables } from '../shared/Theme.jsx';
 import {mapEdit} from '../shared/Map33.jsx';
 import {MapImage33} from '../shared/MapImage33.jsx';
 import { database, convertSpatial, packageFile, readTable, projectFile } from './database.js';
@@ -79,6 +79,7 @@ function Workspace({ core, initial, ready }) {
   const recoveries = useRef(0);
   const drawn = useRef();
   const studyProbe = useRef();
+  const studyWindows=useRef(),restore=useRef();
   const report = (e) => setError(e.message || String(e));
   function apply(result, inputSeq) {
     if (!result) return;
@@ -130,7 +131,9 @@ function Workspace({ core, initial, ready }) {
           edit.geojson = '';
         }
         if (opening.current || latest.current.epoch !== epoch) throw Error('The active layer changed.');
-        apply(await core.command({op:'applydata',epoch,edit,layer}));
+        const result=await core.command({op:'applydata',epoch,edit,layer});
+        if(edit.variable)restore.current={epoch:result.epoch,views:studyWindows.current?.()||[]};
+        apply(result);
       },
       selectSlots({epoch, base, mode, slots}) {
         if (latest.current.epoch !== epoch || latest.current.rev !== base) return;
@@ -208,7 +211,8 @@ function Workspace({ core, initial, ready }) {
     if(saving||opening.current)return;
     setSaving(true);
     try {
-      const bytes = await projectFile({text:await saveProject()});
+      const views=studyWindows.current?.()||[];
+      const bytes = await projectFile({text:await saveProject(),views});
       const url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
       const link = document.createElement('a');
       link.href = url;
@@ -285,11 +289,14 @@ function Workspace({ core, initial, ready }) {
     try {
       if (files.length === 1 && /\.(gpkg|fgb|gml)$/i.test(files[0].name))
         files = [await convertSpatial(files[0])];
+      let views=[];
       if(files.length===1&&/\.gda$/i.test(files[0].name)){
         if(add)throw Error('Open projects separately.');
-        files=[await projectFile({file:files[0]})];
+        const workspace=await projectFile({file:files[0]});
+        files=[workspace.file];views=workspace.views;
       }
       const opened=await core.open(files, options, add, classic);
+      restore.current={epoch:opened.epoch,views};
       apply(opened);
       if(source)recent.remember(source,opened.scene.project);
       setError('');
@@ -500,7 +507,7 @@ function Workspace({ core, initial, ready }) {
     dismiss(el);
     if(view===2 || opening.current || gesture.current) return;
     const r=el.getBoundingClientRect();
-    setBrushMenu({el,shape:el.dataset.selectionShape || 'rectangle',map:isMap(view),
+    setBrushMenu({el,overview:view===1,shape:el.dataset.selectionShape || 'rectangle',map:isMap(view),
       pointLayer:project.pointLayer,mapStyle:theme.mapStyle,
       activeWeights:project.activeWeights,neighbors:project.neighbors,x:e.clientX || r.left+8,y:e.clientY || r.top+8});
   }
@@ -517,7 +524,7 @@ function Workspace({ core, initial, ready }) {
       window.dispatchEvent(new CustomEvent('geoda-selection',{detail:id}));
     } else if(id==='invert') command({op:'invert'});
     else if(id==='background') editLayer({action:id,index:0,value:!project.background});
-    else if(Object.hasOwn(rateTools,id)||Object.hasOwn(mapTools,id)||['heat30','connectivity','neighbors','neighborColors','mapType','saveCategories','editCategories','statusBar','outlineVisible','mapBoundary','baseOptions','legendOptions','saveImage','copyImage'].includes(id))
+    else if(Object.hasOwn(rateTools,id)||Object.hasOwn(mapTools,id)||['overviewVariables','heat30','connectivity','neighbors','neighborColors','mapType','saveCategories','editCategories','statusBar','outlineVisible','mapBoundary','baseOptions','legendOptions','saveImage','copyImage'].includes(id))
       window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:id}));
   }
   const retained = useRef(new Map());
@@ -708,7 +715,8 @@ function Workspace({ core, initial, ready }) {
           onOpen={(entry='sample')=>setPicker(entry)}
           onEncode={()=>choose(true,'csv')}
           saving={saving} onSave={download}
-          key={'views-' + epoch}
+          key={'views-' + epoch} snapshot={studyWindows}
+          restored={restore.current?.epoch===epoch?restore.current.views:[]}
           state={{
             probe: Boolean(ready),
             epoch,
@@ -795,11 +803,7 @@ function Workspace({ core, initial, ready }) {
           <strong>
             {selected.length.toLocaleString()} / {rowCount.toLocaleString()} selected
           </strong>
-          <span>Selected OLS &nbsp;{Number.isFinite(s[6]) ? s[6].toFixed(4) : '—'}</span>
         </div>
-      </div>
-      <div className="tools" inert={loading || !!csv}>
-        <ThemeControls part="axes" theme={theme} onEdit={openCategories} onChange={(settings) => command({ op: 'theme', ...settings })} />
       </div>
       <div inert={loading || !!csv}>
         <MapImage33 key={epoch} epoch={epoch} request={async()=>
@@ -831,7 +835,7 @@ function Workspace({ core, initial, ready }) {
                 {
                   [
                     mapDisabled || theme.field,
-                    theme.y + ' × ' + theme.x,
+                    theme.y + ' × ' + theme.x + (Number.isFinite(s[6])?' · Selected OLS '+s[6].toFixed(4):''),
                     theme.x + ' · 8 bins',
                     analysis &&
                       analysis.config.field +
@@ -922,6 +926,7 @@ function Workspace({ core, initial, ready }) {
           <Grid key={epoch} stats={stats} client={table} />
         </div>
       </div>
+      <OverviewVariables theme={theme} onChange={settings=>command({op:'theme',...settings})}/>
       {brushMenu && <BrushMenu menu={brushMenu} close={()=>setBrushMenu(null)} choose={chooseBrush}/>}
       <div className="hintbar">
         <span>

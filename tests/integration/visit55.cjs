@@ -70,6 +70,15 @@ async function exercise55(task){
     await wait(()=>+q('[data-cut]').dataset.cut===i,'cut '+i);
   }
   await read('zscore-ward-euclidean-8');
+  await click('[data-tree-expand]');
+  await click('[data-tree-summary]');
+  await wait(()=>all('[data-tree-group]').length===8,'summary reflects cut');
+  const sizes=all('[data-tree-groups] tbody tr').map(row=>+row.cells[1].textContent);
+  if(sizes.reduce((a,b)=>a+b,0)!==77)throw Error('Lost dendrogram observations');
+  await click('[data-tree-group="1"]');
+  await wait(()=>+root().dataset.count===sizes[0],'tree summary linked selection');
+  await click('[data-tree-chart]');
+  await click('[data-tree-expand]');
   await set('#model-k','5');
   await set('#hierarchy-linkage','complete');
   await set('#hierarchy-distance','manhattan');
@@ -99,6 +108,8 @@ async function visit55(h){
   const compare=await h.study(exercise55,'compare');
   compare.keys=await h.selected(compare.selected);
   await h.capture('compare-cut');
+  await h.study(()=>document.querySelector('[data-tree-expand]').click());
+  await h.capture('dendrogram');
   await h.close();
   return {passed:true,seven,compare};
 }

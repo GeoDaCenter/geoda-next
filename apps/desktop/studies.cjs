@@ -31,6 +31,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
         owner: v.id,
         kind: v.kind,
         facet: v.facet,
+        savedView:v.savedView,
         ...(['weights22','categories','HISTOGRAM','timeEditor','timePlayer','pcp','bubble','conditional'].includes(v.kind)?{theme:s.theme}:
           s.theme.time?{theme:{time:s.theme.time}}:{}),
         ...(v.kind==='HISTOGRAM'?{legendCounts:s.legendCounts}:{}),
@@ -46,7 +47,21 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
       brush: { base: '0', mode: 'replace', phase: 'cancel', slots: [], owner: v.id },
     });
   }
-  function open(kind, facet) {
+  const {viewState}=require('../shared/view-state.cjs');
+  ipcMain.on('study-settings',(e,epoch,fields,options)=>{
+    const v=find(e);
+    if(!v||v.epoch!==epoch||state()?.epoch!==epoch)return;
+    v.savedView=viewState(v.kind,fields,options);
+    if(v.savedView)v.win.setTitle(labels[v.kind]+' · '+fields.join(' × ')+' · '+state().name);
+  });
+  function snapshot(){
+    return [...views.values()].filter(v=>v.savedView&&!v.win.isDestroyed()).map(v=>{
+      const area=screen.getDisplayMatching(v.win.getBounds()).workArea;
+      const {x,y,width,height}=v.win.getNormalBounds();
+      return {...v.savedView,rect:{x:x-area.x,y:y-area.y,width,height}};
+    });
+  }
+  function open(kind, facet, savedView) {
     if (kind === 'conditional' && !Object.hasOwn(conditional, facet)) return;
     if (!state() || !Object.hasOwn(labels, kind) || !toolbar()) return;
     if (kind === 'spatial-open') return click(kind);
@@ -68,7 +83,13 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
         sandbox: true,
       },
     });
-    const v = { id: win.webContents.id, win, kind, facet, epoch: state().epoch };
+    if(savedView?.rect){
+      const r=savedView.rect,w=Math.min(area.width,Math.max(680,Math.round(r.width))),
+        h=Math.min(area.height,Math.max(420,Math.round(r.height)));
+      win.setBounds({x:area.x+Math.max(0,Math.min(area.width-w,Math.round(r.x))),
+        y:area.y+Math.max(0,Math.min(area.height-h,Math.round(r.y))),width:w,height:h});
+    }
+    const v = { id: win.webContents.id, win, kind, facet, savedView, epoch: state().epoch };
     views.set(v.id, v);
     if (views.size === 1) send({ op: 'subscribe', enabled: true });
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -241,7 +262,8 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
         { type:'separator' },
         tool('Merge…','merge'), tool('Aggregate','group'), tool('Calculator','calculate'), tool('SQL Editor','sql'),
       ] },
-      { label: 'Map', submenu: [{ label: 'Map', id:'new-map', click: newMap },
+      { label: 'Map', submenu: [{ label: 'Map', id:'new-map', click: ()=>open('mapView') },
+        {label:'Duplicate overview map',id:'duplicate-map',click:newMap},
         ...Object.entries(methods18).map(([method,label])=>!method.startsWith('geo')?
           {label,id:'map-'+method,click:()=>open('categories',{method,k:method==='unique'?5:6})}:
           {label,submenu:Array.from({length:9},(_,i)=>({label:String(i+2),id:'map-'+method+'-'+(i+2),
@@ -253,7 +275,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
         {label:'Save Categories',id:'map-categories-save',click:()=>open('categories','save')},
         {label:'Heat Map',id:'heat30',click:()=>open('heat30')},
         ...legacy('Map'),
-        ...items(maps),
+        ...items(Object.fromEntries(Object.entries(maps).filter(([id])=>id!=='mapView'))),
         ...Object.entries(geometry).map(([kind,{label,actions}])=>({label,submenu:Object.entries(actions).map(
           ([action,text])=>({label:text,id:'map-'+kind+'-'+action,click:()=>open(kind,action)})
         )})),
@@ -284,7 +306,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
     Menu.setApplicationMenu(appMenu);
   }
   return {
-    views,
+    views, snapshot,
     open,
     mapImage(epoch,win) {
       return new Promise((resolve,reject)=>{

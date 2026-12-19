@@ -139,9 +139,9 @@ module.exports = function database(send, state) {
     directories.add(directory);
     return {target:path.join(directory,'snapshot.gdan'),cleanup:()=>remove(directory)};
   }
-  async function project(source,target,save=false){
+  async function project(source,target,save=false,views){
     const worker=start();
-    try{return await worker.request({op:'project',source,target,save})}
+    try{return await worker.request({op:'project',source,target,save,views})}
     finally{worker.stop()}
   }
   return {...db, stageProject, project, stageLayer, convert, packageFile, tableFile,

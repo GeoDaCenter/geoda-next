@@ -93,7 +93,10 @@ export function HeatMenu51({data,heat,style:settings,update,onClose,show,setShow
         </select>
       </label>}
     </>}
-    {page==='radius'&&<label>Specify Bandwidth<input type="number" min={0} step="any"
+    {page==='radius'&&<label>Specify Bandwidth
+      <input aria-label="Bandwidth slider" type="range" min={0} max={Math.max(1,2*uniform,+bandwidth||0)} step="any"
+        value={bandwidth||0} onChange={e=>change(e.target.value)}/>
+      <input type="number" min={0} step="any"
       value={bandwidth} onChange={e=>change(e.target.value)}/></label>}
     {page==='opacity'&&<label>Transparency · {Math.round(100*transparency)}%
       <input type="range" min={0} max={1} step=".01" value={transparency} onChange={e=>adjust(+e.target.value)}/></label>}

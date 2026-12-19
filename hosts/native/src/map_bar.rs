@@ -21,7 +21,7 @@ const STEP: f32 = 30.;
 pub fn height(kind: Kind) -> f32 {
     static ENABLED: OnceLock<bool> = OnceLock::new();
     if kind == Kind::Map && *ENABLED.get_or_init(|| crate::enabled("GEODA_MAP_BAR")) {
-        34.
+        58.
     } else {
         0.
     }
@@ -108,6 +108,29 @@ pub fn paint(pix: &mut Pixmap, dpi: f32, data: &Data, base: &crate::Base) {
             }
         }
     }
+    // Use the same assignments, display order and labels as Layers & style.
+    // Keep the full legend there when a wide range of classes will not fit.
+    rect(pix, 0., 34., width, 24., [255, 255, 255]);
+    if let Some(entries) = colors["legend"].as_array() {
+        let mut x = 9.;
+        let mut labels = Vec::new();
+        for j in 0..entries.len() {
+            let i = colors["mapStyle"]["order"][j].as_u64().unwrap_or(j as u64) as usize;
+            let Some(entry) = entries.get(i) else { continue };
+            let title = format!("{} ({})", entry["label"].as_str().unwrap_or(""), entry["count"]);
+            let step = 25. + title.chars().count() as f32 * 6.9;
+            if x + step > width - 24. {
+                labels.push((x, 50., format!("+{}", entries.len()-j)));
+                break;
+            }
+            if let Some(rgb) = entry["color"].as_str().and_then(|s| u32::from_str_radix(s.trim_start_matches('#'),16).ok()) {
+                rect(pix,x,40.,11.,11.,[(rgb>>16) as u8,(rgb>>8) as u8,rgb as u8]);
+            }
+            labels.push((x+15.,50.,title));
+            x += step;
+        }
+        base.text(pix,labels,dpi);
+    }
     let source = if data.basemap() && base.has_frame(data.camera) {
         "  ·  OpenFreeMap  ·  © OpenMapTiles  ·  © OpenStreetMap contributors"
     } else if data.basemap() {
@@ -136,5 +159,6 @@ fn toolbar_targets_do_not_overlap_the_map() {
     let mut pix = Pixmap::new(960, 320).unwrap();
     paint(&mut pix, 2., &d, &crate::Base::load(&d));
     assert_eq!(pix.pixel(25, 63).unwrap().red(), 0);
-    assert_eq!(pix.pixel(25, 68).unwrap().alpha(), 0);
+    assert_eq!(pix.pixel(25, 68).unwrap().alpha(), 255);
+    assert_eq!(pix.pixel(25, 116).unwrap().alpha(), 0);
 }

@@ -88,6 +88,12 @@ export function leafSlots(tree,[left,top,right,bottom],height){
 }
 export function Dendrogram({result:r,keys,selected,onSelect,onPreview,onCancel,onCut,dot,highlight,mode,distanceCut,onDistance}){
   const {n,merges,labels}=r;
+  const [expanded,expand]=useState(false),[summary,summarize]=useState(false);
+  const membership=useMemo(()=>{
+    const groups=new Map();
+    labels.forEach((id,i)=>{if(!groups.has(id))groups.set(id,[]);groups.get(id).push(i)});
+    return [...groups].sort(([a],[b])=>a-b);
+  },[labels]);
   const tree=useMemo(()=>wardTree({n,merges,labels}),[n,merges,labels]);
   const drag=useRef(null);
   const height=Math.max(215,tree.leaves*5.5);
@@ -120,12 +126,29 @@ export function Dendrogram({result:r,keys,selected,onSelect,onPreview,onCancel,o
   }
   return <>
     <h3>Dendrogram</h3>
+    <div data-tree-view="" style={expanded?{position:'absolute',inset:0,zIndex:14,background:'white',padding:18,overflow:'auto'}:undefined}
+      onKeyDown={e=>{if(e.key==='Escape'&&expanded){e.stopPropagation();expand(false)}}}>
+    <div style={{display:'flex',alignItems:'center',gap:6,flexWrap:'wrap',paddingBottom:6}}>
+      <button type="button" data-tree-chart="" aria-pressed={!summary} onClick={()=>summarize(false)}>Dendrogram</button>
+      <button type="button" data-tree-summary="" aria-pressed={summary} onClick={()=>summarize(true)}>Summary</button>
+      <span style={{marginLeft:'auto'}}>{r.k} clusters · {selected.size} / {n} selected</span>
+      <button type="button" data-tree-expand="" aria-pressed={expanded} onClick={()=>expand(!expanded)}>{expanded?'Restore':'Expand'}</button>
+    </div>
+    {summary?<table data-tree-groups="" style={{width:'100%'}}>
+      <thead><tr><th>Cluster</th><th>Observations</th><th>Selected</th><th>Share</th></tr></thead>
+      <tbody>{membership.map(([id,ids])=><tr key={id}>
+        <td><button type="button" data-tree-group={id} onClick={e=>onSelect(ids,mode(e))}>
+          <span style={{color:dot(id)}}>■</span> {id||'Not Clustered'}</button></td>
+        <td>{ids.length}</td><td>{ids.filter(i=>selected.has(i)).length}</td>
+        <td>{(100*ids.length/n).toFixed(1)}%</td>
+      </tr>)}</tbody>
+    </table>:<>
     {tree.leaves<n && <p>Showing the top {tree.edges.length} merges. Each rectangle represents a branch.</p>}
     {distance&&<p>Drag the dashed cutoff to recalculate clusters · ε {current.toFixed(4)}</p>}
     {interactive && <p>Drag the dashed cut line or change Number of Clusters. Brush the rectangles on the right or click a branch.</p>}
     {!r.cuts?.length && r.options && <p>Choose the number of clusters and run again to change this cut.</p>}
     <svg className="md-tree" {...brush.bind} viewBox={'0 0 500 '+(height+20)}
-      style={{...brush.bind.style,maxHeight:Math.min(900,height+60)}} aria-label="Select a branch">
+      style={{...brush.bind.style,maxHeight:expanded?'none':Math.min(900,height+60),height:expanded?'max(68vh,'+Math.min(height,3500)+'px)':undefined}} aria-label="Select a branch">
       {tree.edges.map(({left,right,parent},i)=>{
         const edge=node=>{
           const active=prefix[node.after]>prefix[node.first];
@@ -164,5 +187,7 @@ export function Dendrogram({result:r,keys,selected,onSelect,onPreview,onCancel,o
         <title>{distance?'Distance '+current:'Cut at '+r.k+' clusters'}</title>
       </g>}
     </svg>
+    </>}
+    </div>
   </>;
 }

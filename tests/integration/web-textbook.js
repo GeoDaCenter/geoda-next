@@ -49,6 +49,7 @@ async function run(ctx){
     async open(cmd,section){
       await ctx.settled();
       await click(section,cmd,cmd.startsWith('conditional-')?'conditional':undefined);
+      if(cmd==='SCATTER')await require('./scatter-settings.cjs')();
     },
     async closeAfterSave(){
       if(q('.floating'))q('.floating button[title="Close window"]').click();

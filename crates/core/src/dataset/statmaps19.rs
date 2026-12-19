@@ -421,6 +421,7 @@ pub(crate) fn run(
             Ok(json!({"keys":ds.keys,"fields":numeric,"integer":integer}))
         }
         "outlines" => preview(ds, "centroid", &json!({"epsg":4326})),
+        "mapView" => compare34::single(ds, fields, options),
         "compare" => compare34::compare(ds, fields, options),
         "colocation" => category(ds, fields),
         "movie" => movie(ds, fields, options["descending"].as_bool().unwrap_or(false)),

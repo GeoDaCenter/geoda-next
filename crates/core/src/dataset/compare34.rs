@@ -13,6 +13,15 @@ fn classify(ds: &Dataset, field: &str, style: &str) -> Result<Theme, String> {
     Theme::new(ds, field, field, field, method, k)
 }
 
+pub(super) fn single(ds: &Dataset, fields: &[String], options: &Value) -> Result<Value, String> {
+    let [name] = fields else {
+        return Err("Choose a map variable".into());
+    };
+    let theme = classify(ds, name, options["style"].as_str().unwrap_or("geoquantile"))?;
+    Ok(json!({"legend":theme.metadata()["legend"], "classes":theme.assignments(),
+        "values":field(ds,name)?}))
+}
+
 // Vol I §6.2.1. Class indices are local to each field, so a missing
 // category on one axis does not shift the cut points on the other axis.
 pub(super) fn compare(ds: &Dataset, fields: &[String], options: &Value) -> Result<Value, String> {

@@ -4,6 +4,13 @@
 
 主工具栏默认使用 Modern 图标，25 个按钮的顺序和分组与原版 GeoDa 一致。对照参考书插图时，在偏好设置的 **Main toolbar icons** 选择 **Classic** 并点击 **Apply**。Mac 用 ⌘, 打开偏好设置，Web 用 **File → Preferences**。图标偏好保存在本机，随项目分享的文件不含此设置。
 
+## 窗口和表格
+
+- 打开新的 Scatter Plot 或 New Map… 时单独选择变量。要修改启动时的默认图组，在初始散点图上右键选择 **Overview Variables…**。初始散点图和直方图仍共享这套设置。
+- 项目可恢复最多 16 个独立散点图、直方图、箱线图、单变量地图或对比地图窗口。新地图使用独立分类和图例。底图设置仍在初始地图窗口。树状图、密度图等分析窗口需要重新打开。
+- 双击属性表单元格或按 F2 开始编辑。Enter 或移开焦点提交，Esc 取消，Ctrl 或 ⌘ 加 Delete 设为缺失。Shift+F2 打开编辑对话框。点击列头类型标志修改字段类型。用 Save 将修改保存到项目。
+- Time Editor 右栏选择已有组，点 **Edit group…** 修改。层次聚类的 **Summary** 显示各类人数。DBSCAN 图例可切换类别和核心点、边界点、噪声。热图菜单支持带宽滑块。
+
 ## 第一堂课
 
 1. 桌面端打开 **GeoDa Next 0.1 Teaching Preview.app**。Web 端在试用包目录运行 `python3 -m http.server 4173 --bind 127.0.0.1 --directory Web`，访问 本机页面 `http://127.0.0.1:4173/`。第一次加载请保持服务开启，等浏览器缓存完成。

@@ -21,14 +21,14 @@ async function using(file,readOnly,use){
 
 // Only the private staging copy is attached. Never replay a sidecar WAL or
 // open a project-supplied filename. Rename after a full readback succeeds.
-async function project({source,target,save}){
+async function project({source,target,save,views}){
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'workspace-'));
   const file=path.join(dir,'project.duckdb');
   try{
     const stat=await fs.stat(source);
     if(!stat.isFile()||stat.size>format.maxFile)throw Error('Choose a project file up to 512 MiB.');
     if(save){
-      const text=await fs.readFile(source,'utf8');
+      const text=format.attachViews(await fs.readFile(source,'utf8'),views);
       await using(file,false,run=>format.write(run,text));
       if((await fs.stat(file)).size>format.maxFile)throw Error('Database exceeds 512 MiB.');
       if(await using(file,true,format.read)!==text)throw Error('Database round trip changed project data.');
@@ -43,8 +43,9 @@ async function project({source,target,save}){
       await fs.copyFile(source,file);
       const handle=await fs.open(file,'r');
       try{format.header((await handle.read(Buffer.alloc(16))).buffer)}finally{await handle.close()}
-      const text=await using(file,true,format.read);
-      await fs.writeFile(target,text,{flag:'wx',mode:0o600});
+      const opened=format.detachViews(await using(file,true,format.read));
+      await fs.writeFile(target,opened.text,{flag:'wx',mode:0o600});
+      return opened.views;
     }
     return true;
   }finally{await fs.rm(dir,{recursive:true,force:true})}

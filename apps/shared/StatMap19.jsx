@@ -136,16 +136,24 @@ function Movie({result,keys,links,field,descending,selected,rev}){
   </div>;
 }
 
-function Tool({kind,state,owner,send,query,onClose,meta,outline}){
-  const movie=kind==='movie',match=kind==='colocation',compare=kind==='compare';
+function Tool({record,kind,state,owner,send,query,onClose,meta,outline}){
+  const single=kind==='mapView',movie=kind==='movie',match=kind==='colocation',compare=kind==='compare';
   const columns=match?meta.integer:meta.fields;
   const [x,choose]=useState(()=>{
+    if((compare||single)&&state.savedView?.fields.every(f=>columns.includes(f)))return state.savedView.fields;
+    if(single)return [columns.includes(state.x)?state.x:columns[0]||''];
     const initial=compare?['pop','popdens']:match?['zika_d','mic_d']:['sanitation','infra'];
     if(match)return [...new Set([...initial.filter(f=>columns.includes(f)),...columns])].slice(0,2);
     return initial.map((f,i)=>columns.includes(f)?f:columns[i]||columns[0]||'');
   });
-  const [secondary,setSecond]=useState(''),[bars,showBars]=useState(false);
-  const [descending,desc]=useState(false),[style,shade]=useState('box15');
+  const opts=state.savedView?.options;
+  const [choosing,setChoosing]=useState(single&&!state.savedView?.fields.every(f=>columns.includes(f)));
+  const [colors,paint]=useState(opts?.colors||{});
+  const [secondary,setSecond]=useState(opts?.secondary||''),[bars,showBars]=useState(opts?.bars??false);
+  const [descending,desc]=useState(opts?.descending??false),[style,shade]=useState(opts?.style||(single?'geoquantile':'box15'));
+  useEffect(()=>{
+    if((compare||single)&&!choosing&&x.every(Boolean))record?.(x,{secondary,bars,descending,style,colors});
+  },[x,secondary,bars,descending,style,colors,choosing]);
   const [data,display]=useState(null),[error,fail]=useState(''),[busy,wait]=useState(false);
   const [output,rename]=useState('COLOC');
   const live=useRef();
@@ -169,7 +177,7 @@ function Tool({kind,state,owner,send,query,onClose,meta,outline}){
     display(null);fail('');
     queue.current=queue.current.then(async()=>{
       if(stale)return;
-      if(match&&x.length<2)return;
+      if(choosing||match&&x.length<2)return;
       if(x.some(v=>!v)||match&&new Set(x).size!==x.length){fail('Select two or more distinct integer fields.');return;}
       try{
         const next=await live.current.query(settings);
@@ -177,7 +185,7 @@ function Tool({kind,state,owner,send,query,onClose,meta,outline}){
       }catch(e){if(!stale)fail(e.message);}
     });
     return ()=>{stale=true;links.onCancel();};
-  },[settings]);
+  },[settings,choosing]);
   const layout=useMemo(()=>mapLayout(outline),[outline]);
   const selected=new Set(state.selectedSlots||[]);
   const fields=['Variable','Compare with'];
@@ -188,19 +196,27 @@ function Tool({kind,state,owner,send,query,onClose,meta,outline}){
     catch(e){fail(e.message);}
     finally{wait(false);}
   }
-  const panels=data?(movie||compare)?[data.left,data.right]:[{...data,legend:matchLegend(data)}]:[];
+  const panels=data?single?[data]:(movie||compare)?[data.left,data.right]:[{...data,legend:matchLegend(data)}]:[];
   return <div className="stat-view" data-study={kind} data-count={selected.size} data-revision={state.rev}>
     <style>{css}</style>
-    <section>{panels.length?panels.map((p,i)=><Panel key={i+JSON.stringify(settings)+bars} bars={compare&&i===1&&bars} method={compare?(i&&secondary||style):null} title={match?x.join(' ∩ '):x[i]}
+    <section>{choosing?<form className="map-fields" onSubmit={e=>{e.preventDefault();setChoosing(false)}}>
+      <h2>Variable Settings</h2>
+      <select aria-label="Map variable" size={12} autoFocus value={x[0]} onChange={e=>choose([e.target.value])}
+        onDoubleClick={()=>setChoosing(false)}>{columns.map(field=><option key={field}>{field}</option>)}</select>
+      <button type="submit" className="primary" disabled={!x[0]}>OK</button> <button type="button" onClick={onClose}>Cancel</button>
+    </form>:panels.length?panels.map((p,i)=><Panel key={i+JSON.stringify(settings)+bars} bars={compare&&i===1&&bars} sharedColors={single?[colors,paint]:undefined} method={compare||single?(i&&secondary||style):null} title={match?x.join(' ∩ '):x[i]}
       style={p} compare={compare} values={p.values} {...{layout,selected,links}} keys={meta.keys}/>):
       <span role="status">{match&&x.length<2?'Select at least two integer variables.':error?'Check map options.':'Preparing map…'}</span>}</section>
     <aside>
       <h2>{maps[kind]}</h2><small>{state.name} · {selected.size} selected</small>
       <fieldset disabled={busy}>
-        {!match&&x.map((value,i)=><label key={i}>{fields[i]||'Variable '+(i+1)}
-          <select data-stat-field={i} value={value} onChange={e=>choose(x.map((v,j)=>i===j?e.target.value:v))}>
+        {!match&&!choosing&&x.map((value,i)=><label key={i}>{fields[i]||'Variable '+(i+1)}
+          <select data-stat-field={i} value={value} onChange={e=>{paint({});choose(x.map((v,j)=>i===j?e.target.value:v))}}>
             {columns.map(c=><option key={c}>{c}</option>)}
           </select></label>)}
+        {single&&<label>Map type<select aria-label="Map type" value={style} onChange={e=>{paint({});shade(e.target.value)}}>
+          {Object.entries(types73).map(([id,title])=><option key={id} value={id}>{title}</option>)}
+        </select></label>}
         {compare&&<Compare34 result={data} onSelect={links.onSelect} {...{x,selected,style,shade,secondary,setSecond,bars,showBars}}/>}
         {match&&<>
           <VariablePicker title="Integer Variables" columns={columns} fields={x} min={2} max={16}
@@ -242,6 +258,9 @@ export function StatMap(props){
 
 export const css=`
 .stat-view{height:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(228px,24%);background:#f6f9fc;color:#163551;font:13px system-ui;font-variant-numeric:tabular-nums}
+.stat-view .map-fields{margin:auto;background:white;border-radius:10px;padding:18px;width:min(340px,90%)}
+.stat-view .map-fields select{margin:12px 0}
+.stat-view .map-fields option{padding:4px}
 .stat-view section{display:flex;gap:1px;background:#d6e1eb;min-height:0}
 .stat-panel{display:grid;grid-template-rows:auto minmax(0,1fr) auto;flex:1;min-width:0;background:white}
 .stat-panel header{display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;align-items:center;padding:14px 16px}

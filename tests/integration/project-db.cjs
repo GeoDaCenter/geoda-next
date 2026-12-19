@@ -3,7 +3,19 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const {localAnalysis}=require('./local-analysis.cjs');
 const {project}=require('../../apps/desktop/project.cjs');
 const {DuckDBInstance}=require('@duckdb/node-api');
+const {attachViews,detachViews}=require('../../apps/shared/project-db.cjs');
+function checkViews(){
+  const text='{"id":9007199254740993,"value":1.0}';
+  const view={kind:'SCATTER',fields:['x','y'],options:{point:'#00cc88'}};
+  const unsafe={...view,options:{...view.options,line:['#00ff11'],command:'open',span:999}};
+  assert.deepEqual(detachViews(attachViews(text,[unsafe])),{text,views:[view]});
+  assert.deepEqual(detachViews(text),{text,views:[]});
+  for(const bad of [{kind:'open'},{kind:['SCATTER']},{fields:['x']}])
+    assert.throws(()=>detachViews(JSON.stringify({studyViews:[{...view,...bad}]})),/Invalid comparison/);
+  assert.throws(()=>attachViews(text,Array(17).fill(view)),/16 comparison/);
+}
 async function main(){
+  checkViews();
   const out=fs.mkdtempSync(path.join(process.argv[2],'roundtrip-'));
   const local=name=>path.join(out,name);
   const api=localAnalysis(out,'Ceara',require('../reference/classic98.json'));

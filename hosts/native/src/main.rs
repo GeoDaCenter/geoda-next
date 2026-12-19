@@ -263,6 +263,18 @@ impl App {
     fn notify(&mut self) {
         self.seq += 1;
         let d = &self.data;
+        if enabled("GEODA_MAP_BAR") {
+            let slope = d.plot.statistics()[6];
+            for (i, v) in self.views.iter().enumerate() {
+                if v.kind == Kind::Scatter {
+                    let mut title = format!("{} · {} × {}", d.title(v.kind, i), d.theme.y, d.theme.x);
+                    if slope.is_finite() {
+                        title.push_str(&format!(" · Selected OLS {slope:.4}"));
+                    }
+                    v.window.set_title(&title);
+                }
+            }
+        }
         let mut stats = json!({"seq":self.seq,"epoch":self.epoch.to_string(),"rev":d.table.store.revision().to_string(),
             "selected":d.table.store.count(),"rows":d.rows.len(),"slope":d.plot.statistics()[6],"calls":d.calls,
             "analysisId":d.analysis.as_ref().map(|a|a.id()),"hasAnalysis":d.analysis.is_some(),

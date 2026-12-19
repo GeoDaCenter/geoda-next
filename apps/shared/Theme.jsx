@@ -1,4 +1,5 @@
 import React,{useState,useEffect,useLayoutEffect,useRef} from 'react';
+import {createPortal} from 'react-dom';
 import {legendOrder,transpose,moveCategory} from './legend34.mjs';
 import {legendLabel,LegendOptions,ink,mapStyle} from './Map33.jsx';
 import { groupedFields } from './time20.mjs';
@@ -94,6 +95,28 @@ export function ThemeControls({ theme, onChange, onEdit, part }) {
   );
 }
 
+// Only the starter plots share these defaults. An open study always owns its
+// fields. Keep this editor off the main toolbar, including in narrow windows.
+export function OverviewVariables({theme,onChange}){
+  const ref=useRef();
+  useEffect(()=>{
+    const el=ref.current;
+    const launch=e=>{
+      if(e.detail!=='overviewVariables'||el.open)return;
+      window.geo?.expandSpatial(true);
+      el.showModal();
+    };
+    window.addEventListener('geoda-map-options',launch);
+    return ()=>window.removeEventListener('geoda-map-options',launch);
+  },[]);
+  return <dialog ref={ref} aria-label="Overview variables" onClose={()=>window.geo?.expandSpatial(false)}
+    style={{width:'min(480px,90vw)',border:'1px solid #bcced8',borderRadius:10,color:'#1c3c55',font:'13px system-ui',WebkitAppRegion:'no-drag'}}>
+    <h3>Overview variables</h3>
+    <p>X also sets the overview histogram. Plots opened with Explore keep their own variables.</p>
+    <ThemeControls part="axes" theme={theme} onChange={onChange}/>
+    <p><button type="button" onClick={()=>ref.current.close()}>Done</button></p>
+  </dialog>;
+}
 export function compactLegend(legend) {
   // Preserve distinct intervals and expose unrounded endpoints in the tooltip.
   const endpoints = [
@@ -202,8 +225,8 @@ export function Legend({ theme, onSelect, selected, onEdit, onStyle }) {
           </span>
         );
       })}
-      {chosen!==null && onStyle && legend[chosen] && <LegendOptions theme={theme} index={chosen} compact={compact}
-        edit={onEdit} inspect={onSelect?rank=>onSelect(chosen,rank):null} apply={onStyle} close={()=>show(null)}/>}
+      {chosen!==null && onStyle && legend[chosen] && createPortal(<LegendOptions theme={theme} index={chosen} compact={compact}
+        edit={onEdit} inspect={onSelect?rank=>onSelect(chosen,rank):null} apply={onStyle} close={()=>show(null)}/>,document.body)}
     </div>
   );
 }

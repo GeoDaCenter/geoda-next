@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('study', {
   },
   saveClassification: options=>ipcRenderer.invoke('classification-export',options),
   saveShape: options=>ipcRenderer.invoke('shape-export',options),
+  record:(epoch,fields,options)=>ipcRenderer.send('study-settings',epoch,fields,options),
   brush: (epoch, brush) => ipcRenderer.send('study-brush', epoch, brush),
   subscribe: (callback) => {
     ipcRenderer.on('study-state', (_, s) => callback(s));

@@ -17,7 +17,7 @@ if ((bench || (sustained && process.env.GEODA_MULTI === '1')) && process.env.GEO
 }
 // Keep the benchmark's 24-window geometry independent of the interactive controls.
 const fullToolbar=!bench&&!smoke&&!sustained;
-const panelHeight = bench || smoke ? 0 : 92;
+const panelHeight = sustained ? 92 : 0;
 function drawingArea() {
   const { x, y, width, height } = screen.getPrimaryDisplay().workArea;
   return { x, y: y + panelHeight, width, height: height - panelHeight };
@@ -145,7 +145,7 @@ async function applyEdit(epoch, edit, valid) {
       throw Error('The active layer changed.');
     // Only the main process can supply a path to the native host.
     await new Promise((resolve, reject) => {
-      pendingEdit = {resolve, reject};
+      pendingEdit = {resolve, reject, variable:!!edit.variable};
       send({op: 'applydata', epoch, edit, source:staged?.target});
     });
   } finally {
@@ -322,7 +322,7 @@ let projectSave;
 function saveFile(file) {
   if(projectSave)throw Error('Wait for the project to finish saving.');
   if(/\.gda$/i.test(file)){
-    projectSave={...sql.stageProject(),file,epoch:latest.epoch};
+    projectSave={...sql.stageProject(),file,epoch:latest.epoch,views:studies.snapshot()};
     file=projectSave.target;
     win.webContents.send('saving',true);
   }
@@ -331,7 +331,7 @@ function saveFile(file) {
 async function completeProject(message){
   const job=projectSave;
   try{
-    if(job)await sql.project(job.target,job.file,true);
+    if(job)await sql.project(job.target,job.file,true,job.views);
     if(link)saved.push(message);
     if(!win.isDestroyed()&&(!job||job.epoch===latest?.epoch))win.webContents.send('saved');
   }catch(e){
@@ -469,7 +469,7 @@ async function importFile(file,add=false,source){
     loading=true;
     try{
       converted=sql.stageProject();
-      await sql.project(file,converted.target);
+      converted.views=await sql.project(file,converted.target);
       if(closing)return finishImport();
       openFile(converted.target,undefined,false,undefined,source);
     }catch(e){loading=false;finishImport();throw e}
@@ -596,7 +596,7 @@ function selectionMenu(context) {
     else if (id==='connectivity') studies.open('weights22','connectivity');
     else if (id==='heat30') studies.open(id);
     else if (id==='mapType') studies.open('categories',{method:'geoquantile',k:5});
-    else if (['statusBar','outlineVisible','mapBoundary','baseOptions','legendOptions','saveImage','copyImage','neighbors','neighborColors'].includes(id)) {
+    else if (['overviewVariables','statusBar','outlineVisible','mapBoundary','baseOptions','legendOptions','saveImage','copyImage','neighbors','neighborColors'].includes(id)) {
       win.focus();
       win.webContents.send('map-options',id);
     }
@@ -817,6 +817,7 @@ ipcMain.once('ready', (event) => {
       return;
     }
     const first = !latest;
+    const restore=message.epoch!==latest?.epoch ? converted?.views??(pendingEdit?.variable?studies.snapshot():null) : null;
     if (message.epoch !== latest?.epoch) {
       if(pendingRecent)recent.remember(pendingRecent,message.project);
       pendingRecent=null;
@@ -826,6 +827,7 @@ ipcMain.once('ready', (event) => {
     latest = message;
     sql.refresh();
     studies.publish(message);
+    if(restore)for(const view of restore)studies.open(view.kind,undefined,view);
     publish('stats', message);
     if (first && !bench && !smoke) showTable();
     const { seq: rev, rows, selected, slope, calls } = message;
@@ -843,7 +845,7 @@ ipcMain.once('ready', (event) => {
       selectionRev: message.rev,
       rev,
       bench,
-      showTheme: panelHeight > 0,
+      showTheme: fullToolbar || panelHeight > 0,
       showLayers: fullToolbar,
     };
     if (bench || smoke) states.push(state);

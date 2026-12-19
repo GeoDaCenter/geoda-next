@@ -51,6 +51,7 @@ module.exports=(number,visit)=>async function({getState,getTable,getToolbar,stud
       const kind=/^map-(tree|centers|thiessen)-/.test(command)?command.split('-')[1]:command.startsWith('conditional-')?'conditional':command.startsWith('map-')?'categories':command;
       menu.getMenuItemById(command).click();
       await attached(kind);
+      if(kind==='SCATTER')await js(study,require('./scatter-settings.cjs'));
     },
     async closeAfterSave(){if(!study.isDestroyed())study.close();await until(()=>study.isDestroyed(),'close saved study');},
     async close(){study.close();await until(()=>study.isDestroyed(),'close');},

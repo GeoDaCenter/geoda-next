@@ -519,3 +519,13 @@ main:has(> .selection-dialog) { position: relative; }
 #variable-dialog #variable-apply[data-remove=true]:enabled { background:#9b3527; }
 #variable-dialog #variable-apply:enabled,
 #shape-dialog #shape-create:enabled { background: #14685e; color: white; padding-inline: 18px; }
+
+.grid-fields [data-column]{padding-right:38px}
+.grid-fields th[data-field-index] button.field-type{position:absolute;top:5px;right:6px;padding:1px 3px;height:21px;width:29px;
+  min-width:0;border:1px solid #c7d8e4;border-radius:4px;font:600 10px system-ui;color:#426278;background:#fff;justify-content:center}
+.grid-fields th[data-field-index] button.field-type:hover{border-color:#087c75;color:#00655e}
+td:has([data-edit-cell]){padding:0;outline:2px solid #007971;outline-offset:-2px;background:white;overflow:visible}
+td input[data-edit-cell]{box-sizing:border-box;border:0;outline:none;background:transparent;color:#162d42;
+  width:100%;min-width:52px;padding:3px 6px;font:inherit;user-select:text}
+td .cell-problem{position:absolute;z-index:4;display:block;max-width:min(320px,75vw);
+  white-space:normal;background:#fff3ee;color:#963820;border:1px solid #cb8f79;padding:6px;border-radius:4px}

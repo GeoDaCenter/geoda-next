@@ -30,7 +30,8 @@ async function database(bytes,use){
   }
 }
 
-export async function pack(text){
+export async function pack(text,views){
+  text=format.attachViews(text,views);
   const bytes=await database(null,run=>format.write(run,text));
   format.header(bytes);
   if(await database(bytes.slice(),format.read)!==text)throw Error('Database round trip changed project data.');
@@ -41,5 +42,6 @@ export async function unpack(file){
   const bytes=new Uint8Array(await file.arrayBuffer());
   format.header(bytes);
   const text=await database(bytes,format.read);
-  return new File([text],'workspace.gdan');
+  const opened=format.detachViews(text);
+  return {file:new File([opened.text],'workspace.gdan'),views:opened.views};
 }

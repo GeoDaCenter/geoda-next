@@ -145,10 +145,9 @@
       grid-template-rows: 28px 1fr;
     }
     #theme-panel:has(.gda-layers) {
-      grid-template-rows: 28px 1fr;
-      -webkit-app-region: no-drag;
+      display:contents;
+      -webkit-app-region:no-drag;
     }
-    #theme-panel > .gda-layers {display:contents}
     #theme-panel > div > .gda-controls {flex:1;max-width:640px}
     #theme-panel > .gda-legend {align-self:start}
     #theme-panel .gda-legend {

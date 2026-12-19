@@ -1,6 +1,6 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {randomSeed128} from './preferences128.mjs';
-import {useSeed128} from './Preferences128.jsx';
+import {useSeed128} from './useSeed128.js';
 import {Rates132} from './Rates132.jsx';
 import {Periods76} from './Periods76.jsx';
 import {Boundary72,Interpret72} from './Interpret72.jsx';
