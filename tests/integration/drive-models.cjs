@@ -97,6 +97,42 @@ module.exports = async function drive(kind, action, model = 'ols', target) {
     return target.geodaPixels();
   }
   if (action === 'pixels') return gpuPixels();
+  if (action === 'advanced') {
+    await wait(() => q('#model-method'), 'dialog');
+    const guerry = target === 'guerry';
+    const nonlinear = ['exponential', 'power'].includes(model);
+    const method = nonlinear ? 'nslx' : model;
+    await set('#model-method', method);
+    await set('#model-y', guerry ? 'Crm_prs' : ({probit:'binary', exponential:'ne', power:'npow'})[model] || 'y');
+    await set('#model-x', guerry ? ['Litercy','Wealth'] : ['a','b']);
+    if (method.startsWith('panel_')) {
+      await set('#model-unit','unit');
+      await set('#model-time','year');
+    } else if (nonlinear) {
+      await set('#model-coord-0','east');
+      await set('#model-coord-1','north');
+      await set('#model-decay',model);
+      const n = q('#model-neighbors');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(n,'5');
+      n.dispatchEvent(new Event('input',{bubbles:true}));
+      await frame();
+      const flag = Array.from(root().querySelectorAll('label.md-flag')).find(v=>v.textContent.trim()==='b').querySelector('input');
+      if (flag.checked) flag.click();
+      await frame();
+    } else if (method !== 'probit') {
+      q('#model-regimes').closest('details').open = true;
+      await set('#model-regimes',guerry ? 'Region' : 'g');
+    }
+    if (q('#model-weights')) await set('#model-weights', method==='ols'?'none':'rook');
+    q('#model-run').click();
+    await wait(() => q('#model-output')?.dataset.model === method &&
+      !q('#model-output').textContent.includes('Inputs changed'), 'advanced ' + model);
+    const text = q('#model-output').textContent;
+    const mark = nonlinear ? model : method==='probit' ? 'Generalized residual' :
+      method.startsWith('panel_') ? '36 units × 3 periods' : 'Chow (joint)';
+    if (!text.includes(mark)) throw Error('Missing ' + mark);
+    return true;
+  }
   if (action === 'run') {
     await wait(() => q('#model-method'), 'dialog');
     const initialK = q('#model-k')?.value;
@@ -135,6 +171,7 @@ module.exports = async function drive(kind, action, model = 'ols', target) {
     q('#model-run').click();
     await wait(() => q('#model-output')?.dataset.model === model, 'model output');
     if (!q('#model-output').innerText.includes('77 observations')) throw Error('incomplete report');
+    if (cluster && q('#model-output').innerText.includes('Separate regimes')) throw Error('Cluster groups were treated as regression regimes');
     if (model.startsWith('gm_') && model !== 'gm_lag') {
       const last = q('#model-coefficients tbody tr:last-child');
       const estimated = /_(hom|het)$/.test(model);

@@ -3,6 +3,7 @@
 //! Estimation uses deterministic QR and profile scores on both hosts.
 pub mod csr;
 use csr::SparseRows;
+mod advanced;
 mod extensions;
 mod gmm;
 mod inference;
@@ -662,7 +663,7 @@ pub fn fit(
 }
 
 pub(crate) fn extended(model: &str) -> bool {
-    matches!(model, "slx" | "tsls" | "gm_lag") || gmm::supports(model)
+    matches!(model, "slx" | "tsls" | "gm_lag") || gmm::supports(model) || advanced::supports(model)
 }
 
 pub fn fit_with_options(
@@ -673,6 +674,9 @@ pub fn fit_with_options(
     x: &[String],
     options: &Value,
 ) -> Result<Value, String> {
+    if advanced::supports(model) || options.get("regimes").is_some() {
+        return advanced::run(ds, weights, model, y, x, options);
+    }
     if gmm::supports(model) {
         return gmm::run(
             ds,

@@ -222,6 +222,10 @@ fn spatial_error_selects_higher_maximum() {
 }
 
 fn compare_numbers(label: &str, actual: &Value, expected: &Value, atol: f64, rtol: f64) -> usize {
+    if expected.is_null() {
+        assert!(actual.is_null(), "{label}: unexpected inference");
+        return 0;
+    }
     if let Some(items) = expected.as_array() {
         let observed = actual.as_array().unwrap();
         assert_eq!(observed.len(), items.len(), "{label}");
@@ -363,4 +367,178 @@ fn frozen_phase2() {
 #[test]
 fn frozen_covariance_and_gmm() {
     assert_eq!(gmm(), 26);
+}
+
+/// Reuse the same saved recipes and finite comparisons on native and Wasm.
+pub fn phase5() -> u32 {
+    let reference: Value = serde_json::from_slice(fixture!("spreg-phase5.json")).unwrap();
+    let limits: Value = serde_json::from_slice(fixture!("regression-tolerances.json")).unwrap();
+    let tol = &limits["phase5"];
+    let mut count = 0;
+    let mut values = 0;
+    for (sample, bytes, expected_count) in [
+        ("grid", fixture!("phase5-grid.geojson"), 18),
+        ("panel", fixture!("phase5-panel.geojson"), 5),
+        (
+            "guerry",
+            &include_bytes!("../../../../assets/demo/Guerry.geojson")[..],
+            1,
+        ),
+        (
+            "county",
+            &include_bytes!("../../../../assets/demo/CountyPanel.geojson")[..],
+            3,
+        ),
+    ] {
+        let ds = Dataset::from_geojson(bytes).unwrap();
+        let before = count;
+        for (name, case) in reference["cases"].as_object().unwrap() {
+            if case["sample"] != sample {
+                continue;
+            }
+            let mut out = Spec::parse(case["spec"].clone())
+                .unwrap()
+                .run(&ds, None)
+                .unwrap();
+            let n = ds.keys.len();
+            assert_eq!(out["n"], n);
+            assert_eq!(out["model"], case["spec"]["model"]);
+            let k = out["beta"].as_array().unwrap().len();
+            for field in ["names", "se", "stat", "p"] {
+                assert_eq!(out[field].as_array().unwrap().len(), k);
+            }
+            if out["regimes"].is_string() {
+                assert_eq!(
+                    out["groups"].as_array().unwrap().len(),
+                    if sample == "guerry" { 5 } else { 2 }
+                );
+                assert_eq!(
+                    out["vm_names"].as_array().unwrap().len(),
+                    out["vm"].as_array().unwrap().len()
+                );
+                out["chow"] = Value::Array(
+                    out["diagnostics"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|v| json!([v["stat"], v["p"]]))
+                        .collect(),
+                );
+            }
+            if out["model"] == "probit" {
+                out["lr"] = json!([out["diagnostics"][0]["stat"], out["diagnostics"][0]["p"]]);
+            }
+            if out["model"] == "panel_re" {
+                out["theta"] = out["panel"]["theta"].clone();
+            }
+            for (key, v) in case["expected"].as_object().unwrap() {
+                values += compare_numbers(
+                    &format!("{name}/{key}"),
+                    &out[key],
+                    v,
+                    tol["atol"].as_f64().unwrap(),
+                    tol["rtol"].as_f64().unwrap(),
+                );
+            }
+            for (i, observed) in ds
+                .numeric(case["spec"]["y"].as_str().unwrap())
+                .iter()
+                .enumerate()
+            {
+                let pred = out["fitted"][i].as_f64().unwrap();
+                let error = out["pred_error"][i].as_f64().unwrap();
+                assert!((observed - pred - error).abs() < 1e-8);
+            }
+            count += 1;
+        }
+        assert_eq!(count - before, expected_count);
+    }
+    assert_eq!(values, 7551);
+    count
+}
+
+#[test]
+fn frozen_phase5() {
+    assert_eq!(phase5(), 27);
+}
+
+#[test]
+fn invalid_phase5_inputs() {
+    let grid = Dataset::from_geojson(fixture!("phase5-grid.geojson")).unwrap();
+    let panel = Dataset::from_geojson(fixture!("phase5-panel.geojson")).unwrap();
+    for (ds, model, y, options, message) in [
+        (&grid, "probit", "y", json!({}), "both 0 and 1"),
+        (&grid, "probit", "binary", json!({"maxiter":1}), "converge"),
+        (
+            &grid,
+            "nslx",
+            "ne",
+            json!({"coords":["east","east"]}),
+            "different planar",
+        ),
+        (
+            &grid,
+            "nslx",
+            "ne",
+            json!({"coords":["east","north"],"neighbors":72}),
+            "neighbors",
+        ),
+        (&grid, "ols", "y", json!({"regimes":"a"}), "regime field"),
+        (
+            &grid,
+            "ols",
+            "y",
+            json!({"regimes":"missing"}),
+            "Unknown regime",
+        ),
+        (
+            &grid,
+            "probit",
+            "binary",
+            json!({"regimes":"g"}),
+            "linear model",
+        ),
+        (
+            &panel,
+            "panel_re",
+            "y",
+            json!({"unit":"unit","time":"unit"}),
+            "distinct",
+        ),
+        (
+            &panel,
+            "panel_fe",
+            "y",
+            json!({"time":"year","key_time_suffix":true}),
+            "row keys",
+        ),
+        (
+            &panel,
+            "panel_fe",
+            "y",
+            json!({"time":"year","unit":"unit","extra":2}),
+            "unknown field",
+        ),
+    ] {
+        let error = Spec::parse(
+            json!({"model":model,"y":y,"x":["a","b"],"weights":"none","options":options}),
+        )
+        .unwrap()
+        .run(ds, None)
+        .unwrap_err();
+        assert!(error.contains(message), "{error}");
+    }
+    let mut raw: Value = serde_json::from_slice(fixture!("phase5-panel.geojson")).unwrap();
+    let spec=Spec::parse(json!({"model":"panel_fe","y":"y","x":["a","b"],"weights":"none","options":{"unit":"unit","time":"year"}})).unwrap();
+    raw["features"].as_array_mut().unwrap().pop();
+    let run = |v: &Value| {
+        spec.run(
+            &Dataset::from_geojson(&serde_json::to_vec(v).unwrap()).unwrap(),
+            None,
+        )
+        .unwrap_err()
+    };
+    assert!(run(&raw).contains("balanced panel"));
+    raw["features"][0]["properties"] = raw["features"][1]["properties"].clone();
+    assert!(run(&raw).contains("Duplicate panel"));
 }

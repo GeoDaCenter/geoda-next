@@ -1,3 +1,4 @@
+import advancedModels from './advanced-regression.json';
 import gmmModels from './gmm.json';
 import {autoRestore} from './view-state.cjs';
 import {VariablePicker} from './VariablePicker.jsx';
@@ -12,6 +13,7 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 
 const models = {
   ...gmmModels,
+  ...advancedModels,
   ols: 'Classic',
   slx: 'Spatially Lagged X (SLX)',
   tsls: 'Two-Stage Least Squares (TSLS)',
@@ -24,6 +26,7 @@ const models = {
 };
 const titles = {
   ...gmmModels,
+  ...advancedModels,
   ols: 'Ordinary Least Squares Estimation',
   slx: 'Spatially Lagged X · Ordinary Least Squares',
   tsls: 'Two-Stage Least Squares',
@@ -34,7 +37,7 @@ const titles = {
   kmedians: 'K-Medians Clustering',
   ward: 'Hierarchical Clustering · Ward',
 };
-const statisticLabel = model => ['ols', 'slx'].includes(model) ? 't-Statistic' : 'z-value';
+const statisticLabel = model => ['ols', 'slx', 'panel_pool'].includes(model) ? 't-Statistic' : 'z-value';
 const choices = {
   none: 'No weights',
   queen: 'Queen contiguity',
@@ -90,11 +93,16 @@ function tableData(keys, r) {
     ? ['Key', r.valueName || 'Cluster']
     : reduced ? ['Key', 'Reduced prediction', 'Structural residual', 'Pred. error', 'Structural prediction']
     : ['Key', 'Predicted', 'Residual', ...(r.pred_error ? ['Pred. error'] : [])];
+  const extra = [
+    ['Filtered error', r.e_filtered], ['Class', r.classification], ['Generalized residual', r.generalized],
+    ['Linear predictor', r.xb], ['Within prediction', r.within_predy],
+    ['Within reduced prediction', r.reduced], ['Within reduced error', r.reduced_error],
+  ].filter(([,values]) => values);
   const row = (i) =>
     r.labels
       ? [keys[i], r.labels[i]]
-      : [keys[i], r.fitted[i], r.residuals[i], ...(r.pred_error ? [r.pred_error[i]] : []), ...(reduced ? [r.predy[i]] : []), ...(r.e_filtered ? [r.e_filtered[i]] : [])];
-  if (r.e_filtered) headings.push('Filtered error');
+      : [keys[i], r.fitted[i], r.residuals[i], ...(r.pred_error ? [r.pred_error[i]] : []), ...(reduced ? [r.predy[i]] : []), ...extra.map(([,values]) => values[i])];
+  headings.push(...extra.map(([label]) => label));
   return { headings, row };
 }
 export function exportCSV(keys, r) {
@@ -114,6 +122,16 @@ export function exportCSV(keys, r) {
 }
 function methodNote(result) {
   const solver = result.solver;
+  if (result.regimes) return 'Separate regimes by ' + result.regimes + ' · ' +
+    result.groups.map(g => g.label + ' (n = ' + g.n + ')' +
+      (g.instruments?.length ? ' instruments ' + g.instruments.join(', ') : '')).join(' · ') +
+    (result.model === 'slx' ? ' · Spatial lags use the full graph.' : '') +
+    (result.vm_names.length < result.names.length ? ' · Chow tests exclude λ.' : '');
+  if (result.panel) return result.panel.units + ' units × ' + result.panel.periods + ' periods · ' +
+    (result.panel.unit ?? 'Row key prefix') + ' / ' + result.panel.time +
+    (result.within_predy ? ' · Predictions are in levels. Within estimates are also available in Results CSV.' : '');
+  if (result.slopes) return 'Average marginal effects · ' + result.x.map((v,i) => v + ' ' + fmt(result.slopes[i])).join(' · ');
+  if (result.model === 'nslx') return solver.method + ' · ' + solver.neighbors + ' neighbors · ' + solver.iterations + ' iterations';
   if (result.e_filtered) {
     const method = solver.iterations === 0 ? 'Classic GMM · λ has no standard error'
       : solver.fixed_step ? 'One GMM update' : solver.iterations + ' GMM iterations';
@@ -197,6 +215,11 @@ function summary(r) {
           ['Between / Total', r.ratio],
         ]
       : [
+          ['McFadden R²', r.mcfadden],
+          ['Classification accuracy', r.accuracy],
+          ['Theta', r.panel?.theta],
+          ['Unit variance', r.panel?.sigma2_mu],
+          ['Error variance', r.panel?.sigma2_epsilon],
           ['Pseudo R²', r.pr2],
           ['Spatial pseudo R²', r.pr2_e],
           ['R-squared', r.r2],
@@ -744,6 +767,9 @@ function Output({ data, reportData, onRefit, selected, onSelect, changed, onPrev
       <p>
         {r.labels
           ? config.x.join(', ') + ' · '+ (config.options ? describe(config.options).slice(1).join(' · ') : 'Standardize (Z)')
+          : r.regimes || r.panel || r.model === 'nslx'
+          ? config.y + ' · Predictors ' + config.x.join(', ') + ' · ' +
+            (r.model === 'nslx' ? config.options.transform + ' · ' + config.options.coords.join(', ') : choices[config.weights])
           : config.y + ' ~ 1 + ' + r.names.slice(1, r.e_filtered ? -1 : undefined).join(' + ') + ' · ' + choices[config.weights]}{' '}
         · {r.n} observations
       </p>
@@ -859,8 +885,20 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
   const requiredIV = model === 'tsls' || model.startsWith('gm_endog_error');
   const spatialIV = model === 'gm_lag' || model.startsWith('gm_combo');
   const iterative = gmm && /_(hom|het)$/.test(model);
-  const needsGraph = model !== 'tsls' || ak;
-  const options = model === 'slx' ? {
+  const advanced = Object.hasOwn(advancedModels, model);
+  const panel = model.startsWith('panel_');
+  const spatialPanel = model === 'panel_lag_fe' || model === 'panel_error_fe';
+  const [regimes, setRegimes] = useState('');
+  const [unit, setUnit] = useState('');
+  const [time, setTime] = useState('');
+  const [suffix, setSuffix] = useState(false);
+  const [coords, setCoords] = useState(['', '']);
+  const [neighbors, setNeighbors] = useState(10);
+  const [transform, setTransform] = useState('exponential');
+  const needsGraph = advanced ? spatialPanel : model !== 'tsls' || ak;
+  const baseOptions = panel ? {time, ...(suffix ? {key_time_suffix:true} : {unit})}
+    : model === 'nslx' ? {coords, neighbors:Number(neighbors), transform, slx_vars:x.map(name => !unlagged.includes(name))}
+    : model === 'slx' ? {
     slx_lags: slxOrder, slx_vars: x.map(name => !unlagged.includes(name)),
   } : iv || gmm ? {
     ...((requiredIV || spatialIV) && {yend, q}),
@@ -869,7 +907,14 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
     ...(iterative && {max_iter:Number(updates)}),
     ...(spatialIV ? {w_lags: instrumentOrder, lag_q: lagQ} : {}),
   } : undefined;
+  const options = !advanced && regimes ? {...baseOptions, regimes} : baseOptions;
   const available = names.filter(name => name !== y && !x.includes(name));
+  const fieldSelect = (id, title, value, set, fields, placeholder='Select field') => (
+    <select id={'model-' + id} aria-label={title} value={value} onChange={e => set(e.target.value)}>
+      <option value="">{placeholder}</option>
+      {fields.map(name => <option key={name} value={name}>{name}</option>)}
+    </select>
+  );
   const [k, setK] = useState(saved?.options.k??(kind === 'ward' ? 2 : median&&sdoh?8:'')),
     [seed, setSeed] = useState(sdoh||median?1:12345);
   const [latest, setLatest] = useState(null),
@@ -902,6 +947,8 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
     if (reg && model !== next) {
       setYend([]);
       setQ([]);
+      setRegimes('');
+      setUnlagged([]);
       setAdjustVariance(false);
       setRobust(''); setAk(false); setUpdates(1);
       setLagQ(true);
@@ -914,6 +961,8 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
     setX(startX);
     setQ([]);
     setYend([]);
+    setRegimes(''); setUnit(''); setTime(''); setSuffix(false);
+    setCoords(['', '']); setNeighbors(10); setTransform('exponential');
     setSlxOrder(1);
     setUnlagged([]);
     setInstrumentOrder(1);
@@ -994,7 +1043,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
               <label>
                 {reg ? 'Models' : 'Method'}
                 <select id="model-method" value={model} onChange={(e) => choose(e.target.value)}>
-                  {(reg ? ['ols', 'lag', 'error', 'slx', 'tsls', 'gm_lag', ...Object.keys(gmmModels)] : median ? ['kmedians'] : ['kmeans', 'ward']).map((v) => (
+                  {(reg ? ['ols', 'lag', 'error', 'slx', 'tsls', 'gm_lag', ...Object.keys(gmmModels), ...Object.keys(advancedModels)] : median ? ['kmedians'] : ['kmeans', 'ward']).map((v) => (
                     <option key={v} value={v}>
                       {v === 'ols' ? 'Classic (OLS)' : v === 'ward' ? 'Hierarchical · '+(hierarchy.linkage==='ward'?'Ward':describe(hierarchy)[0]) : models[v]}
                     </option>
@@ -1050,7 +1099,33 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
               </div>
               {reg ? (
                 <>
-                  {model === 'slx' && x.length > 0 && <>
+                  {!advanced && <details open={!!regimes || undefined}>
+                    <summary>Separate regimes{regimes && ' · ' + regimes}</summary>
+                    {fieldSelect('regimes', 'Separate regimes', regimes, setRegimes, data.fields ?? names, 'Single equation')}
+                    <p>Choose a group identifier outside the model variables. All coefficients vary by group.</p>
+                  </details>}
+                  {panel && <>
+                    <label>Time field{fieldSelect('time', 'Time field', time, setTime, names)}</label>
+                    <label className="md-flag">
+                      <input id="model-suffix" type="checkbox" checked={suffix} onChange={e => setSuffix(e.target.checked)}/>
+                      Use row keys ending in -&lt;time&gt;
+                    </label>
+                    {!suffix && <label>Unit identifier{fieldSelect('unit', 'Unit identifier', unit, setUnit, data.fields ?? names)}</label>}
+                  </>}
+                  {model === 'nslx' && <>
+                    {['Easting', 'Northing'].map((label,i) => <label key={label}>{label}
+                      {fieldSelect('coord-' + i, label, coords[i], value => setCoords(coords.map((v,j) => i === j ? value : v)), names)}
+                    </label>)}
+                    <label>Neighbors
+                      <input id="model-neighbors" type="number" min="2" max={data.keys.length-1} required value={neighbors} onChange={e => setNeighbors(e.target.value)}/>
+                    </label>
+                    <label>Distance decay
+                      <select id="model-decay" value={transform} onChange={e => setTransform(e.target.value)}>
+                        <option value="exponential">Exponential</option><option value="power">Power</option>
+                      </select>
+                    </label>
+                  </>}
+                  {(model === 'slx' || model === 'nslx') && x.length > 0 && <>
                     <strong>Spatially lagged covariates</strong>
                     {x.map(name => <label key={name} className="md-flag">
                       <input type="checkbox" checked={!unlagged.includes(name)}
@@ -1128,7 +1203,10 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
                     </select>
                   </label>}
                   <p>
-                    {model === 'ols' ? 'Includes a constant. Select weights for spatial diagnostics.'
+                    {panel ? 'Balanced long data with one row per unit and period.' + (spatialPanel ? ' Maximum 512 rows. Each period must have the same unit neighbors.' : '')
+                      : model === 'probit' ? 'Use an outcome coded as 0 and 1. Predictions give the probability of 1.'
+                      : model === 'nslx' ? 'Use distinct planar coordinates. Checked covariates get a positive distance decay parameter.'
+                      : model === 'ols' ? 'Includes a constant. Select weights for spatial diagnostics.'
                       : model === 'slx' ? 'All covariates enter the model. Checked covariates also enter as row-standardized spatial lags.'
                       : requiredIV ? 'Choose at least one endogenous variable and at least as many excluded instruments.'
                       : spatialIV ? 'The spatial lag of the outcome and instruments from lagged covariates are added automatically. Additional variables are optional.'

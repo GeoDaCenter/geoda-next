@@ -183,6 +183,10 @@ for(const file of ['maplibre-gl-csp.js','maplibre-gl-csp-worker.js'])files.set('
 if (chapters || book17) {
   for (const name of Object.keys(require('../../apps/shared/samples.json'))) files.set('/'+name+'.geojson', fs.readFileSync(build+name+'.geojson'));
 }
+if (models) for (const sample of ['grid','panel']) {
+  const name = 'phase5-' + sample + '.geojson';
+  files.set('/' + name, fs.readFileSync('tests/reference/' + name));
+}
 if (chapters || models || plotSuite) files.set('/Chicago.geojson', fs.readFileSync(build + 'Chicago.geojson'));
 if (ols) files.set('/chicago.csv', fs.readFileSync('tests/reference/chicago.csv'));
 if (weights) files.set('/returned.gdan', fs.readFileSync(path.join(path.dirname(output), 'returned.gdan')));

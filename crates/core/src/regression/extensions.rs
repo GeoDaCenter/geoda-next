@@ -163,6 +163,17 @@ pub fn estimate_slx(
     x: &[String],
     opts: &SlxOptions,
 ) -> Result<Estimates, String> {
+    let (data, names) = slx_design(ds, w, y, x, opts)?;
+    estimate_design(data, Model::Slx, y, x, &names[1..])
+}
+
+pub(super) fn slx_design<'a>(
+    ds: &Dataset,
+    w: &'a Weights,
+    y: &'a str,
+    x: &'a [String],
+    opts: &SlxOptions,
+) -> Result<(request::Prepared<'a>, Vec<String>), String> {
     let mut data = request::prepare(
         ds,
         &Request {
@@ -185,7 +196,7 @@ pub fn estimate_slx(
     let mut names = vec!["CONSTANT".to_owned()];
     names.extend_from_slice(x);
     append_lags(w, opts.slx_lags, indices, &mut names, &mut data.design)?;
-    estimate_design(data, Model::Slx, y, x, &names[1..])
+    Ok((data, names))
 }
 
 pub(super) fn pseudo_r2(y: &[f64], pred: &[f64]) -> Result<f64, String> {

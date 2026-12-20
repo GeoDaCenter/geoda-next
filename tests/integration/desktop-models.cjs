@@ -186,6 +186,30 @@ module.exports = async ({
   }
   assert.equal(new Set(report.windows).size, 9);
   assert.deepEqual(errors, []);
+  const {samples, verify:verifyFit} = require('./advanced-regression.cjs');
+  report.advanced = {};
+  for (const [sample,methods] of Object.entries(samples)) {
+    const file = path.resolve(sample==='guerry'?'assets/demo/Guerry.geojson':'tests/reference/phase5-' + sample + '.geojson');
+    const n = JSON.parse(fs.readFileSync(file)).features.length;
+    send({op:'open',path:file,add:false});
+    await until(() => getState().rows === n, sample);
+    await until(async () => (await snapshot())?.count === Math.min(n, 100), sample + ' table');
+    await click('regression');
+    const view = await until(() => [...studies.views.values()].find(v => v.kind==='regression'), sample);
+    const win = view.win;
+    await until(() => win.isVisible() && !win.webContents.isLoading() && win.webContents.getURL().includes('study.html'), sample+' window');
+    for (const method of methods) {
+      const key = sample + '/' + method;
+      const start = studyResults.length;
+      await inspect(win,'regression','advanced',method,sample);
+      assert.equal(studyResults.length,start+1);
+      report.advanced[key] = verifyFit(key,studyResults.at(-1).result);
+      await capture(win, 'advanced-' + sample + '-' + method);
+    }
+    win.close();
+    await until(() => !studies.views.has(view.id), 'close ' + sample);
+  }
+  assert.deepEqual(errors, []);
   report.returnLinks = true;
   fs.writeFileSync(path.join(out, 'native-models.json'), JSON.stringify(report));
   console.log('PASS Desktop M5 model reports, nine windows, GPU and table brushes');

@@ -1,0 +1,256 @@
+//! Regression families with binary, grouped, nonlinear or longitudinal responses.
+use super::*;
+use serde::Deserialize;
+mod nonlinear;
+mod panel;
+mod regimes;
+
+pub(super) fn supports(name: &str) -> bool {
+    matches!(
+        name,
+        "probit"
+            | "nslx"
+            | "panel_pool"
+            | "panel_fe"
+            | "panel_re"
+            | "panel_lag_fe"
+            | "panel_error_fe"
+    )
+}
+
+pub(super) fn run(
+    ds: &Dataset,
+    w: Option<&Weights>,
+    model: &str,
+    y: &str,
+    x: &[String],
+    opts: &Value,
+) -> Result<Value, String> {
+    let mut options = if opts.is_null() {
+        json!({})
+    } else {
+        opts.clone()
+    };
+    let obj = options
+        .as_object_mut()
+        .ok_or("Regression options must be an object")?;
+    if let Some(group) = obj.remove("regimes") {
+        if supports(model) {
+            return Err("Choose a cross-sectional linear model for separate regimes".into());
+        }
+        return regimes::run(
+            ds,
+            w,
+            model,
+            y,
+            x,
+            group.as_str().ok_or("Choose a regime field")?,
+            &options,
+        );
+    }
+    let spatial = matches!(model, "panel_lag_fe" | "panel_error_fe");
+    if !spatial && w.is_some() {
+        return Err("This estimator does not accept graph weights".into());
+    }
+    let data = request::prepare(
+        ds,
+        &Request {
+            model: if spatial { Model::Lag } else { Model::Ols },
+            weights: w,
+            y,
+            x,
+        },
+    )?;
+    let mut out = match model {
+        "probit" => nonlinear::probit(&data, options)?,
+        "nslx" => nonlinear::nslx(ds, &data, x, options)?,
+        _ => panel::run(ds, &data, model, y, x, options)?,
+    };
+    out["model"] = json!(model);
+    out["y"] = json!(y);
+    out["x"] = json!(x);
+    if out.get("links").is_none() {
+        out["links"] = json!(data.links);
+    }
+    if out.get("names").is_none() {
+        let mut names = vec!["CONSTANT".to_owned()];
+        names.extend_from_slice(x);
+        out["names"] = json!(names);
+    }
+    Ok(out)
+}
+
+// Weighted Newton steps, within transformations and nonlinear derivatives
+// need QR without an implicit intercept. Keep the same Householder backend.
+struct LeastSquares {
+    beta: Vec<f64>,
+    inverse: Matrix,
+}
+fn least_squares(x: &[Vec<f64>], y: &[f64]) -> Result<LeastSquares, String> {
+    let p = x.len();
+    if p == 0 || y.len() <= p {
+        return Err("Not enough rows for regression".into());
+    }
+    let scales: Vec<_> = x.iter().map(|v| norm(v)).collect();
+    if scales.iter().any(|s| *s <= 0. || !s.is_finite()) {
+        return Err("Zero or invalid regression column".into());
+    }
+    let mut qr: Matrix = x
+        .iter()
+        .zip(&scales)
+        .map(|(v, s)| v.iter().map(|a| a / s).collect())
+        .collect();
+    qr.push(y.to_vec());
+    crate::ols::factor(&mut qr)?;
+    let mut beta = qr.pop().unwrap();
+    beta.truncate(p);
+    let solve = |v: &mut [f64]| {
+        crate::ols::back_substitute(&qr, v);
+        for (b, s) in v.iter_mut().zip(&scales) {
+            *b /= s;
+        }
+    };
+    solve(&mut beta);
+    let mut inverse = vec![vec![0.; p]; p];
+    for j in 0..p {
+        let mut unit = vec![0.; p];
+        unit[j] = 1.;
+        solve(&mut unit);
+        for (i, row) in inverse.iter_mut().enumerate() {
+            for (a, b) in row.iter_mut().zip(&unit) {
+                *a += unit[i] * b;
+            }
+        }
+    }
+    if beta
+        .iter()
+        .chain(inverse.iter().flatten())
+        .any(|v| !v.is_finite())
+    {
+        return Err("Unstable regression design".into());
+    }
+    Ok(LeastSquares { beta, inverse })
+}
+fn scaled(mut m: Matrix, s: f64) -> Matrix {
+    for v in m.iter_mut().flatten() {
+        *v *= s;
+    }
+    m
+}
+
+fn inference_result(beta: &[f64], vm: &Matrix, t_df: Option<usize>) -> Result<Value, String> {
+    let se: Vec<_> = vm.iter().enumerate().map(|(i, r)| r[i].sqrt()).collect();
+    let stat: Vec<_> = beta.iter().zip(&se).map(|(a, b)| a / b).collect();
+    let p: Vec<_> = stat
+        .iter()
+        .map(|z| {
+            if let Some(df) = t_df {
+                let d = df as f64;
+                ibeta(d / 2., 0.5, d / (d + z * z))
+            } else {
+                chi(z * z, 1)
+            }
+        })
+        .collect();
+    if se.len() != beta.len()
+        || se.iter().any(|v| *v <= 0.)
+        || vm
+            .iter()
+            .flatten()
+            .chain(&se)
+            .chain(&stat)
+            .chain(&p)
+            .any(|v| !v.is_finite())
+    {
+        return Err("Invalid regression uncertainty".into());
+    }
+    Ok(json!({"beta":beta,"se":se,"stat":stat,"p":p,"vm":vm,"diagnostics":[]}))
+}
+
+// Recover full expected-information covariance, including the lag cross
+// block. The existing ML solver reports only its diagonal and predictions.
+fn ml_covariance(
+    x: &Matrix,
+    w: &Weights,
+    theta: f64,
+    lag: bool,
+    fitted: &[f64],
+    sigma: f64,
+    var_theta: f64,
+) -> Result<Matrix, String> {
+    let z = if lag {
+        x.clone()
+    } else {
+        x.iter()
+            .map(|c| minus(c, theta, &w.lag_vector(c)))
+            .collect()
+    };
+    let ls = least_squares(&z, &w.lag_vector(fitted))?;
+    let mut vm = scaled(ls.inverse, sigma);
+    let b = if lag { ls.beta } else { vec![0.; x.len()] };
+    let mut last = Vec::new();
+    for (i, row) in vm.iter_mut().enumerate() {
+        for (a, v) in row.iter_mut().zip(&b) {
+            *a += var_theta * b[i] * v;
+        }
+        last.push(-var_theta * b[i]);
+        row.push(-var_theta * b[i]);
+    }
+    last.push(var_theta);
+    vm.push(last);
+    Ok(vm)
+}
+
+fn label(value: Value) -> Result<String, String> {
+    match value {
+        Value::Number(n)
+            if n.as_f64()
+                .is_some_and(|v| v.fract() == 0. && v.abs() < 9007199254740992.) =>
+        {
+            Ok((n.as_f64().unwrap() as i64).to_string())
+        }
+        Value::String(s) if !s.trim().is_empty() => Ok(s),
+        _ => Err("Use complete integer codes or text labels".into()),
+    }
+}
+
+#[test]
+fn regression_graph_boundaries() {
+    use crate::{study::Spec, weights::Contiguity};
+    let panel = Dataset::from_geojson(include_bytes!(
+        "../../../../tests/reference/phase5-panel.geojson"
+    ))
+    .unwrap();
+    let mut graph = Weights::build(&panel, Contiguity::Rook).unwrap();
+    let years = panel.numeric("year");
+    let spec=Spec::parse(json!({"model":"panel_lag_fe","y":"y","x":["a","b"],"weights":"active","options":{"unit":"unit","time":"year"}})).unwrap();
+    // A symmetric same-period edge lost in only one year changes unit topology.
+    let j = *graph.neighbors[0]
+        .iter()
+        .find(|&&j| years[0] == years[j])
+        .unwrap();
+    graph.neighbors[0].retain(|&i| i != j);
+    graph.neighbors[j].retain(|&i| i != 0);
+    assert!(spec
+        .run(&panel, Some(&graph))
+        .unwrap_err()
+        .contains("same unit neighbors"));
+
+    let ds = Dataset::from_geojson(include_bytes!(
+        "../../../../tests/reference/phase5-grid.geojson"
+    ))
+    .unwrap();
+    let neighbors = (0..72).map(|i| vec![(i + 36) % 72]).collect();
+    let graph = Weights {
+        keys: ds.keys.clone(),
+        neighbors,
+    };
+    let spec = Spec::parse(
+        json!({"model":"lag","y":"y","x":["a","b"],"weights":"active","options":{"regimes":"g"}}),
+    )
+    .unwrap();
+    assert!(spec
+        .run(&ds, Some(&graph))
+        .unwrap_err()
+        .contains("isolated"));
+}

@@ -42,7 +42,7 @@ pub(super) struct Prepared<'a> {
     pub design: Vec<Vec<f64>>,
 }
 
-fn validate(ds: &Dataset, w: &Weights, ml: bool) -> Result<(), String> {
+pub(super) fn validate(ds: &Dataset, w: &Weights, ml: bool) -> Result<(), String> {
     let n = ds.keys.len();
     if w.keys != ds.keys || w.neighbors.len() != n {
         return Err("Spatial weights must match the current row keys and order".into());

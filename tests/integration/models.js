@@ -167,6 +167,27 @@ async function run(ctx) {
   report.returnLinks = true;
   report.controls = true;
   report.worker = ctx.workerInfo();
+  step = 'advanced regression';
+  const {samples, verify: verifyFit} = require('./advanced-regression.cjs');
+  report.advanced = {};
+  let observed;
+  ctx.observeStudy((_, result) => { observed = result; });
+  for (const [sample, methods] of Object.entries(samples)) {
+    const file = sample==='guerry'?'Guerry.geojson':'phase5-' + sample + '.geojson';
+    await ctx.load([new File([await (await fetch('/'+file)).blob()],file)]);
+    await ctx.settled();
+    q('[data-menu="' + teaching.menu.regression[0] + '"]').click();
+    await wait(() => q('[data-command=regression]'), 'regression menu');
+    q('[data-command=regression]').click();
+    for (const method of methods) {
+      step = sample + '/' + method;
+      observed = null;
+      await drive('regression','advanced',method,sample);
+      report.advanced[step] = verifyFit(step,observed);
+    }
+    q('.handle button[title="Close window"]').click();
+    await wait(() => !q('[data-study]'), 'close');
+  }
   await post({ reports: report });
 }
 mount((ctx) => run(ctx).catch(fail)).catch(fail);
