@@ -3,41 +3,42 @@
 //! in the last. Tied X values can affect which residuals enter robust_scale.
 type Edge = (usize, usize, f64);
 
+fn triple(x: &mut [Edge], a: usize, b: usize, c: usize) {
+    if x[b].2 < x[a].2 {
+        x.swap(a, b);
+    }
+    if x[c].2 < x[b].2 {
+        x.swap(b, c);
+        if x[b].2 < x[a].2 {
+            x.swap(a, b);
+        }
+    }
+}
+pub(crate) fn nearly_sorted(x: &mut [Edge]) -> bool {
+    if x.len() < 3 {
+        x.sort_by(|a, b| a.2.total_cmp(&b.2));
+        return true;
+    }
+    triple(x, 0, 1, 2);
+    let mut moved = 0;
+    for i in 3..x.len() {
+        if x[i].2 < x[i - 1].2 {
+            let index = x[..i].partition_point(|e| e.2 <= x[i].2);
+            x[index..=i].rotate_right(1);
+            moved += 1;
+            if moved == 8 {
+                return i + 1 == x.len();
+            }
+        }
+    }
+    true
+}
+
 // GeoDa on macOS sorts equal-weight MST edges using the non-branchless
 // libc++ introsort ordering. Their order matters when a point and a cluster
 // leave at the same lambda. Match that pivot and partition policy explicitly
 // on Native and Wasm, with a stable fallback at the introsort depth limit.
 pub(crate) fn order_edges(edges: &mut [Edge], depth: u32, previous: Option<f64>) {
-    fn triple(x: &mut [Edge], a: usize, b: usize, c: usize) {
-        if x[b].2 < x[a].2 {
-            x.swap(a, b);
-        }
-        if x[c].2 < x[b].2 {
-            x.swap(b, c);
-            if x[b].2 < x[a].2 {
-                x.swap(a, b);
-            }
-        }
-    }
-    fn nearly_sorted(x: &mut [Edge]) -> bool {
-        if x.len() < 3 {
-            x.sort_by(|a, b| a.2.total_cmp(&b.2));
-            return true;
-        }
-        triple(x, 0, 1, 2);
-        let mut moved = 0;
-        for i in 3..x.len() {
-            if x[i].2 < x[i - 1].2 {
-                let index = x[..i].partition_point(|e| e.2 <= x[i].2);
-                x[index..=i].rotate_right(1);
-                moved += 1;
-                if moved == 8 {
-                    return i + 1 == x.len();
-                }
-            }
-        }
-        true
-    }
     let n = edges.len();
     if n < 24 || depth == 0 {
         edges.sort_by(|a, b| a.2.total_cmp(&b.2));

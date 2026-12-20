@@ -75,7 +75,7 @@ async function exerciseHdbscan30(){
     await wait(()=>q(sel+':enabled'),'preset '+preset);
     q(sel).click();await wait(()=>!read(),'reset');
     q('button[type=submit]').click();
-    await wait(()=>read()&&q('[data-condensed]')&&root().querySelectorAll('[data-regions] [data-slot]').length===261,preset+' clusters');
+    await wait(()=>read()&&q('[data-condensed]')&&root().querySelectorAll('[data-plane] [data-slot]').length===261,preset+' clusters');
     const m=read();
     if(m.noise!==noise||m.sizes.join()!==sizes||root().querySelectorAll('[data-retained=true]').length!==m.sizes.length)
       throw Error(preset+' hierarchy '+m.sizes);

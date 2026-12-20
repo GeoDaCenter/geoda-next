@@ -1566,7 +1566,7 @@ DBSCAN 有 7 个簇，70 个噪声点。用 DBSCAN* 时噪声增至 149 个，�
 
 [§20.2.1](https://lanselin.github.io/introbook_vol1/heat-map.html#implementation-22) · [§20.2.1.1](https://lanselin.github.io/introbook_vol1/heat-map.html#options-2) · [§20.3.3](https://lanselin.github.io/introbook_vol1/dbscan.html#implementation-23) · [§20.3.3.1](https://lanselin.github.io/introbook_vol1/dbscan.html#cluster-map-and-summary) · [§20.3.3.2](https://lanselin.github.io/introbook_vol1/dbscan.html#sensitivity-analysis) · [§20.3.3.3](https://lanselin.github.io/introbook_vol1/dbscan.html#border-points-and-minimum-points) · [§20.4.2](https://lanselin.github.io/introbook_vol1/dbscanstar.html#implementation-24) · [§20.4.2.1](https://lanselin.github.io/introbook_vol1/dbscanstar.html#dbscandendrogram) · [§20.5.3](https://lanselin.github.io/introbook_vol1/HDBSCAN.html#cluster-membership) · [§20.5.4](https://lanselin.github.io/introbook_vol1/HDBSCAN.html#outliers) · [§20.5.5](https://lanselin.github.io/introbook_vol1/HDBSCAN.html#implementation-25) · [§20.5.5.1](https://lanselin.github.io/introbook_vol1/HDBSCAN.html#exploring-the-condensed-tree) · [§20.5.5.2](https://lanselin.github.io/introbook_vol1/HDBSCAN.html#cluster-membership-1)　[book26](results/book26/book26.json)
 
-> HDBSCAN 两个最小值均为 10 时，当前原版源码与双端得到 6 个簇、78 个噪声点，和图 20.18 的 7 个簇、69 个噪声点有差异。
+> HDBSCAN 两个最小值均为 10 时，默认得到 6 个簇、78 个噪声点。选择 Fig. 20.18 · Classic GeoDa 可按旧版等长边顺序得到 7 个簇、69 个噪声点。
 
 **Prim’s algorithm · 9 illustrative points　·　Clusters → DBSCAN**
 
@@ -1586,7 +1586,7 @@ DBSCAN 有 7 个簇，70 个噪声点。用 DBSCAN* 时噪声增至 149 个，�
 
 [§20.5.5.3](https://lanselin.github.io/introbook_vol1/HDBSCAN.html#coredistmap)　[book51](results/book51/book51.json)
 
-> 该设置得到 6 簇、78 个噪声点。教材图 20.18 为 7 簇、69 个噪声点。
+> 默认得到 6 簇、78 个噪声点。选择 Options → Classic GeoDa tie order 可得到图 20.18 的 7 簇、69 个噪声点。
 
 **Prim’s algorithm · 9 illustrative points　·　Clusters → HDBSCAN**
 
@@ -1606,7 +1606,7 @@ DBSCAN 有 7 个簇，70 个噪声点。用 DBSCAN* 时噪声增至 149 个，�
 
 [§20.5.5.1](https://lanselin.github.io/introbook_vol1/HDBSCAN.html#exploring-the-condensed-tree) · [§20.5.5.2](https://lanselin.github.io/introbook_vol1/HDBSCAN.html#cluster-membership-1)　[book78](results/book78/book78.json)
 
-> 本例按图 20.21 的分组方法复算。当前原版和双端为 6 簇、78 个噪声点，图 20.18 为 7 簇、69 个。GeoDa legacy scores 可切换原版末枝评分。
+> 本例使用默认边顺序复算图 20.21 的分组方法。图 20.18 使用 Classic GeoDa tie order。GeoDa legacy scores 单独控制原版末枝评分。
 
 **Italy Community Banks　·　Clusters → DBSCAN → Border points and search order**
 

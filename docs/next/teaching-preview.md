@@ -4,6 +4,10 @@
 
 主工具栏默认使用 Modern 图标，25 个按钮的顺序和分组与原版 GeoDa 一致。对照参考书插图时，在偏好设置的 **Main toolbar icons** 选择 **Classic** 并点击 **Apply**。Mac 用 ⌘, 打开偏好设置，Web 用 **File → Preferences**。图标偏好保存在本机，随项目分享的文件不含此设置。
 
+## ItalyBanks 项目
+
+打开 `ItalyBanks-HDBSCAN.gda` 即可查看第一卷[图 20.18](https://lanselin.github.io/introbook_vol1/HDBSCAN.html#implementation-25)对应的七个簇。点图例的第 5 组可选中西西里岛的 19 家银行。在结果窗口的 **Options** 取消 **Classic GeoDa tie order** 可查看当前顺序的结果。这个选项控制等长边的处理，**GeoDa legacy scores** 单独控制末枝评分。
+
 ## Guerry 项目
 
 用 **Open → File** 打开随包附带的 `Guerry-Teaching.gda`。文件内含 85 条记录、Queen 权重和四个独立窗口，分别显示连通性直方图、PCA、K-Means 和 K-Medians。选中一组记录可在其他窗口中查看同一组选区。屏幕空间不足时可以移动窗口。

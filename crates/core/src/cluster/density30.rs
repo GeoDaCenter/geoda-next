@@ -1,10 +1,12 @@
 //! Density estimators for Vol I §20 and the MDS application in Vol II §3.5.4.
 //! Keep all arrays in source row order, including noise (class zero).
 use super::Rows;
-#[path = "density56.rs"]
-mod density56;
 #[path = "borders94.rs"]
 mod borders94;
+#[path = "classic_order.rs"]
+mod classic_order;
+#[path = "density56.rs"]
+mod density56;
 use crate::{
     dataset::{Dataset, Geometry},
     projection::planar,
@@ -22,6 +24,12 @@ enum Method {
     Star,
     Hdbscan,
 }
+#[derive(Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum TieOrder {
+    Current,
+    Classic,
+}
 #[derive(Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 struct Options {
@@ -34,6 +42,7 @@ struct Options {
     selection: String,
     allow_single: bool,
     legacy_scores: bool,
+    tie_order: TieOrder,
     alpha: f64,
     epsg: Option<u32>,
     core_field: String,
@@ -51,6 +60,7 @@ impl Default for Options {
             selection: "eom".into(),
             allow_single: false,
             legacy_scores: false,
+            tie_order: TieOrder::Current,
             alpha: 1.,
             epsg: None,
             core_field: String::new(),
@@ -97,7 +107,7 @@ type Distance<'a> = dyn Fn(usize, usize) -> f64 + 'a;
 type Edge = (usize, usize, f64);
 use crate::legacy_order112::order_edges;
 
-fn mst(core: &[f64], d: &Distance<'_>, alpha: f64) -> Vec<Edge> {
+fn mst(core: &[f64], d: &Distance<'_>, alpha: f64, tie_order: TieOrder) -> Vec<Edge> {
     let n = core.len();
     let mut used = vec![false; n];
     let mut costs = vec![f64::INFINITY; n];
@@ -123,7 +133,10 @@ fn mst(core: &[f64], d: &Distance<'_>, alpha: f64) -> Vec<Edge> {
         current = next.unwrap();
         edges.push((parent[current], current, costs[current]));
     }
-    order_edges(&mut edges, 2 * n.ilog2(), None);
+    match tie_order {
+        TieOrder::Current => order_edges(&mut edges, 2 * n.ilog2(), None),
+        TieOrder::Classic => classic_order::sort(&mut edges),
+    }
     edges
 }
 fn tree(edges: &[Edge]) -> (Vec<Edge>, Vec<usize>) {
@@ -432,6 +445,9 @@ pub(crate) fn run(ds: &Dataset, x: &[String], opts: &Value) -> Result<Value, Str
     let o: Options = serde_json::from_value(opts.clone()).map_err(|e| e.to_string())?;
     let n = ds.keys.len();
     let heat = o.method == Method::Heat;
+    if o.tie_order == TieOrder::Classic && o.method != Method::Hdbscan {
+        return Err("Classic edge ordering requires HDBSCAN.".into());
+    }
     if !(2..=5000).contains(&n) || (n as u64).pow(2) * x.len().max(2) as u64 > 200_000_000 {
         return Err(
             "Use 2–5,000 observations and at most 200 million pairwise coordinate comparisons."
@@ -525,7 +541,7 @@ pub(crate) fn run(ds: &Dataset, x: &[String], opts: &Value) -> Result<Value, Str
     let raw = if o.method == Method::Dbscan {
         classic(&core, radius, &d, &mut trace)
     } else {
-        edges = mst(&core, &d, o.alpha);
+        edges = mst(&core, &d, o.alpha, o.tie_order);
         let (tree, sizes) = tree(&edges);
         nodes = tree;
         if o.method == Method::Star {
@@ -564,6 +580,14 @@ pub(crate) fn run(ds: &Dataset, x: &[String], opts: &Value) -> Result<Value, Str
     result["core"] = json!(core);
     if !edges.is_empty() && n <= INSPECT_LIMIT {
         result["pruning"] = density56::levels(&edges, &d);
+    }
+    if o.method == Method::Hdbscan {
+        let ties = edges.windows(2).filter(|w| w[0].2 == w[1].2).count();
+        result["tieOrder"] = json!(match o.tie_order {
+            TieOrder::Current => "current",
+            TieOrder::Classic => "classic",
+        });
+        result["tiedEdges"] = json!(ties);
     }
     result["edges"] = json!(edges);
     result["tree"] = json!(nodes);

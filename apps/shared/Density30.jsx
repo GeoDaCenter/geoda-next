@@ -15,6 +15,10 @@ import {Dendrogram,distances,transforms} from './Hierarchy18.jsx';
 const bankFields='CAPRAT13 Z_13 LIQASS_13 NPL_13 LLP_13 INTR_13 DEPO_13 EQLN_13 SERV_13 EXPE_13'.split(' ');
 const methods={heat:'Heat Map',dbscan:'DBSCAN',star:'DBSCAN*',hdbscan:'HDBSCAN'};
 const palette=i=>i?swatch(i-1):'#93a6b7';
+// GeoDa unique values, starting with the noise class (GdaConst.cpp).
+const paired=['#a6cee3','#1f78b4','#b2df8a','#33a02c','#fb9a99','#e31a1c','#fdbf6f','#ff7f00','#6a3d9a','#ffff99','#b15928','#ffffb3'];
+const classicPalette=i=>paired[i]??palette(i);
+const clusterPalette=r=>r.tieOrder==='classic'?classicPalette:palette;
 const dbColor=i=>['#afd3e5','#2085b7','#a7cf75'][i]||swatch(i-1);
 const mode=e=>e.shiftKey?'add':e.ctrlKey||e.metaKey?'toggle':'replace';
 const hi='#ff6313';
@@ -70,7 +74,7 @@ export function densitySettings(kind,data){
   return {method:heat?'heat':hdb?'hdbscan':'dbscan',source:heat&&!bank?'points':'fields',
     transform:heat||bank?'raw':'zscore',distance:'euclidean',radius:bank&&!hdb&&!heat?124.66:'',
     minSize:Math.min(10,n),minPts:Math.min(hdb?10:4,n),selection:'eom',allowSingle:false,
-    alpha:1,legacyScores:false,coreField:''};
+    alpha:1,legacyScores:false,...(hdb?{tieOrder:'current',mapSpace:'input'}:{}),coreField:''};
 }
 export function densitySpec(o,fields,data){
   const {method,minPts,minSize,distance,transform,selection,alpha,allowSingle,legacyScores,coreField}=o;
@@ -78,7 +82,7 @@ export function densitySpec(o,fields,data){
   if(method!=='heat')options.minPts=minPts;
   if(method==='star'||method==='hdbscan')options.minSize=minSize;
   if(method!=='hdbscan'&&o.radius!=='')options.radius=+o.radius;
-  if(method==='hdbscan')Object.assign(options,{selection,alpha,allowSingle,legacyScores});
+  if(method==='hdbscan')Object.assign(options,{selection,alpha,allowSingle,legacyScores,tieOrder:o.tieOrder});
   if(method==='heat')options.coreField=coreField;
   const x=o.source==='points'?[]:fields;
   if(o.source==='points'){
@@ -133,7 +137,7 @@ function Points({data,result:r,pointColors,selected,layer,color,opacity,graph,sh
   const widths=heat?r.widths:layer!=='core'?null:settings.core?data.columns[settings.core]:
     settings.radius!=null?r.core.map(()=>settings.radius):r.core;
   const groups=heat?data.columns[settings.group]:r.values;
-  const circles=show&&widths&&<HeatCircles51 {...{xy,scale,widths,groups,color,palette,opacity,options:settings}}/>;
+  const circles=show&&widths&&<HeatCircles51 {...{xy,scale,widths,groups,color,palette:clusterPalette(r),opacity,options:settings}}/>;
   return <svg data-plane="" {...brush.bind} viewBox="0 0 350 350" aria-label={heat?'Heat Map':'Density clusters'}>
     {!settings.top&&circles}
     {graph&&r.graph&&<g stroke="#698394" strokeOpacity=".4" strokeWidth=".55" pointerEvents="none">
@@ -164,7 +168,7 @@ function Parallel({data,fields,result:r,selected,onSelect}){
       {fields.map((f,j)=><g key={f}><text x={4} y={y(j)+4} fontSize={11}>{f}</text>
         <path d={'M112 '+y(j)+'H477'} stroke="#9eaebc"/></g>)}
       {values.map(i=><polyline key={i} data-slot={i} points={cols.map((a,j)=>xs[j](a[i])+','+y(j)).join(' ')}
-        stroke={selected.has(i)?hi:palette(r.values[i])} strokeWidth={selected.has(i)?1.7:.85}
+        stroke={selected.has(i)?hi:clusterPalette(r)(r.values[i])} strokeWidth={selected.has(i)?1.7:.85}
         opacity={selected.has(i)?1:selected.size?.08:.42} fill="none" style={{cursor:'pointer'}}
         onClick={e=>onSelect([i],mode(e))}><title>{data.keys[i]}</title></polyline>)}
     </svg>
@@ -190,7 +194,7 @@ function Condensed({result:r,selected,onSelect}){
           <rect x={x-w/2} width={w} y={y(b.death)} height={Math.max(2,y(b.birth)-y(b.death))}
             rx="1" fill={active?hi:'#307990'}/>
           {b.selected&&<ellipse cx={x} cy={(y(b.death)+y(b.birth))/2} rx={step*.47}
-            ry={Math.max(5,(y(b.birth)-y(b.death))/2+3)} fill="transparent" strokeWidth={2} stroke={palette(r.values[hits[i][0]])}/>}
+            ry={Math.max(5,(y(b.birth)-y(b.death))/2+3)} fill="transparent" strokeWidth={2} stroke={clusterPalette(r)(r.values[hits[i][0]])}/>}
           <title>{b.size+' observations · stability '+fmt(b.stability)+' · λ '+fmt(b.birth)+'–'+fmt(b.death)}</title>
         </g>;
       })}
@@ -198,9 +202,10 @@ function Condensed({result:r,selected,onSelect}){
   </details>;
 }
 
-export function DensityResults({menu,popup,view,record,data,result:r,o,fields,run,selected,onSelect,onPreview,onCancel,recut,recompute}){
+export function DensityResults({menu,popup,switchLayer,view,record,data,result:r,o,fields,run,selected,onSelect,onPreview,onCancel,recut,recompute}){
   const [panel,choosePanel]=useState(view?.options.panel??'all');
-  const [layer,switchLayer]=useState(view?.options.layer??'cluster'),[color,tint]=useState(view?.options.color??(o.method==='heat'?'#111111':'#1262d8')),[show,setShow]=useState(view?.options.show??true);
+  const layer=o.layer??'cluster';
+  const [color,tint]=useState(view?.options.color??(o.method==='heat'?'#111111':'#1262d8')),[show,setShow]=useState(view?.options.show??true);
   const [opacity,alpha]=useState(view?.options.opacity??.05),[graph,setGraph]=useState(view?.options.graph??false);
   const active=new Set(selected),link={selected:active,onSelect,onPreview,onCancel};
   const heat=o.method==='heat',hdb=o.method==='hdbscan';
@@ -209,6 +214,8 @@ export function DensityResults({menu,popup,view,record,data,result:r,o,fields,ru
     group:view?.options.group??'',radius:view?.options.heatRadius??null});
   const score=useMemo(()=>scoreMap(r.hierarchy,layer),[r.hierarchy,layer]);
   const eligible=heat||(hdb&&r.points[0].length===2);
+  const coordinates=hdb&&eligible&&o.source==='fields';
+  const geographic=coordinates&&o.mapSpace==='geography'&&layer!=='core';
   const group=heat&&settings.group?data.columns[settings.group]:null;
   const chosen=useMemo(()=>{
     if(!group)return [];
@@ -223,10 +230,13 @@ export function DensityResults({menu,popup,view,record,data,result:r,o,fields,ru
       radius:o.radius===''?'':Number(o.radius),color,show,opacity,graph,roles,
       ...(hdb?{panel,layer,coreField:settings.core,heatRadius:settings.radius}:{})},
       heat?{bandwidth:o.coreField?null:r.radius,automaticBandwidth:r.bandwidth,peak:Math.max(...r.counts)}:
-        clusterSummary(data.keys,r.values,r.groups.map(ids=>ids.length),r.noise.length));
+        {...clusterSummary(data.keys,r.values,r.groups.map(ids=>ids.length),r.noise.length,hdb?r:null),
+          ...(hdb?{tieOrder:r.tieOrder,tiedEdges:r.tiedEdges,fit:r.metrics.fit}:{})});
   },[r,o,fields,color,show,opacity,graph,roles,settings,layer,panel]);
   const roleView=o.method==='dbscan'&&roles;
-  const pointColors=db?r.values.map((g,i)=>roleView?roleColor[densityRole(r,i)]:dbColor(g)):null;
+  const palette=clusterPalette(r);
+  const pointColors=db?r.values.map((g,i)=>roleView?roleColor[densityRole(r,i)]:dbColor(g)):
+    hdb?r.values.map(palette):null;
   const cluster=(slots,name,index)=><button key={name} data-density-group={index} disabled={!slots.length}
     aria-pressed={slots.length>0&&active.size===slots.length&&slots.every(i=>active.has(i))} onClick={e=>onSelect(slots,mode(e))}>
     <i style={{background:db?dbColor(index):palette(index)}}/>{name} ({slots.length})</button>;
@@ -237,21 +247,23 @@ export function DensityResults({menu,popup,view,record,data,result:r,o,fields,ru
       {'　'}Peak neighbors · <strong data-peak={high}>{high}</strong>
       {'　'}<button data-peak-select="" onClick={e=>onSelect(r.counts.flatMap((v,i)=>v===high?[i]:[]),mode(e))}>Select peak</button></div>:
       <div className="d30-summary" data-density-summary={JSON.stringify(r.metrics)}>
-        {r.groups.length} {r.groups.length===1?'cluster':'clusters'} · {r.noise.length} noise · BSS / TSS <strong>{fmt(r.metrics.fit)}</strong></div>}
-    {!heat&&!db&&<div className="d30-choices">
-      {r.groups.map((slots,i)=>cluster(slots,'C'+(i+1),i+1))}
-      {cluster(r.noise,'Noise',0)}
-    </div>}
+        {r.groups.length} {r.groups.length===1?'cluster':'clusters'} · {r.noise.length} noise · BSS / TSS <strong>{fmt(r.metrics.fit)}</strong>
+        {hdb&&<small data-tie-order={r.tieOrder} title="Equal reachability distances may change which points leave a branch together.">
+          {' · '}{r.tieOrder==='classic'?'Classic GeoDa':'Current GeoDa'} · {r.tiedEdges} tied edges</small>}</div>}
     {chosen.length>0&&<div className="d30-choices">
       {chosen.map(([id,ids])=>cluster(ids,id?'C'+id:'Noise',id))}
     </div>}
     {(hdb||r.pruning)&&<Hierarchy56 {...{data,o,result:r,palette,...link}}/>}
-    {hdb&&<label>Display
+    {hdb&&<div className="top21"><label>Display
       <select value={layer} data-density-layer="" onChange={e=>switchLayer(e.target.value)}>
         <option value="cluster">Cluster Map</option><option value="membership">Membership probability</option>
         <option value="outlier">GLOSH outlier score</option><option value="core">Heat Map · {settings.core|| (settings.radius!=null?'uniform bandwidth':'core distance')}</option>
       </select>
-    </label>}
+    </label>
+      {eligible&&<button data-open-heat="" onClick={()=>popup(true)}>Heat Map…</button>}
+      <small>{o.source==='points'?'Projected points':o.source==='mds'?'MDS':fields.join(' × ')}
+        {o.distance!=='euclidean'?' · circles use the scalar core distance':''}</small>
+    </div>}
     {score&&<ScoreLegend {...{score,selected:active,onSelect,mode}}/>}
     {(heat||layer==='core')&&<div className="top21">
       <label><input type="checkbox" checked={show} onChange={e=>setShow(e.target.checked)}/> Display Heat Map</label>
@@ -260,16 +272,21 @@ export function DensityResults({menu,popup,view,record,data,result:r,o,fields,ru
     </div>}
     {r.graph&&<label><input type="checkbox" checked={graph} onChange={e=>setGraph(e.target.checked)}/>
       Connectivity graph · {r.graph.count} edges{r.graph.count>5000?' (first 5,000 displayed)':''}</label>}
-    {eligible&&<div className="top21">
+    {heat&&<div className="top21">
       <button data-open-heat="" onClick={()=>popup(true)}>Heat Map…</button>
       <small>{o.source==='points'?'Projected points':o.source==='mds'?'MDS':fields.join(' × ')}
-        {heat&&o.coreField?' · '+o.coreField:''}{group?' · '+settings.group:''}
-        {hdb&&o.distance!=='euclidean'?' · circles use the scalar core distance':''}</small>
+        {o.coreField?' · '+o.coreField:''}{group?' · '+settings.group:''}
+      </small>
     </div>}
     {menu&&<HeatMenu51 {...{data,heat,recompute,layer,opacity,alpha,show,setShow,color,
       coreField:heat?o.coreField:settings.core,uniform:heat?r.radius:settings.radius??r.bandwidth,clustered:!heat||!!group}}
       activate={()=>switchLayer('core')} onClose={()=>popup(false)} setColor={tint} update={configure} style={settings}/>}
-    <div className="d30-maps" onContextMenu={eligible?e=>{e.preventDefault();e.stopPropagation();popup(true)}:undefined}>
+    <div className="d30-maps" onContextMenu={heat||layer==='core'?e=>{e.preventDefault();e.stopPropagation();popup(true)}:undefined}>
+      {hdb&&<div className="d30-legend d30-choices" aria-label="HDBSCAN Cluster Map legend">
+        <strong>HDBSCAN · {r.groups.length} clusters</strong>
+        {cluster(r.noise,'Not Clustered',0)}
+        {r.groups.map((slots,i)=>cluster(slots,String(i+1),i+1))}
+      </div>}
       {db&&<div className="d30-legend d30-choices" aria-label="DBScan Cluster Map legend">
         <strong>DBScan Cluster Map ({r.groups.length} {r.groups.length===1?'cluster':'clusters'})</strong>
         {o.method==='dbscan'&&<select aria-label="Display clusters or roles" value={roleView?'role':'cluster'} onChange={e=>showRoles(e.target.value==='role')}>
@@ -283,9 +300,9 @@ export function DensityResults({menu,popup,view,record,data,result:r,o,fields,ru
             <i style={{background:fill}}/>{name} ({ids.length})</button>;
         }):<>{cluster(r.noise,'Not Clustered',0)}{r.groups.map((ids,i)=>cluster(ids,String(i+1),i+1))}</>}
       </div>}
-      {r.points[0].length===2&&<section><h3>{score?score.name:group?'Cluster Map':heat?'Heat Map':o.source==='mds'?'MDS · V1s × V2s':hdb?'Cluster Map · input coordinates':'Clustering coordinates'}</h3>
+      {!geographic&&r.points[0].length===2&&<section><h3>{score?score.name:group?'Cluster Map':heat?'Heat Map':o.source==='mds'?'MDS · V1s × V2s':hdb?'Cluster Map · input coordinates':'Clustering coordinates'}</h3>
         <Points {...{data,result:r,pointColors,layer,color,opacity,graph,show,settings,score,...link}}/></section>}
-      {!heat&&(o.source==='mds'||o.source==='fields')&&<section><h3>{hdb?'Geographic locations':'Cluster Map'}</h3>
+      {!heat&&(!coordinates||geographic)&&(o.source==='mds'||o.source==='fields')&&<section><h3>{hdb?'Geographic locations':'Cluster Map'}</h3>
         <Regions {...{data,values:score?.values??r.values,pointColors:score?.colors??pointColors,mode,...link}}/></section>}
     </div>
     {r.borders&&<Borders94 colorForCluster={dbColor} key={r.groups.length} {...{data,o,result:r,mode,...link}}/>}
@@ -313,7 +330,7 @@ export function DensityResults({menu,popup,view,record,data,result:r,o,fields,ru
   </>;
 }
 
-export function Density30({view,record,kind,data,run,onClose,selected,...link}){
+export function Density30({view,record,initialFit,kind,data,run,onClose,selected,...link}){
   const heat=kind==='heat30',hdb=kind==='hdbscan30',bank=isBanks(data),cols=Object.keys(data.columns),n=data.keys.length;
   const [menu,popup]=useState(false);
   const projected=useMemo(()=>zone(data),[data.geometry]);
@@ -321,6 +338,7 @@ export function Density30({view,record,kind,data,run,onClose,selected,...link}){
   const [o,set]=useState(()=>({...densitySettings(kind,data),epsg:projected,...view?.options}));
   const [fields,choose]=useState(()=>view?.fields.length?view.fields:heat&&bank?['COORD_X','COORD_Y']:pair(data));
   const [result,show]=useState(null),[error,fail]=useState(''),[busy,wait]=useState(false);
+  const switchLayer=layer=>set(previous=>({...previous,layer,...(layer==='core'?{mapSpace:'input'}:{})}));
   const patch=p=>{if(result&&!heat)record?.(null,null);show(null);fail('');set({...o,...p});};
   const {select,numeric}=regionInputs(o,p=>{patch(p.source?{...p,radius:''}:p);if(p.source==='mds'&&isMds(data))choose(bankFields);});
   function preset(p,chosen=pair(data)){choose(chosen);patch({...densitySettings(kind,data),epsg:projected,...p});}
@@ -333,13 +351,20 @@ export function Density30({view,record,kind,data,run,onClose,selected,...link}){
   }
   useEffect(()=>{
     if(!view)return;
-    if(autoRestore(view,data))submit(o);
+    if(initialFit)show(initialFit);
+    else if(autoRestore(view,data))submit(o);
     else fail('Review the restored fields and press Run to recompute.');
   },[]);
   const check=(key,text)=><label><input type="checkbox" checked={o[key]} onChange={e=>patch({[key]:e.target.checked})}/> {text}</label>;
   return <AnalysisFrame heading={heat?'Heat Map':hdb?'HDBSCAN':methods[o.method]} result={result} settingsLabel={heat?'Bandwidth':'Parameters'} rows={data.keys.length}
     actions={<>
-      {(heat||hdb&&result?.points[0].length===2)&&<button onClick={()=>popup(true)}>Heat Map…</button>}
+      {hdb&&<label><input type="checkbox" data-classic-edges="" checked={o.tieOrder==='classic'}
+        onChange={e=>submit({...o,tieOrder:e.target.checked?'classic':'current'})}/>Classic GeoDa tie order</label>}
+      {hdb&&o.source==='fields'&&result?.points[0].length===2&&<button type="button" data-density-space=""
+        onClick={()=>set({...o,mapSpace:o.mapSpace==='geography'?'input':'geography',
+          ...(o.layer==='core'?{layer:'cluster'}:{})})}>
+        {o.mapSpace==='geography'?'Show Input Coordinates':'Show Geographic Locations'}</button>}
+      {(heat||hdb&&result?.points[0].length===2)&&<button data-heat-options="" onClick={()=>popup(true)}>Heat Map…</button>}
       <button onClick={e=>{
         const save=e.currentTarget.closest('.study-frame').querySelector('.d30-save');
         save.open=true;
@@ -372,8 +397,13 @@ export function Density30({view,record,kind,data,run,onClose,selected,...link}){
           {select('selection','Cluster Selection Method',{eom:'Excess of Mass',leaf:'Leaf'})}
           {numeric('alpha','Alpha',.0001,100,'any')}
           {check('allowSingle','Allow Single Cluster')}
-          {check('legacyScores','GeoDa legacy scores')}
+          <details open={o.tieOrder==='classic'||o.legacyScores}>
+            <summary>Compatibility</summary>
+            {select('tieOrder','Equal-distance edges',{current:'Current GeoDa',classic:'Classic GeoDa (macOS)'})}
+            <small>Classic follows the older macOS order for edges of equal length. This can change cluster membership.</small>
+            {check('legacyScores','GeoDa legacy scores')}
           <small>Legacy scoring uses zero for the last branch’s maximum density. This may change membership probabilities and outlier scores.</small>
+          </details>
         </>}
         {xy&&hdb&&<div className="d30-choices">
           {[2,4].filter(v=>v<=n).map(v=><button type="button" key={v} data-density-preset={'tree'+v}
@@ -385,7 +415,8 @@ export function Density30({view,record,kind,data,run,onClose,selected,...link}){
         </div>}
         {bank&&<div className="d30-choices">
           {heat?<button type="button" data-density-preset="heat" onClick={()=>preset({radius:73000},['COORD_X','COORD_Y'])}>73,000 m</button>:
-           hdb?<><button type="button" data-density-preset="banks" onClick={()=>preset({})}>XKM × YKM · 10 / 10</button>
+           hdb?<><button type="button" data-density-preset="book" onClick={()=>preset({tieOrder:'classic'},['XKM','YKM'])}>Fig. 20.18 · Classic GeoDa</button>
+            <button type="button" data-density-preset="banks" onClick={()=>preset({})}>XKM × YKM · 10 / 10</button>
             <button type="button" data-density-preset="meters" onClick={()=>preset({},['COORD_X','COORD_Y'])}>COORD_X × COORD_Y · 10 / 10 · m</button>
             {isMds(data)&&<button type="button" data-density-preset="mds" onClick={()=>preset({source:'mds',minSize:7,minPts:7},bankFields)}>MDS · 7 / 7</button>}</>:
            [['dbscan',124.66,4],['dbscan',50,10],['dbscan',50,8],['star',50,10],['star',73,10]].map(([method,radius,minPts])=>
@@ -397,9 +428,9 @@ export function Density30({view,record,kind,data,run,onClose,selected,...link}){
       </fieldset>
       {error&&<p role="alert">{error}</p>}
     </form>
-    <article><div className="top21"><strong>{n} observations · {selected.length} selected</strong>
-      <button onClick={()=>link.onSelect([],'replace')}>Clear selection</button></div>
-      {result?<DensityResults {...{menu,popup,view,record,data,o,fields,result,selected,run,...link}} recut={radius=>submit({...o,radius})} recompute={patch=>submit({...o,...patch})}/>:
+    <article>{!result&&<div className="top21"><strong>{n} observations · {selected.length} selected</strong>
+      <button onClick={()=>link.onSelect([],'replace')}>Clear selection</button></div>}
+      {result?<DensityResults {...{menu,popup,switchLayer,view,record,data,o,fields,result,selected,run,...link}} recut={radius=>submit({...o,radius})} recompute={patch=>submit({...o,...patch})}/>:
         <p>{heat?'Uniform circles use the same units as the coordinates. Select a core distance field to vary the radius by observation.':
           'Run to inspect the clusters. Select a legend class or brush the points to update linked views.'}</p>}
     </article>

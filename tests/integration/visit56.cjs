@@ -10,10 +10,19 @@ async function drive56(action,arg){
     }
     throw Error('HDBSCAN '+action+' '+arg+' '+root()?.innerText.slice(0,400));
   }
+  async function changeMap(target){
+    q('[data-lisa-trigger]').click();
+    await wait(()=>q('.lisa-actions:not([hidden]) [data-density-space]'));
+    q('[data-density-space]').click();
+    await wait(()=>q(target)&&all('.d30-maps section').length===1);
+  }
   async function link(slots){
     const ids=slots.slice().sort((a,b)=>a-b).join();
     const hits=s=>all(s+' [data-slot][fill="#ff6313"]').map(el=>+el.dataset.slot).join();
-    await wait(()=>+root().dataset.count===slots.length&&hits('[data-plane]')===ids&&hits('[data-regions]')===ids);
+    await wait(()=>+root().dataset.count===slots.length&&hits('[data-plane]')===ids);
+    await changeMap('[data-regions]');
+    await wait(()=>hits('[data-regions]')===ids);
+    await changeMap('[data-plane]');
   }
   const press=key=>q('[data-h56="'+key+'"]').click();
   function set(el,v){

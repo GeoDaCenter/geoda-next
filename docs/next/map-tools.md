@@ -82,6 +82,18 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 
 `totalRows` 是整列行数，`totalMatches` 是筛选后行数。多列合并时，任一列缺失即可命中 `missing`。若页面过大，可用 `search` 缩小行键范围并从第 0 页开始。预览失效时，停止合并已读页面，重新核对目标列。
 
+### HDBSCAN 等长边
+
+调用 `geoda_view_open` 时可传入以下设置。先打开 ItalyBanks，并用当前图层的版本替换示例值。
+
+```json
+{"epoch":"7","kind":"hdbscan30","fields":["XKM","YKM"],"minPts":10,"minSize":10,"distance":"euclidean","transform":"raw","tieOrder":"classic","mapSpace":"input"}
+```
+
+`tieOrder` 缺省为 `current`。改用 `classic` 可以重现旧版 macOS 排列等长边的顺序。设置 `legacyScores` 只影响末枝评分。相同配置也适用于 `geoda_view_update` 和项目恢复。两列数据的输入坐标图和地理位置图分别使用 `mapSpace` 的 `input` 和 `geography`。核心距离热图使用输入坐标。
+
+`geoda_cluster_rows` 的 HDBSCAN 记录带有 `coreDistance`、`membership`、`outlier`。按 `category:5` 查询上面的例子可读到 19 条记录。改用默认边顺序可得到 6 簇、78 个噪声点。
+
 ### 权重、聚类和投影
 
 以下工具在两端使用同一套参数。示例中的 `epoch` 和 `id` 请替换为实际返回值。切换图层时可以给 `geoda_layer_activate` 传入 `snapshot:true`，在同一响应里获取新工作区。

@@ -95,6 +95,9 @@ def package(out, *, occluded=False, nyc_geojson=None):
         subprocess.run(["node", "tests/integration/teaching-project.cjs", lesson], check=True, cwd=ROOT)
         shutil.copyfile(lesson/"Guerry-Teaching.gda", stage/"Guerry-Teaching.gda")
         record.update(guerryTeachingSHA256=digest(stage/"Guerry-Teaching.gda"))
+        subprocess.run(["node", "tests/integration/italy-project.cjs", lesson], check=True, cwd=ROOT)
+        shutil.copyfile(lesson/"ItalyBanks-HDBSCAN.gda", stage/"ItalyBanks-HDBSCAN.gda")
+        record.update(italyBanksSHA256=digest(stage/"ItalyBanks-HDBSCAN.gda"))
         record.update(mcpTools=sorted(registry), studyKinds=kinds)
         (stage/"tools.json").write_text(json.dumps(tools, indent=2)+"\n")
         lisa = Path(work)/"local-moran"

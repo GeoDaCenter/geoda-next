@@ -52,15 +52,20 @@ function automaticPartition({kind,fields,options:o},rows){
   // Long searches require an explicit Run, even when opening a local file.
   return o.starts<=200&&o.iterations<=1000&&(!o.elbow||rows*fields.length*o.starts<=250000);
 }
-function clusterSummary(keys,labels,counts,noise=0){
-  return {counts,noise,...(keys.length<=1000?{members:{keys,labels}}:{})};
+function clusterSummary(keys,labels,counts,noise=0,hierarchy=null){
+  if(keys.length>1000)return {counts,noise};
+  const members={keys,labels};
+  if(hierarchy)Object.assign(members,{core:hierarchy.core,membership:hierarchy.hierarchy.membership,
+    outlier:hierarchy.hierarchy.outlier});
+  return {counts,noise,members};
 }
 function clusterPage(members,{category,offset=0,limit=100}){
   if(!members)throw Error('Read a fitted cluster window with at most 1000 rows.');
   const {keys,labels}=members;
   const matches=[];
   for(let i=0;i<keys.length;i++){
-    if(category===undefined||category===labels[i])matches.push({key:keys[i],cluster:labels[i]});
+    if(category===undefined||category===labels[i])matches.push({key:keys[i],cluster:labels[i],
+      ...(members.core?{coreDistance:members.core[i],membership:members.membership[i],outlier:members.outlier[i]}:{})});
   }
   return {total:keys.length,matches:matches.length,offset,rows:matches.slice(offset,offset+limit)};
 }

@@ -2046,7 +2046,7 @@
     "Clusters → DBScan",
     "使用以公里为单位的 XKM 与 YKM，原始量纲，半径 50、最少点数 10。切换 DBSCAN*，再把树状图切割距离改成 73。",
     "DBSCAN 有 7 个簇，70 个噪声点。用 DBSCAN* 时噪声增至 149 个，距离增至 73 后降为 53 个。此时最大簇含 151 家银行。",
-    "HDBSCAN 两个最小值均为 10 时，当前原版源码与双端得到 6 个簇、78 个噪声点，和图 20.18 的 7 个簇、69 个噪声点有差异。",
+    "HDBSCAN 两个最小值均为 10 时，默认得到 6 个簇、78 个噪声点。选择 Fig. 20.18 · Classic GeoDa 可按旧版等长边顺序得到 7 个簇、69 个噪声点。",
     [],
     {
       "batch": 26,
@@ -2092,7 +2092,7 @@
     "Clusters → HDBSCAN → Save Results → Heat Map",
     "用 COORD_X 和 COORD_Y 的米制坐标，保存 CL 和 HDB_CORE。在热力图右键菜单中选 Specify Core Distance，使用保存列。",
     "261 家银行的核心距离与原版逐行相同。图例与属性表能互相定位。",
-    "该设置得到 6 簇、78 个噪声点。教材图 20.18 为 7 簇、69 个噪声点。",
+    "默认得到 6 簇、78 个噪声点。选择 Options → Classic GeoDa tie order 可得到图 20.18 的 7 簇、69 个噪声点。",
     [],
     {
       "batch": 51,
@@ -2131,7 +2131,7 @@
     "Clusters → HDBSCAN → Display",
     "选择 XKM 与 YKM、Raw、Euclidean，最少点数和最小簇都取 10。切换 Membership probability 与 GLOSH，分别点最高一组。在 Condensed Tree 上滚动缩放，点选分支后重置。",
     "按自然断点分六组，默认成员概率最高组有 71 家银行，离群得分最高组有 20 家。第二簇 41 家，缩放不改变联动。",
-    "本例按图 20.21 的分组方法复算。当前原版和双端为 6 簇、78 个噪声点，图 20.18 为 7 簇、69 个。GeoDa legacy scores 可切换原版末枝评分。",
+    "本例使用默认边顺序复算图 20.21 的分组方法。图 20.18 使用 Classic GeoDa tie order。GeoDa legacy scores 单独控制原版末枝评分。",
     [],
     {
       "batch": 78,

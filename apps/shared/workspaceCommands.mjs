@@ -48,7 +48,7 @@ const perKind={
   ...Object.fromEntries(partitions.map(kind=>[kind,['k','seed','transform','init','distance','starts','maxIterations','components','bound','boundField','elbow','inspectStarts','randomArithmetic']])),
   ward:['transform','distance','k','linkage','order'],
   dbscan30:['transform','distance','minPts','minSize','method','roles','radius'],
-  hdbscan30:['transform','distance','minPts','minSize','alpha','allowSingle','selection','legacyScores','layer','panel'],
+  hdbscan30:['transform','distance','minPts','minSize','alpha','allowSingle','selection','legacyScores','tieOrder','mapSpace','layer','panel'],
   heat30:['radius','opacity','color','group','coreField']
 };
 const cutList=list(1,9,{type:'number'});
@@ -92,7 +92,8 @@ const plotArgs={
   k:integer(2,20),linkage:choice('ward','single','complete','average'),order:choice('size','source'),
   minPts:integer(1,1000),minSize:integer(2,1000),method:choice('dbscan','star'),roles:bool,
   radius:number(0,Number.MAX_VALUE),alpha:number(.0001,100),allowSingle:bool,selection:choice('eom','leaf'),
-  legacyScores:bool,layer:choice('cluster','membership','core','outlier'),panel:choice('tree','condensed','summary','all'),
+  tieOrder:{...choice('current','classic'),description:'HDBSCAN equal-distance order. Classic reproduces older macOS GeoDa builds.'},
+  mapSpace:choice('input','geography'),legacyScores:bool,layer:choice('cluster','membership','core','outlier'),panel:choice('tree','condensed','summary','all'),
   opacity:number(0,1),color,group:string(1024,0),coreField:string(1024,0)
 };
 const tool=(name,description,properties,required)=>({
@@ -105,7 +106,7 @@ export const workspaceTools=[
     {epoch,id,connectivity:choice('histogram','map','graph'),intervals:integer(0,30),barColor:color,statistics:bool,axes:bool},['epoch']),
   tool('analysis_rows','Read actual scores of the two displayed plot axes or rates by source row key, including referenceRate windows. Use cluster_rows for partition and density labels. Only fitted windows of up to 1000 rows support row reads.',
     {epoch,id,offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
-  tool('cluster_rows','Read the actual displayed cluster labels of a fitted K-Means, K-Medians, hierarchical, K-Medoids, spectral, DBSCAN or HDBSCAN window. Filter by one-based category or 0 for noise. Page with offset and limit. Keys work with geoda_selection.',
+  tool('cluster_rows','Read the actual displayed cluster labels of a fitted K-Means, K-Medians, hierarchical, K-Medoids, spectral, DBSCAN or HDBSCAN window. HDBSCAN includes coreDistance, membership and outlier. Filter by one-based category or 0 for noise. Page with offset and limit. Keys work with geoda_selection.',
     {epoch,id,category:integer(0,1000),offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
   tool('weights','Preview or create Queen, Rook or k-nearest-neighbor weights using source keys. Create and activate set active weights. Inspect named or active weights by matrix ID (key), or page neighbor counts and isolates. For key, returns up to 1000 neighbor IDs.',
     {epoch,action:choice('preview','inspect','create','activate'),name:string(128),kind:choice('queen','rook','knn'),order:integer(1,10),includeLower:bool,k:integer(1,999),metric:choice('km','mi','euclidean'),key:string(),isolates:bool,offset:integer(0,2147483647),limit:integer(1,100)},['epoch','action']),
@@ -555,11 +556,11 @@ export async function workspaceCommand(name,args,host){
         method:kind==='heat30'?'heat':kind==='hdbscan30'?'hdbscan':o.method,
         distance:o.distance,transform:o.transform,
         ...(o.radius!==''&&o.radius!=null?{radius:o.radius}:{}),
-        ...Object.fromEntries(['minPts','minSize','allowSingle','selection','alpha','legacyScores','epsg','coreField']
+        ...Object.fromEntries(['minPts','minSize','allowSingle','selection','alpha','legacyScores','tieOrder','epsg','coreField']
           .filter(k=>o[k]!=null).map(k=>[k,o[k]])),...(o.source==='mds'?{mds:true}:{})}};
     const fit=await host.query(epoch,spec);
     current();
-    if(partitions.includes(kind)||kind==='ward')lisaRun={result:{fit}};
+    if(partitions.includes(kind)||kind==='ward'||kind==='hdbscan30')lisaRun={result:{fit}};
   }
   if(next.kind==='mapView'&&next.options.basemap==='maplibre'){
     const outline=await host.query(epoch,{model:'statmap',method:'outlines'});

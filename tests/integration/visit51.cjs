@@ -108,6 +108,8 @@ async function core51(action,arg){
   const circles=()=>all('[data-plane] [data-kernel]');
   async function popup(key){
     plane().dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+    await wait(()=>q('.heat51[open]')||q('.lisa-actions:not([hidden]) [data-heat-options]'));
+    if(!q('.heat51[open]'))q('[data-heat-options]').click();
     const btn='[data-heat-command='+key+']:enabled';
     await wait(()=>q('.heat51[open]')&&q(btn));
     q(btn).click();

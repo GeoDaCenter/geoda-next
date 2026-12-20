@@ -138,7 +138,7 @@ function StatisticalStudy({ mapReady, record, kind, state, query, send, onClose,
       ) : kind==='weights22' ? (
         <Weights22 {...props} theme={state.theme} active={state.activeWeights} names={state.weightNames}/>
       ) : ['heat30','dbscan30','hdbscan30'].includes(kind) ? (
-        <Density30 {...props}/>
+        <Density30 {...props} initialFit={state.lisaResult?.fit}/>
       ) : ['validity22','match22'].includes(kind) ? (
         <Validity22 {...props}/>
       ) : ['schc','skater','redcap'].includes(kind) ? (

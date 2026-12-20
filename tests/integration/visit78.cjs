@@ -10,10 +10,19 @@ async function drive78(action){
     throw Error('Density score '+action+' '+root()?.innerText.slice(0,250));
   }
   const selected=s=>all(s+' [data-slot][fill="#ff6313"]').map(e=>+e.dataset.slot);
+  async function changeMap(target){
+    q('[data-lisa-trigger]').click();
+    await wait(()=>q('.lisa-actions:not([hidden]) [data-density-space]'));
+    q('[data-density-space]').click();
+    await wait(()=>q(target)&&all('.d30-maps section').length===1);
+  }
   const hits=async n=>{
-    await wait(()=>+root().dataset.count===n&&selected('[data-plane]').length===n&&
-      selected('[data-plane]').join()===selected('[data-regions]').join());
-    return selected('[data-plane]');
+    await wait(()=>+root().dataset.count===n&&selected('[data-plane]').length===n);
+    const slots=selected('[data-plane]');
+    await changeMap('[data-regions]');
+    await wait(()=>slots.join()===selected('[data-regions]').join());
+    await changeMap('[data-plane]');
+    return slots;
   };
   if(action==='membership'||action==='outlier'){
     if(action==='membership'){
@@ -31,7 +40,9 @@ async function drive78(action){
     const bins=all('[data-score78]').map(b=>[+b.dataset.limit,+b.dataset.n]);
     const fills=s=>all(s+' [data-slot]').map(e=>e.getAttribute('fill'));
     const colors=fills('[data-plane]');
+    await changeMap('[data-regions]');
     if(colors.join()!==fills('[data-regions]').join())throw Error('Score shading differs between maps');
+    await changeMap('[data-plane]');
     if(action==='membership'&&new Set(colors).size!==6)throw Error('Natural Breaks colors');
     q('[data-score78="5"]').click();
     const slots=await hits(action==='membership'?71:20);

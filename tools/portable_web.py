@@ -19,6 +19,11 @@ def write_zip(package, gallery, output):
               "tools.json": package / "tools.json", "offline.js": web / "offline.js"}
     projects = {"Chicago.gda": record["chicagoSHA256"]}
     examples = []
+    if "italyBanksSHA256" in record:
+        name = "ItalyBanks-HDBSCAN.gda"
+        extras[name] = package / name
+        projects[name] = record["italyBanksSHA256"]
+        examples.append("下载 /ItalyBanks-HDBSCAN.gda 可打开第一卷图 20.18 的分类结果。")
     if "guerryTeachingSHA256" in record:
         name = "Guerry-Teaching.gda"
         extras[name] = package / name

@@ -2,7 +2,7 @@
 including their own ANN and metric implementations. Use an independent tree
 cut for DBSCAN* and an independent uniform-kernel count for Heat Map.
 """
-import hashlib,json,shlex,subprocess
+import hashlib,json,os,shlex,subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import numpy as np
@@ -71,6 +71,32 @@ x=np.array([[f['properties'][c] for c in ['XKM','YKM']] for f in features])
 pair=cdist(x,x)
 ref=dict(sha256=hashlib.sha256(SRC.read_bytes()).hexdigest(),revision=subprocess.check_output(['git','-C',OLD,'rev-parse','HEAD'],text=True).strip(),
          bandwidth=np.sort(pair,axis=1)[:,1].max(),heat73=(pair<=73).sum(1).tolist(),cases={})
+# Optional historical oracle. Only hdbscan.cpp sees the old sort headers.
+# Match Rust's separate multiply/add on all hosts, including Apple Silicon.
+if headers:=os.environ.get('GEODA_CLASSIC_LIBCXX'):
+    with TemporaryDirectory() as tmp:
+        work=Path(tmp)
+        (work/'main.cpp').write_text(DRIVER)
+        compile_flags=['clang++','-std=c++17','-O2','-ffp-contract=off','-I'+str(OLD),'-I/opt/homebrew/include',
+                       *shlex.split(subprocess.check_output(['wx-config','--cxxflags'],text=True))]
+        subprocess.run([*compile_flags,'-nostdinc++','-isystem',headers,'-c',OLD/'Algorithms/hdbscan.cpp'],
+                       cwd=work,check=True)
+        subprocess.run([*compile_flags,'main.cpp',OLD/'Algorithms/cluster.cpp',OLD/'Algorithms/dbscan.cpp',
+                        *sorted((OLD/'kNN').glob('*.cpp')),'hdbscan.o',
+                        *shlex.split(subprocess.check_output(['wx-config','--libs','base'],text=True)),
+                        '-lboost_thread','-o','driver'],cwd=work,check=True)
+        text=' '.join(map(str,[len(x),10,10,0,50,*x.flat]))
+        lines=subprocess.check_output([work/'driver'],input=text,text=True).splitlines()
+        labels=normalize(np.fromstring(lines[2],sep=' '))
+        edges=np.fromstring(lines[5],sep=' ').reshape(-1,3)
+        metrics=stats(x,labels)
+        assert metrics['sizes']==[67,41,22,20,19,13,10] and metrics['noise']==69
+        audit=dict(sha256=ref['sha256'],revision=ref['revision'],
+                   header=hashlib.sha256((Path(headers)/'__algorithm/sort.h').read_bytes()).hexdigest(),
+                   labels=labels,edges=edges[:,:2].astype(int).tolist(),metrics=metrics)
+        Path(__file__).with_name('density30-classic.json').write_text(json.dumps(audit,separators=(',',':'))+'\n')
+    raise SystemExit
+
 # Use the live release MDS coordinates for the separate density cross-check.
 job=dict(model='cluster_tool',method='mds',x='CAPRAT13 Z_13 LIQASS_13 NPL_13 LLP_13 INTR_13 DEPO_13 EQLN_13 SERV_13 EXPE_13'.split(),
          options=dict(algorithm='smacof',distance='euclidean',dimensions=2,transform='z',iterations=1000,epsilon=1e-6))

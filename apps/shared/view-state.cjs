@@ -49,6 +49,14 @@ function analysisOptions(kind,fields,o){
          !Number.isFinite(o.alpha)||o.alpha<.0001||o.alpha>100)return null;
       Object.assign(settings,{selection:o.selection,alpha:o.alpha});
       bool(['allowSingle','legacyScores']);
+      if(o.tieOrder!==undefined){
+        if(!['current','classic'].includes(o.tieOrder))return null;
+        settings.tieOrder=o.tieOrder;
+      }
+      if(o.mapSpace!==undefined){
+        if(!['input','geography'].includes(o.mapSpace))return null;
+        settings.mapSpace=o.layer==='core'?'input':o.mapSpace;
+      }
       if(['cluster','membership','outlier','core'].includes(o.layer))settings.layer=o.layer;
       if(['all','tree','condensed','summary'].includes(o.panel))settings.panel=o.panel;
       if(o.heatRadius!=null){

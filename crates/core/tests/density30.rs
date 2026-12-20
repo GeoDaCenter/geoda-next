@@ -7,6 +7,37 @@ fn run(d: &Dataset, options: Value) -> Result<Value, String> {
     .run(d, None)
 }
 #[test]
+fn classic_edge_order_matches_original_geoda() {
+    let d =
+        Dataset::from_geojson(include_bytes!("../../../assets/demo/ItalyBanks.geojson")).unwrap();
+    let reference: Value = serde_json::from_str(include_str!(
+        "../../../tests/reference/density30-classic.json"
+    ))
+    .unwrap();
+    let r = run(
+        &d,
+        json!({"method":"hdbscan","minPts":10,"minSize":10,"tieOrder":"classic"}),
+    )
+    .unwrap();
+    assert_eq!(r["values"], reference["labels"]);
+    assert_eq!(r["metrics"]["sizes"], reference["metrics"]["sizes"]);
+    assert_eq!(r["metrics"]["noise"], 69);
+    assert!(
+        (r["metrics"]["fit"].as_f64().unwrap() - reference["metrics"]["fit"].as_f64().unwrap())
+            .abs()
+            < 1e-12
+    );
+    let edges = r["edges"].as_array().unwrap();
+    assert_eq!(edges.len(), reference["edges"].as_array().unwrap().len());
+    for (i, edge) in edges.iter().enumerate() {
+        assert_eq!(json!([edge[0], edge[1]]), reference["edges"][i]);
+    }
+    assert_eq!(r["tiedEdges"], 16);
+    assert!(run(&d, json!({"method":"dbscan","tieOrder":"classic"})).is_err());
+    assert!(run(&d, json!({"method":"hdbscan","tieOrder":"unknown"})).is_err());
+}
+
+#[test]
 fn banks_reference() {
     let d =
         Dataset::from_geojson(include_bytes!("../../../assets/demo/ItalyBanks.geojson")).unwrap();
