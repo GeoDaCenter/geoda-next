@@ -998,6 +998,10 @@ app.whenReady().then(async () => {
     assert.equal(permission, 'denied');
     console.log('PASS denied geolocation');
   }
-  if (bench || smoke || link || sustained)
-    setTimeout(() => fail('toolbar timeout'), process.env.GEODA_BOOK87 === '1' ? 240000 : sustained || process.env.GEODA_SQL13 === '1' ? 120000 : bench ? 90000 : 30000);
+  if (bench || smoke || link || sustained) {
+    const cycles=link&&process.env.GEODA_BOOK141==='1'?
+      require('../../tests/integration/lesson-session.cjs').cycles(process.env.GEODA_LESSON_CYCLES):0;
+    const limit=process.env.GEODA_BOOK87 === '1' ? 240000 : sustained || process.env.GEODA_SQL13 === '1' ? 120000 : bench ? 90000 : 30000;
+    setTimeout(() => fail('toolbar timeout'), limit+cycles*40000);
+  }
 });

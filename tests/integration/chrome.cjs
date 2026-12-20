@@ -39,6 +39,7 @@ if ((weights22 || rates19 || multivariate20) && (sustained || process.env.GEODA_
 const book=require('../../apps/shared/visit.cjs').webVisit(process.argv);
 if(book && (sustained || capacity || process.env.GEODA_HEADLESS!=='1'))
   throw Error('Use GEODA_HEADLESS=1 for chapter tests, without performance flags.');
+const cycles=book===141?require('./lesson-session.cjs').cycles(process.env.GEODA_LESSON_CYCLES):0;
 const book17=book || weights22 || multivariate20 || rates19 || association18;
 const sql = book17 || selection16 || large15 || data15 || data14 || process.argv.includes('--sql13');
 const entry = book ? 'web-visit'+book :
@@ -87,6 +88,8 @@ const bundle = esbuild.buildSync({
     GEODA_M3: JSON.stringify(m3),
     GEODA_FRAMES: JSON.stringify(frames),
     GEODA_MULTI: JSON.stringify(multi),
+    GEODA_LESSON_CYCLES: JSON.stringify(cycles),
+    GEODA_RAPID: JSON.stringify(process.env.GEODA_RAPID==="1"),
     GEODA_TEST_TILES: JSON.stringify(process.env.GEODA_TEST_TILES==="1"),
     GEODA_HETERO: JSON.stringify(multi && process.env.GEODA_HETERO === '1'),
     GEODA_M9: JSON.stringify(process.argv.includes('--box-lesson')),
@@ -234,6 +237,10 @@ const server = http.createServer((req, res) => {
       try {
         const envelope = JSON.parse(Buffer.concat(chunks));
         if (envelope.error) throw Error(envelope.error);
+        if (cycles&&typeof envelope.lessonProgress==='string') {
+          console.log(envelope.lessonProgress);
+          return;
+        }
         const result = models ? envelope.reports : envelope;
         if (sustained && result.phase) {
           if (phases.shift() !== result.phase) throw Error('Unexpected phase ' + result.phase);
@@ -278,7 +285,7 @@ const server = http.createServer((req, res) => {
   res.setHeader('Content-Type', types[path.extname(file)] || 'application/octet-stream');
   res.end(files.get(file));
 });
-const timeout = setTimeout(() => complete('Chrome WebGPU test timed out'), [50,54,87].includes(book) ? 240000 : 90000);
+const timeout = setTimeout(() => complete('Chrome WebGPU test timed out'), [50,54,87].includes(book) ? 240000 : 90000+cycles*40000);
 server.listen(0, '127.0.0.1', () => {
   const url = 'http://127.0.0.1:' + server.address().port + (sustained ? '/empty.html' : route);
   child = spawn(

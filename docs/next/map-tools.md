@@ -72,7 +72,7 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 
 先读工作区。每次表格修改后使用新的 `epoch` 和窗口 ID。选区写入还需要最近的 `revision`。工作区只返回前 200 个选中行键，更多行请用表格读取分页获取。图层改变、行键失效或窗口已关闭时，重新读取工作区再决定是否继续。
 
-可配置的窗口包括 `mapView`、`compare`、`SCATTER`、`box`、`HISTOGRAM`、`matrix`、`conditional`、`ward`、`dbscan30`、`hdbscan30`、`heat30`。散点矩阵、条件图、聚类和热图的自动计算上限为 1,000 行和 32 个字段。地图返回断点和分类数，聚类返回各组大小和噪声数。DBSCAN 和热图的 radius 使用输入坐标或变换后的单位。
+可配置的窗口包括 `mapView`、`compare`、`SCATTER`、`box`、`HISTOGRAM`、`matrix`、`conditional`、`bubble`、`pcp`、`3d`、`ward`、`dbscan30`、`hdbscan30`、`heat30`。散点矩阵、条件图、气泡图、平行坐标图、3D 散点图、聚类和热图的自动计算上限为 1,000 行和 32 个字段。地图返回断点和分类数，聚类返回各组大小和噪声数。DBSCAN 和热图的 radius 使用输入坐标或变换后的单位。
 
 独立地图使用 `geoda_view_open` 或 `geoda_view_update` 的 `basemap` 选项。关掉侧栏用 `showSettings:false`。例如使用 `{"epoch":"7","kind":"mapView","fields":["p_CAR00"],"basemap":"atlas","transparency":35,"showSettings":false}` 打开本地矢量底图。在线主题需显式传 `online:true`，会向 OpenFreeMap 请求当前视野的瓦片。未授权的项目重开和离线环境只显示本地背景。工作区的 `summary.background` 返回当前实际背景，在线加载成功后为 `online`。联网许可不写入项目，也不从其他窗口继承。
 
@@ -86,8 +86,26 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 {"epoch":"7","kind":"conditional","facet":"map","fields":["p_CAR00","p_CAR10","p_CAR20"],"hk":3,"vk":3,"theme":"inline","colorCuts":[10,20]}
 ```
 
+气泡图使用 X、Y 和可选的大小字段。省略第三个字段则所有气泡等大。颜色字段 `colorField` 可以独立设置。平行坐标图的轴顺序由 `fields` 决定。下列例子对应[原版多变量探索](https://geodacenter.github.io/workbook/2b_eda_multi/lab2b.html)的纽约样本。
+
+```json
+{"epoch":"7","kind":"bubble","fields":["kids2000","pubast00","rent2002"],"colorField":"rent2002","theme":"stddev","scale":0.93,"opacity":0.8}
+```
+
+```json
+{"epoch":"7","kind":"pcp","fields":["kids2000","pubast00","rent2002"],"showStats":true,"digits":3}
+```
+
+```json
+{"epoch":"7","kind":"3d","fields":["kids2000","pubast00","rent2002"],"angles":[-50,33],"projectTo":[2],"brushCenter":[0,0,0.4],"brushSize":[1,1,0.2]}
+```
+
+`angles` 依次为方位角和俯仰角，单位为度。投影按垂直于平面的坐标轴编号，2 对应 XY，1 对应 XZ，0 对应 YZ。选择框按各轴范围归一化，中心坐标范围为 −0.5 到 0.5，边长范围为 0.01 到 1。中心和边长必须同时传入。通过 `geoda_view_update` 传 `clearBox:true` 移除框。恢复或配置框只更改图形，手动拖动才会重新选择记录。自动操作使用 `geoda_selection` 设置行键。
+
 ## 验证
 
 先构建 Desktop 和 Web，运行 `npm run test:maps` 测试地图工具栏、MCP、WebMCP、色带及模拟离线回退。[双端工作区测试](../../tests/integration/workspace-automation.cjs)还核对 Oaxaca 跨期地图和 Italy Banks 聚类，验证过期数据与选区请求被拒绝。用 `GEODA_TEST_TILES=1 npm run test:maps` 额外加载四个真实主题并检查导出。需要支持 WebMCP 测试接口的 Chrome。查看[桌面记录](results/map141/desktop.json)和[浏览器记录](results/map141/web.json)。
+
+如需检查长期操作，运行 `GEODA_LESSON_CYCLES=3 npm run test:maps`。可选择 1 至 90 轮。每轮在 Guerry 和 Oaxaca 间切换，修改 3D 投影和平行坐标轴，检查三个时期的固定断点、绘制后的选区和表格撤销。关闭散点矩阵后应仅剩原有窗口。两端返回的计算结果、操作计数和过期请求的拒绝次数必须一致。
 
 [公共领域的 Natural Earth 数据](https://www.naturalearthdata.com/about/terms-of-use/)由 `python3 tools/natural_earth.py runs/natural-earth` 通过 GDAL 生成。脚本固定源文件校验和，运行应用无需下载它们。

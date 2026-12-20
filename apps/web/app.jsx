@@ -529,7 +529,14 @@ function Workspace({ core, initial, ready }) {
             }
             await new Promise((resolve) => setTimeout(resolve, 0));
           } while (performance.now() - start < 10000);
-          throw Error('Workspace failed to settle.');
+          const body=document.querySelector('.table-host tbody');
+          const current=latest.current;
+          throw Error('Workspace failed to settle. '+JSON.stringify({
+            visible:!document.hidden,depth:core.depth(),gpu:!!gpu.current,painted:drawn.current===current,
+            epoch:current.epoch,revision:current.rev,tableEpoch:body?.dataset.epoch,
+            tableRevision:body?.dataset.rev,tableBusy:body?.closest('table')?.ariaBusy,
+            alert:document.querySelector('.alert')?.textContent.slice(0,220)
+          }));
         },
         drawn: () => drawn.current,
         state: () => latest.current,

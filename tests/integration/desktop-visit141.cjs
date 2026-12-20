@@ -1,30 +1,49 @@
 const {visit141}=require('./visit141.cjs');
 const {calls,validate}=require('./map-automation.cjs');
+const {cycles,repeatLesson}=require('./lesson-session.cjs');
 const {workspaceExercise}=require('./workspace-automation.cjs');
 const {allTools}=require('../../apps/shared/mapCommands.mjs');
-async function rpc(calls){
-  const requests=[{method:'initialize',params:{protocolVersion:'2025-06-18'}},{method:'tools/list'},
-    ...calls.map(([name,args])=>({method:'tools/call',params:{name,arguments:args}}))];
-  const out=await new Promise((resolve,reject)=>{
-    const child=require('node:child_process').execFile(process.execPath,['tools/map-mcp.cjs'],{
-      env:{...process.env,ELECTRON_RUN_AS_NODE:'1',GEODA_MAP_PID:String(process.pid)},timeout:30000
-    },(e,stdout)=>e?reject(e):resolve(stdout));
-    child.stdin.end(requests.map((r,id)=>JSON.stringify({jsonrpc:'2.0',id,...r})).join('\n')+'\n');
+// Keep the same stdio client connected while projects and layer IDs change.
+async function exerciseClient(h){
+  const assert=require('node:assert/strict');
+  const client=require('node:child_process').spawn(process.execPath,['tools/map-mcp.cjs'],{
+    env:{...process.env,ELECTRON_RUN_AS_NODE:'1',GEODA_MAP_PID:String(process.pid)},
+    stdio:['pipe','pipe','inherit']
   });
-  const results=out.trim().split('\n').map(line=>JSON.parse(line).result);
-  require('node:assert/strict').deepEqual(results[1].tools,allTools);
-  const failure=results.find(r=>r?.isError);
-  if(failure)throw Error(failure.content[0].text);
-  return results;
-}
-async function verifyMcp(){
-  const results=await rpc(calls);
-  validate(results.slice(2).map(r=>r.structuredContent));
-  console.log('PASS MCP stdio',calls.length);
+  const lines=require('node:readline').createInterface({input:client.stdout})[Symbol.asyncIterator]();
+  let serial=0;
+  async function request(method,params){
+    const id=++serial;
+    client.stdin.write(JSON.stringify({jsonrpc:'2.0',id,method,params})+'\n');
+    const line=await lines.next();
+    if(line.done)throw Error('Unexpected end of MCP connection');
+    const {id:actual,result,error}=JSON.parse(line.value);
+    assert.equal(actual,id);
+    if(error)throw Error(error.message);
+    if(result.isError)throw Error(result.content[0].text);
+    return result;
+  }
+  const invoke=async(name,args)=>(await request('tools/call',{name,arguments:args})).structuredContent;
+  try{
+    await request('initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'lesson',version:'1'}});
+    client.stdin.write(JSON.stringify({jsonrpc:'2.0',method:'notifications/initialized'})+'\n');
+    assert.deepEqual((await request('tools/list')).tools,allTools);
+    const results=[];
+    for(const [name,args] of calls)results.push(await invoke(name,args));
+    validate(results);
+    const workspace=await workspaceExercise(h,invoke,process.env.GEODA_TEST_TILES==='1');
+    const count=cycles(process.env.GEODA_LESSON_CYCLES);
+    if(count)workspace.session=await repeatLesson(h,invoke,count);
+    return workspace;
+  }finally{
+    client.stdin.end();
+    if(client.exitCode===null&&client.signalCode===null){
+      const [code]=await require('node:events').once(client,'close');
+      assert.equal(code,0,'MCP subprocess');
+    }
+  }
 }
 module.exports=require('./desktop-textbook.cjs')(141,async h=>{
-  if(process.argv.includes('--map-mcp'))await verifyMcp();
-  const workspace=process.argv.includes('--map-mcp')?await workspaceExercise(h,
-    async(name,args)=>(await rpc([[name,args]]))[2].structuredContent,process.env.GEODA_TEST_TILES==='1'):undefined;
+  const workspace=process.argv.includes('--map-mcp')?await exerciseClient(h):undefined;
   return {...await visit141(h,process.env.GEODA_TEST_TILES==='1'?['positron','liberty','bright','dark']:[]),workspace};
 });

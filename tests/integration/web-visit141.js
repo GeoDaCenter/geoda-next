@@ -1,5 +1,6 @@
 import {exercise} from './web-textbook.js';
 import {visit141} from './visit141.cjs';
+import {repeatLesson} from './lesson-session.cjs';
 import {workspaceExercise} from './workspace-automation.cjs';
 import {allTools} from '../../apps/shared/mapCommands.mjs';
 import {calls,validate} from './map-automation.cjs';
@@ -21,5 +22,7 @@ exercise(async h=>{
   for(const [name,args] of calls)states.push(await invoke(name,args));
   validate(states);
   const workspace=await workspaceExercise(h,invoke,GEODA_TEST_TILES);
+  if(GEODA_LESSON_CYCLES)workspace.session=await repeatLesson(h,invoke,GEODA_LESSON_CYCLES,
+    lessonProgress=>fetch(location.pathname,{method:'POST',body:JSON.stringify({lessonProgress})}),GEODA_RAPID?125:1000);
   return {...await visit141(h,GEODA_TEST_TILES?['positron','liberty','bright','dark']:[]),workspace};
 });
