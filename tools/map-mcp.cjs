@@ -1,5 +1,5 @@
 // Standard MCP stdio adapter for one running GeoDa Next session.
-const {mapTools}=require('../apps/shared/mapCommands.mjs');
+const {allTools:mapTools}=require('../apps/shared/mapCommands.mjs');
 const {directory}=require('../apps/desktop/mapMcp.cjs');
 const net=require('node:net'),path=require('node:path'),fs=require('node:fs');
 function connectedSession(name,args){

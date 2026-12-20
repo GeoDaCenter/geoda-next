@@ -1,0 +1,83 @@
+// Both adapters drive the same requests against real running applications.
+async function workspaceExercise(h,invoke){
+  let epoch;
+  const assert=(v,label)=>{if(!v)throw Error(label)};
+  async function call(name,args={},negative=false){
+    const payload=name==='workspace_state'?{}:{epoch,...args};
+    let response;
+    try{response=await invoke('geoda_'+name,payload)}catch(e){
+      if(negative&&/stale|closed|invalid|unknown|no such|numeric|already|reference/i.test(e.message))return;
+      throw Error(name+' failed: '+e.message);
+    }
+    if(negative)throw Error('Accepted invalid '+name);
+    assert(response?.epoch,'Missing epoch '+name);
+    epoch=response.epoch;
+    return response;
+  }
+  const state=()=>call('workspace_state');
+  await h.load('Oaxaca',570);
+  const initial=await state();
+  assert(initial.rowCount===570&&initial.numeric.includes('p_CAR00')&&!initial.windows.length,'Workspace metadata');
+  const fields=['p_CAR00','p_CAR10','p_CAR20'];
+  const labels=['2000','2010','2020'];
+  const group=await call('time_group',{name:'Cars',fields,labels});
+  assert(group.time.groups[0].fields.join()===fields.join(),'Group');
+  const open=async(kind,fields,options={})=>(await call('view_open',{kind,fields,...options})).view;
+  const base=await open('mapView',[fields[0]],{preset:'gold'});
+  const moving=await open('mapView',[fields[0]],{sync:true,reference:fields[0]});
+  assert(base.id!==moving.id,'Duplicate ids');
+  const update=async(id,args)=>(await call('view_update',{id,...args})).view;
+  const seek=await call('time_seek',{index:2});
+  const at=id=>seek.windows.find(w=>w.id===id);
+  assert(at(base.id).fields[0]===fields[0]&&at(moving.id).fields[0]===fields[2],'Axis independence');
+  const counts=at(moving.id).summary.maps[0].counts;
+  assert(counts.join()==='3,18,49,105,395','Fixed counts '+counts);
+  const second=await update(base.id,{fields:[fields[1]],style:'geoequal'});
+  assert(second.id===base.id&&second.fields[0]===fields[1]&&second.options.style==='geoequal','Targeted map');
+  await call('view_update',{id:base.id,fields:['absent']},true);
+  const close=id=>call('view_close',{id});
+  await close(base.id);
+  await call('view_update',{id:base.id,fields:[fields[0]]},true);
+  const only=await state();
+  assert(only.windows.length===1&&only.windows[0].id===moving.id,'Wrong window closed');
+  await close(moving.id);
+  const source=await call('table_read',{fields:['p_PJOB00'],offset:3,limit:1});
+  const {key,values}=source.rows[0];
+  const select={revision:source.revision,mode:'replace',keys:[key]};
+  const selected=await call('selection',select);
+  assert(selected.selectedCount===1&&selected.selectedKeys[0]===key,'Selection keys');
+  await call('selection',{...select,keys:[]},true);
+  const chosen=await call('table_read',{fields:['p_PJOB00'],selectedOnly:true});
+  assert(chosen.rows.length===1&&chosen.rows[0].key===key,'Stale selection');
+  const original=epoch;
+  const edit={key,field:'p_PJOB00',input:'12.5'};
+  const cell=await call('table_cell',edit);
+  assert(cell.rows[0].key===key&&cell.rows[0].values[0]===12.5&&epoch!==original,'Cell update');
+  await call('table_cell',{...edit,input:'42',epoch:original},true);
+  assert((await state()).selectedKeys[0]===key,'Edit lost selected key');
+  const read=async()=> (await call('table_read',{fields:['p_PJOB00'],key})).rows[0].values[0];
+  assert(await read()===12.5,'Stale mutation');
+  await call('table_history',{action:'undo'});
+  assert(await read()===values[0],'Undo');
+  await call('table_history',{action:'redo'});
+  assert(await read()===12.5,'Redo');
+  await call('table_history',{action:'undo'});
+  assert(await read()===values[0],'Second undo');
+  await h.load('ItalyBanks',261);
+  await state();
+  const xy=['XKM','YKM'];
+  const db=await open('dbscan30',xy,{transform:'raw',minPts:8,radius:50,roles:true});
+  assert(db.summary.noise===38&&db.summary.counts.length===10,'DBSCAN groups '+JSON.stringify(db));
+  const ward=await open('ward',xy,{k:4});
+  const tree=await update(ward.id,{k:5});
+  assert(tree.summary.counts.length===5&&tree.summary.counts.reduce((s,n)=>s+n,0)===261,'Tree cut');
+  const hdb=await open('hdbscan30',xy,{transform:'raw',minPts:7,minSize:7,panel:'condensed',layer:'membership'});
+  const totals=hdb.summary;
+  assert(totals.counts.reduce((s,n)=>s+n,totals.noise)===261,'HDBSCAN');
+  const heat=await open('heat30',['COORD_X','COORD_Y'],{radius:73000,color:'#0088cc'});
+  assert(heat.summary.peak===60&&heat.summary.bandwidth===73000,'Heat');
+  for(const v of [heat,hdb,tree,db])await close(v.id);
+  assert(!(await state()).windows.length,'Leaked studies');
+  return {counts,db:db.summary,ward:tree.summary,hdb:totals,heat:heat.summary};
+}
+module.exports={workspaceExercise};

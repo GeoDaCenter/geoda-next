@@ -1,0 +1,268 @@
+// Shared Desktop MCP and WebMCP contract. Only named operations can cross
+// this boundary. Neither transport accepts SQL, file paths or study recipes.
+import {viewState,styles} from './view-state.cjs';
+import {palette,presets} from './palette106.mjs';
+import {groupOf} from './time20.mjs';
+
+const bool={type:'boolean'};
+const integer=(minimum,maximum)=>({type:'integer',minimum,maximum});
+const number=(minimum,maximum)=>({type:'number',minimum,maximum});
+const string=(maxLength=1024,minLength=1)=>({type:'string',minLength,maxLength});
+const choice=(...values)=>({type:'string',enum:values});
+const list=(minItems,maxItems,items=string())=>({type:'array',items,minItems,maxItems});
+const epoch={...string(24),description:'Current layer version from geoda_workspace_state. Read again after a table edit.'};
+const id={...string(60),description:'Window id from the current workspace.'};
+const fields=list(1,32);
+const analyses=['ward','dbscan30','hdbscan30','heat30'];
+const kinds=['mapView','compare','SCATTER','box','HISTOGRAM',...analyses];
+const perKind={
+  mapView:['style','reference','sync','preset'],
+  compare:['style','secondary','reference','secondReference','sync','syncSecond','bars'],
+  SCATTER:['syncX','syncY','timeScale','standard','lowess','linear','regimes','statistics'],
+  box:['sync','fixed','hinge','count'],
+  HISTOGRAM:['sync','fixed','intervals'],
+  ward:['transform','distance','k','linkage','order'],
+  dbscan30:['transform','distance','minPts','minSize','method','roles','radius'],
+  hdbscan30:['transform','distance','minPts','minSize','alpha','allowSingle','selection','legacyScores','layer','panel'],
+  heat30:['radius','opacity','color','group','coreField']
+};
+const plotArgs={
+  fields,style:string(135),secondary:string(135,0),reference:string(1024,0),secondReference:string(1024,0),
+  preset:choice(...Object.keys(presets)),sync:bool,syncSecond:bool,syncX:bool,syncY:bool,timeScale:bool,
+  fixed:bool,bars:bool,standard:bool,lowess:bool,linear:bool,regimes:bool,statistics:bool,
+  hinge:{type:'number',enum:[1.5,3]},intervals:integer(1,200),count:integer(0,4095),
+  transform:choice('zscore','raw','mad','range','adjust','demean'),distance:choice('euclidean','manhattan'),
+  k:integer(2,20),linkage:choice('ward','single','complete','average'),order:choice('size','source'),
+  minPts:integer(1,1000),minSize:integer(2,1000),method:choice('dbscan','star'),roles:bool,
+  radius:number(0,Number.MAX_VALUE),alpha:number(.0001,100),allowSingle:bool,selection:choice('eom','leaf'),
+  legacyScores:bool,layer:choice('cluster','membership','core','outlier'),panel:choice('tree','condensed','summary','all'),
+  opacity:number(0,1),color:{type:'string',pattern:'^#[0-9a-fA-F]{6}$'},group:string(1024,0),coreField:string(1024,0)
+};
+const tool=(name,description,properties,required)=>({
+  name:'geoda_'+name,description,inputSchema:{type:'object',properties,required,additionalProperties:false}
+});
+const help='Use numeric fields in axis order. Maps accept a style from mapStyles and an optional reference column from the same time group. Cluster views use up to 1000 rows and 32 columns.';
+export const workspaceTools=[
+  tool('workspace_state','List open study windows, their ids and settings, columns, data epoch, time groups, classifications and first 200 selected row keys.',{},[]),
+  tool('selection','Select up to 100 source row keys using the current selection revision. An empty replace clears the selection.',
+    {epoch,revision:string(24),mode:choice('replace','add','subtract','toggle'),keys:list(0,100)},
+    ['epoch','revision','mode','keys']),
+  tool('table_read','Read source keys and requested fields by key or page. Values follow fields order. Use selectedOnly to page through the selection.',
+    {epoch,fields,key:string(),offset:integer(0,2147483647),limit:integer(1,200),selectedOnly:bool},['epoch','fields']),
+  tool('table_cell','Edit one cell by source row key. Provide input as text or missing=true. Returns the committed value and a new epoch.',
+    {epoch,key:string(),field:string(),input:string(4096,0),missing:bool},['epoch','key','field']),
+  tool('table_history','Undo or redo one table edit on the active layer.',{epoch,action:choice('undo','redo')},['epoch','action']),
+  tool('time_group','Add a named time group in period order. Existing groups keep their labels. Use replace=true to edit this group.',
+    {epoch,name:string(128),fields:list(2,128),labels:list(2,128,string(128)),replace:bool},['epoch','name','fields','labels']),
+  tool('time_seek','Move the Time Player to a zero-based period. Only synced axes follow it.',
+    {epoch,index:integer(0,4095)},['epoch','index']),
+  tool('view_open','Open one independent linked study. '+help,{epoch,kind:choice(...kinds),...plotArgs},['epoch','kind','fields']),
+  tool('view_update','Update only the named window, retaining its other settings. '+help,{epoch,id,...plotArgs},['epoch','id']),
+  tool('view_close','Close a linked study by id. Other studies remain open.',{epoch,id},['epoch','id'])
+];
+
+function valid(v,s){
+  if(s.type==='array')return Array.isArray(v)&&v.length>=s.minItems&&v.length<=s.maxItems&&v.every(i=>valid(i,s.items));
+  if(s.enum&&!s.enum.includes(v))return false;
+  if(['number','integer'].includes(s.type))return Number.isFinite(v)&&(s.type==='number'||Number.isInteger(v))&&
+    v>=(s.minimum??-Infinity)&&v<=(s.maximum??Infinity);
+  return typeof v===s.type&&(!s.pattern||new RegExp(s.pattern).test(v))&&
+    (s.type!=='string'||v.length>=(s.minLength??0)&&v.length<=(s.maxLength??Infinity));
+}
+export function checkInput(tools,name,args){
+  const schema=tools.find(t=>t.name===name)?.inputSchema;
+  if(!schema||!args||typeof args!=='object'||Array.isArray(args)||
+    schema.required.some(k=>!Object.hasOwn(args,k))||Object.keys(args).some(k=>
+      !Object.hasOwn(schema.properties,k)||!valid(args[k],schema.properties[k])))throw Error('Invalid arguments for '+name);
+}
+
+function initial(kind,n){
+  const source='fields',distance='euclidean',transform='zscore';
+  const density={source,distance,transform,minSize:Math.min(n,10),minPts:Math.min(n,4)};
+  switch(kind){
+    case 'ward':return {distance,transform,k:2,linkage:'ward',order:'source'};
+    case 'dbscan30':return {...density,method:'dbscan',radius:''};
+    case 'hdbscan30':return {...density,minPts:Math.min(n,10),selection:'eom',alpha:1};
+    case 'heat30':return {source,distance,transform:'raw',radius:''};
+    case 'SCATTER':return {syncX:false,syncY:false};
+    case 'mapView':return {style:'geoquantile'};
+    case 'compare':return {style:'box15',secondary:''};
+    default:return {sync:false};
+  }
+}
+const mapStyles=theme=>[...styles.slice(1),...(theme.profiles||[]).map(p=>'custom:'+p.title)];
+export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,rows}){
+  kind=kind??prior?.kind;
+  const allowed=perKind[kind];
+  if(!allowed||Object.keys(patch).some(k=>!allowed.includes(k))||preset&&!allowed.includes('preset'))
+    throw Error('Unsupported options for '+kind);
+  if(prior&&!fields&&!preset&&!Object.keys(patch).length)throw Error('Provide fields or settings');
+  const names=fields??prior?.fields;
+  if(!names?.length||names.some(f=>!theme.columns.includes(f)))throw Error('Choose existing numeric fields');
+  const o={...initial(kind,rows),...prior?.options,...patch};
+  if(fields&&analyses.includes(kind))o.source='fields';
+  if(analyses.includes(kind)&&(rows<2||rows>1000||names.length>32||o.k>rows||o.minPts>rows||o.minSize>rows))
+    throw Error('Review the row count and cluster sizes');
+  if(kind==='heat30'&&(names.length!==2||[o.group,o.coreField].some(f=>f&&!theme.columns.includes(f))))
+    throw Error('Choose two projected coordinates and existing heat map fields');
+  if(kind==='box'||kind==='HISTOGRAM'){
+    const g=groupOf(theme.time,names[0]);
+    if(o.intervals>rows||o.count>(g?.fields.length||0))throw Error('Invalid intervals or period count');
+    o.manual=g?g.fields.indexOf(names[0]):0;
+  }
+  if(kind==='mapView'||kind==='compare'){
+    for(const [i,ref] of ['reference','secondReference'].entries()){
+      if(i>=names.length)continue;
+      const style=i&&o.secondary||o.style;
+      if(!mapStyles(theme).includes(style))throw Error('Unknown map classification');
+      if(o[ref]&&(!groupOf(theme.time,names[i])?.fields.includes(o[ref])||style.startsWith('custom:')))
+        throw Error('Reference and displayed fields must belong to the same time group. Clear the reference for custom breaks.');
+    }
+    if(patch.style&&patch.style!==prior?.options.style)delete o.colors;
+    if(preset){
+      const n=theme.profiles?.find(p=>'custom:'+p.title===o.style)?.colors.length??
+        ({quartiles:4,geoquantile:5,geoequal:5,geojenks:5,octiles:8}[o.style]||6);
+      o.colors={...palette(preset,n)};
+    }
+  }
+  const view=viewState(kind,names,o,prior?.rect);
+  if(!view)throw Error('Invalid variables or settings for '+kind);
+  return view;
+}
+
+// Each renderer reports the actual state of its controls after mounting.
+// Keep that acknowledgement separate from the serializable view. Version
+// changes invalidate late notifications from the previous set of controls.
+export function describeWindow(item,epoch){
+  const view=item.settings??item.savedView;
+  const {kind,id,version=0,confirmed,summary}=item;
+  return {id:epoch+'/'+id,kind,version,ready:confirmed===version,
+    ...(view?{fields:view.fields,options:view.options,summary}:{})};
+}
+export function recordWindow(item,version,fields,options,summary){
+  if(version!==(item.version??0))return false;
+  const v=viewState(item.kind,fields,options);
+  if(!v)return false;
+  item.confirmed=version;
+  item.settings=v;
+  item.summary=summary;
+  return true;
+}
+async function waitFor(read){
+  const end=Date.now()+10000;
+  do{
+    const result=read();
+    if(result)return result;
+    await new Promise(resolve=>setTimeout(resolve,20));
+  }while(Date.now()<end);
+  throw Error('The window did not confirm its state. Refresh geoda_workspace_state.');
+}
+function synced(window,time){
+  const {kind,fields,options}=window;
+  if(!fields||!options)return true;
+  return fields.every((name,i)=>{
+    const flag=kind==='SCATTER'?(i?'syncY':'syncX'):(i?'syncSecond':'sync');
+    const group=groupOf(time,name);
+    return !options[flag]||!group||name===group.fields[time.index];
+  });
+}
+
+export async function workspaceCommand(name,args,host){
+  checkInput(workspaceTools,name,args);
+  const initial=host.state();
+  if(!initial||args.epoch!==undefined&&initial.epoch!==args.epoch)throw Error('Stale workspace epoch. Refresh geoda_workspace_state.');
+  const {epoch,theme}=initial;
+  const current=()=>{
+    const s=host.state();
+    if(!s||s.epoch!==epoch)throw Error('Workspace changed');
+    return s;
+  };
+  const windows=()=>{current();return host.windows()};
+  const query=async(params,version=epoch)=>{
+    const r=await host.query(version,{model:'workspace',...params});
+    if(host.state()?.epoch!==version)throw Error('Workspace changed');
+    return {epoch:version,...r};
+  };
+  if(name==='geoda_workspace_state'){
+    const {rows,fields,offset,...stats}=await query({});
+    const s=current();
+    return {...stats,windows:windows(),time:s.theme.time||null,mapStyles:mapStyles(s.theme),
+      undo:s.project?.tableUndo?.label,redo:s.project?.tableRedo?.label};
+  }
+  if(name==='geoda_selection'){
+    const {revision:base,mode,keys}=args;
+    if(new Set(keys).size!==keys.length)throw Error('Use distinct row keys');
+    await host.select(epoch,{base,mode,keys});
+    const {revision,selectedCount,selectedKeys}=await query({});
+    return {epoch,revision,selectedCount,selectedKeys};
+  }
+  if(name==='geoda_table_read'){
+    const {epoch:unused,...q}=args;
+    if(q.key!==undefined&&(q.offset!==undefined||q.limit!==undefined||q.selectedOnly!==undefined))
+      throw Error('Choose a key or a page');
+    return query({limit:20,...q});
+  }
+  if(name==='geoda_table_cell'||name==='geoda_table_history'){
+    const {field,key,input,missing,action}=args;
+    const cell=name==='geoda_table_cell';
+    if(cell&&((input!==undefined)===!!missing))throw Error('Provide input or missing=true');
+    const edit=cell?{variable:{action:'cell',field,key,input:missing?null:input}}:{history:action};
+    const next=await host.edit(epoch,edit);
+    if(!next||next===epoch)throw Error('No table change confirmed');
+    return cell?query({fields:[field],key},next):{epoch:next,action};
+  }
+  if(name==='geoda_time_group'||name==='geoda_time_seek'){
+    const t=theme.time;
+    let edit;
+    if(name==='geoda_time_group'){
+      const {fields,labels,name:group,replace}=args;
+      if(fields.length!==labels.length||t&&JSON.stringify(t.labels)!==JSON.stringify(labels))
+        throw Error('Time periods must match the labels of every group');
+      const groups=t?.groups.slice()||[],index=groups.findIndex(g=>g.name===group);
+      if((index>=0)!==!!replace)throw Error('Use replace=true only for an existing group');
+      groups[index<0?groups.length:index]={name:group,fields};
+      edit={action:'define',before:t,groups,labels};
+    }else{
+      if(!t||args.index>=t.labels.length)throw Error('Choose an existing time period');
+      edit={action:'seek',index:args.index};
+    }
+    const result=await host.time(epoch,edit);
+    const time=result.time;
+    const actual=await waitFor(()=>{
+      const list=windows();
+      return list.every(v=>synced(v,time))&&list;
+    });
+    return {epoch,time,windows:actual};
+  }
+  const list=windows();
+  const prior=list.find(v=>v.id===args.id);
+  if(name!=='geoda_view_open'&&!prior?.fields)throw Error('Window closed or not configured');
+  if(name==='geoda_view_close'){
+    host.close(prior.id);
+    await waitFor(()=>!windows().some(v=>v.id===args.id));
+    return {epoch,closed:args.id};
+  }
+  if(!prior&&list.length>=16)throw Error('A project can restore up to 16 windows');
+  const next=buildView(args,prior,initial);
+  // Validate expensive or fallible computations before replacing a working
+  // window. A rejected recipe leaves the previous display intact.
+  if(analyses.includes(next.kind)){
+    const {kind,fields:x,options:o}=next;
+    const {k,...options}=o;
+    const spec=kind==='ward'?{model:'ward',x,k,options}:
+      {model:'cluster_tool',method:'density30',x,options:{
+        method:kind==='heat30'?'heat':kind==='hdbscan30'?'hdbscan':o.method,
+        distance:o.distance,transform:o.transform,
+        ...(o.radius!==''&&o.radius!=null?{radius:o.radius}:{}),
+        ...Object.fromEntries(['minPts','minSize','allowSingle','selection','alpha','legacyScores','epsg','coreField']
+          .filter(k=>o[k]!=null).map(k=>[k,o[k]])),...(o.source==='mds'?{mds:true}:{})}};
+    await host.query(epoch,spec);
+    current();
+  }
+  const target=host.show(next,prior?.id);
+  const view=await waitFor(()=>{
+    const v=windows().find(v=>v.id===target.id);
+    return v?.ready&&v.version===target.version&&v;
+  });
+  return {epoch,view};
+}

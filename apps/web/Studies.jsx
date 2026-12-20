@@ -1,4 +1,4 @@
-import {viewState} from '../shared/view-state.cjs';
+import {describeWindow,recordWindow} from '../shared/workspaceCommands.mjs';
 import {ClassicTools} from '../shared/ClassicTools.jsx';
 import menus from '../shared/toolbarMenus.json';
 import lisaKinds from '../shared/lisa26.json';
@@ -77,10 +77,10 @@ function FloatingView({ item, focus, close, z, ...props }) {
       <div className="study-body">
         <Study
           {...props}
+          key={item.version??0}
           state={{ ...props.state, facet: item.facet,savedView:item.savedView }}
-          record={(fields,options)=>{
-            item.settings=viewState(item.kind,fields,options);
-            if(item.settings)describe(fields.join(' × '));
+          record={(fields,options,summary)=>{
+            if(recordWindow(item,item.version??0,fields,options,summary))describe(fields.join(' × '));
           }}
           onClose={close}
           owner={item.id}
@@ -103,7 +103,7 @@ const tableTools = {
   'table-sql':'SQL Editor',
 };
 const commands = { File:fileTools, 'Sample Data': samples, Edit:{}, Tools:{}, Table:tableTools, Map:{}, ...groups };
-export function Studies({ snapshot,restored=[],state, query, send, disabled, onSample, onOpen, onSave, saving, onEncode }) {
+export function Studies({ snapshot,automation,restored=[],state, query, send, disabled, onSample, onOpen, onSave, saving, onEncode }) {
   const serial = useRef(restored.length),
     bar = useRef();
   const [menu, setMenu] = useState(null),
@@ -112,6 +112,31 @@ export function Studies({ snapshot,restored=[],state, query, send, disabled, onS
     snapshot.current=()=>views.map(v=>v.snapshot?.()).filter(Boolean);
     return ()=>{snapshot.current=null};
   },[views,snapshot]);
+  React.useLayoutEffect(()=>{
+    if(!automation)return;
+    const describe=item=>describeWindow(item,state.epoch);
+    function lookup(id){
+      const found=views.find(v=>describe(v).id===id);
+      if(!found)throw Error('Window closed');
+      return found;
+    }
+    automation.current={
+      windows:()=>views.map(describe),
+      close(id){
+        const item=lookup(id);
+        update(all=>all.filter(v=>v!==item));
+      },
+      show(view,id){
+        const prior=id?lookup(id):null;
+        const item={kind:view.kind,id:prior?.id??++serial.current,
+          version:prior?(prior.version??0)+1:0,
+          savedView:{...view,rect:prior?.snapshot?.()?.rect}};
+        update(all=>prior?all.map(v=>v===prior?item:v):[...all,item]);
+        return describe(item);
+      }
+    };
+    return ()=>{automation.current=null};
+  },[automation,views,state.epoch]);
   useEffect(() => {
     const cancel = (e) => {
       if(e.target?.closest?.('[data-classic]') && e.key!=='Escape')return;

@@ -177,12 +177,13 @@ function Tool({record,kind,state,owner,send,query,onClose,meta,outline}){
   // A brush publishes a new theme object. Keep requests stable until a field,
   // a classification or the resolved time period changes.
   const settings=useMemo(()=>JSON.parse(settingsKey),[settingsKey]);
-  useEffect(()=>{
-    if((compare||single)&&!choosing&&x.every(Boolean))record?.(x,{secondary,bars,descending,style,colors,
-      sync:mapsAtTime[0].synced,syncSecond:mapsAtTime[1]?.synced,
-      reference:mapsAtTime[0].reference,secondReference:mapsAtTime[1]?.reference});
-  },[settings,bars,colors,choosing,periods]);
   const [data,display]=useState(null),[error,fail]=useState(''),[busy,wait]=useState(false);
+  useEffect(()=>{
+    if((compare||single)&&!choosing&&data?.settings===settings)record?.(x,{secondary,bars,descending,style,colors,
+      sync:mapsAtTime[0].synced,syncSecond:mapsAtTime[1]?.synced,
+      reference:mapsAtTime[0].reference,secondReference:mapsAtTime[1]?.reference},
+      {maps:(single?[data]:[data.left,data.right]).map(p=>({breaks:p.breaks,counts:p.legend.map(l=>l.count)}))});
+  },[settings,data,bars,colors,choosing,periods]);
   const [output,rename]=useState('COLOC');
   const live=useRef();
   live.current={query,send,rev:state.rev};
@@ -207,7 +208,7 @@ function Tool({record,kind,state,owner,send,query,onClose,meta,outline}){
       if(x.some(v=>!v)||match&&new Set(x).size!==x.length){fail('Select two or more distinct integer fields.');return;}
       try{
         const next=await live.current.query(settings);
-        if(!stale)display(movie?{...next,settings}:next);
+        if(!stale)display(movie||single||compare?{...next,settings}:next);
       }catch(e){if(!stale)fail(e.message);}
     });
     return ()=>{stale=true;links.onCancel();};

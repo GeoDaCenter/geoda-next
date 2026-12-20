@@ -144,4 +144,4 @@ function editViews(views,edit,project){
     return {...v,fields:v.fields.map(mapped),options};
   });
 }
-module.exports={viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};
+module.exports={styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};

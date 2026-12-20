@@ -155,9 +155,59 @@ impl Spec {
         }
     }
 }
+#[derive(Deserialize)]
+#[serde(rename_all="camelCase", deny_unknown_fields)]
+struct WorkspaceQuery {
+    #[serde(rename = "model")]
+    _model: String,
+    #[serde(default)]
+    fields: Vec<String>,
+    key: Option<String>,
+    #[serde(default)]
+    offset: usize,
+    #[serde(default)]
+    limit: usize,
+    #[serde(default)]
+    selected_only: bool,
+}
+
 impl Data {
+    // Read source keys in source order independently of table sort or page.
+    // Only explicitly requested cells leave the numeric core.
+    fn workspace_rows(&self, request: Value) -> Result<Value, String> {
+        let q: WorkspaceQuery = serde_json::from_value(request).map_err(|e| e.to_string())?;
+        if q.fields.len() > 32 || q.limit > 200 ||
+            (q.key.is_some() && (q.offset != 0 || q.selected_only)) {
+            return Err("Use a single key or a page of up to 200 rows and 32 columns".into());
+        }
+        let ds = self.table.dataset();
+        let store = &self.table.store;
+        let indices = q.fields.iter().map(|f|
+            ds.columns.iter().position(|s|s==f).ok_or("Unknown table field")
+        ).collect::<Result<Vec<_>,_>>()?;
+        let selection = store.bits();
+        let row = |slot:usize| json!({"key":ds.keys[slot],"selected":selection[slot]!=0,
+            "values":indices.iter().map(|&i|ds.cell(slot,i)).collect::<Vec<_>>()});
+        let rows = if let Some(key) = q.key {
+            vec![row(ds.index(&key).ok_or("Unknown source row")?)]
+        } else {
+            (0..ds.keys.len()).filter(|&i|!q.selected_only || selection[i]!=0)
+                .skip(q.offset).take(q.limit).map(row).collect()
+        };
+        let mut result = json!({"rows":rows,"fields":q.fields,"offset":q.offset,
+            "rowCount":ds.keys.len(),"selectedCount":store.count(),"revision":store.revision().to_string()});
+        if q.limit==0 && q.fields.is_empty() {
+            result["columns"] = json!(ds.columns);
+            result["numeric"] = json!(ds.numeric_names());
+            result["selectedKeys"] = json!(ds.keys.iter().zip(selection)
+                .filter(|(_,v)|**v!=0).take(200).map(|(k,_)|k).collect::<Vec<_>>());
+        }
+        Ok(result)
+    }
+
     pub fn study(&self, spec: Value) -> Result<Value, String> {
         let ds=self.table.dataset();
+        if spec["model"]=="workspace" {return self.workspace_rows(spec)}
         if spec["model"]=="map_image" {return Ok(self.image_snapshot())}
         if spec["model"]=="weights22" {return self.weights22.run(ds,&spec["options"])}
         let spec=Spec::parse(spec)?;

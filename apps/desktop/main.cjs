@@ -151,7 +151,7 @@ async function applyEdit(epoch, edit, valid) {
     // Only the main process can supply a path to the native host.
     const views=edit.variable||edit.history?editViews(studies.snapshot(),edit,latest.project):null;
     await new Promise((resolve, reject) => {
-      pendingEdit = {resolve, reject, views};
+      pendingEdit = {resolve, reject, views, epoch};
       send({op: 'applydata', epoch, edit, source:staged?.target});
     });
   } finally {
@@ -192,7 +192,15 @@ function showTable() {
   const { x, y, width, height } = drawingArea();
   const w = Math.floor(width / 2),
     h = Math.floor((height - 90) / 2);
-  table = createTable({ send, sustained, bounds: { x: x + w, y: y + 90 + h, width: w - 6, height: h - 8 } });
+  table = createTable({ send(cmd){
+    // A page or flags request can be in flight while an external client
+    // edits the data. The newly mounted table requests its own current page.
+    if(cmd.epoch!==latest?.epoch||cmd.epoch===pendingEdit?.epoch||loading){
+      if(link)console.log('Discarded outdated table request',cmd.op,cmd.epoch);
+      return;
+    }
+    send(cmd);
+  }, sustained, bounds: { x: x + w, y: y + 90 + h, width: w - 6, height: h - 8 } });
   if (sustained) table.setContentSize(584, 328);
   if (sustained && process.env.GEODA_MULTI === '1') {
     table.setPosition(x + width - 584, y + height - 360);
@@ -947,7 +955,14 @@ app.whenReady().then(async () => {
   if(fullToolbar&&process.argv.includes('--map-mcp')){
     mapMcp=require('./mapMcp.cjs').serve({
       send,getState:()=>!closing&&!loading&&!pendingCsv&&!pendingAnalysis&&!pendingEdit&&latest,
-      allowTiles:epoch=>win.webContents.send('enable-tiles',epoch)
+      allowTiles:epoch=>win.webContents.send('enable-tiles',epoch),
+      workspace:{
+        ...studies.automation,
+        async edit(epoch,edit){
+          await applyEdit(epoch,edit,()=>!closing&&!loading&&latest?.epoch===epoch);
+          return latest.epoch;
+        }
+      }
     });
   }
   win.webContents.on('render-process-gone', (_, info) => fail(info.reason));

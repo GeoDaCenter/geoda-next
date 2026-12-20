@@ -221,7 +221,7 @@ export function DensityResults({view,record,data,result:r,o,fields,run,selected,
     record?.(o.source==='points'?[]:fields,{...o,...settings,
       radius:o.radius===''?'':Number(o.radius),color,show,opacity,graph,roles,
       ...(hdb?{panel,layer,coreField:settings.core,heatRadius:settings.radius}:{})},
-      heat?{bandwidth:r.bandwidth,peak:Math.max(...r.counts)}:
+      heat?{bandwidth:o.coreField?null:r.radius,automaticBandwidth:r.bandwidth,peak:Math.max(...r.counts)}:
         {counts:r.groups.map(ids=>ids.length),noise:r.noise.length});
   },[r,o,fields,color,show,opacity,graph,roles,settings,layer,panel]);
   const roleView=o.method==='dbscan'&&roles;

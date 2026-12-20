@@ -6,6 +6,49 @@ import {palette,presets} from '../../apps/shared/palette106.mjs';
 const state={project:{camera:[.5,.5,1],layers:[{active:true,epsg:4326,opacity:1}]},
   theme:{method:'unique',k:2,field:'test',breaks:[1],legend:['#000000','#111111','#aaaaaa'].map(color=>({color})),
     mapStyle:{colors:['#000000','#111111','#aaaaaa'],order:[1,2,0]}}};
+import {allTools} from '../../apps/shared/mapCommands.mjs';
+import {workspaceTools,workspaceCommand,checkInput,buildView,recordWindow,describeWindow} from '../../apps/shared/workspaceCommands.mjs';
+
+const workspace={epoch:'7',rows:20,theme:{columns:['a','b','c'],time:{index:1,
+  groups:[{name:'sales',fields:['a','b']}],labels:['2000','2010']}}};
+test('Both transports expose the same guarded workspace schema',async()=>{
+  assert.equal(new Set(allTools.map(t=>t.name)).size,15);
+  for(const t of workspaceTools){
+    assert.equal(t.inputSchema.additionalProperties,false);
+    if(t.name!=='geoda_workspace_state')assert(t.inputSchema.required.includes('epoch'));
+  }
+  let writes=0;
+  const host={state:()=>workspace,windows:()=>[],edit:()=>writes++,show:()=>writes++,select:()=>writes++};
+  for(const [suffix,args] of [
+    ['table_cell',{epoch:'6',field:'a',key:'k1',input:'2'}],
+    ['table_cell',{field:'a',key:'k1',input:'2',missing:true}],
+    ['table_cell',{field:'a',key:'k1'}],['table_cell',{field:'a',key:'k1',input:2}],
+    ['table_read',{fields:['a'],key:'k1',offset:2}],
+    ['view_open',{kind:'SCATTER',fields:['a'],k:5}],
+    ['view_open',{kind:'mapView',fields:['a'],reference:'c'}],
+    ['view_open',{kind:'mapView',fields:['a'],style:'custom:absent'}],
+    ['view_open',{kind:'ward',fields:['a','b'],k:10,distance:'manhattan'}],
+    ['view_open',{kind:'hdbscan30',fields:['a'],minPts:21}],
+    ['view_update',{id:'7/1',fields:['a','b']}],
+    ['view_close',{id:'7/2'}],['time_seek',{index:2}],
+    ['selection',{keys:['k','k'],revision:'1',mode:'replace'}]
+  ])await assert.rejects(workspaceCommand('geoda_'+suffix,{epoch:'7',...args},host));
+  for(const value of [null,[],{epoch:7},JSON.parse('{"__proto__":{}}'),{epoch:'7',sql:'SELECT 1'}])
+    assert.throws(()=>checkInput(workspaceTools,'geoda_workspace_state',value));
+  assert.equal(writes,0);
+});
+test('Only current configuration reports can acknowledge a target',()=>{
+  const item={kind:'mapView',id:4,version:3};
+  assert.equal(recordWindow(item,2,['a'],{}),false);
+  assert(!describeWindow(item,'7').ready);
+  assert(recordWindow(item,3,['b'],{sync:true,reference:'a',style:'geoquantile'},{maps:[{counts:[2,3]}]}));
+  const saved=describeWindow(item,'7');
+  assert.equal(saved.id,'7/4');
+  assert.deepEqual(saved.summary.maps[0].counts,[2,3]);
+  assert.equal(buildView({preset:'iris'},saved,workspace).options.colors[0],palette('iris',5)[0]);
+  assert.equal(buildView({fields:['c']},{kind:'box',fields:['a']},workspace).options.manual,0);
+});
+
 const cmd=(name,args)=>mapCommand('geoda_map_'+name,args,state);
 test('Map tools validate edits before submitting any mutation',()=>{
   assert.equal(new Set(mapTools.map(t=>t.name)).size,5);

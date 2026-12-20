@@ -1,3 +1,4 @@
+import {checkInput,workspaceTools} from './workspaceCommands.mjs';
 import {coloredClasses,mapEdit,mapStyle,palette,presets,recolor} from './palette106.mjs';
 
 export const onlineThemes={positron:'Positron · Light',liberty:'Liberty · Streets',bright:'Bright',dark:'Dark'};
@@ -24,12 +25,7 @@ export const mapTools=[
     index:{type:'integer',minimum:0},visible:boolean,opacity:{type:'number',minimum:0,maximum:1}
   },['index'])
 ];
-function valid(v,s){
-  if(s.type==='array')return Array.isArray(v)&&v.length>=s.minItems&&v.length<=s.maxItems&&v.every(i=>valid(i,s.items));
-  if(['number','integer'].includes(s.type))return Number.isFinite(v)&&(s.type==='number'||Number.isInteger(v))&&
-    v>=(s.minimum??-Infinity)&&v<=(s.maximum??Infinity);
-  return typeof v===s.type&&(!s.enum||s.enum.includes(v))&&(!s.pattern||new RegExp(s.pattern).test(v));
-}
+export const allTools=[...mapTools,...workspaceTools];
 export function mapState({project:p,theme:t,epoch,tiles}){
   const ids=coloredClasses(t);
   return {epoch,field:t.field,method:t.method,classes:ids.length,colors:ids.map(i=>t.legend[i].color),
@@ -39,10 +35,7 @@ export function mapState({project:p,theme:t,epoch,tiles}){
     layers:p.layers.map(({name,active,visible,opacity},index)=>({index,name,active,visible,opacity}))};
 }
 export function mapCommand(name,args,state){
-  const schema=mapTools.find(t=>t.name===name)?.inputSchema;
-  if(!schema||!args||typeof args!=='object'||Array.isArray(args)||
-    schema.required.some(k=>!Object.hasOwn(args,k))||Object.keys(args).some(k=>
-      !Object.hasOwn(schema.properties,k)||!valid(args[k],schema.properties[k])))throw Error('Invalid map tool arguments');
+  checkInput(mapTools,name,args);
   const {project:p,theme:t}=state;
   const index=p.layers.findIndex(l=>l.active);
   const edit=(action,value)=>({action,value,index});
@@ -83,7 +76,7 @@ export function registerWebMaps(run,host=[document.modelContext,navigator.modelC
   if(!host?.registerTool)return;
   const abort=new AbortController();
   const installed=[];
-  for(const spec of mapTools){
+  for(const spec of allTools){
     try{
       const registration=host.registerTool({...spec,execute:async args=>{
         try{

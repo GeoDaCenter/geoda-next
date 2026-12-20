@@ -67,6 +67,7 @@ pub enum Command {
         keys: Vec<String>,
     },
     Rows {
+        request: Option<u64>,
         epoch: String,
         base: String,
         mode: String,
@@ -259,9 +260,13 @@ impl App {
                     );
                     return Ok(());
                 }
-                if spec["model"]=="map_image" {
-                    let result=self.data.image_snapshot();
-                    println!("GEODA_STUDY {}",json!({"request":request,"epoch":epoch,"result":result}));
+                // These reads need the active selection and project state.
+                if spec["model"]=="map_image" || spec["model"]=="workspace" {
+                    let msg = match self.data.study(spec) {
+                        Ok(result) => json!({"request":request,"epoch":epoch,"result":result}),
+                        Err(error) => json!({"request":request,"epoch":epoch,"error":error}),
+                    };
+                    println!("GEODA_STUDY {msg}");
                     return Ok(());
                 }
                 let ds = self.data.table.share();
@@ -367,15 +372,21 @@ impl App {
                     "start":start,"flags":flags});
                 println!("GEODA_PAGE {page}");
             }
-            Command::Rows {
-                epoch,
-                base,
-                mode,
-                keys,
-            } => {
-                check_epoch(self.epoch, &epoch)?;
-                self.data.table.rows(&base, &mode, &keys)?;
-                self.link();
+            Command::Rows { request, epoch, base, mode, keys } => {
+                let result = check_epoch(self.epoch, &epoch)
+                    .and_then(|_| self.data.table.rows(&base, &mode, &keys));
+                if result.is_ok() {
+                    self.link();
+                }
+                if let Some(request) = request {
+                    let msg = match result {
+                        Ok(()) => json!({"request":request,"epoch":epoch,"result":true}),
+                        Err(error) => json!({"request":request,"epoch":epoch,"error":error}),
+                    };
+                    println!("GEODA_STUDY {msg}");
+                } else {
+                    result?;
+                }
             }
             Command::Action {
                 epoch,

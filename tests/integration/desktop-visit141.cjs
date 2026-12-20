@@ -1,6 +1,8 @@
 const {visit141}=require('./visit141.cjs');
 const {calls,validate}=require('./map-automation.cjs');
-async function verifyMcp(){
+const {workspaceExercise}=require('./workspace-automation.cjs');
+const {allTools}=require('../../apps/shared/mapCommands.mjs');
+async function rpc(calls){
   const requests=[{method:'initialize',params:{protocolVersion:'2025-06-18'}},{method:'tools/list'},
     ...calls.map(([name,args])=>({method:'tools/call',params:{name,arguments:args}}))];
   const out=await new Promise((resolve,reject)=>{
@@ -10,11 +12,19 @@ async function verifyMcp(){
     child.stdin.end(requests.map((r,id)=>JSON.stringify({jsonrpc:'2.0',id,...r})).join('\n')+'\n');
   });
   const results=out.trim().split('\n').map(line=>JSON.parse(line).result);
-  if(results[1]?.tools?.length!==5||results.some(r=>r?.isError))throw Error(out.slice(-900));
+  require('node:assert/strict').deepEqual(results[1].tools,allTools);
+  const failure=results.find(r=>r?.isError);
+  if(failure)throw Error(failure.content[0].text);
+  return results;
+}
+async function verifyMcp(){
+  const results=await rpc(calls);
   validate(results.slice(2).map(r=>r.structuredContent));
   console.log('PASS MCP stdio',calls.length);
 }
 module.exports=require('./desktop-textbook.cjs')(141,async h=>{
   if(process.argv.includes('--map-mcp'))await verifyMcp();
-  return visit141(h,process.env.GEODA_TEST_TILES==='1'?['positron','liberty','bright','dark']:[]);
+  const workspace=process.argv.includes('--map-mcp')?await workspaceExercise(h,
+    async(name,args)=>(await rpc([[name,args]]))[2].structuredContent):undefined;
+  return {...await visit141(h,process.env.GEODA_TEST_TILES==='1'?['positron','liberty','bright','dark']:[]),workspace};
 });

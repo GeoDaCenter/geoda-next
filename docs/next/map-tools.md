@@ -1,6 +1,6 @@
 # 地图窗口和 AI 操作
 
-桌面端用地图窗口顶部的图层图标，Web 端用地图面板内的 **Layers & style**，都能切换地图变量、分类和活动图层。平移、框选、缩放、全图、配色和底图也从地图工具栏进入。主工具栏保留散点图与直方图的 X、Y 设置。同一工作区的多张地图继续共用视角和当前工具。
+桌面端用地图窗口顶部的图层图标，Web 端用地图面板内的 **Layers & style**，都能切换地图变量、分类和活动图层。平移、框选、缩放、全图、配色和底图也从地图工具栏进入。散点图和直方图分别在各自窗口选择变量。同一工作区的多张地图继续共用视角和当前工具。
 
 [地图和工具栏](results/map141/dark.png) · [下拉色带](results/map141/picker141.png) · [色带编辑](results/map141/palette141.png) · [底图主题](results/map141/basemap141.png)
 
@@ -49,10 +49,31 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 | `geoda_map_view` | `{"camera":[0.5,0.5,2]}` | 设置归一化中心和 1 到 24 倍缩放，也可指定 `tool` 或 `fit` |
 | `geoda_map_layer` | `{"index":0,"opacity":0.7}` | 按从零开始的图层索引设置不透明度或 `visible` |
 
-先读状态，按可用来源和类别数提交修改。在线主题需显式传入 `online: true`。返回的设置表示地图引擎已接受修改，在线瓦片异步加载，可再读取状态中的 `tiles`。接口只开放表中的地图能力。用户仍可在 GeoDa 中保存项目。新增地图命令时同时更新 [共享声明和校验](../../apps/shared/mapCommands.mjs) 和 [双端测试](../../tests/integration/map-automation.cjs)。
+先读状态，按可用来源和类别数提交修改。在线主题需显式传入 `online: true`。返回的设置表示地图引擎已接受修改，在线瓦片异步加载，可再读取状态中的 `tiles`。新增地图命令时同时更新 [共享声明和校验](../../apps/shared/mapCommands.mjs) 和 [双端测试](../../tests/integration/map-automation.cjs)。
+
+## 工作区和联动窗口
+
+这些[工作区工具](../../apps/shared/workspaceCommands.mjs)共用上述连接方式。启用后，客户端可以读取打开图层的属性、修改单元格、改变选区及开关分析窗口。请为可信客户端启用。接口不接受文件路径、SQL 或任意脚本。写入只改变内存中的项目，用户可在应用中保存。下表中的版本和窗口 ID 仅为示例。
+
+| 工具 | 调用参数示例 | 作用 |
+| --- | --- | --- |
+| `geoda_workspace_state` | `{}` | 返回数据版本、选区版本、行数、字段、时间组和各窗口 ID、就绪状态、变量及设置 |
+| `geoda_table_read` | `{"epoch":"7","fields":["p_CAR00"],"limit":20}` | 按源顺序读取行键和字段，支持 offset 和 selectedOnly，也可单独传 key |
+| `geoda_selection` | `{"epoch":"7","revision":"1","keys":["1","2"],"mode":"replace"}` | 按行键替换、添加、移除或切换选区，单次最多 100 行 |
+| `geoda_table_cell` | `{"epoch":"7","key":"1","field":"p_CAR00","input":"5.5"}` | 按源行键编辑，设缺失值时用 missing=true 代替 input |
+| `geoda_table_history` | `{"epoch":"8","action":"undo"}` | 撤销或重做活动图层最近一次表格修改 |
+| `geoda_time_group` | `{"epoch":"7","name":"Cars","labels":["2000","2010","2020"],"fields":["p_CAR00","p_CAR10","p_CAR20"]}` | 按时期次序创建分组，更改已有组需 replace=true |
+| `geoda_time_seek` | `{"epoch":"7","index":2}` | 移动时间播放器，首期序号为 0 |
+| `geoda_view_open` | `{"epoch":"7","kind":"mapView","fields":["p_CAR00"],"sync":true,"reference":"p_CAR00","preset":"gold"}` | 新建独立地图，跟随播放器并固定分级断点 |
+| `geoda_view_update` | `{"epoch":"7","id":"7/3","fields":["p_CAR10"],"sync":false}` | 只更新指定窗口，保留其他设置 |
+| `geoda_view_close` | `{"epoch":"7","id":"7/3"}` | 关闭指定的已配置窗口 |
+
+先读工作区。每次表格修改后使用新的 `epoch` 和窗口 ID。选区写入还需要最近的 `revision`。工作区只返回前 200 个选中行键，更多行请用表格读取分页获取。图层改变、行键失效或窗口已关闭时，重新读取工作区再决定是否继续。
+
+可配置的窗口包括 `mapView`、`compare`、`SCATTER`、`box`、`HISTOGRAM`、`ward`、`dbscan30`、`hdbscan30`、`heat30`。聚类和热图的自动计算上限为 1,000 行和 32 个字段。地图返回断点和分类数，聚类返回各组大小和噪声数。DBSCAN 和热图的 radius 使用输入坐标或变换后的单位。
 
 ## 验证
 
-先构建 Desktop 和 Web，运行 `npm run test:maps` 测试地图工具栏、MCP、WebMCP、色带及模拟离线回退。用 `GEODA_TEST_TILES=1 npm run test:maps` 额外加载四个真实主题并检查导出。需要支持 WebMCP 测试接口的 Chrome。查看[桌面记录](results/map141/desktop.json)和[浏览器记录](results/map141/web.json)。
+先构建 Desktop 和 Web，运行 `npm run test:maps` 测试地图工具栏、MCP、WebMCP、色带及模拟离线回退。[双端工作区测试](../../tests/integration/workspace-automation.cjs)还核对 Oaxaca 跨期地图和 Italy Banks 聚类，验证过期数据与选区请求被拒绝。用 `GEODA_TEST_TILES=1 npm run test:maps` 额外加载四个真实主题并检查导出。需要支持 WebMCP 测试接口的 Chrome。查看[桌面记录](results/map141/desktop.json)和[浏览器记录](results/map141/web.json)。
 
 [公共领域的 Natural Earth 数据](https://www.naturalearthdata.com/about/terms-of-use/)由 `python3 tools/natural_earth.py runs/natural-earth` 通过 GDAL 生成。脚本固定源文件校验和，运行应用无需下载它们。

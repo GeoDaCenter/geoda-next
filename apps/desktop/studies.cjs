@@ -31,7 +31,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
         owner: v.id,
         kind: v.kind,
         facet: v.facet,
-        savedView:v.savedView,
+        savedView:v.savedView,version:v.version??0,
         ...(['weights22','categories','HISTOGRAM','timeEditor','timePlayer','pcp','bubble','conditional','mapView','compare'].includes(v.kind)?{theme:s.theme}:
           s.theme.time?{theme:{time:s.theme.time}}:{}),
         ...(v.kind==='HISTOGRAM'?{legendCounts:s.legendCounts}:{}),
@@ -47,11 +47,12 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
       brush: { base: '0', mode: 'replace', phase: 'cancel', slots: [], owner: v.id },
     });
   }
-  const {viewState}=require('../shared/view-state.cjs');
-  ipcMain.on('study-settings',(e,epoch,fields,options)=>{
+  const {describeWindow,recordWindow}=require('../shared/workspaceCommands.mjs');
+  ipcMain.on('study-settings',(e,epoch,version,fields,options,summary)=>{
     const v=find(e);
     if(!v||v.epoch!==epoch||state()?.epoch!==epoch)return;
-    v.savedView=viewState(v.kind,fields,options);
+    if(!recordWindow(v,version,fields,options,summary))return;
+    v.savedView=v.settings;
     if(v.savedView)v.win.setTitle(labels[v.kind]+' · '+(fields.join(' × ')||'Point coordinates')+' · '+state().name);
   });
   function snapshot(){
@@ -109,6 +110,20 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
       if (!win.isDestroyed()) win.destroy();
     });
     win.loadFile(path.join(__dirname, 'study.html'));
+    return v;
+  }
+  function activeWindow(id){
+    const v=[...views.values()].find(w=>w.epoch===state().epoch&&w.epoch+'/'+w.id===id);
+    if(!v||v.win.isDestroyed()||v.busy||v.active)throw Error('The window is closed or busy');
+    return v;
+  }
+  function requestWorkspace(epoch,message){
+    if(state()?.epoch!==epoch)throw Error('Workspace changed');
+    return new Promise((resolve,reject)=>{
+      const request=++serial;
+      pending.set(request,{v:{win:toolbar()},resolve,reject});
+      send({...message,request,epoch});
+    });
   }
   ipcMain.on('open-study', (e, kind, facet) => {
     if (e.sender === toolbar()?.webContents && e.senderFrame === e.sender.mainFrame) {
@@ -307,6 +322,24 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
   }
   return {
     views, snapshot,
+    automation:{
+      query:(epoch,spec)=>requestWorkspace(epoch,{op:'study',spec}),
+      time:(epoch,edit)=>requestWorkspace(epoch,{op:'time',edit}),
+      select:(epoch,changes)=>requestWorkspace(epoch,{op:'rows',...changes}),
+      windows:()=>[...views.values()].filter(v=>!v.win.isDestroyed()).map(v=>describeWindow(v,v.epoch)),
+      close:id=>activeWindow(id).win.close(),
+      show(view,id){
+        const v=id?activeWindow(id):open(view.kind,undefined,view);
+        if(!v)throw Error('Could not open study');
+        if(id){
+          v.version=(v.version??0)+1;
+          v.settings=v.summary=undefined;
+          v.savedView=view;
+          update(v,state());
+        }
+        return describeWindow(v,v.epoch);
+      }
+    },
     open,
     mapImage(epoch,win) {
       return new Promise((resolve,reject)=>{

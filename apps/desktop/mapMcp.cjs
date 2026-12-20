@@ -3,15 +3,20 @@ const fs=require('node:fs'),net=require('node:net'),path=require('node:path'),os
 const dir=process.env.GEODA_MAP_DIR||path.join(os.homedir(),'.geoda-next');
 exports.directory=dir;
 
-exports.serve=({getState,send,allowTiles})=>{
+exports.serve=({getState,send,allowTiles,workspace})=>{
+  const {workspaceCommand}=require('../shared/workspaceCommands.mjs');
   const {mapCommand,mapState}=require('../shared/mapCommands.mjs');
   fs.mkdirSync(dir,{recursive:true,mode:0o700});
   const stat=fs.lstatSync(dir);
   if(!stat.isDirectory()||stat.uid!==process.getuid()||(stat.mode&0o077))throw Error('MCP needs a private directory');
-  let pending,id=0;
+  let pending,working=false,id=0;
   function call(name,args){
     const state=getState();
-    if(!state||pending)throw Error('Map is busy');
+    if(!state||pending||working)throw Error('Workspace is busy');
+    if(!name.startsWith('geoda_map_')){
+      working=true;
+      return workspaceCommand(name,args,{...workspace,state:getState}).finally(()=>{working=false});
+    }
     const edit=mapCommand(name,args,state);
     if(!edit)return mapState(state);
     const request=++id;

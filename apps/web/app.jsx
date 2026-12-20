@@ -1,5 +1,6 @@
 import {editViews} from '../shared/view-state.cjs';
 import {OnlineMap,enableTiles,currentFrame} from '../shared/onlineMap.jsx';
+import {workspaceCommand} from '../shared/workspaceCommands.mjs';
 import {mapCommand,mapState,registerWebMaps} from '../shared/mapCommands.mjs';
 import fileTypes from '../shared/formats82.cjs';
 import { arm, advance, inside, outline } from '../shared/rectangle.mjs';
@@ -80,7 +81,7 @@ function Workspace({ core, initial, ready }) {
   const recoveries = useRef(0);
   const drawn = useRef();
   const studyProbe = useRef();
-  const studyWindows=useRef(),restore=useRef();
+  const studyWindows=useRef(),restore=useRef(),automation=useRef(),toolBusy=useRef(false);
   const report = (e) => setError(e.message || String(e));
   function apply(result, inputSeq) {
     if (!result) return;
@@ -138,6 +139,7 @@ function Workspace({ core, initial, ready }) {
         const result=await core.command({op:'applydata',epoch,edit,layer});
         if(views)restore.current={epoch:result.epoch,views};
         apply(result);
+        return result.epoch;
       },
       selectSlots({epoch, base, mode, slots}) {
         if (latest.current.epoch !== epoch || latest.current.rev !== base) return;
@@ -189,7 +191,34 @@ function Workspace({ core, initial, ready }) {
   }
   const clearAnalysis = () => command({ op: 'clear_analysis' });
   useEffect(()=>registerWebMaps(async(name,args)=>{
-    if(opening.current||gesture.current)throw Error('Finish the current map operation first');
+    if(opening.current||gesture.current||toolBusy.current)throw Error('Finish the current map operation first');
+    if(!name.startsWith('geoda_map_')){
+      toolBusy.current=true;
+      try{
+        return await workspaceCommand(name,args,{
+          state(){
+            const {scene,epoch}=latest.current;
+            return !opening.current&&{theme:scene.theme,project:scene.project,rows:scene.rowCount,epoch};
+          },
+          windows:()=>automation.current?.windows()||[],
+          show:(view,id)=>automation.current.show(view,id),
+          close:id=>automation.current.close(id),
+          query:async(epoch,spec)=>(await core.command({op:'study',epoch,spec})).result,
+          edit:(epoch,edit)=>table.apply({epoch,...edit}),
+          async select(epoch,changes){
+            const result=await core.command({op:'rows',epoch,...changes});
+            if(epoch!==latest.current.epoch)throw Error('Workspace changed');
+            apply(result);
+          },
+          async time(epoch,edit){
+            const result=await core.command({op:'time',epoch,edit});
+            if(epoch!==latest.current.epoch)throw Error('Workspace changed');
+            apply(result);
+            return result.scene.theme;
+          }
+        });
+      }finally{toolBusy.current=false}
+    }
     const {scene,epoch}=latest.current;
     const edit=mapCommand(name,args,scene);
     if(edit){
@@ -719,7 +748,7 @@ function Workspace({ core, initial, ready }) {
           onOpen={(entry='sample')=>setPicker(entry)}
           onEncode={()=>choose(true,'csv')}
           saving={saving} onSave={download}
-          key={'views-' + epoch} snapshot={studyWindows}
+          key={'views-' + epoch} snapshot={studyWindows} automation={automation}
           restored={restore.current?.epoch===epoch?restore.current.views:[]}
           state={{
             probe: Boolean(ready),
