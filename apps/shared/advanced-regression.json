@@ -6,6 +6,9 @@
   "panel_re": "Panel · Random effects",
   "panel_error_pool": "Panel · Pooled spatial error (ML)",
   "panel_gm_error_pool": "Panel · Pooled spatial error (GMM)",
+  "panel_lag_re": "Panel · Spatial lag with random effects (ML)",
+  "panel_error_re": "Panel · Spatial error with random effects (ML)",
+  "panel_gm_error_re": "Panel · Spatial error with random effects (GMM)",
   "panel_lag_fe": "Panel · Spatial lag with fixed effects",
   "panel_error_fe": "Panel · Spatial error with fixed effects"
 }

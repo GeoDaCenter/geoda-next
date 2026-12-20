@@ -1,5 +1,6 @@
 //! Balanced long panels. All arrays stay in original observation order.
 use super::*;
+mod random;
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Deserialize)]
@@ -8,15 +9,17 @@ struct Options {
     time: String,
     unit: Option<String>,
     max_iter: Option<usize>,
+    full_weights: Option<bool>,
     #[serde(default)]
     key_time_suffix: bool,
 }
 
 pub(super) fn is_spatial(model: &str) -> bool {
-    matches!(
-        model,
-        "panel_lag_fe" | "panel_error_fe" | "panel_error_pool" | "panel_gm_error_pool"
-    )
+    random::supports(model)
+        || matches!(
+            model,
+            "panel_lag_fe" | "panel_error_fe" | "panel_error_pool" | "panel_gm_error_pool"
+        )
 }
 
 struct Panel {
@@ -26,7 +29,7 @@ struct Panel {
     periods: usize,
 }
 impl Panel {
-    fn new(ds: &Dataset, opts: &Options) -> Result<Self, String> {
+    fn new(ds: &Dataset, opts: &Options, sorted: bool) -> Result<Self, String> {
         let period = request::column(ds, &opts.time)?;
         if opts.unit.is_some() == opts.key_time_suffix || opts.unit.as_ref() == Some(&opts.time) {
             return Err("Choose distinct panel unit and time identifiers".into());
@@ -72,6 +75,22 @@ impl Panel {
             rows[index].push(i);
             unit.push(index);
             time.push(t);
+        }
+        // The spatial RE error filter uses a triangular solve. Its
+        // innovations depend on unit order, so match spreg's sorted input.
+        if sorted {
+            let mut order: Vec<_> = ids.into_iter().collect();
+            if order.iter().all(|(s, _)| s.parse::<i64>().is_ok()) {
+                order.sort_by_key(|(s, _)| s.parse::<i64>().unwrap());
+            }
+            let mut permuted = Vec::with_capacity(rows.len());
+            for (new, (_, old)) in order.into_iter().enumerate() {
+                for &i in &rows[old] {
+                    unit[i] = new;
+                }
+                permuted.push(std::mem::take(&mut rows[old]));
+            }
+            rows = permuted;
         }
         let periods = times.len();
         if periods < 2 || rows.len() < 2 || rows.len().checked_mul(periods) != Some(time.len()) {
@@ -162,7 +181,10 @@ pub(super) fn run(
     {
         return Err("Exclude the panel identifiers from the model variables".into());
     }
-    let panel = Panel::new(ds, &opts)?;
+    if opts.full_weights.is_some() && model != "panel_gm_error_re" {
+        return Err("Full moment weights require random-effects GMM".into());
+    }
+    let panel = Panel::new(ds, &opts, random::supports(model))?;
     let (n, units, t) = (data.n, panel.rows.len(), panel.periods);
     let (z, response) = (&data.design, &data.outcome);
     if opts.max_iter.is_some() && model != "panel_gm_error_pool" {
@@ -178,6 +200,21 @@ pub(super) fn run(
     let (beta, vm, predy, u, sigma, df) = if is_spatial(model) {
         let (graph, blocks) = panel.graph(data.weights.ok_or("Spatial panel requires weights")?)?;
         links = graph.neighbors.iter().map(Vec::len).sum();
+        if random::supports(model) {
+            let mut out = random::fit(
+                &panel,
+                data,
+                &graph,
+                &blocks,
+                model,
+                y,
+                x,
+                opts.full_weights.unwrap_or(false),
+            )?;
+            out["panel"] = meta;
+            out["links"] = json!(links);
+            return Ok(out);
+        }
         if model == "panel_gm_error_pool" {
             let mut out = gmm::run(
                 ds,

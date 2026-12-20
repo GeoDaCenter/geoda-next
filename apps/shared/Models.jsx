@@ -96,7 +96,9 @@ function tableData(keys, r) {
   const extra = [
     ['Filtered error', r.e_filtered], ['Class', r.classification], ['Generalized residual', r.generalized],
     ['Linear predictor', r.xb], ['Within prediction', r.within_predy],
-    ['Within reduced prediction', r.reduced], ['Within reduced error', r.reduced_error],
+    ['Transformed prediction', r.transformed_predy], ['Transformed residual', r.transformed_residuals],
+    [r.transformed_predy ? 'Transformed reduced prediction' : 'Within reduced prediction', r.reduced],
+    [r.transformed_predy ? 'Transformed reduced error' : 'Within reduced error', r.reduced_error],
   ].filter(([,values]) => values);
   const row = (i) =>
     r.labels
@@ -130,6 +132,8 @@ function methodNote(result) {
   if (result.panel) return result.panel.units + ' units × ' + result.panel.periods + ' periods · ' +
     (result.panel.unit ?? 'Row key prefix') + ' / ' + result.panel.time +
     (result.model === 'panel_gm_error_pool' ? ' · GMM updates ' + solver.iterations : '') +
+    (result.model === 'panel_gm_error_re' ? (solver.full_weights ? ' · Full moment weights' : ' · Simplified moment weights') : '') +
+    (result.transformed_predy ? ' · Structural predictions use observed spatial lags. Results CSV also includes quasi-demeaned predictions and errors.' : '') +
     (result.within_predy ? ' · Predictions are in levels. Within estimates are also available in Results CSV.' : '');
   if (result.slopes) return 'Average marginal effects · ' + result.x.map((v,i) => v + ' ' + fmt(result.slopes[i])).join(' · ');
   if (result.model === 'nslx') return solver.method + ' · ' + solver.neighbors + ' neighbors · ' + solver.iterations + ' iterations';
@@ -885,11 +889,13 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
   const iv = model === 'tsls' || model === 'gm_lag';
   const requiredIV = model === 'tsls' || model.startsWith('gm_endog_error');
   const spatialIV = model === 'gm_lag' || model.startsWith('gm_combo');
+  const [fullWeights, setFullWeights] = useState(false);
+  const randomGmm = model === 'panel_gm_error_re';
   const pooledGmm = model === 'panel_gm_error_pool';
   const iterative = pooledGmm || (gmm && /_(hom|het)$/.test(model));
   const advanced = Object.hasOwn(advancedModels, model);
   const panel = model.startsWith('panel_');
-  const spatialPanel = pooledGmm || ['panel_lag_fe', 'panel_error_fe', 'panel_error_pool'].includes(model);
+  const spatialPanel = pooledGmm || randomGmm || ['panel_lag_fe', 'panel_error_fe', 'panel_error_pool', 'panel_lag_re', 'panel_error_re'].includes(model);
   const [regimes, setRegimes] = useState('');
   const [unit, setUnit] = useState('');
   const [time, setTime] = useState('');
@@ -898,7 +904,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
   const [neighbors, setNeighbors] = useState(10);
   const [transform, setTransform] = useState('exponential');
   const needsGraph = advanced ? spatialPanel : model !== 'tsls' || ak;
-  const baseOptions = panel ? {time, ...(pooledGmm && {max_iter:Number(updates)}), ...(suffix ? {key_time_suffix:true} : {unit})}
+  const baseOptions = panel ? {time, ...(randomGmm && {full_weights:fullWeights}), ...(pooledGmm && {max_iter:Number(updates)}), ...(suffix ? {key_time_suffix:true} : {unit})}
     : model === 'nslx' ? {coords, neighbors:Number(neighbors), transform, slx_vars:x.map(name => !unlagged.includes(name))}
     : model === 'slx' ? {
     slx_lags: slxOrder, slx_vars: x.map(name => !unlagged.includes(name)),
@@ -952,7 +958,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
       setRegimes('');
       setUnlagged([]);
       setAdjustVariance(false);
-      setRobust(''); setAk(false); setUpdates(1);
+      setRobust(''); setAk(false); setUpdates(1); setFullWeights(false);
       setLagQ(true);
     }
     if (reg && !['ols', 'tsls'].includes(next) && weights === 'none') setWeights(data.hasWeights ? 'active' : 'queen');
@@ -970,7 +976,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
     setInstrumentOrder(1);
     setLagQ(true);
     setAdjustVariance(false);
-    setRobust(''); setAk(false); setUpdates(1); setKernel({x:'',y:'',bandwidth:''});
+    setRobust(''); setAk(false); setUpdates(1); setFullWeights(false); setKernel({x:'',y:'',bandwidth:''});
     resetPicker(n=>n+1);
     setY(startY);
     setK(kind === 'ward' ? 2 : median&&sdoh?8:'');
@@ -1175,6 +1181,11 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
                     <label className="md-flag"><input id="model-adjust" type="checkbox" checked={adjustVariance}
                       onChange={e => setAdjustVariance(e.target.checked)}/>Use n − k for residual variance</label>
                   </>}
+                  {randomGmm && <label className="md-flag">
+                    <input type="checkbox" id="model-full-weights" checked={fullWeights}
+                      onChange={e => setFullWeights(e.target.checked)}/>
+                    Use full KKP moment weights
+                  </label>}
                   {iterative && <label>Maximum GMM updates
                     <input type="number" min="1" max="100" step="1" required value={updates}
                       onChange={e => setUpdates(e.target.value)}/>
@@ -1207,7 +1218,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
                   <p>
                     {panel ? 'Balanced long data with one row per unit and period.' +
                         (spatialPanel ? ' Each period must have the same unit neighbors.' : '') +
-                        (spatialPanel && !pooledGmm ? ' Exact ML supports up to 512 units.' : '')
+                        (spatialPanel && !pooledGmm && !randomGmm ? ' Exact ML supports up to 512 units.' : '')
                       : model === 'probit' ? 'Use an outcome coded as 0 and 1. Predictions give the probability of 1.'
                       : model === 'nslx' ? 'Use distinct planar coordinates. Checked covariates get a positive distance decay parameter.'
                       : model === 'ols' ? 'Includes a constant. Select weights for spatial diagnostics.'

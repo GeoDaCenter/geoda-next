@@ -4,7 +4,7 @@ use extensions::{pseudo_r2, reduced, Design};
 use moments::Moments;
 use serde::Deserialize;
 mod moments;
-mod optimize;
+pub(super) mod optimize;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Family {

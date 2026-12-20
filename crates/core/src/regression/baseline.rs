@@ -378,7 +378,7 @@ pub fn phase5() -> u32 {
     let mut values = 0;
     for (sample, bytes, expected_count) in [
         ("grid", fixture!("phase5-grid.geojson"), 18),
-        ("panel", fixture!("phase5-panel.geojson"), 7),
+        ("panel", fixture!("phase5-panel.geojson"), 11),
         (
             "guerry",
             &include_bytes!("../../../../assets/demo/Guerry.geojson")[..],
@@ -453,13 +453,13 @@ pub fn phase5() -> u32 {
         }
         assert_eq!(count - before, expected_count);
     }
-    assert_eq!(values, 8266);
+    assert_eq!(values, 10030);
     count
 }
 
 #[test]
 fn frozen_phase5() {
-    assert_eq!(phase5(), 29);
+    assert_eq!(phase5(), 33);
 }
 
 #[test]
@@ -487,6 +487,34 @@ fn invalid_phase5_inputs() {
             "y",
             json!({"unit":"unit","time":"year","max_iter":2}),
             "Maximum updates",
+        ),
+        (
+            &panel,
+            "panel_gm_error_re",
+            "y",
+            json!({"unit":"unit","time":"year"}),
+            "weights",
+        ),
+        (
+            &panel,
+            "panel_lag_re",
+            "y",
+            json!({"unit":"unit","time":"year"}),
+            "weights",
+        ),
+        (
+            &panel,
+            "panel_error_re",
+            "y",
+            json!({"unit":"unit","time":"year"}),
+            "weights",
+        ),
+        (
+            &panel,
+            "panel_re",
+            "y",
+            json!({"unit":"unit","time":"year","full_weights":true}),
+            "Full moment weights",
         ),
         (&grid, "probit", "y", json!({}), "both 0 and 1"),
         (&grid, "probit", "binary", json!({"maxiter":1}), "converge"),
@@ -617,4 +645,74 @@ pub fn check_panel_repeats() {
 #[test]
 fn repeated_panel_information() {
     check_panel_repeats();
+}
+
+#[test]
+fn random_effects_restore_unit_order() {
+    let mut raw: Value = serde_json::from_slice(fixture!("phase5-panel.geojson")).unwrap();
+    raw["features"].as_array_mut().unwrap().reverse();
+    let ds = Dataset::from_geojson(&serde_json::to_vec(&raw).unwrap()).unwrap();
+    let reference: Value = serde_json::from_slice(fixture!("spreg-phase5.json")).unwrap();
+    for model in [
+        "panel_lag_re",
+        "panel_error_re",
+        "panel_gm_error_re",
+        "panel_gm_error_re_full",
+    ] {
+        let case = &reference["cases"][format!("panel/{model}")];
+        let result = Spec::parse(case["spec"].clone())
+            .unwrap()
+            .run(&ds, None)
+            .unwrap();
+        let field = if model == "panel_lag_re" {
+            "transformed_residuals"
+        } else {
+            "e_filtered"
+        };
+        let mut values = result[field].clone();
+        values.as_array_mut().unwrap().reverse();
+        compare_numbers(model, &values, &case["expected"][field], 1e-7, 1e-6);
+        if model.starts_with("panel_gm") {
+            assert_eq!(result["vm_names"], json!(["CONSTANT", "a", "b"]));
+            assert_eq!(result["solver"]["full_weights"], model.ends_with("_full"));
+        }
+    }
+}
+
+#[test]
+fn zero_unit_variance_reduces_to_pooled_error() {
+    let mut raw: Value = serde_json::from_slice(fixture!("phase5-panel.geojson")).unwrap();
+    let rows = raw["features"].as_array_mut().unwrap();
+    // With no between-unit variation, the variance optimum is exactly zero.
+    for field in ["a", "b", "y"] {
+        let mut means = [0.; 36];
+        for row in rows.iter() {
+            let p = &row["properties"];
+            means[p["unit"].as_u64().unwrap() as usize] += p[field].as_f64().unwrap() / 3.;
+        }
+        for row in rows.iter_mut() {
+            let p = &mut row["properties"];
+            let mean = means[p["unit"].as_u64().unwrap() as usize];
+            p[field] = json!(p[field].as_f64().unwrap() - mean);
+        }
+    }
+    let ds = Dataset::from_geojson(&serde_json::to_vec(&raw).unwrap()).unwrap();
+    let fit = |model| {
+        Spec::parse(
+            json!({"model":model, "y":"y","x":["a","b"],"weights":"rook",
+            "options":{"unit":"unit","time":"year"}}),
+        )
+        .unwrap()
+        .run(&ds, None)
+        .unwrap()
+    };
+    let mut random = fit("panel_error_re");
+    let pooled = fit("panel_error_pool");
+    assert_eq!(
+        random["beta"].as_array_mut().unwrap().pop(),
+        Some(json!(0.))
+    );
+    for key in ["beta", "sigma2", "loglik", "e_filtered"] {
+        compare_numbers(key, &random[key], &pooled[key], 1e-7, 1e-6);
+    }
 }

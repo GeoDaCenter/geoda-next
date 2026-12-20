@@ -19,7 +19,9 @@ REGIMES.update({(c+s).lower(): c+s for c in ("GM_Error", "GM_Endog_Error", "GM_C
                 for s in ("", "_Hom", "_Het")})
 PANELS = {"panel_pool": "PooledOLS", "panel_fe": "PanelFE", "panel_re": "PanelRE",
           "panel_lag_fe": "ML_LagFE", "panel_error_fe": "ML_ErrorFE",
-          "panel_error_pool": "ML_ErrorPooled", "panel_gm_error_pool": "GM_ErrorPooled"}
+          "panel_error_pool": "ML_ErrorPooled", "panel_gm_error_pool": "GM_ErrorPooled",
+          "panel_error_re": "ML_ErrorRE", "panel_lag_re": "ML_LagRE",
+          "panel_gm_error_re": "GM_ErrorRE", "panel_gm_error_re_full": "GM_ErrorRE"}
 
 
 def columns(path):
@@ -118,7 +120,17 @@ def panels(path, county=False, stress=False):
     order = np.lexsort((ids, d["year"]))
     restore = np.argsort(order)
     features = np.column_stack([d[k] for k in x])[order]
-    for model, name in PANELS.items():
+    rook = w
+    runs = list(PANELS.items())
+    if stress:
+        # Triangles exercise the nonzero (2,3) term of the KKP weight matrix.
+        runs.append(("panel_gm_error_re_full_queen", "GM_ErrorRE"))
+    for key, name in runs:
+        queen = key.endswith("_queen")
+        w = lat2W(12, 12, rook=False) if queen else rook
+        if queen:
+            w.transform = "r"
+        model = key.removesuffix("_queen").removesuffix("_full")
         spatial = name.startswith(("ML_", "GM_"))
         if (county and spatial) or (stress and not spatial):
             continue
@@ -130,13 +142,37 @@ def panels(path, county=False, stress=False):
         if name in ("PanelRE", "PooledOLS"):
             kw["spat_diag"] = False
         options = opts.copy()
+        if name == "ML_LagRE":
+            kw["spat_impacts"] = None
+        if name == "GM_ErrorRE":
+            options["full_weights"] = kw["full_weights"] = "_full" in key
         if stress and name == "GM_ErrorPooled":
             options["max_iter"] = kw["max_iter"] = 50
         fit = getattr(panel, name)(d[y][order, None], features, w, **kw)
-        sigma2 = np.mean(fit.e_filtered ** 2) if name == "GM_ErrorPooled" else np.asarray(fit.sig2).item()
+        if name == "GM_ErrorPooled":
+            sigma2 = np.mean(fit.e_filtered ** 2)
+        elif name == "GM_ErrorRE":
+            # BaseOLS defaults to the n-k denominator in this GLS step.
+            v, v1 = fit.betas.ravel()[-2:]
+            errors = fit.e_filtered.reshape(-1, w.n)
+            transformed = errors - (1 - np.sqrt(v / v1)) * errors.mean(axis=0)
+            sigma2 = np.sum(transformed ** 2) / (len(ids) - features.shape[1] - 1)
+        else:
+            sigma2 = np.asarray(fit.sig2).item()
         ref = dict(beta=fit.betas.ravel(), vm=fit.vm, sigma2=sigma2,
                    residuals=fit.u.ravel()[restore], fitted=d[y] - fit.u.ravel()[restore])
-        if name.endswith("Pooled"):
+        if name == "ML_LagRE":
+            # spreg's own arrays are on the quasi-demeaned scale.
+            wy = (w.sparse @ d[y][order].reshape(-1, w.n).T).T.ravel()
+            pred = np.column_stack([np.ones(len(ids)), features, wy]) @ fit.betas.ravel()[:-1]
+            ref.update(fitted=pred[restore], residuals=d[y]-pred[restore], loglik=fit.logll,
+                       transformed_predy=fit.predy.ravel()[restore], transformed_residuals=fit.u.ravel()[restore],
+                       reduced=fit.predy_e.ravel()[restore], reduced_error=fit.e_pred.ravel()[restore])
+        elif name in ("GM_ErrorRE", "ML_ErrorRE"):
+            ref.update(fitted=fit.predy.ravel()[restore], e_filtered=fit.e_filtered.ravel()[restore])
+            if name == "ML_ErrorRE":
+                ref.update(loglik=fit.logll)
+        elif name.endswith("Pooled"):
             ref.update(fitted=fit.predy.ravel()[restore], e_filtered=fit.e_filtered.ravel()[restore])
             if name == "ML_ErrorPooled":
                 ref.update(loglik=fit.logll)
@@ -151,7 +187,8 @@ def panels(path, county=False, stress=False):
         if model == "panel_re":
             ref["theta"] = np.asarray(fit.theta).item()
         ref.update(inference(fit))
-        yield model, dict(model=model, y=y, x=x, weights="rook" if spatial else "none", options=options), ref
+        weights = "queen" if queen else "rook" if spatial else "none"
+        yield key, dict(model=model, y=y, x=x, weights=weights, options=options), ref
 
 
 def large_panel(path):
@@ -184,9 +221,9 @@ def main():
     metrics, cases = {}, {}
     with tempfile.TemporaryDirectory() as folder:
         collect(spreg, args, Path(folder) / "stress.geojson", metrics, cases)
-    assert len(cases) == 29
-    assert len({k.rsplit("/", 1)[0] for k in metrics}) == 33
-    assert sum(v["count"] for v in metrics.values()) == 54039
+    assert len(cases) == 33
+    assert len({k.rsplit("/", 1)[0] for k in metrics}) == 42
+    assert sum(v["count"] for v in metrics.values()) == 66340
     if args.export:
         assert not origin["dirty"]
         with args.export.open("x") as out:
@@ -194,7 +231,7 @@ def main():
             out.write("\n")
     if args.report:
         args.report.write_text(json.dumps(dict(source=origin, metrics=metrics), indent=2) + "\n")
-    print("PASS 33 cases 54039 values", origin)
+    print("PASS 42 cases 66340 values", origin)
 
 
 def collect(spreg, args, stress_file, metrics, cases):
@@ -230,8 +267,9 @@ def collect(spreg, args, stress_file, metrics, cases):
                 values = np.array(ref[field])
                 missing = np.isnan(values)
                 if missing.any():
-                    # Classic GMM has a point estimate but no inference for lambda.
-                    assert key in ("gm_error", "gm_endog_error", "gm_combo"), (key, field, values)
+                    # Classic GMM omits inference for lambda, KKP also for both variances.
+                    assert specs[key]["model"] in ("gm_error", "gm_endog_error", "gm_combo",
+                                                   "panel_gm_error_re"), (key, field, values)
                     assert np.array_equal(missing, [v is None for v in result[field]])
                     nulls[field] = [None if absent else v for absent, v in zip(missing, ref[field])]
                     result[field] = [v for v in result[field] if v is not None]
@@ -239,7 +277,7 @@ def collect(spreg, args, stress_file, metrics, cases):
             for field, value in ref.items():
                 close(metrics, f"{sample}/{key}/{field}", result[field], value, **LIMITS["phase5"])
             if sample == "stress":
-                assert result["n"] == 576 and result["links"] == 2112
+                assert result["n"] == 576 and result["links"] == (4048 if specs[key]["weights"] == "queen" else 2112)
                 continue
             # Large county row vectors are compared live only.
             frozen = {k: v for k, v in ref.items() if sample != "county" or k not in ("fitted", "residuals")}

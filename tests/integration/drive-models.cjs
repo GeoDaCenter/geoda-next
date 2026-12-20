@@ -101,13 +101,18 @@ module.exports = async function drive(kind, action, model = 'ols', target) {
     await wait(() => q('#model-method'), 'dialog');
     const guerry = target === 'guerry';
     const nonlinear = ['exponential', 'power'].includes(model);
-    const method = nonlinear ? 'nslx' : model;
+    const method = nonlinear ? 'nslx' : model.replace(/_full$/, '');
     await set('#model-method', method);
     await set('#model-y', guerry ? 'Crm_prs' : ({probit:'binary', exponential:'ne', power:'npow'})[model] || 'y');
     await set('#model-x', guerry ? ['Litercy','Wealth'] : ['a','b']);
     if (method.startsWith('panel_')) {
       await set('#model-unit','unit');
       await set('#model-time','year');
+      if (method === 'panel_gm_error_re') {
+        const full = q('#model-full-weights');
+        if (full.checked !== model.endsWith('_full')) full.click();
+        await frame();
+      }
     } else if (nonlinear) {
       await set('#model-coord-0','east');
       await set('#model-coord-1','north');
@@ -131,6 +136,10 @@ module.exports = async function drive(kind, action, model = 'ols', target) {
     const mark = nonlinear ? model : method==='probit' ? 'Generalized residual' :
       method.startsWith('panel_') ? '36 units × 3 periods' : 'Chow (joint)';
     if (!text.includes(mark)) throw Error('Missing ' + mark);
+    if (method === 'panel_lag_re' && !text.includes('Transformed residual')) throw Error('Missing transformed outputs');
+    if (method === 'panel_gm_error_re' && (!text.includes('Filtered error') ||
+        !text.includes(model.endsWith('_full') ? 'Full moment weights' : 'Simplified moment weights') ||
+        q('#model-coefficients tbody tr:last-child').cells[2].innerText !== '—')) throw Error('Incorrect KKP report');
     if (method.endsWith('error_pool') &&
         (!text.includes('Filtered error') || text.includes('Within prediction') ||
           text.includes('GMM updates') !== (method==='panel_gm_error_pool'))) throw Error('Wrong pooled panel report');

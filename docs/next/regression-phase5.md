@@ -87,6 +87,9 @@ with keys such as `27077-1980`.
 | panel_error_pool | Pooled spatial error, ML | rook, queen or active |
 | panel_gm_error_pool | Pooled spatial error, heteroskedastic GMM | rook, queen or active |
 | panel_lag_fe | ML spatial lag with unit fixed effects | rook, queen or active |
+| panel_lag_re | ML spatial lag with random effects | rook, queen or active |
+| panel_error_re | ML spatial error with random effects | rook, queen or active |
+| panel_gm_error_re | KKP spatial error with random effects | rook, queen or active |
 | panel_error_fe | ML spatial error with unit fixed effects | rook, queen or active |
 
 For example, use [the shuffled panel](../../tests/reference/phase5-panel.geojson).
@@ -117,6 +120,45 @@ For fixed effects, `within_predy` matches the demeaned spreg spatial FE result. 
 model also exposes within reduced-form predictions and errors. The error
 model includes filtered residuals. These columns are included in Results CSV.
 
+### Spatial random effects
+
+Use the same balanced data and time-invariant graph as the fixed-effects
+models. For example, these recipes run on the shuffled panel above.
+
+```json
+{
+  "lag":{"model":"panel_lag_re","y":"y","x":["a","b"],"weights":"rook",
+         "options":{"unit":"unit","time":"year"}},
+  "error":{"model":"panel_error_re","y":"y","x":["a","b"],"weights":"rook",
+           "options":{"unit":"unit","time":"year"}},
+  "kkp":{"model":"panel_gm_error_re","y":"y","x":["a","b"],"weights":"rook",
+         "options":{"unit":"unit","time":"year","full_weights":true}}
+}
+```
+
+- **ML lag** estimates ρ and the partial demeaning factor φ. The main
+  predictions use the observed spatial lag in levels. The transformed
+  prediction and residual columns correspond to spreg's `predy` and
+  `u`. The transformed reduced prediction and error match `predy_e`
+  and `e_pred`. The likelihood and error variance use transformed
+  residuals. The `vm` output follows the reference implementation,
+  including unequal off-diagonal entries from its asymmetric φ and
+  variance information terms. The report warns about this limitation.
+  Avoid using this matrix for joint inference.
+- **ML error** estimates λ and the unit variance σ²_u alongside the
+  common regression coefficients. The between-unit filter uses a
+  Cholesky solve. For reproducible filtered errors, order the spreg
+  input and the weights by the same unit IDs as Next. Next sorts
+  integer IDs numerically and other labels lexically, then restores
+  the original observation order. A zero unit variance is allowed.
+- **GMM error** implements the two-step Kapoor–Kelejian–Prucha
+  estimator. Simplified weighting is the default. Check **Use full
+  KKP moment weights** to set `full_weights` to true. Full weighting
+  limits the calculation of W′W to 50 million two-step paths. The
+  final GLS variance uses n−k. As in spreg, λ, σ²_v and σ²_1 have
+  point estimates only. The covariance matrix uses `vm_names` order.
+  Missing standard errors, statistics and probabilities appear as dashes.
+
 ## Verification
 
 ```sh
@@ -128,15 +170,17 @@ OPENBLAS_NUM_THREADS=1 python3 -B tests/reference/regression_phase5.py \
 ```
 
 The [live oracle](../../tests/reference/regression_phase5.py) compares
-33 specifications with the local spreg checkout. It constructs Rook
+42 specifications with the local spreg checkout. It constructs Rook
 weights independently from the 12 × 6 grid and the 6 × 6 panel layout.
 The 108 panel rows are reordered to time-major format for spreg and
-restored before comparison. Native and Wasm run 8,266 frozen numerical
+restored before comparison. Native and Wasm run 10,030 frozen numerical
 comparisons plus structural checks. A 648-row replication checks unchanged
 coefficients, additive log likelihood and inverse scaling of the covariance
-matrix. The live run also compares four spatial models on a shuffled
+matrix. The live run also compares nine spatial specifications on a shuffled
 144-unit, four-period panel and all CountyPanel predictions and residuals,
-for 54,039 values in total.
+for 66,340 values in total. A Queen graph with triangles exercises
+the nonzero cross moment in full KKP weighting. A separate unit test
+checks that ML error RE with zero unit variance matches pooled ML error.
 The [phase 5 limits](../../tests/reference/regression-tolerances.json)
 use 1e-7 absolute plus 1e-6 relative error. Earlier gates keep their own
-thresholds. The M5 dialog tests run 14 additional study recipes per host.
+thresholds. The M5 dialog tests run 18 additional study recipes per host.

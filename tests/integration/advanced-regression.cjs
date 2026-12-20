@@ -2,7 +2,8 @@
 const reference = require('../reference/spreg-phase5.json').cases;
 const {atol, rtol} = require('../reference/regression-tolerances.json').phase5;
 const samples = {guerry:['ols'],grid: ['ols','slx','gm_combo','probit','exponential','power'], panel: [
-  'panel_pool','panel_fe','panel_re','panel_lag_fe','panel_error_fe','panel_error_pool','panel_gm_error_pool'
+  'panel_pool','panel_fe','panel_re','panel_lag_fe','panel_error_fe','panel_error_pool','panel_gm_error_pool',
+  'panel_error_re','panel_lag_re','panel_gm_error_re','panel_gm_error_re_full'
 ]};
 function verify(key, result) {
   const {expected, spec} = reference[key];

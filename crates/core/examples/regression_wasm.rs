@@ -7,7 +7,7 @@ mod baseline;
 pub extern "C" fn regression_baseline() -> u32 {
     assert_eq!(baseline::phase2(), 14);
     assert_eq!(baseline::gmm(), 26);
-    assert_eq!(baseline::phase5(), 29);
+    assert_eq!(baseline::phase5(), 33);
     baseline::check_panel_repeats();
     baseline::check_multimodal();
     baseline::run()
