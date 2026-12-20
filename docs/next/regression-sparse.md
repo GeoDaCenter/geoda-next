@@ -42,7 +42,7 @@ budgets even for relatively small datasets.
 ## Reproduction
 
 Use the [reference environment](regression-baseline.md) from the repository root.
-The live test compares five cross-sectional and five balanced panel fits
+The live test compares six cross-sectional and five balanced panel fits
 on a 23 × 23 grid with the local spreg checkout. The panel has four
 shuffled periods. The host comparison also includes 103 earlier cases.
 

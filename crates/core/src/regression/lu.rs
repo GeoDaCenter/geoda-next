@@ -237,6 +237,10 @@ impl Plan {
         let v = self.spatial(r)?.log;
         Ok((v.0, v.1))
     }
+    pub(super) fn score(&self, r: f64) -> Result<(f64, f64), String> {
+        let Jet(_, d, dd) = self.spatial(r)?.log;
+        Ok((d, dd))
+    }
     pub(super) fn work(&self) -> usize {
         self.size + self.order.len()
     }

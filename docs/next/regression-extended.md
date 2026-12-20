@@ -98,7 +98,8 @@ Choose `sur`, `three_sls`, `sur_lag_iv`, `sur_error_gm` or `sur_error_ml`.
 Use a graph for the last three. The first equation uses the top-level
 response and predictors. Append the others in `options.equations`.
 Supply IV fields `yend` and `q` per equation, inside options for the first.
-For iterated SUR use `iter` set to true. All 2–8 equations use the same
+For iterated SUR use `iter` set to true. SUR error ML allows up to
+600 outer iterations by default. Set `max_iter` to stop earlier. All 2–8 equations use the same
 rows. Limits are 128 coefficients, two million design cells and graph-dependent
 [sparse work limits](regression-sparse.md) for ML spatial error. The spatial error parameters have point estimates
 only. Cross-equation Chow tests compare terms by position. Check term

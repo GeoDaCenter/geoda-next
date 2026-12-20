@@ -12,7 +12,7 @@ from regression_phase5 import PANELS, REGIMES
 
 EXPECTED = {
     'legacy': (9,8319), 'legacy-lu': (9,8319), 'phase2': (68,78727),
-    'gmm': (91,35093), 'phase5': (42,66340), 'extended': (61,5600), 'sparse': (10,50105)
+    'gmm': (91,35093), 'phase5': (42,66340), 'extended': (61,5600), 'sparse': (11,51200)
 }
 
 
@@ -99,7 +99,7 @@ def verify(folder,origin):
         assert actual==expected,(name,actual,expected)
         stats[name]=actual
     host=json.loads((folder/'hosts.json').read_bytes())
-    assert len(host['byCase'])==113 and host['checked']==sum(host['byCase'].values())
+    assert len(host['byCase'])==114 and host['checked']==sum(host['byCase'].values())
     assert all(v>0 for v in host['byCase'].values())
     return stats
 

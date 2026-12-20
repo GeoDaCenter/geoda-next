@@ -204,17 +204,47 @@ fn profile(
             let b = residual(&we[i])?;
             let mut lo = -0.9999999;
             let mut hi = 0.9999999;
-            for _ in 0..50 {
-                let l = (lo + hi) * 0.5;
-                let v = minus(&a, l, &b);
-                let g = spec.logdet(l)?.1 + n * dot(&v, &b) / dot(&v, &v);
+            // Reuse the last coordinate. The sparse factor gives the score
+            // and its derivative, allowing a safeguarded Newton step. Keep
+            // the same bisection for dense and nonconcave profiles.
+            let mut v = if matches!(spec, lu::Exact::Sparse(_)) {
+                lam[i]
+            } else {
+                0.
+            };
+            let bb = dot(&b, &b);
+            for step in 0..62 {
+                let residual = minus(&a, v, &b);
+                let ss = dot(&residual, &residual);
+                let numerator = dot(&residual, &b);
+                let (score, curvature) = match spec {
+                    lu::Exact::Sparse(plan) => plan.score(v)?,
+                    _ => (spec.logdet(v)?.1, f64::NAN),
+                };
+                let g = score + n * numerator / ss;
+                let h = curvature + n * (2. * (numerator / ss).powi(2) - bb / ss);
+                if !g.is_finite() {
+                    return Err("Singular SUR profile".into());
+                }
                 if g > 0. {
-                    lo = l;
+                    lo = v;
                 } else {
-                    hi = l;
+                    hi = v;
+                }
+                let candidate = v - g / h;
+                if step < 12 && h < 0. && candidate >= lo && candidate <= hi {
+                    if (candidate - v).abs() <= 1e-14 {
+                        v = candidate;
+                        break;
+                    }
+                    v = candidate;
+                } else {
+                    v = (lo + hi) * 0.5;
+                }
+                if hi - lo < 2e-15 {
+                    break;
                 }
             }
-            let v = (lo + hi) * 0.5;
             if v.abs() > 0.9999998 {
                 return Err("SUR error optimum on boundary".into());
             }
@@ -273,9 +303,9 @@ pub(super) fn fit(
     {
         return Err("Incompatible system options".into());
     }
-    let limit = o.max_iter.unwrap_or(if ml { 100 } else { 5 });
+    let limit = o.max_iter.unwrap_or(if ml { 600 } else { 5 });
     let eps = o.epsilon.unwrap_or(if ml { 1e-7 } else { 1e-5 });
-    if !(eps > 0. && eps < 1.) || !(1..=200).contains(&limit) {
+    if !(eps > 0. && eps < 1.) || !(1..=if ml { 600 } else { 200 }).contains(&limit) {
         return Err("Invalid system iteration controls".into());
     }
     let mut sys = System {
