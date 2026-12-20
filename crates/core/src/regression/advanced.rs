@@ -6,12 +6,14 @@ pub(super) mod durbin;
 mod nonlinear;
 mod panel;
 mod regimes;
+mod systems;
 
 pub(super) fn supports(name: &str) -> bool {
     matches!(
         name,
         "gmm_error" | "probit" | "nslx" | "panel_pool" | "panel_fe" | "panel_re"
     ) || panel::is_spatial(name)
+        || systems::supports(name)
 }
 
 pub(super) fn run(
@@ -30,6 +32,9 @@ pub(super) fn run(
     let obj = options
         .as_object_mut()
         .ok_or("Regression options must be an object")?;
+    if systems::supports(model) {
+        return systems::fit(ds, w, model, y, x, options);
+    }
     if model == "gmm_error" {
         let est = obj.remove("estimator").unwrap_or(json!("het"));
         let suffix = match est.as_str() {

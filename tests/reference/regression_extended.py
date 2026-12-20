@@ -15,6 +15,39 @@ def model(name, weights='rook', y='y', **opts):
     return dict(model=name, weights=weights, y=y, x=['a','b'], options=opts)
 
 
+def precise_sur_error(sp, y, x, w, initial):
+    """Same SUR outer loop with a high precision inner likelihood score."""
+    from scipy.optimize import root
+    from spreg.sur_utils import filter_dict, sur_est, sur_crossprod, sur_resids
+    from spreg.sur import BaseSUR
+    n=w.n
+    W=w.full()[0]
+    eig=np.linalg.eigvals(W).real
+    lag=lambda data:{i:W@col for i,col in data.items()}
+    e=BaseSUR(y,x,iter=True).bigE
+    lam=initial.ravel().copy()
+    old=np.inf
+    for _ in range(100):
+        ys=filter_dict(lam[:,None],y,lag(y))
+        xs=filter_dict(lam[:,None],x,lag(x))
+        b,v,s=sur_est(*sur_crossprod(xs,ys),e-(W@e)*lam,np.array([[len(a.T)] for a in x.values()]))
+        e=sur_resids(y,x,b)
+        we=W@e
+        def score(l):
+            u=e-we*l
+            tr=(eig[:,None]/(1-eig[:,None]*l)).sum(0)
+            return (np.linalg.inv(u.T@u/n)@u.T@we).diagonal()-tr
+        lam=root(score,lam,tol=1e-12).x
+        assert np.linalg.norm(score(lam))<1e-8 and np.max(abs(lam))<1
+        u=e-we*lam
+        ll=np.log(1-eig[:,None]*lam).sum()-n/2*np.linalg.slogdet(u.T@u/n)[1]
+        if abs(old-ll)<=1e-7:
+            return {'beta':np.concatenate([a.ravel() for a in b.values()]),'vm':v,'sigma':s,
+                    'errors':e.T,'lambda':lam,'concentrated_loglik':ll}
+        old=ll
+    raise ArithmeticError('Reference SUR profile failed to converge')
+
+
 def grid(sp, path):
     d = columns(path)
     y = d['y'][:, None]
@@ -107,6 +140,36 @@ def grid(sp, path):
         yield 'auto_'+est,model('gmm_error',**opts),dict(beta=fit.betas.ravel(),vm=fit.vm)
 
 
+    for key,cls in [('sur',sp.SUR),('iterated',sp.SUR),('three_sls',sp.ThreeSLS),('sur_lag_iv',sp.SURlagIV),
+                    ('sur_error_gm',sp.SURerrorGM),('sur_error_ml',sp.SURerrorML)]:
+        m='sur' if key=='iterated' else key
+        outcomes={0:y,1:d['ne'][:,None]}
+        inputs={0:np.column_stack((np.ones(len(y)),x)),1:np.column_stack((np.ones(len(y)),d['a'],d['z']))}
+        other=dict(y='ne',x=['a','z'])
+        opts=dict(equations=[other])
+        args={}
+        if key=='iterated':
+            args['iter']=opts['iter']=True
+        if m=='three_sls':
+            opts.update(yend=['end'],q=['q'])
+            other.update(yend=['end'],q=['q'])
+            args.update(bigyend={i:d['end'][:,None] for i in range(2)},bigq={i:d['q'][:,None] for i in range(2)})
+        if m.startswith('sur_'):
+            args['w']=w
+        fit=cls(outcomes,inputs,**args)
+        betas=fit.b3SLS if m in ('three_sls','sur_lag_iv') else fit.bSUR
+        expected=dict(beta=np.concatenate([b.ravel() for b in betas.values()]),vm=fit.varb,sigma=fit.sig,corr=fit.corr,
+                      errors=fit.bigE.T)
+        if hasattr(fit,'lamsur'):
+            expected['lambda']=fit.lamsur.ravel()
+        if m=='sur':
+            expected.update(loglik=fit.llik)
+        if m=='sur_error_ml':
+            expected.update(concentrated_loglik=fit.cliksurerr)
+            expected.update({'score_'+k:v for k,v in precise_sur_error(sp,outcomes,inputs,w,fit.lamols).items()})
+        yield key,model(m,'rook' if 'w' in args else 'none',**opts),expected
+
+
 def panels(sp,path):
     from spreg import panel
     from regression_phase5 import PANELS
@@ -152,6 +215,8 @@ def panels(sp,path):
 
 
 def normalize(out):
+    if 'equations' in out:
+        out['errors']=[r['residuals'] for r in out['equations']]
     if 'marginal' in out:
         out['slopes_vm']=out['marginal']['vm']
     if 'impacts' in out:
@@ -184,7 +249,12 @@ def main():
                 recipe.write_text(json.dumps({key:spec}))
                 actual=normalize(json.loads(subprocess.check_output([args.study,path,recipe]))[key])
             for field, value in ref.items():
-                close(metrics,key+'/'+field,actual[field],value,**LIMITS['phase5'])
+                # Upstream L-BFGS-B stops on likelihood improvement. Also
+                # enforce the strict gate on the independent score solution.
+                tol=LIMITS['phase5']
+                if label=='sur_error_ml' and not field.startswith('score_') and field!='concentrated_loglik':
+                    tol=dict(atol=1e-6,rtol=1e-6)
+                close(metrics,key+'/'+field,actual[field.removeprefix('score_')],value,**tol)
             cases[key]=dict(sample=sample,spec=spec,expected={k:np.asarray(v).tolist() for k,v in ref.items()})
     count=sum(v['count'] for v in metrics.values())
     print('PASS',len(cases),'cases',count,'values',origin)

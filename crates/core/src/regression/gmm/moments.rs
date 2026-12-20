@@ -26,7 +26,7 @@ impl Weight {
     }
 }
 
-pub(super) fn classic(w: &Weights, u: &[f64]) -> Result<f64, String> {
+pub(in crate::regression) fn classic(w: &Weights, u: &[f64]) -> Result<f64, String> {
     let n = u.len() as f64;
     let a = w.lag_vector(u);
     let b = w.lag_vector(&a);

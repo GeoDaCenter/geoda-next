@@ -15,5 +15,10 @@
   "sdem": "Spatial Durbin Error (ML)",
   "gm_sdm": "Spatial Durbin (IV)",
   "gns": "General Nesting Spatial (GMM)",
-  "gmm_error": "GMM Error · Automatic specification"
+  "gmm_error": "GMM Error · Automatic specification",
+  "sur": "Seemingly unrelated regressions (SUR)",
+  "three_sls": "Three-stage least squares",
+  "sur_lag_iv": "SUR · Spatial lag IV",
+  "sur_error_gm": "SUR · Spatial error GM",
+  "sur_error_ml": "SUR · Spatial error ML"
 }

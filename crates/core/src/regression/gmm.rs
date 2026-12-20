@@ -3,7 +3,7 @@ use super::*;
 use extensions::{pseudo_r2, reduced, Design};
 use moments::Moments;
 use serde::Deserialize;
-mod moments;
+pub(super) mod moments;
 pub(super) mod optimize;
 
 #[derive(Clone, Copy, PartialEq)]

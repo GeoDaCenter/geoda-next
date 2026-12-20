@@ -94,6 +94,7 @@ function tableData(keys, r) {
     : reduced ? ['Key', 'Reduced prediction', 'Structural residual', 'Pred. error', 'Structural prediction']
     : ['Key', 'Predicted', 'Residual', ...(r.pred_error ? ['Pred. error'] : [])];
   const extra = [
+    ...(r.equations?.slice(1).flatMap(v=>[[v.y+' prediction',v.fitted],[v.y+' residual',v.residuals]])||[]),
     ['Filtered error', r.e_filtered], ['Class', r.classification], ['Generalized residual', r.generalized],
     ['Linear predictor', r.xb], ['Within prediction', r.within_predy],
     ['Transformed prediction', r.transformed_predy], ['Transformed residual', r.transformed_residuals],
@@ -205,6 +206,10 @@ function report(name, config, r) {
     );
     r.names.forEach((v, i) => lines.push([v, r.beta[i], r.se[i], r.stat[i], r.p[i]].join('\t')));
     lines.push('', 'REGRESSION DIAGNOSTICS', ['Test', 'Value', 'DF', 'Statistic', 'Probability'].join('\t'));
+    if (r.equations) {
+      lines.push('ERROR CORRELATIONS', ['Outcome','Variance','Lambda',...r.equations.map(e=>e.y)].join('\t'));
+      r.equations.forEach((e,i)=>lines.push([e.y,e.sigma2,r.lambda?.[i],...r.corr[i]].join('\t')));
+    }
     if (r.impacts) {
       lines.push('SPATIAL IMPACTS · '+r.impacts.method,'Variable\tDirect\tIndirect\tTotal');
       r.impacts.rows.forEach(v=>lines.push([v.name,v.direct,v.indirect,v.total].join('\t')));
@@ -769,6 +774,8 @@ export function ClusterView({ data, result: r, selected, onSelect, onPreview, on
 
 function Output({ data, reportData, onRefit, selected, onSelect, changed, onPreview, onCancel, onCut, run, onReorder }) {
   const { result: r, config } = reportData;
+  const [eqIndex,setEqIndex]=useState(0);
+  const plotted=r.equations?.[eqIndex] ?? r.equations?.[0] ?? r;
   return (
     <article id="model-output" data-model={config.model}>
       <div className="md-line">
@@ -848,12 +855,21 @@ function Output({ data, reportData, onRefit, selected, onSelect, changed, onPrev
       ) : (
         <>
           <RegressionTables result={r} />
+          {r.equations && <>
+            <h3>Cross-equation error correlations</h3>
+            <section className="md-scroll"><table id="model-system"><thead><tr><th>Outcome</th><th>Variance</th>{r.lambda&&<th>λ</th>}
+              {r.equations.map(eq=><th key={eq.y}>{eq.y}</th>)}</tr></thead><tbody>
+              {r.equations.map((eq,i)=><tr key={eq.y}><td>{eq.y}</td><td>{fmt(eq.sigma2)}</td>{r.lambda&&<td>{fmt(r.lambda[i])}</td>}
+                {r.corr[i].map((v,j)=><td key={j}>{fmt(v)}</td>)}</tr>)}</tbody></table></section>
+            <label>Plot equation <select value={r.equations[eqIndex]?eqIndex:0} onChange={e=>setEqIndex(Number(e.target.value))}>
+              {r.equations.map((eq,i)=><option key={eq.y} value={i}>{eq.y}</option>)}</select></label>
+          </>}
           <h3>Residual plot</h3>
           <Marks
             {...{ onPreview, onCancel }}
             keys={data.keys}
-            x={r.fitted}
-            y={r.residuals}
+            x={plotted.fitted}
+            y={plotted.residuals}
             xName="Predicted value"
             yName="Residual"
             chartId="model-chart"
@@ -902,6 +918,12 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
   const gmm = Object.hasOwn(gmmModels, model);
   const iv = ['tsls','gm_lag','gm_sdm'].includes(model);
   const durbin = ['sdm','sdem','gm_sdm','gns'].includes(model);
+  const system = model==='three_sls' || model==='sur' || model.startsWith('sur_');
+  const systemIV = ['three_sls','sur_lag_iv'].includes(model);
+  const newEquation=()=>({y:'',x:[],yend:[],q:[]});
+  const [equations,setEquations]=useState([newEquation()]);
+  const [iterate,setIterate]=useState(false);
+  const updateEquation=(index,patch)=>setEquations(list=>list.map((v,i)=>index===i?{...v,...patch}:v));
   const [timeEffects,setTimeEffects]=useState(false);
   const [panelWX,setPanelWX]=useState(false);
   const [hausman,setHausman]=useState(false);
@@ -931,7 +953,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
   const [spatialTests,setSpatialTests]=useState(false);
   const [scalem,setScalem]=useState('phimean');
   const linearCov = ['ols','slx'].includes(model) && !regimes;
-  const needsGraph = (model==='probit' && spatialTests) || (advanced ? model==="gmm_error" || spatialPanel || durbin || (panel && (spatialTests || panelWX)) : model !== 'tsls' || ak);
+  const needsGraph = (model==='probit' && spatialTests) || (advanced ? model.startsWith('sur_') || model==="gmm_error"  || spatialPanel || durbin || (panel && (spatialTests || panelWX)) : model !== 'tsls' || ak);
   const baseOptions = panel ? {time, ...(randomGmm && {full_weights:fullWeights}), ...(pooledGmm && {max_iter:Number(updates)}), ...(suffix ? {key_time_suffix:true} : {unit})}
     : model === 'nslx' ? {coords, neighbors:Number(neighbors), transform, slx_vars:x.map(name => !unlagged.includes(name))}
     : model === 'slx' ? {
@@ -946,6 +968,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
   const options = !advanced && regimes ? {...baseOptions, regimes,
     ...(mixed && {constant_regi:shared.includes('CONSTANT')?'one':'many',
       cols2regi:x.map(v=>!shared.includes(v)),...(model==='ols' && {regime_err_sep:groupVariance})})} : {
+    ...(system && {equations, ...(systemIV && {yend,q}), ...(model==='sur' && {iter:iterate})}),
     ...(model==='gmm_error' && {estimator,add_wy:includeWy,yend,q}),
     ...baseOptions,
     ...(linearCov && robust && {robust,...(robust==='hac' && {kernel:{...kernel,bandwidth:Number(kernel.bandwidth)}})}),
@@ -997,7 +1020,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
       setRegimes('');
       setUnlagged([]);
       setAdjustVariance(false);
-      setRobust(''); setAk(false); setUpdates(1); setFullWeights(false); setSpatialTests(false); setScalem('phimean'); setTimeEffects(false); setPanelWX(false); setHausman(false); setMixed(false); setShared([]); setGroupVariance(false); setEstimator('het'); setIncludeWy(false); setImpacts(['sdm','gm_sdm','gns'].includes(next) ? 'simple' : 'none');
+      setRobust(''); setAk(false); setUpdates(1); setFullWeights(false); setSpatialTests(false); setScalem('phimean'); setTimeEffects(false); setPanelWX(false); setHausman(false); setMixed(false); setShared([]); setGroupVariance(false); setEstimator('het'); setIncludeWy(false); setEquations([newEquation()]); setIterate(false); setImpacts(['sdm','gm_sdm','gns'].includes(next) ? 'simple' : 'none');
       setLagQ(true);
     }
     if (reg && !['ols', 'tsls'].includes(next) && weights === 'none') setWeights(data.hasWeights ? 'active' : 'queen');
@@ -1015,7 +1038,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
     setInstrumentOrder(1);
     setLagQ(true);
     setAdjustVariance(false);
-    setRobust(''); setAk(false); setUpdates(1); setFullWeights(false); setSpatialTests(false); setScalem('phimean'); setTimeEffects(false); setPanelWX(false); setHausman(false); setMixed(false); setShared([]); setGroupVariance(false); setEstimator('het'); setIncludeWy(false); setImpacts('none'); setKernel({x:'',y:'',bandwidth:''});
+    setRobust(''); setAk(false); setUpdates(1); setFullWeights(false); setSpatialTests(false); setScalem('phimean'); setTimeEffects(false); setPanelWX(false); setHausman(false); setMixed(false); setShared([]); setGroupVariance(false); setEstimator('het'); setIncludeWy(false); setEquations([newEquation()]); setIterate(false); setImpacts('none'); setKernel({x:'',y:'',bandwidth:''});
     resetPicker(n=>n+1);
     setY(startY);
     setK(kind === 'ward' ? 2 : median&&sdoh?8:'');
@@ -1199,7 +1222,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
                     </select></label>
                     <label className="md-flag"><input type="checkbox" checked={includeWy} onChange={e=>setIncludeWy(e.target.checked)}/>Include spatial lag of Y</label>
                   </>}
-                  {(requiredIV || spatialIV || model==='gmm_error') && <>
+                  {(requiredIV || spatialIV || model==='gmm_error' || systemIV) && <>
                     <VariablePicker id="model-yend" title={requiredIV ? 'Endogenous variables' : 'Additional endogenous variables'}
                       columns={available.filter(v => !q.includes(v))} fields={yend} onChange={setYend}
                       min={requiredIV ? 1 : 0} max={16}/>
@@ -1249,6 +1272,19 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
                     </label>}
                     {iv && <label className="md-flag"><input id="model-adjust" type="checkbox" checked={adjustVariance}
                       onChange={e => setAdjustVariance(e.target.checked)}/>Use n − k for residual variance</label>}
+                  </>}
+                  {system && <>
+                    {equations.map((eq,i)=><fieldset key={i}>
+                      <legend>Equation {i+2}</legend>
+                      <label>Dependent variable{fieldSelect('eq-'+i,'Dependent variable '+(i+2),eq.y,v=>updateEquation(i,{y:v}),names)}</label>
+                      {['x',...(systemIV?['yend','q']:[])].map(k=><VariablePicker key={k} id={'model-eq-'+i+'-'+k}
+                        title={{x:'Covariates',yend:'Endogenous variables',q:'Excluded instruments'}[k]}
+                        columns={names.filter(v=>v!==eq.y)} fields={eq[k]} onChange={cols=>updateEquation(i,{[k]:cols})}
+                        min={k==='x'||model==='three_sls'?1:0} max={16}/>)}
+                      {equations.length>1&&<button type="button" onClick={()=>setEquations(equations.filter((_,j)=>j!==i))}>Remove equation</button>}
+                    </fieldset>)}
+                    {equations.length<7&&<button type="button" onClick={()=>setEquations([...equations,newEquation()])}>Add equation</button>}
+                    {model==='sur' && <label className="md-flag"><input type="checkbox" checked={iterate} onChange={e=>setIterate(e.target.checked)}/>Iterate feasible GLS</label>}
                   </>}
                   {randomGmm && <label className="md-flag">
                     <input type="checkbox" id="model-full-weights" checked={fullWeights}
