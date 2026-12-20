@@ -97,9 +97,11 @@ def package(out, *, occluded=False, nyc_geojson=None):
             project = stage/f"Oaxaca-{name}.gda"
             shutil.copyfile(lisa/project.name, project)
             record[key+"SHA256"] = digest(project)
-        bivariate = stage/"Chicago-Bivariate-Moran.gda"
-        shutil.copyfile(lisa/bivariate.name, bivariate)
-        record["bivariateSHA256"] = digest(bivariate)
+        for name, key in [("Bivariate-Moran", "bivariate"), ("Multivariate-Geary", "gearyMulti"),
+                          ("Neighbor-Match", "neighborMatch")]:
+            project = stage/f"Chicago-{name}.gda"
+            shutil.copyfile(lisa/project.name, project)
+            record[key+"SHA256"] = digest(project)
         if nyc_geojson is not None:
             scratch = Path(work)/"nyc-check"
             subprocess.run(["node", "tests/integration/nyc-projects.cjs", nyc_geojson.resolve(), scratch],

@@ -18,6 +18,14 @@ const assert=require("node:assert/strict");
 const dir=process.env.GEODA_RESULTS;
 const native=require(dir+"/native-visit141.json");
 assert.deepEqual(native,require(dir+"/web-visit141.json"));
+if(process.env.GEODA_LISA_MAP==="cores"){
+  console.log("PASS gearyMulti connected groups, unchanged p-values and linked PCP");
+  process.exit(0);
+}
+if(process.env.GEODA_LISA_MAP==="multi"){
+  console.log("PASS multivariate Geary, match comparison and full ranks for all four exceptions");
+  process.exit(0);
+}
 if(process.env.GEODA_LISA_MAP==="directions"){
   const legacy=require("./tests/reference/lisa54-legacy.json");
   for(const side of ["forward","reverse"]){

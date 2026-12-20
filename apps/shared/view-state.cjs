@@ -4,9 +4,9 @@ const onlineThemes=require('./baseStyles.json');
 const baseSources=['none','earth','atlas','maplibre',...Object.keys(onlineThemes)];
 const themes=require('./category18.json');
 const facets=require('./conditional.json');
-const localFields={lisa26:1,localBi:2};
+const localFields={lisa26:1,localBi:2,gearyMulti:-1};
 const localMaps=Object.keys(localFields);
-const counts={bubble:-1,pcp:-1,'3d':3,matrix:-1,conditional:-1,SCATTER:2,HISTOGRAM:1,box:1,compare:2,mapView:1,ward:null,dbscan30:null,hdbscan30:null,heat30:null,...localFields};
+const counts={neighborMatch:-1,bubble:-1,pcp:-1,'3d':3,matrix:-1,conditional:-1,SCATTER:2,HISTOGRAM:1,box:1,compare:2,mapView:1,ward:null,dbscan30:null,hdbscan30:null,heat30:null,...localFields};
 const styles=['','box15','box30','quartiles','geoquantile','sextiles','octiles','geoequal','geojenks','stddev','percentile'];
 // Restore only typed inputs to the local algorithms, never serialized
 // results, arbitrary model names, output field writes or executable actions.
@@ -175,8 +175,32 @@ const lisaDefaults={
   clusterColors:['#eeeeee','#ff0000','#0000ff','#9999ff','#ff9999'],
   significanceColors:['#eeeeee','#59ff59','#00bf00','#007800','#005000','#003600','#002600']
 };
+const multiDefaults={...lisaDefaults,clusterColors:['#eeeeee','#32699c','#68afcd']};
+function lisaStyle(kind){return kind==='gearyMulti'?multiDefaults:lisaDefaults}
+const matchDefaults={neighborCount:6,metric:'euclidean',epsg:4326,distance:'euclidean',matchTransform:'standardize',
+  threshold:.001,matchPanel:'cardinality',matchPermutations:0,bonferroni:false,seed:lisaDefaults.seed,ranges:lisaDefaults.ranges};
+function validGeography({neighborCount,metric,epsg}){
+  return Number.isInteger(neighborCount)&&neighborCount>=1&&['euclidean','mi','km'].includes(metric)&&
+    Number.isInteger(epsg)&&epsg>=1&&epsg<=999999;
+}
+function matchOptions(fields,input){
+  const o=Object.fromEntries(Object.entries(matchDefaults).map(([k,d])=>[k,Object.hasOwn(input,k)?input[k]:d]));
+  if(!validGeography(o)||!fields.length||fields.length>32||new Set(fields).size!==fields.length||
+     !['euclidean','manhattan'].includes(o.distance)||!['raw','demean','standardize','mad','rangesd','range'].includes(o.matchTransform)||
+     !inRange(o.threshold,0,1)||!['cardinality','graphs','compare'].includes(o.matchPanel)||
+     ![0,999,9999,99999].includes(o.matchPermutations)||typeof o.bonferroni!=='boolean'||
+     !Number.isSafeInteger(o.seed)||o.seed<0||!Number.isInteger(o.ranges)||o.ranges<1||o.ranges>256)return null;
+  if(o.matchPermutations&&(o.matchPanel!=='compare'||fields.length<2||o.distance!=='euclidean'||o.matchTransform!=='standardize'))return null;
+  return o;
+}
+function matchPlan(fields,o){
+  const geographic={k:o.neighborCount,metric:o.metric,epsg:o.epsg};
+  return {match:{fields,geographic,distance:o.distance,transform:o.matchTransform},
+    geary:o.matchPermutations?{fields,kind:'gearyMulti',knn:geographic,alpha:.01,permutations:o.matchPermutations,seed:o.seed,ranges:o.ranges}:null};
+}
 function lisaOptions(input,kind,field){
-  const o=Object.fromEntries(Object.entries(lisaDefaults).map(([k,d])=>[k,Object.hasOwn(input,k)?input[k]:d]));
+  const defaults=lisaStyle(kind);
+  const o=Object.fromEntries(Object.entries(defaults).map(([k,d])=>[k,Object.hasOwn(input,k)?input[k]:d]));
   if(typeof o.weights!=='string'||o.weights.length>1024||
     !Number.isSafeInteger(o.seed)||o.seed<0||!Number.isInteger(o.ranges)||o.ranges<1||o.ranges>256||
     !Number.isInteger(o.permutations)||o.permutations<9||o.permutations>99999||
@@ -218,12 +242,11 @@ function lisaOptions(input,kind,field){
   if(!getis&&'compareStandard' in input||compareKind!=='medianLocal'&&'medianAxes' in input)return null;
   if(o.weights==='@knn'){
     const {neighborCount,metric,epsg}=input;
-    if(!Number.isInteger(neighborCount)||neighborCount<1||
-       !['euclidean','mi','km'].includes(metric)||!Number.isInteger(epsg)||epsg<1||epsg>999999)return null;
+    if(!validGeography(input))return null;
     Object.assign(o,{neighborCount,metric,epsg});
   }
   for(const k of ['clusterColors','significanceColors']){
-    if(!Array.isArray(o[k])||o[k].length!==lisaDefaults[k].length||
+    if(!Array.isArray(o[k])||o[k].length!==defaults[k].length||
       !o[k].every(c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c)))return null;
     o[k]=o[k].slice();
   }
@@ -233,7 +256,8 @@ function viewState(kind,fields,options={},rect){
   if(typeof kind!=='string'||!Object.hasOwn(counts,kind)||!Array.isArray(fields)||(counts[kind]>0&&fields.length!==counts[kind])||
      fields.some(f=>typeof f!=='string'||!f||f.length>1024)||!options||typeof options!=='object')return null;
   const view={kind,fields,options:counts[kind]===null?analysisOptions(kind,fields,options):{}};
-  if(kind==='matrix'&&(fields.length<2||fields.length>32||new Set(fields).size!==fields.length))return null;
+  if(kind==='neighborMatch')view.options=matchOptions(fields,options);
+  if((kind==='matrix'||kind==='gearyMulti')&&(fields.length<2||fields.length>32||new Set(fields).size!==fields.length))return null;
   if(localMaps.includes(kind)){
     if(new Set(fields).size!==fields.length)return null;
     view.options=lisaOptions(options,kind,fields[0]);
@@ -371,4 +395,4 @@ function fitWindow(rect,area,minWidth,minHeight){
   const y=Math.max(0,Math.min(area.height-height,Math.round(rect.y)));
   return {x,y,width,height};
 }
-module.exports={localMaps,lisaDefaults,lisaMethods,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};
+module.exports={lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};

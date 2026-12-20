@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useState} from 'react';
-import {autoRestore,localMaps,lisaDefaults,lisaMethods,lisaComparisons as alternatives} from './view-state.cjs';
+import {autoRestore,localMaps,lisaDefaults,lisaStyle,lisaMethods,lisaComparisons as alternatives} from './view-state.cjs';
 import {registerLisaMap,exportLisaMap,lisaTitle,mapStatus} from './lisa-image.mjs';
 import {useSeed128} from './useSeed128.js';
 import {Box86} from './Box86.jsx';
@@ -196,7 +196,7 @@ function MoranPanel({type,display,...props}){
   const [menu,setMenu]=useState(false);
   const [draft,edit]=useState(null);
   const tools=React.useRef(null);
-  const panel={...props,status,weightsLabel:display.weightsLabel,scopeRows:display.scopeRows};
+  const panel={...props,status,weightsLabel:display.weightsLabel,scopeRows:display.scopeRows,components:display.components};
   const title=(props.split?'Conditional Map · '+props.split.title+' · ':'')+lisaTitle(type,result,display.weightsLabel);
   const showOptions=()=>{edit(null);setMenu(true)};
   const legend=view.legends[type];
@@ -238,7 +238,7 @@ function MoranPanel({type,display,...props}){
           {legend.filter(row=>row.i>=0).map(({i,label})=>
             <label key={i}><input aria-label={label} type="color" value={draft[i]}
               onChange={e=>edit(draft.map((c,j)=>j===i?e.target.value:c))}/>{label}</label>)}
-          <div><button onClick={()=>edit(lisaDefaults[type+'Colors'].slice())}>Reset</button>
+          <div><button onClick={()=>edit(lisaStyle(result.kind)[type+'Colors'].slice())}>Reset</button>
             <button onClick={()=>edit(null)}>Cancel</button>
             <button className="lisa-main" onClick={()=>{changeColors({...colors,[type]:draft});edit(null)}}>OK</button></div>
         </div>}
@@ -257,7 +257,7 @@ function MoranPanel({type,display,...props}){
       </div>
     </div>
     {status&&<div className="lm-status" role="status">{info?
-      keys[hover]+' · '+info.label+' · I = '+format(result.local[hover])+' · p = '+format(result.p[hover]):mapStatus(panel)}</div>}
+      keys[hover]+' · '+info.label+(result.kind==='gearyMulti'?' · C = ':' · I = ')+format(result.local[hover])+' · p = '+format(result.p[hover]):mapStatus(panel)}</div>}
   </div>;
 }
 
@@ -414,11 +414,11 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
   const [shape,setShape]=useState(saved?.shape??'rectangle');
   const [status,setStatus]=useState(saved?.status??true);
   const [colors,changeColors]=useState(()=>({
-    cluster:saved?.clusterColors??lisaDefaults.clusterColors,
+    cluster:saved?.clusterColors??lisaStyle(kind).clusterColors,
     significance:saved?.significanceColors??lisaDefaults.significanceColors
   }));
   const display={id:epoch+'/'+owner,epoch,status,setStatus,colors,changeColors,warn,
-    scopeRows,conditionMap:()=>show('Show As Conditional Map'),
+    scopeRows,components,conditionMap:()=>show('Show As Conditional Map'),
     weightsLabel:name==='@knn'?knn.k+'-NN · '+knn.metric:undefined};
   const view=useMemo(()=>{
     if(!rawView||!portable)return rawView;
@@ -543,9 +543,12 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       setGroups(null);adjust(method);input(String(alpha));
     });
   }
+  function components(mutual){
+    return request('lisaGroups',{cluster:view.cluster,mutual});
+  }
   function connect(mutual=true){
     execute(async()=>{
-      const summary=await request('lisaGroups',{cluster:view.cluster,mutual});
+      const summary=await components(mutual);
       inspectBox(null);showSensitivity(false);compare(null);condition(null);setGroups(summary);
       toggle({cluster:true,significance:false,scatter:multi});
     });
@@ -703,10 +706,10 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       </>:<>
       {join&&binary&&<Indicator88 key={JSON.stringify([result.fields,result.seed,result.permutations,result.breaks])}
         Panel={Panel} columns={data.columns} request={request} execute={execute} disabled={busy||!!popup} {...mapProps}/>}
+      {visible.scatter&&multi&&<Parallel28 {...mapProps} data={data} probe={!!onStatistics}/>}
       {visible.significance&&<Panel type="significance" split={join?split:null} display={portable?display:null} {...mapProps}/>}
       {visible.cluster&&<Panel type="cluster" split={split} display={portable?display:null} {...mapProps}/>}
-      {visible.scatter&&(multi?<Parallel28 {...mapProps} data={data} probe={!!onStatistics}/>:
-        <Scatter {...mapProps} probe={!!onStatistics}/>)}</>}
+      {visible.scatter&&!multi&&<Scatter {...mapProps} probe={!!onStatistics}/>}</>}
     </div>}
     {sensitivity&&popup!=='Cluster Intersections'&&<Sensitivity58 a={result} b={other}
       {...{selected,onSelect,filter,method}} disabled={busy||!!popup}

@@ -14,7 +14,7 @@ export function lisaTitle(type,result,override){
   const weights=result.name==='@rook'?'Rook':result.name||'Queen';
   const bi=result.kind==='localBi';
   const fields=bi?result.fields[0]+' × lag('+result.fields[1]+')':result.fields.join(', ');
-  return (bi?'BiLISA ':'LISA ')+(type==='cluster'?'Cluster':'Significance')+' Map · '+fields+' · '+(override||weights);
+  return (bi?'BiLISA ':result.kind==='gearyMulti'?'Multivariate Local Geary ':'LISA ')+(type==='cluster'?'Cluster':'Significance')+' Map · '+fields+' · '+(override||weights);
 }
 export function mapStatus(panel){
   const {keys,selected,result,view}=panel;
@@ -138,6 +138,11 @@ export async function readLisaMap(args){
   let {page}=args;
   const panel=panels.get(key(id,map));
   if(!panel)throw Error('Closed or hidden Local Moran map.');
+  if(map==='neighbors'){
+    const result=await panel.read(args);
+    if(panels.get(key(id,map))!==panel)throw Error('Neighbor Match changed. Read again.');
+    return result;
+  }
   if(map==='comparison')return readPair(panel,args);
   const {view,keys,result,selected,split}=panel;
   if(cell!==undefined&&(!Number.isInteger(cell)||!split?.groups[cell]))throw Error('Invalid conditional map cell');
@@ -158,14 +163,24 @@ export async function readLisaMap(args){
     meta.scope=scope;
     meta.scopeTotal=subset.size;
   }
-  const slots=keys.flatMap((_,i)=>(!subset||subset.has(i))&&(cell===undefined||split.cells[i]===cell)&&
+  let membership;
+  if(args.links){
+    const {groups}=await panel.components(args.links==='mutual');
+    if(panels.get(key(id,map))?.view!==view)throw Error('Cluster map changed. Read again.');
+    if(args.component>groups.length)throw Error('Unknown connected group');
+    membership=new Map();
+    groups.forEach((slots,j)=>slots.forEach(slot=>membership.set(slot,j+1)));
+    Object.assign(meta,{links:args.links,components:groups.length});
+  }
+  const slots=keys.flatMap((_,i)=>(!membership||membership.has(i)&&(args.component===undefined||membership.get(i)===args.component))&&
+    (!subset||subset.has(i))&&(cell===undefined||split.cells[i]===cell)&&
     (category===undefined||view[map][i]===category)?[i]:[]);
   const pages=Math.max(1,Math.ceil(slots.length/100));
   page??=0;
   if(page>=pages)throw Error('Invalid result page');
   const marked=new Set(selected);
   return {...meta,page,pages,matches:slots.length,rows:slots.slice(page*100,page*100+100).map(i=>({
-    key:keys[i],...(split?{cell:split.cells[i]}:{}),category:view[map][i],local:result.local[i],p:result.p[i],selected:marked.has(i)
+    key:keys[i],...(membership?{component:membership.get(i)}:{}),...(split?{cell:split.cells[i]}:{}),category:view[map][i],local:result.local[i],p:result.p[i],selected:marked.has(i)
   }))};
 }
 

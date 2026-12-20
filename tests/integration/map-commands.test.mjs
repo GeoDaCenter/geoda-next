@@ -37,6 +37,51 @@ import {registerLisaMap,readLisaMap} from '../../apps/shared/lisa-image.mjs';
 
 import {pairedCounts} from '../../apps/shared/comparison46.mjs';
 
+test('multivariate and match views restore typed inputs, without trusting computed results',()=>{
+  const fields=['a','b','c'];
+  const geary=buildView({kind:'gearyMulti',fields,permutations:99999,scatter:true},null,workspace);
+  const match=buildView({kind:'neighborMatch',fields,matchPanel:'compare',matchPermutations:99999,
+    bonferroni:true,epsg:3435,threshold:.001},null,workspace);
+  const serialized=JSON.parse(JSON.stringify([geary,match]));
+  for(const item of serialized)Object.assign(item.options,{local:[11],gal:'ignored',action:'save'});
+  assert.deepEqual(checkedViews(serialized),[geary,match]);
+  assert.equal(geary.options.clusterColors.length,3);
+  assert.equal(buildView({matchPanel:'graphs'},match,workspace).options.matchPermutations,0);
+  assert.throws(()=>buildView({clusterColors:Array(5).fill('#123456')},geary,workspace));
+  assert.throws(()=>buildView({fields:['a']},geary,workspace));
+  for(const patch of [{fields:['a','a']},{fields:['a']},{matchTransform:'raw'},{distance:'manhattan'},
+    {matchPermutations:100},{threshold:1.1},{neighborCount:20},{metric:'unknown'}])
+    assert.throws(()=>buildView(patch,match,workspace));
+});
+
+test('Neighbor Match reuses both computations for display edits and rejects stale and mixed reads',async()=>{
+  let item;
+  const actions=[];
+  const host={
+    state:()=>workspace,windows:()=>item?[describeWindow(item,'7')]:[],
+    query:async(_,spec)=>{actions.push(spec.options.action);return {}},
+    lisaRun:()=>item.lisaRun,
+    show(view,id,online,lisaRun){
+      const version=(item?.version??-1)+1;
+      item={kind:view.kind,id:1,version,lisaRun};
+      assert(recordWindow(item,version,view.fields,view.options,{}));
+      return describeWindow(item,'7');
+    },
+    lisaMap:async()=>{item.version++;return {}}
+  };
+  const epoch='7',id='7/1';
+  await workspaceCommand('geoda_view_open',{epoch,kind:'neighborMatch',fields:['a','b'],
+    matchPanel:'compare',matchPermutations:999},host);
+  const update=patch=>workspaceCommand('geoda_view_update',{epoch,id,...patch},host);
+  await update({threshold:.01,bonferroni:true});
+  assert.deepEqual(actions,['neighborMatch','lisa']);
+  await update({seed:0});
+  assert.deepEqual(actions,['neighborMatch','lisa','lisa']);
+  const read=patch=>workspaceCommand('geoda_neighbor_match',{epoch,id,...patch},host);
+  await assert.rejects(read({key:'1',group:'matches'}),/without row filters/);
+  await assert.rejects(read({key:'1'}),/Stale/);
+});
+
 test('bivariate direction is derived from ordered inputs and survives axis swaps',()=>{
   const args={kind:'localBi',fields:['a','b'],compareKind:'reverse',
     weights:'@knn',neighborCount:6,metric:'euclidean',epsg:3435,threshold:.01};
@@ -250,7 +295,10 @@ test('Reject a workspace response if a layer switch or pending edit invalidates 
 });
 
 test('Both transports expose the same guarded workspace schema',async()=>{
-  assert.equal(new Set(allTools.map(t=>t.name)).size,19);
+  const names=new Set(allTools.map(t=>t.name));
+  assert.equal(names.size,allTools.length);
+  assert.equal(names.size,20);
+  assert(names.has('geoda_neighbor_match'));
   for(const t of workspaceTools){
     assert.equal(t.inputSchema.additionalProperties,false);
     if(t.name!=='geoda_workspace_state')assert(t.inputSchema.required.includes('epoch'));

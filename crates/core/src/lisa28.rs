@@ -75,28 +75,37 @@ struct Config {
 
 // Describe only the union of one site's two kNN sets. Using the same
 // distance searches as the maps preserves source-order tie breaking.
+fn boundary_tie(order: &[(usize, f64)], k: usize) -> bool {
+    k < order.len() && order[k - 1].1 == order[k].1
+}
+
 fn inspect(ds: &Dataset, c: &Config, slot: usize) -> Result<Value, String> {
     use crate::distance22::Search;
     let k = c.geographic.k;
     if c.transform != "standardize" || c.distance != "euclidean" || c.fields.len() < 2 {
         return Err("Comparing Local Geary requires standardized Euclidean distances on at least two variables".into());
     }
-    let (geo, spatial) = Search::ranked(
+    let (geo, spatial) = Search::focal_order(
         ds,
         &json!({"metric":c.geographic.metric,"epsg":c.geographic.epsg}),
         slot,
         k,
     )?;
-    let (attributes, attribute) = Search::ranked(
+    let (attributes, attribute) = Search::focal_order(
         ds,
         &json!({"fields":c.fields,"transform":c.transform,"metric":c.distance}),
         slot,
         k,
     )?;
     let mut ids = std::collections::BTreeMap::<usize, [Option<usize>; 2]>::new();
+    let mut overall = vec![[0; 2]; ds.keys.len()];
     let mut sums = [0., 0.];
     for (j, row) in [&spatial, &attribute].iter().enumerate() {
         for (rank, &(i, _)) in row.iter().enumerate() {
+            overall[i][j] = rank + 1;
+            if rank >= k {
+                continue;
+            }
             ids.entry(i).or_default()[j] = Some(rank + 1);
             sums[j] += attributes.distance(slot, i).powi(2);
         }
@@ -106,11 +115,12 @@ fn inspect(ds: &Dataset, c: &Config, slot: usize) -> Result<Value, String> {
     let rows: Vec<_> = rows
         .iter()
         .map(|&(i, ranks)| {
-            json!({"slot":i,"ranks":ranks,
+            json!({"slot":i,"ranks":ranks,"overallRanks":overall[i],
         "geographic":geo.distance(slot,i),"squared":attributes.distance(slot,i).powi(2)})
         })
         .collect();
-    Ok(json!({"slot":slot,"rows":rows,"units":geo.units,
+    Ok(json!({"slot":slot,"rows":rows,"units":geo.units,"k":k,
+        "candidates":spatial.len(),"boundaryTies":[boundary_tie(&spatial,k),boundary_tie(&attribute,k)],
         "spatial":sums[0]/k as f64,"attribute":sums[1]/k as f64,
         "geary":sums[0]/(k*c.fields.len()) as f64}))
 }
@@ -169,6 +179,18 @@ mod tests {
         let row = run(&ds, &spec).unwrap();
         assert_eq!(row["rows"].as_array().unwrap().len(), 10);
         assert_eq!(row["units"], "US survey feet");
+        assert_eq!(row["candidates"], 790);
+        for pair in row["rows"].as_array().unwrap() {
+            for side in 0..2 {
+                let rank = pair["overallRanks"][side].as_u64().unwrap();
+                assert!((1..=790).contains(&rank));
+                assert_eq!(pair["ranks"][side].as_u64(), (rank <= 6).then_some(rank));
+            }
+        }
+        let tied = [(0, 1.), (1, 1.), (2, 2.)];
+        assert!(boundary_tie(&tied, 1));
+        assert!(!boundary_tie(&tied, 2));
+        assert!(!boundary_tie(&tied, 3));
         let geary = row["geary"].as_f64().unwrap();
         assert!((geary - 3.1179394060830212).abs() < 1e-11);
         assert!(row["spatial"].as_f64().unwrap() > row["attribute"].as_f64().unwrap());
@@ -178,6 +200,29 @@ mod tests {
         spec["distance"] = json!("manhattan");
         assert!(run(&ds, &spec).is_err());
     }
+    #[test]
+    fn neighbor_candidate_ties_and_missing_fields() {
+        let ds = Dataset::from_geojson(br#"{"type":"FeatureCollection","features":[
+            {"type":"Feature","geometry":{"type":"Point","coordinates":[0,0]},"properties":{"x":0,"y":0,"gap":0}},
+            {"type":"Feature","geometry":{"type":"Point","coordinates":[1,0]},"properties":{"x":1,"y":1,"gap":null}},
+            {"type":"Feature","geometry":{"type":"Point","coordinates":[1,0]},"properties":{"x":1,"y":1,"gap":2}},
+            {"type":"Feature","geometry":{"type":"Point","coordinates":[3,0]},"properties":{"x":3,"y":3,"gap":3}}
+        ]}"#).unwrap();
+        let mut spec = json!({"fields":["x","y"],"geographic":{"k":1,"metric":"euclidean","epsg":4326},
+            "distance":"euclidean","transform":"standardize"});
+        assert_eq!(run(&ds, &spec).unwrap()["matches"][0], json!([1]));
+        spec["inspect"] = json!(0);
+        let detail = run(&ds, &spec).unwrap();
+        assert_eq!(detail["boundaryTies"], json!([true, true]));
+        assert_eq!(detail["rows"][0]["slot"], 1);
+        assert_eq!(detail["rows"][0]["overallRanks"], json!([1, 1]));
+        spec["fields"] = json!(["x", "gap"]);
+        for mode in [json!(0), Value::Null] {
+            spec["inspect"] = mode;
+            assert_eq!(run(&ds, &spec).unwrap_err(), "gap contains missing values");
+        }
+    }
+
     #[test]
     fn probability_includes_perfect_match_and_dense_graphs() {
         assert_eq!(mass(4, 3), vec![0., 0., 0., 1.]);

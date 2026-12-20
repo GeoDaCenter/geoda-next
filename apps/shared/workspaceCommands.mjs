@@ -4,7 +4,7 @@ import {lisaPartition} from './lisa26.mjs';
 import {conditionalRequest,multiRequest} from './plots32.mjs';
 import {defaults as matrixDefaults} from './matrix19.mjs';
 import {mapLayout} from './geometry18.mjs';
-import {localMaps,lisaDefaults,lisaComparisons,viewFields,viewState,styles,multiKinds,conditionalNames,baseSources,onlineThemes} from './view-state.cjs';
+import {matchPlan,matchDefaults,lisaStyle,localMaps,lisaDefaults,lisaComparisons,viewFields,viewState,styles,multiKinds,conditionalNames,baseSources,onlineThemes} from './view-state.cjs';
 import {palette,presets} from './palette106.mjs';
 import {groupOf} from './time20.mjs';
 
@@ -18,11 +18,12 @@ const epoch={...string(24),description:'Current layer version from geoda_workspa
 const id={...string(60),description:'Window id from the current workspace.'};
 const fields=list(1,32);
 const analyses=['ward','dbscan30','hdbscan30','heat30'];
-const kinds=[...localMaps,...multiKinds,'matrix','conditional','mapView','compare','SCATTER','box','HISTOGRAM',...analyses];
+const kinds=['neighborMatch',...localMaps,...multiKinds,'matrix','conditional','mapView','compare','SCATTER','box','HISTOGRAM',...analyses];
 const plotStyle=['point','shape','status'];
 const classStyle=[...plotStyle,'colorField','theme','k','colorCuts'];
 const localArgs=[...Object.keys(lisaDefaults),'compareKind','compareField','compareSecond','compareMap','medianAxes','compareStandard','horizontalField','verticalField','hm','hk','vm','vk','neighborCount','metric','epsg'];
 const perKind={
+  neighborMatch:Object.keys(matchDefaults),
   ...Object.fromEntries(localMaps.map(k=>[k,localArgs])),
   pcp:[...classStyle,'standard','showStats','showAxes','digits'],
   bubble:[...classStyle,'scale','opacity'],
@@ -43,14 +44,16 @@ const perKind={
 const cutList=list(1,9,{type:'number'});
 const color={type:'string',pattern:'^#[0-9a-fA-F]{6}$'};
 const plotArgs={
+  matchTransform:choice('raw','demean','standardize','mad','rangesd','range'),matchPanel:choice('cardinality','graphs','compare'),
+  matchPermutations:{type:'integer',enum:[0,999,9999,99999]},bonferroni:bool,
   compareKind:choice('none','reverse',...Object.keys(lisaComparisons)),compareField:string(),compareSecond:string(),compareMap:choice('cluster','significance'),
   medianAxes:choice('legacy','separate'),compareStandard:bool,
   horizontalField:string(1024,0),verticalField:string(1024,0),
   neighborCount:integer(1,999),metric:choice('euclidean','km','mi'),epsg:integer(1,999999),
   weights:string(1024,0),seed:integer(0,Number.MAX_SAFE_INTEGER),ranges:integer(1,256),
-  permutations:integer(9,9999),threshold:number(0,1),correction:choice('alpha','bonferroni','fdr'),
+  permutations:integer(9,99999),threshold:number(0,1),correction:choice('alpha','bonferroni','fdr'),
   cluster:bool,significance:bool,scatter:bool,
-  clusterColors:list(5,5,color),significanceColors:list(7,7,color),
+  clusterColors:list(3,5,color),significanceColors:list(7,7,color),
   point:color,shape:choice('rectangle','circle','line'),status:bool,colorField:string(),scale:number(.1,2),
   showStats:bool,showAxes:bool,digits:integer(0,6),angles:list(2,2,number(-360,360)),zoom:number(.35,3),
   projectTo:list(0,3,integer(0,2)),rotate:bool,distances:bool,quality:integer(1,3),lineWidth:number(.5,5),
@@ -73,7 +76,7 @@ const plotArgs={
 const tool=(name,description,properties,required)=>({
   name:'geoda_'+name,description,inputSchema:{type:'object',properties,required,additionalProperties:false}
 });
-const help='Use numeric fields in axis order. Matrix and pcp take 2 to 32 distinct fields. For bubble use X, Y and optionally size. Set colorField separately for bubble or pcp. For 3d use X, Y, Z, angles [yaw, pitch] in degrees, projectTo [2] for XY, [1] for XZ, [0] for YZ. Set brushCenter and brushSize together or clearBox=true. The box is an overlay. Change linked rows with geoda_selection. Conditional takes horizontal, vertical, X and (scatter only) Y. Omit each axis with hm or vm set to none. Set hm, vm or theme to geoquantile, geoequal, geojenks, unique, box15, box30, percentile, stddev, a saved custom style or inline with hCuts, vCuts or colorCuts. For mapView use basemap to select a background. Online themes require online=true and request tiles for the viewport from tiles.openfreemap.org. Maps accept a style from mapStyles and an optional reference column from the same time group. Cluster views use up to 1000 rows and 32 columns. For Local Moran use lisa26, one field, weights "" for Queen, "@rook", a named matrix or "@knn" with neighborCount, metric and epsg. Set threshold in (0,1], correction and visibility flags cluster, significance and scatter. For bivariate localBi use two distinct fields X and Y (spatial lag) and compareKind reverse to map both directions. For paired Local Moran set compareKind, optional compareField (default same) and compareMap (cluster or significance). For diffLocal use compareField minus compareSecond, for ebLocal use compareField events and compareSecond population. Use medianAxes for medianLocal or compareStandard for getis/getisStar. End with compareKind none. For conditional Local Moran cluster maps set horizontalField and optional verticalField with hm/vm (geoquantile, geoequal, geojenks) and hk/vk (2 to 6). Clear horizontalField with "" to return to one map. Cluster colors start with not significant, then HH, LL, LH, HL. Significance colors start with not significant followed by six bands in order.';
+const help='Use numeric fields in axis order. Matrix and pcp take 2 to 32 distinct fields. For bubble use X, Y and optionally size. Set colorField separately for bubble or pcp. For 3d use X, Y, Z, angles [yaw, pitch] in degrees, projectTo [2] for XY, [1] for XZ, [0] for YZ. Set brushCenter and brushSize together or clearBox=true. The box is an overlay. Change linked rows with geoda_selection. Conditional takes horizontal, vertical, X and (scatter only) Y. Omit each axis with hm or vm set to none. Set hm, vm or theme to geoquantile, geoequal, geojenks, unique, box15, box30, percentile, stddev, a saved custom style or inline with hCuts, vCuts or colorCuts. For mapView use basemap to select a background. Online themes require online=true and request tiles for the viewport from tiles.openfreemap.org. Maps accept a style from mapStyles and an optional reference column from the same time group. Cluster views use up to 1000 rows and 32 columns. For neighborMatch use 1–32 distinct fields, neighborCount, metric, epsg, matchTransform, distance and probability threshold. To compare use matchPanel compare and matchPermutations (0 skips Geary, positive requires standardized Euclidean and 2+ fields), optionally bonferroni at alpha 0.01. For gearyMulti use 2–32 distinct fields, up to 99999 permutations (others up to 9999), scatter for parallel coordinates and three cluster colors (not significant, positive, negative). For Local Moran use lisa26, one field, weights "" for Queen, "@rook", a named matrix or "@knn" with neighborCount, metric and epsg. Set threshold in (0,1], correction and visibility flags cluster, significance and scatter. For bivariate localBi use two distinct fields X and Y (spatial lag) and compareKind reverse to map both directions. For paired Local Moran set compareKind, optional compareField (default same) and compareMap (cluster or significance). For diffLocal use compareField minus compareSecond, for ebLocal use compareField events and compareSecond population. Use medianAxes for medianLocal or compareStandard for getis/getisStar. End with compareKind none. For conditional Local Moran cluster maps set horizontalField and optional verticalField with hm/vm (geoquantile, geoequal, geojenks) and hk/vk (2 to 6). Clear horizontalField with "" to return to one map. Cluster colors start with not significant, then HH, LL, LH, HL. Significance colors start with not significant followed by six bands in order.';
 export const workspaceTools=[
   tool('workspace_state','List open study windows, their ids and settings, columns, data epoch, time groups, classifications and first 200 selected row keys.',{},[]),
   tool('selection','Select up to 100 source row keys using the current selection revision. An empty replace clears the selection.',
@@ -97,9 +100,11 @@ export const workspaceTools=[
     {epoch,index:integer(0,4095)},['epoch','index']),
   tool('view_open','Open one independent linked study. '+help,{epoch,kind:choice(...kinds),...plotArgs},['epoch','kind','fields']),
   tool('view_update','Update only the named window, retaining its other settings. '+help,{epoch,id,...plotArgs},['epoch','id']),
-  tool('lisa_map','Read a visible Local Moran map from a lisa26 or localBi window. Request a PNG with legend, or a zero-based page of 100 keyed results. Filter rows by category and/or zero-based cell (left to right, top to bottom on conditional cluster maps). Optional scope uses all significant cores, their non-core neighbors or both before filtering rows. For map comparison use category (left), rightCategory and/or overlap. Paired PNG includes both legends.',
-    {epoch,id,scope:choice('cores','neighbors','both'),cell:integer(0,48),map:choice('cluster','significance','comparison'),
+  tool('lisa_map','Read a visible map from a lisa26, localBi or gearyMulti window. Request a PNG with legend, or a zero-based page of 100 keyed results. Filter rows by category and/or zero-based cell (left to right, top to bottom on conditional cluster maps). Optional scope uses all significant cores, their non-core neighbors or both before filtering rows. Use links mutual or either for connected cores of the same class on a cluster map. Optional component is one-based, as displayed. For map comparison use category (left), rightCategory and/or overlap. Paired PNG includes both legends.',
+    {epoch,id,links:choice('mutual','either'),component:integer(1,2147483647),scope:choice('cores','neighbors','both'),cell:integer(0,48),map:choice('cluster','significance','comparison'),
       rightCategory:integer(-2,6),overlap:choice('both','left','right','neither','omitted'),output:choice('png','rows'),category:integer(-2,6),page:integer(0,21474836)},['epoch','id','map','output']),
+  tool('neighbor_match','Read a neighborMatch map with keyed rows, shared neighbors and exact probabilities. Filter by cardinality or group (matches uses the probability threshold, both, matchOnly and gearyOnly require comparison). Alternatively pass one key for both rankings and distances on standardized Euclidean data with 2+ fields.',
+    {epoch,id,key:string(),cardinality:integer(0,999),group:choice('matches','both','matchOnly','gearyOnly'),page:integer(0,21474836)},['epoch','id']),
   tool('view_close','Close a linked study by id. Other studies remain open.',{epoch,id},['epoch','id'])
 ];
 
@@ -122,7 +127,8 @@ function initial(kind,n){
   const source='fields',distance='euclidean',transform='zscore';
   const density={source,distance,transform,minSize:Math.min(n,10),minPts:Math.min(n,4)};
   switch(kind){
-    case 'localBi':case 'lisa26':return {...lisaDefaults};
+    case 'neighborMatch':return {...matchDefaults,neighborCount:Math.min(6,n-1)};
+    case 'gearyMulti':case 'localBi':case 'lisa26':return {...lisaStyle(kind)};
     case 'matrix':return {...matrixDefaults};
     case 'conditional':return {facet:'scatter',hm:'geoquantile',vm:'geoquantile',hk:3,vk:3,theme:'box15',k:6};
     case 'ward':return {distance,transform,k:2,linkage:'ward',order:'source'};
@@ -146,6 +152,10 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
   if(!names?.length||names.some(f=>!theme.columns.includes(f)))throw Error('Choose existing numeric fields');
   const o={...initial(kind,rows),...prior?.options,...patch};
   if((multiKinds.includes(kind)||kind==='matrix'||kind==='conditional')&&rows>1000)throw Error('Automatic plots support up to 1000 rows');
+  if(kind==='neighborMatch'){
+    if(rows>1000||o.neighborCount>=rows)throw Error('Use up to 1000 rows and fewer neighbors than rows');
+    if(patch.matchPanel&&patch.matchPanel!=='compare'&&patch.matchPermutations===undefined)o.matchPermutations=0;
+  }
   if(localMaps.includes(kind)){
     if(patch.compareKind!==undefined&&patch.compareKind!==prior?.options?.compareKind){
       delete o.medianAxes;delete o.compareStandard;delete o.compareSecond;
@@ -159,7 +169,7 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
     Object.assign(o,patch);
     for(const f of [o.horizontalField,o.verticalField,o.compareField,o.compareSecond])
       if(f&&!theme.columns.includes(f))throw Error('Choose numeric conditioning or comparison variables');
-    if(rows>1000||o.permutations>9999)throw Error('Automatic Local Moran supports up to 1000 rows and 9999 permutations');
+    if(rows>1000||kind!=='gearyMulti'&&o.permutations>9999)throw Error('Use up to 1000 rows. Only gearyMulti accepts more than 9999 permutations.');
     if(o.weights==='@knn'){
       if(!(o.neighborCount<rows))throw Error('Invalid neighbor count');
     }else if(['neighborCount','metric','epsg'].some(k=>Object.hasOwn(patch,k)))
@@ -236,7 +246,7 @@ export function describeWindow(item,epoch){
 }
 export function recordWindow(item,version,fields,options,summary){
   if(version!==(item.version??0))return false;
-  if(localMaps.includes(item.kind)&&fields===null&&options===null){
+  if((localMaps.includes(item.kind)||item.kind==='neighborMatch')&&fields===null&&options===null){
     // Editing the source controls removes the old result from both the UI
     // and the list of restorable windows until the next successful run.
     item.settings=item.savedView=item.confirmed=item.summary=item.lisaRun=undefined;
@@ -377,7 +387,17 @@ export async function workspaceCommand(name,args,host){
   const list=windows();
   const prior=list.find(v=>v.id===args.id);
   if(name!=='geoda_view_open'&&!prior?.fields)throw Error('Window closed or not configured');
+  if(name==='geoda_neighbor_match'){
+    if(prior.kind!=='neighborMatch'||!prior.ready)throw Error('Open a Neighbor Match map first');
+    if(args.key!==undefined&&['group','cardinality','page'].some(k=>k in args))throw Error('Use a single key without row filters');
+    const detail=await host.lisaMap({...args,map:'neighbors'});
+    current();
+    if(!windows().some(v=>v.id===prior.id&&v.version===prior.version&&v.ready))throw Error('Stale Neighbor Match window');
+    return {epoch,id:prior.id,...detail};
+  }
   if(name==='geoda_lisa_map'){
+    if(args.component!==undefined&&!args.links||args.links&&(args.map!=='cluster'||args.output!=='rows'||args.scope!==undefined))
+      throw Error('Connected groups require cluster rows and links, without scope');
     const paired=args.map==='comparison';
     if(!paired&&(args.rightCategory!==undefined||args.overlap!==undefined)||paired&&(args.cell!==undefined||args.scope!==undefined))
       throw Error('Invalid filters for this map');
@@ -436,6 +456,19 @@ export async function workspaceCommand(name,args,host){
   // Preflight the Rust calculation once. Send that result to the renderer,
   // never to a saved project. Display edits reuse the permutation sample.
   let lisaRun;
+  if(next.kind==='neighborMatch'){
+    const plan=matchPlan(next.fields,next.options);
+    const previous=prior&&host.lisaRun(prior.id);
+    const signature=JSON.stringify([epoch,plan.match]),comparison=JSON.stringify([epoch,plan.geary]);
+    async function compute(action,params){
+      const result=await host.query(epoch,{model:'weights22',options:{action,name:'',params}});
+      current();
+      return result;
+    }
+    const match=previous?.signature===signature?previous.result.match:await compute('neighborMatch',plan.match);
+    const geary=!plan.geary?null:previous?.comparison===comparison?previous.result.geary:await compute('lisa',plan.geary);
+    lisaRun={signature,comparison,result:{match,geary}};
+  }
   if(localMaps.includes(next.kind)){
     const {weights,seed,ranges,permutations,threshold}=next.options;
     const params={kind:next.kind,fields:next.fields,seed,ranges,permutations};

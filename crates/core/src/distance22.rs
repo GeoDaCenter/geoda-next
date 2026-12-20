@@ -308,7 +308,7 @@ impl Search {
             .map(|Candidate(d, j)| (j, d))
             .collect())
     }
-    pub(crate) fn ranked(
+    pub(crate) fn focal_order(
         ds: &Dataset,
         params: &Value,
         slot: usize,
@@ -319,7 +319,8 @@ impl Search {
             return Err("Choose a valid focal site and neighbor count".into());
         }
         let search = Self::new(ds, &parse(params)?)?;
-        let neighbors = search.scan(slot, k, f64::INFINITY)?;
+        // A single inspector needs ranks beyond k. It never builds an n-by-n graph.
+        let neighbors = search.scan(slot, n - 1, f64::INFINITY)?;
         Ok((search, neighbors))
     }
     fn nearest(&self) -> Result<(f64, usize), String> {

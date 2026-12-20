@@ -7,7 +7,7 @@
 ## 窗口和表格
 
 - 打开新的 Scatter Plot 或 New Map… 时单独选择变量。要修改启动时的默认图组，在初始散点图上右键选择 **Overview Variables…**。初始散点图和直方图仍共享这套设置。
-- 每个图层可保存最多 16 个已配置的独立窗口。切回图层时还原该层的窗口、变量和选区。支持散点图、直方图、箱线图、单变量地图、对比地图、散点矩阵、条件图、气泡图、平行坐标图、3D 散点图、层次聚类、DBSCAN（含 DBSCAN*）、HDBSCAN 和 Heat Map。
+- 每个图层可保存最多 16 个已配置的独立窗口。切回图层时还原该层的窗口、变量和选区。支持散点图、直方图、箱线图、单变量地图、对比地图、散点矩阵、条件图、气泡图、平行坐标图、3D 散点图、层次聚类、DBSCAN（含 DBSCAN*）、HDBSCAN、Heat Map、单变量与双变量 Local Moran、多变量 Local Geary 和 Local Neighbor Match。
 - 每张独立地图有自己的底图和分类设置。切换年份时可以固定断点。平行坐标图保存轴顺序，气泡图分别记住大小与颜色字段，3D 图保留视角、投影和选择框。移动选择框才会更新联动选区。
 - 聚类与热图保存上次运行成功的设置，重开时从项目数据重算。多变量图和聚类、热图在字段齐全且不超过 1,000 行、32 个输入变量时自动恢复。更大的数据集需手动确认变量或运行分析。
 - 双击属性表单元格或按 F2 开始编辑。Enter 或移开焦点提交，Esc 取消，Ctrl 或 ⌘ 加 Delete 设为缺失。Shift+F2 打开编辑对话框。点击列头类型标志，查看整列的转换预览。修正不兼容的值或日期格式后再应用。用 Save 将修改保存到项目。
@@ -36,6 +36,12 @@
 第 17 章的两个 Oaxaca 示例可在 **Sample Data** 菜单或 Web 地址的 `?example=compare-moran` 和 `?example=compare-rates` 打开。**Compare Cluster Maps** 选择右图，切换 **Significance Maps** 可比较显著性。点击 **Cross Table** 的格子后展开 **Inspect selected records** 查看原值、空间滞后及 p 值。**Save Both to Table** 另存两边的结果，**Save Image As** 保存带两套图例的 PNG。默认 999 次置换，书中示例使用 99,999 次。
 
 **Chicago · Bivariate Local Moran (Fig. 18.5)** 对比 `ChldPvt14` 与邻居 `EP_CROWD` 的关联以及交换后的方向。可直接打开 `Chicago-Bivariate-Moran.gda` 或 Web 的 `?example=bivariate-moran`。使用 EPSG 3435 下的六近邻，显著性门槛为 0.01。将 **Permutations** 改为 99999 再点 **OK**，与教材图 18.5 对照。
+
+**Chicago · Multivariate Local Geary** 使用 `Chicago-Multivariate-Geary.gda` 或 `?example=geary-multi`。点击 **Variables** 可逐项勾选或取消。左侧平行坐标图与右侧地图联动。样例先用 999 次置换打开。核对[图 18.11](https://lanselin.github.io/introbook_vol1/multivariate-local-geary.html#fig:multiLGpcp)时，改成 99999 并点 **OK**，在 **Custom Inference** 对 0.01 做 Bonferroni 校正。23 个正关联地区中，通过 **Select All → Connected Cores** 选择 Mutual 的第 2 组，观察三条邻近的线。
+
+**Chicago · Local Neighbor Match** 使用 `Chicago-Neighbor-Match.gda` 或 `?example=neighbor-match`。点击 **2 (10)** 选中两个邻居重合的 10 个地区。对照[图 18.17](https://lanselin.github.io/introbook_vol1/localneighbormatch.html#local-neighbor-match-and-multivariate-local-geary)，点击 **Compare Local Geary**，选 99999，勾选 Bonferroni，运行 **Multivariate Local Geary**。点击 **Match only** 后在 **Inspect distances** 选一个地区。用 **Site** 切换这四个地区，点击 **Geo** 或 **Attr.** 切换排名顺序。粗体表示前六名。
+
+这两份项目都包含 791 个地区和原始变量。重开项目时，从数据和已保存的参数重算。超过 9,999 次置换的配置要在窗口内点击运行。
 
 从桌面 **Help → Classroom Exercises** 或 Web **Sample Data → Classroom Exercises** 打开两卷 33 章练习册。按章节、方法或数据搜索。先动手，再展开核对结果。点击 **标记完成** 记录自评，重复点击撤销。进度只保存在当前浏览器的本地存储，换设备、文件路径、端口或清理站点数据后可能不可见。自评不会写入项目。
 

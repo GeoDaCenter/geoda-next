@@ -73,7 +73,10 @@ async function components32(step,arg){
   }
   const stats=()=>JSON.parse(q('[data-study="'+step+'"]')?.dataset.numbers||'null');
   if(step==='gearyLocal')await set('#lisa27-variable','PC1');
-  else if(step==='gearyMulti')await set('#lisa28-fields',['CAPRAT13','INTR_13','EQLN_13']);
+  else if(step==='gearyMulti'){
+    await click('#lisa28-fields [data-clear-variables]');
+    for(const name of ['CAPRAT13','INTR_13','EQLN_13'])await click('#lisa28-fields input[value="'+name+'"]');
+  }
   else throw Error(step);
   await wait(()=>Array.from(q('#lisa26-weights')?.options||[]).some(o=>o.value==='italy_q'),'saved matrix');
   await set('#lisa26-weights','italy_q');

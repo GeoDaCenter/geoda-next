@@ -122,7 +122,7 @@ function StatisticalStudy({ record, kind, state, query, send, onClose, owner }) 
       {['spatialCorrelogram','distanceScatter'].includes(kind) ? (
         <Pairs23 {...props}/>
       ) : kind==='neighborMatch' ? (
-        <Neighbor28 {...props}/>
+        <Neighbor28 {...props} owner={owner} epoch={epoch} initialResult={state.lisaResult}/>
       ) : lisaKinds.includes(kind) ? (
         <Lisa26 {...props} owner={owner} epoch={epoch} initialResult={state.lisaResult} activeWeights={state.activeWeights} weightNames={state.weightNames}/>
       ) : ['moran','moranDiff','moranBi','moranEB'].includes(kind) ? (

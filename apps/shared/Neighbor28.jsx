@@ -3,6 +3,10 @@ import {Moran24,initial24} from './Moran24.jsx';
 import {Plot,style} from './Explore.jsx';
 import {layout} from './Connectivity22.jsx';
 import {Match84} from './Match84.jsx';
+import {VariablePicker} from './VariablePicker.jsx';
+import {autoRestore,matchPlan,matchDefaults,lisaStyle} from './view-state.cjs';
+import {registerLisaMap} from './lisa-image.mjs';
+import {screen} from './lisa26.mjs';
 import {useMapBrush} from './Brush.jsx';
 
 const sample=['ChldPvt14','EP_CROWD','EP_UNINSUR'];
@@ -33,12 +37,19 @@ export function Variables28({data,time,kind,fields,onChange}){
     <Moran24 {...{data,time,fields,onChange}} kind="moranBi"/>
     <button id="lisa28-reverse" onClick={()=>onChange(fields.slice().reverse())}>Swap X and Y</button>
   </>;
-  return <label>Variables
-    <select id="lisa28-fields" multiple size={3} value={fields} onChange={e=>onChange(Array.from(e.target.selectedOptions,o=>o.value))}>
-      {Object.keys(data.columns).map(c=><option key={c}>{c}</option>)}
-    </select>
-    <small>{fields.length} chosen</small>
-  </label>;
+  return <details className="vars28" onKeyDown={e=>{if(e.key==='Escape')e.currentTarget.open=false}}
+    onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))e.currentTarget.open=false}}>
+    <style>{`
+      .vars28{position:relative}
+      .vars28 summary{cursor:pointer;border:1px solid #bdccd6;background:white;padding:6px 9px;border-radius:6px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .vars28 .variable-picker{position:absolute;z-index:25;top:100%;left:0;background:white;border:1px solid #c4d5df;border-radius:8px;padding:10px;width:252px;box-shadow:0 6px 18px #17354d25}
+      .xp-root .vars28 .vp-row{display:flex;flex-direction:row;align-items:center}
+      .xp-root .vars28 input[type=checkbox]{width:14px;padding:0}
+      .xp-root .vars28 .vp-list{max-height:28vh}
+    `}</style>
+    <summary title={fields.join(', ')}>Variables ({fields.length}) · {fields.join(', ')||'Choose…'}</summary>
+    <VariablePicker id="lisa28-fields" columns={Object.keys(data.columns)} min={kind==='gearyMulti'?2:1} {...{fields,onChange}}/>
+  </details>;
 }
 export function Parallel28({data,result,onSelect,onPreview,onCancel,selected,probe}){
   const options=useMemo(()=>({kind:'pcp',columns:data.columns,names:result.fields,standard:true,shape:'rectangle'}),[result.fields,data.columns]);
@@ -55,7 +66,11 @@ const css=`
 .nm-root .xp-row select,.nm-root .xp-row button{max-width:196px}
 .nm-root .nm-primary{background:#00756e;border-color:#00756e;color:white}
 .nm-root fieldset.xp-row{margin:0;border:0;border-bottom:1px solid #dbe6ed}
+.nm-root .xp-row{padding-block:6px}
 .nm-root button:disabled{opacity:.5}
+.nm-root input.nm-seed{width:128px}
+.nm-root .nm-inspect{flex-wrap:nowrap;overflow-x:auto}
+.nm-root .nm-inspect>*{flex-shrink:0}
 .nm-root .nm-work{display:flex;overflow-x:auto;flex:1;min-height:270px}
 .nm-root .nm-side{flex:1;min-width:255px;border-right:1px solid #cfdde7;display:flex;flex-direction:column}
 .nm-root h3{font-size:14px;margin:8px 14px}
@@ -63,7 +78,7 @@ const css=`
 .nm-root .nm-key{display:inline-block;vertical-align:middle;width:12px;height:12px;border-radius:3px;margin-right:5px}
 .nm-root [role=alert]{color:#982c0b;background:#fff1db;padding:6px 14px}
 `;
-const palette=['#e6edf2','#ffcc6c','#c94a33','#83417c','#21466e'];
+const palette=['#e6f4fa','#82c9bd','#2ba465','#14774a','#075136'];
 const swatch=n=>palette[Math.min(palette.length-1,n)];
 const modes=e=>e.shiftKey?'add':e.altKey?'subtract':e.metaKey||e.ctrlKey?'toggle':'replace';
 function MatchMap({result,data,geo,network,selected,onSelect,onPreview,onCancel,view,geary,overlay}){
@@ -81,11 +96,11 @@ function MatchMap({result,data,geo,network,selected,onSelect,onPreview,onCancel,
   },[result,network,geo,selected,view,overlay]);
   return <div className="nm-side" data-match-graph={network}>
     <h3>{overlay?'Geographic and attribute neighbors':{matches:'Cardinality Map',geary:'Multivariate Local Geary',spatial:'Geographic neighbors',attribute:'Attribute neighbors'}[network]}</h3>
-    <svg viewBox="0 0 584 370" {...brush.bind} aria-label={'Neighbor links · '+network}>
+    <svg viewBox={geo.bounds.join(' ')} {...brush.bind} aria-label={'Neighbor links · '+network}>
       {geo.paths.map((d,i)=><path key={i} d={d} data-slot={i} data-marked={active.has(i)} data-group={view?view.cluster[i]:result.card[i]}
         fillRule="evenodd" fill={view?legend.get(view.cluster[i]).color:swatch(result.card[i])}
         stroke={active.has(i)?'#162f45':'white'} strokeWidth={active.has(i)?1.6:.25}
-        opacity={active.size&&!active.has(i) ? .48 : 1}>
+        opacity={active.size&&!active.has(i) ? .73 : 1}>
         <title>{data.keys[i]} · {view?legend.get(view.cluster[i]).label:result.card[i]+' shared'} · Probability {(geary||result).p[i]?.toPrecision(5)||'—'}</title>
       </path>)}
       <path pointerEvents="none" d={lines} stroke={network==='matches'?'#cf271e':'#126980'} opacity={active.size?1:.40}
@@ -98,13 +113,18 @@ function MatchMap({result,data,geo,network,selected,onSelect,onPreview,onCancel,
   </div>;
 }
 
-export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onSelect,onPreview,onCancel}){
-  const [fields,choose]=useState(()=>initial28(data,time,kind));
-  const [config,configure]=useState(()=>geographic(data));
-  const [transform,scale]=useState('standardize'),[distance,metric]=useState('euclidean');
-  const [busy,wait]=useState(false),[error,warn]=useState(''),[result,set]=useState(null);
-  const [compare,compareWith]=useState(false);
-  const [panel,open]=useState(''),[graphs,show]=useState(false),[cutoff,filter]=useState('.001');
+export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onSelect,onPreview,onCancel,owner,epoch,view:restored,initialResult,record}){
+  const [initial]=useState(restored);
+  const saved=initial?.options;
+  const [fields,choose]=useState(()=>initial?.fields??initial28(data,time,kind));
+  const [config,configure]=useState(()=>saved?{k:saved.neighborCount,metric:saved.metric,epsg:saved.epsg}:geographic(data));
+  const [transform,scale]=useState(saved?.matchTransform??'standardize'),[distance,metric]=useState(saved?.distance??'euclidean');
+  const [busy,wait]=useState(false),[error,warn]=useState(''),[result,set]=useState(initialResult?.match??null);
+  const [compare,compareWith]=useState(saved?.matchPanel==='compare');
+  const [settings,showSettings]=useState(false);
+  const [pending,defer]=useState(!initialResult&&saved?.matchPermutations>9999?saved.matchPermutations:0);
+  const [geary,setGeary]=useState(initialResult?.geary??null),[adjust,correct]=useState(saved?.bonferroni??false);
+  const [panel,open]=useState(''),[graphs,show]=useState(saved?.matchPanel==='graphs'),[cutoff,filter]=useState(String(saved?.threshold??.001));
   const [name,rename]=useState('Neighbor Match'),[status,message]=useState('');
   const [card,cardName]=useState('card'),[p,pName]=useState('cpval');
   const geo=useMemo(()=>layout(data.geometry),[data.geometry]);
@@ -120,7 +140,61 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
     onStatistics?.(result&&{fields:result.fields,k:result.k,epsg:config.epsg,
       counts:groups.map(([count,slots])=>({count,n:slots.length,p:result.p[slots[0]]}))});
   },[onStatistics,result,groups]);
-  function clear(){compareWith(false);set(null);warn('');open('');message('');}
+  const view=useMemo(()=>{
+    if(!compare||!geary)return null;
+    const v=screen(geary,adjust?geary.inference.bonferroni:.01);
+    for(const entry of v.legends.cluster)if(entry.i>=0)entry.color=lisaStyle('gearyMulti').clusterColors[entry.i];
+    return v;
+  },[compare,geary,adjust]);
+  const validCut=cutoff!==''&&+cutoff>=0&&+cutoff<=1;
+  const sites=useMemo(()=>{
+    if(!result)return null;
+    const all=result.p.flatMap((p,i)=>p!=null&&p<=+cutoff?[i]:[]);
+    if(!view)return {all};
+    const matched=new Set(all);
+    return {all,both:all.filter(i=>view.cluster[i]>0),only:all.filter(i=>view.cluster[i]===0),
+      geary:view.cores.filter(i=>!matched.has(i))};
+  },[view,result,cutoff]);
+  React.useLayoutEffect(()=>{
+    if(!result)return;
+    if(!validCut){record?.(null,null);return}
+    const settings={neighborCount:config.k,epsg:config.epsg,metric:config.metric,distance,matchTransform:transform,
+      matchPanel:compare?'compare':graphs?'graphs':'cardinality',threshold:+cutoff,bonferroni:adjust,
+      matchPermutations:view?geary.permutations:compare?pending:0,seed:geary?.seed??saved?.seed??matchDefaults.seed,
+      ranges:geary?.ranges??saved?.ranges??matchDefaults.ranges};
+    record?.(fields,settings,{counts:groups.map(([card,slots])=>({card,n:slots.length})),
+      matches:sites.all.length,...(view?{both:sites.both.length,matchOnly:sites.only.length,gearyOnly:sites.geary.length}:{} )});
+  },[result,config,fields,distance,transform,compare,graphs,cutoff,adjust,geary,view,sites,groups,pending]);
+  React.useLayoutEffect(()=>{
+    if(!result||!validCut)return;
+    const keys=data.keys,marked=new Set(selected);
+    return registerLisaMap(epoch+'/'+owner,'neighbors',{async read({key,group,page=0,cardinality}){
+      const meta={fields,k:config.k,total:keys.length,threshold:+cutoff,gearyCutoff:view?.cutoff??null};
+      if(key!==undefined){
+        const slot=keys.indexOf(key);
+        if(slot<0)throw Error('Unknown row key');
+        const params={fields,geographic:config,distance,transform,inspect:slot};
+        const {rows,slot:_,...detail}=await run({model:'weights22',options:{action:'neighborMatch',params}});
+        return {...meta,key,...detail,rows:rows.map(({slot,...row})=>({key:keys[slot],...row}))};
+      }
+      if(cardinality>config.k)throw Error('Cardinality exceeds k');
+      const source=group?sites[{matches:'all',both:'both',matchOnly:'only',gearyOnly:'geary'}[group]]:keys.map((_,i)=>i);
+      if(!source)throw Error('Run the Geary comparison before reading overlap groups');
+      const slots=source.filter(i=>cardinality===undefined||cardinality===result.card[i]);
+      const pages=Math.max(1,Math.ceil(slots.length/100));
+      if(page>=pages)throw Error('Invalid result page');
+      return {...meta,matches:slots.length,page,pages,rows:slots.slice(page*100,page*100+100).map(i=>({
+        key:keys[i],selected:marked.has(i),cardinality:result.card[i],p:result.p[i],shared:result.matches[i].map(j=>keys[j]),
+        ...(view?{cluster:view.cluster[i],local:geary.local[i],gearyP:geary.p[i]}:{})}))};
+    }});
+  },[owner,epoch,sites,selected,validCut]);
+  useEffect(()=>{
+    if(!initial||initialResult)return;
+    if(!autoRestore(initial,data)||config.k>=data.keys.length){warn('Review the variables and neighbor count before running.');return}
+    submit('restore');
+  },[]);
+  function acceptGeary(value){defer(0);setGeary(value)}
+  function clear(){defer(0);record?.(null,null);compareWith(false);setGeary(null);set(null);warn('');open('');message('');}
   async function submit(action){
     if(busy)return;
     wait(true);warn('');message('');
@@ -133,8 +207,13 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
         await run({model:'weights_edit',edit:{action:'create',id:'__geoda_id',kind:'gal',name:name.trim(),params:{text:result.gal}}});
         message('Saved intersection in Weights Manager · '+name.trim());
       }else{
-        const params={fields,geographic:config,distance,transform};
-        set(await run({model:'weights22',options:{action:'neighborMatch',params}}));
+        const plan=action==='restore'?matchPlan(fields,saved):null;
+        const params=plan?.match??{fields,geographic:config,distance,transform};
+        const next=await run({model:'weights22',options:{action:'neighborMatch',params}});
+        set(next);
+        if(plan?.geary&&plan.geary.permutations<=9999){
+          setGeary(await run({model:'weights22',options:{action:'lisa',name:'',params:plan.geary}}));
+        }
       }
       open('');
     }catch(e){warn(e.message)}finally{wait(false)}
@@ -145,11 +224,13 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
     <style>{style+css}</style>
     <div className="xp-row"><b className="xp-title">Local Neighbor Match Test</b>
       <span className="xp-count">{selected.length} / {data.keys.length} selected</span>
+      {compare&&result&&<button id="neighbor28-settings" aria-expanded={settings}
+        title={fields.join(', ')+' · '+config.k+'-NN'} onClick={()=>showSettings(!settings)}>Variables &amp; Weights</button>}
       <button id="neighbor28-save" disabled={!result||busy} onClick={()=>open(panel==='fields'?'':'fields')}>Save Results…</button>
       <button id="neighbor28-weights" disabled={!result||busy} onClick={()=>open(panel==='weights'?'':'weights')}>Save Weights…</button>
       <button onClick={onClose}>Close</button>
     </div>
-    <fieldset className="xp-row xp-controls" disabled={busy}>
+    <fieldset className="xp-row xp-controls" disabled={busy} style={compare&&result&&!settings?{display:'none'}:undefined}>
       <Variables28 {...{fields,kind,data,time}} onChange={v=>{clear();choose(v)}}/>
       <Knn28 config={config} change={v=>{clear();configure(v)}}/>
       <label>Variable Distance Function<select id="neighbor28-distance" value={distance} onChange={e=>{clear();metric(e.target.value)}}>
@@ -161,6 +242,7 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
       </select></label>
       <button id="neighbor28-run" className="nm-primary" disabled={!fields.length} onClick={()=>submit('run')}>OK</button>
     </fieldset>
+    {pending>0&&result&&compare&&<div className="xp-row" role="status">Review the saved permutation count, then click Multivariate Local Geary.</div>}
     {error&&<div role="alert">{error}</div>}{status&&<div className="xp-row" role="status">{status}</div>}
     {panel&&<fieldset className="xp-row" disabled={busy}>
       {panel==='fields'?<>
@@ -173,21 +255,21 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
     {result?<>
       <div className="xp-row">
         {groups.map(([n,slots])=><button key={n} data-match-card={n} onClick={e=>onSelect(slots,modes(e))}>
-          <i className="nm-key" style={{background:swatch(n)}}/>{n} ({slots.length}) {n>0?'· p = '+result.p[slots[0]].toPrecision(4):''}
+          <i className="nm-key" style={{background:swatch(n)}}/>{n||'No Match'} ({slots.length}) {n>0?'· p = '+result.p[slots[0]].toPrecision(4):''}
         </button>)}
         <button id="neighbor28-graphs" aria-pressed={graphs&&!compare} disabled={busy}
           onClick={()=>{show(compare||!graphs);compareWith(false)}}>Connectivity Graphs</button>
         <button id="compare84" aria-pressed={compare} disabled={busy} onClick={()=>{compareWith(!compare);show(false);warn('')}}>Compare Local Geary</button>
       </div>
-      {compare?<Match84 MapPanel={MatchMap} {...{config,run,cutoff,busy,wait,warn,fields,transform,distance,data,result,geo,selected,onSelect,onPreview,onCancel}}/>:
+      {compare?<Match84 MapPanel={MatchMap} setGeary={acceptGeary} {...{saved,sites,geary,view,adjust,correct,config,run,cutoff,busy,wait,warn,fields,transform,distance,data,result,geo,selected,onSelect,onPreview,onCancel}}/>:
       <div className="nm-work">
         {(graphs?['matches','spatial','attribute']:['matches']).map(network=>
           <MatchMap key={network} {...{network,data,result,geo,selected,onSelect,onPreview,onCancel}}/>)}
       </div>}
       <div className="xp-row">
         <label>Probability ≤<input min={0} max={1} step="any" type="number" value={cutoff} onChange={e=>filter(e.target.value)}/></label>
-        <button id="neighbor28-select" disabled={!cutoff||+cutoff<0||+cutoff>1}
-          onClick={e=>onSelect(result.p.flatMap((p,i)=>p!=null&&p<=+cutoff?[i]:[]),modes(e))}>Select</button>
+        <button id="neighbor28-select" disabled={!validCut}
+          onClick={e=>onSelect(sites.all,modes(e))}>Select</button>
         <small>Exact probability of this overlap · No probability is reported for zero matches.</small>
       </div>
     </>:<div className="xp-empty">Choose variables and geographic neighbors, then click OK.</div>}

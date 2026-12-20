@@ -24,9 +24,8 @@ async function match84(step,argument){
   }
   if(step==='open'){
     await wait(()=>q('#lisa28-fields'));
-    const fields=q('#lisa28-fields');
-    for(const option of fields.options)option.selected=['ChldPvt14','EP_CROWD','EP_UNINSUR'].includes(option.value);
-    fields.dispatchEvent(new Event('change',{bubbles:true}));await tick();
+    await click('#lisa28-fields [data-clear-variables]');
+    for(const name of ['ChldPvt14','EP_CROWD','EP_UNINSUR'])await click('#lisa28-fields input[value="'+name+'"]');
     const epsg=q('#lisa28-epsg');
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(epsg,'3435');
     epsg.dispatchEvent(new Event('input',{bubbles:true}));await tick();
@@ -54,13 +53,13 @@ async function match84(step,argument){
     await wait(()=>q('.nm-details84')&&+root().dataset.count===1);
     const rows=all('.nm-details84 tbody tr').map(t=>({
       i:+t.dataset.slot84,geo:+t.dataset.dist84,sq:+t.dataset.squared84,
-      ranks:[1,2].map(k=>+t.cells[k].textContent||null),id:t.cells[0].textContent}));
+      ranks:[1,2].map(k=>t.cells[k].dataset.member==='true'?+t.cells[k].textContent:null),id:t.cells[0].textContent}));
     return {slot:argument,rows,geary:+q('[data-geary84]').dataset.geary84,
       lines:all('line[data-link84]').map(e=>e.dataset.link84),
       means:all('.nm-values84 b').map(e=>+e.textContent)};
   }
   if(step==='pair'){
-    const rows=all('tr[data-slot84]').filter(r=>r.cells[1].textContent==='—');
+    const rows=all('tr[data-slot84]').filter(r=>r.cells[1].dataset.member==='false');
     rows.sort((a,b)=>+b.dataset.dist84- +a.dataset.dist84);
     const target=rows[0];
     target.querySelector('button').click();

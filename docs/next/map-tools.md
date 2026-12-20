@@ -69,6 +69,7 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 | `geoda_time_seek` | `{"epoch":"7","index":2}` | 移动时间播放器，首期序号为 0 |
 | `geoda_view_open` | `{"epoch":"7","kind":"mapView","fields":["p_CAR00"],"sync":true,"reference":"p_CAR00","preset":"gold"}` | 新建独立地图，跟随播放器并固定分级断点 |
 | `geoda_view_update` | `{"epoch":"7","id":"7/3","fields":["p_CAR10"],"sync":false}` | 只更新指定窗口，保留其他设置 |
+| `geoda_neighbor_match` | `{"epoch":"7","id":"7/4","group":"matchOnly"}` | 读取只通过邻居匹配检验的地区和重合邻居 |
 | `geoda_view_close` | `{"epoch":"7","id":"7/3"}` | 关闭指定的已配置窗口 |
 
 先读工作区。每次表格修改后使用新的 `epoch` 和窗口 ID。选区写入还需要最近的 `revision`。工作区只返回前 200 个选中行键，更多行请用表格读取分页获取。图层改变、行键失效或窗口已关闭时，重新读取工作区再决定是否继续。
@@ -83,7 +84,7 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 
 ### 配置独立窗口
 
-可配置的窗口包括 `lisa26`、`localBi`、`mapView`、`compare`、`SCATTER`、`box`、`HISTOGRAM`、`matrix`、`conditional`、`bubble`、`pcp`、`3d`、`ward`、`dbscan30`、`hdbscan30`、`heat30`。散点矩阵、条件图、气泡图、平行坐标图、3D 散点图、聚类和热图的自动计算上限为 1,000 行和 32 个字段。地图返回断点和分类数，聚类返回各组大小和噪声数。DBSCAN 和热图的 radius 使用输入坐标或变换后的单位。
+可配置的窗口包括 `lisa26`、`localBi`、`gearyMulti`、`neighborMatch`、`mapView`、`compare`、`SCATTER`、`box`、`HISTOGRAM`、`matrix`、`conditional`、`bubble`、`pcp`、`3d`、`ward`、`dbscan30`、`hdbscan30`、`heat30`。散点矩阵、条件图、气泡图、平行坐标图、3D 散点图、聚类和热图的自动计算上限为 1,000 行和 32 个字段。地图返回断点和分类数，聚类返回各组大小和噪声数。DBSCAN 和热图的 radius 使用输入坐标或变换后的单位。
 
 独立地图使用 `geoda_view_open` 或 `geoda_view_update` 的 `basemap` 选项。关掉侧栏用 `showSettings:false`。例如使用 `{"epoch":"7","kind":"mapView","fields":["p_CAR00"],"basemap":"atlas","transparency":35,"showSettings":false}` 打开本地矢量底图。在线主题需显式传 `online:true`，会向 OpenFreeMap 请求当前视野的瓦片。未授权的项目重开和离线环境只显示本地背景。工作区的 `summary.background` 返回当前实际背景，在线加载成功后为 `online`。联网许可不写入项目，也不从其他窗口继承。
 
@@ -181,6 +182,36 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 ```
 
 用 `geoda_lisa_map` 传入 `map:"comparison"`、`output:"rows"` 和 `category:3` 或 `rightCategory:3` 读取两种方向的低高记录。两者同时传入时取交集。图例、交叉表和每条记录的输入顺序都按左右方向分别返回。用 `GEODA_LISA_MAP=directions npm run test:maps` 单独核对[原版低高行键](results/map141/bivariate-directions.json)。使用 99,999 次置换时，需要在界面手动启动计算。
+
+### 第 18 章　多变量 Local Geary 与 Local Neighbor Match
+
+在 ChicagoSDOH 上用 `geoda_view_open` 打开[平行坐标与多变量聚类图](https://lanselin.github.io/introbook_vol1/multivariate-local-geary.html#fig:multiLGpcp)。`gearyMulti` 使用 2 到 32 个不同数值字段，色带按不显著、正关联、负关联排列。交互式请求可明确指定最多 99,999 次置换。Rust 仍检查行数、邻接边数、变量数和置换次数对应的计算量。
+
+```json
+{"epoch":"7","kind":"gearyMulti","fields":["ChldPvt14","EP_CROWD","EP_UNINSUR"],"weights":"@knn","neighborCount":6,"metric":"euclidean","epsg":3435,"threshold":0.01,"correction":"bonferroni","permutations":99999,"scatter":true,"significance":false}
+```
+
+用 `geoda_lisa_map` 的 `links` 查询同一显著类别的连通分组。分组序号 `component` 与界面一样从 1 开始。省略序号可读全部核心，使用 `geoda_selection` 和最新 revision 联动选择。mutual 只认双向邻接，either 接受单向邻接。这里只改变分组，沿用原权重和 p 值。
+
+```json
+{"epoch":"7","id":"7/3","map":"cluster","output":"rows","links":"mutual","component":2}
+```
+
+以下 `geoda_view_open` 参数用于[图 18.17](https://lanselin.github.io/introbook_vol1/localneighbormatch.html#local-neighbor-match-and-multivariate-local-geary)。`threshold` 筛选重合数的精确概率，Geary 独立使用 0.01。只看重合数时可省略 matchPanel、matchPermutations 和 bonferroni，或用 graphs 同时看两张邻接图。
+
+```json
+{"epoch":"7","kind":"neighborMatch","fields":["ChldPvt14","EP_CROWD","EP_UNINSUR"],"neighborCount":6,"metric":"euclidean","epsg":3435,"matchTransform":"standardize","distance":"euclidean","threshold":0.001,"matchPanel":"compare","matchPermutations":99999,"bonferroni":true}
+```
+
+`geoda_neighbor_match` 用 group 筛选 matches、both、matchOnly 或 gearyOnly，也可用 cardinality 筛重合数。每页 100 行，page 从 0 开始。零重合的 p 为 null。单独传 key 可查看两套近邻的并集、距离和排名，此操作和 Geary 对比要求至少两个标准化字段及欧氏属性距离。
+
+```json
+{"epoch":"7","id":"7/4","key":"17031300800"}
+```
+
+`overallRanks` 依次为地理和属性距离在其余所有候选中的名次。`ranks` 在前 k 名之外为 null。`boundaryTies` 表示第 k、k+1 名是否等距，等距按源行顺序决定。含缺失值的属性会报出列名，避免两个排序使用不同候选集。
+
+运行 `GEODA_LISA_MAP=multi npm run test:maps` 核对[两端选区、匹配数与四个例外的排名](results/map141/neighbor-match.json)。`GEODA_LISA_MAP=cores npm run test:maps` 单独核对[两种连通规则](results/map141/geary-cores.json)。
 
 ## 验证
 

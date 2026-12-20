@@ -35,7 +35,13 @@ async function exerciseLisa28(kind,reverse=false){
     if(kind==='localBi'){
       await set('#moran24-variable-0',fields[0]);
       await set('#moran24-variable-1',fields[1]);
-    }else await set('#lisa28-fields',fields);
+    }else{
+      await wait(()=>q('#lisa28-fields'));
+      q('#lisa28-fields').closest('details').open=true;
+      await click('#lisa28-fields [data-clear-variables]');
+      for(const name of fields)await click('#lisa28-fields input[value="'+name+'"]');
+      q('#lisa28-fields').closest('details').open=false;
+    }
     if(kind!=='neighborMatch')await set('#lisa26-weights','@knn');
     await set('#lisa28-epsg',3435);
     if(+q('#lisa28-epsg').value!==3435||+q('#lisa28-k').value!==6)throw Error('Expected Illinois East k6');
