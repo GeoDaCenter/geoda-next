@@ -15,7 +15,8 @@ module.exports=(number,visit)=>async function({getState,getTable,getToolbar,stud
     ...(number===29?require('./data32-host.cjs')({out,menu}):{}),
     async load(name,n,format){
       const epoch=getState().epoch;
-      if(format==='gdan')openFile(path.join(out,name+'.gdan'));
+      if(format==='add')openFile(path.resolve(__dirname,'../../assets/demo',name+'.geojson'),undefined,true);
+      else if(format==='gdan')openFile(path.join(out,name+'.gdan'));
       else menu.getMenuItemById('sample-'+name.toLowerCase()).click();
       await until(async()=>getState().epoch!==epoch&&getState().rows===n&&await getTable().webContents.executeJavaScript(
         'document.querySelector("tbody")?.dataset.epoch')===getState().epoch,name);

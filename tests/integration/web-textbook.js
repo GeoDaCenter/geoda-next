@@ -22,11 +22,11 @@ async function run(ctx){
   const r=await visit({
     async load(name,n,format){
       const epoch=ctx.state().epoch;
-      if(format==='gdan'){
-        const file=name+'.gdan';
+      if(format==='gdan'||format==='add'){
+        const file=name+(format==='add'?'.geojson':'.gdan');
         const res=await fetch('/'+file);
         if(!res.ok)throw Error('Missing '+file);
-        await ctx.load([new File([await res.arrayBuffer()],file)]);
+        await ctx.load([new File([await res.arrayBuffer()],file)],undefined,format==='add');
       }else await click('Sample Data',name);
       await wait(()=>ctx.state().scene.rowCount===n&&(epoch==null||ctx.state().epoch!==epoch),name);
       await ctx.settled();

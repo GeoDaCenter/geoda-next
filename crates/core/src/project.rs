@@ -342,6 +342,9 @@ impl Data {
             })
             .collect();
         let mut info=json!({"layers":layers,"background":self.background,"coverage":self.coverage(),"camera":self.camera});
+        if self.layers.len() > 1 || self.layers[0].view_id != 0 {
+            info["viewIds"] = json!(self.layers.iter().map(|l| l.view_id).collect::<Vec<_>>());
+        }
         if let Some(style)=self.base_style {
             info["baseMap"]=json!(style);
             if style.source.online() {info["mapExtent"]=json!(self.extent);}
@@ -420,7 +423,9 @@ impl Data {
             return Err("Add one dataset at a time, up to 20 layers".into());
         }
         data.layers.clear();
+        let view_id = self.layers.iter().map(|l| l.view_id).max().unwrap_or(0) + 1;
         self.layers.push(Layer {
+            view_id,
             data: Some(Box::new(data)),
             visible: true,
             opacity: 1.,
@@ -693,6 +698,7 @@ impl Data {
             d.table.store.restore(&ids).map_err(|e| e.to_string())?;
             d.plot.set_selection(d.table.store.bits());
             layers.push(Layer {
+                view_id: layers.len() as u64,
                 data: Some(Box::new(d)),
                 visible: l.visible,
                 opacity: l.opacity,

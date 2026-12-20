@@ -55,6 +55,9 @@ pub fn project([lon, lat]: [f64; 2]) -> [f64; 2] {
     [lon.to_radians(), -lat.to_radians().tan().asinh()]
 }
 pub struct Layer {
+    // Stable during one session, even for layers with the same name.
+    // On disk, layers and their saved views are indexed in project order.
+    pub(crate) view_id: u64,
     pub data: Option<Box<Data>>,
     pub visible: bool,
     pub opacity: f32,
@@ -130,6 +133,7 @@ impl Data {
             associations: Vec::new(),
             appearance: None,
             layers: vec![Layer {
+                view_id: 0,
                 data: None,
                 visible: true,
                 opacity: 1.,

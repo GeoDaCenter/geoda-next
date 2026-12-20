@@ -1,3 +1,4 @@
+import {layerViews} from '../shared/layer-views.cjs';
 import {editViews} from '../shared/view-state.cjs';
 import {OnlineMap,enableTiles,currentFrame} from '../shared/onlineMap.jsx';
 import {workspaceCommand} from '../shared/workspaceCommands.mjs';
@@ -83,9 +84,17 @@ function Workspace({ core, initial, ready }) {
   const studyProbe = useRef();
   const studyWindows=useRef(),restore=useRef(),automation=useRef(),toolBusy=useRef(false);
   const report = (e) => setError(e.message || String(e));
-  function apply(result, inputSeq) {
+  const layerWindows=React.useMemo(layerViews,[]);
+  function apply(result, inputSeq, archive) {
     if (!result) return;
     const next = { ...result, inputSeq, scene: result.scene || latest.current.scene };
+    const before=latest.current;
+    if(next.epoch!==before.epoch){
+      const views=archive!==undefined?layerWindows.open(next.scene.project,archive):
+        layerWindows.switchTo(before.scene.project,next.scene.project,()=>studyWindows.current?.()||[],
+          restore.current?.epoch===next.epoch?restore.current.views:null);
+      restore.current={epoch:next.epoch,views};
+    }else if(result.scene?.project)layerWindows.prune(result.scene.project);
     latest.current = next;
     setData(next);
   }
@@ -138,7 +147,8 @@ function Workspace({ core, initial, ready }) {
         }
         if (opening.current || latest.current.epoch !== epoch) throw Error('The active layer changed.');
         const views=edit.variable||edit.history?
-          editViews(studyWindows.current?.()||[],edit,latest.current.scene.project):null;
+          editViews(studyWindows.current?.()||[],edit,latest.current.scene.project):
+          edit.action?studyWindows.current?.()||[]:null;
         const result=await core.command({op:'applydata',epoch,edit,layer});
         if(views)restore.current={epoch:result.epoch,views};
         apply(result);
@@ -247,7 +257,7 @@ function Workspace({ core, initial, ready }) {
     if(saving||opening.current)return;
     setSaving(true);
     try {
-      const views=studyWindows.current?.()||[];
+      const views=layerWindows.archive(latest.current.scene.project,studyWindows.current?.()||[]);
       const bytes = await projectFile({text:await saveProject(),views});
       const url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
       const link = document.createElement('a');
@@ -332,8 +342,7 @@ function Workspace({ core, initial, ready }) {
         files=[workspace.file];views=workspace.views;
       }
       const opened=await core.open(files, options, add, classic);
-      restore.current={epoch:opened.epoch,views};
-      apply(opened);
+      apply(opened,undefined,add?undefined:views);
       if(source)recent.remember(source,opened.scene.project);
       setError('');
     } catch (e) {

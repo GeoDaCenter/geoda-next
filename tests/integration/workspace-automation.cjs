@@ -59,7 +59,32 @@ async function workspaceExercise(h,invoke,liveTiles=false){
   await call('view_update',{id:base.id,fields:[fields[0]]},true);
   const only=await state();
   assert(only.windows.length===1&&only.windows[0].id===moving.id,'Wrong window closed');
-  await close(moving.id);
+  await h.load('Guerry',85,'add');
+  const switched=await state();
+  assert(switched.layers.length===2&&switched.layers[1].active&&!switched.windows.length,'New layer inherited old plots');
+  const guerry=await open('matrix',['Crm_prs','Crm_prp','Litercy']);
+  const activate=async i=>call('layer_activate',{index:i,layerId:(await state()).layers[i].layerId});
+  await call('layer_activate',{index:0,layerId:switched.layers[1].layerId},true);
+  async function restore(i,prior){
+    await activate(i);
+    for(let n=0;n<80;n++){
+      const s=await state();
+      if(s.layers[i].active&&s.windows.length===1&&s.windows[0].ready){
+        const v=s.windows[0];
+        assert(v.kind===prior.kind&&v.id!==prior.id&&v.fields.join()===prior.fields.join(),'Restored wrong plot');
+        return v;
+      }
+      await new Promise(r=>setTimeout(r,50));
+    }
+    throw Error('Layer did not restore its saved window');
+  }
+  const back=await restore(0,at(moving.id));
+  await call('view_close',{id:moving.id},true);
+  await call('layer_activate',{index:1,layerId:switched.layers[1].layerId},true);
+  assert(back.summary.maps[0].counts.join()===counts.join(),'Layer lost fixed map breaks');
+  await restore(1,guerry);
+  const final=await restore(0,back);
+  await close(final.id);
   const mx=await open('matrix',fields,{standard:true});
   assert(mx.summary.fitted===6&&mx.options.standard,'Matrix fits '+JSON.stringify(mx));
   const reversed=await update(mx.id,{fields:fields.slice().reverse(),lowess:true,span:.4});

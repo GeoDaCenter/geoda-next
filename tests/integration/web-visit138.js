@@ -32,6 +32,15 @@ async function run(ctx){
       [...document.querySelectorAll('[data-study]')].map(el=>el.dataset.study+' ('+el.dataset.count+')').join(', ')));
   }
   await checkViews();
+  await ctx.editLayer({action:'activate',index:0,value:null});
+  await ctx.settled();
+  for(let i=0;i<250&&!q('[data-micromap] [data-slot]');i++)await new Promise(r=>setTimeout(r,24));
+  if(document.querySelectorAll('.floating').length!==2||!q('[data-matrix-size="3"][data-standard="true"]')||
+     document.querySelectorAll('[data-micromap] [data-slot]').length!==85||
+     document.querySelectorAll('[data-multi-class]').length!==3)throw Error('Incorrect inactive layer views');
+  await ctx.editLayer({action:'activate',index:1,value:null});
+  await ctx.settled();
+  await checkViews();
   const {scene,selected}=ctx.state();
   const first=q('.table-host tbody tr');
   if(scene.project.layers.length!==2||selected.length!==1||scene.keys[selected[0]]!=='k24'||

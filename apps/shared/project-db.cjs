@@ -95,17 +95,35 @@ async function read(run){
   return text;
 }
 const {checkedViews}=require('./view-state.cjs');
+function inactiveViews(root,list){
+  requireValid(Array.isArray(list)&&list.length<=19&&Array.isArray(root.layers));
+  const seen=new Set([root.active]);
+  return list.map(entry=>{
+    const layer=entry?.layer;
+    requireValid(Number.isInteger(layer)&&layer>=0&&layer<root.layers.length&&!seen.has(layer),
+      'Invalid layer for saved windows.');
+    seen.add(layer);
+    return {layer,views:checkedViews(entry.views)};
+  });
+}
 function attachViews(text,views){
-  if(!views?.length)return text;
+  if(!views||Array.isArray(views)&&!views.length)return text;
   const root=parse(text);
-  root.studyViews=checkedViews(views);
+  if(Array.isArray(views))root.studyViews=checkedViews(views);
+  else{
+    root.studyViews=checkedViews(views.active);
+    root.inactiveStudyViews=inactiveViews(root,views.inactive);
+  }
   return json(root);
 }
 function detachViews(text){
   const root=parse(text);
-  if(!Object.hasOwn(root,'studyViews'))return {text,views:[]};
-  const views=checkedViews(root.studyViews);
+  if(!Object.hasOwn(root,'studyViews')&&!Object.hasOwn(root,'inactiveStudyViews'))return {text,views:[]};
+  const active=checkedViews(root.studyViews);
+  const views=Object.hasOwn(root,'inactiveStudyViews')?
+    {active,inactive:inactiveViews(root,root.inactiveStudyViews)}:active;
   delete root.studyViews;
+  delete root.inactiveStudyViews;
   return {text:json(root),views};
 }
 module.exports={attachViews,detachViews,header,restrict,write,read,literal,maxFile};

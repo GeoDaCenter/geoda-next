@@ -48,6 +48,21 @@ module.exports=async({studies,getToolbar,getTable,openFile,errors,getState,until
       return true;
     },'both linked scatter plots with independent variables');
   }
+  const guerry=async()=>{
+    await until(()=>getState().rows===85&&studies.snapshot().length===2&&
+      [...studies.views.values()].some(v=>v.kind==='matrix'&&v.summary?.fitted===6)&&
+      [...studies.views.values()].some(v=>v.kind==='conditional'&&v.summary?.counts.reduce((a,b)=>a+b,0)===85),
+      'restore both Guerry views');
+    const [matrix,map]=studies.snapshot();
+    assert.deepEqual(matrix.fields,['Crm_prs','Crm_prp','Litercy']);
+    assert.equal(map.options.facet,'map');
+    assert.deepEqual(map.options.colorCuts,[30,60]);
+  };
+  const activate=async i=>{
+    const prior=getState().epoch;
+    await toolbar(`(()=>{const s=document.querySelector('#layer-active');s.value='${i}';s.dispatchEvent(new Event('change',{bubbles:true}))})()`);
+    await until(()=>getState().epoch!==prior&&getState().project.layers[i].active,'switch layers');
+  };
   const open=dialog.showOpenDialog,save=dialog.showSaveDialog;
   const savedFile=path.join(path.dirname(source),'saved.gda');
   const isolated=path.join(fs.mkdtempSync(path.join(out,'isolated-')),'moved.gda');
@@ -68,6 +83,10 @@ module.exports=async({studies,getToolbar,getTable,openFile,errors,getState,until
       assert.equal(getState().project.mapTool,'pan');
       await linked(true);
       await until(()=>table("document.querySelector('tr[aria-selected=true]')?.dataset.key==='k23'"),'returned selection');
+      await activate(0);
+      await guerry();
+      await activate(1);
+      await linked(true);
       await browse('Chicago',1412);
       const state=getState();
       assert.equal(state.selected,207);
@@ -81,6 +100,10 @@ module.exports=async({studies,getToolbar,getTable,openFile,errors,getState,until
       console.log('PASS Web to desktop and Chicago linked workspace');
       return;
     }
+    studies.open('matrix',undefined,{kind:'matrix',fields:['Crm_prs','Crm_prp','Litercy'],options:{standard:true}});
+    studies.open('conditional',undefined,{kind:'conditional',fields:['Crm_prs','Crm_prp','Litercy'],
+      options:{facet:'map',hm:'geoquantile',vm:'geoquantile',hk:3,vk:3,theme:'inline',colorCuts:[30,60],k:3}});
+    await guerry();
     openFile(source,undefined,true);
     await until(()=>check(()=>ready('k0')),'open second layer');
     assert.equal(await toolbar("[...document.querySelectorAll('#theme-x,#theme-y')].some(el=>el.getClientRects().length)"),false);

@@ -6,6 +6,24 @@ const {DuckDBInstance}=require('@duckdb/node-api');
 const {attachViews,detachViews}=require('../../apps/shared/project-db.cjs');
 function checkViews(){
   const {editViews,autoRestore}=require('../../apps/shared/view-state.cjs');
+  const cache=require('../../apps/shared/layer-views.cjs').layerViews();
+  const project=(viewIds,active)=>({viewIds,layers:viewIds.map((_,i)=>({name:'same',active:active===i}))});
+  const v=[{kind:'matrix',fields:['b','a'],options:{}}];
+  const a=project([0,1],0),b=project([0,1],1),reordered=project([1,0],0);
+  assert.deepEqual(cache.switchTo(a,b,()=>v),[]);
+  const archive=cache.archive(reordered,[]);
+  const doc='{"active":0,"layers":[{},{}]}';
+  const packed=detachViews(attachViews(doc,archive));
+  assert.deepEqual(packed,{text:doc,views:{active:[],inactive:[{layer:1,views:v}]}});
+  for(const inactive of [[{layer:0,views:v}],[{layer:2,views:v}],[{layer:1,views:v},{layer:1,views:v}]])
+    assert.throws(()=>attachViews(doc,{active:[],inactive}),/Invalid layer/);
+  const reopened=project([0,1],0);
+  assert.deepEqual(cache.open(reopened,packed.views),[]);
+  assert.deepEqual(cache.switchTo(reopened,project([0,1],1),()=>[]),v);
+  cache.open(reopened,packed.views);
+  cache.prune(project([0],0));
+  assert.deepEqual(cache.switchTo(project([0],0),b,()=>[]),[]);
+  assert.deepEqual(cache.open(reopened),[]);
   const {fitWindow}=require('../../apps/shared/view-state.cjs');
   const area={width:1280,height:720};
   assert.deepEqual(fitWindow({x:1800,y:102,width:498,height:901},area,360,420),
@@ -109,7 +127,10 @@ async function main(){
     const chicago=path.join(process.argv[2],'Updated57.gdan');
     if(fs.existsSync(chicago))await project({save:true,source:chicago,target:path.join(process.argv[2],'Chicago.gda')});
     const web=local('web.gdan');
-    await project({source:process.argv[3],target:web});
+    const views=await project({source:process.argv[3],target:web});
+    assert.equal(views.active.length,10);
+    assert.equal(views.inactive[0].layer,0);
+    assert.deepEqual(views.inactive[0].views.map(v=>v.kind),['matrix','conditional']);
     api.open(fs.readFileSync(web),'project');
     const copy=JSON.parse(save());
     assert.equal(copy.map_tool,'pan');

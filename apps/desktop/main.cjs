@@ -137,6 +137,8 @@ ipcMain.handle('table-dependencies',(event,epoch)=>{
   if(!fromTable(event,epoch))throw Error('The active layer changed.');
   return studies.snapshot().map(v=>({kind:v.kind,fields:viewFields(v)}));
 });
+const layerWindows=require('../shared/layer-views.cjs').layerViews();
+let openingLayer=false;
 let pendingEdit;
 ipcMain.handle('table-apply', (event, {epoch, ...edit}) =>
   applyEdit(epoch, edit, () => fromTable(event,epoch)));
@@ -153,7 +155,8 @@ async function applyEdit(epoch, edit, valid) {
     if (!valid() || loading || pendingAnalysis)
       throw Error('The active layer changed.');
     // Only the main process can supply a path to the native host.
-    const views=edit.variable||edit.history?editViews(studies.snapshot(),edit,latest.project):null;
+    const views=edit.variable||edit.history?editViews(studies.snapshot(),edit,latest.project):
+      edit.action?studies.snapshot():null;
     await new Promise((resolve, reject) => {
       pendingEdit = {resolve, reject, views, epoch};
       send({op: 'applydata', epoch, edit, source:staged?.target});
@@ -333,6 +336,7 @@ function finishImport() {
 }
 function openFile(path, options, add = false, fields, source, classic) {
   pendingRecent=source;
+  openingLayer=add;
   loading = true;
   send({ op: 'open', path, options, add, fields, classic });
 }
@@ -340,7 +344,7 @@ let projectSave;
 function saveFile(file) {
   if(projectSave)throw Error('Wait for the project to finish saving.');
   if(/\.gda$/i.test(file)){
-    projectSave={...sql.stageProject(),file,epoch:latest.epoch,views:studies.snapshot()};
+    projectSave={...sql.stageProject(),file,epoch:latest.epoch,views:layerWindows.archive(latest.project,studies.snapshot())};
     file=projectSave.target;
     win.webContents.send('saving',true);
   }
@@ -835,7 +839,12 @@ ipcMain.once('ready', (event) => {
       return;
     }
     const first = !latest;
-    const restore=message.epoch!==latest?.epoch ? converted?.views??pendingEdit?.views??null : null;
+    let restore;
+    if(message.epoch!==latest?.epoch){
+      restore=first||loading&&!openingLayer?layerWindows.open(message.project,converted?.views):
+        layerWindows.switchTo(latest.project,message.project,studies.snapshot,pendingEdit?.views);
+      openingLayer=false;
+    }else if(message.project)layerWindows.prune(message.project);
     if (message.epoch !== latest?.epoch) {
       if(pendingRecent)recent.remember(pendingRecent,message.project);
       pendingRecent=null;

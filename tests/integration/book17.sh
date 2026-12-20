@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Default is a windowless fresh computation. Only --ui captures real windows.
+# Both UI modes drive real windows. The occluded mode also works on a locked desktop.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-if [[ $# -gt 1 || (${1:---compute} != --compute && ${1:-} != --ui) ]]; then
-  echo "Usage: npm run test:book [-- --ui]" >&2
+if [[ $# -gt 1 || (${1:---compute} != --compute && ${1:-} != --ui && ${1:-} != --ui-occluded) ]]; then
+  echo "Usage: npm run test:book [-- --ui|--ui-occluded]" >&2
   exit 2
 fi
 export GEODA_ALLOW_24_WINDOWS=0
@@ -93,7 +93,7 @@ for test in statmaps19.mjs hierarchy18.cjs partition18.cjs rates19.cjs distribut
   bounds119.cjs replace121.cjs cuts123.cjs movie125.cjs features127.cjs pooled131.cjs elbow135.cjs information139.cjs; do
   node "tests/integration/$test" "$out"
 done
-if [[ ${1:-} == --ui ]]; then
+if [[ ${1:-} == --ui || ${1:-} == --ui-occluded ]]; then
   python3 tests/integration/prepare13.py "$out"
   # Explicit opt-in runs fresh single-study window captures. Compile once
   # for all visits and restore the ordinary desktop binary on exit.
@@ -101,10 +101,15 @@ if [[ ${1:-} == --ui ]]; then
   bash tools/cargo.sh build --release --locked --features pixel-probe
   trap 'bash tools/cargo.sh build --release --locked' EXIT
   export GEODA_SQL13=1 GEODA_HEADLESS=1
+  local desktop_flag=''
+  if [[ $1 == --ui-occluded ]]; then
+    export GEODA_TEST_OCCLUDED=1
+    desktop_flag=--occluded
+  fi
   run_visit(){
     local capture
     capture=$(mktemp -d "$out/capture-XXXXXX")
-    env "$1=1" GEODA_CAPTURE="$capture" node_modules/.bin/electron . --link-test
+    env "$1=1" GEODA_CAPTURE="$capture" node_modules/.bin/electron . --link-test ${desktop_flag:+"$desktop_flag"}
   }
   run_visit GEODA_SELECTION16
   node tests/integration/chrome.cjs "$out/web-selection16.json" --selection16

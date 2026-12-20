@@ -57,6 +57,8 @@ export const workspaceTools=[
   tool('selection','Select up to 100 source row keys using the current selection revision. An empty replace clears the selection.',
     {epoch,revision:string(24),mode:choice('replace','add','subtract','toggle'),keys:list(0,100)},
     ['epoch','revision','mode','keys']),
+  tool('layer_activate','Switch to a layer from workspace_state by zero-based index and layerId. Each layer restores its own configured windows. Refresh workspace_state for new window IDs.',
+    {epoch,index:integer(0,19),layerId:string(60)},['epoch','index','layerId']),
   tool('table_read','Read source keys and requested fields by key or page. Values follow fields order. Use selectedOnly to page through the selection.',
     {epoch,fields,key:string(),offset:integer(0,2147483647),limit:integer(1,200),selectedOnly:bool},['epoch','fields']),
   tool('table_cell','Edit one cell by source row key. Provide input as text or missing=true. Returns the committed value and a new epoch.',
@@ -215,7 +217,9 @@ export async function workspaceCommand(name,args,host){
   if(name==='geoda_workspace_state'){
     const {rows,fields,offset,...stats}=await query({});
     const s=current();
-    return {...stats,windows:windows(),time:s.theme.time||null,mapStyles:mapStyles(s.theme),
+    const layers=s.project?.layers?.map(({name,active,rows},index)=>({
+      index,name,active,rows,layerId:epoch+'@'+(s.project.viewIds?.[index]??index)}));
+    return {...stats,windows:windows(),layers,time:s.theme.time||null,mapStyles:mapStyles(s.theme),
       undo:s.project?.tableUndo?.label,redo:s.project?.tableRedo?.label};
   }
   if(name==='geoda_selection'){
@@ -224,6 +228,20 @@ export async function workspaceCommand(name,args,host){
     await host.select(epoch,{base,mode,keys});
     const {revision,selectedCount,selectedKeys}=await query({});
     return {epoch,revision,selectedCount,selectedKeys};
+  }
+  if(name==='geoda_layer_activate'){
+    const {index,layerId}=args;
+    const layer=initial.project?.layers?.[index];
+    if(!layer||layerId!==epoch+'@'+(initial.project.viewIds?.[index]??index))
+      throw Error('Stale layer. Refresh geoda_workspace_state.');
+    const expected=layer.name;
+    if(layer.active)return {epoch,index,name:expected};
+    const next=await host.edit(epoch,{action:'activate',index,value:null});
+    const after=host.state();
+    const active=after?.project?.layers?.[index];
+    if(!next||next===epoch||after?.epoch!==next||!active?.active||active.name!==expected)
+      throw Error('Workspace changed. Refresh geoda_workspace_state.');
+    return {epoch:next,index,name:expected};
   }
   if(name==='geoda_table_read'){
     const {epoch:unused,...q}=args;
