@@ -124,7 +124,7 @@ export function exportCSV(keys, r) {
 }
 function methodNote(result) {
   const solver = result.solver;
-  if (result.regimes) return 'Separate regimes by ' + result.regimes + ' · ' +
+  if (result.regimes) return (solver.method==='Joint regimes'?'Joint regimes by ':'Separate regimes by ') + result.regimes + ' · ' +
     result.groups.map(g => g.label + ' (n = ' + g.n + ')' +
       (g.instruments?.length ? ' instruments ' + g.instruments.join(', ') : '')).join(' · ') +
     (result.model === 'slx' ? ' · Spatial lags use the full graph.' : '') +
@@ -916,6 +916,11 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
   const advanced = Object.hasOwn(advancedModels, model);
   const panel = model.startsWith('panel_');
   const spatialPanel = pooledGmm || randomGmm || ['panel_lag_fe', 'panel_error_fe', 'panel_error_pool', 'panel_lag_re', 'panel_error_re'].includes(model);
+  const [mixed,setMixed]=useState(false);
+  const [shared,setShared]=useState([]);
+  const [groupVariance,setGroupVariance]=useState(false);
+  const [estimator,setEstimator]=useState('het');
+  const [includeWy,setIncludeWy]=useState(false);
   const [regimes, setRegimes] = useState('');
   const [unit, setUnit] = useState('');
   const [time, setTime] = useState('');
@@ -926,7 +931,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
   const [spatialTests,setSpatialTests]=useState(false);
   const [scalem,setScalem]=useState('phimean');
   const linearCov = ['ols','slx'].includes(model) && !regimes;
-  const needsGraph = (model==='probit' && spatialTests) || (advanced ? spatialPanel || durbin || (panel && (spatialTests || panelWX)) : model !== 'tsls' || ak);
+  const needsGraph = (model==='probit' && spatialTests) || (advanced ? model==="gmm_error" || spatialPanel || durbin || (panel && (spatialTests || panelWX)) : model !== 'tsls' || ak);
   const baseOptions = panel ? {time, ...(randomGmm && {full_weights:fullWeights}), ...(pooledGmm && {max_iter:Number(updates)}), ...(suffix ? {key_time_suffix:true} : {unit})}
     : model === 'nslx' ? {coords, neighbors:Number(neighbors), transform, slx_vars:x.map(name => !unlagged.includes(name))}
     : model === 'slx' ? {
@@ -938,7 +943,10 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
     ...(iterative && {max_iter:Number(updates)}),
     ...(spatialIV ? {w_lags: instrumentOrder, lag_q: lagQ} : {}),
   } : undefined;
-  const options = !advanced && regimes ? {...baseOptions, regimes} : {
+  const options = !advanced && regimes ? {...baseOptions, regimes,
+    ...(mixed && {constant_regi:shared.includes('CONSTANT')?'one':'many',
+      cols2regi:x.map(v=>!shared.includes(v)),...(model==='ols' && {regime_err_sep:groupVariance})})} : {
+    ...(model==='gmm_error' && {estimator,add_wy:includeWy,yend,q}),
     ...baseOptions,
     ...(linearCov && robust && {robust,...(robust==='hac' && {kernel:{...kernel,bandwidth:Number(kernel.bandwidth)}})}),
     ...(model==='probit' && {scalem}),
@@ -989,7 +997,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
       setRegimes('');
       setUnlagged([]);
       setAdjustVariance(false);
-      setRobust(''); setAk(false); setUpdates(1); setFullWeights(false); setSpatialTests(false); setScalem('phimean'); setTimeEffects(false); setPanelWX(false); setHausman(false); setImpacts(['sdm','gm_sdm','gns'].includes(next) ? 'simple' : 'none');
+      setRobust(''); setAk(false); setUpdates(1); setFullWeights(false); setSpatialTests(false); setScalem('phimean'); setTimeEffects(false); setPanelWX(false); setHausman(false); setMixed(false); setShared([]); setGroupVariance(false); setEstimator('het'); setIncludeWy(false); setImpacts(['sdm','gm_sdm','gns'].includes(next) ? 'simple' : 'none');
       setLagQ(true);
     }
     if (reg && !['ols', 'tsls'].includes(next) && weights === 'none') setWeights(data.hasWeights ? 'active' : 'queen');
@@ -1007,7 +1015,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
     setInstrumentOrder(1);
     setLagQ(true);
     setAdjustVariance(false);
-    setRobust(''); setAk(false); setUpdates(1); setFullWeights(false); setSpatialTests(false); setScalem('phimean'); setTimeEffects(false); setPanelWX(false); setHausman(false); setImpacts('none'); setKernel({x:'',y:'',bandwidth:''});
+    setRobust(''); setAk(false); setUpdates(1); setFullWeights(false); setSpatialTests(false); setScalem('phimean'); setTimeEffects(false); setPanelWX(false); setHausman(false); setMixed(false); setShared([]); setGroupVariance(false); setEstimator('het'); setIncludeWy(false); setImpacts('none'); setKernel({x:'',y:'',bandwidth:''});
     resetPicker(n=>n+1);
     setY(startY);
     setK(kind === 'ward' ? 2 : median&&sdoh?8:'');
@@ -1139,9 +1147,18 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
               {reg ? (
                 <>
                   {!advanced && <details open={!!regimes || undefined}>
-                    <summary>Separate regimes{regimes && ' · ' + regimes}</summary>
+                    <summary>Regimes{regimes && ' · ' + regimes}</summary>
                     {fieldSelect('regimes', 'Separate regimes', regimes, setRegimes, data.fields ?? names, 'Single equation')}
-                    <p>Choose a group identifier outside the model variables. All coefficients vary by group.</p>
+                    {regimes && ['ols','lag','error'].includes(model) && <>
+                      <label className="md-flag"><input id="model-mixed" type="checkbox" checked={mixed} onChange={e=>setMixed(e.target.checked)}/>Joint fit with shared parameters</label>
+                      {mixed && <><strong>Shared coefficients</strong>
+                        {['CONSTANT',...x].map(v=><label className="md-flag" key={v}><input type="checkbox" checked={shared.includes(v)}
+                          onChange={e=>setShared(e.target.checked?[...shared,v]:shared.filter(u=>u!==v))}/>{v}</label>)}
+                        {model==='ols'?<label className="md-flag"><input type="checkbox" checked={groupVariance} onChange={e=>setGroupVariance(e.target.checked)}/>Group-specific variances</label>
+                        :<p>One spatial coefficient across all groups.</p>}
+                      </>}
+                    </>}
+                    <p>Choose a group identifier outside the model variables.</p>
                   </details>}
                   {panel && <>
                     <label>Time field{fieldSelect('time', 'Time field', time, setTime, names)}</label>
@@ -1176,7 +1193,13 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
                       {name}
                     </label>)}
                   </>}
-                  {(requiredIV || spatialIV) && <>
+                  {model==='gmm_error' && <>
+                    <label>GMM estimator<select value={estimator} onChange={e=>setEstimator(e.target.value)}>
+                      <option value="het">Heteroskedastic</option><option value="hom">Homoskedastic</option><option value="kp98">Classic</option>
+                    </select></label>
+                    <label className="md-flag"><input type="checkbox" checked={includeWy} onChange={e=>setIncludeWy(e.target.checked)}/>Include spatial lag of Y</label>
+                  </>}
+                  {(requiredIV || spatialIV || model==='gmm_error') && <>
                     <VariablePicker id="model-yend" title={requiredIV ? 'Endogenous variables' : 'Additional endogenous variables'}
                       columns={available.filter(v => !q.includes(v))} fields={yend} onChange={setYend}
                       min={requiredIV ? 1 : 0} max={16}/>

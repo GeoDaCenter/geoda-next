@@ -90,6 +90,23 @@ def grid(sp, path):
         yield 'probit_'+scalem,model('probit',y='binary',spat_diag=True,scalem=scalem),expected
 
 
+    for kind,cls,sep,const in [('ols',sp.OLS_Regimes,False,'many'),('ols',sp.OLS_Regimes,True,'many'),
+                              ('lag',sp.ML_Lag_Regimes,False,'one'),('error',sp.ML_Error_Regimes,False,'many')]:
+        opts=dict(cols2regi=[True,False],constant_regi=const)
+        if kind!='lag':
+            opts['regime_err_sep']=sep
+        kw=dict(robust=None,spat_diag=False,nonspat_diag=False) if kind=='ols' else dict(w=w,epsilon=1e-10)
+        if kind=='lag':
+            kw['spat_impacts']=None
+        fit=cls(y,x,d['g'].tolist(),**opts,**kw)
+        yield kind+'_mixed'+str(sep),model(kind,'none' if kind=='ols' else 'rook',regimes='g',**opts),dict(
+            beta=fit.betas.ravel(),vm=fit.vm,chow=np.vstack((fit.chow.regi,fit.chow.joint)))
+    for est,add in [('kp98',False),('het',True),('hom',False)]:
+        opts=dict(estimator=est,add_wy=add)
+        fit=sp.GMM_Error(y,x,w=w,**opts)
+        yield 'auto_'+est,model('gmm_error',**opts),dict(beta=fit.betas.ravel(),vm=fit.vm)
+
+
 def panels(sp,path):
     from spreg import panel
     from regression_phase5 import PANELS
@@ -141,6 +158,7 @@ def normalize(out):
         imp=out['impacts']
         out['multipliers']=[imp[k] for k in ('adi','aii','ati','power')]
         out['effects']=[[r[k] for k in ('direct','indirect','total')] for r in imp['rows']]
+    out['chow']=[[v['stat'],v['p']] for v in out.get('diagnostics',[]) if v['id'].startswith('chow_')]
     for row in out.get('diagnostics',[]):
         out[row['id']]=[row['stat'],row['p']]
     return out

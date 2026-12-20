@@ -86,7 +86,14 @@ pub(super) fn run(
     field: &str,
     opts: &Value,
 ) -> Result<Value, String> {
-    if matches!(model, "ols" | "lag" | "error") && !opts.as_object().is_some_and(|o| o.is_empty()) {
+    let mixed = opts.get("cols2regi").is_some()
+        || opts.get("constant_regi").is_some()
+        || opts.get("regime_err_sep").is_some()
+        || opts.get("regime_lag_sep").is_some();
+    if !mixed
+        && matches!(model, "ols" | "lag" | "error")
+        && !opts.as_object().is_some_and(|o| o.is_empty())
+    {
         return Err("Only the regimes field is supported for this estimator".into());
     }
     if y == field || x.iter().any(|v| v == field) {
@@ -114,6 +121,9 @@ pub(super) fn run(
     let mut groups: Vec<_> = groups.into_iter().collect();
     if groups.iter().all(|(s, _)| s.parse::<i64>().is_ok()) {
         groups.sort_by_key(|(s, _)| s.parse::<i64>().unwrap());
+    }
+    if mixed {
+        return shared(ds, w, model, y, x, field, &groups, opts);
     }
     let slx = if model == "slx" {
         let options = serde_json::from_value(opts.clone()).map_err(|e| e.to_string())?;
@@ -285,5 +295,224 @@ pub(super) fn run(
         .as_object_mut()
         .unwrap()
         .extend(more.as_object().unwrap().clone());
+    Ok(result)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Shared {
+    cols2regi: Option<Vec<bool>>,
+    constant_regi: Option<String>,
+    regime_err_sep: Option<bool>,
+    regime_lag_sep: Option<bool>,
+}
+
+fn shared(
+    ds: &Dataset,
+    w: Option<&Weights>,
+    model: &str,
+    y: &str,
+    x: &[String],
+    field: &str,
+    groups: &[(String, Vec<usize>)],
+    opts: &Value,
+) -> Result<Value, String> {
+    let args: Shared = serde_json::from_value(opts.clone()).map_err(|e| e.to_string())?;
+    let lag = model == "lag";
+    if !matches!(model, "lag" | "ols" | "error")
+        || args.regime_lag_sep.is_some() && !lag
+        || args.regime_err_sep.is_some() && lag
+    {
+        return Err("Choose OLS or matching spatial ML regime options".into());
+    }
+    let varying = match args.constant_regi.as_deref().unwrap_or("many") {
+        "many" => true,
+        "one" => false,
+        _ => return Err("Choose one or many intercepts".into()),
+    };
+    let mut mask = args.cols2regi.unwrap_or_else(|| vec![true; x.len()]);
+    if mask.len() != x.len() {
+        return Err("One regime flag per predictor is required".into());
+    }
+    mask.insert(0, varying);
+    let kr = mask.iter().filter(|v| **v).count();
+    if kr == 0 {
+        return Err("At least one term must vary by regime".into());
+    }
+    let sep = args.regime_err_sep.unwrap_or(false);
+    if args.regime_lag_sep == Some(true) || sep && model == "error" {
+        if kr != mask.len() {
+            return Err("Independent spatial equations require all coefficients to vary".into());
+        }
+        return run(ds, w, model, y, x, field, &json!({}));
+    }
+    let d = request::prepare(
+        ds,
+        &Request {
+            weights: w,
+            model: Model::parse(model)?,
+            x,
+            y,
+        },
+    )?;
+    let n = d.n;
+    let k = mask.len() + (groups.len() - 1) * kr;
+    check_size(n, k + usize::from(model != "ols"))?;
+    let mut terms = vec!["CONSTANT".to_owned()];
+    terms.extend_from_slice(x);
+    let mut indices = vec![];
+    let mut names = vec![];
+    let mut meta = vec![];
+    for (g, (label, rows)) in groups.iter().enumerate() {
+        if rows.len() <= kr {
+            return Err("Too few rows per regime".into());
+        }
+        meta.push(json!({"label":label,"n":rows.len()}));
+        for (i, v) in mask.iter().enumerate() {
+            if *v {
+                indices.push((Some(g), i));
+                names.push(format!("{label}_{}", terms[i]));
+            }
+        }
+    }
+    for (i, v) in mask.iter().enumerate() {
+        if !v {
+            indices.push((None, i));
+            names.push(format!("_Global_{}", terms[i]));
+        }
+    }
+    let expand = |z: &Matrix| -> Matrix {
+        indices
+            .iter()
+            .map(|&(g, i)| {
+                if let Some(g) = g {
+                    let mut col = vec![0.; n];
+                    for &r in &groups[g].1 {
+                        col[r] = z[i][r];
+                    }
+                    col
+                } else {
+                    z[i].clone()
+                }
+            })
+            .collect()
+    };
+    let cols = expand(&d.design);
+    let mut extra = json!({});
+    let (beta, vm, fit, resid, sigma) = if model == "ols" {
+        let mut design = cols.clone();
+        let mut response = d.outcome.clone();
+        if sep {
+            let first = least_squares(&cols, &response)?;
+            let u = minus(&response, 1., &linear(&cols, &first.beta));
+            for (_, rows) in groups {
+                if rows.len() <= k {
+                    return Err(
+                        "Group-weighted regression needs more rows per group than coefficients"
+                            .into(),
+                    );
+                }
+                let sd = (rows.iter().map(|&i| u[i] * u[i]).sum::<f64>() / (rows.len() - k) as f64)
+                    .sqrt();
+                if !(sd > 0.) {
+                    return Err("No within-regime variance".into());
+                }
+                for &i in rows {
+                    response[i] /= sd;
+                    for c in &mut design {
+                        c[i] /= sd;
+                    }
+                }
+            }
+        }
+        let ls = least_squares(&design, &response)?;
+        let f = linear(&cols, &ls.beta);
+        let u = minus(&d.outcome, 1., &f);
+        let e = minus(&response, 1., &linear(&design, &ls.beta));
+        let sig = dot(&e, &e) / (n - k) as f64;
+        (ls.beta, scaled(ls.inverse, sig), f, u, sig)
+    } else {
+        let w = w.ok_or("Missing spatial weights")?;
+        // Reparameterize the first group dummy as a global intercept for QR.
+        let first = if varying { 0 } else { kr * groups.len() };
+        let transform = |mut z: Matrix| {
+            z[first].fill(1.);
+            z.swap(0, first);
+            z
+        };
+        let z = transform(cols.clone());
+        // spreg ML_Error_Regimes splits WX after spatial lagging.
+        let wx = if lag {
+            None
+        } else {
+            Some(transform(expand(
+                &d.design.iter().map(|v| w.lag_vector(v)).collect(),
+            )))
+        };
+        let s = spatial_design(&z, &d.outcome, w, lag, None, wx.clone())?;
+        let theta = s.fit.beta[k];
+        let mut map = vec![vec![0.; k + 1]; k + 1];
+        for (i, row) in map.iter_mut().enumerate() {
+            row[i] = 1.;
+        }
+        map.swap(0, first);
+        if varying {
+            for i in 1..groups.len() {
+                map[i * kr][0] = 1.;
+            }
+        }
+        let b: Vec<_> = map.iter().map(|v| dot(v, &s.fit.beta)).collect();
+        let e = if lag {
+            s.fit.residual
+        } else {
+            let u = minus(&d.outcome, 1., &s.fitted);
+            minus(&u, theta, &w.lag_vector(&u))
+        };
+        let sig = dot(&e, &e) / n as f64;
+        let v = if let Some(wx) = wx {
+            let filtered: Matrix = z.iter().zip(wx).map(|(a, c)| minus(a, theta, &c)).collect();
+            let mut vm = scaled(least_squares(&filtered, &d.outcome)?.inverse, sig);
+            for row in &mut vm {
+                row.push(0.);
+            }
+            vm.push(vec![0.; k + 1]);
+            vm[k][k] = s.se[k].powi(2);
+            vm
+        } else {
+            ml_covariance(&z, w, theta, true, &s.fitted, sig, s.se[k].powi(2))?
+        };
+        let vm = map
+            .iter()
+            .map(|a| {
+                let u = linear(&v, a);
+                map.iter().map(|b| dot(&u, b)).collect()
+            })
+            .collect();
+        names.push(if lag {
+            format!("_Global_W_{y}")
+        } else {
+            "lambda".into()
+        });
+        extra["loglik"] = json!(s.loglik);
+        (b, vm, s.fitted, e, sig)
+    };
+    let df = n - k - usize::from(lag);
+    let mut result = inference_result(&beta, &vm, (model == "ols").then_some(df))?;
+    result
+        .as_object_mut()
+        .unwrap()
+        .extend(extra.as_object().unwrap().clone());
+    let more = json!({"model":model,"x":x,"y":y,"n":n,"df":df,"names":names,"vm_names":names,"groups":meta,"regimes":field,"links":d.links,
+ "solver":{"method":"Joint regimes","group_variance":sep},"fitted":fit,"pred_error":minus(&d.outcome,1.,&fit),"residuals":resid,"sse":dot(&resid,&resid),"sigma2":sigma});
+    result
+        .as_object_mut()
+        .unwrap()
+        .extend(more.as_object().unwrap().clone());
+    result["diagnostics"] = contrasts(
+        &beta,
+        &vm,
+        &(0..groups.len()).map(|i| i * kr).collect::<Vec<_>>(),
+        &names[..kr],
+    )?;
     Ok(result)
 }

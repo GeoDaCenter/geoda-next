@@ -10,7 +10,7 @@ mod regimes;
 pub(super) fn supports(name: &str) -> bool {
     matches!(
         name,
-        "probit" | "nslx" | "panel_pool" | "panel_fe" | "panel_re"
+        "gmm_error" | "probit" | "nslx" | "panel_pool" | "panel_fe" | "panel_re"
     ) || panel::is_spatial(name)
 }
 
@@ -30,6 +30,33 @@ pub(super) fn run(
     let obj = options
         .as_object_mut()
         .ok_or("Regression options must be an object")?;
+    if model == "gmm_error" {
+        let est = obj.remove("estimator").unwrap_or(json!("het"));
+        let suffix = match est.as_str() {
+            Some("kp98") => "",
+            Some("hom") => "_hom",
+            Some("het") => "_het",
+            _ => return Err("Choose kp98, hom or het".into()),
+        };
+        let wy: bool = serde_json::from_value(obj.remove("add_wy").unwrap_or(json!(false)))
+            .map_err(|e| e.to_string())?;
+        let family = if wy {
+            "gm_combo"
+        } else if obj
+            .get("yend")
+            .and_then(Value::as_array)
+            .is_some_and(|v| !v.is_empty())
+        {
+            "gm_endog_error"
+        } else {
+            "gm_error"
+        };
+        let method = format!("{family}{suffix}");
+        let mut v = fit_with_options(ds, w, &method, y, x, &options)?;
+        v["model"] = json!(model);
+        v["solver"]["estimator"] = json!(method);
+        return Ok(v);
+    }
     if model.starts_with("panel_") {
         if let Some(spec) = obj.remove("wide") {
             return panel::wide(ds, w, model, y, x, spec, options);
@@ -318,4 +345,45 @@ fn check_size(n: usize, k: usize) -> Result<(), String> {
         return Err("Expanded design requires positive residual degrees of freedom, at most 64 columns and 2 million cells".into());
     }
     Ok(())
+}
+
+// Cross-equation Wald contrasts include the off-diagonal covariance blocks.
+fn contrasts(
+    beta: &[f64],
+    vm: &Matrix,
+    offsets: &[usize],
+    terms: &[String],
+) -> Result<Value, String> {
+    let mut result = vec![];
+    for j in 0..=terms.len() {
+        let mut pairs = vec![];
+        for &base in &offsets[1..] {
+            for i in 0..terms.len() {
+                if i == j || j == terms.len() {
+                    pairs.push((base + i, offsets[0] + i));
+                }
+            }
+        }
+        let d: Vec<_> = pairs.iter().map(|&(a, b)| beta[a] - beta[b]).collect();
+        let s: Matrix = pairs
+            .iter()
+            .map(|&(a, b)| {
+                pairs
+                    .iter()
+                    .map(|&(c, e)| vm[a][c] - vm[a][e] - vm[b][c] + vm[b][e])
+                    .collect()
+            })
+            .collect();
+        let stat = dot(&d, &linear(&inverse(s)?, &d));
+        if !stat.is_finite() || stat < 0. {
+            return Err("Invalid Wald contrast".into());
+        }
+        let (id, label) = if j == terms.len() {
+            ("chow_joint".into(), "joint")
+        } else {
+            (format!("chow_{j}"), terms[j].as_str())
+        };
+        result.push(test(&id, &format!("Chow ({label})"), d.len(), stat));
+    }
+    Ok(json!(result))
 }

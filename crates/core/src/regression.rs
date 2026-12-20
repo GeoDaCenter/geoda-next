@@ -337,6 +337,16 @@ fn spatial_blocks(
     sar: bool,
     blocks: Option<&PanelBlocks>,
 ) -> Result<Spatial, String> {
+    spatial_design(x, y, w, sar, blocks, None)
+}
+fn spatial_design(
+    x: &[Vec<f64>],
+    y: &[f64],
+    w: &Weights,
+    sar: bool,
+    blocks: Option<&PanelBlocks>,
+    custom_wx: Option<Matrix>,
+) -> Result<Spatial, String> {
     let n = y.len();
     let unit_graph = blocks.map_or(w, |b| &b.units);
     let repeats = blocks.map_or(1., |b| b.periods.len() as f64);
@@ -345,7 +355,7 @@ fn spatial_blocks(
     }
     let dense = (unit_graph.keys.len() <= 512).then(|| Spectrum::new(symmetric(unit_graph)));
     let wy = w.lag_vector(y);
-    let wx: Matrix = x.iter().map(|c| w.lag_vector(c)).collect();
+    let wx: Matrix = custom_wx.unwrap_or_else(|| x.iter().map(|c| w.lag_vector(c)).collect());
     let filter = |r: f64| -> Matrix {
         if sar {
             x.to_vec()

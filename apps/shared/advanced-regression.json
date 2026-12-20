@@ -14,5 +14,6 @@
   "sdm": "Spatial Durbin (ML)",
   "sdem": "Spatial Durbin Error (ML)",
   "gm_sdm": "Spatial Durbin (IV)",
-  "gns": "General Nesting Spatial (GMM)"
+  "gns": "General Nesting Spatial (GMM)",
+  "gmm_error": "GMM Error · Automatic specification"
 }
