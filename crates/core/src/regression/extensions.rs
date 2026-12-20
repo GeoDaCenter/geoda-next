@@ -130,7 +130,7 @@ fn check_order(order: usize) -> Result<(), String> {
 }
 
 // Match spreg's order WX1, WX2, W2X1, W2X2. Never lag the intercept.
-fn append_lags(
+pub(super) fn append_lags(
     w: &Weights,
     order: usize,
     mut sources: Vec<usize>,

@@ -90,6 +90,50 @@ def grid(sp, path):
         yield 'probit_'+scalem,model('probit',y='binary',spat_diag=True,scalem=scalem),expected
 
 
+def panels(sp,path):
+    from spreg import panel
+    from regression_phase5 import PANELS
+    d=columns(path)
+    order=np.lexsort((d['unit'],d['year']))
+    y=d['y'][order,None]
+    x=np.column_stack((d['a'],d['b']))[order]
+    w=lat2W(6,6)
+    w.transform='r'
+    for key,name in PANELS.items():
+        if key.endswith('_full'):
+            continue
+        args=dict(slx_lags=1,time_effects=True)
+        opts=dict(args,unit='unit',time='year')
+        if name.startswith('ML_'):
+            args['epsilon']=1e-10
+        if name=='ML_LagRE':
+            args['spat_impacts']=None
+        if key in ['panel_pool','panel_re']:
+            args['spat_diag']=False
+        if name.endswith('Pooled'):
+            args['nonspat_diag']=False
+        fit=getattr(panel,name)(y,x,w,**args)
+        expected=dict(beta=fit.betas.ravel(),vm=fit.vm)
+        if key in ('panel_lag_fe','panel_lag_re'):
+            from spreg.sputils import spmultiplier
+            mult=spmultiplier(w,float(np.asarray(fit.rho).item()),'full')
+            expected['multipliers']=[mult[k] for k in ('adi','aii','ati','pow')]
+            opts['spat_impacts']='full'
+        yield key+'_time_wx',model(key,**opts),expected
+    tests=['panel_LMlag','panel_LMerror','panel_rLMlag','panel_rLMerror']
+    yield 'scores',model('panel_pool',unit='unit',time='year',spat_diag=True),{k:getattr(sp,k)(y,x,w) for k in tests}
+    for family in ['lag_','error_','']:
+        def fit(effect):
+            name=PANELS['panel_'+family+effect]
+            opts=dict(epsilon=1e-10) if family else dict(spat_diag=False)
+            if name=='ML_LagRE':
+                opts['spat_impacts']=None
+            return getattr(panel,name)(y,x,w,**opts)
+        re=fit('re')
+        h=sp.panel_Hausman(fit('fe'),re) if family else [re.hausman_stat,re.hausman_p]
+        yield family+'hausman',model('panel_'+family+'re','rook' if family else 'none',unit='unit',time='year',hausman=True),dict(hausman=h)
+
+
 def normalize(out):
     if 'marginal' in out:
         out['slopes_vm']=out['marginal']['vm']
@@ -111,7 +155,7 @@ def main():
     args=ap.parse_args()
     sp, origin=load_spreg(args.spreg_source)
     metrics,cases={},{}
-    for sample, generate in [('grid',grid)]:
+    for sample, generate in [('grid',grid),('panel',panels)]:
         path=HERE/f'phase5-{sample}.geojson'
         for label, spec, ref in generate(sp,path):
             key=sample+'/'+label

@@ -902,8 +902,11 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
   const gmm = Object.hasOwn(gmmModels, model);
   const iv = ['tsls','gm_lag','gm_sdm'].includes(model);
   const durbin = ['sdm','sdem','gm_sdm','gns'].includes(model);
+  const [timeEffects,setTimeEffects]=useState(false);
+  const [panelWX,setPanelWX]=useState(false);
+  const [hausman,setHausman]=useState(false);
   const [impacts,setImpacts] = useState('none');
-  const canImpact = ['lag','sdm','gm_sdm','gns','gm_lag'].includes(model) || model.startsWith('gm_combo');
+  const canImpact = ['lag','sdm','gm_sdm','gns','gm_lag','panel_lag_fe','panel_lag_re'].includes(model) || model.startsWith('gm_combo');
   const requiredIV = model === 'tsls' || model.startsWith('gm_endog_error');
   const spatialIV = ['gm_lag','gm_sdm','gns'].includes(model) || model.startsWith('gm_combo');
   const [fullWeights, setFullWeights] = useState(false);
@@ -923,7 +926,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
   const [spatialTests,setSpatialTests]=useState(false);
   const [scalem,setScalem]=useState('phimean');
   const linearCov = ['ols','slx'].includes(model) && !regimes;
-  const needsGraph = (model==='probit' && spatialTests) || (advanced ? spatialPanel || durbin : model !== 'tsls' || ak);
+  const needsGraph = (model==='probit' && spatialTests) || (advanced ? spatialPanel || durbin || (panel && (spatialTests || panelWX)) : model !== 'tsls' || ak);
   const baseOptions = panel ? {time, ...(randomGmm && {full_weights:fullWeights}), ...(pooledGmm && {max_iter:Number(updates)}), ...(suffix ? {key_time_suffix:true} : {unit})}
     : model === 'nslx' ? {coords, neighbors:Number(neighbors), transform, slx_vars:x.map(name => !unlagged.includes(name))}
     : model === 'slx' ? {
@@ -940,7 +943,8 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
     ...(linearCov && robust && {robust,...(robust==='hac' && {kernel:{...kernel,bandwidth:Number(kernel.bandwidth)}})}),
     ...(model==='probit' && {scalem}),
     ...(['ols','probit'].includes(model) && spatialTests && {spat_diag:true}),
-    ...(durbin && {slx_lags:slxOrder, slx_vars:x.map(name => !unlagged.includes(name))}),
+    ...(panel && {time_effects:timeEffects,hausman,spat_diag:spatialTests}),
+    ...((durbin || (panel && panelWX)) && {slx_lags:slxOrder, slx_vars:x.map(name => !unlagged.includes(name))}),
     ...(canImpact && (durbin || impacts !== 'none') && {spat_impacts:impacts}),
   };
   const available = names.filter(name => name !== y && !x.includes(name));
@@ -985,7 +989,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
       setRegimes('');
       setUnlagged([]);
       setAdjustVariance(false);
-      setRobust(''); setAk(false); setUpdates(1); setFullWeights(false); setSpatialTests(false); setScalem('phimean'); setImpacts(['sdm','gm_sdm','gns'].includes(next) ? 'simple' : 'none');
+      setRobust(''); setAk(false); setUpdates(1); setFullWeights(false); setSpatialTests(false); setScalem('phimean'); setTimeEffects(false); setPanelWX(false); setHausman(false); setImpacts(['sdm','gm_sdm','gns'].includes(next) ? 'simple' : 'none');
       setLagQ(true);
     }
     if (reg && !['ols', 'tsls'].includes(next) && weights === 'none') setWeights(data.hasWeights ? 'active' : 'queen');
@@ -1003,7 +1007,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
     setInstrumentOrder(1);
     setLagQ(true);
     setAdjustVariance(false);
-    setRobust(''); setAk(false); setUpdates(1); setFullWeights(false); setSpatialTests(false); setScalem('phimean'); setImpacts('none'); setKernel({x:'',y:'',bandwidth:''});
+    setRobust(''); setAk(false); setUpdates(1); setFullWeights(false); setSpatialTests(false); setScalem('phimean'); setTimeEffects(false); setPanelWX(false); setHausman(false); setImpacts('none'); setKernel({x:'',y:'',bandwidth:''});
     resetPicker(n=>n+1);
     setY(startY);
     setK(kind === 'ward' ? 2 : median&&sdoh?8:'');
@@ -1145,6 +1149,10 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
                       <input id="model-suffix" type="checkbox" checked={suffix} onChange={e => setSuffix(e.target.checked)}/>
                       Use row keys ending in -&lt;time&gt;
                     </label>
+                    <label className="md-flag"><input id="model-period" type="checkbox" checked={timeEffects} onChange={e=>setTimeEffects(e.target.checked)}/>Time fixed effects</label>
+                    <label className="md-flag"><input id="model-panel-wx" type="checkbox" checked={panelWX} onChange={e=>setPanelWX(e.target.checked)}/>Lag covariates within each period</label>
+                    <label className="md-flag"><input id="model-panel-lm" type="checkbox" checked={spatialTests} onChange={e=>setSpatialTests(e.target.checked)}/>Panel LM tests</label>
+                    {['panel_re','panel_lag_re','panel_error_re'].includes(model) && <label className="md-flag"><input id="model-hausman" type="checkbox" checked={hausman} onChange={e=>setHausman(e.target.checked)}/>Hausman test</label>}
                     {!suffix && <label>Unit identifier{fieldSelect('unit', 'Unit identifier', unit, setUnit, data.fields ?? names)}</label>}
                   </>}
                   {model === 'nslx' && <>
@@ -1160,7 +1168,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
                       </select>
                     </label>
                   </>}
-                  {(model === 'slx' || model === 'nslx' || durbin) && x.length > 0 && <>
+                  {(model === 'slx' || model === 'nslx' || durbin || (panel && panelWX)) && x.length > 0 && <>
                     <strong>Spatially lagged covariates</strong>
                     {x.map(name => <label key={name} className="md-flag">
                       <input type="checkbox" checked={!unlagged.includes(name)}
@@ -1228,7 +1236,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
                     <input type="number" min="1" max="100" step="1" required value={updates}
                       onChange={e => setUpdates(e.target.value)}/>
                   </label>}
-                  {durbin && <label>Covariate lag order
+                  {(durbin || (panel && panelWX)) && <label>Covariate lag order
                     <select id="model-wx-order" value={slxOrder} onChange={e=>setSlxOrder(Number(e.target.value))}>
                       {[1,2,3,4,5,6,7,8].map(i => <option key={i}>{i}</option>)}
                     </select>

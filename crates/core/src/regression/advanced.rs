@@ -30,6 +30,11 @@ pub(super) fn run(
     let obj = options
         .as_object_mut()
         .ok_or("Regression options must be an object")?;
+    if model.starts_with("panel_") {
+        if let Some(spec) = obj.remove("wide") {
+            return panel::wide(ds, w, model, y, x, spec, options);
+        }
+    }
     if let Some(group) = obj.remove("regimes") {
         if supports(model) {
             return Err("Choose a cross-sectional linear model for separate regimes".into());
@@ -44,7 +49,10 @@ pub(super) fn run(
             &options,
         );
     }
-    let spatial = panel::is_spatial(model) || (model == "probit" && options["spat_diag"] == true);
+    let spatial = panel::is_spatial(model)
+        || (model.starts_with("panel_")
+            && (options["spat_diag"] == true || options.get("slx_lags").is_some()))
+        || (model == "probit" && options["spat_diag"] == true);
     if !spatial && w.is_some() {
         return Err("This estimator does not accept graph weights".into());
     }
@@ -284,4 +292,30 @@ fn inverse(mut a: Matrix) -> Result<Matrix, String> {
         }
     }
     Ok(b)
+}
+
+fn numeric_table(
+    keys: &[String],
+    y: &str,
+    response: &[f64],
+    x: &[String],
+    cols: &[Vec<f64>],
+) -> Result<Dataset, String> {
+    let mut names = vec![y.to_string()];
+    names.extend_from_slice(x);
+    Dataset::from_rows(
+        0,
+        names,
+        keys.iter().enumerate().map(|(i, k)| {
+            let mut values = vec![json!(response[i])];
+            values.extend(cols.iter().map(|v| json!(v[i])));
+            Ok((k.clone(), crate::dataset::Geometry::Empty, values))
+        }),
+    )
+}
+fn check_size(n: usize, k: usize) -> Result<(), String> {
+    if n <= k || k > 64 || n > 2_000_000 / k {
+        return Err("Expanded design requires positive residual degrees of freedom, at most 64 columns and 2 million cells".into());
+    }
+    Ok(())
 }

@@ -7,6 +7,15 @@ use std::collections::{BTreeMap, BTreeSet};
 #[serde(deny_unknown_fields)]
 struct Options {
     time: String,
+    #[serde(default)]
+    time_effects: bool,
+    #[serde(default)]
+    spat_diag: bool,
+    #[serde(default)]
+    hausman: bool,
+    slx_lags: Option<usize>,
+    slx_vars: Option<Vec<bool>>,
+    spat_impacts: Option<String>,
     unit: Option<String>,
     max_iter: Option<usize>,
     full_weights: Option<bool>,
@@ -185,6 +194,174 @@ pub(super) fn run(
         return Err("Full moment weights require random-effects GMM".into());
     }
     let panel = Panel::new(ds, &opts, random::supports(model))?;
+    let (n, t) = (data.n, panel.periods);
+    let mut design = data.design.clone();
+    let mut names = x.to_vec();
+    if opts.time_effects {
+        check_size(n, design.len() + t - 1)?;
+        for time in panel
+            .time
+            .iter()
+            .copied()
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .skip(1)
+        {
+            names.push(format!("time_{time}"));
+            design.push(panel.time.iter().map(|v| f64::from(*v == time)).collect());
+        }
+    }
+    let original = design.len();
+    let lagged = opts.slx_lags.unwrap_or(0);
+    let mask = opts.slx_vars.clone().unwrap_or_else(|| vec![true; x.len()]);
+    if mask.len() != x.len()
+        || !mask.contains(&true)
+        || (lagged == 0 && (opts.slx_vars.is_some() || opts.slx_lags.is_some()))
+        || lagged > 8
+    {
+        return Err("Choose 1–8 lags and a nonempty predictor mask".into());
+    }
+    let graph = if let Some(w) = data.weights {
+        Some(panel.graph(w)?)
+    } else {
+        None
+    };
+    if lagged > 0 {
+        let w = &graph.as_ref().ok_or("Panel WX requires weights")?.0;
+        check_size(
+            n,
+            design.len() + lagged * mask.iter().filter(|v| **v).count(),
+        )?;
+        let mut labels = vec!["CONSTANT".to_string()];
+        labels.append(&mut names);
+        extensions::append_lags(
+            w,
+            lagged,
+            (1..=x.len()).filter(|i| mask[*i - 1]).collect(),
+            &mut labels,
+            &mut design,
+        )?;
+        names = labels.split_off(1);
+    }
+    if names.iter().collect::<BTreeSet<_>>().len() != names.len() || names.iter().any(|v| v == y) {
+        return Err("Ambiguous panel column names".into());
+    }
+    let data = request::Prepared {
+        design,
+        k: names.len() + 1,
+        outcome: data.outcome.clone(),
+        n,
+        weights: data.weights,
+        links: data.links,
+    };
+    let mut out = estimate(
+        ds,
+        &panel,
+        &data,
+        model,
+        y,
+        &names,
+        &opts,
+        original,
+        graph.as_ref(),
+    )?;
+    if let Some((w, blocks)) = &graph {
+        out["links"] = json!(w.neighbors.iter().map(Vec::len).sum::<usize>());
+        if opts.spat_diag {
+            panel_scores(&data, w, &mut out)?;
+        }
+        if let Some(method) = &opts.spat_impacts {
+            if !matches!(model, "panel_lag_fe" | "panel_lag_re") {
+                return Err("Impacts require a lag model".into());
+            }
+            let b: Vec<f64> =
+                serde_json::from_value(out["beta"].clone()).map_err(|e| e.to_string())?;
+            let start = usize::from(model == "panel_lag_re");
+            let mut slopes = b[start..start + x.len()].to_vec();
+            slopes.extend_from_slice(&b[start + original - 1..start + names.len()]);
+            out["impacts"] = durbin::impacts(
+                &blocks.units,
+                b[start + names.len()],
+                &slopes,
+                x,
+                &mask,
+                lagged,
+                method,
+            )?;
+        }
+    } else if opts.spat_diag || opts.spat_impacts.is_some() {
+        return Err("Panel spatial tests require weights".into());
+    }
+    if opts.hausman {
+        let fixed = match model {
+            "panel_re" => "panel_fe",
+            "panel_lag_re" => "panel_lag_fe",
+            "panel_error_re" => "panel_error_fe",
+            _ => return Err("Hausman requires matching ML or nonspatial random effects".into()),
+        };
+        let fe = estimate(
+            ds,
+            &panel,
+            &data,
+            fixed,
+            y,
+            &names,
+            &opts,
+            original,
+            graph.as_ref(),
+        )?;
+        let size = names.len() + usize::from(model == "panel_lag_re");
+        let diff: Vec<_> = (0..size)
+            .map(|i| fe["beta"][i].as_f64().unwrap() - out["beta"][i + 1].as_f64().unwrap())
+            .collect();
+        let field = if model == "panel_lag_re" {
+            "varb"
+        } else {
+            "vm"
+        };
+        let v: Matrix = (0..size)
+            .map(|i| {
+                (0..size)
+                    .map(|j| {
+                        fe[field][i][j].as_f64().unwrap()
+                            - out[field][i + 1][j + 1].as_f64().unwrap()
+                    })
+                    .collect()
+            })
+            .collect();
+        let h = dot(&diff, &linear(&inverse(v)?, &diff));
+        if !h.is_finite() {
+            return Err("Hausman covariance difference is singular".into());
+        }
+        out["diagnostics"].as_array_mut().unwrap().push(test(
+            "hausman",
+            "Hausman FE vs RE",
+            size,
+            h,
+        ));
+        if h < 0. {
+            if out["warnings"].is_null() {
+                out["warnings"] = json!([]);
+            }
+            out["warnings"].as_array_mut().unwrap().push(json!("Indefinite covariance difference. Do not interpret the negative Hausman statistic."));
+        }
+    }
+    out["panel"]["time_effects"] = json!(opts.time_effects);
+    out["panel"]["slx_lags"] = json!(lagged);
+    Ok(out)
+}
+
+fn estimate(
+    ds: &Dataset,
+    panel: &Panel,
+    data: &request::Prepared,
+    model: &str,
+    y: &str,
+    x: &[String],
+    opts: &Options,
+    original: usize,
+    graph: Option<&(Weights, PanelBlocks)>,
+) -> Result<Value, String> {
     let (n, units, t) = (data.n, panel.rows.len(), panel.periods);
     let (z, response) = (&data.design, &data.outcome);
     if opts.max_iter.is_some() && model != "panel_gm_error_pool" {
@@ -198,7 +375,7 @@ pub(super) fn run(
     let mut extra = json!({});
     let mut links = 0;
     let (beta, vm, predy, u, sigma, df) = if is_spatial(model) {
-        let (graph, blocks) = panel.graph(data.weights.ok_or("Spatial panel requires weights")?)?;
+        let (graph, blocks) = graph.ok_or("Spatial panel requires weights")?;
         links = graph.neighbors.iter().map(Vec::len).sum();
         if random::supports(model) {
             let mut out = random::fit(
@@ -216,6 +393,13 @@ pub(super) fn run(
             return Ok(out);
         }
         if model == "panel_gm_error_pool" {
+            let expanded;
+            let ds = if opts.time_effects || opts.slx_lags.is_some() {
+                expanded = super::numeric_table(&ds.keys, y, response, x, &z[1..])?;
+                &expanded
+            } else {
+                ds
+            };
             let mut out = gmm::run(
                 ds,
                 &graph,
@@ -270,6 +454,12 @@ pub(super) fn run(
         let mut pred = linear(columns, &beta[..columns.len()]);
         if lag {
             pred = minus(&pred, -theta, &graph.lag_vector(&outcome));
+            if opts.hausman {
+                let mut info = inverse(vm.clone())?;
+                let tr = Spectrum::new(symmetric(&blocks.units)).logdet(theta).1 * t as f64;
+                info[k - 1][k - 1] += 2. * tr * tr / n as f64;
+                extra["varb"] = json!(inverse(info)?);
+            }
             extra["reduced"] = json!(fit.fitted);
             extra["reduced_error"] = json!(minus(&outcome, 1., &fit.fitted));
             names.push(format!("W_{y}"));
@@ -309,7 +499,8 @@ pub(super) fn run(
             return Err("Insufficient panel residual degrees of freedom".into());
         }
         if re {
-            if units <= z.len() {
+            let dummy = if opts.time_effects { t - 1 } else { 0 };
+            if units <= z.len() - dummy {
                 return Err("Too few units for between regression".into());
             }
             names.insert(0, "CONSTANT".into());
@@ -324,9 +515,14 @@ pub(super) fn run(
                 minus(&within_y, 1., &linear(&varying, &b))
             };
             let se = dot(&e, &e) / (n - units - varying.len()) as f64;
-            let bx: Matrix = z.iter().map(|c| panel.means(c)).collect();
+            let bx: Matrix = z
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| !(original - dummy..original).contains(i))
+                .map(|(_, c)| panel.means(c))
+                .collect();
             let (_, _, between) = coefficients(&bx, &panel.means(response))?;
-            let mu = between / (units - z.len()) as f64 - se / t as f64;
+            let mu = between / (units - bx.len()) as f64 - se / t as f64;
             if mu < 0. {
                 warnings.push("Random-effects variance truncated to zero.");
             }
@@ -379,4 +575,169 @@ pub(super) fn run(
         .extend(extra.as_object().unwrap().clone());
     result["links"] = json!(links);
     Ok(result)
+}
+
+fn panel_scores(d: &request::Prepared, w: &Weights, out: &mut Value) -> Result<(), String> {
+    let (x, y) = (&d.design, &d.outcome);
+    let (_, b, sse) = coefficients(x, y)?;
+    let pred = linear(x, &b);
+    let u = minus(y, 1., &pred);
+    let sig = sse / (d.n - x.len()) as f64;
+    let (_, _, r) = coefficients(x, &w.lag_vector(&pred))?;
+    let tr = diagnostics::trace(w, None);
+    let a = dot(&u, &w.lag_vector(y)) / sig;
+    let e = dot(&u, &w.lag_vector(&u)) / sig;
+    let j = r / sig + tr;
+    if !(j > tr && j.is_finite()) {
+        return Err("Degenerate panel lag score".into());
+    }
+    out["diagnostics"].as_array_mut().unwrap().extend([
+        test("panel_LMlag", "Panel LM lag", 1, a * a / j),
+        test("panel_LMerror", "Panel LM error", 1, e * e / tr),
+        test(
+            "panel_rLMlag",
+            "Panel robust LM lag",
+            1,
+            (a - e).powi(2) / (j - tr),
+        ),
+        test(
+            "panel_rLMerror",
+            "Panel robust LM error",
+            1,
+            (e - tr * a / j).powi(2) / (tr * (1. - tr / j)),
+        ),
+    ]);
+    Ok(())
+}
+
+// Wide inputs use the same estimator. Expand once in period-major order,
+// replicate the unit graph and retain a lossless mapping back to source rows.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Wide {
+    periods: Vec<i64>,
+    y: Vec<String>,
+    x: Vec<Vec<String>>,
+}
+pub(super) fn wide(
+    ds: &Dataset,
+    w: Option<&Weights>,
+    model: &str,
+    y: &str,
+    x: &[String],
+    spec: Value,
+    mut opts: Value,
+) -> Result<Value, String> {
+    let map: Wide = serde_json::from_value(spec).map_err(|e| e.to_string())?;
+    let n = ds.keys.len();
+    let t = map.periods.len();
+    if t < 2
+        || map.periods.windows(2).any(|p| p[0] >= p[1])
+        || map.y.len() != t
+        || x.is_empty()
+        || x.len() > 16
+        || map.x.len() != x.len()
+        || map.x.iter().any(|v| v.len() != t)
+        || opts.get("unit").is_some()
+        || opts.get("time").is_some()
+        || opts.get("key_time_suffix").is_some()
+    {
+        return Err(
+            "Wide panels require increasing periods and one source column per variable per period"
+                .into(),
+        );
+    }
+    check_size(n.saturating_mul(t), x.len() + 3)?;
+    let mut seen = BTreeSet::new();
+    let mut design = vec![];
+    for row in std::iter::once(&map.y).chain(&map.x) {
+        let mut values = Vec::with_capacity(n * t);
+        for c in row {
+            if !seen.insert(c) {
+                return Err("Duplicate wide panel column".into());
+            }
+            values.extend(request::column(ds, c)?);
+        }
+        design.push(values);
+    }
+    let mut cols = x.to_vec();
+    cols.extend(["__unit".into(), "__time".into()]);
+    design.push((0..n * t).map(|i| (i % n) as f64).collect());
+    design.push((0..n * t).map(|i| map.periods[i / n] as f64).collect());
+    let keys: Vec<_> = (0..n * t).map(|i| i.to_string()).collect();
+    let long = numeric_table(&keys, y, &design[0], &cols, &design[1..])?;
+    let graph = if let Some(w) = w {
+        request::validate(ds, w, true)?;
+        if w.neighbors.iter().map(Vec::len).sum::<usize>() > 10_000_000 / t {
+            return Err("Wide panel graph exceeds 10 million links".into());
+        }
+        Some(Weights {
+            keys,
+            neighbors: (0..n * t)
+                .map(|i| w.neighbors[i % n].iter().map(|j| i / n * n + j).collect())
+                .collect(),
+        })
+    } else {
+        None
+    };
+    opts["unit"] = json!("__unit");
+    opts["time"] = json!("__time");
+    let mut out = super::run(&long, graph.as_ref(), model, y, x, &opts)?;
+    out["wide"] = json!({"periods":map.periods,"keys":ds.keys,"order":"period-major"});
+    for key in ["fitted", "residuals"] {
+        let rows: Vec<Vec<_>> = (0..n)
+            .map(|i| (0..t).map(|p| out[key][p * n + i].clone()).collect())
+            .collect();
+        out["wide"][key] = json!(rows);
+    }
+    Ok(out)
+}
+
+#[test]
+fn wide_matches_long() {
+    let ds = Dataset::from_geojson(include_bytes!(
+        "../../../../../tests/reference/phase5-panel.geojson"
+    ))
+    .unwrap();
+    let a = ds.numeric("unit");
+    let time = ds.numeric("year");
+    let mut rows: Vec<_> = (0..108).collect();
+    rows.sort_by_key(|&i| (a[i] as i32, time[i] as i32));
+    let wide = Dataset::from_rows(
+        0,
+        ["y0", "y1", "y2", "a0", "a1", "a2", "b0", "b1", "b2"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect(),
+        rows.chunks_exact(3).enumerate().map(|(i, r)| {
+            let mut values = vec![];
+            for k in ["y", "a", "b"] {
+                let v = ds.numeric(k);
+                for &idx in r {
+                    values.push(json!(v[idx]));
+                }
+            }
+            Ok((i.to_string(), crate::dataset::Geometry::Empty, values))
+        }),
+    )
+    .unwrap();
+    let x = ["a".into(), "b".into()];
+    let full = fit_with_options(
+        &ds,
+        None,
+        "panel_fe",
+        "y",
+        &x,
+        &json!({"unit":"unit","time":"year","time_effects":true}),
+    )
+    .unwrap();
+    let v=fit_with_options(&wide,None,"panel_fe","y",&x,&json!({"time_effects":true,"wide":{"periods":[2000,2001,2002],"y":["y0","y1","y2"],"x":[["a0","a1","a2"],["b0","b1","b2"]]}})).unwrap();
+    for (j, &i) in rows.iter().enumerate() {
+        assert!(
+            (v["wide"]["fitted"][j / 3][j % 3].as_f64().unwrap()
+                - full["fitted"][i].as_f64().unwrap())
+            .abs()
+                < 1e-9
+        );
+    }
 }

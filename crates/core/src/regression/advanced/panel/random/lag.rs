@@ -82,13 +82,14 @@ pub(super) fn estimate(s: &Sample, y_name: &str) -> Result<Estimate, String> {
         info[k + 1][k + 2] = -(units as f64) / var.powi(2);
         info[k + 2][k + 1] = -(units as f64) / var;
         info[k + 2][k + 2] = n as f64 / (2. * var.powi(2));
+        let varb = inverse(info[..k + 1].iter().map(|r| r[..k + 1].to_vec()).collect())?;
         let mut vm = inverse(info)?;
         vm.pop();
         for row in &mut vm {
             row.pop();
         }
         b.extend([rho, phi]);
-        let extra = json!({"solver":{"method":"ML_LagRE","iterations":it},"loglik":loglik,
+        let extra = json!({"varb":varb,"solver":{"method":"ML_LagRE","iterations":it},"loglik":loglik,
             "transformed_predy":minus(&y,1.,&u),"transformed_residuals":u,
             "reduced":reduced,"reduced_error":minus(&y,1.,&reduced),
             "warnings":["Lag RE follows spreg’s asymmetric information matrix. Off-diagonal covariance entries can differ by direction."]});
