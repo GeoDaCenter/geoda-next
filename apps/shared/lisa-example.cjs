@@ -7,12 +7,15 @@ const examples=[
   {id:'compare-moran',label:'Oaxaca · Compare Local Statistics (Ch. 17)',file:'Oaxaca-Compare-Moran.gda',
     options:{compareKind:'medianLocal',compareMap:'significance'}},
   {id:'compare-rates',label:'Oaxaca · Raw and EB Rates (Fig. 17.10)',file:'Oaxaca-Compare-Rates.gda',
-    field:'p_DIS20',options:{compareKind:'ebLocal',compareField:'DIS20',compareSecond:'PTOT20'}}
+    field:'p_DIS20',options:{compareKind:'ebLocal',compareField:'DIS20',compareSecond:'PTOT20'}},
+  {id:'bivariate-moran',sample:'ChicagoSDOH',label:'Chicago · Bivariate Local Moran (Fig. 18.5)',
+    file:'Chicago-Bivariate-Moran.gda',kind:'localBi',fields:['ChldPvt14','EP_CROWD'],
+    options:{compareKind:'reverse',weights:'@knn',neighborCount:6,metric:'euclidean',epsg:3435,threshold:.01}}
 ];
 const find=id=>examples.find(item=>item.id===id);
-const sample='Oaxaca';
+const sample=item=>item.sample??'Oaxaca';
 function views(example){
-  return checkedViews([{kind:'lisa26',fields:[example.field??'p_PHA10'],
+  return checkedViews([{kind:example.kind??'lisa26',fields:example.fields??[example.field??'p_PHA10'],
     options:{weights:'',seed:123456789,ranges:6,permutations:999,threshold:.05,...example.options},
     rect:{x:24,y:134,width:1090,height:688}}]);
 }

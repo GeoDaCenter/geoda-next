@@ -68,7 +68,7 @@ ipcMain.on('map-frame',(event,epoch,source,camera,bounds,bytes)=>{
 });
 ipcMain.handle('copy-map-image',(event,bytes)=>{
   const view=studies.views.get(event.sender.id);
-  const active=view?.kind==='lisa26'&&view.epoch===latest?.epoch&&!view.win.isDestroyed()&&
+  const active=localMaps.includes(view?.kind)&&view.epoch===latest?.epoch&&!view.win.isDestroyed()&&
     view.win.isFocused()&&event.senderFrame===event.sender.mainFrame;
   if(!(active||fromToolbar(event)&&win.isFocused())||!(bytes instanceof Uint8Array)||bytes.length<33||bytes.length>96*1024*1024)
     throw Error('Activate the map window to copy an image.');
@@ -94,7 +94,7 @@ ipcMain.handle('classification-export',(event,options)=>{
 });
 ipcMain.handle('lisa-export',(event,options)=>{
   const view=studies.views.get(event.sender.id);
-  if(view?.kind!=='lisa26'||options?.extension!=='png')throw Error('Save a PNG from Local Moran.');
+  if(!localMaps.includes(view?.kind)||options?.extension!=='png')throw Error('Save a PNG from Local Moran.');
   return saveExport(event,options,true,view);
 });
 ipcMain.handle('shape-export',(event,options)=>{
@@ -136,7 +136,7 @@ async function saveExport(event,{bytes,name,extension,epoch,rev},image,shape=nul
     return 'Saved '+path.basename(filePath);
   } finally {savingExport=false;}
 }
-const {editViews,viewFields,fitComparisonRow}=require('../shared/view-state.cjs');
+const {localMaps,editViews,viewFields,fitComparisonRow}=require('../shared/view-state.cjs');
 ipcMain.handle('table-conversion',(event,{epoch,options})=>{
   if(!fromTable(event,epoch)||loading)throw Error('The active layer changed.');
   return studies.automation.query(epoch,{model:'conversion_preview',options});

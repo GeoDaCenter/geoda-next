@@ -83,7 +83,7 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 
 ### 配置独立窗口
 
-可配置的窗口包括 `lisa26`、`mapView`、`compare`、`SCATTER`、`box`、`HISTOGRAM`、`matrix`、`conditional`、`bubble`、`pcp`、`3d`、`ward`、`dbscan30`、`hdbscan30`、`heat30`。散点矩阵、条件图、气泡图、平行坐标图、3D 散点图、聚类和热图的自动计算上限为 1,000 行和 32 个字段。地图返回断点和分类数，聚类返回各组大小和噪声数。DBSCAN 和热图的 radius 使用输入坐标或变换后的单位。
+可配置的窗口包括 `lisa26`、`localBi`、`mapView`、`compare`、`SCATTER`、`box`、`HISTOGRAM`、`matrix`、`conditional`、`bubble`、`pcp`、`3d`、`ward`、`dbscan30`、`hdbscan30`、`heat30`。散点矩阵、条件图、气泡图、平行坐标图、3D 散点图、聚类和热图的自动计算上限为 1,000 行和 32 个字段。地图返回断点和分类数，聚类返回各组大小和噪声数。DBSCAN 和热图的 radius 使用输入坐标或变换后的单位。
 
 独立地图使用 `geoda_view_open` 或 `geoda_view_update` 的 `basemap` 选项。关掉侧栏用 `showSettings:false`。例如使用 `{"epoch":"7","kind":"mapView","fields":["p_CAR00"],"basemap":"atlas","transparency":35,"showSettings":false}` 打开本地矢量底图。在线主题需显式传 `online:true`，会向 OpenFreeMap 请求当前视野的瓦片。未授权的项目重开和离线环境只显示本地背景。工作区的 `summary.background` 返回当前实际背景，在线加载成功后为 `online`。联网许可不写入项目，也不从其他窗口继承。
 
@@ -171,6 +171,16 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 ```
 
 [双端局部统计量](results/map141/compare-lisa.json)及[变化记录](results/map141/compare-rates.json)分别对应 `GEODA_LISA_MAP=pair` 和 `GEODA_LISA_MAP=rates` 下的 `npm run test:maps`。两项可单独执行。
+
+### 第 18 章　双变量 Local Moran
+
+在 ChicagoSDOH 上用 `geoda_view_open` 打开[图 18.5](https://lanselin.github.io/introbook_vol1/bivlocalmoran.html)的两种方向。左侧取 X 与相邻区域的 Y，右侧交换两列。项目只保存一份有序字段和反向选项，修改任一字段时右图跟随交换。
+
+```json
+{"epoch":"7","kind":"localBi","fields":["ChldPvt14","EP_CROWD"],"weights":"@knn","neighborCount":6,"metric":"euclidean","epsg":3435,"threshold":0.01,"compareKind":"reverse"}
+```
+
+用 `geoda_lisa_map` 传入 `map:"comparison"`、`output:"rows"` 和 `category:3` 或 `rightCategory:3` 读取两种方向的低高记录。两者同时传入时取交集。图例、交叉表和每条记录的输入顺序都按左右方向分别返回。用 `GEODA_LISA_MAP=directions npm run test:maps` 单独核对[原版低高行键](results/map141/bivariate-directions.json)。使用 99,999 次置换时，需要在界面手动启动计算。
 
 ## 验证
 

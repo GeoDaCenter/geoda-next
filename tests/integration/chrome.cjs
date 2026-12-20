@@ -88,7 +88,7 @@ const bundle = esbuild.buildSync({
     GEODA_M3: JSON.stringify(m3),
     GEODA_FRAMES: JSON.stringify(frames),
     GEODA_MULTI: JSON.stringify(multi),
-    GEODA_LISA_MAP: JSON.stringify(['conditional','scope','pair','rates'].includes(process.env.GEODA_LISA_MAP)?process.env.GEODA_LISA_MAP:process.env.GEODA_LISA_MAP==='1'),
+    GEODA_LISA_MAP: JSON.stringify(process.env.GEODA_LISA_MAP||''),
     GEODA_LESSON_CYCLES: JSON.stringify(cycles),
     GEODA_RAPID: JSON.stringify(process.env.GEODA_RAPID==="1"),
     GEODA_TEST_TILES: JSON.stringify(process.env.GEODA_TEST_TILES==="1"),

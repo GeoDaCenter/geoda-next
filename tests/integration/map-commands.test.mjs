@@ -37,6 +37,20 @@ import {registerLisaMap,readLisaMap} from '../../apps/shared/lisa-image.mjs';
 
 import {pairedCounts} from '../../apps/shared/comparison46.mjs';
 
+test('bivariate direction is derived from ordered inputs and survives axis swaps',()=>{
+  const args={kind:'localBi',fields:['a','b'],compareKind:'reverse',
+    weights:'@knn',neighborCount:6,metric:'euclidean',epsg:3435,threshold:.01};
+  const view=buildView(args,null,workspace);
+  const [swapped]=checkedViews([buildView({fields:['b','a']},view,workspace)]);
+  assert.deepEqual(swapped.fields,['b','a']);
+  assert.equal(swapped.options.compareKind,'reverse');
+  assert.equal(swapped.options.epsg,3435);
+  assert.equal(swapped.options.threshold,.01);
+  assert(!('compareField' in swapped.options));
+  for(const patch of [{fields:['a','a']},{fields:['a']},{compareField:'c'},{compareSecond:'c'},
+    {kind:'lisa26',fields:['a']}])assert.throws(()=>buildView({...args,...patch},null,workspace));
+});
+
 test('paired Local Moran validates two inputs, edits dependencies and discards inactive settings',()=>{
   const raw=buildView({kind:'lisa26',fields:['a']},null,workspace);
   const rates=buildView({compareKind:'ebLocal',compareField:'b',compareSecond:'c'},raw,workspace);

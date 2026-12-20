@@ -23,11 +23,8 @@ exercise(async h=>{
     }
     return reply.structuredContent;
   };
-  if(GEODA_LISA_MAP==='rates')return require('./lisa-pair.cjs').ratesExercise(h,invoke);
-  if(GEODA_LISA_MAP==='pair')return require('./lisa-pair.cjs').pairedExercise(h,invoke);
-  if(GEODA_LISA_MAP==='scope')return require('./lisa-map.cjs').scopeExercise(h,invoke);
-  if(GEODA_LISA_MAP==='conditional')return require('./lisa-map.cjs').conditionalExercise(h,invoke);
-  if(GEODA_LISA_MAP)return require('./lisa-map.cjs').lisaExercise(h,invoke);
+  const lesson=require('./lisa-scenarios.cjs')(GEODA_LISA_MAP);
+  if(lesson)return lesson(h,invoke);
   for(const [name,args] of calls)states.push(await invoke(name,args));
   validate(states);
   const workspace=await workspaceExercise(h,invoke,GEODA_TEST_TILES);

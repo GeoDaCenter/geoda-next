@@ -1,7 +1,7 @@
 // Chapter 17. Use the saved sample, then change statistics from the same
 // workspace via MCP/WebMCP. Compare actual keyed results, not just totals.
 async function controls(step){
-  const q=s=>document.querySelector('[data-study="lisa26"] '+s);
+  const q=s=>document.querySelector((step==='directions'?'[data-study="localBi"] ':'[data-study="lisa26"] ')+s);
   const wait=async fn=>{
     for(let i=0;i<2200;i++){
       const issue=q('[role=alert]');
@@ -26,7 +26,7 @@ async function controls(step){
     await wait(()=>q('.pair-rows tbody tr'));
     return [...document.querySelectorAll('.pair-rows tbody tr')].map(tr=>tr.cells[0].textContent);
   }
-  if(step==='getis'||step==='rates'){
+  if(['getis','rates','directions'].includes(step)){
     await wait(()=>q('[data-overlap="both"]'));
     const input=q('#lisa26-permutations');
     input.value='99999';
@@ -34,7 +34,7 @@ async function controls(step){
     await wait(()=>!q('.lm-pair')&&q('#lisa26-permutations').value==='99999');
     q('#lisa26-run').click();
     await wait(()=>q('[data-lisa-cluster="3"]')&&q('[data-overlap="both"]'));
-    if(step==='rates')return true;
+    if(step==='rates'||step==='directions')return true;
     q('[data-lisa-cluster="3"]').click();
     await wait(()=>document.querySelectorAll('.lm-pair-map path[data-marked=true]').length===24&&
       q('[data-lisa-cluster="3"]').dataset.selected==='12');
@@ -121,4 +121,28 @@ async function ratesExercise(h,invoke){
   await invoke('geoda_view_close',{epoch,id:view.id});
   return {passed:true,counts:gained.counts,changed,difference:delta.right.fields,rowsChecked:delta.rows.length};
 }
-module.exports={pairedExercise,ratesExercise};
+async function directionsExercise(h,invoke){
+  const check=(ok,text)=>{if(!ok)throw Error(text)};
+  await h.load('ChicagoSDOH',791);
+  const {epoch}=await invoke('geoda_workspace_state',{});
+  const fields=['ChldPvt14','EP_CROWD'];
+  const {view}=await invoke('geoda_view_open',{epoch,kind:'localBi',fields,compareKind:'reverse',
+    weights:'@knn',neighborCount:6,metric:'euclidean',epsg:3435,threshold:.01});
+  const {id}=view;
+  if(h.attached)await h.attached('localBi');
+  await h.study(controls,'directions');
+  await h.capture('bivariate-moran');
+  const read=opts=>invoke('geoda_lisa_map',{epoch,id,map:'comparison',output:'rows',...opts});
+  const a=await read({category:3}),b=await read({rightCategory:3});
+  check(a.left.fields.join()===fields.join()&&a.right.fields.join()===fields.slice().reverse().join(),'Direction labels');
+  check(a.left.cutoff===.01&&a.right.cutoff===.01&&a.permutations===99999,'Wrong significance settings');
+  const left=a.left.legend.map(c=>c.n),right=a.right.legend.map(c=>c.n);
+  check(left.join()==='609,58,95,15,14'&&right.join()==='560,72,119,38,2','Figure 18.5 '+left+' vs '+right);
+  check(a.counts[1][1]===15&&a.counts[2][2]===74,'Common HH/LL');
+  check([...a.rows,...b.rows].every(r=>r.left.inputs[0]===r.right.inputs[1]&&r.left.inputs[1]===r.right.inputs[0]),'Unmatched observations');
+  const png=await read({output:'png'});
+  check(png.png&&png.width===3200,'Bivariate export');
+  await invoke('geoda_view_close',{epoch,id});
+  return {passed:true,left,right,counts:a.counts,forward:a.rows.map(row=>row.key),reverse:b.rows.map(row=>row.key)};
+}
+module.exports={pairedExercise,ratesExercise,directionsExercise};

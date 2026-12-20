@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useState} from 'react';
-import {autoRestore,lisaDefaults,lisaMethods,lisaComparisons as alternatives} from './view-state.cjs';
+import {autoRestore,localMaps,lisaDefaults,lisaMethods,lisaComparisons as alternatives} from './view-state.cjs';
 import {registerLisaMap,exportLisaMap,lisaTitle,mapStatus} from './lisa-image.mjs';
 import {useSeed128} from './useSeed128.js';
 import {Box86} from './Box86.jsx';
@@ -25,6 +25,7 @@ const matching=(ids,id)=>ids.flatMap((c,i)=>c===id?[i]:[]);
 const methodNames={...alternatives,
   localBi:'Bivariate Local Moran',gearyMulti:'Multivariate Local Geary'};
 function comparisonTitle({kind,fields}){
+  if(kind==='localBi')return fields[0]+' × lag('+fields[1]+')';
   return methodNames[kind]+' · '+fields.join(kind==='diffLocal'?' − ':kind==='ebLocal'?' / ':', ');
 }
 const titles={box:'Box Map',binary:'Indicator Map',cluster:'Cluster Map',significance:'Significance Map'};
@@ -110,7 +111,7 @@ const css=`
 
 const shapes=[['rectangle','Rectangle'],['circle','Circle'],['line','Line']];
 
-function GeoMap({type,boxValues,geo,keys,selected,onSelect,onPreview,onCancel,result,view,slots,overlay,shape,setShape,showOptions,contextId}){
+function GeoMap({type,boxValues,geo,keys,selected,onSelect,onPreview,onCancel,result,view,slots,overlay,shape,setShape,showOptions,contextId,fit=false}){
   const centers=useMemo(()=>{
     const include=slots&&new Set(slots);
     return geo.centers.map((p,i)=>p&&(!include||include.has(i))?p:[NaN,NaN]);
@@ -141,7 +142,7 @@ function GeoMap({type,boxValues,geo,keys,selected,onSelect,onPreview,onCancel,re
       <title>{keys[i]} · {label} · {boxValues&&format(boxValues[i])+' · '}{format(result.local[i])} · p = {format(result.p[i])}</title>
     </path>;
   };
-  return <><svg {...brush.bind} viewBox="0 0 584 370" aria-label={titles[type]}
+  return <><svg {...brush.bind} viewBox={fit?geo.bounds.join(' '):'0 0 584 370'} aria-label={titles[type]}
     onContextMenu={e=>{
       e.stopPropagation();
       brush.bind.onContextMenu(e);
@@ -272,7 +273,7 @@ function PairMap({type,panel}){
           onClick={e=>onSelect(matching(view[type],i),mode(e))}>
           <i style={{background:color}}/>{label} ({n}){tally[i]>0&&<strong>{tally[i]}</strong>}
         </button>)}</div>
-      <div className="lm-canvas"><GeoMap {...panel} type={type}/></div>
+      <div className="lm-canvas"><GeoMap {...panel} type={type} fit/></div>
     </div>
     {panel.status&&<div className="lm-status">{mapStatus(panel)}</div>}
   </div>;
@@ -280,6 +281,7 @@ function PairMap({type,panel}){
 
 function pairSettings(right,type){
   const {kind,fields,standard=true,medianAxes='legacy'}=right;
+  if(kind==='localBi')return {compareKind:'reverse',compareMap:type};
   return {compareKind:kind,compareField:fields[0],compareMap:type,...(fields[1]?{compareSecond:fields[1]}:{}),
     ...(kind==='medianLocal'?{medianAxes}:{}),...(['getis','getisStar'].includes(kind)?{compareStandard:standard}:{})};
 }
@@ -354,7 +356,8 @@ function Axis({axis,value,update,columns}){
 export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,record,activeWeights,weightNames=[],selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
   const uni=kind==='lisa26',getis=kind==='getis'||kind==='getisStar',median=kind==='medianLocal';
   const join=['joinLocal','joinBi','joinCo','quantileLocal','quantileMulti'].includes(kind);
-  const [initial]=useState(()=>uni?restored:null);
+  const portable=localMaps.includes(kind);
+  const [initial]=useState(()=>portable?restored:null);
   const saved=initial?.options;
   const [options,setOptions]=useState({quantiles:[{k:5,at:5}],noColocation:false});
   const multi=kind==='gearyMulti',advanced=kind==='localBi'||multi;
@@ -418,16 +421,16 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
     scopeRows,conditionMap:()=>show('Show As Conditional Map'),
     weightsLabel:name==='@knn'?knn.k+'-NN · '+knn.metric:undefined};
   const view=useMemo(()=>{
-    if(!rawView||!uni)return rawView;
+    if(!rawView||!portable)return rawView;
     const legends={};
     for(const type of ['cluster','significance']){
       legends[type]=rawView.legends[type].map(row=>row.i<0?row:{...row,color:colors[type][row.i]});
     }
     return {...rawView,legends};
-  },[rawView,colors,uni]);
+  },[rawView,colors,portable]);
   const paired=useMemo(()=>other&&view?pairedCounts(view,otherView,pairType):null,[other,view,otherView,pairType]);
   React.useLayoutEffect(()=>{
-    if(!uni||!result)return;
+    if(!portable||!result)return;
     record?.(result.fields,{
       weights:name,permutations:result.permutations,seed:result.seed,ranges:result.ranges,
       ...(name==='@knn'?{neighborCount:knn.k,metric:knn.metric,epsg:knn.epsg}:{}),
@@ -435,7 +438,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       clusterColors:colors.cluster,significanceColors:colors.significance
     },{cutoff,significant:view.cores.length,tested:result.inference.tested,counts:view.counts,cuts:view.cuts,
        legends:view.legends,...(paired?{comparison:paired.summary}:{}),...(split?{conditional:cellSummary(split,view)}:{})});
-  },[uni,result,name,knn,method,shape,status,visible,view,colors,split,paired,other,pairType]);
+  },[portable,result,name,knn,method,shape,status,visible,view,colors,split,paired,other,pairType]);
   useEffect(()=>{
     if(!saved)return;
     fix(true);setSeed(String(saved.seed));setRanges(String(saved.ranges));
@@ -460,13 +463,14 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       setSecondRef(other?.fields[1]||'');
       setPairAxes(other?.medianAxes??(separate?'separate':'legacy'));
       setPairStandard(other?.standard??standard);
-      chooseOther(other?.kind||(uni?'gearyLocal':'lisa26'));
+      chooseOther(other?.kind||(kind==='localBi'?'localBi':uni?'gearyLocal':'lisa26'));
     }
     open(s);warn('');
   }
   function reset(keepAxes=false){
-    if(uni&&result)record?.(null,null);
-    if(keepAxes&&other)pendingAxes.current={...split?.recipe,...pairSettings(other,pairType)};
+    if(portable&&result)record?.(null,null);
+    if(keepAxes&&result)pendingAxes.current={threshold:result.inference.alpha,correction:method,
+      ...split?.recipe,...(other?pairSettings(other,pairType):{})};
     inspectBox(null);showSensitivity(false);setGroups(null);accept(null);compare(null);
     if(!keepAxes){condition(null);pendingAxes.current=null}
     show('');
@@ -489,13 +493,14 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       const n=config?.permutations??Number(count==='other'?custom:count);
       const value=config?.seed??(fixed?Number(seed):Date.now());
       if(!config&&!seed.trim()&&fixed)throw Error('Enter a random seed.');
-      const partition=split??await lisaPartition(config??pendingAxes.current,run);
-      const next=await request('lisa',{...(join?options:{}),kind,fields,seed:value,ranges:config?.ranges??Number(ranges),permutations:n,alpha:config?.threshold??.05,
+      const recipe=config??pendingAxes.current;
+      const partition=split??await lisaPartition(recipe,run);
+      const next=await request('lisa',{...(join?options:{}),kind,fields,seed:value,ranges:config?.ranges??Number(ranges),permutations:n,alpha:recipe?.threshold??result?.inference.alpha??.05,
         standard,medianAxes:separate?'separate':'legacy'});
       const settings=other?pairSettings(other,pairType):(config??pendingAxes.current);
       const right=settings?.compareKind?await computeRight(next,settings):null;
       pendingAxes.current=null;
-      inspectBox(null);setGroups(null);compare(right);accept(next);adjust(config?.correction??'alpha');input(String(config?.threshold??.05));condition(partition);
+      inspectBox(null);setGroups(null);compare(right);accept(next);adjust(recipe?.correction??method);input(String(next.inference.alpha));condition(partition);
     });
   }
   function classifyBox(method){
@@ -506,6 +511,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
   }
   async function computeRight(base,{compareKind,compareField,compareSecond,medianAxes='legacy',compareStandard=true}){
     const {seed,ranges,permutations,inference}=base;
+    if(compareKind==='reverse')compareKind='localBi';
     const refs=compareKind==='localBi'?fields.slice().reverse():['ebLocal','diffLocal'].includes(compareKind)?
       [compareField,compareSecond]:[compareField];
     const next=await request('lisa',{kind:compareKind,fields:refs,seed,ranges,permutations,
@@ -589,7 +595,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       (other.kind==='medianLocal'?(other.medianAxes==='separate'?' · Separate medians':' · Shared median'):
         ['getis','getisStar'].includes(other.kind)?(other.standard?' · Row-standardized':' · Binary'):'')}};
   React.useLayoutEffect(()=>{
-    if(uni&&pair)return registerLisaMap(display.id,'comparison',pair);
+    if(portable&&pair)return registerLisaMap(display.id,'comparison',pair);
   });
   function exportPair(action){
     exportLisaMap(pair,'comparison',action,epoch).catch(e=>warn(e.message));
@@ -649,11 +655,11 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
         onChange={e=>{reset();normalize(e.target.checked)}}/>Row-standardized weights</label>}
       {median&&<label><input id="lisa26-separate" type="checkbox" checked={separate}
         onChange={e=>{reset();axes(e.target.checked)}}/>Separate median for spatial lag</label>}
-      <label>Permutations<select id="lisa26-permutations" value={count} onChange={e=>{reset(uni);setCount(e.target.value)}}>
+      <label>Permutations<select id="lisa26-permutations" value={count} onChange={e=>{reset(portable);setCount(e.target.value)}}>
         {repeats.map(n=><option key={n}>{n}</option>)}<option value="other">Other…</option>
       </select></label>
       {count==='other'&&<input type="number" aria-label="Other permutations" min={9} max={99999} value={custom}
-        onChange={e=>{reset(uni);setCustom(e.target.value)}}/>}
+        onChange={e=>{reset(portable);setCustom(e.target.value)}}/>}
       <button className="lisa-main" id="lisa26-run" disabled={!ready} onClick={()=>calculate()}>{busy?'Working…':'OK'}</button>
     </fieldset>
     {error&&!popup&&<div role="alert">{error}</div>}
@@ -674,7 +680,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
         (key!=='omitted'||pair.slots[key].length>0)&&<button key={key} data-overlap={key}
           disabled={!pair.slots[key].length||busy} onClick={e=>onSelect(pair.slots[key],mode(e))}>
           {label} <strong>{pair.slots[key].length}</strong></button>)}
-      {uni&&<div className="actions">
+      {portable&&<div className="actions">
         <button onClick={savePair}>Save Both to Table…</button>
         <button onClick={()=>exportPair('copy')}>Copy Image</button>
         <button onClick={()=>exportPair('save')}>Save Image As…</button>
@@ -691,14 +697,14 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
         <PairMap type={pairType} panel={pair.right}/>
         {popup==='Cluster Intersections'&&<fieldset className="lisa-popup" role="dialog" aria-label={popup}>
           <div className="xp-row"><h3>{popup}</h3><button id="lisa26-done" onClick={()=>show('')}>Close</button></div>
-          <Comparison46 pair={uni?pair:null} type={pairType} {...{selected,onSelect}} a={view} b={otherView}
+          <Comparison46 pair={portable?pair:null} type={pairType} {...{selected,onSelect}} a={view} b={otherView}
             leftTitle={comparisonTitle(result)} rightTitle={comparisonTitle(other)}/>
         </fieldset>}
       </>:<>
       {join&&binary&&<Indicator88 key={JSON.stringify([result.fields,result.seed,result.permutations,result.breaks])}
         Panel={Panel} columns={data.columns} request={request} execute={execute} disabled={busy||!!popup} {...mapProps}/>}
-      {visible.significance&&<Panel type="significance" split={join?split:null} display={uni?display:null} {...mapProps}/>}
-      {visible.cluster&&<Panel type="cluster" split={split} display={uni?display:null} {...mapProps}/>}
+      {visible.significance&&<Panel type="significance" split={join?split:null} display={portable?display:null} {...mapProps}/>}
+      {visible.cluster&&<Panel type="cluster" split={split} display={portable?display:null} {...mapProps}/>}
       {visible.scatter&&(multi?<Parallel28 {...mapProps} data={data} probe={!!onStatistics}/>:
         <Scatter {...mapProps} probe={!!onStatistics}/>)}</>}
     </div>}

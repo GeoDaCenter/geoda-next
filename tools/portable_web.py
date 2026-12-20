@@ -30,6 +30,11 @@ def write_zip(package, gallery, output):
             extras[name] = package / name
             projects[name] = record[key+"SHA256"]
             examples.append(f"在地址后加 ?example={query} 打开{title}，或下载 /{name}。")
+    if "bivariateSHA256" in record:
+        name = "Chicago-Bivariate-Moran.gda"
+        extras[name] = package / name
+        projects[name] = record["bivariateSHA256"]
+        examples.append(f"在地址后加 ?example=bivariate-moran 打开图 18.5，或下载 /{name}。")
     example = "\n".join(examples)
     if assets.keys() & extras.keys():
         raise ValueError("Duplicate Web resources")

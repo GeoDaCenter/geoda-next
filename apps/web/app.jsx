@@ -303,7 +303,7 @@ function Workspace({ core, initial, ready, initialViews }) {
   function openSample(name) {
     const example=lisaExample.find(name);
     if(example){
-      sample(lisaExample.sample).then(files=>load(files,undefined,false,null,null,lisaExample.views(example))).catch(report);
+      sample(lisaExample.sample(example)).then(files=>load(files,undefined,false,null,null,lisaExample.views(example))).catch(report);
     }else sample(name).then(files=>load(files)).catch(report);
   }
   function choose(add,type) {
@@ -1002,7 +1002,7 @@ function Workspace({ core, initial, ready, initialViews }) {
 export async function mount(ready) {
   const core = await connect();
   const example=lisaExample.find(new URLSearchParams(location.search).get('example'));
-  const initial = await core.open(await sample(example?lisaExample.sample:undefined));
+  const initial = await core.open(await sample(example?lisaExample.sample(example):undefined));
   createRoot(document.getElementById('app')).render(
     <Workspace core={core} initial={initial} ready={ready} initialViews={example?lisaExample.views(example):[]} />
   );

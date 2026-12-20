@@ -18,6 +18,15 @@ const assert=require("node:assert/strict");
 const dir=process.env.GEODA_RESULTS;
 const native=require(dir+"/native-visit141.json");
 assert.deepEqual(native,require(dir+"/web-visit141.json"));
+if(process.env.GEODA_LISA_MAP==="directions"){
+  const legacy=require("./tests/reference/lisa54-legacy.json");
+  for(const side of ["forward","reverse"]){
+    const {p,quadrant}=legacy.cases[side];
+    assert.deepEqual(native[side],legacy.keys.filter((_,i)=>p[i]<=.01&&quadrant[i]===3));
+  }
+  console.log("PASS bivariate Local Moran directions and legacy Low-High keys");
+  process.exit(0);
+}
 if(process.env.GEODA_LISA_MAP==="rates"){
   console.log("PASS raw and EB rates, selected records and differential Local Moran");
   process.exit(0);

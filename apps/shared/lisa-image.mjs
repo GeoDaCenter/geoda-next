@@ -12,7 +12,9 @@ export function registerLisaMap(id,type,panel){
 }
 export function lisaTitle(type,result,override){
   const weights=result.name==='@rook'?'Rook':result.name||'Queen';
-  return 'LISA '+(type==='cluster'?'Cluster':'Significance')+' Map · '+result.fields.join(', ')+' · '+(override||weights);
+  const bi=result.kind==='localBi';
+  const fields=bi?result.fields[0]+' × lag('+result.fields[1]+')':result.fields.join(', ');
+  return (bi?'BiLISA ':'LISA ')+(type==='cluster'?'Cluster':'Significance')+' Map · '+fields+' · '+(override||weights);
 }
 export function mapStatus(panel){
   const {keys,selected,result,view}=panel;

@@ -90,7 +90,12 @@ export function layout(geometry){
     centers[i]=center;
     return path||'M'+(center[0]-3)+','+center[1]+'a3,3 0 1,0 6,0a3,3 0 1,0 -6,0Z';
   });
-  return {centers,paths};
+  // Side-by-side panels can fit tall regions more closely without changing
+  // the projected coordinates used for linked brushing or PNG export.
+  const width=Math.min(584,Math.max(40,(r-l)*ratio*scale+24));
+  const height=Math.min(370,Math.max(40,(t-b)*scale+24));
+  const bounds=Number.isFinite(width+height)?[292-width/2,185-height/2,width,height]:[0,0,584,370];
+  return {centers,paths,bounds};
 }
 
 function MapView({result,data,graph,selected,onSelect,onPreview,onCancel}){

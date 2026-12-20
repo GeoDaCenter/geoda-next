@@ -4,7 +4,9 @@ const onlineThemes=require('./baseStyles.json');
 const baseSources=['none','earth','atlas','maplibre',...Object.keys(onlineThemes)];
 const themes=require('./category18.json');
 const facets=require('./conditional.json');
-const counts={bubble:-1,pcp:-1,'3d':3,matrix:-1,conditional:-1,SCATTER:2,HISTOGRAM:1,box:1,compare:2,mapView:1,ward:null,dbscan30:null,hdbscan30:null,heat30:null,lisa26:1};
+const localFields={lisa26:1,localBi:2};
+const localMaps=Object.keys(localFields);
+const counts={bubble:-1,pcp:-1,'3d':3,matrix:-1,conditional:-1,SCATTER:2,HISTOGRAM:1,box:1,compare:2,mapView:1,ward:null,dbscan30:null,hdbscan30:null,heat30:null,...localFields};
 const styles=['','box15','box30','quartiles','geoquantile','sextiles','octiles','geoequal','geojenks','stddev','percentile'];
 // Restore only typed inputs to the local algorithms, never serialized
 // results, arbitrary model names, output field writes or executable actions.
@@ -173,7 +175,7 @@ const lisaDefaults={
   clusterColors:['#eeeeee','#ff0000','#0000ff','#9999ff','#ff9999'],
   significanceColors:['#eeeeee','#59ff59','#00bf00','#007800','#005000','#003600','#002600']
 };
-function lisaOptions(input,field){
+function lisaOptions(input,kind,field){
   const o=Object.fromEntries(Object.entries(lisaDefaults).map(([k,d])=>[k,Object.hasOwn(input,k)?input[k]:d]));
   if(typeof o.weights!=='string'||o.weights.length>1024||
     !Number.isSafeInteger(o.seed)||o.seed<0||!Number.isInteger(o.ranges)||o.ranges<1||o.ranges>256||
@@ -201,10 +203,13 @@ function lisaOptions(input,field){
     if(typeof compareSecond!=='string'||!compareSecond||compareSecond.length>1024||compareSecond===compareField)return null;
     o.compareSecond=compareSecond;
   }else if('compareSecond' in input)return null;
-  if(compareKind!=='none'){
+  if(compareKind==='reverse'){
+    if(kind!=='localBi'||'compareField' in input||!['cluster','significance'].includes(compareMap))return null;
+    Object.assign(o,{compareKind,compareMap});
+  }else if(compareKind!=='none'){
     if(typeof compareKind!=='string'||!Object.hasOwn(lisaComparisons,compareKind)||
       typeof compareField!=='string'||!compareField||compareField.length>1024||
-      (compareKind==='lisa26'&&compareField===field)||!['cluster','significance'].includes(compareMap)||
+      (kind==='lisa26'&&compareKind==='lisa26'&&compareField===field)||!['cluster','significance'].includes(compareMap)||
       !['legacy','separate'].includes(medianAxes)||typeof compareStandard!=='boolean')return null;
     Object.assign(o,{compareKind,compareField,compareMap});
     if(getis)o.compareStandard=compareStandard;
@@ -229,7 +234,10 @@ function viewState(kind,fields,options={},rect){
      fields.some(f=>typeof f!=='string'||!f||f.length>1024)||!options||typeof options!=='object')return null;
   const view={kind,fields,options:counts[kind]===null?analysisOptions(kind,fields,options):{}};
   if(kind==='matrix'&&(fields.length<2||fields.length>32||new Set(fields).size!==fields.length))return null;
-  if(kind==='lisa26')view.options=lisaOptions(options,fields[0]);
+  if(localMaps.includes(kind)){
+    if(new Set(fields).size!==fields.length)return null;
+    view.options=lisaOptions(options,kind,fields[0]);
+  }
   if(multiKinds.includes(kind))view.options=multiOptions(kind,fields,options);
   if(kind==='conditional')view.options=conditionalOptions(fields,options);
   if(!view.options)return null;
@@ -363,4 +371,4 @@ function fitWindow(rect,area,minWidth,minHeight){
   const y=Math.max(0,Math.min(area.height-height,Math.round(rect.y)));
   return {x,y,width,height};
 }
-module.exports={lisaDefaults,lisaMethods,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};
+module.exports={localMaps,lisaDefaults,lisaMethods,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};

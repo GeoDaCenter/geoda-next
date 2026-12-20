@@ -1,0 +1,9 @@
+const {lisaExercise,conditionalExercise,scopeExercise}=require('./lisa-map.cjs');
+const {pairedExercise,ratesExercise,directionsExercise}=require('./lisa-pair.cjs');
+const lessons={1:lisaExercise,conditional:conditionalExercise,scope:scopeExercise,
+  pair:pairedExercise,rates:ratesExercise,directions:directionsExercise};
+module.exports=name=>{
+  if(!name||name==='0')return null;
+  if(!Object.hasOwn(lessons,name))throw Error('Unknown LISA scenario '+name);
+  return lessons[name];
+};

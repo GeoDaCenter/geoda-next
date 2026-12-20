@@ -4,7 +4,7 @@ import {lisaPartition} from './lisa26.mjs';
 import {conditionalRequest,multiRequest} from './plots32.mjs';
 import {defaults as matrixDefaults} from './matrix19.mjs';
 import {mapLayout} from './geometry18.mjs';
-import {lisaDefaults,lisaComparisons,viewFields,viewState,styles,multiKinds,conditionalNames,baseSources,onlineThemes} from './view-state.cjs';
+import {localMaps,lisaDefaults,lisaComparisons,viewFields,viewState,styles,multiKinds,conditionalNames,baseSources,onlineThemes} from './view-state.cjs';
 import {palette,presets} from './palette106.mjs';
 import {groupOf} from './time20.mjs';
 
@@ -18,11 +18,12 @@ const epoch={...string(24),description:'Current layer version from geoda_workspa
 const id={...string(60),description:'Window id from the current workspace.'};
 const fields=list(1,32);
 const analyses=['ward','dbscan30','hdbscan30','heat30'];
-const kinds=['lisa26',...multiKinds,'matrix','conditional','mapView','compare','SCATTER','box','HISTOGRAM',...analyses];
+const kinds=[...localMaps,...multiKinds,'matrix','conditional','mapView','compare','SCATTER','box','HISTOGRAM',...analyses];
 const plotStyle=['point','shape','status'];
 const classStyle=[...plotStyle,'colorField','theme','k','colorCuts'];
+const localArgs=[...Object.keys(lisaDefaults),'compareKind','compareField','compareSecond','compareMap','medianAxes','compareStandard','horizontalField','verticalField','hm','hk','vm','vk','neighborCount','metric','epsg'];
 const perKind={
-  lisa26:[...Object.keys(lisaDefaults),'compareKind','compareField','compareSecond','compareMap','medianAxes','compareStandard','horizontalField','verticalField','hm','hk','vm','vk','neighborCount','metric','epsg'],
+  ...Object.fromEntries(localMaps.map(k=>[k,localArgs])),
   pcp:[...classStyle,'standard','showStats','showAxes','digits'],
   bubble:[...classStyle,'scale','opacity'],
   '3d':[...plotStyle,'angles','zoom','projectTo','rotate','distances','quality','radius','lineWidth','lineColor',
@@ -42,7 +43,7 @@ const perKind={
 const cutList=list(1,9,{type:'number'});
 const color={type:'string',pattern:'^#[0-9a-fA-F]{6}$'};
 const plotArgs={
-  compareKind:choice('none',...Object.keys(lisaComparisons)),compareField:string(),compareSecond:string(),compareMap:choice('cluster','significance'),
+  compareKind:choice('none','reverse',...Object.keys(lisaComparisons)),compareField:string(),compareSecond:string(),compareMap:choice('cluster','significance'),
   medianAxes:choice('legacy','separate'),compareStandard:bool,
   horizontalField:string(1024,0),verticalField:string(1024,0),
   neighborCount:integer(1,999),metric:choice('euclidean','km','mi'),epsg:integer(1,999999),
@@ -72,7 +73,7 @@ const plotArgs={
 const tool=(name,description,properties,required)=>({
   name:'geoda_'+name,description,inputSchema:{type:'object',properties,required,additionalProperties:false}
 });
-const help='Use numeric fields in axis order. Matrix and pcp take 2 to 32 distinct fields. For bubble use X, Y and optionally size. Set colorField separately for bubble or pcp. For 3d use X, Y, Z, angles [yaw, pitch] in degrees, projectTo [2] for XY, [1] for XZ, [0] for YZ. Set brushCenter and brushSize together or clearBox=true. The box is an overlay. Change linked rows with geoda_selection. Conditional takes horizontal, vertical, X and (scatter only) Y. Omit each axis with hm or vm set to none. Set hm, vm or theme to geoquantile, geoequal, geojenks, unique, box15, box30, percentile, stddev, a saved custom style or inline with hCuts, vCuts or colorCuts. For mapView use basemap to select a background. Online themes require online=true and request tiles for the viewport from tiles.openfreemap.org. Maps accept a style from mapStyles and an optional reference column from the same time group. Cluster views use up to 1000 rows and 32 columns. For Local Moran use lisa26, one field, weights "" for Queen, "@rook", a named matrix or "@knn" with neighborCount, metric and epsg. Set threshold in (0,1], correction and visibility flags cluster, significance and scatter. For paired Local Moran set compareKind, optional compareField (default same) and compareMap (cluster or significance). For diffLocal use compareField minus compareSecond, for ebLocal use compareField events and compareSecond population. Use medianAxes for medianLocal or compareStandard for getis/getisStar. End with compareKind none. For conditional Local Moran cluster maps set horizontalField and optional verticalField with hm/vm (geoquantile, geoequal, geojenks) and hk/vk (2 to 6). Clear horizontalField with "" to return to one map. Cluster colors start with not significant, then HH, LL, LH, HL. Significance colors start with not significant followed by six bands in order.';
+const help='Use numeric fields in axis order. Matrix and pcp take 2 to 32 distinct fields. For bubble use X, Y and optionally size. Set colorField separately for bubble or pcp. For 3d use X, Y, Z, angles [yaw, pitch] in degrees, projectTo [2] for XY, [1] for XZ, [0] for YZ. Set brushCenter and brushSize together or clearBox=true. The box is an overlay. Change linked rows with geoda_selection. Conditional takes horizontal, vertical, X and (scatter only) Y. Omit each axis with hm or vm set to none. Set hm, vm or theme to geoquantile, geoequal, geojenks, unique, box15, box30, percentile, stddev, a saved custom style or inline with hCuts, vCuts or colorCuts. For mapView use basemap to select a background. Online themes require online=true and request tiles for the viewport from tiles.openfreemap.org. Maps accept a style from mapStyles and an optional reference column from the same time group. Cluster views use up to 1000 rows and 32 columns. For Local Moran use lisa26, one field, weights "" for Queen, "@rook", a named matrix or "@knn" with neighborCount, metric and epsg. Set threshold in (0,1], correction and visibility flags cluster, significance and scatter. For bivariate localBi use two distinct fields X and Y (spatial lag) and compareKind reverse to map both directions. For paired Local Moran set compareKind, optional compareField (default same) and compareMap (cluster or significance). For diffLocal use compareField minus compareSecond, for ebLocal use compareField events and compareSecond population. Use medianAxes for medianLocal or compareStandard for getis/getisStar. End with compareKind none. For conditional Local Moran cluster maps set horizontalField and optional verticalField with hm/vm (geoquantile, geoequal, geojenks) and hk/vk (2 to 6). Clear horizontalField with "" to return to one map. Cluster colors start with not significant, then HH, LL, LH, HL. Significance colors start with not significant followed by six bands in order.';
 export const workspaceTools=[
   tool('workspace_state','List open study windows, their ids and settings, columns, data epoch, time groups, classifications and first 200 selected row keys.',{},[]),
   tool('selection','Select up to 100 source row keys using the current selection revision. An empty replace clears the selection.',
@@ -96,7 +97,7 @@ export const workspaceTools=[
     {epoch,index:integer(0,4095)},['epoch','index']),
   tool('view_open','Open one independent linked study. '+help,{epoch,kind:choice(...kinds),...plotArgs},['epoch','kind','fields']),
   tool('view_update','Update only the named window, retaining its other settings. '+help,{epoch,id,...plotArgs},['epoch','id']),
-  tool('lisa_map','Read a visible Local Moran map from a lisa26 window. Request a PNG with legend, or a zero-based page of 100 keyed results. Filter rows by category and/or zero-based cell (left to right, top to bottom on conditional cluster maps). Optional scope uses all significant cores, their non-core neighbors or both before filtering rows. For map comparison use category (left), rightCategory and/or overlap. Paired PNG includes both legends.',
+  tool('lisa_map','Read a visible Local Moran map from a lisa26 or localBi window. Request a PNG with legend, or a zero-based page of 100 keyed results. Filter rows by category and/or zero-based cell (left to right, top to bottom on conditional cluster maps). Optional scope uses all significant cores, their non-core neighbors or both before filtering rows. For map comparison use category (left), rightCategory and/or overlap. Paired PNG includes both legends.',
     {epoch,id,scope:choice('cores','neighbors','both'),cell:integer(0,48),map:choice('cluster','significance','comparison'),
       rightCategory:integer(-2,6),overlap:choice('both','left','right','neither','omitted'),output:choice('png','rows'),category:integer(-2,6),page:integer(0,21474836)},['epoch','id','map','output']),
   tool('view_close','Close a linked study by id. Other studies remain open.',{epoch,id},['epoch','id'])
@@ -121,7 +122,7 @@ function initial(kind,n){
   const source='fields',distance='euclidean',transform='zscore';
   const density={source,distance,transform,minSize:Math.min(n,10),minPts:Math.min(n,4)};
   switch(kind){
-    case 'lisa26':return {...lisaDefaults};
+    case 'localBi':case 'lisa26':return {...lisaDefaults};
     case 'matrix':return {...matrixDefaults};
     case 'conditional':return {facet:'scatter',hm:'geoquantile',vm:'geoquantile',hk:3,vk:3,theme:'box15',k:6};
     case 'ward':return {distance,transform,k:2,linkage:'ward',order:'source'};
@@ -145,10 +146,11 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
   if(!names?.length||names.some(f=>!theme.columns.includes(f)))throw Error('Choose existing numeric fields');
   const o={...initial(kind,rows),...prior?.options,...patch};
   if((multiKinds.includes(kind)||kind==='matrix'||kind==='conditional')&&rows>1000)throw Error('Automatic plots support up to 1000 rows');
-  if(kind==='lisa26'){
+  if(localMaps.includes(kind)){
     if(patch.compareKind!==undefined&&patch.compareKind!==prior?.options?.compareKind){
       delete o.medianAxes;delete o.compareStandard;delete o.compareSecond;
-      if(patch.compareKind==='none'){delete o.compareField;delete o.compareMap}
+      if(['none','reverse'].includes(patch.compareKind))delete o.compareField;
+      if(patch.compareKind==='none')delete o.compareMap;
     }
     if(patch.horizontalField===''){
       delete o.hm;delete o.hk;delete o.verticalField;delete o.vm;delete o.vk;
@@ -234,7 +236,7 @@ export function describeWindow(item,epoch){
 }
 export function recordWindow(item,version,fields,options,summary){
   if(version!==(item.version??0))return false;
-  if(item.kind==='lisa26'&&fields===null&&options===null){
+  if(localMaps.includes(item.kind)&&fields===null&&options===null){
     // Editing the source controls removes the old result from both the UI
     // and the list of restorable windows until the next successful run.
     item.settings=item.savedView=item.confirmed=item.summary=item.lisaRun=undefined;
@@ -379,7 +381,7 @@ export async function workspaceCommand(name,args,host){
     const paired=args.map==='comparison';
     if(!paired&&(args.rightCategory!==undefined||args.overlap!==undefined)||paired&&(args.cell!==undefined||args.scope!==undefined))
       throw Error('Invalid filters for this map');
-    if(prior.kind!=='lisa26'||!prior.ready||(prior.options.compareKind?!paired:paired||!prior.options[args.map]))
+    if(!localMaps.includes(prior.kind)||!prior.ready||(prior.options.compareKind?!paired:paired||!prior.options[args.map]))
       throw Error('Invalid or hidden Local Moran map');
     const detail=await host.lisaMap(args);
     current();
@@ -434,7 +436,7 @@ export async function workspaceCommand(name,args,host){
   // Preflight the Rust calculation once. Send that result to the renderer,
   // never to a saved project. Display edits reuse the permutation sample.
   let lisaRun;
-  if(next.kind==='lisa26'){
+  if(localMaps.includes(next.kind)){
     const {weights,seed,ranges,permutations,threshold}=next.options;
     const params={kind:next.kind,fields:next.fields,seed,ranges,permutations};
     if(weights==='@knn'){
@@ -456,7 +458,9 @@ export async function workspaceCommand(name,args,host){
     }
     const {signature,result}=await calculate(params,cached);
     const {compareKind,compareField,medianAxes,compareStandard}=next.options;
-    const paired=compareKind?await calculate({...params,kind:compareKind,fields:[compareField,next.options.compareSecond].filter(Boolean),
+    const reverse=compareKind==='reverse';
+    const paired=compareKind?await calculate({...params,kind:reverse?'localBi':compareKind,
+      fields:reverse?next.fields.slice().reverse():[compareField,next.options.compareSecond].filter(Boolean),
       medianAxes,standard:compareStandard},cached?.paired):null;
     const partition=await lisaPartition(next.options,spec=>host.query(epoch,spec));
     current();
