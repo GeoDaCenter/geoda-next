@@ -25,6 +25,6 @@ async function verifyMcp(){
 module.exports=require('./desktop-textbook.cjs')(141,async h=>{
   if(process.argv.includes('--map-mcp'))await verifyMcp();
   const workspace=process.argv.includes('--map-mcp')?await workspaceExercise(h,
-    async(name,args)=>(await rpc([[name,args]]))[2].structuredContent):undefined;
+    async(name,args)=>(await rpc([[name,args]]))[2].structuredContent,process.env.GEODA_TEST_TILES==='1'):undefined;
   return {...await visit141(h,process.env.GEODA_TEST_TILES==='1'?['positron','liberty','bright','dark']:[]),workspace};
 });

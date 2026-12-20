@@ -41,6 +41,9 @@ function checkViews(){
   const matrix={kind:'matrix',fields:['z','y','x'],options:{standard:true,lowess:true,span:.35,details:true}};
   const conditional={kind:'conditional',fields:['z','x'],options:{facet:'map',hm:'none',vm:'geoquantile',hk:2,vk:3,
     theme:'inline',k:6,colorCuts:[1,3,5],status:false}};
+  const online={kind:'mapView',fields:['y'],options:{basemap:'bright',transparency:40,labels:false}};
+  assert.deepEqual(detachViews(attachViews(text,[{...online,options:{...online.options,online:true,allowTiles:true}}])).views,[online]);
+  assert.throws(()=>attachViews(text,[{...online,options:{basemap:'unlisted'}}]),/Invalid comparison/);
   const plots=[matrix,conditional];
   assert.deepEqual(detachViews(attachViews(text,plots)),{text,views:plots});
   const {conditionalFields,conditionalNames}=require('../../apps/shared/view-state.cjs');

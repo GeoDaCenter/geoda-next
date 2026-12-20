@@ -20,6 +20,6 @@ exercise(async h=>{
   };
   for(const [name,args] of calls)states.push(await invoke(name,args));
   validate(states);
-  const workspace=await workspaceExercise(h,invoke);
+  const workspace=await workspaceExercise(h,invoke,GEODA_TEST_TILES);
   return {...await visit141(h,GEODA_TEST_TILES?['positron','liberty','bright','dark']:[]),workspace};
 });

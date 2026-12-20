@@ -3,7 +3,7 @@ const {exerciseSne31}=require('./sne31-ui.cjs');
 const {exercise17}=require('./visit17.cjs');
 const {action15}=require('./drive-data15.cjs');
 
-async function exerciseScale26(prefix){
+async function exerciseScale26(districts){
   const q=s=>document.querySelector('.s19 '+s);
   const model=()=>JSON.parse(document.querySelector('[data-study="SCATTER"]')?.dataset.numbers||'null');
   const canvas=()=>q('canvas[data-layer=fallback]');
@@ -17,13 +17,17 @@ async function exerciseScale26(prefix){
     throw Error('Scale '+label+' '+document.body.innerText.slice(-460));
   }
   await wait(()=>canvas()?.dataset.axes,'axes');
-  for(const [axis,field] of [['X',prefix+'2000_POP'],['Y',prefix+'TOT_POP']]){
+  // The Dissolve dialog retains GeoDa field names. Only the SQL
+  // interface prefixes the same aggregate columns with "sum_".
+  for(const [axis,field] of [['X','2000_POP'],['Y','TOT_POP']]){
     const sel=q('select[aria-label="Scatter Plot '+axis+'"]');
+    if(!Array.from(sel.options).some(o=>o.value===field))
+      throw Error('Missing '+field+' in '+Array.from(sel.options,o=>o.value).join(','));
     sel.value=field;
     sel.dispatchEvent(new Event('change',{bubbles:true}));
     await wait(()=>canvas()?.dataset.axes&&canvas().getAttribute('aria-label').includes(field),field);
   }
-  await wait(()=>Math.abs(model()?.full?.slope.value-(prefix ? .810315822 : .896678493))<1e-6
+  await wait(()=>Math.abs(model()?.full?.slope.value-(districts ? .810315822 : .896678493))<1e-6
     &&canvas()?.dataset.renderer==='webgpu','fit');
   const {n,r2,slope,intercept}=model().full;
   return {n,r2,slope:slope.value,intercept:intercept.value};
@@ -45,7 +49,7 @@ async function visit26(h){
   }
   await h.load('ChicagoCCA',77);
   await h.open('SCATTER','Explore');
-  report.areas=await h.study(exerciseScale26,'');
+  report.areas=await h.study(exerciseScale26,false);
   await h.capture('areas');
   await h.close();
   await h.dissolve();
@@ -54,7 +58,7 @@ async function visit26(h){
   const layer=await h.table(action15,'apply');
   if(layer.rows!==9)throw Error('Unexpected layer '+JSON.stringify(layer));
   await h.open('SCATTER','Explore');
-  report.districts=await h.study(exerciseScale26,'sum_');
+  report.districts=await h.study(exerciseScale26,true);
   await h.capture('districts');
   await h.close();
   return report;

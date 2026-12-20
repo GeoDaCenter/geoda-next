@@ -15,7 +15,15 @@ export function gwt(result, layer, field) {
   return rows.join('\n')+'\n';
 }
 
-export function mapLayout({points,outlines,rings}){
+export function mapLayout({points,outlines,rings},mercator=false){
+  if(mercator){
+    // One affine transform covers the tile bounds, foreground paths and brush.
+    const rad=Math.PI/180;
+    const project=([x,y])=>[x*rad,Math.asinh(Math.tan(Math.max(-85.05112878,Math.min(85.05112878,y))*rad))];
+    points=points.map(project);
+    outlines=outlines?.map(part=>part.map(r=>r.map(project)));
+    rings=rings?.map(r=>r.map(project));
+  }
   let left=Infinity,right=-Infinity,top=-Infinity,bottom=Infinity;
   function include([x,y]){
     left=Math.min(left,x);right=Math.max(right,x);top=Math.max(top,y);bottom=Math.min(bottom,y);
@@ -26,5 +34,6 @@ export function mapLayout({points,outlines,rings}){
   const z=Math.min(588/(right-left||1e-8),468/(top-bottom||1e-8));
   const project=([x,y])=>[310+(x-(left+right)/2)*z,250+((top+bottom)/2-y)*z];
   const path=ring=>'M'+ring.map(p=>project(p).map(x=>+x.toFixed(3)).join(',')).join('L')+'Z';
-  return {locations:points.map(project),areas:outlines?.map(o=>o.map(path).join('')),cells:rings?.map(path)};
+  const extent=mercator?[(left+right)/2-310/z,-(top+bottom)/2-250/z,620/z,500/z]:undefined;
+  return {...(extent?{extent}:{}),locations:points.map(project),areas:outlines?.map(o=>o.map(path).join('')),cells:rings?.map(path)};
 }

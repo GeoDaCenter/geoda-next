@@ -32,7 +32,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
         owner: v.id,
         kind: v.kind,
         facet: v.facet,
-        savedView:v.savedView,version:v.version??0,
+        savedView:v.savedView,allowTiles:v.allowTiles,version:v.version??0,
         ...(['weights22','categories','HISTOGRAM','timeEditor','timePlayer','pcp','bubble','conditional','mapView','compare'].includes(v.kind)?{theme:s.theme}:
           s.theme.time?{theme:{time:s.theme.time}}:{}),
         ...(v.kind==='HISTOGRAM'?{legendCounts:s.legendCounts}:{}),
@@ -63,7 +63,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
       return {...v.savedView,rect:{x:x-area.x,y:y-area.y,width,height}};
     });
   }
-  function open(kind, facet, savedView) {
+  function open(kind, facet, savedView, allowTiles=false) {
     if(kind==='conditional'&&savedView)facet=savedView.options.facet;
     if (kind === 'conditional' && !Object.hasOwn(conditional, facet)) return;
     if (!state() || !Object.hasOwn(labels, kind) || !toolbar()) return;
@@ -91,7 +91,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
       const r=fitWindow(savedView.rect,area,minWidth,minHeight);
       win.setBounds({...r,x:area.x+r.x,y:area.y+r.y});
     }
-    const v = { id: win.webContents.id, win, kind, facet, savedView, epoch: state().epoch };
+    const v = { id: win.webContents.id, win, kind, facet, savedView, allowTiles, epoch: state().epoch };
     views.set(v.id, v);
     if (views.size === 1) send({ op: 'subscribe', enabled: true });
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -329,13 +329,14 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
       select:(epoch,changes)=>requestWorkspace(epoch,{op:'rows',...changes}),
       windows:()=>[...views.values()].filter(v=>!v.win.isDestroyed()).map(v=>describeWindow(v,v.epoch)),
       close:id=>activeWindow(id).win.close(),
-      show(view,id){
-        const v=id?activeWindow(id):open(view.kind,undefined,view);
+      show(view,id,allowTiles){
+        const v=id?activeWindow(id):open(view.kind,undefined,view,allowTiles);
         if(!v)throw Error('Could not open study');
         if(id){
           v.version=(v.version??0)+1;
           v.settings=v.summary=undefined;
           v.savedView=view;
+          v.allowTiles=allowTiles;
           update(v,state());
         }
         return describeWindow(v,v.epoch);

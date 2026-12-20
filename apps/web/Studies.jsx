@@ -83,7 +83,7 @@ function FloatingView({ item, focus, close, z, ...props }) {
         <Study
           {...props}
           key={item.version??0}
-          state={{ ...props.state, facet: item.facet,savedView:item.savedView }}
+          state={{ ...props.state, facet: item.facet,savedView:item.savedView,allowTiles:item.allowTiles }}
           record={(fields,options,summary)=>{
             if(recordWindow(item,item.version??0,fields,options,summary))describe(fields.join(' × '));
           }}
@@ -131,9 +131,9 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
         const item=lookup(id);
         update(all=>all.filter(v=>v!==item));
       },
-      show(view,id){
+      show(view,id,allowTiles){
         const prior=id?lookup(id):null;
-        const item={kind:view.kind,id:prior?.id??++serial.current,
+        const item={kind:view.kind,allowTiles,id:prior?.id??++serial.current,
           version:prior?(prior.version??0)+1:0,
           savedView:{...view,rect:prior?.snapshot?.()?.rect}};
         update(all=>prior?all.map(v=>v===prior?item:v):[...all,item]);

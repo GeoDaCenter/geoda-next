@@ -72,6 +72,8 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 
 可配置的窗口包括 `mapView`、`compare`、`SCATTER`、`box`、`HISTOGRAM`、`matrix`、`conditional`、`ward`、`dbscan30`、`hdbscan30`、`heat30`。散点矩阵、条件图、聚类和热图的自动计算上限为 1,000 行和 32 个字段。地图返回断点和分类数，聚类返回各组大小和噪声数。DBSCAN 和热图的 radius 使用输入坐标或变换后的单位。
 
+独立地图使用 `geoda_view_open` 或 `geoda_view_update` 的 `basemap` 选项。关掉侧栏用 `showSettings:false`。例如使用 `{"epoch":"7","kind":"mapView","fields":["p_CAR00"],"basemap":"atlas","transparency":35,"showSettings":false}` 打开本地矢量底图。在线主题需显式传 `online:true`，会向 OpenFreeMap 请求当前视野的瓦片。未授权的项目重开和离线环境只显示本地背景。工作区的 `summary.background` 返回当前实际背景，在线加载成功后为 `online`。联网许可不写入项目，也不从其他窗口继承。
+
 散点矩阵按 `fields` 的顺序排列，至少两个不同字段。条件图按教材对话框的顺序传入水平分组、垂直分组、X 和 Y。只有 `facet:"scatter"` 使用 Y。将 `hm` 或 `vm` 设为 `none` 时省略对应字段。返回的 `counts` 从左上角起逐行排列，包括空格。下列请求均发给 `geoda_view_open`，请换成当前图层的版本号。
 
 ```json

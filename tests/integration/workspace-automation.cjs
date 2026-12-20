@@ -1,5 +1,5 @@
 // Both adapters drive the same requests against real running applications.
-async function workspaceExercise(h,invoke){
+async function workspaceExercise(h,invoke,liveTiles=false){
   let epoch;
   const assert=(v,label)=>{if(!v)throw Error(label)};
   async function call(name,args={},negative=false){
@@ -35,6 +35,25 @@ async function workspaceExercise(h,invoke){
   const second=await update(base.id,{fields:[fields[1]],style:'geoequal',showSettings:false});
   assert(second.id===base.id&&second.fields[0]===fields[1]&&second.options.style==='geoequal'&&second.options.showSettings===false,'Targeted map');
   await call('view_update',{id:base.id,fields:['absent']},true);
+  await call('view_update',{id:base.id,basemap:'dark'},true);
+  await call('view_update',{id:base.id,basemap:'maplibre'},true);
+  const regional=await update(base.id,{basemap:'atlas',transparency:42,labels:false});
+  assert(regional.summary.background==='offline'&&regional.options.basemap==='atlas'&&!regional.options.labels&&
+    regional.options.transparency===42&&regional.summary.maps[0].counts.join()===second.summary.maps[0].counts.join(),'Map background');
+  if(liveTiles){
+    await update(base.id,{basemap:'positron',online:true});
+    const until=Date.now()+25000;
+    let view;
+    do{
+      await new Promise(r=>setTimeout(r,350));
+      view=(await state()).windows.find(w=>w.id===base.id);
+    }while(view.summary.background!=='online'&&Date.now()<until);
+    assert(view.summary.background==='online','Independent map tiles unavailable');
+    const offline=await update(base.id,{online:false});
+    assert(offline.summary.background==='offline'&&offline.options.basemap==='positron','Pause map tiles');
+  }
+  const other=(await state()).windows.find(w=>w.id===moving.id);
+  assert(other.options.basemap==='none','Background leaked across maps');
   const close=id=>call('view_close',{id});
   await close(base.id);
   await call('view_update',{id:base.id,fields:[fields[0]]},true);

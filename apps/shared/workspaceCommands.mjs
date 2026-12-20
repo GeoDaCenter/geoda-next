@@ -2,7 +2,8 @@
 // this boundary. Neither transport accepts SQL, file paths or study recipes.
 import {conditionalRequest} from './plots32.mjs';
 import {defaults as matrixDefaults} from './matrix19.mjs';
-import {viewState,styles,conditionalNames} from './view-state.cjs';
+import {mapLayout} from './geometry18.mjs';
+import {viewState,styles,conditionalNames,baseSources,onlineThemes} from './view-state.cjs';
 import {palette,presets} from './palette106.mjs';
 import {groupOf} from './time20.mjs';
 
@@ -20,7 +21,7 @@ const kinds=['matrix','conditional','mapView','compare','SCATTER','box','HISTOGR
 const perKind={
   matrix:['standard','regimes','linear','lowess','slopes','details','span','iterations','delta'],
   conditional:['facet','hm','hk','vm','vk','theme','k','regression','hinge','hCuts','vCuts','colorCuts'],
-  mapView:['style','reference','sync','preset','showSettings'],
+  mapView:['style','reference','sync','preset','showSettings','basemap','online','labels','rivers','monochrome','transparency'],
   compare:['style','secondary','reference','secondReference','sync','syncSecond','bars'],
   SCATTER:['syncX','syncY','timeScale','standard','lowess','linear','regimes','statistics'],
   box:['sync','fixed','hinge','count'],
@@ -35,6 +36,7 @@ const plotArgs={
   facet:choice('map','scatter','box','histogram'),hm:string(135),vm:string(135),theme:string(135),
   hCuts:cutList,vCuts:cutList,colorCuts:cutList,hk:integer(2,10),vk:integer(2,10),regression:bool,
   slopes:bool,details:bool,span:number(.01,1),iterations:integer(0,10),delta:number(.01,1),
+  basemap:choice(...baseSources),online:bool,labels:bool,rivers:bool,monochrome:bool,transparency:integer(0,100),
   fields,style:string(135),secondary:string(135,0),reference:string(1024,0),secondReference:string(1024,0),
   preset:choice(...Object.keys(presets)),showSettings:bool,sync:bool,syncSecond:bool,syncX:bool,syncY:bool,timeScale:bool,
   fixed:bool,bars:bool,standard:bool,lowess:bool,linear:bool,regimes:bool,statistics:bool,
@@ -49,7 +51,7 @@ const plotArgs={
 const tool=(name,description,properties,required)=>({
   name:'geoda_'+name,description,inputSchema:{type:'object',properties,required,additionalProperties:false}
 });
-const help='Use numeric fields in axis order. Matrix takes 2 to 32 distinct fields. Conditional takes horizontal, vertical, X and (scatter only) Y. Omit each axis with hm or vm set to none. Set hm, vm or theme to geoquantile, geoequal, geojenks, unique, box15, box30, percentile, stddev, a saved custom style or inline with hCuts, vCuts or colorCuts. Maps accept a style from mapStyles and an optional reference column from the same time group. Cluster views use up to 1000 rows and 32 columns.';
+const help='Use numeric fields in axis order. Matrix takes 2 to 32 distinct fields. Conditional takes horizontal, vertical, X and (scatter only) Y. Omit each axis with hm or vm set to none. Set hm, vm or theme to geoquantile, geoequal, geojenks, unique, box15, box30, percentile, stddev, a saved custom style or inline with hCuts, vCuts or colorCuts. For mapView use basemap to select a background. Online themes require online=true and request tiles for the viewport from tiles.openfreemap.org. Maps accept a style from mapStyles and an optional reference column from the same time group. Cluster views use up to 1000 rows and 32 columns.';
 export const workspaceTools=[
   tool('workspace_state','List open study windows, their ids and settings, columns, data epoch, time groups, classifications and first 200 selected row keys.',{},[]),
   tool('selection','Select up to 100 source row keys using the current selection revision. An empty replace clears the selection.',
@@ -126,6 +128,13 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
     const g=groupOf(theme.time,names[0]);
     if(o.intervals>rows||o.count>(g?.fields.length||0))throw Error('Invalid intervals or period count');
     o.manual=g?g.fields.indexOf(names[0]):0;
+  }
+  if(kind==='mapView'){
+    if(patch.basemap&&Object.hasOwn(onlineThemes,patch.basemap)&&!patch.online)
+      throw Error('Invalid request. Online themes need explicit online=true');
+    if(patch.online&&!Object.hasOwn(onlineThemes,o.basemap))throw Error('Invalid online basemap');
+    if((!o.basemap||o.basemap==='none')&&['labels','rivers','monochrome','transparency'].some(k=>k in patch))
+      throw Error('Choose a basemap before changing its settings');
   }
   if(kind==='mapView'||kind==='compare'){
     for(const [i,ref] of ['reference','secondReference'].entries()){
@@ -288,7 +297,13 @@ export async function workspaceCommand(name,args,host){
     await host.query(epoch,spec);
     current();
   }
-  const target=host.show(next,prior?.id);
+  if(next.kind==='mapView'&&next.options.basemap==='maplibre'){
+    const outline=await host.query(epoch,{model:'statmap',method:'outlines'});
+    current();
+    const [x,y,w,h]=mapLayout(outline,true).extent,t=Math.PI/8;
+    if(x< -t||x+w>t||y< -4*t||y+h> -t)throw Error('Invalid extent for the offline Western Europe tiles');
+  }
+  const target=host.show(next,prior?.id,args.online===true);
   const view=await waitFor(()=>{
     const v=windows().find(v=>v.id===target.id);
     return v?.ready&&v.version===target.version&&v;

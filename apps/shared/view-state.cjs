@@ -1,5 +1,7 @@
 // Data-only allowlist for a portable set of independently linked windows.
 // Never replay commands or external resources from a project file.
+const onlineThemes=require('./baseStyles.json');
+const baseSources=['none','earth','atlas','maplibre',...Object.keys(onlineThemes)];
 const themes=require('./category18.json');
 const facets=require('./conditional.json');
 const counts={matrix:-1,conditional:-1,SCATTER:2,HISTOGRAM:1,box:1,compare:2,mapView:1,ward:null,dbscan30:null,hdbscan30:null,heat30:null};
@@ -124,6 +126,16 @@ function viewState(kind,fields,options={},rect){
       if(Number.isFinite(v)&&v>=min&&v<=max&&(['span','delta'].includes(k)||Number.isInteger(v)))view.options[k]=v;
     }
   }
+  if(kind==='mapView'&&options.basemap!=null){
+    if(!baseSources.includes(options.basemap))return null;
+    view.options.basemap=options.basemap;
+    if(options.transparency!=null){
+      if(!Number.isInteger(options.transparency)||options.transparency<0||options.transparency>100)return null;
+      view.options.transparency=options.transparency;
+    }
+    for(const k of ['labels','rivers','monochrome'])if(typeof options[k]==='boolean')view.options[k]=options[k];
+    // The current session's permission to fetch tiles is deliberately absent.
+  }
   if(kind==='mapView'&&options.colors){
     view.options.colors=Object.fromEntries(Object.entries(options.colors).filter(([k,v])=>/^[0-9]$/.test(k)&&typeof v==='string'&&/^#[a-f0-9]{6}$/i.test(v)));
   }
@@ -195,4 +207,4 @@ function fitWindow(rect,area,minWidth,minHeight){
   const y=Math.max(0,Math.min(area.height-height,Math.round(rect.y)));
   return {x,y,width,height};
 }
-module.exports={fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};
+module.exports={onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};

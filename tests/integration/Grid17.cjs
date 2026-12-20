@@ -40,7 +40,8 @@ async function exerciseGrid17() {
   await wait(()=>order()[0]===right && order()[1]===left,'drag column');
   column(right).dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,cancelable:true,key:'ArrowRight',ctrlKey:true,shiftKey:true}));
   await wait(()=>order()[0]===left,'keyboard reorder');
-  const resize = column(left).nextElementSibling;
+  const resize = column(left).parentElement.querySelector('[role="separator"]');
+  verify(resize?.getAttribute('aria-label')==='Resize '+left,'resize handle for '+left);
   const width = column(left).parentElement.getBoundingClientRect().width;
   resize.dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,cancelable:true,key:'ArrowRight'}));
   await wait(()=>column(left).parentElement.getBoundingClientRect().width > width,'resize column');

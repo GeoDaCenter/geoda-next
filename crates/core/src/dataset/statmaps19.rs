@@ -420,6 +420,31 @@ pub(crate) fn run(
                 .collect();
             Ok(json!({"keys":ds.keys,"fields":numeric,"integer":integer}))
         }
+        "basemap" => {
+            // The viewport is expressed in Web Mercator radians, as on the main map.
+            // Only the bundled vectors are read here. Networking belongs to the UI.
+            #[derive(serde::Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct Background {
+                extent: [f64; 4],
+                style: crate::tiles::BaseStyle,
+            }
+            let Background { extent, style } = serde_json::from_value(options.clone())
+                .map_err(|_| "Invalid map background")?;
+            let [x, y, width, height] = extent;
+            if !extent.iter().all(|v| v.is_finite() && v.abs() <= 16.)
+                || width < 1e-9
+                || height < 1e-9
+                || (x + width / 2.).abs() > std::f64::consts::PI
+                || (y + height / 2.).abs() > std::f64::consts::PI
+            {
+                return Err("Invalid Web Mercator extent".into());
+            }
+            if style.source == crate::tiles::Source::MapLibre && !crate::tiles::covers(extent) {
+                return Err("Outside the offline country tiles".into());
+            }
+            Ok(json!(crate::tiles::Basemap::styled(extent, Some(style.validate()?))))
+        }
         "outlines" => preview(ds, "centroid", &json!({"epsg":4326})),
         "mapView" => compare34::single(ds, fields, options),
         "compare" => compare34::compare(ds, fields, options),

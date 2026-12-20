@@ -130,6 +130,7 @@ export function Layers({ children, project, theme, onTheme, onEdit, counts, neig
         .gda-layers .map-open{padding:0 6px;color:#006d67}
       `}</style>
       {!desktop&&<>{toolbar}<button type="button" className="map-open" onClick={open}>Layers &amp; style</button></>}
+      {layers.length>1&&settings&&<LayerSettings {...{project,counts,selectionCount,onChange}} close={()=>setSettings(false)}/>}
       <div ref={drawer} className="map-panel" popover="auto" id="map-panel" aria-label="Layers and style">
       <div className="map-head">Layers &amp; style<button type="button" onClick={()=>drawer.current.hidePopover()}>Done</button></div>
       {desktop&&toolbar}
@@ -137,7 +138,6 @@ export function Layers({ children, project, theme, onTheme, onEdit, counts, neig
       {children}
       {current.epsg>0&&project.activeWeights&&<NeighborControls key={index+':'+project.activeWeights}
         project={project} count={neighborCount} change={change}/>}
-      {layers.length>1&&settings&&<LayerSettings {...{project,counts,selectionCount,onChange}} close={()=>setSettings(false)}/>}
 
       <select
         onContextMenu={e=>{if(layers.length>1) {e.preventDefault();setSettings(true);}}}

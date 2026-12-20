@@ -1,8 +1,8 @@
 import {checkInput,workspaceTools} from './workspaceCommands.mjs';
 import {coloredClasses,mapEdit,mapStyle,palette,presets,recolor} from './palette106.mjs';
 
-export const onlineThemes={positron:'Positron · Light',liberty:'Liberty · Streets',bright:'Bright',dark:'Dark'};
-const sources=['none','earth','atlas','maplibre',...Object.keys(onlineThemes)];
+import {onlineThemes,baseSources as sources} from './view-state.cjs';
+export {onlineThemes};
 const boolean={type:'boolean'},color={type:'string',pattern:'^#[0-9a-fA-F]{6}$'};
 const choice=(...values)=>({type:'string',enum:values});
 const tool=(name,description,properties={},required=[])=>({

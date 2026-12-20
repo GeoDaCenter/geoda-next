@@ -2,7 +2,7 @@ import {VariablePicker} from './VariablePicker.jsx';
 import React,{useState,useEffect,useRef,useMemo} from 'react';
 import {useBrush} from './Brush.jsx';
 import {inside} from './rectangle.mjs';
-import {mapLayout} from './geometry18.mjs';
+import {useWindowBase} from './WindowBase.jsx';
 import {Cartogram60} from './Cartogram60.jsx';
 import {movieFrame,manualFrame,nextFrame,matchLegend} from './statmaps19.mjs';
 import {moveCategory,transpose} from './legend34.mjs';
@@ -15,7 +15,7 @@ import {Choices,Compare34,types73} from './Compare34.jsx';
 
 const format=x=>x==null?'No data':Number(x.toFixed(6)).toLocaleString('en-US',{maximumFractionDigits:6});
 
-export function Panel({title,layout,style,keys,links,selected,values,compare,bars,method,sharedColors,settingsButton}){
+export function Panel({title,layout,style,keys,links,selected,values,compare,bars,method,sharedColors,settingsButton,backdrop}){
   const {locations,areas,radius}=layout;
   const {classes,legend}=style;
   const compact=compactLegend(legend);
@@ -28,7 +28,10 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
     (_,slot)=>slot==null?[]:[+slot]);
   const n=legend.map(()=>0);
   selected.forEach(i=>n[classes[i]]++);
-  const fill=id=>sharedColors&&id>style.breaks.length?legend[id].color:colors[id]||legend[id].color;
+  // Cartograms share a palette between circles and polygons, but their
+  // legend has no break array. Only the no-data swatch is immutable.
+  const fixed=id=>!!sharedColors&&(legend[id].label==='No data'||(style.breaks!=null&&id>style.breaks.length));
+  const fill=id=>fixed(id)?legend[id].color:colors[id]||legend[id].color;
   const drag=useRef(null);
   function swap(from,to){
     const next=transpose(order,legend.map((_,i)=>fill(i)),from,to);
@@ -37,11 +40,13 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   return <div className="stat-panel">
     <header><strong>{title}</strong>{method&&<small>{types73[method]||method.slice(7)}</small>}
       <span>{hover==null?keys.length+' records':typeof hover==='string'?hover:keys[hover]+' · '+(values?format(values[hover]):legend[classes[hover]].label)}</span>
+      {backdrop?.controls}
       {settingsButton}
     </header>
     {bars?<ClassBars {...{title,style,method,links,selected,keys,inspect}}/>:<svg data-panel={title} viewBox="0 0 620 500" aria-label={title} {...bind}>
+      {backdrop?.underlay}
       {locations.map(([cx,cy],i)=>{
-        const hit=selected.has(i),props={'data-slot':i,'data-selected':hit,'data-class':classes[i],
+        const hit=selected.has(i),props={'data-slot':i,fillOpacity:hit?1:backdrop?.opacity,'data-selected':hit,'data-class':classes[i],
           fill:hit?'#ff6818':fill(classes[i]),onPointerEnter:()=>inspect(i),onPointerLeave:()=>inspect(null),
           stroke:hit?'#ad420b':areas?'#657e8a':'#fff',strokeWidth:hit?1.6:areas?.55:.95};
         return areas?.[i]?<path key={i} d={areas[i]} fillRule="evenodd" {...props}/>:
@@ -54,7 +59,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
         {compare?<span style={{display:'block',width:14,height:14,borderRadius:3,background:fill(i)}}/>:
         <input type="color" aria-label={'Change color of '+legend[i].label}
           value={fill(i).startsWith('#')?fill(i):'#647189'} style={{background:fill(i)}}
-          disabled={!!sharedColors&&i>style.breaks.length}
+          disabled={fixed(i)}
           onChange={e=>paint({...colors,[i]:e.target.value})}/>}
         <button type="button" data-bin={i} data-count={legend[i].count} data-active={n[i]}
           title={legend[i].label} disabled={!legend[i].count}
@@ -180,15 +185,16 @@ function Tool({record,kind,state,owner,send,query,onClose,meta,outline}){
   // a classification or the resolved time period changes.
   const settings=useMemo(()=>JSON.parse(settingsKey),[settingsKey]);
   const [data,display]=useState(null),[error,fail]=useState(''),[busy,wait]=useState(false);
+  const live=useRef(),queue=useRef(Promise.resolve());
+  live.current={query,send,rev:state.rev};
+  const backdrop=useWindowBase({single,outline,opts,state,queue,live});
   useEffect(()=>{
-    if((compare||single)&&!choosing&&data?.settings===settings)record?.(x,{secondary,bars,descending,style,colors,showSettings,
+    if((compare||single&&backdrop.ready)&&!choosing&&data?.settings===settings)record?.(x,{...backdrop.options,secondary,bars,descending,style,colors,showSettings,
       sync:mapsAtTime[0].synced,syncSecond:mapsAtTime[1]?.synced,
       reference:mapsAtTime[0].reference,secondReference:mapsAtTime[1]?.reference},
-      {maps:(single?[data]:[data.left,data.right]).map(p=>({breaks:p.breaks,counts:p.legend.map(l=>l.count)}))});
-  },[settings,data,bars,colors,choosing,periods,showSettings]);
+      {background:backdrop.summary,maps:(single?[data]:[data.left,data.right]).map(p=>({breaks:p.breaks,counts:p.legend.map(l=>l.count)}))});
+  },[settings,data,bars,colors,choosing,periods,showSettings,backdrop.summary]);
   const [output,rename]=useState('COLOC');
-  const live=useRef();
-  live.current={query,send,rev:state.rev};
   const active=useRef(false);
   function emit(phase,slots=[],mode='replace'){
     live.current.send({owner,phase,slots,mode,base:live.current.rev});
@@ -200,7 +206,6 @@ function Tool({record,kind,state,owner,send,query,onClose,meta,outline}){
     onCancel:()=>{if(active.current)emit('cancel');}
   };
   // Serialize rapid changes: desktop allows one outstanding study per window.
-  const queue=useRef(Promise.resolve());
   useEffect(()=>{
     let stale=false;
     display(null);fail('');
@@ -215,7 +220,7 @@ function Tool({record,kind,state,owner,send,query,onClose,meta,outline}){
     });
     return ()=>{stale=true;links.onCancel();};
   },[settings,choosing]);
-  const layout=useMemo(()=>mapLayout(outline),[outline]);
+  const {layout}=backdrop;
   const selected=new Set(state.selectedSlots||[]);
   const fields=['Variable','Compare with'];
   async function save(){
@@ -232,6 +237,7 @@ function Tool({record,kind,state,owner,send,query,onClose,meta,outline}){
     onClick={()=>toggleSettings(!showSettings)}>{compact?'Map settings':'Hide settings'}</button>;
   return <div className="stat-view" data-compact={compact} data-study={kind} data-count={selected.size} data-revision={state.rev}>
     <style>{css}</style>
+    {backdrop.connection&&<div className="stat-connect">{backdrop.connection}</div>}
     <section data-map-breaks={data&&(compare||single)?JSON.stringify(panels.map(p=>p.breaks)):undefined}>{choosing?<form className="map-fields" onSubmit={e=>{e.preventDefault();setChoosing(false)}}>
       <h2>Variable Settings</h2>
       <select aria-label="Map variable" size={12} autoFocus value={x[0]} onChange={e=>select(0,e.target.value)}
@@ -239,7 +245,7 @@ function Tool({record,kind,state,owner,send,query,onClose,meta,outline}){
       <MapPeriod period={mapsAtTime[0]} index={0} time={time} change={change} select={f=>select(0,f)}/>
       <button type="submit" className="primary" disabled={!x[0]}>OK</button> <button type="button" onClick={onClose}>Cancel</button>
     </form>:panels.length?panels.map((p,i)=><Panel key={i+JSON.stringify(settings)+bars} bars={compare&&i===1&&bars} sharedColors={single?[colors,paint]:undefined} method={compare||single?(i&&secondary||style):null} title={match?x.join(' ∩ '):mapsAtTime[i].label}
-      settingsButton={settingsButton} style={p} compare={compare} values={p.values} {...{layout,selected,links}} keys={meta.keys}/>):
+      backdrop={backdrop} settingsButton={settingsButton} style={p} compare={compare} values={p.values} {...{layout,selected,links}} keys={meta.keys}/>):
       <span role="status">{match&&x.length<2?'Select at least two integer variables.':error?'Check map options.':'Preparing map…'}</span>}</section>
     <aside hidden={compact}>
       <h2>{single?'Map settings':maps[kind]}</h2><small>{state.name} · {selected.size} selected</small>
@@ -339,6 +345,8 @@ export const css=`
 .stat-legend input[type=color]::-webkit-color-swatch-wrapper{opacity:0}
 .stat-view[data-study=mapView]{container:singlemap / inline-size;position:relative}
 .stat-view[data-compact=true]{grid-template-columns:minmax(0,1fr)}
+.stat-view .stat-connect{position:absolute;bottom:0;left:0;max-width:100%;background:white;z-index:1}
+.stat-view:has(.stat-connect){padding-bottom:26px;box-sizing:border-box}
 .stat-view button.map-settings{font-size:12px;padding:4px 8px}
 @container singlemap (width < 580px){
   .stat-view aside{position:absolute;right:0;top:55px;bottom:0;width:min(242px,86%);background:#f6f9fc;

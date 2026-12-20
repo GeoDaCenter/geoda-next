@@ -52,6 +52,12 @@ async function driveMerge17(profiles,{apply=false,select=false}={}) {
     await wait(()=>q('[data-preview] tr[data-key="35"]')?.ariaSelected==='true','linked Douglas selection');
   }
   await click(apply?'#tools-apply':'#tools-close');
+  if(apply){
+    // The selected key is already visible in the preview. Wait for the
+    // committed table before requesting an aggregate on the new epoch.
+    await wait(()=>!q('#tools-ready')&&q('tbody[data-epoch]')&&
+      fields.every(name=>q('button[data-column="'+name+'"]')),'committed fields');
+  }
   return {fields,result};
 }
 module.exports={driveMerge17};

@@ -23,7 +23,7 @@ function Preview({id}){
   </svg>;
 }
 
-export function BaseMap36({project,change,close}) {
+export function BaseMap36({project,change,close,local=false}) {
   const dialog=useRef(null);
   const supported=project.mapLibreCoverage??project.coverage;
   const [base,update]=useState(()=>project.baseMap??{
@@ -40,9 +40,9 @@ export function BaseMap36({project,change,close}) {
   const opacity=active.opacity*(visible?1-base.transparency/100:1);
   useLayoutEffect(()=>{
     const el=dialog.current;
-    window.geo?.expandSpatial?.(true);
+    if(!local)window.geo?.expandSpatial?.(true);
     el.showModal();
-    return ()=>{el.close();window.geo?.expandSpatial?.(false)};
+    return ()=>{el.close();if(!local)window.geo?.expandSpatial?.(false)};
   },[]);
   function apply(e) {
     e.preventDefault();

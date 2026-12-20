@@ -201,7 +201,7 @@ function Workspace({ core, initial, ready }) {
             return !opening.current&&{theme:scene.theme,project:scene.project,rows:scene.rowCount,epoch};
           },
           windows:()=>automation.current?.windows()||[],
-          show:(view,id)=>automation.current.show(view,id),
+          show:(...args)=>automation.current.show(...args),
           close:id=>automation.current.close(id),
           query:async(epoch,spec)=>(await core.command({op:'study',epoch,spec})).result,
           edit:(epoch,edit)=>table.apply({epoch,...edit}),

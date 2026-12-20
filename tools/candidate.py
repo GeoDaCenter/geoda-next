@@ -51,7 +51,7 @@ def assemble(folder):
             [*samples, "Points", "populated_places_simple", "rivers_lake_centerlines"]]
     for pattern in ["apps/shared/*.cjs", "apps/shared/request53.js", "apps/shared/*.json", "apps/sql/*.cjs", "dist/sql-native/*", "package.json","COPYING",*demo,"assets/demo/MapLibre-LICENSE",
                     "apps/desktop/*.html","apps/desktop/*.cjs","apps/desktop/table.css",
-                    "apps/shared/matrix19.mjs","apps/shared/plots32.mjs",
+                    "apps/shared/geometry18.mjs","apps/shared/matrix19.mjs","apps/shared/plots32.mjs",
                     "apps/shared/mapCommands.mjs","apps/shared/workspaceCommands.mjs","apps/shared/time20.mjs","apps/shared/palette106.mjs","apps/shared/legend34.mjs",
                     "tools/map-mcp.cjs","dist/maplibre-gl-csp.js","dist/maplibre-gl-csp-worker.js","dist/MapLibre-GL-LICENSE.txt",
                     "dist/classroom.html","dist/toolbar.js","dist/study.js","dist/table.js","target/release/geoda-winit"]:

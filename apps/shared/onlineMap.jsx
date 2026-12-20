@@ -15,7 +15,7 @@ export function currentFrame(project){
 const keyFor=p=>p?.mapExtent&&p.background?JSON.stringify([p.mapExtent,p.camera,p.baseMap]):'';
 function load(){
   if(!engine)engine=new Promise((resolve,reject)=>{
-    const path=window.geo?'../../dist/':'./';
+    const path=window.geo||window.study?'../../dist/':'./';
     const script=document.createElement('script');
     script.src=path+'maplibre-gl-csp.js';
     script.onerror=()=>{engine=null;reject(Error('MapLibre unavailable'))};
@@ -30,8 +30,13 @@ function load(){
   return engine;
 }
 
-export function OnlineMap({project,epoch,redraw}){
+export function OnlineMap({project,epoch,redraw,local}){
   const source=project?.baseMap?.source;
+  // Independent map windows never read or publish the main map's frame.
+  const allowed=local?local.allowed:granted===epoch;
+  const isolated=!!local;
+  const receive=useRef();
+  receive.current=local?.receive;
   const active=!!(project?.background&&project?.mapExtent&&Object.hasOwn(onlineThemes,source));
   const [attempt,retry]=useState(0),[state,status]=useState('offline');
   const [problem,describe]=useState('');
@@ -40,7 +45,7 @@ export function OnlineMap({project,epoch,redraw}){
   render.current=redraw;
   const request=()=>retry(n=>n+1);
   useEffect(()=>{
-    window.addEventListener('geoda-tiles-enable',request);
+    if(!isolated)window.addEventListener('geoda-tiles-enable',request);
     window.addEventListener('online',request);
     window.addEventListener('geoda-refresh-map',request);
     const refresh=e=>{if(e.detail==='refresh')request()};
@@ -53,8 +58,9 @@ export function OnlineMap({project,epoch,redraw}){
     };
   },[]);
   useEffect(()=>{
-    if(frame){frame=null;render.current?.()}
-    if(!active || granted!==epoch){status('offline');return;}
+    if(isolated)receive.current(null);
+    else if(frame){frame=null;render.current?.()}
+    if(!active || !allowed){status('offline');return;}
     let canceled=false,map,timer;
     const [ox,oy,w,h]=project.mapExtent;
     const [u,v,z]=project.camera;
@@ -110,13 +116,14 @@ export function OnlineMap({project,epoch,redraw}){
         const c=map.getCenter(),scale=tau/(512*2**map.getZoom());
         const width=ref.current.clientWidth*scale,height=ref.current.clientHeight*scale;
         const bounds=[(c.lng*tau/360-width/2-ox)/w,(-Math.asinh(Math.tan(c.lat*tau/360))-height/2-oy)/h,width/w,height/h];
-        if(window.geo){
+        if(window.geo&&!isolated){
           const blob=await new Promise(resolve=>image.toBlob(resolve));
           const bytes=new Uint8Array(await blob.arrayBuffer());
           if(canceled)return;
           window.geo.mapFrame(epoch,source,project.camera,bounds,bytes);
         }
-        frame={key,bounds,image};
+        if(isolated)receive.current({key,bounds,url:image.toDataURL()});
+        else frame={key,bounds,image};
         status('ready');
         render.current?.();
       }catch(e){fallback(e)}
@@ -128,17 +135,17 @@ export function OnlineMap({project,epoch,redraw}){
       canceled=true;abort.abort();clearTimeout(start);clearTimeout(timer);
       map?.off('idle',finish);map?.off('error',failed);
     };
-  },[key,epoch,attempt]);
+  },[key,epoch,attempt,allowed,isolated]);
   useEffect(()=>()=>{camera.current?.remove();camera.current=null;},
     [active,epoch,source,project?.baseMap?.labels,project?.baseMap?.rivers,attempt]);
   if(!active)return null;
   return <>
     <div ref={ref} aria-hidden="true" style={{position:'fixed',top:0,left:-2600,width:window.geo?1200:600,height:600,pointerEvents:'none',visibility:'hidden'}}/>
-    <div data-online-map={state} title={state==='fallback'?problem:''} data-source={source} style={{font:'11px system-ui',color:'#385266',padding:'3px 8px',background:'#f7fafc',WebkitAppRegion:'no-drag'}}>
+    <div data-online-map={isolated?undefined:state} data-window-tiles={isolated?state:undefined} title={state==='fallback'?problem:''} data-source={source} style={{font:'11px system-ui',color:'#385266',padding:'3px 8px',background:'#f7fafc',WebkitAppRegion:'no-drag'}}>
       {state==='ready'?'OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors':
         state==='loading'?'Loading '+onlineThemes[source]+' · Natural Earth':<>
         Natural Earth · {state==='offline'?'online tiles paused':'tiles unavailable'}{' '}
-        <button type="button" style={{display:'inline',padding:1,width:'auto',color:'#00686a'}} onClick={()=>enableTiles(epoch)}>
+        <button type="button" style={{display:'inline',padding:1,width:'auto',color:'#00686a'}} onClick={()=>local?(allowed?request():local.connect()):enableTiles(epoch)}>
           {state==='offline'?'Connect to OpenFreeMap':'Retry'}</button></>}
     </div>
   </>;

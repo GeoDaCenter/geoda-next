@@ -3,6 +3,27 @@ import assert from 'node:assert/strict';
 import {mapCommand,mapState,mapTools} from '../../apps/shared/mapCommands.mjs';
 import {palette,presets} from '../../apps/shared/palette106.mjs';
 
+import {mapLayout} from '../../apps/shared/geometry18.mjs';
+import {checkedViews} from '../../apps/shared/view-state.cjs';
+
+test('Map windows share Web Mercator geometry and never save permission to connect',()=>{
+  const points=[[-74.25,40.5],[-73.89,40.79],[-73.8,40.87]];
+  const {extent:[x,y,w,h],locations}=mapLayout({points},true);
+  points.forEach(([lon,lat],i)=>{
+    const [u,v]=locations[i];
+    const a=(x+w*u/620)*180/Math.PI;
+    const b=(2*Math.atan(Math.exp(-y-h*v/500))-Math.PI/2)*180/Math.PI;
+    assert.ok(Math.abs(lon-a)<1e-10&&Math.abs(lat-b)<1e-10);
+  });
+  const req={kind:'mapView',fields:['a'],basemap:'dark'};
+  assert.throws(()=>buildView(req,null,workspace),/online/);
+  const view=buildView({...req,online:true},null,workspace);
+  assert.equal(view.options.basemap,'dark');
+  assert(!('online' in view.options));
+  const altered={...view,options:{...view.options,online:true,allowTiles:true}};
+  assert.deepEqual(checkedViews([altered]),[view]);
+  assert.throws(()=>checkedViews([{...view,options:{basemap:'https://example.org'}}]));
+});
 const state={project:{camera:[.5,.5,1],layers:[{active:true,epsg:4326,opacity:1}]},
   theme:{method:'unique',k:2,field:'test',breaks:[1],legend:['#000000','#111111','#aaaaaa'].map(color=>({color})),
     mapStyle:{colors:['#000000','#111111','#aaaaaa'],order:[1,2,0]}}};
