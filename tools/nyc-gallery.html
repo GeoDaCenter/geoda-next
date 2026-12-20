@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'">
+<title>GeoDa Next · 纽约项目集</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#17364d;background:#f7f9fa;font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+a{color:#066958;text-underline-offset:4px}
+button{cursor:pointer;background:none;color:inherit;border:0;font:inherit}
+button:focus-visible,a:focus-visible{outline:3px solid #db7d27;outline-offset:2px}
+header{background:white;border-bottom:1px solid #d7e0e4}
+header div,main,footer{width:min(1460px,94%);margin:auto}
+header div,section>div,.actions,.options,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header div{min-height:62px}
+strong{font-size:23px;letter-spacing:-1px;color:#164571}
+strong span{color:#087263}
+small{font-size:13px;color:#526878}
+header small{letter-spacing:.04em;margin-left:14px}
+main{display:grid;grid-template-columns:255px minmax(0,1fr);gap:clamp(20px,3vw,54px);padding:28px 0}
+h1,h2,p{margin:0}
+h1{font-size:26px}
+h2{font-size:23px}
+aside>p{font-size:14px;margin:5px 0 21px;color:#5b6a77}
+nav{display:grid;gap:5px}
+nav button{display:flex;text-align:left;align-items:center;gap:12px;min-height:72px;border-radius:9px;padding:11px 13px;font-weight:600}
+nav i{font:14px ui-monospace,monospace;color:#728391}
+nav small{display:block;margin-top:3px;font-weight:400}
+nav button:hover,.options button:hover{background:#e7edef}
+nav [aria-pressed=true],nav [aria-pressed=true]:hover{background:#dcefe9;color:#025947;box-shadow:inset 3px 0 #007b63}
+nav [aria-pressed=true] i{color:inherit}
+.actions{flex-wrap:wrap}
+#save{background:#086956;border-radius:7px;color:white;font-weight:600;padding:10px 17px}
+#save:hover{background:#045343}
+#save:disabled{opacity:.6}
+.options{gap:5px}
+.options button{border-radius:6px;padding:6px 12px;font-size:14px}
+.options [aria-pressed=true]{background:#e1ebf4;color:#154b74;font-weight:600}
+#photo{display:block;background:white;width:100%;margin:17px 0 13px;padding:0;border-radius:8px;overflow:hidden;border:1px solid #cddae0;cursor:zoom-in;box-shadow:0 4px 16px #132b3910}
+#photo img{width:100%;max-height:60vh;object-fit:contain;display:block}
+#caption{margin:11px 0 0;max-width:60em;color:#304d61;font-size:16px}
+#status{color:#964412}
+aside a{display:inline-block;margin:19px 0 0 10px;font-size:14px}
+footer{border-top:1px solid #d2dfe4;font-size:13px;padding:15px 0 26px;flex-wrap:wrap;color:#536878}
+dialog{max-width:100vw;max-height:100vh;background:#11293c;padding:0;border:0}
+dialog::backdrop{background:#11293cef}
+dialog button{padding:0;display:block;cursor:zoom-out}
+dialog img{display:block;max-width:100vw;max-height:100vh}
+@media(max-width:960px){
+  main{grid-template-columns:1fr;padding-top:16px}
+  nav{grid-template-columns:repeat(3,1fr)}
+  nav button{min-height:44px;padding:8px;font-size:14px;gap:6px}
+  nav small{display:none}aside a{margin:8px 0 0}
+  aside>p{margin-bottom:9px}
+  section>div{flex-wrap:wrap}
+}
+@media(max-width:640px){
+  nav{grid-template-columns:repeat(2,1fr)}
+  header small,nav i{display:none}
+  h1,h2{font-size:20px}
+  header div{min-height:50px}
+  #photo{margin:10px 0}
+  #caption{font-size:15px}
+}
+</style>
+<header><div><div style="width:auto;margin:0"><strong>GeoDa <span>Next</span></strong><small>0.1 Teaching Preview</small></div><a href="https://geodacenter.github.io/data-and-lab/nyc/" target="_blank" rel="noopener">纽约样本来源 ↗</a></div></header>
+<main>
+<aside><h1>纽约项目集</h1>
+<p>55 个地区 · 6 个项目 · 10 张实拍</p>
+<nav aria-label="选择项目"></nav>
+<a id="book" target="_blank" rel="noopener">原版 GeoDa 教材 ↗</a></aside>
+<section>
+<div><h2 id="title"></h2><div class="options" aria-label="切换截图"></div></div>
+<button id="photo" aria-label="放大截图"><img id="shot" alt=""></button>
+<div class="actions"><small id="detail"></small><button id="save"></button></div>
+<p id="caption" aria-live="polite"></p>
+<p id="status" role="status"></p>
+</section>
+</main>
+<footer><span>项目包含数据和窗口设置，可在 GeoDa Next 桌面端或 Web 端打开。</span>
+<span>底图 © OpenFreeMap · OpenMapTiles · OpenStreetMap contributors</span></footer>
+<dialog aria-label="原图"><button aria-label="关闭原图"><img id="full" alt=""></button></dialog>
+<script>
+const projects=__PROJECTS__;
+const q=s=>document.querySelector(s),nav=q('nav'),options=q('.options'),save=q('#save');
+const dialog=q('dialog'),statusText=q('#status');
+let current;
+function pick(group,index){
+  Array.from(group.children).forEach((button,i)=>button.setAttribute('aria-pressed',String(i===index)));
+}
+function show(index){
+  current=projects[index];
+  const {images,title,chapter,caption,file}=current;
+  pick(nav,index);
+  q('#title').textContent=title;
+  q('#book').href='https://geodacenter.github.io/workbook/'+chapter;
+  q('#caption').textContent=caption;
+  save.textContent='下载 '+file+' ↓';
+  statusText.textContent='';
+  options.replaceChildren();
+  images.forEach(([label,src],i)=>{
+    const button=document.createElement('button');
+    button.textContent=label;
+    button.onclick=()=>{
+      pick(options,i);
+      q('#shot').src=src;
+      q('#shot').alt=title+' · '+label;
+      q('#detail').textContent=(i+1)+' / '+images.length+'　'+label+'　·　点击图片放大';
+    };
+    options.append(button);
+  });
+  options.hidden=images.length===1;
+  options.style.display=options.hidden?'none':'flex';
+  options.firstChild.click();
+}
+projects.forEach(({title,label},index)=>{
+  const button=document.createElement('button');
+  const number=document.createElement('i'),text=document.createElement('span'),meta=document.createElement('small');
+  number.textContent=String(index+1).padStart(2,'0');
+  text.textContent=title;
+  meta.textContent=label;
+  text.append(meta);
+  button.append(number,text);
+  button.onclick=()=>show(index);
+  nav.append(button);
+});
+q('#photo').onclick=()=>{
+  q('#full').src=q('#shot').src;
+  q('#full').alt=q('#shot').alt;
+  dialog.showModal();
+};
+dialog.onclick=()=>dialog.close();
+save.onclick=async()=>{
+  const {file,archive,sha256}=current;
+  save.disabled=true;
+  statusText.textContent='';
+  try{
+    const bytes=Uint8Array.from(atob(archive),c=>c.charCodeAt(0));
+    const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    const data=await new Response(stream).arrayBuffer();
+    const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',data));
+    if(Array.from(hash,n=>n.toString(16).padStart(2,'0')).join('')!==sha256)throw Error('checksum');
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}));
+    link.download=file;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+  }catch(e){
+    statusText.textContent=e.message==='checksum'?'文件校验失败，已取消下载。':'请在本机用新版 Chrome 打开此文件，或直接使用试用包中的 NYC 目录。';
+  }finally{save.disabled=false}
+};
+show(0);
+</script>
+</html>

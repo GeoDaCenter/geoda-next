@@ -1,0 +1,58 @@
+"""Build a Web-only distribution from an existing Teaching Preview."""
+import hashlib
+import json
+import zipfile
+from pathlib import Path
+
+
+def write_zip(package, gallery, output):
+    web = package / "Web"
+    record = json.loads((package / "preview.json").read_bytes())
+    worker = (web / "offline.js").read_bytes()
+    header, manifest, *_ = worker.decode().splitlines()
+    if header != 'const BUILD_ID="' + record["webBuild"] + '";':
+        raise ValueError("Wrong Web build")
+    assets = json.loads(manifest.removeprefix("const ASSETS=").removesuffix(";"))
+    if len(assets) != record["offlineResources"] or "index.html" not in assets:
+        raise ValueError("Incomplete service worker manifest")
+    extras = {"NYC.html": gallery, "Chicago.gda": package / "Chicago.gda",
+              "tools.json": package / "tools.json", "offline.js": web / "offline.js"}
+    if assets.keys() & extras.keys():
+        raise ValueError("Duplicate Web resources")
+    with zipfile.ZipFile(output, "x", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as bundle:
+        for name, expected in assets.items():
+            if Path(name).is_absolute() or ".." in Path(name).parts:
+                raise ValueError(name)
+            data = (web / name).read_bytes()
+            if hashlib.sha256(data).hexdigest() != expected:
+                raise ValueError("Changed resource " + name)
+            bundle.writestr("Web/" + name, data)
+        checks = dict(assets)
+        for name, path in extras.items():
+            data = path.read_bytes()
+            checks[name] = hashlib.sha256(data).hexdigest()
+            if name == "Chicago.gda" and checks[name] != record["chicagoSHA256"]:
+                raise ValueError("Wrong Chicago project")
+            bundle.writestr("Web/" + name, data)
+        bundle.writestr("web-files.json", json.dumps(checks, indent=2))
+        bundle.write(package / "COPYING", "COPYING")
+        bundle.write(Path(__file__).with_name("web_launch.py"), "__main__.py")
+        bundle.writestr("README.txt", f"""GeoDa Next 0.1 Teaching Preview · Web
+
+用 Python 3.9 或更高版本直接运行压缩包，无需解压或安装第三方库。
+
+    python3 "{output.name}"
+
+Windows 可用 py -3 代替 python3。已解压时请在解压目录运行 python3 __main__.py。
+也可将 Web 目录单独放在支持 WebAssembly 的 HTTPS 静态站点上。
+
+请在支持 WebGPU 的 Chrome 中打开终端显示的本机地址，默认是 http://127.0.0.1:4173/ 。
+端口被占用时可在命令后加 --port 0，进度随浏览器和端口分别保存。
+服务仅监听本机，按 Ctrl+C 关闭。
+
+纽约项目集和截图位于 /NYC.html，芝加哥项目位于 /Chicago.gda。
+下载 .gda 后在应用中选择 Open → File 打开。文件包含数据和已保存的窗口。
+WebMCP 工具定义位于 /tools.json，供支持 WebMCP 的浏览器和可信客户端使用。
+选择在线底图会联网请求瓦片。项目集和本地数据可以断网使用。
+""")
+    print(output, len(checks), "served files")

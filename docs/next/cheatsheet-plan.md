@@ -18,6 +18,8 @@ Desktop 和 Web 使用同一组操作。[MCP 与 WebMCP](map-tools.md) 共用 18
 
 在本地构建 Desktop、Web 和原生 study 示例后，从 [GeoDa 纽约样本](https://geodacenter.github.io/data-and-lab/nyc/) 解压 `nyc.geojson`，运行 `node tests/integration/nyc-projects.cjs /path/to/nyc.geojson`。检查会校验原始文件、比较 Rust 与 Wasm 数值、核对教材分类，最后在新的 `runs/nyc-*/examples` 中生成并回读 6 个 DuckDB 项目。项目包含数据，重新打开无需配对源文件。生成含这组示例的试用包可用 `npm run package:teaching -- --occluded --nyc-geojson /path/to/nyc.geojson`。
 
+对含纽约示例的本地试用包，可用 `python3 -B tools/nyc-gallery.py dist/teaching-XXXXXXXX dist/NYC.html --web-zip dist/GeoDa-Web.zip` 导出独立项目集和浏览器版。包名以打包输出为准，目标文件使用新名称。项目集含 10 张真实窗口截图，可逐个下载 6 个项目。浏览器版可以直接用 `python3 dist/GeoDa-Web.zip` 启动，在支持 WebGPU 的 Chrome 中访问终端打印的地址。服务只提供包内清单中的静态资源，按 Ctrl+C 停止。
+
 ## 界面参照与本轮截图
 
 | 任务 | 旧版图示 | Next 实测 | 观察点 |
