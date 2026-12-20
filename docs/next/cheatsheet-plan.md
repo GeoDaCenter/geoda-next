@@ -8,13 +8,13 @@
 
 | 批次 | 本轮覆盖 | 接下来要验证或补齐 |
 |---|---|---|
-| 1 · 表格与窗口 | 属性表列出时间归属、缺失数和引用窗口。字段改名同步更新窗口。每层可单独撤销和重做，覆盖缺失值、类型转换和排序行键 | 完善跨图层切换后的窗口布局与字段依赖提示，覆盖合并表、计算器批量写入和独立类型转换预览 |
-| 2 · 时间与联动 | 测试 21 使用 Oaxaca 验证改组、两轴分别选年、时间播放器与跨期固定尺度。阻止破坏时间组的字段类型转换 | 对比多张时间地图的统一分类、跨期尺度及动画播放 |
-| 3 · 聚类与密度 | 测试 138 用 125 行数据，在 Desktop → Web → Desktop 往返 9 个窗口。验证树图 5 类切割、DBSCAN 角色、热图颜色、投影和带宽。测试 51、55 覆盖算法与刷选 | 补齐 HDBSCAN 状态恢复，核对重复坐标、不同距离单位和空组，跟踪旧版 HDBSCAN 与图 20.18 的差异 |
-| 4 · 制图与探索 | 测试 106 覆盖色带，18 覆盖表格和降维的部分操作 | 按下表逐个复核条件图、散点矩阵、地图图例与窗口级底图设置，比较同字段不同分类的并排地图 |
+| 1 · 表格与窗口 | 属性表支持类型转换预览、字段改名、单元格编辑和撤销重做。切换图层后恢复该层的窗口，图层名称相同也能区分。测试 57 检查 1,412 行日期转换，测试 138 往返两个图层 | 扩展计算器与合并写入的整列预览 |
+| 2 · 时间与联动 | 测试 21 验证 Oaxaca 的改组、分轴选年、时间播放、固定尺度和固定断点。纽约三个年份使用同一组自定义断点 | 比较不同时间组的缺期处理和输出 |
+| 3 · 聚类与密度 | 测试 138 在 125 行图层恢复 10 个窗口，包括层次树、DBSCAN、HDBSCAN 凝聚树和热图。测试 94 检查反向搜索时同一组的色带和改变归属的边界点 | 核对重复坐标和距离单位，继续追踪旧版 HDBSCAN 与图 20.18 的差异 |
+| 4 · 制图与探索 | 测试 138 在 Guerry 图层另存散点矩阵与条件地图。测试 141 覆盖每张独立地图的配色、底图、固定分级和后台接口 | 补齐气泡图、平行坐标图和 3D 散点图的项目恢复 |
 | 5 · 空间统计与区域划分 | 沿用两卷章节记录，入口列在下表 | 先核对权重和孤立点，再验收 Moran、LISA、空间聚类、回归。比较随机种子、显著性、分类成员与导出字段 |
 
-每批都要在 Desktop 和 Web 走同一组操作。操作接口沿用现有地图工具的共享命令层，依次增加列出窗口、按窗口 ID 设置变量、编辑指定行键和字段、设置时间组和聚类参数。MCP 与 WebMCP 返回实际字段、选区行键和分类计数。窗口已关闭、数据版本过期或值无效时拒绝写入，并验证项目内容保持原样。这些新增接口待实现。
+Desktop 和 Web 使用同一组操作。[MCP 与 WebMCP](map-tools.md) 共用 17 个工具定义，覆盖工作区查询、图层切换、表格读写和类型转换、时间组、地图以及独立窗口。操作后读取实际字段、选区行键和分类计数。测试 141 检查失效窗口、过期版本和错误参数不会改动现有视图。通过 `npm run test:book -- --ui-occluded` 可连续执行计算与双端交互检查。此模式不测量可见窗口的帧率。
 
 ## 界面参照与本轮截图
 
@@ -24,6 +24,10 @@
 | 表格 | [右键菜单](https://lanselin.github.io/introbook_vol1/pics/pics02/02_16_table_options.png) · [变量属性](https://lanselin.github.io/introbook_vol1/pics/pics02/02_17_variableprops.png) | [字段依赖与改名](results/preview-views/properties.png) · [桌面列头](results/preview-views/table138.png) · [Web 单元格编辑](results/preview-views/inline-web.png) | 选择记录按行键保持，排序后仍指向同一行 |
 | 时间 | [Time Editor](https://geodacenter.github.io/workbook/3c_spacetime/pics3c/1_477_time_editor_interface.png) | [三栏与已有分组](results/preview-views/editor21.png) · [Web 字段类型保护](results/preview-views/group-protection.png) | 选已有组再编辑，核对时间次序、标签与列名 |
 | 跨期散点图 | [原版分轴选年](https://geodacenter.github.io/workbook/3c_spacetime/pics3c/6_508_scatplotvars.png) | [选择时期](results/preview-views/timesettings21.png) · [跨期比较](results/preview-views/lagged21.png) | X 固定为 2010 年，Y 从 2000 切至 2020 年，22 个选中点和轴范围保持不变 |
+| 散点矩阵 | [Scatter Plot Matrix](https://geodacenter.github.io/workbook/2b_eda_multi/lab2b.html#scatter-plot-matrix) | [纽约四变量矩阵](results/preview-views/nyc-matrix.png) · [图例联动](results/preview-views/nyc-linked.png) | 12 个有方向的散点图，4 个对角线直方图。选中 3 个低租金离群区 |
+| 条件图 | [Conditional Scatter Plot](https://geodacenter.github.io/workbook/2b_eda_multi/lab2b.html#creating-conditional-scatter-plots) | [条件散点图](results/preview-views/nyc-scatter.png) | 水平和垂直各 3 组，9 格合计 55 个观测值 |
+| 跨期地图 | [Space and Time](https://geodacenter.github.io/workbook/3c_spacetime/lab3c.html) | [统一断点](results/preview-views/nyc-periods.png) | 2002、2005 和 2008 年使用同一组 2、2.5、2.8、3 断点 |
+| 独立底图 | [Mapping](https://geodacenter.github.io/workbook/3a_mapping/lab3a.html) | [只用本地数据](results/preview-views/nyc-local.png) · [两种矢量主题](results/preview-views/nyc-vector.png) | 同一区域的 5 个选中记录在两图同步，重开项目时均暂停联网 |
 | 层次聚类 | [Dendrogram](https://geodacenter.github.io/workbook/7b_clusters_2/pics7b/5_049_dendrogram5.png) | [树状图与切割线](results/preview-views/dendrogram55.png) | 拖动切割线，再点 Summary。切到 8 组时合计 77 行 |
 | DBSCAN | [设置](https://geodacenter.github.io/workbook/99_density/pics9b/55_dbscan_settings.png) · [图例](https://geodacenter.github.io/workbook/99_density/pics9b/44_liq_default.png) | [噪声与分类地图](results/preview-views/dbscan-noise51.png) | 9 点样例分成 6 个聚类成员和 3 个噪声点，点击图例联动刷选 |
 | 热图 | [Heat Map](https://geodacenter.github.io/workbook/99_density/pics9b/55_default_heatmap.png) | [带宽调整后](results/preview-views/heat-uniform51.png) | 在 Heat Map 菜单拖动带宽，核对数值与覆盖半径 |
@@ -31,6 +35,8 @@
 [ItalyBanks 联动截图](results/preview-views/banks-preview.png)使用 261 条记录。DBSCAN 以 XKM 和 YKM 为输入，原始单位下 ε 为 50，MinPts 为 8，得到 10 组和 38 个噪声点。选择第一组的 110 条记录，热图使用 COORD_X、COORD_Y 和 73,000 米带宽。保存后在 Web 打开，检查两图与 5 组 Ward 树图的联动选区。
 
 [Web 重开桌面项目后的树状图和热图](results/preview-views/web-roundtrip.png)使用 125 行测试数据。项目恢复 9 个窗口，截图保留其中两个并排，展开树图，将热图透明度调到 0.65。测试在调整前检查了切割组数、分类显示、投影、带宽、颜色和选区。
+
+纽约示例使用 [GeoDa Data and Lab 的 NYC 样本](https://geodacenter.github.io/data-and-lab/nyc/)。条件地图的横向变量为 `forhis08`，纵向为 `hhsiz08`。按 1.5 倍四分位距为 `rent2008` 分级，各组数量是 3、4、15、19、8、6。独立地图的在线瓦片来自 OpenFreeMap、OpenMapTiles 和 OpenStreetMap 贡献者。
 
 ## 图标链接索引
 

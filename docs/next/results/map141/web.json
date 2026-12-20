@@ -19,5 +19,78 @@
     "bright": "ready",
     "dark": "ready"
   },
-  "fallback": true
+  "fallback": true,
+  "workspace": {
+    "counts": [
+      3,
+      18,
+      49,
+      105,
+      395
+    ],
+    "invalidIntegers": 569,
+    "matrix": {
+      "cells": 6,
+      "fitted": 6,
+      "curves": 6
+    },
+    "conditional": {
+      "rows": 3,
+      "cols": 3,
+      "counts": [
+        2,
+        29,
+        159,
+        29,
+        130,
+        31,
+        159,
+        31,
+        0
+      ]
+    },
+    "db": {
+      "counts": [
+        110,
+        22,
+        16,
+        15,
+        14,
+        11,
+        11,
+        10,
+        8,
+        6
+      ],
+      "noise": 38
+    },
+    "ward": {
+      "counts": [
+        48,
+        93,
+        64,
+        37,
+        19
+      ]
+    },
+    "hdb": {
+      "counts": [
+        68,
+        42,
+        24,
+        20,
+        17,
+        13,
+        11,
+        8,
+        7
+      ],
+      "noise": 51
+    },
+    "heat": {
+      "bandwidth": 73000,
+      "automaticBandwidth": 124659.9812053089,
+      "peak": 60
+    }
+  }
 }
