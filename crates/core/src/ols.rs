@@ -62,19 +62,82 @@ pub(super) fn factor(columns: &mut [Vec<f64>]) -> Result<(), String> {
     Ok(())
 }
 
-// Solve R b = rhs, then undo predictor scaling and centering. For the
-// intercept, means[0] is zero and scales[0] is the norm of the column of ones.
-pub(super) fn solve(r: &[Vec<f64>], rhs: &mut [f64], means: &[f64], scales: &[f64]) {
+pub(super) fn back_substitute(r: &[Vec<f64>], rhs: &mut [f64]) {
     for j in (0..rhs.len()).rev() {
         for k in j + 1..rhs.len() {
             rhs[j] -= r[k][j] * rhs[k];
         }
         rhs[j] /= r[j][j];
     }
+}
+
+// Solve R b = rhs, then undo predictor scaling and centering. For the
+// intercept, means[0] is zero and scales[0] is the norm of the column of ones.
+fn solve(r: &[Vec<f64>], rhs: &mut [f64], means: &[f64], scales: &[f64]) {
+    back_substitute(r, rhs);
     for (b, s) in rhs.iter_mut().zip(scales) {
         *b /= s;
     }
     rhs[0] -= rhs.iter().zip(means).map(|(b, m)| b * m).sum::<f64>();
+}
+
+/// One Householder factorization for the compact OLS API, diagnostics, and
+/// filtered spatial fits. Callers choose the response scaling and how to
+/// accumulate the rotated residuals to retain their numerical conventions.
+pub(super) struct Qr {
+    columns: Vec<Vec<f64>>,
+    means: Vec<f64>,
+    scales: Vec<f64>,
+}
+
+impl Qr {
+    pub(super) fn fit(
+        predictors: impl Iterator<Item = Result<(Vec<f64>, f64, f64), String>>,
+        response: Vec<f64>,
+        residual_summary: impl FnOnce(&[f64]) -> f64,
+    ) -> Result<(Self, Vec<f64>, f64), String> {
+        let n = response.len();
+        let root = (n as f64).sqrt();
+        let mut columns = vec![vec![1. / root; n]];
+        let mut means = vec![0.];
+        let mut scales = vec![root];
+        for predictor in predictors {
+            let (col, mean, scale) = predictor?;
+            debug_assert_eq!(col.len(), n);
+            columns.push(col);
+            means.push(mean);
+            scales.push(scale);
+        }
+        columns.push(response);
+        factor(&mut columns)?;
+        let mut beta = columns.pop().unwrap();
+        let p = columns.len();
+        let summary = residual_summary(&beta[p..]);
+        beta.truncate(p);
+        solve(&columns, &mut beta, &means, &scales);
+        Ok((
+            Self {
+                columns,
+                means,
+                scales,
+            },
+            beta,
+            summary,
+        ))
+    }
+
+    /// Visit columns of the inverse triangular factor in original predictor
+    /// units without storing a dense inverse or forming normal equations.
+    pub(super) fn inverse_columns(&self, mut visit: impl FnMut(&mut [f64])) {
+        let p = self.columns.len();
+        let mut unit = vec![0.; p];
+        for j in 0..p {
+            unit.fill(0.);
+            unit[j] = 1.;
+            solve(&self.columns, &mut unit, &self.means, &self.scales);
+            visit(&mut unit);
+        }
+    }
 }
 
 pub fn fit(ds: &Dataset, y: &str, x: &[String]) -> Result<Value, String> {
@@ -86,25 +149,11 @@ pub fn fit(ds: &Dataset, y: &str, x: &[String]) -> Result<Value, String> {
     if x.len() > ds.columns.len() || x.iter().enumerate().any(|(i, name)| x[..i].contains(name)) {
         return Err("Duplicate or invalid predictors".into());
     }
-    let root_n = (n as f64).sqrt();
-    let mut columns = vec![vec![1. / root_n; n]];
-    let mut means = vec![0.];
-    let mut scales = vec![root_n];
-    for name in x {
-        let (col, mean, scale) = normalized(ds, name)?;
-        columns.push(col);
-        means.push(mean);
-        scales.push(scale);
-    }
     let (outcome, mean, scale) = normalized(ds, y)?;
-    columns.push(outcome);
-    factor(&mut columns)?;
-    let mut beta = columns.pop().unwrap();
-    let residual = norm(&beta[p..]);
+    let (qr, mut beta, residual) =
+        Qr::fit(x.iter().map(|name| normalized(ds, name)), outcome, norm)?;
     let sse = (residual * scale).powi(2);
     let r2 = (1. - residual * residual).clamp(0., 1.);
-    beta.truncate(p);
-    solve(&columns, &mut beta, &means, &scales);
     for b in &mut beta {
         *b *= scale;
     }
@@ -114,15 +163,11 @@ pub fn fit(ds: &Dataset, y: &str, x: &[String]) -> Result<Value, String> {
     // triangular solves without forming the normal equations or a dense inverse.
     let sigma = (sse / (n - p) as f64).sqrt();
     let mut se = vec![0.0f64; p];
-    let mut unit = vec![0.; p];
-    for j in 0..p {
-        unit.fill(0.);
-        unit[j] = 1.;
-        solve(&columns, &mut unit, &means, &scales);
-        for (s, b) in se.iter_mut().zip(&unit) {
+    qr.inverse_columns(|unit| {
+        for (s, b) in se.iter_mut().zip(unit.iter()) {
             *s = s.hypot(sigma * b);
         }
-    }
+    });
     if !sse.is_finite() || !r2.is_finite() || beta.iter().chain(&se).any(|b| !b.is_finite()) {
         return Err("OLS result outside supported numeric range".into());
     }

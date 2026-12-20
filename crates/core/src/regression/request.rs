@@ -1,0 +1,120 @@
+//! Shared model classification and validated inputs for regression estimators.
+//! This module preserves the current row domain and weight restrictions.
+use crate::{dataset::Dataset, weights::Weights};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Model {
+    Ols,
+    Lag,
+    Error,
+}
+impl Model {
+    pub fn parse(value: &str) -> Result<Self, String> {
+        match value {
+            "ols" => Ok(Self::Ols),
+            "lag" => Ok(Self::Lag),
+            "error" => Ok(Self::Error),
+            _ => Err("Choose ols, lag or error".into()),
+        }
+    }
+    pub fn is_ml(self) -> bool {
+        self != Self::Ols
+    }
+}
+
+/// Host-neutral input. Use the public fit adapter for the legacy string API.
+pub struct Request<'a> {
+    pub model: Model,
+    pub y: &'a str,
+    pub x: &'a [String],
+    pub weights: Option<&'a Weights>,
+}
+
+pub(super) struct Prepared<'a> {
+    pub weights: Option<&'a Weights>,
+    pub n: usize,
+    pub k: usize,
+    pub links: usize,
+    pub outcome: Vec<f64>,
+    pub design: Vec<Vec<f64>>,
+}
+
+fn validate(ds: &Dataset, w: &Weights, ml: bool) -> Result<(), String> {
+    let n = ds.keys.len();
+    if w.keys != ds.keys || w.neighbors.len() != n {
+        return Err("Spatial weights must match the current row keys and order".into());
+    }
+    for (i, row) in w.neighbors.iter().enumerate() {
+        if row.is_empty() {
+            return Err("Regression weights must have no isolated observations".into());
+        }
+        if row.windows(2).any(|p| p[0] >= p[1]) || row.iter().any(|&j| j >= n || i == j) {
+            return Err("Invalid or duplicated spatial link".into());
+        }
+        if ml
+            && row
+                .iter()
+                .any(|&j| w.neighbors[j].binary_search(&i).is_err())
+        {
+            return Err(
+                "Spatial ML requires symmetric adjacency before row standardization".into(),
+            );
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn prepare<'a>(ds: &Dataset, request: &Request<'a>) -> Result<Prepared<'a>, String> {
+    let Request {
+        weights,
+        model,
+        y,
+        x,
+    } = *request;
+    let n = ds.keys.len();
+    let k = x.len() + 1;
+    let ml = model.is_ml();
+    if x.is_empty()
+        || x.len() > 16
+        || x.iter()
+            .enumerate()
+            .any(|(i, c)| c == y || x[..i].contains(c))
+    {
+        return Err("Select 1 to 16 distinct predictors, excluding the dependent variable".into());
+    }
+    if n <= k + usize::from(ml) {
+        return Err("Not enough observations for residual degrees of freedom".into());
+    }
+    if n.saturating_mul(k) > 2_000_000 {
+        return Err("Regression exceeds 2 million design cells".into());
+    }
+    if let Some(w) = weights {
+        validate(ds, w, ml)?;
+    } else if ml {
+        return Err("Spatial ML requires weights".into());
+    }
+    let links = weights
+        .map(|w| w.neighbors.iter().map(Vec::len).sum::<usize>())
+        .unwrap_or(0);
+    let read = |name: &str| -> Result<Vec<f64>, String> {
+        let col = ds.numeric(name);
+        if col.len() != n || !col.iter().all(|v| v.is_finite()) {
+            return Err(format!("Expected a complete numeric column: {name}"));
+        }
+        Ok(col)
+    };
+    let outcome = read(y)?;
+    let mut design = vec![vec![1.; n]];
+    for col in x {
+        design.push(read(col)?);
+    }
+    Ok(Prepared {
+        weights,
+        n,
+        k,
+        links,
+        outcome,
+        design,
+    })
+}

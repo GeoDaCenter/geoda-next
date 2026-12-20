@@ -1,0 +1,14 @@
+{
+  "atol": 1e-8,
+  "rtol": 1e-6,
+  "observation_atol": {"ols": 1e-8, "lag": 0.01, "error": 0.01},
+  "classic_atol": {
+    "Crm_prs.error.beta[1]": 2e-5,
+    "Crm_prs.error.stat[1]": 3e-7,
+    "Crm_prs.ols.p[1]": 1.5e-6,
+    "Crm_prs.lag.p[0]": 2e-7,
+    "medinc.lag.p[3]": 2e-7,
+    "med_rent.lag.p[2]": 2e-7,
+    "med_rent.ols.moran.p": 5e-8
+  }
+}

@@ -1,0 +1,10 @@
+//! Build the native numerical gate as a standalone WebAssembly module.
+use geoda_plot_core::{dataset, study, weights};
+#[path = "../src/regression/baseline.rs"]
+mod baseline;
+
+#[no_mangle]
+pub extern "C" fn regression_baseline() -> u32 {
+    baseline::check_multimodal();
+    baseline::run()
+}

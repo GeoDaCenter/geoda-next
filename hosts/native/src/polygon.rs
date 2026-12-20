@@ -222,8 +222,7 @@ pub fn active_opacity(d: &Data) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::Layer;
-    use geoda_plot_core::dataset::Dataset;
+    use geoda_plot_core::{dataset::Dataset, project::Edit};
 
     const LAYOUT: Layout = Layout {
         size: [24.; 2],
@@ -241,6 +240,20 @@ mod tests {
         data
     }
 
+    fn add_inactive(active: &mut Data, layer: Data, opacity: f32) {
+        let index = active.active();
+        active.add(layer).unwrap();
+        active.layers.last_mut().unwrap().opacity = opacity;
+        active
+            .edit(Edit {
+                action: "activate".into(),
+                index,
+                value: serde_json::Value::Null,
+            })
+            .unwrap();
+        assert_eq!(active.active(), index);
+    }
+
     #[test]
     fn point_radius_and_outlines_on_transparent_fill() {
         let mut active = sample([255, 0, 0]);
@@ -252,11 +265,7 @@ mod tests {
             boundary: false,
             radius: Some(8),
         });
-        active.layers.push(Layer {
-            data: Some(Box::new(points)),
-            visible: true,
-            opacity: 0.,
-        });
+        add_inactive(&mut active, points, 0.);
         let mut bg = Pixmap::new(24, 24).unwrap();
         let ring = composite(&mut bg, &active, LAYOUT, 1.).unwrap();
         assert_eq!(ring.pixel(12, 12).unwrap().alpha(), 0);
@@ -269,21 +278,10 @@ mod tests {
 
     #[test]
     fn inactive_order_visibility_and_group_opacity() {
-        let mut active = sample([0, 255, 0]);
-        active.layers[0].opacity = 0.25;
-        active.layers.insert(
-            0,
-            Layer {
-                data: Some(Box::new(sample([255, 0, 0]))),
-                visible: true,
-                opacity: 1.,
-            },
-        );
-        active.layers.push(Layer {
-            data: Some(Box::new(sample([0, 0, 255]))),
-            visible: true,
-            opacity: 0.5,
-        });
+        let mut active = sample([255, 0, 0]);
+        active.add(sample([0, 255, 0])).unwrap();
+        active.layers[1].opacity = 0.25;
+        add_inactive(&mut active, sample([0, 0, 255]), 0.5);
         let mut bg = Pixmap::new(24, 24).unwrap();
         let upper = composite(&mut bg, &active, LAYOUT, 1.).unwrap();
         assert_eq!(active_opacity(&active), 0.25);

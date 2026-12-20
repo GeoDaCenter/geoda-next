@@ -25,6 +25,12 @@ fn vertex(p: [f64; 2]) -> [u64; 2] {
 }
 
 impl Weights {
+    /// Binary adjacency in source row order. Rows contain sorted column indices.
+    /// This does not represent general-valued or transformed spatial weights.
+    pub fn neighbors(&self) -> &[Vec<usize>] {
+        &self.neighbors
+    }
+
     pub fn build(ds: &Dataset, kind: Contiguity) -> Result<Self, String> {
         if ds.keys.is_empty() || ds.keys.len() != ds.geometries.len() {
             return Err("Expected one polygon geometry per row".into());

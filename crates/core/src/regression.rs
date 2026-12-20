@@ -1,12 +1,16 @@
 //! Univariate regressions in source row order. Spatial ML profiles a Gaussian
 //! likelihood on the stable interval (-1,1) of a row-standardized graph.
 //! Estimation uses deterministic QR and profile scores on both hosts.
+pub mod csr;
+use csr::SparseRows;
+mod request;
 mod sparse;
 use crate::{
     dataset::Dataset,
-    ols::{center_scale, factor, norm, solve},
+    ols::{center_scale, norm, Qr},
     weights::Weights,
 };
+pub use request::{Model, Request};
 use serde_json::{json, Value};
 use std::f64::consts::TAU;
 type Matrix = Vec<Vec<f64>>;
@@ -25,22 +29,6 @@ fn linear(x: &[Vec<f64>], beta: &[f64]) -> Vec<f64> {
     }
     y
 }
-fn lag(w: &Weights, y: &[f64]) -> Vec<f64> {
-    w.neighbors
-        .iter()
-        .map(|row| row.iter().map(|&j| y[j]).sum::<f64>() / row.len() as f64)
-        .collect()
-}
-fn transpose_lag(w: &Weights, y: &[f64]) -> Vec<f64> {
-    let mut t = vec![0.; y.len()];
-    for (row, v) in w.neighbors.iter().zip(y) {
-        for &j in row {
-            t[j] += v / row.len() as f64;
-        }
-    }
-    t
-}
-
 // Right tails. Positive gamma arguments only. Move away from zero before
 // evaluating the Stirling expansion. Use a continued fraction for small tails
 // to avoid subtracting nearly equal probabilities.
@@ -160,24 +148,14 @@ fn qr(x: &[Vec<f64>], y: &[f64], details: Details) -> Result<Fit, String> {
     let n = y.len();
     let k = x.len();
     debug_assert!(n >= k && x[0][0] != 0. && x[0].iter().all(|v| *v == x[0][0]));
-    let root = (n as f64).sqrt();
-    let mut means = vec![0.; k];
-    let mut scales = vec![0.; k];
-    scales[0] = root;
-    let mut columns = vec![vec![1. / root; n]];
-    for j in 1..k {
-        let (col, mean, scale) = center_scale(x[j].clone(), "a predictor")?;
-        means[j] = mean;
-        scales[j] = scale;
-        columns.push(col);
-    }
     let mean = y[0] + y.iter().map(|v| v - y[0]).sum::<f64>() / n as f64;
-    columns.push(y.iter().map(|a| a - mean).collect());
-    factor(&mut columns)?;
-    let mut beta = columns.pop().unwrap();
-    let sse = dot(&beta[k..], &beta[k..]);
-    beta.truncate(k);
-    solve(&columns, &mut beta, &means, &scales);
+    let (qr, mut beta, sse) = Qr::fit(
+        x[1..]
+            .iter()
+            .map(|col| center_scale(col.clone(), "a predictor")),
+        y.iter().map(|a| a - mean).collect(),
+        |r| dot(r, r),
+    )?;
     beta[0] = (beta[0] + mean) / x[0][0];
     let residual = minus(y, 1., &linear(x, &beta));
     if !sse.is_finite() || !residual.iter().all(|v| v.is_finite()) {
@@ -186,19 +164,15 @@ fn qr(x: &[Vec<f64>], y: &[f64], details: Details) -> Result<Fit, String> {
     let mut diag = vec![0.; k];
     let mut basis = vec![];
     if details != Details::FitOnly {
-        let mut unit = vec![0.; k];
-        for j in 0..k {
-            unit.fill(0.);
-            unit[j] = 1.;
-            solve(&columns, &mut unit, &means, &scales);
+        qr.inverse_columns(|unit| {
             unit[0] /= x[0][0];
-            for (d, b) in diag.iter_mut().zip(&unit) {
+            for (d, b) in diag.iter_mut().zip(unit.iter()) {
                 *d += b * b;
             }
             if details == Details::SpatialOls {
-                basis.push(linear(x, &unit));
+                basis.push(linear(x, unit));
             }
-        }
+        });
     }
     Ok(Fit {
         beta,
@@ -336,8 +310,8 @@ struct Spatial {
 fn spatial(x: &[Vec<f64>], y: &[f64], w: &Weights, sar: bool) -> Result<Spatial, String> {
     let n = y.len();
     let dense = (n <= 512).then(|| Spectrum::new(symmetric(w)));
-    let wy = lag(w, y);
-    let wx: Matrix = x.iter().map(|c| lag(w, c)).collect();
+    let wy = w.lag_vector(y);
+    let wx: Matrix = x.iter().map(|c| w.lag_vector(c)).collect();
     let filter = |r: f64| -> Matrix {
         if sar {
             x.to_vec()
@@ -592,8 +566,8 @@ fn dependence(w: &Weights, y: &[f64], f: &Fit, fitted: &[f64], out: &mut Vec<Val
     let k = f.beta.len();
     let v = f.sse / n as f64;
     let df = (n - k) as f64;
-    let err = dot(&f.residual, &lag(w, &f.residual)) / v;
-    let sar = dot(&f.residual, &lag(w, y)) / v;
+    let err = dot(&f.residual, &w.lag_vector(&f.residual)) / v;
+    let sar = dot(&f.residual, &w.lag_vector(y)) / v;
     let mut t = 0.;
     for (i, row) in w.neighbors.iter().enumerate() {
         let wij = 1. / row.len() as f64;
@@ -612,8 +586,8 @@ fn dependence(w: &Weights, y: &[f64], f: &Fit, fitted: &[f64], out: &mut Vec<Val
     let mut a = vec![];
     let mut b = 0.;
     for q in &f.basis {
-        let wx = lag(w, q);
-        let wtx = transpose_lag(w, q);
+        let wx = w.lag_vector(q);
+        let wtx = w.transpose_lag(q);
         b += wx
             .iter()
             .zip(&wtx)
@@ -631,7 +605,7 @@ fn dependence(w: &Weights, y: &[f64], f: &Fit, fitted: &[f64], out: &mut Vec<Val
         let z = (value + trace / df) / variance.sqrt();
         out.push(json!({"id":"moran","name":"Moran’s I (error)","value":value,"df":null,"stat":z,"p":chi(z*z,1)}));
     }
-    let mut projected = lag(w, fitted);
+    let mut projected = w.lag_vector(fitted);
     for q in &f.basis {
         let c = dot(&projected, q);
         for (a, b) in projected.iter_mut().zip(q) {
@@ -664,31 +638,6 @@ fn dependence(w: &Weights, y: &[f64], f: &Fit, fitted: &[f64], out: &mut Vec<Val
         ));
     }
 }
-fn validate(ds: &Dataset, w: &Weights, ml: bool) -> Result<(), String> {
-    let n = ds.keys.len();
-    if w.keys != ds.keys || w.neighbors.len() != n {
-        return Err("Spatial weights must match the current row keys and order".into());
-    }
-    for (i, row) in w.neighbors.iter().enumerate() {
-        if row.is_empty() {
-            return Err("Regression weights must have no isolated observations".into());
-        }
-        if row.windows(2).any(|p| p[0] >= p[1]) || row.iter().any(|&j| j >= n || i == j) {
-            return Err("Invalid or duplicated spatial link".into());
-        }
-        if ml
-            && row
-                .iter()
-                .any(|&j| w.neighbors[j].binary_search(&i).is_err())
-        {
-            return Err(
-                "Spatial ML requires symmetric adjacency before row standardization".into(),
-            );
-        }
-    }
-    Ok(())
-}
-
 /// Run the three GeoDa regression models on a common complete-case sample.
 /// Reject missing data rather than silently changing the row domain.
 pub fn fit(
@@ -698,47 +647,57 @@ pub fn fit(
     y: &str,
     x: &[String],
 ) -> Result<Value, String> {
-    let n = ds.keys.len();
-    let k = x.len() + 1;
-    let ml = match model {
-        "ols" => false,
-        "lag" | "error" => true,
-        _ => return Err("Choose ols, lag or error".into()),
+    let request = Request {
+        model: Model::parse(model)?,
+        weights,
+        y,
+        x,
     };
-    if x.is_empty()
-        || x.len() > 16
-        || x.iter()
-            .enumerate()
-            .any(|(i, c)| c == y || x[..i].contains(c))
-    {
-        return Err("Select 1 to 16 distinct predictors, excluding the dependent variable".into());
-    }
-    if n <= k + usize::from(ml) {
-        return Err("Not enough observations for residual degrees of freedom".into());
-    }
-    if n.saturating_mul(k) > 2_000_000 {
-        return Err("Regression exceeds 2 million design cells".into());
-    }
-    if let Some(w) = weights {
-        validate(ds, w, ml)?;
-    } else if ml {
-        return Err("Spatial ML requires weights".into());
-    }
-    let links = weights
-        .map(|w| w.neighbors.iter().map(Vec::len).sum::<usize>())
-        .unwrap_or(0);
-    let read = |name: &str| -> Result<Vec<f64>, String> {
-        let col = ds.numeric(name);
-        if col.len() != n || !col.iter().all(|v| v.is_finite()) {
-            return Err(format!("Expected a complete numeric column: {name}"));
-        }
-        Ok(col)
-    };
-    let outcome = read(y)?;
-    let mut design = vec![vec![1.; n]];
-    for col in x {
-        design.push(read(col)?);
-    }
+    serde_json::to_value(estimate(ds, request)?).map_err(|err| err.to_string())
+}
+
+/// Coefficients follow names. Observation arrays follow the source row order.
+/// Spatial residuals are innovations, whereas pred_error is y minus fitted.
+#[derive(Debug, serde::Serialize)]
+pub struct Estimates {
+    pub model: Model,
+    pub solver: Value,
+    pub n: usize,
+    pub df: usize,
+    pub links: usize,
+    pub y: String,
+    pub x: Vec<String>,
+    pub names: Vec<String>,
+    pub beta: Vec<f64>,
+    pub se: Vec<f64>,
+    pub stat: Vec<f64>,
+    pub p: Vec<f64>,
+    pub fitted: Vec<f64>,
+    pub pred_error: Vec<f64>,
+    pub residuals: Vec<f64>,
+    pub sse: f64,
+    pub sigma2: f64,
+    pub ml_sigma2: f64,
+    pub r2: f64,
+    pub adjusted_r2: f64,
+    pub loglik: f64,
+    pub aic: f64,
+    pub bic: f64,
+    pub condition: Option<f64>,
+    pub diagnostics: Vec<Value>,
+}
+
+pub fn estimate(ds: &Dataset, request: Request<'_>) -> Result<Estimates, String> {
+    let request::Prepared {
+        weights,
+        n,
+        k,
+        links,
+        design,
+        outcome,
+    } = request::prepare(ds, &request)?;
+    let Request { model, x, y, .. } = request;
+    let ml = model.is_ml();
     let nf = n as f64;
     let mean = outcome[0] + outcome.iter().map(|v| v - outcome[0]).sum::<f64>() / nf;
     let tss = outcome.iter().map(|v| (v - mean).powi(2)).sum::<f64>();
@@ -761,12 +720,17 @@ pub fn fit(
     names.extend_from_slice(x);
     // GeoDa counts rho as an explanatory variable, lambda as a covariance
     // parameter. This affects AIC, Schwarz criterion and residual df.
-    let p = k + usize::from(model == "lag");
+    let p = k + usize::from(model == Model::Lag);
     let df = n - p;
     let ols_ll = likelihood(n, base.sse);
     let (f, loglik, se, fitted, solver) = if ml {
-        let result = spatial(&design, &outcome, weights.unwrap(), model == "lag")?;
-        names.push(if model == "lag" {
+        let result = spatial(
+            &design,
+            &outcome,
+            weights.ok_or("Spatial ML requires weights")?,
+            model == Model::Lag,
+        )?;
+        names.push(if model == Model::Lag {
             format!("W_{y}")
         } else {
             "lambda".to_owned()
@@ -856,14 +820,37 @@ pub fn fit(
     }
     let r2 = (1. - f.sse / tss).clamp(0., 1.);
     let sigma2 = f.sse / if ml { nf } else { d };
-    Ok(json!({
-        "solver":solver,"model":model,"n":n,"x":x,"y":y,"names":names,"beta":f.beta,"se":se,"stat":stat,"p":prob,
-        "fitted":fitted,"pred_error":pred_error,"residuals":f.residual,"sse":f.sse,
-        "r2":r2,"adjusted_r2":1.-(1.-r2)*(nf-1.)/d,"sigma2":sigma2,"ml_sigma2":f.sse/nf,
-        "loglik":loglik,"aic":2.*(p as f64-loglik),"bic":nf.ln()*p as f64-2.*loglik,
-        "df":df,"links":links,"condition":condition(&design),"diagnostics":diagnostics
-    }))
+    Ok(Estimates {
+        solver,
+        model,
+        n,
+        df,
+        links,
+        x: x.to_vec(),
+        y: y.to_owned(),
+        names,
+        beta: f.beta,
+        se,
+        stat,
+        p: prob,
+        fitted,
+        pred_error,
+        residuals: f.residual,
+        sse: f.sse,
+        r2,
+        adjusted_r2: 1. - (1. - r2) * (nf - 1.) / d,
+        sigma2,
+        ml_sigma2: f.sse / nf,
+        loglik,
+        aic: 2. * (p as f64 - loglik),
+        bic: nf.ln() * p as f64 - 2. * loglik,
+        condition: condition(&design),
+        diagnostics,
+    })
 }
+#[cfg(test)]
+mod baseline;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -905,7 +892,11 @@ mod tests {
             let filtered = if model == "ols" {
                 error.clone()
             } else {
-                minus(&error, out["beta"][3].as_f64().unwrap(), &lag(&w, &error))
+                minus(
+                    &error,
+                    out["beta"][3].as_f64().unwrap(),
+                    &w.lag_vector(&error),
+                )
             };
             for i in 0..77 {
                 assert!((predicted[i] + error[i] - observed[i]).abs() < 1e-8);
@@ -967,6 +958,22 @@ mod tests {
         let cols = ["x".into()];
         assert!(fit(&ds, None, "ols", "y", &cols).is_ok());
         assert!(fit(&ds, None, "lag", "y", &cols).is_err());
+        assert!(fit(&ds, None, "error", "y", &cols).is_err());
+        assert!(fit(&ds, None, "gm_lag", "y", &cols).is_err());
+        let typed = estimate(
+            &ds,
+            Request {
+                model: Model::Ols,
+                y: "y",
+                x: &cols,
+                weights: None,
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            serde_json::to_value(typed).unwrap(),
+            fit(&ds, None, "ols", "y", &cols).unwrap()
+        );
         let mut w = Weights {
             keys: ds.keys.clone(),
             neighbors: vec![vec![1], vec![2], vec![3], vec![4], vec![0]],

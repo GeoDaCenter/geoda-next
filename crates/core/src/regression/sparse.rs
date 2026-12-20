@@ -1,18 +1,12 @@
 //! Matrix-free spatial ML. W is row-standardized, with symmetric binary
 //! support. Its similarity to a real symmetric contraction gives a Chebyshev
 //! trace expansion, and makes I-rW positive definite in the degree metric.
-use super::{dot, lag, minus, Matrix, Weights};
+use super::{dot, minus, Matrix, SparseRows, Weights};
 use serde_json::{json, Value};
 
 const ORDER: usize = 48;
 
 type Moments = [f64; ORDER + 1];
-
-fn apply(w: &Weights, x: &[f64], out: &mut [f64]) {
-    for (v, row) in out.iter_mut().zip(&w.neighbors) {
-        *v = row.iter().map(|&j| x[j]).sum::<f64>() / row.len() as f64;
-    }
-}
 
 // Sparse rows e_i'W^j, j=1,2,3. Recover powers up to 6 by reversibility,
 // D_i W^k_ij = D_j W^k_ji. Also accumulate the Frobenius Gram of the
@@ -163,10 +157,10 @@ impl Sparse {
         for _ in 0..samples {
             let z = signs(n, &mut seed);
             let mut prev = z.clone();
-            let mut v = lag(w, &z);
+            let mut v = w.lag_vector(&z);
             let mut moments = walks.moments;
             for k in 2..=ORDER {
-                apply(w, &v, &mut tmp);
+                w.apply(&v, &mut tmp);
                 for (x, y) in tmp.iter_mut().zip(&prev) {
                     *x = 2. * *x - y;
                 }
@@ -247,9 +241,9 @@ impl Sparse {
         for _ in &self.probes {
             let z = signs(w.neighbors.len(), &mut seed);
             let h = cg.influence(w, &z, r)?;
-            let mut p = lag(w, &z);
+            let mut p = w.lag_vector(&z);
             for _ in 1..self.walks.depth {
-                p = lag(w, &minus(&z, -r, &p));
+                p = w.lag_vector(&minus(&z, -r, &p));
             }
             corrections.push(dot(&h, &h) - dot(&p, &p));
         }
@@ -286,7 +280,7 @@ impl Cg {
                 .map(|((x, y), row)| x * y * row.len() as f64)
                 .sum::<f64>()
         };
-        let rhs = lag(w, x);
+        let rhs = w.lag_vector(x);
         let mut residual = rhs.clone();
         let mut direction = rhs.clone();
         let mut result = vec![0.; x.len()];
@@ -297,7 +291,7 @@ impl Cg {
         }
         let mut prev = base;
         for k in 1..=512 {
-            apply(w, &direction, &mut tmp);
+            w.apply(&direction, &mut tmp);
             for (a, x) in tmp.iter_mut().zip(&direction) {
                 *a = x - r * *a;
             }
@@ -312,7 +306,7 @@ impl Cg {
             }
             let next = dot_d(&residual, &residual);
             if next <= base * 1e-22 {
-                apply(w, &result, &mut tmp);
+                w.apply(&result, &mut tmp);
                 for ((v, y), b) in tmp.iter_mut().zip(&result).zip(&rhs) {
                     *v = y - r * *v - b;
                 }
@@ -407,16 +401,11 @@ impl Profile {
         }
         let mut columns = z.clone();
         columns.push(fy.clone());
-        super::factor(&mut columns)?;
+        crate::ols::factor(&mut columns)?;
         let mut beta = columns.pop().unwrap();
         let sse = dot(&beta[p..], &beta[p..]);
         beta.truncate(p);
-        for j in (0..p).rev() {
-            for k in j + 1..p {
-                beta[j] -= columns[k][j] * beta[k];
-            }
-            beta[j] /= columns[j][j];
-        }
+        crate::ols::back_substitute(&columns, &mut beta);
         let e = minus(&fy, 1., &super::linear(&z, &beta));
         for (b, s) in beta.iter_mut().zip(scales) {
             *b /= s;

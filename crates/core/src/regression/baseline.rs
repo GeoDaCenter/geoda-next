@@ -1,0 +1,222 @@
+//! The same contract is executed by cargo test and the test-only Wasm module.
+use crate::{
+    dataset::Dataset,
+    study::Spec,
+    weights::{Contiguity, Weights},
+};
+use serde_json::{json, Value};
+
+macro_rules! fixture {
+    ($file:literal) => {
+        include_bytes!(concat!("../../../../tests/reference/", $file)) as &[u8]
+    };
+}
+
+pub fn run() -> u32 {
+    let chicago = &include_bytes!("../../../../assets/demo/Chicago.geojson")[..];
+    let guerry = &include_bytes!("../../../../assets/demo/Guerry.geojson")[..];
+    let cases = [
+        (
+            chicago,
+            77,
+            394,
+            fixture!("chicago-queen-legacy.json"),
+            fixture!("chicago-legacy.json"),
+            fixture!("chicago-spreg-1.9.1.json"),
+        ),
+        (
+            chicago,
+            77,
+            394,
+            fixture!("chicago-queen-legacy.json"),
+            fixture!("chicago-rent-legacy.json"),
+            fixture!("chicago-rent-spreg-1.9.1.json"),
+        ),
+        (
+            guerry,
+            85,
+            420,
+            fixture!("guerry-queen-legacy.json"),
+            fixture!("guerry-regression-legacy.json"),
+            fixture!("guerry-regression-spreg-1.9.1.json"),
+        ),
+    ];
+    let tolerances: Value = serde_json::from_slice(fixture!("regression-tolerances.json")).unwrap();
+    let default_atol = tolerances["atol"].as_f64().unwrap();
+    let rtol = tolerances["rtol"].as_f64().unwrap();
+    let near = |a: &Value, b: &Value, atol: f64| {
+        let a = a.as_f64().unwrap();
+        let b = b.as_f64().unwrap();
+        assert!(
+            a.is_finite() && b.is_finite() && (a - b).abs() <= atol + rtol * b.abs(),
+            "{a} vs {b}"
+        );
+    };
+    let mut checks = 0;
+    for (sample, n, links, adj_bytes, legacy_bytes, spreg_bytes) in cases {
+        let ds = Dataset::from_geojson(sample).unwrap();
+        let w = Weights::build(&ds, Contiguity::Queen).unwrap();
+        let adj: Value = serde_json::from_slice(adj_bytes).unwrap();
+        assert_eq!(json!(w.neighbors()), adj["neighbors"]);
+        let legacy: Value = serde_json::from_slice(legacy_bytes).unwrap();
+        assert_eq!(adj["sha256"], legacy["sha256"]);
+        assert_eq!(adj["revision"], legacy["revision"]);
+        let spreg: Value = serde_json::from_slice(spreg_bytes).unwrap();
+        assert_eq!(spreg["provenance"]["sample_sha256"], legacy["sha256"]);
+        assert_eq!(spreg["provenance"]["spreg"], "1.9.1");
+        assert_eq!(legacy["edges"][0].as_f64(), Some(links as f64));
+        let spec = &spreg["spec"];
+        if legacy.get("spec").is_some() {
+            assert_eq!(spec, &legacy["spec"]);
+        }
+        let y = spec["y"].as_str().unwrap();
+        let x = &spec["x"];
+        let observed = ds.numeric(y);
+        assert_eq!(observed.len(), n);
+        for model in ["ols", "lag", "error"] {
+            let out = Spec::parse(json!({"model":model,"y":y,"x":x,"weights":"active"}))
+                .unwrap()
+                .run(&ds, Some(&w))
+                .unwrap();
+            assert_eq!(out["model"], model);
+            assert_eq!(out["x"], *x);
+            assert_eq!(out["y"], y);
+            assert_eq!(out["solver"]["approximate"], false);
+            let mut names = vec![json!("CONSTANT")];
+            names.extend(x.as_array().unwrap().iter().cloned());
+            match model {
+                "lag" => names.push(json!(format!("W_{y}"))),
+                "error" => names.push(json!("lambda")),
+                _ => {}
+            }
+            assert_eq!(out["names"], json!(names));
+            let expected = &spreg["models"][model];
+            for key in ["beta", "se", "stat", "p"] {
+                assert_eq!(expected[key].as_array().unwrap().len(), names.len());
+                assert_eq!(out[key].as_array().unwrap().len(), names.len());
+            }
+            assert_eq!(out["df"], n - 3 - usize::from(model == "lag"));
+            checks += 1;
+            let classic_atol = |field: &str| {
+                tolerances["classic_atol"]
+                    .get(format!("{y}.{model}.{field}"))
+                    .map(|t| t.as_f64().unwrap())
+                    .unwrap_or(default_atol)
+            };
+            assert_eq!(out["n"], n);
+            assert_eq!(out["links"], links);
+            for i in 0..names.len() {
+                let row = legacy[format!("{model}.coef{i}")].as_array().unwrap();
+                assert_eq!(row.len(), 4);
+                for (j, key) in ["beta", "se", "stat", "p"].iter().enumerate() {
+                    near(&out[*key][i], &expected[*key][i], default_atol);
+                    near(&out[*key][i], &row[j], classic_atol(&format!("{key}[{i}]")));
+                }
+            }
+            near(&out["sse"], &expected["sse"], default_atol);
+            for (field, i) in [
+                ("r2", 0),
+                ("loglik", 1),
+                ("sigma2", 2),
+                ("aic", 3),
+                ("bic", 4),
+            ] {
+                near(&out[field], &expected[field], default_atol);
+                near(
+                    &out[field],
+                    &legacy[format!("{model}.summary")][i],
+                    default_atol,
+                );
+            }
+            let diagnostics = out["diagnostics"].as_array().unwrap();
+            let ids: &[&str] = if model == "ols" {
+                &[
+                    "jb", "bp", "kb", "white", "moran", "lmlag", "rlmlag", "lmerr", "rlmerr",
+                    "sarma",
+                ]
+            } else {
+                &["lr", "bp"]
+            };
+            assert_eq!(diagnostics.len(), ids.len() + usize::from(model == "ols"));
+            for id in ids {
+                let d = diagnostics.iter().find(|d| d["id"] == *id).unwrap();
+                let expected = &legacy[format!("{model}.{id}")];
+                near(&d["stat"], &expected[1], default_atol);
+                near(&d["p"], &expected[2], classic_atol(&format!("{id}.p")));
+                // Independent SciPy normal tail at GeoDa's rent Moran z value.
+                if *id == "moran" && y == "med_rent" {
+                    assert!((d["p"].as_f64().unwrap() - 8.306608118176008e-5).abs() < 1e-12);
+                }
+                if *id == "moran" {
+                    near(&d["value"], &expected[0], default_atol);
+                } else {
+                    near(&d["df"], &expected[0], default_atol);
+                }
+            }
+            if model == "ols" {
+                for (field, i) in [("condition", 0), ("adjusted_r2", 3), ("sse", 4)] {
+                    near(&out[field], &legacy["ols.other"][i], default_atol);
+                }
+                let f = diagnostics.iter().find(|d| d["id"] == "f").unwrap();
+                near(&f["stat"], &legacy["ols.other"][1], default_atol);
+                near(&f["p"], &legacy["ols.other"][2], default_atol);
+            }
+            assert_eq!(out["pred_error"].as_array().unwrap().len(), n);
+            for (i, v) in observed.iter().enumerate() {
+                let sum =
+                    out["fitted"][i].as_f64().unwrap() + out["pred_error"][i].as_f64().unwrap();
+                assert!((sum - v).abs() < default_atol);
+            }
+            for field in ["fitted", "residuals", "pred_error"] {
+                let values = out[field].as_array().unwrap();
+                assert_eq!(values.len(), n);
+                let mut references = vec![("spreg", &expected[field])];
+                if field != "pred_error" {
+                    references.push(("GeoDa", &legacy[format!("{model}.{field}")]));
+                }
+                for (source, reference) in references {
+                    let row = reference.as_array().unwrap();
+                    assert_eq!(row.len(), n);
+                    for (i, (a, b)) in values.iter().zip(row).enumerate() {
+                        let diff = a.as_f64().unwrap() - b.as_f64().unwrap();
+                        assert!(
+                            diff.abs() <= tolerances["observation_atol"][model].as_f64().unwrap(),
+                            "{source}/{y}/{model}/{field}[{i}]: {diff}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+    checks
+}
+
+#[test]
+fn frozen_three_way() {
+    assert_eq!(run(), 9);
+}
+
+/// Two local maxima make a single bounded search unreliable. Use the higher
+/// independent profile maximum even when the classic engines stop at the other.
+pub fn check_multimodal() {
+    let ds = Dataset::from_geojson(fixture!("multimodal-error.geojson")).unwrap();
+    let w = Weights::build(&ds, Contiguity::Rook).unwrap();
+    let x: Vec<_> = (1..=16).map(|i| format!("x{i}")).collect();
+    let result = Spec::parse(json!({"model":"error", "y":"y", "x":x, "weights":"active"}))
+        .unwrap()
+        .run(&ds, Some(&w))
+        .unwrap();
+    assert_eq!(result["n"], 31);
+    assert_eq!(result["links"], 100);
+    assert_eq!(result["names"][17], "lambda");
+    let lambda = result["beta"][17].as_f64().unwrap();
+    let loglik = result["loglik"].as_f64().unwrap();
+    assert!((lambda - 0.7310462962689215).abs() < 1e-7);
+    assert!((loglik + 32.62852237100156).abs() < 1e-9);
+    assert!(loglik > -32.67042752949076 + 0.04);
+}
+
+#[test]
+fn spatial_error_selects_higher_maximum() {
+    check_multimodal();
+}
