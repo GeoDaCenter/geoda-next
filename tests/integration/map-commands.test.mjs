@@ -33,7 +33,7 @@ import {workspaceTools,workspaceCommand,checkInput,buildView,recordWindow,descri
 const workspace={epoch:'7',rows:20,theme:{columns:['a','b','c'],time:{index:1,
   groups:[{name:'sales',fields:['a','b']}],labels:['2000','2010']}}};
 test('Both transports expose the same guarded workspace schema',async()=>{
-  assert.equal(new Set(allTools.map(t=>t.name)).size,15);
+  assert.equal(new Set(allTools.map(t=>t.name)).size,16);
   for(const t of workspaceTools){
     assert.equal(t.inputSchema.additionalProperties,false);
     if(t.name!=='geoda_workspace_state')assert(t.inputSchema.required.includes('epoch'));

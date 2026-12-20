@@ -129,6 +129,10 @@ async function saveExport(event,{bytes,name,extension,epoch,rev},image,shape=nul
   } finally {savingExport=false;}
 }
 const {editViews,viewFields}=require('../shared/view-state.cjs');
+ipcMain.handle('table-conversion',(event,{epoch,options})=>{
+  if(!fromTable(event,epoch)||loading)throw Error('The active layer changed.');
+  return studies.automation.query(epoch,{model:'conversion_preview',options});
+});
 ipcMain.handle('table-dependencies',(event,epoch)=>{
   if(!fromTable(event,epoch))throw Error('The active layer changed.');
   return studies.snapshot().map(v=>({kind:v.kind,fields:viewFields(v)}));

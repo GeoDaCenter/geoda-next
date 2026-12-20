@@ -88,6 +88,11 @@ async function workspaceExercise(h,invoke,liveTiles=false){
   assert(cell.rows[0].key===key&&cell.rows[0].values[0]===12.5&&epoch!==original,'Cell update');
   await call('table_cell',{...edit,input:'42',epoch:original},true);
   assert((await state()).selectedKeys[0]===key,'Edit lost selected key');
+  const asInt={field:'p_PJOB00',target:'integer'};
+  const preview=await call('table_type',{...asInt,action:'preview'});
+  assert(preview.invalid>0&&preview.invalid+preview.valid+preview.missing===570,'Conversion validation');
+  await call('table_type',{...asInt,action:'apply'},true);
+  assert((await state()).epoch===cell.epoch,'Failed type change modified workspace');
   const read=async()=> (await call('table_read',{fields:['p_PJOB00'],key})).rows[0].values[0];
   assert(await read()===12.5,'Stale mutation');
   await call('table_history',{action:'undo'});
@@ -96,6 +101,13 @@ async function workspaceExercise(h,invoke,liveTiles=false){
   assert(await read()===12.5,'Redo');
   await call('table_history',{action:'undo'});
   assert(await read()===values[0],'Second undo');
+  const text={field:'p_PJOB00',target:'text'};
+  const next=await call('table_type',{...text,action:'preview'});
+  assert(next.invalid===0&&next.examples.length===4,'Preview examples');
+  const converted=await call('table_type',{...text,action:'apply'});
+  assert(converted.to.kind==='text'&&typeof await read()==='string','Actual text conversion');
+  await call('table_history',{action:'undo'});
+  assert(await read()===values[0],'Undo conversion');
   await h.load('ItalyBanks',261);
   await state();
   const xy=['XKM','YKM'];
@@ -111,6 +123,6 @@ async function workspaceExercise(h,invoke,liveTiles=false){
   assert(heat.summary.peak===60&&heat.summary.bandwidth===73000,'Heat');
   for(const v of [heat,hdb,tree,db])await close(v.id);
   assert(!(await state()).windows.length,'Leaked studies');
-  return {counts,matrix:reversed.summary,conditional:grid.summary,db:db.summary,ward:tree.summary,hdb:totals,heat:heat.summary};
+  return {counts,invalidIntegers:preview.invalid,matrix:reversed.summary,conditional:grid.summary,db:db.summary,ward:tree.summary,hdb:totals,heat:heat.summary};
 }
 module.exports={workspaceExercise};

@@ -61,6 +61,7 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 | `geoda_table_read` | `{"epoch":"7","fields":["p_CAR00"],"limit":20}` | 按源顺序读取行键和字段，支持 offset 和 selectedOnly，也可单独传 key |
 | `geoda_selection` | `{"epoch":"7","revision":"1","keys":["1","2"],"mode":"replace"}` | 按行键替换、添加、移除或切换选区，单次最多 100 行 |
 | `geoda_table_cell` | `{"epoch":"7","key":"1","field":"p_CAR00","input":"5.5"}` | 按源行键编辑，设缺失值时用 missing=true 代替 input |
+| `geoda_table_type` | `{"epoch":"7","field":"Date","target":"datetime","pattern":"%m/%e/%Y %I:%M:%S %p","action":"preview"}` | 检查整列并列出失败行键、预览值、关联窗口及时间组。用 apply 提交，无效值会阻止写入 |
 | `geoda_table_history` | `{"epoch":"8","action":"undo"}` | 撤销或重做活动图层最近一次表格修改 |
 | `geoda_time_group` | `{"epoch":"7","name":"Cars","labels":["2000","2010","2020"],"fields":["p_CAR00","p_CAR10","p_CAR20"]}` | 按时期次序创建分组，更改已有组需 replace=true |
 | `geoda_time_seek` | `{"epoch":"7","index":2}` | 移动时间播放器，首期序号为 0 |

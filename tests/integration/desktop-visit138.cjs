@@ -87,6 +87,7 @@ module.exports=async({studies,getToolbar,getTable,openFile,errors,getState,until
     await click('[data-edit-type=amount]');
     await until(()=>table("!!document.querySelector('#variable-type')"),'type picker');
     await table(`(()=>{const s=document.querySelector('#variable-type');s.value='integer';s.dispatchEvent(new Event('change',{bubbles:true}))})()`);
+    await until(()=>table("!!document.querySelector('.variable-preview[data-rows=\"125\"][data-invalid=\"0\"]')"),'integer preview');
     await click('#variable-apply');
     await until(()=>table("!document.querySelector('#variable-dialog')&&document.querySelector('[data-edit-type=amount]')?.textContent==='123'"),'integer column');
     const beforeInvalid=getState().epoch;

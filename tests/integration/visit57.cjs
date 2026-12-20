@@ -54,8 +54,8 @@ async function drive57(step){
     if(step==='date'){
       await set('#variable-pattern',bad);
       await click('#variable-remember');
-      await click('#variable-apply');
       await wait(()=>q('#variable-dialog [role=alert]')?.textContent.includes('does not match'));
+      check(q('#variable-apply').disabled&&+q('.variable-preview').dataset.invalid>0,'invalid conversion enabled');
       check(cell('Date').title==='12/11/2020 11:45:00 PM','failed conversion changed cells');
       await set('#variable-pattern',pattern);
       if(q('#variable-remember')&&!q('#variable-remember').checked)await click('#variable-remember');
@@ -67,6 +67,8 @@ async function drive57(step){
       await click('#variable-forget');
       check(!q('#variable-forget'),'format still present');
     }
+    await wait(()=>q('.variable-preview[data-invalid="0"][data-rows="1412"]'));
+    check(q('.conversion-list').textContent.includes('2020-12-11 23:45:00'),'date preview');
     await commit('#variable-apply');
     return cell('Date').title;
   }

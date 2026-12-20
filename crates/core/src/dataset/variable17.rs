@@ -383,6 +383,88 @@ impl Dataset {
         Ok(())
     }
 
+    // Both the read-only preview and replacement use exactly this parser
+    // and these row/layer storage limits, always in source-key order.
+    fn converter<'a>(
+        &'a self,
+        index: usize,
+        kind: Kind,
+        pattern: &'a str,
+    ) -> impl FnMut(usize, Value) -> Result<Value, &'static str> + 'a {
+        let text: Vec<_> = self
+            .batch
+            .columns()
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| *i != 0 && *i != index + 1)
+            .filter_map(|(_, a)| a.as_any().downcast_ref::<StringArray>())
+            .collect();
+        let mut bytes = 0;
+        move |row, input| {
+            let value = convert(input, kind, pattern)?;
+            if let Some(s) = value.as_str() {
+                if s.len() + text.iter().map(|a| a.value(row).len()).sum::<usize>() > 4096 {
+                    return Err("combined text exceeds 4096 bytes");
+                }
+                bytes += s.len();
+                if bytes > crate::project::MAX_LAYER_BYTES {
+                    return Err("Text exceeds the layer budget");
+                }
+            }
+            Ok(value)
+        }
+    }
+
+    pub(crate) fn conversion_preview(&self, options: Value) -> Result<Value, String> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Request {
+            field: String,
+            format: Format,
+            pattern: Option<String>,
+        }
+        let Request { field, format, pattern } =
+            serde_json::from_value(options).map_err(|e| e.to_string())?;
+        format.check()?;
+        if format.kind == Kind::Unknown || (pattern.is_some() && format.kind != Kind::Datetime) {
+            return Err("Choose a valid target type and date format".into());
+        }
+        let i = self.columns.iter().position(|name| name == &field)
+            .ok_or("Unknown table field")?;
+        let current = self.format_at(i, self.types()[i]);
+        let mut convert = self.converter(i, format.kind, pattern.as_deref().unwrap_or(ISO));
+        let (mut missing, mut invalid) = (0, 0);
+        let mut examples = Vec::new();
+        let mut problems = Vec::new();
+        for (row, key) in self.keys.iter().enumerate() {
+            let before = self.cell(row, i);
+            if before.is_null() {
+                missing += 1;
+                continue;
+            }
+            let after = if current.kind == format.kind {
+                Ok(before.clone())
+            } else {
+                convert(row, before.clone())
+            };
+            match after {
+                Ok(value) if examples.len() < 4 => {
+                    examples.push(json!({"key":key,"before":before,"after":value}));
+                }
+                Err(reason) => {
+                    invalid += 1;
+                    if problems.len() < 5 {
+                        problems.push(json!({"key":key,"before":before,"reason":reason}));
+                    }
+                }
+                _ => {}
+            }
+        }
+        let rows = self.keys.len();
+        Ok(json!({"field":field,"from":current,"to":format,"rows":rows,"missing":missing,
+            "valid":rows-missing-invalid,"invalid":invalid,"examples":examples,"problems":problems}))
+    }
+
     fn replacement<F>(
         &self,
         index: usize,
@@ -393,31 +475,11 @@ impl Dataset {
     where
         F: FnMut(usize) -> Value,
     {
-        let text: Vec<_> = self
-            .batch
-            .columns()
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| *i != 0 && *i != index + 1)
-            .filter_map(|(_, a)| a.as_any().downcast_ref::<StringArray>())
-            .collect();
+        let mut convert = self.converter(index, kind, pattern);
         let mut column = Column::default();
-        let mut bytes = 0;
         for i in 0..self.keys.len() {
-            let value = convert(input(i), kind, pattern)
+            let value = convert(i, input(i))
                 .map_err(|e| format!("Record {}: {e}", self.keys[i]))?;
-            if let Some(s) = value.as_str() {
-                if s.len() + text.iter().map(|a| a.value(i).len()).sum::<usize>() > 4096 {
-                    return Err(format!(
-                        "Record {}: combined text exceeds 4096 bytes",
-                        self.keys[i]
-                    ));
-                }
-                bytes += s.len();
-                if bytes > crate::project::MAX_LAYER_BYTES {
-                    return Err("Text exceeds the layer budget".into());
-                }
-            }
             column.insert(i, value)?;
         }
         column.fill_to(self.keys.len());

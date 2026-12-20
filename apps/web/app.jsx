@@ -123,6 +123,9 @@ function Workspace({ core, initial, ready }) {
       async rates({epoch,settings}) {
         return (await core.command({op:'study',epoch,spec:calculatorSpec(settings)})).result;
       },
+      async conversion({epoch,options}){
+        return (await core.command({op:'study',epoch,spec:{model:'conversion_preview',options}})).result;
+      },
       async dependencies(){return studyWindows.current?.()||[];},
       async apply({epoch, ...edit}) {
         if (opening.current || latest.current.epoch !== epoch) throw Error('The active layer changed.');

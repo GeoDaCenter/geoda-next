@@ -66,6 +66,7 @@ impl Spec {
                     }
                 }
             }
+            "conversion_preview" => ds.conversion_preview(self.options.clone()),
             "statmap" => crate::dataset::statmaps19::run(
                 ds,
                 self.method.as_deref().ok_or("Choose a statistical map")?,

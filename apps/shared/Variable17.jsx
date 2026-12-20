@@ -5,7 +5,7 @@ import { InsertPosition } from './Result117.jsx';
 import { insertPosition } from './result117.mjs';
 
 import {affectedViews,viewFields} from './view-state.cjs';
-const studyTitles={ward:'Hierarchical',heat30:'Heat Map',dbscan30:'DBSCAN',SCATTER:'Scatter Plot',mapView:'Map',box:'Box Plot',HISTOGRAM:'Histogram',compare:'Compare Maps'};
+const studyTitles={matrix:'Scatter Plot Matrix',conditional:'Conditional Plot',hdbscan30:'HDBSCAN',ward:'Hierarchical',heat30:'Heat Map',dbscan30:'DBSCAN',SCATTER:'Scatter Plot',mapView:'Map',box:'Box Plot',HISTOGRAM:'Histogram',compare:'Compare Maps'};
 const historyKey='geoda.datePatterns.v1';
 const validPattern=s=>typeof s==='string' && s.length<=128 && /%[Yy]/.test(s) && /%m/.test(s) &&
   /%[de]/.test(s) && /^(?:%[YymdHeIMSp%]|[-/., :])+$/.test(s);
@@ -23,6 +23,26 @@ function writePatterns(patterns) {
 const iso='%Y-%m-%d %H:%M:%S';
 const initialFormat={kind:'number',style:'plain',digits:null};
 const isNumeric=kind=>['integer','number'].includes(kind);
+
+function ConversionPreview({result}){
+  if(!result)return <p role="status">Checking all records…</p>;
+  if(result.error)return <p role="alert">{result.error}</p>;
+  const {valid,missing,invalid,rows,examples,problems}=result;
+  const show=value=>typeof value==='string'?JSON.stringify(value):String(value);
+  return <div className="full variable-preview" data-invalid={invalid} data-rows={rows} aria-live="polite">
+    <strong>Conversion preview</strong>
+    <p>{valid} valid · {missing} missing · {invalid} invalid · {rows} total</p>
+    {invalid>0&&<p role="alert">{problems[0].reason}. No values were changed.</p>}
+    <div className="conversion-list">
+      <span>Row key</span><span>Current value</span><span>Converted value</span>
+      {[...problems,...examples].map(({key,before,after,reason})=><React.Fragment key={key}>
+        <span title={key}>{key}</span>
+        <span title={show(before)}>{show(before)}</span>
+        <span title={reason||show(after)} data-failed={!!reason}>{reason||show(after)}</span>
+      </React.Fragment>)}
+    </div>
+  </div>;
+}
 
 export function VariableDialog({request,page,stats,client,close}) {
   const dialog=useRef(null);
@@ -55,6 +75,22 @@ export function VariableDialog({request,page,stats,client,close}) {
   const [busy,setBusy]=useState(false);
   const converting=!add && format.kind!==current.kind;
   const dateInput=converting && format.kind==='datetime';
+  const [previewReply,report]=useState(null);
+  const options=React.useMemo(()=>converting?{field,format,...(dateInput?{pattern}:{})}:null,
+    [converting,field,format,dateInput,pattern,stats.epoch]);
+  React.useEffect(()=>{
+    if(!options)return;
+    let active=true;
+    const id=setTimeout(async()=>{
+      try{
+        const result=await client.conversion({epoch:stats.epoch,options});
+        if(active)report({options,result});
+      }catch(e){if(active)report({options,result:{error:e.message}});}
+    },120);
+    return ()=>{active=false;clearTimeout(id)};
+  },[options]);
+  const result=options===previewReply?.options?previewReply.result:null;
+  const incomplete=converting&&(!result||result.invalid!==0);
   const rememberable=validPattern(pattern)&&entries[index].missing<stats.rows;
   const canFormat=isNumeric(format.kind) && !cell && !drop && !rename;
   const preview=page.items.find(r=>r.values[index]!=null)?.values[index];
@@ -100,7 +136,7 @@ export function VariableDialog({request,page,stats,client,close}) {
   }
   async function submit(e,undo=false) {
     e.preventDefault();
-    if(busy || (undo?!restore:problem||blocked)) return;
+    if(busy || (undo?!restore:problem||blocked||incomplete)) return;
     const variable=undo?{action:'undrop',fields:restore}:
       drop&&targets.length>1?{action:'dropmany',fields:targets,confirm}:
       cell?{action:'cell',key:request.key,field,input:missing?null:input}:
@@ -233,14 +269,15 @@ export function VariableDialog({request,page,stats,client,close}) {
             </label>
             <p>Display only · <output id="variable-example">{displayValue(typeof preview==='number' && !add ? preview : 1234.56,format)}</output></p>
           </>}
-          {!cell && !add && (!drop||targets.length===1) && preview!=null && <p>Current sample · {String(preview)}</p>}
+          {converting&&<ConversionPreview result={result}/>}
+          {!converting && !cell && !add && (!drop||targets.length===1) && preview!=null && <p>Current sample · {String(preview)}</p>}
           <p>{drop?'Removal affects all rows of this project layer. ':''}
             Save the project to keep changes. Source files and internal row keys stay unchanged.</p>
           {(error || (problem && !drop && name)) && <p role="alert">{error||problem}</p>}
         </fieldset>
         <div className="grid-column-actions">
           <button type="button" id="variable-cancel" disabled={busy} onClick={close}>Cancel</button>
-          <button type="submit" id="variable-apply" data-remove={drop} disabled={busy||!!problem||!!blocked}>
+          <button type="submit" id="variable-apply" data-remove={drop} disabled={busy||!!problem||!!blocked||incomplete}>
             {busy?'Working…':drop?'Delete':'Apply'}
           </button>
         </div>

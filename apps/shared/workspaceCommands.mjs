@@ -61,6 +61,9 @@ export const workspaceTools=[
     {epoch,fields,key:string(),offset:integer(0,2147483647),limit:integer(1,200),selectedOnly:bool},['epoch','fields']),
   tool('table_cell','Edit one cell by source row key. Provide input as text or missing=true. Returns the committed value and a new epoch.',
     {epoch,key:string(),field:string(),input:string(4096,0),missing:bool},['epoch','key','field']),
+  tool('table_type','Preview a column type change over every row or apply it atomically. Use preview first. Dates use an optional strftime input pattern. Preview returns valid, missing and invalid counts and up to five failing keys.',
+    {epoch,field:string(),target:choice('integer','number','datetime','text','bool'),pattern:string(128),action:choice('preview','apply')},
+    ['epoch','field','target','action']),
   tool('table_history','Undo or redo one table edit on the active layer.',{epoch,action:choice('undo','redo')},['epoch','action']),
   tool('time_group','Add a named time group in period order. Existing groups keep their labels. Use replace=true to edit this group.',
     {epoch,name:string(128),fields:list(2,128),labels:list(2,128,string(128)),replace:bool},['epoch','name','fields','labels']),
@@ -227,6 +230,23 @@ export async function workspaceCommand(name,args,host){
     if(q.key!==undefined&&(q.offset!==undefined||q.limit!==undefined||q.selectedOnly!==undefined))
       throw Error('Choose a key or a page');
     return query({limit:20,...q});
+  }
+  if(name==='geoda_table_type'){
+    const {field,target,pattern,action}=args;
+    if(pattern&&target!=='datetime')throw Error('Invalid pattern for '+target);
+    const options={field,format:{kind:target},...(pattern?{pattern}:{})};
+    const preview=await host.query(epoch,{model:'conversion_preview',options});
+    current();
+    const convertible=['number','integer'].includes(target);
+    const dependencies=windows().filter(v=>v.fields?.includes(field)).map(v=>v.id);
+    const group=groupOf(theme.time,field)?.name;
+    if(action==='preview')return {epoch,...preview,dependencies,group};
+    if(preview.from.kind===target)throw Error('The field already has this type');
+    if(preview.invalid)throw Error('Invalid values in '+preview.invalid+' records. First key '+preview.problems[0].key);
+    if(!convertible&&(dependencies.length||group))throw Error('Check linked windows and time groups before conversion');
+    const next=await host.edit(epoch,{variable:{action:'set',name:field,...options}});
+    if(!next||next===epoch)throw Error('No type change confirmed');
+    return {epoch:next,field,from:preview.from,to:preview.to,valid:preview.valid,missing:preview.missing};
   }
   if(name==='geoda_table_cell'||name==='geoda_table_history'){
     const {field,key,input,missing,action}=args;
