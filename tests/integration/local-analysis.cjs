@@ -3,9 +3,9 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),{join}=require('node:path');
 const {execFileSync}=require('node:child_process'),{createHash}=require('node:crypto');
 
-function localAnalysis(out,name,legacy){
+function localAnalysis(out,name,legacy,source='assets/demo/'+name+'.geojson'){
   assert(out,'Supply an output directory');fs.mkdirSync(out,{recursive:true});
-  const source='assets/demo/'+name+'.geojson',bytes=fs.readFileSync(source);
+  const bytes=fs.readFileSync(source);
   assert.equal(createHash('sha256').update(bytes).digest('hex'),legacy.fixture);
   const rows=JSON.parse(bytes).features.map(f=>f.properties);
 
@@ -23,7 +23,7 @@ function localAnalysis(out,name,legacy){
     return r;
   }
   const open=(bytes,format)=>send({op:'open',name,format,sizes:[bytes.length,0,0,0]},bytes);
-  open(bytes,'geojson');
+  const opened=open(bytes,'geojson');
 
   const run=spec=>send({op:'study',spec}).result;
   let comparisons=0,maxError=0;
@@ -59,6 +59,6 @@ function localAnalysis(out,name,legacy){
     assert(pointer,'Missing Arrow IPC for the active layer');
     return new Uint8Array(w.memory.buffer,pointer,w.reply_len()).slice();
   }
-  return {rows,run,open,send,check,same,write,arrow,metrics:()=>({comparisons,maxError}),get rev(){return rev;}};
+  return {rows,opened,run,open,send,check,same,write,arrow,metrics:()=>({comparisons,maxError}),get rev(){return rev;}};
 }
 module.exports={localAnalysis};

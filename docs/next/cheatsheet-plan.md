@@ -11,10 +11,12 @@
 | 1 · 表格与窗口 | 属性表支持类型转换预览、字段改名、单元格编辑和撤销重做。切换图层后恢复该层的窗口，图层名称相同也能区分。测试 57 检查 1,412 行日期转换，测试 138 往返两个图层 | 扩展计算器与合并写入的整列预览 |
 | 2 · 时间与联动 | 测试 21 验证 Oaxaca 的改组、分轴选年、时间播放、固定尺度和固定断点。纽约三个年份使用同一组自定义断点 | 比较不同时间组的缺期处理和输出 |
 | 3 · 聚类与密度 | 测试 138 在 125 行图层恢复 10 个窗口，包括层次树、DBSCAN、HDBSCAN 凝聚树和热图。测试 94 检查反向搜索时同一组的色带和改变归属的边界点 | 核对重复坐标和距离单位，继续追踪旧版 HDBSCAN 与图 20.18 的差异 |
-| 4 · 制图与探索 | 测试 138 在 Guerry 图层另存散点矩阵与条件地图。测试 141 覆盖每张独立地图的配色、底图、固定分级和后台接口 | 补齐气泡图、平行坐标图和 3D 散点图的项目恢复 |
+| 4 · 制图与探索 | 测试 138 在 Guerry 图层恢复散点矩阵、条件地图、气泡图、平行坐标图和 3D 散点图。测试 141 覆盖每张独立地图的配色、底图、固定分级和后台接口 | 验收不同屏幕宽度下并排比较的布局 |
 | 5 · 空间统计与区域划分 | 沿用两卷章节记录，入口列在下表 | 先核对权重和孤立点，再验收 Moran、LISA、空间聚类、回归。比较随机种子、显著性、分类成员与导出字段 |
 
 Desktop 和 Web 使用同一组操作。[MCP 与 WebMCP](map-tools.md) 共用 17 个工具定义，覆盖工作区查询、图层切换、表格读写和类型转换、时间组、地图以及独立窗口。操作后读取实际字段、选区行键和分类计数。测试 141 检查失效窗口、过期版本和错误参数不会改动现有视图。通过 `npm run test:book -- --ui-occluded` 可连续执行计算与双端交互检查。此模式不测量可见窗口的帧率。
+
+在本地构建 Desktop、Web 和原生 study 示例后，从 [GeoDa 纽约样本](https://geodacenter.github.io/data-and-lab/nyc/) 解压 `nyc.geojson`，运行 `node tests/integration/nyc-projects.cjs /path/to/nyc.geojson`。检查会校验原始文件、比较 Rust 与 Wasm 数值、核对教材分类，最后在新的 `runs/nyc-*/examples` 中生成并回读 6 个 DuckDB 项目。项目包含数据，重新打开无需配对源文件。
 
 ## 界面参照与本轮截图
 
@@ -26,6 +28,8 @@ Desktop 和 Web 使用同一组操作。[MCP 与 WebMCP](map-tools.md) 共用 17
 | 跨期散点图 | [原版分轴选年](https://geodacenter.github.io/workbook/3c_spacetime/pics3c/6_508_scatplotvars.png) | [选择时期](results/preview-views/timesettings21.png) · [跨期比较](results/preview-views/lagged21.png) | X 固定为 2010 年，Y 从 2000 切至 2020 年，22 个选中点和轴范围保持不变 |
 | 散点矩阵 | [Scatter Plot Matrix](https://geodacenter.github.io/workbook/2b_eda_multi/lab2b.html#scatter-plot-matrix) | [纽约四变量矩阵](results/preview-views/nyc-matrix.png) · [图例联动](results/preview-views/nyc-linked.png) | 12 个有方向的散点图，4 个对角线直方图。选中 3 个低租金离群区 |
 | 条件图 | [Conditional Scatter Plot](https://geodacenter.github.io/workbook/2b_eda_multi/lab2b.html#creating-conditional-scatter-plots) | [条件散点图](results/preview-views/nyc-scatter.png) | 水平和垂直各 3 组，9 格合计 55 个观测值 |
+| 气泡图与平行坐标图 | [Bubble Chart](https://geodacenter.github.io/workbook/2b_eda_multi/pics2b/22_bubb_chart.png) | [气泡大小和颜色](results/preview-views/nyc-bubble.png) · [联动高租金组](results/preview-views/nyc-six.png) | 用 2002 年租金同时控制大小和颜色，六类计数为 0、4、34、11、0、6 |
+| 3D 散点图 | [3D 与平行坐标图](https://geodacenter.github.io/workbook/2b_eda_multi/pics2b/44_pcp_3d_cluster.png) | [投影和选择框](results/preview-views/nyc-space.png) | 对应最高租金组的 6 行。移动选择框时，边界上的观测保留，越过边界后剩余 5 行 |
 | 跨期地图 | [Space and Time](https://geodacenter.github.io/workbook/3c_spacetime/lab3c.html) | [统一断点](results/preview-views/nyc-periods.png) | 2002、2005 和 2008 年使用同一组 2、2.5、2.8、3 断点 |
 | 独立底图 | [Mapping](https://geodacenter.github.io/workbook/3a_mapping/lab3a.html) | [只用本地数据](results/preview-views/nyc-local.png) · [两种矢量主题](results/preview-views/nyc-vector.png) | 同一区域的 5 个选中记录在两图同步，重开项目时均暂停联网 |
 | 层次聚类 | [Dendrogram](https://geodacenter.github.io/workbook/7b_clusters_2/pics7b/5_049_dendrogram5.png) | [树状图与切割线](results/preview-views/dendrogram55.png) | 拖动切割线，再点 Summary。切到 8 组时合计 77 行 |
