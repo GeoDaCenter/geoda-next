@@ -41,6 +41,20 @@ async function workspaceExercise(h,invoke){
   const only=await state();
   assert(only.windows.length===1&&only.windows[0].id===moving.id,'Wrong window closed');
   await close(moving.id);
+  const mx=await open('matrix',fields,{standard:true});
+  assert(mx.summary.fitted===6&&mx.options.standard,'Matrix fits '+JSON.stringify(mx));
+  const reversed=await update(mx.id,{fields:fields.slice().reverse(),lowess:true,span:.4});
+  assert(reversed.fields[0]===fields[2]&&reversed.summary.curves===6&&reversed.options.span===.4,'Matrix smoothing');
+  await call('view_update',{id:mx.id,fields:[fields[1],fields[1]]},true);
+  const scatter=await open('conditional',[...fields,'p_PJOB00']);
+  assert(scatter.summary.counts.length===9&&scatter.summary.counts.reduce((a,b)=>a+b,0)===570,'Conditional scatter');
+  const grid=await update(scatter.id,{fields,facet:'map',theme:'inline',colorCuts:[10,20]});
+  assert(grid.summary.counts.join()===scatter.summary.counts.join()&&grid.options.colorCuts.join()==='10,20','Panel membership');
+  await call('view_update',{id:grid.id,colorCuts:[20,10]},true);
+  const one=await update(grid.id,{fields:fields.slice(1),hm:'none',facet:'box'});
+  assert(one.summary.cols===1&&one.summary.rows===3,'Single axis');
+  await close(grid.id);
+  await close(mx.id);
   const source=await call('table_read',{fields:['p_PJOB00'],offset:3,limit:1});
   const {key,values}=source.rows[0];
   const select={revision:source.revision,mode:'replace',keys:[key]};
@@ -78,6 +92,6 @@ async function workspaceExercise(h,invoke){
   assert(heat.summary.peak===60&&heat.summary.bandwidth===73000,'Heat');
   for(const v of [heat,hdb,tree,db])await close(v.id);
   assert(!(await state()).windows.length,'Leaked studies');
-  return {counts,db:db.summary,ward:tree.summary,hdb:totals,heat:heat.summary};
+  return {counts,matrix:reversed.summary,conditional:grid.summary,db:db.summary,ward:tree.summary,hdb:totals,heat:heat.summary};
 }
 module.exports={workspaceExercise};

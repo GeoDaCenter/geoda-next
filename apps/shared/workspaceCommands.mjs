@@ -1,6 +1,8 @@
 // Shared Desktop MCP and WebMCP contract. Only named operations can cross
 // this boundary. Neither transport accepts SQL, file paths or study recipes.
-import {viewState,styles} from './view-state.cjs';
+import {conditionalRequest} from './plots32.mjs';
+import {defaults as matrixDefaults} from './matrix19.mjs';
+import {viewState,styles,conditionalNames} from './view-state.cjs';
 import {palette,presets} from './palette106.mjs';
 import {groupOf} from './time20.mjs';
 
@@ -14,8 +16,10 @@ const epoch={...string(24),description:'Current layer version from geoda_workspa
 const id={...string(60),description:'Window id from the current workspace.'};
 const fields=list(1,32);
 const analyses=['ward','dbscan30','hdbscan30','heat30'];
-const kinds=['mapView','compare','SCATTER','box','HISTOGRAM',...analyses];
+const kinds=['matrix','conditional','mapView','compare','SCATTER','box','HISTOGRAM',...analyses];
 const perKind={
+  matrix:['standard','regimes','linear','lowess','slopes','details','span','iterations','delta'],
+  conditional:['facet','hm','hk','vm','vk','theme','k','regression','hinge','hCuts','vCuts','colorCuts'],
   mapView:['style','reference','sync','preset'],
   compare:['style','secondary','reference','secondReference','sync','syncSecond','bars'],
   SCATTER:['syncX','syncY','timeScale','standard','lowess','linear','regimes','statistics'],
@@ -26,7 +30,11 @@ const perKind={
   hdbscan30:['transform','distance','minPts','minSize','alpha','allowSingle','selection','legacyScores','layer','panel'],
   heat30:['radius','opacity','color','group','coreField']
 };
+const cutList=list(1,9,{type:'number'});
 const plotArgs={
+  facet:choice('map','scatter','box','histogram'),hm:string(135),vm:string(135),theme:string(135),
+  hCuts:cutList,vCuts:cutList,colorCuts:cutList,hk:integer(2,10),vk:integer(2,10),regression:bool,
+  slopes:bool,details:bool,span:number(.01,1),iterations:integer(0,10),delta:number(.01,1),
   fields,style:string(135),secondary:string(135,0),reference:string(1024,0),secondReference:string(1024,0),
   preset:choice(...Object.keys(presets)),sync:bool,syncSecond:bool,syncX:bool,syncY:bool,timeScale:bool,
   fixed:bool,bars:bool,standard:bool,lowess:bool,linear:bool,regimes:bool,statistics:bool,
@@ -41,7 +49,7 @@ const plotArgs={
 const tool=(name,description,properties,required)=>({
   name:'geoda_'+name,description,inputSchema:{type:'object',properties,required,additionalProperties:false}
 });
-const help='Use numeric fields in axis order. Maps accept a style from mapStyles and an optional reference column from the same time group. Cluster views use up to 1000 rows and 32 columns.';
+const help='Use numeric fields in axis order. Matrix takes 2 to 32 distinct fields. Conditional takes horizontal, vertical, X and (scatter only) Y. Omit each axis with hm or vm set to none. Set hm, vm or theme to geoquantile, geoequal, geojenks, unique, box15, box30, percentile, stddev, a saved custom style or inline with hCuts, vCuts or colorCuts. Maps accept a style from mapStyles and an optional reference column from the same time group. Cluster views use up to 1000 rows and 32 columns.';
 export const workspaceTools=[
   tool('workspace_state','List open study windows, their ids and settings, columns, data epoch, time groups, classifications and first 200 selected row keys.',{},[]),
   tool('selection','Select up to 100 source row keys using the current selection revision. An empty replace clears the selection.',
@@ -80,6 +88,8 @@ function initial(kind,n){
   const source='fields',distance='euclidean',transform='zscore';
   const density={source,distance,transform,minSize:Math.min(n,10),minPts:Math.min(n,4)};
   switch(kind){
+    case 'matrix':return {...matrixDefaults};
+    case 'conditional':return {facet:'scatter',hm:'geoquantile',vm:'geoquantile',hk:3,vk:3,theme:'box15',k:6};
     case 'ward':return {distance,transform,k:2,linkage:'ward',order:'source'};
     case 'dbscan30':return {...density,method:'dbscan',radius:''};
     case 'hdbscan30':return {...density,minPts:Math.min(n,10),selection:'eom',alpha:1};
@@ -100,6 +110,13 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
   const names=fields??prior?.fields;
   if(!names?.length||names.some(f=>!theme.columns.includes(f)))throw Error('Choose existing numeric fields');
   const o={...initial(kind,rows),...prior?.options,...patch};
+  if((kind==='matrix'||kind==='conditional')&&rows>1000)throw Error('Automatic plots support up to 1000 rows');
+  if(kind==='conditional'){
+    for(const [key,cut] of [['hm','hCuts'],['vm','vCuts'],['theme','colorCuts']]){
+      if(o[key].startsWith('custom:')&&!mapStyles(theme).includes(o[key]))throw Error('Unknown custom classification');
+      if(patch[cut]&&o[key]!=='inline')throw Error('Invalid break settings. Select inline for '+key);
+    }
+  }
   if(fields&&analyses.includes(kind))o.source='fields';
   if(analyses.includes(kind)&&(rows<2||rows>1000||names.length>32||o.k>rows||o.minPts>rows||o.minSize>rows))
     throw Error('Review the row count and cluster sizes');
@@ -246,6 +263,18 @@ export async function workspaceCommand(name,args,host){
   const next=buildView(args,prior,initial);
   // Validate expensive or fallible computations before replacing a working
   // window. A rejected recipe leaves the previous display intact.
+  if(next.kind==='conditional'){
+    await host.query(epoch,conditionalRequest(conditionalNames(next),next.options,theme.profiles||[]));
+    current();
+  }
+  if(next.kind==='matrix'){
+    const {standard,lowess,span,iterations,delta}=next.options;
+    const request=options=>host.query(epoch,{model:'matrix',x:next.fields,options});
+    await request({operation:'fit',standard,selected:[]});
+    current();
+    if(lowess)await request({operation:'smooth',span,iterations,delta});
+    current();
+  }
   if(analyses.includes(next.kind)){
     const {kind,fields:x,options:o}=next;
     const {k,...options}=o;

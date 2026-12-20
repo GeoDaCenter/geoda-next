@@ -16,6 +16,16 @@ export function custom32(input) {
   return {title:'Custom Breaks',breaks,colors,boundary:'mixed'};
 }
 
+export function conditionalRequest([x,y,h,v],o,profiles){
+  const spec=(field,method,k,breaks)=>plotClass(field,method,k,profiles.find(p=>'custom:'+p.title===method),
+    method==='inline'?custom32(breaks.join(',')):null);
+  const scatter=o.facet==='scatter';
+  return {model:'multivariate',method:'conditional',x:scatter?[x,y]:[x],options:{
+    facet:o.facet,horizontal:spec(h,o.hm,o.hk,o.hCuts),vertical:spec(v,o.vm,o.vk,o.vCuts),
+    ...(scatter&&o.smoother?{lowess:o.smoother}:{}),
+    color:o.facet==='map'?spec(x,o.theme,o.k,o.colorCuts):null}};
+}
+
 export function standardAxes(vars,valid,axes) {
   return vars.map((v,j)=>{
     if(axes?.[j]){

@@ -1,4 +1,4 @@
-import React,{useMemo} from 'react';
+import React,{useId,useMemo} from 'react';
 import {useMapBrush} from './Brush.jsx';
 import {shortLabel,swatch} from './multiview20.mjs';
 
@@ -16,28 +16,35 @@ export function conditionalPaths(geometry,result){
   const [w,s,e,n]=extent;
   const aspect=Math.cos((s+n)*Math.PI/360);
   const scale=Math.min((cell-2*pad)/((e-w||1)*aspect),(h-2*pad)/(n-s||1));
+  function path(i,x0,y0){
+    const x=v=>+(x0+(v-(e+w)/2)*aspect*scale).toFixed(2);
+    const y=v=>+(y0-(v-(n+s)/2)*scale).toFixed(2);
+    if(geometry[i]?.type==='Point'){
+      const [a,b]=geometry[i].coordinates;
+      return 'M'+(x(a)-2)+','+y(b)+'L'+x(a)+','+(y(b)+2)+'L'+(x(a)+2)+','+y(b)+'L'+x(a)+','+(y(b)-2)+'Z';
+    }
+    return rings[i].map(r=>'M'+r.map(([a,b])=>x(a)+','+y(b)).join('L')+'Z').join('');
+  }
+  // Draw one reusable geographic context. Only the colored foreground
+  // paths participate in hit testing and linked brushing.
+  const background=geometry.map((_,i)=>path(i,cell/2,h/2)).join('');
   const paths=Array(geometry.length).fill('');
   panels.forEach(({slots},j)=>{
     const x0=X(j%cols.length)+cell/2,y0=Y(Math.floor(j/cols.length))+h/2;
-    for(const i of slots){
-      const x=v=>+(x0+(v-(e+w)/2)*aspect*scale).toFixed(2);
-      const y=v=>+(y0-(v-(n+s)/2)*scale).toFixed(2);
-      if(geometry[i]?.type==='Point'){
-        const [a,b]=geometry[i].coordinates;
-        paths[i]='M'+(x(a)-2)+','+y(b)+'L'+x(a)+','+(y(b)+2)+'L'+(x(a)+2)+','+y(b)+'L'+x(a)+','+(y(b)-2)+'Z';
-      }else paths[i]=rings[i].map(r=>'M'+r.map(([a,b])=>x(a)+','+y(b)).join('L')+'Z').join('');
-    }
+    for(const i of slots)paths[i]=path(i,x0,y0);
   });
-  return {paths,cell,h,X,Y,width:X(cols.length)+12,height:Y(rows.length)+10};
+  return {background,paths,cell,h,X,Y,width:X(cols.length)+12,height:Y(rows.length)+10};
 }
 export function ConditionalMap20({data,result,selected,onSelect,onPreview,onCancel}){
   const {panels,cols,rows,horizontal,vertical,color}=result;
-  const {paths,cell,h,X,Y,width,height}=useMemo(()=>conditionalPaths(data.geometry,result),[data.geometry,result]);
+  const base=useId();
+  const {background,paths,cell,h,X,Y,width,height}=useMemo(()=>conditionalPaths(data.geometry,result),[data.geometry,result]);
   const brush=useMapBrush(paths,{onSelect,onPreview,onCancel});
   const active=new Set(selected);
   if(!paths.some(Boolean))return <p role="alert">Select a layer with coordinates or polygons.</p>;
   return <div style={{flex:1,minHeight:120,overflow:'auto'}}>
     <svg {...brush.bind} data-micromap="" width="100%" height="100%" viewBox={'0 0 '+width+' '+height}>
+      <defs><path id={base} d={background} fill="#e2e5e8" stroke="#fff" strokeWidth=".38" fillRule="evenodd"/></defs>
       <g fill="#20435f" fontSize="13" textAnchor="middle">
         <text x={X(cols.length/2)} y="16">{horizontal?.theme.field}</text>
         <text x="56" y="16">{vertical?.theme.field}</text>
@@ -46,12 +53,13 @@ export function ConditionalMap20({data,result,selected,onSelect,onPreview,onCanc
         {panels.map(({slots},j)=>{
           const x=X(j%cols.length),y=Y(Math.floor(j/cols.length));
           return <g key={j}><rect x={x} y={y} width={cell} height={h} fill="#f6fafc" stroke="#cddce5"/>
+            <use href={'#'+base} x={x} y={y} pointerEvents="none"/>
             <text x={x+7} y={y+16} textAnchor="start">n = {slots.length}</text></g>;
         })}
       </g>
       {paths.map((d,i)=>d&&<path key={i} data-slot={i} d={d} fillRule="evenodd" stroke="#fff" strokeWidth=".38"
         fill={active.has(i)?'#ff6313':swatch(color,i,'#87aaba')}>
-        <title>{data.keys[i]} · {data.columns[color.theme.field][i]}</title>
+        <title>{data.keys[i]+' · '+data.columns[color.theme.field][i]}</title>
       </path>)}
       {brush.overlay}
     </svg>

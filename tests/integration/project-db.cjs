@@ -32,6 +32,17 @@ function checkViews(){
   assert.equal(autoRestore(tree,{keys:[0],columns:{}}),false);
   for(const options of [{...heat.options,epsg:4326},{...heat.options,radius:-2},{...tree.options,k:1}])
     assert.throws(()=>attachViews(text,[{...(options.k?tree:heat),options}]),/Invalid comparison/);
+  const matrix={kind:'matrix',fields:['z','y','x'],options:{standard:true,lowess:true,span:.35,details:true}};
+  const conditional={kind:'conditional',fields:['z','x'],options:{facet:'map',hm:'none',vm:'geoquantile',hk:2,vk:3,
+    theme:'inline',k:6,colorCuts:[1,3,5],status:false}};
+  const plots=[matrix,conditional];
+  assert.deepEqual(detachViews(attachViews(text,plots)),{text,views:plots});
+  const {conditionalFields,conditionalNames}=require('../../apps/shared/view-state.cjs');
+  assert.deepEqual(conditionalFields(conditionalNames(conditional),conditional.options),conditional.fields);
+  for(const bad of [{...matrix,fields:['x','x']},{...matrix,fields:['x']},{...conditional,fields:['x']},
+    ...[{facet:'script'},{colorCuts:[1,1]},{colorCuts:['1',2]},{vm:'none'},{vk:88},
+      {smoother:{span:.2,iterations:1,delta:0}}].map(p=>({...conditional,options:{...conditional.options,...p}}))])
+    assert.throws(()=>attachViews(text,[bad]),/Invalid comparison/);
   assert.throws(()=>attachViews(text,Array(17).fill(view)),/16 comparison/);
 }
 async function main(){

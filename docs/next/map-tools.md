@@ -70,7 +70,17 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 
 先读工作区。每次表格修改后使用新的 `epoch` 和窗口 ID。选区写入还需要最近的 `revision`。工作区只返回前 200 个选中行键，更多行请用表格读取分页获取。图层改变、行键失效或窗口已关闭时，重新读取工作区再决定是否继续。
 
-可配置的窗口包括 `mapView`、`compare`、`SCATTER`、`box`、`HISTOGRAM`、`ward`、`dbscan30`、`hdbscan30`、`heat30`。聚类和热图的自动计算上限为 1,000 行和 32 个字段。地图返回断点和分类数，聚类返回各组大小和噪声数。DBSCAN 和热图的 radius 使用输入坐标或变换后的单位。
+可配置的窗口包括 `mapView`、`compare`、`SCATTER`、`box`、`HISTOGRAM`、`matrix`、`conditional`、`ward`、`dbscan30`、`hdbscan30`、`heat30`。散点矩阵、条件图、聚类和热图的自动计算上限为 1,000 行和 32 个字段。地图返回断点和分类数，聚类返回各组大小和噪声数。DBSCAN 和热图的 radius 使用输入坐标或变换后的单位。
+
+散点矩阵按 `fields` 的顺序排列，至少两个不同字段。条件图按教材对话框的顺序传入水平分组、垂直分组、X 和 Y。只有 `facet:"scatter"` 使用 Y。将 `hm` 或 `vm` 设为 `none` 时省略对应字段。返回的 `counts` 从左上角起逐行排列，包括空格。下列请求均发给 `geoda_view_open`，请换成当前图层的版本号。
+
+```json
+{"epoch":"7","kind":"matrix","fields":["p_CAR00","p_CAR10","p_CAR20"],"lowess":true,"span":0.4}
+```
+
+```json
+{"epoch":"7","kind":"conditional","facet":"map","fields":["p_CAR00","p_CAR10","p_CAR20"],"hk":3,"vk":3,"theme":"inline","colorCuts":[10,20]}
+```
 
 ## 验证
 

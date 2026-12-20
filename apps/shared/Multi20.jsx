@@ -9,7 +9,8 @@ import {shortLabel} from './multiview20.mjs';
 import {Explore as titles} from './commands.json';
 import facets from './conditional.json';
 import themes from './category18.json';
-import {plotClass,custom32} from './plots32.mjs';
+import {autoRestore,conditionalFields,conditionalNames} from './view-state.cjs';
+import {plotClass,custom32,conditionalRequest} from './plots32.mjs';
 import {Breaks32,Outliers32} from './PlotOptions32.jsx';
 
 const styles=`
@@ -29,6 +30,11 @@ display:grid;gap:9px;padding:14px;border:1px solid #d8e5ed}
 .m20 .m20-legend{display:flex;overflow:auto;gap:5px;padding:6px 12px;flex-shrink:0}
 .m20 .m20-legend button{white-space:nowrap;max-width:none;display:flex;align-items:center;gap:5px}
 .m20 .m20-legend i{width:12px;height:12px;display:inline-block;border:1px solid #0002;border-radius:3px}
+.m20-map{display:flex;min-height:130px;flex:1;overflow:auto;container-type:inline-size}
+.m20-map aside{padding:10px;max-width:28%;overflow:auto;border-right:1px solid #d8e5ed}
+.m20-map .m20-legend{flex-direction:column;padding:8px 0}
+.m20-map .m20-legend button{justify-content:flex-start}
+@container (width < 520px){.m20-map aside{max-width:24%;font-size:11px;padding:3px}}
 .m20 .m20-error{color:#932e24;padding:2px 14px}
 .m20 .m20-cube{display:flex;flex-wrap:wrap;gap:6px 12px;width:100%;align-items:center;justify-content:space-between}
 .m20 .m20-cube div{display:grid;gap:1px}.m20 .m20-cube label{justify-content:space-between}
@@ -124,28 +130,34 @@ function Panels({result,onSelect}){
   </div>;
 }
 
-export function Multi20({kind,data,profiles=[],initialFacet='scatter',selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
+export function Multi20({view,record,kind,data,profiles=[],initialFacet='scatter',selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
   const pc=kind==='pcp',bubble=kind==='bubble',cube3=kind==='3d',conditional=kind==='conditional';
   const cols=useMemo(()=>Object.keys(data.columns),[data.columns]);
-  const [names,setNames]=useState(()=>chooseFields(kind,cols,data,initialFacet));
+  const stored=conditional&&view?.fields.every(f=>cols.includes(f))?view:null;
+  const opts=stored?.options;
+  initialFacet=opts?.facet??initialFacet;
+  const cuts=key=>opts?.[key]?custom32(opts[key].join(',')):defaultCuts();
+  const [names,setNames]=useState(()=>stored?conditionalNames(stored):chooseFields(kind,cols,data,initialFacet));
   const [facet,setFacet]=useState(initialFacet);
-  const [standard,setStandard]=useState(false),[hinge,setHinge]=useState(1.5);
+  const [standard,setStandard]=useState(false),[hinge,setHinge]=useState(opts?.hinge??1.5);
   const [showStats,setStats]=useState(true),[showAxes,setAxes]=useState(true),[digits,setDigits]=useState(2);
-  const [regression,setRegression]=useState(true);
-  const [smoother,setSmoother]=useState(null);
+  const [regression,setRegression]=useState(opts?.regression??true);
+  const [smoother,setSmoother]=useState(opts?.smoother??null);
   const [constant,fix]=useState(names.length<3);
   const [colorField,setColorField]=useState(bubble?names[2]||names[0]:names[0]);
-  const [theme,setTheme]=useState(bubble?'stddev':conditional?'box15':'none');
-  const [k,setK]=useState(6);
-  const [colorCuts,setColorCuts]=useState(defaultCuts);
-  const [hCuts,setHCuts]=useState(defaultCuts),[vCuts,setVCuts]=useState(defaultCuts);
+  const [theme,setTheme]=useState(opts?.theme??(bubble?'stddev':conditional?'box15':'none'));
+  const [k,setK]=useState(opts?.k??6);
+  const [colorCuts,setColorCuts]=useState(()=>cuts('colorCuts'));
+  const [hCuts,setHCuts]=useState(()=>cuts('hCuts')),[vCuts,setVCuts]=useState(()=>cuts('vCuts'));
   const definitions=JSON.stringify(profiles);
-  const [hm,setHm]=useState(initialFacet==='box'&&names[2]==='Region'?'unique':'geoquantile');
-  const [vm,setVm]=useState(cols.length<4||initialFacet==='box'&&names[2]==='Region'?'none':'geoquantile');
-  const [hk,setHk]=useState(initialFacet==='map'?2:3),[vk,setVk]=useState(initialFacet==='map'?2:3);
+  const byRegion=initialFacet==='box'&&names[2]==='Region';
+  const [hm,setHm]=useState(opts?.hm??(byRegion?'unique':'geoquantile'));
+  const [vm,setVm]=useState(opts?.vm??(cols.length<4||byRegion?'none':'geoquantile'));
+  const bins=initialFacet==='map'?2:3;
+  const [hk,setHk]=useState(opts?.hk??bins),[vk,setVk]=useState(opts?.vk??bins);
   const [scale,setScale]=useState(1),[opacity,alpha]=useState(.56);
-  const [shape,setShape]=useState('rectangle'),[point,ink]=useState(bubble?'#158866':'#2c74b0');
-  const [panel,show]=useState(false),[status,toggleStatus]=useState(true);
+  const [shape,setShape]=useState(opts?.shape??'rectangle'),[point,ink]=useState(opts?.point??(bubble?'#158866':'#2c74b0'));
+  const [panel,show]=useState(false),[status,toggleStatus]=useState(opts?.status??true);
   const [field,name]=useState('CATEGORIES'),[error,warn]=useState('');
   const [answer,setAnswer]=useState(null);
   const popup=useRef(),exportPlot=useRef(),queue=useRef(Promise.resolve()),executor=useRef();
@@ -154,7 +166,7 @@ export function Multi20({kind,data,profiles=[],initialFacet='scatter',selected,o
   const cube=useCube({data,names:cube3?names:[],selected,onSelect,onPreview,onCancel});
   const min=cube3?3:2;
   const ready=names.length>=min;
-  const [variables,configure]=useState(()=>(bubble||cube3||pc||conditional)&&ready?'start':null);
+  const [variables,configure]=useState(()=>(bubble||cube3||pc||conditional)&&ready&&!autoRestore(stored,data)?'start':null);
   const opening=variables==='start';
   const applyFields=values=>{
     if(cube3)cube.clear();
@@ -170,16 +182,19 @@ export function Multi20({kind,data,profiles=[],initialFacet='scatter',selected,o
     }else setNames(values);
     configure(null);
   };
+  const settings=useMemo(()=>({facet,hm,hk,vm,vk,theme,k,smoother,
+    hCuts:hCuts.breaks,vCuts:vCuts.breaks,colorCuts:colorCuts.breaks}),
+    [facet,hm,hk,vm,vk,theme,k,smoother,hCuts,vCuts,colorCuts]);
   const request=useMemo(()=>{
     if(!ready||opening)return null;
     const stored=JSON.parse(definitions);
+    if(conditional)return conditionalRequest(names,settings,stored);
     const spec=(field,method,k,cuts)=>plotClass(field,method,k,stored.find(p=>'custom:'+p.title===method),cuts);
-    const color=spec(micromap?names[0]:colorField,theme,k,colorCuts);
-    const x=conditional?names.slice(0,facet==='scatter'?2:1):bubble&&constant?names.slice(0,2):names;
-    const options=conditional?{facet,horizontal:spec(names[2],hm,hk,hCuts),vertical:spec(names[3],vm,vk,vCuts),
-      ...(facet==='scatter'&&smoother?{lowess:smoother}:{}),color:micromap?color:null}:cube3?{neighbors:cube.neighbors,distances:cube.distances}:{color};
+    const color=spec(colorField,theme,k,colorCuts);
+    const x=bubble&&constant?names.slice(0,2):names;
+    const options=cube3?{neighbors:cube.neighbors,distances:cube.distances}:{color};
     return {model:'multivariate',method:kind,x,options};
-  },[kind,conditional,cube3,bubble,constant,names,theme,colorField,k,hm,vm,hk,vk,facet,micromap,ready,opening,cube.neighbors,cube.distances,definitions,colorCuts,hCuts,vCuts,smoother]);
+  },[kind,conditional,cube3,bubble,constant,names,theme,colorField,k,settings,ready,opening,cube.neighbors,cube.distances,definitions,colorCuts]);
   useEffect(()=>{
     if(!request)return;
     let stale=false;
@@ -194,6 +209,12 @@ export function Multi20({kind,data,profiles=[],initialFacet='scatter',selected,o
   },[request]);
   const current=answer?.request===request;
   const result=answer?.result;
+  useEffect(()=>{
+    if(conditional&&current&&result){
+      record?.(conditionalFields(names,settings),{...settings,regression,hinge,shape,point,status},
+        {rows:result.rows.length,cols:result.cols.length,counts:result.panels.map(p=>p.slots.length)});
+    }
+  },[conditional,current,result,names,settings,regression,hinge,shape,point,status]);
   useEffect(()=>{
     if(!onStatistics||!current||!result)return;
     if(conditional){
@@ -312,7 +333,7 @@ export function Multi20({kind,data,profiles=[],initialFacet='scatter',selected,o
       {error&&<p className="m20-error" role="alert">{error}</p>}
       {(!result||!current&&micromap)?<div className="xp-empty" role={answer?.error?'alert':'status'}>
         {answer?.error||'Calculating…'}</div>:<>
-        {classes&&<Legend color={classes} {...{selected,onSelect}}/>}
+        {!micromap&&classes&&<Legend color={classes} {...{selected,onSelect}}/>}
         {cube3&&result.pairs.length>0&&<div className="m20-legend" aria-label="Nearest pairs">
           {result.pairs.map(({slots,distance,dimensions,grid})=><button key={dimensions}
             data-nearest={dimensions} title={slots.map(i=>data.keys[i]).join(' ↔ ')}
@@ -322,7 +343,10 @@ export function Multi20({kind,data,profiles=[],initialFacet='scatter',selected,o
         </div>}
         {pc&&standard&&<Outliers32 names={answer.request.x} columns={data.columns} axes={result.axes} onSelect={onSelect}/>}
         {conditional&&<Panels {...{result,onSelect}}/>}
-        {micromap?<ConditionalMap20 {...{data,result,selected,onSelect,onPreview,onCancel}}/>:
+        {micromap?<div className="m20-map"><aside>
+          <strong>{names[0]}</strong>
+          {classes&&<Legend color={classes} {...{selected,onSelect}}/>}
+          </aside><ConditionalMap20 {...{data,result,selected,onSelect,onPreview,onCancel}}/></div>:
           <Plot {...{options,data,selected,onSelect,onPreview,onCancel,exportPlot}} probe={Boolean(onStatistics)}
             rotate={cube3&&cube.rotate} setAngles={cube.setAngles}
             overlay={cube3?cube.overlay(result):undefined}>

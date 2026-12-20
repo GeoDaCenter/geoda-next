@@ -1,4 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
+import {autoRestore} from './view-state.cjs';
 import { Plot, style } from './Explore.jsx';
 import { defaults, maxVariables, coefficient, drawMatrix, selectedColor, otherColor, curveColor } from './matrix19.mjs';
 
@@ -228,14 +229,15 @@ function Estimates({results,regimes,data,set,onSelect}) {
   </>;
 }
 
-export function Matrix19({data,selected=[],onSelect,onPreview,onCancel,onClose,onStatistics,run}) {
+export function Matrix19({view,record,data,selected=[],onSelect,onPreview,onCancel,onClose,onStatistics,run}) {
   const fields=useMemo(()=>Object.keys(data.columns),[data.columns]);
   const limit=maxVariables(data.keys.length,fields.length);
-  const [committed,commit]=useState(()=>Array.from(new Set([data.x,data.y,...fields].filter(f=>fields.includes(f)))).slice(0,Math.min(4,limit)));
-  const [draft,update]=useState([]);
-  const [panel,show]=useState('variables');
-  const [v,configure]=useState(defaults);
-  const [details,expand]=useState(false);
+  const restored=view?.fields.length<=limit&&autoRestore(view,data);
+  const [committed,commit]=useState(()=>restored?view.fields:Array.from(new Set([data.x,data.y,...fields].filter(f=>fields.includes(f)))).slice(0,Math.min(4,limit)));
+  const [draft,update]=useState(()=>!restored&&view?view.fields.filter(f=>fields.includes(f)).slice(0,limit):[]);
+  const [panel,show]=useState(restored?'':'variables');
+  const [v,configure]=useState(()=>restored?{...defaults,...view.options}:defaults);
+  const [details,expand]=useState(restored&&!!view.options.details);
   const [fit,showFit]=useState(),[lines,showLines]=useState(),[error,warn]=useState('');
   const names=panel==='variables' && draft.length>=2?draft:committed;
   const ready=names.length>=2;
@@ -286,6 +288,12 @@ export function Matrix19({data,selected=[],onSelect,onPreview,onCancel,onClose,o
       curves:v.lowess?curves?.cells.map(c=>c.points?.length||0):[],span:curves?.span});
   },[results,curves,v.lowess,onStatistics]);
 
+  useEffect(()=>{
+    if(panel!=='variables'&&results&&(!v.lowess||curves)){
+      record?.(committed,{...v,details},{cells:results.cells.length,
+        fitted:results.cells.filter(c=>c.fit).length,curves:v.lowess?curves.cells.filter(c=>c.points?.length).length:0});
+    }
+  },[panel,results,curves,committed,v,details]);
   const set=(id,value)=>configure(prev=>({...prev,[id]:value}));
   const choose=()=>{ update(names); show('variables'); };
   const close=()=>show('');

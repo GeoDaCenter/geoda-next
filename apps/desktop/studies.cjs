@@ -63,6 +63,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
     });
   }
   function open(kind, facet, savedView) {
+    if(kind==='conditional'&&savedView)facet=savedView.options.facet;
     if (kind === 'conditional' && !Object.hasOwn(conditional, facet)) return;
     if (!state() || !Object.hasOwn(labels, kind) || !toolbar()) return;
     if (kind === 'spatial-open') return click(kind);

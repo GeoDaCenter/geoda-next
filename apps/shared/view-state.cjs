@@ -1,6 +1,8 @@
 // Data-only allowlist for a portable set of independently linked windows.
 // Never replay commands or external resources from a project file.
-const counts={SCATTER:2,HISTOGRAM:1,box:1,compare:2,mapView:1,ward:null,dbscan30:null,hdbscan30:null,heat30:null};
+const themes=require('./category18.json');
+const facets=require('./conditional.json');
+const counts={matrix:-1,conditional:-1,SCATTER:2,HISTOGRAM:1,box:1,compare:2,mapView:1,ward:null,dbscan30:null,hdbscan30:null,heat30:null};
 const styles=['','box15','box30','quartiles','geoquantile','sextiles','octiles','geoequal','geojenks','stddev','percentile'];
 // Restore only typed inputs to the local algorithms, never serialized
 // results, arbitrary model names, output field writes or executable actions.
@@ -62,21 +64,62 @@ function autoRestore(view,data){
   return !!view&&data.keys.length<=1000&&view.fields.length<=32&&
     viewFields(view).every(f=>Object.hasOwn(data.columns,f));
 }
+// Conditional fields follow the original dialog: active cell variables,
+// then X and (for scatter only) Y. Disabled conditions never block edits.
+function conditionalFields(names,{hm,vm,facet}){
+  return [...(hm==='none'?[]:[names[2]]),...(vm==='none'?[]:[names[3]]),
+    ...names.slice(0,facet==='scatter'?2:1)];
+}
+function conditionalNames({fields,options:{hm,vm}}){
+  let i=0;
+  const h=hm!=='none'?fields[i++]:null,v=vm!=='none'?fields[i++]:null;
+  const x=fields[i],y=fields[i+1]||x;
+  return [x,y,h||x,v||y];
+}
+function conditionalOptions(fields,o){
+  if(!Object.hasOwn(facets,o.facet)||typeof o.facet!=='string')return null;
+  const count=Number(o.hm!=='none')+Number(o.vm!=='none');
+  if(!count||fields.length!==count+(o.facet==='scatter'?2:1))return null;
+  const options={facet:o.facet};
+  for(const [key,n,cut] of [['hm','hk','hCuts'],['vm','vk','vCuts'],['theme','k','colorCuts']]){
+    const method=o[key];
+    if(typeof method!=='string'||!(Object.hasOwn(themes,method)||method==='none'&&key!=='theme'||
+       method==='inline'||/^custom:.{1,128}$/.test(method)))return null;
+    if(!Number.isInteger(o[n])||o[n]<2||o[n]>10)return null;
+    options[key]=method;
+    options[n]=o[n];
+    if(method==='inline'){
+      const a=o[cut];
+      if(!Array.isArray(a)||a.length<1||a.length>9||!a.every((v,i)=>Number.isFinite(v)&&(!i||v>a[i-1])))return null;
+      options[cut]=a.slice();
+    }
+  }
+  if(o.smoother!=null){
+    const {span,iterations,delta}=o.smoother;
+    if(!Number.isFinite(span)||span<.01||span>1||!Number.isInteger(iterations)||iterations<0||iterations>10||
+       !Number.isFinite(delta)||delta<.01||delta>1)return null;
+    options.smoother={span,iterations,delta};
+  }
+  return options;
+}
 function viewState(kind,fields,options={},rect){
-  if(typeof kind!=='string'||!Object.hasOwn(counts,kind)||!Array.isArray(fields)||(counts[kind]!==null&&fields.length!==counts[kind])||
+  if(typeof kind!=='string'||!Object.hasOwn(counts,kind)||!Array.isArray(fields)||(counts[kind]>0&&fields.length!==counts[kind])||
      fields.some(f=>typeof f!=='string'||!f||f.length>1024)||!options||typeof options!=='object')return null;
   const view={kind,fields,options:counts[kind]===null?analysisOptions(kind,fields,options):{}};
+  if(kind==='matrix'&&(fields.length<2||fields.length>32||new Set(fields).size!==fields.length))return null;
+  if(kind==='conditional')view.options=conditionalOptions(fields,options);
   if(!view.options)return null;
-  const flags=kind==='SCATTER'?['syncX','syncY','timeScale','fixed','regimes','statistics','origin','status','linear','lowess','standard']:
+  const flags=kind==='matrix'?['standard','regimes','linear','lowess','slopes','details']:
+    kind==='conditional'?['regression','status']:kind==='SCATTER'?['syncX','syncY','timeScale','fixed','regimes','statistics','origin','status','linear','lowess','standard']:
     kind==='compare'?['bars','descending']:kind==='box'||kind==='HISTOGRAM'?['sync','fixed']:[];
   if(kind==='box'||kind==='HISTOGRAM'){
     for(const key of ['manual','count'])if(Number.isInteger(options[key])&&options[key]>=0&&options[key]<4096)view.options[key]=options[key];
   }
   for(const k of flags)if(typeof options[k]==='boolean')view.options[k]=options[k];
-  if(kind==='SCATTER'){
+  if(kind==='SCATTER'||kind==='matrix'||kind==='conditional'){
     for(const k of ['point','line','background'])if(typeof options[k]==='string'&&/^#[0-9a-f]{6}$/i.test(options[k]))view.options[k]=options[k];
     if(['rectangle','circle','line'].includes(options.shape))view.options.shape=options.shape;
-    for(const [k,min,max] of [['span',.01,1],['delta',0,1],['digits',0,10],['axisDigits',0,10],['iterations',0,10]]){
+    for(const [k,min,max] of [['span',.01,1],['delta',kind==='matrix'?.01:0,1],['digits',0,10],['axisDigits',0,10],['iterations',0,10]]){
       const v=options[k];
       if(Number.isFinite(v)&&v>=min&&v<=max&&(['span','delta'].includes(k)||Number.isInteger(v)))view.options[k]=v;
     }
@@ -95,7 +138,7 @@ function viewState(kind,fields,options={},rect){
       if(typeof source==='string'&&source.length&&source.length<=1024)view.options[reference]=source;
     }
   }
-  if(kind==='box'&&[1.5,3].includes(options.hinge))view.options.hinge=options.hinge;
+  if((kind==='box'||kind==='conditional')&&[1.5,3].includes(options.hinge))view.options.hinge=options.hinge;
   if(kind==='HISTOGRAM'){
     if(['histogram','unique'].includes(options.method)||typeof options.method==='string'&&/^custom:.{1,128}$/.test(options.method))
       view.options.method=options.method;
@@ -144,4 +187,4 @@ function editViews(views,edit,project){
     return {...v,fields:v.fields.map(mapped),options};
   });
 }
-module.exports={styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};
+module.exports={conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};

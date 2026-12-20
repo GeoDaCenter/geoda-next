@@ -6,8 +6,8 @@ import React,{useLayoutEffect,useMemo,useRef,useState} from 'react';
 export function Variables40({kind,data,columns,initial,apply,cancel,facet,time}) {
   const scatter=kind==='SCATTER',bubble=kind==='bubble',condition=kind==='conditional';
   const labels=scatter?['Independent Var X','Dependent Var Y']:condition?['Horizontal Cells','Vertical Cells',...(facet==='scatter'?
-    ['Independent Var (x-axis)','Dependent Var (y-axis)']:['Variable'])]:bubble?['X-Axis','Y-Axis','Bubble Size','Bubble Color']:['X','Y','Z'];
-  const title=scatter?'Scatter Plot Variables':condition?'Conditional Plot Variables':bubble?'Bubble Chart Variables':'3D Scatter Plot Variables';
+    ['Independent Var (x-axis)','Dependent Var (y-axis)']:[facet==='map'?'Map Theme':'Variable'])]:bubble?['X-Axis','Y-Axis','Bubble Size','Bubble Color']:['X','Y','Z'];
+  const title=scatter?'Scatter Plot Variables':condition?'Conditional '+({map:'Map',box:'Box Plot',scatter:'Scatter Plot',histogram:'Histogram'}[facet]||'Plot')+' Variables':bubble?'Bubble Chart Variables':'3D Scatter Plot Variables';
   const [values,set]=useState(initial);
   const [years,setYears]=useState(()=>initial.map(f=>{
     const index=groupOf(time,f)?.fields.indexOf(f);
