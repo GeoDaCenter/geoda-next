@@ -1,6 +1,6 @@
 import React,{useEffect,useMemo,useState} from 'react';
 import {autoRestore,localMaps,lisaDefaults,lisaStyle,lisaMethods,lisaComparisons as alternatives} from './view-state.cjs';
-import {registerLisaMap,exportLisaMap,lisaTitle,mapStatus} from './lisa-image.mjs';
+import {registerLisaMap,exportLisaMap,lisaTitle} from './lisa-image.mjs';
 import {useSeed128} from './useSeed128.js';
 import {Box86} from './Box86.jsx';
 import {Sensitivity58} from './Sensitivity58.jsx';
@@ -30,6 +30,7 @@ function comparisonTitle({kind,fields}){
 }
 const titles={box:'Box Map',binary:'Indicator Map',cluster:'Cluster Map',significance:'Significance Map'};
 import {MapHost,LinkedLisa} from './MapWindow.jsx';
+import {LisaMenu,menuStyle,shapes,ShapeOptions,useLisaMenu} from './LisaOptions.jsx';
 export const css=`
 .lisa-root{overflow:auto;position:relative}
 .lisa-root .xp-row{flex-shrink:0}
@@ -43,8 +44,6 @@ export const css=`
 .lisa-root .lisa-work{display:flex;flex:1;min-height:285px;overflow-x:auto}
 .lisa-root .lisa-panel{display:flex;flex:1;flex-direction:column;min-width:245px;min-height:0;border-right:1px solid #dfe9ed}
 .lisa-root h3{font-size:14px;margin:9px 14px}
-.lisa-root .lisa-brush-menu{position:fixed;z-index:20;display:grid;gap:2px;width:144px;padding:6px;background:white;border:1px solid #c5d6df;border-radius:7px;box-shadow:0 4px 18px #17354d28}
-.lisa-root .lisa-brush-menu button{text-align:left}
 .lisa-root .lisa-panel svg{width:100%;min-height:150px;flex:1;display:block}
 .lisa-root .lisa-panel path[data-slot]:hover{stroke:#53201a;stroke-width:2}
 .lisa-root .lisa-legend{display:flex;flex-wrap:wrap;gap:2px;padding:6px 9px}
@@ -70,9 +69,6 @@ export const css=`
 .lisa-root .lisa-cell{display:flex;flex-direction:column;text-align:center;border:1px solid #e1eaf0;border-radius:6px}
 .lisa-root .lisa-cell button{max-width:100%;border:none}
 .lisa-root .lm-panel{position:relative;container-type:inline-size}
-.lisa-root .lm-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px 6px 12px;border-bottom:1px solid #dfe7ed}
-.lisa-root .lm-heading h3{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
-.lisa-root .lm-more{white-space:nowrap;font-size:12px;padding:3px 7px}
 .lisa-root .lm-body{display:flex;flex:1;min-height:0}
 .lisa-root .lm-body .lisa-legend{flex-direction:column;flex-wrap:nowrap;overflow:auto;border-right:1px solid #dce5e9;padding:6px;max-width:46%}
 .lisa-root .lm-body .lisa-legend button{font-size:11px;padding:2px 3px;justify-content:start;text-align:left;white-space:nowrap}
@@ -87,7 +83,6 @@ export const css=`
 .lisa-root .lm-pair-map .lm-body{align-items:stretch}
 .lisa-root .lm-pair-map .lm-body .lisa-legend{min-width:128px}
 .lisa-root .lm-pair-map .lm-body .lisa-legend button{font-size:11px}
-.lisa-root .lm-pair-map .lm-heading{min-height:32px}
 .lisa-root .lm-grid{display:flex;flex:1;min-width:0;flex-direction:column}
 .lisa-root .lm-grid .lisa-facets{min-height:0;grid-auto-rows:minmax(188px,1fr);padding:8px;gap:7px}
 .lisa-root .lm-grid .lisa-cell{background:#fff;overflow:hidden}
@@ -107,29 +102,14 @@ export const css=`
   .lisa-root .lm-body .lisa-legend{flex-direction:row;flex-wrap:wrap;max-width:100%;border:0;padding:2px 5px}
   .lisa-root .lm-body .lisa-legend button{min-height:22px}
 }
-.lisa-root .lisa-note{padding:7px 14px;color:#45657b;font-size:12px;background:#f5f9fc}
 `;
 
-const shapes=[['rectangle','Rectangle'],['circle','Circle'],['line','Line']];
-
-function GeoMap({type,boxValues,geo,keys,selected,onSelect,onPreview,onCancel,result,view,slots,overlay,shape,setShape,showOptions,contextId,fit=false}){
+function GeoMap({type,boxValues,geo,keys,selected,onSelect,onPreview,onCancel,result,view,slots,overlay,shape,outlines,contextId,fit=false}){
   const centers=useMemo(()=>{
     const include=slots&&new Set(slots);
     return geo.centers.map((p,i)=>p&&(!include||include.has(i))?p:[NaN,NaN]);
   },[geo,slots]);
   const brush=useMapBrush(centers,{onSelect,onPreview,onCancel,shape});
-  const [menu,showMenu]=useState(null);
-  useEffect(()=>{
-    if(!menu)return;
-    const dismiss=()=>showMenu(null);
-    const escape=e=>{if(e.key==='Escape'){e.stopPropagation();dismiss();}};
-    window.addEventListener('pointerdown',dismiss);
-    window.addEventListener('keydown',escape,true);
-    return ()=>{
-      window.removeEventListener('pointerdown',dismiss);
-      window.removeEventListener('keydown',escape,true);
-    };
-  },[menu]);
   const active=new Set(selected);
   const palette=new Map(view.legends[type].map(row=>[row.i,row]));
   const paint=i=>{
@@ -139,32 +119,21 @@ function GeoMap({type,boxValues,geo,keys,selected,onSelect,onPreview,onCancel,re
     const mark=active.has(i);
     return <path key={i} data-slot={i} data-category={view[type][i]} data-marked={mark} d={d}
       fillRule="evenodd" fill={color} opacity={active.size&&!mark ? .43 : 1}
-      stroke={mark?'#ff7319':showOptions?'#929ca3':'white'} strokeWidth={mark?2:.45}>
+      stroke={mark?'#ff7319':outlines?'#929ca3':'white'} strokeWidth={mark?2:.45}>
       <title>{keys[i]} · {label} · {boxValues&&format(boxValues[i])+' · '}{format(result.local[i])} · p = {format(result.p[i])}</title>
     </path>;
   };
-  return <><svg {...brush.bind} viewBox={fit?geo.bounds.join(' '):'0 0 584 370'} aria-label={titles[type]}
-    onContextMenu={e=>{
-      e.stopPropagation();
-      brush.bind.onContextMenu(e);
-      showMenu({left:Math.max(0,Math.min(e.clientX,innerWidth-150)),top:Math.max(0,Math.min(e.clientY,innerHeight-(showOptions?158:124)))});
-    }}>
+  return <svg {...brush.bind} viewBox={fit?geo.bounds.join(' '):'0 0 584 370'} aria-label={titles[type]}>
     {contextId&&<use href={'#'+contextId} fill="#c9c9c9" fillRule="evenodd" pointerEvents="none"/>}
     {slots?slots.map(paint):geo.paths.map((_,i)=>paint(i))}
     {overlay}
     {brush.overlay}
-  </svg>
-  {menu&&<div className="lisa-brush-menu" role="group" aria-label="Selection shape" style={menu}
-    onPointerDown={e=>e.stopPropagation()} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))showMenu(null)}}>
-    {shapes.map(([value,label])=><button key={value} autoFocus={shape===value} aria-pressed={shape===value}
-      onClick={()=>{setShape(value);showMenu(null)}}>{label}</button>)}
-    {showOptions&&<button onClick={()=>{showMenu(null);showOptions()}}>Map Options…</button>}
-  </div>}</>;
+  </svg>;
 }
 
 // A normal univariate map has one legend and one export target. Split
 // panels and cross-statistic comparisons retain their own legends.
-function ClusterGrid({split,showOptions,...props}){
+function ClusterGrid({split,...props}){
   const id=React.useId();
   const backdrop=useMemo(()=>props.geo.paths.join(' '),[props.geo]);
   const active=new Set(props.selected);
@@ -180,7 +149,7 @@ function ClusterGrid({split,showOptions,...props}){
             onClick={e=>props.onSelect(slots,mode(e))}>
             {label} ({slots.length}){n>0&&<strong>{n} selected</strong>}
           </button>
-          <GeoMap {...props} type="cluster" slots={slots} contextId={id} showOptions={showOptions}/>
+          <GeoMap {...props} type="cluster" slots={slots} contextId={id} outlines/>
         </div>;
       })}
     </div>
@@ -192,21 +161,19 @@ function ClusterGrid({split,showOptions,...props}){
 
 function MoranPanel({type,display,...props}){
   const {view,selected,onSelect,result,keys}=props;
-  const {id,status,setStatus,colors,changeColors,epoch,warn}=display;
+  const {id,status,colors,changeColors,epoch,warn}=display;
   const [hover,inspect]=useState(null);
-  const [menu,setMenu]=useState(false);
   const [draft,edit]=useState(null);
   const tools=React.useRef(null);
   const panel={...props,status,weightsLabel:display.weightsLabel,scopeRows:display.scopeRows,components:display.components};
-  const title=(props.split?'Conditional Map · '+props.split.title+' · ':'')+lisaTitle(type,result,display.weightsLabel);
-  const showOptions=()=>{edit(null);setMenu(true)};
+  const title=titles[type];
   const legend=view.legends[type];
   const tally=new Map();
   for(const i of selected)tally.set(view[type][i],(tally.get(view[type][i])||0)+1);
   React.useLayoutEffect(()=>registerLisaMap(id,type,panel));
   useEffect(()=>{
-    if(!menu&&!draft)return;
-    const dismiss=()=>{setMenu(false);edit(null)};
+    if(!draft)return;
+    const dismiss=()=>edit(null);
     const outside=e=>{if(!tools.current?.contains(e.target))dismiss()};
     const escape=e=>{if(e.key==='Escape'){e.stopPropagation();dismiss()}};
     window.addEventListener('pointerdown',outside);
@@ -215,27 +182,17 @@ function MoranPanel({type,display,...props}){
       window.removeEventListener('pointerdown',outside);
       window.removeEventListener('keydown',escape,true);
     };
-  },[menu,draft]);
+  },[draft]);
   function save(action){
-    setMenu(false);warn('');
+    warn('');
     exportLisaMap(panel,type,action,epoch).catch(e=>warn(e.message));
   }
+  React.useImperativeHandle(display.controls,()=>({save,colors:()=>edit(colors[type].slice())}));
   const info=hover!=null?legend.find(row=>row.i===view[type][hover]):null;
   return <div className="lisa-panel lm-panel" data-lisa-map={type}>
-    <div className="lm-heading">
-      <h3 title={title}>{title}</h3>
-      <div ref={tools}>
-        <button aria-expanded={menu||!!draft} aria-label={titles[type]+' options'} className="lm-more"
-          onClick={()=>{edit(null);setMenu(!menu&&!draft)}}>Options ▾</button>
-        {menu&&<div className="lm-menu" role="group" aria-label="Map options">
-          <button onClick={()=>{edit(colors[type].slice());setMenu(false)}}>Color…</button>
-          <button aria-pressed={status} onClick={()=>{setStatus(!status);setMenu(false)}}>Show Status Bar</button>
-          {type==='cluster'&&<button onClick={()=>{setMenu(false);display.conditionMap()}}>Show As Conditional Map…</button>}
-          <button onClick={()=>save('copy')}>Copy Image to Clipboard</button>
-          <button onClick={()=>save('save')}>Save Image As…</button>
-        </div>}
+    <div ref={tools}>
         {draft&&<div className="lm-menu lm-colors" role="dialog" aria-label={titles[type]+' colors'}>
-          <b>{titles[type]} · Color</b>
+          <b>{title} · Color</b>
           {legend.filter(row=>row.i>=0).map(({i,label})=>
             <label key={i}><input aria-label={label} type="color" value={draft[i]}
               onChange={e=>edit(draft.map((c,j)=>j===i?e.target.value:c))}/>{label}</label>)}
@@ -243,7 +200,6 @@ function MoranPanel({type,display,...props}){
             <button onClick={()=>edit(null)}>Cancel</button>
             <button className="lisa-main" onClick={()=>{changeColors({...colors,[type]:draft});edit(null)}}>OK</button></div>
         </div>}
-      </div>
     </div>
     <div className="lm-body">
       <div className="lisa-legend">{legend.map(({i,label,color,n})=>
@@ -253,21 +209,21 @@ function MoranPanel({type,display,...props}){
         </button>)}</div>
       <div className="lm-canvas" onPointerLeave={()=>inspect(null)}
         onPointerMove={e=>inspect(e.target.dataset.slot==null?null:+e.target.dataset.slot)}>
-        {props.split?<ClusterGrid {...props} showOptions={showOptions}/>:
-          <GeoMap {...props} type={type} showOptions={showOptions}/>}
+        {props.split?<ClusterGrid {...props}/>:
+          <GeoMap {...props} type={type} outlines/>}
       </div>
     </div>
-    {status&&<div className="lm-status" role="status">{info?
-      keys[hover]+' · '+info.label+(result.kind==='gearyMulti'?' · C = ':' · I = ')+format(result.local[hover])+' · p = '+format(result.p[hover]):mapStatus(panel)}</div>}
+    {status&&info&&<div className="lm-status" role="status">
+      {keys[hover]+' · '+info.label+(result.kind==='gearyMulti'?' · C = ':' · I = ')+format(result.local[hover])+' · p = '+format(result.p[hover])}
+    </div>}
   </div>;
 }
 
 export function PairMap({type,panel}){
-  const {view,selected,onSelect,caption}=panel;
+  const {view,selected,onSelect}=panel;
   const tally={};
   for(const slot of selected)tally[view[type][slot]]=(tally[view[type][slot]]||0)+1;
   return <div className="lisa-panel lm-panel lm-pair-map" data-lisa-map={type}>
-    <div className="lm-heading"><h3 title={caption}>{caption}</h3></div>
     <div className="lm-body">
       <div className="lisa-legend">{view.legends[type].map(({i,label,color,n})=>
         <button key={i} {...{['data-lisa-'+type]:i}} data-n={n} data-selected={tally[i]||0}
@@ -276,7 +232,6 @@ export function PairMap({type,panel}){
         </button>)}</div>
       <div className="lm-canvas"><GeoMap {...panel} type={type} fit/></div>
     </div>
-    {panel.status&&<div className="lm-status">{mapStatus(panel)}</div>}
   </div>;
 }
 
@@ -419,8 +374,11 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
     cluster:saved?.clusterColors??lisaStyle(kind).clusterColors,
     significance:saved?.significanceColors??lisaDefaults.significanceColors
   }));
-  const display={id:epoch+'/'+owner,epoch,status,setStatus,colors,changeColors,warn,
-    scopeRows,components,conditionMap:()=>show('Show As Conditional Map'),
+  const [editing,editSettings]=useState(false);
+  const {menu,setMenu,dismiss,toggleMenu,openMapMenu,trigger}=useLisaMenu(!result||busy||!!popup,'lisa26-options');
+  const controls=React.useRef(null);
+  const display={controls,id:epoch+'/'+owner,epoch,status,setStatus,colors,changeColors,warn,
+    scopeRows,components,
     weightsLabel:name==='@knn'?knn.k+'-NN · '+knn.metric:undefined};
   const view=useMemo(()=>{
     if(!rawView||!portable)return rawView;
@@ -460,6 +418,11 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       bins:split?.groups.map(g=>g.slots.length)});
   },[result,view,split,onStatistics]);
   function show(s){
+    setMenu(null);
+    if(result&&(s==='Randomization'||popup==='Randomization'&&!s&&!busy)){
+      setCount(repeats.includes(result.permutations)?String(result.permutations):'other');
+      if(!repeats.includes(result.permutations))setCustom(String(result.permutations));
+    }
     if(s==='Compare Cluster Maps'){
       referenceField(other?.fields[0]||fields[0]);
       setSecondRef(other?.fields[1]||'');
@@ -470,6 +433,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
     open(s);warn('');
   }
   function reset(keepAxes=false){
+    editSettings(false);
     if(portable&&result)record?.(null,null);
     if(keepAxes&&result)pendingAxes.current={threshold:result.inference.alpha,correction:method,
       ...split?.recipe,...(other?pairSettings(other,pairType):{})};
@@ -488,7 +452,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
   async function execute(fn){
     if(busy)return;
     wait(true);warn('');
-    try{await fn();show('');}catch(e){warn(e.message)}finally{wait(false)}
+    try{await fn();setMenu(null);open('');warn('')}catch(e){warn(e.message)}finally{wait(false)}
   }
   function calculate(config=null){
     execute(async()=>{
@@ -502,7 +466,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       const settings=other?pairSettings(other,pairType):(config??pendingAxes.current);
       const right=settings?.compareKind?await computeRight(next,settings):null;
       pendingAxes.current=null;
-      inspectBox(null);setGroups(null);compare(right);accept(next);adjust(recipe?.correction??method);input(String(next.inference.alpha));condition(partition);
+      editSettings(false);inspectBox(null);setGroups(null);compare(right);accept(next);adjust(recipe?.correction??method);input(String(next.inference.alpha));condition(partition);
     });
   }
   function classifyBox(method){
@@ -613,40 +577,54 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       label:prefix+' · '+item.label,field:prefix+'_'+item.field}));
     savePopup([...side(result,view,'Main'),...side(other,otherView,'Linked')]);
   }
-  const filters=result&&<>
-    <label>Significance Filter<select id="lisa26-filter" value={method==='alpha'&&levels.includes(cutoff)?cutoff:'custom'}
-        onChange={e=>e.target.value==='custom'?show('Custom Inference'):filter(e.target.value)}>
-      {levels.map(v=><option key={v} value={v} disabled={v<view.floor}>p ≤ {v}</option>)}
-      <option value="custom">{method==='alpha'?'Custom Inference…':method==='fdr'?'FDR':'Bonferroni'}</option>
-    </select></label>
-    <button id="lisa26-inference" onClick={()=>{input(String(result.inference.alpha));show('Custom Inference')}}>Custom Inference…</button>
-    {uni&&<button id="box86" aria-pressed={!!box}
-      onClick={()=>box?inspectBox(null):classifyBox('box15')}>Compare with Box Map…</button>}
-    {kind.startsWith('quantile')&&<button id="compare-quantile92" aria-pressed={cross}
-      onClick={()=>{displayBinary(false);inspectQuantiles(!cross)}}>Compare Continuous Values</button>}
-    {join&&<button id="binary88" aria-pressed={binary} onClick={()=>{inspectQuantiles(false);displayBinary(!binary)}}>Indicator Map</button>}
-    {!join&&<button id="sensitivity58" aria-pressed={sensitivity} onClick={()=>{setGroups(null);showSensitivity(!sensitivity)}}>Sensitivity…</button>}
-    <button id="lisa26-select" onClick={()=>show('Select All')}>Select All…</button>
-    <button id="lisa26-conditional" onClick={()=>show('Show As Conditional Map')}>Show As Conditional Map…</button>
-    {split&&!other&&<button onClick={()=>condition(null)}>Single map</button>}
-    {methodNames[kind]&&<button id="compare46" onClick={()=>show('Compare Cluster Maps')}>Compare Cluster Maps…</button>}
-    {other&&<>
-      <button id="lisa46-cross" onClick={()=>show('Cluster Intersections')}>Cross Table…</button>
-      <button id="lisa46-stop" onClick={()=>compare(null)}>End Comparison</button>
-    </>}
+  const page=menu?.page;
+  function submenu(id,label,key){
+    return <button id={id} data-submenu={key} onClick={()=>setMenu({...menu,page:key})}>{label}</button>;
+  }
+  const customInference=()=>{input(String(result.inference.alpha));show('Custom Inference')};
+  const filterSelect=result&&<select id="lisa26-filter" aria-label="Significance Filter" title="Significance Filter"
+    disabled={busy||!!popup} value={method==='alpha'&&levels.includes(cutoff)?cutoff:'custom'}
+    onChange={e=>e.target.value==='custom'?customInference():filter(e.target.value)}>
+    {levels.map(v=><option key={v} value={v} disabled={v<view.floor}>p ≤ {v}</option>)}
+    <option value="custom">{method==='alpha'?'Custom Inference…':method==='fdr'?'FDR':'Bonferroni'}</option>
+  </select>;
+  const mapType=visible.cluster?'cluster':visible.significance?'significance':null;
+  const title=pair?pair.left.caption:result&&portable&&mapType&&!box?
+    (split?'Conditional Map · '+split.title+' · ':'')+lisaTitle(mapType,result,display.weightsLabel):commands.Space[kind];
+  const canStyle=portable&&mapType&&!pair&&!box;
+  const setup=!result||editing;
+  const counts=<label>Permutations<select id="lisa26-permutations" value={count} onChange={e=>{
+    if(popup!=='Randomization')reset(portable);
+    setCount(e.target.value);
+  }}>
+    {repeats.map(n=><option key={n}>{n}</option>)}<option value="other">Other…</option>
+  </select>
+  {count==='other'&&<input type="number" aria-label="Other permutations" min={9} max={99999} value={custom}
+    onChange={e=>{if(popup!=='Randomization')reset(portable);setCustom(e.target.value)}}/>}</label>;
+  const views=<>
+    {!join&&check('cluster','Cluster Map')}{check('significance','Significance Map')}
+    {!join&&!getis&&kind!=='gearyLocal'&&check('scatter',multi?'Parallel Coordinate Plot':median?'Median Scatter Plot':'Moran Scatter Plot')}
   </>;
-  return <section className="xp-root lisa-root" onKeyDown={e=>{
+  const paths={filter:'Significance Filter',compare:'Compare Maps',display:'Map Display',shape:'Selection Shape',
+    overlap:'Map Overlap',save:'Save & Export'};
+  return <section className="xp-root lisa-root" data-lisa-results={result?'':undefined} onKeyDown={e=>{
     if(e.key==='Escape'&&popup&&!busy){e.stopPropagation();show('');}
-  }} onContextMenu={e=>{if(result&&!busy&&!e.target.closest('input,select')){e.preventDefault();show('Options');}}}>
-    <style>{style+css}</style>
-    <div className="xp-row">
-      <b className="xp-title">{commands.Space[kind]}</b>
-      <span className="xp-count">{selected.length} / {data.keys.length} selected</span>
-      <button id="lisa26-random" disabled={busy} onClick={()=>show('Randomization')}>Randomization…</button>
-      <button id="lisa26-save" disabled={busy||!result} onClick={savePopup}>Save Results…</button>
-      <button id="lisa26-options" disabled={busy||!result} onClick={()=>show('Options')}>Options</button>
-      <button onClick={onClose}>Close</button>
-    </div>
+    else if(e.key==='Escape'&&editing){e.stopPropagation();editSettings(false)}
+    openMapMenu(e);
+  }} onContextMenu={openMapMenu}>
+    <style>{style+css+menuStyle}</style>
+    <header className="lisa-bar">
+      <h3 title={title}>{title}</h3>
+      {filterSelect}
+      {pair&&<button data-lisa-trigger="" id="lisa-overlap" aria-expanded={page==='overlap'} disabled={busy||!!popup}
+        onClick={()=>toggleMenu('overlap')}>
+        <svg width="19" height="14" viewBox="0 0 19 14" aria-hidden="true" stroke="currentColor" fill="#129688" fillOpacity=".14">
+          <circle cx="6.5" cy="7" r="5.5"/><circle cx="12.5" cy="7" r="5.5"/>
+        </svg>Overlap</button>}
+      {result&&trigger}
+      {!result&&<button onClick={onClose}>Close</button>}
+    </header>
+    <div className="lisa-setup" hidden={!setup}>
     <fieldset className="xp-row xp-controls" disabled={busy||!!popup}>
       {uni?<Variable id="lisa26-variable" data={data} time={time} field={fields[0]} onChange={change}/>:
         advanced?<Variables28 {...{data,time,kind,fields}} onChange={change}/>:
@@ -663,37 +641,87 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
         onChange={e=>{reset();normalize(e.target.checked)}}/>Row-standardized weights</label>}
       {median&&<label><input id="lisa26-separate" type="checkbox" checked={separate}
         onChange={e=>{reset();axes(e.target.checked)}}/>Separate median for spatial lag</label>}
-      <label>Permutations<select id="lisa26-permutations" value={count} onChange={e=>{reset(portable);setCount(e.target.value)}}>
-        {repeats.map(n=><option key={n}>{n}</option>)}<option value="other">Other…</option>
-      </select></label>
-      {count==='other'&&<input type="number" aria-label="Other permutations" min={9} max={99999} value={custom}
-        onChange={e=>{reset(portable);setCustom(e.target.value)}}/>}
+      {popup!=='Randomization'&&counts}
       <button className="lisa-main" id="lisa26-run" disabled={!ready} onClick={()=>calculate()}>{busy?'Working…':'OK'}</button>
     </fieldset>
-    {error&&!popup&&<div role="alert">{error}</div>}
-    {result?<><fieldset className="xp-row" disabled={busy||!!popup}>
-      {filters}
-    </fieldset>
-    <div className="lisa-note">
-      <b>{view.cores.length} of {result.inference.tested} significant</b> · p ≤ {format(cutoff)} · {result.permutations} permutations · seed {result.seed}
-      {join&&<div data-lisa-sites="">{result.sites} focal locations · binary weights · locations with zero joins are not tested</div>}
-      {result.center&&<div data-lisa-center="">Median {format(result.center.z)} · Lag median {format(result.center.lag)} · Quadrant cutoffs {result.center.reference.map(format).join(' / ')}</div>}
+    <footer>
+      {!result&&<button id="lisa26-random" disabled={busy||!!popup} onClick={()=>show('Randomization')}>Randomization…</button>}
+      {!result&&views}
+      {result&&<button onClick={()=>editSettings(false)}>Done</button>}
+    </footer>
     </div>
-    {pair&&<div className="lm-pair">
-      <select aria-label="Compare maps" value={pairType} onChange={e=>setPairType(e.target.value)}>
-        <option value="cluster">Cluster Maps</option><option value="significance">Significance Maps</option>
-      </select>
-      <span>Significant</span>
-      {Object.entries(overlapLabels).map(([key,label])=>
-        (key!=='omitted'||pair.slots[key].length>0)&&<button key={key} data-overlap={key}
-          disabled={!pair.slots[key].length||busy} onClick={e=>onSelect(pair.slots[key],mode(e))}>
-          {label} <strong>{pair.slots[key].length}</strong></button>)}
-      {portable&&<div className="actions">
-        <button onClick={savePair}>Save Both to Table…</button>
-        <button onClick={()=>exportPair('copy')}>Copy Image</button>
-        <button onClick={()=>exportPair('save')}>Save Image As…</button>
+    {error&&!popup&&<div role="alert">{error}</div>}
+    {result?<><LisaMenu anchor={menu} close={dismiss}>
+      {page&&page!=='main'&&<><button data-back="" data-submenu="main" onClick={()=>setMenu({...menu,page:'main'})}>‹　{paths[page]}</button><hr/></>}
+      <div hidden={page!=='main'}>
+        <button id="lisa-settings" onClick={()=>editSettings(!editing)}>{editing?'Hide Settings':'Variables & Weights…'}</button>
+        <button id="lisa26-random" onClick={()=>show('Randomization')}>Randomization…<small>{result.permutations}</small></button>
+        {submenu('lisa-filter-menu','Significance Filter','filter')}
+        <hr/>
+        {(methodNames[kind]||join)&&submenu('lisa-compare-menu','Compare Maps','compare')}
+        <button id="lisa26-conditional" onClick={()=>show('Show As Conditional Map')}>Show As Conditional Map…</button>
+        {split&&!other&&<button onClick={()=>condition(null)}>Single Map</button>}
+        <hr/>
+        <button id="lisa26-select" onClick={()=>show('Select All')}>Select All…</button>
+        {submenu('lisa-shape-menu','Selection Shape','shape')}
+        {submenu('lisa-display-menu','Map Display','display')}
+        <hr/>
+        <button id="lisa26-save" onClick={savePopup}>Save Results…</button>
+        {submenu('lisa-export-menu','Save & Export','save')}
+      </div>
+      <div hidden={page!=='filter'}>
+        {levels.map(v=><button key={v} disabled={v<view.floor} aria-pressed={method==='alpha'&&v===cutoff}
+          onClick={()=>filter(v)}>p ≤ {v}</button>)}
+        <hr/>
+        <button id="lisa26-inference" onClick={customInference}>Custom Inference…</button>
+        <button onClick={()=>show('Ranked Tests')}>Ranked Tests…</button>
+        {!join&&<button id="sensitivity58" aria-pressed={sensitivity}
+          onClick={()=>{setGroups(null);showSensitivity(!sensitivity)}}>Sensitivity…</button>}
+      </div>
+      <div hidden={page!=='compare'}>
+        {methodNames[kind]&&<button id="compare46" onClick={()=>show('Compare Cluster Maps')}>Compare Cluster Maps…</button>}
+        {uni&&<button id="box86" aria-pressed={!!box}
+          onClick={()=>box?inspectBox(null):classifyBox('box15')}>{box?'Close Box Map':'Compare with Box Map…'}</button>}
+        {kind.startsWith('quantile')&&<button id="compare-quantile92" aria-pressed={cross}
+          onClick={()=>{displayBinary(false);inspectQuantiles(!cross)}}>Compare Continuous Values</button>}
+        {join&&<button id="binary88" aria-pressed={binary} onClick={()=>{inspectQuantiles(false);displayBinary(!binary)}}>Indicator Map</button>}
+        {pair&&<><hr/>{submenu(null,'Map Overlap','overlap')}
+          <button id="lisa46-cross" onClick={()=>show('Cluster Intersections')}>Cross Table…</button>
+          <button id="lisa46-stop" onClick={()=>compare(null)}>End Comparison</button></>}
+      </div>
+      <div hidden={page!=='shape'}>
+        <ShapeOptions {...{shape,setShape}}/>
+      </div>
+      <div hidden={page!=='display'}>
+        {!pair&&!box&&views}
+        {canStyle&&<button id="lisa-colors" onClick={()=>controls.current?.colors()}>Color…</button>}
+        {(pair||canStyle)&&<label><input type="checkbox" checked={status} onChange={e=>setStatus(e.target.checked)}/>Show Status Bar</label>}
+        {box&&<button onClick={()=>inspectBox(null)}>Close Box Map</button>}
+        {pair&&<label>Map type<select aria-label="Compare maps" value={pairType} onChange={e=>setPairType(e.target.value)}>
+          <option value="cluster">Cluster Maps</option><option value="significance">Significance Maps</option>
+        </select></label>}
+      </div>
+      <div hidden={page!=='save'}>
+        <button onClick={()=>execute(()=>run({model:'plot_selection'}))}>Save Selection…</button>
+        {canStyle&&<>
+          <button onClick={()=>controls.current?.save('copy')}>Copy Image to Clipboard</button>
+          <button onClick={()=>controls.current?.save('save')}>Save Image As…</button>
+        </>}
+        {pair&&portable&&<div className="lm-pair"><div className="actions">
+          <button onClick={savePair}>Save Both to Table…</button>
+          <button onClick={()=>exportPair('copy')}>Copy Both Maps</button>
+          <button onClick={()=>exportPair('save')}>Save Both Maps As…</button>
+        </div></div>}
+      </div>
+      {pair&&<div className="lm-pair" hidden={page!=='overlap'}>
+        <small className="aside">Select significant observations across both maps</small>
+        {Object.entries(overlapLabels).map(([key,label])=>
+          (key!=='omitted'||pair.slots[key].length>0)&&<button key={key} data-overlap={key}
+            disabled={!pair.slots[key].length||busy} onClick={e=>onSelect(pair.slots[key],mode(e))}>
+            {label} <strong>{pair.slots[key].length}</strong></button>)}
+        <hr/><button onClick={()=>show('Cluster Intersections')}>Cross Table…</button>
       </div>}
-    </div>}
+    </LisaMenu>
     {cutoff<view.floor&&<span className="lisa-warn">The smallest possible p-value is {view.floor}. Increase the permutation count to test this cutoff.</span>}
     {box?<Box86 {...mapProps} {...{Panel,box,request,execute}} raw={data.columns[result.fields[0]]}
       busy={busy||!!popup} change={classifyBox} close={()=>inspectBox(null)}/>:
@@ -724,17 +752,14 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       close={()=>showSensitivity(false)} extend={(ids,type)=>expand(type,ids)}/>}
     {groups&&<Connected54 key={String(groups.mutual)} summary={groups}
       {...{view,result,data,selected,onSelect,busy}} change={connect} close={()=>setGroups(null)}/>}
+    {(status||!portable&&!pair)&&<div className="lisa-summary" role="status" title={'Seed '+result.seed+' · '+result.ranges+' CPU ranges'}>
+      <b>{view.cores.length} of {result.inference.tested} significant</b>
+      <span>{result.permutations} permutations{method!=='alpha'||!levels.includes(cutoff)?' · p ≤ '+format(cutoff):''}</span>
+      {join&&<div data-lisa-sites="">{result.sites} focal locations · binary weights · locations with zero joins are not tested</div>}
+      {result.center&&<div data-lisa-center="">Median {format(result.center.z)} · Lag median {format(result.center.lag)} · Quadrant cutoffs {result.center.reference.map(format).join(' / ')}</div>}
+      <span>{shape!=='rectangle'?shapes.find(([key])=>key===shape)?.[1]+' · ':''}{selected.length} selected</span>
+    </div>}
     </>:<div className="xp-empty">{busy?'Running conditional permutations…':'Choose variables and weights, then click OK.'}</div>}
-    <fieldset className="xp-row" disabled={busy||!!popup}>
-      {box?<small>Brush either map or click a location in the table to highlight it across views.</small>:
-      other?<small>Significance filters apply to both maps. Select All and Save Results use the main map.</small>:<>
-      {!join&&check('cluster','Cluster Map')}{check('significance','Significance Map')}
-      {!join&&!getis&&kind!=='gearyLocal'&&check('scatter',multi?'Parallel Coordinate Plot':median?'Median Scatter Plot':'Moran Scatter Plot')}</>}
-      <label>Map brush<select id="lisa-brush" value={shape} onChange={e=>setShape(e.target.value)}>
-        {shapes.map(([key,label])=><option key={key} value={key}>{label}</option>)}
-      </select></label>
-      <small>Drag to select or move · Shift to add · Esc to clear</small>
-    </fieldset>
     {popup&&popup!=='Cluster Intersections'&&<fieldset className="lisa-popup" role="dialog" aria-label={popup} disabled={busy}>
       <div className="xp-row"><h3>{popup}</h3>
         <button id="lisa26-done" onClick={()=>show('')}>Close</button></div>
@@ -766,17 +791,6 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
           {kind==='diffLocal'&&' Compare the change with either original period. High and low changes are relative to the mean change.'}
           {kind==='ebLocal'&&' Choose a crude rate to compare against the standardized rate.'}</small>
       </div>}
-      {popup==='Options'&&<div className="xp-row">
-        <button onClick={()=>show('Randomization')}>Randomization…</button>
-        <button onClick={savePopup}>Save Results…</button>
-        <button onClick={()=>show('Custom Inference')}>Significance Filter…</button>
-        <button onClick={()=>show('Ranked Tests')}>Ranked Tests…</button>
-        {methodNames[kind]&&<button onClick={()=>show('Compare Cluster Maps')}>Compare Cluster Maps…</button>}
-        {!join&&<button onClick={()=>{setGroups(null);showSensitivity(true);show('')}}>Sensitivity…</button>}
-        <button onClick={()=>show('Select All')}>Select All…</button>
-        <button onClick={()=>show('Show As Conditional Map')}>Show As Conditional Map…</button>
-        <button onClick={()=>execute(()=>run({model:'plot_selection'}))}>Save Selection…</button>
-      </div>}
       {popup==='Select All'&&<div className="xp-row">
         {!join&&<button id="connected54" onClick={()=>connect()}>Connected Cores…</button>}
         {Object.entries({cores:'Cores',neighbors:'Neighbors',both:'Cores and Neighbors'}).map(([key,label])=>
@@ -802,6 +816,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       </div>}
       {popup==='Randomization'&&<>
         <div className="xp-row">
+          {counts}
           <label><input type="checkbox" checked={fixed} onChange={e=>fix(e.target.checked)}/>Use specified seed</label>
           <input type="text" inputMode="numeric" id="lisa26-seed" aria-label="Random seed" disabled={!fixed}
             value={seed} onChange={e=>setSeed(e.target.value)}/>

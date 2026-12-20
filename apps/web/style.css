@@ -396,8 +396,7 @@ canvas {
 /* LISA's first div contains commands and its first fieldset contains
    variables. Only the caption and close button duplicate the window bar. */
 .floating .gdn-models>header,.floating .xp-root:not(.s19):not(.lisa-root):not(.nm-root)>.xp-row:first-of-type{display:none}
-.floating [data-study=mapOutput] .nm-side>h3,
-.floating [data-study=mapOutput] .lm-pair-map .lm-heading{display:none}
+.floating [data-study=mapOutput] .nm-side>h3{display:none}
 .floating :is(.lisa-root,.nm-root)>div.xp-row:first-of-type>:is(.xp-title,.xp-count,button:last-child){display:none}
 .floating .lisa-root>div.xp-row:first-of-type{padding-block:5px}
 .floating .s19>.xp-row{flex-wrap:wrap;min-height:36px;height:auto}

@@ -12,16 +12,30 @@ async function lisaControls(step){
     throw Error('Missing LISA control '+fn);
   };
   if(step==='style'){
-    await wait(()=>q(panel+'.lm-status'));
+    const visible=s=>!!q(s)?.getClientRects().length;
+    await wait(()=>visible('.lisa-summary'));
     for(const suffix of ['variable','weights','permutations','random','run','save']){
-      const control=q('#lisa26-'+suffix);
-      if(!control?.getClientRects().length)throw Error('Hidden Local Moran control: '+suffix);
+      if(visible('#lisa26-'+suffix))throw Error('Exposed configuration: '+suffix);
     }
+    if(!visible('#lisa26-options')||!visible('#lisa26-filter')||q('.lisa-bar').offsetHeight>52)
+      throw Error('Missing compact map toolbar');
+    const svg=q(panel+'svg'),r=svg.getBoundingClientRect();
+    svg.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:r.right-2,clientY:r.bottom-2}));
+    await wait(()=>visible('#lisa26-random'));
+    const menu=q('.lisa-actions').getBoundingClientRect(),root=q('.lisa-root').getBoundingClientRect();
+    if(menu.right>root.right||menu.bottom>root.bottom)throw Error('Clipped context menu');
+    q('#lisa-filter-menu').click();await wait(()=>visible('#lisa26-inference'));
+    q('#lisa26-inference').click();await wait(()=>visible('#lisa26-alpha'));
+    q('#lisa26-done').click();await wait(()=>!q('.lisa-popup'));
+    q('#lisa26-options').click();await wait(()=>visible('#lisa-settings'));
+    q('#lisa-settings').click();await wait(()=>visible('#lisa26-weights'));
+    q('.lisa-setup footer button').click();await wait(()=>!visible('#lisa26-weights'));
     const legend=q(panel+'.lisa-legend').getBoundingClientRect(),canvas=q(panel+'svg').getBoundingClientRect();
     if(legend.right>canvas.left+1&&legend.bottom>canvas.top&&legend.top<canvas.bottom)
       throw Error('Overlapping legend');
-    click('.lm-more');await wait(()=>q(panel+'.lm-menu'));
-    click('.lm-menu button');await wait(()=>q(panel+'input[aria-label="High-High"]'));
+    q('#lisa26-options').click();await wait(()=>visible('#lisa-display-menu'));
+    q('#lisa-display-menu').click();await wait(()=>visible('#lisa-colors'));
+    q('#lisa-colors').click();await wait(()=>visible(panel+'input[aria-label="High-High"]'));
     const input=q(panel+'input[aria-label="High-High"]');
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'#bd284d');
     input.dispatchEvent(new Event('input',{bubbles:true}));
@@ -29,10 +43,10 @@ async function lisaControls(step){
     click('.lm-colors .lisa-main');
     await wait(()=>q(panel+'path[data-category="1"]').getAttribute('fill')==='#bd284d');
     click('[data-lisa-cluster="1"]');
-    await wait(()=>q(panel+'.lm-status').textContent.includes('40 selected'));
+    await wait(()=>q('.lisa-summary').textContent.includes('40 selected'));
     return true;
   }
-  await wait(()=>q(panel+'path[data-category="1"]')&&!q(panel+'.lm-status')&&q('#lisa-brush').value==='circle');
+  await wait(()=>q(panel+'path[data-category="1"]')&&!q('.lisa-summary')&&q('[data-lisa-shape="circle"][aria-pressed=true]'));
   return q(panel+'path[data-category="1"]').getAttribute('fill');
 }
 

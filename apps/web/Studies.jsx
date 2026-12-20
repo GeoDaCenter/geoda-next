@@ -73,7 +73,7 @@ function FloatingView({ item, focus, close, z, ...props }) {
         onPointerMove={move}
         onLostPointerCapture={() => (drag.current = null)}
       >
-        <strong>{map?'Map':item.output?.title??labels[item.kind]}</strong>{' '}
+        <strong>{map?'Map':item.output?.renderer==='lisa'?'Linked Map':item.output?.title??labels[item.kind]}</strong>{' '}
         <span>
           {caption&&caption+' · '}{props.state.name} · {props.state.selectedSlots.length} selected
         </span>

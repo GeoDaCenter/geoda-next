@@ -28,17 +28,17 @@
 
 如果包内有 `NYC` 目录，里面的六个项目都包含[原版纽约数据](https://geodacenter.github.io/data-and-lab/nyc/)。`NYC-Periods.gda` 对应[跨期地图](https://geodacenter.github.io/workbook/3c_spacetime/lab3c.html)，`NYC-Matrix.gda`、`NYC-Scatter.gda`、`NYC-Bubble.gda` 和 `NYC-Space.gda` 对应[多变量探索](https://geodacenter.github.io/workbook/2b_eda_multi/lab2b.html)。`NYC-Backgrounds.gda` 用于并排比较两种底图。数据文件的来源和校验值见 `NYC/source.json`。
 
-**File → Sample Data → Oaxaca · Local Moran (Fig. 16.2)** 打开[教材第 16 章](https://lanselin.github.io/introbook_vol1/local-moran.html)的显著性图和聚类图。点击 High-High 图例，选中 40 个地区。每张地图的 **Options** 可编辑颜色、切换状态栏、复制或保存带图例的 PNG。通过 **Open → File** 也可以打开 `Oaxaca-Local-Moran.gda`。项目保存计算参数，重开后按原始数据重算。超过 1,000 行或 9,999 次置换的分析需要确认后再运行。
+**File → Sample Data → Oaxaca · Local Moran (Fig. 16.2)** 打开[教材第 16 章](https://lanselin.github.io/introbook_vol1/local-moran.html)的显著性图和聚类图。点击 High-High 图例，选中 40 个地区。在主图上右键或点 **Options**，从 **Variables & Weights** 修改分析参数，从 **Significance Filter** 打开自定义推断。**Map Display** 可编辑颜色或切换状态栏，**Save & Export** 可复制或保存带图例的 PNG。联动窗口只提供该图的显示、刷选和导出操作。通过 **Open → File** 也可以打开 `Oaxaca-Local-Moran.gda`。项目保存计算参数，重开后按原始数据重算。超过 1,000 行或 9,999 次置换的分析需要确认后再运行。
 
-**File → Sample Data → Oaxaca · Conditional Cluster Map (Fig. 16.15)** 或 `Oaxaca-Conditional-Moran.gda` 打开[教材第 16.6 节](https://lanselin.github.io/introbook_vol1/condclustermap.html)的双图。Web 地址加 `?example=conditional-moran` 可直接打开。横轴 `p_PIND10` 按 Natural Breaks 分两组。点击组标题可选中该组，灰色区域只作地理参照。示例默认 999 次置换。要复现教材截图中的计算次数，选 99999 再点 **OK**。用 **Options → Show As Conditional Map…** 添加纵轴，用 **Single map** 返回单图。
+**File → Sample Data → Oaxaca · Conditional Cluster Map (Fig. 16.15)** 或 `Oaxaca-Conditional-Moran.gda` 打开[教材第 16.6 节](https://lanselin.github.io/introbook_vol1/condclustermap.html)的双图。Web 地址加 `?example=conditional-moran` 可直接打开。横轴 `p_PIND10` 按 Natural Breaks 分两组。点击组标题可选中该组，灰色区域只作地理参照。示例默认 999 次置换。要复现教材截图中的计算次数，点 **Options → Randomization**，选 99999 再点 **Run**。用 **Options → Show As Conditional Map…** 添加纵轴，用 **Single map** 返回单图。
 
 ## 继续练习
 
-第 17 章的两个 Oaxaca 示例可在 **Sample Data** 菜单或 Web 地址的 `?example=compare-moran` 和 `?example=compare-rates` 打开。**Compare Cluster Maps** 选择右图，切换 **Significance Maps** 可比较显著性。点击 **Cross Table** 的格子后展开 **Inspect selected records** 查看原值、空间滞后及 p 值。**Save Both to Table** 另存两边的结果，**Save Image As** 保存带两套图例的 PNG。默认 999 次置换，书中示例使用 99,999 次。
+第 17 章的两个 Oaxaca 示例可在 **Sample Data** 菜单或 Web 地址的 `?example=compare-moran` 和 `?example=compare-rates` 打开。右键 **Compare Maps → Compare Cluster Maps** 选择联动图。通过 **Map Display → Map type** 切换 **Significance Maps**。点 **Overlap** 查看两个窗口的显著性重叠情况。点击 **Cross Table** 的格子后展开 **Inspect selected records** 查看原值、空间滞后及 p 值。在 **Save & Export** 中用 **Save Both to Table** 另存两边的结果，**Save Both Maps As** 保存带两套图例的 PNG。默认 999 次置换，书中示例使用 99,999 次。
 
-**Chicago · Bivariate Local Moran (Fig. 18.5)** 对比 `ChldPvt14` 与邻居 `EP_CROWD` 的关联以及交换后的方向。可直接打开 `Chicago-Bivariate-Moran.gda` 或 Web 的 `?example=bivariate-moran`。使用 EPSG 3435 下的六近邻，显著性门槛为 0.01。将 **Permutations** 改为 99999 再点 **OK**，与教材图 18.5 对照。
+**Chicago · Bivariate Local Moran (Fig. 18.5)** 对比 `ChldPvt14` 与邻居 `EP_CROWD` 的关联以及交换后的方向。可直接打开 `Chicago-Bivariate-Moran.gda` 或 Web 的 `?example=bivariate-moran`。使用 EPSG 3435 下的六近邻，显著性门槛为 0.01。在 **Options → Randomization** 中将 **Permutations** 改为 99999 再点 **Run**，与教材图 18.5 对照。
 
-**Chicago · Multivariate Local Geary** 使用 `Chicago-Multivariate-Geary.gda` 或 `?example=geary-multi`。点击 **Variables** 可逐项勾选或取消。左侧平行坐标图与右侧地图联动。样例先用 999 次置换打开。核对[图 18.11](https://lanselin.github.io/introbook_vol1/multivariate-local-geary.html#fig:multiLGpcp)时，改成 99999 并点 **OK**，在 **Custom Inference** 对 0.01 做 Bonferroni 校正。23 个正关联地区中，通过 **Select All → Connected Cores** 选择 Mutual 的第 2 组，观察三条邻近的线。
+**Chicago · Multivariate Local Geary** 使用 `Chicago-Multivariate-Geary.gda` 或 `?example=geary-multi`。打开 **Options → Variables & Weights**，点 **Variables** 可逐项勾选或取消。左侧平行坐标图与右侧地图联动。样例先用 999 次置换打开。核对[图 18.11](https://lanselin.github.io/introbook_vol1/multivariate-local-geary.html#fig:multiLGpcp)时，在 **Options → Randomization** 改成 99999 并点 **Run**，在 **Significance Filter → Custom Inference** 对 0.01 做 Bonferroni 校正。23 个正关联地区中，通过 **Select All → Connected Cores** 选择 Mutual 的第 2 组，观察三条邻近的线。
 
 **Local Neighbor Match Test** 独立计算两套近邻的交集。**Linked map** 默认为 **None**，选定参照后会另开地图窗口。可选 **Current selection** 固定任意联动窗口的选区，刷选结果后参照组仍保持不变。点击 **Use current selection** 可以更新它。也可选 **Table variable**，指定数值字段、比较符和阈值。未参加对比的缺失值单列显示。点击 **Inspect distances** 旁的行键，可直接查两套名次。
 

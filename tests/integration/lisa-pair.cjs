@@ -3,21 +3,30 @@
 async function controls(step){
   const q=s=>document.querySelector((step==='directions'?'[data-study="localBi"] ':'[data-study="lisa26"] ')+s);
   const wait=async fn=>{
-    for(let i=0;i<2200;i++){
+    for(let i=0;i<(step==='sample'?240:2200);i++){
       const issue=q('[role=alert]');
       if(issue)throw Error(issue.innerText);
       if(fn())return;
       await new Promise(r=>setTimeout(r,25));
     }
-    throw Error(step+' timed out: '+document.body.innerText.slice(-350));
+    throw Error(step+' timed out waiting for '+fn+' '+document.body.innerText.slice(-350));
   };
   if(step==='sample'){
     await wait(()=>q('[data-lisa-map="significance"]')&&q('[data-overlap="both"]'));
+    const visible=s=>!!q(s)?.getClientRects().length;
+    if(visible('[data-overlap="left"]')||visible('#lisa46-cross')||visible('.lm-pair .actions button'))
+      throw Error('Comparison tools should start collapsed');
+    q('#lisa-overlap').click();
+    await wait(()=>visible('[data-overlap="left"]'));
     q('[data-overlap="left"]').click();
     await wait(()=>q('[data-marked=true]'));
     return +q('[data-overlap="left"] strong').textContent;
   }
   if(step==='inspect'){
+    q('#lisa26-options').click();
+    await wait(()=>q('#lisa-compare-menu').getClientRects().length);
+    q('#lisa-compare-menu').click();
+    await wait(()=>q('#lisa46-cross').getClientRects().length);
     q('#lisa46-cross').click();
     await wait(()=>q('[data-cross="0-1"]'));
     q('[data-cross="0-1"]').click();
@@ -40,6 +49,10 @@ async function controls(step){
       q('[data-lisa-cluster="3"]').dataset.selected==='12');
     return true;
   }
+  q('#lisa26-options').click();
+  await wait(()=>q('#lisa-export-menu').getClientRects().length);
+  q('#lisa-export-menu').click();
+  await wait(()=>q('.lm-pair .actions button').getClientRects().length);
   q('.lm-pair .actions button').click();
   await wait(()=>q('#lisa26-commit'));
   const names=[...document.querySelectorAll('.lisa-save input[type=text]')].map(el=>el.value);
@@ -49,7 +62,12 @@ async function controls(step){
 async function pairedExercise(h,invoke){
   const check=(ok,text)=>{if(!ok)throw Error(text)};
   await h.load('compare-moran',570);
-  if(h.attached)await h.attached('lisa26');
+  // Wait for the second native window to finish opening. Its focus change
+  // would otherwise dismiss an already-open menu in the main window.
+  if(h.attached){
+    await h.attached('mapOutput');
+    await h.attached('lisa26');
+  }
   const n=await h.study(controls,'sample');
   const keys=await h.selected(n);
   const {epoch,windows}=await invoke('geoda_workspace_state',{});
