@@ -1,0 +1,113 @@
+"""Compare extended study commands with the local spreg source."""
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+
+import numpy as np
+from libpysal.weights import lat2W
+from regression_phase5 import columns
+from regression_three_way import HERE, LIMITS, ROOT, close, load_spreg
+
+
+def model(name, weights='rook', y='y', **opts):
+    return dict(model=name, weights=weights, y=y, x=['a','b'], options=opts)
+
+
+def grid(sp, path):
+    d = columns(path)
+    y = d['y'][:, None]
+    x = np.column_stack((d['a'], d['b']))
+    w = lat2W(12, 6)
+    w.transform = 'r'
+    for key, kind, cls, order, mask, method in [
+        ('sdm','sdm',sp.ML_Lag,1,None,'full'),
+        ('power','sdm',sp.ML_Lag,1,None,'power'),
+        ('sdm2','sdm',sp.ML_Lag,2,None,'simple'),
+        ('subset','sdm',sp.ML_Lag,1,[False, True],'simple'),
+        ('sdem','sdem',sp.ML_Error,1,None,None),
+        ('gm_sdm','gm_sdm',sp.GM_Lag,1,None,'simple'),
+        ('gns','gns',sp.GM_Combo,1,None,'simple'),
+        ('gm_sdem','gm_error',sp.GM_Error,1,None,None),
+    ]:
+        opts = dict(slx_lags=order)
+        if mask:
+            opts.update(slx_vars=mask)
+        args = dict(opts)
+        if cls in (sp.ML_Lag,sp.ML_Error):
+            args['epsilon'] = 1e-10
+        if method:
+            opts.update(spat_impacts=method)
+            if cls!=sp.GM_Combo:
+                args.update(spat_impacts=None)
+        fit = cls(y,x,w=w,**args)
+        ref = dict(beta=fit.betas.ravel(),vm=fit.vm,fitted=getattr(fit,'predy_e',fit.predy).ravel(),
+                   residuals=(fit.e_filtered if cls==sp.ML_Error else fit.u).ravel())
+        if hasattr(fit,'logll'):
+            ref['loglik']=fit.logll
+        if method:
+            from spreg.sputils import spmultiplier
+            rho = float(np.asarray(fit.rho).item())
+            mult = spmultiplier(w,rho,method)
+            ref['multipliers']=[mult[k] for k in ('adi','aii','ati','pow')]
+            direct=mult['adi']*fit.betas[1:3,0]
+            total=fit.betas[1:3,0].copy()
+            pos=3
+            for _ in range(order):
+                for i, flag in enumerate(mask or [True]*2):
+                    if flag:
+                        total[i]+=fit.betas[pos,0]
+                        pos+=1
+            total*=mult['ati']
+            ref['effects']=np.column_stack((direct,total-direct,total))
+            if order==1 and not mask and cls!=sp.GM_Combo:
+                ref['cfh']=sp.diagnostics_sp.comfac_test(rho,fit.betas[1:3],fit.betas[3:5],fit.vm[1:,1:])
+        yield key, model(kind,**opts),ref
+
+
+def normalize(out):
+    if 'impacts' in out:
+        imp=out['impacts']
+        out['multipliers']=[imp[k] for k in ('adi','aii','ati','power')]
+        out['effects']=[[r[k] for k in ('direct','indirect','total')] for r in imp['rows']]
+    for row in out.get('diagnostics',[]):
+        out[row['id']]=[row['stat'],row['p']]
+    return out
+
+
+def main():
+    ap=argparse.ArgumentParser()
+    ap.add_argument('--spreg-source',type=Path,default=Path.home()/'github/spreg')
+    ap.add_argument('--study',type=Path,default=ROOT/'target/release/examples/study')
+    ap.add_argument('--report',type=Path)
+    ap.add_argument('--export',type=Path)
+    args=ap.parse_args()
+    sp, origin=load_spreg(args.spreg_source)
+    metrics,cases={},{}
+    for sample, generate in [('grid',grid)]:
+        path=HERE/f'phase5-{sample}.geojson'
+        for label, spec, ref in generate(sp,path):
+            key=sample+'/'+label
+            print(key,flush=True)
+            assert key not in cases
+            with tempfile.TemporaryDirectory() as folder:
+                recipe=Path(folder)/'spec.json'
+                recipe.write_text(json.dumps({key:spec}))
+                actual=normalize(json.loads(subprocess.check_output([args.study,path,recipe]))[key])
+            for field, value in ref.items():
+                close(metrics,key+'/'+field,actual[field],value,**LIMITS['phase5'])
+            cases[key]=dict(sample=sample,spec=spec,expected={k:np.asarray(v).tolist() for k,v in ref.items()})
+    count=sum(v['count'] for v in metrics.values())
+    print('PASS',len(cases),'cases',count,'values',origin)
+    if args.report:
+        args.report.write_text(json.dumps(dict(source=origin,metrics=metrics),indent=2)+'\n')
+    if args.export:
+        assert not origin['dirty']
+        with args.export.open('x') as f:
+            json.dump(dict(source=origin,cases=cases),f,allow_nan=False)
+            f.write('\n')
+
+
+if __name__=='__main__':
+    main()

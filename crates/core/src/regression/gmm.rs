@@ -43,6 +43,8 @@ pub(super) fn supports(model: &str) -> bool {
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct Options {
+    slx_lags: Option<usize>,
+    slx_vars: Option<Vec<bool>>,
     yend: Vec<String>,
     q: Vec<String>,
     w_lags: Option<usize>,
@@ -161,23 +163,42 @@ pub(super) fn run(
         {
             return Err("GM_Error does not accept instruments".into());
         }
-        let d = request::prepare(
-            ds,
-            &Request {
-                model: Model::Ols,
-                weights: Some(w),
+        let (d, names) = if let Some(order) = opts.slx_lags {
+            extensions::slx_design(
+                ds,
+                w,
                 y,
                 x,
-            },
-        )?;
+                &SlxOptions {
+                    slx_lags: order,
+                    slx_vars: opts.slx_vars,
+                },
+            )?
+        } else {
+            if opts.slx_vars.is_some() {
+                return Err("Specify an SLX order".into());
+            }
+            (
+                request::prepare(
+                    ds,
+                    &Request {
+                        model: Model::Ols,
+                        weights: Some(w),
+                        y,
+                        x,
+                    },
+                )?,
+                std::iter::once("CONSTANT".into())
+                    .chain(x.iter().cloned())
+                    .collect(),
+            )
+        };
         Design {
             outcome: d.outcome,
             z: d.design,
             first: vec![],
             projected: vec![],
-            names: std::iter::once("CONSTANT".into())
-                .chain(x.iter().cloned())
-                .collect(),
+            names,
             instruments: vec![],
             links: d.links,
             diagnostics: vec![],
@@ -196,6 +217,8 @@ pub(super) fn run(
             y,
             x,
             &IvOptions {
+                slx_lags: opts.slx_lags,
+                slx_vars: opts.slx_vars,
                 yend: opts.yend,
                 q: opts.q,
                 w_lags: opts.w_lags,

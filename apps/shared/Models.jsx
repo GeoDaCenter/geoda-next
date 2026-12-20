@@ -88,7 +88,7 @@ function download(name, body) {
 }
 
 function tableData(keys, r) {
-  const reduced = r.model === 'gm_lag' || r.model?.startsWith('gm_combo');
+  const reduced = ['gm_lag','gm_sdm','gns'].includes(r.model) || r.model?.startsWith('gm_combo');
   const headings = r.labels
     ? ['Key', r.valueName || 'Cluster']
     : reduced ? ['Key', 'Reduced prediction', 'Structural residual', 'Pred. error', 'Structural prediction']
@@ -205,6 +205,10 @@ function report(name, config, r) {
     );
     r.names.forEach((v, i) => lines.push([v, r.beta[i], r.se[i], r.stat[i], r.p[i]].join('\t')));
     lines.push('', 'REGRESSION DIAGNOSTICS', ['Test', 'Value', 'DF', 'Statistic', 'Probability'].join('\t'));
+    if (r.impacts) {
+      lines.push('SPATIAL IMPACTS · '+r.impacts.method,'Variable\tDirect\tIndirect\tTotal');
+      r.impacts.rows.forEach(v=>lines.push([v.name,v.direct,v.indirect,v.total].join('\t')));
+    }
     r.diagnostics.forEach((d) => lines.push([d.name, d.value, d.df, d.stat, d.p].join('\t')));
   }
   download(model + '-report.txt', lines.join('\n') + '\n');
@@ -286,6 +290,12 @@ function RegressionTables({ result: r }) {
           </tbody>
         </table>
       </section>
+      {r.impacts && <><h3>Spatial impacts · {r.impacts.method}</h3>
+        <section className="md-scroll"><table id="model-impacts-table">
+          <thead><tr><th>Variable</th><th>Direct</th><th>Indirect</th><th>Total</th></tr></thead>
+          <tbody>{r.impacts.rows.map(v=><tr key={v.name}><td>{v.name}</td><td>{fmt(v.direct)}</td>
+            <td>{fmt(v.indirect)}</td><td>{fmt(v.total)}</td></tr>)}</tbody>
+        </table></section></>}
       <h3>Regression diagnostics</h3>
       <section className="md-scroll">
         <table id="model-diagnostics">
@@ -780,7 +790,7 @@ function Output({ data, reportData, onRefit, selected, onSelect, changed, onPrev
       </p>
       {r.instruments && <p>Instruments · {r.instruments.join(', ')}<br/>
         Variance denominator · {r.solver.sig2n_k ? 'n − k' : 'n'}
-        {(r.model === 'gm_lag' || r.model?.startsWith('gm_combo')) && ' · Predictions use the reduced form. Residuals use the observed spatial lag.'}
+        {(['gm_lag','gm_sdm','gns'].includes(r.model) || r.model?.startsWith('gm_combo')) && ' · Predictions use the reduced form. Residuals use the observed spatial lag.'}
       </p>}
       {r.warnings?.map(note => <p key={note} className="md-notice">{note}</p>)}
       {methodNote(r) && <p className="md-notice">{methodNote(r)}</p>}
@@ -886,9 +896,12 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
   const [kernel, setKernel] = useState({x:'', y:'', bandwidth:''});
   const [updates, setUpdates] = useState(1);
   const gmm = Object.hasOwn(gmmModels, model);
-  const iv = model === 'tsls' || model === 'gm_lag';
+  const iv = ['tsls','gm_lag','gm_sdm'].includes(model);
+  const durbin = ['sdm','sdem','gm_sdm','gns'].includes(model);
+  const [impacts,setImpacts] = useState('none');
+  const canImpact = ['lag','sdm','gm_sdm','gns','gm_lag'].includes(model) || model.startsWith('gm_combo');
   const requiredIV = model === 'tsls' || model.startsWith('gm_endog_error');
-  const spatialIV = model === 'gm_lag' || model.startsWith('gm_combo');
+  const spatialIV = ['gm_lag','gm_sdm','gns'].includes(model) || model.startsWith('gm_combo');
   const [fullWeights, setFullWeights] = useState(false);
   const randomGmm = model === 'panel_gm_error_re';
   const pooledGmm = model === 'panel_gm_error_pool';
@@ -903,19 +916,23 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
   const [coords, setCoords] = useState(['', '']);
   const [neighbors, setNeighbors] = useState(10);
   const [transform, setTransform] = useState('exponential');
-  const needsGraph = advanced ? spatialPanel : model !== 'tsls' || ak;
+  const needsGraph = advanced ? spatialPanel || durbin : model !== 'tsls' || ak;
   const baseOptions = panel ? {time, ...(randomGmm && {full_weights:fullWeights}), ...(pooledGmm && {max_iter:Number(updates)}), ...(suffix ? {key_time_suffix:true} : {unit})}
     : model === 'nslx' ? {coords, neighbors:Number(neighbors), transform, slx_vars:x.map(name => !unlagged.includes(name))}
     : model === 'slx' ? {
     slx_lags: slxOrder, slx_vars: x.map(name => !unlagged.includes(name)),
-  } : iv || gmm ? {
+  } : iv || gmm || model==='gns' ? {
     ...((requiredIV || spatialIV) && {yend, q}),
     ...(iv && {sig2n_k: adjustVariance, ...(robust && {robust}), ...(ak && {spat_diag:true})}),
     ...(iv && robust === 'hac' && {kernel:{...kernel, bandwidth:Number(kernel.bandwidth)}}),
     ...(iterative && {max_iter:Number(updates)}),
     ...(spatialIV ? {w_lags: instrumentOrder, lag_q: lagQ} : {}),
   } : undefined;
-  const options = !advanced && regimes ? {...baseOptions, regimes} : baseOptions;
+  const options = !advanced && regimes ? {...baseOptions, regimes} : {
+    ...baseOptions,
+    ...(durbin && {slx_lags:slxOrder, slx_vars:x.map(name => !unlagged.includes(name))}),
+    ...(canImpact && (durbin || impacts !== 'none') && {spat_impacts:impacts}),
+  };
   const available = names.filter(name => name !== y && !x.includes(name));
   const fieldSelect = (id, title, value, set, fields, placeholder='Select field') => (
     <select id={'model-' + id} aria-label={title} value={value} onChange={e => set(e.target.value)}>
@@ -930,7 +947,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
     [error, setError] = useState('');
   const selection = useMemo(() => new Set(selected), [selected]);
   const rhs = useRef(null);
-  const config = reg ? { model, y, x, weights: needsGraph ? weights : 'none', ...(options && {options}) } : model==='ward' ? {model,x,k:+k,options:hierarchy} : { model, x, k: +k, seed: +seed,...(partition?{options:partition}:{}) };
+  const config = reg ? { model, y, x, weights: needsGraph ? weights : 'none', ...(Object.keys(options).length ? {options} : {}) } : model==='ward' ? {model,x,k:+k,options:hierarchy} : { model, x, k: +k, seed: +seed,...(partition?{options:partition}:{}) };
   useEffect(()=>{
     if(!saved)return;
     if(autoRestore(saved,data))execute();
@@ -958,7 +975,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
       setRegimes('');
       setUnlagged([]);
       setAdjustVariance(false);
-      setRobust(''); setAk(false); setUpdates(1); setFullWeights(false);
+      setRobust(''); setAk(false); setUpdates(1); setFullWeights(false); setImpacts(['sdm','gm_sdm','gns'].includes(next) ? 'simple' : 'none');
       setLagQ(true);
     }
     if (reg && !['ols', 'tsls'].includes(next) && weights === 'none') setWeights(data.hasWeights ? 'active' : 'queen');
@@ -976,7 +993,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
     setInstrumentOrder(1);
     setLagQ(true);
     setAdjustVariance(false);
-    setRobust(''); setAk(false); setUpdates(1); setFullWeights(false); setKernel({x:'',y:'',bandwidth:''});
+    setRobust(''); setAk(false); setUpdates(1); setFullWeights(false); setImpacts('none'); setKernel({x:'',y:'',bandwidth:''});
     resetPicker(n=>n+1);
     setY(startY);
     setK(kind === 'ward' ? 2 : median&&sdoh?8:'');
@@ -1133,7 +1150,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
                       </select>
                     </label>
                   </>}
-                  {(model === 'slx' || model === 'nslx') && x.length > 0 && <>
+                  {(model === 'slx' || model === 'nslx' || durbin) && x.length > 0 && <>
                     <strong>Spatially lagged covariates</strong>
                     {x.map(name => <label key={name} className="md-flag">
                       <input type="checkbox" checked={!unlagged.includes(name)}
@@ -1189,6 +1206,16 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
                   {iterative && <label>Maximum GMM updates
                     <input type="number" min="1" max="100" step="1" required value={updates}
                       onChange={e => setUpdates(e.target.value)}/>
+                  </label>}
+                  {durbin && <label>Covariate lag order
+                    <select id="model-wx-order" value={slxOrder} onChange={e=>setSlxOrder(Number(e.target.value))}>
+                      {[1,2,3,4,5,6,7,8].map(i => <option key={i}>{i}</option>)}
+                    </select>
+                  </label>}
+                  {canImpact && !regimes && <label>Spatial impacts
+                    <select id="model-impacts" value={impacts} onChange={e=>setImpacts(e.target.value)}>
+                      {['none','simple','full','power'].map(m=><option key={m}>{m}</option>)}
+                    </select>
                   </label>}
                   {(model === 'slx' || spatialIV) && <label>
                     {model === 'slx' ? 'Covariate lag order' : 'Instrument lag order'}

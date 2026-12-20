@@ -100,38 +100,3 @@ pub(super) fn fit(
         .extend(extra.as_object().unwrap().clone());
     Ok(result)
 }
-
-// Small, potentially nonsymmetric information matrices (at most k + 3).
-fn inverse(mut a: Matrix) -> Result<Matrix, String> {
-    let n = a.len();
-    let mut b = vec![vec![0.; n]; n];
-    for i in 0..n {
-        b[i][i] = 1.;
-    }
-    for j in 0..n {
-        let p = (j..n)
-            .max_by(|&i, &k| a[i][j].abs().total_cmp(&a[k][j].abs()))
-            .unwrap();
-        a.swap(p, j);
-        b.swap(p, j);
-        let d = a[j][j];
-        if !d.is_finite() || d == 0. {
-            return Err("Singular random effects information".into());
-        }
-        for k in 0..n {
-            a[j][k] /= d;
-            b[j][k] /= d;
-        }
-        for i in 0..n {
-            if i == j {
-                continue;
-            }
-            let c = a[i][j];
-            for k in 0..n {
-                a[i][k] -= c * a[j][k];
-                b[i][k] -= c * b[j][k];
-            }
-        }
-    }
-    Ok(b)
-}

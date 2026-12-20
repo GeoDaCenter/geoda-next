@@ -694,7 +694,11 @@ pub fn fit(
 }
 
 pub(crate) fn extended(model: &str) -> bool {
-    matches!(model, "slx" | "tsls" | "gm_lag") || gmm::supports(model) || advanced::supports(model)
+    matches!(
+        model,
+        "slx" | "tsls" | "gm_lag" | "sdm" | "sdem" | "gm_sdm" | "gns"
+    ) || gmm::supports(model)
+        || advanced::supports(model)
 }
 
 pub fn fit_with_options(
@@ -707,6 +711,9 @@ pub fn fit_with_options(
 ) -> Result<Value, String> {
     if advanced::supports(model) || options.get("regimes").is_some() {
         return advanced::run(ds, weights, model, y, x, options);
+    }
+    if advanced::durbin::handles(model, options) {
+        return advanced::durbin::fit(ds, weights, model, y, x, options);
     }
     if gmm::supports(model) {
         return gmm::run(

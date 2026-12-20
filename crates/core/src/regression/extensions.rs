@@ -28,6 +28,8 @@ pub enum IvMethod {
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct IvOptions {
+    pub slx_lags: Option<usize>,
+    pub slx_vars: Option<Vec<bool>>,
     pub yend: Vec<String>,
     pub q: Vec<String>,
     pub sig2n_k: bool,
@@ -266,6 +268,37 @@ pub(super) fn design(
             "Supply paired endogenous and excluded instrument lists (up to 16 each)".into(),
         );
     }
+    let slx = opts.slx_lags.unwrap_or(0);
+    let (prepared, mut names) = if slx == 0 {
+        if opts.slx_vars.is_some() {
+            return Err("Select a positive lag order before choosing WX variables".into());
+        }
+        (
+            request::prepare(
+                ds,
+                &Request {
+                    model: Model::Ols,
+                    weights,
+                    y,
+                    x,
+                },
+            )?,
+            std::iter::once("CONSTANT".to_string())
+                .chain(x.iter().cloned())
+                .collect(),
+        )
+    } else {
+        slx_design(
+            ds,
+            weights.ok_or("Spatially lagged X requires weights")?,
+            y,
+            x,
+            &SlxOptions {
+                slx_lags: slx,
+                slx_vars: opts.slx_vars.clone(),
+            },
+        )?
+    };
     let request::Prepared {
         n,
         links,
@@ -273,15 +306,7 @@ pub(super) fn design(
         design,
         k,
         ..
-    } = request::prepare(
-        ds,
-        &Request {
-            model: Model::Ols,
-            weights,
-            y,
-            x,
-        },
-    )?;
+    } = prepared;
     let order = opts.w_lags.unwrap_or(1);
     check_order(order)?;
     let lag_q = opts.lag_q.unwrap_or(true);
@@ -304,8 +329,12 @@ pub(super) fn design(
         }
     }
 
-    let mut names = vec!["CONSTANT".to_owned()];
-    names.extend_from_slice(x);
+    if names[x.len() + 1..]
+        .iter()
+        .any(|c| seen.contains(c.as_str()))
+    {
+        return Err("Ambiguous lagged covariate name".into());
+    }
     let mut instruments = names.clone();
     let mut z = design;
     let mut first = z.clone();
@@ -319,7 +348,40 @@ pub(super) fn design(
     }
     if let Some(w) = spatial {
         let end = if lag_q { first.len() } else { k };
-        append_lags(w, order, (1..end).collect(), &mut instruments, &mut first)?;
+        if slx == 0 {
+            append_lags(w, order, (1..end).collect(), &mut instruments, &mut first)?;
+        } else {
+            // Exclude WX already included in Z. With external endogenous
+            // regressors spreg.set_endog lags W^(slx+1) X once more.
+            let mut source = first[1..=x.len()].to_vec();
+            let offset = slx + usize::from(!opts.yend.is_empty());
+            for _ in 0..offset {
+                for v in &mut source {
+                    *v = w.lag_vector(v);
+                }
+            }
+            source.extend_from_slice(&first[k..end]);
+            for level in 1..=order {
+                for (j, col) in source.iter_mut().enumerate() {
+                    *col = w.lag_vector(col);
+                    let (power, base) = if j < x.len() {
+                        (level + offset, &x[j])
+                    } else {
+                        (level, &opts.q[j - x.len()])
+                    };
+                    let name = if power == 1 {
+                        format!("W_{base}")
+                    } else {
+                        format!("W{power}_{base}")
+                    };
+                    if instruments.contains(&name) {
+                        return Err("Duplicate instrument".into());
+                    }
+                    instruments.push(name);
+                    first.push(col.clone());
+                }
+            }
+        }
         if instruments[k + opts.q.len()..]
             .iter()
             .any(|name| opts.yend.contains(name) || name == y)
