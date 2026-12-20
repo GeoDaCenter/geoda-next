@@ -712,6 +712,13 @@ pub fn fit_with_options(
     if advanced::supports(model) || options.get("regimes").is_some() {
         return advanced::run(ds, weights, model, y, x, options);
     }
+    if matches!(model, "ols" | "slx")
+        && ["robust", "spat_diag", "kernel"]
+            .iter()
+            .any(|k| options.get(k).is_some())
+    {
+        return advanced::diagnostics::linear_fit(ds, weights, model, y, x, options);
+    }
     if advanced::durbin::handles(model, options) {
         return advanced::durbin::fit(ds, weights, model, y, x, options);
     }

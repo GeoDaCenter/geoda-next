@@ -66,7 +66,33 @@ def grid(sp, path):
         yield key, model(kind,**opts),ref
 
 
+    for kind in ['ols','slx']:
+        for robust in ['white','hac']:
+            from libpysal.weights import Kernel
+            opts=dict(robust=robust)
+            args=dict(slx_lags=int(kind=='slx'),robust=robust,nonspat_diag=False)
+            if robust=='hac':
+                args['gwk']=Kernel(np.column_stack((d['east'],d['north'])),bandwidth=1.5,fixed=True,function='triangular',diagonal=True)
+                opts['kernel']=dict(x='east',y='north',bandwidth=1.5)
+            fit=sp.OLS(y,x,w=w,**args)
+            expected=dict(beta=fit.betas.ravel(),vm=fit.vm,se=fit.std_err)
+            if kind=='ols':
+                opts['spat_diag']=True
+                test=sp.LMtests(fit,w)
+                for name in ['lmwx','rlmwx','lmspdurbin','rlmdurlag','lmslxerr']:
+                    expected[name]=getattr(test,name)
+            yield kind+robust,model(kind,**opts),expected
+    for scalem in ['xmean','phimean']:
+        fit=sp.Probit(d['binary'][:,None],x,w=w,scalem=scalem,spat_diag=True)
+        expected=dict(slopes=fit.slopes.ravel(),slopes_vm=fit.slopes_vm)
+        for name in ['Pinkse_error','KP_error','PS_error']:
+            expected[name]=getattr(fit,name)
+        yield 'probit_'+scalem,model('probit',y='binary',spat_diag=True,scalem=scalem),expected
+
+
 def normalize(out):
+    if 'marginal' in out:
+        out['slopes_vm']=out['marginal']['vm']
     if 'impacts' in out:
         imp=out['impacts']
         out['multipliers']=[imp[k] for k in ('adi','aii','ati','power')]

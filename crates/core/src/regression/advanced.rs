@@ -1,6 +1,7 @@
 //! Regression families with binary, grouped, nonlinear or longitudinal responses.
 use super::*;
 use serde::Deserialize;
+pub(super) mod diagnostics;
 pub(super) mod durbin;
 mod nonlinear;
 mod panel;
@@ -43,7 +44,7 @@ pub(super) fn run(
             &options,
         );
     }
-    let spatial = panel::is_spatial(model);
+    let spatial = panel::is_spatial(model) || (model == "probit" && options["spat_diag"] == true);
     if !spatial && w.is_some() {
         return Err("This estimator does not accept graph weights".into());
     }

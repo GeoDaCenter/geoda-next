@@ -135,7 +135,7 @@ function methodNote(result) {
     (result.model === 'panel_gm_error_re' ? (solver.full_weights ? ' · Full moment weights' : ' · Simplified moment weights') : '') +
     (result.transformed_predy ? ' · Structural predictions use observed spatial lags. Results CSV also includes quasi-demeaned predictions and errors.' : '') +
     (result.within_predy ? ' · Predictions are in levels. Within estimates are also available in Results CSV.' : '');
-  if (result.slopes) return 'Average marginal effects · ' + result.x.map((v,i) => v + ' ' + fmt(result.slopes[i])).join(' · ');
+  if (result.slopes) return (result.marginal?.scale==='xmean'?'Marginal effects at means · ':'Average marginal effects · ') + result.x.map((v,i) => v + ' ' + fmt(result.slopes[i])).join(' · ');
   if (result.model === 'nslx') return solver.method + ' · ' + solver.neighbors + ' neighbors · ' + solver.iterations + ' iterations';
   if (result.e_filtered) {
     const method = solver.iterations === 0 ? 'Classic GMM · λ has no standard error'
@@ -290,6 +290,10 @@ function RegressionTables({ result: r }) {
           </tbody>
         </table>
       </section>
+      {r.marginal && <section className="md-scroll"><h3>Marginal effects</h3>
+        <table><thead><tr><th>Variable</th><th>Effect</th><th>Std. Error</th><th>z-value</th><th>Probability</th></tr></thead>
+        <tbody>{r.x.map((v,i)=><tr key={v}><td>{v}</td><td>{fmt(r.slopes[i])}</td><td>{fmt(r.marginal.se[i])}</td>
+          <td>{fmt(r.marginal.stat[i])}</td><Probability value={r.marginal.p[i]}/></tr>)}</tbody></table></section>}
       {r.impacts && <><h3>Spatial impacts · {r.impacts.method}</h3>
         <section className="md-scroll"><table id="model-impacts-table">
           <thead><tr><th>Variable</th><th>Direct</th><th>Indirect</th><th>Total</th></tr></thead>
@@ -916,7 +920,10 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
   const [coords, setCoords] = useState(['', '']);
   const [neighbors, setNeighbors] = useState(10);
   const [transform, setTransform] = useState('exponential');
-  const needsGraph = advanced ? spatialPanel || durbin : model !== 'tsls' || ak;
+  const [spatialTests,setSpatialTests]=useState(false);
+  const [scalem,setScalem]=useState('phimean');
+  const linearCov = ['ols','slx'].includes(model) && !regimes;
+  const needsGraph = (model==='probit' && spatialTests) || (advanced ? spatialPanel || durbin : model !== 'tsls' || ak);
   const baseOptions = panel ? {time, ...(randomGmm && {full_weights:fullWeights}), ...(pooledGmm && {max_iter:Number(updates)}), ...(suffix ? {key_time_suffix:true} : {unit})}
     : model === 'nslx' ? {coords, neighbors:Number(neighbors), transform, slx_vars:x.map(name => !unlagged.includes(name))}
     : model === 'slx' ? {
@@ -930,6 +937,9 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
   } : undefined;
   const options = !advanced && regimes ? {...baseOptions, regimes} : {
     ...baseOptions,
+    ...(linearCov && robust && {robust,...(robust==='hac' && {kernel:{...kernel,bandwidth:Number(kernel.bandwidth)}})}),
+    ...(model==='probit' && {scalem}),
+    ...(['ols','probit'].includes(model) && spatialTests && {spat_diag:true}),
     ...(durbin && {slx_lags:slxOrder, slx_vars:x.map(name => !unlagged.includes(name))}),
     ...(canImpact && (durbin || impacts !== 'none') && {spat_impacts:impacts}),
   };
@@ -975,7 +985,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
       setRegimes('');
       setUnlagged([]);
       setAdjustVariance(false);
-      setRobust(''); setAk(false); setUpdates(1); setFullWeights(false); setImpacts(['sdm','gm_sdm','gns'].includes(next) ? 'simple' : 'none');
+      setRobust(''); setAk(false); setUpdates(1); setFullWeights(false); setSpatialTests(false); setScalem('phimean'); setImpacts(['sdm','gm_sdm','gns'].includes(next) ? 'simple' : 'none');
       setLagQ(true);
     }
     if (reg && !['ols', 'tsls'].includes(next) && weights === 'none') setWeights(data.hasWeights ? 'active' : 'queen');
@@ -993,7 +1003,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
     setInstrumentOrder(1);
     setLagQ(true);
     setAdjustVariance(false);
-    setRobust(''); setAk(false); setUpdates(1); setFullWeights(false); setImpacts('none'); setKernel({x:'',y:'',bandwidth:''});
+    setRobust(''); setAk(false); setUpdates(1); setFullWeights(false); setSpatialTests(false); setScalem('phimean'); setImpacts('none'); setKernel({x:'',y:'',bandwidth:''});
     resetPicker(n=>n+1);
     setY(startY);
     setK(kind === 'ward' ? 2 : median&&sdoh?8:'');
@@ -1166,7 +1176,18 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
                       columns={available.filter(v => !yend.includes(v))} fields={q} onChange={setQ}
                       min={requiredIV ? 1 : 0} max={16}/>
                   </>}
-                  {iv && <>
+                  {['ols','probit'].includes(model) && !regimes && <label className="md-flag">
+                    <input type="checkbox" id="model-spatial-tests" checked={spatialTests} onChange={e=>{
+                      setSpatialTests(e.target.checked);
+                      if (e.target.checked && weights==='none') setWeights(data.hasWeights?'active':'queen');
+                    }}/>{model==='ols'?'WX and Durbin diagnostics':'Spatial Probit diagnostics'}
+                  </label>}
+                  {model==='probit' && <label>Marginal effects
+                    <select id="model-scalem" value={scalem} onChange={e=>setScalem(e.target.value)}>
+                      <option value="phimean">Average across observations</option><option value="xmean">At mean covariates</option>
+                    </select>
+                  </label>}
+                  {(iv || linearCov) && <>
                     <label>Standard errors
                       <select id="model-robust" value={robust} onChange={e => {
                         setRobust(e.target.value);
@@ -1189,14 +1210,14 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
                         <input id="model-bandwidth" type="number" step="any" required value={kernel.bandwidth}
                           onChange={e => setKernel({...kernel,bandwidth:e.target.value})}/>
                       </label>
-                    </> : <label className="md-flag">
+                    </> : iv && <label className="md-flag">
                       <input id="model-ak" type="checkbox" checked={ak} onChange={e => {
                         setAk(e.target.checked);
                         if (e.target.checked && weights === 'none') setWeights(data.hasWeights ? 'active' : 'queen');
                       }}/>Anselin–Kelejian test
                     </label>}
-                    <label className="md-flag"><input id="model-adjust" type="checkbox" checked={adjustVariance}
-                      onChange={e => setAdjustVariance(e.target.checked)}/>Use n − k for residual variance</label>
+                    {iv && <label className="md-flag"><input id="model-adjust" type="checkbox" checked={adjustVariance}
+                      onChange={e => setAdjustVariance(e.target.checked)}/>Use n − k for residual variance</label>}
                   </>}
                   {randomGmm && <label className="md-flag">
                     <input type="checkbox" id="model-full-weights" checked={fullWeights}

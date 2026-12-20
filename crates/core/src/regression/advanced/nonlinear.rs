@@ -10,6 +10,8 @@ fn cdf(v: f64) -> f64 {
 #[serde(default, deny_unknown_fields)]
 struct Probit {
     maxiter: Option<usize>,
+    spat_diag: bool,
+    scalem: Option<String>,
 }
 pub(super) fn probit(data: &request::Prepared, options: Value) -> Result<Value, String> {
     let opts: Probit = serde_json::from_value(options).map_err(|e| e.to_string())?;
@@ -82,7 +84,27 @@ pub(super) fn probit(data: &request::Prepared, options: Value) -> Result<Value, 
                 / n as f64;
             let u = minus(y, 1., &fitted);
             let l0 = n as f64 * (share * share.ln() + (1. - share) * (1. - share).ln());
-            let scale = xb.iter().map(|&v| phi(v)).sum::<f64>() / n as f64;
+            let means: Vec<_> = x.iter().map(|v| v.iter().sum::<f64>() / n as f64).collect();
+            let avg = dot(&means, &beta);
+            let scale = match opts.scalem.as_deref().unwrap_or("phimean") {
+                "phimean" => xb.iter().map(|&v| phi(v)).sum::<f64>() / n as f64,
+                "xmean" => phi(avg),
+                _ => return Err("Choose phimean or xmean".into()),
+            };
+            let grad: Matrix = (1..k)
+                .map(|i| {
+                    (0..k)
+                        .map(|j| scale * (f64::from(i == j) - avg * beta[i] * means[j]))
+                        .collect()
+                })
+                .collect();
+            let sv: Matrix = grad
+                .iter()
+                .map(|g| {
+                    let v = linear(&vm, g);
+                    grad.iter().map(|r| dot(&v, r)).collect()
+                })
+                .collect();
             let slopes: Vec<_> = beta[1..].iter().map(|v| v * scale).collect();
             let mut result = inference_result(&beta, &vm, None)?;
             let more = json!({"n":n,"df":n-k,"fitted":fitted,"residuals":u,"pred_error":u,
@@ -94,6 +116,29 @@ pub(super) fn probit(data: &request::Prepared, options: Value) -> Result<Value, 
                 .as_object_mut()
                 .unwrap()
                 .extend(more.as_object().unwrap().clone());
+            result["marginal"] = inference_result(&slopes, &sv, None)?;
+            result["marginal"]["scale"] = json!(opts.scalem.as_deref().unwrap_or("phimean"));
+            if opts.spat_diag {
+                let w = data.weights.ok_or("Probit diagnostics require weights")?;
+                let var: Vec<_> = fitted.iter().map(|p| p * (1. - p)).collect();
+                if var.iter().any(|v| *v <= 0.) {
+                    return Err("Degenerate Probit probabilities".into());
+                }
+                let s = xb
+                    .iter()
+                    .zip(&var)
+                    .map(|(&v, d)| phi(v).powi(2) / d)
+                    .sum::<f64>()
+                    / n as f64;
+                let z: Vec<_> = u.iter().zip(&var).map(|(a, b)| a / b.sqrt()).collect();
+                let t = diagnostics::trace(w, None);
+                let q = |v: &[f64]| dot(v, &w.lag_vector(v));
+                let kp = q(&u) / diagnostics::trace(w, Some(&var)).sqrt();
+                result["diagnostics"].as_array_mut().unwrap().extend([
+                    test("Pinkse_error","Pinkse LM",1,(q(&score)/s).powi(2)/t),
+                    json!({"id":"KP_error","name":"Kelejian–Prucha Moran","df":null,"stat":kp,"p":chi(kp*kp,1)}),
+                    test("PS_error","Pinkse–Slade",1,q(&z).powi(2)/t)]);
+            }
             return Ok(result);
         }
         state = next;
