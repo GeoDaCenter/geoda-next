@@ -1,5 +1,6 @@
 // Data-only allowlist for a portable set of independently linked windows.
 // Never replay commands or external resources from a project file.
+const {checkedRegression}=require('./regression-view.cjs');
 const {placements}=require('./map-windows.cjs');
 const onlineThemes=require('./baseStyles.json');
 const baseSources=['none','earth','atlas','maplibre',...Object.keys(onlineThemes)];
@@ -7,7 +8,7 @@ const themes=require('./category18.json');
 const facets=require('./conditional.json');
 const localFields={lisa26:1,localBi:2,gearyMulti:-1};
 const localMaps=Object.keys(localFields);
-const counts={neighborMatch:-1,bubble:-1,pcp:-1,'3d':3,matrix:-1,conditional:-1,SCATTER:2,HISTOGRAM:1,box:1,compare:2,mapView:1,ward:null,dbscan30:null,hdbscan30:null,heat30:null,...localFields};
+const counts={regression:-1,neighborMatch:-1,bubble:-1,pcp:-1,'3d':3,matrix:-1,conditional:-1,SCATTER:2,HISTOGRAM:1,box:1,compare:2,mapView:1,ward:null,dbscan30:null,hdbscan30:null,heat30:null,...localFields};
 const styles=['','box15','box30','quartiles','geoquantile','sextiles','octiles','geoequal','geojenks','stddev','percentile'];
 // Restore only typed inputs to the local algorithms, never serialized
 // results, arbitrary model names, output field writes or executable actions.
@@ -273,6 +274,7 @@ function viewState(kind,fields,options={},rect){
   if(typeof kind!=='string'||!Object.hasOwn(counts,kind)||!Array.isArray(fields)||(counts[kind]>0&&fields.length!==counts[kind])||
      fields.some(f=>typeof f!=='string'||!f||f.length>1024)||!options||typeof options!=='object')return null;
   const view={kind,fields,options:counts[kind]===null?analysisOptions(kind,fields,options):{}};
+  if(kind==='regression')view.options=checkedRegression(fields,options);
   if(kind==='neighborMatch')view.options=matchOptions(fields,options);
   if((kind==='matrix'||kind==='gearyMulti')&&(fields.length<2||fields.length>32||new Set(fields).size!==fields.length))return null;
   if(localMaps.includes(kind)){

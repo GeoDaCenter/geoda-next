@@ -174,6 +174,22 @@ module.exports = async function drive(kind, action, model = 'ols', target) {
     if (method.endsWith('error_pool') &&
         (!text.includes('Filtered error') || text.includes('Within prediction') ||
           text.includes('GMM updates') !== (method==='panel_gm_error_pool'))) throw Error('Wrong pooled panel report');
+    // Read the actual exported blob without writing a user download.
+    const click=HTMLAnchorElement.prototype.click;
+    const create=URL.createObjectURL;
+    let url,blob;
+    try {
+      URL.createObjectURL=value=>{blob=value;return create.call(URL,value)};
+      HTMLAnchorElement.prototype.click=function(){url=this.href};
+      q('#model-json').click();
+    } finally {HTMLAnchorElement.prototype.click=click; URL.createObjectURL=create;}
+    if(!url?.startsWith('blob:'))throw Error('Missing result download');
+    if(blob?.type!=='application/json')throw Error('Wrong export type');
+    const payload=JSON.parse(await blob.text());
+    if(payload.version!==1 || payload.spec.model!==method || payload.result.model!==method ||
+       payload.keys.length*(payload.spec.options?.wide?.periods.length||1)!==payload.result.n ||
+       payload.result.beta.length!==payload.result.names.length ||
+       payload.result.residuals.length!==payload.result.n)throw Error('Incomplete result export '+model);
     return true;
   }
   if (action === 'run') {
@@ -224,6 +240,12 @@ module.exports = async function drive(kind, action, model = 'ols', target) {
     }
     const all = (sel, fn) => Array.from(root().querySelectorAll(sel), fn);
     const text = (el) => el.innerText.trim();
+    if(q('[data-parameters]')){
+      q('#model-output').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2}));
+      await wait(()=>q('.lisa-actions:not([hidden]) [data-submenu="View"]'),'report menu');
+      q('[data-submenu="View"]').click();
+      await frame();
+    }
     const jump = q('.md-jump button:nth-last-child(2)');
     jump.click();
     await frame();
@@ -231,6 +253,8 @@ module.exports = async function drive(kind, action, model = 'ols', target) {
       panel = q('.md-report').getBoundingClientRect();
     if (shown.top < panel.top || shown.top >= panel.bottom) throw Error('Unreachable row results');
     q('.md-jump button:last-child').click();
+    window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
+    if(q('[data-parameters][aria-expanded=false]'))q('[data-parameters]').click();
     await frame();
     return {
       initialK,
@@ -308,6 +332,16 @@ module.exports = async function drive(kind, action, model = 'ols', target) {
     );
   }
   const numbers = JSON.parse(root().dataset.numbers || 'null');
+  // Compact plot windows expose the same teaching controls in the
+  // result bar and the Data and classification pages of the menu.
+  const compact=q('[data-result-bar] h3');
+  const controls=()=>{
+    const labels=sel=>Array.from(root().querySelectorAll(sel),el=>el.getAttribute('aria-label'));
+    if(!compact)return labels('.xp-controls select');
+    if(kind==='matrix')return [q('[data-submenu="Data"]').textContent.trim()];
+    if(kind==='box')return [q('select[data-field="0"]'),q('select[aria-label="Hinge"]')].map(el=>el.getAttribute('aria-label'));
+    return labels('.study-tools select').filter(label=>!['Time period','Time','Selection Shape','Rendering quality','Set Display Precision'].includes(label));
+  };
   if (kind === 'box' || kind === 'lowess') {
     const target = kind === 'box' ? 'medinc' : 'unemprt,medinc';
     if (numbers?.names.join() !== target) throw Error(kind + ' wrong data ' + numbers?.names);
@@ -317,10 +351,8 @@ module.exports = async function drive(kind, action, model = 'ols', target) {
     gpu,
     values: numbers?.values,
     teaching: {
-      heading: q('.xp-title').textContent.trim(),
-      controls: Array.from(root().querySelectorAll('.xp-controls select'), (el) =>
-        el.getAttribute('aria-label')
-      ),
+      heading: compact?compact.textContent.split(' · ')[0].trim():q('.xp-title').textContent.trim(),
+      controls: controls(),
       ...(kind==='matrix'?{axes:JSON.parse(canvas.dataset.axes).names}:{}),
       marks: Number(canvas.dataset.visible),
       type: q('[aria-label="Plot"]')?.selectedOptions[0].textContent,

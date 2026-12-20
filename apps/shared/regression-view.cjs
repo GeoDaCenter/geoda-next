@@ -1,0 +1,104 @@
+// Store only local regression inputs. All field references use indices in
+// view.fields, so project column edits also update nested equation inputs.
+const models = new Set(['ols','lag','error','slx','tsls','gm_lag',
+  ...Object.keys(require('./gmm.json')), ...Object.keys(require('./advanced-regression.json'))]);
+const flags = new Set(['lag_q','sig2n_k','vif','spat_diag','dwh','iter','add_wy',
+  'time_effects','hausman','full_weights','key_time_suffix','regime_err_sep']);
+const choices = {
+  method:['LU'], constant_regi:['one','many'], robust:['white','hac'],
+  scalem:['phimean','xmean'], transform:['power','exponential'],
+  spat_impacts:['none','full','power','simple'], estimator:['het','hom','kp98']
+};
+const intervals = {slx_lags:[1,8],w_lags:[1,8],max_iter:[1,200],neighbors:[2,4999],
+  quorum:[1,2000000],n_clusters:[2,32]};
+function check(ok) {
+  if (!ok) throw new Error('Invalid regression settings in project');
+}
+const name = s=>typeof s==='string' && s.length>0 && s.length<=1024;
+const object = v=>v!==null && typeof v==='object' && !Array.isArray(v);
+function list(a,min,max,map) {
+  check(Array.isArray(a) && a.length>=min && a.length<=max);
+  return a.map(map);
+}
+function normalize(spec,field) {
+  check(object(spec) && models.has(spec.model) && ['none','queen','rook','active'].includes(spec.weights));
+  check(Object.keys(spec).every(k=>['model','y','x','weights','options'].includes(k)));
+  function equation(v) {
+    const y=field(v.y), x=list(v.x,1,16,field);
+    check(!x.includes(y) && new Set(x).size===x.length);
+    const result={y,x};
+    for (const k of ['q','yend']) if (Object.hasOwn(v,k)) result[k]=list(v[k],0,128,field);
+    return result;
+  }
+  const {y,x}=equation(spec);
+  const result={model:spec.model,y,x,weights:spec.weights};
+  if (!Object.hasOwn(spec,'options')) return result;
+  check(object(spec.options));
+  const o={};
+  for (const [k,v] of Object.entries(spec.options)) {
+    if (flags.has(k)) check(typeof v==='boolean');
+    else if (Object.hasOwn(choices,k)) check(choices[k].includes(v));
+    else if (Object.hasOwn(intervals,k)) check(Number.isInteger(v) && v>=intervals[k][0] && v<=intervals[k][1]);
+    else if (k==='p_value') check(Number.isFinite(v) && v>0 && v<1);
+    else if (['time','unit','regimes'].includes(k)) {o[k]=field(v);continue;}
+    else if (k==='yend'||k==='q') {o[k]=list(v,0,128,field);continue;}
+    else if (k==='coords') {o[k]=list(v,2,2,field);continue;}
+    else if (k==='slx_vars'||k==='cols2regi') {
+      check(Array.isArray(v)&&v.length===x.length&&v.every(b=>typeof b==='boolean'));
+    } else if (k==='equations') {
+      o[k]=list(v,1,7,e=>{
+        check(object(e) && Object.keys(e).every(t=>['y','x','yend','q'].includes(t)));
+        return equation(e);
+      });
+      continue;
+    } else if (k==='kernel') {
+      check(object(v)&&Object.keys(v).length===3&&Number.isFinite(v.bandwidth)&&v.bandwidth>0);
+      o[k]={x:field(v.x),y:field(v.y),bandwidth:v.bandwidth};
+      continue;
+    } else if (k==='wide') {
+      check(object(v)&&Object.keys(v).length===3);
+      const periods=list(v.periods,2,1024,(t,i)=>{check(t===i+1);return t});
+      const series=a=>list(a,periods.length,periods.length,field);
+      const ys=series(v.y), xs=list(v.x,x.length,x.length,series);
+      check(ys[0]===y && xs.every((row,i)=>row[0]===x[i]));
+      o[k]={periods,y:ys,x:xs};
+      continue;
+    } else check(false);
+    o[k]=v;
+  }
+  return {...result,options:o};
+}
+
+function saveRegression(config) {
+  const fields=[];
+  const spec=normalize(config,s=>{
+    check(name(s));
+    if(!fields.includes(s))fields.push(s);
+    return fields.indexOf(s);
+  });
+  check(fields.length<=2048);
+  return {fields,options:{version:1,spec}};
+}
+function restoreRegression({fields,options}) {
+  check(object(options)&&options.version===1&&Object.keys(options).length===2);
+  check(Array.isArray(fields)&&fields.length<=2048&&fields.every(name)&&new Set(fields).size===fields.length);
+  const used=new Set();
+  const config=normalize(options.spec,i=>{
+    check(Number.isInteger(i)&&i>=0&&i<fields.length);
+    used.add(i);
+    return fields[i];
+  });
+  check(used.size===fields.length);
+  return config;
+}
+function checkedRegression(fields,options) {
+  try { restoreRegression({fields,options}); return structuredClone(options); }
+  catch {return null;}
+}
+function sameRecipe(a,b){
+  if(a===b)return true;
+  if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
+  return Object.keys(a).length===Object.keys(b).length &&
+    Object.keys(a).every(k=>Object.hasOwn(b,k)&&sameRecipe(a[k],b[k]));
+}
+module.exports={models,saveRegression,restoreRegression,checkedRegression,sameRecipe};

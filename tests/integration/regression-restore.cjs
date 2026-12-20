@@ -1,0 +1,84 @@
+// Mount the real dialog with project views in Chrome. Compare the refitted
+// Wasm results with the production native CLI on the same ordered grid.
+const fs=require('node:fs'), path=require('node:path'), os=require('node:os');
+const {execFileSync}=require('node:child_process');
+const assert=require('node:assert/strict');
+const {saveRegression}=require('../../apps/shared/regression-view.cjs');
+const {attachViews,detachViews}=require('../../apps/shared/project-db.cjs');
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'geoda-restore-'));
+const grid='tests/reference/phase5-grid.geojson';
+const specs={
+  ols:{model:'ols',weights:'rook',options:{robust:'white',vif:true,spat_diag:true}},
+  mixed:{model:'lag',weights:'rook',options:{regimes:'g',cols2regi:[true,false],constant_regi:'one'}},
+  sdm:{model:'sdm',weights:'rook',options:{slx_lags:1,slx_vars:[true,true],spat_impacts:'full'}},
+  wide:{model:'panel_fe',weights:'none',options:{time_effects:false,hausman:false,spat_diag:false,
+    wide:{periods:[1,2],y:['y','ne'],x:[['a','end'],['b','z']]}}},
+  sur:{model:'sur',weights:'none',options:{iter:false,equations:[{y:'ne',x:['a','z'],yend:[],q:[]}]}},
+  search:{model:'stge_kb',weights:'rook',options:{p_value:0.05,w_lags:2}}
+};
+for(const spec of Object.values(specs))Object.assign(spec,{y:'y',x:['a','b']});
+const keys=Object.keys(specs);
+const views=detachViews(attachViews('{}',Object.values(specs).map(s=>({kind:'regression',...saveRegression(s)})))).views;
+const file=path.join(dir,'study.json');
+fs.writeFileSync(file,JSON.stringify(specs));
+const native=JSON.parse(execFileSync('target/release/examples/study',[grid,file]));
+const fixture={views,keys,specs,
+  betas:keys.map(k=>native[k].beta),data:fs.readFileSync(grid,'base64'),
+  wasm:fs.readFileSync('target/wasm32-unknown-unknown/release/geoda_plot_core.wasm','base64')};
+fs.writeFileSync(path.join(dir,'fixture.js'),'window.fixture='+JSON.stringify(fixture));
+const contents=`
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import {Models} from './apps/shared/Models.jsx';
+import {sameRecipe} from './apps/shared/regression-view.cjs';
+async function verify(){
+const {views,keys,specs,betas,data,wasm}=window.fixture;
+const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const core=(await WebAssembly.instantiate(bytes(wasm))).instance.exports;
+function dispatch(cmd,payload=new Uint8Array(0)){
+  const h=new TextEncoder().encode(JSON.stringify(cmd));
+  const start=core.prepare_command(h.length+payload.length);
+  const v=new Uint8Array(core.memory.buffer);
+  v.set(h,start); v.set(payload,start+h.length);
+  const p=core.dispatch(h.length);
+  const r=JSON.parse(new TextDecoder().decode(new Uint8Array(core.memory.buffer,p,core.reply_len())));
+  if(r.error)throw Error(r.error);
+  return r;
+}
+const raw=bytes(data);
+const {epoch}=dispatch({op:'open',name:'grid',format:'geojson',sizes:[raw.length,0,0,0]},raw);
+const sample=dispatch({op:'study',epoch,spec:{model:'data'}}).result;
+const checked=new Set();
+function run(i,spec){
+  const key=keys[i];
+  if(!sameRecipe(specs[key],spec))throw Error('Recipe drift '+key);
+  const result=dispatch({op:'study',epoch,spec}).result;
+  if(result.beta.length!==betas[i].length||!result.beta.every((b,j)=>Math.abs(b-betas[i][j])<1e-9))
+    throw Error('Coefficient drift '+key);
+  checked.add(i);
+  return result;
+}
+createRoot(document.querySelector('main')).render(<>{views.map((v,i)=>
+  <Models key={i} kind="regression" data={sample} view={v} run={s=>run(i,s)} selected={[]}/>)}</>);
+const timer=setInterval(()=>{
+  if(checked.size===keys.length&&document.querySelectorAll('#model-output').length===keys.length){
+    clearInterval(timer);
+    document.body.setAttribute('data-restored',String(checked.size));
+  }
+},50);
+}
+verify().catch(e=>document.body.dataset.error=e.stack||e.message);
+`;
+require('esbuild').buildSync({stdin:{contents,loader:'jsx',resolveDir:process.cwd()},bundle:true,
+  banner:{js:'try {'}, footer:{js:'} catch(e){document.body.dataset.error=e.stack||e.message;}'},
+  loader:{'.wgsl':'text','.png':'dataurl'},outfile:path.join(dir,'test.js')});
+const html=path.join(dir,'test.html');
+fs.writeFileSync(html,'<!doctype html><main></main><script>window.onerror=(m,u,l,c,e)=>document.body.dataset.error=e?.stack||m</script><script src="fixture.js"></script><script src="test.js"></script>');
+const chrome=process.env.CHROME|| (process.platform==='darwin'?
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':'google-chrome');
+const doc=execFileSync(chrome,['--headless=new','--no-first-run','--disable-background-networking',
+  '--user-data-dir='+path.join(dir,'profile'),'--virtual-time-budget=4000','--dump-dom',
+  require('node:url').pathToFileURL(html).href],{encoding:'utf8',maxBuffer:5000000,timeout:60000});
+assert(doc.includes('data-restored="'+keys.length+'"'),JSON.stringify([doc.match(/<body[^>]*>/)?.[0],doc.match(/role="alert"[^>]*>[^<]*/g),doc.match(/data-model="[^"]+/g)]));
+console.log('PASS project refit',keys.join(', '));
+for (const f of ['test.js','test.html','fixture.js','study.json'])fs.unlinkSync(path.join(dir,f));

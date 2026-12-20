@@ -5,6 +5,7 @@ import {autoRestore} from './view-state.cjs';
 import {VariablePicker} from './VariablePicker.jsx';
 import {refit135,checked135} from './elbow135.mjs';
 import { sdohFields, partitionDefaults, PartitionSettings, PartitionSummary, moveCluster } from './Partition18.jsx';
+import {saveRegression,restoreRegression,sameRecipe} from './regression-view.cjs';
 import { useBrush, useMapBrush } from './Brush.jsx';
 import { SensitiveCut55 } from './Compare55.jsx';
 import {Dissimilarity103} from './Dissimilarity103.jsx';
@@ -80,7 +81,7 @@ const dot = (label) => colors[(label - 1) % colors.length];
 function download(name, body) {
   const a = document.createElement('a');
   const url = URL.createObjectURL(
-    new Blob([body], { type: name.endsWith('.csv') ? 'text/csv;charset=utf-8' : 'text/plain;charset=utf-8' })
+    new Blob([body], { type: name.endsWith('.csv') ? 'text/csv;charset=utf-8' : name.endsWith('.json')?'application/json':'text/plain;charset=utf-8' })
   );
   a.href = url;
   a.download = name;
@@ -126,7 +127,7 @@ export function exportCSV(keys, r) {
   }
   download(
     r.model + '-results.csv',
-    [headings.join(','), ...keys.map((_, i) => row(i).map(quote).join(','))].join('\r\n') + '\r\n'
+    [headings.map(s=>/^[=+@-]|[",\r\n]/.test(s)?quote(s):s).join(','), ...keys.map((_, i) => row(i).map(quote).join(','))].join('\r\n') + '\r\n'
   );
 }
 function methodNote(result) {
@@ -198,6 +199,7 @@ function report(name, config, r) {
     if(r.proportion?.length)lines.push('PCA variance shares  '+r.proportion.join(', '));
   } else {
     lines.push('Dependent Variable  ' + y, 'Weights File  ' + choices[weights]);
+    if(config.options)lines.push('Model options  '+JSON.stringify(config.options));
     if (r.instruments) lines.push('Instruments  ' + r.instruments.join(', '),
       'Variance denominator  ' + (r.solver.sig2n_k ? 'n − k' : 'n'));
     summary(r).forEach(([label, v]) => lines.push(label + '  ' + v));
@@ -831,6 +833,10 @@ function Output({ data, reportData, onRefit, selected, onSelect, changed, onPrev
           <button type="button" id="model-csv" onClick={() => exportCSV(data.keys, r)}>
             Results CSV
           </button>
+          {!r.labels && <button type="button" id="model-json" onClick={()=>
+            download(config.model+'-results.json', JSON.stringify({version:1,dataset:data.name,keys:data.keys,spec:config,result:r})+'\n')}>
+            Results JSON
+          </button>}
         </div>
       </div>
       <h2>{heading(config.model,config.options)}</h2>
@@ -903,6 +909,12 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
   const startY = names.includes(data.y) ? data.y : names.at(-1);
   const chapter=kind==='ward' && communityFields.every(c=>names.includes(c));
   const saved=kind==='ward'?view:null;
+  const restored=useMemo(()=>reg && view?.kind==='regression'?restoreRegression(view):null,[reg,view]);
+  const opts=restored?.options??{};
+  const mask=key=>restored?.x.filter((_,i)=>opts[key]?.[i]===false)??[];
+  const restoredPeriods=()=>opts.wide?.y.slice(1).map((outcome,t)=>({
+    outcome,inputs:Object.fromEntries(restored.x.map((field,i)=>[field,opts.wide.x[i][t+1]]))
+  }))??[];
   const [hierarchy,setHierarchy]=useState(()=>{
     if(!saved)return hierarchyDefaults(chapter);
     const {k,...options}=saved.options;
@@ -913,74 +925,74 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
   const initialPartition=()=>median?{...partitionDefaults(sdoh),init:'random',distance:'manhattan'}:sdoh?partitionDefaults(true):null;
   const [partition,setPartition]=useState(initialPartition);
   const startX = chapter ? communityFields : sdoh ? sdohFields : [...new Set([data.x, data.y].filter((v) => names.includes(v) && (!reg || v !== startY)))];
-  const [model, setModel] = useState(reg ? 'ols' : kind);
-  const [x, setX] = useState(saved?.fields??startX);
-  const [y, setY] = useState(startY);
-  const [weights, setWeights] = useState(data.hasWeights ? 'active' : 'none');
-  const [yend, setYend] = useState([]);
-  const [q, setQ] = useState([]);
-  const [slxOrder, setSlxOrder] = useState(1);
-  const [unlagged, setUnlagged] = useState([]);
-  const [instrumentOrder, setInstrumentOrder] = useState(1);
-  const [lagQ, setLagQ] = useState(true);
-  const [adjustVariance, setAdjustVariance] = useState(false);
-  const [robust, setRobust] = useState('');
-  const [ak, setAk] = useState(false);
-  const [kernel, setKernel] = useState({x:'', y:'', bandwidth:''});
-  const [updates, setUpdates] = useState(1);
+  const [model, setModel] = useState(restored?.model??(reg ? 'ols' : kind));
+  const [x, setX] = useState(restored?.x??saved?.fields??startX);
+  const [y, setY] = useState(restored?.y??startY);
+  const [weights, setWeights] = useState(restored?.weights??(data.hasWeights ? 'active' : 'none'));
+  const [yend, setYend] = useState(opts.yend??[]);
+  const [q, setQ] = useState(opts.q??[]);
+  const [slxOrder, setSlxOrder] = useState(opts.slx_lags??1);
+  const [unlagged, setUnlagged] = useState(()=>mask('slx_vars'));
+  const [instrumentOrder, setInstrumentOrder] = useState(opts.w_lags??1);
+  const [lagQ, setLagQ] = useState(opts.lag_q??true);
+  const [adjustVariance, setAdjustVariance] = useState(opts.sig2n_k??false);
+  const [robust, setRobust] = useState(opts.robust??'');
+  const [ak, setAk] = useState(opts.spat_diag??false);
+  const [kernel, setKernel] = useState(opts.kernel??{x:'', y:'', bandwidth:''});
+  const [updates, setUpdates] = useState(opts.max_iter??1);
   const gmm = Object.hasOwn(gmmModels, model);
   const iv = ['tsls','gm_lag','gm_sdm'].includes(model);
   const durbin = ['sdm','sdem','gm_sdm','gns'].includes(model);
   const searching=model.startsWith('stge_')||model.startsWith('gets_');
   const skater=model==='skater_reg';
-  const [threshold,setThreshold]=useState('0.01');
-  const [regions,setRegions]=useState('3');
-  const [quorum,setQuorum]=useState('10');
+  const [threshold,setThreshold]=useState(String(opts.p_value??0.01));
+  const [regions,setRegions]=useState(String(opts.n_clusters??3));
+  const [quorum,setQuorum]=useState(String(opts.quorum??10));
   const system = model==='three_sls' || model==='sur' || model.startsWith('sur_');
   const systemIV = ['three_sls','sur_lag_iv'].includes(model);
   const newEquation=()=>({y:'',x:[],yend:[],q:[]});
-  const [equations,setEquations]=useState([newEquation()]);
-  const [iterate,setIterate]=useState(false);
+  const [equations,setEquations]=useState(()=>opts.equations?.map(e=>({...newEquation(),...e}))??[newEquation()]);
+  const [iterate,setIterate]=useState(opts.iter??false);
   const updateEquation=(index,patch)=>setEquations(list=>list.map((v,i)=>index===i?{...v,...patch}:v));
-  const [timeEffects,setTimeEffects]=useState(false);
-  const [panelWX,setPanelWX]=useState(false);
-  const [hausman,setHausman]=useState(false);
-  const [impacts,setImpacts] = useState('none');
+  const [timeEffects,setTimeEffects]=useState(opts.time_effects??false);
+  const [panelWX,setPanelWX]=useState(!!opts.slx_lags);
+  const [hausman,setHausman]=useState(opts.hausman??false);
+  const [impacts,setImpacts] = useState(opts.spat_impacts??'none');
   const canImpact = ['lag','sdm','gm_sdm','gns','gm_lag','panel_lag_fe','panel_lag_re'].includes(model) || model.startsWith('gm_combo');
   const requiredIV = model === 'tsls' || model.startsWith('gm_endog_error');
   const spatialIV = ['gm_lag','gm_sdm','gns'].includes(model) || model.startsWith('gm_combo');
-  const [fullWeights, setFullWeights] = useState(false);
+  const [fullWeights, setFullWeights] = useState(opts.full_weights??false);
   const randomGmm = model === 'panel_gm_error_re';
   const pooledGmm = model === 'panel_gm_error_pool';
   const iterative = pooledGmm || (gmm && /_(hom|het)$/.test(model));
   const advanced = Object.hasOwn(advancedModels, model);
   const panel = model.startsWith('panel_');
   const spatialPanel = pooledGmm || randomGmm || ['panel_lag_fe', 'panel_error_fe', 'panel_error_pool', 'panel_lag_re', 'panel_error_re'].includes(model);
-  const [mixed,setMixed]=useState(false);
-  const [shared,setShared]=useState([]);
-  const [groupVariance,setGroupVariance]=useState(false);
-  const [estimator,setEstimator]=useState('het');
-  const [includeWy,setIncludeWy]=useState(false);
-  const [regimes, setRegimes] = useState('');
-  const [unit, setUnit] = useState('');
-  const [time, setTime] = useState('');
-  const [suffix, setSuffix] = useState(false);
-  const [coords, setCoords] = useState(['', '']);
-  const [neighbors, setNeighbors] = useState(10);
-  const [transform, setTransform] = useState('exponential');
-  const [spatialTests,setSpatialTests]=useState(false);
-  const [scalem,setScalem]=useState('phimean');
-  const [inferenceOpen,setInferenceOpen]=useState(false);
-  const [dwh,setDwh]=useState(false);
-  const [vif,setVif]=useState(false);
-  const [wideRows,setWideRows]=useState([]);
+  const [mixed,setMixed]=useState(!!opts.cols2regi);
+  const [shared,setShared]=useState(()=>[...(opts.constant_regi==='one'?['CONSTANT']:[]),...mask('cols2regi')]);
+  const [groupVariance,setGroupVariance]=useState(opts.regime_err_sep??false);
+  const [estimator,setEstimator]=useState(opts.estimator??'het');
+  const [includeWy,setIncludeWy]=useState(opts.add_wy??false);
+  const [regimes, setRegimes] = useState(opts.regimes??'');
+  const [unit, setUnit] = useState(opts.unit??'');
+  const [time, setTime] = useState(opts.time??'');
+  const [suffix, setSuffix] = useState(opts.key_time_suffix??false);
+  const [coords, setCoords] = useState(opts.coords??['', '']);
+  const [neighbors, setNeighbors] = useState(opts.neighbors??10);
+  const [transform, setTransform] = useState(opts.transform??'exponential');
+  const [spatialTests,setSpatialTests]=useState(opts.spat_diag??false);
+  const [scalem,setScalem]=useState(opts.scalem??'phimean');
+  const [inferenceOpen,setInferenceOpen]=useState(!!(opts.robust||opts.spat_diag||opts.vif||opts.spat_impacts));
+  const [dwh,setDwh]=useState(opts.dwh??false);
+  const [vif,setVif]=useState(opts.vif??false);
+  const [wideRows,setWideRows]=useState(restoredPeriods);
   const wide = panel && wideRows.length>0;
   const layout=wide ? {wide:{
     periods:Array.from({length:wideRows.length+1},(_,i)=>i+1),
     y:[y,...wideRows.map(r=>r.outcome)],
     x:x.map(v=>[v,...wideRows.map(r=>r.inputs[v]||'')]),
   }} : {time,...(suffix ? {key_time_suffix:true} : {unit})};
-  const [exactML,setExactML]=useState(false);
+  const [exactML,setExactML]=useState(opts.method==='LU');
   const offerLU=data.keys.length>512 && ['lag','error','sdm','sdem'].includes(model) && !regimes;
   const classicExtras = ['ols','lag'].includes(model) && !regimes;
   const linearCov = ['ols','slx'].includes(model) && !regimes;
@@ -1030,6 +1042,13 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
   const rhs = useRef(null);
   const config = reg ? { model, y, x, weights: needsGraph ? weights : 'none', ...(Object.keys(options).length ? {options} : {}) } : model==='ward' ? {model,x,k:+k,options:hierarchy} : { model, x, k: +k, seed: +seed,...(partition?{options:partition}:{}) };
   useEffect(()=>{
+    if(restored){
+      if(!sameRecipe(config,restored))setError('Review the restored model and options before running.');
+      else if(restored.weights==='active')setError('Verify the active weights and press Run to refit.');
+      else if(autoRestore(view,data))execute();
+      else setError('Review the restored fields and press Run to refit.');
+      return;
+    }
     if(!saved)return;
     if(autoRestore(saved,data))execute();
     else setError('Review the restored fields and press Run to rebuild the tree.');
@@ -1120,6 +1139,10 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
     try {
       const result = await run(config);
       setLatest({ result, config });
+      if(reg && record){
+        const snapshot=saveRegression(config);
+        record(snapshot.fields,snapshot.options,{model:config.model,n:result.n});
+      }
       if (rhs.current) rhs.current.scrollTop = 0;
     } catch (e) {
       setError(e.message || String(e));

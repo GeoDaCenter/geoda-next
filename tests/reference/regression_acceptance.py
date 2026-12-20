@@ -1,0 +1,149 @@
+"""One local acceptance run. Production hosts do not import this module."""
+import argparse
+import inspect
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+from regression_three_way import ROOT, HERE, load_spreg
+from regression_phase5 import PANELS, REGIMES
+
+EXPECTED = {
+    'legacy': (9,8319), 'legacy-lu': (9,8319), 'phase2': (68,78727),
+    'gmm': (91,35093), 'phase5': (42,66340), 'extended': (61,5600), 'sparse': (10,50105)
+}
+
+
+def coverage(sp):
+    # Public concrete classes exported by spreg. Include diagnostics and
+    # mixins so a previously unknown public class cannot disappear silently.
+    rows = {}
+    def add(name, command, scope, evidence):
+        assert name not in rows
+        rows[name] = dict(command=command, scope=scope, evidence=evidence)
+    for command, name in REGIMES.items():
+        if command == 'slx':
+            continue
+        group = 'legacy' if command in ('ols','lag','error') else (
+            'phase2' if command in ('tsls','gm_lag') else 'gmm')
+        extras = {'ols':' / slx','lag':' / sdm','error':' / sdem',
+                  'gm_lag':' / gm_sdm','gm_combo':' / gns'}
+        add(name,command+extras.get(command,''),'Tested specifications',group)
+        joint = command in ('ols','lag','error')
+        add(name+'_Regimes',command+' + regimes','Separate and joint' if joint else 'Separate only',
+            'phase5 + extended' if joint else 'phase5')
+    for command, name in PANELS.items():
+        if name not in rows:
+            add(name,command,'Balanced panels','phase5 + extended')
+    for name,cmd in [('Probit','probit'),('NSLX','nslx')]:
+        add(name,cmd,'Binary or nonlinear','phase5')
+    for name,cmd in [('GMM_Error','gmm_error'),('SUR','sur'),('ThreeSLS','three_sls'),
+                     ('SURerrorGM','sur_error_gm'),('SURerrorML','sur_error_ml'),
+                     ('SURlagIV','sur_lag_iv'),('Skater_reg','skater_reg')]:
+        scope = ('OLS on connected graph' if name=='Skater_reg' else
+                 'Lambda estimates only for spatial parameters' if name.startswith('SURerror') else
+                 'Tested specifications')
+        add(name,cmd,scope,'extended')
+    for name,cmd in [('LMtests','ols'),('MoranRes','ols'),('AKtest','tsls / gm_lag'),
+                     ('Chow','regimes')]:
+        add(name,cmd,'Integrated diagnostics','legacy / gmm / phase5 / extended')
+    searches={'stge_classic','stge_kb','stge_pre','gets_sdm','gets_gns'}
+    for name in searches:
+        assert callable(getattr(sp.spsearch,name))
+        add(name,name,'Search function','extended')
+    for name,cmd in [('Panel_FE_Lag','panel_lag_fe'),('Panel_FE_Error','panel_error_fe'),
+                     ('Panel_RE_Lag','panel_lag_re'),('Panel_RE_Error','panel_error_re'),
+                     ('GM_KKP','panel_gm_error_re')]:
+        add(name,cmd,'Modern panel counterpart only','No legacy class comparison')
+    for name in ('OLS_Endog_Regimes','TSLS_Endog_Regimes','GM_Lag_Endog_Regimes'):
+        add(name,'—','No standalone endogenous regimes wrapper','Not tested')
+    add('GMM_Error_Regimes','gmm_error + regimes','Routes to separate fits','No direct wrapper comparison')
+    for name in ('RegressionPropsVM','RegressionPropsY','Regimes_Frame','Wald'):
+        add(name,'—','Helper, no standalone API','Not applicable')
+    public={n for n,c in vars(sp).items() if not n.startswith(('_','Base'))
+            and inspect.isclass(c) and c.__module__.startswith('spreg.')}
+    assert not public-set(rows), sorted(public-set(rows))
+    assert set(rows)==public|searches, sorted(set(rows)-public-searches)
+    return dict(sorted(rows.items()))
+
+
+def count(d):
+    if isinstance(d,dict):
+        if 'max_abs' in d:
+            assert 0 <= d['max_fraction_of_tolerance'] <= 1
+            return d['count']
+        return sum(map(count,d.values()))
+    return sum(map(count,d)) if isinstance(d,list) else 0
+
+
+def verify(folder,origin):
+    stats={}
+    for name,expected in EXPECTED.items():
+        data=json.loads((folder/(name+'.json')).read_bytes())
+        assert data.get('spreg',data.get('source')) == origin, name
+        if name.startswith('legacy'):
+            assert data['sparse_lu']==name.endswith('-lu')
+            assert len(data['cases'])==3
+            for case in data['cases'].values():
+                assert set(case['models'])=={'ols','lag','error'}
+                for fit in case['models'].values():
+                    assert 'live_geoda.' in json.dumps(fit)
+            total=sum(len(v['models']) for v in data['cases'].values())
+        elif name in ('phase2','gmm'):
+            total=sum(len(data.get(k,{})) for k in ('metrics','iterated','synthetic'))
+        else:
+            total=len({k.rsplit('/',1)[0] for k in data['metrics']})
+        actual=(total,count(data))
+        assert actual==expected,(name,actual,expected)
+        stats[name]=actual
+    host=json.loads((folder/'hosts.json').read_bytes())
+    assert len(host['byCase'])==113 and host['checked']==sum(host['byCase'].values())
+    assert all(v>0 for v in host['byCase'].values())
+    return stats
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--spreg-source',type=Path,default=Path.home()/'github/spreg')
+    p.add_argument('--out',type=Path,required=True)
+    p.add_argument('--verify-existing',action='store_true')
+    args=p.parse_args()
+    if not __debug__:
+        p.error('Reference checks require Python assertions')
+    out=args.out.resolve()
+    out.mkdir(parents=True,exist_ok=True)
+    sp,origin=load_spreg(args.spreg_source)
+    matrix=coverage(sp)
+    assert not origin['dirty'], 'Use a clean reference checkout'
+    if not args.verify_existing:
+        env=dict(os.environ,OPENBLAS_NUM_THREADS='1',PY=sys.executable,
+                 GEODA_SPARSE_CASES=str(out/'large'),PYTHONDONTWRITEBYTECODE='1')
+        def run(*args,**kw):
+            subprocess.run(args,check=True,cwd=ROOT,env=env,**kw)
+        run('bash','tools/cargo.sh','build','--locked','--release','-p','geoda-plot-core','--example','study')
+        run('npm','run','build:web')
+        run('npm','run','test:wasm')
+        run('node','--test','tests/integration/regression-project.test.cjs')
+        for key in EXPECTED:
+            script='three_way' if key.startswith('legacy') else key
+            opts=['--live-geoda'] if key.startswith('legacy') else []
+            if key=='legacy-lu':
+                opts.append('--sparse-lu')
+            if key in ('phase2','gmm'):
+                opts.append('--synthetic')
+            if key=='sparse':
+                opts+=['--export-dir',out/'large']
+            run(sys.executable,'-B',HERE/f'regression_{script}.py','--spreg-source',
+                args.spreg_source.resolve(),'--report',out/(key+'.json'),*opts)
+        with (out/'hosts.json').open('w') as f:
+            run('node','tools/regression-hosts.cjs',stdout=f)
+    stats=verify(out,origin)
+    report=dict(source=origin,checks=stats,coverage=matrix)
+    (out/'acceptance.json').write_text(json.dumps(report,indent=2,ensure_ascii=False)+'\n')
+    print('PASS',stats,len(matrix),'coverage entries')
+
+
+if __name__=='__main__':
+    main()
