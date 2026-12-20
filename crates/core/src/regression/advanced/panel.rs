@@ -456,7 +456,7 @@ fn estimate(
             pred = minus(&pred, -theta, &graph.lag_vector(&outcome));
             if opts.hausman {
                 let mut info = inverse(vm.clone())?;
-                let tr = Spectrum::new(symmetric(&blocks.units)).logdet(theta).1 * t as f64;
+                let tr = lu::Exact::new(&blocks.units)?.logdet(theta)?.1 * t as f64;
                 info[k - 1][k - 1] += 2. * tr * tr / n as f64;
                 extra["varb"] = json!(inverse(info)?);
             }
@@ -472,7 +472,7 @@ fn estimate(
             extra["within_predy"] = json!(pred);
         }
         extra["loglik"] = json!(fit.loglik);
-        if !fixed {
+        if !fixed || units > 512 {
             extra["solver"] = fit.solver;
         }
         let levels = minus(response, 1., &u);

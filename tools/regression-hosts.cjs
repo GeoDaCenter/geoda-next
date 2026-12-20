@@ -1,4 +1,4 @@
-// Execute all 103 recipes through both production command boundaries.
+// Execute the standard recipes and optional large-grid cases through both production command boundaries.
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
@@ -51,7 +51,17 @@ for (const model of ['panel_lag_fe','panel_error_fe','panel_error_pool','panel_g
 }
 cases['stress/panel_gm_error_re_full_queen'] = structuredClone(cases['stress/panel_gm_error_re_full']);
 cases['stress/panel_gm_error_re_full_queen'].spec.weights = 'queen';
-for (const [sample, file] of Object.entries({stress,county:'assets/demo/CountyPanel.geojson',guerry:'assets/demo/Guerry.geojson',panel:'tests/reference/phase5-panel.geojson',grid:'tests/reference/phase5-grid.geojson'})) {
+const large = {};
+const source = process.env.GEODA_SPARSE_CASES;
+if (source) {
+  for (const kind of ['grid','long']) {
+    const sample = 'large-'+kind;
+    large[sample] = path.join(source,kind+'.geojson');
+    const specs = JSON.parse(fs.readFileSync(path.join(source,kind+'.json')));
+    for (const [name,spec] of Object.entries(specs)) cases[sample+'/'+name] = {sample,spec};
+  }
+}
+for (const [sample, file] of Object.entries({...large,stress,county:'assets/demo/CountyPanel.geojson',guerry:'assets/demo/Guerry.geojson',panel:'tests/reference/phase5-panel.geojson',grid:'tests/reference/phase5-grid.geojson'})) {
   const recipe = Object.fromEntries(Object.entries(cases).filter(([,v])=>v.sample===sample).map(([k,v])=>[k,v.spec]));
   const study = path.join(dir, sample+'.json');
   fs.writeFileSync(study,JSON.stringify(recipe));
@@ -70,5 +80,5 @@ for (const [sample, file] of Object.entries({stress,county:'assets/demo/CountyPa
 fs.unlinkSync(stress);
 fs.rmdirSync(dir);
 assert.deepEqual(Object.keys(byCase).sort(), Object.keys(cases).sort());
-assert.equal(Object.keys(byCase).length,103);
+assert.equal(Object.keys(byCase).length,source ? 113 : 103);
 console.log(JSON.stringify({checked,maxAbsDiff,byCase},null,2));

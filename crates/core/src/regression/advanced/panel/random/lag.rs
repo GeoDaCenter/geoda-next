@@ -3,7 +3,7 @@ use super::*;
 pub(super) fn estimate(s: &Sample, y_name: &str) -> Result<Estimate, String> {
     let (n, t, k) = (s.y.len(), s.panel.periods, s.x.len());
     let units = s.units.keys.len();
-    let spectrum = Spectrum::new(symmetric(s.units));
+    let spectrum = lu::Exact::new(s.units)?;
     let mut rho = 0.1;
     let mut phi = 0.1;
     let mut b = coefficients(s.x, s.y)?.1;
@@ -28,15 +28,17 @@ pub(super) fn estimate(s: &Sample, y_name: &str) -> Result<Estimate, String> {
         let e1 = minus(&w_y, 1., &linear(&x, &f1.beta));
         let score = |r: f64| {
             let u = minus(&e0, r, &e1);
-            n as f64 * dot(&u, &e1) / dot(&u, &u) + t as f64 * spectrum.logdet(r).1
+            Ok::<_, String>(
+                n as f64 * dot(&u, &e1) / dot(&u, &u) + t as f64 * spectrum.logdet(r)?.1,
+            )
         };
         let (mut lo, mut hi) = (-0.99, 0.99);
-        if score(lo) <= 0. || score(hi) >= 0. {
+        if score(lo)? <= 0. || score(hi)? >= 0. {
             return Err("No interior random effects lag optimum".into());
         }
         for _ in 0..50 {
             let m = (lo + hi) * 0.5;
-            if score(m) > 0. {
+            if score(m)? > 0. {
                 lo = m;
             } else {
                 hi = m;
@@ -51,19 +53,24 @@ pub(super) fn estimate(s: &Sample, y_name: &str) -> Result<Estimate, String> {
         let sse = dot(&u, &u);
         let var = sse / n as f64;
         let loglik =
-            likelihood(n, sse) + t as f64 * spectrum.logdet(rho).0 + units as f64 * phi.ln();
+            likelihood(n, sse) + t as f64 * spectrum.logdet(rho)?.0 + units as f64 * phi.ln();
         let xb = linear(&x, &b);
         let reduced = extensions::reduced(s.w, xb, rho)?.0;
         let z = s.w.lag_vector(&reduced);
-        let h = influence(s.units, rho)?;
-        let mut tr = 0.;
-        let mut tr2 = 0.;
-        for (i, row) in h.iter().enumerate() {
-            tr += row[i];
-            for (j, a) in row.iter().enumerate() {
-                tr2 += a * (a + h[j][i]);
+        let (tr, tr2) = if let lu::Exact::Sparse(plan) = &spectrum {
+            plan.spatial(rho)?.traces(s.units, rho)?
+        } else {
+            let h = influence(s.units, rho)?;
+            let mut tr = 0.;
+            let mut tr2 = 0.;
+            for (i, row) in h.iter().enumerate() {
+                tr += row[i];
+                for (j, a) in row.iter().enumerate() {
+                    tr2 += a * (a + h[j][i]);
+                }
             }
-        }
+            (tr, tr2)
+        };
         let mut info = vec![vec![0.; k + 3]; k + 3];
         for i in 0..k {
             for j in 0..k {

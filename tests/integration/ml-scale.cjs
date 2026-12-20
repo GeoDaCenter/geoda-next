@@ -5,8 +5,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const assert = require('node:assert/strict');
-const rows = 100000,
-  cols = 400;
+const scale = process.argv.find(s=>s.startsWith('--rows='));
+const rows = scale ? Number(scale.slice(7)) : 100000;
+assert([10000,100000,200000].includes(rows));
+const cols = rows===10000 ? 100 : 400;
+const exact = rows===10000;
 const links = rows * 4 - 2 * (cols + rows / cols);
 let state = 31;
 const uniform = () => {
@@ -61,7 +64,7 @@ const bytes = Buffer.from(
 );
 const models = ['ols', 'lag', 'error'];
 const recipe = Object.fromEntries(
-  models.map((model) => [model, { model, x: ['x', 'z'], y: 'y', weights: 'rook' }])
+  models.map((model) => [model, { model, x: ['x', 'z'], y: 'y', weights: 'rook', ...(exact && model!=='ols' && {options:{method:'LU',spat_impacts:'none'}}) }])
 );
 fs.mkdirSync('runs', { recursive: true });
 const dir = fs.mkdtempSync('runs/ml-scale-');
@@ -151,16 +154,21 @@ for (const model of models) {
   compare(out, browser[model]);
   assert.equal(out.n, rows);
   assert.equal(out.links, links);
-  assert.equal(out.solver.approximate, model !== 'ols');
+  assert.equal(out.solver.approximate, !exact && model !== 'ols');
   assert.ok(out.se.every((v) => v > 0 && Number.isFinite(v)));
   if (model === 'error') {
     for (const [i, b] of [1, 2, -3, 0.55].entries()) assert.ok(Math.abs(out.beta[i] - b) < 0.02);
   }
   if (model !== 'ols') {
     assert.ok(out.solver.relative_residual < 1e-10);
-    assert.equal(out.solver.exact_moments, 6);
-    assert.ok(out.solver.score_truncation_bound < 1e-4);
-    assert.ok(out.solver.logdet_se < 1);
+    if(exact){
+      assert.equal(out.solver.method,'Sparse LU');
+      assert(out.solver.factor_entries < rows*100);
+    }else{
+      assert.equal(out.solver.exact_moments, 6);
+      assert.ok(out.solver.score_truncation_bound < 1e-4);
+      assert.ok(out.solver.logdet_se < 1);
+    }
     assert.ok(out.loglik > native.ols.loglik);
   }
   const { solver, beta, se, r2, loglik, fitted, residuals, pred_error } = out;
@@ -181,8 +189,8 @@ for (const model of models) {
     );
   }
   assert.ok(maxResidual < 1e-8, 'prediction error ' + maxResidual);
-  const exact = r ? exactDet(r) : 0;
-  const logdetError = Math.abs(loglik + (rows / 2) * (Math.log((2 * Math.PI * out.sse) / rows) + 1) - exact);
+  const logdet = r ? exactDet(r) : 0;
+  const logdetError = Math.abs(loglik + (rows / 2) * (Math.log((2 * Math.PI * out.sse) / rows) + 1) - logdet);
   assert.ok(logdetError <= 1e-6 + 6 * (solver.logdet_se || 0), model + ' log determinant ' + logdetError);
   let scoreError;
   if (r) {
@@ -191,11 +199,11 @@ for (const model of models) {
     let sum = 0;
     for (let i = 0; i < rows; ++i) sum += lag(model === 'lag' ? y : pred_error, i) * residuals[i];
     scoreError = Math.abs(detScore + (rows * sum) / out.sse);
-    assert.ok(scoreError < 0.001 + 6 * solver.score_se, model + ' score ' + scoreError);
+    assert.ok(scoreError < 0.001 + 6 * (exact ? 0 : solver.score_se), model + ' score ' + scoreError);
   }
   summary[model] = { solver, beta, se, r2, loglik, maxResidual, logdetError, scoreError };
 }
-assert.ok(checked > 900000);
+assert.ok(checked > rows*9);
 const result = {
   passed: true,
   rows,
@@ -204,7 +212,7 @@ const result = {
   timing:
     'Single run per platform. Includes GeoJSON import, three Rook builds, three regressions and result parsing. Native CLI vs production Wasm in Node, excluding Wasm instantiation. Memory is final Wasm linear capacity only.',
   reference:
-    'Independent 400 x 250 Rook log determinant by 1-D tridiagonal spectra. Score uses a centered numerical derivative at the reported optimum.',
+    `${cols} x ${rows/cols} independent Rook log determinant by 1-D tridiagonal spectra. Score uses a centered numerical derivative at the reported optimum.`,
   nativeMs,
   wasmMs,
   wasmMemoryBytes: wasm.memory.buffer.byteLength,
@@ -232,7 +240,7 @@ if (process.argv.includes('--chrome')) {
 console.log(JSON.stringify(result, null, 2));
 if (process.env.GEODA_RESULTS) {
   fs.writeFileSync(
-    path.join(process.env.GEODA_RESULTS, 'ml-scale.json'),
+    path.join(process.env.GEODA_RESULTS, scale ? 'ml-scale-'+rows+'.json' : 'ml-scale.json'),
     JSON.stringify(result, null, 2) + '\n'
   );
 }

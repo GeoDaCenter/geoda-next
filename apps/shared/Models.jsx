@@ -153,6 +153,7 @@ function methodNote(result) {
     const {x,y,bandwidth} = solver.kernel;
     return 'HAC · Fixed triangular kernel · ' + x + ', ' + y + ' · Bandwidth ' + bandwidth;
   }
+  if (solver?.method==='Sparse LU') return 'Exact sparse LU · ' + solver.factor_entries + ' factor entries';
   if (!solver?.approximate) return '';
   return (
     'Sparse ML (approx.) · log determinant SE ' +
@@ -998,6 +999,8 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
     y:[y,...wideRows.map(r=>r.outcome)],
     x:x.map(v=>[v,...wideRows.map(r=>r.inputs[v]||'')]),
   }} : {time,...(suffix ? {key_time_suffix:true} : {unit})};
+  const [exactML,setExactML]=useState(false);
+  const offerLU=data.keys.length>512 && ['lag','error','sdm','sdem'].includes(model) && !regimes;
   const classicExtras = ['ols','lag'].includes(model) && !regimes;
   const linearCov = ['ols','slx'].includes(model) && !regimes;
   const needsGraph = (model==='probit' && spatialTests) || (advanced ? searching || skater || model.startsWith('sur_') || model==="gmm_error"  || spatialPanel || durbin || (panel && (spatialTests || panelWX)) : model !== 'tsls' || ak);
@@ -1021,6 +1024,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
     ...(system && {equations, ...(systemIV && {yend,q}), ...(model==='sur' && {iter:iterate})}),
     ...(model==='gmm_error' && {estimator,add_wy:includeWy,yend,q}),
     ...baseOptions,
+    ...(offerLU && exactML && {method:"LU"}),
     ...(linearCov && vif && {vif:true}),
     ...(linearCov && robust && {robust,...(robust==='hac' && {kernel:{...kernel,bandwidth:Number(kernel.bandwidth)}})}),
     ...(model==='probit' && {scalem}),
@@ -1063,6 +1067,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
   const changed = latest && JSON.stringify(latest.config) !== JSON.stringify(config);
   const [pickerKey,resetPicker]=useState(0);
   function resetInference(next) {
+    setExactML(false);
     setRobust(''); setAk(false); setUpdates(1); setFullWeights(false);
     setSpatialTests(false); setScalem('phimean'); setTimeEffects(false);
     setPanelWX(false); setHausman(false); setMixed(false); setShared([]);
@@ -1412,6 +1417,10 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
                     <input type="checkbox" checked={lagQ} onChange={e => setLagQ(e.target.checked)}/>
                     Also lag excluded instruments
                   </label>}
+                  {offerLU && <label className="md-flag">
+                    <input type="checkbox" id="model-lu" checked={exactML} onChange={e=>setExactML(e.target.checked)}/>
+                    Exact sparse LU
+                  </label>}
                   {needsGraph && <label>
                     Weights File
                     <select id="model-weights" value={weights} onChange={(e) => setWeights(e.target.value)}>
@@ -1427,9 +1436,9 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
                     </select>
                   </label>}
                   <p>
-                    {panel ? 'Balanced long data with one row per unit and period.' +
+                    {panel ? (wide ? 'Wide data with one row per unit.' : 'Balanced long data with one row per unit and period.') +
                         (spatialPanel ? ' Each period must have the same unit neighbors.' : '') +
-                        (spatialPanel && !pooledGmm && !randomGmm ? ' Exact ML supports up to 512 units.' : '')
+                        (spatialPanel && !pooledGmm && !randomGmm ? ' Sparse ML is subject to graph fill and work limits.' : '')
                       : model === 'probit' ? 'Use an outcome coded as 0 and 1. Predictions give the probability of 1.'
                       : model === 'nslx' ? 'Use distinct planar coordinates. Checked covariates get a positive distance decay parameter.'
                       : model === 'ols' ? 'Includes a constant. Select weights for spatial diagnostics.'

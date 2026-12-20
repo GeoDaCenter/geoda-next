@@ -139,13 +139,14 @@ impl System {
         eps: f64,
         limit: usize,
     ) -> Result<(Solution, Vec<f64>, usize, f64), String> {
-        if w.keys.len() > 512 {
-            return Err("Exact SUR error ML supports up to 512 units".into());
-        }
-        let spectrum = Spectrum::new(symmetric(w));
+        let spectrum = lu::Exact::new(w)?;
         let mut lam = vec![];
         for (z, y) in self.z.iter().zip(&self.y) {
-            lam.push(spatial(z, y, w, false)?.fit.beta[z.len()]);
+            lam.push(
+                spatial_solver(z, y, w, false, None, None, w.keys.len() > 512)?
+                    .fit
+                    .beta[z.len()],
+            );
         }
         let mut s = self.sur(&self.initial()?, true, 5, 1e-5)?.0;
         let mut prev = f64::INFINITY;
@@ -177,7 +178,7 @@ impl System {
 fn profile(
     e: &Matrix,
     w: &Weights,
-    spec: &Spectrum,
+    spec: &lu::Exact,
     mut lam: Vec<f64>,
 ) -> Result<(Vec<f64>, f64), String> {
     let n = e[0].len() as f64;
@@ -206,7 +207,7 @@ fn profile(
             for _ in 0..50 {
                 let l = (lo + hi) * 0.5;
                 let v = minus(&a, l, &b);
-                let g = spec.logdet(l).1 + n * dot(&v, &b) / dot(&v, &v);
+                let g = spec.logdet(l)?.1 + n * dot(&v, &b) / dot(&v, &v);
                 if g > 0. {
                     lo = l;
                 } else {
@@ -222,7 +223,9 @@ fn profile(
             u[i] = minus(&e[i], v, &we[i]);
         }
         if diff < 1e-10 {
-            let ll = lam.iter().map(|v| spec.logdet(*v).0).sum::<f64>()
+            let ll = lam
+                .iter()
+                .try_fold(0., |ll, v| spec.logdet(*v).map(|s| ll + s.0))?
                 - 0.5 * n * logdet(&covariance(&u))?;
             return Ok((lam, ll));
         }

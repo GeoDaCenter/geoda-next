@@ -1,5 +1,5 @@
 //! Balanced spatial random effects. All vectors stay in dataset order.
-//! Only the unit graph is dense for ML. No NT-by-NT covariance is formed.
+//! Factor only the unit graph. No NT-by-NT covariance is formed.
 use super::*;
 mod error;
 mod lag;
@@ -48,9 +48,6 @@ pub(super) fn fit(
     let n = data.n;
     let lag = model == "panel_lag_re";
     let gm = model == "panel_gm_error_re";
-    if !gm && panel.rows.len() > 512 {
-        return Err("Exact panel ML supports at most 512 units".into());
-    }
     let Estimate {
         beta,
         vm,

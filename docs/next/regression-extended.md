@@ -39,7 +39,7 @@ Models with Wy can report direct, indirect and total effects.
 the direct effect uses the direct multiplier times the unlagged slope.
 The total multiplier applies to the sum of the unlagged and WX slopes.
 Indirect effects are the difference. Impacts require |ρ| below one.
-Full and power methods support at most 512 units. Power matches spreg's
+Above 512 units, full and power use [sparse methods](regression-sparse.md). Power matches spreg's
 signed increment stopping rule (≤ 1e-8). A zero or negative increment
 can stop the series early, including on bipartite graphs. Choose full
 to compute the inverse directly.
@@ -99,8 +99,8 @@ Use a graph for the last three. The first equation uses the top-level
 response and predictors. Append the others in `options.equations`.
 Supply IV fields `yend` and `q` per equation, inside options for the first.
 For iterated SUR use `iter` set to true. All 2–8 equations use the same
-rows. Limits are 128 coefficients, two million design cells and 512 units
-for ML spatial error. The spatial error parameters have point estimates
+rows. Limits are 128 coefficients, two million design cells and graph-dependent
+[sparse work limits](regression-sparse.md) for ML spatial error. The spatial error parameters have point estimates
 only. Cross-equation Chow tests compare terms by position. Check term
 ordering, especially when names differ across equations.
 

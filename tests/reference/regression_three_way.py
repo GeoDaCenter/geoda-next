@@ -183,7 +183,7 @@ def compare_spreg(metrics, name, rust, m, snapshot, weights):
     return {k: np.asarray(v).tolist() for k, v in estimates.items()}
 
 
-def run(case, spreg, live, versions, export):
+def run(case, spreg, live, versions, export, sparse_lu=False):
     sample, n, links, stem = CASES[case]
     ref = json.loads((HERE / f"{stem}-legacy.json").read_bytes())
     frozen = json.loads((HERE / f"{stem}-spreg-1.9.1.json").read_bytes())
@@ -210,7 +210,12 @@ def run(case, spreg, live, versions, export):
 
     cmd = ["bash", "tools/cargo.sh", "run", "--offline", "--locked", "-q", "-p", "geoda-plot-core",
            "--example", "regression_baseline", "--", sample, *fields]
+    if sparse_lu:
+        cmd.append("--lu")
     result = json.loads(subprocess.check_output(cmd, cwd=ROOT))
+    if sparse_lu:
+        for model in ("lag", "error"):
+            assert result["models"][model]["solver"]["method"] == "Sparse LU"
     if result["keys"] != keys or result["neighbors"] != neighbors:
         raise AssertionError("Next keys or adjacency differ from reference")
     references = {"frozen_geoda": ref}
@@ -254,6 +259,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", nargs="?", choices=CASES, help="default all")
     parser.add_argument("--spreg-source", type=Path, help="use a local spreg checkout")
+    parser.add_argument("--sparse-lu", action="store_true", help="compare exact sparse LU to the same references")
     parser.add_argument("--live-geoda", action="store_true", help="also link and run classic GeoDa")
     parser.add_argument("--report", type=Path, help="write JSON metrics after all cases pass")
     parser.add_argument("--export-spreg", type=Path, help="export candidate spreg fixtures to a new directory")
@@ -267,9 +273,9 @@ def main():
         versions["spreg"] = origin["installed"]
     print("spreg", origin, versions)
     cases = [args.case] if args.case else CASES
-    results = {key: run(key, spreg, args.live_geoda, versions, args.export_spreg) for key in cases}
+    results = {key: run(key, spreg, args.live_geoda, versions, args.export_spreg, args.sparse_lu) for key in cases}
     if args.report:
-        report = {"spreg": origin, "versions": versions, "cases": results}
+        report = {"sparse_lu": args.sparse_lu, "spreg": origin, "versions": versions, "cases": results}
         args.report.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
 
 

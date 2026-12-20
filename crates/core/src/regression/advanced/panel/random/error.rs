@@ -3,29 +3,7 @@
 //! operates on the unit means, with observations ordered by unit ID.
 use super::*;
 
-fn chol(a: &Matrix, r: f64) -> Result<Matrix, String> {
-    let n = a.len();
-    let mut l = vec![vec![0.; n]; n];
-    for i in 0..n {
-        for j in 0..=i {
-            let x = r * a[i][j] + f64::from(i == j) - dot(&l[i][..j], &l[j][..j]);
-            if i == j && !(x > 0.) {
-                return Err("Invalid between-unit covariance".into());
-            }
-            l[i][j] = if i == j { x.sqrt() } else { x / l[j][j] };
-        }
-    }
-    Ok(l)
-}
-fn forward(l: &Matrix, b: &mut [f64]) {
-    for (i, row) in l.iter().enumerate() {
-        b[i] = (b[i] - dot(&row[..i], &b[..i])) / row[i];
-    }
-}
-
 struct Filter {
-    gram: Matrix,
-    l: Matrix,
     ls: LeastSquares,
     residuals: Vec<f64>,
     loglik: f64,
@@ -33,28 +11,19 @@ struct Filter {
 
 struct Profile<'a> {
     sample: &'a Sample<'a>,
-    spectrum: Spectrum,
-    cross: Matrix,
-    symmetric: Matrix,
+    spatial: lu::Plan,
+    between: lu::Plan,
     means: Matrix,
     mean_lags: Matrix,
     within: Matrix,
     within_lags: Matrix,
 }
 impl<'a> Profile<'a> {
-    fn new(s: &'a Sample) -> Self {
-        let n = s.units.keys.len();
-        let mut cross = vec![vec![0.; n]; n];
-        let mut symmetric = cross.clone();
-        for (i, neighbors) in s.units.neighbors.iter().enumerate() {
-            let a = 1. / neighbors.len() as f64;
-            for &j in neighbors {
-                symmetric[i][j] += a;
-                symmetric[j][i] += a;
-                for &k in &s.units.neighbors[j] {
-                    cross[i][k] += a / s.units.neighbors[k].len() as f64;
-                }
-            }
+    fn new(s: &'a Sample) -> Result<Self, String> {
+        let spatial = lu::Plan::new(s.units)?;
+        let between = lu::Plan::gram(s.units, true)?;
+        if (spatial.work() + between.work()).saturating_mul(s.units.keys.len()) > 200_000_000 {
+            return Err("Random error information exceeds sparse work limit".into());
         }
         let means: Matrix =
             s.x.iter()
@@ -68,31 +37,24 @@ impl<'a> Profile<'a> {
                 .chain([s.panel.within(s.y, 1.)])
                 .collect();
         let within_lags = within.iter().map(|v| s.w.lag_vector(v)).collect();
-        Self {
+        Ok(Self {
             sample: s,
-            spectrum: Spectrum::new(super::symmetric(s.units)),
-            cross,
-            symmetric,
+            spatial,
+            between,
             means,
             mean_lags,
             within,
             within_lags,
-        }
+        })
     }
 
     fn filter(&self, lam: f64, q: f64) -> Result<Filter, String> {
         let s = self.sample;
-        let mut gram = self.cross.clone();
-        for (i, row) in gram.iter_mut().enumerate() {
-            for (j, v) in row.iter_mut().enumerate() {
-                *v = lam * lam * *v - lam * self.symmetric[i][j] + f64::from(i == j);
-            }
-        }
-        let l = chol(&gram, q.exp_m1())?;
+        let l = self.between.between(lam, q.exp_m1())?;
         let mut cols = Vec::new();
         for j in 0..self.means.len() {
             let mut mean = minus(&self.means[j], lam, &self.mean_lags[j]);
-            forward(&l, &mut mean);
+            l.forward(&mut mean);
             let mut z = minus(&self.within[j], lam, &self.within_lags[j]);
             for (v, &u) in z.iter_mut().zip(&s.panel.unit) {
                 *v += mean[u];
@@ -103,17 +65,12 @@ impl<'a> Profile<'a> {
         let ls = least_squares(&cols, &y)?;
         let residuals = minus(&y, 1., &linear(&cols, &ls.beta));
         let loglik = likelihood(y.len(), dot(&residuals, &residuals))
-            + s.panel.periods as f64 * self.spectrum.logdet(lam).0
-            - l.iter()
-                .enumerate()
-                .map(|(i, row)| row[i].ln())
-                .sum::<f64>();
+            + s.panel.periods as f64 * self.spatial.logdet(lam)?.0
+            - 0.5 * l.logdet();
         if !loglik.is_finite() {
             return Err("Degenerate spatial error likelihood".into());
         }
         Ok(Filter {
-            gram,
-            l,
             ls,
             residuals,
             loglik,
@@ -189,41 +146,54 @@ impl<'a> Profile<'a> {
 
 // In unit-filtered coordinates the covariance derivatives are H+Hᵀ,
 // T BBᵀ / σ² and I / σ². Whiten the between scores by solving LLᵀ.
-fn covariance(s: &Sample, fit: &Filter, lam: f64, var: f64) -> Result<Matrix, String> {
-    let h = influence(s.units, lam)?;
-    let n = h.len();
+fn covariance(
+    profile: &Profile,
+    fit: &Filter,
+    lam: f64,
+    q: f64,
+    var: f64,
+) -> Result<Matrix, String> {
+    let s = profile.sample;
+    let w = s.units;
+    let n = w.keys.len();
     let t = s.panel.periods as f64;
-    let mut scores = vec![vec![vec![0.; n]; n]; 3];
+    let l = profile.between.between(lam, q.exp_m1())?;
+    let spatial = profile.spatial.spatial(lam)?;
     let mut info = vec![vec![0.; 3]; 3];
+    // Accumulate the Frobenius products of L^-1 S_j L^-T one column
+    // at a time. The within score uses the same operations without L.
+    let score = |x: &[f64]| {
+        let h = spatial.solve(&w.lag_vector(x), false);
+        let ht = w.transpose_lag(&spatial.solve(x, true));
+        minus(&h, -1., &ht)
+    };
     for i in 0..n {
-        for j in 0..n {
-            let a = h[i][j] + h[j][i];
-            scores[0][i][j] = a;
-            scores[1][i][j] = t * fit.gram[i][j] / var;
-            scores[2][i][j] = f64::from(i == j) / var;
-            info[0][0] += (t - 1.) * a * a;
+        let mut x = vec![0.; n];
+        x[i] = 1.;
+        let a = score(&x);
+        info[0][0] += (t - 1.) * dot(&a, &a);
+        info[0][2] += (t - 1.) * a[i] / var;
+        l.backward(&mut x);
+        let bt = minus(&x, lam, &w.transpose_lag(&x));
+        let mut b = minus(&bt, lam, &w.lag_vector(&bt));
+        for v in &mut b {
+            *v *= t / var
         }
-        info[0][2] += (t - 1.) * 2. * h[i][i] / var;
-    }
-    info[2][0] = info[0][2];
-    info[2][2] = (t - 1.) * n as f64 / var.powi(2);
-    for score in &mut scores {
-        for row in score {
-            forward(&fit.l, row);
-            for i in (0..n).rev() {
-                let sum: f64 = (i + 1..n).map(|j| fit.l[j][i] * row[j]).sum();
-                row[i] = (row[i] - sum) / fit.l[i][i];
-            }
+        let mut scores = [score(&x), b, x.iter().map(|v| v / var).collect()];
+        for v in &mut scores {
+            l.forward(v);
         }
-    }
-    for i in 0..3 {
         for j in 0..3 {
-            for a in 0..n {
-                for b in 0..n {
-                    info[i][j] += scores[i][a][b] * scores[j][b][a];
-                }
+            for k in j..3 {
+                info[j][k] += dot(&scores[j], &scores[k]);
             }
-            info[i][j] *= 0.5;
+        }
+    }
+    info[2][2] += (t - 1.) * n as f64 / var.powi(2);
+    for j in 0..3 {
+        for k in j..3 {
+            info[j][k] *= 0.5;
+            info[k][j] = info[j][k];
         }
     }
     let lower = inverse(info)?;
@@ -240,11 +210,11 @@ fn covariance(s: &Sample, fit: &Filter, lam: f64, var: f64) -> Result<Matrix, St
 }
 
 pub(super) fn estimate(s: &Sample) -> Result<Estimate, String> {
-    let profile = Profile::new(s);
+    let profile = Profile::new(s)?;
     let (lam, q, it) = profile.optimum()?;
     let fit = profile.filter(lam, q)?;
     let var = dot(&fit.residuals, &fit.residuals) / s.y.len() as f64;
-    let vm = covariance(s, &fit, lam, var)?;
+    let vm = covariance(&profile, &fit, lam, q, var)?;
     let mut beta = fit.ls.beta;
     beta.extend([lam, q.exp_m1() * var / s.panel.periods as f64]);
     let extra = json!({"solver":{"method":"ML_ErrorRE","iterations":it},"loglik":fit.loglik,"e_filtered":fit.residuals});

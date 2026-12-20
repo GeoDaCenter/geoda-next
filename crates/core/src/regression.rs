@@ -10,6 +10,7 @@ mod inference;
 pub use inference::{Kernel, Robust};
 mod request;
 pub use extensions::{estimate_iv, estimate_slx, IvEstimates, IvMethod, IvOptions, SlxOptions};
+mod lu;
 mod sparse;
 use crate::{
     dataset::Dataset,
@@ -347,13 +348,24 @@ fn spatial_design(
     blocks: Option<&PanelBlocks>,
     custom_wx: Option<Matrix>,
 ) -> Result<Spatial, String> {
+    spatial_solver(x, y, w, sar, blocks, custom_wx, false)
+}
+fn spatial_solver(
+    x: &[Vec<f64>],
+    y: &[f64],
+    w: &Weights,
+    sar: bool,
+    blocks: Option<&PanelBlocks>,
+    custom_wx: Option<Matrix>,
+    force_lu: bool,
+) -> Result<Spatial, String> {
     let n = y.len();
     let unit_graph = blocks.map_or(w, |b| &b.units);
     let repeats = blocks.map_or(1., |b| b.periods.len() as f64);
-    if blocks.is_some() && unit_graph.keys.len() > 512 {
-        return Err("Exact panel ML supports at most 512 units".into());
-    }
-    let dense = (unit_graph.keys.len() <= 512).then(|| Spectrum::new(symmetric(unit_graph)));
+    let exact = force_lu || (blocks.is_some() && unit_graph.keys.len() > 512);
+    let plan = exact.then(|| lu::Plan::new(unit_graph)).transpose()?;
+    let dense =
+        (!exact && unit_graph.keys.len() <= 512).then(|| Spectrum::new(symmetric(unit_graph)));
     let wy = w.lag_vector(y);
     let wx: Matrix = custom_wx.unwrap_or_else(|| x.iter().map(|c| w.lag_vector(c)).collect());
     let filter = |r: f64| -> Matrix {
@@ -365,14 +377,21 @@ fn spatial_design(
     };
     let sparse = dense.is_none().then(|| {
         (
-            sparse::Sparse::new(w),
+            (!exact).then(|| sparse::Sparse::new(w)),
             sparse::Profile::new(x, &wx, y, &wy, sar),
         )
     });
+    let evaluate = |s: &Option<sparse::Sparse>, r: f64| -> Result<(f64, f64), String> {
+        if let Some(spec) = s {
+            return Ok(spec.logdet(r));
+        }
+        let (det, score) = plan.as_ref().unwrap().logdet(r)?;
+        Ok((det * repeats, score * repeats))
+    };
     let profile = |r: f64| -> Result<(f64, f64), String> {
         let (sse, num, (det, trace)) = if let Some((spectrum, projected)) = &sparse {
             let (sse, num) = projected.sse_score(r)?;
-            (sse, num, spectrum.logdet(r))
+            (sse, num, evaluate(spectrum, r)?)
         } else {
             let fy = minus(y, r, &wy);
             let f = qr(&filter(r), &fy, Details::FitOnly)?;
@@ -428,7 +447,7 @@ fn spatial_design(
     if let Some((spectrum, _)) = &sparse {
         // Recheck the optimum with the full design, independently of the
         // compressed QR used during the search. Reject unstable projections.
-        let (det, trace) = spectrum.logdet(r);
+        let (det, trace) = evaluate(spectrum, r)?;
         let score = if sar {
             dot(&wy, &fit.residual)
         } else {
@@ -447,7 +466,10 @@ fn spatial_design(
     let xb = linear(x, &fit.beta);
     let v = fit.sse / n as f64;
     // Schur complement of beta and variance in the expected information.
-    let (mut info, u, solver) = if let Some((spectrum, _)) = &sparse {
+    let (mut info, u, solver) = if let Some(p) = plan {
+        p.spatial(r)?
+            .information(unit_graph, r, sar.then_some(&xb), blocks)?
+    } else if let Some((Some(spectrum), _)) = &sparse {
         spectrum.information(w, r, sar.then_some(&xb))?
     } else {
         let h = influence(unit_graph, r)?;
@@ -806,6 +828,16 @@ fn estimate_design(
     x: &[String],
     columns: &[String],
 ) -> Result<Estimates, String> {
+    estimate_solver(prepared, model, y, x, columns, false)
+}
+fn estimate_solver(
+    prepared: request::Prepared<'_>,
+    model: Model,
+    y: &str,
+    x: &[String],
+    columns: &[String],
+    force_lu: bool,
+) -> Result<Estimates, String> {
     let request::Prepared {
         weights,
         n,
@@ -841,12 +873,24 @@ fn estimate_design(
     let df = n - p;
     let ols_ll = likelihood(n, base.sse);
     let (f, loglik, se, fitted, solver) = if ml {
-        let result = spatial(
-            &design,
-            &outcome,
-            weights.ok_or("Spatial ML requires weights")?,
-            model == Model::Lag,
-        )?;
+        let result = if force_lu {
+            spatial_solver(
+                &design,
+                &outcome,
+                weights.ok_or("Spatial ML requires weights")?,
+                model == Model::Lag,
+                None,
+                None,
+                true,
+            )
+        } else {
+            spatial(
+                &design,
+                &outcome,
+                weights.ok_or("Spatial ML requires weights")?,
+                model == Model::Lag,
+            )
+        }?;
         names.push(if model == Model::Lag {
             format!("W_{y}")
         } else {

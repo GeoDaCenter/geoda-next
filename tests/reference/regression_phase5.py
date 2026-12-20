@@ -105,7 +105,7 @@ def guerry(spreg, path):
         chow=np.vstack((fit.chow.regi, fit.chow.joint)), **inference(fit))
 
 
-def panels(path, county=False, stress=False):
+def panels(path, county=False, stress=False, side=12, ml_only=False):
     from spreg import panel
     d = columns(path)
     if county:
@@ -115,7 +115,7 @@ def panels(path, county=False, stress=False):
     else:
         ids = d["unit"]
         y, x, opts = "y", ["a", "b"], dict(time="year", unit="unit")
-        w = lat2W(12, 12) if stress else lat2W(6, 6)
+        w = lat2W(side, side) if stress else lat2W(6, 6)
     w.transform = "r"
     order = np.lexsort((ids, d["year"]))
     restore = np.argsort(order)
@@ -126,6 +126,8 @@ def panels(path, county=False, stress=False):
         # Triangles exercise the nonzero (2,3) term of the KKP weight matrix.
         runs.append(("panel_gm_error_re_full_queen", "GM_ErrorRE"))
     for key, name in runs:
+        if ml_only and not name.startswith("ML_"):
+            continue
         queen = key.endswith("_queen")
         w = lat2W(12, 12, rook=False) if queen else rook
         if queen:
@@ -191,10 +193,10 @@ def panels(path, county=False, stress=False):
         yield key, dict(model=model, y=y, x=x, weights=weights, options=options), ref
 
 
-def large_panel(path):
-    """Four shuffled periods, 144 units each. Each period shares a Rook graph."""
+def large_panel(path, side=12):
+    """Four shuffled periods on a square grid. Each period shares a Rook graph."""
     rng = np.random.default_rng(63215)
-    w = lat2W(12, 12)
+    w = lat2W(side, side)
     w.transform = "r"
     features = []
     effects = rng.normal(size=w.n)
@@ -202,7 +204,7 @@ def large_panel(path):
         a, b, e = rng.normal(size=(3, w.n))
         y = 1.5 + a - 0.7 * b + effects + e + 0.42 * (w.sparse @ e)
         for i in range(w.n):
-            v, u = divmod(i, 12)
+            v, u = divmod(i, side)
             ring = [[u, v], [u+1, v], [u+1, v+1], [u, v+1], [u, v]]
             features.append(dict(type="Feature", properties=dict(unit=i, year=year, a=a[i], b=b[i], y=y[i]),
                                  geometry=dict(type="Polygon", coordinates=[ring])))

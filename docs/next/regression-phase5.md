@@ -107,10 +107,10 @@ slopes. The ML model corresponds to `spreg.panel.ML_ErrorPooled`. The
 GMM model corresponds to `GM_ErrorPooled` with `step1c=False`. It accepts
 `max_iter` from 1 to 100 and defaults to one update. The GMM residual
 variance is the mean squared filtered error. Both expose level predictions,
-ordinary residuals and filtered errors. Time dummies and spatially lagged
-covariates are outside this implementation.
+ordinary residuals and filtered errors. See [extended panels](regression-extended.md#balanced-panels) for
+time indicators and spatially lagged covariates.
 
-Exact spatial panel ML supports up to 512 **units** across multiple periods.
+Larger panels use [exact sparse factorization](regression-sparse.md).
 The solver factorizes one unit graph, multiplies its log determinant and
 trace contributions by the number of periods, and applies the lag influence
 matrix to each period separately. Pooled GMM uses the sparse panel graph.

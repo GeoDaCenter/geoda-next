@@ -6,7 +6,11 @@ use geoda_plot_core::{
 };
 use serde_json::json;
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let sparse = args.last().is_some_and(|v| v == "--lu");
+    if sparse {
+        args.pop();
+    }
     let (sample, y, x) = match args.as_slice() {
         [] => (
             "Chicago".to_string(),
@@ -30,11 +34,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let w = Weights::build(&ds, Contiguity::Queen)?;
     let mut results = serde_json::Map::new();
     for model in ["ols", "lag", "error"] {
-        results.insert(
-            model.to_string(),
-            Spec::parse(json!({"model":model,"y":y,"x":x,"weights":"active"}))?
-                .run(&ds, Some(&w))?,
-        );
+        let mut spec = json!({"model":model,"y":y,"x":x,"weights":"active"});
+        if sparse && model != "ols" {
+            spec["options"] = json!({"method":"LU","spat_impacts":"none"});
+        }
+        results.insert(model.to_string(), Spec::parse(spec)?.run(&ds, Some(&w))?);
     }
     println!(
         "{}",

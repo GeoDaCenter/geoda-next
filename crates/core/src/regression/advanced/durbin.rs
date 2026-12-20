@@ -2,7 +2,8 @@
 use super::*;
 
 pub(crate) fn handles(m: &str, o: &Value) -> bool {
-    matches!(m, "sdm" | "sdem" | "gm_sdm" | "gns")
+    (matches!(m, "lag" | "error") && o.get("method").is_some())
+        || matches!(m, "sdm" | "sdem" | "gm_sdm" | "gns")
         || (matches!(m, "lag" | "error" | "gm_lag") || gmm::supports(m))
             && ["slx_lags", "slx_vars", "spat_impacts"]
                 .iter()
@@ -58,6 +59,11 @@ pub(crate) fn fit(
     let mut result = if matches!(base, "lag" | "error") {
         request::validate(ds, w, true)?;
         let kind = Model::parse(base)?;
+        let force_lu = match o.remove("method") {
+            None => false,
+            Some(m) if m == "LU" => true,
+            _ => return Err("Choose LU or omit the ML method".into()),
+        };
         let (data, names) = if order > 0 {
             let slx = serde_json::from_value(options).map_err(|e| e.to_string())?;
             extensions::slx_design(ds, w, y, x, &slx)?
@@ -84,7 +90,7 @@ pub(crate) fn fit(
             return Err("Insufficient spatial degrees of freedom".into());
         }
         let design = data.design.clone();
-        let fit = estimate_design(data, kind, y, x, &names[1..])?;
+        let fit = estimate_solver(data, kind, y, x, &names[1..], force_lu)?;
         let vm = ml_covariance(
             &design,
             w,
@@ -174,10 +180,12 @@ pub(super) fn impacts(
     let mut adi = 1.;
     let mut power = 0;
     if method != "simple" {
-        if n > 512 {
-            return Err("Full and power impacts support up to 512 units".into());
-        }
         match method {
+            "full" if n > 512 => {
+                let (_, score) = lu::Plan::new(w)?.logdet(rho)?;
+                adi = 1. - rho * score / n as f64;
+            }
+            "power" if n > 512 => (adi, power) = lu::power(w, rho)?,
             "full" => {
                 let mut a = vec![vec![0.; n]; n];
                 for (i, ids) in w.neighbors.iter().enumerate() {

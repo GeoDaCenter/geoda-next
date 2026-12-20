@@ -214,6 +214,17 @@ pub(super) fn reduced(w: &Weights, xb: Vec<f64>, rho: f64) -> Result<(Vec<f64>, 
     if rho.abs() >= 1. {
         return Err("Spatial lag requires |rho| < 1 for reduced-form predictions".into());
     }
+    if xb.len() > 512
+        && rho.abs() > 0.85
+        && w.neighbors.iter().enumerate().all(|(i, row)| {
+            !row.is_empty()
+                && row
+                    .iter()
+                    .all(|&j| w.neighbors[j].binary_search(&i).is_ok())
+        })
+    {
+        return lu::conjugate_gradient(w, &xb, rho);
+    }
     let mut sum = xb.clone();
     let mut term = xb;
     let mut next = vec![0.; sum.len()];
