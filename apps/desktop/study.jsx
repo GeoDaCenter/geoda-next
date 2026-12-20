@@ -5,13 +5,16 @@ import {readLisaMap} from '../shared/lisa-image.mjs';
 window.study.onLisaMap(readLisaMap);
 function View() {
   const [s, set] = useState(null);
-  useEffect(() => window.study.subscribe(set), []);
+  useEffect(() => window.study.subscribe(next=>set(prev=>next.kind==='mapOutput'&&!next.output?
+    {...next,output:prev?.output}:next)), []);
   if (!s) return null;
   return (
     <Study
       key={s.epoch+'/'+s.version}
       kind={s.kind}
       owner={s.owner}
+      mapHost={{closed:s.closedMaps,publish:(role,model,reopen)=>window.study.mapWindow(s.epoch,s.version,role,model,reopen)}}
+      mapReady={()=>window.study.mapReady(s.epoch,s.version)}
       record={(fields,options,summary)=>window.study.record(s.epoch,s.version,fields,options,summary)}
       state={s}
       send={(b) => window.study.brush(s.epoch, b)}

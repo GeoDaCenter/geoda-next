@@ -79,7 +79,7 @@ const tool=(name,description,properties,required)=>({
 });
 const help='Use numeric fields in axis order. Matrix and pcp take 2 to 32 distinct fields. For bubble use X, Y and optionally size. Set colorField separately for bubble or pcp. For 3d use X, Y, Z, angles [yaw, pitch] in degrees, projectTo [2] for XY, [1] for XZ, [0] for YZ. Set brushCenter and brushSize together or clearBox=true. The box is an overlay. Change linked rows with geoda_selection. Conditional takes horizontal, vertical, X and (scatter only) Y. Omit each axis with hm or vm set to none. Set hm, vm or theme to geoquantile, geoequal, geojenks, unique, box15, box30, percentile, stddev, a saved custom style or inline with hCuts, vCuts or colorCuts. For mapView use basemap to select a background. Online themes require online=true and request tiles for the viewport from tiles.openfreemap.org. Maps accept a style from mapStyles and an optional reference column from the same time group. Cluster views use up to 1000 rows and 32 columns. For neighborMatch use 1–32 distinct fields, neighborCount, metric, epsg, matchTransform, distance and probability threshold. Use matchPanel selection with matchKeys for a fixed reference, field with compareField, matchOperator (eq, le, ge, lt, gt) and matchValue, or gearyMulti with matchPermutations (0 skips Geary, positive requires standardized Euclidean and 2+ fields), optionally bonferroni at alpha 0.01. For gearyMulti use 2–32 distinct fields, up to 99999 permutations (others up to 9999), scatter for parallel coordinates and three cluster colors (not significant, positive, negative). For Local Moran use lisa26, one field, weights "" for Queen, "@rook", a named matrix or "@knn" with neighborCount, metric and epsg. Set threshold in (0,1], correction and visibility flags cluster, significance and scatter. For bivariate localBi use two distinct fields X and Y (spatial lag) and compareKind reverse to map both directions. For paired Local Moran set compareKind, optional compareField (default same) and compareMap (cluster or significance). For diffLocal use compareField minus compareSecond, for ebLocal use compareField events and compareSecond population. Use medianAxes for medianLocal or compareStandard for getis/getisStar. End with compareKind none. For conditional Local Moran cluster maps set horizontalField and optional verticalField with hm/vm (geoquantile, geoequal, geojenks) and hk/vk (2 to 6). Clear horizontalField with "" to return to one map. Cluster colors start with not significant, then HH, LL, LH, HL. Significance colors start with not significant followed by six bands in order.';
 export const workspaceTools=[
-  tool('workspace_state','List open study windows, their ids and settings, columns, data epoch, time groups, classifications and first 200 selected row keys.',{},[]),
+  tool('workspace_state','List study windows and separate mapOutput windows with id, sourceId, role and ready status. Use sourceId for analysis settings. Include columns, data epoch, time groups, classifications and first 200 selected row keys.',{},[]),
   tool('selection','Select up to 100 source row keys using the current selection revision. An empty replace clears the selection.',
     {epoch,revision:string(24),mode:choice('replace','add','subtract','toggle'),keys:list(0,100)},
     ['epoch','revision','mode','keys']),
@@ -101,7 +101,7 @@ export const workspaceTools=[
     {epoch,index:integer(0,4095)},['epoch','index']),
   tool('view_open','Open one independent linked study. '+help,{epoch,kind:choice(...kinds),...plotArgs},['epoch','kind','fields']),
   tool('view_update','Update only the named window, retaining its other settings. '+help,{epoch,id,...plotArgs},['epoch','id']),
-  tool('lisa_map','Read a visible map from a lisa26, localBi or gearyMulti window. Request a PNG with legend, or a zero-based page of 100 keyed results. Filter rows by category and/or zero-based cell (left to right, top to bottom on conditional cluster maps). Optional scope uses all significant cores, their non-core neighbors or both before filtering rows. Use links mutual or either for connected cores of the same class on a cluster map. Optional component is one-based, as displayed. For map comparison use category (left), rightCategory and/or overlap. Paired PNG includes both legends.',
+  tool('lisa_map','Read a visible map from a lisa26, localBi or gearyMulti window. A ready mapOutput with a matching map also accepts direct row and PNG requests without scope, links or cell filters. Request a PNG with legend, or a zero-based page of 100 keyed results. Filter rows by category and/or zero-based cell (left to right, top to bottom on conditional cluster maps). Optional scope uses all significant cores, their non-core neighbors or both before filtering rows. Use links mutual or either for connected cores of the same class on a cluster map. Optional component is one-based, as displayed. For map comparison use category (main), rightCategory (linked) and/or overlap. Paired PNG includes both legends.',
     {epoch,id,links:choice('mutual','either'),component:integer(1,2147483647),scope:choice('cores','neighbors','both'),cell:integer(0,48),map:choice('cluster','significance','comparison'),
       rightCategory:integer(-2,6),overlap:choice('both','left','right','neither','omitted'),output:choice('png','rows'),category:integer(-2,6),page:integer(0,21474836)},['epoch','id','map','output']),
   tool('neighbor_match','Read a neighborMatch map with keyed rows, shared neighbors and exact probabilities. Filter by cardinality or group (matches uses the probability threshold, both, matchOnly and referenceOnly require a comparison). Alternatively pass one key for both rankings and distances using the current metric and transformation.',
@@ -248,6 +248,9 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
 // Keep that acknowledgement separate from the serializable view. Version
 // changes invalidate late notifications from the previous set of controls.
 export function describeWindow(item,epoch){
+  if(item.kind==='mapOutput')return {id:epoch+'/'+item.id,kind:item.kind,version:item.version??0,
+    sourceId:item.sourceId==null?null:epoch+'/'+item.sourceId,role:item.role,title:item.output.title,
+    fields:item.output.result?.fields??[],map:item.output.type,ready:item.ready===true};
   const view=item.settings??item.savedView;
   const {kind,id,version=0,confirmed,summary}=item;
   return {id:epoch+'/'+id,kind,version,ready:confirmed===version,
@@ -396,6 +399,8 @@ export async function workspaceCommand(name,args,host){
   const list=windows();
   const prior=list.find(v=>v.id===args.id);
   if(name!=='geoda_view_open'&&!prior?.fields)throw Error('Window closed or not configured');
+  if(prior?.kind==='mapOutput'&&name!=='geoda_view_close'&&name!=='geoda_lisa_map')
+    throw Error('Use the source window to change the analysis.');
   if(name==='geoda_neighbor_match'){
     if(prior.kind!=='neighborMatch'||!prior.ready)throw Error('Open a Neighbor Match map first');
     if(args.key!==undefined&&['group','cardinality','page'].some(k=>k in args))throw Error('Use a single key without row filters');
@@ -410,7 +415,8 @@ export async function workspaceCommand(name,args,host){
     const paired=args.map==='comparison';
     if(!paired&&(args.rightCategory!==undefined||args.overlap!==undefined)||paired&&(args.cell!==undefined||args.scope!==undefined))
       throw Error('Invalid filters for this map');
-    if(!localMaps.includes(prior.kind)||!prior.ready||(prior.options.compareKind?!paired:paired||!prior.options[args.map]))
+    if(!prior.ready||(prior.kind==='mapOutput'?prior.map!==args.map||args.scope||args.links||args.cell!==undefined:
+        !localMaps.includes(prior.kind)||(prior.options.compareKind?!paired:paired||!prior.options[args.map])))
       throw Error('Invalid or hidden Local Moran map');
     const detail=await host.lisaMap(args);
     current();
@@ -423,7 +429,7 @@ export async function workspaceCommand(name,args,host){
     await waitFor(()=>!windows().some(v=>v.id===args.id));
     return {epoch,closed:args.id};
   }
-  if(!prior&&list.length>=16)throw Error('A project can restore up to 16 windows');
+  if(!prior&&list.filter(v=>v.kind!=='mapOutput').length>=16)throw Error('A project can restore up to 16 windows');
   const next=buildView(args,prior,initial);
   // Validate expensive or fallible computations before replacing a working
   // window. A rejected recipe leaves the previous display intact.

@@ -27,10 +27,15 @@ import { StatMap } from './StatMap19.jsx';
 import geometry from './geometry18.json';
 import { GeometryView } from './Geometry18.jsx';
 import { Categories } from './Category18.jsx';
-export const labels = Object.assign({preferences:'Preferences',heat30:'Heat Map',weights22:'Weights Manager',categories:'Category Editor'},maps, ...Object.values(commands),Object.fromEntries(Object.entries(geometry).map(([k,v])=>[k,v.label])));
+export const labels = Object.assign({mapOutput:'Map',preferences:'Preferences',heat30:'Heat Map',weights22:'Weights Manager',categories:'Category Editor'},maps, ...Object.values(commands),Object.fromEntries(Object.entries(geometry).map(([k,v])=>[k,v.label])));
 
 import {Preferences128} from './Preferences128.jsx';
+import {MapHost} from './MapWindow.jsx';
+import {OutputMap} from './OutputMap.jsx';
 export function Study(props) {
+  return <MapHost.Provider value={props.mapHost}><Content {...props}/></MapHost.Provider>;
+}
+function Content(props) {
   if(props.kind==='preferences')return <Preferences128 {...props}/>;
   if (Object.hasOwn(commands.Time,props.kind)) return <Time20 {...props}/>;
   if(Object.hasOwn(maps,props.kind))return <StatMap {...props}/>;
@@ -38,7 +43,7 @@ export function Study(props) {
   return Object.hasOwn(geometry,props.kind) ? <GeometryView {...props} /> : <StatisticalStudy {...props} />;
 }
 
-function StatisticalStudy({ record, kind, state, query, send, onClose, owner }) {
+function StatisticalStudy({ mapReady, record, kind, state, query, send, onClose, owner }) {
   const [sample, setSample] = useState(null),
     [error, setError] = useState('');
   const [spatial,setSpatial]=useState(null);
@@ -52,6 +57,7 @@ function StatisticalStudy({ record, kind, state, query, send, onClose, owner }) 
   const current = useRef();
   current.current = { send, query, rev };
   useEffect(() => {
+    if(kind==='mapOutput')return cancel;
     let disposed = false;
     current.current
       .query({ model: 'data', geometry: lisaKinds.includes(kind) || kind==='weights22' || kind==='conditional' || (kind==='tsne' && !(state.rows>5000)) || ['pca','mds','kmeans','kmedians','scmeans','makespatial','heat30','dbscan30','hdbscan30','validity22','match22','schc','skater','redcap', 'ward', 'azp', 'maxp', 'spectral', 'pam', 'inference', ...Object.keys(commands.Rates)].includes(kind) })
@@ -83,7 +89,7 @@ function StatisticalStudy({ record, kind, state, query, send, onClose, owner }) 
         {error} <button onClick={onClose}>Close</button>
       </p>
     );
-  if (!sample)
+  if (kind==='mapOutput'?!state.output:!sample)
     return (
       <div role="status" style={{ padding: 24 }}>
         Loading variables…
@@ -119,7 +125,9 @@ function StatisticalStudy({ record, kind, state, query, send, onClose, owner }) 
       data-count={props.selected.length}
       style={{ position:'relative', height: '100%', width: '100%', minHeight: 0 }}
     >
-      {['spatialCorrelogram','distanceScatter'].includes(kind) ? (
+      {kind==='mapOutput'?(
+        <OutputMap {...props} model={state.output} {...{owner,epoch,mapReady}}/>
+      ):['spatialCorrelogram','distanceScatter'].includes(kind) ? (
         <Pairs23 {...props}/>
       ) : kind==='neighborMatch' ? (
         <Neighbor28 {...props} owner={owner} epoch={epoch} initialResult={state.lisaResult}/>

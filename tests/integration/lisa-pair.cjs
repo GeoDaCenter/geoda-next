@@ -36,7 +36,7 @@ async function controls(step){
     await wait(()=>q('[data-lisa-cluster="3"]')&&q('[data-overlap="both"]'));
     if(step==='rates'||step==='directions')return true;
     q('[data-lisa-cluster="3"]').click();
-    await wait(()=>document.querySelectorAll('.lm-pair-map path[data-marked=true]').length===24&&
+    await wait(()=>document.querySelectorAll('[data-study=lisa26] .lm-pair-map path[data-marked=true]').length===12&&
       q('[data-lisa-cluster="3"]').dataset.selected==='12');
     return true;
   }
@@ -64,6 +64,16 @@ async function pairedExercise(h,invoke){
   check(geary.right.kind==='gearyLocal'&&geary.rows.every(r=>r.right.category===4),'Geary negatives');
   await invoke('geoda_view_update',{id,epoch,compareKind:'getisStar',compareStandard:true});
   await h.study(controls,'getis');
+  if(h.attached)await h.attached('mapOutput');
+  await h.study(async()=>{
+    for(let i=0;i<160;i++){
+      const second=document.querySelector('[data-study=mapOutput] .lm-pair-map');
+      if(second?.querySelectorAll('path[data-marked=true]').length===12)return true;
+      await new Promise(r=>setTimeout(r,25));
+    }
+    throw Error('Linked Getis map did not highlight all 12 sites');
+  });
+  if(h.attached)await h.attached('lisa26');
   const selected=await h.selected(12);
   await h.capture('getis-outliers');
   const lo=await read({category:3,rightCategory:1});

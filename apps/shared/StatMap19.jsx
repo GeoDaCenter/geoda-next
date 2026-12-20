@@ -1,4 +1,5 @@
 import {VariablePicker} from './VariablePicker.jsx';
+import {LinkedStat} from './MapWindow.jsx';
 import React,{useState,useEffect,useRef,useMemo} from 'react';
 import {useBrush} from './Brush.jsx';
 import {inside} from './rectangle.mjs';
@@ -244,7 +245,9 @@ function Tool({record,kind,state,owner,send,query,onClose,meta,outline}){
         onDoubleClick={()=>setChoosing(false)}>{columns.map(field=><option key={field}>{field}</option>)}</select>
       <MapPeriod period={mapsAtTime[0]} index={0} time={time} change={change} select={f=>select(0,f)}/>
       <button type="submit" className="primary" disabled={!x[0]}>OK</button> <button type="button" onClick={onClose}>Cancel</button>
-    </form>:panels.length?panels.map((p,i)=><Panel key={i+JSON.stringify(settings)+bars} bars={compare&&i===1&&bars} sharedColors={single?[colors,paint]:undefined} method={compare||single?(i&&secondary||style):null} title={match?x.join(' ∩ '):mapsAtTime[i].label}
+    </form>:panels.length?panels.map((p,i)=>i===1&&!(compare&&bars)?
+      <LinkedStat key="second" role="second" title={mapsAtTime[i].label} keys={meta.keys} layout={layout}
+        style={p} method={compare?(secondary||style):null}/>:<Panel key={i+JSON.stringify(settings)+bars} bars={compare&&i===1&&bars} sharedColors={single?[colors,paint]:undefined} method={compare||single?(i&&secondary||style):null} title={match?x.join(' ∩ '):mapsAtTime[i].label}
       backdrop={backdrop} settingsButton={settingsButton} style={p} compare={compare} values={p.values} {...{layout,selected,links}} keys={meta.keys}/>):
       <span role="status">{match&&x.length<2?'Select at least two integer variables.':error?'Check map options.':'Preparing map…'}</span>}</section>
     <aside hidden={compact}>

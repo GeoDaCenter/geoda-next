@@ -29,7 +29,8 @@ function comparisonTitle({kind,fields}){
   return methodNames[kind]+' · '+fields.join(kind==='diffLocal'?' − ':kind==='ebLocal'?' / ':', ');
 }
 const titles={box:'Box Map',binary:'Indicator Map',cluster:'Cluster Map',significance:'Significance Map'};
-const css=`
+import {MapHost,LinkedLisa} from './MapWindow.jsx';
+export const css=`
 .lisa-root{overflow:auto;position:relative}
 .lisa-root .xp-row{flex-shrink:0}
 .lisa-root .xp-row button,.lisa-root .xp-row select{max-width:188px}
@@ -261,7 +262,7 @@ function MoranPanel({type,display,...props}){
   </div>;
 }
 
-function PairMap({type,panel}){
+export function PairMap({type,panel}){
   const {view,selected,onSelect,caption}=panel;
   const tally={};
   for(const slot of selected)tally[view[type][slot]]=(tally[view[type][slot]]||0)+1;
@@ -286,7 +287,7 @@ function pairSettings(right,type){
     ...(kind==='medianLocal'?{medianAxes}:{}),...(['getis','getisStar'].includes(kind)?{compareStandard:standard}:{})};
 }
 
-function Panel({type,split,caption,...props}){
+export function Panel({type,split,caption,...props}){
   if(props.display)return <MoranPanel {...props} type={type} split={split}/>;
   const {view,selected,onSelect}=props;
   const tally={};
@@ -357,6 +358,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
   const uni=kind==='lisa26',getis=kind==='getis'||kind==='getisStar',median=kind==='medianLocal';
   const join=['joinLocal','joinBi','joinCo','quantileLocal','quantileMulti'].includes(kind);
   const portable=localMaps.includes(kind);
+  const hiddenMaps=React.useContext(MapHost)?.closed;
   const [initial]=useState(()=>portable?restored:null);
   const saved=initial?.options;
   const [options,setOptions]=useState({quantiles:[{k:5,at:5}],noColocation:false});
@@ -598,7 +600,10 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       (other.kind==='medianLocal'?(other.medianAxes==='separate'?' · Separate medians':' · Shared median'):
         ['getis','getisStar'].includes(other.kind)?(other.standard?' · Row-standardized':' · Binary'):'')}};
   React.useLayoutEffect(()=>{
-    if(portable&&pair)return registerLisaMap(display.id,'comparison',pair);
+    if(portable&&result&&!pair&&!box&&visible.cluster&&visible.significance&&!hiddenMaps?.includes('significance'))
+      return registerLisaMap(display.id,'significance',{...mapProps,status,weightsLabel:display.weightsLabel,
+        scopeRows:display.scopeRows,components:display.components});
+    if(portable&&pair&&!hiddenMaps?.includes('paired'))return registerLisaMap(display.id,'comparison',pair);
   });
   function exportPair(action){
     exportLisaMap(pair,'comparison',action,epoch).catch(e=>warn(e.message));
@@ -606,7 +611,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
   function savePair(){
     const side=(r,v,prefix)=>outputs(r,v).map(item=>({...item,
       label:prefix+' · '+item.label,field:prefix+'_'+item.field}));
-    savePopup([...side(result,view,'Left'),...side(other,otherView,'Right')]);
+    savePopup([...side(result,view,'Main'),...side(other,otherView,'Linked')]);
   }
   const filters=result&&<>
     <label>Significance Filter<select id="lisa26-filter" value={method==='alpha'&&levels.includes(cutoff)?cutoff:'custom'}
@@ -697,7 +702,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       {...mapProps} {...{run,name,weightNames,knn,execute}} disabled={busy||!!popup} Panel={Panel}/>:
     <div className={'lisa-work'+(popup==='Cluster Intersections'?' has-cross':'')}>
       {other?<><PairMap type={pairType} panel={pair.left}/>
-        <PairMap type={pairType} panel={pair.right}/>
+        <LinkedLisa role="paired" paired type={pairType} {...pair.right}/>
         {popup==='Cluster Intersections'&&<fieldset className="lisa-popup" role="dialog" aria-label={popup}>
           <div className="xp-row"><h3>{popup}</h3><button id="lisa26-done" onClick={()=>show('')}>Close</button></div>
           <Comparison46 pair={portable?pair:null} type={pairType} {...{selected,onSelect}} a={view} b={otherView}
@@ -707,7 +712,10 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       {join&&binary&&<Indicator88 key={JSON.stringify([result.fields,result.seed,result.permutations,result.breaks])}
         Panel={Panel} columns={data.columns} request={request} execute={execute} disabled={busy||!!popup} {...mapProps}/>}
       {visible.scatter&&multi&&<Parallel28 {...mapProps} data={data} probe={!!onStatistics}/>}
-      {visible.significance&&<Panel type="significance" split={join?split:null} display={portable?display:null} {...mapProps}/>}
+      {visible.significance&&(visible.cluster||join&&binary?
+        <LinkedLisa role="significance" type="significance" caption={titles.significance+' · '+result.fields.join(', ')}
+          split={join?split:null} display={portable?display:null} {...mapProps}/>:
+        <Panel type="significance" split={join?split:null} display={portable?display:null} {...mapProps}/>)}
       {visible.cluster&&<Panel type="cluster" split={split} display={portable?display:null} {...mapProps}/>}
       {visible.scatter&&!multi&&<Scatter {...mapProps} probe={!!onStatistics}/>}</>}
     </div>}
@@ -719,7 +727,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
     </>:<div className="xp-empty">{busy?'Running conditional permutations…':'Choose variables and weights, then click OK.'}</div>}
     <fieldset className="xp-row" disabled={busy||!!popup}>
       {box?<small>Brush either map or click a location in the table to highlight it across views.</small>:
-      other?<small>Significance filters apply to both maps. Select All and Save Results use the first map.</small>:<>
+      other?<small>Significance filters apply to both maps. Select All and Save Results use the main map.</small>:<>
       {!join&&check('cluster','Cluster Map')}{check('significance','Significance Map')}
       {!join&&!getis&&kind!=='gearyLocal'&&check('scatter',multi?'Parallel Coordinate Plot':median?'Median Scatter Plot':'Moran Scatter Plot')}</>}
       <label>Map brush<select id="lisa-brush" value={shape} onChange={e=>setShape(e.target.value)}>

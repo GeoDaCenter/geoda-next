@@ -1,3 +1,4 @@
+import {LinkedLisa} from './MapWindow.jsx';
 import React,{useState,useMemo} from 'react';
 import {screen} from './lisa26.mjs';
 import {Knn28} from './Neighbor28.jsx';
@@ -65,7 +66,7 @@ export function Cross92({Panel,run,name,weightNames,knn,execute,disabled,...prop
     </fieldset>}
     <div className="lisa-work">
       <Panel {...props} type="significance" caption={'Quantile LISA · '+weightTitle(name,knn.k)+' · p ≤ '+view.cutoff}/>
-      {standard&&<Panel {...props} result={reference} view={standard} type="cluster"
+      {standard&&<LinkedLisa role="continuous" {...props} result={reference} view={standard} type="cluster"
           caption={label+' · '+weightTitle(weights,geo.k)+' · p ≤ '+Number(standard.cutoff.toPrecision(5))}/>}
     </div>
   </section>

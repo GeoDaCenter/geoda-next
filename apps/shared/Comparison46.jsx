@@ -85,7 +85,7 @@ function ComparisonRows({pair,selected,onSelect}){
     <div className="pair-rows">
       <table aria-label="Paired values">
         <thead><tr><th>Row key</th>{sides.map(({result},j)=><React.Fragment key={j}>
-          <th>{j?'Right':'Left'}</th>{result.fields.map(f=><th key={f}>{f}</th>)}
+          <th>{j?'Linked':'Main'}</th>{result.fields.map(f=><th key={f}>{f}</th>)}
           {result.extra?.length>0&&<th>{result.extra[0].label}</th>}
           <th>z</th><th>Lag</th><th>Statistic</th><th>p</th>
         </React.Fragment>)}</tr></thead>

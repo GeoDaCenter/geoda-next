@@ -1,3 +1,4 @@
+import {LinkedStat} from './MapWindow.jsx';
 import React,{useState,useMemo,useLayoutEffect,useRef} from 'react';
 import {circleLayout} from './statmaps19.mjs';
 import {mapLayout} from './geometry18.mjs';
@@ -180,8 +181,8 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
       onKeyDown={e=>{if(e.key==='ContextMenu'||(e.key==='F10'&&e.shiftKey)){e.preventDefault();popup()}}}>
       {data?<Panel key={key} title={spec.size+' · '+spec.color} values={data.size} {...panel} layout={layout}/>:
         <span role="status">{error?'Check map options.':'Preparing cartogram…'}</span>}
-      {compare&&outline&&data&&<Panel key={'map'+key} title={spec.color} values={data.color.values}
-        {...panel} layout={outline} compare/>}
+      {compare&&outline&&data&&<LinkedStat role="outline" title={spec.color} keys={meta.keys}
+        style={data.color} layout={outline} colors={colors}/>}
     </section>
     <aside>
       <h2>Cartogram</h2><small>{state.name} · {selected.size} selected</small>

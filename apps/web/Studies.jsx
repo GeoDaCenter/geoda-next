@@ -1,3 +1,4 @@
+import {position,placements,validModel} from '../shared/map-windows.cjs';
 import {fitWindow,fitComparisonRow,studyWidth} from '../shared/view-state.cjs';
 import {describeWindow,recordWindow} from '../shared/workspaceCommands.mjs';
 import {ClassicTools} from '../shared/ClassicTools.jsx';
@@ -20,20 +21,23 @@ function FloatingView({ item, focus, close, z, ...props }) {
   const pos = useRef();
   const [caption,describe]=useState(item.savedView?.fields.join(' × '));
   const map=item.kind==='mapView';
-  const minWidth=item.savedView?.rect?studyWidth(item.kind,660):map?360:660;
-  const rect=useMemo(()=>item.savedView?.rect&&fitWindow(item.savedView.rect,
-    {width:innerWidth,height:innerHeight},minWidth,440),[item,minWidth]);
+  const minWidth=item.output?350:item.savedView?.rect?studyWidth(item.kind,660):map?360:660;
+  const preset=item.initialRect??item.arranged??item.savedView?.rect;
+  const rect=useMemo(()=>preset&&fitWindow(preset,
+    {width:innerWidth,height:innerHeight},minWidth,440),[item,minWidth,preset]);
   React.useLayoutEffect(()=>{
     const el=pos.current;
-    item.snapshot=()=>{
-      const view=item.settings??item.savedView;
-      if(!view)return null;
+    item.getBounds=()=>{
       const {x,y,width,height}=el.getBoundingClientRect();
       if(!hidden)item.bounds={x,y,width,height};
-      return {...view,rect:item.bounds??rect};
+      return item.bounds??rect;
     };
-    return ()=>{delete item.snapshot};
-  },[item,hidden]);
+    item.snapshot=()=>{
+      const view=item.settings??item.savedView;
+      return view?{...view,rect:item.getBounds()}:null;
+    };
+    return ()=>{delete item.snapshot;delete item.getBounds};
+  },[item,hidden,rect]);
   function down(e) {
     if (e.target.tagName === 'BUTTON') return;
     const el = pos.current;
@@ -50,7 +54,7 @@ function FloatingView({ item, focus, close, z, ...props }) {
     <div
       className="floating"
       role="region"
-      aria-label={labels[item.kind]}
+      aria-label={item.output?.title??labels[item.kind]}
       ref={pos}
       data-minimized={hidden}
       onPointerDownCapture={focus}
@@ -69,7 +73,7 @@ function FloatingView({ item, focus, close, z, ...props }) {
         onPointerMove={move}
         onLostPointerCapture={() => (drag.current = null)}
       >
-        <strong>{map?'Map':labels[item.kind]}</strong>{' '}
+        <strong>{map?'Map':item.output?.title??labels[item.kind]}</strong>{' '}
         <span>
           {caption&&caption+' · '}{props.state.name} · {props.state.selectedSlots.length} selected
         </span>
@@ -84,7 +88,7 @@ function FloatingView({ item, focus, close, z, ...props }) {
         <Study
           {...props}
           key={item.version??0}
-          state={{ ...props.state, facet: item.facet,savedView:item.savedView,lisaResult:item.lisaRun?.result,allowTiles:item.allowTiles }}
+          state={{ ...props.state, output:item.output, facet: item.facet,savedView:item.savedView,lisaResult:item.lisaRun?.result,allowTiles:item.allowTiles }}
           record={(fields,options,summary)=>{
             if(recordWindow(item,item.version??0,fields,options,summary))describe(fields?.join(' × '));
           }}
@@ -115,8 +119,48 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
     bar = useRef();
   const [menu, setMenu] = useState(null),
     [views, update] = useState(()=>fitComparisonRow(restored,{width:innerWidth,height:innerHeight},660).map((savedView,i)=>({kind:savedView.kind,id:i+1,savedView})));
+  function snapshotView(item){
+    const view=item.snapshot?.();
+    if(!view)return null;
+    const outlets=placements(item.kind,item.outlets??view.outlets);
+    for(const peer of views)if(peer.sourceId===item.id)outlets[peer.role]=peer.getBounds?.();
+    return {...view,...(Object.keys(outlets).length?{outlets}:{})};
+  }
+  function closeItem(item){
+    const source=views.find(v=>v.id===item.sourceId);
+    if(source)source.outlets[item.role]={...item.getBounds?.(),closed:true};
+    for(const peer of views)if(peer.sourceId===item.id)peer.sourceId=null;
+    update(all=>all.filter(v=>v!==item));
+  }
+  function publish(source,role,model,reopen){
+    if(!validModel(source.kind,role,model,state.rows))return;
+    update(all=>{
+      if(!all.includes(source))return all;
+      const peer=all.find(v=>v.sourceId===source.id&&v.role===role);
+      source.outlets??=placements(source.kind,source.savedView?.outlets);
+      if(!model){
+        if(!peer)return all;
+        source.outlets[role]=peer.getBounds?.();
+        return all.filter(v=>v!==peer);
+      }
+      if(peer){
+        peer.output=model;
+        peer.version=(peer.version??0)+1;
+        peer.ready=false;
+        return all.slice();
+      }
+      const saved=source.outlets[role];
+      if(saved?.closed&&!reopen)return all;
+      const plan=position({width:innerWidth,height:innerHeight},source.getBounds?.()??
+        source.savedView?.rect??{y:95,height:innerHeight-116},role);
+      if(!saved?.width&&!source.arranged)source.arranged=plan.source;
+      const initialRect=saved?.width?saved:plan.map;
+      source.outlets[role]=initialRect.closed?{...initialRect,closed:false}:initialRect;
+      return [...all,{id:++serial.current,kind:'mapOutput',sourceId:source.id,role,output:model,initialRect}];
+    });
+  }
   React.useLayoutEffect(()=>{
-    snapshot.current=()=>views.map(v=>v.snapshot?.()).filter(Boolean);
+    snapshot.current=()=>views.map(snapshotView).filter(Boolean);
     return ()=>{snapshot.current=null};
   },[views,snapshot]);
   React.useLayoutEffect(()=>{
@@ -130,16 +174,15 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
     automation.current={
       windows:()=>views.map(describe),
       close(id){
-        const item=lookup(id);
-        update(all=>all.filter(v=>v!==item));
+        closeItem(lookup(id));
       },
       lisaRun:id=>lookup(id).lisaRun,
       show(view,id,allowTiles,lisaRun){
         const prior=id?lookup(id):null;
         const item={kind:view.kind,lisaRun,allowTiles,id:prior?.id??++serial.current,
           version:prior?(prior.version??0)+1:0,
-          savedView:{...view,rect:prior?.snapshot?.()?.rect}};
-        update(all=>prior?all.map(v=>v===prior?item:v):[...all,item]);
+          savedView:{...view,rect:prior?.snapshot?.()?.rect,outlets:prior&&snapshotView(prior)?.outlets}};
+        update(all=>prior?all.filter(v=>v.sourceId!==prior.id).map(v=>v===prior?item:v):[...all,item]);
         return describe(item);
       }
     };
@@ -362,6 +405,9 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
           <FloatingView
             key={v.id}
             item={v}
+            mapHost={{closed:Object.entries(v.outlets??v.savedView?.outlets??{}).filter(([,o])=>o?.closed).map(([role])=>role),
+              publish:(role,model,reopen)=>publish(v,role,model,reopen)}}
+            mapReady={()=>{v.ready=true}}
             state={state}
             query={query}
             send={send}
@@ -369,7 +415,7 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
             focus={() => {
               if (i !== views.length - 1) update((a) => [...a.filter((o) => o !== v), v]);
             }}
-            close={() => update((a) => a.filter((o) => o !== v))}
+            close={() => closeItem(v)}
           />,
           document.body,
           v.id

@@ -1,6 +1,7 @@
 const { BrowserWindow, Menu, MenuItem, ipcMain, screen, shell, dialog } = require('electron');
 const path = require('node:path');
 const {fitWindow,studyWidth}=require('../shared/view-state.cjs');
+const {position,placements,validModel}=require('../shared/map-windows.cjs');
 const menus = require('../shared/toolbarMenus.json');
 const lisaExample = require('../shared/lisa-example.cjs');
 const lisaKinds = require('../shared/lisa26.json');
@@ -10,13 +11,13 @@ const conditional = require('../shared/conditional.json');
 const maps = require('../shared/statmaps19.json');
 const geometry = require('../shared/geometry18.json');
 const methods18 = require('../shared/category18.json');
-const labels = Object.assign({preferences:'Preferences',heat30:'Heat Map',weights22:'Weights Manager',categories:'Category Editor'},maps, ...Object.values(groups),Object.fromEntries(Object.entries(geometry).map(([k,v])=>[k,v.label])));
+const labels = Object.assign({mapOutput:'Map',preferences:'Preferences',heat30:'Heat Map',weights22:'Weights Manager',categories:'Category Editor'},maps, ...Object.values(groups),Object.fromEntries(Object.entries(geometry).map(([k,v])=>[k,v.label])));
 module.exports = function studies({ send, sample, toolbar, state, click, newMap, tableTool, savePca, saveMds, saveShape, saveCategories }) {
   const views = new Map(),
     pending = new Map();
   let serial = 0;
   const find = (e) => (e.senderFrame === e.sender.mainFrame ? views.get(e.sender.id) : undefined);
-  function update(v, s) {
+  function update(v, s, includeOutput=false) {
     const { name, x, y, epoch, rev, selectedSlots, hasAnalysis } = s;
     if (!v.win.isDestroyed())
       v.win.webContents.send('study-state', {
@@ -32,6 +33,8 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
         rows: s.rows,
         owner: v.id,
         kind: v.kind,
+        output:includeOutput?v.output:undefined,
+        closedMaps:Object.keys(v.outlets).filter(k=>v.outlets[k].closed),
         facet: v.facet,
         savedView:v.savedView,allowTiles:v.allowTiles,version:v.version??0,
         lisaResult:v.confirmed!==(v.version??0)?v.lisaRun?.result:undefined,
@@ -58,11 +61,16 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
     v.savedView=v.settings;
     if(v.savedView)v.win.setTitle((v.kind==='mapView'?'Map':labels[v.kind])+' · '+(fields.join(' × ')||'Point coordinates')+' · '+state().name);
   });
+  function bounds(v){
+    const area=screen.getDisplayMatching(v.win.getBounds()).workArea;
+    const {x,y,width,height}=v.win.getNormalBounds();
+    return {x:x-area.x,y:y-area.y,width,height};
+  }
   function snapshot(){
     return [...views.values()].filter(v=>v.savedView&&!v.win.isDestroyed()).map(v=>{
-      const area=screen.getDisplayMatching(v.win.getBounds()).workArea;
-      const {x,y,width,height}=v.win.getNormalBounds();
-      return {...v.savedView,rect:{x:x-area.x,y:y-area.y,width,height}};
+      const outlets={...v.outlets};
+      for(const peer of views.values())if(peer.sourceId===v.id&&!peer.win.isDestroyed())outlets[peer.role]=bounds(peer);
+      return {...v.savedView,rect:bounds(v),...(Object.keys(outlets).length?{outlets}:{})};
     });
   }
   function open(kind, facet, savedView, allowTiles=false) {
@@ -72,7 +80,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
     if (kind === 'spatial-open') return click(kind);
     const area = screen.getDisplayMatching(toolbar().getBounds()).workArea;
     const player = kind === 'timePlayer' || kind === 'preferences';
-    const minWidth=Math.min(area.width,player?412:savedView?.rect?studyWidth(kind,680):kind==='mapView'?360:680);
+    const minWidth=Math.min(area.width,player?412:kind==='mapOutput'?350:savedView?.rect?studyWidth(kind,680):kind==='mapView'?360:680);
     const minHeight=Math.min(area.height,player?350:420);
     const width = Math.min(area.width, player ? 500 : 1090),
       height = Math.min(area.height - 210, kind==='preferences'?510:player?400:716);
@@ -93,11 +101,19 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
       const r=fitWindow(savedView.rect,area,minWidth,minHeight);
       win.setBounds({...r,x:area.x+r.x,y:area.y+r.y});
     }
-    const v = { id: win.webContents.id, win, kind, facet, savedView, allowTiles, epoch: state().epoch };
+    const v = { id: win.webContents.id, win, kind, facet, savedView, allowTiles, outlets:placements(kind,savedView?.outlets), epoch: state().epoch };
     views.set(v.id, v);
     if (views.size === 1) send({ op: 'subscribe', enabled: true });
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    win.on('close',()=>{
+      const source=views.get(v.sourceId);
+      if(source&&!source.win.isDestroyed()&&source.epoch===state()?.epoch){
+        source.outlets[v.role]={...bounds(v),closed:true};
+        update(source,state());
+      }
+    });
     win.on('closed', () => {
+      for(const peer of views.values())if(peer.sourceId===v.id)peer.sourceId=null;
       cancel(v);
       // A closed study has no renderer to receive a late IPC rejection.
       // Only detach its own requests. Keep table operations and other views.
@@ -144,9 +160,50 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
       else open(kind);
     }
   });
+  ipcMain.on('study-map-ready',(event,epoch,version)=>{
+    const v=find(event);
+    if(v?.output&&v.epoch===epoch&&(v.version??0)===version)v.ready=true;
+  });
+  ipcMain.on('study-map-window',(event,epoch,version,role,model,reopen)=>{
+    const source=find(event),s=state();
+    if(!source||source.epoch!==epoch||s?.epoch!==epoch||(source.version??0)!==version||
+       !validModel(source.kind,role,model,s.rows))return;
+    let peer=[...views.values()].find(v=>v.sourceId===source.id&&v.role===role&&!v.win.isDestroyed());
+    if(!model){
+      if(peer){
+        source.outlets[role]=bounds(peer);
+        peer.win.destroy();
+      }
+      return;
+    }
+    if(!peer){
+      const saved=source.outlets[role];
+      if(saved?.closed&&!reopen)return;
+      const area=screen.getDisplayMatching(source.win.getBounds()).workArea;
+      const plan=position(area,bounds(source),role);
+      const place=(v,r,min)=>{
+        const p=fitWindow(r,area,min,420);
+        v.win.setBounds({...p,x:p.x+area.x,y:p.y+area.y});
+      };
+      if(!saved?.width&&!source.arranged&&!source.win.isMaximized()){
+        place(source,plan.source,680);
+        source.arranged=true;
+      }
+      peer=open('mapOutput');
+      if(!peer)return;
+      peer.sourceId=source.id;peer.role=role;
+      place(peer,saved?.width?saved:plan.map,350);
+      source.outlets[role]=bounds(peer);
+      if(saved?.closed)update(source,s);
+    }else peer.version=(peer.version??0)+1;
+    peer.ready=false;
+    peer.output=model;
+    peer.win.setTitle(model.title+' · '+s.name);
+    if(peer.loaded)update(peer,s,true);
+  });
   ipcMain.on('study-ready', (e) => {
     const v = find(e);
-    if (v) update(v, state());
+    if(v){v.loaded=true;update(v,state(),true)}
   });
   ipcMain.handle('study-query', (e, epoch, spec) => {
     const v = find(e);
@@ -340,6 +397,10 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
         if(!v)throw Error('Could not open study');
         v.lisaRun=lisaRun;
         if(id){
+          for(const peer of views.values())if(peer.sourceId===v.id){
+            v.outlets[peer.role]=bounds(peer);
+            peer.win.destroy();
+          }
           v.version=(v.version??0)+1;
           v.settings=v.summary=undefined;
           v.savedView=view;

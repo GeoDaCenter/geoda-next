@@ -1,3 +1,5 @@
+import {attachViews,detachViews} from '../../apps/shared/project-db.cjs';
+import {validModel,position} from '../../apps/shared/map-windows.cjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mapCommand,mapState,mapTools} from '../../apps/shared/mapCommands.mjs';
@@ -5,6 +7,18 @@ import {palette,presets} from '../../apps/shared/palette106.mjs';
 
 import {mapLayout} from '../../apps/shared/geometry18.mjs';
 import {checkedViews,editViews,viewFields,fitComparisonRow} from '../../apps/shared/view-state.cjs';
+
+test('Project stores linked map placements without result data or unsupported windows',()=>{
+  const rect={x:816,y:104,width:632,height:650};
+  const view={kind:'neighborMatch',fields:['a','b'],options:{neighborCount:6,epsg:3435},
+    outlets:{reference:{...rect,model:{keys:['private']}},attribute:{closed:true},arbitrary:rect}};
+  const saved=attachViews('{}',[view]);
+  assert.deepEqual(detachViews(saved).views[0].outlets,{reference:rect,attribute:{closed:true}});
+  assert.ok(!saved.includes('private'));
+  assert.equal(validModel(view.kind,'reference',{renderer:'stat',keys:['a'],title:'A'},1),false);
+  const {source,map}=position({width:1470,height:960},rect,'reference');
+  assert.ok(source.x+source.width<map.x&&map.x+map.width<=1470);
+});
 
 test('Map windows share Web Mercator geometry and never save permission to connect',()=>{
   const points=[[-74.25,40.5],[-73.89,40.79],[-73.8,40.87]];

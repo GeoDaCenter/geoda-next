@@ -1,5 +1,6 @@
 // Data-only allowlist for a portable set of independently linked windows.
 // Never replay commands or external resources from a project file.
+const {placements}=require('./map-windows.cjs');
 const onlineThemes=require('./baseStyles.json');
 const baseSources=['none','earth','atlas','maplibre',...Object.keys(onlineThemes)];
 const themes=require('./category18.json');
@@ -338,6 +339,8 @@ function checkedViews(list){
   return list.map(v=>{
     const valid=v&&viewState(v.kind,v.fields,v.options,v.rect);
     if(!valid)throw Error('Invalid comparison window in project.');
+    const outlets=placements(v.kind,v.outlets);
+    if(Object.keys(outlets).length)valid.outlets=outlets;
     return valid;
   });
 }

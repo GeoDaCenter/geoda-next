@@ -1,5 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('study', {
+  mapWindow:(epoch,version,role,model,reopen)=>ipcRenderer.send('study-map-window',epoch,version,role,model,reopen),
+  mapReady:(epoch,version)=>ipcRenderer.send('study-map-ready',epoch,version),
   onLisaMap(callback){
     ipcRenderer.on('lisa-map',async(event,args)=>{
       const [port]=event.ports;

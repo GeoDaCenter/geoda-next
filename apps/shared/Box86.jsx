@@ -1,3 +1,4 @@
+import {LinkedLisa} from './MapWindow.jsx';
 import React,{useMemo,useState} from 'react';
 
 const fmt=x=>Number.isFinite(x)?String(+x.toFixed(5)):'—';
@@ -45,7 +46,7 @@ export function Box86({Panel,box,raw,request,execute,busy,change,close,...props}
   return <>
     <style>{style}</style>
     <div className="lisa-work work86">
-      <Panel type="box" {...props} view={comparison} boxValues={raw}
+      <LinkedLisa role="box" type="box" {...props} view={comparison} boxValues={raw}
         caption={'Box Map · '+result.fields[0]+' · '+(theme.method==='box15'?'1.5':'3.0')}/>
       <Panel type="cluster" {...props}/>
     </div>

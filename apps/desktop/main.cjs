@@ -68,7 +68,7 @@ ipcMain.on('map-frame',(event,epoch,source,camera,bounds,bytes)=>{
 });
 ipcMain.handle('copy-map-image',(event,bytes)=>{
   const view=studies.views.get(event.sender.id);
-  const active=localMaps.includes(view?.kind)&&view.epoch===latest?.epoch&&!view.win.isDestroyed()&&
+  const active=(localMaps.includes(view?.kind)||view?.output?.renderer==='lisa')&&view.epoch===latest?.epoch&&!view.win.isDestroyed()&&
     view.win.isFocused()&&event.senderFrame===event.sender.mainFrame;
   if(!(active||fromToolbar(event)&&win.isFocused())||!(bytes instanceof Uint8Array)||bytes.length<33||bytes.length>96*1024*1024)
     throw Error('Activate the map window to copy an image.');
@@ -94,7 +94,7 @@ ipcMain.handle('classification-export',(event,options)=>{
 });
 ipcMain.handle('lisa-export',(event,options)=>{
   const view=studies.views.get(event.sender.id);
-  if(!localMaps.includes(view?.kind)||options?.extension!=='png')throw Error('Save a PNG from Local Moran.');
+  if(!(localMaps.includes(view?.kind)||view?.output?.renderer==='lisa')||options?.extension!=='png')throw Error('Save a PNG from Local Moran.');
   return saveExport(event,options,true,view);
 });
 ipcMain.handle('shape-export',(event,options)=>{

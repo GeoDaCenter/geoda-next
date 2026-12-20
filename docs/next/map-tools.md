@@ -183,6 +183,10 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 
 用 `geoda_lisa_map` 传入 `map:"comparison"`、`output:"rows"` 和 `category:3` 或 `rightCategory:3` 读取两种方向的低高记录。两者同时传入时取交集。图例、交叉表和每条记录的输入顺序都按左右方向分别返回。用 `GEODA_LISA_MAP=directions npm run test:maps` 单独核对[原版低高行键](results/map141/bivariate-directions.json)。使用 99,999 次置换时，需要在界面手动启动计算。
 
+### 地图窗口
+
+除 Conditional Map 的分面外，每张地图各占一个窗口。Desktop MCP 和 WebMCP 均可从 `geoda_workspace_state.windows` 读取联动窗口的 `kind: "mapOutput"`、独立的 `id`、主窗口 `sourceId`、用途 `role` 和就绪状态 `ready`。用 `geoda_view_close` 传入联动窗口的 id 可单独关闭它。修改分析参数时使用主窗口 id，更新之后重新查询窗口列表。主窗口打开时，项目随分析参数保存联动窗口位置和关闭状态。先关闭主窗口后，剩下的联动图仅在当前会话中保留。
+
 ### 第 18 章　多变量 Local Geary 与 Local Neighbor Match
 
 在 ChicagoSDOH 上用 `geoda_view_open` 打开[平行坐标与多变量聚类图](https://lanselin.github.io/introbook_vol1/multivariate-local-geary.html#fig:multiLGpcp)。`gearyMulti` 使用 2 到 32 个不同数值字段，色带按不显著、正关联、负关联排列。交互式请求可明确指定最多 99,999 次置换。Rust 仍检查行数、邻接边数、变量数和置换次数对应的计算量。

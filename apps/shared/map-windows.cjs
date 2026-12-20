@@ -1,0 +1,41 @@
+// Only window placement travels in a project. Rendered data and callbacks
+// never enter the project format. One slot is one subordinate result map.
+const slots={
+  neighborMatch:['reference','attribute','spatial'],compare:['second'],movie:['second'],
+  cartogram:['outline'],moranDiff:['period']
+};
+const local=require('./lisa26.json');
+function permitted(kind,role){
+  return (local.includes(kind)&&kind!=='neighborMatch'?['paired','significance','box','continuous']:slots[kind]||[]).includes(role);
+}
+function placements(kind,input){
+  const out={};
+  for(const [role,entry] of Object.entries(input||{})){
+    if(!permitted(kind,role)||!entry)continue;
+    const {x,y,width,height}=entry;
+    if([x,y,width,height].every(n=>Number.isFinite(n)&&Math.abs(n)<=32768)&&width>=280&&height>=180)
+      out[role]={x,y,width,height,...(entry.closed===true?{closed:true}:{})};
+    else if(entry.closed===true)out[role]={closed:true};
+  }
+  return out;
+}
+function position(area,rect,role){
+  const gap=8, width=Math.min(1680,area.width-2*gap);
+  const three=role==='attribute'||role==='spatial';
+  const cols=three&&width>=1440?3:2;
+  const first=Math.min(width,Math.max(680,Math.round(width*(cols===3?.44:.55))));
+  const rest=Math.max(370,Math.floor((width-first)/(cols-1))-gap);
+  const x=Math.round((area.width-width)/2),y=Math.max(0,Math.min(rect.y,area.height-540));
+  const height=Math.min(Math.max(540,Math.round(rect.height)),area.height-y);
+  const offset=role==='attribute'?1:0;
+  const shift=offset&&cols===2?32:0;
+  return {source:{x,y,width:first,height},map:{
+    x:Math.min(area.width-rest,x+first+gap+offset*(cols===3?rest+gap:0))-shift,
+    y:y+shift,width:rest,height:height-shift}};
+}
+function validModel(kind,role,model,n){
+  const renderer=kind==='neighborMatch'?'neighbor':local.includes(kind)?'lisa':'stat';
+  return permitted(kind,role)&&(!model||(model.renderer===renderer&&
+    typeof model.title==='string'&&Array.isArray(model.keys)&&model.keys.length===n));
+}
+module.exports={permitted,placements,position,validModel};

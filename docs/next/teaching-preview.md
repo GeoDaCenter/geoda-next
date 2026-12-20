@@ -7,7 +7,8 @@
 ## 窗口和表格
 
 - 打开新的 Scatter Plot 或 New Map… 时单独选择变量。要修改启动时的默认图组，在初始散点图上右键选择 **Overview Variables…**。初始散点图和直方图仍共享这套设置。
-- 每个图层可保存最多 16 个已配置的独立窗口。切回图层时还原该层的窗口、变量和选区。支持散点图、直方图、箱线图、单变量地图、对比地图、散点矩阵、条件图、气泡图、平行坐标图、3D 散点图、层次聚类、DBSCAN（含 DBSCAN*）、HDBSCAN、Heat Map、单变量与双变量 Local Moran、多变量 Local Geary 和 Local Neighbor Match。
+- 除 Conditional Map 的分面外，每个地图窗口只显示一张地图。按教材比较地图时，将两个窗口并排。可以分别拖动、调整大小或关闭，点击图例或刷选时同一图层的窗口联动。关闭联动图后，点主图中的 **Reopen** 可重新打开。
+- 每个图层可保存最多 16 个已配置的分析窗口。切回图层时还原该层的窗口、变量和选区。支持散点图、直方图、箱线图、单变量地图、对比地图、散点矩阵、条件图、气泡图、平行坐标图、3D 散点图、层次聚类、DBSCAN（含 DBSCAN*）、HDBSCAN、Heat Map、单变量与双变量 Local Moran、多变量 Local Geary 和 Local Neighbor Match。
 - 每张独立地图有自己的底图和分类设置。切换年份时可以固定断点。平行坐标图保存轴顺序，气泡图分别记住大小与颜色字段，3D 图保留视角、投影和选择框。移动选择框才会更新联动选区。
 - 聚类与热图保存上次运行成功的设置，重开时从项目数据重算。多变量图和聚类、热图在字段齐全且不超过 1,000 行、32 个输入变量时自动恢复。更大的数据集需手动确认变量或运行分析。
 - 双击属性表单元格或按 F2 开始编辑。Enter 或移开焦点提交，Esc 取消，Ctrl 或 ⌘ 加 Delete 设为缺失。Shift+F2 打开编辑对话框。点击列头类型标志，查看整列的转换预览。修正不兼容的值或日期格式后再应用。用 Save 将修改保存到项目。
@@ -39,9 +40,9 @@
 
 **Chicago · Multivariate Local Geary** 使用 `Chicago-Multivariate-Geary.gda` 或 `?example=geary-multi`。点击 **Variables** 可逐项勾选或取消。左侧平行坐标图与右侧地图联动。样例先用 999 次置换打开。核对[图 18.11](https://lanselin.github.io/introbook_vol1/multivariate-local-geary.html#fig:multiLGpcp)时，改成 99999 并点 **OK**，在 **Custom Inference** 对 0.01 做 Bonferroni 校正。23 个正关联地区中，通过 **Select All → Connected Cores** 选择 Mutual 的第 2 组，观察三条邻近的线。
 
-**Local Neighbor Match Test** 独立计算两套近邻的交集。**Compare with** 默认为 **None**。可选 **Current selection** 固定任意联动窗口的选区，刷选结果后参照组仍保持不变。点击 **Use current selection** 可以更新它。也可选 **Table variable**，指定数值字段、比较符和阈值。未参加对比的缺失值单列显示。点击 **Inspect distances** 旁的行键，可直接查两套名次。
+**Local Neighbor Match Test** 独立计算两套近邻的交集。**Linked map** 默认为 **None**，选定参照后会另开地图窗口。可选 **Current selection** 固定任意联动窗口的选区，刷选结果后参照组仍保持不变。点击 **Use current selection** 可以更新它。也可选 **Table variable**，指定数值字段、比较符和阈值。未参加对比的缺失值单列显示。点击 **Inspect distances** 旁的行键，可直接查两套名次。
 
-**Chicago · Local Neighbor Match** 使用 `Chicago-Neighbor-Match.gda` 或 `?example=neighbor-match`。点击 **2 (10)** 选中两个邻居重合的 10 个地区。对照[图 18.17](https://lanselin.github.io/introbook_vol1/localneighbormatch.html#local-neighbor-match-and-multivariate-local-geary)，在 **Compare with** 选择 **Multivariate Local Geary**，选 99999，勾选 Bonferroni，运行 **Multivariate Local Geary**。点击 **Match only** 后在 **Inspect distances** 选一个地区。用 **Site** 切换这四个地区，点击 **Geo** 或 **Attr.** 切换排名顺序。粗体表示前六名。
+**Chicago · Local Neighbor Match** 使用 `Chicago-Neighbor-Match.gda` 或 `?example=neighbor-match`。点击 **2 (10)** 选中两个邻居重合的 10 个地区。对照[图 18.17](https://lanselin.github.io/introbook_vol1/localneighbormatch.html#local-neighbor-match-and-multivariate-local-geary)，在 **Linked map** 选择 **Multivariate Local Geary**，选 99999，勾选 Bonferroni，运行 **Multivariate Local Geary**。点击 **Match only** 后在 **Inspect distances** 选一个地区。用 **Site** 切换这四个地区，点击 **Geo** 或 **Attr.** 切换排名顺序。粗体表示前六名。
 
 这两份项目都包含 791 个地区和原始变量。重开项目时，从数据和已保存的参数重算。超过 9,999 次置换的配置要在窗口内点击运行。
 

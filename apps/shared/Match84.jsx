@@ -1,3 +1,4 @@
+import {MapWindow} from './MapWindow.jsx';
 import React,{useEffect,useState} from 'react';
 import {useSeed128} from './useSeed128.js';
 import {randomSeed128} from './preferences128.mjs';
@@ -108,13 +109,14 @@ export function Match84({isGeary,saved,sites,geary,setGeary:set,view,adjust,corr
       </div>
     </>}
     <div className="nm-work">
+      {view&&<MapWindow role="reference" track={[geo,result,view,geary]} model={{renderer:'neighbor',
+        network:isGeary?'geary':'reference',title:view.title,keys:data.keys,geo,result,view,geary}}/>}
       {detail?<>
         <MapPanel {...props} network="matches" overlay={<Links {...{geo,detail,hover}}/>}/>
         <Distances batch={batch} jump={query} busy={busy} detail={detail} keys={data.keys} score={geary?.local[detail.slot]} onSelect={onSelect} hover={focus}
           back={()=>{inspect(null);focus(null)}}/>
       </>:<>
         <MapPanel {...props} network="matches"/>
-        {view&&<MapPanel {...props} network={isGeary?'geary':'reference'} geary={geary} view={view}/>}
       </>}
     </div>
     {!detail&&active.length>0&&<div className="xp-row nm-inspect">

@@ -1,5 +1,5 @@
 async function match84(step,argument){
-  const root=()=>document.querySelector('[data-study=neighborMatch]');
+  const root=()=>document.querySelector(step==='linked'?'[data-study=mapOutput]':'[data-study=neighborMatch]');
   const q=s=>root()?.querySelector(s);
   const all=s=>Array.from(root()?.querySelectorAll(s)||[]);
   const tick=()=>new Promise(r=>setTimeout(r,25));
@@ -19,9 +19,15 @@ async function match84(step,argument){
     type:el.dataset.matchGraph,slots:Array.from(el.querySelectorAll('path[data-marked=true]'),p=>+p.dataset.slot)}));
   async function select(key,n){
     await click('[data-group84="'+key+'"]');
-    await wait(()=>graph().length===2&&graph().every(m=>m.slots.length===n));
+    await wait(()=>graph().length===1&&graph().every(m=>m.slots.length===n));
     return graph();
   }
+  if(step==='linked'){
+    const cores=()=>all('[data-match-graph=geary] [data-group]').filter(el=>+el.dataset.group>0).map(el=>+el.dataset.slot);
+    await wait(()=>graph().length===1&&graph()[0].slots.length===argument.selected&&cores().length===argument.cores);
+    return {map:graph()[0],cores:cores()};
+  }
+  if(step==='adjust')return click('#bound84');
   if(step==='open'){
     await wait(()=>q('#lisa28-fields'));
     await click('#lisa28-fields [data-clear-variables]');
@@ -41,15 +47,10 @@ async function match84(step,argument){
     await tick();
     if(!q('#bound84').checked)await click('#bound84');
     await click('#geary84');
-    await wait(()=>q('[data-cut84]')&&graph().length===2);
+    await wait(()=>q('[data-cut84]')&&graph().length===1);
     const bound=+q('[data-cut84]').dataset.cut84;
     const sizes=Object.fromEntries(all('[data-group84]').map(b=>[b.dataset.group84,+b.dataset.size]));
-    const geary=all('[data-match-graph=geary] [data-group]').flatMap(el=>+el.dataset.group>0?[+el.dataset.slot]:[]);
-    const views=graph();
-    await click('#bound84');
-    const unadjusted=all('[data-match-graph=geary] [data-group]').filter(el=>+el.dataset.group>0).length;
-    await click('#bound84');
-    return {bound,sizes,cores:geary,unadjusted,views};
+    return {bound,sizes,views:graph()};
   }
   if(step==='details'){
     await click('[data-inspect84="'+argument+'"]');
@@ -71,7 +72,7 @@ async function match84(step,argument){
   }
   if(step==='reset'){
     await click('.nm-details84 header button');
-    await wait(()=>graph().length===2&&!q('.nm-details84'));
+    await wait(()=>graph().length===1&&!q('.nm-details84'));
     return true;
   }
   return select(step,argument);
@@ -81,10 +82,22 @@ async function visit84(h){
   await h.open('neighborMatch','Space');
   const ui=(step,arg=null)=>h.study(match84,step,arg);
   const compare=await ui('open');
+  async function linked(selected,cores=23){
+    if(h.attached)await h.attached('mapOutput');
+    try{return await ui('linked',{selected,cores})}
+    finally{if(h.attached)await h.attached('neighborMatch')}
+  }
   compare.keys=await h.selected(10);
+  const initial=await linked(10);
+  compare.views.push(initial.map);
+  compare.cores=initial.cores;
+  await ui('adjust');
+  compare.unadjusted=(await linked(10,344)).cores.length;
+  await ui('adjust');
+  await linked(10);
   await h.capture('intersection');
   for(const [k,n] of [['both',6],['geary',17],['only',4]]){
-    compare[k]={views:await ui(k,n),keys:await h.selected(n)};
+    compare[k]={views:[...await ui(k,n),(await linked(n)).map],keys:await h.selected(n)};
   }
   await h.capture('exceptions');
   const details=[];

@@ -58,7 +58,8 @@ export function Parallel28({data,result,onSelect,onPreview,onCancel,selected,pro
   </div>;
 }
 
-const css=`
+import {MapWindow} from './MapWindow.jsx';
+export const css=`
 .nm-root{overflow:auto}
 .nm-root .xp-row{flex-shrink:0}
 .nm-root input{width:130px;font:inherit;color:inherit;padding:4px 6px;border:1px solid #c3d2de;border-radius:6px}
@@ -81,7 +82,7 @@ const css=`
 const palette=['#e6f4fa','#82c9bd','#2ba465','#14774a','#075136'];
 const swatch=n=>palette[Math.min(palette.length-1,n)];
 const modes=e=>e.shiftKey?'add':e.altKey?'subtract':e.metaKey||e.ctrlKey?'toggle':'replace';
-function MatchMap({result,data,geo,network,selected,onSelect,onPreview,onCancel,view,geary,overlay}){
+export function MatchMap({result,data,geo,network,selected,onSelect,onPreview,onCancel,view,geary,overlay}){
   const legend=view&&new Map(view.legends.cluster.map(entry=>[entry.i,entry]));
   const brush=useMapBrush(geo.centers,{onSelect,onPreview,onCancel});
   const active=new Set(selected);
@@ -108,7 +109,11 @@ function MatchMap({result,data,geo,network,selected,onSelect,onPreview,onCancel,
       {overlay}
       {brush.overlay}
     </svg>
-    {view&&<small>{view.legends.cluster.map(item=><span key={item.i}><i className="nm-key" style={{background:item.color}}/>{item.label} ({item.n})　</span>)}</small>}
+    {view&&<div className="xp-row">{view.legends.cluster.map(item=>
+      <button key={item.i} onClick={e=>onSelect(view.cluster.flatMap((v,i)=>v===item.i?[i]:[]),
+        e.shiftKey?'add':e.altKey?'subtract':e.metaKey||e.ctrlKey?'toggle':'replace')}>
+        <i className="nm-key" style={{background:item.color}}/>{item.label} ({item.n})
+      </button>)}</div>}
     {overlay&&<small>Red · both　Blue · geographic　Purple · attribute</small>}
   </div>;
 }
@@ -239,6 +244,12 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
     <style>{style+css}</style>
     <div className="xp-row"><b className="xp-title">Local Neighbor Match Test</b>
       <span className="xp-count">{selected.length} / {data.keys.length} selected</span>
+      {result&&<label>Linked map<select id="compare84" disabled={busy} value={compare?mode:'cardinality'} onChange={e=>changeMode(e.target.value)}>
+          <option value="cardinality">None</option>
+          <option value="selection">Current selection</option>
+          <option value="field">Table variable</option>
+          <option value="gearyMulti">Multivariate Local Geary</option>
+        </select></label>}
       {compare&&result&&<button id="neighbor28-settings" aria-expanded={settings}
         title={fields.join(', ')+' · '+config.k+'-NN'} onClick={()=>showSettings(!settings)}>Variables &amp; Weights</button>}
       <button id="neighbor28-save" disabled={!result||busy} onClick={()=>open(panel==='fields'?'':'fields')}>Save Results…</button>
@@ -274,12 +285,6 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
         </button>)}
         <button id="neighbor28-graphs" aria-pressed={graphs&&!compare} disabled={busy}
           onClick={()=>changeMode(graphs?'cardinality':'graphs')}>Connectivity Graphs</button>
-        <label>Compare with<select id="compare84" disabled={busy} value={compare?mode:'cardinality'} onChange={e=>changeMode(e.target.value)}>
-          <option value="cardinality">None</option>
-          <option value="selection">Current selection</option>
-          <option value="field">Table variable</option>
-          <option value="gearyMulti">Multivariate Local Geary</option>
-        </select></label>
       </div>
       {mode==='selection'&&<div className="xp-row">
         <button id="pin84" disabled={busy||!selected.length||selected.length>1000} onClick={snapshot}>Use current selection ({selected.length})</button>
@@ -299,8 +304,10 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
         {!view&&<span role="alert">Choose a numeric field and value.</span>}
       </fieldset>}
       {graphs?<div className="nm-work">
-        {['matches','spatial','attribute'].map(network=>
-          <MatchMap key={network} {...{network,data,result,geo,selected,onSelect,onPreview,onCancel}}/>)}
+        <MatchMap network="matches" {...{data,result,geo,selected,onSelect,onPreview,onCancel}}/>
+        {['spatial','attribute'].map(network=>
+          <MapWindow key={network} role={network} track={[result,geo]} model={{renderer:'neighbor',network,
+            title:network==='spatial'?'Geographic neighbors':'Attribute neighbors',keys:data.keys,geo,result}}/>)}
       </div>:<Match84 key={mode} MapPanel={MatchMap} setGeary={acceptGeary} geary={isGeary?geary:null}
         {...{isGeary,saved,sites,view,adjust,correct,config,run,cutoff,busy,wait,warn,fields,transform,distance,data,result,geo,selected,onSelect,onPreview,onCancel}}/>}
       <div className="xp-row">

@@ -40,7 +40,7 @@ export function comparisonValues(side,type,i){
     ...(result.extra?.length?{derived:result.extra[0].values[i]}:{})};
 }
 
-export const overlapLabels={both:'Both',left:'Left only',right:'Right only',neither:'Neither',omitted:'Untested'};
+export const overlapLabels={both:'Both',left:'Main only',right:'Linked only',neither:'Neither',omitted:'Untested'};
 export function pairedCounts(a,b,type){
   const {cells}=classTable(a,b,type);
   const slots=Object.fromEntries(Object.keys(overlapLabels).map(k=>[k,[]]));

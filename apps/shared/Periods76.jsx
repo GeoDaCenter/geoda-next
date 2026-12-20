@@ -1,3 +1,4 @@
+import {LinkedStat} from './MapWindow.jsx';
 import React,{useEffect,useMemo,useState} from 'react';
 import {Panel as MapPanel,css as mapStyle} from './StatMap19.jsx';
 import {mapLayout} from './geometry18.mjs';
@@ -56,8 +57,9 @@ export function Periods76({data,fields,name,run,settings,Panel,selected,onSelect
       </div>
       {view==='map'?<>
         <p>Each period uses its own quartiles. Select a class to locate the same records in both periods.</p>
-        <div className="periods76">
-          {maps.entries.map((entry,i)=><MapPanel key={i} title={names[i]} keys={data.keys}
+        <div className="periods76" style={{gridTemplateColumns:'1fr'}}>
+          {maps.entries.map((entry,i)=>i?<LinkedStat key={i} role="period" title={names[i]} keys={data.keys}
+            layout={maps.layout} style={entry}/>:<MapPanel key={i} title={names[i]} keys={data.keys}
             layout={maps.layout} selected={new Set(selected)} links={links} compare
             style={entry} values={entry.values}/>)}
         </div>
