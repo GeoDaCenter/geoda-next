@@ -29,6 +29,11 @@ pub struct Spec {
 
 impl Spec {
     pub fn parse(v: Value) -> Result<Self, String> {
+        if matches!(v["model"].as_str(), Some("slx" | "tsls" | "gm_lag")) {
+            if let Some(key) = v.as_object().unwrap().keys().find(|k| !matches!(k.as_str(),"model"|"x"|"y"|"weights"|"options")) {
+                return Err(format!("Unknown regression field {key}. Put model settings under options"));
+            }
+        }
         serde_json::from_value(v).map_err(|e| e.to_string())
     }
     pub fn run(&self, ds: &Dataset, active: Option<&Weights>) -> Result<Value, String> {
@@ -126,7 +131,7 @@ impl Spec {
                 self.k.ok_or("Specify the number of clusters")?,
                 self.seed.unwrap_or(12345),
             ),
-            "ols" | "lag" | "error" => {
+            "ols" | "lag" | "error" | "slx" | "tsls" | "gm_lag" => {
                 let w;
                 let weights = match self.weights.as_deref().unwrap_or("none") {
                     "none" => None,
@@ -144,12 +149,13 @@ impl Spec {
                     }
                     _ => return Err("Unknown weights".into()),
                 };
-                crate::regression::fit(
+                crate::regression::fit_with_options(
                     ds,
                     weights,
                     model,
                     self.y.as_deref().ok_or("Choose a dependent variable")?,
                     &self.x,
+                    &self.options,
                 )
             }
             _ => Err("Unknown statistical command".into()),

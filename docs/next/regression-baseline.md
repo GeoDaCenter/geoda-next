@@ -1,5 +1,7 @@
 # Regression baseline and shared Rust implementation
 
+See [phase 2](regression-phase2.md) for SLX, TSLS and GM_Lag.
+
 ## Scope
 
 Phase 0 covers the classical GeoDa OLS, maximum-likelihood spatial lag and

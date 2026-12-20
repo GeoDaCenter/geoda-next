@@ -220,3 +220,110 @@ pub fn check_multimodal() {
 fn spatial_error_selects_higher_maximum() {
     check_multimodal();
 }
+
+fn compare_numbers(label: &str, actual: &Value, expected: &Value, atol: f64, rtol: f64) -> usize {
+    if let Some(items) = expected.as_array() {
+        let observed = actual.as_array().unwrap();
+        assert_eq!(observed.len(), items.len(), "{label}");
+        assert!(!items.is_empty());
+        return observed
+            .iter()
+            .zip(items)
+            .enumerate()
+            .map(|(i, (a, b))| compare_numbers(&format!("{label}[{i}]"), a, b, atol, rtol))
+            .sum();
+    }
+    let a = actual.as_f64().unwrap();
+    let b = expected.as_f64().unwrap();
+    assert!(
+        a.is_finite() && b.is_finite() && (a - b).abs() <= atol + rtol * b.abs(),
+        "{label}: {a} vs {b}"
+    );
+    1
+}
+
+/// Execute the same study commands as the native and browser model dialogs.
+pub fn phase2() -> u32 {
+    let reference: Value = serde_json::from_slice(fixture!("spreg-phase2.json")).unwrap();
+    let limits: Value = serde_json::from_slice(fixture!("regression-tolerances.json")).unwrap();
+    let limits = &limits["phase2"];
+    assert_eq!(reference["spreg"]["dirty"], false);
+    let mut checks = 0;
+    let mut values = 0;
+    for (sample, raw, adj_bytes) in [
+        (
+            "Chicago",
+            &include_bytes!("../../../../assets/demo/Chicago.geojson")[..],
+            fixture!("chicago-queen-legacy.json"),
+        ),
+        (
+            "Guerry",
+            &include_bytes!("../../../../assets/demo/Guerry.geojson")[..],
+            fixture!("guerry-queen-legacy.json"),
+        ),
+    ] {
+        let ds = Dataset::from_geojson(raw).unwrap();
+        let adj: Value = serde_json::from_slice(adj_bytes).unwrap();
+        let cases = &reference["samples"][sample];
+        assert_eq!(cases["sha256"], adj["sha256"]);
+        for (name, case) in cases["cases"].as_object().unwrap() {
+            let spec = &case["spec"];
+            let result = Spec::parse(spec.clone()).unwrap().run(&ds, None).unwrap();
+            for field in ["model", "x", "y"] {
+                assert_eq!(result[field], spec[field]);
+            }
+            for field in ["n", "df", "names", "instruments"] {
+                assert_eq!(result[field], case[field], "{name}/{field}");
+            }
+            let links = if spec["weights"] == "none" {
+                0
+            } else {
+                adj["neighbors"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|r| r.as_array().unwrap().len())
+                    .sum::<usize>()
+            };
+            assert_eq!(result["links"], links);
+            for (field, expected) in case["numbers"].as_object().unwrap() {
+                let tests;
+                let actual = if field == "first_stage" {
+                    tests = json!(result["diagnostics"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|d| [&d["stat"], &d["p"]])
+                        .collect::<Vec<_>>());
+                    &tests
+                } else {
+                    &result[field]
+                };
+                values += compare_numbers(
+                    &format!("{sample}/{name}/{field}"),
+                    actual,
+                    expected,
+                    limits["atol"].as_f64().unwrap(),
+                    limits["rtol"].as_f64().unwrap(),
+                );
+            }
+            for (i, y) in ds.numeric(spec["y"].as_str().unwrap()).iter().enumerate() {
+                let reconstruct = |a: &str, b: &str| {
+                    result[a][i].as_f64().unwrap() + result[b][i].as_f64().unwrap()
+                };
+                assert!((y - reconstruct("fitted", "pred_error")).abs() < 1e-8);
+                if spec["model"] != "slx" {
+                    assert!((y - reconstruct("predy", "residuals")).abs() < 1e-8);
+                }
+            }
+            checks += 1;
+        }
+    }
+    assert_eq!(values, 4669);
+    checks
+}
+
+#[test]
+fn frozen_phase2() {
+    assert_eq!(phase2(), 14);
+}

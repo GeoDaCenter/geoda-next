@@ -6,6 +6,7 @@ use crate::{dataset::Dataset, weights::Weights};
 #[serde(rename_all = "lowercase")]
 pub enum Model {
     Ols,
+    Slx,
     Lag,
     Error,
 }
@@ -13,13 +14,14 @@ impl Model {
     pub fn parse(value: &str) -> Result<Self, String> {
         match value {
             "ols" => Ok(Self::Ols),
+            "slx" => Ok(Self::Slx),
             "lag" => Ok(Self::Lag),
             "error" => Ok(Self::Error),
-            _ => Err("Choose ols, lag or error".into()),
+            _ => Err("Choose ols, slx, lag or error, or use IvMethod for tsls and gm_lag".into()),
         }
     }
     pub fn is_ml(self) -> bool {
-        self != Self::Ols
+        matches!(self, Self::Lag | Self::Error)
     }
 }
 
@@ -97,17 +99,10 @@ pub(super) fn prepare<'a>(ds: &Dataset, request: &Request<'a>) -> Result<Prepare
     let links = weights
         .map(|w| w.neighbors.iter().map(Vec::len).sum::<usize>())
         .unwrap_or(0);
-    let read = |name: &str| -> Result<Vec<f64>, String> {
-        let col = ds.numeric(name);
-        if col.len() != n || !col.iter().all(|v| v.is_finite()) {
-            return Err(format!("Expected a complete numeric column: {name}"));
-        }
-        Ok(col)
-    };
-    let outcome = read(y)?;
+    let outcome = column(ds, y)?;
     let mut design = vec![vec![1.; n]];
     for col in x {
-        design.push(read(col)?);
+        design.push(column(ds, col)?);
     }
     Ok(Prepared {
         weights,
@@ -117,4 +112,13 @@ pub(super) fn prepare<'a>(ds: &Dataset, request: &Request<'a>) -> Result<Prepare
         outcome,
         design,
     })
+}
+
+pub(super) fn column(ds: &Dataset, name: &str) -> Result<Vec<f64>, String> {
+    let n = ds.keys.len();
+    let col = ds.numeric(name);
+    if col.len() != n || !col.iter().all(|v| v.is_finite()) {
+        return Err(format!("Expected a complete numeric column: {name}"));
+    }
+    Ok(col)
 }

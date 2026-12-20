@@ -3,7 +3,9 @@
 //! Estimation uses deterministic QR and profile scores on both hosts.
 pub mod csr;
 use csr::SparseRows;
+mod extensions;
 mod request;
+pub use extensions::{estimate_iv, estimate_slx, IvEstimates, IvMethod, IvOptions, SlxOptions};
 mod sparse;
 use crate::{
     dataset::Dataset,
@@ -142,9 +144,7 @@ enum Details {
     Variances,
     SpatialOls,
 }
-// QR fit. The first column is constant, including after spatial filtering.
-// Coefficients and standard errors are in the units of the supplied columns.
-fn qr(x: &[Vec<f64>], y: &[f64], details: Details) -> Result<Fit, String> {
+fn coefficients(x: &[Vec<f64>], y: &[f64]) -> Result<(Qr, Vec<f64>, f64), String> {
     let n = y.len();
     let k = x.len();
     debug_assert!(n >= k && x[0][0] != 0. && x[0].iter().all(|v| *v == x[0][0]));
@@ -157,6 +157,14 @@ fn qr(x: &[Vec<f64>], y: &[f64], details: Details) -> Result<Fit, String> {
         |r| dot(r, r),
     )?;
     beta[0] = (beta[0] + mean) / x[0][0];
+    Ok((qr, beta, sse))
+}
+
+// QR fit. The first column is constant, including after spatial filtering.
+// Coefficients and standard errors are in the units of the supplied columns.
+fn qr(x: &[Vec<f64>], y: &[f64], details: Details) -> Result<Fit, String> {
+    let (qr, beta, sse) = coefficients(x, y)?;
+    let k = x.len();
     let residual = minus(y, 1., &linear(x, &beta));
     if !sse.is_finite() || !residual.iter().all(|v| v.is_finite()) {
         return Err("Regression outside supported numeric range".into());
@@ -638,7 +646,7 @@ fn dependence(w: &Weights, y: &[f64], f: &Fit, fitted: &[f64], out: &mut Vec<Val
         ));
     }
 }
-/// Run the three GeoDa regression models on a common complete-case sample.
+/// Run regression with default settings. Use fit_with_options for IV fields.
 /// Reject missing data rather than silently changing the row domain.
 pub fn fit(
     ds: &Dataset,
@@ -647,6 +655,20 @@ pub fn fit(
     y: &str,
     x: &[String],
 ) -> Result<Value, String> {
+    fit_with_options(ds, weights, model, y, x, &Value::Null)
+}
+
+pub fn fit_with_options(
+    ds: &Dataset,
+    weights: Option<&Weights>,
+    model: &str,
+    y: &str,
+    x: &[String],
+    options: &Value,
+) -> Result<Value, String> {
+    if matches!(model, "slx" | "tsls" | "gm_lag") {
+        return extensions::run(ds, weights, model, y, x, options);
+    }
     let request = Request {
         model: Model::parse(model)?,
         weights,
@@ -688,6 +710,26 @@ pub struct Estimates {
 }
 
 pub fn estimate(ds: &Dataset, request: Request<'_>) -> Result<Estimates, String> {
+    if request.model == Model::Slx {
+        return estimate_slx(
+            ds,
+            request.weights.ok_or("SLX requires weights")?,
+            request.y,
+            request.x,
+            &SlxOptions::default(),
+        );
+    }
+    let prepared = request::prepare(ds, &request)?;
+    estimate_design(prepared, request.model, request.y, request.x, request.x)
+}
+
+fn estimate_design(
+    prepared: request::Prepared<'_>,
+    model: Model,
+    y: &str,
+    x: &[String],
+    columns: &[String],
+) -> Result<Estimates, String> {
     let request::Prepared {
         weights,
         n,
@@ -695,8 +737,7 @@ pub fn estimate(ds: &Dataset, request: Request<'_>) -> Result<Estimates, String>
         links,
         design,
         outcome,
-    } = request::prepare(ds, &request)?;
-    let Request { model, x, y, .. } = request;
+    } = prepared;
     let ml = model.is_ml();
     let nf = n as f64;
     let mean = outcome[0] + outcome.iter().map(|v| v - outcome[0]).sum::<f64>() / nf;
@@ -717,7 +758,7 @@ pub fn estimate(ds: &Dataset, request: Request<'_>) -> Result<Estimates, String>
     }
     let mut diagnostics = vec![];
     let mut names = vec!["CONSTANT".to_string()];
-    names.extend_from_slice(x);
+    names.extend_from_slice(columns);
     // GeoDa counts rho as an explanatory variable, lambda as a covariance
     // parameter. This affects AIC, Schwarz criterion and residual df.
     let p = k + usize::from(model == Model::Lag);

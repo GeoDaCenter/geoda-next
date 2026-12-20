@@ -104,7 +104,10 @@ module.exports = async function drive(kind, action, model = 'ols', target) {
     if (reg) await set('#model-y', 'medinc');
     await set('#model-x', ['unemprt']);
     await set('#model-x', ['unemprt', 'lt_high']);
-    if (reg) await set('#model-weights', 'queen');
+    if (model === 'tsls') {
+      await set('#model-yend', ['noveh']);
+      await set('#model-q', ['med_rent']);
+    } else if (reg) await set('#model-weights', 'queen');
     if (cluster) {
       const el = q('#model-k');
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '3');

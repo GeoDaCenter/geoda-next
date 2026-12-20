@@ -11,6 +11,9 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 
 const models = {
   ols: 'Classic',
+  slx: 'Spatially Lagged X (SLX)',
+  tsls: 'Two-Stage Least Squares (TSLS)',
+  gm_lag: 'Spatial Lag · IV (GM_Lag)',
   lag: 'Spatial Lag',
   error: 'Spatial Error',
   kmeans: 'K-Means',
@@ -19,12 +22,16 @@ const models = {
 };
 const titles = {
   ols: 'Ordinary Least Squares Estimation',
+  slx: 'Spatially Lagged X · Ordinary Least Squares',
+  tsls: 'Two-Stage Least Squares',
+  gm_lag: 'Spatial Lag · Spatial Two-Stage Least Squares',
   lag: 'Spatial Lag Model · Maximum Likelihood',
   error: 'Spatial Error Model · Maximum Likelihood',
   kmeans: 'K-Means Clustering',
   kmedians: 'K-Medians Clustering',
   ward: 'Hierarchical Clustering · Ward',
 };
+const statisticLabel = model => ['ols', 'slx'].includes(model) ? 't-Statistic' : 'z-value';
 const choices = {
   none: 'No weights',
   queen: 'Queen contiguity',
@@ -77,11 +84,12 @@ function download(name, body) {
 function tableData(keys, r) {
   const headings = r.labels
     ? ['Key', r.valueName || 'Cluster']
+    : r.model === 'gm_lag' ? ['Key', 'Reduced prediction', 'Structural residual', 'Pred. error', 'Structural prediction']
     : ['Key', 'Predicted', 'Residual', ...(r.pred_error ? ['Pred. error'] : [])];
   const row = (i) =>
     r.labels
       ? [keys[i], r.labels[i]]
-      : [keys[i], r.fitted[i], r.residuals[i], ...(r.pred_error ? [r.pred_error[i]] : [])];
+      : [keys[i], r.fitted[i], r.residuals[i], ...(r.pred_error ? [r.pred_error[i]] : []), ...(r.model === 'gm_lag' ? [r.predy[i]] : [])];
   return { headings, row };
 }
 export function exportCSV(keys, r) {
@@ -143,6 +151,8 @@ function report(name, config, r) {
     if(r.proportion?.length)lines.push('PCA variance shares  '+r.proportion.join(', '));
   } else {
     lines.push('Dependent Variable  ' + y, 'Weights File  ' + choices[weights]);
+    if (r.instruments) lines.push('Instruments  ' + r.instruments.join(', '),
+      'Variance denominator  ' + (r.solver.sig2n_k ? 'n − k' : 'n'));
     summary(r).forEach(([label, v]) => lines.push(label + '  ' + v));
     lines.push(
       '',
@@ -150,7 +160,7 @@ function report(name, config, r) {
         'Variable',
         'Coefficient',
         'Std.Error',
-        model === 'ols' ? 't-Statistic' : 'z-value',
+        statisticLabel(model),
         'Probability',
       ].join('\t')
     );
@@ -171,6 +181,8 @@ function summary(r) {
           ['Between / Total', r.ratio],
         ]
       : [
+          ['Pseudo R²', r.pr2],
+          ['Spatial pseudo R²', r.pr2_e],
           ['R-squared', r.r2],
           ['Adjusted R²', r.adjusted_r2],
           ['Log likelihood', r.loglik],
@@ -213,7 +225,7 @@ function RegressionTables({ result: r }) {
               <th>Variable</th>
               <th>Coefficient</th>
               <th>Std. Error</th>
-              <th>{r.model === 'ols' ? 't-Statistic' : 'z-value'}</th>
+              <th>{statisticLabel(r.model)}</th>
               <th>Probability</th>
             </tr>
           </thead>
@@ -716,9 +728,13 @@ function Output({ data, reportData, onRefit, selected, onSelect, changed, onPrev
       <p>
         {r.labels
           ? config.x.join(', ') + ' · '+ (config.options ? describe(config.options).slice(1).join(' · ') : 'Standardize (Z)')
-          : config.y + ' ~ 1 + ' + config.x.join(' + ') + ' · ' + choices[config.weights]}{' '}
+          : config.y + ' ~ 1 + ' + r.names.slice(1).join(' + ') + ' · ' + choices[config.weights]}{' '}
         · {r.n} observations
       </p>
+      {r.instruments && <p>Instruments · {r.instruments.join(', ')}<br/>
+        Variance denominator · {r.solver.sig2n_k ? 'n − k' : 'n'}
+        {r.model === 'gm_lag' && ' · Predictions use the reduced form. Residuals use the observed spatial lag.'}
+      </p>}
       {methodNote(r) && <p className="md-notice">{methodNote(r)}</p>}
       {changed && <p className="md-notice">Inputs changed. Run to update these results.</p>}
       <div className="md-jump" aria-label="Results">
@@ -810,6 +826,21 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
   const [x, setX] = useState(saved?.fields??startX);
   const [y, setY] = useState(startY);
   const [weights, setWeights] = useState(data.hasWeights ? 'active' : 'none');
+  const [yend, setYend] = useState([]);
+  const [q, setQ] = useState([]);
+  const [slxOrder, setSlxOrder] = useState(1);
+  const [unlagged, setUnlagged] = useState([]);
+  const [instrumentOrder, setInstrumentOrder] = useState(1);
+  const [lagQ, setLagQ] = useState(true);
+  const [adjustVariance, setAdjustVariance] = useState(false);
+  const iv = model === 'tsls' || model === 'gm_lag';
+  const options = model === 'slx' ? {
+    slx_lags: slxOrder, slx_vars: x.map(name => !unlagged.includes(name)),
+  } : iv ? {
+    yend, q, sig2n_k: adjustVariance,
+    ...(model === 'gm_lag' ? {w_lags: instrumentOrder, lag_q: lagQ} : {}),
+  } : undefined;
+  const available = names.filter(name => name !== y && !x.includes(name));
   const [k, setK] = useState(saved?.options.k??(kind === 'ward' ? 2 : median&&sdoh?8:'')),
     [seed, setSeed] = useState(sdoh||median?1:12345);
   const [latest, setLatest] = useState(null),
@@ -817,7 +848,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
     [error, setError] = useState('');
   const selection = useMemo(() => new Set(selected), [selected]);
   const rhs = useRef(null);
-  const config = reg ? { model, y, x, weights } : model==='ward' ? {model,x,k:+k,options:hierarchy} : { model, x, k: +k, seed: +seed,...(partition?{options:partition}:{}) };
+  const config = reg ? { model, y, x, weights: model === 'tsls' ? 'none' : weights, ...(options && {options}) } : model==='ward' ? {model,x,k:+k,options:hierarchy} : { model, x, k: +k, seed: +seed,...(partition?{options:partition}:{}) };
   useEffect(()=>{
     if(!saved)return;
     if(autoRestore(saved,data))execute();
@@ -839,12 +870,25 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
   function choose(next) {
     if (!reg && next !== model) setK(next === 'ward' ? 2 : '');
     setModel(next);
-    if (reg && next !== 'ols' && weights === 'none') setWeights(data.hasWeights ? 'active' : 'queen');
+    if (reg && model !== next) {
+      setYend([]);
+      setQ([]);
+      setAdjustVariance(false);
+      setLagQ(true);
+    }
+    if (reg && !['ols', 'tsls'].includes(next) && weights === 'none') setWeights(data.hasWeights ? 'active' : 'queen');
   }
   function reset() {
     setModel(reg ? 'ols' : kind);
     setHierarchy(hierarchyDefaults(chapter));
     setX(startX);
+    setQ([]);
+    setYend([]);
+    setSlxOrder(1);
+    setUnlagged([]);
+    setInstrumentOrder(1);
+    setLagQ(true);
+    setAdjustVariance(false);
     resetPicker(n=>n+1);
     setY(startY);
     setK(kind === 'ward' ? 2 : median&&sdoh?8:'');
@@ -919,7 +963,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
               <label>
                 {reg ? 'Models' : 'Method'}
                 <select id="model-method" value={model} onChange={(e) => choose(e.target.value)}>
-                  {(reg ? ['ols', 'lag', 'error'] : median ? ['kmedians'] : ['kmeans', 'ward']).map((v) => (
+                  {(reg ? ['ols', 'lag', 'error', 'slx', 'tsls', 'gm_lag'] : median ? ['kmedians'] : ['kmeans', 'ward']).map((v) => (
                     <option key={v} value={v}>
                       {v === 'ols' ? 'Classic (OLS)' : v === 'ward' ? 'Hierarchical · '+(hierarchy.linkage==='ward'?'Ward':describe(hierarchy)[0]) : models[v]}
                     </option>
@@ -934,6 +978,8 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
                     value={y}
                     onChange={(e) => {
                       setY(e.target.value);
+                      setYend(yend.filter(v => v !== e.target.value));
+                      setQ(q.filter(v => v !== e.target.value));
                       setX(x.filter((v) => v !== e.target.value));
                     }}
                   >
@@ -944,7 +990,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
                 </label>
               )}
               <VariablePicker key={pickerKey} id="model-x" title={reg?'Covariates':'Select Cluster Variables'}
-                columns={reg?names.filter(v=>v!==y):names} fields={x} onChange={setX} max={reg?16:32}/>
+                columns={reg?names.filter(v=>v!==y && !q.includes(v) && !yend.includes(v)):names} fields={x} onChange={setX} max={reg?16:32}/>
               <div className="md-tags">
                 {x.map((v, i) => (
                   <span key={v}>
@@ -973,7 +1019,36 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
               </div>
               {reg ? (
                 <>
-                  <label>
+                  {model === 'slx' && x.length > 0 && <>
+                    <strong>Spatially lagged covariates</strong>
+                    {x.map(name => <label key={name} className="md-flag">
+                      <input type="checkbox" checked={!unlagged.includes(name)}
+                        onChange={e => setUnlagged(e.target.checked ? unlagged.filter(v => v !== name) : [...unlagged, name])}/>
+                      {name}
+                    </label>)}
+                  </>}
+                  {iv && <>
+                    <VariablePicker id="model-yend" title={model === 'tsls' ? 'Endogenous variables' : 'Additional endogenous variables'}
+                      columns={available.filter(v => !q.includes(v))} fields={yend} onChange={setYend}
+                      min={model === 'tsls' ? 1 : 0} max={16}/>
+                    <VariablePicker id="model-q" title="Excluded instruments"
+                      columns={available.filter(v => !yend.includes(v))} fields={q} onChange={setQ}
+                      min={model === 'tsls' ? 1 : 0} max={16}/>
+                    <label className="md-flag"><input type="checkbox" checked={adjustVariance}
+                      onChange={e => setAdjustVariance(e.target.checked)}/>Use n − k for residual variance</label>
+                  </>}
+                  {(model === 'slx' || model === 'gm_lag') && <label>
+                    {model === 'slx' ? 'Covariate lag order' : 'Instrument lag order'}
+                    <select id="model-lags" value={model === 'slx' ? slxOrder : instrumentOrder}
+                      onChange={e => (model === 'slx' ? setSlxOrder : setInstrumentOrder)(Number(e.target.value))}>
+                      {[1,2,3,4,5,6,7,8].map(i => <option key={i}>{i}</option>)}
+                    </select>
+                  </label>}
+                  {model === 'gm_lag' && q.length > 0 && <label className="md-flag">
+                    <input type="checkbox" checked={lagQ} onChange={e => setLagQ(e.target.checked)}/>
+                    Also lag excluded instruments
+                  </label>}
+                  {model !== 'tsls' && <label>
                     Weights File
                     <select id="model-weights" value={weights} onChange={(e) => setWeights(e.target.value)}>
                       {Object.entries(choices)
@@ -986,10 +1061,12 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
                           </option>
                         ))}
                     </select>
-                  </label>
+                  </label>}
                   <p>
-                    {model === 'ols'
-                      ? 'Includes a constant. Select weights for spatial diagnostics.'
+                    {model === 'ols' ? 'Includes a constant. Select weights for spatial diagnostics.'
+                      : model === 'slx' ? 'All covariates enter the model. Checked covariates also enter as row-standardized spatial lags.'
+                      : model === 'tsls' ? 'Choose at least one endogenous variable and at least as many excluded instruments.'
+                      : model === 'gm_lag' ? 'The spatial lag of the outcome and instruments from lagged covariates are added automatically. Additional variables are optional.'
                       : 'Maximum likelihood · Symmetric weights with no isolates required.'}
                   </p>
                 </>
@@ -1136,6 +1213,8 @@ const styles = `
 .gdn-models button:disabled{opacity:.5;cursor:default}
 .gdn-models label{font-size:12px;color:#24435b;font-weight:600;display:block}
 .gdn-models .md-options small{font-size:11px}
+.gdn-models .md-options .md-flag{display:flex;gap:7px;align-items:center;margin:12px 0}
+.gdn-models .md-flag input{width:14px;height:14px;margin:0;accent-color:#007672}
 .gdn-models .md-tags,.gdn-models #cluster-legend{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 12px}
 .gdn-models .md-tags span{display:flex;background:#dcf0ed;border-radius:6px;max-width:100%}
 .gdn-models .md-tags button{padding:2px 6px;font-size:12px;color:#076464;background:transparent;border:0;overflow-wrap:anywhere}

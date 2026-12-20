@@ -1,4 +1,4 @@
-// Run the same three Rust estimators and frozen-reference checks in Wasm.
+// Run the same six Rust estimators and frozen-reference checks in Wasm.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -7,4 +7,4 @@ const file = path.join(target, 'wasm32-unknown-unknown/release/examples/regressi
 const moduleBytes = fs.readFileSync(file);
 const instance = new WebAssembly.Instance(new WebAssembly.Module(moduleBytes));
 assert.equal(instance.exports.regression_baseline(), 9, 'one or more OLS / ML Lag / ML Error checks failed');
-console.log('PASS Wasm Chicago and Guerry: OLS, ML Lag and ML Error against GeoDa and spreg');
+console.log('PASS Wasm Chicago and Guerry: 9 classic comparisons, 14 SLX / TSLS / GM_Lag comparisons and ML Error maxima');

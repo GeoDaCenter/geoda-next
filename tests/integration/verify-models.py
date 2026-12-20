@@ -215,8 +215,39 @@ def clustering(result, method, values):
                 matchingPairs=math.comb(N, 2))
 
 
+def verify_phase2(host, values):
+    references = json.loads((REF / "spreg-phase2.json").read_bytes())["samples"]["Chicago"]
+    limits = json.loads((REF / "regression-tolerances.json").read_bytes())["phase2"]
+    require(references["sha256"] == OLD["sha256"], "Phase 2 sample")
+    for model in ("slx", "tsls", "gm_lag"):
+        expected = references["cases"][model]
+        out = host[model]
+        rendered = host["phase2"][model]
+        require(out["names"] == expected["names"] and out.get("instruments") == expected["instruments"],
+                model + " coefficient and instrument names")
+        require([row[0] for row in rendered["coefficients"]] == out["names"], model + " rendered names")
+        for (_, displayed), beta in zip(rendered["coefficients"], out["beta"]):
+            close(model + " rendered beta", displayed, beta, rel=1e-5, absolute=1e-10)
+
+        def check(key, actual, target):
+            if isinstance(target, list):
+                require(isinstance(actual, list) and len(actual) == len(target), key + " shape")
+                for i, (a, b) in enumerate(zip(actual, target)):
+                    check(f"{key}[{i}]", a, b)
+            else:
+                error = abs(number(actual, key) - number(target, key))
+                require(error <= limits["atol"] + limits["rtol"] * abs(target), key)
+                values[key] = actual
+
+        for key, target in expected["numbers"].items():
+            actual = ([[d["stat"], d["p"]] for d in out["diagnostics"]]
+                      if key == "first_stage" else out[key])
+            check(f"{model}.{key}", actual, target)
+
+
 def evaluate(host):
     values = {}
+    verify_phase2(host, values)
     cases = {model: regression(host[model], model, values) for model in ("ols", "lag", "error")}
     for method in ("kmeans", "ward"):
         cases[method] = clustering(host[method], method, values)

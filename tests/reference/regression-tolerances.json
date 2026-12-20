@@ -1,6 +1,7 @@
 {
   "atol": 1e-8,
   "rtol": 1e-6,
+  "phase2": {"atol": 1e-9, "rtol": 1e-8},
   "observation_atol": {"ols": 1e-8, "lag": 0.01, "error": 0.01},
   "classic_atol": {
     "Crm_prs.error.beta[1]": 2e-5,

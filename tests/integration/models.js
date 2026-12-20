@@ -124,10 +124,13 @@ async function run(ctx) {
       q('[data-command="conditional-scatter"]').click();
     }
     const models =
-      kind === 'regression' ? ['ols', 'lag', 'error'] : ['ward', 'kmeans'].includes(kind) ? [kind] : [];
+      kind === 'regression' ? ['ols', 'lag', 'slx', 'tsls', 'gm_lag', 'error'] : ['ward', 'kmeans'].includes(kind) ? [kind] : [];
     for (const model of models) {
-      teaching.lessons[model] = await drive(kind, 'run', model);
-      if (kind === 'regression' && model !== 'error') {
+      // Keep the original classroom witness independent of the new estimators.
+      const extra = ['slx', 'tsls', 'gm_lag'].includes(model);
+      const lessons = extra ? (report.phase2 ??= {}) : teaching.lessons;
+      lessons[model] = await drive(kind, 'run', model);
+      if (kind === 'regression' && !extra && model !== 'error') {
         await drive(kind, 'select');
         report.links[model] = await verify([0], kind);
         q('#CLEAR').click();

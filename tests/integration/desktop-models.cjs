@@ -141,14 +141,17 @@ module.exports = async ({
     );
     report.windows.push(win.id);
     const models =
-      kind === 'regression' ? ['ols', 'lag', 'error'] : ['ward', 'kmeans'].includes(kind) ? [kind] : [];
+      kind === 'regression' ? ['ols', 'lag', 'slx', 'tsls', 'gm_lag', 'error'] : ['ward', 'kmeans'].includes(kind) ? [kind] : [];
     for (const model of models) {
       const start = studyResults.length;
-      teaching.lessons[model] = await inspect(win, kind, 'run', model);
+      // Keep the original classroom witness independent of the new estimators.
+      const extra = ['slx', 'tsls', 'gm_lag'].includes(model);
+      const lessons = extra ? (report.phase2 ??= {}) : teaching.lessons;
+      lessons[model] = await inspect(win, kind, 'run', model);
       assert.equal(studyResults.length, start + 1);
       report[model] = studyResults.at(-1).result;
       await capture(win, model);
-      if (kind === 'regression' && model !== 'error') {
+      if (kind === 'regression' && !extra && model !== 'error') {
         await inspect(win, kind, 'select');
         report.links[model] = await verify([0], kind, win);
         await click('CLEAR');
