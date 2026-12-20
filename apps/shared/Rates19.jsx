@@ -72,29 +72,32 @@ function CompareRates({data,kind,fields,result,onSelect,selected,mode}){
     </table>
   </details>;
 }
-export function RateResult({data,kind,fields,result,run,children,switchRate,rawOptions,weightNames,...selection}){
+export function RateResult({referenceRate,setReferenceRate,data,kind,fields,result,run,children,switchRate,rawOptions,weightNames,...selection}){
   const [name,setName]=useState(rateFields[kind]);
   const local=kind==='spatialrate'||kind==='spatialeb';
-  const start=kind==='spatialeb'?'eb':'rate';
+  const start=referenceRate||(kind==='spatialeb'?'eb':'rate');
   const [source,setSource]=useState(start);
   const [rawName,setRawName]=useState(rateFields[start]);
   function choose(next){
-    setRaw(null);setBoth(false);setMessage('');setSource(next);
+    setReferenceRate('');setRaw(null);setBoth(false);setMessage('');setSource(next);
     setRawName(rateFields[next]|| (kind==='spatialrate'?'R_SPAT_RT2':'R_SP_EBS2'));
   }
   const [raw,setRaw]=useState(null);
   const [saveBoth,setBoth]=useState(false);
   const pairable=['risk','eb'].includes(kind)&&data.geometry.some(g=>g?.type==='Point'||g?.type==='MultiPolygon');
+  React.useEffect(()=>{
+    if(referenceRate)togglePair();
+  },[]);
   async function togglePair(){
     if(busy)return;
     setMessage('');
-    if(raw){setRaw(null);setBoth(false);return;}
+    if(raw){setReferenceRate('');setRaw(null);setBoth(false);return;}
     setBusy(true);
     try {
       const answer=await run(comparisonSpec124(source,kind,fields,rawOptions));
       if(answer.values.length!==data.keys.length)throw Error('Row count changed');
-      setRaw(answer);
-    }catch(e){setMessage(e.message)}
+      setRaw(answer);setReferenceRate(source);
+    }catch(e){setReferenceRate('');setMessage(e.message)}
     finally{setBusy(false)}
   }
   const [message,setMessage]=useState('');
@@ -117,7 +120,7 @@ export function RateResult({data,kind,fields,result,run,children,switchRate,rawO
     finally{ setBusy(false); }
   }
   function context(e){
-    e.preventDefault();
+    e.preventDefault();e.stopPropagation();
     setAt({left:Math.max(4,Math.min(e.clientX,window.innerWidth-228)),top:Math.max(4,Math.min(e.clientY,window.innerHeight-250))});
   }
   return <>
@@ -130,7 +133,7 @@ export function RateResult({data,kind,fields,result,run,children,switchRate,rawO
       {local&&<PairControls124 {...{weightNames,kind,source,choose,busy}} current={result.weightsName}
         reset={togglePair} compare={!!raw}/>}
       {pairable&&<button type="button" data-compare64="" disabled={busy} aria-pressed={!!raw} onClick={togglePair}>
-        {raw?'Single Map':'Compare with Raw Rate'}
+        {raw?'End Comparison':'Compare with Raw Rate'}
       </button>}
       <input ref={input} style={{width:120,marginTop:0}} data-rate-field="" aria-label="New rate field" value={name}
         onChange={e=>{setName(e.target.value);setMessage('')}} disabled={busy}/>

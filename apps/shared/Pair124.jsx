@@ -1,5 +1,5 @@
 import React,{useMemo} from 'react';
-import {Band64,pairStyle64} from './RatePair64.jsx';
+import {Band64,pairStyle64,ReferenceRate} from './RatePair64.jsx';
 import {compare124} from './rates124.mjs';
 import {rateTools} from './rates19.cjs';
 import methods from './category18.json';
@@ -17,7 +17,7 @@ export function PairControls124({weightNames=[],kind,source,choose,current,busy,
       </select>
     </label>
     <button type="button" data-compare124="" disabled={busy} aria-pressed={compare} onClick={reset}>
-      {compare?'Single Map':'Compare Maps'}
+      {compare?'End Comparison':'Compare Maps'}
     </button>
   </>;
 }
@@ -41,11 +41,12 @@ export function Pair124({raw,kind,source,result,classification,selected,onSelect
         onClick={e=>onSelect(added,mode(e))}>New upper outliers · {added.length}</button>}
     </div>
     <div className="pair64">
-      {[[raw,left],[result,right]].map(([map,title],index)=><section key={index} data-side124={index} aria-label={title}>
-        <h3>{title} <small>· {methods[classification]||'Quantile'}</small></h3>
-        {React.cloneElement(children,{result:map})}
-        <Band64 result={map} {...{selected,onSelect,mode,label}}/>
-      </section>)}
+      <ReferenceRate title={left+' · '+(methods[classification]||'Quantile')} raw={raw} spatial>{children}</ReferenceRate>
+      <section data-side124="1" aria-label={right}>
+        <h3>{right} <small>· {methods[classification]||'Quantile'}</small></h3>
+        {children}
+        <Band64 {...{result,selected,onSelect,mode,label}}/>
+      </section>
     </div>
     {!!transitions.length&&<details data-transitions124="" style={{marginTop:8}}>
       <summary style={{cursor:'pointer'}}>Changes from {left} to {right}</summary>

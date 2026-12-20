@@ -1,4 +1,5 @@
 import React from 'react';
+import {MapWindow} from './MapWindow.jsx';
 import methods from './category18.json';
 
 export const pairStyle64=`
@@ -30,8 +31,13 @@ export function Band64({result,selected,onSelect,mode,label}){
   </div>
 }
 
-// Use the same linked SVG and key space on both sides. Keep separate breaks,
-// including GeoDa's empty quantile categories when many observations tie.
+// Both windows share the layer selection. Only geometry, identifiers and
+// the reference result cross the renderer boundary.
+export function ReferenceRate({title,raw,children,spatial=false}){
+  const {data,fields}=children.props;
+  return <MapWindow role="referenceRate" track={[title,raw,data.geometry]}
+    model={{renderer:'rate',keys:data.keys,geometry:data.geometry,fields,title,result:raw,spatial}}/>;
+}
 export function RatePair64({raw,kind,classification,result,selected,onSelect,mode,children,label}){
   const risk=kind==='risk';
   const ordered=React.useMemo(()=>risk?[]:result.values.slice().sort((a,b)=>a-b),[result,risk]);
@@ -48,13 +54,12 @@ export function RatePair64({raw,kind,classification,result,selected,onSelect,mod
       </button>
     </div>
     <div className="pair64">
-      {[[raw,'Raw Rate',heading],[result,risk?'Excess Risk':'Empirical Bayes',risk?'Relative risk':heading]].map(([map,title,type],index)=>
-        <section key={title} data-side64={index} aria-label={title}>
-          <h3>{title} <small>· {type}</small></h3>
-          {React.cloneElement(children,{result:map})}
-          <Band64 result={map} {...{selected,onSelect,mode,label}}/>
-        </section>
-      )}
+      <ReferenceRate title={'Raw Rate · '+heading} raw={raw}>{children}</ReferenceRate>
+      <section data-side64="1">
+        <h3>{risk?'Excess Risk':'Empirical Bayes'} <small>· {risk?'Relative risk':heading}</small></h3>
+        {children}
+        <Band64 {...{result,selected,onSelect,mode,label}}/>
+      </section>
     </div>
   </div>
 }

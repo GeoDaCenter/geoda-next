@@ -56,8 +56,8 @@ function Difference({pair,selected,onSelect}){
 
 // Compute the second histogram on demand, sharing only the selection.
 // Previewing a second rule must not change the project's active weights.
-export function Histograms108({Chart,query,result,selected,onSelect,onPreview,onCancel,save}){
-  const [compare,set]=useState(null),[stats,show]=useState(false);
+export function Histograms108({Chart,query,result,selected,onSelect,onPreview,onCancel,stats,show,axes,barColor,intervals,context}){
+  const [compare,set]=useState(null);
   const {entry}=result;
   const paired=compare?.base===result;
   const other=paired?compare.other:null;
@@ -86,7 +86,7 @@ export function Histograms108({Chart,query,result,selected,onSelect,onPreview,on
       {graphs.map(graph=><div key={graph.entry.kind} data-chart108={graph.entry.kind}
         style={{display:'flex',flexDirection:'column',minWidth:0,marginBottom:3,gap:4}}>
         {other&&<b>{label(graph.entry.kind)} · {graph===result?'current':'comparison'}</b>}
-        <Chart {...{selected,onSelect,onPreview,onCancel}} result={graph} save={()=>save(graph)}/>
+        <Chart {...{selected,onSelect,onPreview,onCancel,axes,barColor,intervals,context}} result={graph}/>
         {stats&&<Stats result={graph} onSelect={onSelect}/>}
       </div>)}
     </div>

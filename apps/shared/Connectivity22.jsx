@@ -3,7 +3,7 @@ import {Histograms108} from './Histograms108.jsx';
 import {LinkRange} from './WeightLab35.jsx';
 import {useBrush,useMapBrush} from './Brush.jsx';
 
-export function histogram(rows){
+export function histogram(rows,intervals=0){
   const groups=new Map();
   rows.forEach((a,i)=>{
     if(!groups.has(a.length))groups.set(a.length,[]);
@@ -13,8 +13,16 @@ export function histogram(rows){
   const lo=degrees[0],hi=degrees.at(-1);
   // Retain interior empty bins. A single very high-degree row should
   // not force thousands of empty SVG rectangles into the document.
-  const bins=hi-lo<=120?Array.from({length:hi-lo+1},(_,i)=>i+lo):degrees;
-  const max=Math.max(1,...degrees.map(n=>groups.get(n).length));
+  // Group complete degrees. Never split a tie across two bins.
+  const n=Math.min(intervals,hi-lo+1);
+  const bins=n?Array.from({length:n},(_,i)=>{
+    const a=lo+Math.floor(i*(hi-lo+1)/n);
+    const b=lo+Math.floor((i+1)*(hi-lo+1)/n)-1;
+    const label=a===b?a:a+'–'+b;
+    if(a!==b)groups.set(label,degrees.filter(d=>d>=a&&d<=b).flatMap(d=>groups.get(d)));
+    return label;
+  }):hi-lo<=120?Array.from({length:hi-lo+1},(_,i)=>i+lo):degrees;
+  const max=Math.max(1,...bins.map(n=>groups.get(n)?.length||0));
   const step=510/bins.length;
   return bins.map((degree,i)=>{
     const slots=groups.get(degree)||[];
@@ -23,15 +31,15 @@ export function histogram(rows){
   });
 }
 
-function Histogram({result,selected,onSelect,onPreview,onCancel,save}){
-  const bars=useMemo(()=>histogram(result.matrix.neighbors),[result]);
+function Histogram({result,selected,onSelect,onPreview,onCancel,axes,barColor,intervals,context}){
+  const bars=useMemo(()=>histogram(result.matrix.neighbors,intervals),[result,intervals]);
   const active=new Set(selected);
   const brush=useBrush(bars,([a,b,c,d])=>bars.flatMap(({x,y,w,slots})=>a<=x+w&&c>=x&&d>=y&&b<=274?slots:[]),
     {onSelect,onPreview,onCancel},(_,slot)=>bars[slot]?.slots||[]);
   return <svg {...brush.bind} className="wm-chart" viewBox="0 0 564 325" aria-label="Connectivity Histogram"
-      onContextMenu={e=>{brush.bind.onContextMenu(e);save()}}>
-    <text x={34} y={18}>Frequency</text>
-    <line x1={35} x2={548} y1={274} y2={274} stroke="#557287"/>
+      onContextMenu={e=>{brush.bind.onContextMenu(e);context(result)}}>
+    {axes&&<><text x={34} y={18}>Frequency</text>
+    <line x1={35} x2={548} y1={274} y2={274} stroke="#557287"/></>}
     {bars.map(({degree,x,y,w,h,slots},i)=>{
       const count=slots.filter(i=>active.has(i)).length;
       const gap=Math.min(w*.1,2);
@@ -42,16 +50,16 @@ function Histogram({result,selected,onSelect,onPreview,onCancel,save}){
             if(e.key!==' '&&e.key!=='Enter')return;
             e.preventDefault();
             onSelect(slots,e.shiftKey?'add':e.altKey?'subtract':e.metaKey||e.ctrlKey?'toggle':'replace');
-          }} x={x+gap} y={y} width={w-gap*2} height={h} fill="#287390">
+          }} x={x+gap} y={y} width={w-gap*2} height={h} fill={barColor}>
           <title>{degree} neighbors · {count} selected of {slots.length}</title>
         </rect>
         {count>0&&<rect pointerEvents="none" x={x+gap} y={274-h*count/slots.length}
           width={w-gap*2} height={h*count/slots.length} fill="#f4651c"/>}
         {w>20&&<text x={x+w/2} y={y-6} textAnchor="middle">{count?count+'/':''}{slots.length}</text>}
-        {i%Math.max(1,Math.ceil(26/w))===0&&<text x={x+w/2} y={291} textAnchor="middle">{degree}</text>}
+        {axes&&i%Math.max(1,Math.ceil((intervals?51:26)/w))===0&&<text x={x+w/2} y={291} textAnchor="middle">{degree}</text>}
       </g>;
     })}
-    <text x={282} y={317} textAnchor="middle">Number of neighbors</text>
+    {axes&&<text x={282} y={317} textAnchor="middle">Number of neighbors</text>}
     {brush.overlay}
   </svg>;
 }

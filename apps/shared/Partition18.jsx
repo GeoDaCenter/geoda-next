@@ -7,8 +7,8 @@ import {transforms,distances} from './Hierarchy18.jsx';
 
 // Actual GeoDa sample names for the 16 SDOH indicators in Vol. 2 §6.3.
 export const sdohFields='EP_MINRTY Ovr6514P EP_AGE17 EP_DISABL EP_NOHSDP EP_LIMENG EP_SNGPNT Pov14 EP_PCI Unemp14 EP_UNINSUR EP_CROWD EP_NOVEH ChldPvt14 HealthLit FORCLRISK'.split(' ');
-export const partitionDefaults=chapter=>({components:chapter?4:0,transform:'zscore',init:'kmeans++',
-  distance:'euclidean',starts:150,iterations:1000,bound:0,boundField:'',elbow:false});
+import {partitionDefaults} from './clusterViews.cjs';
+export {partitionDefaults};
 export const populationFloor=values=>Math.floor(values.reduce((s,v)=>s+v,0)/10);
 export function PartitionSettings({median,settings,change,names,data,fields,k}){
   const opts=settings||partitionDefaults(false);
@@ -48,6 +48,8 @@ export function PartitionSettings({median,settings,change,names,data,fields,k}){
       </select>
       {numeric('bound','Minimum Sum',Number.EPSILON,undefined,'any')}
     </>}
+    <details className="partition-extra" open={!!(opts.explain||opts.elbow||opts.inspectStarts)}>
+      <summary>{median?'Diagnostics':'Elbow plot and diagnostics'}</summary>
     {!median && <div><input type="checkbox" aria-label="Elbow plot" checked={opts.elbow} style={checkStyle}
       disabled={!!opts.explain || !!opts.boundField || data.keys.length>5000} onChange={e=>update({elbow:e.target.checked,inspectStarts:false})}/>Elbow plot · k = 1–{Math.min(20,data.keys.length)}</div>}
     {!median&&data.keys.length<=32&&<RelocationSettings {...{opts,update,k}} keys={data.keys}/>}
@@ -70,6 +72,7 @@ export function PartitionSettings({median,settings,change,names,data,fields,k}){
     </>}
     {settings&&!opts.explain && <p>Seed is the first restart index. To reproduce GeoDa’s seeded dialog, start at 1.</p>}
     {!settings && <p>Using the original fast KMeans++ profile. Edit any setting above to use the configurable GeoDa search.</p>}
+    </details>
   </section>
 }
 
@@ -77,7 +80,12 @@ export function moveCluster(r,from,to){
   if(from===to || from<0 || to<0 || from>=r.k || to>=r.k)return r;
   const order=r.sizes.map((_,i)=>i);
   order.splice(to,0,order.splice(from,1)[0]);
-  const updated={...r,labels:r.labels.map(i=>order.indexOf(i-1)+1)};
+  return orderClusters(r,order);
+}
+
+export function orderClusters(r,order){
+  if(!order)return r;
+  const updated={...r,clusterOrder:order.map(i=>r.clusterOrder?.[i]??i),labels:r.labels.map(i=>order.indexOf(i-1)+1)};
   for (const key of ['sizes','centers','groups','boundSums'])
     if(r[key]) updated[key]=order.map(i=>r[key][i]);
   if(r.distances)updated.distances={...r.distances,groups:order.map(i=>r.distances.groups[i])};

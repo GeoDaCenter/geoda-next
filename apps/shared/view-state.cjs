@@ -1,6 +1,8 @@
 // Data-only allowlist for a portable set of independently linked windows.
 // Never replay commands or external resources from a project file.
 const {checkedRegression}=require('./regression-view.cjs');
+const {methods:studies,analysisOptions:studyOptions,autoAnalysis}=require('./analysisViews.cjs');
+const {partitions,partitionOptions,automaticPartition}=require('./clusterViews.cjs');
 const {placements}=require('./map-windows.cjs');
 const onlineThemes=require('./baseStyles.json');
 const baseSources=['none','earth','atlas','maplibre',...Object.keys(onlineThemes)];
@@ -8,11 +10,12 @@ const themes=require('./category18.json');
 const facets=require('./conditional.json');
 const localFields={lisa26:1,localBi:2,gearyMulti:-1};
 const localMaps=Object.keys(localFields);
-const counts={regression:-1,neighborMatch:-1,bubble:-1,pcp:-1,'3d':3,matrix:-1,conditional:-1,SCATTER:2,HISTOGRAM:1,box:1,compare:2,mapView:1,ward:null,dbscan30:null,hdbscan30:null,heat30:null,...localFields};
+const counts={...Object.fromEntries(studies.map(k=>[k,-1])),regression:-1,neighborMatch:-1,bubble:-1,pcp:-1,'3d':3,matrix:-1,conditional:-1,SCATTER:2,HISTOGRAM:1,box:1,compare:2,mapView:1,weights22:-1,kmeans:null,kmedians:null,ward:null,dbscan30:null,hdbscan30:null,heat30:null,...localFields};
 const styles=['','box15','box30','quartiles','geoquantile','sextiles','octiles','geoequal','geojenks','stddev','percentile'];
 // Restore only typed inputs to the local algorithms, never serialized
 // results, arbitrary model names, output field writes or executable actions.
 function analysisOptions(kind,fields,o){
+  if(partitions.includes(kind))return partitionOptions(kind,fields,o);
   const ward=kind==='ward',heat=kind==='heat30',hdb=kind==='hdbscan30';
   if(fields.length>128||new Set(fields).size!==fields.length)return null;
   if(!['zscore','mad','raw','range','adjust','demean'].includes(o.transform)||
@@ -63,12 +66,12 @@ function analysisOptions(kind,fields,o){
   if(Number.isFinite(o.opacity)&&o.opacity>=0&&o.opacity<=1)settings.opacity=o.opacity;
   return settings;
 }
-const relatedFields=['colorField','group','coreField','reference','secondReference','horizontalField','verticalField','compareField','compareSecond'];
+const relatedFields=['boundField','colorField','group','coreField','reference','secondReference','horizontalField','verticalField','compareField','compareSecond'];
 function viewFields(v){
   return [...new Set([...v.fields,...relatedFields.map(k=>v.options?.[k])].filter(Boolean))];
 }
 function autoRestore(view,data){
-  return !!view&&data.keys.length<=1000&&view.fields.length<=32&&
+  return !!view&&automaticPartition(view,data.keys.length)&&(!studies.includes(view.kind)||autoAnalysis(view.kind,view.options,data.keys.length))&&data.keys.length<=1000&&view.fields.length<=32&&
     viewFields(view).every(f=>Object.hasOwn(data.columns,f));
 }
 // Conditional fields follow the original dialog: active cell variables,
@@ -275,6 +278,14 @@ function viewState(kind,fields,options={},rect){
      fields.some(f=>typeof f!=='string'||!f||f.length>1024)||!options||typeof options!=='object')return null;
   const view={kind,fields,options:counts[kind]===null?analysisOptions(kind,fields,options):{}};
   if(kind==='regression')view.options=checkedRegression(fields,options);
+  if(studies.includes(kind))view.options=studyOptions(kind,fields,options);
+  if(kind==='weights22'){
+    const {connectivity='histogram',axes=true,statistics=false,intervals=0,barColor='#287390'}=options;
+    if(fields.length||!['histogram','map','graph'].includes(connectivity)||typeof axes!=='boolean'||
+      typeof statistics!=='boolean'||typeof barColor!=='string'||!/^#[0-9a-f]{6}$/i.test(barColor)||
+      !Number.isInteger(intervals)||intervals<0||intervals===1||intervals>30)return null;
+    view.options={connectivity,axes,statistics,intervals,barColor};
+  }
   if(kind==='neighborMatch')view.options=matchOptions(fields,options);
   if((kind==='matrix'||kind==='gearyMulti')&&(fields.length<2||fields.length>32||new Set(fields).size!==fields.length))return null;
   if(localMaps.includes(kind)){
@@ -380,11 +391,41 @@ function studyWidth(kind,normal){
   if(kind==='mapView')return 360;
   return [...multiKinds,'conditional','matrix','HISTOGRAM','SCATTER','box'].includes(kind)?560:normal;
 }
-// Reflow only a single non-overlapping row saved on a wider display.
-// Preserve stacking, window identities, deliberate overlaps and exact bounds
-// whenever the original arrangement fits.
+// Preserve intentional layering. Only resize rows that form a tiled grid.
+// The original array order doubles as the window stacking order.
 function fitComparisonRow(views,area,normal){
   if(views.length<2||views.some(v=>!v.rect))return views;
+  const bands=[];
+  for(const item of views.map((v,i)=>({v,i})).sort((a,b)=>a.v.rect.y-b.v.rect.y)){
+    const {y,height}=item.v.rect;
+    const last=bands.at(-1);
+    if(!last||y>=last.bottom)bands.push({top:y,bottom:y+height,items:[item]});
+    else last.items.push(item);
+  }
+  if(bands.length===1)return fitOneRow(views,area,normal);
+  for(const {top,bottom,items} of bands){
+    let end=-Infinity,min=0;
+    for(const {v:{kind,rect:r}} of items.sort((a,b)=>a.v.rect.x-b.v.rect.x)){
+      if(r.y!==top||r.y+r.height!==bottom||r.x<end)return views;
+      end=r.x+r.width;
+      min+=studyWidth(kind,normal);
+    }
+    if(min>area.width)return views;
+  }
+  const resize=bands.at(-1).bottom>area.height;
+  const spare=area.height-440*bands.length;
+  if(resize&&spare<0)return views;
+  const top=Math.min(area.top??0,Math.max(0,spare-4*(bands.length+1)));
+  const gap=Math.min(10,Math.floor((spare-top)/(bands.length+1)));
+  const height=Math.floor((area.height-top-(bands.length+1)*gap)/bands.length);
+  const fitted=views.slice();
+  bands.forEach(({items},j)=>{
+    const row=items.map(({v})=>resize?{...v,rect:{...v.rect,y:top+gap+j*(height+gap),height}}:v);
+    fitOneRow(row,area,normal).forEach((v,i)=>{fitted[items[i].i]=v});
+  });
+  return fitted.every((v,i)=>v===views[i])?views:fitted;
+}
+function fitOneRow(views,area,normal){
   const row=views.map(({kind,rect},i)=>({i,...rect,min:studyWidth(kind,normal)})).sort((a,b)=>a.x-b.x);
   if(row.some((v,i)=>i&&row[i-1].x+row[i-1].width>v.x)||
      Math.max(...row.map(r=>r.y))>=Math.min(...row.map(r=>r.y+r.height)))return views;

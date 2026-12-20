@@ -1,4 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
+import {WindowFrame} from './WindowFrame.jsx';
 import {Connectivity22} from './Connectivity22.jsx';
 import {Distance22} from './Distance22.jsx';
 import {Advanced22} from './Advanced22.jsx';
@@ -44,7 +45,7 @@ function Properties({entry,matrix,epsg}){
   </dl>;
 }
 
-export function Weights22({data,names=[],active,theme,initialFacet,onClose,run,selected,onSelect,onPreview,onCancel,onStatistics}){
+export function Weights22({view:savedView,record,data,names=[],active,theme,initialFacet,onClose,run,selected,onSelect,onPreview,onCancel,onStatistics}){
   const thematic=initialFacet==='connectivity';
   const [kind,setKind]=useState('queen'),[params,setParams]=useState({});
   const [id,setId]=useState(['code7','mun','ID','id'].find(c=>data.fields.includes(c))||'__geoda_id');
@@ -53,7 +54,13 @@ export function Weights22({data,names=[],active,theme,initialFacet,onClose,run,s
   const [addId,setAddId]=useState(false);
   const [warning,setWarning]=useState(null);
   const [field,setField]=useState('NUM_NBRS');
-  const [view,setView]=useState(thematic?'map':'histogram');
+  const settings=savedView?.options;
+  const [view,setView]=useState(settings?.connectivity??(thematic?'map':'histogram'));
+  const [stats,showStats]=useState(settings?.statistics??false);
+  const [axes,showAxes]=useState(settings?.axes??true);
+  const [barColor,setColor]=useState(settings?.barColor??'#287390');
+  const [intervals,setIntervals]=useState(settings?.intervals??0);
+  const [target,context]=useState(null);
   const [creating,create]=useState(!active);
   const [result,setResult]=useState(null);
   const [preview,showPreview]=useState(false);
@@ -176,19 +183,54 @@ export function Weights22({data,names=[],active,theme,initialFacet,onClose,run,s
   const point=data.geometry.some(g=>g?.type==='Point');
   const contig=kind==='queen'||kind==='rook';
   const count=(save?.matrix||result?.matrix)?.neighbors.map(row=>row.length);
-  return <div className="wm22" data-active={active||''} data-weights={text||''} data-preview={preview}>
-    <style>{style}</style>
-    <header>
-      <strong>Weights Manager</strong>
-      <small>{data.name} · {display(data.keys.length)} observations</small>
+  useEffect(()=>{
+    if(result&&active&&text===active&&!preview)record?.([],{connectivity:view,statistics:stats,axes,barColor,intervals},
+      {matrix:active,islands:result.entry.summary.islands,links:result.entry.summary.links});
+    else if(!active||preview)record?.(null,null);
+  },[view,stats,axes,intervals,barColor,active,result,preview]);
+  const graph=target||result;
+  const isolates=graph?.matrix.neighbors.flatMap((row,i)=>row.some(j=>j!==i)?[]:[i])??[];
+  const connectivity=<>
+    {Object.entries(views).map(([v,label])=><button data-connectivity={v} aria-pressed={v===view} key={v}
+      onClick={()=>setView(v)}>Connectivity {label}</button>)}
+  </>;
+  return <WindowFrame className="wm22" data-active={active||''} data-weights={text||''} data-preview={preview}
+    heading={'Weights Manager · '+data.name} count={selected.length} onClose={onClose} locked={busy||!!warning||!!file}
+    onContextMenuCapture={()=>context(null)} onKeyDownCapture={e=>{if(e.key==='F10'||e.key==='ContextMenu')context(null)}}
+    onClickCapture={e=>{if(e.target.closest('[data-lisa-trigger]'))context(null)}}
+    shortcuts={<>
       <button id="weights22-new" onClick={()=>{create(true);setError('')}} disabled={busy}>Create…</button>
       <button id="weights22-load" onClick={()=>input.current.click()} disabled={busy}>Load…</button>
-      <input ref={input} hidden type="file" accept=".gal,.gwt,.kwt" onChange={e=>{load(e.target.files[0]);e.target.value=''}}/>
+    </>}
+    actions={<>
+      {graph&&<>
+        <button data-save-connectivity="" onClick={()=>{setSave(graph);requestAnimationFrame(()=>input.current?.parentElement.querySelector('#weights22-count-field')?.focus())}}>Save Connectivity to Table…</button>
+        <button disabled={!isolates.length} onClick={()=>onSelect(isolates,'replace')}>Select Neighborless Observations ({isolates.length})</button>
+        <button disabled={!selected.length} onClick={()=>onSelect([],'replace')}>Clear Selection</button>
+        <hr/>
+      </>}
       <button id="weights32-view" disabled={busy||!active||text!==active||preview} onClick={viewFile}>View File…</button>
       <button disabled={!active||busy} id="weights22-download" onClick={download}>Save As…</button>
       <button disabled={!active||busy} id="weights22-remove" onClick={()=>handle('remove',{action:'remove',name:active})}>Remove</button>
-      <button onClick={onClose} aria-label="Close Weights Manager">×</button>
-    </header>
+    </>}
+    pages={{
+      'Choose Intervals':result&&view==='histogram'&&<>
+        <label>Intervals<select aria-label="Connectivity intervals" value={intervals} onChange={e=>setIntervals(+e.target.value)}>
+          <option value={0}>One per count</option>
+          {Array.from({length:29},(_,i)=><option key={i} value={i+2}>{i+2}</option>)}
+        </select></label>
+        <small>Neighbor counts are integers. Each bin contains at least one possible count.</small>
+      </>,
+      View:result&&<>{connectivity}
+        {view==='histogram'&&<>
+          <label><input type="checkbox" checked={stats} onChange={e=>showStats(e.target.checked)}/> Display Statistics</label>
+          <label><input type="checkbox" checked={axes} onChange={e=>showAxes(e.target.checked)}/> Show Axes</label>
+        </>}
+      </>,
+      Color:result&&view==='histogram'&&<label>Bar Color<input type="color" value={barColor} onChange={e=>setColor(e.target.value)}/></label>
+    }}>
+    <style>{style}</style>
+    <input ref={input} hidden type="file" accept=".gal,.gwt,.kwt" onChange={e=>{load(e.target.files[0]);e.target.value=''}}/>
     {error&&<div role="alert">{error}</div>}
     {warning&&<Threshold120 warning={warning} epsg={data.epsg} onClose={()=>setWarning(null)}
       onCreate={()=>{setWarning(null);handle('create',warning.edit)}}/>}
@@ -277,7 +319,7 @@ export function Weights22({data,names=[],active,theme,initialFacet,onClose,run,s
           </div>
           <Isolates {...{result,onSelect}}/>
           {view==='graph'&&result.entry.kind==='distance'&&<Components120 key={text} {...{result,selected,onSelect}}/>}
-          <Connectivity22 key={text+view} {...{view,data,result,selected,onSelect,onPreview,onCancel}}
+          <Connectivity22 key={text+view} {...{view,data,result,selected,onSelect,onPreview,onCancel,stats,show:showStats,axes,barColor,intervals,context}}
             query={!point?query:null} save={graph=>setSave(graph||true)}/>
           <div className="wm-row">
             <button id="weights22-save" onClick={()=>setSave(!save)}>Save Connectivity to Table…</button>
@@ -292,15 +334,20 @@ export function Weights22({data,names=[],active,theme,initialFacet,onClose,run,s
         </>}
       </main>
     </div>
-  </div>;
+  </WindowFrame>;
 }
 
 const style=`
 .wm22{height:100%;display:flex;flex-direction:column;gap:10px;padding:12px;background:#f4f7fa;color:#233e57;font:13px/1.45 system-ui;box-sizing:border-box;overflow:auto}
 .wm22 *{box-sizing:border-box}.wm22 small{font:12px/1.45 system-ui;color:#4a6379}
-.wm22>header,.wm22 .wm-row,.wm22 .wm-tabs,.wm22 .wm-tools,.wm22 label{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-.wm22>header{padding:0 0 10px;background:transparent;height:auto;border-bottom:1px solid #d4dfe8}
-.wm22>header strong{font:650 16px system-ui;color:#163e60}.wm22>header small,.wm22 .wm-row small{margin-right:auto}
+.wm22 .wm-row,.wm22 .wm-tabs,.wm22 .wm-tools,.wm22 label{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.wm22 .wm-row small{margin-right:auto}
+.wm22{container-type:inline-size}
+@container (max-width:615px){
+  .wm22 .wm-body{grid-template-columns:minmax(0,1fr)!important;display:block!important}
+  .wm22 .wm-options{margin-bottom:8px}
+  .wm22 .study-count{display:none}
+}
 .wm22 .wm-row b{overflow-wrap:anywhere}
 .wm22 button,.wm22 input:not([type=checkbox]):not([type=radio]),.wm22 select{font:inherit;color:inherit;border-radius:5px;border:1px solid #c0d0de;background:white;min-height:28px;padding:3px 7px;max-width:100%}
 .wm22 button:enabled{cursor:pointer}.wm22 button:enabled:hover{border-color:#27768d;background:#e4f3f6;color:#12466b}

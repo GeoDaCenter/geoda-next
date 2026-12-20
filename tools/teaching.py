@@ -75,6 +75,9 @@ def package(out, *, occluded=False, nyc_geojson=None):
         kinds = registry["geoda_view_open"]["properties"]["kind"]["enum"]
         require({"3d", "bubble", "pcp", "matrix", "conditional", "mapView", "hdbscan30"}.issubset(kinds),
                 "Incomplete plot catalog")
+        require({"geoda_weights", "geoda_connectivity", "geoda_analysis_rows", "geoda_cluster_rows"} <= registry.keys()
+                and {"kmeans", "kmedians", "pam", "spectral", "pca", "tsne", "mds", "rate",
+                     "risk", "eb", "spatialrate", "spatialeb"} <= set(kinds), "Missing study tools")
         palette = next(t for t in tools if t["name"] == "geoda_map_palette")
         schemes = palette["inputSchema"]["properties"]["preset"]["enum"]
         require(len(set(schemes)) == 24, "Incomplete desktop MCP palette catalog")
@@ -88,6 +91,10 @@ def package(out, *, occluded=False, nyc_geojson=None):
                       webBuild=offline["initial"], palettes=schemes,
                       chicagoSHA256=digest(stage/"Chicago.gda"), chicago=offline["chicago"],
                       requiresUnoccludedWindows=not occluded, stressTested=False)
+        lesson = Path(work)/"guerry"
+        subprocess.run(["node", "tests/integration/teaching-project.cjs", lesson], check=True, cwd=ROOT)
+        shutil.copyfile(lesson/"Guerry-Teaching.gda", stage/"Guerry-Teaching.gda")
+        record.update(guerryTeachingSHA256=digest(stage/"Guerry-Teaching.gda"))
         record.update(mcpTools=sorted(registry), studyKinds=kinds)
         (stage/"tools.json").write_text(json.dumps(tools, indent=2)+"\n")
         lisa = Path(work)/"local-moran"

@@ -1,7 +1,7 @@
 const { BrowserWindow, Menu, MenuItem, ipcMain, screen, shell, dialog } = require('electron');
 const path = require('node:path');
 const {fitWindow,studyWidth}=require('../shared/view-state.cjs');
-const {position,placements,validModel}=require('../shared/map-windows.cjs');
+const {position,placements,validModel,analysisRows}=require('../shared/map-windows.cjs');
 const menus = require('../shared/toolbarMenus.json');
 const lisaExample = require('../shared/lisa-example.cjs');
 const lisaKinds = require('../shared/lisa26.json');
@@ -59,7 +59,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
     if(!v||v.epoch!==epoch||state()?.epoch!==epoch)return;
     if(!recordWindow(v,version,fields,options,summary))return;
     v.savedView=v.settings;
-    if(v.savedView)v.win.setTitle((v.kind==='mapView'?'Map':labels[v.kind])+' · '+(fields.join(' × ')||'Point coordinates')+' · '+state().name);
+    if(v.savedView)v.win.setTitle((v.kind==='mapView'?'Map':labels[v.savedView.kind])+' · '+(fields.join(' × ')||'Point coordinates')+' · '+state().name);
   });
   function bounds(v){
     const area=screen.getDisplayMatching(v.win.getBounds()).workArea;
@@ -390,6 +390,9 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
       select:(epoch,changes)=>requestWorkspace(epoch,{op:'rows',...changes}),
       windows:()=>[...views.values()].filter(v=>!v.win.isDestroyed()).map(v=>describeWindow(v,v.epoch)),
       close:id=>activeWindow(id).win.close(),
+      analysisRows:id=>analysisRows(activeWindow(id)),
+      clusterMembers:id=>activeWindow(id).members,
+      weights:(epoch,edit)=>requestWorkspace(epoch,{op:'weights22',edit}),
       lisaRun:id=>activeWindow(id).lisaRun,
       lisaMap:args=>require('./renderer-query.cjs')(activeWindow(args.id).win,'lisa-map',args),
       show(view,id,allowTiles,lisaRun){
@@ -402,7 +405,8 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
             peer.win.destroy();
           }
           v.version=(v.version??0)+1;
-          v.settings=v.summary=undefined;
+          v.settings=v.summary=v.members=v.outputs=undefined;
+          v.kind=view.kind;
           v.savedView=view;
           v.allowTiles=allowTiles;
           update(v,state());

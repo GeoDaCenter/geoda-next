@@ -82,9 +82,23 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 
 `totalRows` 是整列行数，`totalMatches` 是筛选后行数。多列合并时，任一列缺失即可命中 `missing`。若页面过大，可用 `search` 缩小行键范围并从第 0 页开始。预览失效时，停止合并已读页面，重新核对目标列。
 
+### 权重、聚类和投影
+
+以下工具在两端使用同一套参数。示例中的 `epoch` 和 `id` 请替换为实际返回值。切换图层时可以给 `geoda_layer_activate` 传入 `snapshot:true`，在同一响应里获取新工作区。
+
+| 工具 | Guerry 示例 | 结果 |
+| --- | --- | --- |
+| `geoda_weights` | `{"epoch":"7","action":"preview","kind":"queen","isolates":true}` | 仅预览无邻居记录。使用 create 并指定 name 可建立权重。inspect 支持按 key 查询邻居。 |
+| `geoda_connectivity` | `{"epoch":"7","intervals":3,"statistics":true}` | 打开当前权重的直方图。传 id 可以更改已有窗口。 |
+| `geoda_view_open` | `{"epoch":"7","kind":"kmeans","fields":["Crm_prs","Crm_prp","Litercy"],"k":4,"seed":17,"starts":8}` | 创建独立结果窗口，返回窗口标识。 |
+| `geoda_cluster_rows` | `{"epoch":"7","id":"7/2","category":1}` | 按当前图例顺序取第一组记录。噪声用 0。 |
+| `geoda_analysis_rows` | `{"epoch":"7","id":"7/3","offset":0,"limit":100}` | 返回 PCA、MDS、t-SNE 屏幕坐标轴上的数值，或率图的数值及源行键。 |
+
+率图的 `referenceRate` 可以是 `rate`。空间率图还可以使用 `eb`、`weights:矩阵名`，或在主图指定了权重后使用 `queen`。工作区以 `role: "referenceRate"` 标识独立的参考图。传入参考图 id 即可读取它的结果。用主图 id 和 `referenceRate:""` 结束比较。分析行查询限 1,000 行以内的结果，每页最多 100 行。
+
 ### 配置独立窗口
 
-可配置的窗口包括 `lisa26`、`localBi`、`gearyMulti`、`neighborMatch`、`mapView`、`compare`、`SCATTER`、`box`、`HISTOGRAM`、`matrix`、`conditional`、`bubble`、`pcp`、`3d`、`ward`、`dbscan30`、`hdbscan30`、`heat30`。散点矩阵、条件图、气泡图、平行坐标图、3D 散点图、聚类和热图的自动计算上限为 1,000 行和 32 个字段。地图返回断点和分类数，聚类返回各组大小和噪声数。DBSCAN 和热图的 radius 使用输入坐标或变换后的单位。
+可配置的窗口包括 `lisa26`、`localBi`、`gearyMulti`、`neighborMatch`、`mapView`、`compare`、`SCATTER`、`box`、`HISTOGRAM`、`matrix`、`conditional`、`bubble`、`pcp`、`3d`、`ward`、`dbscan30`、`hdbscan30`、`heat30`、`kmeans`、`kmedians`、`pam`、`spectral`、`pca`、`mds`、`tsne`、`rate`、`risk`、`eb`、`spatialrate`、`spatialeb`。散点矩阵、条件图、气泡图、平行坐标图、3D 散点图、聚类和热图的自动计算上限为 1,000 行和 32 个字段。地图返回断点和分类数，聚类返回各组大小和噪声数。DBSCAN 和热图的 radius 使用输入坐标或变换后的单位。
 
 独立地图使用 `geoda_view_open` 或 `geoda_view_update` 的 `basemap` 选项。关掉侧栏用 `showSettings:false`。例如使用 `{"epoch":"7","kind":"mapView","fields":["p_CAR00"],"basemap":"atlas","transparency":35,"showSettings":false}` 打开本地矢量底图。在线主题需显式传 `online:true`，会向 OpenFreeMap 请求当前视野的瓦片。未授权的项目重开和离线环境只显示本地背景。工作区的 `summary.background` 返回当前实际背景，在线加载成功后为 `online`。联网许可不写入项目，也不从其他窗口继承。
 

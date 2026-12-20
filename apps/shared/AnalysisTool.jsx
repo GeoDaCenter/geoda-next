@@ -1,3 +1,6 @@
+import {autoRestore} from './view-state.cjs';
+import {methods,analysisSpec,splitAnalysis,analysisOptions} from './analysisViews.cjs';
+import {clusterSummary} from './clusterViews.cjs';
 import {AnalysisFrame} from './WindowFrame.jsx';
 import {VariablePicker} from './VariablePicker.jsx';
 import { useBrush, useMapBrush } from './Brush.jsx';
@@ -119,7 +122,7 @@ const metrics = {
   '局部 Geary': 'Local Geary',
 };
 const fmt = (x) => (x == null ? '—' : typeof x === 'number' ? String(+x.toPrecision(11)) : String(x));
-const mode = (e) =>
+export const mode = (e) =>
   e.altKey ? 'subtract' : e.shiftKey ? 'add' : e.metaKey || e.ctrlKey ? 'toggle' : 'replace';
 const colors = [
   '#e5f2f3',
@@ -132,7 +135,7 @@ const colors = [
   '#a62b4b',
   '#601830',
 ];
-const style = `
+export const style = `
 .atool,.atool *{box-sizing:border-box;-webkit-app-region:no-drag}
 .atool{height:100%;min-height:380px;display:grid;grid-template-columns:220px minmax(0,1fr);background:#f5f8fa;color:#17354d;font:13px/1.4 system-ui;font-variant-numeric:tabular-nums}
 .atool form,.atool article{display:block;overflow:auto;padding:18px;margin:0;min-width:0}
@@ -254,7 +257,7 @@ function Scatter({ coords, keys, selected, onSelect, axis, categories, pointColo
   return weights && keys.length<=5000 ? <EmbeddingWeights {...weights} keys={keys}>{plot}</EmbeddingWeights> : plot;
 }
 
-function RateMap({ data, result, fields, selected, onSelect, onPreview, onCancel }) {
+export function RateMap({ data, result, fields, selected, onSelect, onPreview, onCancel }) {
   const [step, move] = useState(2),
     [playing, play] = useState(false);
   const pair = result.periods;
@@ -398,7 +401,11 @@ export function AnalysisTool(props) {
     switchRate={setMethod}/>;
 }
 
-function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onSelect, selected, onClose, onPreview, onCancel, switchRate, rateSetup }) {
+function AnalysisPanel({ kind, view, initialFit, record, title, activeWeights, weightNames, data, run, onSelect, selected, onClose, onPreview, onCancel, switchRate, rateSetup }) {
+  // A right-click method change starts a new form. A previous fit may still
+  // arrive with a selection update while the old map is closing.
+  const saved=!rateSetup&&view?.kind===kind&&methods.includes(kind)?view.options:null;
+  const restored=saved?splitAnalysis(kind,saved):null;
   const smooth = Object.hasOwn(commands.Rates, kind) && kind !== 'rate' && kind !== 'change';
   const extra = Object.hasOwn(advanced, kind);
   const regions = ['spectral', 'azp', 'maxp', 'pam', 'inference'].includes(kind);
@@ -428,19 +435,21 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
   const azExample=zoning && data.name==='Arizona14' && ['ue90','PO90','INITIAL'].every(f=>columns.includes(f));
   const [schc,setSchc]=useState(false);
   const pamSample=kind==='pam' && sdohFields.every(c=>columns.includes(c));
-  const [pam,setPam]=useState(()=>pamDefaults(pamSample));
+  const [pam,setPam]=useState(()=>kind==='pam'&&restored?restored.settings:pamDefaults(pamSample));
   const centroids=kind==='pam' && !!pam.centroid;
   const multiple=embedding || (extra && kind!=='inference' && !centroids);
   const minimum=embedding||tsne?2:1;
   const [pickerKey,resetPicker]=useState(0);
   const banks=bank2013;
   const chapter=(embedding || tsne) && banks.every(f=>columns.includes(f));
+  const [referenceRate,setReferenceRate]=useState(saved?.referenceRate||'');
   const isRate=smooth || kind==='rate';
+  const [summary,setSummary]=useState(!isRate && kind!=='pca');
   const localRate=kind==='spatialrate'||kind==='spatialeb';
-  const [weightsName,pickWeights]=useState(rateSetup?.weightsName??activeWeights??'');
+  const [weightsName,pickWeights]=useState(saved?.weightsName??rateSetup?.weightsName??activeWeights??'');
   const examples=isRate ? rateCases(columns,kind) : [];
   const initialTheme=examples[0]?.classification || (columns.includes('sid74')?'quantile':'geoquantile');
-  const [classification,setClassification]=useState(rateSetup?.classification??initialTheme);
+  const [classification,setClassification]=useState(saved?.classification??rateSetup?.classification??initialTheme);
   const fixedClasses=kind==='risk'||['box15','box30','stddev','percentile','unique'].includes(classification);
   const init = () => {
     if (examples.length) return examples[0].x;
@@ -469,11 +478,14 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
           : v,
       ])
     );
-  const [fields, setFields] = useState(rateSetup?.fields??init),
-    [params, setParams] = useState(rateSetup?.params??defaults);
+  const [fields, setFields] = useState(()=>saved&&view.fields.length?view.fields:rateSetup?.fields??init()),
+    [params, setParams] = useState(()=>restored&&Object.keys(restored.params).length?restored.params:rateSetup?.params??defaults());
   // Rates is a change of method within the current map. Keep the event,
   // base and classification, even while displaying the fixed SMR bands.
-  function changeRate(id){switchRate({id,fields,classification,params,weightsName})}
+  function changeRate(id){
+    record?.(null,null);
+    switchRate({id,fields,classification,params,weightsName});
+  }
   const rawOptions={classification,scale:Number(params.scale??1),
     classes:['box15','box30','stddev','percentile'].includes(classification)?6:
       classification==='unique'?5:Number(params.classes??6)};
@@ -481,19 +493,38 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
     [busy, wait] = useState(false),
     [error, fail] = useState('');
   const [page, go] = useState(0);
-  const [pcaOptions,setPcaOptions]=useState({solver:'SVD',transform:'z'});
-  const [axes,chooseAxes]=useState([0,1]);
-  const [angles,setAngles]=useState([0,0]);
-  const [reverse,setReverse]=useState(false);
-  const [mdsOptions,setMdsOptions]=useState(mdsDefaults);
+  const [pcaOptions,setPcaOptions]=useState(pca&&restored?restored.settings:{solver:'SVD',transform:'z'});
+  const [axes,chooseAxes]=useState(saved?.axes??[0,1]);
+  const [angles,setAngles]=useState(saved?.angles??[0,0]);
+  const [reverse,setReverse]=useState(saved?.reverse??false);
+  const [mdsOptions,setMdsOptions]=useState(mds&&restored?restored.settings:mdsDefaults);
   const initialSne={localFit:chapter,neighbors:6,ties:'first'};
-  const [sne,setSne]=useState(initialSne);
+  const [sne,setSne]=useState(tsne&&restored?restored.settings:initialSne);
   const [searchSettings,updateSearch]=useState({seeded:true,trace:ceara});
   const [categoryName,setCategory]=useState('');
   const category=useMemo(()=>grouped(data,categoryName),[data,categoryName]);
   const [dimension, mapDimension] = useState(-1);
   const active = new Set(selected);
+  useEffect(()=>{
+    if(!saved)return;
+    if(!autoRestore(view,data)||saved.weightsName&&!weightNames?.includes(saved.weightsName)){
+      fail('Review the saved fields, weights and settings, then press Run.');return;
+    }
+    let live=true;
+    function accept(fit){
+      if(!live)return;
+      show(saved.weightsName?{...fit,weightsName:saved.weightsName}:fit);
+    }
+    if(initialFit)accept(initialFit);
+    else {
+      wait(true);
+      run(analysisSpec(view)).then(accept,e=>{if(live)fail(e.message)}).finally(()=>{if(live)wait(false)});
+    }
+    return ()=>{live=false};
+  },[]);
   const clear = () => {
+    if(result&&methods.includes(kind))record?.(null,null);
+    if(isRate)setReferenceRate('');
     mapDimension(-1);
     if (embedding) chooseAxes([0,1]);
     if (mds) setAngles([0,0]);
@@ -562,6 +593,27 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
     [result, kind, fields, data, axes, angles]
   );
   const coords=useMemo(()=>reverse ? reverseVertical(baseCoords) : baseCoords,[reverse,baseCoords]);
+  useEffect(()=>{
+    if(!result||!record||!methods.includes(kind))return;
+    // Never restore a different recipe for a manually edited or diagnostic fit.
+    if(mdsOptions.match||sne.match||sne.inspect!=null||modeChoice||graphSlot!==''){
+      record(null,null);return;
+    }
+    const x=centroids?[]:fields;
+    const base=extra?optionsForRun(params):{};
+    const values=pca?{...pcaOptions,axes,reverse}:mds?{...mdsOptions,axes,angles,
+      iterations:+mdsOptions.iterations,neighbors:+mdsOptions.neighbors,epsilon:+mdsOptions.epsilon}:
+      tsne?{...base,...sne}:kind==='pam'?{...base,...pam,samples:+pam.samples,sampling:+pam.sampling}:
+      spectral?base:{classification,scale:+params.scale,classes:+params.classes,weightsName,referenceRate};
+    const recipe=analysisOptions(kind,x,values);
+    if(!recipe){record(null,null);return}
+    const summary=kind==='pam'||spectral?clusterSummary(data.keys,result.values,result.metrics.sizes):
+      {n:data.keys.length,...(pca?{eigenvalues:result.pca.eigenvalues,proportion:result.pca.proportion}:{})};
+    if(!summary.members&&data.keys.length<=1000){
+      summary.outputs={keys:data.keys,coordinates:coords,values:result.values};
+    }
+    record(x,isRate?{...recipe,resultKind:kind}:recipe,summary);
+  },[result,axes,angles,reverse,referenceRate]);
   const spatialScores = coords && (embedding || (tsne && coords.length<=5000)) &&
     data.geometry?.some(g=>g?.type==='MultiPolygon' || g?.type==='Point');
   const mapped = useMemo(()=>{
@@ -601,7 +653,25 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
               </div>
             );
   return (
-    <AnalysisFrame heading={title} rows={data.keys.length} {...{result,busy,error,selected,onSelect,onClose}}
+    <AnalysisFrame heading={title+' · '+data.name}
+      actions={<>
+        <label><input type="checkbox" checked={summary} onChange={e=>setSummary(e.target.checked)}/>Display Statistics</label>
+          {(extra || smooth) && result && (
+            <button
+              data-export=""
+              onClick={() =>
+                exportCSV(data.keys, {
+                  model: kind,
+                  valueName: smooth || kind === 'inference' ? title : undefined,
+                  labels: result.values,
+                  points: kind === 'tsne' ? result.points : undefined,
+                })
+              }
+            >
+              Save Results CSV
+            </button>
+          )}
+      </>} rows={data.keys.length} {...{result,busy,error,selected,onSelect,onClose}}
       className="atool"
       data-chapter={config.id}
       style={extra || embedding ? { gridTemplateColumns: '245px minmax(0,1fr)' } : undefined}
@@ -741,26 +811,11 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
         <p>{embedding ? 'Select 2–32 complete numeric variables. Save scores to the active table.' : config.note}</p>
       </form>
       <article className={zoning?"zone-results":undefined}>
-        <div className="astatus">
+        <div className="astatus" style={result?{display:"none"}:undefined}>
           <strong>
             {data.name} · {data.keys.length.toLocaleString()} rows
           </strong>
           <span>{active.size} selected</span>
-          {(extra || smooth) && result && (
-            <button
-              data-export=""
-              onClick={() =>
-                exportCSV(data.keys, {
-                  model: kind,
-                  valueName: smooth || kind === 'inference' ? title : undefined,
-                  labels: result.values,
-                  points: kind === 'tsne' ? result.points : undefined,
-                })
-              }
-            >
-              Save Results CSV
-            </button>
-          )}
           <button data-close="" onClick={onClose}>
             Close
           </button>
@@ -779,7 +834,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
               <Regions {...{data,selected:active,onSelect,onPreview,onCancel,mode,values:result.values}} fit/>
               {groupButtons}
             </div>}
-            <dl className="asummary">
+            <dl className="asummary" style={summary?undefined:{display:"none"}}>
               {Object.entries(result.metrics).map(([key, value]) => (
                 <div key={key}>
                   <dt>{spectral && key==='within'?'Spectral embedding · Within SS':metrics[key] || key}</dt>
@@ -849,7 +904,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
               </Playback>
             )}
             {tsne&&result.inspection&&<Forces71 {...{data,fields,run,result,onSelect}} selected={active} legacy={sne.legacyVp} settings={params}/>}
-            {isRate && result.map && <RateResult {...{kind,fields,data,result,run,onSelect,mode,rawOptions,weightNames}} switchRate={changeRate} selected={active}>
+            {isRate && result.map && <RateResult {...{referenceRate,setReferenceRate,kind,fields,data,result,run,onSelect,mode,rawOptions,weightNames}} switchRate={changeRate} selected={active}>
               <RateMap {...{result,fields,data,onSelect,onPreview,onCancel}} selected={active}/>
             </RateResult>}
             {kind==='change' && (

@@ -1,4 +1,8 @@
 import React,{useLayoutEffect,useState} from 'react';
+import {RateMap,mode,style as rateStyle} from './AnalysisTool.jsx';
+import {rateLabel} from './Rates19.jsx';
+import {Band64,pairStyle64} from './RatePair64.jsx';
+import {WindowFrame} from './WindowFrame.jsx';
 import {style} from './Explore.jsx';
 import {Panel as StatPanel,css as statCss} from './StatMap19.jsx';
 import {MatchMap,css as matchCss} from './Neighbor28.jsx';
@@ -20,6 +24,20 @@ export function OutputMap({model:m,owner,epoch,selected,onSelect,onPreview,onCan
     if(m.renderer==='lisa'&&m.paired)return registerLisaMap(id,m.type,panel);
   });
   useLayoutEffect(()=>{mapReady?.()},[owner,m]);
+  if(m.renderer==='rate'){
+    const active=new Set(selected);
+    return <WindowFrame heading={m.title} count={selected.length} className="atool"
+      style={{display:'block',overflow:'auto'}} actions={<>
+        <button disabled={!active.size} onClick={()=>onSelect([],'replace')}>Clear Selection</button>
+        <button onClick={()=>onSelect(m.keys.map((_,i)=>i).filter(i=>!active.has(i)),'replace')}>Invert Selection</button>
+      </>}>
+      <style>{rateStyle+pairStyle64}</style>
+      <section style={{padding:10}} data-side64={m.spatial?undefined:0} data-side124={m.spatial?0:undefined}>
+        <RateMap data={m} result={m.result} fields={m.fields} selected={active} {...links}/>
+        <Band64 result={m.result} selected={active} onSelect={onSelect} mode={mode} label={rateLabel}/>
+      </section>
+    </WindowFrame>;
+  }
   if(m.renderer==='stat')return <div className="stat-view" data-compact="true">
     <style>{statCss}</style><section>
       <StatPanel {...m} selected={new Set(selected)} links={links} values={m.style.values} compare

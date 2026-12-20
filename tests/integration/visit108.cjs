@@ -52,6 +52,8 @@ async function topology108(step,n) {
   }
   if(step==='save'){
     q(chart('rook')+'svg').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+    await wait(()=>q('.lisa-actions:not([hidden]) [data-save-connectivity]'));
+    q('[data-save-connectivity]').click();
     await set('#weights22-count-field','RookN');
     await wait(()=>q('#weights22-save-count:enabled'));
     q('#weights22-save-count').click();

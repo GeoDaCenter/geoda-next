@@ -4,10 +4,15 @@
 
 主工具栏默认使用 Modern 图标，25 个按钮的顺序和分组与原版 GeoDa 一致。对照参考书插图时，在偏好设置的 **Main toolbar icons** 选择 **Classic** 并点击 **Apply**。Mac 用 ⌘, 打开偏好设置，Web 用 **File → Preferences**。图标偏好保存在本机，随项目分享的文件不含此设置。
 
+## Guerry 项目
+
+用 **Open → File** 打开随包附带的 `Guerry-Teaching.gda`。文件内含 85 条记录、Queen 权重和四个独立窗口，分别显示连通性直方图、PCA、K-Means 和 K-Medians。选中一组记录可在其他窗口中查看同一组选区。屏幕空间不足时可以移动窗口。
+
 ## 窗口和表格
 
 - 在结果上右键，或点窗口内的 **Options**。键盘可在窗口内的按钮上按 **Shift+F10**，用方向键浏览，按 **Esc** 关闭。菜单只作用于当前窗口。
 - 专题地图的 **Map settings** 可以更换变量、分类和色带。变形地图的 **Improve Cartogram** 可以按迭代次数或时间继续优化。直方图用 **Choose Intervals**，箱线图用 **Hinge**，散点图和矩阵用 **Smoother** 设置拟合线。
+- 在连通性直方图上右键可以调整分组、选取没有邻居的记录或把邻居数保存到表格。率图的 **Compare with Raw Rate** 会打开独立的原始率地图，两张图共用选区，各自计算分级。
 - 聚类和回归运行后收起输入参数。点 **Parameters…** 修改参数，或从 **Options → View** 跳转到树状图、成员列表或回归诊断。热图可从 **Bandwidth…** 调整带宽，也可以在图上右键打开热图专用菜单。
 
 - 打开新的 Scatter Plot 或 New Map… 时单独选择变量。要修改启动时的默认图组，在初始散点图上右键选择 **Overview Variables…**。初始散点图和直方图仍共享这套设置。

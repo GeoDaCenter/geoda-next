@@ -2,7 +2,7 @@ import React, {useMemo,useState} from 'react';
 import {InspectFit} from './InspectFit66.jsx';
 import {neighborsOf} from './mds36.mjs';
 
-export const mdsDefaults={algorithm:'classic',distance:'euclidean',dimensions:2,transform:'z',power:false,neighbors:6,ties:'first',iterations:1000,epsilon:1e-6};
+export {mdsDefaults} from './analysisViews.cjs';
 
 export function MdsSettings({options,onOptions,fields,columns}){
   const modify=patch=>onOptions({...options,...patch});

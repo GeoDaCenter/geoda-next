@@ -2,7 +2,8 @@
 // never enter the project format. One slot is one subordinate result map.
 const slots={
   neighborMatch:['reference','attribute','spatial'],compare:['second'],movie:['second'],
-  cartogram:['outline'],moranDiff:['period']
+  cartogram:['outline'],moranDiff:['period'],
+  rate:['referenceRate'],risk:['referenceRate'],eb:['referenceRate'],spatialrate:['referenceRate'],spatialeb:['referenceRate']
 };
 const local=require('./lisa26.json');
 function permitted(kind,role){
@@ -34,8 +35,12 @@ function position(area,rect,role){
     y:y+shift,width:rest,height:height-shift}};
 }
 function validModel(kind,role,model,n){
-  const renderer=kind==='neighborMatch'?'neighbor':local.includes(kind)?'lisa':'stat';
+  const renderer=role==='referenceRate'?'rate':kind==='neighborMatch'?'neighbor':local.includes(kind)?'lisa':'stat';
   return permitted(kind,role)&&(!model||(model.renderer===renderer&&
     typeof model.title==='string'&&Array.isArray(model.keys)&&model.keys.length===n));
 }
-module.exports={permitted,placements,position,validModel};
+function analysisRows({output,outputs}){
+  if(output?.renderer==='rate'&&output.keys.length<=1000)return {keys:output.keys,values:output.result.values};
+  return outputs;
+}
+module.exports={analysisRows,permitted,placements,position,validModel};

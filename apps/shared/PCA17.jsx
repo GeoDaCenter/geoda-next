@@ -149,7 +149,7 @@ export function PcaResults({fields,options,run,fit,reversed,data,result,onSelect
       {worksheet&&<ScoreWorksheet key={JSON.stringify(fields)} {...{data,fields,result,onSelect}} transform={options.transform}/>}
     </details>}
     {data&&<Reconstruction62 {...{data,fields,result,onSelect}} transform={options.transform}/>}
-    <div data-pca-summary="" onContextMenu={e=>{e.preventDefault();showMenu(true)}}>
+    <div data-pca-summary="" onContextMenu={e=>{e.preventDefault();e.stopPropagation();showMenu(true)}}>
       {menu && <div className="abar"><button onClick={download}>Save Results as Text</button>
         <button type="button" data-summary-preview="" onClick={()=>{showText(true);showMenu(false)}}>Preview Text</button>
         <button onClick={()=>showMenu(false)}>Cancel</button></div>}

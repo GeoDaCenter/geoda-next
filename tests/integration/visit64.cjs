@@ -1,8 +1,10 @@
 const {axes19}=require('./visit19.cjs');
 
-async function rates64(action){
-  const q=s=>document.querySelector('.atool '+s);
-  const all=s=>[...document.querySelectorAll('.atool '+s)];
+async function rates64(action,n){
+  const raw=['raw','zero','brush','verify'].includes(action);
+  const root=()=>document.querySelector(raw?'[data-study=mapOutput]':'[data-study=rate]');
+  const q=s=>root()?.querySelector(s);
+  const all=s=>[...root()?.querySelectorAll(s)||[]];
   const paths=i=>all('[data-side64="'+i+'"] path[data-slot]');
   const selected=i=>paths(i).filter(el=>el.getAttribute('fill')==='#ff6313').map(p=>+p.dataset.slot);
   const fields=()=>all('[data-variable]').map(c=>c.value);
@@ -37,28 +39,37 @@ async function rates64(action){
     const sel='[data-rate-method="'+id+'"]';
     await wait(()=>q(sel),sel);
     q(sel).click();
-    await wait(()=>!q('[data-rate-map]')&&q('button[type=submit]:enabled'),'change method');
+    await wait(()=>!q('[data-rate-map]')&&q('button[type=submit]:enabled'),'change method to '+id);
     return {fields:fields(),scale:+q('[data-setting=scale]').value,
       k:+q('[data-setting=classes]').value,theme:q('[data-rate-theme]')?.value??null};
   }
   async function pair(){
     q('[data-compare64]').click();
-    await wait(()=>paths(0).length===184&&paths(1).length===184,'two maps');
+    await wait(()=>paths(1).length===184,'mapped result');
     q('[data-pair64]').scrollIntoView({block:'start'});
-    return {fields:fields(),cut:+q('[data-match64]').dataset.cut,
-      sides:[0,1].map(i=>({values:paths(i).map(p=>+p.dataset.value),
-        classes:paths(i).map(p=>+p.dataset.class),counts:bands(i).map(e=>+e.dataset.count)}))};
+    return {fields:fields(),cut:+q('[data-match64]').dataset.cut,sides:[side(1)]};
   }
-  async function linked(n){
-    const count=i=>bands(i).reduce((a,b)=>a+Number(b.dataset.n),0);
-    await wait(()=>selected(0).length===n&&selected(0).join()===selected(1).join()&&
-      count(0)===n&&count(1)===n,'linked '+n);
-    return selected(0);
+  function side(i){
+    return {values:paths(i).map(p=>+p.dataset.value),classes:paths(i).map(p=>+p.dataset.class),
+      counts:bands(i).map(e=>+e.dataset.count)};
+  }
+  async function linked(expected){
+    const i=raw?0:1;
+    await wait(()=>selected(i).length===expected&&bands(i).reduce((a,b)=>a+Number(b.dataset.n),0)===expected,'linked '+expected);
+    return selected(i);
   }
   function event(el,type,x,y){
     el.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerId:64,button:0,clientX:x,clientY:y,buttons:type==='pointerup'?0:1}));
   }
-  await wait(()=>q('[data-variable="0"]'),'variables');
+  if(raw){
+    await wait(()=>paths(0).length===184,'reference map');
+    if(action==='raw')return side(0);
+    if(action==='zero')bands(0)[3].click();
+    if(action!=='brush')return linked(n);
+  }else{
+    await wait(()=>q('[data-variable="0"]'),'variables');
+    if(action==='check')return linked(n);
+  }
   if(action==='GDP'){
     await run();
     const eb=await method('eb');
@@ -88,8 +99,7 @@ async function rates64(action){
     await set('[data-setting=scale]',1);
     await run();
     const output=await pair();
-    bands(0)[3].click();
-    return {...output,risk,eb,zero:await linked(152)};
+    return {...output,risk,eb};
   }
   if(action==='lift'){
     q('[data-match64]').click();
@@ -166,16 +176,34 @@ async function visit64(h){
   await h.toolbar(axes19);
   await h.open('rate','Rates');
   const ui=action=>h.study(rates64,action);
+  async function peer(action,n){
+    if(h.attached)await h.attached('mapOutput');
+    const result=await h.study(rates64,action,n);
+    if(h.attached)await h.attached('rate');
+    return result;
+  }
+  async function verify(slots,raw=false){
+    const other=raw?await h.study(rates64,'check',slots.length):await peer('verify',slots.length);
+    if(slots.join()!==other.join())throw Error('Linked rate windows differ');
+  }
   const gdp=await ui('GDP');
+  gdp.sides.unshift(await peer('raw'));
+  await verify(gdp.highest);
   gdp.keys=await h.selected(1);
   await h.capture('risk-pair');
   gdp.above=await ui('above');
+  await verify(gdp.above);
   gdp.excess=await h.selected(9);
   const zika=await ui('Zika');
+  zika.sides.unshift(await peer('raw'));
+  zika.zero=await peer('zero',152);
+  await verify(zika.zero,true);
   zika.zeroKeys=await h.selected(152);
   zika.lift=await ui('lift');
   zika.liftKeys=await h.selected(60);
-  const brush=await ui('brush');
+  await verify(zika.lift);
+  const brush=await peer('brush');
+  await verify(brush.slots,true);
   brush.keys=await h.selected(3);
   await h.capture('eb-pair');
   const posterior=await ui('posterior');

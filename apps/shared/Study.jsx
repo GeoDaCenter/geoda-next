@@ -146,9 +146,9 @@ function StatisticalStudy({ mapReady, record, kind, state, query, send, onClose,
       ) : spatial || kind==='scmeans' || kind==='makespatial' ? (
         <Spatial21 {...props} initial={spatial} onBack={spatial?()=>setSpatial(null):undefined}/>
       ) : analysis ? (
-        <AnalysisTool {...props} title={labels[kind]} activeWeights={state.activeWeights} weightNames={state.weightNames} />
+        <AnalysisTool {...props} initialFit={state.lisaResult?.fit} title={labels[kind]} activeWeights={state.activeWeights} weightNames={state.weightNames} />
       ) : ['kmeans', 'kmedians', 'ward', 'regression'].includes(kind) ? (
-        <Models {...props} onSpatial={setSpatial}/>
+        <Models {...props} initialFit={state.lisaResult?.fit} onSpatial={setSpatial}/>
       ) : kind==='HISTOGRAM' || kind==='box' ? (
         <Distribution19 {...props} profiles={state.theme?.profiles} mapTheme={state.theme} mapCounts={state.legendCounts} />
       ) : kind==='averages' ? (

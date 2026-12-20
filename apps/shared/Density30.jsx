@@ -1,4 +1,5 @@
 import {autoRestore} from './view-state.cjs';
+import {clusterSummary} from './clusterViews.cjs';
 import {AnalysisFrame} from './WindowFrame.jsx';
 import React,{useState,useMemo,useEffect} from 'react';
 import {scoreMap, ScoreLegend, ZoomTree} from './Scores78.jsx';
@@ -222,7 +223,7 @@ export function DensityResults({menu,popup,view,record,data,result:r,o,fields,ru
       radius:o.radius===''?'':Number(o.radius),color,show,opacity,graph,roles,
       ...(hdb?{panel,layer,coreField:settings.core,heatRadius:settings.radius}:{})},
       heat?{bandwidth:o.coreField?null:r.radius,automaticBandwidth:r.bandwidth,peak:Math.max(...r.counts)}:
-        {counts:r.groups.map(ids=>ids.length),noise:r.noise.length});
+        clusterSummary(data.keys,r.values,r.groups.map(ids=>ids.length),r.noise.length));
   },[r,o,fields,color,show,opacity,graph,roles,settings,layer,panel]);
   const roleView=o.method==='dbscan'&&roles;
   const pointColors=db?r.values.map((g,i)=>roleView?roleColor[densityRole(r,i)]:dbColor(g)):null;
@@ -320,7 +321,7 @@ export function Density30({view,record,kind,data,run,onClose,selected,...link}){
   const [o,set]=useState(()=>({...densitySettings(kind,data),epsg:projected,...view?.options}));
   const [fields,choose]=useState(()=>view?.fields.length?view.fields:heat&&bank?['COORD_X','COORD_Y']:pair(data));
   const [result,show]=useState(null),[error,fail]=useState(''),[busy,wait]=useState(false);
-  const patch=p=>{show(null);fail('');set({...o,...p});};
+  const patch=p=>{if(result&&!heat)record?.(null,null);show(null);fail('');set({...o,...p});};
   const {select,numeric}=regionInputs(o,p=>{patch(p.source?{...p,radius:''}:p);if(p.source==='mds'&&isMds(data))choose(bankFields);});
   function preset(p,chosen=pair(data)){choose(chosen);patch({...densitySettings(kind,data),epsg:projected,...p});}
   async function submit(next){

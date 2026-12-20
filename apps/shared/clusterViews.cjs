@@ -1,0 +1,67 @@
+// Project recipes contain only inputs. Recompute the fit from the current
+// layer, then apply any user-defined legend ordering to the fresh result.
+const partitions=['kmeans','kmedians'];
+const clusterKinds=[...partitions,'pam','spectral','ward','dbscan30','hdbscan30'];
+const integer=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
+function partitionDefaults(chapter=false,median=false){
+  return {components:chapter?4:0,transform:'zscore',init:median?'random':'kmeans++',
+    distance:median?'manhattan':'euclidean',starts:150,iterations:1000,bound:0,boundField:'',elbow:false};
+}
+function partitionOptions(kind,fields,o){
+  if(!fields.length||fields.length>128||new Set(fields).size!==fields.length||!integer(o.k,2,20))return null;
+  const {k,seed}=o;
+  if(o.fast===true)return kind==='kmeans'&&integer(seed,0,2147483647)?{k,seed,fast:true}:null;
+  const {components,transform,init,distance,starts,iterations,bound,boundField,elbow}=o;
+  if(!integer(seed,1,2147480000)||!integer(starts,1,1000)||!integer(iterations,1,10000)||
+    !integer(components,0,fields.length)||!['zscore','raw','range','adjust','mad','demean'].includes(transform)||
+    !['random','kmeans++'].includes(init)||!['euclidean','manhattan'].includes(distance)||
+    typeof elbow!=='boolean'||typeof boundField!=='string'||boundField.length>1024||
+    !Number.isFinite(bound)||(boundField?bound<=0||elbow:bound!==0)||
+    (kind==='kmedians'&&(init!=='random'||distance!=='manhattan'||elbow||o.explain)))return null;
+  const saved={k,seed,components,transform,init,distance,starts,iterations,bound,boundField,elbow};
+  if(o.randomArithmetic!=null){
+    if(!['split','fused'].includes(o.randomArithmetic))return null;
+    saved.randomArithmetic=o.randomArithmetic;
+  }
+  for(const key of ['explain','inspectStarts']){
+    if(o[key]!==undefined&&typeof o[key]!=='boolean')return null;
+    if(o[key])saved[key]=true;
+  }
+  if(o.explain&&(starts!==1||iterations>100||elbow||bound||o.inspectStarts))return null;
+  if(o.seedRows!=null){
+    const rows=o.seedRows;
+    if(!Array.isArray(rows)||rows.length&&(!o.explain||rows.length!==k||
+      new Set(rows).size!==k||!rows.every(v=>integer(v,0,31))))return null;
+    if(rows.length)saved.seedRows=rows;
+  }
+  if(o.clusterOrder!==undefined){
+    const order=o.clusterOrder;
+    if(!Array.isArray(order)||order.length!==k||new Set(order).size!==k||!order.every(v=>integer(v,0,k-1)))return null;
+    saved.clusterOrder=order;
+  }
+  return saved;
+}
+function partitionSpec({kind:model,fields:x,options}){
+  const {k,seed,fast,clusterOrder,...settings}=options;
+  return {model,x,k,seed,...(fast?{}:{options:settings})};
+}
+function automaticPartition({kind,fields,options:o},rows){
+  if(!partitions.includes(kind))return true;
+  if(o.k>rows||o.components>=rows||o.seedRows?.some(i=>i>=rows))return false;
+  if(o.fast)return true;
+  // Long searches require an explicit Run, even when opening a local file.
+  return o.starts<=200&&o.iterations<=1000&&(!o.elbow||rows*fields.length*o.starts<=250000);
+}
+function clusterSummary(keys,labels,counts,noise=0){
+  return {counts,noise,...(keys.length<=1000?{members:{keys,labels}}:{})};
+}
+function clusterPage(members,{category,offset=0,limit=100}){
+  if(!members)throw Error('Read a fitted cluster window with at most 1000 rows.');
+  const {keys,labels}=members;
+  const matches=[];
+  for(let i=0;i<keys.length;i++){
+    if(category===undefined||category===labels[i])matches.push({key:keys[i],cluster:labels[i]});
+  }
+  return {total:keys.length,matches:matches.length,offset,rows:matches.slice(offset,offset+limit)};
+}
+module.exports={partitions,clusterKinds,partitionDefaults,partitionOptions,partitionSpec,automaticPartition,clusterSummary,clusterPage};

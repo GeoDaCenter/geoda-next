@@ -2,9 +2,10 @@ import {AnalysisFrame} from './WindowFrame.jsx';
 import advancedModels from './advanced-regression.json';
 import gmmModels from './gmm.json';
 import {autoRestore} from './view-state.cjs';
+import {partitions,partitionSpec,clusterSummary} from './clusterViews.cjs';
 import {VariablePicker} from './VariablePicker.jsx';
 import {refit135,checked135} from './elbow135.mjs';
-import { sdohFields, partitionDefaults, PartitionSettings, PartitionSummary, moveCluster } from './Partition18.jsx';
+import { sdohFields, partitionDefaults, PartitionSettings, PartitionSummary, moveCluster, orderClusters } from './Partition18.jsx';
 import {saveRegression,restoreRegression,sameRecipe} from './regression-view.cjs';
 import { useBrush, useMapBrush } from './Brush.jsx';
 import { SensitiveCut55 } from './Compare55.jsx';
@@ -903,12 +904,13 @@ function Output({ data, reportData, onRefit, selected, onSelect, changed, onPrev
   );
 }
 
-export function Models({ view, record, kind, data, onSpatial, selected, onSelect, onClose, run, onPreview, onCancel }) {
+export function Models({ view, record, initialFit, kind, data, onSpatial, selected, onSelect, onClose, run, onPreview, onCancel }) {
   const reg = kind === 'regression';
   const names = Object.keys(data.columns);
   const startY = names.includes(data.y) ? data.y : names.at(-1);
   const chapter=kind==='ward' && communityFields.every(c=>names.includes(c));
-  const saved=kind==='ward'?view:null;
+  const saved=kind==='ward'||partitions.includes(kind)?view:null;
+  const fitted=partitions.includes(saved?.kind)?partitionSpec(saved):null;
   const restored=useMemo(()=>reg && view?.kind==='regression'?restoreRegression(view):null,[reg,view]);
   const opts=restored?.options??{};
   const mask=key=>restored?.x.filter((_,i)=>opts[key]?.[i]===false)??[];
@@ -916,14 +918,14 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
     outcome,inputs:Object.fromEntries(restored.x.map((field,i)=>[field,opts.wide.x[i][t+1]]))
   }))??[];
   const [hierarchy,setHierarchy]=useState(()=>{
-    if(!saved)return hierarchyDefaults(chapter);
+    if(saved?.kind!=='ward')return hierarchyDefaults(chapter);
     const {k,...options}=saved.options;
     return options;
   });
   const median=kind==='kmedians';
   const sdoh=(kind==='kmeans'||median) && sdohFields.every(c=>names.includes(c));
   const initialPartition=()=>median?{...partitionDefaults(sdoh),init:'random',distance:'manhattan'}:sdoh?partitionDefaults(true):null;
-  const [partition,setPartition]=useState(initialPartition);
+  const [partition,setPartition]=useState(()=>fitted?fitted.options??null:initialPartition());
   const startX = chapter ? communityFields : sdoh ? sdohFields : [...new Set([data.x, data.y].filter((v) => names.includes(v) && (!reg || v !== startY)))];
   const [model, setModel] = useState(restored?.model??(reg ? 'ols' : kind));
   const [x, setX] = useState(restored?.x??saved?.fields??startX);
@@ -1034,7 +1036,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
     </select>
   );
   const [k, setK] = useState(saved?.options.k??(kind === 'ward' ? 2 : median&&sdoh?8:'')),
-    [seed, setSeed] = useState(sdoh||median?1:12345);
+    [seed, setSeed] = useState(fitted?.seed??(sdoh||median?1:12345));
   const [latest, setLatest] = useState(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
@@ -1050,14 +1052,16 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
       return;
     }
     if(!saved)return;
-    if(autoRestore(saved,data))execute();
-    else setError('Review the restored fields and press Run to rebuild the tree.');
+    if(initialFit)setLatest({result:orderClusters(initialFit,saved.options.clusterOrder),config});
+    else if(autoRestore(saved,data))execute(undefined,saved.options.clusterOrder);
+    else setError('Review the restored settings and press Run to rebuild the clusters.');
   },[]);
   useEffect(()=>{
-    if(kind==='ward'&&latest?.config.model==='ward'){
-      const c=latest.config;
-      record?.(c.x,{...c.options,k:c.k},{counts:latest.result.sizes});
-    }
+    if(!latest||reg||!record)return;
+    const {config:c,result:r}=latest;
+    const settings=c.model==='ward'?{...c.options,k:c.k}:
+      {...(c.options??{fast:true}),k:c.k,seed:c.seed,...(r.clusterOrder?{clusterOrder:r.clusterOrder}:{})};
+    record(c.x,{...settings,resultKind:c.model},clusterSummary(data.keys,r.labels,r.sizes));
   },[latest]);
   const canCut=model==='ward' && latest?.config.model==='ward' && latest.config.x===x && latest.config.options===hierarchy;
   function setCut(value){
@@ -1131,13 +1135,13 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
       setBusy(false);
     }
   }
-  async function execute(e) {
+  async function execute(e,order) {
     e?.preventDefault();
     if(busy||!x.length)return;
     setBusy(true);
     setError('');
     try {
-      const result = await run(config);
+      const result = orderClusters(await run(config),order);
       setLatest({ result, config });
       if(reg && record){
         const snapshot=saveRegression(config);
@@ -1610,6 +1614,8 @@ const styles = `
 .gdn-models #model-run:hover{background:#00595f}
 .gdn-models .md-line{justify-content:space-between}
 .gdn-models .md-line strong{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#087476}
+.gdn-models .partition-extra{margin-top:12px;border-top:1px solid #dce7ef;padding:10px 0}
+.gdn-models .partition-extra summary{color:#175578;cursor:pointer;font-weight:600}
 .gdn-models .md-pair{display:grid;grid-template-columns:3fr 2fr;gap:10px;align-items:end}
 .gdn-models h2{margin:10px 0 4px;font-size:17px;font-weight:650}
 .gdn-models h3{margin:18px 0 7px;font-size:13px;font-weight:650}

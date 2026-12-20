@@ -327,10 +327,39 @@ test('Reject a workspace response if a layer switch or pending edit invalidates 
   }
 });
 
+test('Store the displayed method and only permit switches within the same menu',()=>{
+  const item={id:1,kind:'rate'},fields=['a','b'];
+  const settings={resultKind:'eb',referenceRate:'rate'};
+  assert(recordWindow(item,0,fields,settings,{}));
+  const saved=describeWindow(item,'7');
+  assert.equal(saved.kind,'eb');
+  assert.equal(saved.options.referenceRate,'rate');
+  assert.equal(recordWindow(item,0,fields,{resultKind:'pca'},{}),false);
+  assert.equal(recordWindow(item,1,fields,{resultKind:'risk'},{}),false);
+  assert.deepEqual(describeWindow(item,'7'),saved);
+  const next=buildView({referenceRate:''},saved,workspace);
+  assert.equal(next.options.referenceRate,undefined);
+  assert.throws(()=>buildView({referenceRate:'weights:bad'},saved,workspace));
+  assert.throws(()=>buildView({kind:'pca',fields,axes:[0,0]},null,workspace));
+  assert.throws(()=>buildView({kind:'kmeans',fields,k:3,starts:201},null,workspace));
+  assert.throws(()=>buildView({kind:'kmedians',fields,k:21},null,workspace));
+  assert.equal(validModel('rate','referenceRate',{renderer:'rate',title:'Crude',keys:['a']},1),true);
+  assert.equal(validModel('pca','referenceRate',{renderer:'rate',title:'Crude',keys:['a']},1),false);
+});
+
+test('Reject inconsistent weights operations before any call to the layer',async()=>{
+  let calls=0;
+  const host={state:()=>workspace,windows:()=>[],query:()=>{calls++},weights:()=>{calls++}};
+  for(const invalid of [{kind:'knn',k:3,order:2},{kind:'queen',k:4},{kind:'knn'},{kind:'rook',key:'one'}])
+    await assert.rejects(workspaceCommand('geoda_weights',{epoch:'7',action:'create',name:'W',...invalid},host),/Choose|without read filters/);
+  assert.equal(calls,0);
+});
+
 test('Both transports expose the same guarded workspace schema',async()=>{
   const names=new Set(allTools.map(t=>t.name));
   assert.equal(names.size,allTools.length);
-  assert.equal(names.size,20);
+  assert.equal(names.size,24);
+  for(const suffix of ['analysis_rows','cluster_rows','weights','connectivity'])assert(names.has('geoda_'+suffix));
   assert(names.has('geoda_neighbor_match'));
   for(const t of workspaceTools){
     assert.equal(t.inputSchema.additionalProperties,false);

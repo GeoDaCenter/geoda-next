@@ -1,6 +1,8 @@
 import React,{useEffect,useState} from 'react';
 import {useWindowMenu,WindowMenu,menuStyle} from './LisaOptions.jsx';
 
+// Floating Web results reuse the study bar for dragging and window controls.
+export const FloatingControls=React.createContext(null);
 const css=`
 .study-frame{position:relative;min-width:0}
 .study-frame>.study-tools{display:contents;color:#173f60;text-align:left;font:13px/1.35 system-ui,sans-serif}
@@ -31,7 +33,13 @@ const css=`
 .gdn-models:has(.study-frame[data-folded])>header{display:none}
 .study-frame[data-folded]>.study-tools~article{min-width:0}
 .study-frame>.study-tools .study-close{font-size:16px;padding:1px 7px}
-.floating .study-tools .study-close{display:none}
+.floating[data-minimized=false]:has(.study-tools>.lisa-bar[data-draggable])>.handle{display:none}
+.floating .study-frame>.study-tools>.lisa-bar[data-draggable]{position:sticky;top:0;z-index:3;cursor:move;touch-action:none;user-select:none;background:#f4f8fb;gap:5px;padding:5px 7px 5px 13px}
+.floating .study-frame>.study-tools>.lisa-bar[data-draggable] h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.floating .study-frame>.study-tools>.lisa-bar[data-draggable] .study-close{border:none;background:transparent;padding:1px 5px;min-width:23px;font-size:17px}
+.floating .study-frame>.study-tools>.lisa-bar[data-draggable] .study-close:hover{background:#d9e5ea}
+.floating .wm22.study-frame{padding-top:0}
+.floating .wm22.study-frame>.study-tools>.lisa-bar[data-draggable]{margin-inline:-12px}
 `;
 
 // Keep controls mounted in the owning window. Changing a menu page must
@@ -39,6 +47,7 @@ const css=`
 export function WindowFrame({as:Tag='div',className='',heading,active=true,locked=false,shortcuts,
   actions,pages={},count,onClose,optionId,optionProps,onContextMenu,onKeyDown,children,...attrs}){
   const {menu,setMenu,dismiss,trigger,openMapMenu}=useWindowMenu(!active||locked,optionId,optionProps);
+  const floating=React.useContext(FloatingControls);
   const page=menu?.page;
   useEffect(()=>{if(locked||!active)setMenu(null)},[active,locked]);
   function handle(e){
@@ -50,11 +59,12 @@ export function WindowFrame({as:Tag='div',className='',heading,active=true,locke
     onKeyDown={e=>{onKeyDown?.(e);if(!e.isPropagationStopped())handle(e)}}>
     <style>{menuStyle+css}</style>
     {active&&<div className="study-tools">
-      <div className="lisa-bar" data-result-bar="">
+      <div className="lisa-bar" data-result-bar="" data-draggable={floating?true:undefined} {...floating?.drag}>
         <h3 title={typeof heading==='string'?heading:undefined}>{heading}</h3>
         {count!=null&&<small className="study-count">{count} selected</small>}
         {shortcuts}{trigger}
-        {onClose&&<button type="button" aria-label="Close window" className="study-close" onClick={onClose}>×</button>}
+        {floating&&<button type="button" className="study-close" title="Minimize" aria-label="Minimize" onClick={floating.minimize}>−</button>}
+        {(onClose||floating)&&<button type="button" title="Close window" aria-label="Close window" className="study-close" onClick={onClose??floating.close}>×</button>}
       </div>
       <WindowMenu anchor={menu} close={dismiss}>
         {page&&page!=='main'&&<><button data-back="" data-submenu="main" onClick={()=>setMenu({...menu,page:'main'})}>‹　{page}</button><hr/></>}

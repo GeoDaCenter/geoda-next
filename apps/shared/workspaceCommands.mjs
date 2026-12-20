@@ -1,5 +1,8 @@
 // Shared Desktop MCP and WebMCP contract. Only named operations can cross
 // this boundary. Neither transport accepts SQL, file paths or study recipes.
+import {methods,defaults as studyDefaults,rateKinds,themes,analysisSpec,autoAnalysis} from './analysisViews.cjs';
+import {partitions,clusterKinds,partitionDefaults,partitionSpec,automaticPartition,clusterPage} from './clusterViews.cjs';
+import {weightsCommand} from './weightsCommand.mjs';
 import {lisaPartition} from './lisa26.mjs';
 import {conditionalRequest,multiRequest} from './plots32.mjs';
 import {defaults as matrixDefaults} from './matrix19.mjs';
@@ -17,12 +20,18 @@ const list=(minItems,maxItems,items=string())=>({type:'array',items,minItems,max
 const epoch={...string(24),description:'Current layer version from geoda_workspace_state. Read again after a table edit.'};
 const id={...string(60),description:'Window id from the current workspace.'};
 const fields=list(1,32);
-const analyses=['ward','dbscan30','hdbscan30','heat30'];
-const kinds=['neighborMatch',...localMaps,...multiKinds,'matrix','conditional','mapView','compare','SCATTER','box','HISTOGRAM',...analyses];
+const analyses=[...partitions,'ward','dbscan30','hdbscan30','heat30'];
+const kinds=[...methods,'neighborMatch',...localMaps,...multiKinds,'matrix','conditional','mapView','compare','SCATTER','box','HISTOGRAM',...analyses];
 const plotStyle=['point','shape','status'];
 const classStyle=[...plotStyle,'colorField','theme','k','colorCuts'];
 const localArgs=[...Object.keys(lisaDefaults),'compareKind','compareField','compareSecond','compareMap','medianAxes','compareStandard','horizontalField','verticalField','hm','hk','vm','vk','neighborCount','metric','epsg'];
 const perKind={
+  ...Object.fromEntries(rateKinds.map(k=>[k,['classification','rateScale','classes',...(k==='rate'?[]:['referenceRate']),...(['spatialrate','spatialeb'].includes(k)?['weightsName']:[])]])),
+  pca:['solver','standardization','axes','reverse'],
+  mds:['algorithm','distance','dimensions','standardization','power','maxIterations','epsilon','localFit','axes','angles'],
+  pam:['k','seed','transform','distance','initialization','maxIterations','fastSwap','medoidMethod','samples','sampling','keepMedoids'],
+  spectral:['k','seed','transform','distance','affinity','neighborCount','sigma','init','starts','maxIterations'],
+  tsne:['perplexity','theta','maxIterations','learningRate','momentum','finalMomentum','switch','seed','transform','distance','localFit','legacyVp'],
   neighborMatch:[...Object.keys(matchDefaults),'matchKeys','compareField','matchOperator','matchValue'],
   ...Object.fromEntries(localMaps.map(k=>[k,localArgs])),
   pcp:[...classStyle,'standard','showStats','showAxes','digits'],
@@ -36,6 +45,7 @@ const perKind={
   SCATTER:['syncX','syncY','timeScale','standard','lowess','linear','regimes','statistics'],
   box:['sync','fixed','hinge','count'],
   HISTOGRAM:['sync','fixed','intervals'],
+  ...Object.fromEntries(partitions.map(kind=>[kind,['k','seed','transform','init','distance','starts','maxIterations','components','bound','boundField','elbow','inspectStarts','randomArithmetic']])),
   ward:['transform','distance','k','linkage','order'],
   dbscan30:['transform','distance','minPts','minSize','method','roles','radius'],
   hdbscan30:['transform','distance','minPts','minSize','alpha','allowSingle','selection','legacyScores','layer','panel'],
@@ -44,6 +54,15 @@ const perKind={
 const cutList=list(1,9,{type:'number'});
 const color={type:'string',pattern:'^#[0-9a-fA-F]{6}$'};
 const plotArgs={
+  solver:choice('SVD','Eigen'),standardization:choice('z','center'),axes:list(2,2,integer(0,31)),reverse:bool,
+  algorithm:choice('classic','smacof'),dimensions:integer(2,3),power:bool,epsilon:number(0,1e6),localFit:bool,
+  initialization:choice('lab','build'),medoidMethod:choice('pam','clara','clarans'),samples:integer(1,50),
+  sampling:number(.000001,1000),keepMedoids:bool,fastSwap:choice('on','off'),
+  affinity:choice('knn','mutual','gaussian'),sigma:number(.000001,1e9),legacyVp:bool,
+  perplexity:number(1,1000),theta:number(0,1),learningRate:number(.000001,1e6),
+  momentum:number(0,1),finalMomentum:number(0,1),switch:integer(0,5000),
+  classification:choice(...themes),rateScale:number(.00000001,1e12),classes:integer(1,10),weightsName:string(1024,0),
+  referenceRate:{...string(1032,0),description:'Compare in a linked window. Use rate, or for spatial rates eb, queen or weights:NAME. Empty ends comparison.'},
   matchTransform:choice('raw','demean','standardize','mad','rangesd','range'),matchPanel:choice(...matchPanels,'compare'),
   matchKeys:list(0,1000),matchOperator:choice(...Object.keys(matchOperators)),matchValue:{type:'number'},
   matchPermutations:{type:'integer',enum:[0,999,9999,99999]},bonferroni:bool,
@@ -63,6 +82,8 @@ const plotArgs={
   hCuts:cutList,vCuts:cutList,colorCuts:cutList,hk:integer(2,10),vk:integer(2,10),regression:bool,
   slopes:bool,details:bool,span:number(.01,1),iterations:integer(0,10),delta:number(.01,1),
   basemap:choice(...baseSources),online:bool,labels:bool,rivers:bool,monochrome:bool,transparency:integer(0,100),
+  starts:integer(1,200),maxIterations:integer(1,5000),components:integer(0,32),init:choice('random','kmeans++'),
+  bound:number(0,Number.MAX_VALUE),boundField:string(1024,0),elbow:bool,inspectStarts:bool,randomArithmetic:choice('split','fused'),
   fields,style:string(135),secondary:string(135,0),reference:string(1024,0),secondReference:string(1024,0),
   preset:choice(...Object.keys(presets)),showSettings:bool,sync:bool,syncSecond:bool,syncX:bool,syncY:bool,timeScale:bool,
   fixed:bool,bars:bool,standard:bool,lowess:bool,linear:bool,regimes:bool,statistics:bool,
@@ -77,14 +98,22 @@ const plotArgs={
 const tool=(name,description,properties,required)=>({
   name:'geoda_'+name,description,inputSchema:{type:'object',properties,required,additionalProperties:false}
 });
-const help='Use numeric fields in axis order. Matrix and pcp take 2 to 32 distinct fields. For bubble use X, Y and optionally size. Set colorField separately for bubble or pcp. For 3d use X, Y, Z, angles [yaw, pitch] in degrees, projectTo [2] for XY, [1] for XZ, [0] for YZ. Set brushCenter and brushSize together or clearBox=true. The box is an overlay. Change linked rows with geoda_selection. Conditional takes horizontal, vertical, X and (scatter only) Y. Omit each axis with hm or vm set to none. Set hm, vm or theme to geoquantile, geoequal, geojenks, unique, box15, box30, percentile, stddev, a saved custom style or inline with hCuts, vCuts or colorCuts. For mapView use basemap to select a background. Online themes require online=true and request tiles for the viewport from tiles.openfreemap.org. Maps accept a style from mapStyles and an optional reference column from the same time group. Cluster views use up to 1000 rows and 32 columns. For neighborMatch use 1–32 distinct fields, neighborCount, metric, epsg, matchTransform, distance and probability threshold. Use matchPanel selection with matchKeys for a fixed reference, field with compareField, matchOperator (eq, le, ge, lt, gt) and matchValue, or gearyMulti with matchPermutations (0 skips Geary, positive requires standardized Euclidean and 2+ fields), optionally bonferroni at alpha 0.01. For gearyMulti use 2–32 distinct fields, up to 99999 permutations (others up to 9999), scatter for parallel coordinates and three cluster colors (not significant, positive, negative). For Local Moran use lisa26, one field, weights "" for Queen, "@rook", a named matrix or "@knn" with neighborCount, metric and epsg. Set threshold in (0,1], correction and visibility flags cluster, significance and scatter. For bivariate localBi use two distinct fields X and Y (spatial lag) and compareKind reverse to map both directions. For paired Local Moran set compareKind, optional compareField (default same) and compareMap (cluster or significance). For diffLocal use compareField minus compareSecond, for ebLocal use compareField events and compareSecond population. Use medianAxes for medianLocal or compareStandard for getis/getisStar. End with compareKind none. For conditional Local Moran cluster maps set horizontalField and optional verticalField with hm/vm (geoquantile, geoequal, geojenks) and hk/vk (2 to 6). Clear horizontalField with "" to return to one map. Cluster colors start with not significant, then HH, LL, LH, HL. Significance colors start with not significant followed by six bands in order.';
+const help='Use numeric fields in axis order. Matrix and pcp take 2 to 32 distinct fields. For bubble use X, Y and optionally size. Set colorField separately for bubble or pcp. For 3d use X, Y, Z, angles [yaw, pitch] in degrees, projectTo [2] for XY, [1] for XZ, [0] for YZ. Set brushCenter and brushSize together or clearBox=true. The box is an overlay. Change linked rows with geoda_selection. Conditional takes horizontal, vertical, X and (scatter only) Y. Omit each axis with hm or vm set to none. Set hm, vm or theme to geoquantile, geoequal, geojenks, unique, box15, box30, percentile, stddev, a saved custom style or inline with hCuts, vCuts or colorCuts. For mapView use basemap to select a background. Online themes require online=true and request tiles for the viewport from tiles.openfreemap.org. Maps accept a style from mapStyles and an optional reference column from the same time group. Cluster views use up to 1000 rows and 32 columns. PCA and MDS take two or more fields, standardization z or center and optional zero-based axes. For t-SNE set perplexity, maxIterations and seed. For PAM use medoidMethod pam, clara or clarans. Rates take events then population, with rateScale, classification and optional weightsName for spatial rates. For kmeans or kmedians choose k, seed, starts, maxIterations, components (0 for raw fields), transform, optional boundField and positive bound. K-medians requires random initialization and Manhattan distance. Use cluster_rows for displayed labels. For neighborMatch use 1–32 distinct fields, neighborCount, metric, epsg, matchTransform, distance and probability threshold. Use matchPanel selection with matchKeys for a fixed reference, field with compareField, matchOperator (eq, le, ge, lt, gt) and matchValue, or gearyMulti with matchPermutations (0 skips Geary, positive requires standardized Euclidean and 2+ fields), optionally bonferroni at alpha 0.01. For gearyMulti use 2–32 distinct fields, up to 99999 permutations (others up to 9999), scatter for parallel coordinates and three cluster colors (not significant, positive, negative). For Local Moran use lisa26, one field, weights "" for Queen, "@rook", a named matrix or "@knn" with neighborCount, metric and epsg. Set threshold in (0,1], correction and visibility flags cluster, significance and scatter. For bivariate localBi use two distinct fields X and Y (spatial lag) and compareKind reverse to map both directions. For paired Local Moran set compareKind, optional compareField (default same) and compareMap (cluster or significance). For diffLocal use compareField minus compareSecond, for ebLocal use compareField events and compareSecond population. Use medianAxes for medianLocal or compareStandard for getis/getisStar. End with compareKind none. For conditional Local Moran cluster maps set horizontalField and optional verticalField with hm/vm (geoquantile, geoequal, geojenks) and hk/vk (2 to 6). Clear horizontalField with "" to return to one map. Cluster colors start with not significant, then HH, LL, LH, HL. Significance colors start with not significant followed by six bands in order.';
 export const workspaceTools=[
   tool('workspace_state','List study windows and separate mapOutput windows with id, sourceId, role and ready status. Use sourceId for analysis settings. Include columns, data epoch, time groups, classifications and first 200 selected row keys.',{},[]),
+  tool('connectivity','Open the Weights Manager for the active matrix or update its window by id. Choose histogram, map or graph. Set intervals to 0 for one bar per neighbor count or 2 to 30.',
+    {epoch,id,connectivity:choice('histogram','map','graph'),intervals:integer(0,30),barColor:color,statistics:bool,axes:bool},['epoch']),
+  tool('analysis_rows','Read actual scores of the two displayed plot axes or rates by source row key, including referenceRate windows. Use cluster_rows for partition and density labels. Only fitted windows of up to 1000 rows support row reads.',
+    {epoch,id,offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
+  tool('cluster_rows','Read the actual displayed cluster labels of a fitted K-Means, K-Medians, hierarchical, K-Medoids, spectral, DBSCAN or HDBSCAN window. Filter by one-based category or 0 for noise. Page with offset and limit. Keys work with geoda_selection.',
+    {epoch,id,category:integer(0,1000),offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
+  tool('weights','Preview or create Queen, Rook or k-nearest-neighbor weights using source keys. Create and activate set active weights. Inspect named or active weights by matrix ID (key), or page neighbor counts and isolates. For key, returns up to 1000 neighbor IDs.',
+    {epoch,action:choice('preview','inspect','create','activate'),name:string(128),kind:choice('queen','rook','knn'),order:integer(1,10),includeLower:bool,k:integer(1,999),metric:choice('km','mi','euclidean'),key:string(),isolates:bool,offset:integer(0,2147483647),limit:integer(1,100)},['epoch','action']),
   tool('selection','Select up to 100 source row keys using the current selection revision. An empty replace clears the selection.',
     {epoch,revision:string(24),mode:choice('replace','add','subtract','toggle'),keys:list(0,100)},
     ['epoch','revision','mode','keys']),
-  tool('layer_activate','Switch to a layer from workspace_state by zero-based index and layerId. Each layer restores its own configured windows. Refresh workspace_state for new window IDs.',
-    {epoch,index:integer(0,19),layerId:string(60)},['epoch','index','layerId']),
+  tool('layer_activate','Switch to a layer from workspace_state by zero-based index and layerId. Each layer restores its own configured windows. Set snapshot=true to read the target layer and its new window IDs under the same version guard.',
+    {epoch,index:integer(0,19),layerId:string(60),snapshot:bool},['epoch','index','layerId']),
   tool('table_read','Read source keys and requested fields by key or page. Values follow fields order. Use selectedOnly to page through the selection.',
     {epoch,fields,key:string(),offset:integer(0,2147483647),limit:integer(1,200),selectedOnly:bool},['epoch','fields']),
   tool('table_preview','Read the open Calculator, Merge or Join preview without applying it. Page zero returns previewId, required for subsequent pages of 100 rows. Search matches part of the row key. Changed, cleared and filled require a replacement preview.',
@@ -132,6 +161,7 @@ function initial(kind,n){
     case 'gearyMulti':case 'localBi':case 'lisa26':return {...lisaStyle(kind)};
     case 'matrix':return {...matrixDefaults};
     case 'conditional':return {facet:'scatter',hm:'geoquantile',vm:'geoquantile',hk:3,vk:3,theme:'box15',k:6};
+    case 'kmeans':case 'kmedians':return {...partitionDefaults(false,kind==='kmedians'),k:2,seed:1};
     case 'ward':return {distance,transform,k:2,linkage:'ward',order:'source'};
     case 'dbscan30':return {...density,method:'dbscan',radius:''};
     case 'hdbscan30':return {...density,minPts:Math.min(n,10),selection:'eom',alpha:1};
@@ -151,6 +181,17 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
   if(prior&&!fields&&!preset&&!Object.keys(patch).length)throw Error('Provide fields or settings');
   const names=fields??prior?.fields;
   if(!names?.length||names.some(f=>!theme.columns.includes(f)))throw Error('Choose existing numeric fields');
+  if(methods.includes(kind)){
+    if(rows>1000||names.length>32)throw Error('Use up to 1000 rows and 32 variables');
+    const settings={...studyDefaults[kind],...prior?.options};
+    const keys={standardization:'transform',rateScale:'scale',maxIterations:'iterations',medoidMethod:'method',neighborCount:'neighbors'};
+    for(const [key,value] of Object.entries(patch))settings[keys[key]??key]=value;
+    if(kind==='pam'&&fields)settings.centroid=0;
+    if(kind==='tsne'&&3*settings.perplexity>=rows)throw Error('Use perplexity below one third of the rows');
+    const view=viewState(kind,names,settings,prior?.rect);
+    if(!view||!autoAnalysis(kind,view.options,rows))throw Error('Invalid settings or oversized run for '+kind);
+    return view;
+  }
   const o={...initial(kind,rows),...prior?.options,...patch};
   if((multiKinds.includes(kind)||kind==='matrix'||kind==='conditional')&&rows>1000)throw Error('Automatic plots support up to 1000 rows');
   if(kind==='neighborMatch'){
@@ -207,7 +248,13 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
       if(patch[cut]&&o[key]!=='inline')throw Error('Invalid break settings. Select inline for '+key);
     }
   }
-  if(fields&&analyses.includes(kind))o.source='fields';
+  if(partitions.includes(kind)){
+    if(patch.maxIterations!==undefined)o.iterations=patch.maxIterations;
+    if(prior?.options.fast&&Object.keys(patch).some(k=>!['k','seed'].includes(k)))delete o.fast;
+    if(prior?.options.clusterOrder&&(fields||o.k!==prior.options.k))delete o.clusterOrder;
+    if(o.boundField&&!theme.columns.includes(o.boundField))throw Error('Choose a numeric bound field');
+    if(!automaticPartition({kind,fields:names,options:o},rows))throw Error('Review the cluster count, PCA components or search size');
+  }else if(fields&&analyses.includes(kind))o.source='fields';
   if(analyses.includes(kind)&&(rows<2||rows>1000||names.length>32||o.k>rows||o.minPts>rows||o.minSize>rows))
     throw Error('Review the row count and cluster sizes');
   if(kind==='heat30'&&(names.length!==2||[o.group,o.coreField].some(f=>f&&!theme.columns.includes(f))))
@@ -250,25 +297,33 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
 export function describeWindow(item,epoch){
   if(item.kind==='mapOutput')return {id:epoch+'/'+item.id,kind:item.kind,version:item.version??0,
     sourceId:item.sourceId==null?null:epoch+'/'+item.sourceId,role:item.role,title:item.output.title,
-    fields:item.output.result?.fields??[],map:item.output.type,ready:item.ready===true};
+    fields:item.output.fields??item.output.result?.fields??[],map:item.output.type,ready:item.ready===true};
   const view=item.settings??item.savedView;
   const {kind,id,version=0,confirmed,summary}=item;
-  return {id:epoch+'/'+id,kind,version,ready:confirmed===version,
+  return {id:epoch+'/'+id,kind:view?.kind??kind,version,ready:confirmed===version,
     ...(view?{fields:view.fields,options:view.options,summary}:{})};
 }
 export function recordWindow(item,version,fields,options,summary){
   if(version!==(item.version??0))return false;
-  if((localMaps.includes(item.kind)||item.kind==='neighborMatch')&&fields===null&&options===null){
+  if((localMaps.includes(item.kind)||item.kind==='neighborMatch'||clusterKinds.includes(item.kind)||item.kind==='weights22'||methods.includes(item.kind))&&fields===null&&options===null){
     // Editing the source controls removes the old result from both the UI
     // and the list of restorable windows until the next successful run.
-    item.settings=item.savedView=item.confirmed=item.summary=item.lisaRun=undefined;
+    item.settings=item.savedView=item.confirmed=item.summary=item.lisaRun=item.members=item.outputs=undefined;
     return true;
   }
-  const v=viewState(item.kind,fields,options);
+  // The method menu can change a result without replacing its host window.
+  const kind=options?.resultKind??item.kind;
+  if(kind!==item.kind&&![rateKinds,['ward','kmeans']].some(f=>f.includes(item.kind)&&f.includes(kind)))return false;
+  const v=viewState(kind,fields,options);
   if(!v)return false;
   item.confirmed=version;
   item.settings=v;
-  item.summary=summary;
+  if((clusterKinds.includes(item.kind)||methods.includes(item.kind))&&summary){
+    const {members,outputs,...stats}=summary;
+    item.outputs=outputs;
+    item.members=members;
+    item.summary=stats;
+  }else item.summary=summary;
   return true;
 }
 async function waitFor(read){
@@ -315,6 +370,7 @@ export async function workspaceCommand(name,args,host){
     return {...stats,windows:windows(),layers,weightNames:s.project?.weightNames??[],activeWeights:s.project?.activeWeights??null,time:s.theme.time||null,mapStyles:mapStyles(s.theme),
       undo:s.project?.tableUndo?.label,redo:s.project?.tableRedo?.label};
   }
+  if(name==='geoda_weights')return weightsCommand(args,host,current);
   if(name==='geoda_selection'){
     const {revision:base,mode,keys}=args;
     if(new Set(keys).size!==keys.length)throw Error('Use distinct row keys');
@@ -328,13 +384,24 @@ export async function workspaceCommand(name,args,host){
     if(!layer||layerId!==epoch+'@'+(initial.project.viewIds?.[index]??index))
       throw Error('Stale layer. Refresh geoda_workspace_state.');
     const expected=layer.name;
-    if(layer.active)return {epoch,index,name:expected};
+    async function activated(version){
+      const result={epoch:version,index,name:expected};
+      if(!args.snapshot)return result;
+      const s=host.state();
+      if(s?.epoch!==version)throw Error('Target layer changed before snapshot');
+      const workspace=await workspaceCommand('geoda_workspace_state',{},host);
+      if(workspace.epoch!==version||!workspace.layers?.[index]?.active||
+         workspace.layers[index].name!==expected||host.state()?.epoch!==version)
+        throw Error('Target layer changed during snapshot');
+      return {...result,workspace};
+    }
+    if(layer.active)return activated(epoch);
     const next=await host.edit(epoch,{action:'activate',index,value:null});
     const after=host.state();
     const active=after?.project?.layers?.[index];
     if(!next||next===epoch||after?.epoch!==next||!active?.active||active.name!==expected)
       throw Error('Workspace changed. Refresh geoda_workspace_state.');
-    return {epoch:next,index,name:expected};
+    return activated(next);
   }
   if(name==='geoda_table_read'){
     const {epoch:unused,...q}=args;
@@ -398,9 +465,34 @@ export async function workspaceCommand(name,args,host){
   }
   const list=windows();
   const prior=list.find(v=>v.id===args.id);
+  if(name==='geoda_connectivity'){
+    if(!initial.project?.activeWeights)throw Error('Activate a matrix before opening connectivity');
+    if(args.id&&prior?.kind!=='weights22')throw Error('Choose an open Weights Manager');
+    if(!prior&&list.filter(v=>v.kind!=='mapOutput').length>=16)throw Error('A project can restore up to 16 windows');
+    const {id,epoch:unused,...settings}=args;
+    const view=viewState('weights22',[],{...prior?.options,...settings},prior?.rect);
+    if(!view)throw Error('Choose 0 or 2 to 30 intervals');
+    const target=host.show(view,id);
+    const ready=await waitFor(()=>windows().find(w=>w.id===target.id&&w.version===target.version&&w.ready));
+    return {epoch,view:ready};
+  }
   if(name!=='geoda_view_open'&&!prior?.fields)throw Error('Window closed or not configured');
-  if(prior?.kind==='mapOutput'&&name!=='geoda_view_close'&&name!=='geoda_lisa_map')
+  const referenceRows=name==='geoda_analysis_rows'&&prior?.kind==='mapOutput'&&prior.role==='referenceRate';
+  if(!referenceRows&&prior?.kind==='mapOutput'&&name!=='geoda_view_close'&&name!=='geoda_lisa_map')
     throw Error('Use the source window to change the analysis.');
+  if(name==='geoda_analysis_rows'){
+    if(!prior.ready||(!referenceRows&&!methods.includes(prior.kind))||clusterKinds.includes(prior.kind))throw Error('Choose a fitted analysis');
+    const out=host.analysisRows(prior.id);
+    if(!out)throw Error('Use a fitted result with up to 1000 rows');
+    const {offset=0,limit=100}=args;
+    const rows=out.keys.slice(offset,offset+limit).map((key,i)=>({key,...(out.coordinates?
+      {coordinates:out.coordinates[offset+i]}:{value:out.values[offset+i]})}));
+    return {epoch,id:prior.id,total:out.keys.length,offset,rows};
+  }
+  if(name==='geoda_cluster_rows'){
+    if(!prior.ready||!clusterKinds.includes(prior.kind))throw Error('Choose a fitted cluster window');
+    return {epoch,id:prior.id,...clusterPage(host.clusterMembers(prior.id),args)};
+  }
   if(name==='geoda_neighbor_match'){
     if(prior.kind!=='neighborMatch'||!prior.ready)throw Error('Open a Neighbor Match map first');
     if(args.key!==undefined&&['group','cardinality','page'].some(k=>k in args))throw Error('Use a single key without row filters');
@@ -449,18 +541,25 @@ export async function workspaceCommand(name,args,host){
     if(lowess)await request({operation:'smooth',span,iterations,delta});
     current();
   }
+  let lisaRun;
+  if(methods.includes(next.kind)){
+    const fit=await host.query(epoch,analysisSpec(next));
+    current();
+    lisaRun={result:{fit}};
+  }
   if(analyses.includes(next.kind)){
     const {kind,fields:x,options:o}=next;
     const {k,...options}=o;
-    const spec=kind==='ward'?{model:'ward',x,k,options}:
+    const spec=partitions.includes(kind)?partitionSpec(next):kind==='ward'?{model:'ward',x,k,options}:
       {model:'cluster_tool',method:'density30',x,options:{
         method:kind==='heat30'?'heat':kind==='hdbscan30'?'hdbscan':o.method,
         distance:o.distance,transform:o.transform,
         ...(o.radius!==''&&o.radius!=null?{radius:o.radius}:{}),
         ...Object.fromEntries(['minPts','minSize','allowSingle','selection','alpha','legacyScores','epsg','coreField']
           .filter(k=>o[k]!=null).map(k=>[k,o[k]])),...(o.source==='mds'?{mds:true}:{})}};
-    await host.query(epoch,spec);
+    const fit=await host.query(epoch,spec);
     current();
+    if(partitions.includes(kind)||kind==='ward')lisaRun={result:{fit}};
   }
   if(next.kind==='mapView'&&next.options.basemap==='maplibre'){
     const outline=await host.query(epoch,{model:'statmap',method:'outlines'});
@@ -470,7 +569,6 @@ export async function workspaceCommand(name,args,host){
   }
   // Preflight the Rust calculation once. Send that result to the renderer,
   // never to a saved project. Display edits reuse the permutation sample.
-  let lisaRun;
   if(next.kind==='neighborMatch'){
     const plan=matchPlan(next.fields,next.options);
     const previous=prior&&host.lisaRun(prior.id);

@@ -214,6 +214,13 @@ function Workspace({ core, initial, ready, initialViews }) {
         return await workspaceCommand(name,args,{
           preview:readTablePreview,
           lisaMap:readLisaMap,
+          analysisRows:id=>automation.current.analysisRows(id),
+          clusterMembers:id=>automation.current.clusterMembers(id),
+          async weights(epoch,edit){
+            const next=await core.command({op:'weights22',epoch,edit});
+            if(epoch!==latest.current.epoch)throw Error('Workspace changed during weights edit');
+            apply(next);
+          },
           lisaRun:id=>automation.current.lisaRun(id),
           state(){
             const {scene,epoch}=latest.current;

@@ -1,6 +1,7 @@
-import {position,placements,validModel} from '../shared/map-windows.cjs';
+import {position,placements,validModel,analysisRows} from '../shared/map-windows.cjs';
 import {fitWindow,fitComparisonRow,studyWidth} from '../shared/view-state.cjs';
 import {describeWindow,recordWindow} from '../shared/workspaceCommands.mjs';
+import {FloatingControls} from '../shared/WindowFrame.jsx';
 import {ClassicTools} from '../shared/ClassicTools.jsx';
 import menus from '../shared/toolbarMenus.json';
 import lisaExample from '../shared/lisa-example.cjs';
@@ -39,7 +40,7 @@ function FloatingView({ item, focus, close, z, ...props }) {
     return ()=>{delete item.snapshot;delete item.getBounds};
   },[item,hidden,rect]);
   function down(e) {
-    if (e.target.tagName === 'BUTTON') return;
+    if (e.button!==0||e.target.closest('button,input,label,select,a,summary'))return;
     const el = pos.current;
     drag.current = [e.clientX - el.offsetLeft, e.clientY - el.offsetTop];
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -85,6 +86,8 @@ function FloatingView({ item, focus, close, z, ...props }) {
         </button>
       </div>
       <div className="study-body">
+        <FloatingControls.Provider value={{close,minimize:()=>hide(true),
+          drag:{onPointerDown:down,onPointerMove:move,onLostPointerCapture:()=>{drag.current=null}}}}>
         <Study
           {...props}
           key={item.version??0}
@@ -96,6 +99,7 @@ function FloatingView({ item, focus, close, z, ...props }) {
           owner={item.id}
           kind={item.kind}
         />
+        </FloatingControls.Provider>
       </div>
     </div>
   );
@@ -118,7 +122,7 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
   const serial = useRef(restored.length),
     bar = useRef();
   const [menu, setMenu] = useState(null),
-    [views, update] = useState(()=>fitComparisonRow(restored,{width:innerWidth,height:innerHeight},660).map((savedView,i)=>({kind:savedView.kind,id:i+1,savedView})));
+    [views, update] = useState(()=>fitComparisonRow(restored,{width:innerWidth,height:innerHeight,top:88},660).map((savedView,i)=>({kind:savedView.kind,id:i+1,savedView})));
   function snapshotView(item){
     const view=item.snapshot?.();
     if(!view)return null;
@@ -176,6 +180,8 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
       close(id){
         closeItem(lookup(id));
       },
+      analysisRows:id=>analysisRows(lookup(id)),
+      clusterMembers:id=>lookup(id).members,
       lisaRun:id=>lookup(id).lisaRun,
       show(view,id,allowTiles,lisaRun){
         const prior=id?lookup(id):null;
