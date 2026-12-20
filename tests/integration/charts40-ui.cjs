@@ -55,7 +55,11 @@ async function configureCharts40(kind,step) {
     if(bubble){
       await set('[data-bubble-scale]','0.5');
       await wait(()=>stats().scale===.5);
-      const counts=all('[data-multi-class]').map(el=>+el.dataset.count);
+      const buttons=all('[data-multi-class]');
+      const legend=buttons[0]?.closest('.m20-legend');
+      if(!legend||legend.scrollWidth>legend.clientWidth+1||buttons.some(b=>b.scrollWidth>b.clientWidth+1))
+        throw Error('Clipped classification legend');
+      const counts=buttons.map(el=>+el.dataset.count);
       if(counts.join()!=='0,90,225,152,82,21')throw Error('Color classes '+counts);
       await click('[data-multi-class="5"]');
       await wait(()=>canvas()?.dataset.selected==='21');

@@ -16,6 +16,13 @@ export function custom32(input) {
   return {title:'Custom Breaks',breaks,colors,boundary:'mixed'};
 }
 
+export function multiRequest(kind,x,o,profiles){
+  const options=kind==='3d'?{neighbors:!!o.neighbors,distances:!!o.distances}:
+    {color:plotClass(o.colorField,o.theme,o.k,profiles.find(p=>'custom:'+p.title===o.theme),
+      o.theme==='inline'?custom32(o.colorCuts.join(',')):null)};
+  return {model:'multivariate',method:kind,x,options};
+}
+
 export function conditionalRequest([x,y,h,v],o,profiles){
   const spec=(field,method,k,breaks)=>plotClass(field,method,k,profiles.find(p=>'custom:'+p.title===method),
     method==='inline'?custom32(breaks.join(',')):null);

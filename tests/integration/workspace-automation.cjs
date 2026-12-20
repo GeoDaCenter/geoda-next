@@ -99,6 +99,24 @@ async function workspaceExercise(h,invoke,liveTiles=false){
   assert(one.summary.cols===1&&one.summary.rows===3,'Single axis');
   await close(grid.id);
   await close(mx.id);
+  const bubbles=await open('bubble',fields,{colorField:'p_PJOB00',theme:'inline',colorCuts:[10,20],scale:.75,opacity:.35});
+  assert(bubbles.summary.n===570&&bubbles.summary.counts.length===3&&bubbles.options.colorField==='p_PJOB00','Bubble color');
+  const constant=await update(bubbles.id,{fields:fields.slice(0,2),scale:1.25});
+  assert(constant.fields.length===2&&constant.options.colorField==='p_PJOB00'&&constant.options.opacity===.35,'Constant bubble radius');
+  const lines=await open('pcp',fields,{standard:true,showStats:false,digits:0,theme:'geoquantile',k:4});
+  const reordered=await update(lines.id,{fields:fields.slice().reverse()});
+  assert(reordered.fields[0]===fields[2]&&reordered.options.colorField===fields[0]&&reordered.options.digits===0&&
+    !reordered.options.showStats&&reordered.summary.counts.length===4,'Parallel axes');
+  const priorRows=(await state()).selectedKeys.join();
+  const cube=await open('3d',fields,{angles:[-25,60],zoom:1.2,projectTo:[2],distances:true,
+    brushCenter:[.25,0,-.1],brushSize:[.2,.3,.25]});
+  assert(cube.summary.pairs===3&&cube.options.brushCenter[0]===.25&&(await state()).selectedKeys.join()===priorRows,'3D box changed selection');
+  await call('view_update',{id:cube.id,angles:[15,91]},true);
+  await call('view_update',{id:bubbles.id,colorField:'not-a-field'},true);
+  await call('view_update',{id:lines.id,fields:[fields[0],fields[0]]},true);
+  const rotated=await update(cube.id,{clearBox:true,projectTo:[1,0]});
+  assert(!rotated.options.brushCenter&&rotated.options.angles[0]===-25&&rotated.options.projectTo.join()==='1,0','3D settings');
+  for(const v of [rotated,reordered,constant])await close(v.id);
   const source=await call('table_read',{fields:['p_PJOB00'],offset:3,limit:1});
   const {key,values}=source.rows[0];
   const select={revision:source.revision,mode:'replace',keys:[key]};
@@ -148,6 +166,6 @@ async function workspaceExercise(h,invoke,liveTiles=false){
   assert(heat.summary.peak===60&&heat.summary.bandwidth===73000,'Heat');
   for(const v of [heat,hdb,tree,db])await close(v.id);
   assert(!(await state()).windows.length,'Leaked studies');
-  return {counts,invalidIntegers:preview.invalid,matrix:reversed.summary,conditional:grid.summary,db:db.summary,ward:tree.summary,hdb:totals,heat:heat.summary};
+  return {counts,invalidIntegers:preview.invalid,matrix:reversed.summary,conditional:grid.summary,bubble:bubbles.summary,pcp:reordered.summary,cube:cube.summary,db:db.summary,ward:tree.summary,hdb:totals,heat:heat.summary};
 }
 module.exports={workspaceExercise};

@@ -130,7 +130,12 @@ async function main(){
     const views=await project({source:process.argv[3],target:web});
     assert.equal(views.active.length,10);
     assert.equal(views.inactive[0].layer,0);
-    assert.deepEqual(views.inactive[0].views.map(v=>v.kind),['matrix','conditional']);
+    const saved=views.inactive[0].views;
+    assert.deepEqual(saved.map(v=>v.kind),['matrix','conditional','bubble','pcp','3d']);
+    assert.equal(saved[2].options.colorField,'Litercy');
+    assert.deepEqual(saved[3].fields,['Litercy','Crm_prp','Crm_prs']);
+    assert.deepEqual(saved[4].options.brushSize,[1,1,1]);
+    assert.deepEqual(saved[4].options.angles,[-35,40]);
     api.open(fs.readFileSync(web),'project');
     const copy=JSON.parse(save());
     assert.equal(copy.map_tool,'pan');

@@ -3,14 +3,21 @@ import {cubeBounds,cubeSelection,cubeOverlay} from './multiview20.mjs';
 
 const empty=()=>({center:[0,0,0],size:[.2,.2,.2]});
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
-export function useCube({data,names,selected,onSelect,onPreview,onCancel}){
-  const [angles,setAngles]=useState([35,23]),[zoom,setZoom]=useState(1);
-  const [rotate,setRotate]=useState(false),[box,setBox]=useState(null);
-  const [projectTo,setPlanes]=useState([]);
-  const [quality,setQuality]=useState(3);
-  const [radius,setRadius]=useState(4.5),[showDistances,distances]=useState(false);
-  const [neighbor,setNeighbor]=useState(false),[connections,setConnections]=useState(false);
-  const [lineColor,color]=useState('#408582'),[lineWidth,width]=useState(1.5);
+export function useCube({data,names,selected,onSelect,onPreview,onCancel},o={}){
+  const [angles,setAngles]=useState(o.angles??[35,23]),[zoom,setZoom]=useState(o.zoom??1);
+  // Restore only the overlay. The active selection belongs to the whole layer,
+  // and may have changed in another window since this box was last moved.
+  const [box,setBox]=useState(()=>o.brushCenter?{center:o.brushCenter,size:o.brushSize}:null);
+  const [rotate,setRotate]=useState(o.rotate??false);
+  const [projectTo,setPlanes]=useState(o.projectTo??[]);
+  const [quality,setQuality]=useState(o.quality??3);
+  const [radius,setRadius]=useState(o.radius??4.5),[showDistances,distances]=useState(o.distances??false);
+  const [neighbor,setNeighbor]=useState(o.neighbors??false),[connections,setConnections]=useState(o.connections??false);
+  const [lineColor,color]=useState(o.lineColor??'#408582'),[lineWidth,width]=useState(o.lineWidth??1.5);
+  const neighbors=!!(neighbor&&data.hasWeights);
+  const settings=useMemo(()=>({angles,rotate,zoom,projectTo,radius,quality,distances:showDistances,neighbors,
+    connections:neighbors&&connections,lineWidth,lineColor,...(box?{brushCenter:box.center,brushSize:box.size}:{})}),
+    [angles,rotate,zoom,projectTo,radius,quality,showDistances,neighbors,connections,lineWidth,lineColor,box]);
   const drag=useRef(null);
   const bounds=useMemo(()=>cubeBounds(data.columns,names),[data.columns,names]);
   function reset(){ setAngles([35,23]);setZoom(1);setPlanes([]); }
@@ -107,7 +114,7 @@ export function useCube({data,names,selected,onSelect,onPreview,onCancel}){
     {!data.hasWeights&&<small>Activate spatial weights to display neighbors and connection lines.</small>}
   </>;
   return {angles,setAngles,rotate,zoom,projectTo,radius,quality,overlay,controls,options,
-    distances:showDistances,neighbors:!!(neighbor&&data.hasWeights),clear:()=>setBox(null),
+    settings,distances:showDistances,neighbors,clear:()=>setBox(null),
     bind:{onPointerDownCapture:start,onPointerMoveCapture:move,onPointerUpCapture:move,
       onPointerCancelCapture:cancel,onLostPointerCapture:cancel,onWheel:wheel}};
 }

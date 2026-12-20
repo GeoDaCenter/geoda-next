@@ -34,10 +34,19 @@ async function run(ctx){
   await checkViews();
   await ctx.editLayer({action:'activate',index:0,value:null});
   await ctx.settled();
-  for(let i=0;i<250&&!q('[data-micromap] [data-slot]');i++)await new Promise(r=>setTimeout(r,24));
-  if(document.querySelectorAll('.floating').length!==2||!q('[data-matrix-size="3"][data-standard="true"]')||
+  const restored=()=>q('[data-micromap] [data-slot]')&&q('[data-matrix-size="3"]')&&
+    q('[data-study=bubble] .m20-classified canvas')&&q('[data-study=pcp] [data-axis68=Litercy]')&&
+    q('[data-study="3d"] [data-project="2"]:checked');
+  for(let i=0;i<250&&!restored();i++)await new Promise(r=>setTimeout(r,24));
+  const legend=q('[data-study=bubble] .m20-legend');
+  if(!restored()||document.querySelectorAll('.floating').length!==5||
+     legend?.getAttribute('aria-label')!=='Litercy'||legend.scrollWidth>legend.clientWidth+1||
+     q('[data-study=bubble] [data-bubble-scale]').value!=='1.2'||
+     q('[data-study=pcp] [data-field="0"]').value!=='Litercy'||!q('[data-study="3d"] [data-cube-select]:checked')||
+     q('[data-study="3d"] [aria-label=Zoom]').value!=='1.3'||ctx.state().selected.length!==0||
+     !q('[data-matrix-size="3"][data-standard="true"]')||
      document.querySelectorAll('[data-micromap] [data-slot]').length!==85||
-     document.querySelectorAll('[data-multi-class]').length!==3)throw Error('Incorrect inactive layer views');
+     document.querySelectorAll('.m20-map [data-multi-class]').length!==3)throw Error('Incorrect inactive layer views');
   await ctx.editLayer({action:'activate',index:1,value:null});
   await ctx.settled();
   await checkViews();

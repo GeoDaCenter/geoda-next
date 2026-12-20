@@ -4,7 +4,7 @@ const onlineThemes=require('./baseStyles.json');
 const baseSources=['none','earth','atlas','maplibre',...Object.keys(onlineThemes)];
 const themes=require('./category18.json');
 const facets=require('./conditional.json');
-const counts={matrix:-1,conditional:-1,SCATTER:2,HISTOGRAM:1,box:1,compare:2,mapView:1,ward:null,dbscan30:null,hdbscan30:null,heat30:null};
+const counts={bubble:-1,pcp:-1,'3d':3,matrix:-1,conditional:-1,SCATTER:2,HISTOGRAM:1,box:1,compare:2,mapView:1,ward:null,dbscan30:null,hdbscan30:null,heat30:null};
 const styles=['','box15','box30','quartiles','geoquantile','sextiles','octiles','geoequal','geojenks','stddev','percentile'];
 // Restore only typed inputs to the local algorithms, never serialized
 // results, arbitrary model names, output field writes or executable actions.
@@ -59,8 +59,9 @@ function analysisOptions(kind,fields,o){
   if(Number.isFinite(o.opacity)&&o.opacity>=0&&o.opacity<=1)settings.opacity=o.opacity;
   return settings;
 }
+const relatedFields=['colorField','group','coreField','reference','secondReference'];
 function viewFields(v){
-  return [...new Set([...v.fields,v.options?.group,v.options?.coreField,v.options?.reference,v.options?.secondReference].filter(Boolean))];
+  return [...new Set([...v.fields,...relatedFields.map(k=>v.options?.[k])].filter(Boolean))];
 }
 function autoRestore(view,data){
   return !!view&&data.keys.length<=1000&&view.fields.length<=32&&
@@ -78,23 +79,27 @@ function conditionalNames({fields,options:{hm,vm}}){
   const x=fields[i],y=fields[i+1]||x;
   return [x,y,h||x,v||y];
 }
+function classification(options,o,key,n,cut,allowNone){
+  const method=o[key];
+  if(typeof method!=='string'||!(Object.hasOwn(themes,method)||method==='none'&&allowNone||
+     method==='inline'||/^custom:.{1,128}$/.test(method)))return false;
+  if(!Number.isInteger(o[n])||o[n]<2||o[n]>10)return false;
+  options[key]=method;
+  options[n]=o[n];
+  if(method==='inline'){
+    const a=o[cut];
+    if(!Array.isArray(a)||a.length<1||a.length>9||!a.every((v,i)=>Number.isFinite(v)&&(!i||v>a[i-1])))return false;
+    options[cut]=a.slice();
+  }
+  return true;
+}
 function conditionalOptions(fields,o){
   if(!Object.hasOwn(facets,o.facet)||typeof o.facet!=='string')return null;
   const count=Number(o.hm!=='none')+Number(o.vm!=='none');
   if(!count||fields.length!==count+(o.facet==='scatter'?2:1))return null;
   const options={facet:o.facet};
   for(const [key,n,cut] of [['hm','hk','hCuts'],['vm','vk','vCuts'],['theme','k','colorCuts']]){
-    const method=o[key];
-    if(typeof method!=='string'||!(Object.hasOwn(themes,method)||method==='none'&&key!=='theme'||
-       method==='inline'||/^custom:.{1,128}$/.test(method)))return null;
-    if(!Number.isInteger(o[n])||o[n]<2||o[n]>10)return null;
-    options[key]=method;
-    options[n]=o[n];
-    if(method==='inline'){
-      const a=o[cut];
-      if(!Array.isArray(a)||a.length<1||a.length>9||!a.every((v,i)=>Number.isFinite(v)&&(!i||v>a[i-1])))return null;
-      options[cut]=a.slice();
-    }
+    if(!classification(options,o,key,n,cut,key!=='theme'))return null;
   }
   if(o.smoother!=null){
     const {span,iterations,delta}=o.smoother;
@@ -104,11 +109,66 @@ function conditionalOptions(fields,o){
   }
   return options;
 }
+const multiKinds=['pcp','bubble','3d'];
+const inRange=(v,lo,hi)=>Number.isFinite(v)&&v>=lo&&v<=hi;
+const triple=(v,lo,hi)=>Array.isArray(v)&&v.length===3&&v.every(t=>inRange(t,lo,hi));
+function multiOptions(kind,fields,o){
+  const settings={};
+  const flags=kind==='pcp'?['standard','showAxes','showStats']:kind==='3d'?['rotate','distances','neighbors','connections']:[];
+  for(const key of [...flags,'status']){
+    if(key in o){
+      if(typeof o[key]!=='boolean')return null;
+      settings[key]=o[key];
+    }
+  }
+  const controls=kind==='bubble'?[['opacity',0,1],['scale',.1,2]]:kind==='pcp'?[['digits',0,6]]:
+    [['zoom',.35,3],['quality',1,3],['radius',1,12],['lineWidth',.5,5]];
+  for(const [key,lo,hi] of controls){
+    if(!(key in o))continue;
+    if(!inRange(o[key],lo,hi)||(['digits','quality'].includes(key)&&!Number.isInteger(o[key])))return null;
+    settings[key]=o[key];
+  }
+  if(kind==='3d'){
+    if(o.angles!==undefined){
+      const a=o.angles;
+      if(!Array.isArray(a)||a.length!==2||!inRange(a[0],-360,360)||!inRange(a[1],-89,89))return null;
+      settings.angles=a.slice();
+    }
+    if(o.projectTo!==undefined){
+      const a=o.projectTo;
+      if(!Array.isArray(a)||a.length>3||new Set(a).size!==a.length||!a.every(i=>[0,1,2].includes(i)))return null;
+      settings.projectTo=a.slice();
+    }
+    if(o.brushCenter!==undefined||o.brushSize!==undefined){
+      if(!triple(o.brushCenter,-.5,.5)||!triple(o.brushSize,.01,1))return null;
+      settings.brushCenter=o.brushCenter.slice();
+      settings.brushSize=o.brushSize.slice();
+    }
+  }else{
+    if(kind==='bubble'?fields.length<2||fields.length>3:
+      fields.length<2||fields.length>32||new Set(fields).size!==fields.length)return null;
+    const color=o.colorField??(kind==='bubble'&&fields[2]||fields[0]);
+    if(!color||typeof color!=='string'||color.length>1024)return null;
+    settings.colorField=color;
+    if(!classification(settings,{theme:kind==='bubble'?'stddev':'none',k:6,...o},'theme','k','colorCuts',true))return null;
+  }
+  for(const key of kind==='3d'?['point','lineColor']:['point']){
+    if(!(key in o))continue;
+    if(typeof o[key]!=='string'||!/^#[0-9a-f]{6}$/i.test(o[key]))return null;
+    settings[key]=o[key];
+  }
+  if(o.shape!==undefined){
+    if(!['rectangle','circle','line'].includes(o.shape))return null;
+    settings.shape=o.shape;
+  }
+  return settings;
+}
 function viewState(kind,fields,options={},rect){
   if(typeof kind!=='string'||!Object.hasOwn(counts,kind)||!Array.isArray(fields)||(counts[kind]>0&&fields.length!==counts[kind])||
      fields.some(f=>typeof f!=='string'||!f||f.length>1024)||!options||typeof options!=='object')return null;
   const view={kind,fields,options:counts[kind]===null?analysisOptions(kind,fields,options):{}};
   if(kind==='matrix'&&(fields.length<2||fields.length>32||new Set(fields).size!==fields.length))return null;
+  if(multiKinds.includes(kind))view.options=multiOptions(kind,fields,options);
   if(kind==='conditional')view.options=conditionalOptions(fields,options);
   if(!view.options)return null;
   const flags=kind==='matrix'?['standard','regimes','linear','lowess','slopes','details']:
@@ -195,7 +255,7 @@ function editViews(views,edit,project){
   const mapped=f=>f===rename[0]?rename[1]:f;
   return views.map(v=>{
     const options={...v.options};
-    for(const key of ['coreField','group','reference','secondReference'])if(options[key])options[key]=mapped(options[key]);
+    for(const key of relatedFields)if(options[key])options[key]=mapped(options[key]);
     return {...v,fields:v.fields.map(mapped),options};
   });
 }
@@ -207,4 +267,4 @@ function fitWindow(rect,area,minWidth,minHeight){
   const y=Math.max(0,Math.min(area.height-height,Math.round(rect.y)));
   return {x,y,width,height};
 }
-module.exports={onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};
+module.exports={multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};

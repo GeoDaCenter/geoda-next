@@ -4,7 +4,7 @@ import {mapCommand,mapState,mapTools} from '../../apps/shared/mapCommands.mjs';
 import {palette,presets} from '../../apps/shared/palette106.mjs';
 
 import {mapLayout} from '../../apps/shared/geometry18.mjs';
-import {checkedViews} from '../../apps/shared/view-state.cjs';
+import {checkedViews,editViews,viewFields} from '../../apps/shared/view-state.cjs';
 
 test('Map windows share Web Mercator geometry and never save permission to connect',()=>{
   const points=[[-74.25,40.5],[-73.89,40.79],[-73.8,40.87]];
@@ -32,6 +32,33 @@ import {workspaceTools,workspaceCommand,checkInput,buildView,recordWindow,descri
 
 const workspace={epoch:'7',rows:20,theme:{columns:['a','b','c'],time:{index:1,
   groups:[{name:'sales',fields:['a','b']}],labels:['2000','2010']}}};
+test('Linked multivariate settings survive the project boundary and protect independent color fields',()=>{
+  const bubble=buildView({kind:'bubble',fields:['a','b'],theme:'inline',colorCuts:[1,4],colorField:'c',scale:1.4,opacity:0},null,workspace);
+  const axes=buildView({kind:'pcp',fields:['c','a','b'],digits:0,standard:true,showStats:false},null,workspace);
+  const box={brushCenter:[.2,0,-.5],brushSize:[.1,.8,1]};
+  const cube=buildView({kind:'3d',fields:['a','b','c'],angles:[-25,81],zoom:.65,projectTo:[2,0],...box},null,workspace);
+  const views=[bubble,axes,cube];
+  assert.deepEqual(checkedViews(JSON.parse(JSON.stringify(views))),views);
+  assert.equal(bubble.options.opacity,0);
+  assert.equal(axes.options.digits,0);
+  assert.deepEqual(viewFields(bubble),['a','b','c']);
+  assert.throws(()=>editViews([bubble],{variable:{action:'drop',field:'c'}}),/linked windows/);
+  const renamed=editViews(views,{variable:{action:'set',field:'c',name:'d',format:{kind:'number'}}});
+  assert.equal(renamed[0].options.colorField,'d');
+  assert.deepEqual(renamed[1].fields,['d','a','b']);
+  assert(!('brushCenter' in buildView({clearBox:true},cube,workspace).options));
+  assert(!('brushSize' in buildView({fields:['b','a','c']},cube,workspace).options));
+  for(const patch of [{angles:[0,90]},{projectTo:[0,0]},{brushCenter:[0,0,1]},
+      {brushSize:[1,1,0]},{zoom:4},{radius:0},{lineColor:'red'}]){
+    assert.throws(()=>checkedViews([{...cube,options:{...cube.options,...patch}}]));
+  }
+  for(const [v,patch] of [[cube,{brushSize:box.brushSize}],[cube,{connections:true}],
+    [axes,{fields:['a','a']}],[axes,{digits:7}],[bubble,{colorField:'x'}],
+    [bubble,{colorCuts:[1,1]}],[bubble,{scale:2.1}],[bubble,{theme:'custom:unknown'}]]){
+    assert.throws(()=>buildView(patch,v,workspace));
+  }
+});
+
 test('Both transports expose the same guarded workspace schema',async()=>{
   assert.equal(new Set(allTools.map(t=>t.name)).size,17);
   for(const t of workspaceTools){

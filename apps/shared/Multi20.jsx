@@ -10,7 +10,7 @@ import {Explore as titles} from './commands.json';
 import facets from './conditional.json';
 import themes from './category18.json';
 import {autoRestore,conditionalFields,conditionalNames} from './view-state.cjs';
-import {plotClass,custom32,conditionalRequest} from './plots32.mjs';
+import {multiRequest,custom32,conditionalRequest} from './plots32.mjs';
 import {Breaks32,Outliers32} from './PlotOptions32.jsx';
 
 const styles=`
@@ -30,6 +30,21 @@ display:grid;gap:9px;padding:14px;border:1px solid #d8e5ed}
 .m20 .m20-legend{display:flex;overflow:auto;gap:5px;padding:6px 12px;flex-shrink:0}
 .m20 .m20-legend button{white-space:nowrap;max-width:none;display:flex;align-items:center;gap:5px}
 .m20 .m20-legend i{width:12px;height:12px;display:inline-block;border:1px solid #0002;border-radius:3px}
+.m20-unclassified,.m20-unclassified>.m20-chart{display:contents}
+.m20-classified{display:flex;flex:1;min-height:210px;container-type:inline-size}
+.m20-classified>.m20-chart{flex:1;min-width:0;display:flex;flex-direction:column}
+.m20-classified>aside{width:clamp(164px,24%,224px);flex:none;padding:10px 9px;border-right:1px solid #d8e5ed;overflow:auto}
+.m20-classified>aside strong{display:block;font-size:12px;overflow-wrap:anywhere}
+.m20-classified .m20-legend{flex-direction:column;padding:8px 0}
+.m20-classified .m20-legend button{white-space:normal;text-align:left;padding:5px 6px}
+.m20-classified .m20-legend button span{min-width:0;overflow-wrap:anywhere}
+.m20-classified .m20-legend button b{margin-left:auto;font-variant-numeric:tabular-nums}
+.m20-classified .m20-legend button i{flex:none}
+@container (width < 650px){
+  .m20-classified>aside{width:clamp(116px,28%,156px);padding:6px 4px}
+  .m20-classified .m20-legend button{font-size:11px;padding:4px 3px;gap:3px}
+}
+.m20[data-explore=pcp] .m20-classified{min-height:calc(var(--min-pcp-height) + 32px)}
 .m20-map{display:flex;min-height:130px;flex:1;overflow:auto;container-type:inline-size}
 .m20-map aside{padding:10px;max-width:28%;overflow:auto;border-right:1px solid #d8e5ed}
 .m20-map .m20-legend{flex-direction:column;padding:8px 0}
@@ -102,7 +117,7 @@ function AxisHandles({names,reorder,stats,color,paint}){
       if(step&&names[index+step]){e.preventDefault();reorder(index,index+step);}
     }}/></React.Fragment>);
 }
-function Legend({color,selected,onSelect}){
+function Legend({color,selected,onSelect,side=false}){
   const chosen=new Set(selected);
   const slots=color.theme.legend.map(()=>[]);
   color.classes.forEach((c,i)=>slots[c].push(i));
@@ -111,7 +126,8 @@ function Legend({color,selected,onSelect}){
       <button key={i} data-multi-class={i} data-count={count} title={label} disabled={!count}
         aria-pressed={!!count&&chosen.size===count&&slots[i].every(slot=>chosen.has(slot))}
         onClick={e=>onSelect(slots[i],e.shiftKey?'add':e.altKey?'subtract':e.ctrlKey||e.metaKey?'toggle':'replace')}>
-        <i style={{background:color}}/>{shortLabel(label)} · {count}
+        <i style={{background:color}}/>
+        {side?<><span>{shortLabel(label)}</span><b>{count}</b></>:shortLabel(label)+' · '+count}
       </button>)}
   </div>;
 }
@@ -133,18 +149,19 @@ function Panels({result,onSelect}){
 export function Multi20({view,record,kind,data,profiles=[],initialFacet='scatter',selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
   const pc=kind==='pcp',bubble=kind==='bubble',cube3=kind==='3d',conditional=kind==='conditional';
   const cols=useMemo(()=>Object.keys(data.columns),[data.columns]);
-  const stored=conditional&&view?.fields.every(f=>cols.includes(f))?view:null;
+  const stored=view?.kind===kind&&view.fields.every(f=>cols.includes(f))&&
+    (!view.options?.colorField||cols.includes(view.options.colorField))?view:null;
   const opts=stored?.options;
   initialFacet=opts?.facet??initialFacet;
   const cuts=key=>opts?.[key]?custom32(opts[key].join(',')):defaultCuts();
-  const [names,setNames]=useState(()=>stored?conditionalNames(stored):chooseFields(kind,cols,data,initialFacet));
+  const [names,setNames]=useState(()=>stored?(conditional?conditionalNames(stored):stored.fields):chooseFields(kind,cols,data,initialFacet));
   const [facet,setFacet]=useState(initialFacet);
-  const [standard,setStandard]=useState(false),[hinge,setHinge]=useState(opts?.hinge??1.5);
-  const [showStats,setStats]=useState(true),[showAxes,setAxes]=useState(true),[digits,setDigits]=useState(2);
+  const [standard,setStandard]=useState(opts?.standard??false),[hinge,setHinge]=useState(opts?.hinge??1.5);
+  const [showStats,setStats]=useState(opts?.showStats??true),[showAxes,setAxes]=useState(opts?.showAxes??true),[digits,setDigits]=useState(opts?.digits??2);
   const [regression,setRegression]=useState(opts?.regression??true);
   const [smoother,setSmoother]=useState(opts?.smoother??null);
   const [constant,fix]=useState(names.length<3);
-  const [colorField,setColorField]=useState(bubble?names[2]||names[0]:names[0]);
+  const [colorField,setColorField]=useState(opts?.colorField??(bubble&&names[2]||names[0]));
   const [theme,setTheme]=useState(opts?.theme??(bubble?'stddev':conditional?'box15':'none'));
   const [k,setK]=useState(opts?.k??6);
   const [colorCuts,setColorCuts]=useState(()=>cuts('colorCuts'));
@@ -155,7 +172,7 @@ export function Multi20({view,record,kind,data,profiles=[],initialFacet='scatter
   const [vm,setVm]=useState(opts?.vm??(cols.length<4||byRegion?'none':'geoquantile'));
   const bins=initialFacet==='map'?2:3;
   const [hk,setHk]=useState(opts?.hk??bins),[vk,setVk]=useState(opts?.vk??bins);
-  const [scale,setScale]=useState(1),[opacity,alpha]=useState(.56);
+  const [scale,setScale]=useState(opts?.scale??1),[opacity,alpha]=useState(opts?.opacity??.56);
   const [shape,setShape]=useState(opts?.shape??'rectangle'),[point,ink]=useState(opts?.point??(bubble?'#158866':'#2c74b0'));
   const [panel,show]=useState(false),[status,toggleStatus]=useState(opts?.status??true);
   const [field,name]=useState('CATEGORIES'),[error,warn]=useState('');
@@ -163,7 +180,7 @@ export function Multi20({view,record,kind,data,profiles=[],initialFacet='scatter
   const popup=useRef(),exportPlot=useRef(),queue=useRef(Promise.resolve()),executor=useRef();
   executor.current=run;
   const micromap=conditional&&facet==='map';
-  const cube=useCube({data,names:cube3?names:[],selected,onSelect,onPreview,onCancel});
+  const cube=useCube({data,names:cube3?names:[],selected,onSelect,onPreview,onCancel},cube3?opts:undefined);
   const min=cube3?3:2;
   const ready=names.length>=min;
   const [variables,configure]=useState(()=>(bubble||cube3||pc||conditional)&&ready&&!autoRestore(stored,data)?'start':null);
@@ -189,11 +206,9 @@ export function Multi20({view,record,kind,data,profiles=[],initialFacet='scatter
     if(!ready||opening)return null;
     const stored=JSON.parse(definitions);
     if(conditional)return conditionalRequest(names,settings,stored);
-    const spec=(field,method,k,cuts)=>plotClass(field,method,k,stored.find(p=>'custom:'+p.title===method),cuts);
-    const color=spec(colorField,theme,k,colorCuts);
     const x=bubble&&constant?names.slice(0,2):names;
-    const options=cube3?{neighbors:cube.neighbors,distances:cube.distances}:{color};
-    return {model:'multivariate',method:kind,x,options};
+    return multiRequest(kind,x,{colorField,theme,k,colorCuts:colorCuts.breaks,
+      neighbors:cube.neighbors,distances:cube.distances},stored);
   },[kind,conditional,cube3,bubble,constant,names,theme,colorField,k,settings,ready,opening,cube.neighbors,cube.distances,definitions,colorCuts]);
   useEffect(()=>{
     if(!request)return;
@@ -210,11 +225,20 @@ export function Multi20({view,record,kind,data,profiles=[],initialFacet='scatter
   const current=answer?.request===request;
   const result=answer?.result;
   useEffect(()=>{
-    if(conditional&&current&&result){
-      record?.(conditionalFields(names,settings),{...settings,regression,hinge,shape,point,status},
+    if(!current||!result)return;
+    const shared={shape,point,status};
+    if(conditional){
+      record?.(conditionalFields(names,settings),{...settings,regression,hinge,...shared},
         {rows:result.rows.length,cols:result.cols.length,counts:result.panels.map(p=>p.slots.length)});
+    }else if(cube3){
+      record?.(request.x,{...shared,...cube.settings},{n:result.n,pairs:result.pairs.length});
+    }else{
+      const style=bubble?{scale,opacity}:{standard,showStats,showAxes,digits};
+      record?.(request.x,{...shared,...style,colorField,theme,k,colorCuts:colorCuts.breaks},
+        {n:result.n,counts:result.color?.theme.legend.map(c=>c.count)??[]});
     }
-  },[conditional,current,result,names,settings,regression,hinge,shape,point,status]);
+  },[conditional,current,result,names,settings,regression,hinge,shape,point,status,request,cube3,cube.settings,
+    bubble,scale,opacity,standard,showStats,showAxes,digits,colorField,theme,k,colorCuts]);
   useEffect(()=>{
     if(!onStatistics||!current||!result)return;
     if(conditional){
@@ -333,7 +357,6 @@ export function Multi20({view,record,kind,data,profiles=[],initialFacet='scatter
       {error&&<p className="m20-error" role="alert">{error}</p>}
       {(!result||!current&&micromap)?<div className="xp-empty" role={answer?.error?'alert':'status'}>
         {answer?.error||'Calculating…'}</div>:<>
-        {!micromap&&classes&&<Legend color={classes} {...{selected,onSelect}}/>}
         {cube3&&result.pairs.length>0&&<div className="m20-legend" aria-label="Nearest pairs">
           {result.pairs.map(({slots,distance,dimensions,grid})=><button key={dimensions}
             data-nearest={dimensions} title={slots.map(i=>data.keys[i]).join(' ↔ ')}
@@ -347,12 +370,20 @@ export function Multi20({view,record,kind,data,profiles=[],initialFacet='scatter
           <strong>{names[0]}</strong>
           {classes&&<Legend color={classes} {...{selected,onSelect}}/>}
           </aside><ConditionalMap20 {...{data,result,selected,onSelect,onPreview,onCancel}}/></div>:
+          <div className={classes?'m20-classified':'m20-unclassified'}>
+            {classes&&<aside>
+              <strong>{classes.theme.field}</strong>
+              <Legend side color={classes} {...{selected,onSelect}}/>
+            </aside>}
+            <div className="m20-chart">
           <Plot {...{options,data,selected,onSelect,onPreview,onCancel,exportPlot}} probe={Boolean(onStatistics)}
             rotate={cube3&&cube.rotate} setAngles={cube.setAngles}
             overlay={cube3?cube.overlay(result):undefined}>
             {pc&&showAxes&&<AxisHandles names={answer.request.x} reorder={reorder}
               stats={showStats} color={colorField} paint={setColorField}/>}
-          </Plot>}
+          </Plot>
+            </div>
+          </div>}
       </>}
       {status&&<div className="xp-foot">
         <span>Linked selection</span>

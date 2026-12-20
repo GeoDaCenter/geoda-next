@@ -106,7 +106,7 @@ async function plot68(action){
     await click('[data-pcp-standard]');
     await click('[data-multi-options]');
     await select('select[aria-label="Classification Themes"]','geoquantile');
-    const legend=()=>q('.m20-legend')?.getAttribute('aria-label');
+    const legend=()=>q('[data-multi-class]')?.closest('.m20-legend')?.getAttribute('aria-label');
     await wait(()=>ready()&&legend()==='peduc_20'&&q('[data-handle]'));
     key('[data-handle="0"]','ArrowDown');
     await wait(()=>ready()&&axes()[0]?.name==='pserv_20');

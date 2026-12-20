@@ -48,12 +48,26 @@ module.exports=async({studies,getToolbar,getTable,openFile,errors,getState,until
       return true;
     },'both linked scatter plots with independent variables');
   }
+  const additional=[
+    {kind:'bubble',fields:['Crm_prs','Crm_prp'],options:{colorField:'Litercy',theme:'inline',colorCuts:[30,60],scale:1.2,opacity:.35}},
+    {kind:'pcp',fields:['Litercy','Crm_prp','Crm_prs'],options:{showStats:false,digits:3,standard:true}},
+    {kind:'3d',fields:['Crm_prs','Crm_prp','Litercy'],options:{angles:[-35,40],zoom:1.3,projectTo:[2],
+      brushCenter:[0,0,0],brushSize:[1,1,1],rotate:true}}
+  ];
   const guerry=async()=>{
-    await until(()=>getState().rows===85&&studies.snapshot().length===2&&
+    await until(()=>getState().rows===85&&studies.snapshot().length===5&&
+      ['pcp','bubble','3d'].every(kind=>[...studies.views.values()].some(v=>v.kind===kind&&v.summary?.n===85))&&
       [...studies.views.values()].some(v=>v.kind==='matrix'&&v.summary?.fitted===6)&&
       [...studies.views.values()].some(v=>v.kind==='conditional'&&v.summary?.counts.reduce((a,b)=>a+b,0)===85),
-      'restore both Guerry views');
-    const [matrix,map]=studies.snapshot();
+      'restore five Guerry views');
+    const list=studies.snapshot();
+    const [matrix,map]=list;
+    for(const {kind,fields,options} of additional){
+      const v=list.find(v=>v.kind===kind);
+      assert.deepEqual(v.fields,fields);
+      for(const k in options)assert.deepEqual(v.options[k],options[k],kind+' '+k);
+    }
+    assert.equal(getState().selected,0,'3D overlay must not change the layer selection');
     assert.deepEqual(matrix.fields,['Crm_prs','Crm_prp','Litercy']);
     assert.equal(map.options.facet,'map');
     assert.deepEqual(map.options.colorCuts,[30,60]);
@@ -103,6 +117,7 @@ module.exports=async({studies,getToolbar,getTable,openFile,errors,getState,until
     studies.open('matrix',undefined,{kind:'matrix',fields:['Crm_prs','Crm_prp','Litercy'],options:{standard:true}});
     studies.open('conditional',undefined,{kind:'conditional',fields:['Crm_prs','Crm_prp','Litercy'],
       options:{facet:'map',hm:'geoquantile',vm:'geoquantile',hk:3,vk:3,theme:'inline',colorCuts:[30,60],k:3}});
+    for(const v of additional)studies.open(v.kind,undefined,v);
     await guerry();
     openFile(source,undefined,true);
     await until(()=>check(()=>ready('k0')),'open second layer');

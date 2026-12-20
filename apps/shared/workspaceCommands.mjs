@@ -1,9 +1,9 @@
 // Shared Desktop MCP and WebMCP contract. Only named operations can cross
 // this boundary. Neither transport accepts SQL, file paths or study recipes.
-import {conditionalRequest} from './plots32.mjs';
+import {conditionalRequest,multiRequest} from './plots32.mjs';
 import {defaults as matrixDefaults} from './matrix19.mjs';
 import {mapLayout} from './geometry18.mjs';
-import {viewState,styles,conditionalNames,baseSources,onlineThemes} from './view-state.cjs';
+import {viewState,styles,multiKinds,conditionalNames,baseSources,onlineThemes} from './view-state.cjs';
 import {palette,presets} from './palette106.mjs';
 import {groupOf} from './time20.mjs';
 
@@ -17,8 +17,14 @@ const epoch={...string(24),description:'Current layer version from geoda_workspa
 const id={...string(60),description:'Window id from the current workspace.'};
 const fields=list(1,32);
 const analyses=['ward','dbscan30','hdbscan30','heat30'];
-const kinds=['matrix','conditional','mapView','compare','SCATTER','box','HISTOGRAM',...analyses];
+const kinds=[...multiKinds,'matrix','conditional','mapView','compare','SCATTER','box','HISTOGRAM',...analyses];
+const plotStyle=['point','shape','status'];
+const classStyle=[...plotStyle,'colorField','theme','k','colorCuts'];
 const perKind={
+  pcp:[...classStyle,'standard','showStats','showAxes','digits'],
+  bubble:[...classStyle,'scale','opacity'],
+  '3d':[...plotStyle,'angles','zoom','projectTo','rotate','distances','quality','radius','lineWidth','lineColor',
+    'neighbors','connections','brushCenter','brushSize','clearBox'],
   matrix:['standard','regimes','linear','lowess','slopes','details','span','iterations','delta'],
   conditional:['facet','hm','hk','vm','vk','theme','k','regression','hinge','hCuts','vCuts','colorCuts'],
   mapView:['style','reference','sync','preset','showSettings','basemap','online','labels','rivers','monochrome','transparency'],
@@ -32,7 +38,12 @@ const perKind={
   heat30:['radius','opacity','color','group','coreField']
 };
 const cutList=list(1,9,{type:'number'});
+const color={type:'string',pattern:'^#[0-9a-fA-F]{6}$'};
 const plotArgs={
+  point:color,shape:choice('rectangle','circle','line'),status:bool,colorField:string(),scale:number(.1,2),
+  showStats:bool,showAxes:bool,digits:integer(0,6),angles:list(2,2,number(-360,360)),zoom:number(.35,3),
+  projectTo:list(0,3,integer(0,2)),rotate:bool,distances:bool,quality:integer(1,3),lineWidth:number(.5,5),
+  lineColor:color,neighbors:bool,connections:bool,brushCenter:list(3,3,number(-.5,.5)),brushSize:list(3,3,number(.01,1)),clearBox:bool,
   facet:choice('map','scatter','box','histogram'),hm:string(135),vm:string(135),theme:string(135),
   hCuts:cutList,vCuts:cutList,colorCuts:cutList,hk:integer(2,10),vk:integer(2,10),regression:bool,
   slopes:bool,details:bool,span:number(.01,1),iterations:integer(0,10),delta:number(.01,1),
@@ -46,12 +57,12 @@ const plotArgs={
   minPts:integer(1,1000),minSize:integer(2,1000),method:choice('dbscan','star'),roles:bool,
   radius:number(0,Number.MAX_VALUE),alpha:number(.0001,100),allowSingle:bool,selection:choice('eom','leaf'),
   legacyScores:bool,layer:choice('cluster','membership','core','outlier'),panel:choice('tree','condensed','summary','all'),
-  opacity:number(0,1),color:{type:'string',pattern:'^#[0-9a-fA-F]{6}$'},group:string(1024,0),coreField:string(1024,0)
+  opacity:number(0,1),color,group:string(1024,0),coreField:string(1024,0)
 };
 const tool=(name,description,properties,required)=>({
   name:'geoda_'+name,description,inputSchema:{type:'object',properties,required,additionalProperties:false}
 });
-const help='Use numeric fields in axis order. Matrix takes 2 to 32 distinct fields. Conditional takes horizontal, vertical, X and (scatter only) Y. Omit each axis with hm or vm set to none. Set hm, vm or theme to geoquantile, geoequal, geojenks, unique, box15, box30, percentile, stddev, a saved custom style or inline with hCuts, vCuts or colorCuts. For mapView use basemap to select a background. Online themes require online=true and request tiles for the viewport from tiles.openfreemap.org. Maps accept a style from mapStyles and an optional reference column from the same time group. Cluster views use up to 1000 rows and 32 columns.';
+const help='Use numeric fields in axis order. Matrix and pcp take 2 to 32 distinct fields. For bubble use X, Y and optionally size. Set colorField separately for bubble or pcp. For 3d use X, Y, Z, angles [yaw, pitch] in degrees, projectTo [2] for XY, [1] for XZ, [0] for YZ. Set brushCenter and brushSize together or clearBox=true. The box is an overlay. Change linked rows with geoda_selection. Conditional takes horizontal, vertical, X and (scatter only) Y. Omit each axis with hm or vm set to none. Set hm, vm or theme to geoquantile, geoequal, geojenks, unique, box15, box30, percentile, stddev, a saved custom style or inline with hCuts, vCuts or colorCuts. For mapView use basemap to select a background. Online themes require online=true and request tiles for the viewport from tiles.openfreemap.org. Maps accept a style from mapStyles and an optional reference column from the same time group. Cluster views use up to 1000 rows and 32 columns.';
 export const workspaceTools=[
   tool('workspace_state','List open study windows, their ids and settings, columns, data epoch, time groups, classifications and first 200 selected row keys.',{},[]),
   tool('selection','Select up to 100 source row keys using the current selection revision. An empty replace clears the selection.',
@@ -117,9 +128,26 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
   const names=fields??prior?.fields;
   if(!names?.length||names.some(f=>!theme.columns.includes(f)))throw Error('Choose existing numeric fields');
   const o={...initial(kind,rows),...prior?.options,...patch};
-  if((kind==='matrix'||kind==='conditional')&&rows>1000)throw Error('Automatic plots support up to 1000 rows');
-  if(kind==='conditional'){
-    for(const [key,cut] of [['hm','hCuts'],['vm','vCuts'],['theme','colorCuts']]){
+  if((multiKinds.includes(kind)||kind==='matrix'||kind==='conditional')&&rows>1000)throw Error('Automatic plots support up to 1000 rows');
+  if(kind==='3d'){
+    if((patch.brushCenter===undefined)!==(patch.brushSize===undefined)||patch.clearBox&&patch.brushSize)
+      throw Error('Invalid 3D box. Set center and size together or use clearBox.');
+    if(patch.clearBox||fields&&prior&&fields.some((f,i)=>f!==prior.fields[i])&&!patch.brushCenter){
+      delete o.brushCenter;
+      delete o.brushSize;
+    }
+    if(o.connections&&!o.neighbors){
+      if(patch.connections)throw Error('Invalid connection lines without neighbors');
+      o.connections=false;
+    }
+  }
+  if(kind==='conditional'||kind==='pcp'||kind==='bubble'){
+    if(kind!=='conditional'){
+      o.theme??=kind==='pcp'?'none':'stddev';
+      if(o.colorField&&!theme.columns.includes(o.colorField))throw Error('Choose an existing numeric color field');
+    }
+    const classes=kind==='conditional'?[['hm','hCuts'],['vm','vCuts'],['theme','colorCuts']]:[['theme','colorCuts']];
+    for(const [key,cut] of classes){
       if(o[key].startsWith('custom:')&&!mapStyles(theme).includes(o[key]))throw Error('Unknown custom classification');
       if(patch[cut]&&o[key]!=='inline')throw Error('Invalid break settings. Select inline for '+key);
     }
@@ -310,6 +338,10 @@ export async function workspaceCommand(name,args,host){
   const next=buildView(args,prior,initial);
   // Validate expensive or fallible computations before replacing a working
   // window. A rejected recipe leaves the previous display intact.
+  if(multiKinds.includes(next.kind)){
+    await host.query(epoch,multiRequest(next.kind,next.fields,next.options,theme.profiles||[]));
+    current();
+  }
   if(next.kind==='conditional'){
     await host.query(epoch,conditionalRequest(conditionalNames(next),next.options,theme.profiles||[]));
     current();
