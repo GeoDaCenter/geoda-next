@@ -129,6 +129,7 @@ function methodNote(result) {
     (result.vm_names.length < result.names.length ? ' · Chow tests exclude λ.' : '');
   if (result.panel) return result.panel.units + ' units × ' + result.panel.periods + ' periods · ' +
     (result.panel.unit ?? 'Row key prefix') + ' / ' + result.panel.time +
+    (result.model === 'panel_gm_error_pool' ? ' · GMM updates ' + solver.iterations : '') +
     (result.within_predy ? ' · Predictions are in levels. Within estimates are also available in Results CSV.' : '');
   if (result.slopes) return 'Average marginal effects · ' + result.x.map((v,i) => v + ' ' + fmt(result.slopes[i])).join(' · ');
   if (result.model === 'nslx') return solver.method + ' · ' + solver.neighbors + ' neighbors · ' + solver.iterations + ' iterations';
@@ -884,10 +885,11 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
   const iv = model === 'tsls' || model === 'gm_lag';
   const requiredIV = model === 'tsls' || model.startsWith('gm_endog_error');
   const spatialIV = model === 'gm_lag' || model.startsWith('gm_combo');
-  const iterative = gmm && /_(hom|het)$/.test(model);
+  const pooledGmm = model === 'panel_gm_error_pool';
+  const iterative = pooledGmm || (gmm && /_(hom|het)$/.test(model));
   const advanced = Object.hasOwn(advancedModels, model);
   const panel = model.startsWith('panel_');
-  const spatialPanel = model === 'panel_lag_fe' || model === 'panel_error_fe';
+  const spatialPanel = pooledGmm || ['panel_lag_fe', 'panel_error_fe', 'panel_error_pool'].includes(model);
   const [regimes, setRegimes] = useState('');
   const [unit, setUnit] = useState('');
   const [time, setTime] = useState('');
@@ -896,7 +898,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
   const [neighbors, setNeighbors] = useState(10);
   const [transform, setTransform] = useState('exponential');
   const needsGraph = advanced ? spatialPanel : model !== 'tsls' || ak;
-  const baseOptions = panel ? {time, ...(suffix ? {key_time_suffix:true} : {unit})}
+  const baseOptions = panel ? {time, ...(pooledGmm && {max_iter:Number(updates)}), ...(suffix ? {key_time_suffix:true} : {unit})}
     : model === 'nslx' ? {coords, neighbors:Number(neighbors), transform, slx_vars:x.map(name => !unlagged.includes(name))}
     : model === 'slx' ? {
     slx_lags: slxOrder, slx_vars: x.map(name => !unlagged.includes(name)),
@@ -1203,7 +1205,9 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
                     </select>
                   </label>}
                   <p>
-                    {panel ? 'Balanced long data with one row per unit and period.' + (spatialPanel ? ' Maximum 512 rows. Each period must have the same unit neighbors.' : '')
+                    {panel ? 'Balanced long data with one row per unit and period.' +
+                        (spatialPanel ? ' Each period must have the same unit neighbors.' : '') +
+                        (spatialPanel && !pooledGmm ? ' Exact ML supports up to 512 units.' : '')
                       : model === 'probit' ? 'Use an outcome coded as 0 and 1. Predictions give the probability of 1.'
                       : model === 'nslx' ? 'Use distinct planar coordinates. Checked covariates get a positive distance decay parameter.'
                       : model === 'ols' ? 'Includes a constant. Select weights for spatial diagnostics.'

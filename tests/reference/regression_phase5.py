@@ -18,7 +18,8 @@ REGIMES = {"ols": "OLS", "slx": "OLS", "tsls": "TSLS", "gm_lag": "GM_Lag",
 REGIMES.update({(c+s).lower(): c+s for c in ("GM_Error", "GM_Endog_Error", "GM_Combo")
                 for s in ("", "_Hom", "_Het")})
 PANELS = {"panel_pool": "PooledOLS", "panel_fe": "PanelFE", "panel_re": "PanelRE",
-          "panel_lag_fe": "ML_LagFE", "panel_error_fe": "ML_ErrorFE"}
+          "panel_lag_fe": "ML_LagFE", "panel_error_fe": "ML_ErrorFE",
+          "panel_error_pool": "ML_ErrorPooled", "panel_gm_error_pool": "GM_ErrorPooled"}
 
 
 def columns(path):
@@ -102,7 +103,7 @@ def guerry(spreg, path):
         chow=np.vstack((fit.chow.regi, fit.chow.joint)), **inference(fit))
 
 
-def panels(path, county=False):
+def panels(path, county=False, stress=False):
     from spreg import panel
     d = columns(path)
     if county:
@@ -112,20 +113,34 @@ def panels(path, county=False):
     else:
         ids = d["unit"]
         y, x, opts = "y", ["a", "b"], dict(time="year", unit="unit")
-        w = lat2W(6, 6)
+        w = lat2W(12, 12) if stress else lat2W(6, 6)
     w.transform = "r"
     order = np.lexsort((ids, d["year"]))
     restore = np.argsort(order)
     features = np.column_stack([d[k] for k in x])[order]
     for model, name in PANELS.items():
-        spatial = name.startswith("ML_")
-        if county and spatial:
+        spatial = name.startswith(("ML_", "GM_"))
+        if (county and spatial) or (stress and not spatial):
             continue
-        kw = dict(epsilon=1e-10) if spatial else {} if model == "panel_fe" else dict(spat_diag=False)
+        kw = {}
+        if name.startswith("ML_"):
+            kw["epsilon"] = 1e-10
+        if name.endswith("Pooled"):
+            kw["nonspat_diag"] = False
+        if name in ("PanelRE", "PooledOLS"):
+            kw["spat_diag"] = False
+        options = opts.copy()
+        if stress and name == "GM_ErrorPooled":
+            options["max_iter"] = kw["max_iter"] = 50
         fit = getattr(panel, name)(d[y][order, None], features, w, **kw)
-        ref = dict(beta=fit.betas.ravel(), vm=fit.vm, sigma2=np.asarray(fit.sig2).item(),
+        sigma2 = np.mean(fit.e_filtered ** 2) if name == "GM_ErrorPooled" else np.asarray(fit.sig2).item()
+        ref = dict(beta=fit.betas.ravel(), vm=fit.vm, sigma2=sigma2,
                    residuals=fit.u.ravel()[restore], fitted=d[y] - fit.u.ravel()[restore])
-        if spatial:
+        if name.endswith("Pooled"):
+            ref.update(fitted=fit.predy.ravel()[restore], e_filtered=fit.e_filtered.ravel()[restore])
+            if name == "ML_ErrorPooled":
+                ref.update(loglik=fit.logll)
+        elif spatial:
             ref.update(within_predy=fit.predy.ravel()[restore], loglik=fit.logll)
             if model == "panel_lag_fe":
                 ref.update(reduced=fit.predy_e.ravel()[restore], reduced_error=fit.e_pred.ravel()[restore])
@@ -136,7 +151,26 @@ def panels(path, county=False):
         if model == "panel_re":
             ref["theta"] = np.asarray(fit.theta).item()
         ref.update(inference(fit))
-        yield model, dict(model=model, y=y, x=x, weights="rook" if spatial else "none", options=opts), ref
+        yield model, dict(model=model, y=y, x=x, weights="rook" if spatial else "none", options=options), ref
+
+
+def large_panel(path):
+    """Four shuffled periods, 144 units each. Each period shares a Rook graph."""
+    rng = np.random.default_rng(63215)
+    w = lat2W(12, 12)
+    w.transform = "r"
+    features = []
+    effects = rng.normal(size=w.n)
+    for year in range(2000, 2004):
+        a, b, e = rng.normal(size=(3, w.n))
+        y = 1.5 + a - 0.7 * b + effects + e + 0.42 * (w.sparse @ e)
+        for i in range(w.n):
+            v, u = divmod(i, 12)
+            ring = [[u, v], [u+1, v], [u+1, v+1], [u, v+1], [u, v]]
+            features.append(dict(type="Feature", properties=dict(unit=i, year=year, a=a[i], b=b[i], y=y[i]),
+                                 geometry=dict(type="Polygon", coordinates=[ring])))
+    rng.shuffle(features)
+    path.write_text(json.dumps(dict(type="FeatureCollection", features=features)))
 
 
 def main():
@@ -148,15 +182,32 @@ def main():
     args = ap.parse_args()
     spreg, origin = load_spreg(args.spreg_source)
     metrics, cases = {}, {}
+    with tempfile.TemporaryDirectory() as folder:
+        collect(spreg, args, Path(folder) / "stress.geojson", metrics, cases)
+    assert len(cases) == 29
+    assert len({k.rsplit("/", 1)[0] for k in metrics}) == 33
+    assert sum(v["count"] for v in metrics.values()) == 54039
+    if args.export:
+        assert not origin["dirty"]
+        with args.export.open("x") as out:
+            json.dump(dict(source=origin, cases=cases), out, allow_nan=False)
+            out.write("\n")
+    if args.report:
+        args.report.write_text(json.dumps(dict(source=origin, metrics=metrics), indent=2) + "\n")
+    print("PASS 33 cases 54039 values", origin)
+
+
+def collect(spreg, args, stress_file, metrics, cases):
+    large_panel(stress_file)
     for sample, path in (("grid", HERE / "phase5-grid.geojson"), ("panel", HERE / "phase5-panel.geojson"),
-                         ("guerry", ROOT / "assets/demo/Guerry.geojson"),
+                         ("guerry", ROOT / "assets/demo/Guerry.geojson"), ("stress", stress_file),
                          ("county", ROOT / "assets/demo/CountyPanel.geojson")):
         if sample == "grid":
             runs = grid(spreg, path)
         elif sample == "guerry":
             runs = guerry(spreg, path)
         else:
-            runs = panels(path, sample == "county")
+            runs = panels(path, sample == "county", sample == "stress")
         specs, refs = {}, {}
         for key, spec, ref in runs:
             specs[key] = spec
@@ -187,19 +238,13 @@ def main():
                     ref[field] = values[~missing].tolist()
             for field, value in ref.items():
                 close(metrics, f"{sample}/{key}/{field}", result[field], value, **LIMITS["phase5"])
+            if sample == "stress":
+                assert result["n"] == 576 and result["links"] == 2112
+                continue
             # Large county row vectors are compared live only.
             frozen = {k: v for k, v in ref.items() if sample != "county" or k not in ("fitted", "residuals")}
             frozen.update(nulls)
             cases[f"{sample}/{key}"] = dict(sample=sample, spec=specs[key], expected=frozen)
-    assert len(cases) == 27
-    if args.export:
-        assert not origin["dirty"]
-        with args.export.open("x") as out:
-            json.dump(dict(source=origin, cases=cases), out, allow_nan=False)
-            out.write("\n")
-    if args.report:
-        args.report.write_text(json.dumps(dict(source=origin, metrics=metrics), indent=2) + "\n")
-    print("PASS", len(cases), "cases", sum(v["count"] for v in metrics.values()), "values", origin)
 
 
 if __name__ == "__main__":

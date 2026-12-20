@@ -8,14 +8,8 @@ mod regimes;
 pub(super) fn supports(name: &str) -> bool {
     matches!(
         name,
-        "probit"
-            | "nslx"
-            | "panel_pool"
-            | "panel_fe"
-            | "panel_re"
-            | "panel_lag_fe"
-            | "panel_error_fe"
-    )
+        "probit" | "nslx" | "panel_pool" | "panel_fe" | "panel_re"
+    ) || panel::is_spatial(name)
 }
 
 pub(super) fn run(
@@ -48,7 +42,7 @@ pub(super) fn run(
             &options,
         );
     }
-    let spatial = matches!(model, "panel_lag_fe" | "panel_error_fe");
+    let spatial = panel::is_spatial(model);
     if !spatial && w.is_some() {
         return Err("This estimator does not accept graph weights".into());
     }
@@ -170,7 +164,7 @@ fn inference_result(beta: &[f64], vm: &Matrix, t_df: Option<usize>) -> Result<Va
 // Recover full expected-information covariance, including the lag cross
 // block. The existing ML solver reports only its diagonal and predictions.
 fn ml_covariance(
-    x: &Matrix,
+    x: &[Vec<f64>],
     w: &Weights,
     theta: f64,
     lag: bool,
@@ -179,7 +173,7 @@ fn ml_covariance(
     var_theta: f64,
 ) -> Result<Matrix, String> {
     let z = if lag {
-        x.clone()
+        x.to_vec()
     } else {
         x.iter()
             .map(|c| minus(c, theta, &w.lag_vector(c)))

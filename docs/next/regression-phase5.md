@@ -84,6 +84,8 @@ with keys such as `27077-1980`.
 | panel_pool | Pooled OLS with intercept | none |
 | panel_fe | Unit fixed effects, within transformation | none |
 | panel_re | Random effects, variance components and quasi-demeaning | none |
+| panel_error_pool | Pooled spatial error, ML | rook, queen or active |
+| panel_gm_error_pool | Pooled spatial error, heteroskedastic GMM | rook, queen or active |
 | panel_lag_fe | ML spatial lag with unit fixed effects | rook, queen or active |
 | panel_error_fe | ML spatial error with unit fixed effects | rook, queen or active |
 
@@ -94,12 +96,24 @@ For example, use [the shuffled panel](../../tests/reference/phase5-panel.geojson
             "options":{"time":"year","unit":"unit"}}}
 ```
 
-Spatial FE accepts at most 512 **unit-period rows** for exact ML.
+Both pooled spatial error estimators include a common intercept and
+slopes. The ML model corresponds to `spreg.panel.ML_ErrorPooled`. The
+GMM model corresponds to `GM_ErrorPooled` with `step1c=False`. It accepts
+`max_iter` from 1 to 100 and defaults to one update. The GMM residual
+variance is the mean squared filtered error. Both expose level predictions,
+ordinary residuals and filtered errors. Time dummies and spatially lagged
+covariates are outside this implementation.
+
+Exact spatial panel ML supports up to 512 **units** across multiple periods.
+The solver factorizes one unit graph, multiplies its log determinant and
+trace contributions by the number of periods, and applies the lag influence
+matrix to each period separately. Pooled GMM uses the sparse panel graph.
+
 Provide symmetric adjacency over all rows. Cross-period links from repeated
 polygons are removed. Each period must have identical unit neighbors and no
 isolates. Spatial lag FE requires |ρ| below 0.99. The main fitted values
 are in levels, so fitted plus residual reconstructs the observation.
-`within_predy` matches the demeaned spreg spatial FE result. The lag
+For fixed effects, `within_predy` matches the demeaned spreg spatial FE result. The lag
 model also exposes within reduced-form predictions and errors. The error
 model includes filtered residuals. These columns are included in Results CSV.
 
@@ -114,12 +128,15 @@ OPENBLAS_NUM_THREADS=1 python3 -B tests/reference/regression_phase5.py \
 ```
 
 The [live oracle](../../tests/reference/regression_phase5.py) compares
-27 specifications with the local spreg checkout. It constructs Rook
+33 specifications with the local spreg checkout. It constructs Rook
 weights independently from the 12 × 6 grid and the 6 × 6 panel layout.
 The 108 panel rows are reordered to time-major format for spreg and
-restored before comparison. Native and Wasm run 7,551 frozen numerical
-comparisons plus structural checks. The live run also compares every
-CountyPanel prediction and residual, for 44,571 values in total.
+restored before comparison. Native and Wasm run 8,266 frozen numerical
+comparisons plus structural checks. A 648-row replication checks unchanged
+coefficients, additive log likelihood and inverse scaling of the covariance
+matrix. The live run also compares four spatial models on a shuffled
+144-unit, four-period panel and all CountyPanel predictions and residuals,
+for 54,039 values in total.
 The [phase 5 limits](../../tests/reference/regression-tolerances.json)
 use 1e-7 absolute plus 1e-6 relative error. Earlier gates keep their own
-thresholds. The M5 dialog tests run 12 additional study recipes per host.
+thresholds. The M5 dialog tests run 14 additional study recipes per host.

@@ -320,8 +320,30 @@ struct Spatial {
     solver: Value,
 }
 fn spatial(x: &[Vec<f64>], y: &[f64], w: &Weights, sar: bool) -> Result<Spatial, String> {
+    spatial_blocks(x, y, w, sar, None)
+}
+
+// The time-invariant panel filter is a permutation of I_T ⊗ W. Factor
+// only one unit graph. The regression design and residuals stay in input order.
+struct PanelBlocks {
+    units: Weights,
+    periods: Vec<Vec<usize>>,
+}
+
+fn spatial_blocks(
+    x: &[Vec<f64>],
+    y: &[f64],
+    w: &Weights,
+    sar: bool,
+    blocks: Option<&PanelBlocks>,
+) -> Result<Spatial, String> {
     let n = y.len();
-    let dense = (n <= 512).then(|| Spectrum::new(symmetric(w)));
+    let unit_graph = blocks.map_or(w, |b| &b.units);
+    let repeats = blocks.map_or(1., |b| b.periods.len() as f64);
+    if blocks.is_some() && unit_graph.keys.len() > 512 {
+        return Err("Exact panel ML supports at most 512 units".into());
+    }
+    let dense = (unit_graph.keys.len() <= 512).then(|| Spectrum::new(symmetric(unit_graph)));
     let wy = w.lag_vector(y);
     let wx: Matrix = x.iter().map(|c| w.lag_vector(c)).collect();
     let filter = |r: f64| -> Matrix {
@@ -349,11 +371,10 @@ fn spatial(x: &[Vec<f64>], y: &[f64], w: &Weights, sar: bool) -> Result<Spatial,
             } else {
                 minus(&wy, 1., &linear(&wx, &f.beta))
             };
-            (
-                f.sse,
-                dot(&wr, &f.residual),
-                dense.as_ref().unwrap().logdet(r),
-            )
+            (f.sse, dot(&wr, &f.residual), {
+                let (det, score) = dense.as_ref().unwrap().logdet(r);
+                (det * repeats, score * repeats)
+            })
         };
         let score = trace + num * n as f64 / sse;
         let ll = likelihood(n, sse) + det;
@@ -419,18 +440,28 @@ fn spatial(x: &[Vec<f64>], y: &[f64], w: &Weights, sar: bool) -> Result<Spatial,
     let (mut info, u, solver) = if let Some((spectrum, _)) = &sparse {
         spectrum.information(w, r, sar.then_some(&xb))?
     } else {
-        let h = influence(w, r)?;
-        let trace: f64 = (0..n).map(|i| h[i][i]).sum();
-        let mut info = -2. * trace * trace / n as f64;
+        let h = influence(unit_graph, r)?;
+        let trace: f64 = (0..h.len()).map(|i| h[i][i]).sum();
+        let mut info = -2. * trace * trace / h.len() as f64;
         for (i, row) in h.iter().enumerate() {
             for (j, a) in row.iter().enumerate() {
                 info += a * (a + h[j][i]);
             }
         }
-        let u = if sar {
-            h.iter().map(|row| dot(row, &xb)).collect()
-        } else {
+        info *= repeats;
+        let u = if !sar {
             Vec::new()
+        } else if let Some(blocks) = blocks {
+            let mut u = vec![0.; n];
+            for rows in &blocks.periods {
+                let values: Vec<_> = rows.iter().map(|&i| xb[i]).collect();
+                for (&i, row) in rows.iter().zip(&h) {
+                    u[i] = dot(row, &values);
+                }
+            }
+            u
+        } else {
+            h.iter().map(|row| dot(row, &xb)).collect()
         };
         (
             info,

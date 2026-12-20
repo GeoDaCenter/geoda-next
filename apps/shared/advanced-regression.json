@@ -4,6 +4,8 @@
   "panel_pool": "Panel · Pooled OLS",
   "panel_fe": "Panel · Fixed effects",
   "panel_re": "Panel · Random effects",
+  "panel_error_pool": "Panel · Pooled spatial error (ML)",
+  "panel_gm_error_pool": "Panel · Pooled spatial error (GMM)",
   "panel_lag_fe": "Panel · Spatial lag with fixed effects",
   "panel_error_fe": "Panel · Spatial error with fixed effects"
 }

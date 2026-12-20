@@ -131,6 +131,9 @@ module.exports = async function drive(kind, action, model = 'ols', target) {
     const mark = nonlinear ? model : method==='probit' ? 'Generalized residual' :
       method.startsWith('panel_') ? '36 units × 3 periods' : 'Chow (joint)';
     if (!text.includes(mark)) throw Error('Missing ' + mark);
+    if (method.endsWith('error_pool') &&
+        (!text.includes('Filtered error') || text.includes('Within prediction') ||
+          text.includes('GMM updates') !== (method==='panel_gm_error_pool'))) throw Error('Wrong pooled panel report');
     return true;
   }
   if (action === 'run') {

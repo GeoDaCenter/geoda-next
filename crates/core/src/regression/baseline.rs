@@ -378,7 +378,7 @@ pub fn phase5() -> u32 {
     let mut values = 0;
     for (sample, bytes, expected_count) in [
         ("grid", fixture!("phase5-grid.geojson"), 18),
-        ("panel", fixture!("phase5-panel.geojson"), 5),
+        ("panel", fixture!("phase5-panel.geojson"), 7),
         (
             "guerry",
             &include_bytes!("../../../../assets/demo/Guerry.geojson")[..],
@@ -453,13 +453,13 @@ pub fn phase5() -> u32 {
         }
         assert_eq!(count - before, expected_count);
     }
-    assert_eq!(values, 7551);
+    assert_eq!(values, 8266);
     count
 }
 
 #[test]
 fn frozen_phase5() {
-    assert_eq!(phase5(), 27);
+    assert_eq!(phase5(), 29);
 }
 
 #[test]
@@ -467,6 +467,27 @@ fn invalid_phase5_inputs() {
     let grid = Dataset::from_geojson(fixture!("phase5-grid.geojson")).unwrap();
     let panel = Dataset::from_geojson(fixture!("phase5-panel.geojson")).unwrap();
     for (ds, model, y, options, message) in [
+        (
+            &panel,
+            "panel_error_pool",
+            "y",
+            json!({"unit":"unit","time":"year"}),
+            "weights",
+        ),
+        (
+            &panel,
+            "panel_gm_error_pool",
+            "y",
+            json!({"unit":"unit","time":"year"}),
+            "weights",
+        ),
+        (
+            &panel,
+            "panel_re",
+            "y",
+            json!({"unit":"unit","time":"year","max_iter":2}),
+            "Maximum updates",
+        ),
         (&grid, "probit", "y", json!({}), "both 0 and 1"),
         (&grid, "probit", "binary", json!({"maxiter":1}), "converge"),
         (
@@ -541,4 +562,59 @@ fn invalid_phase5_inputs() {
     assert!(run(&raw).contains("balanced panel"));
     raw["features"][0]["properties"] = raw["features"][1]["properties"].clone();
     assert!(run(&raw).contains("Duplicate panel"));
+}
+
+/// Repeat the same shuffled three periods six times, exceeding 512 rows.
+/// The log likelihood and information scale with repetitions, coefficients do not.
+pub fn check_panel_repeats() {
+    let limits: Value = serde_json::from_slice(fixture!("regression-tolerances.json")).unwrap();
+    let atol = limits["phase5"]["atol"].as_f64().unwrap();
+    let rtol = limits["phase5"]["rtol"].as_f64().unwrap();
+    let mut raw: Value = serde_json::from_slice(fixture!("phase5-panel.geojson")).unwrap();
+    let original = raw["features"].as_array().unwrap().clone();
+    let mut rows = Vec::new();
+    for t in 0..6 {
+        for mut f in original.clone() {
+            let year = f["properties"]["year"].as_i64().unwrap();
+            f["properties"]["year"] = json!(year + t * 3);
+            rows.push(f);
+        }
+    }
+    raw["features"] = Value::Array(rows);
+    let ds = Dataset::from_geojson(&serde_json::to_vec(&raw).unwrap()).unwrap();
+    let reference: Value = serde_json::from_slice(fixture!("spreg-phase5.json")).unwrap();
+    for model in ["panel_lag_fe", "panel_error_fe", "panel_error_pool"] {
+        let case = &reference["cases"][format!("panel/{model}")];
+        let result = Spec::parse(case["spec"].clone())
+            .unwrap()
+            .run(&ds, None)
+            .unwrap();
+        assert_eq!(result["n"], 648);
+        assert_eq!(result["panel"]["periods"], 18);
+        assert_eq!(result["links"], 2160);
+        assert_ne!(result["solver"]["approximate"], true);
+        let expected = &case["expected"];
+        compare_numbers(model, &result["beta"], &expected["beta"], atol, rtol);
+        compare_numbers(
+            model,
+            &json!(result["loglik"].as_f64().unwrap() / 6.),
+            &expected["loglik"],
+            atol,
+            rtol,
+        );
+        for (i, row) in result["vm"].as_array().unwrap().iter().enumerate() {
+            let scaled: Vec<_> = row
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| 6. * v.as_f64().unwrap())
+                .collect();
+            compare_numbers(model, &json!(scaled), &expected["vm"][i], atol, rtol);
+        }
+    }
+}
+
+#[test]
+fn repeated_panel_information() {
+    check_panel_repeats();
 }

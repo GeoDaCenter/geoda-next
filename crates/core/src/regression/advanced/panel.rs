@@ -7,8 +7,16 @@ use std::collections::{BTreeMap, BTreeSet};
 struct Options {
     time: String,
     unit: Option<String>,
+    max_iter: Option<usize>,
     #[serde(default)]
     key_time_suffix: bool,
+}
+
+pub(super) fn is_spatial(model: &str) -> bool {
+    matches!(
+        model,
+        "panel_lag_fe" | "panel_error_fe" | "panel_error_pool" | "panel_gm_error_pool"
+    )
 }
 
 struct Panel {
@@ -89,7 +97,7 @@ impl Panel {
             .map(|(a, &u)| a - theta * means[u])
             .collect()
     }
-    fn graph(&self, w: &Weights) -> Result<Weights, String> {
+    fn graph(&self, w: &Weights) -> Result<(Weights, PanelBlocks), String> {
         // Repeated polygons may create spurious links across years.
         let mut neighbors = Vec::new();
         let mut previous = vec![None; self.rows.len()];
@@ -112,10 +120,29 @@ impl Panel {
             previous[self.unit[i]] = Some(units);
             neighbors.push(ids);
         }
-        Ok(Weights {
-            keys: w.keys.clone(),
-            neighbors,
-        })
+        // Each period is a permutation of all unit IDs by construction.
+        let mut by_time = BTreeMap::new();
+        for (i, &t) in self.time.iter().enumerate() {
+            let rows = by_time.entry(t).or_insert_with(|| vec![0; self.rows.len()]);
+            rows[self.unit[i]] = i;
+        }
+        let units = Weights {
+            keys: self.rows.iter().map(|r| w.keys[r[0]].clone()).collect(),
+            neighbors: previous
+                .into_iter()
+                .collect::<Option<_>>()
+                .ok_or("Missing panel unit")?,
+        };
+        Ok((
+            Weights {
+                keys: w.keys.clone(),
+                neighbors,
+            },
+            PanelBlocks {
+                units,
+                periods: by_time.into_values().collect(),
+            },
+        ))
     }
 }
 
@@ -138,7 +165,9 @@ pub(super) fn run(
     let panel = Panel::new(ds, &opts)?;
     let (n, units, t) = (data.n, panel.rows.len(), panel.periods);
     let (z, response) = (&data.design, &data.outcome);
-    let spatial = matches!(model, "panel_lag_fe" | "panel_error_fe");
+    if opts.max_iter.is_some() && model != "panel_gm_error_pool" {
+        return Err("Maximum updates only apply to pooled GMM".into());
+    }
     let pool = model == "panel_pool";
     let re = model == "panel_re";
     let mut names = x.to_vec();
@@ -146,7 +175,82 @@ pub(super) fn run(
     let mut warnings = vec![];
     let mut extra = json!({});
     let mut links = 0;
-    let (beta, vm, predy, u, sigma, df) = if pool {
+    let (beta, vm, predy, u, sigma, df) = if is_spatial(model) {
+        let (graph, blocks) = panel.graph(data.weights.ok_or("Spatial panel requires weights")?)?;
+        links = graph.neighbors.iter().map(Vec::len).sum();
+        if model == "panel_gm_error_pool" {
+            let mut out = gmm::run(
+                ds,
+                &graph,
+                "gm_error_het",
+                y,
+                x,
+                &json!({"max_iter":opts.max_iter.unwrap_or(1)}),
+            )?;
+            out["panel"] = meta;
+            return Ok(out);
+        }
+        let lag = model == "panel_lag_fe";
+        let fixed = model != "panel_error_pool";
+        let df = n
+            .checked_sub(if fixed {
+                units + x.len() + usize::from(lag)
+            } else {
+                z.len()
+            })
+            .filter(|&v| v > 0)
+            .ok_or("Insufficient panel residual degrees of freedom")?;
+        // All within columns have zero mean, including after applying
+        // time-invariant weights. Drop the auxiliary intercept for FE only.
+        let mut design = vec![vec![1.; n]];
+        let outcome = if fixed {
+            design.extend(z[1..].iter().map(|c| panel.within(c, 1.)));
+            panel.within(response, 1.)
+        } else {
+            names.insert(0, "CONSTANT".into());
+            design.extend_from_slice(&z[1..]);
+            response.clone()
+        };
+        let fit = spatial_blocks(&design, &outcome, &graph, lag, Some(&blocks))?;
+        let k = design.len();
+        let theta = fit.fit.beta[k];
+        if lag && theta.abs() >= 0.99 {
+            return Err("Spatial panel requires |rho| < 0.99".into());
+        }
+        let sigma = fit.fit.sse / n as f64;
+        let start = usize::from(fixed);
+        let columns = &design[start..];
+        let vm = ml_covariance(
+            columns,
+            &graph,
+            theta,
+            lag,
+            &fit.fitted,
+            sigma,
+            fit.se[k].powi(2),
+        )?;
+        let beta = fit.fit.beta[start..].to_vec();
+        let mut pred = linear(columns, &beta[..columns.len()]);
+        if lag {
+            pred = minus(&pred, -theta, &graph.lag_vector(&outcome));
+            extra["reduced"] = json!(fit.fitted);
+            extra["reduced_error"] = json!(minus(&outcome, 1., &fit.fitted));
+            names.push(format!("W_{y}"));
+        } else {
+            extra["e_filtered"] = json!(fit.fit.residual);
+            names.push("lambda".into());
+        }
+        let u = minus(&outcome, 1., &pred);
+        if fixed {
+            extra["within_predy"] = json!(pred);
+        }
+        extra["loglik"] = json!(fit.loglik);
+        if !fixed {
+            extra["solver"] = fit.solver;
+        }
+        let levels = minus(response, 1., &u);
+        (beta, vm, levels, u, sigma, df)
+    } else if pool {
         names.insert(0, "CONSTANT".into());
         let (factor, b, sse) = coefficients(z, response)?;
         let df = n - b.len();
@@ -208,58 +312,6 @@ pub(super) fn run(
                 err,
                 sigma,
                 n - z.len(),
-            )
-        } else if spatial {
-            if n > 512 {
-                return Err("Exact spatial FE supports at most 512 unit-period rows".into());
-            }
-            let graph = panel.graph(data.weights.ok_or("Spatial panel requires weights")?)?;
-            links = graph.neighbors.iter().map(Vec::len).sum::<usize>();
-            let lag = model == "panel_lag_fe";
-            // Within columns have zero mean, including after applying a
-            // time-invariant graph. The auxiliary intercept is identically
-            // zero and is omitted from the estimates and information.
-            let mut aux = vec![vec![1.; n]];
-            aux.extend_from_slice(&within_x);
-            let fit = super::super::spatial(&aux, &within_y, &graph, lag)?;
-            let theta = fit.fit.beta[x.len() + 1];
-            if lag && theta.abs() >= 0.99 {
-                return Err("Spatial panel requires |rho| < 0.99".into());
-            }
-            let sigma = fit.fit.sse / n as f64;
-            let vm = ml_covariance(
-                &within_x,
-                &graph,
-                theta,
-                lag,
-                &fit.fitted,
-                sigma,
-                fit.se[x.len() + 1].powi(2),
-            )?;
-            let beta = fit.fit.beta[1..].to_vec();
-            let mut pred = linear(&within_x, &beta[..x.len()]);
-            if lag {
-                pred = minus(&pred, -theta, &graph.lag_vector(&within_y));
-                extra["reduced"] = json!(fit.fitted);
-                extra["reduced_error"] = json!(minus(&within_y, 1., &fit.fitted));
-                names.push(format!("W_{y}"));
-            } else {
-                extra["e_filtered"] = json!(fit.fit.residual);
-                names.push("lambda".into());
-            }
-            let u = minus(&within_y, 1., &pred);
-            // spreg exposes within predictions. Keep level predictions on
-            // the normal row output for mapping and reconstruction.
-            extra["within_predy"] = json!(pred);
-            extra["loglik"] = json!(fit.loglik);
-            let levels = minus(response, 1., &u);
-            (
-                beta,
-                vm,
-                levels,
-                u,
-                sigma,
-                n - units - x.len() - usize::from(lag),
             )
         } else {
             let ls = least_squares(&within_x, &within_y)?;
