@@ -287,7 +287,7 @@ export function DensityResults({view,record,data,result:r,o,fields,run,selected,
       {!heat&&(o.source==='mds'||o.source==='fields')&&<section><h3>{hdb?'Geographic locations':'Cluster Map'}</h3>
         <Regions {...{data,values:score?.values??r.values,pointColors:score?.colors??pointColors,mode,...link}}/></section>}
     </div>
-    {r.borders&&<Borders94 key={r.groups.length} {...{data,o,result:r,mode,...link}}/>}
+    {r.borders&&<Borders94 colorForCluster={dbColor} key={r.groups.length} {...{data,o,result:r,mode,...link}}/>}
     {r.inspection&&<Reachability51 {...{data,o,result:r,...link}}/>}
     {o.source==='mds'&&<Parallel {...{fields,result:r,data,selected:active,onSelect}}/>}
     {hdb&&<div className="d30-choices" role="group" aria-label="HDBSCAN results">

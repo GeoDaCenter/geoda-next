@@ -1,7 +1,7 @@
 import React,{useState} from 'react';
 import {Regions} from './Advanced.jsx';
 
-export function Borders94({result:r,data,o,mode,selected,onSelect,...link}){
+export function Borders94({result:r,data,o,colorForCluster,mode,selected,onSelect,...link}){
   const {seeds,conflicts}=r.borders;
   const [reverse,flip]=useState(false);
   const [focus,view]=useState(()=>Math.max(1,r.groups.length));
@@ -26,7 +26,7 @@ export function Borders94({result:r,data,o,mode,selected,onSelect,...link}){
     </div>
     <div className="d30-maps">
       <section><h3>{reverse?'Reverse':'Source'} order · preview</h3>
-        <Regions {...{data,values,mode,selected,onSelect,...link}}/>
+        <Regions pointColors={values.map(colorForCluster)} {...{data,values,mode,selected,onSelect,...link}}/>
       </section>
       <div>
         <label>Core group <select data-focus-component="" value={focus} onChange={e=>view(+e.target.value)}>

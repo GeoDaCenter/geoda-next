@@ -36,7 +36,9 @@ async function border94(task){
   const contacts=all('[data-ambiguous]').map(tr=>[+tr.dataset.ambiguous,
     ...Array.from(tr.querySelectorAll('[data-contact]'),b=>[+b.dataset.contact,+b.dataset.distance,b.ariaPressed==='true'])]);
   const preview=q('[data-border-audit] [data-regions]');
-  const fitted=all('[data-regions]')[1];
+  const fitted=all('[data-regions]').find(el=>!el.closest('[data-border-audit]'));
+  if(!preview||!fitted||preview===fitted||fitted.querySelectorAll('[data-slot]').length!==261||
+      preview.querySelectorAll('[data-slot]').length!==261)throw Error('Expected separate preview and fitted maps');
   const changes=all('[data-border-audit] [data-regions] [data-slot]').filter(el=>
       el.getAttribute('fill')!==fitted.querySelector('[data-slot="'+el.dataset.slot+'"]').getAttribute('fill')).map(el=>+el.dataset.slot);
   preview.scrollIntoView({block:task==='shared'?'start':'center'});

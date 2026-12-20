@@ -106,7 +106,10 @@ async function demo80(step){
   }
   await set('Pair by distance',1);
   await click('#link-pair80');
-  await wait(()=>+q('[data-highlighted]').dataset.highlighted>0);
+  // The preceding sampling window leaves 260 rows highlighted. Wait for
+  // the replacement selection before reading the number of visible pairs.
+  await wait(()=>q('[data-highlighted]').closest('[data-study]').dataset.count==='2'
+    &&+q('[data-highlighted]').dataset.highlighted>0);
   return {count,curve,witness,top:q('svg g text').textContent,linked:+q('[data-highlighted]').dataset.highlighted,
     ids:all('.pair-details80 tbody th').map(el=>el.textContent)};
 }
