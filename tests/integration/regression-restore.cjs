@@ -2,7 +2,8 @@
 // Wasm results with the production native CLI on the same ordered grid.
 const fs=require('node:fs'), path=require('node:path'), os=require('node:os');
 const {execFileSync}=require('node:child_process');
-const assert=require('node:assert/strict');
+const http=require('node:http');
+const {spawn}=require('node:child_process');
 const {saveRegression}=require('../../apps/shared/regression-view.cjs');
 const {attachViews,detachViews}=require('../../apps/shared/project-db.cjs');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'geoda-restore-'));
@@ -63,22 +64,54 @@ createRoot(document.querySelector('main')).render(<>{views.map((v,i)=>
 const timer=setInterval(()=>{
   if(checked.size===keys.length&&document.querySelectorAll('#model-output').length===keys.length){
     clearInterval(timer);
-    document.body.setAttribute('data-restored',String(checked.size));
+    window.finish('PASS '+checked.size);
   }
 },50);
+setTimeout(()=>window.finish('Missing dialog or result '+JSON.stringify([...checked])+' '+
+  [...document.querySelectorAll('[role=alert]')].map(e=>e.textContent).join(', ')),30000);
 }
-verify().catch(e=>document.body.dataset.error=e.stack||e.message);
+verify().catch(e=>window.finish(e.stack||e.message));
 `;
 require('esbuild').buildSync({stdin:{contents,loader:'jsx',resolveDir:process.cwd()},bundle:true,
-  banner:{js:'try {'}, footer:{js:'} catch(e){document.body.dataset.error=e.stack||e.message;}'},
+  banner:{js:'try {'}, footer:{js:'} catch(e){window.finish(e.stack||e.message);}'},
   loader:{'.wgsl':'text','.png':'dataurl'},outfile:path.join(dir,'test.js')});
 const html=path.join(dir,'test.html');
-fs.writeFileSync(html,'<!doctype html><main></main><script>window.onerror=(m,u,l,c,e)=>document.body.dataset.error=e?.stack||m</script><script src="fixture.js"></script><script src="test.js"></script>');
+fs.writeFileSync(html,'<!doctype html><main></main><script>window.finish=s=>fetch("/done",{method:"POST",body:s});window.onerror=(m,u,l,c,e)=>window.finish(e?.stack||m)</script><script src="fixture.js"></script><script src="test.js"></script>');
 const chrome=process.env.CHROME|| (process.platform==='darwin'?
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':'google-chrome');
-const doc=execFileSync(chrome,['--headless=new','--no-first-run','--disable-background-networking',
-  '--user-data-dir='+path.join(dir,'profile'),'--virtual-time-budget=4000','--dump-dom',
-  require('node:url').pathToFileURL(html).href],{encoding:'utf8',maxBuffer:5000000,timeout:60000});
-assert(doc.includes('data-restored="'+keys.length+'"'),JSON.stringify([doc.match(/<body[^>]*>/)?.[0],doc.match(/role="alert"[^>]*>[^<]*/g),doc.match(/data-model="[^"]+/g)]));
-console.log('PASS project refit',keys.join(', '));
-for (const f of ['test.js','test.html','fixture.js','study.json'])fs.unlinkSync(path.join(dir,f));
+// Wait for the mounted components. A virtual-time deadline can expire
+// before Chrome finishes compiling the production WebAssembly module.
+let browser, timer, finished=false;
+function finish(result) {
+  if(finished)return;
+  finished=true;
+  clearTimeout(timer);
+  if(result==='PASS '+keys.length)console.log('PASS project refit',keys.join(', '));
+  else {console.error(result);process.exitCode=1;}
+  browser?.kill();
+  server.close();
+  server.closeAllConnections();
+}
+const server=http.createServer((req,res)=>{
+  if(req.method==='POST' && req.url==='/done'){
+    let text='';
+    req.on('data',body=>{if(text.length<4096)text+=body;});
+    req.on('end',()=>{res.end();finish(text);});
+    return;
+  }
+  const file=req.url==='/'?'test.html':req.url==='/test.js'?'test.js':req.url==='/fixture.js'?'fixture.js':null;
+  if(!file){res.writeHead(404);res.end();return;}
+  res.setHeader('Content-Type',file==='test.html'?'text/html;charset=utf-8':'text/javascript;charset=utf-8');
+  fs.createReadStream(path.join(dir,file)).pipe(res);
+});
+server.listen(0,'127.0.0.1',()=>{
+  timer=setTimeout(()=>finish('Chrome did not report a result'),60000);
+  browser=spawn(chrome,['--headless=new','--no-first-run','--disable-background-networking',
+    '--user-data-dir='+path.join(dir,'profile'),'http://127.0.0.1:'+server.address().port+'/'],
+    {stdio:'ignore'});
+  browser.on('error',err=>finish(err.message));
+  browser.on('close',code=>{
+    if(!finished)finish('Unexpected Chrome exit '+code);
+    fs.rmSync(dir,{recursive:true,force:true,maxRetries:3});
+  });
+});
