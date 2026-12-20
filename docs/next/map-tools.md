@@ -107,6 +107,6 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 
 先构建 Desktop 和 Web，运行 `npm run test:maps` 测试地图工具栏、MCP、WebMCP、色带及模拟离线回退。[双端工作区测试](../../tests/integration/workspace-automation.cjs)还核对 Oaxaca 跨期地图和 Italy Banks 聚类，验证过期数据与选区请求被拒绝。用 `GEODA_TEST_TILES=1 npm run test:maps` 额外加载四个真实主题并检查导出。需要支持 WebMCP 测试接口的 Chrome。查看[桌面记录](results/map141/desktop.json)和[浏览器记录](results/map141/web.json)。
 
-如需检查长期操作，运行 `GEODA_LESSON_CYCLES=3 npm run test:maps`。可选择 1 至 90 轮。每轮在 Guerry 和 Oaxaca 间切换，修改 3D 投影和平行坐标轴，检查三个时期的固定断点、绘制后的选区和表格撤销。关闭散点矩阵后应仅剩原有窗口。两端返回的计算结果、操作计数和过期请求的拒绝次数必须一致。
+课堂检查和打包会忽略 `GEODA_LESSON_CYCLES` 和 `GEODA_RAPID`，只执行一次双端流程。如需单独检查长期操作，运行 `GEODA_LESSON_CYCLES=3 npm run test:maps`。可选择 1 至 90 轮。每轮在 Guerry 和 Oaxaca 间切换，修改 3D 投影和平行坐标轴，检查三个时期的固定断点、绘制后的选区和表格撤销。关闭散点矩阵后应仅剩原有窗口。两端返回的计算结果、操作计数和过期请求的拒绝次数必须一致。
 
 [公共领域的 Natural Earth 数据](https://www.naturalearthdata.com/about/terms-of-use/)由 `python3 tools/natural_earth.py runs/natural-earth` 通过 GDAL 生成。脚本固定源文件校验和，运行应用无需下载它们。

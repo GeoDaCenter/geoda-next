@@ -3,7 +3,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 export GEODA_HEADLESS=1 GEODA_SQL13=1 GEODA_TEST_OCCLUDED=1 GEODA_ALLOW_24_WINDOWS=0
-unset GEODA_TEST_TILES GEODA_RETURN138
+# Leave the optional repeated lesson and live tile requests to test:maps.
+# Developer shells may retain settings from a previous stress run.
+unset GEODA_TEST_TILES GEODA_RETURN138 GEODA_LESSON_CYCLES GEODA_RAPID
 mkdir -p runs
 out=$(mktemp -d "$PWD/runs/teaching-XXXXXXXX")
 export GEODA_RESULTS="$out"
