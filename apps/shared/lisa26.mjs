@@ -1,3 +1,36 @@
+// Freeze the reference independently of the live brush. A missing value
+// is untested, so it cannot count as a match-only observation.
+export function matchReference(data,settings){
+  const {matchPanel,matchKeys,compareField,matchOperator,matchValue}=settings;
+  let cluster,title,label;
+  if(matchPanel==='selection'){
+    if(!matchKeys.length)return null;
+    const snapshot=new Set(matchKeys);
+    cluster=data.keys.map(k=>Number(snapshot.has(k)));
+    if(cluster.reduce((sum,n)=>sum+n,0)!==snapshot.size)return null;
+    title='Reference selection';label='Selected';
+  }else if(matchPanel==='field'){
+    if(!Number.isFinite(matchValue)||!Object.hasOwn(data.columns,compareField))return null;
+    const values=data.columns[compareField];
+    const test={eq:x=>x===matchValue,le:x=>x<=matchValue,ge:x=>x>=matchValue,lt:x=>x<matchValue,gt:x=>x>matchValue}[matchOperator];
+    cluster=data.keys.map((_,i)=>Number.isFinite(values[i])?Number(test(values[i])):-2);
+    title=compareField;label='Meets condition';
+  }else return null;
+  const cores=cluster.flatMap((v,i)=>v===1?[i]:[]);
+  const omitted=cluster.filter(v=>v===-2).length;
+  const legend=[{i:0,label:'Outside',color:'#eeeeee',n:cluster.length-cores.length-omitted},
+    {i:1,label,color:'#32699c',n:cores.length}];
+  if(omitted)legend.push({i:-2,label:'Missing',color:'#f5ecd7',n:omitted});
+  return {cluster,cores,title,omitted,legends:{cluster:legend}};
+}
+export function matchGroups(result,cutoff,view){
+  const all=result.p.flatMap((p,i)=>p!=null&&p<=cutoff?[i]:[]);
+  if(!view)return {all};
+  const matched=new Set(all);
+  return {all,both:all.filter(i=>view.cluster[i]>0),only:all.filter(i=>view.cluster[i]===0),
+    reference:view.cores.filter(i=>!matched.has(i)),omitted:all.filter(i=>view.cluster[i]<0)};
+}
+
 // One slot per source row, including missing values and islands.
 // Applying another filter never changes the permutation experiment.
 export const levels=[.05,.01,.001,.0001,.00001];

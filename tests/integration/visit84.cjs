@@ -32,7 +32,10 @@ async function match84(step,argument){
     await click('#neighbor28-run');
     await click('#neighbor28-select');
     await wait(()=>+root().dataset.count===10);
-    await click('#compare84');
+    const compare=q('#compare84');
+    compare.value='gearyMulti';
+    compare.dispatchEvent(new Event('change',{bubbles:true}));
+    await wait(()=>q('#perms84'));
     const e=q('#perms84');
     e.value='99999';e.dispatchEvent(new Event('change',{bubbles:true}));
     await tick();

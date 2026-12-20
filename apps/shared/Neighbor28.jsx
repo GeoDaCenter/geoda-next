@@ -4,9 +4,9 @@ import {Plot,style} from './Explore.jsx';
 import {layout} from './Connectivity22.jsx';
 import {Match84} from './Match84.jsx';
 import {VariablePicker} from './VariablePicker.jsx';
-import {autoRestore,matchPlan,matchDefaults,lisaStyle} from './view-state.cjs';
+import {autoRestore,matchOperators,matchPlan,matchDefaults,lisaStyle} from './view-state.cjs';
 import {registerLisaMap} from './lisa-image.mjs';
-import {screen} from './lisa26.mjs';
+import {screen,matchReference,matchGroups} from './lisa26.mjs';
 import {useMapBrush} from './Brush.jsx';
 
 const sample=['ChldPvt14','EP_CROWD','EP_UNINSUR'];
@@ -95,13 +95,13 @@ function MatchMap({result,data,geo,network,selected,onSelect,onPreview,onCancel,
     return strokes.join('');
   },[result,network,geo,selected,view,overlay]);
   return <div className="nm-side" data-match-graph={network}>
-    <h3>{overlay?'Geographic and attribute neighbors':{matches:'Cardinality Map',geary:'Multivariate Local Geary',spatial:'Geographic neighbors',attribute:'Attribute neighbors'}[network]}</h3>
+    <h3>{overlay?'Geographic and attribute neighbors':view?view.title:{matches:'Cardinality Map',spatial:'Geographic neighbors',attribute:'Attribute neighbors'}[network]}</h3>
     <svg viewBox={geo.bounds.join(' ')} {...brush.bind} aria-label={'Neighbor links · '+network}>
       {geo.paths.map((d,i)=><path key={i} d={d} data-slot={i} data-marked={active.has(i)} data-group={view?view.cluster[i]:result.card[i]}
         fillRule="evenodd" fill={view?legend.get(view.cluster[i]).color:swatch(result.card[i])}
         stroke={active.has(i)?'#162f45':'white'} strokeWidth={active.has(i)?1.6:.25}
         opacity={active.size&&!active.has(i) ? .73 : 1}>
-        <title>{data.keys[i]} · {view?legend.get(view.cluster[i]).label:result.card[i]+' shared'} · Probability {(geary||result).p[i]?.toPrecision(5)||'—'}</title>
+        <title>{data.keys[i]} · {view?legend.get(view.cluster[i]).label:result.card[i]+' shared'}{(!view||geary)&&' · Probability '+((geary||result).p[i]?.toPrecision(5)||'—')}</title>
       </path>)}
       <path pointerEvents="none" d={lines} stroke={network==='matches'?'#cf271e':'#126980'} opacity={active.size?1:.40}
         strokeWidth={active.size?1.2:.45} fill="none"/>
@@ -120,11 +120,22 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
   const [config,configure]=useState(()=>saved?{k:saved.neighborCount,metric:saved.metric,epsg:saved.epsg}:geographic(data));
   const [transform,scale]=useState(saved?.matchTransform??'standardize'),[distance,metric]=useState(saved?.distance??'euclidean');
   const [busy,wait]=useState(false),[error,warn]=useState(''),[result,set]=useState(initialResult?.match??null);
-  const [compare,compareWith]=useState(saved?.matchPanel==='compare');
+  const [mode,show]=useState(saved?.matchPanel??'cardinality');
+  const graphs=mode==='graphs',compare=!graphs&&mode!=='cardinality',isGeary=mode==='gearyMulti';
+  const [reference,pin]=useState(saved?.matchKeys??[]);
+  const [field,selectField]=useState(saved?.compareField??fields[0]??Object.keys(data.columns)[0]);
+  const [operator,setOperator]=useState(saved?.matchOperator??'eq');
+  const [limit,setLimit]=useState(String(saved?.matchValue??1));
+  // Web provides typed row slots. Convert before mapping to string keys.
+  const snapshot=()=>pin(Array.from(selected,i=>data.keys[i]));
+  function changeMode(next){
+    if(next==='selection'&&selected.length&&selected.length<=1000)snapshot();
+    show(next);warn('');
+  }
   const [settings,showSettings]=useState(false);
   const [pending,defer]=useState(!initialResult&&saved?.matchPermutations>9999?saved.matchPermutations:0);
   const [geary,setGeary]=useState(initialResult?.geary??null),[adjust,correct]=useState(saved?.bonferroni??false);
-  const [panel,open]=useState(''),[graphs,show]=useState(saved?.matchPanel==='graphs'),[cutoff,filter]=useState(String(saved?.threshold??.001));
+  const [panel,open]=useState(''),[cutoff,filter]=useState(String(saved?.threshold??.001));
   const [name,rename]=useState('Neighbor Match'),[status,message]=useState('');
   const [card,cardName]=useState('card'),[p,pName]=useState('cpval');
   const geo=useMemo(()=>layout(data.geometry),[data.geometry]);
@@ -140,36 +151,38 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
     onStatistics?.(result&&{fields:result.fields,k:result.k,epsg:config.epsg,
       counts:groups.map(([count,slots])=>({count,n:slots.length,p:result.p[slots[0]]}))});
   },[onStatistics,result,groups]);
+  const referenceOptions=useMemo(()=>mode==='selection'?{matchKeys:reference}:mode==='field'?
+    {compareField:field,matchOperator:operator,matchValue:limit===''?null:Number(limit)}:{},[mode,reference,field,operator,limit]);
   const view=useMemo(()=>{
-    if(!compare||!geary)return null;
+    if(!isGeary){
+      const v=matchReference(data,{matchPanel:mode,...referenceOptions});
+      if(v&&mode==='field')v.title+=' '+matchOperators[operator]+' '+limit;
+      return v;
+    }
+    if(!geary)return null;
     const v=screen(geary,adjust?geary.inference.bonferroni:.01);
     for(const entry of v.legends.cluster)if(entry.i>=0)entry.color=lisaStyle('gearyMulti').clusterColors[entry.i];
-    return v;
-  },[compare,geary,adjust]);
+    return {...v,title:'Multivariate Local Geary'};
+  },[mode,data,referenceOptions,geary,adjust]);
   const validCut=cutoff!==''&&+cutoff>=0&&+cutoff<=1;
-  const sites=useMemo(()=>{
-    if(!result)return null;
-    const all=result.p.flatMap((p,i)=>p!=null&&p<=+cutoff?[i]:[]);
-    if(!view)return {all};
-    const matched=new Set(all);
-    return {all,both:all.filter(i=>view.cluster[i]>0),only:all.filter(i=>view.cluster[i]===0),
-      geary:view.cores.filter(i=>!matched.has(i))};
-  },[view,result,cutoff]);
+  const ready=validCut&&(mode!=='field'||!!view)&&(mode!=='selection'||!reference.length||!!view);
+  const sites=useMemo(()=>result&&matchGroups(result,+cutoff,view),[view,result,cutoff]);
   React.useLayoutEffect(()=>{
     if(!result)return;
-    if(!validCut){record?.(null,null);return}
+    if(!ready){record?.(null,null);return}
     const settings={neighborCount:config.k,epsg:config.epsg,metric:config.metric,distance,matchTransform:transform,
-      matchPanel:compare?'compare':graphs?'graphs':'cardinality',threshold:+cutoff,bonferroni:adjust,
-      matchPermutations:view?geary.permutations:compare?pending:0,seed:geary?.seed??saved?.seed??matchDefaults.seed,
+      matchPanel:mode,...referenceOptions,threshold:+cutoff,bonferroni:isGeary&&adjust,
+      matchPermutations:isGeary?(geary?.permutations??pending):0,seed:geary?.seed??saved?.seed??matchDefaults.seed,
       ranges:geary?.ranges??saved?.ranges??matchDefaults.ranges};
     record?.(fields,settings,{counts:groups.map(([card,slots])=>({card,n:slots.length})),
-      matches:sites.all.length,...(view?{both:sites.both.length,matchOnly:sites.only.length,gearyOnly:sites.geary.length}:{} )});
-  },[result,config,fields,distance,transform,compare,graphs,cutoff,adjust,geary,view,sites,groups,pending]);
+      matches:sites.all.length,...(view?{both:sites.both.length,matchOnly:sites.only.length,referenceOnly:sites.reference.length,
+        omittedMatches:sites.omitted.length,...(isGeary?{gearyOnly:sites.reference.length}:{})}:{} )});
+  },[result,config,fields,distance,transform,mode,referenceOptions,cutoff,adjust,geary,view,sites,groups,pending,ready]);
   React.useLayoutEffect(()=>{
-    if(!result||!validCut)return;
+    if(!result||!ready)return;
     const keys=data.keys,marked=new Set(selected);
     return registerLisaMap(epoch+'/'+owner,'neighbors',{async read({key,group,page=0,cardinality}){
-      const meta={fields,k:config.k,total:keys.length,threshold:+cutoff,gearyCutoff:view?.cutoff??null};
+      const meta={fields,k:config.k,total:keys.length,threshold:+cutoff,matchPanel:mode,gearyCutoff:view?.cutoff??null};
       if(key!==undefined){
         const slot=keys.indexOf(key);
         if(slot<0)throw Error('Unknown row key');
@@ -178,23 +191,25 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
         return {...meta,key,...detail,rows:rows.map(({slot,...row})=>({key:keys[slot],...row}))};
       }
       if(cardinality>config.k)throw Error('Cardinality exceeds k');
-      const source=group?sites[{matches:'all',both:'both',matchOnly:'only',gearyOnly:'geary'}[group]]:keys.map((_,i)=>i);
-      if(!source)throw Error('Run the Geary comparison before reading overlap groups');
+      if(group==='gearyOnly'&&!isGeary)throw Error('Use referenceOnly for this comparison');
+      const source=group?sites[{matches:'all',both:'both',matchOnly:'only',referenceOnly:'reference',gearyOnly:'reference'}[group]]:keys.map((_,i)=>i);
+      if(!source)throw Error('Choose a comparison reference before reading overlap groups');
       const slots=source.filter(i=>cardinality===undefined||cardinality===result.card[i]);
       const pages=Math.max(1,Math.ceil(slots.length/100));
       if(page>=pages)throw Error('Invalid result page');
       return {...meta,matches:slots.length,page,pages,rows:slots.slice(page*100,page*100+100).map(i=>({
         key:keys[i],selected:marked.has(i),cardinality:result.card[i],p:result.p[i],shared:result.matches[i].map(j=>keys[j]),
-        ...(view?{cluster:view.cluster[i],local:geary.local[i],gearyP:geary.p[i]}:{})}))};
+        ...(view?{cluster:view.cluster[i],inReference:view.cluster[i]<0?null:view.cluster[i]>0}:{}),
+        ...(isGeary&&view?{local:geary.local[i],gearyP:geary.p[i]}:{})}))};
     }});
-  },[owner,epoch,sites,selected,validCut]);
+  },[owner,epoch,sites,selected,ready,mode]);
   useEffect(()=>{
     if(!initial||initialResult)return;
     if(!autoRestore(initial,data)||config.k>=data.keys.length){warn('Review the variables and neighbor count before running.');return}
     submit('restore');
   },[]);
   function acceptGeary(value){defer(0);setGeary(value)}
-  function clear(){defer(0);record?.(null,null);compareWith(false);setGeary(null);set(null);warn('');open('');message('');}
+  function clear(){defer(0);record?.(null,null);show('cardinality');setGeary(null);set(null);warn('');open('');message('');}
   async function submit(action){
     if(busy)return;
     wait(true);warn('');message('');
@@ -242,7 +257,7 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
       </select></label>
       <button id="neighbor28-run" className="nm-primary" disabled={!fields.length} onClick={()=>submit('run')}>OK</button>
     </fieldset>
-    {pending>0&&result&&compare&&<div className="xp-row" role="status">Review the saved permutation count, then click Multivariate Local Geary.</div>}
+    {pending>0&&result&&isGeary&&<div className="xp-row" role="status">Review the saved permutation count, then click Multivariate Local Geary.</div>}
     {error&&<div role="alert">{error}</div>}{status&&<div className="xp-row" role="status">{status}</div>}
     {panel&&<fieldset className="xp-row" disabled={busy}>
       {panel==='fields'?<>
@@ -258,14 +273,36 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
           <i className="nm-key" style={{background:swatch(n)}}/>{n||'No Match'} ({slots.length}) {n>0?'· p = '+result.p[slots[0]].toPrecision(4):''}
         </button>)}
         <button id="neighbor28-graphs" aria-pressed={graphs&&!compare} disabled={busy}
-          onClick={()=>{show(compare||!graphs);compareWith(false)}}>Connectivity Graphs</button>
-        <button id="compare84" aria-pressed={compare} disabled={busy} onClick={()=>{compareWith(!compare);show(false);warn('')}}>Compare Local Geary</button>
+          onClick={()=>changeMode(graphs?'cardinality':'graphs')}>Connectivity Graphs</button>
+        <label>Compare with<select id="compare84" disabled={busy} value={compare?mode:'cardinality'} onChange={e=>changeMode(e.target.value)}>
+          <option value="cardinality">None</option>
+          <option value="selection">Current selection</option>
+          <option value="field">Table variable</option>
+          <option value="gearyMulti">Multivariate Local Geary</option>
+        </select></label>
       </div>
-      {compare?<Match84 MapPanel={MatchMap} setGeary={acceptGeary} {...{saved,sites,geary,view,adjust,correct,config,run,cutoff,busy,wait,warn,fields,transform,distance,data,result,geo,selected,onSelect,onPreview,onCancel}}/>:
-      <div className="nm-work">
-        {(graphs?['matches','spatial','attribute']:['matches']).map(network=>
-          <MatchMap key={network} {...{network,data,result,geo,selected,onSelect,onPreview,onCancel}}/>)}
+      {mode==='selection'&&<div className="xp-row">
+        <button id="pin84" disabled={busy||!selected.length||selected.length>1000} onClick={snapshot}>Use current selection ({selected.length})</button>
+        {reference.length&&!view?<span role="alert">Reference rows unavailable. Choose a new selection.</span>:
+          <small>{selected.length>1000?'Choose up to 1,000 rows.':reference.length?
+            reference.length+' reference rows · Brushing changes the selection and keeps this reference fixed.':
+            'Select rows in any linked view, then use that selection here.'}</small>}
       </div>}
+      {mode==='field'&&<fieldset className="xp-row" disabled={busy}>
+        <label>Variable<select id="match-field" value={field} onChange={e=>selectField(e.target.value)}>
+          {Object.keys(data.columns).map(f=><option key={f}>{f}</option>)}
+        </select></label>
+        <select aria-label="Comparison operator" value={operator} onChange={e=>setOperator(e.target.value)}>
+          {Object.entries(matchOperators).map(([op,symbol])=><option value={op} key={op}>{symbol}</option>)}
+        </select>
+        <input aria-label="Comparison value" type="number" step="any" value={limit} onChange={e=>setLimit(e.target.value)}/>
+        {!view&&<span role="alert">Choose a numeric field and value.</span>}
+      </fieldset>}
+      {graphs?<div className="nm-work">
+        {['matches','spatial','attribute'].map(network=>
+          <MatchMap key={network} {...{network,data,result,geo,selected,onSelect,onPreview,onCancel}}/>)}
+      </div>:<Match84 key={mode} MapPanel={MatchMap} setGeary={acceptGeary} geary={isGeary?geary:null}
+        {...{isGeary,saved,sites,view,adjust,correct,config,run,cutoff,busy,wait,warn,fields,transform,distance,data,result,geo,selected,onSelect,onPreview,onCancel}}/>}
       <div className="xp-row">
         <label>Probability ≤<input min={0} max={1} step="any" type="number" value={cutoff} onChange={e=>filter(e.target.value)}/></label>
         <button id="neighbor28-select" disabled={!validCut}

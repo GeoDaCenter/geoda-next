@@ -82,9 +82,8 @@ fn boundary_tie(order: &[(usize, f64)], k: usize) -> bool {
 fn inspect(ds: &Dataset, c: &Config, slot: usize) -> Result<Value, String> {
     use crate::distance22::Search;
     let k = c.geographic.k;
-    if c.transform != "standardize" || c.distance != "euclidean" || c.fields.len() < 2 {
-        return Err("Comparing Local Geary requires standardized Euclidean distances on at least two variables".into());
-    }
+    let supports_geary =
+        c.transform == "standardize" && c.distance == "euclidean" && c.fields.len() >= 2;
     let (geo, spatial) = Search::focal_order(
         ds,
         &json!({"metric":c.geographic.metric,"epsg":c.geographic.epsg}),
@@ -116,13 +115,14 @@ fn inspect(ds: &Dataset, c: &Config, slot: usize) -> Result<Value, String> {
         .iter()
         .map(|&(i, ranks)| {
             json!({"slot":i,"ranks":ranks,"overallRanks":overall[i],
-        "geographic":geo.distance(slot,i),"squared":attributes.distance(slot,i).powi(2)})
+        "geographic":geo.distance(slot,i),"attributeDistance":attributes.distance(slot,i),
+            "squared":attributes.distance(slot,i).powi(2)})
         })
         .collect();
     Ok(json!({"slot":slot,"rows":rows,"units":geo.units,"k":k,
         "candidates":spatial.len(),"boundaryTies":[boundary_tie(&spatial,k),boundary_tie(&attribute,k)],
         "spatial":sums[0]/k as f64,"attribute":sums[1]/k as f64,
-        "geary":sums[0]/(k*c.fields.len()) as f64}))
+        "geary":supports_geary.then(|| sums[0]/(k*c.fields.len()) as f64)}))
 }
 
 pub fn run(ds: &Dataset, params: &Value) -> Result<Value, String> {
@@ -163,7 +163,7 @@ pub fn run(ds: &Dataset, params: &Value) -> Result<Value, String> {
     let gal = graph.to_gal("Intersection", "__key__")?;
     Ok(
         json!({"spatial":spatial,"attribute":attribute,"matches":graph.neighbors,"card":card,"p":p,
-        "gal":gal,"fields":config.fields,"k":k}),
+        "gal":gal,"fields":config.fields,"k":k,"keys":ds.keys}),
     )
 }
 
@@ -196,9 +196,28 @@ mod tests {
         assert!(row["spatial"].as_f64().unwrap() > row["attribute"].as_f64().unwrap());
         spec["inspect"] = json!(791);
         assert!(run(&ds, &spec).is_err());
+    }
+    #[test]
+    fn inspect_single_raw_manhattan_without_geary() {
+        let ds = Dataset::from_geojson(include_bytes!("../../../assets/demo/ChicagoSDOH.geojson"))
+            .unwrap();
+        let mut spec = json!({"fields":["EP_CROWD"],"geographic":{"k":6,"metric":"km"},
+            "distance":"manhattan","transform":"raw"});
+        let map = run(&ds, &spec).unwrap();
         spec["inspect"] = json!(285);
-        spec["distance"] = json!("manhattan");
-        assert!(run(&ds, &spec).is_err());
+        let detail = run(&ds, &spec).unwrap();
+        assert!(detail["geary"].is_null());
+        let values = ds.numeric_buffer("EP_CROWD").unwrap();
+        for row in detail["rows"].as_array().unwrap() {
+            let i = row["slot"].as_u64().unwrap() as usize;
+            assert_eq!(row["attributeDistance"], (values[285] - values[i]).abs());
+            for (side, field) in ["spatial", "attribute"].iter().enumerate() {
+                assert_eq!(
+                    map[*field][285].as_array().unwrap().contains(&row["slot"]),
+                    row["ranks"][side].is_number()
+                );
+            }
+        }
     }
     #[test]
     fn neighbor_candidate_ties_and_missing_fields() {

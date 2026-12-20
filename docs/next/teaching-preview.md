@@ -39,7 +39,9 @@
 
 **Chicago · Multivariate Local Geary** 使用 `Chicago-Multivariate-Geary.gda` 或 `?example=geary-multi`。点击 **Variables** 可逐项勾选或取消。左侧平行坐标图与右侧地图联动。样例先用 999 次置换打开。核对[图 18.11](https://lanselin.github.io/introbook_vol1/multivariate-local-geary.html#fig:multiLGpcp)时，改成 99999 并点 **OK**，在 **Custom Inference** 对 0.01 做 Bonferroni 校正。23 个正关联地区中，通过 **Select All → Connected Cores** 选择 Mutual 的第 2 组，观察三条邻近的线。
 
-**Chicago · Local Neighbor Match** 使用 `Chicago-Neighbor-Match.gda` 或 `?example=neighbor-match`。点击 **2 (10)** 选中两个邻居重合的 10 个地区。对照[图 18.17](https://lanselin.github.io/introbook_vol1/localneighbormatch.html#local-neighbor-match-and-multivariate-local-geary)，点击 **Compare Local Geary**，选 99999，勾选 Bonferroni，运行 **Multivariate Local Geary**。点击 **Match only** 后在 **Inspect distances** 选一个地区。用 **Site** 切换这四个地区，点击 **Geo** 或 **Attr.** 切换排名顺序。粗体表示前六名。
+**Local Neighbor Match Test** 独立计算两套近邻的交集。**Compare with** 默认为 **None**。可选 **Current selection** 固定任意联动窗口的选区，刷选结果后参照组仍保持不变。点击 **Use current selection** 可以更新它。也可选 **Table variable**，指定数值字段、比较符和阈值。未参加对比的缺失值单列显示。点击 **Inspect distances** 旁的行键，可直接查两套名次。
+
+**Chicago · Local Neighbor Match** 使用 `Chicago-Neighbor-Match.gda` 或 `?example=neighbor-match`。点击 **2 (10)** 选中两个邻居重合的 10 个地区。对照[图 18.17](https://lanselin.github.io/introbook_vol1/localneighbormatch.html#local-neighbor-match-and-multivariate-local-geary)，在 **Compare with** 选择 **Multivariate Local Geary**，选 99999，勾选 Bonferroni，运行 **Multivariate Local Geary**。点击 **Match only** 后在 **Inspect distances** 选一个地区。用 **Site** 切换这四个地区，点击 **Geo** 或 **Attr.** 切换排名顺序。粗体表示前六名。
 
 这两份项目都包含 791 个地区和原始变量。重开项目时，从数据和已保存的参数重算。超过 9,999 次置换的配置要在窗口内点击运行。
 

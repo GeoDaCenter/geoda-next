@@ -197,13 +197,23 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 {"epoch":"7","id":"7/3","map":"cluster","output":"rows","links":"mutual","component":2}
 ```
 
+Neighbor Match 默认只显示近邻重合数。可用 `geoda_view_update` 在任意同图层选区和数值字段之间切换。通过 `matchKeys` 固定最多 1,000 个唯一行键。再次刷选不会替换参照组。用 `matchPanel:"field"` 比较数值字段时，`matchOperator` 支持 eq、lt、le、gt、ge。缺失值不计入仅匹配组。用 cardinality 返回单图，graphs 显示两套近邻和交集。
+
+```json
+{"epoch":"7","id":"7/4","matchPanel":"selection","matchKeys":["17031300800","17031062600"]}
+```
+
+```json
+{"epoch":"7","id":"7/4","matchPanel":"field","compareField":"ChldPvt14","matchOperator":"ge","matchValue":40}
+```
+
 以下 `geoda_view_open` 参数用于[图 18.17](https://lanselin.github.io/introbook_vol1/localneighbormatch.html#local-neighbor-match-and-multivariate-local-geary)。`threshold` 筛选重合数的精确概率，Geary 独立使用 0.01。只看重合数时可省略 matchPanel、matchPermutations 和 bonferroni，或用 graphs 同时看两张邻接图。
 
 ```json
-{"epoch":"7","kind":"neighborMatch","fields":["ChldPvt14","EP_CROWD","EP_UNINSUR"],"neighborCount":6,"metric":"euclidean","epsg":3435,"matchTransform":"standardize","distance":"euclidean","threshold":0.001,"matchPanel":"compare","matchPermutations":99999,"bonferroni":true}
+{"epoch":"7","kind":"neighborMatch","fields":["ChldPvt14","EP_CROWD","EP_UNINSUR"],"neighborCount":6,"metric":"euclidean","epsg":3435,"matchTransform":"standardize","distance":"euclidean","threshold":0.001,"matchPanel":"gearyMulti","matchPermutations":99999,"bonferroni":true}
 ```
 
-`geoda_neighbor_match` 用 group 筛选 matches、both、matchOnly 或 gearyOnly，也可用 cardinality 筛重合数。每页 100 行，page 从 0 开始。零重合的 p 为 null。单独传 key 可查看两套近邻的并集、距离和排名，此操作和 Geary 对比要求至少两个标准化字段及欧氏属性距离。
+`geoda_neighbor_match` 用 group 筛选 matches、both、matchOnly 或 referenceOnly（旧的 Geary 请求仍可使用 gearyOnly），也可用 cardinality 筛重合数。每页 100 行，page 从 0 开始。零重合的 p 为 null。单独传 key 可查看两套近邻的并集、距离和排名，沿用当前变换和距离度量。只有与多变量 Geary 对比才要求至少两个标准化字段及欧氏属性距离。
 
 ```json
 {"epoch":"7","id":"7/4","key":"17031300800"}
@@ -211,7 +221,7 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 
 `overallRanks` 依次为地理和属性距离在其余所有候选中的名次。`ranks` 在前 k 名之外为 null。`boundaryTies` 表示第 k、k+1 名是否等距，等距按源行顺序决定。含缺失值的属性会报出列名，避免两个排序使用不同候选集。
 
-运行 `GEODA_LISA_MAP=multi npm run test:maps` 核对[两端选区、匹配数与四个例外的排名](results/map141/neighbor-match.json)。`GEODA_LISA_MAP=cores npm run test:maps` 单独核对[两种连通规则](results/map141/geary-cores.json)。
+用 `GEODA_LISA_MAP=reference npm run test:maps` 检查选区、字段筛选和独立的单变量距离排名。运行 `GEODA_LISA_MAP=multi npm run test:maps` 核对[两端选区、匹配数与四个例外的排名](results/map141/neighbor-match.json)。`GEODA_LISA_MAP=cores npm run test:maps` 单独核对[两种连通规则](results/map141/geary-cores.json)。
 
 ## 验证
 

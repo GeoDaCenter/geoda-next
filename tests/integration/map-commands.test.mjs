@@ -32,10 +32,29 @@ import {workspaceTools,workspaceCommand,checkInput,buildView,recordWindow,descri
 
 const workspace={epoch:'7',rows:20,theme:{columns:['a','b','c'],time:{index:1,
   groups:[{name:'sales',fields:['a','b']}],labels:['2000','2010']}}};
-import {lisaPartition} from '../../apps/shared/lisa26.mjs';
+import {matchReference,matchGroups,lisaPartition} from '../../apps/shared/lisa26.mjs';
 import {registerLisaMap,readLisaMap} from '../../apps/shared/lisa-image.mjs';
 
 import {pairedCounts} from '../../apps/shared/comparison46.mjs';
+
+test('Neighbor Match reference keys and predicates survive edits and exclude unknown values',()=>{
+  const base=buildView({kind:'neighborMatch',fields:['a'],distance:'manhattan'},null,workspace);
+  const pinned=buildView({matchPanel:'selection',matchKeys:['four','two']},base,workspace);
+  const field=buildView({matchPanel:'field',compareField:'b',matchOperator:'le',matchValue:.05},pinned,workspace);
+  assert.deepEqual(checkedViews(JSON.parse(JSON.stringify([pinned,field]))),[pinned,field]);
+  assert(!('matchKeys' in field.options));
+  assert.throws(()=>buildView({matchKeys:['two','two']},pinned,workspace));
+  assert.throws(()=>buildView({matchOperator:'sql'},field,workspace));
+  assert.throws(()=>buildView({compareField:'missing'},field,workspace));
+  assert.throws(()=>buildView({matchPermutations:999},field,workspace));
+  assert.throws(()=>editViews([field],{variable:{action:'drop',field:'b'}}),/linked/);
+  const data={keys:['one','two','three','four'],columns:{b:[.05,null,.4,.03]}};
+  const fixed=matchReference(data,pinned.options),predicate=matchReference(data,field.options);
+  assert.deepEqual(fixed.cores,[1,3]);
+  assert.deepEqual(matchGroups({p:[.001,.001,.001,null]},.001,predicate),
+    {all:[0,1,2],both:[0],only:[2],reference:[3],omitted:[1]});
+  assert.equal(matchReference(data,{...pinned.options,matchKeys:['missing']}),null);
+});
 
 test('multivariate and match views restore typed inputs, without trusting computed results',()=>{
   const fields=['a','b','c'];

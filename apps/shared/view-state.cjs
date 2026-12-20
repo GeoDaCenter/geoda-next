@@ -183,14 +183,30 @@ function validGeography({neighborCount,metric,epsg}){
   return Number.isInteger(neighborCount)&&neighborCount>=1&&['euclidean','mi','km'].includes(metric)&&
     Number.isInteger(epsg)&&epsg>=1&&epsg<=999999;
 }
+const matchPanels=['cardinality','graphs','selection','field','gearyMulti'];
+const matchOperators={eq:'=',le:'≤',ge:'≥',lt:'<',gt:'>'};
 function matchOptions(fields,input){
   const o=Object.fromEntries(Object.entries(matchDefaults).map(([k,d])=>[k,Object.hasOwn(input,k)?input[k]:d]));
+  // The first preview only had a Geary comparison.
+  if(o.matchPanel==='compare')o.matchPanel='gearyMulti';
+  if(o.matchPanel==='selection'){
+    const keys=input.matchKeys??[];
+    if(!Array.isArray(keys)||keys.length>1000||new Set(keys).size!==keys.length||
+      keys.some(k=>typeof k!=='string'||!k.length||k.length>1024))return null;
+    o.matchKeys=keys.slice();
+  }
+  if(o.matchPanel==='field'){
+    const {compareField,matchOperator='eq',matchValue=1}=input;
+    if(typeof compareField!=='string'||!compareField||compareField.length>1024||
+       typeof matchOperator!=='string'||!Object.hasOwn(matchOperators,matchOperator)||!Number.isFinite(matchValue))return null;
+    Object.assign(o,{compareField,matchOperator,matchValue});
+  }
   if(!validGeography(o)||!fields.length||fields.length>32||new Set(fields).size!==fields.length||
      !['euclidean','manhattan'].includes(o.distance)||!['raw','demean','standardize','mad','rangesd','range'].includes(o.matchTransform)||
-     !inRange(o.threshold,0,1)||!['cardinality','graphs','compare'].includes(o.matchPanel)||
+     !inRange(o.threshold,0,1)||!matchPanels.includes(o.matchPanel)||
      ![0,999,9999,99999].includes(o.matchPermutations)||typeof o.bonferroni!=='boolean'||
      !Number.isSafeInteger(o.seed)||o.seed<0||!Number.isInteger(o.ranges)||o.ranges<1||o.ranges>256)return null;
-  if(o.matchPermutations&&(o.matchPanel!=='compare'||fields.length<2||o.distance!=='euclidean'||o.matchTransform!=='standardize'))return null;
+  if(o.matchPermutations&&(o.matchPanel!=='gearyMulti'||fields.length<2||o.distance!=='euclidean'||o.matchTransform!=='standardize'))return null;
   return o;
 }
 function matchPlan(fields,o){
@@ -395,4 +411,4 @@ function fitWindow(rect,area,minWidth,minHeight){
   const y=Math.max(0,Math.min(area.height-height,Math.round(rect.y)));
   return {x,y,width,height};
 }
-module.exports={lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};
+module.exports={matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};
