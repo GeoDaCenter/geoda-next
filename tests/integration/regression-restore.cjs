@@ -15,6 +15,10 @@ const specs={
   wide:{model:'panel_fe',weights:'none',options:{time_effects:false,hausman:false,spat_diag:false,
     wide:{periods:[1,2],y:['y','ne'],x:[['a','end'],['b','z']]}}},
   sur:{model:'sur',weights:'none',options:{iter:false,equations:[{y:'ne',x:['a','z'],yend:[],q:[]}]}},
+  olsRegions:{model:'ols_endog_regimes',weights:'rook',options:{quorum:5}},
+  tslsRegions:{model:'tsls_endog_regimes',weights:'rook',options:{quorum:10,n_clusters:3,yend:['end'],q:['z']}},
+  lagRegions:{model:'gm_lag_endog_regimes',weights:'rook',options:{quorum:13}},
+  errorRegions:{model:'gmm_error',weights:'rook',options:{regimes:'g',estimator:'hom',add_wy:false,yend:['end'],q:['q','z']}},
   search:{model:'stge_kb',weights:'rook',options:{p_value:0.05,w_lags:2}}
 };
 for(const spec of Object.values(specs))Object.assign(spec,{y:'y',x:['a','b']});

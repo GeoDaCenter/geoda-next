@@ -40,7 +40,7 @@ const titles = {
   kmedians: 'K-Medians Clustering',
   ward: 'Hierarchical Clustering · Ward',
 };
-const statisticLabel = model => ['ols', 'slx', 'panel_pool'].includes(model) ? 't-Statistic' : 'z-value';
+const statisticLabel = model => ['ols', 'slx', 'panel_pool', 'skater_reg', 'ols_endog_regimes'].includes(model) ? 't-Statistic' : 'z-value';
 const choices = {
   none: 'No weights',
   queen: 'Queen contiguity',
@@ -95,7 +95,7 @@ function tableData(keys, r) {
     headings:['Key',...r.wide.periods.flatMap(t=>['Prediction '+t,'Residual '+t])],
     row:i=>[keys[i],...r.wide.periods.flatMap((_,j)=>[r.wide.fitted[i][j],r.wide.residuals[i][j]])]
   };
-  const reduced = ['gm_lag','gm_sdm','gns'].includes(r.model) || r.model?.startsWith('gm_combo');
+  const reduced = ['gm_lag','gm_sdm','gns','gm_lag_endog_regimes'].includes(r.model) || r.model?.startsWith('gm_combo');
   const headings = r.labels
     ? ['Key', r.valueName || 'Cluster']
     : reduced ? ['Key', 'Reduced prediction', 'Structural residual', 'Pred. error', 'Structural prediction']
@@ -137,6 +137,8 @@ function methodNote(result) {
     result.groups.map(g => g.label + ' (n = ' + g.n + ')' +
       (g.instruments?.length ? ' instruments ' + g.instruments.join(', ') : '')).join(' · ') +
     (result.model === 'slx' ? ' · Spatial lags use the full graph.' : '') +
+    (result.regionalization?.selected ? ' · '+(result.regionalization.automatic?'Automatic':'Fixed')+' selection · '+result.regionalization.selected+' regions' : '') +
+    (result.model==='gm_lag_endog_regimes'?' · Binary weights · Shared spatial lag coefficient · White covariance.' : '') +
     (result.vm_names.length < result.names.length ? ' · Chow tests exclude λ.' : '');
   if (result.panel) return result.panel.units + ' units × ' + result.panel.periods + ' periods · ' +
     (result.wide?'Wide table · periods in column order':(result.panel.unit ?? 'Row key prefix') + ' / ' + result.panel.time) +
@@ -210,7 +212,7 @@ function report(name, config, r) {
         'Variable',
         'Coefficient',
         'Std.Error',
-        statisticLabel(r.search?.estimator || (r.regionalization?'ols':model)),
+        statisticLabel(r.search?.estimator || model),
         'Probability',
       ].join('\t')
     );
@@ -297,7 +299,7 @@ function RegressionTables({ result: r }) {
             {s.warnings?.map(v=><p key={v}>{v}</p>)}</details>)}
         </section></>}
       {r.regionalization && <><h3>Regional cuts</h3>{r.regionalization.cuts.map((c,i)=>
-        <p key={i}>{i+2} regions · Residual SS {fmt(c.sse)}</p>)}</>}
+        <p key={i}>{i+2} regions · Residual SS {fmt(c.sse)}{r.regionalization.selected===i+2?' · Selected':''}</p>)}</>}
       <section className="md-scroll">
         <table id="model-coefficients">
           <thead>
@@ -305,7 +307,7 @@ function RegressionTables({ result: r }) {
               <th>Variable</th>
               <th>Coefficient</th>
               <th>Std. Error</th>
-              <th>{statisticLabel(r.search?.estimator || (r.regionalization?'ols':r.model))}</th>
+              <th>{statisticLabel(r.search?.estimator || r.model)}</th>
               <th>Probability</th>
             </tr>
           </thead>
@@ -854,7 +856,7 @@ function Output({ data, reportData, onRefit, selected, onSelect, changed, onPrev
       </p>
       {r.instruments && <p>Instruments · {r.instruments.join(', ')}<br/>
         Variance denominator · {r.solver.sig2n_k ? 'n − k' : 'n'}
-        {(['gm_lag','gm_sdm','gns'].includes(r.model) || r.model?.startsWith('gm_combo')) && ' · Predictions use the reduced form. Residuals use the observed spatial lag.'}
+        {(['gm_lag','gm_sdm','gns','gm_lag_endog_regimes'].includes(r.model) || r.model?.startsWith('gm_combo')) && ' · Predictions use the reduced form. Residuals use the observed spatial lag.'}
       </p>}
       {r.warnings?.map(note => <p key={note} className="md-notice">{note}</p>)}
       {methodNote(r) && <p className="md-notice">{methodNote(r)}</p>}
@@ -946,10 +948,12 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
   const iv = ['tsls','gm_lag','gm_sdm'].includes(model);
   const durbin = ['sdm','sdem','gm_sdm','gns'].includes(model);
   const searching=model.startsWith('stge_')||model.startsWith('gets_');
-  const skater=model==='skater_reg';
+  const endogenousRegions=model.endsWith('_endog_regimes');
+  const skater=model==='skater_reg'||endogenousRegions;
+  const [autoRegions,setAutoRegions]=useState(endogenousRegions && opts.n_clusters==null);
   const [threshold,setThreshold]=useState(String(opts.p_value??0.01));
   const [regions,setRegions]=useState(String(opts.n_clusters??3));
-  const [quorum,setQuorum]=useState(String(opts.quorum??10));
+  const [quorum,setQuorum]=useState(String(opts.quorum??(endogenousRegions?'':10)));
   const system = model==='three_sls' || model==='sur' || model.startsWith('sur_');
   const systemIV = ['three_sls','sur_lag_iv'].includes(model);
   const newEquation=()=>({y:'',x:[],yend:[],q:[]});
@@ -961,7 +965,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
   const [hausman,setHausman]=useState(opts.hausman??false);
   const [impacts,setImpacts] = useState(opts.spat_impacts??'none');
   const canImpact = ['lag','sdm','gm_sdm','gns','gm_lag','panel_lag_fe','panel_lag_re'].includes(model) || model.startsWith('gm_combo');
-  const requiredIV = model === 'tsls' || model.startsWith('gm_endog_error');
+  const requiredIV = model === 'tsls' || model==='tsls_endog_regimes' || model.startsWith('gm_endog_error');
   const spatialIV = ['gm_lag','gm_sdm','gns'].includes(model) || model.startsWith('gm_combo');
   const [fullWeights, setFullWeights] = useState(opts.full_weights??false);
   const randomGmm = model === 'panel_gm_error_re';
@@ -1015,9 +1019,13 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
     ...(mixed && {constant_regi:shared.includes('CONSTANT')?'one':'many',
       cols2regi:x.map(v=>!shared.includes(v)),...(model==='ols' && {regime_err_sep:groupVariance})})} : {
     ...(searching && {p_value:Number(threshold),w_lags:instrumentOrder}),
-    ...(skater && {quorum:Number(quorum),n_clusters:Number(regions)}),
+    ...(skater && {
+      ...((!endogenousRegions || quorum!=='') && {quorum:Number(quorum)}),
+      ...((!endogenousRegions || !autoRegions) && {n_clusters:Number(regions)}),
+      ...(model==='tsls_endog_regimes' && {yend,q}),
+    }),
     ...(system && {equations, ...(systemIV && {yend,q}), ...(model==='sur' && {iter:iterate})}),
-    ...(model==='gmm_error' && {estimator,add_wy:includeWy,yend,q}),
+    ...(model==='gmm_error' && {estimator,add_wy:includeWy,yend,q,...(regimes && {regimes})}),
     ...baseOptions,
     ...(offerLU && exactML && {method:"LU"}),
     ...(linearCov && vif && {vif:true}),
@@ -1247,7 +1255,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
               </div>
               {reg ? (
                 <>
-                  {!advanced && <details open={!!regimes || undefined}>
+                  {(!advanced || model==='gmm_error') && <details open={!!regimes || undefined}>
                     <summary>Regimes{regimes && ' · ' + regimes}</summary>
                     {fieldSelect('regimes', 'Separate regimes', regimes, setRegimes, data.fields ?? names, 'Single equation')}
                     {regimes && ['ols','lag','error'].includes(model) && <>
@@ -1413,9 +1421,15 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
                     <input id="model-threshold" type="number" required step="any" min="0" max="1"
                       value={threshold} onChange={e=>setThreshold(e.target.value)}/></label>}
                   {skater && <>
-                    <label>Regions<input id="model-regions" type="number" min="2" max="32" required value={regions} onChange={e=>setRegions(e.target.value)}/></label>
-                    <label>Minimum rows per region<input type="number" min={x.length+2} required value={quorum} onChange={e=>setQuorum(e.target.value)}/></label>
-                    <p>Tree distances use the covariates in their original units. Cuts minimize regional OLS residual sums of squares.</p>
+                    {endogenousRegions && <label className="md-flag"><input type="checkbox" id="model-auto-regions" checked={autoRegions}
+                      onChange={e=>setAutoRegions(e.target.checked)}/>Select region count automatically</label>}
+                    {(!endogenousRegions || !autoRegions) && <label>Regions<input id="model-regions" type="number" min="2" max="32" required value={regions} onChange={e=>setRegions(e.target.value)}/></label>}
+                    <label>Minimum rows per region<input id="model-quorum" type="number"
+                      min={x.length+2+(model==='gm_lag_endog_regimes'?x.length:model==='tsls_endog_regimes'?q.length:0)}
+                      required={!endogenousRegions} placeholder={String(Math.max(30,10*(x.length+1)))} value={quorum} onChange={e=>setQuorum(e.target.value)}/></label>
+                    {endogenousRegions ? <p>Tree distances use standardized covariates{model==='tsls_endog_regimes'?' and endogenous variables':''}.
+                      {model==='gm_lag_endog_regimes' && ' Choose at least two covariates. The joint fit uses binary weights and one spatial lag coefficient.'}</p>
+                      : <p>Tree distances use the covariates in their original units. Cuts minimize regional OLS residual sums of squares.</p>}
                   </>}
                   {(model === 'slx' || spatialIV || searching) && <label>
                     {model === 'slx' ? 'Covariate lag order' : 'Instrument lag order'}

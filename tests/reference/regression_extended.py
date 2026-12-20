@@ -184,6 +184,8 @@ def grid(sp, path):
         yield key,model(m,'rook' if 'w' in args else 'none',**opts),expected
 
 
+    yield from regime_wrappers(sp,d,y,x)
+
     from spreg.skater_reg import Skater_reg
     from spreg.ols import BaseOLS
     # The same unstable spatial lag must fail in both engines.
@@ -205,6 +207,59 @@ def grid(sp, path):
 
 
 SEARCH=['OLS','LAG','ERROR','SARSAR','SLX','SDM','SLX-ERR','GNS']
+
+
+def regime_wrappers(sp,d,y,x):
+    for estimator in ('kp98','het','hom'):
+        w=lat2W(12,6)
+        w.transform='r'
+        opts=dict(estimator=estimator,add_wy=estimator=='het')
+        kw=dict(regime_err_sep=True,regime_lag_sep=opts['add_wy'])
+        if estimator=='hom':
+            kw.update(A1='hom_sc',yend=d['end'][:,None],q=np.column_stack((d['q'],d['z'])))
+        fit=sp.GMM_Error_Regimes(y,x,d['g'].tolist(),w,**opts,**kw)
+        if estimator=='hom':
+            opts.update(yend=['end'],q=['q','z'])
+        yield 'gmm_regimes_'+estimator, model('gmm_error',regimes='g',**opts), dict(
+            beta=fit.betas.ravel(),vm=fit.vm,residuals=fit.u.ravel(),
+            e_filtered=fit.e_filtered.ravel(),fitted=getattr(fit,'predy_e',fit.predy).ravel(),
+            chow=np.vstack((fit.chow.regi,fit.chow.joint)))
+
+    for name,cls in [('ols_endog_regimes',sp.OLS_Endog_Regimes),
+                     ('tsls_endog_regimes',sp.TSLS_Endog_Regimes),
+                     ('gm_lag_endog_regimes',sp.GM_Lag_Endog_Regimes)]:
+        for k,quorum in [(3,10),(2,10),(None,10),(None,5)]:
+            if k is None and cls!=sp.OLS_Endog_Regimes:
+                if quorum==5:
+                    continue
+                quorum=13
+            opts=dict(quorum=quorum)
+            if k is not None:
+                opts['n_clusters']=k
+            args=opts.copy()
+            if cls==sp.TSLS_Endog_Regimes:
+                opts.update(yend=['end'],q=['z'])
+                args.update(yend=d['end'][:,None],q=d['z'][:,None])
+            # Each spreg search changes its own graph to binary.
+            w=lat2W(12,6)
+            w.transform='r'
+            fit=cls(y,x,w=w,**args)
+            assert w.transform=='B'
+            expected=dict(regions=fit.clusters,cuts=fit.SSR,
+                          # Compare unordered endpoints of each undirected cut in sequence.
+                          edges=[sorted([e.in_node,e.out_node]) for _,e in fit._trace[1:]],
+                          selected=len(set(fit.clusters)),chosen_ssr=fit.score,
+                          beta=fit.betas.ravel(),se=np.sqrt(fit.vm.diagonal()),vm=fit.vm,
+                          residuals=fit.u.ravel(),chow=np.vstack([fit.chow.regi,fit.chow.joint]))
+            expected.update(stat=fit.output['zt_stat'].to_numpy(dtype=float),
+                            p=fit.output['prob'].to_numpy(dtype=float))
+            if cls==sp.GM_Lag_Endog_Regimes:
+                expected.update(predy=fit.predy.ravel(),fitted=fit.predy_e.ravel(),
+                                pred_error=fit.e_pred.ravel(),ak=fit.ak_test)
+            else:
+                expected.update(fitted=fit.predy.ravel())
+            label=name if k==3 else name+('_auto' if k is None else '_two')
+            yield label+('_long' if quorum==5 else ''),model(name,**opts),expected
 
 
 def panels(sp,path):
@@ -256,6 +311,9 @@ def normalize(out):
         out['selection']=SEARCH.index(out['search']['selected'])
     if 'regionalization' in out:
         out['regions']=out['regionalization']['labels']
+        out['edges']=[v['edge'] for v in out['regionalization']['cuts']]
+        out['selected']=out['regionalization'].get('selected')
+        out['chosen_ssr']=out['regionalization'].get('score')
         out['cuts']=[v['sse'] for v in out['regionalization']['cuts']]
     if 'equations' in out:
         out['errors']=[r['residuals'] for r in out['equations']]
@@ -299,7 +357,7 @@ def main():
                 close(metrics,key+'/'+field,actual[field.removeprefix('score_')],value,**tol)
             cases[key]=dict(sample=sample,spec=spec,expected={k:np.asarray(v).tolist() for k,v in ref.items()})
     count=sum(v['count'] for v in metrics.values())
-    assert (len(cases),count)==(61,5600), (len(cases),count)
+    assert (len(cases),count)==(74,10658), (len(cases),count)
     print('PASS',len(cases),'cases',count,'values',origin)
     if args.report:
         args.report.write_text(json.dumps(dict(source=origin,metrics=metrics),indent=2)+'\n')

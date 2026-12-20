@@ -121,6 +121,53 @@ of quorum and region count must be below the sample size. Disconnected
 graphs, infeasible cuts and excessive work return errors. Inspect the cuts
 and Chow tests and export the region labels with Results CSV.
 
+### Endogenous regimes
+
+The three endogenous regime estimators use a connected symmetric graph.
+For example, these study commands run on `tests/reference/phase5-grid.geojson`.
+
+```json
+{
+  "ols":{"model":"ols_endog_regimes","y":"y","x":["a","b"],"weights":"rook","options":{"quorum":5}},
+  "iv":{"model":"tsls_endog_regimes","y":"y","x":["a","b"],"weights":"rook","options":{"quorum":10,"n_clusters":3,"yend":["end"],"q":["z"]}},
+  "lag":{"model":"gm_lag_endog_regimes","y":"y","x":["a","b"],"weights":"rook","options":{"quorum":13}}
+}
+```
+
+The search standardizes X before building a minimum spanning tree. TSLS
+also includes the endogenous fields in that distance. Each candidate cut
+is scored by structural residual sum of squares. OLS and TSLS fit the
+selected regions independently. TSLS uses the residual degrees of freedom
+for its variance estimate.
+
+The spatial lag variant follows the reference checkout's two distinct IV
+designs. The cut search uses local lag coefficients with binary Wy and
+binary lags of X after the first predictor as instruments, requiring at
+least two predictors. The final fit uses every WX, group-specific
+intercepts and slopes, one common coefficient on Wy, and White covariance.
+Binary adjacency applies throughout this estimator, including reduced-form
+predictions and the AK test. The input weights remain unchanged.
+The final model's residual sum of squares can differ from the cut score.
+
+Set `n_clusters` for a fixed count or omit it for automatic selection.
+The default quorum in the API is the larger of 30 and ten times the
+number of X columns including the intercept. The dialog starts with 10
+rows per region and accepts a blank quorum for the API default. The
+quorum must exceed the local design width including instruments.
+Automatic selection searches up to floor(0.7 × rows / quorum) regions
+and applies the spreg moving-window rule to the cut scores. It requires
+at least two feasible cuts. Inspect `regionalization.selected`, `score`,
+`labels` and `cuts`. The last cut in a trace may be beyond the selected
+partition. The exported cut endpoints are zero-based unordered row pairs.
+
+The same region count and search limits as SKATER apply. A missing
+full-rank split, a rising score, or a divergent spatial prediction stops
+the fit. Inference and Chow tests condition on the selected partition.
+
+For a pre-existing group field, `gmm_error` with `regimes` fits independent
+error models by group. Direct checks cover KP98, homoskedastic IV and
+heteroskedastic lag plus error. Joint GMM regimes remain unsupported.
+
 ## Verification
 
 Run from the repository root with the spreg reference environment active.
@@ -135,10 +182,10 @@ node tools/regression-hosts.cjs
 ```
 
 The [reference script](../../tests/reference/regression_extended.py)
-checks 61 specifications and 5,600 values against the local spreg source.
+checks 74 specifications and 10,658 values against the local spreg source.
 Native and Wasm tests also check the frozen values. The separate
 [host comparison](../../tools/regression-hosts.cjs) compares all fields
-from 103 production study calls, including the previous panel stress cases.
+from 116 production study calls, including the previous panel stress cases.
 Its numeric limit is 1e-9 times the larger of one and the native magnitude.
 
 The [reference limits](../../tests/reference/regression-tolerances.json)

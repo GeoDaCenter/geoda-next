@@ -742,6 +742,14 @@ fn extended_field(out: &Value, key: &str) -> Value {
                 .collect(),
         ),
         "slopes_vm" => out["marginal"]["vm"].clone(),
+        "selected" => out["regionalization"]["selected"].clone(),
+        "chosen_ssr" => out["regionalization"]["score"].clone(),
+        "edges" => Value::Array(
+            array(&out["regionalization"]["cuts"])
+                .into_iter()
+                .map(|v| v["edge"].clone())
+                .collect(),
+        ),
         "regions" => out["regionalization"]["labels"].clone(),
         "cuts" => Value::Array(
             array(&out["regionalization"]["cuts"])
@@ -821,13 +829,13 @@ pub fn extended() -> u32 {
             );
         }
     }
-    assert_eq!(count, 5600);
+    assert_eq!(count, 10658);
     cases.len() as u32
 }
 
 #[test]
 fn frozen_extended() {
-    assert_eq!(extended(), 61);
+    assert_eq!(extended(), 74);
 }
 
 #[test]
@@ -850,12 +858,45 @@ fn reject_invalid_extensions() {
         ("stge_pre", json!({"p_value":1})),
         ("gets_sdm", json!({"w_lags":0})),
         ("skater_reg", json!({"quorum":24,"n_clusters":3})),
+        ("skater_reg", json!({})),
+        (
+            "ols_endog_regimes",
+            json!({"n_clusters":2,"attributes":["z"]}),
+        ),
+        ("ols_endog_regimes", json!({"quorum":0})),
+        ("ols_endog_regimes", json!({"quorum":20})),
+        ("gm_lag_endog_regimes", json!({"n_clusters":2,"quorum":5})),
+        (
+            "gm_lag_endog_regimes",
+            json!({"n_clusters":2,"quorum":10,"q":["z"]}),
+        ),
+        ("tsls_endog_regimes", json!({"n_clusters":3,"quorum":10})),
+        (
+            "tsls_endog_regimes",
+            json!({"n_clusters":3,"quorum":10,"yend":["end"],"q":["a"]}),
+        ),
+        (
+            "tsls_endog_regimes",
+            json!({"n_clusters":3,"quorum":10,"yend":["end","b"],"q":["q"]}),
+        ),
     ] {
         let spec = json!({"model":model,"weights":"rook","x":["a","b"],"y":"y","options":opts});
         assert!(
             Spec::parse(spec.clone()).unwrap().run(&ds, None).is_err(),
             "{spec}"
         );
+    }
+    for model in ["tsls_endog_regimes", "gm_lag_endog_regimes"] {
+        let opts = if model == "tsls_endog_regimes" {
+            json!({"quorum":10,"yend":["end"],"q":["z"]})
+        } else {
+            json!({"quorum":10})
+        };
+        let spec = Spec::parse(
+            json!({"model":model,"weights":"rook","x":["a","b"],"y":"y","options":opts}),
+        )
+        .unwrap();
+        assert!(spec.run(&ds, None).unwrap_err().contains("increased"));
     }
     let bounded=Spec::parse(json!({"model":"gets_sdm","weights":"rook","x":["a","b"],"y":"ne","options":{"p_value":0.05}})).unwrap();
     assert!(bounded.run(&ds, None).unwrap_err().contains("rho"));

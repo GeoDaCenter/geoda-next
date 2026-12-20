@@ -12,7 +12,7 @@ from regression_phase5 import PANELS, REGIMES
 
 EXPECTED = {
     'legacy': (9,8319), 'legacy-lu': (9,8319), 'phase2': (68,78727),
-    'gmm': (91,35093), 'phase5': (42,66340), 'extended': (61,5600), 'sparse': (11,51200)
+    'gmm': (91,35093), 'phase5': (42,66340), 'extended': (74,10658), 'sparse': (11,51200)
 }
 
 
@@ -58,8 +58,8 @@ def coverage(sp):
                      ('GM_KKP','panel_gm_error_re')]:
         add(name,cmd,'Modern panel counterpart only','No legacy class comparison')
     for name in ('OLS_Endog_Regimes','TSLS_Endog_Regimes','GM_Lag_Endog_Regimes'):
-        add(name,'—','No standalone endogenous regimes wrapper','Not tested')
-    add('GMM_Error_Regimes','gmm_error + regimes','Routes to separate fits','No direct wrapper comparison')
+        add(name,name.lower(),'Connected graph, fixed or automatic count','extended')
+    add('GMM_Error_Regimes','gmm_error + regimes','Separate only','extended')
     for name in ('RegressionPropsVM','RegressionPropsY','Regimes_Frame','Wald'):
         add(name,'—','Helper, no standalone API','Not applicable')
     public={n for n,c in vars(sp).items() if not n.startswith(('_','Base'))
@@ -99,7 +99,7 @@ def verify(folder,origin):
         assert actual==expected,(name,actual,expected)
         stats[name]=actual
     host=json.loads((folder/'hosts.json').read_bytes())
-    assert len(host['byCase'])==114 and host['checked']==sum(host['byCase'].values())
+    assert len(host['byCase'])==127 and host['checked']==sum(host['byCase'].values())
     assert all(v>0 for v in host['byCase'].values())
     return stats
 

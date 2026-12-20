@@ -4,7 +4,15 @@ mod skater;
 pub(super) fn supports(m: &str) -> bool {
     matches!(
         m,
-        "skater_reg" | "stge_classic" | "stge_kb" | "stge_pre" | "gets_gns" | "gets_sdm"
+        "skater_reg"
+            | "ols_endog_regimes"
+            | "tsls_endog_regimes"
+            | "gm_lag_endog_regimes"
+            | "stge_classic"
+            | "stge_kb"
+            | "stge_pre"
+            | "gets_gns"
+            | "gets_sdm"
     )
 }
 #[derive(Deserialize)]
@@ -167,8 +175,8 @@ pub(super) fn fit(
     x: &[String],
     options: Value,
 ) -> Result<Value, String> {
-    if model == "skater_reg" {
-        return skater::run(ds, w, y, x, options);
+    if model == "skater_reg" || model.ends_with("_endog_regimes") {
+        return skater::run(ds, w, model, y, x, options);
     }
     let opts: Options = serde_json::from_value(options).map_err(|e| e.to_string())?;
     let p = opts.p_value.unwrap_or(0.01);

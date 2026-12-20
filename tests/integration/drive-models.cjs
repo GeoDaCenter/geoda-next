@@ -101,7 +101,7 @@ module.exports = async function drive(kind, action, model = 'ols', target) {
     await wait(() => q('#model-method'), 'dialog');
     const guerry = target === 'guerry';
     const nonlinear = ['exponential', 'power'].includes(model);
-    const method = nonlinear ? 'nslx' : ({wide:'panel_fe',olswhite:'ols',lag_mixedFalse:'lag',stge_kb_y:'stge_kb',scores:'panel_pool',
+    const method = nonlinear ? 'nslx' : ({ols_endog_regimes_auto:'ols_endog_regimes',wide:'panel_fe',olswhite:'ols',lag_mixedFalse:'lag',stge_kb_y:'stge_kb',scores:'panel_pool',
       panel_lag_fe_time_wx:'panel_lag_fe'})[model] || model.replace(/_full$/, '');
     await set('#model-method', method);
     await set('#model-y', guerry ? 'Crm_prs' : ({probit:'binary', exponential:'ne', power:'npow'})[model] || 'y');
@@ -147,6 +147,13 @@ module.exports = async function drive(kind, action, model = 'ols', target) {
       const n=q('#model-threshold');
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(n,'0.05');
       n.dispatchEvent(new Event('input',{bubbles:true})); await frame();
+    } else if (method.endsWith('_endog_regimes')) {
+      const automatic=q('#model-auto-regions');
+      if (automatic.checked!==model.endsWith('_auto')) {automatic.click();await frame();}
+      if (method==='tsls_endog_regimes') {
+        await set('#model-yend',['end']);
+        await set('#model-q',['z']);
+      }
     } else if (!['probit','skater_reg'].includes(method)) {
       q('#model-regimes').closest('details').open = true;
       await set('#model-regimes',guerry ? 'Region' : 'g');
@@ -166,6 +173,9 @@ module.exports = async function drive(kind, action, model = 'ols', target) {
     const mark = ({wide:'Prediction 2',sdm:'Spatial impacts',olswhite:'LM (WX)',sur:'Cross-equation error correlations',stge_kb_y:'Selected model',
       skater_reg:'Regional cuts',panel_lag_fe_time_wx:'Spatial impacts',scores:'Panel robust LM'})[model] || (nonlinear ? model : method==='probit' ? 'Generalized residual' :
       method.startsWith('panel_') ? '36 units × 3 periods' : 'Chow (joint)');
+    if (method.endsWith('_endog_regimes') && (!text.includes('Regional cuts') ||
+        !text.includes(model.endsWith('_auto')?'Automatic selection':'Fixed selection') ||
+        !text.includes('Regression region'))) throw Error('Missing region details '+model);
     if (!text.includes(mark)) throw Error('Missing ' + mark);
     if (method === 'panel_lag_re' && !text.includes('Transformed residual')) throw Error('Missing transformed outputs');
     if (method === 'panel_gm_error_re' && (!text.includes('Filtered error') ||

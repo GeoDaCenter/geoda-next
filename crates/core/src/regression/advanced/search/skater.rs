@@ -4,8 +4,10 @@ use super::*;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Options {
-    n_clusters: usize,
-    quorum: usize,
+    n_clusters: Option<usize>,
+    quorum: Option<usize>,
+    yend: Option<Vec<String>>,
+    q: Option<Vec<String>>,
     attributes: Option<Vec<String>>,
 }
 type Edge = (usize, usize);
@@ -40,6 +42,7 @@ fn components(n: usize, tree: &[Edge], cut: usize) -> Vec<Vec<usize>> {
 pub(super) fn run(
     ds: &Dataset,
     w: &Weights,
+    model: &str,
     y: &str,
     x: &[String],
     options: Value,
@@ -56,24 +59,71 @@ pub(super) fn run(
     )?;
     request::validate(ds, w, true)?;
     let n = d.n;
-    if !(2..=32).contains(&o.n_clusters)
-        || o.quorum <= d.k
-        || o.quorum.saturating_mul(o.n_clusters) >= n
-        || o.n_clusters * d.k > 256
+    let raw = model == "skater_reg";
+    let tsls = model == "tsls_endog_regimes";
+    let gm = model == "gm_lag_endog_regimes";
+    if raw && (o.n_clusters.is_none() || o.quorum.is_none())
+        || !raw && o.attributes.is_some()
+        || !tsls && (o.yend.is_some() || o.q.is_some())
     {
-        return Err("Choose 2–32 regions, a quorum above the local parameter count and more rows than regions × quorum".into());
+        return Err("Invalid regionalization options for this estimator".into());
     }
-    if (n as u64).saturating_pow(2) * o.n_clusters as u64 * (d.k * d.k) as u64 > 300_000_000 {
+    let yend = o.yend.unwrap_or_default();
+    let q = o.q.unwrap_or_default();
+    if tsls && (yend.is_empty() || q.len() < yend.len() || q.len() > 16) {
+        return Err(
+            "Choose endogenous variables and at least as many excluded instruments (up to 16)"
+                .into(),
+        );
+    }
+    if gm && x.len() < 2 {
+        return Err(
+            "GM Lag endogenous regimes require at least two X fields for cut instruments".into(),
+        );
+    }
+    let mut fields = x.to_vec();
+    for name in yend.iter().chain(&q) {
+        if name == y || fields.contains(name) {
+            return Err("Regression fields must be distinct".into());
+        }
+        fields.push(name.clone());
+    }
+    let quorum = o.quorum.unwrap_or((10 * d.k).max(30));
+    let max_k = o
+        .n_clusters
+        .unwrap_or_else(|| (0.7 * n as f64 / quorum.max(1) as f64).floor() as usize);
+    let width = d.k + if gm { x.len() } else { q.len() };
+    if !(2..=32).contains(&max_k)
+        || quorum <= width
+        || quorum.saturating_mul(max_k) >= n
+        || max_k * (d.k + yend.len()) + usize::from(gm) > 256
+    {
+        return Err("Choose 2–32 regions, a quorum above the local design width and more rows than regions × quorum".into());
+    }
+    if (n as u64)
+        .saturating_pow(2)
+        .saturating_mul((max_k * width * width) as u64)
+        > 300_000_000
+    {
         return Err("SKATER regression exceeds the exact search limit".into());
     }
-    let attributes = o.attributes.unwrap_or_else(|| x.to_vec());
-    if !(1..=16).contains(&attributes.len()) {
+    let attributes = o
+        .attributes
+        .unwrap_or_else(|| fields[..x.len() + yend.len()].to_vec());
+    if !(1..=if tsls { 32 } else { 16 }).contains(&attributes.len()) {
         return Err("Choose 1–16 distance attributes".into());
     }
     let cols = attributes
         .iter()
-        .map(|v| request::column(ds, v))
-        .collect::<Result<Matrix, _>>()?;
+        .map(|v| {
+            let col = request::column(ds, v)?;
+            if raw {
+                Ok(col)
+            } else {
+                center_scale(col, v).map(|v| v.0)
+            }
+        })
+        .collect::<Result<Matrix, String>>()?;
     let mut edges = vec![];
     for (i, row) in w.neighbors.iter().enumerate() {
         for &j in row {
@@ -102,16 +152,50 @@ pub(super) fn run(
         );
     }
     tree.sort_unstable();
+    // spreg changes the working graph to binary in Skater_reg.fit.
+    // The GM search instruments local Wy with WX excluding the first X.
+    // The final joint fit instead uses all WX and one common rho.
+    let read = |names: &[String]| {
+        names
+            .iter()
+            .map(|v| request::column(ds, v))
+            .collect::<Result<Matrix, _>>()
+    };
+    let end = if gm {
+        vec![binary(w, &d.outcome)]
+    } else {
+        read(&yend)?
+    };
+    let instruments = if gm {
+        d.design[2..].iter().map(|v| binary(w, v)).collect()
+    } else {
+        read(&q)?
+    };
     let score = |rows: &[usize]| -> Result<f64, String> {
-        if rows.len() < o.quorum {
+        if rows.len() < quorum {
             return Err("Below quorum".into());
         }
         let take = |col: &Vec<f64>| rows.iter().map(|&i| col[i]).collect::<Vec<_>>();
-        let z: Matrix = d.design.iter().map(take).collect();
-        Ok(coefficients(&z, &take(&d.outcome))?.2)
+        let mut z: Matrix = d.design.iter().map(take).collect();
+        let response = take(&d.outcome);
+        if end.is_empty() {
+            return Ok(coefficients(&z, &response)?.2);
+        }
+        let mut first = z.clone();
+        first.extend(instruments.iter().map(take));
+        let mut projected = z.clone();
+        for v in end.iter().map(take) {
+            projected.push(linear(&first, &coefficients(&first, &v)?.1));
+            z.push(v);
+        }
+        let beta = coefficients(&projected, &response)?.1;
+        let residuals = minus(&response, 1., &linear(&z, &beta));
+        Ok(dot(&residuals, &residuals))
     };
     let mut cuts = vec![];
-    for _ in 1..o.n_clusters {
+    let mut scores = vec![];
+    let mut removed = vec![];
+    for _ in 1..max_k {
         let mut best = f64::INFINITY;
         let mut index = None;
         for j in 0..tree.len() {
@@ -124,27 +208,179 @@ pub(super) fn run(
             }
         }
         let edge = tree.remove(index.ok_or("No full-rank cut meets the regional quorum")?);
+        if !raw && scores.last().is_some_and(|&prev| best > prev) {
+            return Err("Residual sum of squares increased with the number of regions".into());
+        }
+        removed.push(edge);
+        scores.push(best);
         cuts.push(json!({"edge":edge,"sse":best}));
     }
+    let selected = o.n_clusters.unwrap_or_else(|| optim_k(&scores));
+    if selected < 2 {
+        return Err("Automatic selection needs a longer cut trace. Specify the region count or reduce the quorum".into());
+    }
+    tree.extend_from_slice(&removed[selected - 1..]);
+    let groups = components(n, &tree, usize::MAX);
     let mut labels = vec![0; n];
-    for (g, rows) in components(n, &tree, usize::MAX).iter().enumerate() {
+    for (g, rows) in groups.iter().enumerate() {
         for &i in rows {
             labels[i] = g;
         }
     }
-    let mut table = numeric_table(&ds.keys, y, &d.outcome, x, &d.design[1..])?;
-    let mut field = "region".to_string();
-    while table.columns.contains(&field) {
-        field.push('_');
-    }
-    table.append_fields(
-        None,
-        vec![(field.clone(), labels.iter().map(|v| json!(v)).collect())],
-    )?;
-    let mut out = regimes::run(&table, None, "ols", y, x, &field, &json!({}))?;
-    out["model"] = json!("skater_reg");
+    let mut out = if gm {
+        common_lag(w, &d, y, x, &groups, &end[0])?
+    } else {
+        let mut table = numeric_table(&ds.keys, y, &d.outcome, &fields, &read(&fields)?)?;
+        let mut field = "region".to_string();
+        while table.columns.contains(&field) {
+            field.push('_');
+        }
+        table.append_fields(
+            None,
+            vec![(field.clone(), labels.iter().map(|v| json!(v)).collect())],
+        )?;
+        let (method, opts) = if tsls {
+            ("tsls", json!({"yend":yend,"q":q,"sig2n_k":true}))
+        } else {
+            ("ols", json!({}))
+        };
+        regimes::run(&table, None, method, y, x, &field, &opts)?
+    };
+    out["model"] = json!(model);
     out["links"] = json!(d.links);
     out["regionalization"] =
-        json!({"cuts":cuts,"labels":labels,"quorum":o.quorum,"attributes":attributes});
+        json!({"cuts":cuts,"labels":labels,"quorum":quorum,"attributes":attributes});
+    if !raw {
+        out["regionalization"]["selected"] = json!(selected);
+        out["regionalization"]["automatic"] = json!(o.n_clusters.is_none());
+        out["regionalization"]["score"] = json!(scores[selected - 2]);
+    }
     Ok(out)
+}
+
+// spreg.utils.optim_k uses the number of scores (not cuts + 1).
+fn optim_k(trace: &[f64]) -> usize {
+    let n = trace.len();
+    let w = n / 4;
+    if w < 2 {
+        return n;
+    }
+    let m = w as f64;
+    let mut sum = 0.;
+    let mut weighted = 0.;
+    for i in 0..n - w {
+        let window = &trace[i..i + w];
+        let mean = window.iter().sum::<f64>() / m;
+        let sd = (window.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / m).sqrt();
+        sum += window[w - 1];
+        weighted += (i + 1) as f64 * window[w - 1];
+        let b = 6. / (m * (m * m - 1.)) * (2. * weighted - (m + 1.) * sum);
+        if trace[i + w] >= mean - b - (m - 1.) * b / 2. - 2.75 * sd {
+            return i + w + 1;
+        }
+    }
+    n
+}
+
+fn binary(w: &Weights, col: &[f64]) -> Vec<f64> {
+    w.neighbors
+        .iter()
+        .map(|row| row.iter().map(|&j| col[j]).sum())
+        .collect()
+}
+
+fn common_lag(
+    w: &Weights,
+    d: &request::Prepared,
+    y: &str,
+    x: &[String],
+    groups: &[Vec<usize>],
+    wy: &[f64],
+) -> Result<Value, String> {
+    let mut names = vec![];
+    let mut terms = vec!["CONSTANT".to_owned()];
+    terms.extend_from_slice(x);
+    let mut instruments = vec![];
+    let mut design = vec![];
+    let mut offsets = vec![];
+    let mut summaries = vec![];
+    let wx: Matrix = d.design[1..].iter().map(|v| binary(w, v)).collect();
+    let mut projected_wy = vec![0.; d.n];
+    for (g, rows) in groups.iter().enumerate() {
+        offsets.push(design.len());
+        summaries.push(json!({"label":g.to_string(),"n":rows.len()}));
+        let take = |v: &Vec<f64>| rows.iter().map(|&i| v[i]).collect::<Vec<_>>();
+        let first: Matrix = d.design.iter().chain(&wx).map(take).collect();
+        let beta = coefficients(&first, &rows.iter().map(|&i| wy[i]).collect::<Vec<_>>())?.1;
+        for (&i, v) in rows.iter().zip(linear(&first, &beta)) {
+            projected_wy[i] = v;
+        }
+        for (term, col) in terms.iter().zip(&d.design) {
+            let mut masked = vec![0.; d.n];
+            for &i in rows {
+                masked[i] = col[i];
+            }
+            design.push(masked);
+            names.push(format!("{g}_{term}"));
+        }
+        instruments.extend(x.iter().map(|name| format!("{g}_W_{name}")));
+    }
+    names.push(format!("W_{y}"));
+    design.push(projected_wy);
+    let LeastSquares { beta, inverse } = least_squares(&design, &d.outcome)?;
+    let influence = inference::influence_columns(&design, &inverse);
+    let rho = *beta.last().unwrap();
+    design.pop();
+    let xb = linear(&design, &beta[..beta.len() - 1]);
+    let predy = minus(&xb, -rho, wy);
+    let residuals = minus(&d.outcome, 1., &predy);
+    let sse = dot(&residuals, &residuals);
+    let vm = inference::sandwich(influence, &residuals, None, false)?;
+    let mut diagnostics = contrasts(&beta, &vm, &offsets, &terms)?;
+    // Symmetric binary W has tr(W'W + WW) = 2 * directed links.
+    let wu = binary(w, &residuals);
+    let c: Vec<_> = design
+        .iter()
+        .map(|v| dot(v, &wu))
+        .chain(std::iter::once(dot(wy, &wu)))
+        .collect();
+    let ak = (d.n as f64 * dot(&residuals, &wu) / sse).powi(2)
+        / (2. * d.links as f64 + 4. * d.n as f64 * dot(&c, &linear(&inverse, &c)) / sse);
+    if !ak.is_finite() || ak < 0. {
+        return Err("Invalid binary AK statistic".into());
+    }
+    diagnostics
+        .as_array_mut()
+        .unwrap()
+        .push(test("ak", "Anselin–Kelejian", 1, ak));
+    let mut fitted = xb.clone();
+    let mut term = xb;
+    let mut steps = 0;
+    loop {
+        let mut next = binary(w, &term);
+        for (v, total) in next.iter_mut().zip(&mut fitted) {
+            *v *= rho;
+            *total += *v;
+        }
+        steps += 1;
+        let size = norm(&next);
+        if !size.is_finite() || size > norm(&term) || steps > (200_000_000 / d.links).min(100_000) {
+            return Err("Binary spatial lag reduced-form series did not converge".into());
+        }
+        if size <= 1e-10 {
+            break;
+        }
+        term = next;
+    }
+    let mut result = inference_result(&beta, &vm, None)?;
+    let extra = json!({"model":"gm_lag_endog_regimes","y":y,"x":x,"n":d.n,"df":d.n-beta.len(),
+        "names":names,"vm_names":names,"instruments":instruments,"regimes":"region","groups":summaries,
+        "predy":predy,"residuals":residuals,"fitted":fitted,"pred_error":minus(&d.outcome,1.,&fitted),
+        "sse":sse,"sigma2":sse/d.n as f64,"rho":rho,"diagnostics":diagnostics,
+        "solver":{"method":"Joint regimes","weights":"binary","robust":"white","iterations":steps}});
+    result
+        .as_object_mut()
+        .unwrap()
+        .extend(extra.as_object().unwrap().clone());
+    Ok(result)
 }

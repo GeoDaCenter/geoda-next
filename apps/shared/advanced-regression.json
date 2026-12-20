@@ -26,5 +26,8 @@
   "stge_pre": "Model search · STGE Pre",
   "gets_sdm": "Model search · GETS SDM",
   "gets_gns": "Model search · GETS GNS",
+  "ols_endog_regimes": "Endogenous regimes · OLS",
+  "tsls_endog_regimes": "Endogenous regimes · Two-stage least squares",
+  "gm_lag_endog_regimes": "Endogenous regimes · Spatial lag IV",
   "skater_reg": "SKATER · Regression regions"
 }

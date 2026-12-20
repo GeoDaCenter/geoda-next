@@ -54,10 +54,10 @@ the Rust library and sparse example on Windows, Linux and macOS.
 A local cross-build alone gives no evidence of a native runtime pass.
 
 The [acceptance script](../../tests/reference/regression_acceptance.py)
-requires 282 cases and 245,279 numerical comparisons across the original
+requires 295 cases and 250,337 numerical comparisons across the original
 suites and the new sparse suite. It separately repeats nine classic cases
 using the exact sparse solver. The production host comparison checks all
-fields from 114 study calls. See [extensions](regression-extended.md) for
+fields from 127 study calls. See [extensions](regression-extended.md) for
 the special SUR error ML tolerance. The 529-unit triangular SUR case
 checks a slowly converging fit that needs more than 200 updates.
 
@@ -77,7 +77,7 @@ the mappings in the acceptance script.
 | AKtest | tsls / gm_lag | Integrated diagnostics | legacy / gmm / phase5 / extended |
 | Chow | regimes | Integrated diagnostics | legacy / gmm / phase5 / extended |
 | GMM_Error | gmm_error | Tested specifications | extended |
-| GMM_Error_Regimes | gmm_error + regimes | Routes to separate fits | No direct wrapper comparison |
+| GMM_Error_Regimes | gmm_error + regimes | Separate only | extended |
 | GM_Combo | gm_combo / gns | Tested specifications | gmm |
 | GM_Combo_Het | gm_combo_het | Tested specifications | gmm |
 | GM_Combo_Het_Regimes | gm_combo_het + regimes | Separate only | phase5 |
@@ -100,7 +100,7 @@ the mappings in the acceptance script.
 | GM_Error_Regimes | gm_error + regimes | Separate only | phase5 |
 | GM_KKP | panel_gm_error_re | Modern panel counterpart only | No legacy class comparison |
 | GM_Lag | gm_lag / gm_sdm | Tested specifications | phase2 |
-| GM_Lag_Endog_Regimes | — | No standalone endogenous regimes wrapper | Not tested |
+| GM_Lag_Endog_Regimes | gm_lag_endog_regimes | Connected graph, fixed or automatic count | extended |
 | GM_Lag_Regimes | gm_lag + regimes | Separate only | phase5 |
 | LMtests | ols | Integrated diagnostics | legacy / gmm / phase5 / extended |
 | ML_Error | error / sdem | Tested specifications | legacy |
@@ -115,7 +115,7 @@ the mappings in the acceptance script.
 | MoranRes | ols | Integrated diagnostics | legacy / gmm / phase5 / extended |
 | NSLX | nslx | Binary or nonlinear | phase5 |
 | OLS | ols / slx | Tested specifications | legacy |
-| OLS_Endog_Regimes | — | No standalone endogenous regimes wrapper | Not tested |
+| OLS_Endog_Regimes | ols_endog_regimes | Connected graph, fixed or automatic count | extended |
 | OLS_Regimes | ols + regimes | Separate and joint | phase5 + extended |
 | PanelFE | panel_fe | Balanced panels | phase5 + extended |
 | PanelRE | panel_re | Balanced panels | phase5 + extended |
@@ -134,7 +134,7 @@ the mappings in the acceptance script.
 | SURlagIV | sur_lag_iv | Tested specifications | extended |
 | Skater_reg | skater_reg | OLS on connected graph | extended |
 | TSLS | tsls | Tested specifications | phase2 |
-| TSLS_Endog_Regimes | — | No standalone endogenous regimes wrapper | Not tested |
+| TSLS_Endog_Regimes | tsls_endog_regimes | Connected graph, fixed or automatic count | extended |
 | TSLS_Regimes | tsls + regimes | Separate only | phase5 |
 | ThreeSLS | three_sls | Tested specifications | extended |
 | Wald | — | Helper, no standalone API | Not applicable |

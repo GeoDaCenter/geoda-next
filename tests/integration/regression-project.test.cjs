@@ -23,9 +23,9 @@ test('every regression command survives project serialization without fitted res
     assert(sameRecipe(spec,restoreRegression(views[0])));
     seen.add(spec.model);
   }
-  assert.equal(recipes.length,134);
+  assert.equal(recipes.length,147);
   assert.deepEqual(seen,models);
-  assert.equal(seen.size,43);
+  assert.equal(seen.size,46);
 });
 
 test('renaming a nested predictor changes all references and no unrelated parameters',()=>{
