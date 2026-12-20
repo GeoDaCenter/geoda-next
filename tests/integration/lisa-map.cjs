@@ -62,4 +62,98 @@ async function lisaExercise(h,invoke){
   return {passed:true,counts:summary.counts,cuts:summary.cuts,selected:hh.rows.map(x=>x.key).sort(),
     filtered:filtered.rows.map(x=>x.key).sort(),image:[image.width,image.height]};
 }
-module.exports={lisaExercise};
+// Brush the entire right-hand geography. Identical projected extents mean
+// an unmasked hit test would incorrectly select the other 340 rows too.
+async function brushConditional(){
+  const cells=[...document.querySelectorAll('[data-study="lisa26"] .lm-grid .lisa-cell')];
+  const slots=cells.map(el=>[...el.querySelectorAll('[data-slot]')].map(p=>Number(p.dataset.slot)));
+  if(slots.map(s=>s.length).join()!=='340,230'||new Set(slots.flat()).size!==570)
+    throw Error('Missing or duplicated conditional polygons');
+  const svg=cells[1].querySelector('svg');
+  const send=(type,x,y)=>{
+    const p=new DOMPoint(x,y).matrixTransform(svg.getScreenCTM());
+    svg.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerId:42,button:0,clientX:p.x,clientY:p.y}));
+  };
+  send('pointerdown',-1,-1);send('pointermove',585,371);send('pointerup',585,371);
+  for(let i=0;i<200;i++){
+    if(cells[1].querySelector('button').dataset.selected==='230')return true;
+    await new Promise(r=>setTimeout(r,15));
+  }
+  throw Error('Wrong conditional brush count');
+}
+
+async function conditionalExercise(h,invoke){
+  const check=(ok,label)=>{if(!ok)throw Error(label)};
+  await h.load('Oaxaca',570);
+  const {epoch}=await invoke('geoda_workspace_state',{});
+  const {view}=await invoke('geoda_view_open',{epoch,kind:'lisa26',fields:['p_PHA10'],significance:false,
+    horizontalField:'p_PIND10',hm:'geojenks',hk:2});
+  const {id,summary:{conditional}}=view;
+  check(conditional?.axes[0].breaks[0]===47.18112755&&conditional.groups.map(g=>g.total).join()==='340,230',
+    'Figure 16.15 '+JSON.stringify(conditional));
+  if(h.attached)await h.attached('lisa26');
+  await h.capture('conditional-moran');
+  const read=opts=>invoke('geoda_lisa_map',{epoch,id,map:'cluster',output:'rows',...opts});
+  const image=await read({output:'png'});
+  check(image.png&&image.width===1600&&image.height===900,'Expected conditional PNG');
+  await h.study(brushConditional);
+  const selected=await h.selected(230);
+  const keys=new Set();
+  for(const {cell,total,counts} of conditional.groups){
+    const rows=[];
+    for(let page=0;page<Math.ceil(total/100);page++){
+      const reply=await read({cell,page});
+      check(reply.matches===total&&reply.pages===Math.ceil(total/100),'Incorrect cell paging');
+      rows.push(...reply.rows);
+    }
+    check(rows.length===total&&rows.every(r=>r.cell===cell&&r.selected===(cell===1)),'Incorrect membership');
+    for(const r of rows)keys.add(r.key);
+    if(cell===1)check(selected.join()===rows.map(r=>r.key).sort().join(),'Brush leaked outside cell');
+    for(const [category,n] of Object.entries(counts))
+      check(rows.filter(r=>r.category===+category).length===n,'Incorrect local counts');
+  }
+  check(keys.size===570,'Expected 570 distinct keys');
+  const hh=await read({cell:0,category:1});
+  check(hh.matches===conditional.groups[0].counts[1]&&hh.rows.every(r=>r.category===1&&r.cell===0),'HH filter');
+  await invoke('geoda_view_close',{epoch,id});
+  return {passed:true,conditional,distinct:keys.size,selected,image:[image.width,image.height]};
+}
+// Change the permutation count via the sample window's own controls.
+async function useBookPermutations(){
+  const q=s=>document.querySelector('[data-study="lisa26"] '+s);
+  const wait=async fn=>{
+    for(let i=0;i<1200;i++){
+      if(q('[role=alert]'))throw Error(q('[role=alert]').textContent);
+      if(fn())return;
+      await new Promise(r=>setTimeout(r,25));
+    }
+    throw Error('Conditional map failed to restore after changing permutations');
+  };
+  await wait(()=>q('[data-lisa-bin="1"]'));
+  const ctrl=q('#lisa26-permutations');
+  ctrl.value='99999';
+  ctrl.dispatchEvent(new Event('change',{bubbles:true}));
+  await wait(()=>!q('.lm-panel')&&q('#lisa26-permutations').value==='99999');
+  q('#lisa26-run').click();
+  await wait(()=>q('[data-lisa-bin="1"]'));
+  return [...q('.lisa-legend').querySelectorAll('[data-lisa-cluster]')].map(el=>+el.dataset.n);
+}
+async function scopeExercise(h,invoke){
+  await h.load('conditional-moran',570);
+  if(h.attached)await h.attached('lisa26');
+  const counts=await h.study(useBookPermutations);
+  if(counts.join()!=='453,42,48,12,15')throw Error('Wrong high-permutation counts '+counts);
+  await h.capture('conditional-99999');
+  const {epoch,windows}=await invoke('geoda_workspace_state',{});
+  const {id}=windows.find(w=>w.kind==='lisa26');
+  const totals={};
+  for(const scope of ['cores','neighbors','both']){
+    const r=await invoke('geoda_lisa_map',{epoch,id,scope,map:'cluster',output:'rows'});
+    if(r.scopeTotal!==r.matches||r.permutations!==99999)throw Error('Wrong selection scope');
+    totals[scope]=r.scopeTotal;
+  }
+  if(totals.cores!==117||totals.neighbors!==257||totals.both!==374)throw Error(JSON.stringify(totals));
+  await invoke('geoda_view_close',{epoch,id});
+  return {passed:true,counts,totals};
+}
+module.exports={lisaExercise,conditionalExercise,scopeExercise};

@@ -83,7 +83,7 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 
 ### 配置独立窗口
 
-可配置的窗口包括 `mapView`、`compare`、`SCATTER`、`box`、`HISTOGRAM`、`matrix`、`conditional`、`bubble`、`pcp`、`3d`、`ward`、`dbscan30`、`hdbscan30`、`heat30`。散点矩阵、条件图、气泡图、平行坐标图、3D 散点图、聚类和热图的自动计算上限为 1,000 行和 32 个字段。地图返回断点和分类数，聚类返回各组大小和噪声数。DBSCAN 和热图的 radius 使用输入坐标或变换后的单位。
+可配置的窗口包括 `lisa26`、`mapView`、`compare`、`SCATTER`、`box`、`HISTOGRAM`、`matrix`、`conditional`、`bubble`、`pcp`、`3d`、`ward`、`dbscan30`、`hdbscan30`、`heat30`。散点矩阵、条件图、气泡图、平行坐标图、3D 散点图、聚类和热图的自动计算上限为 1,000 行和 32 个字段。地图返回断点和分类数，聚类返回各组大小和噪声数。DBSCAN 和热图的 radius 使用输入坐标或变换后的单位。
 
 独立地图使用 `geoda_view_open` 或 `geoda_view_update` 的 `basemap` 选项。关掉侧栏用 `showSettings:false`。例如使用 `{"epoch":"7","kind":"mapView","fields":["p_CAR00"],"basemap":"atlas","transparency":35,"showSettings":false}` 打开本地矢量底图。在线主题需显式传 `online:true`，会向 OpenFreeMap 请求当前视野的瓦片。未授权的项目重开和离线环境只显示本地背景。工作区的 `summary.background` 返回当前实际背景，在线加载成功后为 `online`。联网许可不写入项目，也不从其他窗口继承。
 
@@ -124,7 +124,7 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 - `weights` 为空时使用一阶 Queen，`@rook` 使用一阶 Rook，也可填写当前工作区的权重名。`@knn` 另需 `neighborCount`、`metric`（euclidean、km 或 mi）和 `epsg`。自动计算限 1,000 行和 9,999 次置换。较大配置请在窗口确认后运行。
 - `geoda_view_update` 可使用 `cluster`、`significance`、`scatter` 控制可见面板，至少保留一个。用 `shape` 调整刷选形状，`status` 控制状态栏。`threshold` 是目标显著性水平，`correction` 取 alpha、fdr 或 bonferroni。返回的 `summary.cutoff` 为实际门槛。
 - `clusterColors` 从不显著、High-High、Low-Low、Low-High 到 High-Low 共 5 个十六进制颜色。`significanceColors` 从不显著起按显示顺序提供 7 个颜色，未显示的档位保留备用。
-- `geoda_lisa_map` 读取当前可见的单幅地图。以下两个请求分别读取 High-High 行和带图例的显著性图。行按源顺序分页，页码从零开始，每页最多 100 行。用行键和当前选区版本调用 `geoda_selection` 可联动选中。图片以 PNG 图像内容返回，工具不会写入本地文件或剪贴板。条件分面和双统计量比较不提供该导出。
+- `geoda_lisa_map` 读取当前可见的单图或条件聚类图。以下两个请求分别读取 High-High 行和带图例的显著性图。行按源顺序分页，页码从零开始，每页最多 100 行。用行键和当前选区版本调用 `geoda_selection` 可联动选中。图片以 PNG 图像内容返回，工具不会写入本地文件或剪贴板。双统计量比较不提供该导出。
 
 ```json
 {"epoch":"7","id":"7/1","map":"cluster","output":"rows","category":1}
@@ -135,6 +135,24 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 ```
 
 对照[双端分类与行键](results/map141/local-moran.json)。构建后可用 `GEODA_LISA_MAP=1 npm run test:maps` 单独执行此例。
+
+### 条件聚类地图
+
+[图 16.15](https://lanselin.github.io/introbook_vol1/condclustermap.html) 的窗口可用 `geoda_view_open` 打开。正文写为 p_IND10，截图和数据中的变量名均为 p_PIND10。
+
+```json
+{"epoch":"7","kind":"lisa26","fields":["p_PHA10"],"horizontalField":"p_PIND10","hm":"geojenks","hk":2,"significance":false}
+```
+
+`verticalField` 指定可选的纵轴。两轴分别用 `hm` / `vm` 选择 geoquantile、geoequal 或 geojenks，用 `hk` / `vk` 指定 2 到 6 组。缺失值另列 No data。用 `geoda_view_update` 将 `horizontalField` 设为空字符串可清除两轴。项目只保存设置。窗口的 `summary.conditional` 返回断点、分组人数及各组的分类计数。
+
+`geoda_lisa_map` 用 `cell` 指定从零开始、从左至右再从上至下编号的格子。下面读取左图的 High-High 行。PNG 导出整张图，不接受行筛选参数。
+
+```json
+{"epoch":"7","id":"7/1","map":"cluster","output":"rows","cell":0,"category":1}
+```
+
+行查询可选 `scope`，对应 **Select All** 的 `cores`、`neighbors`、`both`。从当前显著性门槛下的全部核心区出发，邻居排除核心区自身，合并时按行去重。工具先计算全图范围并返回 `scopeTotal`，再按格子和图例筛选并返回 `matches`，不会修改选区。双端[分组和框选记录](results/map141/conditional-moran.json)可用 `GEODA_LISA_MAP=conditional npm run test:maps` 单独核对。
 
 ## 验证
 

@@ -32,6 +32,50 @@ import {workspaceTools,workspaceCommand,checkInput,buildView,recordWindow,descri
 
 const workspace={epoch:'7',rows:20,theme:{columns:['a','b','c'],time:{index:1,
   groups:[{name:'sales',fields:['a','b']}],labels:['2000','2010']}}};
+import {lisaPartition} from '../../apps/shared/lisa26.mjs';
+import {registerLisaMap,readLisaMap} from '../../apps/shared/lisa-image.mjs';
+
+test('conditional Local Moran retains both axes through project edits and clears both together',()=>{
+  const view=buildView({kind:'lisa26',fields:['a'],horizontalField:'b',verticalField:'c',
+    hm:'geojenks',hk:2,vm:'geoequal',vk:4},null,workspace);
+  const [saved]=checkedViews(JSON.parse(JSON.stringify([view])));
+  assert.deepEqual(viewFields(saved),['a','b','c']);
+  const [renamed]=editViews([saved],{variable:{action:'set',field:'c',name:'d',format:{kind:'number'}}});
+  assert.equal(renamed.options.verticalField,'d');
+  assert.throws(()=>editViews([saved],{variable:{action:'drop',field:'b'}}),/linked windows/);
+  const single=buildView({horizontalField:''},saved,workspace);
+  assert.deepEqual(single,buildView({kind:'lisa26',fields:['a']},null,workspace));
+  for(const patch of [{verticalField:'b'},{hm:'geojenks'},{horizontalField:'missing'},
+    {horizontalField:'b',hm:'inline'},{horizontalField:'b',hk:7},{horizontalField:'b',hk:1}])
+    assert.throws(()=>buildView(patch,single,workspace));
+});
+
+test('conditional Local Moran orders vertical bins, retains missing rows and filters after neighbor expansion',async()=>{
+  const split=await lisaPartition({horizontalField:'a',verticalField:'b',hm:'geojenks',hk:2,vm:'geoequal',vk:2},
+    async({options})=>{
+      const x=options.field==='a';
+      return {theme:{...options,breaks:[5],legend:(x?['low','high','No data']:['low','high']).map(label=>({label}))},
+        classes:x?[0,1,0,1,2]:[0,0,1,1,0]};
+    });
+  assert.deepEqual(split.cells,[3,4,0,1,5]);
+  assert.equal(split.missing,1);
+  const id='7/2',map='cluster',output='rows';
+  const dispose=registerLisaMap(id,map,{keys:['a','b','c','d','e'],selected:[2],split,
+    result:{local:[],p:[]},view:{cluster:[1,0,0,0,0],legends:{cluster:[{i:0},{i:1}]}},
+    scopeRows:async scope=>({cores:[0],neighbors:[1,2],both:[0,1,2]})[scope]});
+  try{
+    const args={id,map,output,scope:'neighbors',category:0,cell:0};
+    const result=await readLisaMap(args);
+    assert.equal(result.scopeTotal,2);
+    assert.equal(result.matches,1);
+    assert.equal(result.rows[0].key,'c');
+    assert.equal(result.rows[0].selected,true);
+    assert.equal(result.conditional.groups[5].total,1);
+    await assert.rejects(readLisaMap({...args,cell:6}),/cell/);
+    await assert.rejects(readLisaMap({...args,output:'png'}),/row options/);
+  }finally{dispose()}
+});
+
 test('Local Moran restores typed weights and rejects mismatched colors and invalid inference',()=>{
   const args={kind:'lisa26',fields:['a'],weights:'@knn',neighborCount:5,metric:'km',epsg:4326,
     seed:0,threshold:.01,correction:'fdr',significance:false,status:false};

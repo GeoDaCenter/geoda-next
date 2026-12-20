@@ -18,6 +18,16 @@ const assert=require("node:assert/strict");
 const dir=process.env.GEODA_RESULTS;
 const native=require(dir+"/native-visit141.json");
 assert.deepEqual(native,require(dir+"/web-visit141.json"));
+if(process.env.GEODA_LISA_MAP==="scope"){
+  console.log("PASS Conditional map at 99999 permutations and Local Moran selection scopes");
+  process.exit(0);
+}
+if(process.env.GEODA_LISA_MAP==="conditional"){
+  assert.equal(native.distinct,570);
+  assert.equal(native.selected.length,230);
+  console.log("PASS Conditional clusters, PNG, unique row keys and isolated brushing");
+  process.exit(0);
+}
 if(process.env.GEODA_LISA_MAP==="1"){
   assert.equal(native.selected.length,40);
   assert.equal(native.filtered.length,14);

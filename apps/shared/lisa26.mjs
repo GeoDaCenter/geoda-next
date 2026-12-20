@@ -44,14 +44,45 @@ export function outputs(result,view){
 // Resolve horizontal and vertical classes once, keeping original row slots.
 // GeoDa draws high vertical categories at the top.
 export function facets(x,y){
+  if(y&&y.classes.length!==x.classes.length)throw Error('Mismatched conditional columns.');
   const cols=x.theme.legend.length,rows=y?.theme.legend.length||1;
   const groups=Array.from({length:cols*rows},(_,i)=>{
     const col=i%cols,row=rows-1-Math.floor(i/cols);
     return {label:[x.theme.legend[col].label,y?.theme.legend[row].label].filter(Boolean).join(' · '),slots:[]};
   });
-  x.classes.forEach((c,i)=>{
+  const cells=x.classes.map((c,i)=>{
     const r=y?y.classes[i]:0;
-    if(c!=null&&r!=null)groups[(rows-1-r)*cols+c]?.slots.push(i);
+    if(c==null||r==null)return null;
+    if(!Number.isInteger(c)||!Number.isInteger(r)||c<0||c>=cols||r<0||r>=rows)
+      throw Error('Invalid conditional class.');
+    const index=(rows-1-r)*cols+c;
+    groups[index].slots.push(i);
+    return index;
   });
-  return {cols,groups};
+  // Rust appends a selectable No data class after the numeric intervals.
+  const missing=cells.filter((cell,i)=>cell===null||
+    x.classes[i]>x.theme.breaks.length||y&&y.classes[i]>y.theme.breaks.length).length;
+  return {cols,rows,groups,cells,missing};
+}
+
+// Always rebuild membership from the current dataset. Projects store only axis options.
+export async function lisaPartition(options,query){
+  if(!options?.horizontalField)return null;
+  const {horizontalField,hm,hk,verticalField,vm,vk}=options;
+  const recipe={horizontalField,hm,hk,...(verticalField?{verticalField,vm,vk}:{})};
+  const preview=(field,method,k)=>query({model:'category_preview',options:{field,method,k}});
+  const x=await preview(horizontalField,hm,hk);
+  const y=verticalField?await preview(verticalField,vm,vk):null;
+  const axes=[x,y].filter(Boolean).map(({theme:{field,method,breaks}})=>({field,method,breaks}));
+  return {...facets(x,y),recipe,axes,title:axes.map(a=>a.field).join(' × ')};
+}
+
+export function cellSummary(split,view){
+  const {axes,cols,rows,missing}=split;
+  const groups=split.groups.map(({label,slots},cell)=>{
+    const counts=Object.fromEntries(view.legends.cluster.map(row=>[row.i,0]));
+    for(const i of slots)counts[view.cluster[i]]++;
+    return {cell,label,total:slots.length,counts};
+  });
+  return {axes,cols,rows,missing,groups};
 }

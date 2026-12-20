@@ -95,6 +95,9 @@ def package(out, *, occluded=False, nyc_geojson=None):
         project = stage/"Oaxaca-Local-Moran.gda"
         shutil.copyfile(lisa/project.name, project)
         record["oaxacaSHA256"] = digest(project)
+        conditional = stage/"Oaxaca-Conditional-Moran.gda"
+        shutil.copyfile(lisa/conditional.name, conditional)
+        record["conditionalSHA256"] = digest(conditional)
         if nyc_geojson is not None:
             scratch = Path(work)/"nyc-check"
             subprocess.run(["node", "tests/integration/nyc-projects.cjs", nyc_geojson.resolve(), scratch],

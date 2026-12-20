@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "counts": [
+    453,
+    42,
+    48,
+    12,
+    15
+  ],
+  "totals": {
+    "cores": 117,
+    "neighbors": 257,
+    "both": 374
+  }
+}

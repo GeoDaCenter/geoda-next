@@ -29,6 +29,8 @@
 
 **File → Sample Data → Oaxaca · Local Moran (Fig. 16.2)** 打开[教材第 16 章](https://lanselin.github.io/introbook_vol1/local-moran.html)的显著性图和聚类图。点击 High-High 图例，选中 40 个地区。每张地图的 **Options** 可编辑颜色、切换状态栏、复制或保存带图例的 PNG。通过 **Open → File** 也可以打开 `Oaxaca-Local-Moran.gda`。项目保存计算参数，重开后按原始数据重算。超过 1,000 行或 9,999 次置换的分析需要确认后再运行。
 
+**File → Sample Data → Oaxaca · Conditional Cluster Map (Fig. 16.15)** 或 `Oaxaca-Conditional-Moran.gda` 打开[教材第 16.6 节](https://lanselin.github.io/introbook_vol1/condclustermap.html)的双图。Web 地址加 `?example=conditional-moran` 可直接打开。横轴 `p_PIND10` 按 Natural Breaks 分两组。点击组标题可选中该组，灰色区域只作地理参照。示例默认 999 次置换。要复现教材截图中的计算次数，选 99999 再点 **OK**。用 **Options → Show As Conditional Map…** 添加纵轴，用 **Single map** 返回单图。
+
 ## 继续练习
 
 从桌面 **Help → Classroom Exercises** 或 Web **Sample Data → Classroom Exercises** 打开两卷 33 章练习册。按章节、方法或数据搜索。先动手，再展开核对结果。点击 **标记完成** 记录自评，重复点击撤销。进度只保存在当前浏览器的本地存储，换设备、文件路径、端口或清理站点数据后可能不可见。自评不会写入项目。

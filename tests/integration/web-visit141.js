@@ -23,6 +23,8 @@ exercise(async h=>{
     }
     return reply.structuredContent;
   };
+  if(GEODA_LISA_MAP==='scope')return require('./lisa-map.cjs').scopeExercise(h,invoke);
+  if(GEODA_LISA_MAP==='conditional')return require('./lisa-map.cjs').conditionalExercise(h,invoke);
   if(GEODA_LISA_MAP)return require('./lisa-map.cjs').lisaExercise(h,invoke);
   for(const [name,args] of calls)states.push(await invoke(name,args));
   validate(states);

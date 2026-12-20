@@ -108,7 +108,7 @@ const tableTools = {
   'table-merge':'Merge…', 'table-group':'Aggregate', 'table-calculate':'Calculator', 'table-join':'Spatial Join', 'table-spatial':'Spatial Tools',
   'table-sql':'SQL Editor',
 };
-const menuSamples={[lisaExample.id]:lisaExample.label,...samples};
+const menuSamples={...Object.fromEntries(lisaExample.examples.map(item=>[item.id,item.label])),...samples};
 const commands = { File:fileTools, 'Sample Data': menuSamples, Edit:{}, Tools:{}, Table:tableTools, Map:{}, ...groups };
 export function Studies({ snapshot,automation,restored=[],state, query, send, disabled, onSample, onOpen, onSave, saving, onEncode }) {
   const serial = useRef(restored.length),

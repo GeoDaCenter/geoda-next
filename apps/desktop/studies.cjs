@@ -248,7 +248,8 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
           {
             label: 'Sample Data',
             submenu: [
-              {id:'sample-'+lisaExample.id,label:lisaExample.label,click:()=>sample(lisaExample.sample,lisaExample.views())},
+              ...lisaExample.examples.map(item=>({id:'sample-'+item.id,label:item.label,
+                click:()=>sample(lisaExample.sample,lisaExample.views(item))})),
               ...Object.entries(require('../shared/samples.json')).map(([name, label]) => ({
                 id: 'sample-' + name.toLowerCase(), label, click: () => sample(name),
               })),

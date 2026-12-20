@@ -301,8 +301,9 @@ function Workspace({ core, initial, ready, initialViews }) {
     }catch(e){if(/\.(?:gpkg|gda)$/.test(name))throw e;report(e)}
   }
   function openSample(name) {
-    if(name===lisaExample.id){
-      sample(lisaExample.sample).then(files=>load(files,undefined,false,null,null,lisaExample.views())).catch(report);
+    const example=lisaExample.find(name);
+    if(example){
+      sample(lisaExample.sample).then(files=>load(files,undefined,false,null,null,lisaExample.views(example))).catch(report);
     }else sample(name).then(files=>load(files)).catch(report);
   }
   function choose(add,type) {
@@ -1000,9 +1001,9 @@ function Workspace({ core, initial, ready, initialViews }) {
 }
 export async function mount(ready) {
   const core = await connect();
-  const example=new URLSearchParams(location.search).get('example')===lisaExample.id;
+  const example=lisaExample.find(new URLSearchParams(location.search).get('example'));
   const initial = await core.open(await sample(example?lisaExample.sample:undefined));
   createRoot(document.getElementById('app')).render(
-    <Workspace core={core} initial={initial} ready={ready} initialViews={example?lisaExample.views():[]} />
+    <Workspace core={core} initial={initial} ready={ready} initialViews={example?lisaExample.views(example):[]} />
   );
 }

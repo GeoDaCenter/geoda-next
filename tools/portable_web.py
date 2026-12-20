@@ -22,6 +22,10 @@ def write_zip(package, gallery, output):
     if "oaxacaSHA256" in record:
         extras[oaxaca] = package / oaxaca
         example = "在浏览器地址后加 ?example=local-moran 可打开教材图 16.2。项目文件位于 /Oaxaca-Local-Moran.gda。"
+    conditional = "Oaxaca-Conditional-Moran.gda"
+    if "conditionalSHA256" in record:
+        extras[conditional] = package / conditional
+        example += "\n用 ?example=conditional-moran 打开图 16.15，或下载 /Oaxaca-Conditional-Moran.gda。"
     if assets.keys() & extras.keys():
         raise ValueError("Duplicate Web resources")
     with zipfile.ZipFile(output, "x", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as bundle:
@@ -36,6 +40,8 @@ def write_zip(package, gallery, output):
         for name, path in extras.items():
             data = path.read_bytes()
             checks[name] = hashlib.sha256(data).hexdigest()
+            if name == conditional and checks[name] != record["conditionalSHA256"]:
+                raise ValueError("Wrong conditional Oaxaca project")
             if name == oaxaca and checks[name] != record["oaxacaSHA256"]:
                 raise ValueError("Wrong Oaxaca project")
             if name == "Chicago.gda" and checks[name] != record["chicagoSHA256"]:

@@ -59,7 +59,7 @@ function analysisOptions(kind,fields,o){
   if(Number.isFinite(o.opacity)&&o.opacity>=0&&o.opacity<=1)settings.opacity=o.opacity;
   return settings;
 }
-const relatedFields=['colorField','group','coreField','reference','secondReference'];
+const relatedFields=['colorField','group','coreField','reference','secondReference','horizontalField','verticalField'];
 function viewFields(v){
   return [...new Set([...v.fields,...relatedFields.map(k=>v.options?.[k])].filter(Boolean))];
 }
@@ -165,6 +165,7 @@ function multiOptions(kind,fields,o){
 }
 // GeoDa I, Fig. 16.2. The first entry in each legend is not significant.
 // Significance colors are ordered from the first displayed band to the last.
+const lisaMethods={geoquantile:'Quantile',geoequal:'Equal Intervals',geojenks:'Natural Breaks'};
 const lisaDefaults={
   weights:'',seed:123456789,ranges:6,permutations:999,threshold:.05,correction:'alpha',
   cluster:true,significance:true,scatter:false,shape:'rectangle',status:true,
@@ -180,6 +181,18 @@ function lisaOptions(input){
     !['alpha','fdr','bonferroni'].includes(o.correction)||!['rectangle','circle','line'].includes(o.shape)||
     !['cluster','significance','scatter','status'].every(k=>typeof o[k]==='boolean')||
     !(o.cluster||o.significance||o.scatter))return null;
+  for(const [field,m,k] of [['horizontalField','hm','hk'],['verticalField','vm','vk']]){
+    const name=input[field]===undefined?'':input[field];
+    if(typeof name!=='string'||name.length>1024)return null;
+    if(!name){
+      if(m in input||k in input)return null;
+      continue;
+    }
+    if(field==='verticalField'&&!o.horizontalField)return null;
+    const method=input[m]===undefined?'geoquantile':input[m],bins=input[k]===undefined?3:input[k];
+    if(typeof method!=='string'||!Object.hasOwn(lisaMethods,method)||!Number.isInteger(bins)||bins<2||bins>6)return null;
+    Object.assign(o,{[field]:name,[m]:method,[k]:bins});
+  }
   if(o.weights==='@knn'){
     const {neighborCount,metric,epsg}=input;
     if(!Number.isInteger(neighborCount)||neighborCount<1||
@@ -332,4 +345,4 @@ function fitWindow(rect,area,minWidth,minHeight){
   const y=Math.max(0,Math.min(area.height-height,Math.round(rect.y)));
   return {x,y,width,height};
 }
-module.exports={lisaDefaults,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};
+module.exports={lisaDefaults,lisaMethods,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};

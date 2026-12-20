@@ -1,5 +1,7 @@
 // The same projected paths, classes and current selection drive the panel,
 // clipboard, file download and MCP PNG. No screen capture or external tiles.
+import {cellSummary} from './lisa26.mjs';
+import {lisaMethods} from './view-state.cjs';
 const panels=new Map();
 const key=(id,type)=>id+'|'+type;
 export function registerLisaMap(id,type,panel){
@@ -21,13 +23,16 @@ function draw(panel,type){
   const legend=view.legends[type],active=new Set(selected);
   const palette=new Map(legend.map(row=>[row.i,row.color]));
   const canvas=document.createElement('canvas');
-  canvas.width=1600;canvas.height=900;
+  const {split}=panel;
+  const width=split?Math.max(800,210+split.cols*260):800;
+  const height=split?Math.max(450,128+split.rows*192):450;
+  canvas.width=width*2;canvas.height=height*2;
   const ctx=canvas.getContext('2d');
   ctx.scale(2,2);
-  ctx.fillStyle='#ffffff';ctx.fillRect(0,0,800,450);
+  ctx.fillStyle='#ffffff';ctx.fillRect(0,0,width,height);
   ctx.fillStyle='#16334d';ctx.font='bold 16px sans-serif';
-  ctx.fillText(lisaTitle(type,result,panel.weightsLabel),16,26,768);
-  ctx.fillStyle='#d6e0e7';ctx.fillRect(0,40,800,1);ctx.fillRect(194,41,1,375);
+  ctx.fillText((split?'Conditional Map · ':'')+lisaTitle(type,result,panel.weightsLabel),16,26,width-32);
+  ctx.fillStyle='#d6e0e7';ctx.fillRect(0,40,width,1);ctx.fillRect(194,41,1,height-74);
   ctx.font='13px sans-serif';
   legend.forEach(({color,label,n},i)=>{
     const y=60+i*28;
@@ -35,21 +40,46 @@ function draw(panel,type){
     ctx.strokeStyle='#0003';ctx.strokeRect(15,y,17,14);
     ctx.fillStyle='#20384a';ctx.fillText(label+' ('+n+')',40,y+12,148);
   });
-  ctx.save();ctx.translate(205,45);
-  geo.paths.forEach((path,i)=>{
-    if(!path)return;
-    const marked=active.has(i),shape=new Path2D(path);
+  const paths=geo.paths.map(path=>path?new Path2D(path):null);
+  function paint(i){
+    const shape=paths[i];
+    if(!shape)return;
+    const marked=active.has(i);
     ctx.globalAlpha=active.size&&!marked ? .43 : 1;
     ctx.fillStyle=palette.get(view[type][i]);
     ctx.fill(shape,'evenodd');
     ctx.strokeStyle=marked?'#ff7319':'#929ca3';
     ctx.lineWidth=marked?2:.45;
     ctx.stroke(shape);
-  });
+  }
+  ctx.save();
+  if(split){
+    const w=(width-210)/split.cols,h=(height-128)/split.rows;
+    const scale=Math.min((w-8)/584,(h-28)/370);
+    ctx.textAlign='center';
+    split.groups.forEach(({label,slots},i)=>{
+      ctx.save();
+      ctx.translate(202+(i%split.cols+.5)*w,46+Math.floor(i/split.cols)*h);
+      ctx.fillText(label+' ('+slots.length+')',0,16,w-12);
+      ctx.translate(-292*scale,(h+20-370*scale)/2);
+      ctx.scale(scale,scale);
+      ctx.fillStyle='#c9c9c9';
+      for(const path of paths)if(path)ctx.fill(path,'evenodd');
+      slots.forEach(paint);
+      ctx.restore();
+    });
+    split.axes.forEach(({method,field,breaks},i)=>{
+      const label=[i?'Y':'X',lisaMethods[method],field,...breaks.map(v=>Number(v.toPrecision(5)))];
+      ctx.fillText(label.join(' · '),width/2+96,height-63+i*20,width-215);
+    });
+  }else{
+    ctx.translate(205,45);
+    paths.forEach((_,i)=>paint(i));
+  }
   ctx.restore();
   if(status){
-    ctx.fillStyle='#f1f5f8';ctx.fillRect(0,418,800,32);
-    ctx.fillStyle='#30485b';ctx.fillText(mapStatus(panel),15,439);
+    ctx.fillStyle='#f1f5f8';ctx.fillRect(0,height-32,width,32);
+    ctx.fillStyle='#30485b';ctx.fillText(mapStatus(panel),15,height-11);
   }
   return canvas;
 }
@@ -57,25 +87,36 @@ export function lisaPng(panel,type){
   return new Promise((resolve,reject)=>draw(panel,type).toBlob(blob=>blob?resolve(blob):reject(Error('Could not encode PNG.'))));
 }
 
-export async function readLisaMap({id,map,output,page,category}){
+export async function readLisaMap({id,map,output,page,category,cell,scope}){
   const panel=panels.get(key(id,map));
-  if(!panel)throw Error('Closed or hidden Local Moran map. Show a single analysis without facets.');
-  const {view,keys,result,selected}=panel;
+  if(!panel)throw Error('Closed or hidden Local Moran map.');
+  const {view,keys,result,selected,split}=panel;
+  if(cell!==undefined&&(!Number.isInteger(cell)||!split?.groups[cell]))throw Error('Invalid conditional map cell');
   const legend=view.legends[map];
   const meta={legend,fields:result.fields,cutoff:view.cutoff,permutations:result.permutations,
     seed:result.seed,ranges:result.ranges,selected:selected.length,total:keys.length};
+  if(split)meta.conditional=cellSummary(split,view);
   if(output==='png'){
-    if(page!==undefined||category!==undefined)throw Error('Invalid row options for PNG');
-    return {...meta,mimeType:'image/png',width:1600,height:900,base64:draw(panel,map).toDataURL().split(',')[1]};
+    if(page!==undefined||category!==undefined||cell!==undefined||scope!==undefined)throw Error('Invalid row options for PNG');
+    const canvas=draw(panel,map);
+    return {...meta,mimeType:'image/png',width:canvas.width,height:canvas.height,base64:canvas.toDataURL().split(',')[1]};
   }
   if(category!==undefined&&!legend.some(row=>row.i===category))throw Error('Unknown legend category');
-  const slots=keys.flatMap((_,i)=>category===undefined||view[map][i]===category?[i]:[]);
+  // Expand all significant cores before applying any cell or category filter.
+  const subset=scope?new Set(await panel.scopeRows(scope)):null;
+  if(scope){
+    if(panels.get(key(id,map))!==panel)throw Error('Local Moran map changed. Read again.');
+    meta.scope=scope;
+    meta.scopeTotal=subset.size;
+  }
+  const slots=keys.flatMap((_,i)=>(!subset||subset.has(i))&&(cell===undefined||split.cells[i]===cell)&&
+    (category===undefined||view[map][i]===category)?[i]:[]);
   const pages=Math.max(1,Math.ceil(slots.length/100));
   page??=0;
   if(page>=pages)throw Error('Invalid result page');
   const marked=new Set(selected);
   return {...meta,page,pages,matches:slots.length,rows:slots.slice(page*100,page*100+100).map(i=>({
-    key:keys[i],category:view[map][i],local:result.local[i],p:result.p[i],selected:marked.has(i)
+    key:keys[i],...(split?{cell:split.cells[i]}:{}),category:view[map][i],local:result.local[i],p:result.p[i],selected:marked.has(i)
   }))};
 }
 
@@ -86,7 +127,7 @@ export async function exportLisaMap(panel,type,action,epoch){
     return navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
   }
   const image=await png;
-  const name='LISA '+(type==='cluster'?'Cluster':'Significance')+' Map';
+  const name=(panel.split?'Conditional ':'')+'LISA '+(type==='cluster'?'Cluster':'Significance')+' Map';
   if(window.study?.saveLisa){
     const bytes=new Uint8Array(await image.arrayBuffer());
     return action==='copy'?window.study.copyImage(bytes):window.study.saveLisa({bytes,epoch,name,extension:'png'});
