@@ -1,6 +1,7 @@
 import {layerViews} from '../shared/layer-views.cjs';
 import {editViews} from '../shared/view-state.cjs';
 import {OnlineMap,enableTiles,currentFrame} from '../shared/onlineMap.jsx';
+import {readTablePreview} from '../shared/DataTools.mjs';
 import {workspaceCommand} from '../shared/workspaceCommands.mjs';
 import {mapCommand,mapState,registerWebMaps} from '../shared/mapCommands.mjs';
 import fileTypes from '../shared/formats82.cjs';
@@ -209,6 +210,7 @@ function Workspace({ core, initial, ready }) {
       toolBusy.current=true;
       try{
         return await workspaceCommand(name,args,{
+          preview:readTablePreview,
           state(){
             const {scene,epoch}=latest.current;
             return !opening.current&&{theme:scene.theme,project:scene.project,rows:scene.rowCount,epoch};

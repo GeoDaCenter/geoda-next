@@ -86,8 +86,28 @@ test('Linked multivariate settings survive the project boundary and protect inde
   }
 });
 
+test('Reject a workspace response if a layer switch or pending edit invalidates it',async()=>{
+  for(const replacement of [{...workspace,epoch:'8'},false]){
+    let current=workspace;
+    let reads=0;
+    const host={
+      state:()=>current,
+      async query(epoch){
+        assert.equal(epoch,workspace.epoch);
+        reads++;
+        current=replacement;
+        return {rows:[],fields:[],selectedKeys:['old-layer-row']};
+      },
+      windows:()=>assert.fail('A stale response cannot be mixed with the new layer')
+    };
+    await assert.rejects(workspaceCommand('geoda_workspace_state',{},host),
+      new RegExp('read from 7 to '+(replacement.epoch??'busy')));
+    assert.equal(reads,1);
+  }
+});
+
 test('Both transports expose the same guarded workspace schema',async()=>{
-  assert.equal(new Set(allTools.map(t=>t.name)).size,17);
+  assert.equal(new Set(allTools.map(t=>t.name)).size,18);
   for(const t of workspaceTools){
     assert.equal(t.inputSchema.additionalProperties,false);
     if(t.name!=='geoda_workspace_state')assert(t.inputSchema.required.includes('epoch'));
@@ -95,6 +115,7 @@ test('Both transports expose the same guarded workspace schema',async()=>{
   let writes=0;
   const host={state:()=>workspace,windows:()=>[],edit:()=>writes++,show:()=>writes++,select:()=>writes++};
   for(const [suffix,args] of [
+    ['table_preview',{page:-1}],['table_preview',{filter:'write'}],['table_preview',{apply:true}],
     ['table_cell',{epoch:'6',field:'a',key:'k1',input:'2'}],
     ['table_cell',{field:'a',key:'k1',input:'2',missing:true}],
     ['table_cell',{field:'a',key:'k1'}],['table_cell',{field:'a',key:'k1',input:2}],

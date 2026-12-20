@@ -15,6 +15,14 @@ ipcRenderer.on('table-tool', (_, id) => {
   else pending = id;
 });
 contextBridge.exposeInMainWorld('geoTable', {
+  onReview(callback) {
+    ipcRenderer.on('preview-query',(event,args)=>{
+      const [port]=event.ports;
+      try{port.postMessage({result:callback(args)})}
+      catch(error){port.postMessage({error:error.message})}
+      finally{port.close()}
+    });
+  },
   onTool(callback) {
     listener = callback;
     if (pending) {

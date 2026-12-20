@@ -1,6 +1,6 @@
 // Use the same table commands as the classroom workflow. Read through every
-// Grid page after applying, since only 100 rows are shown in the preview.
-async function calculator96(step) {
+// Grid page after applying and compare it with the keyed proposal.
+async function calculator96(step,epoch) {
   const q=s=>document.querySelector(s);
   const all=s=>Array.from(document.querySelectorAll(s));
   const sleep=()=>new Promise(r=>setTimeout(r,18));
@@ -50,6 +50,24 @@ async function calculator96(step) {
     const prior=q('[data-preview]').dataset.epoch;
     await click('#tools-apply');
     await wait(()=>q('#calculator-toggle')&&q('tbody[data-epoch]')&&q('tbody').dataset.epoch!==prior);
+    return true;
+  }
+  if(step==='preview-page'){
+    // A toolbar edit commits in the host before the replacement grid paints.
+    await wait(()=>q('tbody[data-epoch]')?.dataset.epoch===epoch);
+    await open();
+    await set('#calc-field','CheckCars');
+    await click('#calc-univariate');
+    await set('#calc-x','p_CAR00');
+    await set('#calc-operation','assign');
+    await preview(570);
+    await click('[aria-label="Last preview page"]');
+    await wait(()=>all('[data-preview] tr').length===70);
+    return all('[data-preview] tr').map(tr=>[tr.dataset.key,tr.cells[1].textContent]);
+  }
+  if(step==='dismiss-preview'){
+    await click('#tools-close');
+    await wait(()=>q('#calculator-toggle')&&!q('[data-preview]'));
     return true;
   }
   if(step==='income'){
@@ -170,4 +188,4 @@ async function visit96(h) {
   hour.saved=await h.table(read96,['Hour96'],1412);
   return {passed:true,income,calendar,hour};
 }
-module.exports={visit96,read96};
+module.exports={visit96,read96,calculator96};

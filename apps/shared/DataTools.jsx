@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { quoted, spatialFiles, tableQuery, toolPreview, vectorFiles } from './DataTools.mjs';
+import { quoted, spatialFiles, tableQuery, toolPreview, reviewIndices, reviewPage, trackPreview, vectorFiles } from './DataTools.mjs';
 import { Export17, writeFile } from './Export17.jsx';
 import { Aggregate85 } from './Aggregate85.jsx';
 import { LayerChoice,initialLayer } from './Database45.jsx';
@@ -219,12 +219,18 @@ function Preview({ stats, client, result, busy, fail }) {
   const active = new Set(selectedSlots || []);
   const ready = !busy && active.size === selected;
   const anchor = useRef(null);
+  useLayoutEffect(()=>busy?undefined:trackPreview(epoch,result),[epoch,result,busy]);
+  const [filter,setFilter]=useState('all'),[search,setSearch]=useState(''),[page,go]=useState(0);
+  const indices=React.useMemo(()=>reviewIndices(result,filter,search),[result,filter,search]);
+  const view=React.useMemo(()=>reviewPage(result,indices,page),[result,indices,page]);
+  useLayoutEffect(()=>{anchor.current=null},[view]);
+  const select=slots=>Promise.resolve(client.selectSlots({epoch,base:rev,mode:'replace',slots})).catch(fail);
   function choose(e, index) {
-    if (!ready || !result.links[index]) return;
+    if (!ready || !view.links[index]) return;
     if (!e.shiftKey || anchor.current == null) anchor.current = index;
     const multi = e.ctrlKey || e.metaKey;
     const mode = e.altKey ? 'subtract' : multi ? (e.shiftKey ? 'add' : 'toggle') : 'replace';
-    const slots = rowSlots(result, result.sorted, anchor.current, index);
+    const slots = rowSlots(view, view.sorted, anchor.current, index);
     Promise.resolve(client.selectSlots({ epoch, base: rev, mode, slots })).catch(fail);
   }
   function navigate(e, index) {
@@ -237,7 +243,7 @@ function Preview({ stats, client, result, busy, fail }) {
   return (
     <div className="tool-result" aria-label="Preview">
       <p>
-        Preview · {format(result.rows.length)} of {format(result.count)} rows
+        Preview · {result.slots&&view.total?format(view.start+1)+'–'+format(view.start+view.rows.length):format(view.rows.length)} of {format(view.total??result.count)} rows
         {result.linked ? ' · ' + format(selected) + ' selected in source' : ' · Unlinked'}
       </p>
       {result.profile&&<Calculation96 profile={result.profile} {...{active,ready}}
@@ -255,6 +261,27 @@ function Preview({ stats, client, result, busy, fail }) {
       {result.merge && <p data-merge-summary="">
         {format(result.merge.matched)} matched · {format(result.merge.unmatched)} unmatched · {format(result.merge.unused)} unused import rows
       </p>}
+      {result.slots&&<div className="preview-pages" role="group" aria-label="Review proposed values">
+        <input type="search" aria-label="Find row key" placeholder="Find key" value={search}
+          onChange={e=>{setSearch(e.target.value);go(0)}}/>
+        <select value={filter} aria-label="Filter preview" onChange={e=>{setFilter(e.target.value);go(0)}}>
+          <option value="all">All rows</option>
+          <option value="missing">Missing values</option>
+          {result.replacement&&<>
+            <option value="changed">Changed values</option>
+            <option value="cleared">Newly missing</option>
+            <option value="filled">Filled values</option>
+          </>}
+        </select>
+        <button type="button" aria-label="First preview page" disabled={!view.page} onClick={()=>go(0)}>«</button>
+        <button type="button" aria-label="Previous preview page" disabled={!view.page} onClick={()=>go(view.page-1)}>‹</button>
+        <span aria-live="polite">{view.total?format(view.page+1)+' / '+format(view.pages):'No matches'}</span>
+        <button type="button" aria-label="Next preview page" disabled={view.page+1>=view.pages} onClick={()=>go(view.page+1)}>›</button>
+        <button type="button" aria-label="Last preview page" disabled={view.page+1>=view.pages} onClick={()=>go(view.pages-1)}>»</button>
+        <button type="button" disabled={!ready||!view.rows.length}
+          onClick={()=>select(rowSlots(view,view.sorted,0,view.rows.length-1))}>Select page</button>
+        {indices&&<small>{format(view.total)} matches · Apply uses all {format(result.count)} rows</small>}
+      </div>}
       <table aria-busy={!ready} aria-label="Preview rows">
         <thead>
           <tr>
@@ -267,25 +294,25 @@ function Preview({ stats, client, result, busy, fail }) {
           </tr>
         </thead>
         <tbody data-preview="" data-epoch={epoch} data-rev={rev}>
-          {result.rows.map(([key, v], i) => (
+          {view.rows.map(([key, v], i) => (
             <tr
-              key={i}
+              key={view.indices[i]}
               data-key={key}
-              data-members={result.detail ? (result.links[i]?.length || 0) : undefined}
-              aria-disabled={!ready || !result.links[i]}
-              aria-selected={!!result.links[i]?.some((slot) => active.has(slot))}
+              data-members={result.detail ? (view.links[i]?.length || 0) : undefined}
+              aria-disabled={!ready || !view.links[i]}
+              aria-selected={!!view.links[i]?.some((slot) => active.has(slot))}
               onClick={(e) => choose(e, i)}
               onKeyDown={(e) => navigate(e, i)}
               tabIndex={i ? -1 : 0}
             >
               <th scope="row">{key ?? '—'}</th>
               <td className={v == null ? 'missing' : typeof v}>{v == null ? 'NULL' : String(v)}</td>
-              {result.replacement&&<td data-previous="" className="number">{result.replacement.before[i]??'NULL'}</td>}
+              {result.replacement&&<td data-previous="" className="number">{result.replacement.before[view.indices[i]]??'NULL'}</td>}
               {(result.summaries||result.merge?.columns)?.map(({field,values})=>
-                <td key={field} className={values[i]==null?'missing':typeof values[i]}>
-                  {values[i]==null?'NULL':String(values[i])}
+                <td key={field} className={values[view.indices[i]]==null?'missing':typeof values[view.indices[i]]}>
+                  {values[view.indices[i]]==null?'NULL':String(values[view.indices[i]])}
                 </td>)}
-              {result.detail && <td className="number">{result.links[i]?.length || 0}</td>}
+              {result.detail && <td className="number">{view.links[i]?.length || 0}</td>}
               {result.metric && <td className="number">{result.detail[i].value ?? 'NULL'}</td>}
               {result.detail?.[i].extra?.map((v,j)=><td key={j} className="number">{v??'NULL'}</td>)}
             </tr>

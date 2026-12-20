@@ -72,6 +72,8 @@ export const workspaceTools=[
     {epoch,index:integer(0,19),layerId:string(60)},['epoch','index','layerId']),
   tool('table_read','Read source keys and requested fields by key or page. Values follow fields order. Use selectedOnly to page through the selection.',
     {epoch,fields,key:string(),offset:integer(0,2147483647),limit:integer(1,200),selectedOnly:bool},['epoch','fields']),
+  tool('table_preview','Read the open Calculator, Merge or Join preview without applying it. Page zero returns previewId, required for subsequent pages of 100 rows. Search matches part of the row key. Changed, cleared and filled require a replacement preview.',
+    {epoch,previewId:string(32),page:integer(0,21474836),filter:choice('all','missing','changed','cleared','filled'),search:string(128,0)},['epoch']),
   tool('table_cell','Edit one cell by source row key. Provide input as text or missing=true. Returns the committed value and a new epoch.',
     {epoch,key:string(),field:string(),input:string(4096,0),missing:bool},['epoch','key','field']),
   tool('table_type','Preview a column type change over every row or apply it atomically. Use preview first. Dates use an optional strftime input pattern. Preview returns valid, missing and invalid counts and up to five failing keys.',
@@ -233,13 +235,14 @@ export async function workspaceCommand(name,args,host){
   const {epoch,theme}=initial;
   const current=()=>{
     const s=host.state();
-    if(!s||s.epoch!==epoch)throw Error('Workspace changed');
+    if(!s||s.epoch!==epoch)throw Error('Workspace changed during '+name+' from '+epoch+' to '+(s?.epoch??'busy'));
     return s;
   };
   const windows=()=>{current();return host.windows()};
   const query=async(params,version=epoch)=>{
     const r=await host.query(version,{model:'workspace',...params});
-    if(host.state()?.epoch!==version)throw Error('Workspace changed');
+    const now=host.state();
+    if(now?.epoch!==version)throw Error('Workspace changed during '+name+' read from '+version+' to '+(now?.epoch??'busy'));
     return {epoch:version,...r};
   };
   if(name==='geoda_workspace_state'){
@@ -293,6 +296,11 @@ export async function workspaceCommand(name,args,host){
     const next=await host.edit(epoch,{variable:{action:'set',name:field,...options}});
     if(!next||next===epoch)throw Error('No type change confirmed');
     return {epoch:next,field,from:preview.from,to:preview.to,valid:preview.valid,missing:preview.missing};
+  }
+  if(name==='geoda_table_preview'){
+    const preview=await host.preview(args);
+    current();
+    return preview;
   }
   if(name==='geoda_table_cell'||name==='geoda_table_history'){
     const {field,key,input,missing,action}=args;

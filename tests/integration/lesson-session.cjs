@@ -29,7 +29,9 @@ async function repeatLesson(h,invoke,count,log=console.log,dwell=1000){
   // A successful command alone cannot detect late replies from old windows.
   async function display(layer,kinds){
     await delay(dwell);
+    const expected=epoch;
     let s=await state();
+    check(s.epoch===expected,'Unexpected layer version '+s.epoch+' after '+expected);
     const ready=()=>s.layers[layer]?.active&&s.windows.length===kinds.length&&
       kinds.every(kind=>s.windows.some(w=>w.kind===kind&&w.ready&&w.summary));
     if(!ready()){

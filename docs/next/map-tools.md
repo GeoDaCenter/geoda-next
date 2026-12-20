@@ -59,6 +59,7 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 | --- | --- | --- |
 | `geoda_workspace_state` | `{}` | 返回数据版本、选区版本、行数、字段、时间组和各窗口 ID、就绪状态、变量及设置 |
 | `geoda_layer_activate` | `{"epoch":"7","index":0,"layerId":"7@0"}` | 用工作区里的图层序号和 ID 切换数据，恢复该层的窗口。切换后重新读取窗口 ID |
+| `geoda_table_preview` | `{"epoch":"7","filter":"missing","search":"102"}` | 只读当前 Calculator、Merge 或 Join 的待写入值。每页 100 行，下一页传 `page` 为 1 和第一页返回的 `previewId`。搜索按行键部分匹配。替换时还可筛选 `changed`、`cleared` 和 `filled`，`before` 显示原值。关闭或重新生成预览后原 ID 失效。 |
 | `geoda_table_read` | `{"epoch":"7","fields":["p_CAR00"],"limit":20}` | 按源顺序读取行键和字段，支持 offset 和 selectedOnly，也可单独传 key |
 | `geoda_selection` | `{"epoch":"7","revision":"1","keys":["1","2"],"mode":"replace"}` | 按行键替换、添加、移除或切换选区，单次最多 100 行 |
 | `geoda_table_cell` | `{"epoch":"7","key":"1","field":"p_CAR00","input":"5.5"}` | 按源行键编辑，设缺失值时用 missing=true 代替 input |

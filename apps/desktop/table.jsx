@@ -2,7 +2,9 @@ import React, { useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { Grid } from '../shared/Grid.jsx';
+import {readTablePreview} from '../shared/DataTools.mjs';
 const client = window.geoTable;
+client.onReview(readTablePreview);
 // Consume the matching page flags delivered with this exact revision.
 // A sort/page change still goes through the regular, validated IPC route.
 function pageClient({ epoch, rev, pageFlags }) {

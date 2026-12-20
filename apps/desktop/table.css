@@ -370,6 +370,12 @@ nav button { width: 26px; font-size: 16px; }
 .tool-grid .spatial-method button { height: auto; min-height: 30px; padding: 4px; white-space: normal; }
 .tool-grid .spatial-help { margin: 0; color: #526a83; overflow-wrap: anywhere; }
 .tool-grid .spatial-help b { color: #12665e; }
+.preview-pages{display:flex;align-items:center;gap:5px;flex-wrap:wrap;background:#f3f8fc;border-block:1px solid #d6e3ed;padding:6px 10px;color:#184260;font-size:12px}
+.preview-pages input,.preview-pages select{font:inherit;height:27px;border:1px solid #b6cddd;border-radius:4px;background:white;color:inherit;padding:2px 6px}
+.preview-pages input{width:100px}
+.preview-pages span{font-variant-numeric:tabular-nums}
+.preview-pages button{min-width:27px;padding:3px 6px}
+.preview-pages small{flex-basis:100%;font-size:11px}
 .tool-result tr[aria-disabled=true] { color: #62798c; }
 @container (max-width: 470px) {
   .sql-workspace header button { font-size: 11px; padding: 0 6px; }

@@ -8,13 +8,13 @@
 
 | 批次 | 本轮覆盖 | 接下来要验证或补齐 |
 |---|---|---|
-| 1 · 表格与窗口 | 属性表支持类型转换预览、字段改名、单元格编辑和撤销重做。切换图层后恢复该层的窗口，图层名称相同也能区分。测试 57 检查 1,412 行日期转换，测试 138 往返两个图层 | 扩展计算器与合并写入的整列预览 |
+| 1 · 表格与窗口 | 属性表支持类型转换预览、字段改名、单元格编辑和撤销重做。计算器与合并工具支持按行键搜索和分页检查整列结果。切换图层后恢复该层的窗口，图层名称相同也能区分。测试 57 检查 1,412 行日期转换，测试 138 往返两个图层 | 核对多期合并时同名字段和未匹配行的处理 |
 | 2 · 时间与联动 | 测试 21 验证 Oaxaca 的改组、分轴选年、时间播放、固定尺度和固定断点。纽约三个年份使用同一组自定义断点 | 比较不同时间组的缺期处理和输出 |
 | 3 · 聚类与密度 | 测试 138 在 125 行图层恢复 10 个窗口，包括层次树、DBSCAN、HDBSCAN 凝聚树和热图。测试 94 检查反向搜索时同一组的色带和改变归属的边界点 | 核对重复坐标和距离单位，继续追踪旧版 HDBSCAN 与图 20.18 的差异 |
 | 4 · 制图与探索 | 测试 138 在 Guerry 图层恢复散点矩阵、条件地图、气泡图、平行坐标图和 3D 散点图。测试 141 覆盖每张独立地图的配色、底图、固定分级和后台接口 | 核对多排窗口和多显示器之间的布局恢复 |
 | 5 · 空间统计与区域划分 | 沿用两卷章节记录，入口列在下表 | 先核对权重和孤立点，再验收 Moran、LISA、空间聚类、回归。比较随机种子、显著性、分类成员与导出字段 |
 
-Desktop 和 Web 使用同一组操作。[MCP 与 WebMCP](map-tools.md) 共用 17 个工具定义，覆盖工作区查询、图层切换、表格读写和类型转换、时间组、地图以及独立窗口。操作后读取实际字段、选区行键和分类计数。测试 141 检查失效窗口、过期版本和错误参数不会改动现有视图。通过 `npm run test:book -- --ui-occluded` 可连续执行计算与双端交互检查。此模式不测量可见窗口的帧率。
+Desktop 和 Web 使用同一组操作。[MCP 与 WebMCP](map-tools.md) 共用 18 个工具定义，覆盖工作区查询、图层切换、表格读写和类型转换、时间组、地图以及独立窗口。操作后读取实际字段、选区行键和分类计数。测试 141 检查失效窗口、过期版本和错误参数不会改动现有视图。通过 `npm run test:book -- --ui-occluded` 可连续执行计算与双端交互检查。此模式不测量可见窗口的帧率。
 
 在本地构建 Desktop、Web 和原生 study 示例后，从 [GeoDa 纽约样本](https://geodacenter.github.io/data-and-lab/nyc/) 解压 `nyc.geojson`，运行 `node tests/integration/nyc-projects.cjs /path/to/nyc.geojson`。检查会校验原始文件、比较 Rust 与 Wasm 数值、核对教材分类，最后在新的 `runs/nyc-*/examples` 中生成并回读 6 个 DuckDB 项目。项目包含数据，重新打开无需配对源文件。生成含这组示例的试用包可用 `npm run package:teaching -- --occluded --nyc-geojson /path/to/nyc.geojson`。
 
@@ -23,7 +23,7 @@ Desktop 和 Web 使用同一组操作。[MCP 与 WebMCP](map-tools.md) 共用 17
 | 任务 | 旧版图示 | Next 实测 | 观察点 |
 |---|---|---|---|
 | 变量选择 | [Scatter Plot Variables](https://geodacenter.github.io/workbook/2a_eda/pics2a/3_scatterplot_variables.png) | [桌面选择器](results/preview-views/scatter-settings.png) · [Web 选择器](results/preview-views/web-dialog.png) · [两张图同时比较](results/preview-views/web-compare.png) | 同时打开两张图，交换轴后彼此独立 |
-| 表格 | [右键菜单](https://lanselin.github.io/introbook_vol1/pics/pics02/02_16_table_options.png) · [变量属性](https://lanselin.github.io/introbook_vol1/pics/pics02/02_17_variableprops.png) | [字段依赖与改名](results/preview-views/properties.png) · [桌面列头](results/preview-views/table138.png) · [Web 单元格编辑](results/preview-views/inline-web.png) | 选择记录按行键保持，排序后仍指向同一行 |
+| 表格 | [右键菜单](https://lanselin.github.io/introbook_vol1/pics/pics02/02_16_table_options.png) · [变量属性](https://lanselin.github.io/introbook_vol1/pics/pics02/02_17_variableprops.png) | [字段依赖与改名](results/preview-views/properties.png) · [桌面列头](results/preview-views/table138.png) · [计算器末页](results/preview-views/calculator-page141.png) · [Web 单元格编辑](results/preview-views/inline-web.png) | 选择记录按行键保持，排序后仍指向同一行 |
 | 时间 | [Time Editor](https://geodacenter.github.io/workbook/3c_spacetime/pics3c/1_477_time_editor_interface.png) | [三栏与已有分组](results/preview-views/editor21.png) · [Web 字段类型保护](results/preview-views/group-protection.png) | 选已有组再编辑，核对时间次序、标签与列名 |
 | 跨期散点图 | [原版分轴选年](https://geodacenter.github.io/workbook/3c_spacetime/pics3c/6_508_scatplotvars.png) | [选择时期](results/preview-views/timesettings21.png) · [跨期比较](results/preview-views/lagged21.png) | X 固定为 2010 年，Y 从 2000 切至 2020 年，22 个选中点和轴范围保持不变 |
 | 散点矩阵 | [Scatter Plot Matrix](https://geodacenter.github.io/workbook/2b_eda_multi/lab2b.html#scatter-plot-matrix) | [纽约四变量矩阵](results/preview-views/nyc-matrix.png) · [图例联动](results/preview-views/nyc-linked.png) | 12 个有方向的散点图，4 个对角线直方图。选中 3 个低租金离群区 |

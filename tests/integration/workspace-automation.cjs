@@ -1,4 +1,5 @@
 // Both adapters drive the same requests against real running applications.
+const {calculator96}=require('./visit96.cjs');
 async function workspaceExercise(h,invoke,liveTiles=false){
   let epoch;
   const assert=(v,label)=>{if(!v)throw Error(label)};
@@ -151,6 +152,22 @@ async function workspaceExercise(h,invoke,liveTiles=false){
   assert(converted.to.kind==='text'&&typeof await read()==='string','Actual text conversion');
   await call('table_history',{action:'undo'});
   assert(await read()===values[0],'Undo conversion');
+  // Read a pending calculation through the actual transport and compare
+  // all 70 rows on the last page with what the application displays.
+  const shown=await h.table(calculator96,'preview-page',epoch);
+  const pending=await call('table_preview');
+  const {previewId}=pending;
+  assert(pending.totalRows===570&&pending.pages===6&&pending.fields[0]==='CheckCars','Preview metadata');
+  const last=await call('table_preview',{page:5,previewId});
+  assert(last.rows.length===70&&last.rows.every(({key,values},i)=>
+    key===shown[i][0]&&String(values[0]??'NULL')===shown[i][1]),'Calculator page differs from tool');
+  await h.capture('calculator-page');
+  const match=await call('table_preview',{previewId,search:shown[0][0]});
+  assert(match.rows.some(row=>row.key===shown[0][0]),'Missing row in preview');
+  await call('table_preview',{previewId:'expired'},true);
+  await h.table(calculator96,'dismiss-preview');
+  await call('table_preview',{previewId},true);
+  assert(!(await state()).numeric.includes('CheckCars'),'Preview wrote to table');
   await h.load('ItalyBanks',261);
   await state();
   const xy=['XKM','YKM'];
@@ -166,6 +183,6 @@ async function workspaceExercise(h,invoke,liveTiles=false){
   assert(heat.summary.peak===60&&heat.summary.bandwidth===73000,'Heat');
   for(const v of [heat,hdb,tree,db])await close(v.id);
   assert(!(await state()).windows.length,'Leaked studies');
-  return {counts,invalidIntegers:preview.invalid,matrix:reversed.summary,conditional:grid.summary,bubble:bubbles.summary,pcp:reordered.summary,cube:cube.summary,db:db.summary,ward:tree.summary,hdb:totals,heat:heat.summary};
+  return {counts,previewRows:pending.totalRows,lastPage:last.rows.length,invalidIntegers:preview.invalid,matrix:reversed.summary,conditional:grid.summary,bubble:bubbles.summary,pcp:reordered.summary,cube:cube.summary,db:db.summary,ward:tree.summary,hdb:totals,heat:heat.summary};
 }
 module.exports={workspaceExercise};

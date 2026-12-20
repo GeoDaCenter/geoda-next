@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, screen, dialog, session } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, dialog, session, MessageChannelMain } = require('electron');
 const { spawn } = require('node:child_process');
 const { createInterface } = require('node:readline');
 const path = require('node:path'),
@@ -838,6 +838,9 @@ ipcMain.once('ready', (event) => {
       else console.warn('Selection or page rejected', message.error);
       return;
     }
+    // A final statistics frame can arrive while the native child exits.
+    // Never inspect display bounds or recreate studies after the toolbar closes.
+    if(closing||!win||win.isDestroyed())return;
     const first = !latest;
     let restore;
     if(message.epoch!==latest?.epoch){
@@ -974,6 +977,22 @@ app.whenReady().then(async () => {
       allowTiles:epoch=>win.webContents.send('enable-tiles',epoch),
       workspace:{
         ...studies.automation,
+        async preview(args){
+          if(!table||table.isDestroyed())throw Error('Closed table preview.');
+          const {port1,port2}=new MessageChannelMain();
+          let timer;
+          try{
+            return await new Promise((resolve,reject)=>{
+              timer=setTimeout(()=>reject(Error('Table preview unavailable.')),4000);
+              port1.once('message',({data})=>data.error?reject(Error(data.error)):resolve(data.result));
+              port1.start();
+              table.webContents.postMessage('preview-query',args,[port2]);
+            });
+          }finally{
+            clearTimeout(timer);
+            port1.close();
+          }
+        },
         async edit(epoch,edit){
           await applyEdit(epoch,edit,()=>!closing&&!loading&&latest?.epoch===epoch);
           return latest.epoch;

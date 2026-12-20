@@ -119,7 +119,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
     return v;
   }
   function requestWorkspace(epoch,message){
-    if(state()?.epoch!==epoch)throw Error('Workspace changed');
+    if(state()?.epoch!==epoch)throw Error('Workspace changed before request from '+epoch+' to '+state()?.epoch);
     return new Promise((resolve,reject)=>{
       const request=++serial;
       pending.set(request,{v:{win:toolbar()},resolve,reject});
@@ -379,8 +379,9 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
       const job = pending.get(m.request);
       if (!job) return;
       pending.delete(m.request);
-      if (m.error || m.epoch !== state()?.epoch || job.v.win.isDestroyed())
-        job.reject(Error(m.error || 'Workspace changed'));
+      if(m.error)job.reject(Error(m.error));
+      else if(m.epoch!==state()?.epoch)job.reject(Error('Workspace changed before reply '+m.request+' from '+m.epoch+' to '+state()?.epoch));
+      else if(job.v.win.isDestroyed())job.reject(Error('Window closed before reply '+m.request));
       else job.resolve(m.result);
     },
   };
