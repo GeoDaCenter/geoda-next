@@ -70,6 +70,65 @@ async function checkTimeViews(step,before){
     throw Error('Manual year must stay fixed');
 }
 
+async function checkPeriodMaps(step,prior){
+  const q=s=>document.querySelector('.stat-view '+s);
+  async function until(fn){
+    for(let i=0;i<400;i++){
+      const err=q('[role=alert]');
+      if(err)throw Error(err.textContent);
+      if(fn())return;
+      await new Promise(resolve=>setTimeout(resolve,25));
+    }
+    throw Error(step+' · '+fn+' '+q('aside')?.innerText.slice(0,300));
+  }
+  async function pick(selector,value){
+    await until(()=>q(selector));
+    const el=q(selector);
+    el.value=value;
+    if(el.value!==value)throw Error('No '+value+' in '+selector);
+    el.dispatchEvent(new Event('change',{bubbles:true}));
+    await until(()=>q(selector)?.value===value);
+  }
+  const cuts=()=>q('section')?.dataset.mapBreaks;
+  const counts=()=>[...document.querySelectorAll('.stat-panel')].map(panel=>
+    [...panel.querySelectorAll('[data-bin]')].map(b=>+b.dataset.count));
+  const legend=()=>[...document.querySelectorAll('.stat-panel [data-bin] span')].map(el=>el.textContent);
+  const active=()=>[...document.querySelectorAll('.stat-panel')].map(p=>p.querySelectorAll('[data-selected=true]').length);
+  const field=i=>'[data-stat-field="'+i+'"]';
+  const breaks=i=>'[aria-label="Breaks for map '+i+'"]';
+  const sync=i=>'[data-period-control="'+i+'"] input';
+  if(step==='single'){
+    await pick('.map-fields select','p_CAR00');
+    q('.map-fields [type=submit]').click();
+    await until(()=>q(sync(0))&&cuts());
+    q(sync(0)).click();
+    await pick(breaks(1),'p_CAR00');
+    await until(()=>q('[data-preset]')&&cuts());
+    q('[data-preset]').click();
+    await until(()=>q('[popover]:popover-open [data-ramp=gold]'));
+    q('[data-ramp=gold]').click();
+    await until(()=>q('[data-preset]').dataset.preset==='gold');
+  }else if(step==='compare'){
+    await pick(field(0),'p_CAR00');
+    await pick(field(1),'p_CAR00');
+    await pick('#compare-style','geoquantile');
+    await pick(breaks(1),'p_CAR00');
+    await pick(breaks(2),'p_CAR00');
+    q(sync(1)).click();
+    await until(()=>q(sync(1)).checked&&cuts());
+  }else{
+    const pair=step==='paired';
+    await until(()=>cuts()&&q(field(+pair))?.value==='p_CAR20'&&
+      q('svg[data-panel="p_CAR (2020)"]')&&(!pair||q('svg[data-panel="p_CAR (2000)"]')));
+    if(cuts()!==prior.cuts||legend().join()!==prior.legend.join())throw Error('Period changed breaks');
+    if(pair&&counts()[0].join()!==prior.counts[0].join())throw Error('Pinned map moved');
+    if(!pair&&q('[data-preset]').dataset.preset!=='gold')throw Error('Lost palette');
+    if(counts()[+pair].join()===prior.counts[+pair].join())throw Error('Unchanged class counts');
+  }
+  if(!active().every(n=>n===22)||!counts().every(row=>row.reduce((s,n)=>s+n,0)===570))throw Error('Lost linked records');
+  return {cuts:cuts(),counts:counts(),legend:legend()};
+}
+
 async function visit21(h){
   const r={passed:true};
   await h.load('Oaxaca',570);
@@ -97,6 +156,21 @@ async function visit21(h){
   await h.study(checkTimeViews,'manual');
   await h.seekAlongside(exerciseTimePlayer20,0);
   await h.close();
+  for(const [kind,start,end] of [['mapView','single','moved'],['compare','compare','paired']]){
+    await h.open(kind,'Map');
+    const first=await h.study(checkPeriodMaps,start);
+    await h.seekAlongside(exerciseTimePlayer20,2);
+    const last=await h.study(checkPeriodMaps,end,first);
+    const fixed=[114,114,115,113,114],moved=[3,18,49,105,395];
+    const expected=kind==='mapView'?[[fixed],[moved]]:[[fixed,fixed],[fixed,moved]];
+    r[kind]=[first.counts,last.counts];
+    if(JSON.stringify(r[kind])!==JSON.stringify(expected))throw Error(kind+' changed Oaxaca breaks');
+    await h.capture(end);
+    await h.close();
+    await h.open('timePlayer','Time');
+    await h.study(exerciseTimePlayer20,0);
+    await h.close();
+  }
   await h.table(action16,'button');
   await h.table(action16,'range',{mode:'new',column:'ALTID',min:'1807',max:'2616'});
   r.treated=await h.selected(190);

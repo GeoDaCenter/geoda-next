@@ -52,7 +52,10 @@ const {Models,communityFields,ClusterView,HierarchySettings,wardTree,cutPosition
 assert.deepEqual([...communityFields],ref.fields);
 const settings=html(h(Models,{kind:'ward',selected:[],data}));
 for (const label of ['Hierarchical Clustering Settings','Single-linkage','Average-linkage','Complete-linkage','Ward’s-linkage','Distance Function','Transformation','Number of Clusters'])assert(settings.includes(label),label);
-assert.equal((settings.match(/selected=""[^>]*>(INCPERCAP|Und20|Ov65|Minrty|Unemprt|Noveh|Lt_high|Rentocc|Rntburd|Noeng)</g)||[]).length,10);
+// Check the actual toggle controls, including the order used for the model.
+const checked=[...settings.matchAll(/<input [^>]*data-candidate=""[^>]*checked=""[^>]*>/g)]
+  .map(([tag])=>[Number(tag.match(/data-variable="(\d+)"/)[1]),tag.match(/value="([^"]+)"/)[1]]);
+assert.deepEqual(checked.sort(([i],[j])=>i-j),ref.fields.map((f,i)=>[i,f]));
 assert.match(settings,/id="hierarchy-distance"[^>]*disabled/);
 const check=(a,b)=>assert(Math.abs(a-b)<1e-9,a+' vs '+b);
 const report={source:'https://lanselin.github.io/introbook_vol2/implementation-3.html',

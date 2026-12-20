@@ -7,9 +7,16 @@ export const types73={
   geoquantile:'Quantile Map · 5',sextiles:'Quantile Map · 6',octiles:'Quantile Map · 8',
   geoequal:'Equal Intervals · 5',geojenks:'Natural Breaks · 5',stddev:'Standard Deviation Map',percentile:'Percentile Map'
 };
-function Choices(){return Object.entries(types73).map(([v,t])=><option key={v} value={v}>{t}</option>)}
+export function Choices({profiles=[]}){
+  return <>
+    {Object.entries(types73).map(([v,t])=><option key={v} value={v}>{t}</option>)}
+    {profiles.length>0&&<optgroup label="Custom Breaks">
+      {profiles.map(p=><option key={p.title} value={'custom:'+p.title}>{p.title}</option>)}
+    </optgroup>}
+  </>;
+}
 
-export function Compare34({x,result,selected,onSelect,style,shade,secondary,setSecond,bars,showBars}){
+export function Compare34({x,profiles,result,selected,onSelect,style,shade,secondary,setSecond,bars,showBars}){
   const labels=(c,method)=>method.startsWith('box')?['Low outlier','First quartile','Second quartile',
     'Third quartile','Fourth quartile','High outlier','No data'][c]:'Class '+(c+1);
   const {left,right,cells}=result||{};
@@ -31,11 +38,11 @@ export function Compare34({x,result,selected,onSelect,style,shade,secondary,setS
       .stat-view .compare-box small {overflow-wrap:anywhere}
     `}</style>
     <label>Map Type<select value={style} id="compare-style" onChange={e=>shade(e.target.value)}>
-      <Choices/>
+      <Choices profiles={profiles}/>
     </select></label>
     <label>Second classification<select value={secondary} id="compare-second" onChange={e=>setSecond(e.target.value)}>
       <option value="">Same as first</option>
-      <Choices/>
+      <Choices profiles={profiles}/>
     </select></label>
     <label><input type="checkbox" id="compare-bars" checked={bars} onChange={e=>showBars(e.target.checked)}/>
       {other==='geoequal'?' Show histogram':' Show class frequencies'}</label>

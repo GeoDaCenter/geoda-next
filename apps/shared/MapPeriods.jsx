@@ -1,0 +1,41 @@
+import React from 'react';
+import {groupOf} from './time20.mjs';
+
+// A window can pin either side to one period while its partner follows the
+// player. A reference column fixes the cut points, independent of that choice.
+export function mapPeriods(fields,time,options,profiles=[]){
+  return fields.map((source,i)=>{
+    const syncKey=i?'syncSecond':'sync',referenceKey=i?'secondReference':'reference';
+    const group=groupOf(time,source);
+    const synced=Boolean(group&&options[syncKey]);
+    const field=synced?group.fields[time.index]:source;
+    const method=i&&options.secondary||options.style;
+    const profile=profiles.find(p=>'custom:'+p.title===method);
+    const reference=!method?.startsWith('custom:')&&group?.fields.includes(options[referenceKey])?
+      options[referenceKey]:undefined;
+    const label=group?group.name+' ('+time.labels[group.fields.indexOf(field)]+')':field;
+    return {source,group,syncKey,referenceKey,synced,field,method,reference,profile,label};
+  });
+}
+
+export function MapPeriod({period,time,index,select,change}){
+  const {group,field,synced,syncKey,referenceKey,method,reference}=period;
+  if(!group)return null;
+  const years=group.fields.map((f,i)=><option key={f} value={f}>{time.labels[i]}</option>);
+  return <div className="map-period" data-period-control={index}>
+    <label>{group.name}
+      <select aria-label={'Map period '+(index+1)} value={field} onChange={e=>select(e.target.value)}>{years}</select>
+    </label>
+    <label><input type="checkbox" checked={synced} onChange={e=>{
+      if(!e.target.checked)select(field);
+      change(syncKey,e.target.checked);
+    }}/> Sync with Time Player</label>
+    {method.startsWith('custom:')?<small>Fixed custom breaks</small>:
+      <label>Classification breaks
+        <select aria-label={'Breaks for map '+(index+1)} value={reference||''} onChange={e=>change(referenceKey,e.target.value)}>
+          <option value="">Recalculate each period</option>
+          {group.fields.map((f,i)=><option key={f} value={f}>Fixed at {time.labels[i]}</option>)}
+        </select>
+      </label>}
+  </div>;
+}

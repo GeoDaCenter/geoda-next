@@ -7,7 +7,12 @@ function Strip({colors}){
   </span>;
 }
 
-export function PalettePicker({colors,onChange}){
+export function PalettePicker({colors,onChange,embedded=false}){
+  // Multiple independent study windows can share one Web document.
+  const uid=React.useId().replace(/[^a-z0-9]/gi,'');
+  const prefix=embedded?'map-'+uid+'-':'';
+  const scope=embedded?'.stat-view':'#legend-options';
+  const anchor='--palette'+prefix;
   const menu=useRef(null),trigger=useRef(null),search=useRef(null);
   const [query,filter]=useState(''),[cursor,move]=useState(0),[open,toggle]=useState(false);
   const all=Object.entries(presets).map(([id,{label,group}])=>({id,label,group,ramp:palette(id,colors.length)}));
@@ -57,25 +62,26 @@ export function PalettePicker({colors,onChange}){
       #legend-options .pal-caption{padding:7px 10px 4px;color:#506f85;font:650 11px system-ui;letter-spacing:.05em;text-transform:uppercase}
       #legend-options .pal-row[aria-selected=true]{background:#e2f4f1;color:#00655e}
       #legend-options .pal-row[data-active=true],#legend-options .pal-row:hover{border-color:#00746f}
-    `}</style>
-    <button type="button" ref={trigger} id="legend-palette" className="pal-row" popoverTarget="palette-menu"
+    `.replaceAll('#legend-options',scope).replaceAll('#palette-', '#'+prefix+'palette-')
+      .replaceAll('#legend-palette','#'+prefix+'legend-palette').replaceAll('--palette',anchor)}</style>
+    <button type="button" ref={trigger} id={prefix+'legend-palette'} className="pal-row" popoverTarget={prefix+'palette-menu'}
       aria-label={'Palette: '+title} aria-expanded={open} data-preset={selected?.id||'custom'}>
       <span>{title}</span><Strip colors={colors}/><span aria-hidden="true">▾</span>
     </button>
-    <div id="palette-menu" ref={menu} popover="auto" onToggle={e=>{
+    <div id={prefix+'palette-menu'} ref={menu} popover="auto" onToggle={e=>{
       const shown=e.currentTarget.matches(':popover-open');
       toggle(shown);
       filter('');
       move(Math.max(0,all.indexOf(selected)));
     }}>
-      <input ref={search} id="palette-filter" role="combobox" autoComplete="off" aria-label="Find a palette"
-        placeholder="Search palettes by name or group" aria-expanded={open} aria-controls="palette-list"
-        aria-activedescendant={active?'pal-'+active.id:undefined} value={query} onKeyDown={key}
+      <input ref={search} id={prefix+'palette-filter'} role="combobox" autoComplete="off" aria-label="Find a palette"
+        placeholder="Search palettes by name or group" aria-expanded={open} aria-controls={prefix+'palette-list'}
+        aria-activedescendant={active?prefix+'pal-'+active.id:undefined} value={query} onKeyDown={key}
         onChange={e=>{filter(e.target.value);move(0)}}/>
-      <div id="palette-list" role="listbox" aria-label="Color palettes">
+      <div id={prefix+'palette-list'} role="listbox" aria-label="Color palettes">
         {list.map((p,i)=><React.Fragment key={p.id}>
           {list[i-1]?.group!==p.group&&<div className="pal-caption" role="presentation">{p.group}</div>}
-          <button type="button" className="pal-row" role="option" id={'pal-'+p.id} data-ramp={p.id}
+          <button type="button" className="pal-row" role="option" id={prefix+'pal-'+p.id} data-ramp={p.id}
             tabIndex={-1} aria-selected={selected===p} data-active={active===p}
             onMouseDown={e=>e.preventDefault()} onClick={()=>choose(p)}>
             <span>{p.label}</span><Strip colors={p.ramp}/><span aria-hidden="true">{selected===p?'✓':''}</span>

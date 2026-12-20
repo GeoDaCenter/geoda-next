@@ -199,6 +199,20 @@ impl Theme {
         k: usize,
         profiles: Vec<Definition>,
     ) -> Result<Self, String> {
+        Self::classify(ds, (x, y), field, field, method, k, profiles)
+    }
+
+    // Calculate breaks on the reference period, then assign and count the
+    // displayed period. The main map and linked maps share all boundary rules.
+    pub(crate) fn classify(
+        ds: &Dataset,
+        (x, y): (&str, &str),
+        field: &str,
+        reference: &str,
+        method: &str,
+        k: usize,
+        profiles: Vec<Definition>,
+    ) -> Result<Self, String> {
         category18::validate_all(&profiles)?;
         let definition = profiles.iter().find(|d| d.method() == method);
         if definition.is_some_and(|d| d.breaks.len() + 1 != k) {
@@ -242,11 +256,16 @@ impl Theme {
         let values = ds
             .numeric_buffer(field)
             .ok_or("Expected a numeric map variable")?;
-        let mut sorted: Vec<_> = values.iter().copied().filter(|v| v.is_finite()).collect();
+        let base = ds.numeric_buffer(reference).ok_or("Choose a numeric reference period")?;
+        let mut sorted: Vec<_> = base.iter().copied().filter(|v| v.is_finite()).collect();
         if sorted.is_empty() {
             return Err("No finite map values".into());
         }
-        let finite_count = sorted.len();
+        let finite_count = if reference == field {
+            sorted.len()
+        } else {
+            values.iter().filter(|v| v.is_finite()).count()
+        };
         sorted.sort_unstable_by(f64::total_cmp);
         let min = sorted[0];
         let max = sorted[sorted.len() - 1];
@@ -387,6 +406,8 @@ impl Theme {
                     4 => format!("({}, {}]", breaks[3], breaks[4]),
                     _ => format!("Upper outlier > {}", breaks[4]),
                 }
+            } else if classes == 1 && reference != field {
+                "All values".into()
             } else if classes == 1 && min != max {
                 format!("[{min}, {max}]")
             } else if classes == 1 {
@@ -400,7 +421,7 @@ impl Theme {
             };
             legend.push(json!({"label":label,"count":counts[i],"color":hex(color)}));
         }
-        if method == "geoquantile" {
+        if method == "geoquantile" && reference == field {
             quantile_ranks(&mut legend, &sorted, &breaks, &counts);
         }
         if finite_count != values.len() {

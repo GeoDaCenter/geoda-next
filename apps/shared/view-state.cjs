@@ -41,7 +41,7 @@ function analysisOptions(kind,fields,o){
   return settings;
 }
 function viewFields(v){
-  return [...new Set([...v.fields,v.options?.group,v.options?.coreField].filter(Boolean))];
+  return [...new Set([...v.fields,v.options?.group,v.options?.coreField,v.options?.reference,v.options?.secondReference].filter(Boolean))];
 }
 function autoRestore(view,data){
   return !!view&&data.keys.length<=1000&&view.fields.length<=32&&
@@ -69,7 +69,17 @@ function viewState(kind,fields,options={},rect){
   if(kind==='mapView'&&options.colors){
     view.options.colors=Object.fromEntries(Object.entries(options.colors).filter(([k,v])=>/^[0-9]$/.test(k)&&typeof v==='string'&&/^#[a-f0-9]{6}$/i.test(v)));
   }
-  if(kind==='compare'||kind==='mapView')for(const k of ['style','secondary'])if(styles.includes(options[k])&&(k==='secondary'||options[k]))view.options[k]=options[k];
+  if(kind==='compare'||kind==='mapView'){
+    for(const k of ['style','secondary']){
+      const v=options[k];
+      if((styles.includes(v)&&(k==='secondary'||v))||typeof v==='string'&&/^custom:.{1,128}$/.test(v))view.options[k]=v;
+    }
+    for(const [sync,reference] of [['sync','reference'],['syncSecond','secondReference']].slice(0,fields.length)){
+      if(typeof options[sync]==='boolean')view.options[sync]=options[sync];
+      const source=options[reference];
+      if(typeof source==='string'&&source.length&&source.length<=1024)view.options[reference]=source;
+    }
+  }
   if(kind==='box'&&[1.5,3].includes(options.hinge))view.options.hinge=options.hinge;
   if(kind==='HISTOGRAM'){
     if(['histogram','unique'].includes(options.method)||typeof options.method==='string'&&/^custom:.{1,128}$/.test(options.method))
@@ -115,7 +125,7 @@ function editViews(views,edit,project){
   const mapped=f=>f===rename[0]?rename[1]:f;
   return views.map(v=>{
     const options={...v.options};
-    for(const key of ['coreField','group'])if(options[key])options[key]=mapped(options[key]);
+    for(const key of ['coreField','group','reference','secondReference'])if(options[key])options[key]=mapped(options[key]);
     return {...v,fields:v.fields.map(mapped),options};
   });
 }

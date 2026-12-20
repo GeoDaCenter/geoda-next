@@ -32,7 +32,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
         kind: v.kind,
         facet: v.facet,
         savedView:v.savedView,
-        ...(['weights22','categories','HISTOGRAM','timeEditor','timePlayer','pcp','bubble','conditional'].includes(v.kind)?{theme:s.theme}:
+        ...(['weights22','categories','HISTOGRAM','timeEditor','timePlayer','pcp','bubble','conditional','mapView','compare'].includes(v.kind)?{theme:s.theme}:
           s.theme.time?{theme:{time:s.theme.time}}:{}),
         ...(v.kind==='HISTOGRAM'?{legendCounts:s.legendCounts}:{}),
         probe: require('../shared/visit.cjs').nativeVisit(process.env)>=20 || process.env.GEODA_M5 === '1',

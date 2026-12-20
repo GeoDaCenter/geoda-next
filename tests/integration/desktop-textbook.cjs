@@ -49,7 +49,7 @@ module.exports=(number,visit)=>async function({getState,getTable,getToolbar,stud
     },
     async open(command){
       const kind=/^map-(tree|centers|thiessen)-/.test(command)?command.split('-')[1]:command.startsWith('conditional-')?'conditional':command.startsWith('map-')?'categories':command;
-      menu.getMenuItemById(command).click();
+      menu.getMenuItemById(command==='mapView'?'new-map':command).click();
       await attached(kind);
       if(kind==='SCATTER')await js(study,require('./scatter-settings.cjs'));
     },

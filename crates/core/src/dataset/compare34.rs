@@ -1,7 +1,33 @@
 use super::{field, Dataset, Theme};
 use serde_json::{json, Value};
 
-fn classify(ds: &Dataset, field: &str, style: &str) -> Result<Theme, String> {
+fn classify(
+    ds: &Dataset,
+    field: &str,
+    style: &str,
+    reference: &Value,
+    profile: &Value,
+) -> Result<Theme, String> {
+    if style.starts_with("custom:") {
+        let def: crate::category18::Definition = serde_json::from_value(profile.clone())
+            .map_err(|_| "Choose an existing custom classification")?;
+        if def.method() != style || !reference.is_null() {
+            return Err("Custom classifications already have fixed breaks".into());
+        }
+        return Theme::build(
+            ds,
+            field,
+            field,
+            field,
+            style,
+            def.breaks.len() + 1,
+            vec![def],
+        );
+    }
+    let base = match reference {
+        Value::Null => field,
+        _ => reference.as_str().ok_or("Choose a reference field")?,
+    };
     let (k, method) = match style {
         s @ ("box15" | "box30" | "stddev" | "percentile") => (6, s),
         "quartiles" => (4, "geoquantile"),
@@ -10,16 +36,24 @@ fn classify(ds: &Dataset, field: &str, style: &str) -> Result<Theme, String> {
         s @ ("geoquantile" | "geoequal" | "geojenks") => (5, s),
         _ => return Err("Choose a classification for the two maps".into()),
     };
-    Theme::new(ds, field, field, field, method, k)
+    Theme::classify(ds, (field, field), field, base, method, k, Vec::new())
 }
 
 pub(super) fn single(ds: &Dataset, fields: &[String], options: &Value) -> Result<Value, String> {
     let [name] = fields else {
         return Err("Choose a map variable".into());
     };
-    let theme = classify(ds, name, options["style"].as_str().unwrap_or("geoquantile"))?;
-    Ok(json!({"legend":theme.metadata()["legend"], "classes":theme.assignments(),
-        "values":field(ds,name)?}))
+    let theme = classify(
+        ds,
+        name,
+        options["style"].as_str().unwrap_or("geoquantile"),
+        &options["reference"],
+        &options["profile"],
+    )?;
+    Ok(
+        json!({"legend":theme.metadata()["legend"], "classes":theme.assignments(),"breaks":theme.breaks,
+        "values":field(ds,name)?}),
+    )
 }
 
 // Vol I §6.2.1. Class indices are local to each field, so a missing
@@ -35,8 +69,20 @@ pub(super) fn compare(ds: &Dataset, fields: &[String], options: &Value) -> Resul
             .as_str()
             .ok_or("Choose a classification for the second map")?,
     };
-    let a = classify(ds, x, left_style)?;
-    let b = classify(ds, y, right_style)?;
+    let a = classify(
+        ds,
+        x,
+        left_style,
+        &options["reference"],
+        &options["profile"],
+    )?;
+    let b = classify(
+        ds,
+        y,
+        right_style,
+        &options["secondReference"],
+        &options["secondProfile"],
+    )?;
     let left = a.metadata();
     let right = b.metadata();
     let rows = left["legend"].as_array().unwrap().len();
@@ -46,8 +92,45 @@ pub(super) fn compare(ds: &Dataset, fields: &[String], options: &Value) -> Resul
         cells[r as usize][c as usize].push(i);
     }
     Ok(json!({"cells":cells,
-        "left":{"legend":left["legend"],"classes":a.assignments(),"values":field(ds,x)?},
-        "right":{"legend":right["legend"],"classes":b.assignments(),"values":field(ds,y)?}}))
+        "left":{"legend":left["legend"],"breaks":a.breaks,"classes":a.assignments(),"values":field(ds,x)?},
+        "right":{"legend":right["legend"],"breaks":b.breaks,"classes":b.assignments(),"values":field(ds,y)?}}))
+}
+
+#[test]
+fn fixed_time_classification() {
+    let ds =
+        Dataset::from_geojson(include_bytes!("../../../../assets/demo/Ceara.geojson")).unwrap();
+    let x = ["housing".to_string(), "pop".to_string()];
+    for style in [
+        "geoquantile",
+        "geoequal",
+        "geojenks",
+        "stddev",
+        "box15",
+        "percentile",
+    ] {
+        let result = compare(&ds, &x, &json!({"style":style,"secondReference":"housing"})).unwrap();
+        let right = &result["right"];
+        assert_eq!(result["left"]["breaks"], right["breaks"]);
+        let legend = right["legend"].as_array().unwrap();
+        assert_eq!(
+            legend
+                .iter()
+                .map(|v| v["count"].as_u64().unwrap())
+                .sum::<u64>(),
+            184
+        );
+        assert_eq!(legend.last().unwrap()["count"], 184, "{style}");
+        assert!(legend.iter().all(|v| v.get("ranks").is_none()));
+    }
+    assert!(single(&ds, &x[..1], &json!({"reference":"absent"})).is_err());
+    let mut saved = json!({"style":"custom:Test", "profile":{"title":"Test","breaks":[0.2,0.6],
+        "colors":["#ffffd4","#fe9929","#993404"],"boundary":"mixed"}});
+    let fixed = single(&ds, &x[..1], &saved).unwrap();
+    assert_eq!(fixed["breaks"], saved["profile"]["breaks"]);
+    assert_eq!(fixed["legend"][1]["label"], "[0.2, 0.6]");
+    saved["profile"]["title"] = json!("Renamed");
+    assert!(single(&ds, &x[..1], &saved).is_err());
 }
 
 #[test]

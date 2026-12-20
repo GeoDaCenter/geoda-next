@@ -9,7 +9,9 @@ import {moveCategory,transpose} from './legend34.mjs';
 import {compactLegend} from './Theme.jsx';
 import maps from './statmaps19.json';
 import {ClassBars} from './ClassBars73.jsx';
-import {Compare34,types73} from './Compare34.jsx';
+import {MapPeriod,mapPeriods} from './MapPeriods.jsx';
+import {PalettePicker} from './PalettePicker.jsx';
+import {Choices,Compare34,types73} from './Compare34.jsx';
 
 const format=x=>x==null?'No data':Number(x.toFixed(6)).toLocaleString('en-US',{maximumFractionDigits:6});
 
@@ -26,14 +28,14 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
     (_,slot)=>slot==null?[]:[+slot]);
   const n=legend.map(()=>0);
   selected.forEach(i=>n[classes[i]]++);
-  const fill=id=>colors[id]||legend[id].color;
+  const fill=id=>sharedColors&&id>style.breaks.length?legend[id].color:colors[id]||legend[id].color;
   const drag=useRef(null);
   function swap(from,to){
     const next=transpose(order,legend.map((_,i)=>fill(i)),from,to);
     if(next){reorder(next.order);if(style.codes)paint(next.colors)}
   }
   return <div className="stat-panel">
-    <header><strong>{title}</strong>{method&&<small>{types73[method]}</small>}
+    <header><strong>{title}</strong>{method&&<small>{types73[method]||method.slice(7)}</small>}
       <span>{hover==null?keys.length+' records':typeof hover==='string'?hover:keys[hover]+' · '+(values?format(values[hover]):legend[classes[hover]].label)}</span>
     </header>
     {bars?<ClassBars {...{title,style,method,links,selected,keys,inspect}}/>:<svg data-panel={title} viewBox="0 0 620 500" aria-label={title} {...bind}>
@@ -51,6 +53,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
         {compare?<span style={{display:'block',width:14,height:14,borderRadius:3,background:fill(i)}}/>:
         <input type="color" aria-label={'Change color of '+legend[i].label}
           value={fill(i).startsWith('#')?fill(i):'#647189'} style={{background:fill(i)}}
+          disabled={!!sharedColors&&i>style.breaks.length}
           onChange={e=>paint({...colors,[i]:e.target.value})}/>}
         <button type="button" data-bin={i} data-count={legend[i].count} data-active={n[i]}
           title={legend[i].label} disabled={!legend[i].count}
@@ -139,7 +142,7 @@ function Movie({result,keys,links,field,descending,selected,rev}){
 function Tool({record,kind,state,owner,send,query,onClose,meta,outline}){
   const single=kind==='mapView',movie=kind==='movie',match=kind==='colocation',compare=kind==='compare';
   const columns=match?meta.integer:meta.fields;
-  const [x,choose]=useState(()=>{
+  const [sources,choose]=useState(()=>{
     if((compare||single)&&state.savedView?.fields.every(f=>columns.includes(f)))return state.savedView.fields;
     if(single)return [columns.includes(state.x)?state.x:columns[0]||''];
     const initial=compare?['pop','popdens']:match?['zika_d','mic_d']:['sanitation','infra'];
@@ -151,9 +154,34 @@ function Tool({record,kind,state,owner,send,query,onClose,meta,outline}){
   const [colors,paint]=useState(opts?.colors||{});
   const [secondary,setSecond]=useState(opts?.secondary||''),[bars,showBars]=useState(opts?.bars??false);
   const [descending,desc]=useState(opts?.descending??false),[style,shade]=useState(opts?.style||(single?'geoquantile':'box15'));
+  const time=single||compare?state.theme?.time:undefined;
+  const profiles=state.theme?.profiles;
+  const [periods,configure]=useState(()=>({sync:opts?.sync??false,syncSecond:opts?.syncSecond??false,
+    reference:opts?.reference,secondReference:opts?.secondReference}));
+  const change=(key,value)=>configure(p=>({...p,[key]:value}));
+  const mapsAtTime=mapPeriods(sources,time,{...periods,style,secondary},profiles);
+  const x=mapsAtTime.map(p=>p.field);
+  function select(i,field){
+    const {syncKey,referenceKey,group}=mapsAtTime[i];
+    if(!group?.fields.includes(field)){
+      paint({});
+      change(referenceKey,undefined);
+    }
+    change(syncKey,false);
+    choose(sources.map((v,j)=>j===i?field:v));
+  }
+  const settingsKey=JSON.stringify({model:'statmap',method:kind,x,options:{descending,style,
+    ...(compare&&secondary?{secondStyle:secondary}:{}),
+    ...((compare||single)?{reference:mapsAtTime[0]?.reference,profile:mapsAtTime[0]?.profile,
+      secondReference:mapsAtTime[1]?.reference,secondProfile:mapsAtTime[1]?.profile}:{})}});
+  // A brush publishes a new theme object. Keep requests stable until a field,
+  // a classification or the resolved time period changes.
+  const settings=useMemo(()=>JSON.parse(settingsKey),[settingsKey]);
   useEffect(()=>{
-    if((compare||single)&&!choosing&&x.every(Boolean))record?.(x,{secondary,bars,descending,style,colors});
-  },[x,secondary,bars,descending,style,colors,choosing]);
+    if((compare||single)&&!choosing&&x.every(Boolean))record?.(x,{secondary,bars,descending,style,colors,
+      sync:mapsAtTime[0].synced,syncSecond:mapsAtTime[1]?.synced,
+      reference:mapsAtTime[0].reference,secondReference:mapsAtTime[1]?.reference});
+  },[settings,bars,colors,choosing,periods]);
   const [data,display]=useState(null),[error,fail]=useState(''),[busy,wait]=useState(false);
   const [output,rename]=useState('COLOC');
   const live=useRef();
@@ -168,8 +196,6 @@ function Tool({record,kind,state,owner,send,query,onClose,meta,outline}){
     onSelect:(s,m)=>emit(active.current?'finish':'select',s,m),
     onCancel:()=>{if(active.current)emit('cancel');}
   };
-  const settings=useMemo(()=>({model:'statmap',method:kind,x,options:{descending,style,...(compare&&secondary?{secondStyle:secondary}:{})}}),
-    [kind,x,descending,style,compare,secondary]);
   // Serialize rapid changes: desktop allows one outstanding study per window.
   const queue=useRef(Promise.resolve());
   useEffect(()=>{
@@ -196,28 +222,37 @@ function Tool({record,kind,state,owner,send,query,onClose,meta,outline}){
     catch(e){fail(e.message);}
     finally{wait(false);}
   }
+  const ramp=single&&data?data.legend.slice(0,data.breaks.length+1).map((l,i)=>colors[i]||l.color):[];
   const panels=data?single?[data]:(movie||compare)?[data.left,data.right]:[{...data,legend:matchLegend(data)}]:[];
   return <div className="stat-view" data-study={kind} data-count={selected.size} data-revision={state.rev}>
     <style>{css}</style>
-    <section>{choosing?<form className="map-fields" onSubmit={e=>{e.preventDefault();setChoosing(false)}}>
+    <section data-map-breaks={data&&(compare||single)?JSON.stringify(panels.map(p=>p.breaks)):undefined}>{choosing?<form className="map-fields" onSubmit={e=>{e.preventDefault();setChoosing(false)}}>
       <h2>Variable Settings</h2>
-      <select aria-label="Map variable" size={12} autoFocus value={x[0]} onChange={e=>choose([e.target.value])}
+      <select aria-label="Map variable" size={12} autoFocus value={x[0]} onChange={e=>select(0,e.target.value)}
         onDoubleClick={()=>setChoosing(false)}>{columns.map(field=><option key={field}>{field}</option>)}</select>
+      <MapPeriod period={mapsAtTime[0]} index={0} time={time} change={change} select={f=>select(0,f)}/>
       <button type="submit" className="primary" disabled={!x[0]}>OK</button> <button type="button" onClick={onClose}>Cancel</button>
-    </form>:panels.length?panels.map((p,i)=><Panel key={i+JSON.stringify(settings)+bars} bars={compare&&i===1&&bars} sharedColors={single?[colors,paint]:undefined} method={compare||single?(i&&secondary||style):null} title={match?x.join(' ∩ '):x[i]}
+    </form>:panels.length?panels.map((p,i)=><Panel key={i+JSON.stringify(settings)+bars} bars={compare&&i===1&&bars} sharedColors={single?[colors,paint]:undefined} method={compare||single?(i&&secondary||style):null} title={match?x.join(' ∩ '):mapsAtTime[i].label}
       style={p} compare={compare} values={p.values} {...{layout,selected,links}} keys={meta.keys}/>):
       <span role="status">{match&&x.length<2?'Select at least two integer variables.':error?'Check map options.':'Preparing map…'}</span>}</section>
     <aside>
       <h2>{maps[kind]}</h2><small>{state.name} · {selected.size} selected</small>
       <fieldset disabled={busy}>
-        {!match&&!choosing&&x.map((value,i)=><label key={i}>{fields[i]||'Variable '+(i+1)}
-          <select data-stat-field={i} value={value} onChange={e=>{paint({});choose(x.map((v,j)=>i===j?e.target.value:v))}}>
-            {columns.map(c=><option key={c}>{c}</option>)}
-          </select></label>)}
+        {!match&&!choosing&&x.map((value,i)=><React.Fragment key={i}>
+          <label>{fields[i]||'Variable '+(i+1)}
+            <select data-stat-field={i} value={value} onChange={e=>select(i,e.target.value)}>
+              {columns.map(c=><option key={c}>{c}</option>)}
+            </select>
+          </label>
+          <MapPeriod period={mapsAtTime[i]} index={i} time={time} change={change} select={f=>select(i,f)}/>
+        </React.Fragment>)}
         {single&&<label>Map type<select aria-label="Map type" value={style} onChange={e=>{paint({});shade(e.target.value)}}>
-          {Object.entries(types73).map(([id,title])=><option key={id} value={id}>{title}</option>)}
+          <Choices profiles={profiles}/>
         </select></label>}
-        {compare&&<Compare34 result={data} onSelect={links.onSelect} {...{x,selected,style,shade,secondary,setSecond,bars,showBars}}/>}
+        {ramp.length>=2&&<div>Palette
+          <PalettePicker embedded colors={ramp} onChange={next=>paint({...next})}/>
+        </div>}
+        {compare&&<Compare34 result={data} onSelect={links.onSelect} {...{x,profiles,selected,style,shade,secondary,setSecond,bars,showBars}}/>}
         {match&&<>
           <VariablePicker title="Integer Variables" columns={columns} fields={x} min={2} max={16}
             onChange={next=>{display(null);choose(next)}}/>
@@ -258,6 +293,8 @@ export function StatMap(props){
 
 export const css=`
 .stat-view{height:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(228px,24%);background:#f6f9fc;color:#163551;font:13px system-ui;font-variant-numeric:tabular-nums}
+.stat-view .map-period{margin-top:-4px;display:grid;gap:8px;padding:10px;background:#e7f0f5;border-radius:6px}
+.stat-view .map-period label{min-width:0;overflow-wrap:anywhere}
 .stat-view .map-fields{margin:auto;background:white;border-radius:10px;padding:18px;width:min(340px,90%)}
 .stat-view .map-fields select{margin:12px 0}
 .stat-view .map-fields option{padding:4px}
@@ -294,4 +331,14 @@ export const css=`
 .stat-legend button:disabled{opacity:.34}
 .stat-legend input[type=color]{height:16px;width:16px;flex:none;margin:0;border:0;border-radius:3px;cursor:pointer;padding:0}
 .stat-legend input[type=color]::-webkit-color-swatch-wrapper{opacity:0}
+.stat-view[data-study=mapView]{container:singlemap / inline-size}
+.stat-view[data-study=mapView] .stat-legend>div:not(:hover,:focus-within) button[aria-label^="Move category"]{position:absolute;clip-path:inset(100%);pointer-events:none}
+@container singlemap (min-width: 900px) {
+  .stat-panel{grid-template-columns:clamp(162px,21cqw,222px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  .stat-panel header{grid-column:1/-1;border-bottom:1px solid #dae3eb}
+  .stat-panel svg{grid-column:2;grid-row:2}
+  .stat-panel .stat-legend{grid-column:1;grid-row:2;align-content:start;max-height:none;border-top:none;
+    grid-template-columns:minmax(0,1fr);border-right:1px solid #dae3eb;padding:14px 10px;gap:6px}
+  .stat-panel .stat-legend button[data-bin] span{white-space:normal;text-align:left;overflow-wrap:anywhere}
+}
 `;
