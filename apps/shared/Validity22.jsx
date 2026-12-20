@@ -1,3 +1,4 @@
+import {AnalysisFrame} from './WindowFrame.jsx';
 import React,{useState} from 'react';
 import {match63,pair63} from './validity63.mjs';
 import {Information139} from './Information139.jsx';
@@ -167,7 +168,8 @@ export function Validity22({kind,data,run,onClose,...link}){
   }
   const choices={...solutions,...Object.fromEntries(cols.map(c=>['field:'+c,'Table · '+c]))};
   const {select,numeric}=regionInputs(o,patch);
-  return <div className="region21"><style>{style}</style>
+  return <AnalysisFrame heading={match?'Cluster Match Map':'Validation'} result={r} selected={link.selected} rows={data.keys.length}
+    {...{busy,error,onClose}} onSelect={link.onSelect} className="region21"><style>{style}</style>
     <form onSubmit={submit}><h2>{match?'Cluster Match Map':'Validation'} Settings</h2>
       <fieldset disabled={busy}>
         {select('origin','Origin Cluster Indicator',choices)}
@@ -200,5 +202,5 @@ export function Validity22({kind,data,run,onClose,...link}){
       {r?<Compare63 {...{r,o,data,run,match,...link}}/>:
         <p>Choose two saved integer cluster indicators or compute new solutions. Run to compare spatial cohesion, fit and membership.</p>}
     </article>
-  </div>;
+  </AnalysisFrame>;
 }

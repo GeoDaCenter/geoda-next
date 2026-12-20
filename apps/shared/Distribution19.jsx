@@ -1,3 +1,4 @@
+import {WindowFrame} from './WindowFrame.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {TimeBox20} from './TimeBox20.jsx';
 import {groupOf,groupedFields} from './time20.mjs';
@@ -12,15 +13,6 @@ const distributionStyle = `
 .d19 .xp-foot button{margin:0;max-width:none}
 .d19 .xp-foot button:last-child{margin-left:auto}
 .d19 .xp-foot b{color:#163e61;font-weight:600}
-.d19 .d19-menu{position:absolute;top:44px;right:10px;z-index:4;background:#fff;
- border:1px solid #abbfd0;border-radius:10px;box-shadow:0 8px 25px #0a28422b;padding:9px;
- width:290px;max-width:95%;max-height:calc(100% - 54px);overflow:auto;display:grid;gap:5px}
-.d19 .d19-menu label{display:flex;justify-content:space-between}
-.d19 .d19-menu label:has(input[type=checkbox]){justify-content:flex-start}
-.d19 .d19-menu input[type=color]{padding:1px;height:22px;width:32px;border:1px solid #b4c9de;background:white}
-.d19 .d19-menu b{color:#426277;padding:5px 0;border-bottom:1px solid #e0e8ee}
-.d19 .d19-menu button{max-width:none;text-align:left}
-.d19 .d19-menu button:disabled{color:#83939f;cursor:default}
 .d19 .d19-modal{position:absolute;inset:0;background:#142c4429;display:grid;place-items:center;z-index:5}
 .d19 .d19-modal form{display:grid;gap:12px;padding:17px;min-width:min(295px,95%);max-width:95%;max-height:96%;
  overflow:auto;background:white;box-shadow:0 9px 30px #08203932;border-radius:12px;border:1px solid #bccdda}
@@ -182,7 +174,7 @@ export function Distribution19({ view, record, kind, data, selected=[], onSelect
   const [markColor, marks] = useState('#2c74b0'), [background, fill] = useState('#ffffff');
   const [error, warn] = useState('');
   const [response, setResponse] = useState();
-  const menu = useRef(), exportPlot = useRef();
+  const exportPlot = useRef();
   const queue = useRef(Promise.resolve()), submit = useRef(run);
   submit.current = run;
   // Electron sends a new theme object on every selection. Only changing
@@ -238,12 +230,6 @@ export function Distribution19({ view, record, kind, data, selected=[], onSelect
     onStatistics({kind, names:options.names, values, hinge, method:active, summary:result.summary});
   }, [options,current,onStatistics]);
 
-  useEffect(() => {
-    if (panel !== 'options') return;
-    const close = e => { if (!menu.current?.contains(e.target) && !e.target.closest('[data-distribution-options]')) show(''); };
-    document.addEventListener('pointerdown',close,true);
-    return () => document.removeEventListener('pointerdown',close,true);
-  }, [panel]);
   function changeField(value) {
     const chosen=time?.groups.find(g=>g.name===value);
     choose(chosen?.fields[0]||value);
@@ -302,45 +288,66 @@ export function Distribution19({ view, record, kind, data, selected=[], onSelect
     {profiles.map(p=><option key={p.title} value={'custom:'+p.title}>{p.title}</option>)}
   </select>;
 
-  return <div className="xp-root d19" data-explore={kind} data-status={status} style={{'--d19-bg':background}}
-    data-distribution={result && current ? result.field : ''} data-classification={active}
-    onKeyDown={e=>{ if(panel && e.key==='Escape'){ e.stopPropagation(); show(''); } }}
-    onContextMenu={e=>{
-      if (!e.target.closest('.xp-area')) return;
-      e.preventDefault(); show('options');
-    }}>
-    <style>{style + distributionStyle}</style>
-    <div className="xp-row">
-      <div className="xp-title">{histogram?'Histogram':'Box Plot'}</div>
-      <div className="xp-file" title={data.name}>{data.name}</div>
-      <span className="xp-count">{selected.length} / {data.keys.length} selected</span>
-      <button data-distribution-options aria-haspopup="dialog" aria-expanded={panel==='options'}
-        onClick={()=>show(panel==='options'?'':'options')}>Options ▾</button>
-      {onClose && <button onClick={onClose} aria-label="Close plot">Close</button>}
-    </div>
-    {!field ? <div className="xp-empty">Choose a layer with a numeric variable.</div> : <>
-      <div className="xp-row xp-controls">
+  const intervalsAction=histogram&&(<button data-choose-intervals onClick={()=>show('intervals')}>Choose Intervals{active==='histogram'?' · '+intervals:'…'}</button>);
+  return <WindowFrame heading={(histogram?'Histogram':'Box Plot')+' · '+field}
+    count={selected.length} onClose={onClose} locked={!!panel} optionProps={{'data-distribution-options':''}}
+    shortcuts={<>
+      {histogram?intervalsAction:<label>Hinge
+          <select aria-label="Hinge" value={hinge} onChange={e=>changeHinge(+e.target.value)}>
+            <option value="1.5">1.5</option><option value="3">3.0</option>
+          </select>
+      </label>}
+    </>}
+    actions={<>
+        <button onClick={()=>show('variable')}>Variable Settings…</button>
+      {intervalsAction}
+      <hr/>
+    </>}
+    pages={{
+      Data:<>
         <label>Variable
           <select aria-label="Variable" data-field="0" value={group?.name||field} onChange={e=>changeField(e.target.value)}>{choices}</select>
         </label>
-        <button onClick={()=>show('variable')}>Variable Settings…</button>
-        {histogram ? <>
-          <button data-choose-intervals onClick={()=>show('intervals')}>Choose Intervals{active==='histogram'?' · '+intervals:'…'}</button>
-          {classification}
+        {timeOptions}
+      </>,
+      'Histogram Classification':histogram&&<>
+        {classification}
+      {histogram && <label><input type="checkbox" checked={unique} onChange={toggle} />Set as Unique Value</label>}
+      </>,
+      Hinge:!histogram&&<>
+        {[1.5,3].map(value=><button key={value} data-hinge={value} aria-pressed={hinge===value}
+          onClick={()=>{changeHinge(value);show('');}}>{value.toFixed(1)}</button>)}
+      </>,
+      'Bin Selection':histogram&&<>
           <select aria-label="Bin selection" value={operation} onChange={e=>brush(e.target.value)}>
             <option value="replace">New selection</option><option value="add">Add to selection</option>
             <option value="subtract">Remove from selection</option><option value="toggle">Toggle selection</option>
           </select>
+      </>,
+      View:<>
+      <label><input type="checkbox" checked={showStats&&!baseField&&!mapStats} onChange={()=>{stats(baseField||mapStats?true:!showStats);compareMap(false);showMap(false);}} />Display Statistics</label>
+      <label><input type="checkbox" checked={axes} onChange={()=>showAxes(!axes)} />{histogram?'Show Axes':'Show Vertical Axis'}</label>
+      <label><input type="checkbox" checked={status} onChange={()=>showStatus(!status)} />Show Status Bar</label>
+      <Precision label="Set Display Precision" value={digits} onChange={precision}/>
+      <Precision label="Set Display Precision on Axes" value={axisDigits} onChange={axisPrecision}/>
           {liveMap&&<button data-map-summary130 aria-pressed={mapStats} onClick={()=>{showMap(!mapStats);compareMap(false);}}>Map distribution</button>}
           {compatible&&<button data-compare114 aria-pressed={compare} onClick={()=>{compareMap(!compare);showMap(false);}}>Compare with map</button>}
-        </> : <label>Hinge
-          <select aria-label="Hinge" value={hinge} onChange={e=>changeHinge(+e.target.value)}>
-            <option value="1.5">1.5</option><option value="3">3.0</option>
-          </select>
-        </label>}
-        <label><input type="checkbox" checked={showStats&&!baseField&&!mapStats} onChange={()=>{stats(baseField||mapStats?true:!showStats);compareMap(false);showMap(false);}} />Display Statistics</label>
-      </div>
-      {group && <div className="xp-row xp-controls">{timeOptions}</div>}
+      </>,
+      Color:<>
+      <label>Background<input type="color" value={background} onChange={e=>fill(e.target.value)}/></label>
+      {!profile && <label>{histogram?'Bars':'Points'}<input type="color" value={markColor} onChange={e=>marks(e.target.value)}/></label>}
+      </>,
+      'Save & Export':<>
+      <button disabled={!dynamic && !current || !selected.length} onClick={()=>command('saveSelection')}>Save Selection</button>
+      <button disabled={!dynamic && (!options || !current)} onClick={()=>command('copy')}>Copy Image to Clipboard</button>
+      <button disabled={!dynamic && (!options || !current)} onClick={()=>command('image')}>Save Image As…</button>
+      </>
+    }}
+    className="xp-root d19" data-explore={kind} data-status={status} style={{'--d19-bg':background}}
+    data-distribution={result && current ? result.field : ''} data-classification={active}
+    onKeyDown={e=>{ if(panel && e.key==='Escape'){ e.stopPropagation(); show(''); } }}>
+    <style>{style+distributionStyle}</style>
+    {!field?<div className="xp-empty">Choose a layer with a numeric variable.</div>:<>
       {error && <div className="d19-alert" role="alert">{error} <button onClick={()=>warn('')}>Dismiss</button></div>}
       {dynamic ? <TimeBox20 {...{group,time,data,queue,submit,exportPlot,selected,onSelect,onPreview,onCancel,onStatistics}}
         settings={{hinge,digits,axisDigits,showStats,axes,markColor,fixed,count,index}}/> :
@@ -372,31 +379,6 @@ export function Distribution19({ view, record, kind, data, selected=[], onSelect
         </div>
       </>}
     </>}
-    {panel==='options' && <div ref={menu} className="d19-menu" role="dialog" aria-label="Plot options">
-      {histogram ? <>
-        <button autoFocus onClick={()=>show('intervals')}>Choose Intervals…</button>
-        <b>Histogram Classification</b>{classification}
-      </> : <>
-        <b>Hinge</b>
-        {[1.5,3].map(value=><button autoFocus={value===1.5} key={value} data-hinge={value} aria-pressed={hinge===value}
-          onClick={()=>{changeHinge(value);show('');}}>{value.toFixed(1)}</button>)}
-      </>}
-      {group && <><b>Time Variable Options</b>{timeOptions}</>}
-      <b>View</b>
-      {histogram && <label><input type="checkbox" checked={unique} onChange={toggle} />Set as Unique Value</label>}
-      <Precision label="Set Display Precision" value={digits} onChange={precision}/>
-      <Precision label="Set Display Precision on Axes" value={axisDigits} onChange={axisPrecision}/>
-      <label><input type="checkbox" checked={showStats&&!baseField&&!mapStats} onChange={()=>{stats(baseField||mapStats?true:!showStats);compareMap(false);showMap(false);}} />Display Statistics</label>
-      <label><input type="checkbox" checked={axes} onChange={()=>showAxes(!axes)} />{histogram?'Show Axes':'Show Vertical Axis'}</label>
-      <label><input type="checkbox" checked={status} onChange={()=>showStatus(!status)} />Show Status Bar</label>
-      <b>Color</b>
-      <label>Background<input type="color" value={background} onChange={e=>fill(e.target.value)}/></label>
-      {!profile && <label>{histogram?'Bars':'Points'}<input type="color" value={markColor} onChange={e=>marks(e.target.value)}/></label>}
-      <button disabled={!dynamic && !current || !selected.length} onClick={()=>command('saveSelection')}>Save Selection</button>
-      <button disabled={!dynamic && (!options || !current)} onClick={()=>command('copy')}>Copy Image to Clipboard</button>
-      <button disabled={!dynamic && (!options || !current)} onClick={()=>command('image')}>Save Image As…</button>
-      <button onClick={()=>show('')}>Close Options</button>
-    </div>}
     {field && ['variable','intervals'].includes(panel) && <div className="d19-modal" role="dialog"
       aria-label={panel==='variable'?'Variable Settings':'Choose Intervals'}>
       <form key={panel} onSubmit={e=>{
@@ -419,5 +401,5 @@ export function Distribution19({ view, record, kind, data, selected=[], onSelect
         <div><button type="button" onClick={()=>show('')}>Cancel</button><button type="submit">OK</button></div>
       </form>
     </div>}
-  </div>;
+  </WindowFrame>;
 }

@@ -21,7 +21,7 @@ async function cart60(action,arg){
   }
   async function menu(){
     q('[data-panel]').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
-    await wait(()=>q('.cart-menu[open]'));
+    await wait(()=>q('.lisa-actions:not([hidden])'));
   }
   async function joined(ids){
     const same=rows=>selected(rows).join()===ids.join();
@@ -36,9 +36,9 @@ async function cart60(action,arg){
   await wait(idle);
   if(action==='pair'){
     await menu();
-    const fixed=all('.cart-menu [data-extra]').map(el=>+el.dataset.extra);
-    const timed=all('.cart-menu [data-seconds]').map(el=>+el.dataset.seconds);
-    if(!all('.cart-menu .improve60 small').every(el=>el.textContent.startsWith('≈ ')))throw Error('No time estimates');
+    const fixed=all('.lisa-actions [data-extra]').map(el=>+el.dataset.extra);
+    const timed=all('.lisa-actions [data-seconds]').map(el=>+el.dataset.seconds);
+    if(!all('.lisa-actions .improve60 small').every(el=>el.textContent.startsWith('≈ ')))throw Error('No time estimates');
     q('[data-compare-cart]').click();
     await wait(()=>idle()&&polygons().length===184);
     shape(circles()[20]);
@@ -53,7 +53,8 @@ async function cart60(action,arg){
     observer.observe(el,{attributes:true,attributeFilter:['data-iterations']});
     try{
       await menu();
-      q('.cart-menu [data-extra="100"]').click();
+      q('[data-submenu="Improve Cartogram"]').click();
+      q('.lisa-actions [data-extra="100"]').click();
       await wait(()=>idle()&&count()===200);
       await joined([20]);
       return {iterations:count(),partial:history.some(n=>n>100&&n<200),points:points()};

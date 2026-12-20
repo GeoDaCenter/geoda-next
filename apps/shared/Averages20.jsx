@@ -1,3 +1,4 @@
+import {WindowFrame} from './WindowFrame.jsx';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {export116} from './panel116.mjs';
 import {Save116} from './Save116.jsx';
@@ -52,7 +53,7 @@ export function Averages20({data,time,selected,run,onClose,onStatistics}){
   const [first,from]=useState(0),[last,to]=useState(0);
   const [left,group1]=useState('selected'),[right,group2]=useState('unselected');
   const [output,show]=useState(false),[saveResults,include]=useState(false);
-  const [axis,config]=useState(false),[custom,define]=useState(false),[fixed,lock]=useState(true);
+  const [setup,config]=useState(false),[custom,define]=useState(false),[fixed,lock]=useState(true);
   const [limits,range]=useState(['0','100']),[precision,digits]=useState(2);
   const [result,set]=useState(null),[error,warn]=useState('');
   const queue=useRef(Promise.resolve()),submit=useRef(run);
@@ -109,12 +110,11 @@ export function Averages20({data,time,selected,run,onClose,onStatistics}){
   const mode=did?'Difference-in-Differences':a===b?'Compare Regimes':'Compare Time Periods';
   const fields=cols.map(c=><option key={c}>{c}</option>);
   const periods=labels.map((l,i)=><option key={i} value={i}>{l}</option>);
-  return <div className="avg20" onContextMenu={e=>{e.preventDefault();config(true);}} aria-busy={!current}>
-    <style>{css}</style>
-    <header><b>Averages Chart</b><span>{selected.length} / {data.keys.length} selected</span>
-      <button onClick={()=>config(!axis)}>Axis Options</button><button onClick={onClose}>Close</button></header>
-    {error&&<div role="alert">{error}</div>}
-    {axis&&<section className="av-options">
+  const parameters=<button aria-expanded={setup} onClick={()=>config(!setup)}>{setup?'Hide Parameters':'Parameters…'}</button>;
+  return <WindowFrame className="avg20" aria-busy={!current} count={selected.length} onClose={onClose}
+    heading={'Averages Chart · '+names.join(' × ')} shortcuts={parameters}
+    actions={<>{parameters}<button disabled={!current||!report} onClick={()=>{show(true);if(saveResults)save(true)}}>Run Diff-in-Diff Test…</button></>}
+    pages={{'Axis Options':<>
       <label><input type="checkbox" checked={fixed} onChange={e=>lock(e.target.checked)}/>Fixed scale over time</label>
       <label><input type="checkbox" checked={custom} onChange={e=>define(e.target.checked)}/>Enable User Defined Value Range of Y-Axis</label>
       {custom&&['Min','Max'].map((label,i)=><label key={i}>{label}<input type="number" step="any" value={limits[i]}
@@ -122,9 +122,11 @@ export function Averages20({data,time,selected,run,onClose,onStatistics}){
       {custom&&!valid&&<span role="alert">Enter a minimum below the maximum.</span>}
       <label>Set Display Precision of Y-Axis<select value={precision} onChange={e=>digits(+e.target.value)}>
         {[0,1,2,3,4,5,6].map(n=><option key={n}>{n}</option>)}</select></label>
-    </section>}
-    <main>
-      <aside>
+    </>}}>
+    <style>{css}</style>
+    {error&&<div role="alert">{error}</div>}
+    <main style={!setup?{gridTemplateColumns:'1fr'}:undefined}>
+      <aside hidden={!setup}>
         <label>Variable<select aria-label="Averages variable" value={field} onChange={e=>reset(e.target.value)}>
           {available.map(g=><option key={g.name} value={'time:'+g.name}>{g.name} ({time.labels[0]}–{time.labels.at(-1)})</option>)}
           {fields}
@@ -182,7 +184,7 @@ export function Averages20({data,time,selected,run,onClose,onStatistics}){
         'SPACE is 1 for selected observations and 0 for unselected observations.':
         groups[g1]+' observations. TIME is 1 for period 2 and 0 for period 1.'} Conventional OLS standard errors assume independent errors.</small>
     </section>}
-  </div>;
+  </WindowFrame>;
 }
 
 const css=`

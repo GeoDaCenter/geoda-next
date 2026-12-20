@@ -1,3 +1,4 @@
+import {AnalysisFrame} from './WindowFrame.jsx';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {read128,observe128,randomSeed128} from './preferences128.mjs';
 import {useBrush} from './Brush.jsx';
@@ -51,7 +52,7 @@ function LowessEditor({current,apply,close,busy}){
     </fieldset>
   </form>
 }
-function Corr({r,precision,axis,showStatus,statistics,linked,onMenu,smooth}){
+function Corr({r,precision,axis,showStatus,statistics,linked,smooth}){
   const {bins,bound,units}=r;
   const [hover,set]=useState(0);
   const chosen=new Set(linked.selected);
@@ -68,7 +69,7 @@ function Corr({r,precision,axis,showStatus,statistics,linked,onMenu,smooth}){
        (_,i)=>bins[i]?.slots||[]);
   const status=bars[hover]??bars[0];
   return <>
-    <svg {...brush.bind} onContextMenu={e=>{brush.bind.onContextMenu(e);onMenu()}}
+    <svg {...brush.bind}
       viewBox="0 0 720 390" className="pair-chart" aria-label="Spatial Correlogram">
       <text x={left} y={19} fill={ink}>Autocorrelation</text>
       <Axis {...{lo,hi,bound,units,precision:axis}} top={35} bottom={210} horizontal={false}/>
@@ -114,7 +115,7 @@ function Corr({r,precision,axis,showStatus,statistics,linked,onMenu,smooth}){
   </>
 }
 
-function Scatter({r,points,range,precision,axis,showStatus,palette,linked,onMenu}){
+function Scatter({r,points,range,precision,axis,showStatus,palette,linked}){
   const [info,show]=useState('');
   const {pairs,curve,units,max}=r;
   const domain=useMemo(()=>{
@@ -154,7 +155,7 @@ function Scatter({r,points,range,precision,axis,showStatus,palette,linked,onMenu
   }
   return <>
     <svg {...brush.bind} viewBox="0 0 720 393" className="pair-chart" data-highlighted={highlighted}
-      onPointerMove={hover} onContextMenu={e=>{brush.bind.onContextMenu(e);onMenu()}} aria-label="Distance Scatter Plot">
+      onPointerMove={hover} aria-label="Distance Scatter Plot">
       <text x={left} y={20} fill={ink}>Variable distance · standardized values</text>
       <rect x={left} y={37} width={right-left} height={305} fill={palette.background}/>
       <Axis {...{lo,hi,units,precision:axis}} top={37} bottom={342} bound={max}/>
@@ -187,12 +188,12 @@ export function Pairs23({data,kind,onClose,run,...linked}){
   function samplingSeed({fixed,seed}){return {fixed,seed}}
   useEffect(()=>observe128(next=>configure(prev=>({...prev,...samplingSeed(next)}))),[]);
   const [r,result]=useState(null),[busy,setBusy]=useState(false),[error,note]=useState('');
-  const [menu,toggle]=useState(false),[stats,statistics]=useState(false),[points,display]=useState(false);
+  const [stats,statistics]=useState(false),[points,display]=useState(false);
   const [precision,precisionTo]=useState(3),[range,adjust]=useState(null);
   const [smooth,setSmooth]=useState(defaults76),[editor,setEditor]=useState(false);
   const [palette,paint]=useState(palette76),[axis,axisTo]=useState(3),[showStatus,statusTo]=useState(true);
-  const panel=useRef(null),loessPanel=useRef(null);
-  function reset(){result(null);note('');toggle(false);setEditor(false)}
+  const loessPanel=useRef(null);
+  function reset(){result(null);note('');setEditor(false)}
   async function refit(next){
     setBusy(true);note('');
     try{
@@ -227,8 +228,7 @@ export function Pairs23({data,kind,onClose,run,...linked}){
       result(v);
     }catch(err){note(err.message)}finally{setBusy(false)}
   }
-  const actions=r&&<div className="pair-options">
-    <button type="button" onClick={()=>{toggle(false);panel.current?.focus()}}>Change Parameters</button>
+  const pairView=<>
     {scatter?<>{check('Show Data Points',points,display)}
       {check('Adjust Value Range of Y-Axis',!!range,b=>{note('');adjust(b?[0,2]:null)})}
       {range&&<form className="pair-range" onSubmit={e=>{
@@ -244,10 +244,6 @@ export function Pairs23({data,kind,onClose,run,...linked}){
     </>:check('Display Statistics',stats,statistics)}
     <label>Precision<select aria-label="Precision" value={precision} onChange={e=>precisionTo(+e.target.value)}>
       {[1,2,3,4,5,6].map(n=><option key={n}>{n}</option>)}</select></label>
-    {scatter?<button type="button" onClick={()=>{loessPanel.current.open=true;loessPanel.current.querySelector('input')?.focus()}}>LOESS Setup</button>:
-      <button type="button" aria-expanded={editor} onClick={()=>setEditor(!editor)}>Edit LOWESS Parameters</button>}
-    <button type="button" onClick={()=>save(r)}>Save Results…</button>
-    {menu&&<>
       {check('Show Status Bar',showStatus,statusTo)}
       <label>Set Display Precision on Axes<select value={axis} onChange={e=>axisTo(+e.target.value)}>
         {[0,1,2,3,4,5,6].map(n=><option key={n}>{n}</option>)}</select></label>
@@ -256,16 +252,21 @@ export function Pairs23({data,kind,onClose,run,...linked}){
           <label key={k}>{label}<input type="color" name={k} value={palette[k]} onChange={e=>paint({...palette,[k]:e.target.value})}/></label>)}
           <button type="button" onClick={()=>paint(palette76)}>Defaults</button></div>
       </details>}
-    </>}
-    {editor&&<LowessEditor current={smooth} apply={refit} busy={busy} close={()=>{setEditor(false);note('')}}/>}
-  </div>;
-  return <div className="pairs23">
+  </>;
+  return <AnalysisFrame className="pairs23" heading={title+' · '+fields.join(', ')}
+    result={r} {...{busy,error,onClose}} selected={linked.selected} rows={data.keys.length} onSelect={linked.onSelect}
+    actions={expand=><>
+      {scatter?<button type="button" onClick={()=>{expand();loessPanel.current.open=true;
+        requestAnimationFrame(()=>loessPanel.current?.querySelector('input')?.focus())}}>LOESS Setup…</button>:
+      <button type="button" aria-expanded={editor} onClick={()=>setEditor(!editor)}>Edit LOWESS Parameters</button>}
+    <button type="button" onClick={()=>save(r)}>Save Results…</button>
+    </>} pages={{View:pairView}}>
     <style>{style}</style>
     <form onSubmit={submit} className="pair-params">
       <h3>{scatter?'Distance Plot':'Correlogram'} Parameters</h3>
       <fieldset disabled={busy}>
         <label>{scatter?'Variables':'Variable'}
-          <select ref={panel} aria-label="Variables" multiple={scatter} size={scatter?5:1}
+          <select aria-label="Variables" multiple={scatter} size={scatter?5:1}
             value={scatter?fields:fields[0]??''}
             onChange={e=>{reset();setFields(Array.from(e.target.selectedOptions,x=>x.value))}}>{options}</select>
         </label>
@@ -300,10 +301,6 @@ export function Pairs23({data,kind,onClose,run,...linked}){
     <article>
       {error&&<p role="alert">{error}</p>}
       {r?<div data-pairs={r.count} data-bound={r.bound}>
-        <header>
-          <h3>{title} · {fields.join(', ')}</h3>
-          <button type="button" aria-expanded={menu} onClick={()=>toggle(!menu)}>Options ▾</button>
-        </header>
         <div className="pair-metrics">
           <div><b>{format(r.count)}</b>pairs of {format(r.evaluated)} evaluated</div>
           <div><b>{format(r.bound,precision)}</b>distance limit · {r.units}</div>
@@ -312,10 +309,9 @@ export function Pairs23({data,kind,onClose,run,...linked}){
               {r.range?'zero crossing · '+format(r.range.lower,precision)+' – '+format(r.range.upper,precision):'no zero crossing'}</div>}
         </div>
         {r.draws&&<DrawReport80 r={r}/>}
-        {menu&&actions}
-        {scatter?<Scatter {...{r,precision,axis,showStatus,palette,linked,range,points}} onMenu={()=>toggle(true)}/>:
-          <Corr {...{r,precision,axis,showStatus,smooth,linked,statistics:stats}} onMenu={()=>toggle(true)}/>}
-        {!menu&&actions}
+        {editor&&<LowessEditor current={smooth} apply={refit} busy={busy} close={()=>{setEditor(false);note('')}}/>}
+        {scatter?<Scatter {...{r,precision,axis,showStatus,palette,linked,range,points}}/>:
+          <Corr {...{r,precision,axis,showStatus,smooth,linked,statistics:stats}}/>}
         {scatter&&<PairDetails80 {...{r,fields,linked,data}} metric={o.variableDistance}/>}
         <small>{format(r.n)} observations · {format(r.omitted)} omitted · {format(linked.selected.length)} selected
           {' · '}observed distances {format(r.min,precision)} – {format(r.max,precision)}
@@ -325,7 +321,7 @@ export function Pairs23({data,kind,onClose,run,...linked}){
         <p>{format(data.keys.length*(data.keys.length-1)/2)} possible pairs. Choose parameters and click Apply.</p>
       </div>}
     </article>
-  </div>
+  </AnalysisFrame>
 }
 
 const style=`

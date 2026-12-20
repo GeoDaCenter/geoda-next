@@ -43,7 +43,7 @@ async function exercisePlots32(kind){
     context();
     await set('[aria-label="Set Display Precision"]','4');
     await set('[aria-label="Set Display Precision on Axes"]','3');
-    const find=label=>all('.d19-menu label').find(e=>e.textContent===label)?.querySelector('input');
+    const find=label=>all('.lisa-actions label').find(e=>e.textContent===label)?.querySelector('input');
     const mean=JSON.parse(root().dataset.numbers).summary.mean.toFixed(4);
     const check=()=>q('.xp-foot')?.textContent.includes(mean);
     await wait(check,'precision');

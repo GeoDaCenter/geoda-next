@@ -1,3 +1,4 @@
+import {WindowFrame} from './WindowFrame.jsx';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {Plot,style} from './Explore.jsx';
 import {ConditionalMap20} from './ConditionalMap20.jsx';
@@ -174,10 +175,10 @@ export function Multi20({view,record,kind,data,profiles=[],initialFacet='scatter
   const [hk,setHk]=useState(opts?.hk??bins),[vk,setVk]=useState(opts?.vk??bins);
   const [scale,setScale]=useState(opts?.scale??1),[opacity,alpha]=useState(opts?.opacity??.56);
   const [shape,setShape]=useState(opts?.shape??'rectangle'),[point,ink]=useState(opts?.point??(bubble?'#158866':'#2c74b0'));
-  const [panel,show]=useState(false),[status,toggleStatus]=useState(opts?.status??true);
+  const [status,toggleStatus]=useState(opts?.status??true);
   const [field,name]=useState('CATEGORIES'),[error,warn]=useState('');
   const [answer,setAnswer]=useState(null);
-  const popup=useRef(),exportPlot=useRef(),queue=useRef(Promise.resolve()),executor=useRef();
+  const exportPlot=useRef(),queue=useRef(Promise.resolve()),executor=useRef();
   executor.current=run;
   const micromap=conditional&&facet==='map';
   const cube=useCube({data,names:cube3?names:[],selected,onSelect,onPreview,onCancel},cube3?opts:undefined);
@@ -259,12 +260,6 @@ export function Multi20({view,record,kind,data,profiles=[],initialFacet='scatter
     standard,angles:cube.angles,zoom:cube.zoom,projectTo:cube.projectTo,radius:cube.radius,quality:cube.quality,
     point,scale,opacity,shape,regression,contextMenu:true,showStats,showAxes,digits
   }),[answer,kind,data.columns,result,hinge,standard,cube.angles,cube.zoom,cube.projectTo,cube.radius,cube.quality,point,scale,opacity,shape,regression,showStats,showAxes,digits]);
-  useEffect(()=>{
-    if(!panel)return;
-    const close=e=>{if(!popup.current?.contains(e.target)&&!e.target.closest('[data-multi-options]'))show(false);};
-    window.addEventListener('pointerdown',close,true);
-    return ()=>window.removeEventListener('pointerdown',close,true);
-  },[panel]);
   function change(index,value){
     if(cube3)cube.clear();
     const next=names.slice(),prev=next.indexOf(value);
@@ -277,7 +272,7 @@ export function Multi20({view,record,kind,data,profiles=[],initialFacet='scatter
     const [moved]=next.splice(a,1);next.splice(b,0,moved);setNames(next);
   }
   async function act(action){
-    show(false);warn('');
+    warn('');
     try{
       if(action==='selection')return await run({model:'plot_selection'});
       if(action==='categories'){
@@ -303,25 +298,12 @@ export function Multi20({view,record,kind,data,profiles=[],initialFacet='scatter
     data-bubble-scale="" min=".1" max="2" step=".05" value={scale} onChange={e=>setScale(+e.target.value)}/></label>;
   const classes=result?.color;
   const Selector=pc?Variables68:Variables40;
-  return <div data-explore={kind} className="xp-root m20"
-    style={pc?{'--min-pcp-height':Math.max(155,(names.length-1)*(showStats?56:30)+65)+'px'}:undefined}
-    aria-busy={!!request&&!current}
-    onContextMenu={e=>{e.preventDefault();show(true)}} onKeyDown={e=>{if(e.key==='Escape')show(false)}}
-    {...(cube3?cube.bind:{})}>
-    <style>{style+styles}</style>
-    <div className="xp-row">
-      <div className="xp-title">{titles[kind]}</div>
-      <div className="xp-file">{data.name}</div>
-      <span className="xp-count">{selected.length} / {data.keys.length} selected</span>
-      {(bubble||cube3||pc||conditional)&&ready&&<button data-plot-variables="" onClick={()=>configure('edit')}>Variables…</button>}
-      <button data-multi-options="" aria-expanded={panel} onClick={()=>show(!panel)}>Options ▾</button>
-      {onClose&&<button onClick={onClose} aria-label="Close plot">Close</button>}
-    </div>
-    {variables&&<Selector {...{kind,data,facet}} columns={cols}
-      initial={conditional?[hm==='none'?'':names[2],vm==='none'?'':names[3],...names.slice(0,facet==='scatter'?2:1)]:bubble?[names[0],names[1],constant?'':names[2],colorField]:names}
-      cancel={()=>opening&&onClose?onClose():configure(null)} apply={applyFields}/>}
-    {opening?null:!ready?<div className="xp-empty">Choose a layer with at least {min} numeric variables.</div>:<>
-      <div className="xp-row xp-controls">
+  const editVariables=ready&&<button data-plot-variables="" onClick={()=>configure('edit')}>Variables…</button>;
+  return <WindowFrame heading={titles[kind]+(ready?' · '+names.filter(Boolean).join(' × '):'')}
+    count={selected.length} onClose={onClose} locked={!!variables} optionProps={{'data-multi-options':''}}
+    shortcuts={editVariables} actions={editVariables}
+    pages={{
+      Data:<>
         {names.map((n,j)=>{
           if((conditional&&j===1&&facet!=='scatter')||(bubble&&j===2))return null;
           const label=pc?'Axis '+(j+1):conditional?['X','Y','Columns','Rows'][j]:'XYZ'[j];
@@ -332,28 +314,65 @@ export function Multi20({view,record,kind,data,profiles=[],initialFacet='scatter
           <Select label="Bubble Size" data-field={2} options={{'':'Constant',...Object.fromEntries(cols.map(c=>[c,c]))}}
             value={constant?'':names[2]} change={v=>{fix(!v);if(v){change(2,v);setColorField(v)}}}/>
           <Select label="Bubble Color" data-field={3} options={cols} value={colorField} change={setColorField}/>
-          {size}{classify}
         </>}
-        {cube3&&cube.controls}
         {pc&&<>
           <button disabled={names.length>=Math.min(cols.length,32)}
             onClick={()=>setNames([...names,cols.find(v=>!names.includes(v))])}>+ Axis</button>
           <button disabled={names.length<=2} onClick={()=>setNames(names.slice(0,-1))}>− Axis</button>
-          <label><input type="checkbox" checked={standard} onChange={e=>setStandard(e.target.checked)}/>Standardized data</label>
-          <Select label="Color by" value={colorField} change={setColorField} options={cols}/>
-          {classify}
         </>}
-        {conditional&&<>
-          <Select label="Plot" value={facet} options={facets} change={setFacet}/>
-          <Classification split label="Horizontal Bins Breaks" profiles={profiles} cuts={hCuts} setCuts={setHCuts} method={hm} change={setHm} k={hk} count={setHk}/>
-          {names[3]&&<Classification split label="Vertical Bins Breaks" profiles={profiles} cuts={vCuts} setCuts={setVCuts} method={vm} change={setVm} k={vk} count={setVk}/>}
-          {facet==='box'&&<Select label="Hinge" options={[1.5,3]} value={hinge} change={v=>setHinge(+v)}/>}
+        {conditional&&<Select label="Plot" value={facet} options={facets} change={setFacet}/>}
+      {pc&&<label><input type="checkbox" data-pcp-standard="" checked={standard} onChange={e=>setStandard(e.target.checked)}/>View Standardized Data</label>}
+      </>,
+      'Classification Themes':(bubble||pc||micromap)&&<>
+        {pc&&<Select label="Color by" value={colorField} change={setColorField} options={cols}/>}
+        {classify}
+      </>,
+      'Horizontal Bins Breaks':conditional&&<Classification split label="Horizontal Bins Breaks" profiles={profiles} cuts={hCuts} setCuts={setHCuts} method={hm} change={setHm} k={hk} count={setHk}/>,
+      'Vertical Bins Breaks':conditional&&names[3]&&<Classification split label="Vertical Bins Breaks" profiles={profiles} cuts={vCuts} setCuts={setVCuts} method={vm} change={setVm} k={vk} count={setVk}/>,
+      Hinge:conditional&&facet==='box'&&<Select label="Hinge" options={[1.5,3]} value={hinge} change={v=>setHinge(+v)}/>,
+      Smoother:conditional&&facet==='scatter'&&<>
           {facet==='scatter'&&<label><input type="checkbox" checked={regression}
             onChange={e=>setRegression(e.target.checked)}/>Linear Smoother</label>}
-          {facet==='scatter'&&<Smoother112 value={smoother} change={setSmoother}/>}
-          {micromap&&classify}
-        </>}
-      </div>
+        <Smoother112 menu value={smoother} change={setSmoother}/>
+      </>,
+      'Selection Shape':!micromap&&<Select label="Selection Shape" options={{rectangle:'Rectangle',circle:'Circle',line:'Line'}} value={shape} change={setShape}/>,
+      View:<>
+      {bubble&&size}
+        {cube3&&cube.controls}
+      {cube3&&cube.options}
+      {pc&&<>
+        <label><input data-pcp-stats="" type="checkbox" checked={showStats} onChange={e=>setStats(e.target.checked)}/>Display Statistics</label>
+        <label><input data-pcp-axes="" type="checkbox" checked={showAxes} onChange={e=>setAxes(e.target.checked)}/>Show Axes</label>
+        <Select label="Set Display Precision" options={[0,1,2,3,4,5,6]} value={digits} change={v=>setDigits(+v)}/>
+      </>}
+      <label><input type="checkbox" checked={status} onChange={e=>toggleStatus(e.target.checked)}/>Show Status Bar</label>
+      </>,
+      Color:!micromap&&<>
+      {!micromap&&<label>Color<input type="color" value={point} onChange={e=>ink(e.target.value)}/></label>}
+      {bubble&&<label>Fill opacity <input data-fill-opacity="" type="range" min="0" max="1" step=".01" value={opacity}
+        onChange={e=>alpha(+e.target.value)}/></label>}
+      </>,
+      'Save & Export':<>
+      {classes&&<>
+        <label>New field<input data-save-name="" style={{width:130}} value={field} onChange={e=>name(e.target.value)}/></label>
+        <button disabled={!current} onClick={()=>act('categories')}>Save Categories</button>
+      </>}
+      <button disabled={!selected.length} onClick={()=>act('selection')}>Save Selection</button>
+      {!micromap&&<>
+        <button disabled={!current||!result} onClick={()=>act('copy')}>Copy Image to Clipboard</button>
+        <button disabled={!current||!result} onClick={()=>act('image')}>Save Image As…</button>
+      </>}
+      </>
+    }}
+    data-explore={kind} className="xp-root m20"
+    style={pc?{'--min-pcp-height':Math.max(155,(names.length-1)*(showStats?56:30)+65)+'px'}:undefined}
+    aria-busy={!!request&&!current}
+    {...(cube3?cube.bind:{})}>
+    <style>{style+styles}</style>
+    {variables&&<Selector {...{kind,data,facet}} columns={cols}
+      initial={conditional?[hm==='none'?'':names[2],vm==='none'?'':names[3],...names.slice(0,facet==='scatter'?2:1)]:bubble?[names[0],names[1],constant?'':names[2],colorField]:names}
+      cancel={()=>opening&&onClose?onClose():configure(null)} apply={applyFields}/>}
+    {opening?null:!ready?<div className="xp-empty">Choose a layer with at least {min} numeric variables.</div>:<>
       {error&&<p className="m20-error" role="alert">{error}</p>}
       {(!result||!current&&micromap)?<div className="xp-empty" role={answer?.error?'alert':'status'}>
         {answer?.error||'Calculating…'}</div>:<>
@@ -391,31 +410,5 @@ export function Multi20({view,record,kind,data,profiles=[],initialFacet='scatter
         <button disabled={!selected.length} onClick={()=>{cube.clear();onSelect([],'replace')}}>Clear</button>
       </div>}
     </>}
-    {panel&&<div className="m20-options" ref={popup} role="dialog" aria-label="Plot options">
-      {bubble&&size}
-      {(bubble||pc||micromap)&&classify}
-      {classes&&<>
-        <label>New field<input data-save-name="" style={{width:130}} value={field} onChange={e=>name(e.target.value)}/></label>
-        <button disabled={!current} onClick={()=>act('categories')}>Save Categories</button>
-      </>}
-      {cube3&&cube.options}
-      {conditional&&facet==='scatter'&&<Smoother112 menu value={smoother} change={setSmoother}/>}
-      {pc&&<label><input type="checkbox" data-pcp-standard="" checked={standard} onChange={e=>setStandard(e.target.checked)}/>View Standardized Data</label>}
-      {pc&&<>
-        <label><input data-pcp-stats="" type="checkbox" checked={showStats} onChange={e=>setStats(e.target.checked)}/>Display Statistics</label>
-        <label><input data-pcp-axes="" type="checkbox" checked={showAxes} onChange={e=>setAxes(e.target.checked)}/>Show Axes</label>
-        <Select label="Set Display Precision" options={[0,1,2,3,4,5,6]} value={digits} change={v=>setDigits(+v)}/>
-      </>}
-      {!micromap&&<label>Color<input type="color" value={point} onChange={e=>ink(e.target.value)}/></label>}
-      {bubble&&<label>Fill opacity <input data-fill-opacity="" type="range" min="0" max="1" step=".01" value={opacity}
-        onChange={e=>alpha(+e.target.value)}/></label>}
-      {!micromap&&<Select label="Selection Shape" options={{rectangle:'Rectangle',circle:'Circle',line:'Line'}} value={shape} change={setShape}/>}
-      <label><input type="checkbox" checked={status} onChange={e=>toggleStatus(e.target.checked)}/>Show Status Bar</label>
-      <button disabled={!selected.length} onClick={()=>act('selection')}>Save Selection</button>
-      {!micromap&&<>
-        <button disabled={!current||!result} onClick={()=>act('copy')}>Copy Image to Clipboard</button>
-        <button disabled={!current||!result} onClick={()=>act('image')}>Save Image As…</button>
-      </>}
-    </div>}
-  </div>;
+  </WindowFrame>;
 }

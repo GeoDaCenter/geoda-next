@@ -21,7 +21,7 @@ async function histogram68(n){
     const category=q('select[aria-label="Histogram Classification"]');
     category.value='unique';
     category.dispatchEvent(new Event('change',{bubbles:true}));
-    q('.xp-controls input[type=checkbox]').click();
+    Array.from(q('.lisa-actions').querySelectorAll('label')).find(el=>el.textContent==='Display Statistics').querySelector('input').click();
     await wait(()=>bars().length===9);
     return bars().map(r=>+r.dataset.count);
   }

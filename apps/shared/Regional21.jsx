@@ -1,3 +1,4 @@
+import {AnalysisFrame} from './WindowFrame.jsx';
 import React,{useMemo,useState} from 'react';
 import {TwinTrees123} from './TwinTrees123.jsx';
 import {edgeId123} from './cuts123.mjs';
@@ -133,7 +134,8 @@ export function Regional21({kind,data,run,onClose,selected,...link}){
     catch(err){fail(err.message);}
     finally{wait(false)}
   }
-  return <div className="region21" data-chapter="2.10">
+  return <AnalysisFrame heading={titles[kind]} result={r} rows={data.keys.length}
+    {...{busy,error,onClose,selected}} onSelect={link.onSelect} className="region21" data-chapter="2.10">
     <style>{regionStyle}</style>
     <form onSubmit={compute}>
       <h2>{titles[kind]} Settings</h2>
@@ -167,5 +169,5 @@ export function Regional21({kind,data,run,onClose,selected,...link}){
         <p>{kind==='schc'?'Only adjacent clusters can merge. Run to explore alternative cuts in the dendrogram.':
         'Build a spanning tree and split it into contiguous regions. Use a minimum bound to restrict eligible cuts.'}</p>}
     </article>
-  </div>;
+  </AnalysisFrame>;
 }

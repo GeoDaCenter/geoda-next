@@ -16,7 +16,7 @@ async function exerciseHistogram19() {
   }
   async function menu(){
     canvas().dispatchEvent(new MouseEvent('contextmenu',{button:2,bubbles:true,cancelable:true}));
-    await wait(()=>q('.d19-menu'),'options');
+    await wait(()=>q('.lisa-actions:not([hidden])'),'options');
   }
   const counts=()=>Array.from(root().querySelectorAll('.d19-data tr[data-bin]'),r=>+r.dataset.count);
   async function verify(expected) {
@@ -27,10 +27,10 @@ async function exerciseHistogram19() {
   q('select[name=setting]').value='ppov_20';
   q('button[type=submit]').click();
   await wait(()=>q('[data-distribution="ppov_20"]') && canvas(),'ppov_20');
-  q('.xp-controls input[type=checkbox]').click();
+  Array.from(q('.lisa-actions').querySelectorAll('label')).find(el=>el.textContent==='Display Statistics').querySelector('input').click();
   const seven=await verify([13,20,34,53,94,144,212]);
   await menu();
-  q('.d19-menu button').click();
+  q('.lisa-actions [data-choose-intervals]').click();
   await wait(()=>q('input[name=setting]'),'Choose Intervals');
   q('input[name=setting]').value='12';
   q('button[type=submit]').click();
@@ -38,9 +38,10 @@ async function exerciseHistogram19() {
   change(q('select[data-field="0"]'),'CATMAX20');
   await wait(()=>q('[data-distribution="CATMAX20"]'),'CATMAX20');
   await menu();
-  const item=Array.from(q('.d19-menu').querySelectorAll('label')).find(el=>el.textContent.includes('Set as Unique Value'));
+  q('[data-submenu="Histogram Classification"]').click();
+  const item=Array.from(q('.lisa-actions').querySelectorAll('label')).find(el=>el.textContent.includes('Set as Unique Value'));
   item.querySelector('input').click();
-  q('[data-distribution-options]').click();
+  window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
   const unique=await verify([26,73,123,191,80,42,16,15,4]);
   const chart=canvas(),rect=chart.getBoundingClientRect();
   const bars=JSON.parse(chart.dataset.intervals);
@@ -72,10 +73,12 @@ async function exerciseBox19(hinge=1.5) {
   const numbers=()=>JSON.parse(root().dataset.numbers || 'null');
   await wait(()=>numbers()?.names?.[0]==='c_ptot12' && +canvas()?.dataset.visible===570,'c_ptot12');
   canvas().dispatchEvent(new MouseEvent('contextmenu',{button:2,bubbles:true,cancelable:true}));
+  await wait(()=>q('.lisa-actions:not([hidden])'),'Options');
+  q('[data-submenu="Hinge"]').click();
   const selector='button[data-hinge="'+hinge+'"]';
   await wait(()=>q(selector),'Hinge');
   q(selector).click();
-  await wait(()=>numbers()?.hinge===hinge && !q('.d19-menu'),'Hinge '+hinge);
+  await wait(()=>numbers()?.hinge===hinge && !q('.lisa-actions:not([hidden])'),'Hinge '+hinge);
   const [min,q1,,q3,max]=numbers().values;
   const lower=q1-hinge*(q3-q1),upper=q3+hinge*(q3-q1);
   const chart=canvas(),rect=chart.getBoundingClientRect();

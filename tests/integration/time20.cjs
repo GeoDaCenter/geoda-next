@@ -130,15 +130,16 @@ async function exerciseTimeScatter20(){
     set(axis,'p_PJOB');
     await wait(()=>q('[aria-label="Scatter Plot '+axis+' Time"]'),'group '+axis);
   }
-  q('button[aria-expanded]').click();
-  await wait(()=>q('[aria-label=Bandwidth]'),'LOWESS options');
-  q('.s19-options summary').click();
+  q('[data-lisa-trigger]').click();
+  await wait(()=>q('.lisa-actions:not([hidden])'),'LOWESS options');
+  q('[data-submenu="Smoother"]').click();
+  q('.lisa-actions summary').click();
   const span=q('[aria-label=Bandwidth]');
   Object.getOwnPropertyDescriptor(Object.getPrototypeOf(span),'value').set.call(span,'0.4');
   span.dispatchEvent(new Event('input',{bubbles:true}));
   await wait(()=>+q('[aria-label=Bandwidth]').value===.4,'span');
-  Array.from(q('.s19-options').querySelectorAll('label')).find(l=>l.textContent.includes('Show LOWESS')).querySelector('input').click();
-  q('.s19-options header button').click();
+  Array.from(q('.lisa-actions').querySelectorAll('label')).find(l=>l.textContent.includes('Show LOWESS')).querySelector('input').click();
+  window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
   const slopes=[],r2=[];
   for(const [a,b,expected] of [['00','10',.288],['10','20',.600]]){
     set('X Time','p_PJOB'+a);

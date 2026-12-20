@@ -12,7 +12,7 @@ async function exerciseMatrix19(){
     }
     throw Error('Matrix '+label+' '+root()?.textContent.slice(0,300));
   }
-  const button=name=>Array.from(q('.mx-dlg').querySelectorAll('button')).find(el=>el.textContent.trim()===name);
+  const button=name=>Array.from(q('.mx-dlg,.lisa-actions:not([hidden])').querySelectorAll('button')).find(el=>el.textContent.trim()===name);
   const change=(el,value)=>{
     const set=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value').set;
     set.call(el,value);
@@ -34,7 +34,8 @@ async function exerciseMatrix19(){
   if(raw.filter(v=>v.p<.01).length!==10 || raw.filter(v=>v.p>=.05).length!==2)
     throw Error('Expected ten significant slopes');
   chart().dispatchEvent(new MouseEvent('contextmenu',{button:2,bubbles:true,cancelable:true}));
-  await wait(()=>q('.mx-dlg'),'Options');
+  await wait(()=>q('.lisa-actions:not([hidden])'),'Options');
+  q('[data-submenu="Data"]').click();
   button('View Standardized Data').click();
   await wait(()=>info()?.standard,'correlations');
   const pairs=info().pairs;
@@ -42,16 +43,19 @@ async function exerciseMatrix19(){
     const reflected=pairs.find(p=>p.col===row&&p.row===col).value;
     if(!(Math.abs(reflected-value)<1e-10))throw Error('Asymmetric correlation');
   }
-  q('details summary').click();
+  q('[data-lisa-trigger]').click();
+  await wait(()=>q('.lisa-actions:not([hidden])'),'Options');
+  q('[data-submenu="Smoother"]').click();
+  q('.lisa-actions details summary').click();
   change(q('[aria-label=Bandwidth]'),'0.6');
-  const toggle=name=>Array.from(q('.mx-dlg').querySelectorAll('label')).find(el=>el.textContent.trim()===name)
+  const toggle=name=>Array.from(q('.lisa-actions').querySelectorAll('label')).find(el=>el.textContent.trim()===name)
     .querySelector('input').click();
   for(const option of ['Show Linear Smoother','Show LOWESS Smoother','Display Slope Values','Regimes Regression'])
     toggle(option);
   await wait(()=>info()?.span===.6 && info()?.curves?.length===12 && info().curves.every(n=>n>0) &&
     info().regimes && q('[data-slopes="false"][data-linear="false"]'),'LOWESS');
-  button('Done').click();
-  await wait(()=>!q('.mx-dlg'),'Done');
+  window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
+  await wait(()=>!q('.lisa-actions:not([hidden])'),'Done');
   const chartNode=chart(),rect=chartNode.getBoundingClientRect();
   const [,x,y]=JSON.parse(chartNode.dataset.intervals)[0];
   for(const action of ['down','up']){

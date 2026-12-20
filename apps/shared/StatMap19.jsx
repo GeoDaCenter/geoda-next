@@ -1,3 +1,4 @@
+import {WindowFrame} from './WindowFrame.jsx';
 import {VariablePicker} from './VariablePicker.jsx';
 import {LinkedStat} from './MapWindow.jsx';
 import React,{useState,useEffect,useRef,useMemo} from 'react';
@@ -16,7 +17,7 @@ import {Choices,Compare34,types73} from './Compare34.jsx';
 
 const format=x=>x==null?'No data':Number(x.toFixed(6)).toLocaleString('en-US',{maximumFractionDigits:6});
 
-export function Panel({title,layout,style,keys,links,selected,values,compare,bars,method,sharedColors,settingsButton,backdrop}){
+export function Panel({title,layout,style,keys,links,selected,values,compare,bars,method,sharedColors,tools,settingsButton,backdrop}){
   const {locations,areas,radius}=layout;
   const {classes,legend}=style;
   const compact=compactLegend(legend);
@@ -38,12 +39,16 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
     const next=transpose(order,legend.map((_,i)=>fill(i)),from,to);
     if(next){reorder(next.order);if(style.codes)paint(next.colors)}
   }
-  return <div className="stat-panel">
-    <header><strong>{title}</strong>{method&&<small>{types73[method]||method.slice(7)}</small>}
-      <span>{hover==null?keys.length+' records':typeof hover==='string'?hover:keys[hover]+' · '+(values?format(values[hover]):legend[classes[hover]].label)}</span>
-      {backdrop?.controls}
-      {settingsButton}
-    </header>
+  return <WindowFrame className="stat-panel" heading={title+(method?' · '+(types73[method]||method.slice(7)):'')}
+    shortcuts={<>
+      {hover!=null&&<small className="map-hover">{typeof hover==='string'?hover:keys[hover]+' · '+(values?format(values[hover]):legend[classes[hover]].label)}</small>}
+      {backdrop?.controls}{settingsButton}
+    </>}
+    pages={tools?.pages} locked={tools?.busy} actions={<>
+      {tools?.actions}
+      <button disabled={!selected.size} onClick={()=>links.onSelect([],'replace')}>Clear Selection</button>
+      <button onClick={()=>links.onSelect(keys.map((_,i)=>i).filter(i=>!selected.has(i)),'replace')}>Invert Selection</button>
+    </>}>
     {bars?<ClassBars {...{title,style,method,links,selected,keys,inspect}}/>:<svg data-panel={title} viewBox="0 0 620 500" aria-label={title} {...bind}>
       {backdrop?.underlay}
       {locations.map(([cx,cy],i)=>{
@@ -71,7 +76,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
         <button disabled={j===order.length-1} aria-label="Move category down" onClick={()=>swap(i,order[j+1])}>↓</button></>}
       </div>)}
     </div>
-  </div>;
+  </WindowFrame>;
 }
 
 function Movie({result,keys,links,field,descending,selected,rev}){
@@ -159,7 +164,7 @@ function Tool({record,kind,state,owner,send,query,onClose,meta,outline}){
   const opts=state.savedView?.options;
   const [choosing,setChoosing]=useState(single&&!state.savedView?.fields.every(f=>columns.includes(f)));
   const [colors,paint]=useState(opts?.colors||{});
-  const [showSettings,toggleSettings]=useState(opts?.showSettings??true);
+  const [showSettings,toggleSettings]=useState(opts?.showSettings??false);
   const [secondary,setSecond]=useState(opts?.secondary||''),[bars,showBars]=useState(opts?.bars??false);
   const [descending,desc]=useState(opts?.descending??false),[style,shade]=useState(opts?.style||(single?'geoquantile':'box15'));
   const time=single||compare?state.theme?.time:undefined;
@@ -233,9 +238,21 @@ function Tool({record,kind,state,owner,send,query,onClose,meta,outline}){
   }
   const ramp=single&&data?data.legend.slice(0,data.breaks.length+1).map((l,i)=>colors[i]||l.color):[];
   const panels=data?single?[data]:(movie||compare)?[data.left,data.right]:[{...data,legend:matchLegend(data)}]:[];
-  const compact=single&&!choosing&&!error&&!!data&&!showSettings;
-  const settingsButton=single&&<button type="button" className="map-settings" aria-expanded={!compact}
-    onClick={()=>toggleSettings(!showSettings)}>{compact?'Map settings':'Hide settings'}</button>;
+  const compact=choosing||(!error&&!!data&&!showSettings);
+  const sidebar=useRef(null);
+  function edit(selector){
+    toggleSettings(true);
+    requestAnimationFrame(()=>sidebar.current?.querySelector(selector)?.focus());
+  }
+  const settingsButton=<button type="button" className="map-settings" aria-expanded={!compact}
+    onClick={()=>toggleSettings(compact)}>{compact?(movie?'Map Movie':compare?'Comparison':'Map settings'):'Hide settings'}</button>;
+  const tools={busy,actions:<>
+    <button onClick={()=>edit('select,button')}>{movie?'Map Movie':compare?'Comparison':'Variables'}…</button>
+    {single&&<button onClick={()=>edit('[aria-label="Map type"]')}>Change Current Map Type…</button>}
+    {ramp.length>=2&&<button onClick={()=>edit('[data-edit-palette] button')}>Color and Palette…</button>}
+    {match&&<button onClick={()=>edit('#colocation-name')}>Save Categories…</button>}
+    <hr/>
+  </>};
   return <div className="stat-view" data-compact={compact} data-study={kind} data-count={selected.size} data-revision={state.rev}>
     <style>{css}</style>
     {backdrop.connection&&<div className="stat-connect">{backdrop.connection}</div>}
@@ -248,9 +265,9 @@ function Tool({record,kind,state,owner,send,query,onClose,meta,outline}){
     </form>:panels.length?panels.map((p,i)=>i===1&&!(compare&&bars)?
       <LinkedStat key="second" role="second" title={mapsAtTime[i].label} keys={meta.keys} layout={layout}
         style={p} method={compare?(secondary||style):null}/>:<Panel key={i+JSON.stringify(settings)+bars} bars={compare&&i===1&&bars} sharedColors={single?[colors,paint]:undefined} method={compare||single?(i&&secondary||style):null} title={match?x.join(' ∩ '):mapsAtTime[i].label}
-      backdrop={backdrop} settingsButton={settingsButton} style={p} compare={compare} values={p.values} {...{layout,selected,links}} keys={meta.keys}/>):
+      backdrop={backdrop} tools={i===0?tools:undefined} settingsButton={i===0&&settingsButton} style={p} compare={compare} values={p.values} {...{layout,selected,links}} keys={meta.keys}/>):
       <span role="status">{match&&x.length<2?'Select at least two integer variables.':error?'Check map options.':'Preparing map…'}</span>}</section>
-    <aside hidden={compact}>
+    <aside ref={sidebar} hidden={compact}>
       <h2>{single?'Map settings':maps[kind]}</h2><small>{state.name} · {selected.size} selected</small>
       <fieldset disabled={busy}>
         {!match&&!choosing&&x.map((value,i)=><React.Fragment key={i}>
@@ -264,7 +281,7 @@ function Tool({record,kind,state,owner,send,query,onClose,meta,outline}){
         {single&&<label>Map type<select aria-label="Map type" value={style} onChange={e=>{paint({});shade(e.target.value)}}>
           <Choices profiles={profiles}/>
         </select></label>}
-        {ramp.length>=2&&<div>Palette
+        {ramp.length>=2&&<div data-edit-palette="">Palette
           <PalettePicker embedded colors={ramp} onChange={next=>paint({...next})}/>
         </div>}
         {compare&&<Compare34 result={data} onSelect={links.onSelect} {...{x,profiles,selected,style,shade,secondary,setSecond,bars,showBars}}/>}
@@ -315,8 +332,7 @@ export const css=`
 .stat-view .map-fields option{padding:4px}
 .stat-view section{display:flex;gap:1px;background:#d6e1eb;min-height:0}
 .stat-panel{display:grid;grid-template-rows:auto minmax(0,1fr) auto;flex:1;min-width:0;background:white}
-.stat-panel header{display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;align-items:center;padding:14px 16px}
-.stat-panel header strong{font-size:16px;overflow-wrap:anywhere}
+.stat-panel .map-hover{overflow:hidden;text-overflow:ellipsis;max-width:30%}
 .stat-panel svg{width:100%;height:100%;cursor:crosshair}
 .stat-view button,.stat-view select,.stat-view input:not([type=checkbox],[type=color],[type=range]){border-radius:6px;font:inherit;color:inherit;background:white;border:1px solid #b8cad8;padding:6px 8px;cursor:pointer}
 .stat-view input,.stat-view select{box-sizing:border-box;min-width:0;max-width:100%;accent-color:#006f72}
@@ -327,7 +343,7 @@ export const css=`
 .stat-view h2{font-size:17px;margin:0 0 4px}
 .stat-view p{font-size:14px;margin:0;font-weight:650}
 .stat-view [role=alert]{color:#912f1e}
-.stat-view small,.stat-panel header span{font-size:12px;color:#4c6881;line-height:1.5}
+.stat-view small{font-size:12px;color:#4c6881;line-height:1.5}
 .stat-view fieldset,.movie-tools{min-width:0;border:none;padding:0;display:grid;gap:12px;align-content:start;margin:14px 0 0}
 .movie-range,.movie-modes{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
 .movie-range{margin-top:3px}

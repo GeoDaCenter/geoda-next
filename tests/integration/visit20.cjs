@@ -26,11 +26,14 @@ async function averages(step){
     await wait(()=>Math.abs(data()?.comparison?.f-64.99)<.005,'Valles Centrales');
     const rows=Array.from(q('tbody').rows,row=>Array.from(row.cells,c=>c.textContent));
     q('.av-graph').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2}));
-    await wait(()=>q('.av-options'),'axis options');
-    q('.av-options label:nth-child(2) input').click();
-    await wait(()=>q('.av-options input[type=number]'),'custom range');
-    q('.av-options label:nth-child(2) input').click();
-    q('header button').click();
+    await wait(()=>q('.lisa-actions:not([hidden])'),'axis options');
+    q('[data-submenu="Axis Options"]').click();
+    const custom=()=>q('.lisa-actions>div:not([hidden]) label:nth-child(2) input');
+    await wait(custom,'user-defined axis');
+    custom().click();
+    await wait(()=>q('.lisa-actions input[type=number]'),'custom range');
+    custom().click();
+    window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
     return {rows,f:+data().comparison.f.toFixed(6),df:data().comparison.df};
   }
   await wait(()=>data()?.periods[0]?.selected.n===190,'upper quantiles');
@@ -60,7 +63,7 @@ async function scatter(step){
     canvas().dispatchEvent(new MouseEvent('contextmenu',{button:2,bubbles:true,cancelable:true}));
   }
   const toggle=label=>{
-    const control=Array.from(q('.s19-options').querySelectorAll('label')).find(el=>el.textContent===label);
+    const control=Array.from(q('.lisa-actions').querySelectorAll('label')).find(el=>el.textContent===label);
     if(!control)throw Error('Missing '+label);
     control.querySelector('input').click();
   };
@@ -70,12 +73,16 @@ async function scatter(step){
   };
   if(step==='z'){
     menu();
-    await wait(()=>q('.s19-options'),'context menu');
+    await wait(()=>q('.lisa-actions:not([hidden])'),'context menu');
+    q('[data-submenu="Data"]').click();
     toggle('Standardized Data');
     await wait(()=>Math.abs(model()?.full?.slope.value-.301)<.0005,'correlation');
+    q('[data-back]').click();
+    await wait(()=>!q('[data-back]'),'menu');
+    q('[data-submenu="Smoother"]').click();
     toggle('Show LOWESS Smoother');
     await wait(()=>+document.querySelector('.s19').dataset.curve===570,'smoother');
-    q('.s19-options header button').click();
+    window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
     await check(272);
     return {r:+model().full.slope.value.toFixed(6),n:model().n,curve:+document.querySelector('.s19').dataset.curve};
   }

@@ -1,3 +1,4 @@
+import {AnalysisFrame} from './WindowFrame.jsx';
 import {VariablePicker} from './VariablePicker.jsx';
 import { useBrush, useMapBrush } from './Brush.jsx';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -600,7 +601,7 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
               </div>
             );
   return (
-    <div
+    <AnalysisFrame heading={title} rows={data.keys.length} {...{result,busy,error,selected,onSelect,onClose}}
       className="atool"
       data-chapter={config.id}
       style={extra || embedding ? { gridTemplateColumns: '245px minmax(0,1fr)' } : undefined}
@@ -957,6 +958,6 @@ function AnalysisPanel({ kind, title, activeWeights, weightNames, data, run, onS
           </>
         )}
       </article>
-    </div>
+    </AnalysisFrame>
   );
 }

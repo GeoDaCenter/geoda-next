@@ -106,7 +106,7 @@ async function run(ctx){
   await linked(slots(r=>r.Region===8));
   await click('[data-multi-options]');
   const epoch=ctx.state().epoch;
-  const save=all('.m20-options button').find(b=>b.textContent==='Save Categories');
+  const save=all('.lisa-actions button').find(b=>b.textContent==='Save Categories');
   check(save,'Save Categories');save.click();
   await wait(()=>ctx.state().epoch!==epoch,'Save categories to table');
   await ctx.settled();

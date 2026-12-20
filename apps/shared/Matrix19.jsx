@@ -1,3 +1,4 @@
+import {WindowFrame} from './WindowFrame.jsx';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {autoRestore} from './view-state.cjs';
 import { Plot, style } from './Explore.jsx';
@@ -106,7 +107,7 @@ function Variables({fields,include,update,limit,close,apply}) {
 }
 
 const labels={linear:'Show Linear Smoother',lowess:'Show LOWESS Smoother',regimes:'Regimes Regression',slopes:'Display Slope Values'};
-function Settings({v,set,choose,save,close}) {
+function matrixPages({v,set,save}) {
   const toggle=id=><label key={id}>
     <input type="checkbox" checked={v[id]} onChange={e=>set(id,e.target.checked)}/>{labels[id]}
   </label>;
@@ -114,35 +115,34 @@ function Settings({v,set,choose,save,close}) {
     <input aria-label={label} value={v[id]} type="number" min={min} max={max} step={step}
       onChange={e=>{if(e.target.value && e.target.validity.valid)set(id,+e.target.value);}}/>
   </label>;
-  return <aside className="mx-dlg" role="dialog" aria-label="Scatter Plot Matrix Options">
-    <button onClick={choose} autoFocus>Add/Remove Variables…</button>
-    <fieldset><legend>Selection Shape</legend>
+  return {
+    'Selection Shape':<>
       {['rectangle','circle','line'].map(shape=><button key={shape} aria-pressed={v.shape===shape}
         onClick={()=>set('shape',shape)}>{shape[0].toUpperCase()+shape.slice(1)}</button>)}
-    </fieldset>
-    <fieldset><legend>Data</legend>
+    </>,
+    Data:<>
       {[false,true].map(z=><button key={String(z)} aria-pressed={v.standard===z} onClick={()=>set('standard',z)}>
         {z?'View Standardized Data':'View Original Data'}
       </button>)}
-    </fieldset>
-    <fieldset><legend>Smoother</legend>
+    </>,
+    Smoother:<>
       {toggle('linear')}{toggle('lowess')}
       <details><summary>Edit LOWESS Parameters</summary>
         {number('span','Bandwidth',.01,1,.01)}
         {number('iterations','Iterations',0,10)}
         {number('delta','Delta Factor',.01,1,.01)}
       </details>
-    </fieldset>
-    <fieldset><legend>View</legend>
+    </>,
+    View:<>
       {number('axisDigits','Set Display Precision on Axes',0,8)}
       {toggle('regimes')}{toggle('slopes')}
-    </fieldset>
-    <fieldset><legend>Color</legend>
+    </>,
+    Color:<>
       <label>Regression Line Color<input type="color" value={v.line} onChange={e=>set('line',e.target.value)}/></label>
       <label>Point Color<input type="color" value={v.point} onChange={e=>set('point',e.target.value)}/></label>
-    </fieldset>
-    <footer><button onClick={save}>Save Image As…</button><button onClick={close}>Done</button></footer>
-  </aside>;
+    </>,
+    'Save & Export':<button onClick={save}>Save Image As…</button>
+  };
 }
 
 function PairDetails({results,data,regimes,set,onSelect}) {
@@ -311,29 +311,19 @@ export function Matrix19({view,record,data,selected=[],onSelect,onPreview,onCanc
   const count=v.lowess&&curves ? curves.cells.filter(c=>c.points?.length).length : 0;
   const issue=results?.cells.find(c=>c.error) || (v.lowess && curves?.cells.find(c=>c.error));
   const k=names.length;
-  return <section className="xp-root mx19" data-explore="matrix" data-matrix-size={k}
+  const variables=<button onClick={choose}>Add/Remove Variables…</button>;
+  return <WindowFrame as="section" heading={'Scatter Plot Matrix · '+k+' variables'}
+    locked={!!panel} onClose={onClose} count={selected.length}
+    shortcuts={<>{variables}
+        <button data-estimates110 aria-pressed={details} onClick={()=>expand(!details)}>Estimates</button>
+    </>} actions={variables} pages={matrixPages({v,set,save})}
+    className="xp-root mx19" data-explore="matrix" data-matrix-size={k}
     data-standard={v.standard} data-shape={v.shape} data-curves={count} data-slopes={v.slopes} data-linear={v.linear}
     style={{'--mx-w':(110+k*112)+'px','--mx-h':(57+k*75)+'px'}}
     onKeyDown={e=>{if(e.key==='Escape' && panel){e.stopPropagation();close();}}}
-    onContextMenu={e=>{if(e.target.closest('.xp-area')){e.preventDefault(); show('options');}}}>
+    >
     <style>{style+matrixStyle}</style>
-    <div className="xp-row">
-      <div className="xp-title">Scatter Plot Matrix</div>
-      <div className="xp-file">{data.name}</div>
-      <span className="xp-count">{selected.length} / {data.keys.length} selected</span>
-      <button onClick={()=>show(panel==='options'?'':'options')} aria-haspopup="dialog">Options ▾</button>
-      <button onClick={onClose} aria-label="Close plot">Close</button>
-    </div>
     {!ready?<div className="xp-empty">Choose a layer with at least two numeric variables.</div>:<>
-      <div className="xp-row xp-controls">
-        <button onClick={choose}>Add/Remove Variables…</button>
-        <select aria-label="Data" value={v.standard?'standard':'raw'} onChange={e=>set('standard',e.target.value==='standard')}>
-          <option value="raw">Original Data</option><option value="standard">Standardized Data</option>
-        </select>
-        {[['linear','Linear'],['lowess','LOWESS'],['regimes','Regimes Regression']].map(([id,label])=>
-          <label key={id}><input type="checkbox" checked={v[id]} onChange={()=>set(id,!v[id])}/>{label}</label>)}
-        <button data-estimates110 aria-pressed={details} onClick={()=>expand(!details)}>Estimates</button>
-      </div>
       {error && <div role="alert">{error}</div>}
       <div className="mx-board">
         <Plot {...{data,selected,onSelect,onPreview,onCancel,exportPlot}} options={geometry}
@@ -351,7 +341,6 @@ export function Matrix19({view,record,data,selected=[],onSelect,onPreview,onCanc
       </div>
       {panel==='variables' && <Variables fields={fields} include={draft} update={update}
         {...{limit,close}} apply={()=>{commit(draft);close();}}/>}
-      {panel==='options' && <Settings {...{v,set,choose,save,close}}/>}
     </>}
-  </section>;
+  </WindowFrame>;
 }

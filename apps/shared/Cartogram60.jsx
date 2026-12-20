@@ -1,3 +1,4 @@
+import {WindowFrame} from './WindowFrame.jsx';
 import {LinkedStat} from './MapWindow.jsx';
 import React,{useState,useMemo,useLayoutEffect,useRef} from 'react';
 import {circleLayout} from './statmaps19.mjs';
@@ -27,21 +28,6 @@ function Improve60({ms,start,disabled}){
       </button>;
     })}</div>
   </div>;
-}
-
-function Menu60({close,controls,compare,toggle,save,styles,color,change}){
-  const dialog=useRef(null);
-  useLayoutEffect(()=>{const el=dialog.current;el.showModal();return ()=>el.close()},[]);
-  return <dialog className="cart-menu" ref={dialog} aria-label="Cartogram options" onCancel={close}>
-    <strong>Improve Cartogram</strong>
-    <Improve60 {...controls} start={(...args)=>{close();controls.start(...args)}}/>
-    <label>Change Current Map Type<select data-cart-type="" value={color} onChange={e=>{close();change(e.target.value)}}>
-      {styles}
-    </select></label>
-    <button data-compare-cart="" onClick={()=>{close();toggle()}}>{compare?'Hide':'Show'} linked map</button>
-    <button data-save-cart="" onClick={()=>{close();save()}}>Save Categories</button>
-    <button onClick={close}>Close</button>
-  </dialog>;
 }
 
 function CartSave({data,meta,query,cancel}){
@@ -174,17 +160,29 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
     <option key={value} value={value} disabled={value==='unique'&&!meta.integer.length}>{name}</option>);
   const key=JSON.stringify([spec.size,spec.color,spec.style,spec.k,data?.color.legend.length]);
   const panel={keys:meta.keys,links,selected,style:data?.color,sharedColors:[colors,tint]};
-  const popup=()=>{if(!busy&&data)show('menu')};
-  return <div className="stat-view" data-study="cartogram" data-count={selected.size} data-revision={state.rev}>
+  const [settings,toggleSettings]=useState(false);
+  const compact=!!data&&!busy&&!error&&!settings;
+  const tools={busy,actions:<>
+    <button onClick={()=>toggleSettings(true)}>Circle Size and Color…</button>
+    <button data-save-cart="" onClick={()=>show('save')}>Save Categories…</button>
+    <button data-compare-cart="" onClick={toggle}>{compare?'Hide':'Show'} linked map</button>
+    <hr/>
+  </>,pages:{
+    'Classification Themes':<label>Map type<select data-cart-type="" value={spec.style}
+      onChange={e=>change({style:e.target.value})}>{styleOptions}</select></label>,
+    'Improve Cartogram':<Improve60 {...controls}/>
+  }};
+  return <div className="stat-view" data-compact={compact} data-study="cartogram" data-count={selected.size} data-revision={state.rev}>
     <style>{sharedStyle+css}</style>
-    <section className="cart60-grid" onContextMenu={e=>{e.preventDefault();popup()}} tabIndex={0}
-      onKeyDown={e=>{if(e.key==='ContextMenu'||(e.key==='F10'&&e.shiftKey)){e.preventDefault();popup()}}}>
-      {data?<Panel key={key} title={spec.size+' · '+spec.color} values={data.size} {...panel} layout={layout}/>:
+    <section className="cart60-grid">
+      {data?<Panel key={key} title={spec.size+' · '+spec.color} values={data.size} {...panel} layout={layout} tools={tools}
+        settingsButton={<button className="map-settings" aria-expanded={!compact} disabled={!!busy}
+          onClick={()=>toggleSettings(compact)}>{compact?'Map settings':'Hide settings'}</button>}/>:
         <span role="status">{error?'Check map options.':'Preparing cartogram…'}</span>}
       {compare&&outline&&data&&<LinkedStat role="outline" title={spec.color} keys={meta.keys}
         style={data.color} layout={outline} colors={colors}/>}
     </section>
-    <aside>
+    <aside hidden={compact}>
       <h2>Cartogram</h2><small>{state.name} · {selected.size} selected</small>
       <fieldset disabled={!!busy}>
         {['size','color'].map((k,i)=><label key={k}>{i?'Circle Color':'Circle Size'}
@@ -216,8 +214,6 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
       {error&&<p role="alert">{error}</p>}
       <button style={{marginTop:12}} onClick={onClose}>Close</button>
     </aside>
-    {dialog==='menu'&&<Menu60 controls={controls} compare={compare} toggle={toggle} close={()=>show('')}
-      styles={styleOptions} color={spec.style} change={style=>change({style})} save={()=>show('save')}/>}
     {dialog==='save'&&<CartSave {...{data,meta,query}} cancel={()=>show('')}/>}
   </div>;
 }

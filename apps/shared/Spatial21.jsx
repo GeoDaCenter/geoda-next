@@ -1,4 +1,5 @@
 import {VariablePicker} from './VariablePicker.jsx';
+import {AnalysisFrame} from './WindowFrame.jsx';
 import React,{useState} from 'react';
 import {Repair111} from './Repair111.jsx';
 import {Features127} from './Features127.jsx';
@@ -135,7 +136,8 @@ export function Spatial21({kind,data,onBack,initial,run,selected,onClose,...link
   const indicatorOpts=Object.fromEntries(cols.filter(c=>data.columns[c].every(Number.isSafeInteger)).map(c=>[c,c]));
   const checked=['auto','manual'].includes(o.mode);
   const title=named?'Make Spatial':kind==='scmeans'?'SC K Means':'Spatial Clustering';
-  return <div className="region21" data-chapter="2.09">
+  return <AnalysisFrame heading={title} result={r} rows={data.keys.length}
+    {...{busy,error,onClose,selected}} onSelect={link.onSelect} className="region21" data-chapter="2.09">
     <style>{regionStyle}</style>
     <form onSubmit={compute}>
       <h2>{title} Settings</h2>
@@ -202,5 +204,5 @@ export function Spatial21({kind,data,onBack,initial,run,selected,onClose,...link
       {r?<RegionResults key={r.axesComparison?axis:view} result={view?r.scaled:r.axesComparison?.[axis]??r} {...{data,selected,run,...link}} field={view?'scaled':o.mode==='repair'?'SCkm':'spatial'}/>:
         <p>{named?'Choose a saved cluster field and the variables used to assess fit.':'Compare attributes, projected centroids and spatial weighting. Run Make Spatial to connect separate components.'}</p>}
     </article>
-  </div>;
+  </AnalysisFrame>;
 }

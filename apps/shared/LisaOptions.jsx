@@ -9,7 +9,7 @@ export function ShapeOptions({shape,setShape}){
   </>;
 }
 
-export function useLisaMenu(disabled=false,id){
+export function useWindowMenu(disabled=false,id,props){
   const [menu,setMenu]=React.useState(null);
   const optionsButton=useRef(null);
   function dismiss(focus=false){
@@ -25,15 +25,15 @@ export function useLisaMenu(disabled=false,id){
     e.preventDefault();
     setMenu({page:'main',x:e.clientX||undefined,y:e.clientY||undefined});
   }
-  const trigger=<button id={id} ref={optionsButton} className="lisa-trigger" data-lisa-trigger=""
+  const trigger=<button {...props} id={id} ref={optionsButton} className="lisa-trigger" data-lisa-trigger=""
     aria-expanded={!!menu&&menu.page!=='overlap'} disabled={disabled}
-    title="Map options · Right-click the map or press Shift+F10" onClick={()=>toggleMenu('main')}>Options</button>;
+    title="Right-click the result or press Shift+F10" onClick={()=>toggleMenu('main')}>Options</button>;
   return {menu,setMenu,dismiss,toggleMenu,openMapMenu,trigger};
 }
 
 // One command surface for the Options button, keyboard and map context click.
 // Subpages replace the list so they also fit the narrowest floating window.
-export function LisaMenu({anchor,close,children}){
+export function WindowMenu({anchor,close,children}){
   const ref=useRef(null);
   useLayoutEffect(()=>{
     if(!anchor)return;
@@ -84,39 +84,40 @@ export function LisaMenu({anchor,close,children}){
     const next=e.key==='Home'?0:e.key==='End'?items.length-1:e.key==='ArrowDown'?i+1:i<=0?items.length-1:i-1;
     items[next%items.length]?.focus();
   }
-  return <div ref={ref} hidden={!anchor} className="lisa-actions" role="group" aria-label="Map options" tabIndex={-1}
-    onKeyDown={move} onClick={e=>{if(e.target.closest('button:not([data-submenu])'))close()}}>
+  return <div ref={ref} hidden={!anchor} className="lisa-actions" role="group" aria-label="Window options" tabIndex={-1}
+    onKeyDown={move} onClick={e=>{if(e.target.closest('button:not([data-submenu],[data-stay])'))close()}}>
     {children}
   </div>;
 }
 
+export {useWindowMenu as useLisaMenu,WindowMenu as LisaMenu};
 export const menuStyle=`
 .lisa-root [hidden]{display:none!important}
-.lisa-root .lisa-bar{display:flex;gap:7px;align-items:center;flex:none;background:white;border-bottom:1px solid #dbe5ea;padding:7px 10px 7px 14px}
-.lisa-root .lisa-bar h3{margin:0 auto 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;letter-spacing:-.1px}
-.lisa-root .lisa-bar :is(select,button){font-size:12px;font-weight:500;max-width:145px;padding:4px 9px;white-space:nowrap}
-.lisa-root .lisa-bar button{display:inline-flex;align-items:center;gap:6px}
-.lisa-root .lisa-bar button[aria-expanded=true]{background:#edf8f6;border-color:#58a89f;color:#075951}
-.lisa-root .lisa-bar .lisa-trigger{background:#f6f9fb}
-.lisa-root .lisa-bar .lisa-trigger:after{content:"";width:5px;height:5px;border-right:1.5px solid;border-bottom:1.5px solid;transform:translateY(-1px) rotate(45deg);margin-left:2px}
-.lisa-root .lisa-actions{position:absolute;z-index:12;max-height:calc(100% - 12px);overflow:auto;overscroll-behavior:contain;width:min(258px,96%);background:white;border:1px solid #c9d6df;border-radius:10px;padding:5px;box-shadow:0 10px 32px #12304c29,0 2px 5px #12304c0c;outline:none}
-.lisa-root .lisa-actions hr{border:0;border-top:1px solid #e1e9ed;margin:4px 6px}
-.lisa-root .lisa-actions button,.lisa-root .lisa-actions label{width:100%;min-height:30px;max-width:none;font:500 12.5px system-ui;display:flex;justify-content:flex-start;gap:8px;align-items:center;text-align:left;border:0;padding:5px 10px;border-radius:5px}
-.lisa-root .lisa-actions button:is(:hover,:focus-visible):enabled{background:#e7f4f2;color:#075e57}
-.lisa-root .lisa-actions button:disabled{opacity:.45}
-.lisa-root .lisa-actions button>:is(small,strong){margin-left:auto;font-size:12px;color:#587086;font-variant-numeric:tabular-nums}
-.lisa-root .lisa-actions button strong{color:#00756e}
-.lisa-root .lisa-actions button[data-submenu]:not([data-back]):after{content:"›";font-size:18px;line-height:12px;margin-left:auto;color:#5b7489}
-.lisa-root .lisa-actions button[data-back]{font-weight:650;color:#087068}
-.lisa-root .lisa-actions button[aria-pressed=true]:before{content:"✓";color:inherit}
-.lisa-root .lisa-actions .lm-pair{display:block;padding:0;border:0}
-.lisa-root .lisa-actions .lm-pair select{width:100%;max-width:none}
-.lisa-root .lisa-actions .aside{display:block;padding:5px 10px;color:#5c7183;line-height:1.45}
-.lisa-root .lisa-actions label select{margin-left:auto;max-width:134px}
-.lisa-root .lisa-actions label>input{accent-color:#00756e}
-.lisa-root .lisa-actions .lm-pair .actions{display:block}
-.lisa-root .lisa-actions .lm-pair button{white-space:normal}
-.lisa-root .lisa-actions .lm-pair button strong{margin-left:auto}
+:is(.lisa-root,.study-tools) .lisa-bar{display:flex;gap:7px;align-items:center;flex:none;background:white;border-bottom:1px solid #dbe5ea;padding:7px 10px 7px 14px}
+:is(.lisa-root,.study-tools) .lisa-bar h3{margin:0 auto 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;letter-spacing:-.1px}
+:is(.lisa-root,.study-tools) .lisa-bar :is(select,button){font-size:12px;font-weight:500;max-width:145px;padding:4px 9px;white-space:nowrap}
+:is(.lisa-root,.study-tools) .lisa-bar button{display:inline-flex;align-items:center;gap:6px}
+:is(.lisa-root,.study-tools) .lisa-bar button[aria-expanded=true]{background:#edf8f6;border-color:#58a89f;color:#075951}
+:is(.lisa-root,.study-tools) .lisa-bar .lisa-trigger{background:#f6f9fb}
+:is(.lisa-root,.study-tools) .lisa-bar .lisa-trigger:after{content:"";width:5px;height:5px;border-right:1.5px solid;border-bottom:1.5px solid;transform:translateY(-1px) rotate(45deg);margin-left:2px}
+:is(.lisa-root,.study-tools) .lisa-actions{position:absolute;z-index:12;max-height:calc(100% - 12px);overflow:auto;overscroll-behavior:contain;width:min(258px,96%);background:white;border:1px solid #c9d6df;border-radius:10px;padding:5px;box-shadow:0 10px 32px #12304c29,0 2px 5px #12304c0c;outline:none}
+:is(.lisa-root,.study-tools) .lisa-actions hr{border:0;border-top:1px solid #e1e9ed;margin:4px 6px}
+:is(.lisa-root,.study-tools) .lisa-actions button,:is(.lisa-root,.study-tools) .lisa-actions label{width:100%;min-height:30px;max-width:none;font:500 12.5px system-ui;display:flex;justify-content:flex-start;gap:8px;align-items:center;text-align:left;border:0;padding:5px 10px;border-radius:5px}
+:is(.lisa-root,.study-tools) .lisa-actions button:is(:hover,:focus-visible):enabled{background:#e7f4f2;color:#075e57}
+:is(.lisa-root,.study-tools) .lisa-actions button:disabled{opacity:.45}
+:is(.lisa-root,.study-tools) .lisa-actions button>:is(small,strong){margin-left:auto;font-size:12px;color:#587086;font-variant-numeric:tabular-nums}
+:is(.lisa-root,.study-tools) .lisa-actions button strong{color:#00756e}
+:is(.lisa-root,.study-tools) .lisa-actions button[data-submenu]:not([data-back]):after{content:"›";font-size:18px;line-height:12px;margin-left:auto;color:#5b7489}
+:is(.lisa-root,.study-tools) .lisa-actions button[data-back]{font-weight:650;color:#087068}
+:is(.lisa-root,.study-tools) .lisa-actions button[aria-pressed=true]:before{content:"✓";color:inherit}
+:is(.lisa-root,.study-tools) .lisa-actions .lm-pair{display:block;padding:0;border:0}
+:is(.lisa-root,.study-tools) .lisa-actions .lm-pair select{width:100%;max-width:none}
+:is(.lisa-root,.study-tools) .lisa-actions .aside{display:block;padding:5px 10px;color:#5c7183;line-height:1.45}
+:is(.lisa-root,.study-tools) .lisa-actions label select{margin-left:auto;max-width:134px}
+:is(.lisa-root,.study-tools) .lisa-actions label>input{accent-color:#00756e}
+:is(.lisa-root,.study-tools) .lisa-actions .lm-pair .actions{display:block}
+:is(.lisa-root,.study-tools) .lisa-actions .lm-pair button{white-space:normal}
+:is(.lisa-root,.study-tools) .lisa-actions .lm-pair button strong{margin-left:auto}
 .lisa-root .lisa-setup{background:#f7fafc;flex:none;border-bottom:1px solid #dae3ea}
 .lisa-root .lisa-setup .xp-row{border:0}
 .lisa-root .lisa-setup footer{display:flex;align-items:center;gap:8px;padding:0 14px 10px}
@@ -124,11 +125,11 @@ export const menuStyle=`
 .lisa-root .lisa-setup footer button:last-child{margin-left:auto}
 .lisa-root[data-lisa-results]>.lisa-popup{position:absolute;top:46px;right:8px;bottom:auto;max-height:calc(100% - 55px);margin:0;padding:5px 4px 12px}
 .lisa-root[data-linked-lisa] .lisa-panel>h3{display:none}
-.lisa-root .lisa-bar #lisa26-filter{width:113px}
+:is(.lisa-root,.study-tools) .lisa-bar #lisa26-filter{width:113px}
 .lisa-root[data-lisa-results] .lm-colors{top:6px}
 .lisa-root .lisa-summary{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#f5f8fa;border-top:1px solid #dae4e9;padding:5px 12px;font-size:11.5px;color:#486278}
 .lisa-root .lisa-summary b{color:#22556a;font-weight:600}
 .lisa-root .lisa-summary span:last-child{margin-left:auto}
 .lisa-root[data-lisa-results] .lm-status{position:absolute;bottom:4px;right:4px;pointer-events:none;border:1px solid #dae4e9;background:#fffffff5;border-radius:5px}
-.lisa-root .lisa-actions button[aria-pressed=true]:not(:hover){background:#e3f3ef;color:#005f55}
+:is(.lisa-root,.study-tools) .lisa-actions button[aria-pressed=true]:not(:hover){background:#e3f3ef;color:#005f55}
 `;

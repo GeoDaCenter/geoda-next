@@ -1,4 +1,5 @@
 import {autoRestore} from './view-state.cjs';
+import {AnalysisFrame} from './WindowFrame.jsx';
 import React,{useState,useMemo,useEffect} from 'react';
 import {scoreMap, ScoreLegend, ZoomTree} from './Scores78.jsx';
 import {Hierarchy56} from './Hierarchy56.jsx';
@@ -196,13 +197,12 @@ function Condensed({result:r,selected,onSelect}){
   </details>;
 }
 
-export function DensityResults({view,record,data,result:r,o,fields,run,selected,onSelect,onPreview,onCancel,recut,recompute}){
+export function DensityResults({menu,popup,view,record,data,result:r,o,fields,run,selected,onSelect,onPreview,onCancel,recut,recompute}){
   const [panel,choosePanel]=useState(view?.options.panel??'all');
   const [layer,switchLayer]=useState(view?.options.layer??'cluster'),[color,tint]=useState(view?.options.color??(o.method==='heat'?'#111111':'#1262d8')),[show,setShow]=useState(view?.options.show??true);
   const [opacity,alpha]=useState(view?.options.opacity??.05),[graph,setGraph]=useState(view?.options.graph??false);
   const active=new Set(selected),link={selected:active,onSelect,onPreview,onCancel};
   const heat=o.method==='heat',hdb=o.method==='hdbscan';
-  const [menu,popup]=useState(false);
   const [settings,configure]=useState({single:view?.options.single??false,top:view?.options.top??false,
     stroke:view?.options.stroke??null,core:hdb?view?.options.coreField??'':'',
     group:view?.options.group??'',radius:view?.options.heatRadius??null});
@@ -268,7 +268,7 @@ export function DensityResults({view,record,data,result:r,o,fields,run,selected,
     {menu&&<HeatMenu51 {...{data,heat,recompute,layer,opacity,alpha,show,setShow,color,
       coreField:heat?o.coreField:settings.core,uniform:heat?r.radius:settings.radius??r.bandwidth,clustered:!heat||!!group}}
       activate={()=>switchLayer('core')} onClose={()=>popup(false)} setColor={tint} update={configure} style={settings}/>}
-    <div className="d30-maps" onContextMenu={eligible?e=>{e.preventDefault();popup(true)}:undefined}>
+    <div className="d30-maps" onContextMenu={eligible?e=>{e.preventDefault();e.stopPropagation();popup(true)}:undefined}>
       {db&&<div className="d30-legend d30-choices" aria-label="DBScan Cluster Map legend">
         <strong>DBScan Cluster Map ({r.groups.length} {r.groups.length===1?'cluster':'clusters'})</strong>
         {o.method==='dbscan'&&<select aria-label="Display clusters or roles" value={roleView?'role':'cluster'} onChange={e=>showRoles(e.target.value==='role')}>
@@ -314,6 +314,7 @@ export function DensityResults({view,record,data,result:r,o,fields,run,selected,
 
 export function Density30({view,record,kind,data,run,onClose,selected,...link}){
   const heat=kind==='heat30',hdb=kind==='hdbscan30',bank=isBanks(data),cols=Object.keys(data.columns),n=data.keys.length;
+  const [menu,popup]=useState(false);
   const projected=useMemo(()=>zone(data),[data.geometry]);
   const xy=['X','Y'].every(k=>Object.hasOwn(data.columns,k));
   const [o,set]=useState(()=>({...densitySettings(kind,data),epsg:projected,...view?.options}));
@@ -335,7 +336,16 @@ export function Density30({view,record,kind,data,run,onClose,selected,...link}){
     else fail('Review the restored fields and press Run to recompute.');
   },[]);
   const check=(key,text)=><label><input type="checkbox" checked={o[key]} onChange={e=>patch({[key]:e.target.checked})}/> {text}</label>;
-  return <div className="region21"><style>{style}</style>
+  return <AnalysisFrame heading={heat?'Heat Map':hdb?'HDBSCAN':methods[o.method]} result={result} settingsLabel={heat?'Bandwidth':'Parameters'} rows={data.keys.length}
+    actions={<>
+      {(heat||hdb&&result?.points[0].length===2)&&<button onClick={()=>popup(true)}>Heat Map…</button>}
+      <button onClick={e=>{
+        const save=e.currentTarget.closest('.study-frame').querySelector('.d30-save');
+        save.open=true;
+        save.querySelector('input')?.focus();
+      }}>Save Results to Table…</button>
+    </>}
+    {...{busy,error,onClose,selected}} onSelect={link.onSelect} className="region21"><style>{style}</style>
     <form onSubmit={e=>{e.preventDefault();submit(o);}}><h2>{heat?'Heat Map Bandwidth Setup':hdb?'HDBSCAN Clustering Settings':'DBScan Clustering Settings'}</h2>
       <fieldset disabled={busy}>
         {!heat&&!hdb&&select('method','Method',{dbscan:methods.dbscan,star:methods.star})}
@@ -388,9 +398,9 @@ export function Density30({view,record,kind,data,run,onClose,selected,...link}){
     </form>
     <article><div className="top21"><strong>{n} observations · {selected.length} selected</strong>
       <button onClick={()=>link.onSelect([],'replace')}>Clear selection</button></div>
-      {result?<DensityResults {...{view,record,data,o,fields,result,selected,run,...link}} recut={radius=>submit({...o,radius})} recompute={patch=>submit({...o,...patch})}/>:
+      {result?<DensityResults {...{menu,popup,view,record,data,o,fields,result,selected,run,...link}} recut={radius=>submit({...o,radius})} recompute={patch=>submit({...o,...patch})}/>:
         <p>{heat?'Uniform circles use the same units as the coordinates. Select a core distance field to vary the radius by observation.':
           'Run to inspect the clusters. Select a legend class or brush the points to update linked views.'}</p>}
     </article>
-  </div>;
+  </AnalysisFrame>;
 }

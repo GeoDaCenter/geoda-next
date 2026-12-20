@@ -1,3 +1,4 @@
+import {WindowFrame} from './WindowFrame.jsx';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {randomSeed128} from './preferences128.mjs';
 import {useSeed128} from './useSeed128.js';
@@ -136,6 +137,7 @@ export function Moran23({kind,data,time,activeWeights,weightNames=[],selected,on
   const [name,pick]=useState(activeWeights||'');
   const [settings,set]=useState(defaults);
   const [popup,open]=useState('');
+  const [editing,edit]=useState(false);
   const [error,warn]=useState('');
   const [busy,wait]=useState(false);
   const [result,accept]=useState(null);
@@ -178,6 +180,7 @@ export function Moran23({kind,data,time,activeWeights,weightNames=[],selected,on
     warn('');open(view===popup?'':view);
   }
   function go(){
+    edit(false);
     warn('');accept(null);setRandom(null);analyze(null);open('');submit(revision+1);
   }
   useEffect(()=>{
@@ -253,20 +256,50 @@ export function Moran23({kind,data,time,activeWeights,weightNames=[],selected,on
       onBlur={e=>{e.target.value=settings[k];}}/></label>;
   }
   function savePopup(){nameField(['MORAN_STD','MORAN_LAG',...(result?.save?[result.save[0]]:[])]);show('Save Results');}
-  return <section className="xp-root mor-root" onKeyDown={e=>{
-    if(e.key==='Escape'&&popup){e.stopPropagation();open('');}
-  }} onContextMenu={e=>{if(result){e.preventDefault();open('Options');}}}>
-    <style>{style+css}</style>
-    <div className="xp-row">
-      <b className="xp-title">{commands.Space[kind]}</b>
-      <span className="xp-count">{selected.length} / {data.keys.length} selected</span>
+  const variables=<button aria-expanded={editing} onClick={()=>edit(!editing)}>Variables &amp; Weights…</button>;
+  return <WindowFrame as="section" className="xp-root mor-root"
+    heading={commands.Space[kind]+' · '+fields.join(' × ')} optionId="moran23-options"
+    locked={!result||busy||!!popup} count={selected.length} onClose={onClose}
+    shortcuts={result&&variables}
+    actions={<>
+      {variables}
       <button id="moran23-random" disabled={!result||busy} onClick={()=>show('Randomization')}>Randomization…</button>
       {uni&&<button id="analytical34" disabled={!result||busy} onClick={analytical}>Analytical Inference…</button>}
       <button id="moran23-save" disabled={!result||busy} onClick={savePopup}>Save Results…</button>
-      <button id="moran23-options" disabled={!result||busy} onClick={()=>show('Options')}>Options</button>
-      <button onClick={onClose}>Close</button>
-    </div>
-    <fieldset className="xp-row xp-controls" style={{margin:0,border:'none'}} disabled={busy}>
+      <hr/>
+        {kind==='moranEB'&&<button id="rates132" disabled={busy} onClick={()=>show('Compare Rates')}>Compare Rates…</button>}
+        {kind==='moranDiff'&&<button id="periods76" disabled={busy} onClick={()=>show('Compare Periods')}>Compare Periods…</button>}
+    </>}
+    pages={{
+      'Selection Shape':<>
+          {['rectangle','circle','line'].map(shape=><button key={shape} aria-pressed={settings.shape===shape}
+            onClick={()=>update({shape})}>{shape[0].toUpperCase()+shape.slice(1)}</button>)}
+      </>,
+      View:<>
+        {toggle('regimes','Regimes Regression')}
+        {regimes&&toggle('dynamic','Dynamic weights')}
+          {toggle('origin','Axes Through Origin')}
+          {toggle('fixed','Fixed Aspect Ratio Mode')}{number('digits','Display Precision',0,10)}{number('axisDigits','Axis Precision',0,8)}
+          {result&&<output>{result.full.n} observations · {data.keys.length-result.full.n} missing or isolated</output>}
+      </>,
+      Smoother:<>
+        {toggle('linear','Linear Smoother')}
+        {toggle('lowess','LOWESS')}
+        <details><summary>Edit LOWESS Parameters</summary>
+          {number('span','Bandwidth',.01,1,.01)}{number('iterations','Iterations',0,10)}{number('delta','Delta Factor',.01,1,.01)}
+        </details>
+      </>,
+      'Save & Export':<>
+          <button disabled={!selected.length} onClick={()=>action('selection')}>Save Selection</button>
+          <button onClick={()=>action('copy')}>Copy Image to Clipboard</button>
+          <button onClick={()=>action('export')}>Save Image As…</button>
+      </>
+    }}
+    onKeyDown={e=>{
+    if(e.key==='Escape'&&popup){e.stopPropagation();open('');}
+    }}>
+    <style>{style+css}</style>
+    <fieldset className="xp-row xp-controls" style={{margin:0,border:'none',display:result&&!editing?'none':undefined}} disabled={busy}>
       <legend>Variable Settings</legend>
       {uni?<Variable data={data} time={time} field={fields[0]} onChange={change}/>:
         <Moran24 {...{data,time,kind,fields}} onChange={change}/>}
@@ -281,13 +314,6 @@ export function Moran23({kind,data,time,activeWeights,weightNames=[],selected,on
     </fieldset>
     {error&&!popup&&<div role="alert">{error}</div>}
     {result?<>
-      <div className="xp-row">
-        {toggle('regimes','Regimes Regression')}
-        {regimes&&toggle('dynamic','Dynamic weights')}
-        {toggle('lowess','LOWESS')}
-        {lowess&&result.full.curve?.length>0&&<span data-curve={result.full.curve.filter(Number.isFinite).length}>Bandwidth {span.toFixed(2)} · {iterations} iterations</span>}
-        <small>{result.full.n} observations · {data.keys.length-result.full.n} missing or isolated</small>
-      </div>
       {regimes&&<div style={{height:70,flexShrink:0,overflow:'auto'}}>
         {result.boundary?<Boundary72 boundary={result.boundary} {...{dynamic,onSelect}} mode={modes}/>:
           <div className="xp-row">Brush to compare selected and unselected observations.</div>}
@@ -304,8 +330,6 @@ export function Moran23({kind,data,time,activeWeights,weightNames=[],selected,on
             {label} · {slots.length}
           </button>;
         })}
-        {kind==='moranEB'&&<button id="rates132" disabled={busy} onClick={()=>show('Compare Rates')}>Compare Rates…</button>}
-        {kind==='moranDiff'&&<button id="periods76" disabled={busy} onClick={()=>show('Compare Periods')}>Compare Periods…</button>}
         {kind==='moranBi'&&<Serial24 {...{data,fields,result,selected,onSelect,onPreview,onCancel,name,random}} run={schedule}/>}
       </div>
     </>:<div className="xp-empty">{revision&&!error?'Computing…':'Choose variables and weights, then click OK. Use Tools → Weights Manager for other neighbor definitions.'}</div>}
@@ -319,28 +343,6 @@ export function Moran23({kind,data,time,activeWeights,weightNames=[],selected,on
         run={schedule} seed={periodSeed} permutations={random?.permutations??999}/>}
       {popup==='Analytical Inference'&&(busy?<p>Computing weight moments…</p>:
         <Inference34 value={analysis} keys={data.keys} select={(slots,e)=>onSelect(slots,modes(e))}/>)}
-      {popup==='Options'&&<>
-        <div className="xp-row"><b>Selection Shape</b>
-          {['rectangle','circle','line'].map(shape=><button key={shape} aria-pressed={settings.shape===shape}
-            onClick={()=>update({shape})}>{shape[0].toUpperCase()+shape.slice(1)}</button>)}
-        </div>
-        <div className="xp-row"><b>View</b>
-          <label><input type="checkbox" id="mor-regimes-option" checked={regimes}
-            onChange={e=>update({regimes:e.target.checked})}/>Regimes Regression</label>
-          {toggle('linear','Linear Smoother')}{toggle('origin','Axes Through Origin')}
-          {toggle('fixed','Fixed Aspect Ratio Mode')}{number('digits','Display Precision',0,10)}{number('axisDigits','Axis Precision',0,8)}
-        </div>
-        <div className="xp-row"><b>Edit LOWESS Parameters</b>
-          {number('span','Bandwidth',.01,1,.01)}{number('iterations','Iterations',0,10)}{number('delta','Delta Factor',.01,1,.01)}
-        </div>
-        <div className="xp-row">
-          {uni&&<button disabled={busy} onClick={analytical}>Analytical Inference…</button>}
-          <button onClick={()=>show('Randomization')}>Randomization…</button><button onClick={savePopup}>Save Results…</button>
-          <button disabled={!selected.length} onClick={()=>action('selection')}>Save Selection</button>
-          <button onClick={()=>action('copy')}>Copy Image to Clipboard</button>
-          <button onClick={()=>action('export')}>Save Image As…</button>
-        </div>
-      </>}
       {popup==='Save Results'&&<>
         {saveNames.map((field,i)=><div key={i} className="xp-row">
           <label>{['Standardized Data','Spatial Lag',result.save?.[0]][i]}
@@ -365,5 +367,5 @@ export function Moran23({kind,data,time,activeWeights,weightNames=[],selected,on
         {random&&uni&&<Interpret72 {...{result,random,alpha,level,kept}} update={keep}/>}
       </>}
     </div>}
-  </section>;
+  </WindowFrame>;
 }

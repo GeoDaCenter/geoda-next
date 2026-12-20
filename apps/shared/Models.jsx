@@ -1,3 +1,4 @@
+import {AnalysisFrame} from './WindowFrame.jsx';
 import advancedModels from './advanced-regression.json';
 import gmmModels from './gmm.json';
 import {autoRestore} from './view-state.cjs';
@@ -798,6 +799,21 @@ export function ClusterView({ data, result: r, selected, onSelect, onPreview, on
   );
 }
 
+function ReportSections({result,report}){
+  const links=result.labels
+    ? [['#model-chart','Cluster Map'],...(result.merges?.length?[['.md-tree','Dendrogram'],['.md-metrics','Summary']]:[])]
+    : [['#model-coefficients','Coefficients'],['#model-diagnostics','Diagnostics'],['#model-chart','Residual Plot']];
+  links.push(['#model-rows',result.labels?'Membership':'Pred. Val. and Res.']);
+  function jump(target){
+    const panel=report.current,section=panel?.querySelector(target);
+    if(section)panel.scrollTop+=section.getBoundingClientRect().top-panel.getBoundingClientRect().top-10;
+  }
+  return <div className="md-jump" aria-label="Results">
+    {links.map(([target,name])=><button key={target} onClick={()=>jump(target)}>{name}</button>)}
+    <button onClick={()=>{report.current.scrollTop=0}}>Back to Summary</button>
+  </div>;
+}
+
 function Output({ data, reportData, onRefit, selected, onSelect, changed, onPreview, onCancel, onCut, run, onReorder }) {
   const { result: r, config } = reportData;
   const [eqIndex,setEqIndex]=useState(0);
@@ -836,41 +852,6 @@ function Output({ data, reportData, onRefit, selected, onSelect, changed, onPrev
       {r.warnings?.map(note => <p key={note} className="md-notice">{note}</p>)}
       {methodNote(r) && <p className="md-notice">{methodNote(r)}</p>}
       {changed && <p className="md-notice">Inputs changed. Run to update these results.</p>}
-      <div className="md-jump" aria-label="Results">
-        {(r.labels
-          ? [['#model-chart', 'Clusters'], ...(r.merges?.length ? [['.md-tree', 'Dendrogram'],['.md-metrics','Summary']] : [])]
-          : [
-              ['#model-coefficients', 'Coefficients'],
-              ['#model-diagnostics', 'Diagnostics'],
-              ['#model-chart', 'Residual plot'],
-            ]
-        )
-          .concat([['#model-rows', r.labels ? 'Membership' : 'Pred. Val. and Res.']])
-          .map(([target, name]) => (
-            <button
-              type="button"
-              key={target}
-              onClick={(e) => {
-                const panel = e.currentTarget.closest('.md-report');
-                const dest = panel.querySelector(target);
-                if (dest)
-                  panel.scrollTop +=
-                    dest.getBoundingClientRect().top - panel.getBoundingClientRect().top - 64;
-              }}
-            >
-              {name}
-            </button>
-          ))}
-        <button
-          type="button"
-          aria-label="Back to summary"
-          onClick={(e) => {
-            e.currentTarget.closest('.md-report').scrollTop = 0;
-          }}
-        >
-          ↑
-        </button>
-      </div>
       {r.labels && !changed && <SaveHierarchy key={config.options?.linkage||config.model} {...{data,run}} result={r}/>}
       <Numbers result={r} />
       {['kmeans','kmedians'].includes(config.model) && config.options && <PartitionSummary keys={data.keys} result={r} {...{onSelect,selected,dot,onRefit}}/>}
@@ -1170,7 +1151,10 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
           Close
         </button>
       </header>
-      <div className="md-body">
+      <AnalysisFrame className="md-body" result={latest} rows={data.keys.length}
+        heading={reg?'Regression':heading(model,hierarchy)} {...{busy,error,selected,onSelect,onClose}}
+        actions={latest?.result.labels&&!changed&&<button onClick={()=>rhs.current?.querySelector('#hierarchy-field')?.focus()}>Save Clusters…</button>}
+        pages={{View:latest&&<ReportSections result={latest.result} report={rhs}/>}}>
         <form onSubmit={execute}>
           <fieldset disabled={busy}>
             <div className="md-options">
@@ -1565,7 +1549,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
             </>
           )}
         </div>
-      </div>
+      </AnalysisFrame>
     </div>
   );
 }
@@ -1608,10 +1592,6 @@ const styles = `
 .gdn-models h3{margin:18px 0 7px;font-size:13px;font-weight:650}
 .gdn-models p{margin:5px 0 12px;overflow-wrap:anywhere}
 .gdn-models p[role=alert],.gdn-models .md-notice{background:#fff4df;border-left:3px solid #c66919;padding:7px 10px;color:#844510}
-.gdn-models .md-jump{position:sticky;top:-15px;background:white;display:flex;gap:6px;flex-wrap:wrap;padding:7px 0;border-bottom:1px solid #dce8ee;z-index:2}
-.gdn-models .md-jump button{padding:4px 8px;border-color:#d2e6e8;background:#eff8f8;color:#075e60}
-.gdn-models .md-jump button:hover{background:#d4efec}
-.gdn-models .md-jump button:last-child{margin-left:auto}
 .gdn-models .md-metrics{display:flex;flex-wrap:wrap;gap:1px;background:#dce8ee;border:1px solid #dce8ee;border-radius:6px;overflow:hidden;margin:14px 0}
 .gdn-models .md-metrics div{flex:1 0 120px;min-width:max-content;padding:7px 10px;background:#f6fafc}
 .gdn-models dt{font-size:11px;color:#48697d}

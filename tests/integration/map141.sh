@@ -18,6 +18,10 @@ const assert=require("node:assert/strict");
 const dir=process.env.GEODA_RESULTS;
 const native=require(dir+"/native-visit141.json");
 assert.deepEqual(native,require(dir+"/web-visit141.json"));
+if(["menus","moreMenus"].includes(process.env.GEODA_LISA_MAP)){
+  console.log("Shared result menus",Object.keys(native));
+  process.exit(0);
+}
 if(process.env.GEODA_LISA_MAP==="windows"){
   console.log("Independent map windows and linked selections",native);
   process.exit(0);

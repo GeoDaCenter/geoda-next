@@ -1,3 +1,4 @@
+import {WindowFrame} from './WindowFrame.jsx';
 import React,{useEffect,useMemo,useState} from 'react';
 import {Moran24,initial24} from './Moran24.jsx';
 import {Plot,style} from './Explore.jsx';
@@ -230,7 +231,7 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
         const plan=action==='restore'?matchPlan(fields,saved):null;
         const params=plan?.match??{fields,geographic:config,distance,transform};
         const next=await run({model:'weights22',options:{action:'neighborMatch',params}});
-        set(next);
+        set(next);showSettings(false);
         if(plan?.geary&&plan.geary.permutations<=9999){
           setGeary(await run({model:'weights22',options:{action:'lisa',name:'',params:plan.geary}}));
         }
@@ -238,25 +239,35 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
       open('');
     }catch(e){warn(e.message)}finally{wait(false)}
   }
-  return <section className="xp-root nm-root" onContextMenu={e=>{
-    if(result&&!e.target.closest('input,select')){e.preventDefault();open('weights');}
-  }}>
-    <style>{style+css}</style>
-    <div className="xp-row"><b className="xp-title">Local Neighbor Match Test</b>
-      <span className="xp-count">{selected.length} / {data.keys.length} selected</span>
+  return <WindowFrame as="section" className="xp-root nm-root" heading="Local Neighbor Match Test"
+    count={selected.length} onClose={onClose} locked={busy||!result||!!panel}
+    shortcuts={<>
       {result&&<label>Linked map<select id="compare84" disabled={busy} value={compare?mode:'cardinality'} onChange={e=>changeMode(e.target.value)}>
           <option value="cardinality">None</option>
           <option value="selection">Current selection</option>
           <option value="field">Table variable</option>
           <option value="gearyMulti">Multivariate Local Geary</option>
         </select></label>}
-      {compare&&result&&<button id="neighbor28-settings" aria-expanded={settings}
+    </>}
+    actions={<>
+      {result&&<button id="neighbor28-settings" aria-expanded={settings}
         title={fields.join(', ')+' · '+config.k+'-NN'} onClick={()=>showSettings(!settings)}>Variables &amp; Weights</button>}
+        <button id="neighbor28-graphs" aria-pressed={graphs&&!compare} disabled={busy}
+          onClick={()=>changeMode(graphs?'cardinality':'graphs')}>Connectivity Graphs</button>
+      <hr/>
       <button id="neighbor28-save" disabled={!result||busy} onClick={()=>open(panel==='fields'?'':'fields')}>Save Results…</button>
-      <button id="neighbor28-weights" disabled={!result||busy} onClick={()=>open(panel==='weights'?'':'weights')}>Save Weights…</button>
-      <button onClick={onClose}>Close</button>
-    </div>
-    <fieldset className="xp-row xp-controls" disabled={busy} style={compare&&result&&!settings?{display:'none'}:undefined}>
+      <button id="neighbor28-weights" disabled={!result||busy} onClick={()=>open(panel==='weights'?'':'weights')}>Save Local Match Weights…</button>
+    </>}
+    pages={{
+      'Select by Probability':result&&<>
+        <label>Probability ≤<input min={0} max={1} step="any" type="number" value={cutoff} onChange={e=>filter(e.target.value)}/></label>
+        <button id="neighbor28-select" disabled={!validCut}
+          onClick={e=>onSelect(sites.all,modes(e))}>Select</button>
+        <small>Exact probability of this overlap · No probability is reported for zero matches.</small>
+      </>
+    }}>
+    <style>{style+css}</style>
+    <fieldset className="xp-row xp-controls" disabled={busy} style={result&&!settings?{display:'none'}:undefined}>
       <Variables28 {...{fields,kind,data,time}} onChange={v=>{clear();choose(v)}}/>
       <Knn28 config={config} change={v=>{clear();configure(v)}}/>
       <label>Variable Distance Function<select id="neighbor28-distance" value={distance} onChange={e=>{clear();metric(e.target.value)}}>
@@ -283,8 +294,6 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
         {groups.map(([n,slots])=><button key={n} data-match-card={n} onClick={e=>onSelect(slots,modes(e))}>
           <i className="nm-key" style={{background:swatch(n)}}/>{n||'No Match'} ({slots.length}) {n>0?'· p = '+result.p[slots[0]].toPrecision(4):''}
         </button>)}
-        <button id="neighbor28-graphs" aria-pressed={graphs&&!compare} disabled={busy}
-          onClick={()=>changeMode(graphs?'cardinality':'graphs')}>Connectivity Graphs</button>
       </div>
       {mode==='selection'&&<div className="xp-row">
         <button id="pin84" disabled={busy||!selected.length||selected.length>1000} onClick={snapshot}>Use current selection ({selected.length})</button>
@@ -310,12 +319,6 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
             title:network==='spatial'?'Geographic neighbors':'Attribute neighbors',keys:data.keys,geo,result}}/>)}
       </div>:<Match84 key={mode} MapPanel={MatchMap} setGeary={acceptGeary} geary={isGeary?geary:null}
         {...{isGeary,saved,sites,view,adjust,correct,config,run,cutoff,busy,wait,warn,fields,transform,distance,data,result,geo,selected,onSelect,onPreview,onCancel}}/>}
-      <div className="xp-row">
-        <label>Probability ≤<input min={0} max={1} step="any" type="number" value={cutoff} onChange={e=>filter(e.target.value)}/></label>
-        <button id="neighbor28-select" disabled={!validCut}
-          onClick={e=>onSelect(sites.all,modes(e))}>Select</button>
-        <small>Exact probability of this overlap · No probability is reported for zero matches.</small>
-      </div>
     </>:<div className="xp-empty">Choose variables and geographic neighbors, then click OK.</div>}
-  </section>;
+  </WindowFrame>;
 }
