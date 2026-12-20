@@ -29,7 +29,7 @@ pub struct Spec {
 
 impl Spec {
     pub fn parse(v: Value) -> Result<Self, String> {
-        if matches!(v["model"].as_str(), Some("slx" | "tsls" | "gm_lag")) {
+        if v["model"].as_str().is_some_and(crate::regression::extended) {
             if let Some(key) = v.as_object().unwrap().keys().find(|k| !matches!(k.as_str(),"model"|"x"|"y"|"weights"|"options")) {
                 return Err(format!("Unknown regression field {key}. Put model settings under options"));
             }
@@ -131,7 +131,7 @@ impl Spec {
                 self.k.ok_or("Specify the number of clusters")?,
                 self.seed.unwrap_or(12345),
             ),
-            "ols" | "lag" | "error" | "slx" | "tsls" | "gm_lag" => {
+            m if matches!(m, "ols" | "lag" | "error") || crate::regression::extended(m) => {
                 let w;
                 let weights = match self.weights.as_deref().unwrap_or("none") {
                     "none" => None,

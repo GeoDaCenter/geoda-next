@@ -1,3 +1,4 @@
+const gmmModels = require('../../apps/shared/gmm.json');
 const { createHash } = require('node:crypto');
 const { Menu } = require('electron');
 const fs = require('node:fs'),
@@ -141,11 +142,11 @@ module.exports = async ({
     );
     report.windows.push(win.id);
     const models =
-      kind === 'regression' ? ['ols', 'lag', 'slx', 'tsls', 'gm_lag', 'error'] : ['ward', 'kmeans'].includes(kind) ? [kind] : [];
+      kind === 'regression' ? ['ols', 'lag', 'slx', 'tsls', 'gm_lag', ...Object.keys(gmmModels), 'tsls_white', 'gm_lag_white', 'tsls_hac', 'gm_lag_hac', 'error'] : ['ward', 'kmeans'].includes(kind) ? [kind] : [];
     for (const model of models) {
       const start = studyResults.length;
       // Keep the original classroom witness independent of the new estimators.
-      const extra = ['slx', 'tsls', 'gm_lag'].includes(model);
+      const extra = kind === 'regression' && !['ols', 'lag', 'error'].includes(model);
       const lessons = extra ? (report.phase2 ??= {}) : teaching.lessons;
       lessons[model] = await inspect(win, kind, 'run', model);
       assert.equal(studyResults.length, start + 1);

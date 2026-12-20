@@ -1,0 +1,11 @@
+{
+  "gm_error": "GMM Error",
+  "gm_error_hom": "GMM Error · Homoskedastic",
+  "gm_error_het": "GMM Error · Heteroskedastic",
+  "gm_endog_error": "GMM Error with endogenous variables",
+  "gm_endog_error_hom": "GMM Endogenous Error · Homoskedastic",
+  "gm_endog_error_het": "GMM Endogenous Error · Heteroskedastic",
+  "gm_combo": "GMM Lag + Error (SARAR)",
+  "gm_combo_hom": "GMM Lag + Error · Homoskedastic",
+  "gm_combo_het": "GMM Lag + Error · Heteroskedastic"
+}

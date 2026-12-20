@@ -215,12 +215,18 @@ def clustering(result, method, values):
                 matchingPairs=math.comb(N, 2))
 
 
-def verify_phase2(host, values):
+def verify_extensions(host, values):
     references = json.loads((REF / "spreg-phase2.json").read_bytes())["samples"]["Chicago"]
-    limits = json.loads((REF / "regression-tolerances.json").read_bytes())["phase2"]
+    extended = json.loads((REF / "spreg-gmm.json").read_bytes())["samples"]["Chicago"]
+    require(extended["sha256"] == OLD["sha256"], "GMM sample")
+    tolerances = json.loads((REF / "regression-tolerances.json").read_bytes())
     require(references["sha256"] == OLD["sha256"], "Phase 2 sample")
-    for model in ("slx", "tsls", "gm_lag"):
-        expected = references["cases"][model]
+    cases = {k: references["cases"][k] for k in ("slx", "tsls", "gm_lag")}
+    cases.update({k.lower(): v for k, v in extended["cases"].items()})
+    require(len(cases) == 16, "Incomplete IV and GMM coverage")
+    for model, expected in cases.items():
+        gmm = "e_filtered" in expected["numbers"]
+        limits = tolerances["gmm" if gmm else "phase2"]
         out = host[model]
         rendered = host["phase2"][model]
         require(out["names"] == expected["names"] and out.get("instruments") == expected["instruments"],
@@ -236,18 +242,25 @@ def verify_phase2(host, values):
                     check(f"{key}[{i}]", a, b)
             else:
                 error = abs(number(actual, key) - number(target, key))
-                require(error <= limits["atol"] + limits["rtol"] * abs(target), key)
+                require(error <= absolute + limits["rtol"] * abs(target), key)
                 values[key] = actual
 
         for key, target in expected["numbers"].items():
-            actual = ([[d["stat"], d["p"]] for d in out["diagnostics"]]
-                      if key == "first_stage" else out[key])
+            rows = ("fitted", "residuals", "predy", "pred_error", "e_filtered")
+            absolute = limits["row_atol" if gmm and key in rows else "atol"]
+            if key == "ak":
+                ak, = [d for d in out["diagnostics"] if d["id"] == "ak"]
+                actual = [ak["stat"], ak["p"]]
+            elif key == "first_stage":
+                actual = [[d["stat"], d["p"]] for d in out["diagnostics"]]
+            else:
+                actual = out[key]
             check(f"{model}.{key}", actual, target)
 
 
 def evaluate(host):
     values = {}
-    verify_phase2(host, values)
+    verify_extensions(host, values)
     cases = {model: regression(host[model], model, values) for model in ("ols", "lag", "error")}
     for method in ("kmeans", "ward"):
         cases[method] = clustering(host[method], method, values)

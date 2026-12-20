@@ -100,14 +100,32 @@ module.exports = async function drive(kind, action, model = 'ols', target) {
   if (action === 'run') {
     await wait(() => q('#model-method'), 'dialog');
     const initialK = q('#model-k')?.value;
+    const robust = model.match(/_(white|hac)$/)?.[1];
+    if (robust) model = model.slice(0, -robust.length - 1);
     await set('#model-method', model);
     if (reg) await set('#model-y', 'medinc');
     await set('#model-x', ['unemprt']);
     await set('#model-x', ['unemprt', 'lt_high']);
-    if (model === 'tsls') {
+    if (model === 'tsls' || model.startsWith('gm_endog_error')) {
       await set('#model-yend', ['noveh']);
       await set('#model-q', ['med_rent']);
-    } else if (reg) await set('#model-weights', 'queen');
+    }
+    if (robust) {
+      await set('#model-robust', robust);
+      if (robust === 'white') {
+        q('#model-ak').click();
+        q('#model-adjust').click();
+        await frame();
+      } else {
+        await set('#model-kernel-x', 'unemprt');
+        await set('#model-kernel-y', 'lt_high');
+        const width = q('#model-bandwidth');
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(width, '6.5');
+        width.dispatchEvent(new Event('input', {bubbles:true}));
+        await frame();
+      }
+    }
+    if (reg && q('#model-weights')) await set('#model-weights', 'queen');
     if (cluster) {
       const el = q('#model-k');
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '3');
@@ -117,6 +135,13 @@ module.exports = async function drive(kind, action, model = 'ols', target) {
     q('#model-run').click();
     await wait(() => q('#model-output')?.dataset.model === model, 'model output');
     if (!q('#model-output').innerText.includes('77 observations')) throw Error('incomplete report');
+    if (model.startsWith('gm_') && model !== 'gm_lag') {
+      const last = q('#model-coefficients tbody tr:last-child');
+      const estimated = /_(hom|het)$/.test(model);
+      if (last.cells[0].innerText !== 'lambda' || (last.cells[2].innerText === '—') === estimated)
+        throw Error('Incorrect lambda inference');
+      if (!q('#model-rows').innerText.includes('Filtered error')) throw Error('Missing filtered errors');
+    }
     const all = (sel, fn) => Array.from(root().querySelectorAll(sel), fn);
     const text = (el) => el.innerText.trim();
     const jump = q('.md-jump button:nth-last-child(2)');

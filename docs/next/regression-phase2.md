@@ -1,5 +1,7 @@
 # SLX, TSLS and GM_Lag
 
+See [phases 3 and 4](regression-gmm.md) for IV covariance options, AK and spatial error GMM.
+
 Use **Regression → Models** in the desktop or web app. All three estimators
 use the Rust study command. Python is needed only to regenerate or validate
 [the independent reference](../../tests/reference/spreg-phase2.json).

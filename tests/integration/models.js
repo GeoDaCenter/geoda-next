@@ -1,3 +1,4 @@
+import gmmModels from '../../apps/shared/gmm.json';
 import { mount } from '../../apps/web/app.jsx';
 import { witnesses } from '../../tools/witness.cjs';
 import drive from './drive-models.cjs';
@@ -72,7 +73,7 @@ async function run(ctx) {
   check(ctx.boxes.length === 6, 'LISA workspace');
   const report = { plots: {}, links: {}, existingViews: 7, teaching };
   ctx.observeStudy((spec, result) => {
-    report[spec.model] = result;
+    report[spec.options?.robust ? spec.model + '_' + spec.options.robust : spec.model] = result;
   });
   check(ctx.state().scene.keys.join() === features.map((f) => f.id).join(), 'Chicago rows');
   async function verify(slots, kind) {
@@ -124,10 +125,10 @@ async function run(ctx) {
       q('[data-command="conditional-scatter"]').click();
     }
     const models =
-      kind === 'regression' ? ['ols', 'lag', 'slx', 'tsls', 'gm_lag', 'error'] : ['ward', 'kmeans'].includes(kind) ? [kind] : [];
+      kind === 'regression' ? ['ols', 'lag', 'slx', 'tsls', 'gm_lag', ...Object.keys(gmmModels), 'tsls_white', 'gm_lag_white', 'tsls_hac', 'gm_lag_hac', 'error'] : ['ward', 'kmeans'].includes(kind) ? [kind] : [];
     for (const model of models) {
       // Keep the original classroom witness independent of the new estimators.
-      const extra = ['slx', 'tsls', 'gm_lag'].includes(model);
+      const extra = kind === 'regression' && !['ols', 'lag', 'error'].includes(model);
       const lessons = extra ? (report.phase2 ??= {}) : teaching.lessons;
       lessons[model] = await drive(kind, 'run', model);
       if (kind === 'regression' && !extra && model !== 'error') {

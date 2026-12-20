@@ -4,6 +4,9 @@
 pub mod csr;
 use csr::SparseRows;
 mod extensions;
+mod gmm;
+mod inference;
+pub use inference::{Kernel, Robust};
 mod request;
 pub use extensions::{estimate_iv, estimate_slx, IvEstimates, IvMethod, IvOptions, SlxOptions};
 mod sparse;
@@ -658,6 +661,10 @@ pub fn fit(
     fit_with_options(ds, weights, model, y, x, &Value::Null)
 }
 
+pub(crate) fn extended(model: &str) -> bool {
+    matches!(model, "slx" | "tsls" | "gm_lag") || gmm::supports(model)
+}
+
 pub fn fit_with_options(
     ds: &Dataset,
     weights: Option<&Weights>,
@@ -666,7 +673,17 @@ pub fn fit_with_options(
     x: &[String],
     options: &Value,
 ) -> Result<Value, String> {
-    if matches!(model, "slx" | "tsls" | "gm_lag") {
+    if gmm::supports(model) {
+        return gmm::run(
+            ds,
+            weights.ok_or("GMM requires spatial weights")?,
+            model,
+            y,
+            x,
+            options,
+        );
+    }
+    if extended(model) {
         return extensions::run(ds, weights, model, y, x, options);
     }
     let request = Request {

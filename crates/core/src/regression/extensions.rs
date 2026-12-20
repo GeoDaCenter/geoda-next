@@ -31,6 +31,9 @@ pub struct IvOptions {
     pub yend: Vec<String>,
     pub q: Vec<String>,
     pub sig2n_k: bool,
+    pub robust: Option<Robust>,
+    pub kernel: Option<Kernel>,
+    pub spat_diag: bool,
     pub w_lags: Option<usize>,
     pub lag_q: Option<bool>,
 }
@@ -62,6 +65,8 @@ pub struct IvEstimates {
     pub pred_error: Vec<f64>,
     pub solver: Value,
     pub diagnostics: Vec<Value>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<String>,
 }
 
 pub(super) fn run(
@@ -183,7 +188,7 @@ pub fn estimate_slx(
     estimate_design(data, Model::Slx, y, x, &names[1..])
 }
 
-fn pseudo_r2(y: &[f64], pred: &[f64]) -> Result<f64, String> {
+pub(super) fn pseudo_r2(y: &[f64], pred: &[f64]) -> Result<f64, String> {
     let (a, ..) = center_scale(y.to_vec(), "the outcome")?;
     let (b, ..) = center_scale(pred.to_vec(), "predictions")?;
     Ok(dot(&a, &b).powi(2).min(1.))
@@ -191,9 +196,9 @@ fn pseudo_r2(y: &[f64], pred: &[f64]) -> Result<f64, String> {
 
 // Solve the reduced form by sparse power expansion, with a work limit
 // and an explicit failure instead of returning zero predictions at |rho| >= 1.
-fn reduced(w: &Weights, xb: Vec<f64>, rho: f64) -> Result<(Vec<f64>, usize), String> {
+pub(super) fn reduced(w: &Weights, xb: Vec<f64>, rho: f64) -> Result<(Vec<f64>, usize), String> {
     if rho.abs() >= 1. {
-        return Err("GM_Lag requires |rho| < 1 for reduced-form predictions".into());
+        return Err("Spatial lag requires |rho| < 1 for reduced-form predictions".into());
     }
     let mut sum = xb.clone();
     let mut term = xb;
@@ -210,17 +215,28 @@ fn reduced(w: &Weights, xb: Vec<f64>, rho: f64) -> Result<(Vec<f64>, usize), Str
         }
         std::mem::swap(&mut term, &mut next);
     }
-    Err("GM_Lag reduced-form series did not converge within the work limit".into())
+    Err("Spatial lag reduced-form series did not converge within the work limit".into())
 }
 
-pub fn estimate_iv(
+pub(super) struct Design {
+    pub outcome: Vec<f64>,
+    pub z: Matrix,
+    pub first: Matrix,
+    pub projected: Matrix,
+    pub names: Vec<String>,
+    pub instruments: Vec<String>,
+    pub links: usize,
+    pub diagnostics: Vec<Value>,
+    pub warnings: Vec<String>,
+}
+pub(super) fn design(
     ds: &Dataset,
     weights: Option<&Weights>,
     method: IvMethod,
     y: &str,
     x: &[String],
     opts: &IvOptions,
-) -> Result<IvEstimates, String> {
+) -> Result<Design, String> {
     let gm = method == IvMethod::GmLag;
     let spatial = if gm {
         Some(weights.ok_or("GM_Lag requires weights")?)
@@ -312,6 +328,7 @@ pub fn estimate_iv(
     // rank before rescaling a numerically zero projection to unit length.
     let mut projected = z[..k].to_vec();
     let mut diagnostics = vec![];
+    let mut warnings = vec![];
     for j in k..p {
         let (scaled, mean, scale) = center_scale(z[j].clone(), "an endogenous variable")?;
         let stage =
@@ -327,29 +344,91 @@ pub fn estimate_iv(
             let f = (1. - ratio) * (n - h) as f64 / (ratio * (h - k) as f64);
             let prob = ibeta((n - h) as f64 / 2., (h - k) as f64 / 2., ratio);
             if f.is_finite() && prob.is_finite() {
+                if f < 10. {
+                    warnings.push(format!("Low first-stage F for {} ({f:.2}). Instruments may be weak. F < 10 is a screening rule only.",names[j]));
+                }
                 diagnostics.push(json!({"id":format!("first_stage_{j}"),"name":format!("First-stage F ({})",names[j]),"stat":f,"df":format!("{}, {}",h-k,n-h),"p":prob}));
             }
         }
         projected.push(projection.iter().map(|v| mean + scale * v).collect());
     }
-    drop(first);
+    Ok(Design {
+        outcome,
+        z,
+        first,
+        projected,
+        names,
+        instruments,
+        links,
+        diagnostics,
+        warnings,
+    })
+}
+
+pub fn estimate_iv(
+    ds: &Dataset,
+    weights: Option<&Weights>,
+    method: IvMethod,
+    y: &str,
+    x: &[String],
+    opts: &IvOptions,
+) -> Result<IvEstimates, String> {
+    if (opts.robust == Some(Robust::Hac)) != opts.kernel.is_some() {
+        return Err("HAC requires a kernel. Other covariance options do not accept one".into());
+    }
+    if opts.spat_diag && opts.robust == Some(Robust::Hac) {
+        return Err("AK diagnostics are unavailable with HAC".into());
+    }
+    let spatial = weights.filter(|_| method == IvMethod::GmLag);
+    let Design {
+        outcome,
+        z,
+        projected,
+        names,
+        instruments,
+        links,
+        mut diagnostics,
+        warnings,
+        ..
+    } = design(ds, weights, method, y, x, opts)?;
+    let n = outcome.len();
+    let p = z.len();
     // Stage two uses projected Z for inference and observed Z for residuals.
     let (factor, beta, _) = coefficients(&projected, &outcome)?;
-    drop(projected);
+
     let predy = linear(&z, &beta);
     let residuals = minus(&outcome, 1., &predy);
     let sse = dot(&residuals, &residuals);
     let df = n - p;
     let denominator = if opts.sig2n_k { df } else { n };
     let sigma2 = sse / denominator as f64;
-    let mut vm = vec![vec![0.; p]; p];
-    factor.inverse_columns(|col| {
-        for i in 0..p {
-            for j in 0..p {
-                vm[i][j] += col[i] * col[j] * sigma2;
+    let inverse = std::cell::LazyCell::new(|| inference::inverse_gram(&factor, p, 1.));
+    if opts.spat_diag {
+        diagnostics.push(inference::ak(
+            weights.ok_or("AK diagnostics require spatial weights")?,
+            &z,
+            &residuals,
+            &inverse,
+        )?);
+    }
+    let vm = if opts.robust.is_some() {
+        inference::sandwich(
+            inference::influence_columns(&projected, &inverse),
+            &residuals,
+            opts.kernel.as_ref().map(|k| (ds, k)),
+            opts.sig2n_k,
+        )?
+    } else {
+        let mut vm = vec![vec![0.; p]; p];
+        factor.inverse_columns(|col| {
+            for i in 0..p {
+                for j in 0..p {
+                    vm[i][j] += col[i] * col[j] * sigma2;
+                }
             }
-        }
-    });
+        });
+        vm
+    };
     let se: Vec<_> = (0..p).map(|i| vm[i][i].sqrt()).collect();
     let stat: Vec<_> = beta.iter().zip(&se).map(|(b, s)| b / s).collect();
     let prob: Vec<_> = stat.iter().map(|t| chi(t * t, 1)).collect();
@@ -377,6 +456,13 @@ pub fn estimate_iv(
     if pred_error.iter().any(|v| !v.is_finite()) {
         return Err("Non-finite prediction error".into());
     }
+    let mut solver = json!({"method":"Two-stage QR","approximate":false,"sig2n_k":opts.sig2n_k,"iterations":iterations});
+    if let Some(r) = opts.robust {
+        solver["robust"] = json!(r);
+    }
+    if let Some(k) = &opts.kernel {
+        solver["kernel"] = json!(k);
+    }
     Ok(IvEstimates {
         model: method,
         y: y.into(),
@@ -399,7 +485,8 @@ pub fn estimate_iv(
         residuals,
         fitted,
         pred_error,
-        solver: json!({"method":"Two-stage QR","approximate":false,"sig2n_k":opts.sig2n_k,"iterations":iterations}),
+        solver,
+        warnings,
         diagnostics,
     })
 }
@@ -446,7 +533,8 @@ mod tests {
             json!({"w_lags":0}),
             json!({"w_lags":9}),
             json!({"q":["noveh"]}),
-            json!({"robust":"white"}),
+            json!({"robust":"hac"}),
+            json!({"robust":"invalid"}),
         ] {
             assert!(run("gm_lag", "queen", options).is_err());
         }

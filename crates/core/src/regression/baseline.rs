@@ -244,9 +244,17 @@ fn compare_numbers(label: &str, actual: &Value, expected: &Value, atol: f64, rto
 
 /// Execute the same study commands as the native and browser model dialogs.
 pub fn phase2() -> u32 {
-    let reference: Value = serde_json::from_slice(fixture!("spreg-phase2.json")).unwrap();
+    compare_models(fixture!("spreg-phase2.json"), 4669)
+}
+
+pub fn gmm() -> u32 {
+    compare_models(fixture!("spreg-gmm.json"), 10892)
+}
+
+fn compare_models(bytes: &[u8], expected_count: usize) -> u32 {
+    let reference: Value = serde_json::from_slice(bytes).unwrap();
     let limits: Value = serde_json::from_slice(fixture!("regression-tolerances.json")).unwrap();
-    let limits = &limits["phase2"];
+
     assert_eq!(reference["spreg"]["dirty"], false);
     let mut checks = 0;
     let mut values = 0;
@@ -286,6 +294,11 @@ pub fn phase2() -> u32 {
                     .sum::<usize>()
             };
             assert_eq!(result["links"], links);
+            if !case["iterations"].is_null() {
+                assert_eq!(result["solver"]["iterations"], case["iterations"]);
+            }
+            let gmm = case["numbers"].get("e_filtered").is_some();
+            let tol = &limits[if gmm { "gmm" } else { "phase2" }];
             for (field, expected) in case["numbers"].as_object().unwrap() {
                 let tests;
                 let actual = if field == "first_stage" {
@@ -296,6 +309,15 @@ pub fn phase2() -> u32 {
                         .map(|d| [&d["stat"], &d["p"]])
                         .collect::<Vec<_>>());
                     &tests
+                } else if field == "ak" {
+                    let ak = result["diagnostics"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .find(|r| r["id"] == "ak")
+                        .unwrap();
+                    tests = json!([ak["stat"], ak["p"]]);
+                    &tests
                 } else {
                     &result[field]
                 };
@@ -303,8 +325,18 @@ pub fn phase2() -> u32 {
                     &format!("{sample}/{name}/{field}"),
                     actual,
                     expected,
-                    limits["atol"].as_f64().unwrap(),
-                    limits["rtol"].as_f64().unwrap(),
+                    tol[if gmm
+                        && matches!(
+                            field.as_str(),
+                            "e_filtered" | "fitted" | "pred_error" | "predy" | "residuals"
+                        ) {
+                        "row_atol"
+                    } else {
+                        "atol"
+                    }]
+                    .as_f64()
+                    .unwrap(),
+                    tol["rtol"].as_f64().unwrap(),
                 );
             }
             for (i, y) in ds.numeric(spec["y"].as_str().unwrap()).iter().enumerate() {
@@ -319,11 +351,16 @@ pub fn phase2() -> u32 {
             checks += 1;
         }
     }
-    assert_eq!(values, 4669);
+    assert_eq!(values, expected_count);
     checks
 }
 
 #[test]
 fn frozen_phase2() {
     assert_eq!(phase2(), 14);
+}
+
+#[test]
+fn frozen_covariance_and_gmm() {
+    assert_eq!(gmm(), 26);
 }

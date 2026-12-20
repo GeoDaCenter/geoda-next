@@ -1,0 +1,402 @@
+//! Spatial error GMM with optional endogenous regressors and observed Wy.
+use super::*;
+use extensions::{pseudo_r2, reduced, Design};
+use moments::Moments;
+use serde::Deserialize;
+mod moments;
+mod optimize;
+
+#[derive(Clone, Copy, PartialEq)]
+enum Family {
+    Error,
+    Endog,
+    Combo,
+}
+#[derive(Clone, Copy, PartialEq)]
+enum Variant {
+    Classic,
+    Hom,
+    Het,
+}
+
+fn parse(name: &str) -> Option<(Family, Variant)> {
+    let (base, variant) = if let Some(v) = name.strip_suffix("_het") {
+        (v, Variant::Het)
+    } else if let Some(v) = name.strip_suffix("_hom") {
+        (v, Variant::Hom)
+    } else {
+        (name, Variant::Classic)
+    };
+    let family = match base {
+        "gm_error" => Family::Error,
+        "gm_endog_error" => Family::Endog,
+        "gm_combo" => Family::Combo,
+        _ => return None,
+    };
+    Some((family, variant))
+}
+
+pub(super) fn supports(model: &str) -> bool {
+    parse(model).is_some()
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct Options {
+    yend: Vec<String>,
+    q: Vec<String>,
+    w_lags: Option<usize>,
+    lag_q: Option<bool>,
+    max_iter: Option<usize>,
+    epsilon: Option<f64>,
+}
+
+struct Fit {
+    filtered: Matrix,
+    inverse: Matrix,
+    influence: Matrix,
+    beta: Vec<f64>,
+    residuals: Vec<f64>,
+    clipped: bool,
+}
+
+fn filter(w: &Weights, l: f64, v: &[f64]) -> Vec<f64> {
+    minus(v, l, &w.lag_vector(v))
+}
+
+impl Fit {
+    fn solve(data: &Design, w: &Weights, l: f64, het: bool) -> Result<Self, String> {
+        let filtered: Matrix = data.z.iter().map(|v| filter(w, l, v)).collect();
+        // The spatial filter changes even the exogenous columns. Re-project
+        // every nonconstant column onto the ORIGINAL H, not filtered H.
+        let iv = !data.first.is_empty();
+        let mut projected = Vec::new();
+        let projected = if !iv {
+            &filtered
+        } else if l == 0. && !data.projected.is_empty() {
+            &data.projected
+        } else {
+            projected.push(filtered[0].clone());
+            for v in &filtered[1..] {
+                let fit = qr(&data.first, v, Details::FitOnly)?;
+                projected.push(linear(&data.first, &fit.beta));
+            }
+            &projected
+        };
+        let (qr, mut beta, _) = coefficients(projected, &filter(w, l, &data.outcome))?;
+        let inverse = inference::inverse_gram(&qr, beta.len(), projected[0][0]);
+        let influence = inference::influence_columns(projected, &inverse);
+        // BaseGM_Endog_Error_Het clips the last coefficient even for an
+        // ordinary endogenous regressor. Report the adjustment to the user.
+        let last = beta.last_mut().unwrap();
+        let clipped = het && iv && last.abs() > 0.9;
+        if clipped {
+            *last = last.clamp(-0.9, 0.9);
+        }
+        let residuals = minus(&data.outcome, 1., &linear(&data.z, &beta));
+        Ok(Self {
+            filtered,
+            inverse,
+            influence,
+            beta,
+            residuals,
+            clipped,
+        })
+    }
+
+    fn covariance(&self, e: &[f64]) -> Matrix {
+        let sigma = dot(e, e) / e.len() as f64;
+        self.inverse
+            .iter()
+            .map(|r| r.iter().map(|x| x * sigma).collect())
+            .collect()
+    }
+}
+
+fn lambda(v: f64) -> Result<f64, String> {
+    if !v.is_finite() || v.abs() >= 0.99 {
+        Err("GMM requires |lambda| < 0.99".into())
+    } else {
+        Ok(v)
+    }
+}
+
+pub(super) fn run(
+    ds: &Dataset,
+    w: &Weights,
+    model: &str,
+    y: &str,
+    x: &[String],
+    options: &Value,
+) -> Result<Value, String> {
+    let (family, variant) = parse(model).ok_or("Unknown GMM estimator")?;
+    if !options.is_null() && !options.is_object() {
+        return Err("Regression options must be an object".into());
+    }
+    let opts: Options = serde_json::from_value(if options.is_null() {
+        json!({})
+    } else {
+        options.clone()
+    })
+    .map_err(|e| e.to_string())?;
+    let classic = variant == Variant::Classic;
+    let het = variant == Variant::Het;
+    let combo = family == Family::Combo;
+    if opts.epsilon.is_some() && opts.max_iter.unwrap_or(1) <= 1 {
+        return Err("Convergence tolerance requires more than one GMM update".into());
+    }
+    if classic && (opts.max_iter.is_some() || opts.epsilon.is_some()) {
+        return Err("Iteration settings require Hom or Het".into());
+    }
+    let limit = opts.max_iter.unwrap_or(1);
+    let eps = opts.epsilon.unwrap_or(1e-5);
+    if !(1..=100).contains(&limit) || !(eps > 0. && eps < 1.) {
+        return Err("Choose 1–100 GMM iterations and epsilon between 0 and 1".into());
+    }
+    let mut data = if family == Family::Error {
+        if !opts.yend.is_empty()
+            || !opts.q.is_empty()
+            || opts.w_lags.is_some()
+            || opts.lag_q.is_some()
+        {
+            return Err("GM_Error does not accept instruments".into());
+        }
+        let d = request::prepare(
+            ds,
+            &Request {
+                model: Model::Ols,
+                weights: Some(w),
+                y,
+                x,
+            },
+        )?;
+        Design {
+            outcome: d.outcome,
+            z: d.design,
+            first: vec![],
+            projected: vec![],
+            names: std::iter::once("CONSTANT".into())
+                .chain(x.iter().cloned())
+                .collect(),
+            instruments: vec![],
+            links: d.links,
+            diagnostics: vec![],
+            warnings: vec![],
+        }
+    } else {
+        let method = if combo {
+            IvMethod::GmLag
+        } else {
+            IvMethod::Tsls
+        };
+        extensions::design(
+            ds,
+            Some(w),
+            method,
+            y,
+            x,
+            &IvOptions {
+                yend: opts.yend,
+                q: opts.q,
+                w_lags: opts.w_lags,
+                lag_q: opts.lag_q,
+                ..Default::default()
+            },
+        )?
+    };
+    if data.names.iter().any(|v| v == "lambda") {
+        return Err("Ambiguous lambda coefficient name".into());
+    }
+
+    let iv = family != Family::Error;
+    let n = data.outcome.len();
+    let mut fit = Fit::solve(&data, w, 0., het)?;
+    data.projected.clear();
+    let mut clipped = fit.clipped;
+    let mut iterations = 0;
+    let (l, vm, e) = if classic {
+        let l = lambda(moments::classic(w, &fit.residuals)?)?;
+        fit = Fit::solve(&data, w, l, false)?;
+        let e = filter(w, l, &fit.residuals);
+        (l, fit.covariance(&e), e)
+    } else {
+        let a = Moments::new(w, het)?;
+        let mut l = Moments::estimate(a.equations(w, &fit.residuals), None)?;
+        if !het {
+            lambda(l)?;
+        }
+        loop {
+            fit = Fit::solve(&data, w, l, het)?;
+            clipped |= fit.clipped;
+            let eq = a.equations(w, &fit.residuals);
+            let weight = a.weight(&filter(w, l, &fit.residuals), &fit, iv);
+            let next = Moments::estimate(eq, Some(&weight))?;
+            iterations += 1;
+            let change = (next - l).abs();
+            l = next;
+            if !het {
+                lambda(l)?;
+            }
+            if limit == 1 || change <= eps {
+                lambda(l)?;
+                // Point estimates use the preceding filter. spreg evaluates
+                // uncertainty and filtered errors at the updated lambda.
+                let final_fit = Fit::solve(&data, w, l, het)?;
+                let e = filter(w, l, &fit.residuals);
+                break (l, a.covariance(eq, l, &final_fit, &e, &data)?, e);
+            }
+            if iterations >= limit {
+                return Err("Iterated GMM did not converge within max_iter".into());
+            }
+        }
+    };
+    if clipped {
+        data.warnings.push(format!(
+            "The Het estimator limited the last coefficient ({}) to ±0.9 during estimation.",
+            data.names.last().unwrap()
+        ));
+    }
+    let p = fit.beta.len();
+    let predy = linear(&data.z, &fit.beta);
+    let pr2 = pseudo_r2(&data.outcome, &predy)?;
+    let (fitted, pr2_e) = if combo {
+        let (v, _) = reduced(
+            w,
+            linear(&data.z[..p - 1], &fit.beta[..p - 1]),
+            fit.beta[p - 1],
+        )?;
+        let r = pseudo_r2(&data.outcome, &v)?;
+        (v, Some(r))
+    } else {
+        (predy.clone(), None)
+    };
+    let pred_error = minus(&data.outcome, 1., &fitted);
+    let sse = dot(&fit.residuals, &fit.residuals);
+    let sigma2 = dot(&e, &e) / n as f64;
+    data.names.push("lambda".into());
+    fit.beta.push(l);
+    // Classic GMM has no estimated sampling variance for lambda.
+    let se: Vec<_> = vm
+        .iter()
+        .enumerate()
+        .map(|(i, row)| row[i].sqrt())
+        .collect();
+    let stat: Vec<_> = fit.beta.iter().zip(&se).map(|(b, s)| b / s).collect();
+    let prob: Vec<_> = stat.iter().map(|z| chi(z * z, 1)).collect();
+    if !sse.is_finite()
+        || !sigma2.is_finite()
+        || sigma2 <= 0.
+        || se.iter().any(|s| *s <= 0.)
+        || vm
+            .iter()
+            .flatten()
+            .chain(&fit.beta)
+            .chain(&stat)
+            .chain(&prob)
+            .chain(&pred_error)
+            .any(|v| !v.is_finite())
+    {
+        return Err("Invalid GMM estimates or uncertainty".into());
+    }
+    Ok(
+        json!({"model":model,"y":y,"x":x,"names":data.names,"instruments":iv.then_some(data.instruments),"links":data.links,
+        "n":n,"df":n-p,"beta":fit.beta,"vm":vm,"se":se,"stat":stat,"p":prob,
+        "sigma2":sigma2,"sse":sse,"pr2":pr2,"pr2_e":pr2_e,"predy":predy,"residuals":fit.residuals,
+        "fitted":fitted,"pred_error":pred_error,"e_filtered":e,
+        "solver":{"method":"Spatial error GMM","iterations":iterations,"fixed_step":limit==1,"clipped":clipped},
+        "diagnostics":data.diagnostics,"warnings":data.warnings}),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::study::Spec;
+    fn run(model: &str, options: Value, weights: &str) -> Result<Value, String> {
+        let ds = Dataset::from_geojson(include_bytes!("../../../../assets/demo/Chicago.geojson"))
+            .unwrap();
+        Spec::parse(json!({"model":model,"x":["unemprt","lt_high"],"y":"medinc","weights":weights,"options":options}))?.run(&ds,None)
+    }
+
+    #[test]
+    fn gmm_iteration_limits_and_uncertainty() {
+        let base = run("gm_error", json!({}), "queen").unwrap();
+        assert_eq!(base["names"][3], "lambda");
+        assert_eq!(base["se"].as_array().unwrap().len(), 3);
+        let iter = run("gm_error_hom", json!({"max_iter":50}), "queen").unwrap();
+        assert!(iter["solver"]["iterations"].as_u64().unwrap() > 1);
+        assert!(iter["se"][3].as_f64().unwrap() > 0.);
+        assert!(run(
+            "gm_error_hom",
+            json!({"max_iter":2,"epsilon":1e-15}),
+            "queen"
+        )
+        .unwrap_err()
+        .contains("did not converge"));
+        assert!(lambda(0.99).is_err());
+        assert!(lambda(-0.99).is_err());
+        assert!(optimize::solve(vec![[0.; 4]; 2]).is_err());
+    }
+
+    #[test]
+    fn reject_incompatible_requests() {
+        for (kind, options) in [
+            ("gm_error", json!([])),
+            ("gm_error", json!({"q":["noveh"]})),
+            ("gm_error", json!({"max_iter":2})),
+            ("gm_error_het", json!({"epsilon":0})),
+            ("gm_combo", json!({"robust":"white"})),
+            ("gm_combo_hom", json!({"max_iter":0})),
+            ("gm_combo_het", json!({"w_lags":9})),
+            ("gm_endog_error", json!({})),
+            (
+                "gm_endog_error_het",
+                json!({"yend":["noveh"],"q":["noveh"]}),
+            ),
+            (
+                "gm_lag",
+                json!({"robust":"white","kernel":{"x":"noveh","y":"med_rent","bandwidth":1}}),
+            ),
+            (
+                "gm_lag",
+                json!({"robust":"hac","kernel":{"x":"noveh","y":"med_rent","bandwidth":0}}),
+            ),
+            (
+                "gm_lag",
+                json!({"robust":"hac","spat_diag":true,"kernel":{"x":"noveh","y":"med_rent","bandwidth":1}}),
+            ),
+        ] {
+            assert!(run(kind, options, "queen").is_err(), "{kind}");
+        }
+        assert!(run("gm_combo", json!({}), "none").is_err());
+        assert!(run(
+            "tsls",
+            json!({"spat_diag":true,"yend":["noveh"],"q":["med_rent"]}),
+            "none"
+        )
+        .is_err());
+        assert!(Spec::parse(json!({"model":"gm_combo","w_lags":2})).is_err());
+    }
+
+    #[test]
+    fn reject_unstable_iterated_combo() {
+        let ds = Dataset::from_geojson(include_bytes!("../../../../assets/demo/Guerry.geojson"))
+            .unwrap();
+        let request = json!({"model":"gm_combo_hom","y":"Crm_prs","x":["Litercy","Wealth"],"weights":"queen","options":{"max_iter":50}});
+        assert!(Spec::parse(request)
+            .unwrap()
+            .run(&ds, None)
+            .unwrap_err()
+            .contains("|lambda|"));
+    }
+
+    #[test]
+    fn report_weak_instruments_and_het_clipping() {
+        let iv = json!({"yend":["noveh"],"q":["med_rent"]});
+        let result = run("tsls", iv.clone(), "none").unwrap();
+        assert!(result["warnings"][0].as_str().unwrap().contains("weak"));
+        let het = run("gm_endog_error_het", iv, "queen").unwrap();
+        assert_eq!(het["solver"]["clipped"], true);
+        assert_eq!(het["beta"][3], -0.9);
+    }
+}
