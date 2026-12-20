@@ -92,6 +92,63 @@ The `gmm_error` command selects the underlying [GMM](regression-gmm.md)
 fit with `estimator` set to `kp98`, `hom` or `het` (default). Use
 `add_wy` for the combo family and supply `yend` and `q` for IV terms.
 
+### Joint spatial error GMM
+
+Select a group field under **Regimes** and enable **Joint fit with shared
+parameters**. The full graph retains links crossing group boundaries.
+The model estimates one spatial error parameter λ and, for Combo, one
+lag coefficient ρ. Check any additional intercept or slope to share it
+across groups. Leave at least one coefficient free to vary.
+
+All nine [GMM models](regression-gmm.md) and the automatic `gmm_error`
+command accept `regime_err_sep: false` with `regimes`. Setting only
+`regimes` retains the original independent equations. Explicitly setting
+`regime_err_sep: true` also selects independent equations. The following
+examples use `tests/reference/phase5-grid.geojson`.
+
+```json
+{
+  "error":{"model":"gm_error","y":"y","x":["a","b"],"weights":"rook",
+           "options":{"regimes":"g","regime_err_sep":false}},
+  "iv":{"model":"gm_endog_error_hom","y":"y","x":["a","b"],"weights":"rook",
+        "options":{"regimes":"g","regime_err_sep":false,"constant_regi":"one",
+                   "cols2regi":[true,false,false],"yend":["end"],"q":["q","z"],"A1":"het"}},
+  "combo":{"model":"gmm_error","y":"y","x":["a","b"],"weights":"rook",
+           "options":{"regimes":"g","regime_err_sep":false,"estimator":"het","add_wy":true}}
+}
+```
+
+- `cols2regi` follows X, then WX in increasing lag order, then the
+  endogenous variables in `yend`. Exclude the intercept, Wy and instruments.
+  Omission makes every listed term group-specific. The default intercept
+  setting is `many`. Supplying a sharing mask or intercept setting also
+  selects a joint fit unless independent equations were explicitly requested.
+- The estimator builds WX, Wy and lagged instruments on the full graph.
+  For point estimates it filters the original columns before interacting
+  them with regime indicators. The IV step projects onto the original
+  expanded instrument space. Hom and Het covariance calculations filter
+  the expanded design at the updated λ. For KP98 the reported variance
+  uses the transformed equation residual. The exported `e_filtered`
+  always filters the structural residual. These vectors can differ.
+- Joint Hom follows the regime classes' default `A1` of `het` (zero
+  diagonal). Alternatives are `hom` and `hom_sc`. Joint Hom and IV Het
+  keep the initial regression filter during moment updates. Error-only
+  Het updates that filter each iteration. The independent fits keep
+  their original moment matrices and iteration rules.
+- The default stability checks apply. Only joint GMM accepts an explicit
+  `hard_bound: false` to return a fit at λ = ±0.99 with a warning.
+  The stability check on ρ still applies. Expanded design and instrument
+  matrices must each have fewer columns than rows, with at most 64
+  columns and two million cells.
+- Chow tests use the full covariance and compare like coefficients.
+  In spreg revision `6bcc75a`, when a shared X precedes a group-specific
+  endogenous variable, `buildR1var` can include a shared coefficient in
+  its positional contrast. In this case Results JSON includes the original
+  test pairs (statistic, probability) in `spreg_chow`. The displayed tests
+  use the coefficient positions in `names`. The reference suite verifies
+  both sets, using explicit restrictions with spreg's `wald_test` for
+  the named comparisons.
+
 ## Equation systems
 
 Choose `sur`, `three_sls`, `sur_lag_iv`, `sur_error_gm` or `sur_error_ml`.
@@ -164,10 +221,6 @@ The same region count and search limits as SKATER apply. A missing
 full-rank split, a rising score, or a divergent spatial prediction stops
 the fit. Inference and Chow tests condition on the selected partition.
 
-For a pre-existing group field, `gmm_error` with `regimes` fits independent
-error models by group. Direct checks cover KP98, homoskedastic IV and
-heteroskedastic lag plus error. Joint GMM regimes remain unsupported.
-
 ## Verification
 
 Run from the repository root with the spreg reference environment active.
@@ -182,10 +235,10 @@ node tools/regression-hosts.cjs
 ```
 
 The [reference script](../../tests/reference/regression_extended.py)
-checks 74 specifications and 10,658 values against the local spreg source.
+checks 143 specifications and 39,968 values against the local spreg source.
 Native and Wasm tests also check the frozen values. The separate
 [host comparison](../../tools/regression-hosts.cjs) compares all fields
-from 116 production study calls, including the previous panel stress cases.
+from 185 production study calls, including the previous panel stress cases.
 Its numeric limit is 1e-9 times the larger of one and the native magnitude.
 
 The [reference limits](../../tests/reference/regression-tolerances.json)

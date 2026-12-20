@@ -122,6 +122,75 @@ pub(super) fn run(
     if groups.iter().all(|(s, _)| s.parse::<i64>().is_ok()) {
         groups.sort_by_key(|(s, _)| s.parse::<i64>().unwrap());
     }
+    if mixed && gmm::supports(model) {
+        let mut options = opts.clone();
+        let obj = options.as_object_mut().unwrap();
+        let mut settings = serde_json::Map::new();
+        for name in [
+            "regime_err_sep",
+            "regime_lag_sep",
+            "cols2regi",
+            "constant_regi",
+        ] {
+            if let Some(v) = obj.remove(name) {
+                if v.is_null() {
+                    return Err(format!("Invalid joint GMM option: {name}"));
+                }
+                settings.insert(name.into(), v);
+            }
+        }
+        let args: Shared =
+            serde_json::from_value(Value::Object(settings)).map_err(|e| e.to_string())?;
+        let combo = model.starts_with("gm_combo");
+        let separate = args.regime_err_sep.unwrap_or(false);
+        if args
+            .regime_lag_sep
+            .is_some_and(|flag| flag != (combo && separate))
+        {
+            return Err("Use one spatial lag coefficient for joint GMM and separate lags for independent combo fits".into());
+        }
+        let varying = match args.constant_regi.as_deref().unwrap_or("many") {
+            "one" => false,
+            "many" => true,
+            _ => return Err("Choose one or many intercepts".into()),
+        };
+        if separate {
+            let count = x.len() + opts["yend"].as_array().map_or(0, Vec::len);
+            if !varying
+                || args
+                    .cols2regi
+                    .is_some_and(|m| m.len() != count || m.contains(&false))
+            {
+                return Err("Separate GMM requires all coefficients to vary".into());
+            }
+            return run(ds, w, model, y, x, field, &options);
+        }
+        if ["q", "yend"]
+            .iter()
+            .filter_map(|k| opts[*k].as_array())
+            .flatten()
+            .any(|v| v == field)
+        {
+            return Err(
+                "Exclude the regime field from endogenous variables and instruments".into(),
+            );
+        }
+        let spec = gmm::Regimes {
+            field,
+            groups: &groups,
+            varying,
+            mask: args.cols2regi,
+        };
+        return gmm::estimate(
+            ds,
+            w.ok_or("Joint GMM requires spatial weights")?,
+            model,
+            y,
+            x,
+            &options,
+            Some(spec),
+        );
+    }
     if mixed {
         return shared(ds, w, model, y, x, field, &groups, opts);
     }

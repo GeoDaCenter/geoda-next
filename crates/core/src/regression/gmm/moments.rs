@@ -40,7 +40,7 @@ pub(in crate::regression) fn classic(w: &Weights, u: &[f64]) -> Result<f64, Stri
 }
 
 impl Moments {
-    pub(super) fn new(w: &Weights, het: bool) -> Result<Self, String> {
+    pub(super) fn new(w: &Weights, het: bool, a1: A1) -> Result<Self, String> {
         let n = w.neighbors.len();
         let mut diagonal = vec![0.; n];
         let mut pairs = BTreeMap::<(usize, usize), Pair>::new();
@@ -65,9 +65,17 @@ impl Moments {
         // hom_sc: (W'W - mean(diag(W'W)) I)/(1+mean²).
         // het: remove the entire diagonal of W'W.
         let mean = diagonal.iter().sum::<f64>() / n as f64;
-        let scale = if het { 1. } else { 1. + mean * mean };
+        let scale = if a1 == A1::HomSc {
+            1. + mean * mean
+        } else {
+            1.
+        };
         for v in &mut diagonal {
-            *v = if het { 0. } else { (*v - mean) / scale };
+            *v = if a1 == A1::Het {
+                0.
+            } else {
+                (*v - mean) / scale
+            };
         }
         let edges = pairs
             .into_iter()

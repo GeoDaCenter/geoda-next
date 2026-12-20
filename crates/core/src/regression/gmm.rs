@@ -2,6 +2,16 @@
 use super::*;
 use extensions::{pseudo_r2, reduced, Design};
 use moments::Moments;
+mod joint;
+pub(super) use joint::Regimes;
+
+#[derive(Deserialize, Clone, Copy, PartialEq)]
+#[serde(rename_all = "snake_case")]
+enum A1 {
+    Het,
+    Hom,
+    HomSc,
+}
 use serde::Deserialize;
 pub(super) mod moments;
 pub(super) mod optimize;
@@ -51,6 +61,9 @@ struct Options {
     lag_q: Option<bool>,
     max_iter: Option<usize>,
     epsilon: Option<f64>,
+    #[serde(rename = "A1")]
+    a1: Option<A1>,
+    hard_bound: Option<bool>,
 }
 
 struct Fit {
@@ -131,6 +144,18 @@ pub(super) fn run(
     x: &[String],
     options: &Value,
 ) -> Result<Value, String> {
+    estimate(ds, w, model, y, x, options, None)
+}
+
+pub(super) fn estimate(
+    ds: &Dataset,
+    w: &Weights,
+    model: &str,
+    y: &str,
+    x: &[String],
+    options: &Value,
+    regimes: Option<Regimes<'_>>,
+) -> Result<Value, String> {
     let (family, variant) = parse(model).ok_or("Unknown GMM estimator")?;
     if !options.is_null() && !options.is_object() {
         return Err("Regression options must be an object".into());
@@ -155,6 +180,25 @@ pub(super) fn run(
     if !(1..=100).contains(&limit) || !(eps > 0. && eps < 1.) {
         return Err("Choose 1–100 GMM iterations and epsilon between 0 and 1".into());
     }
+    if opts.a1.is_some() && (regimes.is_none() || variant != Variant::Hom) {
+        return Err("A1 is available for joint homoskedastic GMM only".into());
+    }
+    if opts.hard_bound.is_some() && regimes.is_none() {
+        return Err("The GMM bound option is only available for joint regimes".into());
+    }
+    let check_lambda = |v: f64| {
+        if opts.hard_bound == Some(false) && v.abs() == 0.99 {
+            Ok(v)
+        } else {
+            lambda(v)
+        }
+    };
+    let a1 = opts.a1.unwrap_or(if het || regimes.is_some() {
+        A1::Het
+    } else {
+        A1::HomSc
+    });
+    let endog = opts.yend.len();
     let mut data = if family == Family::Error {
         if !opts.yend.is_empty()
             || !opts.q.is_empty()
@@ -210,7 +254,13 @@ pub(super) fn run(
         } else {
             IvMethod::Tsls
         };
-        extensions::design(
+        // Project only after interacting the instruments with regime indicators.
+        let prepare = if regimes.is_some() {
+            extensions::unprojected
+        } else {
+            extensions::design
+        };
+        prepare(
             ds,
             Some(w),
             method,
@@ -233,23 +283,49 @@ pub(super) fn run(
 
     let iv = family != Family::Error;
     let n = data.outcome.len();
-    let mut fit = Fit::solve(&data, w, 0., het)?;
+    let joint = regimes
+        .map(|spec| joint::Layout::new(spec, &mut data, endog, combo))
+        .transpose()?;
+    let solve = |data: &Design, l: f64, uncertainty: bool| match &joint {
+        Some(layout) => layout.solve(data, w, l, uncertainty),
+        None => Fit::solve(data, w, l, het),
+    };
+    let mut fit = solve(&data, 0., false)?;
     data.projected.clear();
+    let mut classic_variance = None;
     let mut clipped = fit.clipped;
     let mut iterations = 0;
     let (l, vm, e) = if classic {
-        let l = lambda(moments::classic(w, &fit.residuals)?)?;
-        fit = Fit::solve(&data, w, l, false)?;
+        let l = check_lambda(moments::classic(w, &fit.residuals)?)?;
+        fit = solve(&data, l, false)?;
         let e = filter(w, l, &fit.residuals);
-        (l, fit.covariance(&e), e)
+        // In regimes the transformed equation residual differs from
+        // filtering the structural error across regime boundaries.
+        let vm = if joint.is_some() {
+            let u = minus(
+                &filter(w, l, &data.outcome),
+                1.,
+                &linear(&fit.filtered, &fit.beta),
+            );
+            classic_variance = Some(dot(&u, &u) / n as f64);
+            fit.covariance(&u)
+        } else {
+            fit.covariance(&e)
+        };
+        (l, vm, e)
     } else {
-        let a = Moments::new(w, het)?;
+        let a = Moments::new(w, het, a1)?;
         let mut l = Moments::estimate(a.equations(w, &fit.residuals), None)?;
         if !het {
-            lambda(l)?;
+            check_lambda(l)?;
         }
+        // The regimes Hom and IV-Het loops in spreg keep lambda1
+        // in the regression step while updating the moment weights.
+        let fixed = joint.is_some() && (!het || iv);
         loop {
-            fit = Fit::solve(&data, w, l, het)?;
+            if !fixed || iterations == 0 {
+                fit = solve(&data, l, false)?;
+            }
             clipped |= fit.clipped;
             let eq = a.equations(w, &fit.residuals);
             let weight = a.weight(&filter(w, l, &fit.residuals), &fit, iv);
@@ -258,13 +334,13 @@ pub(super) fn run(
             let change = (next - l).abs();
             l = next;
             if !het {
-                lambda(l)?;
+                check_lambda(l)?;
             }
             if limit == 1 || change <= eps {
-                lambda(l)?;
+                check_lambda(l)?;
                 // Point estimates use the preceding filter. spreg evaluates
                 // uncertainty and filtered errors at the updated lambda.
-                let final_fit = Fit::solve(&data, w, l, het)?;
+                let final_fit = solve(&data, l, true)?;
                 let e = filter(w, l, &fit.residuals);
                 break (l, a.covariance(eq, l, &final_fit, &e, &data)?, e);
             }
@@ -273,6 +349,9 @@ pub(super) fn run(
             }
         }
     };
+    if l.abs() == 0.99 {
+        data.warnings.push("Lambda reached the optimizer boundary (±0.99). Interpret the estimate and its uncertainty with caution.".into());
+    }
     if clipped {
         data.warnings.push(format!(
             "The Het estimator limited the last coefficient ({}) to ±0.9 during estimation.",
@@ -295,7 +374,7 @@ pub(super) fn run(
     };
     let pred_error = minus(&data.outcome, 1., &fitted);
     let sse = dot(&fit.residuals, &fit.residuals);
-    let sigma2 = dot(&e, &e) / n as f64;
+    let sigma2 = classic_variance.unwrap_or_else(|| dot(&e, &e) / n as f64);
     data.names.push("lambda".into());
     fit.beta.push(l);
     // Classic GMM has no estimated sampling variance for lambda.
@@ -321,14 +400,16 @@ pub(super) fn run(
     {
         return Err("Invalid GMM estimates or uncertainty".into());
     }
-    Ok(
-        json!({"model":model,"y":y,"x":x,"names":data.names,"instruments":iv.then_some(data.instruments),"links":data.links,
+    let mut result = json!({"model":model,"y":y,"x":x,"names":data.names,"instruments":iv.then_some(data.instruments),"links":data.links,
         "n":n,"df":n-p,"beta":fit.beta,"vm":vm,"se":se,"stat":stat,"p":prob,
         "sigma2":sigma2,"sse":sse,"pr2":pr2,"pr2_e":pr2_e,"predy":predy,"residuals":fit.residuals,
         "fitted":fitted,"pred_error":pred_error,"e_filtered":e,
         "solver":{"method":"Spatial error GMM","iterations":iterations,"fixed_step":limit==1,"clipped":clipped},
-        "diagnostics":data.diagnostics,"warnings":data.warnings}),
-    )
+        "diagnostics":data.diagnostics,"warnings":data.warnings});
+    if let Some(layout) = joint {
+        layout.finish(&mut result, &fit.beta, &vm, &data.names)?;
+    }
+    Ok(result)
 }
 
 #[cfg(test)]

@@ -101,8 +101,13 @@ module.exports = async function drive(kind, action, model = 'ols', target) {
     await wait(() => q('#model-method'), 'dialog');
     const guerry = target === 'guerry';
     const nonlinear = ['exponential', 'power'].includes(model);
-    const method = nonlinear ? 'nslx' : ({ols_endog_regimes_auto:'ols_endog_regimes',wide:'panel_fe',olswhite:'ols',lag_mixedFalse:'lag',stge_kb_y:'stge_kb',scores:'panel_pool',
-      panel_lag_fe_time_wx:'panel_lag_fe'})[model] || model.replace(/_full$/, '');
+    const joint={
+      joint_gm_error_mixed:'gm_error',joint_gm_endog_error_hom_mixed_iv:'gm_endog_error_hom',
+      joint_gm_combo_het_all:'gm_combo_het',joint_gm_error_het_wrapper:'gmm_error',
+      joint_gm_error_hom_hom_sc:'gm_error_hom',joint_gm_error_het_slx:'gm_error_het',
+    }[model];
+    const method = joint || (nonlinear ? 'nslx' : ({ols_endog_regimes_auto:'ols_endog_regimes',wide:'panel_fe',olswhite:'ols',lag_mixedFalse:'lag',stge_kb_y:'stge_kb',scores:'panel_pool',
+      panel_lag_fe_time_wx:'panel_lag_fe'})[model] || model.replace(/_full$/, ''));
     await set('#model-method', method);
     await set('#model-y', guerry ? 'Crm_prs' : ({probit:'binary', exponential:'ne', power:'npow'})[model] || 'y');
     await set('#model-x', guerry ? ['Litercy','Wealth'] : ['a','b']);
@@ -157,6 +162,20 @@ module.exports = async function drive(kind, action, model = 'ols', target) {
     } else if (!['probit','skater_reg'].includes(method)) {
       q('#model-regimes').closest('details').open = true;
       await set('#model-regimes',guerry ? 'Region' : 'g');
+      if (joint) {
+        if (joint==='gm_endog_error_hom'){
+          await set('#model-yend',['end']);
+          await set('#model-q',['q','z']);
+        }
+        q('#model-mixed').click(); await frame();
+        if (model.endsWith('_hom_sc')) await set('#model-gmm-a1','hom_sc');
+        if (model.endsWith('_slx')) await set('#model-gmm-wx','1');
+        const shared=model.endsWith('_mixed')?['CONSTANT','b']:model.endsWith('_mixed_iv')?['b']:[];
+        for (const term of shared) {
+          Array.from(root().querySelectorAll('details label.md-flag')).find(v=>v.textContent.trim()===term).querySelector('input').click();
+          await frame();
+        }
+      }
       if (model==='lag_mixedFalse') {
         q('#model-mixed').click(); await frame();
         for (const term of ['CONSTANT','b']){
@@ -176,6 +195,9 @@ module.exports = async function drive(kind, action, model = 'ols', target) {
     if (method.endsWith('_endog_regimes') && (!text.includes('Regional cuts') ||
         !text.includes(model.endsWith('_auto')?'Automatic selection':'Fixed selection') ||
         !text.includes('Regression region'))) throw Error('Missing region details '+model);
+    if (joint && (!text.includes('Joint regimes by g') || !text.includes('Shared λ') ||
+        !text.includes('Filtered error') || (model.endsWith('_mixed_iv') && !text.includes('spreg_chow'))))
+      throw Error('Missing joint GMM details '+model);
     if (!text.includes(mark)) throw Error('Missing ' + mark);
     if (method === 'panel_lag_re' && !text.includes('Transformed residual')) throw Error('Missing transformed outputs');
     if (method === 'panel_gm_error_re' && (!text.includes('Filtered error') ||

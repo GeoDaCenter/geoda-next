@@ -254,7 +254,7 @@ pub(super) struct Design {
     pub diagnostics: Vec<Value>,
     pub warnings: Vec<String>,
 }
-pub(super) fn design(
+pub(super) fn unprojected(
     ds: &Dataset,
     weights: Option<&Weights>,
     method: IvMethod,
@@ -408,6 +408,40 @@ pub(super) fn design(
         names.push(wy);
     }
 
+    Ok(Design {
+        outcome,
+        z,
+        first,
+        names,
+        instruments,
+        links,
+        projected: vec![],
+        diagnostics: vec![],
+        warnings: vec![],
+    })
+}
+
+pub(super) fn design(
+    ds: &Dataset,
+    weights: Option<&Weights>,
+    method: IvMethod,
+    y: &str,
+    x: &[String],
+    opts: &IvOptions,
+) -> Result<Design, String> {
+    let Design {
+        outcome,
+        z,
+        first,
+        names,
+        instruments,
+        links,
+        ..
+    } = unprojected(ds, weights, method, y, x, opts)?;
+    let n = outcome.len();
+    let h = first.len();
+    let p = z.len();
+    let k = p - opts.yend.len() - usize::from(method == IvMethod::GmLag);
     // Stage one projects only endogenous columns. The included exogenous
     // regressors already lie in the instrument span. Test the incremental
     // rank before rescaling a numerically zero projection to unit length.

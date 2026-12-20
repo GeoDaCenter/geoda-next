@@ -95,7 +95,7 @@ function tableData(keys, r) {
     headings:['Key',...r.wide.periods.flatMap(t=>['Prediction '+t,'Residual '+t])],
     row:i=>[keys[i],...r.wide.periods.flatMap((_,j)=>[r.wide.fitted[i][j],r.wide.residuals[i][j]])]
   };
-  const reduced = ['gm_lag','gm_sdm','gns','gm_lag_endog_regimes'].includes(r.model) || r.model?.startsWith('gm_combo');
+  const reduced = ['gm_lag','gm_sdm','gns','gm_lag_endog_regimes'].includes(r.model) || (r.solver?.estimator??r.model)?.startsWith('gm_combo');
   const headings = r.labels
     ? ['Key', r.valueName || 'Cluster']
     : reduced ? ['Key', 'Reduced prediction', 'Structural residual', 'Pred. error', 'Structural prediction']
@@ -136,6 +136,9 @@ function methodNote(result) {
   if (result.regimes) return (solver.method==='Joint regimes'?'Joint regimes by ':'Separate regimes by ') + result.regimes + ' · ' +
     result.groups.map(g => g.label + ' (n = ' + g.n + ')' +
       (g.instruments?.length ? ' instruments ' + g.instruments.join(', ') : '')).join(' · ') +
+    (result.e_filtered && solver.method==='Joint regimes' ? ' · Full graph · Shared λ'+
+      ((solver.estimator??result.model).startsWith('gm_combo')?' and ρ':'')+
+      (solver.iterations?' · GMM updates '+solver.iterations:'') : '') +
     (result.model === 'slx' ? ' · Spatial lags use the full graph.' : '') +
     (result.regionalization?.selected ? ' · '+(result.regionalization.automatic?'Automatic':'Fixed')+' selection · '+result.regionalization.selected+' regions' : '') +
     (result.model==='gm_lag_endog_regimes'?' · Binary weights · Shared spatial lag coefficient · White covariance.' : '') +
@@ -856,7 +859,7 @@ function Output({ data, reportData, onRefit, selected, onSelect, changed, onPrev
       </p>
       {r.instruments && <p>Instruments · {r.instruments.join(', ')}<br/>
         Variance denominator · {r.solver.sig2n_k ? 'n − k' : 'n'}
-        {(['gm_lag','gm_sdm','gns','gm_lag_endog_regimes'].includes(r.model) || r.model?.startsWith('gm_combo')) && ' · Predictions use the reduced form. Residuals use the observed spatial lag.'}
+        {(['gm_lag','gm_sdm','gns','gm_lag_endog_regimes'].includes(r.model) || (r.solver?.estimator??r.model)?.startsWith('gm_combo')) && ' · Predictions use the reduced form. Residuals use the observed spatial lag.'}
       </p>}
       {r.warnings?.map(note => <p key={note} className="md-notice">{note}</p>)}
       {methodNote(r) && <p className="md-notice">{methodNote(r)}</p>}
@@ -974,12 +977,21 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
   const advanced = Object.hasOwn(advancedModels, model);
   const panel = model.startsWith('panel_');
   const spatialPanel = pooledGmm || randomGmm || ['panel_lag_fe', 'panel_error_fe', 'panel_error_pool', 'panel_lag_re', 'panel_error_re'].includes(model);
-  const [mixed,setMixed]=useState(!!opts.cols2regi);
-  const [shared,setShared]=useState(()=>[...(opts.constant_regi==='one'?['CONSTANT']:[]),...mask('cols2regi')]);
+  const gmmRegimes=gmm || model==='gmm_error';
+  const [mixed,setMixed]=useState(!!opts.cols2regi || (gmmRegimes && opts.regime_err_sep===false));
+  const [gmmWX,setGmmWX]=useState(gmmRegimes ? opts.slx_lags??0 : 0);
+  const [a1,setA1]=useState(opts.A1??'het');
+  const [softBound,setSoftBound]=useState(opts.hard_bound===false);
+  const regimeTerms=gmmRegimes ? [...x,
+    ...Array.from({length:gmmWX},(_,i)=>x.map(v=>(i?'W'+(i+1):'W')+'_'+v)).flat(),...yend] : x;
+  const [shared,setShared]=useState(()=>[...(opts.constant_regi==='one'?['CONSTANT']:[]),...regimeTerms.filter((_,i)=>opts.cols2regi?.[i]===false)]);
   const [groupVariance,setGroupVariance]=useState(opts.regime_err_sep??false);
   const [estimator,setEstimator]=useState(opts.estimator??'het');
   const [includeWy,setIncludeWy]=useState(opts.add_wy??false);
   const [regimes, setRegimes] = useState(opts.regimes??'');
+  const jointGmm=gmmRegimes && !!regimes && mixed;
+  const jointHom=jointGmm && (model==='gmm_error'?estimator==='hom':model.endsWith('_hom'));
+  const jointUpdates=jointGmm && model==='gmm_error' && estimator!=='kp98';
   const [unit, setUnit] = useState(opts.unit??'');
   const [time, setTime] = useState(opts.time??'');
   const [suffix, setSuffix] = useState(opts.key_time_suffix??false);
@@ -1015,9 +1027,15 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
     ...(iterative && {max_iter:Number(updates)}),
     ...(spatialIV ? {w_lags: instrumentOrder, lag_q: lagQ} : {}),
   } : undefined;
-  const options = !advanced && regimes ? {...baseOptions, regimes,
+  const regimeOptions=regimes && (!advanced || gmmRegimes) ? {
+    regimes,
     ...(mixed && {constant_regi:shared.includes('CONSTANT')?'one':'many',
-      cols2regi:x.map(v=>!shared.includes(v)),...(model==='ols' && {regime_err_sep:groupVariance})})} : {
+      cols2regi:regimeTerms.map(v=>!shared.includes(v)),...(model==='ols' && {regime_err_sep:groupVariance})}),
+    ...(jointGmm && {regime_err_sep:false, ...(softBound && {hard_bound:false}),
+      ...(gmmWX>0 && {slx_lags:gmmWX}), ...(jointHom && {A1:a1}),
+      ...(jointUpdates && {max_iter:Number(updates)})}),
+  } : {};
+  const options = {
     ...(searching && {p_value:Number(threshold),w_lags:instrumentOrder}),
     ...(skater && {
       ...((!endogenousRegions || quorum!=='') && {quorum:Number(quorum)}),
@@ -1025,8 +1043,8 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
       ...(model==='tsls_endog_regimes' && {yend,q}),
     }),
     ...(system && {equations, ...(systemIV && {yend,q}), ...(model==='sur' && {iter:iterate})}),
-    ...(model==='gmm_error' && {estimator,add_wy:includeWy,yend,q,...(regimes && {regimes})}),
-    ...baseOptions,
+    ...(model==='gmm_error' && {estimator,add_wy:includeWy,yend,q}),
+    ...baseOptions,...regimeOptions,
     ...(offerLU && exactML && {method:"LU"}),
     ...(linearCov && vif && {vif:true}),
     ...(linearCov && robust && {robust,...(robust==='hac' && {kernel:{...kernel,bandwidth:Number(kernel.bandwidth)}})}),
@@ -1083,7 +1101,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
     setRobust(''); setAk(false); setUpdates(1); setFullWeights(false);
     setSpatialTests(false); setScalem('phimean'); setTimeEffects(false);
     setPanelWX(false); setHausman(false); setMixed(false); setShared([]);
-    setGroupVariance(false); setEstimator('het'); setIncludeWy(false);
+    setGroupVariance(false); setGmmWX(0); setA1('het'); setSoftBound(false); setEstimator('het'); setIncludeWy(false);
     setEquations([newEquation()]); setIterate(false); setThreshold('0.01');
     setRegions('3'); setQuorum('10'); setDwh(false); setVif(false);
     setInferenceOpen(false); setWideRows([]); setSlxOrder(1);
@@ -1257,14 +1275,25 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
                 <>
                   {(!advanced || model==='gmm_error') && <details open={!!regimes || undefined}>
                     <summary>Regimes{regimes && ' · ' + regimes}</summary>
-                    {fieldSelect('regimes', 'Separate regimes', regimes, setRegimes, data.fields ?? names, 'Single equation')}
-                    {regimes && ['ols','lag','error'].includes(model) && <>
+                    {fieldSelect('regimes', 'Regime field', regimes, setRegimes, data.fields ?? names, 'Single equation')}
+                    {regimes && (gmmRegimes || ['ols','lag','error'].includes(model)) && <>
                       <label className="md-flag"><input id="model-mixed" type="checkbox" checked={mixed} onChange={e=>setMixed(e.target.checked)}/>Joint fit with shared parameters</label>
+                      {jointGmm && <>
+                        <p>Use the full weights graph and one error coefficient λ{(model.startsWith('gm_combo') || (model==='gmm_error' && includeWy))?' and one lag coefficient ρ':''} across regimes.</p>
+                        <label>Covariate lag order<select id="model-gmm-wx" value={gmmWX} onChange={e=>setGmmWX(Number(e.target.value))}>
+                          {Array.from({length:9},(_,i)=><option key={i} value={i}>{i || 'None'}</option>)}
+                        </select></label>
+                        {jointHom && <label>Moment matrix A1<select id="model-gmm-a1" value={a1} onChange={e=>setA1(e.target.value)}>
+                          <option value="het">Zero diagonal (het)</option><option value="hom">Centered (hom)</option>
+                          <option value="hom_sc">Scaled (hom_sc)</option>
+                        </select></label>}
+                        <label className="md-flag"><input type="checkbox" checked={softBound} onChange={e=>setSoftBound(e.target.checked)}/>Allow λ at ±0.99 with a warning</label>
+                      </>}
                       {mixed && <><strong>Shared coefficients</strong>
-                        {['CONSTANT',...x].map(v=><label className="md-flag" key={v}><input type="checkbox" checked={shared.includes(v)}
+                        {['CONSTANT',...regimeTerms].map(v=><label className="md-flag" key={v}><input type="checkbox" checked={shared.includes(v)}
                           onChange={e=>setShared(e.target.checked?[...shared,v]:shared.filter(u=>u!==v))}/>{v}</label>)}
                         {model==='ols'?<label className="md-flag"><input type="checkbox" checked={groupVariance} onChange={e=>setGroupVariance(e.target.checked)}/>Group-specific variances</label>
-                        :<p>One spatial coefficient across all groups.</p>}
+                        :!jointGmm && <p>One spatial coefficient across all groups.</p>}
                       </>}
                     </>}
                     <p>Choose a group identifier outside the model variables.</p>
@@ -1319,7 +1348,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
                     </label>)}
                   </>}
                   {model==='gmm_error' && <>
-                    <label>GMM estimator<select value={estimator} onChange={e=>setEstimator(e.target.value)}>
+                    <label>GMM estimator<select id="model-gmm-estimator" value={estimator} onChange={e=>setEstimator(e.target.value)}>
                       <option value="het">Heteroskedastic</option><option value="hom">Homoskedastic</option><option value="kp98">Classic</option>
                     </select></label>
                     <label className="md-flag"><input type="checkbox" checked={includeWy} onChange={e=>setIncludeWy(e.target.checked)}/>Include spatial lag of Y</label>
@@ -1403,7 +1432,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
                       onChange={e => setFullWeights(e.target.checked)}/>
                     Use full KKP moment weights
                   </label>}
-                  {iterative && <label>Maximum GMM updates
+                  {(iterative || jointUpdates) && <label>Maximum GMM updates
                     <input type="number" min="1" max="100" step="1" required value={updates}
                       onChange={e => setUpdates(e.target.value)}/>
                   </label>}

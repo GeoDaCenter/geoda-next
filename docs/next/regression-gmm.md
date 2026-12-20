@@ -57,6 +57,10 @@ endogenous variables or nonclassical errors. Rank failures stop estimation.
 
 ### Phase 4
 
+This section describes the single-equation defaults. See
+[joint spatial error GMM](regression-extended.md#joint-spatial-error-gmm)
+for the full-graph regimes estimators, moment settings and bounds.
+
 | Classic | Homoskedastic | Heteroskedastic | Additional inputs |
 |---|---|---|---|
 | gm_error | gm_error_hom | gm_error_het | None |

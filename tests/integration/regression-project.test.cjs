@@ -23,7 +23,7 @@ test('every regression command survives project serialization without fitted res
     assert(sameRecipe(spec,restoreRegression(views[0])));
     seen.add(spec.model);
   }
-  assert.equal(recipes.length,147);
+  assert.equal(recipes.length,216);
   assert.deepEqual(seen,models);
   assert.equal(seen.size,46);
 });

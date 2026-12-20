@@ -5,7 +5,9 @@ for (const [key, value] of Object.entries(require('../reference/spreg-extended.j
   reference[key]=value;
 }
 const {atol, rtol} = require('../reference/regression-tolerances.json').phase5;
-const samples = {guerry:['ols'],grid: ['ols','slx','gm_combo','probit','exponential','power','sdm','olswhite','lag_mixedFalse','sur','stge_kb_y','skater_reg','ols_endog_regimes','tsls_endog_regimes','gm_lag_endog_regimes','ols_endog_regimes_auto','wide'], panel: [
+const samples = {guerry:['ols'],grid: ['ols','slx','gm_combo','probit','exponential','power','sdm','olswhite','lag_mixedFalse','sur','stge_kb_y','skater_reg','ols_endog_regimes','tsls_endog_regimes','gm_lag_endog_regimes','ols_endog_regimes_auto','wide',
+  'joint_gm_error_mixed','joint_gm_endog_error_hom_mixed_iv','joint_gm_combo_het_all',
+  'joint_gm_error_het_wrapper','joint_gm_error_hom_hom_sc','joint_gm_error_het_slx'], panel: [
   'panel_pool','panel_fe','panel_re','panel_lag_fe','panel_error_fe','panel_error_pool','panel_gm_error_pool',
   'panel_error_re','panel_lag_re','panel_gm_error_re','panel_gm_error_re_full','panel_lag_fe_time_wx','scores'
 ]};
@@ -22,7 +24,7 @@ function verify(key, result) {
       throw Error(label + ' ' + a + ' vs ' + b);
     }
   }
-  const values = {...result, theta:result.panel?.theta,
+  const values = {...result, iterations:result.solver?.iterations, theta:result.panel?.theta,
     chow:result.diagnostics.filter(d=>d.id.startsWith("chow_")).map(d => [d.stat,d.p]), lr:result.diagnostics.flatMap(d => [d.stat,d.p])};
   for (const d of result.diagnostics) values[d.id]=[d.stat,d.p];
   if(result.impacts){

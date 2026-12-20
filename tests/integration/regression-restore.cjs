@@ -19,6 +19,11 @@ const specs={
   tslsRegions:{model:'tsls_endog_regimes',weights:'rook',options:{quorum:10,n_clusters:3,yend:['end'],q:['z']}},
   lagRegions:{model:'gm_lag_endog_regimes',weights:'rook',options:{quorum:13}},
   errorRegions:{model:'gmm_error',weights:'rook',options:{regimes:'g',estimator:'hom',add_wy:false,yend:['end'],q:['q','z']}},
+  jointError:{model:'gm_error',weights:'rook',options:{regimes:'g',regime_err_sep:false,constant_regi:'one',cols2regi:[true,false]}},
+  jointIV:{model:'gm_endog_error_hom',weights:'rook',options:{regimes:'g',regime_err_sep:false,constant_regi:'many',
+    cols2regi:[true,false,true],max_iter:1,A1:'het',yend:['end'],q:['q','z']}},
+  jointCombo:{model:'gmm_error',weights:'rook',options:{regimes:'g',regime_err_sep:false,constant_regi:'many',
+    cols2regi:[true,true,true,true],max_iter:1,estimator:'het',add_wy:true,yend:[],q:[],slx_lags:1,hard_bound:false}},
   search:{model:'stge_kb',weights:'rook',options:{p_value:0.05,w_lags:2}}
 };
 for(const spec of Object.values(specs))Object.assign(spec,{y:'y',x:['a','b']});

@@ -130,11 +130,11 @@ pub(super) fn run(
 
 // Weighted Newton steps, within transformations and nonlinear derivatives
 // need QR without an implicit intercept. Keep the same Householder backend.
-struct LeastSquares {
-    beta: Vec<f64>,
-    inverse: Matrix,
+pub(super) struct LeastSquares {
+    pub(super) beta: Vec<f64>,
+    pub(super) inverse: Matrix,
 }
-fn least_squares(x: &[Vec<f64>], y: &[f64]) -> Result<LeastSquares, String> {
+pub(super) fn least_squares(x: &[Vec<f64>], y: &[f64]) -> Result<LeastSquares, String> {
     let p = x.len();
     if p == 0 || y.len() <= p {
         return Err("Not enough rows for regression".into());
@@ -357,7 +357,7 @@ fn numeric_table(
         }),
     )
 }
-fn check_size(n: usize, k: usize) -> Result<(), String> {
+pub(super) fn check_size(n: usize, k: usize) -> Result<(), String> {
     if n <= k || k > 64 || n > 2_000_000 / k {
         return Err("Expanded design requires positive residual degrees of freedom, at most 64 columns and 2 million cells".into());
     }
@@ -365,7 +365,7 @@ fn check_size(n: usize, k: usize) -> Result<(), String> {
 }
 
 // Cross-equation Wald contrasts include the off-diagonal covariance blocks.
-fn contrasts(
+pub(super) fn contrasts(
     beta: &[f64],
     vm: &Matrix,
     offsets: &[usize],

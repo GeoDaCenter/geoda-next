@@ -185,6 +185,7 @@ def grid(sp, path):
 
 
     yield from regime_wrappers(sp,d,y,x)
+    yield from joint_gmm(sp,d,y,x)
 
     from spreg.skater_reg import Skater_reg
     from spreg.ols import BaseOLS
@@ -262,6 +263,78 @@ def regime_wrappers(sp,d,y,x):
             yield label+('_long' if quorum==5 else ''),model(name,**opts),expected
 
 
+def joint_gmm(sp,d,y,x):
+    for est,suffix in [('kp98',''),('hom','_hom'),('het','_het')]:
+        for family in ('error','endog_error','combo'):
+            name='gm_'+family+suffix
+            variants=['all','mixed','wrapper','binary','slx']
+            if est!='kp98':
+                variants.append('iterated')
+            if est=='hom':
+                variants.extend(['hom_sc','hom'])
+            if family=='endog_error':
+                variants.extend(['shared_iv','mixed_iv'])
+            if family=='combo':
+                variants.extend(['combo_iv','order'])
+            for kind in variants:
+                field='binary' if kind=='binary' else 'g'
+                groups=d[field].tolist()
+                w=lat2W(12,6)
+                w.transform='r'
+                opts=dict(regime_err_sep=False)
+                args={}
+                use_iv=family=='endog_error' or kind=='combo_iv'
+                if use_iv:
+                    opts.update(yend=['end'],q=['q','z'])
+                    args.update(yend=d['end'][:,None],q=np.column_stack((d['q'],d['z'])))
+                if kind=='wrapper':
+                    opts.update(estimator=est,add_wy=family=='combo')
+                    cls=sp.GMM_Error_Regimes
+                    cmd='gmm_error'
+                else:
+                    cls=getattr(sp,dict(error='GM_Error',endog_error='GM_Endog_Error',combo='GM_Combo')[family]+suffix.title()+'_Regimes')
+                    cmd=name
+                if kind=='mixed':
+                    opts.update(constant_regi='one',cols2regi=[True,False]+([False] if use_iv else []))
+                if kind=='mixed_iv':opts.update(cols2regi=[True,False,True])
+                if kind=='order':opts.update(w_lags=2)
+                if kind=='shared_iv':opts.update(cols2regi=[True,True,False])
+                if kind=='slx':opts.update(slx_lags=1)
+                if kind=='iterated':opts.update(max_iter=50)
+                if kind in ('hom_sc','hom'):opts['A1']=kind
+                args.update({k:v for k,v in opts.items() if k not in ('q','yend')})
+                fit=cls(y,x,regimes=groups,w=w,**args)
+                if name=='gm_combo_het' and kind=='slx':
+                    # Exercise the reference soft-bound fit explicitly.
+                    assert abs(fit.betas[-1,0])==0.99
+                    opts['hard_bound']=False
+                ref=dict(beta=fit.betas.ravel(),vm=fit.vm,se=np.sqrt(np.diag(fit.vm)),
+                         chow=np.vstack((fit.chow.regi,fit.chow.joint)),predy=fit.predy.ravel(),
+                         residuals=fit.u.ravel(),e_filtered=fit.e_filtered.ravel(),
+                         fitted=getattr(fit,'predy_e',fit.predy).ravel())
+                if kind=='mixed_iv':
+                    # buildR1var assumes all regime terms precede fixed X.
+                    # Here the shared b is at index 4, followed by the two IV
+                    # coefficients. Keep the upstream result and verify a
+                    # separate Wald calculation with explicit restrictions.
+                    from spreg.regimes import wald_test
+                    ref['spreg_chow']=ref['chow']
+                    eye=np.eye(fit.vm.shape[0])
+                    rows=eye[[0,1,5]]-eye[[2,3,6]]
+                    ref['chow']=np.asarray([wald_test(fit.betas[:len(eye)],r,np.zeros((len(r),1)),fit.vm)
+                                            for r in [*np.split(rows,3),rows]])
+                if family=='combo':ref.update(pred_error=fit.e_pred.ravel())
+                if hasattr(fit,'sig2'):ref['sigma2']=float(np.asarray(fit.sig2).item())
+                # The printed table groups IV terms by regime. Restore
+                # the coefficient/covariance order before comparing z and p.
+                table=fit.output.sort_index()
+                np.testing.assert_allclose(table.coefficients.to_numpy(dtype=float),ref['beta'])
+                for key,label in [('stat','zt_stat'),('p','prob')]:
+                    ref[key]=table[label].to_numpy(dtype=float)[:len(fit.vm)]
+                if est!='kp98':ref.update(iterations=fit.iteration)
+                yield 'joint_'+name+'_'+kind,model(cmd,regimes=field,**opts),ref
+
+
 def panels(sp,path):
     from spreg import panel
     from regression_phase5 import PANELS
@@ -307,6 +380,8 @@ def panels(sp,path):
 
 
 def normalize(out):
+    if 'iterations' in out.get('solver',{}):
+        out['iterations']=out['solver']['iterations']
     if 'search' in out:
         out['selection']=SEARCH.index(out['search']['selected'])
     if 'regionalization' in out:
@@ -357,7 +432,7 @@ def main():
                 close(metrics,key+'/'+field,actual[field.removeprefix('score_')],value,**tol)
             cases[key]=dict(sample=sample,spec=spec,expected={k:np.asarray(v).tolist() for k,v in ref.items()})
     count=sum(v['count'] for v in metrics.values())
-    assert (len(cases),count)==(74,10658), (len(cases),count)
+    assert (len(cases),count)==(143,39968), (len(cases),count)
     print('PASS',len(cases),'cases',count,'values',origin)
     if args.report:
         args.report.write_text(json.dumps(dict(source=origin,metrics=metrics),indent=2)+'\n')

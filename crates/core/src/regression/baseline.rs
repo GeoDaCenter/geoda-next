@@ -742,6 +742,7 @@ fn extended_field(out: &Value, key: &str) -> Value {
                 .collect(),
         ),
         "slopes_vm" => out["marginal"]["vm"].clone(),
+        "iterations" => out["solver"]["iterations"].clone(),
         "selected" => out["regionalization"]["selected"].clone(),
         "chosen_ssr" => out["regionalization"]["score"].clone(),
         "edges" => Value::Array(
@@ -829,13 +830,13 @@ pub fn extended() -> u32 {
             );
         }
     }
-    assert_eq!(count, 10658);
+    assert_eq!(count, 39968);
     cases.len() as u32
 }
 
 #[test]
 fn frozen_extended() {
-    assert_eq!(extended(), 74);
+    assert_eq!(extended(), 143);
 }
 
 #[test]
@@ -859,6 +860,44 @@ fn reject_invalid_extensions() {
         ("gets_sdm", json!({"w_lags":0})),
         ("skater_reg", json!({"quorum":24,"n_clusters":3})),
         ("skater_reg", json!({})),
+        (
+            "gm_error",
+            json!({"regimes":"g","regime_err_sep":false,"cols2regi":[true]}),
+        ),
+        (
+            "gm_error",
+            json!({"regimes":"g","constant_regi":"one","cols2regi":[false,false]}),
+        ),
+        (
+            "gm_error",
+            json!({"regimes":"g","regime_err_sep":true,"cols2regi":[true,false]}),
+        ),
+        ("gm_error", json!({"regimes":"g","regime_err_sep":null})),
+        (
+            "gm_error_het",
+            json!({"regimes":"g","regime_err_sep":false,"A1":"hom_sc"}),
+        ),
+        (
+            "gm_error_hom",
+            json!({"regimes":"g","regime_err_sep":false,"A1":"unknown"}),
+        ),
+        (
+            "gm_combo",
+            json!({"regimes":"g","regime_err_sep":false,"regime_lag_sep":true}),
+        ),
+        (
+            "gm_endog_error",
+            json!({"regimes":"g","regime_err_sep":false,"yend":["end"],"q":["g"]}),
+        ),
+        (
+            "gm_endog_error",
+            json!({"regimes":"g","regime_err_sep":false,"yend":["end"],"q":["z"],"cols2regi":[true,true]}),
+        ),
+        (
+            "gm_combo_het",
+            json!({"regimes":"g","regime_err_sep":false,"slx_lags":1}),
+        ),
+        ("gm_error", json!({"hard_bound":false})),
         (
             "ols_endog_regimes",
             json!({"n_clusters":2,"attributes":["z"]}),
@@ -900,4 +939,43 @@ fn reject_invalid_extensions() {
     }
     let bounded=Spec::parse(json!({"model":"gets_sdm","weights":"rook","x":["a","b"],"y":"ne","options":{"p_value":0.05}})).unwrap();
     assert!(bounded.run(&ds, None).unwrap_err().contains("rho"));
+}
+
+#[test]
+fn joint_gmm_retains_cross_regime_links_and_legacy_default() {
+    let ds = Dataset::from_geojson(fixture!("phase5-grid.geojson")).unwrap();
+    let fit = |model: &str, options: Value| {
+        Spec::parse(json!({"model":model,"weights":"rook","x":["a","b"],"y":"y","options":options}))
+            .unwrap()
+            .run(&ds, None)
+            .unwrap()
+    };
+    let separate = fit("gm_error", json!({"regimes":"g"}));
+    assert_eq!(
+        separate,
+        fit("gm_error", json!({"regimes":"g","regime_err_sep":true}))
+    );
+    let joint = fit("gm_error", json!({"regimes":"g","regime_err_sep":false}));
+    assert_eq!(
+        joint["links"].as_u64().unwrap(),
+        separate["links"].as_u64().unwrap() + 12
+    );
+    assert_eq!(joint["names"].as_array().unwrap().len(), 7);
+    assert_eq!(joint["vm_names"].as_array().unwrap().len(), 6);
+    assert_eq!(joint["solver"]["method"], "Joint regimes");
+    assert_eq!(joint["names"][6], "lambda");
+    let soft = fit(
+        "gm_combo_het",
+        json!({"regimes":"g","regime_err_sep":false,"slx_lags":1,"hard_bound":false}),
+    );
+    assert!(soft["warnings"][0].as_str().unwrap().contains("boundary"));
+    let mixed = fit(
+        "gm_endog_error_hom",
+        json!({"regimes":"g","cols2regi":[true,false,true],"yend":["end"],"q":["q","z"]}),
+    );
+    assert!(mixed["warnings"][0]
+        .as_str()
+        .unwrap()
+        .contains("spreg_chow"));
+    assert_ne!(mixed["diagnostics"][2]["stat"], mixed["spreg_chow"][2][0]);
 }

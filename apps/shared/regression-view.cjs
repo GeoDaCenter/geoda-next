@@ -1,11 +1,12 @@
 // Store only local regression inputs. All field references use indices in
 // view.fields, so project column edits also update nested equation inputs.
+const modelsGmm=new Set(Object.keys(require('./gmm.json')));
 const models = new Set(['ols','lag','error','slx','tsls','gm_lag',
-  ...Object.keys(require('./gmm.json')), ...Object.keys(require('./advanced-regression.json'))]);
+  ...modelsGmm, ...Object.keys(require('./advanced-regression.json'))]);
 const flags = new Set(['lag_q','sig2n_k','vif','spat_diag','dwh','iter','add_wy',
-  'time_effects','hausman','full_weights','key_time_suffix','regime_err_sep']);
+  'time_effects','hausman','full_weights','key_time_suffix','regime_err_sep','regime_lag_sep','hard_bound']);
 const choices = {
-  method:['LU'], constant_regi:['one','many'], robust:['white','hac'],
+  A1:['het','hom','hom_sc'], method:['LU'], constant_regi:['one','many'], robust:['white','hac'],
   scalem:['phimean','xmean'], transform:['power','exponential'],
   spat_impacts:['none','full','power','simple'], estimator:['het','hom','kp98']
 };
@@ -44,7 +45,9 @@ function normalize(spec,field) {
     else if (k==='yend'||k==='q') {o[k]=list(v,0,128,field);continue;}
     else if (k==='coords') {o[k]=list(v,2,2,field);continue;}
     else if (k==='slx_vars'||k==='cols2regi') {
-      check(Array.isArray(v)&&v.length===x.length&&v.every(b=>typeof b==='boolean'));
+      const jointGmm=k==='cols2regi' && (modelsGmm.has(spec.model)||spec.model==='gmm_error');
+      const length=jointGmm?x.length*(1+(spec.options.slx_lags??0))+(spec.options.yend?.length??0):x.length;
+      check(Array.isArray(v)&&v.length===length&&v.every(b=>typeof b==='boolean'));
     } else if (k==='equations') {
       o[k]=list(v,1,7,e=>{
         check(object(e) && Object.keys(e).every(t=>['y','x','yend','q'].includes(t)));

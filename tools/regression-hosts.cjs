@@ -80,5 +80,5 @@ for (const [sample, file] of Object.entries({...large,stress,county:'assets/demo
 fs.unlinkSync(stress);
 fs.rmdirSync(dir);
 assert.deepEqual(Object.keys(byCase).sort(), Object.keys(cases).sort());
-assert.equal(Object.keys(byCase).length,source ? 127 : 116);
+assert.equal(Object.keys(byCase).length,source ? 196 : 185);
 console.log(JSON.stringify({checked,maxAbsDiff,byCase},null,2));
