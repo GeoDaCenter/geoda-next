@@ -6,7 +6,7 @@ import {useBrush} from './Brush.jsx';
 import {inside} from './rectangle.mjs';
 import {useWindowBase} from './WindowBase.jsx';
 import {Cartogram60} from './Cartogram60.jsx';
-import {movieFrame,manualFrame,nextFrame,matchLegend} from './statmaps19.mjs';
+import {cutoffFrame,displayValue,movieFrame,manualFrame,nextFrame,matchLegend} from './statmaps19.mjs';
 import {moveCategory,transpose} from './legend34.mjs';
 import {compactLegend} from './Theme.jsx';
 import maps from './statmaps19.json';
@@ -15,7 +15,7 @@ import {MapPeriod,mapPeriods} from './MapPeriods.jsx';
 import {PalettePicker} from './PalettePicker.jsx';
 import {Choices,Compare34,types73} from './Compare34.jsx';
 
-const format=x=>x==null?'No data':Number(x.toFixed(6)).toLocaleString('en-US',{maximumFractionDigits:6});
+const format=x=>x==null?'No data':displayValue(x).toLocaleString('en-US',{maximumFractionDigits:6});
 
 export function Panel({title,layout,style,keys,links,selected,values,compare,bars,method,sharedColors,tools,settingsButton,backdrop}){
   const {locations,areas,radius}=layout;
@@ -79,21 +79,25 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   </WindowFrame>;
 }
 
-function Movie({result,keys,links,field,descending,selected,rev}){
-  // Keep the position and controls alive while the next field/order loads.
-  // Initial opening must not clear a selection from another view.
-  const [position,seek]=useState(null),[cumulative,accumulate]=useState(true);
-  const [playing,play]=useState(false),[loop,repeat]=useState(true),[reverse,flip]=useState(false),[speed,rate]=useState(3);
+function Movie({result,keys,links,fields,descending,selected,rev,opts,record,showSettings,movieRevision}){
+  const field=fields[0];
+  // Restoring a paused cursor must leave the project's actual selection intact.
+  // Only a live command with a matching revision or a user gesture can brush.
+  const [position,seek]=useState(()=>({rank:opts?.frame??0,base:movieRevision}));
+  const [cumulative,accumulate]=useState(opts?.cumulative??true);
+  const [playing,play]=useState(false),[loop,repeat]=useState(opts?.loop??true);
+  const [reverse,flip]=useState(opts?.reverse??false),[speed,rate]=useState(opts?.speed??3);
+  const [cutoff,typeCutoff]=useState('');
   const {order,left}=result||{},count=order?.length||0;
   const frame=Math.min(position?.rank??0,count);
-  const request=useMemo(()=>order&&position?movieFrame(order,frame,cumulative):null,
+  const request=useMemo(()=>order?movieFrame(order,frame,cumulative):null,
     [order,position,frame,cumulative]);
   const shown=request&&request.length===selected.size&&request.every(i=>selected.has(i));
   const last=useRef(null),pending=useRef(null);
   useEffect(()=>{
     // One request per revision. A rapid drag keeps only the latest rank
     // while the shared selection is still applying the previous one.
-    if(!request||pending.current===rev)return;
+    if(!request||pending.current===rev||(!position.manual&&position.base!==rev))return;
     if(last.current!==request){
       last.current=request;
       if(!shown){
@@ -105,7 +109,14 @@ function Movie({result,keys,links,field,descending,selected,rev}){
       play(false);
     }
   },[request,shown,rev,links,playing]);
-  const show=rank=>seek({rank});
+  const show=rank=>seek({rank,manual:true});
+  useEffect(()=>{
+    if(!result||(!shown&&position.base!==undefined&&position.base===rev))return;
+    const slot=order[frame-1];
+    record?.(fields,{frame,cumulative,loop,reverse,speed,descending,showSettings},
+      {count,linked:!!shown,playing,selectedCount:selected.size,
+        ...(frame?{observation:slot+1,key:keys[slot],value:left.values[slot],displayValue:displayValue(left.values[slot])}:{})});
+  },[result,position,frame,cumulative,loop,reverse,speed,descending,showSettings,shown,playing,rev]);
   useEffect(()=>{
     if(!playing||!shown)return;
     const next=nextFrame(frame,count,reverse,loop);
@@ -120,7 +131,17 @@ function Movie({result,keys,links,field,descending,selected,rev}){
     show(manualFrame(frame,count,back));
   }
   return <div className="movie-tools">
-    <p>Animation · {field}</p>
+    <form className="movie-seek" onSubmit={e=>{
+      e.preventDefault();
+      play(false);
+      show(cutoffFrame(result,e.currentTarget.elements.cutoff.valueAsNumber,descending));
+    }}>
+      <label htmlFor="movie-cutoff">{field} {descending?'≥':'≤'}</label>
+      <input id="movie-cutoff" name="cutoff" type="number" step="any" required value={cutoff}
+        placeholder="Cutoff" title="Include ties at six displayed decimals"
+        onChange={e=>typeCutoff(e.target.value)}/>
+      <button type="submit" disabled={!cutoff}>Go</button>
+    </form>
     <output data-frame={frame} data-linked={!!shown} data-record={frame?slot+1:''}
       data-key={frame?keys[slot]:''} data-value={frame?left.values[slot]:''}>
       {frame?frame+' / '+count+' · Obs. '+(slot+1)+' · ID '+keys[slot]+' · '+format(left.values[slot]):'Ready · '+count+' records'}
@@ -145,7 +166,7 @@ function Movie({result,keys,links,field,descending,selected,rev}){
     <div className="movie-modes">
       <label><input id="movie-loop" type="checkbox" checked={loop} onChange={e=>repeat(e.target.checked)}/> Loop</label>
       <label><input id="movie-reverse" type="checkbox" checked={reverse} onChange={e=>flip(e.target.checked)}/> Reverse</label>
-      <label><input id="movie-cumulative" type="checkbox" checked={cumulative} onChange={e=>accumulate(e.target.checked)}/> Cumulative</label>
+      <label><input id="movie-cumulative" type="checkbox" checked={cumulative} onChange={e=>{accumulate(e.target.checked);if(frame)show(frame);}}/> Cumulative</label>
     </div>
     <button id="movie-reset" onClick={()=>{play(false);show(0);}}>Reset</button>
   </div>;
@@ -155,7 +176,7 @@ function Tool({record,kind,state,owner,send,query,onClose,meta,outline}){
   const single=kind==='mapView',movie=kind==='movie',match=kind==='colocation',compare=kind==='compare';
   const columns=match?meta.integer:meta.fields;
   const [sources,choose]=useState(()=>{
-    if((compare||single)&&state.savedView?.fields.every(f=>columns.includes(f)))return state.savedView.fields;
+    if((compare||single||movie)&&state.savedView?.fields.every(f=>columns.includes(f)))return state.savedView.fields;
     if(single)return [columns.includes(state.x)?state.x:columns[0]||''];
     const initial=compare?['pop','popdens']:match?['zika_d','mic_d']:['sanitation','infra'];
     if(match)return [...new Set([...initial.filter(f=>columns.includes(f)),...columns])].slice(0,2);
@@ -164,7 +185,7 @@ function Tool({record,kind,state,owner,send,query,onClose,meta,outline}){
   const opts=state.savedView?.options;
   const [choosing,setChoosing]=useState(single&&!state.savedView?.fields.every(f=>columns.includes(f)));
   const [colors,paint]=useState(opts?.colors||{});
-  const [showSettings,toggleSettings]=useState(opts?.showSettings??false);
+  const [showSettings,toggleSettings]=useState(opts?.showSettings??movie);
   const [secondary,setSecond]=useState(opts?.secondary||''),[bars,showBars]=useState(opts?.bars??false);
   const [descending,desc]=useState(opts?.descending??false),[style,shade]=useState(opts?.style||(single?'geoquantile':'box15'));
   const time=single||compare?state.theme?.time:undefined;
@@ -295,7 +316,8 @@ function Tool({record,kind,state,owner,send,query,onClose,meta,outline}){
         {movie&&<><label>Order<select id="movie-order" value={descending?'desc':'asc'} onChange={e=>desc(e.target.value==='desc')}>
           <option value="asc">Ascending</option><option value="desc">Descending</option>
         </select></label>
-        <Movie result={data?.settings===settings?data:null} keys={meta.keys} field={x[0]} rev={state.rev} {...{links,descending,selected}}/></>}
+        <Movie result={data?.settings===settings?data:null} keys={meta.keys} fields={x} rev={state.rev} movieRevision={state.movieRevision}
+          {...{links,descending,selected,opts,record,showSettings}}/></>}
         {error&&<div role="alert">{error}</div>}
         <button onClick={onClose}>Close</button>
       </fieldset>
@@ -347,6 +369,9 @@ export const css=`
 .stat-view fieldset,.movie-tools{min-width:0;border:none;padding:0;display:grid;gap:12px;align-content:start;margin:14px 0 0}
 .movie-range,.movie-modes{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
 .movie-range{margin-top:3px}
+.movie-seek{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;align-items:end}
+.movie-seek label{grid-column:1/-1;font-weight:600;overflow-wrap:anywhere}
+.stat-view .movie-seek input[type=number]{box-sizing:border-box;min-width:0;margin:0;padding:5px;border:1px solid #bccfda;border-radius:5px}
 .movie-modes label{display:flex;align-items:center;gap:2px;cursor:pointer}
 .movie-tools{border-top:1px solid #d6e1eb;margin:0;padding-top:14px}
 .stat-view output{padding:9px;color:#005e60;background:#ddf1f0;border-radius:5px;font-weight:600}

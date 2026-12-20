@@ -1,3 +1,14 @@
+// Match the six decimals displayed by GeoDa (e.g. 0.53600001 is 0.536).
+// The Rust order excludes missing values. Include the entire boundary tie.
+export const displayValue=value=>Number(value.toFixed(6));
+export function cutoffFrame({order,left},cutoff,descending){
+  if(!Number.isFinite(cutoff))throw Error('Choose a finite movie cutoff');
+  const boundary=displayValue(cutoff);
+  const end=order.findIndex(slot=>descending?displayValue(left.values[slot])<boundary:
+    displayValue(left.values[slot])>boundary);
+  return end<0?order.length:end;
+}
+
 export function movieFrame(order,frame,cumulative){
   if(!Number.isInteger(frame)||frame<0||frame>order.length) throw Error('Invalid animation frame');
   return frame===0?[]:order.slice(cumulative?0:frame-1,frame);

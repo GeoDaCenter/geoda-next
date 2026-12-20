@@ -8,6 +8,29 @@ import {palette,presets} from '../../apps/shared/palette106.mjs';
 import {mapLayout} from '../../apps/shared/geometry18.mjs';
 import {checkedViews,editViews,viewFields,fitComparisonRow} from '../../apps/shared/view-state.cjs';
 
+import {cutoffFrame,manualFrame,nextFrame} from '../../apps/shared/statmaps19.mjs';
+
+test('Movie seek includes displayed ties, preserves zero and never serializes actions',()=>{
+  const left={values:[.53600001,.536,.6,null]},order=[1,0,2];
+  assert.equal(cutoffFrame({order,left},.536,false),2);
+  assert.equal(cutoffFrame({order:[2,0,1],left},.536,true),3);
+  assert.equal(cutoffFrame({order,left},.5,false),0);
+  assert.throws(()=>cutoffFrame({order,left},NaN,false));
+  assert.equal(nextFrame(1,3,true,true),3);
+  assert.equal(nextFrame(3,3,false,false),null);
+  assert.equal(manualFrame(1,3,true),0);
+  const request={kind:'movie',fields:['a','b'],frame:2,revision:'7'};
+  const view=buildView(request,null,workspace);
+  assert.equal(view.options.frame,2);
+  assert.throws(()=>buildView({...request,cutoff:.5},null,workspace));
+  assert.throws(()=>buildView({...request,frame:21},null,workspace));
+  assert.throws(()=>buildView({frame:1},view,workspace));
+  assert.throws(()=>buildView({speed:11},view,workspace));
+  const saved=attachViews('{}',[{...view,movieRevision:'7',options:{...view.options,playing:true,revision:'7'}}]);
+  assert.deepEqual(detachViews(saved).views,[view]);
+  assert.ok(!/revision|playing/i.test(saved));
+});
+
 test('Project stores linked map placements without result data or unsupported windows',()=>{
   const rect={x:816,y:104,width:632,height:650};
   const view={kind:'neighborMatch',fields:['a','b'],options:{neighborCount:6,epsg:3435},

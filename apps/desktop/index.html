@@ -110,10 +110,9 @@
     nav .sp-dialog section div { margin-top:0;height:auto;background:transparent; }
     nav .sp-dialog strong { font-size:inherit; }
     main:has([data-classic]) {background:white;gap:10px;padding-inline-end:12px}
-    main:has([data-classic]) header {width:77px;flex-shrink:0}
-    main:has([data-classic]) section {width:134px;flex-shrink:0}
-    main:has([data-classic]) section b{font-size:15px}
-    main:has([data-classic]) aside{display:none}
+    main:has([data-classic]) > header {width:77px;flex-shrink:0}
+    main:has([data-classic]) > section {width:134px;flex-shrink:0}
+    main:has([data-classic]) > section b{font-size:15px}
     nav[data-classic]{padding:5px 6px;border:0}
     nav[data-classic] > button:not([data-tool]){position:relative;flex-shrink:0;width:34px;cursor:pointer;padding:3px;font-size:0}
     nav[data-classic] > button:not([data-tool]) span{font:600 22px/25px system-ui;color:#28567b}
@@ -123,13 +122,25 @@
     nav[data-classic] > #spatial-open span {font-size:19px;line-height:17px}
     nav > button:focus-visible {outline:2px solid #007a78;outline-offset:-2px}
     @media(max-width:1460px){
-      main:has([data-classic]) header{display:none}
-      main:has([data-classic]) section{width:101px}
-      main:has([data-classic]) section small{font-size:10px}
+      main:has([data-classic]) > header{display:none}
+      main:has([data-classic]) > section{width:101px}
+      main:has([data-classic]) > section small{font-size:10px}
     }
-    @media(max-width:1360px){main:has([data-classic]) section{display:none}}
-    @media(min-width:1500px){
-      main:has([data-classic]) aside{display:block;flex-shrink:0}
+    @media(max-width:1360px){main:has([data-classic]) > section{display:none}}
+    /* The native toolbar is 76px tall. Leave a drag strip at both edges. */
+    nav[data-classic=desktop]{justify-content:center;flex:1;padding:4px 0}
+    nav[data-classic=desktop] > button[data-tool]{flex-shrink:1;min-width:28px;padding-inline-start:1px}
+    @media(max-width:1130px){
+      nav[data-classic=desktop]{
+        display:grid;grid-template-columns:repeat(15,minmax(0,52px));grid-auto-rows:33px;
+        justify-items:center;padding:0;row-gap:2px
+      }
+      nav[data-classic=desktop] > button:is([data-tool],[id]){
+        height:33px;margin:0;max-width:100%;padding-block:1px
+      }
+      nav[data-classic=desktop] > button[data-divider]::before{left:-3px}
+      nav[data-classic=desktop] > #UNDO{margin-left:0}
+      nav[data-classic=desktop] > #spatial-open{gap:0;line-height:11px}
     }
     #theme-panel {
       position: absolute;
@@ -144,7 +155,9 @@
       padding: 10px 20px;
       grid-template-rows: 28px 1fr;
     }
-    #theme-panel:has(.gda-layers) {
+    /* The map window opens the layer popover. Its invisible 100% wrapper
+       must not take a flex item in the main toolbar. */
+    #theme-panel:has(.gda-layers), #theme-panel > .gda-layers {
       display:contents;
       -webkit-app-region:no-drag;
     }

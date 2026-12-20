@@ -82,6 +82,16 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 
 `totalRows` 是整列行数，`totalMatches` 是筛选后行数。多列合并时，任一列缺失即可命中 `missing`。若页面过大，可用 `search` 缩小行键范围并从第 0 页开始。预览失效时，停止合并已读页面，重新核对目标列。
 
+### Map Movie
+
+`geoda_view_open` 和 `geoda_view_update` 都支持定位。先用 `geoda_workspace_state` 读取当前 `epoch` 和 `revision`，将示例中的版本替换为返回的值。
+
+```json
+{"epoch":"7","revision":"0","kind":"movie","fields":["sanitation","infra"],"cutoff":0.536,"cumulative":true}
+```
+
+首个字段决定顺序，第二个字段在独立窗口中联动显示。最多 1000 条记录。定位时在 `frame` 和 `cutoff` 中选一项，并带上最新选区版本。帧从 1 开始，0 清空选区。阈值作用于显示值，包含所有相同的六位小数边界值。默认升序，`descending:true` 改为降序。若只更新播放参数，请省略定位和版本，保留当前选区。速度 `speed` 取每秒 1 至 10 帧。返回的 `view.summary` 包含记录总数、选中数、关联状态和当前记录的源值及显示值。切换图层或读回项目时不会自动播放或重新选择。
+
 ### HDBSCAN 等长边
 
 调用 `geoda_view_open` 时可传入以下设置。先打开 ItalyBanks，并用当前图层的版本替换示例值。

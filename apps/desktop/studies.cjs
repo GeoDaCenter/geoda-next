@@ -36,7 +36,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
         output:includeOutput?v.output:undefined,
         closedMaps:Object.keys(v.outlets).filter(k=>v.outlets[k].closed),
         facet: v.facet,
-        savedView:v.savedView,allowTiles:v.allowTiles,version:v.version??0,
+        savedView:v.savedView,movieRevision:v.movieRevision,allowTiles:v.allowTiles,version:v.version??0,
         lisaResult:v.confirmed!==(v.version??0)?v.lisaRun?.result:undefined,
         ...(['weights22','categories','HISTOGRAM','timeEditor','timePlayer','pcp','bubble','conditional','mapView','compare'].includes(v.kind)?{theme:s.theme}:
           s.theme.time?{theme:{time:s.theme.time}}:{}),
@@ -395,10 +395,11 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
       weights:(epoch,edit)=>requestWorkspace(epoch,{op:'weights22',edit}),
       lisaRun:id=>activeWindow(id).lisaRun,
       lisaMap:args=>require('./renderer-query.cjs')(activeWindow(args.id).win,'lisa-map',args),
-      show(view,id,allowTiles,lisaRun){
+      show(view,id,allowTiles,lisaRun,movieRevision){
         const v=id?activeWindow(id):open(view.kind,undefined,view,allowTiles);
         if(!v)throw Error('Could not open study');
         v.lisaRun=lisaRun;
+        v.movieRevision=movieRevision;
         if(id){
           for(const peer of views.values())if(peer.sourceId===v.id){
             v.outlets[peer.role]=bounds(peer);

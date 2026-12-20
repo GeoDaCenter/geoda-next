@@ -10,7 +10,7 @@ const themes=require('./category18.json');
 const facets=require('./conditional.json');
 const localFields={lisa26:1,localBi:2,gearyMulti:-1};
 const localMaps=Object.keys(localFields);
-const counts={...Object.fromEntries(studies.map(k=>[k,-1])),regression:-1,neighborMatch:-1,bubble:-1,pcp:-1,'3d':3,matrix:-1,conditional:-1,SCATTER:2,HISTOGRAM:1,box:1,compare:2,mapView:1,weights22:-1,kmeans:null,kmedians:null,ward:null,dbscan30:null,hdbscan30:null,heat30:null,...localFields};
+const counts={...Object.fromEntries(studies.map(k=>[k,-1])),regression:-1,neighborMatch:-1,bubble:-1,pcp:-1,'3d':3,matrix:-1,conditional:-1,SCATTER:2,HISTOGRAM:1,box:1,compare:2,movie:2,mapView:1,weights22:-1,kmeans:null,kmedians:null,ward:null,dbscan30:null,hdbscan30:null,heat30:null,...localFields};
 const styles=['','box15','box30','quartiles','geoquantile','sextiles','octiles','geoequal','geojenks','stddev','percentile'];
 // Restore only typed inputs to the local algorithms, never serialized
 // results, arbitrary model names, output field writes or executable actions.
@@ -285,6 +285,13 @@ function viewState(kind,fields,options={},rect){
   if(typeof kind!=='string'||!Object.hasOwn(counts,kind)||!Array.isArray(fields)||(counts[kind]>0&&fields.length!==counts[kind])||
      fields.some(f=>typeof f!=='string'||!f||f.length>1024)||!options||typeof options!=='object')return null;
   const view={kind,fields,options:counts[kind]===null?analysisOptions(kind,fields,options):{}};
+  if(kind==='movie'){
+    const {frame=0,speed=3,cumulative=true,descending=false,loop=true,reverse=false,showSettings=true}=options;
+    if(!Number.isSafeInteger(frame)||frame<0||!Number.isInteger(speed)||speed<1||speed>10||
+        [cumulative,descending,loop,reverse,showSettings].some(v=>typeof v!=='boolean'))return null;
+    // Save a paused cursor. Never serialize a pending selection or playback.
+    view.options={frame,speed,cumulative,descending,loop,reverse,showSettings};
+  }
   if(kind==='regression')view.options=checkedRegression(fields,options);
   if(studies.includes(kind))view.options=studyOptions(kind,fields,options);
   if(kind==='weights22'){

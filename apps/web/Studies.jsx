@@ -91,7 +91,7 @@ function FloatingView({ item, focus, close, z, ...props }) {
         <Study
           {...props}
           key={item.version??0}
-          state={{ ...props.state, output:item.output, facet: item.facet,savedView:item.savedView,lisaResult:item.lisaRun?.result,allowTiles:item.allowTiles }}
+          state={{ ...props.state, output:item.output, facet: item.facet,savedView:item.savedView,movieRevision:item.movieRevision,lisaResult:item.lisaRun?.result,allowTiles:item.allowTiles }}
           record={(fields,options,summary)=>{
             if(recordWindow(item,item.version??0,fields,options,summary))describe(fields?.join(' × '));
           }}
@@ -183,9 +183,9 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
       analysisRows:id=>analysisRows(lookup(id)),
       clusterMembers:id=>lookup(id).members,
       lisaRun:id=>lookup(id).lisaRun,
-      show(view,id,allowTiles,lisaRun){
+      show(view,id,allowTiles,lisaRun,movieRevision){
         const prior=id?lookup(id):null;
-        const item={kind:view.kind,lisaRun,allowTiles,id:prior?.id??++serial.current,
+        const item={kind:view.kind,lisaRun,movieRevision,allowTiles,id:prior?.id??++serial.current,
           version:prior?(prior.version??0)+1:0,
           savedView:{...view,rect:prior?.snapshot?.()?.rect,outlets:prior&&snapshotView(prior)?.outlets}};
         update(all=>prior?all.filter(v=>v.sourceId!==prior.id).map(v=>v===prior?item:v):[...all,item]);

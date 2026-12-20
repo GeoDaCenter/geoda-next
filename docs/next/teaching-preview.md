@@ -8,6 +8,12 @@
 
 打开 `ItalyBanks-HDBSCAN.gda` 即可查看第一卷[图 20.18](https://lanselin.github.io/introbook_vol1/HDBSCAN.html#implementation-25)对应的七个簇。点图例的第 5 组可选中西西里岛的 19 家银行。在结果窗口的 **Options** 取消 **Classic GeoDa tie order** 可查看当前顺序的结果。这个选项控制等长边的处理，**GeoDa legacy scores** 单独控制末枝评分。
 
+## 主工具栏与 Map Movie
+
+工具栏沿用[教材图标顺序](https://lanselin.github.io/introbook_vol1/a-quick-tour-of-geoda.html)。窄屏会自动换行。缩放、底图和图层操作留在地图窗口。
+
+打开 `Ceara-Map-Movie.gda` 查看[第一卷图 5.11–5.12](https://lanselin.github.io/introbook_vol1/mapanimation.html)。`sanitation` 和 `infra` 各有一个窗口。第 21 帧对应第 14 条记录，显示值为 0.536。输入阈值后按 **Go** 或回车。按界面显示的六位小数比较，升序包含小于等于阈值的记录，降序包含大于等于阈值的记录。关闭 **Cumulative** 只选中当前记录。重新打开项目时播放器暂停，项目中的选区保持原样。
+
 ## Guerry 项目
 
 用 **Open → File** 打开随包附带的 `Guerry-Teaching.gda`。文件内含 85 条记录、Queen 权重和四个独立窗口，分别显示连通性直方图、PCA、K-Means 和 K-Medians。选中一组记录可在其他窗口中查看同一组选区。屏幕空间不足时可以移动窗口。

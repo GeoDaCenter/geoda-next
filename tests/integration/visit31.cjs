@@ -98,6 +98,7 @@ async function checkMenus(h){
 }
 async function visit31(h) {
   await h.load('ChicagoCCA',77);
+  await h.toolbarWidths?.(inspectIcons);
   const modern=await h.toolbar(inspectIcons,'modern');
   async function switchTo(style){
     await h.open('preferences','File');

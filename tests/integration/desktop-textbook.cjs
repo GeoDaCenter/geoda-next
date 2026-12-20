@@ -68,6 +68,22 @@ module.exports=(number,visit)=>async function({getState,getTable,getToolbar,stud
     async close(){study.close();await until(()=>study.isDestroyed(),'close');},
     table:(...args)=>js(getTable(),...args),
     study:(...args)=>js(study,...args),
+    async toolbarWidths(inspect){
+      const win=getToolbar(),[width,height]=win.getContentSize();
+      win.setResizable(true);
+      try{
+        for(const w of [800,1024,1131,1280,1361,1440,1461].filter(w=>w<width)){
+          win.setContentSize(w,height);
+          await until(()=>js(win,n=>innerWidth===n,w),'toolbar width '+w);
+          await js(win,inspect,'modern');
+          if(w===1024)await this.capture('narrow','toolbar');
+        }
+      }finally{
+        win.setContentSize(width,height);
+        win.setResizable(false);
+        await until(()=>js(win,n=>innerWidth===n,width),'restore toolbar');
+      }
+    },
     toolbar:(...args)=>js(getToolbar(),...args),
     async capture(name,source){
       const frame=source==='toolbar'?getToolbar():study && !study.isDestroyed()?study:getTable();

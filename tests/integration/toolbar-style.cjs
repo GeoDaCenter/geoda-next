@@ -20,6 +20,14 @@ async function inspectIcons(style){
   for(let i=0;i<300&&nav?.dataset.icons!==style;i++)await new Promise(r=>setTimeout(r,20));
   if(nav?.dataset.icons!==style)throw Error('Toolbar style was not applied: '+style);
   const tools=Array.from(nav.querySelectorAll(':scope > button[data-tool]'));
+  const bounds=nav.getBoundingClientRect();
+  if(nav.scrollWidth>nav.clientWidth+1)throw Error('Toolbar has hidden horizontal overflow');
+  for(const b of nav.querySelectorAll(':scope > button')){
+    const r=b.getBoundingClientRect();
+    if(r.width<28||r.height<28||r.left<Math.max(0,bounds.left)-.5||r.right>Math.min(innerWidth,bounds.right)+.5||
+        r.top<0||r.bottom>innerHeight||!b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))
+      throw Error('Toolbar button clipped or covered at '+innerWidth+': '+b.id);
+  }
   const marks=new Set();
   const layout=tools.map(b=>{
     const art=b.querySelector(style==='modern'?'svg':'img');
