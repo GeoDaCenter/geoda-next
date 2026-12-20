@@ -24,6 +24,8 @@
 4. 用 **Open → File** 打开试用包中的 `Chicago.gda`。该项目包含 77 个社区和 2020 年 1,412 条劫车记录。当前选区为 11 月的 207 条记录，涉及 55 个社区。字段 Month 和 Day 由 Date 计算，Flag 是练习字段。
 5. 改变选区，用 **Save** 另存为新的 `.gda`。将这一个文件移到另一端打开，核对图层、选区和表格排序。保留原练习文件便于重做。旧版 XML 项目需要从 **Legacy XML** 导入并配对源文件。
 
+如果包内有 `NYC` 目录，里面的六个项目都包含[原版纽约数据](https://geodacenter.github.io/data-and-lab/nyc/)。`NYC-Periods.gda` 对应[跨期地图](https://geodacenter.github.io/workbook/3c_spacetime/lab3c.html)，`NYC-Matrix.gda`、`NYC-Scatter.gda`、`NYC-Bubble.gda` 和 `NYC-Space.gda` 对应[多变量探索](https://geodacenter.github.io/workbook/2b_eda_multi/lab2b.html)。`NYC-Backgrounds.gda` 用于并排比较两种底图。数据文件的来源和校验值见 `NYC/source.json`。
+
 ## 继续练习
 
 从桌面 **Help → Classroom Exercises** 或 Web **Sample Data → Classroom Exercises** 打开两卷 33 章练习册。按章节、方法或数据搜索。先动手，再展开核对结果。点击 **标记完成** 记录自评，重复点击撤销。进度只保存在当前浏览器的本地存储，换设备、文件路径、端口或清理站点数据后可能不可见。自评不会写入项目。
@@ -33,5 +35,5 @@
 ## 试用范围
 
 - 本版本用于小班试用，尚未完成正式公证、Windows/Linux 桌面验证、24 窗口稳定性验收和真实课堂反馈。请保留原始数据备份。
-- 桌面 MCP 默认关闭。开启后，本机有权限访问接口的客户端可以读取数据、改变选区和编辑表格。需要时从试用包目录执行 `"./GeoDa Next 0.1 Teaching Preview.app/Contents/MacOS/GeoDa Next" --map-mcp`，客户端用 Node 24 运行包内 `Contents/Resources/app/tools/map-mcp.cjs` 的绝对路径。支持 WebMCP 的浏览器可直接发现同名工具。
+- 桌面 MCP 默认关闭。开启后，本机有权限访问接口的客户端可以读取数据、改变选区和编辑表格。需要时从试用包目录执行 `"./GeoDa Next 0.1 Teaching Preview.app/Contents/MacOS/GeoDa Next" --map-mcp`，客户端用 Node 24 运行包内 `Contents/Resources/app/tools/map-mcp.cjs` 的绝对路径。支持 WebMCP 的浏览器可直接发现同名工具。试用包根目录的 `tools.json` 列出工具名、参数和类型。
 - 试用包中的 `preview.json` 列出版本、样例校验值、色带名称和离线资源数量。练习册中的预期值和历史验证记录供核对，实际操作结果取决于数据、选区和参数。

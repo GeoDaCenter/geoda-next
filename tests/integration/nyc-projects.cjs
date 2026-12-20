@@ -9,7 +9,8 @@ const {checkedViews,conditionalNames}=require('../../apps/shared/view-state.cjs'
   assert(process.argv[2],'Supply the nyc.geojson file from https://geodacenter.github.io/data-and-lab/data/nyc.zip');
   const fixture='befd09a112405711b2eb6798b61da42926ab3060752db6db58093bc557a0a56b';
   fs.mkdirSync('runs',{recursive:true});
-  const out=fs.mkdtempSync(path.resolve('runs/nyc-'));
+  const out=process.argv[3]?path.resolve(process.argv[3]):fs.mkdtempSync(path.resolve('runs/nyc-'));
+  if(process.argv[3])fs.mkdirSync(out);
   const api=localAnalysis(out,'NYC',{fixture},process.argv[2]);
   const {opened}=api;
   assert.equal(opened.scene.keys.length,55);

@@ -37,7 +37,7 @@ def copy_web(folder, build_id):
     return len(assets)
 
 
-def package(out, *, occluded=False):
+def package(out, *, occluded=False, nyc_geojson=None):
     require((platform.system(), platform.machine()) == ("Darwin", "arm64"), "Use macOS arm64")
     def report(name):
         data = json.loads((out/(name+".json")).read_bytes())
@@ -69,6 +69,12 @@ def package(out, *, occluded=False):
         reply = subprocess.check_output(["node", app/"tools/map-mcp.cjs"], cwd=stage,
                                         input=rpc+"\n", text=True, timeout=15)
         tools = json.loads(reply)["result"]["tools"]
+        registry = {t["name"]: t["inputSchema"] for t in tools}
+        require(len(tools) == len(registry) and all(t.get("additionalProperties") is False
+                                                    for t in registry.values()), "Invalid tool schemas")
+        kinds = registry["geoda_view_open"]["properties"]["kind"]["enum"]
+        require({"3d", "bubble", "pcp", "matrix", "conditional", "mapView", "hdbscan30"}.issubset(kinds),
+                "Incomplete plot catalog")
         palette = next(t for t in tools if t["name"] == "geoda_map_palette")
         schemes = palette["inputSchema"]["properties"]["preset"]["enum"]
         require(len(set(schemes)) == 24, "Incomplete desktop MCP palette catalog")
@@ -82,6 +88,18 @@ def package(out, *, occluded=False):
                       webBuild=offline["initial"], palettes=schemes,
                       chicagoSHA256=digest(stage/"Chicago.gda"), chicago=offline["chicago"],
                       requiresUnoccludedWindows=not occluded, stressTested=False)
+        record.update(mcpTools=sorted(registry), studyKinds=kinds)
+        (stage/"tools.json").write_text(json.dumps(tools, indent=2)+"\n")
+        if nyc_geojson is not None:
+            scratch = Path(work)/"nyc-check"
+            subprocess.run(["node", "tests/integration/nyc-projects.cjs", nyc_geojson.resolve(), scratch],
+                           check=True, cwd=ROOT, timeout=90)
+            folder = stage/"NYC"
+            shutil.copytree(scratch/"examples", folder)
+            files = sorted(folder.glob("*.gda"))
+            require(len(files) == 6 and json.loads((folder/"source.json").read_bytes())["projects"] ==
+                    [f.name for f in files], "Incomplete NYC sample set")
+            record["nycSHA256"] = {f.name: digest(f) for f in files}
         (stage/"preview.json").write_text(json.dumps(record, indent=2)+"\n")
         zipped = Path(work)/archive.name
         subprocess.run(["ditto", "-c", "-k", "--keepParent", stage, zipped], check=True)
@@ -99,5 +117,6 @@ if __name__ == "__main__":
     parser.add_argument("out", type=Path)
     parser.add_argument("--occluded", action="store_true",
                         help="Test visible native windows under a locked screen without requiring foreground visibility")
+    parser.add_argument("--nyc-geojson", type=Path, help="Include the six verified NYC examples using the local workbook sample")
     args = parser.parse_args()
-    package(args.out.resolve(), occluded=args.occluded)
+    package(args.out.resolve(), occluded=args.occluded, nyc_geojson=args.nyc_geojson)
