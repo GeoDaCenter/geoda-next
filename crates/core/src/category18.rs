@@ -437,33 +437,7 @@ pub fn sources(ds: &Dataset) -> Value {
     json!(fields)
 }
 
-/// Gda::percentile (GenUtils.cpp) interpolates adjacent center ranks.
-pub fn quantile(sorted: &[f64], i: usize, k: usize) -> f64 {
-    let n = sorted.len();
-    let q = 100. * i as f64 / k as f64;
-    let step = 100. / n as f64;
-    let j = (((q / step) + 0.5).floor() as usize).min(n);
-    if j < n && q == step * (j as f64 + 0.5) {
-        return sorted[j];
-    }
-    if j > 0 && q == step * (j as f64 - 0.5) {
-        return sorted[j - 1];
-    }
-    if j == 0 {
-        return sorted[0];
-    }
-    if j == n {
-        return sorted[n - 1];
-    }
-    let p = step * (j as f64 - 0.5);
-    let t = (n as f64 * ((q - p) / 100.)).clamp(0., 1.);
-    let (a, b) = (sorted[j - 1], sorted[j]);
-    if a < 0. && b > 0. {
-        a * (1. - t) + b * t
-    } else {
-        a + t * (b - a)
-    }
-}
+pub use geoda_statistics::quantile;
 
 #[cfg(test)]
 mod fixed_periods {

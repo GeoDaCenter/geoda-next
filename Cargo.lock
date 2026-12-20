@@ -603,6 +603,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "geoda-bindings"
+version = "0.1.0"
+dependencies = [
+ "geoda-statistics",
+]
+
+[[package]]
 name = "geoda-plot-core"
 version = "0.1.0"
 dependencies = [
@@ -612,10 +619,15 @@ dependencies = [
  "arrow-schema",
  "chrono",
  "crc32fast",
+ "geoda-statistics",
  "libm",
  "serde",
  "serde_json",
 ]
+
+[[package]]
+name = "geoda-statistics"
+version = "0.1.0"
 
 [[package]]
 name = "geoda-winit"

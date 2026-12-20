@@ -7,6 +7,7 @@ edition = "2021"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+geoda-statistics = { path = "../statistics" }
 arrow-array = '56.2'
 arrow-buffer = '56.2'
 arrow-schema = '56.2'

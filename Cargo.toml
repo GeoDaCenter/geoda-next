@@ -1,3 +1,3 @@
 [workspace]
-members = ["crates/core", "hosts/native"]
+members = ["crates/core", "crates/statistics", "bindings/native", "hosts/native"]
 resolver = "2"
