@@ -17,8 +17,13 @@ exercise(async h=>{
     const reply=typeof raw==='string'?JSON.parse(raw):raw;
     if(reply?.isError)throw Error(reply.content[0].text);
     if(!reply?.structuredContent)throw Error('Bad reply '+JSON.stringify(reply).slice(0,400));
+    if(reply.content?.[0]?.type==='image'){
+      const data=reply.content[0].data;
+      return {...reply.structuredContent,png:data.startsWith('iVBORw0KGgo')&&data.length>10000};
+    }
     return reply.structuredContent;
   };
+  if(GEODA_LISA_MAP)return require('./lisa-map.cjs').lisaExercise(h,invoke);
   for(const [name,args] of calls)states.push(await invoke(name,args));
   validate(states);
   const workspace=await workspaceExercise(h,invoke,GEODA_TEST_TILES);

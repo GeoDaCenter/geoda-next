@@ -1,6 +1,8 @@
+import lisaExample from '../shared/lisa-example.cjs';
 import {layerViews} from '../shared/layer-views.cjs';
 import {editViews} from '../shared/view-state.cjs';
 import {OnlineMap,enableTiles,currentFrame} from '../shared/onlineMap.jsx';
+import {readLisaMap} from '../shared/lisa-image.mjs';
 import {readTablePreview} from '../shared/DataTools.mjs';
 import {workspaceCommand} from '../shared/workspaceCommands.mjs';
 import {mapCommand,mapState,registerWebMaps} from '../shared/mapCommands.mjs';
@@ -49,7 +51,7 @@ function axes(lo, hi, axis) {
 function openCategories(){
   window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:'editCategories'}));
 }
-function Workspace({ core, initial, ready }) {
+function Workspace({ core, initial, ready, initialViews }) {
   const [data, setData] = useState(initial),
     [error, setError] = useState(''),
     [loading, setLoading] = useState(false),
@@ -83,7 +85,7 @@ function Workspace({ core, initial, ready }) {
   const recoveries = useRef(0);
   const drawn = useRef();
   const studyProbe = useRef();
-  const studyWindows=useRef(),restore=useRef(),automation=useRef(),toolBusy=useRef(false);
+  const studyWindows=useRef(),restore=useRef({epoch:initial.epoch,views:initialViews}),automation=useRef(),toolBusy=useRef(false);
   const report = (e) => setError(e.message || String(e));
   const layerWindows=React.useMemo(layerViews,[]);
   function apply(result, inputSeq, archive) {
@@ -211,6 +213,8 @@ function Workspace({ core, initial, ready }) {
       try{
         return await workspaceCommand(name,args,{
           preview:readTablePreview,
+          lisaMap:readLisaMap,
+          lisaRun:id=>automation.current.lisaRun(id),
           state(){
             const {scene,epoch}=latest.current;
             return !opening.current&&{theme:scene.theme,project:scene.project,rows:scene.rowCount,epoch};
@@ -297,7 +301,9 @@ function Workspace({ core, initial, ready }) {
     }catch(e){if(/\.(?:gpkg|gda)$/.test(name))throw e;report(e)}
   }
   function openSample(name) {
-    sample(name).then(files=>load(files)).catch(report);
+    if(name===lisaExample.id){
+      sample(lisaExample.sample).then(files=>load(files,undefined,false,null,null,lisaExample.views())).catch(report);
+    }else sample(name).then(files=>load(files)).catch(report);
   }
   function choose(add,type) {
     adding.current = add;
@@ -326,7 +332,7 @@ function Workspace({ core, initial, ready }) {
       report(e);
     }
   }
-  async function load(files, options, add = false, source, classic) {
+  async function load(files, options, add = false, source, classic, sampleViews=[]) {
     if (opening.current || !files?.length) {
       if(classic)throw Error('Finish opening the active file first.');
       return;
@@ -337,7 +343,7 @@ function Workspace({ core, initial, ready }) {
     try {
       if (files.length === 1 && /\.(gpkg|fgb|gml)$/i.test(files[0].name))
         files = [await convertSpatial(files[0])];
-      let views=[];
+      let views=sampleViews;
       if(files.length===1&&/\.gda$/i.test(files[0].name)){
         if(add)throw Error('Open projects separately.');
         const workspace=await projectFile({file:files[0]});
@@ -994,8 +1000,9 @@ function Workspace({ core, initial, ready }) {
 }
 export async function mount(ready) {
   const core = await connect();
-  const initial = await core.open(await sample());
+  const example=new URLSearchParams(location.search).get('example')===lisaExample.id;
+  const initial = await core.open(await sample(example?lisaExample.sample:undefined));
   createRoot(document.getElementById('app')).render(
-    <Workspace core={core} initial={initial} ready={ready} />
+    <Workspace core={core} initial={initial} ready={ready} initialViews={example?lisaExample.views():[]} />
   );
 }

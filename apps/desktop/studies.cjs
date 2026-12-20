@@ -2,6 +2,7 @@ const { BrowserWindow, Menu, MenuItem, ipcMain, screen, shell, dialog } = requir
 const path = require('node:path');
 const {fitWindow,studyWidth}=require('../shared/view-state.cjs');
 const menus = require('../shared/toolbarMenus.json');
+const lisaExample = require('../shared/lisa-example.cjs');
 const lisaKinds = require('../shared/lisa26.json');
 const groups = require('../shared/commands.json');
 const {calculatorSpec,rateTools}=require('../shared/rates19.cjs');
@@ -33,6 +34,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
         kind: v.kind,
         facet: v.facet,
         savedView:v.savedView,allowTiles:v.allowTiles,version:v.version??0,
+        lisaResult:v.confirmed!==(v.version??0)?v.lisaRun?.result:undefined,
         ...(['weights22','categories','HISTOGRAM','timeEditor','timePlayer','pcp','bubble','conditional','mapView','compare'].includes(v.kind)?{theme:s.theme}:
           s.theme.time?{theme:{time:s.theme.time}}:{}),
         ...(v.kind==='HISTOGRAM'?{legendCounts:s.legendCounts}:{}),
@@ -246,6 +248,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
           {
             label: 'Sample Data',
             submenu: [
+              {id:'sample-'+lisaExample.id,label:lisaExample.label,click:()=>sample(lisaExample.sample,lisaExample.views())},
               ...Object.entries(require('../shared/samples.json')).map(([name, label]) => ({
                 id: 'sample-' + name.toLowerCase(), label, click: () => sample(name),
               })),
@@ -329,9 +332,12 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
       select:(epoch,changes)=>requestWorkspace(epoch,{op:'rows',...changes}),
       windows:()=>[...views.values()].filter(v=>!v.win.isDestroyed()).map(v=>describeWindow(v,v.epoch)),
       close:id=>activeWindow(id).win.close(),
-      show(view,id,allowTiles){
+      lisaRun:id=>activeWindow(id).lisaRun,
+      lisaMap:args=>require('./renderer-query.cjs')(activeWindow(args.id).win,'lisa-map',args),
+      show(view,id,allowTiles,lisaRun){
         const v=id?activeWindow(id):open(view.kind,undefined,view,allowTiles);
         if(!v)throw Error('Could not open study');
+        v.lisaRun=lisaRun;
         if(id){
           v.version=(v.version??0)+1;
           v.settings=v.summary=undefined;

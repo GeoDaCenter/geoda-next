@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, screen, dialog, session, MessageChannelMain } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, dialog, session } = require('electron');
 const { spawn } = require('node:child_process');
 const { createInterface } = require('node:readline');
 const path = require('node:path'),
@@ -67,8 +67,11 @@ ipcMain.on('map-frame',(event,epoch,source,camera,bounds,bytes)=>{
   send({op:'mapframe',epoch,source,camera,bounds,png:png.toString('hex')});
 });
 ipcMain.handle('copy-map-image',(event,bytes)=>{
-  if(!fromToolbar(event)||!win.isFocused()||!(bytes instanceof Uint8Array)||bytes.length<33||bytes.length>96*1024*1024)
-    throw Error('Activate the toolbar to copy an image.');
+  const view=studies.views.get(event.sender.id);
+  const active=view?.kind==='lisa26'&&view.epoch===latest?.epoch&&!view.win.isDestroyed()&&
+    view.win.isFocused()&&event.senderFrame===event.sender.mainFrame;
+  if(!(active||fromToolbar(event)&&win.isFocused())||!(bytes instanceof Uint8Array)||bytes.length<33||bytes.length>96*1024*1024)
+    throw Error('Activate the map window to copy an image.');
   const png=Buffer.from(bytes.buffer,bytes.byteOffset,bytes.byteLength);
   if(png.readUInt32BE(0)!==0x89504e47||png.readUInt32BE(16)*png.readUInt32BE(20)>25000000)
     throw Error('Expected a PNG of at most 25 megapixels.');
@@ -88,6 +91,11 @@ ipcMain.handle('classification-export',(event,options)=>{
   if(view?.kind!=='categories'||options?.extension!=='gda'||!(options.bytes instanceof Uint8Array)||
      options.bytes.byteLength>2*1024*1024)throw Error('Save a classification from the Category Editor.');
   return saveExport(event,options,false,view);
+});
+ipcMain.handle('lisa-export',(event,options)=>{
+  const view=studies.views.get(event.sender.id);
+  if(view?.kind!=='lisa26'||options?.extension!=='png')throw Error('Save a PNG from Local Moran.');
+  return saveExport(event,options,true,view);
 });
 ipcMain.handle('shape-export',(event,options)=>{
   const view=studies.views.get(event.sender.id);
@@ -279,7 +287,7 @@ ipcMain.on('spatial', (event, epoch, op) => {
   if (op === 'views' && latest.hasAnalysis) child.stdin.write('SPATIAL_VIEWS\n');
   if (op === 'clear_analysis') send({ op, epoch });
 });
-let converted;
+let converted,sampleViews;
 async function openSpatial(file, add = false, source) {
   if (loading || pendingAnalysis || closing) throw Error('Wait for the active operation.');
   loading = true;
@@ -329,6 +337,7 @@ ipcMain.handle('web53',async(event,epoch,bytes,classic)=>{
   }
 });
 function finishImport() {
+  sampleViews=undefined;
   if (converted) {
     converted.cleanup().catch(e => console.warn('Temporary file cleanup',e.message));
     converted = undefined;
@@ -646,9 +655,11 @@ const studies = require('./studies.cjs')({
   },
   tableTool,
   newMap:()=>{if(!closing && !loading && child?.stdin.writable)child.stdin.write('MAP\n');},
-  sample: (name) => {
-    if (!loading && !pendingCsv && !pendingAnalysis)
+  sample: (name,views) => {
+    if (!loading && !pendingCsv && !pendingAnalysis && !pendingEdit){
+      sampleViews=views;
       openFile(path.resolve(__dirname, '../../assets/demo', name + '.geojson'));
+    }
   },
   toolbar: () => win,
   state: () => latest,
@@ -844,7 +855,7 @@ ipcMain.once('ready', (event) => {
     const first = !latest;
     let restore;
     if(message.epoch!==latest?.epoch){
-      restore=first||loading&&!openingLayer?layerWindows.open(message.project,converted?.views):
+      restore=first||loading&&!openingLayer?layerWindows.open(message.project,converted?.views??sampleViews):
         layerWindows.switchTo(latest.project,message.project,studies.snapshot,pendingEdit?.views);
       openingLayer=false;
     }else if(message.project)layerWindows.prune(message.project);
@@ -977,22 +988,7 @@ app.whenReady().then(async () => {
       allowTiles:epoch=>win.webContents.send('enable-tiles',epoch),
       workspace:{
         ...studies.automation,
-        async preview(args){
-          if(!table||table.isDestroyed())throw Error('Closed table preview.');
-          const {port1,port2}=new MessageChannelMain();
-          let timer;
-          try{
-            return await new Promise((resolve,reject)=>{
-              timer=setTimeout(()=>reject(Error('Table preview unavailable.')),4000);
-              port1.once('message',({data})=>data.error?reject(Error(data.error)):resolve(data.result));
-              port1.start();
-              table.webContents.postMessage('preview-query',args,[port2]);
-            });
-          }finally{
-            clearTimeout(timer);
-            port1.close();
-          }
-        },
+        preview:args=>require('./renderer-query.cjs')(table,'preview-query',args),
         async edit(epoch,edit){
           await applyEdit(epoch,edit,()=>!closing&&!loading&&latest?.epoch===epoch);
           return latest.epoch;

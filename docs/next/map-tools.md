@@ -113,6 +113,29 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 
 `angles` 依次为方位角和俯仰角，单位为度。投影按垂直于平面的坐标轴编号，2 对应 XY，1 对应 XZ，0 对应 YZ。选择框按各轴范围归一化，中心坐标范围为 −0.5 到 0.5，边长范围为 0.01 到 1。中心和边长必须同时传入。通过 `geoda_view_update` 传 `clearBox:true` 移除框。恢复或配置框只更改图形，手动拖动才会重新选择记录。自动操作使用 `geoda_selection` 设置行键。
 
+### 单变量 Local Moran
+
+打开 Oaxaca 后，先从 `geoda_workspace_state` 获取当前 `epoch`、`weightNames` 和数值字段。以下是 [图 16.2](https://lanselin.github.io/introbook_vol1/local-moran.html) 对应的 `geoda_view_open` 参数。版本号和窗口 ID 请替换为实际值。
+
+```json
+{"epoch":"7","kind":"lisa26","fields":["p_PHA10"],"weights":"","permutations":999,"seed":123456789,"ranges":6,"threshold":0.05}
+```
+
+- `weights` 为空时使用一阶 Queen，`@rook` 使用一阶 Rook，也可填写当前工作区的权重名。`@knn` 另需 `neighborCount`、`metric`（euclidean、km 或 mi）和 `epsg`。自动计算限 1,000 行和 9,999 次置换。较大配置请在窗口确认后运行。
+- `geoda_view_update` 可使用 `cluster`、`significance`、`scatter` 控制可见面板，至少保留一个。用 `shape` 调整刷选形状，`status` 控制状态栏。`threshold` 是目标显著性水平，`correction` 取 alpha、fdr 或 bonferroni。返回的 `summary.cutoff` 为实际门槛。
+- `clusterColors` 从不显著、High-High、Low-Low、Low-High 到 High-Low 共 5 个十六进制颜色。`significanceColors` 从不显著起按显示顺序提供 7 个颜色，未显示的档位保留备用。
+- `geoda_lisa_map` 读取当前可见的单幅地图。以下两个请求分别读取 High-High 行和带图例的显著性图。行按源顺序分页，页码从零开始，每页最多 100 行。用行键和当前选区版本调用 `geoda_selection` 可联动选中。图片以 PNG 图像内容返回，工具不会写入本地文件或剪贴板。条件分面和双统计量比较不提供该导出。
+
+```json
+{"epoch":"7","id":"7/1","map":"cluster","output":"rows","category":1}
+```
+
+```json
+{"epoch":"7","id":"7/1","map":"significance","output":"png"}
+```
+
+对照[双端分类与行键](results/map141/local-moran.json)。构建后可用 `GEODA_LISA_MAP=1 npm run test:maps` 单独执行此例。
+
 ## 验证
 
 先构建 Desktop 和 Web，运行 `npm run test:maps` 测试地图工具栏、MCP、WebMCP、色带及模拟离线回退。[双端工作区测试](../../tests/integration/workspace-automation.cjs)还核对 Oaxaca 跨期地图和 Italy Banks 聚类，验证过期数据与选区请求被拒绝。用 `GEODA_TEST_TILES=1 npm run test:maps` 额外加载四个真实主题并检查导出。需要支持 WebMCP 测试接口的 Chrome。查看[桌面记录](results/map141/desktop.json)和[浏览器记录](results/map141/web.json)。

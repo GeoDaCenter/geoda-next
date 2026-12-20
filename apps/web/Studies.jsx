@@ -2,6 +2,7 @@ import {fitWindow,fitComparisonRow,studyWidth} from '../shared/view-state.cjs';
 import {describeWindow,recordWindow} from '../shared/workspaceCommands.mjs';
 import {ClassicTools} from '../shared/ClassicTools.jsx';
 import menus from '../shared/toolbarMenus.json';
+import lisaExample from '../shared/lisa-example.cjs';
 import lisaKinds from '../shared/lisa26.json';
 import maps from '../shared/statmaps19.json';
 import geometry from '../shared/geometry18.json';
@@ -83,9 +84,9 @@ function FloatingView({ item, focus, close, z, ...props }) {
         <Study
           {...props}
           key={item.version??0}
-          state={{ ...props.state, facet: item.facet,savedView:item.savedView,allowTiles:item.allowTiles }}
+          state={{ ...props.state, facet: item.facet,savedView:item.savedView,lisaResult:item.lisaRun?.result,allowTiles:item.allowTiles }}
           record={(fields,options,summary)=>{
-            if(recordWindow(item,item.version??0,fields,options,summary))describe(fields.join(' × '));
+            if(recordWindow(item,item.version??0,fields,options,summary))describe(fields?.join(' × '));
           }}
           onClose={close}
           owner={item.id}
@@ -107,7 +108,8 @@ const tableTools = {
   'table-merge':'Merge…', 'table-group':'Aggregate', 'table-calculate':'Calculator', 'table-join':'Spatial Join', 'table-spatial':'Spatial Tools',
   'table-sql':'SQL Editor',
 };
-const commands = { File:fileTools, 'Sample Data': samples, Edit:{}, Tools:{}, Table:tableTools, Map:{}, ...groups };
+const menuSamples={[lisaExample.id]:lisaExample.label,...samples};
+const commands = { File:fileTools, 'Sample Data': menuSamples, Edit:{}, Tools:{}, Table:tableTools, Map:{}, ...groups };
 export function Studies({ snapshot,automation,restored=[],state, query, send, disabled, onSample, onOpen, onSave, saving, onEncode }) {
   const serial = useRef(restored.length),
     bar = useRef();
@@ -131,9 +133,10 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
         const item=lookup(id);
         update(all=>all.filter(v=>v!==item));
       },
-      show(view,id,allowTiles){
+      lisaRun:id=>lookup(id).lisaRun,
+      show(view,id,allowTiles,lisaRun){
         const prior=id?lookup(id):null;
-        const item={kind:view.kind,allowTiles,id:prior?.id??++serial.current,
+        const item={kind:view.kind,lisaRun,allowTiles,id:prior?.id??++serial.current,
           version:prior?(prior.version??0)+1:0,
           savedView:{...view,rect:prior?.snapshot?.()?.rect}};
         update(all=>prior?all.map(v=>v===prior?item:v):[...all,item]);
@@ -272,7 +275,7 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
                 {title==='File' && <>
                   <button data-command="file-open" onClick={()=>{setMenu(null);onOpen()}}>Open…</button>
                   <details><summary data-command="file-samples">Sample Data</summary>
-                    {Object.entries(samples).map(([id,label])=>
+                    {Object.entries(menuSamples).map(([id,label])=>
                       <button key={id} data-command={'sample-'+id.toLowerCase()} onClick={()=>open(id)}>{label}</button>)}
                   </details>
                   <button data-command="preferences" onClick={()=>open('preferences')}>Preferences…</button>

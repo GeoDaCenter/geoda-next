@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Study } from '../shared/Study.jsx';
+import {readLisaMap} from '../shared/lisa-image.mjs';
+window.study.onLisaMap(readLisaMap);
 function View() {
   const [s, set] = useState(null);
   useEffect(() => window.study.subscribe(set), []);

@@ -1,5 +1,13 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('study', {
+  onLisaMap(callback){
+    ipcRenderer.on('lisa-map',async(event,args)=>{
+      const [port]=event.ports;
+      try{port.postMessage({result:await callback(args)})}
+      catch(error){port.postMessage({error:error.message})}
+      finally{port.close()}
+    });
+  },
   async query(epoch, spec) {
     try {
       return await ipcRenderer.invoke('study-query', epoch, spec);
@@ -8,6 +16,8 @@ contextBridge.exposeInMainWorld('study', {
       throw new Error(error.message.replace(/^Error invoking remote method 'study-query': (?:Error: )?/, ''));
     }
   },
+  copyImage:bytes=>ipcRenderer.invoke('copy-map-image',bytes),
+  saveLisa:options=>ipcRenderer.invoke('lisa-export',options),
   saveClassification: options=>ipcRenderer.invoke('classification-export',options),
   saveShape: options=>ipcRenderer.invoke('shape-export',options),
   record:(epoch,version,fields,options,summary)=>ipcRenderer.send('study-settings',epoch,version,fields,options,summary),

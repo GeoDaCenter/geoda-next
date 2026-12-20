@@ -23,11 +23,22 @@ async function exerciseClient(h){
     if(result.isError)throw Error(result.content[0].text);
     return result;
   }
-  const invoke=async(name,args)=>(await request('tools/call',{name,arguments:args})).structuredContent;
+  const invoke=async(name,args)=>{
+    const reply=await request('tools/call',{name,arguments:args});
+    if(reply.content[0].type==='image'){
+      const png=Buffer.from(reply.content[0].data,'base64');
+      assert.equal(png.readUInt32BE(16),1600);
+      assert.equal(png.readUInt32BE(20),900);
+      require('fs').writeFileSync(require('path').join(process.env.GEODA_RESULTS,'lisa-significance.png'),png);
+      return {...reply.structuredContent,png:true};
+    }
+    return reply.structuredContent;
+  };
   try{
     await request('initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'lesson',version:'1'}});
     client.stdin.write(JSON.stringify({jsonrpc:'2.0',method:'notifications/initialized'})+'\n');
     assert.deepEqual((await request('tools/list')).tools,allTools);
+    if(process.env.GEODA_LISA_MAP==='1')return await require('./lisa-map.cjs').lisaExercise(h,invoke);
     const results=[];
     for(const [name,args] of calls)results.push(await invoke(name,args));
     validate(results);
@@ -45,5 +56,6 @@ async function exerciseClient(h){
 }
 module.exports=require('./desktop-textbook.cjs')(141,async h=>{
   const workspace=process.argv.includes('--map-mcp')?await exerciseClient(h):undefined;
+  if(process.env.GEODA_LISA_MAP==='1')return workspace;
   return {...await visit141(h,process.env.GEODA_TEST_TILES==='1'?['positron','liberty','bright','dark']:[]),workspace};
 });

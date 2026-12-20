@@ -1,4 +1,6 @@
 import React,{useEffect,useMemo,useState} from 'react';
+import {autoRestore,lisaDefaults} from './view-state.cjs';
+import {registerLisaMap,exportLisaMap,lisaTitle,mapStatus} from './lisa-image.mjs';
 import {useSeed128} from './useSeed128.js';
 import {Box86} from './Box86.jsx';
 import {Sensitivity58} from './Sensitivity58.jsx';
@@ -65,12 +67,35 @@ const css=`
 .lisa-root .lisa-facets{display:grid;overflow:auto;flex:1;gap:4px;padding:6px}
 .lisa-root .lisa-cell{display:flex;flex-direction:column;text-align:center;border:1px solid #e1eaf0;border-radius:6px}
 .lisa-root .lisa-cell button{max-width:100%;border:none}
+.lisa-root .lm-panel{position:relative;container-type:inline-size}
+.lisa-root .lm-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px 6px 12px;border-bottom:1px solid #dfe7ed}
+.lisa-root .lm-heading h3{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.lisa-root .lm-more{white-space:nowrap;font-size:12px;padding:3px 7px}
+.lisa-root .lm-body{display:flex;flex:1;min-height:0}
+.lisa-root .lm-body .lisa-legend{flex-direction:column;flex-wrap:nowrap;overflow:auto;border-right:1px solid #dce5e9;padding:6px;max-width:46%}
+.lisa-root .lm-body .lisa-legend button{font-size:11px;padding:2px 3px;justify-content:start;text-align:left;white-space:nowrap}
+.lisa-root .lm-body .lisa-legend i{flex-shrink:0}
+.lisa-root .lm-status{padding:5px 10px;font-size:11px;color:#415b6b;border-top:1px solid #d6dfe8;background:#f3f7fa;overflow-wrap:anywhere}
+.lisa-root .lm-canvas{flex:1;display:flex;min-width:0}
+.lisa-root .lm-canvas svg{min-width:0}
+.lisa-root .lm-menu{position:absolute;z-index:10;top:38px;right:7px;padding:6px;display:grid;gap:3px;border:1px solid #b9cad3;border-radius:8px;box-shadow:0 6px 24px #17385729;background:white;max-height:calc(100% - 44px);overflow:auto}
+.lisa-root .lm-menu button{text-align:left;font-size:12px}
+.lisa-root .lm-menu button[aria-pressed=true]:before{content:"✓ "}
+.lisa-root .lm-colors{padding:10px;font-size:12px}
+.lisa-root .lm-colors label{display:flex;align-items:center;gap:6px}
+.lisa-root .lm-colors input[type=color]{width:38px;height:24px;padding:1px;cursor:pointer}
+.lisa-root .lm-colors>div{display:flex;gap:4px}
+@container (max-width:395px){
+  .lisa-root .lm-body{flex-direction:column-reverse}
+  .lisa-root .lm-body .lisa-legend{flex-direction:row;flex-wrap:wrap;max-width:100%;border:0;padding:2px 5px}
+  .lisa-root .lm-body .lisa-legend button{min-height:22px}
+}
 .lisa-root .lisa-note{padding:7px 14px;color:#45657b;font-size:12px;background:#f5f9fc}
 `;
 
 const shapes=[['rectangle','Rectangle'],['circle','Circle'],['line','Line']];
 
-function GeoMap({type,boxValues,geo,keys,selected,onSelect,onPreview,onCancel,result,view,slots,overlay,shape,setShape}){
+function GeoMap({type,boxValues,geo,keys,selected,onSelect,onPreview,onCancel,result,view,slots,overlay,shape,setShape,showOptions}){
   const centers=useMemo(()=>{
     const include=slots&&new Set(slots);
     return geo.centers.map((p,i)=>p&&(!include||include.has(i))?p:[NaN,NaN]);
@@ -97,7 +122,7 @@ function GeoMap({type,boxValues,geo,keys,selected,onSelect,onPreview,onCancel,re
     const mark=active.has(i);
     return <path key={i} data-slot={i} data-category={view[type][i]} data-marked={mark} d={d}
       fillRule="evenodd" fill={color} opacity={active.size&&!mark ? .43 : 1}
-      stroke={mark?'#ff7319':'white'} strokeWidth={mark?2:.45}>
+      stroke={mark?'#ff7319':showOptions?'#929ca3':'white'} strokeWidth={mark?2:.45}>
       <title>{keys[i]} · {label} · {boxValues&&format(boxValues[i])+' · '}{format(result.local[i])} · p = {format(result.p[i])}</title>
     </path>;
   };
@@ -105,7 +130,7 @@ function GeoMap({type,boxValues,geo,keys,selected,onSelect,onPreview,onCancel,re
     onContextMenu={e=>{
       e.stopPropagation();
       brush.bind.onContextMenu(e);
-      showMenu({left:Math.max(0,Math.min(e.clientX,innerWidth-150)),top:Math.max(0,Math.min(e.clientY,innerHeight-124))});
+      showMenu({left:Math.max(0,Math.min(e.clientX,innerWidth-150)),top:Math.max(0,Math.min(e.clientY,innerHeight-(showOptions?158:124)))});
     }}>
     {slots?slots.map(paint):geo.paths.map((_,i)=>paint(i))}
     {overlay}
@@ -115,10 +140,83 @@ function GeoMap({type,boxValues,geo,keys,selected,onSelect,onPreview,onCancel,re
     onPointerDown={e=>e.stopPropagation()} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))showMenu(null)}}>
     {shapes.map(([value,label])=><button key={value} autoFocus={shape===value} aria-pressed={shape===value}
       onClick={()=>{setShape(value);showMenu(null)}}>{label}</button>)}
+    {showOptions&&<button onClick={()=>{showMenu(null);showOptions()}}>Map Options…</button>}
   </div>}</>;
 }
 
+// A normal univariate map has one legend and one export target. Split
+// panels and cross-statistic comparisons retain their own legends.
+function MoranPanel({type,display,...props}){
+  const {view,selected,onSelect,result,keys}=props;
+  const {id,status,setStatus,colors,changeColors,epoch,warn}=display;
+  const [hover,inspect]=useState(null);
+  const [menu,setMenu]=useState(false);
+  const [draft,edit]=useState(null);
+  const tools=React.useRef(null);
+  const panel={...props,status,weightsLabel:display.weightsLabel};
+  const title=lisaTitle(type,result,display.weightsLabel);
+  const legend=view.legends[type];
+  const tally=new Map();
+  for(const i of selected)tally.set(view[type][i],(tally.get(view[type][i])||0)+1);
+  React.useLayoutEffect(()=>registerLisaMap(id,type,panel));
+  useEffect(()=>{
+    if(!menu&&!draft)return;
+    const dismiss=()=>{setMenu(false);edit(null)};
+    const outside=e=>{if(!tools.current?.contains(e.target))dismiss()};
+    const escape=e=>{if(e.key==='Escape'){e.stopPropagation();dismiss()}};
+    window.addEventListener('pointerdown',outside);
+    window.addEventListener('keydown',escape,true);
+    return ()=>{
+      window.removeEventListener('pointerdown',outside);
+      window.removeEventListener('keydown',escape,true);
+    };
+  },[menu,draft]);
+  function save(action){
+    setMenu(false);warn('');
+    exportLisaMap(panel,type,action,epoch).catch(e=>warn(e.message));
+  }
+  const info=hover!=null?legend.find(row=>row.i===view[type][hover]):null;
+  return <div className="lisa-panel lm-panel" data-lisa-map={type}>
+    <div className="lm-heading">
+      <h3 title={title}>{title}</h3>
+      <div ref={tools}>
+        <button aria-expanded={menu||!!draft} aria-label={titles[type]+' options'} className="lm-more"
+          onClick={()=>{edit(null);setMenu(!menu&&!draft)}}>Options ▾</button>
+        {menu&&<div className="lm-menu" role="group" aria-label="Map options">
+          <button onClick={()=>{edit(colors[type].slice());setMenu(false)}}>Color…</button>
+          <button aria-pressed={status} onClick={()=>{setStatus(!status);setMenu(false)}}>Show Status Bar</button>
+          <button onClick={()=>save('copy')}>Copy Image to Clipboard</button>
+          <button onClick={()=>save('save')}>Save Image As…</button>
+        </div>}
+        {draft&&<div className="lm-menu lm-colors" role="dialog" aria-label={titles[type]+' colors'}>
+          <b>{titles[type]} · Color</b>
+          {legend.filter(row=>row.i>=0).map(({i,label})=>
+            <label key={i}><input aria-label={label} type="color" value={draft[i]}
+              onChange={e=>edit(draft.map((c,j)=>j===i?e.target.value:c))}/>{label}</label>)}
+          <div><button onClick={()=>edit(lisaDefaults[type+'Colors'].slice())}>Reset</button>
+            <button onClick={()=>edit(null)}>Cancel</button>
+            <button className="lisa-main" onClick={()=>{changeColors({...colors,[type]:draft});edit(null)}}>OK</button></div>
+        </div>}
+      </div>
+    </div>
+    <div className="lm-body">
+      <div className="lisa-legend">{legend.map(({i,label,color,n})=>
+        <button key={i} {...{['data-lisa-'+type]:i}} data-n={n} data-selected={tally.get(i)||0}
+          onClick={e=>onSelect(matching(view[type],i),mode(e))}>
+          <i style={{background:color}}/>{label} ({n}){!!tally.get(i)&&<strong>{tally.get(i)}</strong>}
+        </button>)}</div>
+      <div className="lm-canvas" onPointerLeave={()=>inspect(null)}
+        onPointerMove={e=>inspect(e.target.dataset.slot==null?null:+e.target.dataset.slot)}>
+        <GeoMap {...props} type={type} showOptions={()=>{edit(null);setMenu(true)}}/>
+      </div>
+    </div>
+    {status&&<div className="lm-status" role="status">{info?
+      keys[hover]+' · '+info.label+' · I = '+format(result.local[hover])+' · p = '+format(result.p[hover]):mapStatus(panel)}</div>}
+  </div>;
+}
+
 function Panel({type,split,caption,...props}){
+  if(props.display&&!split)return <MoranPanel {...props} type={type}/>;
   const {view,selected,onSelect}=props;
   const tally={};
   for(const i of selected)tally[view[type][i]]=(tally[view[type][i]]||0)+1;
@@ -185,18 +283,23 @@ function Axis({axis,value,update,columns}){
   </div>;
 }
 
-export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
+export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,record,activeWeights,weightNames=[],selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
   const uni=kind==='lisa26',getis=kind==='getis'||kind==='getisStar',median=kind==='medianLocal';
   const join=['joinLocal','joinBi','joinCo','quantileLocal','quantileMulti'].includes(kind);
+  const [initial]=useState(()=>uni?restored:null);
+  const saved=initial?.options;
   const [options,setOptions]=useState({quantiles:[{k:5,at:5}],noColocation:false});
   const multi=kind==='gearyMulti',advanced=kind==='localBi'||multi;
-  const [knn,configure]=useState(()=>geographic(data));
-  const [fields,choose]=useState(()=>advanced?initial28(data,time,kind):uni?['p_PHA10' in data.columns?'p_PHA10':data.x]:join?initial29(data,time,kind):initial27(data,time,kind));
-  const [name,pick]=useState(activeWeights||(advanced?'@knn':''));
+  const [knn,configure]=useState(()=>saved?.weights==='@knn'?
+    {k:saved.neighborCount,metric:saved.metric,epsg:saved.epsg}:geographic(data));
+  const [fields,choose]=useState(()=>initial?initial.fields:advanced?initial28(data,time,kind):uni?['p_PHA10' in data.columns?'p_PHA10':data.x]:join?initial29(data,time,kind):initial27(data,time,kind));
+  const [name,pick]=useState(saved?saved.weights:activeWeights||(advanced?'@knn':''));
   const [standard,normalize]=useState(true),[separate,axes]=useState(false);
-  const [count,setCount]=useState('999'),[custom,setCustom]=useState('9999');
+  const repeats=[99,199,499,999,9999,99999];
+  const [count,setCount]=useState(saved&&!repeats.includes(saved.permutations)?'other':String(saved?.permutations??999));
+  const [custom,setCustom]=useState(String(saved?.permutations??9999));
   const {seed,setSeed,ranges,setRanges,fixed,fix}=useSeed128();
-  const [result,accept]=useState(null);
+  const [result,accept]=useState(initialResult??null);
   const [other,compare]=useState(null),[comparison,chooseOther]=useState(uni?'gearyLocal':'lisa26');
   const [sensitivity,showSensitivity]=useState(false);
   const [box,inspectBox]=useState(null);
@@ -207,8 +310,8 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
   const [binary,displayBinary]=useState(false),[focalOnly,limitRows]=useState(false);
 
   const [busy,wait]=useState(false),[error,warn]=useState(''),[popup,open]=useState('');
-  const [visible,toggle]=useState({cluster:!join,significance:true,scatter:false});
-  const [method,adjust]=useState('alpha'),[target,input]=useState('0.05');
+  const [visible,toggle]=useState({cluster:saved?.cluster??!join,significance:saved?.significance??true,scatter:saved?.scatter??false});
+  const [method,adjust]=useState(saved?.correction??'alpha'),[target,input]=useState(String(saved?.threshold??.05));
   const [save,rename]=useState([]);
   const columns=useMemo(()=>Object.keys(data.columns),[data.columns]);
   const [horizontal,setX]=useState(()=>({field:['p_IND10','p_PIND10'].find(k=>k in data.columns)||data.x,method:'geoquantile',k:3}));
@@ -217,9 +320,45 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
   const geo=useMemo(()=>layout(data.geometry),[data.geometry]);
   const cutoff=result?.inference[method];
   const otherView=useMemo(()=>other&&screen(other,other.inference[method]),[other,method]);
-  const view=useMemo(()=>result&&screen(result,cutoff),[result,cutoff]);
+  const rawView=useMemo(()=>result&&screen(result,cutoff),[result,cutoff]);
   const ready=(join?ready29(kind,fields,options):kind==='gearyMulti'?fields.length>=2:fields.length===(['diffLocal','ebLocal','localBi'].includes(kind)?2:1))&&fields.every(field=>field in data.columns)&&
     (name===''||name==='@rook'||name==='@knn'||weightNames.includes(name));
+  const [shape,setShape]=useState(saved?.shape??'rectangle');
+  const [status,setStatus]=useState(saved?.status??true);
+  const [colors,changeColors]=useState(()=>({
+    cluster:saved?.clusterColors??lisaDefaults.clusterColors,
+    significance:saved?.significanceColors??lisaDefaults.significanceColors
+  }));
+  const display={id:epoch+'/'+owner,epoch,status,setStatus,colors,changeColors,warn,
+    weightsLabel:name==='@knn'?knn.k+'-NN · '+knn.metric:undefined};
+  const view=useMemo(()=>{
+    if(!rawView||!uni)return rawView;
+    const legends={};
+    for(const type of ['cluster','significance']){
+      legends[type]=rawView.legends[type].map(row=>row.i<0?row:{...row,color:colors[type][row.i]});
+    }
+    return {...rawView,legends};
+  },[rawView,colors,uni]);
+  React.useLayoutEffect(()=>{
+    if(!uni||!result)return;
+    record?.(result.fields,{
+      weights:name,permutations:result.permutations,seed:result.seed,ranges:result.ranges,
+      ...(name==='@knn'?{neighborCount:knn.k,metric:knn.metric,epsg:knn.epsg}:{}),
+      threshold:result.inference.alpha,correction:method,shape,status,...visible,
+      clusterColors:colors.cluster,significanceColors:colors.significance
+    },{cutoff,significant:view.cores.length,tested:result.inference.tested,counts:view.counts,cuts:view.cuts,
+       legends:view.legends});
+  },[uni,result,name,knn,method,shape,status,visible,view,colors]);
+  useEffect(()=>{
+    if(!saved)return;
+    fix(true);setSeed(String(saved.seed));setRanges(String(saved.ranges));
+    if(initialResult)return;
+    if(!autoRestore(initial,data)||saved.permutations>9999||!ready){
+      warn('Review the variable, weights and permutation count before running this saved analysis.');
+      return;
+    }
+    calculate(saved);
+  },[]);
   useEffect(()=>{
     if(!onStatistics)return;
     if(!result){onStatistics(null);return}
@@ -235,7 +374,9 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
     }
     open(s);warn('');
   }
-  function reset(){inspectBox(null);showSensitivity(false);setGroups(null);accept(null);compare(null);condition(null);show('');}
+  function reset(){
+    if(uni&&result)record?.(null,null);
+    inspectBox(null);showSensitivity(false);setGroups(null);accept(null);compare(null);condition(null);show('');}
   function change(v){reset();choose(v);}
   function check(key,label){
     return <label><input type="checkbox" checked={visible[key]} id={'lisa26-show-'+key}
@@ -249,13 +390,14 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
     wait(true);warn('');
     try{await fn();show('');}catch(e){warn(e.message)}finally{wait(false)}
   }
-  function calculate(){
+  function calculate(config=null){
     execute(async()=>{
-      const n=Number(count==='other'?custom:count),value=fixed?Number(seed):Date.now();
-      if(!seed.trim()&&fixed)throw Error('Enter a random seed.');
-      const next=await request('lisa',{...(join?options:{}),kind,fields,seed:value,ranges:Number(ranges),permutations:n,
+      const n=config?.permutations??Number(count==='other'?custom:count);
+      const value=config?.seed??(fixed?Number(seed):Date.now());
+      if(!config&&!seed.trim()&&fixed)throw Error('Enter a random seed.');
+      const next=await request('lisa',{...(join?options:{}),kind,fields,seed:value,ranges:config?.ranges??Number(ranges),permutations:n,alpha:config?.threshold??.05,
         standard,medianAxes:separate?'separate':'legacy'});
-      inspectBox(null);setGroups(null);compare(null);accept(next);adjust('alpha');input('0.05');condition(null);
+      inspectBox(null);setGroups(null);compare(null);accept(next);adjust(config?.correction??'alpha');input(String(config?.threshold??.05));condition(null);
     });
   }
   function classifyBox(method){
@@ -334,7 +476,6 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
       await run({model:'save_lisa',keys:data.keys,fields});
     });
   }
-  const [shape,setShape]=useState('rectangle');
   const mapProps={geo,result,view,keys:data.keys,selected,onSelect,onPreview,onCancel,shape,setShape};
   const filters=result&&<>
     <label>Significance Filter<select id="lisa26-filter" value={method==='alpha'&&levels.includes(cutoff)?cutoff:'custom'}
@@ -387,11 +528,11 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
       {median&&<label><input id="lisa26-separate" type="checkbox" checked={separate}
         onChange={e=>{reset();axes(e.target.checked)}}/>Separate median for spatial lag</label>}
       <label>Permutations<select id="lisa26-permutations" value={count} onChange={e=>{reset();setCount(e.target.value)}}>
-        {[99,199,499,999,9999,99999].map(n=><option key={n}>{n}</option>)}<option value="other">Other…</option>
+        {repeats.map(n=><option key={n}>{n}</option>)}<option value="other">Other…</option>
       </select></label>
       {count==='other'&&<input type="number" aria-label="Other permutations" min={9} max={99999} value={custom}
         onChange={e=>{reset();setCustom(e.target.value)}}/>}
-      <button className="lisa-main" id="lisa26-run" disabled={!ready} onClick={calculate}>{busy?'Working…':'OK'}</button>
+      <button className="lisa-main" id="lisa26-run" disabled={!ready} onClick={()=>calculate()}>{busy?'Working…':'OK'}</button>
     </fieldset>
     {error&&!popup&&<div role="alert">{error}</div>}
     {result?<><fieldset className="xp-row" disabled={busy||!!popup}>
@@ -419,8 +560,8 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
       </>:<>
       {join&&binary&&<Indicator88 key={JSON.stringify([result.fields,result.seed,result.permutations,result.breaks])}
         Panel={Panel} columns={data.columns} request={request} execute={execute} disabled={busy||!!popup} {...mapProps}/>}
-      {visible.significance&&<Panel type="significance" split={join?split:null} {...mapProps}/>}
-      {visible.cluster&&<Panel type="cluster" split={split} {...mapProps}/>}
+      {visible.significance&&<Panel type="significance" split={join?split:null} display={uni?display:null} {...mapProps}/>}
+      {visible.cluster&&<Panel type="cluster" split={split} display={uni?display:null} {...mapProps}/>}
       {visible.scatter&&(multi?<Parallel28 {...mapProps} data={data} probe={!!onStatistics}/>:
         <Scatter {...mapProps} probe={!!onStatistics}/>)}</>}
     </div>}
@@ -502,7 +643,7 @@ export function Lisa26({kind,data,time,activeWeights,weightNames=[],selected,onS
           <label>CPU ranges<input id="lisa26-ranges" type="number" min={1} max={256} value={ranges} onChange={e=>setRanges(e.target.value)}/></label>
         </div>
         <small>GeoDa starts one random stream per CPU range. Use 6 to reproduce the textbook examples.</small>
-        <div className="xp-row"><button className="lisa-main" disabled={!ready} onClick={calculate}>Run</button></div>
+        <div className="xp-row"><button className="lisa-main" disabled={!ready} onClick={()=>calculate()}>Run</button></div>
       </>}
       {popup==='Custom Inference'&&<>
         <div className="xp-row">

@@ -17,6 +17,11 @@ def write_zip(package, gallery, output):
         raise ValueError("Incomplete service worker manifest")
     extras = {"NYC.html": gallery, "Chicago.gda": package / "Chicago.gda",
               "tools.json": package / "tools.json", "offline.js": web / "offline.js"}
+    oaxaca = "Oaxaca-Local-Moran.gda"
+    example = ""
+    if "oaxacaSHA256" in record:
+        extras[oaxaca] = package / oaxaca
+        example = "在浏览器地址后加 ?example=local-moran 可打开教材图 16.2。项目文件位于 /Oaxaca-Local-Moran.gda。"
     if assets.keys() & extras.keys():
         raise ValueError("Duplicate Web resources")
     with zipfile.ZipFile(output, "x", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as bundle:
@@ -31,6 +36,8 @@ def write_zip(package, gallery, output):
         for name, path in extras.items():
             data = path.read_bytes()
             checks[name] = hashlib.sha256(data).hexdigest()
+            if name == oaxaca and checks[name] != record["oaxacaSHA256"]:
+                raise ValueError("Wrong Oaxaca project")
             if name == "Chicago.gda" and checks[name] != record["chicagoSHA256"]:
                 raise ValueError("Wrong Chicago project")
             bundle.writestr("Web/" + name, data)
@@ -50,6 +57,7 @@ Windows 可用 py -3 代替 python3。已解压时请在解压目录运行 pytho
 端口被占用时可在命令后加 --port 0，进度随浏览器和端口分别保存。
 服务仅监听本机，按 Ctrl+C 关闭。
 
+{example}
 纽约项目集和截图位于 /NYC.html，芝加哥项目位于 /Chicago.gda。
 下载 .gda 后在应用中选择 Open → File 打开。文件包含数据和已保存的窗口。
 WebMCP 工具定义位于 /tools.json，供支持 WebMCP 的浏览器和可信客户端使用。

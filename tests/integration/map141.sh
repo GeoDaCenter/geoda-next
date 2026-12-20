@@ -18,6 +18,12 @@ const assert=require("node:assert/strict");
 const dir=process.env.GEODA_RESULTS;
 const native=require(dir+"/native-visit141.json");
 assert.deepEqual(native,require(dir+"/web-visit141.json"));
+if(process.env.GEODA_LISA_MAP==="1"){
+  assert.equal(native.selected.length,40);
+  assert.equal(native.filtered.length,14);
+  console.log("PASS Local Moran maps, export and linked keys");
+  process.exit(0);
+}
 assert.equal(native.fallback,true);
 assert.deepEqual(native.sources,["positron","liberty","bright","dark"]);
 if(process.env.GEODA_TEST_TILES==="1")for(const src of native.sources)assert.equal(native.tiles[src],"ready");

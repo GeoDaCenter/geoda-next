@@ -27,6 +27,8 @@
 
 如果包内有 `NYC` 目录，里面的六个项目都包含[原版纽约数据](https://geodacenter.github.io/data-and-lab/nyc/)。`NYC-Periods.gda` 对应[跨期地图](https://geodacenter.github.io/workbook/3c_spacetime/lab3c.html)，`NYC-Matrix.gda`、`NYC-Scatter.gda`、`NYC-Bubble.gda` 和 `NYC-Space.gda` 对应[多变量探索](https://geodacenter.github.io/workbook/2b_eda_multi/lab2b.html)。`NYC-Backgrounds.gda` 用于并排比较两种底图。数据文件的来源和校验值见 `NYC/source.json`。
 
+**File → Sample Data → Oaxaca · Local Moran (Fig. 16.2)** 打开[教材第 16 章](https://lanselin.github.io/introbook_vol1/local-moran.html)的显著性图和聚类图。点击 High-High 图例，选中 40 个地区。每张地图的 **Options** 可编辑颜色、切换状态栏、复制或保存带图例的 PNG。通过 **Open → File** 也可以打开 `Oaxaca-Local-Moran.gda`。项目保存计算参数，重开后按原始数据重算。超过 1,000 行或 9,999 次置换的分析需要确认后再运行。
+
 ## 继续练习
 
 从桌面 **Help → Classroom Exercises** 或 Web **Sample Data → Classroom Exercises** 打开两卷 33 章练习册。按章节、方法或数据搜索。先动手，再展开核对结果。点击 **标记完成** 记录自评，重复点击撤销。进度只保存在当前浏览器的本地存储，换设备、文件路径、端口或清理站点数据后可能不可见。自评不会写入项目。

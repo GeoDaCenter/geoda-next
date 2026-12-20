@@ -4,7 +4,7 @@ const onlineThemes=require('./baseStyles.json');
 const baseSources=['none','earth','atlas','maplibre',...Object.keys(onlineThemes)];
 const themes=require('./category18.json');
 const facets=require('./conditional.json');
-const counts={bubble:-1,pcp:-1,'3d':3,matrix:-1,conditional:-1,SCATTER:2,HISTOGRAM:1,box:1,compare:2,mapView:1,ward:null,dbscan30:null,hdbscan30:null,heat30:null};
+const counts={bubble:-1,pcp:-1,'3d':3,matrix:-1,conditional:-1,SCATTER:2,HISTOGRAM:1,box:1,compare:2,mapView:1,ward:null,dbscan30:null,hdbscan30:null,heat30:null,lisa26:1};
 const styles=['','box15','box30','quartiles','geoquantile','sextiles','octiles','geoequal','geojenks','stddev','percentile'];
 // Restore only typed inputs to the local algorithms, never serialized
 // results, arbitrary model names, output field writes or executable actions.
@@ -163,11 +163,42 @@ function multiOptions(kind,fields,o){
   }
   return settings;
 }
+// GeoDa I, Fig. 16.2. The first entry in each legend is not significant.
+// Significance colors are ordered from the first displayed band to the last.
+const lisaDefaults={
+  weights:'',seed:123456789,ranges:6,permutations:999,threshold:.05,correction:'alpha',
+  cluster:true,significance:true,scatter:false,shape:'rectangle',status:true,
+  clusterColors:['#eeeeee','#ff0000','#0000ff','#9999ff','#ff9999'],
+  significanceColors:['#eeeeee','#59ff59','#00bf00','#007800','#005000','#003600','#002600']
+};
+function lisaOptions(input){
+  const o=Object.fromEntries(Object.entries(lisaDefaults).map(([k,d])=>[k,Object.hasOwn(input,k)?input[k]:d]));
+  if(typeof o.weights!=='string'||o.weights.length>1024||
+    !Number.isSafeInteger(o.seed)||o.seed<0||!Number.isInteger(o.ranges)||o.ranges<1||o.ranges>256||
+    !Number.isInteger(o.permutations)||o.permutations<9||o.permutations>99999||
+    !Number.isFinite(o.threshold)||o.threshold<=0||o.threshold>1||
+    !['alpha','fdr','bonferroni'].includes(o.correction)||!['rectangle','circle','line'].includes(o.shape)||
+    !['cluster','significance','scatter','status'].every(k=>typeof o[k]==='boolean')||
+    !(o.cluster||o.significance||o.scatter))return null;
+  if(o.weights==='@knn'){
+    const {neighborCount,metric,epsg}=input;
+    if(!Number.isInteger(neighborCount)||neighborCount<1||
+       !['euclidean','mi','km'].includes(metric)||!Number.isInteger(epsg)||epsg<1||epsg>999999)return null;
+    Object.assign(o,{neighborCount,metric,epsg});
+  }
+  for(const k of ['clusterColors','significanceColors']){
+    if(!Array.isArray(o[k])||o[k].length!==lisaDefaults[k].length||
+      !o[k].every(c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c)))return null;
+    o[k]=o[k].slice();
+  }
+  return o;
+}
 function viewState(kind,fields,options={},rect){
   if(typeof kind!=='string'||!Object.hasOwn(counts,kind)||!Array.isArray(fields)||(counts[kind]>0&&fields.length!==counts[kind])||
      fields.some(f=>typeof f!=='string'||!f||f.length>1024)||!options||typeof options!=='object')return null;
   const view={kind,fields,options:counts[kind]===null?analysisOptions(kind,fields,options):{}};
   if(kind==='matrix'&&(fields.length<2||fields.length>32||new Set(fields).size!==fields.length))return null;
+  if(kind==='lisa26')view.options=lisaOptions(options);
   if(multiKinds.includes(kind))view.options=multiOptions(kind,fields,options);
   if(kind==='conditional')view.options=conditionalOptions(fields,options);
   if(!view.options)return null;
@@ -301,4 +332,4 @@ function fitWindow(rect,area,minWidth,minHeight){
   const y=Math.max(0,Math.min(area.height-height,Math.round(rect.y)));
   return {x,y,width,height};
 }
-module.exports={fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};
+module.exports={lisaDefaults,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};

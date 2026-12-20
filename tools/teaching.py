@@ -90,6 +90,11 @@ def package(out, *, occluded=False, nyc_geojson=None):
                       requiresUnoccludedWindows=not occluded, stressTested=False)
         record.update(mcpTools=sorted(registry), studyKinds=kinds)
         (stage/"tools.json").write_text(json.dumps(tools, indent=2)+"\n")
+        lisa = Path(work)/"local-moran"
+        subprocess.run(["node", "tests/integration/lisa-project.cjs", lisa], check=True, cwd=ROOT, timeout=90)
+        project = stage/"Oaxaca-Local-Moran.gda"
+        shutil.copyfile(lisa/project.name, project)
+        record["oaxacaSHA256"] = digest(project)
         if nyc_geojson is not None:
             scratch = Path(work)/"nyc-check"
             subprocess.run(["node", "tests/integration/nyc-projects.cjs", nyc_geojson.resolve(), scratch],

@@ -81,6 +81,10 @@ export function registerWebMaps(run,host=[document.modelContext,navigator.modelC
       const registration=host.registerTool({...spec,execute:async args=>{
         try{
           const result=await run(spec.name,args||{});
+          if(spec.name==='geoda_lisa_map'&&result.base64){
+            const {base64,...metadata}=result;
+            return {content:[{type:'image',mimeType:result.mimeType,data:base64}],structuredContent:metadata};
+          }
           return {content:[{type:'text',text:JSON.stringify(result)}],structuredContent:result};
         }catch(e){return {isError:true,content:[{type:'text',text:e.message}]}}
       }},{signal:abort.signal});

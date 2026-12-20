@@ -32,6 +32,60 @@ import {workspaceTools,workspaceCommand,checkInput,buildView,recordWindow,descri
 
 const workspace={epoch:'7',rows:20,theme:{columns:['a','b','c'],time:{index:1,
   groups:[{name:'sales',fields:['a','b']}],labels:['2000','2010']}}};
+test('Local Moran restores typed weights and rejects mismatched colors and invalid inference',()=>{
+  const args={kind:'lisa26',fields:['a'],weights:'@knn',neighborCount:5,metric:'km',epsg:4326,
+    seed:0,threshold:.01,correction:'fdr',significance:false,status:false};
+  const original=buildView(args,null,workspace);
+  const [saved]=checkedViews(JSON.parse(JSON.stringify([original])));
+  assert.equal(saved.options.neighborCount,5);
+  assert.equal(saved.options.seed,0);
+  assert.equal(saved.options.status,false);
+  assert.deepEqual(saved,original);
+  const queen=buildView({weights:''},saved,workspace);
+  assert.equal(queen.options.neighborCount,undefined);
+  for(const patch of [{cluster:false},{threshold:0},{neighborCount:20},{weights:'',metric:'km'},
+    {clusterColors:['#000000']},{significanceColors:Array(7).fill('red')},{seed:-1},{permutations:10000}]){
+    assert.throws(()=>buildView(patch,saved,workspace));
+  }
+  assert.throws(()=>checkedViews([{...saved,options:{...saved.options,correction:'bad'}}]));
+});
+
+test('Local Moran color and inference edits reuse a single permutation sample',async()=>{
+  let runs=0,filters=0,item;
+  const host={
+    state:()=>workspace,
+    windows:()=>item?[describeWindow(item,'7')]:[],
+    lisaRun:()=>item.lisaRun,
+    query:async(epoch,{options:{action,params}})=>{
+      if(action==='lisaFilter'){
+        filters++;
+        assert.deepEqual(params.p,[.03]);
+        return {alpha:params.alpha};
+      }
+      assert.equal(action,'lisa');
+      runs++;
+      return {inference:{alpha:params.alpha},p:[.03]};
+    },
+    show(view,id,online,lisaRun){
+      const version=(item?.version??-1)+1;
+      item={kind:view.kind,id:1,version,lisaRun};
+      assert(recordWindow(item,version,view.fields,view.options,{}));
+      return describeWindow(item,'7');
+    }
+  };
+  const {view}=await workspaceCommand('geoda_view_open',{epoch:'7',kind:'lisa26',fields:['a']},host);
+  const update=patch=>workspaceCommand('geoda_view_update',{epoch:'7',id:view.id,...patch},host);
+  await update({clusterColors:Array(5).fill('#123456')});
+  await update({threshold:.01});
+  assert.deepEqual([runs,filters],[1,1]);
+  await update({seed:999});
+  assert.deepEqual([runs,filters],[2,1]);
+  const stale=item.version;
+  assert(recordWindow(item,stale,null,null));
+  assert.equal(describeWindow(item,'7').ready,false);
+  assert.equal(describeWindow(item,'7').fields,undefined);
+});
+
 test('Restored comparison windows share a smaller display without covering the middle map',()=>{
   const map=(x,field)=>({kind:'mapView',fields:[field],rect:{x,y:120,width:615,height:705}});
   const trio=[map(1272,'2008'),map(12,'2002'),map(642,'2005')];
@@ -107,7 +161,7 @@ test('Reject a workspace response if a layer switch or pending edit invalidates 
 });
 
 test('Both transports expose the same guarded workspace schema',async()=>{
-  assert.equal(new Set(allTools.map(t=>t.name)).size,18);
+  assert.equal(new Set(allTools.map(t=>t.name)).size,19);
   for(const t of workspaceTools){
     assert.equal(t.inputSchema.additionalProperties,false);
     if(t.name!=='geoda_workspace_state')assert(t.inputSchema.required.includes('epoch'));
