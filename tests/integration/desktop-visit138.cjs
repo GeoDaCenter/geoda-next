@@ -19,16 +19,18 @@ module.exports=async({studies,getToolbar,getTable,openFile,errors,getState,until
   const click=selector=>table(`document.querySelector('${selector}').click()`);
   const pairs=[['amount','score'],['score','amount']];
   const scatter=()=>[...studies.views.values()].filter(v=>v.kind==='SCATTER'&&!v.win.isDestroyed());
-  const modelChecks={ward:'[data-cut="5"]',dbscan30:'[aria-label="Display clusters or roles"]',heat30:'[data-kernel="124"]'};
+  const modelChecks={hdbscan30:'[data-condensed]',ward:'[data-cut="5"]',dbscan30:'[aria-label="Display clusters or roles"]',heat30:'[data-kernel="124"]'};
   async function linked(advanced=false){
     await until(async()=>{
-      if(scatter().length!==2||studies.snapshot().length!==(advanced?9:6))return false;
+      if(scatter().length!==2||studies.snapshot().length!==(advanced?10:6))return false;
       for(const v of studies.views.values()){
         if(v.kind==='SCATTER')continue;
         if(v.win.webContents.isLoading())return false;
         if(modelChecks[v.kind]){
           if(!await v.win.webContents.executeJavaScript(`!!document.querySelector('[data-study][data-count="1"] ${modelChecks[v.kind]}')`))return false;
           const o=v.savedView.options;
+          if(v.kind==='hdbscan30'&&(o.panel!=='condensed'||o.layer!=='outlier'||o.selection!=='leaf'||
+            o.alpha!==1.25||o.minPts!==7||o.minSize!==8))return false;
           if(v.kind==='dbscan30'&&(!o.roles||o.radius!==3)||v.kind==='heat30'&&(o.color!=='#a84020'||o.radius!==56000||o.epsg!==3857))return false;
           continue;
         }
@@ -160,7 +162,7 @@ module.exports=async({studies,getToolbar,getTable,openFile,errors,getState,until
       await until(()=>[...studies.views.values()].at(-1)?.kind===kind,kind);
       const win=[...studies.views.values()].at(-1).win;
       const js=src=>win.webContents.executeJavaScript(src);
-      const ready=kind==='ward'?'#model-run':'[data-radius]';
+      const ready=kind==='ward'?'#model-run':kind==='hdbscan30'?'[data-regional-setting=alpha]':'[data-radius]';
       await until(()=>!win.webContents.isLoading()&&js(`!!document.querySelector('${ready}')`),'settings '+kind);
       const set=(selector,value)=>js(`(()=>{
         const el=document.querySelector('${selector}');
@@ -175,20 +177,26 @@ module.exports=async({studies,getToolbar,getTable,openFile,errors,getState,until
         await until(()=>js("!!document.querySelector('[data-cut]')"),'tree ready');
         await set('#model-k',5);
       }else{
-        if(kind==='dbscan30'){
+        if(kind==='dbscan30'||kind==='hdbscan30'){
           await set('[data-regional-setting=source]','fields');
           await js("document.querySelector('[data-clear-variables]').click()");
           for(const field of ['amount','score'])await js(`document.querySelector('[data-candidate][value="${field}"]').click()`);
           await set('[data-regional-setting=transform]','raw');
         }
-        await set('[data-radius]',kind==='heat30'?56000:3);
+        if(kind==='hdbscan30'){
+          for(const [key,value] of Object.entries({selection:'leaf',minPts:7,minSize:8,alpha:1.25}))
+            await set('[data-regional-setting='+key+']',value);
+        }else await set('[data-radius]',kind==='heat30'?56000:3);
         await js("document.querySelector('button[type=submit]').click()");
         await until(()=>js(`!!document.querySelector('${modelChecks[kind]}')`),'output '+kind);
         if(kind==='dbscan30')await set('[aria-label="Display clusters or roles"]','role');
-        else await set('input[type=color]','#a84020');
+        else if(kind==='hdbscan30'){
+          await set('[data-density-layer]','outlier');
+          await js("document.querySelector('[data-hdb-panel=condensed]').click()");
+        }else await set('input[type=color]','#a84020');
       }
       await until(()=>studies.snapshot().some(v=>v.kind===kind&&
-        (kind==='ward'?v.options.k===5:kind==='heat30'?v.options.color==='#a84020':v.options.roles)),'record '+kind);
+        (kind==='ward'?v.options.k===5:kind==='heat30'?v.options.color==='#a84020':kind==='hdbscan30'?v.options.panel==='condensed':v.options.roles)),'record '+kind);
     }
     await linked(true);
     dialog.showSaveDialog=async(_,opts)=>{

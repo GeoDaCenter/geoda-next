@@ -826,7 +826,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
   useEffect(()=>{
     if(kind==='ward'&&latest?.config.model==='ward'){
       const c=latest.config;
-      record?.(c.x,{...c.options,k:c.k});
+      record?.(c.x,{...c.options,k:c.k},{counts:latest.result.sizes});
     }
   },[latest]);
   const canCut=model==='ward' && latest?.config.model==='ward' && latest.config.x===x && latest.config.options===hierarchy;

@@ -197,13 +197,15 @@ function Condensed({result:r,selected,onSelect}){
 }
 
 export function DensityResults({view,record,data,result:r,o,fields,run,selected,onSelect,onPreview,onCancel,recut,recompute}){
-  const [layer,switchLayer]=useState('cluster'),[color,tint]=useState(view?.options.color??(o.method==='heat'?'#111111':'#1262d8')),[show,setShow]=useState(view?.options.show??true);
+  const [panel,choosePanel]=useState(view?.options.panel??'all');
+  const [layer,switchLayer]=useState(view?.options.layer??'cluster'),[color,tint]=useState(view?.options.color??(o.method==='heat'?'#111111':'#1262d8')),[show,setShow]=useState(view?.options.show??true);
   const [opacity,alpha]=useState(view?.options.opacity??.05),[graph,setGraph]=useState(view?.options.graph??false);
   const active=new Set(selected),link={selected:active,onSelect,onPreview,onCancel};
   const heat=o.method==='heat',hdb=o.method==='hdbscan';
   const [menu,popup]=useState(false);
   const [settings,configure]=useState({single:view?.options.single??false,top:view?.options.top??false,
-    stroke:view?.options.stroke??null,core:'',group:view?.options.group??'',radius:null});
+    stroke:view?.options.stroke??null,core:hdb?view?.options.coreField??'':'',
+    group:view?.options.group??'',radius:view?.options.heatRadius??null});
   const score=useMemo(()=>scoreMap(r.hierarchy,layer),[r.hierarchy,layer]);
   const eligible=heat||(hdb&&r.points[0].length===2);
   const group=heat&&settings.group?data.columns[settings.group]:null;
@@ -216,9 +218,12 @@ export function DensityResults({view,record,data,result:r,o,fields,run,selected,
   const db=o.method==='dbscan'||o.method==='star';
   const [roles,showRoles]=useState(view?.options.roles??false);
   useEffect(()=>{
-    if(!hdb)record?.(o.source==='points'?[]:fields,{...o,...settings,
-      radius:o.radius===''?'':Number(o.radius),color,show,opacity,graph,roles});
-  },[r,o,fields,color,show,opacity,graph,roles,settings]);
+    record?.(o.source==='points'?[]:fields,{...o,...settings,
+      radius:o.radius===''?'':Number(o.radius),color,show,opacity,graph,roles,
+      ...(hdb?{panel,layer,coreField:settings.core,heatRadius:settings.radius}:{})},
+      heat?{bandwidth:r.bandwidth,peak:Math.max(...r.counts)}:
+        {counts:r.groups.map(ids=>ids.length),noise:r.noise.length});
+  },[r,o,fields,color,show,opacity,graph,roles,settings,layer,panel]);
   const roleView=o.method==='dbscan'&&roles;
   const pointColors=db?r.values.map((g,i)=>roleView?roleColor[densityRole(r,i)]:dbColor(g)):null;
   const cluster=(slots,name,index)=><button key={name} data-density-group={index} disabled={!slots.length}
@@ -285,13 +290,18 @@ export function DensityResults({view,record,data,result:r,o,fields,run,selected,
     {r.borders&&<Borders94 key={r.groups.length} {...{data,o,result:r,mode,...link}}/>}
     {r.inspection&&<Reachability51 {...{data,o,result:r,...link}}/>}
     {o.source==='mds'&&<Parallel {...{fields,result:r,data,selected:active,onSelect}}/>}
-    {r.tree?.length>0&&<details className="d30-panel" open><summary>Mutual reachability · {r.tree.length} merges</summary>
+    {hdb&&<div className="d30-choices" role="group" aria-label="HDBSCAN results">
+      {Object.entries({tree:'Dendrogram',condensed:'Condensed Tree',summary:'Summary',all:'Show all'}).map(([id,label])=>
+        <button key={id} type="button" data-hdb-panel={id} aria-pressed={panel===id}
+          onClick={()=>choosePanel(id)}>{label}</button>)}
+    </div>}
+    {r.tree?.length>0&&(!hdb||panel==='tree'||panel==='all')&&<details className="d30-panel" open><summary>Mutual reachability · {r.tree.length} merges</summary>
       <Dendrogram {...link} result={{n:r.values.length,merges:r.tree,labels:r.values,k:r.groups.length}}
         keys={data.keys} dot={palette} highlight={hi} mode={mode}
         distanceCut={o.method==='star'?r.radius:undefined} onDistance={recut}/>
     </details>}
-    {hdb&&<Condensed result={r} selected={active} onSelect={onSelect}/>}
-    {!heat&&<details className="d30-panel"><summary>Summary · cluster centers and within-cluster sum of squares</summary>
+    {hdb&&(panel==='all'||panel==='condensed')&&<Condensed result={r} selected={active} onSelect={onSelect}/>}
+    {!heat&&(!hdb||panel==='summary'||panel==='all')&&<details open={panel==='summary'} className="d30-panel"><summary>Summary · cluster centers and within-cluster sum of squares</summary>
       <p>Noise excluded · Within SS {fmt(r.metrics.withinSS)} · Total SS {fmt(r.metrics.totalSS)}</p>
       <div style={{overflow:'auto'}}><table><thead><tr><th>Cluster</th><th>N</th>
         {(o.source==='mds'?['V1s','V2s']:o.source==='points'?['X','Y']:fields).map(c=><th key={c}>{c}</th>)}<th>Within SS</th>

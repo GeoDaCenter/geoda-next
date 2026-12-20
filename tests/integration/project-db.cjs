@@ -17,7 +17,13 @@ function checkViews(){
     transform:'raw',distance:'euclidean',color:'#cc0022',opacity:.2}};
   const tree={kind:'ward',fields:['amount'],options:{k:5,transform:'zscore',distance:'euclidean',linkage:'ward',order:'source'}};
   const time={kind:'box',fields:['y'],options:{sync:false,fixed:true,count:2,manual:1}};
-  const set=[heat,tree,time];
+  const hdb={kind:'hdbscan30',fields:['x','y'],options:{source:'fields',transform:'raw',distance:'manhattan',
+    selection:'leaf',alpha:1.2,allowSingle:false,minSize:4,minPts:5,legacyScores:true,layer:'outlier',panel:'condensed'}};
+  const timeMap={kind:'compare',fields:['x','y'],options:{syncSecond:true,reference:'x',secondReference:'x',style:'custom:fixed'}};
+  const set=[heat,tree,time,hdb,timeMap];
+  for(const patch of [{minSize:1},{alpha:0},{selection:'other'},{source:'points'},{heatRadius:-1}])
+    assert.throws(()=>attachViews(text,[{...hdb,options:{...hdb.options,...patch}}]),/Invalid comparison/);
+  assert.equal(editViews(set,{variable:{action:'set',field:'x',name:'new',format:{kind:'number'}}})[4].options.secondReference,'new');
   assert.deepEqual(detachViews(attachViews(text,set)).views,set);
   assert.throws(()=>editViews(set,{variable:{action:'drop',field:'radius'}}),/linked windows/);
   assert.throws(()=>editViews(set,{history:'undo'},{tableUndo:{unavailable:['amount']}}),/linked windows/);

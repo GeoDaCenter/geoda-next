@@ -14,7 +14,11 @@ async function run(ctx){
       const ward=q('[data-study=ward][data-count="1"] [data-cut="5"]');
       const db=q('[data-study=dbscan30][data-count="1"]');
       const heat=q('[data-study=heat30][data-count="1"]');
-      if(ward&&db?.querySelector('[aria-label="Display clusters or roles"]')?.value==='role'&&
+      const hdb=q('[data-study=hdbscan30][data-count="1"]');
+      if(hdb?.querySelector('[data-hdb-panel=condensed][aria-pressed=true]')&&hdb.querySelector('[data-condensed]')&&
+        hdb.querySelector('[data-density-layer]')?.value==='outlier'&&
+        Object.entries({selection:'leaf',minPts:'7',minSize:'8',alpha:'1.25'}).every(([k,v])=>
+          hdb.querySelector('[data-regional-setting='+k+']')?.value===v)&&ward&&db?.querySelector('[aria-label="Display clusters or roles"]')?.value==='role'&&
         db.querySelector('[data-radius]')?.value==='3'&&heat?.querySelectorAll('[data-kernel]').length===125&&
         heat.querySelector('[data-regional-setting=epsg]')?.value==='3857'&&heat.querySelector('[data-radius]')?.value==='56000'&&heat.querySelector('input[type=color]')?.value==='#a84020'&&
         plots.length===2&&other.every(sel=>q('[data-study][data-count="1"] '+sel))&&plots.every(p=>p.querySelector('canvas')&&!p.querySelector('dialog[open]'))){

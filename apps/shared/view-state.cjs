@@ -1,11 +1,11 @@
 // Data-only allowlist for a portable set of independently linked windows.
 // Never replay commands or external resources from a project file.
-const counts={SCATTER:2,HISTOGRAM:1,box:1,compare:2,mapView:1,ward:null,dbscan30:null,heat30:null};
+const counts={SCATTER:2,HISTOGRAM:1,box:1,compare:2,mapView:1,ward:null,dbscan30:null,hdbscan30:null,heat30:null};
 const styles=['','box15','box30','quartiles','geoquantile','sextiles','octiles','geoequal','geojenks','stddev','percentile'];
 // Restore only typed inputs to the local algorithms, never serialized
 // results, arbitrary model names, output field writes or executable actions.
 function analysisOptions(kind,fields,o){
-  const ward=kind==='ward',heat=kind==='heat30';
+  const ward=kind==='ward',heat=kind==='heat30',hdb=kind==='hdbscan30';
   if(fields.length>128||new Set(fields).size!==fields.length)return null;
   if(!['zscore','mad','raw','range','adjust','demean'].includes(o.transform)||
      !['euclidean','manhattan'].includes(o.distance))return null;
@@ -18,24 +18,39 @@ function analysisOptions(kind,fields,o){
     bool(['explain','legacy_ward','dissimilarity']);
     return {...settings,linkage:o.linkage,order:o.order,k:o.k};
   }
-  if(!['fields','points'].includes(o.source)||(o.source==='fields')!==!!fields.length)return null;
-  if(o.radius!==''&&(!Number.isFinite(o.radius)||o.radius<0))return null;
-  Object.assign(settings,{source:o.source,radius:o.radius});
+  if(!['fields','points'].includes(o.source)&&!(hdb&&o.source==='mds'&&fields.length>=2))return null;
+  if((o.source==='points')!==!fields.length)return null;
+  if(!hdb&&o.radius!==''&&(!Number.isFinite(o.radius)||o.radius<0))return null;
+  settings.source=o.source;
+  if(!hdb)settings.radius=o.radius;
   if(o.source==='points'&&o.epsg!=null){
     if(!Number.isInteger(o.epsg)||!(o.epsg===3857||o.epsg>=32601&&o.epsg<=32660||o.epsg>=32701&&o.epsg<=32760))return null;
     settings.epsg=o.epsg;
   }
   if(!heat){
-    if(!['dbscan','star'].includes(o.method))return null;
+    if(!hdb&&!['dbscan','star'].includes(o.method))return null;
     for(const key of ['minPts','minSize']){
       if(!Number.isSafeInteger(o[key])||o[key]<1||o[key]>2_000_000)return null;
       settings[key]=o[key];
     }
-    bool(['roles','graph']);
-    return {...settings,method:o.method};
+    if(hdb){
+      if(o.minSize<2||!['leaf','eom'].includes(o.selection)||
+         !Number.isFinite(o.alpha)||o.alpha<.0001||o.alpha>100)return null;
+      Object.assign(settings,{selection:o.selection,alpha:o.alpha});
+      bool(['allowSingle','legacyScores']);
+      if(['cluster','membership','outlier','core'].includes(o.layer))settings.layer=o.layer;
+      if(['all','tree','condensed','summary'].includes(o.panel))settings.panel=o.panel;
+      if(o.heatRadius!=null){
+        if(!Number.isFinite(o.heatRadius)||o.heatRadius<0)return null;
+        settings.heatRadius=o.heatRadius;
+      }
+    }else{
+      bool(['roles','graph']);
+      return {...settings,method:o.method};
+    }
   }
   bool(['single','show','top']);
-  for(const k of ['group','coreField'])if(typeof o[k]==='string'&&o[k].length<=1024)settings[k]=o[k];
+  for(const k of hdb?['coreField']:['group','coreField'])if(typeof o[k]==='string'&&o[k].length<=1024)settings[k]=o[k];
   for(const k of ['color','stroke'])if(typeof o[k]==='string'&&/^#[0-9a-f]{6}$/i.test(o[k]))settings[k]=o[k];
   if(Number.isFinite(o.opacity)&&o.opacity>=0&&o.opacity<=1)settings.opacity=o.opacity;
   return settings;
