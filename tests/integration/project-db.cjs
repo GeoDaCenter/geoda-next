@@ -6,6 +6,12 @@ const {DuckDBInstance}=require('@duckdb/node-api');
 const {attachViews,detachViews}=require('../../apps/shared/project-db.cjs');
 function checkViews(){
   const {editViews,autoRestore}=require('../../apps/shared/view-state.cjs');
+  const {fitWindow}=require('../../apps/shared/view-state.cjs');
+  const area={width:1280,height:720};
+  assert.deepEqual(fitWindow({x:1800,y:102,width:498,height:901},area,360,420),
+    {x:782,y:0,width:498,height:720});
+  assert.deepEqual(fitWindow({x:-2,y:798,width:320,height:102},area,360,420),
+    {x:0,y:300,width:360,height:420});
   const text='{"id":9007199254740993,"value":1.0}';
   const view={kind:'SCATTER',fields:['x','y'],options:{point:'#00cc88'}};
   const unsafe={...view,options:{...view.options,line:['#00ff11'],command:'open',span:999}};

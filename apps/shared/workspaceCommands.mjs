@@ -20,7 +20,7 @@ const kinds=['matrix','conditional','mapView','compare','SCATTER','box','HISTOGR
 const perKind={
   matrix:['standard','regimes','linear','lowess','slopes','details','span','iterations','delta'],
   conditional:['facet','hm','hk','vm','vk','theme','k','regression','hinge','hCuts','vCuts','colorCuts'],
-  mapView:['style','reference','sync','preset'],
+  mapView:['style','reference','sync','preset','showSettings'],
   compare:['style','secondary','reference','secondReference','sync','syncSecond','bars'],
   SCATTER:['syncX','syncY','timeScale','standard','lowess','linear','regimes','statistics'],
   box:['sync','fixed','hinge','count'],
@@ -36,7 +36,7 @@ const plotArgs={
   hCuts:cutList,vCuts:cutList,colorCuts:cutList,hk:integer(2,10),vk:integer(2,10),regression:bool,
   slopes:bool,details:bool,span:number(.01,1),iterations:integer(0,10),delta:number(.01,1),
   fields,style:string(135),secondary:string(135,0),reference:string(1024,0),secondReference:string(1024,0),
-  preset:choice(...Object.keys(presets)),sync:bool,syncSecond:bool,syncX:bool,syncY:bool,timeScale:bool,
+  preset:choice(...Object.keys(presets)),showSettings:bool,sync:bool,syncSecond:bool,syncX:bool,syncY:bool,timeScale:bool,
   fixed:bool,bars:bool,standard:bool,lowess:bool,linear:bool,regimes:bool,statistics:bool,
   hinge:{type:'number',enum:[1.5,3]},intervals:integer(1,200),count:integer(0,4095),
   transform:choice('zscore','raw','mad','range','adjust','demean'),distance:choice('euclidean','manhattan'),

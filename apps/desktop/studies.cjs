@@ -1,5 +1,6 @@
 const { BrowserWindow, Menu, MenuItem, ipcMain, screen, shell, dialog } = require('electron');
 const path = require('node:path');
+const {fitWindow}=require('../shared/view-state.cjs');
 const menus = require('../shared/toolbarMenus.json');
 const lisaKinds = require('../shared/lisa26.json');
 const groups = require('../shared/commands.json');
@@ -53,7 +54,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
     if(!v||v.epoch!==epoch||state()?.epoch!==epoch)return;
     if(!recordWindow(v,version,fields,options,summary))return;
     v.savedView=v.settings;
-    if(v.savedView)v.win.setTitle(labels[v.kind]+' · '+(fields.join(' × ')||'Point coordinates')+' · '+state().name);
+    if(v.savedView)v.win.setTitle((v.kind==='mapView'?'Map':labels[v.kind])+' · '+(fields.join(' × ')||'Point coordinates')+' · '+state().name);
   });
   function snapshot(){
     return [...views.values()].filter(v=>v.savedView&&!v.win.isDestroyed()).map(v=>{
@@ -69,6 +70,8 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
     if (kind === 'spatial-open') return click(kind);
     const area = screen.getDisplayMatching(toolbar().getBounds()).workArea;
     const player = kind === 'timePlayer' || kind === 'preferences';
+    const minWidth=Math.min(area.width,player?412:kind==='mapView'?360:680);
+    const minHeight=Math.min(area.height,player?350:420);
     const width = Math.min(area.width, player ? 500 : 1090),
       height = Math.min(area.height - 210, kind==='preferences'?510:player?400:716);
     const win = new BrowserWindow({
@@ -77,8 +80,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
       height,
       x: area.x + Math.max(0, Math.round((area.width - width) / 2) + ((views.size % 4) - 2) * 20),
       y: area.y + 206,
-      minWidth: player ? 412 : 680,
-      minHeight: player ? 350 : 420,
+      minWidth,minHeight,
       webPreferences: {
         preload: path.join(__dirname, 'study-preload.cjs'),
         contextIsolation: true,
@@ -86,10 +88,8 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
       },
     });
     if(savedView?.rect){
-      const r=savedView.rect,w=Math.min(area.width,Math.max(680,Math.round(r.width))),
-        h=Math.min(area.height,Math.max(420,Math.round(r.height)));
-      win.setBounds({x:area.x+Math.max(0,Math.min(area.width-w,Math.round(r.x))),
-        y:area.y+Math.max(0,Math.min(area.height-h,Math.round(r.y))),width:w,height:h});
+      const r=fitWindow(savedView.rect,area,minWidth,minHeight);
+      win.setBounds({...r,x:area.x+r.x,y:area.y+r.y});
     }
     const v = { id: win.webContents.id, win, kind, facet, savedView, epoch: state().epoch };
     views.set(v.id, v);

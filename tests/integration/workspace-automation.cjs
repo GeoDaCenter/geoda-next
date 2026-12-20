@@ -32,8 +32,8 @@ async function workspaceExercise(h,invoke){
   assert(at(base.id).fields[0]===fields[0]&&at(moving.id).fields[0]===fields[2],'Axis independence');
   const counts=at(moving.id).summary.maps[0].counts;
   assert(counts.join()==='3,18,49,105,395','Fixed counts '+counts);
-  const second=await update(base.id,{fields:[fields[1]],style:'geoequal'});
-  assert(second.id===base.id&&second.fields[0]===fields[1]&&second.options.style==='geoequal','Targeted map');
+  const second=await update(base.id,{fields:[fields[1]],style:'geoequal',showSettings:false});
+  assert(second.id===base.id&&second.fields[0]===fields[1]&&second.options.style==='geoequal'&&second.options.showSettings===false,'Targeted map');
   await call('view_update',{id:base.id,fields:['absent']},true);
   const close=id=>call('view_close',{id});
   await close(base.id);

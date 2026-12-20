@@ -1,3 +1,4 @@
+import {fitWindow} from '../shared/view-state.cjs';
 import {describeWindow,recordWindow} from '../shared/workspaceCommands.mjs';
 import {ClassicTools} from '../shared/ClassicTools.jsx';
 import menus from '../shared/toolbarMenus.json';
@@ -7,7 +8,7 @@ import geometry from '../shared/geometry18.json';
 import methods18 from '../shared/category18.json';
 import samples from '../shared/samples.json';
 import { createPortal } from 'react-dom';
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import conditional from '../shared/conditional.json';
 import groups from '../shared/commands.json';
 import { Study, labels } from '../shared/Study.jsx';
@@ -17,7 +18,10 @@ function FloatingView({ item, focus, close, z, ...props }) {
   const [hidden, hide] = useState(false);
   const pos = useRef();
   const [caption,describe]=useState(item.savedView?.fields.join(' × '));
-  const rect=item.savedView?.rect;
+  const map=item.kind==='mapView';
+  const minWidth=map?360:660;
+  const rect=useMemo(()=>item.savedView?.rect&&fitWindow(item.savedView.rect,
+    {width:innerWidth,height:innerHeight},minWidth,440),[item,minWidth]);
   React.useLayoutEffect(()=>{
     const el=pos.current;
     item.snapshot=()=>{
@@ -51,10 +55,11 @@ function FloatingView({ item, focus, close, z, ...props }) {
       onPointerDownCapture={focus}
       style={{
         zIndex: z,
+        ...(map&&!hidden?{minWidth:'min(360px,94vw)'}:{}),
         ...(item.kind==='preferences'&&!hidden?{width:'min(510px,96vw)',height:'min(510px,78vh)',minWidth:'min(395px,94vw)'}:{}),
-        top: rect?Math.min(innerHeight-60,Math.max(0,rect.y)):Math.min(146, 82 + (item.id % 4) * 16),
-        left: rect?Math.min(innerWidth-240,Math.max(0,rect.x)):Math.max(5, Math.min(120, innerWidth - 1000) + (item.id % 4) * 16),
-        ...(rect?{width:Math.min(innerWidth*.96,rect.width),height:Math.min(innerHeight*.94,rect.height)}:{}),
+        top: rect?rect.y:Math.min(146, 82 + (item.id % 4) * 16),
+        left: rect?rect.x:Math.max(5, Math.min(120, innerWidth - 1000) + (item.id % 4) * 16),
+        ...(rect?{width:rect.width,height:rect.height}:{}),
       }}
     >
       <div
@@ -63,7 +68,7 @@ function FloatingView({ item, focus, close, z, ...props }) {
         onPointerMove={move}
         onLostPointerCapture={() => (drag.current = null)}
       >
-        <strong>{labels[item.kind]}</strong>{' '}
+        <strong>{map?'Map':labels[item.kind]}</strong>{' '}
         <span>
           {caption&&caption+' · '}{props.state.name} · {props.state.selectedSlots.length} selected
         </span>

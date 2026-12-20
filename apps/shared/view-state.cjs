@@ -111,7 +111,7 @@ function viewState(kind,fields,options={},rect){
   if(!view.options)return null;
   const flags=kind==='matrix'?['standard','regimes','linear','lowess','slopes','details']:
     kind==='conditional'?['regression','status']:kind==='SCATTER'?['syncX','syncY','timeScale','fixed','regimes','statistics','origin','status','linear','lowess','standard']:
-    kind==='compare'?['bars','descending']:kind==='box'||kind==='HISTOGRAM'?['sync','fixed']:[];
+    kind==='mapView'?['showSettings']:kind==='compare'?['bars','descending']:kind==='box'||kind==='HISTOGRAM'?['sync','fixed']:[];
   if(kind==='box'||kind==='HISTOGRAM'){
     for(const key of ['manual','count'])if(Number.isInteger(options[key])&&options[key]>=0&&options[key]<4096)view.options[key]=options[key];
   }
@@ -187,4 +187,12 @@ function editViews(views,edit,project){
     return {...v,fields:v.fields.map(mapped),options};
   });
 }
-module.exports={conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};
+// Desktop uses work-area coordinates. Web uses viewport coordinates.
+function fitWindow(rect,area,minWidth,minHeight){
+  const width=Math.min(area.width,Math.max(minWidth,Math.round(rect.width)));
+  const height=Math.min(area.height,Math.max(minHeight,Math.round(rect.height)));
+  const x=Math.max(0,Math.min(area.width-width,Math.round(rect.x)));
+  const y=Math.max(0,Math.min(area.height-height,Math.round(rect.y)));
+  return {x,y,width,height};
+}
+module.exports={fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};
