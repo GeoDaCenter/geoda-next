@@ -259,6 +259,40 @@ function editViews(views,edit,project){
     return {...v,fields:v.fields.map(mapped),options};
   });
 }
+// Allow restored plots to share a laptop display. Dialogs and analyses
+// keep their usual minimum width.
+function studyWidth(kind,normal){
+  if(kind==='mapView')return 360;
+  return [...multiKinds,'conditional','matrix','HISTOGRAM','SCATTER','box'].includes(kind)?560:normal;
+}
+// Reflow only a single non-overlapping row saved on a wider display.
+// Preserve stacking, window identities, deliberate overlaps and exact bounds
+// whenever the original arrangement fits.
+function fitComparisonRow(views,area,normal){
+  if(views.length<2||views.some(v=>!v.rect))return views;
+  const row=views.map(({kind,rect},i)=>({i,...rect,min:studyWidth(kind,normal)})).sort((a,b)=>a.x-b.x);
+  if(row.some((v,i)=>i&&row[i-1].x+row[i-1].width>v.x)||
+     Math.max(...row.map(r=>r.y))>=Math.min(...row.map(r=>r.y+r.height)))return views;
+  const last=row.at(-1);
+  const keepX=row[0].x>=0&&last.x+last.width<=area.width&&row.every(r=>r.width>=r.min);
+  if(keepX&&row.every(r=>r.y+r.height<=area.height))return views;
+  const available=area.width-row.reduce((n,r)=>n+r.min,0);
+  if(available<0)return views;
+  const gap=Math.min(10,Math.floor(available/(row.length+1)));
+  const spare=available-(row.length+1)*gap;
+  const flex=row.reduce((n,r)=>n+Math.max(0,r.width-r.min),0);
+  const scale=flex?Math.min(1,spare/flex):0;
+  const result=views.slice();
+  let x=gap+Math.floor((spare-flex*scale)/2);
+  for(const r of row){
+    const width=keepX?r.width:r.min+Math.floor(Math.max(0,r.width-r.min)*scale);
+    const y=r.y+r.height<=area.height?r.y:Math.max(0,Math.min(r.y,120,area.height-440));
+    const height=Math.min(r.height,area.height-y);
+    result[r.i]={...views[r.i],rect:{x:keepX?r.x:x,y,width,height}};
+    x+=width+gap;
+  }
+  return result;
+}
 // Desktop uses work-area coordinates. Web uses viewport coordinates.
 function fitWindow(rect,area,minWidth,minHeight){
   const width=Math.min(area.width,Math.max(minWidth,Math.round(rect.width)));
@@ -267,4 +301,4 @@ function fitWindow(rect,area,minWidth,minHeight){
   const y=Math.max(0,Math.min(area.height-height,Math.round(rect.y)));
   return {x,y,width,height};
 }
-module.exports={multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};
+module.exports={fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};

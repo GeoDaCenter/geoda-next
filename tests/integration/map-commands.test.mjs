@@ -4,7 +4,7 @@ import {mapCommand,mapState,mapTools} from '../../apps/shared/mapCommands.mjs';
 import {palette,presets} from '../../apps/shared/palette106.mjs';
 
 import {mapLayout} from '../../apps/shared/geometry18.mjs';
-import {checkedViews,editViews,viewFields} from '../../apps/shared/view-state.cjs';
+import {checkedViews,editViews,viewFields,fitComparisonRow} from '../../apps/shared/view-state.cjs';
 
 test('Map windows share Web Mercator geometry and never save permission to connect',()=>{
   const points=[[-74.25,40.5],[-73.89,40.79],[-73.8,40.87]];
@@ -32,6 +32,33 @@ import {workspaceTools,workspaceCommand,checkInput,buildView,recordWindow,descri
 
 const workspace={epoch:'7',rows:20,theme:{columns:['a','b','c'],time:{index:1,
   groups:[{name:'sales',fields:['a','b']}],labels:['2000','2010']}}};
+test('Restored comparison windows share a smaller display without covering the middle map',()=>{
+  const map=(x,field)=>({kind:'mapView',fields:[field],rect:{x,y:120,width:615,height:705}});
+  const trio=[map(1272,'2008'),map(12,'2002'),map(642,'2005')];
+  const pair=[{kind:'pcp',rect:{x:16,y:120,width:895,height:816}},
+    {kind:'3d',rect:{x:930,y:120,width:948,height:816}}];
+  for(const normal of [660,680]){
+    for(const width of [1120,1200,1280,1366,1440,1600]){
+      for(const list of [trio,pair]){
+        const next=fitComparisonRow(list,{width,height:720},normal);
+        assert.deepEqual(next.map(v=>v.fields),list.map(v=>v.fields));
+        const rects=next.map(v=>v.rect).sort((a,b)=>a.x-b.x);
+        for(const [i,r] of rects.entries()){
+          assert.ok(r.x>=0&&r.x+r.width<=width&&r.y===120&&r.y+r.height<=720);
+          assert.ok(r.width>=(list===trio?360:560));
+          if(i)assert.ok(r.x>=rects[i-1].x+rects[i-1].width);
+        }
+      }
+    }
+    const laptop={width:1440,height:720};
+    for(const list of [[map(20,'a'),map(50,'b')],[...trio,{kind:'pcp'}],
+      [map(50,'a'),{kind:'pcp',rect:{x:700,y:900,width:800,height:650}}]])
+      assert.equal(fitComparisonRow(list,laptop,normal),list);
+    assert.equal(fitComparisonRow(trio,{width:900,height:720},normal),trio);
+    assert.equal(fitComparisonRow(trio,{width:1920,height:1080},normal),trio);
+  }
+});
+
 test('Linked multivariate settings survive the project boundary and protect independent color fields',()=>{
   const bubble=buildView({kind:'bubble',fields:['a','b'],theme:'inline',colorCuts:[1,4],colorField:'c',scale:1.4,opacity:0},null,workspace);
   const axes=buildView({kind:'pcp',fields:['c','a','b'],digits:0,standard:true,showStats:false},null,workspace);

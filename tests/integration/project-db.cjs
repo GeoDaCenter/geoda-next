@@ -142,6 +142,13 @@ async function main(){
     assert.deepEqual(copy.layers[copy.active].selected,['k23']);
     assert.equal(copy.layers[copy.active].table_view.start,100);
     api.check('WebReturn',{});
+    // Simulate a single row saved on an ultrawide screen. The test host
+    // may be much narrower, but normally has room for three compact maps.
+    const wide=['amount','score','missing'].map((field,i)=>({
+      kind:'mapView',fields:[field],options:{style:'geoquantile',showSettings:false},
+      rect:{x:12+i*2000,y:120,width:1980,height:900}
+    }));
+    await project({save:true,source:web,target:path.join(process.argv[2],'Wide.gda'),views:wide});
   }
   console.log('PASS DuckDB data, time, GAL/GWT by ID, table view, rollback and file replacement');
 }

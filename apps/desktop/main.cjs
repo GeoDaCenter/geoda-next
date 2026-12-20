@@ -128,7 +128,7 @@ async function saveExport(event,{bytes,name,extension,epoch,rev},image,shape=nul
     return 'Saved '+path.basename(filePath);
   } finally {savingExport=false;}
 }
-const {editViews,viewFields}=require('../shared/view-state.cjs');
+const {editViews,viewFields,fitComparisonRow}=require('../shared/view-state.cjs');
 ipcMain.handle('table-conversion',(event,{epoch,options})=>{
   if(!fromTable(event,epoch)||loading)throw Error('The active layer changed.');
   return studies.automation.query(epoch,{model:'conversion_preview',options});
@@ -854,7 +854,10 @@ ipcMain.once('ready', (event) => {
     latest = message;
     sql.refresh();
     studies.publish(message);
-    if(restore)for(const view of restore)studies.open(view.kind,undefined,view);
+    if(restore?.length){
+      const area=screen.getDisplayMatching(win.getBounds()).workArea;
+      for(const view of fitComparisonRow(restore,area,680))studies.open(view.kind,undefined,view);
+    }
     publish('stats', message);
     if (first && !bench && !smoke) showTable();
     const { seq: rev, rows, selected, slope, calls } = message;

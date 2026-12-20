@@ -1,4 +1,4 @@
-import {fitWindow} from '../shared/view-state.cjs';
+import {fitWindow,fitComparisonRow,studyWidth} from '../shared/view-state.cjs';
 import {describeWindow,recordWindow} from '../shared/workspaceCommands.mjs';
 import {ClassicTools} from '../shared/ClassicTools.jsx';
 import menus from '../shared/toolbarMenus.json';
@@ -19,7 +19,7 @@ function FloatingView({ item, focus, close, z, ...props }) {
   const pos = useRef();
   const [caption,describe]=useState(item.savedView?.fields.join(' × '));
   const map=item.kind==='mapView';
-  const minWidth=map?360:660;
+  const minWidth=item.savedView?.rect?studyWidth(item.kind,660):map?360:660;
   const rect=useMemo(()=>item.savedView?.rect&&fitWindow(item.savedView.rect,
     {width:innerWidth,height:innerHeight},minWidth,440),[item,minWidth]);
   React.useLayoutEffect(()=>{
@@ -55,7 +55,7 @@ function FloatingView({ item, focus, close, z, ...props }) {
       onPointerDownCapture={focus}
       style={{
         zIndex: z,
-        ...(map&&!hidden?{minWidth:'min(360px,94vw)'}:{}),
+        ...(minWidth<660&&!hidden?{minWidth:'min('+minWidth+'px,94vw)'}:{}),
         ...(item.kind==='preferences'&&!hidden?{width:'min(510px,96vw)',height:'min(510px,78vh)',minWidth:'min(395px,94vw)'}:{}),
         top: rect?rect.y:Math.min(146, 82 + (item.id % 4) * 16),
         left: rect?rect.x:Math.max(5, Math.min(120, innerWidth - 1000) + (item.id % 4) * 16),
@@ -112,7 +112,7 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
   const serial = useRef(restored.length),
     bar = useRef();
   const [menu, setMenu] = useState(null),
-    [views, update] = useState(()=>restored.map((savedView,i)=>({kind:savedView.kind,id:i+1,savedView})));
+    [views, update] = useState(()=>fitComparisonRow(restored,{width:innerWidth,height:innerHeight},660).map((savedView,i)=>({kind:savedView.kind,id:i+1,savedView})));
   React.useLayoutEffect(()=>{
     snapshot.current=()=>views.map(v=>v.snapshot?.()).filter(Boolean);
     return ()=>{snapshot.current=null};

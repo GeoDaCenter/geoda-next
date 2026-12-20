@@ -101,6 +101,16 @@ module.exports=async({studies,getToolbar,getTable,openFile,errors,getState,until
       await guerry();
       await activate(1);
       await linked(true);
+      await browse('Wide',125);
+      await until(()=>studies.views.size===3&&[...studies.views.values()].every(v=>v.kind==='mapView'&&v.summary?.maps?.length===1),'wide comparison row');
+      const row=studies.snapshot();
+      assert.deepEqual(row.map(v=>v.fields[0]),['amount','score','missing']);
+      const area=require('electron').screen.getDisplayMatching(getToolbar().getBounds()).workArea;
+      for(const [i,{rect:r}] of row.entries()){
+        assert(r.x>=0&&r.y>=0&&r.x+r.width<=area.width&&r.y+r.height<=area.height,JSON.stringify({area,r}));
+        if(i&&area.width>=1080)assert(r.x>=row[i-1].rect.x+row[i-1].rect.width,'Restored maps overlap');
+      }
+      console.log('PASS Desktop comparison row',area.width,row.map(v=>v.rect.width));
       await browse('Chicago',1412);
       const state=getState();
       assert.equal(state.selected,207);

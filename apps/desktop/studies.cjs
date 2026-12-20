@@ -1,6 +1,6 @@
 const { BrowserWindow, Menu, MenuItem, ipcMain, screen, shell, dialog } = require('electron');
 const path = require('node:path');
-const {fitWindow}=require('../shared/view-state.cjs');
+const {fitWindow,studyWidth}=require('../shared/view-state.cjs');
 const menus = require('../shared/toolbarMenus.json');
 const lisaKinds = require('../shared/lisa26.json');
 const groups = require('../shared/commands.json');
@@ -70,7 +70,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
     if (kind === 'spatial-open') return click(kind);
     const area = screen.getDisplayMatching(toolbar().getBounds()).workArea;
     const player = kind === 'timePlayer' || kind === 'preferences';
-    const minWidth=Math.min(area.width,player?412:kind==='mapView'?360:680);
+    const minWidth=Math.min(area.width,player?412:savedView?.rect?studyWidth(kind,680):kind==='mapView'?360:680);
     const minHeight=Math.min(area.height,player?350:420);
     const width = Math.min(area.width, player ? 500 : 1090),
       height = Math.min(area.height - 210, kind==='preferences'?510:player?400:716);
