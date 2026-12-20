@@ -1,0 +1,74 @@
+// Execute all 103 recipes through both production command boundaries.
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const {execFileSync} = require('node:child_process');
+const target = process.env.CARGO_TARGET_DIR || 'target';
+const {cases} = JSON.parse(fs.readFileSync('tests/reference/spreg-phase5.json'));
+for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync('tests/reference/spreg-extended.json')).cases)){
+  assert(!Object.hasOwn(cases, k), 'Duplicate case ' + k);
+  cases[k] = v;
+}
+const wasm = new WebAssembly.Instance(
+  new WebAssembly.Module(fs.readFileSync(path.resolve(target, 'wasm32-unknown-unknown/release/geoda_plot_core.wasm')))
+).exports;
+function dispatch(cmd, payload = Buffer.alloc(0)) {
+  const header = Buffer.from(JSON.stringify(cmd));
+  const base = wasm.prepare_command(header.length + payload.length);
+  assert.ok(base);
+  const view = new Uint8Array(wasm.memory.buffer);
+  view.set(header, base);
+  view.set(payload, base + header.length);
+  const reply = wasm.dispatch(header.length);
+  const parsed = JSON.parse(Buffer.from(wasm.memory.buffer, reply, wasm.reply_len()));
+  assert.ok(!parsed.error, parsed.error);
+  return parsed;
+}
+let maxAbsDiff = 0,
+  checked = 0;
+function compare(a, b) {
+  if (typeof a === 'number') {
+    assert.ok(Number.isFinite(a) && Number.isFinite(b));
+    const d = Math.abs(a - b);
+    maxAbsDiff = Math.max(maxAbsDiff, d);
+    assert.ok(d <= 1e-9 * Math.max(1, Math.abs(a)), a + ' vs ' + b);
+    ++checked;
+  } else if (a && typeof a === 'object') {
+    assert.equal(Array.isArray(a), Array.isArray(b));
+    if (Array.isArray(a)) assert.equal(b.length, a.length);
+    else assert.deepEqual(Object.keys(a), Object.keys(b));
+    for (const key of Object.keys(a)) compare(a[key], b[key]);
+  } else assert.equal(b, a);
+}
+const byCase = {};
+const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'regression-hosts-'));
+const stress = path.join(dir,'stress.geojson');
+execFileSync(process.env.PY || 'python3', ['-B','-c', "import sys; sys.path.insert(0,'tests/reference'); from pathlib import Path; from regression_phase5 import large_panel; large_panel(Path(sys.argv[1]))", stress]);
+for (const model of ['panel_lag_fe','panel_error_fe','panel_error_pool','panel_gm_error_pool','panel_lag_re','panel_error_re','panel_gm_error_re','panel_gm_error_re_full']) {
+  const spec = structuredClone(cases['panel/'+model].spec);
+  if (model==='panel_gm_error_pool') spec.options.max_iter=50;
+  cases['stress/'+model] = {spec, sample:'stress'};
+}
+cases['stress/panel_gm_error_re_full_queen'] = structuredClone(cases['stress/panel_gm_error_re_full']);
+cases['stress/panel_gm_error_re_full_queen'].spec.weights = 'queen';
+for (const [sample, file] of Object.entries({stress,county:'assets/demo/CountyPanel.geojson',guerry:'assets/demo/Guerry.geojson',panel:'tests/reference/phase5-panel.geojson',grid:'tests/reference/phase5-grid.geojson'})) {
+  const recipe = Object.fromEntries(Object.entries(cases).filter(([,v])=>v.sample===sample).map(([k,v])=>[k,v.spec]));
+  const study = path.join(dir, sample+'.json');
+  fs.writeFileSync(study,JSON.stringify(recipe));
+  const native = JSON.parse(execFileSync(path.join(target,'release/examples',process.platform==='win32'?'study.exe':'study'),[file,study],{maxBuffer:10000000}));
+  const data = fs.readFileSync(file);
+  const {epoch} = dispatch({op:'open',name:sample,format:'geojson',sizes:[data.length,0,0,0]},data);
+  for(const [name,spec] of Object.entries(recipe)) {
+    const web = dispatch({op:'study',epoch,spec}).result;
+    const before=checked;
+    try {compare(native[name],web);}catch(e){console.error(name);throw e;}
+    assert(checked > before, 'Missing numeric output for '+name);
+    byCase[name] = checked-before;
+  }
+  fs.unlinkSync(study);
+}
+fs.unlinkSync(stress);
+fs.rmdirSync(dir);
+assert.deepEqual(Object.keys(byCase).sort(), Object.keys(cases).sort());
+assert.equal(Object.keys(byCase).length,103);
+console.log(JSON.stringify({checked,maxAbsDiff,byCase},null,2));

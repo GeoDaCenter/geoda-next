@@ -3,6 +3,7 @@
   "rtol": 1e-6,
   "gmm": {"atol": 1e-8, "rtol": 1e-6, "row_atol": 0.01, "grid_row_atol": 1e-6},
   "phase2": {"atol": 1e-9, "rtol": 1e-8},
+  "sur_error_ml": {"atol": 1e-6, "rtol": 1e-6},
   "phase5": {"atol": 1e-7, "rtol": 1e-6},
   "observation_atol": {"ols": 1e-8, "lag": 0.01, "error": 0.01},
   "classic_atol": {

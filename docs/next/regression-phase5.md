@@ -4,6 +4,9 @@ Desktop and Web use the same Rust study commands. Python is only required
 for running the live reference checks. All observation vectors follow the
 input row order, including when rows from different groups or years alternate.
 
+See [extended regression](regression-extended.md) for joint regimes, wide input,
+time effects, spatial tests, equation systems and specification searches.
+
 ## Separate regimes
 
 In Regression, expand **Separate regimes** and choose an integer or text
@@ -32,7 +35,7 @@ field from the response and regressors.
   Chow tests.
 - Per-term and joint Chow tests use Wald contrasts against the first
   group with block-diagonal covariance. These assume independent groups.
-  Shared coefficients and pooled-error regime estimators are outside this scope.
+  For shared coefficients use [joint regimes](regression-extended.md#joint-regimes).
 
 ## Binary and nonlinear models
 

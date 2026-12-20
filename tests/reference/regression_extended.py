@@ -56,7 +56,7 @@ def grid(sp, path):
     w.transform = 'r'
     for key, kind, cls, order, mask, method in [
         ('sdm','sdm',sp.ML_Lag,1,None,'full'),
-        ('power','sdm',sp.ML_Lag,1,None,'power'),
+        ('sdm_power','sdm',sp.ML_Lag,1,None,'power'),
         ('sdm2','sdm',sp.ML_Lag,2,None,'simple'),
         ('subset','sdm',sp.ML_Lag,1,[False, True],'simple'),
         ('sdem','sdem',sp.ML_Error,1,None,None),
@@ -99,6 +99,12 @@ def grid(sp, path):
         yield key, model(kind,**opts),ref
 
 
+    wide=dict(periods=[1,2],y=['y','ne'],x=[['a','end'],['b','z']])
+    stack=np.vstack((x,np.column_stack((d['end'],d['z']))))
+    from spreg.panel import PanelFE
+    fit=PanelFE(np.vstack((y,d['ne'][:,None])),stack,w)
+    yield 'wide',model('panel_fe','none',wide=wide),dict(beta=fit.betas.ravel(),vm=fit.vm,
+         fitted=fit.predy.ravel(),residuals=fit.u.ravel())
     for kind in ['ols','slx']:
         for robust in ['white','hac']:
             from libpysal.weights import Kernel
@@ -115,6 +121,14 @@ def grid(sp, path):
                 for name in ['lmwx','rlmwx','lmspdurbin','rlmdurlag','lmslxerr']:
                     expected[name]=getattr(test,name)
             yield kind+robust,model(kind,**opts),expected
+    fit=sp.OLS(y,x,nonspat_diag=False)
+    yield 'vif',model('ols','none',vif=True),dict(vif=sp.diagnostics.vif(fit)[1:])
+    for kind,cls in [('tsls',sp.TSLS),('gm_lag',sp.GM_Lag)]:
+        kwargs=dict(yend=d['end'][:,None],q=np.column_stack((d['q'],d['z'])))
+        if kind=='gm_lag':
+            kwargs.update(w=w,spat_impacts=None)
+        fit=cls(y,x,**kwargs)
+        yield 'dwh_'+kind,model(kind,'rook' if kind=='gm_lag' else 'none',yend=['end'],q=['q','z'],dwh=True),dict(dwh=sp.diagnostics.dwh(fit))
     for scalem in ['xmean','phimean']:
         fit=sp.Probit(d['binary'][:,None],x,w=w,scalem=scalem,spat_diag=True)
         expected=dict(slopes=fit.slopes.ravel(),slopes_vm=fit.slopes_vm)
@@ -172,6 +186,9 @@ def grid(sp, path):
 
     from spreg.skater_reg import Skater_reg
     from spreg.ols import BaseOLS
+    # The same unstable spatial lag must fail in both engines.
+    reason,failed=sp.spsearch.gets_sdm(d['ne'][:,None],x,w,p_value=0.05,mprint=False)
+    assert failed is False and 'out of bounds' in reason
     for response in ('y','end','z'):
         for algorithm in ['stge_classic','stge_kb','stge_pre','gets_sdm','gets_gns']:
             selected,fit=getattr(sp.spsearch,algorithm)(d[response][:,None],x,w,p_value=0.05,finmod=True,mprint=False)
@@ -278,11 +295,11 @@ def main():
                 # enforce the strict gate on the independent score solution.
                 tol=LIMITS['phase5']
                 if label=='sur_error_ml' and not field.startswith('score_') and field!='concentrated_loglik':
-                    tol=dict(atol=1e-6,rtol=1e-6)
+                    tol=LIMITS['sur_error_ml']
                 close(metrics,key+'/'+field,actual[field.removeprefix('score_')],value,**tol)
             cases[key]=dict(sample=sample,spec=spec,expected={k:np.asarray(v).tolist() for k,v in ref.items()})
     count=sum(v['count'] for v in metrics.values())
-    assert (len(cases),count)==(57,5298), (len(cases),count)
+    assert (len(cases),count)==(61,5600), (len(cases),count)
     print('PASS',len(cases),'cases',count,'values',origin)
     if args.report:
         args.report.write_text(json.dumps(dict(source=origin,metrics=metrics),indent=2)+'\n')

@@ -716,3 +716,147 @@ fn zero_unit_variance_reduces_to_pooled_error() {
         compare_numbers(key, &random[key], &pooled[key], 1e-7, 1e-6);
     }
 }
+
+fn extended_field(out: &Value, key: &str) -> Value {
+    let array = |v: &Value| v.as_array().unwrap().clone();
+    let imp = &out["impacts"];
+    match key.strip_prefix("score_").unwrap_or(key) {
+        "effects" => Value::Array(
+            array(&imp["rows"])
+                .iter()
+                .map(|v| json!([v["direct"], v["indirect"], v["total"]]))
+                .collect(),
+        ),
+        "multipliers" => json!([imp["adi"], imp["aii"], imp["ati"], imp["power"]]),
+        "chow" => Value::Array(
+            array(&out["diagnostics"])
+                .iter()
+                .filter(|v| v["id"].as_str().unwrap().starts_with("chow_"))
+                .map(|v| json!([v["stat"], v["p"]]))
+                .collect(),
+        ),
+        "errors" => Value::Array(
+            array(&out["equations"])
+                .iter()
+                .map(|v| v["residuals"].clone())
+                .collect(),
+        ),
+        "slopes_vm" => out["marginal"]["vm"].clone(),
+        "regions" => out["regionalization"]["labels"].clone(),
+        "cuts" => Value::Array(
+            array(&out["regionalization"]["cuts"])
+                .iter()
+                .map(|v| v["sse"].clone())
+                .collect(),
+        ),
+        "selection" => json!(
+            ["OLS", "LAG", "ERROR", "SARSAR", "SLX", "SDM", "SLX-ERR", "GNS"]
+                .iter()
+                .position(|s| out["search"]["selected"] == *s)
+                .unwrap()
+        ),
+        other => {
+            if let Some(field) = out.get(other) {
+                field.clone()
+            } else {
+                let d = array(&out["diagnostics"])
+                    .into_iter()
+                    .find(|d| d["id"] == other)
+                    .unwrap();
+                json!([d["stat"], d["p"]])
+            }
+        }
+    }
+}
+pub fn extended() -> u32 {
+    let reference: Value = serde_json::from_slice(fixture!("spreg-extended.json")).unwrap();
+    let limits: Value = serde_json::from_slice(fixture!("regression-tolerances.json")).unwrap();
+    let grid = Dataset::from_geojson(fixture!("phase5-grid.geojson")).unwrap();
+    let panel = Dataset::from_geojson(fixture!("phase5-panel.geojson")).unwrap();
+    let cases = reference["cases"].as_object().unwrap();
+    let mut count = 0;
+    for (label, case) in cases {
+        let ds = match case["sample"].as_str().unwrap() {
+            "grid" => &grid,
+            "panel" => &panel,
+            _ => panic!("Invalid fixture"),
+        };
+        let spec = &case["spec"];
+        let out = Spec::parse(spec.clone())
+            .unwrap()
+            .run(ds, None)
+            .unwrap_or_else(|e| panic!("{label} {e}"));
+        assert_eq!(out["model"], spec["model"]);
+        let responses: Vec<String> = if let Some(wide) = spec["options"].get("wide") {
+            assert_eq!(out["wide"]["keys"], json!(ds.keys));
+            serde_json::from_value(wide["y"].clone()).unwrap()
+        } else {
+            vec![spec["y"].as_str().unwrap().to_string()]
+        };
+        assert_eq!(out["n"], ds.keys.len() * responses.len());
+        for (name, value) in case["expected"].as_object().unwrap() {
+            let method = if label == "grid/sur_error_ml"
+                && !name.starts_with("score_")
+                && name != "concentrated_loglik"
+            {
+                "sur_error_ml"
+            } else {
+                "phase5"
+            };
+            let tol = &limits[method];
+            count += compare_numbers(
+                &format!("{label}/{name}"),
+                &extended_field(&out, name),
+                value,
+                tol["atol"].as_f64().unwrap(),
+                tol["rtol"].as_f64().unwrap(),
+            );
+        }
+        for (i, y) in responses.iter().flat_map(|v| ds.numeric(v)).enumerate() {
+            assert!(
+                (y - out["fitted"][i].as_f64().unwrap() - out["pred_error"][i].as_f64().unwrap())
+                    .abs()
+                    < 1e-8,
+                "{label}"
+            );
+        }
+    }
+    assert_eq!(count, 5600);
+    cases.len() as u32
+}
+
+#[test]
+fn frozen_extended() {
+    assert_eq!(extended(), 61);
+}
+
+#[test]
+fn reject_invalid_extensions() {
+    let ds = Dataset::from_geojson(fixture!("phase5-grid.geojson")).unwrap();
+    for (model, opts) in [
+        ("sdm", json!({"slx_lags":0})),
+        ("gm_sdm", json!({"slx_vars":[false,false]})),
+        ("lag", json!({"spat_impacts":"fast"})),
+        ("sdem", json!({"spat_impacts":"full"})),
+        ("ols", json!({"robust":"hac"})),
+        ("ols", json!({"regimes":"g","cols2regi":[true]})),
+        (
+            "error",
+            json!({"regimes":"g","regime_err_sep":true,"cols2regi":[true,false]}),
+        ),
+        ("gmm_error", json!({"estimator":"unknown"})),
+        ("sur_lag_iv", json!({"equations":[]})),
+        ("sur_error_ml", json!({"equations":[{"y":"y","x":["z"]}]})),
+        ("stge_pre", json!({"p_value":1})),
+        ("gets_sdm", json!({"w_lags":0})),
+        ("skater_reg", json!({"quorum":24,"n_clusters":3})),
+    ] {
+        let spec = json!({"model":model,"weights":"rook","x":["a","b"],"y":"y","options":opts});
+        assert!(
+            Spec::parse(spec.clone()).unwrap().run(&ds, None).is_err(),
+            "{spec}"
+        );
+    }
+    let bounded=Spec::parse(json!({"model":"gets_sdm","weights":"rook","x":["a","b"],"y":"ne","options":{"p_value":0.05}})).unwrap();
+    assert!(bounded.run(&ds, None).unwrap_err().contains("rho"));
+}

@@ -88,6 +88,10 @@ function download(name, body) {
 }
 
 function tableData(keys, r) {
+  if (r.wide) return {
+    headings:['Key',...r.wide.periods.flatMap(t=>['Prediction '+t,'Residual '+t])],
+    row:i=>[keys[i],...r.wide.periods.flatMap((_,j)=>[r.wide.fitted[i][j],r.wide.residuals[i][j]])]
+  };
   const reduced = ['gm_lag','gm_sdm','gns'].includes(r.model) || r.model?.startsWith('gm_combo');
   const headings = r.labels
     ? ['Key', r.valueName || 'Cluster']
@@ -132,7 +136,7 @@ function methodNote(result) {
     (result.model === 'slx' ? ' · Spatial lags use the full graph.' : '') +
     (result.vm_names.length < result.names.length ? ' · Chow tests exclude λ.' : '');
   if (result.panel) return result.panel.units + ' units × ' + result.panel.periods + ' periods · ' +
-    (result.panel.unit ?? 'Row key prefix') + ' / ' + result.panel.time +
+    (result.wide?'Wide table · periods in column order':(result.panel.unit ?? 'Row key prefix') + ' / ' + result.panel.time) +
     (result.model === 'panel_gm_error_pool' ? ' · GMM updates ' + solver.iterations : '') +
     (result.model === 'panel_gm_error_re' ? (solver.full_weights ? ' · Full moment weights' : ' · Simplified moment weights') : '') +
     (result.transformed_predy ? ' · Structural predictions use observed spatial lags. Results CSV also includes quasi-demeaned predictions and errors.' : '') +
@@ -214,6 +218,8 @@ function report(name, config, r) {
       lines.push('SPATIAL IMPACTS · '+r.impacts.method,'Variable\tDirect\tIndirect\tTotal');
       r.impacts.rows.forEach(v=>lines.push([v.name,v.direct,v.indirect,v.total].join('\t')));
     }
+    if (r.vif) r.vif.forEach(([v,t],i)=>lines.push(['VIF',r.names[i+1],v,t].join('\t')));
+    if (r.wide) lines.push('Wide panel columns  '+JSON.stringify(config.options.wide));
     if (r.search) lines.push('Selected model  '+r.search.selected,'Selection trace  '+JSON.stringify(r.search.steps));
     if (r.regionalization) lines.push('Regional cuts  '+JSON.stringify(r.regionalization.cuts));
     if (r.marginal) lines.push('Marginal effects  '+JSON.stringify(r.marginal));
@@ -311,6 +317,9 @@ function RegressionTables({ result: r }) {
           </tbody>
         </table>
       </section>
+      {r.vif && <section className="md-scroll"><h3>Collinearity</h3>
+        <table><thead><tr><th>Variable</th><th>VIF</th><th>Tolerance</th></tr></thead>
+        <tbody>{r.vif.map(([v,t],i)=><tr key={i}><td>{r.names[i+1]}</td><td>{fmt(v)}</td><td>{fmt(t)}</td></tr>)}</tbody></table></section>}
       {r.marginal && <section className="md-scroll"><h3>Marginal effects</h3>
         <table><thead><tr><th>Variable</th><th>Effect</th><th>Std. Error</th><th>z-value</th><th>Probability</th></tr></thead>
         <tbody>{r.x.map((v,i)=><tr key={v}><td>{v}</td><td>{fmt(r.slopes[i])}</td><td>{fmt(r.marginal.se[i])}</td>
@@ -791,7 +800,9 @@ export function ClusterView({ data, result: r, selected, onSelect, onPreview, on
 function Output({ data, reportData, onRefit, selected, onSelect, changed, onPreview, onCancel, onCut, run, onReorder }) {
   const { result: r, config } = reportData;
   const [eqIndex,setEqIndex]=useState(0);
-  const plotted=r.equations?.[eqIndex] ?? r.equations?.[0] ?? r;
+  const [period,setPeriod]=useState(0);
+  const activePeriod=r.wide?.periods[period]===undefined?0:period;
+  const plotted=r.wide?{fitted:r.wide.fitted.map(v=>v[activePeriod]),residuals:r.wide.residuals.map(v=>v[activePeriod])}:r.equations?.[eqIndex] ?? r.equations?.[0] ?? r;
   return (
     <article id="model-output" data-model={config.model}>
       <div className="md-line">
@@ -809,6 +820,8 @@ function Output({ data, reportData, onRefit, selected, onSelect, changed, onPrev
       <p>
         {r.labels
           ? config.x.join(', ') + ' · '+ (config.options ? describe(config.options).slice(1).join(' · ') : 'Standardize (Z)')
+          : r.equations
+          ? r.equations.map(e=>e.y+' ~ 1 + '+e.names.slice(1).join(' + ')).join(' · ')+' · '+choices[config.weights]
           : r.regimes || r.panel || r.model === 'nslx'
           ? config.y + ' · Predictors ' + config.x.join(', ') + ' · ' +
             (r.model === 'nslx' ? config.options.transform + ' · ' + config.options.coords.join(', ') : choices[config.weights])
@@ -880,6 +893,8 @@ function Output({ data, reportData, onRefit, selected, onSelect, changed, onPrev
             <label>Plot equation <select value={r.equations[eqIndex]?eqIndex:0} onChange={e=>setEqIndex(Number(e.target.value))}>
               {r.equations.map((eq,i)=><option key={eq.y} value={i}>{eq.y}</option>)}</select></label>
           </>}
+          {r.wide && <label>Plot period <select value={activePeriod} onChange={e=>setPeriod(Number(e.target.value))}>
+            {r.wide.periods.map((v,i)=><option key={v} value={i}>{v}</option>)}</select></label>}
           <h3>Residual plot</h3>
           <Marks
             {...{ onPreview, onCancel }}
@@ -973,14 +988,26 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
   const [transform, setTransform] = useState('exponential');
   const [spatialTests,setSpatialTests]=useState(false);
   const [scalem,setScalem]=useState('phimean');
+  const [inferenceOpen,setInferenceOpen]=useState(false);
+  const [dwh,setDwh]=useState(false);
+  const [vif,setVif]=useState(false);
+  const [wideRows,setWideRows]=useState([]);
+  const wide = panel && wideRows.length>0;
+  const layout=wide ? {wide:{
+    periods:Array.from({length:wideRows.length+1},(_,i)=>i+1),
+    y:[y,...wideRows.map(r=>r.outcome)],
+    x:x.map(v=>[v,...wideRows.map(r=>r.inputs[v]||'')]),
+  }} : {time,...(suffix ? {key_time_suffix:true} : {unit})};
+  const classicExtras = ['ols','lag'].includes(model) && !regimes;
   const linearCov = ['ols','slx'].includes(model) && !regimes;
   const needsGraph = (model==='probit' && spatialTests) || (advanced ? searching || skater || model.startsWith('sur_') || model==="gmm_error"  || spatialPanel || durbin || (panel && (spatialTests || panelWX)) : model !== 'tsls' || ak);
-  const baseOptions = panel ? {time, ...(randomGmm && {full_weights:fullWeights}), ...(pooledGmm && {max_iter:Number(updates)}), ...(suffix ? {key_time_suffix:true} : {unit})}
+  const baseOptions = panel ? {...layout, ...(randomGmm && {full_weights:fullWeights}), ...(pooledGmm && {max_iter:Number(updates)})}
     : model === 'nslx' ? {coords, neighbors:Number(neighbors), transform, slx_vars:x.map(name => !unlagged.includes(name))}
     : model === 'slx' ? {
     slx_lags: slxOrder, slx_vars: x.map(name => !unlagged.includes(name)),
   } : iv || gmm || model==='gns' ? {
     ...((requiredIV || spatialIV) && {yend, q}),
+    ...(iv && dwh && !robust && !regimes && {dwh:true}),
     ...(iv && {sig2n_k: adjustVariance, ...(robust && {robust}), ...(ak && {spat_diag:true})}),
     ...(iv && robust === 'hac' && {kernel:{...kernel, bandwidth:Number(kernel.bandwidth)}}),
     ...(iterative && {max_iter:Number(updates)}),
@@ -994,6 +1021,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
     ...(system && {equations, ...(systemIV && {yend,q}), ...(model==='sur' && {iter:iterate})}),
     ...(model==='gmm_error' && {estimator,add_wy:includeWy,yend,q}),
     ...baseOptions,
+    ...(linearCov && vif && {vif:true}),
     ...(linearCov && robust && {robust,...(robust==='hac' && {kernel:{...kernel,bandwidth:Number(kernel.bandwidth)}})}),
     ...(model==='probit' && {scalem}),
     ...(['ols','probit'].includes(model) && spatialTests && {spat_diag:true}),
@@ -1034,6 +1062,16 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
   }
   const changed = latest && JSON.stringify(latest.config) !== JSON.stringify(config);
   const [pickerKey,resetPicker]=useState(0);
+  function resetInference(next) {
+    setRobust(''); setAk(false); setUpdates(1); setFullWeights(false);
+    setSpatialTests(false); setScalem('phimean'); setTimeEffects(false);
+    setPanelWX(false); setHausman(false); setMixed(false); setShared([]);
+    setGroupVariance(false); setEstimator('het'); setIncludeWy(false);
+    setEquations([newEquation()]); setIterate(false); setThreshold('0.01');
+    setRegions('3'); setQuorum('10'); setDwh(false); setVif(false);
+    setInferenceOpen(false); setWideRows([]); setSlxOrder(1);
+    setImpacts(['sdm','gm_sdm','gns'].includes(next) ? 'simple' : 'none');
+  }
   function choose(next) {
     if (!reg && next !== model) setK(next === 'ward' ? 2 : '');
     setModel(next);
@@ -1044,7 +1082,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
       setRegimes('');
       setUnlagged([]);
       setAdjustVariance(false);
-      setRobust(''); setAk(false); setUpdates(1); setFullWeights(false); setSpatialTests(false); setScalem('phimean'); setTimeEffects(false); setPanelWX(false); setHausman(false); setMixed(false); setShared([]); setGroupVariance(false); setEstimator('het'); setIncludeWy(false); setEquations([newEquation()]); setIterate(false); setThreshold('0.01'); setRegions('3'); setQuorum('10'); setImpacts(['sdm','gm_sdm','gns'].includes(next) ? 'simple' : 'none');
+      resetInference(next);
       setLagQ(true);
     }
     if (reg && !['ols', 'tsls'].includes(next) && weights === 'none') setWeights(data.hasWeights ? 'active' : 'queen');
@@ -1062,7 +1100,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
     setInstrumentOrder(1);
     setLagQ(true);
     setAdjustVariance(false);
-    setRobust(''); setAk(false); setUpdates(1); setFullWeights(false); setSpatialTests(false); setScalem('phimean'); setTimeEffects(false); setPanelWX(false); setHausman(false); setMixed(false); setShared([]); setGroupVariance(false); setEstimator('het'); setIncludeWy(false); setEquations([newEquation()]); setIterate(false); setThreshold('0.01'); setRegions('3'); setQuorum('10'); setImpacts('none'); setKernel({x:'',y:'',bandwidth:''});
+    resetInference('ols'); setKernel({x:'',y:'',bandwidth:''});
     resetPicker(n=>n+1);
     setY(startY);
     setK(kind === 'ward' ? 2 : median&&sdoh?8:'');
@@ -1208,16 +1246,32 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
                     <p>Choose a group identifier outside the model variables.</p>
                   </details>}
                   {panel && <>
+                    <label className="md-flag"><input type="checkbox" id="model-wide" checked={wide}
+                      onChange={e=>setWideRows(e.target.checked?[{outcome:'',inputs:{}}]:[])}/>Wide table · one row per unit</label>
+                    {wide ? <>
+                      <p>Use the selected outcome and covariates for period 1. Choose matching fields for each later period in chronological order.</p>
+                      {wideRows.map((row,i)=>{
+                        const update=patch=>setWideRows(rows=>rows.map((r,j)=>j===i?{...r,...patch}:r));
+                        return <fieldset key={i}><legend>Period {i+2}</legend>
+                          <label>Outcome{fieldSelect('wide-y-'+i,'Outcome '+(i+2),row.outcome,outcome=>update({outcome}),names)}</label>
+                          {x.map((v,j)=><label key={v}>{v}{fieldSelect('wide-x-'+i+'-'+j,v+' '+(i+2),row.inputs[v]||'',
+                            c=>update({inputs:{...row.inputs,[v]:c}}),names)}</label>)}
+                          {wideRows.length>1&&<button type="button" onClick={()=>setWideRows(wideRows.filter((_,j)=>i!==j))}>Remove period</button>}
+                        </fieldset>;
+                      })}
+                      <button type="button" onClick={()=>setWideRows([...wideRows,{outcome:'',inputs:{}}])}>Add period</button>
+                    </> : <>
                     <label>Time field{fieldSelect('time', 'Time field', time, setTime, names)}</label>
                     <label className="md-flag">
                       <input id="model-suffix" type="checkbox" checked={suffix} onChange={e => setSuffix(e.target.checked)}/>
                       Use row keys ending in -&lt;time&gt;
                     </label>
+                    </>}
                     <label className="md-flag"><input id="model-period" type="checkbox" checked={timeEffects} onChange={e=>setTimeEffects(e.target.checked)}/>Time fixed effects</label>
                     <label className="md-flag"><input id="model-panel-wx" type="checkbox" checked={panelWX} onChange={e=>setPanelWX(e.target.checked)}/>Lag covariates within each period</label>
                     <label className="md-flag"><input id="model-panel-lm" type="checkbox" checked={spatialTests} onChange={e=>setSpatialTests(e.target.checked)}/>Panel LM tests</label>
                     {['panel_re','panel_lag_re','panel_error_re'].includes(model) && <label className="md-flag"><input id="model-hausman" type="checkbox" checked={hausman} onChange={e=>setHausman(e.target.checked)}/>Hausman test</label>}
-                    {!suffix && <label>Unit identifier{fieldSelect('unit', 'Unit identifier', unit, setUnit, data.fields ?? names)}</label>}
+                    {!wide && !suffix && <label>Unit identifier{fieldSelect('unit', 'Unit identifier', unit, setUnit, data.fields ?? names)}</label>}
                   </>}
                   {model === 'nslx' && <>
                     {['Easting', 'Northing'].map((label,i) => <label key={label}>{label}
@@ -1254,7 +1308,17 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
                       columns={available.filter(v => !yend.includes(v))} fields={q} onChange={setQ}
                       min={requiredIV ? 1 : 0} max={16}/>
                   </>}
-                  {['ols','probit'].includes(model) && !regimes && <label className="md-flag">
+                  {classicExtras && <button type="button" id="model-inference" aria-expanded={inferenceOpen}
+                    onClick={()=>setInferenceOpen(!inferenceOpen)}>
+                    {inferenceOpen?'Hide':'Show'} {model==='ols'?'inference options':'spatial impacts'}
+                  </button>}
+                  {linearCov && (!classicExtras || inferenceOpen) && <label className="md-flag">
+                    <input type="checkbox" checked={vif} onChange={e=>setVif(e.target.checked)}/>Variance inflation factors
+                  </label>}
+                  {iv && !robust && !regimes && <label className="md-flag">
+                    <input type="checkbox" checked={dwh} onChange={e=>setDwh(e.target.checked)}/>Durbin–Wu–Hausman test
+                  </label>}
+                  {['ols','probit'].includes(model) && !regimes && (!classicExtras||inferenceOpen) && <label className="md-flag">
                     <input type="checkbox" id="model-spatial-tests" checked={spatialTests} onChange={e=>{
                       setSpatialTests(e.target.checked);
                       if (e.target.checked && weights==='none') setWeights(data.hasWeights?'active':'queen');
@@ -1265,7 +1329,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
                       <option value="phimean">Average across observations</option><option value="xmean">At mean covariates</option>
                     </select>
                   </label>}
-                  {(iv || linearCov) && <>
+                  {(iv || linearCov) && (!classicExtras || inferenceOpen) && <>
                     <label>Standard errors
                       <select id="model-robust" value={robust} onChange={e => {
                         setRobust(e.target.value);
@@ -1324,7 +1388,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
                       {[1,2,3,4,5,6,7,8].map(i => <option key={i}>{i}</option>)}
                     </select>
                   </label>}
-                  {canImpact && !regimes && <label>Spatial impacts
+                  {canImpact && !regimes && (!classicExtras || inferenceOpen) && <label>Spatial impacts
                     <select id="model-impacts" value={impacts} onChange={e=>setImpacts(e.target.value)}>
                       {['none','simple','full','power'].map(m=><option key={m}>{m}</option>)}
                     </select>

@@ -17,6 +17,8 @@ pub(crate) fn linear_fit(
     let kernel: Option<Kernel> =
         serde_json::from_value(obj.remove("kernel").unwrap_or(Value::Null))
             .map_err(|e| e.to_string())?;
+    let vif: bool = serde_json::from_value(obj.remove("vif").unwrap_or(json!(false)))
+        .map_err(|e| e.to_string())?;
     let tests: bool = serde_json::from_value(obj.remove("spat_diag").unwrap_or(json!(false)))
         .map_err(|e| e.to_string())?;
     if (robust == Some(Robust::Hac)) != kernel.is_some() {
@@ -51,6 +53,19 @@ pub(crate) fn linear_fit(
     let cols = data.design.clone();
     let fit = estimate_design(data, kind, y, x, &names[1..])?;
     let mut out = json!(fit);
+    if vif {
+        let inv = least_squares(&cols, &fit.fitted)?.inverse;
+        let mut values = vec![];
+        for (j, col) in cols.iter().enumerate().skip(1) {
+            let mean = col.iter().sum::<f64>() / col.len() as f64;
+            let v = inv[j][j] * col.iter().map(|a| (a - mean).powi(2)).sum::<f64>();
+            if !(v.is_finite() && v > 0.) {
+                return Err("Invalid variance inflation factor".into());
+            }
+            values.push(json!([v, 1. / v]));
+        }
+        out["vif"] = json!(values);
+    }
     if let Some(method) = robust {
         let inv = least_squares(&cols, &fit.fitted)?.inverse;
         let vm = inference::sandwich(

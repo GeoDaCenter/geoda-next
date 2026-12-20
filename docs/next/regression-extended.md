@@ -1,0 +1,149 @@
+# Spatial regression extensions, phases 6–11
+
+The Desktop and Web regression dialogs use the Rust study command. Python
+is used for reference testing only. The following study runs on the
+[72-unit grid](../../tests/reference/phase5-grid.geojson). The columns in
+the wide example illustrate data layout using the grid's test variables.
+
+```json
+{
+  "durbin":{"model":"sdm","y":"y","x":["a","b"],"weights":"rook",
+            "options":{"slx_lags":1,"spat_impacts":"full"}},
+  "tests":{"model":"ols","y":"y","x":["a","b"],"weights":"rook",
+           "options":{"robust":"white","vif":true,"spat_diag":true}},
+  "wide":{"model":"panel_fe","y":"y","x":["a","b"],"weights":"none",
+          "options":{"wide":{"periods":[1,2],"y":["y","ne"],"x":[["a","end"],["b","z"]]}}},
+  "shared":{"model":"lag","y":"y","x":["a","b"],"weights":"rook",
+            "options":{"regimes":"g","constant_regi":"one","cols2regi":[true,false]}},
+  "system":{"model":"sur","y":"y","x":["a","b"],"weights":"none",
+            "options":{"equations":[{"y":"ne","x":["a","z"]}]}},
+  "search":{"model":"stge_kb","y":"y","x":["a","b"],"weights":"rook",
+            "options":{"p_value":0.05}},
+  "regions":{"model":"skater_reg","y":"y","x":["a","b"],"weights":"rook",
+             "options":{"n_clusters":3,"quorum":10}}
+}
+```
+
+## Durbin models and impacts
+
+Use `sdm` for ML Lag with WX, `sdem` for ML Error with WX, `gm_sdm` for
+spatial two-stage least squares with WX and `gns` for GM Combo with WX.
+The default WX order is one. The underlying ML, GM Lag and GMM error
+commands also accept `slx_lags` from 1 to 8. Supply one Boolean per
+predictor in `slx_vars` to lag a subset. At least one must be true.
+The common factor test requires a first-order Durbin model with all
+predictors lagged and no additional endogenous variables.
+
+Models with Wy can report direct, indirect and total effects.
+`spat_impacts` accepts `none`, `simple`, `full` or `power`. Following spreg,
+the direct effect uses the direct multiplier times the unlagged slope.
+The total multiplier applies to the sum of the unlagged and WX slopes.
+Indirect effects are the difference. Impacts require |ρ| below one.
+Full and power methods support at most 512 units. Power matches spreg's
+signed increment stopping rule (≤ 1e-8). A zero or negative increment
+can stop the series early, including on bipartite graphs. Choose full
+to compute the inverse directly.
+
+## Inference
+
+In OLS, expand **Show inference options**. OLS and SLX support White
+and spatial HAC covariance. For HAC set `robust` to `hac` and supply
+`kernel` with coordinate fields `x`, `y` and a positive `bandwidth` in
+planar units. The kernel is triangular with unit diagonal. Use `vif`
+for variance inflation factors. With a graph, OLS `spat_diag` adds LM
+tests for WX, robust WX, spatial Durbin, lag conditional on WX and
+joint WX and spatial error. In classical TSLS and GM Lag, use `dwh`
+for the Durbin–Wu–Hausman test.
+
+Probit supports marginal effect scaling at the means (`scalem` set to
+`xmean`) or by the average density (`phimean`). With a graph, enable
+`spat_diag` for Pinkse, Kelejian–Prucha and Pinkse–Slade diagnostics.
+
+## Balanced panels
+
+The ten [panel commands](regression-phase5.md) support time indicators
+with `time_effects` and within-period WX with `slx_lags` and `slx_vars`.
+Lag FE and RE support impacts. With a graph, `spat_diag` provides lag,
+error and robust LM scores against the pooled regression. On RE, ML lag RE
+and ML error RE, `hausman` compares the corresponding fixed-effects fit.
+A negative statistic is flagged. The covariance difference can be
+indefinite, so the usual chi-square interpretation is unreliable.
+
+For long input, provide `unit` and `time` and retain the original row
+order. For wide input, use a single row per unit and provide `wide`
+instead. Order the periods chronologically. Each predictor has its own
+array of fields across periods. The first columns must match the top-level
+response and predictors. The graph is reused in every period. Top-level
+vectors are period-major. The matrices `wide.fitted` and `wide.residuals`
+have one row per unit. Choose a period for plotting or export all periods
+together in Results CSV.
+
+## Joint regimes
+
+Setting only `regimes` keeps the [separate fits](regression-phase5.md).
+For joint OLS, ML Lag or ML Error, set `cols2regi` to one Boolean per
+slope. True means group-specific. Set `constant_regi` to `one` for a shared
+intercept or `many` for group-specific intercepts. In the example only
+the slope for a varies. Joint ML fits use one spatial parameter and retain
+cross-group neighbors. OLS with `regime_err_sep` set to true uses feasible
+GLS with group-specific variances. Chow tests use the full covariance.
+
+The `gmm_error` command selects the underlying [GMM](regression-gmm.md)
+fit with `estimator` set to `kp98`, `hom` or `het` (default). Use
+`add_wy` for the combo family and supply `yend` and `q` for IV terms.
+
+## Equation systems
+
+Choose `sur`, `three_sls`, `sur_lag_iv`, `sur_error_gm` or `sur_error_ml`.
+Use a graph for the last three. The first equation uses the top-level
+response and predictors. Append the others in `options.equations`.
+Supply IV fields `yend` and `q` per equation, inside options for the first.
+For iterated SUR use `iter` set to true. All 2–8 equations use the same
+rows. Limits are 128 coefficients, two million design cells and 512 units
+for ML spatial error. The spatial error parameters have point estimates
+only. Cross-equation Chow tests compare terms by position. Check term
+ordering, especially when names differ across equations.
+
+## Model selection and regionalization
+
+`stge_classic`, `stge_kb`, `stge_pre`, `gets_sdm` and `gets_gns` report
+the chosen specification in `search.selected`. Inspect `search.steps`
+for candidate parameters, p-values, residual sums of squares and diagnostics.
+Defaults are `p_value` 0.01 and `w_lags` 2. An invalid candidate can stop
+a search. Inference on the final fit does not adjust for model selection.
+
+`skater_reg` partitions a connected graph using OLS residual sums of
+squares. Distances are Euclidean on the supplied `attributes` (default
+predictors) without automatic scaling. Choose 2–32 regions and a quorum
+above the local coefficient count including the intercept. The product
+of quorum and region count must be below the sample size. Disconnected
+graphs, infeasible cuts and excessive work return errors. Inspect the cuts
+and Chow tests and export the region labels with Results CSV.
+
+## Verification
+
+Run from the repository root with the spreg reference environment active.
+
+```sh
+export OPENBLAS_NUM_THREADS=1
+bash tools/cargo.sh build --release --locked -p geoda-plot-core --example study
+python3 -B tests/reference/regression_extended.py --spreg-source ~/github/spreg --report /tmp/extended.json
+npm run test:wasm
+npm run build:web
+node tools/regression-hosts.cjs
+```
+
+The [reference script](../../tests/reference/regression_extended.py)
+checks 61 specifications and 5,600 values against the local spreg source.
+Native and Wasm tests also check the frozen values. The separate
+[host comparison](../../tools/regression-hosts.cjs) compares all fields
+from 103 production study calls, including the previous panel stress cases.
+Its numeric limit is 1e-9 times the larger of one and the native magnitude.
+
+The [reference limits](../../tests/reference/regression-tolerances.json)
+use 1e-7 absolute plus 1e-6 relative error for these extensions. For the
+default spreg SUR error ML optimizer only, output fields other than
+concentrated likelihood use 1e-6 absolute plus 1e-6 relative. The
+likelihood and a second reference solution using SciPy to solve the
+likelihood score with spreg's SUR routines retain the stricter limit.
+Earlier models keep their existing tolerances.

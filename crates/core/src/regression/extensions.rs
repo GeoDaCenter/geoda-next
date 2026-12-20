@@ -36,6 +36,7 @@ pub struct IvOptions {
     pub robust: Option<Robust>,
     pub kernel: Option<Kernel>,
     pub spat_diag: bool,
+    pub dwh: bool,
     pub w_lags: Option<usize>,
     pub lag_q: Option<bool>,
 }
@@ -483,6 +484,30 @@ pub fn estimate_iv(
             &residuals,
             &inverse,
         )?);
+    }
+    if opts.dwh {
+        // Durbin–Wu–Hausman F on the fitted endogenous columns in
+        // the augmented structural regression (spreg.diagnostics.dwh).
+        if opts.robust.is_some() {
+            return Err("The classical DWH F test requires homoskedastic covariance".into());
+        }
+        let m = opts.yend.len() + usize::from(method == IvMethod::GmLag);
+        check_size(n, p + m, 0)?;
+        let restricted = coefficients(&z, &outcome)?.2;
+        let mut augmented = z.clone();
+        augmented.extend_from_slice(&projected[p - m..]);
+        let unrestricted = coefficients(&augmented, &outcome)?.2;
+        let df2 = n - p - m;
+        let f = (restricted - unrestricted).max(0.) * df2 as f64 / (m as f64 * unrestricted);
+        if !f.is_finite() {
+            return Err("Degenerate DWH auxiliary regression".into());
+        }
+        let pvalue = ibeta(
+            df2 as f64 / 2.,
+            m as f64 / 2.,
+            df2 as f64 / (df2 as f64 + m as f64 * f),
+        );
+        diagnostics.push(json!({"id":"dwh","name":"Durbin–Wu–Hausman F","stat":f,"df":format!("{m}, {df2}"),"p":pvalue}));
     }
     let vm = if opts.robust.is_some() {
         inference::sandwich(

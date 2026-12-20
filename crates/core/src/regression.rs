@@ -723,7 +723,7 @@ pub fn fit_with_options(
         return advanced::run(ds, weights, model, y, x, options);
     }
     if matches!(model, "ols" | "slx")
-        && ["robust", "spat_diag", "kernel"]
+        && ["robust", "spat_diag", "kernel", "vif"]
             .iter()
             .any(|k| options.get(k).is_some())
     {

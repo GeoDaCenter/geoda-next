@@ -101,13 +101,25 @@ module.exports = async function drive(kind, action, model = 'ols', target) {
     await wait(() => q('#model-method'), 'dialog');
     const guerry = target === 'guerry';
     const nonlinear = ['exponential', 'power'].includes(model);
-    const method = nonlinear ? 'nslx' : model.replace(/_full$/, '');
+    const method = nonlinear ? 'nslx' : ({wide:'panel_fe',olswhite:'ols',lag_mixedFalse:'lag',stge_kb_y:'stge_kb',scores:'panel_pool',
+      panel_lag_fe_time_wx:'panel_lag_fe'})[model] || model.replace(/_full$/, '');
     await set('#model-method', method);
     await set('#model-y', guerry ? 'Crm_prs' : ({probit:'binary', exponential:'ne', power:'npow'})[model] || 'y');
     await set('#model-x', guerry ? ['Litercy','Wealth'] : ['a','b']);
-    if (method.startsWith('panel_')) {
+    if (model==='wide'){
+      q('#model-wide').click(); await frame();
+      await set('#model-wide-y-0','ne');
+      await set('#model-wide-x-0-0','end');
+      await set('#model-wide-x-0-1','z');
+    } else if (method.startsWith('panel_')) {
       await set('#model-unit','unit');
       await set('#model-time','year');
+      if (model.endsWith('_time_wx')){
+        q('#model-period').click(); await frame();
+        q('#model-panel-wx').click(); await frame();
+        await set('#model-impacts','full');
+      }
+      if (model==='scores') {q('#model-panel-lm').click(); await frame();}
       if (method === 'panel_gm_error_re') {
         const full = q('#model-full-weights');
         if (full.checked !== model.endsWith('_full')) full.click();
@@ -124,17 +136,36 @@ module.exports = async function drive(kind, action, model = 'ols', target) {
       const flag = Array.from(root().querySelectorAll('label.md-flag')).find(v=>v.textContent.trim()==='b').querySelector('input');
       if (flag.checked) flag.click();
       await frame();
-    } else if (method !== 'probit') {
+    } else if (method==='sdm') {
+      await set('#model-impacts','full');
+    } else if (method==='sur') {
+      await set('#model-eq-0','ne'); await set('#model-eq-0-x',['a','z']);
+    } else if (model==='olswhite') {
+      q('#model-inference').click(); await frame();
+      await set('#model-robust','white'); q('#model-spatial-tests').click(); await frame();
+    } else if (method==='stge_kb') {
+      const n=q('#model-threshold');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(n,'0.05');
+      n.dispatchEvent(new Event('input',{bubbles:true})); await frame();
+    } else if (!['probit','skater_reg'].includes(method)) {
       q('#model-regimes').closest('details').open = true;
       await set('#model-regimes',guerry ? 'Region' : 'g');
+      if (model==='lag_mixedFalse') {
+        q('#model-mixed').click(); await frame();
+        for (const term of ['CONSTANT','b']){
+          Array.from(root().querySelectorAll('details label.md-flag')).find(v=>v.textContent.trim()===term).querySelector('input').click();
+          await frame();
+        }
+      }
     }
-    if (q('#model-weights')) await set('#model-weights', method==='ols'?'none':'rook');
+    if (q('#model-weights')) await set('#model-weights', method==='ols'&&model!=='olswhite'?'none':'rook');
     q('#model-run').click();
     await wait(() => q('#model-output')?.dataset.model === method &&
       !q('#model-output').textContent.includes('Inputs changed'), 'advanced ' + model);
     const text = q('#model-output').textContent;
-    const mark = nonlinear ? model : method==='probit' ? 'Generalized residual' :
-      method.startsWith('panel_') ? '36 units × 3 periods' : 'Chow (joint)';
+    const mark = ({wide:'Prediction 2',sdm:'Spatial impacts',olswhite:'LM (WX)',sur:'Cross-equation error correlations',stge_kb_y:'Selected model',
+      skater_reg:'Regional cuts',panel_lag_fe_time_wx:'Spatial impacts',scores:'Panel robust LM'})[model] || (nonlinear ? model : method==='probit' ? 'Generalized residual' :
+      method.startsWith('panel_') ? '36 units × 3 periods' : 'Chow (joint)');
     if (!text.includes(mark)) throw Error('Missing ' + mark);
     if (method === 'panel_lag_re' && !text.includes('Transformed residual')) throw Error('Missing transformed outputs');
     if (method === 'panel_gm_error_re' && (!text.includes('Filtered error') ||
