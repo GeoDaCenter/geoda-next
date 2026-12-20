@@ -14,6 +14,12 @@ const {outputFiles}=buildSync({entryPoints:['apps/shared/Density30.jsx'],platfor
 require('node:vm').runInNewContext(outputFiles[0].text,{module:component,require});
 const {Density30,DensityResults,densityValues,densitySpec,densitySettings}=component.exports;
 assert.equal(hash(geo),ref.sha256);
+const projected=points=>densitySpec({method:'heat',source:'points',radius:10},[],
+  {geometry:points.map(coordinates=>({type:'Point',coordinates}))}).options.epsg;
+assert.equal(projected([[0,0],[9,12]]),3857);
+assert.equal(projected([[9,12],[0,0]]),3857);
+assert.equal(projected([[-87.63,41.88],[-87.62,41.91]]),32616);
+assert.equal(projected([[151,-34],[151.2,-33.8]]),32756);
 const spec=(fields,options)=>({model:'cluster_tool',method:'density30',x:fields,options});
 const specs={heat:spec(['COORD_X','COORD_Y'],{method:'heat',radius:73000}),
   auto:spec(['XKM','YKM'],{method:'heat'}),

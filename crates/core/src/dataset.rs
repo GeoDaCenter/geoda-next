@@ -16,6 +16,7 @@ pub(crate) mod geometry18;
 pub(crate) mod statmaps19;
 pub mod shape17;
 pub mod variable17;
+pub mod history;
 
 // Oaxaca has 411 attributes. Retain the independent cell and row-text budgets.
 pub const MAX_COLUMNS: usize = 512;

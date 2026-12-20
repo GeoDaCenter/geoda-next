@@ -163,8 +163,8 @@ export function Distribution19({ view, record, kind, data, selected=[], onSelect
   const columns = Object.keys(data.columns);
   const restored=view && columns.includes(view.fields[0]);
   const [source, choose] = useState(() => restored?view.fields[0]:columns.includes(data.x) ? data.x : columns[0]);
-  const [sync,follow] = useState(true), [manual,seek] = useState(0);
-  const [fixed,lock] = useState(true), [count,showPeriods] = useState(0);
+  const [sync,follow] = useState(view?.options.sync??true), [manual,seek] = useState(view?.options.manual??0);
+  const [fixed,lock] = useState(view?.options.fixed??true), [count,showPeriods] = useState(view?.options.count<time?.labels.length?view.options.count:0);
   const group = groupOf(time,source);
   const index = group ? Math.min(sync?time.index:manual,time.labels.length-1) : 0;
   const field = group ? group.fields[index] : source;
@@ -174,8 +174,8 @@ export function Distribution19({ view, record, kind, data, selected=[], onSelect
   const [intervals, setIntervals] = useState(Math.min(view?.options.intervals??7, data.keys.length));
   const [panel, show] = useState(restored?'':'variable');
   useEffect(()=>{
-    if(source&&panel!=='variable')record?.([source],{hinge,method,intervals});
-  },[source,hinge,method,intervals,panel]);
+    if(source&&panel!=='variable')record?.([field],{hinge,method,intervals,sync,manual,fixed,count});
+  },[field,hinge,method,intervals,panel,sync,manual,fixed,count]);
   const [showStats, stats] = useState(!histogram);
   const [status, showStatus] = useState(true), [axes, showAxes] = useState(true);
   const [digits, precision] = useState(2), [axisDigits, axisPrecision] = useState(histogram ? 2 : 1);

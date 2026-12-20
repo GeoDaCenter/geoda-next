@@ -352,7 +352,9 @@ export function SelectionButton({stats, client, viewport, signal, consume, table
       if (column) launch('columns', Number(column.dataset.fieldIndex));
       else {
         const cell=e.target.closest('td[data-cell-index]');
-        setPosition([e.clientX,e.clientY,cell ? Number(cell.dataset.cellIndex) : undefined]);
+        const index=cell?.dataset.cellIndex;
+        const name=index==null?null:table.querySelector('th[data-field-index="'+index+'"] [data-column]')?.dataset.column;
+        setPosition([e.clientX,e.clientY,index==null?undefined:Number(index),name]);
       }
     };
     table.addEventListener('contextmenu',context);
@@ -400,7 +402,7 @@ export function SelectionButton({stats, client, viewport, signal, consume, table
             <button role="menuitem" id={'selection-menu-'+key} key={key}
               aria-disabled={key==='top' && !stats.selected}
               onClick={()=>launch(key,position[2])}>
-              {label}
+              {key==='rename'&&position[3]?label+' “'+position[3]+'”':label}
             </button>
           ))}
         </div>,viewport.current.parentElement

@@ -1,3 +1,4 @@
+import {autoRestore} from './view-state.cjs';
 import {VariablePicker} from './VariablePicker.jsx';
 import {refit135,checked135} from './elbow135.mjs';
 import { sdohFields, partitionDefaults, PartitionSettings, PartitionSummary, moveCluster } from './Partition18.jsx';
@@ -789,22 +790,27 @@ function Output({ data, reportData, onRefit, selected, onSelect, changed, onPrev
   );
 }
 
-export function Models({ kind, data, onSpatial, selected, onSelect, onClose, run, onPreview, onCancel }) {
+export function Models({ view, record, kind, data, onSpatial, selected, onSelect, onClose, run, onPreview, onCancel }) {
   const reg = kind === 'regression';
   const names = Object.keys(data.columns);
   const startY = names.includes(data.y) ? data.y : names.at(-1);
   const chapter=kind==='ward' && communityFields.every(c=>names.includes(c));
-  const [hierarchy,setHierarchy]=useState(()=>hierarchyDefaults(chapter));
+  const saved=kind==='ward'?view:null;
+  const [hierarchy,setHierarchy]=useState(()=>{
+    if(!saved)return hierarchyDefaults(chapter);
+    const {k,...options}=saved.options;
+    return options;
+  });
   const median=kind==='kmedians';
   const sdoh=(kind==='kmeans'||median) && sdohFields.every(c=>names.includes(c));
   const initialPartition=()=>median?{...partitionDefaults(sdoh),init:'random',distance:'manhattan'}:sdoh?partitionDefaults(true):null;
   const [partition,setPartition]=useState(initialPartition);
   const startX = chapter ? communityFields : sdoh ? sdohFields : [...new Set([data.x, data.y].filter((v) => names.includes(v) && (!reg || v !== startY)))];
   const [model, setModel] = useState(reg ? 'ols' : kind);
-  const [x, setX] = useState(startX);
+  const [x, setX] = useState(saved?.fields??startX);
   const [y, setY] = useState(startY);
   const [weights, setWeights] = useState(data.hasWeights ? 'active' : 'none');
-  const [k, setK] = useState(kind === 'ward' ? 2 : median&&sdoh?8:''),
+  const [k, setK] = useState(saved?.options.k??(kind === 'ward' ? 2 : median&&sdoh?8:'')),
     [seed, setSeed] = useState(sdoh||median?1:12345);
   const [latest, setLatest] = useState(null),
     [busy, setBusy] = useState(false),
@@ -812,6 +818,17 @@ export function Models({ kind, data, onSpatial, selected, onSelect, onClose, run
   const selection = useMemo(() => new Set(selected), [selected]);
   const rhs = useRef(null);
   const config = reg ? { model, y, x, weights } : model==='ward' ? {model,x,k:+k,options:hierarchy} : { model, x, k: +k, seed: +seed,...(partition?{options:partition}:{}) };
+  useEffect(()=>{
+    if(!saved)return;
+    if(autoRestore(saved,data))execute();
+    else setError('Review the restored fields and press Run to rebuild the tree.');
+  },[]);
+  useEffect(()=>{
+    if(kind==='ward'&&latest?.config.model==='ward'){
+      const c=latest.config;
+      record?.(c.x,{...c.options,k:c.k});
+    }
+  },[latest]);
   const canCut=model==='ward' && latest?.config.model==='ward' && latest.config.x===x && latest.config.options===hierarchy;
   function setCut(value){
     setK(value);
@@ -854,7 +871,7 @@ export function Models({ kind, data, onSpatial, selected, onSelect, onClose, run
     }
   }
   async function execute(e) {
-    e.preventDefault();
+    e?.preventDefault();
     if(busy||!x.length)return;
     setBusy(true);
     setError('');

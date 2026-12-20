@@ -1,4 +1,5 @@
-import React,{useState,useMemo} from 'react';
+import {autoRestore} from './view-state.cjs';
+import React,{useState,useMemo,useEffect} from 'react';
 import {scoreMap, ScoreLegend, ZoomTree} from './Scores78.jsx';
 import {Hierarchy56} from './Hierarchy56.jsx';
 import {Borders94} from './Borders94.jsx';
@@ -50,8 +51,16 @@ function pair(data){
 }
 function zone(data){
   if(!pointMap(data))return null;
-  const [x,y]=data.geometry[0].coordinates;
-  return y>84||y< -80?3857:(y<0?32700:32600)+Math.min(60,Math.floor((x+180)/6)+1);
+  // Use a single UTM zone only when the whole layer fits. A wide extent
+  // must not depend on which observation happens to come first.
+  let west=180,east=-180,south=90,north=-90;
+  for(const {coordinates:[x,y]} of data.geometry){
+    west=Math.min(west,x);east=Math.max(east,x);south=Math.min(south,y);north=Math.max(north,y);
+  }
+  if(south< -80||north>84||south<0&&north>0)return 3857;
+  const n=Math.max(1,Math.min(60,Math.floor(((west+east)/2+180)/6)+1));
+  const meridian=6*n-183;
+  return west<meridian-3||east>meridian+3?3857:(south<0?32700:32600)+n;
 }
 export function densitySettings(kind,data){
   const bank=isBanks(data),heat=kind==='heat30',hdb=kind==='hdbscan30';
@@ -72,7 +81,7 @@ export function densitySpec(o,fields,data){
   const x=o.source==='points'?[]:fields;
   if(o.source==='points'){
     if(!pointMap(data))throw Error('Choose a point layer to use projected point coordinates.');
-    options.epsg=zone(data);
+    options.epsg=o.epsg??zone(data);
   }
   if(o.source==='mds')options.mds=true;
   return {model:'cluster_tool',method:'density30',x,options};
@@ -187,13 +196,14 @@ function Condensed({result:r,selected,onSelect}){
   </details>;
 }
 
-export function DensityResults({data,result:r,o,fields,run,selected,onSelect,onPreview,onCancel,recut,recompute}){
-  const [layer,switchLayer]=useState('cluster'),[color,tint]=useState(o.method==='heat'?'#111111':'#1262d8'),[show,setShow]=useState(true);
-  const [opacity,alpha]=useState(.05),[graph,setGraph]=useState(false);
+export function DensityResults({view,record,data,result:r,o,fields,run,selected,onSelect,onPreview,onCancel,recut,recompute}){
+  const [layer,switchLayer]=useState('cluster'),[color,tint]=useState(view?.options.color??(o.method==='heat'?'#111111':'#1262d8')),[show,setShow]=useState(view?.options.show??true);
+  const [opacity,alpha]=useState(view?.options.opacity??.05),[graph,setGraph]=useState(view?.options.graph??false);
   const active=new Set(selected),link={selected:active,onSelect,onPreview,onCancel};
   const heat=o.method==='heat',hdb=o.method==='hdbscan';
   const [menu,popup]=useState(false);
-  const [settings,configure]=useState({single:false,top:false,stroke:null,core:'',group:'',radius:null});
+  const [settings,configure]=useState({single:view?.options.single??false,top:view?.options.top??false,
+    stroke:view?.options.stroke??null,core:'',group:view?.options.group??'',radius:null});
   const score=useMemo(()=>scoreMap(r.hierarchy,layer),[r.hierarchy,layer]);
   const eligible=heat||(hdb&&r.points[0].length===2);
   const group=heat&&settings.group?data.columns[settings.group]:null;
@@ -204,7 +214,11 @@ export function DensityResults({data,result:r,o,fields,run,selected,onSelect,onP
     return [...byId.entries()].sort(([a],[b])=>b&&a?a-b:b-a);
   },[group]);
   const db=o.method==='dbscan'||o.method==='star';
-  const [roles,showRoles]=useState(false);
+  const [roles,showRoles]=useState(view?.options.roles??false);
+  useEffect(()=>{
+    if(!hdb)record?.(o.source==='points'?[]:fields,{...o,...settings,
+      radius:o.radius===''?'':Number(o.radius),color,show,opacity,graph,roles});
+  },[r,o,fields,color,show,opacity,graph,roles,settings]);
   const roleView=o.method==='dbscan'&&roles;
   const pointColors=db?r.values.map((g,i)=>roleView?roleColor[densityRole(r,i)]:dbColor(g)):null;
   const cluster=(slots,name,index)=><button key={name} data-density-group={index} disabled={!slots.length}
@@ -288,15 +302,16 @@ export function DensityResults({data,result:r,o,fields,run,selected,onSelect,onP
   </>;
 }
 
-export function Density30({kind,data,run,onClose,selected,...link}){
+export function Density30({view,record,kind,data,run,onClose,selected,...link}){
   const heat=kind==='heat30',hdb=kind==='hdbscan30',bank=isBanks(data),cols=Object.keys(data.columns),n=data.keys.length;
+  const projected=useMemo(()=>zone(data),[data.geometry]);
   const xy=['X','Y'].every(k=>Object.hasOwn(data.columns,k));
-  const [o,set]=useState(()=>densitySettings(kind,data));
-  const [fields,choose]=useState(()=>heat&&bank?['COORD_X','COORD_Y']:pair(data));
+  const [o,set]=useState(()=>({...densitySettings(kind,data),epsg:projected,...view?.options}));
+  const [fields,choose]=useState(()=>view?.fields.length?view.fields:heat&&bank?['COORD_X','COORD_Y']:pair(data));
   const [result,show]=useState(null),[error,fail]=useState(''),[busy,wait]=useState(false);
   const patch=p=>{show(null);fail('');set({...o,...p});};
   const {select,numeric}=regionInputs(o,p=>{patch(p.source?{...p,radius:''}:p);if(p.source==='mds'&&isMds(data))choose(bankFields);});
-  function preset(p,chosen=pair(data)){choose(chosen);patch({...densitySettings(kind,data),...p});}
+  function preset(p,chosen=pair(data)){choose(chosen);patch({...densitySettings(kind,data),epsg:projected,...p});}
   async function submit(next){
     if(busy)return;
     wait(true);fail('');
@@ -304,12 +319,22 @@ export function Density30({kind,data,run,onClose,selected,...link}){
       const r=await run(densitySpec(next,fields,data));set(next);show(r);
     }catch(err){fail(err.message)}finally{wait(false)}
   }
+  useEffect(()=>{
+    if(!view)return;
+    if(autoRestore(view,data))submit(o);
+    else fail('Review the restored fields and press Run to recompute.');
+  },[]);
   const check=(key,text)=><label><input type="checkbox" checked={o[key]} onChange={e=>patch({[key]:e.target.checked})}/> {text}</label>;
   return <div className="region21"><style>{style}</style>
     <form onSubmit={e=>{e.preventDefault();submit(o);}}><h2>{heat?'Heat Map Bandwidth Setup':hdb?'HDBSCAN Clustering Settings':'DBScan Clustering Settings'}</h2>
       <fieldset disabled={busy}>
         {!heat&&!hdb&&select('method','Method',{dbscan:methods.dbscan,star:methods.star})}
-        {select('source','Input Variables',{fields:'Table variables',...(pointMap(data)?{points:'Point coordinates · EPSG '+zone(data)}:{}),...(hdb?{mds:'MDS · SMACOF (Euclidean)'}:{})})}
+        {select('source','Input Variables',{fields:'Table variables',...(projected?{points:'Point coordinates · EPSG '+(o.epsg??projected)}:{}),...(hdb?{mds:'MDS · SMACOF (Euclidean)'}:{})})}
+        {o.source==='points'&&<>
+          {select('epsg','Projection',{...(projected!==3857?{[projected]:'WGS 84 / UTM · '+projected}:{}),3857:'Web Mercator · 3857'})}
+          {o.epsg===3857&&<small>Web Mercator uses projected metres. Distortion increases with latitude. Use local X/Y fields for ground distances.</small>}
+          <small>{o.transform==='raw'?'Distance in projected metres':'Distance in transformed coordinate units'}</small>
+        </>}
         {o.source!=='points'&&<RegionFields key={o.source} min={o.source==='mds'?2:1} columns={cols} fields={fields} change={v=>{choose(v);patch({radius:''});}}/>}
         {o.source==='mds'&&<small>Standardize the attributes, then fit two dimensions. Transformation below applies to the scores.</small>}
         {!heat&&<>
@@ -353,7 +378,7 @@ export function Density30({kind,data,run,onClose,selected,...link}){
     </form>
     <article><div className="top21"><strong>{n} observations · {selected.length} selected</strong>
       <button onClick={()=>link.onSelect([],'replace')}>Clear selection</button></div>
-      {result?<DensityResults {...{data,o,fields,result,selected,run,...link}} recut={radius=>submit({...o,radius})} recompute={patch=>submit({...o,...patch})}/>:
+      {result?<DensityResults {...{view,record,data,o,fields,result,selected,run,...link}} recut={radius=>submit({...o,radius})} recompute={patch=>submit({...o,...patch})}/>:
         <p>{heat?'Uniform circles use the same units as the coordinates. Select a core distance field to vary the radius by observation.':
           'Run to inspect the clusters. Select a legend class or brush the points to update linked views.'}</p>}
     </article>

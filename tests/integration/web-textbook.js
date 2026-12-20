@@ -51,6 +51,12 @@ async function run(ctx){
       await click(section,cmd,cmd.startsWith('conditional-')?'conditional':undefined);
       if(cmd==='SCATTER')await require('./scatter-settings.cjs')();
     },
+    async seekAlongside(fn,index){
+      await click('Time','timePlayer');
+      await fn(index);
+      q('[data-study=timePlayer]').closest('.floating').querySelector('button[title="Close window"]').click();
+      await wait(()=>!q('[data-study=timePlayer]'),'close time player');
+    },
     async closeAfterSave(){
       if(q('.floating'))q('.floating button[title="Close window"]').click();
       await wait(()=>!q('.floating'),'close saved study');

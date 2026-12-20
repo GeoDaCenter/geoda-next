@@ -133,6 +133,7 @@ pub struct Table {
     dataset: Arc<Dataset>,
     pub store: SelectionStore,
     order: Option<Sorted>,
+    pub(crate) journal: crate::dataset::history::Journal,
     pub(crate) previous: Option<crate::dataset::variable17::Previous>,
     // One request snapshots the order, subsequent brush messages only change flags.
     front: Option<(u64, Vec<usize>)>,
@@ -146,6 +147,7 @@ impl Table {
             order: None,
             view: None,
             previous: None,
+            journal: Default::default(),
             front: None,
         }
     }
@@ -159,6 +161,7 @@ impl Table {
         let data =
             Arc::get_mut(&mut self.dataset).ok_or("Wait for the current analysis to finish")?;
         data.append_fields(Some(keys), fields)?;
+        self.journal = Default::default();
         self.view = None;
         self.order = None;
         Ok(())
@@ -172,6 +175,7 @@ impl Table {
         let data =
             Arc::get_mut(&mut self.dataset).ok_or("Wait for the current analysis to finish")?;
         data.append_fields_checked(Some(keys), fields, |ds| time.validate(ds))?;
+        self.journal = Default::default();
         self.view = None;
         self.order = None;
         Ok(())
@@ -184,6 +188,7 @@ impl Table {
         let data =
             Arc::get_mut(&mut self.dataset).ok_or("Wait for the current analysis to finish")?;
         data.append_components(names, scores)?;
+        self.journal = Default::default();
         self.view = None;
         self.order = None;
         Ok(())
@@ -201,8 +206,21 @@ impl Table {
                 return Err("Selection changed. Review the current counts and retry.".into());
             }
         }
+        let before = crate::dataset::history::Entry::before(data, theme, &edit, self.view.clone());
+        let count = data.columns.len();
         let result = data.edit_variable(edit, theme, analysis, self.store.bits(), &mut self.previous)?;
-        self.view = None;
+        self.journal.push(before, data, &result.0);
+        if count != data.columns.len() { self.view = None; }
+        self.order = None;
+        Ok(result)
+    }
+
+    pub(crate) fn step_history(
+        &mut self, direction: crate::dataset::history::Direction, theme: &crate::theme::Theme,
+    ) -> Result<(crate::theme::Theme, crate::Plot), String> {
+        let data = Arc::get_mut(&mut self.dataset).ok_or("Wait for the current analysis to finish")?;
+        let result = self.journal.step(direction, data, theme, &mut self.view)?;
+        self.previous = None;
         self.order = None;
         Ok(result)
     }

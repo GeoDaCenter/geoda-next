@@ -53,6 +53,15 @@ module.exports=(number,visit)=>async function({getState,getTable,getToolbar,stud
       await attached(kind);
       if(kind==='SCATTER')await js(study,require('./scatter-settings.cjs'));
     },
+    async seekAlongside(fn,index){
+      const prior=study;
+      menu.getMenuItemById('timePlayer').click();
+      await attached('timePlayer');
+      await js(study,fn,index);
+      study.close();
+      await until(()=>study.isDestroyed(),'close time player');
+      study=prior;
+    },
     async closeAfterSave(){if(!study.isDestroyed())study.close();await until(()=>study.isDestroyed(),'close saved study');},
     async close(){study.close();await until(()=>study.isDestroyed(),'close');},
     table:(...args)=>js(getTable(),...args),

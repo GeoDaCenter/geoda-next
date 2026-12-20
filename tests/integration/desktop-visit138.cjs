@@ -19,12 +19,19 @@ module.exports=async({studies,getToolbar,getTable,openFile,errors,getState,until
   const click=selector=>table(`document.querySelector('${selector}').click()`);
   const pairs=[['amount','score'],['score','amount']];
   const scatter=()=>[...studies.views.values()].filter(v=>v.kind==='SCATTER'&&!v.win.isDestroyed());
-  async function linked(){
+  const modelChecks={ward:'[data-cut="5"]',dbscan30:'[aria-label="Display clusters or roles"]',heat30:'[data-kernel="124"]'};
+  async function linked(advanced=false){
     await until(async()=>{
-      if(scatter().length!==2||studies.snapshot().length!==6)return false;
+      if(scatter().length!==2||studies.snapshot().length!==(advanced?9:6))return false;
       for(const v of studies.views.values()){
         if(v.kind==='SCATTER')continue;
         if(v.win.webContents.isLoading())return false;
+        if(modelChecks[v.kind]){
+          if(!await v.win.webContents.executeJavaScript(`!!document.querySelector('[data-study][data-count="1"] ${modelChecks[v.kind]}')`))return false;
+          const o=v.savedView.options;
+          if(v.kind==='dbscan30'&&(!o.roles||o.radius!==3)||v.kind==='heat30'&&(o.color!=='#a84020'||o.radius!==56000||o.epsg!==3857))return false;
+          continue;
+        }
         const f=v.savedView.fields[0];
         const selector=v.kind==='mapView'?'svg[data-panel="'+f+'"] [data-selected=true]':'.d19[data-distribution="'+f+'"]';
         if(!await v.win.webContents.executeJavaScript(`!!document.querySelector('[data-study][data-count="1"] ${selector}')`))return false;
@@ -57,7 +64,7 @@ module.exports=async({studies,getToolbar,getTable,openFile,errors,getState,until
       }
       await browse('web138',125);
       assert.equal(getState().project.mapTool,'pan');
-      await linked();
+      await linked(true);
       await until(()=>table("document.querySelector('tr[aria-selected=true]')?.dataset.key==='k23'"),'returned selection');
       await browse('Chicago',1412);
       const state=getState();
@@ -127,6 +134,63 @@ module.exports=async({studies,getToolbar,getTable,openFile,errors,getState,until
     await click('tbody tr');
     await until(()=>getState().selected===1,'linked row');
     await linked();
+    async function history(action,expected){
+      const before=getState().epoch;
+      await until(()=>table(`!!document.querySelector('[data-table-history="${action}"]:enabled')`),'history '+action);
+      await click('[data-table-history='+action+']');
+      await until(()=>check(async()=>getState().epoch!==before&&await ready('k24')&&
+        await table(`!!document.querySelector('[data-column="${expected}"]')`)),action+' in sorted table');
+    }
+    await click('[data-edit-type=amount]');
+    await until(()=>table("!!document.querySelector('[data-variable-dependencies]')"),'dependent views');
+    await table(`(()=>{const el=document.querySelector('#variable-name');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,'amount2');el.dispatchEvent(new Event('input',{bubbles:true}))})()`);
+    await until(()=>table("document.querySelector('[data-variable-dependencies]').innerText.includes('new name')"),'rename preview');
+    await table('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))');
+    fs.writeFileSync(path.join(out,'properties.png'),(await getTable().webContents.capturePage()).toPNG());
+    await click('#variable-apply');
+    await until(()=>check(async()=>await ready('k24')&&studies.snapshot().filter(v=>v.fields.includes('amount2')).length===3),'linked fields renamed');
+    await history('undo','amount');
+    await linked();
+    await history('redo','amount2');
+    await until(()=>studies.snapshot().filter(v=>v.fields.includes('amount2')).length===3,'linked rename redone');
+    await history('undo','amount');
+    await linked();
+    for(const kind of Object.keys(modelChecks)){
+      studies.open(kind);
+      await until(()=>[...studies.views.values()].at(-1)?.kind===kind,kind);
+      const win=[...studies.views.values()].at(-1).win;
+      const js=src=>win.webContents.executeJavaScript(src);
+      const ready=kind==='ward'?'#model-run':'[data-radius]';
+      await until(()=>!win.webContents.isLoading()&&js(`!!document.querySelector('${ready}')`),'settings '+kind);
+      const set=(selector,value)=>js(`(()=>{
+        const el=document.querySelector('${selector}');
+        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value').set.call(el,'${value}');
+        el.dispatchEvent(new Event(el.tagName==='SELECT'?'change':'input',{bubbles:true}));
+      })()`);
+      if(kind==='ward'){
+        await js("document.querySelector('[data-clear-variables]').click()");
+        for(const field of ['amount','score'])await js(`document.querySelector('[data-candidate][value="${field}"]').click()`);
+        await set('#model-k',4);
+        await js("document.querySelector('#model-run').click()");
+        await until(()=>js("!!document.querySelector('[data-cut]')"),'tree ready');
+        await set('#model-k',5);
+      }else{
+        if(kind==='dbscan30'){
+          await set('[data-regional-setting=source]','fields');
+          await js("document.querySelector('[data-clear-variables]').click()");
+          for(const field of ['amount','score'])await js(`document.querySelector('[data-candidate][value="${field}"]').click()`);
+          await set('[data-regional-setting=transform]','raw');
+        }
+        await set('[data-radius]',kind==='heat30'?56000:3);
+        await js("document.querySelector('button[type=submit]').click()");
+        await until(()=>js(`!!document.querySelector('${modelChecks[kind]}')`),'output '+kind);
+        if(kind==='dbscan30')await set('[aria-label="Display clusters or roles"]','role');
+        else await set('input[type=color]','#a84020');
+      }
+      await until(()=>studies.snapshot().some(v=>v.kind===kind&&
+        (kind==='ward'?v.options.k===5:kind==='heat30'?v.options.color==='#a84020':v.options.roles)),'record '+kind);
+    }
+    await linked(true);
     dialog.showSaveDialog=async(_,opts)=>{
       assert.equal(opts.defaultPath,'Project.gda');
       return {canceled:false,filePath:savedFile};
@@ -146,7 +210,7 @@ module.exports=async({studies,getToolbar,getTable,openFile,errors,getState,until
     await toolbar("document.querySelector('[data-source=File]').click()");
     await toolbar("document.querySelector('#connect-file').click()");
     await until(()=>check(async()=>getState().rows===125&&await ready('k24')),'restore project');
-    await linked();
+    await linked(true);
     const {project,selected}=getState();
     assert.equal(project.layers.length,2);
     assert.equal(project.tableView.start,100);

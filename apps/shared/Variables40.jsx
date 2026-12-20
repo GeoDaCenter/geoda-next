@@ -1,16 +1,25 @@
 // GeoDa VariableSettingsDlg uses three or four independent list boxes.
 // The third list also sets the fourth. A subsequent color choice overrides it.
+import {groupOf,groupedFields} from './time20.mjs';
 import React,{useLayoutEffect,useMemo,useRef,useState} from 'react';
 
-export function Variables40({kind,data,columns,initial,apply,cancel,facet}) {
+export function Variables40({kind,data,columns,initial,apply,cancel,facet,time}) {
   const scatter=kind==='SCATTER',bubble=kind==='bubble',condition=kind==='conditional';
   const labels=scatter?['Independent Var X','Dependent Var Y']:condition?['Horizontal Cells','Vertical Cells',...(facet==='scatter'?
     ['Independent Var (x-axis)','Dependent Var (y-axis)']:['Variable'])]:bubble?['X-Axis','Y-Axis','Bubble Size','Bubble Color']:['X','Y','Z'];
   const title=scatter?'Scatter Plot Variables':condition?'Conditional Plot Variables':bubble?'Bubble Chart Variables':'3D Scatter Plot Variables';
   const [values,set]=useState(initial);
+  const [years,setYears]=useState(()=>initial.map(f=>{
+    const index=groupOf(time,f)?.fields.indexOf(f);
+    return index>=0?index:time?.index;
+  }));
   const [sorted,sort]=useState(false);
   const fields=useMemo(()=>sorted?columns.slice().sort((a,b)=>a.localeCompare(b,undefined,
     {numeric:true,sensitivity:'base'})):columns,[columns,sorted]);
+  const choices=(i)=>!time?fields.map(f=>[f,f]):groupedFields(fields,time).map(([f])=>{
+    const g=groupOf(time,f);
+    return g?[g.fields[years[i]],g.name+' ('+time.labels[years[i]]+')']:[f,f];
+  });
   const dialog=useRef(null);
   useLayoutEffect(()=>{
     const el=dialog.current;
@@ -63,15 +72,24 @@ export function Variables40({kind,data,columns,initial,apply,cancel,facet}) {
       <h2>{title}</h2>
       <p>{data.name} · <output data-usable={n}>{n.toLocaleString()} of {data.keys.length.toLocaleString()} observations</output></p>
       <div className="vars40-grid">
-        {labels.map((label,i)=><label key={label}>{label}
+        {labels.map((label,i)=><div key={label} style={{minWidth:0}}><label>{label}
           <select aria-label={label} data-variable={i} value={values[i]} size="10"
             onChange={e=>choose(i,e.target.value)} onDoubleClick={submit}
             onKeyDown={e=>{if(e.key==='Enter')submit(e)}}>
             {condition&&i<2&&<option value="">No condition</option>}
             {bubble&&i===2&&<option value="">Constant</option>}
-            {fields.map(field=><option key={field} value={field}>{field}</option>)}
+            {choices(i).map(([field,text])=><option key={field} value={field}>{text}</option>)}
           </select>
-        </label>)}
+        </label>
+        {time&&<label style={{display:'flex',alignItems:'center',marginTop:7}}>Time
+          <select style={{height:31}} aria-label={label+' time'} data-picker-period={i}
+            value={years[i]} onChange={e=>{
+              const year=Number(e.target.value);
+              setYears(old=>old.map((y,j)=>j===i?year:y));
+              const group=groupOf(time,values[i]);
+              if(group)choose(i,group.fields[year]);
+            }}>{time.labels.map((t,j)=><option key={j} value={j}>{t}</option>)}</select>
+        </label>}</div>)}
       </div>
       <p>{missing?'Choose at least one conditioning variable.':!n?'The selected variables have no complete observations.':
         condition?'Condition by columns, rows or both. Use Unique Values for discrete categories.':bubble?

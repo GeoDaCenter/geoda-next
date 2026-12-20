@@ -2,7 +2,7 @@
 //! key. A map selection only visits direct neighbours. No feedback through
 //! a shared key or mutating the independent histories of inactive tables.
 use crate::{
-    dataset::{geometry18, variable17::Edit as Variable, Dataset, Geometry},
+    dataset::{geometry18, Dataset, Geometry},
     model::{project, Data},
     selection::Mode,
 };
@@ -318,8 +318,7 @@ impl Data {
         });
     }
 
-    pub(crate) fn validate_associated_field(&self, edit: &Variable) -> Result<(), String> {
-        let targets = edit.targets();
+    pub(crate) fn validate_associated_field(&self, targets: &[String]) -> Result<(), String> {
         let current = self.active();
         if self.associations.iter().any(|r| {
             r.side(current)

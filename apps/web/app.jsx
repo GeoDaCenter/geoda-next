@@ -1,3 +1,4 @@
+import {editViews} from '../shared/view-state.cjs';
 import {OnlineMap,enableTiles,currentFrame} from '../shared/onlineMap.jsx';
 import {mapCommand,mapState,registerWebMaps} from '../shared/mapCommands.mjs';
 import fileTypes from '../shared/formats82.cjs';
@@ -121,6 +122,7 @@ function Workspace({ core, initial, ready }) {
       async rates({epoch,settings}) {
         return (await core.command({op:'study',epoch,spec:calculatorSpec(settings)})).result;
       },
+      async dependencies(){return studyWindows.current?.()||[];},
       async apply({epoch, ...edit}) {
         if (opening.current || latest.current.epoch !== epoch) throw Error('The active layer changed.');
         let layer;
@@ -131,8 +133,10 @@ function Workspace({ core, initial, ready }) {
           edit.geojson = '';
         }
         if (opening.current || latest.current.epoch !== epoch) throw Error('The active layer changed.');
+        const views=edit.variable||edit.history?
+          editViews(studyWindows.current?.()||[],edit,latest.current.scene.project):null;
         const result=await core.command({op:'applydata',epoch,edit,layer});
-        if(edit.variable)restore.current={epoch:result.epoch,views:studyWindows.current?.()||[]};
+        if(views)restore.current={epoch:result.epoch,views};
         apply(result);
       },
       selectSlots({epoch, base, mode, slots}) {

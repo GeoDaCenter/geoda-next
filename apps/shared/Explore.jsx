@@ -349,8 +349,8 @@ export function makeScene(ctx, W, H, opts) {
     // Sample ranges include only complete pairs. The extra margin keeps
     // end points brushable on every side of the plotting frame.
     const pad = ([lo,hi]) => [lo - .1*(hi-lo), hi + .1*(hi-lo)];
-    const dx = pad(domain(valid.map(i=>a[i]))),
-      dy = pad(domain([...valid.map(i=>b[i]), ...curve]));
+    const dx = pad(domain(opts.timeLimits?.[0]??valid.map(i=>a[i]))),
+      dy = pad(domain(opts.timeLimits?.[1]??[...valid.map(i=>b[i]), ...curve]));
     const w = opts.fixed ? Math.min(W-125,H-86) : W-125,
       h = opts.fixed ? w : H-86, x = 80 + (W-125-w)/2, y = 34 + (H-86-h)/2;
     axes = {x,y,w,h,dx,dy};

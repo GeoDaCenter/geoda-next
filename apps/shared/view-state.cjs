@@ -1,13 +1,62 @@
 // Data-only allowlist for a portable set of independently linked windows.
 // Never replay commands or external resources from a project file.
-const counts={SCATTER:2,HISTOGRAM:1,box:1,compare:2,mapView:1};
+const counts={SCATTER:2,HISTOGRAM:1,box:1,compare:2,mapView:1,ward:null,dbscan30:null,heat30:null};
 const styles=['','box15','box30','quartiles','geoquantile','sextiles','octiles','geoequal','geojenks','stddev','percentile'];
+// Restore only typed inputs to the local algorithms, never serialized
+// results, arbitrary model names, output field writes or executable actions.
+function analysisOptions(kind,fields,o){
+  const ward=kind==='ward',heat=kind==='heat30';
+  if(fields.length>128||new Set(fields).size!==fields.length)return null;
+  if(!['zscore','mad','raw','range','adjust','demean'].includes(o.transform)||
+     !['euclidean','manhattan'].includes(o.distance))return null;
+  const settings={transform:o.transform,distance:o.distance};
+  const bool=keys=>{for(const k of keys)if(typeof o[k]==='boolean')settings[k]=o[k]};
+  if(ward){
+    if(!fields.length||!Number.isInteger(o.k)||o.k<2||o.k>20||
+       !['ward','single','complete','average'].includes(o.linkage)||
+       !['source','size'].includes(o.order)||(o.linkage==='ward'&&o.distance!=='euclidean'))return null;
+    bool(['explain','legacy_ward','dissimilarity']);
+    return {...settings,linkage:o.linkage,order:o.order,k:o.k};
+  }
+  if(!['fields','points'].includes(o.source)||(o.source==='fields')!==!!fields.length)return null;
+  if(o.radius!==''&&(!Number.isFinite(o.radius)||o.radius<0))return null;
+  Object.assign(settings,{source:o.source,radius:o.radius});
+  if(o.source==='points'&&o.epsg!=null){
+    if(!Number.isInteger(o.epsg)||!(o.epsg===3857||o.epsg>=32601&&o.epsg<=32660||o.epsg>=32701&&o.epsg<=32760))return null;
+    settings.epsg=o.epsg;
+  }
+  if(!heat){
+    if(!['dbscan','star'].includes(o.method))return null;
+    for(const key of ['minPts','minSize']){
+      if(!Number.isSafeInteger(o[key])||o[key]<1||o[key]>2_000_000)return null;
+      settings[key]=o[key];
+    }
+    bool(['roles','graph']);
+    return {...settings,method:o.method};
+  }
+  bool(['single','show','top']);
+  for(const k of ['group','coreField'])if(typeof o[k]==='string'&&o[k].length<=1024)settings[k]=o[k];
+  for(const k of ['color','stroke'])if(typeof o[k]==='string'&&/^#[0-9a-f]{6}$/i.test(o[k]))settings[k]=o[k];
+  if(Number.isFinite(o.opacity)&&o.opacity>=0&&o.opacity<=1)settings.opacity=o.opacity;
+  return settings;
+}
+function viewFields(v){
+  return [...new Set([...v.fields,v.options?.group,v.options?.coreField].filter(Boolean))];
+}
+function autoRestore(view,data){
+  return !!view&&data.keys.length<=1000&&view.fields.length<=32&&
+    viewFields(view).every(f=>Object.hasOwn(data.columns,f));
+}
 function viewState(kind,fields,options={},rect){
-  if(typeof kind!=='string'||!Object.hasOwn(counts,kind)||!Array.isArray(fields)||fields.length!==counts[kind]||
+  if(typeof kind!=='string'||!Object.hasOwn(counts,kind)||!Array.isArray(fields)||(counts[kind]!==null&&fields.length!==counts[kind])||
      fields.some(f=>typeof f!=='string'||!f||f.length>1024)||!options||typeof options!=='object')return null;
-  const view={kind,fields,options:{}};
-  const flags=kind==='SCATTER'?['fixed','regimes','statistics','origin','status','linear','lowess','standard']:
-    kind==='compare'?['bars','descending']:[];
+  const view={kind,fields,options:counts[kind]===null?analysisOptions(kind,fields,options):{}};
+  if(!view.options)return null;
+  const flags=kind==='SCATTER'?['syncX','syncY','timeScale','fixed','regimes','statistics','origin','status','linear','lowess','standard']:
+    kind==='compare'?['bars','descending']:kind==='box'||kind==='HISTOGRAM'?['sync','fixed']:[];
+  if(kind==='box'||kind==='HISTOGRAM'){
+    for(const key of ['manual','count'])if(Number.isInteger(options[key])&&options[key]>=0&&options[key]<4096)view.options[key]=options[key];
+  }
   for(const k of flags)if(typeof options[k]==='boolean')view.options[k]=options[k];
   if(kind==='SCATTER'){
     for(const k of ['point','line','background'])if(typeof options[k]==='string'&&/^#[0-9a-f]{6}$/i.test(options[k]))view.options[k]=options[k];
@@ -42,4 +91,32 @@ function checkedViews(list){
     return valid;
   });
 }
-module.exports={viewState,checkedViews};
+// Only the already-open, independently linked windows participate. Resolve
+// dependencies against a fresh snapshot before sending a mutation to Rust.
+function editImpact(edit,project){
+  if(edit.history)return project?.[edit.history==='undo'?'tableUndo':'tableRedo']||{};
+  const v=edit.variable;
+  if(v?.action==='set')return {
+    rename:v.field!==v.name?[v.field,v.name]:null,
+    unavailable:['number','integer'].includes(v.format?.kind)?[]:[v.field]
+  };
+  if(v?.action==='drop'||v?.action==='dropmany')return {unavailable:v.fields||[v.field]};
+  return {};
+}
+function affectedViews(views,fields){
+  return views.filter(v=>viewFields(v).some(f=>fields.includes(f)));
+}
+function editViews(views,edit,project){
+  const {rename,unavailable=[]}=editImpact(edit,project);
+  const conflicts=affectedViews(views,unavailable);
+  if(conflicts.length)throw Error('Change the variable or close the linked windows first · '+
+    conflicts.map(v=>viewFields(v).join(' × ')).join(', '));
+  if(!rename)return views;
+  const mapped=f=>f===rename[0]?rename[1]:f;
+  return views.map(v=>{
+    const options={...v.options};
+    for(const key of ['coreField','group'])if(options[key])options[key]=mapped(options[key]);
+    return {...v,fields:v.fields.map(mapped),options};
+  });
+}
+module.exports={viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};

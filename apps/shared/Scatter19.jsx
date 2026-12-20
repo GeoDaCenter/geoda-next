@@ -3,7 +3,7 @@ import {Variables40} from './Variables40.jsx';
 import {Plot,style} from './Explore.jsx';
 import {groupOf,groupedFields} from './time20.mjs';
 
-const initial = {fixed:true,regimes:true,statistics:true,origin:true,status:true,
+const initial = {syncX:false,syncY:true,timeScale:false,fixed:true,regimes:true,statistics:true,origin:true,status:true,
   linear:true,lowess:false,standard:false,shape:'rectangle',
   digits:3,axisDigits:1,line:'#7d328e',point:'#427bc6',background:'#ffffff',
   span:.2,iterations:5,delta:.02};
@@ -92,8 +92,12 @@ function Statistics({fit,v}) {
 export function Scatter19({view,record,data,time,selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
   const fields=useMemo(()=>Object.keys(data.columns),[data.columns]);
   const restored=view?.fields.every(f=>fields.includes(f));
-  const [names,setNames]=useState(()=>restored?view.fields:Array.from(new Set([data.x,data.y,...fields].filter(x=>fields.includes(x)))).slice(0,2));
+  const [sources,setNames]=useState(()=>restored?view.fields:Array.from(new Set([data.x,data.y,...fields].filter(x=>fields.includes(x)))).slice(0,2));
   const [v,set]=useState(()=>({...initial,...view?.options})), [menu,show]=useState(false);
+  const names=useMemo(()=>sources.map((field,i)=>{
+    const group=groupOf(time,field);
+    return group&&(i?v.syncY:v.syncX)?group.fields[time.index]:field;
+  }),[sources,time,v.syncX,v.syncY]);
   const [picker,pick]=useState(restored?'':'initial');
   useEffect(()=>{
     if(names.length===2 && picker!=='initial')record?.(names,v);
@@ -102,17 +106,24 @@ export function Scatter19({view,record,data,time,selected,onSelect,onPreview,onC
   function axis(i,value) {
     const group=time?.groups.find(g=>g.name===value);
     const source=group?.fields[time.index]||value;
-    setNames(old=>old.map((n,j)=>j===i?source:n));
+    if(!group&&groupOf(time,value))change(i?'syncY':'syncX',false);
+    setNames(names.map((n,j)=>j===i?source:n));
   }
-  // GeoDa I Fig. 9.9. Player steps affect only dependent Y, so the
-  // independent reference year stays fixed until explicitly changed.
-  useEffect(()=>{
-    if(!time)return;
-    setNames(old=>{
-      const next=groupOf(time,old[1])?.fields[time.index];
-      return !next||next===old[1]?old:[old[0],next];
+  function follow(i,enabled){
+    setNames(names);
+    change(i?'syncY':'syncX',enabled);
+  }
+  const hasPeriods=names.some(f=>groupOf(time,f));
+  const timeLimits=useMemo(()=>{
+    if(!v.timeScale||v.standard||!hasPeriods)return null;
+    return names.map(f=>{
+      let min=Infinity,max=-Infinity;
+      for(const col of groupOf(time,f)?.fields||[f])for(const n of data.columns[col]||[]){
+        if(Number.isFinite(n)){min=Math.min(min,n);max=Math.max(max,n)}
+      }
+      return Number.isFinite(min)?[min,max]:null;
     });
-  },[time?.index]);
+  },[names,data.columns,time,v.timeScale,v.standard,hasPeriods]);
   const [computed,update]=useState(null), [smooth,curve]=useState(null),[error,warn]=useState('');
   const queue=useRef(Promise.resolve()), submit=useRef(run), exportPlot=useRef(null);
   submit.current=run;
@@ -155,9 +166,9 @@ export function Scatter19({view,record,data,time,selected,onSelect,onPreview,onC
       [names[0]]:translate(data.columns[names[0]],mx,sx),
       [names[1]]:translate(data.columns[names[1]],my,sy)
     }:data.columns;
-    return {kind:'SCATTER',contextMenu:true,columns,names,shape:v.shape,standard:v.standard,
+    return {kind:'SCATTER',contextMenu:true,columns,names,timeLimits,shape:v.shape,standard:v.standard,
       curve:v.lowess&&values?translate(values,my,sy):[],point:v.point,origin:v.origin,fixed:v.fixed,axisDigits:v.axisDigits};
-  },[ready,names,data.columns,mx,my,sx,sy,v.standard,v.lowess,values,v.point,v.origin,v.fixed,v.axisDigits,v.shape]);
+  },[ready,names,data.columns,mx,my,sx,sy,v.standard,v.lowess,values,v.point,v.origin,v.fixed,v.axisDigits,v.shape,timeLimits]);
   function change(id,value){set(old=>({...old,[id]:value}));}
   async function action(cmd){
     show(false);
@@ -181,12 +192,18 @@ export function Scatter19({view,record,data,time,selected,onSelect,onPreview,onC
     }catch(e){warn(e.message);}
   }
   if(!ready)return <div role="status" className="xp-empty">Choose a data set with two numeric columns. <button onClick={onClose}>Close</button></div>;
-  return <section className="xp-root s19" data-curve={v.lowess&&values?values.length:0}
+  return <section className="xp-root s19" data-time-limits={timeLimits?JSON.stringify(timeLimits):undefined} data-curve={v.lowess&&values?values.length:0}
     data-standard={v.standard} data-shape={v.shape} onKeyDown={e=>{if(e.key==='Escape'&&menu){e.stopPropagation();show(false);}}}
     onContextMenu={e=>{e.preventDefault();show(true);}}>
     <style>{style+css}</style>
-    {picker&&<div className="m20"><Variables40 kind="SCATTER" data={data} columns={fields} initial={names}
-      apply={next=>{setNames(next);pick('')}} cancel={()=>picker==='initial'?onClose():pick('')}/></div>}
+    {picker&&<div className="m20"><Variables40 kind="SCATTER" data={data} columns={fields} initial={names} time={time}
+      apply={next=>{
+        setNames(next);
+        if(time)set(old=>({...old,
+          syncX:old.syncX&&(!groupOf(time,next[0])||groupOf(time,next[0]).fields[time.index]===next[0]),
+          syncY:old.syncY&&(!groupOf(time,next[1])||groupOf(time,next[1]).fields[time.index]===next[1])}));
+        pick('');
+      }} cancel={()=>picker==='initial'?onClose():pick('')}/></div>}
     <header className="xp-row"><b className="xp-title">Scatter Plot</b>
       <button type="button" aria-label="Variable Settings" title="Variable Settings" onClick={()=>pick('edit')}>Variables…</button>
       {names.map((name,i)=>{
@@ -204,11 +221,20 @@ export function Scatter19({view,record,data,time,selected,onSelect,onPreview,onC
           </label>}
         </React.Fragment>;
       })}
-      <button aria-label="Swap X and Y" onClick={()=>setNames([...names].reverse())}>⇄</button>
+      <button aria-label="Swap X and Y" onClick={()=>{setNames([...names].reverse());set(old=>({...old,syncX:old.syncY,syncY:old.syncX}))}}>⇄</button>
       <span className="xp-count">{selected.length} / {data.keys.length} selected</span>
       <button aria-expanded={menu} onClick={()=>show(!menu)}>Options</button>
       <button onClick={onClose}>Close</button>
     </header>
+    {hasPeriods&&<div className="xp-row" data-time-options="">
+      <b>Time Variable Options</b>
+      {names.map((name,i)=>groupOf(time,name)&&<label key={i}>
+        <input type="checkbox" checked={i?v.syncY:v.syncX} onChange={e=>follow(i,e.target.checked)}/>
+        Synchronize {i?'Y':'X'} with Time Player</label>)}
+      <label title={v.standard?'Use original data for a common scale':undefined}>
+        <input type="checkbox" disabled={v.standard} checked={!v.standard&&v.timeScale}
+          onChange={e=>change('timeScale',e.target.checked)}/>Fixed scale over time</label>
+    </div>}
     {menu&&<Options v={v} change={change} close={()=>show(false)} action={action} count={selected.length}/>}
     {error&&<div role="alert">{error}</div>}
     {fit&&fit.n>0&&!fit.full&&<div role="status">Regression unavailable for constant X or fewer than two complete pairs.</div>}

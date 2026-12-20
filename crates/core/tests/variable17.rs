@@ -242,3 +242,118 @@ fn active_lisa_prevents_source_mutation_but_allows_display_options() {
     assert_eq!(d.analysis.as_ref().unwrap().summary(), result);
     roundtrip(&d);
 }
+
+fn step(d: &mut Data, direction: &str) -> Result<(), String> {
+    d.apply_data(serde_json::from_value(json!({"history":direction})).unwrap())
+}
+
+#[test]
+fn table_history_is_atomic_selection_safe_and_session_only() {
+    let mut d = small();
+    let before = d.save().unwrap();
+    edit(
+        &mut d,
+        json!({"action":"cell","field":"x","key":"B","input":null}),
+    )
+    .unwrap();
+    edit(
+        &mut d,
+        json!({"action":"set","field":"x","name":"xx","format":{"kind":"integer"}}),
+    )
+    .unwrap();
+    edit(&mut d, json!({"action":"drop","field":"xx","confirm":"xx"})).unwrap();
+    let dropped = d.save().unwrap();
+    assert!(step(&mut roundtrip(&d), "undo").is_err());
+    step(&mut d, "undo").unwrap();
+    assert!(value(&d, 1, "xx").is_null());
+    assert!(edit(
+        &mut d,
+        json!({"action":"cell","field":"xx","key":"B","input":"3.5"})
+    )
+    .is_err());
+    assert_eq!(d.metadata()["tableRedo"]["label"], "Delete xx");
+    step(&mut d, "undo").unwrap();
+    step(&mut d, "undo").unwrap();
+    assert_eq!(d.save().unwrap(), before);
+    for _ in 0..3 {
+        step(&mut d, "redo").unwrap();
+    }
+    assert_eq!(d.save().unwrap(), dropped);
+    d.table.store.apply(0, Mode::Replace, &[1]).unwrap();
+    step(&mut d, "undo").unwrap();
+    assert_eq!(d.table.store.count(), 1);
+    edit(
+        &mut d,
+        json!({"action":"cell","field":"xx","key":"B","input":"7"}),
+    )
+    .unwrap();
+    assert!(step(&mut d, "redo").is_err());
+    assert_eq!(value(&d, 1, "xx").as_f64(), Some(7.));
+}
+
+#[test]
+fn history_respects_new_time_dependencies_and_tracks_renames() {
+    let mut d = small();
+    edit(
+        &mut d,
+        json!({"action":"add","name":"t","format":{"kind":"number"},"initial":"1"}),
+    )
+    .unwrap();
+    d.edit_time(
+        serde_json::from_value(json!({"action":"define","labels":["A","B"],
+        "groups":[{"name":"Period","fields":["x","t"]}]}))
+        .unwrap(),
+    )
+    .unwrap();
+    let before = d.save().unwrap();
+    assert!(step(&mut d, "undo").unwrap_err().contains("Time Editor"));
+    assert_eq!(d.save().unwrap(), before);
+    assert!(edit(
+        &mut d,
+        json!({"action":"set","field":"t","name":"t","format":{"kind":"text"}})
+    )
+    .is_err());
+    edit(
+        &mut d,
+        json!({"action":"set","field":"t","name":"end","format":{"kind":"number"}}),
+    )
+    .unwrap();
+    assert_eq!(d.theme.time.as_ref().unwrap().groups[0].fields[1], "end");
+    step(&mut d, "undo").unwrap();
+    assert_eq!(d.save().unwrap(), before);
+    step(&mut d, "redo").unwrap();
+    assert_eq!(d.theme.time.as_ref().unwrap().groups[0].fields[1], "end");
+}
+
+#[test]
+fn switching_layers_keeps_bounded_histories_separate_even_with_the_same_keys() {
+    let mut d = small();
+    let change = |d: &mut Data, input: usize| {
+        edit(
+            d,
+            json!({"action":"cell","field":"x","key":"A","input":input.to_string()}),
+        )
+        .unwrap();
+    };
+    for input in 10..32 {
+        change(&mut d, input);
+    }
+    d.add(small()).unwrap();
+    assert!(step(&mut d, "undo").is_err());
+    change(&mut d, 101);
+    let switch = |d: &mut Data, index: usize| {
+        d.edit(serde_json::from_value(json!({"action":"activate","index":index})).unwrap())
+            .unwrap();
+    };
+    switch(&mut d, 0);
+    assert_eq!(value(&d, 0, "x").as_f64(), Some(31.));
+    for _ in 0..20 {
+        step(&mut d, "undo").unwrap();
+    }
+    assert!(step(&mut d, "undo").is_err());
+    assert_eq!(value(&d, 0, "x").as_f64(), Some(11.));
+    switch(&mut d, 1);
+    assert_eq!(value(&d, 0, "x").as_f64(), Some(101.));
+    step(&mut d, "undo").unwrap();
+    assert_eq!(value(&d, 0, "x").as_f64(), Some(8.));
+}

@@ -128,6 +128,11 @@ async function saveExport(event,{bytes,name,extension,epoch,rev},image,shape=nul
     return 'Saved '+path.basename(filePath);
   } finally {savingExport=false;}
 }
+const {editViews,viewFields}=require('../shared/view-state.cjs');
+ipcMain.handle('table-dependencies',(event,epoch)=>{
+  if(!fromTable(event,epoch))throw Error('The active layer changed.');
+  return studies.snapshot().map(v=>({kind:v.kind,fields:viewFields(v)}));
+});
 let pendingEdit;
 ipcMain.handle('table-apply', (event, {epoch, ...edit}) =>
   applyEdit(epoch, edit, () => fromTable(event,epoch)));
@@ -144,8 +149,9 @@ async function applyEdit(epoch, edit, valid) {
     if (!valid() || loading || pendingAnalysis)
       throw Error('The active layer changed.');
     // Only the main process can supply a path to the native host.
+    const views=edit.variable||edit.history?editViews(studies.snapshot(),edit,latest.project):null;
     await new Promise((resolve, reject) => {
-      pendingEdit = {resolve, reject, variable:!!edit.variable};
+      pendingEdit = {resolve, reject, views};
       send({op: 'applydata', epoch, edit, source:staged?.target});
     });
   } finally {
@@ -817,7 +823,7 @@ ipcMain.once('ready', (event) => {
       return;
     }
     const first = !latest;
-    const restore=message.epoch!==latest?.epoch ? converted?.views??(pendingEdit?.variable?studies.snapshot():null) : null;
+    const restore=message.epoch!==latest?.epoch ? converted?.views??pendingEdit?.views??null : null;
     if (message.epoch !== latest?.epoch) {
       if(pendingRecent)recent.remember(pendingRecent,message.project);
       pendingRecent=null;

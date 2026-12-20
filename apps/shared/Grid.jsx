@@ -178,6 +178,39 @@ function Workspace({ stats, client }) {
   );
 }
 
+function TableHistory({client,stats,viewport,disabled}){
+  const [error,report]=useState(''),[busy,setBusy]=useState(false);
+  const entries={undo:stats.project?.tableUndo,redo:stats.project?.tableRedo};
+  async function step(history){
+    if(!entries[history]||disabled||busy)return;
+    setBusy(true);report('');
+    try{await client.apply({epoch:stats.epoch,history})}
+    catch(e){report(e.message||String(e));setBusy(false)}
+  }
+  React.useEffect(()=>{
+    const el=viewport.current;
+    function keys(e){
+      if(!(e.metaKey||e.ctrlKey)||e.altKey||e.target.closest('input,textarea,select,[contenteditable]'))return;
+      const key=e.key.toLowerCase();
+      if(key!=='z'&&key!=='y')return;
+      const action=e.shiftKey||key==='y'?'redo':'undo';
+      if(!entries[action])return;
+      e.preventDefault();e.stopPropagation();step(action);
+    }
+    el.addEventListener('keydown',keys);
+    return ()=>el.removeEventListener('keydown',keys);
+  });
+  return <>{['undo','redo'].map(key=>{
+    const label=key==='undo'?'Undo table edit':'Redo table edit';
+    return <button key={key} type="button" data-table-history={key} title={label+(entries[key]?' · '+entries[key].label:'')}
+      aria-label={label} disabled={disabled||busy||!entries[key]} onClick={()=>step(key)}>
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path transform={key==='redo'?'translate(20 0) scale(-1 1)':undefined}
+        d="M8 3 3 8l5 5M3 8h9a5 5 0 0 1 5 5v3"/></svg>
+    </button>
+  })}{error&&<div className="table-edit-error" role="alert">{error}
+    <button onClick={()=>report('')} aria-label="Dismiss table error">×</button></div>}</>;
+}
+
 function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layout, setLayout, locate, finishLocate }) {
   const { epoch, rev, rows, selected, name, x, y } = stats;
   const { start, sort, desc } = query;
@@ -349,6 +382,7 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
                   </svg>
                   <span>Data</span>
                 </button>
+                <TableHistory {...{client,stats,viewport}} disabled={!ready||!!inline||!!variable}/>
                 <SelectionButton {...{stats, client, viewport, signal, consume, tableAction}} />
                 <button id="grid-columns" title="Columns" aria-label="Columns" aria-haspopup="dialog"
                   onClick={()=>tableAction('columns')} disabled={!ready}>

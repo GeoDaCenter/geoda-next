@@ -31,6 +31,45 @@ async function groupedAverages(){
   await wait(()=>q('[data-term=INTERACT]'));
   return {means,interaction:+q('[data-term=INTERACT] td').textContent,r2:+numbers().interaction.r2.toFixed(6)};
 }
+async function checkTimeViews(step,before){
+  const q=s=>document.querySelector(s);
+  async function until(fn){
+    for(let i=0;i<350;i++){
+      if(fn())return;
+      await new Promise(r=>setTimeout(r,20));
+    }
+    throw Error(step+' · '+fn);
+  }
+  const x=()=>q('[aria-label="Scatter Plot X Time"]')?.value;
+  const y=()=>q('[aria-label="Scatter Plot Y Time"]')?.value;
+  const limits=()=>q('[data-time-limits]')?.dataset.timeLimits;
+  const tick=i=>document.querySelectorAll('[data-time-options] input')[i].click();
+  if(step==='start'){
+    // Keep X at 2010 and request Y from the currently active year, 2000.
+    tick(1);
+    await until(()=>x()==='p_PJOB10'&&y()==='p_PJOB00');
+    tick(2);
+    await until(()=>limits());
+    return limits();
+  }
+  if(step==='played'){
+    await until(()=>x()==='p_PJOB10'&&y()==='p_PJOB20'&&limits()===before);
+    q('[aria-label="Variable Settings"]').click();
+    await until(()=>q('dialog[open] [data-picker-period="1"]'));
+    const years=[...document.querySelectorAll('[data-picker-period]')].map(el=>el.value);
+    if(years.join()!=='1,2')throw Error('Wrong scatter years '+years);
+    return;
+  }
+  const yPicker=q('[data-picker-period="1"]');
+  yPicker.value='0';
+  yPicker.dispatchEvent(new Event('change',{bubbles:true}));
+  await until(()=>q('[data-variable="1"]').value==='p_PJOB00');
+  q('[data-variable-ok]').click();
+  await until(()=>!q('[data-variables40]')&&y()==='p_PJOB00'&&x()==='p_PJOB10');
+  if(document.querySelectorAll('[data-time-options] input')[1].checked)
+    throw Error('Manual year must stay fixed');
+}
+
 async function visit21(h){
   const r={passed:true};
   await h.load('Oaxaca',570);
@@ -51,6 +90,12 @@ async function visit21(h){
   await h.open('SCATTER','Explore');
   r.scatter=await h.study(exerciseTimeScatter20);
   await h.capture('lagged');
+  const limits=await h.study(checkTimeViews,'start');
+  await h.seekAlongside(exerciseTimePlayer20,2);
+  await h.study(checkTimeViews,'played',limits);
+  await h.capture('timesettings');
+  await h.study(checkTimeViews,'manual');
+  await h.seekAlongside(exerciseTimePlayer20,0);
   await h.close();
   await h.table(action16,'button');
   await h.table(action16,'range',{mode:'new',column:'ALTID',min:'1807',max:'2616'});

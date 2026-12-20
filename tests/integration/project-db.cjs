@@ -5,6 +5,7 @@ const {project}=require('../../apps/desktop/project.cjs');
 const {DuckDBInstance}=require('@duckdb/node-api');
 const {attachViews,detachViews}=require('../../apps/shared/project-db.cjs');
 function checkViews(){
+  const {editViews,autoRestore}=require('../../apps/shared/view-state.cjs');
   const text='{"id":9007199254740993,"value":1.0}';
   const view={kind:'SCATTER',fields:['x','y'],options:{point:'#00cc88'}};
   const unsafe={...view,options:{...view.options,line:['#00ff11'],command:'open',span:999}};
@@ -12,6 +13,19 @@ function checkViews(){
   assert.deepEqual(detachViews(text),{text,views:[]});
   for(const bad of [{kind:'open'},{kind:['SCATTER']},{fields:['x']}])
     assert.throws(()=>detachViews(JSON.stringify({studyViews:[{...view,...bad}]})),/Invalid comparison/);
+  const heat={kind:'heat30',fields:[],options:{source:'points',epsg:3857,radius:10,group:'class',coreField:'radius',
+    transform:'raw',distance:'euclidean',color:'#cc0022',opacity:.2}};
+  const tree={kind:'ward',fields:['amount'],options:{k:5,transform:'zscore',distance:'euclidean',linkage:'ward',order:'source'}};
+  const time={kind:'box',fields:['y'],options:{sync:false,fixed:true,count:2,manual:1}};
+  const set=[heat,tree,time];
+  assert.deepEqual(detachViews(attachViews(text,set)).views,set);
+  assert.throws(()=>editViews(set,{variable:{action:'drop',field:'radius'}}),/linked windows/);
+  assert.throws(()=>editViews(set,{history:'undo'},{tableUndo:{unavailable:['amount']}}),/linked windows/);
+  assert.equal(editViews(set,{variable:{action:'set',field:'class',name:'grouped',format:{kind:'integer'}}})[0].options.group,'grouped');
+  assert.equal(autoRestore(tree,{keys:Array(1001),columns:{amount:[]}}),false);
+  assert.equal(autoRestore(tree,{keys:[0],columns:{}}),false);
+  for(const options of [{...heat.options,epsg:4326},{...heat.options,radius:-2},{...tree.options,k:1}])
+    assert.throws(()=>attachViews(text,[{...(options.k?tree:heat),options}]),/Invalid comparison/);
   assert.throws(()=>attachViews(text,Array(17).fill(view)),/16 comparison/);
 }
 async function main(){

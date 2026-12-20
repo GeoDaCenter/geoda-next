@@ -11,14 +11,21 @@ async function run(ctx){
       const plots=[...document.querySelectorAll('[data-study=SCATTER][data-count="1"]')];
       const other=['svg[data-panel=amount] [data-selected=true]','svg[data-panel=score] [data-selected=true]',
         '[data-distribution=missing]','[data-distribution=score]'];
-      if(plots.length===2&&other.every(sel=>q('[data-study][data-count="1"] '+sel))&&plots.every(p=>p.querySelector('canvas')&&!p.querySelector('dialog[open]'))){
+      const ward=q('[data-study=ward][data-count="1"] [data-cut="5"]');
+      const db=q('[data-study=dbscan30][data-count="1"]');
+      const heat=q('[data-study=heat30][data-count="1"]');
+      if(ward&&db?.querySelector('[aria-label="Display clusters or roles"]')?.value==='role'&&
+        db.querySelector('[data-radius]')?.value==='3'&&heat?.querySelectorAll('[data-kernel]').length===125&&
+        heat.querySelector('[data-regional-setting=epsg]')?.value==='3857'&&heat.querySelector('[data-radius]')?.value==='56000'&&heat.querySelector('input[type=color]')?.value==='#a84020'&&
+        plots.length===2&&other.every(sel=>q('[data-study][data-count="1"] '+sel))&&plots.every(p=>p.querySelector('canvas')&&!p.querySelector('dialog[open]'))){
         const fields=plots.map(p=>['X','Y'].map(a=>p.querySelector('select[aria-label="Scatter Plot '+a+'"]').value).join());
         if(fields.join('|')!=='amount,score|score,amount')throw Error('Scatter fields '+fields);
         return;
       }
       await new Promise(r=>setTimeout(r,25));
     }
-    throw Error('Independent views failed to restore '+document.body.innerText.slice(-700));
+    throw Error('Independent views failed to restore '+(q('[role=alert],.alert')?.textContent||
+      [...document.querySelectorAll('[data-study]')].map(el=>el.dataset.study+' ('+el.dataset.count+')').join(', ')));
   }
   await checkViews();
   const {scene,selected}=ctx.state();
@@ -59,7 +66,7 @@ async function run(ctx){
   if(ctx.state().epoch===before||copy.map_tool!=='pan'||copy.layers[copy.active].selected.join()!=='k23')
     throw Error('Web round trip lost settings');
   // Edit the first visible row of the sorted table after reopening. Validate by
-  // source row key, including survival of all six linked windows on epoch change.
+  // source row key, including survival of all nine linked windows on epoch change.
   await checkViews();
   const city=q('[data-column=city]').closest('th').dataset.fieldIndex;
   const cell=()=>q('.table-host tbody tr[data-key=k24] td[data-cell-index="'+city+'"]');
@@ -83,6 +90,15 @@ async function run(ctx){
   if(after.dataset.rows[24][columns.indexOf('city')]!=='Browser edit'||
      after.dataset.rows[0][columns.indexOf('city')]!=='Edited'||after.selected.join()!=='k23')
     throw Error('Web edit changed the wrong row or selection');
+  for(const history of ['undo','redo']){
+    const oldEpoch=ctx.state().epoch;
+    const selector='[data-table-history="'+history+'"]:enabled';
+    await waitFor(()=>q(selector),'History unavailable '+history);
+    q(selector).click();
+    await waitFor(()=>ctx.state().epoch!==oldEpoch&&cell()?.title===(history==='redo'?'Browser edit':"Xi'an 24"),'Web '+history);
+    await ctx.settled();
+    await checkViews();
+  }
   const reader=new FileReader();
   const db=await new Promise((resolve,reject)=>{
     reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;

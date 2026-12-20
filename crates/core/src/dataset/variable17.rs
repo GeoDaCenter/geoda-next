@@ -832,6 +832,8 @@ impl Dataset {
             )?;
             if let Some(d) = prior.filter(|_| next.field != theme.field && theme.style.is_none()) {
                 next.apply_style(d.style.clone())?;
+            } else if renamed.as_ref().is_some_and(|(from,to)| *from==theme.field && *to==next.field) {
+                next.apply_style(theme.style.clone())?;
             } else if keep_style && next.field == theme.field {
                 next.apply_style(theme.style.clone())?;
             }

@@ -89,6 +89,7 @@ pub struct MergedField {
 #[derive(Deserialize)]
 #[serde(untagged, deny_unknown_fields)]
 pub enum DataEdit {
+    History { history: crate::dataset::history::Direction },
     Weights { weights22: crate::weights22::Edit },
     Categories {
         categories: crate::category18::Save,
@@ -173,16 +174,28 @@ impl Data {
             };
             if collision { return Err("Choose a field name distinct from grouped variables".into()); }
         }
+        let targets = match &edit {
+            DataEdit::History { history } => {
+                if self.analysis.is_some() { return Err("Close the spatial analysis before undoing table edits".into()); }
+                self.table.journal.targets(*history)?
+            }
+            DataEdit::Variable { variable } => variable.targets(),
+            _ => &[],
+        };
+        self.validate_associated_field(targets)?;
+        if self.weights22.entries.iter().any(|e| targets.contains(&e.id)) {
+            return Err("Remove weights that depend on this ID field before editing it".into());
+        }
         match edit {
+            DataEdit::History { history } => {
+                let (theme, plot) = self.table.step_history(history, &self.theme)?;
+                self.replace_plot(plot);
+                self.theme = theme;
+                Ok(())
+            }
             DataEdit::Weights { weights22 } => self.weights22.apply(self.table.dataset(),weights22),
             DataEdit::Categories { categories } => self.save_categories(categories),
             DataEdit::Variable { variable } => {
-                self.validate_associated_field(&variable)?;
-                for field in variable.targets() {
-                    if self.weights22.entries.iter().any(|e|e.id==*field){
-                        return Err("Remove weights that depend on this ID field before editing it".into())
-                    }
-                }
                 let (theme, plot) =
                     self.table
                         .edit_variable(variable, &self.theme, self.analysis.is_some())?;
@@ -346,6 +359,10 @@ impl Data {
         }
         if let Some(view) = &self.table.view { info["tableView"] = json!(view); }
         if self.table.dataset().source_order { info["sourceOrder"]=json!(true); }
+        self.table.journal.describe(&mut info);
+        if !self.weights22.entries.is_empty() {
+            info["weightFields"]=json!(self.weights22.entries.iter().map(|e|&e.id).collect::<Vec<_>>());
+        }
         if let Some(previous)=&self.table.previous { previous.describe(&mut info); }
         if !self.associations.is_empty() { info["associations"]=json!(self.association_config()); }
         info

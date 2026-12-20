@@ -52,7 +52,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
     const v=find(e);
     if(!v||v.epoch!==epoch||state()?.epoch!==epoch)return;
     v.savedView=viewState(v.kind,fields,options);
-    if(v.savedView)v.win.setTitle(labels[v.kind]+' · '+fields.join(' × ')+' · '+state().name);
+    if(v.savedView)v.win.setTitle(labels[v.kind]+' · '+(fields.join(' × ')||'Point coordinates')+' · '+state().name);
   });
   function snapshot(){
     return [...views.values()].filter(v=>v.savedView&&!v.win.isDestroyed()).map(v=>{
