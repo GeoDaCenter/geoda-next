@@ -1,5 +1,5 @@
 import React,{useMemo,useState} from 'react';
-import {rankTests,classTable} from './comparison46.mjs';
+import {rankTests,classTable,comparisonValues} from './comparison46.mjs';
 const fmt=x=>String(+x.toPrecision(7));
 const colors={alpha:'Unadjusted',bonferroni:'Bonferroni',fdr:'FDR'};
 const mode=e=>e.shiftKey?'add':e.altKey?'subtract':e.ctrlKey||e.metaKey?'toggle':'replace';
@@ -21,6 +21,10 @@ const css=`
 .lisa46 .step46{border-bottom:2px solid #138e80}
 .lisa46 .actions46{display:flex;align-items:center;gap:6px;margin:8px 0}
 .lisa46 .actions46 button:last-child{margin-left:auto}
+.lisa46 .pair-rows{max-height:190px;overflow:auto;margin-top:6px}
+.lisa46 .pair-rows table{white-space:nowrap}
+.lisa46 .pair-rows td,.lisa46 .pair-rows th{padding:3px 6px}
+.lisa46 .pair-rows td:first-child{position:sticky;left:0;background:white;text-align:left}
 .lisa46 .cross46 td button {width:100%;min-width:34px}
 .lisa46 .cross46 th{text-align:center}
 .lisa46 .cross46 th:first-child{text-align:left}
@@ -70,8 +74,46 @@ export function Ranking46({result,keys,selected,onSelect,save}){
   </div>;
 }
 
-export function Comparison46({a,b,selected,onSelect,leftTitle,rightTitle}){
-  const {cells,left,right,omitted}=useMemo(()=>classTable(a,b),[a,b]);
+function ComparisonRows({pair,selected,onSelect}){
+  const {left,right,type}=pair;
+  const [start,seek]=useState(0);
+  const at=Math.min(start,Math.floor((selected.length-1)/25)*25);
+  const number=v=>Number.isFinite(v)?fmt(v):'—';
+  const sides=[left,right];
+  return <details>
+    <summary>Inspect selected records ({selected.length})</summary>
+    <div className="pair-rows">
+      <table aria-label="Paired values">
+        <thead><tr><th>Row key</th>{sides.map(({result},j)=><React.Fragment key={j}>
+          <th>{j?'Right':'Left'}</th>{result.fields.map(f=><th key={f}>{f}</th>)}
+          {result.extra?.length>0&&<th>{result.extra[0].label}</th>}
+          <th>z</th><th>Lag</th><th>Statistic</th><th>p</th>
+        </React.Fragment>)}</tr></thead>
+        {/* Web sends Uint32Array. Its own map would coerce each JSX row to a number. */}
+        <tbody>{Array.from(selected.slice(at,at+25),i=><tr key={i}>
+          <td><button onClick={e=>onSelect([i],mode(e))}>{left.keys[i]}</button></td>
+          {sides.map((side,j)=>{
+            const v=comparisonValues(side,type,i);
+            return <React.Fragment key={j}>
+              <td>{side.view.legends[type].find(row=>row.i===v.category)?.label}</td>
+              {v.inputs.map((value,k)=><td key={k}>{number(value)}</td>)}
+              {'derived' in v&&<td>{number(v.derived)}</td>}
+              <td>{number(v.z)}</td><td>{number(v.lag)}</td><td>{number(v.local)}</td><td>{number(v.p)}</td>
+            </React.Fragment>;
+          })}
+        </tr>)}</tbody>
+      </table>
+    </div>
+    {selected.length>25&&<div className="actions46">
+      <button disabled={!at} onClick={()=>seek(at-25)}>Previous</button>
+      {at+1}–{Math.min(at+25,selected.length)} of {selected.length}
+      <button disabled={at+25>=selected.length} onClick={()=>seek(at+25)}>Next</button>
+    </div>}
+  </details>;
+}
+
+export function Comparison46({a,b,selected,onSelect,leftTitle,rightTitle,type='cluster',pair}){
+  const {cells,left,right,omitted}=useMemo(()=>classTable(a,b,type),[a,b,type]);
   const marked=new Set(selected);
   const cell=(slots,key)=>{
     const count=slots.reduce((n,i)=>n+Number(marked.has(i)),0);
@@ -82,8 +124,9 @@ export function Comparison46({a,b,selected,onSelect,leftTitle,rightTitle}){
   const label=({label,color})=><><i style={{background:color}}/>{label}</>;
   return <div className="lisa46"><style>{css}</style>
     <p>Rows · {leftTitle} (p ≤ {fmt(a.cutoff)})<br/>Columns · {rightTitle} (p ≤ {fmt(b.cutoff)})</p>
-    <table className="cross46" aria-label="Cluster intersections">
-      <thead><tr><th>Cluster</th>{right.map(v=><th key={v.i}>{label(v)}</th>)}<th>Total</th></tr></thead>
+    {pair&&selected.length>0&&<ComparisonRows {...{pair,selected,onSelect}}/>}
+    <table className="cross46" aria-label={type==='cluster'?'Cluster intersections':'Significance intersections'}>
+      <thead><tr><th>{type==='cluster'?'Cluster':'Significance'}</th>{right.map(v=><th key={v.i}>{label(v)}</th>)}<th>Total</th></tr></thead>
       <tbody>{cells.map((row,i)=><tr key={i}>
         <th>{label(left[i])}</th>
         {row.map((slots,j)=>cell(slots,i+'-'+j))}

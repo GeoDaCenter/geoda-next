@@ -59,7 +59,7 @@ function analysisOptions(kind,fields,o){
   if(Number.isFinite(o.opacity)&&o.opacity>=0&&o.opacity<=1)settings.opacity=o.opacity;
   return settings;
 }
-const relatedFields=['colorField','group','coreField','reference','secondReference','horizontalField','verticalField'];
+const relatedFields=['colorField','group','coreField','reference','secondReference','horizontalField','verticalField','compareField','compareSecond'];
 function viewFields(v){
   return [...new Set([...v.fields,...relatedFields.map(k=>v.options?.[k])].filter(Boolean))];
 }
@@ -165,6 +165,7 @@ function multiOptions(kind,fields,o){
 }
 // GeoDa I, Fig. 16.2. The first entry in each legend is not significant.
 // Significance colors are ordered from the first displayed band to the last.
+const lisaComparisons={lisa26:'Local Moran',diffLocal:'Differential Local Moran',ebLocal:'EB Local Moran',medianLocal:'Median Local Moran',gearyLocal:'Local Geary',getis:'Local G',getisStar:'Local G*'};
 const lisaMethods={geoquantile:'Quantile',geoequal:'Equal Intervals',geojenks:'Natural Breaks'};
 const lisaDefaults={
   weights:'',seed:123456789,ranges:6,permutations:999,threshold:.05,correction:'alpha',
@@ -172,7 +173,7 @@ const lisaDefaults={
   clusterColors:['#eeeeee','#ff0000','#0000ff','#9999ff','#ff9999'],
   significanceColors:['#eeeeee','#59ff59','#00bf00','#007800','#005000','#003600','#002600']
 };
-function lisaOptions(input){
+function lisaOptions(input,field){
   const o=Object.fromEntries(Object.entries(lisaDefaults).map(([k,d])=>[k,Object.hasOwn(input,k)?input[k]:d]));
   if(typeof o.weights!=='string'||o.weights.length>1024||
     !Number.isSafeInteger(o.seed)||o.seed<0||!Number.isInteger(o.ranges)||o.ranges<1||o.ranges>256||
@@ -193,6 +194,23 @@ function lisaOptions(input){
     if(typeof method!=='string'||!Object.hasOwn(lisaMethods,method)||!Number.isInteger(bins)||bins<2||bins>6)return null;
     Object.assign(o,{[field]:name,[m]:method,[k]:bins});
   }
+  const {compareKind='none',compareField=field,compareMap='cluster',medianAxes='legacy',compareStandard=true}=input;
+  const getis=['getis','getisStar'].includes(compareKind);
+  if(['diffLocal','ebLocal'].includes(compareKind)){
+    const {compareSecond}=input;
+    if(typeof compareSecond!=='string'||!compareSecond||compareSecond.length>1024||compareSecond===compareField)return null;
+    o.compareSecond=compareSecond;
+  }else if('compareSecond' in input)return null;
+  if(compareKind!=='none'){
+    if(typeof compareKind!=='string'||!Object.hasOwn(lisaComparisons,compareKind)||
+      typeof compareField!=='string'||!compareField||compareField.length>1024||
+      (compareKind==='lisa26'&&compareField===field)||!['cluster','significance'].includes(compareMap)||
+      !['legacy','separate'].includes(medianAxes)||typeof compareStandard!=='boolean')return null;
+    Object.assign(o,{compareKind,compareField,compareMap});
+    if(getis)o.compareStandard=compareStandard;
+    if(compareKind==='medianLocal')o.medianAxes=medianAxes;
+  }else if('compareField' in input||'compareMap' in input)return null;
+  if(!getis&&'compareStandard' in input||compareKind!=='medianLocal'&&'medianAxes' in input)return null;
   if(o.weights==='@knn'){
     const {neighborCount,metric,epsg}=input;
     if(!Number.isInteger(neighborCount)||neighborCount<1||
@@ -211,7 +229,7 @@ function viewState(kind,fields,options={},rect){
      fields.some(f=>typeof f!=='string'||!f||f.length>1024)||!options||typeof options!=='object')return null;
   const view={kind,fields,options:counts[kind]===null?analysisOptions(kind,fields,options):{}};
   if(kind==='matrix'&&(fields.length<2||fields.length>32||new Set(fields).size!==fields.length))return null;
-  if(kind==='lisa26')view.options=lisaOptions(options);
+  if(kind==='lisa26')view.options=lisaOptions(options,fields[0]);
   if(multiKinds.includes(kind))view.options=multiOptions(kind,fields,options);
   if(kind==='conditional')view.options=conditionalOptions(fields,options);
   if(!view.options)return null;
@@ -345,4 +363,4 @@ function fitWindow(rect,area,minWidth,minHeight){
   const y=Math.max(0,Math.min(area.height-height,Math.round(rect.y)));
   return {x,y,width,height};
 }
-module.exports={lisaDefaults,lisaMethods,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};
+module.exports={lisaDefaults,lisaMethods,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};

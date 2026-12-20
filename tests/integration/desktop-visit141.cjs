@@ -27,9 +27,10 @@ async function exerciseClient(h){
     const reply=await request('tools/call',{name,arguments:args});
     if(reply.content[0].type==='image'){
       const png=Buffer.from(reply.content[0].data,'base64');
-      assert.equal(png.readUInt32BE(16),1600);
-      assert.equal(png.readUInt32BE(20),900);
-      require('fs').writeFileSync(require('path').join(process.env.GEODA_RESULTS,process.env.GEODA_LISA_MAP==='conditional'?'lisa-conditional.png':'lisa-significance.png'),png);
+      assert.equal(png.readUInt32BE(16),reply.structuredContent.width);
+      assert.equal(png.readUInt32BE(20),reply.structuredContent.height);
+      const name={conditional:'lisa-conditional',pair:'lisa-pair'}[process.env.GEODA_LISA_MAP]||'lisa-significance';
+      require('fs').writeFileSync(require('path').join(process.env.GEODA_RESULTS,name+'.png'),png);
       return {...reply.structuredContent,png:true};
     }
     return reply.structuredContent;
@@ -38,6 +39,8 @@ async function exerciseClient(h){
     await request('initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'lesson',version:'1'}});
     client.stdin.write(JSON.stringify({jsonrpc:'2.0',method:'notifications/initialized'})+'\n');
     assert.deepEqual((await request('tools/list')).tools,allTools);
+    if(process.env.GEODA_LISA_MAP==='rates')return await require('./lisa-pair.cjs').ratesExercise(h,invoke);
+    if(process.env.GEODA_LISA_MAP==='pair')return await require('./lisa-pair.cjs').pairedExercise(h,invoke);
     if(process.env.GEODA_LISA_MAP==='scope')return await require('./lisa-map.cjs').scopeExercise(h,invoke);
     if(process.env.GEODA_LISA_MAP==='conditional')return await require('./lisa-map.cjs').conditionalExercise(h,invoke);
     if(process.env.GEODA_LISA_MAP==='1')return await require('./lisa-map.cjs').lisaExercise(h,invoke);
@@ -58,6 +61,6 @@ async function exerciseClient(h){
 }
 module.exports=require('./desktop-textbook.cjs')(141,async h=>{
   const workspace=process.argv.includes('--map-mcp')?await exerciseClient(h):undefined;
-  if(['1','conditional','scope'].includes(process.env.GEODA_LISA_MAP))return workspace;
+  if(['1','conditional','scope','pair','rates'].includes(process.env.GEODA_LISA_MAP))return workspace;
   return {...await visit141(h,process.env.GEODA_TEST_TILES==='1'?['positron','liberty','bright','dark']:[]),workspace};
 });

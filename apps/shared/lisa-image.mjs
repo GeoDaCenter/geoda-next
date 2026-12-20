@@ -1,5 +1,6 @@
 // The same projected paths, classes and current selection drive the panel,
 // clipboard, file download and MCP PNG. No screen capture or external tiles.
+import {comparisonValues} from './comparison46.mjs';
 import {cellSummary} from './lisa26.mjs';
 import {lisaMethods} from './view-state.cjs';
 const panels=new Map();
@@ -18,7 +19,22 @@ export function mapStatus(panel){
   return '#obs='+keys.length+'   ·   '+selected.length+' selected   ·   p ≤ '+Number(view.cutoff.toPrecision(6))+
     '   ·   '+result.permutations+' permutations';
 }
+function drawPair({left,right,type,summary}){
+  const a=draw(left,type),b=draw(right,type);
+  const canvas=document.createElement('canvas');
+  canvas.width=a.width+b.width;canvas.height=a.height+76;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(a,0,0);ctx.drawImage(b,a.width,0);
+  ctx.fillStyle='#c4d5df';ctx.fillRect(a.width-1,0,2,a.height);
+  const o=summary.overlap;
+  ctx.font='bold 26px sans-serif';ctx.fillStyle='#16334d';ctx.textAlign='center';
+  ctx.fillText('Significant in both  '+o.both+'     ·     Left only  '+o.left+'     ·     Right only  '+o.right+
+    '     ·     Neither  '+o.neither+'     ·     Untested  '+o.omitted,canvas.width/2,a.height+48,canvas.width-60);
+  return canvas;
+}
 function draw(panel,type){
+  if(type==='comparison')return drawPair(panel);
   const {geo,selected,result,view,status}=panel;
   const legend=view.legends[type],active=new Set(selected);
   const palette=new Map(legend.map(row=>[row.i,row.color]));
@@ -31,7 +47,7 @@ function draw(panel,type){
   ctx.scale(2,2);
   ctx.fillStyle='#ffffff';ctx.fillRect(0,0,width,height);
   ctx.fillStyle='#16334d';ctx.font='bold 16px sans-serif';
-  ctx.fillText((split?'Conditional Map · ':'')+lisaTitle(type,result,panel.weightsLabel),16,26,width-32);
+  ctx.fillText(panel.caption||((split?'Conditional Map · ':'')+lisaTitle(type,result,panel.weightsLabel)),16,26,width-32);
   ctx.fillStyle='#d6e0e7';ctx.fillRect(0,40,width,1);ctx.fillRect(194,41,1,height-74);
   ctx.font='13px sans-serif';
   legend.forEach(({color,label,n},i)=>{
@@ -87,9 +103,40 @@ export function lisaPng(panel,type){
   return new Promise((resolve,reject)=>draw(panel,type).toBlob(blob=>blob?resolve(blob):reject(Error('Could not encode PNG.'))));
 }
 
-export async function readLisaMap({id,map,output,page,category,cell,scope}){
+function readPair(panel,{output,page,category,rightCategory,overlap,cell,scope}){
+  if(cell!==undefined||scope!==undefined)throw Error('Invalid comparison filter');
+  const {left,right,type,summary,membership}=panel;
+  const {keys,selected,result}=left;
+  const describe=side=>({kind:side.result.kind,fields:side.result.fields,center:side.result.center,caption:side.caption});
+  const meta={...summary,left:{...summary.left,...describe(left)},right:{...summary.right,...describe(right)},
+    seed:result.seed,permutations:result.permutations,ranges:result.ranges,total:keys.length,selected:selected.length};
+  if(output==='png'){
+    if([page,category,rightCategory,overlap].some(v=>v!==undefined))throw Error('Invalid row options for PNG');
+    const canvas=drawPair(panel);
+    return {...meta,width:canvas.width,height:canvas.height,mimeType:'image/png',base64:canvas.toDataURL().split(',')[1]};
+  }
+  for(const [side,c] of [[left,category],[right,rightCategory]]){
+    if(c!==undefined&&!side.view.legends[type].some(v=>v.i===c))throw Error('Unknown comparison category');
+  }
+  const slots=membership.flatMap((group,i)=>(!overlap||group===overlap)&&
+    (category===undefined||left.view[type][i]===category)&&
+    (rightCategory===undefined||right.view[type][i]===rightCategory)?[i]:[]);
+  const pages=Math.max(1,Math.ceil(slots.length/100));
+  page??=0;
+  if(page>=pages)throw Error('Invalid result page');
+  const marked=new Set(selected);
+  const values=(side,i)=>comparisonValues(side,type,i);
+  return {...meta,page,pages,matches:slots.length,rows:slots.slice(page*100,page*100+100).map(i=>({
+    key:keys[i],selected:marked.has(i),overlap:membership[i],left:values(left,i),right:values(right,i)
+  }))};
+}
+
+export async function readLisaMap(args){
+  const {id,map,output,category,cell,scope}=args;
+  let {page}=args;
   const panel=panels.get(key(id,map));
   if(!panel)throw Error('Closed or hidden Local Moran map.');
+  if(map==='comparison')return readPair(panel,args);
   const {view,keys,result,selected,split}=panel;
   if(cell!==undefined&&(!Number.isInteger(cell)||!split?.groups[cell]))throw Error('Invalid conditional map cell');
   const legend=view.legends[map];
@@ -127,7 +174,7 @@ export async function exportLisaMap(panel,type,action,epoch){
     return navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
   }
   const image=await png;
-  const name=(panel.split?'Conditional ':'')+'LISA '+(type==='cluster'?'Cluster':'Significance')+' Map';
+  const name=type==='comparison'?'LISA Map Comparison':(panel.split?'Conditional ':'')+'LISA '+(type==='cluster'?'Cluster':'Significance')+' Map';
   if(window.study?.saveLisa){
     const bytes=new Uint8Array(await image.arrayBuffer());
     return action==='copy'?window.study.copyImage(bytes):window.study.saveLisa({bytes,epoch,name,extension:'png'});

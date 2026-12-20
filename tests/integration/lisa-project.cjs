@@ -1,4 +1,4 @@
-// Export self-contained GeoDa I Figures 16.2 and 16.15 with data but
+// Export self-contained GeoDa I Chapters 16 and 17 with data but
 // without precomputed LISA values. Both hosts re-run the saved recipe.
 const fs=require('node:fs');
 const path=require('node:path');

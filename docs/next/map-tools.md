@@ -124,7 +124,7 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 - `weights` 为空时使用一阶 Queen，`@rook` 使用一阶 Rook，也可填写当前工作区的权重名。`@knn` 另需 `neighborCount`、`metric`（euclidean、km 或 mi）和 `epsg`。自动计算限 1,000 行和 9,999 次置换。较大配置请在窗口确认后运行。
 - `geoda_view_update` 可使用 `cluster`、`significance`、`scatter` 控制可见面板，至少保留一个。用 `shape` 调整刷选形状，`status` 控制状态栏。`threshold` 是目标显著性水平，`correction` 取 alpha、fdr 或 bonferroni。返回的 `summary.cutoff` 为实际门槛。
 - `clusterColors` 从不显著、High-High、Low-Low、Low-High 到 High-Low 共 5 个十六进制颜色。`significanceColors` 从不显著起按显示顺序提供 7 个颜色，未显示的档位保留备用。
-- `geoda_lisa_map` 读取当前可见的单图或条件聚类图。以下两个请求分别读取 High-High 行和带图例的显著性图。行按源顺序分页，页码从零开始，每页最多 100 行。用行键和当前选区版本调用 `geoda_selection` 可联动选中。图片以 PNG 图像内容返回，工具不会写入本地文件或剪贴板。双统计量比较不提供该导出。
+- `geoda_lisa_map` 读取当前可见的单图或条件聚类图。以下两个请求分别读取 High-High 行和带图例的显著性图。行按源顺序分页，页码从零开始，每页最多 100 行。用行键和当前选区版本调用 `geoda_selection` 可联动选中。图片以 PNG 图像内容返回，工具不会写入本地文件或剪贴板。并排比较时使用下文的 `map:"comparison"`。
 
 ```json
 {"epoch":"7","id":"7/1","map":"cluster","output":"rows","category":1}
@@ -153,6 +153,24 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 ```
 
 行查询可选 `scope`，对应 **Select All** 的 `cores`、`neighbors`、`both`。从当前显著性门槛下的全部核心区出发，邻居排除核心区自身，合并时按行去重。工具先计算全图范围并返回 `scopeTotal`，再按格子和图例筛选并返回 `matches`，不会修改选区。双端[分组和框选记录](results/map141/conditional-moran.json)可用 `GEODA_LISA_MAP=conditional npm run test:maps` 单独核对。
+
+### 第 17 章　比较局部统计量
+
+在 Oaxaca 上调用 `geoda_view_open`，用左图原始率对照右图的 EB 标准化率。示例对应[图 17.10](https://lanselin.github.io/introbook_vol1/extensions-of-the-local-moran.html)。在界面切到 99,999 次置换后点击 **OK** 可复现书中人数。
+
+```json
+{"epoch":"7","kind":"lisa26","fields":["p_DIS20"],"compareKind":"ebLocal","compareField":"DIS20","compareSecond":"PTOT20","compareMap":"cluster"}
+```
+
+- `compareMap` 可取 cluster 或 significance。通过 `geoda_view_update` 只切换图种或显著性门槛时复用已有的置换结果。用 `compareKind:"none"` 退出比较。
+- `compareKind` 可取 lisa26（换变量）、medianLocal（medianAxes 选 legacy 或 separate）、gearyLocal、getis 和 getisStar（compareStandard 控制行标准化）。diffLocal 用 compareField 减 compareSecond，ebLocal 依次取事件数和人口。两侧共用权重、种子、分区数和置换次数。
+- `geoda_lisa_map` 读取下面的交叉表单元。category 取左图类别，rightCategory 取右图类别。overlap 可选 both、left、right、neither 或 omitted，分别对应两侧显著、仅左、仅右、两边均不显著和至少一边未检验。分类编号以各自图例为准。返回行按 key 对齐，含输入、z、lag、统计量、p 和类别。差值和 EB 值由 derived 返回。整张并排图使用 output 为 png，不带行筛选。
+
+```json
+{"epoch":"7","id":"7/1","map":"comparison","output":"rows","category":0,"rightCategory":1}
+```
+
+[双端局部统计量](results/map141/compare-lisa.json)及[变化记录](results/map141/compare-rates.json)分别对应 `GEODA_LISA_MAP=pair` 和 `GEODA_LISA_MAP=rates` 下的 `npm run test:maps`。两项可单独执行。
 
 ## 验证
 

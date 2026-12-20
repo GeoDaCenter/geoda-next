@@ -17,15 +17,20 @@ def write_zip(package, gallery, output):
         raise ValueError("Incomplete service worker manifest")
     extras = {"NYC.html": gallery, "Chicago.gda": package / "Chicago.gda",
               "tools.json": package / "tools.json", "offline.js": web / "offline.js"}
-    oaxaca = "Oaxaca-Local-Moran.gda"
-    example = ""
-    if "oaxacaSHA256" in record:
-        extras[oaxaca] = package / oaxaca
-        example = "在浏览器地址后加 ?example=local-moran 可打开教材图 16.2。项目文件位于 /Oaxaca-Local-Moran.gda。"
-    conditional = "Oaxaca-Conditional-Moran.gda"
-    if "conditionalSHA256" in record:
-        extras[conditional] = package / conditional
-        example += "\n用 ?example=conditional-moran 打开图 16.15，或下载 /Oaxaca-Conditional-Moran.gda。"
+    projects = {"Chicago.gda": record["chicagoSHA256"]}
+    examples = []
+    for filename, key, query, title in [
+        ("Local-Moran", "oaxaca", "local-moran", "图 16.2"),
+        ("Conditional-Moran", "conditional", "conditional-moran", "图 16.15"),
+        ("Compare-Moran", "comparison", "compare-moran", "第 17 章局部统计量对比"),
+        ("Compare-Rates", "rates", "compare-rates", "图 17.10"),
+    ]:
+        if key+"SHA256" in record:
+            name = f"Oaxaca-{filename}.gda"
+            extras[name] = package / name
+            projects[name] = record[key+"SHA256"]
+            examples.append(f"在地址后加 ?example={query} 打开{title}，或下载 /{name}。")
+    example = "\n".join(examples)
     if assets.keys() & extras.keys():
         raise ValueError("Duplicate Web resources")
     with zipfile.ZipFile(output, "x", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as bundle:
@@ -40,12 +45,8 @@ def write_zip(package, gallery, output):
         for name, path in extras.items():
             data = path.read_bytes()
             checks[name] = hashlib.sha256(data).hexdigest()
-            if name == conditional and checks[name] != record["conditionalSHA256"]:
-                raise ValueError("Wrong conditional Oaxaca project")
-            if name == oaxaca and checks[name] != record["oaxacaSHA256"]:
-                raise ValueError("Wrong Oaxaca project")
-            if name == "Chicago.gda" and checks[name] != record["chicagoSHA256"]:
-                raise ValueError("Wrong Chicago project")
+            if name in projects and checks[name] != projects[name]:
+                raise ValueError("Wrong project " + name)
             bundle.writestr("Web/" + name, data)
         bundle.writestr("web-files.json", json.dumps(checks, indent=2))
         bundle.write(package / "COPYING", "COPYING")

@@ -33,6 +33,8 @@
 
 ## 继续练习
 
+第 17 章的两个 Oaxaca 示例可在 **Sample Data** 菜单或 Web 地址的 `?example=compare-moran` 和 `?example=compare-rates` 打开。**Compare Cluster Maps** 选择右图，切换 **Significance Maps** 可比较显著性。点击 **Cross Table** 的格子后展开 **Inspect selected records** 查看原值、空间滞后及 p 值。**Save Both to Table** 另存两边的结果，**Save Image As** 保存带两套图例的 PNG。默认 999 次置换，书中示例使用 99,999 次。
+
 从桌面 **Help → Classroom Exercises** 或 Web **Sample Data → Classroom Exercises** 打开两卷 33 章练习册。按章节、方法或数据搜索。先动手，再展开核对结果。点击 **标记完成** 记录自评，重复点击撤销。进度只保存在当前浏览器的本地存储，换设备、文件路径、端口或清理站点数据后可能不可见。自评不会写入项目。
 
 教材原文和在线底图需要联网。默认可使用离线底图。选择在线主题后会按当前地图范围请求 OpenFreeMap 瓦片。项目重开时需重新确认联网。

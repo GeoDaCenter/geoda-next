@@ -1,10 +1,11 @@
 import React,{useEffect,useMemo,useState} from 'react';
-import {autoRestore,lisaDefaults,lisaMethods} from './view-state.cjs';
+import {autoRestore,lisaDefaults,lisaMethods,lisaComparisons as alternatives} from './view-state.cjs';
 import {registerLisaMap,exportLisaMap,lisaTitle,mapStatus} from './lisa-image.mjs';
 import {useSeed128} from './useSeed128.js';
 import {Box86} from './Box86.jsx';
 import {Sensitivity58} from './Sensitivity58.jsx';
 import {Connected54} from './Connected54.jsx';
+import {pairedCounts,overlapLabels} from './comparison46.mjs';
 import {Ranking46,Comparison46} from './Comparison46.jsx';
 import {Plot,style} from './Explore.jsx';
 import {layout} from './Connectivity22.jsx';
@@ -21,8 +22,7 @@ import commands from './commands.json';
 const format=v=>Number.isFinite(v)?String(Number(v.toPrecision(6))):'—';
 const mode=e=>e.shiftKey?'add':e.altKey?'subtract':e.metaKey||e.ctrlKey?'toggle':'replace';
 const matching=(ids,id)=>ids.flatMap((c,i)=>c===id?[i]:[]);
-const alternatives={lisa26:'Local Moran',medianLocal:'Median Local Moran',gearyLocal:'Local Geary',getis:'Local G',getisStar:'Local G*'};
-const methodNames={...alternatives,diffLocal:'Differential Local Moran',ebLocal:'EB Local Moran',
+const methodNames={...alternatives,
   localBi:'Bivariate Local Moran',gearyMulti:'Multivariate Local Geary'};
 function comparisonTitle({kind,fields}){
   return methodNames[kind]+' · '+fields.join(kind==='diffLocal'?' − ':kind==='ebLocal'?' / ':', ');
@@ -78,6 +78,14 @@ const css=`
 .lisa-root .lm-status{padding:5px 10px;font-size:11px;color:#415b6b;border-top:1px solid #d6dfe8;background:#f3f7fa;overflow-wrap:anywhere}
 .lisa-root .lm-canvas{flex:1;display:flex;min-width:0}
 .lisa-root .lm-canvas svg{min-width:0}
+.lisa-root .lm-pair{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:5px 10px;border-bottom:1px solid #d6e2e9;font-size:12px}
+.lisa-root .lm-pair button,.lisa-root .lm-pair select{font:inherit;padding:3px 6px;max-width:none;white-space:nowrap}
+.lisa-root .lm-pair button strong{color:#00756e;font-variant-numeric:tabular-nums}
+.lisa-root .lm-pair .actions{margin-left:auto;display:flex;gap:4px}
+.lisa-root .lm-pair-map .lm-body{align-items:stretch}
+.lisa-root .lm-pair-map .lm-body .lisa-legend{min-width:128px}
+.lisa-root .lm-pair-map .lm-body .lisa-legend button{font-size:11px}
+.lisa-root .lm-pair-map .lm-heading{min-height:32px}
 .lisa-root .lm-grid{display:flex;flex:1;min-width:0;flex-direction:column}
 .lisa-root .lm-grid .lisa-facets{min-height:0;grid-auto-rows:minmax(188px,1fr);padding:8px;gap:7px}
 .lisa-root .lm-grid .lisa-cell{background:#fff;overflow:hidden}
@@ -252,6 +260,30 @@ function MoranPanel({type,display,...props}){
   </div>;
 }
 
+function PairMap({type,panel}){
+  const {view,selected,onSelect,caption}=panel;
+  const tally={};
+  for(const slot of selected)tally[view[type][slot]]=(tally[view[type][slot]]||0)+1;
+  return <div className="lisa-panel lm-panel lm-pair-map" data-lisa-map={type}>
+    <div className="lm-heading"><h3 title={caption}>{caption}</h3></div>
+    <div className="lm-body">
+      <div className="lisa-legend">{view.legends[type].map(({i,label,color,n})=>
+        <button key={i} {...{['data-lisa-'+type]:i}} data-n={n} data-selected={tally[i]||0}
+          onClick={e=>onSelect(matching(view[type],i),mode(e))}>
+          <i style={{background:color}}/>{label} ({n}){tally[i]>0&&<strong>{tally[i]}</strong>}
+        </button>)}</div>
+      <div className="lm-canvas"><GeoMap {...panel} type={type}/></div>
+    </div>
+    {panel.status&&<div className="lm-status">{mapStatus(panel)}</div>}
+  </div>;
+}
+
+function pairSettings(right,type){
+  const {kind,fields,standard=true,medianAxes='legacy'}=right;
+  return {compareKind:kind,compareField:fields[0],compareMap:type,...(fields[1]?{compareSecond:fields[1]}:{}),
+    ...(kind==='medianLocal'?{medianAxes}:{}),...(['getis','getisStar'].includes(kind)?{compareStandard:standard}:{})};
+}
+
 function Panel({type,split,caption,...props}){
   if(props.display)return <MoranPanel {...props} type={type} split={split}/>;
   const {view,selected,onSelect}=props;
@@ -336,11 +368,16 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
   const [custom,setCustom]=useState(String(saved?.permutations??9999));
   const {seed,setSeed,ranges,setRanges,fixed,fix}=useSeed128();
   const [result,accept]=useState(initialResult??null);
-  const [other,compare]=useState(null),[comparison,chooseOther]=useState(uni?'gearyLocal':'lisa26');
+  const [other,compare]=useState(()=>initialResult?.paired?{...initialResult.paired,standard:saved?.compareStandard,medianAxes:saved?.medianAxes}:null);
+  const [pairType,setPairType]=useState(saved?.compareMap??'cluster');
+  const [pairAxes,setPairAxes]=useState(saved?.medianAxes??'legacy');
+  const [pairStandard,setPairStandard]=useState(saved?.compareStandard??true);
+  const [comparison,chooseOther]=useState(uni?'gearyLocal':'lisa26');
   const [sensitivity,showSensitivity]=useState(false);
   const [box,inspectBox]=useState(null);
   const [groups,setGroups]=useState(null);
   const [reference,referenceField]=useState('');
+  const [secondRef,setSecondRef]=useState('');
   const [rankFields,prepareRanks]=useState(null);
   const [cross,inspectQuantiles]=useState(false);
   const [binary,displayBinary]=useState(false),[focalOnly,limitRows]=useState(false);
@@ -358,7 +395,16 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
   const pendingAxes=React.useRef(initialResult?null:saved);
   const geo=useMemo(()=>layout(data.geometry),[data.geometry]);
   const cutoff=result?.inference[method];
-  const otherView=useMemo(()=>other&&screen(other,other.inference[method]),[other,method]);
+  const otherView=useMemo(()=>{
+    if(!other)return null;
+    const v=screen(other,other.inference[method]);
+    const palette=other.kind==='gearyLocal'?['#eeeeee','#cb181d','#fc8d59','#fee8c8','#67a9cf']:lisaDefaults.clusterColors;
+    for(const t of ['cluster','significance'])for(const row of v.legends[t]){
+      if(row.i>=0)row.color=t==='cluster'?palette[row.i]:lisaDefaults.significanceColors[row.i];
+      if(t==='cluster'&&row.i>0&&['getis','getisStar'].includes(other.kind))row.label=row.i===1?'High':'Low';
+    }
+    return v;
+  },[other,method]);
   const rawView=useMemo(()=>result&&screen(result,cutoff),[result,cutoff]);
   const ready=(join?ready29(kind,fields,options):kind==='gearyMulti'?fields.length>=2:fields.length===(['diffLocal','ebLocal','localBi'].includes(kind)?2:1))&&fields.every(field=>field in data.columns)&&
     (name===''||name==='@rook'||name==='@knn'||weightNames.includes(name));
@@ -379,16 +425,17 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
     }
     return {...rawView,legends};
   },[rawView,colors,uni]);
+  const paired=useMemo(()=>other&&view?pairedCounts(view,otherView,pairType):null,[other,view,otherView,pairType]);
   React.useLayoutEffect(()=>{
     if(!uni||!result)return;
     record?.(result.fields,{
       weights:name,permutations:result.permutations,seed:result.seed,ranges:result.ranges,
       ...(name==='@knn'?{neighborCount:knn.k,metric:knn.metric,epsg:knn.epsg}:{}),
-      threshold:result.inference.alpha,correction:method,shape,status,...visible,...split?.recipe,
+      threshold:result.inference.alpha,correction:method,shape,status,...visible,...split?.recipe,...(other?pairSettings(other,pairType):{}),
       clusterColors:colors.cluster,significanceColors:colors.significance
     },{cutoff,significant:view.cores.length,tested:result.inference.tested,counts:view.counts,cuts:view.cuts,
-       legends:view.legends,...(split?{conditional:cellSummary(split,view)}:{})});
-  },[uni,result,name,knn,method,shape,status,visible,view,colors,split]);
+       legends:view.legends,...(paired?{comparison:paired.summary}:{}),...(split?{conditional:cellSummary(split,view)}:{})});
+  },[uni,result,name,knn,method,shape,status,visible,view,colors,split,paired,other,pairType]);
   useEffect(()=>{
     if(!saved)return;
     fix(true);setSeed(String(saved.seed));setRanges(String(saved.ranges));
@@ -410,12 +457,16 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
   function show(s){
     if(s==='Compare Cluster Maps'){
       referenceField(other?.fields[0]||fields[0]);
+      setSecondRef(other?.fields[1]||'');
+      setPairAxes(other?.medianAxes??(separate?'separate':'legacy'));
+      setPairStandard(other?.standard??standard);
       chooseOther(other?.kind||(uni?'gearyLocal':'lisa26'));
     }
     open(s);warn('');
   }
   function reset(keepAxes=false){
     if(uni&&result)record?.(null,null);
+    if(keepAxes&&other)pendingAxes.current={...split?.recipe,...pairSettings(other,pairType)};
     inspectBox(null);showSensitivity(false);setGroups(null);accept(null);compare(null);
     if(!keepAxes){condition(null);pendingAxes.current=null}
     show('');
@@ -441,8 +492,10 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       const partition=split??await lisaPartition(config??pendingAxes.current,run);
       const next=await request('lisa',{...(join?options:{}),kind,fields,seed:value,ranges:config?.ranges??Number(ranges),permutations:n,alpha:config?.threshold??.05,
         standard,medianAxes:separate?'separate':'legacy'});
+      const settings=other?pairSettings(other,pairType):(config??pendingAxes.current);
+      const right=settings?.compareKind?await computeRight(next,settings):null;
       pendingAxes.current=null;
-      inspectBox(null);setGroups(null);compare(null);accept(next);adjust(config?.correction??'alpha');input(String(config?.threshold??.05));condition(partition);
+      inspectBox(null);setGroups(null);compare(right);accept(next);adjust(config?.correction??'alpha');input(String(config?.threshold??.05));condition(partition);
     });
   }
   function classifyBox(method){
@@ -451,14 +504,22 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       compare(null);condition(null);showSensitivity(false);setGroups(null);inspectBox(next);
     });
   }
+  async function computeRight(base,{compareKind,compareField,compareSecond,medianAxes='legacy',compareStandard=true}){
+    const {seed,ranges,permutations,inference}=base;
+    const refs=compareKind==='localBi'?fields.slice().reverse():['ebLocal','diffLocal'].includes(compareKind)?
+      [compareField,compareSecond]:[compareField];
+    const next=await request('lisa',{kind:compareKind,fields:refs,seed,ranges,permutations,
+      alpha:inference.alpha,standard:compareStandard,medianAxes});
+    return {...next,medianAxes,standard:compareStandard};
+  }
   function launchComparison(){
     if(!result||!methodNames[kind]||!reference)return;
     execute(async()=>{
-      const {seed,ranges,permutations,inference}=result;
-      if(comparison!=='localBi'&&comparison===kind&&reference===fields[0])throw Error('Choose a different variable or statistic.');
-      const refs=comparison==='localBi'?fields.slice().reverse():[reference];
-      const next=await request('lisa',{kind:comparison,fields:refs,seed,ranges,permutations,
-        alpha:inference.alpha,standard,medianAxes:separate?'separate':'legacy'});
+      if(['diffLocal','ebLocal'].includes(comparison)&&(!secondRef||secondRef===reference))
+        throw Error('Choose two distinct numeric fields.');
+      if(comparison!=='localBi'&&comparison===kind&&reference===fields[0]&&(!fields[1]||fields[1]===secondRef))throw Error('Choose a different variable or statistic.');
+      const next=await computeRight(result,{compareKind:comparison,compareField:reference,compareSecond:secondRef,
+        medianAxes:pairAxes,compareStandard:pairStandard});
       inspectBox(null);setGroups(null);compare(next);
     });
   }
@@ -522,6 +583,22 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
     });
   }
   const mapProps={geo,result,view,keys:data.keys,selected,onSelect,onPreview,onCancel,shape,setShape};
+  const pair=paired&&{...paired,type:pairType,
+    left:{...mapProps,status,columns:data.columns,caption:comparisonTitle(result)+' · '+titles[pairType]},
+    right:{...mapProps,status,columns:data.columns,view:otherView,result:other,caption:comparisonTitle(other)+' · '+titles[pairType]+
+      (other.kind==='medianLocal'?(other.medianAxes==='separate'?' · Separate medians':' · Shared median'):
+        ['getis','getisStar'].includes(other.kind)?(other.standard?' · Row-standardized':' · Binary'):'')}};
+  React.useLayoutEffect(()=>{
+    if(uni&&pair)return registerLisaMap(display.id,'comparison',pair);
+  });
+  function exportPair(action){
+    exportLisaMap(pair,'comparison',action,epoch).catch(e=>warn(e.message));
+  }
+  function savePair(){
+    const side=(r,v,prefix)=>outputs(r,v).map(item=>({...item,
+      label:prefix+' · '+item.label,field:prefix+'_'+item.field}));
+    savePopup([...side(result,view,'Left'),...side(other,otherView,'Right')]);
+  }
   const filters=result&&<>
     <label>Significance Filter<select id="lisa26-filter" value={method==='alpha'&&levels.includes(cutoff)?cutoff:'custom'}
         onChange={e=>e.target.value==='custom'?show('Custom Inference'):filter(e.target.value)}>
@@ -588,6 +665,21 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       {join&&<div data-lisa-sites="">{result.sites} focal locations · binary weights · locations with zero joins are not tested</div>}
       {result.center&&<div data-lisa-center="">Median {format(result.center.z)} · Lag median {format(result.center.lag)} · Quadrant cutoffs {result.center.reference.map(format).join(' / ')}</div>}
     </div>
+    {pair&&<div className="lm-pair">
+      <select aria-label="Compare maps" value={pairType} onChange={e=>setPairType(e.target.value)}>
+        <option value="cluster">Cluster Maps</option><option value="significance">Significance Maps</option>
+      </select>
+      <span>Significant</span>
+      {Object.entries(overlapLabels).map(([key,label])=>
+        (key!=='omitted'||pair.slots[key].length>0)&&<button key={key} data-overlap={key}
+          disabled={!pair.slots[key].length||busy} onClick={e=>onSelect(pair.slots[key],mode(e))}>
+          {label} <strong>{pair.slots[key].length}</strong></button>)}
+      {uni&&<div className="actions">
+        <button onClick={savePair}>Save Both to Table…</button>
+        <button onClick={()=>exportPair('copy')}>Copy Image</button>
+        <button onClick={()=>exportPair('save')}>Save Image As…</button>
+      </div>}
+    </div>}
     {cutoff<view.floor&&<span className="lisa-warn">The smallest possible p-value is {view.floor}. Increase the permutation count to test this cutoff.</span>}
     {box?<Box86 {...mapProps} {...{Panel,box,request,execute}} raw={data.columns[result.fields[0]]}
       busy={busy||!!popup} change={classifyBox} close={()=>inspectBox(null)}/>:
@@ -595,11 +687,11 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       key={JSON.stringify([result.fields,result.seed,result.permutations,result.ranges,result.breaks,result.noColocation,name,knn])}
       {...mapProps} {...{run,name,weightNames,knn,execute}} disabled={busy||!!popup} Panel={Panel}/>:
     <div className={'lisa-work'+(popup==='Cluster Intersections'?' has-cross':'')}>
-      {other?<><Panel type="cluster" caption={comparisonTitle(result)} {...mapProps}/>
-        <Panel type="cluster" caption={comparisonTitle(other)} {...mapProps} view={otherView} result={other}/>
+      {other?<><PairMap type={pairType} panel={pair.left}/>
+        <PairMap type={pairType} panel={pair.right}/>
         {popup==='Cluster Intersections'&&<fieldset className="lisa-popup" role="dialog" aria-label={popup}>
           <div className="xp-row"><h3>{popup}</h3><button id="lisa26-done" onClick={()=>show('')}>Close</button></div>
-          <Comparison46 {...{selected,onSelect}} a={view} b={otherView}
+          <Comparison46 pair={uni?pair:null} type={pairType} {...{selected,onSelect}} a={view} b={otherView}
             leftTitle={comparisonTitle(result)} rightTitle={comparisonTitle(other)}/>
         </fieldset>}
       </>:<>
@@ -638,10 +730,21 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
           {Object.entries(alternatives).map(([v,title])=><option key={v} value={v}>{title}</option>)}
         </select></label>
         {comparison==='localBi'?<small>{fields[1]} with spatial lag of {fields[0]}</small>:
-        <label>Variable <select id="lisa50-reference" value={reference} onChange={e=>referenceField(e.target.value)}>
+        <label>{comparison==='ebLocal'?'Events':comparison==='diffLocal'?'Time 1':'Variable'} <select id="lisa50-reference" value={reference} onChange={e=>referenceField(e.target.value)}>
           {columns.map(f=><option key={f}>{f}</option>)}
         </select></label>}
-        <button id="lisa46-go" className="lisa-main" onClick={launchComparison}>Compare</button>
+        {['ebLocal','diffLocal'].includes(comparison)&&<label>{comparison==='ebLocal'?'Population':'Subtract time 2'}
+          <select id="lisa-compare-second" value={secondRef} onChange={e=>setSecondRef(e.target.value)}>
+            <option value="">Choose field…</option>
+            {columns.map(f=><option key={f} disabled={f===reference}>{f}</option>)}
+          </select>
+        </label>}
+        {comparison==='medianLocal'&&<label>Quadrant axes <select value={pairAxes} onChange={e=>setPairAxes(e.target.value)}>
+          <option value="legacy">Shared X median</option><option value="separate">Separate medians</option>
+        </select></label>}
+        {['getis','getisStar'].includes(comparison)&&<label><input type="checkbox" checked={pairStandard}
+          onChange={e=>setPairStandard(e.target.checked)}/>Row-standardized weights</label>}
+        <button id="lisa46-go" className="lisa-main" disabled={['ebLocal','diffLocal'].includes(comparison)&&(!secondRef||secondRef===reference)} onClick={launchComparison}>Compare</button>
         <small>Uses matching neighbors, seed, CPU ranges and permutation count. G and G* require nonnegative values.
           {kind==='diffLocal'&&' Compare the change with either original period. High and low changes are relative to the mean change.'}
           {kind==='ebLocal'&&' Choose a crude rate to compare against the standardized rate.'}</small>

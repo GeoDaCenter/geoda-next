@@ -3,12 +3,16 @@ const {checkedViews}=require('./view-state.cjs');
 const examples=[
   {id:'local-moran',label:'Oaxaca · Local Moran (Fig. 16.2)',file:'Oaxaca-Local-Moran.gda'},
   {id:'conditional-moran',label:'Oaxaca · Conditional Cluster Map (Fig. 16.15)',file:'Oaxaca-Conditional-Moran.gda',
-    options:{horizontalField:'p_PIND10',hm:'geojenks',hk:2,significance:false}}
+    options:{horizontalField:'p_PIND10',hm:'geojenks',hk:2,significance:false}},
+  {id:'compare-moran',label:'Oaxaca · Compare Local Statistics (Ch. 17)',file:'Oaxaca-Compare-Moran.gda',
+    options:{compareKind:'medianLocal',compareMap:'significance'}},
+  {id:'compare-rates',label:'Oaxaca · Raw and EB Rates (Fig. 17.10)',file:'Oaxaca-Compare-Rates.gda',
+    field:'p_DIS20',options:{compareKind:'ebLocal',compareField:'DIS20',compareSecond:'PTOT20'}}
 ];
 const find=id=>examples.find(item=>item.id===id);
 const sample='Oaxaca';
 function views(example){
-  return checkedViews([{kind:'lisa26',fields:['p_PHA10'],
+  return checkedViews([{kind:'lisa26',fields:[example.field??'p_PHA10'],
     options:{weights:'',seed:123456789,ranges:6,permutations:999,threshold:.05,...example.options},
     rect:{x:24,y:134,width:1090,height:688}}]);
 }

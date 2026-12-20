@@ -19,16 +19,38 @@ export function rankTests({p,inference}){
 
 // A common observation universe is required. Exclude isolates and undefined
 // data instead of silently counting them as nonsignificant.
-export function classTable(a,b) {
-  const left=a.legends.cluster.filter(x=>x.i>=0);
-  const right=b.legends.cluster.filter(x=>x.i>=0);
-  if(a.cluster.length!==b.cluster.length)throw Error('Cluster maps use different samples.');
+export function classTable(a,b,type='cluster') {
+  const left=a.legends[type].filter(x=>x.i>=0);
+  const right=b.legends[type].filter(x=>x.i>=0);
+  if(a[type].length!==b[type].length)throw Error('Cluster maps use different samples.');
   const cells=left.map(()=>right.map(()=>[]));
   let omitted=0;
-  a.cluster.forEach((x,i)=>{
-    const y=b.cluster[i];
+  a[type].forEach((x,i)=>{
+    const y=b[type][i];
     if(x<0||y<0)omitted++;
     else cells[x][y].push(i);
   });
   return {cells,omitted,left,right};
+}
+
+export function comparisonValues(side,type,i){
+  const {view,result,columns}=side;
+  return {category:view[type][i],cluster:view.cluster[i],p:result.p[i],local:result.local[i],
+    z:result.z[i],lag:result.lag[i],inputs:result.fields.map(f=>columns[f][i]),
+    ...(result.extra?.length?{derived:result.extra[0].values[i]}:{})};
+}
+
+export const overlapLabels={both:'Both',left:'Left only',right:'Right only',neither:'Neither',omitted:'Untested'};
+export function pairedCounts(a,b,type){
+  const {cells}=classTable(a,b,type);
+  const slots=Object.fromEntries(Object.keys(overlapLabels).map(k=>[k,[]]));
+  const membership=a.cluster.map((x,i)=>{
+    const y=b.cluster[i];
+    const group=x<0||y<0?'omitted':x?(y?'both':'left'):(y?'right':'neither');
+    slots[group].push(i);
+    return group;
+  });
+  const overlap=Object.fromEntries(Object.entries(slots).map(([k,list])=>[k,list.length]));
+  return {membership,slots,summary:{type,overlap,counts:cells.map(row=>row.map(c=>c.length)),
+    left:{legend:a.legends[type],cutoff:a.cutoff},right:{legend:b.legends[type],cutoff:b.cutoff}}};
 }

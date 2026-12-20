@@ -35,6 +35,37 @@ const workspace={epoch:'7',rows:20,theme:{columns:['a','b','c'],time:{index:1,
 import {lisaPartition} from '../../apps/shared/lisa26.mjs';
 import {registerLisaMap,readLisaMap} from '../../apps/shared/lisa-image.mjs';
 
+import {pairedCounts} from '../../apps/shared/comparison46.mjs';
+
+test('paired Local Moran validates two inputs, edits dependencies and discards inactive settings',()=>{
+  const raw=buildView({kind:'lisa26',fields:['a']},null,workspace);
+  const rates=buildView({compareKind:'ebLocal',compareField:'b',compareSecond:'c'},raw,workspace);
+  assert.deepEqual(checkedViews([rates]),[rates]);
+  assert.deepEqual(viewFields(rates),['a','b','c']);
+  assert.throws(()=>editViews([rates],{variable:{action:'drop',field:'c'}}),/linked windows/);
+  const [renamed]=editViews([rates],{variable:{action:'set',field:'c',name:'base',format:{kind:'number'}}});
+  assert.equal(renamed.options.compareSecond,'base');
+  assert.deepEqual(buildView({compareKind:'none'},rates,workspace),raw);
+  const geary=buildView({compareKind:'gearyLocal'},rates,workspace);
+  assert(!('compareSecond' in geary.options));
+  for(const args of [{compareKind:'ebLocal'},{compareKind:'diffLocal',compareSecond:'a'},
+    {compareKind:'lisa26'},{compareKind:'getis',medianAxes:'separate'},
+    {compareKind:'medianLocal',compareStandard:false},{compareKind:'gearyLocal',compareField:'bad'},
+    {compareKind:'medianLocal',compareMap:'both'},{compareSecond:'b'}]){
+    assert.throws(()=>buildView(args,raw,workspace));
+  }
+});
+
+test('paired Local Moran distinguishes omitted rows from neither and builds a significance cross table',()=>{
+  const view=(cluster,significance)=>({cluster,significance,cutoff:.05,
+    legends:{significance:[0,1,2,-1,-2].map(i=>({i}))}});
+  const a=view([4,2,0,0,-1,0],[1,2,0,0,-1,0]),b=view([1,0,1,0,1,-2],[2,0,1,0,2,-2]);
+  const {summary,membership}=pairedCounts(a,b,'significance');
+  assert.deepEqual(membership,['both','left','right','neither','omitted','omitted']);
+  assert.deepEqual(summary.counts,[[1,1,0],[0,0,1],[1,0,0]]);
+  assert.equal(summary.overlap.omitted,2);
+});
+
 test('conditional Local Moran retains both axes through project edits and clears both together',()=>{
   const view=buildView({kind:'lisa26',fields:['a'],horizontalField:'b',verticalField:'c',
     hm:'geojenks',hk:2,vm:'geoequal',vk:4},null,workspace);

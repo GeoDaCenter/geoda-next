@@ -18,6 +18,14 @@ const assert=require("node:assert/strict");
 const dir=process.env.GEODA_RESULTS;
 const native=require(dir+"/native-visit141.json");
 assert.deepEqual(native,require(dir+"/web-visit141.json"));
+if(process.env.GEODA_LISA_MAP==="rates"){
+  console.log("PASS raw and EB rates, selected records and differential Local Moran");
+  process.exit(0);
+}
+if(process.env.GEODA_LISA_MAP==="pair"){
+  console.log("PASS paired Local Moran, Median, Geary and Gi* with keyed table results");
+  process.exit(0);
+}
 if(process.env.GEODA_LISA_MAP==="scope"){
   console.log("PASS Conditional map at 99999 permutations and Local Moran selection scopes");
   process.exit(0);
