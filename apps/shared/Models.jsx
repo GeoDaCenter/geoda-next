@@ -94,6 +94,7 @@ function tableData(keys, r) {
     : reduced ? ['Key', 'Reduced prediction', 'Structural residual', 'Pred. error', 'Structural prediction']
     : ['Key', 'Predicted', 'Residual', ...(r.pred_error ? ['Pred. error'] : [])];
   const extra = [
+    ['Regression region',r.regionalization?.labels],
     ...(r.equations?.slice(1).flatMap(v=>[[v.y+' prediction',v.fitted],[v.y+' residual',v.residuals]])||[]),
     ['Filtered error', r.e_filtered], ['Class', r.classification], ['Generalized residual', r.generalized],
     ['Linear predictor', r.xb], ['Within prediction', r.within_predy],
@@ -200,12 +201,11 @@ function report(name, config, r) {
         'Variable',
         'Coefficient',
         'Std.Error',
-        statisticLabel(model),
+        statisticLabel(r.search?.estimator || (r.regionalization?'ols':model)),
         'Probability',
       ].join('\t')
     );
     r.names.forEach((v, i) => lines.push([v, r.beta[i], r.se[i], r.stat[i], r.p[i]].join('\t')));
-    lines.push('', 'REGRESSION DIAGNOSTICS', ['Test', 'Value', 'DF', 'Statistic', 'Probability'].join('\t'));
     if (r.equations) {
       lines.push('ERROR CORRELATIONS', ['Outcome','Variance','Lambda',...r.equations.map(e=>e.y)].join('\t'));
       r.equations.forEach((e,i)=>lines.push([e.y,e.sigma2,r.lambda?.[i],...r.corr[i]].join('\t')));
@@ -214,6 +214,10 @@ function report(name, config, r) {
       lines.push('SPATIAL IMPACTS · '+r.impacts.method,'Variable\tDirect\tIndirect\tTotal');
       r.impacts.rows.forEach(v=>lines.push([v.name,v.direct,v.indirect,v.total].join('\t')));
     }
+    if (r.search) lines.push('Selected model  '+r.search.selected,'Selection trace  '+JSON.stringify(r.search.steps));
+    if (r.regionalization) lines.push('Regional cuts  '+JSON.stringify(r.regionalization.cuts));
+    if (r.marginal) lines.push('Marginal effects  '+JSON.stringify(r.marginal));
+    lines.push('', 'REGRESSION DIAGNOSTICS', ['Test', 'Value', 'DF', 'Statistic', 'Probability'].join('\t'));
     r.diagnostics.forEach((d) => lines.push([d.name, d.value, d.df, d.stat, d.p].join('\t')));
   }
   download(model + '-report.txt', lines.join('\n') + '\n');
@@ -271,6 +275,18 @@ function Probability({ value }) {
 function RegressionTables({ result: r }) {
   return (
     <>
+      {r.search && <>
+        <h3>Selected model · {r.search.selected} · p = {r.search.p_value}</h3>
+        <section className="md-scroll"><table id="model-search">
+          <thead><tr><th>Candidate</th><th>Residual SS</th><th>Coefficient probabilities</th></tr></thead>
+          <tbody>{r.search.steps.map(s=><tr key={s.model}><td>{s.model}</td><td>{fmt(s.sse)}</td>
+            <td>{s.parameters.map((v,i)=>v+' '+fmt(s.p[i])).join(' · ')}</td></tr>)}</tbody></table>
+          {r.search.steps.map(s=><details key={s.model}><summary>{s.model} diagnostics</summary>
+            {s.diagnostics.map(d=><p key={d.id}>{d.name} · {fmt(d.stat)} · p = {fmt(d.p)}</p>)}
+            {s.warnings?.map(v=><p key={v}>{v}</p>)}</details>)}
+        </section></>}
+      {r.regionalization && <><h3>Regional cuts</h3>{r.regionalization.cuts.map((c,i)=>
+        <p key={i}>{i+2} regions · Residual SS {fmt(c.sse)}</p>)}</>}
       <section className="md-scroll">
         <table id="model-coefficients">
           <thead>
@@ -278,7 +294,7 @@ function RegressionTables({ result: r }) {
               <th>Variable</th>
               <th>Coefficient</th>
               <th>Std. Error</th>
-              <th>{statisticLabel(r.model)}</th>
+              <th>{statisticLabel(r.search?.estimator || (r.regionalization?'ols':r.model))}</th>
               <th>Probability</th>
             </tr>
           </thead>
@@ -918,6 +934,11 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
   const gmm = Object.hasOwn(gmmModels, model);
   const iv = ['tsls','gm_lag','gm_sdm'].includes(model);
   const durbin = ['sdm','sdem','gm_sdm','gns'].includes(model);
+  const searching=model.startsWith('stge_')||model.startsWith('gets_');
+  const skater=model==='skater_reg';
+  const [threshold,setThreshold]=useState('0.01');
+  const [regions,setRegions]=useState('3');
+  const [quorum,setQuorum]=useState('10');
   const system = model==='three_sls' || model==='sur' || model.startsWith('sur_');
   const systemIV = ['three_sls','sur_lag_iv'].includes(model);
   const newEquation=()=>({y:'',x:[],yend:[],q:[]});
@@ -953,7 +974,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
   const [spatialTests,setSpatialTests]=useState(false);
   const [scalem,setScalem]=useState('phimean');
   const linearCov = ['ols','slx'].includes(model) && !regimes;
-  const needsGraph = (model==='probit' && spatialTests) || (advanced ? model.startsWith('sur_') || model==="gmm_error"  || spatialPanel || durbin || (panel && (spatialTests || panelWX)) : model !== 'tsls' || ak);
+  const needsGraph = (model==='probit' && spatialTests) || (advanced ? searching || skater || model.startsWith('sur_') || model==="gmm_error"  || spatialPanel || durbin || (panel && (spatialTests || panelWX)) : model !== 'tsls' || ak);
   const baseOptions = panel ? {time, ...(randomGmm && {full_weights:fullWeights}), ...(pooledGmm && {max_iter:Number(updates)}), ...(suffix ? {key_time_suffix:true} : {unit})}
     : model === 'nslx' ? {coords, neighbors:Number(neighbors), transform, slx_vars:x.map(name => !unlagged.includes(name))}
     : model === 'slx' ? {
@@ -968,6 +989,8 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
   const options = !advanced && regimes ? {...baseOptions, regimes,
     ...(mixed && {constant_regi:shared.includes('CONSTANT')?'one':'many',
       cols2regi:x.map(v=>!shared.includes(v)),...(model==='ols' && {regime_err_sep:groupVariance})})} : {
+    ...(searching && {p_value:Number(threshold),w_lags:instrumentOrder}),
+    ...(skater && {quorum:Number(quorum),n_clusters:Number(regions)}),
     ...(system && {equations, ...(systemIV && {yend,q}), ...(model==='sur' && {iter:iterate})}),
     ...(model==='gmm_error' && {estimator,add_wy:includeWy,yend,q}),
     ...baseOptions,
@@ -1016,11 +1039,12 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
     setModel(next);
     if (reg && model !== next) {
       setYend([]);
+      setInstrumentOrder(next.startsWith('stge_')||next.startsWith('gets_')?2:1);
       setQ([]);
       setRegimes('');
       setUnlagged([]);
       setAdjustVariance(false);
-      setRobust(''); setAk(false); setUpdates(1); setFullWeights(false); setSpatialTests(false); setScalem('phimean'); setTimeEffects(false); setPanelWX(false); setHausman(false); setMixed(false); setShared([]); setGroupVariance(false); setEstimator('het'); setIncludeWy(false); setEquations([newEquation()]); setIterate(false); setImpacts(['sdm','gm_sdm','gns'].includes(next) ? 'simple' : 'none');
+      setRobust(''); setAk(false); setUpdates(1); setFullWeights(false); setSpatialTests(false); setScalem('phimean'); setTimeEffects(false); setPanelWX(false); setHausman(false); setMixed(false); setShared([]); setGroupVariance(false); setEstimator('het'); setIncludeWy(false); setEquations([newEquation()]); setIterate(false); setThreshold('0.01'); setRegions('3'); setQuorum('10'); setImpacts(['sdm','gm_sdm','gns'].includes(next) ? 'simple' : 'none');
       setLagQ(true);
     }
     if (reg && !['ols', 'tsls'].includes(next) && weights === 'none') setWeights(data.hasWeights ? 'active' : 'queen');
@@ -1038,7 +1062,7 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
     setInstrumentOrder(1);
     setLagQ(true);
     setAdjustVariance(false);
-    setRobust(''); setAk(false); setUpdates(1); setFullWeights(false); setSpatialTests(false); setScalem('phimean'); setTimeEffects(false); setPanelWX(false); setHausman(false); setMixed(false); setShared([]); setGroupVariance(false); setEstimator('het'); setIncludeWy(false); setEquations([newEquation()]); setIterate(false); setImpacts('none'); setKernel({x:'',y:'',bandwidth:''});
+    setRobust(''); setAk(false); setUpdates(1); setFullWeights(false); setSpatialTests(false); setScalem('phimean'); setTimeEffects(false); setPanelWX(false); setHausman(false); setMixed(false); setShared([]); setGroupVariance(false); setEstimator('het'); setIncludeWy(false); setEquations([newEquation()]); setIterate(false); setThreshold('0.01'); setRegions('3'); setQuorum('10'); setImpacts('none'); setKernel({x:'',y:'',bandwidth:''});
     resetPicker(n=>n+1);
     setY(startY);
     setK(kind === 'ward' ? 2 : median&&sdoh?8:'');
@@ -1305,7 +1329,15 @@ export function Models({ view, record, kind, data, onSpatial, selected, onSelect
                       {['none','simple','full','power'].map(m=><option key={m}>{m}</option>)}
                     </select>
                   </label>}
-                  {(model === 'slx' || spatialIV) && <label>
+                  {searching && <label>Significance level
+                    <input id="model-threshold" type="number" required step="any" min="0" max="1"
+                      value={threshold} onChange={e=>setThreshold(e.target.value)}/></label>}
+                  {skater && <>
+                    <label>Regions<input id="model-regions" type="number" min="2" max="32" required value={regions} onChange={e=>setRegions(e.target.value)}/></label>
+                    <label>Minimum rows per region<input type="number" min={x.length+2} required value={quorum} onChange={e=>setQuorum(e.target.value)}/></label>
+                    <p>Tree distances use the covariates in their original units. Cuts minimize regional OLS residual sums of squares.</p>
+                  </>}
+                  {(model === 'slx' || spatialIV || searching) && <label>
                     {model === 'slx' ? 'Covariate lag order' : 'Instrument lag order'}
                     <select id="model-lags" value={model === 'slx' ? slxOrder : instrumentOrder}
                       onChange={e => (model === 'slx' ? setSlxOrder : setInstrumentOrder)(Number(e.target.value))}>

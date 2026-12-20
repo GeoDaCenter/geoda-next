@@ -6,6 +6,7 @@ pub(super) mod durbin;
 mod nonlinear;
 mod panel;
 mod regimes;
+mod search;
 mod systems;
 
 pub(super) fn supports(name: &str) -> bool {
@@ -14,6 +15,7 @@ pub(super) fn supports(name: &str) -> bool {
         "gmm_error" | "probit" | "nslx" | "panel_pool" | "panel_fe" | "panel_re"
     ) || panel::is_spatial(name)
         || systems::supports(name)
+        || search::supports(name)
 }
 
 pub(super) fn run(
@@ -32,6 +34,16 @@ pub(super) fn run(
     let obj = options
         .as_object_mut()
         .ok_or("Regression options must be an object")?;
+    if search::supports(model) {
+        return search::fit(
+            ds,
+            w.ok_or("Search requires spatial weights")?,
+            model,
+            y,
+            x,
+            options,
+        );
+    }
     if systems::supports(model) {
         return systems::fit(ds, w, model, y, x, options);
     }

@@ -170,6 +170,26 @@ def grid(sp, path):
         yield key,model(m,'rook' if 'w' in args else 'none',**opts),expected
 
 
+    from spreg.skater_reg import Skater_reg
+    from spreg.ols import BaseOLS
+    for response in ('y','end','z'):
+        for algorithm in ['stge_classic','stge_kb','stge_pre','gets_sdm','gets_gns']:
+            selected,fit=getattr(sp.spsearch,algorithm)(d[response][:,None],x,w,p_value=0.05,finmod=True,mprint=False)
+            assert fit is not False,selected
+            selected={'LAGr':'LAG','ERRORr':'ERROR','LAG_BR':'LAG','ERROR_Br':'ERROR',
+                      'LAG_Nr':'LAG','ERROR_Nr':'ERROR','SLX-Err':'SLX-ERR'}.get(selected,selected)
+            print(algorithm, response, selected)
+            yield algorithm+'_'+response,model(algorithm,y=response,p_value=0.05),dict(
+                selection=SEARCH.index(selected),beta=fit.betas.ravel(),se=fit.std_err,
+                residuals=fit.u.ravel())
+    reg=Skater_reg().fit(3,w,data=x,data_reg=dict(reg=BaseOLS,y=y,x=x),quorum=10,trace=True)
+    yield 'skater_reg',model('skater_reg',n_clusters=3,quorum=10),dict(
+        regions=reg.current_labels_,cuts=[part.score for _,part in reg._trace[1:]])
+
+
+SEARCH=['OLS','LAG','ERROR','SARSAR','SLX','SDM','SLX-ERR','GNS']
+
+
 def panels(sp,path):
     from spreg import panel
     from regression_phase5 import PANELS
@@ -215,6 +235,11 @@ def panels(sp,path):
 
 
 def normalize(out):
+    if 'search' in out:
+        out['selection']=SEARCH.index(out['search']['selected'])
+    if 'regionalization' in out:
+        out['regions']=out['regionalization']['labels']
+        out['cuts']=[v['sse'] for v in out['regionalization']['cuts']]
     if 'equations' in out:
         out['errors']=[r['residuals'] for r in out['equations']]
     if 'marginal' in out:
@@ -257,6 +282,7 @@ def main():
                 close(metrics,key+'/'+field,actual[field.removeprefix('score_')],value,**tol)
             cases[key]=dict(sample=sample,spec=spec,expected={k:np.asarray(v).tolist() for k,v in ref.items()})
     count=sum(v['count'] for v in metrics.values())
+    assert (len(cases),count)==(57,5298), (len(cases),count)
     print('PASS',len(cases),'cases',count,'values',origin)
     if args.report:
         args.report.write_text(json.dumps(dict(source=origin,metrics=metrics),indent=2)+'\n')

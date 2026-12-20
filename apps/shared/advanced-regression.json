@@ -20,5 +20,11 @@
   "three_sls": "Three-stage least squares",
   "sur_lag_iv": "SUR · Spatial lag IV",
   "sur_error_gm": "SUR · Spatial error GM",
-  "sur_error_ml": "SUR · Spatial error ML"
+  "sur_error_ml": "SUR · Spatial error ML",
+  "stge_classic": "Model search · STGE Classic",
+  "stge_kb": "Model search · STGE KB",
+  "stge_pre": "Model search · STGE Pre",
+  "gets_sdm": "Model search · GETS SDM",
+  "gets_gns": "Model search · GETS GNS",
+  "skater_reg": "SKATER · Regression regions"
 }
