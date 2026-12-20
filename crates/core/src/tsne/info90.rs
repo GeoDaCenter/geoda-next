@@ -11,13 +11,15 @@ fn entropy(p: &[f64], log: &scalar::Log) -> f64 {
         .sum::<f64>()
 }
 
-fn distribution(p: &[f64], exp: &scalar::Exp, log: &scalar::Log) -> Value {
+// Entropy is nonnegative. The optimizer's scalar approximation is only
+// defined for nonpositive exponential arguments.
+fn distribution(p: &[f64], log: &scalar::Log) -> Value {
     let h = entropy(p, log);
     json!({"nats":h,"bits":h/std::f64::consts::LN_2,
-           "power":exp.eval(h*std::f64::consts::LN_2),"effective":exp.eval(h)})
+           "power":libm::exp(h*std::f64::consts::LN_2),"effective":libm::exp(h)})
 }
 
-fn examples(exp: &scalar::Exp, log: &scalar::Log) -> Value {
+fn examples(log: &scalar::Log) -> Value {
     let probs = [
         [0.25; 4],
         [0.125, 0.125, 0.25, 0.5],
@@ -25,7 +27,7 @@ fn examples(exp: &scalar::Exp, log: &scalar::Log) -> Value {
     ];
     let mut examples = vec![];
     for row in &probs {
-        let mut v = distribution(row, exp, log);
+        let mut v = distribution(row, log);
         v["values"] = json!(row);
         let divergence = probs
             .iter()
@@ -46,10 +48,9 @@ fn describe(
     row: &[(usize, f64)],
     p: &[f64],
     beta: f64,
-    exp: &scalar::Exp,
     log: &scalar::Log,
 ) -> Value {
-    let mut v = distribution(p, exp, log);
+    let mut v = distribution(p, log);
     v["beta"] = json!(beta);
     v["rows"] = json!(row
         .iter()
@@ -75,10 +76,10 @@ pub(super) fn report(
         .map(|(j, x)| (j, distance(&data[i], x)))
         .collect::<Vec<_>>();
     all.sort_unstable_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)));
-    let mut result = json!({"examples":examples(&exp,&log),"target":target,
-        "input":describe(row,p,beta,&exp,&log)});
+    let mut result = json!({"examples":examples(&log),"target":target,
+        "input":describe(row,p,beta,&log)});
     match conditional(&exp, &log, &all, target) {
-        Ok((p, b)) => result["gaussian"] = describe(&all, &p, b, &exp, &log),
+        Ok((p, b)) => result["gaussian"] = describe(&all, &p, b, &log),
         Err(message) => result["unavailable"] = json!(message),
     }
     result
@@ -86,7 +87,7 @@ pub(super) fn report(
 
 #[test]
 fn nats_are_not_bits() {
-    let e = examples(&scalar::Exp::new(), &scalar::Log::new());
+    let e = examples(&scalar::Log::new());
     for (i, expected) in [2.614, 2.318, 2.105].iter().enumerate() {
         assert!((e[i]["power"].as_f64().unwrap() - expected).abs() < 0.001);
     }
