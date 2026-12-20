@@ -73,6 +73,16 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 
 先读工作区。每次表格修改后使用新的 `epoch` 和窗口 ID。选区写入还需要最近的 `revision`。工作区只返回前 200 个选中行键，更多行请用表格读取分页获取。图层改变、行键失效或窗口已关闭时，重新读取工作区再决定是否继续。
 
+### 核对待写入的行
+
+`geoda_table_read` 读取已经写入的值。`geoda_table_preview` 读取表格工具中已生成的预览。两者用 `key` 对齐，显示顺序可能不同。预览请求不会改动界面上的页码、选区和筛选，也不会重新运行计算。
+
+例如在 Oaxaca 表格里预览复制 `p_CAR00` 到 `CheckCars`，用当前 `epoch` 请求第一页，记下返回的 `previewId`。第二次请求带上相同的版本号、预览 ID 和 `page` 为 5。此时 [界面](results/preview-views/calculator-page141.png) 与 [Desktop MCP 和 WebMCP 共同结果](results/map141/table-preview.json) 都有 570 行，末页 70 行。工具返回的 `fields` 与每行的 `values` 按位置对应。
+
+`totalRows` 是整列行数，`totalMatches` 是筛选后行数。多列合并时，任一列缺失即可命中 `missing`。若页面过大，可用 `search` 缩小行键范围并从第 0 页开始。预览失效时，停止合并已读页面，重新核对目标列。
+
+### 配置独立窗口
+
 可配置的窗口包括 `mapView`、`compare`、`SCATTER`、`box`、`HISTOGRAM`、`matrix`、`conditional`、`bubble`、`pcp`、`3d`、`ward`、`dbscan30`、`hdbscan30`、`heat30`。散点矩阵、条件图、气泡图、平行坐标图、3D 散点图、聚类和热图的自动计算上限为 1,000 行和 32 个字段。地图返回断点和分类数，聚类返回各组大小和噪声数。DBSCAN 和热图的 radius 使用输入坐标或变换后的单位。
 
 独立地图使用 `geoda_view_open` 或 `geoda_view_update` 的 `basemap` 选项。关掉侧栏用 `showSettings:false`。例如使用 `{"epoch":"7","kind":"mapView","fields":["p_CAR00"],"basemap":"atlas","transparency":35,"showSettings":false}` 打开本地矢量底图。在线主题需显式传 `online:true`，会向 OpenFreeMap 请求当前视野的瓦片。未授权的项目重开和离线环境只显示本地背景。工作区的 `summary.background` 返回当前实际背景，在线加载成功后为 `online`。联网许可不写入项目，也不从其他窗口继承。
