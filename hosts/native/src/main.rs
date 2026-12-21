@@ -213,7 +213,7 @@ impl App {
         let attrs = Window::default_attributes()
             .with_title(self.data.title(k, i as usize))
             .with_inner_size(LogicalSize::new(w, h))
-            .with_min_inner_size(LogicalSize::new(if map_bar::height(k)>0. {342} else {175}, 140))
+            .with_min_inner_size(if map_bar::height(k)>0. {LogicalSize::new(342,185)} else {LogicalSize::new(175,140)})
             .with_position(LogicalPosition::new(x, y))
             .with_window_level(
                 if self.bench || self.replay.is_some() || enabled("GEODA_SMOKE") {
@@ -741,6 +741,9 @@ impl ApplicationHandler<Event> for App {
                 }
                 v.window.set_cursor(if v.legend.contains(v.cursor) {
                     if v.legend.item(v.cursor).is_some(){winit::window::CursorIcon::Pointer}else{winit::window::CursorIcon::Grab}
+                } else if map_bar::on_status(v.kind,p.y,v.layout.size[1],&self.data) {
+                    if map_bar::status_hit(p.x,v.layout.size[0],&self.data).is_some(){winit::window::CursorIcon::Pointer}
+                    else {winit::window::CursorIcon::Default}
                 } else if p.y<map_bar::height(v.kind) {
                     if map_bar::hit(v.cursor,v.layout.size[0],&self.data).is_some() {winit::window::CursorIcon::Pointer}
                     else {winit::window::CursorIcon::Default}
@@ -784,6 +787,13 @@ impl ApplicationHandler<Event> for App {
                         }
                         return;
                     }
+                    if map_bar::on_status(v.kind,v.cursor[1],v.layout.size[1],&self.data) {
+                        if let Some(id)=map_bar::status_hit(v.cursor[0],v.layout.size[0],&self.data) {
+                            println!("GEODA_MAP_TOOL {}",json!({"epoch":self.epoch.to_string(),"id":id,
+                                "base":self.data.table.store.revision().to_string()}));
+                        }
+                        return;
+                    }
                     if v.cursor[1]<map_bar::height(v.kind) {
                         if let Some(id)=map_bar::hit(v.cursor,v.layout.size[0],&self.data) {
                             println!("GEODA_MAP_TOOL {}",json!({"epoch":self.epoch.to_string(),"id":id}));
@@ -821,7 +831,7 @@ impl ApplicationHandler<Event> for App {
                     MouseScrollDelta::LineDelta(_, y) => y * 10.,
                     MouseScrollDelta::PixelDelta(p) => p.y as f32,
                 };
-                if v.cursor[1]<map_bar::height(v.kind) {return;}
+                if map_bar::on_status(v.kind,v.cursor[1],v.layout.size[1],&self.data) {return;}
                 if v.legend.contains(v.cursor){v.legend.scroll(dy);v.window.request_redraw();return}
                 if self.data.table.store.is_active() {
                     return;

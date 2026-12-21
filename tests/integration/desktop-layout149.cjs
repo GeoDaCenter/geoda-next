@@ -49,6 +49,21 @@ async function run(){
     assert.equal(await js(w,'getComputedStyle(document.querySelector(".co-title")).display'),'none');
     return w;
   };
+  if(process.argv.includes('--selection')){
+    await click(await open(),'[data-sample=Carjackings]');
+    await wait(()=>stats?.rows===1412&&!page('connect'),'point sample');
+    const epoch=stats.epoch;
+    for(const [id,count] of [['invert',1412],['clear',0],['undo',1412]]){
+      const base=stats.selectionRev;
+      native.stdout.emit('data',Buffer.from('GEODA_MAP_TOOL '+JSON.stringify({id,epoch,base})+'\n'));
+      await wait(()=>stats.selectionRev!==base&&stats.selected===count,id);
+    }
+    assert.equal(await js(toolbar,"!!document.querySelector('#UNDO,#INVERT,#CLEAR,header small,main>section')"),false);
+    assert.deepEqual(toolbar.getBounds(),before);
+    console.log('PASS map selection and toolbar separation',stats.selected);
+    toolbar.close();
+    return;
+  }
   const file=path.join(tmp,'points.csv');
   fs.writeFileSync(file,'id,x,y\n1,1,2\n2,4,5\n');
   dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});

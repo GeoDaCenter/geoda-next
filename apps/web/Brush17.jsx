@@ -34,7 +34,7 @@ export function BrushMenu({menu,close,choose}) {
     {shape.submenu.map(({id,checked,label,click})=>
       <button id={id} key={id} role="menuitemradio" aria-checked={checked} onClick={click}>{label}</button>)}
     <hr/>
-    {commands.map(({type,label,checked,click,submenu},i)=>type==='separator'?<hr key={i}/>:
+    {commands.map(({type,label,checked,click,submenu,enabled},i)=>type==='separator'?<hr key={i}/>:
       submenu?<details key={label} onToggle={e=>{if (e.currentTarget.open)
         e.currentTarget.scrollIntoView({block:'nearest'});}}>
         <summary role="menuitem" style={{padding:'5px 12px',cursor:'pointer'}}>{label}</summary>
@@ -42,7 +42,7 @@ export function BrushMenu({menu,close,choose}) {
           aria-checked={item.checked} disabled={item.enabled===false}
           style={{paddingLeft:28}} onClick={item.click}>{item.label}</button>)}
       </details>:
-      <button key={label} role={type==='checkbox'?'menuitemcheckbox':'menuitem'}
+      <button key={label} disabled={enabled===false} role={type==='checkbox'?'menuitemcheckbox':'menuitem'}
         aria-checked={checked} onClick={click}>{label}</button>)}
   </div>,document.body);
 }

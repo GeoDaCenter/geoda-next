@@ -25,6 +25,10 @@ pub struct MapStyle {
 }
 
 impl Theme {
+    pub fn show_status(&self) -> bool {
+        !self.style.as_ref().is_some_and(|s| s.hide_status)
+    }
+
     pub fn map_background(&self) -> [u8; 3] {
         self.style
             .as_ref()

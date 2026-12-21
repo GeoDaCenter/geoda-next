@@ -15,6 +15,7 @@ pub struct Legend {
     pub dragging: Option<Point>,
     pub dirty: bool,
     pub revision: u64,
+    bottom: f32,
     start: usize,
     rows: usize,
     order: Vec<usize>,
@@ -29,7 +30,7 @@ impl Legend {
         width(w)
     }
     fn measure(&mut self, [w, h]: Point) -> (Point, Point) {
-        let available = (h - TOP).max(1.);
+        let available = (h - TOP - self.bottom).max(1.);
         self.rows =
             (((available - HEADER - 6.) / ROW).floor().max(1.) as usize).min(self.order.len());
         self.start = self.start.min(self.order.len() - self.rows);
@@ -43,7 +44,7 @@ impl Legend {
         let ([width, height], [dx, dy]) = self.measure(size);
         self.rect = match self.position {
             Some([x, y]) => [x as f32 * dx, TOP + y as f32 * dy, width, height],
-            None => [0., TOP, width, (size[1] - TOP).max(1.)],
+            None => [0., TOP, width, (size[1] - TOP - self.bottom).max(1.)],
         };
     }
     pub fn contains(&self, [x, y]: Point) -> bool {
@@ -110,6 +111,7 @@ impl Legend {
         if self.dragging.is_none() {
             self.position = data.legend_position;
         }
+        self.bottom = crate::map_bar::status_height(crate::model::Kind::Map, data);
         self.revision = data.table.store.revision();
         let selected = data.theme.box_counts(data.table.store.bits());
         let theme = data.theme.metadata();
@@ -294,7 +296,7 @@ fn tied_count(entry: &serde_json::Value) -> u64 {
         .sum()
 }
 
-fn number(n: u64) -> String {
+pub(crate) fn number(n: u64) -> String {
     if n < 1000 {
         n.to_string()
     } else {

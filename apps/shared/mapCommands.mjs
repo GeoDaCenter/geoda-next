@@ -21,8 +21,8 @@ export const mapTools=[
     source:choice(...sources),online:boolean,transparency:{type:'integer',minimum:0,maximum:100},
     labels:boolean,rivers:boolean,monochrome:boolean
   },['source']),
-  tool('view','Set the active tool, fit the extent or set camera [x, y, zoom 1..24]. The data spans 0..1. See cameraBounds for the world limits on each axis.',{
-    tool:choice('select','pan','zoomIn','zoomOut'),fit:boolean,
+  tool('view','Set statusBar visibility, set the active tool, fit the extent or set camera [x, y, zoom 1..24]. The data spans 0..1. See cameraBounds for the world limits on each axis.',{
+    tool:choice('select','pan','zoomIn','zoomOut'),fit:boolean,statusBar:boolean,
     camera:{type:'array',items:{type:'number'},minItems:3,maxItems:3}
   }),
   tool('layer','Change visibility or opacity of one map layer by zero-based index.',{
@@ -39,7 +39,7 @@ export function mapState({project:p,theme:t,epoch,tiles}){
   return {epoch,field:t.field,method:t.method,classes:ids.length,colors:ids.map(i=>t.legend[i].color),
     legend:{...mapStyle(t),position:p.legendPosition??null},
     palettes:Object.keys(presets),sources:sources.filter(s=>s!=='maplibre'||(p.mapLibreCoverage??p.coverage)),
-    tool:p.mapTool||'select',camera:p.camera,cameraBounds:p.cameraBounds,tiles:p.background&&p.mapExtent?tiles||'loading':undefined,
+    statusBar:!t.mapStyle?.hide_status,tool:p.mapTool||'select',camera:p.camera,cameraBounds:p.cameraBounds,tiles:p.background&&p.mapExtent?tiles||'loading':undefined,
     basemap:p.background&&p.coverage?p.baseMap||{source:'maplibre'}:{source:'none'},
     layers:p.layers.map(({name,active,visible,opacity},index)=>({index,name,active,visible,opacity}))};
 }
@@ -79,8 +79,9 @@ export function mapCommand(name,args,state){
       return edit('basemap',{labels:true,rivers:true,monochrome:false,transparency:online?35:69,...p.baseMap,source,...opts});
     }
     case 'geoda_map_view':{
-      const {tool,fit,camera}=args;
-      if([tool,fit,camera].filter(Boolean).length!==1)throw Error('Choose one view action');
+      const {tool,fit,camera,statusBar}=args;
+      if([tool,fit,camera,statusBar!=null].filter(Boolean).length!==1)throw Error('Choose one view action');
+      if(statusBar!=null)return mapEdit(p,t,{...mapStyle(t),hide_status:!statusBar});
       if(tool)return edit('maptool',tool);
       if(fit)return edit('camera',[.5,.5,1]);
       const [x,y,z]=camera;

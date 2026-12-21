@@ -4,13 +4,15 @@ const {rateTools} = require('./rates19.cjs');
 const shapes = {rectangle:'Rectangle',circle:'Circle',line:'Line'};
 const mapTools = Object.fromEntries(Object.entries(require('./geometry18.json'))
   .map(([id,{label}])=>[id,[label,id==='centers'?'mean':'display']]));
-function popupTemplate({shape,map,overview,mapStyle,pointLayer,activeWeights,neighbors},choose) {
+function popupTemplate({shape,map,overview,canUndo,mapStyle,pointLayer,activeWeights,neighbors},choose) {
   return [
     {label:'Selection Shape',submenu:Object.entries(shapes).map(([id,label])=>({
       id:'brush-'+id,label,type:'radio',checked:shape===id,click:()=>choose(id),
     }))},
     ...(overview?[{label:'Overview Variables…',click:()=>choose('overviewVariables')}]:[]),
+    {label:'Undo Selection',enabled:!!canUndo,click:()=>choose('undo')},
     {label:'Invert Selection',click:()=>choose('invert')},
+    {label:'Clear Selection',click:()=>choose('clear')},
     {label:'Save Selection',click:()=>choose('indicator')},
     ...(map?[
       {type:'separator'},

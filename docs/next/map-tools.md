@@ -47,7 +47,7 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 | `geoda_map_legend` | `{"position":[0.75,0.4],"precision":2,"background":"#f7f0ed","scientific":true}` | 调整当前图层的图例。位置为水平和垂直可移动距离的比例，范围 0–1。传 `{"dock":true}` 恢复左侧停靠。也可设置 `outlines` 和 `outline` |
 | `geoda_map_palette` | `{"preset":"lagoon","reverse":true}` | 选择色带，也可用 `colors` 传入与有效类数相同的十六进制颜色数组 |
 | `geoda_map_basemap` | `{"source":"dark","online":true,"transparency":35}` | 切换主题。离线可用 `atlas`、`earth` 或有覆盖时的 `maplibre`，用 `none` 关闭 |
-| `geoda_map_view` | `{"camera":[0.5,0.5,2]}` | 设置归一化中心和 1 到 24 倍缩放，也可指定 `tool` 或 `fit` |
+| `geoda_map_view` | `{"camera":[0.5,0.5,2]}` | 设置归一化中心和 1 到 24 倍缩放，也可指定 `tool` 或 `fit`。单独传 `{"statusBar":false}` 隐藏地图底部的选择状态栏，用 `geoda_map_state` 读取 `statusBar` |
 | `geoda_map_layer` | `{"index":0,"opacity":0.7}` | 按从零开始的图层索引设置不透明度或 `visible` |
 
 先读状态，按可用来源和类别数提交修改。在线主题需显式传入 `online: true`。返回的设置表示地图引擎已接受修改，在线瓦片异步加载，可再读取状态中的 `tiles`。新增地图命令时同时更新 [共享声明和校验](../../apps/shared/mapCommands.mjs) 和 [双端测试](../../tests/integration/map-automation.cjs)。

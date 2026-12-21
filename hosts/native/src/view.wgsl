@@ -11,14 +11,15 @@ struct View {
 @group(0) @binding(5) var upper:texture_2d<f32>;
 @group(0) @binding(6) var<storage,read> palette:array<vec2u>;
 fn isMap()->bool { return v.kind==0. || v.kind>=4.; }
-fn in_legend(pos:vec2f)->bool {
+fn in_map_controls(pos:vec2f)->bool {
  let p=pos/v.dpi-v.counts[1].xy;
- return v.kind==0. && all(p>=vec2f(0.)) && all(p<v.counts[1].zw);
+ let footer=pos.y/v.dpi >= v.size.y-v.counts[0].w;
+ return v.kind==0. && (footer || (all(p>=vec2f(0.)) && all(p<v.counts[1].zw)));
 }
 @fragment fn over(@builtin(position) pos:vec4f)->@location(0) vec4f {
  let pixel=vec2i(pos.xy);
  let layer=textureLoad(upper,pixel,0);
- if(in_legend(pos.xy)){return layer;}
+ if(in_map_controls(pos.xy)){return layer;}
  // A selection on a visible lower layer must survive an opaque query overlay.
  if(v.hasSelection>0. && v.opacity>0.){
    if(v.polygons==0.){return layer*.08;}
@@ -83,7 +84,7 @@ fn tint(id:u32,selected:bool)->vec3f {
 }
 @fragment fn brush(@builtin(position) pos:vec4f)->@location(0) vec4f{
  let p=pos.xy/v.dpi;
- if(in_legend(pos.xy)){return vec4f(0.);}
+ if(in_map_controls(pos.xy)){return vec4f(0.);}
  let shape=select(v.counts[0].z,0.,v.kind==2.);
  let ink=select(vec3f(.03,.38,.78),vec3f(.08),isMap());
  let wash=select(.06,0.,isMap());

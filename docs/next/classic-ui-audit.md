@@ -66,7 +66,7 @@
 |Remove|旧版源码 WeightsManFrame::OnRemoveBtn 只在有依赖窗口时确认，并尝试关闭依赖窗口|Next 总是先确认，取消保留矩阵。未实现旧版依赖窗口的批量关闭|
 |Map → Quantile Map → 4|实测旧版新开 Quantile: ppov_20，最后一组 142 条|Next 得到 141、144、143、142。主菜单创建独立地图，画布右键 Change Current Map Type → Equal Intervals Map → 3 只更新此窗口，计数 39、137、394|
 |主地图和独立专题图的图例|左侧纵排，色块与分类对应|拖动标题栏浮动，拖回左上角停靠。单击分类联动选择，双击标题或分类打开 Legend Options。拖动时保持地图投影和可用宽度不变。主地图按图层、独立专题图和 Cartogram 按窗口在 .gda 里保存位置和样式。Web 浮动后也可点 ↤ 停靠|
-|桌面地图窗口|主工具栏和地图工具栏独立|底图、图层、概览变量、图片导出、项目详情和 Spatial 使用单独窗口。底图署名随所属地图显示。Carjackings 选中 499 个点后保留各自分类色，图例不随未选点淡化|
+|桌面地图窗口|主工具栏和地图工具栏独立|底图、图层、概览变量、图片导出、项目详情和 Spatial 使用单独窗口。底图署名随所属地图显示。数据集名称、Undo、Invert、Clear 和选中数位于主地图底部，可用 Show Status Bar 切换。隐藏时仍能通过画布右键菜单操作联动选择。Carjackings 选中 499 个点后保留各自分类色，图例不随未选点淡化|
 |Cartogram 右键|旧版菜单资源 rc/menus.xrc 和 CartogramNewView.cpp 中的 Classification Themes、Improve Cartogram、Save Categories|增加 Themeless 和 2–10 类的快捷选择。Guerry 切换颜色分类时保留 85 个圆的位置与大小|
 |独立图例色块右键|旧版提供分类填色、描边、精度、科学记数、背景、复制|Next 在 Legend Options 中集中设置。SevenPoints 的 X 自然断点 3 类，设两位精度并修改第一类颜色，另一张无主题图保留 7 条。描边目前按整图设置，未核对系统剪贴板|
 |Save Categories|画布右键可保存分类|独立地图支持保存。自动化读回 1、1、1、2、2、3、3。缺失保留空值|

@@ -232,7 +232,8 @@ pub(crate) fn window_layout(data:&Data,kind:Kind,size:[f32;2],legend:&crate::map
         let left = legend.inset(size[0]);
         let [_, _, dx, dy] = data.extent;
         let w = (size[0] - left - 34.).max(1.) as f64;
-        let h = (size[1] - top - 24.).max(1.) as f64;
+        let bottom = crate::map_bar::status_height(kind,data);
+        let h = (size[1] - top - bottom - 24.).max(1.) as f64;
         let fit = (w / dx).min(h / dy);
         let scale = [(fit * dx) as f32 * zoom, (fit * dy) as f32 * zoom];
         return Layout {
@@ -240,7 +241,7 @@ pub(crate) fn window_layout(data:&Data,kind:Kind,size:[f32;2],legend:&crate::map
             scale,
             origin: [
                 (size[0] + left) * 0.5 - cx * scale[0],
-                (size[1] + top) * 0.5 - cy * scale[1],
+                (size[1] + top - bottom) * 0.5 - cy * scale[1],
             ],
         };
     }
@@ -359,7 +360,9 @@ impl View {
     pub fn repaint_legend(&mut self, gpu: &Gpu, data: &Data, base: &Base) {
         let Some((texture, clean, signature)) = &self.legend_layer else { return };
         let mut pixels = clean.clone().unwrap_or_else(|| tiny_skia::Pixmap::new(texture.width(), texture.height()).unwrap());
-        self.legend.paint(&mut pixels, self.window.scale_factor() as f32, data, base);
+        let dpi=self.window.scale_factor() as f32;
+        self.legend.paint(&mut pixels, dpi, data, base);
+        crate::map_bar::paint_status(&mut pixels, dpi, data, base);
         gpu.queue.write_texture(texture.as_image_copy(), pixels.data(), g::TexelCopyBufferLayout {
             offset: 0, bytes_per_row: Some(4 * texture.width()), rows_per_image: None,
         }, texture.size());
@@ -384,6 +387,7 @@ impl View {
             crate::map_bar::paint(&mut pix,dpi,data,base);
             let layer=upper.get_or_insert_with(||tiny_skia::Pixmap::new(pix.width(),pix.height()).unwrap());
             self.legend.paint(layer,dpi,data,base);
+            crate::map_bar::paint_status(layer,dpi,data,base);
         }
         self.overlay = upper.is_some();
         let upload = |pix: &tiny_skia::Pixmap, label: &str| {
@@ -899,6 +903,7 @@ impl Gpu {
         }
         // Map views share the unused final four histogram slots with WebGPU.
         if v.kind == Kind::Map {
+            params[19] = crate::map_bar::status_height(v.kind,data);
             params[20..24].copy_from_slice(&v.legend.rect);
             params[28..32].copy_from_slice(&data.theme.outline_uniform());
             if let Some(style)=data.neighbor_style(){
@@ -1018,6 +1023,13 @@ impl Gpu {
             pass.draw(0..3, 0..1);
         }
         if let Some(buffer) = association.filter(|_| v.kind == Kind::Map) {
+            if params[19]>0. {
+                let [x,y,w,h]=damage.unwrap_or([0,0,texture.width(),texture.height()]);
+                let start=y.max(top);
+                let end=(y+h).min(texture.height().saturating_sub((params[19]*dpi).round() as u32));
+                if start>=end {return;}
+                pass.set_scissor_rect(x,start,w,end-start);
+            }
             pass.set_pipeline(&self.association);
             pass.set_vertex_buffer(0,buffer.slice(..));
             pass.draw(0..4,0..(buffer.size()/32) as u32);
@@ -1372,10 +1384,11 @@ mod tests {
             let l = project_layout(&d, Kind::Map, size);
             let center = l.point([d.camera[0], d.camera[1]]);
             let top = crate::map_bar::height(Kind::Map);
+            let bottom = crate::map_bar::status_height(Kind::Map,&d);
             if top > 0. {
                 let left = crate::map_legend::Legend::default().inset(size[0]);
                 let [w,h] = l.scale.map(|n| n/d.camera[2]);
-                let extra = [size[0]-left-w-34.,size[1]-top-h-24.];
+                let extra = [size[0]-left-w-34.,size[1]-top-bottom-h-24.];
                 assert!(extra.iter().all(|&d| d >= -0.001));
                 assert!(extra.iter().any(|d| d.abs() < 0.001));
             }
@@ -1389,7 +1402,7 @@ mod tests {
                 let left = if top > 0. {
                     crate::map_legend::Legend::default().inset(size[0])
                 } else { 0. };
-                assert!((center[i] - (size[i] + [left, top][i]) * 0.5).abs() < 1e-3);
+                assert!((center[i] - (size[i] + [left, top-bottom][i]) * 0.5).abs() < 1e-3);
                 assert!((zoomed.point(anchor)[i] - cursor[i]).abs() < 1e-3);
                 assert!(zoomed.scale[i] > l.scale[i]);
             }

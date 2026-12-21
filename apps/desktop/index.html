@@ -111,22 +111,16 @@
     nav .sp-dialog strong { font-size:inherit; }
     main:has([data-classic]) {background:white;gap:10px;padding-inline-end:12px}
     main:has([data-classic]) > header {width:77px;flex-shrink:0}
-    main:has([data-classic]) > section {width:134px;flex-shrink:0}
-    main:has([data-classic]) > section b{font-size:15px}
     nav[data-classic]{padding:5px 6px;border:0}
     nav[data-classic] > button:not([data-tool]){position:relative;flex-shrink:0;width:34px;cursor:pointer;padding:3px;font-size:0}
     nav[data-classic] > button:not([data-tool]) span{font:600 22px/25px system-ui;color:#28567b}
     nav[data-classic] > button:not([data-tool]) img{width:23px;height:25px}
-    nav[data-classic] > #UNDO{border-left:1px solid #dae2ea;margin-left:6px;border-radius:0}
     nav[data-classic] > #spatial-open{font-size:10px;font-weight:600;width:47px}
     nav[data-classic] > #spatial-open span {font-size:19px;line-height:17px}
     nav > button:focus-visible {outline:2px solid #007a78;outline-offset:-2px}
     @media(max-width:1460px){
       main:has([data-classic]) > header{display:none}
-      main:has([data-classic]) > section{width:101px}
-      main:has([data-classic]) > section small{font-size:10px}
     }
-    @media(max-width:1360px){main:has([data-classic]) > section{display:none}}
     /* The native toolbar is 76px tall. Leave a drag strip at both edges. */
     nav[data-classic=desktop]{justify-content:center;flex:1;padding:4px 0}
     nav[data-classic=desktop] > button[data-tool]{flex-shrink:1;min-width:28px;padding-inline-start:1px}

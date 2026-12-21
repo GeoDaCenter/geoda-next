@@ -710,16 +710,21 @@ ipcMain.on('action', async (event, action, epoch, base, fileType) => {
   if(action==='CLOSE')return closeProject();
   if (action === 'TABLE') return showTable();
   if (['OPEN', 'ADD', 'SAVE'].includes(action) && !loading) return fileDialog(action,fileType);
-  if (['CLEAR', 'INVERT', 'UNDO'].includes(action) && epoch === latest.epoch && base === latest.rev)
-    send({ op: 'action', action, epoch, base });
+  if (['CLEAR', 'INVERT', 'UNDO'].includes(action))return selectRows(action,epoch,base);
   if (['MAP', 'SCATTER', 'HISTOGRAM'].includes(action)) child.stdin.write(action + '\n');
 });
 let visible = false;
 const brushReports = [];
 const evidence = [],
   errors = [];
-const click = (id) =>
-  win.webContents.executeJavaScript('document.getElementById(' + JSON.stringify(id) + ').click()');
+function selectRows(action,epoch=latest?.epoch,base=latest?.rev){
+  if(loading||closing||!latest||latest.empty||epoch!==latest.epoch||base!==latest.rev)return;
+  if(['UNDO','INVERT','CLEAR'].includes(action))send({op:'action',epoch,action,base});
+}
+const click = (id) => {
+  if(fullToolbar&&['UNDO','INVERT','CLEAR'].includes(id))return selectRows(id);
+  return win.webContents.executeJavaScript('document.getElementById(' + JSON.stringify(id) + ').click()');
+};
 ipcMain.handle('project-information',(event,epoch)=>{
   if(!(fromToolbar(event)||fromPanel(event,'information'))||latest.empty||loading||latest.epoch!==epoch)throw Error('Project unavailable.');
   return studies.automation.query(epoch,{model:'project_info'});
@@ -747,7 +752,7 @@ function selectionMenu(context) {
     if (closing || loading || epoch!==latest?.epoch) return;
     if (Object.hasOwn(shapes,id)) send({op:'selectionshape',epoch,window,shape:id});
     else if (id==='indicator') tableTool(id);
-    else if (id==='invert') send({op:'action',epoch,action:'INVERT',base:latest.rev});
+    else if (['undo','invert','clear'].includes(id))selectRows(id.toUpperCase(),epoch);
     else if (id==='background') send({op:'layer',epoch,edit:{action:id,index:0,value:!context.background}});
     else if (id==='connectivity') studies.open('weights22','connectivity');
     else if (id==='heat30') studies.open(id);
@@ -763,7 +768,7 @@ function selectionMenu(context) {
     else if (Object.hasOwn(rateTools,id)) studies.open(id);
     else if (Object.hasOwn(mapTools,id)) studies.open(id,mapTools[id][1]);
   };
-  require('electron').Menu.buildFromTemplate(popupTemplate({...context,mapStyle:latest.theme?.mapStyle,pointLayer:latest.project?.pointLayer,
+  require('electron').Menu.buildFromTemplate(popupTemplate({...context,canUndo:latest.undo,mapStyle:latest.theme?.mapStyle,pointLayer:latest.project?.pointLayer,
     activeWeights:latest.project?.activeWeights,neighbors:latest.project?.neighbors},choose)).popup({window:win});
 }
 const studies = require('./studies.cjs')({
@@ -902,10 +907,10 @@ function startNative(empty){
     }
     if (line.startsWith('GEODA_MAP_REPLY '))return mapMcp?.reply(JSON.parse(line.slice('GEODA_MAP_REPLY '.length)));
     if (line.startsWith('GEODA_MAP_TOOL ')) {
-      const {id,epoch,index}=JSON.parse(line.slice('GEODA_MAP_TOOL '.length));
+      const {id,epoch,index,base}=JSON.parse(line.slice('GEODA_MAP_TOOL '.length));
       if(closing||loading||pendingCsv||epoch!==latest?.epoch)return;
       if(id==='add')return fileDialog('ADD');
-      if(id==='invert')return send({op:'action',action:'INVERT',epoch,base:latest.rev});
+      if(['undo','invert','clear'].includes(id))return selectRows(id.toUpperCase(),epoch,base);
       if(id==='legendOptions')return configureLegend(index);
       if(id==='legendClick'){
         clearTimeout(legendTimer);

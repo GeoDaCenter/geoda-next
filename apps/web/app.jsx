@@ -754,9 +754,13 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
     dismiss(el);
     if(view===2 || opening.current || gesture.current) return;
     const r=el.getBoundingClientRect();
-    setBrushMenu({el,overview:view===1,shape:el.dataset.selectionShape || 'rectangle',map:isMap(view),
+    setBrushMenu({el,canUndo:data.undo,overview:view===1,shape:el.dataset.selectionShape || 'rectangle',map:isMap(view),
       pointLayer:project.pointLayer,mapStyle:theme.mapStyle,
       activeWeights:project.activeWeights,neighbors:project.neighbors,x:e.clientX || r.left+8,y:e.clientY || r.top+8});
+  }
+  function changeSelection(action) {
+    if(action==='clear')resetBoxes();
+    return command({op:action});
   }
   function chooseBrush(id) {
     const el=brushMenu.el;
@@ -769,7 +773,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
     } else if(id==='indicator') {
       document.querySelector('.table-host')?.scrollIntoView({block:'nearest'});
       window.dispatchEvent(new CustomEvent('geoda-selection',{detail:id}));
-    } else if(id==='invert') command({op:'invert'});
+    } else if(['undo','invert','clear'].includes(id)) changeSelection(id);
     else if(id==='background') editLayer({action:id,index:0,value:!project.background});
     else if(Object.hasOwn(rateTools,id)||Object.hasOwn(mapTools,id)||['overviewVariables','heat30','connectivity','neighbors','neighborColors','mapType','saveCategories','editCategories','statusBar','outlineVisible','mapBoundary','baseOptions','legendOptions','saveImage','copyImage'].includes(id))
       window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:id}));
@@ -1061,27 +1065,6 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
           disabled={loading || running}
           onClear={clearAnalysis}
         />
-        <b title={name}>{name}</b>
-        <div className="actions">
-          {['Undo', 'Invert', 'Clear'].map((label) => (
-            <button
-              key={label}
-              id={label.toUpperCase()}
-              disabled={loading || (label === 'Undo' && !data.undo)}
-              onClick={() => {
-                if (label === 'Clear') resetBoxes();
-                command({ op: label.toLowerCase() });
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <div className="metrics">
-          <strong>
-            {selected.length.toLocaleString()} / {rowCount.toLocaleString()} selected
-          </strong>
-        </div>
       </div>
       <div inert={loading || !!csv}>
         <MapImage33 key={epoch} epoch={epoch} request={async()=>
@@ -1191,6 +1174,20 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
                 {(i === 1 || i === 2) && axes(i === 1 ? s[2] : 0, i === 1 ? s[3] : Math.max(...total), 'y')}
               </div>
             </div>
+            {i===0&&!theme.mapStyle?.hide_status&&(
+              <footer className="map-selection" aria-label="Map selection">
+                <b title={name}>{name}</b>
+                <div role="group" aria-label="Linked selection">
+                  {['Undo','Invert','Clear'].map(label=>
+                    <button type="button" key={label} id={label.toUpperCase()} title={label+' selection'}
+                      disabled={loading||(label==='Undo'&&!data.undo)}
+                      onClick={()=>changeSelection(label.toLowerCase())}>{label}</button>)}
+                </div>
+                <div className="metrics" role="status">
+                  <strong>{selected.length.toLocaleString()} / {rowCount.toLocaleString()} selected</strong>
+                </div>
+              </footer>
+            )}
             {i >= 4 && !mapDisabled && (
               <Legend
                 theme={{

@@ -19,9 +19,7 @@ body {
 .bar,
 .tools,
 .bar > div,
-.panel-title,
-.actions,
-.metrics {
+.panel-title {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -42,13 +40,6 @@ body {
 .bar h1 span {
   color: #007b76;
   font-weight: 500;
-}
-.bar b {
-  font-weight: 600;
-  max-width: 210px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .bar button,
 .alert button {
@@ -72,13 +63,41 @@ body {
 .bar button:hover:enabled {
   filter: brightness(0.94);
 }
-.metrics {
-  margin-left: auto;
-  color: #48627b;
+.map-selection {
+  display:flex;
+  flex:none;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:4px 12px;
+  min-height:32px;
+  border-top:1px solid #dce6ee;
+  background:#f7fafc;
+  padding:4px 10px;
+  font-size:12px;
+  color:#38566e;
 }
-.metrics strong {
-  color: #9f4217;
+.map-selection b {
+  flex:0 1 auto;
+  min-width:42px;
+  max-width:32%;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
 }
+.map-selection [role=group] {display:flex;gap:3px}
+.map-selection button {
+  font:500 11px system-ui;
+  color:#215979;
+  border:1px solid transparent;
+  background:transparent;
+  border-radius:4px;
+  padding:2px 6px;
+  cursor:pointer;
+}
+.map-selection button:hover:enabled {background:#e6f3f3;border-color:#b6d7d9}
+.map-selection button:disabled {opacity:.45;cursor:default}
+.map-selection .metrics {margin-left:auto;font-size:11px;white-space:nowrap}
+.map-selection strong {font-weight:600}
 .tools .gda-controls {
   flex: 1;
 }
@@ -259,9 +278,6 @@ canvas {
   background: #2280d325;
 }
 @media (max-width: 920px) {
-  .metrics {
-    margin-left: 0;
-  }
   .board {
     margin: 8px;
     gap: 8px;
@@ -281,9 +297,6 @@ canvas {
   }
   .hintbar {
     gap: 10px;
-  }
-  .metrics {
-    flex-wrap: wrap;
   }
   .bar,
   .tools {
@@ -332,12 +345,6 @@ canvas {
 }
 @media (max-width: 1320px) {
   .bar {
-    gap: 8px;
-  }
-  .bar b {
-    max-width: 140px;
-  }
-  .metrics {
     gap: 8px;
   }
 }
@@ -432,7 +439,7 @@ canvas {
 .floating .study-body{flex:1 1 0;min-height:0;overflow:auto}
 .floating[data-minimized=true]{min-height:0;height:auto!important;min-width:0;width:316px!important;resize:none}
 .floating[data-minimized=true] .study-body{display:none}
-@media(min-width:1200px){.bar{gap:8px;padding-inline:16px}.bar>.actions{gap:5px}.bar b{max-width:132px}}
+@media(min-width:1200px){.bar{gap:8px;padding-inline:16px}}
 /* LISA's first div contains commands and its first fieldset contains
    variables. Only the caption and close button duplicate the window bar. */
 .floating .gdn-models>header,.floating .xp-root:not(.s19):not(.lisa-root):not(.nm-root)>.xp-row:first-of-type{display:none}
@@ -441,7 +448,6 @@ canvas {
 .floating .lisa-root>div.xp-row:first-of-type{padding-block:5px}
 .floating .s19>.xp-row{flex-wrap:wrap;min-height:36px;height:auto}
 .floating .s19>.xp-row>.xp-title{display:none}
-@media(min-width:1300px){.bar .metrics{gap:6px;font-size:12px}.bar .actions button{padding-inline:7px}.bar b{max-width:94px}}
 
 .gda-dropdown{max-height:min(70vh,520px);overflow-y:auto}
 .gda-menu :focus-visible{outline:2px solid #007a78;outline-offset:-2px}

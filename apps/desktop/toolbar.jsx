@@ -54,14 +54,13 @@ function Toolbar() {
     <>
       <header>
         <strong>GeoDa</strong>
-        <small title={s?.name}>{s?.empty?'No project':s?.name ?? 'WebGPU'}</small>
+        {!s?.showLayers&&<small title={s?.name}>{s?.name ?? 'WebGPU'}</small>}
       </header>
       {s?.showLayers?<ClassicTools timeReady={!!s.theme?.time?.groups?.length} demo={s.demo} empty={s.empty} onCloseProject={()=>window.geo.action('CLOSE',s.epoch)} name={s.name} disabled={s.bench} saved={saved} saving={saving} run={id=>{
         if(id==='OPEN')showConnect(true);
         else if(['TABLE','SAVE'].includes(id))window.geo.action(id,s.epoch,s.selectionRev);
         else window.geo.openStudy(id==='MAP'?'map-menu':id);
       }}>
-        {!s.empty&&selection}
         {!s.empty&&<button id="spatial-open" type="button" disabled={!s.theme}
           title="Spatial weights, Moran scatter plot and LISA maps" onClick={()=>showConnect('spatial')}>
           <span aria-hidden="true">∴</span>Spatial</button>}
@@ -74,8 +73,8 @@ function Toolbar() {
           </button>)}
         {selection}
       </nav>}
-      {!s?.empty&&<section title="Selected observations">
-        <small>{s?.showLayers?'Selected':'Selected observations'}</small>
+      {!s?.showLayers&&!s?.empty&&<section title="Selected observations">
+        <small>Selected observations</small>
         <b>
           {s ? s.selected.toLocaleString('en-US') : 'Loading…'} <em>/ {s?.rows.toLocaleString('en-US')}</em>
         </b>
