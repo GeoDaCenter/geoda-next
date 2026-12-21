@@ -101,7 +101,6 @@ pub(super) fn run(
         request::validate(ds, graph, matches!(model, "lag" | "error" | "sdm" | "sdem"))?;
     }
     let groups = partition(ds, field)?;
-    let n = ds.keys.len();
     if mixed && (gmm::supports(model) || iv) {
         let mut options = opts.clone();
         let obj = options.as_object_mut().unwrap();
@@ -137,7 +136,7 @@ pub(super) fn run(
         if separate {
             let mut count = x.len() + opts["yend"].as_array().map_or(0, Vec::len);
             if model == "gm_sdm"
-                || model == "gm_lag"
+                || matches!(model, "gm_lag" | "tsls")
                     && (opts.get("slx_lags").is_some() || opts.get("slx_vars").is_some())
             {
                 let order = opts["slx_lags"].as_u64().unwrap_or(1).min(8) as usize;
@@ -155,6 +154,41 @@ pub(super) fn run(
             }
             if options["robust"] == "classic" {
                 options.as_object_mut().unwrap().remove("robust");
+            }
+            if model == "tsls" {
+                let obj = options.as_object_mut().unwrap();
+                if obj
+                    .remove("legacy_tsls")
+                    .map(|v| v.as_bool().ok_or("Expected boolean legacy_tsls"))
+                    .transpose()?
+                    .unwrap_or(false)
+                {
+                    return run(ds, w, model, y, x, field, &options);
+                }
+                obj.entry("sig2n_k").or_insert(json!(true));
+                let mut iv = extensions::iv_options(obj, IvMethod::Tsls)?;
+                if iv.hard_bound.is_some()
+                    || iv.robust == Some(Robust::Hac)
+                    || iv.yend.iter().chain(&iv.q).any(|v| v == field)
+                {
+                    return Err(
+                        "Check separate TSLS fields and use joint estimation for HAC".into(),
+                    );
+                }
+                let ak = iv.spat_diag;
+                iv.spat_diag = false;
+                let raw = extensions::unprojected(ds, w, IvMethod::Tsls, y, x, &iv)?;
+                return independent(
+                    ds,
+                    w,
+                    model,
+                    y,
+                    x,
+                    field,
+                    &options,
+                    groups,
+                    Some((raw, iv, ak)),
+                );
             }
             return run(ds, w, model, y, x, field, &options);
         }
@@ -197,6 +231,21 @@ pub(super) fn run(
     if mixed {
         return shared(ds, w, model, y, x, field, &groups, opts);
     }
+    independent(ds, w, model, y, x, field, opts, groups, None)
+}
+
+fn independent(
+    ds: &Dataset,
+    w: Option<&Weights>,
+    model: &str,
+    y: &str,
+    x: &[String],
+    field: &str,
+    opts: &Value,
+    groups: Vec<(String, Vec<usize>)>,
+    tsls: Option<(extensions::Design, IvOptions, bool)>,
+) -> Result<Value, String> {
+    let n = ds.keys.len();
     // spreg constructs WX (also Wy and instruments for GM-SDM) on the
     // original graph. Only the spatial filter and predictions use subgraphs.
     let durbin = durbin::Split::prepare(ds, w, model, y, x, opts)?;
@@ -225,7 +274,12 @@ pub(super) fn run(
     let mut inv = vec![usize::MAX; n];
     let mut sse = 0.;
     for (key, rows) in &groups {
-        let (r, vm) = if let Some((full, names)) = &slx {
+        let (r, vm) = if let Some((full, iv, _)) = &tsls {
+            // Only the first stage is local. A region may contain islands.
+            let local = extensions::project(full.subset(rows, 0), IvMethod::Tsls, iv)?;
+            let fit = extensions::fit_projected(ds, None, IvMethod::Tsls, y, x, iv, local)?;
+            (json!(fit), fit.vm)
+        } else if let Some((full, names)) = &slx {
             if rows.len() <= full.k {
                 return Err(format!("Too few observations in regime {key}"));
             }
@@ -397,6 +451,28 @@ pub(super) fn run(
         (g - 1) * k,
         chow(&estimates, &covariances, &(0..k).collect::<Vec<_>>())?,
     ));
+    if let Some((mut raw, iv, ak)) = tsls {
+        links = raw.links as u64;
+        if ak {
+            // Build the full block instrument projection for the pooled AK score.
+            let graph = w.ok_or("AK diagnostics require weights")?;
+            let spec = gmm::Regimes {
+                field,
+                groups: &groups,
+                varying: true,
+                mask: None,
+            };
+            let layout = gmm::joint::Layout::new(spec, &mut raw, iv.yend.len(), false)?;
+            let projected = layout.project(&raw.z);
+            let inv = least_squares(&projected, &raw.outcome)?.inverse;
+            diagnostics.push(inference::ak(
+                graph,
+                &raw.z,
+                &numbers(&result, "residuals")?,
+                &inv,
+            )?);
+        }
+    }
     let more = json!({"df":df,"links":links,"groups":summaries,"names":labels,"vm":vm,
         "vm_names":labels.chunks(terms.len()).flat_map(|v|&v[..k]).collect::<Vec<_>>(),
         "beta":estimates.concat(),"diagnostics":diagnostics,"sse":sse,"warnings":warnings});
@@ -771,6 +847,57 @@ fn shared(
             order,
             method,
             mtol,
+        )?;
+    }
+    Ok(result)
+}
+
+pub(super) fn regional_ols(
+    ds: &Dataset,
+    w: &Weights,
+    y: &str,
+    x: &[String],
+    field: &str,
+    options: &mut Value,
+) -> Result<Value, String> {
+    let o = options.as_object_mut().unwrap();
+    let mut flags = serde_json::Map::new();
+    for name in ["spat_diag", "moran"] {
+        if let Some(v) = o.remove(name) {
+            flags.insert(name.into(), v);
+        }
+    }
+    let ctrl = LinearOptions::parse(&mut flags)?;
+    let mut result = run(ds, None, "ols", y, x, field, options)?;
+    if ctrl.spat_diag == Some(true) || ctrl.moran == Some(true) {
+        let groups = partition(ds, field)?;
+        let n = ds.keys.len();
+        check_size(n, groups.len() * (x.len() + 1))?;
+        let mut z = vec![vec![1.; n]];
+        for name in x {
+            z.push(request::column(ds, name)?);
+        }
+        let mut design = vec![];
+        for (_, rows) in groups {
+            for col in &z {
+                let mut c = vec![0.; n];
+                for &i in &rows {
+                    c[i] = col[i];
+                }
+                design.push(c);
+            }
+        }
+        let beta = numbers(&result, "beta")?;
+        let u = numbers(&result, "residuals")?;
+        let pred = numbers(&result, "fitted")?;
+        ctrl.diagnostics(
+            &mut result,
+            &request::column(ds, y)?,
+            &design,
+            &beta,
+            &u,
+            &pred,
+            Some(w),
         )?;
     }
     Ok(result)

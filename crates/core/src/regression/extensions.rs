@@ -73,6 +73,27 @@ pub struct IvEstimates {
     pub warnings: Vec<String>,
 }
 
+pub(super) fn iv_options(
+    obj: &mut serde_json::Map<String, Value>,
+    method: IvMethod,
+) -> Result<IvOptions, String> {
+    if method == IvMethod::GmLag && !obj.contains_key("kernel") {
+        obj.entry("spat_diag").or_insert(json!(true));
+    }
+    if method == IvMethod::Tsls {
+        if !obj.contains_key("robust") && !obj.contains_key("nonspat_diag") {
+            obj.entry("dwh").or_insert(json!(true));
+        }
+        if let Some(flag) = obj.remove("nonspat_diag") {
+            if !flag.is_boolean() || obj.get("dwh").is_some_and(|v| v != &flag) {
+                return Err("Use matching boolean DWH and nonspat_diag flags".into());
+            }
+            obj.insert("dwh".into(), flag);
+        }
+    }
+    serde_json::from_value(Value::Object(obj.clone())).map_err(|e| e.to_string())
+}
+
 pub(super) fn run(
     ds: &Dataset,
     weights: Option<&Weights>,
@@ -102,26 +123,12 @@ pub(super) fn run(
         }
         "tsls" | "gm_lag" => {
             let obj = options.as_object_mut().unwrap();
-            if model == "gm_lag" && !obj.contains_key("kernel") {
-                obj.entry("spat_diag").or_insert(json!(true));
-            }
-            if model == "tsls" {
-                if !obj.contains_key("robust") && !obj.contains_key("nonspat_diag") {
-                    obj.entry("dwh").or_insert(json!(true));
-                }
-                if let Some(flag) = obj.remove("nonspat_diag") {
-                    if !flag.is_boolean() || obj.get("dwh").is_some_and(|v| v != &flag) {
-                        return Err("Use matching boolean DWH and nonspat_diag flags".into());
-                    }
-                    obj.insert("dwh".into(), flag);
-                }
-            }
             let method = if model == "tsls" {
                 IvMethod::Tsls
             } else {
                 IvMethod::GmLag
             };
-            let opts = serde_json::from_value(options).map_err(|e| e.to_string())?;
+            let opts = iv_options(obj, method)?;
             serde_json::to_value(estimate_iv(ds, weights, method, y, x, &opts)?)
         }
         _ => return Err("Unknown regression model".into()),
@@ -278,6 +285,22 @@ pub(super) struct Design {
     pub links: usize,
     pub diagnostics: Vec<Value>,
     pub warnings: Vec<String>,
+}
+impl Design {
+    pub(super) fn subset(&self, rows: &[usize], links: usize) -> Self {
+        let take = |v: &Vec<f64>| rows.iter().map(|&i| v[i]).collect();
+        Self {
+            z: self.z.iter().map(take).collect(),
+            first: self.first.iter().map(take).collect(),
+            outcome: take(&self.outcome),
+            names: self.names.clone(),
+            instruments: self.instruments.clone(),
+            links,
+            projected: vec![],
+            diagnostics: vec![],
+            warnings: vec![],
+        }
+    }
 }
 pub(super) fn unprojected(
     ds: &Dataset,

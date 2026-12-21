@@ -1153,6 +1153,7 @@ pub fn completion() {
         (fixture!("spreg-expansion.json"), 44, 2095),
         (fixture!("spreg-defaults.json"), 45, 2080),
         (fixture!("spreg-compatibility.json"), 60, 8311),
+        (fixture!("spreg-regional.json"), 44, 12337),
     ] {
         let suite: Value = serde_json::from_slice(bytes).unwrap();
         let limits: Value = serde_json::from_slice(fixture!("regression-tolerances.json")).unwrap();
@@ -1181,8 +1182,8 @@ pub fn completion() {
             }
             for (field, target) in suite["expected"][key].as_object().unwrap() {
                 let t = match (key.as_str(), field.as_str()) {
-                    ("bfgs" | "bfgs_eps", "se") => "bfgs_se",
-                    ("bfgs" | "bfgs_eps", "vm") => "bfgs_vm",
+                    ("bfgs" | "bfgs_eps" | "bfgs_norm" | "bfgs_leaf", "se") => "bfgs_se",
+                    ("bfgs" | "bfgs_eps" | "bfgs_norm" | "bfgs_leaf", "vm") => "bfgs_vm",
                     _ => "phase5",
                 };
                 let path = format!("/{field}");
@@ -1404,4 +1405,71 @@ fn split_durbin_and_system_guards() {
         .all(Value::is_null));
     kkp["options"]["regimes"] = json!("unit");
     assert!(Spec::parse(kkp).unwrap().run(&panel, None).is_err());
+}
+
+#[test]
+fn regional_options_and_legacy_replay_guards() {
+    let grid = Dataset::from_geojson(fixture!("phase5-grid.geojson")).unwrap();
+    let panel = Dataset::from_geojson(fixture!("phase5-panel.geojson")).unwrap();
+    let suite: Value = serde_json::from_slice(fixture!("spreg-regional.json")).unwrap();
+    let recipe = |id: &str| suite["cases"][id]["spec"].clone();
+    let fit = |v: Value| Spec::parse(v)?.run(&grid, None);
+    let mut s = recipe("grid_iv_wx_ak");
+    let fresh = fit(s.clone()).unwrap();
+    assert_eq!(
+        fresh["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|v| v["id"] == "ak")
+            .count(),
+        1
+    );
+    s["options"]["legacy_tsls"] = json!(true);
+    s["options"]["sig2n_k"] = json!(false);
+    let previous = fit(s).unwrap();
+    assert_ne!(fresh["beta"], previous["beta"]);
+    assert!(previous["groups"][0]["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|v| v["id"] == "ak"));
+    for (name, key, value) in [
+        ("grid_iv_wx_ak", "legacy_tsls", json!("yes")),
+        ("skater_gm_lag", "model_family", json!("statsmodels")),
+        ("skater_tsls", "q", json!([])),
+        ("skater_ols", "scorer", json!("unknown")),
+        ("ols_white", "w_lags", json!(2)),
+        ("gmm_diag_True", "spat_diag", json!(1)),
+        ("bfgs_leaf", "leafsize", json!(0)),
+        ("bfgs_norm", "options", json!({"norm":0})),
+    ] {
+        let mut s = recipe(name);
+        s["options"][key] = value;
+        assert!(fit(s).is_err(), "{name}.{key}");
+    }
+    let mut s = recipe("probit_newton");
+    let provisional = fit(s.clone()).unwrap();
+    assert_eq!(provisional["solver"]["converged"], false);
+    assert_eq!(provisional["solver"]["iterations"], 2);
+    assert!(provisional["warnings"][0]
+        .as_str()
+        .unwrap()
+        .contains("provisional"));
+    s["options"]["return_last"] = json!(false);
+    assert!(fit(s).unwrap_err().contains("converge"));
+    for name in ["gm_combo_lambda_bound", "gm_combo_hom_lambda_bound"] {
+        let mut s = recipe(name);
+        let soft = fit(s.clone()).unwrap();
+        assert_eq!(soft["solver"]["reduced_available"], false);
+        assert!(soft.get("impacts").is_none());
+        s["options"]["strict_rho"] = json!(true);
+        assert!(fit(s).unwrap_err().contains("|rho|"));
+    }
+    let mut s = recipe("panel_canonical");
+    let portable = Spec::parse(s.clone()).unwrap().run(&panel, None).unwrap();
+    assert_eq!(portable["solver"]["canonical_basis"], true);
+    assert_eq!(portable["solver"]["archived"], false);
+    s["options"]["legacy_profile"] = json!(true);
+    assert!(Spec::parse(s).unwrap().run(&panel, None).is_err());
 }

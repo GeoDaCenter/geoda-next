@@ -198,18 +198,7 @@ pub(super) fn fit_split(
         v
     } else if base == "gm_lag" {
         if let Some((Split::Iv(full, iv), rows)) = split {
-            let take = |v| subset(rows, v);
-            let d = extensions::Design {
-                z: full.z.iter().map(take).collect(),
-                first: full.first.iter().map(take).collect(),
-                outcome: take(&full.outcome),
-                names: full.names.clone(),
-                instruments: full.instruments.clone(),
-                links: w.neighbors.iter().map(Vec::len).sum(),
-                projected: vec![],
-                diagnostics: vec![],
-                warnings: vec![],
-            };
+            let d = full.subset(rows, w.neighbors.iter().map(Vec::len).sum());
             let d = extensions::project(d, IvMethod::GmLag, iv)?;
             json!(extensions::fit_projected(
                 ds,

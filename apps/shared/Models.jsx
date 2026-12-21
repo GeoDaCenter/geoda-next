@@ -91,7 +91,9 @@ function download(name, body) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+const cutsOnly = r => !!r.regionalization && !r.beta;
 function tableData(keys, r) {
+  if(cutsOnly(r))return {headings:['Key','Regression region'],row:i=>[keys[i],r.regionalization.labels[i]]};
   if (r.wide) return {
     headings:['Key',...r.wide.periods.flatMap(t=>['Prediction '+t,'Residual '+t])],
     row:i=>[keys[i],...r.wide.periods.flatMap((_,j)=>[r.wide.fitted[i][j],r.wide.residuals[i][j]])]
@@ -134,6 +136,8 @@ export function exportCSV(keys, r) {
   );
 }
 function methodNote(result) {
+  if(cutsOnly(result))return 'Regionalization · '+(result.regionalization.scorer??result.regionalization.model_family??'attributes')+
+    ' · '+result.regionalization.selected+' regions';
   const solver = result.solver;
   if (result.regimes && solver.method==='GM_KKP') return 'KKP regimes by '+result.regimes+
     ' · '+result.panel.units+' units × '+result.panel.periods+' periods · Shared λ and variance components · '+
@@ -146,7 +150,7 @@ function methodNote(result) {
       (solver.iterations?' · GMM updates '+solver.iterations:'') : '') +
     (result.model === 'slx' ? ' · Spatial lags use the full graph.' : '') +
     (result.regionalization?.selected ? ' · '+(result.regionalization.automatic?'Automatic':'Fixed')+' selection · '+result.regionalization.selected+' regions' : '') +
-    (result.model==='gm_lag_endog_regimes'?' · Binary weights · Shared spatial lag coefficient · White covariance.' : '') +
+    (result.model==='gm_lag_endog_regimes'?' · Binary weights · Shared spatial lag coefficient.' : '') +
     (result.vm_names?.length < result.names.length ? ' · Chow tests exclude λ.' : '');
   if (result.panel) return result.panel.units + ' units × ' + result.panel.periods + ' periods · ' +
     (result.wide?'Wide table · periods in column order':(result.panel.unit ?? 'Row key prefix') + ' / ' + result.panel.time) +
@@ -185,12 +189,14 @@ function report(name, config, r) {
   const lines = [
     'SUMMARY OF OUTPUT  ' + heading(model,config.options).toUpperCase(),
     'Data set  ' + name,
-    'Observations  ' + r.n,
+    'Observations  ' + (r.n??r.regionalization?.labels.length),
     'Variables  ' + x.join(', '),
   ];
   if (methodNote(r)) lines.push(methodNote(r));
   for (const warning of r.warnings || []) lines.push(warning);
-  if (r.labels) {
+  if(cutsOnly(r)){
+    lines.push('Regional cuts  '+JSON.stringify(r.regionalization.cuts));
+  }else if (r.labels) {
     const [,transform,distance]=config.options ? describe(config.options) : [null,'Standardize (Z)','Euclidean'];
     lines.push('Transformation  '+transform, 'Distance  '+distance, 'Number of clusters  ' + r.k);
     if (model === 'kmeans' || model === 'kmedians')
@@ -591,7 +597,7 @@ function ResultsTable({ keys, result: r, selected, onSelect }) {
   return (
     <>
       <div className="md-line">
-        <h3>{r.labels ? 'Cluster membership' : 'Pred. Val. and Res.'}</h3>
+        <h3>{cutsOnly(r)?'Region membership':r.labels ? 'Cluster membership' : 'Pred. Val. and Res.'}</h3>
         <label className="md-inline">
           <input
             type="checkbox"
@@ -821,10 +827,10 @@ export function ClusterView({ data, result: r, selected, onSelect, onPreview, on
 }
 
 function ReportSections({result,report}){
-  const links=result.labels
+  const links=cutsOnly(result)?[['#model-cuts','Cuts']]:result.labels
     ? [['#model-chart','Cluster Map'],...(result.merges?.length?[['.md-tree','Dendrogram'],['.md-metrics','Summary']]:[])]
     : [['#model-coefficients','Coefficients'],['#model-diagnostics','Diagnostics'],['#model-chart','Residual Plot']];
-  links.push(['#model-rows',result.labels?'Membership':'Pred. Val. and Res.']);
+  links.push(['#model-rows',(result.labels||cutsOnly(result))?'Membership':'Pred. Val. and Res.']);
   function jump(target){
     const panel=report.current,section=panel?.querySelector(target);
     if(section)panel.scrollTop+=section.getBoundingClientRect().top-panel.getBoundingClientRect().top-10;
@@ -864,11 +870,11 @@ function Output({ data, reportData, onRefit, selected, onSelect, changed, onPrev
           ? config.x.join(', ') + ' · '+ (config.options ? describe(config.options).slice(1).join(' · ') : 'Standardize (Z)')
           : r.equations
           ? r.equations.map(e=>e.y+' ~ 1 + '+e.names.slice(1).join(' + ')).join(' · ')+' · '+choices[config.weights]
-          : r.regimes || r.panel || r.model === 'nslx'
+          : cutsOnly(r) || r.regimes || r.panel || r.model === 'nslx'
           ? config.y + ' · Predictors ' + config.x.join(', ') + ' · ' +
             (r.model === 'nslx' ? config.options.transform + ' · ' + config.options.coords.join(', ') : choices[config.weights])
           : config.y + ' ~ 1 + ' + r.names.slice(1, r.e_filtered ? -1 : undefined).join(' + ') + ' · ' + choices[config.weights]}{' '}
-        · {r.n} observations
+        · {r.n??r.regionalization?.labels.length} observations
       </p>
       {r.instruments && <p>Instruments · {r.instruments.join(', ')}<br/>
         Variance denominator · {r.solver.sig2n_k ? 'n − k' : 'n'}
@@ -878,9 +884,12 @@ function Output({ data, reportData, onRefit, selected, onSelect, changed, onPrev
       {methodNote(r) && <p className="md-notice">{methodNote(r)}</p>}
       {changed && <p className="md-notice">Inputs changed. Run to update these results.</p>}
       {r.labels && !changed && <SaveHierarchy key={config.options?.linkage||config.model} {...{data,run}} result={r}/>}
-      <Numbers result={r} />
+      {!cutsOnly(r)&&<Numbers result={r} />}
       {['kmeans','kmedians'].includes(config.model) && config.options && <PartitionSummary keys={data.keys} result={r} {...{onSelect,selected,dot,onRefit}}/>}
-      {r.labels ? (
+      {cutsOnly(r)?<section id="model-cuts">
+        <h3>Regional cuts</h3>
+        {r.regionalization.cuts.map((cut,i)=><p key={i}>Rows {cut.edge.join(' and ')} · {cut.sse==null?'Score':'Residual SS'} {fmt(cut.sse??cut.score)}</p>)}
+      </section>:r.labels ? (
         <ClusterView
           {...{ onPreview, onCancel, onCut, onReorder }}
           data={data}
@@ -953,7 +962,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
   const [weightScale,setWeightScale]=useState(restored?.weights_transform??'');
   const [observation,setObservation]=useState(opts.observation_weights??'');
   const [advancedText,setAdvancedText]=useState(()=>JSON.stringify(Object.fromEntries(
-    ['mtol','moran','white_test','GM_BSK','options','model_family'].filter(k=>Object.hasOwn(opts,k)).map(k=>[k,opts[k]]))));
+    ['mtol','moran','white_test','GM_BSK','options','model_family','leafsize','maxiter','return_last','legacy_portable','strict_rho'].filter(k=>Object.hasOwn(opts,k)).map(k=>[k,opts[k]]))));
   const [weights, setWeights] = useState(restored?.weights??(data.hasWeights ? 'active' : 'none'));
   const [yend, setYend] = useState(opts.yend??[]);
   const [q, setQ] = useState(opts.q??[]);
@@ -974,6 +983,11 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
   const searching=model.startsWith('stge_')||model.startsWith('gets_');
   const endogenousRegions=model.endsWith('_endog_regimes');
   const skater=model==='skater_reg'||endogenousRegions;
+  const [scorer,setScorer]=useState(opts.scorer??'ols');
+  const scoreIV=model==='skater_reg'&&scorer==='tsls';
+  const [regionalCov,setRegionalCov]=useState(opts.robust??'default');
+  const [regionalDf,setRegionalDf]=useState(opts.sig2n_k==null?'default':opts.sig2n_k?'df':'n');
+  const [regionalTests,setRegionalTests]=useState(opts.spat_diag==null?'default':opts.spat_diag?'yes':'no');
   const [autoRegions,setAutoRegions]=useState(endogenousRegions && opts.n_clusters==null);
   const [threshold,setThreshold]=useState(String(opts.p_value??0.01));
   const [regions,setRegions]=useState(String(opts.n_clusters??3));
@@ -990,7 +1004,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
   const defaultImpacts=m=>['lag','gm_lag','sdm','gm_sdm','gns','panel_lag_fe','panel_lag_re'].includes(m)?'simple':'none';
   const [impacts,setImpacts] = useState(opts.spat_impacts??defaultImpacts(model));
   const canImpact = ['lag','sdm','gm_sdm','gns','gm_lag','panel_lag_fe','panel_lag_re'].includes(model) || model.startsWith('gm_combo');
-  const requiredIV = model === 'tsls' || model==='tsls_endog_regimes' || model.startsWith('gm_endog_error');
+  const requiredIV = scoreIV || model === 'tsls' || model==='tsls_endog_regimes' || model.startsWith('gm_endog_error');
   const spatialIV = ['gm_lag','gm_sdm','gns'].includes(model) || model.startsWith('gm_combo');
   const [fullWeights, setFullWeights] = useState(opts.full_weights??false);
   const randomGmm = model === 'panel_gm_error_re';
@@ -1006,7 +1020,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
   const [a1,setA1]=useState(opts.A1??'default');
   const [softBound,setSoftBound]=useState(opts.hard_bound===false);
   const jointDurbin=['sdm','sdem','gm_sdm'].includes(model);
-  const wxOrder=gmmRegimes?gmmWX:(jointDurbin||model==='slx'?slxOrder:0);
+  const wxOrder=gmmRegimes?gmmWX:(jointDurbin||model==='slx'||(model==='tsls'&&panelWX)?slxOrder:0);
   const regimeTerms=[...x,...Array.from({length:wxOrder},(_,i)=>x.filter(v=>gmmRegimes||!unlagged.includes(v))
     .map(v=>(i?'W'+(i+1):'W')+'_'+v)).flat(),...((gmmRegimes||iv)?yend:[])];
   const [systemVM,setSystemVM]=useState(opts.vm??false);
@@ -1057,7 +1071,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
   const scaleAllowed=['slx','ols'].includes(model) || (!regimes && ['lag','error','sdm','sdem','tsls','gm_lag','gm_sdm','gm_error'].includes(model));
   const classicExtras = ['ols','lag'].includes(model) && !regimes;
   const linearCov = ['ols','slx'].includes(model) && (!regimes||mixed);
-  const needsGraph = (model==='probit' && (spatialTests||panelWX)) || (model==='sur' && spatialTests) || (advanced ? searching || skater || model.startsWith('sur_') || model==="gmm_error"  || spatialPanel || durbin || (panel && (spatialTests || panelWX || bsk)) : model !== 'tsls' || ak);
+  const needsGraph = (model==='probit' && (spatialTests||panelWX)) || (model==='sur' && spatialTests) || (advanced ? searching || skater || model.startsWith('sur_') || model==="gmm_error"  || spatialPanel || durbin || (panel && (spatialTests || panelWX || bsk)) : model !== 'tsls' || ak || panelWX);
   const baseOptions = panel ? {...layout, ...(randomGmm && {full_weights:fullWeights,...(regimes && !wide && {regimes})}), ...(pooledGmm && {max_iter:Number(updates)})}
     : model === 'nslx' ? {coords,...(arc&&{distance_metric:'Arc'}), neighbors:Number(neighbors), transform, slx_vars:x.map(name => !unlagged.includes(name))}
     : model === 'slx' ? {
@@ -1073,7 +1087,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
   } : undefined;
   const regimeOptions=regimes && (!advanced || gmmRegimes || jointDurbin || system) ? {
     regimes,
-    ...(!system&&!mixed&&!['ols','slx'].includes(model)&&{regime_mode:'separate'}),
+    ...(!system&&!mixed&&!['ols','slx'].includes(model)&&(model==='tsls'?{regime_err_sep:true}:{regime_mode:'separate'})),
     ...(system && model==='sur_lag_iv' && localLag && {regime_lag_sep:true}),
     ...(!system && mixed && {constant_regi:shared.includes('CONSTANT')?'one':'many',
       cols2regi:regimeTerms.map(v=>!shared.includes(v)),...(['ols','slx'].includes(model) && {regime_err_sep:groupVariance})}),
@@ -1096,7 +1110,12 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
     ...(skater && {
       ...((!endogenousRegions || quorum!=='') && {quorum:Number(quorum)}),
       ...((!endogenousRegions || !autoRegions) && {n_clusters:Number(regions)}),
-      ...(model==='tsls_endog_regimes' && {yend,q}),
+      ...((model==='tsls_endog_regimes'||scoreIV) && {yend,q}),
+      ...(model==='skater_reg'&&scorer!=='ols'&&{scorer}),
+      ...(endogenousRegions&&regionalCov!=='default'&&{robust:regionalCov}),
+      ...(endogenousRegions&&regionalDf!=='default'&&{sig2n_k:regionalDf==='df'}),
+      ...(endogenousRegions&&regionalTests!=='default'&&{spat_diag:regionalTests==='yes'}),
+      ...(model==='gm_lag_endog_regimes'&&instrumentOrder!==1&&{w_lags:instrumentOrder}),
     }),
     ...(system && {equations, ...(systemIV && {yend,q}), ...(model==='sur' && {iter:iterate})}),
     ...(model==='gmm_error' && {estimator,add_wy:includeWy,yend,q}),
@@ -1111,7 +1130,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
     ...(model==='probit' && {scalem,...(optim!=='newton'&&{optim})}),
     ...(['ols','probit'].includes(model) && spatialTests && {spat_diag:true}),
     ...(panel && {time_effects:timeEffects,hausman,spat_diag:spatialTests}),
-    ...((durbin || ((panel || model==='probit') && panelWX)) && {slx_lags:slxOrder, slx_vars:x.map(name => !unlagged.includes(name))}),
+    ...((durbin || ((panel || endogenousRegions || model==='probit' || model==='tsls') && panelWX)) && {slx_lags:slxOrder, slx_vars:x.map(name => !unlagged.includes(name))}),
     ...(canImpact && (!regimes || ((mixed||jointDurbin)&&!gmmRegimes)) && (durbin || impacts !== 'none' || defaultImpacts(model)==='simple') && {spat_impacts:impacts}),
   };
   const available = names.filter(name => name !== y && !x.includes(name));
@@ -1146,7 +1165,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
   if(reg){
     try{
       const extra=JSON.parse(advancedText);
-      const keys=['mtol','moran','white_test','GM_BSK','options','model_family'];
+      const keys=['mtol','moran','white_test','GM_BSK','options','model_family','leafsize','maxiter','return_last','legacy_portable','strict_rho'];
       if(!extra||Array.isArray(extra)||typeof extra!=='object'||Object.keys(extra).some(k=>!keys.includes(k)))throw Error();
       for(const k of keys)delete activeOptions[k];
       Object.assign(activeOptions,extra);
@@ -1185,6 +1204,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
   const changed = latest && JSON.stringify(latest.config) !== JSON.stringify(config);
   const [pickerKey,resetPicker]=useState(0);
   function resetInference(next) {
+    setScorer('ols');setRegionalCov('default');setRegionalDf('default');setRegionalTests('default');
     setReplay(false);setWeightScale('');setObservation('');setAdvancedText('{}');
     if(weights==='csr')setWeights('queen');
     setMLMethod('');setEpsilon('');setNumericVM(false);setBSK(false);
@@ -1444,7 +1464,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
                       </select>
                     </label>
                   </>}
-                  {(model === 'slx' || model === 'nslx' || durbin || ((panel || model==='probit') && panelWX)) && x.length > 0 && <>
+                  {(model === 'slx' || model === 'nslx' || durbin || ((panel || endogenousRegions || model==='probit' || model==='tsls') && panelWX)) && x.length > 0 && <>
                     <strong>Spatially lagged covariates</strong>
                     {x.map(name => <label key={name} className="md-flag">
                       <input type="checkbox" checked={!unlagged.includes(name)}
@@ -1569,7 +1589,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
                     <input type="number" min="1" max="100" step="1" required value={updates}
                       onChange={e => setUpdates(e.target.value)}/>
                   </label>}
-                  {(durbin || ((panel || model==='probit') && panelWX)) && <label>Covariate lag order
+                  {(durbin || ((panel || endogenousRegions || model==='probit' || model==='tsls') && panelWX)) && <label>Covariate lag order
                     <select id="model-wx-order" value={slxOrder} onChange={e=>setSlxOrder(Number(e.target.value))}>
                       {[1,2,3,4,5,6,7,8].map(i => <option key={i}>{i}</option>)}
                     </select>
@@ -1583,18 +1603,41 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
                   {searching && <label>Significance level
                     <input id="model-threshold" type="number" required step="any" min="0" max="1"
                       value={threshold} onChange={e=>setThreshold(e.target.value)}/></label>}
+                  {(model==='tsls'||endogenousRegions)&&<label className="md-flag">
+                    <input type="checkbox" id="model-regional-wx" checked={panelWX} onChange={e=>{
+                      setPanelWX(e.target.checked);
+                      if(e.target.checked&&weights==='none')setWeights(data.hasWeights?'active':'queen');
+                    }}/>Include spatially lagged predictors</label>}
+                  {activeOptions.legacy_tsls&&<p>Restored with the original within-region weights. Reset to use the full graph.</p>}
                   {skater && <>
+                    {!endogenousRegions&&<label>Cut scoring model
+                      <select id="model-scorer" value={scorer} onChange={e=>setScorer(e.target.value)}>
+                        <option value="ols">OLS</option><option value="tsls">TSLS</option><option value="gm_lag">GM Lag</option>
+                      </select></label>}
+                    {endogenousRegions&&<>
+                      <label>Final covariance<select value={regionalCov} onChange={e=>setRegionalCov(e.target.value)}>
+                        <option value="default">Model default</option>
+                        {model==='gm_lag_endog_regimes'&&<option value="classic">Classical</option>}
+                        <option value="white">White</option>
+                      </select></label>
+                      <label>Final variance denominator<select value={regionalDf} onChange={e=>setRegionalDf(e.target.value)}>
+                        <option value="default">Model default</option><option value="df">n − k</option><option value="n">n</option>
+                      </select></label>
+                      <label>Spatial diagnostics<select value={regionalTests} onChange={e=>setRegionalTests(e.target.value)}>
+                        <option value="default">Model default</option><option value="yes">On</option><option value="no">Off</option>
+                      </select></label>
+                    </>}
                     {endogenousRegions && <label className="md-flag"><input type="checkbox" id="model-auto-regions" checked={autoRegions}
                       onChange={e=>setAutoRegions(e.target.checked)}/>Select region count automatically</label>}
                     {(!endogenousRegions || !autoRegions) && <label>Regions<input id="model-regions" type="number" min="2" max="32" required value={regions} onChange={e=>setRegions(e.target.value)}/></label>}
                     <label>Minimum rows per region<input id="model-quorum" type="number"
-                      min={x.length+2+(model==='gm_lag_endog_regimes'?x.length:model==='tsls_endog_regimes'?q.length:0)}
+                      min={x.length+2+((model==='gm_lag_endog_regimes'||scorer==='gm_lag')?x.length:(scoreIV||model==='tsls_endog_regimes')?q.length:0)}
                       required={!endogenousRegions} placeholder={String(Math.max(30,10*(x.length+1)))} value={quorum} onChange={e=>setQuorum(e.target.value)}/></label>
                     {endogenousRegions ? <p>Tree distances use standardized covariates{model==='tsls_endog_regimes'?' and endogenous variables':''}.
                       {model==='gm_lag_endog_regimes' && ' Choose at least two covariates. The joint fit uses binary weights and one spatial lag coefficient.'}</p>
-                      : <p>Tree distances use the covariates in their original units. Cuts minimize regional OLS residual sums of squares.</p>}
+                      : <p>Tree distances use the covariates in their original units. Cuts minimize the residual sum of squares for the selected model.</p>}
                   </>}
-                  {(model === 'slx' || spatialIV || searching) && <label>
+                  {(model === 'slx' || spatialIV || searching || model==='gm_lag_endog_regimes') && <label>
                     {model === 'slx' ? 'Covariate lag order' : 'Instrument lag order'}
                     <select id="model-lags" value={model === 'slx' ? slxOrder : instrumentOrder}
                       onChange={e => (model === 'slx' ? setSlxOrder : setInstrumentOrder)(Number(e.target.value))}>
@@ -1643,7 +1686,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
                       <option value="binary">Binary</option>
                     </select></label>}
                   <details><summary>Advanced settings</summary>
-                    <label>JSON for mtol, moran, white_test, GM_BSK, options or model_family
+                    <label>JSON options including mtol, moran, white_test, GM_BSK, options, model_family, leafsize, maxiter, return_last, legacy_portable and strict_rho
                       <textarea aria-label="Advanced settings JSON" value={advancedText} onChange={e=>setAdvancedText(e.target.value)}/>
                     </label>
                   </details>

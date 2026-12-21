@@ -29,12 +29,12 @@ LIMITED = {
     'hard_bound':'model dependent stability checks',
     'dissimilarity':'built-in distances',
     'islands':'components subject to quorum, singleton for attribute scoring only',
-    'options':'NSLX BFGS eps, gtol, maxiter, xrtol, c1, c2',
+    'options':'NSLX BFGS eps, gtol, norm, maxiter, xrtol, c1, c2',
     'affinity':'precomputed matrix', 'center':'mean and median for attribute scoring',
     'reduction':'sum, mean and max for attribute scoring',
 }
 GAPS = {
-    'kwargs':'typed options only', 'cores':'automatic scheduling', 'leafsize':'no tree tuning',
+    'kwargs':'typed options only', 'cores':'automatic scheduling',
     'df':'study dataset',
 }
 
@@ -70,7 +70,7 @@ def verify_signatures(current, expected):
 
 
 def recipes():
-    for suite in ('phase2','gmm','phase5','extended','parity','simulation','controls','completion','expansion','defaults','compatibility'):
+    for suite in ('phase2','gmm','phase5','extended','parity','simulation','controls','completion','expansion','defaults','compatibility','regional'):
         data=json.loads((HERE/f'spreg-{suite}.json').read_bytes())
         for sample,group in data.get('samples',{'':data}).items():
             for label,case in group['cases'].items():
@@ -84,6 +84,12 @@ def classify(name, p, group, cases):
         if p=='mtol':
             return 'exercised','mtol','completion/multiplier'
         return 'integrated',POST[name],None
+    if name=='GMM_Error' and p=='spat_diag':
+        return 'report','accepted and ignored by the reference wrapper','regional/gmm_diag_True'
+    if name.endswith('_Endog_Regimes') and p in ('constant_regi','cols2regi','regime_err_sep'):
+        return 'limited','conflicting settings ignored as in spreg','regional/'+name.split('_Endog')[0].lower()+'_fixed'
+    if name=='Skater_reg.fit' and p=='data_reg':
+        return 'adapter','scorer, y, x, yend, q','regional/skater_tsls'
     if name=='Panel_RE_Error':
         return 'legacy','bounded search with graph spectrum or archived replay','compatibility/panel_spectrum'
     if name=='GM_KKP' and p in ('regimes','full_weights'):
@@ -132,6 +138,8 @@ def classify(name, p, group, cases):
         return 'limited',LIMITED[p],witness
     if witness:
         return 'exercised',target,witness
+    if p=='epsilon' and name=='ML_Error_Regimes':
+        return 'integrated','shared spatial ML controls',None
     if p=='epsilon' and name.startswith('ML_'):
         return 'fixed','Rust likelihood convergence criterion',None
     if p=='epsilon' and name=='SURerrorML':
@@ -140,8 +148,6 @@ def classify(name, p, group, cases):
         return 'adapter','use the corresponding GM_Combo regime model',None
     if p=='max_iter' and name=='GM_ErrorPooled':
         return 'exercised','max_iter','phase5/stress/panel_gm_error_pool'
-    if name.endswith('_Endog_Regimes') and p in ('constant_regi','regime_err_sep'):
-        return 'fixed','endogenous partition defaults',None
     if name=='PanelRE' and p=='spat_diag':
         return 'limited','panel scores with supplied graph',None
     if p=='nonspat_diag' and name in ('ML_ErrorPooled','GM_ErrorPooled'):

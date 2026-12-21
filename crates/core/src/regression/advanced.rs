@@ -54,6 +54,10 @@ pub(super) fn run(
         return systems::fit(ds, w, model, y, x, options);
     }
     if model == "gmm_error" {
+        // The wrapper accepts this compatibility flag without computing an AK test.
+        if obj.remove("spat_diag").is_some_and(|v| !v.is_boolean()) {
+            return Err("Expected boolean spat_diag".into());
+        }
         let est = obj.remove("estimator").unwrap_or(json!("het"));
         let suffix = match est.as_str() {
             Some("kp98") => "",

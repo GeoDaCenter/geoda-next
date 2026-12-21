@@ -8,6 +8,7 @@ pub(super) struct Settings {
     pub(super) eps: Option<f64>,
     maxiter: Option<usize>,
     gtol: Option<f64>,
+    norm: Option<f64>,
     c1: Option<f64>,
     c2: Option<f64>,
     xrtol: Option<f64>,
@@ -21,6 +22,27 @@ pub(super) fn solve(
     let k = x.len();
     let max = settings.maxiter.unwrap_or(200 * k);
     let tol = settings.gtol.unwrap_or(1e-5);
+    let order = settings.norm;
+    if order.is_some_and(|p| !p.is_finite() || p < 1.) {
+        return Err("Choose a gradient norm of order at least one".into());
+    }
+    let converged = |g: &[f64]| {
+        let peak = g.iter().map(|x| x.abs()).fold(0_f64, f64::max);
+        if peak == 0. {
+            return true;
+        }
+        match order {
+            None => peak <= tol,
+            Some(1.) => g.iter().map(|x| x.abs()).sum::<f64>() <= tol,
+            Some(2.) => norm(g) <= tol,
+            Some(p) => {
+                peak * libm::pow(
+                    g.iter().map(|x| libm::pow(x.abs() / peak, p)).sum::<f64>(),
+                    1. / p,
+                ) <= tol
+            }
+        }
+    };
     let c1 = settings.c1.unwrap_or(1e-4);
     let c2 = settings.c2.unwrap_or(0.9);
     let xt = settings.xrtol.unwrap_or(0.);
@@ -60,7 +82,7 @@ pub(super) fn solve(
     }
     let mut decrease = norm(&g) / 2.;
     for iter in 0..=max {
-        if g.iter().all(|v| v.abs() <= tol) {
+        if converged(&g) {
             return Ok((f, h, iter));
         }
         if iter == max {

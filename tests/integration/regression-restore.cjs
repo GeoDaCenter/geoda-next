@@ -52,6 +52,11 @@ for (const key of ['sdm_mode','sdem_mode','gm_sdm_mode','gm_lag_split','slx_inte
     'gm_combo_bound_None','het_2','sur_diag_False','sur_error_ml_diag_True']) {
   specs['compat_'+key]=compatibility[key].spec;
 }
+const regional=require('../reference/spreg-regional.json').cases;
+for(const key of ['grid_iv_wx_ak','grid_iv_white','ols_white','tsls_wx','gm_lag_higher',
+    'skater_tsls','skater_gm_lag','probit_newton','gm_combo_lambda_bound','bfgs_norm']){
+  specs['regional_'+key]=regional[key].spec;
+}
 const keys=Object.keys(specs);
 const views=[];
 for(let i=0;i<keys.length;i+=16){
@@ -62,7 +67,7 @@ const file=path.join(dir,'study.json');
 fs.writeFileSync(file,JSON.stringify(specs));
 const native=JSON.parse(execFileSync('target/release/examples/study',[grid,file]));
 const fixture={views,keys,specs,
-  betas:keys.map(k=>native[k].beta),data:fs.readFileSync(grid,'base64'),
+  betas:keys.map(k=>native[k].beta??native[k].regionalization.labels),data:fs.readFileSync(grid,'base64'),
   wasm:fs.readFileSync('target/wasm32-unknown-unknown/release/geoda_plot_core.wasm','base64')};
 fs.writeFileSync(path.join(dir,'fixture.js'),'window.fixture='+JSON.stringify(fixture));
 const contents=`
@@ -93,7 +98,8 @@ function run(i,spec){
   const key=keys[i];
   if(!sameRecipe(specs[key],spec))throw Error('Recipe drift '+key);
   const result=dispatch({op:'study',epoch,spec}).result;
-  if(result.beta.length!==betas[i].length||!result.beta.every((b,j)=>Math.abs(b-betas[i][j])<1e-9))
+  const values=result.beta??result.regionalization.labels;
+  if(values.length!==betas[i].length||!values.every((b,j)=>Math.abs(b-betas[i][j])<1e-9))
     throw Error('Coefficient drift '+key);
   checked.add(i);
   return result;

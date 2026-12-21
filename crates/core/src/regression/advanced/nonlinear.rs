@@ -11,6 +11,7 @@ fn cdf(v: f64) -> f64 {
 struct Probit {
     maxiter: Option<usize>,
     bstart: Option<Vec<f64>>,
+    return_last: bool,
     optim: Option<String>,
     spat_diag: bool,
     scalem: Option<String>,
@@ -66,6 +67,8 @@ pub(super) fn probit(data: &request::Prepared, options: Value) -> Result<Value, 
     };
     let mut state = step(&beta)?;
     let method = opts.optim.as_deref().unwrap_or("newton");
+    // spreg passes maxiter to Newton only. Keep an internal safety cap on the other solvers.
+    let limit = if method == "newton" { limit } else { 200 };
     let mut h = vec![vec![0.; k]; k];
     for i in 0..k {
         h[i][i] = 1.;
@@ -111,12 +114,12 @@ pub(super) fn probit(data: &request::Prepared, options: Value) -> Result<Value, 
                 }
             }
         }
-        if (if method == "newton" {
+        let converged = (if method == "newton" {
             state.5 < 1e-4 && scale == 1.
         } else {
             norm(&next.6) < 1e-8
-        }) && iteration < limit
-        {
+        }) && iteration < limit;
+        if converged || (iteration == limit && opts.return_last) {
             let (xb, score, vm, ll, ..) = next;
             if xb.iter().zip(y).all(|(&v, &a)| (2. * a - 1.) * v >= 0.) {
                 return Err("Complete separation in Probit".into());
@@ -166,6 +169,10 @@ pub(super) fn probit(data: &request::Prepared, options: Value) -> Result<Value, 
             if method != "newton" {
                 result["solver"]["method"] = json!(format!("Probit {method}"));
             }
+            result["solver"]["converged"] = json!(converged);
+            if !converged {
+                result["warnings"]=json!(["Probit stopped at the iteration limit without convergence. The last iterate is provisional. Do not interpret inference."]);
+            }
             result["marginal"] = inference_result(&slopes, &sv, None)?;
             result["marginal"]["scale"] = json!(opts.scalem.as_deref().unwrap_or("phimean"));
             if opts.spat_diag {
@@ -204,6 +211,7 @@ struct Nslx {
     options: Option<bfgs::Settings>,
     coords: [String; 2],
     neighbors: Option<usize>,
+    leafsize: Option<usize>,
     slx_vars: Option<Vec<bool>>,
     transform: Option<String>,
     distance_metric: Option<String>,
@@ -228,6 +236,10 @@ pub(super) fn nslx(
     let opts: Nslx = serde_json::from_value(options).map_err(|e| e.to_string())?;
     let (n, p) = (data.n, data.k);
     let k = opts.neighbors.unwrap_or(10);
+    let leaf = opts.leafsize.unwrap_or(n);
+    if leaf == 0 {
+        return Err("NSLX leafsize must be positive".into());
+    }
     let mask = opts.slx_vars.unwrap_or_else(|| vec![true; x.len()]);
     if mask.len() != x.len() || !mask.contains(&true) {
         return Err("Select at least one NSLX covariate".into());
@@ -280,31 +292,41 @@ pub(super) fn nslx(
     let portable = opts.options.as_ref().is_some_and(|s| s.eps.is_some());
     let mut graphs = vec![Vec::with_capacity(n); params.len()];
     for i in 0..n {
-        let mut row: Vec<_> = (0..n)
-            .filter(|&j| j != i)
-            .map(|j| {
-                let dx = east[j] - east[i];
-                let dy = north[j] - north[i];
-                let d = if portable && arc {
-                    let a = libm::sin(dy.to_radians() / 2.).powi(2)
-                        + libm::cos(north[i].to_radians())
-                            * libm::cos(north[j].to_radians())
-                            * libm::sin(dx.to_radians() / 2.).powi(2);
-                    12742. * libm::asin(a.clamp(0., 1.).sqrt())
-                } else if portable {
-                    libm::hypot(dx, dy)
-                } else if arc {
-                    let a = (dy.to_radians() / 2.).sin().powi(2)
-                        + north[i].to_radians().cos()
-                            * north[j].to_radians().cos()
-                            * (dx.to_radians() / 2.).sin().powi(2);
-                    12742. * a.clamp(0., 1.).sqrt().asin()
-                } else {
-                    dx.hypot(dy)
-                };
-                (d, j)
-            })
-            .collect();
+        // Scan blocks in source order. Keep the extra candidate needed to detect a tie.
+        let keep = params.iter().map(|p| p.0).max().unwrap() + 1;
+        let mut row = Vec::with_capacity(n.min(leaf.saturating_add(keep)));
+        for start in (0..n).step_by(leaf.min(n)) {
+            row.extend(
+                (start..start.saturating_add(leaf).min(n))
+                    .filter(|&j| j != i)
+                    .map(|j| {
+                        let dx = east[j] - east[i];
+                        let dy = north[j] - north[i];
+                        let d = if portable && arc {
+                            let a = libm::sin(dy.to_radians() / 2.).powi(2)
+                                + libm::cos(north[i].to_radians())
+                                    * libm::cos(north[j].to_radians())
+                                    * libm::sin(dx.to_radians() / 2.).powi(2);
+                            12742. * libm::asin(a.clamp(0., 1.).sqrt())
+                        } else if portable {
+                            libm::hypot(dx, dy)
+                        } else if arc {
+                            let a = (dy.to_radians() / 2.).sin().powi(2)
+                                + north[i].to_radians().cos()
+                                    * north[j].to_radians().cos()
+                                    * (dx.to_radians() / 2.).sin().powi(2);
+                            12742. * a.clamp(0., 1.).sqrt().asin()
+                        } else {
+                            dx.hypot(dy)
+                        };
+                        (d, j)
+                    }),
+            );
+            if row.len() > keep {
+                row.select_nth_unstable_by(keep, |a, b| a.0.total_cmp(&b.0));
+                row.truncate(keep);
+            }
+        }
         row.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
         for (graph, (k, band, _)) in graphs.iter_mut().zip(&params) {
             let count = (*k).min(row.partition_point(|v| v.0 < band.unwrap_or(f64::INFINITY)));

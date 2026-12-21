@@ -55,6 +55,7 @@ pub(super) fn fit(
     archive: Option<&LegacyState>,
     spectrum: Option<&Spectrum>,
     profile: bool,
+    portable: bool,
 ) -> Result<Value, String> {
     let sample = Sample {
         panel,
@@ -73,7 +74,7 @@ pub(super) fn fit(
         extra,
         sigma2,
     } = match model {
-        "panel_error_re_legacy" => legacy::estimate(&sample, archive, spectrum, profile)?,
+        "panel_error_re_legacy" => legacy::estimate(&sample, archive, spectrum, profile, portable)?,
         "panel_error_re" => error::estimate(&sample, epsilon)?,
         "panel_lag_re" => lag::estimate(&sample, y, epsilon)?,
         _ => moments::estimate(&sample, full)?,

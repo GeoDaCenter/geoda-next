@@ -50,11 +50,66 @@ fn spectrum(a: &Matrix, state: Option<&LegacyState>) -> Result<(Vec<f64>, Matrix
         .unzip())
 }
 
+// A repeated eigenvalue determines a subspace, not ordered signed axes.
+// Project the sorted unit axes into that subspace, removing earlier pivots.
+// Select the longest projection, breaking numerical ties by unit index.
+// The resulting orientation depends only on W and its unit order.
+fn canonical_spectrum(a: &Matrix) -> Result<Spectrum, String> {
+    let (mut eigenvalues, v) = spectrum(a, None)?;
+    let n = v.len();
+    let mut eigenvectors: Matrix = Vec::with_capacity(n);
+    let mut start = 0;
+    while start < n {
+        let mut end = start + 1;
+        while end < n && (eigenvalues[end] - eigenvalues[start]).abs() <= 1e-12 {
+            end += 1;
+        }
+        let mut p: Matrix = (0..n)
+            .map(|i| {
+                (0..n)
+                    .map(|j| v[start..end].iter().map(|q| q[i] * q[j]).sum())
+                    .collect()
+            })
+            .collect();
+        for value in &mut eigenvalues[start..end] {
+            let mut pivot = 0;
+            for i in 1..n {
+                if p[i][i] > p[pivot][pivot] + 1e-12 {
+                    pivot = i;
+                }
+            }
+            let mut col = p[pivot].clone();
+            let size = norm(&col);
+            if size <= 1e-10 {
+                return Err("Unstable legacy eigenspace".into());
+            }
+            for c in &mut col {
+                *c /= size;
+            }
+            for (row, &x) in p.iter_mut().zip(&col) {
+                for (val, &y) in row.iter_mut().zip(&col) {
+                    *val -= x * y;
+                }
+            }
+            if (value.abs() - 1.).abs() <= 1e-12 {
+                *value = value.signum();
+            }
+            eigenvectors.push(col);
+        }
+        start = end;
+    }
+    Ok(Spectrum {
+        eigenvalues,
+        eigenvectors,
+    })
+}
+
 pub(super) fn estimate(
     s: &Sample,
     state: Option<&LegacyState>,
     supplied: Option<&Spectrum>,
     profile: bool,
+    portable: bool,
 ) -> Result<Estimate, String> {
     let n = s.units.keys.len();
     let t = s.panel.periods as f64;
@@ -70,19 +125,20 @@ pub(super) fn estimate(
     // Preserve the signed eigenvectors and endpoint rounding of the original
     // LAPACK implementation. Both influence this retired estimator.
     #[cfg(target_os = "macos")]
-    let native = if !profile && state.is_none() && supplied.is_none() {
+    let native = if !portable && !profile && state.is_none() && supplied.is_none() {
         accelerate::decompose(s.units)
     } else {
         None
     };
     #[cfg(not(target_os = "macos"))]
     let native: Option<Spectrum> = None;
-    let spectral = if profile {
+    let canonical = portable.then(|| canonical_spectrum(&a)).transpose()?;
+    let spectral = if profile || portable {
         None
     } else {
         supplied.or(native.as_ref())
     };
-    let (eig, basis) = if let Some(spec) = spectral {
+    let (eig, basis) = if let Some(spec) = spectral.or(canonical.as_ref()) {
         let check = LegacyState {
             lambda: 0.,
             phi: 0.,
@@ -149,10 +205,19 @@ pub(super) fn estimate(
             .iter()
             .map(|e| {
                 let a = 1. - l * e;
-                t * a.ln() - 0.5 * (t * p * p * a * a).ln_1p()
+                let q = t * p * p * a * a;
+                if portable {
+                    t * libm::log(a) - 0.5 * libm::log1p(q)
+                } else {
+                    t * a.ln() - 0.5 * q.ln_1p()
+                }
             })
             .sum::<f64>();
-        Ok::<_, String>((jac - 0.5 * nt * dot(&u, &u).ln(), 0.))
+        let ss = dot(&u, &u);
+        Ok::<_, String>((
+            jac - 0.5 * nt * if portable { libm::log(ss) } else { ss.ln() },
+            0.,
+        ))
     };
     let (l, p) = if let Some(s) = state {
         (s.lambda, s.phi)
@@ -166,7 +231,7 @@ pub(super) fn estimate(
         if native.is_some() && search.as_ref().map_or(true, |v| v[0].abs() >= 1.) {
             // A new system LAPACK must not remove the portable fit on graphs
             // where the historical line search has no usable interior step.
-            let mut fit = estimate(s, None, None, true)?;
+            let mut fit = estimate(s, None, None, true, false)?;
             fit.extra["warnings"].as_array_mut().unwrap().push(json!(
                 "Legacy bounded search failed. Used the portable profile fit."
             ));
@@ -179,15 +244,12 @@ pub(super) fn estimate(
         (l, p)
     } else {
         // Profile log(1+phi), explicitly comparing the zero variance boundary.
+        let back = |q: f64| if portable { libm::expm1(q) } else { q.exp_m1() };
         let profile = |l| {
-            let (q, ll) = ml_options::bounded_interval(
-                &|q| objective(l, q.exp_m1()),
-                1e-8,
-                0.,
-                10001f64.ln(),
-            )?;
+            let (q, ll) =
+                ml_options::bounded_interval(&|q| objective(l, back(q)), 1e-8, 0., 10001f64.ln())?;
             let zero = objective(l, 0.)?;
-            Ok(if zero.0 >= ll { zero } else { (ll, q.exp_m1()) })
+            Ok(if zero.0 >= ll { zero } else { (ll, back(q)) })
         };
         let (l, _) = ml_options::bounded(&profile, 1e-8)?;
         (l, profile(l)?.1)
@@ -241,9 +303,14 @@ pub(super) fn estimate(
         "Replayed archived optimizer and spectral basis. Refit without legacy_state after changing the data."
     }else if spectral.is_some(){
         "Legacy bounded optimizer. A singular trial can stop the search before the likelihood maximum. Use ML_ErrorRE for new studies."
+    }else if portable{
+        "Canonical eigenspaces and profiled likelihood. Historical signed bases can yield different estimates."
     }else{
         "Portable profile fit. Historical SciPy stopping points and eigenvector orientations can differ."
     }]});
+    if portable {
+        extra["solver"]["canonical_basis"] = json!(true);
+    }
     if let Some(spec) = spectral {
         extra["legacy_spectrum"] = json!({"eigenvalues":spec.eigenvalues,"eigenvectors":basis});
     }

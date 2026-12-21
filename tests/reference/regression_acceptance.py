@@ -14,7 +14,7 @@ from regression_parameters import audit
 EXPECTED = {
     'legacy': (9,8319), 'legacy-lu': (9,8319), 'phase2': (68,78727),
     'gmm': (91,35093), 'phase5': (42,66340), 'extended': (143,39968), 'sparse': (11,51200),
-    'joint': (9,5547), 'parity': (61,6854), 'simulation': (39,14274), 'controls': (35,2100), 'completion': (40,4264), 'expansion': (44,2095), 'defaults': (45,2080), 'compatibility': (60,8311)
+    'joint': (9,5547), 'parity': (61,6854), 'simulation': (39,14274), 'controls': (35,2100), 'completion': (40,4264), 'expansion': (44,2095), 'defaults': (45,2080), 'compatibility': (60,8311), 'regional': (44,12337)
 }
 
 
@@ -43,7 +43,7 @@ def coverage(sp):
     for name,cmd in [('GMM_Error','gmm_error'),('SUR','sur'),('ThreeSLS','three_sls'),
                      ('SURerrorGM','sur_error_gm'),('SURerrorML','sur_error_ml'),
                      ('SURlagIV','sur_lag_iv'),('Skater_reg','skater_reg')]:
-        scope = ('OLS with selectable distances and component rules' if name=='Skater_reg' else
+        scope = ('OLS, TSLS, GM Lag and attribute cut scores' if name=='Skater_reg' else
                  'Regimes and lambda inference' if name=='SURerrorML' else
                  'Lambda estimates only for spatial parameters' if name.startswith('SURerror') else
                  'Tested specifications')
@@ -65,11 +65,14 @@ def coverage(sp):
         else:
             add(name,cmd,'Legacy comparison','parity')
     for name in ('OLS_Endog_Regimes','TSLS_Endog_Regimes','GM_Lag_Endog_Regimes'):
-        add(name,name.lower(),'Connected graph, fixed or automatic count','extended')
+        add(name,name.lower(),'Fixed or automatic count and final fit options','extended + regional')
     add('GMM_Error_Regimes','gmm_error + regimes','Separate and joint','extended + joint')
     add('Wald','wald_test','Linear restrictions','parity')
     for name in ('RegressionPropsVM','RegressionPropsY','Regimes_Frame'):
         add(name,'—','Helper, no standalone API','Not applicable')
+    for name in ('TSLS_Regimes','AKtest','Chow','Skater_reg','Probit','NSLX',
+                 'GMM_Error','GM_Combo','GM_Combo_Hom','Panel_RE_Error'):
+        rows[name]['evidence'] += ' + regional'
     public={n for n,c in vars(sp).items() if not n.startswith(('_','Base'))
             and inspect.isclass(c) and c.__module__.startswith('spreg.')}
     assert not public-set(rows), sorted(public-set(rows))
@@ -103,15 +106,15 @@ def verify(folder,origin):
             total=sum(len(data.get(k,{})) for k in ('metrics','iterated','synthetic'))
         else:
             total=len({k.rsplit('/',1)[0] for k in data['metrics']})
-        if name in ('parity','simulation','controls','completion','expansion','defaults','compatibility'):
+        if name in ('parity','simulation','controls','completion','expansion','defaults','compatibility','regional'):
             assert data['specs']==json.loads((HERE/f'spreg-{name}.json').read_bytes())['cases']
         actual=(total,count(data))
         assert actual==expected,(name,actual,expected)
         stats[name]=actual
     host=json.loads((folder/'hosts.json').read_bytes())
-    assert len(host['byCase'])==520 and host['checked']==sum(host['byCase'].values())
+    assert len(host['byCase'])==564 and host['checked']==sum(host['byCase'].values())
     assert all(v>0 for v in host['byCase'].values())
-    for group in ('simulation','controls','completion','expansion','defaults','compatibility'):
+    for group in ('simulation','controls','completion','expansion','defaults','compatibility','regional'):
         cases=json.loads((HERE/f'spreg-{group}.json').read_bytes())['cases']
         assert {group+'/'+key for key in cases}=={
             key for key in host['byCase'] if key.startswith(group+'/')}

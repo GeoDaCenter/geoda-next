@@ -64,6 +64,7 @@ struct Options {
     #[serde(rename = "A1")]
     a1: Option<A1>,
     hard_bound: Option<bool>,
+    strict_rho: Option<bool>,
     step1c: bool,
     inv_method: Option<String>,
 }
@@ -180,6 +181,9 @@ pub(super) fn estimate(
     let classic = variant == Variant::Classic;
     let het = variant == Variant::Het;
     let combo = family == Family::Combo;
+    if !combo && opts.strict_rho.is_some() {
+        return Err("strict_rho requires a Combo model".into());
+    }
     if opts.epsilon.is_some() && opts.max_iter.unwrap_or(1) <= 1 {
         return Err("Convergence tolerance requires more than one GMM update".into());
     }
@@ -400,7 +404,10 @@ pub(super) fn estimate(
     let pr2 = pseudo_r2(&data.outcome, &predy)?;
     // Follow spreg's zero placeholders for unavailable reduced predictions.
     // Structural residuals are still meaningful and remain in the result.
-    let unstable = combo && fit.beta[p - 1].abs() >= 1. && opts.hard_bound != Some(true);
+    // spreg's Combo hard_bound controls lambda. Allow the caller to select
+    // that behavior independently of GeoDa's strict reduced-form guard.
+    let strict = opts.strict_rho.or(opts.hard_bound) == Some(true);
+    let unstable = combo && fit.beta[p - 1].abs() >= 1. && !strict;
     let (fitted, pr2_e) = if unstable {
         data.warnings
             .push("Spatial lag outside bounds. Reduced predictions and impacts unavailable".into());

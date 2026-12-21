@@ -48,7 +48,7 @@ test('renaming a nested predictor changes all references and no unrelated parame
 test('reject unsupported commands, extra actions, stale results and malformed indices',()=>{
   const source=viewOf(recipes.find(v=>v.options?.wide));
   for (const change of [
-    v=>v.options.version=5, v=>v.options.spec.model='save_mds',
+    v=>v.options.version=6, v=>v.options.spec.model='save_mds',
     v=>v.options.spec.model='constructor', v=>v.options.spec.weights='https://example.invalid/',
     v=>v.options.spec.options.extra=true, v=>v.options.spec.options.wide.x[0][1]=9000,
     v=>v.options.spec.options.wide.y.reverse(),v=>v.options.spec.options.wide.periods.reverse(),
@@ -119,7 +119,7 @@ test('advanced options, CSR, spectral archives and weight fields survive a datab
 
 test('all supported reference recipes survive save, JSON and restore',()=>{
   let count=0;
-  for(const suite of ['phase2','gmm','phase5','extended','parity','controls','completion','expansion','defaults','compatibility']){
+  for(const suite of ['phase2','gmm','phase5','extended','parity','controls','completion','expansion','defaults','compatibility','regional']){
     const data=require('../reference/spreg-'+suite+'.json');
     for(const group of Object.values(data.samples??{single:data})){
       for(const {spec} of Object.values(group.cases)){
@@ -129,13 +129,13 @@ test('all supported reference recipes survive save, JSON and restore',()=>{
       }
     }
   }
-  assert.equal(count,476);
+  assert.equal(count,520);
 });
 
 test('old shared OLS fits retain pooled variance and new fits preserve omission',()=>{
   const spec=require('../reference/spreg-defaults.json').cases.slopeNone.spec;
   const saved=saveRegression(spec);
-  assert.equal(saved.options.version,4);
+  assert.equal(saved.options.version,5);
   for(const version of [1,2]){
     const old=restoreRegression({...saved,options:{...saved.options,version}});
     assert.deepEqual(old.options,{...spec.options,regime_err_sep:false});
@@ -171,4 +171,17 @@ test('pre-v4 projects keep pooled SLX, classic IV and explicit system settings',
   const spec=structuredClone(recipes.panel_spectrum.spec);
   spec.options.legacy_spectrum.eigenvectors[0].pop();
   assert.throws(()=>saveRegression(spec));
+});
+
+test('version 4 TSLS keeps its local weights and residual variance settings',()=>{
+  const {spec}=require('../reference/spreg-regional.json').cases.grid_iv_wx;
+  const saved=saveRegression(spec);
+  assert.deepEqual(restoreRegression(saved),spec);
+  saved.options.version=4;
+  const old=restoreRegression(saved);
+  assert.deepEqual(old.options,{...spec.options,legacy_tsls:true,sig2n_k:false});
+  assert.deepEqual(restoreRegression(saveRegression(old)),old);
+  for(const extra of [{strict_rho:true},{scorer:'ols'},{leafsize:8},{return_last:true},{legacy_portable:true}]){
+    assert.throws(()=>saveRegression({...spec,options:{...spec.options,...extra}}));
+  }
 });

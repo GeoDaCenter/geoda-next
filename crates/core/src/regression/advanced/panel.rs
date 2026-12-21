@@ -14,6 +14,8 @@ struct Options {
     legacy_spectrum: Option<random::Spectrum>,
     #[serde(default)]
     legacy_profile: bool,
+    #[serde(default)]
+    legacy_portable: bool,
     #[serde(skip)]
     control: Controls,
     #[serde(default)]
@@ -270,6 +272,7 @@ pub(super) fn run(
         opts.legacy_state.is_some(),
         opts.legacy_spectrum.is_some(),
         opts.legacy_profile,
+        opts.legacy_portable,
     ]
     .into_iter()
     .filter(|v| *v)
@@ -278,7 +281,10 @@ pub(super) fn run(
     {
         return Err("Choose one legacy RE solver or archive".into());
     }
-    if (opts.legacy_profile || opts.legacy_state.is_some() || opts.legacy_spectrum.is_some())
+    if (opts.legacy_profile
+        || opts.legacy_portable
+        || opts.legacy_state.is_some()
+        || opts.legacy_spectrum.is_some())
         && model != "panel_error_re_legacy"
     {
         return Err("Archived spectral state requires Panel_RE_Error".into());
@@ -581,6 +587,7 @@ fn estimate(
                 opts.legacy_state.as_ref(),
                 opts.legacy_spectrum.as_ref(),
                 opts.legacy_profile,
+                opts.legacy_portable,
             )?;
             out["panel"] = meta;
             out["links"] = json!(links);

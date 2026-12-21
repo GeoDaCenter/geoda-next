@@ -18,6 +18,7 @@ struct Options {
     reduction: Option<String>,
     criterion: Option<String>,
     model_family: Option<String>,
+    scorer: Option<String>,
 }
 type Edge = (usize, usize);
 fn root(parents: &mut [usize], mut i: usize) -> usize {
@@ -56,8 +57,57 @@ pub(super) fn run(
     x: &[String],
     options: Value,
 ) -> Result<Value, String> {
-    let o: Options = serde_json::from_value(options).map_err(|e| e.to_string())?;
     let raw = model == "skater_reg";
+    let mut options = options;
+    let mut final_fit = json!({});
+    let mut ignored = false;
+    if !raw {
+        // SKATER always searches on the original covariates. Only the refit
+        // receives the regression switches forwarded by the Python wrappers.
+        let obj = options
+            .as_object_mut()
+            .ok_or("Expected regionalization settings")?;
+        let gm = model == "gm_lag_endog_regimes";
+        if let Some(v) = obj.remove("constant_regi") {
+            if !matches!(v.as_str(), Some("one" | "many")) {
+                return Err("Choose one or many intercepts".into());
+            }
+            ignored |= v != "many";
+        }
+        if let Some(v) = obj.remove("cols2regi") {
+            if v != "all" {
+                let _: Vec<bool> = serde_json::from_value(v).map_err(|e| e.to_string())?;
+                ignored = true;
+            }
+        }
+        if let Some(v) = obj.remove("regime_err_sep") {
+            ignored |= v.as_bool().ok_or("Expected boolean regime_err_sep")? == gm;
+        }
+        for key in [
+            "robust",
+            "sig2n_k",
+            "spat_diag",
+            "slx_lags",
+            "slx_vars",
+            "w_lags",
+            "spat_impacts",
+            "hard_bound",
+            "moran",
+            "nonspat_diag",
+            "white_test",
+        ] {
+            if let Some(v) = obj.remove(key) {
+                if (!gm && matches!(key, "w_lags" | "spat_impacts" | "hard_bound"))
+                    || (model != "ols_endog_regimes"
+                        && matches!(key, "moran" | "nonspat_diag" | "white_test"))
+                {
+                    return Err(format!("Invalid {model} option: {key}"));
+                }
+                final_fit[key] = v;
+            }
+        }
+    }
+    let o: Options = serde_json::from_value(options).map_err(|e| e.to_string())?;
     let attributes_only = o.criterion.as_deref() == Some("attributes");
     if !matches!(
         o.criterion.as_deref(),
@@ -100,8 +150,14 @@ pub(super) fn run(
     }
     let n = d.n;
 
-    let tsls = model == "tsls_endog_regimes";
-    let gm = model == "gm_lag_endog_regimes";
+    let scorer = o.scorer.as_deref().unwrap_or("ols");
+    if o.scorer.is_some()
+        && (!raw || attributes_only || stats || !matches!(scorer, "ols" | "tsls" | "gm_lag"))
+    {
+        return Err("Choose an OLS, TSLS or GM lag scorer for spreg SKATER".into());
+    }
+    let tsls = model == "tsls_endog_regimes" || scorer == "tsls";
+    let gm = model == "gm_lag_endog_regimes" || scorer == "gm_lag";
     if raw && (o.n_clusters.is_none() || o.quorum.is_none())
         || !raw && o.attributes.is_some()
         || !tsls && (o.yend.is_some() || o.q.is_some())
@@ -150,7 +206,7 @@ pub(super) fn run(
     }
     let attributes = o
         .attributes
-        .unwrap_or_else(|| fields[..x.len() + yend.len()].to_vec());
+        .unwrap_or_else(|| fields[..x.len() + if raw { 0 } else { yend.len() }].to_vec());
     if !(1..=if tsls { 32 } else { 16 }).contains(&attributes.len()) {
         return Err("Choose 1–16 distance attributes".into());
     }
@@ -395,6 +451,11 @@ pub(super) fn run(
             labels[i] = g;
         }
     }
+    if raw && (gm || tsls) {
+        return Ok(
+            json!({"model":model,"regionalization":{"labels":labels,"cuts":cuts,"quorum":quorum,"attributes":attributes,"selected":selected,"scorer":scorer}}),
+        );
+    }
     if stats
         && groups.iter().any(|r| {
             r.len() <= width
@@ -417,7 +478,63 @@ pub(super) fn run(
             json!({"model":model,"regionalization":{"labels":labels,"cuts":cuts,"quorum":quorum,"attributes":attributes,"selected":selected,"center":center,"reduction":reduction}}),
         );
     }
-    let mut out = if gm {
+    let mut out = if !final_fit.as_object().unwrap().is_empty() {
+        let graph = csr::CsrWeights::try_from(w)?.transformed(ds, "binary")?;
+        let mut names = fields.clone();
+        let mut cols = read(&fields)?;
+        let mut predictors = x.to_vec();
+        let method = if gm {
+            final_fit["regime_err_sep"] = json!(false);
+            if final_fit.get("robust") == Some(&Value::Null) {
+                final_fit["robust"] = json!("classic");
+            }
+            "gm_lag"
+        } else if tsls {
+            final_fit["yend"] = json!(yend);
+            final_fit["q"] = json!(q);
+            final_fit["regime_err_sep"] = json!(true);
+            "tsls"
+        } else {
+            if final_fit.get("slx_lags").is_some() || final_fit.get("slx_vars").is_some() {
+                let obj = final_fit.as_object_mut().unwrap();
+                let opts = extensions::SlxOptions {
+                    slx_lags: serde_json::from_value(obj.remove("slx_lags").unwrap_or(json!(1)))
+                        .map_err(|e| e.to_string())?,
+                    slx_vars: serde_json::from_value(obj.remove("slx_vars").unwrap_or(Value::Null))
+                        .map_err(|e| e.to_string())?,
+                };
+                let (data, terms) = extensions::slx_design(ds, &graph, y, x, &opts)?;
+                names = terms[1..].to_vec();
+                predictors = names.clone();
+                cols = data.design[1..].to_vec();
+            }
+            "ols"
+        };
+        let mut table = numeric_table(&ds.keys, y, &d.outcome, &names, &cols)?;
+        let mut field = "region".to_string();
+        while table.columns.contains(&field) {
+            field.push('_');
+        }
+        table.append_fields(
+            None,
+            vec![(field.clone(), labels.iter().map(|v| json!(v)).collect())],
+        )?;
+        let mut fit = if method == "ols" {
+            regimes::regional_ols(&table, &graph, y, &predictors, &field, &mut final_fit)?
+        } else {
+            regimes::run(
+                &table,
+                Some(&graph),
+                method,
+                y,
+                &predictors,
+                &field,
+                &final_fit,
+            )?
+        };
+        fit["x"] = json!(x);
+        fit
+    } else if gm {
         common_lag(w, &d, y, x, &groups, &end[0])?
     } else {
         let mut table = numeric_table(&ds.keys, y, &d.outcome, &fields, &read(&fields)?)?;
@@ -436,6 +553,12 @@ pub(super) fn run(
         };
         regimes::run(&table, None, method, y, x, &field, &opts)?
     };
+    if ignored {
+        if !out["warnings"].is_array() {
+            out["warnings"] = json!([])
+        }
+        out["warnings"].as_array_mut().unwrap().push(json!("Endogenous regimes use varying intercepts and slopes, with a common spatial coefficient for GM Lag. Conflicting regime switches were ignored."));
+    }
     out["model"] = json!(model);
     out["links"] = json!(d.links);
     out["regionalization"] =

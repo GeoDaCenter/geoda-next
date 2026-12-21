@@ -46,8 +46,8 @@ OPENBLAS_NUM_THREADS=1 python3 -B tests/reference/regression_acceptance.py \
 node tests/integration/regression-restore.cjs
 ```
 
-The Chrome test opens 54 saved model settings in the real dialog and
-compares fresh Wasm fits with the native CLI. It also checks multi-method
+The Chrome test opens 64 saved model settings in the real dialog and
+compares fresh Wasm fits and SKATER partitions with the native CLI. It also checks multi-method
 impact tables and runs a simulation from the dialog. Set CHROME to the executable
 path when needed. The [scale tests](regression-sparse.md) and full M5
 Chrome and Electron workflows run separately. The CI native jobs exercise
@@ -55,11 +55,11 @@ the Rust library and sparse example on Windows, Linux and macOS.
 A local cross-build alone gives no evidence of a native runtime pass.
 
 The [acceptance script](../../tests/reference/regression_acceptance.py)
-requires 697 cases and 325,172 numerical comparisons. This includes 69 joint GMM
+requires 741 cases and 337,509 numerical comparisons. This includes 69 joint GMM
 configurations on the grid and nine direct [Guerry comparisons](../../tests/reference/regression_joint.py)
 with five named regions and 420 directed Queen links. It separately repeats nine classic cases
 using the exact sparse solver. The production host comparison checks all
-fields from 520 recipes. See [extensions](regression-extended.md) for
+fields from 564 recipes. See [extensions](regression-extended.md) for
 the special SUR error ML tolerance. The 529-unit triangular SUR case
 checks a slowly converging fit that needs more than 200 updates.
 
@@ -106,7 +106,7 @@ python3 -B tests/reference/regression_parameters.py --snapshot /tmp/candidate-si
 ```
 
 The CI host comparison uses `node tools/regression-hosts.cjs --frozen-only`
-for 500 self-contained recipes. The standard host run adds nine generated
+for 544 self-contained recipes. The standard host run adds nine generated
 stress tests. The full acceptance run adds another 11 large-grid recipes.
 
 ## Advanced option checks
@@ -157,14 +157,14 @@ the mappings in the acceptance script.
 
 | spreg | GeoDa Next command | Coverage | Reference suite |
 | --- | --- | --- | --- |
-| AKtest | tsls / gm_lag | Integrated diagnostics | legacy / gmm / phase5 / extended |
-| Chow | regimes | Integrated diagnostics | legacy / gmm / phase5 / extended |
-| GMM_Error | gmm_error | Tested specifications | extended |
+| AKtest | tsls / gm_lag | Integrated diagnostics | legacy / gmm / phase5 / extended + regional |
+| Chow | regimes | Integrated diagnostics | legacy / gmm / phase5 / extended + regional |
+| GMM_Error | gmm_error | Tested specifications | extended + regional |
 | GMM_Error_Regimes | gmm_error + regimes | Separate and joint | extended + joint |
-| GM_Combo | gm_combo / gns | Tested specifications | gmm |
+| GM_Combo | gm_combo / gns | Tested specifications | gmm + regional |
 | GM_Combo_Het | gm_combo_het | Tested specifications | gmm |
 | GM_Combo_Het_Regimes | gm_combo_het + regimes | Separate and joint | phase5 + extended |
-| GM_Combo_Hom | gm_combo_hom | Tested specifications | gmm |
+| GM_Combo_Hom | gm_combo_hom | Tested specifications | gmm + regional |
 | GM_Combo_Hom_Regimes | gm_combo_hom + regimes | Separate and joint | phase5 + extended |
 | GM_Combo_Regimes | gm_combo + regimes | Separate and joint | phase5 + extended |
 | GM_Endog_Error | gm_endog_error | Tested specifications | gmm |
@@ -183,7 +183,7 @@ the mappings in the acceptance script.
 | GM_Error_Regimes | gm_error + regimes | Separate and joint | phase5 + extended |
 | GM_KKP | panel_gm_error_re | Common and grouped coefficients | compatibility + parity |
 | GM_Lag | gm_lag / gm_sdm | Tested specifications | phase2 |
-| GM_Lag_Endog_Regimes | gm_lag_endog_regimes | Connected graph, fixed or automatic count | extended |
+| GM_Lag_Endog_Regimes | gm_lag_endog_regimes | Fixed or automatic count and final fit options | extended + regional |
 | GM_Lag_Regimes | gm_lag + regimes | Separate and joint | phase5 + parity |
 | LMtests | ols | Integrated diagnostics | legacy / gmm / phase5 / extended |
 | ML_Error | error / sdem | Tested specifications | legacy |
@@ -196,18 +196,18 @@ the mappings in the acceptance script.
 | ML_LagRE | panel_lag_re | Balanced panels | phase5 + extended |
 | ML_Lag_Regimes | lag + regimes | Separate and joint | phase5 + extended |
 | MoranRes | ols | Integrated diagnostics | legacy / gmm / phase5 / extended |
-| NSLX | nslx | Binary or nonlinear | phase5 + parity |
+| NSLX | nslx | Binary or nonlinear | phase5 + parity + regional |
 | OLS | ols / slx | Tested specifications | legacy |
-| OLS_Endog_Regimes | ols_endog_regimes | Connected graph, fixed or automatic count | extended |
+| OLS_Endog_Regimes | ols_endog_regimes | Fixed or automatic count and final fit options | extended + regional |
 | OLS_Regimes | ols + regimes | Separate and joint | phase5 + extended |
 | PanelFE | panel_fe | Balanced panels | phase5 + extended |
 | PanelRE | panel_re | Balanced panels | phase5 + extended |
 | Panel_FE_Error | panel_error_fe | Legacy comparison | parity |
 | Panel_FE_Lag | panel_lag_fe | Legacy comparison | parity |
-| Panel_RE_Error | panel_error_re_legacy | Bounded spectral fit and archived replay | compatibility + expansion |
+| Panel_RE_Error | panel_error_re_legacy | Bounded spectral fit and archived replay | compatibility + expansion + regional |
 | Panel_RE_Lag | panel_lag_re | Legacy comparison | parity |
 | PooledOLS | panel_pool | Balanced panels | phase5 + extended |
-| Probit | probit | Binary or nonlinear | phase5 + parity |
+| Probit | probit | Binary or nonlinear | phase5 + parity + regional |
 | Regimes_Frame | — | Helper, no standalone API | Not applicable |
 | RegressionPropsVM | — | Helper, no standalone API | Not applicable |
 | RegressionPropsY | — | Helper, no standalone API | Not applicable |
@@ -215,10 +215,10 @@ the mappings in the acceptance script.
 | SURerrorGM | sur_error_gm | Lambda estimates only for spatial parameters | extended + parity |
 | SURerrorML | sur_error_ml | Regimes and lambda inference | extended + parity |
 | SURlagIV | sur_lag_iv | Tested specifications | extended + parity |
-| Skater_reg | skater_reg | OLS with selectable distances and component rules | extended + parity |
+| Skater_reg | skater_reg | OLS, TSLS, GM Lag and attribute cut scores | extended + parity + regional |
 | TSLS | tsls | Tested specifications | phase2 |
-| TSLS_Endog_Regimes | tsls_endog_regimes | Connected graph, fixed or automatic count | extended |
-| TSLS_Regimes | tsls + regimes | Separate and joint | phase5 + parity |
+| TSLS_Endog_Regimes | tsls_endog_regimes | Fixed or automatic count and final fit options | extended + regional |
+| TSLS_Regimes | tsls + regimes | Separate and joint | phase5 + parity + regional |
 | ThreeSLS | three_sls | Tested specifications | extended + parity |
 | Wald | wald_test | Linear restrictions | parity |
 | gets_gns | gets_gns | Search function | extended + parity |
@@ -226,6 +226,41 @@ the mappings in the acceptance script.
 | stge_classic | stge_classic | Search function | extended + parity |
 | stge_kb | stge_kb | Search function | extended + parity |
 | stge_pre | stge_pre | Search function | extended + parity |
+
+## Phases 68–77
+
+The [regional suite](../../tests/reference/regression_regional.py) adds
+44 cases with 12,337 numerical comparisons. The
+[frozen cases](../../tests/reference/spreg-regional.json) also run without
+Python. Existing tolerances apply. The portable panel test uses the
+adapted reference described [below](#retired-random-effects-error-model).
+
+- **68–69**. With `regime_err_sep: true`, independent TSLS uses n − k
+  for each group by default. Set `sig2n_k: false` for n. Construct WX on
+  the full graph before grouping, then estimate the first stage in each
+  group. Compute a single AK test with the original W and the block
+  projection. Tests include White covariance, Chow tests, selected WX
+  columns and Guerry regions with isolated units in the induced graph.
+- **70–72**. OLS, TSLS and GM Lag endogenous regimes forward final fit
+  options after the cuts. Tests check cluster membership, covariance,
+  spatial diagnostics, WX and higher-order instruments. Conflicting
+  coefficient and separation settings produce warnings when overridden.
+- **73**. Standalone SKATER accepts `scorer` values `ols`, `tsls`
+  (supply `yend` and `q`) and `gm_lag`. Its results are the partition
+  and cut scores. Use the endogenous regimes commands for a final fit.
+- **74–75**. NSLX accepts a positive `leafsize` for distance blocks and
+  a finite BFGS gradient norm of at least one. Probit applies `maxiter`
+  to Newton. Set `return_last: true` to inspect a capped estimate with
+  a warning. The default rejects a nonconverged fit. GMM_Error accepts
+  the upstream `spat_diag` flag without adding a statistic. For Combo,
+  `hard_bound: true` with `strict_rho: false` enforces the λ bound
+  while retaining structural estimates for an unstable ρ.
+- **76**. The retired random effects model gains an opt-in canonical basis.
+- **77**. Project format 5 preserves earlier TSLS estimates. Reading v1–4
+  projects with explicit separate errors pins `legacy_tsls: true` and
+  the old variance choice. The `regime_mode: "separate"` shorthand
+  retains within-group graphs and defaults to n. For a new independent
+  fit use `regime_err_sep: true`.
 
 ## Phases 58–67
 
@@ -254,7 +289,7 @@ phase 5 elementwise limits of 1e-7 absolute plus 1e-6 relative.
 - **62–63**. A Combo fit with |ρ| ≥ 1 retains structural estimates and
   marks reduced predictions unavailable. The spreg-compatible zero
   placeholders must be excluded from CSV and prediction analysis.
-  `hard_bound: true` rejects these fits. Higher-order WX in Het Combo
+  `hard_bound: true` rejects these fits unless `strict_rho: false` is explicit. Higher-order WX in Het Combo
   uses Horner evaluation for the moment quadratic. A capped soft-bound
   fit reports the last update with a warning.
 - **64–65**. SUR reports LM and LR correlation tests by default and
@@ -304,7 +339,7 @@ The original model tolerances still apply.
 - **56**. NumPy simulation uses a two-column SVD factor for bivnormal.
   Project tests cover Probit iteration limits and symmetric SKATER affinities.
 - **57**. The reference run checks live GeoDa and spreg. Project tests
-  also check 476 settings through JSON and 54 in Chrome. See the commands above.
+  also check 520 settings through JSON and 64 in Chrome. See the commands above.
 
 ## Phases 37–47
 
@@ -321,7 +356,7 @@ additional combinations and presentation options outside these checks.
   and the cross-sectional GMM families use a joint design. To request
   independent fits explicitly, set `regime_mode` to `separate` without
   additional joint layout flags. `joint` selects shared estimation.
-  TSLS regimes use n − k by default. Joint GM Lag defaults to White.
+  TSLS regimes use n − k by default except for the older separate shorthand. Joint GM Lag defaults to White.
 - Version 3 introduced these choices. The reader restores
   version 1 shorthand as separate fits. Existing explicit slope and intercept
   selections keep their meaning. Archived inputs include CSR values,
@@ -369,6 +404,17 @@ Without a supplied spectrum or a compatible system solver, the portable
 profile likelihood uses a Jacobi basis. Set `legacy_profile: true` to
 choose this method explicitly. Its optimum can differ from a historical
 SciPy stopping point. These methods and archived replay are mutually exclusive.
+
+Use `legacy_portable: true` for a reproducible fresh fit across hosts.
+Within each repeated eigenspace, project the coordinate axes in sorted unit
+order and use the largest remaining projection, breaking ties by unit order.
+The test independently constructs this basis with NumPy, checks the
+eigen-equations and orthonormality, and substitutes it in spreg's retired
+estimator. It also uses SciPy three-point derivatives and tighter stopping
+criteria for the same likelihood. No fitted parameters pass between
+implementations. This comparison targets the canonical optimum. The
+unmodified historical solver can give a different result. Choose only one
+of the portable, profile, supplied spectrum or archived state options.
 
 For archived replay supply `options.legacy_state` with `lambda`, `phi`
 and `eigenvectors`. Store one eigenvector per row in ascending eigenvalue

@@ -63,7 +63,12 @@ function normalize(spec,field) {
     if (flags.has(k)) check(typeof v==='boolean');
     else if ((k==='spat_impacts'||k==='BSK_list')&&Array.isArray(v)){
       check(v.length>0&&new Set(v).size===v.length&&v.every(m=>choices[k].includes(m)&&!['none','all'].includes(m)));
-    }else if(k==='maxiter')check(spec.model==='probit'&&Number.isInteger(v)&&v>=1&&v<=200);
+    }else if(k==='legacy_tsls')check(spec.model==='tsls'&&spec.options.regimes!=null&&spec.options.regime_err_sep===true&&typeof v==='boolean');
+    else if(k==='strict_rho')check((spec.model.startsWith('gm_combo')||spec.model==='gns'||(spec.model==='gmm_error'&&spec.options.add_wy))&&typeof v==='boolean');
+    else if(k==='return_last')check(spec.model==='probit'&&typeof v==='boolean');
+    else if(k==='leafsize')check(spec.model==='nslx'&&Number.isSafeInteger(v)&&v>0);
+    else if(k==='scorer')check(spec.model==='skater_reg'&&['ols','tsls','gm_lag'].includes(v)&&spec.options.criterion!=='attributes'&&spec.options.model_family!=='statsmodels');
+    else if(k==='maxiter')check(spec.model==='probit'&&Number.isInteger(v)&&v>=1&&v<=200);
     else if(k==='affinity'||k==='distances'){
       check(spec.model==='skater_reg'&&!(Object.hasOwn(spec.options,'affinity')&&Object.hasOwn(spec.options,'distances')));
       check(Array.isArray(v)&&v.length>0&&v.length<=5000&&v.every(row=>Array.isArray(row)&&row.length===v.length));
@@ -75,8 +80,8 @@ function normalize(spec,field) {
       check(spec.model==='wls');
       if(Array.isArray(v))check(v.length>0&&v.length<=2000000&&v.every(n=>Number.isFinite(n)&&n>=0));
       else {o[k]=field(v);continue;}
-    }else if(k==='legacy_profile'){
-      check(spec.model==='panel_error_re_legacy'&&typeof v==='boolean'&&(!v||(!spec.options.legacy_spectrum&&!spec.options.legacy_state)));
+    }else if(k==='legacy_profile'||k==='legacy_portable'){
+      check(spec.model==='panel_error_re_legacy'&&typeof v==='boolean'&&(!v||(!spec.options.legacy_spectrum&&!spec.options.legacy_state&&!(spec.options.legacy_portable&&spec.options.legacy_profile))));
     }else if(k==='legacy_spectrum'){
       check(spec.model==='panel_error_re_legacy'&&object(v)&&Object.keys(v).length===2&&!spec.options.legacy_state);
       list(v.eigenvalues,2,128,n=>check(Number.isFinite(n)&&Math.abs(n)<=1+1e-12));
@@ -88,7 +93,8 @@ function normalize(spec,field) {
       list(v.eigenvectors,2,128,row=>check(Array.isArray(row)&&row.length===v.eigenvectors.length&&row.every(Number.isFinite)));
     }else if(k==='options'){
       check(spec.model==='nslx'&&object(v)&&Object.entries(v).every(([key,n])=>
-        ['eps','gtol','maxiter','c1','c2','xrtol'].includes(key)&&Number.isFinite(n)&&(key==='xrtol'?n>=0:n>0)));
+        ['eps','gtol','maxiter','c1','c2','xrtol','norm'].includes(key)&&Number.isFinite(n)&&(key==='xrtol'?n>=0:n>0)));
+      check(v.norm==null||v.norm>=1);
       check(v.maxiter==null||(Number.isInteger(v.maxiter)&&v.maxiter<=10000));
       check((v.c1??1e-4)<(v.c2??0.9)&&(v.c2??0.9)<1);
     }
@@ -101,7 +107,7 @@ function normalize(spec,field) {
     else if (k==='slx_vars'||k==='cols2regi') {
       const order=spec.options.slx_lags??(['slx','sdm','sdem','gm_sdm'].includes(spec.model)?1:0);
       const lagged=Array.isArray(spec.options.slx_vars)?spec.options.slx_vars.filter(Boolean).length:x.length;
-      const length=k==='cols2regi'?x.length+order*lagged+(spec.options.yend?.length??0):x.length;
+      const length=k==='cols2regi'&&!spec.model.endsWith('_endog_regimes')?x.length+order*lagged+(spec.options.yend?.length??0):x.length;
       check(Array.isArray(v)&&v.length===length&&v.every(b=>typeof b==='boolean'));
     } else if (k==='equations') {
       o[k]=list(v,1,7,e=>{
@@ -157,10 +163,10 @@ function saveRegression(config) {
     return fields.indexOf(s);
   });
   check(fields.length<=2048);
-  return {fields,options:{version:4,spec}};
+  return {fields,options:{version:5,spec}};
 }
 function restoreRegression({fields,options}) {
-  check(object(options)&&[1,2,3,4].includes(options.version)&&Object.keys(options).length===2);
+  check(object(options)&&[1,2,3,4,5].includes(options.version)&&Object.keys(options).length===2);
   check(Array.isArray(fields)&&fields.length<=2048&&fields.every(name)&&new Set(fields).size===fields.length);
   const used=new Set();
   const config=normalize(options.spec,i=>{
@@ -179,6 +185,11 @@ function restoreRegression({fields,options}) {
     o.regime_mode='separate';
   }
   // Pin the effective settings of existing projects before adopting new defaults.
+  if(options.version<5 && config.model==='tsls' && o?.regimes && o.regime_err_sep===true){
+    // Version 4 built WX and AK within each subset and used n by default.
+    o.legacy_tsls=true;
+    o.sig2n_k??=false;
+  }
   if(options.version<4 && o){
     if(config.model==='panel_error_re_legacy'&&!o.legacy_state&&!o.legacy_spectrum)o.legacy_profile=true;
     if(o.regimes && (o.cols2regi||o.constant_regi) && !Object.hasOwn(o,'regime_err_sep')){
