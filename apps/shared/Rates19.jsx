@@ -1,9 +1,9 @@
 import React,{useRef,useState} from 'react';
-import {rateFields,rateTools,saveRates} from './rates19.cjs';
+import {rateFields,rateTools,rateRows,saveRates} from './rates19.cjs';
 import methods from './category18.json';
 import {RateExtrema} from './WeightLab35.jsx';
 import {RateSteps32} from './RateSteps32.jsx';
-import {RatePair64} from './RatePair64.jsx';
+import {RatePair64,pairStyle64} from './RatePair64.jsx';
 import {Pair124,PairControls124} from './Pair124.jsx';
 import {comparisonSpec124} from './rates124.mjs';
 
@@ -72,8 +72,11 @@ function CompareRates({data,kind,fields,result,onSelect,selected,mode}){
     </table>
   </details>;
 }
-export function RateResult({referenceRate,setReferenceRate,data,kind,fields,result,run,children,switchRate,rawOptions,weightNames,...selection}){
+export function RateResult({legend,referenceRate,setReferenceRate,data,kind,fields,result,run,children,switchRate,rawOptions,weightNames,...selection}){
   const [name,setName]=useState(rateFields[kind]);
+  const [categories,setCategories]=useState(false);
+  const [className,setClassName]=useState(rateFields[kind]+'_CAT');
+  const [otherClass,setOtherClass]=useState('REF_CAT');
   const local=kind==='spatialrate'||kind==='spatialeb';
   const start=referenceRate||(kind==='spatialeb'?'eb':'rate');
   const [source,setSource]=useState(start);
@@ -109,61 +112,81 @@ export function RateResult({referenceRate,setReferenceRate,data,kind,fields,resu
     if (busy) return;
     setBusy(true); setMessage('');
     try{
-      const spec=saveRates(name,data.keys,result.values);
-      if(raw&&saveBoth)spec.fields.unshift(...saveRates(rawName,data.keys,raw.values).fields);
+      const values=r=>categories?rateRows(data.keys,r).categories:r.values;
+      const spec=saveRates(categories?className:name,data.keys,values(result));
+      if(raw&&saveBoth)spec.fields.unshift(...saveRates(categories?otherClass:rawName,data.keys,values(raw)).fields);
       const names=spec.fields.map(f=>f.field.toLowerCase());
-      if(new Set(names).size!==names.length)throw Error('Choose different field names for the two rates.');
+      if(new Set(names).size!==names.length)throw Error('Choose different field names for the two maps.');
       if(Object.keys(data.columns).some(col=>names.includes(col.toLowerCase())))
         throw Error('A field with this name already exists. Choose a new field name.');
       await run(spec);
     }catch(e){ setMessage(e.message); }
     finally{ setBusy(false); }
   }
+  function saveMode(enabled){
+    setAt(null);setMessage('');setCategories(enabled);
+    input.current.closest('details').open=true;
+    requestAnimationFrame(()=>input.current?.select());
+  }
   function context(e){
     e.preventDefault();e.stopPropagation();
     setAt({left:Math.max(4,Math.min(e.clientX,window.innerWidth-228)),top:Math.max(4,Math.min(e.clientY,window.innerHeight-250))});
   }
   return <>
-    <strong data-rate-title="">{rateTools[kind]} {fields[0]} over {fields[1]}{result.weightsName && ' · '+result.weightsName}</strong>
-    <p data-rate-reference={reference}>
-      {fields[0]} · {events.toLocaleString('en-US')}　/　{fields[1]} · {population.toLocaleString('en-US')}
-      {'　'}Reference rate · {fmt(reference)}
-    </p>
+    <style>{pairStyle64}</style>
     <div className="abar">
+    <strong style={{marginRight:'auto'}} data-rate-title="">{rateTools[kind]} {fields[0]} over {fields[1]}{result.weightsName && ' · '+result.weightsName}</strong>
       {local&&<PairControls124 {...{weightNames,kind,source,choose,busy}} current={result.weightsName}
         reset={togglePair} compare={!!raw}/>}
       {pairable&&<button type="button" data-compare64="" disabled={busy} aria-pressed={!!raw} onClick={togglePair}>
         {raw?'End Comparison':'Compare with Raw Rate'}
       </button>}
-      <input ref={input} style={{width:120,marginTop:0}} data-rate-field="" aria-label="New rate field" value={name}
-        onChange={e=>{setName(e.target.value);setMessage('')}} disabled={busy}/>
+      <details className="rate-save">
+        <summary>Save to Table…</summary>
+        <div className="abar">
+      <select style={{width:'auto',margin:0}} aria-label="Save map values" disabled={busy} value={categories?'classes':'rates'}
+        onChange={e=>saveMode(e.target.value==='classes')}>
+        <option value="rates">Rates</option><option value="classes">Categories (1–{result.groups.length})</option>
+      </select>
+      <input ref={input} style={{width:120,marginTop:0}} data-rate-field="" aria-label={categories?'New category field':'New rate field'}
+        value={categories?className:name} onChange={e=>{(categories?setClassName:setName)(e.target.value);setMessage('')}} disabled={busy}/>
       {raw&&<label style={{margin:0}}><input type="checkbox" data-both64="" disabled={busy}
         style={{minHeight:0,width:'auto',verticalAlign:'middle',margin:0}} checked={saveBoth}
-        onChange={e=>{setBoth(e.target.checked);setMessage('')}}/> {local?'Also save comparison':'Also save raw rate'}</label>}
-      {raw&&saveBoth&&<input style={{width:120,marginTop:0}} data-raw64="" aria-label={local?'New comparison field':'New raw rate field'}
-        value={rawName} disabled={busy} onChange={e=>{setRawName(e.target.value);setMessage('')}}/>}
-      <button data-save-rates="" type="button" disabled={!name.trim()||busy||(saveBoth&&!rawName.trim())} onClick={save}>
-        {busy?'Saving…':'Save Rates'}</button>
+        onChange={e=>{setBoth(e.target.checked);setMessage('')}}/> {categories?'Also save comparison categories':local?'Also save comparison':'Also save raw rate'}</label>}
+      {raw&&saveBoth&&<input style={{width:120,marginTop:0}} data-raw64="" aria-label={categories?'New comparison category field':local?'New comparison field':'New raw rate field'}
+        value={categories?otherClass:rawName} disabled={busy} onChange={e=>{(categories?setOtherClass:setRawName)(e.target.value);setMessage('')}}/>}
+      <button data-save-rates="" type="button" disabled={!(categories?className:name).trim()||busy||(saveBoth&&!(categories?otherClass:rawName).trim())} onClick={save}>
+        {busy?'Saving…':categories?'Save Categories':'Save Rates'}</button>
+        </div>
+      </details>
       {message && <small role="alert">{message}</small>}
     </div>
-    <CompareRates {...{kind,data,fields,result,...selection}}/>
-    <RateSteps32 {...{kind,data,fields,result,...selection}}/>
     <div onContextMenu={context}>
+      <div className="rate-host">
       {raw&&local?<Pair124 {...{raw,kind,result,source,...selection}} classification={rawOptions.classification}
         label={rateLabel}>{children}</Pair124>:raw?<RatePair64 {...{raw,kind,result,...selection}} classification={rawOptions.classification}
-        label={rateLabel}>{children}</RatePair64>:children}
+        label={rateLabel}>{children}</RatePair64>:
+        <div className="rate-pane">{legend}{children}</div>}
+      </div>
       {at && <div style={{position:'fixed',...at,zIndex:2000,padding:8,borderRadius:8,
           boxShadow:'0 4px 15px #13283844',background:'white',display:'grid',gap:4,width:220,
           maxHeight:'95vh',overflowY:'auto'}} role="menu" aria-label="Rate map options"
         onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setAt(null)}}
         onKeyDown={e=>{if(e.key==='Escape')setAt(null)}}>
         <button role="menuitem" type="button" autoFocus data-rate-context=""
-          onClick={()=>{setAt(null);input.current.focus();input.current.select();}}>Save Rates…</button>
+          onClick={()=>saveMode(false)}>Save Rates…</button>
+        <button role="menuitem" type="button" onClick={()=>saveMode(true)}>Save Categories…</button>
         <strong style={{padding:'4px 6px'}}>Rates</strong>
         {Object.entries(rateTools).map(([id,label])=><button key={id} role="menuitemradio"
           type="button" data-rate-method={id} aria-checked={kind===id}
           onClick={()=>{setAt(null);if(kind!==id)switchRate(id)}}>{label}</button>)}
       </div>}
     </div>
+    <p data-rate-reference={reference}>
+      {fields[0]} · {events.toLocaleString('en-US')}　/　{fields[1]} · {population.toLocaleString('en-US')}
+      {'　'}Reference rate · {fmt(reference)}
+    </p>
+    <CompareRates {...{kind,data,fields,result,...selection}}/>
+    <RateSteps32 {...{kind,data,fields,result,...selection}}/>
   </>;
 }

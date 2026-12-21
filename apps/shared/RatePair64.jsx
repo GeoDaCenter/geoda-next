@@ -3,6 +3,22 @@ import {MapWindow} from './MapWindow.jsx';
 import methods from './category18.json';
 
 export const pairStyle64=`
+.atool .rate-pane{display:grid;grid-template-columns:clamp(174px,27%,260px) minmax(0,1fr);gap:10px;align-items:start}
+.atool .rate-pane .aplot{min-width:0;margin:0;padding:6px}
+.atool .rate-pane svg{height:clamp(245px,54vh,620px);max-height:none}
+.atool .rate-pane>.abar{display:grid;gap:3px;grid-template-columns:minmax(0,1fr)}
+.atool .rate-pane>.abar button{display:flex;align-items:center;gap:4px;font-size:11px;text-align:left}
+.atool .rate-pane>.abar span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.atool .rate-pane>.bands64{min-width:0}
+.atool .rate-save summary{cursor:pointer;padding:6px 9px;color:#076864;border:1px solid #aaccc7;background:white;border-radius:6px}
+.atool .rate-save[open]{width:100%}
+.atool .rate-save .abar{margin:6px 0 0}
+.atool .rate-host{container-type:inline-size}
+@container (max-width:520px){
+  .atool .rate-pane{grid-template-columns:minmax(0,1fr)}
+  .atool .rate-pane>.aplot{grid-row:1}
+  .atool .rate-pane svg{height:clamp(220px,41vh,480px)}
+}
 .atool .pair64{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:12px}
 .atool .pair64>section{min-width:0}
 .atool .pair64 .aplot{padding:7px;margin:6px 0}
@@ -45,7 +61,6 @@ export function RatePair64({raw,kind,classification,result,selected,onSelect,mod
   const slots=result.values.flatMap((v,i)=>v>cut&&(risk||raw.values[i]===0)?[i]:[]);
   const heading=methods[classification]||'Quantile (legacy)';
   return <div data-pair64="">
-    <style>{pairStyle64}</style>
     <div className="match64">
       <small>{risk?'SMR / LQ = observed / expected':'Independent breaks · EB median '+Number(cut.toPrecision(6))}</small>
       <button type="button" data-match64="" disabled={!slots.length} data-count={slots.length} data-cut={cut}
@@ -57,8 +72,10 @@ export function RatePair64({raw,kind,classification,result,selected,onSelect,mod
       <ReferenceRate title={'Raw Rate · '+heading} raw={raw}>{children}</ReferenceRate>
       <section data-side64="1">
         <h3>{risk?'Excess Risk':'Empirical Bayes'} <small>· {risk?'Relative risk':heading}</small></h3>
-        {children}
-        <Band64 {...{result,selected,onSelect,mode,label}}/>
+        <div className="rate-pane">
+          <Band64 {...{result,selected,onSelect,mode,label}}/>
+          {children}
+        </div>
       </section>
     </div>
   </div>

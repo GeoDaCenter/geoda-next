@@ -5,7 +5,8 @@ export const stride = 32;
 const rectangle = 0,
   segment = 1,
   disc = 2,
-  square = 3;
+  square = 3,
+  coloredBin = 5;
 
 function rgba(hex, alpha = 1) {
   const rgb = parseInt(hex.slice(1), 16);
@@ -78,7 +79,7 @@ export function pack(scene, buffer) {
     emit(l, median, r, median, 2.5, ink, 0, segment);
   }
   for (const [j, b] of bars.entries())
-    emit(b.x, b.y, b.w, b.h, b.slots.length, b.color ? rgba(b.color) : blue, scene.rows + 1 + j, rectangle);
+    emit(b.x, b.y, b.w, b.h, b.slots.length, b.color ? rgba(b.color) : blue, scene.rows + 1 + j, b.preserveColor ? coloredBin : rectangle);
   function polyline(coords, width, color, key) {
     for (let j = 1; j < coords.length; j++) {
       const a = coords[j - 1],

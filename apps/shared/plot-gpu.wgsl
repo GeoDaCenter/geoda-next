@@ -38,7 +38,7 @@ struct Quad {
   var unit = vec2f(1.,0.);
   var halfSize = vec2f(mark.size + select(0., 1., overlay));
   switch mark.kind {
-    case 0u: { // Box body or histogram bin with bottom-aligned selected count
+    case 0u, 5u: { // Box body or histogram bin with bottom-aligned selected count
       var dims = mark.xyuv.zw;
       if (overlay) { dims.y *= f32(hits) / max(1., mark.size); }
       center += vec2f(dims.x*.5, mark.xyuv.w - dims.y*.5);
@@ -57,7 +57,11 @@ struct Quad {
   let local = signXY * (halfSize + view.pixel);
   let p = center + unit*local.x + vec2f(-unit.y,unit.x)*local.y;
   var color = unpack4x8unorm(mark.color);
-  if (overlay) { color = vec4f(1.,104./255.,9./255.,1.); }
+  if (mark.kind == 5u) {
+    // GeoDa's multicolor histogram shows the selected fraction in the
+    // original bin color, dimming the remainder of each bar.
+    if (!overlay && view.selection != 0u) { color.a *= .18; }
+  } else if (overlay) { color = vec4f(1.,104./255.,9./255.,1.); }
   else if (view.selection != 0u) { color.a *= .84; }
   let pos = p/view.extent * vec2f(2.,-2.) + vec2f(-1.,1.);
   return Quad(vec4f(pos,0.,1.),local,halfSize,color,mark.kind);

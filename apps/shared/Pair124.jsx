@@ -1,5 +1,5 @@
 import React,{useMemo} from 'react';
-import {Band64,pairStyle64,ReferenceRate} from './RatePair64.jsx';
+import {Band64,ReferenceRate} from './RatePair64.jsx';
 import {compare124} from './rates124.mjs';
 import {rateTools} from './rates19.cjs';
 import methods from './category18.json';
@@ -31,7 +31,6 @@ export function Pair124({raw,kind,source,result,classification,selected,onSelect
   const band=(m,k)=>box?names[k]:label(m.map.legend[k].label);
   const added=box?transitions.filter(t=>t.to===5).flatMap(t=>t.slots):[];
   return <div data-pair124="" data-source={source}>
-    <style>{pairStyle64}</style>
     <div className="match64">
       <strong data-correlation124={correlation??''}>r = {correlation==null?'—':correlation.toFixed(3)}</strong>
       <small>Independent breaks · {different.length} different rates</small>
@@ -44,8 +43,10 @@ export function Pair124({raw,kind,source,result,classification,selected,onSelect
       <ReferenceRate title={left+' · '+(methods[classification]||'Quantile')} raw={raw} spatial>{children}</ReferenceRate>
       <section data-side124="1" aria-label={right}>
         <h3>{right} <small>· {methods[classification]||'Quantile'}</small></h3>
-        {children}
-        <Band64 {...{result,selected,onSelect,mode,label}}/>
+        <div className="rate-pane">
+          <Band64 {...{result,selected,onSelect,mode,label}}/>
+          {children}
+        </div>
       </section>
     </div>
     {!!transitions.length&&<details data-transitions124="" style={{marginTop:8}}>

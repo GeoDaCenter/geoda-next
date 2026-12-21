@@ -417,10 +417,34 @@ test('Cartogram recipes preserve two axes, linked outlets, palette and total ite
   assert.throws(()=>buildView({...req,cartIterations:1000},null,{...workspace,rows:1000}));
 });
 
+test('Distribution settings round-trip without row payloads, invalid class brushes cannot edit selection',async()=>{
+  const settings={showStats:true,showAxes:false,status:false,displayDigits:9,axisDigits:0,
+    background:'#ededed',markColor:'#ffeace'};
+  for(const kind of ['HISTOGRAM','box']){
+    const v=buildView({kind,fields:['c'],...settings,...(kind==='box'?{}:{histogramMethod:'unique',binColumns:true})},null,workspace);
+    const [restored]=checkedViews([v]);
+    for(const [k,value] of Object.entries(settings))assert.equal(restored.options[k],value);
+    if(kind==='HISTOGRAM')assert.equal(restored.options.method,'unique');
+  }
+  assert.throws(()=>buildView({kind:'HISTOGRAM',fields:['c'],histogramMethod:'custom:missing'},null,workspace));
+  const item={kind:'HISTOGRAM',id:1};
+  const outputs={keys:Array(20).fill('abc'),categoryCount:2,categories:Array(20).fill(2)};
+  recordWindow(item,0,['c'],{intervals:2},{n:20,outputs});
+  assert(!('outputs' in describeWindow(item,'7').summary));
+  let writes=0;
+  const host={state:()=>workspace,windows:()=>[describeWindow(item,'7')],analysisRows:()=>item.outputs,select:()=>writes++};
+  for(const categories of [[0],[1,1],[3],[]])await assert.rejects(workspaceCommand('geoda_class_select',
+    {epoch:'7',id:'7/1',revision:'0',mode:'replace',categories},host));
+  assert.equal(writes,0);
+  recordWindow(item,0,null,null);
+  assert.equal(item.outputs,undefined);
+});
+
 test('Both transports expose the same guarded workspace schema',async()=>{
   const names=new Set(allTools.map(t=>t.name));
   assert.equal(names.size,allTools.length);
-  assert.equal(names.size,26);
+  assert.equal(names.size,28);
+  assert(names.has('geoda_rate_save')&&names.has('geoda_class_select'));
   assert(names.has('geoda_cartogram_save'));
   assert(names.has('geoda_colocation_save'));
   for(const suffix of ['analysis_rows','cluster_rows','weights','connectivity'])assert(names.has('geoda_'+suffix));

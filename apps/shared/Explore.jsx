@@ -193,7 +193,9 @@ export function makeScene(ctx, W, H, opts) {
     const w = W - x - 24, h = H - y - (opts.axes ? 49 : 13);
     const peak = Math.max(1, ...bins.map(b => b.count));
     const step = w / bins.length;
-    const stride = Math.max(1, Math.ceil(57 / step));
+    const axisText = v => opts.unique && Number.isInteger(v) ? String(v) : v.toFixed(opts.axisDigits);
+    const tickWidth = opts.unique ? Math.max(20,...bins.map(b=>axisText(b.lo).length*7+7)) : 57;
+    const stride = Math.max(1, Math.ceil(tickWidth / step));
     if (opts.axes) {
       label('Frequency', 5, 10, 'left', ink, 11, true);
       const ticks = Math.min(4, peak);
@@ -204,20 +206,19 @@ export function makeScene(ctx, W, H, opts) {
       }
       label(names[0], x + w / 2, H - 12, 'center', ink, 12, true, w);
     }
-    const axisValue = v => v.toFixed(opts.axisDigits);
     bins.forEach(({ slots, count, lo, hi, label: name, color }, index) => {
       const left = x + index * step, mid = left + step / 2, height = h * count / peak;
       if (opts.axes && !(index % stride)) {
         const centered = opts.unique || name;
-        const text = name || axisValue(lo);
+        const text = name || axisText(lo);
         label(text, centered ? mid : left, y + h + 14, 'center', muted, 11, false, stride * step - 2);
       }
       if (opts.axes && !name && !opts.unique && index === bins.length - 1 && !(bins.length % stride))
-        label(axisValue(hi), x + w, y + h + 14, 'center', muted, 11, false, 46);
+        label(axisText(hi), x + w, y + h + 14, 'center', muted, 11, false, 46);
       if (step >= 31) label(count, mid, y + h - height - 9, 'center', ink, 11, true, step - 2);
       if (!count) return;
       bars.push({ index, slots, x: left, y: y + h - height, w: step - Math.min(1, step / 4), h: height,
-        color: color || opts.markColor, name: name || (opts.unique ? String(lo) :
+        preserveColor:opts.multicolor, color: color || opts.markColor, name: name || (opts.unique ? String(lo) :
           '[' + lo.toFixed(opts.digits) + ', ' + hi.toFixed(opts.digits) + (index === bins.length - 1 ? ']' : ')')) });
       for (const i of slots) visible.add(i);
     });
@@ -568,7 +569,7 @@ export function hits(scene, [x, y], [xx, yy], shape = 'rectangle') {
 
 function fallbackPaint(ctx, canvas, scene, slots, n) {
   scene.base ??= fallbackLayer(scene, canvas);
-  ctx.globalAlpha = slots.size ? 0.84 : 1;
+  ctx.globalAlpha = slots.size ? (scene.bars[0]?.preserveColor ? 0.18 : 0.84) : 1;
   ctx.drawImage(scene.base, 0, 0);
   ctx.globalAlpha = 1;
   ctx.scale(scene.dpr, scene.dpr);
@@ -597,6 +598,7 @@ function fallbackPaint(ctx, canvas, scene, slots, n) {
       let count = 0;
       for (const i of b.slots) if (slots.has(i)) count++;
       const dy = (b.h * count) / b.slots.length;
+      if(b.preserveColor)ctx.fillStyle=b.color;
       ctx.fillRect(b.x, b.y + b.h - dy, b.w, dy);
     }
   }
@@ -912,7 +914,10 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
           const bar = scene.current.bars.find(b => b.slots[0] === i);
           if (bar) {
             const n = new Set(latest.current.selected);
-            setHover(bar.name + ' · ' + slots.length + ' observations · ' + slots.filter(slot => n.has(slot)).length + ' selected');
+            const bin=options.distribution.bins[bar.index];
+            const linked=bar.slots.reduce((sum,slot)=>sum+Number(n.has(slot)),0);
+            setHover('Bin '+(bar.index+1)+' · '+(options.unique?'Value ':'')+bar.name+' · '+bin.count+' observations · '+
+              bin.percent.toFixed(1)+'% · '+linked+' selected · '+bin.sdDistance.toFixed(options.digits)+' SD from mean');
             return;
           }
         }

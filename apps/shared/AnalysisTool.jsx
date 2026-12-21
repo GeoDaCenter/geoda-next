@@ -30,6 +30,7 @@ import { bank2013 } from './mds36.mjs';
 import { MdsSettings, MdsResults, mdsDefaults, grouped, project3D } from './MDS17.jsx';
 import { PcaAxes, PcaResults, PcaSettings, ContributionPlot, reverseVertical } from './PCA17.jsx';
 
+import {rateLegend,rateRows} from './rates19.cjs';
 import { RateSettings, RateResult, rateLabel, rateCases } from './Rates19.jsx';
 import { RateWeights22 } from './Lag22.jsx';
 const names = {
@@ -609,7 +610,10 @@ function AnalysisPanel({ kind, view, initialFit, record, title, activeWeights, w
     if(!recipe){record(null,null);return}
     const summary=kind==='pam'||spectral?clusterSummary(data.keys,result.values,result.metrics.sizes):
       {n:data.keys.length,...(pca?{eigenvalues:result.pca.eigenvalues,proportion:result.pca.proportion}:{})};
-    if(!summary.members&&data.keys.length<=1000){
+    if(isRate&&result.map){
+      summary.legend=rateLegend(result);
+      if(data.keys.length<=1000)summary.outputs=rateRows(data.keys,result);
+    }else if(!summary.members&&data.keys.length<=1000){
       summary.outputs={keys:data.keys,coordinates:coords,values:result.values};
     }
     record(x,isRate?{...recipe,resultKind:kind}:recipe,summary);
@@ -849,7 +853,7 @@ function AnalysisPanel({ kind, view, initialFit, record, title, activeWeights, w
                 </div>
               ))}
             </dl>
-            {!zoning && groupButtons}
+            {!zoning && !(isRate&&result.map) && groupButtons}
             {['azp', 'maxp'].includes(kind) && (
               <RegionAudit {...{ result, params, mode, onSelect, selected: active }} />
             )}
@@ -904,7 +908,7 @@ function AnalysisPanel({ kind, view, initialFit, record, title, activeWeights, w
               </Playback>
             )}
             {tsne&&result.inspection&&<Forces71 {...{data,fields,run,result,onSelect}} selected={active} legacy={sne.legacyVp} settings={params}/>}
-            {isRate && result.map && <RateResult {...{referenceRate,setReferenceRate,kind,fields,data,result,run,onSelect,mode,rawOptions,weightNames}} switchRate={changeRate} selected={active}>
+            {isRate && result.map && <RateResult legend={groupButtons} {...{referenceRate,setReferenceRate,kind,fields,data,result,run,onSelect,mode,rawOptions,weightNames}} switchRate={changeRate} selected={active}>
               <RateMap {...{result,fields,data,onSelect,onPreview,onCancel}} selected={active}/>
             </RateResult>}
             {kind==='change' && (

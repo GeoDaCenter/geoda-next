@@ -130,7 +130,8 @@ if (sql) {
   };
   add('sql/');
   const projects={
-    141:process.env.GEODA_LISA_MAP==='cartRestore'?['Ceara-Cartogram.gda']:[],
+    141:process.env.GEODA_LISA_MAP==='chapters67'?['Ceara-Rates.gda','Oaxaca-Histogram.gda','Oaxaca-Linked.gda']:
+        process.env.GEODA_LISA_MAP==='cartRestore'?['Ceara-Cartogram.gda']:[],
     57:['Table57.gdan'],
     72:['Chicago72.gdan'],
     77:['Chicago77.shp','Chicago77.prj'],

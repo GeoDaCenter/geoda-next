@@ -19,6 +19,15 @@ def write_zip(package, gallery, output):
               "tools.json": package / "tools.json", "offline.js": web / "offline.js"}
     projects = {"Chicago.gda": record["chicagoSHA256"]}
     examples = []
+    for key, name, figure in [
+        ("cearaRatesSHA256", "Ceara-Rates.gda", "6.9"),
+        ("oaxacaBinsSHA256", "Oaxaca-Histogram.gda", "7.5"),
+        ("oaxacaLinkedSHA256", "Oaxaca-Linked.gda", "7.6"),
+    ]:
+        if key in record:
+            extras[name] = package / name
+            projects[name] = record[key]
+            examples.append(f"下载 /{name} 可打开第一卷图 {figure} 对应的项目。")
     if "cearaCartogramSHA256" in record:
         name = "Ceara-Cartogram.gda"
         extras[name] = package / name

@@ -354,7 +354,9 @@ impl Table {
             .collect()
     }
     pub fn rows(&mut self, base: &str, mode: &str, keys: &[String]) -> Result<(), String> {
-        if keys.len() > 100 {
+        // A single class brush can include the entire 1000-row analysis.
+        // Keep the separate page/flags limit at 100.
+        if keys.len() > 1000 {
             return Err("Too many keys".into());
         }
         let mode = match mode {

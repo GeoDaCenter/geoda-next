@@ -32,9 +32,11 @@ export function OutputMap({model:m,owner,epoch,selected,onSelect,onPreview,onCan
         <button onClick={()=>onSelect(m.keys.map((_,i)=>i).filter(i=>!active.has(i)),'replace')}>Invert Selection</button>
       </>}>
       <style>{rateStyle+pairStyle64}</style>
-      <section style={{padding:10}} data-side64={m.spatial?undefined:0} data-side124={m.spatial?0:undefined}>
-        <RateMap data={m} result={m.result} fields={m.fields} selected={active} {...links}/>
-        <Band64 result={m.result} selected={active} onSelect={onSelect} mode={mode} label={rateLabel}/>
+      <section className="rate-host" style={{padding:10}} data-side64={m.spatial?undefined:0} data-side124={m.spatial?0:undefined}>
+        <div className="rate-pane">
+          <Band64 result={m.result} selected={active} onSelect={onSelect} mode={mode} label={rateLabel}/>
+          <RateMap data={m} result={m.result} fields={m.fields} selected={active} {...links}/>
+        </div>
       </section>
     </WindowFrame>;
   }

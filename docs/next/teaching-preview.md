@@ -28,6 +28,8 @@
 
 - 在结果上右键，或点窗口内的 **Options**。键盘可在窗口内的按钮上按 **Shift+F10**，用方向键浏览，按 **Esc** 关闭。菜单只作用于当前窗口。
 - 专题地图的 **Map settings** 可以更换变量、分类和色带。变形地图的 **Improve Cartogram** 可以按迭代次数或时间继续优化。直方图用 **Choose Intervals**，箱线图用 **Hinge**，散点图和矩阵用 **Smoother** 设置拟合线。
+- 第六章示例 `Ceara-Rates.gda` 打开粗率与经验贝叶斯平滑率地图。右键 **Save Categories…** 写入当前分类编号，可同时保存对照图的分类。**Save Rates…** 保存率值。
+- 第七章示例 `Oaxaca-Histogram.gda` 按柱显示区间和统计量。右键 **View → Statistics below bars** 切换排版，点击表头数值可选中该柱。**Color → Color by bin** 控制多色显示。`Oaxaca-Linked.gda` 打开海拔地图和九个唯一值的直方图，前两类的 99 条记录已选中。
 - 在连通性直方图上右键可以调整分组、选取没有邻居的记录或把邻居数保存到表格。率图的 **Compare with Raw Rate** 会打开独立的原始率地图，两张图共用选区，各自计算分级。
 - 聚类和回归运行后收起输入参数。点 **Parameters…** 修改参数，或从 **Options → View** 跳转到树状图、成员列表或回归诊断。热图可从 **Bandwidth…** 调整带宽，也可以在图上右键打开热图专用菜单。
 

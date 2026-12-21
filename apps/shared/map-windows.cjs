@@ -1,5 +1,6 @@
 // Only window placement travels in a project. Rendered data and callbacks
 // never enter the project format. One slot is one subordinate result map.
+const {rateRows}=require('./rates19.cjs');
 const slots={
   neighborMatch:['reference','attribute','spatial'],compare:['second'],movie:['second'],
   cartogram:['outline'],moranDiff:['period'],
@@ -40,7 +41,7 @@ function validModel(kind,role,model,n){
     typeof model.title==='string'&&Array.isArray(model.keys)&&model.keys.length===n));
 }
 function analysisRows({output,outputs}){
-  if(output?.renderer==='rate'&&output.keys.length<=1000)return {keys:output.keys,values:output.result.values};
+  if(output?.renderer==='rate'&&output.keys.length<=1000)return rateRows(output.keys,output.result);
   return outputs;
 }
 module.exports={analysisRows,permitted,placements,position,validModel};

@@ -316,8 +316,10 @@ function viewState(kind,fields,options={},rect){
   if(!view.options)return null;
   const flags=kind==='matrix'?['standard','regimes','linear','lowess','slopes','details']:
     kind==='conditional'?['regression','status']:kind==='SCATTER'?['syncX','syncY','timeScale','fixed','regimes','statistics','origin','status','linear','lowess','standard']:
-    kind==='mapView'?['showSettings']:kind==='compare'?['bars','descending']:kind==='box'||kind==='HISTOGRAM'?['sync','fixed']:[];
+    kind==='mapView'?['showSettings']:kind==='compare'?['bars','descending']:kind==='box'||kind==='HISTOGRAM'?['sync','fixed','showStats','status','showAxes']:[];
   if(kind==='box'||kind==='HISTOGRAM'){
+    for(const key of ['displayDigits','axisDigits'])if(Number.isInteger(options[key])&&options[key]>=0&&options[key]<=9)view.options[key]=options[key];
+    for(const key of ['markColor','background'])if(typeof options[key]==='string'&&/^#[0-9a-f]{6}$/i.test(options[key]))view.options[key]=options[key];
     for(const key of ['manual','count'])if(Number.isInteger(options[key])&&options[key]>=0&&options[key]<4096)view.options[key]=options[key];
   }
   for(const k of flags)if(typeof options[k]==='boolean')view.options[k]=options[k];
@@ -355,6 +357,7 @@ function viewState(kind,fields,options={},rect){
   }
   if((kind==='box'||kind==='conditional')&&[1.5,3].includes(options.hinge))view.options.hinge=options.hinge;
   if(kind==='HISTOGRAM'){
+    for(const key of ['binColumns','multicolor'])if(typeof options[key]==='boolean')view.options[key]=options[key];
     if(['histogram','unique'].includes(options.method)||typeof options.method==='string'&&/^custom:.{1,128}$/.test(options.method))
       view.options.method=options.method;
     if(Number.isInteger(options.intervals)&&options.intervals>=1&&options.intervals<=200)view.options.intervals=options.intervals;

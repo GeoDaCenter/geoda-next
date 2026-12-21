@@ -28,4 +28,17 @@ function saveRates(field,keys,values){
     throw Error('The rate calculation must return one finite value per record.');
   return {model:'save_rates',keys,fields:[{field:name,values}]};
 }
-module.exports={rateFields,rateTools,calculatorSpec,saveRates};
+// GeoDa category numbers start at one. Preserve the renderer's empty
+// bands and ties instead of cutting the rounded legend labels again.
+function rateLegend(result){
+  return result.groups.map(({label,slots},i)=>({
+    category:i+1,label,count:slots.length,color:result.map.legend[i].color
+  }));
+}
+function rateRows(keys,result){
+  const categories=Array.from(result.map.classes,i=>i+1);
+  if(categories.length!==keys.length||categories.some(i=>!Number.isInteger(i)||i<1||i>result.groups.length))
+    throw Error('Invalid rate map categories.');
+  return {keys,values:result.values,categories,categoryCount:result.groups.length};
+}
+module.exports={rateRows,rateLegend,rateFields,rateTools,calculatorSpec,saveRates};

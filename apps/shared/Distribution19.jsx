@@ -2,6 +2,7 @@ import {WindowFrame} from './WindowFrame.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {TimeBox20} from './TimeBox20.jsx';
 import {groupOf,groupedFields} from './time20.mjs';
+import {schemes} from './colocation.cjs';
 import { Plot, style } from './Explore.jsx';
 
 const distributionStyle = `
@@ -24,7 +25,11 @@ const distributionStyle = `
 .d19 .d19-data table{width:100%;font:12px system-ui;font-variant-numeric:tabular-nums;text-align:right;
  border-spacing:0;white-space:nowrap}
 .d19 .d19-data td,.d19 .d19-data th{padding:3px 10px;border-bottom:1px solid #edf2f5;text-align:right}
-.d19 .d19-data tr[data-linked=true]{background:#fff1e4}
+.d19 .d19-columns table{table-layout:fixed}
+.d19 .d19-columns td,.d19 .d19-columns th{padding:1px 2px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.d19 .d19-data.d19-columns th{font-size:10px;position:sticky;left:0;text-align:right}
+.d19 .d19-data.d19-columns button{width:100%;text-align:center;margin:0;padding:0 2px;border:0;border-radius:0;border-top:4px solid;overflow:hidden;text-overflow:ellipsis}
+.d19 .d19-columns td[data-linked=true],.d19 .d19-data tr[data-linked=true]{background:#fff1e4}
 .d19 .d19-data th{position:sticky;top:0;background:#f3f8fb;z-index:1;color:#3f617e}
 .d19 .d19-data button{display:block;margin-left:auto;min-height:19px;text-align:right;max-width:none;
  padding:1px 4px;border:1px solid transparent;background:transparent;color:#086a76}
@@ -116,6 +121,32 @@ function ClassificationComparison({result,base,selected,onSelect}){
   </div>;
 }
 
+// Vol. I Fig. 7.5. Keep each column directly below its bar when space
+// permits. In narrow views the row labels stay pinned while scrolling.
+function BinColumns({bins,digits,selected,onSelect,axes,unique}){
+  const set=new Set(selected);
+  const linked=bins.map(b=>b.slots.reduce((n,s)=>n+Number(set.has(s)),0));
+  const rows=[
+    [unique?'Value':'From',b=>b.label??b.lo.toFixed(digits)],
+    ...(!unique&&!bins.some(b=>b.label)?[['To',b=>b.hi.toFixed(digits)]]:[]),
+    ['# Obs.',b=>b.count],['% total',b=>b.percent.toFixed(digits)],
+    ['SD from μ',b=>b.sdDistance.toFixed(digits)],['Selected',(_,i)=>linked[i]]
+  ];
+  return <div className="d19-data d19-columns" style={{paddingRight:axes?24:12}}>
+    <table aria-label="Histogram statistics by column" style={{minWidth:63+bins.length*(45+digits*5)}}>
+      <colgroup><col style={{width:63}}/>{bins.map((_,i)=><col key={i}/>)}</colgroup>
+      <tbody>{rows.map(([name,read],row)=><tr key={name}>
+        <th scope="row">{name}</th>
+        {bins.map((b,i)=><td key={i} data-linked={linked[i]>0} title={String(read(b,i))}>
+          {row===0?<button data-bin-column={i+1} disabled={!b.count} style={{borderTopColor:b.color}}
+            aria-label={'Select bin '+(i+1)+', '+linked[i]+' selected of '+b.count}
+            onClick={e=>onSelect(b.slots,mode(e))}>{read(b,i)}</button>:read(b,i)}
+        </td>)}
+      </tr>)}</tbody>
+    </table>
+  </div>;
+}
+
 function IntervalTable({bins, digits, selected, onSelect, markColor, unique}) {
   const set = new Set(selected);
   return <div className="d19-data">
@@ -165,13 +196,13 @@ export function Distribution19({ view, record, kind, data, selected=[], onSelect
   const [method, classify] = useState(view?.options.method??'histogram');
   const [intervals, setIntervals] = useState(Math.min(view?.options.intervals??7, data.keys.length));
   const [panel, show] = useState(restored?'':'variable');
-  useEffect(()=>{
-    if(source&&panel!=='variable')record?.([field],{hinge,method,intervals,sync,manual,fixed,count});
-  },[field,hinge,method,intervals,panel,sync,manual,fixed,count]);
-  const [showStats, stats] = useState(!histogram);
-  const [status, showStatus] = useState(true), [axes, showAxes] = useState(true);
-  const [digits, precision] = useState(2), [axisDigits, axisPrecision] = useState(histogram ? 2 : 1);
-  const [markColor, marks] = useState('#2c74b0'), [background, fill] = useState('#ffffff');
+  const saved=view?.options??{};
+  const [showStats, stats] = useState(saved.showStats??!histogram);
+  const [status, showStatus] = useState(saved.status??true), [axes, showAxes] = useState(saved.showAxes??true);
+  const [digits, precision] = useState(saved.displayDigits??(histogram?3:2)), [axisDigits, axisPrecision] = useState(saved.axisDigits??1);
+  const [markColor, marks] = useState(saved.markColor??'#2c74b0'), [background, fill] = useState(saved.background??'#ffffff');
+  const [binColumns, arrange] = useState(saved.binColumns??false);
+  const [multicolor, colorBins] = useState(saved.multicolor??true);
   const [error, warn] = useState('');
   const [response, setResponse] = useState();
   const exportPlot = useRef();
@@ -216,13 +247,34 @@ export function Distribution19({ view, record, kind, data, selected=[], onSelect
   }, [request]);
 
   const current = response?.request === request;
-  const result = dynamic ? null : response?.result;
+  const result = useMemo(()=>{
+    const r=response?.result;
+    if(dynamic||!r||!histogram)return dynamic?null:r;
+    const colors=schemes.unique.colors;
+    return {...r,bins:r.bins.map((b,i)=>({...b,color:b.color||(multicolor?colors[i%colors.length]:markColor)}))};
+  },[dynamic,response,histogram,multicolor,markColor]);
+  useEffect(()=>{
+    if(!source||panel==='variable')return;
+    const settings={hinge,sync,manual,fixed,count,showStats,status,showAxes:axes,displayDigits:digits,axisDigits,markColor,background};
+    if(!histogram)return void record?.([field],settings);
+    if(!current||!result)return void record?.(null,null);
+    const bins=result.bins.map(({slots,...bin},i)=>({...bin,category:i+1}));
+    const summary={...result.summary,bins};
+    if(data.keys.length<=1000){
+      // Use the exact Rust membership, including custom boundaries and gaps.
+      const categories=Array(data.keys.length).fill(null);
+      result.bins.forEach((b,i)=>b.slots.forEach(j=>{categories[j]=i+1;}));
+      summary.outputs={keys:data.keys,values:data.columns[field],categories,categoryCount:bins.length};
+    }
+    record?.([field],{...settings,method:active,intervals,binColumns,multicolor},summary);
+  },[field,hinge,active,intervals,panel,sync,manual,fixed,count,showStats,status,axes,digits,axisDigits,
+     markColor,background,binColumns,multicolor,current,result]);
   const options = useMemo(() => {
     if (!result) return null;
     const box = histogram ? null : {...result.summary,...(hinge===1.5 ? result.box15 : result.box30)};
     return { kind, columns:data.columns, names:[result.field], distribution:result, box, hinge, showStats,
-      axes, markColor, digits, axisDigits, unique:response.request.options.method==='unique' };
-  }, [kind,histogram,result,response,data.columns,hinge,showStats,axes,markColor,digits,axisDigits]);
+      axes, markColor, digits, axisDigits, multicolor, unique:response.request.options.method==='unique' };
+  }, [kind,histogram,result,response,data.columns,hinge,showStats,axes,markColor,digits,axisDigits,multicolor]);
   useEffect(() => {
     if (!options || !current || !onStatistics) return;
     const {min,q1,median,q3,max} = result.summary;
@@ -326,6 +378,9 @@ export function Distribution19({ view, record, kind, data, selected=[], onSelect
       </>,
       View:<>
       <label><input type="checkbox" checked={showStats&&!baseField&&!mapStats} onChange={()=>{stats(baseField||mapStats?true:!showStats);compareMap(false);showMap(false);}} />Display Statistics</label>
+      {histogram&&<label><input type="checkbox" checked={binColumns} onChange={()=>{
+        arrange(!binColumns);stats(true);compareMap(false);showMap(false);
+      }}/>Statistics below bars</label>}
       <label><input type="checkbox" checked={axes} onChange={()=>showAxes(!axes)} />{histogram?'Show Axes':'Show Vertical Axis'}</label>
       <label><input type="checkbox" checked={status} onChange={()=>showStatus(!status)} />Show Status Bar</label>
       <Precision label="Set Display Precision" value={digits} onChange={precision}/>
@@ -335,7 +390,8 @@ export function Distribution19({ view, record, kind, data, selected=[], onSelect
       </>,
       Color:<>
       <label>Background<input type="color" value={background} onChange={e=>fill(e.target.value)}/></label>
-      {!profile && <label>{histogram?'Bars':'Points'}<input type="color" value={markColor} onChange={e=>marks(e.target.value)}/></label>}
+      {histogram&&!profile&&<label><input type="checkbox" checked={multicolor} onChange={()=>colorBins(!multicolor)}/>Color by bin</label>}
+      {!profile && <label>{histogram?'Bars':'Points'}<input type="color" value={markColor} onChange={e=>{marks(e.target.value);colorBins(false)}}/></label>}
       </>,
       'Save & Export':<>
       <button disabled={!dynamic && !current || !selected.length} onClick={()=>command('saveSelection')}>Save Selection</button>
@@ -355,7 +411,9 @@ export function Distribution19({ view, record, kind, data, selected=[], onSelect
         <Plot {...{options,data,selected,onCancel,exportPlot}} onSelect={apply} onPreview={onPreview?((slots,mode)=>onPreview(slots,mode==='replace'?operation:mode)):undefined} probe={Boolean(onStatistics)}/>
         {baseField&&current&&response?.base&&<ClassificationComparison {...{result,base:response.base,selected,onSelect:apply}}/>}
         {liveMap&&mapStats&&<LinkedMap130 theme={mapTheme} counts={mapCounts}/>}
-        {!baseField&&!(liveMap&&mapStats)&&showStats && histogram && <IntervalTable {...{bins:result.bins,digits,selected,onSelect:apply,markColor,unique:options.unique}}/>}
+        {!baseField&&!(liveMap&&mapStats)&&showStats && histogram && (binColumns?
+          <BinColumns {...{bins:result.bins,digits,selected,onSelect:apply,axes,unique:options.unique}}/>:
+          <IntervalTable {...{bins:result.bins,digits,selected,onSelect:apply,markColor,unique:options.unique}}/>)}
         <div className="xp-foot">
           <span>{current ? 'Linked selection' : 'Calculating…'}</span>
           {showStats && <>
