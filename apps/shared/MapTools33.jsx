@@ -12,7 +12,7 @@ import fit from '../../assets/icons/24x24/33.png';
 import basemap from '../../assets/icons/24x24/34.png';
 import refresh from '../../assets/icons/24x24/36.png';
 
-export function MapTools({project,counts,onAdd,onInvert,settings,change,theme,open}){
+export function MapTools({project,counts,onAdd,onInvert,settings,change,open}){
   const {mapTool='select',camera,coverage,background}=project;
   const spatial=project.layers.some(l=>l.epsg);
   const active=project.layers.find(l=>l.active);
@@ -62,11 +62,5 @@ export function MapTools({project,counts,onAdd,onInvert,settings,change,theme,op
       checked={!!background} title="Show base map" onChange={e=>change('background',e.target.checked)}/>}
     {base&&spatial&&<BaseMap36 {...{project,change}} close={()=>setBase(false)}/>}
     {tool('refresh',refresh,'Refresh',()=>{window.dispatchEvent(new Event('geoda-refresh-map'));change('camera',camera)},!spatial)}
-    <button type="button" id="layer-palette" disabled={!window.geo&&disabled} title="Color palette" aria-label="Color palette"
-      onClick={()=>window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:'legendOptions'}))}>
-      <span style={{display:'flex',width:32,height:15,overflow:'hidden',borderRadius:3}}>
-        {theme.legend.slice(0,10).map(({color},i)=><span key={i} style={{flex:1,background:color}}/>)}
-      </span>
-    </button>
   </div>;
 }

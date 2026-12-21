@@ -99,14 +99,16 @@ export function mapCommand(name,args,state){
   }
 }
 
+const webWindow=tool('window','Show or close the main Web map without closing the project. Omit visible to read its state.',{visible:boolean});
 export function registerWebMaps(run,host=[document.modelContext,navigator.modelContext,window.toolManager].find(h=>h?.registerTool)){
   if(!host?.registerTool)return;
   const abort=new AbortController();
   const installed=[];
-  for(const spec of allTools){
+  for(const spec of [...allTools,webWindow]){
     try{
       const registration=host.registerTool({...spec,execute:async args=>{
         try{
+          if(spec===webWindow)checkInput([webWindow],spec.name,args??{});
           const result=await run(spec.name,args||{});
           if(spec.name==='geoda_lisa_map'&&result.base64){
             const {base64,...metadata}=result;

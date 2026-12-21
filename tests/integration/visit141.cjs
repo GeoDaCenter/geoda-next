@@ -33,16 +33,17 @@ async function control(step,online){
     }
   }
   if(step==='picker'){
-    await wait(()=>q('#layer-palette')&&colors().length>1);
+    await wait(()=>q('#layer-settings')&&colors().length>1);
+    if(q('#layer-palette,.map-open'))throw Error('Duplicate map controls');
     if(!window.geo&&!q('.panel .map-tools'))throw Error('Missing map toolbar');
     if(window.geo&&q('.map-tools').getClientRects().length)throw Error('Main toolbar leak');
-    if(window.geo)options('layers');else q('.map-open').click();
+    if(window.geo)options('layers');else q('#layer-settings').click();
     await wait(()=>q('#map-panel:popover-open'));
     await delay(200);
     if(q('#theme-field').getBoundingClientRect().width<25)throw Error('Map field is clipped');
     q('.map-head button').click();
     await delay(250);
-    if(window.geo)options('legendOptions');else q('#layer-palette').click();
+    if(window.geo)options('legendOptions');else q('.legend-grip [title="Legend Options"]').click();
     await wait(()=>q('#legend-options[open]'));
     q('#legend-palette').click();
     await wait(()=>q('#palette-menu:popover-open')&&q('#palette-filter')===document.activeElement);

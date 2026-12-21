@@ -122,7 +122,7 @@ const tableTools = {
 };
 const menuSamples={...Object.fromEntries(lisaExample.examples.map(item=>[item.id,item.label])),...samples};
 const commands = { File:fileTools, 'Sample Data': menuSamples, Edit:{}, Tools:{}, Table:tableTools, Map:{}, ...groups };
-export function Studies({ snapshot,automation,restored=[],state, query, send, disabled, onSample, onOpen, onTable, onSave, saving, onEncode, onCloseProject, demo }) {
+export function Studies({ snapshot,automation,restored=[],state, query, send, disabled, onSample, onOpen, onTable, onShowMap, onSave, saving, onEncode, onCloseProject, demo }) {
   const [info,information]=useState(false);
   const serial = useRef(restored.length),
     bar = useRef();
@@ -340,6 +340,7 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
                   <button data-command="tools-join" onClick={()=>open('table-join')}>Spatial Join</button>
                   <button data-command="tools-dissolve" onClick={()=>open('table-spatial')}>Dissolve</button>
                 </>}
+                {title==='Map'&&onShowMap&&<button data-command="show-map" onClick={()=>{setMenu(null);onShowMap()}}>Show Map</button>}
                 {title==='Map' && classicMaps.menu.map(item=>mapItem(open,item))}
                 {title==='Map' && <button data-command="mapView" onClick={()=>open('mapView')}>{maps.mapView}</button>}
                 {title==='Map' && Object.entries(geometry).map(([kind,{label,actions}])=>(

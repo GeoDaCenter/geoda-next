@@ -262,6 +262,21 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
   const analysis = scene.analysis?.summary;
   const hasSpatial = Boolean(analysis);
   const panels=hasSpatial?spatialNames:demo?names:names.slice(0,1);
+  const [mapVisible,showMap]=useState(true);
+  const mapPanel=useRef(null);
+  const noPlots=!mapVisible&&panels.length===1;
+  function setMapWindow(visible){
+    if(!visible){
+      if(gesture.current?.el===boxes.current[0])cancel();
+      setBrushMenu(null);
+    }
+    showMap(visible);
+    requestAnimationFrame(()=>{
+      const target=visible?boxes.current[0]:document.querySelector('.show-map')||document.querySelector('[data-menu="Map"]');
+      target?.focus({preventScroll:true});
+      if(visible)mapPanel.current?.scrollIntoView({block:'nearest'});
+    });
+  }
   const [running, setRunning] = useState(false);
   const active = project.layers.find((layer) => layer.active);
   const mapDisabled =
@@ -296,6 +311,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
     if (!result) return;
     const next = { ...result, inputSeq, scene: result.scene || latest.current.scene };
     const before=latest.current;
+    if(archive!==undefined)showMap(true);
     if(next.epoch!==before.epoch){
       const views=archive!==undefined?layerWindows.open(next.scene.project,archive):
         layerWindows.switchTo(before.scene.project,next.scene.project,()=>studyWindows.current?.()||[],
@@ -416,6 +432,10 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
   const clearAnalysis = () => command({ op: 'clear_analysis' });
   useLayoutEffect(()=>registerWebMaps(async(name,args)=>{
     if(opening.current||gesture.current||toolBusy.current)throw Error('Finish the current map operation first');
+    if(name==='geoda_map_window'){
+      if(args.visible!=null)flushSync(()=>setMapWindow(args.visible));
+      return {visible:!mapPanel.current.hidden,epoch:latest.current.epoch};
+    }
     if(!name.startsWith('geoda_map_')){
       toolBusy.current=true;
       try{
@@ -546,15 +566,20 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
     if (el.height !== height) el.height = height;
     // Share the same projected dimensions across maps, even when legend
     // labels wrap differently. This lets all maps reuse one GPU row-ID raster.
-    const maps = boxes.current.filter((box, i) => box && isMap(i));
+    // A hidden panel keeps its DOM and brush, but must not set the projection
+    // or change the renderer kind of the other linked plots.
+    const visibleBoxes=boxes.current.map((box,kind)=>({box,kind}))
+      .filter(({box})=>box&&box.clientWidth&&box.clientHeight);
+    if(!visibleBoxes.length)return;
+    const maps = visibleBoxes.filter(({kind})=>isMap(kind)).map(({box})=>box);
     const [, , dx, dy] = latest.current.scene.extent;
-    const scale = Math.min(
+    const scale = maps.length ? Math.min(
       ...maps.map((map) => {
         const host=map.parentElement;
         const dock=host.querySelector(':scope > .legend-dock');
         return Math.min((host.clientWidth - (dock?.offsetWidth||0) - 34) / dx, (map.clientHeight - 24) / dy);
       })
-    );
+    ) : 1;
     const fit = [Math.max(1, dx * scale), Math.max(1, dy * scale)];
     const scene = latest.current.scene;
     for (const map of maps) {
@@ -572,9 +597,10 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
         }
       }
     }
-    const rects = boxes.current.map((box) => {
+    const rects = visibleBoxes.map(({box,kind}) => {
       const r = box.getBoundingClientRect();
       return {
+        kind,
         x: Math.round((r.left - outer.left) * dpi),
         y: Math.round((r.top - outer.top) * dpi),
         clipWidth: Math.round(Math.min(r.width,box.parentElement.clientWidth)*dpi),
@@ -584,7 +610,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
     });
     try {
       if (maps.length) {
-        const visible = rects.filter((_,i) => isMap(i));
+        const visible = rects.filter(({kind}) => isMap(kind));
         const w = Math.max(...visible.map(r=>r.width)), h = Math.max(...visible.map(r=>r.height));
         const viewport = [w/dpi,h/dpi,fit[0]];
         if (viewportKey.current !== viewport.join()) {
@@ -623,7 +649,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
   useLayoutEffect(() => {
     boxes.current.length = panels.length;
     draw();
-  }, [data, online]);
+  }, [data, online, mapVisible]);
   useEffect(() => {
     const watcher = new ResizeObserver(draw);
     for (const box of boxes.current) {
@@ -779,7 +805,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
       window.dispatchEvent(new CustomEvent('geoda-selection',{detail:id}));
     } else if(['undo','invert','clear'].includes(id)) changeSelection(id);
     else if(id==='background') editLayer({action:id,index:0,value:!project.background});
-    else if(Object.hasOwn(rateTools,id)||Object.hasOwn(mapTools,id)||['overviewVariables','heat30','connectivity','neighbors','neighborColors','mapType','saveCategories','editCategories','statusBar','outlineVisible','mapBoundary','baseOptions','legendOptions','saveImage','copyImage'].includes(id))
+    else if(Object.hasOwn(rateTools,id)||Object.hasOwn(mapTools,id)||['overviewVariables','heat30','connectivity','neighbors','neighborColors','mapType','layers','saveCategories','editCategories','statusBar','outlineVisible','mapBoundary','baseOptions','legendOptions','saveImage','copyImage'].includes(id))
       window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:id}));
   }
   const retained = useRef(new Map());
@@ -997,7 +1023,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
         </h1>
         {fileInput}
         <Studies
-          onOpen={openSource} onTable={revealTable} demo={demo}
+          onOpen={openSource} onTable={revealTable} onShowMap={mapVisible?null:()=>setMapWindow(true)} demo={demo}
           onCloseProject={()=>{if(!opening.current&&!toolBusy.current&&!saving)close(latest.current.epoch)}}
           onEncode={()=>choose(true,'csv')}
           saving={saving} onSave={download}
@@ -1090,10 +1116,10 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
           <button onClick={() => retry((n) => n + 1)}>Retry WebGPU</button>
         </div>
       )}
-      <div className={hasSpatial ? 'board spatial-board' : 'board'} data-table-open={tableVisible} data-single-map={panels.length===1} inert={loading || !!csv || running}>
-        <canvas ref={canvas} aria-hidden="true" />
+      <div className={hasSpatial ? 'board spatial-board' : 'board'} data-table-open={tableVisible} data-single-map={panels.length===1} data-map-open={mapVisible} inert={loading || !!csv || running}>
+        <canvas ref={canvas} hidden={noPlots} aria-hidden="true" />
         {panels.map((title, i) => (
-          <div className="panel" key={title}>
+          <div className="panel" key={title} hidden={i===0&&!mapVisible} ref={i===0?mapPanel:null}>
             <div className="panel-title">
               {title}
               <small>
@@ -1113,15 +1139,17 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
                   ][i]
                 }
               </small>
+              {i===0&&<button type="button" className="map-close" aria-label="Close map" title="Close map"
+                onClick={()=>setMapWindow(false)}>×</button>}
             </div>
             {i===0&&<>
-              <Layers project={project} theme={theme} onTheme={settings=>command({op:'theme',...settings})} onEdit={openCategories}
+              {mapVisible&&<Layers project={project} theme={theme} onTheme={settings=>command({op:'theme',...settings})} onEdit={openCategories}
                 selectionCount={selected.length} mapStatus={theme.mapStyle?.hide_status?null:selected.length} neighborCount={data.neighbors?.length}
-                counts={data.associationCounts} onChange={editLayer} onInvert={()=>command({op:'invert'})} onAdd={()=>choose(true)}/>
-              <OnlineMap viewport={mapViewport} project={project} epoch={epoch} redraw={draw}/>
+                counts={data.associationCounts} onChange={editLayer} onInvert={()=>command({op:'invert'})} onAdd={()=>choose(true)}/>}
+              {(mapVisible||hasSpatial)&&<OnlineMap viewport={mapViewport} project={project} epoch={epoch} redraw={draw}/>}
             </>}
             <div className={isMap(i) ? 'map-window' : 'chart-window'}>
-              {i === 0 && !mapDisabled && (
+              {i === 0 && mapVisible && !mapDisabled && (
                 <Legend dock position={project.legendPosition} width={project.legendWidth}
                   onWidth={(width,position)=>editLayer({action:'legend',index:project.layers.findIndex(l=>l.active),value:{width,position}})}
                   onPosition={position=>editLayer({action:'legend',index:project.layers.findIndex(l=>l.active),value:{position}})}
@@ -1179,7 +1207,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
                 {(i === 1 || i === 2) && axes(i === 1 ? s[2] : 0, i === 1 ? s[3] : Math.max(...total), 'y')}
               </div>
             </div>
-            {i===0&&!theme.mapStyle?.hide_status&&(
+            {i===0&&mapVisible&&!theme.mapStyle?.hide_status&&(
               <footer className="map-selection" aria-label="Map selection">
                 <b title={name}>{name}</b>
                 <div role="group" aria-label="Linked selection">
@@ -1203,6 +1231,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
             )}
           </div>
         ))}
+        {noPlots&&!tableVisible&&<button type="button" className="show-map" onClick={()=>setMapWindow(true)}>Show Map</button>}
         <div className="panel table-host" ref={tablePanel} hidden={!tableVisible} tabIndex={-1} role="region" aria-label="Table">
           <button type="button" className="table-close" aria-label="Close table" title="Close table"
             onClick={()=>{showTable(false);document.querySelector('[data-tool=TABLE]')?.focus()}}>×</button>
@@ -1212,10 +1241,10 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
       <OverviewVariables theme={theme} onChange={settings=>command({op:'theme',...settings})}/>
       {brushMenu && <BrushMenu menu={brushMenu} close={()=>setBrushMenu(null)} choose={chooseBrush}/>}
       <div className="hintbar">
-        <span>
+        {noPlots?<span>Map → Show Map</span>:<span>
           Drag to brush · Drag inside to move · Right-click for Selection Shape · Shift add · ⌥ subtract · ⌘ toggle ·
           Esc clear
-        </span>
+        </span>}
         <b>{online ? 'WebGPU' : 'Table mode'} · Rust / Wasm</b>
       </div>
     </>

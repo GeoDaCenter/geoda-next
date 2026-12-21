@@ -35,6 +35,7 @@ function popupTemplate({shape,map,overview,canUndo,mapStyle,pointLayer,activeWei
           enabled:mapStyle?.outlines===false,click:()=>choose('mapBoundary')},
         {id:'map-color',label:'Fill, Outline and Background Colors…',click:()=>choose('legendOptions')},
       ]},
+      {label:'Layers & style…',click:()=>choose('layers')},
       {label:'Legend Options…',click:()=>choose('legendOptions')},
       {label:'Save Categories',click:()=>choose('saveCategories')},
       {label:'Custom Breaks',click:()=>choose('editCategories')},

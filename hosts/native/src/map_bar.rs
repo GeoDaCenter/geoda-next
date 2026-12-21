@@ -5,7 +5,7 @@ use tiny_skia::{Paint, Pixmap, PixmapPaint, Rect, Transform};
 
 pub const HEIGHT: f32 = 68.;
 const TITLE: f32 = 34.;
-const TOOLS: [&str; 12] = [
+const TOOLS: [&str; 10] = [
     "select",
     "invert",
     "add",
@@ -16,25 +16,13 @@ const TOOLS: [&str; 12] = [
     "fit",
     "baseOptions",
     "refresh",
-    "legendOptions",
-    "layers",
 ];
 
-// Four tool groups, followed by a color ramp and the labeled layer controls.
+// Match the three icon groups in the Web map.
 fn slot(i: usize, width: f32) -> [f32; 2] {
-    let compact = width < 452.;
-    let step = if compact {
-        ((width - 66.) / 11.).min(30.)
-    } else {
-        29.
-    };
-    let gap = if compact { 0. } else { 8. };
-    let x = 6. + step * i as f32 + gap * (i / 4) as f32;
-    match i {
-        11 => [x + gap, if compact { 54. } else { 96. }],
-        10 if !compact => [x, 34.],
-        _ => [x, step - 1.],
-    }
+    let gap = if width < 322. { 0. } else { 8. };
+    let step = ((width - 12. - 2. * gap) / TOOLS.len() as f32).clamp(1., 29.);
+    [6. + step * i as f32 + gap * (i / 4) as f32, step - 1.]
 }
 
 pub fn height(kind: Kind) -> f32 {
@@ -178,23 +166,7 @@ pub fn paint(pix: &mut Pixmap, dpi: f32, data: &Data, base: &crate::Base) {
     let field = base.fit_text(&data.theme.field, width - 84., dpi, 12., true);
     let field_x = width - 14. - base.measure(&field, dpi, 12., true);
     base.draw_label(pix, [field_x, 21.], &field, dpi, 12., true, [85, 114, 139]);
-    let [left, button] = slot(11, width);
-    rounded(pix, dpi, [left, TITLE + 3., button, 27.], 5., 0xb8cdda);
-    rounded(
-        pix,
-        dpi,
-        [left + 1., TITLE + 4., button - 2., 25.],
-        4.,
-        0xffffff,
-    );
-    let label = if button < 90. {
-        "Layers"
-    } else {
-        "Layers & style"
-    };
-    let x = left + (button - base.measure(label, dpi, 12., true)) / 2.;
-    base.draw_label(pix, [x, TITLE + 21.], label, dpi, 12., true, [0, 108, 103]);
-    if width >= 452. {
+    if width >= 322. {
         for i in [4, 8] {
             rect(
                 pix,
@@ -239,26 +211,6 @@ pub fn paint(pix: &mut Pixmap, dpi: f32, data: &Data, base: &crate::Base) {
             None,
         );
     }
-    let colors = data.theme.metadata();
-    if let Some(entries) = colors["legend"].as_array() {
-        let [ramp, span] = slot(10, width);
-        let step = (span - 2.) / entries.len().clamp(1, 8) as f32;
-        for (i, e) in entries.iter().take(8).enumerate() {
-            if let Some(rgb) = e["color"]
-                .as_str()
-                .and_then(|s| u32::from_str_radix(s.trim_start_matches('#'), 16).ok())
-            {
-                rect(
-                    pix,
-                    ramp + 1. + step * i as f32,
-                    TITLE + 9.,
-                    step,
-                    15.,
-                    [(rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8],
-                );
-            }
-        }
-    }
     let source = if data.basemap() && base.has_frame(data.camera) {
         "OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors"
     } else if data.basemap() {
@@ -266,6 +218,7 @@ pub fn paint(pix: &mut Pixmap, dpi: f32, data: &Data, base: &crate::Base) {
     } else {
         return;
     };
+    let [left, button] = slot(TOOLS.len() - 1, width);
     let x = left + button + 10.;
     if base.measure(source, dpi, 11., false) <= width - x - 5. {
         base.draw_label(
@@ -309,7 +262,10 @@ fn toolbar_targets_do_not_overlap_the_map() {
         &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/demo/Guerry.geojson"),
     )
     .unwrap();
-    for width in [342., 420., 452., 920.] {
+    assert_eq!(TOOLS.last(), Some(&"refresh"));
+    assert_eq!(TOOLS.iter().filter(|&&id| id == "layers").count(), 1);
+    assert!(!TOOLS.contains(&"legendOptions"));
+    for width in [310., 342., 420., 452., 920.] {
         let mut end = 0.;
         for (i, name) in TOOLS.iter().enumerate() {
             let [left, w] = slot(i, width);
@@ -320,6 +276,7 @@ fn toolbar_targets_do_not_overlap_the_map() {
             assert_eq!(hit([x, TITLE - 1.], width, &d), None);
             assert_eq!(hit([x, HEIGHT], width, &d), None);
         }
+        assert_eq!(hit([end + 4., TITLE + 15.], width, &d), None);
     }
     let mut pix = Pixmap::new(960, 320).unwrap();
     paint(&mut pix, 2., &d, &crate::Base::load(&d));

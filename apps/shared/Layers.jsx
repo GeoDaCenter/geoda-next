@@ -88,7 +88,7 @@ export function Layers({ standalone=false, children, project, theme, onTheme, on
       {text}
     </button>
   );
-  const toolbar=<MapTools {...{project,counts,onAdd,onInvert,change,theme,open}} settings={()=>setSettings(true)}/>;
+  const toolbar=<MapTools {...{project,counts,onAdd,onInvert,change,open}} settings={()=>setSettings(true)}/>;
   return (
     <div className="gda-layers" role="group" aria-label="Map layers and camera">
       <style>{`
@@ -119,9 +119,8 @@ export function Layers({ standalone=false, children, project, theme, onTheme, on
         .map-panel .gda-controls{width:100%;padding-bottom:12px;border-bottom:1px solid #d8e2ea}
         .map-panel .gda-picker select{min-width:0}
         .map-panel .map-head{width:100%;display:flex;justify-content:space-between;align-items:center;font:650 15px system-ui}
-        .gda-layers .map-open{padding:0 6px;color:#006d67}
       `}</style>
-      {!desktop&&<>{toolbar}<button type="button" className="map-open" onClick={open}>Layers &amp; style</button></>}
+      {!desktop&&toolbar}
       {layers.length>1&&settings&&<LayerSettings {...{project,counts,selectionCount,onChange}} close={()=>setSettings(false)}/>}
       <div ref={drawer} className="map-panel" data-standalone={standalone} popover={standalone?undefined:"auto"} id="map-panel" aria-label="Layers and style">
       <div className="map-head">Layers &amp; style<button type="button" onClick={()=>standalone?window.geo.close():drawer.current.hidePopover()}>Done</button></div>
