@@ -44,6 +44,35 @@ process.on('unhandledRejection', fail);
 process.on('uncaughtException', fail);
 app.on('child-process-gone', (_, info) => fail(info.reason));
 let mapMcp;
+let emptyEpoch=0;
+let sampleRequest;
+const demoSession=link||process.argv.includes('--demo');
+function showEmpty(){
+  latest={empty:true,epoch:String(emptyEpoch),showLayers:true,rows:0,selected:0};
+  studies.menu(true);
+  win.webContents.send('stats',latest);
+}
+function closeProject(){
+  if(latest?.empty||closing||loading||pendingCsv||projectSave||pendingEdit||pendingAnalysis||savingExport)return;
+  emptyEpoch=Number(latest.epoch)+1;
+  const previous=child;
+  child=undefined;
+  previous?.stdin.end('EXIT\n');
+  sql.close();
+  studies.reset();
+  if(table&&!table.isDestroyed())table.destroy();
+  finishImport();
+  layerWindows.open(latest.project,[]);
+  showEmpty();
+}
+function openSampleFromTool(name){
+  if(!latest.empty||loading||pendingCsv||sampleRequest||!Object.hasOwn(require('../shared/samples.json'),name))
+    throw Error('Choose a bundled sample in an empty workspace');
+  return new Promise((resolve,reject)=>{
+    sampleRequest={resolve,reject};
+    openFile(path.resolve(__dirname,'../../assets/demo',name+'.geojson'));
+  });
+}
 let table,
   latest,
   loading = false;
@@ -347,6 +376,7 @@ function finishImport() {
   }
 }
 function openFile(path, options, add = false, fields, source, classic) {
+  if(!child)startNative(true);
   pendingRecent=source;
   openingLayer=add;
   loading = true;
@@ -595,6 +625,8 @@ ipcMain.on('theme', (event, epoch, settings) => {
 });
 ipcMain.on('action', async (event, action, epoch, base, fileType) => {
   if (!fromToolbar(event) || pendingCsv) return;
+  if(epoch!==latest?.epoch||latest.empty&&action!=='OPEN')return;
+  if(action==='CLOSE')return closeProject();
   if (action === 'TABLE') return showTable();
   if (['OPEN', 'ADD', 'SAVE'].includes(action) && !loading) return fileDialog(action,fileType);
   if (['CLEAR', 'INVERT', 'UNDO'].includes(action) && epoch === latest.epoch && base === latest.rev)
@@ -607,7 +639,15 @@ const evidence = [],
   errors = [];
 const click = (id) =>
   win.webContents.executeJavaScript('document.getElementById(' + JSON.stringify(id) + ').click()');
+ipcMain.handle('project-information',(event,epoch)=>{
+  if(!fromToolbar(event)||latest.empty||loading||latest.epoch!==epoch)throw Error('Project unavailable.');
+  return studies.automation.query(epoch,{model:'project_info'});
+});
+ipcMain.on('table-encode',event=>{
+  if(table&&!table.isDestroyed()&&event.sender===table.webContents)tableTool('encode');
+});
 function tableTool(id) {
+  if(!latest||latest.empty)return;
   if(id==='encode'){
     if(!closing&&!loading&&!pendingCsv&&!pendingAnalysis&&!pendingEdit)fileDialog('ADD','csv');
     return;
@@ -724,6 +764,10 @@ ipcMain.on('commit', (event, rev, n) => {
 });
 ipcMain.once('ready', (event) => {
   assert(event.sender === win.webContents);
+  if(fullToolbar&&!demoSession)showEmpty();
+  else startNative(false);
+});
+function startNative(empty){
   const { x, y, width, height } = drawingArea();
   child = spawn(
     path.resolve(__dirname, '../../target/release/geoda-winit'),
@@ -732,6 +776,8 @@ ipcMain.once('ready', (event) => {
       stdio: ['pipe', 'pipe', 'inherit'],
       env: {
         ...process.env,
+        GEODA_START_EMPTY:empty?'1':'0',
+        GEODA_INITIAL_EPOCH:empty?String(emptyEpoch):'1',
         GEODA_MAP_BAR: bench || smoke || sustained ? '0' : '1',
         GEODA_TRIAL: out,
         GEODA_SUSTAINED: sustained ? '1' : '0',
@@ -743,11 +789,13 @@ ipcMain.once('ready', (event) => {
       },
     }
   );
+  const owner=child;
   child.on('error', fail);
   child.stdin.on('error', (err) => {
     if (err.code !== 'EPIPE') fail(err);
   });
   createInterface({ input: child.stdout }).on('line', (line) => {
+    if(owner!==child)return;
     if (sustained && line.startsWith('PHASE ')) return console.log(line);
     if (line.startsWith('GEODA_OPEN ') && smoke) {
       if (++opened === 1) {
@@ -843,7 +891,10 @@ ipcMain.once('ready', (event) => {
         pendingAnalysis = null;
         return;
       }
-      if (message.op === 'open') { loading = false; pendingRecent=null; }
+      if (message.op === 'open') {
+        loading = false; pendingRecent=null;
+        if(sampleRequest){sampleRequest.reject(Error(message.error));sampleRequest=null;return}
+      }
       if (sustained) return fail(message);
       if (link) errors.push(message);
       else if (message.op === 'analyze' || message.op === 'clear_analysis')
@@ -859,7 +910,8 @@ ipcMain.once('ready', (event) => {
     // A final statistics frame can arrive while the native child exits.
     // Never inspect display bounds or recreate studies after the toolbar closes.
     if(closing||!win||win.isDestroyed())return;
-    const first = !latest;
+    const wasEmpty=!!latest?.empty;
+    const first = !latest||wasEmpty;
     let restore;
     const replacing=!first && loading && !openingLayer && message.epoch!==latest?.epoch;
     const tableOnly=message.project?.layers?.every(layer=>!layer.epsg);
@@ -878,6 +930,9 @@ ipcMain.once('ready', (event) => {
       finishImport();
     }
     latest = message;
+    if(wasEmpty)studies.menu(false,demoSession&&!emptyEpoch);
+    if(fullToolbar)studies.updateTime(!!latest.theme?.time?.groups?.length);
+    if(sampleRequest){sampleRequest.resolve(message.epoch);sampleRequest=null}
     sql.refresh();
     studies.publish(message);
     if(restore?.length){
@@ -906,10 +961,11 @@ ipcMain.once('ready', (event) => {
       bench,
       showTheme: fullToolbar || panelHeight > 0,
       showLayers: fullToolbar,
+      demo:demoSession&&!emptyEpoch,
     };
     if (bench || smoke) states.push(state);
     if (!win.isDestroyed()) win.webContents.send('stats', state);
-    if (first && link)
+    if (first && link&&!wasEmpty)
       require('../../tools/link.cjs')({
         studies,
         studyResults,
@@ -945,6 +1001,7 @@ ipcMain.once('ready', (event) => {
         .catch(fail);
   });
   child.on('close', (code) => {
+    if(owner!==child)return;
     mapMcp?.close();
     finishImport();
     sql.close();
@@ -971,7 +1028,7 @@ ipcMain.once('ready', (event) => {
     }
     sql.shutdown().finally(() => app.exit(0));
   });
-});
+}
 app.whenReady().then(async () => {
   // File import and export use the native picker in main. No renderer
   // needs access to location, devices, notifications or other site grants.
@@ -996,13 +1053,18 @@ app.whenReady().then(async () => {
       backgroundThrottling: false,
     },
   });
-  if (fullToolbar) studies.menu();
+  if (fullToolbar) studies.menu(!demoSession,demoSession);
   if(fullToolbar&&process.argv.includes('--map-mcp')){
     mapMcp=require('./mapMcp.cjs').serve({
       send,getState:()=>!closing&&!loading&&!pendingCsv&&!pendingAnalysis&&!pendingEdit&&latest,
       allowTiles:epoch=>win.webContents.send('enable-tiles',epoch),
       workspace:{
         ...studies.automation,
+        openSample:openSampleFromTool,
+        showTable(){
+          showTable();
+          return table.isVisible();
+        },
         preview:args=>{
           if(!table||table.isDestroyed())throw Error('Open a Calculator, Merge or Join preview first.');
           return require('./renderer-query.cjs')(table,'preview-query',args);
@@ -1016,7 +1078,11 @@ app.whenReady().then(async () => {
   }
   win.webContents.on('render-process-gone', (_, info) => fail(info.reason));
   win.on('close', (event) => {
-    if (!child || child.exitCode !== null) return;
+    if (!child || child.exitCode !== null) {
+      mapMcp?.close();
+      sql.shutdown().finally(()=>app.exit(0));
+      return;
+    }
     event.preventDefault();
     if(projectSave){projectSave.closeAfter=true;return;}
     if (!closing) {

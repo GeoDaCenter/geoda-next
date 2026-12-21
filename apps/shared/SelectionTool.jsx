@@ -5,18 +5,14 @@ import { numberOrNull, rangeRequest, saveRequest } from './SelectionForm.mjs';
 import { variableTools } from './Variable17.mjs';
 import { toolPreview } from './DataTools.mjs';
 
+import tableMenu from './tableMenu.json';
 const actions = {
-  tool: 'Selection Tool',
-  invert: 'Invert Selection',
-  clear: 'Clear Selection',
-  indicator: 'Save Selection',
-  subset: 'Save Selected As',
-  top: 'Move Selected to Top',
-  calculate: 'Calculator…',
+  ...tableMenu,
+  subset: 'Save Selected As Layer…',
   columns: 'Columns…',
+  format: 'Format Variable…',
   points: 'Points from Table…',
   grid: 'Create Grid…',
-  ...variableTools,
 };
 const modes = {
   new: 'New Selection',
@@ -328,7 +324,7 @@ export function SelectionButton({stats, client, viewport, signal, consume, table
   const menu = useRef();
   function launch(key, index) {
     setPosition(null);
-    if (['top','calculate','columns','points','grid'].includes(key) || Object.hasOwn(variableTools,key)) {
+    if (['top','calculate','columns','points','grid','group','merge','encode','separators'].includes(key) || Object.hasOwn(variableTools,key)) {
       setOpen(null);
       tableAction(key, index);
     } else setOpen(key);
@@ -348,14 +344,14 @@ export function SelectionButton({stats, client, viewport, signal, consume, table
     const context = e => {
       e.preventDefault();
       if (open) return;
-      const column=e.target.closest('thead th[data-field-index]');
-      if (column) launch('columns', Number(column.dataset.fieldIndex));
-      else {
-        const cell=e.target.closest('td[data-cell-index]');
-        const index=cell?.dataset.cellIndex;
-        const name=index==null?null:table.querySelector('th[data-field-index="'+index+'"] [data-column]')?.dataset.column;
-        setPosition([e.clientX,e.clientY,index==null?undefined:Number(index),name]);
-      }
+      if(e.target.closest('tbody th'))return;
+      const header=e.target.closest('th[data-field-index]');
+      const cell=e.target.closest('td[data-cell-index]');
+      const index=header?.dataset.fieldIndex??cell?.dataset.cellIndex;
+      const column=header||index!=null&&table.querySelector('th[data-field-index="'+index+'"]');
+      const name=column&&column.querySelector('[data-column]')?.dataset.column;
+      const source=column?.dataset?.source==='true';
+      setPosition([e.clientX,e.clientY,source?Number(index):undefined,source?name:null]);
     };
     table.addEventListener('contextmenu',context);
     return () => {
@@ -398,11 +394,13 @@ export function SelectionButton({stats, client, viewport, signal, consume, table
       </button>
       {position && createPortal(
         <div ref={menu} className="selection-menu" role="menu" aria-label="Table" onKeyDown={navigate}>
-          {Object.entries(actions).map(([key,label])=>(
+          {Object.entries(actions).filter(([key])=>position[3]||key!=='rename').map(([key,label])=>(
             <button role="menuitem" id={'selection-menu-'+key} key={key}
+              data-group-start={['tool','calculate','encode','subset'].includes(key)||undefined}
+              title={key==='rename'?position[3]:undefined}
               aria-disabled={key==='top' && !stats.selected}
               onClick={()=>launch(key,position[2])}>
-              {key==='rename'&&position[3]?label+' “'+position[3]+'”':label}
+              {key==='rename'?label+' "'+position[3]+'"':label}
             </button>
           ))}
         </div>,viewport.current.parentElement

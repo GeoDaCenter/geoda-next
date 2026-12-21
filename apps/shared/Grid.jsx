@@ -3,6 +3,7 @@ import React, { memo, useLayoutEffect, useRef, useState } from 'react';
 import { groupGrid } from './time20.mjs';
 import { gridSort, gridTop, arrangeColumns, moveColumn, resizeColumn, size } from './Grid17.mjs';
 import { ColumnDialog, WidthHandle } from './Grid17.jsx';
+import { NumberSeparators,readSeparators } from './NumberSeparators.jsx';
 import { displayValue, variableTools, typeNames } from './Variable17.mjs';
 import { VariableDialog } from './Variable17.jsx';
 import { ShapeDialog } from './Shape17.jsx';
@@ -75,12 +76,12 @@ function CellInput({cell,close,apply}) {
 
 // A brush changes flags but normally leaves the visible attribute values intact.
 const Cells = memo(
-  function Cells({ values, order, widths, variables, sourceColumns, editor }) {
+  function Cells({ values, order, widths, variables, sourceColumns, editor, separators }) {
     return order.map((index) => {
       const value = values[index];
       const diagnostic = index >= sourceColumns;
       const label = diagnostic && typeof value === 'number' ? Number(value.toPrecision(6))
-        : displayValue(value,variables?.[index]?.format);
+        : displayValue(value,variables?.[index]?.format,separators);
       return (
         <td
           key={index}
@@ -95,7 +96,7 @@ const Cells = memo(
       );
     });
   },
-  (a, b) => a.editor === b.editor && a.order === b.order && a.widths === b.widths && a.variables === b.variables && a.values.every((v, i) => v === b.values[i])
+  (a, b) => a.separators === b.separators && a.editor === b.editor && a.order === b.order && a.widths === b.widths && a.variables === b.variables && a.values.every((v, i) => v === b.values[i])
 );
 
 export function Grid({ stats, client }) {
@@ -118,7 +119,7 @@ function Workspace({ stats, client }) {
       if (['data','calculate','join','spatial','sql','merge','group','export','export-selected'].includes(id)) {
         setSignal(null);
         setOpen(id);
-      } else if (['tool','indicator','subset','invert','clear','top','columns','points','grid'].includes(id) || Object.hasOwn(variableTools,id)) {
+      } else if (['tool','indicator','subset','invert','clear','top','columns','points','grid','separators'].includes(id) || Object.hasOwn(variableTools,id)) {
         setOpen(null);
         setSignal({id});
       }
@@ -219,6 +220,8 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
   const anchor = useRef(null);
   const viewport = useRef(null);
   const dragged = useRef(null);
+  const [separators,changeSeparators]=useState(readSeparators);
+  const [showSeparators,configure]=useState(false);
   const [variable,setVariable] = useState(null);
   const activeCell = useRef(null);
   const [inline,editInline]=useState(null);
@@ -289,8 +292,10 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
     setLayout({...layout, hidden:[...hidden]});
   }
   function tableAction(key, index) {
-    if (key === 'calculate') edit('calculate');
-    if (Object.hasOwn(variableTools,key)) setVariable({action:key,index:index ?? activeCell.current});
+    if (['merge','group','calculate'].includes(key)) edit(key);
+    if (key==='encode') client.encode();
+    if (key==='separators') configure(true);
+    if (Object.hasOwn(variableTools,key)) setVariable({action:key,index:index ?? activeCell.current,context:index!=null});
     if (key === 'grid' || key === 'points') setShape(key);
     if (key === 'top' && selected) setQuery(gridTop(rev));
     if (key === 'columns') setColumnDialog(index ?? -1);
@@ -444,6 +449,8 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
           {ready ? format(onPage) + ' on page' : 'Updating…'}
         </button>
       </header>
+      {showSeparators&&<NumberSeparators initial={separators} close={()=>configure(false)}
+        apply={next=>{changeSeparators(next);configure(false)}}/>}
       {variable && page?.variables && <VariableDialog request={variable} {...{stats,page,client}} close={()=>setVariable(null)} />}
       {shape && page && <ShapeDialog key={shape} kind={shape} {...{stats,page,client}} close={()=>setShape(null)} />}
       {columnDialog !== null && page && (
@@ -475,7 +482,7 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
                   <th
                     key={field}
                     scope="col"
-                    data-field-index={index}
+                    data-field-index={index} data-source={index<sourceColumns}
                     style={{...size(layout.widths[index]),color:index >= sourceColumns ? '#0d665f' : undefined}}
                     onDragOver={e=>{
                       if (dragged.current === null) return;
@@ -557,7 +564,7 @@ function PageGrid({ stats, client, query, setQuery, edit, signal, consume, layou
                   data-rank={showRanks?start+index+1:undefined}>
                   {key}
                 </th>
-                <Cells editor={inline?.key===key?{index:inline.index,node:<CellInput key={inline.index} cell={inline}
+                <Cells separators={separators} editor={inline?.key===key?{index:inline.index,node:<CellInput key={inline.index} cell={inline}
                   apply={variable=>client.apply({epoch,variable})} close={()=>editInline(v=>v===inline?null:v)}/>} : null}
                   values={values} order={orderIds} variables={page.variables} widths={layout.widths} sourceColumns={sourceColumns} />
               </tr>

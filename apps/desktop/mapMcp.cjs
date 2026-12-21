@@ -13,6 +13,7 @@ exports.serve=({getState,send,allowTiles,workspace})=>{
   function call(name,args){
     const state=getState();
     if(!state||pending||working)throw Error('Workspace is busy');
+    if(state.empty&&name.startsWith('geoda_map_'))throw Error('Open a project first');
     if(!name.startsWith('geoda_map_')){
       working=true;
       return workspaceCommand(name,args,{...workspace,state:getState}).finally(()=>{working=false});

@@ -261,7 +261,7 @@ impl App {
                     return Ok(());
                 }
                 // These reads need the active selection and project state.
-                if spec["model"]=="map_image" || spec["model"]=="workspace" {
+                if matches!(spec["model"].as_str(),Some("map_image"|"workspace"|"project_info"|"field_info")) {
                     let msg = match self.data.study(spec) {
                         Ok(result) => json!({"request":request,"epoch":epoch,"result":result}),
                         Err(error) => json!({"request":request,"epoch":epoch,"error":error}),
@@ -576,7 +576,7 @@ impl App {
         }
         self.link();
     }
-    fn refresh(&mut self, domain: bool) {
+    pub(super) fn refresh(&mut self, domain: bool) {
         if domain {
             self.page_keys.clear();
             self.base.clear_frame();

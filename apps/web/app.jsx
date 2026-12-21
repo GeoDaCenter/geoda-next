@@ -12,6 +12,8 @@ import { calculatorSpec } from '../shared/rates19.cjs';
 import { shapes, mapTools, rateTools } from '../shared/Brush17.cjs';
 import { BrushMenu } from './Brush17.jsx';
 import {recentFiles,browserSource} from '../shared/recent101.cjs';
+import {ClassicTools} from '../shared/ClassicTools.jsx';
+import menus from '../shared/toolbarMenus.json';
 import { Connect } from '../shared/Connect.jsx';
 import { Studies } from './Studies.jsx';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -51,258 +53,12 @@ function axes(lo, hi, axis) {
 function openCategories(){
   window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:'editCategories'}));
 }
-function Workspace({ core, initial, ready, initialViews }) {
-  const [data, setData] = useState(initial),
-    [error, setError] = useState(''),
-    [loading, setLoading] = useState(false),
-    [csv, setCsv] = useState(null);
-  const { scene, statistics: s, selected, rev, epoch } = data;
-  const { name, theme, rowCount, total, project } = scene;
-  const analysis = scene.analysis?.summary;
-  const hasSpatial = Boolean(analysis);
-  const [running, setRunning] = useState(false);
-  const active = project.layers.find((layer) => layer.active);
-  const mapDisabled =
-    !active.epsg || (!scene.hasMapPoints && !scene.polygons.length)
-      ? 'No geometry on active layer'
-      : !active.visible || !(project.mapOpacity??active.opacity)
-      ? 'Active layer hidden'
-      : '';
-  const input = useRef(),
-    adding = useRef(false),
-    canvas = useRef(),
-    gpu = useRef(),
-    boxes = useRef([]),
-    gesture = useRef(),
-    panCamera = useRef(),
-    panFrame = useRef(),
-    space = useRef(false),
-    viewportKey = useRef(),
-    latest = useRef(data);
-  const [online, setOnline] = useState(false);
-  const [attempt, retry] = useState(0);
-  const [gpuError, setGpuError] = useState('');
-  const [workerError, setWorkerError] = useState('');
-  const opening = useRef(false),
-    notified = useRef(false),
-    observer = useRef();
-  const recoveries = useRef(0);
-  const drawn = useRef();
-  const studyProbe = useRef();
-  const studyWindows=useRef(),restore=useRef({epoch:initial.epoch,views:initialViews}),automation=useRef(),toolBusy=useRef(false);
-  const report = (e) => setError(e.message || String(e));
-  const layerWindows=React.useMemo(layerViews,[]);
-  function apply(result, inputSeq, archive) {
-    if (!result) return;
-    const next = { ...result, inputSeq, scene: result.scene || latest.current.scene };
-    const before=latest.current;
-    if(next.epoch!==before.epoch){
-      const views=archive!==undefined?layerWindows.open(next.scene.project,archive):
-        layerWindows.switchTo(before.scene.project,next.scene.project,()=>studyWindows.current?.()||[],
-          restore.current?.epoch===next.epoch?restore.current.views:null);
-      restore.current={epoch:next.epoch,views};
-    }else if(result.scene?.project)layerWindows.prune(result.scene.project);
-    latest.current = next;
-    setData(next);
-  }
-  async function command(message, inputSeq) {
-    if (opening.current) return;
-    try {
-      apply(await core.command({ epoch: latest.current.epoch, ...message }), inputSeq);
-    } catch (e) {
-      report(e);
-    }
-  }
-  const sql = React.useMemo(() => database(core, latest), [core]);
-  useLayoutEffect(() => { sql.refresh(); }, [sql, epoch, project.layers]);
-  useEffect(() => () => sql.close(), [sql]);
-  const table = React.useMemo(() => {
-    const listeners = new Set();
-    // Keep only a page worth of key-to-slot mappings. Worker selection
-    // buffers are sorted, so flags never need a full scan or a second RPC.
-    let cached;
-    const contains = (selected, slot) => {
-      let lo = 0,
-        hi = selected.length;
-      while (lo < hi) {
-        const mid = (lo + hi) >>> 1;
-        if (selected[mid] < slot) lo = mid + 1;
-        else hi = mid;
-      }
-      return selected[lo] === slot;
-    };
-    return {
-      sql: sql.invoke,
-      async weights22({epoch,options}) {
-        return (await core.command({op:'study',epoch,spec:{model:'weights22',options}})).result;
-      },
-      async rates({epoch,settings}) {
-        return (await core.command({op:'study',epoch,spec:calculatorSpec(settings)})).result;
-      },
-      async conversion({epoch,options}){
-        return (await core.command({op:'study',epoch,spec:{model:'conversion_preview',options}})).result;
-      },
-      async dependencies(){return studyWindows.current?.()||[];},
-      async apply({epoch, ...edit}) {
-        if (opening.current || latest.current.epoch !== epoch) throw Error('The active layer changed.');
-        let layer;
-        if (edit.geojson && typeof edit.geojson === 'object') {
-          const parts = [];
-          await sql.readLayer(epoch, edit.geojson, bytes => parts.push(new Blob([bytes])));
-          layer = new Blob(parts);
-          edit.geojson = '';
-        }
-        if (opening.current || latest.current.epoch !== epoch) throw Error('The active layer changed.');
-        const views=edit.variable||edit.history?
-          editViews(studyWindows.current?.()||[],edit,latest.current.scene.project):
-          edit.action?studyWindows.current?.()||[]:null;
-        const result=await core.command({op:'applydata',epoch,edit,layer});
-        if(views)restore.current={epoch:result.epoch,views};
-        apply(result);
-        return result.epoch;
-      },
-      selectSlots({epoch, base, mode, slots}) {
-        if (latest.current.epoch !== epoch || latest.current.rev !== base) return;
-        return command({op:'brush', epoch, brush:{owner:0,phase:'select',slots,base,mode}});
-      },
-      onPage(fn) {
-        listeners.add(fn);
-        return () => listeners.delete(fn);
-      },
-      async send(m) {
-        if (m.op === 'rows') return command(m);
-        try {
-          const { epoch, selected, rev } = latest.current;
-          if (m.epoch !== epoch) return;
-          if (m.op === 'flags' && cached?.epoch === epoch && m.keys.every((k) => cached.slots.has(k))) {
-            const flags = m.keys.map((k) => contains(selected, cached.slots.get(k)));
-            listeners.forEach((f) => f({ ...m, rev, flags }));
-            return;
-          }
-          const result = await core.command(m);
-          if(m.op==='tableview')return;
-          if (result.epoch !== latest.current.epoch) return;
-          if (result.items)
-            cached = { epoch, slots: new Map(result.items.map(({ key }, i) => [key, result.slots[i]])) };
-          listeners.forEach((f) => f(result));
-        } catch (e) {
-          if (m.epoch === latest.current.epoch) report(e);
-        }
-      },
-    };
-  }, [core]);
-  async function analyze(config, signal) {
-    if (opening.current) throw Error('Wait for the current file to load.');
-    cancel();
-    signal?.throwIfAborted();
-    const abort = () => {
-      if (core.canRestore?.() !== false) core.terminate();
-    };
-    signal?.addEventListener('abort', abort, { once: true });
-    setRunning(true);
-    try {
-      const result = await core.command({ op: 'analyze', config, epoch: latest.current.epoch });
-      apply(result);
-      setError('');
-    } finally {
-      signal?.removeEventListener('abort', abort);
-      setRunning(false);
-    }
-  }
-  const clearAnalysis = () => command({ op: 'clear_analysis' });
-  useEffect(()=>registerWebMaps(async(name,args)=>{
-    if(opening.current||gesture.current||toolBusy.current)throw Error('Finish the current map operation first');
-    if(!name.startsWith('geoda_map_')){
-      toolBusy.current=true;
-      try{
-        return await workspaceCommand(name,args,{
-          preview:readTablePreview,
-          lisaMap:readLisaMap,
-          analysisRows:id=>automation.current.analysisRows(id),
-          clusterMembers:id=>automation.current.clusterMembers(id),
-          async weights(epoch,edit){
-            const next=await core.command({op:'weights22',epoch,edit});
-            if(epoch!==latest.current.epoch)throw Error('Workspace changed during weights edit');
-            apply(next);
-          },
-          lisaRun:id=>automation.current.lisaRun(id),
-          state(){
-            const {scene,epoch}=latest.current;
-            return !opening.current&&{theme:scene.theme,project:scene.project,rows:scene.rowCount,epoch};
-          },
-          windows:()=>automation.current?.windows()||[],
-          show:(...args)=>automation.current.show(...args),
-          close:id=>automation.current.close(id),
-          query:async(epoch,spec)=>(await core.command({op:'study',epoch,spec})).result,
-          edit:(epoch,edit)=>table.apply({epoch,...edit}),
-          async select(epoch,changes){
-            const result=await core.command({op:'rows',epoch,...changes});
-            if(epoch!==latest.current.epoch)throw Error('Workspace changed');
-            apply(result);
-          },
-          async time(epoch,edit){
-            const result=await core.command({op:'time',epoch,edit});
-            if(epoch!==latest.current.epoch)throw Error('Workspace changed');
-            apply(result);
-            return result.scene.theme;
-          }
-        });
-      }finally{toolBusy.current=false}
-    }
-    const {scene,epoch}=latest.current;
-    const edit=mapCommand(name,args,scene);
-    if(edit){
-      if(edit.action==='basemap'&&args.online)enableTiles(epoch);
-      const result=await core.command({op:'layer',epoch,edit});
-      if(epoch!==latest.current.epoch)throw Error('Map changed');
-      apply(result);
-    }
-    const current=latest.current.scene;
-    const tiles=currentFrame(current.project)?'ready':edit?'loading':document.querySelector('[data-online-map]')?.dataset.onlineMap;
-    return mapState({...current,epoch,tiles});
-  }),[core]);
-  function editLayer(edit) {
-    if(edit.action==='basemap')enableTiles(latest.current.epoch);
-    return command({ op: 'layer', edit });
-  }
-  async function saveProject() {
-    const result = await core.command({ op: 'save', epoch: latest.current.epoch });
-    return result.text;
-  }
-  const [saving,setSaving]=useState(false);
-  async function download() {
-    if(saving||opening.current)return;
-    setSaving(true);
-    try {
-      const views=layerWindows.archive(latest.current.scene.project,studyWindows.current?.()||[]);
-      const bytes = await projectFile({text:await saveProject(),views});
-      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = name + '.gda';
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (e) {
-      report(e);
-    } finally { setSaving(false); }
-  }
-  const [picker, setPicker] = useState(false);
-  const [tableVisible,showTable]=useState(()=>!active?.epsg);
-  const tablePanel=useRef(null);
-  function revealTable(){
-    showTable(true);
-    requestAnimationFrame(()=>{
-      const panel=tablePanel.current;
-      if(!panel||panel.hidden)return;
-      panel.scrollIntoView({block:'nearest'});
-      if(!document.querySelector('dialog[open]'))panel.focus({preventScroll:true});
-    });
-  }
-  useEffect(()=>{
-    window.addEventListener('geoda-selection',revealTable);
-    return ()=>window.removeEventListener('geoda-selection',revealTable);
-  },[]);
+function useSources({core,opening,setLoading,setError,report,apply,cancel,showTable,canOpen}){
+  const input=useRef(),adding=useRef(false);
+  const [csv,setCsv]=useState(null);
+  const [picker,setPicker]=useState(false);
   function openSource(entry='sample'){
+    if(!canOpen)return;
     if(entry==='project')choose(false,'project');
     else setPicker(entry);
   }
@@ -315,7 +71,7 @@ function Workspace({ core, initial, ready, initialViews }) {
     }
     window.addEventListener('keydown',shortcut);
     return ()=>window.removeEventListener('keydown',shortcut);
-  },[]);
+  },[canOpen]);
   const [recent]=useState(()=>recentFiles());
   function recentAction(action,id){
     return recent.act(action,id,async({files})=>{
@@ -396,6 +152,7 @@ function Workspace({ core, initial, ready, initialViews }) {
       apply(opened,undefined,add?undefined:views);
       if(source)recent.remember(source,opened.scene.project);
       setError('');
+      return opened.epoch;
     } catch (e) {
       if(classic)throw e;
       report(e);
@@ -404,6 +161,354 @@ function Workspace({ core, initial, ready, initialViews }) {
       setLoading(false);
     }
   }
+
+  const dialogs=<>
+      {csv && (
+        <CsvDialog
+          book={csv.book}
+          onRead={sheet=>readTable(csv.files[0],sheet)}
+          prefix={csv.prefix}
+          truncated={csv.files[0].size>65536}
+          adding={csv.add}
+          name={csv.files[0].name}
+          onCancel={() => setCsv(null)}
+          onImport={(options,preview) => {
+            setCsv(null);
+            load(preview?[preview.file]:csv.files, options, csv.add, csv.source);
+          }}
+        />
+      )}
+      {picker && <Connect key={picker} entry={picker} onRecent={recentAction} onPractice={openPractice} onWeb={(bytes,classic)=>load([new File([bytes],'Web Features.geojson')],undefined,false,null,classic)} onPackage={async(bytes,layer)=>{
+        const result=await packageFile(bytes,layer);
+        if(layer===null)return result;
+        await load([result]);
+      }} onClose={()=>setPicker(false)} onFiles={files=>pick(files,false)} onFile={type=>choose(false,type)} onSample={openSample} />}
+    </>;
+  const fileInput=(
+        <input
+          ref={input}
+          hidden
+          multiple
+          type="file"
+          accept={fileTypes.accept()}
+          onChange={(e) => {
+            const files=[...e.target.files];
+            if(!e.target.multiple&&files.length&&!/\.gdan?$/i.test(files[0].name))report(Error('Choose a GeoDa project (.gda or .gdan).'));
+            else pick(files, adding.current);
+            adding.current = false;
+            e.target.value = '';
+          }}
+        />
+  );
+  return {dialogs,fileInput,choose,openSource,openSample,csv,pick,load};
+}
+
+function EmptyWorkspace({core,activate}){
+  const [loading,setLoading]=useState(false),[error,setError]=useState('');
+  const [menu,toggle]=useState(false);
+  const opening=useRef(false),nav=useRef(),request=useRef(false);
+  const {dialogs,fileInput,openSource,csv,load}=useSources({
+    core,opening,setLoading,setError,report:e=>setError(e.message||String(e)),
+    apply:(data,_,views)=>activate(data,views),cancel:()=>{},showTable:()=>{},canOpen:true
+  });
+  useLayoutEffect(()=>registerWebMaps((name,args)=>workspaceCommand(name,args,{
+    state:()=>({empty:true}),
+    async openSample(id){
+      if(opening.current||request.current||document.querySelector('dialog[open]'))throw Error('Finish opening the current data first');
+      request.current=true;
+      try{
+        const version=await load(await sample(id));
+        if(!version)throw Error('Unable to open sample');
+        return version;
+      }finally{request.current=false}
+    }
+  })),[core]);
+  useEffect(()=>{
+    const hide=e=>{if(e.key==='Escape'||e.type==='pointerdown'&&!nav.current?.contains(e.target))toggle(false)};
+    window.addEventListener('keydown',hide);
+    window.addEventListener('pointerdown',hide);
+    return ()=>{window.removeEventListener('keydown',hide);window.removeEventListener('pointerdown',hide)};
+  },[]);
+  const open=entry=>{toggle(false);openSource(entry)};
+  return <>
+    {dialogs}
+    <div className="bar" data-empty-project="" inert={!!csv}>
+      <h1>GeoDa <span>Next</span></h1>
+      {fileInput}
+      <nav className="gda-menubar" ref={nav}><div className="gda-menu">
+        <button data-menu="File" disabled={loading} aria-expanded={menu} onClick={()=>toggle(!menu)}>File ▾</button>
+        {menu&&<div className="gda-dropdown">
+          {menus.legacy.File.map(({id,label,entry})=><button key={id} data-command={id} onClick={()=>open(entry)}>{label}</button>)}
+        </div>}
+      </div></nav>
+      <ClassicTools empty web disabled={loading} run={()=>open('sample')}/>
+    </div>
+    <main className="empty-project">
+      {error&&<p role="alert">{error}</p>}
+      <h2>{loading?'Opening data…':'No project open'}</h2>
+      <button disabled={loading} onClick={()=>open('sample')}>Connect to Data Source…</button>
+      <button disabled={loading} onClick={()=>open('project')}>Open Project…</button>
+    </main>
+  </>;
+}
+
+function Workspace({ core, initial, ready, initialViews, close, demo }) {
+  const [data, setData] = useState(initial),
+    [error, setError] = useState(''),
+    [loading, setLoading] = useState(false);
+  const { scene, statistics: s, selected, rev, epoch } = data;
+  const { name, theme, rowCount, total, project } = scene;
+  const analysis = scene.analysis?.summary;
+  const hasSpatial = Boolean(analysis);
+  const panels=hasSpatial?spatialNames:demo?names:names.slice(0,1);
+  const [running, setRunning] = useState(false);
+  const active = project.layers.find((layer) => layer.active);
+  const mapDisabled =
+    !active.epsg || (!scene.hasMapPoints && !scene.polygons.length)
+      ? 'No geometry on active layer'
+      : !active.visible || !(project.mapOpacity??active.opacity)
+      ? 'Active layer hidden'
+      : '';
+  const canvas = useRef(),
+    gpu = useRef(),
+    boxes = useRef([]),
+    gesture = useRef(),
+    panCamera = useRef(),
+    panFrame = useRef(),
+    space = useRef(false),
+    viewportKey = useRef(),
+    latest = useRef(data);
+  const [online, setOnline] = useState(false);
+  const [attempt, retry] = useState(0);
+  const [gpuError, setGpuError] = useState('');
+  const [workerError, setWorkerError] = useState('');
+  const opening = useRef(false),
+    notified = useRef(false),
+    observer = useRef();
+  const recoveries = useRef(0);
+  const drawn = useRef();
+  const studyProbe = useRef();
+  const studyWindows=useRef(),restore=useRef({epoch:initial.epoch,views:initialViews}),automation=useRef(),toolBusy=useRef(false);
+  const report = (e) => setError(e.message || String(e));
+  const layerWindows=React.useMemo(layerViews,[]);
+  function apply(result, inputSeq, archive) {
+    if (!result) return;
+    const next = { ...result, inputSeq, scene: result.scene || latest.current.scene };
+    const before=latest.current;
+    if(next.epoch!==before.epoch){
+      const views=archive!==undefined?layerWindows.open(next.scene.project,archive):
+        layerWindows.switchTo(before.scene.project,next.scene.project,()=>studyWindows.current?.()||[],
+          restore.current?.epoch===next.epoch?restore.current.views:null);
+      restore.current={epoch:next.epoch,views};
+    }else if(result.scene?.project)layerWindows.prune(result.scene.project);
+    latest.current = next;
+    setData(next);
+  }
+  async function command(message, inputSeq) {
+    if (opening.current) return;
+    try {
+      apply(await core.command({ epoch: latest.current.epoch, ...message }), inputSeq);
+    } catch (e) {
+      report(e);
+    }
+  }
+  const sql = React.useMemo(() => database(core, latest), [core]);
+  useLayoutEffect(() => { sql.refresh(); }, [sql, epoch, project.layers]);
+  useEffect(() => () => sql.close(), [sql]);
+  const table = React.useMemo(() => {
+    const listeners = new Set();
+    // Keep only a page worth of key-to-slot mappings. Worker selection
+    // buffers are sorted, so flags never need a full scan or a second RPC.
+    let cached;
+    const contains = (selected, slot) => {
+      let lo = 0,
+        hi = selected.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (selected[mid] < slot) lo = mid + 1;
+        else hi = mid;
+      }
+      return selected[lo] === slot;
+    };
+    return {
+      encode:()=>choose(true,'csv'),
+      sql: sql.invoke,
+      async weights22({epoch,options}) {
+        return (await core.command({op:'study',epoch,spec:{model:'weights22',options}})).result;
+      },
+      async rates({epoch,settings}) {
+        return (await core.command({op:'study',epoch,spec:calculatorSpec(settings)})).result;
+      },
+      async conversion({epoch,options}){
+        return (await core.command({op:'study',epoch,spec:{model:'conversion_preview',options}})).result;
+      },
+      async dependencies(){return studyWindows.current?.()||[];},
+      async apply({epoch, ...edit}) {
+        if (opening.current || latest.current.epoch !== epoch) throw Error('The active layer changed.');
+        let layer;
+        if (edit.geojson && typeof edit.geojson === 'object') {
+          const parts = [];
+          await sql.readLayer(epoch, edit.geojson, bytes => parts.push(new Blob([bytes])));
+          layer = new Blob(parts);
+          edit.geojson = '';
+        }
+        if (opening.current || latest.current.epoch !== epoch) throw Error('The active layer changed.');
+        const views=edit.variable||edit.history?
+          editViews(studyWindows.current?.()||[],edit,latest.current.scene.project):
+          edit.action?studyWindows.current?.()||[]:null;
+        const result=await core.command({op:'applydata',epoch,edit,layer});
+        if(views)restore.current={epoch:result.epoch,views};
+        apply(result);
+        return result.epoch;
+      },
+      selectSlots({epoch, base, mode, slots}) {
+        if (latest.current.epoch !== epoch || latest.current.rev !== base) return;
+        return command({op:'brush', epoch, brush:{owner:0,phase:'select',slots,base,mode}});
+      },
+      onPage(fn) {
+        listeners.add(fn);
+        return () => listeners.delete(fn);
+      },
+      async send(m) {
+        if (m.op === 'rows') return command(m);
+        try {
+          const { epoch, selected, rev } = latest.current;
+          if (m.epoch !== epoch) return;
+          if (m.op === 'flags' && cached?.epoch === epoch && m.keys.every((k) => cached.slots.has(k))) {
+            const flags = m.keys.map((k) => contains(selected, cached.slots.get(k)));
+            listeners.forEach((f) => f({ ...m, rev, flags }));
+            return;
+          }
+          const result = await core.command(m);
+          if(m.op==='tableview')return;
+          if (result.epoch !== latest.current.epoch) return;
+          if (result.items)
+            cached = { epoch, slots: new Map(result.items.map(({ key }, i) => [key, result.slots[i]])) };
+          listeners.forEach((f) => f(result));
+        } catch (e) {
+          if (m.epoch === latest.current.epoch) report(e);
+        }
+      },
+    };
+  }, [core]);
+  async function analyze(config, signal) {
+    if (opening.current) throw Error('Wait for the current file to load.');
+    cancel();
+    signal?.throwIfAborted();
+    const abort = () => {
+      if (core.canRestore?.() !== false) core.terminate();
+    };
+    signal?.addEventListener('abort', abort, { once: true });
+    setRunning(true);
+    try {
+      const result = await core.command({ op: 'analyze', config, epoch: latest.current.epoch });
+      apply(result);
+      setError('');
+    } finally {
+      signal?.removeEventListener('abort', abort);
+      setRunning(false);
+    }
+  }
+  const clearAnalysis = () => command({ op: 'clear_analysis' });
+  useLayoutEffect(()=>registerWebMaps(async(name,args)=>{
+    if(opening.current||gesture.current||toolBusy.current)throw Error('Finish the current map operation first');
+    if(!name.startsWith('geoda_map_')){
+      toolBusy.current=true;
+      try{
+        return await workspaceCommand(name,args,{
+          async showTable(){
+            revealTable();
+            await new Promise(requestAnimationFrame);
+            return !!tablePanel.current&&!tablePanel.current.hidden;
+          },
+          preview:readTablePreview,
+          lisaMap:readLisaMap,
+          analysisRows:id=>automation.current.analysisRows(id),
+          clusterMembers:id=>automation.current.clusterMembers(id),
+          async weights(epoch,edit){
+            const next=await core.command({op:'weights22',epoch,edit});
+            if(epoch!==latest.current.epoch)throw Error('Workspace changed during weights edit');
+            apply(next);
+          },
+          lisaRun:id=>automation.current.lisaRun(id),
+          state(){
+            const {scene,epoch}=latest.current;
+            return !opening.current&&{theme:scene.theme,project:scene.project,rows:scene.rowCount,epoch};
+          },
+          windows:()=>automation.current?.windows()||[],
+          show:(...args)=>automation.current.show(...args),
+          close:id=>automation.current.close(id),
+          query:async(epoch,spec)=>(await core.command({op:'study',epoch,spec})).result,
+          edit:(epoch,edit)=>table.apply({epoch,...edit}),
+          async select(epoch,changes){
+            const result=await core.command({op:'rows',epoch,...changes});
+            if(epoch!==latest.current.epoch)throw Error('Workspace changed');
+            apply(result);
+          },
+          async time(epoch,edit){
+            const result=await core.command({op:'time',epoch,edit});
+            if(epoch!==latest.current.epoch)throw Error('Workspace changed');
+            apply(result);
+            return result.scene.theme;
+          }
+        });
+      }finally{toolBusy.current=false}
+    }
+    const {scene,epoch}=latest.current;
+    const edit=mapCommand(name,args,scene);
+    if(edit){
+      if(edit.action==='basemap'&&args.online)enableTiles(epoch);
+      const result=await core.command({op:'layer',epoch,edit});
+      if(epoch!==latest.current.epoch)throw Error('Map changed');
+      apply(result);
+    }
+    const current=latest.current.scene;
+    const tiles=currentFrame(current.project)?'ready':edit?'loading':document.querySelector('[data-online-map]')?.dataset.onlineMap;
+    return mapState({...current,epoch,tiles});
+  }),[core]);
+  function editLayer(edit) {
+    if(edit.action==='basemap')enableTiles(latest.current.epoch);
+    return command({ op: 'layer', edit });
+  }
+  async function saveProject() {
+    const result = await core.command({ op: 'save', epoch: latest.current.epoch });
+    return result.text;
+  }
+  const [saving,setSaving]=useState(false);
+  async function download() {
+    if(saving||opening.current)return;
+    setSaving(true);
+    try {
+      const views=layerWindows.archive(latest.current.scene.project,studyWindows.current?.()||[]);
+      const bytes = await projectFile({text:await saveProject(),views});
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = name + '.gda';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+      report(e);
+    } finally { setSaving(false); }
+  }
+  const [tableVisible,showTable]=useState(()=>!active?.epsg);
+  const tablePanel=useRef(null);
+  function revealTable(){
+    showTable(true);
+    requestAnimationFrame(()=>{
+      const panel=tablePanel.current;
+      if(!panel||panel.hidden)return;
+      panel.scrollIntoView({block:'nearest'});
+      if(!panel.contains(document.activeElement)&&!document.querySelector('dialog[open]'))panel.focus({preventScroll:true});
+    });
+  }
+  useEffect(()=>{
+    window.addEventListener('geoda-selection',revealTable);
+    return ()=>window.removeEventListener('geoda-selection',revealTable);
+  },[]);
+  const {dialogs,fileInput,choose,openSource,openSample,csv,pick,load}=useSources({
+    core,opening,setLoading,setError,report,apply,cancel,showTable,canOpen:demo
+  });
   async function recoverWorker() {
     opening.current = true;
     cancel();
@@ -510,7 +615,7 @@ function Workspace({ core, initial, ready, initialViews }) {
     }
   }
   useLayoutEffect(() => {
-    boxes.current.length = hasSpatial ? 6 : 3;
+    boxes.current.length = panels.length;
     draw();
   }, [data, online]);
   useEffect(() => {
@@ -871,46 +976,15 @@ function Workspace({ core, initial, ready, initialViews }) {
 
   return (
     <>
-      {csv && (
-        <CsvDialog
-          book={csv.book}
-          onRead={sheet=>readTable(csv.files[0],sheet)}
-          prefix={csv.prefix}
-          truncated={csv.files[0].size>65536}
-          adding={csv.add}
-          name={csv.files[0].name}
-          onCancel={() => setCsv(null)}
-          onImport={(options,preview) => {
-            setCsv(null);
-            load(preview?[preview.file]:csv.files, options, csv.add, csv.source);
-          }}
-        />
-      )}
-      {picker && <Connect key={picker} entry={picker} onRecent={recentAction} onPractice={openPractice} onWeb={(bytes,classic)=>load([new File([bytes],'Web Features.geojson')],undefined,false,null,classic)} onPackage={async(bytes,layer)=>{
-        const result=await packageFile(bytes,layer);
-        if(layer===null)return result;
-        await load([result]);
-      }} onClose={()=>setPicker(false)} onFiles={files=>pick(files,false)} onFile={type=>choose(false,type)} onSample={openSample} />}
+      {dialogs}
       <div className="bar" inert={!!csv}>
         <h1>
           GeoDa <span>Next</span>
         </h1>
-        <input
-          ref={input}
-          hidden
-          multiple
-          type="file"
-          accept={fileTypes.accept()}
-          onChange={(e) => {
-            const files=[...e.target.files];
-            if(!e.target.multiple&&files.length&&!/\.gdan?$/i.test(files[0].name))report(Error('Choose a GeoDa project (.gda or .gdan).'));
-            else pick(files, adding.current);
-            adding.current = false;
-            e.target.value = '';
-          }}
-        />
+        {fileInput}
         <Studies
-          onOpen={openSource} onTable={revealTable}
+          onOpen={openSource} onTable={revealTable} demo={demo}
+          onCloseProject={()=>{if(!opening.current&&!toolBusy.current&&!saving)close(latest.current.epoch)}}
           onEncode={()=>choose(true,'csv')}
           saving={saving} onSave={download}
           key={'views-' + epoch} snapshot={studyWindows} automation={automation}
@@ -1023,9 +1097,9 @@ function Workspace({ core, initial, ready, initialViews }) {
           <button onClick={() => retry((n) => n + 1)}>Retry WebGPU</button>
         </div>
       )}
-      <div className={hasSpatial ? 'board spatial-board' : 'board'} data-table-open={tableVisible} inert={loading || !!csv || running}>
+      <div className={hasSpatial ? 'board spatial-board' : 'board'} data-table-open={tableVisible} data-single-map={panels.length===1} inert={loading || !!csv || running}>
         <canvas ref={canvas} aria-hidden="true" />
-        {(hasSpatial ? spatialNames : names).map((title, i) => (
+        {panels.map((title, i) => (
           <div className="panel" key={title}>
             <div className="panel-title">
               {title}
@@ -1139,10 +1213,23 @@ function Workspace({ core, initial, ready, initialViews }) {
   );
 }
 export async function mount(ready) {
-  const core = await connect();
-  const example=lisaExample.find(new URLSearchParams(location.search).get('example'));
-  const initial = await core.open(await sample(example?lisaExample.sample(example):undefined));
-  createRoot(document.getElementById('app')).render(
-    <Workspace core={core} initial={initial} ready={ready} initialViews={example?lisaExample.views(example):[]} />
-  );
+  const root=createRoot(document.getElementById('app'));
+  const params=new URLSearchParams(location.search);
+  const example=lisaExample.find(params.get('example'));
+  async function session(base=0,demo=false){
+    const core=await connect(base);
+    function activate(initial,initialViews=[]){
+      root.render(<Workspace {...{core,initial,initialViews,ready,demo}} close={epoch=>{
+        // Invalidate all clients of this worker before publishing the next project.
+        core.onFailure(null);
+        root.render(null);
+        core.terminate();
+        session(Number(epoch)).catch(e=>root.render(<p role="alert">{e.message}</p>));
+      }}/>);
+    }
+    if(demo)activate(await core.open(await sample(example?lisaExample.sample(example):undefined)),
+      example?lisaExample.views(example):[]);
+    else root.render(<EmptyWorkspace {...{core,activate}}/>);
+  }
+  await session(0,Boolean(ready||example||params.has('demo')));
 }

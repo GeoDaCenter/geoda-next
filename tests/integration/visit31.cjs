@@ -15,7 +15,7 @@ async function inspectToolbar() {
   for(const b of tools){
     const img=b.querySelector('img');
     await img.decode();
-    if(b.disabled||b.title!==b.getAttribute('aria-label')||img.naturalWidth<32||img.naturalWidth!==img.naturalHeight||
+    if(b.disabled!==(b.dataset.tool==='time')||b.title!==b.getAttribute('aria-label')||img.naturalWidth<32||img.naturalWidth!==img.naturalHeight||
       b.offsetWidth<28||b.offsetHeight<28||img.clientWidth<20)throw Error('Invisible tool '+b.title);
     const bytes=Uint8Array.from(atob(img.src.split(',')[1]),c=>c.charCodeAt(0));
     const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
@@ -147,12 +147,15 @@ async function visit31(h) {
     ['clusters','pca','pca','PCA'],['moran-menu','moran','moran','Univariate Moran’s I'],
     ['pair-menu','distanceScatter','distanceScatter','Distance Scatter Plot'],
     ['lisa-menu','lisa26','lisa26','Univariate Local Moran’s I…'],
-    ['time','timeEditor','timeEditor','Time Editor'],['averages','averages'],
+    ['averages','averages'],
   ]){
     await h.quick(button,kind,item,title);
     result.opened.push([button,await h.study(activeStudy,kind)]);
     await h.close();
   }
+  await h.menuItem('Time','timeEditor','Time Editor','timeEditor');
+  result.opened.push(['time-editor-menu',await h.study(activeStudy,'timeEditor')]);
+  await h.close();
   result.retained=await h.selected(1);
   return result;
 }

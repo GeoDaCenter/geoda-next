@@ -60,7 +60,7 @@ export function VariableDialog({request,page,stats,client,close}) {
   const [format,setFormat]=useState(add?initialFormat:current);
   const [confirm,setConfirm]=useState('');
   const [position,place]=useState('first');
-  const [marked,setMarked]=useState([index]);
+  const [marked,setMarked]=useState(drop&&!request.context?[]:[index]);
   const targets=marked.map(i=>fields[i]);
   const restore=stats.project?.undoDeletion;
   const required=targets.length>1?'DELETE '+targets.length:targets[0];
@@ -121,6 +121,7 @@ export function VariableDialog({request,page,stats,client,close}) {
   useLayoutEffect(()=>{
     const el=dialog.current;
     el.showModal();
+    if (rename||add) el.querySelector('#variable-name')?.select();
     if (cell) el.querySelector('#variable-input')?.select();
     return ()=>el.close();
   },[]);
@@ -177,7 +178,7 @@ export function VariableDialog({request,page,stats,client,close}) {
             <button id="variable-restore" type="button" onClick={e=>submit(e,true)}
               style={{marginTop:6,border:0,borderRadius:6,padding:'6px 10px'}}>Undo Deletion</button>
           </div>}
-          {!cell&&!add&&<label className="full" style={properties?{display:'none'}:undefined}>{drop?'Variables · Shift or Ctrl / ⌘ to select more':'Variable'}
+          {!cell&&!add&&<label className="full" style={properties||rename&&request.context?{display:'none'}:undefined}>{drop?'Variables · Shift or Ctrl / ⌘ to select more':'Variable'}
             <select id="variable-field" value={drop?marked:index} multiple={drop} style={drop?{height:135}:undefined}
               onChange={e=>{
                 if(!drop)return choose(Number(e.target.value));
@@ -191,8 +192,8 @@ export function VariableDialog({request,page,stats,client,close}) {
               </option>)}
             </select>
           </label>}
-          {!properties&&!add && (!drop||targets.length===1) && <p>{cell?'Key '+request.key+' · '+field+' · ':''}{typeNames[current.kind]} · {entries[index].missing} missing of {stats.rows.toLocaleString('en-US')}</p>}
-          {(properties || rename || add) && <label className={rename?'full':''}>Name
+          {!properties&&!add&&!rename && (!drop||targets.length===1) && <p>{cell?'Key '+request.key+' · '+field+' · ':''}{typeNames[current.kind]} · {entries[index].missing} missing of {stats.rows.toLocaleString('en-US')}</p>}
+          {(properties || rename || add) && <label className={rename?'full':''}>{rename?'New variable name':'Name'}
             <input id="variable-name" value={name} onChange={e=>setName(e.target.value)}/>
           </label>}
           {(properties || add) && <label>Type
@@ -270,15 +271,15 @@ export function VariableDialog({request,page,stats,client,close}) {
             <p>Display only · <output id="variable-example">{displayValue(typeof preview==='number' && !add ? preview : 1234.56,format)}</output></p>
           </>}
           {converting&&<ConversionPreview result={result}/>}
-          {!converting && !cell && !add && (!drop||targets.length===1) && preview!=null && <p>Current sample · {String(preview)}</p>}
+          {!converting && !cell && !add && !rename && (!drop||targets.length===1) && preview!=null && <p>Current sample · {String(preview)}</p>}
           <p>{drop?'Removal affects all rows of this project layer. ':''}
             Save the project to keep changes. Source files and internal row keys stay unchanged.</p>
           {(error || (problem && !drop && name)) && <p role="alert">{error||problem}</p>}
         </fieldset>
         <div className="grid-column-actions">
-          <button type="button" id="variable-cancel" disabled={busy} onClick={close}>Cancel</button>
+          <button type="button" id="variable-cancel" disabled={busy} onClick={close}>{add||drop?'Close':'Cancel'}</button>
           <button type="submit" id="variable-apply" data-remove={drop} disabled={busy||!!problem||!!blocked||incomplete}>
-            {busy?'Working…':drop?'Delete':'Apply'}
+            {busy?'Working…':drop?'Delete':add?'Add':rename?'OK':'Apply'}
           </button>
         </div>
       </form>

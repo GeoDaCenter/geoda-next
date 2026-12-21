@@ -120,7 +120,16 @@ const tool=(name,description,properties,required)=>({
   name:'geoda_'+name,description,inputSchema:{type:'object',properties,required,additionalProperties:false}
 });
 const help='For averages use one field, a pair or a complete series with seriesName. meanGroups defaults to selected and unselected, periods are zero-based [0,0]. valueRange is [] for automatic or [min,max]. Matrix pairs use zero-based row Y, column X. Use standard for correlations. For HISTOGRAM use histogramMethod histogram (equal intervals), unique or custom:<title>. Use showStats with binColumns for statistics below the bars, multicolor for category colors. Histogram and box support displayDigits, axisDigits, showAxes, status, background and markColor. For cartogram supply two fields [Circle Size, Circle Color], often the same. Default box15. Styles box15, box30, percentile, stddev, unique (integer color), geoquantile, geoequal or geojenks (k=2..10). cartCamera is [normalized center x and y in -1..2, zoom 1..24], initially [0.5,0.5,1]. cartIterations is the total number, initially 100. Set linkedMap=true for a separate linked polygon window. cartOrder is a permutation of zero-based legend ids, cartColors are hex colors indexed by id. For individual numeric category maps use mapView with style unique (up to 64 codes). For colocation supply 2 to 16 different integer fields. Excluded codes join Others. coOrder uses all summary.legend keys including hidden codes. coColors are hex swatches in that order. Movie uses kind movie and two fields (sequence, linked map). Supply either frame (one-based rank, 0 clears) or cutoff (inclusive at six displayed decimals, >= for descending), with the current workspace revision to change the linked selection. Without a seek the selection stays unchanged. Use numeric fields in axis order. Matrix and pcp take 2 to 32 distinct fields. For bubble use X, Y and optionally size. Set colorField separately for bubble or pcp. For 3d use X, Y, Z, angles [yaw, pitch] in degrees, projectTo [2] for XY, [1] for XZ, [0] for YZ. Set brushCenter and brushSize together or clearBox=true. The box is an overlay. Change linked rows with geoda_selection. Conditional takes horizontal, vertical, X and (scatter only) Y. Omit each axis with hm or vm set to none. Set hm, vm or theme to geoquantile, geoequal, geojenks, unique, box15, box30, percentile, stddev, a saved custom style or inline with hCuts, vCuts or colorCuts. For mapView use basemap to select a background. Online themes require online=true and request tiles for the viewport from tiles.openfreemap.org. Maps accept a style from mapStyles and an optional reference column from the same time group. Cluster views use up to 1000 rows and 32 columns. PCA and MDS take two or more fields, standardization z or center and optional zero-based axes. For t-SNE set perplexity, maxIterations and seed. For PAM use medoidMethod pam, clara or clarans. Rates take events then population, with rateScale, classification and optional weightsName for spatial rates. For kmeans or kmedians choose k, seed, starts, maxIterations, components (0 for raw fields), transform, optional boundField and positive bound. K-medians requires random initialization and Manhattan distance. Use cluster_rows for displayed labels. For neighborMatch use 1–32 distinct fields, neighborCount, metric, epsg, matchTransform, distance and probability threshold. Use matchPanel selection with matchKeys for a fixed reference, field with compareField, matchOperator (eq, le, ge, lt, gt) and matchValue, or gearyMulti with matchPermutations (0 skips Geary, positive requires standardized Euclidean and 2+ fields), optionally bonferroni at alpha 0.01. For gearyMulti use 2–32 distinct fields, up to 99999 permutations (others up to 9999), scatter for parallel coordinates and three cluster colors (not significant, positive, negative). For Local Moran use lisa26, one field, weights "" for Queen, "@rook", a named matrix or "@knn" with neighborCount, metric and epsg. Set threshold in (0,1], correction and visibility flags cluster, significance and scatter. For bivariate localBi use two distinct fields X and Y (spatial lag) and compareKind reverse to map both directions. For paired Local Moran set compareKind, optional compareField (default same) and compareMap (cluster or significance). For diffLocal use compareField minus compareSecond, for ebLocal use compareField events and compareSecond population. Use medianAxes for medianLocal or compareStandard for getis/getisStar. End with compareKind none. For conditional Local Moran cluster maps set horizontalField and optional verticalField with hm/vm (geoquantile, geoequal, geojenks) and hk/vk (2 to 6). Clear horizontalField with "" to return to one map. Cluster colors start with not significant, then HH, LL, LH, HL. Significance colors start with not significant followed by six bands in order.';
+import samples from './samples.json' with {type:'json'};
 export const workspaceTools=[
+  tool('open_sample','Open a bundled sample by name in an empty workspace only. Get the available names from geoda_workspace_state. Cannot replace an active project.',
+    {name:string(128)},['name']),
+  tool('project_info','Read the active layer record, variable and time group counts, selection, active weights, source EPSG and WGS84 geographic bounds. No local paths.',{epoch},['epoch']),
+  tool('table_show','Show or focus the active attribute table without changing its selection or data.',{epoch},['epoch']),
+  tool('table_rename','Rename one source field without changing its type or display settings. Refresh workspace_state after the change.',
+    {epoch,field:string(),name:string(128)},['epoch','field','name']),
+  tool('table_add','Add a variable with an initial value as text. Defaults to a real zero before the first column. Optionally insert before a named column.',
+    {epoch,name:string(128),kind:choice('integer','number','text'),initial:string(4096,0),before:string(),digits:integer(0,15)},['epoch','name']),
   tool('workspace_state','List study windows and separate mapOutput windows with id, sourceId, role and ready status. Use sourceId for analysis settings. Include columns, data epoch, time groups, classifications and first 200 selected row keys.',{},[]),
   tool('connectivity','Open the Weights Manager for the active matrix or update its window by id. Choose histogram, map or graph. Set intervals to 0 for one bar per neighbor count or 2 to 30.',
     {epoch,id,connectivity:choice('histogram','map','graph'),intervals:integer(0,30),barColor:color,statistics:bool,axes:bool},['epoch']),
@@ -424,6 +433,15 @@ function synced(window,time){
 export async function workspaceCommand(name,args,host){
   checkInput(workspaceTools,name,args);
   const initial=host.state();
+  if(initial?.empty){
+    if(name==='geoda_workspace_state')return {empty:true,windows:[],layers:[],samples:Object.keys(samples)};
+    if(name==='geoda_open_sample'&&Object.hasOwn(samples,args.name)){
+      const epoch=await host.openSample(args.name);
+      return {epoch,name:args.name};
+    }
+    throw Error('Open a listed sample or a project first');
+  }
+  if(name==='geoda_open_sample')throw Error('Close the current project first');
   if(!initial||args.epoch!==undefined&&initial.epoch!==args.epoch)throw Error('Stale workspace epoch. Refresh geoda_workspace_state.');
   const {epoch,theme}=initial;
   const current=()=>{
@@ -501,6 +519,36 @@ export async function workspaceCommand(name,args,host){
     if(!next||next===epoch||after?.epoch!==next||!active?.active||active.name!==expected)
       throw Error('Workspace changed. Refresh geoda_workspace_state.');
     return activated(next);
+  }
+  if(name==='geoda_project_info'){
+    const info=await host.query(epoch,{model:'project_info'});
+    current();
+    return {epoch,...info};
+  }
+  if(name==='geoda_table_show'){
+    const visible=await host.showTable();
+    current();
+    if(!visible)throw Error('Table did not open');
+    return {epoch,visible};
+  }
+  if(name==='geoda_table_rename'||name==='geoda_table_add'){
+    let variable;
+    if(name==='geoda_table_rename'){
+      if(args.field===args.name)throw Error('Choose a different name');
+      const {format}=await host.query(epoch,{model:'field_info',field:args.field});
+      current();
+      if(!format)throw Error('Field format unavailable');
+      variable={action:'set',field:args.field,name:args.name,format};
+    }else{
+      const {kind='number',initial=kind==='text'?'':'0',before,digits}=args;
+      if(digits!=null&&kind!=='number')throw Error('Decimals require a real variable');
+      variable={action:'add',name:args.name,initial,position:before?{before}:'first',format:{kind,digits}};
+    }
+    const next=await host.edit(epoch,{variable});
+    if(!next||next===epoch)throw Error('No table change confirmed');
+    const result=await query({},next);
+    if(!result.columns.includes(args.name))throw Error('Field unavailable after edit');
+    return {epoch:next,field:args.name,index:result.columns.indexOf(args.name),count:result.columns.length};
   }
   if(name==='geoda_table_read'){
     const {epoch:unused,...q}=args;

@@ -1,16 +1,16 @@
 # GeoDa 与 GeoDa Next 逐项功能对照
 
-本轮以本机旧版 GeoDa、[教材第一卷 §2.2](https://lanselin.github.io/introbook_vol1/spatial-data.html)、旧版 `rc/toolbar.xrc` 和 `GeoDa.cpp` 为参照。新版本基于 2216249 加上本次 UI 修改。对照范围是 macOS Desktop 和 Chromium Web。
+本轮以本机旧版 GeoDa、[教材第一卷 §2.2](https://lanselin.github.io/introbook_vol1/spatial-data.html)、旧版 `rc/toolbar.xrc` 和 `GeoDa.cpp` 为参照。第一轮记录基于 2216249，第二轮以 0ef02fd 为起点，单独核对项目操作、表格右键和时间选择器。对照范围是 macOS Desktop 和 Chromium Web。
 
-**如何读表**　“实看”表示在旧版中看到了窗口或菜单，“操作”表示还执行了相应步骤，“源码”表示依据旧版资源和事件绑定。Next 两端都实际触发了以下 25 个按钮。前四个用文件和表格流程检查，后 21 个检查点击后的目标窗口。下拉按钮各走一条路径。经典图标另按顺序、标题与位图摘要核对。弹出窗口成功只证明入口有效，统计结果、所有参数、取消与再次打开仍需按行补测。
+**如何读表**　“实看”表示在旧版中看到了窗口或菜单，“操作”表示还执行了相应步骤，“源码”表示依据旧版资源和事件绑定。第一轮在 Next 两端触发 25 个主按钮，下拉按钮各走一条路径。第二轮从空项目启动，另走两条跨窗口的完整操作。已复核的行使用第二轮结果。经典图标另按顺序、标题与位图摘要核对。弹出窗口成功只证明入口有效，统计结果、所有参数、取消与再次打开仍需按行补测。
 
 ## 主工具栏，从左到右
 
 |序号|按钮|旧版行为和依据|Next 两端本轮验证|差异或下一项检查|
 |---:|---|---|---|---|
-|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区|旧版已有项目时禁用，Next 仍允许切换数据|
-|2|Close|操作，关闭当前项目，留下主工具栏|弹出确认，取消后继续使用当前项目|确认分支有差异。Desktop 关闭工作区，Web 重载示例|
-|3|Save|源码，Save Project 与保存源数据分开|Desktop 拦截另存并取消，Web 拦截下载并核对 .gda 文件名|Next 写 DuckDB 项目。未验证覆盖源文件或另存选中记录|
+|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目|
+|2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
+|3|Save|源码，Save Project 与保存源数据分开|Guerry 创建两期时间组，工具栏 Save，核对 DuckDB 文件头，关闭后从 File → Open Project 读回 85 行和原时间组|Desktop 代选临时路径，Web 拦截下载 Blob 再交给文件输入。另存选中记录及源数据覆盖待核|
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示|
 |5|Tools|实看，工具集合，包括权重、空间连接、聚合等|展开后选 Weights Manager|仍需按项对照新建网格、空间连接、Dissolve|
 |6|Weights Manager|源码，独立权重管理器|直接进入权重管理器|创建、加载、切换默认权重与删除提示待核|
@@ -30,7 +30,7 @@
 |20|Moran Scatter Plot|实看，Space 下的 Moran 系列|从菜单选 Univariate Moran’s I|双变量、差分、EB 及无权重状态待核|
 |21|Spatial Correlogram|源码，相关图菜单|从菜单选 Distance Scatter Plot|Spatial Correlogram 本身的距离分组待核|
 |22|Cluster Maps|实看，局部空间统计入口|从菜单选 Univariate Local Moran’s I|结果图类型、显著性、置换、保存及右键项待核|
-|23|Time|源码，旧版要求时间变量，工具栏唤起时间选择器|从菜单选 Time Editor|Next 在普通样本上也可进入编辑器。播放器与编辑器的职责需区分|
+|23|Time|源码，旧版要求时间变量，工具栏唤起时间选择器|无时间组时禁用按钮。创建时间组并保存重开后，点击直接打开 Time Player|Time → Time Editor 保留创建时间组的入口。逐期播放与循环仍待核|
 |24|Averages Chart|实看，Selected / Unselected 与双重差分|打开均值图窗口|两组默认值、时间段、差分检验需分别对照|
 |25|Regression|源码，经典回归窗口|打开回归窗口|变量分配、模型选择、报告和保存预测值未在此轮验证|
 
@@ -40,15 +40,30 @@
 |---|---|---|
 |File → New|Connect to Data Source|进入 File 与 Sample Data 双栏，同一页面也能选择 Recent|
 |File → New From Recent|最近项目入口|直接定位 Recent，即便曾隐藏右栏也能访问|
-|File → Open Project|直接显示系统选文件框，取消不打开项目|Desktop、Web 以及 Cmd/Ctrl+O 直接选一个 .gda 或 .gdan。自动检查拦截文件选择边界，未实际读写用户项目|
+|File → Open Project|直接显示系统选文件框，取消不打开项目|Desktop、Web 以及 Cmd/Ctrl+O 直接选一个 .gda 或 .gdan。已用新建的临时项目验证两端保存与重开，不使用用户项目|
 |File 页|浏览、拖放、连接、关闭|支持浏览和拖放。Web 需要用户同时给出关联文件。旧 XML .gda 加 GeoJSON 等配套文件走数据源窗口中的 Legacy XML 入口|
 |Database 页|看到 PostgreSQL 主机、端口、数据库、用户、密码|Next 当前为本地 GeoPackage。不能等同于服务器连接|
 |Web 页|看到 GeoJSON 地址输入框|Next 有 GeoJSON 和 WFS，未做在线服务互通验证|
 |Sample Data|缩略图，单击 Ceará Zika 打开地图|单击加载，可搜索和按教材卷筛选。Textbook 为扩展页|
 |隐藏右栏|旧版有不再显示选项|Next 单独记住隐藏 Recent 和 Sample Data 的选择|
-|首次打开空间数据|示例只出现一张地图，Table 不自动出现|移除强制显示 Table。Next 仍有示例和起始图表，尚未还原空工作区|
+|首次打开空间数据|示例只出现一张地图，Table 不自动出现|普通启动显示空工具栏。空间数据打开一张地图。纯表格数据直接打开 Table。显式演示入口保留联动示例|
 |Table → Selection Tool|实看 New / From / Append、区间、未定义值、邻居、反选|本轮验证表选与地图联动。各模式及组合条件待核|
 |Table → Calculator|实看 Special、Univariate、Bivariate、Spatial Lag、Rates、Date/Time|六页的可用字段、默认值、缺失值处理和提交结果待逐页核对|
+
+## 第二轮对话框和右键菜单
+
+本机旧版已打开 Oaxaca，检查后只关闭本轮新开的表格和对话框，未写入数据。两端使用同一个 Oaxaca GeoJSON 副本验证。实测左下角为 −98.552707、15.658063，右上角为 −93.867427、18.669688。
+
+|入口|旧版观察|Next 处理与差异|
+|---|---|---|
+|File → Project Information|项目标题、项目路径、数据源、图层、记录和列数、范围、CRS|两端按需读取活动层，显示 570 行、属性列、表格组、选区、权重、EPSG 和 WGS 84 边界。暂未展示项目路径、源文件路径和 PROJ 字符串|
+|Oaxaca 字段|旧版显示 412 列，包括 id 和 ID|源文件有 411 个属性，另有 Feature.id，570 行都与属性 ID 一致。Next 单列显示行键，属性数保持 411|
+|表头和单元格右键|Aggregate、Merge、选择、计算器、变量、编码和数字格式|按旧版次序共用一份菜单，针对当前源字段额外提供 Rename。列管理和单列格式保留在后面|
+|Rename Variable|标题、New variable name、预填字段、OK、Cancel|右键 Shape_Area 时预填并锁定目标列。测试取消后读取原始值，另外通过工具执行重命名并校验值|
+|Add Variable|默认 Real，插在第一个字段前。无名称时不能添加，整数禁用小数位|两端已核对。Next 还可设置初值和日期类型|
+|Delete Variable(s)|初始未选择，Delete 禁用，另有 Close|从顶部菜单进入时无预选。右键可预选当前字段。保留依赖检查和输入确认。未在旧版执行删除|
+|Setup Number Formatting|Decimal、Thousands、Reset to default、OK、Cancel|两端校验分隔符不同，支持逗号小数、句点分组、空格或无分组。保存为本地显示偏好，列的显式格式优先。初次启动保留原始数字显示|
+|Encode|提供现有表的多种编码|Next 仍从 CSV 导入选择编码，未实现对已打开表的重新解码|
 
 ## 地图窗口工具栏
 
@@ -88,4 +103,6 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 
 - `tests/integration/visit31.cjs`、`desktop-visit31.cjs`、`web-visit31.js` 与 `tools/book31_gate.py` 记录按钮顺序、经典位图、路由、文件选择和表格行为。参考位图版本见 `tests/reference/toolbar31-legacy.json`。
 - `tests/integration/visit142.cjs` 与两端驱动记录类别、颜色及选中键。桌面像素检查需要启用 pixel-probe。自动化联动测试会主动打开表格作为观察窗口。
-- 新旧选区使用同一套记录选择接口。修改集中在绘制和界面入口，未新增 MCP 或 WebMCP 命令，未将两端工具协议作为此轮端到端验收项。
+- `tests/integration/visit143.cjs` 走空项目、Oaxaca、右键、改列、关闭和 Ceará 重开。均拒绝使用旧版本读取下一项目。桌面使用本机 MCP 套接字，Web 在 Chromium 内用测试注册器接收 WebMCP 回调。
+- `tests/integration/visit144.cjs` 验证 Guerry 的时间组、表格显示、保存和重开。两端 API 见 [AI 操作](map-tools.md)。执行 `bash tests/integration/project-controls.sh` 使用已有构建，结果写入独立目录。
+- 普通启动与显式演示入口分开。桌面 `--demo`、Web `?demo` 和已有示例链接可保留预载工作区。测试中使用普通空项目入口检查禁用条件。

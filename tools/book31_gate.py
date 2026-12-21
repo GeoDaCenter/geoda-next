@@ -21,15 +21,15 @@ def toolbar(r):
         source=ROOT/'assets/icons'/Path(b['bitmap']).relative_to('color')
         check(a['title']==b['title'] and a['sha256']==b['sha256']==digest(source),b['id'])
     check([x['id'] for x in tools if x['menu']]==['tools-menu','MAP','conditional','clusters',
-          'moran-menu','pair-menu','lisa-menu','time'],'popup affordances')
+          'moran-menu','pair-menu','lisa-menu'],'popup affordances')
     check(t['keys']==['regression','OPEN','regression','OPEN'],'wraparound keys')
     targets={'tools-menu':'weights22','MAP':'categories','cartogram':'cartogram','movie':'movie',
         'categories':'categories','box':'box','conditional':'conditional','clusters':'pca',
-        'moran-menu':'moran','pair-menu':'distanceScatter','lisa-menu':'lisa26','time':'timeEditor',
+        'moran-menu':'moran','pair-menu':'distanceScatter','lisa-menu':'lisa26','time-editor-menu':'timeEditor',
         'averages':'averages','weights22':'weights22','HISTOGRAM':'HISTOGRAM',
         'SCATTER':'SCATTER','matrix':'matrix','bubble':'bubble','3d':'3d','pcp':'pcp','regression':'regression'}
     check(len(t['opened'])==len(targets) and dict(t['opened'])==targets,'exercise routing')
-    check({t['id'] for t in tools} == set(targets) | {'OPEN','CLOSE','SAVE','TABLE'},'all toolbar ids')
+    check({t['id'] for t in tools} == (set(targets)-{'time-editor-menu'}) | {'OPEN','CLOSE','SAVE','TABLE','time'},'all toolbar ids')
     check(t['selected']==t['retained']==['35'],'retained selection')
     return dict(revision=ref['revision'],icons=len(tools),routes=len(targets),selected=t['selected'])
 

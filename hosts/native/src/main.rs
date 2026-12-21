@@ -108,6 +108,7 @@ struct App {
     proxy: winit::event_loop::EventLoopProxy<Event>,
     analysis_job: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     loading: bool,
+    start_empty: bool,
     seq: usize,
     epoch: u64,
     page_keys: Vec<String>,
@@ -443,7 +444,7 @@ impl App {
 }
 impl ApplicationHandler<Event> for App {
     fn resumed(&mut self, el: &ActiveEventLoop) {
-        if !self.views.is_empty() {
+        if self.start_empty || !self.views.is_empty() {
             return;
         }
         #[cfg(feature = "window-probe")]
@@ -515,7 +516,14 @@ impl ApplicationHandler<Event> for App {
                 match result {
                     Ok(pair) => {
                         let (d, add) = *pair;
-                        if let Err(e) = self.install(d, add) {
+                        if self.start_empty {
+                            self.start_empty = false;
+                            self.data = d;
+                            if self.data.table.dataset().epsg != 0 {
+                                self.open(el, Kind::Map);
+                            }
+                            self.refresh(true);
+                        } else if let Err(e) = self.install(d, add) {
                             println!("GEODA_ERROR {}", json!({"op":"open","error":e}));
                         }
                     }
@@ -668,7 +676,7 @@ impl ApplicationHandler<Event> for App {
         let v = &mut self.views[i];
         if matches!(e, WindowEvent::CloseRequested) {
             self.views.remove(i);
-            if self.bench || self.views.is_empty() {
+            if self.bench || (self.views.is_empty() && !enabled("GEODA_MAP_BAR")) {
                 el.exit()
             }
             return;
@@ -840,8 +848,9 @@ fn main() {
         proxy: el.create_proxy(),
         analysis_job: None,
         loading: false,
+        start_empty: enabled("GEODA_START_EMPTY"),
         seq: 0,
-        epoch: 1,
+        epoch: std::env::var("GEODA_INITIAL_EPOCH").ok().and_then(|v|v.parse().ok()).unwrap_or(1),
         page_keys: Vec::new(),
         replay: enabled("GEODA_SUSTAINED").then(sustained::Replay::new),
     };

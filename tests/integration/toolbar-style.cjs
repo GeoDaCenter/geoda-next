@@ -31,7 +31,7 @@ async function inspectIcons(style){
   const marks=new Set();
   const layout=tools.map(b=>{
     const art=b.querySelector(style==='modern'?'svg':'img');
-    if(!art||art.getBoundingClientRect().width<20||b.disabled||b.title!==b.ariaLabel)
+    if(!art||art.getBoundingClientRect().width<20||(b.disabled&&b.dataset.tool!=='time')||b.title!==b.ariaLabel)
       throw Error('Missing toolbar icon '+b.title);
     if(style==='modern'){
       if(art.dataset.icon!==b.dataset.tool||art.getBBox().width<14||art.getBBox().height<12)

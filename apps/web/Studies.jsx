@@ -2,6 +2,7 @@ import {position,placements,validModel,analysisRows} from '../shared/map-windows
 import {fitWindow,fitComparisonRow,studyWidth} from '../shared/view-state.cjs';
 import {describeWindow,recordWindow} from '../shared/workspaceCommands.mjs';
 import {FloatingControls} from '../shared/WindowFrame.jsx';
+import {ProjectInfo} from '../shared/ProjectInfo.jsx';
 import {ClassicTools} from '../shared/ClassicTools.jsx';
 import menus from '../shared/toolbarMenus.json';
 import lisaExample from '../shared/lisa-example.cjs';
@@ -106,19 +107,17 @@ function FloatingView({ item, focus, close, z, ...props }) {
 }
 
 const fileTools = {'table-export':'Save As…', 'table-export-selected':'Save Selected As…'};
+import tableMenu from '../shared/tableMenu.json';
 const tableTools = {
-  'table-properties':'Edit Variable Properties', 'table-rename':'Rename Variable',
-  'table-addVariable':'Add Variable', 'table-dropVariable':'Delete Variable(s)',
-  'table-encode':'Encode…','table-format':'Setup Number Formatting',
-  'table-data':'Data Manager', 'table-tool':'Selection Tool', 'table-invert':'Invert Selection',
-  'table-top':'Move Selected to Top', 'table-columns':'Columns…',
-  'table-clear':'Clear Selection', 'table-indicator':'Save Selection', 'table-subset':'Save Selected As Layer…',
-  'table-merge':'Merge…', 'table-group':'Aggregate', 'table-calculate':'Calculator', 'table-join':'Spatial Join', 'table-spatial':'Spatial Tools',
+  ...Object.fromEntries(Object.entries(tableMenu).filter(([id])=>id!=='rename').map(([id,label])=>['table-'+id,label])),
+  'table-format':'Format Variable…', 'table-data':'Data Manager', 'table-columns':'Columns…',
+  'table-subset':'Save Selected As Layer…', 'table-join':'Spatial Join', 'table-spatial':'Spatial Tools',
   'table-sql':'SQL Editor',
 };
 const menuSamples={...Object.fromEntries(lisaExample.examples.map(item=>[item.id,item.label])),...samples};
 const commands = { File:fileTools, 'Sample Data': menuSamples, Edit:{}, Tools:{}, Table:tableTools, Map:{}, ...groups };
-export function Studies({ snapshot,automation,restored=[],state, query, send, disabled, onSample, onOpen, onTable, onSave, saving, onEncode }) {
+export function Studies({ snapshot,automation,restored=[],state, query, send, disabled, onSample, onOpen, onTable, onSave, saving, onEncode, onCloseProject, demo }) {
+  const [info,information]=useState(false);
   const serial = useRef(restored.length),
     bar = useRef();
   const [menu, setMenu] = useState(null),
@@ -300,7 +299,7 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
           <div className="gda-menu" key={title}>
             <button
               type="button"
-              disabled={disabled}
+              disabled={disabled||(!demo&&title==='Sample Data')}
               data-menu={title}
               aria-expanded={menu === title}
               onClick={() => {place(null);setMenu(menu === title && !popup ? null : title);}}
@@ -310,18 +309,20 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
             {menu === title && (
               <div className="gda-dropdown" style={popup?.position}>
                 {menus.legacy[title]?.map(({id,label,kind,facet,entry})=>
-                  <button key={id} data-command={id} onClick={()=>{
+                  <button key={id} data-command={id} disabled={!!entry&&!demo} onClick={()=>{
                     if(entry){setMenu(null);onOpen(entry)}
                     else open(kind,facet);
                   }}>{label}</button>)}
                 {title==='File' && <>
-                  <button data-command="file-open" onClick={()=>{setMenu(null);onOpen()}}>Open…</button>
-                  <details><summary data-command="file-samples">Sample Data</summary>
+                  <button disabled={!demo} data-command="file-open" onClick={()=>{setMenu(null);onOpen()}}>Open…</button>
+                  {demo&&<details><summary data-command="file-samples">Sample Data</summary>
                     {Object.entries(menuSamples).map(([id,label])=>
                       <button key={id} data-command={'sample-'+id.toLowerCase()} onClick={()=>open(id)}>{label}</button>)}
-                  </details>
+                  </details>}
                   <button data-command="preferences" onClick={()=>open('preferences')}>Preferences…</button>
                   <button disabled={saving} data-command="file-save" onClick={()=>{setMenu(null);onSave()}}>Save Project</button>
+                  <button data-command="file-info" onClick={()=>{setMenu(null);information(true)}}>Project Information</button>
+                  <button data-command="file-close" disabled={saving} onClick={()=>{setMenu(null);document.querySelector('[data-tool=CLOSE]').click()}}>Close</button>
                   <button data-command="map-project118" onClick={()=>open('categories','classic')}>Export Legacy GeoDa XML (.gda)…</button>
                 </>}
                 {title==='Tools' && <>
@@ -388,7 +389,7 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
                       ))}
                     </details>
                   ) : (
-                    <button type="button" key={kind} data-command={kind} onClick={() => open(kind)}>
+                    <button type="button" key={kind} disabled={kind==='timePlayer'&&!state.theme?.time?.groups?.length} data-command={kind} onClick={()=>open(kind)}>
                       {label}
                     </button>
                   )
@@ -398,7 +399,8 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
           </div>
         ))}
       </nav>
-      <ClassicTools web saving={saving} name={state.name} disabled={disabled} run={shortcut} popup={menu&&popup?.id}/>
+      {info&&<ProjectInfo read={()=>query({model:'project_info'})} close={()=>information(false)}/>}
+      <ClassicTools web timeReady={!!state.theme?.time?.groups?.length} demo={demo} onCloseProject={onCloseProject} saving={saving} name={state.name} disabled={disabled} run={shortcut} popup={menu&&popup?.id}/>
       {views.map((v, i) =>
         createPortal(
           <FloatingView

@@ -51,7 +51,7 @@ export const icons=[
   ['moran-menu','Moran Scatter Plot',icon21,true,true],
   ['pair-menu','Spatial Correlogram',icon22,false,true],
   ['lisa-menu','Cluster Maps',icon23,false,true],
-  ['time','Time',icon25,true,true],
+  ['time','Time',icon25,true],
   ['averages','Averages Chart',icon26],
   ['regression','Regression',icon27,true],
 ];

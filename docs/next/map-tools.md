@@ -53,6 +53,8 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 
 ## 工作区和联动窗口
 
+常规启动时先调用 `geoda_workspace_state`。返回 `empty: true` 时可按 `samples` 选择内置数据，也可以在界面打开项目。关闭项目后，旧的 `epoch` 和窗口标识失效。示例中的版本号应替换成当前值。工具不能通过打开示例覆盖已打开的项目。
+
 这些[工作区工具](../../apps/shared/workspaceCommands.mjs)共用上述连接方式。启用后，客户端可以读取打开图层的属性、修改单元格、改变选区及开关分析窗口。请为可信客户端启用。接口不接受文件路径、SQL 或任意脚本。写入只改变内存中的项目，用户可在应用中保存。下表中的版本和窗口 ID 仅为示例。
 
 | 工具 | 调用参数示例 | 作用 |
@@ -60,6 +62,11 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 | `geoda_workspace_state` | `{}` | 返回数据版本、选区版本、行数、字段、时间组和各窗口 ID、就绪状态、变量及设置 |
 | `geoda_layer_activate` | `{"epoch":"7","index":0,"layerId":"7@0"}` | 用工作区里的图层序号和 ID 切换数据，恢复该层的窗口。切换后重新读取窗口 ID |
 | `geoda_table_preview` | `{"epoch":"7","filter":"missing","search":"102"}` | 只读当前 Calculator、Merge 或 Join 的待写入值。每页 100 行，下一页传 `page` 为 1 和第一页返回的 `previewId`。搜索按行键部分匹配。替换时还可筛选 `changed`、`cleared` 和 `filled`，`before` 显示原值。关闭或重新生成预览后原 ID 失效。 |
+| `geoda_open_sample` | `{"name":"Oaxaca"}` | 仅在空工作区打开内置示例，返回新 epoch。名称见空工作区的 samples |
+| `geoda_project_info` | `{"epoch":"7"}` | 活动图层、记录数、属性数、分组、选区、权重、源 EPSG 和 WGS 84 边界。不返回本地路径 |
+| `geoda_table_show` | `{"epoch":"7"}` | 显示或聚焦 Table，保留选区 |
+| `geoda_table_add` | `{"epoch":"7","name":"Score","kind":"number","initial":"0","digits":2}` | 新增字段，默认插入首列。可指定 before 为现有字段名。kind 可取 number、integer、text |
+| `geoda_table_rename` | `{"epoch":"8","field":"Score","name":"Result"}` | 保留类型及显示设置，返回新 epoch、字段名、从零开始的位置及列数 |
 | `geoda_table_read` | `{"epoch":"7","fields":["p_CAR00"],"limit":20}` | 按源顺序读取行键和字段，支持 offset 和 selectedOnly，也可单独传 key |
 | `geoda_selection` | `{"epoch":"7","revision":"1","keys":["1","2"],"mode":"replace"}` | 按行键替换、添加、移除或切换选区，单次最多 100 行 |
 | `geoda_table_cell` | `{"epoch":"7","key":"1","field":"p_CAR00","input":"5.5"}` | 按源行键编辑，设缺失值时用 missing=true 代替 input |

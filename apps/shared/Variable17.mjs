@@ -10,10 +10,17 @@ export const typeNames={
   bool:'Boolean', unknown:'Undefined',
 };
 const formatters=new Map();
-export function displayValue(value,format) {
+export function displayValue(value,format,separators) {
   if (typeof value!=='number' || !format) return value;
   const {digits,style='plain'}=format;
-  if (style==='plain') return digits==null ? value : value.toFixed(digits);
+  if (style==='plain') {
+    const text=digits==null?value:value.toFixed(digits);
+    if(!separators)return text;
+    const [base,exponent]=String(text).split('e');
+    const [whole,fraction]=base.split('.');
+    return whole.replace(/\B(?=(\d{3})+(?!\d))/g,separators.thousands)
+      +(fraction===undefined?'':separators.decimal+fraction)+(exponent===undefined?'':'e'+exponent);
+  }
   const key=style+'-'+digits;
   if(!formatters.has(key)) {
     const options=digits==null?{maximumSignificantDigits:17}:

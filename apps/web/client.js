@@ -73,11 +73,11 @@ async function transport(onFatal) {
 // Recreate from a local File snapshot and the last acknowledged selection.
 // Never replay an unfinished gesture or apply an old-page request to a new
 // Worker whose internal Rust epoch might otherwise collide with an old one.
-export async function connect() {
+export async function connect(initialEpoch=0) {
   let source,
     scene,
     committed,
-    epoch = 0,
+    epoch = initialEpoch,
     wireEpoch,
     restarts = 0,
     recovering = false;

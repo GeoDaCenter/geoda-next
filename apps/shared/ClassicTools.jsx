@@ -17,22 +17,25 @@ function navigate(e) {
   }
 }
 
-export function ClassicTools({disabled,web=false,name,run,saved=false,saving=false,popup,children}){
+export function ClassicTools({disabled,web=false,name,run,empty=false,demo=false,timeReady=false,onCloseProject,saved=false,saving=false,popup,children}){
   const style=useToolbarIcons();
   const [active,focus]=useState('OPEN');
   const close=useRef();
+  const unavailable=id=>disabled||(saving&&['SAVE','CLOSE'].includes(id))||
+    (empty?id!=='OPEN':(!demo&&id==='OPEN')||(!timeReady&&id==='time'));
+  const current=unavailable(active)?icons.find(([id])=>!unavailable(id))?.[0]:active;
   return <>
     <style>{css}</style>
     <nav role="toolbar" aria-label="GeoDa" data-icons={style} data-classic={web?'web':'desktop'} onKeyDown={navigate}>
       {icons.map(([id,title,bitmap,divider,menu])=>
         <button type="button" id={web?(id==='OPEN'?id:id==='SAVE'?'project-save':'quick-'+id):id}
-          key={id} data-tool={id} data-divider={divider||undefined} disabled={disabled||(saving&&id==='SAVE')}
-          aria-label={title} title={title} tabIndex={active===id?0:-1}
+          key={id} data-tool={id} data-divider={divider||undefined} disabled={unavailable(id)}
+          aria-label={title} title={title} tabIndex={current===id?0:-1}
           aria-haspopup={menu?'menu':undefined} aria-expanded={web&&menu?popup===id:undefined}
           onFocus={()=>focus(id)}
-          onClick={e=>id==='CLOSE'?close.current.showModal():run(id,e.currentTarget)}
+          onClick={e=>id==='CLOSE'?close.current.showModal():run(id==='time'?'timePlayer':id,e.currentTarget)}
           onContextMenu={e=>{
-            if(!['SAVE','TABLE'].includes(id))return;
+            if(empty||!['SAVE','TABLE'].includes(id))return;
             e.preventDefault();
             run(id==='SAVE'?'file-menu':'table-menu',e.currentTarget);
           }}>
@@ -44,10 +47,10 @@ export function ClassicTools({disabled,web=false,name,run,saved=false,saving=fal
     <dialog ref={close} className="close-workspace" aria-labelledby="close-workspace-title">
       <form method="dialog">
         <h2 id="close-workspace-title">Close {name||'this workspace'}?</h2>
-        <p>Unsaved changes will be lost. {web?'The browser will return to the initial sample.':'All GeoDa windows in this workspace will close.'}</p>
+        <p>Unsaved changes will be lost. All maps, tables and analyses in this project will close.</p>
         <div>
-          <button value="cancel" data-stay="">Cancel</button>
-          <button value="close" onClick={()=>web?window.location.reload():window.close()}>Close workspace</button>
+          <button value="cancel" autoFocus data-stay="">Cancel</button>
+          <button value="close" disabled={disabled||saving} onClick={onCloseProject}>Close Project</button>
         </div>
       </form>
     </dialog>

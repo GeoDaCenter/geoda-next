@@ -15,6 +15,7 @@ ipcRenderer.on('table-tool', (_, id) => {
   else pending = id;
 });
 contextBridge.exposeInMainWorld('geoTable', {
+  encode:()=>ipcRenderer.send('table-encode'),
   onReview(callback) {
     ipcRenderer.on('preview-query',(event,args)=>{
       const [port]=event.ports;

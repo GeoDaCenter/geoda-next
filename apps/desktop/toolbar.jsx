@@ -1,4 +1,5 @@
 import {OnlineMap,enableTiles} from '../shared/onlineMap.jsx';
+import {ProjectInfo} from '../shared/ProjectInfo.jsx';
 import { Connect } from '../shared/Connect.jsx';
 import { ClassicTools } from '../shared/ClassicTools.jsx';
 import { Spatial } from '../shared/Spatial.jsx';
@@ -33,6 +34,7 @@ function Toolbar() {
     window.geo.onTiles(enableTiles);
     window.geo.onConnect(showConnect);
     window.geo.onSelection((next) => {
+      if(next.empty){setSaved(false);setPreview(null);showConnect(false)}
       if (!next.hasAnalysis) setAnalysis(null);
       set(next);
     });
@@ -49,7 +51,7 @@ function Toolbar() {
     window.geo.ready();
   }, []);
   useLayoutEffect(() => {
-    if (s) window.geo.committed(s.rev, s.selected);
+    if (s&&!s.empty) window.geo.committed(s.rev, s.selected);
   }, [s]);
   if (preview) {
     const close = (options) => {
@@ -65,20 +67,20 @@ function Toolbar() {
     </button>);
   return (
     <>
-      {connect && <Connect key={connect} entry={connect} onRecent={(op,id)=>window.geo.recent(s.epoch,op,id)} onPractice={name=>window.geo.practice(name,s.epoch)} onWeb={(bytes,classic)=>window.geo.webFile(s.epoch,bytes,classic)} onPackage={(bytes,layer)=>window.geo.packageFile(s.epoch,bytes,layer)} onClose={()=>showConnect(false)} onFiles={files=>window.geo.drop(files[0],s.epoch)}
+      {connect==='information'?<ProjectInfo read={()=>window.geo.projectInfo(s.epoch)} close={()=>showConnect(false)}/>:connect && <Connect key={connect} entry={connect} onRecent={(op,id)=>window.geo.recent(s.epoch,op,id)} onPractice={name=>window.geo.practice(name,s.epoch)} onWeb={(bytes,classic)=>window.geo.webFile(s.epoch,bytes,classic)} onPackage={(bytes,layer)=>window.geo.packageFile(s.epoch,bytes,layer)} onClose={()=>showConnect(false)} onFiles={files=>window.geo.drop(files[0],s.epoch)}
         onSample={name=>window.geo.sample(name,s.epoch)}
         onFile={type=>window.geo.action('OPEN',s.epoch,s.selectionRev,type)} />}
       <header>
         <strong>GeoDa</strong>
-        <small title={s?.name}>{s?.name ?? 'WebGPU'}</small>
+        <small title={s?.name}>{s?.empty?'No project':s?.name ?? 'WebGPU'}</small>
       </header>
-      {s?.showLayers?<ClassicTools name={s.name} disabled={s.bench} saved={saved} saving={saving} run={id=>{
+      {s?.showLayers?<ClassicTools timeReady={!!s.theme?.time?.groups?.length} demo={s.demo} empty={s.empty} onCloseProject={()=>window.geo.action('CLOSE',s.epoch)} name={s.name} disabled={s.bench} saved={saved} saving={saving} run={id=>{
         if(id==='OPEN')showConnect(true);
         else if(['TABLE','SAVE'].includes(id))window.geo.action(id,s.epoch,s.selectionRev);
         else window.geo.openStudy(id==='MAP'?'map-menu':id);
       }}>
-        {selection}
-        {s?.showLayers && (
+        {!s.empty&&selection}
+        {!s.empty&&s?.showLayers && (
           <Spatial
             key={s.epoch}
             progress={progress}
@@ -109,7 +111,7 @@ function Toolbar() {
           </button>)}
         {selection}
       </nav>}
-      <section title="Selected observations">
+      {!s?.empty&&<section title="Selected observations">
         <small>{s?.showLayers?'Selected':'Selected observations'}</small>
         <b>
           {s ? s.selected.toLocaleString('en-US') : 'Loading…'} <em>/ {s?.rows.toLocaleString('en-US')}</em>
@@ -117,7 +119,7 @@ function Toolbar() {
         <div>
           <i style={{ width: (s ? (100 * s.selected) / s.rows : 0) + '%' }} />
         </div>
-      </section>
+      </section>}
       {!s?.showLayers && <aside>
         <small>OLS slope · selected</small>
         <b>{Number.isFinite(s?.slope) ? s.slope.toFixed(4) : '—'}</b>

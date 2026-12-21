@@ -82,7 +82,8 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
   function open(kind, facet, savedView, allowTiles=false) {
     if(kind==='conditional'&&savedView)facet=savedView.options.facet;
     if (kind === 'conditional' && !Object.hasOwn(conditional, facet)) return;
-    if (!state() || !Object.hasOwn(labels, kind) || !toolbar()) return;
+    if(kind==='timePlayer'&&!state()?.theme?.time?.groups?.length)return;
+    if (!state() || state().empty || !Object.hasOwn(labels, kind) || !toolbar()) return;
     if (kind === 'spatial-open') return click(kind);
     const area = screen.getDisplayMatching(toolbar().getBounds()).workArea;
     const player = kind === 'timePlayer' || kind === 'preferences';
@@ -291,7 +292,7 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
       id === 'conditional' ? { id, label, submenu: facets() } : { id, label, click: () => open(id) }
     );
   }
-  function menu() {
+  function menu(empty=false,demo=false) {
     const tool = (label, id) => ({label, id:'table-'+id, click:()=>tableTool(id)});
     const preferences={id:'preferences',label:'Preferences…',accelerator:'CmdOrCtrl+,',click:()=>open('preferences')};
     const sep=()=>({type:'separator'});
@@ -322,8 +323,9 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
           { label: 'Save Project', accelerator: 'CmdOrCtrl+S', click: () => click('SAVE') },
           { label: 'Export Legacy GeoDa XML (.gda)…',id:'map-project118',click:()=>open('categories','classic') },
           ...(process.platform==='darwin'?[]:[preferences]),
-          { label: 'Close Workspace…', click: () => click('CLOSE') },
-          { role: 'close' },
+          { label:'Project Information', id:'file-info',click:()=>toolbar()?.webContents.send('connect-source','information') },
+          { label: 'Close', click: () => click('CLOSE') },
+          { role: 'close',label:'Close Window' },
         ],
       },
       { role:'editMenu',id:'edit-menu' },
@@ -336,14 +338,10 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
         { label: 'Table', click: () => click('TABLE') },
         tool('Data Manager','data'), {label:'Spatial Tools',id:'open-spatial-tools',click:()=>tableTool('spatial')},
         { type:'separator' },
-        tool('Edit Variable Properties','properties'), tool('Rename Variable','rename'),
-        tool('Add Variable','addVariable'), tool('Delete Variable(s)','dropVariable'),
-        tool('Encode…','encode'), tool('Setup Number Formatting','format'), tool('Save Selected As Layer…','subset'),
-        tool('Move Selected to Top','top'), tool('Columns…','columns'),
-        tool('Selection Tool','tool'), tool('Invert Selection','invert'),
-        tool('Clear Selection','clear'), tool('Save Selection','indicator'),
-        { type:'separator' },
-        tool('Merge…','merge'), tool('Aggregate','group'), tool('Calculator','calculate'), tool('SQL Editor','sql'),
+        ...Object.entries(require('../shared/tableMenu.json')).filter(([id])=>id!=='rename')
+          .map(([id,label])=>tool(label,id)),
+        {type:'separator'}, tool('Format Variable…','format'), tool('Save Selected As Layer…','subset'),
+        tool('Columns…','columns'), tool('SQL Editor','sql'),
       ] },
       { label: 'Map', submenu: [{ label: 'Map', id:'new-map', click: ()=>open('mapView') },
         {label:'Duplicate overview map',id:'duplicate-map',click:newMap},
@@ -383,13 +381,35 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
         }],
       },
     ];
+    if(!empty&&!demo){
+      const file=template.find(item=>item.label==='File');
+      for(const item of file.submenu)if(['New From Recent','New','Open Project','Open','Sample Data'].includes(item.label))item.enabled=false;
+    }
+    if(empty){
+      for(const item of template){
+        if(item.label==='File'){
+          for(const entry of item.submenu)if(!['New From Recent','New','Open Project','Open','Sample Data'].includes(entry.label))entry.enabled=false;
+        }else if(!item.role&&item.label!=='Help')item.enabled=false;
+        if(item.role==='appMenu')preferences.enabled=false;
+      }
+    }
     const appMenu=Menu.buildFromTemplate(template);
     const edit=appMenu.getMenuItemById('edit-menu').submenu;
-    [...legacy('Edit'),sep()].forEach((item,i)=>edit.insert(i,new MenuItem(item)));
+    if(!empty)[...legacy('Edit'),sep()].forEach((item,i)=>edit.insert(i,new MenuItem(item)));
+    appMenu.getMenuItemById('timePlayer').enabled=!!state()?.theme?.time?.groups?.length;
     Menu.setApplicationMenu(appMenu);
   }
   return {
     views, snapshot,
+    updateTime(ready){
+      const item=Menu.getApplicationMenu()?.getMenuItemById('timePlayer');
+      if(item&&item.enabled!==ready)item.enabled=ready;
+    },
+    reset(){
+      for(const v of [...views.values()])if(!v.win.isDestroyed())v.win.destroy();
+      for(const job of pending.values())job.reject(Error('Project closed.'));
+      pending.clear();
+    },
     automation:{
       query:(epoch,spec)=>requestWorkspace(epoch,{op:'study',spec}),
       time:(epoch,edit)=>requestWorkspace(epoch,{op:'time',edit}),
