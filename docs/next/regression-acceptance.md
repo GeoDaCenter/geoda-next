@@ -46,7 +46,7 @@ OPENBLAS_NUM_THREADS=1 python3 -B tests/reference/regression_acceptance.py \
 node tests/integration/regression-restore.cjs
 ```
 
-The Chrome test opens 45 saved model settings in the real dialog and
+The Chrome test opens 54 saved model settings in the real dialog and
 compares fresh Wasm fits with the native CLI. It also checks multi-method
 impact tables and runs a simulation from the dialog. Set CHROME to the executable
 path when needed. The [scale tests](regression-sparse.md) and full M5
@@ -55,11 +55,11 @@ the Rust library and sparse example on Windows, Linux and macOS.
 A local cross-build alone gives no evidence of a native runtime pass.
 
 The [acceptance script](../../tests/reference/regression_acceptance.py)
-requires 637 cases and 316,861 numerical comparisons. This includes 69 joint GMM
+requires 697 cases and 325,172 numerical comparisons. This includes 69 joint GMM
 configurations on the grid and nine direct [Guerry comparisons](../../tests/reference/regression_joint.py)
 with five named regions and 420 directed Queen links. It separately repeats nine classic cases
 using the exact sparse solver. The production host comparison checks all
-fields from 460 recipes. See [extensions](regression-extended.md) for
+fields from 520 recipes. See [extensions](regression-extended.md) for
 the special SUR error ML tolerance. The 529-unit triangular SUR case
 checks a slowly converging fit that needs more than 200 updates.
 
@@ -106,7 +106,7 @@ python3 -B tests/reference/regression_parameters.py --snapshot /tmp/candidate-si
 ```
 
 The CI host comparison uses `node tools/regression-hosts.cjs --frozen-only`
-for 440 self-contained recipes. The standard host run adds nine generated
+for 500 self-contained recipes. The standard host run adds nine generated
 stress tests. The full acceptance run adds another 11 large-grid recipes.
 
 ## Advanced option checks
@@ -181,7 +181,7 @@ the mappings in the acceptance script.
 | GM_Error_Hom | gm_error_hom | Tested specifications | gmm |
 | GM_Error_Hom_Regimes | gm_error_hom + regimes | Separate and joint | phase5 + extended |
 | GM_Error_Regimes | gm_error + regimes | Separate and joint | phase5 + extended |
-| GM_KKP | panel_gm_error_re | Legacy comparison | parity |
+| GM_KKP | panel_gm_error_re | Common and grouped coefficients | compatibility + parity |
 | GM_Lag | gm_lag / gm_sdm | Tested specifications | phase2 |
 | GM_Lag_Endog_Regimes | gm_lag_endog_regimes | Connected graph, fixed or automatic count | extended |
 | GM_Lag_Regimes | gm_lag + regimes | Separate and joint | phase5 + parity |
@@ -204,7 +204,7 @@ the mappings in the acceptance script.
 | PanelRE | panel_re | Balanced panels | phase5 + extended |
 | Panel_FE_Error | panel_error_fe | Legacy comparison | parity |
 | Panel_FE_Lag | panel_lag_fe | Legacy comparison | parity |
-| Panel_RE_Error | panel_error_re_legacy | Archived spectral replay. Portable optimum differs | expansion + parity |
+| Panel_RE_Error | panel_error_re_legacy | Bounded spectral fit and archived replay | compatibility + expansion |
 | Panel_RE_Lag | panel_lag_re | Legacy comparison | parity |
 | PooledOLS | panel_pool | Balanced panels | phase5 + extended |
 | Probit | probit | Binary or nonlinear | phase5 + parity |
@@ -226,6 +226,48 @@ the mappings in the acceptance script.
 | stge_classic | stge_classic | Search function | extended + parity |
 | stge_kb | stge_kb | Search function | extended + parity |
 | stge_pre | stge_pre | Search function | extended + parity |
+
+## Phases 58–67
+
+[Live reference checks](../../tests/reference/regression_compatibility.py)
+and [frozen inputs and results](../../tests/reference/spreg-compatibility.json)
+cover 60 cases with 8,311 numerical comparisons. They use the existing
+phase 5 elementwise limits of 1e-7 absolute plus 1e-6 relative.
+
+- **58–59**. OLS and SLX use group variances by default. Shared columns
+  require a weighted joint fit. With all coefficients varying, each group
+  estimates its variance using its own residual degrees of freedom.
+  An explicit `regime_err_sep: false` requests pooled variance. GM Lag
+  with both separation flags defaults to White. Set `robust: "classic"`
+  for the homoskedastic covariance. The older GM Lag shorthand
+  `regime_mode: "separate"` retains its historical covariance default.
+- **60**. Independent SDM, SDEM and GM-SDM fit separate spatial
+  parameters. Compute WX on the complete graph. GM-SDM also constructs
+  Wy and excluded instruments before splitting and re-estimates the
+  first stage within each group. Shared slopes require a joint fit.
+- **61**. For the KKP estimator, add a `regimes` field to a long
+  `panel_gm_error_re` recipe. Each group has its own intercept and slopes.
+  Spatial filtering uses the full graph and common variance components.
+  Both moment weighting choices are tested against GM_KKP. Chow tests
+  and inference cover the regression coefficients. The three remaining
+  parameters have no reported standard errors.
+- **62–63**. A Combo fit with |ρ| ≥ 1 retains structural estimates and
+  marks reduced predictions unavailable. The spreg-compatible zero
+  placeholders must be excluded from CSV and prediction analysis.
+  `hard_bound: true` rejects these fits. Higher-order WX in Het Combo
+  uses Horner evaluation for the moment quadratic. A capped soft-bound
+  fit reports the last update with a warning.
+- **64–65**. SUR reports LM and LR correlation tests by default and
+  SURerrorML reports LR. Set `nonspat_diag: false` to disable them.
+  ThreeSLS, SURlagIV and SURerrorGM accept the reporting flag without
+  creating correlation statistics. Separate OLS can omit spatial
+  diagnostics for an isolated group unless explicitly requested.
+- **66**. See [retired random effects](#retired-random-effects-error-model).
+- **67**. Project format 4 records the new controls. Restoring older
+  projects preserves pooled SLX and fully varying OLS variance choices,
+  explicit separate GM Lag covariance, system diagnostics and the
+  previous portable legacy fit. Two older SLX suites now explicitly
+  supply the same pooled variance flag as their original Python oracles.
 
 ## Phases 48–57
 
@@ -262,7 +304,7 @@ The original model tolerances still apply.
 - **56**. NumPy simulation uses a two-column SVD factor for bivnormal.
   Project tests cover Probit iteration limits and symmetric SKATER affinities.
 - **57**. The reference run checks live GeoDa and spreg. Project tests
-  also check 416 settings through JSON and 45 in Chrome. See the commands above.
+  also check 476 settings through JSON and 54 in Chrome. See the commands above.
 
 ## Phases 37–47
 
@@ -280,7 +322,7 @@ additional combinations and presentation options outside these checks.
   independent fits explicitly, set `regime_mode` to `separate` without
   additional joint layout flags. `joint` selects shared estimation.
   TSLS regimes use n − k by default. Joint GM Lag defaults to White.
-- Version 3 project recipes preserve these choices. The reader restores
+- Version 3 introduced these choices. The reader restores
   version 1 shorthand as separate fits. Existing explicit slope and intercept
   selections keep their meaning. Archived inputs include CSR values,
   weight scale, impact lists, BSK selection, diagnostic flags and NSLX steps.
@@ -308,12 +350,25 @@ additional combinations and presentation options outside these checks.
 
 ### Retired random-effects error model
 
-`Panel_RE_Error` selects `panel_error_re_legacy`. For binary unit graphs up
-to 128 units, it profiles the old likelihood and uses a portable Jacobi
-basis. The retired class uses the eigenvectors directly in the final filter.
-Changing signs or choosing another basis inside a repeated eigenspace can
-change the result. SciPy may also stop at a nonstationary point. A fresh
-fit can therefore differ from the historical run.
+`Panel_RE_Error` selects `panel_error_re_legacy`. The retired estimator
+uses signed eigenvectors in the final filter and a bounded optimizer
+that can stop after a singular trial. Changing CPU or LAPACK may rotate
+a repeated eigenspace or change the endpoint rounding. Use ML_ErrorRE for
+new analyses. The legacy path accepts binary unit graphs up to 128 units.
+
+On macOS the Rust core can obtain the graph basis from the system
+Accelerate ILP64 eigensolver. Saving a fit from this path preserves
+`options.legacy_spectrum` for fresh optimization on other hosts. This
+input contains only the ordered eigenvalues and eigenvectors of the graph,
+one vector per row in sorted unit order. It contains no fitted parameters.
+Rust checks the basis against the graph before estimating λ and φ.
+`solver.spectral_search` indicates this path. Reference tests compare
+host results using the same graph spectrum.
+
+Without a supplied spectrum or a compatible system solver, the portable
+profile likelihood uses a Jacobi basis. Set `legacy_profile: true` to
+choose this method explicitly. Its optimum can differ from a historical
+SciPy stopping point. These methods and archived replay are mutually exclusive.
 
 For archived replay supply `options.legacy_state` with `lambda`, `phi`
 and `eigenvectors`. Store one eigenvector per row in ascending eigenvalue

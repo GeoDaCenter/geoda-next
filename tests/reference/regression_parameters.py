@@ -70,7 +70,7 @@ def verify_signatures(current, expected):
 
 
 def recipes():
-    for suite in ('phase2','gmm','phase5','extended','parity','simulation','controls','completion','expansion','defaults'):
+    for suite in ('phase2','gmm','phase5','extended','parity','simulation','controls','completion','expansion','defaults','compatibility'):
         data=json.loads((HERE/f'spreg-{suite}.json').read_bytes())
         for sample,group in data.get('samples',{'':data}).items():
             for label,case in group['cases'].items():
@@ -85,7 +85,12 @@ def classify(name, p, group, cases):
             return 'exercised','mtol','completion/multiplier'
         return 'integrated',POST[name],None
     if name=='Panel_RE_Error':
-        return 'legacy','spectral replay requires the original optimizer state and basis','expansion/panel_archive'
+        return 'legacy','bounded search with graph spectrum or archived replay','compatibility/panel_spectrum'
+    if name=='GM_KKP' and p in ('regimes','full_weights'):
+        return 'exercised',p,'compatibility/panel_kkp_True'
+    if p=='nonspat_diag' and name in ('ThreeSLS','SURerrorGM','SURlagIV'):
+        return 'report','accepted reporting flag, no correlation test',next(
+            label for label,s in cases if s.get('options',{}).get(p) is True)
     if name in LEGACY:
         return 'legacy', 'modern equivalent, see parity report', None
     if name in DIAGNOSTICS:
@@ -139,6 +144,12 @@ def classify(name, p, group, cases):
         return 'fixed','endogenous partition defaults',None
     if name=='PanelRE' and p=='spat_diag':
         return 'limited','panel scores with supplied graph',None
+    if p=='nonspat_diag' and name in ('ML_ErrorPooled','GM_ErrorPooled'):
+        return 'integrated','pooled panel score diagnostics',None
+    if name=='ML_Lag_Regimes' and p=='spat_diag':
+        return 'integrated','common factor test for joint Durbin models',None
+    if name=='OLS_Regimes' and p=='white_test':
+        return 'integrated','White test for estimable auxiliary designs',None
     if p in ('nonspat_diag','spat_diag','white_test','moran'):
         return 'fixed','no independent toggle, see command diagnostics',None
     if (name,p) in {('OLS_Regimes','sig2n_k'),
@@ -176,7 +187,7 @@ def audit(sp,matrix):
             for label,spec in all_recipes:
                 if spec['model'] not in commands:
                     continue
-                if spec['model'] not in ('sur','three_sls','sur_lag_iv','sur_error_gm','sur_error_ml'):
+                if name!='GM_KKP' and spec['model'] not in ('sur','three_sls','sur_lag_iv','sur_error_gm','sur_error_ml'):
                     if regimes != ('regimes' in spec.get('options',{})):
                         continue
                 candidates.append((label,spec))

@@ -7,6 +7,12 @@ mod legacy;
 mod moments;
 #[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub(super) struct Spectrum {
+    eigenvalues: Vec<f64>,
+    eigenvectors: Matrix,
+}
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct LegacyState {
     lambda: f64,
     phi: f64,
@@ -47,6 +53,8 @@ pub(super) fn fit(
     full: bool,
     epsilon: Option<f64>,
     archive: Option<&LegacyState>,
+    spectrum: Option<&Spectrum>,
+    profile: bool,
 ) -> Result<Value, String> {
     let sample = Sample {
         panel,
@@ -65,7 +73,7 @@ pub(super) fn fit(
         extra,
         sigma2,
     } = match model {
-        "panel_error_re_legacy" => legacy::estimate(&sample, archive)?,
+        "panel_error_re_legacy" => legacy::estimate(&sample, archive, spectrum, profile)?,
         "panel_error_re" => error::estimate(&sample, epsilon)?,
         "panel_lag_re" => lag::estimate(&sample, y, epsilon)?,
         _ => moments::estimate(&sample, full)?,

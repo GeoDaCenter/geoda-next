@@ -19,7 +19,65 @@ pub(crate) fn fit(
     x: &[String],
     opts: &Value,
 ) -> Result<Value, String> {
+    fit_split(ds, weights, model, y, x, opts, None)
+}
+
+pub(super) enum Split {
+    Ml(Matrix, Vec<String>, Vec<f64>),
+    Iv(extensions::Design, IvOptions),
+}
+impl Split {
+    pub(super) fn prepare(
+        ds: &Dataset,
+        w: Option<&Weights>,
+        model: &str,
+        y: &str,
+        x: &[String],
+        opts: &Value,
+    ) -> Result<Option<Self>, String> {
+        let wx = opts.get("slx_lags").is_some() || opts.get("slx_vars").is_some();
+        if !matches!(model, "sdm" | "sdem" | "gm_sdm")
+            && !(wx && matches!(model, "lag" | "error" | "gm_lag"))
+        {
+            return Ok(None);
+        }
+        let graph = w.ok_or("Durbin regimes require weights")?;
+        if matches!(model, "gm_sdm" | "gm_lag") {
+            let mut o = opts.clone();
+            let map = o.as_object_mut().unwrap();
+            map.remove("spat_impacts");
+            map.remove("mtol");
+            if map.get("robust").is_some_and(|v| v == "classic") {
+                map.remove("robust");
+            }
+            map.entry("slx_lags").or_insert(json!(1));
+            let iv: IvOptions = serde_json::from_value(o).map_err(|e| e.to_string())?;
+            let d = extensions::unprojected(ds, w, IvMethod::GmLag, y, x, &iv)?;
+            Ok(Some(Self::Iv(d, iv)))
+        } else {
+            let wx = extensions::SlxOptions {
+                slx_lags: serde_json::from_value(opts.get("slx_lags").cloned().unwrap_or(json!(1)))
+                    .map_err(|e| e.to_string())?,
+                slx_vars: serde_json::from_value(opts["slx_vars"].clone())
+                    .map_err(|e| e.to_string())?,
+            };
+            let (d, names) = extensions::slx_design(ds, graph, y, x, &wx)?;
+            Ok(Some(Self::Ml(d.design, names, d.outcome)))
+        }
+    }
+}
+
+pub(super) fn fit_split(
+    ds: &Dataset,
+    weights: Option<&Weights>,
+    model: &str,
+    y: &str,
+    x: &[String],
+    opts: &Value,
+    split: Option<(&Split, &[usize])>,
+) -> Result<Value, String> {
     let w = weights.ok_or("Spatial regression requires weights")?;
+    let subset = |rows: &[usize], v: &Vec<f64>| rows.iter().map(|&i| v[i]).collect::<Vec<_>>();
     let mut options = if opts.is_null() {
         json!({})
     } else {
@@ -85,7 +143,20 @@ pub(crate) fn fit(
         let kind = Model::parse(base)?;
         let (data, names) = if order > 0 {
             let slx = serde_json::from_value(options).map_err(|e| e.to_string())?;
-            extensions::slx_design(ds, w, y, x, &slx)?
+            if let Some((Split::Ml(cols, names, response), rows)) = split {
+                let take = |v| subset(rows, v);
+                let d = request::Prepared {
+                    design: cols.iter().map(take).collect(),
+                    outcome: take(response),
+                    k: cols.len(),
+                    n: rows.len(),
+                    weights: Some(w),
+                    links: w.neighbors.iter().map(Vec::len).sum(),
+                };
+                (d, names.clone())
+            } else {
+                extensions::slx_design(ds, w, y, x, &slx)?
+            }
         } else {
             if !o.is_empty() {
                 return Err("Unexpected ML options".into());
@@ -126,7 +197,32 @@ pub(crate) fn fit(
         v["vm"] = json!(vm);
         v
     } else if base == "gm_lag" {
-        extensions::run(ds, weights, base, y, x, &options)?
+        if let Some((Split::Iv(full, iv), rows)) = split {
+            let take = |v| subset(rows, v);
+            let d = extensions::Design {
+                z: full.z.iter().map(take).collect(),
+                first: full.first.iter().map(take).collect(),
+                outcome: take(&full.outcome),
+                names: full.names.clone(),
+                instruments: full.instruments.clone(),
+                links: w.neighbors.iter().map(Vec::len).sum(),
+                projected: vec![],
+                diagnostics: vec![],
+                warnings: vec![],
+            };
+            let d = extensions::project(d, IvMethod::GmLag, iv)?;
+            json!(extensions::fit_projected(
+                ds,
+                weights,
+                IvMethod::GmLag,
+                y,
+                x,
+                iv,
+                d
+            )?)
+        } else {
+            extensions::run(ds, weights, base, y, x, &options)?
+        }
     } else {
         gmm::run(ds, w, base, y, x, &options)?
     };

@@ -85,7 +85,9 @@ pub(super) fn run(
             return panel::wide(ds, w, model, y, x, spec, options);
         }
     }
-    if let Some(group) = obj.remove("regimes") {
+    // KKP expands a single balanced panel, keeping the spatial filter global.
+    if model != "panel_gm_error_re" && obj.contains_key("regimes") {
+        let group = obj.remove("regimes").unwrap();
         if supports(model) {
             return Err("Choose a cross-sectional linear model for separate regimes".into());
         }
@@ -114,6 +116,11 @@ pub(super) fn run(
             }
             _ => return Err("Invalid or conflicting regime mode".into()),
         };
+        if matches!(model, "gm_lag" | "gm_sdm")
+            && (model == "gm_sdm" || mode.as_ref().is_none_or(|v| v != "separate"))
+        {
+            obj.entry("robust").or_insert(json!("white"));
+        }
         if joint && !specified {
             let key = if matches!(model, "lag" | "sdm") {
                 "regime_lag_sep"

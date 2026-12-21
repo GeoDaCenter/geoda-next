@@ -47,6 +47,11 @@ for(const key of ['slopeNone','sdm','directed_lag_ORD','numeric_error_ORD','bina
 }
 specs.probitLimit=require('../reference/spreg-controls.json').cases.probit.spec;
 specs.affinity=require('../reference/spreg-completion.json').cases.affinity.spec;
+const compatibility=require('../reference/spreg-compatibility.json').cases;
+for (const key of ['sdm_mode','sdem_mode','gm_sdm_mode','gm_lag_split','slx_intercept_None',
+    'gm_combo_bound_None','het_2','sur_diag_False','sur_error_ml_diag_True']) {
+  specs['compat_'+key]=compatibility[key].spec;
+}
 const keys=Object.keys(specs);
 const views=[];
 for(let i=0;i<keys.length;i+=16){

@@ -60,7 +60,8 @@ def cases(sp, path):
         opts=dict(slx_lags=1,constant_regi='many')
         kw={}
         if k=='slx':
-            kw.update(robust=None,nonspat_diag=False,spat_diag=False,regime_err_sep=False)
+            opts['regime_err_sep']=False
+            kw.update(robust=None,nonspat_diag=False,spat_diag=False)
         else:
             kw.update(epsilon=1e-10)
             if k=='sdm':

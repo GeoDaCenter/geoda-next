@@ -48,7 +48,7 @@ test('renaming a nested predictor changes all references and no unrelated parame
 test('reject unsupported commands, extra actions, stale results and malformed indices',()=>{
   const source=viewOf(recipes.find(v=>v.options?.wide));
   for (const change of [
-    v=>v.options.version=4, v=>v.options.spec.model='save_mds',
+    v=>v.options.version=5, v=>v.options.spec.model='save_mds',
     v=>v.options.spec.model='constructor', v=>v.options.spec.weights='https://example.invalid/',
     v=>v.options.spec.options.extra=true, v=>v.options.spec.options.wide.x[0][1]=9000,
     v=>v.options.spec.options.wide.y.reverse(),v=>v.options.spec.options.wide.periods.reverse(),
@@ -119,7 +119,7 @@ test('advanced options, CSR, spectral archives and weight fields survive a datab
 
 test('all supported reference recipes survive save, JSON and restore',()=>{
   let count=0;
-  for(const suite of ['phase2','gmm','phase5','extended','parity','controls','completion','expansion','defaults']){
+  for(const suite of ['phase2','gmm','phase5','extended','parity','controls','completion','expansion','defaults','compatibility']){
     const data=require('../reference/spreg-'+suite+'.json');
     for(const group of Object.values(data.samples??{single:data})){
       for(const {spec} of Object.values(group.cases)){
@@ -129,13 +129,13 @@ test('all supported reference recipes survive save, JSON and restore',()=>{
       }
     }
   }
-  assert.equal(count,416);
+  assert.equal(count,476);
 });
 
 test('old shared OLS fits retain pooled variance and new fits preserve omission',()=>{
   const spec=require('../reference/spreg-defaults.json').cases.slopeNone.spec;
   const saved=saveRegression(spec);
-  assert.equal(saved.options.version,3);
+  assert.equal(saved.options.version,4);
   for(const version of [1,2]){
     const old=restoreRegression({...saved,options:{...saved.options,version}});
     assert.deepEqual(old.options,{...spec.options,regime_err_sep:false});
@@ -156,4 +156,19 @@ test('Probit iteration limits and SKATER matrix bounds are validated before savi
   for(const affinity of [[[1,0],[0,1]],[[1,.1],[.3,1]],[[1],[1]],[[1,2],[2,1]]]){
     assert.throws(()=>saveRegression({...skater,options:{affinity}}));
   }
+});
+
+test('pre-v4 projects keep pooled SLX, classic IV and explicit system settings',()=>{
+  const recipes=require('../reference/spreg-compatibility.json').cases;
+  for(const [id,overrides] of [['slx_shared_None',{regime_err_sep:false}],
+    ['ols_many_None',{regime_err_sep:false}],['gm_lag_split',{robust:'classic'}],
+    ['sur_diag_None',{nonspat_diag:false}],['sur_diag_True',{}]]){
+    const {spec}=recipes[id];
+    const saved=saveRegression(spec);
+    saved.options.version=3;
+    assert.deepEqual(restoreRegression(saved).options,{...spec.options,...overrides});
+  }
+  const spec=structuredClone(recipes.panel_spectrum.spec);
+  spec.options.legacy_spectrum.eigenvectors[0].pop();
+  assert.throws(()=>saveRegression(spec));
 });

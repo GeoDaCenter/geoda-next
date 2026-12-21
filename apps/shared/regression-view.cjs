@@ -75,6 +75,13 @@ function normalize(spec,field) {
       check(spec.model==='wls');
       if(Array.isArray(v))check(v.length>0&&v.length<=2000000&&v.every(n=>Number.isFinite(n)&&n>=0));
       else {o[k]=field(v);continue;}
+    }else if(k==='legacy_profile'){
+      check(spec.model==='panel_error_re_legacy'&&typeof v==='boolean'&&(!v||(!spec.options.legacy_spectrum&&!spec.options.legacy_state)));
+    }else if(k==='legacy_spectrum'){
+      check(spec.model==='panel_error_re_legacy'&&object(v)&&Object.keys(v).length===2&&!spec.options.legacy_state);
+      list(v.eigenvalues,2,128,n=>check(Number.isFinite(n)&&Math.abs(n)<=1+1e-12));
+      list(v.eigenvectors,v.eigenvalues.length,v.eigenvalues.length,row=>
+        check(Array.isArray(row)&&row.length===v.eigenvalues.length&&row.every(Number.isFinite)));
     }else if(k==='legacy_state'){
       check(spec.model==='panel_error_re_legacy'&&object(v)&&Object.keys(v).length===3);
       check(Number.isFinite(v.lambda)&&Math.abs(v.lambda)<1&&Number.isFinite(v.phi)&&v.phi>=0&&v.phi<=10000);
@@ -150,10 +157,10 @@ function saveRegression(config) {
     return fields.indexOf(s);
   });
   check(fields.length<=2048);
-  return {fields,options:{version:3,spec}};
+  return {fields,options:{version:4,spec}};
 }
 function restoreRegression({fields,options}) {
-  check(object(options)&&[1,2,3].includes(options.version)&&Object.keys(options).length===2);
+  check(object(options)&&[1,2,3,4].includes(options.version)&&Object.keys(options).length===2);
   check(Array.isArray(fields)&&fields.length<=2048&&fields.every(name)&&new Set(fields).size===fields.length);
   const used=new Set();
   const config=normalize(options.spec,i=>{
@@ -170,6 +177,15 @@ function restoreRegression({fields,options}) {
   if(options.version===1 && o?.regimes && !['ols','slx','sur','three_sls','sur_lag_iv','sur_error_gm','sur_error_ml'].includes(config.model)
       && !['regime_mode','cols2regi','constant_regi','regime_err_sep','regime_lag_sep'].some(k=>Object.hasOwn(o,k))){
     o.regime_mode='separate';
+  }
+  // Pin the effective settings of existing projects before adopting new defaults.
+  if(options.version<4 && o){
+    if(config.model==='panel_error_re_legacy'&&!o.legacy_state&&!o.legacy_spectrum)o.legacy_profile=true;
+    if(o.regimes && (o.cols2regi||o.constant_regi) && !Object.hasOwn(o,'regime_err_sep')){
+      if(config.model==='slx' || (config.model==='ols' && o.constant_regi!=='one' && !o.cols2regi?.includes(false)))o.regime_err_sep=false;
+    }
+    if(config.model==='gm_lag' && o.regimes && o.regime_err_sep && !o.robust)o.robust='classic';
+    if(['sur','sur_error_ml'].includes(config.model) && !Object.hasOwn(o,'nonspat_diag'))o.nonspat_diag=false;
   }
   return config;
 }

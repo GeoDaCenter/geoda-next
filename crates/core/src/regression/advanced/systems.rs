@@ -27,8 +27,7 @@ struct Options {
     regime_lag_sep: bool,
     #[serde(default)]
     spat_diag: bool,
-    #[serde(default)]
-    nonspat_diag: bool,
+    nonspat_diag: Option<bool>,
     #[serde(default)]
     vm: bool,
     equations: Vec<Equation>,
@@ -316,6 +315,9 @@ pub(super) fn fit(
     let n = ds.keys.len();
     let lag = model == "sur_lag_iv";
     let ml = model == "sur_error_ml";
+    // spreg also accepts this reporting switch on GM and IV systems,
+    // but only SUR and SURerrorML compute correlation tests.
+    let nonspat = o.nonspat_diag.unwrap_or(true);
     let spatial = lag || ml || model == "sur_error_gm";
     let iv = lag || model == "three_sls";
     let groups = o
@@ -326,7 +328,6 @@ pub(super) fn fit(
     if o.regime_lag_sep && (!lag || groups.is_none())
         || o.vm && !ml
         || o.spat_diag && !(ml || lag || model == "sur")
-        || o.nonspat_diag && !(ml || model == "sur")
     {
         return Err("Unsupported system diagnostic or lag options".into());
     }
@@ -422,7 +423,7 @@ pub(super) fn fit(
     let (s, it) = match model {
         "sur_error_ml" => {
             let (s, l, i, ll, independent, null) = sys.ml(w.unwrap(), eps, limit)?;
-            if o.nonspat_diag {
+            if nonspat {
                 tests.push(test(
                     "lrtest",
                     "LR (cross-equation correlation)",
@@ -490,8 +491,8 @@ pub(super) fn fit(
             }
         }
     }
-    if model == "sur" && (o.spat_diag || o.nonspat_diag) {
-        sur_tests(&sys, &s, &e, w, o.nonspat_diag, &mut tests)?;
+    if model == "sur" && (o.spat_diag || nonspat) {
+        sur_tests(&sys, &s, &e, w, nonspat, &mut tests)?;
     }
     if lag && o.spat_diag {
         let idx: Vec<_> = (0..m)

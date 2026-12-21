@@ -203,8 +203,9 @@ pub(super) fn estimate(
     {
         return Err("Step 1c needs Het. Select power_exp or true_inv only for IV step 1c".into());
     }
+    let soft_het = het && combo && regimes.is_none() && opts.hard_bound.is_none();
     let check_lambda = |v: f64| {
-        if opts.hard_bound == Some(false) && v.abs() == 0.99 {
+        if (opts.hard_bound == Some(false) || soft_het) && v.abs() == 0.99 {
             Ok(v)
         } else {
             lambda(v)
@@ -215,6 +216,9 @@ pub(super) fn estimate(
     } else {
         A1::HomSc
     });
+    // Higher-order instrument powers make the Het Combo moment quadratic
+    // particularly sensitive to cancellation. Keep prior arithmetic elsewhere.
+    let high_order = het && combo && opts.slx_lags.unwrap_or(0) > 1;
     let endog = opts.yend.len();
     let mut data = if family == Family::Error {
         if !opts.yend.is_empty()
@@ -332,7 +336,7 @@ pub(super) fn estimate(
         (l, vm, e)
     } else {
         let a = Moments::new(w, het, a1)?;
-        let mut l = Moments::estimate(a.equations(w, &fit.residuals), None)?;
+        let mut l = Moments::estimate(a.equations(w, &fit.residuals), None, high_order)?;
         if !het {
             check_lambda(l)?;
         }
@@ -344,7 +348,7 @@ pub(super) fn estimate(
                 iv,
                 Some((w, l, opts.inv_method.as_deref() == Some("true_inv"))),
             )?;
-            l = Moments::estimate(a.equations(w, &fit.residuals), Some(&initial))?;
+            l = Moments::estimate(a.equations(w, &fit.residuals), Some(&initial), high_order)?;
         }
         // The regimes Hom and IV-Het loops in spreg keep lambda1
         // in the regression step while updating the moment weights.
@@ -356,23 +360,29 @@ pub(super) fn estimate(
             clipped |= fit.clipped;
             let eq = a.equations(w, &fit.residuals);
             let weight = a.weight(&filter(w, l, &fit.residuals), &fit, iv, None)?;
-            let next = Moments::estimate(eq, Some(&weight))?;
+            let next = Moments::estimate(eq, Some(&weight), high_order)?;
             iterations += 1;
             let change = (next - l).abs();
             l = next;
             if !het {
                 check_lambda(l)?;
             }
-            if limit == 1 || change <= eps {
+            let capped = iterations >= limit && limit > 1 && change > eps;
+            if capped && het && combo && joint.is_none() && opts.hard_bound != Some(true) {
+                data.warnings.push(
+                    "Iteration limit reached before convergence. Reporting the last GMM update."
+                        .into(),
+                );
+            } else if capped {
+                return Err("Iterated GMM did not converge within max_iter".into());
+            }
+            if limit == 1 || change <= eps || capped {
                 check_lambda(l)?;
                 // Point estimates use the preceding filter. spreg evaluates
                 // uncertainty and filtered errors at the updated lambda.
                 let final_fit = solve(&data, l, true)?;
                 let e = filter(w, l, &fit.residuals);
                 break (l, a.covariance(eq, l, &final_fit, &e, &data)?, e);
-            }
-            if iterations >= limit {
-                return Err("Iterated GMM did not converge within max_iter".into());
             }
         }
     };
@@ -388,7 +398,14 @@ pub(super) fn estimate(
     let p = fit.beta.len();
     let predy = linear(&data.z, &fit.beta);
     let pr2 = pseudo_r2(&data.outcome, &predy)?;
-    let (fitted, pr2_e) = if combo {
+    // Follow spreg's zero placeholders for unavailable reduced predictions.
+    // Structural residuals are still meaningful and remain in the result.
+    let unstable = combo && fit.beta[p - 1].abs() >= 1. && opts.hard_bound != Some(true);
+    let (fitted, pr2_e) = if unstable {
+        data.warnings
+            .push("Spatial lag outside bounds. Reduced predictions and impacts unavailable".into());
+        (vec![0.; n], None)
+    } else if combo {
         let (v, _) = reduced(
             w,
             linear(&data.z[..p - 1], &fit.beta[..p - 1]),
@@ -399,7 +416,11 @@ pub(super) fn estimate(
     } else {
         (predy.clone(), None)
     };
-    let pred_error = minus(&data.outcome, 1., &fitted);
+    let pred_error = if unstable {
+        vec![0.; n]
+    } else {
+        minus(&data.outcome, 1., &fitted)
+    };
     let sse = dot(&fit.residuals, &fit.residuals);
     let sigma2 = classic_variance.unwrap_or_else(|| dot(&e, &e) / n as f64);
     data.names.push("lambda".into());
@@ -433,6 +454,9 @@ pub(super) fn estimate(
         "fitted":fitted,"pred_error":pred_error,"e_filtered":e,
         "solver":{"method":"Spatial error GMM","iterations":iterations,"fixed_step":limit==1,"clipped":clipped},
         "diagnostics":data.diagnostics,"warnings":data.warnings});
+    if unstable {
+        result["solver"]["reduced_available"] = json!(false);
+    }
     if let Some(layout) = joint {
         layout.finish(&mut result, &fit.beta, &vm, &data.names)?;
     }

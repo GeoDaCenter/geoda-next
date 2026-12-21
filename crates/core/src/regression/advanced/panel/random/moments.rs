@@ -95,7 +95,12 @@ fn full_weights(w: &Weights, trace: f64) -> Result<Matrix, String> {
 pub(super) fn estimate(s: &Sample, full: bool) -> Result<Estimate, String> {
     let n = s.units.keys.len();
     let t = s.panel.periods;
-    let ols = coefficients(s.x, s.y)?.1;
+    // A KKP regime intercept is an indicator, not a global constant.
+    let ols = if s.x[0].iter().all(|v| *v == 1.) {
+        coefficients(s.x, s.y)?.1
+    } else {
+        least_squares(s.x, s.y)?.beta
+    };
     let u = minus(s.y, 1., &linear(s.x, &ols));
     let wu = s.w.lag_vector(&u);
     let wwu = s.w.lag_vector(&wu);

@@ -135,6 +135,9 @@ export function exportCSV(keys, r) {
 }
 function methodNote(result) {
   const solver = result.solver;
+  if (result.regimes && solver.method==='GM_KKP') return 'KKP regimes by '+result.regimes+
+    ' · '+result.panel.units+' units × '+result.panel.periods+' periods · Shared λ and variance components · '+
+    (solver.full_weights?'Full':'Simplified')+' moment weights';
   if (result.regimes) return (solver.method==='Joint regimes'?'Joint regimes by ':'Separate regimes by ') + result.regimes + ' · ' +
     result.groups.map(g => g.label + ' (n = ' + g.n + ')' +
       (g.instruments?.length ? ' instruments ' + g.instruments.join(', ') : '')).join(' · ') +
@@ -959,7 +962,8 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
   const [instrumentOrder, setInstrumentOrder] = useState(opts.w_lags??1);
   const [lagQ, setLagQ] = useState(opts.lag_q??true);
   const [adjustVariance, setAdjustVariance] = useState(opts.sig2n_k??false);
-  const [robust, setRobust] = useState(opts.robust==='classic'?'':opts.robust??'');
+  const spatialDefault=(m,o)=>m==='gm_sdm'||(m==='gm_lag'&&o.regime_mode!=='separate');
+  const [robust, setRobust] = useState(opts.robust==='classic'?'':opts.robust??(opts.regimes && spatialDefault(model,opts)?'white':''));
   const [ak, setAk] = useState(opts.spat_diag??(['gm_lag','gm_sdm'].includes(model)&&opts.robust!=='hac'));
   const [strictRho,setStrictRho]=useState(opts.hard_bound===true);
   const [kernel, setKernel] = useState(opts.kernel??{x:'', y:'', bandwidth:''});
@@ -1006,7 +1010,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
   const regimeTerms=[...x,...Array.from({length:wxOrder},(_,i)=>x.filter(v=>gmmRegimes||!unlagged.includes(v))
     .map(v=>(i?'W'+(i+1):'W')+'_'+v)).flat(),...((gmmRegimes||iv)?yend:[])];
   const [systemVM,setSystemVM]=useState(opts.vm??false);
-  const [systemTests,setSystemTests]=useState(opts.nonspat_diag??false);
+  const [systemTests,setSystemTests]=useState(opts.nonspat_diag??true);
   const [localLag,setLocalLag]=useState(opts.regime_lag_sep??false);
   const [step1c,setStep1c]=useState(opts.step1c??false);
   const [exactIV,setExactIV]=useState(opts.inv_method==='true_inv');
@@ -1016,7 +1020,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
   const [islands,setIslands]=useState(opts.islands??'reject');
   const [shared,setShared]=useState(()=>[...(opts.constant_regi==='one'?['CONSTANT']:[]),...regimeTerms.filter((_,i)=>opts.cols2regi?.[i]===false)]);
   const [varianceChoice,setGroupVariance]=useState(opts.regime_err_sep);
-  const groupVariance=varianceChoice??(model==='ols'&&shared.some(v=>v==='CONSTANT'||regimeTerms.includes(v)));
+  const groupVariance=varianceChoice??(robust!=='hac');
   const [estimator,setEstimator]=useState(opts.estimator??'het');
   const [includeWy,setIncludeWy]=useState(opts.add_wy??false);
   const [regimes, setRegimes] = useState(opts.regimes??'');
@@ -1054,7 +1058,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
   const classicExtras = ['ols','lag'].includes(model) && !regimes;
   const linearCov = ['ols','slx'].includes(model) && (!regimes||mixed);
   const needsGraph = (model==='probit' && (spatialTests||panelWX)) || (model==='sur' && spatialTests) || (advanced ? searching || skater || model.startsWith('sur_') || model==="gmm_error"  || spatialPanel || durbin || (panel && (spatialTests || panelWX || bsk)) : model !== 'tsls' || ak);
-  const baseOptions = panel ? {...layout, ...(randomGmm && {full_weights:fullWeights}), ...(pooledGmm && {max_iter:Number(updates)})}
+  const baseOptions = panel ? {...layout, ...(randomGmm && {full_weights:fullWeights,...(regimes && !wide && {regimes})}), ...(pooledGmm && {max_iter:Number(updates)})}
     : model === 'nslx' ? {coords,...(arc&&{distance_metric:'Arc'}), neighbors:Number(neighbors), transform, slx_vars:x.map(name => !unlagged.includes(name))}
     : model === 'slx' ? {
     slx_lags: slxOrder, slx_vars: x.map(name => !unlagged.includes(name)),
@@ -1069,10 +1073,10 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
   } : undefined;
   const regimeOptions=regimes && (!advanced || gmmRegimes || jointDurbin || system) ? {
     regimes,
-    ...(!system&&!mixed&&!jointDurbin&&!['ols','slx'].includes(model)&&{regime_mode:'separate'}),
+    ...(!system&&!mixed&&!['ols','slx'].includes(model)&&{regime_mode:'separate'}),
     ...(system && model==='sur_lag_iv' && localLag && {regime_lag_sep:true}),
-    ...(!system && (mixed||jointDurbin) && {constant_regi:shared.includes('CONSTANT')?'one':'many',
-      cols2regi:regimeTerms.map(v=>!shared.includes(v)),...(model==='ols' && {regime_err_sep:groupVariance})}),
+    ...(!system && mixed && {constant_regi:shared.includes('CONSTANT')?'one':'many',
+      cols2regi:regimeTerms.map(v=>!shared.includes(v)),...(['ols','slx'].includes(model) && {regime_err_sep:groupVariance})}),
     ...(jointGmm && {regime_err_sep:false, ...(softBound && {hard_bound:false}),
       ...(gmmWX>0 && {slx_lags:gmmWX}), ...(jointHom && {A1:a1==='default'?'het':a1}),
       ...(jointUpdates && {max_iter:Number(updates)})}),
@@ -1082,7 +1086,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
     ...(['wls','panel_pool'].includes(model)&&robust==='white'&&{robust}),
     ...(model==='skater_reg' && distance!=='euclidean' && {dissimilarity:distance}),
     ...(model==='skater_reg' && islands!=='reject' && {islands}),
-    ...(system && systemTests && {nonspat_diag:true}),
+    ...(system && ['sur','sur_error_ml'].includes(model) && {nonspat_diag:systemTests}),
     ...(system && spatialTests && {spat_diag:true}),
     ...(model==='sur_error_ml' && systemVM && {vm:true}),
     ...(het && step1c && {step1c:true,...(ivHet && exactIV && {inv_method:'true_inv'})}),
@@ -1184,7 +1188,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
     setReplay(false);setWeightScale('');setObservation('');setAdvancedText('{}');
     if(weights==='csr')setWeights('queen');
     setMLMethod('');setEpsilon('');setNumericVM(false);setBSK(false);
-    setSystemVM(false);setSystemTests(false);setLocalLag(false);
+    setSystemVM(false);setSystemTests(true);setLocalLag(false);
     setStep1c(false);setExactIV(false);setOptim('newton');setArc(false);setDistance('euclidean');setIslands('reject');
     setRobust(''); setAk(['gm_lag','gm_sdm'].includes(next)); setStrictRho(false); setUpdates(1); setFullWeights(false);
     setSpatialTests(false); setScalem('phimean'); setTimeEffects(false);
@@ -1256,11 +1260,14 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
     setError('');
     try {
       if(optionError)throw new Error(optionError);
-      const snapshot=reg?saveRegression(config):null;
+      let snapshot=reg?saveRegression(config):null;
       const result = orderClusters(await run(config),order);
       setLatest({ result, config });
       if(reg && record){
-
+        // Preserve graph orientation across hosts, never the fitted parameters.
+        if(model==='panel_error_re_legacy' && result.legacy_spectrum){
+          snapshot=saveRegression({...config,options:{...config.options,legacy_spectrum:result.legacy_spectrum}});
+        }
         record(snapshot.fields,snapshot.options,{model:config.model,n:result.n});
       }
       if (rhs.current) rhs.current.scrollTop = 0;
@@ -1374,7 +1381,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
                     }, data.fields ?? names, 'Single equation')}
                     {regimes && model==='sur_lag_iv' && <label className="md-flag"><input type="checkbox" checked={localLag} onChange={e=>setLocalLag(e.target.checked)}/>Separate ρ by regime</label>}
                     {regimes && (gmmRegimes || iv || jointDurbin || ['ols','lag','error','slx'].includes(model)) && <>
-                      <label className="md-flag"><input id="model-mixed" type="checkbox" disabled={jointDurbin} checked={mixed||jointDurbin} onChange={e=>setMixed(e.target.checked)}/>Joint fit with shared parameters</label>
+                      <label className="md-flag"><input id="model-mixed" type="checkbox" checked={mixed} onChange={e=>setMixed(e.target.checked)}/>Joint fit with shared parameters</label>
                       {jointGmm && <>
                         <p>Use the full weights graph and one error coefficient λ{(model.startsWith('gm_combo') || (model==='gmm_error' && includeWy))?' and one lag coefficient ρ':''} across regimes.</p>
                         <label>Covariate lag order<select id="model-gmm-wx" value={gmmWX} onChange={e=>setGmmWX(Number(e.target.value))}>
@@ -1386,10 +1393,10 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
                         </select></label>}
                         <label className="md-flag"><input type="checkbox" checked={softBound} onChange={e=>setSoftBound(e.target.checked)}/>Allow λ at ±0.99 with a warning</label>
                       </>}
-                      {(mixed||jointDurbin) && <><strong>Shared coefficients</strong>
+                      {mixed && <><strong>Shared coefficients</strong>
                         {['CONSTANT',...regimeTerms].map(v=><label className="md-flag" key={v}><input type="checkbox" checked={shared.includes(v)}
                           onChange={e=>setShared(e.target.checked?[...shared,v]:shared.filter(u=>u!==v))}/>{v}</label>)}
-                        {model==='ols'?<label className="md-flag"><input type="checkbox" checked={groupVariance} onChange={e=>setGroupVariance(e.target.checked)}/>Group-specific variances</label>
+                        {['ols','slx'].includes(model)?<label className="md-flag"><input type="checkbox" checked={groupVariance} onChange={e=>setGroupVariance(e.target.checked)}/>Group-specific variances</label>
                         :!jointGmm && !['tsls','slx'].includes(model) && <p>One spatial coefficient across all groups.</p>}
                       </>}
                     </>}
@@ -1550,6 +1557,9 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
                     {equations.length<7&&<button type="button" onClick={()=>setEquations([...equations,newEquation()])}>Add equation</button>}
                     {model==='sur' && <label className="md-flag"><input type="checkbox" checked={iterate} onChange={e=>setIterate(e.target.checked)}/>Iterate feasible GLS</label>}
                   </>}
+                  {randomGmm && !wide && <label>KKP regime field
+                    {fieldSelect('kkp-regimes','KKP regime field',regimes,setRegimes,data.fields??names,'Common coefficients')}
+                  </label>}
                   {randomGmm && <label className="md-flag">
                     <input type="checkbox" id="model-full-weights" checked={fullWeights}
                       onChange={e => setFullWeights(e.target.checked)}/>
@@ -1637,7 +1647,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
                       <textarea aria-label="Advanced settings JSON" value={advancedText} onChange={e=>setAdvancedText(e.target.value)}/>
                     </label>
                   </details>
-                  {model==='panel_error_re_legacy'&&<p>{activeOptions.legacy_state?'Using the archived optimizer and eigenbasis.':'Legacy spectral fit. Optimizer and eigenbasis may differ from older software.'}</p>}
+                  {model==='panel_error_re_legacy'&&<p>{activeOptions.legacy_state?'Using the archived optimizer and eigenbasis.':activeOptions.legacy_spectrum?'Refitting with the saved graph spectrum.':'Legacy spectral fit. Optimizer and eigenbasis may differ from older software.'}</p>}
                   <RegressionTools config={config} run={run} hasWeights={data.hasWeights}/>
                   <p>
                     {panel ? (wide ? 'Wide data with one row per unit.' : 'Balanced long data with one row per unit and period.') +

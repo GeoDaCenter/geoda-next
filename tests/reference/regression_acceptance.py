@@ -14,7 +14,7 @@ from regression_parameters import audit
 EXPECTED = {
     'legacy': (9,8319), 'legacy-lu': (9,8319), 'phase2': (68,78727),
     'gmm': (91,35093), 'phase5': (42,66340), 'extended': (143,39968), 'sparse': (11,51200),
-    'joint': (9,5547), 'parity': (61,6854), 'simulation': (39,14274), 'controls': (35,2100), 'completion': (40,4264), 'expansion': (44,2095), 'defaults': (45,2080)
+    'joint': (9,5547), 'parity': (61,6854), 'simulation': (39,14274), 'controls': (35,2100), 'completion': (40,4264), 'expansion': (44,2095), 'defaults': (45,2080), 'compatibility': (60,8311)
 }
 
 
@@ -59,7 +59,9 @@ def coverage(sp):
                      ('Panel_RE_Lag','panel_lag_re'),('Panel_RE_Error','panel_error_re_legacy'),
                      ('GM_KKP','panel_gm_error_re')]:
         if name=='Panel_RE_Error':
-            add(name,cmd,'Archived spectral replay. Portable optimum differs','expansion + parity')
+            add(name,cmd,'Bounded spectral fit and archived replay','compatibility + expansion')
+        elif name=='GM_KKP':
+            add(name,cmd,'Common and grouped coefficients','compatibility + parity')
         else:
             add(name,cmd,'Legacy comparison','parity')
     for name in ('OLS_Endog_Regimes','TSLS_Endog_Regimes','GM_Lag_Endog_Regimes'):
@@ -101,15 +103,15 @@ def verify(folder,origin):
             total=sum(len(data.get(k,{})) for k in ('metrics','iterated','synthetic'))
         else:
             total=len({k.rsplit('/',1)[0] for k in data['metrics']})
-        if name in ('parity','simulation','controls','completion','expansion','defaults'):
+        if name in ('parity','simulation','controls','completion','expansion','defaults','compatibility'):
             assert data['specs']==json.loads((HERE/f'spreg-{name}.json').read_bytes())['cases']
         actual=(total,count(data))
         assert actual==expected,(name,actual,expected)
         stats[name]=actual
     host=json.loads((folder/'hosts.json').read_bytes())
-    assert len(host['byCase'])==460 and host['checked']==sum(host['byCase'].values())
+    assert len(host['byCase'])==520 and host['checked']==sum(host['byCase'].values())
     assert all(v>0 for v in host['byCase'].values())
-    for group in ('simulation','controls','completion','expansion','defaults'):
+    for group in ('simulation','controls','completion','expansion','defaults','compatibility'):
         cases=json.loads((HERE/f'spreg-{group}.json').read_bytes())['cases']
         assert {group+'/'+key for key in cases}=={
             key for key in host['byCase'] if key.startswith(group+'/')}

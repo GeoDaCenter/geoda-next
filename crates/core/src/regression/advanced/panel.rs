@@ -8,8 +8,12 @@ use std::collections::{BTreeMap, BTreeSet};
 #[serde(deny_unknown_fields)]
 struct Options {
     time: String,
+    regimes: Option<String>,
     robust: Option<Robust>,
     legacy_state: Option<random::LegacyState>,
+    legacy_spectrum: Option<random::Spectrum>,
+    #[serde(default)]
+    legacy_profile: bool,
     #[serde(skip)]
     control: Controls,
     #[serde(default)]
@@ -262,7 +266,21 @@ pub(super) fn run(
     if model == "panel_re" && default_hausman && data.weights.is_some() {
         opts.hausman = true;
     }
-    if opts.legacy_state.is_some() && model != "panel_error_re_legacy" {
+    if [
+        opts.legacy_state.is_some(),
+        opts.legacy_spectrum.is_some(),
+        opts.legacy_profile,
+    ]
+    .into_iter()
+    .filter(|v| *v)
+    .count()
+        > 1
+    {
+        return Err("Choose one legacy RE solver or archive".into());
+    }
+    if (opts.legacy_profile || opts.legacy_state.is_some() || opts.legacy_spectrum.is_some())
+        && model != "panel_error_re_legacy"
+    {
         return Err("Archived spectral state requires Panel_RE_Error".into());
     }
     if x.iter()
@@ -340,6 +358,46 @@ pub(super) fn run(
     if names.iter().collect::<BTreeSet<_>>().len() != names.len() || names.iter().any(|v| v == y) {
         return Err("Ambiguous panel column names".into());
     }
+    // GM_KKP expands all regressors including the constant before spatial
+    // filtering. The variance components and lambda remain common to all groups.
+    let mut kkp = None;
+    if let Some(field) = &opts.regimes {
+        if model != "panel_gm_error_re"
+            || field == y
+            || x.contains(field)
+            || field == &opts.time
+            || opts.unit.as_ref() == Some(field)
+            || opts.time_effects
+            || lagged > 0
+            || opts.bsk.is_some()
+            || opts.spat_diag
+        {
+            return Err(
+                "KKP regimes require a separate group column and the original panel design".into(),
+            );
+        }
+        let groups = regimes::partition(ds, field)?;
+        let mut terms = vec!["CONSTANT".to_string()];
+        terms.append(&mut names);
+        let k = terms.len();
+        check_size(n, groups.len() * k)?;
+        let original = std::mem::take(&mut design);
+        for (label, rows) in &groups {
+            if rows.len() <= k {
+                return Err(format!("Insufficient KKP observations for {label}"));
+            }
+            for (term, column) in terms.iter().zip(&original) {
+                let mut values = vec![0.; n];
+                for &i in rows {
+                    values[i] = column[i];
+                }
+                design.push(values);
+                names.push(format!("{label}_{term}"));
+            }
+        }
+        let first = names.remove(0);
+        kkp = Some((field, groups, terms, first));
+    }
     let data = request::Prepared {
         design,
         k: names.len() + 1,
@@ -359,6 +417,22 @@ pub(super) fn run(
         original,
         graph.as_ref(),
     )?;
+    if let Some((field, groups, terms, first)) = kkp {
+        out["names"][0] = json!(first);
+        out["vm_names"][0] = json!(first);
+        out["regimes"] = json!(field);
+        out["solver"]["method"] = json!("GM_KKP");
+        out["groups"] = json!(groups
+            .iter()
+            .map(|(label, rows)| json!({"label":label,"n":rows.len()}))
+            .collect::<Vec<_>>());
+        let b: Vec<f64> = serde_json::from_value(out["beta"].clone()).map_err(|e| e.to_string())?;
+        let vm: Matrix = serde_json::from_value(out["vm"].clone()).map_err(|e| e.to_string())?;
+        let offsets = (0..groups.len())
+            .map(|i| i * terms.len())
+            .collect::<Vec<_>>();
+        out["diagnostics"] = contrasts(&b, &vm, &offsets, &terms)?;
+    }
     if model == "panel_pool" && opts.nonspat_diag == Some(true) {
         let fit = qr(&data.design, &data.outcome, Details::FitOnly)?;
         let mut tests = vec![jarque_bera(&fit.residual, (fit.sse / n as f64).sqrt())];
@@ -505,6 +579,8 @@ fn estimate(
                 opts.full_weights.unwrap_or(false),
                 control.epsilon,
                 opts.legacy_state.as_ref(),
+                opts.legacy_spectrum.as_ref(),
+                opts.legacy_profile,
             )?;
             out["panel"] = meta;
             out["links"] = json!(links);

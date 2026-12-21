@@ -7,13 +7,6 @@ type Update<const N: usize> = ([f64; N], [f64; N]);
 fn product<const N: usize>(a: [[f64; N]; N], x: [f64; N]) -> [f64; N] {
     a.map(|row| dot(&row, &x))
 }
-fn bound<const N: usize>(mut x: [f64; N]) -> [f64; N] {
-    x[0] = x[0].clamp(-0.99, 0.99);
-    for v in &mut x[1..] {
-        *v = v.max(0.);
-    }
-    x
-}
 fn advance<const N: usize>(x: [f64; N], d: [f64; N], t: f64) -> [f64; N] {
     std::array::from_fn(|i| x[i] + t * d[i])
 }
@@ -24,7 +17,12 @@ fn diff<const N: usize>(x: [f64; N], y: [f64; N]) -> [f64; N] {
 // Rebuild the tiny Hessian from the ten most recent curvature pairs.
 // Follow projected steepest descent to its first local minimum and
 // minimize the remaining free subproblem on that face.
-fn direction<const N: usize>(x: [f64; N], g: [f64; N], history: &[Update<N>]) -> [f64; N] {
+fn direction<const N: usize>(
+    x: [f64; N],
+    g: [f64; N],
+    history: &[Update<N>],
+    bound: impl Fn([f64; N]) -> [f64; N],
+) -> [f64; N] {
     let Some((s, y)) = history.last() else {
         return diff(bound(diff(x, g)), x);
     };
@@ -154,7 +152,11 @@ pub(super) fn solve(rows: Vec<[f64; 4]>) -> Result<f64, String> {
     solve_initial(rows).map(|v| v[0])
 }
 
-pub(in crate::regression) fn solve_initial(mut rows: Vec<[f64; 4]>) -> Result<[f64; 2], String> {
+pub(in crate::regression) fn solve_initial(rows: Vec<[f64; 4]>) -> Result<[f64; 2], String> {
+    solve_moments(rows, false)
+}
+
+pub(super) fn solve_moments(mut rows: Vec<[f64; 4]>, high_order: bool) -> Result<[f64; 2], String> {
     let variance = rows.len() == 3;
     // The unused variance slot of a two-equation system is padding.
     let scale = rows
@@ -171,27 +173,72 @@ pub(in crate::regression) fn solve_initial(mut rows: Vec<[f64; 4]>) -> Result<[f
     }
     let objective = |[l, s]: [f64; 2]| -> f64 {
         rows.iter()
-            .map(|r| (r[3] - (r[0] * l + r[1] * (l * l) + r[2] * s)).powi(2))
+            // Evaluate the quadratic by Horner's rule in the two-moment
+            // problem. Cancellation near the spatial boundary amplifies
+            // rounding in the numerical gradient and the covariance.
+            .map(|r| {
+                let estimate = if variance || !high_order {
+                    r[0] * l + r[1] * (l * l) + r[2] * s
+                } else {
+                    l * r[1].mul_add(l, r[0])
+                };
+                (r[3] - estimate).powi(2)
+            })
             .sum()
     };
     minimize([0., 1.], if variance { 2 } else { 1 }, objective)
 }
 
 pub(in crate::regression) fn minimize<const N: usize>(
-    mut x: [f64; N],
+    x: [f64; N],
     active: usize,
     objective: impl Fn([f64; N]) -> f64,
 ) -> Result<[f64; N], String> {
+    search(x, active, objective, false)
+}
+
+// Historical panel RE used a fully bounded search. A singular trial at
+// the spectral radius can cause SciPy to return the previous iterate.
+pub(in crate::regression) fn legacy_re(
+    objective: impl Fn([f64; 2]) -> f64,
+) -> Result<[f64; 2], String> {
+    search([0., 0.1], 2, objective, true)
+}
+
+fn search<const N: usize>(
+    mut x: [f64; N],
+    active: usize,
+    objective: impl Fn([f64; N]) -> f64,
+    legacy: bool,
+) -> Result<[f64; N], String> {
+    let radius: f64 = if legacy { 1. } else { 0.99 };
+    let ceiling = if legacy { 10000. } else { f64::INFINITY };
+    let bound = |mut x: [f64; N]| {
+        x[0] = x[0].clamp(-radius, radius);
+        for v in &mut x[1..] {
+            *v = v.clamp(0., ceiling);
+        }
+        x
+    };
     let eval = |x: [f64; N]| {
         let f = objective(x);
         let mut grad = [0.; N];
         for i in 0..active {
             let mut y = x;
-            y[i] += if i == 0 && x[i] + 1e-8 > 0.99 {
-                -1e-8
+            let (lo, hi) = if i == 0 {
+                (-radius, radius)
             } else {
-                1e-8
+                (0., ceiling)
             };
+            if legacy && x[i] > lo + 1e-5 && x[i] < hi - 1e-5 {
+                // Centered differences avoid cancellation in the concentrated SSE.
+                let mut z = x;
+                y[i] += 1e-5;
+                z[i] -= 1e-5;
+                grad[i] = (objective(y) - objective(z)) / (y[i] - z[i]);
+                continue;
+            }
+            y[i] += if x[i] + 1e-8 > hi { -1e-8 } else { 1e-8 };
             grad[i] = (objective(y) - f) / (y[i] - x[i]);
         }
         (f, grad)
@@ -205,21 +252,23 @@ pub(in crate::regression) fn minimize<const N: usize>(
         if diff(bound(diff(x, g)), x).iter().all(|v| v.abs() <= 1e-5) {
             return Ok(x);
         }
-        let d = direction(x, g, &history);
+        let d = direction(x, g, &history, bound);
         let initial = dot(&d, &g);
         if initial >= 0. {
             break;
         }
         let mut limit: f64 = if it == 0 { 1. } else { 1e10 };
         if d[0] != 0. {
-            limit = limit.min((0.99f64.copysign(d[0]) - x[0]) / d[0]);
+            limit = limit.min((radius.copysign(d[0]) - x[0]) / d[0]);
         }
         for i in 1..N {
             if d[i] < 0. {
                 limit = limit.min(-x[i] / d[i]);
+            } else if d[i] > 0. {
+                limit = limit.min((ceiling - x[i]) / d[i]);
             }
         }
-        let mut t = if active > 1 && it == 0 {
+        let mut t = if !legacy && active > 1 && it == 0 {
             (1. / norm(&d)).min(1.)
         } else {
             1.
@@ -233,8 +282,20 @@ pub(in crate::regression) fn minimize<const N: usize>(
         let mut accepted = None;
         for _ in 0..20 {
             t = t.min(limit);
-            let next = bound(advance(x, d, t));
+            let mut next = bound(advance(x, d, t));
+            // Subtracting and adding the bound can land one ulp inside it.
+            // Snap the active constraint before evaluating a singular Jacobian.
+            if legacy && (next[0].abs() - radius).abs() <= f64::EPSILON {
+                next[0] = radius.copysign(next[0]);
+            }
             let (value, grad) = eval(next);
+            if legacy && !value.is_finite() && next[0].abs() == radius {
+                if it > 0 {
+                    return Ok(x);
+                }
+                t *= 0.5;
+                continue;
+            }
             let slope = dot(&d, &grad);
             let cur = Point { t, f: value, slope };
             let decrease = value <= f + 1e-3 * t * initial;
@@ -283,5 +344,10 @@ pub(in crate::regression) fn minimize<const N: usize>(
         }
         (x, f, g) = (next, value, grad);
     }
-    Err("Spatial error moment optimization did not converge".into())
+    Err(if legacy {
+        "Legacy RE likelihood search did not converge"
+    } else {
+        "Spatial error moment optimization did not converge"
+    }
+    .into())
 }

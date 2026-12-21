@@ -454,6 +454,10 @@ pub(super) fn design(
     x: &[String],
     opts: &IvOptions,
 ) -> Result<Design, String> {
+    project(unprojected(ds, weights, method, y, x, opts)?, method, opts)
+}
+
+pub(super) fn project(raw: Design, method: IvMethod, opts: &IvOptions) -> Result<Design, String> {
     let Design {
         outcome,
         z,
@@ -462,7 +466,8 @@ pub(super) fn design(
         instruments,
         links,
         ..
-    } = unprojected(ds, weights, method, y, x, opts)?;
+    } = raw;
+    check_size(outcome.len(), z.len(), first.len())?;
     let n = outcome.len();
     let h = first.len();
     let p = z.len();
@@ -517,6 +522,19 @@ pub fn estimate_iv(
     x: &[String],
     opts: &IvOptions,
 ) -> Result<IvEstimates, String> {
+    let d = design(ds, weights, method, y, x, opts)?;
+    fit_projected(ds, weights, method, y, x, opts, d)
+}
+
+pub(super) fn fit_projected(
+    ds: &Dataset,
+    weights: Option<&Weights>,
+    method: IvMethod,
+    y: &str,
+    x: &[String],
+    opts: &IvOptions,
+    design: Design,
+) -> Result<IvEstimates, String> {
     if (opts.robust == Some(Robust::Hac)) != opts.kernel.is_some() {
         return Err("HAC requires a kernel. Other covariance options do not accept one".into());
     }
@@ -534,7 +552,7 @@ pub fn estimate_iv(
         mut diagnostics,
         mut warnings,
         first,
-    } = design(ds, weights, method, y, x, opts)?;
+    } = design;
     let n = outcome.len();
     let p = z.len();
     // Stage two uses projected Z for inference and observed Z for residuals.

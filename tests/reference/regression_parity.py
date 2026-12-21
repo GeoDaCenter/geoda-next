@@ -37,6 +37,7 @@ def cases(sp, path):
             else:
                 args.update(slx_lags=1)
                 if name=='slx':
+                    opts['regime_err_sep']=False
                     args.update(robust=None, nonspat_diag=False, spat_diag=False, regime_err_sep=False)
                 else:
                     args.update(epsilon=1e-10)

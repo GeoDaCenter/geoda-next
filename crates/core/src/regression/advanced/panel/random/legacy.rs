@@ -2,6 +2,8 @@
 //! graph, but the final regression subtracts the symmetric graph filter.
 //! Consequently the final fit depends on the actual eigenbasis, even its signs.
 use super::*;
+#[cfg(target_os = "macos")]
+mod accelerate;
 
 fn spectrum(a: &Matrix, state: Option<&LegacyState>) -> Result<(Vec<f64>, Matrix), String> {
     let n = a.len();
@@ -48,7 +50,12 @@ fn spectrum(a: &Matrix, state: Option<&LegacyState>) -> Result<(Vec<f64>, Matrix
         .unzip())
 }
 
-pub(super) fn estimate(s: &Sample, state: Option<&LegacyState>) -> Result<Estimate, String> {
+pub(super) fn estimate(
+    s: &Sample,
+    state: Option<&LegacyState>,
+    supplied: Option<&Spectrum>,
+    profile: bool,
+) -> Result<Estimate, String> {
     let n = s.units.keys.len();
     let t = s.panel.periods as f64;
     let nt = s.y.len() as f64;
@@ -59,7 +66,41 @@ pub(super) fn estimate(s: &Sample, state: Option<&LegacyState>) -> Result<Estima
         );
     }
     let a = symmetric(s.units);
-    let (eig, basis) = spectrum(&a, state)?;
+    // A graph-only decomposition has no information about Y, X or the fit.
+    // Preserve the signed eigenvectors and endpoint rounding of the original
+    // LAPACK implementation. Both influence this retired estimator.
+    #[cfg(target_os = "macos")]
+    let native = if !profile && state.is_none() && supplied.is_none() {
+        accelerate::decompose(s.units)
+    } else {
+        None
+    };
+    #[cfg(not(target_os = "macos"))]
+    let native: Option<Spectrum> = None;
+    let spectral = if profile {
+        None
+    } else {
+        supplied.or(native.as_ref())
+    };
+    let (eig, basis) = if let Some(spec) = spectral {
+        let check = LegacyState {
+            lambda: 0.,
+            phi: 0.,
+            eigenvectors: spec.eigenvectors.clone(),
+        };
+        let (values, basis) = spectrum(&a, Some(&check))?;
+        if spec.eigenvalues.len() != n
+            || values
+                .iter()
+                .zip(&spec.eigenvalues)
+                .any(|(p, q)| (p - q).abs() > 1e-12)
+        {
+            return Err("Legacy spectrum does not match panel weights".into());
+        }
+        (values, basis)
+    } else {
+        spectrum(&a, state)?
+    };
     let mut terms = vec![];
     for col in s.x.iter().map(Vec::as_slice).chain([s.y]) {
         let means = s.panel.means(col);
@@ -97,7 +138,14 @@ pub(super) fn estimate(s: &Sample, state: Option<&LegacyState>) -> Result<Estima
     };
     let objective = |l: f64, p: f64| {
         let (_, u) = fit(l, p, false)?;
-        let jac = eig
+        // Use the LAPACK endpoint rounding only for the singular trial.
+        // Fitted values, likelihood and replay use identical Rayleigh quotients.
+        let trial = if l.abs() == 1. {
+            spectral.map_or(&eig, |s| &s.eigenvalues)
+        } else {
+            &eig
+        };
+        let jac = trial
             .iter()
             .map(|e| {
                 let a = 1. - l * e;
@@ -108,6 +156,27 @@ pub(super) fn estimate(s: &Sample, state: Option<&LegacyState>) -> Result<Estima
     };
     let (l, p) = if let Some(s) = state {
         (s.lambda, s.phi)
+    } else if let Some(spec) = spectral {
+        let search = gmm::optimize::legacy_re(|[l, p]| {
+            if spec.eigenvalues.iter().any(|e| 1. - l * e <= 0.) {
+                return f64::INFINITY;
+            }
+            objective(l, p).map_or(f64::INFINITY, |(ll, _)| -ll)
+        });
+        if native.is_some() && search.as_ref().map_or(true, |v| v[0].abs() >= 1.) {
+            // A new system LAPACK must not remove the portable fit on graphs
+            // where the historical line search has no usable interior step.
+            let mut fit = estimate(s, None, None, true)?;
+            fit.extra["warnings"].as_array_mut().unwrap().push(json!(
+                "Legacy bounded search failed. Used the portable profile fit."
+            ));
+            return Ok(fit);
+        }
+        let [l, p] = search?;
+        if l.abs() >= 1. {
+            return Err("Legacy RE fit stopped on a singular boundary".into());
+        }
+        (l, p)
     } else {
         // Profile log(1+phi), explicitly comparing the zero variance boundary.
         let profile = |l| {
@@ -166,13 +235,18 @@ pub(super) fn estimate(s: &Sample, state: Option<&LegacyState>) -> Result<Estima
         v.extend_from_slice(&row[..2]);
         vm.push(v);
     }
-    let extra = json!({"solver":{"method":"Panel_RE_Error","archived":state.is_some(),"phi":p},
+    let mut extra = json!({"solver":{"method":"Panel_RE_Error","archived":state.is_some(),"spectral_search":spectral.is_some(),"phi":p},
     "legacy_state":{"lambda":l,"phi":p,"eigenvectors":basis},
     "loglik":ll,"e_filtered":u,"warnings":[if state.is_some(){
         "Replayed archived optimizer and spectral basis. Refit without legacy_state after changing the data."
+    }else if spectral.is_some(){
+        "Legacy bounded optimizer. A singular trial can stop the search before the likelihood maximum. Use ML_ErrorRE for new studies."
     }else{
         "Portable profile fit. Historical SciPy stopping points and eigenvector orientations can differ."
     }]});
+    if let Some(spec) = spectral {
+        extra["legacy_spectrum"] = json!({"eigenvalues":spec.eigenvalues,"eigenvectors":basis});
+    }
     Ok(Estimate {
         beta,
         vm,

@@ -94,9 +94,6 @@ pub(super) fn run(
     if mixed && matches!(model, "slx" | "sdm" | "sdem" | "gm_sdm") && w.is_none() {
         return Err("Spatially lagged covariates require weights".into());
     }
-    if !mixed && matches!(model, "sdm" | "sdem" | "gm_sdm") {
-        return Err("Select joint regimes for a Durbin model".into());
-    }
     if y == field || x.iter().any(|v| v == field) {
         return Err("Exclude the regime field from the response and predictors".into());
     }
@@ -138,13 +135,26 @@ pub(super) fn run(
             _ => return Err("Choose one or many intercepts".into()),
         };
         if separate {
-            let count = x.len() + opts["yend"].as_array().map_or(0, Vec::len);
+            let mut count = x.len() + opts["yend"].as_array().map_or(0, Vec::len);
+            if model == "gm_sdm"
+                || model == "gm_lag"
+                    && (opts.get("slx_lags").is_some() || opts.get("slx_vars").is_some())
+            {
+                let order = opts["slx_lags"].as_u64().unwrap_or(1).min(8) as usize;
+                count += order
+                    * opts["slx_vars"]
+                        .as_array()
+                        .map_or(x.len(), |mask| mask.iter().filter(|v| **v == true).count());
+            }
             if !varying
                 || args
                     .cols2regi
                     .is_some_and(|m| m.len() != count || m.contains(&false))
             {
                 return Err("Separate GMM requires all coefficients to vary".into());
+            }
+            if options["robust"] == "classic" {
+                options.as_object_mut().unwrap().remove("robust");
             }
             return run(ds, w, model, y, x, field, &options);
         }
@@ -187,6 +197,9 @@ pub(super) fn run(
     if mixed {
         return shared(ds, w, model, y, x, field, &groups, opts);
     }
+    // spreg constructs WX (also Wy and instruments for GM-SDM) on the
+    // original graph. Only the spatial filter and predictions use subgraphs.
+    let durbin = durbin::Split::prepare(ds, w, model, y, x, opts)?;
     let slx = if model == "slx" {
         let options = serde_json::from_value(opts.clone()).map_err(|e| e.to_string())?;
         Some(extensions::slx_design(
@@ -268,8 +281,29 @@ pub(super) fn run(
             for &i in rows {
                 inv[i] = usize::MAX;
             }
-            let r = fit_with_options(&sub, graph.as_ref(), model, y, x, opts)
-                .map_err(|e| format!("Regime {key}: {e}"))?;
+            let r = if let Some(full) = &durbin {
+                durbin::fit_split(&sub, graph.as_ref(), model, y, x, opts, Some((full, rows)))
+            } else if model == "ols"
+                && graph
+                    .as_ref()
+                    .is_some_and(|w| w.neighbors.iter().any(Vec::is_empty))
+                && opts["spat_diag"] != true
+                && opts["moran"] != true
+            {
+                let mut fit = fit_with_options(&sub, None, model, y, x, opts)?;
+                if fit["warnings"].is_null() {
+                    fit["warnings"] = json!([]);
+                }
+                if let Some(v) = fit["warnings"].as_array_mut() {
+                    v.push(json!(
+                        "Skipped spatial diagnostics for isolated observations."
+                    ));
+                }
+                Ok(fit)
+            } else {
+                fit_with_options(&sub, graph.as_ref(), model, y, x, opts)
+            }
+            .map_err(|e| format!("Regime {key}: {e}"))?;
             let vm = covariance(&sub, graph.as_ref(), model, x, &r)?;
             (r, vm)
         };
@@ -481,15 +515,43 @@ fn shared(
     if kr == 0 {
         return Err("At least one term must vary by regime".into());
     }
-    let sep = args
-        .regime_err_sep
-        .unwrap_or(original == "ols" && kr < mask.len());
+    let sep = args.regime_err_sep.unwrap_or(
+        model == "ols"
+            && inference
+                .as_ref()
+                .is_some_and(|i| i.robust != Some(Robust::Hac)),
+    );
+    // Fully varying OLS uses group-specific residual degrees of freedom.
+    // The pooled weighted fit below is only needed for shared coefficients.
+    if model == "ols"
+        && sep
+        && kr == mask.len()
+        && inference.as_ref().unwrap().robust.is_none()
+        && opts.as_object().unwrap().keys().all(|k| {
+            matches!(
+                k.as_str(),
+                "cols2regi" | "constant_regi" | "regime_err_sep" | "slx_lags" | "slx_vars"
+            )
+        })
+    {
+        let mut separate = opts.clone();
+        separate
+            .as_object_mut()
+            .unwrap()
+            .retain(|k, _| k.starts_with("slx_"));
+        return run(
+            ds,
+            w,
+            if slx.is_some() { "slx" } else { "ols" },
+            y,
+            x,
+            field,
+            &separate,
+        );
+    }
     if args.regime_lag_sep == Some(true) || sep && model == "error" {
         if kr != mask.len() {
             return Err("Independent spatial equations require all coefficients to vary".into());
-        }
-        if slx.is_some() {
-            return Err("Joint Durbin requires one spatial parameter".into());
         }
         let mut separate = opts.clone();
         separate.as_object_mut().unwrap().retain(|k, _| {
@@ -498,7 +560,7 @@ fn shared(
                 "cols2regi" | "constant_regi" | "regime_lag_sep" | "regime_err_sep"
             )
         });
-        return run(ds, w, model, y, x, field, &separate);
+        return run(ds, w, original, y, x, field, &separate);
     }
 
     let n = d.n;
@@ -587,7 +649,18 @@ fn shared(
             } else {
                 n
             } as f64;
-        let vm = inference.covariance(ds, &design, &e, ls.inverse, sig)?;
+        let mut vm = inference.covariance(ds, &design, &e, ls.inverse, sig)?;
+        // Without shared columns the Gram matrix is block diagonal.
+        // Only HAC can couple observations in distinct groups.
+        if kr == mask.len() && inference.robust != Some(Robust::Hac) {
+            for (i, row) in vm.iter_mut().enumerate() {
+                for (j, value) in row.iter_mut().enumerate() {
+                    if i / kr != j / kr {
+                        *value = 0.;
+                    }
+                }
+            }
+        }
         (ls.beta, vm, f, u, sig)
     } else {
         let w = w.ok_or("Missing spatial weights")?;

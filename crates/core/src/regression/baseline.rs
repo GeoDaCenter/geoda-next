@@ -1152,6 +1152,7 @@ pub fn completion() {
         (fixture!("spreg-completion.json"), 40, 4264),
         (fixture!("spreg-expansion.json"), 44, 2095),
         (fixture!("spreg-defaults.json"), 45, 2080),
+        (fixture!("spreg-compatibility.json"), 60, 8311),
     ] {
         let suite: Value = serde_json::from_slice(bytes).unwrap();
         let limits: Value = serde_json::from_slice(fixture!("regression-tolerances.json")).unwrap();
@@ -1303,6 +1304,40 @@ fn expanded_regression_guards() {
     s["options"]["legacy_state"]["eigenvectors"][0][0] = json!(2.);
     assert!(Spec::parse(s.clone()).unwrap().run(&panel, None).is_err());
     s["options"].as_object_mut().unwrap().remove("legacy_state");
+    let fresh = Spec::parse(s.clone()).unwrap().run(&panel, None).unwrap();
+    assert_eq!(fresh["solver"]["archived"], false);
+    if fresh["solver"]["spectral_search"] == true {
+        // A repeated eigenspace may be rotated by LAPACK on another CPU.
+        // Refit from the local graph alone, then independently check the
+        // reference graph below. Neither input includes the optimizer state.
+        let mut local = s.clone();
+        local["options"]["legacy_spectrum"] = fresh["legacy_spectrum"].clone();
+        let local = Spec::parse(local).unwrap().run(&panel, None).unwrap();
+        for field in ["beta", "vm", "se", "loglik", "residuals", "e_filtered"] {
+            assert_eq!(fresh[field], local[field], "{field}");
+        }
+    }
+    let compat: Value = serde_json::from_slice(fixture!("spreg-compatibility.json")).unwrap();
+    let mut spectral = compat["cases"]["panel_spectrum"]["spec"].clone();
+    assert!(spectral["options"].get("legacy_state").is_none());
+    let fit = Spec::parse(spectral.clone())
+        .unwrap()
+        .run(&panel, None)
+        .unwrap();
+    assert_eq!(fit["solver"]["archived"], false);
+    assert_eq!(fit["solver"]["spectral_search"], true);
+    for field in ["beta", "vm", "se", "loglik", "residuals", "e_filtered"] {
+        compare_numbers(
+            field,
+            &fit[field],
+            &suite["expected"]["panel_archive"][field],
+            1e-7,
+            1e-6,
+        );
+    }
+    spectral["options"]["legacy_spectrum"]["eigenvalues"][0] = json!(0.25);
+    assert!(Spec::parse(spectral).unwrap().run(&panel, None).is_err());
+    s["options"]["legacy_profile"] = json!(true);
     let portable = Spec::parse(s).unwrap().run(&panel, None).unwrap();
     assert_eq!(portable["solver"]["archived"], false);
     let mut replay = recipe("panel_archive");
@@ -1318,4 +1353,55 @@ fn expanded_regression_guards() {
                 .as_f64()
                 .unwrap()
     );
+}
+
+#[test]
+fn split_durbin_and_system_guards() {
+    let grid = Dataset::from_geojson(fixture!("phase5-grid.geojson")).unwrap();
+    let panel = Dataset::from_geojson(fixture!("phase5-panel.geojson")).unwrap();
+    let cases: Value = serde_json::from_slice(fixture!("spreg-compatibility.json")).unwrap();
+    let recipe = |id: &str| cases["cases"][id]["spec"].clone();
+    let run = |spec: Value| Spec::parse(spec)?.run(&grid, None);
+    for name in ["sdm_split", "sdem_split", "gm_sdm_split"] {
+        let mut spec = recipe(name);
+        spec["options"]["constant_regi"] = json!("one");
+        assert!(run(spec).is_err());
+        let result = run(recipe(name)).unwrap();
+        assert_eq!(result["groups"].as_array().unwrap().len(), 2);
+        assert_eq!(result["beta"].as_array().unwrap().len(), 12);
+    }
+    for name in ["gm_combo_bound_None", "gm_combo_hom_bound_None"] {
+        let mut spec = recipe(name);
+        let result = run(spec.clone()).unwrap();
+        assert_eq!(result["solver"]["reduced_available"], false);
+        assert!(result.get("impacts").is_none());
+        assert!(result["pr2_e"].is_null());
+        assert!(!result["warnings"].as_array().unwrap().is_empty());
+        spec["options"]["hard_bound"] = json!(true);
+        assert!(run(spec).unwrap_err().contains("|rho|"));
+    }
+    let capped = run(recipe("het_2")).unwrap();
+    assert_eq!(capped["solver"]["iterations"], 2);
+    assert!(capped["warnings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|v| v.as_str().unwrap().contains("Iteration limit")));
+    for name in ["sur", "sur_error_ml"] {
+        let fit = run(recipe(&format!("{name}_diag_False"))).unwrap();
+        assert!(fit["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|v| v["id"] != "lmtest" && v["id"] != "lrtest"));
+    }
+    let mut kkp = recipe("panel_kkp_True");
+    kkp["model"] = json!("GM_KKP");
+    let fit = Spec::parse(kkp.clone()).unwrap().run(&panel, None).unwrap();
+    assert_eq!(fit["vm_names"].as_array().unwrap().len(), 6);
+    assert!(fit["se"].as_array().unwrap()[6..]
+        .iter()
+        .all(Value::is_null));
+    kkp["options"]["regimes"] = json!("unit");
+    assert!(Spec::parse(kkp).unwrap().run(&panel, None).is_err());
 }
