@@ -142,7 +142,7 @@ function Toolbar() {
                 onSelect={(legend,rank) => window.geo.theme(s.epoch, {...s.theme, legend, rank, base: s.selectionRev})} />
             </Layers>
           )}
-          <OnlineMap project={s.project} epoch={s.epoch}/>
+          <OnlineMap viewport={s.mapViewport} project={s.project} epoch={s.epoch}/>
           {!s.showLayers && <ThemeControls theme={s.theme} onChange={settings=>window.geo.theme(s.epoch, settings)}/>}
           <MapImage33 key={s.epoch} epoch={s.epoch} request={()=>window.geo.mapImage(s.epoch)}/>
           {!s.showLayers && <Legend theme={s.theme} selected={s.legendCounts}

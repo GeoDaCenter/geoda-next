@@ -216,7 +216,7 @@ fn host_metal_layer(window: &Window) {
 
 // Projects store the map center in common dataset coordinates. Recompute
 // the per-window pan in logical pixels after resize, reload or device recovery.
-fn project_layout(data: &Data, kind: Kind, size: [f32; 2]) -> Layout {
+pub(crate) fn project_layout(data: &Data, kind: Kind, size: [f32; 2]) -> Layout {
     let [cx, cy, zoom] = data.camera;
     let margin = Base::map_margin(kind, size, data);
     let top = crate::map_bar::height(kind);
@@ -232,13 +232,12 @@ fn project_layout(data: &Data, kind: Kind, size: [f32; 2]) -> Layout {
 
 // Keep the map position under the cursor fixed unless it would pan beyond
 // the limits of the common extent.
-pub fn zoom_camera(mut camera: [f32; 3], layout: Layout, cursor: [f32; 2], dy: f32) -> [f32; 3] {
+pub fn zoom_camera(mut camera: [f32; 3], layout: Layout, cursor: [f32; 2], dy: f32, bounds: [[f32;2];2]) -> [f32; 3] {
     let old = camera[2];
     let z = (old * (dy * 0.006).exp()).clamp(1., 24.);
-    let half = 0.5 / z;
     for j in 0..2 {
         let p = (cursor[j] - layout.origin[j]) / layout.scale[j] - camera[j];
-        camera[j] = (camera[j] + p * (1. - old / z)).clamp(half, 1. - half);
+        camera[j] = (camera[j] + p * (1. - old / z)).clamp(bounds[j][0], bounds[j][1]);
     }
     camera[2] = z;
     camera
@@ -319,6 +318,21 @@ impl View {
             config.usage |= g::TextureUsages::COPY_SRC;
         }
         self.surface.configure(&gpu.device, &config);
+        self.paint_layers(gpu, data, base);
+    }
+
+    // Coalesce pointer events into one camera update per native redraw.
+    // Moving the camera does not resize or reconfigure the Metal surface.
+    pub fn preview_pan(&mut self, gpu: &Gpu, data: &Data, base: &Base) {
+        self.retained = None;
+        self.stencil = None;
+        self.layout = project_layout(data, self.kind, self.layout.size);
+        self.scene.apply(self.kind, &mut self.layout);
+        self.paint_layers(gpu, data, base);
+    }
+
+    fn paint_layers(&mut self, gpu: &Gpu, data: &Data, base: &Base) {
+        let dpi = self.window.scale_factor() as f32;
         let mut pix = base.scene_image(self.kind, self.layout, dpi, self.layer, data, &self.scene);
         let upper = if self.kind.is_map() && self.kind.is_spatial() {
             base.legend(self.kind, self.layout, dpi, data)
@@ -1286,16 +1300,16 @@ mod tests {
         }
     }
     #[test]
-    fn zoom_clamps_to_extent_and_fit_recenters() {
+    fn zoom_keeps_the_cursor_anchor_in_the_map_margin() {
         let layout = Layout {
             size: [100., 100.],
             origin: [10., 10.],
             scale: [80., 80.],
         };
         let fit = [0.5, 0.5, 1.];
-        let c = zoom_camera(fit, layout, [0., 100.], 100.);
-        assert_eq!([c[0], c[1]], [0.5 / c[2], 1. - 0.5 / c[2]]);
-        assert_eq!(zoom_camera(c, layout, [0., 100.], -200.), fit);
+        let c = zoom_camera(fit, layout, [0., 100.], 100., [[0.,1.];2]);
+        let offset = 0.625 * (1. - 1. / c[2]);
+        assert_eq!([c[0], c[1]], [0.5 - offset, 0.5 + offset]);
     }
 
     #[test]
@@ -1310,7 +1324,7 @@ mod tests {
             let anchor = [0.31, 0.66];
             let cursor = l.point(anchor);
             let scatter = project_layout(&d, Kind::Scatter, size);
-            d.camera = zoom_camera(d.camera, l, cursor, 42.);
+            d.camera = zoom_camera(d.camera, l, cursor, 42., d.camera_bounds());
             let zoomed = project_layout(&d, Kind::Map, size);
             for i in 0..2 {
                 let top=if i==1 {crate::map_bar::height(Kind::Map)}else{0.};

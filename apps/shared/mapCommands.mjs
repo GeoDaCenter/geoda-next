@@ -17,7 +17,7 @@ export const mapTools=[
     source:choice(...sources),online:boolean,transparency:{type:'integer',minimum:0,maximum:100},
     labels:boolean,rivers:boolean,monochrome:boolean
   },['source']),
-  tool('view','Set the active tool, fit the extent or set camera [normalized x, normalized y, zoom 1..24].',{
+  tool('view','Set the active tool, fit the extent or set camera [x, y, zoom 1..24]. The data spans 0..1. See cameraBounds for the world limits on each axis.',{
     tool:choice('select','pan','zoomIn','zoomOut'),fit:boolean,
     camera:{type:'array',items:{type:'number'},minItems:3,maxItems:3}
   }),
@@ -26,11 +26,15 @@ export const mapTools=[
   },['index'])
 ];
 export const allTools=[...mapTools,...workspaceTools];
+export function clampCenter(project,axis,value){
+  const [lo,hi]=project.cameraBounds?.[axis]??[0,1];
+  return Math.max(lo,Math.min(hi,value));
+}
 export function mapState({project:p,theme:t,epoch,tiles}){
   const ids=coloredClasses(t);
   return {epoch,field:t.field,method:t.method,classes:ids.length,colors:ids.map(i=>t.legend[i].color),
     palettes:Object.keys(presets),sources:sources.filter(s=>s!=='maplibre'||(p.mapLibreCoverage??p.coverage)),
-    tool:p.mapTool||'select',camera:p.camera,tiles:p.background&&p.mapExtent?tiles||'loading':undefined,
+    tool:p.mapTool||'select',camera:p.camera,cameraBounds:p.cameraBounds,tiles:p.background&&p.mapExtent?tiles||'loading':undefined,
     basemap:p.background&&p.coverage?p.baseMap||{source:'maplibre'}:{source:'none'},
     layers:p.layers.map(({name,active,visible,opacity},index)=>({index,name,active,visible,opacity}))};
 }
@@ -61,7 +65,7 @@ export function mapCommand(name,args,state){
       if(tool)return edit('maptool',tool);
       if(fit)return edit('camera',[.5,.5,1]);
       const [x,y,z]=camera;
-      if(z<1||z>24||[x,y].some(n=>n<.5/z||n>1-.5/z))throw Error('Camera outside map extent');
+      if(z<1||z>24||[x,y].some((n,i)=>n!==(clampCenter(p,i,n))))throw Error('Camera outside map extent');
       return edit('camera',camera);
     }
     case 'geoda_map_layer':{

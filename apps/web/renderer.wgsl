@@ -110,7 +110,7 @@ override pointLayer: u32 = 0u;
   let show = all(xy >= vec2f(0.));
   let uv = vec2f(f32((i << 1u) & 2u), f32(i & 2u)) - 1.;
   let radius = (select(1.65, 4., n < 1000u) + select(0., 1.25, chosen)) * v.dpi;
-  let projected = select(xy, (xy - v.center) * v.zoom + vec2f(.5), is_map());
+  let projected = select(xy, (xy - v.center) * v.zoom * v.counts[2].zw + vec2f(.5), is_map());
   let p = v.origin + projected * v.size + uv * radius;
   let pos = p / v.canvas * vec2f(2., -2.) + vec2f(-1., 1.);
   var color=tint(slot, chosen);
@@ -125,5 +125,5 @@ override pointLayer: u32 = 0u;
   return vec4f(p.color * alpha, alpha) * v.opacity;
 }
 
-fn association_pixels(p:vec2f) -> vec2f {return v.origin + ((p-v.center)*v.zoom+vec2f(.5))*v.size;}
+fn association_pixels(p:vec2f) -> vec2f {return v.origin + ((p-v.center)*v.zoom*v.counts[2].zw+vec2f(.5))*v.size;}
 fn association_surface() -> vec2f {return v.canvas;}

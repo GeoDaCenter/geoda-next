@@ -448,8 +448,12 @@ test('Only current configuration reports can acknowledge a target',()=>{
 const cmd=(name,args)=>mapCommand('geoda_map_'+name,args,state);
 test('Map tools validate edits before submitting any mutation',()=>{
   assert.equal(new Set(mapTools.map(t=>t.name)).size,5);
+  assert.deepEqual(cmd('view',{camera:[.3,.6,1]}).value,[.3,.6,1]);
+  const world={...state,project:{...state.project,cameraBounds:[[-2,3],[-1,4]]}};
+  assert.deepEqual(mapCommand('geoda_map_view',{camera:[-1,.5,1]},world).value,[-1,.5,1]);
+  assert.throws(()=>mapCommand('geoda_map_view',{camera:[-3,.5,1]},world));
   for(const pair of [
-    ['view',{camera:[0,0,1]}],['view',{camera:[.5,.5,25]}],['view',{tool:'pan',fit:true}],
+    ['view',{camera:[-0.1,0,1]}],['view',{camera:[.5,.5,25]}],['view',{tool:'pan',fit:true}],
     ['layer',{index:1,visible:true}],['layer',{index:0,opacity:-1}],
     ['basemap',{source:'maplibre'}],['basemap',{source:'dark'}],
     ['basemap',{source:'atlas',url:'https://invalid/'}],['basemap',{source:'earth',transparency:101}],

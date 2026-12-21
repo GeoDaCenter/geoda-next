@@ -280,6 +280,10 @@ impl App {
             "analysisId":d.analysis.as_ref().map(|a|a.id()),"hasAnalysis":d.analysis.is_some(),
             "undo":d.table.store.can_undo(),"project":d.metadata(),"name":d.name,"x":d.theme.x,"y":d.theme.y,"theme":d.theme.metadata()});
         if d.base_style.is_some_and(|s|s.source.online()) && d.basemap() {
+            if let Some(view) = self.views.iter().find(|v| v.kind == Kind::Map) {
+                let [w,h] = view.layout.size;
+                stats["mapViewport"] = json!([w,h,view.layout.scale[0]/d.camera[2]]);
+            }
             stats["tiles"]=json!(if self.base.has_frame(d.camera) {"ready"}else{"offline"});
         }
         if let Some(slots)=d.neighbor_slots() {
@@ -674,6 +678,11 @@ impl ApplicationHandler<Event> for App {
         }
         match e {
             WindowEvent::RedrawRequested => {
+                if let Some(camera) = v.brush.pan {
+                    let saved = std::mem::replace(&mut self.data.camera, camera);
+                    v.preview_pan(&self.gpu, &self.data, &self.base);
+                    self.data.camera = saved;
+                }
                 self.gpu.render(
                     std::slice::from_mut(v),
                     &mut self.data,
@@ -684,7 +693,19 @@ impl ApplicationHandler<Event> for App {
             }
             WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => {
                 v.configure(&self.gpu, &self.data, &self.base);
-                v.window.request_redraw()
+                v.window.request_redraw();
+                if v.kind == Kind::Map && self.data.basemap() { self.notify(); }
+            }
+            WindowEvent::Focused(false) => v.brush.space = false,
+            WindowEvent::KeyboardInput { event, .. }
+                if v.kind.is_map() && event.logical_key == Key::Named(NamedKey::Space) =>
+            {
+                v.brush.space = event.state == ElementState::Pressed;
+                if v.brush.pan.is_none() {
+                    v.window.set_cursor(if v.brush.space || self.data.map_tool == geoda_plot_core::navigate33::MapTool::Pan {
+                        winit::window::CursorIcon::Grab
+                    } else { winit::window::CursorIcon::Default });
+                }
             }
             WindowEvent::ModifiersChanged(m) => self.mods = m.state(),
             WindowEvent::CursorMoved { position, .. } => {
@@ -694,6 +715,10 @@ impl ApplicationHandler<Event> for App {
                 v.window.set_cursor(if p.y<map_bar::height(v.kind) {
                     if map_bar::hit(v.cursor,&self.data).is_some() {winit::window::CursorIcon::Pointer}
                     else {winit::window::CursorIcon::Default}
+                } else if v.brush.pan.is_some() {
+                    winit::window::CursorIcon::Grabbing
+                } else if v.brush.space {
+                    winit::window::CursorIcon::Grab
                 } else if v.kind.is_map() && self.data.map_tool != MapTool::Select {
                     use winit::window::CursorIcon;
                     match self.data.map_tool {
@@ -751,7 +776,7 @@ impl ApplicationHandler<Event> for App {
                 if self.data.table.store.is_active() {
                     return;
                 }
-                let camera = gpu::zoom_camera(self.data.camera, v.layout, v.cursor, dy);
+                let camera = gpu::zoom_camera(self.data.camera, v.layout, v.cursor, dy, self.data.camera_bounds());
                 if camera != self.data.camera {
                     self.reset_brushes();
                     self.data.camera = camera;

@@ -260,15 +260,15 @@ impl Base {
         }
         self.text(&mut pix, labels, dpi);
         if k.is_map() && layer {
-            if let Some((camera,[x,y,dx,dy],frame))=&self.online {
-                if data.camera==*camera {
+            // Bounds are in world coordinates. Reproject the previous tiles
+            // while the new camera is in flight. set_map invalidates style changes.
+            if let Some((_,[x,y,dx,dy],frame))=&self.online {
                     let [u,v]=l.point([*x,*y]);
                     let sx=dpi*dx*l.scale[0]/frame.width() as f32;
                     let sy=dpi*dy*l.scale[1]/frame.height() as f32;
                     pix.draw_pixmap(0,0,frame.as_ref(),&tiny_skia::PixmapPaint{
                         quality:tiny_skia::FilterQuality::Bilinear,..Default::default()
                     },Transform::from_row(sx,0.,0.,sy,u*dpi,v*dpi),None);
-                }
             }
         }
         pix

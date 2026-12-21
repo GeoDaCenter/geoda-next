@@ -81,8 +81,7 @@ export function Layers({ children, project, theme, onTheme, onEdit, counts, neig
   const [cx, cy, z] = camera;
   const zoom = (factor) => {
     const next = Math.min(24, Math.max(1, z * factor));
-    const clamp = (v) => Math.max(0.5 / next, Math.min(1 - 0.5 / next, v));
-    change('camera', [clamp(cx), clamp(cy), next]);
+    change('camera', [cx, cy, next]);
   };
   const button = (id, text, label, disabled, click) => (
     <button

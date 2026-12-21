@@ -9,8 +9,10 @@ export function enableTiles(epoch){
   granted=epoch;
   window.dispatchEvent(new Event('geoda-tiles-enable'));
 }
-export function currentFrame(project){
-  return frame&&frame.key===keyFor(project)?frame:null;
+let frameId=0;
+const sourceFor=p=>p?.mapExtent&&p.background?JSON.stringify([p.mapExtent,p.baseMap]):'';
+export function currentFrame(project,preview=false){
+  return frame && (preview ? frame.source===sourceFor(project) : frame.key===keyFor(project)) ? frame : null;
 }
 const keyFor=p=>p?.mapExtent&&p.background?JSON.stringify([p.mapExtent,p.camera,p.baseMap]):'';
 function load(){
@@ -30,7 +32,7 @@ function load(){
   return engine;
 }
 
-export function OnlineMap({project,epoch,redraw,local}){
+export function OnlineMap({project,epoch,redraw,local,viewport}){
   const source=project?.baseMap?.source;
   // Independent map windows never read or publish the main map's frame.
   const allowed=local?local.allowed:granted===epoch;
@@ -42,6 +44,13 @@ export function OnlineMap({project,epoch,redraw,local}){
   const [problem,describe]=useState('');
   const ref=useRef(),camera=useRef(),render=useRef();
   const key=keyFor(project);
+  const [width,height,fitWidth]=viewport||[];
+  // Include a border for dragging. Respect the native PNG bridge's 3072px
+  // texture limit at pixelRatio 2, without changing the projection aspect.
+  const sized=!isolated && width>0 && height>0 && fitWidth>0;
+  const resolution=sized?Math.min(1,1536/(width*2),1536/(height*2)):1;
+  const frameWidth=sized?Math.ceil(width*2*resolution):window.geo?1200:600;
+  const frameHeight=sized?Math.ceil(height*2*resolution):600;
   render.current=redraw;
   const request=()=>retry(n=>n+1);
   useEffect(()=>{
@@ -59,14 +68,16 @@ export function OnlineMap({project,epoch,redraw,local}){
   },[]);
   useEffect(()=>{
     if(isolated)receive.current(null);
-    else if(frame){frame=null;render.current?.()}
+    else if(frame && (!allowed || !active || frame.epoch!==epoch || !currentFrame(project,true))){
+      frame=null;render.current?.();
+    }
     if(!active || !allowed){status('offline');return;}
     let canceled=false,map,timer;
     const [ox,oy,w,h]=project.mapExtent;
     const [u,v,z]=project.camera;
     const tau=2*Math.PI;
-    const span=Math.max(w,h)/z;
-    const zoom=Math.max(0,Math.min(18,Math.log2((window.geo?340:470)*tau/(512*span))));
+    const pixelsPerRadian=sized?fitWidth*resolution/w:(window.geo?340:470)/Math.max(w,h);
+    const zoom=Math.max(0,Math.min(18,Math.log2(pixelsPerRadian*z*tau/512)));
     const center=[(ox+w*u)*360/tau,Math.atan(Math.sinh(-oy-h*v))*360/tau];
     status('loading');
     function fallback(e){
@@ -93,6 +104,7 @@ export function OnlineMap({project,epoch,redraw,local}){
           camera.current=map;
         }else{
           map=camera.current;
+          map.resize();
           map.jumpTo({center,zoom});
         }
         map.on('error',failed);
@@ -123,7 +135,7 @@ export function OnlineMap({project,epoch,redraw,local}){
           window.geo.mapFrame(epoch,source,project.camera,bounds,bytes);
         }
         if(isolated)receive.current({key,bounds,url:image.toDataURL()});
-        else frame={key,bounds,image};
+        else frame={key,bounds,image,epoch,source:sourceFor(project),id:++frameId};
         status('ready');
         render.current?.();
       }catch(e){fallback(e)}
@@ -135,14 +147,14 @@ export function OnlineMap({project,epoch,redraw,local}){
       canceled=true;abort.abort();clearTimeout(start);clearTimeout(timer);
       map?.off('idle',finish);map?.off('error',failed);
     };
-  },[key,epoch,attempt,allowed,isolated]);
+  },[key,epoch,attempt,allowed,isolated,width,height,fitWidth]);
   useEffect(()=>()=>{camera.current?.remove();camera.current=null;},
     [active,epoch,source,project?.baseMap?.labels,project?.baseMap?.rivers,attempt]);
   if(!active)return null;
   return <>
-    <div ref={ref} aria-hidden="true" style={{position:'fixed',top:0,left:-2600,width:window.geo?1200:600,height:600,pointerEvents:'none',visibility:'hidden'}}/>
+    <div ref={ref} aria-hidden="true" style={{position:'fixed',top:0,left:-2600,width:frameWidth,height:frameHeight,pointerEvents:'none',visibility:'hidden'}}/>
     <div data-online-map={isolated?undefined:state} data-window-tiles={isolated?state:undefined} title={state==='fallback'?problem:''} data-source={source} style={{font:'11px system-ui',color:'#385266',padding:'3px 8px',background:'#f7fafc',WebkitAppRegion:'no-drag'}}>
-      {state==='ready'?'OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors':
+      {state==='ready'||(state==='loading'&&!isolated&&allowed&&currentFrame(project,true))?'OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors':
         state==='loading'?'Loading '+onlineThemes[source]+' · Natural Earth':<>
         Natural Earth · {state==='offline'?'online tiles paused':'tiles unavailable'}{' '}
         <button type="button" style={{display:'inline',padding:1,width:'auto',color:'#00686a'}} onClick={()=>local?(allowed?request():local.connect()):enableTiles(epoch)}>

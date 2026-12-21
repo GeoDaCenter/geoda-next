@@ -70,10 +70,6 @@ struct Saved {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     time: Option<crate::time20::Config>,
 }
-fn valid_camera([x, y, z]: [f32; 3]) -> bool {
-    (0.0..=1.0).contains(&x) && (0.0..=1.0).contains(&y) && (1.0..=24.0).contains(&z)
-}
-
 fn valid_name(name: &str) -> bool {
     !name.is_empty() && name.len() <= 1024 && !name.chars().any(char::is_control)
 }
@@ -341,7 +337,7 @@ impl Data {
                 layer
             })
             .collect();
-        let mut info=json!({"layers":layers,"background":self.background,"coverage":self.coverage(),"camera":self.camera});
+        let mut info=json!({"layers":layers,"background":self.background,"coverage":self.coverage(),"camera":self.camera,"cameraBounds":self.camera_bounds()});
         if self.layers.len() > 1 || self.layers[0].view_id != 0 {
             info["viewIds"] = json!(self.layers.iter().map(|l| l.view_id).collect::<Vec<_>>());
         }
@@ -552,7 +548,7 @@ impl Data {
             "background" => self.background = value.as_bool().ok_or("Expected basemap toggle")?,
             "camera" => {
                 let camera = serde_json::from_value(value).map_err(|_| "Invalid camera")?;
-                if !valid_camera(camera) {
+                if !self.valid_camera(camera) {
                     return Err("Invalid camera".into());
                 }
                 self.camera = camera;
@@ -649,7 +645,6 @@ impl Data {
                 }
             || p.active >= p.layers.len()
             || p.layers.len() > LIMIT
-            || !valid_camera(p.camera)
         {
             return Err("Invalid or unsupported project version, layers or camera".into());
         }
@@ -712,6 +707,9 @@ impl Data {
         for config in p.associations {d.install_association(config,false)?;}
         d.background = p.background;
         d.base_style = p.base_style.map(crate::tiles::BaseStyle::validate).transpose()?;
+        if !d.valid_camera(p.camera) {
+            return Err("Invalid camera".into());
+        }
         d.camera = p.camera;
         d.map_tool = p.map_tool.unwrap_or_default();
         Ok(d)

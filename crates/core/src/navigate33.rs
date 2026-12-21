@@ -23,6 +23,27 @@ pub struct Gesture {
 }
 
 impl Data {
+    /// Express Web Mercator's world edges in the project's normalized coordinates.
+    /// Share the same limits with both renderers, project loading and automation.
+    pub fn camera_bounds(&self) -> [[f32; 2]; 2] {
+        use std::f64::consts::PI;
+        std::array::from_fn(|axis| {
+            let origin = self.extent[axis];
+            let span = self.extent[axis + 2];
+            if self.table.dataset().epsg == 0 || !span.is_finite() || span <= 0. {
+                return [0., 1.];
+            }
+            let lo = ((-PI - origin) / span).min(0.) as f32;
+            let hi = ((PI - origin) / span).max(1.) as f32;
+            [lo, hi]
+        })
+    }
+
+    pub fn valid_camera(&self, [x, y, z]: [f32; 3]) -> bool {
+        let [[l, r], [t, b]] = self.camera_bounds();
+        (l..=r).contains(&x) && (t..=b).contains(&y) && (1.0..=24.0).contains(&z)
+    }
+
     pub fn navigate(&mut self, g: Gesture) -> Result<(), String> {
         if self.table.store.is_active()
             || g.tool != self.map_tool
@@ -46,8 +67,14 @@ impl Data {
             MapTool::Pan => [x - dx, y - dy, z],
         };
         let zoom = next.clamp(1., 24.);
-        let half = 0.5 / zoom;
-        self.camera = [cx.clamp(half, 1. - half), cy.clamp(half, 1. - half), zoom];
+        // Fit is an explicit action. A pan can reveal the area outside
+        // the data even when the scale is still 1:1.
+        self.camera = if g.tool == MapTool::ZoomOut && zoom == 1. {
+            [0.5, 0.5, 1.]
+        } else {
+            let [[l,r],[t,b]] = self.camera_bounds();
+            [cx.clamp(l, r), cy.clamp(t, b), zoom]
+        };
         Ok(())
     }
 }
@@ -82,11 +109,19 @@ mod tests {
         assert_eq!(d.camera, [0.625, 0.375, 2.]);
         g.b = [1., 0.];
         d.navigate(g).unwrap();
-        assert_eq!(d.camera, [0.25, 0.625, 2.]);
+        assert_eq!(d.camera, [-0.125, 0.625, 2.]);
+        let restored = Data::from_project(&d.save().unwrap()).unwrap();
+        assert_eq!(restored.camera, d.camera);
+        assert!(!restored.valid_camera([restored.camera_bounds()[0][0]-1., 0., 1.]));
         g.tool = MapTool::ZoomOut;
         d.map_tool = g.tool;
         d.navigate(g).unwrap();
         assert_eq!(d.camera, [0.5, 0.5, 1.]);
+        g.tool = MapTool::Pan;
+        d.map_tool = g.tool;
+        g.b = [0.375, 0.125];
+        d.navigate(g).unwrap();
+        assert_eq!(d.camera, [0.375, 0.625, 1.]);
         assert_eq!(d.table.store.bits(), mask);
         assert_eq!(d.table.store.revision(), rev);
     }

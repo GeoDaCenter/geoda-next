@@ -67,10 +67,11 @@ async function driveMap33(step,arg){
     el.scrollIntoView({block:'center'});
     await tick();
     const r=el.getBoundingClientRect();
+    const [fw,fh]=el.fit??[r.width,r.height];
     const [x,y,z]=JSON.parse(q('.map-tools').dataset.camera);
     for(const [type,[a,b]] of [['pointerdown',arg[0]],['pointermove',arg[1]],['pointerup',arg[1]]]){
       el.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerId:33,button:0,
-        clientX:r.left+r.width*(.5+(a-x)*z),clientY:r.top+r.height*(.5+(b-y)*z)}));
+        clientX:r.left+r.width/2+fw*(a-x)*z,clientY:r.top+r.height/2+fh*(b-y)*z}));
     }
     return;
   }
@@ -148,6 +149,14 @@ async function visitMap33(h){
   const legend=await ui('legend');
   const keys=await h.selected(6);
   await h.capture('mapLegend','toolbar');
+  // At 1x the map must still track the pointer without breaking linked keys.
+  await ui('tool','pan');
+  const drag=[[.5,.5],[.625,.375]];
+  if(h.mapGesture)await h.mapGesture(...drag);
+  else await ui('pointer',drag);
+  await ui('camera',[.375,.625,1]);
+  await ui('tool','fit');
+  await ui('camera',[.5,.5,1]);
   const cameras=[];
   for(const [tool,from,to,want] of [
       ['zoomIn',[.25,.25],[.75,.75],[.5,.5,2]],

@@ -5,10 +5,10 @@ import associationShader from '../shared/association18.wgsl';
 
 // Static vector content is redrawn only on project, camera or viewport changes.
 // Both the vector painter and the active polygon ID pass use physical pixels.
-function transform(width, height, [cx, cy, zoom]) {
+function transform(width, height, [cx, cy, zoom], [fitW,fitH]=[width,height]) {
   return {
-    x: (u) => ((u - cx) * zoom + 0.5) * width,
-    y: (v) => ((v - cy) * zoom + 0.5) * height,
+    x: (u) => (u - cx) * zoom * fitW + width / 2,
+    y: (v) => (v - cy) * zoom * fitH + height / 2,
   };
 }
 
@@ -137,7 +137,7 @@ function staticMap(scene, width, height, projection, dpi) {
   if (background && coverage && tiles) {
     below = surface();
     paintTiles(below, tiles, projection, dpi);
-    const online=currentFrame(project);
+    const online=currentFrame(project,true);
     if(online){
       const [x,y,w,h]=online.bounds;
       below.drawImage(online.image,projection.x(x),projection.y(y),projection.x(w)-projection.x(0),projection.y(h)-projection.y(0));
@@ -471,7 +471,7 @@ export async function createRenderer(canvas, onError = console.error) {
       map.height,
       dpi,
       ...camera,
-      scene.project?.background, currentFrame(scene.project)?.key,
+      map.fit, scene.project?.background, currentFrame(scene.project,true)?.id,
       JSON.stringify(scene.project?.baseMap),
       scene.theme?.mapStyle?.map_background,
       ...(scene.project?.layers.map((layer) =>
@@ -479,14 +479,14 @@ export async function createRenderer(canvas, onError = console.error) {
       ) ?? []),
     ].join(',');
     if (mapKey === key) return;
-    const projection = transform(map.width, map.height, camera);
+    const projection = transform(map.width, map.height, camera, map.fit);
     const layers = staticMap(scene, map.width, map.height, projection, dpi);
     below?.destroy();
     above?.destroy();
     below = layerTexture(layers.below);
     above = layerTexture(layers.above);
     hasAbove = !!layers.above;
-    const nextIdKey = scene.polygons.length ? [width, height, ...camera].join(',') : 'empty';
+    const nextIdKey = scene.polygons.length ? [width, height, map.fit, ...camera].join(',') : 'empty';
     if (nextIdKey !== idKey) {
       ids?.destroy();
       ids = device.createTexture({
@@ -634,7 +634,8 @@ export async function createRenderer(canvas, onError = console.error) {
     if (windows) rects = windows.map(w => w.rect);
     if (!width || !height) return;
     if (!rects.length || rects.length > 24) throw Error('Expected 1–24 viewports.');
-    const views = rects.map(({ x, y, width, height, kind }, i) => ({
+    const views = rects.map(({ x, y, width, height, kind, fit, clip }, i) => ({
+      fit, clip,
       kind: kind ?? i,
       x: Math.round(x),
       y: Math.round(y),
@@ -662,7 +663,7 @@ export async function createRenderer(canvas, onError = console.error) {
     const opacity = scene.project?.mapOpacity ?? (active ? (active.visible ? active.opacity : 0) : 1);
     const camera = scene.project?.camera ?? [0.5, 0.5, 1];
     const map = maps[0];
-    upload(scene, { width: Math.max(1, map?.width ?? 0), height: Math.max(1, map?.height ?? 0) }, camera);
+    upload(scene, { fit: map?.fit, width: Math.max(1, map?.width ?? 0), height: Math.max(1, map?.height ?? 0) }, camera);
     const selection = state.selected.length > 0;
     const association=state.association;
     if (association?.length) {
@@ -725,10 +726,13 @@ export async function createRenderer(canvas, onError = console.error) {
           continue;
         }
       }
-      const x = Math.max(0, v.x),
-        y = Math.max(0, v.y);
-      const w = Math.min(width, v.x + v.width) - x,
-        h = Math.min(height, v.y + v.height) - y;
+      // A shared raster is centered in each window. Its usable area
+      // stops at the individual viewport, including when a legend wraps.
+      const clip = v.clip ?? v;
+      const x = Math.max(0, clip.x),
+        y = Math.max(0, clip.y);
+      const w = Math.min(width, clip.x + clip.width) - x,
+        h = Math.min(height, clip.y + clip.height) - y;
       if (w <= 0 || h <= 0) {
         if (windows) throw Error('Detached view outside canvas');
         continue;
@@ -759,6 +763,9 @@ export async function createRenderer(canvas, onError = console.error) {
         ],
         (i * stride) / 4
       );
+      if (isMap(v.kind)) {
+        params.set(v.fit ? [v.fit[0]/v.width, v.fit[1]/v.height] : [1,1], (i*stride)/4+22);
+      }
       // As on Desktop, map outlines use the last four histogram slots.
       if(v.kind===0){
         const neighbors=scene.project?.neighbors;

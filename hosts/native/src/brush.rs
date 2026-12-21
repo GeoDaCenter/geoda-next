@@ -27,6 +27,8 @@ pub struct Brush {
     pub shape: BrushShape,
     retained: Option<Rect>,
     pub(super) navigation: Option<Rect>,
+    pub(super) pan: Option<[f32; 3]>,
+    pub(super) space: bool,
     drag: Option<Drag>,
 }
 
@@ -39,6 +41,7 @@ struct Drag {
 
 impl Brush {
     pub fn pixels(&self, layout: Layout) -> Option<Rect> {
+        if self.pan.is_some() { return None; }
         if let Some(rect)=self.navigation { return Some(rect); }
         if let Some(drag) = &self.drag {
             return drag.preview.or(drag.moving);
@@ -48,6 +51,8 @@ impl Brush {
 
     pub fn restored(mut self) -> Self {
         self.navigation = None;
+        self.pan = None;
+        self.space = false;
         self.drag = None;
         self
     }
@@ -143,6 +148,7 @@ impl App {
         debug_assert!(!self.data.table.store.is_active());
         for v in &mut self.views {
             v.brush.navigation = None;
+            v.brush.pan = None;
             v.brush.retained = None;
         }
     }
@@ -156,8 +162,13 @@ impl App {
             {
                 return false;
             }
-            if self.data.map_tool != MapTool::Select {
+            let pan = v.brush.space || self.data.map_tool == MapTool::Pan;
+            if pan || self.data.map_tool != MapTool::Select {
                 if self.data.table.store.is_active() {return false;}
+                if pan {
+                    v.brush.pan = Some(self.data.camera);
+                    v.window.set_cursor(winit::window::CursorIcon::Grabbing);
+                }
                 v.brush.retained=None;
                 v.brush.navigation=Some([v.cursor,v.cursor]);
                 return true;
@@ -176,6 +187,25 @@ impl App {
     pub(super) fn pointer(&mut self, i: usize, released: bool) {
         let v = &mut self.views[i];
         if let Some([press,_])=v.brush.navigation {
+            if v.brush.pan.is_some() {
+                let mut camera = self.data.camera;
+                let bounds = self.data.camera_bounds();
+                for j in 0..2 {
+                    camera[j] = (camera[j] - (v.cursor[j] - press[j]) / v.layout.scale[j]).clamp(bounds[j][0], bounds[j][1]);
+                }
+                if released {
+                    v.window.set_cursor(if v.brush.space || self.data.map_tool == MapTool::Pan {
+                        winit::window::CursorIcon::Grab
+                    } else { winit::window::CursorIcon::Default });
+                    self.data.camera = camera;
+                    self.reset_brushes();
+                    self.refresh_maps();
+                } else {
+                    v.brush.pan = Some(camera);
+                    v.window.request_redraw();
+                }
+                return;
+            }
             if !released {
                 v.brush.navigation=Some([press,v.cursor]);
                 v.window.request_redraw();
@@ -212,12 +242,22 @@ impl App {
     }
 
     pub(super) fn cancel(&mut self, i: usize) {
+        if self.views[i].brush.pan.take().is_some() {
+            self.views[i].brush.navigation = None;
+            self.views[i].preview_pan(&self.gpu, &self.data, &self.base);
+            self.views[i].window.request_redraw();
+            return;
+        }
         if self.views[i].brush.cancel(&mut self.data.table.store) {
             self.link();
         }
     }
 
     pub(super) fn dismiss(&mut self, i: usize) -> bool {
+        if self.views[i].brush.pan.is_some() {
+            self.cancel(i);
+            return true;
+        }
         let brush = &mut self.views[i].brush;
         if !brush.cancel(&mut self.data.table.store) && brush.retained.is_none() {
             return false;
@@ -307,6 +347,11 @@ impl App {
             let point = std::array::from_fn(|_| words.next().unwrap().parse().unwrap());
             let view = &mut self.views[i];
             view.cursor = view.layout.point(point);
+            if view.brush.pan.is_some() {
+                // Synthetic coordinates refer to the committed camera even
+                // if the last redraw already presented a translated preview.
+                view.cursor = crate::gpu::project_layout(&self.data, view.kind, view.layout.size).point(point);
+            }
         }
         let seq = self.seq;
         match phase {
@@ -374,6 +419,8 @@ mod tests {
             shape: BrushShape::Rectangle,
             retained: Some([[0.75, 0.5], [0.25, 0.25]]),
             navigation: None,
+            pan: None,
+            space: false,
             drag: None,
         }
     }

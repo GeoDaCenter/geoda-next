@@ -264,12 +264,20 @@ canvas {
   min-height: 0;
   flex: 1;
 }
+.plot.map[data-map-tool="zoomIn"] { cursor: zoom-in; }
+.plot.map[data-map-tool="zoomOut"] { cursor: zoom-out; }
+.plot.map[data-map-tool="pan"], .plot.map[data-space] { cursor: grab; }
+.plot.map[data-panning] { cursor: grabbing !important; }
 .map-window {
+  overflow: hidden;
   align-items: center;
   justify-content: center;
 }
 .plot.map {
   flex: none;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
   margin: 0;
 }
 #app .gda-layers {

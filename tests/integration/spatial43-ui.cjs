@@ -58,8 +58,9 @@ async function spatialRead43(kind,n){
 
 async function webGesture43(phase,[x,y]){
   const node=document.querySelector('.plot.map'),r=node.getBoundingClientRect();
+  const [w,h]=node.fit??[r.width,r.height];
   node.dispatchEvent(new PointerEvent('pointer'+phase,{pointerId:43,button:0,
-    buttons:phase==='up'?0:1,bubbles:true,clientX:r.left+x*r.width,clientY:r.top+y*r.height}));
+    buttons:phase==='up'?0:1,bubbles:true,clientX:r.left+r.width/2+(x-.5)*w,clientY:r.top+r.height/2+(y-.5)*h}));
   if(phase!=='up'&&!node.dataset.brushing)throw Error('Map did not capture pointer');
   if(phase==='up'&&!node.querySelector('.brush'))throw Error('Brush not retained');
 }

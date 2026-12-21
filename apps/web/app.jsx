@@ -5,7 +5,7 @@ import {OnlineMap,enableTiles,currentFrame} from '../shared/onlineMap.jsx';
 import {readLisaMap} from '../shared/lisa-image.mjs';
 import {readTablePreview} from '../shared/DataTools.mjs';
 import {workspaceCommand} from '../shared/workspaceCommands.mjs';
-import {mapCommand,mapState,registerWebMaps} from '../shared/mapCommands.mjs';
+import {clampCenter,mapCommand,mapState,registerWebMaps} from '../shared/mapCommands.mjs';
 import fileTypes from '../shared/formats82.cjs';
 import { arm, advance, inside, outline } from '../shared/rectangle.mjs';
 import { calculatorSpec } from '../shared/rates19.cjs';
@@ -74,6 +74,10 @@ function Workspace({ core, initial, ready, initialViews }) {
     gpu = useRef(),
     boxes = useRef([]),
     gesture = useRef(),
+    panCamera = useRef(),
+    panFrame = useRef(),
+    space = useRef(false),
+    viewportKey = useRef(),
     latest = useRef(data);
   const [online, setOnline] = useState(false);
   const [attempt, retry] = useState(0);
@@ -389,6 +393,7 @@ function Workspace({ core, initial, ready, initialViews }) {
     return () => core.onFailure(null);
   }, [core]);
 
+  const [mapViewport,setMapViewport] = useState(null);
   function draw() {
     const el = canvas.current;
     if (!el || !gpu.current || document.hidden) return;
@@ -409,9 +414,22 @@ function Workspace({ core, initial, ready, initialViews }) {
         return Math.min((cell.clientWidth - 34) / dx, (cell.clientHeight - 24) / dy);
       })
     );
+    const fit = [Math.max(1, dx * scale), Math.max(1, dy * scale)];
+    const scene = latest.current.scene;
     for (const map of maps) {
-      map.style.width = Math.max(1, dx * scale) + 'px';
-      map.style.height = Math.max(1, dy * scale) + 'px';
+      map.fit = fit;
+      // A retained map brush follows the projected data, not the aspect
+      // ratio of the surrounding panel. This also handles wrapping legends.
+      const saved = retained.current.get(map);
+      if (saved?.fit && !gesture.current) {
+        const r = map.getBoundingClientRect(), size = [r.width,r.height];
+        if (size.some((n,j)=>n!==saved.size[j] || fit[j]!==saved.fit[j])) {
+          showBox(map,saved.box.map((value,i)=>{
+            const j=i%2;
+            return size[j]/2+(value-saved.size[j]/2)*fit[j]/saved.fit[j];
+          }));
+        }
+      }
     }
     const rects = boxes.current.map((box) => {
       const r = box.getBoundingClientRect();
@@ -423,7 +441,25 @@ function Workspace({ core, initial, ready, initialViews }) {
       };
     });
     try {
-      gpu.current.draw(latest.current.scene, latest.current, rects);
+      if (maps.length) {
+        const visible = rects.filter((_,i) => isMap(i));
+        const w = Math.max(...visible.map(r=>r.width)), h = Math.max(...visible.map(r=>r.height));
+        const viewport = [w/dpi,h/dpi,fit[0]];
+        if (viewportKey.current !== viewport.join()) {
+          viewportKey.current = viewport.join();
+          setMapViewport(viewport);
+        }
+        for (const r of visible) {
+          r.clip = {...r};
+          r.x -= Math.round((w-r.width)/2);
+          r.y -= Math.round((h-r.height)/2);
+          r.width = w;
+          r.height = h;
+          r.fit = fit.map(n=>n*dpi);
+        }
+      }
+      const camera = panCamera.current;
+      gpu.current.draw(camera ? {...scene,project:{...scene.project,camera}} : scene, latest.current, rects);
       const state = latest.current;
       if (observer.current && drawn.current !== state && state.inputSeq !== undefined) {
         const notify = observer.current;
@@ -479,7 +515,8 @@ function Workspace({ core, initial, ready, initialViews }) {
       .catch(loss);
     const resized = () => {
       cancel();
-      for (const [el, { box, size }] of retained.current) {
+      for (const [el, { box, size, fit }] of retained.current) {
+        if (fit) continue;
         const { width, height } = el.getBoundingClientRect();
         if (width && height && size)
           showBox(
@@ -611,13 +648,19 @@ function Workspace({ core, initial, ready, initialViews }) {
     }
     Object.assign(node.style,outline(box,gesture.current?.tool?gesture.current.shape:el.dataset.selectionShape));
     const r = gesture.current?.el === el ? gesture.current.r : el.getBoundingClientRect();
-    retained.current.set(el, { node, box, size: [r.width, r.height] });
+    retained.current.set(el, { node, box, size: [r.width, r.height], fit: el.fit });
   }
   function cancel(e) {
     const g = gesture.current;
     if (!g || (e?.pointerId != null && g.id !== e.pointerId)) return;
     gesture.current = null;
     delete g.el.dataset.brushing;
+    if (g.tool==='pan') {
+      delete g.el.dataset.panning;
+      panCamera.current = null;
+      cancelAnimationFrame(panFrame.current);
+      draw();
+    }
     showBox(g.el, g.prior);
     if(!g.tool)command({ op: 'cancel' });
   }
@@ -630,7 +673,11 @@ function Workspace({ core, initial, ready, initialViews }) {
     for (const el of retained.current.keys()) showBox(el, null);
   }
   useLayoutEffect(() => {
-    if (gesture.current) delete gesture.current.el.dataset.brushing;
+    if (gesture.current) {
+      delete gesture.current.el.dataset.brushing;
+      delete gesture.current.el.dataset.panning;
+    }
+    panCamera.current = null;
     // The old gesture belongs to the discarded worker session.
     setBrushMenu(null);
     for(const el of boxes.current) if(el) delete el.dataset.selectionShape;
@@ -639,7 +686,23 @@ function Workspace({ core, initial, ready, initialViews }) {
   }, [epoch]);
   useLayoutEffect(resetBoxes, [theme.x, theme.y, analysis?.id, active?.id, project.mapTool, ...project.camera]);
   useEffect(() => {
-    const maps = boxes.current.filter((box, i) => isMap(i));
+    const maps = boxes.current.filter((box, i) => box && isMap(i));
+    function hold(e) {
+      if (e.code !== 'Space' || e.altKey || e.metaKey || e.ctrlKey) return;
+      if (e.target !== document.body && !maps.includes(e.target) &&
+          !(e.target.closest?.('.map-tools') && maps.some(m=>m.matches(':hover')))) return;
+      e.preventDefault();
+      space.current = true;
+      for (const map of maps) map.dataset.space = 'true';
+    }
+    function release(e) {
+      if (e.type==='keyup' && e.code !== 'Space') return;
+      space.current = false;
+      for (const map of maps) delete map.dataset.space;
+    }
+    window.addEventListener('keydown',hold);
+    window.addEventListener('keyup',release);
+    window.addEventListener('blur',release);
     // Keep the geographic point under the pointer fixed as the scale changes.
     // React's delegated wheel listener is passive, so register on the map.
     let pending;
@@ -653,11 +716,11 @@ function Workspace({ core, initial, ready, initialViews }) {
       const unit = e.deltaMode === 1 ? 10 : e.deltaMode === 2 ? r.height : 1;
       const scale = Math.max(1, Math.min(24, z * Math.exp(-0.006 * e.deltaY * unit)));
       if (scale === z) return;
-      const clamp = (v) => Math.max(0.5 / scale, Math.min(1 - 0.5 / scale, v));
+      const [fw,fh] = e.currentTarget.fit ?? [r.width,r.height];
       const delta = 1 / z - 1 / scale;
       const camera = [
-        clamp(x + ((e.clientX - r.left) / r.width - 0.5) * delta),
-        clamp(y + ((e.clientY - r.top) / r.height - 0.5) * delta),
+        clampCenter(project,0,x + ((e.clientX - r.left - r.width/2) / fw) * delta),
+        clampCenter(project,1,y + ((e.clientY - r.top - r.height/2) / fh) * delta),
         scale,
       ];
       pending = camera;
@@ -666,7 +729,13 @@ function Workspace({ core, initial, ready, initialViews }) {
       });
     };
     for (const map of maps) map.addEventListener('wheel', wheel, { passive: false });
-    return () => maps.forEach((map) => map.removeEventListener('wheel', wheel));
+    return () => {
+      maps.forEach((map) => map.removeEventListener('wheel', wheel));
+      window.removeEventListener('keydown',hold);
+      window.removeEventListener('keyup',release);
+      window.removeEventListener('blur',release);
+      space.current = false;
+    };
   }, [hasSpatial]);
   function start(e, view) {
     const el = e.currentTarget;
@@ -674,12 +743,14 @@ function Workspace({ core, initial, ready, initialViews }) {
     if (isMap(view) && mapDisabled) return;
     if (opening.current || !online || gesture.current || e.button !== 0) return;
     const r = el.getBoundingClientRect();
-    const tool=isMap(view)?project.mapTool:undefined;
+    const tool=isMap(view)?(space.current?'pan':project.mapTool):undefined;
     const g = arm(e, [e.clientX - r.left, e.clientY - r.top], tool?undefined:retained.current.get(el)?.box,
       tool?(tool==='pan'?'line':'rectangle'):el.dataset.selectionShape);
     if (e.isTrusted) el.setPointerCapture(e.pointerId);
     el.dataset.brushing = 'true';
-    gesture.current = { ...g, el, view, r, tool, size: [r.width, r.height] };
+    gesture.current = { ...g, el, view, r, tool, size: el.fit ?? [r.width, r.height],
+      camera: panCamera.current ?? project.camera };
+    if (tool==='pan') el.dataset.panning='true';
     if (!g.moving) showBox(el, null);
     if(!tool)command({ op: 'begin', mode: g.mode });
   }
@@ -707,24 +778,50 @@ function Workspace({ core, initial, ready, initialViews }) {
     if (!g.moved && !final) return;
     const a = g.moved ? box.slice(0, 2) : p,
       b = g.moved ? box.slice(2) : p;
+    if (g.tool==='pan') {
+      const [x,y,z]=g.camera;
+      const camera=[clampCenter(project,0,x-(p[0]-g.anchor[0])/size[0]/z),
+                    clampCenter(project,1,y-(p[1]-g.anchor[1])/size[1]/z),z];
+      panCamera.current=camera;
+      cancelAnimationFrame(panFrame.current);
+      if (!final) {
+        panFrame.current=requestAnimationFrame(draw);
+      } else {
+        gesture.current=null;
+        delete el.dataset.brushing;
+        delete el.dataset.panning;
+        draw();
+        editLayer({action:'camera',value:camera}).finally(()=>{
+          if (panCamera.current===camera) {
+            panCamera.current=null;
+            draw();
+          }
+        });
+      }
+      return;
+    }
     if(g.tool){
       if(final){
         gesture.current=null;
         delete el.dataset.brushing;
         showBox(el,null);
         const [x,y,z]=project.camera;
-        const world=([a,b])=>[x+(a/r.width-.5)/z,y+(b/r.height-.5)/z];
+        const world=([a,b])=>[x+(a-r.width/2)/size[0]/z,y+(b-r.height/2)/size[1]/z];
         editLayer({action:'navigate',value:{tool:g.tool,a:world(g.anchor),b:world(p),click:!g.moved}});
       } else if(g.tool!=='zoomOut')showBox(el,box);
       return;
     }
     const tag = e.nativeEvent.geodaTag;
     if (g.moved) showBox(el, box);
+    // The Rust hit tester expects points relative to the fitted data rectangle.
+    // Keep the brush outline in viewport coordinates, even in the margins.
+    const local=([x,y])=>[x-(r.width-size[0])/2,y-(r.height-size[1])/2];
+    const hit={view,size,a:local(a),b:local(b),shape:g.shape};
     if (final) {
       delete el.dataset.brushing;
       gesture.current = null;
-      command({ op: 'finish', view, size, a, b, shape:g.shape, click: !g.moved }, tag);
-    } else command({ op: 'preview', view, size, a, b, shape:g.shape }, tag);
+      command({ op: 'finish', ...hit, click: !g.moved }, tag);
+    } else command({ op: 'preview', ...hit }, tag);
   }
   const stats = {
     analysisId: analysis?.id,
@@ -921,7 +1018,7 @@ function Workspace({ core, initial, ready, initialViews }) {
               <Layers project={project} theme={theme} onTheme={settings=>command({op:'theme',...settings})} onEdit={openCategories}
                 selectionCount={selected.length} mapStatus={theme.mapStyle?.hide_status?null:selected.length} neighborCount={data.neighbors?.length}
                 counts={data.associationCounts} onChange={editLayer} onInvert={()=>command({op:'invert'})} onAdd={()=>choose(true)}/>
-              <OnlineMap project={project} epoch={epoch} redraw={draw}/>
+              <OnlineMap viewport={mapViewport} project={project} epoch={epoch} redraw={draw}/>
             </>}
             <div className={isMap(i) ? 'map-window' : 'chart-window'}>
               <div
@@ -930,7 +1027,7 @@ function Workspace({ core, initial, ready, initialViews }) {
                 role="application"
                 aria-label={title}
                 aria-disabled={isMap(i) && !!mapDisabled}
-                style={isMap(i)&&project.mapTool?{cursor:({pan:'grab',zoomIn:'zoom-in',zoomOut:'zoom-out'})[project.mapTool]}:undefined}
+                data-map-tool={isMap(i)?project.mapTool:undefined}
                 tabIndex={isMap(i) && mapDisabled ? -1 : 0}
                 onPointerDown={(e) => start(e, i)}
                 onPointerMove={(e) => move(e, false)}
