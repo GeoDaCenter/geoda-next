@@ -92,7 +92,7 @@ impl Data {
             &dataset.x_name,
             &dataset.y_name,
             &dataset.x_name,
-            "quantile",
+            "geoquantile",
             5,
         )?;
         let plot = Plot::from_dataset(&dataset, &dataset.x_name, &dataset.y_name, 8)?;

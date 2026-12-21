@@ -188,7 +188,7 @@ async function run(ctx){
   const slot=Number(marks[0].dataset.slot);
   pointer(marks[0],'down',2,2);pointer(marks[0],'up',2,2);
   await linked([slot]);
-  check(marks[0].getAttribute('fill')==='#ff6313','Linked map');
+  check(marks[0].dataset.selected==='true','Linked map');
   await close('conditional');
   return {passed:true,stage,selected,low:low.map(i=>rows[i].mun),high:rows[high[0]].mun,
     medians,smallCube:subset.length,largerCube:wider.length,maps:marks.length};

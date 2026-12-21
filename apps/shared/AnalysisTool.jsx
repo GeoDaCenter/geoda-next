@@ -384,7 +384,9 @@ export function RateMap({ data, result, fields, selected, onSelect, onPreview, o
                 data-class={result.map?.classes[i]}
                 stroke="#fff"
                 strokeWidth=".65"
-                fill={selected.has(i) ? '#ff6313' : fill(values[i],i)}
+                data-selected={selected.has(i)}
+                opacity={selected.size&&!selected.has(i)?.28:1}
+                fill={fill(values[i],i)}
                 onClick={(e) => onSelect([i], mode(e))}
               >
                 <title>

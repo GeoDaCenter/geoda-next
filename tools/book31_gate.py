@@ -26,8 +26,10 @@ def toolbar(r):
     targets={'tools-menu':'weights22','MAP':'categories','cartogram':'cartogram','movie':'movie',
         'categories':'categories','box':'box','conditional':'conditional','clusters':'pca',
         'moran-menu':'moran','pair-menu':'distanceScatter','lisa-menu':'lisa26','time':'timeEditor',
-        'averages':'averages'}
+        'averages':'averages','weights22':'weights22','HISTOGRAM':'HISTOGRAM',
+        'SCATTER':'SCATTER','matrix':'matrix','bubble':'bubble','3d':'3d','pcp':'pcp','regression':'regression'}
     check(len(t['opened'])==len(targets) and dict(t['opened'])==targets,'exercise routing')
+    check({t['id'] for t in tools} == set(targets) | {'OPEN','CLOSE','SAVE','TABLE'},'all toolbar ids')
     check(t['selected']==t['retained']==['35'],'retained selection')
     return dict(revision=ref['revision'],icons=len(tools),routes=len(targets),selected=t['selected'])
 

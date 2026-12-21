@@ -35,7 +35,7 @@ async function inspect139(task){
   if(label==='cell')await click('[data-intersect139="'+g+'-'+h+'"]');
   if(label==='low')await click('[data-min139]');
   const n=(first?{row:31,cell:21,low:4}:{row:21,cell:16,low:2})[label];
-  const painted=()=>all('[data-regions]').map(el=>el.querySelectorAll('[data-slot][fill="#ff6313"]').length);
+  const painted=()=>all('[data-regions]').map(el=>el.querySelectorAll('[data-slot][data-selected="true"]').length);
   await wait(()=>+root().dataset.count===n&&painted().length===2&&painted().every(v=>v===n),'linked '+n);
   const read=()=>({observed:+q('[data-observed139]').textContent,expected:+q('[data-expected139]').textContent,
     term:+q('[data-term139]').textContent,mi:+q('[data-info139]').textContent,nid:+q('[data-distance139]').textContent});

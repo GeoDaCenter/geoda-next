@@ -28,7 +28,7 @@ async function border94(task){
   }[task];
   await click(selector);
   await wait(()=>+root().dataset.count===n&&all('[data-regions]').length===2&&
-    all('[data-regions]').every(map=>map.querySelectorAll('[fill="#ff6313"]').length===n)&&
+    all('[data-regions]').every(map=>map.querySelectorAll('[data-selected="true"]').length===n)&&
     all('[data-plane] [fill="#ff6313"]').length===n,'linked maps');
   const members=+q('[data-audit-members]').dataset.auditMembers;
   const lost=+q('[data-already-assigned]').dataset.alreadyAssigned;

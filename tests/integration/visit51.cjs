@@ -23,7 +23,7 @@ async function inspect51(action,arg){
     // The border audit also renders a region map. Verify each view separately.
     const linkedViews=s=>{
       const views=all(s);
-      return views.length&&views.every(view=>Array.from(view.querySelectorAll('[data-slot][fill="#ff6313"]'),
+      return views.length&&views.every(view=>Array.from(view.querySelectorAll(s==='[data-regions]'?'[data-slot][data-selected="true"]':'[data-slot][fill="#ff6313"]'),
         el=>+el.dataset.slot).join()===ids);
     };
     await wait(()=>+root().dataset.count===slots.length&&linkedViews('[data-plane]')&&linkedViews('[data-regions]'));

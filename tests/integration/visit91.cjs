@@ -28,7 +28,7 @@ async function activity91(task){
     return 'CLinit';
   }
   if(task==='save'){q('[data-save-plan]').click();return;}
-  const paint=n=>wait(()=>document.querySelectorAll('[data-current-plan] [fill="#ff6313"]').length===n,'linked '+n);
+  const paint=n=>wait(()=>document.querySelectorAll('[data-current-plan] [data-selected="true"]').length===n,'linked '+n);
   const plans='[data-enclave-plans]';
   if(task==='start'){
     await click('[data-study=maxp] button[type=submit]');

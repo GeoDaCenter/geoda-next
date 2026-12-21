@@ -48,7 +48,7 @@ async function inspect99(task){
   for(const el of all('[data-shared]'))overlap[+el.dataset.shared]=+el.dataset.members;
   const n=Math.max(...overlap);
   await click('[data-shared="'+overlap.indexOf(n)+'"]');
-  await wait(()=>all('[data-regions]').every(el=>el.querySelectorAll('[fill="#ff6313"]').length===n),'shared members');
+  await wait(()=>all('[data-regions]').every(el=>el.querySelectorAll('[data-selected="true"]').length===n),'shared members');
   await click('[data-scale-view="1"]');
   await wait(()=>q('#hierarchy-field')?.value==='CLscaled','scaled field');
   if(+q('[data-region-ratio]').textContent!==+variants[1].ratio.toFixed(6))throw Error('save view');

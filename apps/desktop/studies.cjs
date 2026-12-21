@@ -12,7 +12,7 @@ const maps = require('../shared/statmaps19.json');
 const geometry = require('../shared/geometry18.json');
 const methods18 = require('../shared/category18.json');
 const labels = Object.assign({mapOutput:'Map',preferences:'Preferences',heat30:'Heat Map',weights22:'Weights Manager',categories:'Category Editor'},maps, ...Object.values(groups),Object.fromEntries(Object.entries(geometry).map(([k,v])=>[k,v.label])));
-module.exports = function studies({ send, sample, toolbar, state, click, newMap, tableTool, savePca, saveMds, saveShape, saveCategories }) {
+module.exports = function studies({ openProject, send, sample, toolbar, state, click, newMap, tableTool, savePca, saveMds, saveShape, saveCategories }) {
   const views = new Map(),
     pending = new Map();
   let serial = 0;
@@ -296,7 +296,7 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
     const preferences={id:'preferences',label:'Preferences…',accelerator:'CmdOrCtrl+,',click:()=>open('preferences')};
     const sep=()=>({type:'separator'});
     const legacy=section=>menus.legacy[section].map(({id,label,entry,accelerator,kind,facet})=>({
-      id,label,accelerator,click:()=>entry?toolbar()?.webContents.send('connect-source',entry):open(kind,facet)
+      id,label,accelerator,click:()=>entry==='project'?openProject():entry?toolbar()?.webContents.send('connect-source',entry):open(kind,facet)
     }));
     const template = [
       ...(process.platform === 'darwin' ? [{ role: 'appMenu',submenu:[

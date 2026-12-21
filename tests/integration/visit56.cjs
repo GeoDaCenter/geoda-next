@@ -18,7 +18,7 @@ async function drive56(action,arg){
   }
   async function link(slots){
     const ids=slots.slice().sort((a,b)=>a-b).join();
-    const hits=s=>all(s+' [data-slot][fill="#ff6313"]').map(el=>+el.dataset.slot).join();
+    const hits=s=>all(s+' [data-slot]'+(s==='[data-regions]'?'[data-selected="true"]':'[fill="#ff6313"]')).map(el=>+el.dataset.slot).join();
     await wait(()=>+root().dataset.count===slots.length&&hits('[data-plane]')===ids);
     await changeMap('[data-regions]');
     await wait(()=>hits('[data-regions]')===ids);

@@ -72,7 +72,7 @@ async function rates124(step,source,target){
     if(q(s)?.value!==String(value))throw Error('Set '+s+' to '+value);
   }
   const paths=i=>'[data-side124="'+i+'"] [data-rate-map] path[data-slot]';
-  const marked=i=>all(paths(i)+'[fill="#ff6313"]').map(p=>+p.dataset.slot);
+  const marked=i=>all(paths(i)+'[data-selected="true"]').map(p=>+p.dataset.slot);
   const values=i=>all(paths(i)).map(p=>[+p.dataset.slot,+p.dataset.value,+p.dataset.class]);
   if(step==='reference'){
     await wait(()=>all(paths(0)).length===570&&(!target||marked(0).length===target));

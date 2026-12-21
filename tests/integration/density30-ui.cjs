@@ -54,7 +54,7 @@ async function exerciseDbscan30(){
   await wait(()=>+q('[data-cut]')?.dataset.cut>50,'move cut');
   const recut=await solve('star73-10',53,'151,33,13,11');
   q('[data-density-group="1"]').click();
-  await wait(()=>root().dataset.count==='151'&&root().querySelectorAll('[data-regions] [fill="#ff6313"]').length===151,'cluster 1');
+  await wait(()=>root().dataset.count==='151'&&root().querySelectorAll('[data-regions] [data-selected="true"]').length===151,'cluster 1');
   return {passed:true,mainland,compact,border,star,recut,selected:151};
 }
 
@@ -89,7 +89,7 @@ async function exerciseHdbscan30(){
   const mds=await solve('mds',186,'54,13,8');
   if(root().querySelectorAll('[data-density-pcp] [data-slot]').length!==261)throw Error('parallel coordinates');
   q('[data-density-group="1"]').click();
-  await wait(()=>root().dataset.count==='54'&&root().querySelectorAll('[data-regions] [fill="#ff6313"]').length===54&&
+  await wait(()=>root().dataset.count==='54'&&root().querySelectorAll('[data-regions] [data-selected="true"]').length===54&&
       root().querySelectorAll('[data-plane] [fill="#ff6313"]').length===54&&root().querySelectorAll('[data-density-pcp] [stroke="#ff6313"]').length===54,'map, scores and profiles');
   return {passed:true,geographic,branchSize,mds,selected:54};
 }

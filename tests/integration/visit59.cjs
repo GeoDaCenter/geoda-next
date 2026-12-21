@@ -52,9 +52,9 @@ async function activity59(task){
     await set('input[aria-label="Search step"]',String(i));
     const step=q('[data-search-step]').dataset;
     const slot=+q('[data-search-slot]').dataset.searchSlot;
-    const paint=()=>document.querySelectorAll('[data-regions] [fill="#ff6313"]').length;
+    const paint=()=>document.querySelectorAll('[data-regions] [data-selected="true"]').length;
     await click('[data-search-slot]');
-    await wait(()=>paint()===1&&q('[data-regions] [data-slot="'+slot+'"]').getAttribute('fill')==='#ff6313','moved cell');
+    await wait(()=>paint()===1&&q('[data-regions] [data-slot="'+slot+'"]').dataset.selected==='true','moved cell');
     q('[data-search-method]').scrollIntoView({block:'center'});
     return {i,slot,wss:+step.searchWss,counter:+step.counter,aspiration:q('[data-search-step]').innerText.includes('Aspiration')};
   }
@@ -99,7 +99,7 @@ async function activity59(task){
   if(q('[data-arisel]').checked||q('[data-schc-start]').checked)throw Error('Ambiguous start');
   const schc=await run('schc');
   await click('[data-reassigned]');
-  await wait(()=>document.querySelectorAll('[data-regions] [fill="#ff6313"]').length===26,'changed rows');
+  await wait(()=>document.querySelectorAll('[data-regions] [data-selected="true"]').length===26,'changed rows');
   q('[data-search-method]').scrollIntoView({block:'center'});
   return {schc};
 }

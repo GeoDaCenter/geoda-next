@@ -157,10 +157,11 @@ export function Regions({ data, values, selected, onSelect, onPreview, onCancel,
           const props = {
             'data-slot': i,
             'data-medoid': medoids?.includes(i) || undefined,
-            fill: selected.has(i) ? '#ff6313' : medoids?.includes(i) ? '#13202b' : pointColors?pointColors[i]:values[i] === 0 ? '#bcc5cc' : swatch(values[i] - 1),
+            'data-selected': selected.has(i),
+            fill: medoids?.includes(i) ? '#13202b' : pointColors?pointColors[i]:values[i] === 0 ? '#bcc5cc' : swatch(values[i] - 1),
             stroke: 'white',
             strokeWidth: 0.55,
-            opacity: selected.size && !selected.has(i) ? 0.55 : 1,
+            opacity: selected.size && !selected.has(i) ? 0.28 : 1,
             onClick: (e) => onSelect([i], mode(e)),
           };
           const title = (

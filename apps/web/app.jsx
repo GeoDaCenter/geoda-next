@@ -287,6 +287,35 @@ function Workspace({ core, initial, ready, initialViews }) {
     } finally { setSaving(false); }
   }
   const [picker, setPicker] = useState(false);
+  const [tableVisible,showTable]=useState(()=>!active?.epsg);
+  const tablePanel=useRef(null);
+  function revealTable(){
+    showTable(true);
+    requestAnimationFrame(()=>{
+      const panel=tablePanel.current;
+      if(!panel||panel.hidden)return;
+      panel.scrollIntoView({block:'nearest'});
+      if(!document.querySelector('dialog[open]'))panel.focus({preventScroll:true});
+    });
+  }
+  useEffect(()=>{
+    window.addEventListener('geoda-selection',revealTable);
+    return ()=>window.removeEventListener('geoda-selection',revealTable);
+  },[]);
+  function openSource(entry='sample'){
+    if(entry==='project')choose(false,'project');
+    else setPicker(entry);
+  }
+  useEffect(()=>{
+    function shortcut(e){
+      if(!(e.metaKey||e.ctrlKey)||e.altKey||e.shiftKey||e.key.toLowerCase()!=='o')return;
+      if(document.querySelector('dialog[open]')||opening.current)return;
+      e.preventDefault();
+      openSource('project');
+    }
+    window.addEventListener('keydown',shortcut);
+    return ()=>window.removeEventListener('keydown',shortcut);
+  },[]);
   const [recent]=useState(()=>recentFiles());
   function recentAction(action,id){
     return recent.act(action,id,async({files})=>{
@@ -319,6 +348,7 @@ function Workspace({ core, initial, ready, initialViews }) {
   }
   function choose(add,type) {
     adding.current = add;
+    input.current.multiple=type!=='project';
     input.current.accept=fileTypes.accept(type);
     input.current.click();
   }
@@ -362,6 +392,7 @@ function Workspace({ core, initial, ready, initialViews }) {
         files=[workspace.file];views=workspace.views;
       }
       const opened=await core.open(files, options, add, classic);
+      if(!add)showTable(opened.scene.project.layers.every(l=>!l.epsg));
       apply(opened,undefined,add?undefined:views);
       if(source)recent.remember(source,opened.scene.project);
       setError('');
@@ -871,13 +902,15 @@ function Workspace({ core, initial, ready, initialViews }) {
           type="file"
           accept={fileTypes.accept()}
           onChange={(e) => {
-            pick([...e.target.files], adding.current);
+            const files=[...e.target.files];
+            if(!e.target.multiple&&files.length&&!/\.gdan?$/i.test(files[0].name))report(Error('Choose a GeoDa project (.gda or .gdan).'));
+            else pick(files, adding.current);
             adding.current = false;
             e.target.value = '';
           }}
         />
         <Studies
-          onOpen={(entry='sample')=>setPicker(entry)}
+          onOpen={openSource} onTable={revealTable}
           onEncode={()=>choose(true,'csv')}
           saving={saving} onSave={download}
           key={'views-' + epoch} snapshot={studyWindows} automation={automation}
@@ -990,7 +1023,7 @@ function Workspace({ core, initial, ready, initialViews }) {
           <button onClick={() => retry((n) => n + 1)}>Retry WebGPU</button>
         </div>
       )}
-      <div className={hasSpatial ? 'board spatial-board' : 'board'} inert={loading || !!csv || running}>
+      <div className={hasSpatial ? 'board spatial-board' : 'board'} data-table-open={tableVisible} inert={loading || !!csv || running}>
         <canvas ref={canvas} aria-hidden="true" />
         {(hasSpatial ? spatialNames : names).map((title, i) => (
           <div className="panel" key={title}>
@@ -1087,7 +1120,9 @@ function Workspace({ core, initial, ready, initialViews }) {
             )}
           </div>
         ))}
-        <div className="panel table-host">
+        <div className="panel table-host" ref={tablePanel} hidden={!tableVisible} tabIndex={-1} role="region" aria-label="Table">
+          <button type="button" className="table-close" aria-label="Close table" title="Close table"
+            onClick={()=>{showTable(false);document.querySelector('[data-tool=TABLE]')?.focus()}}>×</button>
           <Grid key={epoch} stats={stats} client={table} />
         </div>
       </div>

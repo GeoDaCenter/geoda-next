@@ -27,7 +27,7 @@ async function inspect(step){
     await wait(()=>q('.lisa-actions:not([hidden]) [data-density-space]'));
     q('[data-density-space]').click();
     await wait(()=>!q('[data-plane]')&&q('[data-regions]'));
-    return Array.from(q('[data-regions]').querySelectorAll('[fill="#ff6313"]'),e=>+e.dataset.slot);
+    return Array.from(q('[data-regions]').querySelectorAll('[data-selected="true"]'),e=>+e.dataset.slot);
   }
   return labels;
 }

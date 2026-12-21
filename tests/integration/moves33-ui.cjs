@@ -49,7 +49,7 @@ async function exerciseMoves33(kind){
       examples.push([id,reason,after]);
     }
     await click('[data-recipient]');
-    await wait(()=>count()===5&&all('[data-worksheet] [data-regions] [fill="#ff6313"]').length===5,'proposed region');
+    await wait(()=>count()===5&&all('[data-worksheet] [data-regions] [data-selected="true"]').length===5,'proposed region');
     return {within,examples,initial:+q('[data-first-ss]').dataset.firstSs};
   }
   await click('[data-growth-clear]');

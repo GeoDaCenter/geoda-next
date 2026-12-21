@@ -3,7 +3,7 @@ async function exerciseValidity22(){
   const root=()=>document.querySelector('[data-study="validity22"]');
   const q=s=>root()?.querySelector(s);
   const count=()=>Number(root()?.dataset.count);
-  const marked=()=>Array.from(root().querySelectorAll('[data-regions]'),e=>e.querySelectorAll('[fill="#ff6313"]').length);
+  const marked=()=>Array.from(root().querySelectorAll('[data-regions]'),e=>e.querySelectorAll('[data-selected="true"]').length);
   async function wait(check,label){
     for(let i=0;i<600;i++){
       const error=q('[role=alert]');

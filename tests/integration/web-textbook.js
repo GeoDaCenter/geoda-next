@@ -67,6 +67,10 @@ async function run(ctx){
     },
     toolbar:invoke,study:invoke,table:invoke,
     async capture(){},
+    async mapFrame(){
+      const img=await ctx.read();
+      return {img,box:ctx.canvas.getBoundingClientRect(),r:ctx.boxes[0].getBoundingClientRect()};
+    },
     async selected(n,expectedBins){
       await ctx.settled();
       const {selected,scene,bins}=ctx.state();

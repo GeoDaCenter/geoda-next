@@ -47,20 +47,19 @@ fn tint(id:u32,selected:bool)->vec3f {
      let flag=mask[id-1u]>>24u;
      let selected=flag==1u;
      let neighbor=v.kind==0. && flag==2u;
-     var color=tint(id-1u,selected);
+     var color=tint(id-1u,false);
      if(neighbor){color=unpack4x8unorm(u32(v.counts[2].x)).rgb;}
      let faded=v.hasSelection>0. && !selected && !neighbor;
-     var fill=mix(c,color,select(1.,.28,faded));
+     var fill=color;
      var outline=select(vec4f(.97,.98,1.,.8),v.counts[3],v.kind==0.);
      if(neighbor){outline=vec4f(unpack4x8unorm(u32(v.counts[2].y)).rgb,1.);}
      let adjacent=vec4u(feature(pixel+vec2i(1,0)),feature(pixel+vec2i(0,1)),
          feature(pixel-vec2i(1,0)),feature(pixel-vec2i(0,1)));
      if(select(any(adjacent!=vec4u(id)),any(adjacent==vec4u(0u)),outline.a<0.)){
-       // A narrow selected polygon can consist entirely of outline pixels.
-       let alpha=abs(outline.a);
-       fill=mix(fill,outline.rgb,select(alpha,min(alpha,.16),selected));
+       fill=mix(fill,outline.rgb,abs(outline.a));
      }
-     c=mix(c,fill,v.opacity);
+     // Preserve the complete thematic symbol, including missing data and outlines.
+     c=mix(c,fill,v.opacity*select(1.,.28,faded));
    }
  }
  if(v.kind==2.){
@@ -80,10 +79,11 @@ fn tint(id:u32,selected:bool)->vec3f {
 @fragment fn brush(@builtin(position) pos:vec4f)->@location(0) vec4f{
  let p=pos.xy/v.dpi;
  let shape=select(v.counts[0].z,0.,v.kind==2.);
- let ink=vec3f(.03,.38,.78);
+ let ink=select(vec3f(.03,.38,.78),vec3f(.08),isMap());
+ let wash=select(.06,0.,isMap());
  if(shape==1.){
    let edge=distance(v.rect.xy,v.rect.zw)-distance(p,v.rect.xy);
-   let a=select(0.,select(.06,.94,edge<1.4),edge>=-.5);
+   let a=select(0.,select(wash,.94,edge<1.4),edge>=-.5);
    return vec4f(ink*a,a);
  }
  if(shape==2.){
@@ -95,10 +95,9 @@ fn tint(id:u32,selected:bool)->vec3f {
    return vec4f(ink*a,a);
  }
  let d=min(p-v.rect.xy,v.rect.zw-p);
- // Keep selection orange legible inside a retained box. Extend by
- // half a logical pixel to show horizontal and vertical drags as well.
- let a=select(0.,select(.06,.94,min(d.x,d.y)<1.4),all(d>=vec2f(-.5)));
- return vec4f(vec3f(.03,.38,.78)*a,a);
+ // Leave the interior transparent so a brush cannot alter a map class.
+ let a=select(0.,select(wash,.94,min(d.x,d.y)<select(1.4,.6,isMap())),all(d>=vec2f(-.5)));
+ return vec4f(ink*a,a);
 }
 struct Dot { @builtin(position) pos:vec4f,@location(0) uv:vec2f,@location(1) tint:vec4f }
 @vertex fn point(@builtin(instance_index) k:u32,@builtin(vertex_index) j:u32)->Dot {

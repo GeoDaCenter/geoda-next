@@ -6,7 +6,7 @@ async function rates64(action,n){
   const q=s=>root()?.querySelector(s);
   const all=s=>[...root()?.querySelectorAll(s)||[]];
   const paths=i=>all('[data-side64="'+i+'"] path[data-slot]');
-  const selected=i=>paths(i).filter(el=>el.getAttribute('fill')==='#ff6313').map(p=>+p.dataset.slot);
+  const selected=i=>paths(i).filter(el=>el.dataset.selected==='true').map(p=>+p.dataset.slot);
   const fields=()=>all('[data-variable]').map(c=>c.value);
   const bands=i=>all('[data-side64="'+i+'"] [data-band64]');
   const pause=()=>new Promise(r=>setTimeout(r,20));

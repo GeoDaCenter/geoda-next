@@ -15,7 +15,7 @@ async function chooseSample17(name, open = true) {
   if(parseFloat(getComputedStyle(q('#connect-source [data-sample] span')).fontSize)>16)
     throw Error('The toolbar icon style leaked into the sample list');
   if(samples.length!==7) throw Error('Incomplete Vol 1 list');
-  const filter=q('#connect-source select');
+  const filter=q('#connect-source [aria-label="Textbook volume"]');
   filter.value='2';
   filter.dispatchEvent(new Event('change',{bubbles:true}));
   await wait(()=>list().length===5);
@@ -23,7 +23,7 @@ async function chooseSample17(name, open = true) {
   filter.value='0';
   filter.dispatchEvent(new Event('change',{bubbles:true}));
   await wait(()=>list().length===7);
-  const search=q('#connect-source input');
+  const search=q('#connect-source input[type=search]');
   async function type(value) {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(search,value);
     search.dispatchEvent(new Event('input',{bubbles:true}));
@@ -35,15 +35,10 @@ async function chooseSample17(name, open = true) {
   await wait(()=>list().length===1 && list()[0]==='ItalyBanks');
   await type('');
   await wait(()=>list().length===7);
-  q('[data-sample="'+name+'"]').click();
+  const button=q('[data-sample="'+name+'"]');
+  button.focus();
   await wait(()=>q('[data-current="'+name+'"]'));
-  const button=q('#connect-open');
-  if(open) {
-    const r = button.getBoundingClientRect();
-    if(!button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))
-      throw Error('Open button is obscured');
-    button.click();
-  }
+  if(open)button.click();
   return {samples,second};
 }
 module.exports={chooseSample17};

@@ -46,7 +46,7 @@ async function inspect119(task){
   const sides=all('[data-cuts119] tbody tr').map(el=>['count','sum','short','deficit'].map(k=>+el.dataset[k]));
   const n=sides[0][0];
   await click('[data-child119="0"]');
-  await wait(()=>+root().dataset.count===n&&all('[data-regions] [data-slot][fill="#ff6313"]').length===n,'side preview');
+  await wait(()=>+root().dataset.count===n&&all('[data-regions] [data-slot][data-selected="true"]').length===n,'side preview');
   box.scrollIntoView({block:'start'});
   return {n,sides,edge:edge.split(',').map(Number),eligible:+cuts119,blocked:+blocked,
     focus:all('[data-focus119]').length,k:all('[data-regional-group]').length,

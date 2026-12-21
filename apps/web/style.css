@@ -171,6 +171,25 @@ canvas {
   user-select: none;
   z-index: 2;
 }
+.table-host[hidden]{display:none}
+.table-host .grid-heading{padding-right:38px}
+.table-host .table-close{position:absolute;z-index:3;right:6px;top:7px;width:27px;height:27px;
+  display:grid;place-items:center;border:1px solid #c7d5e1;background:white;padding:0;
+  cursor:pointer;font:18px/1 system-ui;color:#294761;border-radius:5px}
+.table-host .table-close:hover{background:#ffefe9;color:#ae402b}
+@media (min-width:731px){
+  .board:not(.spatial-board)[data-table-open=false]>.panel:first-of-type{grid-row:1/span 2}
+}
+@media (min-width:1180px){
+  .board.spatial-board[data-table-open=false]{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (min-width:731px) and (max-width:1179px){
+  .board.spatial-board[data-table-open=false]{grid-template-rows:repeat(3,300px)}
+}
+@media(max-width:730px){
+  .board:not(.spatial-board)[data-table-open=false]{grid-template-rows:repeat(3,330px)}
+  .board.spatial-board[data-table-open=false]{grid-template-rows:repeat(6,310px)}
+}
 .table-host h1 {
   font-size: 14px;
 }
@@ -214,6 +233,7 @@ canvas {
 #brush-menu button:hover,#brush-menu button:focus-visible { background:#e0edf8; outline:none; }
 #brush-menu button[aria-checked=true]::before { position:absolute; left:9px; content:'✓'; color:#086869; }
 #brush-menu hr { border:none; border-top:1px solid #e0e8ef; margin:4px 5px; }
+.plot.map:not([data-selection-shape=line]) .brush{border-color:#171717;background:transparent;box-shadow:none}
 .plot[data-selection-shape=circle] .brush { border-radius:50%; }
 .plot[data-selection-shape=line] .brush {
   background:#0767b9; border:0; box-shadow:none; transform-origin:left center;

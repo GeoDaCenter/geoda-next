@@ -137,7 +137,7 @@ async function rates35(){
   if(limits.join()!=='0.0149,0.3161,0.0174,0.2164'||info.correlation.toFixed(3)!=='0.984')
     throw Error('Wrong raw and EB ranges '+limits);
   q('[data-extreme35="value-1"]').click();
-  await wait(()=>q('[data-rate-map] [data-slot="505"]')?.getAttribute('fill')==='#ff6313');
+  await wait(()=>q('[data-rate-map] [data-slot="505"]')?.dataset.selected==='true');
   return {limits,...info};
 }
 async function visitWeightlab35(h){

@@ -97,7 +97,7 @@ for(const kind of ['validity22','match22']){
 const slots=overlap22(match,1,2);
 const result=html(h(ValidityResults,{data:inputs,result:match,settings:specs.map.options,selected:slots}));
 assert.equal((result.match(/data-slot=/g)||[]).length,368);
-assert.equal((result.match(/fill="#ff6313"/g)||[]).length,22);
+assert.equal((result.match(/data-selected="true"/g)||[]).length,22);
 assert.match(result,/data-unmatched="143"/);
 send({op:'brush',epoch,brush:{owner:12,base:rev,phase:'select',mode:'replace',slots}});
 const fields=[...saveMembership(data.keys,{labels:match.origin.values},'CLskat').fields,

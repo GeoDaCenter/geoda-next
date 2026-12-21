@@ -58,7 +58,8 @@ export function ConditionalMap20({data,result,selected,onSelect,onPreview,onCanc
         })}
       </g>
       {paths.map((d,i)=>d&&<path key={i} data-slot={i} d={d} fillRule="evenodd" stroke="#fff" strokeWidth=".38"
-        fill={active.has(i)?'#ff6313':swatch(color,i,'#87aaba')}>
+        data-selected={active.has(i)} opacity={active.size&&!active.has(i)?.28:1}
+        fill={swatch(color,i,'#87aaba')}>
         <title>{data.keys[i]+' · '+data.columns[color.theme.field][i]}</title>
       </path>)}
       {brush.overlay}

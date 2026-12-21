@@ -36,7 +36,7 @@ async function inspect131(task){
   await click('[data-pool131]');
   await click('[data-switch131]');
   const n=task==='skater'?83:3;
-  const selected=()=>all('[data-regions]').map(svg=>svg.querySelectorAll('[data-slot][fill="#ff6313"]').length);
+  const selected=()=>all('[data-regions]').map(svg=>svg.querySelectorAll('[data-slot][data-selected="true"]').length);
   await wait(()=>+root().dataset.count===n&&selected().length===5&&selected().every(v=>v===n),'linked rate maps');
   const summary=all('[data-summary131]').map(box=>[+box.dataset.number,+box.querySelector('[data-above131]').dataset.above131,
     +box.querySelector('[data-flag131]').dataset.flag131]);

@@ -26,7 +26,7 @@ async function modes79(task){
     q(s).click();
     await tick();
   }
-  const linked=n=>wait(()=>+root().dataset.count===n&&all('[data-regions] [fill="#ff6313"]').length===n,'linked '+n);
+  const linked=n=>wait(()=>+root().dataset.count===n&&all('[data-regions] [data-selected="true"]').length===n,'linked '+n);
   const run=()=>click('form button[type=submit]');
   if(task==='saved'){
     const names=['SPComp','SP1','SP2'];

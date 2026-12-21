@@ -6,7 +6,7 @@ async function exerciseSpatial21(){
   const opts=k=>q('[data-regional-setting="'+k+'"]');
   const ratio=()=>Number(q('[data-region-ratio]')?.textContent);
   const count=()=>Number(root()?.dataset.count);
-  const painted=()=>root()?.querySelectorAll('[data-regions] [data-slot][fill="#ff6313"]').length;
+  const painted=()=>root()?.querySelectorAll('[data-regions] [data-slot][data-selected="true"]').length;
   async function wait(test,label){
     for(let i=0;i<700;i++){
       const error=q('[role=alert]');
@@ -57,7 +57,7 @@ async function exerciseRegional21(){
   const opts=k=>q('[data-regional-setting="'+k+'"]');
   const ratio=()=>Number(q('[data-region-ratio]')?.textContent);
   const count=()=>Number(root()?.dataset.count);
-  const painted=()=>root()?.querySelectorAll('[data-regions] [data-slot][fill="#ff6313"]').length;
+  const painted=()=>root()?.querySelectorAll('[data-regions] [data-slot][data-selected="true"]').length;
   async function wait(test,label){
     for(let i=0;i<700;i++){
       const error=q('[role=alert]');

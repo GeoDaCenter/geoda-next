@@ -58,7 +58,7 @@ async function exerciseArizona33(kind){
   }
   q('[data-step-pick]').click();
   const selected=kind==='schc'?3:2;
-  await wait(()=>+root().dataset.count===selected&&all('[data-regions] [data-slot][fill="#ff6313"]').length===selected,'map selection');
+  await wait(()=>+root().dataset.count===selected&&all('[data-regions] [data-slot][data-selected="true"]').length===selected,'map selection');
   return {kind,ratio,merges,cuts,selected};
 }
 async function visitArizona33(h){

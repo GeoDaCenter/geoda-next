@@ -44,7 +44,7 @@ async function inspect127(task){
   const fragments=all('[data-fragments127] tbody tr').map(tr=>Array.from(tr.querySelectorAll('td')).slice(1).map(c=>+c.textContent));
   const n=fragments[group-1][1];
   await click('[data-group127="'+group+'"]');
-  const linked=()=>all('[data-regions]').map(svg=>svg.querySelectorAll('[data-slot][fill="#ff6313"]').length);
+  const linked=()=>all('[data-regions]').map(svg=>svg.querySelectorAll('[data-slot][data-selected="true"]').length);
   await wait(()=>+root().dataset.count===n&&linked().length===3&&linked().every(v=>v===n),'maps '+n);
   q('[data-profiles127]').scrollIntoView({block:'start'});
   return {n,group,fields,fragments,linked:linked()};

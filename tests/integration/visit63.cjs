@@ -18,7 +18,7 @@ async function inspect63(task){
     q(s).click();
     await tick();
   }
-  const brush=n=>wait(()=>+root().dataset.count===n&&all('[data-regions]').map(e=>e.querySelectorAll('[fill="#ff6313"]').length).join()===n+','+n,'maps '+n);
+  const brush=n=>wait(()=>+root().dataset.count===n&&all('[data-regions]').map(e=>e.querySelectorAll('[data-selected="true"]').length).join()===n+','+n,'maps '+n);
   async function run(){
     await click('button[type=submit]');
     await wait(()=>all('[data-slot]').length===368&&q('[data-ari]'),'two maps');

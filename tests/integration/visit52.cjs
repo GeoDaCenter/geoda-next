@@ -28,7 +28,7 @@ async function exercise52(task){
   const probe=()=>({iteration:iteration(),error:+q('[data-active-error]').dataset.activeError,
     first:q('[data-scatter] [data-slot="0"]').dataset.coordinate.split(',').map(Number)});
   const moved=n=>wait(()=>+root().dataset.count===n&&all('[data-scatter] [fill="#ff6313"]').length===n&&
-    all('[data-replay-locations] [fill="#ff6313"]').length===n,'linked map '+n);
+    all('[data-replay-locations] [data-selected="true"]').length===n,'linked map '+n);
   const seek=async n=>{
     await click('[data-error-step="'+n+'"] button');
     await wait(()=>iteration()===n,'step '+n);
@@ -49,7 +49,7 @@ async function exercise52(task){
   if(task==='momentum'){
     await click('[data-match-count="3"]');
     await moved(7);
-    const slots=all('[data-replay-locations] [fill="#ff6313"]').map(el=>+el.dataset.slot);
+    const slots=all('[data-replay-locations] [data-selected="true"]').map(el=>+el.dataset.slot);
     q('[data-iteration]').scrollIntoView({block:'center'});
     return {kl,final,slots};
   }

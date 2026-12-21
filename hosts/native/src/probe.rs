@@ -117,14 +117,14 @@ impl Capture {
                 }
             }
         }
-        // Hidden, translucent or occluded map features are tested separately
-        // at known witness pixels instead of by a fixed orange pixel count.
+        // Verify class colors on polygon maps, independent of the plot highlight.
         if !self.kind.is_map() || strict_map {
-            if self.kind == Kind::Map
-                && selected > 0
-                && (orange <= 32 || self.base.is_some())
-                && !data.polygons.is_empty()
-            {
+            if self.kind.is_map() && !data.polygons.is_empty() {
+                let colors = match self.kind {
+                    Kind::Cluster => &data.analysis.as_ref().unwrap().cluster_colors,
+                    Kind::Significance => &data.analysis.as_ref().unwrap().significance_colors,
+                    _ => &data.theme.colors,
+                };
                 let ids = crate::polygon::raster(
                     &data.polygons,
                     self.layout,
@@ -136,11 +136,12 @@ impl Capture {
                     &ids,
                     image.data(),
                     data.table.store.bits(),
+                    colors,
                     self.base.as_ref().map(|p| (p.data(), data.map_opacity())),
                 );
                 assert!(
-                    covered > 0,
-                    "missing or misplaced polygon selection, orange={orange}"
+                    covered > 0 || selected == 0,
+                    "missing or misplaced polygon class colors"
                 );
                 eprintln!("PIXELS checked all {covered} polygon interior pixels");
             } else {
@@ -164,15 +165,13 @@ impl Capture {
     }
 }
 
-// A small polygon's entire interior can occupy fewer than 33 pixels. In
-// this case require every selected interior pixel at its exact location,
-// with no orange outside the selection. Ignore only the 1-pixel outline.
-// Translucent active shapes must match the alpha blend with the underlying
-// map at the corresponding pixel. This path only exists for diagnostics.
+// Compare interior pixels to the actual layer palette, allowing a one-pixel
+// boundary. The drag frame itself may cross a few pixels of any class.
 fn polygon_match(
     ids: &tiny_skia::Pixmap,
     rgba: &[u8],
     flags: &[u8],
+    colors: &[[u8; 3]],
     base: Option<(&[u8], f32)>,
 ) -> usize {
     let width = ids.width() as usize;
@@ -184,11 +183,14 @@ fn polygon_match(
     let mut interior = 0;
     for (p, px) in rgba.chunks_exact(4).enumerate() {
         let v = id(p);
-        let selected = v > 0 && flags[v - 1] != 0;
-        if !selected {
+        if v == 0 {
             if highlight(px) {
                 return 0;
             }
+            continue;
+        }
+        let selected = flags[v - 1] != 0;
+        if !selected {
             continue;
         }
         if p >= width
@@ -199,15 +201,13 @@ fn polygon_match(
                 .iter()
                 .all(|&q| id(q) == v)
         {
-            if let Some((bg, alpha)) = base {
-                for (ch, value) in [255., 99.45, 19.125].into_iter().enumerate() {
-                    let expected = bg[4 * p + ch] as f32 * (1. - alpha) + value * alpha;
-                    if (px[ch] as f32 - expected).abs() > 1.5 {
-                        return 0;
-                    }
+            let alpha = base.map_or(1., |(_, alpha)| alpha);
+            for (ch, value) in colors[v - 1].into_iter().enumerate() {
+                let background = base.map_or(255., |(bg, _)| bg[4 * p + ch] as f32);
+                let expected = background * (1. - alpha) + value as f32 * alpha;
+                if (px[ch] as f32 - expected).abs() > 1.5 {
+                    return 0;
                 }
-            } else if !highlight(px) {
-                return 0;
             }
             interior += 1;
         }
@@ -221,7 +221,7 @@ fn highlight(px: &[u8]) -> bool {
 mod tests {
     use super::*;
     fn small_polygon_match(ids: &tiny_skia::Pixmap, rgba: &[u8], flags: &[u8]) -> usize {
-        polygon_match(ids, rgba, flags, None)
+        polygon_match(ids, rgba, flags, &[[25, 130, 160]], None)
     }
     #[test]
     fn small_selection_needs_actual_coverage() {
@@ -236,7 +236,7 @@ mod tests {
         for y in 2..=4 {
             for x in 2..=4 {
                 let pos = 4 * (7 * y + x);
-                image[pos..pos + 4].copy_from_slice(&[255, 99, 19, 255]);
+                image[pos..pos + 4].copy_from_slice(&[25, 130, 160, 255]);
             }
         }
         assert_eq!(small_polygon_match(&ids, &image, &[1]), 9);
@@ -245,8 +245,8 @@ mod tests {
             .iter()
             .map(|&x| ((x as u16 + 255) / 2) as u8)
             .collect();
-        assert_eq!(polygon_match(&ids, &blended, &[1], Some((&base, 0.5))), 9);
-        assert_eq!(polygon_match(&ids, &blended, &[1], Some((&base, 0.6))), 0);
+        assert_eq!(polygon_match(&ids, &blended, &[1], &[[25, 130, 160]], Some((&base, 0.5))), 9);
+        assert_eq!(polygon_match(&ids, &blended, &[1], &[[25, 130, 160]], Some((&base, 0.6))), 0);
         image[..4].copy_from_slice(&[255, 99, 19, 255]);
         assert_eq!(small_polygon_match(&ids, &image, &[1]), 0);
         image[..4].fill(0);

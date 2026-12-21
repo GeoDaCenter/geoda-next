@@ -117,7 +117,9 @@ module.exports = async ({
     const hist = surface('Histogram', keys.length, frame.layouts);
     props.forEach((p, i) => {
       const expected = keys.includes(p.CODE_DE);
-      assert.equal(map(places[i]), expected, label + ' polygon ' + p.CODE_DE);
+      const rgb=map.rgb(places[i]),alpha = keys.length && !expected ? 0.28 : 1;
+      assert(rgb.every((v,j)=>Math.abs(v-(frame.colors[i][j]*alpha+255*(1-alpha)))<=1.5),
+        label+' polygon '+p.CODE_DE+' '+rgb+' '+frame.colors[i]);
       const xy = [(p.Litercy - 12) / 62, (37014 - p.Crm_prs) / 31131];
       // Selected points are drawn last. Unselected centers can be occluded.
       const occluded =
@@ -140,6 +142,15 @@ module.exports = async ({
     await record(label);
     console.log('PASS', label, 'epoch', state.epoch, 'rev', state.rev, 'keys', keys.join(','));
   }
+  const book=require('../apps/shared/visit.cjs').nativeVisit(process.env);
+  await until(()=>toolbar("!!document.querySelector('[data-tool=TABLE]')"),'toolbar ready');
+  if(book===31){
+    if(getTable())throw Error('Unexpected table for spatial data');
+    const driver=require('../tests/integration/desktop-visit31.cjs');
+    return driver({getState,getTable,getToolbar,previewCsv,studies,until,evidence,errors,openFile});
+  }
+  await click('TABLE');
+  await until(()=>getTable()&&!getTable().webContents.isLoading(),'explicit table open');
   await check('initial', []);
   await until(allVisible, 'three distinct native windows (strict mode requires an unlocked display)');
   const scatter = [
@@ -164,7 +175,6 @@ module.exports = async ({
     '89',
   ];
   const hist = ['11', '12', '15', '31', '38', '40', '42', '47', '66', '71', '72', '85'];
-  const book=require('../apps/shared/visit.cjs').nativeVisit(process.env);
   if(book) {
     const driver=require('../tests/integration/desktop-visit'+book+'.cjs');
     return driver({getState,getTable,getToolbar,previewCsv,studies,until,evidence,errors,openFile,

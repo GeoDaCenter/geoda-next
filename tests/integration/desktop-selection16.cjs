@@ -38,7 +38,7 @@ module.exports=async function desktop({features,check,js,getState,getTable,getTo
   const catalog=await toolbar.executeJavaScript('('+connect.toString()+')("Carjackings", false)');
   const image=await toolbar.capturePage();
   fs.writeFileSync(path.join(out,'connect17.png'),image.toPNG());
-  await toolbar.executeJavaScript('document.querySelector("#connect-open").click()');
+  await toolbar.executeJavaScript('document.querySelector("[data-sample=Carjackings]").click()');
   await until(()=>getState().rows===1412,'Chicago Carjackings');
   await until(()=>js('document.querySelector("tbody")?.dataset.epoch') .then(x=>x===getState().epoch),'table');
   table.getMenuItemById('table-calculate').click();

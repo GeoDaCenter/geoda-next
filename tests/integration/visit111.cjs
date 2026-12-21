@@ -44,7 +44,7 @@ async function inspect111(task){
   const n=Number(q(selector).textContent.match(/(\d+)\D*$/)[1]);
   await click(selector);
   await wait(()=>+root().dataset.count===n&&all('[data-regions]').length===3&&all('[data-regions]').every(
-    svg=>svg.querySelectorAll('[fill="#ff6313"]').length===n),'linked '+n);
+    svg=>svg.querySelectorAll('[data-selected="true"]').length===n),'linked '+n);
   rootStep.scrollIntoView({block:'start'});
   return {step:+d.repairStep,len:+d.repairLength,from:+d.repairFrom,to:+d.repairTo,
     views:all('[data-move-map]').map(read),sizes:all('[data-destination]').map(el=>+el.dataset.size),

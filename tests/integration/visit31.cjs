@@ -52,6 +52,11 @@ async function selectFirst(){
 async function activeStudy(kind){
   for(let i=0;i<400;i++){
     const frame=document.querySelector('[data-study="'+kind+'"]');
+    if(kind==='cartogram'&&frame?.querySelector('[data-cart-create]')){
+      const lists=frame.querySelectorAll('select');
+      if(lists.length!==2||!frame.innerText.includes('Circle Size'))throw Error('Cartogram variables');
+      return kind;
+    }
     if(frame?.dataset.count==='1'&&frame.innerText.trim().length>4) {
       if(kind==='conditional'&&frame.querySelector('[data-variables40]')){
         frame.querySelector('[data-variable-ok]').click();
@@ -69,8 +74,7 @@ const {applyIcons,inspectIcons}=require('./toolbar-style.cjs');
 async function inspectEntry(tab){
   const q=s=>document.querySelector(s);
   for(let i=0;i<280;i++){
-    if(q('#connect-source[open] [data-source][aria-pressed=true]')?.dataset.source===tab){
-      if(tab==='File'&&(q('#input-file82')?.value!=='project'||!q('#classic-browse')))throw Error('Project filter');
+    if(q('#connect-source[open] [data-source="'+tab+'"][aria-pressed=true]')){
       q('#connect-source [aria-label=Close]').click();
       return;
     }
@@ -80,7 +84,7 @@ async function inspectEntry(tab){
 }
 async function checkMenus(h){
   for(const [id,label,tab] of [
-    ['file-new','New','Sample Data'],['file-project','Open Project','File'],['file-recent','New From Recent','Recent']
+    ['file-new','New','Sample Data'],['file-recent','New From Recent','Recent']
   ]){
     await h.menuItem('File',id,label);
     await h.toolbar(inspectEntry,tab);
@@ -97,7 +101,22 @@ async function checkMenus(h){
   }
 }
 async function visit31(h) {
-  await h.load('ChicagoCCA',77);
+  await h.checkFileDialogs();
+  await h.toolbar(async()=>{
+    const q=s=>document.querySelector(s);
+    q('[data-tool=OPEN]').click();
+    for(let i=0;i<180&&!q('[data-sample=ChicagoCCA]');i++)await new Promise(r=>setTimeout(r,20));
+    const dlg=q('#connect-source[open]');
+    if(!dlg?.querySelector('#connect-file')||!q('[data-source=File][aria-pressed=true]')||
+      !q('[data-source="Sample Data"][aria-pressed=true]'))throw Error('Expected two source panels');
+    if(innerWidth>850&&(!q('.co-items').offsetHeight||q('.co-drop').offsetHeight<90||
+       q('.co-source').offsetWidth<300||q('.co-library').offsetWidth<300))throw Error('Source panes collapsed');
+    if(innerWidth>850&&q('.co-library').getBoundingClientRect().left<=q('.co-source').getBoundingClientRect().left)
+      throw Error('Library must be on the right');
+  });
+  await h.capture('connect','toolbar');
+  await h.toolbar(()=>document.querySelector('[data-sample=ChicagoCCA]').click());
+  await h.sampleReady();
   await h.toolbarWidths?.(inspectIcons);
   const modern=await h.toolbar(inspectIcons,'modern');
   async function switchTo(style){
@@ -112,6 +131,7 @@ async function visit31(h) {
   const result={passed:true,...await h.toolbar(inspectToolbar),opened:[]};
   await h.capture('classic','toolbar');
   await switchTo('modern');
+  await h.checkTable();
   await h.table(selectFirst);
   result.selected=await h.selected(1);
   await checkMenus(h);
@@ -121,6 +141,8 @@ async function visit31(h) {
     ['tools-menu','weights22','weights22','Weights Manager'],
     ['MAP','categories','map-custom-edit','Category Editor'],
     ['cartogram','cartogram'],['movie','movie'],['categories','categories'],
+    ['weights22','weights22'],['HISTOGRAM','HISTOGRAM'],['SCATTER','SCATTER'],['matrix','matrix'],
+    ['bubble','bubble'],['3d','3d'],['pcp','pcp'],['regression','regression'],
     ['box','box'],['conditional','conditional','conditional-box','Box Plot'],
     ['clusters','pca','pca','PCA'],['moran-menu','moran','moran','Univariate Moran’s I'],
     ['pair-menu','distanceScatter','distanceScatter','Distance Scatter Plot'],

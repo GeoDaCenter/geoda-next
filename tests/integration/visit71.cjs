@@ -25,7 +25,7 @@ async function exercise71(task){
     await tick();
   }
   const moved=n=>wait(()=>+root().dataset.count===n&&all('[data-scatter] [fill="#ff6313"]').length===n&&
-    all('[data-replay-locations] [fill="#ff6313"]').length===n,'linked map '+n);
+    all('[data-replay-locations] [data-selected="true"]').length===n,'linked map '+n);
   if(task==='tree'||task==='entropy'){
     await set('[data-inspect-force]','66');
     if(!q('[data-legacy-vp]').checked)await click('[data-legacy-vp]');

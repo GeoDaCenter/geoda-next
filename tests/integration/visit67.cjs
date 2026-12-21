@@ -28,7 +28,7 @@ async function inspect67(task){
     await wait(()=>q(s)?.value===v,s+' '+v);
   }
   const ratio=()=>Number(q('[data-region-ratio]')?.textContent);
-  const brush=n=>wait(()=>+root().dataset.count===n&&all('[data-regions] [fill="#ff6313"]').length===n,'brush '+n);
+  const brush=n=>wait(()=>+root().dataset.count===n&&all('[data-regions] [data-selected="true"]').length===n,'brush '+n);
   const slider='input[aria-label="Weighting slider"]';
   const weight='[data-regional-setting=weight]';
   async function show(value,field){

@@ -26,7 +26,7 @@ async function models115(task){
     q(s).click();
     await tick();
   }
-  const linked=n=>wait(()=>+root().dataset.count===n&&all('[data-regions] [fill="#ff6313"]').length===n,'linked '+n);
+  const linked=n=>wait(()=>+root().dataset.count===n&&all('[data-regions] [data-selected="true"]').length===n,'linked '+n);
   const run=()=>click('form button[type=submit]');  if(task==='fit'){
     await set('[data-setting=affinity]','knn');
     await set('[data-setting=neighbors]','3');

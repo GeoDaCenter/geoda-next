@@ -58,15 +58,13 @@ export function sceneImage(snapshot,width,height){
     const boundary=l.active?style?.boundary:a?.boundary;
     const stroke=edge||'#f7faff';
     const opacity=l.active?project.mapOpacity??l.opacity:l.opacity;
-    const alpha=j=>n(opacity*(l.active&&chosen.size&&!chosen.has(j)?.3:1));
+    const alpha=j=>n(opacity*(l.active&&chosen.size&&!chosen.has(j)?.28:1));
     const fill=j=>rgb(a?.fill||colors[j]);
     out.push('<g fill-rule="evenodd" stroke-width="'+unit+'" stroke-linejoin="round">');
     if(!a?.boundary)for(const [slot,rings] of polygons){
       const d=path(rings);
       out.push('<path d="'+d+'" fill="'+fill(slot)+'" fill-opacity="'+alpha(slot)+
-        '" stroke="'+(show?stroke:'none')+'" stroke-opacity="'+(l.active?opacity:1)+'"/>');
-      if(l.active&&opacity&&chosen.has(slot))
-        selectedShapes.push('<path fill-rule="evenodd" d="'+d+'" fill-opacity="'+opacity+'"/>');
+        '" stroke="'+(show?stroke:'none')+'" stroke-opacity="'+(l.active?alpha(slot):1)+'"/>');
     }
     if(boundary&&polygons.length){
       // Erode the combined fill once to isolate the outside boundary,
@@ -87,7 +85,7 @@ export function sceneImage(snapshot,width,height){
     }
     out.push('</g>');
   }
-  out.push('<g fill="#ff6313">',selectedShapes.join(''),'</g>');
+  if(selectedShapes.length)out.push('<g fill="#ff6313">',selectedShapes.join(''),'</g>');
   for(const [a,b,c,d,r,g,j,w] of links){
     const stroke=rgb([r,g,j].map(v=>Math.round(v*255)));
     out.push('<path d="M'+x(a)+','+y(b)+'L'+x(c)+','+y(d)+'" stroke="'+stroke+

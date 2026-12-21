@@ -13,7 +13,7 @@ async function inspect({kind,action,n}){
         const button=all('[data-band64]:enabled')[0];
         if(button){button.click();return +button.dataset.count}
       }else{
-        const selected=all('[data-rate-map] path[fill="#ff6313"]').map(p=>+p.dataset.slot);
+        const selected=all('[data-rate-map] path[data-selected="true"]').map(p=>+p.dataset.slot);
         if(selected.length===n)return selected;
       }
     }

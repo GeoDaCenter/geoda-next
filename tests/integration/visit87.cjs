@@ -45,7 +45,7 @@ async function activity87(task){
   if(read().index!==positions||initial.index!==positions)throw Error('Winner changed');
   const moved=+q('[data-maxp-moved]').dataset.maxpMoved;
   await click('[data-maxp-moved]');
-  await wait(()=>document.querySelectorAll('[data-regions] [fill="#ff6313"]').length===moved,'reassigned municipalities');
+  await wait(()=>document.querySelectorAll('[data-regions] [data-selected="true"]').length===moved,'reassigned municipalities');
   q('[data-maxp-candidates]').scrollIntoView({block:'start'});
   const metric=key=>+q('[data-metric="'+key+'"]').title;
   return {moved,frequency,initial,last,num,regions:+g.mapP,bound:+g.growthBound,serial:g.serial==='true',

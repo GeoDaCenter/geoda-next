@@ -58,9 +58,9 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
     {bars?<ClassBars {...{title,style,method,links,selected,keys,inspect}}/>:<svg data-panel={title} viewBox="0 0 620 500" aria-label={title} {...bind} {...navigation}>
       {backdrop?.underlay}
       {locations.map(([cx,cy],i)=>{
-        const hit=selected.has(i),props={'data-slot':i,fillOpacity:hit?1:(style.cartogram&&selected.size ? .22 : backdrop?.opacity),'data-selected':hit,'data-class':classes[i],
-          fill:hit?'#ff6818':fill(classes[i]),onPointerEnter:()=>inspect(i),onPointerLeave:()=>inspect(null),
-          stroke:hit?'#ad420b':areas?'#657e8a':radius?'#475d7180':'#fff',strokeWidth:hit?1.6:(areas||radius) ? .55 : .95};
+        const hit=selected.has(i),props={'data-slot':i,fillOpacity:backdrop?.opacity,opacity:selected.size&&!hit?.28:1,'data-selected':hit,'data-class':classes[i],
+          fill:fill(classes[i]),onPointerEnter:()=>inspect(i),onPointerLeave:()=>inspect(null),
+          stroke:areas?'#657e8a':radius?'#475d7180':'#fff',strokeWidth:(areas||radius) ? .55 : .95};
         return areas?.[i]?<path key={i} d={areas[i]} fillRule="evenodd" {...props}/>:
           <circle key={i} cx={cx} cy={cy} r={radius?radius[i]:3} {...props}/>;
       })}

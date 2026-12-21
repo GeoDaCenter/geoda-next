@@ -68,8 +68,8 @@ async function activity83(task){
   record.slot=+q('[data-search-slot]').dataset.searchSlot;
   record.wss=+q('[data-search-step]').dataset.searchWss;
   await click('[data-search-slot]');
-  const paint=()=>document.querySelectorAll('[data-regions] [fill="#ff6313"]').length;
-  await wait(()=>paint()===1&&q('[data-regions] [data-slot="'+record.slot+'"]').getAttribute('fill')==='#ff6313','proposal on map');
+  const paint=()=>document.querySelectorAll('[data-regions] [data-selected="true"]').length;
+  await wait(()=>paint()===1&&q('[data-regions] [data-slot="'+record.slot+'"]').dataset.selected==='true','proposal on map');
   if(task==='schc'){
     await click('[data-reassigned]');
     await wait(()=>paint()===23,'changed tracts');

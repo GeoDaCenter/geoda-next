@@ -50,7 +50,15 @@ export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, o
       onClose();onPractice(name);
     }
   }
-  const [tab, setTab] = useState(entry==='project'?'File':entry==='recent'&&onRecent?'Recent':'Sample Data');
+  const [tab,setTab]=useState('File');
+  const [library,setLibrary]=useState(entry==='recent'&&onRecent?'Recent':'Sample Data');
+  const [collapsed,collapse]=useState(()=>{
+    try{return entry!=='recent'&&localStorage.getItem('geoda.hideSamples')==='1'}catch{return false}
+  });
+  function togglePanel(){
+    try{localStorage.setItem('geoda.hideSamples',collapsed?'0':'1')}catch{}
+    collapse(!collapsed);
+  }
   const term = normalized(filter.trim());
   const ids = Object.keys(book).filter(k => {
     const b = book[k];
@@ -63,7 +71,7 @@ export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, o
   useLayoutEffect(() => {
     const dlg=ref.current;
     dlg.showModal();
-    dlg.querySelector('input')?.focus();
+    (dlg.querySelector('input[type=search]')||dlg.querySelector('#connect-file'))?.focus();
     return () => dlg.close();
   }, []);
   function open(value) {
@@ -77,11 +85,11 @@ export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, o
     <style>{css}</style>
     <div className="co-title"><strong id="connect-title">Connect to Data Source</strong>
       <button aria-label="Close" onClick={onClose}>×</button></div>
-    <div className="co-tabs">{['File','Sample Data',...(onRecent?['Recent']:[]),...(onPackage?['Database']:[]),...(onWeb?['Web']:[]),...(onPractice?['Textbook']:[])].map(t=><button key={t} data-source={t} aria-pressed={t===tab}
-      onClick={()=>{prepareDb('');setTab(t)}}>{t}</button>)}</div>
-    {tab==='Recent'?<Recent action={onRecent} onClose={onClose}/>:tab==='Textbook'?<Lessons74 {...{onSample,onClose}} onPractice={openExercise}/>:tab==='Web'?<Web53 {...{onWeb,onClose}}/>:tab==='Database'?<Database45 key={dbPreset} {...{onPackage,onClose,dbPreset,onPractice}}/>:tab==='File' ? <div className="co-file">
-      <strong>Drop files here</strong>
-      <p>or select a format to browse for an input file</p>
+    <div className="co-columns" data-single={collapsed||tab==='Textbook'}>
+      <section className="co-source" aria-label="Input source">
+        <div className="co-tabs">{['File',...(onPackage?['Database']:[]),...(onWeb?['Web']:[]),...(onPractice?['Textbook']:[])].map(t=>
+          <button key={t} data-source={t} aria-pressed={t===tab} onClick={()=>{prepareDb('');setTab(t)}}>{t}</button>)}</div>
+    {tab==='Textbook'?<Lessons74 {...{onSample,onClose}} onPractice={openExercise}/>:tab==='Web'?<Web53 {...{onWeb,onClose}}/>:tab==='Database'?<Database45 key={dbPreset} {...{onPackage,onClose,dbPreset,onPractice}}/>:tab==='File' ? <div className="co-file">
       <div className="co-formats">
         <label>Input file<select id="input-file82" value={format} onChange={e=>{setFormat(e.target.value);warning('');}}>
           <option value="">All supported files</option>
@@ -89,6 +97,12 @@ export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, o
         </select></label>
         <button id="connect-file" onClick={()=>open(null)}>Browse…</button>
       </div>
+      <button type="button" className="co-drop" onClick={()=>open(null)}>
+        <svg width="42" height="36" viewBox="0 0 42 36" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinejoin="round">
+          <path d="M4 19v11h34V19M21 3v20m-8-8 8 8 8-8"/>
+        </svg>
+        Drop files here
+      </button>
       {(!format||format==='shp')&&<p data-hint82="">
         {window.geo?.drop?'Open a .shp to include its companion files from the same folder.':'Select a .shp with its .dbf and, for projected coordinates, .prj.'}
         {' '}You can also open a ZIP containing a single Shapefile.</p>}
@@ -96,7 +110,12 @@ export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, o
       {onWeb&&(!format||format==='project')&&<Classic102 files={pair} onOpen={onWeb} onClose={onClose}/>}
       {format==='workbook'&&<p>Save legacy .xls spreadsheets as .xlsx, .ods or CSV before opening.</p>}
       {error&&<p role="alert" style={{color:'#96330f'}}>{error}</p>}
-    </div> : <>
+    </div> : null}
+      </section>
+      {!collapsed&&tab!=='Textbook'&&<section className="co-library" aria-label="Available data">
+        <div className="co-tabs">{[...(onRecent?['Recent']:[]),'Sample Data'].map(t=>
+          <button key={t} data-source={t} aria-pressed={library===t} onClick={()=>setLibrary(t)}>{t}</button>)}</div>
+        {library==='Recent'?<Recent action={onRecent} onClose={onClose}/>:<>
       <div className="co-find">
         <input type="search" aria-label="Search sample data" placeholder="Search datasets or variables"
           value={filter} onChange={e=>setFilter(e.target.value)}
@@ -108,35 +127,34 @@ export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, o
       </div>
       <div className="co-grid">
         <div className="co-items" aria-label="Textbook datasets">
-          {ids.map(k=><button key={k} aria-pressed={k===id} data-sample={k}
-            onClick={()=>setChosen(k)} onDoubleClick={()=>open(k)}>
-            <span>{samples[k]}</span><small>{book[k].place}</small>
-            <b>{book[k].rows.toLocaleString('en-US')}</b>
+          {ids.map(k=><button key={k} data-sample={k} data-current={k===id?k:undefined}
+            title={book[k].description} onFocus={()=>setChosen(k)} onClick={()=>open(k)}>
+            <svg viewBox="0 0 250 144" aria-hidden="true">
+              <path d={book[k].dots} fill="none" stroke="#087b78" strokeWidth={book[k].rows>500?3:5} strokeLinecap="round"/>
+            </svg>
+            <span>{samples[k]}</span>
+            <small>{book[k].place} · {book[k].rows.toLocaleString('en-US')} rows</small>
           </button>)}
           {!id && <p>No matching data. Try a different field name or volume.</p>}
         </div>
-        {id && <div className="co-detail" data-current={id}>
-          <svg viewBox="0 0 250 144" role="img" aria-label="Approximate locations">
-            <path d={data.dots} fill="none" stroke="#087b78" strokeWidth={data.rows>500?2:3.6}
-              strokeLinecap="round" opacity=".82"/>
-          </svg>
-          <strong>{samples[id]}</strong>
+        {id&&<div className="co-detail">
           <div>{data.description}</div>
-          <div>{data.geometry} · {data.rows.toLocaleString('en-US')} rows · {data.fields.length} fields</div>
-          <div>{matching.length ? 'Matching fields' : 'Key'} · {matching.length ? matching.join(', ') : data.key}</div>
+          <small>{data.geometry} · {data.fields.length} fields · {matching.length?'Matching fields · '+matching.join(', '):'Key · '+data.key}</small>
         </div>}
       </div>
-    </>}
-    {tab!=='Textbook'&&<div className="co-bottom"><div>{tab==='Sample Data'?'Textbook samples · Available offline':''}</div>
-      <button onClick={onClose}>Cancel</button>
-      {!['Database','Web','Recent'].includes(tab)&&<button id="connect-open" disabled={tab==='Sample Data' && !id}
-        onClick={()=>open(tab==='File' ? null : id)}>Open</button>}
+      </>}
+      </section>}
+    </div>
+    {tab!=='Textbook'&&<div className="co-bottom">
+      <label><input type="checkbox" checked={collapsed} onChange={togglePanel}/> Hide Recent and Sample Data</label>
+      <button onClick={onClose}>Close</button>
+      {tab==='File'&&<button id="connect-open" onClick={()=>open(null)}>Connect…</button>}
     </div>}
   </dialog>;
 }
 
 const css = `
-#connect-source{box-sizing:border-box;width:min(730px,96vw);max-height:calc(100dvh - 22px);overflow:auto;
+#connect-source{box-sizing:border-box;width:min(1010px,96vw);max-height:calc(100dvh - 22px);overflow:auto;
   margin:auto;padding:0;border:1px solid #c7d5e0;border-radius:12px;box-shadow:0 16px 60px #14294033;
   background:white;color:#193750;font:13px/1.45 system-ui;text-align:left;-webkit-app-region:no-drag}
 #connect-source::backdrop{background:#132a414a}
@@ -144,6 +162,8 @@ const css = `
 #connect-source button,#connect-source select,#connect-source input{display:inline-flex;align-items:center;justify-content:center;
   margin:0;padding:7px 12px;width:auto;height:auto;font:500 13px/1.35 system-ui;border:1px solid #cbd8e3;
   color:#294561;background:white;border-radius:6px;cursor:pointer;box-sizing:border-box}
+#connect-source button{flex-direction:row}
+#connect-source input[hidden]{display:none}
 #connect-source button:hover{background:#edf5f8}
 #connect-source :focus-visible{outline:2px solid #00857f;outline-offset:-2px}
 #connect-source .co-title,#connect-source .co-tabs,#connect-source .co-bottom,#connect-source .co-find{display:flex;align-items:center;gap:10px;padding:12px 20px}
@@ -153,28 +173,42 @@ const css = `
 #connect-source .co-tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;padding:9px 5px}
 #connect-source .co-tabs button[aria-pressed=true]{border-color:#087973;color:#086a67;font-weight:650}
 #connect-source .co-find input{flex:1;cursor:text;min-width:0}
-#connect-source .co-grid{display:grid;grid-template-columns:1.05fr 1fr;gap:18px;margin:0 20px 16px}
-#connect-source .co-items,#connect-source .co-detail{max-height:340px;overflow:auto}
-#connect-source .co-items button{display:grid;grid-template-columns:1fr auto;gap:1px 8px;text-align:left;padding:5px 10px;
-  background:white;width:100%;border:1px solid transparent}
-#connect-source .co-items button[aria-pressed=true]{background:#e1f3f1;border-color:#79bbb6}
-#connect-source .co-items button:hover{border-color:#508fa4}
-#connect-source .co-items span{font:550 13px/1.32 system-ui;color:inherit}
-#connect-source .co-items small{font:12px system-ui;color:#587088}
-#connect-source .co-items b{grid-column:2;grid-row:1/3;font:500 12px system-ui;font-variant-numeric:tabular-nums}
-#connect-source .co-detail{display:flex;flex-direction:column;gap:9px;overflow-wrap:anywhere;color:#425f75}
-#connect-source .co-detail svg{width:100%;height:163px;flex:none;background:#f1f6fa;border-radius:7px}
+#connect-source .co-columns{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px;padding:10px 16px 14px}
+#connect-source .co-columns[data-single=true]{grid-template-columns:minmax(0,1fr)}
+#connect-source .co-columns>section{min-width:0;border:1px solid #d5e0ea;border-radius:9px;overflow:auto}
+#connect-source .co-tabs{justify-content:center;background:#f6f9fb;flex-wrap:wrap}
+#connect-source .co-grid{display:grid;gap:9px;margin:0 14px 12px}
+#connect-source .co-items{height:clamp(180px,40vh,314px);overflow:auto}
+#connect-source .co-items button{display:grid;grid-template-columns:100px minmax(0,1fr);gap:2px 12px;text-align:left;padding:7px 8px;
+  background:white;width:100%;border:1px solid transparent;white-space:normal}
+#connect-source .co-items button:is(:focus,:hover){background:#eef9f8;border-color:#79bbb6}
+#connect-source .co-items span{white-space:normal;font:600 14px/1.32 system-ui;color:inherit;align-self:end}
+#connect-source .co-items small{font:12px system-ui;color:#587088;align-self:start}
+#connect-source .co-items svg{grid-column:1;grid-row:1/3;width:100px;height:60px;background:#eff6f7;border-radius:5px}
+#connect-source .co-detail{min-height:48px;overflow-wrap:anywhere;color:#425f75;border-top:1px solid #d5e0ea;padding-top:7px}
+#connect-source .co-detail small{font:12px system-ui}
 #connect-source .co-formats{display:flex;justify-content:center;align-items:end;gap:10px}
 #connect-source .co-formats label{display:grid;text-align:left;gap:5px;color:#315471}
 #connect-source .co-formats select{max-width:100%;width:315px;min-height:32px}
 #connect-source .co-formats button{background:#096970;color:white;min-height:32px}
 #connect-source .co-file p{max-width:470px;margin:12px auto;color:#476478;font-size:13px}
-#connect-source .co-file{padding:24px 18px;overflow:auto;margin:16px 20px;border:1px dashed #8aabba;border-radius:8px;text-align:center;background:#f6fafb}
+#connect-source .co-file{padding:16px;text-align:center}
+#connect-source .co-formats label{min-width:0}
+#connect-source .co-formats select{width:100%;min-width:0}
+#connect-source button.co-drop{display:flex;flex-direction:column;width:100%;height:clamp(105px,22vh,168px);
+  border:2px dashed #90b0bf;border-radius:9px;margin-top:16px;color:#497189;background:#f7fafc;font-size:17px;gap:10px}
+#connect-source button.co-drop:hover{border-color:#0b766e;background:#effaf7}
+#connect-source .co-source fieldset{min-width:0}
 #connect-source[data-drag=true]{outline:3px solid #007d72}
 #connect-source[data-drag=true] .co-file{background:#e2f3ef}
 #connect-source .co-bottom{border-top:1px solid #dae3ec;background:#f8fafc}
-#connect-source .co-bottom div{margin-right:auto;font-size:12px;color:#5d7185}
+#connect-source .co-bottom label{margin-right:auto;display:flex;align-items:center;gap:6px;font-size:12px;color:#5d7185}
 #connect-source #connect-open{background:#126ba0;color:white;border-color:transparent;min-width:84px}
 #connect-source #connect-open:disabled{opacity:.45}
-@media(max-width:560px){#connect-source .co-grid{grid-template-columns:1fr}#connect-source .co-items{max-height:160px}#connect-source .co-detail svg{display:none}}
+@media(max-width:800px){
+  #connect-source .co-columns{grid-template-columns:minmax(0,1fr)}
+  #connect-source .co-items{height:204px}
+  #connect-source .co-find{padding:10px}
+  #connect-source .co-bottom{flex-wrap:wrap}
+}
 `;

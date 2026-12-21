@@ -202,6 +202,7 @@ function showTable() {
   if (table && !table.isDestroyed()) {
     if (table.isMinimized()) table.restore();
     table.show();
+    table.focus();
     return;
   }
   const { x, y, width, height } = drawingArea();
@@ -232,7 +233,9 @@ function showTable() {
   table.webContents.on('did-finish-load', () => {
     if (latest) publish('stats', latest);
   });
+  const owner=table;
   table.on('closed', () => {
+    if(owner!==table)return;
     sql.close();
     table = undefined;
   });
@@ -533,8 +536,8 @@ async function fileDialog(action,filter) {
     const extensions = dataExtensions;
     const chosen = fileTypes.filter(filter);
     const result = await dialog.showOpenDialog(win, {
-      title: add ? 'Add layer' : 'Open project or data',
-      filters: [
+      title: add ? 'Add layer' : filter==='project'?'Open Project':'Open project or data',
+      filters: filter==='project'?[project]:[
         ...(chosen?[{name:chosen[1],extensions:chosen[2]}]:[]),
         {
           name: 'Spatial data, CSV, TSV, DBF, XLSX or ODS' + (add ? '' : ' or project'),
@@ -545,6 +548,7 @@ async function fileDialog(action,filter) {
     });
     if (closing || result.canceled) return;
     const file=result.filePaths[0];
+    if(filter==='project'&&!/\.gdan?$/i.test(file))throw Error('Choose a GeoDa project (.gda or .gdan).');
     if(add&&filter==='csv'&&!/\.[ct]sv$/i.test(file))throw Error('Choose a CSV or TSV source.');
     const source=add?null:await localSource(file);
     if(!closing&&!loading&&!pendingCsv&&!pendingAnalysis&&!pendingEdit)await importFile(file,add,source);
@@ -640,6 +644,9 @@ function selectionMenu(context) {
     activeWeights:latest.project?.activeWeights,neighbors:latest.project?.neighbors},choose)).popup({window:win});
 }
 const studies = require('./studies.cjs')({
+  openProject(){
+    if(!closing&&!loading&&!pendingCsv&&!pendingEdit&&!pendingAnalysis)return fileDialog('OPEN','project');
+  },
   send,
   saveCategories(epoch,categories) {
     return applyEdit(epoch,{categories},()=> !closing && latest?.epoch===epoch);
@@ -854,6 +861,11 @@ ipcMain.once('ready', (event) => {
     if(closing||!win||win.isDestroyed())return;
     const first = !latest;
     let restore;
+    const replacing=!first && loading && !openingLayer && message.epoch!==latest?.epoch;
+    const tableOnly=message.project?.layers?.every(layer=>!layer.epsg);
+    // A table-only replacement can reuse the open grid. Link tests keep
+    // their explicitly opened observer grid across sample changes.
+    if(replacing && table && !tableOnly && !link)table.close();
     if(message.epoch!==latest?.epoch){
       restore=first||loading&&!openingLayer?layerWindows.open(message.project,converted?.views??sampleViews):
         layerWindows.switchTo(latest.project,message.project,studies.snapshot,pendingEdit?.views);
@@ -873,7 +885,10 @@ ipcMain.once('ready', (event) => {
       for(const view of fitComparisonRow(restore,area,680))studies.open(view.kind,undefined,view);
     }
     publish('stats', message);
-    if (first && !bench && !smoke) showTable();
+    // Table is a user-opened view. Data without a mappable layer needs it
+    // immediately. Selection tests explicitly exercise the grid on startup.
+    if (first && sustained) showTable();
+    else if (fullToolbar && (first||replacing) && tableOnly && !table) showTable();
     const { seq: rev, rows, selected, slope, calls } = message;
     if (bench || smoke) assert.equal(rows, 100000);
     if (bench && rev === 1) {
@@ -988,7 +1003,10 @@ app.whenReady().then(async () => {
       allowTiles:epoch=>win.webContents.send('enable-tiles',epoch),
       workspace:{
         ...studies.automation,
-        preview:args=>require('./renderer-query.cjs')(table,'preview-query',args),
+        preview:args=>{
+          if(!table||table.isDestroyed())throw Error('Open a Calculator, Merge or Join preview first.');
+          return require('./renderer-query.cjs')(table,'preview-query',args);
+        },
         async edit(epoch,edit){
           await applyEdit(epoch,edit,()=>!closing&&!loading&&latest?.epoch===epoch);
           return latest.epoch;

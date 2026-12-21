@@ -73,7 +73,7 @@ async function exercise17(step, arg) {
     const values=all('[data-rate-map] path[data-slot]').map(p=>+p.dataset.value);
     if(Math.abs(values[0]-arg)>1e-12) throw Error('Lost PC1');
     await click('[data-rate-map] path[data-slot="1"]');
-    await wait(()=>q('[data-rate-map] [data-slot="1"]').getAttribute('fill')==='#ff6313');
+    await wait(()=>q('[data-rate-map] [data-slot="1"]').dataset.selected==='true');
     return values.slice(0,3);
   }
   if(step==='save'){

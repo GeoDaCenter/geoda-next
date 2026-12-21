@@ -123,8 +123,8 @@ async function exerciseSpatialRate22(name){
   const [n,lo,hi]={q1:[23,.0390,.1370],q2:[21,.0468,.1164],region:[10,.0167,.2389]}[name];
   if(n!==groups.at(-1)||min!==lo||max!==hi)throw Error(JSON.stringify({groups,min,max}));
   q('[data-group="5"]').click();
-  await wait(()=>all('[data-rate-map] path[fill="#ff6313"]').length===n);
-  const slots=all('[data-rate-map] path[fill="#ff6313"]').map(el=>+el.dataset.slot);
+  await wait(()=>all('[data-rate-map] path[data-selected="true"]').length===n);
+  const slots=all('[data-rate-map] path[data-selected="true"]').map(el=>+el.dataset.slot);
   return {field,groups,min,max,slots};
 }
 

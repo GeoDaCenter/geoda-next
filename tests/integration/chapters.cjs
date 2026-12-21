@@ -21,6 +21,8 @@ async function inspect(kind, action, params) {
   const root = () => document.querySelector('[data-study="' + kind + '"]');
   const q = (s) => root()?.querySelector(s);
   const all = (s) => Array.from(root().querySelectorAll(s));
+  const marked = el => el.closest('[data-regions],[data-rate-map]')
+    ? el.dataset.selected === 'true' : el.getAttribute('fill') === '#ff6313';
   const frame = () => new Promise((r) => requestAnimationFrame(r));
   async function wait(f, tag) {
     const end = performance.now() + (params?.stage === 'panel' ? 65000 : 25000);
@@ -205,11 +207,11 @@ async function inspect(kind, action, params) {
       await wait(()=>button.ariaPressed==='true' && all('[data-rate-map] path').length===pairs.length,'score map');
       const paths=all('[data-rate-map] path');
       if (!paths.every((el,i)=>+el.dataset.value===pairs[i][axis]) ||
-          paths[params].getAttribute('fill')!=='#ff6313') throw Error('Wrong score or lost plot selection');
+          paths[params].dataset.selected!=='true') throw Error('Wrong score or lost plot selection');
     }
     const slot=(params+1)%pairs.length;
     q('[data-rate-map] path[data-slot="'+slot+'"]').dispatchEvent(new MouseEvent('click',{bubbles:true}));
-    await wait(()=>q('[data-rate-map] path[data-slot="'+slot+'"]').getAttribute('fill')==='#ff6313','map pick');
+    await wait(()=>q('[data-rate-map] path[data-slot="'+slot+'"]').dataset.selected==='true','map pick');
     q('[data-dimension="-1"]').click();
     await wait(()=>q('[data-scatter] [data-slot="'+slot+'"]')?.getAttribute('fill')==='#ff6313','score scatter');
     return {pairs,slot};
@@ -238,7 +240,7 @@ async function inspect(kind, action, params) {
     );
     const row = q('[data-record][aria-pressed=true]');
     row.scrollIntoView({ block: 'nearest' });
-    const marks = all('svg [data-slot]').filter((el) => el.getAttribute('fill') === '#ff6313');
+    const marks = all('svg [data-slot]').filter(marked);
     if (q('svg [data-slot]') && marks.length !== 1) throw Error('Plot selection not visible');
     return { key: row.dataset.record, marked: marks.map((m) => +m.dataset.slot), metrics: metric() };
   }
@@ -317,7 +319,7 @@ async function inspect(kind, action, params) {
     }
     await wait(
       () =>
-        q('svg [data-slot="' + slot + '"]').getAttribute('fill') === '#ff6313' &&
+        marked(q('svg [data-slot="' + slot + '"]')) &&
         root().dataset.count === '1',
       'plot to table'
     );

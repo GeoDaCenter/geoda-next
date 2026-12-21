@@ -39,7 +39,7 @@ fn feature(p: vec2i) -> u32 {
       let id = feature(pixel);
       if (id > 0u) {
         let flag = order[arrayLength(&rows) + id - 1u];
-        c = tint(id - 1u, flag == 1u);
+        c = unpack4x8unorm(colors[id - 1u]).rgb;
         var ink = select(vec4f(1.,1.,1.,.76), v.counts[3], v.kind == 0.);
         if(v.kind == 0. && flag == 2u) {
           c = unpack4x8unorm(u32(v.counts[2].x)).rgb;
@@ -48,11 +48,10 @@ fn feature(p: vec2i) -> u32 {
         let adjacent = vec4u(feature(pixel + vec2i(1,0)),feature(pixel - vec2i(1,0)),
             feature(pixel + vec2i(0,1)),feature(pixel - vec2i(0,1)));
         if (select(any(adjacent != vec4u(id)),any(adjacent == vec4u(0u)),ink.a < 0.)) {
-          // A narrow selected polygon can consist entirely of outline pixels.
-          let alpha = abs(ink.a);
-          c = mix(c, ink.rgb, select(alpha, min(alpha, .16), flag == 1u));
+          c = mix(c, ink.rgb, abs(ink.a));
         }
-        c = mix(base, c, v.opacity);
+        let faded = v.hasSelection > 0. && flag != 1u && !(v.kind == 0. && flag == 2u);
+        c = mix(base, c, v.opacity * select(1., .28, faded));
       }
     }
   } else {

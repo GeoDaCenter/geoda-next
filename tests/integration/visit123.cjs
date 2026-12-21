@@ -34,7 +34,7 @@ async function inspect123(task){
   await wait(()=>q('[data-common123]'),'two cut rules');
   await click(task==='first'?'[data-match123]':'[data-differ123]');
   const n={ward:13,single:23,average:15,complete:11,first:20}[task];
-  const highlights=()=>all('[data-regions]').map(svg=>svg.querySelectorAll('[data-slot][fill="#ff6313"]').length);
+  const highlights=()=>all('[data-regions]').map(svg=>svg.querySelectorAll('[data-slot][data-selected="true"]').length);
   await wait(()=>+root().dataset.count===n&&highlights().length===3&&highlights().every(v=>v===n),'linked '+n);
   q('[data-common123]').scrollIntoView({block:'center'});
   const charts=all('[data-tree123]').map(el=>({name:el.dataset.tree123,ratio:+el.dataset.fit,

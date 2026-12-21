@@ -19,7 +19,7 @@ async function inspect95(task){
     await tick();
   }
   const brush=n=>wait(()=>+root().dataset.count===n&&all('[data-regions]').length===3&&
-    all('[data-regions]').every(e=>e.querySelectorAll('[fill="#ff6313"]').length===n),'maps '+n);
+    all('[data-regions]').every(e=>e.querySelectorAll('[data-selected="true"]').length===n),'maps '+n);
   if(task==='matrix'){
     await wait(()=>q('[data-regional-setting=origin]'),'validation');
     for(const [name,value] of [['origin','kmeans'],['target','ward']]){
@@ -67,7 +67,7 @@ async function inspect95(task){
   }
   await click('[data-step="23"]');
   await brush(1);
-  const slot=+q('[data-connect-map] [fill="#ff6313"]').dataset.slot;
+  const slot=+q('[data-connect-map] [data-selected="true"]').dataset.slot;
   const select=q('[data-connect-group]');
   const single=Array.from(select.options).find(o=>o.text.includes('(1)'));
   select.value=single.value;

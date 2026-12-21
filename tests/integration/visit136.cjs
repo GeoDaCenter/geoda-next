@@ -33,7 +33,7 @@ async function draw(shape,a,b){
 function overview(){
   const map=document.querySelector('.region-overview [data-regions]');
   const r=map.getBoundingClientRect(),panel=map.closest('article').getBoundingClientRect();
-  if(r.height<300||r.top<panel.top||r.bottom>panel.bottom+1||!map.querySelector('[fill="#ff6313"]'))
+  if(r.height<300||r.top<panel.top||r.bottom>panel.bottom+1||!map.querySelector('[data-selected="true"]'))
     throw Error('Region map is clipped '+JSON.stringify([r,panel]));
   return true;
 }

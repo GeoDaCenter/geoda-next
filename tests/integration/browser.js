@@ -116,12 +116,9 @@ async function run(ctx) {
       const hit = selected.includes(i),
         key = scene.keys[i];
       const p = rgb(0, ...places[i]);
-      check(orange(p) === hit, 'map pixel ' + key + ' ' + p);
-      if (!selected.length)
-        check(
-          p.every((v, j) => Math.abs(v - colors[i][j]) <= 1),
-          'wrong map class ' + key + ' ' + p + ' ' + colors[i]
-        );
+      const alpha = selected.length && !hit ? 0.28 : 1;
+      check(p.every((v,j)=>Math.abs(v-(colors[i][j]*alpha+255*(1-alpha)))<=1.5),
+        'wrong map class or selection fade '+key+' '+p+' '+colors[i]);
       const x = scene.rows[i * 4 + 2],
         y = scene.rows[i * 4 + 3];
       const occluded =

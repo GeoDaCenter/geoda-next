@@ -118,7 +118,7 @@ const tableTools = {
 };
 const menuSamples={...Object.fromEntries(lisaExample.examples.map(item=>[item.id,item.label])),...samples};
 const commands = { File:fileTools, 'Sample Data': menuSamples, Edit:{}, Tools:{}, Table:tableTools, Map:{}, ...groups };
-export function Studies({ snapshot,automation,restored=[],state, query, send, disabled, onSample, onOpen, onSave, saving, onEncode }) {
+export function Studies({ snapshot,automation,restored=[],state, query, send, disabled, onSample, onOpen, onTable, onSave, saving, onEncode }) {
   const serial = useRef(restored.length),
     bar = useRef();
   const [menu, setMenu] = useState(null),
@@ -260,14 +260,7 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
     setMenu(null);
     if(id==='OPEN')return onOpen();
     if(id==='SAVE')return onSave();
-    if(id==='TABLE'){
-      const panel=document.querySelector('.table-host');
-      if(panel) {
-        panel.scrollIntoView({block:'nearest'});
-        panel.querySelector('button:enabled')?.focus({preventScroll:true});
-      }
-      return;
-    }
+    if(id==='TABLE')return onTable();
     if(id==='categories')return open('categories','edit');
     open(id);
   }

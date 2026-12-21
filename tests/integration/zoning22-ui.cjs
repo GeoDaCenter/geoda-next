@@ -3,7 +3,7 @@ async function exerciseZoning22(){
   const root=()=>document.querySelector('[data-study="azp"]');
   const q=s=>root()?.querySelector(s);
   const count=()=>Number(root()?.dataset.count);
-  const marked=()=>root()?.querySelectorAll('[data-regions] [fill="#ff6313"]').length;
+  const marked=()=>root()?.querySelectorAll('[data-regions] [data-selected="true"]').length;
   const metric=k=>JSON.parse(q('[data-metric="'+k+'"]')?.title||'null');
   async function wait(check,label){
     for(let i=0;i<850;i++){
@@ -40,7 +40,7 @@ async function exerciseMaxp22(){
   const root=()=>document.querySelector('[data-study="maxp"]');
   const q=s=>root()?.querySelector(s);
   const count=()=>Number(root()?.dataset.count);
-  const marked=()=>root()?.querySelectorAll('[data-regions] [fill="#ff6313"]').length;
+  const marked=()=>root()?.querySelectorAll('[data-regions] [data-selected="true"]').length;
   const metric=k=>JSON.parse(q('[data-metric="'+k+'"]')?.title||'null');
   async function wait(check,label){
     for(let i=0;i<850;i++){

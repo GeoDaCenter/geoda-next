@@ -61,7 +61,7 @@ async function run(ctx){
     check(ctx.drawn()===ctx.state()&&bins.reduce((a,b)=>a+b,0)===slots.length,'Linked histogram '+ JSON.stringify({slots,selected:[...selected],bins,drawn:ctx.drawn()===ctx.state()}));
     check(Array.from(selected,i=>scene.keys[i]).sort().join()===slots.map(i=>keys[i]).sort().join(),'Wrong selected keys');
     if(q('[data-rate-map]')){
-      const colored=all('[data-rate-map] path[fill="#ff6313"]').map(p=>+p.dataset.slot);
+      const colored=all('[data-rate-map] path[data-selected="true"]').map(p=>+p.dataset.slot);
       check(colored.join()===slots.join(),'Rate map highlights '+colored);
     }
   }

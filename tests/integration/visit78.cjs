@@ -9,7 +9,7 @@ async function drive78(action){
     }
     throw Error('Density score '+action+' '+root()?.innerText.slice(0,250));
   }
-  const selected=s=>all(s+' [data-slot][fill="#ff6313"]').map(e=>+e.dataset.slot);
+  const selected=s=>all(s+' [data-slot]'+(s==='[data-regions]'?'[data-selected="true"]':'[fill="#ff6313"]')).map(e=>+e.dataset.slot);
   async function changeMap(target){
     q('[data-lisa-trigger]').click();
     await wait(()=>q('.lisa-actions:not([hidden]) [data-density-space]'));
