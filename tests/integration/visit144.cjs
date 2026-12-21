@@ -30,6 +30,13 @@ async function roundTrip({call,toolbar,save,reopen}){
      initial.length!==85||!initial[0]?.radius||JSON.stringify(await circles(plain.id))!==JSON.stringify(initial))
     throw Error('Cartogram theme changed the layout');
   const before=await call('geoda_workspace_state',{});
+  // A paused cursor and a later manual brush are independent project state.
+  await call('geoda_view_open',{epoch,kind:'movie',fields:['Litercy'],frame:4,
+    descending:true,reverse:true,speed:5,revision:before.revision});
+  const linked=await call('geoda_workspace_state',{});
+  if(linked.selectedCount!==4)throw Error('Animation failed to select four observations');
+  const manual=linked.selectedKeys.slice(0,1);
+  await call('geoda_selection',{epoch,revision:linked.revision,mode:'replace',keys:manual});
   const visible=await call('geoda_table_show',{epoch:before.epoch});
   if(!visible.visible)throw Error('Table not visible');
   await save(wait);
@@ -44,6 +51,16 @@ async function roundTrip({call,toolbar,save,reopen}){
   const after=await call('geoda_workspace_state',{});
   if(!after.epoch||before.epoch===after.epoch||JSON.stringify(before.time)!==JSON.stringify(after.time)||after.rowCount!==85)
     throw Error('Time group or epoch did not survive save and restore correctly');
+  await wait(async()=>{
+    const state=await call('geoda_workspace_state',{});
+    const m=state.windows.find(w=>w.kind==='movie'&&w.ready);
+    if(!m)return false;
+    if(m.fields.join()!=='Litercy'||m.options.frame!==4||!m.options.reverse||!m.options.descending||
+       m.options.speed!==5||m.summary.playing||m.summary.linked||
+       JSON.stringify(state.selectedKeys)!==JSON.stringify(manual))
+      throw Error('Restoring animation lost the paused cursor or replaced the manual selection');
+    return true;
+  },'restored Animation');
   const {legend}=await call('geoda_map_state',{});
   if(legend.width!==287||legend.background!==background||legend.precision!==2||!legend.scientific||
      JSON.stringify(legend.position)!==JSON.stringify(position))throw Error('Main legend lost '+JSON.stringify(legend));

@@ -29,10 +29,11 @@ function FloatingView({ item, focus, close, z, ...props }) {
   const pos = useRef();
   const [caption,describe]=useState(item.savedView?.fields.join(' × '));
   const map=item.kind==='mapView';
-  const minWidth=item.output?350:item.savedView?.rect?studyWidth(item.kind,660):map?360:660;
+  const animation=item.kind==='movie'&&item.savedView?.fields.length!==2;
+  const minWidth=animation?385:item.output?350:item.savedView?.rect?studyWidth(item.kind,660):map?360:660;
   const preset=item.initialRect??item.arranged??item.savedView?.rect;
   const rect=useMemo(()=>preset&&fitWindow(preset,
-    {width:innerWidth,height:innerHeight},minWidth,440),[item,minWidth,preset]);
+    {width:innerWidth,height:innerHeight},minWidth,animation?335:440),[item,minWidth,preset,animation]);
   React.useLayoutEffect(()=>{
     const el=pos.current;
     item.getBounds=()=>{
@@ -69,6 +70,7 @@ function FloatingView({ item, focus, close, z, ...props }) {
       style={{
         zIndex: z,
         ...(minWidth<660&&!hidden?{minWidth:'min('+minWidth+'px,94vw)'}:{}),
+        ...(animation&&!hidden?{width:'min(546px,96vw)',height:'min(396px,80vh)',minHeight:'min(335px,74vh)'}:{}),
         ...(item.kind==='preferences'&&!hidden?{width:'min(510px,96vw)',height:'min(510px,78vh)',minWidth:'min(395px,94vw)'}:{}),
         top: rect?rect.y:Math.min(146, 82 + (item.id % 4) * 16),
         left: rect?rect.x:Math.max(5, Math.min(120, innerWidth - 1000) + (item.id % 4) * 16),
@@ -81,7 +83,7 @@ function FloatingView({ item, focus, close, z, ...props }) {
         onPointerMove={move}
         onLostPointerCapture={() => (drag.current = null)}
       >
-        <strong>{map?'Map':item.output?.renderer==='lisa'?'Linked Map':item.output?.title??labels[item.kind]}</strong>{' '}
+        <strong>{animation?'Animation':map?'Map':item.output?.renderer==='lisa'?'Linked Map':item.output?.title??labels[item.kind]}</strong>{' '}
         <span>
           {caption&&caption+' · '}{props.state.name} · {props.state.selectedSlots.length} selected
         </span>

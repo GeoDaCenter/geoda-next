@@ -37,7 +37,13 @@ async function maps19(step){
       await wait(()=>input().checked);
     }
   }
-  await wait(()=>all('svg [data-slot]').length>=184);
+  if(step==='movie'){
+    await wait(()=>q('[data-stat-field]'));
+    const field=q('[data-stat-field]');
+    field.value='sanitation';
+    field.dispatchEvent(new Event('change',{bubbles:true}));
+    await wait(()=>q('#movie-frame')?.max==='184');
+  }else await wait(()=>all('svg [data-slot]').length>=184);
   const fields=all('[data-stat-field],[data-variable]').sort((a,b)=>a.dataset.variable-b.dataset.variable).map(el=>el.value);
   if(step==='movie'){
     const slider=q('#movie-frame');
@@ -46,20 +52,20 @@ async function maps19(step){
       slider.dispatchEvent(new Event('input',{bubbles:true}));
     };
     seek(21);
-    await wait(()=>active().length===42);
+    const linked=(frame,count,record)=>q('output[data-frame="'+frame+'"][data-linked=true]')&&
+      +document.querySelector('.animation').dataset.count===count&&(!record||+q('output').dataset.record===record);
+    await wait(()=>linked(21,21,14));
     const summary=q('output').textContent;
     if(!summary.includes('2301208')||!summary.endsWith('0.536'))throw Error(summary);
-    const panels=all('svg').map(el=>Array.from(el.querySelectorAll('[data-selected=true]'),x=>+x.dataset.slot));
-    if(panels.length!==2||panels[0].join()!==panels[1].join())throw Error('Maps not linked');
     q('#movie-cumulative').click();
-    await wait(()=>active().length===2);
+    await wait(()=>linked(21,1,14));
     q('#movie-next').click();
-    await wait(()=>q('output').dataset.frame==='22'&&active()[0].dataset.slot!=='13');
+    await wait(()=>linked(22,1)&&q('output').dataset.record!=='14');
     q('#movie-back').click();
-    await wait(()=>q('output').dataset.frame==='21'&&active()[0].dataset.slot==='13');
+    await wait(()=>linked(21,1,14));
     q('#movie-cumulative').click();
-    await wait(()=>active().length===42);
-    return {summary,fields,slots:panels[0]};
+    await wait(()=>linked(21,21,14));
+    return {summary,fields};
   }
   if(step==='cartogram'){
     const before=all('circle').map(c=>+c.getAttribute('cx'));

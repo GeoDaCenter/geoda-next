@@ -1,4 +1,4 @@
-// Map → Map Movie. Observe both rendered maps, the active selection and
+// Map → Map Movie. Observe the controller, the active selection and
 // both pages of the table, not just the animation label.
 async function drive125(phase){
   const q=s=>document.querySelector('.stat-view '+s);
@@ -21,38 +21,40 @@ async function drive125(phase){
   const click=id=>q('#movie-'+id).click();
   const rank=k=>input('#movie-frame',k);
   const linked=()=>q('output')?.dataset.linked==='true';
+  const count=()=>+document.querySelector('.animation').dataset.count;
   const playing=()=>q('#movie-play')?.getAttribute('aria-pressed')==='true';
   async function frame(k,key){
     await wait(()=>linked()&&+q('output').dataset.frame===k&&q('output').dataset.key===key);
     const out=q('output').dataset;
-    const slots=all('svg[data-panel]').map(svg=>Array.from(svg.querySelectorAll('[data-selected=true]'),e=>+e.dataset.slot));
-    if(slots.length!==2||slots[0].join()!==slots[1].join())throw Error(phase+' maps not linked');
+    if(q('svg'))throw Error('Animation should control the existing views');
     return {rank:+out.frame,key:out.key,record:+out.record,value:out.value?+out.value:null,
-      slots:slots[0],fields:all('[data-stat-field]').map(s=>s.value),
-      labels:all('.movie-range span').map(s=>s.textContent),order:q('#movie-order').value,
+      slots:JSON.parse(document.querySelector('.animation').dataset.slots),fields:all('[data-stat-field]').map(s=>s.value),
+      labels:all('.movie-range span').map(s=>s.textContent),order:q('input[type=radio]:checked').value,
       cumulative:q('#movie-cumulative').checked,loop:q('#movie-loop').checked,
       reverse:q('#movie-reverse').checked,speed:+q('#movie-speed').value,playing:playing()};
   }
   if(phase==='cut'){
+    input('[data-stat-field="0"]','sanitation');
+    await wait(()=>q('#movie-frame').max==='184');
     rank(21);
     const r=await frame(21,'2301208');
     if(!q('output').innerText.endsWith('0.536'))throw Error('Figure 5.11');
     return r;
   }
   if(phase==='desc'){
-    input('#movie-order','desc');
+    q('input[value=desc]').click();
     return frame(21,'2311405');
   }
   if(phase==='field'){
     click('cumulative');
-    await wait(()=>q('[data-slot][data-selected=true]')&&all('svg [data-selected=true]').length===2);
+    await wait(()=>linked()&&count()===1);
     input('[data-stat-field="0"]','housing');
     return frame(21,'2313005');
   }
   if(phase==='manual'){
     input('[data-stat-field="0"]','sanitation');
     await frame(21,'2311405');
-    input('#movie-order','asc');
+    q('input[value=asc]').click();
     await frame(21,'2301208');
     click('loop');
     click('reset');
@@ -100,7 +102,7 @@ async function drive125(phase){
   }
   if(phase==='drag'){
     click('cumulative');
-    await wait(()=>linked()&&all('svg [data-selected=true]').length===366);
+    await wait(()=>linked()&&count()===183);
     for(const k of [12,14,17,24,21])rank(k);
     return frame(21,'2301208');
   }

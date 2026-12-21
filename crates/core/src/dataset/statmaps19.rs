@@ -109,8 +109,9 @@ fn classification(ds: &Dataset, name: &str, k: usize, method: &str) -> Result<Va
 }
 
 fn movie(ds: &Dataset, fields: &[String], descending: bool) -> Result<Value, String> {
-    let [source, other] = fields else {
-        return Err("Choose a sequence and comparison field".into());
+    let source = match fields {
+        [name] | [name, _] => name,
+        _ => return Err("Choose a sequence field and at most one comparison field".into()),
     };
     let values = field(ds, source)?;
     let mut order: Vec<_> = (0..values.len())
@@ -127,10 +128,13 @@ fn movie(ds: &Dataset, fields: &[String], descending: bool) -> Result<Value, Str
             cmp
         }
     });
-    Ok(
-        json!({"order":order,"left":classification(ds,source,5,"geoquantile")?,
-        "right":classification(ds,other,5,"geoquantile")?}),
-    )
+    // Classic Animation drives the existing linked views. Only earlier
+    // two-field projects need the extra classified maps.
+    if let [_, other] = fields {
+        return Ok(json!({"order":order,"left":classification(ds,source,5,"geoquantile")?,
+            "right":classification(ds,other,5,"geoquantile")?}));
+    }
+    Ok(json!({"order":order,"left":{"values":values}}))
 }
 
 // Neighbors share an edge of positive length in the clipped Thiessen diagram.
@@ -484,6 +488,21 @@ pub(crate) fn run(
 #[cfg(test)]
 mod tests60 {
     use super::*;
+
+    #[test]
+    fn animation_matches_classic_oaxaca_steps() {
+        let ds = Dataset::from_geojson(include_bytes!("../../../../assets/demo/Oaxaca.geojson")).unwrap();
+        let fields = ["ppov_10".to_owned()];
+        for (descending, expected) in [(false, vec![(190, 20.2)]), (true, vec![(352, 99.0), (233, 98.9)])] {
+            let result = movie(&ds, &fields, descending).unwrap();
+            assert!(result.get("right").is_none());
+            for (i, (obs, value)) in expected.into_iter().enumerate() {
+                let slot = result["order"][i].as_u64().unwrap() as usize;
+                assert_eq!(slot + 1, obs);
+                assert!((result["left"]["values"][slot].as_f64().unwrap() - value).abs() < 0.0005);
+            }
+        }
+    }
 
     #[test]
     fn split_batches_match_one_run_and_class_changes_do_not_move_circles() {

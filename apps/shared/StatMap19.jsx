@@ -109,8 +109,45 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   </WindowFrame>;
 }
 
-function Movie({result,keys,links,fields,descending,selected,rev,opts,record,showSettings,movieRevision}){
+// The classic Animation dialog controls the shared selection. It does not
+// create a comparison map or require geometry for each animation step.
+function Animation({meta,state,query,send,owner,record,onClose}){
+  const opts=state.savedView?.options;
+  const [field,choose]=useState(state.savedView?.fields[0]??'');
+  const [descending,sort]=useState(opts?.descending??false);
+  const [answer,receive]=useState();
+  const queue=useRef(Promise.resolve()),live=useRef();
+  live.current={query,record};
+  const settings=useMemo(()=>({model:'statmap',method:'movie',x:[field],options:{descending}}),[field,descending]);
+  useEffect(()=>{
+    if(!field)return;
+    let stale=false;
+    queue.current=queue.current.then(async()=>{
+      if(stale)return;
+      try{
+        const result=await live.current.query(settings);
+        if(!stale)receive({settings,result});
+      }catch(e){
+        if(!stale){receive({settings,error:e.message});live.current.record?.(null,null)}
+      }
+    });
+    return ()=>{stale=true};
+  },[settings]);
+  const current=answer?.settings===settings?answer:null;
+  const selected=new Set(state.selectedSlots||[]);
+  const links={onSelect:(slots,mode)=>send({owner,phase:'select',slots,mode,base:state.rev})};
+  return <div className="stat-view animation" data-study="movie" data-count={selected.size} data-revision={state.rev}
+      data-slots={state.probe?JSON.stringify([...selected].sort((a,b)=>a-b)):undefined}>
+    <style>{css}</style>
+    <Movie result={current?.result} fields={settings.x} keys={meta.keys} rev={state.rev} showSettings
+      movieRevision={state.movieRevision} controls={{columns:meta.fields,choose,sort,onClose,error:current?.error}}
+      {...{links,descending,selected,opts,record}}/>
+  </div>;
+}
+
+function Movie({result,keys,links,fields,descending,selected,rev,opts,record,showSettings,movieRevision,controls}){
   const field=fields[0];
+  const orderGroup=React.useId();
   // Restoring a paused cursor must leave the project's actual selection intact.
   // Only a live command with a matching revision or a user gesture can brush.
   const [position,seek]=useState(()=>({rank:opts?.frame??0,base:movieRevision}));
@@ -154,51 +191,70 @@ function Movie({result,keys,links,fields,descending,selected,rev,opts,record,sho
     const timer=setTimeout(()=>show(next),1000/speed);
     return ()=>clearTimeout(timer);
   },[playing,request,shown,frame,count,speed,loop,reverse]);
-  if(!order)return null;
-  const slot=order[frame-1];
+  if(!order&&!controls)return null;
+  const slot=order?.[frame-1];
+  const change=action=>{
+    play(false);
+    typeCutoff('');
+    if(frame)show(frame);
+    action();
+  };
   function step(back){
     play(false);
     show(manualFrame(frame,count,back));
   }
   return <div className="movie-tools">
+    {controls&&<label className="animation-field">Variable
+      <select data-stat-field="0" autoFocus value={field} onChange={e=>change(()=>controls.choose(e.target.value))}>
+        <option value="" disabled>Select a variable</option>
+        {controls.columns.map(f=><option key={f}>{f}</option>)}
+      </select>
+    </label>}
     <form className="movie-seek" onSubmit={e=>{
       e.preventDefault();
       play(false);
       show(cutoffFrame(result,e.currentTarget.elements.cutoff.valueAsNumber,descending));
     }}>
-      <label htmlFor="movie-cutoff">{field} {descending?'≥':'≤'}</label>
-      <input id="movie-cutoff" name="cutoff" type="number" step="any" required value={cutoff}
+      <label htmlFor="movie-cutoff">{controls?'Cutoff':field} {descending?'≥':'≤'}</label>
+      <input disabled={!count} id="movie-cutoff" name="cutoff" type="number" step="any" required value={cutoff}
         placeholder="Cutoff" title="Include ties at six displayed decimals"
         onChange={e=>typeCutoff(e.target.value)}/>
-      <button type="submit" disabled={!cutoff}>Go</button>
+      <button type="submit" disabled={!count||!cutoff}>Go</button>
     </form>
     <output data-frame={frame} data-linked={!!shown} data-record={frame?slot+1:''}
       data-key={frame?keys[slot]:''} data-value={frame?left.values[slot]:''}>
-      {frame?frame+' / '+count+' · Obs. '+(slot+1)+' · ID '+keys[slot]+' · '+format(left.values[slot]):'Ready · '+count+' records'}
+      {frame?frame+' / '+count+' · Obs. '+(slot+1)+' · ID '+keys[slot]+' · '+format(left.values[slot]):
+        count?'Ready · '+count+' records':controls?.error?<span role="alert">{controls.error}</span>:
+        field?'Loading…':'Observation —     Value —'}
     </output>
-    <div>
-      <input aria-label="Observation" id="movie-frame" type="range" min={0} max={count} value={frame}
+    <div className="animation-range">
+      <input disabled={!count} aria-label="Observation" id="movie-frame" type="range" min={0} max={count} value={frame}
         onChange={e=>{play(false);show(+e.target.value);}}/>
       <small className="movie-range">
-        <span>{descending?'Max':'Min'} {format(left.values[order[0]])}</span>
-        <span>{descending?'Min':'Max'} {format(left.values[order[count-1]])}</span>
+        <span>{descending?'Max':'Min'} {order?format(left.values[order[0]]):'—'}</span>
+        <span>{descending?'Min':'Max'} {order?format(left.values[order[count-1]]):'—'}</span>
       </small>
     </div>
     <div className="stat-row">
-      <button id="movie-back" aria-label="Step backward" onClick={()=>step(true)}>◀◀</button>
-      <button id="movie-play" aria-pressed={playing} onClick={()=>{
+      <button disabled={!count} id="movie-back" aria-label="Step backward" onClick={()=>step(true)}>◀◀</button>
+      <button disabled={!count} id="movie-play" aria-pressed={playing} onClick={()=>{
         if(!playing)show(nextFrame(frame,count,reverse,true));
         play(!playing);
       }}>{playing?'Pause':'Play'}</button>
-      <button id="movie-next" aria-label="Step forward" onClick={()=>step(false)}>▶▶</button>
+      <button disabled={!count} id="movie-next" aria-label="Step forward" onClick={()=>step(false)}>▶▶</button>
     </div>
-    <label>Speed · {speed} steps/s<input id="movie-speed" aria-label="Speed" type="range" min={1} max={10} value={speed} onChange={e=>rate(+e.target.value)}/></label>
+    <label className="animation-speed">Speed · {speed} steps/s<input id="movie-speed" aria-label="Speed" type="range" min={1} max={10} value={speed} onChange={e=>rate(+e.target.value)}/></label>
     <div className="movie-modes">
       <label><input id="movie-loop" type="checkbox" checked={loop} onChange={e=>repeat(e.target.checked)}/> Loop</label>
       <label><input id="movie-reverse" type="checkbox" checked={reverse} onChange={e=>flip(e.target.checked)}/> Reverse</label>
       <label><input id="movie-cumulative" type="checkbox" checked={cumulative} onChange={e=>{accumulate(e.target.checked);if(frame)show(frame);}}/> Cumulative</label>
     </div>
-    <button id="movie-reset" onClick={()=>{play(false);show(0);}}>Reset</button>
+    {controls&&<div className="animation-order" role="radiogroup" aria-label="Order">
+      {[false,true].map(d=><label key={String(d)}><input type="radio" name={orderGroup} checked={descending===d}
+        value={d?'desc':'asc'} onChange={()=>change(()=>controls.sort(d))}/>{d?'Descending':'Ascending'} order</label>)}
+    </div>}
+    <button disabled={!count} id="movie-reset" onClick={()=>{play(false);show(0);}}>Reset</button>
+    {controls&&<button className="animation-close" onClick={controls.onClose}>Close</button>}
   </div>;
 }
 
@@ -209,7 +265,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     if(state.savedView?.fields.every(f=>columns.includes(f)))return state.savedView.fields;
     if(single)return [columns.includes(state.x)?state.x:columns[0]||''];
     if(match)return [];
-    const initial=compare?['pop','popdens']:['sanitation','infra'];
+    const initial=['pop','popdens'];
     return initial.map((f,i)=>columns.includes(f)?f:columns[i]||columns[0]||'');
   });
   const opts=state.savedView?.options;
@@ -469,19 +525,21 @@ function SaveCodes({save,close}){
 export function StatMap(props){
   const [info,load]=useState(null),[error,fail]=useState('');
   const {kind,query}=props;
+  const animation=kind==='movie'&&props.state.savedView?.fields.length!==2;
   useEffect(()=>{
     let stale=false;
     async function open(){
       const request=method=>query({model:'statmap',method});
       const meta=await request('metadata');
       if(stale)return;
-      const outline=kind==='cartogram'?null:await request('outlines');
+      const outline=kind==='cartogram'||animation?null:await request('outlines');
       if(!stale)load({meta,outline});
     }
     open().catch(e=>{if(!stale)fail(e.message);});
     return ()=>{stale=true;};
-  },[kind,props.state.epoch]);
+  },[kind,props.state.epoch,animation]);
   if(error)return <div role="alert">{error} <button onClick={props.onClose}>Close</button></div>;
+  if(info&&animation)return <Animation {...props} meta={info.meta}/>;
   if(info&&kind==='cartogram')return <Cartogram60 {...props} meta={info.meta} Panel={Panel} sharedStyle={css}/>;
   return info?<Tool {...props} {...info}/>:<p role="status">Loading map variables…</p>;
 }
@@ -519,6 +577,31 @@ export const css=`
 .stat-row{display:flex;gap:6px}
 .stat-row>*{flex:1}
 .stat-view #movie-play,.stat-view .primary{background:#006a70;color:white}
+.stat-view.animation{display:block;box-sizing:border-box;background:white;overflow:auto;padding:16px 18px;container-type:inline-size}
+.animation .movie-tools{display:grid;grid-template-columns:1fr auto auto;grid-template-areas:
+ "variable variable variable" "readout readout readout" "range range range" "transport speed speed"
+ "modes modes modes" "order order order" "cutoff reset close";
+ align-items:center;gap:13px 10px;padding:0;border:0}
+.animation-field{grid-area:variable;display:flex;align-items:center;gap:14px;font-weight:600}
+.animation .animation-field select{flex:1;margin:0}
+.animation output{grid-area:readout;overflow-wrap:anywhere;white-space:pre-wrap}
+.animation .animation-range{grid-area:range}
+.animation .stat-row{grid-area:transport}
+.animation .animation-speed{grid-area:speed}
+.animation .movie-modes{grid-area:modes}
+.animation-order{grid-area:order;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.animation-order label{display:flex;align-items:center;gap:5px}
+.stat-view.animation input[type=radio]{width:auto;margin:0;padding:0}
+.animation .movie-seek{grid-area:cutoff;display:flex;align-items:center;min-width:0}
+.animation .movie-seek label{max-width:42%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.animation .movie-seek input{flex:1}
+.animation #movie-reset{grid-area:reset}
+.animation-close{grid-area:close}
+@container (max-width:400px){
+ .animation .movie-tools{grid-template-columns:1fr 1fr;grid-template-areas:
+ "variable variable" "readout readout" "range range" "transport transport" "speed speed"
+ "modes modes" "order order" "cutoff cutoff" "reset close"}
+}
 .stat-legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));padding:9px;gap:5px;overflow:auto;max-height:152px;border-top:1px solid #dae3eb}
 .stat-legend>div{display:flex;gap:2px;align-items:center;min-width:0}
 .stat-legend button{border:none;font-size:12px;padding:3px;white-space:nowrap}

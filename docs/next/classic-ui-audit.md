@@ -1,5 +1,7 @@
 # GeoDa 与 GeoDa Next 逐项功能对照
 
+每次新增或修改功能先按[旧版对照开发流程](classic-development.md)确定预期，再在本表记录实际结果和未测项。
+
 本轮以本机旧版 GeoDa、[教材第一卷 §2.2](https://lanselin.github.io/introbook_vol1/spatial-data.html)、旧版 `rc/toolbar.xrc` 和 `GeoDa.cpp` 为参照。第一轮记录基于 2216249，第二轮以 0ef02fd 为起点，单独核对项目操作、表格右键和时间选择器。对照范围是 macOS Desktop 和 Chromium Web。
 
 **如何读表**　“实看”表示在旧版中看到了窗口或菜单，“操作”表示还执行了相应步骤，“源码”表示依据旧版资源和事件绑定。第一轮在 Next 两端触发 25 个主按钮，下拉按钮各走一条路径。第二轮从空项目启动，另走两条跨窗口的完整操作。第三轮以本机旧版 Oaxaca 项目核对第 5–7 项，分开记录窗口观察、源码依据与 Next 结果。经典图标另按顺序、标题与位图摘要核对。弹出窗口成功只证明入口有效，统计结果、所有参数、取消与再次打开仍需按行补测。
@@ -16,7 +18,7 @@
 |6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录|
 |7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|仍需逐项核对条件地图、地图动画和自定义断点|
 |8|Cartogram|源码，打开变形地图|出现设定窗口，确认有两个选择框及 Circle Size|创建后大小、颜色、迭代控制待核|
-|9|Map Movie|源码，打开地图动画|进入 Map Movie|顺序、速度、暂停和重置待核|
+|9|Map Movie|操作，独立 Animation 控制窗，先选一个变量|两端核对排序、播放、暂停、重置、阈值、选区与项目恢复，见 [Animation](#animation)|时间组和实际速度曲线待核|
 |10|Category Editor|源码，管理自定义分类|直接进入分类编辑器|断点更新、保存及重开待核|
 |11|Histogram|实看，Variable Settings|打开直方图窗口|单变量选择、取消和组数设置待核|
 |12|Box Plot|实看，单个 X 变量|打开箱线图窗口|单变量选择、铰链系数与异常点联动待核|
@@ -107,7 +109,8 @@
 |8|Full Extent|相机复位，待核多图层范围|
 |9|Base Map|打开底图设置，已有覆盖时另有显示开关|
 |10|Refresh|保留当前相机并请求刷新，待核底图重新绘制|
-|额外|Palette|Next 的色带快捷入口，保留在地图窗口|
+
+补记，旧版地图工具栏共 10 个图标，以 Refresh 结束。Next 两端已移除色带及重复的 Layers & style 按钮。图例上的 ⋮ 和地图右键仍可修改配色。Web 主地图可单独关闭，再用 Map → Show Map 恢复。见测试 153、154。
 
 ## Ceará 实测记录
 
@@ -124,6 +127,21 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 |缺失|65|65|10|
 
 截图里的四个非空组对应另一套分级。新数据默认使用 GeoDa 分位数规则，仍默认五类。此处手动设为四类，保留并列断点产生的空组。已有项目显式保存的分类设置继续使用。散点图、直方图和主地图点符号仍采用各自的高亮方式。
+
+## Animation
+
+**第 9 项，Map → Map Movie。** 参照[第一卷 §5.5 图 5.11–5.12](https://lanselin.github.io/introbook_vol1/mapanimation.html)正文和本机 `~/Applications/GeoDa.app` 的 Animation 窗口。教材图中两个变量的地图由用户分别打开。实测预期是增加 1 个控制窗、0 张地图，选变量前不提交选区。旧版现场窗口显示 Oaxaca，故旧版记录与 Ceará 教材检验分开。
+
+|证据|操作与结果|
+|---|---|
+|旧版实际操作|Animation 中 Variable 初始为空，播放、前后步和进度条禁用。Loop、Cumulative、Ascending order 默认开启，Reverse 关闭。选 Oaxaca 的 ppov_10，最小 20.200、最大 99。前进一次为第 190 条，切换降序仍在第一帧，变为第 352 条。勾选 Reverse 后按前进仍到第二帧，第 233 条、98.900。手动后退两次回到空帧。|
+|源码及独立数据|对照旧版 `DialogTools/DataMovieDlg.cpp`。Rust 测试 `animation_matches_classic_oaxaca_steps` 按原始行号和数值核对以上三条观测，显示容差 0.0005。|
+|Next 双端实际操作|桌面端另用 Map 菜单打开 Oaxaca，ppov_10 首帧为原始第 190 条、ID 20191、值 20.2，标题保持 Animation。两端通过工具栏新开单变量控制窗，核对空状态、默认项、单步、切换排序、反向播放、暂停、恢复、循环、重置和定位。Ceará 共 184 条，sanitation 升序阈值 0.536 选中 21 条。第 21 帧为原始第 14 条，ID 2301208。两端选中键与源文件逐键一致。|
+|MCP / WebMCP|用同一套窗口查询和修改命令读取选区，关闭累计仅保留 2301208。关窗后用单字段和阈值重新打开。Web 采用浏览器内注册器，Desktop 使用本机套接字。|
+|项目恢复|Guerry 单字段 Litercy，倒序、Reverse、速度 5、停在第 4 帧，另手选一条后保存。两端读取真实 DuckDB .gda，动画保持暂停，恢复手选记录。文件位置由测试驱动代选。|
+|有意差异与未测|保留数字阈值、Reset 和每秒步数。已有双字段项目和显式双字段脚本保留联动地图。此次未实测旧版连续播放速度、时间组下拉和全部缺失的变量，也未重跑旧双字段全套。|
+
+构建好 Desktop、Web 和 SQL 后，运行 `bash tests/integration/classic-animation.sh` 检查控制窗和选中键。`tests/integration/visit144.cjs` 负责项目恢复。测试 19 与 125 按新单字段路径检查，双字段兼容另见 `tests/integration/movie-seek.cjs`。
 
 ## 复核依据
 

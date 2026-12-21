@@ -114,7 +114,7 @@ assert.deepEqual(ids,features.filter(f=>f.properties.sanitation<=.536001).map(f=
 report.movie={cutoff:props[order[20]].sanitation,ids,solo};
 report.match={counts:pair.counts,ids:select(pair.codes.flatMap((c,i)=>c===1?[i]:[]))};
 const bad=[spec('colocation',['mic_d','mic_d']),spec('colocation',['housing','mic_d']),spec('movie',['bad','infra']),
-  spec('cartogram',['pop','pop'],{iterations:6000}),spec('movie',['infra'])];
+  spec('cartogram',['pop','pop'],{iterations:6000}),spec('movie',[])];
 for(const s of bad)send({op:'study',spec:s},undefined,true);
 report.negative=bad.length;
 const saved=send({op:'applydata',edit:{keys,fields:[{field:'COLOC',values:pair.codes}]}});

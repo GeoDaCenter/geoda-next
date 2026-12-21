@@ -65,7 +65,10 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
     if(!v||v.epoch!==epoch||state()?.epoch!==epoch)return;
     if(!recordWindow(v,version,fields,options,summary))return;
     v.savedView=v.settings;
-    if(v.savedView)v.win.setTitle((v.kind==='mapView'?'Map':labels[v.savedView.kind])+' · '+(fields.join(' × ')||'Point coordinates')+' · '+state().name);
+    if(v.savedView){
+      const title=v.kind==='mapView'?'Map':v.kind==='movie'&&fields.length===1?'Animation':labels[v.savedView.kind];
+      v.win.setTitle(title+' · '+(fields.join(' × ')||'Point coordinates')+' · '+state().name);
+    }
   });
   function bounds(v){
     const area=screen.getDisplayMatching(v.win.getBounds()).workArea;
@@ -86,13 +89,14 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
     if (!state() || state().empty || !Object.hasOwn(labels, kind) || !toolbar()) return;
     if (kind === 'spatial-open') return click(kind);
     const area = screen.getDisplayMatching(toolbar().getBounds()).workArea;
+    const animation=kind==='movie'&&savedView?.fields.length!==2;
     const player = kind === 'timePlayer' || kind === 'preferences';
-    const minWidth=Math.min(area.width,player?412:kind==='mapOutput'?350:savedView?.rect?studyWidth(kind,680):kind==='mapView'?360:680);
-    const minHeight=Math.min(area.height,player?350:420);
-    const width = Math.min(area.width, player ? 500 : 1090),
-      height = Math.min(area.height - 210, kind==='preferences'?510:player?400:716);
+    const minWidth=Math.min(area.width,animation?385:player?412:kind==='mapOutput'?350:savedView?.rect?studyWidth(kind,680):kind==='mapView'?360:680);
+    const minHeight=Math.min(area.height,animation?335:player?350:420);
+    const width = Math.min(area.width, animation?546:player ? 500 : 1090),
+      height = Math.min(area.height - 210, animation?396:kind==='preferences'?510:player?400:716);
     const win = new BrowserWindow({
-      title: labels[kind] + ' · ' + state().name,
+      title: (animation?'Animation':labels[kind]) + ' · ' + state().name,
       width,
       height,
       x: area.x + Math.max(0, Math.round((area.width - width) / 2) + ((views.size % 4) - 2) * 20),

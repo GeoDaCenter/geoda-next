@@ -18,6 +18,8 @@
 
 工具栏沿用[教材图标顺序](https://lanselin.github.io/introbook_vol1/a-quick-tour-of-geoda.html)。窄屏会自动换行。缩放、底图和图层操作留在地图窗口。
 
+通过 **Map → Map Movie** 新建时，先在 **Animation → Variable** 选择排序变量，再播放或单步前进。需要两张地图时，先分别打开各自的地图窗口。动画会同时更新已有视图的选区。
+
 打开 `Ceara-Map-Movie.gda` 查看[第一卷图 5.11–5.12](https://lanselin.github.io/introbook_vol1/mapanimation.html)。`sanitation` 和 `infra` 各有一个窗口。第 21 帧对应第 14 条记录，显示值为 0.536。输入阈值后按 **Go** 或回车。按界面显示的六位小数比较，升序包含小于等于阈值的记录，降序包含大于等于阈值的记录。关闭 **Cumulative** 只选中当前记录。重新打开项目时播放器暂停，项目中的选区保持原样。
 
 ## Guerry 项目

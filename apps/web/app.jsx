@@ -440,9 +440,9 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
       toolBusy.current=true;
       try{
         return await workspaceCommand(name,args,{
-          async showTable(){
-            revealTable();
-            await new Promise(requestAnimationFrame);
+          showTable(){
+            // WebMCP must observe the committed table even after a pending brush.
+            flushSync(revealTable);
             return !!tablePanel.current&&!tablePanel.current.hidden;
           },
           preview:readTablePreview,

@@ -28,7 +28,7 @@ def movie(reports):
         slots=sorted(order[:rank] if cumulative else order[max(0,rank-1):rank])
         keys=sorted(ids[i] for i in slots)
         slot=order[rank-1] if rank else None
-        check(state['rank']==rank and state['fields']==[field,'infra'] and
+        check(state['rank']==rank and state['fields']==[field] and
               state['order']==('desc' if desc else 'asc') and state['cumulative']==cumulative and
               state['slots']==slots and state['key']==(ids[slot] if rank else '') and
               state['record']==(slot+1 if rank else 0) and

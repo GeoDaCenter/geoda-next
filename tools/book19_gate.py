@@ -66,7 +66,7 @@ def statistical(r):
           sorted(t['extreme']['box15']['linked'][0]),'cartogram improvement and linking')
     left=[k for k,p in zip(names,props) if p['sanitation']<.536001]
     check(len(left)==21 and v['movie']['keys']==sorted(left) and s['movie']['ids']==left and
-          s['movie']['solo']==['2301208'] and v['movie']['fields']==['sanitation','infra']
+          s['movie']['solo']==['2301208'] and v['movie']['fields']==['sanitation']
           and v['movie']['summary'].endswith('0.536'),'movie cutoff')
     return dict(cartogram=184,both=len(both),cutoff=.536,selected=len(left))
 

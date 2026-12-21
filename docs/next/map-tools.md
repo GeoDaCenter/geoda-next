@@ -144,10 +144,10 @@ Desktop MCP 和 WebMCP 使用相同的工具和字段顺序。每次写入后用
 `geoda_view_open` 和 `geoda_view_update` 都支持定位。先用 `geoda_workspace_state` 读取当前 `epoch` 和 `revision`，将示例中的版本替换为返回的值。
 
 ```json
-{"epoch":"7","revision":"0","kind":"movie","fields":["sanitation","infra"],"cutoff":0.536,"cumulative":true}
+{"epoch":"7","revision":"0","kind":"movie","fields":["sanitation"],"cutoff":0.536,"cumulative":true}
 ```
 
-首个字段决定顺序，第二个字段在独立窗口中联动显示。最多 1000 条记录。定位时在 `frame` 和 `cutoff` 中选一项，并带上最新选区版本。帧从 1 开始，0 清空选区。阈值作用于显示值，包含所有相同的六位小数边界值。默认升序，`descending:true` 改为降序。若只更新播放参数，请省略定位和版本，保留当前选区。速度 `speed` 取每秒 1 至 10 帧。返回的 `view.summary` 包含记录总数、选中数、关联状态和当前记录的源值及显示值。切换图层或读回项目时不会自动播放或重新选择。
+传一个字段时，Animation 按该字段排序，联动已有的地图和表格。为兼容已有项目和调用，显式传两个字段仍会显示原先的联动地图。最多 1000 条记录。定位时在 `frame` 和 `cutoff` 中选一项，并带上最新选区版本。帧从 1 开始，0 清空选区。阈值作用于显示值，包含所有相同的六位小数边界值。默认升序，`descending:true` 改为降序。若只更新播放参数，请省略定位和版本，保留当前选区。速度 `speed` 取每秒 1 至 10 帧。返回的 `view.summary` 包含记录总数、选中数、关联状态和当前记录的源值及显示值。切换图层或读回项目时不会自动播放或重新选择。
 
 ### HDBSCAN 等长边
 

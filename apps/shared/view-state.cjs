@@ -12,7 +12,7 @@ const localFields={lisa26:1,localBi:2,gearyMulti:-1};
 const localMaps=Object.keys(localFields);
 const {cartOptions}=require('./cartogram.cjs');
 const {coOptions}=require('./colocation.cjs');
-const counts={...Object.fromEntries(studies.map(k=>[k,-1])),regression:-1,neighborMatch:-1,bubble:-1,pcp:-1,'3d':3,matrix:-1,conditional:-1,SCATTER:2,HISTOGRAM:1,box:1,averages:-1,compare:2,cartogram:2,colocation:-1,movie:2,mapView:1,weights22:-1,kmeans:null,kmedians:null,ward:null,dbscan30:null,hdbscan30:null,heat30:null,...localFields};
+const counts={...Object.fromEntries(studies.map(k=>[k,-1])),regression:-1,neighborMatch:-1,bubble:-1,pcp:-1,'3d':3,matrix:-1,conditional:-1,SCATTER:2,HISTOGRAM:1,box:1,averages:-1,compare:2,cartogram:2,colocation:-1,movie:-1,mapView:1,weights22:-1,kmeans:null,kmedians:null,ward:null,dbscan30:null,hdbscan30:null,heat30:null,...localFields};
 const styles=['','unique','box15','box30','quartiles','geoquantile','sextiles','octiles','geoequal','geojenks','stddev','percentile'];
 // Restore only typed inputs to the local algorithms, never serialized
 // results, arbitrary model names, output field writes or executable actions.
@@ -304,6 +304,7 @@ function viewState(kind,fields,options={},rect){
     view.options={meanGroups,periods,seriesName,fixed,valueRange,axisDigits,showSettings};
   }
   if(kind==='movie'){
+    if(fields.length!==1&&fields.length!==2)return null;
     const {frame=0,speed=3,cumulative=true,descending=false,loop=true,reverse=false,showSettings=true}=options;
     if(!Number.isSafeInteger(frame)||frame<0||!Number.isInteger(speed)||speed<1||speed>10||
         [cumulative,descending,loop,reverse,showSettings].some(v=>typeof v!=='boolean'))return null;
