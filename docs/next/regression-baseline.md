@@ -31,9 +31,9 @@ response scaling and residual accumulation to preserve their outputs.
 Regression requires a complete numeric sample, 1–16 distinct predictors and
 at most two million design cells. The validator checks row keys, link order,
 duplicates, bounds, self-links and isolates. Weighted OLS allows directed links.
-ML requires symmetric binary adjacency before row standardization.
-The legacy active-weights path uses the topology of a manager entry.
-Selecting a numeric matrix in that path still uses its binary support.
+ML requires reciprocal links and a reversible row-standardized matrix.
+The regression path preserves numeric manager weights. See the
+[weight and solver controls](regression-acceptance.md#weights-and-solvers).
 
 The sparse solver and dense regression helpers share forward and transpose
 row products with `regression::csr::CsrWeights`. CSR supports numeric manager

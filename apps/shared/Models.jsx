@@ -1,3 +1,4 @@
+import {RegressionTools} from './RegressionTools.jsx';
 import {AnalysisFrame} from './WindowFrame.jsx';
 import advancedModels from './advanced-regression.json';
 import gmmModels from './gmm.json';
@@ -156,6 +157,8 @@ function methodNote(result) {
       : solver.fixed_step ? 'One GMM update' : solver.iterations + ' GMM iterations';
     return method + ' · Sigma-square uses filtered errors.';
   }
+  if (solver?.robust === 'ogmm') return 'Optimal GMM · Two-step instrument weighting';
+  if (['FULL','ORD'].includes(solver?.method)) return 'Spatial ML · '+solver.method;
   if (solver?.robust === 'white') return 'White heteroskedasticity-consistent standard errors';
   if (solver?.kernel) {
     const {x,y,bandwidth} = solver.kernel;
@@ -224,9 +227,9 @@ function report(name, config, r) {
       lines.push('ERROR CORRELATIONS', ['Outcome','Variance','Lambda',...r.equations.map(e=>e.y)].join('\t'));
       r.equations.forEach((e,i)=>lines.push([e.y,e.sigma2,r.lambda?.[i],...r.corr[i]].join('\t')));
     }
-    if (r.impacts) {
-      lines.push('SPATIAL IMPACTS · '+r.impacts.method,'Variable\tDirect\tIndirect\tTotal');
-      r.impacts.rows.forEach(v=>lines.push([v.name,v.direct,v.indirect,v.total].join('\t')));
+    for(const impact of impactTables(r)) {
+      lines.push('SPATIAL IMPACTS · '+impact.method,'Variable\tDirect\tIndirect\tTotal');
+      impact.rows.forEach(v=>lines.push([v.name,v.direct,v.indirect,v.total].join('\t')));
     }
     if (r.vif) r.vif.forEach(([v,t],i)=>lines.push(['VIF',r.names[i+1],v,t].join('\t')));
     if (r.wide) lines.push('Wide panel columns  '+JSON.stringify(config.options.wide));
@@ -288,6 +291,12 @@ function Probability({ value }) {
     </td>
   );
 }
+function impactTables(r) {
+  if (!r.impacts) return [];
+  const others=Object.values(r.impacts_by_method??{}).filter(v=>v.method!==r.impacts.method);
+  return [r.impacts,...others];
+}
+
 function RegressionTables({ result: r }) {
   return (
     <>
@@ -334,12 +343,12 @@ function RegressionTables({ result: r }) {
         <table><thead><tr><th>Variable</th><th>Effect</th><th>Std. Error</th><th>z-value</th><th>Probability</th></tr></thead>
         <tbody>{r.x.map((v,i)=><tr key={v}><td>{v}</td><td>{fmt(r.slopes[i])}</td><td>{fmt(r.marginal.se[i])}</td>
           <td>{fmt(r.marginal.stat[i])}</td><Probability value={r.marginal.p[i]}/></tr>)}</tbody></table></section>}
-      {r.impacts && <><h3>Spatial impacts · {r.impacts.method}</h3>
-        <section className="md-scroll"><table id="model-impacts-table">
+      {impactTables(r).map((impact,index)=><React.Fragment key={impact.method}><h3>Spatial impacts · {impact.method}</h3>
+        <section className="md-scroll"><table id={index?'model-impacts-'+impact.method:'model-impacts-table'}>
           <thead><tr><th>Variable</th><th>Direct</th><th>Indirect</th><th>Total</th></tr></thead>
-          <tbody>{r.impacts.rows.map(v=><tr key={v.name}><td>{v.name}</td><td>{fmt(v.direct)}</td>
+          <tbody>{impact.rows.map(v=><tr key={v.name}><td>{v.name}</td><td>{fmt(v.direct)}</td>
             <td>{fmt(v.indirect)}</td><td>{fmt(v.total)}</td></tr>)}</tbody>
-        </table></section></>}
+        </table></section></React.Fragment>)}
       <h3>Regression diagnostics</h3>
       <section className="md-scroll">
         <table id="model-diagnostics">
@@ -1026,11 +1035,14 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
     y:[y,...wideRows.map(r=>r.outcome)],
     x:x.map(v=>[v,...wideRows.map(r=>r.inputs[v]||'')]),
   }} : {time,...(suffix ? {key_time_suffix:true} : {unit})};
-  const [exactML,setExactML]=useState(opts.method==='LU');
-  const offerLU=data.keys.length>512 && ['lag','error','sdm','sdem'].includes(model) && !regimes;
+  const [mlMethod,setMLMethod]=useState(opts.method??'');
+  const [epsilon,setEpsilon]=useState(opts.epsilon??'');
+  const [bsk,setBSK]=useState(opts.BSK_list==='all');
+  const [numericVM,setNumericVM]=useState(opts.var_flag===0);
+  const offerML= ['lag','error','sdm','sdem'].includes(model) && !regimes;
   const classicExtras = ['ols','lag'].includes(model) && !regimes;
   const linearCov = ['ols','slx'].includes(model) && !regimes;
-  const needsGraph = (model==='probit' && (spatialTests||panelWX)) || (model==='sur' && spatialTests) || (advanced ? searching || skater || model.startsWith('sur_') || model==="gmm_error"  || spatialPanel || durbin || (panel && (spatialTests || panelWX)) : model !== 'tsls' || ak);
+  const needsGraph = (model==='probit' && (spatialTests||panelWX)) || (model==='sur' && spatialTests) || (advanced ? searching || skater || model.startsWith('sur_') || model==="gmm_error"  || spatialPanel || durbin || (panel && (spatialTests || panelWX || bsk)) : model !== 'tsls' || ak);
   const baseOptions = panel ? {...layout, ...(randomGmm && {full_weights:fullWeights}), ...(pooledGmm && {max_iter:Number(updates)})}
     : model === 'nslx' ? {coords,...(arc&&{distance_metric:'Arc'}), neighbors:Number(neighbors), transform, slx_vars:x.map(name => !unlagged.includes(name))}
     : model === 'slx' ? {
@@ -1070,7 +1082,11 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
     ...(system && {equations, ...(systemIV && {yend,q}), ...(model==='sur' && {iter:iterate})}),
     ...(model==='gmm_error' && {estimator,add_wy:includeWy,yend,q}),
     ...baseOptions,...regimeOptions,
-    ...(offerLU && exactML && {method:"LU"}),
+    ...(offerML && mlMethod && {method:mlMethod}),
+    ...(offerML && epsilon!=='' && {epsilon:Number(epsilon)}),
+    ...(panel && bsk && {BSK_list:'all'}),
+    ...(pooledGmm && step1c && {step1c:true}),
+    ...(model==='nslx' && numericVM && {var_flag:0}),
     ...(linearCov && vif && {vif:true}),
     ...(linearCov && robust && {robust,...(robust==='hac' && {kernel:{...kernel,bandwidth:Number(kernel.bandwidth)}})}),
     ...(model==='probit' && {scalem,...(optim!=='newton'&&{optim})}),
@@ -1122,7 +1138,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
   const changed = latest && JSON.stringify(latest.config) !== JSON.stringify(config);
   const [pickerKey,resetPicker]=useState(0);
   function resetInference(next) {
-    setExactML(false);
+    setMLMethod('');setEpsilon('');setNumericVM(false);setBSK(false);
     setSystemVM(false);setSystemTests(false);setLocalLag(false);
     setStep1c(false);setExactIV(false);setOptim('newton');setArc(false);setDistance('euclidean');setIslands('reject');
     setRobust(''); setAk(false); setUpdates(1); setFullWeights(false);
@@ -1441,6 +1457,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
                         <option value="">Classical</option>
                         <option value="white">White</option>
                         <option value="hac">Spatial HAC</option>
+                        {iv && <option value="ogmm">Optimal GMM</option>}
                       </select>
                     </label>
                     {robust === 'hac' ? <>
@@ -1496,7 +1513,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
                   </label>}
                   {canImpact && !regimes && (!classicExtras || inferenceOpen) && <label>Spatial impacts
                     <select id="model-impacts" value={impacts} onChange={e=>setImpacts(e.target.value)}>
-                      {['none','simple','full','power'].map(m=><option key={m}>{m}</option>)}
+                      {['none','simple','full','power','all'].map(m=><option key={m}>{m}</option>)}
                     </select>
                   </label>}
                   {searching && <label>Significance level
@@ -1524,10 +1541,16 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
                     <input type="checkbox" checked={lagQ} onChange={e => setLagQ(e.target.checked)}/>
                     Also lag excluded instruments
                   </label>}
-                  {offerLU && <label className="md-flag">
-                    <input type="checkbox" id="model-lu" checked={exactML} onChange={e=>setExactML(e.target.checked)}/>
-                    Exact sparse LU
-                  </label>}
+                  {offerML && <details open={!!(mlMethod||epsilon)}><summary>ML solver</summary>
+                    <label>Method<select id="model-ml-method" value={mlMethod} onChange={e=>setMLMethod(e.target.value)}>
+                      <option value="">Automatic</option><option value="LU">Exact sparse LU</option>
+                      {data.keys.length<=512 && <><option>FULL</option><option>ORD</option></>}
+                    </select></label>
+                    <label>Absolute tolerance<input id="model-epsilon" type="number" step="any" min="0" max="1" placeholder="Automatic" value={epsilon} onChange={e=>setEpsilon(e.target.value)}/></label>
+                  </details>}
+                  {model==='nslx' && <label className="md-flag"><input type="checkbox" checked={numericVM} onChange={e=>setNumericVM(e.target.checked)}/>BFGS inverse Hessian</label>}
+                  {panel && <label className="md-flag"><input type="checkbox" checked={bsk} onChange={e=>setBSK(e.target.checked)}/>All five BSK tests</label>}
+                  {pooledGmm && <label className="md-flag"><input type="checkbox" checked={step1c} onChange={e=>setStep1c(e.target.checked)}/>GMM step 1c</label>}
                   {needsGraph && <label>
                     Weights File
                     <select id="model-weights" value={weights} onChange={(e) => setWeights(e.target.value)}>
@@ -1542,6 +1565,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
                         ))}
                     </select>
                   </label>}
+                  <RegressionTools config={config} run={run} hasWeights={data.hasWeights}/>
                   <p>
                     {panel ? (wide ? 'Wide data with one row per unit.' : 'Balanced long data with one row per unit and period.') +
                         (spatialPanel ? ' Each period must have the same unit neighbors.' : '') +

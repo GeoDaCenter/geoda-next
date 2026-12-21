@@ -181,6 +181,9 @@ pub(super) fn fit(
         return skater::run(ds, w, model, y, x, options);
     }
     let opts: Options = serde_json::from_value(options).map_err(|e| e.to_string())?;
+    if opts.robust == Some(Robust::Ogmm) {
+        return Err("Search does not use optimal GMM".into());
+    }
     let p = opts.p_value.unwrap_or(0.01);
     let order = opts.w_lags.unwrap_or(2);
     if !(p > 0. && p < 1.) || !(1..=8).contains(&order) {

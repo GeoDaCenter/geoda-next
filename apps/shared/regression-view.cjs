@@ -6,13 +6,13 @@ const models = new Set(['ols','lag','error','slx','tsls','gm_lag',
 const flags = new Set(['lag_q','sig2n_k','vif','spat_diag','dwh','iter','add_wy',
   'time_effects','hausman','full_weights','key_time_suffix','regime_err_sep','regime_lag_sep','hard_bound','step1c','nonspat_diag','vm']);
 const choices = {
-  A1:['het','hom','hom_sc'], method:['LU'], constant_regi:['one','many'], robust:['white','hac','classic'],
+  A1:['het','hom','hom_sc'], method:['LU','FULL','ORD'], BSK_list:['all'], constant_regi:['one','many'], robust:['white','hac','classic','ogmm'],
   optim:['newton','ncg','bfgs'], distance_metric:['Arc','Euclidean'],inv_method:['power_exp','true_inv'],
   islands:['reject','increase','ignore'], dissimilarity:['euclidean','chebyshev','manhattan'],
   scalem:['phimean','xmean'], transform:['power','exponential'],
-  spat_impacts:['none','full','power','simple'], estimator:['het','hom','kp98']
+  spat_impacts:['none','full','power','simple','all'], estimator:['het','hom','kp98']
 };
-const intervals = {slx_lags:[1,8],w_lags:[1,8],max_iter:[1,200],neighbors:[2,4999],
+const intervals = {var_flag:[0,1],slx_lags:[1,8],w_lags:[1,8],max_iter:[1,200],neighbors:[2,4999],
   quorum:[1,2000000],n_clusters:[2,32]};
 function check(ok) {
   if (!ok) throw new Error('Invalid regression settings in project');
@@ -42,7 +42,7 @@ function normalize(spec,field) {
     if (flags.has(k)) check(typeof v==='boolean');
     else if (Object.hasOwn(choices,k)) check(choices[k].includes(v));
     else if (Object.hasOwn(intervals,k)) check(Number.isInteger(v) && v>=intervals[k][0] && v<=intervals[k][1]);
-    else if (k==='p_value') check(Number.isFinite(v) && v>0 && v<1);
+    else if (k==='p_value' || k==='epsilon') check(Number.isFinite(v) && v>0 && v<1);
     else if (['time','unit','regimes'].includes(k)) {o[k]=field(v);continue;}
     else if (k==='yend'||k==='q') {o[k]=list(v,0,128,field);continue;}
     else if (k==='coords') {o[k]=list(v,2,2,field);continue;}

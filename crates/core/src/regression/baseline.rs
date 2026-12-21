@@ -1133,3 +1133,116 @@ pub fn simulation() {
         assert_eq!(count, expected_values);
     }
 }
+
+#[test]
+fn frozen_completion() {
+    completion()
+}
+
+pub fn completion() {
+    let grid = Dataset::from_geojson(fixture!("phase5-grid.geojson")).unwrap();
+    let panel = Dataset::from_geojson(fixture!("phase5-panel.geojson")).unwrap();
+    let suite: Value = serde_json::from_slice(fixture!("spreg-completion.json")).unwrap();
+    let limits: Value = serde_json::from_slice(fixture!("regression-tolerances.json")).unwrap();
+    let cases = suite["cases"].as_object().unwrap();
+    assert_eq!(cases.len(), 40);
+    let mut count = 0;
+    for (key, case) in cases {
+        let data = match case["sample"].as_str() {
+            Some("grid") => &grid,
+            Some("panel") => &panel,
+            _ => panic!("Unknown sample"),
+        };
+        let mut v = Spec::parse(case["spec"].clone())
+            .unwrap()
+            .run(data, None)
+            .unwrap_or_else(|e| panic!("{key}: {e}"));
+        let mut diagnostics = json!({});
+        if let Some(rows) = v["diagnostics"].as_array() {
+            for row in rows {
+                diagnostics[row["id"].as_str().unwrap()] = row.clone();
+            }
+        }
+        v["tests"] = diagnostics;
+        for (field, target) in suite["expected"][key].as_object().unwrap() {
+            let t = match (key.as_str(), field.as_str()) {
+                ("bfgs", "se") => "bfgs_se",
+                ("bfgs", "vm") => "bfgs_vm",
+                _ => "phase5",
+            };
+            let path = format!("/{field}");
+            count += compare_numbers(
+                &format!("{key}{path}"),
+                v.pointer(&path).unwrap(),
+                target,
+                limits[t]["atol"].as_f64().unwrap(),
+                limits[t]["rtol"].as_f64().unwrap(),
+            );
+        }
+    }
+    assert_eq!(count, 4264);
+}
+
+#[test]
+fn reject_invalid_settings_and_select_diagnostics() {
+    let grid = Dataset::from_geojson(fixture!("phase5-grid.geojson")).unwrap();
+    let panel = Dataset::from_geojson(fixture!("phase5-panel.geojson")).unwrap();
+    let suite: Value = serde_json::from_slice(fixture!("spreg-completion.json")).unwrap();
+    let spec = |s: &str| suite["cases"][s]["spec"].clone();
+    let run = |v: Value| Spec::parse(v)?.run(&grid, None);
+    for (case, opts) in [
+        ("lagORD", json!({"method":"unknown"})),
+        ("lagORD", json!({"epsilon":"0.2"})),
+        ("lagORD", json!({"epsilon":0})),
+        ("lagORD", json!({"mtol":1e-6})),
+        ("lagORD", json!({"spat_impacts":["full","full"]})),
+        ("errorLU", json!({"spat_impacts":"all"})),
+        ("weighted_ols", json!({"robust":"ogmm"})),
+        (
+            "weighted_ols",
+            json!({"white_test":true,"nonspat_diag":false}),
+        ),
+        ("bfgs", json!({"coords":["east","north"],"var_flag":2})),
+        (
+            "bfgs",
+            json!({"coords":["east","north"],"options":{"maxiter":0}}),
+        ),
+        (
+            "affinity",
+            json!({"n_clusters":3,"quorum":10,"affinity":[[1]]}),
+        ),
+    ] {
+        let mut v = spec(case);
+        v["options"] = opts;
+        assert!(run(v.clone()).is_err(), "{v}");
+    }
+    let mut p = spec("panel_bskFalse");
+    p["options"]["BSK_list"] = json!(["LM1", "LM1"]);
+    assert!(Spec::parse(p).unwrap().run(&panel, None).is_err());
+    let mut bad = spec("weighted_slx1");
+    bad["csr"]["data"][0] = json!(-1);
+    assert!(run(bad).is_err());
+    let mut p = spec("panel_weighted");
+    p["csr"]["data"][0] = json!(9.);
+    assert!(Spec::parse(p).unwrap().run(&panel, None).is_err());
+    let mut v = spec("weighted_ols");
+    v["model"] = json!("diagnostics");
+    v["options"] =
+        json!({"moran":true,"white_test":false,"nonspat_diag":false,"tests":["moran","lmerr"]});
+    let d = run(v).unwrap();
+    assert_eq!(d.as_array().unwrap().len(), 2);
+    assert_eq!(d[0]["id"], "moran");
+    assert_eq!(d[1]["id"], "lmerr");
+    let mut v = spec("weighted_ols");
+    v["model"] = json!("skater_reg");
+    for j in 0..v["csr"]["indices"].as_array().unwrap().len() {
+        if j < 2 || v["csr"]["indices"][j] == 0 {
+            v["csr"]["data"][j] = json!(0);
+        }
+    }
+    v["options"] = json!({"criterion":"attributes","islands":"ignore","quorum":1,"n_clusters":3,"center":"median","reduction":"max"});
+    let out = run(v).unwrap();
+    let labels = out["regionalization"]["labels"].as_array().unwrap();
+    assert_eq!(labels.len(), 72);
+    assert!(labels[1..].iter().all(|l| l != &labels[0]));
+}

@@ -136,6 +136,7 @@ pub(crate) fn distance(ds: &Dataset, k: Option<usize>, radius: f64) -> Result<We
         neighbors.push(ids);
     }
     Ok(Weights {
+        numeric: None,
         keys: ds.keys.clone(),
         neighbors,
     })
@@ -184,6 +185,7 @@ fn gwt(ds: &Dataset, text: &str) -> Result<Weights, String> {
         }
     }
     Ok(Weights {
+        numeric: None,
         keys: ds.keys.clone(),
         neighbors,
     })

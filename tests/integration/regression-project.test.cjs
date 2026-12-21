@@ -60,3 +60,22 @@ test('reject unsupported commands, extra actions, stale results and malformed in
     assert.throws(()=>checkedViews([v]));
   }
 });
+
+test('ML, optimal GMM, panel and NSLX options round-trip through a project',()=>{
+  const examples=[
+    ['lag',{method:'ORD',epsilon:1e-7,spat_impacts:'all'}],
+    ['error',{method:'FULL'}],
+    ['tsls',{robust:'ogmm',yend:['end'],q:['q','z']}],
+    ['panel_pool',{time:'year',unit:'unit',BSK_list:'all'}],
+    ['panel_gm_error_pool',{time:'year',unit:'unit',step1c:true}],
+    ['nslx',{coords:['east','north'],neighbors:5,var_flag:0}],
+  ];
+  for(const [model,options] of examples){
+    const spec={model,y:'y',x:['a','b'],weights:model==='nslx'?'none':'rook',options};
+    const {views}=detachViews(attachViews('{}',[viewOf(spec)]));
+    assert.deepEqual(restoreRegression(views[0]),spec);
+  }
+  for(const options of [{method:'typo'},{epsilon:0},{epsilon:'0.001'},{BSK_list:'typo'},{var_flag:2}]){
+    assert.throws(()=>viewOf({model:'lag',y:'y',x:['a'],weights:'rook',options}));
+  }
+});

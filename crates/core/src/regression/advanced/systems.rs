@@ -155,7 +155,22 @@ impl System {
             // Replace the first group intercept by the sum of all intercepts.
             let mut cols = z.clone();
             cols[0].fill(1.);
-            let fit = spatial_solver(&cols, y, w, false, None, None, w.keys.len() > 512)?;
+            let fit = spatial_solver(
+                &cols,
+                y,
+                w,
+                false,
+                None,
+                None,
+                Controls {
+                    method: if w.keys.len() > 512 {
+                        Method::Lu
+                    } else {
+                        Method::Auto
+                    },
+                    epsilon: None,
+                },
+            )?;
             independent += fit.loglik + 0.5 * y.len() as f64 * (1. + TAU.ln());
             lam.push(fit.fit.beta[z.len()]);
         }
@@ -700,7 +715,7 @@ fn sur_tests(
     }
     let Some(w) = w else { return Ok(()) };
     let p = inverse(s.sig.clone())?;
-    let t2 = w.neighbors.iter().map(|v| 1. / v.len() as f64).sum::<f64>();
+    let t2 = w.squared_norm();
     let t1 = diagnostics::trace(w, None) - t2;
     let mut info = vec![vec![0.; m]; m];
     let mut err = vec![0.; m];

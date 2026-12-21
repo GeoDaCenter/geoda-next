@@ -54,17 +54,17 @@ fn full_weights(w: &Weights, trace: f64) -> Result<Matrix, String> {
             if work > 50_000_000 {
                 return Err("Full KKP weights exceed 50 million paths".into());
             }
-            let a = 1. / other.len() as f64;
-            t33 += a * (a + 1. / ids.len() as f64);
+            let a = w.weight(j, i);
+            t33 += a * (a + w.weight(i, j));
             for &k in other {
                 if row[k] == 0. {
                     touched.push(k);
                 }
-                row[k] += a * a;
+                row[k] += a * w.weight(j, k);
             }
         }
         for &j in ids {
-            t23 += row[j] * (1. / ids.len() as f64 + 1. / w.neighbors[j].len() as f64);
+            t23 += row[j] * (w.weight(i, j) + w.weight(j, i));
         }
         for j in touched {
             t22 += row[j] * row[j];
@@ -99,13 +99,7 @@ pub(super) fn estimate(s: &Sample, full: bool) -> Result<Estimate, String> {
     let u = minus(s.y, 1., &linear(s.x, &ols));
     let wu = s.w.lag_vector(&u);
     let wwu = s.w.lag_vector(&wu);
-    let trace = s
-        .units
-        .neighbors
-        .iter()
-        .map(|v| 1. / v.len() as f64)
-        .sum::<f64>()
-        / n as f64;
+    let trace = s.units.squared_norm() / n as f64;
     let within = equations(s.panel, &u, &wu, &wwu, true, trace);
     let between = equations(s.panel, &u, &wu, &wwu, false, trace);
     let [lambda, sig] = optimize::solve_initial(within.to_vec())?;

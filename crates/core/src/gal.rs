@@ -193,6 +193,7 @@ impl Weights {
             }
         }
         Ok(Self {
+            numeric: None,
             keys: ds.keys.clone(),
             neighbors,
         })

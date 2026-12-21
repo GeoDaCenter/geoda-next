@@ -112,7 +112,9 @@ pub(super) fn run(
     }
     let spatial = panel::is_spatial(model)
         || (model.starts_with("panel_")
-            && (options["spat_diag"] == true || options.get("slx_lags").is_some()))
+            && (options["spat_diag"] == true
+                || options.get("slx_lags").is_some()
+                || options.get("BSK_list").is_some()))
         || (model == "probit" && options["spat_diag"] == true);
     if !spatial && w.is_some() {
         return Err("This estimator does not accept graph weights".into());
@@ -307,6 +309,7 @@ fn regression_graph_boundaries() {
     .unwrap();
     let neighbors = (0..72).map(|i| vec![(i + 36) % 72]).collect();
     let graph = Weights {
+        numeric: None,
         keys: ds.keys.clone(),
         neighbors,
     };

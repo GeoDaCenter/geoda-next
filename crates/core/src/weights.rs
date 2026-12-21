@@ -10,6 +10,9 @@ pub enum Contiguity {
 
 #[derive(Clone, Debug)]
 pub struct Weights {
+    // Present only for regression on nonuniform links. All other graph
+    // consumers continue to receive binary topology from the manager.
+    pub(crate) numeric: Option<Box<crate::regression::csr::CsrWeights>>,
     pub(crate) keys: Vec<String>,
     pub(crate) neighbors: Vec<Vec<usize>>,
 }
@@ -108,6 +111,7 @@ impl Weights {
             row.shrink_to_fit();
         }
         Ok(Self {
+            numeric: None,
             keys: ds.keys.clone(),
             neighbors,
         })

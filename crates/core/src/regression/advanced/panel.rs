@@ -1,9 +1,10 @@
 //! Balanced long panels. All arrays stay in original observation order.
 use super::*;
+mod bsk;
 mod random;
 use std::collections::{BTreeMap, BTreeSet};
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Options {
     time: String,
@@ -15,9 +16,15 @@ struct Options {
     hausman: bool,
     slx_lags: Option<usize>,
     slx_vars: Option<Vec<bool>>,
-    spat_impacts: Option<String>,
+    spat_impacts: Option<Value>,
+    mtol: Option<f64>,
     unit: Option<String>,
     max_iter: Option<usize>,
+    step1c: Option<bool>,
+    #[serde(rename = "BSK_list")]
+    bsk: Option<Value>,
+    #[serde(default, rename = "GM_BSK")]
+    gm_bsk: bool,
     full_weights: Option<bool>,
     #[serde(default)]
     key_time_suffix: bool,
@@ -155,17 +162,33 @@ impl Panel {
             rows[self.unit[i]] = i;
         }
         let units = Weights {
+            numeric: None,
             keys: self.rows.iter().map(|r| w.keys[r[0]].clone()).collect(),
             neighbors: previous
                 .into_iter()
                 .collect::<Option<_>>()
                 .ok_or("Missing panel unit")?,
         };
+        let graph = Weights {
+            numeric: None,
+            keys: w.keys.clone(),
+            neighbors,
+        }
+        .mapped(w, |i| i)?;
+        // A shuffled panel may have a different first observed year per unit.
+        let period = by_time.values().next().ok_or("Missing panel period")?;
+        let units = units.mapped(&graph, |i| period[i])?;
+        if graph.numeric.is_some() {
+            for (i, row) in graph.neighbors.iter().enumerate() {
+                if row.iter().any(|&j| {
+                    (graph.weight(i, j) - units.weight(self.unit[i], self.unit[j])).abs() > 1e-12
+                }) {
+                    return Err("Panel weights must be constant across time".into());
+                }
+            }
+        }
         Ok((
-            Weights {
-                keys: w.keys.clone(),
-                neighbors,
-            },
+            graph,
             PanelBlocks {
                 units,
                 periods: by_time.into_values().collect(),
@@ -192,6 +215,15 @@ pub(super) fn run(
     }
     if opts.full_weights.is_some() && model != "panel_gm_error_re" {
         return Err("Full moment weights require random-effects GMM".into());
+    }
+    if opts.mtol.is_some() && opts.spat_impacts.is_none() {
+        return Err("Power tolerance requires impacts".into());
+    }
+    if opts.step1c.is_some() && model != "panel_gm_error_pool" {
+        return Err("Panel step1c requires pooled GMM".into());
+    }
+    if opts.gm_bsk && opts.bsk.is_none() {
+        return Err("GM_BSK requires BSK_list".into());
     }
     let panel = Panel::new(ds, &opts, random::supports(model))?;
     let (n, t) = (data.n, panel.periods);
@@ -265,8 +297,20 @@ pub(super) fn run(
         original,
         graph.as_ref(),
     )?;
-    if let Some((w, blocks)) = &graph {
+    if let Some(pair @ (w, blocks)) = &graph {
         out["links"] = json!(w.neighbors.iter().map(Vec::len).sum::<usize>());
+        if let Some(list) = &opts.bsk {
+            let tests = bsk::run(
+                ds, &panel, &data, model, y, &names, &opts, original, pair, &out, list,
+            )?;
+            if out.get("diagnostics").is_none() {
+                out["diagnostics"] = json!([])
+            }
+            out["diagnostics"]
+                .as_array_mut()
+                .ok_or("Expected panel diagnostics")?
+                .extend(tests);
+        }
         if opts.spat_diag {
             panel_scores(&data, w, &mut out)?;
         }
@@ -279,17 +323,19 @@ pub(super) fn run(
             let start = usize::from(model == "panel_lag_re");
             let mut slopes = b[start..start + x.len()].to_vec();
             slopes.extend_from_slice(&b[start + original - 1..start + names.len()]);
-            out["impacts"] = durbin::impacts(
+            durbin::attach(
+                &mut out,
                 &blocks.units,
                 b[start + names.len()],
                 &slopes,
                 x,
                 &mask,
                 lagged,
-                method,
+                method.clone(),
+                opts.mtol,
             )?;
         }
-    } else if opts.spat_diag || opts.spat_impacts.is_some() {
+    } else if opts.spat_diag || opts.bsk.is_some() || opts.spat_impacts.is_some() {
         return Err("Panel spatial tests require weights".into());
     }
     if opts.hausman {
@@ -406,7 +452,7 @@ fn estimate(
                 "gm_error_het",
                 y,
                 x,
-                &json!({"max_iter":opts.max_iter.unwrap_or(1)}),
+                &json!({"max_iter":opts.max_iter.unwrap_or(1),"step1c":opts.step1c.unwrap_or(false)}),
             )?;
             out["panel"] = meta;
             return Ok(out);
@@ -671,12 +717,16 @@ pub(super) fn wide(
         if w.neighbors.iter().map(Vec::len).sum::<usize>() > 10_000_000 / t {
             return Err("Wide panel graph exceeds 10 million links".into());
         }
-        Some(Weights {
-            keys,
-            neighbors: (0..n * t)
-                .map(|i| w.neighbors[i % n].iter().map(|j| i / n * n + j).collect())
-                .collect(),
-        })
+        Some(
+            Weights {
+                numeric: None,
+                keys,
+                neighbors: (0..n * t)
+                    .map(|i| w.neighbors[i % n].iter().map(|j| i / n * n + j).collect())
+                    .collect(),
+            }
+            .mapped(w, |i| i % n)?,
+        )
     } else {
         None
     };

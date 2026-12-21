@@ -46,19 +46,20 @@ OPENBLAS_NUM_THREADS=1 python3 -B tests/reference/regression_acceptance.py \
 node tests/integration/regression-restore.cjs
 ```
 
-The Chrome test opens 19 saved model settings in the real dialog and
-compares fresh Wasm fits with the native CLI. Set CHROME to the executable
+The Chrome test opens 22 saved model settings in the real dialog and
+compares fresh Wasm fits with the native CLI. It also checks multi-method
+impact tables and runs a simulation from the dialog. Set CHROME to the executable
 path when needed. The [scale tests](regression-sparse.md) and full M5
 Chrome and Electron workflows run separately. The CI native jobs exercise
 the Rust library and sparse example on Windows, Linux and macOS.
 A local cross-build alone gives no evidence of a native runtime pass.
 
 The [acceptance script](../../tests/reference/regression_acceptance.py)
-requires 508 cases and 308,422 numerical comparisons. This includes 69 joint GMM
+requires 548 cases and 312,686 numerical comparisons. This includes 69 joint GMM
 configurations on the grid and nine direct [Guerry comparisons](../../tests/reference/regression_joint.py)
 with five named regions and 420 directed Queen links. It separately repeats nine classic cases
 using the exact sparse solver. The production host comparison checks all
-fields from 331 study calls. See [extensions](regression-extended.md) for
+fields from 371 recipes. See [extensions](regression-extended.md) for
 the special SUR error ML tolerance. The 529-unit triangular SUR case
 checks a slowly converging fit that needs more than 200 updates.
 
@@ -94,8 +95,8 @@ disposition. Interpret the results conservatively.
 | utility | Signature recorded outside the standalone model interface. |
 
 A recipe link alone cannot establish all values or interactions of an
-option. In particular, NSLX uses analytic covariance, SKATER accepts
-built-in distances and the simulation seed refers to the Rust stream.
+option. NSLX accepts selected BFGS controls, SKATER accepts precomputed
+pairwise values and the simulation seed refers to the Rust stream.
 Use the following commands to inspect the current checkout and, when
 updating spreg, generate a candidate inventory in a fresh file for review.
 
@@ -105,7 +106,7 @@ python3 -B tests/reference/regression_parameters.py --snapshot /tmp/candidate-si
 ```
 
 The CI host comparison uses `node tools/regression-hosts.cjs --frozen-only`
-for 311 self-contained recipes. The standard host run adds nine generated
+for 351 self-contained recipes. The standard host run adds nine generated
 stress tests. The full acceptance run adds another 11 large-grid recipes.
 
 ## Advanced option checks
@@ -224,3 +225,100 @@ the mappings in the acceptance script.
 | stge_classic | stge_classic | Search function | extended + parity |
 | stge_kb | stge_kb | Search function | extended + parity |
 | stge_pre | stge_pre | Search function | extended + parity |
+
+## Weights and solvers
+
+Phases 28–36 add [40 numerical cases](../../tests/reference/regression_completion.py)
+and 4,264 comparisons to the totals above. The [frozen inputs and targets](../../tests/reference/spreg-completion.json)
+run on native Rust and Wasm. The production host test also creates GWT
+weights with vertical links five times as strong as horizontal links
+and compares active-manager estimates with the inline CSR recipes.
+
+Use `weights: "active"` for the selected weights manager entry or
+`weights: "csr"` with a top-level `csr` object. The three arrays
+`indptr`, `indices` and `data` follow the original observation order.
+Offsets and column indices start at zero. Supply sorted, distinct columns
+in each row. A sample CSR with three rows is shown below.
+
+```json
+{"indptr":[0,2,3,4],"indices":[1,2,0,0],"data":[1,5,1,5]}
+```
+
+Regression excludes zero entries, rejects negative links, self-links and
+isolates, and standardizes rows. The first row above becomes [1/6, 5/6]
+on columns 1 and 2. SLX and IV can use directional links. Spatial ML needs
+reciprocal links with a positive measure satisfying detailed balance.
+Within-period graphs must agree in both neighbors and normalized values.
+Separate spatial fits renormalize within each subset. SLX regimes construct
+WX before splitting, following OLS_Regimes.
+
+For lag, error, SDM and SDEM, the ungrouped study options accept `method`
+of FULL, ORD or LU. Automatic selection preserves the classic solver.
+FULL uses the determinant of the dense symmetric similarity transform.
+ORD uses eigenvalues of the symmetric tridiagonal matrix. Both support
+up to 512 observations. Use FULL or LU for nonuniform weights, since
+the spreg ORD symmetrization assumes binary degrees. Explicit `epsilon`
+between zero and one requests bounded likelihood optimization with an
+absolute tolerance. Lag prediction also uses that tolerance in the
+reduced-form expansion.
+
+## Estimation and diagnostic controls
+
+- For TSLS and GM_Lag, `robust: "ogmm"` re-estimates the coefficients
+  with a second-stage weight built from first-stage IV residuals and
+  instruments. The tests cover individual and joint fits and separate TSLS.
+  The standalone oracle calls spreg.twosls_regimes._optimal_weight and
+  recomputes reduced-form GM_Lag predictions using the updated coefficients.
+- For panel studies, `BSK_list` accepts "all", a test name or a list of
+  distinct names from LM1, LM2, LMJ, LMC_spatial and LMC_RE. Supply weights.
+  `GM_BSK` requests GMM for the auxiliary pooled error fit. Existing pooled
+  error estimates are reused. The pooled GMM estimator accepts `step1c`.
+- NSLX defaults to profiled fitting with analytic covariance. `var_flag: 0`
+  requests the BFGS inverse SSE Hessian multiplied by SSE/n. The optional
+  nested `options` object selects joint optimization with `gtol`, `maxiter`,
+  `c1`, `c2` and `xrtol`. Rust uses analytic gradients. The SciPy reference
+  uses finite differences. Their last BFGS updates can differ. Limits
+  for this path are 1e-6 absolute for covariance and 2e-5 for standard
+  errors, each plus 1e-6 relative. Coefficients retain the phase 5 gate.
+- Lag models with impact reporting accept `spat_impacts: "all"` or a list
+  of simple, full and power. The first requested method remains in
+  `impacts`, and `impacts_by_method` contains all selected tables.
+  A positive `mtol` controls the signed power increment stopping rule.
+- SKATER regression can use a precomputed symmetric `distances` matrix
+  or `affinity` in (0,1], transformed by negative logarithm. Regression
+  cuts still minimize residual sums of squares. The separate
+  `criterion: "attributes"` mode supports mean or median centers and sum,
+  mean or max reduction. It returns labels and cut scores. Singletons
+  require quorum 1 and an islands rule of ignore or increase in that mode.
+  No regression coefficients are imputed for singleton regions.
+- The four directly verified retired names listed above are accepted as
+  study aliases. The retired Panel_RE_Error name returns an explicit error.
+
+### Standalone commands
+
+In the Desktop and Web regression dialog, expand **Simulation and
+diagnostics**. Select an analysis and weights, edit its options, choose
+**Calculate**, then **Save JSON** to export the command and full result.
+The tools use current field selections. These separate calculations leave
+the saved regression unchanged. The simulation commands are documented
+in [simulation](regression-simulation.md).
+
+```json
+{
+  "scores": {"model":"diagnostics","weights":"rook","y":"y","x":["a","b"],
+    "options":{"moran":true,"white_test":false,"tests":["moran","lmerr"]}},
+  "lr": {"model":"likelihood_ratio","weights":"rook","y":"y",
+    "options":{"null":{"model":"ols","x":["a","b"]},"alternative":{"model":"lag","x":["a","b"]}}},
+  "average": {"model":"spmultiplier","weights":"rook",
+    "options":{"rho":0.3,"method":"power","mtol":0.00001}},
+  "local": {"model":"i_multipliers","weights":"rook",
+    "options":{"model":"lag","coef":0.3}}
+}
+```
+
+Use nested fits of the same outcome with likelihood ratio tests.
+Individual lag multipliers use an exact inverse for up to 512 rows.
+Lag and SLX use standardized weights. Kernel, power and exponential
+multipliers use original entries, including any kernel diagonal. Results
+contain row keys, direct effects and the off-diagonal row and column
+sums for the lag and kernel models.

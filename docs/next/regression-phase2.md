@@ -50,9 +50,9 @@ with typed options, or `fit_with_options` for the JSON interface.
   and `q`, the instruments also include Q and, when `lag_q` is true
   (the default), the same orders of Q lags. The existing `lag` command
   continues to use maximum likelihood.
-* Both spatial models use row-standardized binary Queen, Rook or active
-  graph support. As in the [original API](regression-baseline.md), active
-  numeric weights contribute their topology. Directed links are supported.
+* Both spatial models use row-standardized Queen, Rook, active manager
+  weights or [inline CSR values](regression-acceptance.md#weights-and-solvers).
+  Directed links are supported.
   Isolates, duplicate links, self-links and misaligned keys are rejected.
   Lag orders range from 1 to 8. Expanded design and instrument matrices
   are each capped at 64 columns and two million cells.

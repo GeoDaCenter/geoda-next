@@ -30,7 +30,7 @@ pub(in crate::regression) fn classic(w: &Weights, u: &[f64]) -> Result<f64, Stri
     let n = u.len() as f64;
     let a = w.lag_vector(u);
     let b = w.lag_vector(&a);
-    let trace = w.neighbors.iter().map(|r| 1. / r.len() as f64).sum::<f64>();
+    let trace = w.squared_norm();
     let rows = vec![
         [2. * dot(u, &a), -dot(&a, &a), n, dot(u, u)],
         [2. * dot(&a, &b), -dot(&b, &b), trace, dot(&a, &a)],
@@ -50,12 +50,12 @@ impl Moments {
             budget = budget
                 .checked_sub(m.saturating_mul(m + 1) / 2)
                 .ok_or("GMM two-hop graph exceeds the sparse work limit")?;
-            let v = 1. / m as f64;
             for (j, &a) in row.iter().enumerate() {
+                let v = w.weight(i, a);
                 diagonal[a] += v * v;
                 pairs.entry((i.min(a), i.max(a))).or_default()[1] += v / 2.;
                 for &b in &row[j + 1..] {
-                    pairs.entry((a, b)).or_default()[0] += v * v;
+                    pairs.entry((a, b)).or_default()[0] += v * w.weight(i, b);
                 }
                 if pairs.len() > 1_000_000 {
                     return Err("GMM graph exceeds one million distinct neighbor pairs".into());
@@ -190,7 +190,11 @@ impl Moments {
                                     .ok_or("IV inverse series work limit")?;
                                 let v = l * term[i] / row.len() as f64;
                                 for &j in row {
-                                    next[j] += v;
+                                    next[j] += if w.numeric.is_some() {
+                                        l * term[i] * w.weight(i, j)
+                                    } else {
+                                        v
+                                    };
                                 }
                             }
                             for (u, v) in col.iter_mut().zip(&next) {

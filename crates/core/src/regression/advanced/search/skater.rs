@@ -11,6 +11,12 @@ struct Options {
     attributes: Option<Vec<String>>,
     dissimilarity: Option<String>,
     islands: Option<String>,
+    // Precomputed symmetric similarities or dissimilarities replace Python callbacks.
+    affinity: Option<Matrix>,
+    distances: Option<Matrix>,
+    center: Option<String>,
+    reduction: Option<String>,
+    criterion: Option<String>,
 }
 type Edge = (usize, usize);
 fn root(parents: &mut [usize], mut i: usize) -> usize {
@@ -50,18 +56,41 @@ pub(super) fn run(
     options: Value,
 ) -> Result<Value, String> {
     let o: Options = serde_json::from_value(options).map_err(|e| e.to_string())?;
+    let raw = model == "skater_reg";
+    let attributes_only = o.criterion.as_deref() == Some("attributes");
+    if !matches!(
+        o.criterion.as_deref(),
+        None | Some("attributes" | "regression")
+    ) || (!raw && (o.affinity.is_some() || o.distances.is_some() || o.criterion.is_some()))
+        || (!attributes_only && (o.center.is_some() || o.reduction.is_some()))
+    {
+        return Err(
+            "Choose SKATER regression or an attribute criterion with center and reduction".into(),
+        );
+    }
+    let singletons = raw && o.quorum == Some(1) && attributes_only;
     let d = request::prepare(
         ds,
         &Request {
-            weights: Some(w),
+            weights: (!singletons).then_some(w),
             model: Model::Ols,
             y,
             x,
         },
     )?;
-    request::validate(ds, w, true)?;
+    if !singletons {
+        request::validate(ds, w, true)?;
+    } else if w.keys != ds.keys
+        || w.neighbors.len() != d.n
+        || w.neighbors.iter().enumerate().any(|(i, row)| {
+            row.iter()
+                .any(|&j| j >= d.n || j == i || !w.neighbors[j].contains(&i))
+        })
+    {
+        return Err("SKATER requires symmetric adjacency".into());
+    }
     let n = d.n;
-    let raw = model == "skater_reg";
+
     let tsls = model == "tsls_endog_regimes";
     let gm = model == "gm_lag_endog_regimes";
     if raw && (o.n_clusters.is_none() || o.quorum.is_none())
@@ -96,7 +125,8 @@ pub(super) fn run(
         .unwrap_or_else(|| (0.7 * n as f64 / quorum.max(1) as f64).floor() as usize);
     let width = d.k + if gm { x.len() } else { q.len() };
     if !(2..=32).contains(&max_k)
-        || quorum <= width
+        || quorum == 0
+        || (!attributes_only && quorum <= width)
         || quorum.saturating_mul(max_k) >= n
         || max_k * (d.k + yend.len()) + usize::from(gm) > 256
     {
@@ -134,15 +164,45 @@ pub(super) fn run(
     {
         return Err("Unsupported SKATER distance or islands rule".into());
     }
+    let center = o.center.as_deref().unwrap_or("mean");
+    let reduction = o.reduction.as_deref().unwrap_or("sum");
+    if !matches!(center, "mean" | "median") || !matches!(reduction, "sum" | "mean" | "max") {
+        return Err("Invalid center or reduction".into());
+    }
+    let affinity = o.affinity.is_some();
+    if affinity && o.distances.is_some() {
+        return Err("Choose only one pairwise matrix".into());
+    }
+    let table = o.affinity.or(o.distances);
+    if let Some(t) = &table {
+        if t.len() != n
+            || t.iter().any(|row| row.len() != n)
+            || t.iter().enumerate().any(|(i, row)| {
+                row.iter().enumerate().any(|(j, &v)| {
+                    !v.is_finite() || v < 0. || (affinity && (v == 0. || v > 1.)) || v != t[j][i]
+                })
+            })
+        {
+            return Err("Expected finite symmetric pairwise data, affinities in (0,1]".into());
+        }
+    }
     let mut edges = vec![];
     for (i, row) in w.neighbors.iter().enumerate() {
         for &j in row {
             if i < j {
                 let distances = cols.iter().map(|v| (v[i] - v[j]).abs());
-                let cost = match metric {
-                    "manhattan" => distances.sum(),
-                    "chebyshev" => distances.fold(0., f64::max),
-                    _ => distances.map(|v| v * v).sum::<f64>(),
+                let cost = if let Some(t) = &table {
+                    if affinity {
+                        -t[i][j].ln()
+                    } else {
+                        t[i][j]
+                    }
+                } else {
+                    match metric {
+                        "manhattan" => distances.sum(),
+                        "chebyshev" => distances.fold(0., f64::max),
+                        _ => distances.map(|v| v * v).sum::<f64>(),
+                    }
                 };
                 if cost > 0. {
                     edges.push((cost, i, j));
@@ -201,11 +261,43 @@ pub(super) fn run(
     } else {
         read(&q)?
     };
+    let reduce = |values: Vec<f64>| match reduction {
+        "max" => values.into_iter().fold(0., f64::max),
+        "mean" => values.iter().sum::<f64>() / values.len() as f64,
+        _ => values.iter().sum(),
+    };
     let score = |rows: &[usize]| -> Result<f64, String> {
         if rows.len() < quorum {
             return Err("Below quorum".into());
         }
         let take = |col: &Vec<f64>| rows.iter().map(|&i| col[i]).collect::<Vec<_>>();
+        if attributes_only {
+            let centers: Vec<_> = cols
+                .iter()
+                .map(|col| {
+                    let mut v = take(col);
+                    let m = v.len();
+                    if center == "median" {
+                        v.sort_by(f64::total_cmp);
+                        (v[(m - 1) / 2] + v[m / 2]) * 0.5
+                    } else {
+                        v.iter().sum::<f64>() / m as f64
+                    }
+                })
+                .collect();
+            return Ok(reduce(
+                rows.iter()
+                    .map(|&i| {
+                        let d = cols.iter().zip(&centers).map(|(v, c)| (v[i] - c).abs());
+                        match metric {
+                            "manhattan" => d.sum(),
+                            "chebyshev" => d.fold(0., f64::max),
+                            _ => d.map(|x| x * x).sum::<f64>().sqrt(),
+                        }
+                    })
+                    .collect(),
+            ));
+        }
         let mut z: Matrix = d.design.iter().map(take).collect();
         let response = take(&d.outcome);
         if end.is_empty() {
@@ -230,7 +322,12 @@ pub(super) fn run(
         let mut index = None;
         for j in 0..tree.len() {
             let groups = components(n, &tree, j);
-            if let Ok(v) = groups.iter().map(|r| score(r)).sum::<Result<f64, String>>() {
+            if let Ok(parts) = groups
+                .iter()
+                .map(|r| score(r))
+                .collect::<Result<Vec<_>, _>>()
+            {
+                let v = reduce(parts);
                 if v < best {
                     best = v;
                     index = Some(j);
@@ -243,9 +340,17 @@ pub(super) fn run(
         }
         removed.push(edge);
         scores.push(best);
-        cuts.push(json!({"edge":edge,"sse":best}));
+        cuts.push(if attributes_only {
+            json!({"edge":edge,"score":best})
+        } else {
+            json!({"edge":edge,"sse":best})
+        });
     }
-    let selected = o.n_clusters.unwrap_or_else(|| optim_k(&scores));
+    let selected = if raw {
+        max_k
+    } else {
+        o.n_clusters.unwrap_or_else(|| optim_k(&scores))
+    };
     if selected < 2 {
         return Err("Automatic selection needs a longer cut trace. Specify the region count or reduce the quorum".into());
     }
@@ -256,6 +361,11 @@ pub(super) fn run(
         for &i in rows {
             labels[i] = g;
         }
+    }
+    if attributes_only {
+        return Ok(
+            json!({"model":model,"regionalization":{"labels":labels,"cuts":cuts,"quorum":quorum,"attributes":attributes,"selected":selected,"center":center,"reduction":reduction}}),
+        );
     }
     let mut out = if gm {
         common_lag(w, &d, y, x, &groups, &end[0])?

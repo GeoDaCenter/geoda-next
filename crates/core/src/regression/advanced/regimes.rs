@@ -252,19 +252,25 @@ pub(super) fn run(
                     ))
                 }),
             )?;
-            let graph = w.map(|g| Weights {
-                keys: sub.keys.clone(),
-                neighbors: rows
-                    .iter()
-                    .map(|&i| {
-                        g.neighbors[i]
+            let graph = w
+                .map(|g| {
+                    Weights {
+                        numeric: None,
+                        keys: sub.keys.clone(),
+                        neighbors: rows
                             .iter()
-                            .map(|&j| inv[j])
-                            .filter(|&j| j != usize::MAX)
-                            .collect()
-                    })
-                    .collect(),
-            });
+                            .map(|&i| {
+                                g.neighbors[i]
+                                    .iter()
+                                    .map(|&j| inv[j])
+                                    .filter(|&j| j != usize::MAX)
+                                    .collect()
+                            })
+                            .collect(),
+                    }
+                    .mapped(g, |i| rows[i])
+                })
+                .transpose()?;
             for &i in rows {
                 inv[i] = usize::MAX;
             }
@@ -654,13 +660,23 @@ fn joint_iv(
     let layout = gmm::joint::Layout::new(spec, &mut d, opts.yend.len(), lag)?;
     let projected = layout.project(&d.z);
     let LeastSquares { beta, inverse } = least_squares(&projected, &d.outcome)?;
+    let (beta, optimal) = if opts.robust == Some(Robust::Ogmm) {
+        let fit = inference::optimal(&d.first, &d.z, &d.outcome, &beta)?;
+        d.warnings
+            .push("Optimal GMM uses homoskedastic residuals for diagnostics".into());
+        (fit.beta, Some(fit.inverse))
+    } else {
+        (beta, None)
+    };
     let pred = linear(&d.z, &beta);
     let u = minus(&d.outcome, 1., &pred);
     let n = u.len();
     let k = beta.len();
     let sse = dot(&u, &u);
     let sigma = sse / if opts.sig2n_k { n - k } else { n } as f64;
-    let vm = if opts.robust.is_some() {
+    let vm = if let Some(vm) = optimal {
+        vm
+    } else if opts.robust.is_some() {
         inference::sandwich(
             inference::influence_columns(&projected, &inverse),
             &u,

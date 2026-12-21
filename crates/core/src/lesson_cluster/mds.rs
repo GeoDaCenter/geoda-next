@@ -403,6 +403,7 @@ pub(super) fn embedding_weights(ds: &Dataset, options: &Value) -> Result<Value, 
         }
     }
     let mut graph = crate::weights::Weights {
+        numeric: None,
         keys: ds.keys.clone(),
         neighbors: knn(&coords, k, last),
     };
@@ -461,6 +462,7 @@ pub(crate) fn overlap(
         _ => return Err("Compare embedded coordinates or all input variables.".into()),
     };
     let mut graph = crate::weights::Weights {
+        numeric: None,
         keys: ds.keys.clone(),
         neighbors: knn(data, k, last),
     };

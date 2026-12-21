@@ -118,6 +118,22 @@ struct Restriction {
 struct Multiplier {
     rho: f64,
     method: String,
+    mtol: Option<f64>,
+}
+impl Multiplier {
+    fn run(&self, ds: &Dataset, w: &Weights) -> Result<Value, String> {
+        if let Some(t) = self.mtol {
+            if self.method != "power" || t <= 0. || !t.is_finite() {
+                return Err("Invalid power tolerance".into());
+            }
+            request::validate(ds, w, false)?;
+            let mut v = advanced::durbin::impacts_tol(w, self.rho, &[], &[], &[], 0, "power", t)?;
+            v.as_object_mut().unwrap().remove("rows");
+            Ok(v)
+        } else {
+            spatial_multipliers(ds, w, self.rho, &self.method)
+        }
+    }
 }
 
 pub(super) fn with_tests(
@@ -198,8 +214,7 @@ pub(super) fn with_tests(
     }
     if let Some(v) = multiplier {
         let spec: Multiplier = serde_json::from_value(v).map_err(|e| e.to_string())?;
-        out["multipliers"] =
-            spatial_multipliers(ds, w.ok_or("Missing graph")?, spec.rho, &spec.method)?;
+        out["multipliers"] = spec.run(ds, w.ok_or("Missing graph")?)?;
     }
     Ok(out)
 }
@@ -210,4 +225,179 @@ fn nonzero_wald_restriction() {
     let vm = vec![vec![2., 0.5], vec![0.5, 3.]];
     let t = wald_test(&beta, &vm, &[vec![1., -1.]], &[1.]).unwrap();
     assert!((t["stat"].as_f64().unwrap() - 1.).abs() < 1e-12);
+}
+
+/// spreg's two-fit LR convention. Count the estimated parameters in each fit.
+pub fn likelihood_ratio(ll0: f64, k0: usize, ll1: f64, k1: usize) -> Result<Value, String> {
+    let stat = 2. * (ll1 - ll0).abs();
+    if !stat.is_finite() || k0 == 0 || k1 == 0 {
+        return Err("Invalid likelihood or parameter count".into());
+    }
+    Ok(test(
+        "likr",
+        "Likelihood ratio",
+        k1.saturating_sub(k0).max(1),
+        stat,
+    ))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Individual {
+    model: String,
+    coef: Option<f64>,
+}
+
+/// Input CSR is already in the requested scale, including the diagonal for kernels.
+pub fn individual_multipliers(
+    ds: &Dataset,
+    w: &csr::CsrWeights,
+    options: &Value,
+) -> Result<Value, String> {
+    let Individual { model, coef } =
+        serde_json::from_value(options.clone()).map_err(|e| e.to_string())?;
+    let n = ds.keys.len();
+    if n == 0 || n != w.size() {
+        return Err("Weights do not match data".into());
+    }
+    let mut direct = vec![0.; n];
+    let mut from = vec![0.; n];
+    let mut to = vec![0.; n];
+    if model == "lag" {
+        let rho = coef.ok_or("Provide rho")?;
+        if n > 512 || rho.abs() >= 1. {
+            return Err("Individual lag multipliers require |rho| < 1 and at most 512 rows".into());
+        }
+        let mut a = vec![vec![0.; n]; n];
+        for (i, row) in a.iter_mut().enumerate() {
+            row[i] = 1.;
+        }
+        for (i, j, v) in w.entries() {
+            a[i][j] -= rho * v
+        }
+        for (i, row) in advanced::inverse(a)?.iter().enumerate() {
+            for (j, &v) in row.iter().enumerate() {
+                if i == j {
+                    direct[i] = v;
+                } else {
+                    from[i] += v;
+                    to[j] += v;
+                }
+            }
+        }
+    } else {
+        if !matches!(model.as_str(), "slx" | "kernel" | "power" | "exponential") {
+            return Err("Unsupported individual multiplier".into());
+        }
+        for (i, j, v) in w.entries() {
+            let value = match model.as_str() {
+                "kernel" if i == j => {
+                    direct[i] = v;
+                    continue;
+                }
+                "power" => v.powf(coef.ok_or("Provide decay")?),
+                "exponential" => (-v * coef.ok_or("Provide decay")?).exp(),
+                _ => v,
+            };
+            from[i] += value;
+            to[j] += value;
+        }
+    }
+    if direct
+        .iter()
+        .chain(&from)
+        .chain(&to)
+        .any(|x| !x.is_finite())
+    {
+        return Err("Nonfinite multiplier".into());
+    }
+    Ok(json!({"model":model,"keys":ds.keys,"direct":direct,"of_neighbors":from,"on_neighbors":to}))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Comparison {
+    null: FitSpec,
+    alternative: FitSpec,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FitSpec {
+    model: String,
+    x: Vec<String>,
+    #[serde(default)]
+    options: Value,
+}
+
+pub fn post_estimation(
+    ds: &Dataset,
+    w: Option<&Weights>,
+    model: &str,
+    y: Option<&str>,
+    x: &[String],
+    opts: &Value,
+) -> Result<Value, String> {
+    match model {
+        "i_multipliers" => {
+            let w = w.ok_or("Provide weights")?;
+            request::validate(ds, w, false)?;
+            let raw = csr::CsrWeights::try_from(w)?;
+            let transform = if matches!(opts["model"].as_str(), Some("lag" | "slx")) {
+                csr::Transform::RowStandardized
+            } else {
+                csr::Transform::Original
+            };
+            individual_multipliers(ds, &raw.transform(transform)?, opts)
+        }
+        "likelihood_ratio" => {
+            let specs: Comparison =
+                serde_json::from_value(opts.clone()).map_err(|e| e.to_string())?;
+            let estimate = |s: FitSpec| -> Result<(f64, usize, usize), String> {
+                let fit =
+                    fit_with_options(ds, w, &s.model, y.ok_or("Choose Y")?, &s.x, &s.options)?;
+                let k = fit["beta"].as_array().ok_or("Missing coefficients")?.len();
+                let n = fit["n"].as_u64().ok_or("Missing sample size")? as usize;
+                Ok((
+                    fit["loglik"].as_f64().ok_or("Missing log likelihood")?,
+                    k - usize::from(matches!(s.model.as_str(), "error" | "sdem")),
+                    n,
+                ))
+            };
+            let (l0, k0, n0) = estimate(specs.null)?;
+            let (l1, k1, n1) = estimate(specs.alternative)?;
+            if n0 != n1 {
+                return Err("Model sample sizes differ".into());
+            }
+            likelihood_ratio(l0, k0, l1, k1)
+        }
+        "diagnostics" => {
+            let mut options = if opts.is_null() {
+                json!({})
+            } else {
+                opts.clone()
+            };
+            let ids = options
+                .as_object_mut()
+                .ok_or("Invalid diagnostics")?
+                .remove("tests");
+            let mut output =
+                advanced::diagnostics::linear_fit(ds, w, "ols", y.ok_or("Choose Y")?, x, &options)?
+                    ["diagnostics"]
+                    .take();
+            if let Some(list) = ids {
+                let names: Vec<String> = serde_json::from_value(list).map_err(|e| e.to_string())?;
+                let rows = output.as_array_mut().ok_or("Missing diagnostics")?;
+                rows.retain(|v| names.iter().any(|id| v["id"] == *id));
+                if names.is_empty() || rows.len() != names.len() {
+                    return Err("Unknown, unavailable or duplicate diagnostic".into());
+                }
+            }
+            Ok(output)
+        }
+        "spmultiplier" => {
+            let m: Multiplier = serde_json::from_value(opts.clone()).map_err(|e| e.to_string())?;
+            m.run(ds, w.ok_or("Provide weights")?)
+        }
+        _ => Err("Unknown regression diagnostic".into()),
+    }
 }

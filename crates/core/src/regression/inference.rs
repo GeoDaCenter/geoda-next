@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 pub enum Robust {
     White,
     Hac,
+    Ogmm,
 }
 
 /// Planar coordinates and fixed bandwidth in the same units.
@@ -198,20 +199,57 @@ pub(super) fn ak(w: &Weights, z: &Matrix, u: &[f64], inverse: &Matrix) -> Result
     let wt_u = w.transpose_lag(u);
     let c: Vec<_> = z.iter().map(|v| dot(v, &wt_u)).collect();
     let a = dot(&c, &linear(inverse, &c));
-    let mut trace = 0.;
-    for (i, row) in w.neighbors.iter().enumerate() {
-        let wi = 1. / row.len() as f64;
-        trace += wi;
-        for &j in row {
-            let rev = &w.neighbors[j];
-            if rev.binary_search(&i).is_ok() {
-                trace += wi / rev.len() as f64;
+    let trace = if w.numeric.is_some() {
+        super::advanced::diagnostics::trace(w, None)
+    } else {
+        let mut trace = 0.;
+        for (i, row) in w.neighbors.iter().enumerate() {
+            let wi = 1. / row.len() as f64;
+            trace += wi;
+            for &j in row {
+                let rev = &w.neighbors[j];
+                if rev.binary_search(&i).is_ok() {
+                    trace += wi / rev.len() as f64;
+                }
             }
         }
-    }
+        trace
+    };
     let stat = (n * mi).powi(2) / (trace + 4. * n * a / sse);
     if !stat.is_finite() || stat < 0. {
         return Err("Invalid AK statistic".into());
     }
     Ok(test("ak", "Anselin–Kelejian", 1, stat))
+}
+
+/// Second-step IV using the residual-weighted instrument covariance.
+/// QR of diag(u)H gives R'R = H'diag(u²)H. Solve R'v = H'z for
+/// each column before the small least-squares fit. The n or n-k divisors
+/// in spreg._optimal_weight cancel in both beta and its covariance.
+pub(super) fn optimal(
+    h: &Matrix,
+    z: &Matrix,
+    y: &[f64],
+    initial: &[f64],
+) -> Result<advanced::LeastSquares, String> {
+    if h.len() < z.len() || h.len() >= y.len() {
+        return Err("Invalid optimal GMM instrument count".into());
+    }
+    let u = minus(y, 1., &linear(z, initial));
+    let basis = gmm::joint::orthonormal(h)?;
+    let mut qr: Matrix = basis
+        .iter()
+        .map(|c| c.iter().zip(&u).map(|(a, b)| a * b).collect())
+        .collect();
+    qr.push(vec![0.; y.len()]);
+    crate::ols::factor(&mut qr).map_err(|_| "Singular optimal GMM moment covariance")?;
+    let whiten = |x: &[f64]| {
+        // Zero padding also permits an exactly identified system.
+        let mut v = vec![0.; h.len() + 1];
+        for (i, c) in basis.iter().enumerate() {
+            v[i] = (dot(c, x) - dot(&qr[i][..i], &v[..i])) / qr[i][i];
+        }
+        v
+    };
+    advanced::least_squares(&z.iter().map(|c| whiten(c)).collect::<Matrix>(), &whiten(y))
 }

@@ -9,6 +9,9 @@ const {attachViews,detachViews}=require('../../apps/shared/project-db.cjs');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'geoda-restore-'));
 const grid='tests/reference/phase5-grid.geojson';
 const specs={
+  ord:{model:'lag',weights:'rook',options:{method:'ORD',epsilon:1e-7,spat_impacts:'all'}},
+  optimal:{model:'tsls',weights:'none',options:{yend:['end'],q:['q','z'],sig2n_k:false,robust:'ogmm'}},
+  bfgs:{model:'nslx',weights:'none',options:{coords:['east','north'],neighbors:5,slx_vars:[true,false],transform:'exponential',var_flag:0}},
   ols:{model:'ols',weights:'rook',options:{robust:'white',vif:true,spat_diag:true}},
   mixed:{model:'lag',weights:'rook',options:{regimes:'g',cols2regi:[true,false],constant_regi:'one'}},
   sdm:{model:'sdm',weights:'rook',options:{slx_lags:1,slx_vars:[true,true],spat_impacts:'full'}},
@@ -33,6 +36,7 @@ const specs={
   search:{model:'stge_kb',weights:'rook',options:{p_value:0.05,w_lags:2}}
 };
 for(const spec of Object.values(specs))Object.assign(spec,{y:'y',x:['a','b']});
+specs.bfgs.y='ne';
 const keys=Object.keys(specs);
 const views=[];
 for(let i=0;i<keys.length;i+=16){
@@ -70,6 +74,7 @@ const {epoch}=dispatch({op:'open',name:'grid',format:'geojson',sizes:[raw.length
 const sample=dispatch({op:'study',epoch,spec:{model:'data'}}).result;
 const checked=new Set();
 function run(i,spec){
+  if (spec.model==='dgp')return dispatch({op:'study',epoch,spec}).result;
   const key=keys[i];
   if(!sameRecipe(specs[key],spec))throw Error('Recipe drift '+key);
   const result=dispatch({op:'study',epoch,spec}).result;
@@ -83,7 +88,16 @@ createRoot(document.querySelector('main')).render(<>{views.map((v,i)=>
 const timer=setInterval(()=>{
   if(checked.size===keys.length&&document.querySelectorAll('#model-output').length===keys.length){
     clearInterval(timer);
-    window.finish('PASS '+checked.size);
+    if(document.querySelectorAll('#model-impacts-full,#model-impacts-power').length!==2)throw Error('Missing impacts');
+    const tools=document.querySelector('#model-tools');
+    tools.open=true;
+    tools.querySelector('#model-tool-run').click();
+    const simulation=setInterval(()=>{
+      if(tools.querySelector('[role=alert]'))throw Error(tools.textContent);
+      if(tools.querySelector('#model-tool-result')?.textContent.includes('"y"')){
+        clearInterval(simulation);window.finish('PASS '+checked.size);
+      }
+    },50);
   }
 },50);
 setTimeout(()=>window.finish('Missing dialog or result '+JSON.stringify([...checked])+' '+

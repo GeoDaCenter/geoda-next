@@ -446,6 +446,7 @@ mod tests {
         let size = ds.keys.len();
         let n = size * COPIES;
         let w = Weights {
+            numeric: None,
             keys: (0..n).map(|i| i.to_string()).collect(),
             neighbors: (0..n)
                 .map(|i| {
@@ -487,6 +488,7 @@ mod tests {
     fn sparse_cycle_spectrum_and_boundary_rejection() {
         let n = 600;
         let w = Weights {
+            numeric: None,
             keys: (0..n).map(|i| i.to_string()).collect(),
             neighbors: (0..n).map(|i| vec![(i + n - 1) % n, (i + 1) % n]).collect(),
         };

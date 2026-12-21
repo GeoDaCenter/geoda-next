@@ -2,10 +2,10 @@
 use super::*;
 
 pub(crate) fn handles(m: &str, o: &Value) -> bool {
-    (matches!(m, "lag" | "error") && o.get("method").is_some())
+    (matches!(m, "lag" | "error") && (o.get("method").is_some() || o.get("epsilon").is_some()))
         || matches!(m, "sdm" | "sdem" | "gm_sdm" | "gns")
         || (matches!(m, "lag" | "error" | "gm_lag") || gmm::supports(m))
-            && ["slx_lags", "slx_vars", "spat_impacts"]
+            && ["slx_lags", "slx_vars", "spat_impacts", "mtol"]
                 .iter()
                 .any(|k| o.get(k).is_some())
 }
@@ -39,6 +39,14 @@ pub(crate) fn fit(
     let method = o
         .remove("spat_impacts")
         .unwrap_or_else(|| json!(if lag { "simple" } else { "none" }));
+    let tol = o
+        .remove("mtol")
+        .map(|v| {
+            v.as_f64()
+                .filter(|x| *x > 0. && x.is_finite())
+                .ok_or("Invalid impact tolerance")
+        })
+        .transpose()?;
     if model != base || o.contains_key("slx_vars") {
         o.entry("slx_lags").or_insert(json!(1));
     }
@@ -59,11 +67,7 @@ pub(crate) fn fit(
     let mut result = if matches!(base, "lag" | "error") {
         request::validate(ds, w, true)?;
         let kind = Model::parse(base)?;
-        let force_lu = match o.remove("method") {
-            None => false,
-            Some(m) if m == "LU" => true,
-            _ => return Err("Choose LU or omit the ML method".into()),
-        };
+        let control = Controls::parse(o)?;
         let (data, names) = if order > 0 {
             let slx = serde_json::from_value(options).map_err(|e| e.to_string())?;
             extensions::slx_design(ds, w, y, x, &slx)?
@@ -90,7 +94,7 @@ pub(crate) fn fit(
             return Err("Insufficient spatial degrees of freedom".into());
         }
         let design = data.design.clone();
-        let fit = estimate_solver(data, kind, y, x, &names[1..], force_lu)?;
+        let fit = estimate_solver(data, kind, y, x, &names[1..], control)?;
         let vm = ml_covariance(
             &design,
             w,
@@ -149,17 +153,19 @@ pub(crate) fn fit(
                 stat,
             ));
         }
-        if method != "none" {
-            result["impacts"] = impacts(
-                w,
-                rho,
-                &beta[1..],
-                x,
-                &mask,
-                order,
-                method.as_str().ok_or("Invalid impact method")?,
-            )?;
-        }
+        attach(
+            &mut result,
+            w,
+            rho,
+            &beta[1..],
+            x,
+            &mask,
+            order,
+            method,
+            tol,
+        )?;
+    } else if tol.is_some() {
+        return Err("mtol requires power impacts".into());
     }
     Ok(result)
 }
@@ -173,6 +179,19 @@ pub(in crate::regression) fn impacts(
     order: usize,
     method: &str,
 ) -> Result<Value, String> {
+    impacts_tol(w, rho, b, names, mask, order, method, 1e-8)
+}
+#[allow(clippy::too_many_arguments)]
+pub(in crate::regression) fn impacts_tol(
+    w: &Weights,
+    rho: f64,
+    b: &[f64],
+    names: &[String],
+    mask: &[bool],
+    order: usize,
+    method: &str,
+    tol: f64,
+) -> Result<Value, String> {
     if rho.abs() >= 1. {
         return Err("Impacts require |rho| < 1".into());
     }
@@ -185,13 +204,17 @@ pub(in crate::regression) fn impacts(
                 let (_, score) = lu::Plan::new(w)?.logdet(rho)?;
                 adi = 1. - rho * score / n as f64;
             }
-            "power" if n > 512 => (adi, power) = lu::power(w, rho)?,
+            "power" if n > 512 => (adi, power) = lu::power_with_tol(w, rho, tol)?,
             "full" => {
                 let mut a = vec![vec![0.; n]; n];
                 for (i, ids) in w.neighbors.iter().enumerate() {
                     a[i][i] = 1.;
                     for &j in ids {
-                        a[i][j] = -rho / ids.len() as f64;
+                        a[i][j] = if w.numeric.is_some() {
+                            -rho * w.weight(i, j)
+                        } else {
+                            -rho / ids.len() as f64
+                        };
                     }
                 }
                 adi = inverse(a)?
@@ -206,7 +229,7 @@ pub(in crate::regression) fn impacts(
                 let mut a = vec![vec![0.; n]; n];
                 for (i, ids) in w.neighbors.iter().enumerate() {
                     for &j in ids {
-                        a[i][j] = 1. / ids.len() as f64;
+                        a[i][j] = w.weight(i, j);
                     }
                 }
                 let mut r = rho;
@@ -227,7 +250,7 @@ pub(in crate::regression) fn impacts(
                     }
                     let d = r * a.iter().enumerate().map(|(i, v)| v[i]).sum::<f64>() / n as f64;
                     adi += d;
-                    if d <= 1e-8 {
+                    if d <= tol {
                         break;
                     }
                 }
@@ -256,4 +279,55 @@ pub(in crate::regression) fn impacts(
         })
         .collect();
     Ok(json!({"method":method,"power":power,"adi":adi,"aii":ati-adi,"ati":ati,"rows":rows}))
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn attach(
+    result: &mut Value,
+    w: &Weights,
+    rho: f64,
+    beta: &[f64],
+    x: &[String],
+    mask: &[bool],
+    order: usize,
+    method: Value,
+    tol: Option<f64>,
+) -> Result<(), String> {
+    if tol.is_some_and(|v| v <= 0. || !v.is_finite()) {
+        return Err("Invalid power tolerance".into());
+    }
+    if method != "none" && !method.is_null() {
+        let multi = method == "all" || method.is_array();
+        let methods: Vec<String> = if method == "all" {
+            vec!["simple".into(), "full".into(), "power".into()]
+        } else if multi {
+            serde_json::from_value(method).map_err(|e| e.to_string())?
+        } else {
+            vec![method.as_str().ok_or("Invalid impact method")?.into()]
+        };
+        if methods.is_empty()
+            || methods.len() > 3
+            || (tol.is_some() && !methods.iter().any(|m| m == "power"))
+        {
+            return Err("Check impacts list and power tolerance".into());
+        }
+        let mut all = json!({});
+        for (i, m) in methods.iter().enumerate() {
+            if methods[..i].contains(m) {
+                return Err("Duplicate impact method".into());
+            }
+            let v = impacts_tol(w, rho, beta, x, mask, order, m, tol.unwrap_or(1e-8))?;
+            if i == 0 {
+                result["impacts"] = v.clone();
+            }
+            all[m] = v;
+        }
+        if multi {
+            result["impacts_by_method"] = all;
+        }
+    } else if tol.is_some() {
+        return Err("mtol requires power impacts".into());
+    }
+
+    Ok(())
 }

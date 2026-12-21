@@ -18,6 +18,7 @@ pub struct Spec {
     options: Value,
     y: Option<String>,
     weights: Option<String>,
+    csr: Option<GraphInput>,
     span: Option<f64>,
     delta: Option<f64>,
     iterations: Option<usize>,
@@ -27,15 +28,75 @@ pub struct Spec {
     geometry: bool,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GraphInput {
+    indptr: Vec<usize>,
+    indices: Vec<usize>,
+    data: Vec<f64>,
+}
+impl GraphInput {
+    fn build(&self, n: usize) -> Result<crate::regression::csr::CsrWeights, String> {
+        crate::regression::csr::CsrWeights::new(
+            n,
+            self.indptr.clone(),
+            self.indices.clone(),
+            self.data.clone(),
+        )
+    }
+}
+
+fn post_estimation(model: &str) -> bool {
+    matches!(model, "i_multipliers" | "likelihood_ratio" | "diagnostics" | "spmultiplier")
+}
+
+fn regression_command(model: &str) -> bool {
+    matches!(model, "ols" | "lag" | "error" | "dgp" | "monte_carlo")
+        || post_estimation(model)
+        || crate::regression::extended(model)
+}
+
 impl Spec {
-    pub fn parse(v: Value) -> Result<Self, String> {
+    fn raw_multipliers(&self) -> bool {
+        self.model == "i_multipliers"
+            && matches!(self.options["model"].as_str(), Some("kernel" | "power" | "exponential"))
+    }
+
+    pub fn parse(mut v: Value) -> Result<Self, String> {
+        // Four retired names have verified modern equivalents. The old
+        // RE error eigenvector estimator does not share that equivalence.
+        let alias = match v["model"].as_str() {
+            Some("Panel_FE_Lag") => Some("panel_lag_fe"),
+            Some("Panel_FE_Error") => Some("panel_error_fe"),
+            Some("Panel_RE_Lag") => Some("panel_lag_re"),
+            Some("GM_KKP") => Some("panel_gm_error_re"),
+            Some("Panel_RE_Error") => {
+                return Err("Retired Panel_RE_Error differs numerically. Select panel_error_re explicitly for ML_ErrorRE".into())
+            }
+            _ => None,
+        };
+        if let Some(name) = alias {
+            v["model"] = json!(name);
+        }
         let simulation = matches!(v["model"].as_str(), Some("dgp" | "monte_carlo"));
         if simulation && v.get("y").is_some() {
             return Err("Simulations generate their own dependent variable".into());
         }
-        if simulation || v["model"].as_str().is_some_and(crate::regression::extended) {
-            if let Some(key) = v.as_object().unwrap().keys().find(|k| !matches!(k.as_str(),"model"|"x"|"y"|"weights"|"options")) {
-                return Err(format!("Unknown regression field {key}. Put model settings under options"));
+        if (v["weights"] == "csr") != v.get("csr").is_some()
+            || v.get("csr").is_some_and(Value::is_null)
+        {
+            return Err("Specify weights=csr and an inline CSR matrix together".into());
+        }
+        if v["model"].as_str().is_some_and(regression_command) {
+            if let Some(key) = v.as_object().unwrap().keys().find(|k| {
+                !matches!(
+                    k.as_str(),
+                    "model" | "x" | "y" | "weights" | "options" | "csr"
+                )
+            }) {
+                return Err(format!(
+                    "Unknown regression field {key}. Put model settings under options"
+                ));
             }
         }
         serde_json::from_value(v).map_err(|e| e.to_string())
@@ -135,10 +196,30 @@ impl Spec {
                 self.k.ok_or("Specify the number of clusters")?,
                 self.seed.unwrap_or(12345),
             ),
-            m if matches!(m, "ols" | "lag" | "error" | "dgp" | "monte_carlo") || crate::regression::extended(m) => {
+            m if regression_command(m) => {
                 let w;
                 let weights = match self.weights.as_deref().unwrap_or("none") {
                     "none" => None,
+                    "csr" => {
+                        let csr = self
+                            .csr
+                            .as_ref()
+                            .ok_or("Missing CSR matrix")?
+                            .build(ds.keys.len())?;
+                        if self.raw_multipliers() {
+                            return crate::regression::individual_multipliers(
+                                ds,
+                                &csr,
+                                &self.options,
+                            );
+                        }
+                        w = if model == "skater_reg" {
+                            csr.skater_graph(ds)?
+                        } else {
+                            csr.regression_graph(ds)?
+                        };
+                        Some(&w)
+                    }
                     "active" => Some(active.ok_or("No active weights on this layer")?),
                     kind @ ("queen" | "rook") => {
                         w = Weights::build(
@@ -154,7 +235,23 @@ impl Spec {
                     _ => return Err("Unknown weights".into()),
                 };
                 if matches!(model, "dgp" | "monte_carlo") {
-                    return crate::regression::simulation::run(ds, weights, model, &self.x, &self.options);
+                    return crate::regression::simulation::run(
+                        ds,
+                        weights,
+                        model,
+                        &self.x,
+                        &self.options,
+                    );
+                }
+                if post_estimation(model) {
+                    return crate::regression::post_estimation(
+                        ds,
+                        weights,
+                        model,
+                        self.y.as_deref(),
+                        &self.x,
+                        &self.options,
+                    );
                 }
                 crate::regression::fit_with_options(
                     ds,
@@ -227,6 +324,18 @@ impl Data {
         let spec=Spec::parse(spec)?;
         if spec.weights.as_deref()==Some("active") {
             if let Some(entry)=self.weights22.current(){
+                if spec.raw_multipliers() {
+                    let raw = crate::regression::csr::CsrWeights::try_from(&entry.matrix)?;
+                    return crate::regression::individual_multipliers(ds, &raw, &spec.options);
+                }
+                // SKATER uses binary support, including isolated components.
+                if regression_command(&spec.model) && spec.model != "skater_reg"
+                    && entry.matrix.values.is_some()
+                {
+                    let graph = crate::regression::csr::CsrWeights::try_from(&entry.matrix)?
+                        .regression_graph(ds)?;
+                    return spec.run(ds, Some(&graph));
+                }
                 if spec.model=="time_table"{
                     return crate::time20::export_with_id(ds,Some(&entry.topology(ds)),&spec.options,Some(&entry.id))
                 }

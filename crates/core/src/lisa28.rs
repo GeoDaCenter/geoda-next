@@ -25,6 +25,7 @@ impl Geographic {
 pub fn geographic(ds: &Dataset, params: &Value) -> Result<Weights, String> {
     let spec: Geographic = serde_json::from_value(params.clone()).map_err(|e| e.to_string())?;
     Ok(Weights {
+        numeric: None,
         keys: ds.keys.clone(),
         neighbors: spec.graph(ds)?,
     })
@@ -157,6 +158,7 @@ pub fn run(ds: &Dataset, params: &Value) -> Result<Value, String> {
         .map(|&v| (v > 0).then(|| probabilities[v]))
         .collect();
     let graph = Weights {
+        numeric: None,
         keys: ds.keys.clone(),
         neighbors: matches,
     };

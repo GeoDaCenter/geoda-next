@@ -301,6 +301,7 @@ impl Entry {
     }
     pub fn topology(&self, ds: &Dataset) -> Weights {
         Weights {
+            numeric: None,
             keys: ds.keys.clone(),
             neighbors: self
                 .matrix
@@ -332,6 +333,7 @@ impl Entry {
                 return Err("Export weighted links as GWT or KWT to preserve values".into());
             }
             return Weights {
+                numeric: None,
                 keys,
                 neighbors: self.matrix.neighbors.clone(),
             }

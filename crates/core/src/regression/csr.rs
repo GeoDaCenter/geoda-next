@@ -57,7 +57,10 @@ pub(super) trait SparseRows {
 // prepare() has checked the row domain, links, isolates and ML symmetry.
 impl SparseRows for Weights {
     fn row(&self, i: usize) -> Row<'_> {
-        Row::BinaryMean(&self.neighbors[i])
+        match &self.numeric {
+            Some(csr) => csr.row(i),
+            None => Row::BinaryMean(&self.neighbors[i]),
+        }
     }
 }
 
@@ -144,6 +147,15 @@ impl CsrWeights {
         Ok(result)
     }
 
+    pub(super) fn entries(&self) -> impl Iterator<Item = (usize, usize, f64)> + '_ {
+        self.indptr
+            .windows(2)
+            .enumerate()
+            .flat_map(move |(i, p)| (p[0]..p[1]).map(move |j| (i, self.indices[j], self.data[j])))
+    }
+    pub(super) fn size(&self) -> usize {
+        self.n
+    }
     fn product(&self, x: &[f64], transpose: bool) -> Result<Vec<f64>, String> {
         if x.len() != self.n || x.iter().any(|v| !v.is_finite()) {
             return Err("Invalid weights vector".into());
@@ -202,6 +214,9 @@ impl TryFrom<&Weights> for CsrWeights {
     fn try_from(w: &Weights) -> Result<Self, String> {
         if w.keys.len() != w.neighbors.len() {
             return Err("Weights keys do not match rows".into());
+        }
+        if let Some(csr) = &w.numeric {
+            return Ok((**csr).clone());
         }
         Self::from_rows(&w.neighbors, None)
     }
@@ -316,5 +331,143 @@ impl BinaryCsr {
 impl SparseRows for BinaryCsr {
     fn row(&self, i: usize) -> Row<'_> {
         Row::BinaryMean(&self.ids[self.ends[i]..self.ends[i + 1]])
+    }
+}
+
+impl CsrWeights {
+    pub(crate) fn skater_graph(&self, ds: &crate::dataset::Dataset) -> Result<Weights, String> {
+        if ds.keys.len() != self.n {
+            return Err("SKATER weights must match rows".into());
+        }
+        let mut neighbors = vec![vec![]; self.n];
+        for (i, j, v) in self.entries() {
+            if v != 0. && i != j {
+                neighbors[i].push(j)
+            }
+        }
+        Ok(Weights {
+            keys: ds.keys.clone(),
+            neighbors,
+            numeric: None,
+        })
+    }
+    /// Construct a nonnegative row-standardized regression graph. Zeros do
+    /// not create links. Equal rows use the original binary mean arithmetic.
+    pub fn regression_graph(self, ds: &crate::dataset::Dataset) -> Result<Weights, String> {
+        if self.n != ds.keys.len() {
+            return Err("Regression weights and data have different row counts".into());
+        }
+        let mut graph = Weights {
+            keys: ds.keys.clone(),
+            neighbors: vec![vec![]; self.n],
+            numeric: None,
+        };
+        let mut values = vec![vec![]; self.n];
+        for i in 0..self.n {
+            for p in self.indptr[i]..self.indptr[i + 1] {
+                let v = self.data[p];
+                if v == 0. {
+                    continue;
+                }
+                if self.indices[p] == i || v < 0. {
+                    return Err(
+                        "Regression weights require nonnegative values and a zero diagonal".into(),
+                    );
+                }
+                graph.neighbors[i].push(self.indices[p]);
+                values[i].push(v);
+            }
+        }
+        graph.install(values)?;
+        super::request::validate(ds, &graph, false)?;
+        Ok(graph)
+    }
+}
+impl Weights {
+    fn install(&mut self, values: Vec<Vec<f64>>) -> Result<(), String> {
+        if values.iter().any(|r| r.is_empty()) {
+            return Err("Isolate in regression weights".into());
+        }
+        if values.iter().any(|r| r.windows(2).any(|p| p[0] != p[1])) {
+            let csr = CsrWeights::from_rows(&self.neighbors, Some(&values))?
+                .transform(Transform::RowStandardized)?;
+            if csr.data.iter().any(|&v| v <= 0.) {
+                return Err("Weight underflow after row standardization".into());
+            }
+            self.numeric = Some(Box::new(csr));
+        }
+        Ok(())
+    }
+
+    /// Transfer link values into a subset or period permutation, then normalize.
+    pub(super) fn mapped(
+        mut self,
+        source: &Weights,
+        index: impl Fn(usize) -> usize,
+    ) -> Result<Self, String> {
+        if source.numeric.is_some() {
+            let rows = self
+                .neighbors
+                .iter()
+                .enumerate()
+                .map(|(i, row)| {
+                    row.iter()
+                        .map(|&j| source.weight(index(i), index(j)))
+                        .collect()
+                })
+                .collect();
+            self.install(rows)?;
+        }
+        Ok(self)
+    }
+
+    pub(super) fn weight(&self, i: usize, j: usize) -> f64 {
+        let row = &self.neighbors[i];
+        match row.binary_search(&j) {
+            Err(_) => 0.,
+            Ok(p) => self
+                .numeric
+                .as_ref()
+                .map_or_else(|| 1. / row.len() as f64, |w| w.data[w.indptr[i] + p]),
+        }
+    }
+    pub(super) fn squared_norm(&self) -> f64 {
+        match &self.numeric {
+            Some(w) => super::dot(&w.data, &w.data),
+            None => self.neighbors.iter().map(|v| 1. / v.len() as f64).sum(),
+        }
+    }
+
+    // D W = W' D. Reconstruct D from transition ratios, including graphs
+    // standardized before import. A cycle with inconsistent ratios cannot
+    // use the symmetric Cholesky, ORD or sparse determinant path.
+    pub(super) fn measure(&self) -> Result<Vec<f64>, String> {
+        if self.numeric.is_none() {
+            return Ok(self.neighbors.iter().map(|r| r.len() as f64).collect());
+        }
+        let mut d = vec![0.; self.keys.len()];
+        for start in 0..d.len() {
+            if d[start] > 0. {
+                continue;
+            }
+            d[start] = 1.;
+            let mut pending = vec![start];
+            while let Some(i) = pending.pop() {
+                for &j in &self.neighbors[i] {
+                    let v = d[i] * self.weight(i, j) / self.weight(j, i);
+                    if !v.is_finite()
+                        || v <= 0.
+                        || d[j] > 0. && (v - d[j]).abs() > 1e-10 * v.max(d[j])
+                    {
+                        return Err("This solver requires reversible weights. Check reciprocal numeric links".into());
+                    }
+                    if d[j] == 0. {
+                        d[j] = v;
+                        pending.push(j)
+                    }
+                }
+            }
+        }
+        Ok(d)
     }
 }

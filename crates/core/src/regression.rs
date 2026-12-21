@@ -5,7 +5,10 @@ pub mod csr;
 use csr::SparseRows;
 mod advanced;
 mod tests_api;
-pub use tests_api::{ak_test, ols_diagnostics, spatial_multipliers, wald_test};
+pub use tests_api::{
+    ak_test, individual_multipliers, likelihood_ratio, ols_diagnostics, post_estimation,
+    spatial_multipliers, wald_test,
+};
 mod extensions;
 mod gmm;
 mod inference;
@@ -13,9 +16,11 @@ pub use inference::{Kernel, Robust};
 mod request;
 pub use extensions::{estimate_iv, estimate_slx, IvEstimates, IvMethod, IvOptions, SlxOptions};
 mod lu;
+mod ml_options;
+use ml_options::{Controls, Method};
+pub(crate) mod simulation;
 mod sparse;
 mod streams;
-pub(crate) mod simulation;
 use crate::{
     dataset::Dataset,
     ols::{center_scale, norm, Qr},
@@ -259,7 +264,11 @@ fn symmetric(w: &Weights) -> Matrix {
     let mut s = vec![vec![0.; w.keys.len()]; w.keys.len()];
     for (i, row) in w.neighbors.iter().enumerate() {
         for &j in row {
-            s[i][j] = 1. / ((row.len() * w.neighbors[j].len()) as f64).sqrt();
+            s[i][j] = if w.numeric.is_some() {
+                (w.weight(i, j) * w.weight(j, i)).sqrt()
+            } else {
+                1. / ((row.len() * w.neighbors[j].len()) as f64).sqrt()
+            };
         }
     }
     s
@@ -268,6 +277,18 @@ fn symmetric(w: &Weights) -> Matrix {
 // matrix. RHS is D^(1/2)W, one column per solve.
 fn influence(w: &Weights, r: f64) -> Result<Matrix, String> {
     let n = w.keys.len();
+    if w.numeric.is_some() {
+        let plan = lu::Plan::new(w)?;
+        let factor = plan.spatial(r)?;
+        let mut h = vec![vec![0.; n]; n];
+        for j in 0..n {
+            let b: Vec<_> = (0..n).map(|i| w.weight(i, j)).collect();
+            for (row, v) in h.iter_mut().zip(factor.solve(&b, false)) {
+                row[j] = v
+            }
+        }
+        return Ok(h);
+    }
     let mut l = symmetric(w);
     let mut h = vec![vec![0.; n]; n];
     for i in 0..n {
@@ -352,7 +373,7 @@ fn spatial_design(
     blocks: Option<&PanelBlocks>,
     custom_wx: Option<Matrix>,
 ) -> Result<Spatial, String> {
-    spatial_solver(x, y, w, sar, blocks, custom_wx, false)
+    spatial_solver(x, y, w, sar, blocks, custom_wx, Controls::default())
 }
 fn spatial_solver(
     x: &[Vec<f64>],
@@ -361,15 +382,29 @@ fn spatial_solver(
     sar: bool,
     blocks: Option<&PanelBlocks>,
     custom_wx: Option<Matrix>,
-    force_lu: bool,
+    control: Controls,
 ) -> Result<Spatial, String> {
     let n = y.len();
     let unit_graph = blocks.map_or(w, |b| &b.units);
     let repeats = blocks.map_or(1., |b| b.periods.len() as f64);
-    let exact = force_lu || (blocks.is_some() && unit_graph.keys.len() > 512);
+    if matches!(control.method, Method::Full | Method::Ord) && unit_graph.keys.len() > 512 {
+        return Err(
+            "Dense FULL and ORD are limited to 512 rows. Select LU for larger samples".into(),
+        );
+    }
+    if control.method == Method::Ord && w.numeric.is_some() {
+        return Err("ORD requires binary support. Use FULL or LU for numeric weights".into());
+    }
+    let exact = control.method == Method::Lu
+        || ((blocks.is_some() || w.numeric.is_some()) && unit_graph.keys.len() > 512);
     let plan = exact.then(|| lu::Plan::new(unit_graph)).transpose()?;
     let dense =
         (!exact && unit_graph.keys.len() <= 512).then(|| Spectrum::new(symmetric(unit_graph)));
+    let eigen = if control.method == Method::Ord {
+        Some(dense.as_ref().unwrap().eigenvalues())
+    } else {
+        None
+    };
     let wy = w.lag_vector(y);
     let wx: Matrix = custom_wx.unwrap_or_else(|| x.iter().map(|c| w.lag_vector(c)).collect());
     let filter = |r: f64| -> Matrix {
@@ -405,7 +440,13 @@ fn spatial_solver(
                 minus(&wy, 1., &linear(&wx, &f.beta))
             };
             (f.sse, dot(&wr, &f.residual), {
-                let (det, score) = dense.as_ref().unwrap().logdet(r);
+                let (det, score) = if let Some(e) = &eigen {
+                    e.iter().fold((0., 0.), |(a, b), v| {
+                        (a + (-r * v).ln_1p(), b - v / (1. - r * v))
+                    })
+                } else {
+                    dense.as_ref().unwrap().logdet(r)
+                };
                 (det * repeats, score * repeats)
             })
         };
@@ -418,34 +459,39 @@ fn spatial_solver(
     };
     // Profile likelihood for the error model can have multiple stationary
     // points. Compare bracketed maxima with both ends of the search interval.
-    let edge = 1. - 1e-7;
-    let mut a = -edge;
-    let (left, mut sa) = profile(a)?;
-    let mut best = (left.max(profile(edge)?.0), None);
-    for i in 1..=64 {
-        let b = edge * (i as f64 / 32. - 1.);
-        let (_, sb) = profile(b)?;
-        if sa >= 0. && sb <= 0. {
-            let (mut lo, mut hi) = (a, b);
-            for _ in 0..44 {
-                let mid = (lo + hi) / 2.;
-                if profile(mid)?.1 > 0. {
-                    lo = mid;
-                } else {
-                    hi = mid;
+    let (r, loglik) = if let Some(eps) = control.epsilon {
+        ml_options::bounded(&profile, eps)?
+    } else {
+        let edge = 1. - 1e-7;
+        let mut a = -edge;
+        let (left, mut sa) = profile(a)?;
+        let mut best = (left.max(profile(edge)?.0), None);
+        for i in 1..=64 {
+            let b = edge * (i as f64 / 32. - 1.);
+            let (_, sb) = profile(b)?;
+            if sa >= 0. && sb <= 0. {
+                let (mut lo, mut hi) = (a, b);
+                for _ in 0..44 {
+                    let mid = (lo + hi) / 2.;
+                    if profile(mid)?.1 > 0. {
+                        lo = mid;
+                    } else {
+                        hi = mid;
+                    }
+                }
+                let r = (lo + hi) / 2.;
+                let ll = profile(r)?.0;
+                if ll > best.0 {
+                    best = (ll, Some(r));
                 }
             }
-            let r = (lo + hi) / 2.;
-            let ll = profile(r)?.0;
-            if ll > best.0 {
-                best = (ll, Some(r));
-            }
+            a = b;
+            sa = sb;
         }
-        a = b;
-        sa = sb;
-    }
-    let (loglik, optimum) = best;
-    let r = optimum.ok_or("No interior spatial likelihood maximum in (-1, 1)")?;
+        let (loglik, optimum) = best;
+        let r = optimum.ok_or("No interior spatial likelihood maximum in (-1, 1)")?;
+        (r, loglik)
+    };
     let z = filter(r);
     let mut fit = qr(&z, &minus(y, r, &wy), Details::Variances)?;
     if let Some((spectrum, _)) = &sparse {
@@ -461,7 +507,7 @@ fn spatial_solver(
         let gradient = score / fit.sse + trace / n as f64;
         if !full.is_finite()
             || !gradient.is_finite()
-            || gradient.abs() > 1e-7
+            || control.epsilon.is_none() && gradient.abs() > 1e-7
             || (full - loglik).abs() > 1e-9 * (n as f64 + full.abs())
         {
             return Err("Spatial profile failed the full-sample convergence check".into());
@@ -470,7 +516,7 @@ fn spatial_solver(
     let xb = linear(x, &fit.beta);
     let v = fit.sse / n as f64;
     // Schur complement of beta and variance in the expected information.
-    let (mut info, u, solver) = if let Some(p) = plan {
+    let (mut info, u, mut solver) = if let Some(p) = plan {
         p.spatial(r)?
             .information(unit_graph, r, sar.then_some(&xb), blocks)?
     } else if let Some((Some(spectrum), _)) = &sparse {
@@ -481,7 +527,11 @@ fn spatial_solver(
         let mut info = -2. * trace * trace / h.len() as f64;
         for (i, row) in h.iter().enumerate() {
             for (j, a) in row.iter().enumerate() {
-                info += a * (a + h[j][i]);
+                info += if eigen.is_some() {
+                    2. * a * h[j][i]
+                } else {
+                    a * (a + h[j][i])
+                };
             }
         }
         info *= repeats;
@@ -505,12 +555,23 @@ fn spatial_solver(
             json!({"method":"Householder + Cholesky","approximate":false}),
         )
     };
+    if matches!(control.method, Method::Full | Method::Ord) {
+        solver["method"] = json!(if eigen.is_some() { "ORD" } else { "FULL" })
+    }
+    let mut explicit = None;
+    if let Some(eps) = control.epsilon {
+        solver["epsilon"] = json!(eps);
+        if sar {
+            explicit = Some(extensions::series(w, xb.clone(), r, eps)?.0)
+        }
+    }
     let mut projection = vec![0.; x.len()];
     let fitted = if sar {
-        let aux = qr(x, &u, Details::FitOnly)?;
+        let projected = explicit.as_ref().map(|v| w.lag_vector(v));
+        let aux = qr(x, projected.as_ref().unwrap_or(&u), Details::FitOnly)?;
         info += aux.sse / v;
         projection = aux.beta;
-        minus(&xb, -r, &u)
+        explicit.unwrap_or_else(|| minus(&xb, -r, &u))
     } else {
         xb
     };
@@ -647,19 +708,7 @@ fn dependence(w: &Weights, y: &[f64], f: &Fit, fitted: &[f64], out: &mut Vec<Val
     let df = (n - k) as f64;
     let err = dot(&f.residual, &w.lag_vector(&f.residual)) / v;
     let sar = dot(&f.residual, &w.lag_vector(y)) / v;
-    let mut t = 0.;
-    for (i, row) in w.neighbors.iter().enumerate() {
-        let wij = 1. / row.len() as f64;
-        for &j in row {
-            let other = &w.neighbors[j];
-            let wji = if other.binary_search(&i).is_ok() {
-                1. / other.len() as f64
-            } else {
-                0.
-            };
-            t += wij * (wij + wji);
-        }
-    }
+    let t = advanced::diagnostics::trace(w, None);
     // Moran residual null moments in the QR basis. Traces of Q'WQ are
     // invariant to replacing the original predictors by orthogonal columns.
     let mut a = vec![];
@@ -672,7 +721,20 @@ fn dependence(w: &Weights, y: &[f64], f: &Fit, fitted: &[f64], out: &mut Vec<Val
             .zip(&wtx)
             .map(|(x, y)| (x + y).powi(2))
             .sum::<f64>();
-        a.push(f.basis.iter().map(|c| dot(c, &wx)).collect::<Vec<_>>());
+        // Use the symmetric part in Cliff-Ord for numeric weights.
+        // Keep classic GeoDa binary diagnostics bit-for-bit reproducible.
+        a.push(
+            f.basis
+                .iter()
+                .map(|c| {
+                    if w.numeric.is_some() {
+                        (dot(c, &wx) + dot(c, &wtx)) * 0.5
+                    } else {
+                        dot(c, &wx)
+                    }
+                })
+                .collect::<Vec<_>>(),
+        );
     }
     let trace: f64 = (0..k).map(|i| a[i][i]).sum();
     let tr2: f64 = (0..k)
@@ -752,9 +814,18 @@ pub fn fit_with_options(
         return advanced::run(ds, weights, model, y, x, options);
     }
     if matches!(model, "ols" | "slx")
-        && ["robust", "spat_diag", "kernel", "vif", "sig2n_k"]
-            .iter()
-            .any(|k| options.get(k).is_some())
+        && [
+            "robust",
+            "spat_diag",
+            "kernel",
+            "vif",
+            "sig2n_k",
+            "white_test",
+            "moran",
+            "nonspat_diag",
+        ]
+        .iter()
+        .any(|k| options.get(k).is_some())
     {
         return advanced::diagnostics::linear_fit(ds, weights, model, y, x, options);
     }
@@ -773,6 +844,9 @@ pub fn fit_with_options(
     }
     if extended(model) {
         return extensions::run(ds, weights, model, y, x, options);
+    }
+    if !options.is_null() && !options.as_object().is_some_and(|o| o.is_empty()) {
+        return Err(format!("Unknown or incompatible {model} options"));
     }
     let request = Request {
         model: Model::parse(model)?,
@@ -835,7 +909,7 @@ fn estimate_design(
     x: &[String],
     columns: &[String],
 ) -> Result<Estimates, String> {
-    estimate_solver(prepared, model, y, x, columns, false)
+    estimate_solver(prepared, model, y, x, columns, Controls::default())
 }
 fn estimate_solver(
     prepared: request::Prepared<'_>,
@@ -843,7 +917,7 @@ fn estimate_solver(
     y: &str,
     x: &[String],
     columns: &[String],
-    force_lu: bool,
+    control: Controls,
 ) -> Result<Estimates, String> {
     let request::Prepared {
         weights,
@@ -880,7 +954,7 @@ fn estimate_solver(
     let df = n - p;
     let ols_ll = likelihood(n, base.sse);
     let (f, loglik, se, fitted, solver) = if ml {
-        let result = if force_lu {
+        let result = if control.method != Method::Auto || control.epsilon.is_some() {
             spatial_solver(
                 &design,
                 &outcome,
@@ -888,7 +962,7 @@ fn estimate_solver(
                 model == Model::Lag,
                 None,
                 None,
-                true,
+                control,
             )
         } else {
             spatial(
@@ -1143,6 +1217,7 @@ mod tests {
             fit(&ds, None, "ols", "y", &cols).unwrap()
         );
         let mut w = Weights {
+            numeric: None,
             keys: ds.keys.clone(),
             neighbors: vec![vec![1], vec![2], vec![3], vec![4], vec![0]],
         };
@@ -1161,6 +1236,7 @@ mod tests {
         // Each block has eigenvalues +1, -1. Check the score and the
         // inverse independently, on both sides of zero.
         let w = Weights {
+            numeric: None,
             keys: (0..4).map(|i| i.to_string()).collect(),
             neighbors: vec![vec![1], vec![0], vec![3], vec![2]],
         };

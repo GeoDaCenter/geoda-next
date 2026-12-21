@@ -496,6 +496,7 @@ mod tests {
     fn missing_and_islands_do_not_affect_sample_moments() {
         let ds = csv::read(b"x,y\n1,2\n2,3\n3,4\n,5\n1000,6\n", &Default::default()).unwrap();
         let w = Weights {
+            numeric: None,
             keys: ds.keys.clone(),
             neighbors: vec![vec![1, 3], vec![0, 2], vec![1], vec![0], vec![]],
         };
@@ -520,6 +521,7 @@ mod tests {
     fn reject_bad_inputs_and_cancel() {
         let ds = csv::read(b"x,y\n1,1\n2,1\n3,1\n", &Default::default()).unwrap();
         let mut w = Weights {
+            numeric: None,
             keys: ds.keys.clone(),
             neighbors: vec![vec![1], vec![0, 2], vec![1]],
         };

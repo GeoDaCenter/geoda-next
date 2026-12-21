@@ -43,7 +43,8 @@ impl Plan {
     fn build(w: &Weights, gram: bool, natural: bool) -> Result<Self, String> {
         let rows = &w.neighbors;
         let n = rows.len();
-        let degree = |i: usize| rows[i].len() as f64;
+        let measure = w.measure()?;
+        let degree = |i: usize| measure[i];
         if rows
             .iter()
             .map(|r| {
@@ -75,7 +76,11 @@ impl Plan {
                     for &k in &rows[j] {
                         if k >= i {
                             cols.insert(k);
-                            cross[k] += 1. / (degree(i) * degree(k));
+                            cross[k] += if w.numeric.is_some() {
+                                w.weight(i, j) * w.weight(k, j)
+                            } else {
+                                1. / (degree(i) * degree(k))
+                            };
                         }
                     }
                 }
@@ -85,9 +90,13 @@ impl Plan {
                 let v = if row.binary_search(&j).is_err() {
                     0.
                 } else if gram {
-                    1. / degree(i) + 1. / degree(j)
+                    w.weight(i, j) + w.weight(j, i)
                 } else {
-                    1. / (degree(i) * degree(j)).sqrt()
+                    if w.numeric.is_some() {
+                        (w.weight(i, j) * w.weight(j, i)).sqrt()
+                    } else {
+                        1. / (degree(i) * degree(j)).sqrt()
+                    }
                 };
                 c.push((j, v, cross[j]));
                 cross[j] = 0.;
@@ -304,7 +313,9 @@ impl Factor<'_> {
             counts[v.len()] += 1;
         }
         let mode = (0..n).max_by_key(|&i| counts[i]).unwrap();
-        let norm = if (n - counts[mode]).saturating_mul(self.plan.work()) <= 120_000_000 {
+        let norm = if w.numeric.is_none()
+            && (n - counts[mode]).saturating_mul(self.plan.work()) <= 120_000_000
+        {
             let mut correction = 0.;
             let mut b = vec![0.; n];
             for (j, adj) in w.neighbors.iter().enumerate() {
@@ -398,13 +409,18 @@ impl Exact {
 
 // Keep only reachable entries in each W^k. Preserve spreg's signed
 // increment convention, even when a bipartite graph gives zero at k=3.
-pub(super) fn power(w: &Weights, r: f64) -> Result<(f64, usize), String> {
+#[cfg(test)]
+fn power(w: &Weights, r: f64) -> Result<(f64, usize), String> {
+    power_with_tol(w, r, 1e-8)
+}
+pub(super) fn power_with_tol(w: &Weights, r: f64, tol: f64) -> Result<(f64, usize), String> {
     let n = w.neighbors.len();
     let mut work = 0usize;
     let mut rows: Vec<Vec<_>> = w
         .neighbors
         .iter()
-        .map(|row| row.iter().map(|&j| (j, 1. / row.len() as f64)).collect())
+        .enumerate()
+        .map(|(i, row)| row.iter().map(|&j| (j, w.weight(i, j))).collect())
         .collect();
     let mut scratch = vec![0.; n];
     let mut active = vec![];
@@ -428,7 +444,11 @@ pub(super) fn power(w: &Weights, r: f64) -> Result<(f64, usize), String> {
                     if scratch[m] == 0. {
                         active.push(m);
                     }
-                    scratch[m] += z;
+                    scratch[m] += if w.numeric.is_some() {
+                        x * w.weight(j, m)
+                    } else {
+                        z
+                    };
                 }
             }
             tr += scratch[i];
@@ -447,7 +467,7 @@ pub(super) fn power(w: &Weights, r: f64) -> Result<(f64, usize), String> {
         scale *= r;
         let d = scale * tr / n as f64;
         sum += d;
-        if d <= 1e-8 {
+        if d <= tol {
             return Ok((sum, k));
         }
     }
@@ -513,6 +533,7 @@ mod tests {
     fn grid(side: usize) -> Weights {
         let n = side * side;
         Weights {
+            numeric: None,
             keys: (0..n).map(|i| i.to_string()).collect(),
             neighbors: (0..n)
                 .map(|i| {

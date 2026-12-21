@@ -11,6 +11,20 @@ pub(crate) fn linear_fit(
 ) -> Result<Value, String> {
     let mut o = options.clone();
     let obj = o.as_object_mut().ok_or("Invalid regression options")?;
+    let mut flag = |key: &str| {
+        obj.remove(key)
+            .map(|v| v.as_bool().ok_or("Expected boolean diagnostic flag"))
+            .transpose()
+    };
+    let white = flag("white_test")?;
+    let moran = flag("moran")?;
+    let general = flag("nonspat_diag")?;
+    if moran == Some(true) && w.is_none() {
+        return Err("Residual Moran requires weights".into());
+    }
+    if general == Some(false) && white == Some(true) {
+        return Err("White test requires nonspatial diagnostics".into());
+    }
     let adjust: Option<bool> = serde_json::from_value(obj.remove("sig2n_k").unwrap_or(Value::Null))
         .map_err(|e| e.to_string())?;
     let robust: Option<Robust> =
@@ -23,6 +37,9 @@ pub(crate) fn linear_fit(
         .map_err(|e| e.to_string())?;
     let tests: bool = serde_json::from_value(obj.remove("spat_diag").unwrap_or(json!(false)))
         .map_err(|e| e.to_string())?;
+    if robust == Some(Robust::Ogmm) {
+        return Err("Optimal GMM requires instrumental variables".into());
+    }
     if (robust == Some(Robust::Hac)) != kernel.is_some() {
         return Err("Only HAC requires kernel settings".into());
     }
@@ -55,6 +72,15 @@ pub(crate) fn linear_fit(
     let cols = data.design.clone();
     let fit = estimate_design(data, kind, y, x, &names[1..])?;
     let mut out = json!(fit);
+    out["diagnostics"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|v| match v["id"].as_str() {
+            Some("white") => white != Some(false) && general != Some(false),
+            Some("moran") => moran != Some(false),
+            Some("jb" | "bp" | "kb" | "f") => general != Some(false),
+            _ => true,
+        });
     if vif {
         let inv = least_squares(&cols, &fit.fitted)?.inverse;
         let mut values = vec![];
@@ -130,18 +156,12 @@ pub(crate) fn linear_fit(
     Ok(out)
 }
 
-pub(super) fn trace(w: &Weights, variance: Option<&[f64]>) -> f64 {
+pub(in crate::regression) fn trace(w: &Weights, variance: Option<&[f64]>) -> f64 {
     let mut t = 0.;
     for (i, row) in w.neighbors.iter().enumerate() {
-        let a = 1. / row.len() as f64;
         for &j in row {
-            let other = &w.neighbors[j];
-            let b = if other.binary_search(&i).is_ok() {
-                1. / other.len() as f64
-            } else {
-                0.
-            };
-            t += a * (a + b) * variance.map_or(1., |v| v[i] * v[j]);
+            let a = w.weight(i, j);
+            t += a * (a + w.weight(j, i)) * variance.map_or(1., |v| v[i] * v[j]);
         }
     }
     t

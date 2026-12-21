@@ -12,7 +12,7 @@ for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync('tests/reference/
 const advancedCases=JSON.parse(fs.readFileSync('tests/reference/spreg-parity.json')).cases;
 assert.equal(Object.keys(advancedCases).length,61);
 for(const [key,v] of Object.entries(advancedCases)) cases['parity/'+key]=v;
-for (const [suite, count] of [['simulation', 39], ['controls', 35]]) {
+for (const [suite, count] of [['simulation', 39], ['controls', 35], ['completion', 40]]) {
   const group = JSON.parse(fs.readFileSync('tests/reference/spreg-' + suite + '.json')).cases;
   assert.equal(Object.keys(group).length, count);
   for (const [key, v] of Object.entries(group)) cases[suite + '/' + key] = v;
@@ -87,10 +87,29 @@ for (const [sample, file] of Object.entries({...large,...(frozenOnly ? {} : {str
     assert(checked > before, 'Missing numeric output for '+name);
     byCase[name] = checked-before;
   }
+  if(sample==='grid'){
+    // Exercise the active weights manager as well as the inline CSR route.
+    const source=cases['completion/weighted_slx1'].spec;
+    const {indptr,indices,data:values}=source.csr;
+    let text='0 72 grid ogc_fid\n';
+    for(let i=0;i<indptr.length-1;i++){
+      for(let p=indptr[i];p<indptr[i+1];p++)text+=[i+1,indices[p]+1,values[p]].join(' ')+'\n';
+    }
+    const ack=dispatch({op:'weights22',epoch,edit:{action:'create',name:'weighted',kind:'gwt',
+      id:'__geoda_id',params:{text}}});
+    for(const [key,s] of Object.entries(recipe)){
+      if(!s.csr || JSON.stringify(s.csr)!==JSON.stringify(source.csr))continue;
+      const {csr,...rest}=s;
+      const result=dispatch({op:'study',epoch:ack.epoch??epoch,spec:{...rest,weights:'active'}}).result;
+      const before=checked;
+      compare(native[key],result);
+      byCase[key]+=checked-before;
+    }
+  }
   fs.unlinkSync(study);
 }
 if (!frozenOnly) fs.unlinkSync(stress);
 fs.rmdirSync(dir);
 assert.deepEqual(Object.keys(byCase).sort(), Object.keys(cases).sort());
-assert.equal(Object.keys(byCase).length,311 + (frozenOnly ? 0 : 9) + (source ? 11 : 0));
+assert.equal(Object.keys(byCase).length,351 + (frozenOnly ? 0 : 9) + (source ? 11 : 0));
 console.log(JSON.stringify({checked,maxAbsDiff,byCase},null,2));

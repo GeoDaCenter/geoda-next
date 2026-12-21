@@ -196,9 +196,12 @@ pub(super) fn probit(data: &request::Prepared, options: Value) -> Result<Value, 
     Err("Probit did not converge. Check iteration limit and separation".into())
 }
 
+mod bfgs;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Nslx {
+    var_flag: Option<u8>,
+    options: Option<bfgs::Settings>,
     coords: [String; 2],
     neighbors: Option<usize>,
     slx_vars: Option<Vec<bool>>,
@@ -312,7 +315,7 @@ pub(super) fn nslx(
     // Profile out linear coefficients. The optimizer uses the exact model
     // Jacobian. spreg's analytic covariance uses a different exponential
     // transform, so preserve it separately from the search direction.
-    let profile = |alpha: &[f64]| -> Result<Profile, String> {
+    let profile = |alpha: &[f64], beta: Option<&[f64]>| -> Result<Profile, String> {
         let mut lag = vec![0.; n];
         let mut derivative = vec![vec![0.; n]; h];
         let mut covariance_design = derivative.clone();
@@ -338,6 +341,17 @@ pub(super) fn nslx(
             }
         }
         let adjusted = minus(&data.outcome, 1., &lag);
+        if let Some(b) = beta {
+            let u = minus(&adjusted, 1., &linear(&data.design, b));
+            return Ok(Profile {
+                beta: b.to_vec(),
+                fitted: minus(&data.outcome, 1., &u),
+                sse: dot(&u, &u),
+                u,
+                derivative,
+                covariance_design,
+            });
+        }
         let fit = qr(&data.design, &adjusted, Details::FitOnly)?;
         let fitted = minus(&data.outcome, 1., &fit.residual);
         Ok(Profile {
@@ -349,17 +363,20 @@ pub(super) fn nslx(
             covariance_design,
         })
     };
-    let mut alpha = vec![1.; h];
-    let mut fit = profile(&alpha)?;
-    for iteration in 1..=100 {
-        let jacobian = fit
-            .derivative
-            .iter()
-            .map(|v| qr(&data.design, v, Details::FitOnly).map(|f| f.residual))
-            .collect::<Result<Matrix, _>>()?;
-        let step = least_squares(&jacobian, &fit.u)?.beta;
-        if norm(&step) <= 1e-8 * (1. + norm(&alpha)) {
-            let sigma = fit.sse / n as f64;
+    let flag = opts.var_flag.unwrap_or(1);
+    if flag > 1 {
+        return Err("NSLX var_flag must be 0 or 1".into());
+    }
+    let joint = flag == 0 || opts.options.is_some();
+    let finish = |mut fit: Profile,
+                  alpha: &[f64],
+                  iteration: usize,
+                  hessian: Option<Matrix>|
+     -> Result<Value, String> {
+        let sigma = fit.sse / n as f64;
+        let vm = if let Some(h) = hessian {
+            h
+        } else {
             let (factor, _, _) = coefficients(&data.design, &data.outcome)?;
             let mut vm = inference::inverse_gram(&factor, p, 1.);
             for row in &mut vm {
@@ -370,38 +387,73 @@ pub(super) fn nslx(
                 full.extend(row);
                 vm.push(full);
             }
-            fit.beta.extend(&alpha);
-            let mut names = vec!["CONSTANT".to_string()];
-            names.extend_from_slice(x);
-            for (i, &v) in vars.iter().enumerate() {
-                let power = params[i % params.len()].2 == "power";
-                let name = format!("W{}_{}", if power { "p" } else { "e" }, x[v]);
-                if names.contains(&name) {
-                    return Err("Duplicate NSLX coefficient name".into());
-                }
-                names.push(name);
+            vm
+        };
+        fit.beta.extend(alpha);
+        let mut names = vec!["CONSTANT".to_string()];
+        names.extend_from_slice(x);
+        for (i, &v) in vars.iter().enumerate() {
+            let power = params[i % params.len()].2 == "power";
+            let name = format!("W{}_{}", if power { "p" } else { "e" }, x[v]);
+            if names.contains(&name) {
+                return Err("Duplicate NSLX coefficient name".into());
             }
-            let mut out = inference_result(&fit.beta, &scaled(vm, sigma), None)?;
-            let ll = likelihood(n, fit.sse);
-            let more = json!({"names":names,"n":n,"df":n-p-h,"fitted":fit.fitted,"residuals":fit.u,
+            names.push(name);
+        }
+        let mut out = inference_result(&fit.beta, &scaled(vm, sigma), None)?;
+        let ll = likelihood(n, fit.sse);
+        let more = json!({"names":names,"n":n,"df":n-p-h,"fitted":fit.fitted,"residuals":fit.u,
                 "pred_error":fit.u,"sigma2":sigma,"sse":fit.sse,"loglik":ll,
                 "aic":2.*((p+h) as f64-ll),"bic":(n as f64).ln()*(p+h) as f64-2.*ll,
                 "solver":{"method":"Profiled nonlinear least squares","iterations":iteration,"neighbors":k}});
-            out.as_object_mut()
-                .unwrap()
-                .extend(more.as_object().unwrap().clone());
-            if params.len() > 1 || params[0].1.is_some() || arc {
-                out["solver"]["params"] = json!(params);
-                out["solver"]["distance_metric"] = json!(if arc { "Arc" } else { "Euclidean" });
-            }
-            out["solver"]["neighbors"] = json!(params[0].0);
-            return Ok(out);
+        out.as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        if params.len() > 1 || params[0].1.is_some() || arc {
+            out["solver"]["params"] = json!(params);
+            out["solver"]["distance_metric"] = json!(if arc { "Arc" } else { "Euclidean" });
+        }
+        out["solver"]["neighbors"] = json!(params[0].0);
+        if joint {
+            out["solver"]["method"] = json!("BFGS");
+            out["solver"]["var_flag"] = json!(flag);
+        }
+        Ok(out)
+    };
+
+    let mut alpha = vec![1.; h];
+    if joint {
+        let mut start = qr(&data.design, &data.outcome, Details::FitOnly)?.beta;
+        start.extend(&alpha);
+        let (mut fit, hess, it) = bfgs::solve(
+            start,
+            opts.options.unwrap_or_default(),
+            |v| {
+                let mut f = profile(&v[p..], Some(&v[..p]))?;
+                f.beta.extend_from_slice(&v[p..]);
+                Ok(f)
+            },
+            &data.design,
+        )?;
+        let alpha = fit.beta.split_off(p);
+        return finish(fit, &alpha, it, (flag == 0).then_some(hess));
+    }
+    let mut fit = profile(&alpha, None)?;
+    for iteration in 1..=100 {
+        let jacobian = fit
+            .derivative
+            .iter()
+            .map(|v| qr(&data.design, v, Details::FitOnly).map(|f| f.residual))
+            .collect::<Result<Matrix, _>>()?;
+        let step = least_squares(&jacobian, &fit.u)?.beta;
+        if norm(&step) <= 1e-8 * (1. + norm(&alpha)) {
+            return finish(fit, &alpha, iteration, None);
         }
         let mut rate = 1.;
         loop {
             let candidate = minus(&alpha, -rate, &step);
             if candidate.iter().all(|a| *a > 0. && a.is_finite()) {
-                let next = profile(&candidate)?;
+                let next = profile(&candidate, None)?;
                 if next.sse < fit.sse {
                     alpha = candidate;
                     fit = next;

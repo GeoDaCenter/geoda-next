@@ -214,7 +214,8 @@ pub(super) fn reduced(w: &Weights, xb: Vec<f64>, rho: f64) -> Result<(Vec<f64>, 
     if rho.abs() >= 1. {
         return Err("Spatial lag requires |rho| < 1 for reduced-form predictions".into());
     }
-    if xb.len() > 512
+    if w.numeric.is_none()
+        && xb.len() > 512
         && rho.abs() > 0.85
         && w.neighbors.iter().enumerate().all(|(i, row)| {
             !row.is_empty()
@@ -225,6 +226,14 @@ pub(super) fn reduced(w: &Weights, xb: Vec<f64>, rho: f64) -> Result<(Vec<f64>, 
     {
         return lu::conjugate_gradient(w, &xb, rho);
     }
+    series(w, xb, rho, 1e-10)
+}
+pub(super) fn series(
+    w: &Weights,
+    xb: Vec<f64>,
+    rho: f64,
+    epsilon: f64,
+) -> Result<(Vec<f64>, usize), String> {
     let mut sum = xb.clone();
     let mut term = xb;
     let mut next = vec![0.; sum.len()];
@@ -235,7 +244,7 @@ pub(super) fn reduced(w: &Weights, xb: Vec<f64>, rho: f64) -> Result<(Vec<f64>, 
             *step *= rho;
             *total += *step;
         }
-        if norm(&next) <= 1e-10 {
+        if norm(&next) <= epsilon {
             return Ok((sum, i));
         }
         std::mem::swap(&mut term, &mut next);
@@ -507,14 +516,21 @@ pub fn estimate_iv(
         instruments,
         links,
         mut diagnostics,
-        warnings,
-        ..
+        mut warnings,
+        first,
     } = design(ds, weights, method, y, x, opts)?;
     let n = outcome.len();
     let p = z.len();
     // Stage two uses projected Z for inference and observed Z for residuals.
     let (factor, beta, _) = coefficients(&projected, &outcome)?;
 
+    let (beta, optimal) = if opts.robust == Some(Robust::Ogmm) {
+        let fit = inference::optimal(&first, &z, &outcome, &beta)?;
+        warnings.push("Optimal GMM uses homoskedastic residuals for diagnostics".into());
+        (fit.beta, Some(fit.inverse))
+    } else {
+        (beta, None)
+    };
     let predy = linear(&z, &beta);
     let residuals = minus(&outcome, 1., &predy);
     let sse = dot(&residuals, &residuals);
@@ -554,7 +570,9 @@ pub fn estimate_iv(
         );
         diagnostics.push(json!({"id":"dwh","name":"Durbin–Wu–Hausman F","stat":f,"df":format!("{m}, {df2}"),"p":pvalue}));
     }
-    let vm = if opts.robust.is_some() {
+    let vm = if let Some(vm) = optimal {
+        vm
+    } else if opts.robust.is_some() {
         inference::sandwich(
             inference::influence_columns(&projected, &inverse),
             &residuals,

@@ -64,6 +64,9 @@ pub(super) fn validate(ds: &Dataset, w: &Weights, ml: bool) -> Result<(), String
             );
         }
     }
+    if ml && w.numeric.is_some() {
+        w.measure()?;
+    }
     Ok(())
 }
 

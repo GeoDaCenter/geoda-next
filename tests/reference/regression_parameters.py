@@ -10,7 +10,8 @@ from regression_three_way import HERE, load_spreg
 SNAPSHOT = HERE/'spreg-signatures.json'
 LEGACY = {'Panel_FE_Lag','Panel_FE_Error','Panel_RE_Lag','Panel_RE_Error','GM_KKP'}
 HELPERS = {'Regimes_Frame','RegressionPropsVM','RegressionPropsY'}
-POST = {'wald_test':'wald_test', 'spmultiplier':'spatial_multipliers'}
+POST = {'wald_test':'wald_test', 'spmultiplier':'spmultiplier',
+        'i_multipliers':'i_multipliers','likratiotest':'likelihood_ratio'}
 DIAGNOSTICS = {'MoranRes','AKtest','LMtests','Chow','Wald'}
 REPORT = {'vm','predflag','verbose','mprint','trace','finmod','summ','latex',
           'conv_flag','names'}
@@ -27,13 +28,14 @@ LIMITED = {
     'optim':'shared Probit objective, convergence may differ',
     'hard_bound':'model dependent stability checks',
     'dissimilarity':'built-in distances',
-    'islands':'component handling, no singleton observations',
+    'islands':'components subject to quorum, singleton for attribute scoring only',
+    'options':'NSLX BFGS gtol, maxiter, xrtol, c1, c2',
+    'affinity':'precomputed matrix', 'center':'mean and median for attribute scoring',
+    'reduction':'sum, mean and max for attribute scoring',
 }
 GAPS = {
-    'affinity':'no Python callback', 'center':'fixed center', 'reduction':'fixed reduction',
     'kwargs':'typed options only', 'cores':'automatic scheduling', 'leafsize':'no tree tuning',
-    'options':'no SciPy optimizer settings', 'var_flag':'analytic covariance only',
-    'model_family':'spreg only', 'df':'study dataset', 'BSK_list':'no custom diagnostic list',
+    'model_family':'spreg only', 'df':'study dataset',
 }
 
 
@@ -68,7 +70,7 @@ def verify_signatures(current, expected):
 
 
 def recipes():
-    for suite in ('phase2','gmm','phase5','extended','parity','simulation','controls'):
+    for suite in ('phase2','gmm','phase5','extended','parity','simulation','controls','completion'):
         data=json.loads((HERE/f'spreg-{suite}.json').read_bytes())
         for sample,group in data.get('samples',{'':data}).items():
             for label,case in group['cases'].items():
@@ -80,7 +82,7 @@ def classify(name, p, group, cases):
         return 'utility', 'outside standalone estimator API', None
     if name in POST:
         if p=='mtol':
-            return 'fixed','Rust multiplier tolerance',None
+            return 'exercised','mtol','completion/multiplier'
         return 'integrated',POST[name],None
     if name in LEGACY:
         return 'legacy', 'modern equivalent, see parity report', None
@@ -101,6 +103,10 @@ def classify(name, p, group, cases):
         return 'adapter',aliases.get(p,{'w':'weights'}.get(p,p)),None
     if p.startswith('name_') or p in REPORT and not (name=='SURerrorML' and p=='vm'):
         return 'report','host-controlled output',None
+    if p=='BSK_list':
+        return 'integrated','panel score selection','completion/panel_bskFalse'
+    if p in ('moran','white_test','nonspat_diag') and name=='OLS':
+        return 'integrated','diagnostic flags',None
     if p in GAPS:
         return 'fixed',GAPS[p],None
     if name.startswith(('gets_','stge_')) and p in ('robust','sig2n_k'):
@@ -131,7 +137,7 @@ def classify(name, p, group, cases):
         return 'limited','panel scores with supplied graph',None
     if p in ('nonspat_diag','spat_diag','white_test','moran'):
         return 'fixed','no independent toggle, see command diagnostics',None
-    if (name,p) in {('OLS_Regimes','sig2n_k'),('GM_ErrorPooled','step1c'),
+    if (name,p) in {('OLS_Regimes','sig2n_k'),
                     ('ML_Error_Regimes','regime_lag_sep')}:
         return 'fixed','estimator default only',None
     raise ValueError(f'Unreviewed parameter {name}.{p}')
