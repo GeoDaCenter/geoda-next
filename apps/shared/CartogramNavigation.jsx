@@ -6,6 +6,7 @@ import zoomOut from '../../assets/icons/24x24/31.png';
 import pan from '../../assets/icons/24x24/32.png';
 import fit from '../../assets/icons/24x24/33.png';
 
+import refresh from '../../assets/icons/24x24/36.png';
 const full=[.5,.5,1];
 const center=v=>Math.max(-1,Math.min(2,v));
 const project=([x,y,z])=>[620*(x-.5/z),500*(y-.5/z),620/z,500/z].join(' ');
@@ -17,7 +18,7 @@ function zoom([x,y,z],point,factor){
 
 // Change the SVG viewBox itself so the brush and the pointer share one
 // screen-to-layout transform. Only the final pan is written to the project.
-export function useCartogramNavigation(initial,setCamera,identity,invertSelection){
+export function useCartogramNavigation(initial,setCamera,identity,invertSelection,redraw){
   const [mode,tool]=useState('select');
   const drag=useRef(),surface=useRef();
   function cancel(){
@@ -75,7 +76,7 @@ export function useCartogramNavigation(initial,setCamera,identity,invertSelectio
   const toolbar=<div className="cart-tools" role="toolbar" aria-label="Cartogram tools">
     {[[select,'Select','select'],[invert,'Invert Selection',null,invertSelection],
       [zoomIn,'Zoom In','zoomIn'],[zoomOut,'Zoom Out','zoomOut'],[pan,'Pan','pan'],
-      [fit,'Full Extent',null,()=>{setCamera(full);tool('select')}]].map(([icon,name,id,act])=>
+      [fit,'Full Extent',null,()=>{setCamera(full);tool('select')}],[refresh,'Refresh',null,redraw]].map(([icon,name,id,act])=>
         <button key={name} type="button" aria-label={name} title={name}
           aria-pressed={id?mode===id:undefined} onClick={act??(()=>tool(id))}><img alt="" src={icon}/></button>)}
   </div>;

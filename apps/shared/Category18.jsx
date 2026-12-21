@@ -1,3 +1,4 @@
+import {useMapText} from './locale.jsx';
 import React,{useEffect,useRef,useState} from 'react';
 import {fresh,existing,palette,request,rows,saveRequest,seed,traditional,equalRange} from './Category18.mjs';
 import {groupedFields} from './time20.mjs';
@@ -10,6 +11,7 @@ const compact=x=>String(Number(x.toPrecision(6)));
 const replace=(a,i,v)=>a.map((x,j)=>i===j?v:x);
 
 function SaveCategories({state,query,onClose}){
+  const t=useMapText();
   const [name,rename]=useState('CATEGORIES');
   const [busy,setBusy]=useState(false);
   const [error,report]=useState('');
@@ -26,30 +28,49 @@ function SaveCategories({state,query,onClose}){
   return <div className="category-editor" data-study="categories">
     <CategoryStyle/>
     <form onSubmit={save}>
-      <h2>Save Categories</h2>
+      <h2>{t('Save Categories')}</h2>
       <p>{theme.field} · {theme.breaks.length+1} categories, numbered from 1. Missing values stay undefined.</p>
-      <label>New field<input id="categories-name" value={name} onChange={e=>rename(e.target.value)}/></label>
+      <label>{t('New field')}<input id="categories-name" value={name} onChange={e=>rename(e.target.value)}/></label>
       {error&&<p role="alert">{error}</p>}
       <div className="cat-actions">
-        <button type="button" onClick={onClose}>Cancel</button>
-        <button id="categories-save" className="main-action" disabled={busy||!name.trim()}>OK</button>
+        <button type="button" onClick={onClose}>{t('Cancel')}</button>
+        <button id="categories-save" className="main-action" disabled={busy||!name.trim()}>{t('OK')}</button>
       </div>
     </form>
   </div>;
 }
 
+// Class widths follow the numeric domain. Keep zero-width classes in the legend.
+function intervalWidths(breaks,[min,max]){
+  const edges=[Math.min(min,breaks[0]),...breaks,Math.max(max,breaks.at(-1))];
+  const span=edges.at(-1)-edges[0];
+  return span>0?edges.slice(1).map((hi,i)=>100*(hi-edges[i])/span):[];
+}
+
 function Distribution({preview,selected,choose,enabled}){
-  if(!preview)return <div className="cat-chart" role="status">Preparing histogram…</div>;
+  const t=useMapText();
+  if(!preview)return <div className="cat-chart" role="status">{t('Preparing histogram…')}</div>;
   const {theme:{legend,field},range,classes}=preview;
+  const cuts=preview.options.definition?.breaks;
+  const widths=cuts?intervalWidths(cuts,range):[];
+  const edges=widths.length?[Math.min(range[0],cuts[0]),...cuts,Math.max(range[1],cuts.at(-1))]:[];
   const counts=legend.map(()=>0);
   for(const slot of selected||[])counts[classes[slot]]++;
-  const max=Math.max(1,...legend.map(l=>l.count));
+  const bars=widths.length?legend.slice(0,widths.length):legend;
+  const max=Math.max(1,...bars.map(l=>l.count));
+  // Suppress crowded ticks, retaining both ends. The legend keeps every cut.
+  const ticks=[];
+  let at=0;
+  edges.forEach((value,i)=>{
+    if(i===0||i===edges.length-1||(at-ticks.at(-1).at>=8&&at<=92))ticks.push({value,at});
+    at+=widths[i]??0;
+  });
   return <div className="cat-chart">
     <h3>{field}</h3>
-    <small>Click a bar to select its observations.</small>
-    <div className="cat-bars" data-counts={JSON.stringify(legend.map(c=>c.count))}>
-      {legend.map(({color,label,count},i)=>(
-        <button key={i} title={label+' · '+counts[i]+' of '+count+' selected'} data-category={i+1}
+    <small>{t('Click a bar to select its observations.')}</small>
+    <div className="cat-bars" style={widths.length?{gap:0}:undefined} data-counts={JSON.stringify(legend.map(c=>c.count))}>
+      {bars.map(({color,label,count},i)=>(
+        <button key={i} style={widths[i]!=null?{flex:widths[i]+' 1 0px',minWidth:count?2:0,overflow:'hidden',containerType:'inline-size'}:undefined} title={label+' · '+counts[i]+' of '+count+' selected'} data-category={i+1}
           aria-label={label+', '+count+' observations'} disabled={!count||!enabled}
           onClick={e=>choose(e,classes,i)}>
           <b>{count}</b>
@@ -59,18 +80,60 @@ function Distribution({preview,selected,choose,enabled}){
         </button>
       ))}
     </div>
-    <div className="cat-range"><span>{compact(range[0])}</span><span>{compact(range[1])}</span></div>
+    {widths.length?<div className="cat-axis" aria-label="Breaks">
+      {ticks.map(({value,at})=><span key={at} style={{left:at+'%'}}>{compact(value)}</span>)}
+    </div>:<div className="cat-range"><span>{compact(range[0])}</span><span>{compact(range[1])}</span></div>}
     <div className="cat-legend">
       {legend.map(({color,label,count},i)=><div key={i} title={label}>
-        <i style={{background:color}}/><span>{label}</span><strong>{counts[i]?counts[i]+' / ':''}{count}</strong>
+        <i style={{background:color}}/><span>{label==='No data'?t(label):label}</span><strong>{counts[i]?counts[i]+' / ':''}{count}</strong>
       </div>)}
     </div>
   </div>;
 }
 
-function Editor({state,query,owner,send,onClose}){
+export function MapCategoryDialog({state,field,method,data,close,...props}){
+  const ref=useRef(null);
+  React.useLayoutEffect(()=>{
+    const el=ref.current;el.showModal();return ()=>el.close();
+  },[]);
+  const theme={...state.theme,legend:data.legend,method,field,breaks:data.breaks??[]};
+  return <dialog ref={ref} aria-label="Category Editor" onCancel={e=>{e.preventDefault();close()}}
+    style={{padding:0,border:'1px solid #b9cdd9',borderRadius:10,width:'min(880px,94vw)',height:'min(765px,92vh)'}}>
+    <Editor {...props} state={{...state,theme,facet:'edit'}} onClose={close}/>
+  </dialog>;
+}
+
+function Editor({state,query,owner,send,onClose,onStore,target='Map'}){
+  const t=useMapText();
+  const [selectedCut,selectCut]=useState(0);
+  const [saving,saveField]=useState(false);
+  const [name,rename]=useState('CATEGORIES');
+  const [saveError,saveFailed]=useState('');
+  const fromMap=onStore||state.facet==='newHere';
+  const [naming,setNaming]=useState(state.facet==='new'?'variable':fromMap?'initial':false);
   const live=state.theme;
-  const [draft,setDraft]=useState(()=>fresh(live,state.facet));
+  const [draft,setDraft]=useState(()=>{
+    const d=fresh(live,fromMap?'edit':state.facet);
+    return fromMap||state.facet==='new'?{...d,prior:null,title:'Custom Breaks ('+live.field+')'}:d;
+  });
+  const activeCut=Math.min(selectedCut,draft.k-2);
+  function startNew(){
+    setNaming('new');confirm(false);
+  }
+  function finishTitle(title){
+    const field=draft.field;
+    setDraft(naming==='rename'?{...draft,title}:{...(naming==='new'?fresh(live,'new'):draft),field,title});
+    setNaming(false);info('');
+  }
+  async function savePreview(){
+    if(!ready||!name.trim())return;
+    setBusy(true);saveFailed('');
+    try{
+      await query({model:'save_category_preview',keys:preview.keys,fields:[{field:name.trim(),values:preview.codes}]});
+      saveField(false);
+    }catch(e){saveFailed(e.message)}
+    finally{setBusy(false)}
+  }
   const [preview,setPreview]=useState(null);
   const [notice,info]=useState('');
   const [error,report]=useState('');
@@ -129,6 +192,11 @@ function Editor({state,query,owner,send,onClose}){
     setBusy(true);
     try {
       const {field,definition,method,k}=preview?.options||{};
+      if(onStore){
+        const theme=await query({model:'category_edit',edit:{action:'store',definition}});
+        await onStore(definition,field,theme);
+        return;
+      }
       const update=deleting?{action:'remove',title:draft.prior}:standard?{action:'set',field,method,k}:
         {action:'put',field,definition,prior:draft.prior};
       const result=await query({model:'category_edit',edit:update});
@@ -149,7 +217,7 @@ function Editor({state,query,owner,send,onClose}){
   function cut(i,value){
     edit({breaks:replace(draft.breaks,i,value),source:'manual',boundary:'mixed'});
   }
-  const variables=<label>Assoc. Var.
+  const variables=<label>{t('Assoc. Var.')}
     <select id="category-variable" value={draft.field}
       onChange={e=>edit({field:e.target.value,...(draft.source&&draft.source!=='manual'?{breaks:null}:{})})}>
       {unique&&candidates?candidates.map(({field,count,integer})=>
@@ -157,7 +225,7 @@ function Editor({state,query,owner,send,onClose}){
         groupedFields(live.columns,live.time).map(([key,label])=><option key={key} value={key}>{label}</option>)}
     </select>
   </label>;
-  const classes=<label>Categories
+  const classes=<label>{t('Categories')}
     <select id="category-k" value={draft.k} disabled={draft.source==='unique'}
       onChange={e=>edit({k:Number(e.target.value),breaks:null,labels:null})}>
       {rows.map(n=><option key={n}>{n}</option>)}
@@ -165,13 +233,13 @@ function Editor({state,query,owner,send,onClose}){
   </label>;
   return <div className="category-editor" data-study="categories" data-count={state.selectedSlots?.length||0} data-revision={state.rev}>
     <CategoryStyle/>
-    <header><h2>{standard?methods18[draft.method]:'Category Editor'}</h2>
-      <span>{state.name} · {state.selectedSlots?.length||0} selected</span>
+    <header><h2>{standard?methods18[draft.method] :t('Category Editor')}</h2>
+      <span>{state.name} · {state.selectedSlots?.length||0} {t('selected')}</span>
     </header>
     <div className="cat-body">
       <fieldset disabled={busy}>
         {standard?<div className="cat-pair">
-          <label>Map Type<select id="category-method" value={draft.method}
+          <label>{t('Map Type')}<select id="category-method" value={draft.method}
               onChange={e=>edit({method:e.target.value,k:e.target.value==='unique'?5:
                 e.target.value.startsWith('geo')?draft.k:6})}>
             {Object.entries(methods18).map(([id,name])=><option key={id} value={id}>{name}</option>)}
@@ -181,78 +249,78 @@ function Editor({state,query,owner,send,onClose}){
           {draft.method==='percentile' && preview && preview.classes.length<=100 &&
             <small>Percentile maps work best with more than 100 observations.</small>}
         </div>:<>
-          <h3>Create Custom Breaks</h3>
-          <div className="cat-actions">
+          <h3>{t('Create Custom Breaks')}</h3>
+          {!onStore&&<div className="cat-actions">
             <select id="category-profile" aria-label="Custom Breaks" value={draft.prior||''}
               onChange={e=>{
                 const profile=profiles.find(p=>p.title===e.target.value);
                 setDraft(profile?existing(profile,draft.field):fresh(live,'new'));
                 confirm(false);info('');
               }}>
-              <option value="">Create New Custom</option>
+              <option value="">{t('Create New Custom')}</option>
               {profiles.map(p=><option key={p.title}>{p.title}</option>)}
             </select>
-            <button id="category-new" onClick={()=>{setDraft(fresh(live,'new'));confirm(false);info('');}}>New</button>
-            <button id="category-delete" disabled={!draft.prior} onClick={()=>confirm(!remove)}>Delete</button>
-          </div>
-          <Projects98 {...{state,draft,ready,preview,edit}}/>
-          {remove&&<div className="cat-actions">Remove “{draft.prior}”?
-            <button onClick={()=>confirm(false)}>Cancel</button>
-            <button className="danger" onClick={()=>apply(true)}>Delete classification</button>
+            <button id="category-new" onClick={startNew}>{t('New')}</button>
+            <button id="category-rename" disabled={!draft.prior} onClick={()=>setNaming('rename')}>{t('Edit Title')}</button>
+            <button id="category-delete" disabled={!draft.prior} onClick={()=>confirm(!remove)}>{t('Delete')}</button>
+          </div>}
+          {!onStore&&<Projects98 {...{state,draft,ready,preview,edit}}/>}
+          {remove&&<div className="cat-actions">{t('Remove')} “{draft.prior}”?
+            <button onClick={()=>confirm(false)}>{t('Cancel')}</button>
+            <button className="danger" onClick={()=>apply(true)}>{t('Delete classification')}</button>
           </div>}
           <div className="cat-pair">
-            <label>New Categories Title
+            <label>{t('New Categories Title')}
               <input id="category-title" value={draft.title} onChange={e=>edit({title:e.target.value})}/>
             </label>
             {variables}
-            <label>Breaks
+            <label>{t('Breaks')}
               <select id="category-source" value={draft.source}
                 onChange={e=>edit({source:e.target.value,breaks:e.target.value==='manual'?draft.breaks:null,
                   labels:null,boundary:'mixed'})}>
-                <option value="manual">User Defined</option>
-                {Object.entries(traditional).map(([id,name])=><option value={id} key={id}>{name}</option>)}
+                <option value="manual">{t('User Defined')}</option>
+                {Object.entries(traditional).map(([id,name])=><option value={id} key={id}>{t(name)}</option>)}
               </select>
             </label>
             {classes}
-            <label>Color Scheme
+            <label>{t('Color Scheme')}
               <select id="category-scheme" value={draft.scheme}
                 onChange={e=>edit({scheme:e.target.value,colors:e.target.value==='custom'?draft.colors:
                   palette(e.target.value,draft.k)})}>
-                <option value="diverging">Diverging</option>
-                <option value="sequential">Sequential</option>
-                <option value="thematic">Thematic</option>
-                <option value="custom">Custom</option>
+                <option value="diverging">{t('Diverging')}</option>
+                <option value="sequential">{t('Sequential')}</option>
+                <option value="thematic">{t('Thematic')}</option>
+                <option value="custom">{t('Custom')}</option>
               </select>
             </label>
             <label className="cat-check">
               <input type="checkbox" id="category-auto" checked={!draft.labels}
                 disabled={!preview||(!draft.labels&&!ready)}
                 onChange={e=>edit({labels:e.target.checked?null:preview.theme.legend.slice(0,draft.k).map(v=>v.label)})}/>
-              Automatic Labels
+              {t('Automatic Labels')}
             </label>
           </div>
           {draft.source==='geoequal'&&draft.breaks&&draft.fixedRange&&<div>
-            <h3>Equal Intervals · Fixed Range</h3>
+            <h3>{t('Equal Intervals · Fixed Range')}</h3>
             <div className="cat-pair">
-              {['Minimum','Maximum'].map((label,i)=><label key={label}>{label}
+              {['Minimum','Maximum'].map((label,i)=><label key={label}>{t(label)}
                 <input id={'category-limit-'+i} inputMode="decimal" value={draft.fixedRange[i]}
                   onChange={e=>edit(equalRange(draft,replace(draft.fixedRange,i,e.target.value)))}/>
               </label>)}
             </div>
             {draft.periodRange&&<div className="cat-actions">
               <button type="button" id="category-all-periods"
-                onClick={()=>edit(equalRange(draft,draft.periodRange.map(String)))}>Use All Time Periods</button>
+                onClick={()=>edit(equalRange(draft,draft.periodRange.map(String)))}>{t('Use All Time Periods')}</button>
               <small>All periods · {draft.periodRange.map(compact).join(' – ')}</small>
             </div>}
-            <small>These breaks stay fixed when the Time Player advances.</small>
+            <small>{t('These breaks stay fixed when the Time Player advances.')}</small>
           </div>}
-          <h3>Edit Custom Breaks</h3>
+          {!onStore&&<button id="category-to-table" disabled={!ready} onClick={()=>{saveFailed('');saveField(true)}}>{t('Save Categories to Table…')}</button>}
+          <h3>{t('Edit Custom Breaks')}</h3>
+          <div className="cat-cuts"><div>
           {draft.colors.map((color,i)=>{
             const labels=draft.labels;
             const inputs=draft.breaks;
-            const value=Number(inputs?.[i]);
-            const min=Math.min(range[0],...(inputs||[]).map(Number).filter(Number.isFinite));
-            const max=Math.max(range[1],...(inputs||[]).map(Number).filter(Number.isFinite));
             return <div key={i} className="cat-row">
               <input type="color" aria-label={'Fill color '+(i+1)} value={color}
                 onChange={e=>edit({colors:replace(draft.colors,i,e.target.value),scheme:'custom'})}/>
@@ -260,26 +328,87 @@ function Editor({state,query,owner,send,onClose}){
                 value={labels?.[i]??preview?.theme.legend[i]?.label??''}
                 onChange={e=>edit({labels:replace(labels,i,e.target.value)})}/>
               {inputs&&i<inputs.length&&<>
-                <input id={'category-break-'+i} aria-label={'Break '+(i+1)} inputMode="decimal"
+                <label className="cat-index"><input type="radio" aria-label={'Select break '+(i+1)} checked={i===activeCut}
+                  onChange={()=>selectCut(i)}/> {i+1}</label>
+                <input onFocus={()=>selectCut(i)} id={'category-break-'+i} aria-label={'Break '+(i+1)} inputMode="decimal"
                   value={inputs[i]} onChange={e=>cut(i,e.target.value)}/>
-                <input type="range" aria-label={'Adjust break '+(i+1)} min={min} max={max} step="any"
-                  value={Number.isFinite(value)?value:min} onChange={e=>cut(i,compact(Number(e.target.value)))}/>
               </>}
             </div>;
           })}
+          </div>
+          {draft.breaks&&<div className="cat-slider">{draft.breaks.map((text,i)=>{
+            const values=draft.breaks.map(Number).filter(Number.isFinite);
+            const min=Math.min(range[0],...values),max=Math.max(range[1],...values);
+            return <input key={i} hidden={i!==activeCut} type="range" aria-label={'Adjust break '+(i+1)}
+              min={min} max={max} step="any" value={Number.isFinite(+text)?+text:min}
+              onChange={e=>cut(i,compact(Number(e.target.value)))}/>;
+          })}</div>}
+          </div>
         </>}
-        <p role="status">{loading?'Updating histogram…':notice}</p>
-        {error&&<p role="alert">{error}</p>}
+        <p role="status">{t(loading?'Updating histogram…':notice)}</p>
+        {error&&<p role="alert">{t(error)}</p>}
         <div className="cat-actions">
-          <button id="category-close" onClick={onClose}>Close</button>
+          <button id="category-close" onClick={onClose}>{t('Close')}</button>
           <button id="category-apply" className="main-action" disabled={!ready} onClick={()=>apply()}>
-            {standard?'OK':'Apply to Map'}
+            {standard?t('OK'):t('Apply to ')+t(target)}
           </button>
         </div>
       </fieldset>
       <Distribution {...{preview,choose}} selected={state.selectedSlots} enabled={ready}/>
+      {naming==='variable'?<VariablePrompt fields={live.columns} initial={draft.field} cancel={onClose}
+        submit={field=>{setDraft({...fresh(live,'new'),field});setNaming('initial')}}/>:naming&&<CategoryPrompt title={naming==='rename'?'Edit Title':'New Categories Title'}
+        label="Custom Categories Title" initial={naming==='rename'?draft.title:'Custom Breaks ('+draft.field+')'}
+        cancel={()=>{if(naming==='initial')onClose();else setNaming(false)}} submit={finishTitle}
+        taken={profiles.filter(p=>naming!=='rename'||p.title!==draft.prior)}/>}
+      {saving&&<CategoryPrompt title="Save Categories to Table" label="New field" initial={name}
+        cancel={()=>saveField(false)} submit={savePreview} update={rename} busy={busy} error={saveError}/>}
+
     </div>
   </div>;
+}
+
+function VariablePrompt({fields,initial,cancel,submit}){
+  const t=useMapText();
+  const ref=useRef(null);
+  const [field,pick]=useState(initial);
+  React.useLayoutEffect(()=>{
+    const el=ref.current;el.showModal();return ()=>el.close();
+  },[]);
+  return <dialog ref={ref} className="cat-prompt" aria-label="Variable Settings"
+    onCancel={e=>{e.preventDefault();cancel()}}>
+    <form onSubmit={e=>{e.preventDefault();submit(e.currentTarget.elements.variable.value)}}>
+      <h3>{t('Variable Settings')}</h3>
+      <label>{t('First Variable (X)')}<select name="variable" value={field} size={10} autoFocus style={{height:'auto'}}
+        onChange={e=>pick(e.target.value)} onDoubleClick={e=>submit(e.currentTarget.value)}>
+        {fields.map(f=><option key={f}>{f}</option>)}
+      </select></label>
+      <div className="cat-actions"><button type="button" onClick={cancel}>{t('Cancel')}</button>
+        <button className="main-action" disabled={!field}>{t('OK')}</button></div>
+    </form>
+  </dialog>;
+}
+
+function CategoryPrompt({title,label,initial,cancel,submit,taken=[],update,busy,error}){
+  const t=useMapText();
+  const ref=useRef(null);
+  const [text,set]=useState(initial);
+  const exists=taken.some(p=>p.title.toLowerCase()===text.trim().toLowerCase());
+  React.useLayoutEffect(()=>{
+    const el=ref.current;el.showModal();el.querySelector('input').select();
+    return ()=>el.close();
+  },[]);
+  return <dialog ref={ref} className="cat-prompt" aria-label={title}
+    onCancel={e=>{e.preventDefault();if(!busy)cancel()}}>
+    <form onSubmit={e=>{e.preventDefault();if(!busy&&!exists&&text.trim())submit(text.trim())}}>
+      <h3>{t(title)}</h3>
+      <label>{t(label)}<input value={text} disabled={busy} onChange={e=>{set(e.target.value);update?.(e.target.value)}}/></label>
+      {(exists||error)&&<p role="alert">{exists?t('Choose a unique title.'):error}</p>}
+      <div className="cat-actions">
+        <button type="button" disabled={busy} onClick={cancel}>{t('Cancel')}</button>
+        <button className="main-action" disabled={busy||!text.trim()||exists}>{t('OK')}</button>
+      </div>
+    </form>
+  </dialog>;
 }
 
 export function Categories(props){

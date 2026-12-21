@@ -4,7 +4,7 @@ const {rateTools} = require('./rates19.cjs');
 const shapes = {rectangle:'Rectangle',circle:'Circle',line:'Line'};
 const mapTools = Object.fromEntries(Object.entries(require('./geometry18.json'))
   .map(([id,{label}])=>[id,[label,id==='centers'?'mean':'display']]));
-function popupTemplate({shape,map,overview,canUndo,mapStyle,pointLayer,activeWeights,neighbors},choose) {
+function popupTemplate({shape,map,overview,canUndo,profiles=[],mapStyle,pointLayer,activeWeights,neighbors},choose) {
   return [
     {label:'Selection Shape',submenu:Object.entries(shapes).map(([id,label])=>({
       id:'brush-'+id,label,type:'radio',checked:shape===id,click:()=>choose(id),
@@ -38,7 +38,11 @@ function popupTemplate({shape,map,overview,canUndo,mapStyle,pointLayer,activeWei
       {label:'Layers & style…',click:()=>choose('layers')},
       {label:'Legend Options…',click:()=>choose('legendOptions')},
       {label:'Save Categories',click:()=>choose('saveCategories')},
-      {label:'Custom Breaks',click:()=>choose('editCategories')},
+      {label:'Custom Breaks',submenu:[
+        {id:'brush-create-custom',label:'Create New Custom',click:()=>choose('newCategories')},
+        {id:'brush-category-editor',label:'Category Editor',click:()=>choose('editCategories')},
+        ...profiles.map(({title},i)=>({id:'brush-custom-'+i,label:title,click:()=>choose('custom:'+title)})),
+      ]},
       {type:'separator'},
       ...Object.entries(mapTools).map(([id,[label]])=>({label,click:()=>choose(id)})),
       {type:'separator'},

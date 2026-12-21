@@ -1,4 +1,5 @@
 import React,{useRef,useState} from 'react';
+import {useMapText} from './locale.jsx';
 import {existing} from './Category18.mjs';
 import {parse98,project98,maxXmlBytes} from './project98.mjs';
 
@@ -16,6 +17,7 @@ export async function saveClassic(layer,xml,epoch){
 }
 
 export function Projects98({state,draft,ready,preview,edit}){
+  const t=useMapText();
   const [items,list]=useState([]),[pos,pick]=useState(0);
   const [name,rename]=useState(()=>state.name.replace(/\.geojson$/i,''));
   const [busy,setBusy]=useState(false),[error,fail]=useState(''),[message,info]=useState('');
@@ -52,22 +54,22 @@ export function Projects98({state,draft,ready,preview,edit}){
     });
   }
   return <details data-classic="" style={{marginTop:12,background:'#f1f7fb',borderRadius:6,padding:'9px 11px'}}>
-    <summary style={{cursor:'pointer',color:'#175b7a',fontWeight:600}}>GeoDa project · import or export breaks (.gda)</summary>
-    <p>Import user-defined breaks only. The data source in the file is never opened.</p>
+    <summary style={{cursor:'pointer',color:'#175b7a',fontWeight:600}}>{t('GeoDa project · import or export breaks (.gda)')}</summary>
+    <p>{t('Import user-defined breaks only. The data source in the file is never opened.')}</p>
     <div className="cat-actions">
       <input ref={input} type="file" hidden id="category-xml" accept=".gda" onChange={e=>{open(e.target.files[0]);e.target.value=''}}/>
-      <button type="button" disabled={busy} onClick={()=>input.current.click()}>Open .gda…</button>
+      <button type="button" disabled={busy} onClick={()=>input.current.click()}>{t('Open .gda…')}</button>
       {chosen&&<><select aria-label="Project categories" disabled={busy} value={pos} onChange={e=>pick(+e.target.value)}>
         {items.map((entry,i)=><option key={i} value={i}>{entry.name} · {entry.title} · {entry.field||'No field'}</option>)}
       </select>
-      <button type="button" id="category-import" disabled={busy} onClick={load}>Preview</button></>}
+      <button type="button" id="category-import" disabled={busy} onClick={load}>{t('Preview')}</button></>}
     </div>
-    <p>Save one classification for the original GeoDa. Keep the matching GeoJSON beside the project. Use File → Save Project to keep the entire GeoDa Next workspace.</p>
+    <p>{t('Save one classification for the original GeoDa. Keep the matching GeoJSON beside the project. Use File → Save Project to keep the entire GeoDa Next workspace.')}</p>
     <div className="cat-actions">
-      <label style={{flex:1}}>GeoJSON layer name<input id="category-layer" value={name} onChange={e=>rename(e.target.value)}/></label>
-      <button type="button" disabled={busy||!ready||draft.boundary!=='mixed'} id="category-export" onClick={save}>Save .gda…</button>
+      <label style={{flex:1}}>{t('GeoJSON layer name')}<input id="category-layer" value={name} onChange={e=>rename(e.target.value)}/></label>
+      <button type="button" disabled={busy||!ready||draft.boundary!=='mixed'} id="category-export" onClick={save}>{t('Save .gda…')}</button>
     </div>
-    {draft.boundary!=='mixed'&&<small>Only user-defined breaks with GeoDa boundaries can be exported.</small>}
+    {draft.boundary!=='mixed'&&<small>{t('Only user-defined breaks with GeoDa boundaries can be exported.')}</small>}
     {message&&<p id="category-xml-result" aria-live="polite">{message}</p>}
     {error&&<p id="category-xml-error" role="alert">{error}</p>}
   </details>;

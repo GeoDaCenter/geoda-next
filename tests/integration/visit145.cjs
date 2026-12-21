@@ -239,4 +239,4 @@ async function rates({toolbar,menu,call,drive}){
   }
   return results;
 }
-module.exports={visit,legend,spatial,rates};
+module.exports={visit,legend,spatial,rates,sample};

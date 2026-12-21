@@ -24,4 +24,10 @@ const menu=[plain,...first,study('colocation'),...last,
   rates,...require('./toolbarMenus.json').legacy.Map,study('cartogram'),study('movie'),
   {id:'map-categories-save',label:'Save Categories',kind:'categories',facet:'save'},
   {id:'heat30',kind:'heat30',label:'Heat Map'},study('compare')];
-module.exports={menu,types,variableClasses,counts};
+function menuFor(profiles=[]){
+  return menu.map(item=>item.id!=='map-custom'?item:{...item,children:[
+    ...item.children,...profiles.map(({title},i)=>({id:'map-profile-'+i,label:title,
+      kind:'mapView',facet:{method:'custom:'+title}}))
+  ]});
+}
+module.exports={menu,menuFor,types,variableClasses,counts};

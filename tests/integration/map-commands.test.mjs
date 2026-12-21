@@ -409,6 +409,9 @@ test('Cartogram recipes preserve two axes, linked outlets, palette and total ite
     cartOrder:[1,0],cartColors:['#345678','#ab1234']};
   const v=buildView(req,null,workspace);
   assert.equal(v.options.style,'box15');
+  assert.equal(v.options.status,true);
+  assert.equal(buildView({status:false,shape:'line'},v,workspace).options.status,false);
+  assert.throws(()=>buildView({shape:'freehand'},v,workspace));
   assert.deepEqual(checkedViews([{...v,options:{...v.options,resume:{locations:[[1,2]]}}}]),[v]);
   const changed=buildView({fields:['a','b']},v,workspace);
   assert.equal(changed.options.cartIterations,200);

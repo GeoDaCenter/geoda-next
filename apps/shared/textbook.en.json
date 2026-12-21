@@ -1,0 +1,916 @@
+{
+  "lessons": {
+    "从教材找数据": [
+      "Find textbook data",
+      "Open Chicago CCA Profiles (2020), find area_num_1 in Table and click a community on the map.",
+      "There are 77 areas. Clear the selection to remove highlights in the table and histogram."
+    ],
+    "沿教材工具栏查找命令": [
+      "Follow the classic toolbar",
+      "Select Douglas. Open Cartogram, Map Movie and Category Editor. Explore the Moran, distance and LISA menus. Navigate with Home, End and the arrow keys.",
+      "The 25 icons follow the classic order. Record 35 stays selected as windows close.",
+      "Right-click Save or Table for options. Close asks before leaving the project."
+    ],
+    "从章节直接打开练习数据": [
+      "Open a chapter exercise",
+      "Search for Chicago72 and open Chicago72.gdan. Select the first row and watch the map, scatter plot and histogram. Find Chicago45 in Chapter 2.",
+      "Douglas has key 35. Other areas contains 44 communities in EPSG:4326."
+    ],
+    "从日期筛选到地图": [
+      "Map a date filter",
+      "Extract Month from Date in Calculator. Set both Selection Tool limits to 11. Sort, then move selected rows to the top.",
+      "November accounts for 207 of 1,412 records. Sorting preserves the selected keys."
+    ],
+    "从本地数据库中打开空间表": [
+      "Read spatial database tables",
+      "Open Chicago45.gpkg. Compare row counts and coordinate systems, starting with features.",
+      "features has 33 areas in EPSG:32616. Other areas has 44 in EPSG:4326.",
+      "This local GeoPackage splits ChicagoCCA into two tables."
+    ],
+    "打开在线 GeoJSON 或 WFS": [
+      "Open online GeoJSON or WFS",
+      "Choose a cross-origin HTTPS source. Load GeoJSON or list WFS layers and pick one. Inspect selected features in Table.",
+      "In the offline ChicagoCCA example, area 35 of 77 has population 21,325.",
+      "The exercise uses local responses. WFS must return GeoJSON."
+    ],
+    "只更新选中行的指示变量": [
+      "Update a selected indicator",
+      "Parse Date as month/day/year and 12-hour time. Select November. Set Flag to 1 for Selected rows only, then undo.",
+      "207 rows change. The other 1,205 retain their values and nulls. Undo keeps the selection.",
+      "Table57.gdan includes Flag. Recovery covers the latest update."
+    ],
+    "从表格文件导入并核对字段类型": [
+      "Check spreadsheet types",
+      "In ChicagoCCA set districtno to Text and TOT_POP to Integer. In Carjackings use ID as key, Longitude and Latitude for points and US date/time for Date.",
+      "77 communities total 2,708,500 people. The first of 1,412 events is 12243012 at 2020-12-11 23:45:00.",
+      "Convert legacy .xls files to .xlsx first."
+    ],
+    "用另一份边界文件建立格网": [
+      "Build a grid from another boundary",
+      "Open the 2020 points. Choose From a spatial data source for Grid Bounding Box. Select Chicago77.shp and Chicago77.prj. Enter 10 rows and 5 columns.",
+      "The 77 boundaries define 50 cells in EPSG:4326. The points remain available.",
+      "Use 2D Shapefile or GeoJSON and choose a missing CRS manually."
+    ],
+    "选择 GIS 文件格式并打开压缩的图层": [
+      "Open zipped layers",
+      "Choose ESRI Shapefile. Browse to Chicago82.zip and inspect Douglas. Open or drop Cars82.zip.",
+      "Area 35 of 77 has population 21,325. The first of 1,412 points has ID 12243012.",
+      "Use one 2D point or polygon layer per ZIP. Ordinary archives retain DBF names."
+    ],
+    "标准化变量并保存为新列": [
+      "Standardize a column",
+      "Compare centering, MAD, range adjustment and z scores for INCPERCAP. Save IncomeZ. Add TOT_POP for two-variable operations.",
+      "Across 77 areas the mean is 0 and sample standard deviation is 1. Refresh the preview after changing operations."
+    ],
+    "按月、日和小时提取日期": [
+      "Extract calendar fields",
+      "Parse Date with month/day/year and 12-hour time. Extract month and hour. Select an interval and save Hour96.",
+      "November has 207 events. Midnight has 75 and noon has 44."
+    ],
+    "从同一张表创建两种坐标的点图": [
+      "Map two coordinate systems",
+      "Open the file as a table. Preview points from longitude and latitude, then State Plane X and Y. Export each result.",
+      "Both produce 1,412 points. Preview aspect ratios are about 1.028 and 0.775. The map reprojects for basemaps."
+    ],
+    "重开最近使用的文件并转换为 GML": [
+      "Reopen and convert GML",
+      "Save the sample as GML 3.2, inspect polygon vertices and reopen it from Recent in Connect to Data Source.",
+      "Compare six Douglas fields and 28 coordinates with Fig. 2.6. The 77 areas have 52,641 vertices.",
+      "The duplicate area_numbe is absent. Recent holds eight local files per session."
+    ],
+    "保存选区、合并日期条件并按当前表格顺序编号": [
+      "Combine date filters and rank rows",
+      "Extract Month and Day. Intersect November with day 21, add December, then invert November. Rank after moving November to the top and again by descending ID.",
+      "November has 207 events, the 21st has 16, both months have 356 and the inverse has 1,205. Keys survive reranking."
+    ],
+    "合并字段并处理 DBF 字段名冲突": [
+      "Resolve DBF name conflicts",
+      "Load Chicago105.csv, choose the matching key and added columns, check DBF warnings and merge.",
+      "Compare 9 attributes for each of the first 10 rows with Fig. 2.23.",
+      "Only DBF compatibility requires the 10-character limit."
+    ],
+    "批量删除后恢复原列、显示精度和选区": [
+      "Recover deleted fields",
+      "In the practice copy select DOUGLAS and mark MEDINC, TOT_POP and community. Review DELETE 3 and use Undo Deletion after removal.",
+      "232 columns drop to 229 and return to 232. All 231 values return. Area 35 stays selected with 21,325 residents."
+    ],
+    "读入不同编码的葡萄牙语市名": [
+      "Decode Portuguese names",
+      "Read CSV as Western Windows-1252 with mun_name as key. Select Acaraú. Load Ceara113.tsv as a layer, check UTF-16 LE and switch back.",
+      "184 rows include 58 accented names. Population totals 8,452,380. Acaraú stays selected.",
+      "Encode reads the source again."
+    ],
+    "在计算器中指定结果类型和插入位置": [
+      "Place calculated fields",
+      "Insert TOT_POP minus 2010_POP first. Insert their ratio to three decimals before TOT_POP. Append a text field with Add Variable.",
+      "Douglas gains 3,087 with a ratio of 1.169. Total change is 12,902.",
+      "Fig. 2.21 lists operators. Values come from the sample."
+    ],
+    "从社区合并到区": [
+      "Aggregate communities",
+      "Group by districtno and sum 2000_POP, 2010_POP and TOT_POP. Click the first group.",
+      "Nine districts total 2,895,668, 2,695,598 and 2,708,500. The first includes 12 areas."
+    ],
+    "导出带投影的 GML 并重新叠加": [
+      "Overlay projected GML",
+      "Export areas in UTM Zone 16N (EPSG:32616). Add the GML to Carjackings, activate polygons, select Douglas and reorder layers.",
+      "Area 35 retains TOT_POP 21,325. All 77 shapes match."
+    ],
+    "按相同字段上下合并社区": [
+      "Stack matching fields",
+      "Open features and Other areas from Chicago45.gpkg. Match area_num_1 and all common columns. Preview Douglas and choose Stack.",
+      "The 77 areas total 2,708,500. Douglas has 21,325. Linking to the original layer covers its rows only."
+    ],
+    "从九个点逐步建立最小生成树": [
+      "Trace a minimum spanning tree",
+      "Trace Prim’s algorithm from row 1. Inspect the tie from point 4 to 5 and 6. Start again from the last point.",
+      "Row tie-breaking gives 1, 2, 4, 5, 6, 7, 8, 9, 3. The eight edges total about 144.04942 from either start.",
+      "See Figs. 3.11 and 3.12 for points and distances."
+    ],
+    "反向检查跨层未匹配的社区": [
+      "Find unmatched areas",
+      "Link November selections between Carjackings and ChicagoCCA. Reverse the link and find areas without events across all months.",
+      "November covers 55 communities. Areas 18 and 47 have no matches all year."
+    ],
+    "在空间连接中复核漏配和重复匹配": [
+      "Audit a spatial join",
+      "Assign events to communities by location. Inspect unmatched IDs. Summarize by area, save and check Table.",
+      "1,409 of 1,412 match. Exceptions are 12008441, 12202245 and 12206880. Areas 18 and 47 have none.",
+      "ChicagoOverlap duplicates area 26 as 1026, adding 74 matches. NullableDay has test nulls."
+    ],
+    "统计每个网格内的劫车事件": [
+      "Count events in a grid",
+      "Build a 10 by 5 grid from Chicago77.shp and its PRJ. Activate the grid and use Spatial Count with Carjackings. Inspect zeros.",
+      "All 1,412 events are counted. There are 19 empty cells and the maximum is 246."
+    ],
+    "缩放到选区并调整关联点大小": [
+      "Zoom and resize linked points",
+      "Open Layers81.gdan. Right-click to Zoom to Selected, then Layer Full Extent. Change Point Radius to 7 and switch layers.",
+      "14 selected areas link to 297 events. The areas stay selected.",
+      "The selection was reconstructed from Fig. 3.23."
+    ],
+    "按九个地区合并人口数据": [
+      "Dissolve nine districts",
+      "Group by districtno. Add 2000_POP, 2010_POP and TOT_POP by double-click or arrow. Sum and compare the table with the map.",
+      "AGG_COUNT totals 77 across nine districts. The first two totals match Fig. 3.18.",
+      "Current TOT_POP totals 2,708,500. The figure has 2,708,522, a difference of 22."
+    ],
+    "从另一份图层复制投影并重新打开": [
+      "Copy a projection",
+      "Save community polygons as Shapefile using the projection from Cars89.zip. Reopen the output archive.",
+      "EPSG:3435 uses US survey feet. The first of 1,412 points is at 1,171,154 and 1,859,576. There are 77 polygons.",
+      "The archive includes the matching PRJ."
+    ],
+    "比较平均中心和面质心，生成泰森多边形": [
+      "Compare centers and build Voronoi polygons",
+      "Use Illinois East. Save coordinates for Mean Centers and Centroids. Export Thiessen polygons and check duplicate Carjackings locations.",
+      "77 areas yield 308 coordinates and 77 polygons. The 40 readable values in Fig. 3.6 agree to six decimals. 32 events share coordinates."
+    ],
+    "检查原始坐标单位和网格": [
+      "Inspect native units",
+      "Map the original Illinois East XY values. Check Mean Centers, build a grid and inspect its centers.",
+      "The 1,412 exported points and 50 grid centers retain EPSG:3435 in US survey feet."
+    ],
+    "在两张地图间复用界限": [
+      "Reuse custom breaks",
+      "Choose sanitation and five categories. Set breaks at 0.4, 0.6, 0.8 and 0.9. Apply, then switch to infra with the same cuts.",
+      "Counts are 0, 75, 95, 12, 2 and 16, 139, 28, 1, 0. Keep empty categories."
+    ],
+    "调整图例并导出地图": [
+      "Style and export a legend",
+      "Map housing in five classes. Select the highest, edit color, outlines and precision, zoom, pan, reset and export at 900 × 600.",
+      "Fig. 4.7 counts are 9, 36, 66, 67, 6. Six stay selected. PNG and BMP use 300 dpi. SVG retains vectors."
+    ],
+    "把底图上的标签保留下来": [
+      "Show basemap labels",
+      "Use five natural breaks for housing. Select the highest class. Compare Light and Monochrome, adjust transparency, show names and choose No Basemap.",
+      "69% and 40% transparency give 31% and 60% opacity. Find Fortaleza. Six municipalities remain selected.",
+      "This uses offline Natural Earth data."
+    ],
+    "追踪五分位边界上的并列值": [
+      "Inspect tied quintiles",
+      "Map housing in five quantiles. Locate ties at either end of class 3 in Table. Toggle boundaries and outlines.",
+      "Counts are 37, 36, 38, 37, 36. Ranks 74–111 include all four values of 0.823 and three of 0.84."
+    ],
+    "复用自定义分类与图例文字": [
+      "Reuse legend labels",
+      "Set 0.4, 0.6, 0.8 and 0.9. Replace automatic labels with five names. Compare sanitation and infra.",
+      "Two municipalities top sanitation. For infra, 16 are in the first class and none in the last."
+    ],
+    "把直方图和地图放在一起比较": [
+      "Compare a histogram with a map",
+      "Set housing to five equal intervals on both sides. Show histogram, click class 5, then try quantiles and natural breaks on the left. Drag a brush from bar 3 to 4.",
+      "Counts are 8, 21, 75, 73, 7. Six of seven stay in class 5 under natural breaks. The brush changes from 75 to 73.",
+      "Unequal intervals here use a class frequency chart with category numbers."
+    ],
+    "区分数值偏高和空间聚集": [
+      "High values and local clusters",
+      "Use p_PHA10, first-order Queen and 99,999 permutations. Compare with Box Map. Click High–High and Opposite sides of mean and median. Inspect neighbors.",
+      "42 of 233 High–High areas are significant. Four significant areas are above the mean and below the median."
+    ],
+    "从原版项目取回分类，改用另一项指标": [
+      "Import and reuse a classification",
+      "In Ceará load the practice .gda via GeoDa project. Apply it to sanitation and click the last class. Switch to infra, apply and click the first. Export the scheme.",
+      "Expect 2 and 16. Reimport adds a suffix to duplicate names.",
+      "Classic XML export references a matching GeoJSON and contains one scheme."
+    ],
+    "配对打开原版项目与数据文件": [
+      "Open a classic project with data",
+      "Open Ceara102.gda with its matching GeoJSON. Select the top sanitation class. In Category Editor switch to infra.",
+      "Cuts at 0.4, 0.6, 0.8 and 0.9 give 0, 75, 95, 12, 2 then 16, 139, 28, 1, 0.",
+      "The importer covers one GeoJSON layer and custom categories. Database, weights and time settings are omitted."
+    ],
+    "按原版调色板切换整幅地图的配色": [
+      "Explore classic palettes",
+      "Map housing in five groups. Select the highest. Right-click a swatch and try Sequential, Diverging and Thematic. Cancel once, reverse colors, apply and select the lowest.",
+      "Counts are 9, 36, 66, 67, 6. The palette preserves six selections. The lowest class selects nine."
+    ],
+    "把项目分类用于另一变量的直方图": [
+      "Reuse breaks in a histogram",
+      "Keep sanitation on the map. Choose infra and IBEU & Services in Histogram. Compare with map and inspect Lower, Same class and Higher.",
+      "75 match, 103 are lower and 6 higher. Map class 3 intersects histogram class 2 in 74 areas.",
+      "Both use the same cuts and boundary rules."
+    ],
+    "把两套自定义分类保存在同一份原版项目中": [
+      "Export two schemes",
+      "Associate schemes with sanitation and infra. Name the layer Ceara. Reopen the .gda with its GeoJSON and choose the second scheme in Apply classification.",
+      "16 municipalities return to the lowest infra class with names, labels and colors intact.",
+      "Keep the matching GeoJSON. Classic export requires mixed boundaries."
+    ],
+    "观察地图随数值变化": [
+      "Animate ranked values",
+      "Play sanitation in ascending order. Stop at record 21 and inspect the cutoff and highlight.",
+      "The cutoff is about 0.536 with 21 municipalities selected."
+    ],
+    "交换图例与检查共现": [
+      "Reorder and compare categories",
+      "Map zika_d, move classes by dragging or Alt plus arrow keys, select 1 and compare with mic_d using Co-location.",
+      "32 have records. Both equal 1 in 17 areas and 0 in 115. They differ in 52."
+    ],
+    "边调整圆形变形地图边检查分类": [
+      "Improve a circular cartogram",
+      "Set Circle Size and Circle Color to housing. Show the linked map. Add 100 iterations, try a time budget and stop. Compare hinges 1.5 and 3.0 and save categories.",
+      "Lower outliers fall from 6 to 0 and upper outliers from 1 to 0. Select Baixio in either window. Housing is about 0.879.",
+      "Baixio was identified from geography in Fig. 5.10."
+    ],
+    "极端率和分母": [
+      "Compare rates and denominators",
+      "Compare raw and empirical Bayes rates for acu_zik_3q over pop_zikv. Inspect excess risk for gdp over pop.",
+      "Check 184 areas for missing denominators and smoothing effects on small populations."
+    ],
+    "检查小分母的影响": [
+      "Inspect small denominators",
+      "Use acu_zik_3q and pop_zikv. Expand How smoothing changes a rate. Locate both extreme denominators.",
+      "Guaramiranga has 3,720 people and zero cases, smoothed to about 5.5 per 100,000. Fortaleza has 2,591,188 and gives more weight to the observed rate."
+    ],
+    "并排对照总量和相对值": [
+      "Compare totals and relative values",
+      "Use Box Map at 1.5. Compare pop with popdens, then gdp with gdpcap. Click the shared upper outlier cell.",
+      "Population maps have 10 and 13 upper outliers. GDP maps have 25 and 18, sharing 17."
+    ],
+    "并排比较原始率、相对风险和经验贝叶斯估计": [
+      "Compare raw rates, risk and smoothing",
+      "Compare GDP per person with excess risk. Switch to Zika and population. Inspect zero cases. Brush Guaramiranga, Mulungu and Pacoti and check linked views.",
+      "Sextile counts are 31, 30, 31, 31, 30, 31. Compare estimates across denominators.",
+      "The three towns reproduce the brush. They are unlabeled in the figure."
+    ],
+    "分组选区与回归线": [
+      "Fit separate regressions",
+      "Use ppov_20 as X and pfood_20 as Y. Select X from 35 to 77.3. Move the brush and compare group fits.",
+      "206 selected and 364 remaining give Chow F about 3.254 and p about 0.03935.",
+      "The interval was reconstructed from the figure."
+    ],
+    "移动保留的选框并比较回归": [
+      "Move a regression brush",
+      "Plot ppov_20 against c_ptot12. Map ALTID in six classes. Drag inside the brush as in Figs. 7.21–7.26 and compare means and fits.",
+      "The six regions contain 213, 215, 87, 93, 77 and 33 areas. Releasing preserves keys and results.",
+      "Reproducible extents approximate the pictured selections."
+    ],
+    "用连续选框比较海拔分布": [
+      "Brush elevation distributions",
+      "Compare an ALTID histogram with a sextile map. Move the retained brush and inspect highlighted counts.",
+      "The first two bins contain 26 and 73, totaling 99. Example selections contain 213 and 215.",
+      "Fig. 7.6 reports 73 for the sum. Fig. 7.7 omits exact bounds."
+    ],
+    "散点图矩阵的方向、显著性和分组回归": [
+      "Compare matrix directions and tests",
+      "Choose ppov_20, pfood_20, c_ptot12 and ALTID. Compare pairs with poverty on X and food insecurity on Y. Select 35–77.3, swap axes and standardize.",
+      "Only the two food and population change slopes miss 5%. For 206 rows the slope p is 0.542 and Chow p is 0.039. Both standardized directions give 0.301412.",
+      "Selection limits remain in original units."
+    ],
+    "在三维空间中移动选区": [
+      "Move a 3D selection",
+      "Rotate, switch to volume selection and widen the box. Inspect the same areas in parallel coordinates.",
+      "Start with the middle 20% of all axes. Widen the first to 40%. All earlier members remain."
+    ],
+    "从异常值追溯记录": [
+      "Trace extreme observations",
+      "Right-click to standardize. Move pepov_20 up one axis and select observations above two standard deviations.",
+      "21 records should be selected in every plot and Table."
+    ],
+    "通过变量对话框配置统计图": [
+      "Configure plot variables",
+      "Select peduc_20, pserv_20 and pepov_20. Check color and size, then find the nearest 3D pair. Cancel a variable change.",
+      "Among 570 records, 20156 and 20405 are 0.45825757 apart. Cancel preserves the three fields.",
+      "The book’s random example has no seed, so this uses chapter data."
+    ],
+    "排列平行坐标轴并选择极端值": [
+      "Reorder parallel axes",
+      "Choose indicators with Include / Exclude. Change precision and statistics. Click an axis to classify and drag to reorder. Brush low peduc_20 and high pepov_20.",
+      "The three lowest IDs are 20035, 20157 and 20350. The highest poverty line is 20450. Check the 3D selection."
+    ],
+    "条件散点图的行列变量和局部平滑": [
+      "Condition scatter plots",
+      "Set Horizontal and Vertical Cells using quantiles then Unique Values. Select the upper right cell. Adjust and reset LOWESS. Condition on one axis.",
+      "Groups contain 190, 191, 189 in Fig. 8.15 and 109, 81, 46, 145, 64, 125 in Fig. 8.16. Selecting 81 leaves cell fits unchanged."
+    ],
+    "比较三个时间截面": [
+      "Link three periods",
+      "Group p_P614NS, p_PJOB, p_PHA and p_CAR for 2000, 2010 and 2020. Advance Time Player and compare p_P614NS box plots.",
+      "Each period has 570 rows. Upper outlier counts are 16, 13 and 22."
+    ],
+    "一次计算所有年度的比率": [
+      "Compute all annual rates",
+      "Group PHA and PTOT for 2000, 2010 and 2020. Choose All Times for both, scale by 100 and inspect HEALTH in Time Editor.",
+      "Area 20001 gives about 1.104%, 2.675% and 94.293%. Compare with a fixed 2000 denominator."
+    ],
+    "为汽车拥有率建立跨期统一尺度": [
+      "Keep car ownership on one scale",
+      "Group p_CAR across three years. Compare sextiles with six equal intervals from 0 to 66. Play backwards.",
+      "5, 48 and 84 areas reach 33% in 2000, 2010 and 2020. Returning to 2000 retains five selections."
+    ],
+    "从均值图导出简单回归和双重差分面板": [
+      "Export a difference-in-differences panel",
+      "Choose p_PHA and select the top two ALTID sextiles (190 areas). Compare groups in 2000 and 2020. Preview and export the regression columns.",
+      "The panel has 1,140 rows. Reversing years flips the coefficient sign. Its magnitude is about 9.902147.",
+      "Rounded means differ by 5.61 in 2020. Full precision gives 5.616627."
+    ],
+    "Queen 与 Rook": [
+      "Queen and Rook contiguity",
+      "Use code7 as ID. Build first-order Queen and Rook weights. In Connectivity Histogram click degree 6 for Queen, then switch to Rook.",
+      "Queen has 1,000 directed links and Rook 936. The 36 selected areas split into 2, 12 and 22 at Rook degrees 4–6."
+    ],
+    "保留选区切换邻接图": [
+      "Switch graphs with a selection",
+      "Select islands in the 73 km band. Show Connectivity on the map and switch to six nearest neighbors.",
+      "Banks 269 and 287 gain 12 highlighted neighbors. Only the islands are selected."
+    ],
+    "区分严格二阶和累积邻居": [
+      "Compare strict and cumulative orders",
+      "Inspect Queen neighbors of 20001. Build second-order weights with and without lower orders. Block jointly by Region and GRAD00.",
+      "6 first-order plus 13 strictly second-order neighbors give 19. Joint blocks yield 14,110 directed edges and 7 islands."
+    ],
+    "联动两个邻接直方图并查找薄弱连接": [
+      "Link connectivity histograms",
+      "Compare first-order Queen and Rook. Display Statistics and click degree 6 in Queen. Inspect degree changes and degree 1. Save Rook degrees.",
+      "For 184 areas, links total 1,000 and 936. The 36 selected split into 2, 12 and 22 at Rook degrees 4–6."
+    ],
+    "定位没有邻居的银行": [
+      "Locate isolated banks",
+      "Use idd, COORD_X and COORD_Y with Euclidean distance. Set 73000 and click degree 0.",
+      "The automatic threshold is about 124,659.981 m. At 73 km there are 5,358 directed links. Islands are 269 and 287."
+    ],
+    "按时间块核对空间邻居": [
+      "Inspect time blocks",
+      "Use first-order Queen and three grouped years. Examine the first row of each period in space-time weights export.",
+      "1,710 observations form three blocks. Neighbor IDs for 1, 571 and 1141 shift by 570. Each links to six areas."
+    ],
+    "找出最近邻图中的远距离连接": [
+      "Find long nearest-neighbor links",
+      "Inspect K6 link lengths. Select the longest and then all links of at least 150 km.",
+      "279 to 215 measures 174.885 km. Three directed links reach 150 km and select six banks."
+    ],
+    "交集、并集与双向最近邻": [
+      "Combine weights and require reciprocity",
+      "Intersect and union the 73 km band with K6. Compare either direction with mutual neighbors for K6.",
+      "Intersection gives 1,509 links and union 5,415. Either direction yields 1,954. Mutual gives 1,178 and islands 187, 191 and 269."
+    ],
+    "对比距离阈值、孤岛与连通分量": [
+      "Check distance bands and components",
+      "Use the default threshold. Inspect components and ID 1. Try 73 km, decline once, confirm and compare with K6.",
+      "At about 124.660 km, components contain 242 and 19 banks. ID 1 has 28 neighbors. At 73 km, 269 and 287 are isolated."
+    ],
+    "空间平均与空间和": [
+      "Spatial means and sums",
+      "Build K6 from COORD_X and COORD_Y. Compute mean, sum and median of SERV_16, then include the focal row.",
+      "Row 1 gives 0.605840, 3.635042 and 0.637403. Including itself gives mean 0.610750."
+    ],
+    "区分二值邻接和加权分子分母": [
+      "Weight numerators and denominators",
+      "For 20001 compare Queen and K6 smoothing. Divide inverse-distance lags of DIS20 by those of PTOT20. Try spatial EB by Region.",
+      "Rates are 0.103271126, 0.113559322 and 0.120080829. Regional EB gives 0.053500614."
+    ],
+    "检查 EB 如何改变极端率": [
+      "Smooth extreme rates",
+      "Compare raw DIS20 / PTOT20 with empirical Bayes and click the smoothed maximum.",
+      "The range narrows from 0.0149–0.3161 to 0.0174–0.2164. Correlation is 0.984. Area 20503 ranks first."
+    ],
+    "逐项检查逆距离加权和潜力值": [
+      "Trace inverse-distance contributions",
+      "Compare K6 and window means for SERV_16. Inspect ID 1 with meter coordinates then XKM and YKM. Try Epanechnikov for neighbor 95. Save EPA_SERV16.",
+      "Means are 0.6058404 and 0.6107501. Potential is 0.09370002 in km and 0.0000937 in m. Islands 269 and 287 remain blank at 73 km."
+    ],
+    "全局 Moran 及随机化": [
+      "Randomize global Moran’s I",
+      "Use INCPERCAP, first-order Queen, seed 123456789 and 999 permutations. Select the upper right quadrant.",
+      "I is about 0.601129, z 8.822277 and pseudo p 0.001. There are 19 areas."
+    ],
+    "区分两个解析检验和置换检验": [
+      "Compare analytical inference with permutations",
+      "Use INCPERCAP and Queen. Show LOWESS and analytical inference. Click the extreme standardized products and compare with Rook.",
+      "I is 0.601129 and Geary c is 0.373341. Normal and randomization z are 8.5405 and 8.7000. Pairs are 7–8 and 33–34.",
+      "Both analytical tails use a normal approximation. Use Randomization for pseudo p."
+    ],
+    "重排社区收入": [
+      "Permute income",
+      "Shuffle INCPERCAP with seed 123456789 into R_INCOME. Compare octile maps.",
+      "Class sizes agree. Eight areas keep their class. The largest cell contains four. Queen I changes from 0.601129 to 0.168060.",
+      "The exercise supplies the seed."
+    ],
+    "观察空间相关的正负方向": [
+      "Compare correlation signs",
+      "Map POSITIVE and NEGATIVE. Run univariate Moran’s I with first-order Rook on IID, POSITIVE and NEGATIVE.",
+      "I is −0.13808, 0.53041 and −0.79073. Distinguish the SAR parameter from sample I.",
+      "The exercise uses a 10 by 10 grid, coefficients ±0.9 and fixed seed and weights."
+    ],
+    "比较随机化结果与选区边界的影响": [
+      "Test selection boundaries",
+      "Compare Queen with K8. Brush 22 southern areas and compare recomputed and fixed lags. Save MORAN_STD and MORAN_LAG and inspect group fits in Scatter Plot.",
+      "58 links cross the boundary. Dynamic I is 0.0061 and 0.5826. Fixed slopes are 0.2178 and 0.5898. Chow F is 5.7685, p 0.00472.",
+      "The extent approximates Figs. 13.14–15."
+    ],
+    "时间变化的空间相关": [
+      "Measure spatial change",
+      "Group p_PHA over three periods. Use Queen on 2020 minus 2010. Compare the two years with bivariate Moran’s I.",
+      "Change I is about 0.278891. p_PHA20 against neighbors’ p_PHA10 gives −0.008251."
+    ],
+    "按相同空间权重比较两个时期": [
+      "Hold weights fixed across years",
+      "Group p_PHA and compare two box plots and Moran plots with the same weights and seed. Use 999 permutations and inspect outliers in Table.",
+      "Means are about 53.4 and 75.8. The same 14 low outliers remain selected.",
+      "The 2010 z is about 8.37193 versus 8.371 in the text."
+    ],
+    "在时间相关、空间相关和联合回归之间核对坐标轴": [
+      "Inspect time and space axes",
+      "Group p_PHA and compare 2020 with 2010. Swap axes. Save Z2020, Z2010, W2020 and W2010. Regress Z2020 on Z2010 and W2010.",
+      "570 rows have four values each. Space-time correlation is −0.027918. Shared high lags number 171. Swapping space-time axes preserves 173 highs."
+    ],
+    "空间相关随距离衰减": [
+      "Estimate distance decay",
+      "Choose LLP_16 with COORD_X and COORD_Y. Use Max Distance 150000 and 15 bins. Vary LOESS span in Distance Scatter Plot.",
+      "6,579 pairs give first-bin correlation 0.503389 and first crossing near 52.2 km. The last bin has 593 pairs and 228 endpoints.",
+      "Full-range last bin gives 104 versus 102 in print. Half diameter gives 24,320 versus 17,095."
+    ],
+    "对比相关图与距离散点图的平滑曲线": [
+      "Compare distance smoothers",
+      "Tune LOWESS over 15 bins and click the first. In Distance Scatter Plot adjust LOESS, colors and the Y limit. Export CSV.",
+      "Among 6,579 pairs, the first bin selects 102 observations linked to 3,748 pairs."
+    ],
+    "检查抽样点对和距离度量": [
+      "Sample pairs and compare metrics",
+      "Use 150,000 m, 15 bins, a million draws and seed 123456789. Compare distinct pairs with Original GeoDa and Euclidean with Manhattan distance.",
+      "6,579 distinct pairs qualify. Classic sampling retains 197,151 including 3,947 self-pairs. The first bin selects 260 banks.",
+      "Classic sampling allows repeats and omits the last row. Square-root Manhattan is optional."
+    ],
+    "从散点象限到局部显著性": [
+      "From quadrants to local significance",
+      "Use p_PHA10, Queen, seed 123456789, six streams and 999 permutations. Click High–High and set 0.01.",
+      "40 of 233 first-quadrant rows are significant. At 0.01 there are 44 across classes. With 99,999 permutations FDR keeps 17 cores."
+    ],
+    "从排序表查找 FDR 截止位置": [
+      "Find the FDR cutoff",
+      "Use p_PHA10, first-order Queen and 99,999 permutations. Click FDR and rank 17. Save ranks, critical values and pseudo p.",
+      "117 pass unadjusted, 2 Bonferroni and 17 FDR. Area 20050 ranks 17 with pseudo p 0.00139.",
+      "Use seed 123456789 and six streams. GeoDa stops at the first failure."
+    ],
+    "比较显著性阈值和邻域范围": [
+      "Compare significance filters and neighborhoods",
+      "Use p_PHA10 and Queen with 999 then 99,999 permutations. Compare Bonferroni and FDR. Select cores, neighbors and both.",
+      "0.001 cannot pass 0.05 / 570. At 99,999 permutations FDR gives 17 cores and 84 neighbors, totaling 101."
+    ],
+    "逐个检查空间离群值和周围的等级": [
+      "Inspect outliers and their neighbors",
+      "Use p_PHA10, Queen, 99,999 permutations and p ≤ 0.05. In High–Low select opposite sides of mean and median. Inspect 20260 and its neighbors.",
+      "Mean is 53.4 and median 56.9. Five neighbors are in the first quartile and one in the top.",
+      "15 significant High–Low cases match Fig. 16.7. The quadrant count is 108 versus 106 in print."
+    ],
+    "比较统计量给出的热点": [
+      "Compare hot spots",
+      "Run Local G and G* for p_PHA10 with Queen, seed 123456789 and six streams. Compare keys.",
+      "Both give 52 hot spots at 999 permutations. At 99,999 both give 54 hot and 63 cold spots.",
+      "Classic Median Local Moran uses one median for both axes. Separate medians are about 0.1613 and 0.1786."
+    ],
+    "比较局部聚类地图的交集": [
+      "Cross-tabulate local clusters",
+      "Use p_PHA10, Queen, 99,999 permutations and 0.05. Compare Median Local Moran, Local Geary and Getis-Ord G. Click cells and totals.",
+      "Median finds 99 significant and 16 shared High–High. 15 of 16 negative Geary cases are Moran outliers. G has 42 High–High and 12 Low–High hot spots."
+    ],
+    "将十年变化与两个时期分别比较": [
+      "Compare change with both years",
+      "Group p_PHA for 2000, 2010 and 2020. Use 2020 minus 2010 with Queen, 99,999 permutations and 0.05. Compare each year and save DIFF_VAL2.",
+      "Of 57 High–High changes, 36 were Low–Low in 2010 and 9 High–High in 2020. DIFF_VAL2 stores raw change.",
+      "High and low are relative to mean change."
+    ],
+    "把标准化率、局部统计量和显著性写回属性表": [
+      "Save local results and rates",
+      "Use DIS20 and PTOT20 with Queen and 99,999 permutations. Compare p_DIS20 and save EB Rates. Save Geary, G and G* for p_PHA10.",
+      "EB has 50 High–High versus 47 raw with 46 shared. Geary negative is code 4. G and G* find 54 hot and 63 cold spots.",
+      "Four enter and one leaves. Existing field names prompt alternatives."
+    ],
+    "比较局部统计量对阈值的敏感性": [
+      "Test threshold sensitivity",
+      "Compare p_PHA10 against Median Local Moran using Queen and 99,999 permutations. Click A only, Both and B only.",
+      "At 0.05 counts are 33, 84 and 15. FDR leaves three shared.",
+      "Use Cross Table for specific cluster types."
+    ],
+    "交换变量，检查局部关联方向": [
+      "Swap local association variables",
+      "Use ChldPvt14 and EP_CROWD, EPSG:3435, K6, seed 123456789, six streams, 99,999 permutations and 0.01. Reverse and add EP_UNINSUR for Neighbor Match.",
+      "Low–High changes from 15 to 38. Ten areas share exactly two neighbors.",
+      "Geographic coordinates change the projected neighbors."
+    ],
+    "对调双变量的方向并检查交集": [
+      "Cross-tabulate both directions",
+      "Use ChldPvt14 and EP_CROWD, K6, EPSG:3435, 99,999 permutations and 0.01. Reverse X and Y and open Cross Table.",
+      "15 High–High and 74 Low–Low overlap. Low–High changes from 15 to 38."
+    ],
+    "在平行坐标中识别相邻核心": [
+      "Connect significant cores",
+      "Use ChldPvt14, EP_CROWD and EP_UNINSUR with K6 in EPSG:3435. Run 99,999 permutations and Bonferroni at 0.01. Compare group 2 under Mutual and Either direction.",
+      "23 cores remain. Group 2 grows from three areas with poverty z near −1.3904 to four.",
+      "Link rules group significant cores without changing the test."
+    ],
+    "哪些近邻匹配也通过了局部 Geary 检验": [
+      "Compare neighbor matches with Geary",
+      "Use ChldPvt14, EP_CROWD and EP_UNINSUR in EPSG:3435. Compare double matches with multivariate Local Geary, 99,999 permutations and Bonferroni. Select Both and Match only.",
+      "Six of ten matches pass Geary. Inspect ten links for each of the other four. Geary alone finds 17."
+    ],
+    "识别分位数内的局部相邻关系": [
+      "Find local quantile neighbors",
+      "Select the top ChldPvt14 quintile. Use Queen, seed 123456789, six streams, 99,999 permutations and 0.05. Compare Chapter 18 High–High cores.",
+      "78 of 158 qualify. Of 101 earlier cores, 69 overlap.",
+      "The text gives 61. At 0.01 the overlap is 62."
+    ],
+    "从显著图回到原始二值指标": [
+      "Trace binary join counts",
+      "Run Queen and 99,999 permutations for Hisp, Blk and both bivariate directions. Inspect neighbors. Save JC, NN and PP_VAL.",
+      "At 0.01 expect 103 and 188 cores, then 12 and 7. ID 17031843500 has 11 neighbors.",
+      "Focal locations only restricts JC and NN output."
+    ],
+    "比较分位数 LISA 和多元局部 Geary": [
+      "Compare quantile LISA with Geary",
+      "Use Queen and 99,999 permutations. Start with top-quintile ChldPvt14, add EP_CROWD and EP_UNINSUR and save the intersections.",
+      "At 0.01 expect 62 univariate cores. The three-variable results have 8 and 35 with two shared.",
+      "Fig. 19.6 reports 61. The reference run gives 69 at 0.05."
+    ],
+    "调整密度阈值，辨认噪声点": [
+      "Adjust density thresholds",
+      "Use raw XKM and YKM, radius 50 and Min Points 10. Switch to DBSCAN* and cut at 73.",
+      "DBSCAN finds 7 clusters and 70 noise points. DBSCAN* noise changes from 149 to 53. The largest cluster has 151.",
+      "HDBSCAN at 10 and 10 gives 6 clusters and 78 noise points. Classic ties give 7 and 69."
+    ],
+    "逐步观察核心点、边界点与噪声": [
+      "Trace core, border and noise points",
+      "Use nine points, radius 20 and MinPts 4. Follow point 1 into point 2’s neighborhood.",
+      "Cores are 2, 4, 5. Borders are 1, 6, 7. Noise is 3, 8, 9. Point 1 changes from noise to border.",
+      "Replay supports up to 100 points."
+    ],
+    "将核心距离保存为热力图": [
+      "Map core distance as heat",
+      "Use COORD_X and COORD_Y in meters. Save CL and HDB_CORE. Right-click Heat Map and Specify Core Distance from the saved field.",
+      "All 261 core distances match classic GeoDa. Link legend and Table.",
+      "Default counts are 6 clusters and 78 noise points. Classic ties give 7 and 69."
+    ],
+    "从最小生成树检验聚类稳定性": [
+      "Trace cluster stability",
+      "Use nine points with minima 2 and 4. Remove the longest mutual reachability edges. Inspect branch contributions and change precision.",
+      "Rounded C2 and C3 are 0.041400 and 0.022408. Full precision gives 0.041365 and 0.022393.",
+      "Point 8 in Fig. 20.14 reads 18.03. Coordinates give 15."
+    ],
+    "在凝聚树和概率图之间定位银行": [
+      "Link condensed tree and probabilities",
+      "Use raw Euclidean XKM and YKM with both minima 10. Select top membership and GLOSH classes. Zoom the tree, click a branch and reset.",
+      "With six natural breaks the top classes have 71 and 20 banks. Cluster 2 has 41.",
+      "Classic tie order reproduces Fig. 20.18. Legacy scores separately control terminal branches."
+    ],
+    "为何最少 8 个点却出现只有 6 个成员的簇": [
+      "Explain a six-member cluster at Min Points 8",
+      "Use XKM and YKM, radius 50 and minimum 8. Inspect C10 and Reached earlier. Reverse order, select changes and click the nearest core.",
+      "Ten clusters fit at about 0.960. Core 431 has eight neighbors including 475 and 476 already claimed by C3. Reverse order gives C10 eight members.",
+      "Preview retains fitted labels and supports up to 1,000 rows."
+    ],
+    "检验空间聚合对回归的影响": [
+      "Check aggregation effects",
+      "Plot 2000_POP against TOT_POP. Dissolve by districtno using sums. Add Layer and plot sum_2000_POP against sum_TOT_POP.",
+      "For 77 areas slope is 0.896678 and R² 0.900961. For nine districts these become 0.810316 and 0.947429. Avoid individual-level inference.",
+      "This scale exercise uses Chapter 3 data."
+    ],
+    "多变量样本": [
+      "Find multivariate data",
+      "Open Italy Community Banks. Inspect idd and 2013 indicators. Compare amounts with ratios.",
+      "Check 261 banks and choose a transformation before clustering or dimension reduction."
+    ],
+    "在课程目录中按变量找案例": [
+      "Search exercises by variable",
+      "Search TE_OUT_13. Open Italy Community Banks, select row 1 and locate Multidimensional Scaling under Clusters.",
+      "There are 261 banks. The first key is 1. Expand Check your result to compare settings."
+    ],
+    "多少主成分足够": [
+      "Choose a component count",
+      "Standardize ten 2013 attributes. Inspect cumulative variance and map contributions. Save the first two scores.",
+      "Seven components explain 91.63% and eight explain 95.87%. Signs can reverse."
+    ],
+    "从 PC2 异常值到局部 Geary": [
+      "From PC2 outliers to local Geary",
+      "Map PC2 at hinge 1.5. Build Thiessen Queen from COORD_X and COORD_Y. Test PC1 with 99,999 permutations, six streams, seed 123456789 and 0.01.",
+      "Reversing PC2 swaps tails for 224 and 385. PC1 has 39 significant locations including 19 Low–Low.",
+      "Geary on CAPRAT13, EQLN_13 and INTR_13 gives 42 versus 43 in Fig. 2.14. ID 91 has p 0.01005."
+    ],
+    "分解主成分得分和解释比例": [
+      "Decompose principal scores",
+      "Standardize ten 2013 fields. Right-click for the summary. Select score row 2, choose PC2 and reverse its sign.",
+      "PC1 starts at 2.2624 and 1.1769. PC2 squared correlations stay at 52.6% for NPL, 36.1% for LLP and 31.1% for Z.",
+      "LLP rank comes from the sample."
+    ],
+    "用特征向量还原银行指标": [
+      "Reconstruct bank indicators",
+      "Inspect Textbook example and its eigenvalues. Run SVD on ten standardized fields. Reconstruct row 2 INTR_13 with 1, 8 and 10 components.",
+      "The vector (1, 2) maps to (7, 7). Eight components explain 95.869%. ID 8 returns to 0.0154723 or z 0.185052."
+    ],
+    "比较二维距离保真度": [
+      "Compare distance fidelity",
+      "Use the ten PCA fields for classical MDS and Euclidean SMACOF. Compare rank correlation and stress.",
+      "Classical MDS gives about 0.804 and 0.394. Evaluate pair distances independently of rotation."
+    ],
+    "比较属性邻居与地理邻居": [
+      "Compare attribute and geographic neighbors",
+      "From 2D SMACOF right-click Create Weights. Build K6 and its intersection with geographic neighbors. Compare degree histograms.",
+      "1,566 and 109 directed edges. The intersection has 173 islands, 67 degree-one and 21 degree-two banks."
+    ],
+    "旋转坐标检查投影距离": [
+      "Rotate projected distances",
+      "Use ten 2013 fields. Check 250 and 268 in 2D SMACOF and PCP. Select three neighbors of 41 in 3D classical MDS and rotate 90°.",
+      "63 have REGCODE 4. Stress is 0.295 and rank correlation 0.866. Maximum projected distance rises from below 0.314 to above 6.13.",
+      "Exercise IDs identify the same banks for replay."
+    ],
+    "比较经典 MDS、幂迭代和 PCA 的坐标": [
+      "Compare MDS and PCA coordinates",
+      "Save two dimensions from PCA, classical MDS, power iteration and SMACOF on ten 2013 fields. Reverse axis 1 for the two classical solutions.",
+      "Mirrored slopes are −1 and 1. SMACOF R² values are about 0.894 and 0.831. Brush 50 banks."
+    ],
+    "查看每次迭代和双中心化矩阵": [
+      "Inspect double centering",
+      "Compare V1 and V2 in Power Iteration. Select rows 2 and 8. Try both SMACOF distances with Use selection. Inspect iteration 25 and the last.",
+      "IDs 8 and 36 give −0.244227 by both methods. Runs take 421 and 713 steps with final stress 0.593 and 0.363.",
+      "Raw stress uses optimization coordinates. Final fit uses standardized coordinates."
+    ],
+    "并排查看技术效率局部聚类与银行的 MDS 点": [
+      "Link efficiency clusters with MDS",
+      "Build Thiessen Queen from idd and COORD_X/Y. Run Euclidean SMACOF on ten standardized fields. Map TE_OUT_13 sextiles then Local Moran with 99,999 permutations and 0.01. Brush both ways.",
+      "1,508 links yield 23 High–High, 8 Low–Low, 2 Low–High and 4 High–Low. Table and both views should select 23.",
+      "Use seed 123456789 and six streams."
+    ],
+    "比较邻域与随机种子": [
+      "Compare t-SNE neighborhoods",
+      "Use ten 2013 fields, perplexity 30, learning rate 200 and 5,000 steps. Change seeds and inspect neighbors.",
+      "Two pairs among 261 rows have identical attributes. Compare neighbor sets.",
+      "GeoDa 1.x compatibility with seed 12345 gives KL near 0.692134. Classic ties can include self."
+    ],
+    "回放 t-SNE 误差和地图位置": [
+      "Replay t-SNE errors",
+      "Enable GeoDa 1.x compatibility. Play and rewind at 250, 2500 and 4000. Locate bank 162 and compare six neighbors under another momentum setting.",
+      "Two 5,000-step runs retain 202 frames. Inspect last logged error and final KL separately.",
+      "Reference values are 0.691213 and 0.692134 versus 0.713598 and 0.714386 in print."
+    ],
+    "检查 Barnes–Hut 近似和两种布局的共同邻居": [
+      "Inspect Barnes–Hut approximations",
+      "Enable classic compatibility and select ID 162. Inspect cells and a KL edge. Change θ, compare exact forces and inspect shared neighbors.",
+      "At θ 0.5 KL is 0.692134 versus 0.724282 exact. The layouts share 931 directed links.",
+      "Coverage is 59.45% versus 62.2% in print. Classic uses maximum half-width."
+    ],
+    "从信息熵追踪随机邻居": [
+      "Trace stochastic neighbors",
+      "Use ten indicators, perplexity 30, seed 12345, ID 162 and classic VP order. Reverse KL and switch distance weights. Select 50% and 90% mass.",
+      "KL is 0.291 forward and 0.313 backward. Seven neighbors exceed 50% with classic weights. 26 exceed 90% with squared distance.",
+      "The text raises 2 to natural-log entropy. The fit uses the natural exponential."
+    ],
+    "树状图的切分": [
+      "Cut a dendrogram",
+      "Choose community attributes, Ward and Euclidean. Move the cut and click a branch. Check map and Table.",
+      "76 merges form the tree. Every valid cut accounts for 77 areas."
+    ],
+    "逐步重建七点聚类树": [
+      "Rebuild a seven-point tree",
+      "Choose raw X and Y, two groups and Single Linkage. Inspect step 3 and click the candidate joining 3 to 4, 5 and 7.",
+      "4 and 5 merge first, then 7 joins. Three candidates tie at √5. Four points highlight.",
+      "Fig. 5.3 uses teaching coordinates. Ward requires classic ties for step 4."
+    ],
+    "检查合并后的距离更新": [
+      "Update distances after merging",
+      "At step 2 compare Single, Complete, Average and Ward. Select another group P and inspect distances and points.",
+      "All 105 distance updates for seven points agree with direct calculation within 2 × 10⁻¹⁵."
+    ],
+    "比较切树和变换引起的组别变化": [
+      "Recut and transform",
+      "Use standardized Ward with five groups. Pin the result and cut at eight. Try Complete, Manhattan and range adjustment.",
+      "Self-comparison gives zero splits and joins. A finer cut of the same tree splits pairs without new joins."
+    ],
+    "从组内和组间观测对解释层次聚类": [
+      "Inspect pairs within and across groups",
+      "Choose Ward with eight groups. Click stacked bars. Inspect nearest internal and external neighbors and switch to Complete.",
+      "77 areas give 2,926 pairs. Ward places 422 together and 2,504 apart."
+    ],
+    "从社会指标得到分区": [
+      "Cluster social indicators",
+      "Open social health indicators. Run the eight-class example, click the largest group and adjust minimum population.",
+      "Default sizes are 154, 125, 116, 114, 89, 89, 60 and 44, totaling 791."
+    ],
+    "用聚类编号绘制条件箱线图": [
+      "Condition box plots on clusters",
+      "Save PC1. Run K Means with eight clusters and seed 1. Order the two groups of 89 as in the book. Save CLkm. Plot PC1 by group and sum Pop2014 in Aggregate or Dissolve.",
+      "Group 7 has 60 tracts and 213,285 people. Group 8 has 44 and 122,842. Totals are 791 and 2,710,501."
+    ],
+    "逐步观察 K Means 的重新分配": [
+      "Trace K Means reassignment",
+      "Use raw X and Y, two groups and centers 4 and 7. Step through assignments and updates. Clear manual centers and inspect k-means++ with seed 12345.",
+      "Point 5 moves, then 4. Assignments stabilize. Click candidates to locate rows."
+    ],
+    "比较变量变换和组数": [
+      "Compare transforms and group counts",
+      "Compare six transformations of four example variables. Use z scores to inspect the elbow for 1–20 groups.",
+      "For 791 records, between-to-total ratios at 8, 9 and 10 groups are about 0.685, 0.710 and 0.729."
+    ],
+    "从随机起点追踪最佳分组": [
+      "Trace random starts",
+      "Try eight groups and 150 random starts. Set minimum population to 200,000. Compare arithmetic settings and click the first and final intersection.",
+      "Seven starts qualify and 145 wins. The cell selects 69. Separate multiply and add gives six feasible starts and 113 wins.",
+      "Fused arithmetic is the reference. Build settings can affect random starts."
+    ],
+    "对照主成分载荷与保存得分的方向": [
+      "Align loadings and score signs",
+      "Use Kaiser count. Reverse PC2 and PC4. Lower the loading threshold from 0.30 to 0.29. Save four scores with worksheet signs. Use K Means with First principal components 0, eight classes and seed 1.",
+      "At 0.30 counts are 5, 4, 3, 3. Saved and direct labels match for 791 rows.",
+      "Two PC2 loadings are between 0.291 and 0.295."
+    ],
+    "比较抽样代表点": [
+      "Compare sampled medoids",
+      "Use eight groups, Manhattan and seed 123456789. Set CLARA to 10 samples of 112 and CLARANS to 2 and 0.025.",
+      "Full costs are 584.580830 and 576.492204. First groups contain 149 and 131 tracts.",
+      "FastCLARANS reports search score separately."
+    ],
+    "检查 PAM 的候选交换": [
+      "Inspect PAM swaps",
+      "Use raw X and Y, Manhattan and two medoids at 4 and 7. Swap 4 for 3 first, then compare automatic choices.",
+      "Total distance goes from 20 to 15, 13 and 12. Swapping 7 for 1 or 2 initially saves 6.",
+      "Automatic SWAP maximizes improvement."
+    ],
+    "比较 K Medians 的可行起点": [
+      "Compare feasible K Medians starts",
+      "Run without a bound and with minimum population 200,000. Compare best and first starts using the cross table.",
+      "72 of 150 starts remain feasible. Start 80 wins both times. The example intersection contains 70 areas."
+    ],
+    "连接图如何影响谱聚类": [
+      "Change the spectral graph",
+      "Compare KNN, Mutual KNN and Gaussian on two spirals. Reduce the neighbor count.",
+      "Of 300 points, mutual K3 gives ten nontrivial components and three islands.",
+      "Solutions can vary. Eight of nine reference cases matched."
+    ],
+    "检查图拉普拉斯矩阵的单行": [
+      "Inspect a Laplacian row",
+      "For ID 1 compare K3, mutual K3 and Gaussian at 0.08. Inspect weights, Laplacian, normalization and eigen-coordinates.",
+      "Symmetric weighted degree is 2.5. Mutual degree is 2 with ten connected groups."
+    ],
+    "检查谱聚类中重复的特征值": [
+      "Inspect repeated eigenvalues",
+      "Use mutual K3. Inspect lowest eigenvalues and Compare single-vector projection. Save SPComp, SP1 and SP2.",
+      "Three points are isolated. Component 10 shares 31 records with cluster 2 in the single-vector comparison. Saving preserves selection.",
+      "The reference match is specific to these simulated spirals and settings."
+    ],
+    "比较三种方法的图割和聚类形状": [
+      "Compare graph cuts",
+      "Run spectral clustering with three neighbors and two groups. Inspect crossing edges and select the same spiral across three maps.",
+      "K-Means, K-Medoids and spectral cut weights are 12.5, 10 and 0. Adjusted Rand scores are 0.031606, −0.000472 and 1."
+    ],
+    "给位置适当权重": [
+      "Weight geographic location",
+      "Choose mobility, environ, housing, sanitation, infra and gdpcap. Compare standardized attributes with automatic spatial weighting. Run Make Spatial.",
+      "Automatic weight is 0.890015, applied as 0.89. Check membership changes after repair."
+    ],
+    "检验自动空间权重是否最优": [
+      "Evaluate automatic weights",
+      "Start at 0.25 and run Auto Weighting. Inspect group 10 at step 7, choose the larger component and try 0.91.",
+      "At 0.88 group 10 splits into 12 and 1. Fit is 0.247392 near 0.89 and 0.271343 at connected 0.91.",
+      "Bisection suggests a candidate. At 0.25 six and eight fields score 0.584854 and 0.618359."
+    ],
+    "按质心坐标聚类，对照原量纲和标准化": [
+      "Cluster projected centroids",
+      "Enable Ceará sample projection and Compare Raw and Standardize (Z). Try K-Means, Ward, PAM and Spectral. Inspect intersections and save standardized results.",
+      "The first three fits are 0.941, 0.937 and 0.933. The largest spectral group has 20 areas.",
+      "Spectral fit is 0.931710 versus about 0.929 in print. The database CRS ID is internal."
+    ],
+    "逐步检查非连通聚类如何修复": [
+      "Repair disconnected clusters",
+      "Expand repair steps. Select enclaves and adjacent targets. Compare membership and fit before and after moves.",
+      "86 moves reduce the between-to-total ratio from 0.682038 to 0.285235. Three final partitions match classic GeoDa.",
+      "Intermediate order can differ. Each move is checked."
+    ],
+    "人口下限与可行区数": [
+      "Apply a population bound",
+      "Use six development indicators. Request seven regions and require at least 845238 in pop per region.",
+      "Six regions are feasible. Verify population and connectivity for each."
+    ],
+    "逐步检查区域的合并与分割": [
+      "Trace regional merges and cuts",
+      "Standardize ue90, request four regions and Show steps. Compare complete linkage with SKATER.",
+      "8 and 14 merge, then 9 joins. SKATER cuts 5–10, 8–11 and 1–10, reducing sums of squares by 9.821, 1.442 and 0.958."
+    ],
+    "从共同边界比较三种区域化方法": [
+      "Compare regional boundaries",
+      "Inspect fit, connectivity and same-class adjacency for SCHC, SKATER and REDCAP. Select group 1 in each.",
+      "Adjacency ratios are 0.678, 0.794 and 0.662. Group sizes are 79, 107 and 77."
+    ],
+    "检验最小区域限制下无法继续切树的原因": [
+      "Explain a blocked tree cut",
+      "Set Min Region Size to 10. Try 12, 14 and 15 regions. Then set size 1, population bound 845238 and request seven.",
+      "Size limits stop at 13 groups. None of the remaining 171 edges permits a cut. Population stops at six.",
+      "These limits depend on the tree and cutting order."
+    ],
+    "比较区域化搜索方法": [
+      "Compare regional searches",
+      "Use six development indicators. Compare Greedy, Tabu and SCHC initialization. Vary minimum population in max-p.",
+      "Tabu at 50 gives within-group sum of squares 658.326264. With 845238 max-p gives six regions.",
+      "Four of twelve seeded cases matched classic partitions. Annealing can differ."
+    ],
+    "检查一次边界移动和一次人口约束": [
+      "Test a move and a constraint",
+      "Use ue90, INITIAL and Queen. Inspect moves for region 3. In Max-p use PO90 with bound 250000. Add counties 12, 4, 10 and 5.",
+      "County 2 disconnects its region. 14 fails to improve it. 3 gives 2.5213 within sum of squares. Population grows from 234253 to 260807.",
+      "County 10 has 77,658. The example uses county 7’s 120,739."
+    ],
+    "检查区域化搜索过程与初始分区": [
+      "Trace a regional search",
+      "Save SCHC as CLschc. With seed 123456789 try Tabu, Simulated Annealing and ARiSeL. Use CLschc for Initial Regions and inspect each move.",
+      "Tabu step 17 selects 2308609 and annealing step 4 selects 2303709. The manual example reassigns 26 areas.",
+      "Greedy and Tabu reference partitions match. Annealing differs."
+    ],
+    "用原版顺序回放模拟退火": [
+      "Replay classic annealing",
+      "Use Queen and Ward for 12 regions. Save CLschc. In AZP use GeoDa serial search order and seed 123456789. Try five iterations, cooling 0.8, then ARiSeL 50 or CLschc.",
+      "The default between-to-total ratio is 0.414391. The final two steps give 0.468780 and 0.503154. Click the temperature trace.",
+      "Serial order was checked against a fixed C++ and Boost build."
+    ],
+    "比较 Max-p 入围方案和最终结果": [
+      "Compare Max-p finalists",
+      "Try population minima 10%, 5% and 3%. Use classic serial order for annealing. Compare the last finalist with the best and select moved areas.",
+      "9, 178 and 7 finalists yield 6, 12 and 19 regions. Changes affect 24, 73 and 64 rows.",
+      "Fixed reference fits are 0.254543, 0.381629 and 0.437396 versus 0.2756, 0.3846 and 0.4389 in print."
+    ],
+    "比较未归属地区的分配方案": [
+      "Assign enclaves",
+      "In Arizona expand Assign enclaves and Compare assignments. Save the best as CLinit. Start AZP there with minimum PO90 of 250000.",
+      "Three of four qualify. Within sum of squares falls from 7.041656 to 5.975405.",
+      "County 10 has 77,658. With 12 and 4 the total is 234,253, below the bound."
+    ],
+    "检查两个分区的重叠": [
+      "Compare partitions",
+      "Compare Ward with K Means, then SKATER with K Means. Choose SKATER group 2 and K Means group 3.",
+      "Adjusted Rand scores are 0.352 and 0.062. The chosen intersection includes 11 of 41 members."
+    ],
+    "对照八个分区并保存重合的市镇": [
+      "Compare eight partitions",
+      "Add six partitions under Compare more indicators. Switch ARI and NID. In Cluster Match Map select SKATER group 2 and K-Means group 3. Save CL_COM.",
+      "Eight partitions give 28 comparisons. K-Means and SKATER have ARI 0.062. Find 11 shared municipalities in Table.",
+      "The exercise uses fixed partitions. Some differ from the figures."
+    ],
+    "给分区排序，沿最短路径检查连通性": [
+      "Rank and trace connectivity",
+      "Start with K-Means and Ward. Add six partitions and enable Rank solutions and inspect connectivity. Compare fit and internal links. Click components and the longest shortest path.",
+      "Across 28 pairs, SKATER leads in internal links and K-Means in fit. One path visits 24 areas in 23 steps.",
+      "Fixed serial partitions differ from Fig. 12.5, where 22/82 is about 0.2683."
+    ]
+  },
+  "files": {
+    "Ceara113.csv": "Portuguese place names in Windows-1252.",
+    "Ceara113.tsv": "The same table in UTF-16 LE.",
+    "Chicago101.geojson": "Original shapes and attributes for 77 communities.",
+    "Ceara102.gda": "Ceará layer with a five-class scheme.",
+    "Chicago105.csv": "Join attributes by community number.",
+    "Chicago97.csv": "1,412 events with longitude, latitude and Illinois East coordinates in 15 columns.",
+    "Valid95.gdan": "Eight Ceará partitions including classic serial AZP, Max-p and initial regions.",
+    "Cars89.zip": "1,412 Illinois East points with EPSG:3435 metadata.",
+    "Chicago82.zip": "77 Chicago polygons and selected attributes in a ZIP archive.",
+    "Cars82.zip": "1,412 carjacking points with attributes in a ZIP subfolder.",
+    "Layers81.gdan": "14 selected communities linked to 1,412 carjackings.",
+    "Chicago77.shp": "Select together with the matching PRJ for reference boundaries.",
+    "Chicago77.prj": "Coordinate system for the matching SHP file.",
+    "Chicago72.gdan": "77 communities with population change, Queen and K8 weights.",
+    "Chicago65.xlsx": "Select communities or carjackings by worksheet.",
+    "Chicago65.ods": "OpenDocument version of the same workbook.",
+    "Chicago65.dbf": "Standalone dBase table of 77 communities.",
+    "Chicago65.csv": "Six fields for practicing data types.",
+    "Join61.gdan": "77 areas and events with a test overlap layer and missing dates.",
+    "Valid63.gdan": "184 municipalities and eight partitions for matching.",
+    "Chicago45.gpkg": "Two spatial tables of 33 and 44 communities.",
+    "Table57.gdan": "1,412 events and 77 areas with date fields, flags and layer links."
+  }
+}

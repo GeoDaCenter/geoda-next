@@ -259,7 +259,11 @@ fn cart_color(ds: &Dataset, color: &str, options: &Value) -> Result<Value, Strin
         }
         _ => options["k"].as_u64().unwrap_or(5) as usize,
     };
-    let theme = Theme::new(ds, color, color, color, method, k)?;
+    let theme = if method.starts_with("custom:") {
+        compare34::classify(ds, color, method, &Value::Null, &options["profile"], None)?
+    } else {
+        Theme::new(ds, color, color, color, method, k)?
+    };
     Ok(
         json!({"classes":theme.assignments(),"legend":theme.metadata()["legend"],"breaks":theme.breaks,
         "values":field(ds,color)?,"codes":theme.category_values()}),
@@ -525,6 +529,18 @@ mod tests60 {
         assert_eq!(next["radius"], first["radius"]);
         assert_ne!(next["color"]["classes"], first["color"]["classes"]);
         assert_eq!(next["color"]["legend"][0]["count"], 2);
+        let mut custom = json!({"iterations":100,"style":"custom:Custom1",
+            "profile":{"title":"Custom1","breaks":[0.4,0.6,0.8,0.9],
+                "colors":["#ffffd4","#fed98e","#fe9929","#d95f0e","#993404"]}});
+        let recolored = cartogram(&ds, &fields, &custom).unwrap();
+        for key in ["locations", "radius", "velocity"] {
+            assert_eq!(recolored[key], first[key]);
+        }
+        let bins = cart_color(&ds, "sanitation", &custom).unwrap();
+        assert_eq!(bins["legend"][1]["count"], 75);
+        assert_eq!(bins["legend"][2]["count"], 95);
+        custom["profile"]["title"] = json!("Other");
+        assert!(cart_color(&ds, "housing", &custom).is_err());
         let plain = cart_color(&ds, "housing", &json!({"style":"themeless"})).unwrap();
         assert_eq!(plain["legend"][0]["count"], ds.keys.len());
         assert_eq!(plain["codes"], json!(vec![1; ds.keys.len()]));

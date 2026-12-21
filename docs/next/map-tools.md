@@ -135,6 +135,15 @@ Desktop MCP 和 WebMCP 使用相同的工具和字段顺序。每次写入后用
 {"epoch":"7","kind":"cartogram","fields":["housing","housing"],"style":"box15","cartIterations":200,"linkedMap":true}
 ```
 
+按[第一卷 §4.6](https://lanselin.github.io/introbook_vol1/customclassification.html)复用断点时，用当前项目的 `epoch` 调用 `geoda_custom_breaks`。以下参数预览 Ceará 的 sanitation，返回的五个计数应为 0、75、95、12、2。
+
+```json
+{"epoch":"7","action":"preview","field":"sanitation","title":"Services","breaks":[0.4,0.6,0.8,0.9],"colors":["#fffacd","#ffcc55","#e07939","#d04821","#834312"]}
+```
+
+将同一请求的 `action` 改为 `create` 才会新增项目方案，主地图保持原分类。可选 `labels` 与颜色一一对应，`boundary` 默认 `mixed`。通过 `geoda_view_open` 或 `geoda_view_update` 使用返回的 `style`（此处为 `custom:Services`）。例如在变形图用 `fields: ["housing","infra"]` 保持大小变量并切换颜色变量。也可在独立 `mapView` 中复用。改名与删除目前使用界面。
+
+- 变形图的 `shape` 可选 `rectangle`、`circle`、`line`。布尔值 `status` 控制窗口的状态栏。
 - `fields` 依次指定大小和颜色。大小列必须完整。颜色默认按 1.5 倍四分位距分类。`geoda_view_update` 接受 `cartIterations` 总次数、`cartCamera`（归一化中心 x、y、缩放倍数）、`cartOrder`（从 0 开始的分类编号排列）和 `cartColors`（按分类编号排列的十六进制颜色）。
 - `geoda_analysis_rows` 分页读取行键、从 1 开始的颜色分类编码和布局坐标系中的圆心与半径。坐标仅用于变形图。`geoda_cartogram_save` 接受 `epoch`、`id` 和新列名 `field`，将分类编码写到表中，返回更新后的数据版本。
 - 自动化适用于 2 至 1000 行，最多 20000 次迭代，迭代次数乘行数平方不得超过 5 亿。保存的项目按变量与迭代次数重新计算布局。恢复窗口时，超出自动迭代预算的布局需点击 **Recompute**。

@@ -114,6 +114,7 @@ async function visitCars43(h){
   await h.toolbar(period43,'geoquantile',0);
   await h.close();
   await h.open('map-custom-new','Map');
+  await h.study(require('./category-prompt.cjs'));
   const range=await h.study(interval43);
   const keys=await h.selected(5);
   await h.capture('car-map-breaks');

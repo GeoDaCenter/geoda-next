@@ -19,6 +19,8 @@ export function existing(profile,field) {
     labels:labels||null,boundary,source:'manual',scheme:'custom'};
 }
 export function fresh(theme,facet) {
+  const saved=theme.profiles?.find(p=>facet==='custom:'+p.title);
+  if(saved)return existing(saved,theme.field);
   if(facet?.method)return {standard:true,field:theme.field,method:facet.method,k:facet.k};
   if(facet==='edit' && profileOf(theme)) return existing(profileOf(theme),theme.field);
   const title=nextTitle(theme.profiles);

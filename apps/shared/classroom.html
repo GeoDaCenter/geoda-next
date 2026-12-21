@@ -81,7 +81,7 @@ footer{margin-top:30px;justify-content:space-between;border-top:1px solid #dce4e
 @media(max-width:750px){main{grid-template-columns:1fr;margin:14px auto;padding:0 12px;gap:14px}aside{position:static}#list{max-height:165px}header span{display:none}}
 @media print{aside,footer{display:none}main{display:block}article{border:0}}
 </style>
-<header><strong>GeoDa Next</strong><b>0.1 Teaching Preview</b>课堂练习<span>空间数据探索与聚类 · 33 章</span></header>
+<header><strong>GeoDa Next</strong><b>0.1 Teaching Preview</b>课堂练习<span>空间数据探索与聚类 · 33 章</span><select id="language" aria-label="Language / 语言" style="width:auto;margin:0"><option value="en">English</option><option value="zh">简体中文</option></select></header>
 <main>
 <aside><div id="progress"><small id="total" aria-live="polite"></small><progress aria-label="两卷自评进度"></progress></div>
 <nav aria-label="教材分卷"><button data-vol="1">第一卷</button><button data-vol="2">第二卷</button></nav>
@@ -99,11 +99,43 @@ footer{margin-top:30px;justify-content:space-between;border-top:1px solid #dce4e
 </article>
 </main>
 <script type="application/json" id="files">COURSE_FILES</script>
+<script type="application/json" id="english">COURSE_EN</script>
 <script type="application/json" id="cases">COURSE_DATA</script>
 <script>
-const cases=JSON.parse(document.querySelector('#cases').textContent);
+const languageKey='geoda-next.language';
+let preferred;
+try{preferred=localStorage.getItem(languageKey)}catch{}
+const lang=['en','zh'].find(k=>k===new URLSearchParams(location.search).get('lang'))||preferred||(/^zh/i.test(navigator.language)?'zh':'en');
+const en=JSON.parse(document.querySelector('#english').textContent);
+const tr=s=>lang==='en'?(en.strings[s]??s):s;
+const sourceCases=JSON.parse(document.querySelector('#cases').textContent);
+const cases=lang==='en'?sourceCases.map(c=>{
+  const ch=en.chapters[c.id];
+  const exercises=c.book?.exercises.map(task=>{
+    const [title,steps,answer,caveat]=en.lessons[task.title];
+    return {...task,title,steps,answer,caveat,menu:task.menu.replace(' 与 ',' and ')};
+  });
+  return {...c,...ch,
+    book:c.book&&{...c.book,exercises},
+    practice:c.practice?.map(f=>({...f,notes:en.files[f.name]})),
+    trials:c.trials?.map(t=>({...t,original:t.original.replace(/\p{Script=Han}+/gu,tr)}))};
+}):sourceCases;
 const q=s=>document.querySelector(s);
-const labels={ui:'桌面与 Web 界面',core:'计算内核',lab:'课堂扩展实验'};
+document.documentElement.lang=lang;
+q('#language').value=lang;
+q('#language').onchange=e=>{
+  try{localStorage.setItem(languageKey,e.target.value);}
+  catch{}
+  location.href=location.pathname+'?lang='+e.target.value+'#'+current.id;
+};
+if(lang==='en'){
+  document.title='GeoDa Next 0.1 Teaching Preview · Exercises';
+  for(const el of document.querySelectorAll('header,header span,aside *,article *,nav,footer *')){
+    for(const node of el.childNodes)if(node.nodeType===3)node.data=tr(node.data);
+    for(const key of ['placeholder','aria-label','title'])if(el.hasAttribute(key))el.setAttribute(key,tr(el.getAttribute(key)));
+  }
+}
+const labels={ui:tr('桌面与 Web 界面'),core:tr('计算内核'),lab:tr('课堂扩展实验')};
 const text=(sel,value)=>q(sel).textContent=value;
 const item=(tag,value)=>{const el=document.createElement(tag);el.textContent=value;return el};
 // The current guide uses only UI exercises. Keep scope filtering for older reports.
@@ -112,7 +144,7 @@ let current;
 const progressKey='geoda-next:classroom:completed:v1';
 const completed=new Set();
 function temporary(){
-  text('#storage','浏览器未能保存自评进度。当前页面关闭后，新的标记会丢失。');
+  text('#storage',tr('浏览器未能保存自评进度。当前页面关闭后，新的标记会丢失。'));
 }
 try{
   const saved=JSON.parse(localStorage.getItem(progressKey)||'[]');
@@ -121,8 +153,8 @@ try{
 }catch{temporary()}
 function updateProgress(){
   q('#complete').setAttribute('aria-pressed',String(completed.has(current.id)));
-  text('#complete',completed.has(current.id)?'✓ 已完成':'标记完成');
-  text('#total','自评完成 '+completed.size+' / '+cases.length+' 章');
+  text('#complete',completed.has(current.id)?tr('✓ 已完成'):tr('标记完成'));
+  text('#total',tr('自评完成 ')+completed.size+' / '+cases.length+tr(' 章'));
   q('#progress progress').max=cases.length;
   q('#progress progress').value=completed.size;
 }
@@ -148,7 +180,7 @@ function list(){
     if(c===current)link.setAttribute('aria-current','page');
     return link;
   }));
-  text('#count',found.length?'本卷找到 '+found.length+' 章':'没有匹配的章节');
+  text('#count',found.length?tr('本卷找到 ')+found.length+tr(' 章'):tr('没有匹配的章节'));
 }
 function renderTextbook(c){
   const box=q('#textbook');
@@ -158,8 +190,8 @@ function renderTextbook(c){
   const {exercises,sections}=c.book;
   for(const task of exercises){
     const group=document.createElement('section');
-    group.append(item('small','教材案例　·　'+task.sample),item('h2',task.title),item('code',task.menu),item('p',task.steps));
-    const reading=item('p','相关教材　');
+    group.append(item('small',tr('教材案例　·　')+task.sample),item('h2',task.title),item('code',task.menu),item('p',task.steps));
+    const reading=item('p',tr('相关教材　'));
     reading.className='related-sections';
     for(const s of task.sources){
       const a=item('a','§'+s.number);
@@ -167,7 +199,7 @@ function renderTextbook(c){
       reading.append(a,'　');
     }
     group.append(reading);
-    const check=item('button','展开核对结果');
+    const check=item('button',tr('展开核对结果'));
     const answer=item('div','');
     answer.className='book-answer';
     answer.hidden=true;
@@ -177,26 +209,26 @@ function renderTextbook(c){
     check.onclick=()=>{
       answer.hidden=!answer.hidden;
       check.setAttribute('aria-expanded',String(!answer.hidden));
-      check.textContent=answer.hidden?'展开核对结果':'收起核对结果';
+      check.textContent=answer.hidden?tr('展开核对结果'):tr('收起核对结果');
     };
     group.append(check,answer);
     box.append(group);
   }
   const group=document.createElement('section');
   group.className='book-index';
-  group.append(item('small','教材原文　·　按编号打开网页'));
+  group.append(item('small',tr('教材原文　·　按编号打开网页')));
   const links=document.createElement('div');
   for(const {number,url,reports} of sections){
     const link=item('a',number);
     link.href=url;link.target='_blank';link.rel='noopener noreferrer';
     link.dataset.tested=String(reports.length>0);
-    link.title=reports.length?'有对应案例 · '+reports.join(', '):'本轮未单列验收';
+    link.title=reports.length?tr('有对应案例 · ')+reports.join(', '):tr('本轮未单列验收');
     link.setAttribute('aria-label',number+'　'+link.title);
     links.append(link);
   }
   group.append(links);
   if(sections.some(s=>s.reports.length)){
-    group.append(item('small','带下划线的编号有自动验收案例。每个案例仅覆盖特定的步骤和参数。'));
+    group.append(item('small',tr('带下划线的编号有自动验收案例。每个案例仅覆盖特定的步骤和参数。')));
   }
   box.append(group);
 }
@@ -204,7 +236,7 @@ let archive;
 let generation=0;
 const downloads=new Map();
 async function practiceBlob(entry,{size,sha256}){
-  if(!globalThis.DecompressionStream)throw Error('请使用支持 gzip 解压的新版浏览器。');
+  if(!globalThis.DecompressionStream)throw Error(tr('请使用支持 gzip 解压的新版浏览器。'));
   const compressed=typeof Uint8Array.fromBase64==='function'
     ?Uint8Array.fromBase64(entry):Uint8Array.from(atob(entry),c=>c.charCodeAt(0));
   const stream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
@@ -214,13 +246,13 @@ async function practiceBlob(entry,{size,sha256}){
   for(;;){
     const {done,value}=await reader.read();
     if(done)break;
-    if(offset+value.length>size){await reader.cancel();throw Error('练习文件长度不符。')}
+    if(offset+value.length>size){await reader.cancel();throw Error(tr('练习文件长度不符。'))}
     bytes.set(value,offset);offset+=value.length;
   }
-  if(offset!==size)throw Error('练习文件不完整。');
-  if(!globalThis.crypto?.subtle)throw Error('请使用本地文件、localhost 或 HTTPS 访问以验证数据。');
+  if(offset!==size)throw Error(tr('练习文件不完整。'));
+  if(!globalThis.crypto?.subtle)throw Error(tr('请使用本地文件、localhost 或 HTTPS 访问以验证数据。'));
   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
-  if(hash!==sha256)throw Error('数据校验失败，请重新获取练习页。');
+  if(hash!==sha256)throw Error(tr('数据校验失败，请重新获取练习页。'));
   return new Blob([bytes],{type:'application/octet-stream'});
 }
 async function renderFiles(chapter){
@@ -240,7 +272,7 @@ async function renderFiles(chapter){
   for(const meta of files){
     const {name,menu,notes,size}=meta;
     const row=document.createElement('div');
-    const link=item('a','正在校验 '+name+'…');
+    const link=item('a',tr('正在校验 ')+name+'…');
     row.append(link,item('span',(size/1048576).toFixed(2)+' MiB · '+menu),item('small',notes));
     container.append(row);
     try{
@@ -251,7 +283,7 @@ async function renderFiles(chapter){
       }
       link.download=name;
       link.href=downloads.get(name);
-      link.textContent='下载 '+name;
+      link.textContent=tr('下载 ')+name;
     }catch(e){
       if(current!==generation)return;
       link.replaceWith(item('span',name+'　'+e.message));
@@ -267,7 +299,7 @@ function show(){
   updateProgress();
   for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-pressed',String(+b.dataset.vol===c.volume));
   list();
-  text('#title',c.title);text('#chapter','第 '+c.volume+' 卷 · 第 '+c.chapter+' 章');
+  text('#title',c.title);text('#chapter',tr('第 ')+c.volume+tr(' 卷 · 第 ')+c.chapter+(lang==='zh'?' 章':''));
   text('#scope',labels[c.scope]);q('#scope').dataset.scope=c.scope;
   text('#goal',c.goal);text('#data',c.data);text('#limit',c.limit);
   q('#steps').replaceChildren(...c.steps.map(s=>item('li',s)));
@@ -277,10 +309,10 @@ function show(){
   const keys=Object.keys(c.expected);
   const values=v=>typeof v==='string'?v:JSON.stringify(v);
   q('details').open=false;
-  q('#columns').replaceChildren(...['指标','预期',...(c.observed?['本次验收']:[])].map(s=>item('th',s)));
+  q('#columns').replaceChildren(...[tr('指标'),tr('预期'),...(c.observed?[tr('本次验收')]:[])].map(s=>item('th',s)));
   q('tbody').replaceChildren(...keys.map(key=>{
     const r=document.createElement('tr');
-    r.append(item('td',key),item('td',values(c.expected[key])));
+    r.append(item('td',c.metrics?.[key]??key),item('td',values(c.expected[key])));
     if(c.observed) r.append(item('td',values(c.observed[key])));
     return r;
   }));
@@ -288,24 +320,24 @@ function show(){
   extra.hidden=!c.trials?.length;
   extra.replaceChildren();
   if(c.trials){
-    extra.append(item('h2','进阶实验 · 参数与原版 GeoDa 对照'));
-    if(c.id==='2.04')extra.append(item('p','比较邻域保留率和 KL 散度。Chicago 比较三组逐点坐标。CountyPanel 的短跑用于核对初始轨迹，500 轮后应比较邻域，布局和按轴选择可能不同。'));
-    if(c.id==='2.08')extra.append(item('p','Places · Mutual K-NN 32 的分组一致。原版迭代求解遗漏一个零特征向量，嵌入平方和与完整特征分解不同。'));
-    if(c.id==='1.21')extra.append(item('p','999 次置换的分辨率不足。首组高亮取第一个非空组，未必是 FDR 显著组。'));
-    if(c.id==='1.06')extra.append(item('p','以下显示 Ashe 县的数值，自动验收会检查全部 100 个县。'));
-    if(c.id==='2.08'||c.id==='2.11')extra.append(item('p','组内观测数按组大小从大到小排列，自动验收同时核对每个地区的分组。'));
+    extra.append(item('h2',tr('进阶实验 · 参数与原版 GeoDa 对照')));
+    if(c.id==='2.04')extra.append(item('p',tr('比较邻域保留率和 KL 散度。Chicago 比较三组逐点坐标。CountyPanel 的短跑用于核对初始轨迹，500 轮后应比较邻域，布局和按轴选择可能不同。')));
+    if(c.id==='2.08')extra.append(item('p',tr('Places · Mutual K-NN 32 的分组一致。原版迭代求解遗漏一个零特征向量，嵌入平方和与完整特征分解不同。')));
+    if(c.id==='1.21')extra.append(item('p',tr('999 次置换的分辨率不足。首组高亮取第一个非空组，未必是 FDR 显著组。')));
+    if(c.id==='1.06')extra.append(item('p',tr('以下显示 Ashe 县的数值，自动验收会检查全部 100 个县。')));
+    if(c.id==='2.08'||c.id==='2.11')extra.append(item('p',tr('组内观测数按组大小从大到小排列，自动验收同时核对每个地区的分组。')));
     for(const t of c.trials){
       const row=document.createElement('section');
       row.append(item('h3',t.title+'　'+t.variables),item('small',t.params),item('p','GeoDa　'+t.original));
       if(t.observed){
-        const answer=item('p','Desktop / Web　'+t.observed+'　·　首组高亮 '+t.highlight+' 行');
+        const answer=item('p','Desktop / Web　'+t.observed+tr('　·　首组高亮 ')+t.highlight+tr(' 行'));
         answer.className='measured';
         row.append(answer);
       }
       extra.append(row);
     }
   }
-  text('#note',c.observed?'记录来自本地自动验收。数值按各练习的误差范围核对。':'预期值用于课堂核对。核对时请先确认示例数据、选中行和参数。');
+  text('#note',c.observed?tr('记录来自本地自动验收。数值按各练习的误差范围核对。'):tr('预期值用于课堂核对。核对时请先确认示例数据、选中行和参数。'));
   q('#prev').disabled=c===cases[0];q('#next').disabled=c===cases.at(-1);
   q('#list [aria-current]')?.scrollIntoView({block:'nearest'});
 }

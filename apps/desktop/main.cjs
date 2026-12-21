@@ -98,7 +98,7 @@ ipcMain.on('map-frame',(event,epoch,source,camera,bounds,bytes)=>{
 });
 ipcMain.handle('copy-map-image',(event,bytes)=>{
   const view=studies.views.get(event.sender.id);
-  const active=(localMaps.includes(view?.kind)||view?.output?.renderer==='lisa')&&view.epoch===latest?.epoch&&!view.win.isDestroyed()&&
+  const active=(view?.kind==='cartogram'||localMaps.includes(view?.kind)||view?.output?.renderer==='lisa')&&view.epoch===latest?.epoch&&!view.win.isDestroyed()&&
     view.win.isFocused()&&event.senderFrame===event.sender.mainFrame;
   if(!(active||fromToolbar(event)&&win.isFocused()||fromPanel(event,'legend'))||!(bytes instanceof Uint8Array)||bytes.length<33||bytes.length>96*1024*1024)
     throw Error('Activate the map window to copy an image.');
@@ -121,6 +121,11 @@ ipcMain.handle('classification-export',(event,options)=>{
   if(view?.kind!=='categories'||options?.extension!=='gda'||!(options.bytes instanceof Uint8Array)||
      options.bytes.byteLength>2*1024*1024)throw Error('Save a classification from the Category Editor.');
   return saveExport(event,options,false,view);
+});
+ipcMain.handle('cartogram-export',(event,options)=>{
+  const view=studies.views.get(event.sender.id);
+  if(view?.kind!=='cartogram'||options?.extension!=='png')throw Error('Save a PNG from Cartogram.');
+  return saveExport(event,options,true,view);
 });
 ipcMain.handle('lisa-export',(event,options)=>{
   const view=studies.views.get(event.sender.id);
@@ -764,11 +769,12 @@ function selectionMenu(context) {
       win.webContents.send('map-options',id);
     }
     else if (id==='saveCategories') studies.open('categories','save');
+    else if (id==='newCategories'||id.startsWith('custom:')) studies.open('categories',id==='newCategories'?'newHere':id);
     else if (id==='editCategories') studies.open('categories','edit');
     else if (Object.hasOwn(rateTools,id)) studies.open(id);
     else if (Object.hasOwn(mapTools,id)) studies.open(id,mapTools[id][1]);
   };
-  require('electron').Menu.buildFromTemplate(popupTemplate({...context,canUndo:latest.undo,mapStyle:latest.theme?.mapStyle,pointLayer:latest.project?.pointLayer,
+  require('electron').Menu.buildFromTemplate(popupTemplate({...context,canUndo:latest.undo,profiles:latest.theme?.profiles,mapStyle:latest.theme?.mapStyle,pointLayer:latest.project?.pointLayer,
     activeWeights:latest.project?.activeWeights,neighbors:latest.project?.neighbors},choose)).popup({window:win});
 }
 const studies = require('./studies.cjs')({
@@ -1031,12 +1037,14 @@ function startNative(empty){
         dismissPanel(kind);
     }
     if(!message.hasAnalysis)currentAnalysis=null;
+    const profileTitles=s=>JSON.stringify(s?.theme?.profiles?.map(p=>p.title)??[]);
+    const oldTitles=profileTitles(latest);
     latest = message;
     for(const kind of ['layers','spatial','overview']){
       const host=panels.get(kind);
       if(host){host.args.state=message;host.window.webContents.send('stats',message)}
     }
-    if(wasEmpty)studies.menu(false,demoSession&&!emptyEpoch);
+    if(wasEmpty||fullToolbar&&oldTitles!==profileTitles(message))studies.menu(false,demoSession&&!emptyEpoch);
     if(fullToolbar)studies.updateTime(!!latest.theme?.time?.groups?.length);
     if(sampleRequest){sampleRequest.resolve(message.epoch);sampleRequest=null}
     sql.refresh();

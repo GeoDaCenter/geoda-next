@@ -38,7 +38,7 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
         facet: v.facet,
         savedView:v.savedView,movieRevision:v.movieRevision,allowTiles:v.allowTiles,version:v.version??0,
         lisaResult:v.confirmed!==(v.version??0)?v.lisaRun?.result:undefined,
-        ...(['weights22','categories','HISTOGRAM','timeEditor','timePlayer','pcp','bubble','conditional','mapView','compare'].includes(v.kind)?{theme:s.theme}:
+        ...(['weights22','categories','HISTOGRAM','timeEditor','timePlayer','pcp','bubble','conditional','mapView','compare','cartogram'].includes(v.kind)?{theme:s.theme}:
           s.theme.time?{theme:{time:s.theme.time}}:{}),
         ...(v.kind==='HISTOGRAM'?{legendCounts:s.legendCounts}:{}),
         probe: require('../shared/visit.cjs').nativeVisit(process.env)>=20 || process.env.GEODA_M5 === '1',
@@ -225,8 +225,9 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
         !v.busy && v.epoch===epoch && state()?.epoch===epoch) return saveMds(epoch,spec);
     if (spec?.model==='save_moran' && ['moran','moranDiff','moranBi','moranEB'].includes(v?.kind) &&
         !v.busy && v.epoch===epoch && state()?.epoch===epoch) return saveMds(epoch,spec);
-    if (spec?.model==='plot_selection' && [...lisaKinds,'HISTOGRAM','box','SCATTER','bubble','pcp','3d','conditional','moran','moranBi','moranDiff','moranEB'].includes(v?.kind) &&
+    if (spec?.model==='plot_selection' && [...lisaKinds,'cartogram','HISTOGRAM','box','SCATTER','bubble','pcp','3d','conditional','moran','moranBi','moranDiff','moranEB'].includes(v?.kind) &&
         !v.busy && v.epoch===epoch && state()?.epoch===epoch) return tableTool('indicator');
+    if (category && !v.busy && spec?.model==='save_category_preview') return saveMds(epoch,spec);
     if (category && !v.busy && spec?.model==='save_categories') return saveCategories(epoch,spec.categories);
     if (v && Object.hasOwn(geometry,v.kind) && !v.busy && v.epoch===epoch && state()?.epoch===epoch) {
       if(spec?.model==='save_shape' && (v.kind==='centers' ? ['mean','centroid'].includes(spec.method) :
@@ -254,6 +255,7 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
         !(weights && spec?.model==='weights_edit') &&
         !(['neighborMatch','mds','tsne'].includes(v.kind) && spec?.model==='weights_edit' && spec.edit?.action==='create' && spec.edit?.kind==='gal') &&
         !((lisaKinds.includes(v.kind)||['mds','pca'].includes(v.kind)) && spec?.model==='category_preview') &&
+        !(['cartogram','mapView'].includes(v.kind) && (spec?.model==='category_preview'||(spec?.model==='category_edit'&&spec.edit?.action==='store'))) &&
         !(category && ['category_preview','category_edit','category_sources'].includes(spec?.model)) &&
         !['pairs','weights22','ols', 'lag', 'error', 'slx', 'tsls', 'gm_lag', ...Object.keys(require('../shared/gmm.json')), ...Object.keys(require('../shared/advanced-regression.json')), 'kmeans', 'kmedians', 'ward', 'lowess', 'averages', 'scatter', 'matrix', 'data', 'distribution', 'multivariate', 'geometry', 'statmap', 'spatial_tool', 'cluster_tool'].includes(spec?.model))
     )
@@ -351,7 +353,7 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
         tool('Columns…','columns'), tool('SQL Editor','sql'),
       ] },
       { label: 'Map', submenu: [
-        ...classicMaps.menu.map(mapItem),
+        ...classicMaps.menuFor(state()?.theme?.profiles).map(mapItem),
         {label:'New Map…',id:'new-map',click:()=>open('mapView')},
         {label:'Duplicate overview map',id:'duplicate-map',click:newMap},
         ...Object.entries(geometry).map(([kind,{label,actions}])=>({label,submenu:Object.entries(actions).map(
@@ -405,6 +407,7 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
     },
     automation:{
       query:(epoch,spec)=>requestWorkspace(epoch,{op:'study',spec}),
+      categories:(epoch,edit)=>requestWorkspace(epoch,{op:'categories',edit}),
       time:(epoch,edit)=>requestWorkspace(epoch,{op:'time',edit}),
       select:(epoch,changes)=>requestWorkspace(epoch,{op:'rows',...changes}),
       windows:()=>[...views.values()].filter(v=>!v.win.isDestroyed()).map(v=>describeWindow(v,v.epoch)),

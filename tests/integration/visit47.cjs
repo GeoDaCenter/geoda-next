@@ -126,8 +126,10 @@ async function labels47(action){
   for(const [id,text] of Object.entries({title:'Custom1',variable:'sanitation',scheme:'sequential',k:'5'}))
     await set('#category-'+id,text);
   await wait(()=>ready()&&q('#category-break-3'));
-  for(const [index,value] of ['0.4','0.6','0.8','0.9'].entries())
+  for(const [index,value] of ['0.4','0.6','0.8','0.9'].entries()){
+    if(index===2){q('[aria-label="Select break 3"]').click();await sleep()}
     await set(index===2?'input[aria-label="Adjust break 3"]':'#category-break-'+index,value);
+  }
   await wait(()=>ready()&&q('.cat-bars')?.dataset.counts==='[0,75,95,12,2]');
   const manual=['Very low','Low','Medium','High','Very high'];
   const label=i=>'input[aria-label="Category label '+(i+1)+'"]';
@@ -166,6 +168,7 @@ async function visit47(h){
   const flags=await bar('style','read');
   const options={hide,show,status,outline,boundary,flags,keys:await h.selected(38)};
   await h.open('map-custom-new','Map');
+  await h.study(require('./category-prompt.cjs'));
   const labels=await h.study(labels47,'draft');
   await h.capture('custom-labels');
   const profile=await h.study(labels47,'apply');

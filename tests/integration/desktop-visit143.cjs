@@ -26,13 +26,20 @@ async function run(){
   const roundTrip=process.argv.includes('--save-restore');
   const scenarios={'--rates':'rates','--spatial-tools':'spatial','--legend':'legend','--menus':'visit'};
   const scenario=scenarios[process.argv.find(arg=>Object.hasOwn(scenarios,arg))];
-  const visit=process.argv.includes('--animation')?require('./visit155.cjs').animation:scenario?require('./visit145.cjs')[scenario]:roundTrip?require('./visit144.cjs').roundTrip:controls;
+  const special=process.argv.includes('--map-locale')?require('./visit160.cjs').mapLocale:
+    process.argv.includes('--cartogram-output')?require('./visit158.cjs').cartOutput:
+    process.argv.includes('--cartogram-editor')?require('./visit156.cjs').cartEditor:
+    process.argv.includes('--categories')?require('./visit157.cjs').categories:
+    process.argv.includes('--animation')?require('./visit155.cjs').animation:null;
+  const visit=special??(scenario?require('./visit145.cjs')[scenario]:roundTrip?require('./visit144.cjs').roundTrip:controls);
+  const output=path.join(tmp,'cartogram.png');
+  if(process.argv.includes('--cartogram-output'))dialog.showSaveDialog=async()=>({canceled:false,filePath:output});
   const result=await visit({call,
     menu(_,id){Menu.getApplicationMenu().getMenuItemById(id).click()},
     async drive(page,fn,step){
       for(let i=0;i<250;i++){
         const w=BrowserWindow.getAllWindows().filter(w=>w.webContents.getURL().endsWith('/'+page+'.html')).sort((a,b)=>b.id-a.id)[0];
-        if(w&&!w.webContents.isLoading()&&(page==='table'||await w.webContents.executeJavaScript("!!document.querySelector("+JSON.stringify(({animation:'.animation',map:'.stat-view',legend:'.stat-view',rate:'.rate-setup',missing:'.missing-weights'})[step]||(step.startsWith('rate-')?'.rate-setup':'.wm22'))+")")))
+        if(w&&!w.webContents.isLoading()&&(page==='table'||await w.webContents.executeJavaScript("!!document.querySelector("+JSON.stringify(({category:'.category-editor',animation:'.animation',map:'.stat-view',legend:'.stat-view',rate:'.rate-setup',missing:'.missing-weights'})[step]||(step.startsWith('rate-')?'.rate-setup':'.wm22'))+")")))
           return w.webContents.executeJavaScript('('+fn.toString()+')('+JSON.stringify(step)+')');
         await new Promise(r=>setTimeout(r,20));
       }
@@ -68,7 +75,14 @@ async function run(){
     },
     info(){Menu.getApplicationMenu().getMenuItemById('file-info').click()}
   });
-  if(!roundTrip&&!scenario&&!process.argv.includes('--animation')&&!BrowserWindow.getAllWindows().some(w=>w!==windowFor('index')))throw Error('MCP missed the new table');
+  if(!roundTrip&&!scenario&&!special&&!BrowserWindow.getAllWindows().some(w=>w!==windowFor('index')))throw Error('MCP missed the new table');
+  if(process.argv.includes('--cartogram-output')){
+    for(let i=0;i<250&&(!fs.existsSync(output)||fs.statSync(output).size<1000);i++)
+      await new Promise(r=>setTimeout(r,20));
+    const png=require('electron').nativeImage.createFromPath(output);
+    if(png.isEmpty()||png.getSize().width<=1240)throw Error('Cartogram PNG missing legend');
+    result.width=png.getSize().width;
+  }
   clearTimeout(timeout);
   fs.writeFileSync(process.argv[2],JSON.stringify(result));
   console.log('PASS desktop controls',result);

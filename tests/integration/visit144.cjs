@@ -29,6 +29,9 @@ async function roundTrip({call,toolbar,save,reopen}){
   if(plain.summary.legend.length!==1||plain.summary.iterations!==cart.summary.iterations||
      initial.length!==85||!initial[0]?.radius||JSON.stringify(await circles(plain.id))!==JSON.stringify(initial))
     throw Error('Cartogram theme changed the layout');
+  const {style}=await call('geoda_custom_breaks',{epoch,action:'create',title:'Crime classes',field:'Crm_prs',
+    breaks:[15000,25000],labels:['A','B','C'],colors:['#ffede0','#fc8d59','#b30000']});
+  const {view:custom}=await call('geoda_view_update',{epoch,id:cart.id,style,shape:'line',status:false});
   const before=await call('geoda_workspace_state',{});
   // A paused cursor and a later manual brush are independent project state.
   await call('geoda_view_open',{epoch,kind:'movie',fields:['Litercy'],frame:4,
@@ -65,12 +68,18 @@ async function roundTrip({call,toolbar,save,reopen}){
   if(legend.width!==287||legend.background!==background||legend.precision!==2||!legend.scientific||
      JSON.stringify(legend.position)!==JSON.stringify(position))throw Error('Main legend lost '+JSON.stringify(legend));
   await wait(async()=>{
-    const o=(await call('geoda_workspace_state',{})).windows.find(w=>w.kind==='cartogram')?.options;
-    return o?.style==='themeless'&&o.legendWidth===246&&o.appearance?.background===background&&o.appearance.precision===3&&
+    const s=await call('geoda_workspace_state',{});
+    const restored=s.windows.find(w=>w.kind==='cartogram'&&w.ready);
+    if(!restored)return false;
+    const o=restored.options;
+    if(!s.mapStyles.includes(style)||o.style!==style||o.shape!=='line'||o.status!==false||
+      JSON.stringify(restored.summary.legend)!==JSON.stringify(custom.summary.legend))
+      throw Error('Cartogram settings or classes changed on reopen '+JSON.stringify(restored.summary.legend));
+    return o.legendWidth===246&&o.appearance?.background===background&&o.appearance.precision===3&&
       JSON.stringify(o.legendPosition)==='[0.25,0.75]';
   },'cartogram legend');
   await toolbar(()=>document.querySelector('[data-tool=time]').click());
   await wait(async()=>(await call('geoda_workspace_state',{})).windows.some(w=>w.kind==='timePlayer'),'Time Player');
-  return {position:legend.position,width:legend.width,background:legend.background,rows:after.rowCount,group:after.time.groups[0],periods:after.time.labels,table:visible.visible};
+  return {style,counts:custom.summary.legend.map(c=>c.count),position:legend.position,width:legend.width,background:legend.background,rows:after.rowCount,group:after.time.groups[0],periods:after.time.labels,table:visible.visible};
 }
 module.exports={roundTrip};

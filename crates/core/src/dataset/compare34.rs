@@ -1,7 +1,7 @@
 use super::{field, Dataset, Theme};
 use serde_json::{json, Value};
 
-fn classify(
+pub(super) fn classify(
     ds: &Dataset,
     field: &str,
     style: &str,

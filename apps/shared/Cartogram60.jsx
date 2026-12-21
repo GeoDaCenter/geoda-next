@@ -1,13 +1,17 @@
-import {WindowFrame} from './WindowFrame.jsx';
+import {useMapText} from './locale.jsx';
+import {copyPng,legendImage} from './Map33.jsx';
 import {LinkedStat} from './MapWindow.jsx';
 import React,{useState,useMemo,useLayoutEffect,useRef} from 'react';
 import {useCartogramNavigation} from './CartogramNavigation.jsx';
 import {circleLayout} from './statmaps19.mjs';
 import {mapLayout} from './geometry18.mjs';
 
-import {styles,automaticCartogram} from './cartogram.cjs';
+import {MapCategoryDialog} from './Category18.jsx';
+import {ShapeOptions} from './LisaOptions.jsx';
+import {styles,cartStyle,automaticCartogram} from './cartogram.cjs';
 
 function Variables({fields,integer,initial,apply,cancel}){
+  const t=useMapText();
   const [size,setSize]=useState(initial.size),[color,setColor]=useState(initial.color);
   const [follow,setFollow]=useState(initial.size===initial.color);
   const eligible=initial.style==='unique'?integer:fields;
@@ -15,28 +19,28 @@ function Variables({fields,integer,initial,apply,cancel}){
   return <form className="map-fields cart-fields" aria-label="Cartogram Variables"
     onSubmit={e=>{e.preventDefault();apply({size,color,style:initial.style});}}
     onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();cancel();}}}>
-    <h2>Cartogram Variables</h2>
+    <h2>{t('Cartogram Variables')}</h2>
     <div className="cart-columns">
       {[['Circle Size',size,f=>{setSize(f);if(follow&&eligible.includes(f))setColor(f);else setFollow(false)}],
         ['Circle Color',color,f=>{setFollow(false);setColor(f)}]].map(([label,value,change],i)=>
-        <label key={label}>{label}
-          <select aria-label={label} size={Math.min(12,Math.max(4,fields.length))} autoFocus={!i}
+        <label key={label}>{t(label)}
+          <select aria-label={t(label)} size={Math.min(12,Math.max(4,fields.length))} autoFocus={!i}
             value={value} onChange={e=>change(e.target.value)}>
             {(i?eligible:fields).map(f=><option key={f}>{f}</option>)}
           </select>
         </label>)}
     </div>
-    {initial.style==='unique'&&<p>Unique Values · Choose an integer Circle Color variable.</p>}
+    {initial.style==='unique'&&<p>{t('Unique Values · Choose an integer Circle Color variable.')}</p>}
     <label><input type="checkbox" disabled={!matched} checked={matched&&follow} onChange={e=>{
       setFollow(e.target.checked);if(e.target.checked)setColor(size);
-    }}/> Match color to size</label>
+    }}/> {t('Match color to size')}</label>
     <div className="stat-row">
-      <button type="submit" className="primary" data-cart-create="" disabled={!size||!color}>OK</button>
-      <button type="button" onClick={cancel}>Cancel</button>
+      <button type="submit" className="primary" data-cart-create="" disabled={!size||!color}>{t('OK')}</button>
+      <button type="button" onClick={cancel}>{t('Cancel')}</button>
     </div>
   </form>;
 }
-const counts=[100,500,1000];
+const counts=[100,500,1000,5000,10000,20000];
 const timed=[[5,5000],[30,10000],[60,20000]];
 const nextFrame=()=>new Promise(done=>requestAnimationFrame(done));
 
@@ -45,7 +49,7 @@ function estimate(ms){
 }
 function Improve60({ms,start,disabled}){
   return <div className="improve60">
-    <div className="stat-row">{counts.map(n=>
+    <div className="stat-row" style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)'}}>{counts.map(n=>
       <button type="button" key={n} data-extra={n} disabled={disabled} onClick={()=>start(n)}>
         <b>+{n.toLocaleString('en-US')}</b><small>≈ {estimate(n*ms)}</small>
       </button>)}</div>
@@ -60,6 +64,7 @@ function Improve60({ms,start,disabled}){
 }
 
 function CartSave({data,meta,query,cancel}){
+  const t=useMapText();
   const [name,rename]=useState('CATEGORIES');
   const [busy,wait]=useState(false),[error,fail]=useState('');
   const dialog=useRef(null);
@@ -75,19 +80,55 @@ function CartSave({data,meta,query,cancel}){
   }
   return <dialog ref={dialog} className="cart-menu" aria-label="Save Categories" onCancel={e=>{e.preventDefault();if(!busy)cancel()}}>
     <form onSubmit={apply}>
-      <strong>Save Categories</strong>
-      <label>New field<input id="cartogram-output" value={name} onChange={e=>rename(e.target.value)}/></label>
-      <small>Circle Color classes start at 1. Missing values remain blank.</small>
+      <strong>{t('Save Categories')}</strong>
+      <label>{t('New field')}<input id="cartogram-output" value={name} onChange={e=>rename(e.target.value)}/></label>
+      <small>{t('Circle Color classes start at 1. Missing values remain blank.')}</small>
       {error&&<p role="alert">{error}</p>}
       <div className="stat-row">
-        <button type="button" onClick={cancel} disabled={busy}>Cancel</button>
-        <button type="submit" className="primary" id="cartogram-apply" disabled={busy||!name.trim()}>OK</button>
+        <button type="button" onClick={cancel} disabled={busy}>{t('Cancel')}</button>
+        <button type="submit" className="primary" id="cartogram-apply" disabled={busy||!name.trim()}>{t('OK')}</button>
       </div>
     </form>
   </dialog>;
 }
 
+// Export the displayed camera, brush and ordered legend at 2x resolution.
+function cartPng({layout,thematic,ids,fill,selected,camera,title,visual}){
+  const style={...visual,order:ids,colors:fill};
+  const key=legendImage({...thematic,field:title,mapStyle:style},style);
+  const canvas=document.createElement('canvas');
+  canvas.width=key.width+1240;
+  canvas.height=Math.max(1000,key.height);
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle=visual.background;
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(key,0,0);
+  ctx.translate(key.width,0);
+  ctx.fillStyle=visual.map_background;
+  ctx.fillRect(0,0,1240,canvas.height);
+  ctx.beginPath();
+  ctx.rect(0,0,1240,1000);
+  ctx.clip();
+  const [x,y,z]=camera;
+  ctx.translate(620,500);
+  ctx.scale(2*z,2*z);
+  ctx.translate(-620*x,-500*y);
+  ctx.strokeStyle=visual.outline;
+  ctx.lineWidth=.55;
+  layout.locations.forEach(([cx,cy],i)=>{
+    ctx.globalAlpha=selected.size&&!selected.has(i)?.28:1;
+    ctx.fillStyle=fill[thematic.classes[i]];
+    ctx.beginPath();
+    ctx.arc(cx,cy,layout.radius[i],0,2*Math.PI);
+    ctx.fill();
+    if(visual.outlines)ctx.stroke();
+  });
+  return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('PNG encoding failed.'))));
+}
+
 const css=`
+.stat-view .cart60-grid .stat-panel:has(.cart-status){grid-template-rows:auto minmax(0,1fr) auto auto}
+.stat-view .cart-status{grid-column:1/-1;padding:4px 10px;background:#f5f9fb;border-top:1px solid #d6e1eb;font-size:12px}
 .stat-view .cart-fields{width:min(460px,90%);box-sizing:border-box;box-shadow:0 6px 20px #16355115}
 .stat-view .cart-fields h2{font-size:16px;margin:0 0 14px}
 .stat-view .cart-fields .cart-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
@@ -118,8 +159,10 @@ const css=`
 `;
 
 export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClose,record}){
+  const t=useMapText();
   const n=meta.keys.length;
   const saved=state.savedView,opts=saved?.options;
+  const profiles=state.theme?.profiles??[];
   const initial=meta.fields.includes(state.theme?.field)?state.theme.field:meta.fields[0];
   const [choosing,choose]=useState(!saved);
   const [spec,setSpec]=useState({size:saved?.fields[0]??initial,color:saved?.fields[1]??initial,
@@ -148,13 +191,15 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
     status.active=['start','preview'].includes(phase);
     current.current.send({owner,phase,slots,mode,base:current.current.rev});
   };
-  const links={
+  const [showStatus,setShowStatus]=useState(opts?.status??true);
+  const [shape,setShape]=useState(opts?.shape??'rectangle');
+  const links={shape,
     onPreview:(s,m)=>emit(status.active?'preview':'start',s,m),
     onSelect:(s,m)=>emit(status.active?'finish':'select',s,m),
     onCancel:()=>{if(status.active)emit('cancel')}
   };
   const nav=useCartogramNavigation(camera,setCamera,layout,()=>
-    links.onSelect(meta.keys.flatMap((_,i)=>selected.has(i)?[]:[i]),'replace'));
+    links.onSelect(meta.keys.flatMap((_,i)=>selected.has(i)?[]:[i]),'replace'),()=>{if(!busy&&data)change({})});
   const ask=(method,x,options)=>current.current.query({model:'statmap',method,x,options});
   async function run(next,amount=resetCount,seconds=0,base=null){
     const serial=++status.serial;
@@ -169,7 +214,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
         const time=seconds?Math.min(120,seconds*1000-elapsed):120;
         const split=base?Math.max(1,Math.min(Math.ceil(time/average),Math.ceil(amount/2))):resetCount;
         const iterations=Math.min(maxBatch,remaining,split,500);
-        const options={style:next.style,k:next.k,iterations};
+        const options={...cartStyle(next,profiles),iterations};
         if(result){
           const {color,...checkpoint}=result;
           options.resume=checkpoint;
@@ -196,7 +241,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
     await run(spec,opts.cartIterations);
     if(opts.linkedMap&&status.serial===1)await toggle();
   }
-  async function change(patch){
+  async function change(patch,schemes=profiles){
     const next={...spec,...patch};
     if(next.style==='unique'&&!meta.integer.includes(next.color)){
       choose('unique');
@@ -209,7 +254,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
     if(next.size!==spec.size||!data){setCamera([.5,.5,1]);setData(null);return run(next);}
     setBusy('color');
     try{
-      const color=await ask('cart_color',[next.color],{style:next.style,k:next.k});
+      const color=await ask('cart_color',[next.color],cartStyle(next,schemes));
       setData({...data,color});
     }catch(e){fail(e.message);setSpec(spec);tint(colors);reorder(order);}
     finally{setBusy('');}
@@ -222,8 +267,10 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
     finally{setBusy('');}
   }
   const controls={ms,disabled:!!busy||!data,start:(amount,seconds)=>run(spec,amount,seconds,data)};
-  const styleOptions=Object.entries(styles).map(([value,name])=>
-    <option key={value} value={value} disabled={value==='unique'&&!meta.integer.length}>{name}</option>);
+  const styleOptions=<>{Object.entries(styles).map(([value,name])=>
+    <option key={value} value={value} disabled={value==='unique'&&!meta.integer.length}>{t(name)}</option>)}
+    {!!profiles.length&&<optgroup label={t('Custom Breaks')}>{profiles.map(p=>
+      <option key={p.title} value={'custom:'+p.title}>{p.title}</option>)}</optgroup>}</>;
   const key=JSON.stringify([spec.size,spec.color,spec.style,spec.k,data?.color.legend.length]);
   const [settings,toggleSettings]=useState(opts?.showSettings??false);
   const compact=choosing||deferred||(!error&&!settings&&!!data&&busy!=='improve');
@@ -244,11 +291,11 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
       if(busy&&busy!=='initial')record?.(null,null);
       return;
     }
-    record?.([spec.size,spec.color],{style:spec.style,k:spec.k,cartIterations:data.iterations,
+    record?.([spec.size,spec.color],{shape,status:showStatus,style:spec.style,k:spec.k,cartIterations:data.iterations,
       legendWidth,legendPosition,appearance,cartCamera:camera,cartColors:fill,cartOrder:ids,showSettings:settings,linkedMap:compare},
       {iterations:data.iterations,legend:ids.map(id=>({...legend[id],id,color:fill[id]})),
         outputs:n<=1000?{keys:meta.keys,values:data.color.codes,circles:data.locations.map(([x,y],i)=>({x,y,radius:data.radius[i]}))}:undefined});
-  },[spec,data,busy,colors,order,settings,compare,camera,legendWidth,legendPosition,appearance]);
+  },[spec,data,busy,shape,showStatus,colors,order,settings,compare,camera,legendWidth,legendPosition,appearance]);
   function variables(next){
     choose(false);
     if(!data){const recipe={...spec,...next};setSpec(recipe);run(recipe);}
@@ -258,70 +305,106 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
     <style>{sharedStyle+css}</style><section className="cart60-grid">
     {deferred?<div className="map-fields"><h2>Restore Cartogram</h2>
       <p>{n} circles · {opts.cartIterations.toLocaleString('en-US')} iterations</p>
-      <button onClick={restore}>Recompute</button> <button onClick={onClose}>Cancel</button></div>:
+      <button onClick={restore}>Recompute</button> <button onClick={onClose}>{t('Cancel')}</button></div>:
       <Variables fields={meta.fields} integer={meta.integer}
         initial={choosing==='unique'?{...spec,style:'unique',color:''}:spec} apply={variables} cancel={()=>data?choose(false):onClose()}/>}
     </section></div>;
-  const hinge=spec.style==='box15'?'Hinge=1.5':spec.style==='box30'?'Hinge=3.0':styles[spec.style];
-  const tools={busy,legendWidth,resizeLegend,legendPosition,placeLegend,changeAppearance,
-    appearance:{outlines:true,outline:'#657e8a',background:'#ffffff',map_background:'#ffffff',...appearance},
+  const hinge=spec.style==='box15'?'Hinge=1.5':spec.style==='box30'?'Hinge=3.0':styles[spec.style]??spec.style.slice(7);
+  const title=t('Size')+': '+spec.size+' · '+hinge+': '+spec.color;
+  const visual={outlines:true,outline:'#657e8a',background:'#ffffff',map_background:'#ffffff',...appearance};
+  async function image(copy){
+    try{
+      const png=cartPng({layout,thematic,ids,fill,selected,camera,title,visual});
+      if(window.study?.saveCartogram){
+        const bytes=new Uint8Array(await (await png).arrayBuffer());
+        if(copy)return await window.study.copyImage(bytes);
+        return await window.study.saveCartogram({bytes,name:'Cartogram',extension:'png',epoch:state.epoch});
+      }
+      if(copy)return await copyPng(png);
+      const a=document.createElement('a');
+      a.download='Cartogram - '+spec.color+'.png';
+      const url=URL.createObjectURL(await png);
+      a.href=url;
+      a.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch(e){fail(e.message)}
+  }
+  const tools={busy,t,legendWidth,resizeLegend,legendPosition,placeLegend,changeAppearance,
+    appearance:visual,status:showStatus,
     actions:<>
-    <button onClick={()=>choose(true)}>Cartogram Variables…</button>
-    <button data-save-cart="" onClick={()=>show('save')}>Save Categories…</button>
-    <button data-compare-cart="" onClick={toggle}>{compare?'Hide':'Show'} linked map</button>
+    <button onClick={()=>choose(true)}>{t('Cartogram Variables…')}</button>
+    <button data-save-cart="" onClick={()=>show('save')}>{t('Save Categories…')}</button>
+    <button data-cart-status="" aria-pressed={showStatus} onClick={()=>setShowStatus(!showStatus)}>{t('Show Status Bar')}</button>
+    <button data-cart-selection="" disabled={!selected.size} onClick={()=>query({model:'plot_selection'}).catch(e=>fail(e.message))}>{t('Save Selection')}</button>
+    <button data-cart-copy="" onClick={()=>image(true)}>{t('Copy Image to Clipboard')}</button>
+    <button data-cart-image="" onClick={()=>image(false)}>{t('Save Image As…')}</button>
+    <button data-compare-cart="" onClick={toggle}>{t(compare?'Hide linked map':'Show linked map')}</button>
     <hr/>
   </>,pages:{
-    'Classification Themes':<><label>Map type<select data-cart-type="" value={spec.style}
+    'Classification Themes':<><label>{t('Map type')}<select data-cart-type="" value={spec.style}
       onChange={e=>change({style:e.target.value})}>{styleOptions}</select></label>
-      {spec.style.startsWith('geo')&&<label>Classes<select data-cart-classes="" value={spec.k}
+      {spec.style.startsWith('geo')&&<label>{t('Classes')}<select data-cart-classes="" value={spec.k}
         onChange={e=>change({k:Number(e.target.value)})}>
         {Array.from({length:9},(_,i)=><option key={i}>{i+2}</option>)}
-      </select></label>}</>,
-    'Improve Cartogram':<Improve60 {...controls}/>
+      </select></label>}
+      <button data-create-custom="" onClick={()=>show('categories')}>{t('Create New Custom…')}</button></>,
+    'Improve Cartogram':<Improve60 {...controls}/>,
+    'Selection Shape':<ShapeOptions {...{shape,setShape}}/>,
+    'Color':<>
+      <button aria-pressed={appearance.outlines!==false} onClick={()=>changeAppearance({...appearance,outlines:appearance.outlines===false})}>{t('Outlines Visible')}</button>
+      <label>{t('Background Color')}<input type="color" value={appearance.map_background??'#ffffff'}
+        onChange={e=>changeAppearance({...appearance,map_background:e.target.value})}/></label>
+    </>
   }};
   return <div className="stat-view" data-compact={compact} data-study="cartogram" data-count={selected.size} data-revision={state.rev}>
     <style>{sharedStyle+css}</style>
     <section className="cart60-grid">
       {data&&nav.toolbar}
-      {data?<Panel key={key} title={'Size: '+spec.size+' · '+hinge+': '+spec.color} values={data.size} {...panel} layout={layout} tools={tools}
+      {data?<Panel key={key} title={title} values={data.size} {...panel} layout={layout} tools={tools}
         settingsButton={<button className="map-settings" aria-expanded={!compact} disabled={!!busy}
-          onClick={()=>toggleSettings(compact)}>{compact?'Map settings':'Hide settings'}</button>}/>:
-        <span role="status">{error?'Check map options.':'Preparing cartogram…'}</span>}
+          onClick={()=>toggleSettings(compact)}>{t(compact?'Map settings':'Hide settings')}</button>}/>:
+        <span role="status">{error?'Check map options.':t('Preparing cartogram…')}</span>}
       {compare&&outline&&data&&<LinkedStat role="outline" title={spec.color} keys={meta.keys}
         style={thematic} layout={outline} colors={colors}/>}
     </section>
     <aside hidden={compact}>
-      <h2>Cartogram</h2><small>{state.name} · {selected.size} selected</small>
+      <h2>{t('Cartogram')}</h2><small>{state.name} · {selected.size} {t('selected')}</small>
       <fieldset disabled={!!busy}>
-        {['size','color'].map((k,i)=><label key={k}>{i?'Circle Color':'Circle Size'}
+        {['size','color'].map((k,i)=><label key={k}>{t(i?'Circle Color':'Circle Size')}
           <select data-stat-field={i} value={spec[k]} onChange={e=>change({[k]:e.target.value})}>
             {(i&&spec.style==='unique'?meta.integer:meta.fields).map(c=><option key={c}>{c}</option>)}
           </select>
         </label>)}
-        <label>Map type<select id="cartogram-style" value={spec.style}
+        <label>{t('Map type')}<select id="cartogram-style" value={spec.style}
           onChange={e=>change({style:e.target.value})}>{styleOptions}</select></label>
-        {spec.style.startsWith('geo')&&<label>Classes<select id="cartogram-k" value={spec.k}
+        {spec.style.startsWith('geo')&&<label>{t('Classes')}<select id="cartogram-k" value={spec.k}
           onChange={e=>change({k:+e.target.value})}>
           {Array.from({length:9},(_,i)=><option key={i}>{i+2}</option>)}
         </select></label>}
-        <small>Circle area follows GeoDa’s exponential transformation of standardized size. Reclassifying color keeps the layout.</small>
-        <label><input type="checkbox" id="cartogram-pair" checked={compare} disabled={!data} onChange={toggle}/> Show linked map</label>
-        <p>Improve Cartogram</p>
-        <output data-iterations={data?.iterations||0}>{(data?.iterations||0).toLocaleString('en-US')} iterations</output>
+        <button type="button" id="cartogram-custom" disabled={!data} onClick={()=>show('categories')}>{t('Create New Custom…')}</button>
+        <small>{t('Circle area follows GeoDa’s exponential transformation of standardized size. Reclassifying color keeps the layout.')}</small>
+        <label><input type="checkbox" id="cartogram-pair" checked={compare} disabled={!data} onChange={toggle}/> {t('Show linked map')}</label>
+        <p>{t('Improve Cartogram')}</p>
+        <output data-iterations={data?.iterations||0}>{(data?.iterations||0).toLocaleString('en-US')} {t('iterations')}</output>
         <Improve60 {...controls}/>
-        <small>Choose additional iterations or a time budget. Estimates use the latest calculation.</small>
+        <small>{t('Choose additional iterations or a time budget. Estimates use the latest calculation.')}</small>
         <div className="stat-row">
-          <button id="cartogram-reset" onClick={()=>run(spec)}>Reset</button>
-          <button id="cartogram-save" disabled={!data} onClick={()=>show('save')}>Save Categories</button>
+          <button id="cartogram-reset" onClick={()=>run(spec)}>{t('Reset')}</button>
+          <button id="cartogram-save" disabled={!data} onClick={()=>show('save')}>{t('Save Categories')}</button>
         </div>
       </fieldset>
       {busy==='improve'&&<div data-study-progress="" role="status">
         <progress value={data.iterations} max={goal}/>
-        <button id="cartogram-stop" onClick={()=>{status.stop=true}}>Stop after current batch</button>
+        <button id="cartogram-stop" onClick={()=>{status.stop=true}}>{t('Stop after current batch')}</button>
       </div>}
       {error&&<p role="alert">{error}</p>}
-      <button style={{marginTop:12}} onClick={onClose}>Close</button>
+      <button style={{marginTop:12}} onClick={onClose}>{t('Close')}</button>
     </aside>
+    {dialog==='categories'&&<MapCategoryDialog {...{state,query,owner,send}} method={spec.style} field={spec.color} data={data.color} target="Cartogram" close={()=>show('')}
+      onStore={async(definition,color,theme)=>{
+        show('');
+        await change({style:'custom:'+definition.title,color,k:definition.colors.length},theme.profiles);
+      }}/>}
     {dialog==='save'&&<CartSave {...{data,meta,query}} cancel={()=>show('')}/>}
   </div>;
 }

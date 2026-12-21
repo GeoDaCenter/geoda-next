@@ -130,6 +130,10 @@ pub fn validate_all(profiles: &[Definition]) -> Result<(), String> {
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Edit {
+    // Create a named scheme from a secondary window without retheming the base map.
+    Store {
+        definition: Definition,
+    },
     Put {
         prior: Option<String>,
         field: String,
@@ -264,6 +268,12 @@ impl Data {
         let t = &self.theme;
         let mut profiles = t.profiles.clone();
         let (field, method, k) = match edit {
+            Edit::Store { definition } => {
+                profiles.push(definition);
+                validate_all(&profiles)?;
+                self.theme.profiles = profiles;
+                return Ok(());
+            }
             Edit::Put {
                 prior,
                 field,
@@ -374,7 +384,8 @@ pub fn preview(ds: &Dataset, options: &Value) -> Result<Value, String> {
         }
     }
     let mut result =
-        json!({"theme":result.metadata(),"range":[lo,hi],"classes":result.assignments()});
+        json!({"theme":result.metadata(),"range":[lo,hi],"classes":result.assignments(),
+        "keys":ds.keys,"codes":result.category_values()});
     if let Some(fields) = request.periods {
         if fields.is_empty()
             || fields.len() > ds.columns.len()

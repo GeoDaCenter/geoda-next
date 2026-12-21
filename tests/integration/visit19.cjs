@@ -104,6 +104,7 @@ async function visit19(h){
   report.themes=await h.toolbar(exerciseThemes19);
   report.box=await h.selected(6);
   await h.open('map-custom-new');
+  await h.study(require('./category-prompt.cjs'));
   report.custom=await h.study(exerciseCategories19);
   report.first=await h.selected(16);
   await h.capture('category');

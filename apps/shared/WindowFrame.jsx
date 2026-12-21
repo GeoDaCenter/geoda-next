@@ -45,7 +45,7 @@ const css=`
 // Keep controls mounted in the owning window. Changing a menu page must
 // not reset a picker draft, change the brush owner or re-run an analysis.
 export function WindowFrame({as:Tag='div',className='',heading,active=true,locked=false,shortcuts,
-  actions,pages={},count,onClose,optionId,optionProps,onContextMenu,onKeyDown,children,...attrs}){
+  actions,pages={},pageLabel=name=>name,count,onClose,optionId,optionProps,onContextMenu,onKeyDown,children,...attrs}){
   const {menu,setMenu,dismiss,trigger,openMapMenu}=useWindowMenu(!active||locked,optionId,optionProps);
   const floating=React.useContext(FloatingControls);
   const page=menu?.page;
@@ -67,11 +67,11 @@ export function WindowFrame({as:Tag='div',className='',heading,active=true,locke
         {(onClose||floating)&&<button type="button" title="Close window" aria-label="Close window" className="study-close" onClick={onClose??floating.close}>×</button>}
       </div>
       <WindowMenu anchor={menu} close={dismiss}>
-        {page&&page!=='main'&&<><button data-back="" data-submenu="main" onClick={()=>setMenu({...menu,page:'main'})}>‹　{page}</button><hr/></>}
+        {page&&page!=='main'&&<><button data-back="" data-submenu="main" onClick={()=>setMenu({...menu,page:'main'})}>‹　{pageLabel(page)}</button><hr/></>}
         <div hidden={page!=='main'}>
           {actions}
           {Object.entries(pages).map(([name,content])=>content&&<button key={name} data-submenu={name}
-            onClick={()=>setMenu({...menu,page:name})}>{name}</button>)}
+            onClick={()=>setMenu({...menu,page:name})}>{pageLabel(name)}</button>)}
         </div>
         {Object.entries(pages).map(([name,content])=>content&&<div key={name} hidden={page!==name}>{content}</div>)}
       </WindowMenu>

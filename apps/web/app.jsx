@@ -449,6 +449,11 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
           lisaMap:readLisaMap,
           analysisRows:id=>automation.current.analysisRows(id),
           clusterMembers:id=>automation.current.clusterMembers(id),
+          async categories(epoch,edit){
+            const result=await core.command({op:'categories',epoch,edit});
+            if(epoch!==latest.current.epoch)throw Error('Workspace changed during category edit');
+            apply(result);
+          },
           async weights(epoch,edit){
             const next=await core.command({op:'weights22',epoch,edit});
             if(epoch!==latest.current.epoch)throw Error('Workspace changed during weights edit');
@@ -785,7 +790,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
     if(view===2 || opening.current || gesture.current) return;
     const r=el.getBoundingClientRect();
     setBrushMenu({el,canUndo:data.undo,overview:view===1,shape:el.dataset.selectionShape || 'rectangle',map:isMap(view),
-      pointLayer:project.pointLayer,mapStyle:theme.mapStyle,
+      profiles:theme.profiles,pointLayer:project.pointLayer,mapStyle:theme.mapStyle,
       activeWeights:project.activeWeights,neighbors:project.neighbors,x:e.clientX || r.left+8,y:e.clientY || r.top+8});
   }
   function changeSelection(action) {
@@ -805,7 +810,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
       window.dispatchEvent(new CustomEvent('geoda-selection',{detail:id}));
     } else if(['undo','invert','clear'].includes(id)) changeSelection(id);
     else if(id==='background') editLayer({action:id,index:0,value:!project.background});
-    else if(Object.hasOwn(rateTools,id)||Object.hasOwn(mapTools,id)||['overviewVariables','heat30','connectivity','neighbors','neighborColors','mapType','layers','saveCategories','editCategories','statusBar','outlineVisible','mapBoundary','baseOptions','legendOptions','saveImage','copyImage'].includes(id))
+    else if(id==='newCategories'||id.startsWith('custom:')||Object.hasOwn(rateTools,id)||Object.hasOwn(mapTools,id)||['overviewVariables','heat30','connectivity','neighbors','neighborColors','mapType','layers','saveCategories','editCategories','statusBar','outlineVisible','mapBoundary','baseOptions','legendOptions','saveImage','copyImage'].includes(id))
       window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:id}));
   }
   const retained = useRef(new Map());
@@ -1073,7 +1078,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
               const {name,method,epsg}=spec;
               return table.apply({epoch,name,shape:{kind:'derived',method,epsg}});
             }
-            if (spec.model==='save_lisa'||spec.model==='save_moran'||spec.model==='save_multivariate'||spec.model==='save_rates'||spec.model==='save_mds'||spec.model==='shape_fields'||spec.model==='save_map_classes'||spec.model==='save_colocation'||spec.model==='save_cartogram')
+            if (spec.model==='save_lisa'||spec.model==='save_moran'||spec.model==='save_multivariate'||spec.model==='save_rates'||spec.model==='save_mds'||spec.model==='shape_fields'||spec.model==='save_map_classes'||spec.model==='save_colocation'||spec.model==='save_cartogram'||spec.model==='save_category_preview')
               return table.apply({epoch,keys:spec.keys,fields:spec.fields});
             if (spec.model==='save_pca') {
               const {components,x,options}=spec;

@@ -8,7 +8,7 @@ async function inspect(name, measured) {
   const loaded = new Promise((resolve) => {
     frame.onload = resolve;
   });
-  frame.src = '/' + name + '.html';
+  frame.src = '/' + name + '.html?lang=zh';
   document.body.replaceChildren(frame);
   await loaded;
   const doc = frame.contentDocument;

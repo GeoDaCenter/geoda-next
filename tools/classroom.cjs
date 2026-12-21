@@ -151,12 +151,28 @@ function build(report, measured) {
     const index=require('./textbook.cjs')();
     for(const c of displayed)c.book=index[c.volume+'/'+c.chapter];
   }
+  const english={...require('../apps/shared/classroom.en.json'),...require('../apps/shared/textbook.en.json')};
+  for(const [name] of require('../apps/shared/practice.json'))assert(english.files[name]?.trim(),name);
+  english.chapters={...english.chapters};
+  for(const c of displayed){
+    const chapter=english.chapters[c.id];
+    assert.deepEqual(Object.keys(chapter.metrics),Object.keys(c.expected),c.id);
+    const [method,setup]=Object.entries(tools).find(([,t])=>t.id===c.id)??[];
+    const route=setup?[setup.menu+' → '+commands[setup.menu][method],
+      [...setup.x,...Object.entries(setup.options).map(([k,v])=>k+' = '+v)].join(', ')]:[];
+    english.chapters[c.id]={...chapter,steps:[...route,chapter.steps]};
+    for(const task of c.book?.exercises||[]){
+      const copy=english.lessons[task.title];
+      assert(copy&&copy.length===(task.caveat?4:3)&&copy.every(s=>s.trim()&&!/\p{Script=Han}/u.test(s)),task.title);
+    }
+  }
   const files=report?{}:require('./classroom-files.cjs')(displayed);
   const page = fs.readFileSync('apps/shared/classroom.html', 'utf8').replaceAll('\r\n', '\n');
   const script = page.match(/<script>([\s\S]*?)<\/script>/)[1];
   const hash = crypto.createHash('sha256').update(script).digest('base64');
   return page
     .replace('SCRIPT_HASH', hash)
+    .replace('COURSE_EN',()=>JSON.stringify(english).replaceAll('<','\\u003c'))
     .replace('COURSE_FILES',()=>JSON.stringify(files))
     .replace('COURSE_DATA', () => JSON.stringify(displayed).replaceAll('<', '\\u003c'));
 }

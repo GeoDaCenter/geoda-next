@@ -32,8 +32,17 @@ export function CategoryStyle(){
     .category-editor [role=alert]{color:#9b3527;overflow-wrap:anywhere}
     .category-editor [role=status]{font-size:12px;color:#13685f}
     .category-editor form .cat-actions{margin-top:16px}
-    .category-editor .cat-row{display:grid;grid-template-columns:34px minmax(72px,1.5fr) 75px minmax(44px,1fr);
+    .category-editor .cat-row{display:grid;grid-template-columns:30px minmax(65px,1fr) 39px minmax(72px,.65fr);
       align-items:center;gap:6px;margin-top:6px}
+    .category-editor .cat-cuts{display:grid;grid-template-columns:minmax(0,1fr) 26px;gap:9px}
+    .category-editor .cat-slider{display:flex;justify-content:center;padding:8px 0}
+    .category-editor .cat-slider input[type=range]{writing-mode:vertical-lr;height:100%;width:22px;direction:ltr}
+    .category-editor .cat-index{display:flex;align-items:center;cursor:pointer}
+    .category-editor .cat-index input[type=radio]{width:15px;height:15px;margin:0;accent-color:#06796e}
+    .category-editor .cat-prompt{border:none;background:none;padding:0;width:min(340px,88vw)}
+    .category-editor .cat-prompt form{margin:0}
+    .category-editor .cat-axis{position:relative;height:58px;font:11px system-ui;color:#43617b;margin:0 1px}
+    .category-editor .cat-axis span{position:absolute;writing-mode:vertical-rl;transform:translateX(-50%) rotate(180deg)}
     .category-editor .cat-row input[type=color]{padding:2px}
     .category-editor input[type=range]{padding:0;margin:0;accent-color:#116d80}
     .category-editor .cat-chart{overflow:auto}
@@ -41,6 +50,9 @@ export function CategoryStyle(){
       border-bottom:1px solid #688295;border-left:1px solid #d6e2ec;overflow:auto}
     .category-editor .cat-bars button{height:100%;padding:0;border:0;display:flex;flex-direction:column;
       align-items:center;justify-content:end;gap:3px;min-width:20px;background:none;font:11px system-ui}
+    @container (width < 25px){.category-editor .cat-bars button b{display:none}}
+    .floating .study-body>.category-editor>header{display:none}
+    .floating .study-body>.category-editor{padding:6px 12px}
     .category-editor .cat-bars span{display:flex;align-items:end;width:100%;border-radius:2px 2px 0 0;
       box-shadow:inset 0 0 0 1px #102b4915}
     .category-editor .cat-bars i{display:block;width:100%;background:#fe681a}

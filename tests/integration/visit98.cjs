@@ -81,6 +81,7 @@ async function edit98(step,content){
     }finally{URL.createObjectURL=create;HTMLAnchorElement.prototype.click=link}
   }
   await click('#category-new');
+  await click('.cat-prompt[open] .main-action');
   await upload(content);
   await click('#category-import');
   await wait(()=>ready()&&counts()==='[16,139,28,1,0]'&&q('#category-title').value.endsWith(' 2'),'new title');
@@ -93,6 +94,7 @@ async function visit98(h){
   await h.load('Ceara',184);
   await h.toolbar(axes19);
   await h.open('map-custom-new','Map');
+  await h.study(require('./category-prompt.cjs'));
   const read=await h.study(edit98,'read',xml);
   read.keys=await h.selected(2);await h.capture('original');
   const save=()=>h.study(edit98,'export');

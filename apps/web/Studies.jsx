@@ -221,6 +221,8 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
       if(!disabled && e.detail==='heat30')open('heat30');
       if(!disabled && e.detail==='connectivity')open('weights22','connectivity');
       if(!disabled && e.detail==='mapType') open('categories',{method:'geoquantile',k:5});
+      if(!disabled && e.detail==='newCategories')open('categories','newHere');
+      if(!disabled && typeof e.detail==='string'&&e.detail.startsWith('custom:'))open('categories',e.detail);
       if(!disabled && ['editCategories','saveCategories'].includes(e.detail)) open('categories',e.detail==='saveCategories'?'save':'edit');
       if(!disabled && Object.hasOwn(groups.Rates,e.detail)) open(e.detail);
       if(!disabled && Object.hasOwn(geometry,e.detail)) open(e.detail,e.detail==='centers'?'mean':'display');
@@ -343,7 +345,7 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
                   <button data-command="tools-dissolve" onClick={()=>open('table-spatial')}>Dissolve</button>
                 </>}
                 {title==='Map'&&onShowMap&&<button data-command="show-map" onClick={()=>{setMenu(null);onShowMap()}}>Show Map</button>}
-                {title==='Map' && classicMaps.menu.map(item=>mapItem(open,item))}
+                {title==='Map' && classicMaps.menuFor(state.theme?.profiles).map(item=>mapItem(open,item))}
                 {title==='Map' && <button data-command="mapView" onClick={()=>open('mapView')}>{maps.mapView}</button>}
                 {title==='Map' && Object.entries(geometry).map(([kind,{label,actions}])=>(
                   <details key={kind}>

@@ -1,0 +1,411 @@
+{
+  "chapters": {
+    "1.01": {
+      "title": "Maps and tables",
+      "goal": "Link a map selection to the table.",
+      "steps": "Clear the selection and click Paris. Inspect CODE_DE and the histogram.",
+      "limit": "Drag inside a brush to move it. Shift adds records and Escape cancels a drag.",
+      "metrics": {
+        "CODE_DE": "Department",
+        "直方图计数": "Histogram count"
+      }
+    },
+    "1.02": {
+      "title": "Sort and select a range",
+      "goal": "Select consecutive rows in sorted order.",
+      "steps": "Sort Litercy ascending. Click row one, Shift-click row three and undo.",
+      "limit": "Check the selected row keys after undo.",
+      "metrics": {
+        "范围": "Range",
+        "撤销后": "After undo"
+      }
+    },
+    "1.03": {
+      "title": "Layers and projections",
+      "goal": "Preserve geometry across clients.",
+      "steps": "Overlay Guerry-points.csv on Guerry. Reopen the project on Web, adjust opacity and return to Desktop.",
+      "limit": "Compare layer order, selection and projection error.",
+      "metrics": {
+        "行数": "Rows",
+        "图层往返": "Layer round trip",
+        "投影误差低于 1e-10 度": "Error below 1e-10 degrees",
+        "叠加像素检查": "Overlay pixels"
+      }
+    },
+    "1.04": {
+      "title": "Equal intervals",
+      "goal": "Read three breaks on a four-class map.",
+      "steps": "Choose Crm_prs and four Equal Interval classes.",
+      "limit": "Check thresholds in increasing order.",
+      "metrics": {
+        "断点": "Breaks"
+      }
+    },
+    "1.05": {
+      "title": "Upper outliers",
+      "goal": "Compare two box map thresholds.",
+      "steps": "Choose Donatns and hinge 1.5. Click Upper outlier, then select 79 in Table.",
+      "limit": "Clear, set hinge 3 and repeat. The table below uses 1.5.",
+      "metrics": {
+        "上界": "Upper bound",
+        "CODE_DE": "CODE_DE"
+      }
+    },
+    "1.06": {
+      "title": "Raw rates",
+      "goal": "Distinguish the aggregate rate from the mean of county rates.",
+      "steps": "Compare sid74 per 1,000 bir74 with the rate computed from the two totals.",
+      "limit": "Spatial smoothing in the advanced exercise includes the focal county and Queen neighbors.",
+      "metrics": {
+        "总体率": "Overall rate",
+        "县均值": "County mean",
+        "断点": "Breaks"
+      }
+    },
+    "1.07": {
+      "title": "Box plots",
+      "goal": "Locate a community in a distribution.",
+      "steps": "Choose Explore → Box Plot and medinc. Inspect the five-number summary and select the first community.",
+      "limit": "Move a map brush and watch the linked histogram.",
+      "metrics": {
+        "五数": "Five-number summary",
+        "选区": "Selection"
+      }
+    },
+    "1.08": {
+      "title": "Link multiple plots",
+      "goal": "Follow a single community across plots.",
+      "steps": "Open Parallel Coordinate Plot and Scatter Plot Matrix. Click DOUGLAS in each and select a row in Table.",
+      "limit": "Move a retained brush. Escape cancels an active drag.",
+      "metrics": {
+        "平行坐标": "Parallel coordinates",
+        "矩阵": "Matrix",
+        "反向联动": "Reverse link"
+      }
+    },
+    "1.09": {
+      "title": "Compare two periods",
+      "goal": "Measure change in rates per 1,000 births.",
+      "steps": "Compute the 1974 and 1979 rates for each FIPS. Count increases and decreases.",
+      "limit": "Use a common scale for paired observations.",
+      "metrics": {
+        "上升": "Increased",
+        "持平": "Unchanged",
+        "下降": "Decreased",
+        "平均变化": "Mean change"
+      }
+    },
+    "1.10": {
+      "title": "Shared borders and vertices",
+      "goal": "Distinguish Queen and Rook adjacency.",
+      "steps": "Build Queen for Litercy and Rook for Crm_prs. Inspect the neighbors of CODE_DE 01.",
+      "limit": "Count directed links.",
+      "metrics": {
+        "Queen": "Queen",
+        "Rook": "Rook",
+        "01": "01"
+      }
+    },
+    "1.11": {
+      "title": "Nearest neighbors",
+      "goal": "Read four nearest neighbors.",
+      "steps": "Use great-circle distances between bounding-box centers. Inspect keys 01 and 02.",
+      "limit": "Ties follow source row order.",
+      "metrics": {
+        "有向边": "Directed edges",
+        "01": "01",
+        "02": "02"
+      }
+    },
+    "1.12": {
+      "title": "Spatial lag",
+      "goal": "Compute neighbor means.",
+      "steps": "Average Litercy for the Queen neighbors of 01, 02 and 75.",
+      "limit": "Use row-standardized binary weights.",
+      "metrics": {
+        "邻居均值": "Neighbor means"
+      }
+    },
+    "1.13": {
+      "title": "Global Moran’s I",
+      "goal": "Measure global spatial autocorrelation.",
+      "steps": "Select Litercy and Queen under Space. Run 999 permutations with seed 12345.",
+      "limit": "Check the statistic and pseudo p.",
+      "metrics": {
+        "I": "I",
+        "伪 p": "Pseudo p"
+      }
+    },
+    "1.14": {
+      "title": "Bivariate direction",
+      "goal": "Compare directional slopes.",
+      "steps": "Standardize Litercy and Crm_prs. Regress each on the other variable’s Queen lag through the origin.",
+      "limit": "Compare both directions without permutation inference.",
+      "metrics": {
+        "正向": "Forward",
+        "反向": "Reverse"
+      }
+    },
+    "1.15": {
+      "title": "Distance bands",
+      "goal": "Compare correlations by separation.",
+      "steps": "Group unordered pairs by great-circle distance between bounding-box centers at 200 km and 400 km.",
+      "limit": "The last band has no upper bound. Selecting a band highlights neighbors of the first row.",
+      "metrics": {
+        "对数": "Pairs",
+        "相关": "Correlation"
+      }
+    },
+    "1.16": {
+      "title": "Local Moran’s I",
+      "goal": "Identify significant local groups.",
+      "steps": "Repeat Chapter 13 at alpha 0.05. Count clusters and click an area on the significance map.",
+      "limit": "Check linked selections.",
+      "metrics": {
+        "不显著、高高、低低": "Nonsignificant / HH / LL",
+        "选区": "Selection"
+      }
+    },
+    "1.17": {
+      "title": "Local Geary",
+      "goal": "Measure local squared differences.",
+      "steps": "Standardize Litercy. For 01, 02 and 75 average the squared differences from Queen neighbors.",
+      "limit": "This exercise reports local statistics only.",
+      "metrics": {
+        "局部 Geary": "Local Geary"
+      }
+    },
+    "1.18": {
+      "title": "Local bivariate association",
+      "goal": "Compute a local cross-product.",
+      "steps": "For 01, 02 and 75 multiply standardized Litercy by the Queen lag of standardized Crm_prs.",
+      "limit": "Use the Chapter 14 standardization.",
+      "metrics": {
+        "局部乘积": "Local product"
+      }
+    },
+    "1.19": {
+      "title": "Local join counts",
+      "goal": "Locate matching high values.",
+      "steps": "Code Litercy at least 54 as one. Count Queen joins between ones.",
+      "limit": "Count each undirected pair once. This example omits randomization.",
+      "metrics": {
+        "无向边": "Undirected edges",
+        "最大值": "Maximum",
+        "CODE_DE": "CODE_DE"
+      }
+    },
+    "1.20": {
+      "title": "Density cores and noise",
+      "goal": "Separate dense clusters and unassigned points.",
+      "steps": "Use planar x and y with radius 0.16 and minimum four including self.",
+      "limit": "DBSCAN* groups cores only. Spirals uses simulated coordinates.",
+      "metrics": {
+        "核心点": "Cores",
+        "分组人数": "Cluster sizes",
+        "未分组": "Unassigned"
+      }
+    },
+    "1.21": {
+      "title": "Limits of inference",
+      "goal": "Compare unadjusted and corrected decisions.",
+      "steps": "Apply Bonferroni to 85 local pseudo p values. In Inference Settings compare 999 and 9999 permutations and the FDR cutoff.",
+      "limit": "A cutoff below permutation resolution limits inference.",
+      "metrics": {
+        "原始": "Raw",
+        "校正后": "Adjusted",
+        "最小可达 p": "Minimum attainable p"
+      }
+    },
+    "2.01": {
+      "title": "Cluster data and scale",
+      "goal": "Compare measurements in different units.",
+      "steps": "Compute mean and sample standard deviation for unemprt and lt_high across 77 communities.",
+      "limit": "Check the sum of squares after standardization.",
+      "metrics": {
+        "均值": "Means",
+        "标准差": "Standard deviations",
+        "总平方和": "Total sum of squares"
+      }
+    },
+    "2.02": {
+      "title": "Principal components",
+      "goal": "Find explained variance.",
+      "steps": "Standardize the two fields and compute the eigenvalues of their correlation matrix.",
+      "limit": "Map the first two scores.",
+      "metrics": {
+        "特征值": "Eigenvalues",
+        "第一主成分占比": "PC1 fraction"
+      }
+    },
+    "2.03": {
+      "title": "Classical MDS",
+      "goal": "Recover distances from coordinates.",
+      "steps": "Double-center squared Euclidean distances to form the Gram matrix. Inspect trace and first-pair distance.",
+      "limit": "Use standardized attributes and classical MDS.",
+      "metrics": {
+        "迹": "Trace",
+        "前两行距离": "First pair distance",
+        "重构误差低于 1e-10": "Error below 1e-10"
+      }
+    },
+    "2.04": {
+      "title": "Neighbor probabilities and t-SNE",
+      "goal": "Explore the effect of bandwidth.",
+      "steps": "For DOUGLAS exclude itself and compare Gaussian bandwidths 0.5 and 1. Try t-SNE with perplexity 10, learning rate 12 and seed 42.",
+      "limit": "Compare neighbor retention across runs.",
+      "metrics": {
+        "困惑度": "Perplexity"
+      }
+    },
+    "2.05": {
+      "title": "Ward hierarchical clustering",
+      "goal": "Read a three-group solution.",
+      "steps": "In Clusters → Hierarchical choose unemprt and lt_high, Ward and three groups. Run and click group one.",
+      "limit": "Inspect membership and within-group fit on the map.",
+      "metrics": {
+        "各组人数": "Group sizes",
+        "组内平方和": "Within sum of squares",
+        "首组人数": "First group"
+      }
+    },
+    "2.06": {
+      "title": "K Means",
+      "goal": "Partition standardized observations.",
+      "steps": "Use unemprt and lt_high, three groups, seed 12345 and 150 starts. Brush the first group.",
+      "limit": "Compare with Ward.",
+      "metrics": {
+        "各组人数": "Group sizes",
+        "组内平方和": "Within sum of squares",
+        "首组人数": "First group"
+      }
+    },
+    "2.07": {
+      "title": "Cluster medoids",
+      "goal": "Locate representatives of fixed groups.",
+      "steps": "Within each Chapter 6 group minimize total Euclidean distance. Compare BUILD and FastPAM for three groups, then Manhattan with four.",
+      "limit": "The basic exercise keeps memberships fixed.",
+      "metrics": {
+        "代表行": "Medoid rows"
+      }
+    },
+    "2.08": {
+      "title": "Graph cuts and spectral clustering",
+      "goal": "Evaluate the Chapter 6 partition.",
+      "steps": "Count Queen edges between groups and sum cuts divided by group degrees. Compare spectral K8 with three groups and Gaussian sigma 0.75 with four.",
+      "limit": "Use seed 2026 for the Gaussian comparison.",
+      "metrics": {
+        "切边": "Cut edges",
+        "Ncut": "Ncut"
+      }
+    },
+    "2.09": {
+      "title": "Spatial connectivity",
+      "goal": "Identify disconnected groups.",
+      "steps": "Restrict Queen edges to each Chapter 6 group. Count components and find the largest.",
+      "limit": "Keep the original labels.",
+      "metrics": {
+        "连通块": "Components",
+        "最大块": "Largest component"
+      }
+    },
+    "2.10": {
+      "title": "Constrained hierarchical clustering",
+      "goal": "Merge spatial neighbors.",
+      "steps": "Weight Queen edges by absolute medinc differences. Merge adjacent groups by single linkage until three remain.",
+      "limit": "Check memberships and cut edges.",
+      "metrics": {
+        "组人数": "Group sizes",
+        "切边": "Cut edges"
+      }
+    },
+    "2.11": {
+      "title": "Boundary moves and AZP",
+      "goal": "Evaluate a move without disconnecting regions.",
+      "steps": "From Chapter 10 inspect boundary moves that preserve connectivity. Try AZP with four Queen regions and AZP-Tabu with six, seed 77 and four reruns.",
+      "limit": "Compare with max-p using a minimum of six communities. Summed medians are illustrative constraints.",
+      "metrics": {
+        "可行移动": "Feasible moves",
+        "最佳行": "Best row",
+        "平方和降幅": "Reduction in sum of squares"
+      }
+    },
+    "2.12": {
+      "title": "Partition agreement",
+      "goal": "Compare Ward and K Means.",
+      "steps": "For every unordered community pair compare co-membership in Chapters 5 and 6. Compute Rand and adjusted Rand.",
+      "limit": "Labels need not share the same numbering.",
+      "metrics": {
+        "分歧对": "Disagreeing pairs",
+        "Rand": "Rand",
+        "ARI": "ARI"
+      }
+    }
+  },
+  "strings": {
+    "桌面与 Web 界面": "Desktop and Web",
+    "计算内核": "Computation",
+    "课堂扩展实验": "Extension lab",
+    "浏览器未能保存自评进度。当前页面关闭后，新的标记会丢失。": "Progress cannot be stored. New marks last only until you close this page.",
+    "✓ 已完成": "✓ Completed",
+    "标记完成": "Mark complete",
+    "自评完成 ": "Completed ",
+    " 章": " chapters",
+    "本卷找到 ": "Found ",
+    "没有匹配的章节": "No matching chapters",
+    "教材案例　·　": "Textbook exercise · ",
+    "相关教材　": "Related sections ",
+    "展开核对结果": "Check your result",
+    "收起核对结果": "Hide result",
+    "教材原文　·　按编号打开网页": "Open a textbook section",
+    "有对应案例 · ": "Related exercise · ",
+    "本轮未单列验收": "No separate verification",
+    "带下划线的编号有自动验收案例。每个案例仅覆盖特定的步骤和参数。": "Underlined sections have automated checks for specific steps and parameters.",
+    "请使用支持 gzip 解压的新版浏览器。": "Use a browser with gzip decompression support.",
+    "练习文件长度不符。": "Unexpected file length.",
+    "练习文件不完整。": "Incomplete practice file.",
+    "请使用本地文件、localhost 或 HTTPS 访问以验证数据。": "Open locally, on localhost or over HTTPS for verification.",
+    "数据校验失败，请重新获取练习页。": "Verification failed. Obtain a fresh copy of the guide.",
+    "正在校验 ": "Checking ",
+    "下载 ": "Download ",
+    "第 ": "Volume ",
+    " 卷 · 第 ": " · Chapter ",
+    "指标": "Measure",
+    "预期": "Expected",
+    "本次验收": "Observed",
+    "进阶实验 · 参数与原版 GeoDa 对照": "Advanced exercises and classic GeoDa results",
+    "比较邻域保留率和 KL 散度。Chicago 比较三组逐点坐标。CountyPanel 的短跑用于核对初始轨迹，500 轮后应比较邻域，布局和按轴选择可能不同。": "Compare neighborhood retention and KL divergence. Chicago includes three coordinate checks. Use early CountyPanel frames for trajectories and neighborhoods at step 500. Layouts and axis selections may differ.",
+    "Places · Mutual K-NN 32 的分组一致。原版迭代求解遗漏一个零特征向量，嵌入平方和与完整特征分解不同。": "Places with mutual K32 gives the same groups. The classic solver omits one zero eigenvector, changing the embedding sum of squares.",
+    "999 次置换的分辨率不足。首组高亮取第一个非空组，未必是 FDR 显著组。": "999 permutations have limited resolution. The first nonempty group may fall outside the FDR selection.",
+    "以下显示 Ashe 县的数值，自动验收会检查全部 100 个县。": "Values below show Ashe County. The automated check covers all 100 counties.",
+    "组内观测数按组大小从大到小排列，自动验收同时核对每个地区的分组。": "Group sizes are sorted from largest to smallest. Automated checks also compare individual assignments.",
+    "　·　首组高亮 ": " · First group ",
+    " 行": " rows",
+    "记录来自本地自动验收。数值按各练习的误差范围核对。": "Local results use exercise-specific tolerances.",
+    "预期值用于课堂核对。核对时请先确认示例数据、选中行和参数。": "Check the data, selected rows and parameters before comparing expected values.",
+    "课堂练习": "Exercises",
+    "空间数据探索与聚类 · 33 章": "Spatial exploration and clustering · 33 chapters",
+    "两卷自评进度": "Progress across both volumes",
+    "教材分卷": "Volumes",
+    "第一卷": "Volume 1",
+    "第二卷": "Volume 2",
+    "搜索本卷题目、数据或方法": "Search topics, data or methods",
+    "搜索本卷": "Search volume",
+    "按验证范围筛选": "Filter by scope",
+    "全部验证范围": "All scopes",
+    "自评进度保存在当前浏览器，点击可撤销": "Saved in this browser. Click again to undo.",
+    "基础练习 · ": "Basic exercise · ",
+    "查看核对结果": "Check results",
+    "配套练习数据": "Practice data",
+    "← 上一章": "← Previous",
+    "阅读教材 ↗": "Read textbook ↗",
+    "下一章 →": "Next →",
+    "显著": "significant",
+    "行": "rows",
+    "近邻保留率": "neighbor retention",
+    "组内平方和": "within sum of squares",
+    "总相异度": "total dissimilarity",
+    "切边": "cut edges",
+    "嵌入平方和": "embedding sum of squares"
+  }
+}

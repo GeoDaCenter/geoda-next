@@ -8,6 +8,7 @@ import React,{useState,useEffect,useRef,useMemo} from 'react';
 import {useBrush} from './Brush.jsx';
 import {inside} from './rectangle.mjs';
 import {useWindowBase} from './WindowBase.jsx';
+import {MapCategoryDialog} from './Category18.jsx';
 import {Cartogram60} from './Cartogram60.jsx';
 import {cutoffFrame,displayValue,movieFrame,manualFrame,nextFrame} from './statmaps19.mjs';
 import {coLegend,schemes} from './colocation.cjs';
@@ -22,6 +23,7 @@ import {Choices,Compare34,types73} from './Compare34.jsx';
 const format=x=>x==null?'No data':displayValue(x).toLocaleString('en-US',{maximumFractionDigits:6});
 
 export function Panel({title,layout,style,keys,links,selected,values,compare,bars,method,sharedColors,tools,settingsButton,backdrop,legendOrder,changeOrder,navigation}){
+  const t=tools?.t??(name=>name);
   const {locations,areas,radius}=layout;
   const {classes,legend}=style;
   const compact=compactLegend(legend);
@@ -31,7 +33,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   const [colors,paint]=sharedColors||localColors;
   const [hover,inspect]=useState(null);
   const {bind,overlay}=useBrush(layout,
-    box=>locations.flatMap((p,i)=>inside(box,p)?[i]:[]),links,
+    box=>locations.flatMap((p,i)=>inside(box,p,links.shape)?[i]:[]),links,
     (_,slot)=>slot==null?[]:[+slot]);
   const n=legend.map(()=>0);
   selected.forEach(i=>n[classes[i]]++);
@@ -60,13 +62,13 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   return <WindowFrame className="stat-panel" heading={title+(method&&method!=='themeless'?' · '+(variableClasses.includes(method)?
     types73[method].replace(/5$/,String(style.breaks.length+1)):types73[method]||method.slice(7)):'')}
     shortcuts={<>
-      {hover!=null&&<small className="map-hover">{typeof hover==='string'?hover:keys[hover]+' · '+(values?format(values[hover]):legend[classes[hover]].label)}</small>}
+      {!style.cartogram&&hover!=null&&<small className="map-hover">{typeof hover==='string'?hover:keys[hover]+' · '+(values?format(values[hover]):legend[classes[hover]].label)}</small>}
       {backdrop?.controls}{settingsButton}
     </>}
-    pages={tools?.pages} locked={tools?.busy} actions={<>
+    pageLabel={tools?.t} pages={tools?.pages} locked={tools?.busy} actions={<>
       {tools?.actions}
-      <button disabled={!selected.size} onClick={()=>links.onSelect([],'replace')}>Clear Selection</button>
-      <button onClick={()=>links.onSelect(keys.map((_,i)=>i).filter(i=>!selected.has(i)),'replace')}>Invert Selection</button>
+      <button disabled={!selected.size} onClick={()=>links.onSelect([],'replace')}>{t('Clear Selection')}</button>
+      <button onClick={()=>links.onSelect(keys.map((_,i)=>i).filter(i=>!selected.has(i)),'replace')}>{t('Invert Selection')}</button>
     </>}>
     {editing!=null&&legendTheme&&<LegendOptions independent index={editing} theme={legendTheme} compact={compact}
       apply={next=>{
@@ -74,7 +76,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
         paint(colors?{...colors}:{});
         tools.changeAppearance(appearance);
       }} close={()=>setEditing(null)}/>}
-    {bars?<ClassBars {...{title,style,method,links,selected,keys,inspect}}/>:<svg style={visual?{background:visual.map_background}:undefined} data-panel={title} viewBox="0 0 620 500" aria-label={title} {...bind} {...navigation}>
+    {bars?<ClassBars {...{title,style,method,links,selected,keys,inspect}}/>:<svg data-panel={title} viewBox="0 0 620 500" aria-label={title} {...bind} {...navigation} style={{background:visual?.map_background,...bind.style,...navigation?.style}}>
       {backdrop?.underlay}
       {locations.map(([cx,cy],i)=>{
         const hit=selected.has(i),props={'data-slot':i,fillOpacity:backdrop?.opacity,opacity:selected.size&&!hit?.28:1,'data-selected':hit,'data-class':classes[i],
@@ -98,7 +100,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
         <button type="button" style={visual&&!n[i]?{background:'transparent',color:ink(visual.background)}:undefined} data-co-key={legend[i].key} data-bin={i} data-count={legend[i].count} data-active={n[i]}
           title={legend[i].label} disabled={!legend[i].count}
           onClick={e=>click.select(e,()=>links.onSelect(classes.flatMap((c,index)=>c===i?[index]:[]),e.shiftKey?'add':'replace'))}>
-          <span>{style.unique||style.editCo||method==='unique'||method?.startsWith('custom:')?legend[i].label:
+          <span>{style.unique||style.editCo||style.method?.startsWith('custom:')||method==='unique'||method?.startsWith('custom:')?legend[i].label:
             legendLabel(legendTheme??{},legend[i].label,compact,visual)}</span><b>{n[i]?n[i]+'/':''}{legend[i].count}</b>
         </button>
         {!compare&&<><button disabled={!j} aria-label="Move category up" onClick={()=>swap(i,order[j-1])}>↑</button>
@@ -106,6 +108,10 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
       </div>)}
     </div>
     </Dock>
+    {style.cartogram&&tools?.status&&<footer className="cart-status">
+      {selected.size.toLocaleString()} / {keys.length.toLocaleString()} {t('selected')}
+      {Number.isInteger(hover)&&<> · #{hover+1} ({format(values[hover])}, {format(style.values[hover])})</>}
+    </footer>}
   </WindowFrame>;
 }
 
@@ -283,6 +289,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   }
   const [legendPosition,placeLegend]=useState(opts?.legendPosition??null);
   const [legendOrder,setLegendOrder]=useState(opts?.legendOrder);
+  const [creating,create]=useState(false);
   const [savingCodes,saveCodes]=useState(false);
   const [categories,setCategories]=useState(opts?.k??state.facet?.k??5);
   const k=single&&variableClasses.includes(style)?categories:undefined;
@@ -398,6 +405,10 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
         {t.children.map(({id,label,facet})=><button key={id} data-change={id}
           onClick={()=>classify(facet.method,facet.k)}>{label}</button>)}</details>:
         <button key={t.id} onClick={()=>classify(t.facet.method)}>{t.label}</button>)}
+      <details><summary>Custom Breaks</summary>
+        <button onClick={()=>create(true)}>Create New Custom…</button>
+        {profiles?.map(p=><button key={p.title} onClick={()=>classify('custom:'+p.title)}>{p.title}</button>)}
+      </details>
       <button onClick={()=>edit('[aria-label="Map type"]')}>Map settings…</button>
     </details>}
     {single&&<button disabled={!codes} onClick={()=>saveCodes(true)}>Save Categories…</button>}
@@ -414,12 +425,16 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   </>};
   return <div className="stat-view" data-compact={compact} data-study={kind} data-count={selected.size} data-revision={state.rev}>
     <style>{css}</style>
+    {creating&&data&&<MapCategoryDialog {...{state,query,owner,send,data}} field={x[0]} method={style} target="Map"
+      close={()=>create(false)} onStore={(definition,field)=>{
+        create(false);select(0,field);classify('custom:'+definition.title);
+      }}/>}
     {savingCodes&&codes&&<SaveCodes close={()=>saveCodes(false)} save={field=>query({model:'save_map_classes',
       keys:meta.keys,fields:[{field,values:codes}]})}/>}
     {backdrop.connection&&<div className="stat-connect">{backdrop.connection}</div>}
     <section data-map-breaks={data&&(compare||single)?JSON.stringify(panels.map(p=>p.breaks)):undefined}>{choosing?<form className="map-fields" onSubmit={e=>{e.preventDefault();setChoosing(false)}}>
       <h2>Variable Settings</h2>
-      <strong>{types.find(t=>t.id==='map-'+style)?.label}{k?' · '+k:''}</strong>
+      <strong>{style.startsWith('custom:')?style.slice(7):types.find(t=>t.id==='map-'+style)?.label}{k?' · '+k:''}</strong>
       <label htmlFor="map145-variable">First Variable (X)</label>
       <select id="map145-variable" aria-label="Map variable" size={12} autoFocus value={x[0]} onChange={e=>select(0,e.target.value)}
         onDoubleClick={()=>setChoosing(false)}>{columns.map(field=><option key={field}>{field}</option>)}</select>

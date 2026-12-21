@@ -5,9 +5,9 @@ const styles={themeless:'Themeless',box15:'Box Map · 1.5',box30:'Box Map · 3.0
   geoquantile:'Quantile Map',geoequal:'Equal Intervals',geojenks:'Natural Breaks'};
 
 function cartOptions(options){
-  const {style='box15',k=5,cartIterations=100,linkedMap=false,showSettings=false,
+  const {status=true,shape='rectangle',style='box15',k=5,cartIterations=100,linkedMap=false,showSettings=false,
     cartOrder=[],cartColors=[],cartCamera=[.5,.5,1]}=options;
-  if(!Object.hasOwn(styles,style)||typeof style!=='string'||!Number.isInteger(k)||k<2||k>10||
+  if(typeof status!=='boolean'||!['rectangle','circle','line'].includes(shape)||typeof style!=='string'||(!Object.hasOwn(styles,style)&&!/^custom:.{1,128}$/.test(style))||!Number.isInteger(k)||k<2||k>10||
     !Number.isSafeInteger(cartIterations)||cartIterations<1||cartIterations>4294967295||
     typeof linkedMap!=='boolean'||typeof showSettings!=='boolean'||
     !Array.isArray(cartCamera)||cartCamera.length!==3||!cartCamera.every(Number.isFinite)||
@@ -16,9 +16,15 @@ function cartOptions(options){
     !cartOrder.every(i=>Number.isInteger(i)&&i>=0&&i<cartOrder.length)||
     !Array.isArray(cartColors)||cartColors.length>66||
     !cartColors.every(c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c)))return null;
-  return {style,k,cartIterations,cartCamera:cartCamera.slice(),linkedMap,showSettings,cartOrder:cartOrder.slice(),cartColors:cartColors.slice()};
+  return {style,k,shape,status,cartIterations,cartCamera:cartCamera.slice(),linkedMap,showSettings,cartOrder:cartOrder.slice(),cartColors:cartColors.slice()};
 }
 function automaticCartogram(n,iterations){
   return n>=2&&n<=1000&&iterations<=20000&&iterations*n*n<=500000000;
 }
-module.exports={cartOptions,styles,automaticCartogram};
+function cartStyle({style,k},profiles=[]){
+  if(!style.startsWith('custom:'))return {style,k};
+  const profile=profiles.find(p=>'custom:'+p.title===style);
+  if(!profile)throw Error('Unknown custom classification. Choose a saved scheme or another map type.');
+  return {style,k:profile.colors.length,profile};
+}
+module.exports={cartStyle,cartOptions,styles,automaticCartogram};
