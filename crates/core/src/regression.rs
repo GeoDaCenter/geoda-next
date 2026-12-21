@@ -393,25 +393,31 @@ fn spatial_solver(
             "Dense FULL and ORD are limited to 512 rows. Select LU for larger samples".into(),
         );
     }
-    if control.method == Method::Ord && w.numeric.is_some() {
-        return Err("ORD requires binary support. Use FULL or LU for numeric weights".into());
-    }
     let general = general_ml::required(unit_graph);
-    if general
-        && (blocks.is_some()
-            || unit_graph.keys.len() > 512
-            || matches!(control.method, Method::Lu | Method::Ord))
-    {
-        return Err(
-            "Directed or unstandardized ML requires FULL with at most 512 observations".into(),
-        );
+    if general && (blocks.is_some() || unit_graph.keys.len() > 512) {
+        return Err("Directed or unstandardized ML requires at most 512 observations".into());
     }
-    let exact = control.method == Method::Lu
+    let exact = !general && control.method == Method::Lu
         || ((blocks.is_some() || w.numeric.is_some()) && unit_graph.keys.len() > 512);
     let plan = exact.then(|| lu::Plan::new(unit_graph)).transpose()?;
-    let dense = (!general && !exact && unit_graph.keys.len() <= 512)
-        .then(|| Spectrum::new(symmetric(unit_graph)));
-    let eigen = if control.method == Method::Ord {
+    // spreg ORD uses binary degrees even for nonuniform links. eigvalsh
+    // reads the lower triangle, but information uses the full similar matrix.
+    let ord_numeric = control.method == Method::Ord && !general && unit_graph.numeric.is_some();
+    let dense = (!general && !exact && unit_graph.keys.len() <= 512).then(|| {
+        let mut a = symmetric(unit_graph);
+        if ord_numeric {
+            for (i, row) in unit_graph.neighbors.iter().enumerate() {
+                for &j in row.iter().filter(|&&j| j < i) {
+                    let v = unit_graph.weight(i, j)
+                        * (row.len() as f64 / unit_graph.neighbors[j].len() as f64).sqrt();
+                    a[i][j] = v;
+                    a[j][i] = v;
+                }
+            }
+        }
+        Spectrum::new(a)
+    });
+    let eigen = if control.method == Method::Ord && !general {
         Some(dense.as_ref().unwrap().eigenvalues())
     } else {
         None
@@ -476,43 +482,44 @@ fn spatial_solver(
     };
     // Profile likelihood for the error model can have multiple stationary
     // points. Compare bracketed maxima with both ends of the search interval.
-    let (r, loglik) = if let Some(eps) = control.epsilon.or(general.then_some(1e-7)) {
-        if blocks.is_some() && sar {
-            ml_options::bounded_interval(&profile, eps, -0.99, 0.99)?
+    let (r, loglik) =
+        if let Some(eps) = control.epsilon.or((general || ord_numeric).then_some(1e-7)) {
+            if blocks.is_some() && sar {
+                ml_options::bounded_interval(&profile, eps, -0.99, 0.99)?
+            } else {
+                ml_options::bounded(&profile, eps)?
+            }
         } else {
-            ml_options::bounded(&profile, eps)?
-        }
-    } else {
-        let edge = 1. - 1e-7;
-        let mut a = -edge;
-        let (left, mut sa) = profile(a)?;
-        let mut best = (left.max(profile(edge)?.0), None);
-        for i in 1..=64 {
-            let b = edge * (i as f64 / 32. - 1.);
-            let (_, sb) = profile(b)?;
-            if sa >= 0. && sb <= 0. {
-                let (mut lo, mut hi) = (a, b);
-                for _ in 0..44 {
-                    let mid = (lo + hi) / 2.;
-                    if profile(mid)?.1 > 0. {
-                        lo = mid;
-                    } else {
-                        hi = mid;
+            let edge = 1. - 1e-7;
+            let mut a = -edge;
+            let (left, mut sa) = profile(a)?;
+            let mut best = (left.max(profile(edge)?.0), None);
+            for i in 1..=64 {
+                let b = edge * (i as f64 / 32. - 1.);
+                let (_, sb) = profile(b)?;
+                if sa >= 0. && sb <= 0. {
+                    let (mut lo, mut hi) = (a, b);
+                    for _ in 0..44 {
+                        let mid = (lo + hi) / 2.;
+                        if profile(mid)?.1 > 0. {
+                            lo = mid;
+                        } else {
+                            hi = mid;
+                        }
+                    }
+                    let r = (lo + hi) / 2.;
+                    let ll = profile(r)?.0;
+                    if ll > best.0 {
+                        best = (ll, Some(r));
                     }
                 }
-                let r = (lo + hi) / 2.;
-                let ll = profile(r)?.0;
-                if ll > best.0 {
-                    best = (ll, Some(r));
-                }
+                a = b;
+                sa = sb;
             }
-            a = b;
-            sa = sb;
-        }
-        let (loglik, optimum) = best;
-        let r = optimum.ok_or("No interior spatial likelihood maximum in (-1, 1)")?;
-        (r, loglik)
-    };
+            let (loglik, optimum) = best;
+            let r = optimum.ok_or("No interior spatial likelihood maximum in (-1, 1)")?;
+            (r, loglik)
+        };
     let z = filter(r);
     let mut fit = if general {
         general_ml::fit(&z, &minus(y, r, &wy))?
@@ -556,7 +563,11 @@ fn spatial_solver(
         let mut info = -2. * trace * trace / h.len() as f64;
         for (i, row) in h.iter().enumerate() {
             for (j, a) in row.iter().enumerate() {
-                info += if eigen.is_some() {
+                info += if ord_numeric {
+                    let ratio =
+                        unit_graph.neighbors[i].len() as f64 / unit_graph.neighbors[j].len() as f64;
+                    a * (h[j][i] + ratio * a)
+                } else if eigen.is_some() {
                     2. * a * h[j][i]
                 } else {
                     a * (a + h[j][i])
@@ -585,7 +596,18 @@ fn spatial_solver(
         )
     };
     if general || matches!(control.method, Method::Full | Method::Ord) {
-        solver["method"] = json!(if eigen.is_some() { "ORD" } else { "FULL" })
+        solver["method"] = json!(if eigen.is_some() {
+            "ORD"
+        } else if general && control.method != Method::Full {
+            "Pivoted LU"
+        } else {
+            "FULL"
+        });
+        if general && control.method == Method::Ord {
+            solver["requested"] = json!("ORD");
+            solver["note"] =
+                json!("Directed spectrum evaluated via the equivalent log absolute determinant");
+        }
     }
     let mut explicit = None;
     if let Some(eps) = control.epsilon {
@@ -730,9 +752,14 @@ fn heteroskedasticity(x: &[Vec<f64>], f: &Fit, ols: bool, out: &mut Vec<Value>) 
         }
     }
 }
-fn dependence(w: &Weights, y: &[f64], f: &Fit, fitted: &[f64], out: &mut Vec<Value>) {
-    dependence_moments(w, y, f, fitted, out, w.numeric.is_some())
+fn jarque_bera(u: &[f64], sigma: f64) -> Value {
+    let nf = u.len() as f64;
+    let skew = u.iter().map(|a| (a / sigma).powi(3)).sum::<f64>() / nf;
+    let kurt = u.iter().map(|a| (a / sigma).powi(4)).sum::<f64>() / nf;
+    let jb = nf * (skew.powi(2) / 6. + (kurt - 3.).powi(2) / 24.);
+    test("jb", "Jarque-Bera", 2, jb)
 }
+
 fn dependence_moments(
     w: &Weights,
     y: &[f64],
@@ -781,8 +808,14 @@ fn dependence_moments(
         .sum();
     let variance = (t + 2. * tr2 - b - 2. * trace * trace / df) / (df * (df + 2.));
     if variance > 1e-15 {
-        let value = err / n as f64;
-        let z = (value + trace / df) / variance.sqrt();
+        // LM statistics and standardized moments below use e'We / e'e.
+        // Only the reported I needs the additional n / S0 normalization.
+        let s0 = w
+            .numeric
+            .as_ref()
+            .map_or(n as f64, |m| m.entries().map(|(_, _, v)| v).sum::<f64>());
+        let value = err / s0;
+        let z = (err / n as f64 + trace / df) / variance.sqrt();
         out.push(json!({"id":"moran","name":"Moran’s I (error)","value":value,"df":null,"stat":z,"p":chi(z*z,1)}));
     }
     let mut projected = w.lag_vector(fitted);
@@ -948,7 +981,7 @@ fn estimate_design(
     x: &[String],
     columns: &[String],
 ) -> Result<Estimates, String> {
-    estimate_solver(prepared, model, y, x, columns, Controls::default())
+    estimate_solver(prepared, model, y, x, columns, Controls::default(), false)
 }
 fn estimate_solver(
     prepared: request::Prepared<'_>,
@@ -957,6 +990,7 @@ fn estimate_solver(
     x: &[String],
     columns: &[String],
     control: Controls,
+    symmetric_moran: bool,
 ) -> Result<Estimates, String> {
     let request::Prepared {
         weights,
@@ -1041,20 +1075,7 @@ fn estimate_solver(
         // GeoDa uses n−1 for small samples in the Jarque-Bera statistic.
         // Standardize before taking third and fourth powers to avoid overflow.
         let sigma = (base.sse / if n <= 30 { nf - 1. } else { nf }).sqrt();
-        let skew = base
-            .residual
-            .iter()
-            .map(|a| (a / sigma).powi(3))
-            .sum::<f64>()
-            / nf;
-        let kurt = base
-            .residual
-            .iter()
-            .map(|a| (a / sigma).powi(4))
-            .sum::<f64>()
-            / nf;
-        let jb = nf * (skew.powi(2) / 6. + (kurt - 3.).powi(2) / 24.);
-        diagnostics.push(test("jb", "Jarque-Bera", 2, jb));
+        diagnostics.push(jarque_bera(&base.residual, sigma));
         (
             base,
             ols_ll,
@@ -1066,7 +1087,14 @@ fn estimate_solver(
     heteroskedasticity(&design, &f, !ml, &mut diagnostics);
     if !ml {
         if let Some(w) = weights {
-            dependence(w, &outcome, &f, &fitted, &mut diagnostics);
+            dependence_moments(
+                w,
+                &outcome,
+                &f,
+                &fitted,
+                &mut diagnostics,
+                symmetric_moran || w.numeric.is_some(),
+            );
         }
     }
     if !se.iter().all(|s| s.is_finite() && *s > 0.)

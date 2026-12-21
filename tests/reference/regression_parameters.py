@@ -70,7 +70,7 @@ def verify_signatures(current, expected):
 
 
 def recipes():
-    for suite in ('phase2','gmm','phase5','extended','parity','simulation','controls','completion','expansion'):
+    for suite in ('phase2','gmm','phase5','extended','parity','simulation','controls','completion','expansion','defaults'):
         data=json.loads((HERE/f'spreg-{suite}.json').read_bytes())
         for sample,group in data.get('samples',{'':data}).items():
             for label,case in group['cases'].items():

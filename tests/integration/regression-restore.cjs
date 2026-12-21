@@ -42,6 +42,11 @@ for(const key of ['default_lag','default_gm_lag','default_tsls','default_error',
     'joint_tests','directed_lag','slx_original','wls','sdm_no_cfh','bfgs_eps'])specs[key]=expansion[key].spec;
 specs.powerList={...specs.default_lag,options:{regimes:'g',spat_impacts:['simple','power'],mtol:1e-6}};
 specs.savedSeparate={...specs.default_lag,options:{regimes:'g',regime_mode:'separate'}};
+for(const key of ['slopeNone','sdm','directed_lag_ORD','numeric_error_ORD','binary_error','island_lag_FULL','duplicate']){
+  specs['defaults_'+key]=require('../reference/spreg-defaults.json').cases[key].spec;
+}
+specs.probitLimit=require('../reference/spreg-controls.json').cases.probit.spec;
+specs.affinity=require('../reference/spreg-completion.json').cases.affinity.spec;
 const keys=Object.keys(specs);
 const views=[];
 for(let i=0;i<keys.length;i+=16){

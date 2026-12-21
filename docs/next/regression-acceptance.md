@@ -46,7 +46,7 @@ OPENBLAS_NUM_THREADS=1 python3 -B tests/reference/regression_acceptance.py \
 node tests/integration/regression-restore.cjs
 ```
 
-The Chrome test opens 36 saved model settings in the real dialog and
+The Chrome test opens 45 saved model settings in the real dialog and
 compares fresh Wasm fits with the native CLI. It also checks multi-method
 impact tables and runs a simulation from the dialog. Set CHROME to the executable
 path when needed. The [scale tests](regression-sparse.md) and full M5
@@ -55,11 +55,11 @@ the Rust library and sparse example on Windows, Linux and macOS.
 A local cross-build alone gives no evidence of a native runtime pass.
 
 The [acceptance script](../../tests/reference/regression_acceptance.py)
-requires 592 cases and 314,781 numerical comparisons. This includes 69 joint GMM
+requires 637 cases and 316,861 numerical comparisons. This includes 69 joint GMM
 configurations on the grid and nine direct [Guerry comparisons](../../tests/reference/regression_joint.py)
 with five named regions and 420 directed Queen links. It separately repeats nine classic cases
 using the exact sparse solver. The production host comparison checks all
-fields from 415 recipes. See [extensions](regression-extended.md) for
+fields from 460 recipes. See [extensions](regression-extended.md) for
 the special SUR error ML tolerance. The 529-unit triangular SUR case
 checks a slowly converging fit that needs more than 200 updates.
 
@@ -106,7 +106,7 @@ python3 -B tests/reference/regression_parameters.py --snapshot /tmp/candidate-si
 ```
 
 The CI host comparison uses `node tools/regression-hosts.cjs --frozen-only`
-for 395 self-contained recipes. The standard host run adds nine generated
+for 440 self-contained recipes. The standard host run adds nine generated
 stress tests. The full acceptance run adds another 11 large-grid recipes.
 
 ## Advanced option checks
@@ -227,6 +227,43 @@ the mappings in the acceptance script.
 | stge_kb | stge_kb | Search function | extended + parity |
 | stge_pre | stge_pre | Search function | extended + parity |
 
+## Phases 48–57
+
+The [defaults suite](../../tests/reference/regression_defaults.py) runs 45
+independent spreg cases with 2,080 numeric assertions. Rust also runs the
+[frozen cases](../../tests/reference/spreg-defaults.json) without Python.
+The original model tolerances still apply.
+
+- **48**. OLS reports (n/S₀) e′We/e′e. Scaling W leaves this value
+  unchanged. The ordinary GeoDa report keeps its classic null moments.
+  Explicit `moran: true` uses the symmetric Cliff–Ord moments for spreg.
+- **49**. A shared OLS slope or intercept defaults to group-specific
+  variance estimates. An explicit `regime_err_sep` wins. Reading v1 or v2
+  settings restores pooled variance for older shared layouts that omitted it.
+- **50–51**. ML and IV lag models, their joint fits and ML lag panels
+  default to simple impacts. Select `spat_impacts: "none"` to omit them.
+  GM Lag includes AK by default without HAC. First-order joint Durbin
+  tests use the full covariance across varying X, WX and a shared ρ.
+  TSLS accepts `nonspat_diag` for the classical DWH test. Joint OLS
+  includes Jarque–Bera when nonspatial diagnostics are requested.
+- **52**. With weights, PooledOLS defaults to LMJ, LM1 and LM2. PanelRE
+  defaults to conditional spatial error and Hausman. Pooled spatial
+  error models default to conditional RE. Explicit BSK lists select tests.
+- **53–54**. See the weights section and WLS settings below. Singular
+  WLS uses the relative cutoff 1e-15 on X′WX and retains the original
+  n − k variance denominator for comparison with BaseWLS.
+- **55**. A fresh retired RE fit exports `legacy_state`. For a historical
+  Python fit, run `verified_recipe` from [spreg_archive.py](../../tools/spreg_archive.py)
+  in its original environment. Pass the fitted object, original unit W,
+  long-panel study spec and GeoJSON path. The helper runs Rust and checks
+  coefficients, covariance and log likelihood before returning a recipe.
+  This optional migration step requires the original spectral orientation.
+  Independent fits can still differ as described below.
+- **56**. NumPy simulation uses a two-column SVD factor for bivnormal.
+  Project tests cover Probit iteration limits and symmetric SKATER affinities.
+- **57**. The reference run checks live GeoDa and spreg. Project tests
+  also check 416 settings through JSON and 45 in Chrome. See the commands above.
+
 ## Phases 37–47
 
 The [expansion suite](../../tests/reference/regression_expansion.py) contributes
@@ -243,7 +280,7 @@ additional combinations and presentation options outside these checks.
   independent fits explicitly, set `regime_mode` to `separate` without
   additional joint layout flags. `joint` selects shared estimation.
   TSLS regimes use n − k by default. Joint GM Lag defaults to White.
-- Version 2 project recipes preserve these choices. The reader restores
+- Version 3 project recipes preserve these choices. The reader restores
   version 1 shorthand as separate fits. Existing explicit slope and intercept
   selections keep their meaning. Archived inputs include CSR values,
   weight scale, impact lists, BSK selection, diagnostic flags and NSLX steps.
@@ -253,11 +290,12 @@ additional combinations and presentation options outside these checks.
 - `panel_pool` supports `robust: "white"`. ML FE, ML RE and pooled ML
   error accept `epsilon`. Pooled ML error accepts an explicit method.
 - Use `model: "wls"`, `weights: "none"` and `options.observation_weights`
-  containing a column name or a nonnegative vector. Weighted QR requires
-  a full-rank design with enough positive weights. The SSE is weighted.
+  containing a column name or a nonnegative vector. Weighted QR handles full rank. A singular design uses a Moore–Penrose
+  solution and omits individual t tests. The SSE is weighted.
   Fitted values and residuals use the original response units.
-- GM Lag accepts `hard_bound`. An explicit false allows an unstable
-  coefficient with a warning and unavailable reduced-form predictions.
+- GM Lag defaults to `hard_bound: false`. An unstable fit retains structural
+  estimates and warns that reduced predictions and impacts are unavailable.
+  Use `hard_bound: true` to reject such a fit.
   SDM accepts `spat_diag: false` to omit the common factor test.
 - `diagnostics` accepts `options.estimator` and selected `tests`. Standalone
   `ak_test` takes column-major `z`, `residuals` and the inverse projected
@@ -303,14 +341,19 @@ in each row. A sample CSR with three rows is shown below.
 {"indptr":[0,2,3,4],"indices":[1,2,0,0],"data":[1,5,1,5]}
 ```
 
-Regression excludes zero entries, rejects negative links, self-links and
-isolates, and standardizes rows by default. Set top-level
+Regression excludes zero entries, rejects negative links and self-links,
+and standardizes rows by default. Explicit FULL, LU and ORD on plain ML
+lag or error can retain empty CSR rows as zero lags. Other regression
+paths keep their isolate checks. Set top-level
 `weights_transform` to `row`, `original` or `binary`. Original and binary
 scale are available for cross-sectional OLS, SLX, TSLS, ML lag/error,
-SDM, SDEM, GM Lag and GM SDM without regimes. The first row above becomes [1/6, 5/6]
+SDM, SDEM, GM Lag, GM SDM and GM Error. Only OLS and SLX accept these
+scales with regimes. The first row above becomes [1/6, 5/6]
 on columns 1 and 2. SLX and IV can use directional links. For directed ML choose
-`method: "FULL"` on at most 512 rows. The general path uses pivoted
-elimination and an unrestricted filtered intercept. Symmetric solvers
+FULL, LU or ORD on at most 512 rows. The general path uses pivoted
+elimination and an unrestricted filtered intercept. For directed ORD
+the log absolute determinant replaces the sum over complex eigenvalues.
+The solver records this substitution. Symmetric solvers
 require reciprocal links and a positive measure satisfying detailed balance.
 Within-period graphs must agree in both neighbors and normalized values.
 Separate spatial fits renormalize within each subset. SLX regimes construct
@@ -320,8 +363,9 @@ For lag, error, SDM and SDEM, the study options accept `method`
 of FULL, ORD or LU. Automatic selection preserves the classic solver.
 For reversible row-standardized weights FULL uses a symmetric similarity transform.
 ORD uses eigenvalues of the symmetric tridiagonal matrix. Both support
-up to 512 observations. Use FULL or LU for nonuniform weights, since
-the spreg ORD symmetrization assumes binary degrees. Explicit `epsilon`
+up to 512 observations. For reversible nonuniform weights, ORD matches
+spreg's binary degree scaling and lower-triangle eigenvalue convention.
+FULL and LU evaluate the determinant of the supplied matrix directly. Explicit `epsilon`
 between zero and one requests bounded likelihood optimization with an
 absolute tolerance. Lag prediction also uses that tolerance in the
 reduced-form expansion.

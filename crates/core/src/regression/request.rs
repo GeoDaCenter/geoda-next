@@ -43,12 +43,20 @@ pub(super) struct Prepared<'a> {
 }
 
 pub(super) fn validate(ds: &Dataset, w: &Weights, ml: bool) -> Result<(), String> {
+    validate_graph(ds, w, ml, false)
+}
+pub(super) fn validate_graph(
+    ds: &Dataset,
+    w: &Weights,
+    ml: bool,
+    allow_empty: bool,
+) -> Result<(), String> {
     let n = ds.keys.len();
     if w.keys != ds.keys || w.neighbors.len() != n {
         return Err("Spatial weights must match the current row keys and order".into());
     }
     for (i, row) in w.neighbors.iter().enumerate() {
-        if row.is_empty() {
+        if row.is_empty() && !allow_empty {
             return Err("Regression weights must have no isolated observations".into());
         }
         if row.windows(2).any(|p| p[0] >= p[1]) || row.iter().any(|&j| j >= n || i == j) {

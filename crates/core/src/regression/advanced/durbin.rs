@@ -2,9 +2,10 @@
 use super::*;
 
 pub(crate) fn handles(m: &str, o: &Value) -> bool {
-    (matches!(m, "lag" | "error") && (o.get("method").is_some() || o.get("epsilon").is_some()))
+    matches!(m, "lag" | "gm_lag")
+        || (m == "error" && (o.get("method").is_some() || o.get("epsilon").is_some()))
         || matches!(m, "sdm" | "sdem" | "gm_sdm" | "gns")
-        || (matches!(m, "lag" | "error" | "gm_lag") || gmm::supports(m))
+        || (m == "error" || gmm::supports(m))
             && ["slx_lags", "slx_vars", "spat_impacts", "mtol"]
                 .iter()
                 .any(|k| o.get(k).is_some())
@@ -42,7 +43,7 @@ pub(crate) fn fit(
             .transpose()?
             .unwrap_or(true)
     } else {
-        true
+        o.get("spat_diag").and_then(Value::as_bool).unwrap_or(true)
     };
     let method = o
         .remove("spat_impacts")
@@ -74,7 +75,13 @@ pub(crate) fn fit(
     }
     let mut result = if matches!(base, "lag" | "error") {
         let control = Controls::parse(o)?;
-        request::validate(ds, w, control.method != Method::Full)?;
+        let explicit = control.method != Method::Auto;
+        request::validate_graph(
+            ds,
+            w,
+            !explicit,
+            explicit && order == 0 && w.numeric.is_some(),
+        )?;
         let kind = Model::parse(base)?;
         let (data, names) = if order > 0 {
             let slx = serde_json::from_value(options).map_err(|e| e.to_string())?;
@@ -83,20 +90,19 @@ pub(crate) fn fit(
             if !o.is_empty() {
                 return Err("Unexpected ML options".into());
             }
+            let mut data = request::prepare(
+                ds,
+                &Request {
+                    weights: None,
+                    y,
+                    x,
+                    model: Model::Ols,
+                },
+            )?;
+            data.weights = Some(w);
+            data.links = w.neighbors.iter().map(Vec::len).sum();
             (
-                request::prepare(
-                    ds,
-                    &Request {
-                        weights,
-                        y,
-                        x,
-                        model: if control.method == Method::Full {
-                            Model::Ols
-                        } else {
-                            kind
-                        },
-                    },
-                )?,
+                data,
                 std::iter::once("CONSTANT".into())
                     .chain(x.iter().cloned())
                     .collect(),
@@ -106,7 +112,7 @@ pub(crate) fn fit(
             return Err("Insufficient spatial degrees of freedom".into());
         }
         let design = data.design.clone();
-        let fit = estimate_solver(data, kind, y, x, &names[1..], control)?;
+        let fit = estimate_solver(data, kind, y, x, &names[1..], control, false)?;
         let vm = ml_covariance(
             &design,
             w,
@@ -137,33 +143,13 @@ pub(crate) fn fit(
             let vm: Matrix =
                 serde_json::from_value(result["vm"].clone()).map_err(|e| e.to_string())?;
             let k = x.len();
-            let g: Vec<_> = (1..=k).map(|i| rho * beta[i] + beta[i + k]).collect();
-            let grad: Matrix = (1..=k)
-                .map(|i| {
-                    let mut v = vec![0.; vm.len()];
-                    v[i] = rho;
-                    v[i + k] = 1.;
-                    v[ix] = beta[i];
-                    v
-                })
-                .collect();
-            let a: Matrix = grad
-                .iter()
-                .map(|v| {
-                    let tmp = linear(&vm, v);
-                    grad.iter().map(|u| dot(u, &tmp)).collect()
-                })
-                .collect();
-            let stat = dot(&g, &linear(&inverse(a)?, &g));
-            if !stat.is_finite() || stat < 0. {
-                return Err("Invalid common factor variance".into());
-            }
-            result["diagnostics"].as_array_mut().unwrap().push(test(
-                "cfh",
-                "Common factor hypothesis",
-                k,
-                stat,
-            ));
+            common_factor(
+                &mut result,
+                &beta,
+                &vm,
+                ix,
+                &(1..=k).zip(k + 1..=2 * k).collect::<Vec<_>>(),
+            )?;
         }
         attach(
             &mut result,
@@ -180,6 +166,46 @@ pub(crate) fn fit(
         return Err("mtol requires power impacts".into());
     }
     Ok(result)
+}
+
+// Each row of the restriction Jacobian has only three nonzero entries.
+pub(super) fn common_factor(
+    result: &mut Value,
+    beta: &[f64],
+    vm: &Matrix,
+    ix: usize,
+    pairs: &[(usize, usize)],
+) -> Result<(), String> {
+    let rho = beta[ix];
+    let g: Vec<_> = pairs
+        .iter()
+        .map(|&(i, j)| rho * beta[i] + beta[j])
+        .collect();
+    let grad: Vec<_> = pairs
+        .iter()
+        .map(|&(i, j)| [(i, rho), (j, 1.), (ix, beta[i])])
+        .collect();
+    let a: Matrix = grad
+        .iter()
+        .map(|row| {
+            grad.iter()
+                .map(|col| {
+                    row.iter()
+                        .map(|&(i, x)| x * col.iter().map(|&(j, y)| vm[i][j] * y).sum::<f64>())
+                        .sum()
+                })
+                .collect()
+        })
+        .collect();
+    let stat = dot(&g, &linear(&inverse(a)?, &g));
+    if !stat.is_finite() || stat < 0. {
+        return Err("Invalid common factor variance".into());
+    }
+    result["diagnostics"]
+        .as_array_mut()
+        .ok_or("Missing diagnostics")?
+        .push(test("cfh", "Common factor hypothesis", pairs.len(), stat));
+    Ok(())
 }
 
 pub(in crate::regression) fn impacts(
@@ -328,13 +354,21 @@ pub(super) fn attach(
             if methods[..i].contains(m) {
                 return Err("Duplicate impact method".into());
             }
+            if !matches!(m.as_str(), "simple" | "power" | "full") {
+                return Err("Choose simple, full or power impacts".into());
+            }
+            // Soft-bound GM fits retain structural estimates only. Validate
+            // method names even when the multiplier is undefined.
+            if rho.abs() >= 1. {
+                continue;
+            }
             let v = impacts_tol(w, rho, beta, x, mask, order, m, tol.unwrap_or(1e-8))?;
             if i == 0 {
                 result["impacts"] = v.clone();
             }
             all[m] = v;
         }
-        if multi {
+        if multi && rho.abs() < 1. {
             result["impacts_by_method"] = all;
         }
     } else if tol.is_some() {

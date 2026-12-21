@@ -40,8 +40,14 @@ impl Search<'_> {
             let (name, opts) = match model {
                 "OLS" => ("ols", json!({"spat_diag":true})),
                 "SLX" => ("slx", json!({})),
-                "LAG" => ("gm_lag", json!({"w_lags":self.order,"spat_diag":true})),
-                "SDM" => ("gm_sdm", json!({"w_lags":self.order,"spat_diag":true})),
+                "LAG" => (
+                    "gm_lag",
+                    json!({"w_lags":self.order,"spat_diag":true,"hard_bound":true}),
+                ),
+                "SDM" => (
+                    "gm_sdm",
+                    json!({"w_lags":self.order,"spat_diag":true,"hard_bound":true}),
+                ),
                 "ERROR" => ("gm_error_het", json!({})),
                 "SLX-ERR" => ("gm_error_het", json!({"slx_lags":1})),
                 "SARSAR" => ("gm_combo_het", json!({"w_lags":self.order})),

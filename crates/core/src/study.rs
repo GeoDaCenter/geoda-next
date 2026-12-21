@@ -66,6 +66,13 @@ fn regression_command(model: &str) -> bool {
 }
 
 impl Spec {
+    fn ml_zero_rows(&self) -> bool {
+        matches!(self.model.as_str(), "lag" | "error")
+            && self.options.get("regimes").is_none()
+            && self.options["method"].as_str().is_some_and(|m| {
+                matches!(m.to_ascii_uppercase().as_str(), "FULL" | "LU" | "ORD")
+            })
+    }
     fn raw_multipliers(&self) -> bool {
         self.model == "i_multipliers"
             && matches!(self.options["model"].as_str(), Some("kernel" | "power" | "exponential"))
@@ -225,10 +232,11 @@ impl Spec {
                             | "tsls"
                             | "gm_lag"
                             | "gm_sdm"
-                    ) || self.options.get("regimes").is_some())
+                            | "gm_error"
+                    ) || (self.options.get("regimes").is_some() && !matches!(model, "ols" | "slx")))
                 {
                     return Err(
-                        "Original and binary scale require cross-sectional models without regimes"
+                        "Unsupported weight scale for this model or regime layout"
                             .into(),
                     );
                 }
@@ -250,7 +258,7 @@ impl Spec {
                         w = if model == "skater_reg" {
                             csr.skater_graph(ds)?
                         } else {
-                            csr.transformed(ds, transform)?
+                            csr.for_model(ds, transform, self.ml_zero_rows())?
                         };
                         Some(&w)
                     }
@@ -414,7 +422,7 @@ impl Data {
                     && entry.matrix.values.is_some()
                 {
                     let graph = crate::regression::csr::CsrWeights::try_from(&entry.matrix)?
-                        .transformed(ds, spec.weights_transform.as_deref().unwrap_or("row"))?;
+                        .for_model(ds, spec.weights_transform.as_deref().unwrap_or("row"), spec.ml_zero_rows())?;
                     return spec.run(ds, Some(&graph));
                 }
                 if spec.model=="time_table"{

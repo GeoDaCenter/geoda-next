@@ -150,6 +150,7 @@ pub(super) fn run(
         return Ok(v);
     }
     let spatial = panel::is_spatial(model)
+        || (matches!(model, "panel_pool" | "panel_re") && w.is_some())
         || (model.starts_with("panel_")
             && (options["spat_diag"] == true
                 || options.get("slx_lags").is_some()
@@ -466,6 +467,42 @@ pub(super) fn contrasts(
 
 // Observation weights are unrelated to the spatial graph. Fit in whitened
 // coordinates, then return fitted values and residuals in the response units.
+// BaseWLS uses pinv(X'WX) with NumPy's 1e-15 relative cutoff.
+// Diagonalize the small symmetric Gram matrix, never an n by n matrix.
+fn weighted_pinv(z: &Matrix, y: &[f64]) -> Result<(LeastSquares, usize), String> {
+    let mut gram: Matrix = z
+        .iter()
+        .map(|x| z.iter().map(|v| dot(x, v)).collect())
+        .collect();
+    let basis = crate::lesson_cluster::pca::jacobi(&mut gram, true)?;
+    let tol = (0..z.len()).map(|i| gram[i][i]).fold(0., f64::max) * 1e-15;
+    let mut inverse = vec![vec![0.; z.len()]; z.len()];
+    let mut rank = 0;
+    for (i, v) in basis.iter().enumerate() {
+        let eig = gram[i][i];
+        if eig <= tol {
+            continue;
+        }
+        rank += 1;
+        for (row, x) in inverse.iter_mut().zip(v) {
+            for (a, b) in row.iter_mut().zip(v) {
+                *a += x * b / eig;
+            }
+        }
+    }
+    if rank == 0 {
+        return Err("No estimable weighted regressors".into());
+    }
+    let rhs: Vec<_> = z.iter().map(|x| dot(x, y)).collect();
+    Ok((
+        LeastSquares {
+            beta: linear(&inverse, &rhs),
+            inverse,
+        },
+        rank,
+    ))
+}
+
 fn wls(ds: &Dataset, y: &str, x: &[String], options: Value) -> Result<Value, String> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
@@ -491,7 +528,7 @@ fn wls(ds: &Dataset, y: &str, x: &[String], options: Value) -> Result<Value, Str
     };
     if weights.len() != d.n
         || weights.iter().any(|v| !v.is_finite() || *v < 0.)
-        || weights.iter().filter(|v| **v > 0.).count() <= d.k
+        || !weights.iter().any(|v| *v > 0.)
     {
         return Err("Expected nonnegative observation weights and sufficient positive rows".into());
     }
@@ -502,7 +539,14 @@ fn wls(ds: &Dataset, y: &str, x: &[String], options: Value) -> Result<Value, Str
             .collect::<Vec<_>>()
     };
     let z: Matrix = d.design.iter().map(|v| whiten(v)).collect();
-    let LeastSquares { beta, inverse } = least_squares(&z, &whiten(&d.outcome))?;
+    let response = whiten(&d.outcome);
+    let (LeastSquares { beta, inverse }, rank, method) = match least_squares(&z, &response) {
+        Ok(fit) => (fit, d.k, "Weighted QR"),
+        Err(_) => {
+            let (fit, rank) = weighted_pinv(&z, &response)?;
+            (fit, rank, "Moore-Penrose")
+        }
+    };
     let pred = linear(&d.design, &beta);
     let u = minus(&d.outcome, 1., &pred);
     let e = whiten(&u);
@@ -517,10 +561,25 @@ fn wls(ds: &Dataset, y: &str, x: &[String], options: Value) -> Result<Value, Str
         }
         _ => return Err("WLS supports classic or White covariance".into()),
     };
-    let mut out = inference_result(&beta, &vm, Some(df))?;
+    let mut out = if rank == d.k {
+        inference_result(&beta, &vm, Some(df))?
+    } else {
+        // A minimum-norm solution does not identify individual coefficients.
+        // Retain spreg's covariance, suppress misleading t tests.
+        let se: Vec<_> = (0..d.k).map(|i| vm[i][i].max(0.).sqrt()).collect();
+        if beta
+            .iter()
+            .chain(vm.iter().flatten())
+            .any(|v| !v.is_finite())
+        {
+            return Err("Invalid weighted pseudoinverse".into());
+        }
+        json!({"beta":beta,"se":se,"vm":vm,"stat":vec![Value::Null;d.k],"p":vec![Value::Null;d.k],"diagnostics":[],
+            "warnings":["Rank-deficient weighted design. Minimum-norm estimates shown without individual t tests."]})
+    };
     let mut names = vec!["CONSTANT".to_owned()];
     names.extend_from_slice(x);
-    let more = json!({"model":"wls","x":x,"y":y,"names":names,"vm_names":names,"n":d.n,"df":df,"sigma2":sigma,"sse":sse,"fitted":pred,"residuals":u,"pred_error":u,"links":0,"diagnostics":[],"solver":{"method":"Weighted QR","sig2n_k":adjust,"robust":opts.robust}});
+    let more = json!({"model":"wls","x":x,"y":y,"names":names,"vm_names":names,"n":d.n,"df":df,"sigma2":sigma,"sse":sse,"fitted":pred,"residuals":u,"pred_error":u,"links":0,"diagnostics":[],"solver":{"method":method,"rank":rank,"sig2n_k":adjust,"robust":opts.robust}});
     out.as_object_mut()
         .unwrap()
         .extend(more.as_object().unwrap().clone());

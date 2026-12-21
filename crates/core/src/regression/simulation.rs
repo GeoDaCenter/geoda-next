@@ -138,6 +138,29 @@ impl Draws {
         }
     }
 }
+// NumPy multivariate_normal applies U sqrt(S) to consecutive draws.
+// Reproduce the sign and pivot choices of the two-column bidiagonal SVD.
+fn numpy_bivariate(a: f64, b: f64, cor: f64) -> [[f64; 2]; 2] {
+    let c = cor * a.sqrt() * b.sqrt();
+    if c == 0. {
+        return if a >= b {
+            [[a.sqrt(), 0.], [0., b.sqrt()]]
+        } else {
+            [[0., a.sqrt()], [b.sqrt(), 0.]]
+        };
+    }
+    let angle = 0.5 * (2. * c.abs()).atan2(a - b);
+    let (s, t) = angle.sin_cos();
+    let high = (0.5 * (a + b + (a - b).hypot(2. * c))).sqrt();
+    let low = (a * b * (1. - cor * cor)).sqrt() / high;
+    let sign = c.signum();
+    if a * a + c * c < a * b - c * c {
+        [[sign * t * high, s * low], [s * high, -sign * t * low]]
+    } else {
+        [[-t * high, -sign * s * low], [-sign * s * high, t * low]]
+    }
+}
+
 impl Generate {
     fn columns(&self, n: usize, k: usize, rng: &mut Draws) -> Result<Matrix, String> {
         let cor = self.cor.unwrap_or(0.);
@@ -152,6 +175,16 @@ impl Generate {
         }
         let mut cols = vec![vec![0.; n]; k];
         if matches!(self.method, Design::Bivnormal) {
+            if matches!(rng, Draws::Numpy(_)) {
+                let factor = numpy_bivariate(self.varu[0], self.varu[1], cor);
+                for i in 0..n {
+                    let z = [rng.normal(), rng.normal()];
+                    for j in 0..2 {
+                        cols[j][i] = self.mu[j] + factor[j][0] * z[0] + factor[j][1] * z[1];
+                    }
+                }
+                return Ok(cols);
+            }
             for i in 0..n {
                 let z = rng.normal();
                 cols[0][i] = self.mu[0] + self.varu[0].sqrt() * z;

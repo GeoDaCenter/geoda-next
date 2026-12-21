@@ -63,7 +63,14 @@ function normalize(spec,field) {
     if (flags.has(k)) check(typeof v==='boolean');
     else if ((k==='spat_impacts'||k==='BSK_list')&&Array.isArray(v)){
       check(v.length>0&&new Set(v).size===v.length&&v.every(m=>choices[k].includes(m)&&!['none','all'].includes(m)));
-    }else if(k==='mtol')check(Number.isFinite(v)&&v>0);
+    }else if(k==='maxiter')check(spec.model==='probit'&&Number.isInteger(v)&&v>=1&&v<=200);
+    else if(k==='affinity'||k==='distances'){
+      check(spec.model==='skater_reg'&&!(Object.hasOwn(spec.options,'affinity')&&Object.hasOwn(spec.options,'distances')));
+      check(Array.isArray(v)&&v.length>0&&v.length<=5000&&v.every(row=>Array.isArray(row)&&row.length===v.length));
+      check(v.every((row,i)=>row.every((n,j)=>Number.isFinite(n)&&n>=0&&n===v[j][i]&&(k!=='affinity'||(n>0&&n<=1)))));
+      o[k]=structuredClone(v);continue;
+    }
+    else if(k==='mtol')check(Number.isFinite(v)&&v>0);
     else if(k==='observation_weights'){
       check(spec.model==='wls');
       if(Array.isArray(v))check(v.length>0&&v.length<=2000000&&v.every(n=>Number.isFinite(n)&&n>=0));
@@ -143,10 +150,10 @@ function saveRegression(config) {
     return fields.indexOf(s);
   });
   check(fields.length<=2048);
-  return {fields,options:{version:2,spec}};
+  return {fields,options:{version:3,spec}};
 }
 function restoreRegression({fields,options}) {
-  check(object(options)&&[1,2].includes(options.version)&&Object.keys(options).length===2);
+  check(object(options)&&[1,2,3].includes(options.version)&&Object.keys(options).length===2);
   check(Array.isArray(fields)&&fields.length<=2048&&fields.every(name)&&new Set(fields).size===fields.length);
   const used=new Set();
   const config=normalize(options.spec,i=>{
@@ -156,6 +163,10 @@ function restoreRegression({fields,options}) {
   });
   check(used.size===fields.length);
   const o=config.options;
+  if(options.version<3 && ['ols','slx'].includes(config.model) && o?.regimes &&
+      (o.cols2regi||o.constant_regi) && !Object.hasOwn(o,'regime_err_sep')){
+    o.regime_err_sep=false;
+  }
   if(options.version===1 && o?.regimes && !['ols','slx','sur','three_sls','sur_lag_iv','sur_error_gm','sur_error_ml'].includes(config.model)
       && !['regime_mode','cols2regi','constant_regi','regime_err_sep','regime_lag_sep'].some(k=>Object.hasOwn(o,k))){
     o.regime_mode='separate';

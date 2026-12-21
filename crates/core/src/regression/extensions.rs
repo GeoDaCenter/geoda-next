@@ -84,7 +84,7 @@ pub(super) fn run(
     if !options.is_null() && !options.is_object() {
         return Err("Regression options must be an object".into());
     }
-    let options = if options.is_null() {
+    let mut options = if options.is_null() {
         json!({})
     } else {
         options.clone()
@@ -101,6 +101,21 @@ pub(super) fn run(
             )?)
         }
         "tsls" | "gm_lag" => {
+            let obj = options.as_object_mut().unwrap();
+            if model == "gm_lag" && !obj.contains_key("kernel") {
+                obj.entry("spat_diag").or_insert(json!(true));
+            }
+            if model == "tsls" {
+                if !obj.contains_key("robust") && !obj.contains_key("nonspat_diag") {
+                    obj.entry("dwh").or_insert(json!(true));
+                }
+                if let Some(flag) = obj.remove("nonspat_diag") {
+                    if !flag.is_boolean() || obj.get("dwh").is_some_and(|v| v != &flag) {
+                        return Err("Use matching boolean DWH and nonspat_diag flags".into());
+                    }
+                    obj.insert("dwh".into(), flag);
+                }
+            }
             let method = if model == "tsls" {
                 IvMethod::Tsls
             } else {
@@ -610,7 +625,7 @@ pub fn estimate_iv(
     if spatial.is_none() && opts.hard_bound.is_some() {
         return Err("hard_bound requires GM Lag".into());
     }
-    let unstable = spatial.is_some() && beta[p - 1].abs() >= 1. && opts.hard_bound == Some(false);
+    let unstable = spatial.is_some() && beta[p - 1].abs() >= 1. && opts.hard_bound != Some(true);
     let (fitted, pr2_e, iterations) = if unstable {
         (vec![0.; n], None, 0)
     } else if let Some(w) = spatial {
@@ -630,7 +645,10 @@ pub fn estimate_iv(
     }
     let mut solver = json!({"method":"Two-stage QR","approximate":false,"sig2n_k":opts.sig2n_k,"iterations":iterations});
     if unstable {
-        solver["warning"] = json!("Spatial lag outside bounds. Reduced predictions unavailable");
+        solver["reduced_available"] = json!(false);
+        let note = "Spatial lag outside bounds. Reduced predictions and impacts unavailable";
+        warnings.push(note.into());
+        solver["warning"] = json!(note);
     }
     if let Some(r) = opts.robust {
         solver["robust"] = json!(r);
@@ -743,7 +761,32 @@ mod tests {
     fn reject_unstable_gm_lag() {
         let ds = Dataset::from_geojson(include_bytes!("../../../../assets/demo/Guerry.geojson"))
             .unwrap();
-        let spec=Spec::parse(json!({"model":"gm_lag","x":["Litercy","Wealth"],"y":"Crm_prs","weights":"queen","options":{"w_lags":2}})).unwrap();
+        let spec=Spec::parse(json!({"model":"gm_lag","x":["Litercy","Wealth"],"y":"Crm_prs","weights":"queen","options":{"w_lags":2,"hard_bound":true}})).unwrap();
         assert!(spec.run(&ds, None).unwrap_err().contains("|rho|"));
+        for extra in [
+            json!({"w_lags":2}),
+            json!({"w_lags":2,"spat_impacts":"all","hard_bound":false}),
+        ] {
+            let fit = fit_with_options(
+                &ds,
+                Some(&Weights::build(&ds, crate::weights::Contiguity::Queen).unwrap()),
+                "gm_lag",
+                "Crm_prs",
+                &["Litercy".into(), "Wealth".into()],
+                &extra,
+            )
+            .unwrap();
+            assert_eq!(fit["solver"]["reduced_available"], false);
+            assert!(
+                fit["pr2_e"].is_null()
+                    && fit["impacts"].is_null()
+                    && fit["impacts_by_method"].is_null()
+            );
+            assert!(fit["warnings"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|v| v.as_str().unwrap().contains("outside bounds")));
+        }
     }
 }

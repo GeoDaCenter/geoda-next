@@ -16,6 +16,7 @@ struct Options {
     time_effects: bool,
     #[serde(default)]
     spat_diag: bool,
+    nonspat_diag: Option<bool>,
     #[serde(default)]
     hausman: bool,
     slx_lags: Option<usize>,
@@ -227,8 +228,40 @@ pub(super) fn run(
     } else {
         Controls::default()
     };
+    let spatial_defaults = options
+        .get("spat_diag")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
+    let default_hausman = options.get("hausman").is_none();
     let mut opts: Options = serde_json::from_value(options).map_err(|e| e.to_string())?;
     opts.control = control;
+    if opts.nonspat_diag.is_some()
+        && !matches!(
+            model,
+            "panel_pool" | "panel_error_pool" | "panel_gm_error_pool"
+        )
+    {
+        return Err("Nonspatial diagnostics require pooled estimation".into());
+    }
+    if matches!(model, "panel_lag_fe" | "panel_lag_re")
+        && opts.spat_impacts.is_none()
+        && opts.mtol.is_none()
+    {
+        opts.spat_impacts = Some(json!("simple"));
+    }
+    if data.weights.is_some() && opts.bsk.is_none() {
+        opts.bsk = match model {
+            "panel_pool" if spatial_defaults => Some(json!(["LMJ", "LM1", "LM2"])),
+            "panel_re" if spatial_defaults => Some(json!("LMC_spatial")),
+            "panel_gm_error_pool" | "panel_error_pool" if opts.nonspat_diag.unwrap_or(true) => {
+                Some(json!("LMC_RE"))
+            }
+            _ => None,
+        };
+    }
+    if model == "panel_re" && default_hausman && data.weights.is_some() {
+        opts.hausman = true;
+    }
     if opts.legacy_state.is_some() && model != "panel_error_re_legacy" {
         return Err("Archived spectral state requires Panel_RE_Error".into());
     }
@@ -326,6 +359,13 @@ pub(super) fn run(
         original,
         graph.as_ref(),
     )?;
+    if model == "panel_pool" && opts.nonspat_diag == Some(true) {
+        let fit = qr(&data.design, &data.outcome, Details::FitOnly)?;
+        let mut tests = vec![jarque_bera(&fit.residual, (fit.sse / n as f64).sqrt())];
+        heteroskedasticity(&data.design, &fit, true, &mut tests);
+        tests.retain(|d| d["id"] != "white");
+        out["diagnostics"] = json!(tests);
+    }
     if let Some(pair @ (w, blocks)) = &graph {
         out["links"] = json!(w.neighbors.iter().map(Vec::len).sum::<usize>());
         if let Some(list) = &opts.bsk {

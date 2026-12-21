@@ -37,7 +37,15 @@ fn spectrum(a: &Matrix, state: Option<&LegacyState>) -> Result<(Vec<f64>, Matrix
         .map(|(i, v)| (diag[i][i], v))
         .collect();
     eig.sort_by(|a, b| a.0.total_cmp(&b.0));
-    Ok(eig.into_iter().unzip())
+    // Use the same Rayleigh quotients as archived replay. This also
+    // preserves the original ordering of repeated eigenvalues.
+    Ok(eig
+        .into_iter()
+        .map(|(_, v)| {
+            let av: Vec<_> = a.iter().map(|row| dot(row, &v)).collect();
+            (dot(&v, &av), v)
+        })
+        .unzip())
 }
 
 pub(super) fn estimate(s: &Sample, state: Option<&LegacyState>) -> Result<Estimate, String> {
@@ -159,7 +167,12 @@ pub(super) fn estimate(s: &Sample, state: Option<&LegacyState>) -> Result<Estima
         vm.push(v);
     }
     let extra = json!({"solver":{"method":"Panel_RE_Error","archived":state.is_some(),"phi":p},
-        "loglik":ll,"e_filtered":u,"warnings":["Legacy RE depends on the original optimizer and eigenbasis. Supply legacy_state to reproduce an archived fit."]});
+    "legacy_state":{"lambda":l,"phi":p,"eigenvectors":basis},
+    "loglik":ll,"e_filtered":u,"warnings":[if state.is_some(){
+        "Replayed archived optimizer and spectral basis. Refit without legacy_state after changing the data."
+    }else{
+        "Portable profile fit. Historical SciPy stopping points and eigenvector orientations can differ."
+    }]});
     Ok(Estimate {
         beta,
         vm,

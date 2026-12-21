@@ -205,7 +205,9 @@ mod tests {
             .iter()
             .map(|c| c["color"].clone())
             .collect();
-        palette[0] = json!("#cc3145");
+        // The default palette can have empty classes. Recolor an occupied one.
+        let target = classes[0];
+        palette[target as usize] = json!("#cc3145");
         let edit = |value| Edit {
             action: "mapstyle".into(),
             index: 0,
@@ -220,7 +222,7 @@ mod tests {
         for (i, &class) in classes.iter().enumerate() {
             assert_eq!(
                 d.theme.colors[i],
-                if class == 0 { [204, 49, 69] } else { colors[i] }
+                if class == target { [204, 49, 69] } else { colors[i] }
             );
         }
         let styled = d.save().unwrap();

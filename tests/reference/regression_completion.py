@@ -207,11 +207,12 @@ def check_cases(generate, expected_counts):
         file=Path(tmp)/'spec.json'
         for key,spec,expected in generate(sp):
             assert key not in specs
-            sample='panel' if key.startswith('panel_') else 'grid'
+            sample='guerry' if key.startswith('guerry_') else ('panel' if key.startswith('panel_') else 'grid')
             specs[key]=dict(sample=sample,spec=spec)
             frozen[key]={k:np.asarray(v).tolist() for k,v in expected.items()}
             file.write_text(json.dumps({key:spec}))
-            proc=subprocess.run([args.study,HERE/f'phase5-{sample}.geojson',file],
+            dataset=ROOT/'assets/demo/Guerry.geojson' if sample=='guerry' else HERE/f'phase5-{sample}.geojson'
+            proc=subprocess.run([args.study,dataset,file],
                                 capture_output=True,text=True)
             if proc.returncode:
                 raise RuntimeError(f'{key}: {proc.stderr}')

@@ -40,9 +40,21 @@ impl Controls {
 impl Spectrum {
     // Sturm counts on the symmetric tridiagonal also handle repeated eigenvalues.
     pub(super) fn eigenvalues(&self) -> Vec<f64> {
+        // Degree scaling of numeric weights can put the symmetric
+        // lower-triangle spectrum outside [-1,1]. Use a Gershgorin bound.
+        let bound = self
+            .diagonal
+            .iter()
+            .enumerate()
+            .map(|(i, d)| {
+                d.abs()
+                    + i.checked_sub(1).map_or(0., |j| self.off_sq[j].sqrt())
+                    + self.off_sq.get(i).map_or(0., |s| s.sqrt())
+            })
+            .fold(1., f64::max);
         (0..self.diagonal.len())
             .map(|k| {
-                let (mut lo, mut hi) = (-1., 1.);
+                let (mut lo, mut hi) = (-bound, bound);
                 for _ in 0..56 {
                     let m = (lo + hi) * 0.5;
                     let mut neg = 0;

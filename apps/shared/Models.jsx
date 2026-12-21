@@ -97,6 +97,7 @@ function tableData(keys, r) {
     row:i=>[keys[i],...r.wide.periods.flatMap((_,j)=>[r.wide.fitted[i][j],r.wide.residuals[i][j]])]
   };
   const reduced = ['gm_lag','gm_sdm','gns','gm_lag_endog_regimes'].includes(r.model) || (r.solver?.estimator??r.model)?.startsWith('gm_combo');
+  const unavailable = r.solver?.reduced_available===false;
   const headings = r.labels
     ? ['Key', r.valueName || 'Cluster']
     : reduced ? ['Key', 'Reduced prediction', 'Structural residual', 'Pred. error', 'Structural prediction']
@@ -113,7 +114,7 @@ function tableData(keys, r) {
   const row = (i) =>
     r.labels
       ? [keys[i], r.labels[i]]
-      : [keys[i], r.fitted[i], r.residuals[i], ...(r.pred_error ? [r.pred_error[i]] : []), ...(reduced ? [r.predy[i]] : []), ...extra.map(([,values]) => values[i])];
+      : [keys[i], unavailable?null:r.fitted[i], r.residuals[i], ...(r.pred_error ? [unavailable?null:r.pred_error[i]] : []), ...(reduced ? [r.predy[i]] : []), ...extra.map(([,values]) => values[i])];
   headings.push(...extra.map(([label]) => label));
   return { headings, row };
 }
@@ -959,7 +960,8 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
   const [lagQ, setLagQ] = useState(opts.lag_q??true);
   const [adjustVariance, setAdjustVariance] = useState(opts.sig2n_k??false);
   const [robust, setRobust] = useState(opts.robust==='classic'?'':opts.robust??'');
-  const [ak, setAk] = useState(opts.spat_diag??false);
+  const [ak, setAk] = useState(opts.spat_diag??(['gm_lag','gm_sdm'].includes(model)&&opts.robust!=='hac'));
+  const [strictRho,setStrictRho]=useState(opts.hard_bound===true);
   const [kernel, setKernel] = useState(opts.kernel??{x:'', y:'', bandwidth:''});
   const [updates, setUpdates] = useState(opts.max_iter??1);
   const gmm = Object.hasOwn(gmmModels, model);
@@ -981,7 +983,8 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
   const [timeEffects,setTimeEffects]=useState(opts.time_effects??false);
   const [panelWX,setPanelWX]=useState(!!opts.slx_lags);
   const [hausman,setHausman]=useState(opts.hausman??false);
-  const [impacts,setImpacts] = useState(opts.spat_impacts??'none');
+  const defaultImpacts=m=>['lag','gm_lag','sdm','gm_sdm','gns','panel_lag_fe','panel_lag_re'].includes(m)?'simple':'none';
+  const [impacts,setImpacts] = useState(opts.spat_impacts??defaultImpacts(model));
   const canImpact = ['lag','sdm','gm_sdm','gns','gm_lag','panel_lag_fe','panel_lag_re'].includes(model) || model.startsWith('gm_combo');
   const requiredIV = model === 'tsls' || model==='tsls_endog_regimes' || model.startsWith('gm_endog_error');
   const spatialIV = ['gm_lag','gm_sdm','gns'].includes(model) || model.startsWith('gm_combo');
@@ -1012,7 +1015,8 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
   const [distance,setDistance]=useState(opts.dissimilarity??'euclidean');
   const [islands,setIslands]=useState(opts.islands??'reject');
   const [shared,setShared]=useState(()=>[...(opts.constant_regi==='one'?['CONSTANT']:[]),...regimeTerms.filter((_,i)=>opts.cols2regi?.[i]===false)]);
-  const [groupVariance,setGroupVariance]=useState(opts.regime_err_sep??false);
+  const [varianceChoice,setGroupVariance]=useState(opts.regime_err_sep);
+  const groupVariance=varianceChoice??(model==='ols'&&shared.some(v=>v==='CONSTANT'||regimeTerms.includes(v)));
   const [estimator,setEstimator]=useState(opts.estimator??'het');
   const [includeWy,setIncludeWy]=useState(opts.add_wy??false);
   const [regimes, setRegimes] = useState(opts.regimes??'');
@@ -1031,7 +1035,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
   const [spatialTests,setSpatialTests]=useState(opts.spat_diag??false);
   const [scalem,setScalem]=useState(opts.scalem??'phimean');
   const [inferenceOpen,setInferenceOpen]=useState(!!(opts.robust||opts.spat_diag||opts.vif||opts.spat_impacts));
-  const [dwh,setDwh]=useState(opts.dwh??false);
+  const [dwh,setDwh]=useState(opts.dwh??opts.nonspat_diag??(model==='tsls'));
   const [vif,setVif]=useState(opts.vif??false);
   const [wideRows,setWideRows]=useState(restoredPeriods);
   const wide = panel && wideRows.length>0;
@@ -1046,7 +1050,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
   const [numericVM,setNumericVM]=useState(opts.var_flag===0);
   const offerML= ['lag','error','sdm','sdem','panel_error_pool'].includes(model);
   const offerTolerance=offerML||['panel_lag_fe','panel_error_fe','panel_lag_re','panel_error_re'].includes(model);
-  const scaleAllowed=!regimes && ['slx','ols','lag','error','sdm','sdem','tsls','gm_lag','gm_sdm'].includes(model);
+  const scaleAllowed=['slx','ols'].includes(model) || (!regimes && ['lag','error','sdm','sdem','tsls','gm_lag','gm_sdm','gm_error'].includes(model));
   const classicExtras = ['ols','lag'].includes(model) && !regimes;
   const linearCov = ['ols','slx'].includes(model) && (!regimes||mixed);
   const needsGraph = (model==='probit' && (spatialTests||panelWX)) || (model==='sur' && spatialTests) || (advanced ? searching || skater || model.startsWith('sur_') || model==="gmm_error"  || spatialPanel || durbin || (panel && (spatialTests || panelWX || bsk)) : model !== 'tsls' || ak);
@@ -1056,8 +1060,9 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
     slx_lags: slxOrder, slx_vars: x.map(name => !unlagged.includes(name)),
   } : iv || gmm || model==='gns' ? {
     ...((requiredIV || spatialIV) && {yend, q}),
-    ...(iv && dwh && !robust && !regimes && {dwh:true}),
-    ...(iv && {sig2n_k: adjustVariance, ...(robust ? {robust} : regimes&&(mixed||jointDurbin)&&spatialIV?{robust:'classic'}:{}), ...(ak && {spat_diag:true})}),
+    ...(iv && !robust && !regimes && (dwh || model==='tsls') && {dwh}),
+    ...(iv && spatialIV && strictRho && {hard_bound:true}),
+    ...(iv && {sig2n_k: adjustVariance, ...(robust ? {robust} : regimes&&(mixed||jointDurbin)&&spatialIV?{robust:'classic'}:{}), ...((ak || spatialIV) && {spat_diag:ak})}),
     ...(iv && robust === 'hac' && {kernel:{...kernel, bandwidth:Number(kernel.bandwidth)}}),
     ...(iterative && {max_iter:Number(updates)}),
     ...(spatialIV ? {w_lags: instrumentOrder, lag_q: lagQ} : {}),
@@ -1103,7 +1108,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
     ...(['ols','probit'].includes(model) && spatialTests && {spat_diag:true}),
     ...(panel && {time_effects:timeEffects,hausman,spat_diag:spatialTests}),
     ...((durbin || ((panel || model==='probit') && panelWX)) && {slx_lags:slxOrder, slx_vars:x.map(name => !unlagged.includes(name))}),
-    ...(canImpact && (!regimes || ((mixed||jointDurbin)&&!gmmRegimes)) && (durbin || impacts !== 'none') && {spat_impacts:impacts}),
+    ...(canImpact && (!regimes || ((mixed||jointDurbin)&&!gmmRegimes)) && (durbin || impacts !== 'none' || defaultImpacts(model)==='simple') && {spat_impacts:impacts}),
   };
   const available = names.filter(name => name !== y && !x.includes(name));
   const fieldSelect = (id, title, value, set, fields, placeholder='Select field') => (
@@ -1127,6 +1132,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
   if(replay){
     for(const key of new Set([...Object.keys(initialOptions.current),...Object.keys(options)])){
       if(!sameRecipe(initialOptions.current[key],options[key])){
+        if(model==='tsls' && key==='dwh')delete activeOptions.nonspat_diag;
         if(Object.hasOwn(options,key))activeOptions[key]=options[key];
         else delete activeOptions[key];
       }
@@ -1180,14 +1186,14 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
     setMLMethod('');setEpsilon('');setNumericVM(false);setBSK(false);
     setSystemVM(false);setSystemTests(false);setLocalLag(false);
     setStep1c(false);setExactIV(false);setOptim('newton');setArc(false);setDistance('euclidean');setIslands('reject');
-    setRobust(''); setAk(false); setUpdates(1); setFullWeights(false);
+    setRobust(''); setAk(['gm_lag','gm_sdm'].includes(next)); setStrictRho(false); setUpdates(1); setFullWeights(false);
     setSpatialTests(false); setScalem('phimean'); setTimeEffects(false);
     setPanelWX(false); setHausman(false); setMixed(false); setShared([]);
-    setGroupVariance(false); setGmmWX(0); setA1('default'); setSoftBound(false); setEstimator('het'); setIncludeWy(false);
+    setGroupVariance(undefined); setGmmWX(0); setA1('default'); setSoftBound(false); setEstimator('het'); setIncludeWy(false);
     setEquations([newEquation()]); setIterate(false); setThreshold('0.01');
-    setRegions('3'); setQuorum('10'); setDwh(false); setVif(false);
+    setRegions('3'); setQuorum('10'); setDwh(next==='tsls'); setVif(false);
     setInferenceOpen(false); setWideRows([]); setSlxOrder(1);
-    setImpacts(['sdm','gm_sdm','gns'].includes(next) ? 'simple' : 'none');
+    setImpacts(defaultImpacts(next));
   }
   function choose(next) {
     if (!reg && next !== model) setK(next === 'ward' ? 2 : '');
@@ -1585,6 +1591,8 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
                       {[1,2,3,4,5,6,7,8].map(i => <option key={i}>{i}</option>)}
                     </select>
                   </label>}
+                  {iv && spatialIV && <label className="md-flag"><input type="checkbox" checked={strictRho}
+                    onChange={e=>setStrictRho(e.target.checked)}/>Reject estimates with |ρ| ≥ 1</label>}
                   {spatialIV && q.length > 0 && <label className="md-flag">
                     <input type="checkbox" checked={lagQ} onChange={e => setLagQ(e.target.checked)}/>
                     Also lag excluded instruments

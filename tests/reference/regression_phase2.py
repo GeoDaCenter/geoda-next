@@ -97,7 +97,7 @@ def compare(spec, rust, expected):
     metrics = {}
     for field, target in expected["numbers"].items():
         if field == "first_stage":
-            actual = [[row["stat"], row["p"]] for row in rust["diagnostics"]]
+            actual = [[row["stat"], row["p"]] for row in rust["diagnostics"] if row["id"].startswith("first_stage_")]
         else:
             actual = rust[field]
         close(metrics, field, actual, target, **LIMITS["phase2"])
@@ -197,7 +197,7 @@ def main():
             cases[label] = dict(spec=spec, **expected)
         oracle["samples"][sample] = dict(sha256=digest, cases=cases)
         if sample == "Guerry":
-            unstable = dict(commands["gm_lag"], options={"w_lags": 2})
+            unstable = dict(commands["gm_lag"], options={"w_lags": 2,"hard_bound": True})
             try:
                 reference(spreg, features, w, unstable)
             except Exception as error:

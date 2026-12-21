@@ -70,7 +70,15 @@ pub(crate) fn linear_fit(
         )
     };
     let cols = data.design.clone();
-    let fit = estimate_design(data, kind, y, x, &names[1..])?;
+    let fit = estimate_solver(
+        data,
+        kind,
+        y,
+        x,
+        &names[1..],
+        Controls::default(),
+        moran == Some(true),
+    )?;
     let mut out = json!(fit);
     out["diagnostics"]
         .as_array_mut()

@@ -416,7 +416,17 @@ fn shared(
     } else {
         Controls::default()
     };
-    let impacts = o.remove("spat_impacts");
+    let cfh = if model == "lag" {
+        o.remove("spat_diag")
+            .map(|v| v.as_bool().ok_or("Expected boolean spat_diag"))
+            .transpose()?
+            .unwrap_or(true)
+    } else {
+        false
+    };
+    let impacts = o
+        .remove("spat_impacts")
+        .or_else(|| (model == "lag").then(|| json!("simple")));
     let mtol = o
         .remove("mtol")
         .map(|v| v.as_f64().ok_or("Invalid multiplier tolerance"))
@@ -471,7 +481,9 @@ fn shared(
     if kr == 0 {
         return Err("At least one term must vary by regime".into());
     }
-    let sep = args.regime_err_sep.unwrap_or(false);
+    let sep = args
+        .regime_err_sep
+        .unwrap_or(original == "ols" && kr < mask.len());
     if args.regime_lag_sep == Some(true) || sep && model == "error" {
         if kr != mask.len() {
             return Err("Independent spatial equations require all coefficients to vary".into());
@@ -678,6 +690,7 @@ fn shared(
             w.unwrap(),
             &beta,
             &names,
+            cfh.then_some(&vm),
             groups,
             x,
             &terms,
@@ -701,7 +714,11 @@ fn joint_iv(
 ) -> Result<Value, String> {
     let lag = model != "tsls";
     let o = options.as_object_mut().unwrap();
-    let impacts = if lag { o.remove("spat_impacts") } else { None };
+    let impacts = if lag {
+        Some(o.remove("spat_impacts").unwrap_or(json!("simple")))
+    } else {
+        None
+    };
     let mtol = if impacts.is_some() {
         o.remove("mtol")
             .map(|v| v.as_f64().ok_or("Invalid multiplier tolerance"))
@@ -712,6 +729,9 @@ fn joint_iv(
     o.entry("sig2n_k").or_insert(json!(!lag));
     if lag {
         o.entry("robust").or_insert(json!("white"));
+        if !o.contains_key("kernel") {
+            o.entry("spat_diag").or_insert(json!(true));
+        }
     }
     if o.get("robust").is_some_and(|m| m == "classic") {
         o.remove("robust");
@@ -764,7 +784,7 @@ fn joint_iv(
         scaled(inverse.clone(), sigma)
     };
     let mut result = inference_result(&beta, &vm, None)?;
-    let unstable = lag && beta[k - 1].abs() >= 1. && opts.hard_bound == Some(false);
+    let unstable = lag && beta[k - 1].abs() >= 1. && opts.hard_bound != Some(true);
     let fit = if unstable {
         d.warnings
             .push("Spatial lag outside bounds. Reduced predictions unavailable".into());
@@ -795,6 +815,7 @@ fn joint_iv(
             w.unwrap(),
             &beta,
             &d.names,
+            (opts.spat_diag && opts.yend.is_empty()).then_some(&vm),
             groups,
             x,
             &terms,
@@ -806,6 +827,7 @@ fn joint_iv(
         )?;
     }
     if unstable {
+        result["solver"]["reduced_available"] = json!(false);
         result["pr2_e"] = Value::Null;
         result["pred_error"] = json!(vec![0.; n]);
     } else if lag {
@@ -951,6 +973,7 @@ impl LinearOptions {
                 .map(|c| c.iter().map(|x| x * x).collect())
                 .collect();
             if total > 0. && self.nonspat_diag.unwrap_or(false) {
+                out.push(jarque_bera(u, var.sqrt()));
                 let b = least_squares(&z, &g)?;
                 let ss = dot(&g, &linear(&z, &b.beta)).max(0.);
                 out.push(test("bp", "Breusch-Pagan test", z.len() - 1, ss / 2.));
@@ -994,6 +1017,7 @@ fn grouped_impacts(
     w: &Weights,
     beta: &[f64],
     names: &[String],
+    cfh: Option<&Matrix>,
     groups: &[(String, Vec<usize>)],
     x: &[String],
     terms: &[String],
@@ -1002,6 +1026,7 @@ fn grouped_impacts(
     method: Value,
     tol: Option<f64>,
 ) -> Result<(), String> {
+    let mut positions = vec![];
     let mut predictors = vec![];
     let mut slopes = vec![];
     let count = mask.iter().filter(|&&v| v).count();
@@ -1026,8 +1051,19 @@ fn grouped_impacts(
                     .iter()
                     .position(|n| n == &local || n == &global)
                     .ok_or_else(|| format!("Missing slope {local}"))?;
+                positions.push(pos);
                 slopes.push(beta[pos]);
             }
+        }
+    }
+    if let Some(vm) = cfh {
+        if order == 1
+            && mask.iter().all(|v| *v)
+            && positions.iter().all(|&i| !names[i].starts_with("_Global_"))
+        {
+            let (left, right) = positions.split_at(predictors.len());
+            let pairs: Vec<_> = left.iter().copied().zip(right.iter().copied()).collect();
+            durbin::common_factor(result, beta, vm, beta.len() - 1, &pairs)?;
         }
     }
     durbin::attach(

@@ -252,7 +252,7 @@ def verify_extensions(host, values):
                 ak, = [d for d in out["diagnostics"] if d["id"] == "ak"]
                 actual = [ak["stat"], ak["p"]]
             elif key == "first_stage":
-                actual = [[d["stat"], d["p"]] for d in out["diagnostics"]]
+                actual = [[d["stat"], d["p"]] for d in out["diagnostics"] if d["id"].startswith("first_stage_")]
             else:
                 actual = out[key]
             check(f"{model}.{key}", actual, target)

@@ -48,7 +48,7 @@ test('renaming a nested predictor changes all references and no unrelated parame
 test('reject unsupported commands, extra actions, stale results and malformed indices',()=>{
   const source=viewOf(recipes.find(v=>v.options?.wide));
   for (const change of [
-    v=>v.options.version=3, v=>v.options.spec.model='save_mds',
+    v=>v.options.version=4, v=>v.options.spec.model='save_mds',
     v=>v.options.spec.model='constructor', v=>v.options.spec.weights='https://example.invalid/',
     v=>v.options.spec.options.extra=true, v=>v.options.spec.options.wide.x[0][1]=9000,
     v=>v.options.spec.options.wide.y.reverse(),v=>v.options.spec.options.wide.periods.reverse(),
@@ -114,5 +114,46 @@ test('advanced options, CSR, spectral archives and weight fields survive a datab
     const spec=structuredClone(cases.directed_lag.spec);
     change(spec);
     assert.throws(()=>saveRegression(spec));
+  }
+});
+
+test('all supported reference recipes survive save, JSON and restore',()=>{
+  let count=0;
+  for(const suite of ['phase2','gmm','phase5','extended','parity','controls','completion','expansion','defaults']){
+    const data=require('../reference/spreg-'+suite+'.json');
+    for(const group of Object.values(data.samples??{single:data})){
+      for(const {spec} of Object.values(group.cases)){
+        if(!models.has(spec.model))continue;
+        assert.deepEqual(restoreRegression(JSON.parse(JSON.stringify(saveRegression(spec)))),spec);
+        count++;
+      }
+    }
+  }
+  assert.equal(count,416);
+});
+
+test('old shared OLS fits retain pooled variance and new fits preserve omission',()=>{
+  const spec=require('../reference/spreg-defaults.json').cases.slopeNone.spec;
+  const saved=saveRegression(spec);
+  assert.equal(saved.options.version,3);
+  for(const version of [1,2]){
+    const old=restoreRegression({...saved,options:{...saved.options,version}});
+    assert.deepEqual(old.options,{...spec.options,regime_err_sep:false});
+  }
+  assert.deepEqual(restoreRegression(saved),spec);
+});
+
+test('Probit iteration limits and SKATER matrix bounds are validated before saving',()=>{
+  const probit=require('../reference/spreg-controls.json').cases.probit.spec;
+  const skater=require('../reference/spreg-completion.json').cases.affinity.spec;
+  for(const spec of [probit,skater]){
+    const {views}=detachViews(attachViews('{}',[viewOf(spec)]));
+    assert.deepEqual(restoreRegression(views[0]),spec);
+  }
+  for(const maxiter of [0,201,1.5,'10']){
+    assert.throws(()=>saveRegression({...probit,options:{maxiter}}));
+  }
+  for(const affinity of [[[1,0],[0,1]],[[1,.1],[.3,1]],[[1],[1]],[[1,2],[2,1]]]){
+    assert.throws(()=>saveRegression({...skater,options:{affinity}}));
   }
 });

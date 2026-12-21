@@ -100,8 +100,17 @@ impl Fit {
             }
             &projected
         };
-        let (qr, mut beta, _) = coefficients(projected, &filter(w, l, &data.outcome))?;
-        let inverse = inference::inverse_gram(&qr, beta.len(), projected[0][0]);
+        let response = filter(w, l, &data.outcome);
+        // Nonstandardized W can turn the filtered intercept into a varying column.
+        let (mut beta, inverse) =
+            if projected[0][0] != 0. && projected[0].iter().all(|v| *v == projected[0][0]) {
+                let (qr, beta, _) = coefficients(projected, &response)?;
+                let inv = inference::inverse_gram(&qr, beta.len(), projected[0][0]);
+                (beta, inv)
+            } else {
+                let fit = advanced::least_squares(projected, &response)?;
+                (fit.beta, fit.inverse)
+            };
         let influence = inference::influence_columns(projected, &inverse);
         // BaseGM_Endog_Error_Het clips the last coefficient even for an
         // ordinary endogenous regressor. Report the adjustment to the user.

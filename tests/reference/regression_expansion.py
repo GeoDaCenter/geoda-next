@@ -1,16 +1,18 @@
 """Parameter combinations, archived spectral replay and NumPy simulation."""
+import sys
 import numpy as np
 from libpysal.weights import Kernel, W, lat2W
 from regression_completion import check_cases, inline
 from regression_phase5 import columns
-from regression_three_way import HERE
+from regression_three_way import HERE, ROOT
 
 
 def cases(sp):
     from spreg import dgp
     from spreg.ols import BaseWLS
     from spreg.regimes import wald_test
-    from spreg.panel_re import symmetrize
+    sys.path.insert(0, str(ROOT/'tools'))
+    from spreg_archive import legacy_state
 
     d=columns(HERE/'phase5-grid.geojson')
     p=columns(HERE/'phase5-panel.geojson')
@@ -95,8 +97,7 @@ def cases(sp):
     # eigenspace orientation and optimizer stop, never pass betas or covariance.
     w=graph(6)
     f=sp.Panel_RE_Error(py,px,w)
-    _,v=np.linalg.eigh(symmetrize(w).toarray())
-    state={'lambda':float(f.lam),'phi':float(f.phi),'eigenvectors':v.T.tolist()}
+    state=legacy_state(f,w)
     yield 'panel_archive',spec('Panel_RE_Error',legacy_state=state),dict(
         **stats(f),loglik=f.logll,residuals=f.u.ravel()[np.argsort(order)],e_filtered=f.e_filtered.ravel()[np.argsort(order)])
 

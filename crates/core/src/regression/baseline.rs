@@ -310,6 +310,9 @@ fn compare_models(bytes: &[u8], expected_count: usize) -> u32 {
                         .as_array()
                         .unwrap()
                         .iter()
+                        .filter(|d| d["id"]
+                            .as_str()
+                            .is_some_and(|id| id.starts_with("first_stage_")))
                         .map(|d| [&d["stat"], &d["p"]])
                         .collect::<Vec<_>>());
                     &tests
@@ -1141,11 +1144,14 @@ fn frozen_completion() {
 }
 
 pub fn completion() {
+    let guerry =
+        Dataset::from_geojson(include_bytes!("../../../../assets/demo/Guerry.geojson")).unwrap();
     let grid = Dataset::from_geojson(fixture!("phase5-grid.geojson")).unwrap();
     let panel = Dataset::from_geojson(fixture!("phase5-panel.geojson")).unwrap();
     for (bytes, ncases, nvalues) in [
         (fixture!("spreg-completion.json"), 40, 4264),
         (fixture!("spreg-expansion.json"), 44, 2095),
+        (fixture!("spreg-defaults.json"), 45, 2080),
     ] {
         let suite: Value = serde_json::from_slice(bytes).unwrap();
         let limits: Value = serde_json::from_slice(fixture!("regression-tolerances.json")).unwrap();
@@ -1155,6 +1161,7 @@ pub fn completion() {
         for (key, case) in cases {
             let data = match case["sample"].as_str() {
                 Some("grid") => &grid,
+                Some("guerry") => &guerry,
                 Some("panel") => &panel,
                 _ => panic!("Unknown sample"),
             };
@@ -1279,7 +1286,7 @@ fn expanded_regression_guards() {
     assert!(fit(s).is_err());
     let mut s = recipe("directed_lag");
     s["options"]["method"] = json!("ORD");
-    assert!(fit(s).is_err());
+    assert!(fit(s).unwrap()["beta"].as_array().is_some());
     let mut s = recipe("bfgs_eps");
     s["options"]["options"]["eps"] = json!(0);
     assert!(fit(s).is_err());
@@ -1298,6 +1305,13 @@ fn expanded_regression_guards() {
     s["options"].as_object_mut().unwrap().remove("legacy_state");
     let portable = Spec::parse(s).unwrap().run(&panel, None).unwrap();
     assert_eq!(portable["solver"]["archived"], false);
+    let mut replay = recipe("panel_archive");
+    replay["options"]["legacy_state"] = portable["legacy_state"].clone();
+    let replayed = Spec::parse(replay).unwrap().run(&panel, None).unwrap();
+    assert_eq!(replayed["solver"]["archived"], true);
+    for field in ["beta", "vm", "se", "loglik", "residuals", "e_filtered"] {
+        assert_eq!(portable[field], replayed[field], "{field}");
+    }
     assert!(
         portable["loglik"].as_f64().unwrap()
             > suite["expected"]["panel_archive"]["loglik"]

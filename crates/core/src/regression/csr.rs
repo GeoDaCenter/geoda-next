@@ -364,6 +364,14 @@ impl CsrWeights {
         ds: &crate::dataset::Dataset,
         transform: &str,
     ) -> Result<Weights, String> {
+        self.for_model(ds, transform, false)
+    }
+    pub(crate) fn for_model(
+        self,
+        ds: &crate::dataset::Dataset,
+        transform: &str,
+        allow_empty: bool,
+    ) -> Result<Weights, String> {
         if self.n != ds.keys.len() {
             return Err("Regression weights and data have different row counts".into());
         }
@@ -389,6 +397,12 @@ impl CsrWeights {
             }
         }
         match transform {
+            "row" if allow_empty && values.iter().any(Vec::is_empty) => {
+                graph.numeric = Some(Box::new(
+                    Self::from_rows(&graph.neighbors, Some(&values))?
+                        .transform(Transform::RowStandardized)?,
+                ));
+            }
             "row" => graph.install(values)?,
             "original" => {
                 graph.numeric = Some(Box::new(Self::from_rows(&graph.neighbors, Some(&values))?))
@@ -396,7 +410,7 @@ impl CsrWeights {
             "binary" => graph.numeric = Some(Box::new(Self::from_rows(&graph.neighbors, None)?)),
             _ => return Err("Unknown regression weights transform".into()),
         }
-        super::request::validate(ds, &graph, false)?;
+        super::request::validate_graph(ds, &graph, false, allow_empty)?;
         Ok(graph)
     }
 }
