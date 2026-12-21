@@ -356,7 +356,11 @@ function viewState(kind,fields,options={},rect){
     // The current session's permission to fetch tiles is deliberately absent.
   }
   if(kind==='mapView'||kind==='cartogram'){
-    const {legendPosition:p,legendOrder:order}=options;
+    const {legendPosition:p,legendOrder:order,legendWidth}=options;
+    if(legendWidth!=null&&legendWidth!==0){
+      if(!Number.isInteger(legendWidth)||legendWidth<140||legendWidth>480)return null;
+      view.options.legendWidth=legendWidth;
+    }
     if(p!=null){
       if(!Array.isArray(p)||p.length!==2||!p.every(x=>Number.isFinite(x)&&x>=0&&x<=1))return null;
       view.options.legendPosition=p.slice();

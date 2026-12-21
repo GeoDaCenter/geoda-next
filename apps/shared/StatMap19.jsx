@@ -85,7 +85,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
       })}
       {overlay}
     </svg>}
-    <Dock {...(visual?{title,position:tools.legendPosition,onPosition:tools.placeLegend,configure:()=>{click.cancel();setEditing(0)}}:{})}>
+    <Dock {...(visual?{title,width:tools.legendWidth,onWidth:tools.resizeLegend,position:tools.legendPosition,onPosition:tools.placeLegend,configure:()=>{click.cancel();setEditing(0)}}:{})}>
     <div className="stat-legend" style={visual?{background:visual.background}:undefined} aria-label={title+' legend'}>
       {order.map((i,j)=><div key={i} onContextMenu={e=>editLegend(e,i)} onDoubleClick={e=>editLegend(e,i)}
         onKeyDown={e=>{if(e.key==='ContextMenu'||e.key==='F10'&&e.shiftKey)editLegend(e,i)}} {...(style.codes?moveCategory(drag,i,order,swap):{})}>
@@ -220,6 +220,11 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   const [secondary,setSecond]=useState(opts?.secondary||''),[bars,showBars]=useState(opts?.bars??false);
   const [descending,desc]=useState(opts?.descending??false),[style,shade]=useState(opts?.style||(single?state.facet?.method||'geoquantile':'box15'));
   const [appearance,changeAppearance]=useState(opts?.appearance||{});
+  const [legendWidth,setLegendWidth]=useState(opts?.legendWidth);
+  function resizeLegend(width,position){
+    setLegendWidth(width||undefined);
+    if(position)placeLegend(position);
+  }
   const [legendPosition,placeLegend]=useState(opts?.legendPosition??null);
   const [legendOrder,setLegendOrder]=useState(opts?.legendOrder);
   const [savingCodes,saveCodes]=useState(false);
@@ -261,12 +266,12 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     data.classes.map((c,i)=>data.values[i]==null?null:c+1):null,[data,settings]);
   useEffect(()=>{
     if((compare||single&&backdrop.ready)&&!choosing&&data?.settings===settings)record?.(x,{...backdrop.options,secondary,bars,descending,style,k,colors,showSettings,appearance,
-      ...(single?{legendPosition,legendOrder}:{}),
+      ...(single?{legendWidth,legendPosition,legendOrder}:{}),
       sync:mapsAtTime[0].synced,syncSecond:mapsAtTime[1]?.synced,
       reference:mapsAtTime[0].reference,secondReference:mapsAtTime[1]?.reference},
       {background:backdrop.summary,outputs:codes&&meta.keys.length<=1000?{keys:meta.keys,values:codes}:undefined,maps:(single?[data]:[data.left,data.right]).map((p,i)=>({breaks:p.breaks,counts:p.legend.map(l=>l.count),
         ...((i&&secondary||style)==='unique'?{labels:p.legend.map(l=>l.label)}:{})}))});
-  },[settings,data,bars,colors,appearance,legendPosition,legendOrder,choosing,periods,showSettings,backdrop.summary]);
+  },[settings,data,bars,colors,appearance,legendWidth,legendPosition,legendOrder,choosing,periods,showSettings,backdrop.summary]);
   const coloc=useMemo(()=>match&&data?.settings===settings?coLegend(data,co):null,[match,data,settings,co]);
   useEffect(()=>{
     if(!match)return;
@@ -330,7 +335,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   }
   const settingsButton=<button type="button" className="map-settings" aria-expanded={!compact}
     onClick={()=>toggleSettings(compact)}>{compact?(movie?'Map Movie':compare?'Comparison':'Map settings'):'Hide settings'}</button>;
-  const tools={busy,changeAppearance,legendPosition,placeLegend,appearance:single?{outlines:true,outline:'#657e8a',background:'#ffffff',map_background:'#ffffff',...appearance}:null,actions:<>
+  const tools={busy,changeAppearance,legendWidth,resizeLegend,legendPosition,placeLegend,appearance:single?{outlines:true,outline:'#657e8a',background:'#ffffff',map_background:'#ffffff',...appearance}:null,actions:<>
     <button onClick={()=>edit('select,button')}>{movie?'Map Movie':compare?'Comparison':'Variables'}…</button>
     {single&&<details><summary>Change Current Map Type</summary>
       {types.map(t=>t.children?<details key={t.id}><summary>{t.label}</summary>

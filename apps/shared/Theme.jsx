@@ -130,7 +130,7 @@ export function compactLegend(legend) {
 
 import {LegendDock,useLegendClick} from './LegendDock.jsx';
 
-export function Legend({ theme, onSelect, selected, onEdit, onStyle, dock=false, position, onPosition }) {
+export function Legend({ theme, onSelect, selected, onEdit, onStyle, dock=false, position, onPosition, width, onWidth }) {
   const click=useLegendClick(dock&&[theme?.field,theme?.method,theme?.k].join('/'));
   const [chosen,show]=useState(null),drag=useRef(null);
   useEffect(()=>{
@@ -184,6 +184,7 @@ export function Legend({ theme, onSelect, selected, onEdit, onStyle, dock=false,
           border-radius:3px;flex:none}
         .gda-legend[style] .gda-legend-title,.gda-legend[style] .gda-class-total{color:inherit}
         .gda-legend[style] .gda-class-content[data-highlight=true]{color:#183e62}
+        .gda-class-meta{display:contents}
         .gda-class-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
         .gda-class-content .gda-class-total{color:#65758a;font-size:11px}
       `}</style>
@@ -223,8 +224,12 @@ export function Legend({ theme, onSelect, selected, onEdit, onStyle, dock=false,
               <span className="gda-class-label">
                 {legendLabel(theme,label,compact)}
               </span>
-              <span className="gda-class-total">({active > 0 ? active + '/' : ''}{total})</span>
-              {!!tied&&<small data-ties={tied} style={{color:'#805535',fontSize:11}}>{tied} tied</small>}
+              <span className="gda-class-meta">
+                <span className="gda-class-total" data-reserve={dock?'('+total+'/'+total+')':undefined}>
+                  <span>({active > 0 ? active.toLocaleString('en-US') + '/' : ''}{total})</span>
+                </span>
+                {!!tied&&<small data-ties={tied} style={{color:'#805535',fontSize:11}}>{tied} tied</small>}
+              </span>
             </Tag>
           </span>
         );
@@ -233,6 +238,6 @@ export function Legend({ theme, onSelect, selected, onEdit, onStyle, dock=false,
         edit={onEdit} inspect={onSelect?rank=>onSelect(chosen,rank):null} apply={onStyle} close={()=>show(null)}/>,document.body)}
     </div>
   );
-  return dock?<LegendDock position={position} onPosition={onPosition} title={definition?definition.title+' · '+field:field}
+  return dock?<LegendDock width={width} onWidth={onWidth} position={position} onPosition={onPosition} title={definition?definition.title+' · '+field:field}
     configure={()=>{click.cancel();show(0)}}>{content}</LegendDock>:content;
 }

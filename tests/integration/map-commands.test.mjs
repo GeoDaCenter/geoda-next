@@ -537,10 +537,13 @@ test('Map tools validate edits before submitting any mutation',()=>{
   assert.equal(cmd('layer',{index:0,visible:false}).value,false);
 });
 test('legend placement and appearance share one edit and reject invalid coordinates',()=>{
-  const edit=cmd('legend',{position:[.42,.5],background:'#fafffc',precision:0});
+  const edit=cmd('legend',{position:[.42,.5],width:292,background:'#fafffc',precision:0});
   assert.equal(edit.action,'mapstyle');
   assert.equal(edit.value.style.precision,0);
   assert.deepEqual(edit.value.position,[.42,.5]);
+  assert.equal(edit.value.width,292);
+  assert.deepEqual(cmd('legend',{width:0}).value,{width:0});
+  for(const width of [95,481,180.1])assert.throws(()=>cmd('legend',{width}));
   assert.deepEqual(cmd('legend',{dock:true}).value,{position:null});
   for(const bad of [{},{position:[1.1,.9]},{position:[0]},{dock:true,position:[0,0]},{precision:16}])
     assert.throws(()=>cmd('legend',bad));

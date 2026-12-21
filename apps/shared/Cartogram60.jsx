@@ -136,6 +136,11 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
   const [deferred,defer]=useState(!!saved&&!automaticCartogram(n,opts.cartIterations));
   const layout=useMemo(()=>data?circleLayout(data):null,[data?.locations]);
   const selected=new Set(state.selectedSlots||[]);
+  const [legendWidth,setLegendWidth]=useState(opts?.legendWidth);
+  function resizeLegend(width,position){
+    setLegendWidth(width||undefined);
+    if(position)placeLegend(position);
+  }
   const [legendPosition,placeLegend]=useState(opts?.legendPosition??null);
   const [appearance,changeAppearance]=useState(opts?.appearance??{});
   const [camera,setCamera]=useState(opts?.cartCamera??[.5,.5,1]);
@@ -240,10 +245,10 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
       return;
     }
     record?.([spec.size,spec.color],{style:spec.style,k:spec.k,cartIterations:data.iterations,
-      legendPosition,appearance,cartCamera:camera,cartColors:fill,cartOrder:ids,showSettings:settings,linkedMap:compare},
+      legendWidth,legendPosition,appearance,cartCamera:camera,cartColors:fill,cartOrder:ids,showSettings:settings,linkedMap:compare},
       {iterations:data.iterations,legend:ids.map(id=>({...legend[id],id,color:fill[id]})),
         outputs:n<=1000?{keys:meta.keys,values:data.color.codes,circles:data.locations.map(([x,y],i)=>({x,y,radius:data.radius[i]}))}:undefined});
-  },[spec,data,busy,colors,order,settings,compare,camera,legendPosition,appearance]);
+  },[spec,data,busy,colors,order,settings,compare,camera,legendWidth,legendPosition,appearance]);
   function variables(next){
     choose(false);
     if(!data){const recipe={...spec,...next};setSpec(recipe);run(recipe);}
@@ -258,7 +263,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
         initial={choosing==='unique'?{...spec,style:'unique',color:''}:spec} apply={variables} cancel={()=>data?choose(false):onClose()}/>}
     </section></div>;
   const hinge=spec.style==='box15'?'Hinge=1.5':spec.style==='box30'?'Hinge=3.0':styles[spec.style];
-  const tools={busy,legendPosition,placeLegend,changeAppearance,
+  const tools={busy,legendWidth,resizeLegend,legendPosition,placeLegend,changeAppearance,
     appearance:{outlines:true,outline:'#657e8a',background:'#ffffff',map_background:'#ffffff',...appearance},
     actions:<>
     <button onClick={()=>choose(true)}>Cartogram Variables…</button>

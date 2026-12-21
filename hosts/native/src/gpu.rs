@@ -219,17 +219,13 @@ fn host_metal_layer(window: &Window) {
 // Projects store the map center in common dataset coordinates. Recompute
 // the per-window pan in logical pixels after resize, reload or device recovery.
 pub(crate) fn project_layout(data: &Data, kind: Kind, size: [f32; 2]) -> Layout {
-    window_layout(data, kind, size, &Default::default())
-}
-
-pub(crate) fn window_layout(data:&Data,kind:Kind,size:[f32;2],legend:&crate::map_legend::Legend)->Layout{
     let [cx, cy, zoom] = data.camera;
     let margin = Base::map_margin(kind, size, data);
     let top = crate::map_bar::height(kind);
     if top > 0. {
         // Match the main Web map's 17px horizontal and 12px vertical padding.
-        // Only the initial fit uses the dock. The camera stays fixed during a drag.
-        let left = legend.inset(size[0]);
+        // Resizing changes the inset. Moving the panel keeps the same projection.
+        let left = crate::map_legend::panel_width(size[0], data.legend_width);
         let [_, _, dx, dy] = data.extent;
         let w = (size[0] - left - 34.).max(1.) as f64;
         let bottom = crate::map_bar::status_height(kind,data);
@@ -317,10 +313,10 @@ impl View {
                 let _: () = objc2::msg_send![&*layer, setContentsScale: f64::from(dpi)];
             }
         }
-        self.layout = window_layout(
+        self.layout = project_layout(
             data,
             self.kind,
-            [size.width as f32 / dpi, size.height as f32 / dpi], &self.legend,
+            [size.width as f32 / dpi, size.height as f32 / dpi],
         );
         self.scene.apply(self.kind, &mut self.layout);
         let mut config = self
@@ -351,7 +347,7 @@ impl View {
     pub fn preview_pan(&mut self, gpu: &Gpu, data: &Data, base: &Base) {
         self.retained = None;
         self.stencil = None;
-        self.layout = window_layout(data, self.kind, self.layout.size, &self.legend);
+        self.layout = project_layout(data, self.kind, self.layout.size);
         self.scene.apply(self.kind, &mut self.layout);
         self.paint_layers(gpu, data, base);
     }

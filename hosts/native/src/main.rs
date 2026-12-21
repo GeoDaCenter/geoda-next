@@ -713,7 +713,7 @@ impl ApplicationHandler<Event> for App {
             }
             WindowEvent::Focused(false) => {
                 v.brush.space = false;
-                if v.legend.dragging.take().is_some() {
+                if v.legend.end_resize() || v.legend.dragging.take().is_some() {
                     v.legend.dirty = true;
                     v.window.request_redraw();
                 }
@@ -733,13 +733,20 @@ impl ApplicationHandler<Event> for App {
                 let p = position.to_logical::<f32>(v.window.scale_factor());
                 v.cursor = [p.x, p.y];
                 use geoda_plot_core::navigate33::MapTool;
+                if v.legend.resizing() {
+                    v.legend.resize_to(p.x,v.layout.size);
+                    v.window.request_redraw();
+                    return;
+                }
                 if v.legend.dragging.is_some() {
                     v.legend.move_to(v.cursor,v.layout.size);
                     v.window.set_cursor(winit::window::CursorIcon::Grabbing);
                     v.window.request_redraw();
                     return;
                 }
-                v.window.set_cursor(if v.legend.contains(v.cursor) {
+                v.window.set_cursor(if v.legend.on_edge(v.cursor) {
+                    winit::window::CursorIcon::EwResize
+                } else if v.legend.contains(v.cursor) {
                     if v.legend.item(v.cursor).is_some(){winit::window::CursorIcon::Pointer}else{winit::window::CursorIcon::Grab}
                 } else if map_bar::on_status(v.kind,p.y,v.layout.size[1],&self.data) {
                     if map_bar::status_hit(p.x,v.layout.size[0],&self.data).is_some(){winit::window::CursorIcon::Pointer}
@@ -771,6 +778,17 @@ impl ApplicationHandler<Event> for App {
                 state,
                 ..
             } => {
+                if state == ElementState::Released && v.legend.end_resize() {
+                    if self.data.legend_width != v.legend.width || self.data.legend_position != v.legend.position {
+                        self.data.legend_width = v.legend.width;
+                        self.data.legend_position = v.legend.position;
+                        // Refit once, after release, keeping the world camera unchanged.
+                        v.preview_pan(&self.gpu,&self.data,&self.base);
+                        v.window.request_redraw();
+                        self.notify();
+                    }
+                    return;
+                }
                 if state == ElementState::Released && v.legend.dragging.take().is_some() {
                     if self.data.legend_position != v.legend.position {
                         self.data.legend_position = v.legend.position;
@@ -779,6 +797,11 @@ impl ApplicationHandler<Event> for App {
                     return;
                 }
                 if state == ElementState::Pressed {
+                    if v.legend.on_edge(v.cursor) {
+                        v.legend.begin_resize(v.cursor,v.layout.size);
+                        v.window.request_redraw();
+                        return;
+                    }
                     if v.legend.contains(v.cursor) {
                         let index=v.legend.item(v.cursor);
                         let double=v.legend.press(v.cursor);

@@ -350,7 +350,7 @@ impl App {
             if view.brush.pan.is_some() {
                 // Synthetic coordinates refer to the committed camera even
                 // if the last redraw already presented a translated preview.
-                view.cursor = crate::gpu::window_layout(&self.data, view.kind, view.layout.size, &view.legend).point(point);
+                view.cursor = crate::gpu::project_layout(&self.data, view.kind, view.layout.size).point(point);
             }
         }
         let seq = self.seq;

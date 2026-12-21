@@ -626,7 +626,11 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
   }, [data, online]);
   useEffect(() => {
     const watcher = new ResizeObserver(draw);
-    for (const box of boxes.current) watcher.observe(box.parentElement);
+    for (const box of boxes.current) {
+      watcher.observe(box.parentElement);
+      // A resized sidebar changes the map projection inside a fixed-size panel.
+      if(box.classList.contains('map'))watcher.observe(box);
+    }
     return () => watcher.disconnect();
   }, [hasSpatial]);
   useEffect(() => {
@@ -1118,7 +1122,8 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
             </>}
             <div className={isMap(i) ? 'map-window' : 'chart-window'}>
               {i === 0 && !mapDisabled && (
-                <Legend dock position={project.legendPosition}
+                <Legend dock position={project.legendPosition} width={project.legendWidth}
+                  onWidth={(width,position)=>editLayer({action:'legend',index:project.layers.findIndex(l=>l.active),value:{width,position}})}
                   onPosition={position=>editLayer({action:'legend',index:project.layers.findIndex(l=>l.active),value:{position}})}
                   theme={theme}
                   selected={data.legendCounts} onEdit={openCategories} onStyle={style=>editLayer(mapEdit(project,theme,style))}

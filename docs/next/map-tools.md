@@ -44,7 +44,7 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 | 工具 | 调用参数示例 | 作用 |
 | --- | --- | --- |
 | `geoda_map_state` | `{}` | 获取字段、分类、色带、图层、相机、工具、图例、底图和可用来源 |
-| `geoda_map_legend` | `{"position":[0.75,0.4],"precision":2,"background":"#f7f0ed","scientific":true}` | 调整当前图层的图例。位置为水平和垂直可移动距离的比例，范围 0–1。传 `{"dock":true}` 恢复左侧停靠。也可设置 `outlines` 和 `outline` |
+| `geoda_map_legend` | `{"position":[0.75,0.4],"width":287,"precision":2,"background":"#f7f0ed","scientific":true}` | 调整当前图层的图例。位置为水平和垂直可移动距离的比例，范围 0–1。`width` 为 140–480 逻辑像素，传 `0` 恢复自动宽度。传 `{"dock":true}` 恢复左侧停靠。也可设置 `outlines` 和 `outline` |
 | `geoda_map_palette` | `{"preset":"lagoon","reverse":true}` | 选择色带，也可用 `colors` 传入与有效类数相同的十六进制颜色数组 |
 | `geoda_map_basemap` | `{"source":"dark","online":true,"transparency":35}` | 切换主题。离线可用 `atlas`、`earth` 或有覆盖时的 `maplibre`，用 `none` 关闭 |
 | `geoda_map_view` | `{"camera":[0.5,0.5,2]}` | 设置归一化中心和 1 到 24 倍缩放，也可指定 `tool` 或 `fit`。单独传 `{"statusBar":false}` 隐藏地图底部的选择状态栏，用 `geoda_map_state` 读取 `statusBar` |
@@ -124,7 +124,7 @@ Desktop MCP 和 WebMCP 使用相同的工具和字段顺序。每次写入后用
 
 ### Cartogram
 
-主地图的 `geoda_map_state.legend.position` 在停靠时为 `null`。独立专题图和变形图可通过 `geoda_view_open` 和 `geoda_view_update` 设置 `legendPosition`、`dockLegend`、`legendBackground`、`displayDigits` 和 `scientific`。图例位置与样式随 .gda 保存。变形图支持 `style: "themeless"` 保留圆的面积和位置，移除颜色分类。
+主地图的 `geoda_map_state.legend.position` 在停靠时为 `null`。独立专题图和变形图可通过 `geoda_view_open` 和 `geoda_view_update` 设置 `legendPosition`、`legendWidth`、`dockLegend`、`legendBackground`、`displayDigits` 和 `scientific`。`legendWidth` 与主地图的 `width` 使用相同范围。拖动图例靠近地图中心的一侧边缘调整宽度，双击边缘恢复自动宽度。图例位置、宽度与样式随 .gda 保存。变形图支持 `style: "themeless"` 保留圆的面积和位置，移除颜色分类。
 
 对照第一卷 [§5.4](https://lanselin.github.io/introbook_vol1/cartogram.html) 的[图 5.9](https://lanselin.github.io/introbook_vol1/pics/pics04/04_28_cartogram.png)和[图 5.10](https://lanselin.github.io/introbook_vol1/pics/pics04/04_29_linkedcartogram.png)。从 **Map → Cartogram** 打开变量对话框，选择 Circle Size，Circle Color 默认跟随。单独选择颜色变量即可解除同步。右键 **Improve Cartogram** 可以继续迭代，**Show linked map** 打开独立地图。窗口工具栏支持选择、反选、缩放、平移和恢复全图。
 

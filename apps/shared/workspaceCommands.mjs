@@ -48,8 +48,8 @@ const perKind={
   averages:['meanGroups','periods','fixed','showSettings','axisDigits','valueRange','seriesName'],
   matrix:['intervals','multicolor','shape','line','point','axisDigits','standard','regimes','linear','lowess','slopes','details','span','iterations','delta'],
   conditional:['facet','hm','hk','vm','vk','theme','k','regression','hinge','hCuts','vCuts','colorCuts'],
-  mapView:['legendPosition','dockLegend','legendBackground','style','k','displayDigits','scientific','reference','sync','preset','showSettings','basemap','online','labels','rivers','monochrome','transparency'],
-  cartogram:['legendPosition','dockLegend','legendBackground','displayDigits','scientific','style','k','cartCamera','cartIterations','cartOrder','cartColors','linkedMap','showSettings'],
+  mapView:['legendWidth','legendPosition','dockLegend','legendBackground','style','k','displayDigits','scientific','reference','sync','preset','showSettings','basemap','online','labels','rivers','monochrome','transparency'],
+  cartogram:['legendWidth','legendPosition','dockLegend','legendBackground','displayDigits','scientific','style','k','cartCamera','cartIterations','cartOrder','cartColors','linkedMap','showSettings'],
   colocation:['coScheme','excludeCodes','coOrder','coColors','showSettings'],
   movie:['frame','cutoff','revision','descending','cumulative','loop','reverse','speed','showSettings'],
   compare:['style','secondary','reference','secondReference','sync','syncSecond','bars'],
@@ -65,7 +65,7 @@ const perKind={
 const cutList=list(1,9,{type:'number'});
 const color={type:'string',pattern:'^#[0-9a-fA-F]{6}$'};
 const plotArgs={
-  legendPosition:list(2,2,number(0,1)),dockLegend:bool,legendBackground:color,
+  legendWidth:integer(0,480),legendPosition:list(2,2,number(0,1)),dockLegend:bool,legendBackground:color,
   cartCamera:list(3,3,number(-1,24)),
   cartIterations:integer(1,20000),linkedMap:bool,cartOrder:list(0,66,integer(0,65)),cartColors:list(0,66,color),
   coScheme:choice(...Object.keys(schemes)),
@@ -334,6 +334,8 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
   if(kind==='mapView'||kind==='cartogram'){
     if(patch.dockLegend!=null&&(!patch.dockLegend||patch.legendPosition))throw Error('Use dockLegend=true or legendPosition');
     if(patch.dockLegend)delete o.legendPosition;
+    if(patch.legendWidth && patch.legendWidth<140)throw Error('Use legendWidth 140–480 or 0 for auto');
+    if(patch.legendWidth===0)delete o.legendWidth;
     if(patch.displayDigits!=null||patch.scientific!=null||patch.legendBackground){
       o.appearance={...o.appearance};
       if(patch.displayDigits!=null)o.appearance.precision=patch.displayDigits;

@@ -4,7 +4,21 @@ use crate::{model::Data, Base};
 use tiny_skia::{Paint, Pixmap, Rect, Transform};
 
 const HEADER: f32 = 31.;
-const ROW: f32 = 24.;
+fn row_height(width: f32) -> f32 {
+    if width < 209. {
+        38.
+    } else {
+        24.
+    }
+}
+
+struct Resize {
+    start: f32,
+    width: f32,
+    fixed: f32,
+    left: bool,
+    reset: bool,
+}
 const TOP: f32 = crate::map_bar::HEIGHT;
 type Point = [f32; 2];
 
@@ -14,6 +28,9 @@ pub struct Legend {
     pub rect: [f32; 4],
     pub dragging: Option<Point>,
     pub dirty: bool,
+    pub width: Option<u16>,
+    resize: Option<Resize>,
+    last_edge: Option<(std::time::Instant, Point)>,
     pub revision: u64,
     bottom: f32,
     start: usize,
@@ -21,23 +38,88 @@ pub struct Legend {
     order: Vec<usize>,
     click: Option<(std::time::Instant, Point, Option<usize>)>,
 }
-fn width(w: f32) -> f32 {
+pub fn panel_width(w: f32, preferred: Option<u16>) -> f32 {
+    if let Some(px) = preferred {
+        return (px as f32).min(0.55 * w);
+    }
+
     (w * 0.22).clamp(150., 225.).min(w * 0.38)
 }
 impl Legend {
     pub fn inset(&self, w: f32) -> f32 {
         // Keep the camera projection identical when the sidebar floats.
-        width(w)
+        panel_width(w, self.width)
+    }
+    fn left_handle(&self) -> bool {
+        self.resize
+            .as_ref()
+            .map(|d| d.left)
+            .unwrap_or_else(|| self.position.is_some_and(|p| p[0] > 0.5))
+    }
+    pub fn on_edge(&self, p: Point) -> bool {
+        self.contains(p)
+            && if self.left_handle() {
+                p[0] < self.rect[0] + 7.
+            } else {
+                p[0] >= self.rect[0] + self.rect[2] - 7.
+            }
+    }
+    pub fn resizing(&self) -> bool {
+        self.resize.is_some()
+    }
+    pub fn end_resize(&mut self) -> bool {
+        self.resize.take().is_some()
+    }
+    pub fn begin_resize(&mut self, p: Point, size: Point) {
+        let now = std::time::Instant::now();
+        let reset = self.last_edge.take().is_some_and(|(at, prev)| {
+            at.elapsed().as_millis() < 420 && (prev[0] - p[0]).hypot(prev[1] - p[1]) < 5.
+        });
+        let left = self.left_handle();
+        let width = self.rect[2];
+        self.click = None;
+        self.resize = Some(Resize {
+            start: p[0],
+            width,
+            left,
+            fixed: self.rect[0] + if left { width } else { 0. },
+            reset,
+        });
+        if reset {
+            self.width = None;
+            self.fit(size);
+            self.dirty = true;
+        } else {
+            self.last_edge = Some((now, p));
+        }
+    }
+    pub fn resize_to(&mut self, x: f32, size: Point) {
+        let Some(d) = &self.resize else { return };
+        let delta = (x - d.start) * if d.left { -1. } else { 1. };
+        if d.reset || (self.last_edge.is_some() && delta.abs() < 2.) {
+            return;
+        }
+        self.last_edge = None;
+        self.width = Some((d.width + delta).round().clamp(140., 480.) as u16);
+        let width = self.inset(size[0]);
+        if let Some(pos) = &mut self.position {
+            let x = d.fixed - if d.left { width } else { 0. };
+            pos[0] = (x / (size[0] - width).max(1.)).clamp(0., 1.) as f64;
+        }
+        self.fit(size);
+        self.dirty = true;
     }
     fn measure(&mut self, [w, h]: Point) -> (Point, Point) {
         let available = (h - TOP - self.bottom).max(1.);
+        let width = self.inset(w);
+        let row = row_height(width);
         self.rows =
-            (((available - HEADER - 6.) / ROW).floor().max(1.) as usize).min(self.order.len());
+            (((available - HEADER - 6.) / row).floor().max(1.) as usize).min(self.order.len());
         self.start = self.start.min(self.order.len() - self.rows);
-        let height = (HEADER + ROW * self.rows as f32 + 6.).min(available);
+        let height = (HEADER + row * self.rows as f32 + 6.).min(available);
         (
-            [width(w), height],
-            [(w - width(w)).max(0.), (available - height).max(0.)],
+            [width, height],
+            [(w - width).max(0.), (available - height).max(0.)],
         )
     }
     fn fit(&mut self, size: Point) {
@@ -53,10 +135,11 @@ impl Legend {
     }
     pub fn item(&self, p: Point) -> Option<usize> {
         let y = p[1] - self.rect[1] - HEADER;
-        if !self.contains(p) || y < 0. || y >= ROW * self.rows as f32 {
+        let row = row_height(self.rect[2]);
+        if !self.contains(p) || self.on_edge(p) || y < 0. || y >= row * self.rows as f32 {
             return None;
         }
-        self.order.get(self.start + (y / ROW) as usize).copied()
+        self.order.get(self.start + (y / row) as usize).copied()
     }
     pub fn press(&mut self, p: Point) -> bool {
         if p[0] >= self.rect[0] + self.rect[2] - 28. && p[1] < self.rect[1] + HEADER {
@@ -108,7 +191,8 @@ impl Legend {
         self.dirty = true;
     }
     pub fn paint(&mut self, pix: &mut Pixmap, dpi: f32, data: &Data, base: &Base) {
-        if self.dragging.is_none() {
+        if self.dragging.is_none() && !self.resizing() {
+            self.width = data.legend_width;
             self.position = data.legend_position;
         }
         self.bottom = crate::map_bar::status_height(crate::model::Kind::Map, data);
@@ -150,10 +234,22 @@ impl Legend {
             rect(x + 10., y + 11. + j as f32 * 4., 11., 1., 0x55748b);
             rect(x + w - 16., y + 10. + j as f32 * 4., 2., 2., 0x55748b);
         }
+        let handle = if self.left_handle() {
+            x + 1.
+        } else {
+            x + w - 4.
+        };
+        rect(
+            handle,
+            y + h * 0.5 - 15.,
+            3.,
+            30.,
+            if self.resizing() { 0x007a78 } else { 0x9db5c6 },
+        );
         if self.rows < entries.len() {
             let scale = (h - HEADER) / entries.len() as f32;
             rect(
-                x + w - 5.,
+                x + w - 8.,
                 y + HEADER + scale * self.start as f32,
                 3.,
                 scale * self.rows as f32,
@@ -178,7 +274,8 @@ impl Legend {
             .enumerate()
         {
             let Some(e) = entries.get(i) else { continue };
-            let top = y + HEADER + ROW * j as f32;
+            let row = row_height(w);
+            let top = y + HEADER + row * j as f32;
             let n = selected
                 .as_ref()
                 .and_then(|counts| counts.get(i))
@@ -203,7 +300,7 @@ impl Legend {
                 crate::map_bar::rounded(
                     pix,
                     dpi,
-                    [x + 6., top + 2., w - 14., ROW - 3.],
+                    [x + 6., top + 2., w - 14., row - 3.],
                     4.,
                     0xffead8,
                 );
@@ -220,18 +317,26 @@ impl Legend {
                     darker
                 })
             };
-            crate::map_bar::rounded(pix, dpi, [x + 10., top + 6., 14., 14.], 3., border);
-            crate::map_bar::rounded(pix, dpi, [x + 11., top + 7., 12., 12.], 2., fill);
+            crate::map_bar::rounded(
+                pix,
+                dpi,
+                [x + 10., top + row / 2. - 6., 14., 14.],
+                3.,
+                border,
+            );
+            crate::map_bar::rounded(pix, dpi, [x + 11., top + row / 2. - 5., 12., 12.], 2., fill);
             let available = w - 38.;
-            let width = |s| base.measure(s, dpi, 11., false);
+            let width = |s: &str| base.measure(s, dpi, 11., false);
             let gap = if tied > 0 { 6. } else { 0. };
-            let details = width(&count) + gap + width(&ties);
-            let wrap = base.measure(&label, dpi, 12., false) + 5. + details > available;
-            let size = if wrap { 11. } else { 12. };
+            // Reserve the largest possible selection before brushing.
+            let details = width(&format!("({total}/{total})")) + gap + width(&ties);
+            let narrow = row > 24.;
+            let wrap = narrow || base.measure(&label, dpi, 12., false) + 5. + details > available;
+            let size = if wrap && !narrow { 11. } else { 12. };
             let shown = base.fit_text(&label, available, dpi, size, false);
             let start = x + 29.;
             let (cx, cy) = if wrap {
-                (start, top + 23.)
+                (start, top + if narrow { 31. } else { 23. })
             } else {
                 (
                     start + base.measure(&shown, dpi, size, false) + 5.,
@@ -240,7 +345,16 @@ impl Legend {
             };
             base.draw_label(
                 pix,
-                [start, if wrap { top + 11. } else { cy }],
+                [
+                    start,
+                    if narrow {
+                        top + 15.
+                    } else if wrap {
+                        top + 11.
+                    } else {
+                        cy
+                    },
+                ],
                 &shown,
                 dpi,
                 size,
@@ -344,6 +458,41 @@ fn chicago_break_ties_match_web() {
         [0, 0, 46, 12, 0]
     );
     assert_eq!(number(1412), "1,412");
+}
+
+#[test]
+fn resize_hit_testing_reset_and_window_clamp() {
+    let size = [750., 550.];
+    let mut panel = Legend {
+        order: vec![0, 1, 2, 3, 4],
+        ..Default::default()
+    };
+    panel.fit(size);
+    let y = TOP + HEADER + 30.;
+    assert_eq!(panel.item([40., y]), Some(0));
+    assert!(panel.on_edge([163., y]));
+    assert_eq!(panel.item([163., y]), None);
+    panel.begin_resize([163., y], size);
+    panel.resize_to(283., size);
+    panel.end_resize();
+    assert_eq!(panel.width, Some(285));
+    assert_eq!(panel.item([40., y]), Some(1));
+    assert_eq!(panel.inset(400.), 220.);
+    assert_eq!(panel.inset(750.), 285.);
+    panel.position = Some([1., 0.]);
+    panel.fit(size);
+    assert!(panel.on_edge([467., y]));
+    panel.begin_resize([467., y], size);
+    panel.resize_to(437., size);
+    panel.end_resize();
+    assert_eq!(panel.rect[0] + panel.rect[2], 750.);
+    assert_eq!(panel.width, Some(315));
+    for _ in 0..2 {
+        panel.begin_resize([436., y], size);
+        panel.end_resize();
+    }
+    assert_eq!(panel.width, None);
+    assert_eq!(panel.inset(750.), 165.);
 }
 
 #[test]

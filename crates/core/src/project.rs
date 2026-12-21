@@ -55,6 +55,8 @@ struct Saved {
     map_style: Option<crate::theme::MapStyle>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     legend_position: Option<[f64; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    legend_width: Option<u16>,
     name: String,
     visible: bool,
     opacity: f32,
@@ -72,6 +74,15 @@ struct Saved {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     time: Option<crate::time20::Config>,
 }
+// Logical pixels. Zero restores automatic sizing without storing a window size.
+fn checked_width(width: Option<u16>) -> Result<Option<u16>, String> {
+    match width {
+        None | Some(0) => Ok(None),
+        Some(140..=480) => Ok(width),
+        _ => Err("Legend width must be 140–480 pixels or 0 for automatic.".into()),
+    }
+}
+
 fn checked_position(value: Option<[f64; 2]>) -> Result<Option<[f64; 2]>, String> {
     if value.iter().flatten().all(|v| (0.0..=1.0).contains(v)) {
         Ok(value)
@@ -349,6 +360,7 @@ impl Data {
             .collect();
         let mut info=json!({"layers":layers,"background":self.background,"coverage":self.coverage(),"camera":self.camera,"cameraBounds":self.camera_bounds()});
         info["legendPosition"] = json!(self.legend_position);
+        info["legendWidth"] = json!(self.legend_width);
         if self.layers.len() > 1 || self.layers[0].view_id != 0 {
             info["viewIds"] = json!(self.layers.iter().map(|l| l.view_id).collect::<Vec<_>>());
         }
@@ -496,13 +508,20 @@ impl Data {
                 let position = match value.get("position") {
                     Some(p) => checked_position(serde_json::from_value(p.clone())
                         .map_err(|_| "Expected two legend coordinates or null.")?)?,
-                    None if action == "legend" => return Err("Missing legend position.".into()),
+                    None if action == "legend" && value.get("width").is_none() =>
+                        return Err("Missing legend position or width.".into()),
                     None => self.legend_position,
+                };
+                let width = match value.get("width") {
+                    Some(w) => checked_width(Some(serde_json::from_value(w.clone())
+                        .map_err(|_| "Expected an integer legend width.")?))?,
+                    None => self.legend_width,
                 };
                 if action == "mapstyle" {
                     self.theme.change_style(value)?;
                 }
                 self.legend_position = position;
+                self.legend_width = width;
             }
             "fitlayer" | "fitselection" => self.fit_layer(i, action == "fitselection")?,
             "appearance" => {
@@ -613,6 +632,7 @@ impl Data {
                 appearance: d.appearance.clone(),
                 map_style: d.theme.style.clone(),
                 legend_position: d.legend_position,
+                legend_width: d.legend_width,
                 name: d.name.clone(),
                 visible: l.visible,
                 opacity: l.opacity,
@@ -703,6 +723,7 @@ impl Data {
             d.set_theme(&l.x, &l.y, &l.field, &l.method, l.k)?;
             d.theme.apply_style(l.map_style)?;
             d.legend_position = checked_position(l.legend_position)?;
+            d.legend_width = checked_width(l.legend_width)?;
             if d.theme.breaks != l.breaks {
                 return Err("Classification changed on restore".into());
             }
@@ -763,6 +784,10 @@ mod tests {
         let old = d.save().unwrap();
         assert_eq!(Data::from_project(&old).unwrap().legend_position, None);
         d.edit(edit("legend", 0, json!({"position":[0.75,0.25]}))).unwrap();
+        d.edit(edit("legend", 0, json!({"width":284}))).unwrap();
+        for width in [json!(139), json!(481), json!(177.5), json!("300")] {
+            assert!(d.edit(edit("legend", 0, json!({"width":width,"position":null}))).is_err());
+        }
         for position in [json!([2,0]), json!([0]), json!(["0",1])] {
             assert!(d.edit(edit("legend", 0, json!({"position":position}))).is_err());
         }
@@ -770,8 +795,12 @@ mod tests {
         let mut restored = Data::from_project(&d.save().unwrap()).unwrap();
         restored.edit(edit("activate", 0, Value::Null)).unwrap();
         assert_eq!(restored.legend_position, Some([0.75,0.25]));
+        assert_eq!(restored.legend_width, Some(284));
+        restored.edit(edit("legend", 0, json!({"width":0}))).unwrap();
+        assert_eq!(restored.legend_width, None);
         restored.edit(edit("activate", 1, Value::Null)).unwrap();
         assert_eq!(restored.legend_position, None);
+        assert_eq!(restored.legend_width, None);
     }
     #[test]
     fn invalid_project_never_partially_loads() {
