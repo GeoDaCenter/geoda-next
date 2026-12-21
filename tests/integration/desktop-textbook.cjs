@@ -18,6 +18,22 @@ module.exports=(number,visit)=>async function({getState,getTable,getToolbar,stud
       const epoch=getState().epoch;
       if(format==='add')openFile(path.resolve(__dirname,'../../assets/demo',name+'.geojson'),undefined,true);
       else if(format==='gdan')openFile(path.join(out,name+'.gdan'));
+      else if(format==='gda'){
+        // DuckDB projects go through the same staging and window restoration
+        // as File > Open. Only the native file picker is substituted.
+        const {dialog}=require('electron'),original=dialog.showOpenDialog;
+        try{
+          dialog.showOpenDialog=async()=>({canceled:false,filePaths:[path.join(out,name+'.gda')]});
+          for(const selector of ['#OPEN','[data-source=File]','#connect-file']){
+            await until(()=>js(getToolbar(),s=>!!document.querySelector(s),selector),selector);
+            await js(getToolbar(),s=>document.querySelector(s).click(),selector);
+          }
+          await until(()=>{
+            if(errors.length)throw Error(JSON.stringify(errors));
+            return getState().epoch!==epoch;
+          },'project import');
+        }finally{dialog.showOpenDialog=original}
+      }
       else menu.getMenuItemById('sample-'+name.toLowerCase()).click();
       await until(async()=>getState().epoch!==epoch&&getState().rows===n&&await getTable().webContents.executeJavaScript(
         'document.querySelector("tbody")?.dataset.epoch')===getState().epoch,name);

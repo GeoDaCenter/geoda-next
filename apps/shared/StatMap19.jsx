@@ -18,12 +18,12 @@ import {Choices,Compare34,types73} from './Compare34.jsx';
 
 const format=x=>x==null?'No data':displayValue(x).toLocaleString('en-US',{maximumFractionDigits:6});
 
-export function Panel({title,layout,style,keys,links,selected,values,compare,bars,method,sharedColors,tools,settingsButton,backdrop}){
+export function Panel({title,layout,style,keys,links,selected,values,compare,bars,method,sharedColors,tools,settingsButton,backdrop,legendOrder,changeOrder,navigation}){
   const {locations,areas,radius}=layout;
   const {classes,legend}=style;
   const compact=compactLegend(legend);
   const [localOrder,reorder]=useState(()=>legend.map((_,i)=>i));
-  const order=style.coOrder?.filter(i=>!legend[i].hidden)??localOrder;
+  const order=legendOrder??style.coOrder?.filter(i=>!legend[i].hidden)??localOrder;
   const localColors=useState({});
   const [colors,paint]=sharedColors||localColors;
   const [hover,inspect]=useState(null);
@@ -43,7 +43,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
     if(style.editCo){
       const all=style.coOrder.map(id=>id===from?to:id===to?from:id);
       style.editCo(all,next.colors);
-    }else reorder(next.order);
+    }else (changeOrder??reorder)(next.order);
   }
   return <WindowFrame className="stat-panel" heading={title+(method?' · '+(types73[method]||method.slice(7)):'')}
     shortcuts={<>
@@ -55,12 +55,12 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
       <button disabled={!selected.size} onClick={()=>links.onSelect([],'replace')}>Clear Selection</button>
       <button onClick={()=>links.onSelect(keys.map((_,i)=>i).filter(i=>!selected.has(i)),'replace')}>Invert Selection</button>
     </>}>
-    {bars?<ClassBars {...{title,style,method,links,selected,keys,inspect}}/>:<svg data-panel={title} viewBox="0 0 620 500" aria-label={title} {...bind}>
+    {bars?<ClassBars {...{title,style,method,links,selected,keys,inspect}}/>:<svg data-panel={title} viewBox="0 0 620 500" aria-label={title} {...bind} {...navigation}>
       {backdrop?.underlay}
       {locations.map(([cx,cy],i)=>{
-        const hit=selected.has(i),props={'data-slot':i,fillOpacity:hit?1:backdrop?.opacity,'data-selected':hit,'data-class':classes[i],
+        const hit=selected.has(i),props={'data-slot':i,fillOpacity:hit?1:(style.cartogram&&selected.size ? .22 : backdrop?.opacity),'data-selected':hit,'data-class':classes[i],
           fill:hit?'#ff6818':fill(classes[i]),onPointerEnter:()=>inspect(i),onPointerLeave:()=>inspect(null),
-          stroke:hit?'#ad420b':areas?'#657e8a':'#fff',strokeWidth:hit?1.6:areas?.55:.95};
+          stroke:hit?'#ad420b':areas?'#657e8a':radius?'#475d7180':'#fff',strokeWidth:hit?1.6:(areas||radius) ? .55 : .95};
         return areas?.[i]?<path key={i} d={areas[i]} fillRule="evenodd" {...props}/>:
           <circle key={i} cx={cx} cy={cy} r={radius?radius[i]:3} {...props}/>;
       })}
@@ -77,7 +77,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
         <button type="button" data-co-key={legend[i].key} data-bin={i} data-count={legend[i].count} data-active={n[i]}
           title={legend[i].label} disabled={!legend[i].count}
           onClick={e=>links.onSelect(classes.flatMap((c,index)=>c===i?[index]:[]),e.shiftKey?'add':'replace')}>
-          <span>{style.editCo||method==='unique'?legend[i].label:legend[i].label.replace(/[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?/g,compact)}</span><b>{n[i]?n[i]+'/':''}{legend[i].count}</b>
+          <span>{style.unique||style.editCo||method==='unique'?legend[i].label:legend[i].label.replace(/[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?/g,compact)}</span><b>{n[i]?n[i]+'/':''}{legend[i].count}</b>
         </button>
         {!compare&&<><button disabled={!j} aria-label="Move category up" onClick={()=>swap(i,order[j-1])}>↑</button>
         <button disabled={j===order.length-1} aria-label="Move category down" onClick={()=>swap(i,order[j+1])}>↓</button></>}
@@ -452,7 +452,7 @@ export const css=`
 .stat-legend button:disabled{opacity:.34}
 .stat-legend input[type=color]{height:16px;width:16px;flex:none;margin:0;border:0;border-radius:3px;cursor:pointer;padding:0}
 .stat-legend input[type=color]::-webkit-color-swatch-wrapper{opacity:0}
-.stat-view:is([data-study=mapView],[data-study=colocation]){container:singlemap / inline-size;position:relative}
+.stat-view:is([data-study=mapView],[data-study=colocation],[data-study=cartogram]){container:singlemap / inline-size;position:relative}
 .stat-view[data-compact=true]{grid-template-columns:minmax(0,1fr)}
 .stat-view .stat-connect{position:absolute;bottom:0;left:0;max-width:100%;background:white;z-index:1}
 .stat-view:has(.stat-connect){padding-bottom:26px;box-sizing:border-box}
@@ -482,7 +482,7 @@ export const css=`
 .co-row label{flex:1;cursor:pointer;overflow-wrap:anywhere}
 .stat-view .co-row input[type=color]{height:22px;width:26px;padding:0;border:0;margin:0;cursor:pointer;background:none}
 .co-row input:disabled{opacity:.8}
-.stat-view:is([data-study=mapView],[data-study=colocation]) .stat-legend>div:not(:hover,:focus-within) button[aria-label^="Move category"]{position:absolute;clip-path:inset(100%);pointer-events:none}
+.stat-view:is([data-study=mapView],[data-study=colocation],[data-study=cartogram]) .stat-legend>div:not(:hover,:focus-within) button[aria-label^="Move category"]{position:absolute;clip-path:inset(100%);pointer-events:none}
 @container singlemap (min-width: 900px) {
   .stat-panel{grid-template-columns:clamp(162px,21cqw,222px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
   .stat-panel header{grid-column:1/-1;border-bottom:1px solid #dae3eb}

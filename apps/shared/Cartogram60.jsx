@@ -1,12 +1,41 @@
 import {WindowFrame} from './WindowFrame.jsx';
 import {LinkedStat} from './MapWindow.jsx';
 import React,{useState,useMemo,useLayoutEffect,useRef} from 'react';
+import {useCartogramNavigation} from './CartogramNavigation.jsx';
 import {circleLayout} from './statmaps19.mjs';
 import {mapLayout} from './geometry18.mjs';
 
-const styles={box15:'Box Map · 1.5',box30:'Box Map · 3.0',percentile:'Percentile Map',
-  stddev:'Standard Deviation Map',unique:'Unique Values Map',
-  geoquantile:'Quantile Map',geoequal:'Equal Intervals',geojenks:'Natural Breaks'};
+import {styles,automaticCartogram} from './cartogram.cjs';
+
+function Variables({fields,integer,initial,apply,cancel}){
+  const [size,setSize]=useState(initial.size),[color,setColor]=useState(initial.color);
+  const [follow,setFollow]=useState(initial.size===initial.color);
+  const eligible=initial.style==='unique'?integer:fields;
+  const matched=eligible.includes(size);
+  return <form className="map-fields cart-fields" aria-label="Cartogram Variables"
+    onSubmit={e=>{e.preventDefault();apply({size,color,style:initial.style});}}
+    onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();cancel();}}}>
+    <h2>Cartogram Variables</h2>
+    <div className="cart-columns">
+      {[['Circle Size',size,f=>{setSize(f);if(follow&&eligible.includes(f))setColor(f);else setFollow(false)}],
+        ['Circle Color',color,f=>{setFollow(false);setColor(f)}]].map(([label,value,change],i)=>
+        <label key={label}>{label}
+          <select aria-label={label} size={Math.min(12,Math.max(4,fields.length))} autoFocus={!i}
+            value={value} onChange={e=>change(e.target.value)}>
+            {(i?eligible:fields).map(f=><option key={f}>{f}</option>)}
+          </select>
+        </label>)}
+    </div>
+    {initial.style==='unique'&&<p>Unique Values · Choose an integer Circle Color variable.</p>}
+    <label><input type="checkbox" disabled={!matched} checked={matched&&follow} onChange={e=>{
+      setFollow(e.target.checked);if(e.target.checked)setColor(size);
+    }}/> Match color to size</label>
+    <div className="stat-row">
+      <button type="submit" className="primary" data-cart-create="" disabled={!size||!color}>OK</button>
+      <button type="button" onClick={cancel}>Cancel</button>
+    </div>
+  </form>;
+}
 const counts=[100,500,1000];
 const timed=[[5,5000],[30,10000],[60,20000]];
 const nextFrame=()=>new Promise(done=>requestAnimationFrame(done));
@@ -59,6 +88,13 @@ function CartSave({data,meta,query,cancel}){
 }
 
 const css=`
+.stat-view .cart-fields{width:min(460px,90%);box-sizing:border-box;box-shadow:0 6px 20px #16355115}
+.stat-view .cart-fields h2{font-size:16px;margin:0 0 14px}
+.stat-view .cart-fields .cart-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.stat-view .cart-fields .cart-columns label{display:grid;min-width:0;font-weight:600}
+.stat-view .cart-fields .cart-columns select{width:100%;font-weight:400;max-height:36vh}
+.stat-view .cart-fields .stat-row{margin-top:12px;justify-content:flex-end}
+.stat-view .cart-fields button{min-width:76px}
 .stat-view .improve60{display:grid;gap:5px}
 .stat-view .improve60 button{display:grid;gap:3px;padding:6px 2px}
 .stat-view .improve60 small{font-size:11px;white-space:nowrap}
@@ -69,26 +105,38 @@ const css=`
 .stat-view .cart-menu strong{font-size:15px}
 .stat-view progress{width:100%;accent-color:#027b71}
 .stat-view [data-study-progress]{display:grid;gap:6px}
-.stat-view .cart60-grid{min-width:0;overflow:auto}
+.stat-view .cart60-grid{min-width:0;overflow:auto;flex-direction:column}
+.stat-view .cart60-grid .stat-panel{min-height:0}
+.stat-view .cart-tools{display:flex;gap:3px;background:#f7fafc;padding:3px 9px}
+.stat-view .cart-tools button{display:grid;place-items:center;padding:2px;border:1px solid transparent;background:transparent}
+.stat-view .cart-tools img{width:22px;height:22px}
+.stat-view .cart-tools button:nth-child(2){margin-right:8px}
+.stat-view .cart-tools button[aria-pressed=true]{border-color:#52918d;background:#ddf3ef}
 .stat-view .cart60-grid .stat-panel{min-width:234px}
 .stat-view .cart60-grid .stat-panel header span{overflow-wrap:anywhere}
 .stat-view .cart60-grid:focus-visible{outline:2px solid #167e7e;outline-offset:-2px}
 `;
 
-export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClose}){
+export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClose,record}){
   const n=meta.keys.length;
-  const initial=meta.fields.includes('housing')?'housing':meta.fields[0];
-  const [spec,setSpec]=useState({size:initial,color:initial,style:'box15',k:5});
+  const saved=state.savedView,opts=saved?.options;
+  const initial=meta.fields.includes(state.theme?.field)?state.theme.field:meta.fields[0];
+  const [choosing,choose]=useState(!saved);
+  const [spec,setSpec]=useState({size:saved?.fields[0]??initial,color:saved?.fields[1]??initial,
+    style:opts?.style??'box15',k:opts?.k??5});
+  const [order,reorder]=useState(opts?.cartOrder??[]);
   const [data,setData]=useState(null),[outline,setOutline]=useState(null),[compare,pair]=useState(false);
   const [busy,setBusy]=useState('initial'),[goal,target]=useState(0),[ms,measure]=useState(1);
-  const [error,fail]=useState(''),[dialog,show]=useState(''),[colors,tint]=useState({});
+  const [error,fail]=useState(''),[dialog,show]=useState(''),[colors,tint]=useState(()=>({...opts?.cartColors}));
   const control=useRef({serial:0,active:false,stop:false}),current=useRef();
   current.current={query,send,rev:state.rev};
   const status=control.current;
   const maxBatch=Math.max(1,Math.min(5000,Math.floor(500000000/(n*n))));
   const resetCount=Math.min(100,maxBatch);
+  const [deferred,defer]=useState(!!saved&&!automaticCartogram(n,opts.cartIterations));
   const layout=useMemo(()=>data?circleLayout(data):null,[data?.locations]);
   const selected=new Set(state.selectedSlots||[]);
+  const [camera,setCamera]=useState(opts?.cartCamera??[.5,.5,1]);
   const emit=(phase,slots=[],mode='replace')=>{
     status.active=['start','preview'].includes(phase);
     current.current.send({owner,phase,slots,mode,base:current.current.rev});
@@ -98,6 +146,8 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
     onSelect:(s,m)=>emit(status.active?'finish':'select',s,m),
     onCancel:()=>{if(status.active)emit('cancel')}
   };
+  const nav=useCartogramNavigation(camera,setCamera,layout,()=>
+    links.onSelect(meta.keys.flatMap((_,i)=>selected.has(i)?[]:[i]),'replace'));
   const ask=(method,x,options)=>current.current.query({model:'statmap',method,x,options});
   async function run(next,amount=resetCount,seconds=0,base=null){
     const serial=++status.serial;
@@ -130,22 +180,31 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
     finally{if(serial===status.serial)setBusy('');}
   }
   useLayoutEffect(()=>{
-    run(spec);
+    if(saved&&!deferred)restore();
+    else setBusy('');
     return ()=>{status.serial++;links.onCancel()};
   },[]);
+  async function restore(){
+    defer(false);
+    await run(spec,opts.cartIterations);
+    if(opts.linkedMap&&status.serial===1)await toggle();
+  }
   async function change(patch){
     const next={...spec,...patch};
-    if(next.style==='unique'&&!meta.integer.includes(next.color))
-      next.color=meta.integer.includes('zika_d')?'zika_d':meta.integer[0];
+    if(next.style==='unique'&&!meta.integer.includes(next.color)){
+      choose('unique');
+      return;
+    }
     if(!next.color)return;
     setSpec(next);fail('');
-    if(next.color!==spec.color||next.style!==spec.style||next.k!==spec.k)tint({});
-    if(next.size!==spec.size||!data){setData(null);return run(next);}
+    const reclassify=next.color!==spec.color||next.style!==spec.style||next.k!==spec.k;
+    if(reclassify){tint({});reorder([]);}
+    if(next.size!==spec.size||!data){setCamera([.5,.5,1]);setData(null);return run(next);}
     setBusy('color');
     try{
       const color=await ask('cart_color',[next.color],{style:next.style,k:next.k});
       setData({...data,color});
-    }catch(e){fail(e.message);setSpec(spec);}
+    }catch(e){fail(e.message);setSpec(spec);tint(colors);reorder(order);}
     finally{setBusy('');}
   }
   async function toggle(){
@@ -159,11 +218,46 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
   const styleOptions=Object.entries(styles).map(([value,name])=>
     <option key={value} value={value} disabled={value==='unique'&&!meta.integer.length}>{name}</option>);
   const key=JSON.stringify([spec.size,spec.color,spec.style,spec.k,data?.color.legend.length]);
-  const panel={keys:meta.keys,links,selected,style:data?.color,sharedColors:[colors,tint]};
-  const [settings,toggleSettings]=useState(false);
-  const compact=!!data&&!busy&&!error&&!settings;
+  const [settings,toggleSettings]=useState(opts?.showSettings??false);
+  const compact=choosing||deferred||(!error&&!settings&&!!data&&busy!=='improve');
+  const thematic=useMemo(()=>{
+    if(!data)return null;
+    const quartiles=['','< 25%','25% – 50%','50% – 75%','> 75%'];
+    const legend=data.color.legend.map((l,i)=>spec.style.startsWith('box')&&quartiles[i]?
+      {...l,label:quartiles[i]+'  '+l.label}:l);
+    return {...data.color,legend,cartogram:true,unique:spec.style==='unique',coOrder:order.length===legend.length?order:undefined};
+  },[data,spec.style,order]);
+  const legend=thematic?.legend??[];
+  const ids=order.length===legend.length?order:legend.map((_,i)=>i);
+  const fill=legend.map((item,i)=>item.label==='No data'?item.color:colors[i]??item.color);
+  const panel={keys:meta.keys,links,selected,navigation:nav.bind,style:thematic,sharedColors:[colors,tint],
+    legendOrder:ids,changeOrder:reorder};
+  useLayoutEffect(()=>{
+    if(!data||busy){
+      if(busy&&busy!=='initial')record?.(null,null);
+      return;
+    }
+    record?.([spec.size,spec.color],{style:spec.style,k:spec.k,cartIterations:data.iterations,
+      cartCamera:camera,cartColors:fill,cartOrder:ids,showSettings:settings,linkedMap:compare},
+      {iterations:data.iterations,legend:ids.map(id=>({...legend[id],id,color:fill[id]})),
+        outputs:n<=1000?{keys:meta.keys,values:data.color.codes,circles:data.locations.map(([x,y],i)=>({x,y,radius:data.radius[i]}))}:undefined});
+  },[spec,data,busy,colors,order,settings,compare,camera]);
+  function variables(next){
+    choose(false);
+    if(!data){const recipe={...spec,...next};setSpec(recipe);run(recipe);}
+    else change(next);
+  }
+  if(choosing||deferred)return <div className="stat-view" data-compact="true" data-study="cartogram">
+    <style>{sharedStyle+css}</style><section className="cart60-grid">
+    {deferred?<div className="map-fields"><h2>Restore Cartogram</h2>
+      <p>{n} circles · {opts.cartIterations.toLocaleString('en-US')} iterations</p>
+      <button onClick={restore}>Recompute</button> <button onClick={onClose}>Cancel</button></div>:
+      <Variables fields={meta.fields} integer={meta.integer}
+        initial={choosing==='unique'?{...spec,style:'unique',color:''}:spec} apply={variables} cancel={()=>data?choose(false):onClose()}/>}
+    </section></div>;
+  const hinge=spec.style==='box15'?'Hinge=1.5':spec.style==='box30'?'Hinge=3.0':styles[spec.style];
   const tools={busy,actions:<>
-    <button onClick={()=>toggleSettings(true)}>Circle Size and Color…</button>
+    <button onClick={()=>choose(true)}>Cartogram Variables…</button>
     <button data-save-cart="" onClick={()=>show('save')}>Save Categories…</button>
     <button data-compare-cart="" onClick={toggle}>{compare?'Hide':'Show'} linked map</button>
     <hr/>
@@ -175,12 +269,13 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
   return <div className="stat-view" data-compact={compact} data-study="cartogram" data-count={selected.size} data-revision={state.rev}>
     <style>{sharedStyle+css}</style>
     <section className="cart60-grid">
-      {data?<Panel key={key} title={spec.size+' · '+spec.color} values={data.size} {...panel} layout={layout} tools={tools}
+      {data&&nav.toolbar}
+      {data?<Panel key={key} title={'Size: '+spec.size+' · '+hinge+': '+spec.color} values={data.size} {...panel} layout={layout} tools={tools}
         settingsButton={<button className="map-settings" aria-expanded={!compact} disabled={!!busy}
           onClick={()=>toggleSettings(compact)}>{compact?'Map settings':'Hide settings'}</button>}/>:
         <span role="status">{error?'Check map options.':'Preparing cartogram…'}</span>}
       {compare&&outline&&data&&<LinkedStat role="outline" title={spec.color} keys={meta.keys}
-        style={data.color} layout={outline} colors={colors}/>}
+        style={thematic} layout={outline} colors={colors}/>}
     </section>
     <aside hidden={compact}>
       <h2>Cartogram</h2><small>{state.name} · {selected.size} selected</small>

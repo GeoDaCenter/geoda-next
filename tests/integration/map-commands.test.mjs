@@ -401,10 +401,27 @@ test('Reject inconsistent weights operations before any call to the layer',async
   assert.equal(calls,0);
 });
 
+test('Cartogram recipes preserve two axes, linked outlets, palette and total iterations',()=>{
+  const req={kind:'cartogram',fields:['a','a'],cartIterations:200,linkedMap:true,
+    cartOrder:[1,0],cartColors:['#345678','#ab1234']};
+  const v=buildView(req,null,workspace);
+  assert.equal(v.options.style,'box15');
+  assert.deepEqual(checkedViews([{...v,options:{...v.options,resume:{locations:[[1,2]]}}}]),[v]);
+  const changed=buildView({fields:['a','b']},v,workspace);
+  assert.equal(changed.options.cartIterations,200);
+  assert.deepEqual(changed.options.cartColors,[]);
+  assert.equal(buildView({fields:['b','b']},v,workspace).options.cartIterations,100);
+  for(const patch of [{fields:['a']},{style:'bad'},{cartIterations:-1},{k:11},{cartColors:['red']},
+    {cartOrder:[0,0]},{cartCamera:[0,0,0]},{cartCamera:[.3,.7]},{linkedMap:1},{resume:{}},{cartIterations:0}])
+    assert.throws(()=>buildView({...req,...patch},null,workspace));
+  assert.throws(()=>buildView({...req,cartIterations:1000},null,{...workspace,rows:1000}));
+});
+
 test('Both transports expose the same guarded workspace schema',async()=>{
   const names=new Set(allTools.map(t=>t.name));
   assert.equal(names.size,allTools.length);
-  assert.equal(names.size,25);
+  assert.equal(names.size,26);
+  assert(names.has('geoda_cartogram_save'));
   assert(names.has('geoda_colocation_save'));
   for(const suffix of ['analysis_rows','cluster_rows','weights','connectivity'])assert(names.has('geoda_'+suffix));
   assert(names.has('geoda_neighbor_match'));

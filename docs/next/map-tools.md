@@ -95,6 +95,20 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 - `geoda_analysis_rows` 按源记录键分页返回分类代码。`geoda_colocation_save` 接受 `epoch`、`id`、新列名 `field`，返回新版本、列名、记录数和 Others 的编码。缺失值为 null。写入后重新读取窗口列表。
 - 用 `kind:"mapView"`、`style:"unique"` 和一个数值字段打开独立地图，每列支持至多 64 个非缺失值类别。自动创建共址地图、读取和保存其结果支持至多 1000 行。
 
+### Cartogram
+
+对照第一卷 [§5.4](https://lanselin.github.io/introbook_vol1/cartogram.html) 的[图 5.9](https://lanselin.github.io/introbook_vol1/pics/pics04/04_28_cartogram.png)和[图 5.10](https://lanselin.github.io/introbook_vol1/pics/pics04/04_29_linkedcartogram.png)。从 **Map → Cartogram** 打开变量对话框，选择 Circle Size，Circle Color 默认跟随。单独选择颜色变量即可解除同步。右键 **Improve Cartogram** 可以继续迭代，**Show linked map** 打开独立地图。窗口工具栏支持选择、反选、缩放、平移和恢复全图。
+
+用 `geoda_workspace_state` 获取当前 `epoch` 后调用 `geoda_view_open`，例如在 Ceará 上使用以下设置。
+
+```json
+{"epoch":"7","kind":"cartogram","fields":["housing","housing"],"style":"box15","cartIterations":200,"linkedMap":true}
+```
+
+- `fields` 依次指定大小和颜色。大小列必须完整。颜色默认按 1.5 倍四分位距分类。`geoda_view_update` 接受 `cartIterations` 总次数、`cartCamera`（归一化中心 x、y、缩放倍数）、`cartOrder`（从 0 开始的分类编号排列）和 `cartColors`（按分类编号排列的十六进制颜色）。
+- `geoda_analysis_rows` 分页读取行键、从 1 开始的颜色分类编码和布局坐标系中的圆心与半径。坐标仅用于变形图。`geoda_cartogram_save` 接受 `epoch`、`id` 和新列名 `field`，将分类编码写到表中，返回更新后的数据版本。
+- 自动化适用于 2 至 1000 行，最多 20000 次迭代，迭代次数乘行数平方不得超过 5 亿。保存的项目按变量与迭代次数重新计算布局。恢复窗口时，超出自动迭代预算的布局需点击 **Recompute**。
+
 ### Map Movie
 
 `geoda_view_open` 和 `geoda_view_update` 都支持定位。先用 `geoda_workspace_state` 读取当前 `epoch` 和 `revision`，将示例中的版本替换为返回的值。
@@ -133,7 +147,7 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 
 ### 配置独立窗口
 
-可配置的窗口包括 `lisa26`、`localBi`、`gearyMulti`、`neighborMatch`、`mapView`、`compare`、`SCATTER`、`box`、`HISTOGRAM`、`matrix`、`conditional`、`bubble`、`pcp`、`3d`、`ward`、`dbscan30`、`hdbscan30`、`heat30`、`kmeans`、`kmedians`、`pam`、`spectral`、`pca`、`mds`、`tsne`、`rate`、`risk`、`eb`、`spatialrate`、`spatialeb`。散点矩阵、条件图、气泡图、平行坐标图、3D 散点图、聚类和热图的自动计算上限为 1,000 行和 32 个字段。地图返回断点和分类数，聚类返回各组大小和噪声数。DBSCAN 和热图的 radius 使用输入坐标或变换后的单位。
+可配置的窗口包括 `lisa26`、`localBi`、`gearyMulti`、`neighborMatch`、`mapView`、`cartogram`、`compare`、`SCATTER`、`box`、`HISTOGRAM`、`matrix`、`conditional`、`bubble`、`pcp`、`3d`、`ward`、`dbscan30`、`hdbscan30`、`heat30`、`kmeans`、`kmedians`、`pam`、`spectral`、`pca`、`mds`、`tsne`、`rate`、`risk`、`eb`、`spatialrate`、`spatialeb`。散点矩阵、条件图、气泡图、平行坐标图、3D 散点图、聚类和热图的自动计算上限为 1,000 行和 32 个字段。地图返回断点和分类数，聚类返回各组大小和噪声数。DBSCAN 和热图的 radius 使用输入坐标或变换后的单位。
 
 独立地图使用 `geoda_view_open` 或 `geoda_view_update` 的 `basemap` 选项。关掉侧栏用 `showSettings:false`。例如使用 `{"epoch":"7","kind":"mapView","fields":["p_CAR00"],"basemap":"atlas","transparency":35,"showSettings":false}` 打开本地矢量底图。在线主题需显式传 `online:true`，会向 OpenFreeMap 请求当前视野的瓦片。未授权的项目重开和离线环境只显示本地背景。工作区的 `summary.background` 返回当前实际背景，在线加载成功后为 `online`。联网许可不写入项目，也不从其他窗口继承。
 

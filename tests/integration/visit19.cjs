@@ -109,6 +109,7 @@ async function visit19(h){
   report.categories=await h.table(table19,report.field);
   for(const [kind,count] of [['movie',21],['cartogram',6],['colocation',17]]){
     await h.open(kind);
+    if(kind==='cartogram')await h.study(require('./cartogram-map.cjs').chooseCartogram,'housing');
     report[kind]=await h.study(maps19,kind);
     report[kind].keys=await h.selected(count);
     await h.capture(kind);

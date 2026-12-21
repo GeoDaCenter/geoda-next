@@ -112,6 +112,7 @@ module.exports=async(h,invoke,additional=false)=>{
   }
   for(const kind of ['moran','spatialCorrelogram','cartogram']){
     await h.open(kind,kind==='cartogram'?'Map':'Space');
+    if(kind==='cartogram')await h.study(require('./cartogram-map.cjs').chooseCartogram,'housing');
     report[kind]=await h.study(exercise,kind);
     await h.capture('menu-'+kind);
     await h.close();

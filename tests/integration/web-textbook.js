@@ -22,8 +22,8 @@ async function run(ctx){
   const r=await visit({
     async load(name,n,format){
       const epoch=ctx.state().epoch;
-      if(format==='gdan'||format==='add'){
-        const file=name+(format==='add'?'.geojson':'.gdan');
+      if(format==='gdan'||format==='gda'||format==='add'){
+        const file=name+(format==='add'?'.geojson':'.'+format);
         const res=await fetch('/'+file);
         if(!res.ok)throw Error('Missing '+file);
         await ctx.load([new File([await res.arrayBuffer()],file)],undefined,format==='add');

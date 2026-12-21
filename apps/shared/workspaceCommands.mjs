@@ -9,6 +9,7 @@ import {defaults as matrixDefaults} from './matrix19.mjs';
 import {mapLayout} from './geometry18.mjs';
 import {matchPanels,matchOperators,matchPlan,matchDefaults,lisaStyle,localMaps,lisaDefaults,lisaComparisons,viewFields,viewState,styles,multiKinds,conditionalNames,baseSources,onlineThemes} from './view-state.cjs';
 import {palette,presets} from './palette106.mjs';
+import {automaticCartogram} from './cartogram.cjs';
 import {schemes,coLegend} from './colocation.cjs';
 import {cutoffFrame} from './statmaps19.mjs';
 import {groupOf} from './time20.mjs';
@@ -23,7 +24,7 @@ const epoch={...string(24),description:'Current layer version from geoda_workspa
 const id={...string(60),description:'Window id from the current workspace.'};
 const fields=list(1,32);
 const analyses=[...partitions,'ward','dbscan30','hdbscan30','heat30'];
-const kinds=[...methods,'neighborMatch',...localMaps,...multiKinds,'matrix','conditional','mapView','compare','movie','colocation','SCATTER','box','HISTOGRAM',...analyses];
+const kinds=[...methods,'neighborMatch',...localMaps,...multiKinds,'matrix','conditional','mapView','compare','movie','colocation','cartogram','SCATTER','box','HISTOGRAM',...analyses];
 const plotStyle=['point','shape','status'];
 const classStyle=[...plotStyle,'colorField','theme','k','colorCuts'];
 const localArgs=[...Object.keys(lisaDefaults),'compareKind','compareField','compareSecond','compareMap','medianAxes','compareStandard','horizontalField','verticalField','hm','hk','vm','vk','neighborCount','metric','epsg'];
@@ -43,6 +44,7 @@ const perKind={
   matrix:['standard','regimes','linear','lowess','slopes','details','span','iterations','delta'],
   conditional:['facet','hm','hk','vm','vk','theme','k','regression','hinge','hCuts','vCuts','colorCuts'],
   mapView:['style','reference','sync','preset','showSettings','basemap','online','labels','rivers','monochrome','transparency'],
+  cartogram:['style','k','cartCamera','cartIterations','cartOrder','cartColors','linkedMap','showSettings'],
   colocation:['coScheme','excludeCodes','coOrder','coColors','showSettings'],
   movie:['frame','cutoff','revision','descending','cumulative','loop','reverse','speed','showSettings'],
   compare:['style','secondary','reference','secondReference','sync','syncSecond','bars'],
@@ -58,6 +60,8 @@ const perKind={
 const cutList=list(1,9,{type:'number'});
 const color={type:'string',pattern:'^#[0-9a-fA-F]{6}$'};
 const plotArgs={
+  cartCamera:list(3,3,number(-1,24)),
+  cartIterations:integer(1,20000),linkedMap:bool,cartOrder:list(0,66,integer(0,65)),cartColors:list(0,66,color),
   coScheme:choice(...Object.keys(schemes)),
   excludeCodes:list(0,63,integer(Number.MIN_SAFE_INTEGER,Number.MAX_SAFE_INTEGER)),
   coOrder:list(0,66,string(17)),coColors:list(0,66,color),
@@ -108,14 +112,16 @@ const plotArgs={
 const tool=(name,description,properties,required)=>({
   name:'geoda_'+name,description,inputSchema:{type:'object',properties,required,additionalProperties:false}
 });
-const help='For individual numeric category maps use mapView with style unique (up to 64 codes). For colocation supply 2 to 16 different integer fields. Excluded codes join Others. coOrder uses all summary.legend keys including hidden codes. coColors are hex swatches in that order. Movie uses kind movie and two fields (sequence, linked map). Supply either frame (one-based rank, 0 clears) or cutoff (inclusive at six displayed decimals, >= for descending), with the current workspace revision to change the linked selection. Without a seek the selection stays unchanged. Use numeric fields in axis order. Matrix and pcp take 2 to 32 distinct fields. For bubble use X, Y and optionally size. Set colorField separately for bubble or pcp. For 3d use X, Y, Z, angles [yaw, pitch] in degrees, projectTo [2] for XY, [1] for XZ, [0] for YZ. Set brushCenter and brushSize together or clearBox=true. The box is an overlay. Change linked rows with geoda_selection. Conditional takes horizontal, vertical, X and (scatter only) Y. Omit each axis with hm or vm set to none. Set hm, vm or theme to geoquantile, geoequal, geojenks, unique, box15, box30, percentile, stddev, a saved custom style or inline with hCuts, vCuts or colorCuts. For mapView use basemap to select a background. Online themes require online=true and request tiles for the viewport from tiles.openfreemap.org. Maps accept a style from mapStyles and an optional reference column from the same time group. Cluster views use up to 1000 rows and 32 columns. PCA and MDS take two or more fields, standardization z or center and optional zero-based axes. For t-SNE set perplexity, maxIterations and seed. For PAM use medoidMethod pam, clara or clarans. Rates take events then population, with rateScale, classification and optional weightsName for spatial rates. For kmeans or kmedians choose k, seed, starts, maxIterations, components (0 for raw fields), transform, optional boundField and positive bound. K-medians requires random initialization and Manhattan distance. Use cluster_rows for displayed labels. For neighborMatch use 1–32 distinct fields, neighborCount, metric, epsg, matchTransform, distance and probability threshold. Use matchPanel selection with matchKeys for a fixed reference, field with compareField, matchOperator (eq, le, ge, lt, gt) and matchValue, or gearyMulti with matchPermutations (0 skips Geary, positive requires standardized Euclidean and 2+ fields), optionally bonferroni at alpha 0.01. For gearyMulti use 2–32 distinct fields, up to 99999 permutations (others up to 9999), scatter for parallel coordinates and three cluster colors (not significant, positive, negative). For Local Moran use lisa26, one field, weights "" for Queen, "@rook", a named matrix or "@knn" with neighborCount, metric and epsg. Set threshold in (0,1], correction and visibility flags cluster, significance and scatter. For bivariate localBi use two distinct fields X and Y (spatial lag) and compareKind reverse to map both directions. For paired Local Moran set compareKind, optional compareField (default same) and compareMap (cluster or significance). For diffLocal use compareField minus compareSecond, for ebLocal use compareField events and compareSecond population. Use medianAxes for medianLocal or compareStandard for getis/getisStar. End with compareKind none. For conditional Local Moran cluster maps set horizontalField and optional verticalField with hm/vm (geoquantile, geoequal, geojenks) and hk/vk (2 to 6). Clear horizontalField with "" to return to one map. Cluster colors start with not significant, then HH, LL, LH, HL. Significance colors start with not significant followed by six bands in order.';
+const help='For cartogram supply two fields [Circle Size, Circle Color], often the same. Default box15. Styles box15, box30, percentile, stddev, unique (integer color), geoquantile, geoequal or geojenks (k=2..10). cartCamera is [normalized center x and y in -1..2, zoom 1..24], initially [0.5,0.5,1]. cartIterations is the total number, initially 100. Set linkedMap=true for a separate linked polygon window. cartOrder is a permutation of zero-based legend ids, cartColors are hex colors indexed by id. For individual numeric category maps use mapView with style unique (up to 64 codes). For colocation supply 2 to 16 different integer fields. Excluded codes join Others. coOrder uses all summary.legend keys including hidden codes. coColors are hex swatches in that order. Movie uses kind movie and two fields (sequence, linked map). Supply either frame (one-based rank, 0 clears) or cutoff (inclusive at six displayed decimals, >= for descending), with the current workspace revision to change the linked selection. Without a seek the selection stays unchanged. Use numeric fields in axis order. Matrix and pcp take 2 to 32 distinct fields. For bubble use X, Y and optionally size. Set colorField separately for bubble or pcp. For 3d use X, Y, Z, angles [yaw, pitch] in degrees, projectTo [2] for XY, [1] for XZ, [0] for YZ. Set brushCenter and brushSize together or clearBox=true. The box is an overlay. Change linked rows with geoda_selection. Conditional takes horizontal, vertical, X and (scatter only) Y. Omit each axis with hm or vm set to none. Set hm, vm or theme to geoquantile, geoequal, geojenks, unique, box15, box30, percentile, stddev, a saved custom style or inline with hCuts, vCuts or colorCuts. For mapView use basemap to select a background. Online themes require online=true and request tiles for the viewport from tiles.openfreemap.org. Maps accept a style from mapStyles and an optional reference column from the same time group. Cluster views use up to 1000 rows and 32 columns. PCA and MDS take two or more fields, standardization z or center and optional zero-based axes. For t-SNE set perplexity, maxIterations and seed. For PAM use medoidMethod pam, clara or clarans. Rates take events then population, with rateScale, classification and optional weightsName for spatial rates. For kmeans or kmedians choose k, seed, starts, maxIterations, components (0 for raw fields), transform, optional boundField and positive bound. K-medians requires random initialization and Manhattan distance. Use cluster_rows for displayed labels. For neighborMatch use 1–32 distinct fields, neighborCount, metric, epsg, matchTransform, distance and probability threshold. Use matchPanel selection with matchKeys for a fixed reference, field with compareField, matchOperator (eq, le, ge, lt, gt) and matchValue, or gearyMulti with matchPermutations (0 skips Geary, positive requires standardized Euclidean and 2+ fields), optionally bonferroni at alpha 0.01. For gearyMulti use 2–32 distinct fields, up to 99999 permutations (others up to 9999), scatter for parallel coordinates and three cluster colors (not significant, positive, negative). For Local Moran use lisa26, one field, weights "" for Queen, "@rook", a named matrix or "@knn" with neighborCount, metric and epsg. Set threshold in (0,1], correction and visibility flags cluster, significance and scatter. For bivariate localBi use two distinct fields X and Y (spatial lag) and compareKind reverse to map both directions. For paired Local Moran set compareKind, optional compareField (default same) and compareMap (cluster or significance). For diffLocal use compareField minus compareSecond, for ebLocal use compareField events and compareSecond population. Use medianAxes for medianLocal or compareStandard for getis/getisStar. End with compareKind none. For conditional Local Moran cluster maps set horizontalField and optional verticalField with hm/vm (geoquantile, geoequal, geojenks) and hk/vk (2 to 6). Clear horizontalField with "" to return to one map. Cluster colors start with not significant, then HH, LL, LH, HL. Significance colors start with not significant followed by six bands in order.';
 export const workspaceTools=[
   tool('workspace_state','List study windows and separate mapOutput windows with id, sourceId, role and ready status. Use sourceId for analysis settings. Include columns, data epoch, time groups, classifications and first 200 selected row keys.',{},[]),
   tool('connectivity','Open the Weights Manager for the active matrix or update its window by id. Choose histogram, map or graph. Set intervals to 0 for one bar per neighbor count or 2 to 30.',
     {epoch,id,connectivity:choice('histogram','map','graph'),intervals:integer(0,30),barColor:color,statistics:bool,axes:bool},['epoch']),
+  tool('cartogram_save','Save Circle Color class codes by row key into a new field. Missing colors remain blank. Returns a new epoch.',
+    {epoch,id,field:string(64)},['epoch','id','field']),
   tool('colocation_save','Save the displayed co-location codes to a new table field. Unchecked categories use othersCode. Missing values stay empty. Returns a new epoch.',
     {epoch,id,field:string(64)},['epoch','id','field']),
-  tool('analysis_rows','Read actual scores of the two displayed plot axes, co-location codes or rates by source row key, including referenceRate windows. Use cluster_rows for partition and density labels. Only fitted windows of up to 1000 rows support row reads.',
+  tool('analysis_rows','Read actual scores of the two displayed plot axes, co-location codes, cartogram class codes with circle centers and radii in layout units, or rates by source row key, including referenceRate windows. Use cluster_rows for partition and density labels. Only fitted windows of up to 1000 rows support row reads.',
     {epoch,id,offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
   tool('cluster_rows','Read the actual displayed cluster labels of a fitted K-Means, K-Medians, hierarchical, K-Medoids, spectral, DBSCAN or HDBSCAN window. HDBSCAN includes coreDistance, membership and outlier. Filter by one-based category or 0 for noise. Page with offset and limit. Keys work with geoda_selection.',
     {epoch,id,category:integer(0,1000),offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
@@ -179,7 +185,7 @@ function initial(kind,n){
     case 'hdbscan30':return {...density,minPts:Math.min(n,10),selection:'eom',alpha:1};
     case 'heat30':return {source,distance,transform:'raw',radius:''};
     case 'SCATTER':return {syncX:false,syncY:false};
-    case 'movie':return {};
+    case 'cartogram':case 'movie':return {};
     case 'mapView':return {style:'geoquantile'};
     case 'compare':return {style:'box15',secondary:''};
     default:return {sync:false};
@@ -284,6 +290,15 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
     if((!o.basemap||o.basemap==='none')&&['labels','rivers','monochrome','transparency'].some(k=>k in patch))
       throw Error('Choose a basemap before changing its settings');
   }
+  if(kind==='cartogram'){
+    if(!automaticCartogram(rows,o.cartIterations??100))
+      throw Error('Use 2–1000 rows, up to 20000 iterations and at most 500 million pair steps');
+    if(names[0]!==prior?.fields[0]&&patch.cartIterations===undefined)o.cartIterations=100;
+    if(names[1]!==prior?.fields[1]||patch.style!==undefined||patch.k!==undefined){
+      o.cartOrder=patch.cartOrder??[];
+      o.cartColors=patch.cartColors??[];
+    }
+  }
   if(kind==='colocation'){
     if(rows>1000)throw Error('Automatic co-location maps support up to 1000 rows');
     if(fields&&JSON.stringify(fields)!==JSON.stringify(prior?.fields)){
@@ -335,7 +350,7 @@ export function describeWindow(item,epoch){
 }
 export function recordWindow(item,version,fields,options,summary){
   if(version!==(item.version??0))return false;
-  if((item.kind==='colocation'||localMaps.includes(item.kind)||item.kind==='neighborMatch'||clusterKinds.includes(item.kind)||item.kind==='weights22'||methods.includes(item.kind))&&fields===null&&options===null){
+  if((item.kind==='cartogram'||item.kind==='colocation'||localMaps.includes(item.kind)||item.kind==='neighborMatch'||clusterKinds.includes(item.kind)||item.kind==='weights22'||methods.includes(item.kind))&&fields===null&&options===null){
     // Editing the source controls removes the old result from both the UI
     // and the list of restorable windows until the next successful run.
     item.settings=item.savedView=item.confirmed=item.summary=item.lisaRun=item.members=item.outputs=undefined;
@@ -348,7 +363,7 @@ export function recordWindow(item,version,fields,options,summary){
   if(!v)return false;
   item.confirmed=version;
   item.settings=v;
-  if((item.kind==='colocation'||clusterKinds.includes(item.kind)||methods.includes(item.kind))&&summary){
+  if((item.kind==='cartogram'||item.kind==='colocation'||clusterKinds.includes(item.kind)||methods.includes(item.kind))&&summary){
     const {members,outputs,...stats}=summary;
     item.outputs=outputs;
     item.members=members;
@@ -510,28 +525,30 @@ export async function workspaceCommand(name,args,host){
   const referenceRows=name==='geoda_analysis_rows'&&prior?.kind==='mapOutput'&&prior.role==='referenceRate';
   if(!referenceRows&&prior?.kind==='mapOutput'&&name!=='geoda_view_close'&&name!=='geoda_lisa_map')
     throw Error('Use the source window to change the analysis.');
-  if(name==='geoda_colocation_save'){
-    if(prior.kind!=='colocation'||!prior.ready)throw Error('Choose a configured co-location map');
+  if(name==='geoda_colocation_save'||name==='geoda_cartogram_save'){
+    const cart=name==='geoda_cartogram_save';
+    if(prior.kind!==(cart?'cartogram':'colocation')||!prior.ready)
+      throw Error(cart?'Choose a configured cartogram':'Choose a configured co-location map');
     const field=args.field.trim();
     const {columns}=await query({});
     if(!field||columns.some(c=>c.toLowerCase()===field.toLowerCase()))throw Error('Choose a new field name');
     const snapshot=windows().find(w=>w.id===prior.id);
     if(!snapshot?.ready||snapshot.version!==prior.version||
         JSON.stringify([snapshot.fields,snapshot.options])!==JSON.stringify([prior.fields,prior.options]))
-      throw Error('Co-location settings changed. Refresh geoda_workspace_state.');
+      throw Error('Map settings changed. Refresh geoda_workspace_state.');
     const out=host.analysisRows(prior.id);
     if(!out||out.keys.length!==initial.rows)throw Error('Use a result with up to 1000 rows');
     const next=await host.edit(epoch,{keys:out.keys,fields:[{field,values:out.values}]});
     if(!next||next===epoch)throw Error('No table change confirmed');
-    return {epoch:next,field,rows:out.keys.length,othersCode:prior.summary.othersCode};
+    return {epoch:next,field,rows:out.keys.length,...(cart?{}:{othersCode:prior.summary.othersCode})};
   }
   if(name==='geoda_analysis_rows'){
-    if(!prior.ready||(!referenceRows&&prior.kind!=='colocation'&&!methods.includes(prior.kind))||clusterKinds.includes(prior.kind))throw Error('Choose a fitted analysis');
+    if(!prior.ready||(!referenceRows&&prior.kind!=='cartogram'&&prior.kind!=='colocation'&&!methods.includes(prior.kind))||clusterKinds.includes(prior.kind))throw Error('Choose a fitted analysis');
     const out=host.analysisRows(prior.id);
     if(!out)throw Error('Use a fitted result with up to 1000 rows');
     const {offset=0,limit=100}=args;
     const rows=out.keys.slice(offset,offset+limit).map((key,i)=>({key,...(out.coordinates?
-      {coordinates:out.coordinates[offset+i]}:{value:out.values[offset+i]})}));
+      {coordinates:out.coordinates[offset+i]}:{value:out.values[offset+i],...(out.circles?{circle:out.circles[offset+i]}:{})})}));
     return {epoch,id:prior.id,total:out.keys.length,offset,rows};
   }
   if(name==='geoda_cluster_rows'){
@@ -577,6 +594,17 @@ export async function workspaceCommand(name,args,host){
       const unique=await host.query(epoch,{model:'statmap',method:'mapView',x:[field],options:{style}});
       current();
       if(args.preset)next.options.colors={...palette(args.preset,unique.breaks.length+1)};
+    }
+  }
+  if(next.kind==='cartogram'){
+    const {style,k,cartColors,cartOrder,linkedMap}=next.options;
+    const first=await host.query(epoch,{model:'statmap',method:'cartogram',x:next.fields,options:{style,k,iterations:1}});
+    current();
+    if([cartColors,cartOrder].some(a=>a.length&&a.length!==first.color.legend.length))
+      throw Error('Match the current Circle Color legend length');
+    if(linkedMap){
+      await host.query(epoch,{model:'statmap',method:'outlines'});
+      current();
     }
   }
   if(next.kind==='colocation'){

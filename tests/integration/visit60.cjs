@@ -78,6 +78,14 @@ async function cart60(action,arg){
     if(style.value!==value){
       style.value=value;
       style.dispatchEvent(new Event('change',{bubbles:true}));
+      if(value==='unique'){
+        await wait(()=>q('.cart-fields select[aria-label="Circle Color"]'));
+        const color=q('.cart-fields select[aria-label="Circle Color"]');
+        color.value='zika_d';
+        color.dispatchEvent(new Event('change',{bubbles:true}));
+        await wait(()=>q('[data-cart-create]:enabled'));
+        q('[data-cart-create]').click();
+      }
       await wait(()=>idle()&&q('#cartogram-style').value===value);
     }
     const bins=()=>[...q('.stat-panel').querySelectorAll('button[data-bin]')];
@@ -123,6 +131,7 @@ async function visit60(h){
   await h.load('Ceara',184);
   await h.toolbar(axes19);
   await h.open('cartogram','Map');
+  await h.study(require('./cartogram-map.cjs').chooseCartogram,'housing');
   const ui=(...args)=>h.study(cart60,...args);
   const pair=await ui('pair');
   pair.keys=await h.selected(1);
