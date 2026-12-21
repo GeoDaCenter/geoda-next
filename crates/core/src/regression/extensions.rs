@@ -37,6 +37,7 @@ pub struct IvOptions {
     pub kernel: Option<Kernel>,
     pub spat_diag: bool,
     pub dwh: bool,
+    pub hard_bound: Option<bool>,
     pub w_lags: Option<usize>,
     pub lag_q: Option<bool>,
 }
@@ -606,18 +607,31 @@ pub fn estimate_iv(
         return Err("Invalid IV estimates or uncertainty".into());
     }
     let pr2 = pseudo_r2(&outcome, &predy)?;
-    let (fitted, pr2_e, iterations) = if let Some(w) = spatial {
+    if spatial.is_none() && opts.hard_bound.is_some() {
+        return Err("hard_bound requires GM Lag".into());
+    }
+    let unstable = spatial.is_some() && beta[p - 1].abs() >= 1. && opts.hard_bound == Some(false);
+    let (fitted, pr2_e, iterations) = if unstable {
+        (vec![0.; n], None, 0)
+    } else if let Some(w) = spatial {
         let (values, it) = reduced(w, linear(&z[..p - 1], &beta[..p - 1]), beta[p - 1])?;
         let r2 = pseudo_r2(&outcome, &values)?;
         (values, Some(r2), it)
     } else {
         (predy.clone(), None, 0)
     };
-    let pred_error = minus(&outcome, 1., &fitted);
+    let pred_error = if unstable {
+        vec![0.; n]
+    } else {
+        minus(&outcome, 1., &fitted)
+    };
     if pred_error.iter().any(|v| !v.is_finite()) {
         return Err("Non-finite prediction error".into());
     }
     let mut solver = json!({"method":"Two-stage QR","approximate":false,"sig2n_k":opts.sig2n_k,"iterations":iterations});
+    if unstable {
+        solver["warning"] = json!("Spatial lag outside bounds. Reduced predictions unavailable");
+    }
     if let Some(r) = opts.robust {
         solver["robust"] = json!(r);
     }

@@ -17,6 +17,7 @@ struct Options {
     center: Option<String>,
     reduction: Option<String>,
     criterion: Option<String>,
+    model_family: Option<String>,
 }
 type Edge = (usize, usize);
 fn root(parents: &mut [usize], mut i: usize) -> usize {
@@ -67,6 +68,14 @@ pub(super) fn run(
         return Err(
             "Choose SKATER regression or an attribute criterion with center and reduction".into(),
         );
+    }
+    let stats = o.model_family.as_deref() == Some("statsmodels");
+    if o.model_family.is_some()
+        && (!raw
+            || attributes_only
+            || !matches!(o.model_family.as_deref(), Some("statsmodels" | "spreg")))
+    {
+        return Err("Select spreg or statsmodels OLS for SKATER regression".into());
     }
     let singletons = raw && o.quorum == Some(1) && attributes_only;
     let d = request::prepare(
@@ -126,7 +135,7 @@ pub(super) fn run(
     let width = d.k + if gm { x.len() } else { q.len() };
     if !(2..=32).contains(&max_k)
         || quorum == 0
-        || (!attributes_only && quorum <= width)
+        || (!attributes_only && !stats && quorum <= width)
         || quorum.saturating_mul(max_k) >= n
         || max_k * (d.k + yend.len()) + usize::from(gm) > 256
     {
@@ -301,6 +310,30 @@ pub(super) fn run(
         let mut z: Matrix = d.design.iter().map(take).collect();
         let response = take(&d.outcome);
         if end.is_empty() {
+            if stats {
+                // statsmodels OLS scores the least-squares projection, including
+                // rank-deficient subsets. Reorthogonalize before dropping a column.
+                let mut basis: Matrix = vec![];
+                let mut residual = response;
+                for mut col in z {
+                    let scale = norm(&col);
+                    for _ in 0..2 {
+                        for q in &basis {
+                            col = minus(&col, dot(&col, q), q);
+                        }
+                    }
+                    let s = norm(&col);
+                    if s <= 1e-14 * scale {
+                        continue;
+                    }
+                    for a in &mut col {
+                        *a /= s;
+                    }
+                    residual = minus(&residual, dot(&residual, &col), &col);
+                    basis.push(col);
+                }
+                return Ok(dot(&residual, &residual));
+            }
             return Ok(coefficients(&z, &response)?.2);
         }
         let mut first = z.clone();
@@ -361,6 +394,23 @@ pub(super) fn run(
         for &i in rows {
             labels[i] = g;
         }
+    }
+    if stats
+        && groups.iter().any(|r| {
+            r.len() <= width
+                || coefficients(
+                    &d.design
+                        .iter()
+                        .map(|v| r.iter().map(|&i| v[i]).collect())
+                        .collect::<Matrix>(),
+                    &r.iter().map(|&i| d.outcome[i]).collect::<Vec<_>>(),
+                )
+                .is_err()
+        })
+    {
+        return Ok(
+            json!({"model":model,"regionalization":{"labels":labels,"cuts":cuts,"quorum":quorum,"attributes":attributes,"selected":selected,"model_family":"statsmodels"}}),
+        );
     }
     if attributes_only {
         return Ok(

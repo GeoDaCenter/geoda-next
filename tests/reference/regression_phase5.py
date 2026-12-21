@@ -42,6 +42,8 @@ def grid(spreg, path):
     for model, name in REGIMES.items():
         cls = getattr(spreg, name + "_Regimes")
         opts = dict(regimes="g")
+        if model not in ("ols","slx"):
+            opts["regime_mode"]="separate"
         kw = dict(w=w, regime_err_sep=True, regime_lag_sep=True, robust=None, spat_diag=False,
                   spat_impacts=None, nonspat_diag=False, cores=False, sig2n_k=model in ("ols", "slx"))
         if model == "tsls" or "endog" in model:

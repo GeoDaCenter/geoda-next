@@ -11,6 +11,8 @@ for (const name of ['phase2','gmm','phase5','extended','parity']) {
     for (const {spec} of Object.values(group.cases))recipes.push(spec);
 }
 
+recipes.push({model:'wls',weights:'none',x:['a','b'],y:'y',options:{observation_weights:'count'}});
+recipes.push({model:'panel_error_re_legacy',weights:'rook',x:['a','b'],y:'y',options:{unit:'unit',time:'year'}});
 test('every regression command survives project serialization without fitted results',()=>{
   const seen=new Set();
   for(const spec of recipes){
@@ -23,9 +25,9 @@ test('every regression command survives project serialization without fitted res
     assert(sameRecipe(spec,restoreRegression(views[0])));
     seen.add(spec.model);
   }
-  assert.equal(recipes.length,277);
+  assert.equal(recipes.length,279);
   assert.deepEqual(seen,models);
-  assert.equal(seen.size,46);
+  assert.equal(seen.size,48);
 });
 
 test('renaming a nested predictor changes all references and no unrelated parameters',()=>{
@@ -46,7 +48,7 @@ test('renaming a nested predictor changes all references and no unrelated parame
 test('reject unsupported commands, extra actions, stale results and malformed indices',()=>{
   const source=viewOf(recipes.find(v=>v.options?.wide));
   for (const change of [
-    v=>v.options.version=2, v=>v.options.spec.model='save_mds',
+    v=>v.options.version=3, v=>v.options.spec.model='save_mds',
     v=>v.options.spec.model='constructor', v=>v.options.spec.weights='https://example.invalid/',
     v=>v.options.spec.options.extra=true, v=>v.options.spec.options.wide.x[0][1]=9000,
     v=>v.options.spec.options.wide.y.reverse(),v=>v.options.spec.options.wide.periods.reverse(),
@@ -77,5 +79,40 @@ test('ML, optimal GMM, panel and NSLX options round-trip through a project',()=>
   }
   for(const options of [{method:'typo'},{epsilon:0},{epsilon:'0.001'},{BSK_list:'typo'},{var_flag:2}]){
     assert.throws(()=>viewOf({model:'lag',y:'y',x:['a'],weights:'rook',options}));
+  }
+});
+
+test('v1 shorthand stays separate, new projects use the spreg default',()=>{
+  for(const model of ['lag','error','gm_error','gm_lag','tsls']){
+    const spec={model,weights:'rook',x:['a','b'],y:'y',options:{regimes:'g'}};
+    const view=viewOf(spec);
+    assert.deepEqual(restoreRegression(view),spec);
+    view.options.version=1;
+    const expected={...spec,options:{...spec.options,regime_mode:'separate'}};
+    assert.deepEqual(restoreRegression(view),expected);
+    assert.deepEqual(restoreRegression(saveRegression(expected)),expected);
+  }
+});
+
+test('advanced options, CSR, spectral archives and weight fields survive a database round trip',()=>{
+  const {cases}=require('../reference/spreg-expansion.json');
+  const completion=require('../reference/spreg-completion.json').cases;
+  const inputs=Object.values(cases).map(v=>v.spec).filter(s=>models.has(s.model));
+  const archive=structuredClone(cases.panel_archive.spec);
+  archive.model='panel_error_re_legacy';
+  inputs.push(archive,completion.panel_bskTrue.spec,completion.bfgs.spec,completion.weighted_slx1.spec,
+    {model:'lag',x:['a','b'],y:'y',weights:'rook',options:{spat_impacts:['power','simple'],mtol:1e-6}},
+    {model:'panel_pool',x:['a','b'],y:'y',weights:'rook',options:{unit:'unit',time:'year',BSK_list:['LM1','LM2']}});
+  for(const spec of inputs){
+    const {views}=detachViews(attachViews('{}',[viewOf(spec)]));
+    assert.deepEqual(restoreRegression(views[0]),spec);
+  }
+  const [view]=editViews([viewOf(recipes.find(s=>s.model==='wls'))],{variable:{action:'set',field:'count',name:'freq',format:{kind:'number'}}});
+  assert.equal(restoreRegression(view).options.observation_weights,'freq');
+  for(const change of [s=>s.csr.indices[1]=s.csr.indices[0],s=>s.csr.indptr[0]=2,
+      s=>s.csr.data[0]=Infinity,s=>s.weights_transform='unknown',s=>s.options.spat_impacts=['all','full']]){
+    const spec=structuredClone(cases.directed_lag.spec);
+    change(spec);
+    assert.throws(()=>saveRegression(spec));
   }
 });

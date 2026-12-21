@@ -46,7 +46,7 @@ OPENBLAS_NUM_THREADS=1 python3 -B tests/reference/regression_acceptance.py \
 node tests/integration/regression-restore.cjs
 ```
 
-The Chrome test opens 22 saved model settings in the real dialog and
+The Chrome test opens 36 saved model settings in the real dialog and
 compares fresh Wasm fits with the native CLI. It also checks multi-method
 impact tables and runs a simulation from the dialog. Set CHROME to the executable
 path when needed. The [scale tests](regression-sparse.md) and full M5
@@ -55,11 +55,11 @@ the Rust library and sparse example on Windows, Linux and macOS.
 A local cross-build alone gives no evidence of a native runtime pass.
 
 The [acceptance script](../../tests/reference/regression_acceptance.py)
-requires 548 cases and 312,686 numerical comparisons. This includes 69 joint GMM
+requires 592 cases and 314,781 numerical comparisons. This includes 69 joint GMM
 configurations on the grid and nine direct [Guerry comparisons](../../tests/reference/regression_joint.py)
 with five named regions and 420 directed Queen links. It separately repeats nine classic cases
 using the exact sparse solver. The production host comparison checks all
-fields from 371 recipes. See [extensions](regression-extended.md) for
+fields from 415 recipes. See [extensions](regression-extended.md) for
 the special SUR error ML tolerance. The 529-unit triangular SUR case
 checks a slowly converging fit that needs more than 200 updates.
 
@@ -106,7 +106,7 @@ python3 -B tests/reference/regression_parameters.py --snapshot /tmp/candidate-si
 ```
 
 The CI host comparison uses `node tools/regression-hosts.cjs --frozen-only`
-for 351 self-contained recipes. The standard host run adds nine generated
+for 395 self-contained recipes. The standard host run adds nine generated
 stress tests. The full acceptance run adds another 11 large-grid recipes.
 
 ## Advanced option checks
@@ -139,9 +139,10 @@ with the following constraints.
   Panel_RE_Lag and GM_KKP are directly checked. On the 6 × 6 panel,
   retired Panel_RE_Error and current ML_ErrorRE disagree. In particular,
   the retired code uses a symmetrized graph in part of its eigenvector
-  transformation. Keep the modern ML_ErrorRE estimate in GeoDa Next.
+  transformation. The command `panel_error_re` continues to use ML_ErrorRE.
   The report records both vectors and matrices under `legacy_error_re`.
-  The acceptance count for this case measures modern parity only.
+  The parity suite checks the modern fit. The expansion suite checks
+  archived replay separately, as described below.
 
 ## Coverage matrix
 
@@ -203,7 +204,7 @@ the mappings in the acceptance script.
 | PanelRE | panel_re | Balanced panels | phase5 + extended |
 | Panel_FE_Error | panel_error_fe | Legacy comparison | parity |
 | Panel_FE_Lag | panel_lag_fe | Legacy comparison | parity |
-| Panel_RE_Error | panel_error_re | Modern class. Legacy mismatch recorded | parity |
+| Panel_RE_Error | panel_error_re_legacy | Archived spectral replay. Portable optimum differs | expansion + parity |
 | Panel_RE_Lag | panel_lag_re | Legacy comparison | parity |
 | PooledOLS | panel_pool | Balanced panels | phase5 + extended |
 | Probit | probit | Binary or nonlinear | phase5 + parity |
@@ -226,6 +227,64 @@ the mappings in the acceptance script.
 | stge_kb | stge_kb | Search function | extended + parity |
 | stge_pre | stge_pre | Search function | extended + parity |
 
+## Phases 37–47
+
+The [expansion suite](../../tests/reference/regression_expansion.py) contributes
+44 cases and 2,095 comparisons to the totals above. Its
+[frozen inputs and targets](../../tests/reference/spreg-expansion.json)
+run in the native and Wasm gates. The live check reads a clean spreg checkout.
+Each recipe exercises a specific combination. The signature inventory covers
+additional combinations and presentation options outside these checks.
+
+### Model settings and project compatibility
+
+- With only `regimes`, OLS and SLX fit groups separately. Spatial ML, TSLS
+  and the cross-sectional GMM families use a joint design. To request
+  independent fits explicitly, set `regime_mode` to `separate` without
+  additional joint layout flags. `joint` selects shared estimation.
+  TSLS regimes use n − k by default. Joint GM Lag defaults to White.
+- Version 2 project recipes preserve these choices. The reader restores
+  version 1 shorthand as separate fits. Existing explicit slope and intercept
+  selections keep their meaning. Archived inputs include CSR values,
+  weight scale, impact lists, BSK selection, diagnostic flags and NSLX steps.
+- Joint OLS supports `sig2n_k`, White and kernel HAC covariance, `moran`
+  and `spat_diag`. Joint ML supports solver settings and the lag estimators
+  report one set of multipliers with slopes for each group.
+- `panel_pool` supports `robust: "white"`. ML FE, ML RE and pooled ML
+  error accept `epsilon`. Pooled ML error accepts an explicit method.
+- Use `model: "wls"`, `weights: "none"` and `options.observation_weights`
+  containing a column name or a nonnegative vector. Weighted QR requires
+  a full-rank design with enough positive weights. The SSE is weighted.
+  Fitted values and residuals use the original response units.
+- GM Lag accepts `hard_bound`. An explicit false allows an unstable
+  coefficient with a warning and unavailable reduced-form predictions.
+  SDM accepts `spat_diag: false` to omit the common factor test.
+- `diagnostics` accepts `options.estimator` and selected `tests`. Standalone
+  `ak_test` takes column-major `z`, `residuals` and the inverse projected
+  cross product. `wald_test` takes `beta`, `vm`, `r` and `q`.
+- SKATER's `model_family` accepts `spreg` or `statsmodels` for regression
+  scoring. The latter evaluates OLS projection SSE with an intercept in Rust.
+  A singular final design returns the partition without coefficient inference.
+  The spreg comparison uses a NumPy least-squares adapter for its
+  statsmodels callback. Arbitrary external estimator code is unsupported.
+
+### Retired random-effects error model
+
+`Panel_RE_Error` selects `panel_error_re_legacy`. For binary unit graphs up
+to 128 units, it profiles the old likelihood and uses a portable Jacobi
+basis. The retired class uses the eigenvectors directly in the final filter.
+Changing signs or choosing another basis inside a repeated eigenspace can
+change the result. SciPy may also stop at a nonstationary point. A fresh
+fit can therefore differ from the historical run.
+
+For archived replay supply `options.legacy_state` with `lambda`, `phi`
+and `eigenvectors`. Store one eigenvector per row in ascending eigenvalue
+order, with entries in sorted unit order. Rust checks orthonormality and
+the eigen-equations against the panel weights. It recomputes the regression,
+filtered residuals, likelihood and covariance. The archive contains no
+reference regression coefficients or fitted values. Inspect
+`solver.archived` to distinguish replay from fresh estimation.
+
 ## Weights and solvers
 
 Phases 28–36 add [40 numerical cases](../../tests/reference/regression_completion.py)
@@ -245,16 +304,21 @@ in each row. A sample CSR with three rows is shown below.
 ```
 
 Regression excludes zero entries, rejects negative links, self-links and
-isolates, and standardizes rows. The first row above becomes [1/6, 5/6]
-on columns 1 and 2. SLX and IV can use directional links. Spatial ML needs
-reciprocal links with a positive measure satisfying detailed balance.
+isolates, and standardizes rows by default. Set top-level
+`weights_transform` to `row`, `original` or `binary`. Original and binary
+scale are available for cross-sectional OLS, SLX, TSLS, ML lag/error,
+SDM, SDEM, GM Lag and GM SDM without regimes. The first row above becomes [1/6, 5/6]
+on columns 1 and 2. SLX and IV can use directional links. For directed ML choose
+`method: "FULL"` on at most 512 rows. The general path uses pivoted
+elimination and an unrestricted filtered intercept. Symmetric solvers
+require reciprocal links and a positive measure satisfying detailed balance.
 Within-period graphs must agree in both neighbors and normalized values.
 Separate spatial fits renormalize within each subset. SLX regimes construct
 WX before splitting, following OLS_Regimes.
 
-For lag, error, SDM and SDEM, the ungrouped study options accept `method`
+For lag, error, SDM and SDEM, the study options accept `method`
 of FULL, ORD or LU. Automatic selection preserves the classic solver.
-FULL uses the determinant of the dense symmetric similarity transform.
+For reversible row-standardized weights FULL uses a symmetric similarity transform.
 ORD uses eigenvalues of the symmetric tridiagonal matrix. Both support
 up to 512 observations. Use FULL or LU for nonuniform weights, since
 the spreg ORD symmetrization assumes binary degrees. Explicit `epsilon`
@@ -276,8 +340,8 @@ reduced-form expansion.
 - NSLX defaults to profiled fitting with analytic covariance. `var_flag: 0`
   requests the BFGS inverse SSE Hessian multiplied by SSE/n. The optional
   nested `options` object selects joint optimization with `gtol`, `maxiter`,
-  `c1`, `c2` and `xrtol`. Rust uses analytic gradients. The SciPy reference
-  uses finite differences. Their last BFGS updates can differ. Limits
+  `c1`, `c2` and `xrtol`. Rust uses analytic gradients by default.
+  A positive `eps` selects a forward difference step, as in SciPy. Their last BFGS updates can differ. Limits
   for this path are 1e-6 absolute for covariance and 2e-5 for standard
   errors, each plus 1e-6 relative. Coefficients retain the phase 5 gate.
 - Lag models with impact reporting accept `spat_impacts: "all"` or a list
@@ -292,7 +356,7 @@ reduced-form expansion.
   require quorum 1 and an islands rule of ignore or increase in that mode.
   No regression coefficients are imputed for singleton regions.
 - The four directly verified retired names listed above are accepted as
-  study aliases. The retired Panel_RE_Error name returns an explicit error.
+  study aliases. See the separate spectral replay procedure above.
 
 ### Standalone commands
 

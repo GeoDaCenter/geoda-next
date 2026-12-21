@@ -36,6 +36,14 @@ pub(crate) fn fit(
     };
     let combo = base.starts_with("gm_combo");
     let lag = matches!(base, "lag" | "gm_lag") || combo;
+    let diagnostics = if base == "lag" {
+        o.remove("spat_diag")
+            .map(|v| v.as_bool().ok_or("Expected boolean spat_diag"))
+            .transpose()?
+            .unwrap_or(true)
+    } else {
+        true
+    };
     let method = o
         .remove("spat_impacts")
         .unwrap_or_else(|| json!(if lag { "simple" } else { "none" }));
@@ -65,9 +73,9 @@ pub(crate) fn fit(
         return Err("Select WX terms for the included predictors".into());
     }
     let mut result = if matches!(base, "lag" | "error") {
-        request::validate(ds, w, true)?;
-        let kind = Model::parse(base)?;
         let control = Controls::parse(o)?;
+        request::validate(ds, w, control.method != Method::Full)?;
+        let kind = Model::parse(base)?;
         let (data, names) = if order > 0 {
             let slx = serde_json::from_value(options).map_err(|e| e.to_string())?;
             extensions::slx_design(ds, w, y, x, &slx)?
@@ -82,7 +90,11 @@ pub(crate) fn fit(
                         weights,
                         y,
                         x,
-                        model: kind,
+                        model: if control.method == Method::Full {
+                            Model::Ols
+                        } else {
+                            kind
+                        },
                     },
                 )?,
                 std::iter::once("CONSTANT".into())
@@ -121,7 +133,7 @@ pub(crate) fn fit(
             serde_json::from_value(result["beta"].clone()).map_err(|e| e.to_string())?;
         let ix = beta.len() - 1 - usize::from(combo);
         let rho = beta[ix];
-        if order == 1 && mask.iter().all(|v| *v) && !combo && ix == 1 + 2 * x.len() {
+        if diagnostics && order == 1 && mask.iter().all(|v| *v) && !combo && ix == 1 + 2 * x.len() {
             let vm: Matrix =
                 serde_json::from_value(result["vm"].clone()).map_err(|e| e.to_string())?;
             let k = x.len();

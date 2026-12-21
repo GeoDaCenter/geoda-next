@@ -74,8 +74,16 @@ pub(super) fn bounded(
     profile: &impl Fn(f64) -> Result<(f64, f64), String>,
     epsilon: f64,
 ) -> Result<(f64, f64), String> {
+    bounded_interval(profile, epsilon, -1., 1.)
+}
+pub(super) fn bounded_interval(
+    profile: &impl Fn(f64) -> Result<(f64, f64), String>,
+    epsilon: f64,
+    mut a: f64,
+    mut b: f64,
+) -> Result<(f64, f64), String> {
     let golden = 0.5 * (3. - 5_f64.sqrt());
-    let (mut a, mut b) = (-1., 1.);
+
     let mut x = a + golden * (b - a);
     let mut fx = -profile(x)?.0;
     let (mut w, mut v, mut fw, mut fv) = (x, x, fx, fx);

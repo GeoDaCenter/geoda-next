@@ -8,6 +8,10 @@ use std::collections::{BTreeMap, BTreeSet};
 #[serde(deny_unknown_fields)]
 struct Options {
     time: String,
+    robust: Option<Robust>,
+    legacy_state: Option<random::LegacyState>,
+    #[serde(skip)]
+    control: Controls,
     #[serde(default)]
     time_effects: bool,
     #[serde(default)]
@@ -205,7 +209,29 @@ pub(super) fn run(
     x: &[String],
     options: Value,
 ) -> Result<Value, String> {
-    let opts: Options = serde_json::from_value(options).map_err(|e| e.to_string())?;
+    let mut options = options;
+    let control = if matches!(
+        model,
+        "panel_lag_fe"
+            | "panel_error_fe"
+            | "panel_error_pool"
+            | "panel_lag_pool"
+            | "panel_error_re"
+            | "panel_lag_re"
+    ) {
+        let m = options.as_object_mut().ok_or("Panel options required")?;
+        if m.contains_key("method") && !matches!(model, "panel_error_pool" | "panel_lag_pool") {
+            return Err("Explicit method requires pooled ML".into());
+        }
+        Controls::parse(m)?
+    } else {
+        Controls::default()
+    };
+    let mut opts: Options = serde_json::from_value(options).map_err(|e| e.to_string())?;
+    opts.control = control;
+    if opts.legacy_state.is_some() && model != "panel_error_re_legacy" {
+        return Err("Archived spectral state requires Panel_RE_Error".into());
+    }
     if x.iter()
         .map(String::as_str)
         .chain([y])
@@ -224,6 +250,9 @@ pub(super) fn run(
     }
     if opts.gm_bsk && opts.bsk.is_none() {
         return Err("GM_BSK requires BSK_list".into());
+    }
+    if opts.robust.is_some() && (model != "panel_pool" || opts.robust != Some(Robust::White)) {
+        return Err("White covariance requires pooled OLS".into());
     }
     let panel = Panel::new(ds, &opts, random::supports(model))?;
     let (n, t) = (data.n, panel.periods);
@@ -413,6 +442,7 @@ fn estimate(
     if opts.max_iter.is_some() && model != "panel_gm_error_pool" {
         return Err("Maximum updates only apply to pooled GMM".into());
     }
+    let control = opts.control;
     let pool = model == "panel_pool";
     let re = model == "panel_re";
     let mut names = x.to_vec();
@@ -433,6 +463,8 @@ fn estimate(
                 y,
                 x,
                 opts.full_weights.unwrap_or(false),
+                control.epsilon,
+                opts.legacy_state.as_ref(),
             )?;
             out["panel"] = meta;
             out["links"] = json!(links);
@@ -478,7 +510,7 @@ fn estimate(
             design.extend_from_slice(&z[1..]);
             response.clone()
         };
-        let fit = spatial_blocks(&design, &outcome, &graph, lag, Some(&blocks))?;
+        let fit = spatial_solver(&design, &outcome, &graph, lag, Some(&blocks), None, control)?;
         let k = design.len();
         let theta = fit.fit.beta[k];
         if lag && theta.abs() >= 0.99 {
@@ -532,7 +564,14 @@ fn estimate(
         let errors = minus(response, 1., &pred);
         (
             b,
-            scaled(inference::inverse_gram(&factor, z.len(), 1.), s),
+            {
+                let inv = inference::inverse_gram(&factor, z.len(), 1.);
+                if opts.robust.is_some() {
+                    inference::sandwich(inference::influence_columns(z, &inv), &errors, None, true)?
+                } else {
+                    scaled(inv, s)
+                }
+            },
             pred,
             errors,
             s,

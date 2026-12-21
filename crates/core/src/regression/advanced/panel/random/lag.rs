@@ -1,6 +1,6 @@
 use super::*;
 
-pub(super) fn estimate(s: &Sample, y_name: &str) -> Result<Estimate, String> {
+pub(super) fn estimate(s: &Sample, y_name: &str, epsilon: Option<f64>) -> Result<Estimate, String> {
     let (n, t, k) = (s.y.len(), s.panel.periods, s.x.len());
     let units = s.units.keys.len();
     let spectrum = lu::Exact::new(s.units)?;
@@ -16,9 +16,25 @@ pub(super) fn estimate(s: &Sample, y_name: &str) -> Result<Estimate, String> {
         let within = s.panel.within(&e, 1.);
         let means = s.panel.means(&e);
         let between = dot(&means, &means) * t as f64;
-        phi = (dot(&within, &within) / ((t - 1) as f64 * between))
-            .sqrt()
-            .clamp(1e-8, 1. - 1e-8);
+        phi = if let Some(eps) = epsilon {
+            let ss = dot(&within, &within);
+            ml_options::bounded_interval(
+                &|v| {
+                    Ok((
+                        units as f64 * v.ln() - 0.5 * n as f64 * (ss + v * v * between).ln(),
+                        0.,
+                    ))
+                },
+                eps,
+                1e-8,
+                1. - 1e-8,
+            )?
+            .0
+        } else {
+            (dot(&within, &within) / ((t - 1) as f64 * between))
+                .sqrt()
+                .clamp(1e-8, 1. - 1e-8)
+        };
         let y = s.panel.within(s.y, 1. - phi);
         let x: Matrix = s.x.iter().map(|v| s.panel.within(v, 1. - phi)).collect();
         let w_y = s.w.lag_vector(&y);
@@ -32,19 +48,35 @@ pub(super) fn estimate(s: &Sample, y_name: &str) -> Result<Estimate, String> {
                 n as f64 * dot(&u, &e1) / dot(&u, &u) + t as f64 * spectrum.logdet(r)?.1,
             )
         };
-        let (mut lo, mut hi) = (-0.99, 0.99);
-        if score(lo)? <= 0. || score(hi)? >= 0. {
-            return Err("No interior random effects lag optimum".into());
-        }
-        for _ in 0..50 {
-            let m = (lo + hi) * 0.5;
-            if score(m)? > 0. {
-                lo = m;
-            } else {
-                hi = m;
+        if let Some(eps) = epsilon {
+            rho = ml_options::bounded_interval(
+                &|r| {
+                    let u = minus(&e0, r, &e1);
+                    Ok((
+                        t as f64 * spectrum.logdet(r)?.0 - 0.5 * n as f64 * dot(&u, &u).ln(),
+                        0.,
+                    ))
+                },
+                eps,
+                -0.99,
+                0.99,
+            )?
+            .0;
+        } else {
+            let (mut lo, mut hi) = (-0.99, 0.99);
+            if score(lo)? <= 0. || score(hi)? >= 0. {
+                return Err("No interior random effects lag optimum".into());
             }
+            for _ in 0..50 {
+                let m = (lo + hi) * 0.5;
+                if score(m)? > 0. {
+                    lo = m;
+                } else {
+                    hi = m;
+                }
+            }
+            rho = (lo + hi) * 0.5;
         }
-        rho = (lo + hi) * 0.5;
         b = minus(&f0.beta, rho, &f1.beta);
         if (old - phi).abs() >= 1e-7 {
             continue;
@@ -55,7 +87,11 @@ pub(super) fn estimate(s: &Sample, y_name: &str) -> Result<Estimate, String> {
         let loglik =
             likelihood(n, sse) + t as f64 * spectrum.logdet(rho)?.0 + units as f64 * phi.ln();
         let xb = linear(&x, &b);
-        let reduced = extensions::reduced(s.w, xb, rho)?.0;
+        let reduced = if let Some(eps) = epsilon {
+            extensions::series(s.w, xb, rho, eps)?.0
+        } else {
+            extensions::reduced(s.w, xb, rho)?.0
+        };
         let z = s.w.lag_vector(&reduced);
         let (tr, tr2) = if let lu::Exact::Sparse(plan) = &spectrum {
             plan.spatial(rho)?.traces(s.units, rho)?

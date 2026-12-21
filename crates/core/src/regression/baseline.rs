@@ -950,12 +950,13 @@ fn joint_gmm_retains_cross_regime_links_and_legacy_default() {
             .run(&ds, None)
             .unwrap()
     };
-    let separate = fit("gm_error", json!({"regimes":"g"}));
+    let separate = fit("gm_error", json!({"regimes":"g","regime_mode":"separate"}));
     assert_eq!(
         separate,
         fit("gm_error", json!({"regimes":"g","regime_err_sep":true}))
     );
     let joint = fit("gm_error", json!({"regimes":"g","regime_err_sep":false}));
+    assert_eq!(joint, fit("gm_error", json!({"regimes":"g"})));
     assert_eq!(
         joint["links"].as_u64().unwrap(),
         separate["links"].as_u64().unwrap() + 12
@@ -1142,45 +1143,52 @@ fn frozen_completion() {
 pub fn completion() {
     let grid = Dataset::from_geojson(fixture!("phase5-grid.geojson")).unwrap();
     let panel = Dataset::from_geojson(fixture!("phase5-panel.geojson")).unwrap();
-    let suite: Value = serde_json::from_slice(fixture!("spreg-completion.json")).unwrap();
-    let limits: Value = serde_json::from_slice(fixture!("regression-tolerances.json")).unwrap();
-    let cases = suite["cases"].as_object().unwrap();
-    assert_eq!(cases.len(), 40);
-    let mut count = 0;
-    for (key, case) in cases {
-        let data = match case["sample"].as_str() {
-            Some("grid") => &grid,
-            Some("panel") => &panel,
-            _ => panic!("Unknown sample"),
-        };
-        let mut v = Spec::parse(case["spec"].clone())
-            .unwrap()
-            .run(data, None)
-            .unwrap_or_else(|e| panic!("{key}: {e}"));
-        let mut diagnostics = json!({});
-        if let Some(rows) = v["diagnostics"].as_array() {
-            for row in rows {
-                diagnostics[row["id"].as_str().unwrap()] = row.clone();
+    for (bytes, ncases, nvalues) in [
+        (fixture!("spreg-completion.json"), 40, 4264),
+        (fixture!("spreg-expansion.json"), 44, 2095),
+    ] {
+        let suite: Value = serde_json::from_slice(bytes).unwrap();
+        let limits: Value = serde_json::from_slice(fixture!("regression-tolerances.json")).unwrap();
+        let cases = suite["cases"].as_object().unwrap();
+        assert_eq!(cases.len(), ncases);
+        let mut count = 0;
+        for (key, case) in cases {
+            let data = match case["sample"].as_str() {
+                Some("grid") => &grid,
+                Some("panel") => &panel,
+                _ => panic!("Unknown sample"),
+            };
+            let mut v = Spec::parse(case["spec"].clone())
+                .unwrap()
+                .run(data, None)
+                .unwrap_or_else(|e| panic!("{key}: {e}"));
+            let mut diagnostics = json!({});
+            if let Some(rows) = v["diagnostics"].as_array() {
+                for row in rows {
+                    diagnostics[row["id"].as_str().unwrap()] = row.clone();
+                }
+            }
+            if v.is_object() {
+                v["tests"] = diagnostics;
+            }
+            for (field, target) in suite["expected"][key].as_object().unwrap() {
+                let t = match (key.as_str(), field.as_str()) {
+                    ("bfgs" | "bfgs_eps", "se") => "bfgs_se",
+                    ("bfgs" | "bfgs_eps", "vm") => "bfgs_vm",
+                    _ => "phase5",
+                };
+                let path = format!("/{field}");
+                count += compare_numbers(
+                    &format!("{key}{path}"),
+                    v.pointer(&path).unwrap(),
+                    target,
+                    limits[t]["atol"].as_f64().unwrap(),
+                    limits[t]["rtol"].as_f64().unwrap(),
+                );
             }
         }
-        v["tests"] = diagnostics;
-        for (field, target) in suite["expected"][key].as_object().unwrap() {
-            let t = match (key.as_str(), field.as_str()) {
-                ("bfgs", "se") => "bfgs_se",
-                ("bfgs", "vm") => "bfgs_vm",
-                _ => "phase5",
-            };
-            let path = format!("/{field}");
-            count += compare_numbers(
-                &format!("{key}{path}"),
-                v.pointer(&path).unwrap(),
-                target,
-                limits[t]["atol"].as_f64().unwrap(),
-                limits[t]["rtol"].as_f64().unwrap(),
-            );
-        }
+        assert_eq!(count, nvalues);
     }
-    assert_eq!(count, 4264);
 }
 
 #[test]
@@ -1245,4 +1253,55 @@ fn reject_invalid_settings_and_select_diagnostics() {
     let labels = out["regionalization"]["labels"].as_array().unwrap();
     assert_eq!(labels.len(), 72);
     assert!(labels[1..].iter().all(|l| l != &labels[0]));
+}
+
+#[test]
+fn expanded_regression_guards() {
+    let grid = Dataset::from_geojson(fixture!("phase5-grid.geojson")).unwrap();
+    let panel = Dataset::from_geojson(fixture!("phase5-panel.geojson")).unwrap();
+    let suite: Value = serde_json::from_slice(fixture!("spreg-expansion.json")).unwrap();
+    let recipe = |id: &str| suite["cases"][id]["spec"].clone();
+    let fit = |v: Value| Spec::parse(v)?.run(&grid, None);
+    let mut s = recipe("joint_white");
+    s["options"]["regime_mode"] = json!("separate");
+    assert!(fit(s).is_err());
+    let mut s = recipe("joint_hac");
+    s["options"]["kernel"] = Value::Null;
+    assert!(fit(s).is_err());
+    let mut s = recipe("lag_all");
+    s["options"]["spat_impacts"] = json!(["full", "full"]);
+    assert!(fit(s).is_err());
+    let mut s = recipe("wls");
+    s["options"]["observation_weights"] = json!("a");
+    assert!(fit(s).is_err());
+    let mut s = recipe("slx_original");
+    s["weights_transform"] = json!("unrecognized");
+    assert!(fit(s).is_err());
+    let mut s = recipe("directed_lag");
+    s["options"]["method"] = json!("ORD");
+    assert!(fit(s).is_err());
+    let mut s = recipe("bfgs_eps");
+    s["options"]["options"]["eps"] = json!(0);
+    assert!(fit(s).is_err());
+    let s = fit(recipe("sdm_no_cfh")).unwrap();
+    assert!(!s["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|v| v["id"] == "cfh"));
+    let mut s = recipe("ak");
+    s["options"]["z"][0] = json!([]);
+    assert!(fit(s).is_err());
+    let mut s = recipe("panel_archive");
+    s["options"]["legacy_state"]["eigenvectors"][0][0] = json!(2.);
+    assert!(Spec::parse(s.clone()).unwrap().run(&panel, None).is_err());
+    s["options"].as_object_mut().unwrap().remove("legacy_state");
+    let portable = Spec::parse(s).unwrap().run(&panel, None).unwrap();
+    assert_eq!(portable["solver"]["archived"], false);
+    assert!(
+        portable["loglik"].as_f64().unwrap()
+            > suite["expected"]["panel_archive"]["loglik"]
+                .as_f64()
+                .unwrap()
+    );
 }

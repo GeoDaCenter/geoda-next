@@ -221,7 +221,7 @@ def regime_wrappers(sp,d,y,x):
         fit=sp.GMM_Error_Regimes(y,x,d['g'].tolist(),w,**opts,**kw)
         if estimator=='hom':
             opts.update(yend=['end'],q=['q','z'])
-        yield 'gmm_regimes_'+estimator, model('gmm_error',regimes='g',**opts), dict(
+        yield 'gmm_regimes_'+estimator, model('gmm_error',regimes='g',regime_mode='separate',**opts), dict(
             beta=fit.betas.ravel(),vm=fit.vm,residuals=fit.u.ravel(),
             e_filtered=fit.e_filtered.ravel(),fitted=getattr(fit,'predy_e',fit.predy).ravel(),
             chow=np.vstack((fit.chow.regi,fit.chow.joint)))

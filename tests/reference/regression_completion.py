@@ -192,7 +192,7 @@ def cases(sp):
         beta=fit.betas.ravel(),vm=fit.vm)
 
 
-def main():
+def check_cases(generate, expected_counts):
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--study', type=Path, default=ROOT/'target/release/examples/study')
     parser.add_argument('--spreg-source', type=Path, default=Path.home()/'github/spreg')
@@ -205,7 +205,7 @@ def main():
     metrics,specs,frozen={},{},{}
     with tempfile.TemporaryDirectory() as tmp:
         file=Path(tmp)/'spec.json'
-        for key,spec,expected in cases(sp):
+        for key,spec,expected in generate(sp):
             assert key not in specs
             sample='panel' if key.startswith('panel_') else 'grid'
             specs[key]=dict(sample=sample,spec=spec)
@@ -216,17 +216,19 @@ def main():
             if proc.returncode:
                 raise RuntimeError(f'{key}: {proc.stderr}')
             result=json.loads(proc.stdout)[key]
-            result['tests']={v['id']:v for v in result.get('diagnostics',[])}
+            if isinstance(result,dict):
+                result['tests']={v['id']:v for v in result.get('diagnostics',[])}
             for field,target in expected.items():
                 v=result
                 for part in field.split('/'):
                     v=v[int(part) if isinstance(v,list) else part]
                 tol=LIMITS['phase5']
-                if key=='bfgs' and field in ('vm','se'):
+                if key in ('bfgs','bfgs_eps') and field in ('vm','se'):
                     tol=LIMITS['bfgs_'+field]
                 close(metrics,key+'/'+field.replace('/','.'),v,target,**tol)
     total=sum(v['count'] for v in metrics.values())
-    assert (len(specs),total)==(40,4264)
+    if expected_counts:
+        assert (len(specs),total)==expected_counts,(len(specs),total)
     print('PASS',len(specs),total,source)
     if args.freeze:
         args.freeze.write_text(json.dumps(dict(source=source,cases=specs,expected=frozen),allow_nan=False)+'\n')
@@ -235,4 +237,4 @@ def main():
 
 
 if __name__=='__main__':
-    main()
+    check_cases(cases,(40,4264))

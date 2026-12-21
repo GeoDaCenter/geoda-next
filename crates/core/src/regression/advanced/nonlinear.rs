@@ -275,6 +275,9 @@ pub(super) fn nslx(
     if arc && (east.iter().any(|v| v.abs() > 180.) || north.iter().any(|v| v.abs() > 90.)) {
         return Err("Arc needs longitude and latitude in degrees".into());
     }
+    // Differencing SSE magnifies last-bit differences between system libms.
+    // Use identical kernels across targets for the finite-difference path.
+    let portable = opts.options.as_ref().is_some_and(|s| s.eps.is_some());
     let mut graphs = vec![Vec::with_capacity(n); params.len()];
     for i in 0..n {
         let mut row: Vec<_> = (0..n)
@@ -282,7 +285,15 @@ pub(super) fn nslx(
             .map(|j| {
                 let dx = east[j] - east[i];
                 let dy = north[j] - north[i];
-                let d = if arc {
+                let d = if portable && arc {
+                    let a = libm::sin(dy.to_radians() / 2.).powi(2)
+                        + libm::cos(north[i].to_radians())
+                            * libm::cos(north[j].to_radians())
+                            * libm::sin(dx.to_radians() / 2.).powi(2);
+                    12742. * libm::asin(a.clamp(0., 1.).sqrt())
+                } else if portable {
+                    libm::hypot(dx, dy)
+                } else if arc {
                     let a = (dy.to_radians() / 2.).sin().powi(2)
                         + north[i].to_radians().cos()
                             * north[j].to_radians().cos()
@@ -327,15 +338,27 @@ pub(super) fn nslx(
                     if power && d == 1. {
                         continue;
                     }
-                    let log_weight = if power { (-d).ln_1p() } else { -d };
-                    let term = (alpha[m] * log_weight).exp() * data.design[j + 1][index];
+                    let log_weight = if power && portable {
+                        libm::log1p(-d)
+                    } else if power {
+                        (-d).ln_1p()
+                    } else {
+                        -d
+                    };
+                    let arg = alpha[m] * log_weight;
+                    let term = if portable { libm::exp(arg) } else { arg.exp() }
+                        * data.design[j + 1][index];
                     lag[i] += term;
                     derivative[m][i] += term * log_weight;
                     covariance_design[m][i] += term
                         * if power {
                             log_weight
                         } else {
-                            -d * (alpha[m] * d).ln()
+                            -d * if portable {
+                                libm::log(alpha[m] * d)
+                            } else {
+                                (alpha[m] * d).ln()
+                            }
                         };
                 }
             }

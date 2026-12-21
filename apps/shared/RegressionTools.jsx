@@ -2,7 +2,7 @@ import React, {useState} from 'react';
 
 const tools = {
   dgp: 'Simulate a sample', monte_carlo: 'Monte Carlo experiment',
-  diagnostics: 'OLS diagnostics', wald: 'Wald restrictions on this fit',
+  diagnostics: 'Model diagnostics', wald: 'Wald restrictions on this fit',
   likelihood_ratio: 'Likelihood ratio', spmultiplier: 'Spatial multipliers',
   i_multipliers: 'Individual multipliers'
 };
@@ -14,7 +14,7 @@ function defaults(tool, x) {
     case 'likelihood_ratio': return {null:{model:'ols',x}, alternative:{model:'lag',x}};
     case 'i_multipliers': return {model:'lag',coef:0.3};
     case 'spmultiplier': return {method:'full',rho:0.3};
-    default: return {family:'lag', beta:[1,...x.map(()=>0.5)], rho:0.24, seed:122, varu:0.04,
+    default: return {family:'lag', beta:[1,...x.map(()=>0.5)], rho:0.24, rng:'numpy', seed:122, varu:0.04,
       ...(tool==='monte_carlo' && {replications:6})};
   }
 }
@@ -34,7 +34,7 @@ export function RegressionTools({config,run,hasWeights}) {
     try {
       const options=JSON.parse(body);
       const spec=tool==='wald'?{...config,options:{...config.options,wald:options}}:
-        {model:tool,weights:graph,options,...(['dgp','monte_carlo'].includes(tool)?{x}:
+        {model:tool,weights:graph,...(graph==='csr'&&{csr:config.csr}),options,...(['dgp','monte_carlo'].includes(tool)?{x}:
           tool==='diagnostics'?{x,y}:tool==='likelihood_ratio'?{y}:{})};
       const value=await run(spec);
       const output=tool==='wald'?value.diagnostics.at(-1):value;
@@ -54,7 +54,7 @@ export function RegressionTools({config,run,hasWeights}) {
       {Object.entries(tools).map(([id,name])=><option key={id} value={id}>{name}</option>)}
     </select></label>
     {tool!=='wald' && <label>Weights<select value={graph} onChange={e=>setGraph(e.target.value)}>
-      {['none','rook','queen',...(hasWeights?['active']:[])].map(v=><option key={v}>{v}</option>)}
+      {['none','rook','queen',...(config.csr?['csr']:[]),...(hasWeights?['active']:[])].map(v=><option key={v}>{v}</option>)}
     </select></label>}
     <p>{['dgp','monte_carlo'].includes(tool)?'Coefficient order · Intercept, '+x.join(', '):
       tool==='wald'?'Enter R and q in coefficient order for Rβ = q.':

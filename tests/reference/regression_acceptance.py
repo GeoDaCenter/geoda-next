@@ -14,7 +14,7 @@ from regression_parameters import audit
 EXPECTED = {
     'legacy': (9,8319), 'legacy-lu': (9,8319), 'phase2': (68,78727),
     'gmm': (91,35093), 'phase5': (42,66340), 'extended': (143,39968), 'sparse': (11,51200),
-    'joint': (9,5547), 'parity': (61,6854), 'simulation': (39,14274), 'controls': (35,2100), 'completion': (40,4264)
+    'joint': (9,5547), 'parity': (61,6854), 'simulation': (39,14274), 'controls': (35,2100), 'completion': (40,4264), 'expansion': (44,2095)
 }
 
 
@@ -56,9 +56,12 @@ def coverage(sp):
         assert callable(getattr(sp.spsearch,name))
         add(name,name,'Search function','extended + parity')
     for name,cmd in [('Panel_FE_Lag','panel_lag_fe'),('Panel_FE_Error','panel_error_fe'),
-                     ('Panel_RE_Lag','panel_lag_re'),('Panel_RE_Error','panel_error_re'),
+                     ('Panel_RE_Lag','panel_lag_re'),('Panel_RE_Error','panel_error_re_legacy'),
                      ('GM_KKP','panel_gm_error_re')]:
-        add(name,cmd,'Modern class. Legacy mismatch recorded' if name=='Panel_RE_Error' else 'Legacy comparison','parity')
+        if name=='Panel_RE_Error':
+            add(name,cmd,'Archived spectral replay. Portable optimum differs','expansion + parity')
+        else:
+            add(name,cmd,'Legacy comparison','parity')
     for name in ('OLS_Endog_Regimes','TSLS_Endog_Regimes','GM_Lag_Endog_Regimes'):
         add(name,name.lower(),'Connected graph, fixed or automatic count','extended')
     add('GMM_Error_Regimes','gmm_error + regimes','Separate and joint','extended + joint')
@@ -98,15 +101,15 @@ def verify(folder,origin):
             total=sum(len(data.get(k,{})) for k in ('metrics','iterated','synthetic'))
         else:
             total=len({k.rsplit('/',1)[0] for k in data['metrics']})
-        if name in ('parity','simulation','controls','completion'):
+        if name in ('parity','simulation','controls','completion','expansion'):
             assert data['specs']==json.loads((HERE/f'spreg-{name}.json').read_bytes())['cases']
         actual=(total,count(data))
         assert actual==expected,(name,actual,expected)
         stats[name]=actual
     host=json.loads((folder/'hosts.json').read_bytes())
-    assert len(host['byCase'])==371 and host['checked']==sum(host['byCase'].values())
+    assert len(host['byCase'])==415 and host['checked']==sum(host['byCase'].values())
     assert all(v>0 for v in host['byCase'].values())
-    for group in ('simulation','controls','completion'):
+    for group in ('simulation','controls','completion','expansion'):
         cases=json.loads((HERE/f'spreg-{group}.json').read_bytes())['cases']
         assert {group+'/'+key for key in cases}=={
             key for key in host['byCase'] if key.startswith(group+'/')}

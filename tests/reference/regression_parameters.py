@@ -29,13 +29,13 @@ LIMITED = {
     'hard_bound':'model dependent stability checks',
     'dissimilarity':'built-in distances',
     'islands':'components subject to quorum, singleton for attribute scoring only',
-    'options':'NSLX BFGS gtol, maxiter, xrtol, c1, c2',
+    'options':'NSLX BFGS eps, gtol, maxiter, xrtol, c1, c2',
     'affinity':'precomputed matrix', 'center':'mean and median for attribute scoring',
     'reduction':'sum, mean and max for attribute scoring',
 }
 GAPS = {
     'kwargs':'typed options only', 'cores':'automatic scheduling', 'leafsize':'no tree tuning',
-    'model_family':'spreg only', 'df':'study dataset',
+    'df':'study dataset',
 }
 
 
@@ -70,7 +70,7 @@ def verify_signatures(current, expected):
 
 
 def recipes():
-    for suite in ('phase2','gmm','phase5','extended','parity','simulation','controls','completion'):
+    for suite in ('phase2','gmm','phase5','extended','parity','simulation','controls','completion','expansion'):
         data=json.loads((HERE/f'spreg-{suite}.json').read_bytes())
         for sample,group in data.get('samples',{'':data}).items():
             for label,case in group['cases'].items():
@@ -84,12 +84,14 @@ def classify(name, p, group, cases):
         if p=='mtol':
             return 'exercised','mtol','completion/multiplier'
         return 'integrated',POST[name],None
+    if name=='Panel_RE_Error':
+        return 'legacy','spectral replay requires the original optimizer state and basis','expansion/panel_archive'
     if name in LEGACY:
         return 'legacy', 'modern equivalent, see parity report', None
     if name in DIAGNOSTICS:
         return 'integrated', 'regression diagnostics or restriction tests', None
     if group=='simulation':
-        aliases={'rng':'seeded Rust stream','n':'row count','u':'innovations or generated error',
+        aliases={'rng':'SplitMix64 or NumPy scalar-seeded PCG64','n':'row count','u':'innovations or generated error',
                  'o':'gamma length divided by x width','model':'process','wx':'lagged design',
                  'wxg':'gamma','xb':'beta','yy':'ybin','v':'variance',
                  'vlow':'variance.low or counts','vup':'variance.high or levels'}
@@ -103,6 +105,8 @@ def classify(name, p, group, cases):
         return 'adapter',aliases.get(p,{'w':'weights'}.get(p,p)),None
     if p.startswith('name_') or p in REPORT and not (name=='SURerrorML' and p=='vm'):
         return 'report','host-controlled output',None
+    if name=='Skater_reg.fit' and p=='model_family':
+        return 'limited','spreg or statsmodels OLS scoring','expansion/skater'
     if p=='BSK_list':
         return 'integrated','panel score selection','completion/panel_bskFalse'
     if p in ('moran','white_test','nonspat_diag') and name=='OLS':

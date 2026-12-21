@@ -58,6 +58,8 @@ pub(super) fn run(
         } else {
             // Fit directly on the already expanded design without re-entering BSK.
             let mut aux = o.clone();
+            aux.control = Controls::default();
+            aux.robust = None;
             if kind != "panel_gm_error_pool" {
                 aux.max_iter = None;
                 aux.step1c = None

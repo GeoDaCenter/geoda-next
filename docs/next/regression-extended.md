@@ -80,7 +80,9 @@ together in Results CSV.
 
 ## Joint regimes
 
-For models supporting both modes, setting only `regimes` keeps the [separate fits](regression-phase5.md).
+Use `regime_mode: "separate"` for [separate fits](regression-phase5.md).
+With only `regimes`, OLS and SLX keep independent fits. The spatial ML,
+IV and GMM families use a joint design. See [saved project compatibility](regression-acceptance.md#model-settings-and-project-compatibility).
 For joint OLS, ML Lag or ML Error, set `cols2regi` to one Boolean per
 slope. True means group-specific. Set `constant_regi` to `one` for a shared
 intercept or `many` for group-specific intercepts. In the example only

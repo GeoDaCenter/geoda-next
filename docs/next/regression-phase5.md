@@ -10,11 +10,12 @@ time effects, spatial tests, equation systems and specification searches.
 ## Separate regimes
 
 In Regression, expand **Separate regimes** and choose an integer or text
-field. For example, the following study uses Guerry's five regions.
+field. For spatial ML, IV and GMM, clear the joint fit selection
+to run separate equations. This study uses Guerry's five regions.
 
 ```json
 {"regions":{"model":"ols","y":"Crm_prs","x":["Litercy","Wealth"],
-            "weights":"none","options":{"regimes":"Region"}}}
+            "weights":"none","options":{"regimes":"Region","regime_mode":"separate"}}}
 ```
 
 This fits all coefficients and error variances separately. It supports

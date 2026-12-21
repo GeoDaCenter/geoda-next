@@ -79,7 +79,7 @@ impl<'a> Profile<'a> {
 
     // Damped Newton on the two concentrated parameters. The variance
     // component can be exactly zero. At that boundary use a one-sided score.
-    fn optimum(&self) -> Result<(f64, f64, usize), String> {
+    fn optimum(&self, tol: f64) -> Result<(f64, f64, usize), String> {
         let objective = |a, b| {
             self.filter(a, b)
                 .map(|f| -f.loglik / self.sample.y.len() as f64)
@@ -109,7 +109,7 @@ impl<'a> Profile<'a> {
             if ga
                 .abs()
                 .max(if b == 0. { gb.min(0.).abs() } else { gb.abs() })
-                < 1e-9
+                < tol
             {
                 return Ok((a, b, it));
             }
@@ -209,9 +209,9 @@ fn covariance(
     Ok(vm)
 }
 
-pub(super) fn estimate(s: &Sample) -> Result<Estimate, String> {
+pub(super) fn estimate(s: &Sample, epsilon: Option<f64>) -> Result<Estimate, String> {
     let profile = Profile::new(s)?;
-    let (lam, q, it) = profile.optimum()?;
+    let (lam, q, it) = profile.optimum(epsilon.map_or(1e-9, |e| e / s.y.len() as f64))?;
     let fit = profile.filter(lam, q)?;
     let var = dot(&fit.residuals, &fit.residuals) / s.y.len() as f64;
     let vm = covariance(&profile, &fit, lam, q, var)?;

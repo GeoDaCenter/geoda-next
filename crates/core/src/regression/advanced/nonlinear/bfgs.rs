@@ -5,6 +5,7 @@ use super::*;
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Settings {
+    pub(super) eps: Option<f64>,
     maxiter: Option<usize>,
     gtol: Option<f64>,
     c1: Option<f64>,
@@ -28,15 +29,31 @@ pub(super) fn solve(
     {
         return Err("Invalid NSLX BFGS options".into());
     }
-    let gradient = |f: &Profile| {
-        design
+    if settings.eps.is_some_and(|e| !e.is_finite() || e <= 0.) {
+        return Err("Invalid difference step".into());
+    }
+    let gradient = |f: &Profile, at: &[f64]| -> Result<Vec<f64>, String> {
+        if let Some(eps) = settings.eps {
+            return (0..at.len())
+                .map(|i| {
+                    let mut trial = at.to_vec();
+                    trial[i] += eps;
+                    let dx = trial[i] - at[i];
+                    if dx == 0. {
+                        return Err("NSLX difference step too small".into());
+                    }
+                    Ok((evaluate(&trial)?.sse - f.sse) / dx)
+                })
+                .collect();
+        }
+        Ok(design
             .iter()
             .chain(&f.derivative)
             .map(|v| -2. * dot(&f.u, v))
-            .collect::<Vec<_>>()
+            .collect::<Vec<_>>())
     };
     let mut f = evaluate(&x)?;
-    let mut g = gradient(&f);
+    let mut g = gradient(&f, &x)?;
     let mut h = vec![vec![0.; k]; k];
     for (i, row) in h.iter_mut().enumerate() {
         row[i] = 1.;
@@ -60,7 +77,7 @@ pub(super) fn solve(
         for _ in 0..48 {
             let trial = minus(&x, -a, &dir);
             let next = evaluate(&trial)?;
-            let grad = gradient(&next);
+            let grad = gradient(&next, &trial)?;
             let s = dot(&grad, &dir);
             let sufficient = next.sse <= f.sse + c1 * a * slope;
             if sufficient && s.abs() <= -c2 * slope {

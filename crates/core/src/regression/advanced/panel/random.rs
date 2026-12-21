@@ -3,12 +3,20 @@
 use super::*;
 mod error;
 mod lag;
+mod legacy;
 mod moments;
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct LegacyState {
+    lambda: f64,
+    phi: f64,
+    eigenvectors: Matrix,
+}
 
 pub(super) fn supports(model: &str) -> bool {
     matches!(
         model,
-        "panel_error_re" | "panel_lag_re" | "panel_gm_error_re"
+        "panel_error_re_legacy" | "panel_error_re" | "panel_lag_re" | "panel_gm_error_re"
     )
 }
 
@@ -37,6 +45,8 @@ pub(super) fn fit(
     y: &str,
     x: &[String],
     full: bool,
+    epsilon: Option<f64>,
+    archive: Option<&LegacyState>,
 ) -> Result<Value, String> {
     let sample = Sample {
         panel,
@@ -55,8 +65,9 @@ pub(super) fn fit(
         extra,
         sigma2,
     } = match model {
-        "panel_error_re" => error::estimate(&sample)?,
-        "panel_lag_re" => lag::estimate(&sample, y)?,
+        "panel_error_re_legacy" => legacy::estimate(&sample, archive)?,
+        "panel_error_re" => error::estimate(&sample, epsilon)?,
+        "panel_lag_re" => lag::estimate(&sample, y, epsilon)?,
         _ => moments::estimate(&sample, full)?,
     };
     let mut names = vec!["CONSTANT".to_owned()];

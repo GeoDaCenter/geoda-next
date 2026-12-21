@@ -37,6 +37,11 @@ const specs={
 };
 for(const spec of Object.values(specs))Object.assign(spec,{y:'y',x:['a','b']});
 specs.bfgs.y='ne';
+const expansion=require('../reference/spreg-expansion.json').cases;
+for(const key of ['default_lag','default_gm_lag','default_tsls','default_error','joint_white','joint_hac',
+    'joint_tests','directed_lag','slx_original','wls','sdm_no_cfh','bfgs_eps'])specs[key]=expansion[key].spec;
+specs.powerList={...specs.default_lag,options:{regimes:'g',spat_impacts:['simple','power'],mtol:1e-6}};
+specs.savedSeparate={...specs.default_lag,options:{regimes:'g',regime_mode:'separate'}};
 const keys=Object.keys(specs);
 const views=[];
 for(let i=0;i<keys.length;i+=16){
@@ -88,7 +93,7 @@ createRoot(document.querySelector('main')).render(<>{views.map((v,i)=>
 const timer=setInterval(()=>{
   if(checked.size===keys.length&&document.querySelectorAll('#model-output').length===keys.length){
     clearInterval(timer);
-    if(document.querySelectorAll('#model-impacts-full,#model-impacts-power').length!==2)throw Error('Missing impacts');
+    if(document.querySelectorAll('#model-impacts-full,#model-impacts-power').length!==3)throw Error('Missing impacts');
     const tools=document.querySelector('#model-tools');
     tools.open=true;
     tools.querySelector('#model-tool-run').click();

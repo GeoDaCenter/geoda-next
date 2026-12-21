@@ -89,6 +89,7 @@ struct Options {
     #[serde(default)]
     ybin: bool,
     seed: Option<u64>,
+    rng: Option<String>,
     innovations: Option<String>,
     distribution: Option<Distribution>,
     varu: Option<f64>,
@@ -99,12 +100,28 @@ struct Options {
     estimator: Option<String>,
 }
 
-impl Stream {
+mod numpy;
+enum Draws {
+    Original(Stream),
+    Numpy(Box<numpy::Generator>),
+}
+impl Draws {
+    fn position(&mut self, seed: u64, offset: usize) {
+        if let Self::Original(rng) = self {
+            *rng = Stream::at(seed, offset);
+        }
+    }
     // Midpoints keep both endpoints out of log and inverse CDF samples.
     fn uniform(&mut self) -> f64 {
-        ((self.next() >> 12) as f64 + 0.5) / (1u64 << 52) as f64
+        match self {
+            Self::Original(s) => ((s.next() >> 12) as f64 + 0.5) / (1u64 << 52) as f64,
+            Self::Numpy(g) => g.uniform(),
+        }
     }
     fn normal(&mut self) -> f64 {
+        if let Self::Numpy(g) = self {
+            return g.normal();
+        }
         libm::sqrt(-2. * libm::log(self.uniform()))
             * libm::cos(std::f64::consts::TAU * self.uniform())
     }
@@ -112,6 +129,7 @@ impl Stream {
         match dist {
             Distribution::Normal => mu + variance.sqrt() * self.normal(),
             Distribution::Lognormal => libm::exp(mu + variance.sqrt() * self.normal()),
+            Distribution::Cauchy if matches!(self, Self::Numpy(_)) => self.normal() / self.normal(),
             Distribution::Cauchy => libm::tan(std::f64::consts::PI * (self.uniform() - 0.5)),
             Distribution::Laplace => {
                 let p = self.uniform() - 0.5;
@@ -121,7 +139,7 @@ impl Stream {
     }
 }
 impl Generate {
-    fn columns(&self, n: usize, k: usize, rng: &mut Stream) -> Result<Matrix, String> {
+    fn columns(&self, n: usize, k: usize, rng: &mut Draws) -> Result<Matrix, String> {
         let cor = self.cor.unwrap_or(0.);
         if self.mu.len() != k
             || self.varu.len() != k
@@ -155,7 +173,7 @@ impl Generate {
     }
 }
 impl Variance {
-    fn multipliers(&self, n: usize, rng: &mut Stream) -> Result<Vec<f64>, String> {
+    fn multipliers(&self, n: usize, rng: &mut Draws) -> Result<Vec<f64>, String> {
         let v: Vec<_> = match self {
             Self::Linear { low, high } => (0..n)
                 .map(|i| low + (high - low) / (n - 1) as f64 * i as f64)
@@ -303,8 +321,13 @@ pub(crate) fn run(
     if seed > (1u64 << 53) - 1 {
         return Err("Use an exactly representable integer seed".into());
     }
+    let mut rng = match o.rng.as_deref() {
+        None | Some("splitmix64") => Draws::Original(Stream::at(seed, 0)),
+        Some("numpy") => Draws::Numpy(Box::new(numpy::Generator::new(seed))),
+        _ => return Err("Choose splitmix64 or numpy".into()),
+    };
     let cols = match &o.generate_x {
-        Some(g) => g.columns(n, k, &mut Stream::at(seed, 0))?,
+        Some(g) => g.columns(n, k, &mut rng)?,
         None => x
             .iter()
             .map(|name| request::column(ds, name))
@@ -335,12 +358,13 @@ pub(crate) fn run(
         .as_ref()
         .map(|name| request::column(ds, name))
         .transpose()?;
+    rng.position(seed, 2 * k * n);
     let vmult = match &o.variance {
-        Some(v) => v.multipliers(n, &mut Stream::at(seed, 2 * k * n))?,
+        Some(v) => v.multipliers(n, &mut rng)?,
         None => vec![1.; n],
     };
-    let simulate = |index: usize| -> Result<_, String> {
-        let mut rng = Stream::at(seed, (2 * k + 1 + 2 * index) * n);
+    let mut simulate = |index: usize| -> Result<_, String> {
+        rng.position(seed, (2 * k + 1 + 2 * index) * n);
         let mut u = fixed.clone().unwrap_or_else(|| {
             (0..n)
                 .map(|_| {
@@ -395,6 +419,7 @@ pub(crate) fn run(
     // Only pair generators and estimators with the same parameterization.
     // In particular, a thresholded latent response has a different intercept.
     let default = match family {
+        Probit => "probit",
         Ols => "ols",
         Slx => "slx",
         Lag => "lag",
@@ -409,10 +434,17 @@ pub(crate) fn run(
     if k == 0
         || ma
         || o.ybin
+        || family == Probit
+            && (o.variance.is_some()
+                || o.varu.unwrap_or(1.) <= 0.
+                || !matches!(o.distribution, None | Some(Distribution::Normal)))
         || estimator != default
             && !matches!(
                 (family, estimator),
-                (Lag, "gm_lag") | (Spdurbin, "gm_sdm") | (Sperror, "gm_error")
+                (Lag, "gm_lag")
+                    | (Spdurbin, "gm_sdm")
+                    | (Sperror, "gm_error" | "gm_error_het" | "gm_error_hom")
+                    | (Lagerr, "gm_combo_hom" | "gm_combo_het")
             )
     {
         return Err("Monte Carlo requires matching estimator, design and spatial process".into());
@@ -423,6 +455,17 @@ pub(crate) fn run(
         json!({})
     };
     let mut truth = o.beta;
+    if family == Probit {
+        // spreg thresholds at the sample mean, removing the input constant.
+        truth[0] = -cols
+            .iter()
+            .zip(&truth[1..])
+            .map(|(v, b)| v.iter().sum::<f64>() * b / n as f64)
+            .sum::<f64>();
+        for b in &mut truth {
+            *b /= o.varu.unwrap_or(1.).sqrt();
+        }
+    }
     truth.extend(o.gamma);
     if lag {
         truth.push(rho)
@@ -494,7 +537,7 @@ mod tests {
             json!({"family":"ols","innovations":"a","distribution":"normal"}),
             json!({"family":"ols","variance":{"method":"group","levels":[1],"counts":[71]}}),
             json!({"family":"ols","generate_x":{"method":"bivnormal","mu":[0,0],"varu":[1,1],"cor":1.2}}),
-            json!({"family":"ols","rng":"numpy"}),
+            json!({"family":"ols","rng":"unknown"}),
             json!({"family":"lag","imethod":"other"}),
             json!({"family":"ols","replications":1}),
         ] {

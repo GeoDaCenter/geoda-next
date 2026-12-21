@@ -1,4 +1,5 @@
 {
+  "wls": "Weighted least squares (WLS)",
   "probit": "Binary Probit",
   "nslx": "Nonlinear SLX (NSLX)",
   "panel_pool": "Panel · Pooled OLS",
@@ -7,6 +8,7 @@
   "panel_error_pool": "Panel · Pooled spatial error (ML)",
   "panel_gm_error_pool": "Panel · Pooled spatial error (GMM)",
   "panel_lag_re": "Panel · Spatial lag with random effects (ML)",
+  "panel_error_re_legacy": "Panel · Legacy RE error (spectral)",
   "panel_error_re": "Panel · Spatial error with random effects (ML)",
   "panel_gm_error_re": "Panel · Spatial error with random effects (GMM)",
   "panel_lag_fe": "Panel · Spatial lag with fixed effects",

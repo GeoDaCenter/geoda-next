@@ -15,6 +15,7 @@ mod inference;
 pub use inference::{Kernel, Robust};
 mod request;
 pub use extensions::{estimate_iv, estimate_slx, IvEstimates, IvMethod, IvOptions, SlxOptions};
+mod general_ml;
 mod lu;
 mod ml_options;
 use ml_options::{Controls, Method};
@@ -395,11 +396,21 @@ fn spatial_solver(
     if control.method == Method::Ord && w.numeric.is_some() {
         return Err("ORD requires binary support. Use FULL or LU for numeric weights".into());
     }
+    let general = general_ml::required(unit_graph);
+    if general
+        && (blocks.is_some()
+            || unit_graph.keys.len() > 512
+            || matches!(control.method, Method::Lu | Method::Ord))
+    {
+        return Err(
+            "Directed or unstandardized ML requires FULL with at most 512 observations".into(),
+        );
+    }
     let exact = control.method == Method::Lu
         || ((blocks.is_some() || w.numeric.is_some()) && unit_graph.keys.len() > 512);
     let plan = exact.then(|| lu::Plan::new(unit_graph)).transpose()?;
-    let dense =
-        (!exact && unit_graph.keys.len() <= 512).then(|| Spectrum::new(symmetric(unit_graph)));
+    let dense = (!general && !exact && unit_graph.keys.len() <= 512)
+        .then(|| Spectrum::new(symmetric(unit_graph)));
     let eigen = if control.method == Method::Ord {
         Some(dense.as_ref().unwrap().eigenvalues())
     } else {
@@ -414,7 +425,7 @@ fn spatial_solver(
             x.iter().zip(&wx).map(|(a, b)| minus(a, r, b)).collect()
         }
     };
-    let sparse = dense.is_none().then(|| {
+    let sparse = (!general && dense.is_none()).then(|| {
         (
             (!exact).then(|| sparse::Sparse::new(w)),
             sparse::Profile::new(x, &wx, y, &wy, sar),
@@ -433,14 +444,20 @@ fn spatial_solver(
             (sse, num, evaluate(spectrum, r)?)
         } else {
             let fy = minus(y, r, &wy);
-            let f = qr(&filter(r), &fy, Details::FitOnly)?;
+            let f = if general {
+                general_ml::fit(&filter(r), &fy)?
+            } else {
+                qr(&filter(r), &fy, Details::FitOnly)?
+            };
             let wr = if sar {
                 wy.clone()
             } else {
                 minus(&wy, 1., &linear(&wx, &f.beta))
             };
             (f.sse, dot(&wr, &f.residual), {
-                let (det, score) = if let Some(e) = &eigen {
+                let (det, score) = if general {
+                    (general_ml::logdet(w, r)?, 0.)
+                } else if let Some(e) = &eigen {
                     e.iter().fold((0., 0.), |(a, b), v| {
                         (a + (-r * v).ln_1p(), b - v / (1. - r * v))
                     })
@@ -459,8 +476,12 @@ fn spatial_solver(
     };
     // Profile likelihood for the error model can have multiple stationary
     // points. Compare bracketed maxima with both ends of the search interval.
-    let (r, loglik) = if let Some(eps) = control.epsilon {
-        ml_options::bounded(&profile, eps)?
+    let (r, loglik) = if let Some(eps) = control.epsilon.or(general.then_some(1e-7)) {
+        if blocks.is_some() && sar {
+            ml_options::bounded_interval(&profile, eps, -0.99, 0.99)?
+        } else {
+            ml_options::bounded(&profile, eps)?
+        }
     } else {
         let edge = 1. - 1e-7;
         let mut a = -edge;
@@ -493,7 +514,11 @@ fn spatial_solver(
         (r, loglik)
     };
     let z = filter(r);
-    let mut fit = qr(&z, &minus(y, r, &wy), Details::Variances)?;
+    let mut fit = if general {
+        general_ml::fit(&z, &minus(y, r, &wy))?
+    } else {
+        qr(&z, &minus(y, r, &wy), Details::Variances)?
+    };
     if let Some((spectrum, _)) = &sparse {
         // Recheck the optimum with the full design, independently of the
         // compressed QR used during the search. Reject unstable projections.
@@ -522,7 +547,11 @@ fn spatial_solver(
     } else if let Some((Some(spectrum), _)) = &sparse {
         spectrum.information(w, r, sar.then_some(&xb))?
     } else {
-        let h = influence(unit_graph, r)?;
+        let h = if general {
+            general_ml::influence(w, r)?
+        } else {
+            influence(unit_graph, r)?
+        };
         let trace: f64 = (0..h.len()).map(|i| h[i][i]).sum();
         let mut info = -2. * trace * trace / h.len() as f64;
         for (i, row) in h.iter().enumerate() {
@@ -555,7 +584,7 @@ fn spatial_solver(
             json!({"method":"Householder + Cholesky","approximate":false}),
         )
     };
-    if matches!(control.method, Method::Full | Method::Ord) {
+    if general || matches!(control.method, Method::Full | Method::Ord) {
         solver["method"] = json!(if eigen.is_some() { "ORD" } else { "FULL" })
     }
     let mut explicit = None;
@@ -702,6 +731,16 @@ fn heteroskedasticity(x: &[Vec<f64>], f: &Fit, ols: bool, out: &mut Vec<Value>) 
     }
 }
 fn dependence(w: &Weights, y: &[f64], f: &Fit, fitted: &[f64], out: &mut Vec<Value>) {
+    dependence_moments(w, y, f, fitted, out, w.numeric.is_some())
+}
+fn dependence_moments(
+    w: &Weights,
+    y: &[f64],
+    f: &Fit,
+    fitted: &[f64],
+    out: &mut Vec<Value>,
+    symmetric_moments: bool,
+) {
     let n = y.len();
     let k = f.beta.len();
     let v = f.sse / n as f64;
@@ -727,7 +766,7 @@ fn dependence(w: &Weights, y: &[f64], f: &Fit, fitted: &[f64], out: &mut Vec<Val
             f.basis
                 .iter()
                 .map(|c| {
-                    if w.numeric.is_some() {
+                    if symmetric_moments {
                         (dot(c, &wx) + dot(c, &wtx)) * 0.5
                     } else {
                         dot(c, &wx)

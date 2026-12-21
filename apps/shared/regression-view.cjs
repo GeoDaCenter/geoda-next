@@ -3,10 +3,10 @@
 const modelsGmm=new Set(Object.keys(require('./gmm.json')));
 const models = new Set(['ols','lag','error','slx','tsls','gm_lag',
   ...modelsGmm, ...Object.keys(require('./advanced-regression.json'))]);
-const flags = new Set(['lag_q','sig2n_k','vif','spat_diag','dwh','iter','add_wy',
+const flags = new Set(['moran','white_test','GM_BSK','lag_q','sig2n_k','vif','spat_diag','dwh','iter','add_wy',
   'time_effects','hausman','full_weights','key_time_suffix','regime_err_sep','regime_lag_sep','hard_bound','step1c','nonspat_diag','vm']);
 const choices = {
-  A1:['het','hom','hom_sc'], method:['LU','FULL','ORD'], BSK_list:['all'], constant_regi:['one','many'], robust:['white','hac','classic','ogmm'],
+  A1:['het','hom','hom_sc'], method:['LU','FULL','ORD'], regime_mode:['joint','separate'], model_family:['spreg','statsmodels'], BSK_list:['all','LM1','LM2','LMJ','LMC_RE','LMC_spatial'], constant_regi:['one','many'], robust:['white','hac','classic','ogmm'],
   optim:['newton','ncg','bfgs'], distance_metric:['Arc','Euclidean'],inv_method:['power_exp','true_inv'],
   islands:['reject','increase','ignore'], dissimilarity:['euclidean','chebyshev','manhattan'],
   scalem:['phimean','xmean'], transform:['power','exponential'],
@@ -24,8 +24,8 @@ function list(a,min,max,map) {
   return a.map(map);
 }
 function normalize(spec,field) {
-  check(object(spec) && models.has(spec.model) && ['none','queen','rook','active'].includes(spec.weights));
-  check(Object.keys(spec).every(k=>['model','y','x','weights','options'].includes(k)));
+  check(object(spec) && models.has(spec.model) && ['none','queen','rook','active','csr'].includes(spec.weights));
+  check(Object.keys(spec).every(k=>['model','y','x','weights','options','csr','weights_transform'].includes(k)));
   function equation(v) {
     const y=field(v.y), x=list(v.x,1,16,field);
     check(!x.includes(y) && new Set(x).size===x.length);
@@ -35,11 +35,49 @@ function normalize(spec,field) {
   }
   const {y,x}=equation(spec);
   const result={model:spec.model,y,x,weights:spec.weights};
+  if(Object.hasOwn(spec,'weights_transform')){
+    check(spec.weights!=='none'&&['row','original','binary'].includes(spec.weights_transform));
+    result.weights_transform=spec.weights_transform;
+  }
+  check((spec.weights==='csr')===Object.hasOwn(spec,'csr'));
+  if(spec.weights==='csr'){
+    const c=spec.csr;
+    check(object(c)&&Object.keys(c).length===3);
+    const {indptr,indices,data}=c;
+    check(Array.isArray(indptr)&&indptr.length>=2&&indptr.length<=2000001&&indptr[0]===0);
+    const n=indptr.length-1;
+    check(Array.isArray(indices)&&indices.length<=1000000&&Array.isArray(data)&&data.length===indices.length&&indptr[n]===data.length);
+    for(let i=0;i<n;i++){
+      check(Number.isSafeInteger(indptr[i+1])&&indptr[i+1]>=indptr[i]&&indptr[i+1]<=data.length);
+      for(let p=indptr[i];p<indptr[i+1];p++){
+        const j=indices[p];
+        check(Number.isSafeInteger(j)&&j>=0&&j<n&&j!==i&&(p===indptr[i]||indices[p-1]<j)&&Number.isFinite(data[p])&&data[p]>=0);
+      }
+    }
+    result.csr=structuredClone(c);
+  }
   if (!Object.hasOwn(spec,'options')) return result;
   check(object(spec.options));
   const o={};
   for (const [k,v] of Object.entries(spec.options)) {
     if (flags.has(k)) check(typeof v==='boolean');
+    else if ((k==='spat_impacts'||k==='BSK_list')&&Array.isArray(v)){
+      check(v.length>0&&new Set(v).size===v.length&&v.every(m=>choices[k].includes(m)&&!['none','all'].includes(m)));
+    }else if(k==='mtol')check(Number.isFinite(v)&&v>0);
+    else if(k==='observation_weights'){
+      check(spec.model==='wls');
+      if(Array.isArray(v))check(v.length>0&&v.length<=2000000&&v.every(n=>Number.isFinite(n)&&n>=0));
+      else {o[k]=field(v);continue;}
+    }else if(k==='legacy_state'){
+      check(spec.model==='panel_error_re_legacy'&&object(v)&&Object.keys(v).length===3);
+      check(Number.isFinite(v.lambda)&&Math.abs(v.lambda)<1&&Number.isFinite(v.phi)&&v.phi>=0&&v.phi<=10000);
+      list(v.eigenvectors,2,128,row=>check(Array.isArray(row)&&row.length===v.eigenvectors.length&&row.every(Number.isFinite)));
+    }else if(k==='options'){
+      check(spec.model==='nslx'&&object(v)&&Object.entries(v).every(([key,n])=>
+        ['eps','gtol','maxiter','c1','c2','xrtol'].includes(key)&&Number.isFinite(n)&&(key==='xrtol'?n>=0:n>0)));
+      check(v.maxiter==null||(Number.isInteger(v.maxiter)&&v.maxiter<=10000));
+      check((v.c1??1e-4)<(v.c2??0.9)&&(v.c2??0.9)<1);
+    }
     else if (Object.hasOwn(choices,k)) check(choices[k].includes(v));
     else if (Object.hasOwn(intervals,k)) check(Number.isInteger(v) && v>=intervals[k][0] && v<=intervals[k][1]);
     else if (k==='p_value' || k==='epsilon') check(Number.isFinite(v) && v>0 && v<1);
@@ -105,10 +143,10 @@ function saveRegression(config) {
     return fields.indexOf(s);
   });
   check(fields.length<=2048);
-  return {fields,options:{version:1,spec}};
+  return {fields,options:{version:2,spec}};
 }
 function restoreRegression({fields,options}) {
-  check(object(options)&&options.version===1&&Object.keys(options).length===2);
+  check(object(options)&&[1,2].includes(options.version)&&Object.keys(options).length===2);
   check(Array.isArray(fields)&&fields.length<=2048&&fields.every(name)&&new Set(fields).size===fields.length);
   const used=new Set();
   const config=normalize(options.spec,i=>{
@@ -117,6 +155,11 @@ function restoreRegression({fields,options}) {
     return fields[i];
   });
   check(used.size===fields.length);
+  const o=config.options;
+  if(options.version===1 && o?.regimes && !['ols','slx','sur','three_sls','sur_lag_iv','sur_error_gm','sur_error_ml'].includes(config.model)
+      && !['regime_mode','cols2regi','constant_regi','regime_err_sep','regime_lag_sep'].some(k=>Object.hasOwn(o,k))){
+    o.regime_mode='separate';
+  }
   return config;
 }
 function checkedRegression(fields,options) {

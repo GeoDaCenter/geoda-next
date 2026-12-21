@@ -178,7 +178,10 @@ impl CsrWeights {
         self.product(x, true)
     }
 
-    fn from_rows(rows: &[Vec<usize>], values: Option<&[Vec<f64>]>) -> Result<Self, String> {
+    pub(crate) fn from_rows(
+        rows: &[Vec<usize>],
+        values: Option<&[Vec<f64>]>,
+    ) -> Result<Self, String> {
         if let Some(weights) = values {
             if weights.len() != rows.len()
                 || rows.iter().zip(weights).any(|(r, v)| r.len() != v.len())
@@ -354,6 +357,13 @@ impl CsrWeights {
     /// Construct a nonnegative row-standardized regression graph. Zeros do
     /// not create links. Equal rows use the original binary mean arithmetic.
     pub fn regression_graph(self, ds: &crate::dataset::Dataset) -> Result<Weights, String> {
+        self.transformed(ds, "row")
+    }
+    pub(crate) fn transformed(
+        self,
+        ds: &crate::dataset::Dataset,
+        transform: &str,
+    ) -> Result<Weights, String> {
         if self.n != ds.keys.len() {
             return Err("Regression weights and data have different row counts".into());
         }
@@ -378,7 +388,14 @@ impl CsrWeights {
                 values[i].push(v);
             }
         }
-        graph.install(values)?;
+        match transform {
+            "row" => graph.install(values)?,
+            "original" => {
+                graph.numeric = Some(Box::new(Self::from_rows(&graph.neighbors, Some(&values))?))
+            }
+            "binary" => graph.numeric = Some(Box::new(Self::from_rows(&graph.neighbors, None)?)),
+            _ => return Err("Unknown regression weights transform".into()),
+        }
         super::request::validate(ds, &graph, false)?;
         Ok(graph)
     }

@@ -1,8 +1,8 @@
 # Simulating spatial regressions
 
 The native study CLI and WebAssembly study command run the same Rust
-generators and fitted estimators. These are programmatic analyses. They
-do not add windows to the regression dialog or modify the source dataset.
+generators and fitted estimators. Run them from **Simulation and diagnostics** in the regression dialog
+or use a study recipe. The source dataset stays unchanged.
 The dataset supplies the row order, geometry and any observed columns.
 
 ## Run a reproducible study
@@ -49,14 +49,14 @@ first, then any permitted alternative for `options.estimator`.
 | errproc | E | — |
 | ols | S + u | ols |
 | slx | S + G + u | slx |
-| sperror | S + E | error, gm_error |
+| sperror | S + E | error, gm_error, gm_error_het, gm_error_hom |
 | slxerror | S + G + E | sdem |
 | lag | A(ρ)(S + u) | lag, gm_lag |
 | spdurbin | A(ρ)(S + G + u) | sdm, gm_sdm |
-| lagerr | A(ρ)(S + E) | gm_combo |
+| lagerr | A(ρ)(S + E) | gm_combo, gm_combo_het, gm_combo_hom |
 | gns | A(ρ)(S + G + E) | gns |
 | mess | exp(−log(1 − ρ)W)(S + u) | — |
-| probit | 1 when S + u exceeds its sample mean, otherwise 0 | — |
+| probit | 1 when S + u exceeds its sample mean, otherwise 0 | probit |
 
 - Put the intercept first in `beta`. Supply one `gamma` per X column
   at each order, all first lags followed by all second lags and so on,
@@ -68,8 +68,11 @@ first, then any permitted alternative for `options.estimator`.
   `true_inv` solves by sparse factorization on reciprocal adjacency.
   MESS evaluates the exponential action using sparse products.
 - `ybin: true` applies the same strict sample-mean rule as probit.
-  Monte Carlo requires a continuous linear response, a nonempty design,
-  fresh innovations and SAR for any spatial error term.
+  Monte Carlo requires a nonempty design, fresh innovations and SAR for
+  any spatial error term. Use `family: "probit"` with homoskedastic normal
+  innovations for a binary experiment. The reported population target
+  centers the linear predictor at its design mean and divides by the shock
+  standard deviation. The sample threshold also varies across replications.
 - Use 2–10,000 `replications` within 10 million simulated rows.
   The design and variance multipliers stay fixed. Each draw is refitted
   through the selected regression engine. A failed fit stops the experiment
@@ -96,7 +99,11 @@ first, then any permitted alternative for `options.estimator`.
 - The default seed is 1. Choose an integer from 0 through 2⁵³ − 1.
   SplitMix64 reserves 2kn values for k design columns, n for variance
   multipliers and 2n per draw. Extending the replication count preserves
-  earlier draws. NumPy's default generator has a different sequence.
+  earlier draws. Choose `rng: "numpy"` for scalar-seeded PCG64 with a
+  continuous draw stream for design, variance and innovations. The tests
+  compare normal, Laplace, lognormal and Cauchy errors against NumPy
+  default_rng. The correlated design uses a conditional normal construction
+  and can differ from NumPy's multivariate SVD draws.
   [Live checks](../../tests/reference/regression_simulation.py) supply
   an independent Python implementation of the stream to spreg, and also
   compare observed-innovation cases. The Rust runtime requires no Python.

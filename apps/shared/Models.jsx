@@ -946,6 +946,10 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
   const [model, setModel] = useState(restored?.model??(reg ? 'ols' : kind));
   const [x, setX] = useState(restored?.x??saved?.fields??startX);
   const [y, setY] = useState(restored?.y??startY);
+  const [weightScale,setWeightScale]=useState(restored?.weights_transform??'');
+  const [observation,setObservation]=useState(opts.observation_weights??'');
+  const [advancedText,setAdvancedText]=useState(()=>JSON.stringify(Object.fromEntries(
+    ['mtol','moran','white_test','GM_BSK','options','model_family'].filter(k=>Object.hasOwn(opts,k)).map(k=>[k,opts[k]]))));
   const [weights, setWeights] = useState(restored?.weights??(data.hasWeights ? 'active' : 'none'));
   const [yend, setYend] = useState(opts.yend??[]);
   const [q, setQ] = useState(opts.q??[]);
@@ -987,9 +991,10 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
   const iterative = pooledGmm || (gmm && /_(hom|het)$/.test(model));
   const advanced = Object.hasOwn(advancedModels, model);
   const panel = model.startsWith('panel_');
-  const spatialPanel = pooledGmm || randomGmm || ['panel_lag_fe', 'panel_error_fe', 'panel_error_pool', 'panel_lag_re', 'panel_error_re'].includes(model);
+  const spatialPanel = pooledGmm || randomGmm || ['panel_lag_fe', 'panel_error_fe', 'panel_error_pool', 'panel_lag_re', 'panel_error_re','panel_error_re_legacy'].includes(model);
   const gmmRegimes=gmm || model==='gmm_error';
-  const [mixed,setMixed]=useState(!!opts.cols2regi || (gmmRegimes && opts.regime_err_sep===false));
+  const [mixed,setMixed]=useState(!!opts.cols2regi || opts.regime_mode==='joint' || opts.regime_err_sep===false || opts.regime_lag_sep===false ||
+    (!!opts.regimes && !opts.regime_mode && !['ols','slx'].includes(model) && opts.regime_err_sep!==true && opts.regime_lag_sep!==true));
   const [gmmWX,setGmmWX]=useState(gmmRegimes ? opts.slx_lags??0 : 0);
   const [a1,setA1]=useState(opts.A1??'default');
   const [softBound,setSoftBound]=useState(opts.hard_bound===false);
@@ -1039,9 +1044,11 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
   const [epsilon,setEpsilon]=useState(opts.epsilon??'');
   const [bsk,setBSK]=useState(opts.BSK_list==='all');
   const [numericVM,setNumericVM]=useState(opts.var_flag===0);
-  const offerML= ['lag','error','sdm','sdem'].includes(model) && !regimes;
+  const offerML= ['lag','error','sdm','sdem','panel_error_pool'].includes(model);
+  const offerTolerance=offerML||['panel_lag_fe','panel_error_fe','panel_lag_re','panel_error_re'].includes(model);
+  const scaleAllowed=!regimes && ['slx','ols','lag','error','sdm','sdem','tsls','gm_lag','gm_sdm'].includes(model);
   const classicExtras = ['ols','lag'].includes(model) && !regimes;
-  const linearCov = ['ols','slx'].includes(model) && !regimes;
+  const linearCov = ['ols','slx'].includes(model) && (!regimes||mixed);
   const needsGraph = (model==='probit' && (spatialTests||panelWX)) || (model==='sur' && spatialTests) || (advanced ? searching || skater || model.startsWith('sur_') || model==="gmm_error"  || spatialPanel || durbin || (panel && (spatialTests || panelWX || bsk)) : model !== 'tsls' || ak);
   const baseOptions = panel ? {...layout, ...(randomGmm && {full_weights:fullWeights}), ...(pooledGmm && {max_iter:Number(updates)})}
     : model === 'nslx' ? {coords,...(arc&&{distance_metric:'Arc'}), neighbors:Number(neighbors), transform, slx_vars:x.map(name => !unlagged.includes(name))}
@@ -1057,6 +1064,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
   } : undefined;
   const regimeOptions=regimes && (!advanced || gmmRegimes || jointDurbin || system) ? {
     regimes,
+    ...(!system&&!mixed&&!jointDurbin&&!['ols','slx'].includes(model)&&{regime_mode:'separate'}),
     ...(system && model==='sur_lag_iv' && localLag && {regime_lag_sep:true}),
     ...(!system && (mixed||jointDurbin) && {constant_regi:shared.includes('CONSTANT')?'one':'many',
       cols2regi:regimeTerms.map(v=>!shared.includes(v)),...(model==='ols' && {regime_err_sep:groupVariance})}),
@@ -1065,6 +1073,8 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
       ...(jointUpdates && {max_iter:Number(updates)})}),
   } : {};
   const options = {
+    ...(model==='wls' && {observation_weights:observation}),
+    ...(['wls','panel_pool'].includes(model)&&robust==='white'&&{robust}),
     ...(model==='skater_reg' && distance!=='euclidean' && {dissimilarity:distance}),
     ...(model==='skater_reg' && islands!=='reject' && {islands}),
     ...(system && systemTests && {nonspat_diag:true}),
@@ -1083,7 +1093,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
     ...(model==='gmm_error' && {estimator,add_wy:includeWy,yend,q}),
     ...baseOptions,...regimeOptions,
     ...(offerML && mlMethod && {method:mlMethod}),
-    ...(offerML && epsilon!=='' && {epsilon:Number(epsilon)}),
+    ...(offerTolerance && epsilon!=='' && {epsilon:Number(epsilon)}),
     ...(panel && bsk && {BSK_list:'all'}),
     ...(pooledGmm && step1c && {step1c:true}),
     ...(model==='nslx' && numericVM && {var_flag:0}),
@@ -1093,7 +1103,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
     ...(['ols','probit'].includes(model) && spatialTests && {spat_diag:true}),
     ...(panel && {time_effects:timeEffects,hausman,spat_diag:spatialTests}),
     ...((durbin || ((panel || model==='probit') && panelWX)) && {slx_lags:slxOrder, slx_vars:x.map(name => !unlagged.includes(name))}),
-    ...(canImpact && !regimes && (durbin || impacts !== 'none') && {spat_impacts:impacts}),
+    ...(canImpact && (!regimes || ((mixed||jointDurbin)&&!gmmRegimes)) && (durbin || impacts !== 'none') && {spat_impacts:impacts}),
   };
   const available = names.filter(name => name !== y && !x.includes(name));
   const fieldSelect = (id, title, value, set, fields, placeholder='Select field') => (
@@ -1109,7 +1119,34 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
     [error, setError] = useState('');
   const selection = useMemo(() => new Set(selected), [selected]);
   const rhs = useRef(null);
-  const config = reg ? { model, y, x, weights: needsGraph ? weights : 'none', ...(Object.keys(options).length ? {options} : {}) } : model==='ward' ? {model,x,k:+k,options:hierarchy} : { model, x, k: +k, seed: +seed,...(partition?{options:partition}:{}) };
+  // Keep the saved recipe exact, including omitted defaults, until that
+  // control changes. A model switch or reset starts with fresh settings.
+  const initialOptions=useRef({...options});
+  const [replay,setReplay]=useState(!!restored);
+  const activeOptions=replay?{...opts}:options;
+  if(replay){
+    for(const key of new Set([...Object.keys(initialOptions.current),...Object.keys(options)])){
+      if(!sameRecipe(initialOptions.current[key],options[key])){
+        if(Object.hasOwn(options,key))activeOptions[key]=options[key];
+        else delete activeOptions[key];
+      }
+    }
+  }
+  let optionError='';
+  if(reg){
+    try{
+      const extra=JSON.parse(advancedText);
+      const keys=['mtol','moran','white_test','GM_BSK','options','model_family'];
+      if(!extra||Array.isArray(extra)||typeof extra!=='object'||Object.keys(extra).some(k=>!keys.includes(k)))throw Error();
+      for(const k of keys)delete activeOptions[k];
+      Object.assign(activeOptions,extra);
+    }catch{optionError='Check the advanced settings JSON and allowed keys.'}
+  }
+  const graphChoice=needsGraph || (replay && restored.weights===weights)?weights:'none';
+  const config = reg ? { model, y, x, weights:graphChoice,
+    ...(graphChoice==='csr'&&{csr:restored?.csr}),
+    ...(scaleAllowed&&graphChoice!=='none'&&weightScale&&{weights_transform:weightScale}),
+    ...(Object.keys(activeOptions).length||replay&&restored.options?{options:activeOptions}:{}) } : model==='ward' ? {model,x,k:+k,options:hierarchy} : { model, x, k: +k, seed: +seed,...(partition?{options:partition}:{}) };
   useEffect(()=>{
     if(restored){
       if(!sameRecipe(config,restored))setError('Review the restored model and options before running.');
@@ -1138,6 +1175,8 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
   const changed = latest && JSON.stringify(latest.config) !== JSON.stringify(config);
   const [pickerKey,resetPicker]=useState(0);
   function resetInference(next) {
+    setReplay(false);setWeightScale('');setObservation('');setAdvancedText('{}');
+    if(weights==='csr')setWeights('queen');
     setMLMethod('');setEpsilon('');setNumericVM(false);setBSK(false);
     setSystemVM(false);setSystemTests(false);setLocalLag(false);
     setStep1c(false);setExactIV(false);setOptim('newton');setArc(false);setDistance('euclidean');setIslands('reject');
@@ -1210,10 +1249,12 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
     setBusy(true);
     setError('');
     try {
+      if(optionError)throw new Error(optionError);
+      const snapshot=reg?saveRegression(config):null;
       const result = orderClusters(await run(config),order);
       setLatest({ result, config });
       if(reg && record){
-        const snapshot=saveRegression(config);
+
         record(snapshot.fields,snapshot.options,{model:config.model,n:result.n});
       }
       if (rhs.current) rhs.current.scrollTop = 0;
@@ -1318,7 +1359,13 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
                 <>
                   {(!advanced || model==='gmm_error' || system || jointDurbin) && <details open={!!regimes || undefined}>
                     <summary>Regimes{regimes && ' · ' + regimes}</summary>
-                    {fieldSelect('regimes', 'Regime field', regimes, setRegimes, data.fields ?? names, 'Single equation')}
+                    {fieldSelect('regimes', 'Regime field', regimes, value=>{
+                      setRegimes(value);
+                      if(!system){
+                        setMixed(!!value&&!['ols','slx'].includes(model));
+                        if(iv){setAdjustVariance(!!value&&!spatialIV);setRobust(value&&spatialIV?'white':'');}
+                      }
+                    }, data.fields ?? names, 'Single equation')}
                     {regimes && model==='sur_lag_iv' && <label className="md-flag"><input type="checkbox" checked={localLag} onChange={e=>setLocalLag(e.target.checked)}/>Separate ρ by regime</label>}
                     {regimes && (gmmRegimes || iv || jointDurbin || ['ols','lag','error','slx'].includes(model)) && <>
                       <label className="md-flag"><input id="model-mixed" type="checkbox" disabled={jointDurbin} checked={mixed||jointDurbin} onChange={e=>setMixed(e.target.checked)}/>Joint fit with shared parameters</label>
@@ -1410,7 +1457,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
                     onClick={()=>setInferenceOpen(!inferenceOpen)}>
                     {inferenceOpen?'Hide':'Show'} {model==='ols'?'inference options':'spatial impacts'}
                   </button>}
-                  {linearCov && (!classicExtras || inferenceOpen) && <label className="md-flag">
+                  {linearCov && !regimes && (!classicExtras || inferenceOpen) && <label className="md-flag">
                     <input type="checkbox" checked={vif} onChange={e=>setVif(e.target.checked)}/>Variance inflation factors
                   </label>}
                   {iv && !robust && !regimes && <label className="md-flag">
@@ -1511,8 +1558,9 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
                       {[1,2,3,4,5,6,7,8].map(i => <option key={i}>{i}</option>)}
                     </select>
                   </label>}
-                  {canImpact && !regimes && (!classicExtras || inferenceOpen) && <label>Spatial impacts
-                    <select id="model-impacts" value={impacts} onChange={e=>setImpacts(e.target.value)}>
+                  {canImpact && (!regimes||((mixed||jointDurbin)&&!gmmRegimes)) && (!classicExtras || inferenceOpen) && <label>Spatial impacts
+                    <select id="model-impacts" value={String(impacts)} onChange={e=>setImpacts(e.target.value)}>
+                      {Array.isArray(impacts)&&<option value={String(impacts)}>{impacts.join(', ')}</option>}
                       {['none','simple','full','power','all'].map(m=><option key={m}>{m}</option>)}
                     </select>
                   </label>}
@@ -1541,11 +1589,11 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
                     <input type="checkbox" checked={lagQ} onChange={e => setLagQ(e.target.checked)}/>
                     Also lag excluded instruments
                   </label>}
-                  {offerML && <details open={!!(mlMethod||epsilon)}><summary>ML solver</summary>
-                    <label>Method<select id="model-ml-method" value={mlMethod} onChange={e=>setMLMethod(e.target.value)}>
+                  {offerTolerance && <details open={!!(mlMethod||epsilon)}><summary>ML solver</summary>
+                    {offerML && <label>Method<select id="model-ml-method" value={mlMethod} onChange={e=>setMLMethod(e.target.value)}>
                       <option value="">Automatic</option><option value="LU">Exact sparse LU</option>
                       {data.keys.length<=512 && <><option>FULL</option><option>ORD</option></>}
-                    </select></label>
+                    </select></label>}
                     <label>Absolute tolerance<input id="model-epsilon" type="number" step="any" min="0" max="1" placeholder="Automatic" value={epsilon} onChange={e=>setEpsilon(e.target.value)}/></label>
                   </details>}
                   {model==='nslx' && <label className="md-flag"><input type="checkbox" checked={numericVM} onChange={e=>setNumericVM(e.target.checked)}/>BFGS inverse Hessian</label>}
@@ -1554,6 +1602,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
                   {needsGraph && <label>
                     Weights File
                     <select id="model-weights" value={weights} onChange={(e) => setWeights(e.target.value)}>
+                      {restored?.csr&&<option value="csr">Saved matrix (CSR)</option>}
                       {Object.entries(choices)
                         .filter(
                           ([w]) => (w !== 'active' || data.hasWeights) && (w !== 'none' || model === 'ols')
@@ -1565,6 +1614,22 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
                         ))}
                     </select>
                   </label>}
+                  {model==='wls' && (Array.isArray(observation)?<p>Saved observation weights ({observation.length})</p>:
+                    <label>Observation weights{fieldSelect('observation-weights','Observation weights',observation,setObservation,names)}</label>)}
+                  {['panel_pool','wls'].includes(model)&&<label className="md-flag"><input type="checkbox" checked={robust==='white'} onChange={e=>setRobust(e.target.checked?'white':'')}/>White standard errors</label>}
+                  {scaleAllowed&&needsGraph&&weights!=='none'&&<label>Weight scale
+                    <select value={weightScale} onChange={e=>setWeightScale(e.target.value)}>
+                      <option value="">Row-standardized</option>
+                      <option value="row">Row-standardized (explicit)</option>
+                      <option value="original">Original values</option>
+                      <option value="binary">Binary</option>
+                    </select></label>}
+                  <details><summary>Advanced settings</summary>
+                    <label>JSON for mtol, moran, white_test, GM_BSK, options or model_family
+                      <textarea aria-label="Advanced settings JSON" value={advancedText} onChange={e=>setAdvancedText(e.target.value)}/>
+                    </label>
+                  </details>
+                  {model==='panel_error_re_legacy'&&<p>{activeOptions.legacy_state?'Using the archived optimizer and eigenbasis.':'Legacy spectral fit. Optimizer and eigenbasis may differ from older software.'}</p>}
                   <RegressionTools config={config} run={run} hasWeights={data.hasWeights}/>
                   <p>
                     {panel ? (wide ? 'Wide data with one row per unit.' : 'Balanced long data with one row per unit and period.') +
@@ -1577,7 +1642,7 @@ export function Models({ view, record, initialFit, kind, data, onSpatial, select
                       : requiredIV ? 'Choose at least one endogenous variable and at least as many excluded instruments.'
                       : spatialIV ? 'The spatial lag of the outcome and instruments from lagged covariates are added automatically. Additional variables are optional.'
                       : gmm ? 'Estimate spatially correlated errors with GMM. Row-standardized weights are required.'
-                      : 'Maximum likelihood · Symmetric weights with no isolates required.'}
+                      : 'Maximum likelihood · Use FULL for directed weights with no isolates.'}
                   </p>
                 </>
               ) : (

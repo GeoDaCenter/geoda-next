@@ -12,7 +12,7 @@ mod systems;
 pub(super) fn supports(name: &str) -> bool {
     matches!(
         name,
-        "gmm_error" | "probit" | "nslx" | "panel_pool" | "panel_fe" | "panel_re"
+        "wls" | "gmm_error" | "probit" | "nslx" | "panel_pool" | "panel_fe" | "panel_re"
     ) || panel::is_spatial(name)
         || systems::supports(name)
         || search::supports(name)
@@ -34,6 +34,12 @@ pub(super) fn run(
     let obj = options
         .as_object_mut()
         .ok_or("Regression options must be an object")?;
+    if model == "wls" {
+        if w.is_some() {
+            return Err("WLS uses observation_weights, not spatial weights".into());
+        }
+        return wls(ds, y, x, options);
+    }
     if search::supports(model) {
         return search::fit(
             ds,
@@ -82,6 +88,39 @@ pub(super) fn run(
     if let Some(group) = obj.remove("regimes") {
         if supports(model) {
             return Err("Choose a cross-sectional linear model for separate regimes".into());
+        }
+        // New studies follow the spreg defaults. Saved separate fits explicitly
+        // opt into the historical mode, including their covariance defaults.
+        let mode = obj.remove("regime_mode");
+        let specified = [
+            "cols2regi",
+            "constant_regi",
+            "regime_err_sep",
+            "regime_lag_sep",
+        ]
+        .iter()
+        .any(|k| obj.contains_key(*k));
+        let joint = match mode.as_ref().and_then(Value::as_str) {
+            Some("separate") if !specified => false,
+            Some("joint")
+                if !["regime_err_sep", "regime_lag_sep"]
+                    .iter()
+                    .any(|k| obj.get(*k) == Some(&Value::Bool(true))) =>
+            {
+                true
+            }
+            None if mode.is_none() => {
+                !matches!(model, "ols" | "slx") || obj.get("robust").is_some_and(|v| v == "hac")
+            }
+            _ => return Err("Invalid or conflicting regime mode".into()),
+        };
+        if joint && !specified {
+            let key = if matches!(model, "lag" | "sdm") {
+                "regime_lag_sep"
+            } else {
+                "regime_err_sep"
+            };
+            obj.insert(key.into(), json!(false));
         }
         return regimes::run(
             ds,
@@ -314,7 +353,7 @@ fn regression_graph_boundaries() {
         neighbors,
     };
     let spec = Spec::parse(
-        json!({"model":"lag","y":"y","x":["a","b"],"weights":"active","options":{"regimes":"g"}}),
+        json!({"model":"lag","y":"y","x":["a","b"],"weights":"active","options":{"regimes":"g","regime_mode":"separate"}}),
     )
     .unwrap();
     assert!(spec
@@ -423,4 +462,67 @@ pub(super) fn contrasts(
         result.push(test(&id, &format!("Chow ({label})"), d.len(), stat));
     }
     Ok(json!(result))
+}
+
+// Observation weights are unrelated to the spatial graph. Fit in whitened
+// coordinates, then return fitted values and residuals in the response units.
+fn wls(ds: &Dataset, y: &str, x: &[String], options: Value) -> Result<Value, String> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Options {
+        observation_weights: Value,
+        sig2n_k: Option<bool>,
+        robust: Option<Robust>,
+    }
+    let opts: Options = serde_json::from_value(options).map_err(|e| e.to_string())?;
+    let d = request::prepare(
+        ds,
+        &Request {
+            weights: None,
+            model: Model::Ols,
+            y,
+            x,
+        },
+    )?;
+    let weights: Vec<f64> = if let Some(field) = opts.observation_weights.as_str() {
+        request::column(ds, field)?
+    } else {
+        serde_json::from_value(opts.observation_weights).map_err(|e| e.to_string())?
+    };
+    if weights.len() != d.n
+        || weights.iter().any(|v| !v.is_finite() || *v < 0.)
+        || weights.iter().filter(|v| **v > 0.).count() <= d.k
+    {
+        return Err("Expected nonnegative observation weights and sufficient positive rows".into());
+    }
+    let whiten = |v: &[f64]| {
+        v.iter()
+            .zip(&weights)
+            .map(|(x, w)| x * w.sqrt())
+            .collect::<Vec<_>>()
+    };
+    let z: Matrix = d.design.iter().map(|v| whiten(v)).collect();
+    let LeastSquares { beta, inverse } = least_squares(&z, &whiten(&d.outcome))?;
+    let pred = linear(&d.design, &beta);
+    let u = minus(&d.outcome, 1., &pred);
+    let e = whiten(&u);
+    let df = d.n - d.k;
+    let adjust = opts.sig2n_k.unwrap_or(true);
+    let sse = dot(&e, &e);
+    let sigma = sse / if adjust { df } else { d.n } as f64;
+    let vm = match opts.robust {
+        None => scaled(inverse, sigma),
+        Some(Robust::White) => {
+            inference::sandwich(inference::influence_columns(&z, &inverse), &e, None, adjust)?
+        }
+        _ => return Err("WLS supports classic or White covariance".into()),
+    };
+    let mut out = inference_result(&beta, &vm, Some(df))?;
+    let mut names = vec!["CONSTANT".to_owned()];
+    names.extend_from_slice(x);
+    let more = json!({"model":"wls","x":x,"y":y,"names":names,"vm_names":names,"n":d.n,"df":df,"sigma2":sigma,"sse":sse,"fitted":pred,"residuals":u,"pred_error":u,"links":0,"diagnostics":[],"solver":{"method":"Weighted QR","sig2n_k":adjust,"robust":opts.robust}});
+    out.as_object_mut()
+        .unwrap()
+        .extend(more.as_object().unwrap().clone());
+    Ok(out)
 }

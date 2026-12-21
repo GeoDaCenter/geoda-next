@@ -97,12 +97,6 @@ pub(super) fn run(
     if !mixed && matches!(model, "sdm" | "sdem" | "gm_sdm") {
         return Err("Select joint regimes for a Durbin model".into());
     }
-    if !mixed
-        && matches!(model, "ols" | "lag" | "error")
-        && !opts.as_object().is_some_and(|o| o.is_empty())
-    {
-        return Err("Only the regimes field is supported for this estimator".into());
-    }
     if y == field || x.iter().any(|v| v == field) {
         return Err("Exclude the regime field from the response and predictors".into());
     }
@@ -311,6 +305,13 @@ pub(super) fn run(
             json!({"label":key,"n":rows.len(),"df":r["df"],"links":group_links,"solver":r["solver"],
             "instruments":r["instruments"],"diagnostics":r["diagnostics"],"sigma2":r["sigma2"]}),
         );
+        if r.get("impacts").is_some() {
+            let group = summaries.last_mut().unwrap();
+            group["impacts"] = r["impacts"].clone();
+            if let Some(methods) = r.get("impacts_by_method") {
+                group["impacts_by_method"] = methods.clone();
+            }
+        }
         for name in ["fitted", "residuals", "pred_error", "predy", "e_filtered"] {
             if let Some(values) = r[name].as_array() {
                 if values.len() != rows.len() {
@@ -410,8 +411,26 @@ fn shared(
     } else {
         None
     };
+    let control = if model != "ols" {
+        Controls::parse(o)?
+    } else {
+        Controls::default()
+    };
+    let impacts = o.remove("spat_impacts");
+    let mtol = o
+        .remove("mtol")
+        .map(|v| v.as_f64().ok_or("Invalid multiplier tolerance"))
+        .transpose()?;
+    let inference = if model == "ols" {
+        Some(LinearOptions::parse(o)?)
+    } else {
+        None
+    };
     let args: Shared = serde_json::from_value(options).map_err(|e| e.to_string())?;
     let lag = model == "lag";
+    if (!lag && impacts.is_some()) || mtol.is_some() && impacts.is_none() {
+        return Err("Impacts require a lag model".into());
+    }
     if !matches!(model, "lag" | "ols" | "error")
         || args.regime_lag_sep.is_some() && !lag
         || args.regime_err_sep.is_some() && lag
@@ -460,7 +479,14 @@ fn shared(
         if slx.is_some() {
             return Err("Joint Durbin requires one spatial parameter".into());
         }
-        return run(ds, w, model, y, x, field, &json!({}));
+        let mut separate = opts.clone();
+        separate.as_object_mut().unwrap().retain(|k, _| {
+            !matches!(
+                k.as_str(),
+                "cols2regi" | "constant_regi" | "regime_lag_sep" | "regime_err_sep"
+            )
+        });
+        return run(ds, w, model, y, x, field, &separate);
     }
 
     let n = d.n;
@@ -509,7 +535,8 @@ fn shared(
     let (beta, vm, fit, resid, sigma) = if model == "ols" {
         let mut design = cols.clone();
         let mut response = d.outcome.clone();
-        if sep {
+        let inference = inference.as_ref().unwrap();
+        if sep && inference.robust.is_none() {
             let first = least_squares(&cols, &response)?;
             let u = minus(&response, 1., &linear(&cols, &first.beta));
             for (_, rows) in groups {
@@ -519,7 +546,13 @@ fn shared(
                             .into(),
                     );
                 }
-                let sd = (rows.iter().map(|&i| u[i] * u[i]).sum::<f64>() / (rows.len() - k) as f64)
+                let sd = (rows.iter().map(|&i| u[i] * u[i]).sum::<f64>()
+                    / (rows.len()
+                        - if inference.adjust.unwrap_or(true) {
+                            k
+                        } else {
+                            0
+                        }) as f64)
                     .sqrt();
                 if !(sd > 0.) {
                     return Err("No within-regime variance".into());
@@ -536,8 +569,14 @@ fn shared(
         let f = linear(&cols, &ls.beta);
         let u = minus(&d.outcome, 1., &f);
         let e = minus(&response, 1., &linear(&design, &ls.beta));
-        let sig = dot(&e, &e) / (n - k) as f64;
-        (ls.beta, scaled(ls.inverse, sig), f, u, sig)
+        let sig = dot(&e, &e)
+            / if inference.adjust.unwrap_or(true) {
+                n - k
+            } else {
+                n
+            } as f64;
+        let vm = inference.covariance(ds, &design, &e, ls.inverse, sig)?;
+        (ls.beta, vm, f, u, sig)
     } else {
         let w = w.ok_or("Missing spatial weights")?;
         // Reparameterize the first group dummy as a global intercept for QR.
@@ -556,7 +595,7 @@ fn shared(
                 &d.design.iter().map(|v| w.lag_vector(v)).collect(),
             )))
         };
-        let s = spatial_design(&z, &d.outcome, w, lag, None, wx.clone())?;
+        let s = spatial_solver(&z, &d.outcome, w, lag, None, wx.clone(), control)?;
         let theta = s.fit.beta[k];
         let mut map = vec![vec![0.; k + 1]; k + 1];
         for (i, row) in map.iter_mut().enumerate() {
@@ -621,6 +660,33 @@ fn shared(
         &(0..groups.len()).map(|i| i * kr).collect::<Vec<_>>(),
         &names[..kr],
     )?;
+    if let Some(o) = inference {
+        o.diagnostics(&mut result, &d.outcome, &cols, &beta, &resid, &fit, w)?;
+    }
+    if let Some(method) = impacts {
+        let selected: Vec<bool> = serde_json::from_value(
+            opts.get("slx_vars")
+                .cloned()
+                .unwrap_or(json!(vec![true; x.len()])),
+        )
+        .map_err(|e| e.to_string())?;
+        let order = opts["slx_lags"]
+            .as_u64()
+            .unwrap_or(u64::from(slx.is_some())) as usize;
+        grouped_impacts(
+            &mut result,
+            w.unwrap(),
+            &beta,
+            &names,
+            groups,
+            x,
+            &terms,
+            &selected,
+            order,
+            method,
+            mtol,
+        )?;
+    }
     Ok(result)
 }
 
@@ -635,6 +701,14 @@ fn joint_iv(
 ) -> Result<Value, String> {
     let lag = model != "tsls";
     let o = options.as_object_mut().unwrap();
+    let impacts = if lag { o.remove("spat_impacts") } else { None };
+    let mtol = if impacts.is_some() {
+        o.remove("mtol")
+            .map(|v| v.as_f64().ok_or("Invalid multiplier tolerance"))
+            .transpose()?
+    } else {
+        None
+    };
     o.entry("sig2n_k").or_insert(json!(!lag));
     if lag {
         o.entry("robust").or_insert(json!("white"));
@@ -644,6 +718,7 @@ fn joint_iv(
     }
     let opts: IvOptions = serde_json::from_value(options).map_err(|e| e.to_string())?;
     if opts.dwh
+        || (!lag && opts.hard_bound.is_some())
         || (opts.robust == Some(Robust::Hac)) != opts.kernel.is_some()
         || opts.spat_diag && opts.kernel.is_some()
     {
@@ -657,6 +732,8 @@ fn joint_iv(
         x,
         &opts,
     )?;
+    let groups = spec.groups;
+    let terms = d.names.clone();
     let layout = gmm::joint::Layout::new(spec, &mut d, opts.yend.len(), lag)?;
     let projected = layout.project(&d.z);
     let LeastSquares { beta, inverse } = least_squares(&projected, &d.outcome)?;
@@ -687,7 +764,12 @@ fn joint_iv(
         scaled(inverse.clone(), sigma)
     };
     let mut result = inference_result(&beta, &vm, None)?;
-    let fit = if lag {
+    let unstable = lag && beta[k - 1].abs() >= 1. && opts.hard_bound == Some(false);
+    let fit = if unstable {
+        d.warnings
+            .push("Spatial lag outside bounds. Reduced predictions unavailable".into());
+        vec![0.; n]
+    } else if lag {
         extensions::reduced(
             w.unwrap(),
             linear(&d.z[..k - 1], &beta[..k - 1]),
@@ -706,7 +788,27 @@ fn joint_iv(
         .unwrap()
         .extend(more.as_object().unwrap().clone());
     layout.finish(&mut result, &beta, &vm, &d.names)?;
-    if lag {
+    if let Some(method) = impacts {
+        let selected = opts.slx_vars.clone().unwrap_or_else(|| vec![true; x.len()]);
+        grouped_impacts(
+            &mut result,
+            w.unwrap(),
+            &beta,
+            &d.names,
+            groups,
+            x,
+            &terms,
+            &selected,
+            opts.slx_lags
+                .unwrap_or(usize::from(opts.slx_vars.is_some())),
+            method,
+            mtol,
+        )?;
+    }
+    if unstable {
+        result["pr2_e"] = Value::Null;
+        result["pred_error"] = json!(vec![0.; n]);
+    } else if lag {
         result["pr2_e"] = json!(extensions::pseudo_r2(&d.outcome, &fit)?);
     }
     if opts.spat_diag {
@@ -745,4 +847,198 @@ pub(super) fn partition(ds: &Dataset, field: &str) -> Result<Vec<(String, Vec<us
         groups.sort_by_key(|(s, _)| s.parse::<i64>().unwrap());
     }
     Ok(groups)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LinearOptions {
+    #[serde(rename = "sig2n_k")]
+    adjust: Option<bool>,
+    robust: Option<Robust>,
+    kernel: Option<Kernel>,
+    spat_diag: Option<bool>,
+    moran: Option<bool>,
+    nonspat_diag: Option<bool>,
+    white_test: Option<bool>,
+}
+impl LinearOptions {
+    fn parse(o: &mut serde_json::Map<String, Value>) -> Result<Self, String> {
+        let mut m = serde_json::Map::new();
+        for key in [
+            "sig2n_k",
+            "robust",
+            "kernel",
+            "spat_diag",
+            "moran",
+            "nonspat_diag",
+            "white_test",
+        ] {
+            if let Some(v) = o.remove(key) {
+                m.insert(key.into(), v);
+            }
+        }
+        let args: Self = serde_json::from_value(Value::Object(m)).map_err(|e| e.to_string())?;
+        if args.robust == Some(Robust::Ogmm)
+            || (args.robust == Some(Robust::Hac)) != args.kernel.is_some()
+        {
+            return Err("Use White or HAC with its kernel for regime OLS".into());
+        }
+        Ok(args)
+    }
+    fn covariance(
+        &self,
+        ds: &Dataset,
+        z: &Matrix,
+        e: &[f64],
+        inv: Matrix,
+        sig: f64,
+    ) -> Result<Matrix, String> {
+        if self.robust.is_some() {
+            inference::sandwich(
+                inference::influence_columns(z, &inv),
+                e,
+                self.kernel.as_ref().map(|k| (ds, k)),
+                self.adjust.unwrap_or(true),
+            )
+        } else {
+            Ok(scaled(inv, sig))
+        }
+    }
+    fn diagnostics(
+        &self,
+        r: &mut Value,
+        y: &[f64],
+        cols: &Matrix,
+        beta: &[f64],
+        u: &[f64],
+        fit: &[f64],
+        w: Option<&Weights>,
+    ) -> Result<(), String> {
+        let out = r["diagnostics"].as_array_mut().unwrap();
+        let spatial = self.spat_diag.unwrap_or(false);
+        let moran = self.moran.unwrap_or(false);
+        if spatial || moran {
+            let f = Fit {
+                beta: beta.to_vec(),
+                residual: u.to_vec(),
+                sse: dot(u, u),
+                diag: vec![],
+                basis: gmm::joint::orthonormal(cols)?,
+            };
+            let mut tests = vec![];
+            dependence_moments(
+                w.ok_or("Spatial diagnostics require weights")?,
+                y,
+                &f,
+                fit,
+                &mut tests,
+                true,
+            );
+            out.extend(
+                tests
+                    .into_iter()
+                    .filter(|v| if v["id"] == "moran" { moran } else { spatial }),
+            );
+        }
+        if self.nonspat_diag.unwrap_or(false) || self.white_test.unwrap_or(false) {
+            // Group indicators span the intercept. Squaring a dummy leaves it unchanged.
+            let n = u.len() as f64;
+            let var = dot(u, u) / n;
+            let g: Vec<_> = u.iter().map(|v| v * v / var - 1.).collect();
+            let total = dot(&g, &g);
+            let mut z: Matrix = cols
+                .iter()
+                .map(|c| c.iter().map(|x| x * x).collect())
+                .collect();
+            if total > 0. && self.nonspat_diag.unwrap_or(false) {
+                let b = least_squares(&z, &g)?;
+                let ss = dot(&g, &linear(&z, &b.beta)).max(0.);
+                out.push(test("bp", "Breusch-Pagan test", z.len() - 1, ss / 2.));
+                out.push(test(
+                    "kb",
+                    "Koenker-Bassett test",
+                    z.len() - 1,
+                    n * ss / total,
+                ));
+            }
+            if total > 0. && self.white_test.unwrap_or(false) {
+                if cols.len() > 32 || u.len().saturating_mul(cols.len().pow(4)) > 200_000_000 {
+                    return Err("White auxiliary design too large".into());
+                }
+                z = cols.clone();
+                for (i, c) in cols.iter().enumerate() {
+                    for d in &cols[i..] {
+                        let col: Vec<_> = c.iter().zip(d).map(|(x, y)| x * y).collect();
+                        if col.iter().any(|&x| x != 0.) && !z.contains(&col) {
+                            z.push(col);
+                        }
+                    }
+                }
+                if let Ok(b) = least_squares(&z, &g) {
+                    out.push(test(
+                        "white",
+                        "White test",
+                        z.len() - 1,
+                        n * dot(&g, &linear(&z, &b.beta)) / total,
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+// One shared rho means one spatial multiplier, applied to each region's slopes.
+fn grouped_impacts(
+    result: &mut Value,
+    w: &Weights,
+    beta: &[f64],
+    names: &[String],
+    groups: &[(String, Vec<usize>)],
+    x: &[String],
+    terms: &[String],
+    mask: &[bool],
+    order: usize,
+    method: Value,
+    tol: Option<f64>,
+) -> Result<(), String> {
+    let mut predictors = vec![];
+    let mut slopes = vec![];
+    let count = mask.iter().filter(|&&v| v).count();
+    for lag in 0..=order {
+        let start = if lag == 0 {
+            1
+        } else {
+            1 + x.len() + (lag - 1) * count
+        };
+        let len = if lag == 0 { x.len() } else { count };
+        for (label, _) in groups {
+            if lag == 0 {
+                predictors.extend(x.iter().map(|s| format!("{label}_{s}")));
+            }
+            for s in terms
+                .get(start..start + len)
+                .ok_or("Missing regime slopes")?
+            {
+                let local = format!("{label}_{s}");
+                let global = format!("_Global_{s}");
+                let pos = names
+                    .iter()
+                    .position(|n| n == &local || n == &global)
+                    .ok_or_else(|| format!("Missing slope {local}"))?;
+                slopes.push(beta[pos]);
+            }
+        }
+    }
+    durbin::attach(
+        result,
+        w,
+        *beta.last().unwrap(),
+        &slopes,
+        &predictors,
+        &mask.repeat(groups.len()),
+        order,
+        method,
+        tol,
+    )
 }

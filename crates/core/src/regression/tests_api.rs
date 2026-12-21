@@ -338,6 +338,35 @@ pub fn post_estimation(
     opts: &Value,
 ) -> Result<Value, String> {
     match model {
+        "ak_test" => {
+            #[derive(Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct Inputs {
+                z: Matrix,
+                residuals: Vec<f64>,
+                inverse: Matrix,
+            }
+            let v: Inputs = serde_json::from_value(opts.clone()).map_err(|e| e.to_string())?;
+            ak_test(
+                ds,
+                w.ok_or("AK requires weights")?,
+                &v.z,
+                &v.residuals,
+                &v.inverse,
+            )
+        }
+        "wald_test" => {
+            #[derive(Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct Inputs {
+                beta: Vec<f64>,
+                vm: Matrix,
+                r: Matrix,
+                q: Vec<f64>,
+            }
+            let v: Inputs = serde_json::from_value(opts.clone()).map_err(|e| e.to_string())?;
+            wald_test(&v.beta, &v.vm, &v.r, &v.q)
+        }
         "i_multipliers" => {
             let w = w.ok_or("Provide weights")?;
             request::validate(ds, w, false)?;
@@ -380,10 +409,22 @@ pub fn post_estimation(
                 .as_object_mut()
                 .ok_or("Invalid diagnostics")?
                 .remove("tests");
-            let mut output =
-                advanced::diagnostics::linear_fit(ds, w, "ols", y.ok_or("Choose Y")?, x, &options)?
-                    ["diagnostics"]
-                    .take();
+            let method = options
+                .as_object_mut()
+                .unwrap()
+                .remove("estimator")
+                .unwrap_or(json!("ols"));
+            let method = method.as_str().ok_or("Invalid diagnostic estimator")?;
+            let y = y.ok_or("Choose Y")?;
+            let mut fit = if method == "ols" && options.get("regimes").is_none() {
+                advanced::diagnostics::linear_fit(ds, w, "ols", y, x, &options)?
+            } else {
+                fit_with_options(ds, w, method, y, x, &options)?
+            };
+            let mut output = fit["diagnostics"].take();
+            if !output.is_array() {
+                return Err("No diagnostics for this estimator".into());
+            }
             if let Some(list) = ids {
                 let names: Vec<String> = serde_json::from_value(list).map_err(|e| e.to_string())?;
                 let rows = output.as_array_mut().ok_or("Missing diagnostics")?;

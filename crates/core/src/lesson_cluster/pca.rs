@@ -22,7 +22,7 @@ fn rotate_cols(a: &mut Matrix, i: usize, j: usize, c: f64, s: f64) {
 
 // SVD rotates the data directly, avoiding the condition number penalty
 // of X'X. Eigen diagonalizes the symmetric covariance matrix by similarity.
-pub(super) fn jacobi(a: &mut Matrix, eigen: bool) -> Result<Matrix, String> {
+pub(crate) fn jacobi(a: &mut Matrix, eigen: bool) -> Result<Matrix, String> {
     let p = a.len();
     let mut basis = vec![vec![0.; p]; p];
     for (i, col) in basis.iter_mut().enumerate() {

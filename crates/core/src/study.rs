@@ -19,6 +19,7 @@ pub struct Spec {
     y: Option<String>,
     weights: Option<String>,
     csr: Option<GraphInput>,
+    weights_transform: Option<String>,
     span: Option<f64>,
     delta: Option<f64>,
     iterations: Option<usize>,
@@ -47,7 +48,15 @@ impl GraphInput {
 }
 
 fn post_estimation(model: &str) -> bool {
-    matches!(model, "i_multipliers" | "likelihood_ratio" | "diagnostics" | "spmultiplier")
+    matches!(
+        model,
+        "i_multipliers"
+            | "likelihood_ratio"
+            | "diagnostics"
+            | "spmultiplier"
+            | "ak_test"
+            | "wald_test"
+    )
 }
 
 fn regression_command(model: &str) -> bool {
@@ -63,16 +72,13 @@ impl Spec {
     }
 
     pub fn parse(mut v: Value) -> Result<Self, String> {
-        // Four retired names have verified modern equivalents. The old
-        // RE error eigenvector estimator does not share that equivalence.
+        // The retired RE error class uses its own spectral estimator.
         let alias = match v["model"].as_str() {
             Some("Panel_FE_Lag") => Some("panel_lag_fe"),
             Some("Panel_FE_Error") => Some("panel_error_fe"),
             Some("Panel_RE_Lag") => Some("panel_lag_re"),
             Some("GM_KKP") => Some("panel_gm_error_re"),
-            Some("Panel_RE_Error") => {
-                return Err("Retired Panel_RE_Error differs numerically. Select panel_error_re explicitly for ML_ErrorRE".into())
-            }
+            Some("Panel_RE_Error") => Some("panel_error_re_legacy"),
             _ => None,
         };
         if let Some(name) = alias {
@@ -91,7 +97,7 @@ impl Spec {
             if let Some(key) = v.as_object().unwrap().keys().find(|k| {
                 !matches!(
                     k.as_str(),
-                    "model" | "x" | "y" | "weights" | "options" | "csr"
+                    "model" | "x" | "y" | "weights" | "options" | "csr" | "weights_transform"
                 )
             }) {
                 return Err(format!(
@@ -198,6 +204,34 @@ impl Spec {
             ),
             m if regression_command(m) => {
                 let w;
+                let transform = self.weights_transform.as_deref().unwrap_or("row");
+                if self.weights_transform.is_some()
+                    && (!matches!(transform, "row" | "binary" | "original")
+                        || matches!(self.weights.as_deref(), None | Some("none"))
+                        || model == "skater_reg"
+                        || self.raw_multipliers())
+                {
+                    return Err("Check the regression weights transform".into());
+                }
+                if transform != "row"
+                    && (!matches!(
+                        model,
+                        "slx"
+                            | "ols"
+                            | "lag"
+                            | "error"
+                            | "sdm"
+                            | "sdem"
+                            | "tsls"
+                            | "gm_lag"
+                            | "gm_sdm"
+                    ) || self.options.get("regimes").is_some())
+                {
+                    return Err(
+                        "Original and binary scale require cross-sectional models without regimes"
+                            .into(),
+                    );
+                }
                 let weights = match self.weights.as_deref().unwrap_or("none") {
                     "none" => None,
                     "csr" => {
@@ -216,7 +250,7 @@ impl Spec {
                         w = if model == "skater_reg" {
                             csr.skater_graph(ds)?
                         } else {
-                            csr.regression_graph(ds)?
+                            csr.transformed(ds, transform)?
                         };
                         Some(&w)
                     }
@@ -233,6 +267,18 @@ impl Spec {
                         Some(&w)
                     }
                     _ => return Err("Unknown weights".into()),
+                };
+                let binary;
+                let weights = if transform != "row" && weights.is_some_and(|g| g.numeric.is_none())
+                {
+                    binary = crate::regression::csr::CsrWeights::from_rows(
+                        &weights.unwrap().neighbors,
+                        None,
+                    )?
+                    .transformed(ds, transform)?;
+                    Some(&binary)
+                } else {
+                    weights
                 };
                 if matches!(model, "dgp" | "monte_carlo") {
                     return crate::regression::simulation::run(
@@ -333,7 +379,7 @@ impl Data {
                     && entry.matrix.values.is_some()
                 {
                     let graph = crate::regression::csr::CsrWeights::try_from(&entry.matrix)?
-                        .regression_graph(ds)?;
+                        .transformed(ds, spec.weights_transform.as_deref().unwrap_or("row"))?;
                     return spec.run(ds, Some(&graph));
                 }
                 if spec.model=="time_table"{
