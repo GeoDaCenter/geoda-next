@@ -130,7 +130,8 @@ if (sql) {
   };
   add('sql/');
   const projects={
-    141:process.env.GEODA_LISA_MAP==='chapters67'?['Ceara-Rates.gda','Oaxaca-Histogram.gda','Oaxaca-Linked.gda']:
+    141:process.env.GEODA_LISA_MAP==='chapterProjects'?['Oaxaca-Averages.gda','Oaxaca-Correlations.gda']:
+        process.env.GEODA_LISA_MAP==='chapters67'?['Ceara-Rates.gda','Oaxaca-Histogram.gda','Oaxaca-Linked.gda']:
         process.env.GEODA_LISA_MAP==='cartRestore'?['Ceara-Cartogram.gda']:[],
     57:['Table57.gdan'],
     72:['Chicago72.gdan'],

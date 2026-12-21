@@ -91,7 +91,7 @@ function Statistics({fit,v}) {
   </div>;
 }
 
-export function Scatter19({view,record,data,time,selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
+export function Scatter19({view,record,revision,data,time,selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
   const fields=useMemo(()=>Object.keys(data.columns),[data.columns]);
   const restored=view?.fields.every(f=>fields.includes(f));
   const [sources,setNames]=useState(()=>restored?view.fields:Array.from(new Set([data.x,data.y,...fields].filter(x=>fields.includes(x)))).slice(0,2));
@@ -101,9 +101,6 @@ export function Scatter19({view,record,data,time,selected,onSelect,onPreview,onC
     return group&&(i?v.syncY:v.syncX)?group.fields[time.index]:field;
   }),[sources,time,v.syncX,v.syncY]);
   const [picker,pick]=useState(restored?'':'initial');
-  useEffect(()=>{
-    if(names.length===2 && picker!=='initial')record?.(names,v);
-  },[names,v,picker]);
   const periods=groupedFields(fields,time).map(([key])=>groupOf(time,key)?.name||key);
   function axis(i,value) {
     const group=time?.groups.find(g=>g.name===value);
@@ -133,6 +130,9 @@ export function Scatter19({view,record,data,time,selected,onSelect,onPreview,onC
   const key=JSON.stringify([names,v.standard]);
   const smoothKey=JSON.stringify([names,v.span,v.iterations,v.delta]);
   const fit=computed?.key===key?computed.fit:null;
+  useEffect(()=>{
+    if(picker!=='initial'&&fit&&computed.revision===revision)record?.(names,v,{revision,...fit});
+  },[names,v,picker,fit,computed,revision]);
   const values=smooth?.key===smoothKey?smooth.values:null;
   // Serialize on the view's IPC channel. Pending brushes are coalesced.
   // A new regime fit updates only the overlay, preserving the moving brush.
@@ -143,13 +143,13 @@ export function Scatter19({view,record,data,time,selected,onSelect,onPreview,onC
       if(stale)return;
       const next=await submit.current({model:'scatter',x:names,options:{standard:v.standard,selected:Array.from(selected)}});
       if(!stale){
-        update({key,fit:next});
+        update({key,fit:next,revision});
         warn('');
         onStatistics?.(next);
       }
     }).catch(e=>{if(!stale)warn(e.message);});
     return ()=>{stale=true;};
-  },[key,ready,selected]);
+  },[key,ready,selected,revision]);
   useEffect(()=>{
     if(!ready||!v.lowess||values)return;
     let stale=false;

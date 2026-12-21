@@ -1,4 +1,6 @@
 import { arm, advance, inside } from './rectangle.mjs';
+import {schemes} from './colocation.cjs';
+import {matrixIntervals} from './matrix19.mjs';
 import { plotGPU } from './plot-gpu.mjs';
 import { standardAxes } from './plots32.mjs';
 import { cubeScene,bubbleScene,conditionalScene,swatch,strokeHit } from './multiview20.mjs';
@@ -150,13 +152,19 @@ export function makeScene(ctx, W, H, opts) {
     }
   }
   function histogram(rows, v, dx, x, y, w, h) {
-    const bins = Array.from({ length: 8 }, () => []);
-    for (const i of rows) bins[Math.min(7, Math.floor(unit(v[i], dx) * 8))].push(i);
+    const count=kind==='matrix'?(opts.intervals??matrixIntervals(a.length)):8;
+    const bins = Array.from({ length: count }, () => []);
+    for (const i of rows) bins[Math.min(count-1, Math.max(0,Math.floor(unit(v[i], dx) * count)))].push(i);
     const top = Math.max(1, ...bins.map((bin) => bin.length));
     bins.forEach((slots, k) => {
       if (!slots.length) return;
       const height = (h * slots.length) / top;
-      const bar = { slots, x: x + (w * k) / 8, y: y + h - height, w: w / 8 - 1, h: height };
+      const bar = { slots, x: x + (w * k) / count, y: y + h - height, w: Math.max(.4,w/count-Math.min(1,w/count/6)), h: height };
+      if(kind==='matrix'&&opts.multicolor){
+        const colors=schemes.unique.colors;
+        bar.color=colors[k%colors.length];
+        bar.preserveColor=true;
+      }
       bars.push(bar);
       for (const i of slots) visible.add(i);
     });

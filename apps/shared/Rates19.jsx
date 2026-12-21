@@ -8,9 +8,9 @@ import {Pair124,PairControls124} from './Pair124.jsx';
 import {comparisonSpec124} from './rates124.mjs';
 
 const cases=[
-  {x:['DIS20','PTOT20'],classification:'box15',label:'Disability · 2020'},
-  {x:['gdp','pop'],classification:'box15',label:'GDP per capita'},
-  {x:['acu_zik_3q','pop_zikv'],classification:'geoquantile',label:'Zika incidence'},
+  {x:['DIS20','PTOT20'],initialTheme:'geoquantile',classification:'box15',label:'Disability · 2020'},
+  {x:['gdp','pop'],classes:6,classification:'box15',label:'GDP per capita'},
+  {x:['acu_zik_3q','pop_zikv'],classes:6,classification:'geoquantile',label:'Zika incidence'},
 ];
 export function rateCases(columns,kind){
   const available=cases.filter(c=>c.x.every(f=>columns.includes(f)));
@@ -24,7 +24,7 @@ export function RateSettings({cases,kind,classification,change,preset}){
         onClick={()=>preset(c)}>{c.label}</button>)}
     </div>}
     {kind==='risk'?<p>Six bands compare observed and expected values. A ratio of 1 matches the overall rate.</p>:
-      <label>Map Type
+      <label>Map Themes
         <select data-rate-theme="" value={classification} onChange={e=>change(e.target.value)}>
           {Object.entries(methods).map(([id,label])=><option key={id} value={id}>{label}</option>)}
           <option value="quantile">Quantile (legacy)</option>
@@ -38,6 +38,8 @@ export const rateLabel=label=>label.replace(/-?\d+\.\d{5,}(?:e[+-]?\d+)?/gi,x=>f
 
 function CompareRates({data,kind,fields,result,onSelect,selected,mode}){
   const [sort,setSort]=useState(kind==='risk'?'high':'small');
+  const [only,filter]=useState(false);
+  const [page,seek]=useState(0);
   const [per,setPer]=useState(kind==='eb'?100000:1);
   const [x,y]=fields.map(f=>data.columns[f]);
   const {scale,weights}=result.rate;
@@ -46,18 +48,28 @@ function CompareRates({data,kind,fields,result,onSelect,selected,mode}){
     return {i,key,base:y[i],raw:x[i]/y[i]*per,value:result.values[i]/scale*(risk?1:per)};
   });
   const value=sort==='high'?'value':'base', order=sort==='small'?1:-1;
-  const shown=rows.slice().sort((a,b)=>order*(a[value]-b[value])).slice(0,10);
+  const sorted=rows.filter(r=>!only||selected.has(r.i)).sort((a,b)=>order*(a[value]-b[value])||a.i-b.i);
+  const start=Math.min(page,Math.max(0,Math.floor((sorted.length-1)/10)))*10;
+  const shown=sorted.slice(start,start+10);
   return <details data-rate-comparison="" style={{margin:'8px 0'}}>
     <summary style={{cursor:'pointer'}}>Compare {risk?'raw rates and excess risk':'raw and mapped rates'}</summary>
     <div className="abar">
-      <select value={sort} data-rate-sort="" aria-label="Order rates" onChange={e=>setSort(e.target.value)}>
-        <option value="small">10 smallest base values</option>
-        <option value="large">10 largest base values</option>
-        <option value="high">10 highest mapped values</option>
+      <select style={{width:'auto'}} value={sort} data-rate-sort="" aria-label="Order rates" onChange={e=>{setSort(e.target.value);seek(0)}}>
+        <option value="small">Base ↑</option>
+        <option value="large">Base ↓</option>
+        <option value="high">Mapped ↓</option>
       </select>
-      <select value={per} data-rate-per="" aria-label="Display rates per" onChange={e=>setPer(+e.target.value)}>
+      <select style={{width:'auto'}} value={per} data-rate-per="" aria-label="Display rates per" onChange={e=>setPer(+e.target.value)}>
         {[1,1000,100000].map(n=><option key={n} value={n}>Raw {risk?'':'and mapped '}per {n.toLocaleString('en-US')}</option>)}
       </select>
+    </div>
+    <div className="abar">
+      <label style={{margin:0}}><input style={{width:'auto',minHeight:0}} type="checkbox" checked={only}
+        onChange={e=>{filter(e.target.checked);seek(0)}}/> Selected only</label>
+      <button type="button" disabled={!start} onClick={()=>seek(start/10-1)}>Previous</button>
+      <span>{sorted.length?start+1:0}–{start+shown.length} of {sorted.length}</span>
+      <button type="button" disabled={start+10>=sorted.length} onClick={()=>seek(start/10+1)}>Next</button>
+      <button type="button" disabled={!shown.length} onClick={e=>onSelect(shown.map(r=>r.i).sort((a,b)=>a-b),mode(e))}>Select page</button>
     </div>
     <RateExtrema comparison={result.rate.comparison} {...{rows,onSelect,mode,risk}}/>
     <table style={{width:'100%',textAlign:'right',fontVariantNumeric:'tabular-nums'}}>
@@ -106,7 +118,7 @@ export function RateResult({legend,referenceRate,setReferenceRate,data,kind,fiel
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
   const [at,setAt]=useState(null);
-  const input=useRef(null);
+  const input=useRef(null),dialog=useRef(null);
   const {events,population,reference}=result.rate;
   async function save(){
     if (busy) return;
@@ -120,12 +132,13 @@ export function RateResult({legend,referenceRate,setReferenceRate,data,kind,fiel
       if(Object.keys(data.columns).some(col=>names.includes(col.toLowerCase())))
         throw Error('A field with this name already exists. Choose a new field name.');
       await run(spec);
+      dialog.current?.close();
     }catch(e){ setMessage(e.message); }
     finally{ setBusy(false); }
   }
   function saveMode(enabled){
     setAt(null);setMessage('');setCategories(enabled);
-    input.current.closest('details').open=true;
+    if(!dialog.current.open)dialog.current.showModal();
     requestAnimationFrame(()=>input.current?.select());
   }
   function context(e){
@@ -141,12 +154,18 @@ export function RateResult({legend,referenceRate,setReferenceRate,data,kind,fiel
       {pairable&&<button type="button" data-compare64="" disabled={busy} aria-pressed={!!raw} onClick={togglePair}>
         {raw?'End Comparison':'Compare with Raw Rate'}
       </button>}
-      <details className="rate-save">
-        <summary>Save to Table…</summary>
+      <button type="button" disabled={busy} onClick={()=>saveMode(false)}>Save to Table…</button>
+      <dialog ref={dialog} aria-labelledby="rate-dialog-title" className="rate-save"
+        onCancel={e=>{if(busy)e.preventDefault()}} onKeyDown={e=>{
+          e.stopPropagation();
+          if(e.key==='Enter'&&e.target.tagName==='INPUT'&&e.target.type!=='checkbox'){e.preventDefault();save();}
+        }} onClose={()=>setMessage('')}>
+        <strong id="rate-dialog-title">{categories?'Save Categories':'Save Rates'} · {fields[0]} over {fields[1]}</strong>
+        <label>Variable Name</label>
         <div className="abar">
       <select style={{width:'auto',margin:0}} aria-label="Save map values" disabled={busy} value={categories?'classes':'rates'}
         onChange={e=>saveMode(e.target.value==='classes')}>
-        <option value="rates">Rates</option><option value="classes">Categories (1–{result.groups.length})</option>
+        <option value="rates">Rate</option><option value="classes">Category (1–{result.groups.length})</option>
       </select>
       <input ref={input} style={{width:120,marginTop:0}} data-rate-field="" aria-label={categories?'New category field':'New rate field'}
         value={categories?className:name} onChange={e=>{(categories?setClassName:setName)(e.target.value);setMessage('')}} disabled={busy}/>
@@ -155,11 +174,15 @@ export function RateResult({legend,referenceRate,setReferenceRate,data,kind,fiel
         onChange={e=>{setBoth(e.target.checked);setMessage('')}}/> {categories?'Also save comparison categories':local?'Also save comparison':'Also save raw rate'}</label>}
       {raw&&saveBoth&&<input style={{width:120,marginTop:0}} data-raw64="" aria-label={categories?'New comparison category field':local?'New comparison field':'New raw rate field'}
         value={categories?otherClass:rawName} disabled={busy} onChange={e=>{(categories?setOtherClass:setRawName)(e.target.value);setMessage('')}}/>}
+        </div>
+        {message && <small role="alert">{message}</small>}
+        <div className="abar" style={{justifyContent:'flex-end'}}>
       <button data-save-rates="" type="button" disabled={!(categories?className:name).trim()||busy||(saveBoth&&!(categories?otherClass:rawName).trim())} onClick={save}>
         {busy?'Saving…':categories?'Save Categories':'Save Rates'}</button>
+          <button type="button" disabled={busy} onClick={()=>dialog.current.close()}>Close</button>
         </div>
-      </details>
-      {message && <small role="alert">{message}</small>}
+      </dialog>
+      {message&&!dialog.current?.open&&<small role="alert">{message}</small>}
     </div>
     <div onContextMenu={context}>
       <div className="rate-host">

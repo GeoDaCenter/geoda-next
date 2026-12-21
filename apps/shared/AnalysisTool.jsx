@@ -164,6 +164,24 @@ export const style = `
 .atool dt{font-size:12px;color:#506c81}.atool dd{font-weight:600;font-size:15px;margin:4px 0 0}
 .atool .aplot{background:white;border:1px solid #d4e3ea;border-radius:9px;padding:10px;margin:10px 0}
 .atool svg{display:block;width:100%;max-height:285px;touch-action:none;cursor:crosshair}
+.atool form label[hidden]{display:none}
+.atool.rate-setup{grid-template-columns:minmax(0,580px);justify-content:center;padding:10px;grid-template-rows:minmax(0,1fr)}
+.atool.rate-setup>article{display:none}
+.atool.rate-setup>form{border:1px solid #d7e2ea;border-radius:9px;align-self:center;max-height:100%}
+.atool.rate-setup .rate-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.atool.rate-setup .rate-head h2{margin:0}
+.atool.rate-setup .rate-head small{color:#526b7d}
+.atool.rate-setup fieldset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}
+.atool.rate-setup fieldset>*{grid-column:1/-1}
+.atool.rate-setup fieldset>label:has(input[data-setting]){grid-column:auto}
+.atool.rate-setup .rate-actions{display:flex;justify-content:flex-end;gap:7px}
+.atool.rate-setup .rate-actions button[type=submit]{margin:0;order:2}
+.atool.rate-setup [role=alert]{color:#982920}
+.atool .rate-variables{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.atool .rate-variables label{text-align:center}
+.atool .rate-variables select{padding:3px;overflow:auto}
+.atool .rate-variables option{padding:4px 6px;border-radius:3px}
+.atool .rate-variables option:checked{background:#08796f;color:white}
 .atool .region-overview{display:grid;grid-template-columns:minmax(0,1fr) minmax(154px,26%);gap:10px;align-items:stretch;margin-bottom:10px}
 .atool .region-overview .aplot{padding:4px;margin:0;min-width:0}
 .atool .region-overview svg{height:clamp(304px,56vh,540px);max-height:none}
@@ -449,7 +467,7 @@ function AnalysisPanel({ kind, view, initialFit, record, title, activeWeights, w
   const localRate=kind==='spatialrate'||kind==='spatialeb';
   const [weightsName,pickWeights]=useState(saved?.weightsName??rateSetup?.weightsName??activeWeights??'');
   const examples=isRate ? rateCases(columns,kind) : [];
-  const initialTheme=examples[0]?.classification || (columns.includes('sid74')?'quantile':'geoquantile');
+  const initialTheme=(examples[0]?.initialTheme??examples[0]?.classification) || (columns.includes('sid74')?'quantile':'geoquantile');
   const [classification,setClassification]=useState(saved?.classification??rateSetup?.classification??initialTheme);
   const fixedClasses=kind==='risk'||['box15','box30','stddev','percentile','unique'].includes(classification);
   const init = () => {
@@ -470,7 +488,7 @@ function AnalysisPanel({ kind, view, initialFit, record, title, activeWeights, w
     ceara ? zoningDefaults(kind,config.options,data) :
     azExample ? {...config.options,seed:123456789,...(kind==='azp'?{initialField:'INITIAL',k:4}:
       {boundField:'PO90',bound:250000,minSize:1,starts:99})} :
-    isRate && !columns.includes('sid74') ? {classes:6,scale:1} :
+    isRate && !columns.includes('sid74') ? {classes:kind==='risk'?6:(examples[0]?.classes??4),scale:1} :
     Object.fromEntries(
       Object.entries(spirals ? spiralDefaults(config.options) : pamSample ? {...config.options,k:8,distance:'manhattan'} : tsne && chapter ? {...config.options,...snePresets[0].params} : config.options).map(([k, v]) => [
         k,
@@ -534,7 +552,7 @@ function AnalysisPanel({ kind, view, initialFit, record, title, activeWeights, w
     go(0);
     fail('');
   };
-  const incomplete=multiple && fields.length<minimum;
+  const incomplete=multiple && fields.length<minimum||isRate&&fields[0]===fields[1];
   function selectFields(next){
     clear();
     if(mds && next.length<3 && mdsOptions.dimensions===3)setMdsOptions({...mdsOptions,dimensions:2});
@@ -676,20 +694,29 @@ function AnalysisPanel({ kind, view, initialFit, record, title, activeWeights, w
             </button>
           )}
       </>} rows={data.keys.length} {...{result,busy,error,selected,onSelect,onClose}}
-      className="atool"
+      className={isRate&&!result?'atool rate-setup':'atool'}
       data-chapter={config.id}
-      style={extra || embedding ? { gridTemplateColumns: '245px minmax(0,1fr)' } : undefined}
+      style={isRate&&result?{gridTemplateColumns:'minmax(310px,min(540px,65%)) minmax(0,1fr)'}:extra || embedding ? { gridTemplateColumns: '245px minmax(0,1fr)' } : undefined}
     >
       <style>{style}</style>
       <form onSubmit={compute}>
-        <small>
-          {config.menu.toUpperCase()}　/　{config.id}
-        </small>
-        <h2>{title}</h2>
+        {isRate?<div className="rate-head"><h2>{title}</h2>
+          <small>{data.name} · {data.keys.length.toLocaleString()} rows</small></div>:
+          <><small>{config.menu.toUpperCase()}　/　{config.id}</small><h2>{title}</h2></>}
         <fieldset disabled={busy}>
           {kind==='pam' && <PamSettings keys={data.keys} options={pam} n={data.keys.length} k={+params.k} change={o=>{clear();setPam(o)}}/>}
           {multiple && <VariablePicker key={pickerKey} {...{columns,fields}} min={minimum} onChange={selectFields}/>}
-          {!multiple && !centroids && fields.map((field, i) => (
+          {isRate&&<div className="rate-variables">{fields.map((field,i)=>
+            <label key={i}>{i?'Base Variable':'Event Variable'}
+              <select data-variable={i} size={Math.min(10,Math.max(3,columns.length))}
+                value={field} onChange={e=>{
+                  clear();
+                  setFields(fields.map((v,j)=>j===i?e.target.value:v));
+                }}>
+                {columns.map(c=><option key={c} title={c}>{c}</option>)}
+              </select>
+            </label>)}</div>}
+          {!isRate && !multiple && !centroids && fields.map((field, i) => (
             <label key={i}>
               {labels[i]||'Variable'}
               <select
@@ -708,7 +735,7 @@ function AnalysisPanel({ kind, view, initialFit, record, title, activeWeights, w
           ))}
           {localRate && <RateWeights22 names={weightNames} value={weightsName} onChange={v=>{clear();pickWeights(v)}}/>}
           {isRate && <RateSettings cases={examples} kind={kind} classification={classification}
-            preset={c=>{clear();setFields(c.x);setClassification(c.classification);setParams(defaults())}}
+            preset={c=>{clear();setFields(c.x);setClassification(c.classification);setParams({...defaults(),classes:c.classes??4})}}
             change={v=>{clear();setClassification(v)}}/>}
           {mds && <MdsSettings {...{fields,columns}} options={mdsOptions}
             onOptions={next=>{clear();setMdsOptions(next)}}/>}
@@ -777,7 +804,9 @@ function AnalysisPanel({ kind, view, initialFit, record, title, activeWeights, w
               </label>
             ))
           )}
-          <div
+          {isRate&&fields[0]===fields[1]&&<p role="alert">Choose different event and base variables.</p>}
+          {isRate&&!result&&error&&<p role="alert">{error}</p>}
+          <div className={isRate?'rate-actions':undefined}
             style={
               extra || embedding
                 ? {
@@ -790,7 +819,7 @@ function AnalysisPanel({ kind, view, initialFit, record, title, activeWeights, w
                 : undefined
             }
           >
-            <button type="submit" disabled={incomplete}>{busy ? 'Running…' : 'Run'}</button>
+            <button type="submit" disabled={incomplete}>{busy ? 'Running…' : isRate?'OK':'Run'}</button>
             <button
               type="button"
               onClick={() => {
@@ -810,6 +839,7 @@ function AnalysisPanel({ kind, view, initialFit, record, title, activeWeights, w
             >
               Reset
             </button>
+            {isRate&&!result&&<button type="button" data-close="" onClick={onClose}>Cancel</button>}
           </div>
         </fieldset>
         <p>{embedding ? 'Select 2–32 complete numeric variables. Save scores to the active table.' : config.note}</p>
@@ -820,11 +850,9 @@ function AnalysisPanel({ kind, view, initialFit, record, title, activeWeights, w
             {data.name} · {data.keys.length.toLocaleString()} rows
           </strong>
           <span>{active.size} selected</span>
-          <button data-close="" onClick={onClose}>
-            Close
-          </button>
+          {!isRate&&<button data-close="" onClick={onClose}>Close</button>}
         </div>
-        {error && <p role="alert">{error}</p>}
+        {error && (!isRate||result) && <p role="alert">{error}</p>}
         {!result && !error && (
           <p>
             {busy

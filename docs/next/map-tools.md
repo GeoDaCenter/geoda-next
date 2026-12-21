@@ -105,6 +105,15 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 - [图 7.6](https://lanselin.github.io/introbook_vol1/pics/pics07/07_06_linkhistmap.png) 用 `CATMAX20` 的唯一值和 `ALTID` 的六分位地图。直方图窗口的 `summary.bins` 给出类别、边界和频数。用 `geoda_class_select` 传入 `{"epoch":"7","id":"7/1","revision":"0","categories":[1,2],"mode":"replace"}` 可选中 99 条。选区操作还支持 `add`、`subtract` 和 `toggle`。第二类的值为 2，按样本标准差得到 −1.224。教材截图的 −0.397 对应七等分的上界 3.28571。
 - 类别编号从 1 开始。率地图和直方图最多 1000 行时可按类选择，或通过 `geoda_analysis_rows` 按行键读取数值与类别，每页最多 100 行。直方图缺失值的类别为 null。普通的 `geoda_selection` 仍限制一次提交 100 个键。
 
+### 率计算、箱线图、散点矩阵和均值图
+
+Desktop MCP 和 WebMCP 使用相同的工具和字段顺序。每次写入后用 `geoda_workspace_state` 获取新的 `epoch`。刷选后等待对应窗口的 `ready` 为真，再读取与 `revision` 一致的分组结果。
+
+- [§6.3](https://lanselin.github.io/introbook_vol1/excess-risk---smr---lq.html) 用 `geoda_rate_calculate` 和 `{"epoch":"7","kind":"risk","fields":["gdp","pop"],"offset":0,"limit":100}` 直接预览超额风险。变量依次为事件和基数。可选 `rate`、`risk`、`eb`、`spatialrate`、`spatialeb`。空间方法接受 `weightsName`，超额风险始终不缩放。最多 1000 行。移除分页参数并指定新列名 `field` 才会写入所有行。对已经打开的平滑率地图，`geoda_rate_save` 可同时传 `field`、`rawField` 和 `categoryField`，两种率共用地图的倍率。
+- [§7.2](https://lanselin.github.io/introbook_vol1/analyzing-the-distribution-of-a-single-variable.html) 用 `geoda_view_open` 打开 `{"epoch":"7","kind":"box","fields":["c_ptot12"],"hinge":1.5}`。类别 1、2、3 对应下端异常、正常区间和上端异常。用 `geoda_class_select` 选 `categories:[1,3]`，或用 `geoda_analysis_rows` 查看源行。Oaxaca 的上端异常数在 `hinge` 调至 3 后从 15 降至 5。
+- [§7.4](https://lanselin.github.io/introbook_vol1/scatter-plot-matrix.html) 用 `{"epoch":"7","kind":"matrix","fields":["ppov_20","pfood_20","c_ptot12","ALTID"],"standard":true}` 打开相关矩阵。用 `geoda_matrix_cells` 传入 `epoch`、`id`、`offset` 和 `limit` 查看非对角单元。行是 Y，列是 X，序号从 0 开始。标准化时 `value` 是全体相关系数，原始值模式下是斜率。启用 `regimes` 后，`selected` 和 `other` 是在同一坐标系拟合的组内斜率。单独的 `SCATTER` 窗口还在 `summary` 中提供完整拟合和分组检验。
+- [§7.5](https://lanselin.github.io/introbook_vol1/spatialheterogeneity.html) 打开 Oaxaca-Averages.gda，或选中 Region 为 8 的地区并打开 `{"epoch":"7","kind":"averages","fields":["pfood_20"]}`。在 `summary.periods` 读取各组均值和标准差，在 `summary.comparison` 读取 ANOVA。指定两列和 `periods:[0,1]` 可比较两个时期。使用时间组时，`seriesName` 必须对应按顺序列出的完整时间组。项目保留参数及选区，重新打开时计算结果。
+
 ### Cartogram
 
 对照第一卷 [§5.4](https://lanselin.github.io/introbook_vol1/cartogram.html) 的[图 5.9](https://lanselin.github.io/introbook_vol1/pics/pics04/04_28_cartogram.png)和[图 5.10](https://lanselin.github.io/introbook_vol1/pics/pics04/04_29_linkedcartogram.png)。从 **Map → Cartogram** 打开变量对话框，选择 Circle Size，Circle Color 默认跟随。单独选择颜色变量即可解除同步。右键 **Improve Cartogram** 可以继续迭代，**Show linked map** 打开独立地图。窗口工具栏支持选择、反选、缩放、平移和恢复全图。

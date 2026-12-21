@@ -440,10 +440,41 @@ test('Distribution settings round-trip without row payloads, invalid class brush
   assert.equal(item.outputs,undefined);
 });
 
+test('Rates calculator protects new columns and binds writes to a complete source epoch',async()=>{
+  const source={epoch:'5',rows:2,theme:{columns:['events','base']}};
+  let written;
+  const host={state:()=>source,query:async(epoch,spec)=>{
+    if(spec.model==='workspace')return {columns:['events','base','Name']};
+    assert.deepEqual(spec.x,['events','base']);
+    assert.equal(spec.options.table,true);
+    return {keys:['a','b'],values:[.25,.5]};
+  },edit:async(epoch,update)=>{written=update;return '6'}};
+  const run=opts=>workspaceCommand('geoda_rate_calculate',{epoch:'5',kind:'rate',fields:['events','base'],...opts},host);
+  for(const bad of [{field:'name'},{field:'new',offset:0},{kind:'risk',rateScale:2},{weightsName:'W'},
+    {fields:['base','base']},{epoch:'4'}])await assert.rejects(run(bad));
+  assert.equal(written,undefined);
+  assert.equal((await run({field:'Raw'})).epoch,'6');
+  assert.deepEqual(written,{keys:['a','b'],fields:[{field:'Raw',values:[.25,.5]}]});
+  host.query=async()=>{source.epoch='7';return {keys:['a','b'],values:[1,2]}};
+  await assert.rejects(run({field:'new'}),/Workspace changed/);
+});
+
+test('Chapter 7 chart settings survive a project round trip without cached fits',()=>{
+  const theme={columns:['a','b','c'],time:{groups:[{name:'Food',fields:['a','b','c']}]}};
+  const view=opts=>buildView({kind:'averages',fields:theme.columns,seriesName:'Food',...opts},null,{theme,rows:570});
+  const v=view({periods:[0,2],valueRange:[5,30],axisDigits:3,meanGroups:['selected','unselected']});
+  assert.deepEqual(checkedViews([{...v,summary:{comparison:{p:0}}}]),[v]);
+  for(const bad of [{periods:[0,3]},{valueRange:[0]},{valueRange:[10,5]},{seriesName:'Wrong'},
+    {meanGroups:['all','selected']},{fields:['b','a','c']},{axisDigits:7}])assert.throws(()=>view(bad));
+  const matrix=rows=>buildView({kind:'matrix',fields:theme.columns},null,{theme,rows});
+  assert.deepEqual([3,49,570,1000].map(rows=>matrix(rows).options.intervals),[3,7,23,25]);
+});
+
 test('Both transports expose the same guarded workspace schema',async()=>{
   const names=new Set(allTools.map(t=>t.name));
   assert.equal(names.size,allTools.length);
-  assert.equal(names.size,28);
+  assert.equal(names.size,30);
+  assert(names.has('geoda_rate_calculate')&&names.has('geoda_matrix_cells'));
   assert(names.has('geoda_rate_save')&&names.has('geoda_class_select'));
   assert(names.has('geoda_cartogram_save'));
   assert(names.has('geoda_colocation_save'));

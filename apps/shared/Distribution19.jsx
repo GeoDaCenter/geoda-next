@@ -256,8 +256,25 @@ export function Distribution19({ view, record, kind, data, selected=[], onSelect
   useEffect(()=>{
     if(!source||panel==='variable')return;
     const settings={hinge,sync,manual,fixed,count,showStats,status,showAxes:axes,displayDigits:digits,axisDigits,markColor,background};
-    if(!histogram)return void record?.([field],settings);
+    if(dynamic)return void record?.([field],settings);
     if(!current||!result)return void record?.(null,null);
+    if(!histogram){
+      const {lower,upper,lowerSlots,upperSlots}=hinge===1.5?result.box15:result.box30;
+      const summary={...result.summary,lower,upper,legend:[
+        {category:1,label:'Lower outliers',count:lowerSlots.length},
+        {category:2,label:'Inside fences',count:result.summary.n-lowerSlots.length-upperSlots.length},
+        {category:3,label:'Upper outliers',count:upperSlots.length}
+      ]};
+      if(data.keys.length<=1000){
+        const values=data.columns[field];
+        const categories=Array.from(values,x=>Number.isFinite(x)?2:null);
+        lowerSlots.forEach(i=>{categories[i]=1;});
+        upperSlots.forEach(i=>{categories[i]=3;});
+        summary.outputs={keys:data.keys,values,categories,categoryCount:3};
+      }
+      record?.([field],settings,summary);
+      return;
+    }
     const bins=result.bins.map(({slots,...bin},i)=>({...bin,category:i+1}));
     const summary={...result.summary,bins};
     if(data.keys.length<=1000){
@@ -433,6 +450,8 @@ export function Distribution19({ view, record, kind, data, selected=[], onSelect
               {side==='lower'?'Lower':'Upper'} outliers · {slots.length}
             </button>;
           })}
+          {box&&<button disabled={!current||!(box.lowerSlots.length+box.upperSlots.length)} data-outliers="both"
+            onClick={e=>onSelect([...box.lowerSlots,...box.upperSlots].sort((a,b)=>a-b),mode(e))}>All outliers</button>}
           <button onClick={()=>onSelect([],'replace')} disabled={!selected.length}>Clear</button>
         </div>
       </>}

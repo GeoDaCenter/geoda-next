@@ -15,6 +15,9 @@ fi
 if [[ "${GEODA_LISA_MAP:-}" == chapters67 ]]; then
   cp "${GEODA_CHAPTER_PROJECTS:?Set GEODA_CHAPTER_PROJECTS to the sample project directory}"/{Ceara-Rates,Oaxaca-Histogram,Oaxaca-Linked}.gda "$GEODA_RESULTS/"
 fi
+if [[ "${GEODA_LISA_MAP:-}" == chapterProjects ]]; then
+  cp "${GEODA_CHAPTER_PROJECTS:?Set GEODA_CHAPTER_PROJECTS to the sample project directory}"/{Oaxaca-Averages,Oaxaca-Correlations}.gda "$GEODA_RESULTS/"
+fi
 trap 'bash tools/cargo.sh build --release --locked' EXIT
 bash tools/cargo.sh build --release --locked --features pixel-probe
 GEODA_BOOK141=1 node_modules/.bin/electron . --link-test --occluded --map-mcp
@@ -24,7 +27,7 @@ const assert=require("node:assert/strict");
 const dir=process.env.GEODA_RESULTS;
 const native=require(dir+"/native-visit141.json");
 assert.deepEqual(native,require(dir+"/web-visit141.json"));
-if(["menus","moreMenus","flow","analyses","ratesNew","classicEdges","movieSeek","coLegend","coSources","coSetup","cartogram","cartRestore","cartUnique","ratesBins","histogramBins","chapters67","binHover"].includes(process.env.GEODA_LISA_MAP)){
+if(["menus","moreMenus","flow","analyses","ratesNew","classicEdges","movieSeek","coLegend","coSources","coSetup","cartogram","cartRestore","cartUnique","ratesBins","histogramBins","chapters67","binHover","chapterMeans","chapterRates","chapterProjects"].includes(process.env.GEODA_LISA_MAP)){
   console.log("Shared result menus",Object.keys(native));
   process.exit(0);
 }

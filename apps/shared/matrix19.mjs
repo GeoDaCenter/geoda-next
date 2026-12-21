@@ -1,16 +1,20 @@
 // Only cell data are uploaded to WebGPU. Slopes, fits and text are vector
 // overlays, so a regime update never replaces the GPU point buffers.
+export function matrixIntervals(n){
+  return n>49?Math.min(25,Math.floor(Math.sqrt(n))):Math.max(1,Math.min(n,7));
+}
 export const defaults = {
+  multicolor:true,
   shape:'rectangle',standard:false,regimes:false,linear:true,lowess:false,slopes:true,
   span:0.2,iterations:5,delta:0.02,axisDigits:1,line:'#7d328e',point:'#427bc6',
 };
 
 export function maxVariables(rows,fields) {
-  // A point uses 32 bytes. Allow for eight histogram marks per variable
+  // A point uses 32 bytes. Allow for up to 200 histogram marks per variable
   // within the portable 128 MiB binding size.
   const n=Math.max(rows,1);
   let k=Math.min(32,fields);
-  while(k>2 && (n*k*(k-1)+8*k)*32 > 128*1024*1024) --k;
+  while(k>2 && (n*k*(k-1)+200*k)*32 > 128*1024*1024) --k;
   return k;
 }
 

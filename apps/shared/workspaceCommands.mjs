@@ -5,11 +5,11 @@ import {partitions,clusterKinds,partitionDefaults,partitionSpec,automaticPartiti
 import {weightsCommand} from './weightsCommand.mjs';
 import {lisaPartition} from './lisa26.mjs';
 import {conditionalRequest,multiRequest} from './plots32.mjs';
-import {defaults as matrixDefaults} from './matrix19.mjs';
+import {defaults as matrixDefaults,matrixIntervals} from './matrix19.mjs';
 import {mapLayout} from './geometry18.mjs';
 import {matchPanels,matchOperators,matchPlan,matchDefaults,lisaStyle,localMaps,lisaDefaults,lisaComparisons,viewFields,viewState,styles,multiKinds,conditionalNames,baseSources,onlineThemes} from './view-state.cjs';
 import {palette,presets} from './palette106.mjs';
-import {rateLegend,saveRates} from './rates19.cjs';
+import {calculatorSpec,rateLegend,saveRates} from './rates19.cjs';
 import {automaticCartogram} from './cartogram.cjs';
 import {schemes,coLegend} from './colocation.cjs';
 import {cutoffFrame} from './statmaps19.mjs';
@@ -25,7 +25,7 @@ const epoch={...string(24),description:'Current layer version from geoda_workspa
 const id={...string(60),description:'Window id from the current workspace.'};
 const fields=list(1,32);
 const analyses=[...partitions,'ward','dbscan30','hdbscan30','heat30'];
-const kinds=[...methods,'neighborMatch',...localMaps,...multiKinds,'matrix','conditional','mapView','compare','movie','colocation','cartogram','SCATTER','box','HISTOGRAM',...analyses];
+const kinds=[...methods,'neighborMatch',...localMaps,...multiKinds,'matrix','conditional','mapView','compare','movie','colocation','cartogram','SCATTER','box','HISTOGRAM','averages',...analyses];
 const distributionStyle=['sync','fixed','showStats','status','showAxes','displayDigits','axisDigits','background','markColor'];
 const plotStyle=['point','shape','status'];
 const classStyle=[...plotStyle,'colorField','theme','k','colorCuts'];
@@ -43,14 +43,15 @@ const perKind={
   bubble:[...classStyle,'scale','opacity'],
   '3d':[...plotStyle,'angles','zoom','projectTo','rotate','distances','quality','radius','lineWidth','lineColor',
     'neighbors','connections','brushCenter','brushSize','clearBox'],
-  matrix:['standard','regimes','linear','lowess','slopes','details','span','iterations','delta'],
+  averages:['meanGroups','periods','fixed','showSettings','axisDigits','valueRange','seriesName'],
+  matrix:['intervals','multicolor','shape','line','point','axisDigits','standard','regimes','linear','lowess','slopes','details','span','iterations','delta'],
   conditional:['facet','hm','hk','vm','vk','theme','k','regression','hinge','hCuts','vCuts','colorCuts'],
   mapView:['style','reference','sync','preset','showSettings','basemap','online','labels','rivers','monochrome','transparency'],
   cartogram:['style','k','cartCamera','cartIterations','cartOrder','cartColors','linkedMap','showSettings'],
   colocation:['coScheme','excludeCodes','coOrder','coColors','showSettings'],
   movie:['frame','cutoff','revision','descending','cumulative','loop','reverse','speed','showSettings'],
   compare:['style','secondary','reference','secondReference','sync','syncSecond','bars'],
-  SCATTER:['syncX','syncY','timeScale','standard','lowess','linear','regimes','statistics'],
+  SCATTER:['fixed','shape','origin','status','span','iterations','delta','digits','axisDigits','point','background','line','syncX','syncY','timeScale','standard','lowess','linear','regimes','statistics'],
   box:[...distributionStyle,'hinge','count'],
   HISTOGRAM:[...distributionStyle,'intervals','histogramMethod','binColumns','multicolor'],
   ...Object.fromEntries(partitions.map(kind=>[kind,['k','seed','transform','init','distance','starts','maxIterations','components','bound','boundField','elbow','inspectStarts','randomArithmetic']])),
@@ -90,6 +91,8 @@ const plotArgs={
   cluster:bool,significance:bool,scatter:bool,
   clusterColors:list(3,5,color),significanceColors:list(7,7,color),
   point:color,shape:choice('rectangle','circle','line'),status:bool,colorField:string(),scale:number(.1,2),
+  meanGroups:list(2,2,choice('selected','unselected','all')),periods:list(2,2,integer(0,4095)),
+  valueRange:list(0,2,{type:'number'}),seriesName:string(1024,0),line:color,origin:bool,
   displayDigits:integer(0,9),axisDigits:integer(0,9),background:color,markColor:color,
   histogramMethod:string(135),binColumns:bool,multicolor:bool,
   showStats:bool,showAxes:bool,digits:integer(0,6),angles:list(2,2,number(-360,360)),zoom:number(.35,3),
@@ -116,21 +119,25 @@ const plotArgs={
 const tool=(name,description,properties,required)=>({
   name:'geoda_'+name,description,inputSchema:{type:'object',properties,required,additionalProperties:false}
 });
-const help='For HISTOGRAM use histogramMethod histogram (equal intervals), unique or custom:<title>. Use showStats with binColumns for statistics below the bars, multicolor for category colors. Histogram and box support displayDigits, axisDigits, showAxes, status, background and markColor. For cartogram supply two fields [Circle Size, Circle Color], often the same. Default box15. Styles box15, box30, percentile, stddev, unique (integer color), geoquantile, geoequal or geojenks (k=2..10). cartCamera is [normalized center x and y in -1..2, zoom 1..24], initially [0.5,0.5,1]. cartIterations is the total number, initially 100. Set linkedMap=true for a separate linked polygon window. cartOrder is a permutation of zero-based legend ids, cartColors are hex colors indexed by id. For individual numeric category maps use mapView with style unique (up to 64 codes). For colocation supply 2 to 16 different integer fields. Excluded codes join Others. coOrder uses all summary.legend keys including hidden codes. coColors are hex swatches in that order. Movie uses kind movie and two fields (sequence, linked map). Supply either frame (one-based rank, 0 clears) or cutoff (inclusive at six displayed decimals, >= for descending), with the current workspace revision to change the linked selection. Without a seek the selection stays unchanged. Use numeric fields in axis order. Matrix and pcp take 2 to 32 distinct fields. For bubble use X, Y and optionally size. Set colorField separately for bubble or pcp. For 3d use X, Y, Z, angles [yaw, pitch] in degrees, projectTo [2] for XY, [1] for XZ, [0] for YZ. Set brushCenter and brushSize together or clearBox=true. The box is an overlay. Change linked rows with geoda_selection. Conditional takes horizontal, vertical, X and (scatter only) Y. Omit each axis with hm or vm set to none. Set hm, vm or theme to geoquantile, geoequal, geojenks, unique, box15, box30, percentile, stddev, a saved custom style or inline with hCuts, vCuts or colorCuts. For mapView use basemap to select a background. Online themes require online=true and request tiles for the viewport from tiles.openfreemap.org. Maps accept a style from mapStyles and an optional reference column from the same time group. Cluster views use up to 1000 rows and 32 columns. PCA and MDS take two or more fields, standardization z or center and optional zero-based axes. For t-SNE set perplexity, maxIterations and seed. For PAM use medoidMethod pam, clara or clarans. Rates take events then population, with rateScale, classification and optional weightsName for spatial rates. For kmeans or kmedians choose k, seed, starts, maxIterations, components (0 for raw fields), transform, optional boundField and positive bound. K-medians requires random initialization and Manhattan distance. Use cluster_rows for displayed labels. For neighborMatch use 1–32 distinct fields, neighborCount, metric, epsg, matchTransform, distance and probability threshold. Use matchPanel selection with matchKeys for a fixed reference, field with compareField, matchOperator (eq, le, ge, lt, gt) and matchValue, or gearyMulti with matchPermutations (0 skips Geary, positive requires standardized Euclidean and 2+ fields), optionally bonferroni at alpha 0.01. For gearyMulti use 2–32 distinct fields, up to 99999 permutations (others up to 9999), scatter for parallel coordinates and three cluster colors (not significant, positive, negative). For Local Moran use lisa26, one field, weights "" for Queen, "@rook", a named matrix or "@knn" with neighborCount, metric and epsg. Set threshold in (0,1], correction and visibility flags cluster, significance and scatter. For bivariate localBi use two distinct fields X and Y (spatial lag) and compareKind reverse to map both directions. For paired Local Moran set compareKind, optional compareField (default same) and compareMap (cluster or significance). For diffLocal use compareField minus compareSecond, for ebLocal use compareField events and compareSecond population. Use medianAxes for medianLocal or compareStandard for getis/getisStar. End with compareKind none. For conditional Local Moran cluster maps set horizontalField and optional verticalField with hm/vm (geoquantile, geoequal, geojenks) and hk/vk (2 to 6). Clear horizontalField with "" to return to one map. Cluster colors start with not significant, then HH, LL, LH, HL. Significance colors start with not significant followed by six bands in order.';
+const help='For averages use one field, a pair or a complete series with seriesName. meanGroups defaults to selected and unselected, periods are zero-based [0,0]. valueRange is [] for automatic or [min,max]. Matrix pairs use zero-based row Y, column X. Use standard for correlations. For HISTOGRAM use histogramMethod histogram (equal intervals), unique or custom:<title>. Use showStats with binColumns for statistics below the bars, multicolor for category colors. Histogram and box support displayDigits, axisDigits, showAxes, status, background and markColor. For cartogram supply two fields [Circle Size, Circle Color], often the same. Default box15. Styles box15, box30, percentile, stddev, unique (integer color), geoquantile, geoequal or geojenks (k=2..10). cartCamera is [normalized center x and y in -1..2, zoom 1..24], initially [0.5,0.5,1]. cartIterations is the total number, initially 100. Set linkedMap=true for a separate linked polygon window. cartOrder is a permutation of zero-based legend ids, cartColors are hex colors indexed by id. For individual numeric category maps use mapView with style unique (up to 64 codes). For colocation supply 2 to 16 different integer fields. Excluded codes join Others. coOrder uses all summary.legend keys including hidden codes. coColors are hex swatches in that order. Movie uses kind movie and two fields (sequence, linked map). Supply either frame (one-based rank, 0 clears) or cutoff (inclusive at six displayed decimals, >= for descending), with the current workspace revision to change the linked selection. Without a seek the selection stays unchanged. Use numeric fields in axis order. Matrix and pcp take 2 to 32 distinct fields. For bubble use X, Y and optionally size. Set colorField separately for bubble or pcp. For 3d use X, Y, Z, angles [yaw, pitch] in degrees, projectTo [2] for XY, [1] for XZ, [0] for YZ. Set brushCenter and brushSize together or clearBox=true. The box is an overlay. Change linked rows with geoda_selection. Conditional takes horizontal, vertical, X and (scatter only) Y. Omit each axis with hm or vm set to none. Set hm, vm or theme to geoquantile, geoequal, geojenks, unique, box15, box30, percentile, stddev, a saved custom style or inline with hCuts, vCuts or colorCuts. For mapView use basemap to select a background. Online themes require online=true and request tiles for the viewport from tiles.openfreemap.org. Maps accept a style from mapStyles and an optional reference column from the same time group. Cluster views use up to 1000 rows and 32 columns. PCA and MDS take two or more fields, standardization z or center and optional zero-based axes. For t-SNE set perplexity, maxIterations and seed. For PAM use medoidMethod pam, clara or clarans. Rates take events then population, with rateScale, classification and optional weightsName for spatial rates. For kmeans or kmedians choose k, seed, starts, maxIterations, components (0 for raw fields), transform, optional boundField and positive bound. K-medians requires random initialization and Manhattan distance. Use cluster_rows for displayed labels. For neighborMatch use 1–32 distinct fields, neighborCount, metric, epsg, matchTransform, distance and probability threshold. Use matchPanel selection with matchKeys for a fixed reference, field with compareField, matchOperator (eq, le, ge, lt, gt) and matchValue, or gearyMulti with matchPermutations (0 skips Geary, positive requires standardized Euclidean and 2+ fields), optionally bonferroni at alpha 0.01. For gearyMulti use 2–32 distinct fields, up to 99999 permutations (others up to 9999), scatter for parallel coordinates and three cluster colors (not significant, positive, negative). For Local Moran use lisa26, one field, weights "" for Queen, "@rook", a named matrix or "@knn" with neighborCount, metric and epsg. Set threshold in (0,1], correction and visibility flags cluster, significance and scatter. For bivariate localBi use two distinct fields X and Y (spatial lag) and compareKind reverse to map both directions. For paired Local Moran set compareKind, optional compareField (default same) and compareMap (cluster or significance). For diffLocal use compareField minus compareSecond, for ebLocal use compareField events and compareSecond population. Use medianAxes for medianLocal or compareStandard for getis/getisStar. End with compareKind none. For conditional Local Moran cluster maps set horizontalField and optional verticalField with hm/vm (geoquantile, geoequal, geojenks) and hk/vk (2 to 6). Clear horizontalField with "" to return to one map. Cluster colors start with not significant, then HH, LL, LH, HL. Significance colors start with not significant followed by six bands in order.';
 export const workspaceTools=[
   tool('workspace_state','List study windows and separate mapOutput windows with id, sourceId, role and ready status. Use sourceId for analysis settings. Include columns, data epoch, time groups, classifications and first 200 selected row keys.',{},[]),
   tool('connectivity','Open the Weights Manager for the active matrix or update its window by id. Choose histogram, map or graph. Set intervals to 0 for one bar per neighbor count or 2 to 30.',
     {epoch,id,connectivity:choice('histogram','map','graph'),intervals:integer(0,30),barColor:color,statistics:bool,axes:bool},['epoch']),
-  tool('rate_save','Save the rate (field), one-based legend category (categoryField), or both in new columns for a rate map or its independent referenceRate window. Returns a new epoch.',
-    {epoch,id,field:string(64),categoryField:string(64)},['epoch','id']),
-  tool('class_select','Brush one or more one-based categories in a rate map, referenceRate window or HISTOGRAM. Read summary.legend or summary.bins for category numbers. Uses the current selection revision. Empty bands match no records.',
+  tool('rate_calculate','Table Rates calculator. Use fields [event,base]. Omit field for a paged preview or supply a new field to save all rows. Supply weightsName for named spatial weights. Excess risk is unscaled.',
+    {epoch,kind:choice(...rateKinds),fields:list(2,2),rateScale:number(.00000001,1e12),weightsName:string(1024),field:string(64),offset:integer(0,1000),limit:integer(1,100)},['epoch','kind','fields']),
+  tool('matrix_cells','Read the fitted scatter matrix in pages. Row is Y, column is X. Value is slope or, when standardized, correlation. Indices start at zero.',
+    {epoch,id,offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
+  tool('rate_save','Use rawField to also save the corresponding raw rate from a smoothed map. Save the rate (field), one-based legend category (categoryField), or both in new columns for a rate map or its independent referenceRate window. Returns a new epoch.',
+    {epoch,id,field:string(64),rawField:string(64),categoryField:string(64)},['epoch','id']),
+  tool('class_select','Brush one or more one-based categories in a rate map, referenceRate window, box (1 lower outliers, 2 inside, 3 upper outliers) or HISTOGRAM. Read summary.legend or summary.bins for category numbers. Uses the current selection revision. Empty bands match no records.',
     {epoch,id,revision:string(24),mode:choice('replace','add','subtract','toggle'),categories:list(1,200,integer(1,200))},
     ['epoch','id','revision','mode','categories']),
   tool('cartogram_save','Save Circle Color class codes by row key into a new field. Missing colors remain blank. Returns a new epoch.',
     {epoch,id,field:string(64)},['epoch','id','field']),
   tool('colocation_save','Save the displayed co-location codes to a new table field. Unchecked categories use othersCode. Missing values stay empty. Returns a new epoch.',
     {epoch,id,field:string(64)},['epoch','id','field']),
-  tool('analysis_rows','Read actual scores of the two displayed plot axes, co-location codes, cartogram class codes with circle centers and radii in layout units, or rates and histogram observations with one-based category by source row key, including referenceRate windows. Missing observations have null category. Use cluster_rows for partition and density labels. Only fitted windows of up to 1000 rows support row reads.',
+  tool('analysis_rows','Read actual scores of the two displayed plot axes, co-location codes, cartogram class codes with circle centers and radii in layout units, or rate, box and histogram observations with one-based category by source row key, including referenceRate windows. Missing observations have null category. Use cluster_rows for partition and density labels. Only fitted windows of up to 1000 rows support row reads.',
     {epoch,id,offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
   tool('cluster_rows','Read the actual displayed cluster labels of a fitted K-Means, K-Medians, hierarchical, K-Medoids, spectral, DBSCAN or HDBSCAN window. HDBSCAN includes coreDistance, membership and outlier. Filter by one-based category or 0 for noise. Page with offset and limit. Keys work with geoda_selection.',
     {epoch,id,category:integer(0,1000),offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
@@ -186,7 +193,7 @@ function initial(kind,n){
   switch(kind){
     case 'neighborMatch':return {...matchDefaults,neighborCount:Math.min(6,n-1)};
     case 'gearyMulti':case 'localBi':case 'lisa26':return {...lisaStyle(kind)};
-    case 'matrix':return {...matrixDefaults};
+    case 'matrix':return {...matrixDefaults,intervals:matrixIntervals(n)};
     case 'conditional':return {facet:'scatter',hm:'geoquantile',vm:'geoquantile',hk:3,vk:3,theme:'box15',k:6};
     case 'kmeans':case 'kmedians':return {...partitionDefaults(false,kind==='kmedians'),k:2,seed:1};
     case 'ward':return {distance,transform,k:2,linkage:'ward',order:'source'};
@@ -221,6 +228,13 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
     return view;
   }
   const o={...initial(kind,rows),...prior?.options,...patch};
+  if(kind==='averages'){
+    if(fields&&!patch.periods)o.periods=[0,0];
+    if(fields&&!patch.seriesName)o.seriesName='';
+    if(o.seriesName&&JSON.stringify(theme.time?.groups?.find(g=>g.name===o.seriesName)?.fields)!==JSON.stringify(names))
+      throw Error('Use all fields of the named time group in order');
+  }
+  if(kind==='matrix'&&(o.intervals>rows||o.axisDigits>8))throw Error('Choose no more bins than observations and 0 to 8 axis digits');
   if((multiKinds.includes(kind)||kind==='matrix'||kind==='conditional')&&rows>1000)throw Error('Automatic plots support up to 1000 rows');
   if(kind==='neighborMatch'){
     if(rows>1000||o.neighborCount>=rows)throw Error('Use up to 1000 rows and fewer neighbors than rows');
@@ -367,7 +381,7 @@ export function describeWindow(item,epoch){
 }
 export function recordWindow(item,version,fields,options,summary){
   if(version!==(item.version??0))return false;
-  if((item.kind==='HISTOGRAM'||item.kind==='cartogram'||item.kind==='colocation'||localMaps.includes(item.kind)||item.kind==='neighborMatch'||clusterKinds.includes(item.kind)||item.kind==='weights22'||methods.includes(item.kind))&&fields===null&&options===null){
+  if((['HISTOGRAM','box'].includes(item.kind)||item.kind==='cartogram'||item.kind==='colocation'||localMaps.includes(item.kind)||item.kind==='neighborMatch'||clusterKinds.includes(item.kind)||item.kind==='weights22'||methods.includes(item.kind))&&fields===null&&options===null){
     // Editing the source controls removes the old result from both the UI
     // and the list of restorable windows until the next successful run.
     item.settings=item.savedView=item.confirmed=item.summary=item.lisaRun=item.members=item.outputs=undefined;
@@ -380,7 +394,7 @@ export function recordWindow(item,version,fields,options,summary){
   if(!v)return false;
   item.confirmed=version;
   item.settings=v;
-  if((item.kind==='HISTOGRAM'||item.kind==='cartogram'||item.kind==='colocation'||clusterKinds.includes(item.kind)||methods.includes(item.kind))&&summary){
+  if((['HISTOGRAM','box','matrix'].includes(item.kind)||item.kind==='cartogram'||item.kind==='colocation'||clusterKinds.includes(item.kind)||methods.includes(item.kind))&&summary){
     const {members,outputs,...stats}=summary;
     item.outputs=outputs;
     item.members=members;
@@ -429,10 +443,33 @@ export async function workspaceCommand(name,args,host){
     const s=current();
     const layers=s.project?.layers?.map(({name,active,rows},index)=>({
       index,name,active,rows,layerId:epoch+'@'+(s.project.viewIds?.[index]??index)}));
-    return {...stats,windows:windows(),layers,weightNames:s.project?.weightNames??[],activeWeights:s.project?.activeWeights??null,time:s.theme.time||null,mapStyles:mapStyles(s.theme),
+    return {...stats,windows:windows().map(w=>w.summary?.revision!=null&&String(w.summary.revision)!==String(stats.revision)
+      ?{...w,ready:false,summary:undefined}:w),layers,weightNames:s.project?.weightNames??[],activeWeights:s.project?.activeWeights??null,time:s.theme.time||null,mapStyles:mapStyles(s.theme),
       undo:s.project?.tableUndo?.label,redo:s.project?.tableRedo?.label};
   }
   if(name==='geoda_weights')return weightsCommand(args,host,current);
+  if(name==='geoda_rate_calculate'){
+    const {kind:op,fields:[x,y],rateScale:scale,weightsName:name}=args;
+    if(initial.rows>1000||x===y||![x,y].every(f=>initial.theme.columns.includes(f)))
+      throw Error('Use two distinct numeric fields with up to 1000 rows');
+    if(name&&!['spatialrate','spatialeb'].includes(op))throw Error('Only spatial rates use weights');
+    if(op==='risk'&&scale!=null&&scale!==1)throw Error('Excess risk has no scale factor');
+    if(args.field&&('offset' in args||'limit' in args))throw Error('Save all rows without paging');
+    const {keys,values}=await host.query(epoch,calculatorSpec({op,x,y,scale,name}));
+    current();
+    if(keys.length!==initial.rows)throw Error('Incomplete rate results');
+    const {fields}=saveRates(args.field??'preview',keys,values);
+    if(!args.field){
+      const {offset=0,limit=50}=args;
+      return {epoch,total:keys.length,offset,rows:keys.slice(offset,offset+limit).map((key,i)=>({key,value:values[offset+i]}))};
+    }
+    const {columns}=await query({});
+    const field=fields[0].field;
+    if(columns.some(c=>c.toLowerCase()===field.toLowerCase()))throw Error('Choose a new field name');
+    const next=await host.edit(epoch,{keys,fields});
+    if(!next||next===epoch)throw Error('No table change confirmed');
+    return {epoch:next,field,rows:keys.length};
+  }
   if(name==='geoda_selection'){
     const {revision:base,mode,keys}=args;
     if(new Set(keys).size!==keys.length)throw Error('Use distinct row keys');
@@ -542,9 +579,18 @@ export async function workspaceCommand(name,args,host){
   const referenceRows=['geoda_analysis_rows','geoda_rate_save','geoda_class_select'].includes(name)&&prior?.kind==='mapOutput'&&prior.role==='referenceRate';
   if(!referenceRows&&prior?.kind==='mapOutput'&&name!=='geoda_view_close'&&name!=='geoda_lisa_map')
     throw Error('Use the source window to change the analysis.');
+  if(name==='geoda_matrix_cells'){
+    if(!prior.ready||prior.kind!=='matrix')throw Error('Choose a fitted scatter matrix');
+    const {revision}=await query({});
+    if(prior.options.regimes&&String(prior.summary?.revision)!==String(revision))throw Error('Wait for selection results');
+    const out=host.analysisRows(prior.id);
+    if(!out?.pairs||JSON.stringify(windows().find(w=>w.id===prior.id))!==JSON.stringify(prior))throw Error('Matrix settings changed');
+    const {offset=0,limit=50}=args;
+    return {epoch,revision,fields:prior.fields,standard:prior.options.standard,total:out.pairs.length,offset,cells:out.pairs.slice(offset,offset+limit)};
+  }
   if(name==='geoda_class_select'){
-    if(!prior.ready||(!referenceRows&&!rateKinds.includes(prior.kind)&&prior.kind!=='HISTOGRAM'))
-      throw Error('Choose a ready rate map or histogram');
+    if(!prior.ready||(!referenceRows&&!rateKinds.includes(prior.kind)&&!['box','HISTOGRAM'].includes(prior.kind)))
+      throw Error('Choose a ready rate map, box plot or histogram');
     const out=host.analysisRows(prior.id);
     if(!out?.categories||out.keys.length!==initial.rows)throw Error('Use a classified result with up to 1000 rows');
     const categories=new Set(args.categories);
@@ -562,6 +608,14 @@ export async function workspaceCommand(name,args,host){
     const fields=[];
     if(args.field)fields.push(...saveRates(args.field,out.keys,out.values).fields);
     if(args.categoryField)fields.push(...saveRates(args.categoryField,out.keys,out.categories).fields);
+    if(args.rawField){
+      if(!['spatialrate','eb','spatialeb'].includes(prior.kind))throw Error('Choose a smoothed rate map');
+      const [x,y]=prior.fields;
+      const raw=await host.query(epoch,calculatorSpec({op:'rate',x,y,scale:prior.options.scale}));
+      current();
+      if(JSON.stringify(raw.keys)!==JSON.stringify(out.keys))throw Error('Mismatched source keys');
+      fields.push(...saveRates(args.rawField,raw.keys,raw.values).fields);
+    }
     const names=fields.map(f=>f.field.toLowerCase());
     if(!names.length||new Set(names).size!==names.length)throw Error('Provide distinct new fields');
     const {columns}=await query({});
@@ -591,7 +645,7 @@ export async function workspaceCommand(name,args,host){
     return {epoch:next,field,rows:out.keys.length,...(cart?{}:{othersCode:prior.summary.othersCode})};
   }
   if(name==='geoda_analysis_rows'){
-    if(!prior.ready||(!referenceRows&&prior.kind!=='HISTOGRAM'&&prior.kind!=='cartogram'&&prior.kind!=='colocation'&&!methods.includes(prior.kind))||clusterKinds.includes(prior.kind))throw Error('Choose a fitted analysis');
+    if(!prior.ready||(!referenceRows&&!['box','HISTOGRAM'].includes(prior.kind)&&prior.kind!=='cartogram'&&prior.kind!=='colocation'&&!methods.includes(prior.kind))||clusterKinds.includes(prior.kind))throw Error('Choose a fitted analysis');
     const out=host.analysisRows(prior.id);
     if(!out)throw Error('Use a fitted result with up to 1000 rows');
     const {offset=0,limit=100}=args;

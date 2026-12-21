@@ -23,6 +23,8 @@ def write_zip(package, gallery, output):
         ("cearaRatesSHA256", "Ceara-Rates.gda", "6.9"),
         ("oaxacaBinsSHA256", "Oaxaca-Histogram.gda", "7.5"),
         ("oaxacaLinkedSHA256", "Oaxaca-Linked.gda", "7.6"),
+        ("oaxacaMeansSHA256", "Oaxaca-Averages.gda", "7.20"),
+        ("oaxacaMatrixSHA256", "Oaxaca-Correlations.gda", "7.17"),
     ]:
         if key in record:
             extras[name] = package / name

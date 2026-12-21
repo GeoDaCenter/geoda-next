@@ -45,16 +45,20 @@ function Chart({name,periods,labels,first,last,range,digits,all,choose}){
   </svg>;
 }
 
-export function Averages20({data,time,selected,run,onClose,onStatistics}){
+export function Averages20({data,time,selected,run,onClose,onStatistics,view,record,revision}){
+  const saved=view?.options??{};
+  const restoreSeries=saved.seriesName&&time?.groups.some(g=>g.name===saved.seriesName&&
+    JSON.stringify(g.fields)===JSON.stringify(view.fields));
   const cols=useMemo(()=>Object.keys(data.columns),[data.columns]);
   const [file,prepare]=useState(null);
-  const [field,variable]=useState(data.x||cols[0]);
-  const [extra,second]=useState(''), [all,setAll]=useState(false);
-  const [first,from]=useState(0),[last,to]=useState(0);
-  const [left,group1]=useState('selected'),[right,group2]=useState('unselected');
+  const [field,variable]=useState(restoreSeries?'time:'+saved.seriesName:view?.fields[0]||data.x||cols[0]);
+  const [extra,second]=useState(!restoreSeries&&view?.fields[1]||''), [all,setAll]=useState(saved.meanGroups?.[0]==='all');
+  const [first,from]=useState(saved.periods?.[0]??0),[last,to]=useState(saved.periods?.[1]??0);
+  const [left,group1]=useState(all?'selected':saved.meanGroups?.[0]??'selected');
+  const [right,group2]=useState(all?'unselected':saved.meanGroups?.[1]??'unselected');
   const [output,show]=useState(false),[saveResults,include]=useState(false);
-  const [setup,config]=useState(false),[custom,define]=useState(false),[fixed,lock]=useState(true);
-  const [limits,range]=useState(['0','100']),[precision,digits]=useState(2);
+  const [setup,config]=useState(saved.showSettings??true),[custom,define]=useState(!!saved.valueRange?.length),[fixed,lock]=useState(saved.fixed??true);
+  const [limits,range]=useState(saved.valueRange?.length?saved.valueRange.map(String):['0','100']),[precision,digits]=useState(saved.axisDigits??2);
   const [result,set]=useState(null),[error,warn]=useState('');
   const queue=useRef(Promise.resolve()),submit=useRef(run);
   submit.current=run;
@@ -65,7 +69,8 @@ export function Averages20({data,time,selected,run,onClose,onStatistics}){
   const g1=all?'all':left, g2=all?'all':right;
   const a=first<names.length?first:0,b=last<names.length?last:0;
   const options=JSON.stringify([names,a,b,g1,g2]);
-  const request=useMemo(()=>({model:'averages',x:names,options:{regression:true,first:a,last:b,groups:[g1,g2],selected:Array.from(selected)}}),[options,selected]);
+  const selectionKey=JSON.stringify(selected);
+  const request=useMemo(()=>({model:'averages',x:names,options:{regression:true,first:a,last:b,groups:[g1,g2],selected:Array.from(selected)}}),[options,selectionKey,revision]);
   const current=result?.request===request;
   const fit=result?.options===options?result.fit:null;
   const initialRange=useMemo(()=>{
@@ -104,6 +109,11 @@ export function Averages20({data,time,selected,run,onClose,onStatistics}){
   const values=fit?.periods.flatMap(p=>Object.keys(groups).map(g=>p[g].mean))||[];
   const valid=limits.every(s=>s!==''&&Number.isFinite(+s))&&+limits[0]<+limits[1];
   const bounds=custom&&valid?limits.map(Number):fixed?initialRange:domain(values);
+  const recipe=JSON.stringify({periods:[a,b],meanGroups:[g1,g2],fixed,axisDigits:precision,
+    seriesName:series?.name||'',showSettings:setup,valueRange:custom&&valid?bounds:[]});
+  useEffect(()=>{
+    if(current&&fit)record?.(names,JSON.parse(recipe),{revision,...fit});
+  },[current,fit,recipe,revision]);
   const rows=[[g1,a],[g2,b]];
   const comparison=fit?.comparison, did=fit?.interaction;
   const report=did||fit?.dummy;
@@ -153,12 +163,12 @@ export function Averages20({data,time,selected,run,onClose,onStatistics}){
         <table aria-label="Group statistics"><thead><tr><th>Group</th><th>Obs.</th><th>Mean</th><th>S.D.</th></tr></thead>
           <tbody>{rows.map(([g,t],i)=>{
             const v=fit?.periods[t][g];
-            return <tr key={i} style={{color:color[g]}}><th>{groups[g]}</th><td>{v?.n??'—'}</td><td>{fmt(v?.mean)}</td><td>{fmt(v?.sd)}</td></tr>;
+            return <tr key={i} style={{color:color[g]}}><th>{groups[g]}</th><td>{v?.n??'—'}</td><td>{fmt(v?.mean,precision)}</td><td>{fmt(v?.sd,precision)}</td></tr>;
           })}</tbody>
         </table>
         {comparison?<section className="av-anova">
           <b>Do Means Differ? (ANOVA)</b>
-          <div>F(1, {comparison.df}) = {fmt(comparison.f)} · p {comparison.p<.0001?'':'= '}{prob(comparison.p)}</div>
+          <div data-mean-test={comparison.f}>F(1, {comparison.df}) = {fmt(comparison.f)} · p {comparison.p<.0001?'':'= '}{prob(comparison.p)}</div>
           <span>Mean difference {fmt(comparison.difference)}</span>
         </section>:<p>{did?'Two groups and two periods. Run the interaction test to compare changes.':
           selected.length===0&&!all?'Brush the map or a plot to compare selected and unselected records.':'Choose two distinct groups or periods with sufficient variation.'}</p>}
@@ -202,8 +212,8 @@ const css=`
 .avg20 .av-group label{flex:1;min-width:0}
 .avg20 .av-group{margin-bottom:6px}
 .avg20 .av-options input[type=number]{width:90px}
-.avg20 main{display:grid;grid-template-columns:minmax(330px,43%) 1fr;min-height:calc(100% - 52px)}
-.avg20 aside{padding:18px 14px;border-right:1px solid #d5e0ea}
+.avg20 main{display:grid;grid-template-columns:minmax(315px,43%) minmax(0,1fr);min-height:calc(100% - 52px)}
+.avg20 aside{container-type:inline-size;padding:18px 14px;border-right:1px solid #d5e0ea}
 .avg20 aside>label>select{max-width:68%;margin-left:auto}
 .avg20 h4{font-size:13px;margin:18px 0 12px}
 .avg20 table{width:100%;border-collapse:collapse;margin:15px 0}
@@ -211,8 +221,17 @@ const css=`
 .avg20 th:first-child{text-align:left}
 .avg20 thead{background:#eff5f8}
 .avg20 .av-graph{text-align:center;align-self:center;padding:10px}
-.avg20 .av-graph>svg{display:block;width:100%;color:#1d4161;fill:currentColor;font-size:12px}
+.avg20 .av-graph>svg{display:block;width:100%;max-height:68vh;color:#1d4161;fill:currentColor;font-size:12px}
 .avg20 .av-anova{line-height:1.8;padding:12px;background:#eef8f7;border-radius:6px}
 .avg20 .av-report{position:absolute;inset:60px 5% auto;background:white;padding:12px 17px 18px;box-shadow:0 8px 42px #1235;border:1px solid #c7d7e1;border-radius:10px;overflow:auto;max-height:calc(100% - 70px)}
 .avg20 [role=alert]{color:#a02b2b}
+@container (max-width:340px){
+  .avg20 .av-group label{display:grid;gap:3px}
+  .avg20 .av-group select{width:100%}
+  .avg20 .av-group{flex-wrap:wrap}
+}
+@media(max-width:590px){
+  .avg20 main{grid-template-columns:minmax(0,1fr)}
+  .avg20 aside{border-right:none}
+}
 `;

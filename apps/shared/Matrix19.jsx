@@ -2,7 +2,7 @@ import {WindowFrame} from './WindowFrame.jsx';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {autoRestore} from './view-state.cjs';
 import { Plot, style } from './Explore.jsx';
-import { defaults, maxVariables, coefficient, drawMatrix, selectedColor, otherColor, curveColor } from './matrix19.mjs';
+import { defaults, matrixIntervals, maxVariables, coefficient, drawMatrix, selectedColor, otherColor, curveColor } from './matrix19.mjs';
 
 const matrixStyle=`
 .mx19{position:relative}
@@ -22,7 +22,7 @@ const matrixStyle=`
 .mx19 .mx-dual select{max-width:none;padding:0;overflow:auto;width:100%}
 .mx19 .mx-dual select option{padding:3px 7px}
 .mx19 .mx-dlg p{margin:0;line-height:1.55;color:#49637a}
-.mx19 .mx-dlg footer{display:flex;gap:7px;justify-content:flex-end}
+.mx19 .mx-dlg footer{display:flex;flex-wrap:wrap;gap:7px;justify-content:flex-end}
 .mx19 .mx-dlg footer button:last-child{background:#05756e;border:1px solid #05756e;color:white}
 .mx19 button:disabled{opacity:.5;cursor:default}
 .mx19 .mx-dlg fieldset{margin:0;display:flex;flex-wrap:wrap;gap:5px 9px;border:1px solid #c7d9e6;border-radius:7px}
@@ -61,6 +61,14 @@ const matrixStyle=`
 function Variables({fields,include,update,limit,close,apply}) {
   const [left,choose]=useState(''),[right,mark]=useState('');
   const available=fields.filter(f=>!include.includes(f));
+  const index=include.indexOf(right);
+  function move(by){
+    if(index<0||index+by<0||index+by>=include.length)return;
+    const next=include.slice();
+    next.splice(index,1);
+    next.splice(index+by,0,right);
+    update(next);
+  }
   const add=field=>{
     if(!available.includes(field)||include.length>=limit)return;
     const i=available.indexOf(field);
@@ -99,6 +107,8 @@ function Variables({fields,include,update,limit,close,apply}) {
       include.length<2?'Select two variables for a live preview. Double-click to add or remove.':
       'Preview updated. Columns correspond to X, rows to Y.'}</p>
     <footer>
+      <button disabled={index<1} onClick={()=>move(-1)}>Up</button>
+      <button disabled={index<0||index===include.length-1} onClick={()=>move(1)}>Down</button>
       <button onClick={()=>{update([]);choose('');mark('');}} disabled={!include.length}>Remove All</button>
       <button onClick={close}>Cancel</button>
       <button onClick={apply} disabled={include.length<2}>Done</button>
@@ -106,8 +116,8 @@ function Variables({fields,include,update,limit,close,apply}) {
   </aside>;
 }
 
-const labels={linear:'Show Linear Smoother',lowess:'Show LOWESS Smoother',regimes:'Regimes Regression',slopes:'Display Slope Values'};
-function matrixPages({v,set,save}) {
+const labels={multicolor:'Color by bin',linear:'Show Linear Smoother',lowess:'Show LOWESS Smoother',regimes:'Regimes Regression',slopes:'Display Slope Values'};
+function matrixPages({v,set,save,rows}) {
   const toggle=id=><label key={id}>
     <input type="checkbox" checked={v[id]} onChange={e=>set(id,e.target.checked)}/>{labels[id]}
   </label>;
@@ -134,6 +144,8 @@ function matrixPages({v,set,save}) {
       </details>
     </>,
     View:<>
+      {number('intervals','Choose Intervals',1,Math.min(rows,200))}
+      {toggle('multicolor')}
       {number('axisDigits','Set Display Precision on Axes',0,8)}
       {toggle('regimes')}{toggle('slopes')}
     </>,
@@ -229,24 +241,24 @@ function Estimates({results,regimes,data,set,onSelect}) {
   </>;
 }
 
-export function Matrix19({view,record,data,selected=[],onSelect,onPreview,onCancel,onClose,onStatistics,run}) {
+export function Matrix19({view,record,revision,data,selected=[],onSelect,onPreview,onCancel,onClose,onStatistics,run}) {
   const fields=useMemo(()=>Object.keys(data.columns),[data.columns]);
   const limit=maxVariables(data.keys.length,fields.length);
   const restored=view?.fields.length<=limit&&autoRestore(view,data);
   const [committed,commit]=useState(()=>restored?view.fields:Array.from(new Set([data.x,data.y,...fields].filter(f=>fields.includes(f)))).slice(0,Math.min(4,limit)));
   const [draft,update]=useState(()=>!restored&&view?view.fields.filter(f=>fields.includes(f)).slice(0,limit):[]);
   const [panel,show]=useState(restored?'':'variables');
-  const [v,configure]=useState(()=>restored?{...defaults,...view.options}:defaults);
+  const [v,configure]=useState(()=>({...defaults,...(restored?view.options:{}),intervals:Math.min(data.keys.length,restored&&view.options.intervals||matrixIntervals(data.keys.length))}));
   const [details,expand]=useState(restored&&!!view.options.details);
   const [fit,showFit]=useState(),[lines,showLines]=useState(),[error,warn]=useState('');
   const names=panel==='variables' && draft.length>=2?draft:committed;
   const ready=names.length>=2;
   const submit=useRef(run),queue=useRef(Promise.resolve()),exportPlot=useRef();
   submit.current=run;
-  const geometry=useMemo(()=>({kind:'matrix',columns:data.columns,names,point:v.point,shape:v.shape,contextMenu:true}),
-    [names,data.columns,v.point,v.shape]);
+  const geometry=useMemo(()=>({kind:'matrix',columns:data.columns,names,point:v.point,shape:v.shape,intervals:v.intervals,multicolor:v.multicolor,contextMenu:true}),
+    [names,data.columns,v.point,v.shape,v.intervals,v.multicolor]);
   const group=v.regimes?selected:null;
-  const key=JSON.stringify([names,v.standard,v.regimes]);
+  const key=JSON.stringify([names,v.standard,v.regimes,v.regimes?revision:null]);
   const smoothKey=JSON.stringify([names,v.span,v.iterations,v.delta]);
   const results=fit?.key===key?fit.values:null;
   const curves=lines?.key===smoothKey?lines.values:null;
@@ -278,19 +290,21 @@ export function Matrix19({view,record,data,selected=[],onSelect,onPreview,onCanc
     }).catch(e=>{if(!obsolete){configure(old=>({...old,lowess:false}));warn(e.message);}});
     return ()=>{obsolete=true;};
   },[smoothKey,ready,v.lowess,curves]);
-  useEffect(()=>{
-    if(!results || !onStatistics)return;
-    const pairs=results.cells.map(({row,col,fit})=>({
+  const pairs=useMemo(()=>results?.cells.map(({row,col,fit,error})=>({
+      ...(error?{error}:{}),
       row,col,n:fit?.n,value:fit?.full?.slope.value,p:fit?.full?.slope.p,marked:fit?.marked,
       selected:fit?.selected?.slope.value,other:fit?.other?.slope.value,
-    }));
+    })),[results]);
+  useEffect(()=>{
+    if(!results || !onStatistics)return;
     onStatistics({names,standard:v.standard,regimes:v.regimes,pairs,
       curves:v.lowess?curves?.cells.map(c=>c.points?.length||0):[],span:curves?.span});
   },[results,curves,v.lowess,onStatistics]);
 
   useEffect(()=>{
     if(panel!=='variables'&&results&&(!v.lowess||curves)){
-      record?.(committed,{...v,details},{cells:results.cells.length,
+      record?.(committed,{...v,details},{cells:results.cells.length,intervals:v.intervals,outputs:{pairs},
+        ...(v.regimes?{revision}:{}),
         fitted:results.cells.filter(c=>c.fit).length,curves:v.lowess?curves.cells.filter(c=>c.points?.length).length:0});
     }
   },[panel,results,curves,committed,v,details]);
@@ -316,7 +330,7 @@ export function Matrix19({view,record,data,selected=[],onSelect,onPreview,onCanc
     locked={!!panel} onClose={onClose} count={selected.length}
     shortcuts={<>{variables}
         <button data-estimates110 aria-pressed={details} onClick={()=>expand(!details)}>Estimates</button>
-    </>} actions={variables} pages={matrixPages({v,set,save})}
+    </>} actions={variables} pages={matrixPages({v,set,save,rows:data.keys.length})}
     className="xp-root mx19" data-explore="matrix" data-matrix-size={k}
     data-standard={v.standard} data-shape={v.shape} data-curves={count} data-slopes={v.slopes} data-linear={v.linear}
     style={{'--mx-w':(110+k*112)+'px','--mx-h':(57+k*75)+'px'}}
@@ -334,7 +348,7 @@ export function Matrix19({view,record,data,selected=[],onSelect,onPreview,onCanc
       </div>}
       <div className="mx-foot">
         <b style={{color:v.line}}>{v.standard?'Correlation':'Slope'}</b>
-        {v.regimes&&<><b style={{color:selectedColor}}>Selected</b><b style={{color:otherColor}}>Unselected</b></>}
+        {v.regimes&&<><b style={{color:selectedColor}}>Selected slope</b><b style={{color:otherColor}}>Unselected slope</b></>}
         {v.lowess && <b style={{color:curveColor}}>LOWESS · {v.span}</b>}
         <output>{issue?issue.error:!results||v.lowess&&!curves?'Fitting…':k*(k-1)+' scatter plots · '+k+' histograms'}</output>
         <button disabled={!selected.length} onClick={()=>onSelect([],'replace')}>Clear</button>

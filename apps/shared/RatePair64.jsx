@@ -10,8 +10,11 @@ export const pairStyle64=`
 .atool .rate-pane>.abar button{display:flex;align-items:center;gap:4px;font-size:11px;text-align:left}
 .atool .rate-pane>.abar span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .atool .rate-pane>.bands64{min-width:0}
-.atool .rate-save summary{cursor:pointer;padding:6px 9px;color:#076864;border:1px solid #aaccc7;background:white;border-radius:6px}
-.atool .rate-save[open]{width:100%}
+.atool dialog.rate-save{border:1px solid #b4cbd7;background:white;color:#17354d;padding:18px;width:min(410px,95vw);border-radius:10px;box-shadow:0 12px 48px #1235}
+.atool dialog.rate-save::backdrop{background:#0f273949}
+.atool dialog.rate-save>label{margin:14px 0 0}
+.atool dialog.rate-save .abar:last-child{margin-top:18px}
+.atool .rate-save [data-save-rates]{background:#08756d;color:white}
 .atool .rate-save .abar{margin:6px 0 0}
 .atool .rate-host{container-type:inline-size}
 @container (max-width:520px){

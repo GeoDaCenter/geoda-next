@@ -12,7 +12,7 @@ const localFields={lisa26:1,localBi:2,gearyMulti:-1};
 const localMaps=Object.keys(localFields);
 const {cartOptions}=require('./cartogram.cjs');
 const {coOptions}=require('./colocation.cjs');
-const counts={...Object.fromEntries(studies.map(k=>[k,-1])),regression:-1,neighborMatch:-1,bubble:-1,pcp:-1,'3d':3,matrix:-1,conditional:-1,SCATTER:2,HISTOGRAM:1,box:1,compare:2,cartogram:2,colocation:-1,movie:2,mapView:1,weights22:-1,kmeans:null,kmedians:null,ward:null,dbscan30:null,hdbscan30:null,heat30:null,...localFields};
+const counts={...Object.fromEntries(studies.map(k=>[k,-1])),regression:-1,neighborMatch:-1,bubble:-1,pcp:-1,'3d':3,matrix:-1,conditional:-1,SCATTER:2,HISTOGRAM:1,box:1,averages:-1,compare:2,cartogram:2,colocation:-1,movie:2,mapView:1,weights22:-1,kmeans:null,kmedians:null,ward:null,dbscan30:null,hdbscan30:null,heat30:null,...localFields};
 const styles=['','unique','box15','box30','quartiles','geoquantile','sextiles','octiles','geoequal','geojenks','stddev','percentile'];
 // Restore only typed inputs to the local algorithms, never serialized
 // results, arbitrary model names, output field writes or executable actions.
@@ -289,6 +289,20 @@ function viewState(kind,fields,options={},rect){
   const view={kind,fields,options:counts[kind]===null?analysisOptions(kind,fields,options):{}};
   if(kind==='cartogram')view.options=cartOptions(options);
   if(kind==='colocation')view.options=coOptions(fields,options);
+  if(kind==='averages'){
+    const {meanGroups=['selected','unselected'],periods=[0,0],seriesName='',fixed=true,
+      valueRange=[],axisDigits=2,showSettings=true}=options;
+    if(!fields.length||fields.length>4096||new Set(fields).size!==fields.length||
+       typeof seriesName!=='string'||seriesName.length>1024||(fields.length>2&&!seriesName)||
+       !Array.isArray(meanGroups)||meanGroups.length!==2||
+       !meanGroups.every(g=>['selected','unselected','all'].includes(g))||
+       (meanGroups.includes('all')&&!meanGroups.every(g=>g==='all'))||
+       !Array.isArray(periods)||periods.length!==2||!periods.every(i=>Number.isInteger(i)&&i>=0&&i<fields.length)||
+       typeof fixed!=='boolean'||typeof showSettings!=='boolean'||!Number.isInteger(axisDigits)||axisDigits<0||axisDigits>6||
+       !Array.isArray(valueRange)||valueRange.length!==0&&
+          (valueRange.length!==2||!valueRange.every(Number.isFinite)||valueRange[0]>=valueRange[1]))return null;
+    view.options={meanGroups,periods,seriesName,fixed,valueRange,axisDigits,showSettings};
+  }
   if(kind==='movie'){
     const {frame=0,speed=3,cumulative=true,descending=false,loop=true,reverse=false,showSettings=true}=options;
     if(!Number.isSafeInteger(frame)||frame<0||!Number.isInteger(speed)||speed<1||speed>10||
@@ -356,6 +370,10 @@ function viewState(kind,fields,options={},rect){
     }
   }
   if((kind==='box'||kind==='conditional')&&[1.5,3].includes(options.hinge))view.options.hinge=options.hinge;
+  if(kind==='matrix'){
+    if(typeof options.multicolor==='boolean')view.options.multicolor=options.multicolor;
+    if(Number.isInteger(options.intervals)&&options.intervals>0&&options.intervals<=200)view.options.intervals=options.intervals;
+  }
   if(kind==='HISTOGRAM'){
     for(const key of ['binColumns','multicolor'])if(typeof options[key]==='boolean')view.options[key]=options[key];
     if(['histogram','unique'].includes(options.method)||typeof options.method==='string'&&/^custom:.{1,128}$/.test(options.method))
@@ -411,7 +429,7 @@ function editViews(views,edit,project){
 // keep their usual minimum width.
 function studyWidth(kind,normal){
   if(kind==='mapView'||kind==='colocation')return 360;
-  return [...multiKinds,'conditional','matrix','HISTOGRAM','SCATTER','box'].includes(kind)?560:normal;
+  return [...multiKinds,'conditional','matrix','HISTOGRAM','SCATTER','box','averages'].includes(kind)?560:normal;
 }
 // Preserve intentional layering. Only resize rows that form a tiled grid.
 // The original array order doubles as the window stacking order.
