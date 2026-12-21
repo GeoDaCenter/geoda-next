@@ -355,7 +355,14 @@ function viewState(kind,fields,options={},rect){
     for(const k of ['labels','rivers','monochrome'])if(typeof options[k]==='boolean')view.options[k]=options[k];
     // The current session's permission to fetch tiles is deliberately absent.
   }
-  if(kind==='mapView'){
+  if(kind==='mapView'||kind==='cartogram'){
+    const {legendPosition:p,legendOrder:order}=options;
+    if(p!=null){
+      if(!Array.isArray(p)||p.length!==2||!p.every(x=>Number.isFinite(x)&&x>=0&&x<=1))return null;
+      view.options.legendPosition=p.slice();
+    }
+    if(kind==='mapView'&&Array.isArray(order)&&order.length<=66&&new Set(order).size===order.length&&
+       order.every(i=>Number.isInteger(i)&&i>=0&&i<order.length))view.options.legendOrder=order.slice();
     const a=options.appearance;
     if(a){
       const style={};
@@ -365,6 +372,8 @@ function viewState(kind,fields,options={},rect){
       if(Number.isInteger(a.precision)&&a.precision>=0&&a.precision<=15)style.precision=a.precision;
       if(Object.keys(style).length)view.options.appearance=style;
     }
+  }
+  if(kind==='mapView'){
     if(options.style==='themeless')view.options.style=options.style;
     if(require('./classicMaps.cjs').variableClasses.includes(options.style)&&Number.isInteger(options.k)&&options.k>=2&&options.k<=10)
       view.options.k=options.k;

@@ -355,6 +355,10 @@ impl Base {
         self.text_color(pix, labels, dpi, [38,61,79]);
     }
 
+    pub(crate) fn text_width(&self, label: &str, dpi: f32) -> f32 {
+        label.chars().map(|c| self.font.metrics(c, 11. * dpi).advance_width.round()).sum::<f32>() / dpi
+    }
+
     pub(crate) fn text_color(&self, pix: &mut Pixmap, labels: Vec<(f32, f32, String)>, dpi: f32, ink: [u32;3]) {
         for (x, y, name) in labels {
             let mut left = (x * dpi) as i32;

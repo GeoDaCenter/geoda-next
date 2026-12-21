@@ -48,8 +48,8 @@ const perKind={
   averages:['meanGroups','periods','fixed','showSettings','axisDigits','valueRange','seriesName'],
   matrix:['intervals','multicolor','shape','line','point','axisDigits','standard','regimes','linear','lowess','slopes','details','span','iterations','delta'],
   conditional:['facet','hm','hk','vm','vk','theme','k','regression','hinge','hCuts','vCuts','colorCuts'],
-  mapView:['style','k','displayDigits','scientific','reference','sync','preset','showSettings','basemap','online','labels','rivers','monochrome','transparency'],
-  cartogram:['style','k','cartCamera','cartIterations','cartOrder','cartColors','linkedMap','showSettings'],
+  mapView:['legendPosition','dockLegend','legendBackground','style','k','displayDigits','scientific','reference','sync','preset','showSettings','basemap','online','labels','rivers','monochrome','transparency'],
+  cartogram:['legendPosition','dockLegend','legendBackground','displayDigits','scientific','style','k','cartCamera','cartIterations','cartOrder','cartColors','linkedMap','showSettings'],
   colocation:['coScheme','excludeCodes','coOrder','coColors','showSettings'],
   movie:['frame','cutoff','revision','descending','cumulative','loop','reverse','speed','showSettings'],
   compare:['style','secondary','reference','secondReference','sync','syncSecond','bars'],
@@ -65,6 +65,7 @@ const perKind={
 const cutList=list(1,9,{type:'number'});
 const color={type:'string',pattern:'^#[0-9a-fA-F]{6}$'};
 const plotArgs={
+  legendPosition:list(2,2,number(0,1)),dockLegend:bool,legendBackground:color,
   cartCamera:list(3,3,number(-1,24)),
   cartIterations:integer(1,20000),linkedMap:bool,cartOrder:list(0,66,integer(0,65)),cartColors:list(0,66,color),
   coScheme:choice(...Object.keys(schemes)),
@@ -330,12 +331,17 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
     if(o.intervals>rows||o.count>(g?.fields.length||0))throw Error('Invalid intervals or period count');
     o.manual=g?g.fields.indexOf(names[0]):0;
   }
-  if(kind==='mapView'){
-    if(patch.displayDigits!=null||patch.scientific!=null){
+  if(kind==='mapView'||kind==='cartogram'){
+    if(patch.dockLegend!=null&&(!patch.dockLegend||patch.legendPosition))throw Error('Use dockLegend=true or legendPosition');
+    if(patch.dockLegend)delete o.legendPosition;
+    if(patch.displayDigits!=null||patch.scientific!=null||patch.legendBackground){
       o.appearance={...o.appearance};
       if(patch.displayDigits!=null)o.appearance.precision=patch.displayDigits;
       if(patch.scientific!=null)o.appearance.scientific=patch.scientific;
+      if(patch.legendBackground)o.appearance.background=patch.legendBackground;
     }
+  }
+  if(kind==='mapView'){
     if(o.style==='themeless'&&preset)throw Error('Choose a classified map to use a palette');
     if(patch.k!=null&&(!variableClasses.includes(o.style)||patch.k>10))throw Error('Choose 2–10 classes for Quantile, Natural Breaks or Equal Intervals');
     if(!variableClasses.includes(o.style))delete o.k;

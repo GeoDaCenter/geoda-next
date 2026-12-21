@@ -1,6 +1,6 @@
 // Typed cartogram recipes. Coordinates and neighbor lists never come from a
 // file or tool call. The shared Rust solver regenerates them from source rows.
-const styles={box15:'Box Map · 1.5',box30:'Box Map · 3.0',percentile:'Percentile Map',
+const styles={themeless:'Themeless',box15:'Box Map · 1.5',box30:'Box Map · 3.0',percentile:'Percentile Map',
   stddev:'Standard Deviation Map',unique:'Unique Values Map',
   geoquantile:'Quantile Map',geoequal:'Equal Intervals',geojenks:'Natural Breaks'};
 

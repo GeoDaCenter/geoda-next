@@ -80,12 +80,13 @@ export function sceneImage(snapshot,width,height){
     const radius=unit*(points.length<1000?3.8:1.6);
     for(const [slot,u,v] of points){
       const attrs=' cx="'+x(u)+'" cy="'+y(v)+'" r="'+n(radius)+'"';
-      out.push('<circle'+attrs+' fill="'+fill(slot)+'" fill-opacity="'+alpha(slot)+'"/>');
-      if(l.active&&opacity&&chosen.has(slot))selectedShapes.push('<circle'+attrs+' fill-opacity="'+opacity+'"/>');
+      const symbol='<circle'+attrs+' fill="'+fill(slot)+'" fill-opacity="'+alpha(slot)+'"/>';
+      if(l.active&&opacity&&chosen.has(slot))selectedShapes.push(symbol);
+      else out.push(symbol);
     }
     out.push('</g>');
   }
-  if(selectedShapes.length)out.push('<g fill="#ff6313">',selectedShapes.join(''),'</g>');
+  if(selectedShapes.length)out.push('<g>',selectedShapes.join(''),'</g>');
   for(const [a,b,c,d,r,g,j,w] of links){
     const stroke=rgb([r,g,j].map(v=>Math.round(v*255)));
     out.push('<path d="M'+x(a)+','+y(b)+'L'+x(c)+','+y(d)+'" stroke="'+stroke+

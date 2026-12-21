@@ -32,7 +32,7 @@ function load(){
   return engine;
 }
 
-export function OnlineMap({project,epoch,redraw,local,viewport}){
+export function OnlineMap({project,epoch,redraw,local,viewport,producerOnly=false}){
   const source=project?.baseMap?.source;
   // Independent map windows never read or publish the main map's frame.
   const allowed=local?local.allowed:granted===epoch;
@@ -153,12 +153,13 @@ export function OnlineMap({project,epoch,redraw,local,viewport}){
   if(!active)return null;
   return <>
     <div ref={ref} aria-hidden="true" style={{position:'fixed',top:0,left:-2600,width:frameWidth,height:frameHeight,pointerEvents:'none',visibility:'hidden'}}/>
-    <div data-online-map={isolated?undefined:state} data-window-tiles={isolated?state:undefined} title={state==='fallback'?problem:''} data-source={source} style={{font:'11px system-ui',color:'#385266',padding:'3px 8px',background:'#f7fafc',WebkitAppRegion:'no-drag'}}>
+    {producerOnly?<output hidden data-online-map={state} data-source={source} title={state==='fallback'?problem:''}>
+      {state==='fallback'?'Natural Earth':null}</output>:<div data-online-map={isolated?undefined:state} data-window-tiles={isolated?state:undefined} title={state==='fallback'?problem:''} data-source={source} style={{font:'11px system-ui',color:'#385266',padding:'3px 8px',background:'#f7fafc',WebkitAppRegion:'no-drag'}}>
       {state==='ready'||(state==='loading'&&!isolated&&allowed&&currentFrame(project,true))?'OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors':
         state==='loading'?'Loading '+onlineThemes[source]+' · Natural Earth':<>
         Natural Earth · {state==='offline'?'online tiles paused':'tiles unavailable'}{' '}
         <button type="button" style={{display:'inline',padding:1,width:'auto',color:'#00686a'}} onClick={()=>local?(allowed?request():local.connect()):enableTiles(epoch)}>
           {state==='offline'?'Connect to OpenFreeMap':'Retry'}</button></>}
-    </div>
+    </div>}
   </>;
 }

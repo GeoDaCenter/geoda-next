@@ -236,6 +236,12 @@ impl Continuation {
 
 fn cart_color(ds: &Dataset, color: &str, options: &Value) -> Result<Value, String> {
     let method = options["style"].as_str().unwrap_or("box15");
+    if method == "themeless" {
+        let mut plain = compare34::single(ds, &[color.to_owned()], &json!({"style":method}))?;
+        plain["values"] = json!(field(ds, color)?);
+        plain["codes"] = json!(vec![1; ds.keys.len()]);
+        return Ok(plain);
+    }
     let k = match method {
         "box15" | "box30" | "percentile" | "stddev" => 6,
         "unique" => {
@@ -251,7 +257,7 @@ fn cart_color(ds: &Dataset, color: &str, options: &Value) -> Result<Value, Strin
     };
     let theme = Theme::new(ds, color, color, color, method, k)?;
     Ok(
-        json!({"classes":theme.assignments(),"legend":theme.metadata()["legend"],
+        json!({"classes":theme.assignments(),"legend":theme.metadata()["legend"],"breaks":theme.breaks,
         "values":field(ds,color)?,"codes":theme.category_values()}),
     )
 }
@@ -500,6 +506,9 @@ mod tests60 {
         assert_eq!(next["radius"], first["radius"]);
         assert_ne!(next["color"]["classes"], first["color"]["classes"]);
         assert_eq!(next["color"]["legend"][0]["count"], 2);
+        let plain = cart_color(&ds, "housing", &json!({"style":"themeless"})).unwrap();
+        assert_eq!(plain["legend"][0]["count"], ds.keys.len());
+        assert_eq!(plain["codes"], json!(vec![1; ds.keys.len()]));
         let c = cart_color(&ds, "zika_d", &json!({"style":"unique"})).unwrap();
         assert_eq!(c["legend"][1]["count"], 32);
         assert!(cart_color(&ds, "housing", &json!({"style":"unique"})).is_err());

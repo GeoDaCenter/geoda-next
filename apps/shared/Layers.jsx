@@ -52,25 +52,18 @@ function Opacity({ value, disabled, commit }) {
 
 // Project order is bottom to top. List the frontmost layer first, but keep
 // option values in project order. Only the active layer drives plots/table.
-export function Layers({ children, project, theme, onTheme, onEdit, counts, neighborCount, onChange, onAdd, onInvert, mapStatus, selectionCount = mapStatus }) {
+export function Layers({ standalone=false, children, project, theme, onTheme, onEdit, counts, neighborCount, onChange, onAdd, onInvert, mapStatus, selectionCount = mapStatus }) {
   const [settings,setSettings]=useState(false);
   const drawer=useRef(null);
   const desktop=!!window.geo;
-  const open=()=>drawer.current?.showPopover();
+  const open=()=>{if(!standalone)drawer.current?.showPopover()};
   React.useEffect(()=>{
     const node=drawer.current;
     if(!node)return;
     const show=e=>{if(e.detail==='layers')open()};
-    const toggle=()=>{
-      if(desktop&&!document.querySelector('dialog[open]'))window.geo.expandSpatial(node.matches(':popover-open'));
-    };
     window.addEventListener('geoda-map-options',show);
-    node.addEventListener('toggle',toggle);
-    return ()=>{
-      window.removeEventListener('geoda-map-options',show);
-      node.removeEventListener('toggle',toggle);
-    };
-  },[desktop]);
+    return ()=>window.removeEventListener('geoda-map-options',show);
+  },[standalone]);
   if (!project?.layers.length) return null;
   const { layers, coverage, background, camera } = project;
   const index = layers.findIndex((l) => l.active);
@@ -122,7 +115,7 @@ export function Layers({ children, project, theme, onTheme, onEdit, counts, neig
         .gda-layers .gda-layer-actions {gap:3px}
         .gda-layers .map-panel{width:min(620px,94vw);border:1px solid #abc4d3;color:#284557;background:white;
           box-sizing:border-box;border-radius:12px;box-shadow:0 12px 48px #16364c33;padding:16px;white-space:normal;max-height:90vh;overflow:auto}
-        .map-panel:popover-open{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+        .map-panel:popover-open,.map-panel[data-standalone=true]{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
         .map-panel .gda-controls{width:100%;padding-bottom:12px;border-bottom:1px solid #d8e2ea}
         .map-panel .gda-picker select{min-width:0}
         .map-panel .map-head{width:100%;display:flex;justify-content:space-between;align-items:center;font:650 15px system-ui}
@@ -130,8 +123,8 @@ export function Layers({ children, project, theme, onTheme, onEdit, counts, neig
       `}</style>
       {!desktop&&<>{toolbar}<button type="button" className="map-open" onClick={open}>Layers &amp; style</button></>}
       {layers.length>1&&settings&&<LayerSettings {...{project,counts,selectionCount,onChange}} close={()=>setSettings(false)}/>}
-      <div ref={drawer} className="map-panel" popover="auto" id="map-panel" aria-label="Layers and style">
-      <div className="map-head">Layers &amp; style<button type="button" onClick={()=>drawer.current.hidePopover()}>Done</button></div>
+      <div ref={drawer} className="map-panel" data-standalone={standalone} popover={standalone?undefined:"auto"} id="map-panel" aria-label="Layers and style">
+      <div className="map-head">Layers &amp; style<button type="button" onClick={()=>standalone?window.geo.close():drawer.current.hidePopover()}>Done</button></div>
       {desktop&&toolbar}
       <ThemeControls part="map" theme={theme} onChange={onTheme} onEdit={onEdit}/>
       {children}

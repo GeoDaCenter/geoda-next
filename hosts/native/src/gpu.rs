@@ -187,6 +187,7 @@ pub struct View {
     pub cursor: [f32; 2],
     pub brush: crate::brush::Brush,
     pub legend: crate::map_legend::Legend,
+    legend_layer: Option<(g::Texture, Option<tiny_skia::Pixmap>, u64)>,
     uniform: g::Buffer,
     resources: Option<g::BindGroup>,
     overlay: bool,
@@ -338,6 +339,19 @@ impl View {
         self.paint_layers(gpu, data, base);
     }
 
+    // Changing a legend never invalidates the data raster or the basemap.
+    pub fn repaint_legend(&mut self, gpu: &Gpu, data: &Data, base: &Base) {
+        let Some((texture, clean, signature)) = &self.legend_layer else { return };
+        let mut pixels = clean.clone().unwrap_or_else(|| tiny_skia::Pixmap::new(texture.width(), texture.height()).unwrap());
+        self.legend.paint(&mut pixels, self.window.scale_factor() as f32, data, base);
+        gpu.queue.write_texture(texture.as_image_copy(), pixels.data(), g::TexelCopyBufferLayout {
+            offset: 0, bytes_per_row: Some(4 * texture.width()), rows_per_image: None,
+        }, texture.size());
+        self.content = image_signature(&signature.to_ne_bytes(), &[], Some(pixels.data()));
+        self.retained = None;
+        self.stencil = None;
+    }
+
     fn paint_layers(&mut self, gpu: &Gpu, data: &Data, base: &Base) {
         let dpi = self.window.scale_factor() as f32;
         let mut pix = base.scene_image(self.kind, self.layout, dpi, self.layer, data, &self.scene);
@@ -348,7 +362,9 @@ impl View {
         } else {
             None
         };
-        if crate::map_bar::height(self.kind)>0. {
+        let interactive = crate::map_bar::height(self.kind) > 0.;
+        let clean = if interactive { upper.clone() } else { None };
+        if interactive {
             crate::map_bar::paint(&mut pix,dpi,data,base);
             let layer=upper.get_or_insert_with(||tiny_skia::Pixmap::new(pix.width(),pix.height()).unwrap());
             self.legend.paint(layer,dpi,data,base);
@@ -392,7 +408,8 @@ impl View {
         }
         // Include every static shader input in equality even when two
         // windows have identical geometry. Only hash on configure.
-        self.content = image_signature(pix.data(), ids.data(), upper.as_ref().map(|p| p.data()));
+        let signature = image_signature(pix.data(), ids.data(), None);
+        self.content = image_signature(&signature.to_ne_bytes(), &[], upper.as_ref().map(|p| p.data()));
         let features = gpu.device.create_texture_with_data(
             &gpu.queue,
             &g::TextureDescriptor {
@@ -466,6 +483,7 @@ impl View {
                 ],
             }),
         );
+        self.legend_layer = if interactive { overlay.map(|t| (t, clean, signature)) } else { None };
     }
 }
 fn image_signature(base: &[u8], ids: &[u8], overlay: Option<&[u8]>) -> u64 {
@@ -655,7 +673,7 @@ impl Gpu {
             pipeline("changed", "mark", true),
             pipeline("whole", "backdrop", true),
             pipeline("batched", "solid_dot", true),
-            pipeline("highlight", "orange_dot", true),
+            pipeline("highlight", "solid_dot", true),
         ];
         let make = |vert: &str, frag: &str| pipeline(vert, frag, false);
         let (backdrop, dots, brush, overlay) = (
@@ -668,7 +686,7 @@ impl Gpu {
             make("whole", "brush"),
             make("whole", "over"),
         );
-        let highlights = make("highlight", "orange_dot");
+        let highlights = make("highlight", "solid_dot");
         let association = make("association_vertex","association_fragment");
         Self {
             instance,
@@ -751,6 +769,7 @@ impl Gpu {
             layer,
             brush: Default::default(),
             legend: Default::default(),
+            legend_layer: None,
             cursor: [0.; 2],
             layout,
         };
@@ -847,8 +866,7 @@ impl Gpu {
             },
         ]);
         // Dense points are already ordered with the selected slots last.
-        // Their suffix has a constant orange tint, so the vertex stage can
-        // bypass palette/mask reads and the rasterizer needs only the UVs.
+        // The suffix uses the same per-slot colors as the ordinary point pass.
         // The histogram count uniform is unused on these point views.
         let n = data.rows.len() as u32;
         let selected =
@@ -865,6 +883,7 @@ impl Gpu {
         }
         // Map views share the unused final four histogram slots with WebGPU.
         if v.kind == Kind::Map {
+            params[20..24].copy_from_slice(&v.legend.rect);
             params[28..32].copy_from_slice(&data.theme.outline_uniform());
             if let Some(style)=data.neighbor_style(){
                 params[24..26].copy_from_slice(&style.uniform());
@@ -1537,7 +1556,7 @@ mod tests {
             "dot",
             "solid_dot",
             "highlight",
-            "orange_dot",
+
             "changed",
             "mark",
             "over",

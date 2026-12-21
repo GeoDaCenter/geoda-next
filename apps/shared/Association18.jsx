@@ -188,9 +188,8 @@ export function LayerSettings({project,counts,selectionCount,onChange,close}) {
   };
   useLayoutEffect(()=>{
     const el=dialog.current;
-    window.geo?.expandSpatial?.(true);
     el.showModal();
-    return ()=>{el.close();window.geo?.expandSpatial?.(false);};
+    return ()=>{el.close();;};
   },[]);
   function context(e,i) {
     e.preventDefault();

@@ -1,17 +1,17 @@
-//! Per-window legend. Coordinates are logical pixels, never dataset coordinates.
+//! Store fractions of available travel, independent of screen size and DPI.
+//! Hit testing and painting share the same logical-pixel rectangle.
 use crate::{model::Data, Base};
 use tiny_skia::{Paint, Pixmap, Rect, Transform};
 
 const HEADER: f32 = 31.;
 const ROW: f32 = 24.;
-const EDGE: f32 = 8.;
-const TOP: f32 = 42.;
+const TOP: f32 = 34.;
 type Point = [f32; 2];
 
 #[derive(Default)]
 pub struct Legend {
-    position: Option<Point>,
-    rect: [f32; 4],
+    pub position: Option<[f64; 2]>,
+    pub rect: [f32; 4],
     pub dragging: Option<Point>,
     pub dirty: bool,
     start: usize,
@@ -20,30 +20,26 @@ pub struct Legend {
     click: Option<(std::time::Instant, Point, Option<usize>)>,
 }
 fn width(w: f32) -> f32 {
-    (w * 0.25).clamp(162., 236.).min((w - 2. * EDGE).max(1.))
+    (w * 0.22).clamp(150., 225.).min(w * 0.38)
 }
 impl Legend {
     pub fn inset(&self, w: f32) -> f32 {
-        if self.position.is_none() && w >= 470. {
-            width(w) + EDGE * 2.
-        } else {
-            0.
-        }
+        // Keep the camera projection identical when the sidebar floats.
+        width(w)
     }
-    fn fit(&mut self, [w, h]: Point) {
-        let available = (h - TOP - EDGE).max(1.);
-        self.rows =
-            (((available - HEADER - 6.) / ROW).floor().max(1.) as usize).min(self.order.len());
+    fn measure(&mut self, [w, h]: Point) -> (Point, Point) {
+        let available = (h - TOP).max(1.);
+        self.rows = (((available - HEADER - 6.) / ROW).floor().max(1.) as usize).min(self.order.len());
         self.start = self.start.min(self.order.len() - self.rows);
         let height = (HEADER + ROW * self.rows as f32 + 6.).min(available);
-        let width = width(w);
-        let [x, y] = self.position.unwrap_or([EDGE, TOP]);
-        self.rect = [
-            x.clamp(EDGE, (w - width - EDGE).max(EDGE)),
-            y.clamp(TOP, (h - height - EDGE).max(TOP)),
-            width,
-            height,
-        ];
+        ([width(w), height], [(w - width(w)).max(0.), (available - height).max(0.)])
+    }
+    fn fit(&mut self, size: Point) {
+        let ([width, height], [dx, dy]) = self.measure(size);
+        self.rect = match self.position {
+            Some([x, y]) => [x as f32 * dx, TOP + y as f32 * dy, width, height],
+            None => [0., TOP, width, (size[1] - TOP).max(1.)],
+        };
     }
     pub fn contains(&self, [x, y]: Point) -> bool {
         let [l, t, w, h] = self.rect;
@@ -73,7 +69,7 @@ impl Legend {
             }
         }
         self.click = Some((now, p, row));
-        if row.is_none() {
+        if p[1] < self.rect[1] + HEADER {
             self.dragging = Some([p[0] - self.rect[0], p[1] - self.rect[1]]);
         }
         false
@@ -86,11 +82,13 @@ impl Legend {
             }
         }
         self.click = None;
-        let next = [p[0] - offset[0], p[1] - offset[1]];
-        self.position = if next[0] <= 16. && next[1] <= 54. {
+        let x = p[0] - offset[0];
+        let y = p[1] - offset[1] - TOP;
+        let (_, [dx, dy]) = self.measure(size);
+        self.position = if x <= 16. && y <= 16. {
             None
         } else {
-            Some(next)
+            Some([(x / dx.max(1.)).clamp(0., 1.) as f64, (y / dy.max(1.)).clamp(0., 1.) as f64])
         };
         self.fit(size);
         self.dirty = true;
@@ -101,6 +99,9 @@ impl Legend {
         self.dirty = true;
     }
     pub fn paint(&mut self, pix: &mut Pixmap, dpi: f32, data: &Data, base: &Base) {
+        if self.dragging.is_none() {
+            self.position = data.legend_position;
+        }
         let theme = data.theme.metadata();
         let style = &theme["mapStyle"];
         let Some(entries) = theme["legend"].as_array() else {
@@ -122,11 +123,14 @@ impl Legend {
                 pix.fill_rect(r, &paint, Transform::identity(), None);
             }
         };
-        rect(x, y, w, h, 0xc1d0dc);
-        rect(x + 1., y + 1., w - 2., h - 2., bg);
-        rect(x + 1., y + 1., w - 2., HEADER - 1., 0xeaf1f6);
+        let edge = if self.position.is_some() { 1. } else { 0. };
+        rect(x, y, w, h, 0xd6e2eb);
+        rect(x + edge, y + edge, w - 1. - edge, h - edge * 2., bg);
+        rect(x + edge, y + edge, w - 1. - edge, HEADER - 1. - edge, 0xf4f8fb);
+        rect(x, y + HEADER - 1., w, 1., 0xdce6ed);
         for j in 0..3 {
             rect(x + 10., y + 11. + j as f32 * 4., 11., 1., 0x55748b);
+            rect(x + w - 16., y + 10. + j as f32 * 4., 2., 2., 0x55748b);
         }
         let mut rows = Vec::new();
         for (j, &i) in self
@@ -147,11 +151,19 @@ impl Legend {
             );
             let count = format!("({})", e["count"]);
             let label = label(e["label"].as_str().unwrap_or(""), style, &data.theme.method);
-            let space = (((w - 42.) / 7.) as usize).saturating_sub(count.len());
+            let space = w - 38. - base.text_width(&format!(" {count}"), dpi);
+            let mut display = label.chars().take(64).collect::<String>();
+            if display.len() < label.len() || base.text_width(&display, dpi) > space {
+                let available = space - base.text_width("…", dpi);
+                while !display.is_empty() && base.text_width(&display, dpi) > available {
+                    display.pop();
+                }
+                display.push('…');
+            }
             rows.push((
                 x + 30.,
                 top + 17.,
-                format!("{} {}", short(&label, space), count),
+                format!("{display} {count}"),
             ));
         }
         if self.rows < entries.len() {
@@ -172,7 +184,6 @@ impl Legend {
                     y + 20.,
                     short(&data.theme.field, ((w - 50.) / 7.) as usize),
                 ),
-                (x + w - 19., y + 20., "⋮".into()),
             ],
             dpi,
         );
@@ -235,10 +246,15 @@ fn legend_moves_and_preserves_class_ids() {
     assert_eq!(panel.item([30., 80.]), Some(1));
     assert!(!panel.press([20., 50.]));
     panel.move_to([900., 800.], [800., 450.]);
-    assert_eq!(panel.inset(800.), 0.);
+    assert_eq!(panel.inset(800.), 176.);
+    assert_eq!(panel.position, Some([1., 1.]));
+    panel.fit([600., 360.]);
+    assert!(panel.contains([599., 359.]));
+    panel.fit([800., 450.]);
     assert!(panel.contains([780., 430.]));
     panel.move_to([20., 50.], [800., 450.]);
-    assert!(panel.inset(800.) > 0.);
+    assert_eq!(panel.inset(800.), 176.);
+    assert_eq!(panel.position, None);
     panel.dragging = None;
     assert!(!panel.press([30., 80.]));
     assert!(panel.press([30., 80.]));

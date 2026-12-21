@@ -11,9 +11,14 @@ struct View {
 @group(0) @binding(5) var upper:texture_2d<f32>;
 @group(0) @binding(6) var<storage,read> palette:array<vec2u>;
 fn isMap()->bool { return v.kind==0. || v.kind>=4.; }
+fn in_legend(pos:vec2f)->bool {
+ let p=pos/v.dpi-v.counts[1].xy;
+ return v.kind==0. && all(p>=vec2f(0.)) && all(p<v.counts[1].zw);
+}
 @fragment fn over(@builtin(position) pos:vec4f)->@location(0) vec4f {
  let pixel=vec2i(pos.xy);
  let layer=textureLoad(upper,pixel,0);
+ if(in_legend(pos.xy)){return layer;}
  // A selection on a visible lower layer must survive an opaque query overlay.
  if(v.hasSelection>0. && v.opacity>0.){
    if(v.polygons==0.){return layer*.08;}
@@ -27,7 +32,7 @@ fn feature(p:vec2i)->u32 {
  return rgb.r + rgb.g*256u + rgb.b*65536u;
 }
 fn tint(id:u32,selected:bool)->vec3f {
- if(selected){return vec3f(1.,.39,.075);}
+ if(selected && !isMap()){return vec3f(1.,.39,.075);}
  if(v.kind>=3.){
    let pair=palette[id];
    return unpack4x8unorm(select(pair.x,pair.y,v.kind==5.)).rgb;
@@ -78,6 +83,7 @@ fn tint(id:u32,selected:bool)->vec3f {
 }
 @fragment fn brush(@builtin(position) pos:vec4f)->@location(0) vec4f{
  let p=pos.xy/v.dpi;
+ if(in_legend(pos.xy)){return vec4f(0.);}
  let shape=select(v.counts[0].z,0.,v.kind==2.);
  let ink=select(vec3f(.03,.38,.78),vec3f(.08),isMap());
  let wash=select(.06,0.,isMap());
@@ -106,7 +112,10 @@ struct Dot { @builtin(position) pos:vec4f,@location(0) uv:vec2f,@location(1) tin
 // All four corners have the same tint. Interpolate only the UVs.
 struct SolidDot { @builtin(position) pos:vec4f,@location(0) uv:vec2f,@location(1) @interpolate(flat) tint:vec4f }
 @vertex fn batched(@builtin(instance_index) batch:u32,@builtin(vertex_index) j:u32)->SolidDot {
- let d=vertex(batch*16384u+(j>>2u),j&3u);
+ return batched_at(batch*16384u+(j>>2u),j&3u);
+}
+fn batched_at(k:u32,j:u32)->SolidDot {
+ let d=vertex(k,j);
  return SolidDot(d.pos,d.uv,d.tint);
 }
 @fragment fn solid_dot(input:SolidDot)->@location(0) vec4f {
@@ -114,20 +123,8 @@ struct SolidDot { @builtin(position) pos:vec4f,@location(0) uv:vec2f,@location(1
 }
 // Only the selected suffix of a dense map or scatter plot. Keep exactly
 // the same projection, point radius, alpha and source order as vertex().
-struct Mark { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
-@vertex fn highlight(@builtin(instance_index) batch:u32,@builtin(vertex_index) j:u32)->Mark {
- let k=u32(v.maxCount)+batch*16384u+(j>>2u);
- let id=mask[arrayLength(&rows)+k];
- let row=rows[id];
- let uv=vec2f(f32((j<<1u)&2u),f32(j&2u))-1.;
- var xy=row.xy;
- if(v.kind==1.){xy=vec2f(row[u32(v.counts[0].x)],row[u32(v.counts[0].y)]);}
- let p=v.origin+xy*v.scale;
- let pos=(p+uv*(1.65+1.25))/v.size*vec2f(2.,-2.)+vec2f(-1.,1.);
- return Mark(vec4f(select(vec2f(-3.),pos,all(xy>=vec2f(0.))),0.,1.),uv);
-}
-@fragment fn orange_dot(input:Mark)->@location(0) vec4f {
- return shade(Dot(input.pos,input.uv,vec4f(1.,.39,.075,v.opacity*.94)));
+@vertex fn highlight(@builtin(instance_index) batch:u32,@builtin(vertex_index) j:u32)->SolidDot {
+ return batched_at(u32(v.maxCount)+batch*16384u+(j>>2u),j&3u);
 }
 // Write stencil only. The highlight quad is larger than the unselected
 // mark, and the extra half pixel protects its antialiased boundary.
@@ -152,11 +149,12 @@ fn vertex(k:u32,j:u32)->Dot{
  var xy=select(row.zw,row.xy,isMap());
  if (v.kind==1.) {xy=vec2f(row[u32(v.counts[0].x)],row[u32(v.counts[0].y)]);}
  let p=v.origin+xy*v.scale;
- let pos=(p+uv*(select(1.65,4.,arrayLength(&rows)<1000u)+select(0.,1.25,selected)))/v.size*vec2f(2.,-2.)+vec2f(-1.,1.);
+ let pos=(p+uv*(select(1.65,4.,arrayLength(&rows)<1000u)+select(0.,1.25,selected && !isMap())))/v.size*vec2f(2.,-2.)+vec2f(-1.,1.);
  let show=all(xy>=vec2f(0.));
  var color=tint(id,selected);
  if(neighbor){color=unpack4x8unorm(u32(v.counts[2].x)).rgb;}
- return Dot(vec4f(select(vec2f(-3.),pos,show),0.,1.),uv,vec4f(color,v.opacity*select(.94,.18,v.hasSelection>0.&&!selected&&!neighbor)));
+ let fade=select(.18,.94*.28,isMap());
+ return Dot(vec4f(select(vec2f(-3.),pos,show),0.,1.),uv,vec4f(color,v.opacity*select(.94,fade,v.hasSelection>0.&&!selected&&!neighbor)));
 }
 @fragment fn dot(input:Dot)->@location(0) vec4f{ return shade(input); }
 fn shade(input:Dot)->vec4f{

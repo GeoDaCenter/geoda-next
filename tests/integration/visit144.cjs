@@ -19,6 +19,16 @@ async function roundTrip({call,toolbar,save,reopen}){
     throw Error('Expected a single wide map');
   await call('geoda_time_group',{epoch,name:'Crime',fields:['Crm_prs','Crm_prp'],labels:['A','B']});
   await wait(timed,'time tool');
+  const position=[.75,.4],background='#f7f0ed';
+  await call('geoda_map_legend',{position,background,precision:2,scientific:true});
+  const {view:cart}=await call('geoda_view_open',{epoch,kind:'cartogram',fields:['Litercy','Crm_prs'],
+    style:'geoquantile',k:3,legendPosition:[.25,.75],legendBackground:background,displayDigits:3});
+  const circles=async id=>(await call('geoda_analysis_rows',{epoch,id})).rows.map(r=>r.circle);
+  const initial=await circles(cart.id);
+  const {view:plain}=await call('geoda_view_update',{epoch,id:cart.id,style:'themeless'});
+  if(plain.summary.legend.length!==1||plain.summary.iterations!==cart.summary.iterations||
+     initial.length!==85||!initial[0]?.radius||JSON.stringify(await circles(plain.id))!==JSON.stringify(initial))
+    throw Error('Cartogram theme changed the layout');
   const before=await call('geoda_workspace_state',{});
   const visible=await call('geoda_table_show',{epoch:before.epoch});
   if(!visible.visible)throw Error('Table not visible');
@@ -34,8 +44,16 @@ async function roundTrip({call,toolbar,save,reopen}){
   const after=await call('geoda_workspace_state',{});
   if(!after.epoch||before.epoch===after.epoch||JSON.stringify(before.time)!==JSON.stringify(after.time)||after.rowCount!==85)
     throw Error('Time group or epoch did not survive save and restore correctly');
+  const {legend}=await call('geoda_map_state',{});
+  if(legend.background!==background||legend.precision!==2||!legend.scientific||
+     JSON.stringify(legend.position)!==JSON.stringify(position))throw Error('Main legend lost '+JSON.stringify(legend));
+  await wait(async()=>{
+    const o=(await call('geoda_workspace_state',{})).windows.find(w=>w.kind==='cartogram')?.options;
+    return o?.style==='themeless'&&o.appearance?.background===background&&o.appearance.precision===3&&
+      JSON.stringify(o.legendPosition)==='[0.25,0.75]';
+  },'cartogram legend');
   await toolbar(()=>document.querySelector('[data-tool=time]').click());
   await wait(async()=>(await call('geoda_workspace_state',{})).windows.some(w=>w.kind==='timePlayer'),'Time Player');
-  return {rows:after.rowCount,group:after.time.groups[0],periods:after.time.labels,table:visible.visible};
+  return {position:legend.position,background:legend.background,rows:after.rowCount,group:after.time.groups[0],periods:after.time.labels,table:visible.visible};
 }
 module.exports={roundTrip};

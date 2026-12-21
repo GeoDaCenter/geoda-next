@@ -24,13 +24,15 @@ runMenuTest(async({call})=>{
   const dock='.map-window>.legend-dock',plot='.map-window>.plot.map';
   await wait(()=>q(dock+' .gda-class-content')&&q(plot)?.clientWidth,'legend');
   const width=q(plot).clientWidth;
-  if(q(dock).getBoundingClientRect().right>q(plot).getBoundingClientRect().left+1||
+  const left=q(plot).getBoundingClientRect().left,origin=q(dock).getBoundingClientRect().left;
+  if(Math.abs(origin-left)>1||
     getComputedStyle(q(dock+' .gda-legend')).flexDirection!=='column')throw Error('Docking');
   drag(q(dock+' .legend-grip'),250,65);
-  await wait(()=>q(dock).dataset.floating==='true'&&q(plot).clientWidth>width,'undock');
+  await wait(()=>q(dock).dataset.floating==='true'&&q(dock).getBoundingClientRect().left>origin+100,'undock');
   const full=q(plot).clientWidth;
+  if(full!==width||left!==q(plot).getBoundingClientRect().left)throw Error('Moving the legend moved the map');
   q(dock+' [title="Dock legend on left"]').click();
-  await wait(()=>q(plot).clientWidth===width,'dock');
+  await wait(()=>q(dock).dataset.floating==='false'&&q(plot).clientWidth===width,'dock');
   const row=q(dock+' .gda-class:nth-of-type(3) button')||q(dock+' button[data-legend-item]');
   for(const [type,detail] of [['click',1],['click',2],['dblclick',2]])
     row.dispatchEvent(new MouseEvent(type,{detail,bubbles:true}));

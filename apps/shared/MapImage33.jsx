@@ -14,6 +14,7 @@ function legendFor(theme){
 }
 export function MapImage33({request,epoch}){
   const [view,setView]=useState();
+  const present=view=>window.geo?.imageDialog?window.geo.imageDialog(epoch,view):setView(view);
   useEffect(()=>{
     let closed=false;
     const launch=async e=>{
@@ -29,9 +30,9 @@ export function MapImage33({request,epoch}){
             legendFor(scene.theme),defaults,'png')));
         }else{
           const scene=await pending;
-          if(!closed)setView({scene});
+          if(!closed)present({scene});
         }
-      }catch(err){if(!closed)setView({error:err.message})}
+      }catch(err){if(!closed)present({error:err.message})}
     };
     window.addEventListener('geoda-map-options',launch);
     return ()=>{closed=true;window.removeEventListener('geoda-map-options',launch)};
@@ -39,7 +40,7 @@ export function MapImage33({request,epoch}){
   return view?<ImageDialog {...view} epoch={epoch} close={()=>setView(null)}/>:null;
 }
 
-function ImageDialog({scene,error,epoch,close}){
+export function ImageDialog({scene,error,epoch,close}){
   const dialog=useRef(),drag=useRef();
   const [o,edit]=useState(defaults),[format,choose]=useState('png');
   const [busy,wait]=useState(false),[message,notify]=useState(error);
@@ -52,9 +53,8 @@ function ImageDialog({scene,error,epoch,close}){
   const place=valid&&placeLegend(legend,o);
   useLayoutEffect(()=>{
     const el=dialog.current;
-    window.geo?.expandSpatial?.(true);
     el.showModal();
-    return ()=>{el.close();window.geo?.expandSpatial?.(false)};
+    return ()=>{el.close();};
   },[]);
   const name=scene?.name?.replace(/[/\\:\x00-\x1F]/g,'_').replace(/^\.+/,'').slice(0,40)||'Map';
   async function save(copy){

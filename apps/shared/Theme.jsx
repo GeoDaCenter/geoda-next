@@ -97,19 +97,19 @@ export function ThemeControls({ theme, onChange, onEdit, part }) {
 
 // Only the starter plots share these defaults. An open study always owns its
 // fields. Keep this editor off the main toolbar, including in narrow windows.
-export function OverviewVariables({theme,onChange}){
+export function OverviewVariables({theme,onChange,standalone,close}){
   const ref=useRef();
   useEffect(()=>{
     const el=ref.current;
+    if(standalone){el.showModal();return}
     const launch=e=>{
       if(e.detail!=='overviewVariables'||el.open)return;
-      window.geo?.expandSpatial(true);
       el.showModal();
     };
     window.addEventListener('geoda-map-options',launch);
     return ()=>window.removeEventListener('geoda-map-options',launch);
   },[]);
-  return <dialog ref={ref} aria-label="Overview variables" onClose={()=>window.geo?.expandSpatial(false)}
+  return <dialog ref={ref} aria-label="Overview variables" onClose={close}
     style={{width:'min(480px,90vw)',border:'1px solid #bcced8',borderRadius:10,color:'#1c3c55',font:'13px system-ui',WebkitAppRegion:'no-drag'}}>
     <h3>Overview variables</h3>
     <p>X also sets the overview histogram. Plots opened with Explore keep their own variables.</p>
@@ -130,7 +130,7 @@ export function compactLegend(legend) {
 
 import {LegendDock,useLegendClick} from './LegendDock.jsx';
 
-export function Legend({ theme, onSelect, selected, onEdit, onStyle, dock=false }) {
+export function Legend({ theme, onSelect, selected, onEdit, onStyle, dock=false, position, onPosition }) {
   const click=useLegendClick(dock&&[theme?.field,theme?.method,theme?.k].join('/'));
   const [chosen,show]=useState(null),drag=useRef(null);
   useEffect(()=>{
@@ -233,6 +233,6 @@ export function Legend({ theme, onSelect, selected, onEdit, onStyle, dock=false 
         edit={onEdit} inspect={onSelect?rank=>onSelect(chosen,rank):null} apply={onStyle} close={()=>show(null)}/>,document.body)}
     </div>
   );
-  return dock?<LegendDock title={definition?definition.title+' · '+field:field}
+  return dock?<LegendDock position={position} onPosition={onPosition} title={definition?definition.title+' · '+field:field}
     configure={()=>{click.cancel();show(0)}}>{content}</LegendDock>:content;
 }

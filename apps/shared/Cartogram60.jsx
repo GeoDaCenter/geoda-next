@@ -136,6 +136,8 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
   const [deferred,defer]=useState(!!saved&&!automaticCartogram(n,opts.cartIterations));
   const layout=useMemo(()=>data?circleLayout(data):null,[data?.locations]);
   const selected=new Set(state.selectedSlots||[]);
+  const [legendPosition,placeLegend]=useState(opts?.legendPosition??null);
+  const [appearance,changeAppearance]=useState(opts?.appearance??{});
   const [camera,setCamera]=useState(opts?.cartCamera??[.5,.5,1]);
   const emit=(phase,slots=[],mode='replace')=>{
     status.active=['start','preview'].includes(phase);
@@ -225,7 +227,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
     const quartiles=['','< 25%','25% – 50%','50% – 75%','> 75%'];
     const legend=data.color.legend.map((l,i)=>spec.style.startsWith('box')&&quartiles[i]?
       {...l,label:quartiles[i]+'  '+l.label}:l);
-    return {...data.color,legend,cartogram:true,unique:spec.style==='unique',coOrder:order.length===legend.length?order:undefined};
+    return {...data.color,legend,cartogram:true,method:spec.style,unique:spec.style==='unique',coOrder:order.length===legend.length?order:undefined};
   },[data,spec.style,order]);
   const legend=thematic?.legend??[];
   const ids=order.length===legend.length?order:legend.map((_,i)=>i);
@@ -238,10 +240,10 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
       return;
     }
     record?.([spec.size,spec.color],{style:spec.style,k:spec.k,cartIterations:data.iterations,
-      cartCamera:camera,cartColors:fill,cartOrder:ids,showSettings:settings,linkedMap:compare},
+      legendPosition,appearance,cartCamera:camera,cartColors:fill,cartOrder:ids,showSettings:settings,linkedMap:compare},
       {iterations:data.iterations,legend:ids.map(id=>({...legend[id],id,color:fill[id]})),
         outputs:n<=1000?{keys:meta.keys,values:data.color.codes,circles:data.locations.map(([x,y],i)=>({x,y,radius:data.radius[i]}))}:undefined});
-  },[spec,data,busy,colors,order,settings,compare,camera]);
+  },[spec,data,busy,colors,order,settings,compare,camera,legendPosition,appearance]);
   function variables(next){
     choose(false);
     if(!data){const recipe={...spec,...next};setSpec(recipe);run(recipe);}
@@ -256,14 +258,20 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
         initial={choosing==='unique'?{...spec,style:'unique',color:''}:spec} apply={variables} cancel={()=>data?choose(false):onClose()}/>}
     </section></div>;
   const hinge=spec.style==='box15'?'Hinge=1.5':spec.style==='box30'?'Hinge=3.0':styles[spec.style];
-  const tools={busy,actions:<>
+  const tools={busy,legendPosition,placeLegend,changeAppearance,
+    appearance:{outlines:true,outline:'#657e8a',background:'#ffffff',map_background:'#ffffff',...appearance},
+    actions:<>
     <button onClick={()=>choose(true)}>Cartogram Variables…</button>
     <button data-save-cart="" onClick={()=>show('save')}>Save Categories…</button>
     <button data-compare-cart="" onClick={toggle}>{compare?'Hide':'Show'} linked map</button>
     <hr/>
   </>,pages:{
-    'Classification Themes':<label>Map type<select data-cart-type="" value={spec.style}
-      onChange={e=>change({style:e.target.value})}>{styleOptions}</select></label>,
+    'Classification Themes':<><label>Map type<select data-cart-type="" value={spec.style}
+      onChange={e=>change({style:e.target.value})}>{styleOptions}</select></label>
+      {spec.style.startsWith('geo')&&<label>Classes<select data-cart-classes="" value={spec.k}
+        onChange={e=>change({k:Number(e.target.value)})}>
+        {Array.from({length:9},(_,i)=><option key={i}>{i+2}</option>)}
+      </select></label>}</>,
     'Improve Cartogram':<Improve60 {...controls}/>
   }};
   return <div className="stat-view" data-compact={compact} data-study="cartogram" data-count={selected.size} data-revision={state.rev}>

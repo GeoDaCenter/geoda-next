@@ -69,6 +69,8 @@ pub struct Data {
     pub neighbors: Option<crate::neighbors32::NeighborStyle>,
     pub layers: Vec<Layer>,
     pub appearance: Option<crate::association18::Appearance>,
+    /// Fraction of available travel in each axis. None docks the legend on the left.
+    pub legend_position: Option<[f64; 2]>,
     pub(crate) associations: Vec<crate::association18::Association>,
     pub background: bool,
     pub base_style: Option<crate::tiles::BaseStyle>,
@@ -132,6 +134,7 @@ impl Data {
             neighbors: None,
             associations: Vec::new(),
             appearance: None,
+            legend_position: None,
             layers: vec![Layer {
                 view_id: 0,
                 data: None,

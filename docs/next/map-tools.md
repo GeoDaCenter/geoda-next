@@ -43,7 +43,8 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 
 | 工具 | 调用参数示例 | 作用 |
 | --- | --- | --- |
-| `geoda_map_state` | `{}` | 获取字段、分类、色带、图层、相机、工具、底图和可用来源 |
+| `geoda_map_state` | `{}` | 获取字段、分类、色带、图层、相机、工具、图例、底图和可用来源 |
+| `geoda_map_legend` | `{"position":[0.75,0.4],"precision":2,"background":"#f7f0ed","scientific":true}` | 调整当前图层的图例。位置为水平和垂直可移动距离的比例，范围 0–1。传 `{"dock":true}` 恢复左侧停靠。也可设置 `outlines` 和 `outline` |
 | `geoda_map_palette` | `{"preset":"lagoon","reverse":true}` | 选择色带，也可用 `colors` 传入与有效类数相同的十六进制颜色数组 |
 | `geoda_map_basemap` | `{"source":"dark","online":true,"transparency":35}` | 切换主题。离线可用 `atlas`、`earth` 或有覆盖时的 `maplibre`，用 `none` 关闭 |
 | `geoda_map_view` | `{"camera":[0.5,0.5,2]}` | 设置归一化中心和 1 到 24 倍缩放，也可指定 `tool` 或 `fit` |
@@ -122,6 +123,8 @@ Desktop MCP 和 WebMCP 使用相同的工具和字段顺序。每次写入后用
 - [§7.5](https://lanselin.github.io/introbook_vol1/spatialheterogeneity.html) 打开 Oaxaca-Averages.gda，或选中 Region 为 8 的地区并打开 `{"epoch":"7","kind":"averages","fields":["pfood_20"]}`。在 `summary.periods` 读取各组均值和标准差，在 `summary.comparison` 读取 ANOVA。指定两列和 `periods:[0,1]` 可比较两个时期。使用时间组时，`seriesName` 必须对应按顺序列出的完整时间组。项目保留参数及选区，重新打开时计算结果。
 
 ### Cartogram
+
+主地图的 `geoda_map_state.legend.position` 在停靠时为 `null`。独立专题图和变形图可通过 `geoda_view_open` 和 `geoda_view_update` 设置 `legendPosition`、`dockLegend`、`legendBackground`、`displayDigits` 和 `scientific`。图例位置与样式随 .gda 保存。变形图支持 `style: "themeless"` 保留圆的面积和位置，移除颜色分类。
 
 对照第一卷 [§5.4](https://lanselin.github.io/introbook_vol1/cartogram.html) 的[图 5.9](https://lanselin.github.io/introbook_vol1/pics/pics04/04_28_cartogram.png)和[图 5.10](https://lanselin.github.io/introbook_vol1/pics/pics04/04_29_linkedcartogram.png)。从 **Map → Cartogram** 打开变量对话框，选择 Circle Size，Circle Color 默认跟随。单独选择颜色变量即可解除同步。右键 **Improve Cartogram** 可以继续迭代，**Show linked map** 打开独立地图。窗口工具栏支持选择、反选、缩放、平移和恢复全图。
 

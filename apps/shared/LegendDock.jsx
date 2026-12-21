@@ -17,27 +17,37 @@ export function useLegendClick(scope){
 }
 
 const clamp=(value,min,max)=>Math.max(min,Math.min(value,max));
-export function LegendDock({title,configure,children}){
+export function LegendDock({title,configure,children,position,onPosition}){
   const ref=useRef(null),drag=useRef(null);
-  const [position,place]=useState(null);
-  function fit({x,y}){
+  const [preview,setPreview]=useState(undefined);
+  const [travel,measure]=useState({top:0,x:0,y:0});
+  const [pending,setPending]=useState();
+  const anchor=preview===undefined?(pending?pending.next:position):preview;
+  function commit(next){
+    const task=onPosition(next);
+    if(!task?.then)return;
+    // Keep the released position while the Web worker applies the edit.
+    setPending({task,next});
+    const finish=()=>setPending(p=>p?.task===task?undefined:p);
+    task.then(finish,finish);
+  }
+  const floating=!!anchor;
+  function bounds(){
     const node=ref.current,host=node.parentElement;
     const top=host.querySelector(':scope > .study-tools > .lisa-bar')?.offsetHeight||0;
-    return {left:clamp(x,0,host.clientWidth-node.offsetWidth),
-      top:clamp(y,top,host.clientHeight-node.offsetHeight)};
+    return {top,x:Math.max(0,host.clientWidth-node.offsetWidth),
+      y:Math.max(0,host.clientHeight-top-node.offsetHeight)};
   }
   useLayoutEffect(()=>{
-    if(!position)return;
+    if(!floating)return;
     const node=ref.current;
-    const observer=new ResizeObserver(()=>place(old=>{
-      if(!old)return old;
-      const p=fit({x:old.left,y:old.top});
-      return p.left===old.left&&p.top===old.top?old:p;
-    }));
+    const refresh=()=>measure(bounds());
+    const observer=new ResizeObserver(refresh);
     observer.observe(node.parentElement);
     observer.observe(node);
+    refresh();
     return ()=>observer.disconnect();
-  },[!!position]);
+  },[floating]);
   function start(e){
     if(e.button!==0||e.target.closest('button'))return;
     e.stopPropagation();
@@ -47,31 +57,48 @@ export function LegendDock({title,configure,children}){
   }
   function move(e){
     const d=drag.current;
-    if(!d||d.id!==e.pointerId||Math.hypot(e.clientX-d.x,e.clientY-d.y)<4)return;
-    const host=ref.current.parentElement,box=host.getBoundingClientRect();
-    const x=e.clientX-box.left-d.dx,y=e.clientY-box.top-d.dy;
-    const top=host.querySelector(':scope > .study-tools > .lisa-bar')?.offsetHeight||0;
-    place(x<=16&&y<=top+16?null:fit({x,y}));
+    if(!d||d.id!==e.pointerId)return;
+    if(!d.moved&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<4)return;
+    d.moved=true;
+    const box=ref.current.parentElement.getBoundingClientRect();
+    const b=bounds(),x=e.clientX-box.left-d.dx,y=e.clientY-box.top-d.dy-b.top;
+    d.next=x<=16&&y<=16?null:[x,y];
+    setPreview(d.next);
   }
-  const end=()=>{drag.current=null};
-  return <aside ref={ref} className="legend-dock" aria-label="Map legend"
-    data-floating={!!position} style={position||undefined}
+  const cancel=()=>{drag.current=null;setPreview(undefined)};
+  function end(e){
+    const d=drag.current;
+    if(d?.id!==e.pointerId)return;
+    if(d.moved){
+      const b=bounds();
+      commit(d.next&&d.next.map((v,i)=>clamp(v/Math.max(1,i?b.y:b.x),0,1)));
+    }
+    cancel();
+  }
+  // During a drag use pixels to follow the pointer. Persist only on release.
+  const style=floating?{left:preview?clamp(anchor[0],0,travel.x):anchor[0]*travel.x,
+    top:travel.top+(preview?clamp(anchor[1],0,travel.y):anchor[1]*travel.y)}:undefined;
+  return <div ref={ref} className="legend-dock" role="complementary" aria-label="Map legend"
+    data-floating={floating} style={style}
     onDoubleClick={e=>{if(!e.target.closest('button,input'))configure()}}
     onContextMenu={e=>{e.stopPropagation();if(!e.defaultPrevented){e.preventDefault();configure()}}}>
     <style>{css}</style>
     <div className="legend-grip" onPointerDown={start} onPointerMove={move} onPointerUp={end}
-      onLostPointerCapture={end} onPointerCancel={end} title="Drag to move · Double-click for Legend Options">
+      onLostPointerCapture={cancel} onPointerCancel={cancel} title="Drag to move · Double-click for Legend Options">
       <span aria-hidden="true">☰</span><strong title={title}>{title}</strong>
-      {position&&<button type="button" title="Dock legend on left" onClick={()=>place(null)}>↤</button>}
+      {floating&&<button type="button" title="Dock legend on left" onClick={()=>commit(null)}>↤</button>}
       <button type="button" title="Legend Options" onClick={configure}>⋮</button>
     </div>
     {children}
-  </aside>;
+  </div>;
 }
 
 const css=`
-.map-window:has(>.legend-dock){position:relative;align-items:stretch}
-.map-window:has(>.legend-dock)>.plot.map{flex:1;min-width:0;width:auto}
+/* The map stays centered in the space to the right of the dock. Reveal the
+   already projected left strip under a floating legend without refitting. */
+.map-window:has(>.legend-dock){position:relative;align-items:stretch;justify-content:start;--legend-width:min(38%,clamp(150px,22%,225px))}
+.map-window>.legend-dock{width:var(--legend-width)}
+.map-window:has(>.legend-dock)>.plot.map{position:absolute;left:0;top:0;width:calc(100% + var(--legend-width))}
 .legend-dock{box-sizing:border-box;display:flex;flex-direction:column;min-height:0;flex:none;
  width:min(38%,clamp(150px,22%,225px));position:relative;z-index:3;overflow:hidden;
  border-right:1px solid #d6e2eb;background:white;color:#244760;font:12px system-ui;text-align:left}
@@ -91,10 +118,10 @@ const css=`
  gap:9px;padding:10px;overflow:auto;overscroll-behavior:contain;border:0;flex:1 1 auto}
 .legend-dock .gda-class,.legend-dock .stat-legend>div{flex:none}
 .legend-dock .gda-class-label{white-space:normal;text-align:left;overflow-wrap:anywhere}
-.stat-panel:has(>.legend-dock){position:relative;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+.stat-panel:has(>.legend-dock){position:relative;--legend-width:clamp(128px,22cqw,222px);grid-template-columns:var(--legend-width) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
 .stat-panel:has(>.legend-dock)>.study-tools{grid-column:1/-1;grid-row:1}
 .stat-panel:has(>.legend-dock)>svg{grid-column:2;grid-row:2;min-width:0;min-height:0}
-.stat-panel>.legend-dock{width:clamp(128px,22cqw,222px)}
+.stat-panel>.legend-dock{width:var(--legend-width)}
 .stat-panel>.legend-dock[data-floating=false]{grid-column:1;grid-row:2}
 .stat-panel>.legend-dock[data-floating=true]{max-height:calc(100% - 46px)}
 .stat-panel .legend-dock .stat-legend button[data-bin] span{white-space:normal;text-align:left;overflow-wrap:anywhere}

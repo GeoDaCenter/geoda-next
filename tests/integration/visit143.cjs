@@ -41,7 +41,7 @@ async function grid(){
   if(cell().title!==raw)throw Error('Formatting changed the raw cell');
   return raw;
 }
-async function controls({toolbar,source=toolbar,table,call,info}){
+async function controls({toolbar,information=toolbar,source=toolbar,table,call,info}){
   const wait=async(f,label)=>{
     for(let i=0;i<360;i++){if(await f())return;await new Promise(r=>setTimeout(r,30))}
     throw Error('Timeout '+label);
@@ -63,8 +63,8 @@ async function controls({toolbar,source=toolbar,table,call,info}){
   if(data.records!==570||data.sourceEpsg!==4326||data.boundsWgs84.map(x=>x.toFixed(6)).join()!=='-98.552707,15.658063,-93.867427,18.669688')
     throw Error('Oaxaca differs '+JSON.stringify(data));
   await info();
-  await wait(()=>toolbar(()=>!!document.querySelector('#project-information dd')),'project information');
-  const labels=await toolbar(()=>{
+  await wait(()=>information(()=>!!document.querySelector('#project-information dd')),'project information');
+  const labels=await information(()=>{
     const el=document.querySelector('#project-information');
     const values=[...el.querySelectorAll('dd')].map(x=>x.textContent);
     el.querySelector('button').click();

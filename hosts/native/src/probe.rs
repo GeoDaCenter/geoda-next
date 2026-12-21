@@ -144,7 +144,27 @@ impl Capture {
                     "missing or misplaced polygon class colors"
                 );
                 eprintln!("PIXELS checked all {covered} polygon interior pixels");
-            } else {
+            } else if self.kind.is_map() && selected > 0 {
+                let colors = match self.kind {
+                    Kind::Cluster => &data.analysis.as_ref().unwrap().cluster_colors,
+                    Kind::Significance => &data.analysis.as_ref().unwrap().significance_colors,
+                    _ => &data.theme.colors,
+                };
+                let mut visible = 0;
+                let mut matched = 0;
+                for (slot, row) in data.rows.iter().enumerate() {
+                    if data.table.store.bits()[slot] == 0 || row[0] < 0. || row[1] < 0. { continue; }
+                    let [x,y] = self.layout.point([row[0], row[1]]).map(|p| p*self.dpi);
+                    if x < 0. || y < 0. || x >= self.width as f32 || y >= self.height as f32 { continue; }
+                    visible += 1;
+                    let p = image.pixel(x as u32, y as u32).unwrap();
+                    // Selected centers blend at .94 opacity, including over a basemap.
+                    if [p.red(),p.green(),p.blue()].iter().zip(colors[slot]).all(|(a,b)| a.abs_diff(b) <= 20) {
+                        matched += 1;
+                    }
+                }
+                assert!(visible == 0 || matched > 0, "no selected points retained their class color");
+            } else if !self.kind.is_map() {
                 assert_eq!(
                     selected > 0,
                     orange > 32,

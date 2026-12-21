@@ -550,7 +550,9 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
     const [, , dx, dy] = latest.current.scene.extent;
     const scale = Math.min(
       ...maps.map((map) => {
-        return Math.min((map.clientWidth - 34) / dx, (map.clientHeight - 24) / dy);
+        const host=map.parentElement;
+        const dock=host.querySelector(':scope > .legend-dock');
+        return Math.min((host.clientWidth - (dock?.offsetWidth||0) - 34) / dx, (map.clientHeight - 24) / dy);
       })
     );
     const fit = [Math.max(1, dx * scale), Math.max(1, dy * scale)];
@@ -575,6 +577,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
       return {
         x: Math.round((r.left - outer.left) * dpi),
         y: Math.round((r.top - outer.top) * dpi),
+        clipWidth: Math.round(Math.min(r.width,box.parentElement.clientWidth)*dpi),
         width: Math.round(r.width * dpi),
         height: Math.round(r.height * dpi),
       };
@@ -589,7 +592,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
           setMapViewport(viewport);
         }
         for (const r of visible) {
-          r.clip = {...r};
+          r.clip = {...r,width:r.clipWidth};
           r.x -= Math.round((w-r.width)/2);
           r.y -= Math.round((h-r.height)/2);
           r.width = w;
@@ -1132,7 +1135,8 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
             </>}
             <div className={isMap(i) ? 'map-window' : 'chart-window'}>
               {i === 0 && !mapDisabled && (
-                <Legend dock
+                <Legend dock position={project.legendPosition}
+                  onPosition={position=>editLayer({action:'legend',index:project.layers.findIndex(l=>l.active),value:{position}})}
                   theme={theme}
                   selected={data.legendCounts} onEdit={openCategories} onStyle={style=>editLayer(mapEdit(project,theme,style))}
                   onSelect={async(index,rank) => {

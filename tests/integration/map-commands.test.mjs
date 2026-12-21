@@ -473,7 +473,8 @@ test('Chapter 7 chart settings survive a project round trip without cached fits'
 test('Both transports expose the same guarded workspace schema',async()=>{
   const names=new Set(allTools.map(t=>t.name));
   assert.equal(names.size,allTools.length);
-  assert.equal(names.size,30);
+  assert.equal(names.size,39);
+  assert(names.has('geoda_map_legend'));
   assert(names.has('geoda_rate_calculate')&&names.has('geoda_matrix_cells'));
   assert(names.has('geoda_rate_save')&&names.has('geoda_class_select'));
   assert(names.has('geoda_cartogram_save'));
@@ -482,7 +483,7 @@ test('Both transports expose the same guarded workspace schema',async()=>{
   assert(names.has('geoda_neighbor_match'));
   for(const t of workspaceTools){
     assert.equal(t.inputSchema.additionalProperties,false);
-    if(t.name!=='geoda_workspace_state')assert(t.inputSchema.required.includes('epoch'));
+    assert.equal(t.inputSchema.required.includes('epoch'),!['geoda_open_sample','geoda_workspace_state'].includes(t.name),t.name);
   }
   let writes=0;
   const host={state:()=>workspace,windows:()=>[],edit:()=>writes++,show:()=>writes++,select:()=>writes++};
@@ -519,7 +520,7 @@ test('Only current configuration reports can acknowledge a target',()=>{
 
 const cmd=(name,args)=>mapCommand('geoda_map_'+name,args,state);
 test('Map tools validate edits before submitting any mutation',()=>{
-  assert.equal(new Set(mapTools.map(t=>t.name)).size,5);
+  assert.deepEqual(mapTools.map(t=>t.name).sort(),['basemap','layer','legend','palette','state','view'].map(n=>'geoda_map_'+n));
   assert.deepEqual(cmd('view',{camera:[.3,.6,1]}).value,[.3,.6,1]);
   const world={...state,project:{...state.project,cameraBounds:[[-2,3],[-1,4]]}};
   assert.deepEqual(mapCommand('geoda_map_view',{camera:[-1,.5,1]},world).value,[-1,.5,1]);
@@ -534,6 +535,15 @@ test('Map tools validate edits before submitting any mutation',()=>{
   ])assert.throws(()=>cmd(...pair));
   assert.equal(cmd('basemap',{source:'dark',online:true}).value.transparency,35);
   assert.equal(cmd('layer',{index:0,visible:false}).value,false);
+});
+test('legend placement and appearance share one edit and reject invalid coordinates',()=>{
+  const edit=cmd('legend',{position:[.42,.5],background:'#fafffc',precision:0});
+  assert.equal(edit.action,'mapstyle');
+  assert.equal(edit.value.style.precision,0);
+  assert.deepEqual(edit.value.position,[.42,.5]);
+  assert.deepEqual(cmd('legend',{dock:true}).value,{position:null});
+  for(const bad of [{},{position:[1.1,.9]},{position:[0]},{dock:true,position:[0,0]},{precision:16}])
+    assert.throws(()=>cmd('legend',bad));
 });
 test('Every preset matches class count and custom colors preserve missing values and visual order',()=>{
   assert.equal(Object.keys(presets).length,24);

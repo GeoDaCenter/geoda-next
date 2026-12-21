@@ -40,9 +40,8 @@ export function BaseMap36({project,change,close,local=false}) {
   const opacity=active.opacity*(visible?1-base.transparency/100:1);
   useLayoutEffect(()=>{
     const el=dialog.current;
-    if(!local)window.geo?.expandSpatial?.(true);
     el.showModal();
-    return ()=>{el.close();if(!local)window.geo?.expandSpatial?.(false)};
+    return ()=>{el.close();};
   },[]);
   function apply(e) {
     e.preventDefault();

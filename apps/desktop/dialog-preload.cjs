@@ -1,5 +1,16 @@
 const {contextBridge,ipcRenderer:ipc,webUtils}=require('electron');
 contextBridge.exposeInMainWorld('geo',{
+  action:(name,epoch,base)=>ipc.send('action',name,epoch,base),
+  theme:(epoch,settings)=>ipc.send('theme',epoch,settings),
+  openStudy:()=>ipc.send('legend-action','categories'),
+  onColors:callback=>ipc.on('neighbor-colors',()=>callback()),
+  onSelection:callback=>ipc.on('stats',(_,state)=>callback(state)),
+  projectInfo:epoch=>ipc.invoke('project-information',epoch),
+  runAnalysis:(epoch,config)=>ipc.invoke('run-analysis',epoch,config),
+  onProgress:callback=>ipc.on('analysis-progress',(_,v)=>callback(v)),
+  onAnalysis:callback=>ipc.on('analysis',(_,report)=>callback(report)),
+  spatial:(epoch,op)=>ipc.send('spatial',epoch,op),
+  saveImage:options=>ipc.invoke('map-export',options),
   init:()=>ipc.invoke('dialog-init'),
   close:()=>ipc.send('dialog-close'),
   file:(epoch,type)=>ipc.send('action','OPEN',epoch,null,type),

@@ -53,6 +53,8 @@ struct Saved {
     appearance: Option<crate::association18::Appearance>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     map_style: Option<crate::theme::MapStyle>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    legend_position: Option<[f64; 2]>,
     name: String,
     visible: bool,
     opacity: f32,
@@ -70,6 +72,14 @@ struct Saved {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     time: Option<crate::time20::Config>,
 }
+fn checked_position(value: Option<[f64; 2]>) -> Result<Option<[f64; 2]>, String> {
+    if value.iter().flatten().all(|v| (0.0..=1.0).contains(v)) {
+        Ok(value)
+    } else {
+        Err("Legend position must be inside the map.".into())
+    }
+}
+
 fn valid_name(name: &str) -> bool {
     !name.is_empty() && name.len() <= 1024 && !name.chars().any(char::is_control)
 }
@@ -338,6 +348,7 @@ impl Data {
             })
             .collect();
         let mut info=json!({"layers":layers,"background":self.background,"coverage":self.coverage(),"camera":self.camera,"cameraBounds":self.camera_bounds()});
+        info["legendPosition"] = json!(self.legend_position);
         if self.layers.len() > 1 || self.layers[0].view_id != 0 {
             info["viewIds"] = json!(self.layers.iter().map(|l| l.view_id).collect::<Vec<_>>());
         }
@@ -480,9 +491,18 @@ impl Data {
                 self.map_tool=serde_json::from_value(value).map_err(|_|"Invalid map tool.")?;
             }
             "navigate" => self.navigate(serde_json::from_value(value).map_err(|_|"Invalid map gesture.")?)?,
-            "mapstyle" => {
-                if i!=active { return Err("Select the active map first.".into()); }
-                self.theme.change_style(value)?;
+            "mapstyle" | "legend" => {
+                if i != active { return Err("Select the active map first.".into()); }
+                let position = match value.get("position") {
+                    Some(p) => checked_position(serde_json::from_value(p.clone())
+                        .map_err(|_| "Expected two legend coordinates or null.")?)?,
+                    None if action == "legend" => return Err("Missing legend position.".into()),
+                    None => self.legend_position,
+                };
+                if action == "mapstyle" {
+                    self.theme.change_style(value)?;
+                }
+                self.legend_position = position;
             }
             "fitlayer" | "fitselection" => self.fit_layer(i, action == "fitselection")?,
             "appearance" => {
@@ -592,6 +612,7 @@ impl Data {
                 analysis: d.analysis.as_ref().map(|a| a.config.clone()),
                 appearance: d.appearance.clone(),
                 map_style: d.theme.style.clone(),
+                legend_position: d.legend_position,
                 name: d.name.clone(),
                 visible: l.visible,
                 opacity: l.opacity,
@@ -681,6 +702,7 @@ impl Data {
             d.theme.profiles = l.profiles;
             d.set_theme(&l.x, &l.y, &l.field, &l.method, l.k)?;
             d.theme.apply_style(l.map_style)?;
+            d.legend_position = checked_position(l.legend_position)?;
             if d.theme.breaks != l.breaks {
                 return Err("Classification changed on restore".into());
             }
@@ -734,6 +756,22 @@ mod tests {
             index,
             value,
         }
+    }
+    #[test]
+    fn legend_placement_is_validated_and_layer_local() {
+        let mut d = sample("a");
+        let old = d.save().unwrap();
+        assert_eq!(Data::from_project(&old).unwrap().legend_position, None);
+        d.edit(edit("legend", 0, json!({"position":[0.75,0.25]}))).unwrap();
+        for position in [json!([2,0]), json!([0]), json!(["0",1])] {
+            assert!(d.edit(edit("legend", 0, json!({"position":position}))).is_err());
+        }
+        d.add(sample("b")).unwrap();
+        let mut restored = Data::from_project(&d.save().unwrap()).unwrap();
+        restored.edit(edit("activate", 0, Value::Null)).unwrap();
+        assert_eq!(restored.legend_position, Some([0.75,0.25]));
+        restored.edit(edit("activate", 1, Value::Null)).unwrap();
+        assert_eq!(restored.legend_position, None);
     }
     #[test]
     fn invalid_project_never_partially_loads() {

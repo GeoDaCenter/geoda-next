@@ -35,15 +35,14 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
     (_,slot)=>slot==null?[]:[+slot]);
   const n=legend.map(()=>0);
   selected.forEach(i=>n[classes[i]]++);
-  // Cartograms share a palette between circles and polygons, but their
-  // legend has no break array. Only the no-data swatch is immutable.
-  const fixed=id=>!!sharedColors&&(legend[id].label==='No data'||(style.breaks!=null&&id>style.breaks.length));
+  // Cartogram colors are shared by circles and polygons.
+  const fixed=id=>!!sharedColors&&(legend[id].label==='No data'||(!style.cartogram&&style.breaks!=null&&id>style.breaks.length));
   const fill=id=>fixed(id)?legend[id].color:colors[id]||legend[id].color;
   const [editing,setEditing]=useState(null);
   const visual=tools?.appearance;
   const click=useLegendClick(visual&&title);
   const Dock=visual?LegendDock:React.Fragment;
-  const legendTheme=visual&&{field:title,legend,method,breaks:style.breaks,
+  const legendTheme=visual&&{field:title,legend,method:style.cartogram?style.method:method,breaks:style.breaks,
     mapStyle:{...visual,colors:legend.map((_,i)=>fill(i)),order}};
   const editLegend=(e,i)=>{
     if(!visual||fixed(i))return;
@@ -86,7 +85,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
       })}
       {overlay}
     </svg>}
-    <Dock {...(visual?{title,configure:()=>{click.cancel();setEditing(0)}}:{})}>
+    <Dock {...(visual?{title,position:tools.legendPosition,onPosition:tools.placeLegend,configure:()=>{click.cancel();setEditing(0)}}:{})}>
     <div className="stat-legend" style={visual?{background:visual.background}:undefined} aria-label={title+' legend'}>
       {order.map((i,j)=><div key={i} onContextMenu={e=>editLegend(e,i)} onDoubleClick={e=>editLegend(e,i)}
         onKeyDown={e=>{if(e.key==='ContextMenu'||e.key==='F10'&&e.shiftKey)editLegend(e,i)}} {...(style.codes?moveCategory(drag,i,order,swap):{})}>
@@ -221,11 +220,13 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   const [secondary,setSecond]=useState(opts?.secondary||''),[bars,showBars]=useState(opts?.bars??false);
   const [descending,desc]=useState(opts?.descending??false),[style,shade]=useState(opts?.style||(single?state.facet?.method||'geoquantile':'box15'));
   const [appearance,changeAppearance]=useState(opts?.appearance||{});
+  const [legendPosition,placeLegend]=useState(opts?.legendPosition??null);
+  const [legendOrder,setLegendOrder]=useState(opts?.legendOrder);
   const [savingCodes,saveCodes]=useState(false);
   const [categories,setCategories]=useState(opts?.k??state.facet?.k??5);
   const k=single&&variableClasses.includes(style)?categories:undefined;
   function classify(method,n=5){
-    saveCodes(false);setCategories(n);paint({});shade(method);
+    saveCodes(false);setLegendOrder(undefined);setCategories(n);paint({});shade(method);
     if(['unique','themeless'].includes(method)||method.startsWith('custom:'))change('reference',undefined);
   }
   const time=single||compare?state.theme?.time:undefined;
@@ -238,7 +239,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   function select(i,field){
     const {syncKey,referenceKey,group}=mapsAtTime[i];
     if(!group?.fields.includes(field)){
-      paint({});
+      paint({});setLegendOrder(undefined);
       change(referenceKey,undefined);
     }
     change(syncKey,false);
@@ -260,11 +261,12 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     data.classes.map((c,i)=>data.values[i]==null?null:c+1):null,[data,settings]);
   useEffect(()=>{
     if((compare||single&&backdrop.ready)&&!choosing&&data?.settings===settings)record?.(x,{...backdrop.options,secondary,bars,descending,style,k,colors,showSettings,appearance,
+      ...(single?{legendPosition,legendOrder}:{}),
       sync:mapsAtTime[0].synced,syncSecond:mapsAtTime[1]?.synced,
       reference:mapsAtTime[0].reference,secondReference:mapsAtTime[1]?.reference},
       {background:backdrop.summary,outputs:codes&&meta.keys.length<=1000?{keys:meta.keys,values:codes}:undefined,maps:(single?[data]:[data.left,data.right]).map((p,i)=>({breaks:p.breaks,counts:p.legend.map(l=>l.count),
         ...((i&&secondary||style)==='unique'?{labels:p.legend.map(l=>l.label)}:{})}))});
-  },[settings,data,bars,colors,appearance,choosing,periods,showSettings,backdrop.summary]);
+  },[settings,data,bars,colors,appearance,legendPosition,legendOrder,choosing,periods,showSettings,backdrop.summary]);
   const coloc=useMemo(()=>match&&data?.settings===settings?coLegend(data,co):null,[match,data,settings,co]);
   useEffect(()=>{
     if(!match)return;
@@ -328,7 +330,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   }
   const settingsButton=<button type="button" className="map-settings" aria-expanded={!compact}
     onClick={()=>toggleSettings(compact)}>{compact?(movie?'Map Movie':compare?'Comparison':'Map settings'):'Hide settings'}</button>;
-  const tools={busy,changeAppearance,appearance:single?{outlines:true,outline:'#657e8a',background:'#ffffff',map_background:'#ffffff',...appearance}:null,actions:<>
+  const tools={busy,changeAppearance,legendPosition,placeLegend,appearance:single?{outlines:true,outline:'#657e8a',background:'#ffffff',map_background:'#ffffff',...appearance}:null,actions:<>
     <button onClick={()=>edit('select,button')}>{movie?'Map Movie':compare?'Comparison':'Variables'}…</button>
     {single&&<details><summary>Change Current Map Type</summary>
       {types.map(t=>t.children?<details key={t.id}><summary>{t.label}</summary>
@@ -365,6 +367,8 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     </form>:panels.length?panels.map((p,i)=>i===1&&!(compare&&bars)?
       <LinkedStat key="second" role="second" title={mapsAtTime[i].label} keys={meta.keys} layout={layout}
         style={p} method={compare?(secondary||style):null}/>:<Panel key={i+JSON.stringify(settings)+bars} bars={compare&&i===1&&bars} sharedColors={single?[colors,paint]:undefined} method={compare||single?(i&&secondary||style):null} title={match?x.join(' ∩ '):style==='themeless'?'Themeless Map':mapsAtTime[i].label}
+      legendOrder={single&&legendOrder?.length===p.legend.length?legendOrder:undefined}
+      changeOrder={single?setLegendOrder:undefined}
       backdrop={backdrop} tools={i===0?tools:undefined} settingsButton={i===0&&settingsButton} style={p} compare={compare} values={p.values} {...{layout,selected,links}} keys={meta.keys}/>):
       <span role="status">{match&&x.length<2?'Select at least two integer variables.':error?'Check map options.':'Preparing map…'}</span>}</section>
     <aside ref={sidebar} hidden={compact}>

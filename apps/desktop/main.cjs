@@ -137,7 +137,7 @@ async function saveExport(event,{bytes,name,extension,epoch,rev},image,shape=nul
   const valid=()=>!loading && (shape ?
     !closing && latest?.epoch===epoch && shape.epoch===epoch && !shape.win.isDestroyed() &&
       shape.win.webContents===event.sender && event.senderFrame===event.sender.mainFrame :
-    image ? fromToolbar(event)&&latest?.epoch===epoch :
+    image ? (fromToolbar(event)||fromPanel(event,'image'))&&latest?.epoch===epoch :
     fromTable(event,epoch) && (rev==null || latest.rev===rev));
   if (!valid() || savingExport) throw Error('Refresh the selection or finish the active export.');
   const types=shape?.kind==='categories'?['gda']:image?['png','svg','bmp']:['geojson','csv','zip','gpkg','dbf','gml'];
@@ -275,6 +275,16 @@ const saved = [],
   reports = [];
 // Each dialog owns its renderer and is tied to the originating project.
 const panels=new Map();
+let currentAnalysis;
+function mapPanel(id){
+  if(!latest?.project)return;
+  if(id==='baseOptions')panel('basemap',{project:latest.project});
+  if(id==='overviewVariables')panel('overview',{state:latest});
+  if(id==='layers'||id==='neighborColors'){
+    if(panels.has('layers')&&id==='neighborColors')panels.get('layers').window.webContents.send('neighbor-colors');
+    panel('layers',{state:latest,neighbors:id==='neighborColors'});
+  }
+}
 function fromPanel(event,kind){
   const host=panels.get(kind);
   return !!host&&!closing&&!bench&&host.epoch===latest?.epoch&&!host.window.isDestroyed()&&
@@ -288,11 +298,17 @@ function dismissPanel(kind){
 function panel(kind,args={}){
   if(closing||bench||!latest||!win||win.isDestroyed())return;
   const previous=panels.get(kind);
-  if(previous&&kind!=='legend'){previous.window.focus();return}
+  if(previous&&!['legend','image'].includes(kind)){previous.window.focus();return}
   if(previous)dismissPanel(kind);
   const [title,w,h]={
     connect:['Connect to Data Source',986,594],
     csv:['Import Table',1000,568],
+    basemap:['Basemap Configuration',470,520],
+    information:['Project Information',570,570],
+    overview:['Overview variables',540,390],
+    image:['Save Image As',900,670],
+    layers:['Layers & style',670,540],
+    spatial:['Spatial',975,680],
     legend:['Legend Options',522,536]
   }[kind];
   const area=screen.getDisplayMatching(win.getBounds()).workArea;
@@ -323,8 +339,14 @@ ipcMain.handle('dialog-init',event=>{
 ipcMain.on('dialog-close',event=>{
   for(const kind of panels.keys())if(fromPanel(event,kind))dismissPanel(kind);
 });
+ipcMain.on('image-dialog',(event,epoch,view)=>{
+  if(fromToolbar(event)&&epoch===latest?.epoch&&!loading&&(view?.scene||view?.error))panel('image',{view});
+});
 ipcMain.on('connect-window',(event,entry)=>{
-  if(fromToolbar(event)&&!loading&&!pendingCsv&&[true,'sample','recent','project'].includes(entry))panel('connect',{entry});
+  if(!fromToolbar(event)||loading||pendingCsv)return;
+  if(!latest.empty&&entry==='information')return panel(entry);
+  if(!latest.empty&&entry==='spatial')return panel(entry,{state:latest,analysis:currentAnalysis});
+  if([true,'sample','recent','project'].includes(entry))panel('connect',{entry});
 });
 let legendTimer;
 function configureLegend(index){
@@ -335,7 +357,7 @@ function configureLegend(index){
     layer:latest.project.layers.findIndex(l=>l.active)});
 }
 ipcMain.on('legend-action',(event,id,rank)=>{
-  if(!fromPanel(event,'legend'))return;
+  if(!fromPanel(event,'legend')&&!(fromPanel(event,'layers')&&['categories','saveImage'].includes(id)))return;
   if(id==='inspect'){
     const {index}=panels.get('legend').args;
     const {field,method,k,legend}=latest.theme;
@@ -348,7 +370,6 @@ ipcMain.on('legend-action',(event,id,rank)=>{
   if(id==='categories')studies.open('categories','edit');
   if(id==='saveImage')win.webContents.send('map-options','saveImage');
 });
-let spatialBounds;
 let pendingCsv;
 const {localSource,checkSource}=require('./recent101.cjs');
 const recent=require('../shared/recent101.cjs').recentFiles(require('node:crypto').randomUUID);
@@ -363,22 +384,9 @@ ipcMain.handle('recent-file',async(event,epoch,action,id)=>{
     catch{throw Error('Could not reopen the selected file. Choose it again from File.');}
   });
 });
-ipcMain.on('spatial-expand', (event, expanded) => {
-  if (!fromToolbar(event) || pendingCsv) return;
-  if (expanded && !spatialBounds) {
-    spatialBounds = win.getBounds();
-    win.setContentSize(
-      win.getContentSize()[0],
-      Math.min(680, screen.getPrimaryDisplay().workArea.height - 12)
-    );
-  } else if (!expanded && spatialBounds) {
-    win.setBounds(spatialBounds);
-    spatialBounds = null;
-  }
-});
 let pendingAnalysis;
 ipcMain.handle('run-analysis', (event, epoch, config) => {
-  if (!fromToolbar(event) || epoch !== latest.epoch || loading || pendingAnalysis)
+  if (!fromPanel(event,'spatial') || epoch !== latest.epoch || loading || pendingAnalysis)
     throw Error('Workspace changed or analysis is running');
   return new Promise((resolve, reject) => {
     pendingAnalysis = { resolve, reject };
@@ -386,7 +394,7 @@ ipcMain.handle('run-analysis', (event, epoch, config) => {
   });
 });
 ipcMain.on('spatial', (event, epoch, op) => {
-  if (!fromToolbar(event) || epoch !== latest.epoch || loading) return;
+  if (!fromPanel(event,'spatial') || epoch !== latest.epoch || loading) return;
   if (op === 'cancel' && pendingAnalysis) child.stdin.write('CANCEL_ANALYSIS\n');
   if (op === 'views' && latest.hasAnalysis) child.stdin.write('SPATIAL_VIEWS\n');
   if (op === 'clear_analysis') send({ op, epoch });
@@ -569,7 +577,9 @@ ipcMain.on('csv-confirm', async (event, options) => {
   }
 });
 ipcMain.on('layer', (event, epoch, edit) => {
-  if (!(fromToolbar(event)||fromPanel(event,'legend')&&edit?.action==='mapstyle') || loading || pendingCsv || epoch !== latest.epoch || !edit) return;
+  if (!(fromToolbar(event)||fromPanel(event,'layers')||
+    fromPanel(event,'basemap')&&['basemap','background'].includes(edit?.action)||
+    fromPanel(event,'legend')&&edit?.action==='mapstyle') || loading || pendingCsv || epoch !== latest.epoch || !edit) return;
   const { action, index, value } = edit;
   if (
     !Number.isInteger(index) ||
@@ -590,6 +600,7 @@ ipcMain.on('layer', (event, epoch, edit) => {
     )
   )
     return;
+  if(action==='basemap'&&!fromToolbar(event))win.webContents.send('enable-tiles',epoch);
   send({ op: 'layer', epoch, edit: { action, index, value } });
 });
 const fileTypes=require('../shared/formats82.cjs');
@@ -661,8 +672,7 @@ ipcMain.on('theme', (event, epoch, settings) => {
   if (
     bench ||
     closing ||
-    event.sender !== win.webContents ||
-    event.senderFrame !== win.webContents.mainFrame ||
+    !(fromToolbar(event)||fromPanel(event,'overview')||fromPanel(event,'layers')) ||
     !latest?.theme ||
     latest.epoch !== epoch ||
     !settings
@@ -695,7 +705,7 @@ ipcMain.on('theme', (event, epoch, settings) => {
   send({ op: 'theme', epoch, x, y, field, method, k });
 });
 ipcMain.on('action', async (event, action, epoch, base, fileType) => {
-  if (!(fromToolbar(event)||action==='OPEN'&&fromPanel(event,'connect')) || pendingCsv) return;
+  if (!(fromToolbar(event)||fromPanel(event,'layers')&&['INVERT','ADD'].includes(action)||action==='OPEN'&&fromPanel(event,'connect')) || pendingCsv) return;
   if(epoch!==latest?.epoch||latest.empty&&action!=='OPEN')return;
   if(action==='CLOSE')return closeProject();
   if (action === 'TABLE') return showTable();
@@ -711,7 +721,7 @@ const evidence = [],
 const click = (id) =>
   win.webContents.executeJavaScript('document.getElementById(' + JSON.stringify(id) + ').click()');
 ipcMain.handle('project-information',(event,epoch)=>{
-  if(!fromToolbar(event)||latest.empty||loading||latest.epoch!==epoch)throw Error('Project unavailable.');
+  if(!(fromToolbar(event)||fromPanel(event,'information'))||latest.empty||loading||latest.epoch!==epoch)throw Error('Project unavailable.');
   return studies.automation.query(epoch,{model:'project_info'});
 });
 ipcMain.on('table-encode',event=>{
@@ -743,7 +753,8 @@ function selectionMenu(context) {
     else if (id==='heat30') studies.open(id);
     else if (id==='mapType') studies.open('categories',{method:'geoquantile',k:5});
     else if(id==='legendOptions')configureLegend();
-    else if (['overviewVariables','statusBar','outlineVisible','mapBoundary','baseOptions','saveImage','copyImage','neighbors','neighborColors'].includes(id)) {
+    else if(['baseOptions','overviewVariables','neighborColors','layers'].includes(id))mapPanel(id);
+    else if (['statusBar','outlineVisible','mapBoundary','saveImage','copyImage','neighbors'].includes(id)) {
       win.focus();
       win.webContents.send('map-options',id);
     }
@@ -905,10 +916,7 @@ function startNative(empty){
         },430);
         return;
       }
-      if(['layers','baseOptions'].includes(id)){
-        win.focus();
-        return win.webContents.send('map-options',id);
-      }
+      if(['layers','baseOptions'].includes(id))return mapPanel(id);
       if(['select','pan','zoomIn','zoomOut','fit','refresh'].includes(id)){
         if(id==='refresh')win.webContents.send('map-options','refresh');
         const camera=id==='fit'?[.5,.5,1]:id==='refresh'?latest.project.camera:null;
@@ -926,7 +934,7 @@ function startNative(empty){
       return;
     }
     if (line.startsWith('GEODA_PROGRESS ')) {
-      if (!win.isDestroyed()) win.webContents.send('analysis-progress', Number(line.split(' ')[1]));
+      panels.get('spatial')?.window.webContents.send('analysis-progress', Number(line.split(' ')[1]));
       return;
     }
     if (line === 'GEODA_SPATIAL_READY') {
@@ -947,7 +955,8 @@ function startNative(empty){
     if (tag === 'GEODA_BRUSH' && link) return brushReports.push(message);
     if (tag === 'GEODA_ANALYSIS') {
       if (link) reports.push(message);
-      if (!win.isDestroyed()) win.webContents.send('analysis', message);
+      currentAnalysis=message;
+      panels.get('spatial')?.window.webContents.send('analysis',message);
       return;
     }
     if (tag === 'GEODA_SAVED') {
@@ -1016,7 +1025,12 @@ function startNative(empty){
       if(p.epoch!==message.epoch||old&&(old.field!==message.theme?.field||old.method!==message.theme?.method||old.k!==message.theme?.k))
         dismissPanel(kind);
     }
+    if(!message.hasAnalysis)currentAnalysis=null;
     latest = message;
+    for(const kind of ['layers','spatial','overview']){
+      const host=panels.get(kind);
+      if(host){host.args.state=message;host.window.webContents.send('stats',message)}
+    }
     if(wasEmpty)studies.menu(false,demoSession&&!emptyEpoch);
     if(fullToolbar)studies.updateTime(!!latest.theme?.time?.groups?.length);
     if(sampleRequest){sampleRequest.resolve(message.epoch);sampleRequest=null}

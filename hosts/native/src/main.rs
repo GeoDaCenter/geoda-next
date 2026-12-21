@@ -687,10 +687,8 @@ impl ApplicationHandler<Event> for App {
         }
         match e {
             WindowEvent::RedrawRequested => {
-                let old_scale = v.layout.scale;
-                let moved = v.legend.dirty;
-                if moved {
-                    v.preview_pan(&self.gpu, &self.data, &self.base);
+                if v.legend.dirty {
+                    v.repaint_legend(&self.gpu, &self.data, &self.base);
                 }
                 if let Some(camera) = v.brush.pan {
                     let saved = std::mem::replace(&mut self.data.camera, camera);
@@ -704,16 +702,19 @@ impl ApplicationHandler<Event> for App {
                     false,
                     false,
                 );
-                if moved && old_scale != v.layout.scale && self.data.basemap() {
-                    self.notify();
-                }
             }
             WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => {
                 v.configure(&self.gpu, &self.data, &self.base);
                 v.window.request_redraw();
                 if v.kind == Kind::Map && self.data.basemap() { self.notify(); }
             }
-            WindowEvent::Focused(false) => {v.brush.space = false;v.legend.dragging=None;},
+            WindowEvent::Focused(false) => {
+                v.brush.space = false;
+                if v.legend.dragging.take().is_some() {
+                    v.legend.dirty = true;
+                    v.window.request_redraw();
+                }
+            }
             WindowEvent::KeyboardInput { event, .. }
                 if v.kind.is_map() && event.logical_key == Key::Named(NamedKey::Space) =>
             {
@@ -764,7 +765,13 @@ impl ApplicationHandler<Event> for App {
                 state,
                 ..
             } => {
-                if state == ElementState::Released && v.legend.dragging.take().is_some(){return}
+                if state == ElementState::Released && v.legend.dragging.take().is_some() {
+                    if self.data.legend_position != v.legend.position {
+                        self.data.legend_position = v.legend.position;
+                        self.notify();
+                    }
+                    return;
+                }
                 if state == ElementState::Pressed {
                     if v.legend.contains(v.cursor) {
                         let index=v.legend.item(v.cursor);

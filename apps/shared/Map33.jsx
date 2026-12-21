@@ -93,9 +93,8 @@ export function LegendOptions({theme,index,compact,edit,apply,close,inspect,inde
   const fill=color=>change({colors:style.colors.map((c,i)=>i===index?color:c)});
   useLayoutEffect(()=>{
     const el=dialog.current;
-    window.geo?.expandSpatial?.(true);
     el.showModal();
-    return ()=>{el.close();window.geo?.expandSpatial?.(false)};
+    return ()=>{el.close();};
   },[]);
   const save=next=>{apply(next);close()};
   const copy=async()=>{

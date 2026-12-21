@@ -494,7 +494,7 @@ export function Spatial({
   progress,
   onClear,
   onViews,
-  onExpand,
+  standalone=false,onExpand,
   onDownload = download,
   disabled = false,
 }) {
@@ -511,7 +511,7 @@ export function Spatial({
       )
     );
   }, [analysis]);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(standalone);
   useEffect(() => {
     if (open) dialog.current.showModal();
   }, [open]);
@@ -544,7 +544,7 @@ export function Spatial({
   }
   return (
     <>
-      <button
+      {!standalone&&<button
         type="button"
         id="spatial-open"
         disabled={disabled || !theme}
@@ -555,7 +555,7 @@ export function Spatial({
         }}
       >
         {onExpand && <span aria-hidden="true">∴</span>}Spatial
-      </button>
+      </button>}
       {open && (
         <dialog className="sp-dialog" ref={dialog} aria-labelledby="sp-title" onCancel={cancel}>
           <style>{`.sp-dialog, .sp-dialog *{box-sizing:border-box;-webkit-app-region:no-drag}

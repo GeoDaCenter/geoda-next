@@ -10,6 +10,10 @@ const tool=(name,description,properties={},required=[])=>({
 });
 export const mapTools=[
   tool('state','Inspect active map, classification, layer visibility, basemap, camera and available palettes.'),
+  tool('legend','Place the active legend at [x,y] fractions of available travel, or dock on the left. Set label and outline styles.',{
+    position:{type:'array',items:{type:'number',minimum:0,maximum:1},minItems:2,maxItems:2},
+    dock:boolean,precision:{type:'integer',minimum:0,maximum:15},background:color,outline:color,outlines:boolean,scientific:boolean
+  }),
   tool('palette','Recolor classes in display order. Set preset OR colors, optionally reverse. No-data is preserved.',{
     preset:choice(...Object.keys(presets)),colors:{type:'array',items:color,minItems:2,maxItems:10},reverse:boolean
   }),
@@ -33,6 +37,7 @@ export function clampCenter(project,axis,value){
 export function mapState({project:p,theme:t,epoch,tiles}){
   const ids=coloredClasses(t);
   return {epoch,field:t.field,method:t.method,classes:ids.length,colors:ids.map(i=>t.legend[i].color),
+    legend:{...mapStyle(t),position:p.legendPosition??null},
     palettes:Object.keys(presets),sources:sources.filter(s=>s!=='maplibre'||(p.mapLibreCoverage??p.coverage)),
     tool:p.mapTool||'select',camera:p.camera,cameraBounds:p.cameraBounds,tiles:p.background&&p.mapExtent?tiles||'loading':undefined,
     basemap:p.background&&p.coverage?p.baseMap||{source:'maplibre'}:{source:'none'},
@@ -45,6 +50,20 @@ export function mapCommand(name,args,state){
   const edit=(action,value)=>({action,value,index});
   switch(name){
     case 'geoda_map_state':return null;
+    case 'geoda_map_legend':{
+      const {position,dock,...changes}=args;
+      if(dock!=null&&(!dock||position))throw Error('Use dock=true or position');
+      const placement=dock?null:position;
+      if(!Object.keys(changes).length){
+        if(placement===undefined)throw Error('Provide a legend position or style');
+        return edit('legend',{position:placement});
+      }
+      const style={...mapStyle(t),...changes};
+      if(style.outlines)style.boundary=false;
+      const request=mapEdit(p,t,style);
+      if(placement!==undefined)request.value.position=placement;
+      return request;
+    }
     case 'geoda_map_palette':{
       const {preset,colors,reverse}=args,style=mapStyle(t),ids=coloredClasses(t);
       if((colors&&preset)||(!colors&&!preset&&!reverse))throw Error('Specify a palette, custom colors or reverse');

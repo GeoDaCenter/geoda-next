@@ -10,7 +10,8 @@ import { CsvDialog } from '../shared/Csv.jsx';
 import { Layers } from '../shared/Layers.jsx';
 import open from '../../assets/icons/32x32/01.png';
 import {mapEdit,LegendOptions} from '../shared/Map33.jsx';
-import {MapImage33} from '../shared/MapImage33.jsx';
+import {BaseMap36} from '../shared/BaseMap36.jsx';
+import {MapImage33,ImageDialog} from '../shared/MapImage33.jsx';
 import table from '../../assets/icons/32x32/04.png';
 import hist from '../../assets/icons/32x32/13.png';
 import map from '../../assets/icons/32x32/09.png';
@@ -20,13 +21,8 @@ import save from '../../assets/icons/32x32/03.png';
 
 function Toolbar() {
   const [s, set] = useState(null);
-  const [progress, setProgress] = useState(0);
-  const [analysis, setAnalysis] = useState(null);
-  const [connect, setConnect] = useState(false);
-  function showConnect(open) {
-    if(open&&open!=='information')return window.geo.connect(open);
-    if(open||connect)window.geo.expandSpatial(Boolean(open));
-    setConnect(open);
+  function showConnect(entry) {
+    if(entry)window.geo.connect(entry);
   }
   const [saving,setSaving]=useState(false);
   const [saved, setSaved] = useState(false);
@@ -34,12 +30,9 @@ function Toolbar() {
     window.geo.onTiles(enableTiles);
     window.geo.onConnect(showConnect);
     window.geo.onSelection((next) => {
-      if(next.empty){setSaved(false);showConnect(false)}
-      if (!next.hasAnalysis) setAnalysis(null);
+      if(next.empty)setSaved(false);
       set(next);
     });
-    window.geo.onAnalysis(setAnalysis);
-    window.geo.onProgress(setProgress);
     let timeout;
     window.geo.onSaving(value=>{setSaving(value);if(value)setSaved(false)});
     window.geo.onSaved(() => {
@@ -59,7 +52,6 @@ function Toolbar() {
     </button>);
   return (
     <>
-      {connect==='information'?<ProjectInfo read={()=>window.geo.projectInfo(s.epoch)} close={()=>showConnect(false)}/>:null}
       <header>
         <strong>GeoDa</strong>
         <small title={s?.name}>{s?.empty?'No project':s?.name ?? 'WebGPU'}</small>
@@ -70,28 +62,9 @@ function Toolbar() {
         else window.geo.openStudy(id==='MAP'?'map-menu':id);
       }}>
         {!s.empty&&selection}
-        {!s.empty&&s?.showLayers && (
-          <Spatial
-            key={s.epoch}
-            progress={progress}
-            theme={s.theme}
-            analysis={analysis}
-            selected={s.selectedSlots}
-            onExpand={window.geo.expandSpatial}
-            onRun={async (config, signal) => {
-              setProgress(0);
-              const cancel = () => window.geo.spatial(s.epoch, 'cancel');
-              signal?.addEventListener('abort', cancel, { once: true });
-              try {
-                await window.geo.runAnalysis(s.epoch, config);
-              } finally {
-                signal?.removeEventListener('abort', cancel);
-              }
-            }}
-            onClear={() => window.geo.spatial(s.epoch, 'clear_analysis')}
-            onViews={() => window.geo.spatial(s.epoch, 'views')}
-          />
-        )}
+        {!s.empty&&<button id="spatial-open" type="button" disabled={!s.theme}
+          title="Spatial weights, Moran scatter plot and LISA maps" onClick={()=>showConnect('spatial')}>
+          <span aria-hidden="true">∴</span>Spatial</button>}
       </ClassicTools>:<nav>
         {[['OPEN','Open',open],['SAVE',saving?'Saving…':saved?'Saved':'Save',save],['TABLE','Table',table],
           ['MAP','Map',map],['HISTOGRAM','Histogram',hist],['SCATTER','Scatter',scatter]].map(([id,name,icon])=>
@@ -114,7 +87,6 @@ function Toolbar() {
         <small>OLS slope · selected</small>
         <b>{Number.isFinite(s?.slope) ? s.slope.toFixed(4) : '—'}</b>
       </aside>}
-      {s?.showLayers&&s.theme&&<OverviewVariables theme={s.theme} onChange={settings=>window.geo.theme(s.epoch,settings)}/>}
       {s?.showTheme && s.theme && (
         <footer id="theme-panel">
           {s.showLayers && (
@@ -134,7 +106,7 @@ function Toolbar() {
                 onSelect={(legend,rank) => window.geo.theme(s.epoch, {...s.theme, legend, rank, base: s.selectionRev})} />
             </Layers>
           )}
-          <OnlineMap viewport={s.mapViewport} project={s.project} epoch={s.epoch}/>
+          <OnlineMap producerOnly={s.showLayers} viewport={s.mapViewport} project={s.project} epoch={s.epoch}/>
           {!s.showLayers && <ThemeControls theme={s.theme} onChange={settings=>window.geo.theme(s.epoch, settings)}/>}
           <MapImage33 key={s.epoch} epoch={s.epoch} request={()=>window.geo.mapImage(s.epoch)}/>
           {!s.showLayers && <Legend theme={s.theme} selected={s.legendCounts}
@@ -144,11 +116,66 @@ function Toolbar() {
     </>
   );
 }
-function DialogWindow({kind,epoch,entry,preview,theme,index,layer}){
+function DialogWindow({kind,epoch,entry,preview,theme,index,layer,state,project,view,neighbors,analysis:prior}){
+  const [s,set]=useState(state);
+  const [progress,setProgress]=useState(0);
+  const [analysis,setAnalysis]=useState(prior);
   const api=window.geo;
   // Connect closes before invoking the selected source callback. Send that
   // action before releasing the window that owns the IPC capability.
   const close=()=>queueMicrotask(api.close);
+  React.useEffect(()=>{
+    if(!state)return;
+    api.onSelection(next=>{set(next);if(!next.hasAnalysis)setAnalysis(null)});
+    if(kind==='spatial'){
+      api.onAnalysis(setAnalysis);
+      api.onProgress(setProgress);
+    }
+    if(kind==='layers'){
+      const colors=()=>window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:'neighborColors'}));
+      api.onColors(colors);
+      if(neighbors)colors();
+    }
+  },[]);
+  if(kind==='basemap')return <BaseMap36 local project={project} close={close}
+    change={(action,value)=>api.layer(epoch,{action,index:project.layers.findIndex(l=>l.active),value})}/>;
+  if(kind==='information')return <ProjectInfo read={()=>api.projectInfo(epoch)} close={close}/>;
+  if(kind==='overview')return <OverviewVariables standalone close={close} theme={s.theme} onChange={settings=>api.theme(epoch,settings)}/>;
+  if(kind==='image')return <ImageDialog {...view} epoch={epoch} close={close}/>;
+  if(kind==='spatial')return <Spatial
+            key={s.epoch}
+            progress={progress}
+            theme={s.theme}
+            analysis={analysis}
+            selected={s.selectedSlots}
+            standalone onExpand={open=>{if(!open)close()}}
+            onRun={async (config, signal) => {
+              setProgress(0);
+              const cancel = () => window.geo.spatial(s.epoch, 'cancel');
+              signal?.addEventListener('abort', cancel, { once: true });
+              try {
+                await window.geo.runAnalysis(s.epoch, config);
+              } finally {
+                signal?.removeEventListener('abort', cancel);
+              }
+            }}
+            onClear={() => window.geo.spatial(s.epoch, 'clear_analysis')}
+            onViews={() => window.geo.spatial(s.epoch, 'views')}
+          />;
+  if(kind==='layers')return <Layers standalone
+              project={s.project} theme={s.theme} onTheme={settings=>window.geo.theme(s.epoch,settings)}
+              onEdit={facet=>window.geo.openStudy('categories',facet)}
+              counts={s.associationCounts}
+              neighborCount={s.neighborCount} selectionCount={s.selected} mapStatus={s.theme.mapStyle?.hide_status?null:s.selected}
+              onInvert={() => window.geo.action('INVERT', s.epoch, s.rev)}
+              onAdd={() => window.geo.action('ADD', s.epoch, s.rev)}
+              onChange={edit=>{
+                window.geo.layer(s.epoch,edit);
+              }}
+            >
+              <Legend onStyle={style=>window.geo.layer(s.epoch,mapEdit(s.project,s.theme,style))} theme={s.theme} selected={s.legendCounts} onEdit={facet=>window.geo.openStudy('categories',facet)}
+                onSelect={(legend,rank) => window.geo.theme(s.epoch, {...s.theme, legend, rank, base: s.rev})} />
+            </Layers>;
   if(kind==='csv')return <CsvDialog {...preview} onRead={api.readSheet} onImport={api.confirmCsv} onCancel={()=>api.confirmCsv(null)}/>;
   if(kind==='legend'){
     return <LegendOptions theme={theme} index={index} compact={compactLegend(theme.legend)}
