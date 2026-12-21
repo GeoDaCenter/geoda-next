@@ -50,16 +50,22 @@ Both examples use [the regression grid](../../tests/reference/phase5-grid.geojso
 }
 ```
 
-**Binary Probit** requires both outcomes 0 and 1. It uses Newton estimation
-with step reduction and a default limit of 100 iterations. It reports
+**Binary Probit** requires both outcomes 0 and 1. Newton with step reduction is the default, with a limit of 100 iterations.
+The `optim` alternatives are `bfgs` and `ncg`. An optional `bstart` must
+include the constant and one value per slope. With weights, set
+`slx_lags` and optionally `slx_vars` to include WX. It reports
 probabilities, classes (probability above 0.5), generalized residuals,
 classification accuracy as a fraction, average marginal effects, McFadden
 R² and the likelihood ratio test. The LR degrees of freedom follow spreg,
 including the constant. Complete separation or nonconvergence raises an error.
 
 **NSLX** estimates a positive decay parameter for each checked covariate.
-All selected predictors enter linearly. Distances are planar Euclidean,
-scaled by the distance to the kth neighbor. With scaled distance d, weights
+All selected predictors enter linearly. Use `distance_metric` set to `Euclidean` for planar data
+or `Arc` for longitude and latitude in degrees. Arc cutoffs are in km.
+Supply `params` in place of `neighbors` and `transform` for per-variable
+settings, e.g. `[[5,null,"exponential"],[8,25,"power"]]`. Each tuple
+gives a neighbor count, optional distance cutoff and decay family.
+Distances are scaled to the farthest retained neighbor for each row. With scaled distance d, weights
 are exp(−αd) or (1−d)^α. The default uses 10 neighbors and exponential decay.
 Provide unique coordinates with no ties across the cutoff. Limits are
 5,000 rows, 2 through n−1 neighbors and two million lag terms. The solver

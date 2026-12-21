@@ -10,6 +10,8 @@ fn cdf(v: f64) -> f64 {
 #[serde(default, deny_unknown_fields)]
 struct Probit {
     maxiter: Option<usize>,
+    bstart: Option<Vec<f64>>,
+    optim: Option<String>,
     spat_diag: bool,
     scalem: Option<String>,
 }
@@ -49,17 +51,43 @@ pub(super) fn probit(data: &request::Prepared, options: Value) -> Result<Value, 
         let g: Vec<_> = x.iter().map(|col| dot(col, &score)).collect();
         let delta = linear(&vm, &g);
         let decrement = dot(&delta, &g);
-        Ok((xb, score, vm, ll, delta, decrement))
+        Ok((xb, score, vm, ll, delta, decrement, g, weighted))
     };
-    let (_, mut beta, _) = coefficients(x, y)?;
+    if !matches!(
+        opts.optim.as_deref(),
+        None | Some("newton" | "bfgs" | "ncg")
+    ) {
+        return Err("Choose newton, bfgs or ncg".into());
+    }
+    let mut beta = match opts.bstart {
+        None => coefficients(x, y)?.1,
+        Some(v) if v.len() == k && v.iter().all(|x| x.is_finite()) => v,
+        _ => return Err("Include one starting value per coefficient".into()),
+    };
     let mut state = step(&beta)?;
+    let method = opts.optim.as_deref().unwrap_or("newton");
+    let mut h = vec![vec![0.; k]; k];
+    for i in 0..k {
+        h[i][i] = 1.;
+    }
     for iteration in 1..=limit {
-        let delta = &state.4;
+        let direction = match method {
+            "bfgs" => linear(&h, &state.6),
+            "ncg" => cg_step(&state.7, &state.6),
+            _ => state.4.clone(),
+        };
+        let delta = &direction;
+        let prev = beta.clone();
         let mut scale = 1.;
         let next = loop {
             let candidate = minus(&beta, -scale, delta);
             if let Ok(next) = step(&candidate) {
-                if next.3 >= state.3 - 1e-12 {
+                let gain = if method == "newton" {
+                    0.
+                } else {
+                    1e-4 * scale * dot(&direction, &state.6)
+                };
+                if next.3 >= state.3 + gain - 1e-12 {
                     beta = candidate;
                     break next;
                 }
@@ -69,8 +97,27 @@ pub(super) fn probit(data: &request::Prepared, options: Value) -> Result<Value, 
                 return Err("Probit line search failed".into());
             }
         };
-        if state.5 < 1e-4 && scale == 1. && iteration < limit {
-            let (xb, score, vm, ll, _, _) = next;
+        if method == "bfgs" {
+            let s = minus(&beta, 1., &prev);
+            let diff = minus(&state.6, 1., &next.6);
+            let sy = dot(&s, &diff);
+            if sy > 1e-16 {
+                let hy = linear(&h, &diff);
+                let c = 1. + dot(&diff, &hy) / sy;
+                for i in 0..k {
+                    for j in 0..k {
+                        h[i][j] += (c * s[i] * s[j] - s[i] * hy[j] - s[j] * hy[i]) / sy;
+                    }
+                }
+            }
+        }
+        if (if method == "newton" {
+            state.5 < 1e-4 && scale == 1.
+        } else {
+            norm(&next.6) < 1e-8
+        }) && iteration < limit
+        {
+            let (xb, score, vm, ll, ..) = next;
             if xb.iter().zip(y).all(|(&v, &a)| (2. * a - 1.) * v >= 0.) {
                 return Err("Complete separation in Probit".into());
             }
@@ -116,6 +163,9 @@ pub(super) fn probit(data: &request::Prepared, options: Value) -> Result<Value, 
                 .as_object_mut()
                 .unwrap()
                 .extend(more.as_object().unwrap().clone());
+            if method != "newton" {
+                result["solver"]["method"] = json!(format!("Probit {method}"));
+            }
             result["marginal"] = inference_result(&slopes, &sv, None)?;
             result["marginal"]["scale"] = json!(opts.scalem.as_deref().unwrap_or("phimean"));
             if opts.spat_diag {
@@ -153,6 +203,8 @@ struct Nslx {
     neighbors: Option<usize>,
     slx_vars: Option<Vec<bool>>,
     transform: Option<String>,
+    distance_metric: Option<String>,
+    params: Option<Vec<(usize, Option<f64>, String)>>,
 }
 
 struct Profile {
@@ -179,39 +231,83 @@ pub(super) fn nslx(
     }
     let vars: Vec<_> = (0..x.len()).filter(|&i| mask[i]).collect();
     let h = vars.len();
-    let power = match opts.transform.as_deref().unwrap_or("exponential") {
-        "exponential" => false,
-        "power" => true,
-        _ => return Err("Choose exponential or power decay".into()),
+    let arc = match opts.distance_metric.as_deref().unwrap_or("Euclidean") {
+        "Euclidean" => false,
+        "Arc" => true,
+        _ => return Err("Choose Euclidean or Arc distances".into()),
     };
-    if k < 2 || k >= n || n <= p + h || n > 5000 || n * k * h > 2_000_000 {
-        return Err("NSLX needs 2 to n−1 neighbors, positive residual df, at most 5,000 rows and 2M lag terms".into());
+    if opts.params.is_some() && (opts.neighbors.is_some() || opts.transform.is_some()) {
+        return Err("Use params or a single neighbor and decay setting".into());
+    }
+    let params = opts.params.unwrap_or_else(|| {
+        vec![(
+            k,
+            None,
+            opts.transform.unwrap_or_else(|| "exponential".into()),
+        )]
+    });
+    if params.len() != 1 && params.len() != h {
+        return Err("Use one parameter tuple or one per selected variable".into());
+    }
+    let mut terms = 0usize;
+    for (k, band, kind) in &params {
+        if !(2..n).contains(k)
+            || band.is_some_and(|d| !d.is_finite() || d <= 0.)
+            || !matches!(kind.as_str(), "power" | "exponential")
+        {
+            return Err("Invalid NSLX neighbors, bandwidth or transform".into());
+        }
+        terms += k;
+    }
+    if n <= p + h || n > 5000 || n * terms * (h / params.len()) > 2_000_000 {
+        return Err(
+            "NSLX requires positive residual df, at most 5,000 rows and 2M lag terms".into(),
+        );
     }
     if opts.coords[0] == opts.coords[1] {
-        return Err("Choose two different planar coordinate fields".into());
+        return Err("Choose two different planar or geographic coordinate fields".into());
     }
     let east = request::column(ds, &opts.coords[0])?;
     let north = request::column(ds, &opts.coords[1])?;
-    let mut graph = Vec::with_capacity(n);
+    if arc && (east.iter().any(|v| v.abs() > 180.) || north.iter().any(|v| v.abs() > 90.)) {
+        return Err("Arc needs longitude and latitude in degrees".into());
+    }
+    let mut graphs = vec![Vec::with_capacity(n); params.len()];
     for i in 0..n {
         let mut row: Vec<_> = (0..n)
             .filter(|&j| j != i)
-            .map(|j| ((east[j] - east[i]).hypot(north[j] - north[i]), j))
+            .map(|j| {
+                let dx = east[j] - east[i];
+                let dy = north[j] - north[i];
+                let d = if arc {
+                    let a = (dy.to_radians() / 2.).sin().powi(2)
+                        + north[i].to_radians().cos()
+                            * north[j].to_radians().cos()
+                            * (dx.to_radians() / 2.).sin().powi(2);
+                    12742. * a.clamp(0., 1.).sqrt().asin()
+                } else {
+                    dx.hypot(dy)
+                };
+                (d, j)
+            })
             .collect();
-        row.select_nth_unstable_by(k - 1, |a, b| a.0.total_cmp(&b.0));
-        let max = row[k - 1].0;
-        if !max.is_finite() || row[k..].iter().any(|v| v.0 == max) {
-            return Err("Ambiguous NSLX neighbor cutoff or invalid distance".into());
-        }
-        row.truncate(k);
-        row.sort_unstable_by_key(|r| r.1);
-        for (d, _) in &mut row {
-            if *d <= 0. {
-                return Err("NSLX requires unique coordinates".into());
+        row.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+        for (graph, (k, band, _)) in graphs.iter_mut().zip(&params) {
+            let count = (*k).min(row.partition_point(|v| v.0 < band.unwrap_or(f64::INFINITY)));
+            if count == 0
+                || row[0].0 <= 0.
+                || (count < row.len() && row[count].0 == row[count - 1].0)
+            {
+                return Err("Empty, tied or duplicate NSLX neighborhood".into());
             }
-            *d /= max;
+            let max = row[count - 1].0;
+            let mut selected = row[..count].to_vec();
+            selected.sort_unstable_by_key(|r| r.1);
+            for (d, _) in &mut selected {
+                *d /= max;
+            }
+            graph.push(selected);
         }
-        graph.push(row);
     }
     // Profile out linear coefficients. The optimizer uses the exact model
     // Jacobian. spreg's analytic covariance uses a different exponential
@@ -221,7 +317,9 @@ pub(super) fn nslx(
         let mut derivative = vec![vec![0.; n]; h];
         let mut covariance_design = derivative.clone();
         for (m, &j) in vars.iter().enumerate() {
-            for (i, row) in graph.iter().enumerate() {
+            let idx = m % params.len();
+            let power = params[idx].2 == "power";
+            for (i, row) in graphs[idx].iter().enumerate() {
                 for &(d, index) in row {
                     if power && d == 1. {
                         continue;
@@ -275,7 +373,8 @@ pub(super) fn nslx(
             fit.beta.extend(&alpha);
             let mut names = vec!["CONSTANT".to_string()];
             names.extend_from_slice(x);
-            for &v in &vars {
+            for (i, &v) in vars.iter().enumerate() {
+                let power = params[i % params.len()].2 == "power";
                 let name = format!("W{}_{}", if power { "p" } else { "e" }, x[v]);
                 if names.contains(&name) {
                     return Err("Duplicate NSLX coefficient name".into());
@@ -291,6 +390,11 @@ pub(super) fn nslx(
             out.as_object_mut()
                 .unwrap()
                 .extend(more.as_object().unwrap().clone());
+            if params.len() > 1 || params[0].1.is_some() || arc {
+                out["solver"]["params"] = json!(params);
+                out["solver"]["distance_metric"] = json!(if arc { "Arc" } else { "Euclidean" });
+            }
+            out["solver"]["neighbors"] = json!(params[0].0);
             return Ok(out);
         }
         let mut rate = 1.;
@@ -311,4 +415,26 @@ pub(super) fn nslx(
         }
     }
     Err("NSLX did not converge".into())
+}
+
+// Conjugate gradients for (X' D X) delta = score, using the weighted design.
+fn cg_step(x: &Matrix, g: &[f64]) -> Vec<f64> {
+    let mut r = g.to_vec();
+    let mut d = r.clone();
+    let mut step = vec![0.; g.len()];
+    let mut rr = dot(&r, &r);
+    for _ in 0..g.len() {
+        if rr < 1e-24 {
+            break;
+        }
+        let xd = linear(x, &d);
+        let q: Vec<_> = x.iter().map(|c| dot(c, &xd)).collect();
+        let scale = rr / dot(&d, &q);
+        step = minus(&step, -scale, &d);
+        r = minus(&r, scale, &q);
+        let next = dot(&r, &r);
+        d = minus(&r, -next / rr, &d);
+        rr = next;
+    }
+    step
 }

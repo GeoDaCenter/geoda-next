@@ -289,3 +289,32 @@ mod tests {
         assert!(w.multiply(&[1., f64::INFINITY]).is_err());
     }
 }
+
+/// Pack the binary topology once for the repeated ML products. Keeping row
+/// sums and dividing by degree avoids rounding changes from pre-scaling.
+pub(super) struct BinaryCsr {
+    ends: Vec<usize>,
+    ids: Vec<usize>,
+}
+impl BinaryCsr {
+    pub(super) fn new(w: &Weights) -> Self {
+        let mut ends = Vec::with_capacity(w.neighbors.len() + 1);
+        let mut ids = Vec::with_capacity(w.neighbors.iter().map(Vec::len).sum());
+        ends.push(0);
+        for row in &w.neighbors {
+            ids.extend_from_slice(row);
+            ends.push(ids.len());
+        }
+        Self { ends, ids }
+    }
+    pub(super) fn product(&self, x: &[f64], out: &mut [f64], update: impl Fn(f64, usize) -> f64) {
+        for (i, (v, row)) in out.iter_mut().zip(self.ends.windows(2)).enumerate() {
+            *v = update(Row::BinaryMean(&self.ids[row[0]..row[1]]).dot(x), i);
+        }
+    }
+}
+impl SparseRows for BinaryCsr {
+    fn row(&self, i: usize) -> Row<'_> {
+        Row::BinaryMean(&self.ids[self.ends[i]..self.ends[i + 1]])
+    }
+}

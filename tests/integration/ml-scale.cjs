@@ -72,11 +72,15 @@ const file = path.join(dir, 'rook.geojson'),
   study = path.join(dir, 'study.json');
 fs.writeFileSync(file, bytes);
 fs.writeFileSync(study, JSON.stringify(recipe));
+// Optionally compare an earlier release on the exact same generated input.
+const referenceCli = process.env.GEODA_REFERENCE_STUDY;
+const old = referenceCli && execFileSync(referenceCli, [file, study], { maxBuffer: 64 * 1024 * 1024 });
 const started = performance.now();
-const native = JSON.parse(
-  execFileSync('target/release/examples/study', [file, study], { maxBuffer: 64 * 1024 * 1024 })
-);
+const cli = process.platform === 'win32' ? 'study.exe' : 'study';
+const raw = execFileSync(path.join('target/release/examples',cli), [file, study], { maxBuffer: 64 * 1024 * 1024 });
+const native = JSON.parse(raw);
 const nativeMs = performance.now() - started;
+if (old) assert.ok(raw.equals(old), 'Regression outputs differ from the reference build');
 const wasm = new WebAssembly.Instance(
   new WebAssembly.Module(fs.readFileSync('target/wasm32-unknown-unknown/release/geoda_plot_core.wasm'))
 ).exports;
@@ -206,6 +210,8 @@ for (const model of models) {
 assert.ok(checked > rows*9);
 const result = {
   passed: true,
+  referenceByteMatch: old ? true : null,
+  outputSHA256: require('node:crypto').createHash('sha256').update(raw).digest('hex'),
   rows,
   links,
   fixtureSHA256: require('node:crypto').createHash('sha256').update(bytes).digest('hex'),

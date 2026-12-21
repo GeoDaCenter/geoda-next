@@ -4,9 +4,11 @@ const modelsGmm=new Set(Object.keys(require('./gmm.json')));
 const models = new Set(['ols','lag','error','slx','tsls','gm_lag',
   ...modelsGmm, ...Object.keys(require('./advanced-regression.json'))]);
 const flags = new Set(['lag_q','sig2n_k','vif','spat_diag','dwh','iter','add_wy',
-  'time_effects','hausman','full_weights','key_time_suffix','regime_err_sep','regime_lag_sep','hard_bound']);
+  'time_effects','hausman','full_weights','key_time_suffix','regime_err_sep','regime_lag_sep','hard_bound','step1c','nonspat_diag','vm']);
 const choices = {
-  A1:['het','hom','hom_sc'], method:['LU'], constant_regi:['one','many'], robust:['white','hac'],
+  A1:['het','hom','hom_sc'], method:['LU'], constant_regi:['one','many'], robust:['white','hac','classic'],
+  optim:['newton','ncg','bfgs'], distance_metric:['Arc','Euclidean'],inv_method:['power_exp','true_inv'],
+  islands:['reject','increase','ignore'], dissimilarity:['euclidean','chebyshev','manhattan'],
   scalem:['phimean','xmean'], transform:['power','exponential'],
   spat_impacts:['none','full','power','simple'], estimator:['het','hom','kp98']
 };
@@ -45,8 +47,9 @@ function normalize(spec,field) {
     else if (k==='yend'||k==='q') {o[k]=list(v,0,128,field);continue;}
     else if (k==='coords') {o[k]=list(v,2,2,field);continue;}
     else if (k==='slx_vars'||k==='cols2regi') {
-      const jointGmm=k==='cols2regi' && (modelsGmm.has(spec.model)||spec.model==='gmm_error');
-      const length=jointGmm?x.length*(1+(spec.options.slx_lags??0))+(spec.options.yend?.length??0):x.length;
+      const order=spec.options.slx_lags??(['slx','sdm','sdem','gm_sdm'].includes(spec.model)?1:0);
+      const lagged=Array.isArray(spec.options.slx_vars)?spec.options.slx_vars.filter(Boolean).length:x.length;
+      const length=k==='cols2regi'?x.length+order*lagged+(spec.options.yend?.length??0):x.length;
       check(Array.isArray(v)&&v.length===length&&v.every(b=>typeof b==='boolean'));
     } else if (k==='equations') {
       o[k]=list(v,1,7,e=>{
@@ -55,9 +58,31 @@ function normalize(spec,field) {
       });
       continue;
     } else if (k==='kernel') {
-      check(object(v)&&Object.keys(v).length===3&&Number.isFinite(v.bandwidth)&&v.bandwidth>0);
-      o[k]={x:field(v.x),y:field(v.y),bandwidth:v.bandwidth};
+      check(object(v));
+      if(Object.hasOwn(v,'gwk')){
+        check(Object.keys(v).length===1);
+        o[k]={gwk:list(v.gwk,0,1000000,e=>{
+          check(Array.isArray(e)&&e.length===3&&Number.isSafeInteger(e[0])&&Number.isSafeInteger(e[1])&&
+            e[0]>=0&&e[0]<e[1]&&Number.isFinite(e[2])&&e[2]>=0&&e[2]<=1);
+          return [...e];
+        })};
+      }else{
+        check(Object.keys(v).every(t=>['x','y','bandwidth','function'].includes(t))&&Number.isFinite(v.bandwidth)&&v.bandwidth>0);
+        if(Object.hasOwn(v,'function'))check(['triangular','quadratic','quartic','gaussian','uniform'].includes(v.function));
+        o[k]={...v,x:field(v.x),y:field(v.y)};
+      }
       continue;
+    } else if(k==='bstart'){
+      check(Array.isArray(v)&&v.length>0&&v.length<=64&&v.every(Number.isFinite));
+    } else if(k==='params'){
+      list(v,1,16,t=>check(Array.isArray(t)&&t.length===3&&Number.isInteger(t[0])&&t[0]>=2&&t[0]<=4999&&
+        (t[1]===null||(Number.isFinite(t[1])&&t[1]>0))&&['exponential','power'].includes(t[2])));
+    } else if(k==='wald'){
+      check(object(v)&&Object.keys(v).length===2&&Array.isArray(v.q)&&v.q.every(Number.isFinite));
+      list(v.r,1,256,row=>check(Array.isArray(row)&&row.length>0&&row.length<=256&&row.length===v.r[0].length&&row.every(Number.isFinite)));
+      check(v.r.length===v.q.length);
+    } else if(k==='multipliers'){
+      check(object(v)&&Object.keys(v).length===2&&Number.isFinite(v.rho)&&Math.abs(v.rho)<1&&['simple','full','power'].includes(v.method));
     } else if (k==='wide') {
       check(object(v)&&Object.keys(v).length===3);
       const periods=list(v.periods,2,1024,(t,i)=>{check(t===i+1);return t});

@@ -42,7 +42,12 @@ bandwidth in the same units, for example on a layer with Easting and Northing
 {"robust":"hac", "kernel":{"x":"Easting", "y":"Northing", "bandwidth":5000}}
 ```
 
-The kernel has unit diagonal and weight max(0, 1−distance/bandwidth).
+The default triangular kernel has unit diagonal and weight max(0, 1−distance/bandwidth).
+Set `kernel.function` to `uniform`, `quadratic`, `quartic` or `gaussian`
+for a different fixed-bandwidth kernel. For a custom symmetric matrix,
+supply only `kernel.gwk` with zero-based triples [i,j,weight], i < j,
+one per nonzero upper-triangular entry. The diagonal is one and omitted
+off-diagonals are zero. Weights must be between zero and one.
 It uses Euclidean distance and is independent of the regression graph.
 It does not transform longitude and latitude or infer map units. The HAC
 sandwich is unadjusted even when the reported residual variance uses n−k.
@@ -74,11 +79,16 @@ Combo uses the same instruments as GM_Lag. The last coefficient is λ and
 the preceding coefficient in Combo is ρ. Classic GMM omits λ from vm,
 se, stat and p. The report displays an em dash for unavailable inference.
 
-Hom uses spreg's hom_sc moments. Het uses the default step1c=false.
+Hom defaults to `A1="hom_sc"` for ungrouped fits and `"het"` for
+joint fits. Alternatives are `"hom"`, `"hom_sc"` and `"het"`. Het defaults
+to `step1c=false`. Enable it to reweight the initial estimate.
+For IV step 1c, `inv_method` accepts `power_exp` (default) or `true_inv`
+using an exact sparse solve. Joint IV uses the first λ in the regression
+and the reweighted λ in the moment covariance.
 For the Het IV families the reference limits the last regression coefficient
 to ±0.9 during estimation, including the last endogenous variable in
 Endog Error. GeoDa Next matches this behavior and flags it in warnings
-and solver.clipped. No additional moment variants are selectable.
+and solver.clipped.
 
 Hom and Het default to one fixed update, matching spreg. Set max_iter
 to 2–100 to iterate to an absolute change in λ of at most epsilon
@@ -86,7 +96,7 @@ to 2–100 to iterate to an absolute change in λ of at most epsilon
 covariance and filtered errors use the updated λ while the regression
 coefficients use the preceding filter. Exceeding the iteration budget,
 optimizer failure, singular moment covariance, |λ| ≥ 0.99 at the final
-estimate or |ρ| ≥ 1 in the reduced form fails the request. Hom also
+estimate or |ρ| ≥ 1 in the reduced form fails the request. An explicit `hard_bound=false` permits λ at ±0.99 with a warning. Hom also
 enforces the λ bound on intermediate updates. The sparse moment graph
 allows five million pair contributions and one million distinct pairs.
 

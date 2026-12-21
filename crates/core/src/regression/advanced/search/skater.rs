@@ -9,6 +9,8 @@ struct Options {
     yend: Option<Vec<String>>,
     q: Option<Vec<String>>,
     attributes: Option<Vec<String>>,
+    dissimilarity: Option<String>,
+    islands: Option<String>,
 }
 type Edge = (usize, usize);
 fn root(parents: &mut [usize], mut i: usize) -> usize {
@@ -124,11 +126,24 @@ pub(super) fn run(
             }
         })
         .collect::<Result<Matrix, String>>()?;
+    let metric = o.dissimilarity.as_deref().unwrap_or("euclidean");
+    let islands = o.islands.as_deref().unwrap_or("reject");
+    if (!raw && (o.islands.is_some() || o.dissimilarity.is_some()))
+        || !matches!(metric, "euclidean" | "manhattan" | "chebyshev")
+        || !matches!(islands, "reject" | "ignore" | "increase")
+    {
+        return Err("Unsupported SKATER distance or islands rule".into());
+    }
     let mut edges = vec![];
     for (i, row) in w.neighbors.iter().enumerate() {
         for &j in row {
             if i < j {
-                let cost = cols.iter().map(|v| (v[i] - v[j]).powi(2)).sum::<f64>();
+                let distances = cols.iter().map(|v| (v[i] - v[j]).abs());
+                let cost = match metric {
+                    "manhattan" => distances.sum(),
+                    "chebyshev" => distances.fold(0., f64::max),
+                    _ => distances.map(|v| v * v).sum::<f64>(),
+                };
                 if cost > 0. {
                     edges.push((cost, i, j));
                 }
@@ -146,10 +161,25 @@ pub(super) fn run(
             parents[a] = b;
         }
     }
-    if tree.len() != n - 1 {
+    let initial = n - tree.len();
+    if initial > 1 && islands == "reject" {
         return Err(
             "SKATER requires a connected graph after removal of zero-distance edges".into(),
         );
+    }
+    let max_k = if islands == "increase" && initial > 1 {
+        max_k + initial
+    } else {
+        max_k
+    };
+    if initial > max_k
+        || max_k > 32
+        || max_k.saturating_mul(quorum) >= n
+        || components(n, &tree, usize::MAX)
+            .iter()
+            .any(|g| g.len() < quorum)
+    {
+        return Err("Initial components violate the SKATER quorum or region count".into());
     }
     tree.sort_unstable();
     // spreg changes the working graph to binary in Skater_reg.fit.
@@ -195,7 +225,7 @@ pub(super) fn run(
     let mut cuts = vec![];
     let mut scores = vec![];
     let mut removed = vec![];
-    for _ in 1..max_k {
+    for _ in initial..max_k {
         let mut best = f64::INFINITY;
         let mut index = None;
         for j in 0..tree.len() {
@@ -219,7 +249,7 @@ pub(super) fn run(
     if selected < 2 {
         return Err("Automatic selection needs a longer cut trace. Specify the region count or reduce the quorum".into());
     }
-    tree.extend_from_slice(&removed[selected - 1..]);
+    tree.extend_from_slice(&removed[selected - initial..]);
     let groups = components(n, &tree, usize::MAX);
     let mut labels = vec![0; n];
     for (g, rows) in groups.iter().enumerate() {

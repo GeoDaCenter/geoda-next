@@ -93,6 +93,23 @@ pub(super) fn run(
             &options,
         );
     }
+    if model == "probit" && (obj.contains_key("slx_lags") || obj.contains_key("slx_vars")) {
+        let slx = extensions::SlxOptions {
+            slx_lags: serde_json::from_value(obj.remove("slx_lags").unwrap_or(json!(1)))
+                .map_err(|e| e.to_string())?,
+            slx_vars: serde_json::from_value(obj.remove("slx_vars").unwrap_or(Value::Null))
+                .map_err(|e| e.to_string())?,
+        };
+        let (data, names) =
+            extensions::slx_design(ds, w.ok_or("Probit WX requires weights")?, y, x, &slx)?;
+        let mut v = nonlinear::probit(&data, options)?;
+        v["names"] = json!(names);
+        v["model"] = json!(model);
+        v["x"] = json!(x);
+        v["y"] = json!(y);
+        v["links"] = json!(data.links);
+        return Ok(v);
+    }
     let spatial = panel::is_spatial(model)
         || (model.starts_with("panel_")
             && (options["spat_diag"] == true || options.get("slx_lags").is_some()))
@@ -179,7 +196,7 @@ pub(super) fn least_squares(x: &[Vec<f64>], y: &[f64]) -> Result<LeastSquares, S
     }
     Ok(LeastSquares { beta, inverse })
 }
-fn scaled(mut m: Matrix, s: f64) -> Matrix {
+pub(super) fn scaled(mut m: Matrix, s: f64) -> Matrix {
     for v in m.iter_mut().flatten() {
         *v *= s;
     }
@@ -217,7 +234,7 @@ fn inference_result(beta: &[f64], vm: &Matrix, t_df: Option<usize>) -> Result<Va
 
 // Recover full expected-information covariance, including the lag cross
 // block. The existing ML solver reports only its diagonal and predictions.
-fn ml_covariance(
+pub(super) fn ml_covariance(
     x: &[Vec<f64>],
     w: &Weights,
     theta: f64,
@@ -304,7 +321,7 @@ fn regression_graph_boundaries() {
 }
 
 // Pivoted solve for small, potentially nonsymmetric systems.
-fn inverse(mut a: Matrix) -> Result<Matrix, String> {
+pub(super) fn inverse(mut a: Matrix) -> Result<Matrix, String> {
     let n = a.len();
     let mut b = vec![vec![0.; n]; n];
     for i in 0..n {
@@ -338,7 +355,7 @@ fn inverse(mut a: Matrix) -> Result<Matrix, String> {
     Ok(b)
 }
 
-fn numeric_table(
+pub(super) fn numeric_table(
     keys: &[String],
     y: &str,
     response: &[f64],
@@ -358,7 +375,7 @@ fn numeric_table(
     )
 }
 pub(super) fn check_size(n: usize, k: usize) -> Result<(), String> {
-    if n <= k || k > 64 || n > 2_000_000 / k {
+    if k == 0 || n <= k || k > 64 || n > 2_000_000 / k {
         return Err("Expanded design requires positive residual degrees of freedom, at most 64 columns and 2 million cells".into());
     }
     Ok(())

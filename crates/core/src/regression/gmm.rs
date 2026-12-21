@@ -2,7 +2,7 @@
 use super::*;
 use extensions::{pseudo_r2, reduced, Design};
 use moments::Moments;
-mod joint;
+pub(super) mod joint;
 pub(super) use joint::Regimes;
 
 #[derive(Deserialize, Clone, Copy, PartialEq)]
@@ -64,6 +64,8 @@ struct Options {
     #[serde(rename = "A1")]
     a1: Option<A1>,
     hard_bound: Option<bool>,
+    step1c: bool,
+    inv_method: Option<String>,
 }
 
 struct Fit {
@@ -180,11 +182,17 @@ pub(super) fn estimate(
     if !(1..=100).contains(&limit) || !(eps > 0. && eps < 1.) {
         return Err("Choose 1–100 GMM iterations and epsilon between 0 and 1".into());
     }
-    if opts.a1.is_some() && (regimes.is_none() || variant != Variant::Hom) {
-        return Err("A1 is available for joint homoskedastic GMM only".into());
+    if opts.a1.is_some() && variant != Variant::Hom {
+        return Err("A1 is available for homoskedastic GMM only".into());
     }
-    if opts.hard_bound.is_some() && regimes.is_none() {
-        return Err("The GMM bound option is only available for joint regimes".into());
+    if opts.step1c && !het
+        || opts.inv_method.is_some() && (!opts.step1c || family == Family::Error)
+        || !matches!(
+            opts.inv_method.as_deref(),
+            None | Some("power_exp" | "true_inv")
+        )
+    {
+        return Err("Step 1c needs Het. Select power_exp or true_inv only for IV step 1c".into());
     }
     let check_lambda = |v: f64| {
         if opts.hard_bound == Some(false) && v.abs() == 0.99 {
@@ -319,16 +327,26 @@ pub(super) fn estimate(
         if !het {
             check_lambda(l)?;
         }
+        let lambda1 = l;
+        if opts.step1c {
+            let initial = a.weight(
+                &filter(w, l, &fit.residuals),
+                &fit,
+                iv,
+                Some((w, l, opts.inv_method.as_deref() == Some("true_inv"))),
+            )?;
+            l = Moments::estimate(a.equations(w, &fit.residuals), Some(&initial))?;
+        }
         // The regimes Hom and IV-Het loops in spreg keep lambda1
         // in the regression step while updating the moment weights.
         let fixed = joint.is_some() && (!het || iv);
         loop {
             if !fixed || iterations == 0 {
-                fit = solve(&data, l, false)?;
+                fit = solve(&data, if fixed { lambda1 } else { l }, false)?;
             }
             clipped |= fit.clipped;
             let eq = a.equations(w, &fit.residuals);
-            let weight = a.weight(&filter(w, l, &fit.residuals), &fit, iv);
+            let weight = a.weight(&filter(w, l, &fit.residuals), &fit, iv, None)?;
             let next = Moments::estimate(eq, Some(&weight))?;
             iterations += 1;
             let change = (next - l).abs();

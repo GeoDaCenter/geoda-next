@@ -127,7 +127,13 @@ impl Moments {
 
     // e is the filtered structural error. The instrument span stays fixed
     // when the regressors and outcome are filtered.
-    pub(super) fn weight(&self, e: &[f64], fit: &Fit, iv: bool) -> Weight {
+    pub(super) fn weight(
+        &self,
+        e: &[f64],
+        fit: &Fit,
+        iv: bool,
+        init: Option<(&Weights, f64, bool)>,
+    ) -> Result<Weight, String> {
         let n = e.len() as f64;
         let s2 = dot(e, e) / n;
         let mu3 = e.iter().map(|v| v.powi(3)).sum::<f64>() / n;
@@ -149,10 +155,55 @@ impl Moments {
         }
         let mut cross = vec![vec![0.; e.len()]; 2];
         if iv {
-            let a = self.apply(e).map(|v| {
-                let alpha: Vec<_> = fit.filtered.iter().map(|z| -2. * dot(z, &v)).collect();
+            let mut a = self.apply(e).map(|v| {
+                let alpha: Vec<_> = fit
+                    .filtered
+                    .iter()
+                    .map(|z| {
+                        if let Some((w, l, _)) = init {
+                            -2. * dot(&filter(w, l, z), &v)
+                        } else {
+                            -2. * dot(z, &v)
+                        }
+                    })
+                    .collect();
                 linear(&fit.influence, &alpha)
             });
+            // The first IV regression is unfiltered. Transform its two
+            // influence vectors by (I-lambda W)^(-T) before reweighting.
+            if let Some((w, l, exact)) = init {
+                if exact {
+                    let plan = lu::Plan::new(w)?;
+                    let f = plan.spatial(l)?;
+                    for col in &mut a {
+                        *col = f.solve(col, true);
+                    }
+                } else {
+                    let mut budget = 100_000_000usize;
+                    for col in &mut a {
+                        let mut term = col.clone();
+                        loop {
+                            let mut next = vec![0.; term.len()];
+                            for (i, row) in w.neighbors.iter().enumerate() {
+                                budget = budget
+                                    .checked_sub(row.len())
+                                    .ok_or("IV inverse series work limit")?;
+                                let v = l * term[i] / row.len() as f64;
+                                for &j in row {
+                                    next[j] += v;
+                                }
+                            }
+                            for (u, v) in col.iter_mut().zip(&next) {
+                                *u += v;
+                            }
+                            if norm(&next) < 1e-10 {
+                                break;
+                            }
+                            term = next;
+                        }
+                    }
+                }
+            }
             for i in 0..e.len() {
                 let var = if self.het { e[i] * e[i] } else { s2 };
                 let skew = mu3 * self.diagonal[i];
@@ -167,10 +218,10 @@ impl Moments {
                 *v = mu3 * d;
             }
         }
-        Weight {
+        Ok(Weight {
             psi: psi.map(|v| v / n),
             cross,
-        }
+        })
     }
 
     pub(super) fn covariance(
@@ -182,7 +233,7 @@ impl Moments {
         design: &Design,
     ) -> Result<Matrix, String> {
         let iv = !design.first.is_empty();
-        let weight = self.weight(e, fit, iv);
+        let weight = self.weight(e, fit, iv, None)?;
         let [a, b, c] = weight.inverse()?;
         let [x, y] = eq.map(|r| r[0] + 2. * l * r[1]);
         let v = [a * x + b * y, b * x + c * y];

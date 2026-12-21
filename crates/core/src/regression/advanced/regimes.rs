@@ -86,10 +86,17 @@ pub(super) fn run(
     field: &str,
     opts: &Value,
 ) -> Result<Value, String> {
+    let iv = matches!(model, "tsls" | "gm_lag" | "gm_sdm");
     let mixed = opts.get("cols2regi").is_some()
         || opts.get("constant_regi").is_some()
         || opts.get("regime_err_sep").is_some()
         || opts.get("regime_lag_sep").is_some();
+    if mixed && matches!(model, "slx" | "sdm" | "sdem" | "gm_sdm") && w.is_none() {
+        return Err("Spatially lagged covariates require weights".into());
+    }
+    if !mixed && matches!(model, "sdm" | "sdem" | "gm_sdm") {
+        return Err("Select joint regimes for a Durbin model".into());
+    }
     if !mixed
         && matches!(model, "ols" | "lag" | "error")
         && !opts.as_object().is_some_and(|o| o.is_empty())
@@ -99,30 +106,12 @@ pub(super) fn run(
     if y == field || x.iter().any(|v| v == field) {
         return Err("Exclude the regime field from the response and predictors".into());
     }
-    let col = ds
-        .columns
-        .iter()
-        .position(|v| v == field)
-        .ok_or("Unknown regime field")?;
-    let n = ds.keys.len();
     if let Some(graph) = w {
-        request::validate(ds, graph, matches!(model, "lag" | "error"))?;
+        request::validate(ds, graph, matches!(model, "lag" | "error" | "sdm" | "sdem"))?;
     }
-    let mut groups = BTreeMap::<String, Vec<usize>>::new();
-    for i in 0..n {
-        groups.entry(label(ds.cell(i, col))?).or_default().push(i);
-        if groups.len() > 32 {
-            return Err("Select 2–32 regimes".into());
-        }
-    }
-    if groups.len() < 2 {
-        return Err("At least two regimes required".into());
-    }
-    let mut groups: Vec<_> = groups.into_iter().collect();
-    if groups.iter().all(|(s, _)| s.parse::<i64>().is_ok()) {
-        groups.sort_by_key(|(s, _)| s.parse::<i64>().unwrap());
-    }
-    if mixed && gmm::supports(model) {
+    let groups = partition(ds, field)?;
+    let n = ds.keys.len();
+    if mixed && (gmm::supports(model) || iv) {
         let mut options = opts.clone();
         let obj = options.as_object_mut().unwrap();
         let mut settings = serde_json::Map::new();
@@ -141,7 +130,7 @@ pub(super) fn run(
         }
         let args: Shared =
             serde_json::from_value(Value::Object(settings)).map_err(|e| e.to_string())?;
-        let combo = model.starts_with("gm_combo");
+        let combo = model.starts_with("gm_combo") || matches!(model, "gm_lag" | "gm_sdm");
         let separate = args.regime_err_sep.unwrap_or(false);
         if args
             .regime_lag_sep
@@ -181,6 +170,16 @@ pub(super) fn run(
             varying,
             mask: args.cols2regi,
         };
+        if iv {
+            if model == "gm_sdm" {
+                options
+                    .as_object_mut()
+                    .unwrap()
+                    .entry("slx_lags")
+                    .or_insert(json!(1));
+            }
+            return joint_iv(ds, w, model, y, x, options, spec);
+        }
         return gmm::estimate(
             ds,
             w.ok_or("Joint GMM requires spatial weights")?,
@@ -386,7 +385,26 @@ fn shared(
     groups: &[(String, Vec<usize>)],
     opts: &Value,
 ) -> Result<Value, String> {
-    let args: Shared = serde_json::from_value(opts.clone()).map_err(|e| e.to_string())?;
+    let original = model;
+    let model = match model {
+        "slx" => "ols",
+        "sdm" => "lag",
+        "sdem" => "error",
+        m => m,
+    };
+    let mut options = opts.clone();
+    let o = options.as_object_mut().ok_or("Expected regime options")?;
+    let slx = if original != model || o.contains_key("slx_lags") || o.contains_key("slx_vars") {
+        Some(extensions::SlxOptions {
+            slx_lags: serde_json::from_value(o.remove("slx_lags").unwrap_or(json!(1)))
+                .map_err(|e| e.to_string())?,
+            slx_vars: serde_json::from_value(o.remove("slx_vars").unwrap_or(Value::Null))
+                .map_err(|e| e.to_string())?,
+        })
+    } else {
+        None
+    };
+    let args: Shared = serde_json::from_value(options).map_err(|e| e.to_string())?;
     let lag = model == "lag";
     if !matches!(model, "lag" | "ols" | "error")
         || args.regime_lag_sep.is_some() && !lag
@@ -399,8 +417,28 @@ fn shared(
         "one" => false,
         _ => return Err("Choose one or many intercepts".into()),
     };
-    let mut mask = args.cols2regi.unwrap_or_else(|| vec![true; x.len()]);
-    if mask.len() != x.len() {
+    let (d, terms) = if let Some(s) = &slx {
+        extensions::slx_design(ds, w.ok_or("WX requires weights")?, y, x, s)?
+    } else {
+        (
+            request::prepare(
+                ds,
+                &Request {
+                    weights: w,
+                    model: Model::parse(model)?,
+                    x,
+                    y,
+                },
+            )?,
+            std::iter::once("CONSTANT".to_string())
+                .chain(x.iter().cloned())
+                .collect(),
+        )
+    };
+    let mut mask = args
+        .cols2regi
+        .unwrap_or_else(|| vec![true; terms.len() - 1]);
+    if mask.len() + 1 != terms.len() {
         return Err("One regime flag per predictor is required".into());
     }
     mask.insert(0, varying);
@@ -413,22 +451,16 @@ fn shared(
         if kr != mask.len() {
             return Err("Independent spatial equations require all coefficients to vary".into());
         }
+        if slx.is_some() {
+            return Err("Joint Durbin requires one spatial parameter".into());
+        }
         return run(ds, w, model, y, x, field, &json!({}));
     }
-    let d = request::prepare(
-        ds,
-        &Request {
-            weights: w,
-            model: Model::parse(model)?,
-            x,
-            y,
-        },
-    )?;
+
     let n = d.n;
     let k = mask.len() + (groups.len() - 1) * kr;
     check_size(n, k + usize::from(model != "ols"))?;
-    let mut terms = vec!["CONSTANT".to_owned()];
-    terms.extend_from_slice(x);
+
     let mut indices = vec![];
     let mut names = vec![];
     let mut meta = vec![];
@@ -571,7 +603,7 @@ fn shared(
         .as_object_mut()
         .unwrap()
         .extend(extra.as_object().unwrap().clone());
-    let more = json!({"model":model,"x":x,"y":y,"n":n,"df":df,"names":names,"vm_names":names,"groups":meta,"regimes":field,"links":d.links,
+    let more = json!({"model":original,"x":x,"y":y,"n":n,"df":df,"names":names,"vm_names":names,"groups":meta,"regimes":field,"links":d.links,
  "solver":{"method":"Joint regimes","group_variance":sep},"fitted":fit,"pred_error":minus(&d.outcome,1.,&fit),"residuals":resid,"sse":dot(&resid,&resid),"sigma2":sigma});
     result
         .as_object_mut()
@@ -584,4 +616,117 @@ fn shared(
         &names[..kr],
     )?;
     Ok(result)
+}
+
+fn joint_iv(
+    ds: &Dataset,
+    w: Option<&Weights>,
+    model: &str,
+    y: &str,
+    x: &[String],
+    mut options: Value,
+    spec: gmm::Regimes<'_>,
+) -> Result<Value, String> {
+    let lag = model != "tsls";
+    let o = options.as_object_mut().unwrap();
+    o.entry("sig2n_k").or_insert(json!(!lag));
+    if lag {
+        o.entry("robust").or_insert(json!("white"));
+    }
+    if o.get("robust").is_some_and(|m| m == "classic") {
+        o.remove("robust");
+    }
+    let opts: IvOptions = serde_json::from_value(options).map_err(|e| e.to_string())?;
+    if opts.dwh
+        || (opts.robust == Some(Robust::Hac)) != opts.kernel.is_some()
+        || opts.spat_diag && opts.kernel.is_some()
+    {
+        return Err("Invalid joint IV diagnostic or kernel options".into());
+    }
+    let mut d = extensions::unprojected(
+        ds,
+        w,
+        if lag { IvMethod::GmLag } else { IvMethod::Tsls },
+        y,
+        x,
+        &opts,
+    )?;
+    let layout = gmm::joint::Layout::new(spec, &mut d, opts.yend.len(), lag)?;
+    let projected = layout.project(&d.z);
+    let LeastSquares { beta, inverse } = least_squares(&projected, &d.outcome)?;
+    let pred = linear(&d.z, &beta);
+    let u = minus(&d.outcome, 1., &pred);
+    let n = u.len();
+    let k = beta.len();
+    let sse = dot(&u, &u);
+    let sigma = sse / if opts.sig2n_k { n - k } else { n } as f64;
+    let vm = if opts.robust.is_some() {
+        inference::sandwich(
+            inference::influence_columns(&projected, &inverse),
+            &u,
+            opts.kernel.as_ref().map(|k| (ds, k)),
+            opts.sig2n_k,
+        )?
+    } else {
+        scaled(inverse.clone(), sigma)
+    };
+    let mut result = inference_result(&beta, &vm, None)?;
+    let fit = if lag {
+        extensions::reduced(
+            w.unwrap(),
+            linear(&d.z[..k - 1], &beta[..k - 1]),
+            beta[k - 1],
+        )?
+        .0
+    } else {
+        pred.clone()
+    };
+    let more = json!({"model":model,"x":x,"y":y,"names":d.names,"instruments":d.instruments,
+        "n":n,"df":n-k,"fitted":fit,"predy":pred,"residuals":u,"pred_error":minus(&d.outcome,1.,&fit),
+        "sse":sse,"sigma2":sigma,"links":d.links,"warnings":d.warnings,"pr2":extensions::pseudo_r2(&d.outcome,&pred)?,
+        "solver":{"robust":opts.robust,"sig2n_k":opts.sig2n_k}});
+    result
+        .as_object_mut()
+        .unwrap()
+        .extend(more.as_object().unwrap().clone());
+    layout.finish(&mut result, &beta, &vm, &d.names)?;
+    if lag {
+        result["pr2_e"] = json!(extensions::pseudo_r2(&d.outcome, &fit)?);
+    }
+    if opts.spat_diag {
+        result["diagnostics"]
+            .as_array_mut()
+            .unwrap()
+            .push(inference::ak(
+                w.ok_or("AK requires weights")?,
+                &d.z,
+                &u,
+                &inverse,
+            )?);
+    }
+    Ok(result)
+}
+
+pub(super) fn partition(ds: &Dataset, field: &str) -> Result<Vec<(String, Vec<usize>)>, String> {
+    let col = ds
+        .columns
+        .iter()
+        .position(|v| v == field)
+        .ok_or("Unknown regime field")?;
+    let n = ds.keys.len();
+    let mut groups = BTreeMap::<String, Vec<usize>>::new();
+    for i in 0..n {
+        groups.entry(label(ds.cell(i, col))?).or_default().push(i);
+        if groups.len() > 32 {
+            return Err("Select 2–32 regimes".into());
+        }
+    }
+    if groups.len() < 2 {
+        return Err("At least two regimes required".into());
+    }
+    let mut groups: Vec<_> = groups.into_iter().collect();
+    if groups.iter().all(|(s, _)| s.parse::<i64>().is_ok()) {
+        groups.sort_by_key(|(s, _)| s.parse::<i64>().unwrap());
+    }
+    Ok(groups)
 }

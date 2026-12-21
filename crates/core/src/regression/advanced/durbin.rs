@@ -164,7 +164,7 @@ pub(crate) fn fit(
     Ok(result)
 }
 
-pub(super) fn impacts(
+pub(in crate::regression) fn impacts(
     w: &Weights,
     rho: f64,
     b: &[f64],

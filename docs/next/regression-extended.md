@@ -1,4 +1,4 @@
-# Spatial regression extensions, phases 6–11
+# Spatial regression extensions, phases 6–11 and 16–24
 
 The Desktop and Web regression dialogs use the Rust study command. Python
 is used for reference testing only. The following study runs on the
@@ -49,7 +49,7 @@ to compute the inverse directly.
 In OLS, expand **Show inference options**. OLS and SLX support White
 and spatial HAC covariance. For HAC set `robust` to `hac` and supply
 `kernel` with coordinate fields `x`, `y` and a positive `bandwidth` in
-planar units. The kernel is triangular with unit diagonal. Use `vif`
+planar units. See the [kernel options](regression-gmm.md) for additional functions and custom HAC edges. Use `vif`
 for variance inflation factors. With a graph, OLS `spat_diag` adds LM
 tests for WX, robust WX, spatial Durbin, lag conditional on WX and
 joint WX and spatial error. In classical TSLS and GM Lag, use `dwh`
@@ -80,7 +80,7 @@ together in Results CSV.
 
 ## Joint regimes
 
-Setting only `regimes` keeps the [separate fits](regression-phase5.md).
+For models supporting both modes, setting only `regimes` keeps the [separate fits](regression-phase5.md).
 For joint OLS, ML Lag or ML Error, set `cols2regi` to one Boolean per
 slope. True means group-specific. Set `constant_regi` to `one` for a shared
 intercept or `many` for group-specific intercepts. In the example only
@@ -91,6 +91,37 @@ GLS with group-specific variances. Chow tests use the full covariance.
 The `gmm_error` command selects the underlying [GMM](regression-gmm.md)
 fit with `estimator` set to `kp98`, `hom` or `het` (default). Use
 `add_wy` for the combo family and supply `yend` and `q` for IV terms.
+
+### Joint IV and Durbin models
+
+In **Regimes**, select the grouping field and **Joint fit with shared parameters**.
+For `tsls` and `gm_lag`, set `regime_err_sep` to false to estimate one system
+on the full sample. For `slx`, `sdm`, `sdem` and `gm_sdm`, specify
+`constant_regi` or `cols2regi`. The Durbin commands use a joint fit
+when grouped. Use these settings with the grid linked above.
+
+```json
+{
+  "tsls":{"model":"tsls","y":"y","x":["a","b"],"weights":"none",
+    "options":{"regimes":"g","constant_regi":"many","cols2regi":[true,false,false],
+      "yend":["end"],"q":["q","z"],"sig2n_k":true}},
+  "lag":{"model":"gm_lag","y":"y","x":["a","b"],"weights":"rook",
+    "options":{"regimes":"g","regime_err_sep":false,"robust":"white"}},
+  "durbin":{"model":"sdm","y":"y","x":["a","b"],"weights":"rook",
+    "options":{"regimes":"g","constant_regi":"many","cols2regi":[true,false,true,false]}}
+}
+```
+
+The mask covers X, selected WX by order and any additional endogenous
+variables. A true value estimates a separate slope in each group.
+The first example shares b and the endogenous coefficient. The last
+shares b and W_b. Include neither instruments nor Wy in the mask.
+Spatial lags and excluded instruments are formed before group interactions.
+The IV projection uses the expanded instrument span. The lag coefficient
+is common to all groups. Joint GM Lag defaults to White inference with
+variance divisor n. Use `robust: "classic"` for the classical alternative.
+Joint TSLS defaults to classical inference with divisor n−k. Explicit
+settings in the dialog take precedence. See the Chow caveat below.
 
 ### Joint spatial error GMM
 
@@ -135,7 +166,7 @@ examples use `tests/reference/phase5-grid.geojson`.
   keep the initial regression filter during moment updates. Error-only
   Het updates that filter each iteration. The independent fits keep
   their original moment matrices and iteration rules.
-- The default stability checks apply. Only joint GMM accepts an explicit
+- The default stability checks apply. GMM accepts an explicit
   `hard_bound: false` to return a fit at λ = ±0.99 with a warning.
   The stability check on ρ still applies. Expanded design and instrument
   matrices must each have fewer columns than rows, with at most 64
@@ -158,24 +189,51 @@ Supply IV fields `yend` and `q` per equation, inside options for the first.
 For iterated SUR use `iter` set to true. SUR error ML allows up to
 600 outer iterations by default. Set `max_iter` to stop earlier. All 2–8 equations use the same
 rows. Limits are 128 coefficients, two million design cells and graph-dependent
-[sparse work limits](regression-sparse.md) for ML spatial error. The spatial error parameters have point estimates
-only. Cross-equation Chow tests compare terms by position. Check term
+[sparse work limits](regression-sparse.md) for ML spatial error. For SUR error ML, enable `vm` to return `lambda_inference`,
+`lambda_sigma_vm` (λ followed by the upper triangle of Σ) and the
+equal-λ Wald test. Joint λ significance requires both `vm` and
+`spat_diag`. The optional covariance computation streams inverse columns
+within a work limit. SUR error GM reports point estimates for λ. Cross-equation Chow tests compare terms by position. Check term
 ordering, especially when names differ across equations.
+
+All five system commands accept `regimes`. Regressors, endogenous fields
+and instruments vary by group. Spatial errors retain one λ per equation.
+SUR lag IV uses one ρ per equation by default. Set `regime_lag_sep` to
+true for group-specific lag coefficients. The graph retains cross-group links.
+
+Use `nonspat_diag` for cross-equation tests in SUR and SUR error ML.
+Use `spat_diag` for SUR lag and error LM tests, the SUR error ML
+likelihood ratio test or the SUR lag IV joint ρ test. Supply weights for
+spatial diagnostics. This example includes λ inference.
+
+```json
+{"system":{"model":"sur_error_ml","weights":"rook","y":"y","x":["a","b"],
+  "options":{"regimes":"g","equations":[{"y":"ne","x":["a","z"]}],
+    "vm":true,"spat_diag":true,"nonspat_diag":true}}}
+```
 
 ## Model selection and regionalization
 
 `stge_classic`, `stge_kb`, `stge_pre`, `gets_sdm` and `gets_gns` report
 the chosen specification in `search.selected`. Inspect `search.steps`
 for candidate parameters, p-values, residual sums of squares and diagnostics.
-Defaults are `p_value` 0.01 and `w_lags` 2. An invalid candidate can stop
+Defaults are `p_value` 0.01 and `w_lags` 2.
+The reference search functions in 6bcc75a accept `robust` and `sig2n_k`
+without passing them on to candidate estimators. Selection and primary
+estimates preserve those defaults. When these settings are supplied, the
+Rust result also reports a refit under `selected_inference` for OLS,
+SLX and lag IV selections. Spatial error GMM retains its own covariance. An invalid candidate can stop
 a search. Inference on the final fit does not adjust for model selection.
 
 `skater_reg` partitions a connected graph using OLS residual sums of
-squares. Distances are Euclidean on the supplied `attributes` (default
-predictors) without automatic scaling. Choose 2–32 regions and a quorum
+squares. Distances on `attributes` (default predictors) use
+`dissimilarity` set to `euclidean`, `manhattan` or `chebyshev` without automatic scaling. Choose 2–32 regions and a quorum
 above the local coefficient count including the intercept. The product
-of quorum and region count must be below the sample size. Disconnected
-graphs, infeasible cuts and excessive work return errors. Inspect the cuts
+of quorum and region count must be below the sample size. Disconnected graphs are rejected by default.
+Set `islands` to `ignore` to count connected components toward the target
+or `increase` to add their count to it. Every initial component must meet
+the quorum. Single-observation isolates are unsupported. Infeasible cuts
+and excessive work return errors. Inspect the cuts
 and Chow tests and export the region labels with Results CSV.
 
 ### Endogenous regimes
@@ -221,6 +279,22 @@ The same region count and search limits as SKATER apply. A missing
 full-rank split, a rising score, or a divergent spatial prediction stops
 the fit. Inference and Chow tests condition on the selected partition.
 
+## Post-estimation functions
+
+Rust exports `regression::wald_test`, `ols_diagnostics`, `ak_test` and
+`spatial_multipliers`. The study options below test Rβ = q and compute
+multipliers at a supplied ρ. Order the columns of R by `vm_names` when
+present, otherwise by the coefficients with estimated covariance.
+Linearly dependent restrictions are rejected. Read the Wald statistic
+from `diagnostics` and the direct, indirect and total multipliers from
+`multipliers`. The options are available through the study API.
+
+```json
+{"tests":{"model":"ols","weights":"rook","y":"y","x":["a","b"],
+  "options":{"wald":{"r":[[1,0,0],[0,1,-1]],"q":[1,0]},
+    "multipliers":{"method":"full","rho":0.4}}}}
+```
+
 ## Verification
 
 Run from the repository root with the spreg reference environment active.
@@ -238,7 +312,7 @@ The [reference script](../../tests/reference/regression_extended.py)
 checks 143 specifications and 39,968 values against the local spreg source.
 Native and Wasm tests also check the frozen values. The separate
 [host comparison](../../tools/regression-hosts.cjs) compares all fields
-from 185 production study calls, including the previous panel stress cases.
+from the [standard study suite](regression-acceptance.md#simulation-and-parameter-checks), including the panel stress cases.
 Its numeric limit is 1e-9 times the larger of one and the native magnitude.
 
 The [reference limits](../../tests/reference/regression-tolerances.json)

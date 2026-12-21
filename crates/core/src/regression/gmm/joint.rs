@@ -12,7 +12,7 @@ pub(in crate::regression) struct Regimes<'a> {
 // Source column and optional regime. spreg orders X and endogenous columns
 // in separate blocks, each with its shared coefficients at the end.
 type Column = (usize, Option<usize>);
-pub(super) struct Layout<'a> {
+pub(in crate::regression) struct Layout<'a> {
     spec: Regimes<'a>,
     source: Matrix,
     columns: Vec<Column>,
@@ -68,7 +68,7 @@ impl Regimes<'_> {
 
 // Q = H R^-1. Reuse the instrument span across every filtered fit without
 // materializing an n by n projection matrix.
-fn orthonormal(h: &Matrix) -> Result<Matrix, String> {
+pub(in crate::regression) fn orthonormal(h: &Matrix) -> Result<Matrix, String> {
     if h.is_empty() {
         return Ok(vec![]);
     }
@@ -96,7 +96,7 @@ fn orthonormal(h: &Matrix) -> Result<Matrix, String> {
 }
 
 impl<'a> Layout<'a> {
-    pub(super) fn new(
+    pub(in crate::regression) fn new(
         mut spec: Regimes<'a>,
         data: &mut Design,
         endog: usize,
@@ -154,6 +154,16 @@ impl<'a> Layout<'a> {
         })
     }
 
+    pub(in crate::regression) fn project(&self, z: &Matrix) -> Matrix {
+        z.iter()
+            .map(|col| {
+                linear(
+                    &self.basis,
+                    &self.basis.iter().map(|q| dot(q, col)).collect::<Vec<_>>(),
+                )
+            })
+            .collect()
+    }
     pub(super) fn solve(
         &self,
         data: &Design,
@@ -172,13 +182,7 @@ impl<'a> Layout<'a> {
         let projected: Matrix = if self.basis.is_empty() {
             filtered.clone()
         } else {
-            filtered
-                .iter()
-                .map(|z| {
-                    let b: Vec<_> = self.basis.iter().map(|q| dot(q, z)).collect();
-                    linear(&self.basis, &b)
-                })
-                .collect()
+            self.project(&filtered)
         };
         let advanced::LeastSquares { beta, inverse } =
             advanced::least_squares(&projected, &filter(w, l, &data.outcome))?;
@@ -194,7 +198,7 @@ impl<'a> Layout<'a> {
         })
     }
 
-    pub(super) fn finish(
+    pub(in crate::regression) fn finish(
         &self,
         result: &mut Value,
         beta: &[f64],

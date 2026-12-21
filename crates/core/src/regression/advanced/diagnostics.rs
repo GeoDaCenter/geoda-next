@@ -11,6 +11,8 @@ pub(crate) fn linear_fit(
 ) -> Result<Value, String> {
     let mut o = options.clone();
     let obj = o.as_object_mut().ok_or("Invalid regression options")?;
+    let adjust: Option<bool> = serde_json::from_value(obj.remove("sig2n_k").unwrap_or(Value::Null))
+        .map_err(|e| e.to_string())?;
     let robust: Option<Robust> =
         serde_json::from_value(obj.remove("robust").unwrap_or(Value::Null))
             .map_err(|e| e.to_string())?;
@@ -66,13 +68,25 @@ pub(crate) fn linear_fit(
         }
         out["vif"] = json!(values);
     }
+    if let Some(adj) = adjust {
+        let sigma = fit.sse / if adj { fit.df } else { fit.n } as f64;
+        out["sigma2"] = json!(sigma);
+        out["solver"]["sig2n_k"] = json!(adj);
+        if robust.is_none() {
+            let vm = scaled(least_squares(&cols, &fit.fitted)?.inverse, sigma);
+            let inf = inference_result(&fit.beta, &vm, Some(fit.df))?;
+            for key in ["vm", "stat", "se", "p"] {
+                out[key] = inf[key].clone();
+            }
+        }
+    }
     if let Some(method) = robust {
         let inv = least_squares(&cols, &fit.fitted)?.inverse;
         let vm = inference::sandwich(
             inference::influence_columns(&cols, &inv),
             &fit.residuals,
             kernel.as_ref().map(|k| (ds, k)),
-            true,
+            adjust.unwrap_or(true),
         )?;
         let inf = inference_result(&fit.beta, &vm, Some(fit.df))?;
         for key in ["vm", "stat", "se", "p"] {

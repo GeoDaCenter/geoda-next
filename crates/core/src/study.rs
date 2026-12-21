@@ -29,7 +29,11 @@ pub struct Spec {
 
 impl Spec {
     pub fn parse(v: Value) -> Result<Self, String> {
-        if v["model"].as_str().is_some_and(crate::regression::extended) {
+        let simulation = matches!(v["model"].as_str(), Some("dgp" | "monte_carlo"));
+        if simulation && v.get("y").is_some() {
+            return Err("Simulations generate their own dependent variable".into());
+        }
+        if simulation || v["model"].as_str().is_some_and(crate::regression::extended) {
             if let Some(key) = v.as_object().unwrap().keys().find(|k| !matches!(k.as_str(),"model"|"x"|"y"|"weights"|"options")) {
                 return Err(format!("Unknown regression field {key}. Put model settings under options"));
             }
@@ -131,7 +135,7 @@ impl Spec {
                 self.k.ok_or("Specify the number of clusters")?,
                 self.seed.unwrap_or(12345),
             ),
-            m if matches!(m, "ols" | "lag" | "error") || crate::regression::extended(m) => {
+            m if matches!(m, "ols" | "lag" | "error" | "dgp" | "monte_carlo") || crate::regression::extended(m) => {
                 let w;
                 let weights = match self.weights.as_deref().unwrap_or("none") {
                     "none" => None,
@@ -149,6 +153,9 @@ impl Spec {
                     }
                     _ => return Err("Unknown weights".into()),
                 };
+                if matches!(model, "dgp" | "monte_carlo") {
+                    return crate::regression::simulation::run(ds, weights, model, &self.x, &self.options);
+                }
                 crate::regression::fit_with_options(
                     ds,
                     weights,

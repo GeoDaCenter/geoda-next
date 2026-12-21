@@ -46,7 +46,7 @@ OPENBLAS_NUM_THREADS=1 python3 -B tests/reference/regression_acceptance.py \
 node tests/integration/regression-restore.cjs
 ```
 
-The Chrome test opens six saved model settings in the real dialog and
+The Chrome test opens 19 saved model settings in the real dialog and
 compares fresh Wasm fits with the native CLI. Set CHROME to the executable
 path when needed. The [scale tests](regression-sparse.md) and full M5
 Chrome and Electron workflows run separately. The CI native jobs exercise
@@ -54,13 +54,93 @@ the Rust library and sparse example on Windows, Linux and macOS.
 A local cross-build alone gives no evidence of a native runtime pass.
 
 The [acceptance script](../../tests/reference/regression_acceptance.py)
-requires 373 cases and 285,194 numerical comparisons. This includes 69 joint GMM
+requires 508 cases and 308,422 numerical comparisons. This includes 69 joint GMM
 configurations on the grid and nine direct [Guerry comparisons](../../tests/reference/regression_joint.py)
 with five named regions and 420 directed Queen links. It separately repeats nine classic cases
 using the exact sparse solver. The production host comparison checks all
-fields from 196 study calls. See [extensions](regression-extended.md) for
+fields from 331 study calls. See [extensions](regression-extended.md) for
 the special SUR error ML tolerance. The 529-unit triangular SUR case
 checks a slowly converging fit that needs more than 200 updates.
+
+## Simulation and parameter checks
+
+[Simulation](regression-simulation.md) contributes 39 cases and 14,274
+comparisons. Direct generators use the phase 2 limits, 1e-9 absolute plus
+1e-8 relative. Monte Carlo refits use the phase 5 limits, 1e-7 absolute
+plus 1e-6 relative. [Additional control cases](../../tests/reference/regression_controls.py)
+contribute 35 cases and 2,100 comparisons at the phase 5 limits. These
+cover combinations including multi-step GMM with lagged covariates and
+instruments, pooled and separate coefficients, SUR and search settings.
+
+The [parameter audit](../../tests/reference/regression_parameters.py) compares
+the names, order, calling convention and defaults in the clean reference
+checkout to the [signature inventory](../../tests/reference/spreg-signatures.json).
+It includes 75 exported classes, 150 exported functions and Skater_reg.fit
+at 6bcc75a. The 1,651 parameter positions include repeated names. This
+inventory is larger than the 69 model and search coverage entries.
+
+The acceptance directory contains parameters.json. Each entry has a
+disposition. Interpret the results conservatively.
+
+| Status | Meaning |
+| --- | --- |
+| exercised | A study recipe supplies the matching option. The recipe checks a specific configuration. |
+| adapter | The study uses column names, a model choice, a nested option or a derived quantity. |
+| limited | Only selected settings or behaviors are available. A recipe may exercise a subset. |
+| fixed | The Python switch cannot be set independently. This includes unsupported callbacks. |
+| integrated | The functionality is part of diagnostics or a post-estimation test. |
+| report | Naming, formatting or result selection belongs to the host. |
+| legacy | See the retired panel comparisons below. |
+| utility | Signature recorded outside the standalone model interface. |
+
+A recipe link alone cannot establish all values or interactions of an
+option. In particular, NSLX uses analytic covariance, SKATER accepts
+built-in distances and the simulation seed refers to the Rust stream.
+Use the following commands to inspect the current checkout and, when
+updating spreg, generate a candidate inventory in a fresh file for review.
+
+```sh
+python3 -B tests/reference/regression_parameters.py --report /tmp/parameters.json
+python3 -B tests/reference/regression_parameters.py --snapshot /tmp/candidate-signatures.json
+```
+
+The CI host comparison uses `node tools/regression-hosts.cjs --frozen-only`
+for 311 self-contained recipes. The standard host run adds nine generated
+stress tests. The full acceptance run adds another 11 large-grid recipes.
+
+## Advanced option checks
+
+[Phases 16–24](../../tests/reference/regression_parity.py) contribute
+61 cases and 6,854 checks to these totals. Run the same script with
+`--report /tmp/regression-parity.json` for just this group. The frozen
+[inputs and values](../../tests/reference/spreg-parity.json) are exercised
+by both Rust tests and the standalone Wasm test module. Numeric limits
+are 1e-7 absolute plus 1e-6 relative. Earlier suites retain their own gates.
+The production host check compares all numeric output at 1e-9 times the
+larger of one and the absolute native result.
+
+The reference checkout is spreg 6bcc75a. Interpret these comparisons
+with the following constraints.
+
+- The Python SURlagIV summary formatter can index a missing label
+  for a common lag coefficient. System comparisons bypass report formatting.
+- For grouped SUR error ML, the reference sparse design can give an
+  infinite null likelihood. The test evaluates the same expanded design
+  in dense form. It uses spreg SUR primitives and a high-precision score
+  solution for coefficient and covariance checks, and checks the original
+  concentrated likelihood independently. Lambda inference uses
+  `spreg.sur_error.surerrvm`. The diagnostic matrix contains λ followed
+  by the upper triangle of the equation covariance.
+- The joint SDM tests compare coefficients, covariance and Chow statistics.
+  They disable the reference common-factor diagnostic because mixed
+  coefficients can cause incompatible coefficient dimensions.
+- The four retired panel classes Panel_FE_Lag, Panel_FE_Error,
+  Panel_RE_Lag and GM_KKP are directly checked. On the 6 × 6 panel,
+  retired Panel_RE_Error and current ML_ErrorRE disagree. In particular,
+  the retired code uses a symmetrized graph in part of its eigenvector
+  transformation. Keep the modern ML_ErrorRE estimate in GeoDa Next.
+  The report records both vectors and matrices under `legacy_error_re`.
+  The acceptance count for this case measures modern parity only.
 
 ## Coverage matrix
 
@@ -99,10 +179,10 @@ the mappings in the acceptance script.
 | GM_Error_Hom | gm_error_hom | Tested specifications | gmm |
 | GM_Error_Hom_Regimes | gm_error_hom + regimes | Separate and joint | phase5 + extended |
 | GM_Error_Regimes | gm_error + regimes | Separate and joint | phase5 + extended |
-| GM_KKP | panel_gm_error_re | Modern panel counterpart only | No legacy class comparison |
+| GM_KKP | panel_gm_error_re | Legacy comparison | parity |
 | GM_Lag | gm_lag / gm_sdm | Tested specifications | phase2 |
 | GM_Lag_Endog_Regimes | gm_lag_endog_regimes | Connected graph, fixed or automatic count | extended |
-| GM_Lag_Regimes | gm_lag + regimes | Separate only | phase5 |
+| GM_Lag_Regimes | gm_lag + regimes | Separate and joint | phase5 + parity |
 | LMtests | ols | Integrated diagnostics | legacy / gmm / phase5 / extended |
 | ML_Error | error / sdem | Tested specifications | legacy |
 | ML_ErrorFE | panel_error_fe | Balanced panels | phase5 + extended |
@@ -114,33 +194,33 @@ the mappings in the acceptance script.
 | ML_LagRE | panel_lag_re | Balanced panels | phase5 + extended |
 | ML_Lag_Regimes | lag + regimes | Separate and joint | phase5 + extended |
 | MoranRes | ols | Integrated diagnostics | legacy / gmm / phase5 / extended |
-| NSLX | nslx | Binary or nonlinear | phase5 |
+| NSLX | nslx | Binary or nonlinear | phase5 + parity |
 | OLS | ols / slx | Tested specifications | legacy |
 | OLS_Endog_Regimes | ols_endog_regimes | Connected graph, fixed or automatic count | extended |
 | OLS_Regimes | ols + regimes | Separate and joint | phase5 + extended |
 | PanelFE | panel_fe | Balanced panels | phase5 + extended |
 | PanelRE | panel_re | Balanced panels | phase5 + extended |
-| Panel_FE_Error | panel_error_fe | Modern panel counterpart only | No legacy class comparison |
-| Panel_FE_Lag | panel_lag_fe | Modern panel counterpart only | No legacy class comparison |
-| Panel_RE_Error | panel_error_re | Modern panel counterpart only | No legacy class comparison |
-| Panel_RE_Lag | panel_lag_re | Modern panel counterpart only | No legacy class comparison |
+| Panel_FE_Error | panel_error_fe | Legacy comparison | parity |
+| Panel_FE_Lag | panel_lag_fe | Legacy comparison | parity |
+| Panel_RE_Error | panel_error_re | Modern class. Legacy mismatch recorded | parity |
+| Panel_RE_Lag | panel_lag_re | Legacy comparison | parity |
 | PooledOLS | panel_pool | Balanced panels | phase5 + extended |
-| Probit | probit | Binary or nonlinear | phase5 |
+| Probit | probit | Binary or nonlinear | phase5 + parity |
 | Regimes_Frame | — | Helper, no standalone API | Not applicable |
 | RegressionPropsVM | — | Helper, no standalone API | Not applicable |
 | RegressionPropsY | — | Helper, no standalone API | Not applicable |
-| SUR | sur | Tested specifications | extended |
-| SURerrorGM | sur_error_gm | Lambda estimates only for spatial parameters | extended |
-| SURerrorML | sur_error_ml | Lambda estimates only for spatial parameters | extended |
-| SURlagIV | sur_lag_iv | Tested specifications | extended |
-| Skater_reg | skater_reg | OLS on connected graph | extended |
+| SUR | sur | Tested specifications | extended + parity |
+| SURerrorGM | sur_error_gm | Lambda estimates only for spatial parameters | extended + parity |
+| SURerrorML | sur_error_ml | Regimes and lambda inference | extended + parity |
+| SURlagIV | sur_lag_iv | Tested specifications | extended + parity |
+| Skater_reg | skater_reg | OLS with selectable distances and component rules | extended + parity |
 | TSLS | tsls | Tested specifications | phase2 |
 | TSLS_Endog_Regimes | tsls_endog_regimes | Connected graph, fixed or automatic count | extended |
-| TSLS_Regimes | tsls + regimes | Separate only | phase5 |
-| ThreeSLS | three_sls | Tested specifications | extended |
-| Wald | — | Helper, no standalone API | Not applicable |
-| gets_gns | gets_gns | Search function | extended |
-| gets_sdm | gets_sdm | Search function | extended |
-| stge_classic | stge_classic | Search function | extended |
-| stge_kb | stge_kb | Search function | extended |
-| stge_pre | stge_pre | Search function | extended |
+| TSLS_Regimes | tsls + regimes | Separate and joint | phase5 + parity |
+| ThreeSLS | three_sls | Tested specifications | extended + parity |
+| Wald | wald_test | Linear restrictions | parity |
+| gets_gns | gets_gns | Search function | extended + parity |
+| gets_sdm | gets_sdm | Search function | extended + parity |
+| stge_classic | stge_classic | Search function | extended + parity |
+| stge_kb | stge_kb | Search function | extended + parity |
+| stge_pre | stge_pre | Search function | extended + parity |

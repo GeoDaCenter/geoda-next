@@ -4,6 +4,8 @@
 pub mod csr;
 use csr::SparseRows;
 mod advanced;
+mod tests_api;
+pub use tests_api::{ak_test, ols_diagnostics, spatial_multipliers, wald_test};
 mod extensions;
 mod gmm;
 mod inference;
@@ -12,6 +14,8 @@ mod request;
 pub use extensions::{estimate_iv, estimate_slx, IvEstimates, IvMethod, IvOptions, SlxOptions};
 mod lu;
 mod sparse;
+mod streams;
+pub(crate) mod simulation;
 use crate::{
     dataset::Dataset,
     ols::{center_scale, norm, Qr},
@@ -741,11 +745,14 @@ pub fn fit_with_options(
     x: &[String],
     options: &Value,
 ) -> Result<Value, String> {
+    if options.get("wald").is_some() || options.get("multipliers").is_some() {
+        return tests_api::with_tests(ds, weights, model, y, x, options);
+    }
     if advanced::supports(model) || options.get("regimes").is_some() {
         return advanced::run(ds, weights, model, y, x, options);
     }
     if matches!(model, "ols" | "slx")
-        && ["robust", "spat_diag", "kernel", "vif"]
+        && ["robust", "spat_diag", "kernel", "vif", "sig2n_k"]
             .iter()
             .any(|k| options.get(k).is_some())
     {

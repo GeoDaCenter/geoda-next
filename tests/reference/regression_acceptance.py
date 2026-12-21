@@ -9,11 +9,12 @@ import sys
 
 from regression_three_way import ROOT, HERE, load_spreg
 from regression_phase5 import PANELS, REGIMES
+from regression_parameters import audit
 
 EXPECTED = {
     'legacy': (9,8319), 'legacy-lu': (9,8319), 'phase2': (68,78727),
     'gmm': (91,35093), 'phase5': (42,66340), 'extended': (143,39968), 'sparse': (11,51200),
-    'joint': (9,5547)
+    'joint': (9,5547), 'parity': (61,6854), 'simulation': (39,14274), 'controls': (35,2100)
 }
 
 
@@ -32,36 +33,37 @@ def coverage(sp):
         extras = {'ols':' / slx','lag':' / sdm','error':' / sdem',
                   'gm_lag':' / gm_sdm','gm_combo':' / gns'}
         add(name,command+extras.get(command,''),'Tested specifications',group)
-        joint = command in ('ols','lag','error') or group=='gmm'
-        add(name+'_Regimes',command+' + regimes','Separate and joint' if joint else 'Separate only',
-            'phase5 + extended' if joint else 'phase5')
+        add(name+'_Regimes',command+' + regimes','Separate and joint',
+            'phase5 + parity' if group=='phase2' else 'phase5 + extended')
     for command, name in PANELS.items():
         if name not in rows:
             add(name,command,'Balanced panels','phase5 + extended')
     for name,cmd in [('Probit','probit'),('NSLX','nslx')]:
-        add(name,cmd,'Binary or nonlinear','phase5')
+        add(name,cmd,'Binary or nonlinear','phase5 + parity')
     for name,cmd in [('GMM_Error','gmm_error'),('SUR','sur'),('ThreeSLS','three_sls'),
                      ('SURerrorGM','sur_error_gm'),('SURerrorML','sur_error_ml'),
                      ('SURlagIV','sur_lag_iv'),('Skater_reg','skater_reg')]:
-        scope = ('OLS on connected graph' if name=='Skater_reg' else
+        scope = ('OLS with selectable distances and component rules' if name=='Skater_reg' else
+                 'Regimes and lambda inference' if name=='SURerrorML' else
                  'Lambda estimates only for spatial parameters' if name.startswith('SURerror') else
                  'Tested specifications')
-        add(name,cmd,scope,'extended')
+        add(name,cmd,scope,'extended + parity' if name!='GMM_Error' else 'extended')
     for name,cmd in [('LMtests','ols'),('MoranRes','ols'),('AKtest','tsls / gm_lag'),
                      ('Chow','regimes')]:
         add(name,cmd,'Integrated diagnostics','legacy / gmm / phase5 / extended')
     searches={'stge_classic','stge_kb','stge_pre','gets_sdm','gets_gns'}
     for name in searches:
         assert callable(getattr(sp.spsearch,name))
-        add(name,name,'Search function','extended')
+        add(name,name,'Search function','extended + parity')
     for name,cmd in [('Panel_FE_Lag','panel_lag_fe'),('Panel_FE_Error','panel_error_fe'),
                      ('Panel_RE_Lag','panel_lag_re'),('Panel_RE_Error','panel_error_re'),
                      ('GM_KKP','panel_gm_error_re')]:
-        add(name,cmd,'Modern panel counterpart only','No legacy class comparison')
+        add(name,cmd,'Modern class. Legacy mismatch recorded' if name=='Panel_RE_Error' else 'Legacy comparison','parity')
     for name in ('OLS_Endog_Regimes','TSLS_Endog_Regimes','GM_Lag_Endog_Regimes'):
         add(name,name.lower(),'Connected graph, fixed or automatic count','extended')
     add('GMM_Error_Regimes','gmm_error + regimes','Separate and joint','extended + joint')
-    for name in ('RegressionPropsVM','RegressionPropsY','Regimes_Frame','Wald'):
+    add('Wald','wald_test','Linear restrictions','parity')
+    for name in ('RegressionPropsVM','RegressionPropsY','Regimes_Frame'):
         add(name,'—','Helper, no standalone API','Not applicable')
     public={n for n,c in vars(sp).items() if not n.startswith(('_','Base'))
             and inspect.isclass(c) and c.__module__.startswith('spreg.')}
@@ -96,12 +98,19 @@ def verify(folder,origin):
             total=sum(len(data.get(k,{})) for k in ('metrics','iterated','synthetic'))
         else:
             total=len({k.rsplit('/',1)[0] for k in data['metrics']})
+        if name in ('parity','simulation','controls'):
+            assert data['specs']==json.loads((HERE/f'spreg-{name}.json').read_bytes())['cases']
         actual=(total,count(data))
         assert actual==expected,(name,actual,expected)
         stats[name]=actual
     host=json.loads((folder/'hosts.json').read_bytes())
-    assert len(host['byCase'])==196 and host['checked']==sum(host['byCase'].values())
+    assert len(host['byCase'])==331 and host['checked']==sum(host['byCase'].values())
     assert all(v>0 for v in host['byCase'].values())
+    for group in ('simulation','controls'):
+        cases=json.loads((HERE/f'spreg-{group}.json').read_bytes())['cases']
+        assert {group+'/'+key for key in cases}=={
+            key for key in host['byCase'] if key.startswith(group+'/')}
+
     return stats
 
 
@@ -118,7 +127,12 @@ def main():
     sp,origin=load_spreg(args.spreg_source)
     matrix=coverage(sp)
     assert not origin['dirty'], 'Use a clean reference checkout'
-    if not args.verify_existing:
+    parameters=dict(source=origin,**audit(sp,matrix))
+    audited=out/'parameters.json'
+    if args.verify_existing:
+        assert json.loads(audited.read_bytes())==parameters, 'Parameter audit changed'
+    else:
+        audited.write_text(json.dumps(parameters,indent=2)+'\n')
         env=dict(os.environ,OPENBLAS_NUM_THREADS='1',PY=sys.executable,
                  GEODA_SPARSE_CASES=str(out/'large'),PYTHONDONTWRITEBYTECODE='1')
         def run(*args,**kw):
@@ -141,7 +155,8 @@ def main():
         with (out/'hosts.json').open('w') as f:
             run('node','tools/regression-hosts.cjs',stdout=f)
     stats=verify(out,origin)
-    report=dict(source=origin,checks=stats,coverage=matrix)
+    report=dict(source=origin,checks=stats,coverage=matrix,
+                parameters={k:parameters[k] for k in ('entries','parameters','counts')})
     (out/'acceptance.json').write_text(json.dumps(report,indent=2,ensure_ascii=False)+'\n')
     print('PASS',stats,len(matrix),'coverage entries')
 

@@ -897,7 +897,7 @@ fn reject_invalid_extensions() {
             "gm_combo_het",
             json!({"regimes":"g","regime_err_sep":false,"slx_lags":1}),
         ),
-        ("gm_error", json!({"hard_bound":false})),
+        ("gm_error", json!({"hard_bound":"false"})),
         (
             "ols_endog_regimes",
             json!({"n_clusters":2,"attributes":["z"]}),
@@ -978,4 +978,158 @@ fn joint_gmm_retains_cross_regime_links_and_legacy_default() {
         .unwrap()
         .contains("spreg_chow"));
     assert_ne!(mixed["diagnostics"][2]["stat"], mixed["spreg_chow"][2][0]);
+}
+
+#[test]
+fn advanced_option_guards() {
+    let ds = Dataset::from_geojson(fixture!("phase5-grid.geojson")).unwrap();
+    for (model, options) in [
+        (
+            "tsls",
+            json!({"regimes":"g","regime_err_sep":false,"yend":["end"],"q":["q"],"cols2regi":[true,true]}),
+        ),
+        (
+            "gm_lag",
+            json!({"regimes":"g","regime_err_sep":false,"regime_lag_sep":true}),
+        ),
+        ("sdm", json!({"regimes":"g","cols2regi":[true,true]})),
+        ("gm_error_hom", json!({"step1c":true})),
+        (
+            "gm_error_het",
+            json!({"step1c":true,"inv_method":"true_inv"}),
+        ),
+        (
+            "gm_combo_het",
+            json!({"step1c":true,"inv_method":"unknown"}),
+        ),
+        (
+            "sur",
+            json!({"equations":[{"y":"ne","x":["b"]}],"regime_lag_sep":true}),
+        ),
+        (
+            "sur_error_gm",
+            json!({"equations":[{"y":"ne","x":["b"]}],"vm":true}),
+        ),
+        (
+            "sur_lag_iv",
+            json!({"regimes":"g","equations":[{"y":"ne","x":["g"]}]}),
+        ),
+        (
+            "ols",
+            json!({"robust":"hac","kernel":{"gwk":[[0,1,0.3],[0,1,0.4]]}}),
+        ),
+        ("ols", json!({"robust":"hac","kernel":{"gwk":[[0,72,0.3]]}})),
+        ("ols", json!({"wald":{"r":[[1,0,0],[2,0,0]],"q":[0,0]}})),
+        ("ols", json!({"multipliers":{"rho":1,"method":"full"}})),
+        (
+            "skater_reg",
+            json!({"quorum":10,"n_clusters":3,"islands":"unknown"}),
+        ),
+    ] {
+        let spec = Spec::parse(
+            json!({"model":model,"weights":"rook","y":"y","x":["a","b"],"options":options}),
+        )
+        .unwrap();
+        assert!(spec.run(&ds, None).is_err(), "{model} {options}");
+    }
+}
+
+#[test]
+fn frozen_advanced_options() {
+    parity();
+}
+pub fn parity() {
+    let reference: Value = serde_json::from_slice(fixture!("spreg-parity.json")).unwrap();
+    let limits: Value = serde_json::from_slice(fixture!("regression-tolerances.json")).unwrap();
+    let grid = Dataset::from_geojson(fixture!("phase5-grid.geojson")).unwrap();
+    let panel = Dataset::from_geojson(fixture!("phase5-panel.geojson")).unwrap();
+    let cases = reference["cases"].as_object().unwrap();
+    let tol = &limits["phase5"];
+    let mut count = 0;
+    assert_eq!(cases.len(), 61);
+    for (label, c) in cases {
+        let ds = match c["sample"].as_str() {
+            Some("grid") => &grid,
+            Some("panel") => &panel,
+            _ => panic!("Unknown sample"),
+        };
+        let out = Spec::parse(c["spec"].clone())
+            .unwrap()
+            .run(ds, None)
+            .unwrap_or_else(|e| panic!("{label}: {e}"));
+        assert_eq!(out["model"], c["spec"]["model"]);
+        for (name, expected) in reference["expected"][label].as_object().unwrap() {
+            let actual = match name.as_str() {
+                "multipliers" => {
+                    let m = &out["multipliers"];
+                    json!([m["adi"], m["aii"], m["ati"], m["power"]])
+                }
+                "labels" => out["regionalization"]["labels"].clone(),
+                "chow" | "errors" => extended_field(&out, name),
+                _ if out.get(name).is_some() => out[name].clone(),
+                _ => {
+                    let d = out["diagnostics"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .find(|v| v["id"] == *name)
+                        .unwrap();
+                    json!([d["stat"], d["df"], d["p"]])
+                }
+            };
+            count += compare_numbers(
+                &format!("{label}/{name}"),
+                &actual,
+                expected,
+                tol["atol"].as_f64().unwrap(),
+                tol["rtol"].as_f64().unwrap(),
+            );
+        }
+    }
+    assert_eq!(count, 6854);
+}
+
+#[test]
+fn frozen_simulation() {
+    simulation();
+}
+
+pub fn simulation() {
+    let data = Dataset::from_geojson(fixture!("phase5-grid.geojson")).unwrap();
+    for (bytes, expected_cases, expected_values) in [
+        (fixture!("spreg-simulation.json"), 39, 14274),
+        (fixture!("spreg-controls.json"), 35, 2100),
+    ] {
+        let reference: Value = serde_json::from_slice(bytes).unwrap();
+        let limits: Value = serde_json::from_slice(fixture!("regression-tolerances.json")).unwrap();
+        let cases = reference["cases"].as_object().unwrap();
+        assert_eq!(cases.len(), expected_cases);
+        let mut count = 0;
+        for (label, case) in cases {
+            let spec = &case["spec"];
+            let tol = &limits[if spec["model"] == "dgp" {
+                "phase2"
+            } else {
+                "phase5"
+            }];
+            let result = Spec::parse(spec.clone())
+                .unwrap()
+                .run(&data, None)
+                .unwrap_or_else(|e| panic!("{label}: {e}"));
+            assert_eq!(result["model"], spec["model"]);
+            if let Some(family) = spec["options"].get("family") {
+                assert_eq!(&result["family"], family);
+            }
+            for (key, target) in reference["expected"][label].as_object().unwrap() {
+                count += compare_numbers(
+                    &format!("{label}/{key}"),
+                    &result[key],
+                    target,
+                    tol["atol"].as_f64().unwrap(),
+                    tol["rtol"].as_f64().unwrap(),
+                );
+            }
+        }
+        assert_eq!(count, expected_values);
+    }
 }

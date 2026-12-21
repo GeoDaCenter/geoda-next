@@ -13,9 +13,17 @@ pub enum Robust {
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Kernel {
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub x: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub y: String,
+    #[serde(default)]
     pub bandwidth: f64,
+    /// Sparse upper triangle, zero-based. Unit diagonal is implicit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gwk: Option<Vec<(usize, usize, f64)>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub function: Option<String>,
 }
 
 pub(super) fn inverse_gram(qr: &Qr, p: usize, intercept: f64) -> Matrix {
@@ -52,12 +60,46 @@ pub(super) fn sandwich(
     }
     let mut weighted = scores.clone();
     if let Some((ds, k)) = kernel {
-        if k.x == k.y || !k.bandwidth.is_finite() || k.bandwidth <= 0. {
-            return Err("Choose two coordinate columns and a positive HAC bandwidth".into());
+        if let Some(edges) = &k.gwk {
+            if !k.x.is_empty()
+                || !k.y.is_empty()
+                || k.bandwidth != 0.
+                || k.function.is_some()
+                || edges.len() > 1_000_000
+                || edges.len().saturating_mul(p) > 100_000_000
+            {
+                return Err("Use only upper-triangle edges for a custom HAC kernel".into());
+            }
+            let mut seen = std::collections::BTreeSet::new();
+            for &(i, j, v) in edges {
+                if i >= j
+                    || j >= n
+                    || !v.is_finite()
+                    || !(0.0..=1.).contains(&v)
+                    || !seen.insert((i, j))
+                {
+                    return Err("Invalid or repeated HAC kernel entry".into());
+                }
+                for (to, from) in weighted.iter_mut().zip(&scores) {
+                    to[i] += v * from[j];
+                    to[j] += v * from[i];
+                }
+            }
+        } else {
+            if k.x == k.y || !k.bandwidth.is_finite() || k.bandwidth <= 0. {
+                return Err("Choose two coordinate columns and a positive HAC bandwidth".into());
+            }
+            let x = request::column(ds, &k.x)?;
+            let y = request::column(ds, &k.y)?;
+            let kind = k.function.as_deref().unwrap_or("triangular");
+            if !matches!(
+                kind,
+                "triangular" | "uniform" | "quadratic" | "quartic" | "gaussian"
+            ) {
+                return Err("Invalid HAC kernel".into());
+            }
+            apply_kernel(&x, &y, k.bandwidth, &scores, &mut weighted, kind)?;
         }
-        let x = request::column(ds, &k.x)?;
-        let y = request::column(ds, &k.y)?;
-        apply_kernel(&x, &y, k.bandwidth, &scores, &mut weighted)?;
     }
     let scale = if adjust && kernel.is_none() {
         n as f64 / (n - p) as f64
@@ -79,6 +121,7 @@ fn apply_kernel(
     bandwidth: f64,
     scores: &Matrix,
     weighted: &mut Matrix,
+    function: &str,
 ) -> Result<(), String> {
     let mut by_x: Vec<_> = (0..x.len()).collect();
     let mut by_y = by_x.clone();
@@ -103,8 +146,15 @@ fn apply_kernel(
                 .checked_sub(scores.len())
                 .ok_or("HAC kernel exceeds work limit. Reduce bandwidth or sample size")?;
             let j = by_y[r];
-            let weight = 1. - (x[i] - x[j]).hypot(y[i] - y[j]) / bandwidth;
-            if weight > 0. {
+            let d = (x[i] - x[j]).hypot(y[i] - y[j]) / bandwidth;
+            if d < 1. {
+                let weight = match function {
+                    "uniform" => 0.5,
+                    "quadratic" => 0.75 * (1. - d * d),
+                    "quartic" => 15. / 16. * (1. - d * d).powi(2),
+                    "gaussian" => (-0.5 * d * d).exp() / TAU.sqrt(),
+                    _ => 1. - d,
+                };
                 for (dest, src) in weighted.iter_mut().zip(scores) {
                     dest[i] += weight * src[j];
                     dest[j] += weight * src[i];
@@ -124,12 +174,20 @@ fn hac_vertical_grid_prunes_distant_rows() {
     let y: Vec<_> = (0..n).rev().map(|i| i as f64).collect();
     let scores = vec![vec![1.; n]];
     let mut out = scores.clone();
-    apply_kernel(&x, &y, 2., &scores, &mut out).unwrap();
+    apply_kernel(&x, &y, 2., &scores, &mut out, "triangular").unwrap();
     assert_eq!(out[0].iter().sum::<f64>(), (2 * n - 1) as f64);
     // Coincident points contribute full weight. The cutoff itself is zero.
     let scores = vec![vec![1., 3., 7., 5.]];
     let mut out = scores.clone();
-    apply_kernel(&[0., 0., 1., -1.], &[0.; 4], 1., &scores, &mut out).unwrap();
+    apply_kernel(
+        &[0., 0., 1., -1.],
+        &[0.; 4],
+        1.,
+        &scores,
+        &mut out,
+        "triangular",
+    )
+    .unwrap();
     assert_eq!(out[0], vec![4., 4., 7., 5.]);
 }
 

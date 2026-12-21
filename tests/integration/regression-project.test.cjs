@@ -5,7 +5,7 @@ const {viewState,editViews,checkedViews,autoRestore}=require('../../apps/shared/
 const {models,saveRegression,restoreRegression,sameRecipe}=require('../../apps/shared/regression-view.cjs');
 const viewOf=spec=>({kind:'regression',...saveRegression(spec)});
 const recipes=[];
-for (const name of ['phase2','gmm','phase5','extended']) {
+for (const name of ['phase2','gmm','phase5','extended','parity']) {
   const file=require('../reference/spreg-'+name+'.json');
   for(const group of file.samples?Object.values(file.samples):[file])
     for (const {spec} of Object.values(group.cases))recipes.push(spec);
@@ -23,7 +23,7 @@ test('every regression command survives project serialization without fitted res
     assert(sameRecipe(spec,restoreRegression(views[0])));
     seen.add(spec.model);
   }
-  assert.equal(recipes.length,216);
+  assert.equal(recipes.length,277);
   assert.deepEqual(seen,models);
   assert.equal(seen.size,46);
 });

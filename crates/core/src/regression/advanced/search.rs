@@ -19,6 +19,8 @@ pub(super) fn supports(m: &str) -> bool {
 #[serde(deny_unknown_fields)]
 struct Options {
     p_value: Option<f64>,
+    robust: Option<Robust>,
+    sig2n_k: Option<bool>,
     w_lags: Option<usize>,
 }
 
@@ -200,6 +202,30 @@ pub(super) fn fit(
         search.forward(model)?
     };
     let mut out = search.estimate(selected)?.clone();
+    // spsearch accepts these arguments but does not forward them to
+    // candidate fits in 6bcc75a. Preserve its specification path.
+    if opts.robust.is_some() || opts.sig2n_k.is_some() {
+        if opts.robust == Some(Robust::Hac) {
+            return Err("Search supports White or classical inference".into());
+        }
+        if matches!(selected, "OLS" | "SLX" | "LAG" | "SDM") {
+            let linear = matches!(selected, "OLS" | "SLX");
+            let name = out["model"].as_str().ok_or("Missing selected model")?;
+            let mut settings = json!({"sig2n_k":opts.sig2n_k.unwrap_or(true)});
+            if !linear {
+                settings["w_lags"] = json!(order);
+            }
+            if let Some(robust) = opts.robust {
+                settings["robust"] = json!(robust);
+            }
+            let refit = fit_with_options(ds, Some(w), name, y, x, &settings)?;
+            out["selected_inference"] = json!({"options":settings,"beta":refit["beta"],"vm":refit["vm"],"se":refit["se"],"p":refit["p"]});
+        }
+        if out["warnings"].is_null() {
+            out["warnings"] = json!([]);
+        }
+        out["warnings"].as_array_mut().ok_or("Invalid search warnings")?.push(json!("Search follows spreg candidate defaults. Requested covariance is reported separately for OLS, SLX and IV selections. Error GMM uses its own covariance."));
+    }
     out["search"] = json!({"method":model,"selected":selected,"estimator":out["model"],"p_value":p,"steps":search.steps});
     out["model"] = json!(model);
     Ok(out)

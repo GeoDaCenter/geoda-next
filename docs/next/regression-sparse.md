@@ -29,6 +29,21 @@ predictions use degree-weighted conjugate gradients and a checked residual.
 Random error RE preserves the unit order in its between Cholesky factor
 and accumulates the information one whitened column at a time.
 
+## Large-sample trace calculations
+
+The approximate solver packs binary neighbors into a contiguous CSR
+graph once per fit. Products sum each row in the original order before
+dividing by degree. The Chebyshev recurrence and CG matrix update run
+during the sparse product. Independent trace probes start at the same
+SplitMix64 offsets as in serial execution. Their results are accumulated
+in probe order, preserving the stopping rules and uncertainty checks.
+
+Native builds use up to four workers, including the caller, for sufficiently
+large probe vectors. Additional vector scratch is budgeted at 64 MiB per
+fit. Parallelism is bounded by available CPU capacity and falls back to
+local work if a worker cannot start. WebAssembly runs serially and shares
+the numerical kernels. The dense and exact sparse estimators are unchanged.
+
 ## Resource bounds
 
 The existing design limit is two million cells. Each symbolic plan
@@ -44,7 +59,7 @@ budgets even for relatively small datasets.
 Use the [reference environment](regression-baseline.md) from the repository root.
 The live test compares six cross-sectional and five balanced panel fits
 on a 23 × 23 grid with the local spreg checkout. The panel has four
-shuffled periods. The host comparison also includes 103 earlier cases.
+shuffled periods. The [full host check](regression-acceptance.md#simulation-and-parameter-checks) also includes the standard suite.
 
 ```sh
 export OPENBLAS_NUM_THREADS=1
@@ -64,3 +79,7 @@ grids exercise the default approximate path, with its existing uncertainty
 checks. Each run independently checks the rectangular grid log determinant,
 profile score and prediction identities. These timings include parsing and
 weight construction. They are single runs and have no timing threshold.
+Set `GEODA_REFERENCE_STUDY` to an earlier CLI on the same platform to
+require byte-identical native output for the generated recipe. The check
+runs before comparing the complete results with production Wasm. Each
+report includes the input and output SHA-256 digests.

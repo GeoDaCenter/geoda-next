@@ -9,6 +9,14 @@ for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync('tests/reference/
   assert(!Object.hasOwn(cases, k), 'Duplicate case ' + k);
   cases[k] = v;
 }
+const advancedCases=JSON.parse(fs.readFileSync('tests/reference/spreg-parity.json')).cases;
+assert.equal(Object.keys(advancedCases).length,61);
+for(const [key,v] of Object.entries(advancedCases)) cases['parity/'+key]=v;
+for (const [suite, count] of [['simulation', 39], ['controls', 35]]) {
+  const group = JSON.parse(fs.readFileSync('tests/reference/spreg-' + suite + '.json')).cases;
+  assert.equal(Object.keys(group).length, count);
+  for (const [key, v] of Object.entries(group)) cases[suite + '/' + key] = v;
+}
 const wasm = new WebAssembly.Instance(
   new WebAssembly.Module(fs.readFileSync(path.resolve(target, 'wasm32-unknown-unknown/release/geoda_plot_core.wasm')))
 ).exports;
@@ -43,14 +51,18 @@ function compare(a, b) {
 const byCase = {};
 const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'regression-hosts-'));
 const stress = path.join(dir,'stress.geojson');
-execFileSync(process.env.PY || 'python3', ['-B','-c', "import sys; sys.path.insert(0,'tests/reference'); from pathlib import Path; from regression_phase5 import large_panel; large_panel(Path(sys.argv[1]))", stress]);
-for (const model of ['panel_lag_fe','panel_error_fe','panel_error_pool','panel_gm_error_pool','panel_lag_re','panel_error_re','panel_gm_error_re','panel_gm_error_re_full']) {
-  const spec = structuredClone(cases['panel/'+model].spec);
-  if (model==='panel_gm_error_pool') spec.options.max_iter=50;
-  cases['stress/'+model] = {spec, sample:'stress'};
+// The CI job replays the self-contained fixtures without the Python generator.
+const frozenOnly = process.argv.includes('--frozen-only');
+if (!frozenOnly) {
+  execFileSync(process.env.PY || 'python3', ['-B','-c', "import sys; sys.path.insert(0,'tests/reference'); from pathlib import Path; from regression_phase5 import large_panel; large_panel(Path(sys.argv[1]))", stress]);
+  for (const model of ['panel_lag_fe','panel_error_fe','panel_error_pool','panel_gm_error_pool','panel_lag_re','panel_error_re','panel_gm_error_re','panel_gm_error_re_full']) {
+    const spec = structuredClone(cases['panel/'+model].spec);
+    if (model==='panel_gm_error_pool') spec.options.max_iter=50;
+    cases['stress/'+model] = {spec, sample:'stress'};
+  }
+  cases['stress/panel_gm_error_re_full_queen'] = structuredClone(cases['stress/panel_gm_error_re_full']);
+  cases['stress/panel_gm_error_re_full_queen'].spec.weights = 'queen';
 }
-cases['stress/panel_gm_error_re_full_queen'] = structuredClone(cases['stress/panel_gm_error_re_full']);
-cases['stress/panel_gm_error_re_full_queen'].spec.weights = 'queen';
 const large = {};
 const source = process.env.GEODA_SPARSE_CASES;
 if (source) {
@@ -61,7 +73,7 @@ if (source) {
     for (const [name,spec] of Object.entries(specs)) cases[sample+'/'+name] = {sample,spec};
   }
 }
-for (const [sample, file] of Object.entries({...large,stress,county:'assets/demo/CountyPanel.geojson',guerry:'assets/demo/Guerry.geojson',panel:'tests/reference/phase5-panel.geojson',grid:'tests/reference/phase5-grid.geojson'})) {
+for (const [sample, file] of Object.entries({...large,...(frozenOnly ? {} : {stress}),county:'assets/demo/CountyPanel.geojson',guerry:'assets/demo/Guerry.geojson',panel:'tests/reference/phase5-panel.geojson',grid:'tests/reference/phase5-grid.geojson'})) {
   const recipe = Object.fromEntries(Object.entries(cases).filter(([,v])=>v.sample===sample).map(([k,v])=>[k,v.spec]));
   const study = path.join(dir, sample+'.json');
   fs.writeFileSync(study,JSON.stringify(recipe));
@@ -77,8 +89,8 @@ for (const [sample, file] of Object.entries({...large,stress,county:'assets/demo
   }
   fs.unlinkSync(study);
 }
-fs.unlinkSync(stress);
+if (!frozenOnly) fs.unlinkSync(stress);
 fs.rmdirSync(dir);
 assert.deepEqual(Object.keys(byCase).sort(), Object.keys(cases).sort());
-assert.equal(Object.keys(byCase).length,source ? 196 : 185);
+assert.equal(Object.keys(byCase).length,311 + (frozenOnly ? 0 : 9) + (source ? 11 : 0));
 console.log(JSON.stringify({checked,maxAbsDiff,byCase},null,2));

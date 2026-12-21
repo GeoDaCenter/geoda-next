@@ -1,7 +1,12 @@
 //! Matrix-free spatial ML. W is row-standardized, with symmetric binary
 //! support. Its similarity to a real symmetric contraction gives a Chebyshev
 //! trace expansion, and makes I-rW positive definite in the degree metric.
-use super::{dot, minus, Matrix, SparseRows, Weights};
+use super::{
+    csr::BinaryCsr,
+    dot, minus,
+    streams::{ordered, Stream},
+    Matrix, SparseRows, Weights,
+};
 use serde_json::{json, Value};
 
 const ORDER: usize = 48;
@@ -94,20 +99,10 @@ impl Walks {
     }
 }
 
-fn signs(n: usize, seed: &mut u64) -> Vec<f64> {
-    // SplitMix64, deterministic across WebAssembly and native builds.
+fn signs(n: usize, seed: u64, index: usize) -> Vec<f64> {
+    let mut stream = Stream::at(seed, n * index);
     (0..n)
-        .map(|_| {
-            *seed = seed.wrapping_add(0x9e3779b97f4a7c15);
-            let mut z = *seed;
-            z = (z ^ (z >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
-            z = (z ^ (z >> 27)).wrapping_mul(0x94d049bb133111eb);
-            if z >> 63 == 0 {
-                -1.
-            } else {
-                1.
-            }
-        })
+        .map(|_| if stream.next() >> 63 == 0 { -1. } else { 1. })
         .collect()
 }
 
@@ -141,6 +136,7 @@ fn uncertainty(values: &[f64]) -> (f64, f64) {
 }
 
 pub(super) struct Sparse {
+    graph: BinaryCsr,
     walks: Walks,
     probes: Vec<Moments>,
     mean: Moments,
@@ -150,35 +146,34 @@ impl Sparse {
         let n = w.neighbors.len();
         let walks = Walks::new(w);
         let samples = (300_000 / n).clamp(12, 64);
-        let mut probes = Vec::with_capacity(samples);
-        let mut mean = [0.; ORDER + 1];
-        let mut seed = 7919;
-        let mut tmp = vec![0.; n];
-        for _ in 0..samples {
-            let z = signs(n, &mut seed);
+        let graph = BinaryCsr::new(w);
+        let probes = ordered(samples, n * 32, |i| {
+            let z = signs(n, 7919, i);
             let mut prev = z.clone();
-            let mut v = w.lag_vector(&z);
+            let mut v = graph.lag_vector(&z);
+            let mut tmp = vec![0.; n];
             let mut moments = walks.moments;
-            for k in 2..=ORDER {
-                w.apply(&v, &mut tmp);
-                for (x, y) in tmp.iter_mut().zip(&prev) {
-                    *x = 2. * *x - y;
-                }
+            for (k, value) in moments.iter_mut().enumerate().skip(2) {
+                graph.product(&v, &mut tmp, |wx, j| 2. * wx - prev[j]);
                 if k > 2 * walks.depth {
-                    moments[k] = dot(&z, &tmp);
+                    *value = dot(&z, &tmp);
                 }
                 std::mem::swap(&mut v, &mut prev);
                 std::mem::swap(&mut v, &mut tmp);
             }
+            moments
+        });
+        let mut mean = [0.; ORDER + 1];
+        for moments in &probes {
             for (a, b) in mean.iter_mut().zip(moments) {
                 *a += b;
             }
-            probes.push(moments);
         }
         for a in &mut mean {
             *a /= samples as f64;
         }
         Self {
+            graph,
             walks,
             probes,
             mean,
@@ -230,22 +225,32 @@ impl Sparse {
         let (_, score, trace2) = determinant(&self.mean, r);
         let mut cg = Cg::default();
         let u = match xb {
-            Some(x) => cg.influence(w, x, r)?,
+            Some(x) => cg.influence(w, &self.graph, x, r)?,
             None => Vec::new(),
         };
         // tr(H'H) = E ||Hz||². Subtract the estimate for P = W + rW²
         // + r²W³ and add its exact Frobenius norm, reducing variance at
         // typical spatial parameters without forming a dense inverse.
-        let mut seed = 439;
-        let mut corrections = Vec::new();
-        for _ in &self.probes {
-            let z = signs(w.neighbors.len(), &mut seed);
-            let h = cg.influence(w, &z, r)?;
-            let mut p = w.lag_vector(&z);
+        let results = ordered(self.probes.len(), w.neighbors.len() * 48, |i| {
+            let mut local = Cg::default();
+            let z = signs(w.neighbors.len(), 439, i);
+            let h = local.influence(w, &self.graph, &z, r)?;
+            let mut p = self.graph.lag_vector(&z);
+            let mut tmp = vec![0.; z.len()];
             for _ in 1..self.walks.depth {
-                p = w.lag_vector(&minus(&z, -r, &p));
+                for ((t, a), b) in tmp.iter_mut().zip(&z).zip(&p) {
+                    *t = a - (-r) * b;
+                }
+                self.graph.apply(&tmp, &mut p);
             }
-            corrections.push(dot(&h, &h) - dot(&p, &p));
+            Ok::<_, String>((dot(&h, &h) - dot(&p, &p), local))
+        });
+        let mut corrections = Vec::with_capacity(results.len());
+        for result in results {
+            let (delta, local) = result?;
+            cg.iterations = cg.iterations.max(local.iterations);
+            cg.relative_residual = cg.relative_residual.max(local.relative_residual);
+            corrections.push(delta);
         }
         let (correction, frobenius_se) = uncertainty(&corrections);
         let frobenius = self.walks.energy(r) + correction;
@@ -272,7 +277,13 @@ struct Cg {
     relative_residual: f64,
 }
 impl Cg {
-    fn influence(&mut self, w: &Weights, x: &[f64], r: f64) -> Result<Vec<f64>, String> {
+    fn influence(
+        &mut self,
+        w: &Weights,
+        graph: &BinaryCsr,
+        x: &[f64],
+        r: f64,
+    ) -> Result<Vec<f64>, String> {
         let dot_d = |a: &[f64], b: &[f64]| {
             a.iter()
                 .zip(b)
@@ -280,7 +291,7 @@ impl Cg {
                 .map(|((x, y), row)| x * y * row.len() as f64)
                 .sum::<f64>()
         };
-        let rhs = w.lag_vector(x);
+        let rhs = graph.lag_vector(x);
         let mut residual = rhs.clone();
         let mut direction = rhs.clone();
         let mut result = vec![0.; x.len()];
@@ -291,10 +302,7 @@ impl Cg {
         }
         let mut prev = base;
         for k in 1..=512 {
-            w.apply(&direction, &mut tmp);
-            for (a, x) in tmp.iter_mut().zip(&direction) {
-                *a = x - r * *a;
-            }
+            graph.product(&direction, &mut tmp, |wx, i| direction[i] - r * wx);
             let alpha = prev / dot_d(&direction, &tmp);
             for ((y, t), (a, b)) in result
                 .iter_mut()
@@ -306,7 +314,7 @@ impl Cg {
             }
             let next = dot_d(&residual, &residual);
             if next <= base * 1e-22 {
-                w.apply(&result, &mut tmp);
+                graph.apply(&result, &mut tmp);
                 for ((v, y), b) in tmp.iter_mut().zip(&result).zip(&rhs) {
                     *v = y - r * *v - b;
                 }

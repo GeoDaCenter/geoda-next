@@ -24,11 +24,21 @@ const specs={
     cols2regi:[true,false,true],max_iter:1,A1:'het',yend:['end'],q:['q','z']}},
   jointCombo:{model:'gmm_error',weights:'rook',options:{regimes:'g',regime_err_sep:false,constant_regi:'many',
     cols2regi:[true,true,true,true],max_iter:1,estimator:'het',add_wy:true,yend:[],q:[],slx_lags:1,hard_bound:false}},
+  sharedTSLS:{model:'tsls',weights:'none',options:{regimes:'g',constant_regi:'many',cols2regi:[true,false,false],sig2n_k:true,yend:['end'],q:['q','z']}},
+  sharedGM:{model:'gm_lag',weights:'rook',options:{regimes:'g',constant_regi:'many',cols2regi:[true,true],sig2n_k:false,robust:'white',yend:[],q:[],lag_q:true,w_lags:1}},
+  sharedSDM:{model:'sdm',weights:'rook',options:{regimes:'g',constant_regi:'many',cols2regi:[true,false,true,false],slx_lags:1,slx_vars:[true,true]}},
+  sharedSUR:{model:'sur',weights:'rook',options:{regimes:'g',iter:false,nonspat_diag:true,spat_diag:true,equations:[{y:'ne',x:['a','z'],yend:[],q:[]}]}},
+  errorSUR:{model:'sur_error_ml',weights:'rook',options:{vm:true,spat_diag:true,nonspat_diag:true,equations:[{y:'ne',x:['a','z'],yend:[],q:[]}]}},
+  step:{model:'gm_error_het',weights:'rook',options:{step1c:true,max_iter:1}},
   search:{model:'stge_kb',weights:'rook',options:{p_value:0.05,w_lags:2}}
 };
 for(const spec of Object.values(specs))Object.assign(spec,{y:'y',x:['a','b']});
 const keys=Object.keys(specs);
-const views=detachViews(attachViews('{}',Object.values(specs).map(s=>({kind:'regression',...saveRegression(s)})))).views;
+const views=[];
+for(let i=0;i<keys.length;i+=16){
+  const group=Object.values(specs).slice(i,i+16).map(s=>({kind:'regression',...saveRegression(s)}));
+  views.push(...detachViews(attachViews('{}',group)).views);
+}
 const file=path.join(dir,'study.json');
 fs.writeFileSync(file,JSON.stringify(specs));
 const native=JSON.parse(execFileSync('target/release/examples/study',[grid,file]));
