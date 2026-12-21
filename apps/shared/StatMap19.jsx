@@ -1,3 +1,4 @@
+import {LegendDock,useLegendClick} from './LegendDock.jsx';
 import {LegendOptions,legendLabel,ink} from './Map33.jsx';
 import {counts,variableClasses,types} from './classicMaps.cjs';
 import {WindowFrame} from './WindowFrame.jsx';
@@ -40,11 +41,13 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   const fill=id=>fixed(id)?legend[id].color:colors[id]||legend[id].color;
   const [editing,setEditing]=useState(null);
   const visual=tools?.appearance;
+  const click=useLegendClick(visual&&title);
+  const Dock=visual?LegendDock:React.Fragment;
   const legendTheme=visual&&{field:title,legend,method,breaks:style.breaks,
     mapStyle:{...visual,colors:legend.map((_,i)=>fill(i)),order}};
   const editLegend=(e,i)=>{
     if(!visual||fixed(i))return;
-    e.preventDefault();e.stopPropagation();setEditing(i);
+    e.preventDefault();e.stopPropagation();click.cancel();setEditing(i);
   };
   const drag=useRef(null);
   function swap(from,to){
@@ -83,8 +86,9 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
       })}
       {overlay}
     </svg>}
+    <Dock {...(visual?{title,configure:()=>{click.cancel();setEditing(0)}}:{})}>
     <div className="stat-legend" style={visual?{background:visual.background}:undefined} aria-label={title+' legend'}>
-      {order.map((i,j)=><div key={i} onContextMenu={e=>editLegend(e,i)}
+      {order.map((i,j)=><div key={i} onContextMenu={e=>editLegend(e,i)} onDoubleClick={e=>editLegend(e,i)}
         onKeyDown={e=>{if(e.key==='ContextMenu'||e.key==='F10'&&e.shiftKey)editLegend(e,i)}} {...(style.codes?moveCategory(drag,i,order,swap):{})}>
         {compare?<span style={{display:'block',width:14,height:14,borderRadius:3,background:fill(i)}}/>:
         <input type="color" aria-label={'Change color of '+legend[i].label}
@@ -94,7 +98,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
             paint({...colors,[i]:e.target.value})}/>}
         <button type="button" style={visual&&!n[i]?{background:'transparent',color:ink(visual.background)}:undefined} data-co-key={legend[i].key} data-bin={i} data-count={legend[i].count} data-active={n[i]}
           title={legend[i].label} disabled={!legend[i].count}
-          onClick={e=>links.onSelect(classes.flatMap((c,index)=>c===i?[index]:[]),e.shiftKey?'add':'replace')}>
+          onClick={e=>click.select(e,()=>links.onSelect(classes.flatMap((c,index)=>c===i?[index]:[]),e.shiftKey?'add':'replace'))}>
           <span>{style.unique||style.editCo||method==='unique'||method?.startsWith('custom:')?legend[i].label:
             legendLabel(legendTheme??{},legend[i].label,compact,visual)}</span><b>{n[i]?n[i]+'/':''}{legend[i].count}</b>
         </button>
@@ -102,6 +106,7 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
         <button disabled={j===order.length-1} aria-label="Move category down" onClick={()=>swap(i,order[j+1])}>↓</button></>}
       </div>)}
     </div>
+    </Dock>
   </WindowFrame>;
 }
 

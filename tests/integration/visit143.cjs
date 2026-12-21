@@ -41,7 +41,7 @@ async function grid(){
   if(cell().title!==raw)throw Error('Formatting changed the raw cell');
   return raw;
 }
-async function controls({toolbar,table,call,info}){
+async function controls({toolbar,source=toolbar,table,call,info}){
   const wait=async(f,label)=>{
     for(let i=0;i<360;i++){if(await f())return;await new Promise(r=>setTimeout(r,30))}
     throw Error('Timeout '+label);
@@ -52,8 +52,8 @@ async function controls({toolbar,table,call,info}){
   await wait(empty,'empty startup');
   if(!(await state()).samples.includes('Oaxaca'))throw Error('No samples');
   await toolbar(()=>document.querySelector('[data-tool=OPEN]').click());
-  await wait(()=>toolbar(()=>!!document.querySelector('[data-sample=Oaxaca]')),'Connect');
-  await toolbar(()=>document.querySelector('[data-sample=Oaxaca]').click());
+  await wait(()=>source(()=>!!document.querySelector('[data-sample=Oaxaca]')),'Connect');
+  await source(()=>document.querySelector('[data-sample=Oaxaca]').click());
   await wait(()=>toolbar(()=>!!document.querySelector('[data-tool=TABLE]:enabled')&&
     !!document.querySelector('[data-tool=OPEN]:disabled')),'active toolbar');
   if(!await toolbar(()=>document.querySelector('[data-tool=time]').disabled))throw Error('Time before grouping');

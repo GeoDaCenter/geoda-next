@@ -49,6 +49,10 @@ async function run(){
       dialog.showOpenDialog=async()=>({canceled:false,filePaths:[project]});
       Menu.getApplicationMenu().getMenuItemById('file-project').click();
     },
+    source(fn){
+      const w=require('./source-window.cjs').sourceWindow();
+      return w&&!w.webContents.isLoading()&&js(w,fn);
+    },
     toolbar:fn=>windowFor('index')&&js(windowFor('index'),fn),
     async table(fn){
       for(let i=0;i<250;i++){

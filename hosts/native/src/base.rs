@@ -352,6 +352,10 @@ impl Base {
     }
 
     pub(crate) fn text(&self, pix: &mut Pixmap, labels: Vec<(f32, f32, String)>, dpi: f32) {
+        self.text_color(pix, labels, dpi, [38,61,79]);
+    }
+
+    pub(crate) fn text_color(&self, pix: &mut Pixmap, labels: Vec<(f32, f32, String)>, dpi: f32, ink: [u32;3]) {
         for (x, y, name) in labels {
             let mut left = (x * dpi) as i32;
             for c in name.chars() {
@@ -366,7 +370,7 @@ impl Base {
                         }
                         let idx = ((v * width + u) * 4) as usize;
                         let t = a[j * m.width + i] as u32;
-                        for (ch, color) in [38, 61, 79].iter().enumerate() {
+                        for (ch, color) in ink.iter().enumerate() {
                             let z = &mut pix.data_mut()[idx + ch];
                             *z = ((*z as u32 * (255 - t) + color * t) / 255) as u8;
                         }

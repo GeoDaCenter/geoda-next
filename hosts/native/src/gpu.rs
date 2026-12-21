@@ -186,6 +186,7 @@ pub struct View {
     pub layer: bool,
     pub cursor: [f32; 2],
     pub brush: crate::brush::Brush,
+    pub legend: crate::map_legend::Legend,
     uniform: g::Buffer,
     resources: Option<g::BindGroup>,
     overlay: bool,
@@ -217,11 +218,17 @@ fn host_metal_layer(window: &Window) {
 // Projects store the map center in common dataset coordinates. Recompute
 // the per-window pan in logical pixels after resize, reload or device recovery.
 pub(crate) fn project_layout(data: &Data, kind: Kind, size: [f32; 2]) -> Layout {
+    window_layout(data, kind, size, &Default::default())
+}
+
+pub(crate) fn window_layout(data:&Data,kind:Kind,size:[f32;2],legend:&crate::map_legend::Legend)->Layout{
     let [cx, cy, zoom] = data.camera;
     let margin = Base::map_margin(kind, size, data);
     let top = crate::map_bar::height(kind);
-    let mut layout = data.layout(kind, [size[0], (size[1] - 2. * margin - top).max(1.)], [0., 0., zoom]);
+    let left=if top>0. {legend.inset(size[0])}else{0.};
+    let mut layout = data.layout(kind, [size[0]-left, (size[1] - 2. * margin - top).max(1.)], [0., 0., zoom]);
     layout.size = size;
+    layout.origin[0] += left;
     layout.origin[1] += margin+top;
     if kind.is_map() {
         layout.origin[0] += (0.5 - cx) * layout.scale[0];
@@ -292,10 +299,10 @@ impl View {
                 let _: () = objc2::msg_send![&*layer, setContentsScale: f64::from(dpi)];
             }
         }
-        self.layout = project_layout(
+        self.layout = window_layout(
             data,
             self.kind,
-            [size.width as f32 / dpi, size.height as f32 / dpi],
+            [size.width as f32 / dpi, size.height as f32 / dpi], &self.legend,
         );
         self.scene.apply(self.kind, &mut self.layout);
         let mut config = self
@@ -326,7 +333,7 @@ impl View {
     pub fn preview_pan(&mut self, gpu: &Gpu, data: &Data, base: &Base) {
         self.retained = None;
         self.stencil = None;
-        self.layout = project_layout(data, self.kind, self.layout.size);
+        self.layout = window_layout(data, self.kind, self.layout.size, &self.legend);
         self.scene.apply(self.kind, &mut self.layout);
         self.paint_layers(gpu, data, base);
     }
@@ -334,7 +341,7 @@ impl View {
     fn paint_layers(&mut self, gpu: &Gpu, data: &Data, base: &Base) {
         let dpi = self.window.scale_factor() as f32;
         let mut pix = base.scene_image(self.kind, self.layout, dpi, self.layer, data, &self.scene);
-        let upper = if self.kind.is_map() && self.kind.is_spatial() {
+        let mut upper = if self.kind.is_map() && self.kind.is_spatial() {
             base.legend(self.kind, self.layout, dpi, data)
         } else if self.kind == Kind::Map {
             crate::polygon::composite(&mut pix, data, self.layout, dpi)
@@ -343,6 +350,8 @@ impl View {
         };
         if crate::map_bar::height(self.kind)>0. {
             crate::map_bar::paint(&mut pix,dpi,data,base);
+            let layer=upper.get_or_insert_with(||tiny_skia::Pixmap::new(pix.width(),pix.height()).unwrap());
+            self.legend.paint(layer,dpi,data,base);
         }
         self.overlay = upper.is_some();
         let upload = |pix: &tiny_skia::Pixmap, label: &str| {
@@ -741,6 +750,7 @@ impl Gpu {
             content: 0,
             layer,
             brush: Default::default(),
+            legend: Default::default(),
             cursor: [0.; 2],
             layout,
         };
@@ -1327,8 +1337,11 @@ mod tests {
             d.camera = zoom_camera(d.camera, l, cursor, 42., d.camera_bounds());
             let zoomed = project_layout(&d, Kind::Map, size);
             for i in 0..2 {
-                let top=if i==1 {crate::map_bar::height(Kind::Map)}else{0.};
-                assert!((center[i] - (size[i]+top)*0.5).abs() < 1e-3);
+                let top = crate::map_bar::height(Kind::Map);
+                let left = if top > 0. {
+                    crate::map_legend::Legend::default().inset(size[0])
+                } else { 0. };
+                assert!((center[i] - (size[i] + [left, top][i]) * 0.5).abs() < 1e-3);
                 assert!((zoomed.point(anchor)[i] - cursor[i]).abs() < 1e-3);
                 assert!(zoomed.scale[i] > l.scale[i]);
             }

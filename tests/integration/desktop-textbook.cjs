@@ -1,6 +1,7 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const {Menu}=require('electron');
+const {sourceReady}=require('./source-window.cjs');
 module.exports=(number,visit)=>async function({getState,getTable,getToolbar,studies,until,evidence,errors,openFile}){
   const menu=Menu.getApplicationMenu();
   const out=process.env.GEODA_RESULTS;
@@ -25,8 +26,9 @@ module.exports=(number,visit)=>async function({getState,getTable,getToolbar,stud
         try{
           dialog.showOpenDialog=async()=>({canceled:false,filePaths:[path.join(out,name+'.gda')]});
           for(const selector of ['#OPEN','[data-source=File]','#connect-file']){
-            await until(()=>js(getToolbar(),s=>!!document.querySelector(s),selector),selector);
-            await js(getToolbar(),s=>document.querySelector(s).click(),selector);
+            const host=selector==='#OPEN'?getToolbar():await sourceReady(until);
+            await until(()=>js(host,s=>!!document.querySelector(s),selector),selector);
+            await js(host,s=>document.querySelector(s).click(),selector);
           }
           await until(()=>{
             if(errors.length)throw Error(JSON.stringify(errors));
@@ -101,8 +103,9 @@ module.exports=(number,visit)=>async function({getState,getTable,getToolbar,stud
       }
     },
     toolbar:(...args)=>js(getToolbar(),...args),
+    source:async(...args)=>js(await sourceReady(until),...args),
     async capture(name,source){
-      const frame=source==='toolbar'?getToolbar():study && !study.isDestroyed()?study:getTable();
+      const frame=source==='connect'?await sourceReady(until):source==='toolbar'?getToolbar():study && !study.isDestroyed()?study:getTable();
       await js(frame,()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)))));
       const image=await frame.webContents.capturePage();
       fs.writeFileSync(path.join(out,name+number+'.png'),image.resize({width:frame.getContentSize()[0]}).toPNG());

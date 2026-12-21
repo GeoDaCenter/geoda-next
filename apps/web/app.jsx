@@ -550,8 +550,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
     const [, , dx, dy] = latest.current.scene.extent;
     const scale = Math.min(
       ...maps.map((map) => {
-        const cell = map.parentElement;
-        return Math.min((cell.clientWidth - 34) / dx, (cell.clientHeight - 24) / dy);
+        return Math.min((map.clientWidth - 34) / dx, (map.clientHeight - 24) / dy);
       })
     );
     const fit = [Math.max(1, dx * scale), Math.max(1, dy * scale)];
@@ -1132,6 +1131,25 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
               <OnlineMap viewport={mapViewport} project={project} epoch={epoch} redraw={draw}/>
             </>}
             <div className={isMap(i) ? 'map-window' : 'chart-window'}>
+              {i === 0 && !mapDisabled && (
+                <Legend dock
+                  theme={theme}
+                  selected={data.legendCounts} onEdit={openCategories} onStyle={style=>editLayer(mapEdit(project,theme,style))}
+                  onSelect={async(index,rank) => {
+                    await command({
+                      op: 'legend',
+                      base: data.rev,
+                      field: theme.field,
+                      method: theme.method,
+                      k: theme.k,
+                      index,
+                    });
+                    if(rank!=null){
+                      window.dispatchEvent(new CustomEvent('geoda-selection',{detail:{type:'map-rank',epoch,field:theme.field,rank}}));
+                    }
+                  }}
+                />
+              )}
               <div
                 className={'plot ' + (isMap(i) ? 'map' : '')}
                 ref={(el) => (boxes.current[i] = el)}
@@ -1169,25 +1187,6 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
                 {(i === 1 || i === 2) && axes(i === 1 ? s[2] : 0, i === 1 ? s[3] : Math.max(...total), 'y')}
               </div>
             </div>
-            {i === 0 && !mapDisabled && (
-              <Legend
-                theme={theme}
-                selected={data.legendCounts} onEdit={openCategories} onStyle={style=>editLayer(mapEdit(project,theme,style))}
-                onSelect={async(index,rank) => {
-                  await command({
-                    op: 'legend',
-                    base: data.rev,
-                    field: theme.field,
-                    method: theme.method,
-                    k: theme.k,
-                    index,
-                  });
-                  if(rank!=null){
-                    window.dispatchEvent(new CustomEvent('geoda-selection',{detail:{type:'map-rank',epoch,field:theme.field,rank}}));
-                  }
-                }}
-              />
-            )}
             {i >= 4 && !mapDisabled && (
               <Legend
                 theme={{

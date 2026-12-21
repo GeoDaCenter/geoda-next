@@ -32,10 +32,6 @@ async function inspectToolbar() {
   await wait(()=>q('.close-workspace[open]'));
   q('[data-stay]').click();
   await wait(()=>!q('.close-workspace[open]'));
-  tools[0].click();
-  await wait(()=>q('#connect-source[open]'));
-  q('#connect-source [aria-label=Close]').click();
-  await wait(()=>!q('#connect-source'));
   tools[3].click();
   return {list,keys};
 }
@@ -87,7 +83,7 @@ async function checkMenus(h){
     ['file-new','New','Sample Data'],['file-recent','New From Recent','Recent']
   ]){
     await h.menuItem('File',id,label);
-    await h.toolbar(inspectEntry,tab);
+    await (h.source||h.toolbar)(inspectEntry,tab);
   }
   for(const [section,id,label,kind] of [
     ['Edit','edit-time','Time','timeEditor'],['Edit','edit-category','Category','categories'],
@@ -102,9 +98,10 @@ async function checkMenus(h){
 }
 async function visit31(h) {
   await h.checkFileDialogs();
-  await h.toolbar(async()=>{
+  const source=h.source||h.toolbar;
+  await h.toolbar(()=>document.querySelector('[data-tool=OPEN]').click());
+  await source(async()=>{
     const q=s=>document.querySelector(s);
-    q('[data-tool=OPEN]').click();
     for(let i=0;i<180&&!q('[data-sample=ChicagoCCA]');i++)await new Promise(r=>setTimeout(r,20));
     const dlg=q('#connect-source[open]');
     if(!dlg?.querySelector('#connect-file')||!q('[data-source=File][aria-pressed=true]')||
@@ -114,8 +111,8 @@ async function visit31(h) {
     if(innerWidth>850&&q('.co-library').getBoundingClientRect().left<=q('.co-source').getBoundingClientRect().left)
       throw Error('Library must be on the right');
   });
-  await h.capture('connect','toolbar');
-  await h.toolbar(()=>document.querySelector('[data-sample=ChicagoCCA]').click());
+  await h.capture('connect','connect');
+  await source(()=>document.querySelector('[data-sample=ChicagoCCA]').click());
   await h.sampleReady();
   await h.toolbarWidths?.(inspectIcons);
   const modern=await h.toolbar(inspectIcons,'modern');
@@ -128,6 +125,8 @@ async function visit31(h) {
     if(JSON.stringify(layout)!==JSON.stringify(modern))throw Error('Changing icons moved the tools');
   }
   await switchTo('classic');
+  await h.toolbar(()=>document.querySelector('[data-tool=OPEN]').click());
+  await source(inspectEntry,'Sample Data');
   const result={passed:true,...await h.toolbar(inspectToolbar),opened:[]};
   await h.capture('classic','toolbar');
   await switchTo('modern');

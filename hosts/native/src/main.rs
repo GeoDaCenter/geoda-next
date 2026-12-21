@@ -1,5 +1,6 @@
 mod base;
 mod map_bar;
+mod map_legend;
 mod brush;
 mod gpu;
 #[cfg(feature = "window-probe")]
@@ -686,6 +687,11 @@ impl ApplicationHandler<Event> for App {
         }
         match e {
             WindowEvent::RedrawRequested => {
+                let old_scale = v.layout.scale;
+                let moved = v.legend.dirty;
+                if moved {
+                    v.preview_pan(&self.gpu, &self.data, &self.base);
+                }
                 if let Some(camera) = v.brush.pan {
                     let saved = std::mem::replace(&mut self.data.camera, camera);
                     v.preview_pan(&self.gpu, &self.data, &self.base);
@@ -698,13 +704,16 @@ impl ApplicationHandler<Event> for App {
                     false,
                     false,
                 );
+                if moved && old_scale != v.layout.scale && self.data.basemap() {
+                    self.notify();
+                }
             }
             WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => {
                 v.configure(&self.gpu, &self.data, &self.base);
                 v.window.request_redraw();
                 if v.kind == Kind::Map && self.data.basemap() { self.notify(); }
             }
-            WindowEvent::Focused(false) => v.brush.space = false,
+            WindowEvent::Focused(false) => {v.brush.space = false;v.legend.dragging=None;},
             WindowEvent::KeyboardInput { event, .. }
                 if v.kind.is_map() && event.logical_key == Key::Named(NamedKey::Space) =>
             {
@@ -720,7 +729,15 @@ impl ApplicationHandler<Event> for App {
                 let p = position.to_logical::<f32>(v.window.scale_factor());
                 v.cursor = [p.x, p.y];
                 use geoda_plot_core::navigate33::MapTool;
-                v.window.set_cursor(if p.y<map_bar::height(v.kind) {
+                if v.legend.dragging.is_some() {
+                    v.legend.move_to(v.cursor,v.layout.size);
+                    v.window.set_cursor(winit::window::CursorIcon::Grabbing);
+                    v.window.request_redraw();
+                    return;
+                }
+                v.window.set_cursor(if v.legend.contains(v.cursor) {
+                    if v.legend.item(v.cursor).is_some(){winit::window::CursorIcon::Pointer}else{winit::window::CursorIcon::Grab}
+                } else if p.y<map_bar::height(v.kind) {
                     if map_bar::hit(v.cursor,&self.data).is_some() {winit::window::CursorIcon::Pointer}
                     else {winit::window::CursorIcon::Default}
                 } else if v.brush.pan.is_some() {
@@ -747,7 +764,16 @@ impl ApplicationHandler<Event> for App {
                 state,
                 ..
             } => {
+                if state == ElementState::Released && v.legend.dragging.take().is_some(){return}
                 if state == ElementState::Pressed {
+                    if v.legend.contains(v.cursor) {
+                        let index=v.legend.item(v.cursor);
+                        let double=v.legend.press(v.cursor);
+                        if double || index.is_some() {
+                            println!("GEODA_MAP_TOOL {}",json!({"epoch":self.epoch.to_string(),"id":if double{"legendOptions"}else{"legendClick"},"index":index}));
+                        }
+                        return;
+                    }
                     if v.cursor[1]<map_bar::height(v.kind) {
                         if let Some(id)=map_bar::hit(v.cursor,&self.data) {
                             println!("GEODA_MAP_TOOL {}",json!({"epoch":self.epoch.to_string(),"id":id}));
@@ -773,6 +799,10 @@ impl ApplicationHandler<Event> for App {
                 state: ElementState::Pressed,
                 ..
             } => {
+                if v.legend.contains(v.cursor) {
+                    println!("GEODA_MAP_TOOL {}",json!({"epoch":self.epoch.to_string(),"id":"legendOptions","index":v.legend.item(v.cursor)}));
+                    return;
+                }
                 self.selection_menu(i);
             }
             WindowEvent::MouseWheel { delta, .. } if v.kind.is_map() => {
@@ -781,6 +811,7 @@ impl ApplicationHandler<Event> for App {
                     MouseScrollDelta::LineDelta(_, y) => y * 10.,
                     MouseScrollDelta::PixelDelta(p) => p.y as f32,
                 };
+                if v.legend.contains(v.cursor){v.legend.scroll(dy);v.window.request_redraw();return}
                 if self.data.table.store.is_active() {
                     return;
                 }

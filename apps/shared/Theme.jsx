@@ -128,7 +128,10 @@ export function compactLegend(legend) {
   return compact;
 }
 
-export function Legend({ theme, onSelect, selected, onEdit, onStyle }) {
+import {LegendDock,useLegendClick} from './LegendDock.jsx';
+
+export function Legend({ theme, onSelect, selected, onEdit, onStyle, dock=false }) {
+  const click=useLegendClick(dock&&[theme?.field,theme?.method,theme?.k].join('/'));
   const [chosen,show]=useState(null),drag=useRef(null);
   useEffect(()=>{
     if(!onStyle)return;
@@ -155,7 +158,7 @@ export function Legend({ theme, onSelect, selected, onEdit, onStyle }) {
   const { legend, field } = theme;
   const definition=theme.profiles?.find(d=>'custom:'+d.title===theme.method);
   const compact = compactLegend(legend);
-  return (
+  const content=(
     <div className="gda-legend" role="list"
       style={style?{backgroundColor:style.background,color:ink(style.background),borderRadius:5}:undefined}
       data-map-field={field} data-map-boundary={!!style?.boundary} data-method={theme.method} data-k={theme.k} data-breaks={JSON.stringify(theme.breaks)} aria-label={field + ' legend, all observations'}>
@@ -197,9 +200,10 @@ export function Legend({ theme, onSelect, selected, onEdit, onStyle }) {
           (selected ? ' · ' + active + ' selected' : '') +
           (tied?' · '+tied+' tied at breaks. Right-click to inspect ranks in Table.':'');
         return (
-          <span role="listitem" className="gda-class" key={index}>
+          <span role="listitem" className="gda-class" key={index}
+            onDoubleClick={dock?e=>{e.stopPropagation();click.cancel();show(index)}:undefined}>
             <Tag
-              onContextMenu={onEdit?e=>{e.preventDefault();if(onStyle)show(index);else onEdit('edit');}:undefined}
+              onContextMenu={onEdit?e=>{e.preventDefault();if(onStyle){click.cancel();show(index)}else onEdit('edit');}:undefined}
               className="gda-class-content"
               data-legend-item=""
               {...(onStyle&&theme.method==='unique'?moveCategory(drag,index,order,swap):{})}
@@ -212,7 +216,7 @@ export function Legend({ theme, onSelect, selected, onEdit, onStyle }) {
                 type: 'button',
                 disabled: !count,
                 'aria-label': 'Select ' + title,
-                onClick: () => onSelect(index),
+                onClick: e => click.select(e,()=>onSelect(index)),
               } : {})}
             >
               <span className="gda-swatch" aria-hidden="true" style={{ backgroundColor: color,boxShadow:style?(style.outlines?'inset 0 0 0 1px '+style.outline:'none'):undefined }} />
@@ -229,4 +233,6 @@ export function Legend({ theme, onSelect, selected, onEdit, onStyle }) {
         edit={onEdit} inspect={onSelect?rank=>onSelect(chosen,rank):null} apply={onStyle} close={()=>show(null)}/>,document.body)}
     </div>
   );
+  return dock?<LegendDock title={definition?definition.title+' · '+field:field}
+    configure={()=>{click.cancel();show(0)}}>{content}</LegendDock>:content;
 }

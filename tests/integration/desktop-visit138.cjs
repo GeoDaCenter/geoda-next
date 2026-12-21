@@ -11,6 +11,11 @@ module.exports=async({studies,getToolbar,getTable,openFile,errors,getState,until
   }))}));
   const table=script=>getTable().webContents.executeJavaScript(script);
   const toolbar=script=>getToolbar().webContents.executeJavaScript(script);
+  async function browseProject(){
+    await toolbar("document.querySelector('#OPEN').click()");
+    const w=await require('./source-window.cjs').sourceReady(until);
+    await w.webContents.executeJavaScript("document.querySelector('#connect-file').click()");
+  }
   const check=async fn=>{
     if(errors.length)throw Error(JSON.stringify(errors));
     return fn();
@@ -87,9 +92,7 @@ module.exports=async({studies,getToolbar,getTable,openFile,errors,getState,until
       async function browse(name,rows){
         input=path.join(out,name+'.gda');
         const epoch=getState().epoch;
-        await toolbar("document.querySelector('#OPEN').click()");
-        await toolbar("document.querySelector('[data-source=File]').click()");
-        await toolbar("document.querySelector('#connect-file').click()");
+        await browseProject();
         await until(()=>check(async()=>getState().epoch!==epoch&&getState().rows===rows&&
           await table("document.querySelector('tbody')?.dataset.epoch")===getState().epoch),'open '+name);
       }
@@ -263,9 +266,7 @@ module.exports=async({studies,getToolbar,getTable,openFile,errors,getState,until
       assert(opts.filters[0].extensions.includes('gda'));
       return {canceled:false,filePaths:[isolated]};
     };
-    await toolbar("document.querySelector('#OPEN').click()");
-    await toolbar("document.querySelector('[data-source=File]').click()");
-    await toolbar("document.querySelector('#connect-file').click()");
+    await browseProject();
     await until(()=>check(async()=>getState().rows===125&&await ready('k24')),'restore project');
     await linked(true);
     const {project,selected}=getState();

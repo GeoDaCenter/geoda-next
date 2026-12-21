@@ -8,7 +8,7 @@
 
 |序号|按钮|旧版行为和依据|Next 两端本轮验证|差异或下一项检查|
 |---:|---|---|---|---|
-|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目|
+|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|源码，Save Project 与保存源数据分开|Guerry 创建两期时间组，工具栏 Save，核对 DuckDB 文件头，关闭后从 File → Open Project 读回 85 行和原时间组|Desktop 代选临时路径，Web 拦截下载 Blob 再交给文件输入。另存选中记录及源数据覆盖待核|
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示|
@@ -65,6 +65,7 @@
 |Load、切换、交集|旧版空列表下依赖矩阵的操作禁用|4 格网格用 POLY_ID 建 Queen，12 条连接。导入合成 Chain.gal，6 条连接。切回 Queen，看 Connectivity Map，选 Chain 取交集，邻居数为 1、2、2、1。未逐项复核 Union、Make Symmetric、mutual|
 |Remove|旧版源码 WeightsManFrame::OnRemoveBtn 只在有依赖窗口时确认，并尝试关闭依赖窗口|Next 总是先确认，取消保留矩阵。未实现旧版依赖窗口的批量关闭|
 |Map → Quantile Map → 4|实测旧版新开 Quantile: ppov_20，最后一组 142 条|Next 得到 141、144、143、142。主菜单创建独立地图，画布右键 Change Current Map Type → Equal Intervals Map → 3 只更新此窗口，计数 39、137、394|
+|主地图和独立专题图的图例|左侧纵排，色块与分类对应|拖动标题栏浮动，拖回左上角停靠。单击分类联动选择，双击标题或分类打开 Legend Options。位置仅在当前地图窗口保留。Web 浮动后也可点 ↤ 停靠。Desktop 主地图宽度小于 470 像素时在左上角覆盖显示，避免挤掉地图|
 |独立图例色块右键|旧版提供分类填色、描边、精度、科学记数、背景、复制|Next 在 Legend Options 中集中设置。SevenPoints 的 X 自然断点 3 类，设两位精度并修改第一类颜色，另一张无主题图保留 7 条。描边目前按整图设置，未核对系统剪贴板|
 |Save Categories|画布右键可保存分类|独立地图支持保存。自动化读回 1、1、1、2、2、3、3。缺失保留空值|
 |Rates-Calculated Map|实看 Raw Rate、Excess Risk、Empirical Bayes、Spatial Rate、Spatial Empirical Bayes。Raw Rate 用事件与基数两列，Quantile Map 默认 4 类|两端从菜单打开 Raw Rate，确认默认值后生成率图。另四项的记录如下|

@@ -72,8 +72,23 @@ export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, o
     const dlg=ref.current;
     dlg.showModal();
     (dlg.querySelector('input[type=search]')||dlg.querySelector('#connect-file'))?.focus();
-    return () => dlg.close();
+    const reset=()=>{dlg.style.margin='';dlg.style.left='';dlg.style.top=''};
+    window.addEventListener('resize',reset);
+    return () => {window.removeEventListener('resize',reset);dlg.close()};
   }, []);
+  function moveWindow(e){
+    if(e.button!==0||e.target.closest('button'))return;
+    const dlg=ref.current,bar=e.currentTarget,box=dlg.getBoundingClientRect();
+    const dx=e.clientX-box.left,dy=e.clientY-box.top;
+    if(e.isTrusted)bar.setPointerCapture(e.pointerId);
+    bar.onpointermove=event=>{
+      if(event.pointerId!==e.pointerId)return;
+      const x=Math.max(0,Math.min(event.clientX-dx,innerWidth-dlg.offsetWidth));
+      const y=Math.max(0,Math.min(event.clientY-dy,innerHeight-dlg.offsetHeight));
+      Object.assign(dlg.style,{margin:'0',top:y+'px',left:x+'px'});
+    };
+    bar.onpointercancel=bar.onpointerup=bar.onlostpointercapture=()=>{bar.onpointermove=null};
+  }
   function open(value) {
     onClose();
     if (value) onSample(value);
@@ -83,7 +98,7 @@ export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, o
     onCancel={onClose} onDrop={drop} onDragOver={e=>{e.preventDefault();drag(true);}}
     onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget))drag(false)}} data-drag={over}>
     <style>{css}</style>
-    <div className="co-title"><strong id="connect-title">Connect to Data Source</strong>
+    <div className="co-title" onPointerDown={moveWindow}><strong id="connect-title">Connect to Data Source</strong>
       <button aria-label="Close" onClick={onClose}>×</button></div>
     <div className="co-columns" data-single={collapsed||tab==='Textbook'}>
       <section className="co-source" aria-label="Input source">
@@ -167,7 +182,7 @@ const css = `
 #connect-source button:hover{background:#edf5f8}
 #connect-source :focus-visible{outline:2px solid #00857f;outline-offset:-2px}
 #connect-source .co-title,#connect-source .co-tabs,#connect-source .co-bottom,#connect-source .co-find{display:flex;align-items:center;gap:10px;padding:12px 20px}
-#connect-source .co-title{justify-content:space-between;padding-bottom:4px}
+#connect-source .co-title{cursor:move;user-select:none;touch-action:none;justify-content:space-between;padding-bottom:4px}
 #connect-source .co-title button{font-size:20px;padding:0 7px;border:0}
 #connect-source .co-tabs{padding-block:0;border-bottom:1px solid #d5dfe6}
 #connect-source .co-tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;padding:9px 5px}

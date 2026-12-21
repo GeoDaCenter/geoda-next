@@ -48,6 +48,7 @@ let emptyEpoch=0;
 let sampleRequest;
 const demoSession=link||process.argv.includes('--demo');
 function showEmpty(){
+  for(const kind of panels.keys())dismissPanel(kind);
   latest={empty:true,epoch:String(emptyEpoch),showLayers:true,rows:0,selected:0};
   studies.menu(true);
   win.webContents.send('stats',latest);
@@ -99,7 +100,7 @@ ipcMain.handle('copy-map-image',(event,bytes)=>{
   const view=studies.views.get(event.sender.id);
   const active=(localMaps.includes(view?.kind)||view?.output?.renderer==='lisa')&&view.epoch===latest?.epoch&&!view.win.isDestroyed()&&
     view.win.isFocused()&&event.senderFrame===event.sender.mainFrame;
-  if(!(active||fromToolbar(event)&&win.isFocused())||!(bytes instanceof Uint8Array)||bytes.length<33||bytes.length>96*1024*1024)
+  if(!(active||fromToolbar(event)&&win.isFocused()||fromPanel(event,'legend'))||!(bytes instanceof Uint8Array)||bytes.length<33||bytes.length>96*1024*1024)
     throw Error('Activate the map window to copy an image.');
   const png=Buffer.from(bytes.buffer,bytes.byteOffset,bytes.byteLength);
   if(png.readUInt32BE(0)!==0x89504e47||png.readUInt32BE(16)*png.readUInt32BE(20)>25000000)
@@ -272,21 +273,92 @@ function showTable() {
 }
 const saved = [],
   reports = [];
+// Each dialog owns its renderer and is tied to the originating project.
+const panels=new Map();
+function fromPanel(event,kind){
+  const host=panels.get(kind);
+  return !!host&&!closing&&!bench&&host.epoch===latest?.epoch&&!host.window.isDestroyed()&&
+    event.sender===host.window.webContents&&event.senderFrame===event.sender.mainFrame;
+}
+const fromSource=e=>fromToolbar(e)||fromPanel(e,'connect');
+function dismissPanel(kind){
+  const panel=panels.get(kind);
+  if(panel&&!panel.window.isDestroyed())panel.window.destroy();
+}
+function panel(kind,args={}){
+  if(closing||bench||!latest||!win||win.isDestroyed())return;
+  const previous=panels.get(kind);
+  if(previous&&kind!=='legend'){previous.window.focus();return}
+  if(previous)dismissPanel(kind);
+  const [title,w,h]={
+    connect:['Connect to Data Source',986,594],
+    csv:['Import Table',1000,568],
+    legend:['Legend Options',522,536]
+  }[kind];
+  const area=screen.getDisplayMatching(win.getBounds()).workArea;
+  const width=Math.min(w,area.width),height=Math.min(h,area.height);
+  const child=new BrowserWindow({
+    title,parent:win,show:false,autoHideMenuBar:true,fullscreenable:false,
+    x:area.x+Math.floor((area.width-width)/2),y:area.y+Math.floor((area.height-height)/2),
+    width,height,minWidth:Math.min(width,kind==='legend'?370:520),minHeight:Math.min(height,345),
+    webPreferences:{preload:path.join(__dirname,'dialog-preload.cjs'),sandbox:true,contextIsolation:true}
+  });
+  panels.set(kind,{window:child,epoch:latest.epoch,args});
+  child.on('page-title-updated',e=>e.preventDefault());
+  child.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+  child.webContents.on('will-navigate',e=>e.preventDefault());
+  child.once('ready-to-show',()=>{if(!child.isDestroyed())child.show()});
+  child.once('closed',()=>{
+    if(panels.get(kind)?.window!==child)return;
+    panels.delete(kind);
+    if(kind==='csv')pendingCsv=null;
+  });
+  child.loadFile(path.join(__dirname,'index.html'),{query:{dialog:kind}}).catch(error=>{
+    if(!child.isDestroyed()){child.destroy();dialog.showErrorBox(title,error.message)}
+  });
+}
+ipcMain.handle('dialog-init',event=>{
+  for(const [kind,p] of panels)if(fromPanel(event,kind))return {kind,epoch:p.epoch,...p.args};
+});
+ipcMain.on('dialog-close',event=>{
+  for(const kind of panels.keys())if(fromPanel(event,kind))dismissPanel(kind);
+});
+ipcMain.on('connect-window',(event,entry)=>{
+  if(fromToolbar(event)&&!loading&&!pendingCsv&&[true,'sample','recent','project'].includes(entry))panel('connect',{entry});
+});
+let legendTimer;
+function configureLegend(index){
+  clearTimeout(legendTimer);
+  const theme=latest?.theme;
+  if(!theme?.legend?.length)return;
+  panel('legend',{theme,index:Number.isInteger(index)&&theme.legend[index]?index:0,
+    layer:latest.project.layers.findIndex(l=>l.active)});
+}
+ipcMain.on('legend-action',(event,id,rank)=>{
+  if(!fromPanel(event,'legend'))return;
+  if(id==='inspect'){
+    const {index}=panels.get('legend').args;
+    const {field,method,k,legend}=latest.theme;
+    const span=legend[index]?.ranks;
+    if(!span||!Number.isInteger(rank)||rank<span.first||rank>span.last)return;
+    const {epoch,rev:base}=latest;
+    send({op:'legend',epoch,base,field,method,k,index});
+    tableTool({type:'map-rank',epoch,field,rank});
+  }
+  if(id==='categories')studies.open('categories','edit');
+  if(id==='saveImage')win.webContents.send('map-options','saveImage');
+});
 let spatialBounds;
 let pendingCsv;
 const {localSource,checkSource}=require('./recent101.cjs');
 const recent=require('../shared/recent101.cjs').recentFiles(require('node:crypto').randomUUID);
 let pendingRecent;
 ipcMain.handle('recent-file',async(event,epoch,action,id)=>{
-  const current=()=>fromToolbar(event)&&epoch===latest.epoch&&!loading&&!pendingCsv&&!pendingAnalysis&&!pendingEdit;
+  const current=()=>fromSource(event)&&epoch===latest.epoch&&!loading&&!pendingCsv&&!pendingAnalysis&&!pendingEdit;
   if(!current())throw Error('Workspace changed or busy.');
   return recent.act(action,id,async source=>{
     const file=await checkSource(source);
     if(!current())throw Error('Workspace changed or busy.');
-    if(spatialBounds&&(/\.(csv|tsv)$/i.test(file.name)||tabular65.extensions.test(file.name))){
-      win.setBounds(spatialBounds);
-      spatialBounds=null;
-    }
     try{await importFile(file.key,false,file);}
     catch{throw Error('Could not reopen the selected file. Choose it again from File.');}
   });
@@ -333,7 +405,7 @@ async function openSpatial(file, add = false, source) {
   }
 }
 ipcMain.handle('package45',async(event,epoch,bytes,layer)=>{
-  if(!fromToolbar(event)||epoch!==latest.epoch||loading||pendingCsv||pendingAnalysis||pendingEdit)
+  if(!fromSource(event)||epoch!==latest.epoch||loading||pendingCsv||pendingAnalysis||pendingEdit)
     throw Error('Dataset changed or busy.');
   if(!(bytes instanceof Uint8Array)||bytes.byteLength>64*1024*1024||
       !(layer===null||typeof layer==='string'))throw Error('Choose a GeoPackage up to 64 MiB.');
@@ -353,7 +425,7 @@ ipcMain.handle('package45',async(event,epoch,bytes,layer)=>{
 // renderer-selected paths are accepted here. Only parse as local GeoJSON.
 ipcMain.handle('web53',async(event,epoch,bytes,classic)=>{
   if(classic&&Buffer.byteLength(JSON.stringify(classic))>256*1024)throw Error('Project settings and weights exceed 256 KiB.');
-  if(!fromToolbar(event)||epoch!==latest.epoch||loading||pendingCsv||pendingAnalysis||pendingEdit)
+  if(!fromSource(event)||epoch!==latest.epoch||loading||pendingCsv||pendingAnalysis||pendingEdit)
     throw Error('Dataset changed or busy.');
   if(!(bytes instanceof Uint8Array)||!bytes.byteLength||bytes.byteLength>64*1024*1024)
     throw Error('Choose a GeoJSON file up to 64 MiB.');
@@ -433,9 +505,8 @@ async function previewCsv(file, add = false, source) {
         const bytes=await handle.readFile();
         const book=await sql.tableFile(file,bytes);
         if(closing)return;
-        pendingCsv={file,add,bounds:win.getBounds(),book,bytes,source};
-        win.setContentSize(win.getContentSize()[0],520);
-        win.webContents.send('csv',{name:path.basename(file),book});
+        pendingCsv={file,add,book,bytes,source};
+        panel('csv',{preview:{name:path.basename(file),book}});
       }finally{loading=false;}
       return;
     }
@@ -443,17 +514,16 @@ async function previewCsv(file, add = false, source) {
     const { bytesRead } = await handle.read(buffer);
     if (closing) return;
     const stamp=csv113.stamp(await handle.stat({bigint:true}));
-    pendingCsv = { file, add, bounds: win.getBounds(), source, stamp };
-    win.setContentSize(win.getContentSize()[0], 552);
-    win.webContents.send('csv', { name: path.basename(file), prefix:buffer.subarray(0,bytesRead),
-      truncated:info.size>bytesRead, adding:add });
+    pendingCsv = { file, add, source, stamp };
+    panel('csv',{preview:{name:path.basename(file),prefix:buffer.subarray(0,bytesRead),
+      truncated:info.size>bytesRead,adding:add}});
   } finally {
     await handle.close();
   }
 }
 ipcMain.handle('csv-sheet',async(event,sheet)=>{
   const pending=pendingCsv;
-  if(!fromToolbar(event)||!pending?.book||pending.busy||
+  if(!fromPanel(event,'csv')||!pending?.book||pending.busy||
       !pending.book.sheets.some(s=>s.name===sheet))
     throw Error('Choose a worksheet in the active file.');
   pending.busy=true;
@@ -466,10 +536,10 @@ ipcMain.handle('csv-sheet',async(event,sheet)=>{
   }finally{pending.busy=false;}
 });
 ipcMain.on('csv-confirm', async (event, options) => {
-  if (!fromToolbar(event) || !pendingCsv) return;
-  const { file, add, bounds, book, converted:csv, source, stamp } = pendingCsv;
-  pendingCsv = null;
-  win.setBounds(bounds);
+  if(!fromPanel(event,'csv')||!pendingCsv)return;
+  const {file,add,book,converted:csv,source,stamp}=pendingCsv;
+  pendingCsv=null;
+  dismissPanel('csv');
   if (!options) return;
   const { delimiter, x, y, id, epsg, missing = null, types={} } = options;
   if(!types||typeof types!=='object'||Array.isArray(types)||Object.keys(types).length>512||
@@ -499,7 +569,7 @@ ipcMain.on('csv-confirm', async (event, options) => {
   }
 });
 ipcMain.on('layer', (event, epoch, edit) => {
-  if (!fromToolbar(event) || loading || pendingCsv || epoch !== latest.epoch || !edit) return;
+  if (!(fromToolbar(event)||fromPanel(event,'legend')&&edit?.action==='mapstyle') || loading || pendingCsv || epoch !== latest.epoch || !edit) return;
   const { action, index, value } = edit;
   if (
     !Number.isInteger(index) ||
@@ -540,7 +610,8 @@ async function importFile(file,add=false,source){
   }else openFile(file,undefined,add,undefined,source);
 }
 ipcMain.on('open-drop', async (event,file,epoch)=>{
-  const current=()=>fromToolbar(event)&&epoch===latest.epoch&&!loading&&!pendingCsv&&!pendingAnalysis&&!pendingEdit;
+  if(!fromSource(event))return;
+  const current=()=>!closing&&epoch===latest?.epoch&&!loading&&!pendingCsv&&!pendingAnalysis&&!pendingEdit;
   if(!current()||typeof file!=='string'||!path.isAbsolute(file)||
     !fileTypes.extensions().includes(path.extname(file).slice(1).toLowerCase()))return;
   try{
@@ -624,7 +695,7 @@ ipcMain.on('theme', (event, epoch, settings) => {
   send({ op: 'theme', epoch, x, y, field, method, k });
 });
 ipcMain.on('action', async (event, action, epoch, base, fileType) => {
-  if (!fromToolbar(event) || pendingCsv) return;
+  if (!(fromToolbar(event)||action==='OPEN'&&fromPanel(event,'connect')) || pendingCsv) return;
   if(epoch!==latest?.epoch||latest.empty&&action!=='OPEN')return;
   if(action==='CLOSE')return closeProject();
   if (action === 'TABLE') return showTable();
@@ -671,7 +742,8 @@ function selectionMenu(context) {
     else if (id==='connectivity') studies.open('weights22','connectivity');
     else if (id==='heat30') studies.open(id);
     else if (id==='mapType') studies.open('categories',{method:'geoquantile',k:5});
-    else if (['overviewVariables','statusBar','outlineVisible','mapBoundary','baseOptions','legendOptions','saveImage','copyImage','neighbors','neighborColors'].includes(id)) {
+    else if(id==='legendOptions')configureLegend();
+    else if (['overviewVariables','statusBar','outlineVisible','mapBoundary','baseOptions','saveImage','copyImage','neighbors','neighborColors'].includes(id)) {
       win.focus();
       win.webContents.send('map-options',id);
     }
@@ -714,7 +786,7 @@ const studies = require('./studies.cjs')({
 });
 ipcMain.handle('practice-database',async(event,name,epoch)=>{
   const item=require('../shared/practice.json').find(([file])=>file===name);
-  if(!fromToolbar(event)||epoch!==latest.epoch||!item||!/\.(?:gpkg|gda)$/.test(name))throw Error('Unavailable classroom file');
+  if(!fromSource(event)||epoch!==latest.epoch||!item||!/\.(?:gpkg|gda)$/.test(name))throw Error('Unavailable classroom file');
   const bytes=await fs.promises.readFile(path.join(__dirname,'../../dist/practice',name));
   if(name.endsWith('.gpkg'))return bytes;
   const source=item[5];
@@ -723,13 +795,13 @@ ipcMain.handle('practice-database',async(event,name,epoch)=>{
   return {source,geo,bytes};
 });
 ipcMain.on('open-practice',async(event,name,epoch)=>{
-  if(!fromToolbar(event)||epoch!==latest?.epoch||loading||pendingCsv||pendingAnalysis||pendingEdit||
+  if(!fromSource(event)||epoch!==latest?.epoch||loading||pendingCsv||pendingAnalysis||pendingEdit||
     !require('../shared/practice.json').some(([file])=>file===name))return;
   try{await importFile(path.join(__dirname,'../../dist/practice',name));}
   catch(error){dialog.showErrorBox('Exercise data',error.message)}
 });
 ipcMain.on('open-sample', (event, name, epoch) => {
-  if (!fromToolbar(event) || epoch !== latest?.epoch || loading || pendingCsv || pendingAnalysis ||
+  if (!fromSource(event) || epoch !== latest?.epoch || loading || pendingCsv || pendingAnalysis ||
       typeof name !== 'string' || !Object.hasOwn(require('../shared/samples.json'), name)) return;
   openFile(path.resolve(__dirname, '../../assets/demo', name + '.geojson'));
 });
@@ -819,11 +891,21 @@ function startNative(empty){
     }
     if (line.startsWith('GEODA_MAP_REPLY '))return mapMcp?.reply(JSON.parse(line.slice('GEODA_MAP_REPLY '.length)));
     if (line.startsWith('GEODA_MAP_TOOL ')) {
-      const {id,epoch}=JSON.parse(line.slice('GEODA_MAP_TOOL '.length));
+      const {id,epoch,index}=JSON.parse(line.slice('GEODA_MAP_TOOL '.length));
       if(closing||loading||pendingCsv||epoch!==latest?.epoch)return;
       if(id==='add')return fileDialog('ADD');
       if(id==='invert')return send({op:'action',action:'INVERT',epoch,base:latest.rev});
-      if(['layers','baseOptions','legendOptions'].includes(id)){
+      if(id==='legendOptions')return configureLegend(index);
+      if(id==='legendClick'){
+        clearTimeout(legendTimer);
+        const {field,method,k}=latest.theme,base=latest.rev;
+        legendTimer=setTimeout(()=>{
+          if(!closing&&!loading&&epoch===latest?.epoch&&base===latest.rev&&latest.theme?.legend[index]?.count)
+            send({op:'legend',epoch,base,field,method,k,index});
+        },430);
+        return;
+      }
+      if(['layers','baseOptions'].includes(id)){
         win.focus();
         return win.webContents.send('map-options',id);
       }
@@ -928,6 +1010,11 @@ function startNative(empty){
       pendingRecent=null;
       loading = false;
       finishImport();
+    }
+    for(const [kind,p] of panels){
+      const old=p.args.theme;
+      if(p.epoch!==message.epoch||old&&(old.field!==message.theme?.field||old.method!==message.theme?.method||old.k!==message.theme?.k))
+        dismissPanel(kind);
     }
     latest = message;
     if(wasEmpty)studies.menu(false,demoSession&&!emptyEpoch);

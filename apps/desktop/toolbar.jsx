@@ -5,11 +5,11 @@ import { ClassicTools } from '../shared/ClassicTools.jsx';
 import { Spatial } from '../shared/Spatial.jsx';
 import React, { useLayoutEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ThemeControls, Legend, OverviewVariables } from '../shared/Theme.jsx';
+import { ThemeControls, Legend, OverviewVariables, compactLegend } from '../shared/Theme.jsx';
 import { CsvDialog } from '../shared/Csv.jsx';
 import { Layers } from '../shared/Layers.jsx';
 import open from '../../assets/icons/32x32/01.png';
-import {mapEdit} from '../shared/Map33.jsx';
+import {mapEdit,LegendOptions} from '../shared/Map33.jsx';
 import {MapImage33} from '../shared/MapImage33.jsx';
 import table from '../../assets/icons/32x32/04.png';
 import hist from '../../assets/icons/32x32/13.png';
@@ -24,23 +24,22 @@ function Toolbar() {
   const [analysis, setAnalysis] = useState(null);
   const [connect, setConnect] = useState(false);
   function showConnect(open) {
-    window.geo.expandSpatial(Boolean(open));
+    if(open&&open!=='information')return window.geo.connect(open);
+    if(open||connect)window.geo.expandSpatial(Boolean(open));
     setConnect(open);
   }
-  const [preview, setPreview] = useState(null);
   const [saving,setSaving]=useState(false);
   const [saved, setSaved] = useState(false);
   useLayoutEffect(() => {
     window.geo.onTiles(enableTiles);
     window.geo.onConnect(showConnect);
     window.geo.onSelection((next) => {
-      if(next.empty){setSaved(false);setPreview(null);showConnect(false)}
+      if(next.empty){setSaved(false);showConnect(false)}
       if (!next.hasAnalysis) setAnalysis(null);
       set(next);
     });
     window.geo.onAnalysis(setAnalysis);
     window.geo.onProgress(setProgress);
-    window.geo.onCsv(setPreview);
     let timeout;
     window.geo.onSaving(value=>{setSaving(value);if(value)setSaved(false)});
     window.geo.onSaved(() => {
@@ -53,13 +52,6 @@ function Toolbar() {
   useLayoutEffect(() => {
     if (s&&!s.empty) window.geo.committed(s.rev, s.selected);
   }, [s]);
-  if (preview) {
-    const close = (options) => {
-      setPreview(null);
-      window.geo.confirmCsv(options);
-    };
-    return <CsvDialog {...preview} onRead={window.geo.readSheet} onImport={close} onCancel={() => close(null)} />;
-  }
   const selection=[['UNDO','Undo',null],['INVERT','Invert',invert],['CLEAR','Clear',null]].map(([id,name,icon])=>
     <button key={id} id={id} title={name} aria-label={name} disabled={!s||s.bench||(id==='UNDO'&&!s.undo)}
       onClick={()=>window.geo.action(id,s.epoch,s.selectionRev)}>
@@ -67,9 +59,7 @@ function Toolbar() {
     </button>);
   return (
     <>
-      {connect==='information'?<ProjectInfo read={()=>window.geo.projectInfo(s.epoch)} close={()=>showConnect(false)}/>:connect && <Connect key={connect} entry={connect} onRecent={(op,id)=>window.geo.recent(s.epoch,op,id)} onPractice={name=>window.geo.practice(name,s.epoch)} onWeb={(bytes,classic)=>window.geo.webFile(s.epoch,bytes,classic)} onPackage={(bytes,layer)=>window.geo.packageFile(s.epoch,bytes,layer)} onClose={()=>showConnect(false)} onFiles={files=>window.geo.drop(files[0],s.epoch)}
-        onSample={name=>window.geo.sample(name,s.epoch)}
-        onFile={type=>window.geo.action('OPEN',s.epoch,s.selectionRev,type)} />}
+      {connect==='information'?<ProjectInfo read={()=>window.geo.projectInfo(s.epoch)} close={()=>showConnect(false)}/>:null}
       <header>
         <strong>GeoDa</strong>
         <small title={s?.name}>{s?.empty?'No project':s?.name ?? 'WebGPU'}</small>
@@ -154,4 +144,26 @@ function Toolbar() {
     </>
   );
 }
-createRoot(document.querySelector('main')).render(<Toolbar />);
+function DialogWindow({kind,epoch,entry,preview,theme,index,layer}){
+  const api=window.geo;
+  // Connect closes before invoking the selected source callback. Send that
+  // action before releasing the window that owns the IPC capability.
+  const close=()=>queueMicrotask(api.close);
+  if(kind==='csv')return <CsvDialog {...preview} onRead={api.readSheet} onImport={api.confirmCsv} onCancel={()=>api.confirmCsv(null)}/>;
+  if(kind==='legend'){
+    return <LegendOptions theme={theme} index={index} compact={compactLegend(theme.legend)}
+      edit={()=>api.legendAction('categories')} inspect={rank=>api.legendAction('inspect',rank)} close={close}
+      apply={style=>api.layer(epoch,{action:'mapstyle',index:layer,value:{field:theme.field,method:theme.method,k:theme.k,style}})}/>;
+  }
+  return <Connect entry={entry} onRecent={(op,id)=>api.recent(epoch,op,id)} onPractice={name=>api.practice(name,epoch)}
+    onWeb={(bytes,classic)=>api.webFile(epoch,bytes,classic)} onPackage={(bytes,layer)=>api.packageFile(epoch,bytes,layer)}
+    onClose={close} onFiles={files=>api.drop(files[0],epoch)}
+    onSample={name=>api.sample(name,epoch)} onFile={type=>api.file(epoch,type)}/>;
+}
+
+const root=createRoot(document.querySelector('main'));
+if(new URLSearchParams(location.search).has('dialog')){
+  document.body.classList.add('dialog-window');
+  window.addEventListener('geoda-map-options',e=>{if(e.detail==='saveImage')window.geo.legendAction('saveImage')});
+  window.geo.init().then(args=>args?root.render(<DialogWindow {...args}/>):window.geo.close());
+}else root.render(<Toolbar />);

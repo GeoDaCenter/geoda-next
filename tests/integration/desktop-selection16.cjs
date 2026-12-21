@@ -34,7 +34,8 @@ module.exports=async function desktop({features,check,js,getState,getTable,getTo
   const menu=Menu.getApplicationMenu();
   const table=menu.items.find(i=>i.label==='Table').submenu;
   const connect=require('./samples17.cjs').chooseSample17;
-  const toolbar=getToolbar().webContents;
+  await getToolbar().webContents.executeJavaScript('document.querySelector("#OPEN").click()');
+  const toolbar=(await require('./source-window.cjs').sourceReady(until)).webContents;
   const catalog=await toolbar.executeJavaScript('('+connect.toString()+')("Carjackings", false)');
   const image=await toolbar.capturePage();
   fs.writeFileSync(path.join(out,'connect17.png'),image.toPNG());
