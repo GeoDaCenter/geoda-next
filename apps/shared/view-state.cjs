@@ -10,8 +10,9 @@ const themes=require('./category18.json');
 const facets=require('./conditional.json');
 const localFields={lisa26:1,localBi:2,gearyMulti:-1};
 const localMaps=Object.keys(localFields);
-const counts={...Object.fromEntries(studies.map(k=>[k,-1])),regression:-1,neighborMatch:-1,bubble:-1,pcp:-1,'3d':3,matrix:-1,conditional:-1,SCATTER:2,HISTOGRAM:1,box:1,compare:2,movie:2,mapView:1,weights22:-1,kmeans:null,kmedians:null,ward:null,dbscan30:null,hdbscan30:null,heat30:null,...localFields};
-const styles=['','box15','box30','quartiles','geoquantile','sextiles','octiles','geoequal','geojenks','stddev','percentile'];
+const {coOptions}=require('./colocation.cjs');
+const counts={...Object.fromEntries(studies.map(k=>[k,-1])),regression:-1,neighborMatch:-1,bubble:-1,pcp:-1,'3d':3,matrix:-1,conditional:-1,SCATTER:2,HISTOGRAM:1,box:1,compare:2,colocation:-1,movie:2,mapView:1,weights22:-1,kmeans:null,kmedians:null,ward:null,dbscan30:null,hdbscan30:null,heat30:null,...localFields};
+const styles=['','unique','box15','box30','quartiles','geoquantile','sextiles','octiles','geoequal','geojenks','stddev','percentile'];
 // Restore only typed inputs to the local algorithms, never serialized
 // results, arbitrary model names, output field writes or executable actions.
 function analysisOptions(kind,fields,o){
@@ -285,6 +286,7 @@ function viewState(kind,fields,options={},rect){
   if(typeof kind!=='string'||!Object.hasOwn(counts,kind)||!Array.isArray(fields)||(counts[kind]>0&&fields.length!==counts[kind])||
      fields.some(f=>typeof f!=='string'||!f||f.length>1024)||!options||typeof options!=='object')return null;
   const view={kind,fields,options:counts[kind]===null?analysisOptions(kind,fields,options):{}};
+  if(kind==='colocation')view.options=coOptions(fields,options);
   if(kind==='movie'){
     const {frame=0,speed=3,cumulative=true,descending=false,loop=true,reverse=false,showSettings=true}=options;
     if(!Number.isSafeInteger(frame)||frame<0||!Number.isInteger(speed)||speed<1||speed>10||
@@ -336,7 +338,7 @@ function viewState(kind,fields,options={},rect){
     // The current session's permission to fetch tiles is deliberately absent.
   }
   if(kind==='mapView'&&options.colors){
-    view.options.colors=Object.fromEntries(Object.entries(options.colors).filter(([k,v])=>/^[0-9]$/.test(k)&&typeof v==='string'&&/^#[a-f0-9]{6}$/i.test(v)));
+    view.options.colors=Object.fromEntries(Object.entries(options.colors).filter(([k,v])=>/^(?:[0-9]|[1-5][0-9]|6[0-3])$/.test(k)&&typeof v==='string'&&/^#[a-f0-9]{6}$/i.test(v)));
   }
   if(kind==='compare'||kind==='mapView'){
     for(const k of ['style','secondary']){
@@ -403,7 +405,7 @@ function editViews(views,edit,project){
 // Allow restored plots to share a laptop display. Dialogs and analyses
 // keep their usual minimum width.
 function studyWidth(kind,normal){
-  if(kind==='mapView')return 360;
+  if(kind==='mapView'||kind==='colocation')return 360;
   return [...multiKinds,'conditional','matrix','HISTOGRAM','SCATTER','box'].includes(kind)?560:normal;
 }
 // Preserve intentional layering. Only resize rows that form a tiled grid.

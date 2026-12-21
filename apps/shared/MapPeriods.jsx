@@ -11,7 +11,7 @@ export function mapPeriods(fields,time,options,profiles=[]){
     const field=synced?group.fields[time.index]:source;
     const method=i&&options.secondary||options.style;
     const profile=profiles.find(p=>'custom:'+p.title===method);
-    const reference=!method?.startsWith('custom:')&&group?.fields.includes(options[referenceKey])?
+    const reference=method!=='unique'&&!method?.startsWith('custom:')&&group?.fields.includes(options[referenceKey])?
       options[referenceKey]:undefined;
     const label=group?group.name+' ('+time.labels[group.fields.indexOf(field)]+')':field;
     return {source,group,syncKey,referenceKey,synced,field,method,reference,profile,label};
@@ -30,7 +30,7 @@ export function MapPeriod({period,time,index,select,change}){
       if(!e.target.checked)select(field);
       change(syncKey,e.target.checked);
     }}/> Sync with Time Player</label>
-    {method.startsWith('custom:')?<small>Fixed custom breaks</small>:
+    {method==='unique'?<small>Categories from this period</small>:method.startsWith('custom:')?<small>Fixed custom breaks</small>:
       <label>Classification breaks
         <select aria-label={'Breaks for map '+(index+1)} value={reference||''} onChange={e=>change(referenceKey,e.target.value)}>
           <option value="">Recalculate each period</option>

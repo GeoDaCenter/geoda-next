@@ -74,7 +74,7 @@
 | 出处 | 验收边界 |
 | --- | --- |
 | [§5.2.1](https://lanselin.github.io/introbook_vol1/extremevaluemaps.html#percentile-map) 至 [§5.2.3](https://lanselin.github.io/introbook_vol1/extremevaluemaps.html#standarddeviationmap) | **自验** [book19](results/book19/book19.json) 检查百分位类别 2、16、74、74、16、2，标准差类别 8、18、61、78、15、4。箱形图倍数 1.5 时低、高端极值分别 6、1，倍数 3 时均为 0。 |
-| [§5.3.1](https://lanselin.github.io/introbook_vol1/mapcategoricalvars.html#uniquevalues) 至 [§5.3.2.2](https://lanselin.github.io/introbook_vol1/mapcategoricalvars.html#multiple-categories) | **教材与自验** [book36](results/book36/book36.json) 的 184 个市中有 32 个 Zika 阳性，两变量均为 1 的有 17 个，均为 0 的有 115 个，另 52 个不一致。 |
+| [§5.3.1](https://lanselin.github.io/introbook_vol1/mapcategoricalvars.html#uniquevalues) 至 [§5.3.2.2](https://lanselin.github.io/introbook_vol1/mapcategoricalvars.html#multiple-categories) | **教材与自验** [book36](results/book36/book36.json) 的 184 个市中有 32 个 Zika 阳性，两变量均为 1 的有 17 个，均为 0 的有 115 个，另 52 个不一致。[图 5.7](results/co-location/co-legend141.png) 的图例按 Others、0、1 排列。图 5.8 的两幅原变量地图各有 32、54 个阳性。Desktop MCP 和 WebMCP 逐行核对了仅突出编码 1 的结果并保存新列。 |
 | [§5.4.1](https://lanselin.github.io/introbook_vol1/cartogram.html#principle)、[§5.4.2](https://lanselin.github.io/introbook_vol1/cartogram.html#creating-a-cartogram) | **原版** [book60](results/book60/book60.json) 对照 C++ 的 100 和 200 次迭代，184 个圆的位置变化均可复算。图 5.10 的 Baixio（2301802）由图示推断，未当作作者明示的键。 |
 | [§5.5](https://lanselin.github.io/introbook_vol1/mapanimation.html) | **教材** [book19](results/book19/book19.json) 在图 5.11–5.12 的 `sanitation` 阈值 0.536 处累计选择 21 个区，并同步显示在 `infra`。**自验** 关闭累计只选 2301208。[Map Movie](results/movie-seek/movie-cutoff141.png) 的 `movieSeek` 用 Desktop MCP 与 WebMCP 验证直接阈值、降序、184 条全选及保留手动选区的跨层恢复。单元测试覆盖循环边界。**缺口** 尚未逐帧核对连续倒放和暂停后继续。 |
 

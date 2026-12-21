@@ -3,6 +3,7 @@ import React from 'react';
 // Vol I §6.2.1. Keep each marginal legend in its own units. Each cell owns
 // the exact intersection of the two classes supplied by the shared core.
 export const types73={
+  unique:'Unique Values Map',
   box15:'Box Map · 1.5',box30:'Box Map · 3.0',quartiles:'Quantile Map · 4',
   geoquantile:'Quantile Map · 5',sextiles:'Quantile Map · 6',octiles:'Quantile Map · 8',
   geoequal:'Equal Intervals · 5',geojenks:'Natural Breaks · 5',stddev:'Standard Deviation Map',percentile:'Percentile Map'

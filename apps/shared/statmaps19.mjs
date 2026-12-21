@@ -42,10 +42,9 @@ export function circleLayout({locations,radius}){
     radius:radius.map(v=>v*scale)};
 }
 
-export function matchLegend({counts,labels}){
-  const colors=['#a7d3e9','#185482','#23857f','#e0a834','#8a66bd','#bd5661'];
-  return labels.map((label,i)=>({label,count:counts[i],color:
-      label==='Mismatch'?'#dbe2e6':label==='No data'?'#767e8a':colors[i]||'hsl('+((i*137)%360)+' 52% 47%)'}));
+import {coLegend} from './colocation.cjs';
+export function matchLegend(data){
+  return coLegend(data).legend;
 }
 
 export function moveItem(order,id,step){

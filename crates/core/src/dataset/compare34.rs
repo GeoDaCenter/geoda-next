@@ -29,6 +29,8 @@ fn classify(
         _ => reference.as_str().ok_or("Choose a reference field")?,
     };
     let (k, method) = match style {
+        "unique" if reference.is_null() => (5, "unique"),
+        "unique" => return Err("Unique Values uses the displayed field's own codes".into()),
         s @ ("box15" | "box30" | "stddev" | "percentile") => (6, s),
         "quartiles" => (4, "geoquantile"),
         "sextiles" => (6, "geoquantile"),

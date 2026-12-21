@@ -10,6 +10,29 @@ import {checkedViews,editViews,viewFields,fitComparisonRow} from '../../apps/sha
 
 import {cutoffFrame,manualFrame,nextFrame} from '../../apps/shared/statmaps19.mjs';
 
+import {coLegend,schemes} from '../../apps/shared/colocation.cjs';
+
+test('Co-location schemes preserve codes, input constraints and hidden legend swatches',()=>{
+  assert.equal(Object.keys(schemes).length,18);
+  const data={labels:['0','1','3','Mismatch','No data'],counts:[0,17,2,164,1]};
+  const options={coScheme:'lisa',excludeCodes:[0]};
+  const {order,legend}=coLegend(data,options);
+  assert.deepEqual(order,[3,0,1,2,4]);
+  assert.equal(legend[1].hidden,false);
+  assert.equal(legend[0].hidden,true);
+  assert.equal(legend[2].label,'Low-High');
+  assert.equal(legend[2].color,'#9696ff');
+  assert.equal(legend[3].label,'Others');
+  assert.equal(legend[4].label,'No data');
+  for(let n=2;n<=10;n++)assert.equal(schemes['quantile'+n].colors.length,n+1);
+  const req={kind:'colocation',fields:['a','b'],...options};
+  for(const change of [{fields:['a','a']},{fields:['a']},{coScheme:'unknown'},{coColors:['red']},
+    {coOrder:['0','0']},{excludeCodes:[1,1]},{excludeCodes:[2.1]}])
+    assert.throws(()=>buildView({...req,...change},null,workspace));
+  assert.throws(()=>coLegend(data,{coOrder:['0','1']},true));
+  assert.deepEqual(buildView({fields:['b','c']},buildView(req,null,workspace),workspace).options.excludeCodes,[]);
+});
+
 test('Movie seek includes displayed ties, preserves zero and never serializes actions',()=>{
   const left={values:[.53600001,.536,.6,null]},order=[1,0,2];
   assert.equal(cutoffFrame({order,left},.536,false),2);
@@ -381,7 +404,8 @@ test('Reject inconsistent weights operations before any call to the layer',async
 test('Both transports expose the same guarded workspace schema',async()=>{
   const names=new Set(allTools.map(t=>t.name));
   assert.equal(names.size,allTools.length);
-  assert.equal(names.size,24);
+  assert.equal(names.size,25);
+  assert(names.has('geoda_colocation_save'));
   for(const suffix of ['analysis_rows','cluster_rows','weights','connectivity'])assert(names.has('geoda_'+suffix));
   assert(names.has('geoda_neighbor_match'));
   for(const t of workspaceTools){

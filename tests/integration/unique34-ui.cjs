@@ -53,9 +53,16 @@ async function driveUnique34(step){
   }else if(step==='match'){
     const rows=()=>all('.stat-legend [data-bin]');
     const order=()=>rows().map(b=>+b.dataset.count);
-    await wait(()=>order().join()==='115,17,52');
+    await wait(()=>q('[data-candidate][value="zika_d"]'));
+    if(rows().length||all('[data-candidate]:checked').length)throw Error('Expected empty co-location setup');
+    for(const name of ['zika_d','mic_d']){
+      const input=q('[data-candidate][value="'+name+'"]');
+      input.click();
+      await wait(()=>input.checked);
+    }
+    await wait(()=>order().join()==='52,115,17');
     const palette=all('.stat-legend input[type=color]').map(el=>el.value);
-    drag(rows()[1].parentElement,rows()[0].parentElement);
+    drag(rows()[2].parentElement,rows()[0].parentElement);
     await wait(()=>order().join()==='17,115,52');
     if(rows()[0].title!=='1'||all('.stat-legend input[type=color]').map(el=>el.value).join()!==palette.join())
       throw Error('Co-location color order changed');
@@ -80,4 +87,4 @@ async function visitUnique34(h){
   await h.close();
   return {passed:true,fields,zika,positive,match,common};
 }
-module.exports={visitUnique34};
+module.exports={visitUnique34,driveUnique34};

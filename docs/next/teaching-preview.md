@@ -8,6 +8,12 @@
 
 打开 `ItalyBanks-HDBSCAN.gda` 即可查看第一卷[图 20.18](https://lanselin.github.io/introbook_vol1/HDBSCAN.html#implementation-25)对应的七个簇。点图例的第 5 组可选中西西里岛的 19 家银行。在结果窗口的 **Options** 取消 **Classic GeoDa tie order** 可查看当前顺序的结果。这个选项控制等长边的处理，**GeoDa legacy scores** 单独控制末枝评分。
 
+## 共址地图和独立的唯一值地图
+
+打开 `Ceara-Co-location.gda` 可查看[第一卷图 5.8](https://lanselin.github.io/introbook_vol1/mapcategoricalvars.html) 的三幅独立地图。项目已选中两个指标同时为 1 的 17 个市。地图分别显示 `zika_d`、`mic_d` 和共址结果。
+
+从 **Map → Co-location Map** 新建时，点击两个或更多含义可比较的整数变量。再次点击可以取消。右键 **Set up Co-locations** 可切换 18 套图例，取消勾选的匹配项归入 **Others**。更换配色只改变标签和颜色。右键 **Open Unique Values Map** 可为某个输入字段单独开窗。**Save Categories** 将当前结果写入新列，缺失值留空。
+
 ## 主工具栏与 Map Movie
 
 工具栏沿用[教材图标顺序](https://lanselin.github.io/introbook_vol1/a-quick-tour-of-geoda.html)。窄屏会自动换行。缩放、底图和图层操作留在地图窗口。

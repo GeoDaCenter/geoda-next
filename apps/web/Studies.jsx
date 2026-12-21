@@ -221,7 +221,7 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
     window.addEventListener('geoda-map-options',launch);
     return ()=>window.removeEventListener('geoda-map-options',launch);
   },[disabled]);
-  function open(kind, facet) {
+  function open(kind, facet, savedView) {
     setMenu(null);
     if (Object.hasOwn(commands['Sample Data'], kind)) return onSample(kind);
     if(kind==='table-encode')return onEncode();
@@ -234,7 +234,7 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
       document.getElementById(kind)?.click();
       return;
     }
-    const item = { kind, facet, id: ++serial.current };
+    const item = { kind, facet, savedView, id: ++serial.current };
     update((prev) => [...prev, item]);
   }
   // Use the same command definitions as the main menus. The icon may
@@ -413,6 +413,10 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
             item={v}
             mapHost={{closed:Object.entries(v.outlets??v.savedView?.outlets??{}).filter(([,o])=>o?.closed).map(([role])=>role),
               publish:(role,model,reopen)=>publish(v,role,model,reopen)}}
+            openSource={field=>{
+              if(v.kind==='colocation'&&v.settings?.fields.includes(field))
+                open('mapView',undefined,{kind:'mapView',fields:[field],options:{style:'unique'}});
+            }}
             mapReady={()=>{v.ready=true}}
             state={state}
             query={query}

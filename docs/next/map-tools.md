@@ -82,6 +82,19 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 
 `totalRows` 是整列行数，`totalMatches` 是筛选后行数。多列合并时，任一列缺失即可命中 `missing`。若页面过大，可用 `search` 缩小行键范围并从第 0 页开始。预览失效时，停止合并已读页面，重新核对目标列。
 
+### 共址地图与原变量地图
+
+在 Ceará 上读取 `geoda_workspace_state`。用当前的 `epoch` 替换示例值，通过 `geoda_view_open` 打开图 5.7 的共址地图。
+
+```json
+{"epoch":"7","kind":"colocation","fields":["zika_d","mic_d"],"coScheme":"unique"}
+```
+
+- 选择 2 至 16 个不同的整数变量。比较前核对各列代码含义。用 `geoda_view_update` 传入 `excludeCodes:[0]`，让共同为 0 的位置与不匹配的位置一起归入 Others。空数组恢复全部类别。
+- `summary.matches` 给出筛选前的共同编码和计数。`summary.legend` 按显示顺序返回色块、标签、可见性和计数。改变顺序时，`coOrder` 应包含所有 `key`，包括隐藏项、Others 和存在时的 No data。可用 `coColors` 依次传入十六进制颜色。LISA 等预设仅为已有的编码提供标签和颜色。
+- `geoda_analysis_rows` 按源记录键分页返回分类代码。`geoda_colocation_save` 接受 `epoch`、`id`、新列名 `field`，返回新版本、列名、记录数和 Others 的编码。缺失值为 null。写入后重新读取窗口列表。
+- 用 `kind:"mapView"`、`style:"unique"` 和一个数值字段打开独立地图，每列支持至多 64 个非缺失值类别。自动创建共址地图、读取和保存其结果支持至多 1000 行。
+
 ### Map Movie
 
 `geoda_view_open` 和 `geoda_view_update` 都支持定位。先用 `geoda_workspace_state` 读取当前 `epoch` 和 `revision`，将示例中的版本替换为返回的值。

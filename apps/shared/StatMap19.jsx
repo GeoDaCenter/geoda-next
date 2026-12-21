@@ -6,7 +6,8 @@ import {useBrush} from './Brush.jsx';
 import {inside} from './rectangle.mjs';
 import {useWindowBase} from './WindowBase.jsx';
 import {Cartogram60} from './Cartogram60.jsx';
-import {cutoffFrame,displayValue,movieFrame,manualFrame,nextFrame,matchLegend} from './statmaps19.mjs';
+import {cutoffFrame,displayValue,movieFrame,manualFrame,nextFrame} from './statmaps19.mjs';
+import {coLegend,schemes} from './colocation.cjs';
 import {moveCategory,transpose} from './legend34.mjs';
 import {compactLegend} from './Theme.jsx';
 import maps from './statmaps19.json';
@@ -21,7 +22,8 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   const {locations,areas,radius}=layout;
   const {classes,legend}=style;
   const compact=compactLegend(legend);
-  const [order,reorder]=useState(()=>legend.map((_,i)=>i));
+  const [localOrder,reorder]=useState(()=>legend.map((_,i)=>i));
+  const order=style.coOrder?.filter(i=>!legend[i].hidden)??localOrder;
   const localColors=useState({});
   const [colors,paint]=sharedColors||localColors;
   const [hover,inspect]=useState(null);
@@ -37,7 +39,11 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   const drag=useRef(null);
   function swap(from,to){
     const next=transpose(order,legend.map((_,i)=>fill(i)),from,to);
-    if(next){reorder(next.order);if(style.codes)paint(next.colors)}
+    if(!next)return;
+    if(style.editCo){
+      const all=style.coOrder.map(id=>id===from?to:id===to?from:id);
+      style.editCo(all,next.colors);
+    }else reorder(next.order);
   }
   return <WindowFrame className="stat-panel" heading={title+(method?' · '+(types73[method]||method.slice(7)):'')}
     shortcuts={<>
@@ -66,11 +72,12 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
         <input type="color" aria-label={'Change color of '+legend[i].label}
           value={fill(i).startsWith('#')?fill(i):'#647189'} style={{background:fill(i)}}
           disabled={fixed(i)}
-          onChange={e=>paint({...colors,[i]:e.target.value})}/>}
-        <button type="button" data-bin={i} data-count={legend[i].count} data-active={n[i]}
+          onChange={e=>style.editCo?style.editCo(style.coOrder,legend.map((item,index)=>index===i?e.target.value:item.color)):
+            paint({...colors,[i]:e.target.value})}/>}
+        <button type="button" data-co-key={legend[i].key} data-bin={i} data-count={legend[i].count} data-active={n[i]}
           title={legend[i].label} disabled={!legend[i].count}
           onClick={e=>links.onSelect(classes.flatMap((c,index)=>c===i?[index]:[]),e.shiftKey?'add':'replace')}>
-          <span>{legend[i].label.replace(/[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?/g,compact)}</span><b>{n[i]?n[i]+'/':''}{legend[i].count}</b>
+          <span>{style.editCo||method==='unique'?legend[i].label:legend[i].label.replace(/[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?/g,compact)}</span><b>{n[i]?n[i]+'/':''}{legend[i].count}</b>
         </button>
         {!compare&&<><button disabled={!j} aria-label="Move category up" onClick={()=>swap(i,order[j-1])}>↑</button>
         <button disabled={j===order.length-1} aria-label="Move category down" onClick={()=>swap(i,order[j+1])}>↓</button></>}
@@ -172,20 +179,21 @@ function Movie({result,keys,links,fields,descending,selected,rev,opts,record,sho
   </div>;
 }
 
-function Tool({record,kind,state,owner,send,query,onClose,meta,outline}){
+function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outline}){
   const single=kind==='mapView',movie=kind==='movie',match=kind==='colocation',compare=kind==='compare';
   const columns=match?meta.integer:meta.fields;
   const [sources,choose]=useState(()=>{
-    if((compare||single||movie)&&state.savedView?.fields.every(f=>columns.includes(f)))return state.savedView.fields;
+    if(state.savedView?.fields.every(f=>columns.includes(f)))return state.savedView.fields;
     if(single)return [columns.includes(state.x)?state.x:columns[0]||''];
-    const initial=compare?['pop','popdens']:match?['zika_d','mic_d']:['sanitation','infra'];
-    if(match)return [...new Set([...initial.filter(f=>columns.includes(f)),...columns])].slice(0,2);
+    if(match)return [];
+    const initial=compare?['pop','popdens']:['sanitation','infra'];
     return initial.map((f,i)=>columns.includes(f)?f:columns[i]||columns[0]||'');
   });
   const opts=state.savedView?.options;
   const [choosing,setChoosing]=useState(single&&!state.savedView?.fields.every(f=>columns.includes(f)));
   const [colors,paint]=useState(opts?.colors||{});
-  const [showSettings,toggleSettings]=useState(opts?.showSettings??movie);
+  const [showSettings,toggleSettings]=useState(opts?.showSettings??(movie||match&&sources.length<2));
+  const [co,configureCo]=useState(()=>match?(opts||{coScheme:'unique',coOrder:[],coColors:[],excludeCodes:[]}):null);
   const [secondary,setSecond]=useState(opts?.secondary||''),[bars,showBars]=useState(opts?.bars??false);
   const [descending,desc]=useState(opts?.descending??false),[style,shade]=useState(opts?.style||(single?'geoquantile':'box15'));
   const time=single||compare?state.theme?.time:undefined;
@@ -205,6 +213,7 @@ function Tool({record,kind,state,owner,send,query,onClose,meta,outline}){
     choose(sources.map((v,j)=>j===i?field:v));
   }
   const settingsKey=JSON.stringify({model:'statmap',method:kind,x,options:{descending,style,
+    ...(match?{excludeCodes:co.excludeCodes}:{}),
     ...(compare&&secondary?{secondStyle:secondary}:{}),
     ...((compare||single)?{reference:mapsAtTime[0]?.reference,profile:mapsAtTime[0]?.profile,
       secondReference:mapsAtTime[1]?.reference,secondProfile:mapsAtTime[1]?.profile}:{})}});
@@ -219,8 +228,24 @@ function Tool({record,kind,state,owner,send,query,onClose,meta,outline}){
     if((compare||single&&backdrop.ready)&&!choosing&&data?.settings===settings)record?.(x,{...backdrop.options,secondary,bars,descending,style,colors,showSettings,
       sync:mapsAtTime[0].synced,syncSecond:mapsAtTime[1]?.synced,
       reference:mapsAtTime[0].reference,secondReference:mapsAtTime[1]?.reference},
-      {background:backdrop.summary,maps:(single?[data]:[data.left,data.right]).map(p=>({breaks:p.breaks,counts:p.legend.map(l=>l.count)}))});
+      {background:backdrop.summary,maps:(single?[data]:[data.left,data.right]).map((p,i)=>({breaks:p.breaks,counts:p.legend.map(l=>l.count),
+        ...((i&&secondary||style)==='unique'?{labels:p.legend.map(l=>l.label)}:{})}))});
   },[settings,data,bars,colors,choosing,periods,showSettings,backdrop.summary]);
+  const coloc=useMemo(()=>match&&data?.settings===settings?coLegend(data,co):null,[match,data,settings,co]);
+  useEffect(()=>{
+    if(!match)return;
+    if(!coloc){
+      record?.(null,null);
+      return;
+    }
+    const {order,legend}=coloc;
+    record?.(x,{...co,showSettings},{legend:order.map(i=>legend[i]),othersCode:data.mismatch,
+      matches:data.matches.map((count,i)=>({code:Number(data.labels[i]),count})),
+      outputs:meta.keys.length<=1000?{keys:meta.keys,values:data.codes}:undefined});
+  },[coloc,settings,showSettings,error]);
+  function editCo(order,colors){
+    configureCo({...co,coOrder:order.map(i=>coloc.legend[i].key),coColors:order.map(i=>colors[i])});
+  }
   const [output,rename]=useState('COLOC');
   const active=useRef(false);
   function emit(phase,slots=[],mode='replace'){
@@ -242,7 +267,8 @@ function Tool({record,kind,state,owner,send,query,onClose,meta,outline}){
       if(x.some(v=>!v)||match&&new Set(x).size!==x.length){fail('Select two or more distinct integer fields.');return;}
       try{
         const next=await live.current.query(settings);
-        if(!stale)display(movie||single||compare?{...next,settings}:next);
+        if(match&&!next.matches.length)throw Error('No common categories. Choose other variables.');
+        if(!stale)display({...next,settings});
       }catch(e){if(!stale)fail(e.message);}
     });
     return ()=>{stale=true;links.onCancel();};
@@ -257,8 +283,9 @@ function Tool({record,kind,state,owner,send,query,onClose,meta,outline}){
     catch(e){fail(e.message);}
     finally{wait(false);}
   }
-  const ramp=single&&data?data.legend.slice(0,data.breaks.length+1).map((l,i)=>colors[i]||l.color):[];
-  const panels=data?single?[data]:(movie||compare)?[data.left,data.right]:[{...data,legend:matchLegend(data)}]:[];
+  const ramp=single&&data&&data.breaks.length<10?data.legend.slice(0,data.breaks.length+1).map((l,i)=>colors[i]||l.color):[];
+  const panels=match?(coloc?[{...data,legend:coloc.legend,coOrder:coloc.order,editCo}]:[]):
+    data?(single?[data]:[data.left,data.right]):[];
   const compact=choosing||(!error&&!!data&&!showSettings);
   const sidebar=useRef(null);
   function edit(selector){
@@ -271,7 +298,14 @@ function Tool({record,kind,state,owner,send,query,onClose,meta,outline}){
     <button onClick={()=>edit('select,button')}>{movie?'Map Movie':compare?'Comparison':'Variables'}…</button>
     {single&&<button onClick={()=>edit('[aria-label="Map type"]')}>Change Current Map Type…</button>}
     {ramp.length>=2&&<button onClick={()=>edit('[data-edit-palette] button')}>Color and Palette…</button>}
-    {match&&<button onClick={()=>edit('#colocation-name')}>Save Categories…</button>}
+    {match&&<>
+      <button onClick={()=>edit('#co-scheme')}>Set up Co-locations…</button>
+      <button onClick={()=>edit('#colocation-name')}>Save Categories…</button>
+      {openSource&&<details>
+        <summary>Open Unique Values Map</summary>
+        {x.map(f=><button key={f} data-co-source={f} onClick={()=>openSource(f)}>{f}</button>)}
+      </details>}
+    </>}
     <hr/>
   </>};
   return <div className="stat-view" data-compact={compact} data-study={kind} data-count={selected.size} data-revision={state.rev}>
@@ -307,11 +341,42 @@ function Tool({record,kind,state,owner,send,query,onClose,meta,outline}){
         </div>}
         {compare&&<Compare34 result={data} onSelect={links.onSelect} {...{x,profiles,selected,style,shade,secondary,setSecond,bars,showBars}}/>}
         {match&&<>
-          <VariablePicker title="Integer Variables" columns={columns} fields={x} min={2} max={16}
-            onChange={next=>{display(null);choose(next)}}/>
-          <small>Matching codes keep their value. Mismatch is saved as {data?.mismatch??'a separate code'}. Missing values remain empty.</small>
+          <VariablePicker title="Select Variables" columns={columns} fields={x} min={2} max={16}
+            onChange={next=>{
+              display(null);
+              configureCo({...co,coOrder:[],coColors:[],excludeCodes:[]});
+              choose(next);
+            }}/>
+          <label>Color scheme<select id="co-scheme" value={co.coScheme}
+            onChange={e=>configureCo({...co,coScheme:e.target.value,coOrder:[],coColors:[]})}>
+            {Object.entries(schemes).map(([id,s])=><option key={id} value={id}>{s.title}</option>)}
+          </select></label>
+          {coloc&&<>
+            <div className="co-header"><b>Set up co-locations</b>
+              <button type="button" disabled={!co.excludeCodes.length&&!co.coOrder.length}
+                onClick={()=>configureCo({...co,coOrder:[],coColors:[],excludeCodes:[]})}>Reset</button>
+            </div>
+            <div className="co-list">
+              {data.matches.map((count,i)=>{
+                const item=coloc.legend[i],code=Number(item.key),checked=!item.hidden;
+                return <div className="co-row" key={code}>
+                  <label><input type="checkbox" data-co-code={code} checked={checked}
+                    disabled={checked&&data.matches.length-co.excludeCodes.length===1}
+                    onChange={()=>configureCo({...co,excludeCodes:checked?[...co.excludeCodes,code]:
+                      co.excludeCodes.filter(c=>c!==code)})}/>
+                    <span>{item.key===item.label?item.key:item.key+' · '+item.label}</span>
+                  </label>
+                  <small>{count}</small>
+                  <input type="color" aria-label={'Color for code '+code} value={item.color}
+                    onChange={e=>editCo(coloc.order,coloc.legend.map((v,j)=>i===j?e.target.value:v.color))}/>
+                </div>;
+              })}
+            </div>
+            <small>Unchecked matches and mismatches go to Others ({data.mismatch}). Missing values stay empty.</small>
+            {co.coScheme!=='unique'&&<small>This scheme labels existing codes. It does not run a new analysis.</small>}
+          </>}
           <label>Result variable<input id="colocation-name" value={output} onChange={e=>rename(e.target.value)}/></label>
-          <button className="primary" disabled={!data||!output.trim()} id="colocation-save" onClick={save}>Save Categories</button>
+          <button className="primary" disabled={!coloc||!output.trim()} id="colocation-save" onClick={save}>Save Categories</button>
         </>}
         {movie&&<><label>Order<select id="movie-order" value={descending?'desc':'asc'} onChange={e=>desc(e.target.value==='desc')}>
           <option value="asc">Ascending</option><option value="desc">Descending</option>
@@ -387,7 +452,7 @@ export const css=`
 .stat-legend button:disabled{opacity:.34}
 .stat-legend input[type=color]{height:16px;width:16px;flex:none;margin:0;border:0;border-radius:3px;cursor:pointer;padding:0}
 .stat-legend input[type=color]::-webkit-color-swatch-wrapper{opacity:0}
-.stat-view[data-study=mapView]{container:singlemap / inline-size;position:relative}
+.stat-view:is([data-study=mapView],[data-study=colocation]){container:singlemap / inline-size;position:relative}
 .stat-view[data-compact=true]{grid-template-columns:minmax(0,1fr)}
 .stat-view .stat-connect{position:absolute;bottom:0;left:0;max-width:100%;background:white;z-index:1}
 .stat-view:has(.stat-connect){padding-bottom:26px;box-sizing:border-box}
@@ -399,7 +464,25 @@ export const css=`
   .stat-view:has(.map-fields) aside{display:none}
   .stat-panel header{padding:8px}
 }
-.stat-view[data-study=mapView] .stat-legend>div:not(:hover,:focus-within) button[aria-label^="Move category"]{position:absolute;clip-path:inset(100%);pointer-events:none}
+.stat-view[data-study=colocation] .lisa-actions summary{cursor:pointer;padding:7px 10px}
+.stat-view[data-study=colocation] [data-co-source]{padding-left:24px}
+.stat-view[data-study=colocation][data-compact=false]{grid-template-columns:minmax(0,1fr) auto}
+@container singlemap (min-width:580px){
+  .stat-view[data-study=colocation] aside{box-sizing:border-box;width:clamp(254px,30cqw,315px)}
+}
+.stat-view[data-study=colocation] fieldset{gap:9px;margin-top:10px}
+.stat-view[data-study=colocation] .variable-picker{margin:0}
+.stat-view[data-study=colocation] .vp-list{max-height:clamp(110px,20vh,180px)}
+.co-header,.co-row,.co-row label{display:flex;align-items:center;gap:7px}
+.co-header{justify-content:space-between}
+.co-header button{font-size:11px;padding:3px 7px}
+.co-list{max-height:148px;overflow:auto;background:white;border:1px solid #ccd9e3;border-radius:6px}
+.co-row{padding:5px 8px;min-height:22px}
+.co-row+.co-row{border-top:1px solid #eef2f6}
+.co-row label{flex:1;cursor:pointer;overflow-wrap:anywhere}
+.stat-view .co-row input[type=color]{height:22px;width:26px;padding:0;border:0;margin:0;cursor:pointer;background:none}
+.co-row input:disabled{opacity:.8}
+.stat-view:is([data-study=mapView],[data-study=colocation]) .stat-legend>div:not(:hover,:focus-within) button[aria-label^="Move category"]{position:absolute;clip-path:inset(100%);pointer-events:none}
 @container singlemap (min-width: 900px) {
   .stat-panel{grid-template-columns:clamp(162px,21cqw,222px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
   .stat-panel header{grid-column:1/-1;border-bottom:1px solid #dae3eb}

@@ -54,6 +54,12 @@ module.exports = function studies({ send, sample, toolbar, state, click, newMap,
     });
   }
   const {describeWindow,recordWindow}=require('../shared/workspaceCommands.mjs');
+  ipcMain.on('co-source-map',(e,epoch,version,field)=>{
+    const v=find(e);
+    if(v?.kind!=='colocation'||v.epoch!==epoch||state()?.epoch!==epoch||
+       v.confirmed!==version||!v.settings?.fields.includes(field))return;
+    open('mapView',undefined,{kind:'mapView',fields:[field],options:{style:'unique'}});
+  });
   ipcMain.on('study-settings',(e,epoch,version,fields,options,summary)=>{
     const v=find(e);
     if(!v||v.epoch!==epoch||state()?.epoch!==epoch)return;

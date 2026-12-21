@@ -29,6 +29,14 @@ async function maps19(step){
     throw Error(step+' '+test+' '+document.body.innerText.slice(-220));
   }
   if(step==='save'){q('#colocation-save').click();return;}
+  if(step==='colocation'){
+    for(const name of ['zika_d','mic_d']){
+      const input=()=>q('[data-candidate][value="'+name+'"]');
+      await wait(input);
+      input().click();
+      await wait(()=>input().checked);
+    }
+  }
   await wait(()=>all('svg [data-slot]').length>=184);
   const fields=all('[data-stat-field],[data-variable]').sort((a,b)=>a.dataset.variable-b.dataset.variable).map(el=>el.value);
   if(step==='movie'){
@@ -64,7 +72,7 @@ async function maps19(step){
     await wait(()=>active().length===6);
     return {fields,moved,slots:active().map(c=>+c.dataset.slot)};
   }
-  const counts=all('[data-bin]').map(el=>+el.dataset.count);
+  const counts=all('[data-bin]').sort((a,b)=>a.dataset.bin-b.dataset.bin).map(el=>+el.dataset.count);
   q('[data-bin="1"]').click();
   await wait(()=>active().length===17);
   return {fields,counts,slots:active().map(c=>+c.dataset.slot)};

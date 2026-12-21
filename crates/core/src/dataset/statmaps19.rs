@@ -16,7 +16,7 @@ fn field(ds: &Dataset, name: &str) -> Result<Vec<f64>, String> {
         .ok_or_else(|| format!("Choose a numeric field: {name}"))
 }
 
-fn category(ds: &Dataset, fields: &[String]) -> Result<Value, String> {
+fn category(ds: &Dataset, fields: &[String], options: &Value) -> Result<Value, String> {
     if !(2..=16).contains(&fields.len())
         || fields
             .iter()
@@ -49,6 +49,21 @@ fn category(ds: &Dataset, fields: &[String]) -> Result<Value, String> {
         return Err("Choose categories with at most 64 distinct matches".into());
     }
     let levels: Vec<_> = levels.into_iter().collect();
+    // Retain the full code domain for the settings panel. Only enabled
+    // matches receive their own class, including when saved to the table.
+    let mut excluded = std::collections::BTreeSet::new();
+    if let Some(raw) = options.get("excludeCodes") {
+        for item in raw.as_array().ok_or("Expected an array of category codes")? {
+            let code = item.as_i64().ok_or("Expected an integer category")?;
+            if levels.binary_search(&code).is_err() || !excluded.insert(code) {
+                return Err("Choose distinct codes present among the co-locations".into());
+            }
+        }
+        if !excluded.is_empty() && excluded.len() == levels.len() {
+            return Err("Keep at least one co-location category".into());
+        }
+    }
+    let mut matches = vec![0usize; levels.len()];
     let mut mismatch = -1;
     while data.iter().flatten().any(|&v| v == mismatch as f64) {
         mismatch -= 1;
@@ -66,12 +81,15 @@ fn category(ds: &Dataset, fields: &[String]) -> Result<Value, String> {
             (levels.len() + 1, None)
         } else if data.iter().all(|v| v[i] == data[0][i]) {
             let value = data[0][i] as i64;
-            (
-                levels
-                    .binary_search(&value)
-                    .map_err(|_| "Invalid category")?,
-                Some(value),
-            )
+            let index = levels
+                .binary_search(&value)
+                .map_err(|_| "Invalid category")?;
+            matches[index] += 1;
+            if excluded.contains(&value) {
+                (levels.len(), Some(mismatch))
+            } else {
+                (index, Some(value))
+            }
         } else {
             (levels.len(), Some(mismatch))
         };
@@ -79,7 +97,8 @@ fn category(ds: &Dataset, fields: &[String]) -> Result<Value, String> {
         counts[index] += 1;
         values.push(value);
     }
-    Ok(json!({"labels":labels,"classes":slots,"counts":counts,"codes":values,"mismatch":mismatch}))
+    Ok(json!({"labels":labels,"classes":slots,"counts":counts,"codes":values,
+        "mismatch":mismatch,"matches":matches}))
 }
 
 fn classification(ds: &Dataset, name: &str, k: usize, method: &str) -> Result<Value, String> {
@@ -448,7 +467,7 @@ pub(crate) fn run(
         "outlines" => preview(ds, "centroid", &json!({"epsg":4326})),
         "mapView" => compare34::single(ds, fields, options),
         "compare" => compare34::compare(ds, fields, options),
-        "colocation" => category(ds, fields),
+        "colocation" => category(ds, fields, options),
         "movie" => movie(ds, fields, options["descending"].as_bool().unwrap_or(false)),
         "cartogram" => cartogram(ds, fields, options),
         "cart_color" if fields.len() == 1 => cart_color(ds, &fields[0], options),

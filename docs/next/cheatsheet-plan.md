@@ -14,7 +14,7 @@
 | 4 · 制图与探索 | 测试 138 在 Guerry 图层恢复散点矩阵、条件地图、气泡图、平行坐标图和 3D 散点图。测试 141 覆盖每张独立地图的配色、底图、固定分级和后台接口 | 核对多排窗口和多显示器之间的布局恢复 |
 | 5 · 空间统计与区域划分 | 单变量 Local Moran 增加图例颜色、状态栏、带图例 PNG、窗口恢复和 AI 分类读取。Oaxaca 对照第一卷图 16.2 | 先核对权重和孤立点，再验收 Moran、LISA、空间聚类、回归。比较随机种子、显著性、分类成员与导出字段 |
 
-Desktop 和 Web 使用同一组操作。[MCP 与 WebMCP](map-tools.md) 共用 24 个工具定义，覆盖工作区查询、图层切换、表格读写和类型转换、时间组、地图、独立窗口、邻居匹配、权重和分析结果。通过 `GEODA_LISA_MAP=flow`、`analyses` 或 `ratesNew` 分别运行 `npm run test:maps`，检查切层恢复、分析行键或独立率地图的联动。操作后读取实际字段、选区行键和分类计数。测试 141 检查失效窗口、过期版本和错误参数不会改动现有视图。通过 `npm run test:book -- --ui-occluded` 可连续执行计算与双端交互检查。此模式不测量可见窗口的帧率。
+Desktop 和 Web 使用同一组操作。[MCP 与 WebMCP](map-tools.md) 共用 25 个工具定义，覆盖工作区查询、图层切换、表格读写和类型转换、时间组、地图、独立窗口、邻居匹配、权重和分析结果。通过 `GEODA_LISA_MAP=flow`、`analyses` 或 `ratesNew` 分别运行 `npm run test:maps`，检查切层恢复、分析行键或独立率地图的联动。操作后读取实际字段、选区行键和分类计数。测试 141 检查失效窗口、过期版本和错误参数不会改动现有视图。通过 `npm run test:book -- --ui-occluded` 可连续执行计算与双端交互检查。此模式不测量可见窗口的帧率。
 
 在本地构建 Desktop、Web 和原生 study 示例后，从 [GeoDa 纽约样本](https://geodacenter.github.io/data-and-lab/nyc/) 解压 `nyc.geojson`，运行 `node tests/integration/nyc-projects.cjs /path/to/nyc.geojson`。检查会校验原始文件、比较 Rust 与 Wasm 数值、核对教材分类，最后在新的 `runs/nyc-*/examples` 中生成并回读 6 个 DuckDB 项目。项目包含数据，重新打开无需配对源文件。生成含这组示例的试用包可用 `npm run package:teaching -- --occluded --nyc-geojson /path/to/nyc.geojson`。
 
@@ -51,6 +51,10 @@ Desktop 和 Web 使用同一组操作。[MCP 与 WebMCP](map-tools.md) 共用 24
 [Web 重开桌面项目后的树状图和热图](results/preview-views/web-roundtrip.png)使用 125 行测试数据。项目恢复 9 个窗口，截图保留其中两个并排，展开树图，将热图透明度调到 0.65。测试在调整前检查了切割组数、分类显示、投影、带宽、颜色和选区。
 
 纽约示例使用 [GeoDa Data and Lab 的 NYC 样本](https://geodacenter.github.io/data-and-lab/nyc/)。条件地图的横向变量为 `forhis08`，纵向为 `hhsiz08`。按 1.5 倍四分位距为 `rent2008` 分级，各组数量是 3、4、15、19、8、6。独立地图的在线瓦片来自 OpenFreeMap、OpenMapTiles 和 OpenStreetMap 贡献者。
+
+### 第一卷 §5.3 共址地图
+
+对照 [图 5.6 的配置](https://lanselin.github.io/introbook_vol1/pics/pics04/04_21_colocation_dialog.png) 和 [图 5.7 的结果](https://lanselin.github.io/introbook_vol1/pics/pics04/04_22_colocation_map.png)。同一套 `npm run test:maps` 可用 `GEODA_LISA_MAP=coSetup` 核对新建、点击多选和拖动图例，用 `coLegend` 核对逐行结果和保存，用 `coSources` 核对三幅独立地图及选区联动。桌面截图包括[共址地图](results/co-location/co-legend141.png)和[原变量地图](results/co-location/co-source141.png)。
 
 ## 图标链接索引
 
