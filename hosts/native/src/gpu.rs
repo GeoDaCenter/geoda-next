@@ -226,11 +226,27 @@ pub(crate) fn window_layout(data:&Data,kind:Kind,size:[f32;2],legend:&crate::map
     let [cx, cy, zoom] = data.camera;
     let margin = Base::map_margin(kind, size, data);
     let top = crate::map_bar::height(kind);
-    let left=if top>0. {legend.inset(size[0])}else{0.};
-    let mut layout = data.layout(kind, [size[0]-left, (size[1] - 2. * margin - top).max(1.)], [0., 0., zoom]);
+    if top > 0. {
+        // Match the main Web map's 17px horizontal and 12px vertical padding.
+        // Only the initial fit uses the dock. The camera stays fixed during a drag.
+        let left = legend.inset(size[0]);
+        let [_, _, dx, dy] = data.extent;
+        let w = (size[0] - left - 34.).max(1.) as f64;
+        let h = (size[1] - top - 24.).max(1.) as f64;
+        let fit = (w / dx).min(h / dy);
+        let scale = [(fit * dx) as f32 * zoom, (fit * dy) as f32 * zoom];
+        return Layout {
+            size,
+            scale,
+            origin: [
+                (size[0] + left) * 0.5 - cx * scale[0],
+                (size[1] + top) * 0.5 - cy * scale[1],
+            ],
+        };
+    }
+    let mut layout = data.layout(kind, [size[0], (size[1] - 2. * margin).max(1.)], [0., 0., zoom]);
     layout.size = size;
-    layout.origin[0] += left;
-    layout.origin[1] += margin+top;
+    layout.origin[1] += margin;
     if kind.is_map() {
         layout.origin[0] += (0.5 - cx) * layout.scale[0];
         layout.origin[1] += (0.5 - cy) * layout.scale[1];
@@ -1058,6 +1074,11 @@ impl Gpu {
             if !bench && v.window.is_minimized() == Some(true) {
                 continue;
             }
+            // Refresh class counts once the brush settles. The basemap stays cached.
+            if v.legend_layer.is_some() && !data.table.store.is_active()
+                && v.legend.revision != data.table.store.revision() {
+                v.repaint_legend(self, data, base);
+            }
             let frame = match v.surface.get_current_texture() {
                 Ok(f) => f,
                 Err(g::SurfaceError::Outdated | g::SurfaceError::Lost) if !bench => {
@@ -1350,6 +1371,14 @@ mod tests {
             d.camera = [0.27, 0.68, 3.75];
             let l = project_layout(&d, Kind::Map, size);
             let center = l.point([d.camera[0], d.camera[1]]);
+            let top = crate::map_bar::height(Kind::Map);
+            if top > 0. {
+                let left = crate::map_legend::Legend::default().inset(size[0]);
+                let [w,h] = l.scale.map(|n| n/d.camera[2]);
+                let extra = [size[0]-left-w-34.,size[1]-top-h-24.];
+                assert!(extra.iter().all(|&d| d >= -0.001));
+                assert!(extra.iter().any(|d| d.abs() < 0.001));
+            }
             let anchor = [0.31, 0.66];
             let cursor = l.point(anchor);
             let scatter = project_layout(&d, Kind::Scatter, size);

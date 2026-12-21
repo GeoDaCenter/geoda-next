@@ -204,7 +204,10 @@ impl App {
                 x + a * (i % 2) + 20 * (i / 4),
                 y + 90 + b * ((i / 2) % 2) + 20 * (i / 4),
                 a - 6,
-                b - 38,
+                if i == 0 && map_bar::height(k) > 0. {
+                    // Keep the first map tall enough for the left legend, like the web panel.
+                    ((a - 6) * 78 / 100).min(h - 138).max(180)
+                } else { b - 38 },
             )
         };
         let attrs = Window::default_attributes()
@@ -739,7 +742,7 @@ impl ApplicationHandler<Event> for App {
                 v.window.set_cursor(if v.legend.contains(v.cursor) {
                     if v.legend.item(v.cursor).is_some(){winit::window::CursorIcon::Pointer}else{winit::window::CursorIcon::Grab}
                 } else if p.y<map_bar::height(v.kind) {
-                    if map_bar::hit(v.cursor,&self.data).is_some() {winit::window::CursorIcon::Pointer}
+                    if map_bar::hit(v.cursor,v.layout.size[0],&self.data).is_some() {winit::window::CursorIcon::Pointer}
                     else {winit::window::CursorIcon::Default}
                 } else if v.brush.pan.is_some() {
                     winit::window::CursorIcon::Grabbing
@@ -782,7 +785,7 @@ impl ApplicationHandler<Event> for App {
                         return;
                     }
                     if v.cursor[1]<map_bar::height(v.kind) {
-                        if let Some(id)=map_bar::hit(v.cursor,&self.data) {
+                        if let Some(id)=map_bar::hit(v.cursor,v.layout.size[0],&self.data) {
                             println!("GEODA_MAP_TOOL {}",json!({"epoch":self.epoch.to_string(),"id":id}));
                         }
                         return;
@@ -818,6 +821,7 @@ impl ApplicationHandler<Event> for App {
                     MouseScrollDelta::LineDelta(_, y) => y * 10.,
                     MouseScrollDelta::PixelDelta(p) => p.y as f32,
                 };
+                if v.cursor[1]<map_bar::height(v.kind) {return;}
                 if v.legend.contains(v.cursor){v.legend.scroll(dy);v.window.request_redraw();return}
                 if self.data.table.store.is_active() {
                     return;

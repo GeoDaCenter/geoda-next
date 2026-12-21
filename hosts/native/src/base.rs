@@ -355,33 +355,67 @@ impl Base {
         self.text_color(pix, labels, dpi, [38,61,79]);
     }
 
-    pub(crate) fn text_width(&self, label: &str, dpi: f32) -> f32 {
-        label.chars().map(|c| self.font.metrics(c, 11. * dpi).advance_width.round()).sum::<f32>() / dpi
+    fn face(&self, bold: bool) -> &Font {
+        static BOLD: std::sync::OnceLock<Option<Font>> = std::sync::OnceLock::new();
+        if !bold { return &self.font; }
+        BOLD.get_or_init(|| [
+            "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+            "C:/Windows/Fonts/arialbd.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+            "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf",
+        ].iter().find_map(|p| Font::from_bytes(fs::read(p).ok()?, Default::default()).ok()))
+        .as_ref().unwrap_or(&self.font)
+    }
+
+    pub(crate) fn measure(&self, label: &str, dpi: f32, size: f32, bold: bool) -> f32 {
+        let font = self.face(bold);
+        label.chars().map(|c| font.metrics(c, size * dpi).advance_width.round()).sum::<f32>() / dpi
+    }
+
+    pub(crate) fn fit_text(&self, label: &str, space: f32, dpi: f32, size: f32, bold: bool) -> String {
+        let font = self.face(bold);
+        let width = |c| font.metrics(c, size * dpi).advance_width.round();
+        let limit = space * dpi;
+        let mut used = 0.;
+        let mut end = 0;
+        for (i, c) in label.char_indices() {
+            used += width(c);
+            if used > limit {
+                return if limit < width('…') { String::new() } else { format!("{}…", &label[..end]) };
+            }
+            if used + width('…') <= limit { end = i + c.len_utf8(); }
+        }
+        label.to_owned()
     }
 
     pub(crate) fn text_color(&self, pix: &mut Pixmap, labels: Vec<(f32, f32, String)>, dpi: f32, ink: [u32;3]) {
         for (x, y, name) in labels {
-            let mut left = (x * dpi) as i32;
-            for c in name.chars() {
-                let (m, a) = self.font.rasterize(c, 11. * dpi);
-                for j in 0..m.height {
-                    for i in 0..m.width {
-                        let u = left + i as i32 + m.xmin;
-                        let v = (y * dpi) as i32 - m.height as i32 - m.ymin + j as i32;
-                        let width = pix.width() as i32;
-                        if u < 0 || v < 0 || u >= width || v >= pix.height() as i32 {
-                            continue;
-                        }
-                        let idx = ((v * width + u) * 4) as usize;
-                        let t = a[j * m.width + i] as u32;
-                        for (ch, color) in ink.iter().enumerate() {
-                            let z = &mut pix.data_mut()[idx + ch];
-                            *z = ((*z as u32 * (255 - t) + color * t) / 255) as u8;
-                        }
+            self.draw_label(pix, [x,y], &name, dpi, 11., false, ink);
+        }
+    }
+
+    pub(crate) fn draw_label(&self, pix: &mut Pixmap, [x,y]: [f32;2], name: &str,
+                             dpi: f32, size: f32, bold: bool, ink: [u32;3]) {
+        let mut left = (x * dpi) as i32;
+        for c in name.chars() {
+            let (m, a) = self.face(bold).rasterize(c, size * dpi);
+            for j in 0..m.height {
+                for i in 0..m.width {
+                    let u = left + i as i32 + m.xmin;
+                    let v = (y * dpi) as i32 - m.height as i32 - m.ymin + j as i32;
+                    let width = pix.width() as i32;
+                    if u < 0 || v < 0 || u >= width || v >= pix.height() as i32 {
+                        continue;
+                    }
+                    let idx = ((v * width + u) * 4) as usize;
+                    let t = a[j * m.width + i] as u32;
+                    for (ch, color) in ink.iter().enumerate() {
+                        let z = &mut pix.data_mut()[idx + ch];
+                        *z = ((*z as u32 * (255 - t) + color * t) / 255) as u8;
                     }
                 }
-                left += m.advance_width.round() as i32;
             }
+            left += m.advance_width.round() as i32;
         }
     }
 }

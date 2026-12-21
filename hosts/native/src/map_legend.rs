@@ -5,7 +5,7 @@ use tiny_skia::{Paint, Pixmap, Rect, Transform};
 
 const HEADER: f32 = 31.;
 const ROW: f32 = 24.;
-const TOP: f32 = 34.;
+const TOP: f32 = crate::map_bar::HEIGHT;
 type Point = [f32; 2];
 
 #[derive(Default)]
@@ -14,6 +14,7 @@ pub struct Legend {
     pub rect: [f32; 4],
     pub dragging: Option<Point>,
     pub dirty: bool,
+    pub revision: u64,
     start: usize,
     rows: usize,
     order: Vec<usize>,
@@ -29,10 +30,14 @@ impl Legend {
     }
     fn measure(&mut self, [w, h]: Point) -> (Point, Point) {
         let available = (h - TOP).max(1.);
-        self.rows = (((available - HEADER - 6.) / ROW).floor().max(1.) as usize).min(self.order.len());
+        self.rows =
+            (((available - HEADER - 6.) / ROW).floor().max(1.) as usize).min(self.order.len());
         self.start = self.start.min(self.order.len() - self.rows);
         let height = (HEADER + ROW * self.rows as f32 + 6.).min(available);
-        ([width(w), height], [(w - width(w)).max(0.), (available - height).max(0.)])
+        (
+            [width(w), height],
+            [(w - width(w)).max(0.), (available - height).max(0.)],
+        )
     }
     fn fit(&mut self, size: Point) {
         let ([width, height], [dx, dy]) = self.measure(size);
@@ -88,7 +93,10 @@ impl Legend {
         self.position = if x <= 16. && y <= 16. {
             None
         } else {
-            Some([(x / dx.max(1.)).clamp(0., 1.) as f64, (y / dy.max(1.)).clamp(0., 1.) as f64])
+            Some([
+                (x / dx.max(1.)).clamp(0., 1.) as f64,
+                (y / dy.max(1.)).clamp(0., 1.) as f64,
+            ])
         };
         self.fit(size);
         self.dirty = true;
@@ -102,6 +110,8 @@ impl Legend {
         if self.dragging.is_none() {
             self.position = data.legend_position;
         }
+        self.revision = data.table.store.revision();
+        let selected = data.theme.box_counts(data.table.store.bits());
         let theme = data.theme.metadata();
         let style = &theme["mapStyle"];
         let Some(entries) = theme["legend"].as_array() else {
@@ -126,45 +136,17 @@ impl Legend {
         let edge = if self.position.is_some() { 1. } else { 0. };
         rect(x, y, w, h, 0xd6e2eb);
         rect(x + edge, y + edge, w - 1. - edge, h - edge * 2., bg);
-        rect(x + edge, y + edge, w - 1. - edge, HEADER - 1. - edge, 0xf4f8fb);
+        rect(
+            x + edge,
+            y + edge,
+            w - 1. - edge,
+            HEADER - 1. - edge,
+            0xf4f8fb,
+        );
         rect(x, y + HEADER - 1., w, 1., 0xdce6ed);
         for j in 0..3 {
             rect(x + 10., y + 11. + j as f32 * 4., 11., 1., 0x55748b);
             rect(x + w - 16., y + 10. + j as f32 * 4., 2., 2., 0x55748b);
-        }
-        let mut rows = Vec::new();
-        for (j, &i) in self
-            .order
-            .iter()
-            .skip(self.start)
-            .take(self.rows)
-            .enumerate()
-        {
-            let Some(e) = entries.get(i) else { continue };
-            let top = y + HEADER + ROW * j as f32;
-            rect(
-                x + 10.,
-                top + 7.,
-                13.,
-                13.,
-                rgb(e["color"].as_str().unwrap_or("#aaaabb")),
-            );
-            let count = format!("({})", e["count"]);
-            let label = label(e["label"].as_str().unwrap_or(""), style, &data.theme.method);
-            let space = w - 38. - base.text_width(&format!(" {count}"), dpi);
-            let mut display = label.chars().take(64).collect::<String>();
-            if display.len() < label.len() || base.text_width(&display, dpi) > space {
-                let available = space - base.text_width("…", dpi);
-                while !display.is_empty() && base.text_width(&display, dpi) > available {
-                    display.pop();
-                }
-                display.push('…');
-            }
-            rows.push((
-                x + 30.,
-                top + 17.,
-                format!("{display} {count}"),
-            ));
         }
         if self.rows < entries.len() {
             let scale = (h - HEADER) / entries.len() as f32;
@@ -176,35 +158,150 @@ impl Legend {
                 0x7895ac,
             );
         }
-        base.text(
+        let title = base.fit_text(&data.theme.field, w - 54., dpi, 13., true);
+        base.draw_label(
             pix,
-            vec![
+            [x + 28., y + 20.],
+            &title,
+            dpi,
+            13.,
+            true,
+            [33, 69, 96],
+        );
+        for (j, &i) in self
+            .order
+            .iter()
+            .skip(self.start)
+            .take(self.rows)
+            .enumerate()
+        {
+            let Some(e) = entries.get(i) else { continue };
+            let top = y + HEADER + ROW * j as f32;
+            let n = selected
+                .as_ref()
+                .and_then(|counts| counts.get(i))
+                .copied()
+                .unwrap_or(0);
+            let total = number(e["count"].as_u64().unwrap_or(0));
+            let count = if n > 0 {
+                format!("({}/{total})", number(n as u64))
+            } else {
+                format!("({total})")
+            };
+            let label = label(e["label"].as_str().unwrap_or(""), style, &data.theme.method);
+            let tied = tied_count(e);
+            let ties = if tied > 0 {
+                format!("{tied} tied")
+            } else {
+                String::new()
+            };
+            let fill = rgb(e["color"].as_str().unwrap_or("#aaaabb"));
+            let contrast = light || n > 0;
+            if n > 0 {
+                crate::map_bar::rounded(
+                    pix,
+                    dpi,
+                    [x + 6., top + 2., w - 14., ROW - 3.],
+                    4.,
+                    0xffead8,
+                );
+            }
+            // Match the Web swatch, with a subtle inset border.
+            let border = if style["outlines"] == false {
+                fill
+            } else {
+                style["outline"].as_str().map(rgb).unwrap_or_else(|| {
+                    let mut darker = 0;
+                    for shift in [0, 8, 16] {
+                        darker |= ((((fill >> shift) & 255) * 9) / 10) << shift;
+                    }
+                    darker
+                })
+            };
+            crate::map_bar::rounded(pix, dpi, [x + 10., top + 6., 14., 14.], 3., border);
+            crate::map_bar::rounded(pix, dpi, [x + 11., top + 7., 12., 12.], 2., fill);
+            let available = w - 38.;
+            let width = |s| base.measure(s, dpi, 11., false);
+            let gap = if tied > 0 { 6. } else { 0. };
+            let details = width(&count) + gap + width(&ties);
+            let wrap = base.measure(&label, dpi, 12., false) + 5. + details > available;
+            let size = if wrap { 11. } else { 12. };
+            let shown = base.fit_text(&label, available, dpi, size, false);
+            let start = x + 29.;
+            let (cx, cy) = if wrap {
+                (start, top + 23.)
+            } else {
                 (
-                    x + 28.,
-                    y + 20.,
-                    short(&data.theme.field, ((w - 50.) / 7.) as usize),
-                ),
-            ],
-            dpi,
-        );
-        base.text_color(
-            pix,
-            rows,
-            dpi,
-            if light { [38, 61, 79] } else { [255, 255, 255] },
-        );
+                    start + base.measure(&shown, dpi, size, false) + 5.,
+                    top + 17.,
+                )
+            };
+            base.draw_label(
+                pix,
+                [start, if wrap { top + 11. } else { cy }],
+                &shown,
+                dpi,
+                size,
+                false,
+                if contrast {
+                    [47, 70, 96]
+                } else {
+                    [255, 255, 255]
+                },
+            );
+            let count = base.fit_text(&count, available, dpi, 11., false);
+            base.draw_label(
+                pix,
+                [cx, cy],
+                &count,
+                dpi,
+                11.,
+                false,
+                if contrast {
+                    [98, 116, 141]
+                } else {
+                    [223, 234, 247]
+                },
+            );
+            if tied > 0 {
+                let tx = cx + width(&count) + gap;
+                let text = base.fit_text(&ties, start + available - tx, dpi, 11., false);
+                base.draw_label(
+                    pix,
+                    [tx, cy],
+                    &text,
+                    dpi,
+                    11.,
+                    false,
+                    if contrast {
+                        [128, 85, 53]
+                    } else {
+                        [255, 211, 154]
+                    },
+                );
+            }
+        }
     }
 }
-fn short(s: &str, n: usize) -> String {
-    if s.chars().count() <= n {
-        s.into()
+
+// The rank spans are inclusive; a class can contain ties at both breaks.
+fn tied_count(entry: &serde_json::Value) -> u64 {
+    entry["ranks"]["ties"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|t| Some(t["last"].as_u64()?.checked_sub(t["first"].as_u64()?)? + 1))
+        .sum()
+}
+
+fn number(n: u64) -> String {
+    if n < 1000 {
+        n.to_string()
     } else {
-        format!(
-            "{}…",
-            s.chars().take(n.saturating_sub(1)).collect::<String>()
-        )
+        format!("{},{:03}", number(n / 1000), n % 1000)
     }
 }
+
 fn label(s: &str, style: &serde_json::Value, method: &str) -> String {
     let sci = style["scientific"].as_bool() == Some(true);
     if method == "unique" || method.starts_with("custom:") || (!sci && style["precision"].is_null())
@@ -235,16 +332,29 @@ fn label(s: &str, style: &serde_json::Value, method: &str) -> String {
     label
 }
 #[test]
+fn chicago_break_ties_match_web() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/demo");
+    let data = crate::model::load(&root.join("Carjackings.geojson")).unwrap();
+    let theme = data.theme.metadata();
+    let rows = theme["legend"].as_array().unwrap();
+    assert_eq!(
+        rows.iter().map(tied_count).collect::<Vec<_>>(),
+        [0, 0, 46, 12, 0]
+    );
+    assert_eq!(number(1412), "1,412");
+}
+
+#[test]
 fn legend_moves_and_preserves_class_ids() {
     let mut panel = Legend {
         order: vec![3, 1, 2, 0, 4, 5, 6],
         ..Default::default()
     };
-    panel.fit([800., 190.]);
-    assert_eq!(panel.item([30., 80.]), Some(3));
+    panel.fit([800., 224.]);
+    assert_eq!(panel.item([30., TOP + HEADER + 10.]), Some(3));
     panel.scroll(-1.);
-    assert_eq!(panel.item([30., 80.]), Some(1));
-    assert!(!panel.press([20., 50.]));
+    assert_eq!(panel.item([30., TOP + HEADER + 10.]), Some(1));
+    assert!(!panel.press([20., TOP + 16.]));
     panel.move_to([900., 800.], [800., 450.]);
     assert_eq!(panel.inset(800.), 176.);
     assert_eq!(panel.position, Some([1., 1.]));
@@ -252,12 +362,12 @@ fn legend_moves_and_preserves_class_ids() {
     assert!(panel.contains([599., 359.]));
     panel.fit([800., 450.]);
     assert!(panel.contains([780., 430.]));
-    panel.move_to([20., 50.], [800., 450.]);
+    panel.move_to([20., TOP + 16.], [800., 450.]);
     assert_eq!(panel.inset(800.), 176.);
     assert_eq!(panel.position, None);
     panel.dragging = None;
-    assert!(!panel.press([30., 80.]));
-    assert!(panel.press([30., 80.]));
+    assert!(!panel.press([30., TOP + HEADER + 10.]));
+    assert!(panel.press([30., TOP + HEADER + 10.]));
     assert_eq!(
         label(
             "≤ 2.691",

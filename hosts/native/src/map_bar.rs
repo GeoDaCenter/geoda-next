@@ -3,7 +3,9 @@ use crate::model::{Data, Kind};
 use std::sync::OnceLock;
 use tiny_skia::{Paint, Pixmap, PixmapPaint, Rect, Transform};
 
-const TOOLS: [&str; 11] = [
+pub const HEIGHT: f32 = 68.;
+const TITLE: f32 = 34.;
+const TOOLS: [&str; 12] = [
     "select",
     "invert",
     "add",
@@ -15,22 +17,43 @@ const TOOLS: [&str; 11] = [
     "baseOptions",
     "refresh",
     "legendOptions",
+    "layers",
 ];
-const START: f32 = 5.;
-const STEP: f32 = 30.;
+
+// Four tool groups, followed by a color ramp and the labeled layer controls.
+fn slot(i: usize, width: f32) -> [f32; 2] {
+    let compact = width < 452.;
+    let step = if compact {
+        ((width - 66.) / 11.).min(30.)
+    } else {
+        29.
+    };
+    let gap = if compact { 0. } else { 8. };
+    let x = 6. + step * i as f32 + gap * (i / 4) as f32;
+    match i {
+        11 => [x + gap, if compact { 54. } else { 96. }],
+        10 if !compact => [x, 34.],
+        _ => [x, step - 1.],
+    }
+}
+
 pub fn height(kind: Kind) -> f32 {
     static ENABLED: OnceLock<bool> = OnceLock::new();
     if kind == Kind::Map && *ENABLED.get_or_init(|| crate::enabled("GEODA_MAP_BAR")) {
-        34.
+        HEIGHT
     } else {
         0.
     }
 }
-pub fn hit([x, y]: [f32; 2], data: &Data) -> Option<&'static str> {
-    if !(0.0..34.).contains(&y) || x < START {
+pub fn hit([x, y]: [f32; 2], width: f32, data: &Data) -> Option<&'static str> {
+    if !(TITLE..HEIGHT).contains(&y) {
         return None;
     }
-    let id = *TOOLS.get(((x - START) / STEP) as usize)?;
+    let index = (0..TOOLS.len()).find(|&i| {
+        let [left, w] = slot(i, width);
+        (left..left + w).contains(&x)
+    })?;
+    let id = TOOLS[index];
     let blocked = match id {
         "zoomIn" | "zoomOut" | "pan" => !data.map_selectable(),
         "baseOptions" | "fit" | "refresh" => !data
@@ -41,6 +64,29 @@ pub fn hit([x, y]: [f32; 2], data: &Data) -> Option<&'static str> {
         _ => false,
     };
     (!blocked).then_some(id)
+}
+
+pub(crate) fn rounded(pix: &mut Pixmap, dpi: f32, [x, y, w, h]: [f32; 4], r: f32, rgb: u32) {
+    let mut path = tiny_skia::PathBuilder::new();
+    path.move_to(x + r, y);
+    path.line_to(x + w - r, y);
+    path.quad_to(x + w, y, x + w, y + r);
+    path.line_to(x + w, y + h - r);
+    path.quad_to(x + w, y + h, x + w - r, y + h);
+    path.line_to(x + r, y + h);
+    path.quad_to(x, y + h, x, y + h - r);
+    path.line_to(x, y + r);
+    path.quad_to(x, y, x + r, y);
+    path.close();
+    let mut paint = Paint::default();
+    paint.set_color_rgba8((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8, 255);
+    pix.fill_path(
+        &path.finish().unwrap(),
+        &paint,
+        tiny_skia::FillRule::Winding,
+        Transform::from_scale(dpi, dpi),
+        None,
+    );
 }
 
 pub fn paint(pix: &mut Pixmap, dpi: f32, data: &Data, base: &crate::Base) {
@@ -61,19 +107,53 @@ pub fn paint(pix: &mut Pixmap, dpi: f32, data: &Data, base: &crate::Base) {
         );
     };
     let width = pix.width() as f32 / dpi;
-    rect(pix, 0., 0., width, 34., [248, 250, 252]);
-    rect(pix, 0., 33., width, 1., [205, 218, 228]);
+    rect(pix, 0., 0., width, HEIGHT, [248, 250, 252]);
+    rect(pix, 0., 0., width, TITLE - 1., [255, 255, 255]);
+    rect(pix, 0., TITLE - 1., width, 1., [220, 230, 238]);
+    rect(pix, 0., HEIGHT - 1., width, 1., [205, 218, 228]);
+    base.draw_label(pix, [14., 22.], "Map", dpi, 14., true, [30, 67, 97]);
+    let field = base.fit_text(&data.theme.field, width - 84., dpi, 12., true);
+    let field_x = width - 14. - base.measure(&field, dpi, 12., true);
+    base.draw_label(pix, [field_x, 21.], &field, dpi, 12., true, [85, 114, 139]);
+    let [left, button] = slot(11, width);
+    rounded(pix, dpi, [left, TITLE + 3., button, 27.], 5., 0xb8cdda);
+    rounded(
+        pix,
+        dpi,
+        [left + 1., TITLE + 4., button - 2., 25.],
+        4.,
+        0xffffff,
+    );
+    let label = if button < 90. {
+        "Layers"
+    } else {
+        "Layers & style"
+    };
+    let x = left + (button - base.measure(label, dpi, 12., true)) / 2.;
+    base.draw_label(pix, [x, TITLE + 21.], label, dpi, 12., true, [0, 108, 103]);
+    if width >= 452. {
+        for i in [4, 8] {
+            rect(
+                pix,
+                slot(i, width)[0] - 5.,
+                TITLE + 7.,
+                1.,
+                20.,
+                [178, 196, 207],
+            );
+        }
+    }
     let current = serde_json::to_value(data.map_tool).unwrap();
     for (i, icon) in icons.iter().enumerate() {
-        let x = START + STEP * i as f32;
-        let opacity = if hit([x, 16.], data).is_some() {
+        let [x, w] = slot(i, width);
+        let opacity = if hit([x, TITLE + 16.], width, data).is_some() {
             1.
         } else {
             0.35
         };
         if current == TOOLS[i] || (TOOLS[i] == "baseOptions" && data.basemap()) {
-            rect(pix, x + 1., 3., 28., 27., [212, 239, 235]);
-            rect(pix, x + 1., 30., 28., 2., [0, 119, 113]);
+            rounded(pix, dpi, [x, TITLE + 3., w, 27.], 5., 0x648f91);
+            rounded(pix, dpi, [x + 1., TITLE + 4., w - 2., 25.], 4., 0xd9f1ed);
         }
         let scale = dpi * 22. / icon.width() as f32;
         pix.draw_pixmap(
@@ -85,13 +165,21 @@ pub fn paint(pix: &mut Pixmap, dpi: f32, data: &Data, base: &crate::Base) {
                 opacity,
                 ..Default::default()
             },
-            Transform::from_row(scale, 0., 0., scale, (x + 4.) * dpi, 5. * dpi),
+            Transform::from_row(
+                scale,
+                0.,
+                0.,
+                scale,
+                (x + (w - 22.) / 2.) * dpi,
+                (TITLE + 6.) * dpi,
+            ),
             None,
         );
     }
     let colors = data.theme.metadata();
     if let Some(entries) = colors["legend"].as_array() {
-        let step = 24. / entries.len().clamp(1, 8) as f32;
+        let [ramp, span] = slot(10, width);
+        let step = (span - 2.) / entries.len().clamp(1, 8) as f32;
         for (i, e) in entries.iter().take(8).enumerate() {
             if let Some(rgb) = e["color"]
                 .as_str()
@@ -99,8 +187,8 @@ pub fn paint(pix: &mut Pixmap, dpi: f32, data: &Data, base: &crate::Base) {
             {
                 rect(
                     pix,
-                    308. + step * i as f32,
-                    9.,
+                    ramp + 1. + step * i as f32,
+                    TITLE + 9.,
                     step,
                     15.,
                     [(rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8],
@@ -109,17 +197,30 @@ pub fn paint(pix: &mut Pixmap, dpi: f32, data: &Data, base: &crate::Base) {
         }
     }
     let source = if data.basemap() && base.has_frame(data.camera) {
-        "  ·  OpenFreeMap  ·  © OpenMapTiles  ·  © OpenStreetMap contributors"
+        "OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors"
     } else if data.basemap() {
-        "  ·  Natural Earth"
+        "Natural Earth"
     } else {
-        ""
+        return;
     };
-    base.text(
-        pix,
-        vec![(341., 21., format!("{}{}", data.theme.field, source))],
-        dpi,
-    );
+    let x = left + button + 10.;
+    if base.measure(source, dpi, 11., false) <= width - x - 5. {
+        base.draw_label(
+            pix,
+            [x, TITLE + 21.],
+            source,
+            dpi,
+            11.,
+            false,
+            [65, 91, 112],
+        );
+    } else {
+        // Keep the full attribution on narrow maps as a second line in the header.
+        rect(pix, 0., 0., width, TITLE - 1., [255, 255, 255]);
+        base.draw_label(pix, [12., 14.], "Map", dpi, 13., true, [30, 67, 97]);
+        base.draw_label(pix, [field_x, 14.], &field, dpi, 12., true, [85, 114, 139]);
+        base.draw_label(pix, [12., 28.], source, dpi, 9., false, [65, 91, 112]);
+    }
 }
 
 #[test]
@@ -128,13 +229,20 @@ fn toolbar_targets_do_not_overlap_the_map() {
         &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/demo/Guerry.geojson"),
     )
     .unwrap();
-    for (i, name) in TOOLS.iter().enumerate() {
-        let x = START + STEP * (i as f32 + 0.5);
-        assert_eq!(hit([x, 15.], &d), Some(*name));
-        assert_eq!(hit([x, 34.], &d), None);
+    for width in [342., 420., 452., 920.] {
+        let mut end = 0.;
+        for (i, name) in TOOLS.iter().enumerate() {
+            let [left, w] = slot(i, width);
+            assert!(left >= end && left + w <= width);
+            end = left + w;
+            let x = left + w / 2.;
+            assert_eq!(hit([x, TITLE + 15.], width, &d), Some(*name));
+            assert_eq!(hit([x, TITLE - 1.], width, &d), None);
+            assert_eq!(hit([x, HEIGHT], width, &d), None);
+        }
     }
     let mut pix = Pixmap::new(960, 320).unwrap();
     paint(&mut pix, 2., &d, &crate::Base::load(&d));
-    assert_eq!(pix.pixel(25, 67).unwrap().alpha(), 255);
-    assert_eq!(pix.pixel(25, 68).unwrap().alpha(), 0);
+    assert_eq!(pix.pixel(25, 135).unwrap().alpha(), 255);
+    assert_eq!(pix.pixel(25, 136).unwrap().alpha(), 0);
 }
