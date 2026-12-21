@@ -32,6 +32,7 @@ async function topology108(step,n) {
   const single=()=>({active:q('.wm22').dataset.active,preview:q('.wm22').dataset.preview,
     tolerance:+q('[data-precision108]').dataset.precision108,bins:bins('queen')});
   if(step==='start'){
+    if(!q('#weights22-id'))await click('#weights22-new');
     await set('#weights22-id','code7');
     await click('#weights22-queen');
     await set('#weights22-name','ceara_q');

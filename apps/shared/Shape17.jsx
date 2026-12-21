@@ -9,7 +9,7 @@ import { readExtent } from './Bounds77.mjs';
 export function ShapeDialog({kind,stats,page,client,close}) {
   const dialog=useRef(null);
   const points=kind==='points';
-  const title=points?'Points from Table':'Create Grid';
+  const title=points?'New Map Coordinates':'Creating Grid';
   const layers=stats.project.layers;
   const fields=stats.numeric || stats.theme?.columns || [];
   const defaults=coordinateNames(fields,true);
@@ -24,13 +24,9 @@ export function ShapeDialog({kind,stats,page,client,close}) {
     return client.sql({epoch:stats.epoch,op:'tools',request});
   }
   const [skip,setSkip]=useState(false);
-  const [rows,setRows]=useState('10'),[columns,setColumns]=useState('5');
-  const [bounds,setBounds]=useState(['','','','']);
-  const [source,setSource]=useState(()=>{
-    const active=layers.findIndex(l=>l.active && l.epsg);
-    const first=active<0 ? layers.findIndex(l=>l.epsg) : active;
-    return first<0?'manual':String(first);
-  });
+  const [rows,setRows]=useState('2'),[columns,setColumns]=useState('2');
+  const [bounds,setBounds]=useState(['0.0','0.0','0.0','0.0']);
+  const [source,setSource]=useState('manual');
   const [name,setName]=useState(()=>{
     const root=points?'Points':'Grid';
     let label=root;
@@ -43,7 +39,7 @@ export function ShapeDialog({kind,stats,page,client,close}) {
   const [asciiName,setAsciiName]=useState('');
   const box=external?reference?.bounds:(manual||ascii)?bounds.map(s=>s.trim()?Number(s):NaN):null;
   function chooseSource(value){
-    setSource(value);setReference(null);setAsciiName('');setBounds(['','','','']);setEpsg(layers[value]?.epsg||4326);
+    setSource(value);setReference(null);setAsciiName('');setBounds(['0.0','0.0','0.0','0.0']);setEpsg(layers[value]?.epsg||sourceLayer?.epsg||4326);
   }
   async function referenceFile(e){
     const files=Array.from(e.target.files);e.target.value='';
@@ -115,7 +111,7 @@ export function ShapeDialog({kind,stats,page,client,close}) {
   }
   const variable=(id,label,value,change)=>(
     <label>{label}
-      <select id={'shape-'+id} value={value} onChange={e=>change(e.target.value)}>
+      <select size={8} style={{height:'auto'}} id={'shape-'+id} value={value} onChange={e=>change(e.target.value)}>
         <option value="">Choose variable…</option>
         {fields.map(field=><option key={field}>{field}</option>)}
       </select>
@@ -131,8 +127,8 @@ export function ShapeDialog({kind,stats,page,client,close}) {
         <fieldset disabled={busy}>
           {points ? <>
             <p>{stats.name} · {stats.rows.toLocaleString('en-US')} records</p>
-            {variable('x','X coordinates',x,setX)}
-            {variable('y','Y coordinates',y,setY)}
+            {variable('x','First Variable (X/Longitude)',x,setX)}
+            {variable('y','Second Variable (Y/Latitude)',y,setY)}
             <label className="full">Source CRS
               <select id="shape-epsg" value={epsg} onChange={e=>setEpsg(Number(e.target.value))}>
                 <CrsOptions/>
@@ -154,10 +150,12 @@ export function ShapeDialog({kind,stats,page,client,close}) {
               value={columns} onChange={e=>setColumns(e.target.value)}/></label>
             <label className="full">Grid Bounding Box
               <select id="shape-source" value={source} onChange={e=>chooseSource(e.target.value)}>
-                {layers.map((layer,i)=>layer.epsg ? <option key={i} value={i}>{layer.name}</option>:null)}
-                <option value="file">From a spatial data source…</option>
-                <option value="manual">Enter bounds manually</option>
-                <option value="ascii">From an ASCII file…</option>
+                <option value="manual">Specify manually</option>
+                <option value="ascii">Read from an ASCII file</option>
+                <option value="file">Use the bounding box of a shape datasource</option>
+                <optgroup label="Use the bounding box of existing layers">
+                  {layers.map((layer,i)=>layer.epsg?<option key={i} value={i}>{layer.name}</option>:null)}
+                </optgroup>
               </select>
             </label>
             {external&&<>
@@ -200,10 +198,10 @@ export function ShapeDialog({kind,stats,page,client,close}) {
               Cells are numbered from the top left, row by row. Use File → Save As… to export this layer.</p>
           </>}
           <label className="full">New layer name<input id="shape-name" value={name} onChange={e=>setName(e.target.value)}/></label>
-          {(error||problem) && <p role="alert">{error||problem}</p>}
+          {(error||problem) && <p role={!error&&manual&&!points&&bounds.every(v=>v==='0.0')?'status':'alert'}>{error||problem}</p>}
         </fieldset>
         <div className="grid-column-actions">
-          <button type="button" id="shape-cancel" disabled={busy} onClick={close}>Cancel</button>
+          <button type="button" id="shape-cancel" disabled={busy} onClick={close}>{points?'Cancel':'Close'}</button>
           <button type="submit" id="shape-create" disabled={busy || !!problem}>
             {busy?'Creating…':points?'OK':'Create'}
           </button>

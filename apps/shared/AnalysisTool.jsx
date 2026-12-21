@@ -41,7 +41,7 @@ const names = {
 };
 const settings = {
   scale: 'Rate multiplier',
-  classes: 'Quantiles',
+  classes: 'Categories',
   keys: 'Row keys',
   threshold: 'Threshold',
   k: 'Clusters',
@@ -415,9 +415,27 @@ export function RateMap({ data, result, fields, selected, onSelect, onPreview, o
   );
 }
 
+function needsWeights(kind){
+  return kind==='spatialrate'||kind==='spatialeb';
+}
+
+function NoWeights({close}){
+  const ref=React.useRef(null);
+  useEffect(()=>{const el=ref.current;el.showModal();return ()=>el.close()},[]);
+  return <dialog ref={ref} className="missing-weights" aria-labelledby="weights-required" onCancel={close}
+    style={{maxWidth:'min(380px,85vw)',border:'1px solid #bfccd6',borderRadius:10,color:'#173f60',padding:20}}>
+    <strong id="weights-required">No Weights Found</strong>
+    <p>Use Tools → Weights Manager to create or load spatial weights first.</p>
+    <button type="button" autoFocus onClick={close}>OK</button>
+  </dialog>;
+}
+
 export function AnalysisTool(props) {
   const [method,setMethod]=useState(null);
   const kind=method?.id ?? props.kind;
+  // Existing project views and explicit automation recipes may use implicit Queen.
+  if(!method&&!props.view&&needsWeights(kind)&&!props.activeWeights)
+    return <NoWeights close={props.onClose}/>;
   return <AnalysisPanel key={kind} {...props} kind={kind} title={method?commands.Rates[kind]:props.title} rateSetup={method}
     switchRate={setMethod}/>;
 }
@@ -466,10 +484,11 @@ function AnalysisPanel({ kind, view, initialFit, record, title, activeWeights, w
   const [referenceRate,setReferenceRate]=useState(saved?.referenceRate||'');
   const isRate=smooth || kind==='rate';
   const [summary,setSummary]=useState(!isRate && kind!=='pca');
-  const localRate=kind==='spatialrate'||kind==='spatialeb';
+  const localRate=needsWeights(kind);
+  const [missingWeights,warnWeights]=useState(false);
   const [weightsName,pickWeights]=useState(saved?.weightsName??rateSetup?.weightsName??activeWeights??'');
   const examples=isRate ? rateCases(columns,kind) : [];
-  const initialTheme=(examples[0]?.initialTheme??examples[0]?.classification) || (columns.includes('sid74')?'quantile':'geoquantile');
+  const initialTheme='geoquantile';
   const [classification,setClassification]=useState(saved?.classification??rateSetup?.classification??initialTheme);
   const fixedClasses=kind==='risk'||['box15','box30','stddev','percentile','unique'].includes(classification);
   const init = () => {
@@ -490,7 +509,7 @@ function AnalysisPanel({ kind, view, initialFit, record, title, activeWeights, w
     ceara ? zoningDefaults(kind,config.options,data) :
     azExample ? {...config.options,seed:123456789,...(kind==='azp'?{initialField:'INITIAL',k:4}:
       {boundField:'PO90',bound:250000,minSize:1,starts:99})} :
-    isRate && !columns.includes('sid74') ? {classes:kind==='risk'?6:(examples[0]?.classes??4),scale:1} :
+    isRate ? {classes:kind==='risk'?6:4,scale:1} :
     Object.fromEntries(
       Object.entries(spirals ? spiralDefaults(config.options) : pamSample ? {...config.options,k:8,distance:'manhattan'} : tsne && chapter ? {...config.options,...snePresets[0].params} : config.options).map(([k, v]) => [
         k,
@@ -504,8 +523,9 @@ function AnalysisPanel({ kind, view, initialFit, record, title, activeWeights, w
   // Rates is a change of method within the current map. Keep the event,
   // base and classification, even while displaying the fixed SMR bands.
   function changeRate(id){
+    if(needsWeights(id)&&!activeWeights){warnWeights(true);return}
     record?.(null,null);
-    switchRate({id,fields,classification,params,weightsName});
+    switchRate({id,fields,classification,params,weightsName:weightsName||activeWeights||''});
   }
   const rawOptions={classification,scale:Number(params.scale??1),
     classes:['box15','box30','stddev','percentile'].includes(classification)?6:
@@ -701,8 +721,10 @@ function AnalysisPanel({ kind, view, initialFit, record, title, activeWeights, w
       style={isRate&&result?{gridTemplateColumns:'minmax(310px,min(540px,65%)) minmax(0,1fr)'}:extra || embedding ? { gridTemplateColumns: '245px minmax(0,1fr)' } : undefined}
     >
       <style>{style}</style>
+      {missingWeights&&<NoWeights close={()=>warnWeights(false)}/>}
       <form onSubmit={compute}>
-        {isRate?<div className="rate-head"><h2>{title}</h2>
+        {isRate?<div className="rate-head"><h2>{kind==='risk'?'Excess Risk Map Variable Settings':
+          (kind==='rate'?'Raw Rate':title)+' Smoothed Variable Settings'}</h2>
           <small>{data.name} · {data.keys.length.toLocaleString()} rows</small></div>:
           <><small>{config.menu.toUpperCase()}　/　{config.id}</small><h2>{title}</h2></>}
         <fieldset disabled={busy}>

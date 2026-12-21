@@ -41,8 +41,8 @@ async function drive77(step,payload){
   }
   if(step==='inputs'){
     await wait(()=>q('#shape-dialog[open]')&&ready());
-    check(q('#shape-count').innerText.includes('50 cells'),'grid dimensions');
-    await set('#shape-source','manual');
+    check(q('#shape-source').value==='manual'&&q('#shape-create:disabled'),'manual grid defaults');
+    await set('#shape-rows','10');await set('#shape-columns','5');
     for(const [i,n] of [-87.9,41.6,-87.5,42].entries())await set('#shape-bound-'+i,String(n));
     const manual=settings();
     await set('#shape-source','ascii');await set('#grid-epsg','32616');

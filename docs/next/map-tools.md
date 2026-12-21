@@ -163,7 +163,13 @@ Desktop MCP 和 WebMCP 使用相同的工具和字段顺序。每次写入后用
 
 | 工具 | Guerry 示例 | 结果 |
 | --- | --- | --- |
-| `geoda_weights` | `{"epoch":"7","action":"preview","kind":"queen","isolates":true}` | 仅预览无邻居记录。使用 create 并指定 name 可建立权重。inspect 支持按 key 查询邻居。 |
+| `geoda_create_grid` | `{"epoch":"7","name":"Grid","rows":2,"columns":2}` | 以当前空间层的范围创建并激活网格。手填范围时同时给 bounds 数组 [xmin,ymin,xmax,ymax] 和 epsg。上限 250000 格。返回新的 epoch。 |
+| `geoda_points_from_table` | `{"epoch":"7","name":"Points","x":"Longitude","y":"Latitude","epsg":4326}` | 从两个数值字段创建并激活点图层。可显式指定 skipMissing。请更新 epoch。 |
+| `geoda_view_open` | `{"epoch":"7","kind":"mapView","fields":["ppov_20"],"style":"geoquantile","k":4}` | 独立地图。geoquantile、geoequal、geojenks 可选 2–10 类，省略为 5。themeless 使用同一套窗口与选区。 |
+| `geoda_view_update` | `{"epoch":"7","id":"7/2","style":"geoequal","k":3,"displayDigits":2,"scientific":false}` | 只改指定窗口。切换到固定分类时省略 k。 |
+| `geoda_view_open` | `{"epoch":"7","kind":"spatialrate","fields":["DIS20","PTOT20"],"weightsName":"OaxacaQueen","rateScale":1,"classes":4}` | 空间率图。可改用 spatialeb。要复现手工操作请显式传入活动权重名称、倍率和类数。旧脚本可继续使用内置 Queen。 |
+| `geoda_view_save_categories` | `{"epoch":"7","id":"7/2","field":"POV_CLASS"}` | 独立图的类别序号从 1 起，缺失留空。仅限 1000 条以内。使用返回的 epoch 读表。 |
+| `geoda_weights` | `{"epoch":"7","action":"preview","kind":"queen","isolates":true}` | 仅预览无邻居记录。使用 create 并指定 name 可建立权重。创建和预览可传唯一字段 idField，省略时使用记录键。inspect 支持按 key 查询邻居。 |
 | `geoda_connectivity` | `{"epoch":"7","intervals":3,"statistics":true}` | 打开当前权重的直方图。传 id 可以更改已有窗口。 |
 | `geoda_view_open` | `{"epoch":"7","kind":"kmeans","fields":["Crm_prs","Crm_prp","Litercy"],"k":4,"seed":17,"starts":8}` | 创建独立结果窗口，返回窗口标识。 |
 | `geoda_cluster_rows` | `{"epoch":"7","id":"7/2","category":1}` | 按当前图例顺序取第一组记录。噪声用 0。 |

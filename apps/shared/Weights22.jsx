@@ -10,7 +10,7 @@ import {WeightsFile32} from './WeightsFile32.jsx';
 import {Components120,Threshold120} from './Threshold120.jsx';
 import {automatic120,units120} from './components120.mjs';
 
-const tabs={queen:'Contiguity',distance:'Distance Weight',advanced:'Advanced'};
+const tabs={queen:'Contiguity Weight',distance:'Distance Weight',advanced:'Advanced'};
 const views={histogram:'Histogram',map:'Map',graph:'Graph'};
 const display=x=>Number(x).toLocaleString('en-US',{maximumFractionDigits:2});
 const keyName=key=>key==='__geoda_id'?'Record key':key;
@@ -45,10 +45,20 @@ function Properties({entry,matrix,epsg}){
   </dl>;
 }
 
+function RemoveWeights({name,cancel,confirm}){
+  const dialog=useRef(null);
+  useEffect(()=>{const el=dialog.current;el.showModal();return ()=>el.close()},[]);
+  return <dialog ref={dialog} onCancel={cancel} aria-label="Remove weights">
+    <p>Remove “{name}” from this project?</p>
+    <button autoFocus onClick={cancel}>Cancel</button> <button id="confirm-remove-weights" onClick={confirm}>Remove</button>
+  </dialog>;
+}
+
 export function Weights22({view:savedView,record,data,names=[],active,theme,initialFacet,onClose,run,selected,onSelect,onPreview,onCancel,onStatistics}){
   const thematic=initialFacet==='connectivity';
   const [kind,setKind]=useState('queen'),[params,setParams]=useState({});
-  const [id,setId]=useState(['code7','mun','ID','id'].find(c=>data.fields.includes(c))||'__geoda_id');
+  const [id,setId]=useState('');
+  const [removing,remove]=useState('');
   const [name,setName]=useState(data.name.replace(/[/\\"]/g,'_')+'_q');
   const [newId,setNewId]=useState('POLY_ID');
   const [addId,setAddId]=useState(false);
@@ -61,7 +71,7 @@ export function Weights22({view:savedView,record,data,names=[],active,theme,init
   const [barColor,setColor]=useState(settings?.barColor??'#287390');
   const [intervals,setIntervals]=useState(settings?.intervals??0);
   const [target,context]=useState(null);
-  const [creating,create]=useState(!active);
+  const [creating,create]=useState(false);
   const [result,setResult]=useState(null);
   const [preview,showPreview]=useState(false);
   const [entries,setEntries]=useState([]);
@@ -96,7 +106,8 @@ export function Weights22({view:savedView,record,data,names=[],active,theme,init
   useEffect(()=>{
     setWarning(null);
     job(async t=>{
-      if(!active){accept(null,t);create(true);return}
+      remove('');
+      if(!active){accept(null,t);create(false);return}
       const next=await query({action:'inspect',name:active,theme:thematic?theme:undefined});
       accept(next,t);
     });
@@ -130,7 +141,7 @@ export function Weights22({view:savedView,record,data,names=[],active,theme,init
         create(false);
         if(ticket===current.current){
           const next=await query({action:'catalog'});
-          if(!next.active){accept(next,ticket);create(true)}
+          if(!next.active){accept(next,ticket);create(false)}
           else accept(await query({action:'inspect',name:next.active,theme:thematic?theme:undefined}),ticket);
         }
       }
@@ -195,12 +206,13 @@ export function Weights22({view:savedView,record,data,names=[],active,theme,init
       onClick={()=>setView(v)}>Connectivity {label}</button>)}
   </>;
   return <WindowFrame className="wm22" data-active={active||''} data-weights={text||''} data-preview={preview}
-    heading={'Weights Manager · '+data.name} count={selected.length} onClose={onClose} locked={busy||!!warning||!!file}
+    heading={'Weights Manager · '+data.name} count={selected.length} onClose={onClose} locked={busy||!!warning||!!file||!!removing}
     onContextMenuCapture={()=>context(null)} onKeyDownCapture={e=>{if(e.key==='F10'||e.key==='ContextMenu')context(null)}}
     onClickCapture={e=>{if(e.target.closest('[data-lisa-trigger]'))context(null)}}
     shortcuts={<>
-      <button id="weights22-new" onClick={()=>{create(true);setError('')}} disabled={busy}>Create…</button>
+      <button id="weights22-new" onClick={()=>{create(true);setError('')}} disabled={busy||creating}>Create…</button>
       <button id="weights22-load" onClick={()=>input.current.click()} disabled={busy}>Load…</button>
+      <button disabled={!active||busy||creating} id="weights22-remove" onClick={()=>remove(active)}>Remove</button>
     </>}
     actions={<>
       {graph&&<>
@@ -211,7 +223,7 @@ export function Weights22({view:savedView,record,data,names=[],active,theme,init
       </>}
       <button id="weights32-view" disabled={busy||!active||text!==active||preview} onClick={viewFile}>View File…</button>
       <button disabled={!active||busy} id="weights22-download" onClick={download}>Save As…</button>
-      <button disabled={!active||busy} id="weights22-remove" onClick={()=>handle('remove',{action:'remove',name:active})}>Remove</button>
+      <button disabled={!active||busy||creating} onClick={()=>remove(active)}>Remove</button>
     </>}
     pages={{
       'Choose Intervals':result&&view==='histogram'&&<>
@@ -232,6 +244,10 @@ export function Weights22({view:savedView,record,data,names=[],active,theme,init
     <style>{style}</style>
     <input ref={input} hidden type="file" accept=".gal,.gwt,.kwt" onChange={e=>{load(e.target.files[0]);e.target.value=''}}/>
     {error&&<div role="alert">{error}</div>}
+    {removing&&<RemoveWeights name={removing} cancel={()=>remove('')} confirm={()=>{
+      remove('');
+      if(removing===active)handle('remove',{action:'remove',name:removing});
+    }}/>}
     {warning&&<Threshold120 warning={warning} epsg={data.epsg} onClose={()=>setWarning(null)}
       onCreate={()=>{setWarning(null);handle('create',warning.edit)}}/>}
     {file&&result&&text===active&&<WeightsFile32 {...{file,result,onSelect,download,busy}} onClose={()=>setFile(null)}/>}
@@ -245,9 +261,10 @@ export function Weights22({view:savedView,record,data,names=[],active,theme,init
           </select>
         </label>
         {creating?<fieldset disabled={busy}>
-          <legend>Create Weights</legend>
-          <label className="wm-pick">ID Variable
+          <legend>Weights File Creation</legend>
+          <label className="wm-pick">Select ID Variable
             <select id="weights22-id" value={id} onChange={e=>setId(e.target.value)}>
+              <option value="" disabled>Choose an ID…</option>
               <option value="__geoda_id">Record key</option>
               {data.fields.map(f=><option key={f}>{f}</option>)}
             </select>
@@ -257,6 +274,7 @@ export function Weights22({view:savedView,record,data,names=[],active,theme,init
             <input type="text" aria-label="New ID variable" value={newId} onChange={e=>setNewId(e.target.value)}/>
             <button onClick={()=>saveField(newId,data.keys.map((_,i)=>i+1))}>Save 1–{data.keys.length}</button>
           </div>}
+          <fieldset disabled={!id} style={{border:0,padding:0,margin:0,minWidth:0}}>
           <div className="wm-tabs">
             {Object.entries(tabs).map(([key,label])=><button key={key} id={'weights22-'+(key==='queen'?'contiguity':key)}
               aria-pressed={key==='queen'?contig:kind===key} onClick={()=>change(key)}>{label}</button>)}
@@ -291,9 +309,19 @@ export function Weights22({view:savedView,record,data,names=[],active,theme,init
           <div className="wm-row">
             <button id="weights22-preview" onClick={()=>handle('preview')}>Preview</button>
             <button id="weights22-create" onClick={()=>handle('create')} className="wm-primary">Create</button>
-            {active&&<button onClick={()=>{create(false);job(async ticket=>accept(await query({action:'inspect',name:active,theme:thematic?theme:undefined}),ticket))}}>Cancel</button>}
           </div>
-        </fieldset>:result&&<>
+          </fieldset>
+          <button id="weights22-cancel" onClick={()=>{
+            create(false);setError('');
+            if(active)job(async ticket=>accept(await query({action:'inspect',name:active,theme:thematic?theme:undefined}),ticket));
+            else accept(null,current.current);
+          }}>Close</button>
+        </fieldset>:!result?<fieldset disabled>
+          <legend>Connectivity</legend>
+          <div className="wm-row"><button>Histogram</button><button>Connectivity Map</button><button>Connectivity Graph</button></div>
+          <div className="wm-row"><button>Intersection</button><button>Union</button></div>
+          <div className="wm-row"><button>Make Symmetric</button><label><input type="checkbox"/>mutual</label></div>
+        </fieldset>:<>
           <strong>Properties</strong>
           <Properties entry={result.entry} matrix={result.matrix} epsg={data.epsg}/>
           <WeightOperations key={text} entry={result.entry} entries={entries}

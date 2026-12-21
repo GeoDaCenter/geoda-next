@@ -84,7 +84,7 @@ function Palettes106({theme,colors,change}){
   </div>;
 }
 
-export function LegendOptions({theme,index,compact,edit,apply,close,inspect}){
+export function LegendOptions({theme,index,compact,edit,apply,close,inspect,independent=false}){
   const [style,set]=useState(()=>mapStyle(theme));
   const ranks=theme.legend[index].ranks;
   const [status,notify]=useState('');
@@ -148,20 +148,20 @@ export function LegendOptions({theme,index,compact,edit,apply,close,inspect}){
         <label>Background Color<input type="color" id="legend-bg" value={style.background} onChange={e=>change({background:e.target.value})}/></label>
         <label>Outlines Visible<input type="checkbox" id="legend-outlines" checked={style.outlines} onChange={e=>change({outlines:e.target.checked,boundary:false})}/></label>
         <label>Map Background<input id="map-background" type="color" value={style.map_background||'#ffffff'} onChange={e=>change({map_background:e.target.value})}/></label>
-        <label>Show Map Boundary<input type="checkbox" id="map-boundary" disabled={style.outlines} checked={!!style.boundary}
-          onChange={e=>change({boundary:e.target.checked})}/></label>
+        {!independent&&<label>Show Map Boundary<input type="checkbox" id="map-boundary" disabled={style.outlines} checked={!!style.boundary}
+          onChange={e=>change({boundary:e.target.checked})}/></label>}
         <label>Display Precision<select id="legend-precision" value={style.precision??''}
             onChange={e=>change({precision:e.target.value===''?null:+e.target.value})}>
           <option value="">Auto</option>{Array.from({length:16},(_,i)=><option key={i}>{i}</option>)}
         </select></label>
         <label>Scientific Notation<input type="checkbox" id="legend-scientific" checked={style.scientific} onChange={e=>change({scientific:e.target.checked})}/></label>
-        <label>Show Status Bar<input id="map-show-status" type="checkbox" checked={!style.hide_status}
-          onChange={e=>change({hide_status:!e.target.checked})}/></label>
+        {!independent&&<label>Show Status Bar<input id="map-show-status" type="checkbox" checked={!style.hide_status}
+          onChange={e=>change({hide_status:!e.target.checked})}/></label>}
       </div>
       <div className="lg-actions">
         <button type="button" id="legend-copy" onClick={copy}>Copy Legend to Clipboard</button>
-        <button type="button" id="legend-export" onClick={()=>{close();window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:'saveImage'}))}}>Save Image As…</button>
-        <button type="button" onClick={()=>{close();edit('edit')}}>Category Editor…</button>
+        {!independent&&<><button type="button" id="legend-export" onClick={()=>{close();window.dispatchEvent(new CustomEvent('geoda-map-options',{detail:'saveImage'}))}}>Save Image As…</button>
+        <button type="button" onClick={()=>{close();edit('edit')}}>Category Editor…</button></>}
       </div>
       {status&&<p role="status">{status}</p>}
       <div className="lg-actions" style={{position:'sticky',bottom:-16,padding:'10px 0',background:'white'}}>

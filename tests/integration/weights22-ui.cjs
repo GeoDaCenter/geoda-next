@@ -52,6 +52,7 @@ function pointer(el,event,x,y,extra={}){
     await verify(name,mean);
   }
 
+  if(!q('#weights22-id'))await click('#weights22-new');
   await set('#weights22-id','code7');
   await click('#weights22-rook');
   await save('ceara_r','5.09');

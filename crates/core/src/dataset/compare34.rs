@@ -7,6 +7,7 @@ fn classify(
     style: &str,
     reference: &Value,
     profile: &Value,
+    categories: Option<usize>,
 ) -> Result<Theme, String> {
     if style.starts_with("custom:") {
         let def: crate::category18::Definition = serde_json::from_value(profile.clone())
@@ -35,7 +36,7 @@ fn classify(
         "quartiles" => (4, "geoquantile"),
         "sextiles" => (6, "geoquantile"),
         "octiles" => (8, "geoquantile"),
-        s @ ("geoquantile" | "geoequal" | "geojenks") => (5, s),
+        s @ ("geoquantile" | "geoequal" | "geojenks") => (categories.unwrap_or(5), s),
         _ => return Err("Choose a classification for the two maps".into()),
     };
     Theme::classify(ds, (field, field), field, base, method, k, Vec::new())
@@ -45,12 +46,32 @@ pub(super) fn single(ds: &Dataset, fields: &[String], options: &Value) -> Result
     let [name] = fields else {
         return Err("Choose a map variable".into());
     };
+    let style = options["style"].as_str().unwrap_or("geoquantile");
+    let categories = match options.get("k") {
+        None => None,
+        Some(v) if matches!(style, "geoquantile" | "geoequal" | "geojenks") => {
+            let k = v
+                .as_u64()
+                .filter(|k| (2..=10).contains(k))
+                .ok_or("Choose 2 to 10 categories")?;
+            Some(k as usize)
+        }
+        Some(_) => return Err("This map uses fixed categories".into()),
+    };
+    if style == "themeless" {
+        let n = ds.keys.len();
+        return Ok(
+            json!({"classes":vec![0;n],"breaks":[],"values":vec![Value::Null;n],
+            "legend":[{"color":"#b5d5e7","count":n,"label":"All observations"}]}),
+        );
+    }
     let theme = classify(
         ds,
         name,
-        options["style"].as_str().unwrap_or("geoquantile"),
+        style,
         &options["reference"],
         &options["profile"],
+        categories,
     )?;
     Ok(
         json!({"legend":theme.metadata()["legend"], "classes":theme.assignments(),"breaks":theme.breaks,
@@ -77,6 +98,7 @@ pub(super) fn compare(ds: &Dataset, fields: &[String], options: &Value) -> Resul
         left_style,
         &options["reference"],
         &options["profile"],
+        None,
     )?;
     let b = classify(
         ds,
@@ -84,6 +106,7 @@ pub(super) fn compare(ds: &Dataset, fields: &[String], options: &Value) -> Resul
         right_style,
         &options["secondReference"],
         &options["secondProfile"],
+        None,
     )?;
     let left = a.metadata();
     let right = b.metadata();
@@ -96,6 +119,28 @@ pub(super) fn compare(ds: &Dataset, fields: &[String], options: &Value) -> Resul
     Ok(json!({"cells":cells,
         "left":{"legend":left["legend"],"breaks":a.breaks,"classes":a.assignments(),"values":field(ds,x)?},
         "right":{"legend":right["legend"],"breaks":b.breaks,"classes":b.assignments(),"values":field(ds,y)?}}))
+}
+
+#[test]
+fn classic_single_maps() {
+    let ds =
+        Dataset::from_geojson(include_bytes!("../../../../assets/demo/Ceara.geojson")).unwrap();
+    let field = ["pop".to_string()];
+    for style in ["geoquantile", "geoequal", "geojenks"] {
+        for k in 2..=10 {
+            let map = single(&ds, &field, &json!({"style":style,"k":k})).unwrap();
+            assert_eq!(map["breaks"].as_array().unwrap().len(), k - 1);
+        }
+    }
+    for options in [
+        json!({"k":1}),
+        json!({"k":11}),
+        json!({"style":"box15","k":3}),
+    ] {
+        assert!(single(&ds, &field, &options).is_err());
+    }
+    let plain = single(&ds, &field, &json!({"style":"themeless"})).unwrap();
+    assert_eq!(plain["legend"][0]["count"], ds.keys.len());
 }
 
 #[test]

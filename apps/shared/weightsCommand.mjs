@@ -1,13 +1,13 @@
 // Only expose the weights operations used by the manager. Preview is read-only.
 export async function weightsCommand(args,host,current){
-  const {epoch,action,name,kind,order,includeLower,k,metric,offset=0,limit=100,isolates=false,key}=args;
+  const {epoch,action,name,kind,idField,order,includeLower,k,metric,offset=0,limit=100,isolates=false,key}=args;
   const query=async options=>{
     const result=await host.query(epoch,{model:'weights22',options});
     current();
     return result;
   };
   const create=action==='preview'||action==='create';
-  if(create!==!!kind||(!create&&[order,includeLower,k,metric].some(v=>v!==undefined)))
+  if(create!==!!kind||(!create&&[idField,order,includeLower,k,metric].some(v=>v!==undefined)))
     throw Error('Choose a method only for preview or creation');
   if(create&&kind==='knn'&&(!k||order!==undefined||includeLower!==undefined)||
     create&&kind!=='knn'&&(k!==undefined||metric!==undefined))
@@ -19,7 +19,7 @@ export async function weightsCommand(args,host,current){
     throw Error('Choose a single ID without paging or isolate filters');
   const params=create?kind==='knn'?{method:'knn',k,metric:metric??'euclidean'}:
     {order:order??1,includeLower:includeLower??false}:undefined;
-  const request=create?{action,id:'__geoda_id',kind:kind==='knn'?'distance':kind,params,name:name?.trim()||'Preview'}:
+  const request=create?{action,id:idField??'__geoda_id',kind:kind==='knn'?'distance':kind,params,name:name?.trim()||'Preview'}:
     {action,name:name??current().project?.activeWeights};
   if(!request.name)throw Error('Choose a named matrix or activate one first');
   if(edit){

@@ -61,6 +61,7 @@ async function components32(step,arg){
     return;
   }
   if(step==='weights'){
+    if(!q('#weights22-id'))await click('#weights22-new');
     await set('#weights22-id','idd');
     await click('#weights22-distance');
     await set('#distance22-method','queen');

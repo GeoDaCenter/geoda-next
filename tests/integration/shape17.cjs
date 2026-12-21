@@ -40,6 +40,15 @@ async function shape17(kind) {
   await wait(()=>q('#shape-dialog[open]') && body(),'open');
   const epoch=body().dataset.epoch;
   const points=kind==='points';
+  if(!points){
+    if(q('#shape-source').value!=='manual'||q('#shape-rows').value!=='2'||q('#shape-columns').value!=='2')throw Error('New grid defaults');
+    for(const [name,value] of [['source','0'],['rows','10'],['columns','5']]){
+      const el=q('#shape-'+name);
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value').set.call(el,value);
+      el.dispatchEvent(new Event(name==='source'?'change':'input',{bubbles:true}));
+      await new Promise(requestAnimationFrame);
+    }
+  }
   const settings=(points?['x','y','epsg']:['rows','columns']).map(id=>q('#shape-'+id)?.value);
   if(settings.join()!==(points?'Longitude,Latitude,4326':'10,5')) throw Error(kind+' defaults '+settings);
   if(!points && q('#shape-count').innerText.trim()!=='50 cells ·') throw Error('Grid count preview');

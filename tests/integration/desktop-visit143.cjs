@@ -24,8 +24,20 @@ async function run(){
   const timeout=setTimeout(()=>{console.error('Controls timeout');app.exit(1)},55000);
   const project=path.join(tmp,'project.gda');
   const roundTrip=process.argv.includes('--save-restore');
-  const visit=roundTrip?require('./visit144.cjs').roundTrip:controls;
+  const scenarios={'--rates':'rates','--spatial-tools':'spatial','--legend':'legend','--menus':'visit'};
+  const scenario=scenarios[process.argv.find(arg=>Object.hasOwn(scenarios,arg))];
+  const visit=scenario?require('./visit145.cjs')[scenario]:roundTrip?require('./visit144.cjs').roundTrip:controls;
   const result=await visit({call,
+    menu(_,id){Menu.getApplicationMenu().getMenuItemById(id).click()},
+    async drive(page,fn,step){
+      for(let i=0;i<250;i++){
+        const w=BrowserWindow.getAllWindows().filter(w=>w.webContents.getURL().endsWith('/'+page+'.html')).sort((a,b)=>b.id-a.id)[0];
+        if(w&&!w.webContents.isLoading()&&(page==='table'||await w.webContents.executeJavaScript("!!document.querySelector("+JSON.stringify(({map:'.stat-view',legend:'.stat-view',rate:'.rate-setup',missing:'.missing-weights'})[step]||(step.startsWith('rate-')?'.rate-setup':'.wm22'))+")")))
+          return w.webContents.executeJavaScript('('+fn.toString()+')('+JSON.stringify(step)+')');
+        await new Promise(r=>setTimeout(r,20));
+      }
+      throw Error('Missing '+page+' for '+step);
+    },
     async save(wait){
       dialog.showSaveDialog=async()=>({canceled:false,filePath:project});
       await js(windowFor('index'),()=>document.querySelector('[data-tool=SAVE]').click());
@@ -48,7 +60,7 @@ async function run(){
     },
     info(){Menu.getApplicationMenu().getMenuItemById('file-info').click()}
   });
-  if(!roundTrip&&!BrowserWindow.getAllWindows().some(w=>w!==windowFor('index')))throw Error('MCP missed the new table');
+  if(!roundTrip&&!scenario&&!BrowserWindow.getAllWindows().some(w=>w!==windowFor('index')))throw Error('MCP missed the new table');
   clearTimeout(timeout);
   fs.writeFileSync(process.argv[2],JSON.stringify(result));
   console.log('PASS desktop controls',result);

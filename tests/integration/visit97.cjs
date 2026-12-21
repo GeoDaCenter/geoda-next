@@ -95,6 +95,7 @@ async function drive97(step,arg){
   }
   if(step==='grid'){
     await wait(()=>q('#grid-epsg'));
+    await set('#shape-source','2');
     const result={epsg:+q('#grid-epsg').value,source:+q('#shape-source').value};
     await set('#shape-source','1');
     result.degrees=+q('#grid-epsg').value;

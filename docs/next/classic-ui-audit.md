@@ -2,7 +2,7 @@
 
 本轮以本机旧版 GeoDa、[教材第一卷 §2.2](https://lanselin.github.io/introbook_vol1/spatial-data.html)、旧版 `rc/toolbar.xrc` 和 `GeoDa.cpp` 为参照。第一轮记录基于 2216249，第二轮以 0ef02fd 为起点，单独核对项目操作、表格右键和时间选择器。对照范围是 macOS Desktop 和 Chromium Web。
 
-**如何读表**　“实看”表示在旧版中看到了窗口或菜单，“操作”表示还执行了相应步骤，“源码”表示依据旧版资源和事件绑定。第一轮在 Next 两端触发 25 个主按钮，下拉按钮各走一条路径。第二轮从空项目启动，另走两条跨窗口的完整操作。已复核的行使用第二轮结果。经典图标另按顺序、标题与位图摘要核对。弹出窗口成功只证明入口有效，统计结果、所有参数、取消与再次打开仍需按行补测。
+**如何读表**　“实看”表示在旧版中看到了窗口或菜单，“操作”表示还执行了相应步骤，“源码”表示依据旧版资源和事件绑定。第一轮在 Next 两端触发 25 个主按钮，下拉按钮各走一条路径。第二轮从空项目启动，另走两条跨窗口的完整操作。第三轮以本机旧版 Oaxaca 项目核对第 5–7 项，分开记录窗口观察、源码依据与 Next 结果。经典图标另按顺序、标题与位图摘要核对。弹出窗口成功只证明入口有效，统计结果、所有参数、取消与再次打开仍需按行补测。
 
 ## 主工具栏，从左到右
 
@@ -12,9 +12,9 @@
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|源码，Save Project 与保存源数据分开|Guerry 创建两期时间组，工具栏 Save，核对 DuckDB 文件头，关闭后从 File → Open Project 读回 85 行和原时间组|Desktop 代选临时路径，Web 拦截下载 Blob 再交给文件输入。另存选中记录及源数据覆盖待核|
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示|
-|5|Tools|实看，工具集合，包括权重、空间连接、聚合等|展开后选 Weights Manager|仍需按项对照新建网格、空间连接、Dissolve|
-|6|Weights Manager|源码，独立权重管理器|直接进入权重管理器|创建、加载、切换默认权重与删除提示待核|
-|7|Maps and Rates|操作，Quantile Map 先选 2–10 类，再选变量|展开后选 Category Editor。另用当前地图控件验证四分位分组|教材的先选类数、再选变量、新建地图整条路径待核|
+|5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|独立工具仍挂在 Table，空间连接可以在窗口里直接加数据|
+|6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录|
+|7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|仍需逐项核对条件地图、地图动画和自定义断点|
 |8|Cartogram|源码，打开变形地图|出现设定窗口，确认有两个选择框及 Circle Size|创建后大小、颜色、迭代控制待核|
 |9|Map Movie|源码，打开地图动画|进入 Map Movie|顺序、速度、暂停和重置待核|
 |10|Category Editor|源码，管理自定义分类|直接进入分类编辑器|断点更新、保存及重开待核|
@@ -49,6 +49,29 @@
 |首次打开空间数据|示例只出现一张地图，Table 不自动出现|普通启动显示空工具栏。空间数据打开一张地图。纯表格数据直接打开 Table。显式演示入口保留联动示例|
 |Table → Selection Tool|实看 New / From / Append、区间、未定义值、邻居、反选|本轮验证表选与地图联动。各模式及组合条件待核|
 |Table → Calculator|实看 Special、Univariate、Bivariate、Spatial Lag、Rates、Date/Time|六页的可用字段、默认值、缺失值处理和提交结果待逐页核对|
+
+## 第三轮 Tools、Weights Manager、Maps and Rates
+
+在本机旧版 GeoDa 的 Oaxaca 项目中查看菜单、打开对话框和一张新的 ppov_20 四分位地图。关闭本次创建的窗口，保留已有表格和项目。没有向旧版项目写入权重或字段。以下行中，数值验证来自 Next 的 Electron 和 Chromium 两端，除非另有说明。
+
+|入口|旧版行为或依据|Next 操作和结果|
+|---|---|---|
+|Tools → Shape → Points from Table|New Map Coordinates，X/Longitude 和 Y/Latitude 两个列表|SevenPoints 自动识别 X、Y。取消后通过共用接口生成 7 行点图层。保留 CRS、预览与缺失值处理|
+|Shape → Create Grid|手填坐标初值 0.0，行列各 2。另有 ASCII、空间文件、已有图层范围|默认无效范围不能创建。选择 Oaxaca 范围预览 4 格。另用明确范围创建 4 格网格|
+|Spatial Join|只有一个图层时提示再加载一层|不再把当前层作为自己的来源。网格与 SevenPoints 计数预览匹配 7 条，关系对共 7 个|
+|Dissolve|分组、可选属性双列表、Count、Average、Max、Min、Sum|选择 Oaxaca 的 Region，另在网格按 ROW 预览两个多边形，各含 2 格。保留额外统计方法。未覆盖输出文件写入|
+|Weights Manager → Create|未指定 ID 时参数不可用。Queen 一阶默认，含低阶和精度可选|选 ID 创建 Oaxaca 的 Queen，3,306 条有向邻接记录。查看 Connectivity Graph，取消和确认移除|
+|Distance Weight|查看质心、变量、欧氏距离、距离带、KNN 默认 4、Kernel 默认 Uniform|Next 保留 Distance Weight 和 Advanced 分页。Kernel 的位置、带宽和对角线选项未逐项对齐|
+|Load、切换、交集|旧版空列表下依赖矩阵的操作禁用|4 格网格用 POLY_ID 建 Queen，12 条连接。导入合成 Chain.gal，6 条连接。切回 Queen，看 Connectivity Map，选 Chain 取交集，邻居数为 1、2、2、1。未逐项复核 Union、Make Symmetric、mutual|
+|Remove|旧版源码 WeightsManFrame::OnRemoveBtn 只在有依赖窗口时确认，并尝试关闭依赖窗口|Next 总是先确认，取消保留矩阵。未实现旧版依赖窗口的批量关闭|
+|Map → Quantile Map → 4|实测旧版新开 Quantile: ppov_20，最后一组 142 条|Next 得到 141、144、143、142。主菜单创建独立地图，画布右键 Change Current Map Type → Equal Intervals Map → 3 只更新此窗口，计数 39、137、394|
+|独立图例色块右键|旧版提供分类填色、描边、精度、科学记数、背景、复制|Next 在 Legend Options 中集中设置。SevenPoints 的 X 自然断点 3 类，设两位精度并修改第一类颜色，另一张无主题图保留 7 条。描边目前按整图设置，未核对系统剪贴板|
+|Save Categories|画布右键可保存分类|独立地图支持保存。自动化读回 1、1、1、2、2、3、3。缺失保留空值|
+|Rates-Calculated Map|实看 Raw Rate、Excess Risk、Empirical Bayes、Spatial Rate、Spatial Empirical Bayes。Raw Rate 用事件与基数两列，Quantile Map 默认 4 类|两端从菜单打开 Raw Rate，确认默认值后生成率图。另四项的记录如下|
+|Excess Risk、Empirical Bayes|前者只有 Event 与 Base，不显示 Map Themes。后者默认 Quantile Map，4 类|两端实际生成 Oaxaca DIS20 / PTOT20 图。Excess Risk 六组为 1、16、194、312、45、2，EB 四组为 142、143、143、142|
+|Spatial Rate、Spatial Empirical Bayes|旧版没有权重时都弹出 No Weights Found|Next 手动打开时提示先创建或加载权重。两端确认缺权重提示，用已激活的 OaxacaQueen 生成两张图，四组均为 142、143、143、142。与上一行一起比较各图前三条记录的数值，保留 10 位有效数字，两端一致。原有脚本和项目可继续使用内置 Queen|
+
+运行 `bash tests/integration/classic-menus.sh` 需要已构建 Desktop、Web 与 SQL 资源。四组独立流程分别由 145、146、147、148 驱动，共享 DOM 操作和结果断言。桌面使用本机 MCP 套接字，Web 使用浏览器内的 WebMCP 测试注册器。旧版截图只能核实可见的分组数值，两端一致不等于所有结果都与旧版做过数值对照。
 
 ## 第二轮对话框和右键菜单
 

@@ -355,6 +355,20 @@ function viewState(kind,fields,options={},rect){
     for(const k of ['labels','rivers','monochrome'])if(typeof options[k]==='boolean')view.options[k]=options[k];
     // The current session's permission to fetch tiles is deliberately absent.
   }
+  if(kind==='mapView'){
+    const a=options.appearance;
+    if(a){
+      const style={};
+      for(const key of ['outline','background','map_background'])
+        if(/^#[0-9a-f]{6}$/i.test(a[key]))style[key]=a[key];
+      for(const key of ['outlines','scientific'])if(typeof a[key]==='boolean')style[key]=a[key];
+      if(Number.isInteger(a.precision)&&a.precision>=0&&a.precision<=15)style.precision=a.precision;
+      if(Object.keys(style).length)view.options.appearance=style;
+    }
+    if(options.style==='themeless')view.options.style=options.style;
+    if(require('./classicMaps.cjs').variableClasses.includes(options.style)&&Number.isInteger(options.k)&&options.k>=2&&options.k<=10)
+      view.options.k=options.k;
+  }
   if(kind==='mapView'&&options.colors){
     view.options.colors=Object.fromEntries(Object.entries(options.colors).filter(([k,v])=>/^(?:[0-9]|[1-5][0-9]|6[0-3])$/.test(k)&&typeof v==='string'&&/^#[a-f0-9]{6}$/i.test(v)));
   }

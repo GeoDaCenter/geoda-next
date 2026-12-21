@@ -180,7 +180,7 @@ function SpatialSettings({ method, changeMethod, columns, group, setGroup, dista
       <p className="tool-wide spatial-help">{spatialMethods[method][1]}</p>
       {method === 'dissolve' && (
         <label>
-          Group by
+          Select variable for dissolving
           <select id="spatial-group" value={group} onChange={(e) => setGroup(e.target.value)}>
             <option value="">All polygons</option>
             {columns.filter((c) => !c.type.startsWith('GEOMETRY') && c.name !== '__geoda_id')
@@ -429,7 +429,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
     }
     return table.name;
   }
-  const choices = merging ? tables.filter(t=>t.name!=='geoda') : join || overlay ? tables.filter((t) => t.spatial) : tables;
+  const choices = merging ? tables.filter(t=>t.name!=='geoda') : join || overlay ? tables.filter((t) => t.spatial && (!join||t.name!=='geoda')) : tables;
   const main = tables.find((t) => t.name === 'geoda');
   const active =
     choices.find((t) => t.name === source) ??
@@ -747,7 +747,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
         >
           ‹ {tool !== initial ? 'Data' : backToSql ? 'SQL' : 'Table'}
         </button>
-        <h1>{titles[tool]}</h1>
+        <h1>{spatial&&method==='dissolve'?'Dissolve':titles[tool]}</h1>
         <span title={stats.name}>
           {stats.name} · {format(stats.rows)}
         </span>
@@ -786,6 +786,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
                     setRename('');
                   }}
                 >
+                  {join&&!choices.length&&<option value="">Choose another spatial layer…</option>}
                   {choices.map((t) => (
                     <option key={t.name} value={t.name}>
                       {sourceLabel(t)} · {format(t.rows)}
@@ -793,6 +794,9 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
                   ))}
                 </select>
               </label>
+              {join&&ready&&!choices.length&&<small role="status" className="tool-wide">
+                Please load another layer using the map window to apply Spatial Join, or open a spatial dataset here.
+              </small>}
               <div className="tool-open">
                 <button
                   id="data-open"

@@ -37,6 +37,7 @@ async function matrix35(task){
     await set('[aria-label="Number of neighbors"]','6');
   }
   if(task==='links'){
+    if(!q('#weights22-id'))await click('#weights22-new');
     await set('#weights22-id','idd');
     await knn();
     await set('#distance22-source','xy');
@@ -60,6 +61,7 @@ async function matrix35(task){
     return 3;
   }
   if(task==='queen'){
+    if(!q('#weights22-id'))await click('#weights22-new');
     await set('#weights22-id','mun');
     await save('q1',3306);
     await click('#weights32-view');

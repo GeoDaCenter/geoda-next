@@ -1,3 +1,4 @@
+import {flushSync} from 'react-dom';
 import lisaExample from '../shared/lisa-example.cjs';
 import {layerViews} from '../shared/layer-views.cjs';
 import {editViews} from '../shared/view-state.cjs';
@@ -302,7 +303,10 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
       restore.current={epoch:next.epoch,views};
     }else if(result.scene?.project)layerWindows.prune(result.scene.project);
     latest.current = next;
-    setData(next);
+    // A subsequent WebMCP call must see the Studies host for the new layer.
+    // Finish mounting that keyed subtree before returning the new epoch.
+    if(toolBusy.current&&next.epoch!==before.epoch)flushSync(()=>setData(next));
+    else setData(next);
   }
   async function command(message, inputSeq) {
     if (opening.current) return;
@@ -1033,7 +1037,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
               const {name,method,epsg}=spec;
               return table.apply({epoch,name,shape:{kind:'derived',method,epsg}});
             }
-            if (spec.model==='save_lisa'||spec.model==='save_moran'||spec.model==='save_multivariate'||spec.model==='save_rates'||spec.model==='save_mds'||spec.model==='shape_fields'||spec.model==='save_colocation'||spec.model==='save_cartogram')
+            if (spec.model==='save_lisa'||spec.model==='save_moran'||spec.model==='save_multivariate'||spec.model==='save_rates'||spec.model==='save_mds'||spec.model==='shape_fields'||spec.model==='save_map_classes'||spec.model==='save_colocation'||spec.model==='save_cartogram')
               return table.apply({epoch,keys:spec.keys,fields:spec.fields});
             if (spec.model==='save_pca') {
               const {components,x,options}=spec;

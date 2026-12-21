@@ -34,6 +34,7 @@ async function exerciseDistance22(part){
     return {links,isolates:+prop('Isolates'),density:prop('Non-zero'),symmetric:prop('Symmetric')};
   }
   async function coordinates(method){
+    if(!q('#weights22-id'))await click('#weights22-new');
     await set('#weights22-id','idd');
     await click('#weights22-distance');
     await set('#distance22-method',method);

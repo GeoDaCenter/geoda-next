@@ -2,6 +2,8 @@
 // this boundary. Neither transport accepts SQL, file paths or study recipes.
 import {methods,defaults as studyDefaults,rateKinds,themes,analysisSpec,autoAnalysis} from './analysisViews.cjs';
 import {partitions,clusterKinds,partitionDefaults,partitionSpec,automaticPartition,clusterPage} from './clusterViews.cjs';
+import {gridProblem} from './Shape17.mjs';
+import {variableClasses} from './classicMaps.cjs';
 import {weightsCommand} from './weightsCommand.mjs';
 import {lisaPartition} from './lisa26.mjs';
 import {conditionalRequest,multiRequest} from './plots32.mjs';
@@ -46,7 +48,7 @@ const perKind={
   averages:['meanGroups','periods','fixed','showSettings','axisDigits','valueRange','seriesName'],
   matrix:['intervals','multicolor','shape','line','point','axisDigits','standard','regimes','linear','lowess','slopes','details','span','iterations','delta'],
   conditional:['facet','hm','hk','vm','vk','theme','k','regression','hinge','hCuts','vCuts','colorCuts'],
-  mapView:['style','reference','sync','preset','showSettings','basemap','online','labels','rivers','monochrome','transparency'],
+  mapView:['style','k','displayDigits','scientific','reference','sync','preset','showSettings','basemap','online','labels','rivers','monochrome','transparency'],
   cartogram:['style','k','cartCamera','cartIterations','cartOrder','cartColors','linkedMap','showSettings'],
   colocation:['coScheme','excludeCodes','coOrder','coColors','showSettings'],
   movie:['frame','cutoff','revision','descending','cumulative','loop','reverse','speed','showSettings'],
@@ -93,7 +95,7 @@ const plotArgs={
   point:color,shape:choice('rectangle','circle','line'),status:bool,colorField:string(),scale:number(.1,2),
   meanGroups:list(2,2,choice('selected','unselected','all')),periods:list(2,2,integer(0,4095)),
   valueRange:list(0,2,{type:'number'}),seriesName:string(1024,0),line:color,origin:bool,
-  displayDigits:integer(0,9),axisDigits:integer(0,9),background:color,markColor:color,
+  scientific:bool,displayDigits:integer(0,9),axisDigits:integer(0,9),background:color,markColor:color,
   histogramMethod:string(135),binColumns:bool,multicolor:bool,
   showStats:bool,showAxes:bool,digits:integer(0,6),angles:list(2,2,number(-360,360)),zoom:number(.35,3),
   projectTo:list(0,3,integer(0,2)),rotate:bool,distances:bool,quality:integer(1,3),lineWidth:number(.5,5),
@@ -124,6 +126,10 @@ import samples from './samples.json' with {type:'json'};
 export const workspaceTools=[
   tool('open_sample','Open a bundled sample by name in an empty workspace only. Get the available names from geoda_workspace_state. Cannot replace an active project.',
     {name:string(128)},['name']),
+  tool('create_grid','Create and activate a grid layer. Give [xmin,ymin,xmax,ymax] and EPSG, or omit both for the current spatial layer extent. Defaults to 2 rows and 2 columns.',
+    {epoch,name:string(128),rows:integer(1,250000),columns:integer(1,250000),bounds:list(4,4,{type:'number'}),epsg:integer(1,999999)},['epoch','name']),
+  tool('points_from_table','Create and activate points using two numeric fields in the specified CRS. Defaults to longitude and latitude in EPSG 4326.',
+    {epoch,name:string(128),x:string(),y:string(),epsg:integer(1,999999),skipMissing:bool},['epoch','name','x','y']),
   tool('project_info','Read the active layer record, variable and time group counts, selection, active weights, source EPSG and WGS84 geographic bounds. No local paths.',{epoch},['epoch']),
   tool('table_show','Show or focus the active attribute table without changing its selection or data.',{epoch},['epoch']),
   tool('table_rename','Rename one source field without changing its type or display settings. Refresh workspace_state after the change.',
@@ -142,6 +148,8 @@ export const workspaceTools=[
   tool('class_select','Brush one or more one-based categories in a rate map, referenceRate window, box (1 lower outliers, 2 inside, 3 upper outliers) or HISTOGRAM. Read summary.legend or summary.bins for category numbers. Uses the current selection revision. Empty bands match no records.',
     {epoch,id,revision:string(24),mode:choice('replace','add','subtract','toggle'),categories:list(1,200,integer(1,200))},
     ['epoch','id','revision','mode','categories']),
+  tool('view_save_categories','Save the displayed mapView class codes (1-based, blanks for missing data) to a new column for up to 1000 rows.',
+    {epoch,id,field:string(128)},['epoch','id','field']),
   tool('cartogram_save','Save Circle Color class codes by row key into a new field. Missing colors remain blank. Returns a new epoch.',
     {epoch,id,field:string(64)},['epoch','id','field']),
   tool('colocation_save','Save the displayed co-location codes to a new table field. Unchecked categories use othersCode. Missing values stay empty. Returns a new epoch.',
@@ -150,8 +158,8 @@ export const workspaceTools=[
     {epoch,id,offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
   tool('cluster_rows','Read the actual displayed cluster labels of a fitted K-Means, K-Medians, hierarchical, K-Medoids, spectral, DBSCAN or HDBSCAN window. HDBSCAN includes coreDistance, membership and outlier. Filter by one-based category or 0 for noise. Page with offset and limit. Keys work with geoda_selection.',
     {epoch,id,category:integer(0,1000),offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
-  tool('weights','Preview or create Queen, Rook or k-nearest-neighbor weights using source keys. Create and activate set active weights. Inspect named or active weights by matrix ID (key), or page neighbor counts and isolates. For key, returns up to 1000 neighbor IDs.',
-    {epoch,action:choice('preview','inspect','create','activate'),name:string(128),kind:choice('queen','rook','knn'),order:integer(1,10),includeLower:bool,k:integer(1,999),metric:choice('km','mi','euclidean'),key:string(),isolates:bool,offset:integer(0,2147483647),limit:integer(1,100)},['epoch','action']),
+  tool('weights','Preview or create Queen, Rook or k-nearest-neighbor weights using source keys or a unique idField. Create and activate set active weights. Inspect named or active weights by matrix ID (key), or page neighbor counts and isolates. For key, returns up to 1000 neighbor IDs.',
+    {epoch,action:choice('preview','inspect','create','activate'),name:string(128),kind:choice('queen','rook','knn'),idField:string(),order:integer(1,10),includeLower:bool,k:integer(1,999),metric:choice('km','mi','euclidean'),key:string(),isolates:bool,offset:integer(0,2147483647),limit:integer(1,100)},['epoch','action']),
   tool('selection','Select up to 100 source row keys using the current selection revision. An empty replace clears the selection.',
     {epoch,revision:string(24),mode:choice('replace','add','subtract','toggle'),keys:list(0,100)},
     ['epoch','revision','mode','keys']),
@@ -171,7 +179,7 @@ export const workspaceTools=[
     {epoch,name:string(128),fields:list(2,128),labels:list(2,128,string(128)),replace:bool},['epoch','name','fields','labels']),
   tool('time_seek','Move the Time Player to a zero-based period. Only synced axes follow it.',
     {epoch,index:integer(0,4095)},['epoch','index']),
-  tool('view_open','Open one independent linked study. '+help,{epoch,kind:choice(...kinds),...plotArgs},['epoch','kind','fields']),
+  tool('view_open','Open one independent linked study. For mapView specify a field and style. Use k=2–10 for geoquantile, geojenks or geoequal. Themeless style is themeless. '+help,{epoch,kind:choice(...kinds),...plotArgs},['epoch','kind','fields']),
   tool('view_update','Update only the named window, retaining its other settings. '+help,{epoch,id,...plotArgs},['epoch','id']),
   tool('lisa_map','Read a visible map from a lisa26, localBi or gearyMulti window. A ready mapOutput with a matching map also accepts direct row and PNG requests without scope, links or cell filters. Request a PNG with legend, or a zero-based page of 100 keyed results. Filter rows by category and/or zero-based cell (left to right, top to bottom on conditional cluster maps). Optional scope uses all significant cores, their non-core neighbors or both before filtering rows. Use links mutual or either for connected cores of the same class on a cluster map. Optional component is one-based, as displayed. For map comparison use category (main), rightCategory (linked) and/or overlap. Paired PNG includes both legends.',
     {epoch,id,links:choice('mutual','either'),component:integer(1,2147483647),scope:choice('cores','neighbors','both'),cell:integer(0,48),map:choice('cluster','significance','comparison'),
@@ -323,6 +331,15 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
     o.manual=g?g.fields.indexOf(names[0]):0;
   }
   if(kind==='mapView'){
+    if(patch.displayDigits!=null||patch.scientific!=null){
+      o.appearance={...o.appearance};
+      if(patch.displayDigits!=null)o.appearance.precision=patch.displayDigits;
+      if(patch.scientific!=null)o.appearance.scientific=patch.scientific;
+    }
+    if(o.style==='themeless'&&preset)throw Error('Choose a classified map to use a palette');
+    if(patch.k!=null&&(!variableClasses.includes(o.style)||patch.k>10))throw Error('Choose 2–10 classes for Quantile, Natural Breaks or Equal Intervals');
+    if(!variableClasses.includes(o.style))delete o.k;
+    if(patch.k!=null&&patch.k!==prior?.options.k)delete o.colors;
     if(patch.basemap&&Object.hasOwn(onlineThemes,patch.basemap)&&!patch.online)
       throw Error('Invalid request. Online themes need explicit online=true');
     if(patch.online&&!Object.hasOwn(onlineThemes,o.basemap))throw Error('Invalid online basemap');
@@ -359,14 +376,14 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
     for(const [i,ref] of ['reference','secondReference'].entries()){
       if(i>=names.length)continue;
       const style=i&&o.secondary||o.style;
-      if(!mapStyles(theme).includes(style))throw Error('Unknown map classification');
+      if(!(kind==='mapView'&&style==='themeless')&&!mapStyles(theme).includes(style))throw Error('Unknown map classification');
       if(o[ref]&&(!groupOf(theme.time,names[i])?.fields.includes(o[ref])||style==='unique'||style.startsWith('custom:')))
         throw Error('Reference and displayed fields must belong to the same time group. Clear the reference for custom breaks or unique values.');
     }
     if(patch.style&&patch.style!==prior?.options.style)delete o.colors;
     if(preset&&o.style!=='unique'){
       const n=theme.profiles?.find(p=>'custom:'+p.title===o.style)?.colors.length??
-        ({quartiles:4,geoquantile:5,geoequal:5,geojenks:5,octiles:8}[o.style]||6);
+        (o.k||{quartiles:4,geoquantile:5,geoequal:5,geojenks:5,octiles:8}[o.style]||6);
       o.colors={...palette(preset,n)};
     }
   }
@@ -403,7 +420,7 @@ export function recordWindow(item,version,fields,options,summary){
   if(!v)return false;
   item.confirmed=version;
   item.settings=v;
-  if((['HISTOGRAM','box','matrix'].includes(item.kind)||item.kind==='cartogram'||item.kind==='colocation'||clusterKinds.includes(item.kind)||methods.includes(item.kind))&&summary){
+  if((['HISTOGRAM','box','matrix','mapView'].includes(item.kind)||item.kind==='cartogram'||item.kind==='colocation'||clusterKinds.includes(item.kind)||methods.includes(item.kind))&&summary){
     const {members,outputs,...stats}=summary;
     item.outputs=outputs;
     item.members=members;
@@ -462,7 +479,7 @@ export async function workspaceCommand(name,args,host){
     const layers=s.project?.layers?.map(({name,active,rows},index)=>({
       index,name,active,rows,layerId:epoch+'@'+(s.project.viewIds?.[index]??index)}));
     return {...stats,windows:windows().map(w=>w.summary?.revision!=null&&String(w.summary.revision)!==String(stats.revision)
-      ?{...w,ready:false,summary:undefined}:w),layers,weightNames:s.project?.weightNames??[],activeWeights:s.project?.activeWeights??null,time:s.theme.time||null,mapStyles:mapStyles(s.theme),
+      ?{...w,ready:false,summary:undefined}:w),layers,weightNames:s.project?.weightNames??[],activeWeights:s.project?.activeWeights??null,time:s.theme.time||null,mapStyles:['themeless',...mapStyles(s.theme)],
       undo:s.project?.tableUndo?.label,redo:s.project?.tableRedo?.label};
   }
   if(name==='geoda_weights')return weightsCommand(args,host,current);
@@ -530,6 +547,28 @@ export async function workspaceCommand(name,args,host){
     current();
     if(!visible)throw Error('Table did not open');
     return {epoch,visible};
+  }
+  if(name==='geoda_create_grid'||name==='geoda_points_from_table'){
+    const {name:layer,x,y,skipMissing=false,rows=2,columns=2,bounds,epsg}=args;
+    const layers=current().project.layers;
+    if(!layer.trim()||layers.some(l=>l.name.toLowerCase()===layer.trim().toLowerCase()))throw Error('Choose a new layer name');
+    let shape;
+    if(name==='geoda_create_grid'){
+      const index=layers.findIndex(l=>l.active);
+      if(bounds?epsg==null:epsg!=null||!layers[index]?.epsg)throw Error('Specify both bounds and EPSG or use a spatial layer');
+      const crs=epsg??layers[index].epsg;
+      const problem=gridProblem(rows,columns,bounds??null,crs);
+      if(problem)throw Error(problem);
+      shape={kind:'grid',rows,columns,epsg:crs,...(bounds?{bounds}:{layer:index})};
+    }else{
+      if(x===y)throw Error('Choose distinct X and Y fields');
+      shape={kind:'points',x,y,epsg:epsg??4326,skip_missing:skipMissing};
+    }
+    const next=await host.edit(epoch,{name:layer.trim(),shape});
+    if(!next||next===epoch)throw Error('No layer change confirmed');
+    const s=host.state();
+    if(s?.epoch!==next)throw Error('Workspace changed after creating the layer');
+    return {epoch:next,layer:s.project.layers.find(l=>l.active)?.name,rows:s.rows};
   }
   if(name==='geoda_table_rename'||name==='geoda_table_add'){
     let variable;
@@ -675,10 +714,10 @@ export async function workspaceCommand(name,args,host){
     if(!next||next===epoch)throw Error('No table change confirmed');
     return {epoch:next,fields:fields.map(f=>f.field),rows:out.keys.length};
   }
-  if(name==='geoda_colocation_save'||name==='geoda_cartogram_save'){
-    const cart=name==='geoda_cartogram_save';
-    if(prior.kind!==(cart?'cartogram':'colocation')||!prior.ready)
-      throw Error(cart?'Choose a configured cartogram':'Choose a configured co-location map');
+  if(['geoda_colocation_save','geoda_cartogram_save','geoda_view_save_categories'].includes(name)){
+    const target=name==='geoda_cartogram_save'?'cartogram':name==='geoda_view_save_categories'?'mapView':'colocation';
+    if(prior.kind!==target||!prior.ready||prior.options?.style==='themeless')
+      throw Error('Choose a configured '+target+' with categories');
     const field=args.field.trim();
     const {columns}=await query({});
     if(!field||columns.some(c=>c.toLowerCase()===field.toLowerCase()))throw Error('Choose a new field name');
@@ -690,7 +729,7 @@ export async function workspaceCommand(name,args,host){
     if(!out||out.keys.length!==initial.rows)throw Error('Use a result with up to 1000 rows');
     const next=await host.edit(epoch,{keys:out.keys,fields:[{field,values:out.values}]});
     if(!next||next===epoch)throw Error('No table change confirmed');
-    return {epoch:next,field,rows:out.keys.length,...(cart?{}:{othersCode:prior.summary.othersCode})};
+    return {epoch:next,field,rows:out.keys.length,...(target==='colocation'?{othersCode:prior.summary.othersCode}:{})};
   }
   if(name==='geoda_analysis_rows'){
     if(!prior.ready||(!referenceRows&&!['box','HISTOGRAM'].includes(prior.kind)&&prior.kind!=='cartogram'&&prior.kind!=='colocation'&&!methods.includes(prior.kind))||clusterKinds.includes(prior.kind))throw Error('Choose a fitted analysis');

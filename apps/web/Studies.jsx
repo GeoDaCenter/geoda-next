@@ -9,7 +9,13 @@ import lisaExample from '../shared/lisa-example.cjs';
 import lisaKinds from '../shared/lisa26.json';
 import maps from '../shared/statmaps19.json';
 import geometry from '../shared/geometry18.json';
-import methods18 from '../shared/category18.json';
+import classicMaps from '../shared/classicMaps.cjs';
+
+function mapItem(open,{id,label,children,kind,facet}){
+  return children?<details key={id}><summary data-command={id}>{label}</summary>
+    {children.map(item=>mapItem(open,item))}</details>:
+    <button key={id} data-command={id} onClick={()=>open(kind,facet)}>{label}</button>;
+}
 import samples from '../shared/samples.json';
 import { createPortal } from 'react-dom';
 import React, { useState, useRef, useEffect, useMemo } from 'react';
@@ -308,7 +314,7 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
             </button>
             {menu === title && (
               <div className="gda-dropdown" style={popup?.position}>
-                {menus.legacy[title]?.map(({id,label,kind,facet,entry})=>
+                {title!=='Map'&&menus.legacy[title]?.map(({id,label,kind,facet,entry})=>
                   <button key={id} data-command={id} disabled={!!entry&&!demo} onClick={()=>{
                     if(entry){setMenu(null);onOpen(entry)}
                     else open(kind,facet);
@@ -334,24 +340,8 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
                   <button data-command="tools-join" onClick={()=>open('table-join')}>Spatial Join</button>
                   <button data-command="tools-dissolve" onClick={()=>open('table-spatial')}>Dissolve</button>
                 </>}
-                {title==='Map' && <>
-                  {Object.entries(methods18).map(([method,label])=>!method.startsWith('geo')?
-                    <button key={method} data-command={'map-'+method} onClick={()=>open('categories',{method,k:method==='unique'?5:6})}>{label}</button>:
-                    <details key={method}>
-                      <summary data-command={'map-'+method}>{label}</summary>
-                      {Array.from({length:9},(_,i)=><button key={i} data-command={'map-'+method+'-'+(i+2)}
-                        onClick={()=>open('categories',{method,k:i+2})}>{i+2}</button>)}
-                    </details>)}
-                  <details><summary data-command="map-custom">Custom Breaks</summary>
-                    <button data-command="map-custom-new" onClick={()=>open('categories','new')}>Create New Custom</button>
-                    <button data-command="map-custom-edit" onClick={()=>open('categories','edit')}>Category Editor</button>
-                  </details>
-                  <button data-command="map-categories-save" onClick={()=>open('categories','save')}>Save Categories</button>
-                </>}
-                {title==='Map' && <button data-command="heat30" onClick={()=>open('heat30')}>Heat Map</button>}
-                {title==='Map' && Object.entries(maps).map(([id,label])=>(
-                  <button key={id} data-command={id} onClick={()=>open(id)}>{label}</button>
-                ))}
+                {title==='Map' && classicMaps.menu.map(item=>mapItem(open,item))}
+                {title==='Map' && <button data-command="mapView" onClick={()=>open('mapView')}>{maps.mapView}</button>}
                 {title==='Map' && Object.entries(geometry).map(([kind,{label,actions}])=>(
                   <details key={kind}>
                     <summary data-command={'map-'+kind}>{label}</summary>
@@ -361,14 +351,6 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
                     ))}
                   </details>
                 ))}
-                {title==='Map' && <details>
-                  <summary data-command="maps">Rates-Calculated Map</summary>
-                  {Object.entries(groups.Rates).filter(([id])=>id!=='change').map(([id,label])=>(
-                    <button type="button" key={id} data-command={'map-'+id} onClick={()=>open(id)}>
-                      {id==='rate'?'Raw Rate':label}
-                    </button>
-                  ))}
-                </details>}
                 {title === 'Sample Data' && (
                   <a className="gda-classroom" href="./classroom.html" target="_blank" rel="noopener noreferrer"
                     onClick={() => setMenu(null)}>Classroom Exercises ↗</a>

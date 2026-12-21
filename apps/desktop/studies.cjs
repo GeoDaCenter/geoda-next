@@ -10,7 +10,7 @@ const {calculatorSpec,rateTools}=require('../shared/rates19.cjs');
 const conditional = require('../shared/conditional.json');
 const maps = require('../shared/statmaps19.json');
 const geometry = require('../shared/geometry18.json');
-const methods18 = require('../shared/category18.json');
+const classicMaps = require('../shared/classicMaps.cjs');
 const labels = Object.assign({mapOutput:'Map',preferences:'Preferences',heat30:'Heat Map',weights22:'Weights Manager',categories:'Category Editor'},maps, ...Object.values(groups),Object.fromEntries(Object.entries(geometry).map(([k,v])=>[k,v.label])));
 module.exports = function studies({ openProject, send, sample, toolbar, state, click, newMap, tableTool, savePca, saveMds, saveShape, saveCategories }) {
   const views = new Map(),
@@ -236,7 +236,8 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
     if (spec?.model==='save_mds' && ['match22','validity22','heat30','dbscan30','hdbscan30','mds','tsne','ward','kmeans','kmedians','pam','spectral','scmeans','makespatial','schc','skater','redcap','azp','maxp'].includes(v?.kind) && !v.busy &&
         v.epoch===epoch && state()?.epoch===epoch)
       return saveMds(epoch,spec);
-    if (((spec?.model==='save_colocation' && v?.kind==='colocation') ||
+    if (((spec?.model==='save_map_classes' && v?.kind==='mapView') ||
+         (spec?.model==='save_colocation' && v?.kind==='colocation') ||
          (spec?.model==='save_cartogram' && v?.kind==='cartogram')) && !v.busy &&
         v.epoch===epoch && state()?.epoch===epoch) return saveMds(epoch,spec);
     if (spec?.model==='save_pca' && v?.kind==='pca' && !v.busy &&
@@ -299,6 +300,8 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
     const legacy=section=>menus.legacy[section].map(({id,label,entry,accelerator,kind,facet})=>({
       id,label,accelerator,click:()=>entry==='project'?openProject():entry?toolbar()?.webContents.send('connect-source',entry):open(kind,facet)
     }));
+    const mapItem=({id,label,children,kind,facet})=>children?
+      {id,label,submenu:children.map(mapItem)}:{id,label,click:()=>open(kind,facet)};
     const template = [
       ...(process.platform === 'darwin' ? [{ role: 'appMenu',submenu:[
         {role:'about'},sep(),preferences,sep(),{role:'services'},sep(),
@@ -343,27 +346,13 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
         {type:'separator'}, tool('Format Variable…','format'), tool('Save Selected As Layer…','subset'),
         tool('Columns…','columns'), tool('SQL Editor','sql'),
       ] },
-      { label: 'Map', submenu: [{ label: 'Map', id:'new-map', click: ()=>open('mapView') },
+      { label: 'Map', submenu: [
+        ...classicMaps.menu.map(mapItem),
+        {label:'New Map…',id:'new-map',click:()=>open('mapView')},
         {label:'Duplicate overview map',id:'duplicate-map',click:newMap},
-        ...Object.entries(methods18).map(([method,label])=>!method.startsWith('geo')?
-          {label,id:'map-'+method,click:()=>open('categories',{method,k:method==='unique'?5:6})}:
-          {label,submenu:Array.from({length:9},(_,i)=>({label:String(i+2),id:'map-'+method+'-'+(i+2),
-            click:()=>open('categories',{method,k:i+2})}))}),
-        {label:'Custom Breaks',submenu:[
-          {label:'Create New Custom',id:'map-custom-new',click:()=>open('categories','new')},
-          {label:'Category Editor',id:'map-custom-edit',click:()=>open('categories','edit')},
-        ]},
-        {label:'Save Categories',id:'map-categories-save',click:()=>open('categories','save')},
-        {label:'Heat Map',id:'heat30',click:()=>open('heat30')},
-        ...legacy('Map'),
-        ...items(Object.fromEntries(Object.entries(maps).filter(([id])=>id!=='mapView'))),
         ...Object.entries(geometry).map(([kind,{label,actions}])=>({label,submenu:Object.entries(actions).map(
           ([action,text])=>({label:text,id:'map-'+kind+'-'+action,click:()=>open(kind,action)})
         )})),
-        { label:'Rates-Calculated Map', submenu: Object.entries(groups.Rates)
-            .filter(([id])=>id!=='change').map(([id,label])=>({
-               id:'map-'+id,label:id==='rate'?'Raw Rate':label,click:()=>open(id)
-            })) }
       ] },
       ...Object.entries(groups).map(([label, cmds]) => ({
         label,

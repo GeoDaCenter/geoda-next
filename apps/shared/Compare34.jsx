@@ -8,9 +8,10 @@ export const types73={
   geoquantile:'Quantile Map · 5',sextiles:'Quantile Map · 6',octiles:'Quantile Map · 8',
   geoequal:'Equal Intervals · 5',geojenks:'Natural Breaks · 5',stddev:'Standard Deviation Map',percentile:'Percentile Map'
 };
-export function Choices({profiles=[]}){
+export function Choices({profiles=[],single=false}){
   return <>
-    {Object.entries(types73).map(([v,t])=><option key={v} value={v}>{t}</option>)}
+    {single&&<option value="themeless">Themeless Map</option>}
+    {Object.entries(types73).map(([v,t])=><option key={v} value={v}>{single?t.replace(/ · 5$/,''):t}</option>)}
     {profiles.length>0&&<optgroup label="Custom Breaks">
       {profiles.map(p=><option key={p.title} value={'custom:'+p.title}>{p.title}</option>)}
     </optgroup>}

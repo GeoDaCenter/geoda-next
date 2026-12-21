@@ -1,3 +1,5 @@
+import {LegendOptions,legendLabel,ink} from './Map33.jsx';
+import {counts,variableClasses,types} from './classicMaps.cjs';
 import {WindowFrame} from './WindowFrame.jsx';
 import {VariablePicker} from './VariablePicker.jsx';
 import {LinkedStat} from './MapWindow.jsx';
@@ -36,6 +38,14 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   // legend has no break array. Only the no-data swatch is immutable.
   const fixed=id=>!!sharedColors&&(legend[id].label==='No data'||(style.breaks!=null&&id>style.breaks.length));
   const fill=id=>fixed(id)?legend[id].color:colors[id]||legend[id].color;
+  const [editing,setEditing]=useState(null);
+  const visual=tools?.appearance;
+  const legendTheme=visual&&{field:title,legend,method,breaks:style.breaks,
+    mapStyle:{...visual,colors:legend.map((_,i)=>fill(i)),order}};
+  const editLegend=(e,i)=>{
+    if(!visual||fixed(i))return;
+    e.preventDefault();e.stopPropagation();setEditing(i);
+  };
   const drag=useRef(null);
   function swap(from,to){
     const next=transpose(order,legend.map((_,i)=>fill(i)),from,to);
@@ -45,7 +55,8 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
       style.editCo(all,next.colors);
     }else (changeOrder??reorder)(next.order);
   }
-  return <WindowFrame className="stat-panel" heading={title+(method?' · '+(types73[method]||method.slice(7)):'')}
+  return <WindowFrame className="stat-panel" heading={title+(method&&method!=='themeless'?' · '+(variableClasses.includes(method)?
+    types73[method].replace(/5$/,String(style.breaks.length+1)):types73[method]||method.slice(7)):'')}
     shortcuts={<>
       {hover!=null&&<small className="map-hover">{typeof hover==='string'?hover:keys[hover]+' · '+(values?format(values[hover]):legend[classes[hover]].label)}</small>}
       {backdrop?.controls}{settingsButton}
@@ -55,29 +66,37 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
       <button disabled={!selected.size} onClick={()=>links.onSelect([],'replace')}>Clear Selection</button>
       <button onClick={()=>links.onSelect(keys.map((_,i)=>i).filter(i=>!selected.has(i)),'replace')}>Invert Selection</button>
     </>}>
-    {bars?<ClassBars {...{title,style,method,links,selected,keys,inspect}}/>:<svg data-panel={title} viewBox="0 0 620 500" aria-label={title} {...bind} {...navigation}>
+    {editing!=null&&legendTheme&&<LegendOptions independent index={editing} theme={legendTheme} compact={compact}
+      apply={next=>{
+        const {colors,order,...appearance}=next??{};
+        paint(colors?{...colors}:{});
+        tools.changeAppearance(appearance);
+      }} close={()=>setEditing(null)}/>}
+    {bars?<ClassBars {...{title,style,method,links,selected,keys,inspect}}/>:<svg style={visual?{background:visual.map_background}:undefined} data-panel={title} viewBox="0 0 620 500" aria-label={title} {...bind} {...navigation}>
       {backdrop?.underlay}
       {locations.map(([cx,cy],i)=>{
         const hit=selected.has(i),props={'data-slot':i,fillOpacity:backdrop?.opacity,opacity:selected.size&&!hit?.28:1,'data-selected':hit,'data-class':classes[i],
           fill:fill(classes[i]),onPointerEnter:()=>inspect(i),onPointerLeave:()=>inspect(null),
-          stroke:areas?'#657e8a':radius?'#475d7180':'#fff',strokeWidth:(areas||radius) ? .55 : .95};
+          stroke:visual?(visual.outlines?visual.outline:'none'):areas?'#657e8a':radius?'#475d7180':'#fff',strokeWidth:(areas||radius) ? .55 : .95};
         return areas?.[i]?<path key={i} d={areas[i]} fillRule="evenodd" {...props}/>:
           <circle key={i} cx={cx} cy={cy} r={radius?radius[i]:3} {...props}/>;
       })}
       {overlay}
     </svg>}
-    <div className="stat-legend" aria-label={title+' legend'}>
-      {order.map((i,j)=><div key={i} {...(style.codes?moveCategory(drag,i,order,swap):{})}>
+    <div className="stat-legend" style={visual?{background:visual.background}:undefined} aria-label={title+' legend'}>
+      {order.map((i,j)=><div key={i} onContextMenu={e=>editLegend(e,i)}
+        onKeyDown={e=>{if(e.key==='ContextMenu'||e.key==='F10'&&e.shiftKey)editLegend(e,i)}} {...(style.codes?moveCategory(drag,i,order,swap):{})}>
         {compare?<span style={{display:'block',width:14,height:14,borderRadius:3,background:fill(i)}}/>:
         <input type="color" aria-label={'Change color of '+legend[i].label}
           value={fill(i).startsWith('#')?fill(i):'#647189'} style={{background:fill(i)}}
           disabled={fixed(i)}
           onChange={e=>style.editCo?style.editCo(style.coOrder,legend.map((item,index)=>index===i?e.target.value:item.color)):
             paint({...colors,[i]:e.target.value})}/>}
-        <button type="button" data-co-key={legend[i].key} data-bin={i} data-count={legend[i].count} data-active={n[i]}
+        <button type="button" style={visual&&!n[i]?{background:'transparent',color:ink(visual.background)}:undefined} data-co-key={legend[i].key} data-bin={i} data-count={legend[i].count} data-active={n[i]}
           title={legend[i].label} disabled={!legend[i].count}
           onClick={e=>links.onSelect(classes.flatMap((c,index)=>c===i?[index]:[]),e.shiftKey?'add':'replace')}>
-          <span>{style.unique||style.editCo||method==='unique'?legend[i].label:legend[i].label.replace(/[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?/g,compact)}</span><b>{n[i]?n[i]+'/':''}{legend[i].count}</b>
+          <span>{style.unique||style.editCo||method==='unique'||method?.startsWith('custom:')?legend[i].label:
+            legendLabel(legendTheme??{},legend[i].label,compact,visual)}</span><b>{n[i]?n[i]+'/':''}{legend[i].count}</b>
         </button>
         {!compare&&<><button disabled={!j} aria-label="Move category up" onClick={()=>swap(i,order[j-1])}>↑</button>
         <button disabled={j===order.length-1} aria-label="Move category down" onClick={()=>swap(i,order[j+1])}>↓</button></>}
@@ -190,12 +209,20 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     return initial.map((f,i)=>columns.includes(f)?f:columns[i]||columns[0]||'');
   });
   const opts=state.savedView?.options;
-  const [choosing,setChoosing]=useState(single&&!state.savedView?.fields.every(f=>columns.includes(f)));
+  const [choosing,setChoosing]=useState(single&&state.facet?.method!=='themeless'&&!state.savedView?.fields.every(f=>columns.includes(f)));
   const [colors,paint]=useState(opts?.colors||{});
   const [showSettings,toggleSettings]=useState(opts?.showSettings??(movie||match&&sources.length<2));
   const [co,configureCo]=useState(()=>match?(opts||{coScheme:'unique',coOrder:[],coColors:[],excludeCodes:[]}):null);
   const [secondary,setSecond]=useState(opts?.secondary||''),[bars,showBars]=useState(opts?.bars??false);
-  const [descending,desc]=useState(opts?.descending??false),[style,shade]=useState(opts?.style||(single?'geoquantile':'box15'));
+  const [descending,desc]=useState(opts?.descending??false),[style,shade]=useState(opts?.style||(single?state.facet?.method||'geoquantile':'box15'));
+  const [appearance,changeAppearance]=useState(opts?.appearance||{});
+  const [savingCodes,saveCodes]=useState(false);
+  const [categories,setCategories]=useState(opts?.k??state.facet?.k??5);
+  const k=single&&variableClasses.includes(style)?categories:undefined;
+  function classify(method,n=5){
+    saveCodes(false);setCategories(n);paint({});shade(method);
+    if(['unique','themeless'].includes(method)||method.startsWith('custom:'))change('reference',undefined);
+  }
   const time=single||compare?state.theme?.time:undefined;
   const profiles=state.theme?.profiles;
   const [periods,configure]=useState(()=>({sync:opts?.sync??false,syncSecond:opts?.syncSecond??false,
@@ -212,7 +239,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     change(syncKey,false);
     choose(sources.map((v,j)=>j===i?field:v));
   }
-  const settingsKey=JSON.stringify({model:'statmap',method:kind,x,options:{descending,style,
+  const settingsKey=JSON.stringify({model:'statmap',method:kind,x,options:{descending,style,k,
     ...(match?{excludeCodes:co.excludeCodes}:{}),
     ...(compare&&secondary?{secondStyle:secondary}:{}),
     ...((compare||single)?{reference:mapsAtTime[0]?.reference,profile:mapsAtTime[0]?.profile,
@@ -224,13 +251,15 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   const live=useRef(),queue=useRef(Promise.resolve());
   live.current={query,send,rev:state.rev};
   const backdrop=useWindowBase({single,outline,opts,state,queue,live});
+  const codes=useMemo(()=>single&&style!=='themeless'&&data?.settings===settings?
+    data.classes.map((c,i)=>data.values[i]==null?null:c+1):null,[data,settings]);
   useEffect(()=>{
-    if((compare||single&&backdrop.ready)&&!choosing&&data?.settings===settings)record?.(x,{...backdrop.options,secondary,bars,descending,style,colors,showSettings,
+    if((compare||single&&backdrop.ready)&&!choosing&&data?.settings===settings)record?.(x,{...backdrop.options,secondary,bars,descending,style,k,colors,showSettings,appearance,
       sync:mapsAtTime[0].synced,syncSecond:mapsAtTime[1]?.synced,
       reference:mapsAtTime[0].reference,secondReference:mapsAtTime[1]?.reference},
-      {background:backdrop.summary,maps:(single?[data]:[data.left,data.right]).map((p,i)=>({breaks:p.breaks,counts:p.legend.map(l=>l.count),
+      {background:backdrop.summary,outputs:codes&&meta.keys.length<=1000?{keys:meta.keys,values:codes}:undefined,maps:(single?[data]:[data.left,data.right]).map((p,i)=>({breaks:p.breaks,counts:p.legend.map(l=>l.count),
         ...((i&&secondary||style)==='unique'?{labels:p.legend.map(l=>l.label)}:{})}))});
-  },[settings,data,bars,colors,choosing,periods,showSettings,backdrop.summary]);
+  },[settings,data,bars,colors,appearance,choosing,periods,showSettings,backdrop.summary]);
   const coloc=useMemo(()=>match&&data?.settings===settings?coLegend(data,co):null,[match,data,settings,co]);
   useEffect(()=>{
     if(!match)return;
@@ -294,9 +323,16 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   }
   const settingsButton=<button type="button" className="map-settings" aria-expanded={!compact}
     onClick={()=>toggleSettings(compact)}>{compact?(movie?'Map Movie':compare?'Comparison':'Map settings'):'Hide settings'}</button>;
-  const tools={busy,actions:<>
+  const tools={busy,changeAppearance,appearance:single?{outlines:true,outline:'#657e8a',background:'#ffffff',map_background:'#ffffff',...appearance}:null,actions:<>
     <button onClick={()=>edit('select,button')}>{movie?'Map Movie':compare?'Comparison':'Variables'}…</button>
-    {single&&<button onClick={()=>edit('[aria-label="Map type"]')}>Change Current Map Type…</button>}
+    {single&&<details><summary>Change Current Map Type</summary>
+      {types.map(t=>t.children?<details key={t.id}><summary>{t.label}</summary>
+        {t.children.map(({id,label,facet})=><button key={id} data-change={id}
+          onClick={()=>classify(facet.method,facet.k)}>{label}</button>)}</details>:
+        <button key={t.id} onClick={()=>classify(t.facet.method)}>{t.label}</button>)}
+      <button onClick={()=>edit('[aria-label="Map type"]')}>Map settings…</button>
+    </details>}
+    {single&&<button disabled={!codes} onClick={()=>saveCodes(true)}>Save Categories…</button>}
     {ramp.length>=2&&<button onClick={()=>edit('[data-edit-palette] button')}>Color and Palette…</button>}
     {match&&<>
       <button onClick={()=>edit('#co-scheme')}>Set up Co-locations…</button>
@@ -310,16 +346,20 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   </>};
   return <div className="stat-view" data-compact={compact} data-study={kind} data-count={selected.size} data-revision={state.rev}>
     <style>{css}</style>
+    {savingCodes&&codes&&<SaveCodes close={()=>saveCodes(false)} save={field=>query({model:'save_map_classes',
+      keys:meta.keys,fields:[{field,values:codes}]})}/>}
     {backdrop.connection&&<div className="stat-connect">{backdrop.connection}</div>}
     <section data-map-breaks={data&&(compare||single)?JSON.stringify(panels.map(p=>p.breaks)):undefined}>{choosing?<form className="map-fields" onSubmit={e=>{e.preventDefault();setChoosing(false)}}>
       <h2>Variable Settings</h2>
-      <select aria-label="Map variable" size={12} autoFocus value={x[0]} onChange={e=>select(0,e.target.value)}
+      <strong>{types.find(t=>t.id==='map-'+style)?.label}{k?' · '+k:''}</strong>
+      <label htmlFor="map145-variable">First Variable (X)</label>
+      <select id="map145-variable" aria-label="Map variable" size={12} autoFocus value={x[0]} onChange={e=>select(0,e.target.value)}
         onDoubleClick={()=>setChoosing(false)}>{columns.map(field=><option key={field}>{field}</option>)}</select>
       <MapPeriod period={mapsAtTime[0]} index={0} time={time} change={change} select={f=>select(0,f)}/>
       <button type="submit" className="primary" disabled={!x[0]}>OK</button> <button type="button" onClick={onClose}>Cancel</button>
     </form>:panels.length?panels.map((p,i)=>i===1&&!(compare&&bars)?
       <LinkedStat key="second" role="second" title={mapsAtTime[i].label} keys={meta.keys} layout={layout}
-        style={p} method={compare?(secondary||style):null}/>:<Panel key={i+JSON.stringify(settings)+bars} bars={compare&&i===1&&bars} sharedColors={single?[colors,paint]:undefined} method={compare||single?(i&&secondary||style):null} title={match?x.join(' ∩ '):mapsAtTime[i].label}
+        style={p} method={compare?(secondary||style):null}/>:<Panel key={i+JSON.stringify(settings)+bars} bars={compare&&i===1&&bars} sharedColors={single?[colors,paint]:undefined} method={compare||single?(i&&secondary||style):null} title={match?x.join(' ∩ '):style==='themeless'?'Themeless Map':mapsAtTime[i].label}
       backdrop={backdrop} tools={i===0?tools:undefined} settingsButton={i===0&&settingsButton} style={p} compare={compare} values={p.values} {...{layout,selected,links}} keys={meta.keys}/>):
       <span role="status">{match&&x.length<2?'Select at least two integer variables.':error?'Check map options.':'Preparing map…'}</span>}</section>
     <aside ref={sidebar} hidden={compact}>
@@ -333,8 +373,11 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
           </label>
           <MapPeriod period={mapsAtTime[i]} index={i} time={time} change={change} select={f=>select(i,f)}/>
         </React.Fragment>)}
-        {single&&<label>Map type<select aria-label="Map type" value={style} onChange={e=>{paint({});shade(e.target.value)}}>
-          <Choices profiles={profiles}/>
+        {single&&<label>Map type<select aria-label="Map type" value={style} onChange={e=>classify(e.target.value)}>
+          <Choices profiles={profiles} single/>
+        </select></label>}
+        {k&&<label>Categories<select aria-label="Categories" value={k} onChange={e=>classify(style,+e.target.value)}>
+          {counts.map(n=><option key={n}>{n}</option>)}
         </select></label>}
         {ramp.length>=2&&<div data-edit-palette="">Palette
           <PalettePicker embedded colors={ramp} onChange={next=>paint({...next})}/>
@@ -388,6 +431,25 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
       </fieldset>
     </aside>
   </div>;
+}
+
+function SaveCodes({save,close}){
+  const ref=useRef(null);
+  const [field,setField]=useState('CATEGORIES'),[error,fail]=useState(''),[busy,wait]=useState(false);
+  useEffect(()=>{const el=ref.current;el.showModal();return ()=>el.close()},[]);
+  return <dialog ref={ref} aria-label="Save Categories" onCancel={e=>busy?e.preventDefault():close()}>
+    <form onSubmit={async e=>{
+      e.preventDefault();wait(true);
+      try{await save(field.trim());close()}catch(err){fail(err.message);wait(false)}
+    }}>
+      <h3>Save Categories</h3>
+      <label>New variable name <input autoFocus value={field} onChange={e=>setField(e.target.value)}/></label>
+      <p>Categories start at 1. Missing values stay empty.</p>
+      {error&&<p role="alert">{error}</p>}
+      <button type="button" disabled={busy} onClick={close}>Cancel</button>
+      <button disabled={busy||!field.trim()}>OK</button>
+    </form>
+  </dialog>;
 }
 
 export function StatMap(props){
