@@ -38,6 +38,7 @@ function useLisaText(){
   return useLanguage()==='zh'?label=>label==='Negative'?t('Negative association'):
     label==='Positive'?t('Positive association'):t(label):t;
 }
+import {useSvgNavigation} from './CartogramNavigation.jsx';
 import {MapHost,MapWindow,LinkedLisa} from './MapWindow.jsx';
 import {LisaMenu,menuStyle,shapes,ShapeOptions,useLisaMenu} from './LisaOptions.jsx';
 export const css=`
@@ -88,6 +89,11 @@ export const css=`
 .lisa-root .lisa-facets{display:grid;overflow:auto;flex:1;gap:4px;padding:6px}
 .lisa-root .lisa-cell{display:flex;flex-direction:column;text-align:center;border:1px solid #e1eaf0;border-radius:6px}
 .lisa-root .lisa-cell button{max-width:100%;border:none}
+.lisa-root .cart-tools{display:flex;gap:3px;padding:3px 7px;border-bottom:1px solid #ccd9e2;flex:none;overflow-x:auto}
+.lisa-root .cart-tools button{display:grid;place-items:center;padding:2px;border:1px solid transparent;background:transparent}
+.lisa-root .cart-tools img{width:22px;height:22px}
+.lisa-root .cart-tools button:nth-child(2){margin-right:8px}
+.lisa-root .cart-tools button[aria-pressed=true]{border-color:#52918d;background:#ddf3ef}
 .lisa-root .lm-panel{position:relative;container-type:inline-size}
 .lisa-root .lm-body{display:flex;flex:1;min-height:0}
 .lisa-root .lm-body .lisa-legend{flex-direction:column;flex-wrap:nowrap;overflow:auto;border-right:1px solid #dce5e9;padding:6px;max-width:46%}
@@ -124,7 +130,7 @@ export const css=`
 }
 `;
 
-function GeoMap({type,boxValues,geo,keys,selected,onSelect,onPreview,onCancel,result,view,slots,overlay,shape,outlines,contextId,fit=false}){
+function GeoMap({type,navigation,boxValues,geo,keys,selected,onSelect,onPreview,onCancel,result,view,slots,overlay,shape,outlines,contextId,fit=false}){
   const t=useLisaText();
   const centers=useMemo(()=>{
     const include=slots&&new Set(slots);
@@ -140,15 +146,15 @@ function GeoMap({type,boxValues,geo,keys,selected,onSelect,onPreview,onCancel,re
     const mark=active.has(i);
     return <path key={i} data-slot={i} data-category={view[type][i]} data-marked={mark} d={d}
       fillRule="evenodd" fill={color} opacity={active.size&&!mark ? .43 : 1}
-      stroke={mark?lisaOutline(color):outlines?'#929ca3':'white'} strokeWidth={mark?1:.45}>
+      vectorEffect={navigation?'non-scaling-stroke':undefined} stroke={mark?lisaOutline(color):outlines?'#929ca3':'white'} strokeWidth={mark?1:.45}>
       <title>{keys[i]} · {t(label)} · {boxValues&&format(boxValues[i])+' · '}{format(result.local[i])} · p = {format(result.p[i])}</title>
     </path>;
   };
-  return <svg {...brush.bind} viewBox={fit?geo.bounds.join(' '):'0 0 584 370'} aria-label={titles[type]}>
+  return <svg {...brush.bind} viewBox={fit?geo.bounds.join(' '):'0 0 584 370'} {...navigation?.bind} aria-label={titles[type]}>
     {contextId&&<use href={'#'+contextId} fill="#c9c9c9" fillRule="evenodd" pointerEvents="none"/>}
     {slots?slots.map(paint):geo.paths.map((_,i)=>paint(i))}
     {overlay}
-    {brush.overlay}
+    {navigation&&navigation.mode!=='select'?navigation.overlay:brush.overlay}
   </svg>;
 }
 
@@ -187,7 +193,14 @@ function MoranPanel({type,display,...props}){
   const [hover,inspect]=useState(null);
   const [draft,edit]=useState(null);
   const tools=React.useRef(null);
-  const panel={...props,status,weightsLabel:display.weightsLabel,scopeRows:display.scopeRows,components:display.components};
+  const [camera,setCamera]=useState([.5,.5,1]);
+  const [redraw,refresh]=useState(0);
+  const nav=useSvgNavigation(camera,setCamera,type,()=>{
+    const marked=new Set(selected);
+    onSelect(keys.flatMap((_,i)=>marked.has(i)?[]:[i]),'replace');
+  },()=>refresh(v=>v+1),584,370,'Map tools');
+  const panel={...props,status,weightsLabel:display.weightsLabel,scopeRows:display.scopeRows,components:display.components,
+    ...(!props.split&&{camera,setCamera})};
   const title=t(titles[type]);
   const legend=view.legends[type];
   const tally=new Map();
@@ -223,6 +236,7 @@ function MoranPanel({type,display,...props}){
             <button className="lisa-main" onClick={()=>{changeColors({...colors,[type]:draft});edit(null)}}>{t('OK')}</button></div>
         </div>}
     </div>
+    {!props.split&&nav.toolbar}
     <div className="lm-body">
       <div className="lisa-legend">{legend.map(({i,label,color,n})=>
         <button key={i} {...{['data-lisa-'+type]:i}} data-n={n} data-selected={tally.get(i)||0}
@@ -232,7 +246,7 @@ function MoranPanel({type,display,...props}){
       <div className="lm-canvas" onPointerLeave={()=>inspect(null)}
         onPointerMove={e=>inspect(e.target.dataset.slot==null?null:+e.target.dataset.slot)}>
         {props.split?<ClusterGrid {...props}/>:
-          <GeoMap {...props} type={type} outlines/>}
+          <GeoMap key={redraw} {...props} type={type} navigation={nav} outlines/>}
       </div>
     </div>
     {status&&info&&<div className="lm-status" role="status">

@@ -96,7 +96,7 @@ function draw(panel,type){
     ctx.fillStyle=palette.get(view[type][i]);
     ctx.fill(shape,'evenodd');
     ctx.strokeStyle=marked?lisaOutline(ctx.fillStyle):'#929ca3';
-    ctx.lineWidth=marked?1:.45;
+    ctx.lineWidth=(marked?1:.45)/(panel.camera?.[2]??1);
     ctx.stroke(shape);
   }
   ctx.save();
@@ -120,7 +120,9 @@ function draw(panel,type){
       ctx.fillText(label.join(' · '),width/2+96,height-63+i*20,width-215);
     });
   }else{
-    ctx.translate(205,45);
+    const [x,y,z]=panel.camera??[.5,.5,1];
+    ctx.beginPath();ctx.rect(195,41,605,377);ctx.clip();
+    ctx.translate(497,230);ctx.scale(z,z);ctx.translate(-584*x,-370*y);
     paths.forEach((_,i)=>paint(i));
   }
   ctx.restore();
@@ -173,11 +175,17 @@ export async function readLisaMap(args){
     return result;
   }
   if(map==='comparison')return readPair(panel,args);
+  if(args.navigate){
+    if(!panel.setCamera)throw Error('Choose a single map.');
+    if(args.camera)panel.setCamera(args.camera);
+    return {camera:args.camera??panel.camera};
+  }
   const {view,keys,result,selected,split}=panel;
   if(cell!==undefined&&(!Number.isInteger(cell)||!split?.groups[cell]))throw Error('Invalid conditional map cell');
   const legend=view.legends[map];
   const meta={legend,fields:result.fields,cutoff:view.cutoff,permutations:result.permutations,
     seed:result.seed,ranges:result.ranges,selected:selected.length,total:keys.length};
+  if(panel.camera)meta.camera=panel.camera;
   if(split)meta.conditional=cellSummary(split,view);
   if(output==='png'){
     if(page!==undefined||category!==undefined||cell!==undefined||scope!==undefined)throw Error('Invalid row options for PNG');

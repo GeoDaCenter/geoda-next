@@ -204,7 +204,7 @@ export function OutputMap({model:m,owner,epoch,selected,onSelect,onPreview,onCan
         {(m.paired||display)&&<label><input type="checkbox" checked={status} onChange={e=>setStatus(e.target.checked)}/>{t('Show Status Bar')}</label>}
         {(m.paired||display)&&<>
           <hr/>
-          <button onClick={()=>image('copy')}>{t('Copy Image to Clipboard')}</button>
+          <button data-lisa-copy="" onClick={()=>image('copy')}>{t('Copy Image to Clipboard')}</button>
           <button onClick={()=>image('save')}>{t('Save Image As…')}</button>
         </>}
       </>}
