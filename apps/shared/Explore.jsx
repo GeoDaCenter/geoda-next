@@ -368,8 +368,8 @@ export function makeScene(ctx, W, H, opts) {
       if (dy[0]<=0 && dy[1]>=0) line(x,Y(0),x+w,Y(0),muted);
       ctx.setLineDash([]);
     }
-    label(names[0],x+w/2,y+h+37,'center',ink,12,true,w);
-    label(names[1],x,y-19,'left',ink,12,true,w);
+    label(opts.labels?.[0]??names[0],x+w/2,y+h+37,'center',ink,12,true,w);
+    label(opts.labels?.[1]??names[1],x,y-19,'left',ink,12,true,w);
     for (const i of valid) dot(X(a[i]),Y(b[i]),i,3,opts.point);
     if (curve.length) smooth = valid.slice().sort((i,j)=>a[i]-a[j]).map(i=>[X(a[i]),Y(curve[i])]);
     caption = t(standard?'Standardized data':'Original data') +

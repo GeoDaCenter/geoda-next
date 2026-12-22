@@ -428,7 +428,7 @@ function viewState(kind,fields,options={},rect){
   if(kind==='conditional')view.options=conditionalOptions(fields,options);
   if(!view.options)return null;
   const flags=kind==='matrix'?['axisFixed','standard','regimes','linear','lowess','slopes','details']:
-    kind==='conditional'?['regression','status','showAxes','slopes','axisFixed','displayFixed','outlines','scientific','boundary']:kind==='SCATTER'?['axisFixed','displayFixed','syncX','syncY','timeScale','fixed','regimes','statistics','origin','status','linear','lowess','standard']:
+    kind==='conditional'?['regression','status','showAxes','slopes','axisFixed','displayFixed','outlines','scientific','boundary']:kind==='SCATTER'?['axisFixed','displayFixed','syncX','syncY','timeScale','timeScaleX','timeScaleY','fixed','regimes','statistics','origin','status','linear','lowess','standard']:
     kind==='mapView'?['showSettings']:kind==='compare'?['bars','descending']:kind==='box'||kind==='HISTOGRAM'?['axisFixed','displayFixed','sync','fixed','showStats','status','showAxes']:[];
   if(kind==='box'||kind==='HISTOGRAM'){
     for(const key of ['displayDigits','axisDigits'])if(Number.isInteger(options[key])&&options[key]>=0&&options[key]<=9)view.options[key]=options[key];

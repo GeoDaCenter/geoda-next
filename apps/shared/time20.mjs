@@ -48,6 +48,25 @@ export function nextPeriod(index,length,reverse,loop){
   return loop?(next+length)%length:null;
 }
 
+// The first synchronized axis is the reference. Clamp it to the periods
+// where every lagged axis exists (VarTools / ScatterNewPlotView).
+export function scatterPeriods(time,names,{syncX,syncY}){
+  const groups=names.map(f=>groupOf(time,f));
+  const positions=groups.map((g,i)=>g?.fields.indexOf(names[i]));
+  const paired=!!(groups[0]&&groups[1]&&syncX&&syncY);
+  const lag=paired?positions[1]-positions[0]:0;
+  const start=Math.max(0,-lag),end=(time?.labels.length??1)-1-Math.max(0,lag);
+  const index=Math.max(start,Math.min(end,time?.index??0));
+  return groups.map((g,i)=>{
+    const offset=i?lag:0;
+    return {
+      field:g&&(i?syncY:syncX)?g.fields[index+offset]:names[i],
+      label:g?g.name+' ('+time.labels[positions[i]]+')':names[i],
+      range:g?.fields.slice(start+offset,end+offset+1)
+    };
+  });
+}
+
 export function boxPeriods(length,index,count){
   const n=count?Math.min(count,length):length;
   const start=Math.min(index,length-n);

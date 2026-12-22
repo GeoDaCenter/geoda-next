@@ -22,7 +22,7 @@
 |10|Category Editor|操作，区分主菜单新建、图上新建和编辑已有方案|变量、标题、断点、改名、取消删除、预览写表及 Guerry 重开。时间组和断点精度见 10.1|旧版取消命名后会保留禁用的编辑器，Next 关闭新建流程|
 |11|Histogram|实看，变量、组数、统计与自定义分类|选择变量，右键设置组数或创建分类|两端核对 7 组和 10 组，另存分类后频数不变。12 组配色与点选见 11.1，文本分组见 11.2|
 |12|Box Plot|实看，Hinge、精度、统计与配色|标题显示系数，统计在图下方|两端核对 15 与 5 个上侧离群点，精度独立。跨期视图见 12.1|
-|13|Scatter Plot|实看，双列选变量、数据、平滑与分组回归|换轴、标准化、LOWESS 参数窗口|两端核对回归、取消保留选区、换轴与标准化坐标|
+|13|Scatter Plot|实看，双列选变量、数据、平滑与分组回归|换轴、标准化、LOWESS 参数窗口|两端核对回归、取消保留选区、换轴与标准化坐标，独立跨期刻度与滞后见 13.1|
 |14|Scatter Plot Matrix|操作，双击、箭头增删、上下移动和单变量提示|两端核对教材 12 个斜率、相关、平滑、导出与重开|见第 14 项，保留取消回退|
 |15|Bubble Chart|操作，改大小会重置颜色，可单独改色|四列变量、大小重置、分类图例、坐标轴、保存和恢复|见第 15 项，保留常量大小|
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、选中键、视角、导出和重开|见第 16 项，渲染参数按新后端表示|
@@ -692,6 +692,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 对照[第一卷 §7.2.2](https://lanselin.github.io/introbook_vol1/analyzing-the-distribution-of-a-single-variable.html#box-plot)和[§9.3.1](https://lanselin.github.io/introbook_vol1/time-player---comparative-statics.html#box-plot-over-time)。旧版 Variable Settings 选 p_PJOB (2010)，默认 2000–2020。Number of Box Plots → 2 显示 2010–2020，1 仅 2010。另有 Scale Options、Time Variable Options、Hinge。
 - 更新分组变量起始期、右键菜单与时间范围标题。选非全局时期时默认独立，可重新同步。各期居中空心点、酒红箱体、橙色中位线和绿色均值使用同一套绘制。八项统计按列对齐，下附离群点选择按钮。两端与 MCP、WebMCP 使用同一批 Rust 结果。summary.periods 为可见时期，geoda_class_select 和 geoda_analysis_rows 使用当前期。
 - visit240 / runs/phase240 核对 3 × 8 项统计至四位小数。p_PJOB 三期中位数 43.1461、41.4742、46.8921。检验标题、英文与中文列宽、单期 Hinge=3、固定刻度设置和 p_P614NS 三期上侧离群数 16/13/22。保存项目再开保留 2020、三期及 22 行选区。
+
+### 13.1　Scatter Plot 独立跨期刻度 · 阶段 241
+
+- 旧版 GeoDa 实看 Oaxaca 的 p_PJOB 2010 × 2020，右键 Scale Options 可分别固定轴范围，取消 X 后其范围从约 [−2,88] 变为 [−1,79]，Y 保持不变。参照[卷一 §9.3.2](https://lanselin.github.io/introbook_vol1/time-player---comparative-statics.html)的时间联动与固定刻度图。
+- Next 保留旧 timeScale，支持 timeScaleX/Y 和每轴同步。两轴同步时按可用配对期间取范围，时间播放器保持年份差，换轴交换年份差方向。自动刻度留白仍与旧版略有差异。
+- visit241，中文 Electron 和英文 Chromium 通过。570 行 R² 0.249，截距 22.083，斜率 0.600，标准误及 t 值与旧版显示一致。验证移到 2000 × 2010、独立开关、换轴和 .gda 恢复，MCP 与 WebMCP 共用时间命令。深色点线截图 runs/phase241/lagged.png。
 
 ## 复核依据
 

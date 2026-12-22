@@ -6,26 +6,28 @@ import {WindowFrame} from './WindowFrame.jsx';
 import React,{useState,useEffect,useMemo,useRef} from 'react';
 import {Variables40} from './Variables40.jsx';
 import {Plot,style} from './Explore.jsx';
-import {groupOf,groupedFields} from './time20.mjs';
+import {groupOf,groupedFields,scatterPeriods} from './time20.mjs';
 
-const initial = {syncX:false,syncY:true,timeScale:false,fixed:true,regimes:true,statistics:true,origin:true,status:true,
+const initial = {syncX:true,syncY:true,timeScale:true,fixed:true,regimes:true,statistics:true,origin:true,status:true,
   linear:true,lowess:false,standard:false,shape:'rectangle',
-  digits:3,axisDigits:1,point:'#427bc6',
+  digits:3,axisDigits:1,
   ...smoothDefaults,displayFixed:true,axisFixed:false};
 const red='#c63038', blue='#154fbd';
 const namesOf={fixed:'Fixed Aspect Ratio Mode',regimes:'Regimes Regression',
   statistics:'Statistics',origin:'Axes Through Origin',status:'Status Bar',
   linear:'Show Linear Smoother',lowess:'Show LOWESS Smoother'};
 
-function scatterPages({t,open,v,change,action,count,axes,timeOptions}) {
+function scatterPages({t,open,v,change,action,count,axes,timeOptions,scaleOptions}) {
   const toggle=id=><label key={id}><input type="checkbox" checked={v[id]} onChange={e=>change(id,e.target.checked)}/>{t(namesOf[id])}</label>;
   return {
+    'Scale Options':scaleOptions,
     'Selection Shape':<>
       {['rectangle','circle','line'].map(s=><button key={s} aria-pressed={v.shape===s}
         onClick={()=>change('shape',s)}>{t(s[0].toUpperCase()+s.slice(1))}</button>)}
     </>,
     Data:<>{axes}{[false,true].map(flag=><button key={String(flag)} data-standardize={flag} aria-pressed={flag===v.standard}
-      onClick={()=>change('standard',flag)}>{t(flag?'View Standardized Data':'View Original Data')}</button>)}{timeOptions}</>,
+      onClick={()=>change('standard',flag)}>{t(flag?'View Standardized Data':'View Original Data')}</button>)}</>,
+    'Time Variable Options':timeOptions,
     Smoother:<>{toggle('linear')}{toggle('lowess')}
       <button data-edit-lowess="" onClick={()=>open('lowess')}>{t('Edit LOWESS Parameters')}…</button>
     </>,
@@ -102,11 +104,22 @@ export function Scatter19({epoch,view,record,revision,data,time,selected,onSelec
   const dark=useDark();
   const background=v.background??paper(dark);
   const night=darkPaper(background);
-  const display={...v,background,night,line:v.line??(night?'#dca1ed':'#7d328e')};
-  const names=useMemo(()=>sources.map((field,i)=>{
-    const group=groupOf(time,field);
-    return group&&(i?v.syncY:v.syncX)?group.fields[time.index]:field;
-  }),[sources,time,v.syncX,v.syncY]);
+  const display={...v,background,night,point:v.point??(night?'#83c1ff':'#2453bb'),line:v.line??(night?'#dca1ed':'#7d328e')};
+  // Respect the initial pair chosen in the dialog, even if the player is
+  // parked on another period. Only an actual time change advances both.
+  const lastPeriod=useRef(time?.index);
+  useEffect(()=>{
+    if(lastPeriod.current===time?.index)return;
+    lastPeriod.current=time?.index;
+    setNames(old=>{
+      const next=scatterPeriods(time,old,v).map(axis=>axis.field);
+      return next.every((f,i)=>f===old[i])?old:next;
+    });
+  },[time,v.syncX,v.syncY]);
+  const names=sources;
+  const axesInfo=useMemo(()=>scatterPeriods(time,names,v),[time,names,v.syncX,v.syncY]);
+  const labels=axesInfo.map(a=>a.label);
+  const scaleX=v.timeScaleX??v.timeScale,scaleY=v.timeScaleY??v.timeScale;
   const [picker,pick]=useState(restored?'':'initial');
   const periods=groupedFields(fields,time).map(([key])=>groupOf(time,key)?.name||key);
   function axis(i,value) {
@@ -116,20 +129,23 @@ export function Scatter19({epoch,view,record,revision,data,time,selected,onSelec
     setNames(names.map((n,j)=>j===i?source:n));
   }
   function follow(i,enabled){
-    setNames(names);
-    change(i?'syncY':'syncX',enabled);
+    const next={...v,[i?'syncY':'syncX']:enabled};
+    set(next);
+    if(enabled)setNames(scatterPeriods(time,names,next).map(axis=>axis.field));
   }
   const hasPeriods=names.some(f=>groupOf(time,f));
   const timeLimits=useMemo(()=>{
-    if(!v.timeScale||v.standard||!hasPeriods)return null;
-    return names.map(f=>{
+    if(v.standard||!hasPeriods)return null;
+    const limits=axesInfo.map((axis,i)=>{
+      if(!axis.range||!(i?scaleY:scaleX))return null;
       let min=Infinity,max=-Infinity;
-      for(const col of groupOf(time,f)?.fields||[f])for(const n of data.columns[col]||[]){
+      for(const col of axis.range)for(const n of data.columns[col]||[]){
         if(Number.isFinite(n)){min=Math.min(min,n);max=Math.max(max,n)}
       }
       return Number.isFinite(min)?[min,max]:null;
     });
-  },[names,data.columns,time,v.timeScale,v.standard,hasPeriods]);
+    return limits.some(Boolean)?limits:null;
+  },[axesInfo,data.columns,scaleX,scaleY,v.standard,hasPeriods]);
   const [computed,update]=useState(null), [smooth,curve]=useState(null),[error,warn]=useState('');
   const queue=useRef(Promise.resolve()), submit=useRef(run), exportPlot=useRef(null);
   submit.current=run;
@@ -172,13 +188,13 @@ export function Scatter19({epoch,view,record,revision,data,time,selected,onSelec
       [names[0]]:translate(data.columns[names[0]],mx,sx),
       [names[1]]:translate(data.columns[names[1]],my,sy)
     }:data.columns;
-    return {kind:'SCATTER',t,paper:background,contextMenu:true,columns,names,timeLimits,shape:v.shape,standard:v.standard,
-      curve:v.lowess&&values?translate(values,my,sy):[],point:v.point,origin:v.origin,fixed:v.fixed,axisFixed:v.axisFixed,axisDigits:v.axisDigits};
-  },[ready,t,background,names,data.columns,mx,my,sx,sy,v.standard,v.lowess,values,v.point,v.origin,v.fixed,v.axisFixed,v.axisDigits,v.shape,timeLimits]);
+    return {kind:'SCATTER',t,paper:background,contextMenu:true,columns,names,labels,timeLimits,shape:v.shape,standard:v.standard,
+      curve:v.lowess&&values?translate(values,my,sy):[],point:display.point,origin:v.origin,fixed:v.fixed,axisFixed:v.axisFixed,axisDigits:v.axisDigits};
+  },[ready,t,background,names,axesInfo,data.columns,mx,my,sx,sy,v.standard,v.lowess,values,display.point,v.origin,v.fixed,v.axisFixed,v.axisDigits,v.shape,timeLimits]);
   useEffect(()=>{
     if(!ready)return;
     if(!fit||computed.revision!==revision||(v.lowess&&!values))return void record?.(null,null);
-    const summary={revision,...fit};
+    const summary={revision,...fit,...(hasPeriods?{axisLabels:labels,timeLimits}:{})};
     if(data.keys.length<=1000){
       summary.outputs={keys:data.keys,coordinates:data.keys.map((_,i)=>{
         const pair=names.map(f=>options.columns[f][i]);
@@ -217,19 +233,21 @@ export function Scatter19({epoch,view,record,revision,data,time,selected,onSelec
       })}
   </>;
   const timeOptions=hasPeriods&&<div data-time-options="">
-      <b>{t('Time Variable Options')}</b>
       {names.map((name,i)=>groupOf(time,name)&&<label key={i}>
         <input type="checkbox" checked={i?v.syncY:v.syncX} onChange={e=>follow(i,e.target.checked)}/>
         {t(i?'Synchronize Y with Time Player':'Synchronize X with Time Player')}</label>)}
-      <label title={v.standard?'Use original data for a common scale':undefined}>
-        <input type="checkbox" disabled={v.standard} checked={!v.standard&&v.timeScale}
-          onChange={e=>change('timeScale',e.target.checked)}/>{t('Fixed scale over time')}</label>
     </div>;
+  const scaleOptions=hasPeriods&&<>
+    {axesInfo.map((axis,i)=>axis.range&&<label key={i} title={v.standard?t('Use original data for a common scale'):undefined}>
+      <input type="checkbox" data-scale-axis={i?'y':'x'} disabled={v.standard} checked={!v.standard&&(i?scaleY:scaleX)}
+        onChange={e=>change(i?'timeScaleY':'timeScaleX',e.target.checked)}/>
+      {t(i?'Fixed y-axis scale over time':'Fixed x-axis scale over time')}</label>)}
+  </>;
   const pickerButton=<button type="button" aria-label="Variable Settings" title={t('Variable Settings')} onClick={()=>pick('edit')}>{t('Variables…')}</button>;
-  return <WindowFrame as="section" heading={t('Scatter Plot')+' · '+names.join(' × ')} count={selected.length}
+  return <WindowFrame as="section" heading={t('Scatter Plot')+' · '+labels.join(' × ')} count={selected.length}
     locked={!!picker||!!panel} pageLabel={t} onClose={onClose} shortcuts={<>{pickerButton}
-      <button aria-label={t('Swap X and Y')} onClick={()=>{setNames([...names].reverse());set(old=>({...old,syncX:old.syncY,syncY:old.syncX}))}}>⇄</button>
-    </>} actions={pickerButton} pages={scatterPages({t,open,v:display,change,action,count:selected.length,axes,timeOptions})}
+      <button aria-label={t('Swap X and Y')} onClick={()=>{setNames([...names].reverse());set(old=>({...old,syncX:old.syncY,syncY:old.syncX,timeScaleX:scaleY,timeScaleY:scaleX}))}}>⇄</button>
+    </>} actions={pickerButton} pages={scatterPages({t,open,v:display,change,action,count:selected.length,axes,timeOptions,scaleOptions})}
     className="xp-root s19" data-time-limits={timeLimits?JSON.stringify(timeLimits):undefined} data-curve={v.lowess&&values?values.length:0}
     data-standard={v.standard} data-shape={v.shape}>
     <style>{style+css}</style>
@@ -241,9 +259,7 @@ export function Scatter19({epoch,view,record,revision,data,time,selected,onSelec
     {picker&&<div className="m20"><Variables40 kind="SCATTER" data={data} columns={fields} initial={names} time={time}
       apply={next=>{
         setNames(next);
-        if(time)set(old=>({...old,
-          syncX:old.syncX&&(!groupOf(time,next[0])||groupOf(time,next[0]).fields[time.index]===next[0]),
-          syncY:old.syncY&&(!groupOf(time,next[1])||groupOf(time,next[1]).fields[time.index]===next[1])}));
+        if(time&&picker==='initial')set(old=>({...old,syncX:true,syncY:true}));
         pick('');
       }} cancel={()=>picker==='initial'?onClose():pick('')}/></div>}
     {error&&<div role="alert">{error}</div>}

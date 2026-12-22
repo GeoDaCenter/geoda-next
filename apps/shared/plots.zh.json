@@ -1,4 +1,7 @@
 {
+  "Fixed x-axis scale over time": "跨期固定横轴刻度",
+  "Fixed y-axis scale over time": "跨期固定纵轴刻度",
+  "Use original data for a common scale": "使用原始数据以统一刻度",
   "Box plots over time": "跨期箱线图",
   "Scale Options": "刻度选项",
   "Scale for visible periods": "按显示时期调整刻度",
