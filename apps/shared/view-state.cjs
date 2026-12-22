@@ -8,7 +8,7 @@ const onlineThemes=require('./baseStyles.json');
 const baseSources=['none','earth','atlas','maplibre',...Object.keys(onlineThemes)];
 const themes=require('./category18.json');
 const facets=require('./conditional.json');
-const localFields={lisa26:1,medianLocal:1,diffLocal:2,ebLocal:2,gearyLocal:1,getis:1,getisStar:1,localBi:2,gearyMulti:-1,joinLocal:1,joinBi:2,joinCo:-1};
+const localFields={lisa26:1,medianLocal:1,diffLocal:2,ebLocal:2,gearyLocal:1,getis:1,getisStar:1,localBi:2,gearyMulti:-1,joinLocal:1,joinBi:2,joinCo:-1,quantileLocal:1,quantileMulti:-1};
 const localMaps=Object.keys(localFields);
 const {cartOptions}=require('./cartogram.cjs');
 const {coOptions,schemes}=require('./colocation.cjs');
@@ -222,7 +222,31 @@ const gearyDefaults={...uniDefaults,clusterColors:schemes.geary.colors,
   significanceColors:['#f0f0f0','#4bff50','#06c40b','#037406','#014603','#003202','#002600']};
 const multiDefaults={...gearyDefaults,clusterColors:[...schemes.multiGeary.colors,schemes.geary.colors[4]]};
 const getisDefaults={...gearyDefaults,clusterColors:schemes.localG.colors,rowStandardized:true};
-const joinKinds=['joinLocal','joinBi','joinCo'];
+const quantileKinds=['quantileLocal','quantileMulti'];
+const joinKinds=['joinLocal','joinBi','joinCo',...quantileKinds];
+function quantileOptions(kind,fields,{quantiles,noColocation=false}){
+  const single=kind==='quantileLocal';
+  if(!Array.isArray(quantiles)||quantiles.length!==fields.length||fields.length<(single?1:2)||fields.length>32||
+    typeof noColocation!=='boolean'||(noColocation&&fields.length!==2))return null;
+  const recipes=new Set(),used=new Set(['jc','nn','pp_val']),bins=[];
+  for(const [i,item] of quantiles.entries()){
+    const {k,at,field=single?'QT':'QT'+(i+1)}=item||{};
+    const key=JSON.stringify([fields[i],k,at]);
+    if(!Number.isInteger(k)||k<2||k>100||!Number.isInteger(at)||at<1||at>k||recipes.has(key)||
+      typeof field!=='string'||!field.trim()||field.length>64||used.has(field.trim().toLowerCase()))return null;
+    used.add(field.trim().toLowerCase());recipes.add(key);
+    bins.push({k,at,field:field.trim()});
+  }
+  return {quantiles:bins,noColocation};
+}
+// Carry only a validated recipe across the indicator edit, never a write instruction.
+function quantileViews(snapshot,view,fields){
+  if(!quantileKinds.includes(view.kind))throw Error('Expected a Quantile LISA window');
+  const [next]=checkedViews([view]);
+  if(fields.length!==next.options.quantiles.length||fields.some((f,i)=>f.field!==next.options.quantiles[i].field))
+    throw Error('Indicator fields do not match the selected quantiles');
+  return checkedViews([...snapshot,next]);
+}
 const joinDefaults={...gearyDefaults,significance:true,cluster:false,clusterColors:schemes.joinCount.colors,upperTail:false};
 function lisaStyle(kind){
   if(joinKinds.includes(kind))return joinDefaults;
@@ -373,8 +397,13 @@ function viewState(kind,fields,options={},rect){
   if(kind==='joinCo'&&(fields.length<2||fields.length>32))return null;
   if((kind==='matrix'||kind==='gearyMulti')&&(fields.length<2||fields.length>32||new Set(fields).size!==fields.length))return null;
   if(localMaps.includes(kind)){
-    if(new Set(fields).size!==fields.length)return null;
+    if(kind!=='quantileMulti'&&new Set(fields).size!==fields.length)return null;
     view.options=lisaOptions(options,kind,fields[0]);
+    if(quantileKinds.includes(kind)){
+      const bins=quantileOptions(kind,fields,options);
+      if(!view.options||!bins)return null;
+      Object.assign(view.options,bins);
+    }
   }
   if(multiKinds.includes(kind))view.options=multiOptions(kind,fields,options);
   if(kind==='conditional')view.options=conditionalOptions(fields,options);
@@ -578,4 +607,4 @@ function fitWindow(rect,area,minWidth,minHeight){
   const y=Math.max(0,Math.min(area.height-height,Math.round(rect.y)));
   return {x,y,width,height};
 }
-module.exports={joinKinds,localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};
+module.exports={quantileViews,quantileKinds,quantileOptions,joinKinds,localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};

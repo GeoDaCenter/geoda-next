@@ -19,6 +19,9 @@ export function lisaTitle(type,result,override,t=s=>s){
   if(bi)return t(type==='cluster'?'BiLISA Cluster Map':'BiLISA Significance Map')+
     ' · '+result.fields.join(' w/ ')+' · '+(override||weights)+' · '+result.permutations+' '+t('permutations');
   const fields=result.fields.join(', ');
+  if(result.quantiles)return t(result.kind==='quantileMulti'?'Multivariate Quantile LISA Map':'Quantile LISA Map')+
+    ' ('+result.fields.map((f,i)=>[f,result.quantiles[i].at,result.quantiles[i].k].join('/')).join(', ')+') · '+
+    (override||weights)+' · '+t(result.upperTail?'Upper tail':'pseudo p')+' ('+result.permutations+' '+t('permutations')+')';
   if(result.save?.[0]==='JC')return t('Local Join Count Significance Map')+' ('+(override||weights)+') · '+
     fields+' · '+t(result.upperTail?'Upper tail':'pseudo p')+' ('+result.permutations+' '+t('permutations')+')';
   if(result.kind==='getis'||result.kind==='getisStar'){

@@ -1,6 +1,7 @@
 import React,{useMemo,useState} from 'react';
 import {VariablePicker} from './VariablePicker.jsx';
 import {usePlotText} from './locale.jsx';
+import {quantileOptions} from './view-state.cjs';
 import {groupOf} from './time20.mjs';
 
 function choices(data,quantile){
@@ -14,8 +15,8 @@ export function initial29(data,time,kind){
 }
 export function ready29(kind,fields,options){
   if(kind==='joinBi')return fields.length===2&&fields[0]!==fields[1];
-  if(kind==='quantileMulti'&&options.noColocation)return fields.length===2;
-  if(kind==='joinCo'||kind==='quantileMulti')return fields.length>=2;
+  if(kind.startsWith('quantile'))return !!quantileOptions(kind,fields,options);
+  if(kind==='joinCo')return fields.length>=2;
   return fields.length===1;
 }
 const css=`
@@ -37,7 +38,7 @@ export function Lisa29({data,time,kind,fields,onChange,options,update}){
   const names=useMemo(()=>choices(data,quantile),[data.columns,quantile]);
   const [source,pick]=useState(names[0]||'');
   const [index,cursor]=useState(0);
-  const [draft,edit]=useState({k:5,at:5,field:'QT1'});
+  const [draft,edit]=useState({k:5,at:1,field:'QT1'});
   const bins=options.quantiles.slice(0,fields.length);
   const bin=multi?draft:options.quantiles[0];
   const setBin=next=>multi?edit(next):update({...options,quantiles:[next]});
@@ -47,13 +48,13 @@ export function Lisa29({data,time,kind,fields,onChange,options,update}){
   };
   const valid=Number.isInteger(bin.k)&&bin.k>=2&&bin.k<=100&&bin.at>=1&&bin.at<=bin.k;
   const duplicate=fields.some((f,i)=>f===source&&(!quantile||(bins[i].k===bin.k&&bins[i].at===bin.at)));
-  const conflict=quantile&&(!bin.field?.trim()||bins.some(q=>q.field?.toLowerCase()===bin.field.trim().toLowerCase()));
+  const conflict=quantile&&(!bin.field?.trim()||/^(JC|NN|PP_VAL)$/i.test(bin.field.trim())||multi&&bins.some(q=>q.field?.toLowerCase()===bin.field.trim().toLowerCase()));
   function add(){
     if(quantile){
       const next=[...bins,{...bin,field:bin.field.trim()}];
       update({...options,quantiles:next});
       let seq=1;
-      while(next.some(q=>q.field==='QT'+seq))seq++;
+      while(next.some(q=>q.field.toUpperCase()==='QT'+seq))seq++;
       edit({...bin,field:'QT'+seq});
     }
     onChange([...fields,source]);cursor(fields.length);
@@ -70,16 +71,17 @@ export function Lisa29({data,time,kind,fields,onChange,options,update}){
     <style>{css}</style>
     {kind==='joinCo'?<VariablePicker id="lisa29-fields" title="Select Variables (Multi-Selection)"
       columns={names} fields={fields} onChange={onChange} min={2}/>:multi?<div className="lisa29-list">
-      <select aria-label="Variables" size={4} id="lisa29-source" value={source} onChange={e=>pick(e.target.value)}>{variables}</select>
+      <select aria-label={t("Variables")} size={6} id="lisa29-source" value={source} onChange={e=>pick(e.target.value)}>{variables}</select>
       <div className="lisa29-buttons">
-        <button id="lisa29-add" title="Add variable" disabled={fields.length>=(options.noColocation?2:32)||duplicate||conflict||!valid} onClick={add}>&gt;</button>
-        <button id="lisa29-remove" title="Remove variable" disabled={!fields.length} onClick={remove}>&lt;</button>
+        <button id="lisa29-add" title={t("Add variable")} disabled={fields.length>=(options.noColocation?2:32)||duplicate||conflict||!valid} onClick={add}>&gt;</button>
+        <button id="lisa29-remove" title={t("Remove variable")} disabled={!fields.length} onClick={remove}>&lt;</button>
       </div>
-      <select size={4} id="lisa29-target" aria-label="Selected variables" value={index} onChange={e=>cursor(+e.target.value)}>
+      <div><b>{t('Variable')} · {t('Quantile')} → {t('New Field')}</b>
+      <select size={5} id="lisa29-target" aria-label={t("Selected variables")} value={index} onChange={e=>cursor(+e.target.value)}>
         {fields.map((f,i)=><option key={i} value={i}>{label(f)}{quantile&&' · '+bins[i].at+'/'+bins[i].k+' → '+bins[i].field}</option>)}
-      </select>
-    </div>:fields.map((field,i)=><label key={i}>{t(quantile?'Variable':i?'Second Variable (Y)':'First Variable (X)')}
-      <select value={field} id={'lisa29-variable-'+i} onChange={e=>onChange(fields.map((v,j)=>i===j?e.target.value:v))}>{variables}</select>
+      </select></div>
+    </div>:fields.map((field,i)=><label key={i}>{t(quantile?'Select a Variable':i?'Second Variable (Y)':'First Variable (X)')}
+      <select size={quantile?6:undefined} style={quantile?{height:'auto'}:undefined} value={field} id={'lisa29-variable-'+i} onChange={e=>onChange(fields.map((v,j)=>i===j?e.target.value:v))}>{variables}</select>
     </label>)}
     {kind==='quantileMulti'&&options.noColocation&&fields.length===2&&<button id="swap92" onClick={()=>{
       update({...options,quantiles:bins.slice().reverse()});
@@ -87,16 +89,16 @@ export function Lisa29({data,time,kind,fields,onChange,options,update}){
     }}>{t('Swap X and Y')}</button>}
     {kind==='joinBi'&&<button id="swap88" onClick={()=>onChange(fields.slice().reverse())}>{t('Swap X and Y')}</button>}
     {quantile&&<div className="lisa29-quantiles">
-      <label>Number of Quantiles<input id="lisa29-k" type="number" min={2} max={100} value={bin.k||''} onChange={e=>{
+      <label>{t("Number of Quantiles")}<input id="lisa29-k" type="number" min={2} max={100} value={bin.k||''} onChange={e=>{
         const k=+e.target.value;
         setBin({...bin,k,at:bin.at===bin.k?k:Math.min(k,bin.at)});
       }}/></label>
-      <label>Select a Quantile for LISA<select id="lisa29-at" value={bin.at} onChange={e=>setBin({...bin,at:+e.target.value})}>
+      <label>{t("Select a Quantile for LISA")}<select id="lisa29-at" value={bin.at} onChange={e=>setBin({...bin,at:+e.target.value})}>
         {Array.from({length:Math.min(100,Math.max(0,bin.k))},(_,i)=><option key={i}>{i+1}</option>)}
       </select></label>
-      <label>Save Quantile Selection in Field<input id="lisa29-field" type="text" value={bin.field??'QT'} onChange={e=>setBin({...bin,field:e.target.value})}/></label>
+      <label>{t("Save Quantile Selection in Field")}<input id="lisa29-field" maxLength={64} type="text" value={bin.field??'QT'} onChange={e=>setBin({...bin,field:e.target.value})}/></label>
       {multi&&<label><input id="lisa29-separate" type="checkbox" checked={options.noColocation} disabled={fields.length>2}
-        onChange={e=>update({...options,noColocation:e.target.checked})}/>No co-location</label>}
+        onChange={e=>update({...options,noColocation:e.target.checked})}/>{t('No co-location')}</label>}
     </div>}
     <details><summary>{t('Permutation tail')}</summary><label>{t('Permutation tail')}<select id="lisa29-tail" value={options.upperTail?'upper':'legacy'}
       onChange={e=>update({...options,upperTail:e.target.value==='upper'})}>
@@ -104,6 +106,6 @@ export function Lisa29({data,time,kind,fields,onChange,options,update}){
       <option value="upper">{t('Upper tail · excess joins')}</option>
     </select></label></details>
     {multi&&<small>{t(options.noColocation?'Select two non-overlapping variables. The first defines the focal locations, the second defines the neighbors.':'Select two or more variables with overlapping observations.')}
-      {quantile&&' Save Results writes the quantile indicators to the table.'}</small>}
+</small>}
   </div>;
 }

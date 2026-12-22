@@ -1,6 +1,6 @@
 import React,{useEffect,useMemo,useState} from 'react';
 import {validMoranTime} from './moranViews.cjs';
-import {autoRestore,localMoranKinds,localMaps,lisaStyle,lisaMethods,lisaComparisons as alternatives} from './view-state.cjs';
+import {quantileKinds,joinKinds,autoRestore,localMoranKinds,localMaps,lisaStyle,lisaMethods,lisaComparisons as alternatives} from './view-state.cjs';
 import {getisInference,registerLisaMap,exportLisaMap,lisaTitle} from './lisa-image.mjs';
 import {useSeed128} from './useSeed128.js';
 import {Box86} from './Box86.jsx';
@@ -341,12 +341,15 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
   const geary=kind==='gearyLocal'||kind==='gearyMulti';
   const uni=kind==='lisa26',getis=kind==='getis'||kind==='getisStar',median=kind==='medianLocal';
   const classic=localMoranKinds.includes(kind)||geary||getis||kind==='localBi';
-  const join=['joinLocal','joinBi','joinCo','quantileLocal','quantileMulti'].includes(kind);
+  const join=joinKinds.includes(kind),quantile=quantileKinds.includes(kind);
   const portable=localMaps.includes(kind);
   const hiddenMaps=React.useContext(MapHost)?.closed;
   const [initial]=useState(()=>portable?restored:null);
   const saved=initial?.options;
-  const [options,setOptions]=useState({quantiles:[{k:5,at:5}],noColocation:false,upperTail:saved?.upperTail??false});
+  const [writeIndicators,setWriteIndicators]=useState(!saved);
+  const [options,setOptions]=useState(()=>({
+    quantiles:saved?.quantiles??[{k:5,at:1,field:'QT'}],noColocation:saved?.noColocation??false,upperTail:saved?.upperTail??false
+  }));
   const multi=kind==='gearyMulti',advanced=kind==='localBi'||multi;
   const [knn,configure]=useState(()=>saved?.weights==='@knn'?
     {k:saved.neighborCount,metric:saved.metric,epsg:saved.epsg}:geographic(data));
@@ -358,7 +361,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
   const [count,setCount]=useState(saved&&!repeats.includes(saved.permutations)?'other':String(saved?.permutations??999));
   const [custom,setCustom]=useState(String(saved?.permutations??9999));
   const {seed,setSeed,ranges,setRanges,fixed,fix}=useSeed128();
-  const [result,accept]=useState(()=>getis&&initialResult?{...initialResult,standard}:initialResult??null);
+  const [result,accept]=useState(()=>quantile&&initialResult?{...initialResult,quantiles:options.quantiles}:getis&&initialResult?{...initialResult,standard}:initialResult??null);
   const [other,compare]=useState(()=>initialResult?.paired?{...initialResult.paired,standard:saved?.compareStandard,medianAxes:saved?.medianAxes}:null);
   const [pairType,setPairType]=useState(saved?.compareMap??'cluster');
   const [pairAxes,setPairAxes]=useState(saved?.medianAxes??'legacy');
@@ -428,6 +431,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       ...(median?{separateMedians:separate}:{}),
       ...(getis?{rowStandardized:result.standard}:{}),
       ...(join?{upperTail:result.upperTail}:{}),
+      ...(quantile?{quantiles:result.quantiles,noColocation:result.noColocation}:{}),
       ...(name==='@knn'?{neighborCount:knn.k,metric:knn.metric,epsg:knn.epsg}:{}),
       threshold:result.inference.alpha,correction:method,shape,status,...visible,...split?.recipe,...(other?pairSettings(other,pairType):{}),
       clusterColors:colors.cluster,significanceColors:colors.significance
@@ -505,8 +509,19 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       const recipe=config??pendingAxes.current;
       const partition=split??await lisaPartition(recipe,run);
       const useRows=getis&&popup==='What windows to open?'?draftStandard:standard;
-      const next=await request('lisa',{...(join?options:{}),kind,fields,seed:value,ranges:config?.ranges??Number(ranges),permutations:n,alpha:recipe?.threshold??result?.inference.alpha??.05,
+      const bins=quantile?options.quantiles.map(q=>({...q,field:q.field.trim()})):[];
+      const write=quantile&&!config&&!result&&writeIndicators;
+      if(write&&bins.some(q=>columns.some(f=>f.toLowerCase()===q.field.toLowerCase())))throw Error(t('Choose distinct new field names.'));
+      const next=await request('lisa',{...(join?options:{}),...(quantile?{quantiles:bins}:{}),kind,fields,seed:value,ranges:config?.ranges??Number(ranges),permutations:n,alpha:recipe?.threshold??result?.inference.alpha??.05,
         standard:useRows,medianAxes:separate?'separate':'legacy'});
+      if(quantile)next.quantiles=bins;
+      if(write){
+        const quantileView={kind,fields,options:{...options,quantiles:bins,
+          weights:name,permutations:n,seed:value,ranges:next.ranges,threshold:next.inference.alpha,correction:method,
+          shape,status,clusterColors:colors.cluster,significanceColors:colors.significance,...(name==='@knn'?{neighborCount:knn.k,metric:knn.metric,epsg:knn.epsg}:{})}};
+        await run({model:'save_lisa',keys:data.keys,fields:next.extra.slice(1).map(({field,values})=>({field,values})),quantileView});
+        return;
+      }
       const settings=other?pairSettings(other,pairType):(config??pendingAxes.current);
       const right=settings?.compareKind?await computeRight(next,settings):null;
       if(popup==='What windows to open?')toggle(draftOutputs);
@@ -581,11 +596,16 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       toggle({cluster:!join,significance:join,scatter:false});
     });
   }
+  function saveColumns(){
+    const all=outputs(result,view);
+    return quantile?all.filter(({field,values},i)=>i<3||!data.columns[field]||
+      !values.every((v,j)=>v===data.columns[field][j])):all;
+  }
   function savePopup(extra){
     const data=Array.isArray(extra)?extra:null;
     prepareRanks(data);
     const taken=new Set(columns.map(f=>f.toLowerCase()));
-    rename((data||outputs(result,view)).map(({field})=>{
+    rename((data||saveColumns()).map(({field})=>{
       let name=field;
       for(let n=2;taken.has(name.toLowerCase());n++)name=field+'_'+n;
       taken.add(name.toLowerCase());
@@ -595,7 +615,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
   }
   function commit(){
     execute(async()=>{
-      const prepared=rankFields||outputs(result,view);
+      const prepared=rankFields||saveColumns();
       const valuesToSave=join&&focalOnly&&!rankFields?focalFields88(prepared,result,data.columns):prepared;
       const fields=valuesToSave.flatMap(({values},i)=>save[i].enabled?[{field:save[i].field.trim(),values}]:[]);
       const names=fields.map(f=>f.field.toLowerCase());
@@ -676,7 +696,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       {!result&&<button onClick={onClose}>{t('Close')}</button>}
     </header>
     <div className="lisa-setup" hidden={!setup}>
-    {join&&!result&&<h3>{t(kind==='joinLocal'?'Binary Variable Settings':kind==='joinCo'?'Multi-Variable Settings':'Variable Settings')}</h3>}
+    {join&&!result&&<h3>{t(quantile?(kind==='quantileMulti'?'Multivariate Quantile LISA':'Quantile LISA'):kind==='joinLocal'?'Binary Variable Settings':kind==='joinCo'?'Multi-Variable Settings':'Variable Settings')}</h3>}
     {chooseOutputs&&<h3>{t(multi?'Multi-Variable Settings':kind==='ebLocal'?'Rates Variable Settings':'Variable Settings')}</h3>}
     <fieldset className="xp-row xp-controls" disabled={busy||!!popup}>
       {uni?<Variable id="lisa26-variable" data={data} time={time} field={fields[0]} onChange={change}/>:
@@ -694,10 +714,12 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
         onChange={e=>{reset();normalize(e.target.checked)}}/>{t('using row-standardized weights')}</label>}
       {median&&!chooseOutputs&&<label><input id="lisa26-separate" type="checkbox" checked={separate}
         onChange={e=>{reset();axes(e.target.checked)}}/>{t('Separate median for spatial lag')}</label>}
+      {quantile&&!result&&<label><input id="lisa29-write" type="checkbox" checked={writeIndicators}
+        onChange={e=>setWriteIndicators(e.target.checked)}/>{t('Save indicators on Run')}</label>}
       {join&&!result&&popup!=='Randomization'&&<details><summary>{t('Randomization')}</summary>{counts}</details>}
       {!chooseOutputs&&(!join||result)&&popup!=='Randomization'&&counts}
       <button className="lisa-main" id={chooseOutputs?'lisa26-next':'lisa26-run'} disabled={!ready}
-        onClick={()=>chooseOutputs?askOutputs():calculate()}>{t(busy?'Working…':'OK')}</button>
+        onClick={()=>chooseOutputs?askOutputs():calculate()}>{t(busy?'Working…':quantile?'Run':'OK')}</button>
     </fieldset>
     <footer>
       {!join&&!result&&!chooseOutputs&&<button id="lisa26-random" disabled={busy||!!popup} onClick={()=>show('Randomization')}>{t('Randomization…')}</button>}
@@ -866,7 +888,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
           <button key={key} id={'lisa26-'+key} onClick={()=>expand(key)}>{t(label)}</button>)}
       </div>}
       {popup==='Save Results'&&<div className="lisa-save">
-        {(rankFields||outputs(result,view)).map(({label},i)=>{
+        {(rankFields||saveColumns()).map(({label},i)=>{
           const edit=patch=>rename(save.map((v,j)=>i===j?{...v,...patch}:v));
           return <div key={i} className="xp-row">
             <label><input type="checkbox" checked={save[i].enabled} onChange={e=>edit({enabled:e.target.checked})}/>{t(classic&&!rankFields&&i<3?saveNames[i]:label)}</label>

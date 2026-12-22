@@ -45,6 +45,7 @@ async function exerciseLisa29(kind,expected){
     for(const [i,field] of expected.fields.entries())await choose('#lisa29-variable-'+i,field);
     if(quantile)await choose('#lisa29-at','5');
   }
+  if(quantile)await click('#lisa29-write');
   await choose('#lisa26-permutations','999');
   await click('#lisa26-run');
   await wait(()=>stats()?.permutations===999&&q('[data-lisa-significance="1"]'),'Significance map');

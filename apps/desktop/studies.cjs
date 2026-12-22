@@ -222,7 +222,8 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
     if(weights && !v.busy && spec?.model==='weights_field') return saveMds(epoch,spec);
     const category=v?.kind==='categories' && v.epoch===epoch && state()?.epoch===epoch;
     if (spec?.model==='save_lisa' && lisaKinds.includes(v?.kind) &&
-        !v.busy && v.epoch===epoch && state()?.epoch===epoch) return saveMds(epoch,spec);
+        (!spec.quantileView||spec.quantileView.kind===v.kind)&&
+        !v.busy && v.epoch===epoch && state()?.epoch===epoch) return saveMds(epoch,spec,spec.quantileView);
     if (spec?.model==='save_moran' && ['moran','moranDiff','moranBi','moranEB'].includes(v?.kind) &&
         !v.busy && v.epoch===epoch && state()?.epoch===epoch) return saveMds(epoch,spec);
     if (spec?.model==='plot_selection' && [...lisaKinds,'cartogram','HISTOGRAM','box','SCATTER','bubble','pcp','3d','conditional','moran','moranBi','moranDiff','moranEB'].includes(v?.kind) &&

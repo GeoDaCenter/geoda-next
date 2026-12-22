@@ -31,7 +31,7 @@
 |19|Clusters|操作，19 项均已走查|Validation 单列报告和可选的多分区比较已接通|各项差异见 19.1–19.19，下一项 Moran Scatter Plot|
 |20|Moran Scatter Plot|操作，单变量与双变量运行，差分提示、EB 对话框及右键|四类窗口、跨期校验、配色和推断接口，双端项目重开通过|无权重交互、部分扩展面板和剪贴板仍待核，见 20.1|
 |21|Spatial Correlogram / Distance Scatter Plot|操作，两个参数窗口、估算和相关图 Apply。距离散点图菜单补核源码|双端 15 组相关、三条 LOESS、按配对联动、配色和重开通过|见 21.1–21.2，下一项 Cluster Maps|
-|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.7，下一项 Quantile LISA|
+|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.8，下一项 Local Neighbor Match Test|
 |23|Time|源码，旧版要求时间变量，工具栏唤起时间选择器|无时间组时禁用按钮。创建时间组并保存重开后，点击直接打开 Time Player|Time → Time Editor 保留创建时间组的入口。逐期播放与循环仍待核|
 |24|Averages Chart|实看，Selected / Unselected 与双重差分|打开均值图窗口|两组默认值、时间段、差分检验需分别对照|
 |25|Regression|源码，经典回归窗口|打开回归窗口|变量分配、模型选择、报告和保存预测值未在此轮验证|
@@ -432,6 +432,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 旧版 ChicagoSDOH 先选连续值，实见 Please select a binary variable…，确认后回到地图。使用 Weights Manager 以 OBJECTID 新建一阶 Queen，依次运行 Hisp、Hisp 对 Blk、Cmd 多选 CAR 和 Blk。三种均直接出现显著性图，核查十按钮、三次地图右键的置换、显著性、邻居与图、选区、颜色、导出和三次 Save Results 对话框，默认 JC、NN、PP_VAL。未执行所有图层与图网络命令。
 - 对照[单变量](https://lanselin.github.io/introbook_vol1/univariate-local-join-count-statistic.html)、[双变量](https://lanselin.github.io/introbook_vol1/bivariate-local-join-count-statistic.html)、[共址](https://lanselin.github.io/introbook_vol1/co-location-local-join-count-statistic.html)截图。Next 仅提供二元字段，直接点击多选共址变量。地图库、显著性样式、双语设置、项目保存、上尾选项、MCP/WebMCP 的 neighborField 与 focalOnly 支持三种分析，统计量和 NN 在非焦点行可置空，拒绝误用 clusterField。
 - visit197，Electron/Metal 中文和 Chromium/Wasm 英文。默认 999 次 Hisp [661,32,38,60] 与原版实机一致，三种各前 100 行核对旧版。99,999 次 Hisp .01 显著 103；.05 下 Hisp→Blk 12，反向 7，CAR 与 Blk 共址 90。验证无效字段与重叠拒绝、三窗重开、写入 791 行后前 100 行焦点筛选与空值。见 runs/phase197。
+
+### 22.8　Quantile LISA · 单变量与多变量 · 阶段 198
+
+- 对照[第一卷 §19.5](https://lanselin.github.io/introbook_vol1/quantile-lisa.html)截图。旧版 ChicagoSDOH 一阶 Queen，启动默认 5 组第 1 组、字段 QT。选 ChldPvt14 第 5 组写 ChildPvt5，下一窗口确认 Run 已写表。多变量窗口查验变量、组数、组号、字段四列、左右箭头、QT1/QT2 递增、No co-location，实跑同一字段 1/5 → 5/5。两次核对地图工具条与右键的置换、筛选、邻接、选择、颜色、状态、导出和保存。两次 Save Results 均为 JC、NN、PP_VAL。未逐条执行邻接图与导出子命令。
+- Next 双语表单默认运行即写指示变量，可取消勾选预览，拒绝覆盖。右侧用紧凑列表显示变量、组号/组数和字段。保留分位配方、方向和阈值，恢复只读。MCP 和 WebMCP 在 geoda_view_open/update 使用 quantiles、noColocation，显式 geoda_lisa_save 的 indicatorFields 写表。统计仍共用 Rust lisa29。
+- visit198 在 Electron/Metal 中文和 Chromium/Wasm 英文核验添加、移除、同字段不同组、无效输入、三窗 .gda 重开和 791 行二元列。两端两组各 158 条、无交集，重开后保存 ChildPvt5 与 QT2 全行相同。99,999 次置换显著数低→高 1、反向 0、最高组 78、三变量共址 8，六档计数逐项符合教材参考。见 runs/phase198。
 
 ## 复核依据
 

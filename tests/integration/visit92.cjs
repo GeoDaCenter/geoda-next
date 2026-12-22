@@ -38,6 +38,7 @@ async function quantile92(kind,step,params){
     return all('.lisa-save input[type=text]').map(el=>el.value);
   }
   if(step==='run'){
+    await click('#lisa29-write');
     await set('#lisa26-permutations',99999);
     await set('#lisa26-weights','');
     if(params==='top'){
