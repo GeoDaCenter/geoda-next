@@ -14,9 +14,10 @@ import {buildGeometry} from './Models.jsx';
 
 const titles={schc:'SCHC',skater:'SKATER',redcap:'REDCAP'};
 const links={ward:'Ward’s linkage',single:'Single linkage',complete:'Complete linkage',average:'Average linkage'};
-const fullOrder={ward:'FullOrder-WardLinkage',single:'FullOrder-SingleLinkage',complete:'FullOrder-CompleteLinkage',average:'FullOrder-AverageLinkage',first:'FirstOrder-SingleLinkage'};
+const fullOrder={first:'FirstOrder-SingleLinkage',ward:'FullOrder-WardLinkage',average:'FullOrder-AverageLinkage',
+  complete:'FullOrder-CompleteLinkage',single:'FullOrder-SingleLinkage'};
 export function regionalDefaults(kind,data){
-  return {method:kind,k:cearaExample(data)?12:Math.min(kind==='schc'?2:kind==='skater'?5:3,data.keys.length),linkage:kind==='skater'?'first':'ward',
+  return {method:kind,k:cearaExample(data)?12:Math.min(kind==='schc'?2:5,data.keys.length),linkage:kind==='skater'?'first':'ward',
     weights:'queen',distance:'euclidean',transform:'zscore',minSize:1,bound:0,boundField:''};
 }
 export function regionCut(result,k){
@@ -68,6 +69,7 @@ export function TreeResult({result:r,data,kind,selected,onCut,options,output,upd
   const t=usePlotText();
   const page=update?options.regionPage:null;
   const display=page?{page,leafIds:data.keys.length<=20,orientation:options.treeOrientation,orient:treeOrientation=>update({treeOrientation})}:null;
+  const [compare,setCompare]=useState(false);
   const [focus,setFocus]=useState(null);
   const [local,setLocal]=useState({completeTree:false,showTree:kind!=='schc'}),[error,fail]=useState('');
   const {completeTree:complete,showTree:overlay}=update?options:local;
@@ -80,15 +82,15 @@ export function TreeResult({result:r,data,kind,selected,onCut,options,output,upd
     </p>}
     {r.boundSums && <p>{t('Bound totals')} · {r.boundSums.map(v=>v.toLocaleString()).join(' / ')}</p>}
     <div hidden={page&&page!=='map'&&page!=='summary'}>
-    <RegionResults {...{result:r,data,selected,...link,output}} field={kind} page={page} style={update?options:undefined}
+    <RegionResults hideMap={compare} {...{result:r,data,selected,...link,output}} field={kind} page={page} style={update?options:undefined}
       overlay={overlay&&data.geometry?.length?<TreeOverlay result={r} geometry={data.geometry} focus={focus} complete={complete}/>:null}>
-      <div className="top21" hidden={page==='summary'}>
+      <div className="top21" hidden={compare||page==='summary'}>
         <label><input type="checkbox" data-show-tree="" checked={overlay} onChange={e=>draw(e.target.checked)}/> {t('Show tree')}</label>
         {kind==='schc'&&<label><input type="checkbox" data-complete-tree="" checked={complete} onChange={e=>change({completeTree:e.target.checked})}/> {t('Save Complete Spanning Tree')}</label>}
         <button type="button" onClick={()=>{try{saveTree(data,r,complete);fail('')}catch(e){fail(e.message)}}}>{t('Save Spanning Tree · GWT')}</button>
         <small>{edges} {t('edges')}</small>
       </div>
-      {kind==='redcap'&&<TwinTrees123 {...{data,result:r,options,...link}} selected={selected} Overlay={TreeOverlay}/>}
+      {kind==='redcap'&&<div hidden={page!=='map'}><TwinTrees123 {...{data,result:r,options,...link}} onCompare={setCompare} selected={selected} Overlay={TreeOverlay}/></div>}
       {kind!=='schc'&&<FurtherCuts119 {...{data,result:r,options}} onSelect={link.onSelect}
         onEdge={edge=>{setFocus(edge);if(edge)draw(true)}}/>}
       {error&&<p role="alert">{error}</p>}
@@ -122,10 +124,6 @@ export function Regional21({kind,data,run,onClose,selected,record,view,initialFi
   const update=p=>set(prev=>({...prev,...p}));
   function patch(changes){
     if(changes.linkage==='ward')changes.distance='euclidean';
-    if(changes.boundField!=null&&changes.bound==null){
-      const column=data.columns[changes.boundField];
-      changes.bound=column?Math.floor(column.reduce((s,v)=>s+v,0)/10):0;
-    }
     const cut=changes.k&&r?.cuts&&regionCut(r,changes.k);
     if(cut)show(cut);
     else clear();
@@ -162,7 +160,7 @@ export function Regional21({kind,data,run,onClose,selected,record,view,initialFi
     shortcuts={connected&&r&&Object.entries(tabs).map(([id,name])=><button key={id} data-region-tab={id}
       aria-pressed={id===o.regionPage} onClick={()=>page(id)}>{t(name)}</button>)}
     actions={connected&&r&&<>
-      <button onClick={()=>{page('map');requestAnimationFrame(()=>article.current.querySelector('#hierarchy-field')?.focus())}}>{t('Save Categories')}…</button>
+      <button onClick={()=>{page('map');requestAnimationFrame(()=>article.current.querySelector('#hierarchy-field')?.focus())}}>{kind==='redcap'?'REDCAP · ':''}{t('Save Categories')}…</button>
       <label><input type="checkbox" checked={o.showTree} onChange={e=>update({showTree:e.target.checked,regionPage:'map'})}/>{t('Show tree')}</label>
       <button onClick={()=>{try{saveTree(data,r,o.completeTree)}catch(e){fail(e.message)}}}>{t('Save Spanning Tree · GWT')}</button>
     </>}
@@ -178,13 +176,9 @@ export function Regional21({kind,data,run,onClose,selected,record,view,initialFi
         {select('transform','Transformation',transforms)}
         {select('distance','Distance Function',{euclidean:'Euclidean',manhattan:'Manhattan'},o.linkage==='ward')}
         {numeric('k',kind==='schc'?'Number of Clusters':'Number of Regions',2,Math.min(kind==='schc'?20:64,data.keys.length))}
-        {kind==='skater'?<>
+        {kind!=='schc'&&<>
           <RegionalBound {...{o,patch,data}} allowNone/>
           <fieldset disabled={!!o.boundField}>{numeric('minSize','Min Region Size',1,data.keys.length)}</fieldset>
-        </>:kind!=='schc'&&<>
-          {numeric('minSize','Min Region Size',1,data.keys.length)}
-          {select('boundField','Minimum Bound',{'':'None',...Object.fromEntries(cols.map(c=>[c,c]))})}
-          {o.boundField&&numeric('bound','Minimum Sum',0,undefined,'any')}
         </>}
         {data.keys.length<=32&&<label>
           <input type="checkbox" data-region-explain="" checked={!!o.explain} onChange={e=>patch({explain:e.target.checked})}/>
@@ -196,7 +190,7 @@ export function Regional21({kind,data,run,onClose,selected,record,view,initialFi
           <label>{t('Save Cluster in Field')}<input data-region-field="" maxLength={64} value={output[0]} onChange={e=>output[1](e.target.value)}/></label>
           <button type="button" data-region-publish="" disabled={!r||!output[0].trim()} onClick={()=>{
             page('map');requestAnimationFrame(()=>article.current.querySelector('#hierarchy-save')?.click());
-          }}>{t('Save / Show Map')}</button>
+          }}>{kind==='redcap'?'REDCAP · ':''}{t('Save / Show Map')}</button>
         </>}
         <div className="top21">
           <button type="submit" disabled={!fields.length}>{t(busy?'Computing…':'Run')}</button>

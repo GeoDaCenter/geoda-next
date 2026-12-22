@@ -9,7 +9,8 @@ export const clusterColors=['#a6cee3','#1f78b4','#b2df8a','#33a02c','#fb9a99','#
 export function clusterPages({t,report,style,update,epoch,fail,title,fit,colors,legend}){
   async function image(copy){
     try{
-      const map=report.current.querySelector('svg#model-chart,svg[data-cluster-map]');
+      const comparison=report.current.querySelector('[data-tree123]:not([hidden])');
+      const map=(comparison||report.current).querySelector('svg#model-chart,svg[data-cluster-map]');
       if(!map)throw Error(t('Choose a geographic result with up to 3000 rows.'));
       const doc=map.ownerDocument,ns=map.namespaceURI;
       const create=(name,attrs)=>{
@@ -17,7 +18,8 @@ export function clusterPages({t,report,style,update,epoch,fail,title,fit,colors,
         for(const [key,v] of Object.entries(attrs))el.setAttribute(key,String(v));
         return el;
       };
-      const entries=legend??fit.sizes.map((count,i)=>({count,label:i+1,color:colors(i+1)}));
+      const sizes=comparison?comparison.dataset.counts.split(',').map(Number):fit.sizes;
+      const entries=legend??sizes.map((count,i)=>({count,label:i+1,color:colors(i+1)}));
       const h=Math.max(270,entries.length*16+48);
       const svg=create('svg',{width:1860,height:h*3,viewBox:'0 0 620 '+h});
       svg.append(create('rect',{width:620,height:h,fill:'#ffffff'}));
@@ -26,7 +28,8 @@ export function clusterPages({t,report,style,update,epoch,fail,title,fit,colors,
         item.textContent=value;
         svg.append(item);
       };
-      text(10,16,title);
+      const displayed=comparison?.dataset.tree123??title;
+      text(10,16,displayed);
       entries.forEach(({label,color,count},i)=>{
         svg.append(create('rect',{x:10,y:30+i*16,width:10,height:10,fill:color}));
         text(25,39+i*16,label+' ('+count+')');
@@ -36,7 +39,7 @@ export function clusterPages({t,report,style,update,epoch,fail,title,fit,colors,
       svg.append(create('rect',{x:110,y:14,width:500,height:250,fill:style.background??getComputedStyle(map).backgroundColor}),plot);
       const png=encodeImage(new XMLSerializer().serializeToString(svg),{width:1,height:1},
         {width:1860,height:h*3,dpi:144,show:false,x:0,y:0,scale:1},'png');
-      await plotImage(copy,png,epoch,title);
+      await plotImage(copy,png,epoch,displayed);
     }catch(e){fail(e.message)}
   }
   return {

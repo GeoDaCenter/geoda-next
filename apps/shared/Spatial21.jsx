@@ -92,7 +92,7 @@ export function RegionalBound({o,patch,data,allowNone=false}){
   </>;
 }
 const fmtSum=v=>Number(v.toPrecision(7)).toLocaleString();
-export function RegionResults({page,style,output,original,onSource,result:r,data,selected,onSelect,onPreview,onCancel,run,field='spatial',overlay,children}){
+export function RegionResults({hideMap=false,page,style,output,original,onSource,result:r,data,selected,onSelect,onPreview,onCancel,run,field='spatial',overlay,children}){
   const s=r.spatial;
   const t=usePlotText();
   const [localSource,chooseLocal]=useState(false);
@@ -132,7 +132,7 @@ export function RegionResults({page,style,output,original,onSource,result:r,data
     </div>}
     <p>{display.metrics.components.every(v=>v===1)?t('All clusters contiguous'):display.metrics.components.filter(v=>v>1).length+' '+t('fragmented clusters')}</p>
     {children}
-    <div hidden={page==='summary'}><Regions mapStyle={style} {...{data,selected:active,onPreview,onCancel,onSelect,mode,values:display.values}}>{overlay}</Regions></div>
+    <div hidden={hideMap||page==='summary'}><Regions mapStyle={style} {...{data,selected:active,onPreview,onCancel,onSelect,mode,values:display.values}}>{overlay}</Regions></div>
     {!source && <SaveHierarchy {...{data,run,output}} result={{labels:display.values,model:field}}/>}
     <div hidden={page==='map'}><h3>{t('Cluster characteristics')}</h3>
     <RegionTable {...{result:display,selected:active,onSelect}}/></div>

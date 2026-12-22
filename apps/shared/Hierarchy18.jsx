@@ -56,7 +56,7 @@ export function SaveHierarchy({data,result,run,output,onSaved}){
   }
   return <section>
     <div style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap',marginTop:12}}>
-      <label htmlFor="hierarchy-field">{t('Save Cluster in Field')}</label>
+      <label htmlFor="hierarchy-field">{result.model==='redcap'?'REDCAP · ':''}{t('Save Cluster in Field')}</label>
       <input id="hierarchy-field" value={name} style={{margin:0,width:118}} disabled={saving} onChange={e=>setName(e.target.value)}/>
       <button id="hierarchy-save" type="button" disabled={saving || !name.trim()} onClick={save}>{t('Save / Show Map')}</button>
     </div>

@@ -1,9 +1,10 @@
+import {regionSpec} from './regionalViews.cjs';
 // Compare two cut rules on one and the same spanning tree. Use endpoint
 // pairs rather than edge array positions or numeric cluster labels.
 export const edgeId123=(i,j)=>i<j?i+':'+j:j+':'+i;
 export function counterpart123(o,x){
   const method=o.linkage==='first'?'skater':'schc';
-  return {model:'cluster_tool',method:'regional21',x,options:{...o,method}};
+  return regionSpec({kind:method,fields:x,options:{...o,method}});
 }
 export function cuts123(redcap,other){
   const {edges,values,k}=redcap;

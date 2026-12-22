@@ -1,5 +1,5 @@
 // Only validated, data-only settings are replayed from projects or commands.
-const treeKinds=['schc','skater'];
+const treeKinds=['schc','skater','redcap'];
 const regionKinds=['scmeans',...treeKinds];
 const int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
 const text=v=>typeof v==='string'&&v.length<=1024;
@@ -19,7 +19,8 @@ function regionOptions(kind,fields,o){
     const hierarchy=kind==='schc';
     const {k,linkage,distance,explain=false,regionPage=hierarchy?'tree':'map',treeOrientation='right',
       completeTree=false,showTree=!hierarchy,minSize=1,bound=0,boundField=''}=o;
-    const links=hierarchy?['single','complete','average','ward']:['first'];
+    const full=['single','complete','average','ward'];
+    const links=hierarchy?full:kind==='skater'?['first']:['first',...full];
     if(!fields.length||!int(k,2,hierarchy?20:64)||!links.includes(linkage)||
       !['euclidean','manhattan'].includes(distance)||linkage==='ward'&&distance!=='euclidean'||
       ![completeTree,showTree,explain].every(v=>typeof v==='boolean')||
@@ -44,7 +45,7 @@ function regionOptions(kind,fields,o){
 }
 function regionSpec({kind,fields,options}){
   const {shape,background,sourceClusters,regionPage,treeOrientation,completeTree,showTree,...opts}=options;
-  if(treeKinds.includes(kind)||kind==='redcap')
+  if(treeKinds.includes(kind))
     return {model:'cluster_tool',method:'regional21',x:fields,options:opts};
   return {model:'cluster_tool',method:'spatial21',x:fields,options:opts};
 }
