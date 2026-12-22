@@ -5,8 +5,8 @@ import {usePlotText} from './locale.jsx';
 import {plotNumber} from './plot-number.mjs';
 import {WindowFrame} from './WindowFrame.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {TimeBox20} from './TimeBox20.jsx';
-import {groupOf,groupedFields} from './time20.mjs';
+import {TimeBox20,useBoxSeries} from './TimeBox20.jsx';
+import {boxPeriods,groupOf,groupedFields} from './time20.mjs';
 import {histogramClick} from './histogramClick.mjs';
 // GdaConst::qualitative_colors cycles after ten bins, including both purples.
 const histogramColors=['#a6cee3','#1f78b4','#b2df8a','#33a02c','#fb9a99','#e31a1c','#fdbf6f','#ff7f00','#cab2d6','#6a3d9a'];
@@ -21,7 +21,9 @@ const distributionStyle = `
 .d19 .xp-foot button{margin:0;max-width:none}
 .d19 .xp-foot button:last-child{margin-left:auto}
 .d19 .xp-foot b{color:#163e61;font-weight:600}
-.d19 .d19-modal select{min-height:160px}
+.d19 .d19-modal select[size]{min-height:160px}
+.d19 .d19-modal .plot-start-time{display:flex;align-items:center;gap:12px}
+.d19 .d19-modal .plot-start-time select{flex:1;height:30px;min-height:0}
 .d19 .box-stats{display:grid;grid-template-columns:auto auto;gap:2px 28px;justify-content:center;
   padding:4px 12px 8px;font:12px system-ui;font-variant-numeric:tabular-nums}
 .d19 .box-stats b{text-align:right;font-weight:500}
@@ -40,6 +42,11 @@ const distributionStyle = `
  padding:1px 4px;border:1px solid transparent;background:transparent;color:#086a76}
 .d19 .d19-data button:hover{background:#e3f2f4}
 .d19 .d19-data td i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
+.d19 .d19-data.d19-time{max-height:218px;padding-right:15px}
+.d19 .d19-time table{table-layout:fixed}
+.d19 .d19-time td,.d19 .d19-time th{position:static;padding:1px 3px;overflow:hidden;text-overflow:ellipsis}
+.d19 .d19-time td{text-align:center}
+.d19 .d19-time button{margin:auto;min-height:16px;padding:0 4px}
 .d19 .d114{max-height:210px}
 .d19 .d114>div{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:5px 12px;font-size:12px}
 .d19 .d114>div button{margin-left:0;border:1px solid #c7dce3;background:#f2f9fb}
@@ -199,6 +206,12 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
   const [intervals, setIntervals] = useState(Math.min(view?.options.intervals??7, data.keys.length));
   const [panel, show] = useState(restored?'':'initial');
   const picking=panel==='initial'||panel==='variable';
+  const [pickerField,pickField]=useState(group?.name||field);
+  const [pickerIndex,pickIndex]=useState(index);
+  const pickingGroup=time?.groups.find(g=>g.name===pickerField);
+  const periodIds=dynamic?boxPeriods(time.labels.length,index,count):[];
+  const periodTitle=dynamic?group.name+' ('+time.labels[periodIds[0]]+
+    (periodIds.length>1?'–'+time.labels[periodIds.at(-1)]:'')+')':field;
   const closePanel=()=>panel==='initial'?onClose():show('');
   const saved=view?.options??{};
   const [statistics, stats] = useState(saved.showStats??!histogram);
@@ -217,6 +230,7 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
   const exportPlot = useRef();
   const queue = useRef(Promise.resolve()), submit = useRef(run);
   submit.current = run;
+  const temporal=useBoxSeries(dynamic&&panel!=='initial'?group:null,queue,submit);
   // Electron sends a new theme object on every selection. Only changing
   // the actual profile should invalidate the histogram or a retained brush.
   const profile = !text&&JSON.stringify(profiles.find(p=>'custom:'+p.title === method));
@@ -271,15 +285,25 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
   useEffect(()=>{
     if(!source||picking)return;
     const settings={displayFixed,axisFixed,hinge,sync,manual,fixed,count,showStats,status,showAxes:axes,displayDigits:digits,axisDigits,markColor,background:customPaper};
-    if(dynamic)return void record?.([field],settings);
-    if(!current||!result)return void record?.(null,null);
+    const activeResult=dynamic?temporal?.series?.[index]:current&&result;
+    if(!activeResult)return void record?.(null,null);
     if(!histogram){
-      const {lower,upper,lowerSlots,upperSlots}=hinge===1.5?result.box15:result.box30;
-      const summary={...result.summary,lower,upper,legend:[
+      const variant=hinge===1.5?'box15':'box30';
+      const {lower,upper,lowerSlots,upperSlots}=activeResult[variant];
+      const summary={...activeResult.summary,lower,upper,legend:[
         {category:1,label:'Lower outliers',count:lowerSlots.length},
-        {category:2,label:'Inside fences',count:result.summary.n-lowerSlots.length-upperSlots.length},
+        {category:2,label:'Inside fences',count:activeResult.summary.n-lowerSlots.length-upperSlots.length},
         {category:3,label:'Upper outliers',count:upperSlots.length}
       ]};
+      if(dynamic){
+        summary.group=group.name;
+        summary.period=index;
+        summary.periods=periodIds.map(i=>{
+          const r=temporal.series[i],b=r[variant];
+          return {index:i,label:time.labels[i],field:group.fields[i],...r.summary,
+            lower:b.lower,upper:b.upper,lowerCount:b.lowerSlots.length,upperCount:b.upperSlots.length};
+        });
+      }
       if(data.keys.length<=1000){
         const values=data.columns[field];
         const categories=Array.from(values,x=>Number.isFinite(x)?2:null);
@@ -301,7 +325,7 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
     }
     record?.([field],{...settings,method:active,intervals,binColumns,multicolor},summary);
   },[field,hinge,active,intervals,panel,sync,manual,fixed,count,showStats,status,axes,digits,axisDigits,
-     displayFixed,axisFixed,markColor,customPaper,binColumns,multicolor,current,result]);
+     displayFixed,axisFixed,markColor,customPaper,binColumns,multicolor,current,result,temporal,index,periodTitle]);
   const options = useMemo(() => {
     if (!result) return null;
     const box = histogram ? null : {...result.summary,...(hinge===1.5 ? result.box15 : result.box30)};
@@ -315,10 +339,13 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
     onStatistics({kind, names:options.names, values, hinge, method:active, summary:result.summary});
   }, [options,current,onStatistics]);
 
-  function changeField(value) {
+  function changeField(value,period) {
     const chosen=time?.groups.find(g=>g.name===value);
-    choose(chosen?.fields[0]||value);
-    follow(true);
+    const associated=chosen||groupOf(time,value);
+    const start=associated?(period??(chosen?time.index:associated.fields.indexOf(value))):0;
+    choose(associated?.fields[start]||value);
+    seek(start);
+    follow(!associated||start===time.index);
     showPeriods(0);
     show('');
   }
@@ -344,15 +371,6 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
       {time.labels.map((t,i)=><option key={i} value={i}>{t}</option>)}
     </select></label>
     <label><input type="checkbox" checked={sync} onChange={()=>{seek(index);follow(!sync);}}/>{t('Synchronize with Time Player')}</label>
-    {dynamic && <>
-      <label>{t('Number of Box Plots')}
-        <select aria-label="Number of Box Plots" value={count} onChange={e=>showPeriods(+e.target.value)}>
-          <option value={0}>{t('All')}</option>
-          {time.labels.slice(1).map((_,i)=><option key={i} value={i+1}>{i+1}</option>)}
-        </select>
-      </label>
-      <label><input type="checkbox" checked={fixed} onChange={()=>lock(!fixed)}/>{t('Fixed scale over time')}</label>
-    </>}
   </>;
   const summary = result?.summary, box = options?.box;
   const toggle = () => classify(unique ? 'histogram' : 'unique');
@@ -366,7 +384,7 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
     result.bins.every((bin,i,list)=>Number.isFinite(bin.lo)&&(!i||bin.lo>list[i-1].lo));
   const caption=t(histogram?'Histogram':'Box Plot')+(histogram?'':' ('+t('Hinge')+'='+hinge.toFixed(1)+')');
   const intervalsAction=histogram&&(<button disabled={text} data-choose-intervals onClick={()=>show('intervals')}>{t('Choose Intervals')}{active==='histogram'?' · '+intervals:'…'}</button>);
-  return <WindowFrame heading={caption+' · '+field} pageLabel={t}
+  return <WindowFrame heading={caption+' · '+periodTitle} pageLabel={t}
     count={selected.length} onClose={onClose} locked={!!panel} optionProps={{'data-distribution-options':''}}
     shortcuts={<>
       {histogram?intervalsAction:<label>{t('Hinge')}
@@ -376,7 +394,7 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
       </label>}
     </>}
     actions={<>
-        <button onClick={()=>show('variable')}>{t('Variable Settings…')}</button>
+        <button onClick={()=>{pickField(group?.name||field);pickIndex(index);show('variable')}}>{t('Variable Settings…')}</button>
       {intervalsAction}
       <hr/>
     </>}
@@ -385,8 +403,14 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
         <label>{t('Variable')}
           <select aria-label="Variable" data-field="0" value={group?.name||field} onChange={e=>changeField(e.target.value)}>{choices}</select>
         </label>
-        {timeOptions}
+        {!dynamic&&timeOptions}
       </>,
+      'Scale Options':dynamic&&<label><input type="checkbox" checked={fixed} onChange={()=>lock(!fixed)}/>{t('Fixed scale over time')}</label>,
+      'Number of Box Plots':dynamic&&<select aria-label="Number of Box Plots" value={count} onChange={e=>showPeriods(+e.target.value)}>
+        {time.labels.slice(1).map((_,i)=><option key={i} value={i+1}>{i+1}</option>)}
+        <option value={0}>{t('All')}</option>
+      </select>,
+      'Time Variable Options':dynamic&&timeOptions,
       'Histogram Classification':histogram&&!text&&<>
         {classification}
         <button disabled={!current||!result} data-hist-custom="" onClick={()=>show('categories')}>{t('Create New Custom')}…</button>
@@ -423,8 +447,8 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
       </>,
       'Save & Export':<>
       <button disabled={!dynamic && !current || !selected.length} onClick={()=>command('saveSelection')}>{t('Save Selection')}</button>
-      <button disabled={!dynamic && (!options || !current)} onClick={()=>command('copy')}>{t('Copy Image to Clipboard')}</button>
-      <button disabled={!dynamic && (!options || !current)} onClick={()=>command('image')}>{t('Save Image As…')}</button>
+      <button disabled={dynamic?!temporal?.series:!options||!current} onClick={()=>command('copy')}>{t('Copy Image to Clipboard')}</button>
+      <button disabled={dynamic?!temporal?.series:!options||!current} onClick={()=>command('image')}>{t('Save Image As…')}</button>
       </>
     }}
     className="xp-root d19" data-explore={kind} data-status={status} style={{'--d19-bg':background}}
@@ -433,7 +457,7 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
     <style>{style+distributionStyle}</style>
     {!field?<div className="xp-empty">{t(histogram?'Choose a numeric or text field.':'Choose a layer with a numeric variable.')}</div>:<>
       {error && <div className="d19-alert" role="alert">{error} <button onClick={()=>warn('')}>{t('Dismiss')}</button></div>}
-      {panel==='initial'?null:dynamic ? <TimeBox20 {...{group,time,data,queue,submit,exportPlot,selected,onSelect,onPreview,onCancel,onStatistics}}
+      {panel==='initial'?null:dynamic ? <TimeBox20 response={temporal} {...{group,time,data,exportPlot,selected,onSelect,onPreview,onCancel,onStatistics}}
         settings={{background,hinge,digits,axisDigits,displayFixed,axisFixed,showStats,axes,markColor,fixed,count,index}}/> :
         !options ? <div className="xp-empty" role={response?.error?'alert':'status'}>{t(response?.error || 'Calculating…')}</div> : <>
         <Plot {...{options,data,selected,onCancel,exportPlot}} onSelect={apply} onPreview={onPreview?((slots,mode)=>onPreview(slots,mode==='replace'?operation:mode)):undefined} probe={Boolean(onStatistics)}/>
@@ -485,13 +509,19 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
       <form key={panel} onSubmit={e=>{
         e.preventDefault();
         const value = e.currentTarget.elements.namedItem('setting').value;
-        if (picking) changeField(value);
+        if (picking) changeField(value,pickerIndex);
         else {setIntervals(+value); classify('histogram'); show('');}
       }}>
         {picking ? <>
           <strong>{t('Variable Settings')}</strong><span>{t('First Variable (X)')}</span>
           <select autoFocus name="setting" aria-label={t(histogram?'Variable':'Numeric variable')} size={Math.min(9,Math.max(3,columns.length))}
-            defaultValue={group?.name||field} onDoubleClick={e=>changeField(e.currentTarget.value)} required>{choices}</select>
+            defaultValue={group?.name||field} onChange={e=>pickField(e.target.value)}
+            onDoubleClick={e=>changeField(e.currentTarget.value,pickerIndex)} required>{choices}</select>
+          {!!time?.groups.length&&<label className="plot-start-time">{t('Time')}
+            <select name="startPeriod" disabled={!pickingGroup} value={pickerIndex} onChange={e=>pickIndex(+e.target.value)}>
+              {time.labels.map((label,i)=><option key={i} value={i}>{label}</option>)}
+            </select>
+          </label>}
         </> : <>
           <strong>{t('Choose Intervals')}</strong>
           <label>{t('Number of intervals')} (1–{available})

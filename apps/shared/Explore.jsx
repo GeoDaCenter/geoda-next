@@ -72,6 +72,7 @@ function domain(v) {
 const unit = (x, [a, b]) => (x - a) / (b - a);
 // A single display list supplies both visible marks and brush targets. Matrix
 // duplicates and histogram bins resolve to sets of immutable source slots.
+export const timeBoxInset=104; // also used by the aligned statistics columns
 export function makeScene(ctx, W, H, opts) {
   const ink=opts.night?'#dfebf7':'#183e61', muted=opts.night?'#afc5d9':'#53728b';
   const grid=opts.night?'#32475b':'#e4edf1';
@@ -180,7 +181,7 @@ export function makeScene(ctx, W, H, opts) {
   function box(rows, v, dy, x, y, w, h, stats) {
     if (!stats) return;
     const center = x + w * 0.5,
-      bw = kind==='box'?w*.78:Math.min(95, w * 0.4);
+      bw = kind==='box'||kind==='timebox'&&vars.length===1?w*.78:Math.min(95, w * 0.4);
     const Y = (val) => y + h * (1 - unit(val, dy));
     const { lower, upper, q1, q3, median } = stats;
     boxes.push({
@@ -194,9 +195,8 @@ export function makeScene(ctx, W, H, opts) {
       ...(finite(stats.mean) ? {mean:Y(stats.mean)} : {}),
     });
     for (const i of rows) {
-      const offset = kind==='box'||kind==='conditional'?0:(((i * 0.61803398875) % 1) - 0.5) * bw * 0.84;
       const outlier = v[i] < lower || v[i] > upper;
-      dot(center + offset, Y(v[i]), i, outlier ? 4 : w < 240 ? 2.3 : 3, kind==='conditional'?opts.point:outlier && kind!=='box' ? '#ac3781' : opts.markColor || blue);
+      dot(center, Y(v[i]), i, outlier ? 4 : w < 240 ? 2.3 : 3, kind==='conditional'?opts.point:opts.markColor || blue);
     }
   }
   const ids = Array.from({ length: a.length }, (_, i) => i);
@@ -248,14 +248,14 @@ export function makeScene(ctx, W, H, opts) {
   }
   if (kind === 'timebox') {
     const dy=domain(opts.limits);
-    const x=opts.axes?78:15, y=24, w=W-x-15, h=H-60, step=w/vars.length;
+    const x=opts.axes||opts.showStats?timeBoxInset:15, y=24, w=W-x-15, h=H-60, step=w/vars.length;
     if(opts.axes)axis(x,y,w,h,null,dy);
     vars.forEach((v,i)=>{
       const rows=ids.filter(slot=>finite(v[slot]));
       box(rows,v,dy,x+step*i,y,step,h,opts.boxes[i]);
       label(opts.labels[i],x+(i+.5)*step,H-16,'center',ink,12,true,step-4);
     });
-    caption='Shared scale · purple marks indicate outliers';
+    caption=t(opts.fixed?'Fixed scale over time':'Scale for visible periods');
   }
   if (kind === 'box') {
     const stat = opts.box;
@@ -411,8 +411,8 @@ export function makeScene(ctx, W, H, opts) {
     curve: smooth,
     axes,
     lineAlpha,pcp:kind==='pcp',
-    classicBox:kind==='box'||kind==='conditional'&&facet==='box',
-    hollow:kind==='conditional'||kind==='box'||kind==='SCATTER'||kind==='matrix',
+    classicBox:kind==='box'||kind==='timebox'||kind==='conditional'&&facet==='box',
+    hollow:kind==='conditional'||kind==='timebox'||kind==='box'||kind==='SCATTER'||kind==='matrix',
     bubble:kind==='bubble',outlines:opts.outlines,
     sphere:kind==='3d',highlight:opts.highlight??'#ffec21',
     opacity:kind==='bubble'?opts.opacity:kind==='3d'?1:undefined,

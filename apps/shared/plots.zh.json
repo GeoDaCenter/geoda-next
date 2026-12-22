@@ -1,4 +1,8 @@
 {
+  "Box plots over time": "跨期箱线图",
+  "Scale Options": "刻度选项",
+  "Scale for visible periods": "按显示时期调整刻度",
+  "Loading time periods…": "正在加载各期数据…",
   "(empty)": "（空字符串）",
   "Choose a numeric or text field.": "请选择数值或文本字段。",
   "Choose a field with at most 200 distinct text values.": "请选择不同文本值不超过 200 个的字段。",
