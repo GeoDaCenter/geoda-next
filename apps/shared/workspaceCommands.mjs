@@ -213,8 +213,8 @@ export const workspaceTools=[
     {epoch,id,weightsName:string(256),connectivity:choice('histogram','map','graph'),display:connectionStyle,
       camera:list(3,3,number(-1,24)),basemap:choice(...baseSources),online:bool,labels:bool,rivers:bool,monochrome:bool,transparency:integer(0,100),
       legendWidth:integer(0,480),legendPosition:list(2,2,number(0,1)),dockLegend:bool,status:bool,background:color,intervals:integer(0,120),barColor:color,statistics:bool,axes:bool},['epoch']),
-  tool('rate_calculate','Table Rates calculator. Use fields [event,base]. Omit field for a paged preview or supply a new field to save all rows. Both spatial methods require weightsName. Excess risk and ebstandard (EB Rate Standardization) are unscaled. Missing inputs, zero bases and isolated spatial rows return null.',
-    {epoch,kind:choice(...Object.keys(calculatorRates)),fields:list(2,2),rateScale:number(.00000001,1e12),weightsName:string(1024),field:string(64),offset:integer(0,1000),limit:integer(1,100)},['epoch','kind','fields']),
+  tool('rate_calculate','Table Rates calculator. Use fields [event,base]. Set resultGroup to preview an existing group, matching input group names by period or pinning physical names. Repeat resultGroup as confirm to assign all populated periods without paging. Omit field for a paged preview or supply a new field to save all rows. Both spatial methods require weightsName. Excess risk and ebstandard (EB Rate Standardization) are unscaled. Missing inputs, zero bases and isolated spatial rows return null.',
+    {epoch,kind:choice(...Object.keys(calculatorRates)),fields:list(2,2),resultGroup:string(128),confirm:string(128),rateScale:number(.00000001,1e12),weightsName:string(1024),field:string(64),offset:integer(0,1000),limit:integer(1,100)},['epoch','kind','fields']),
   tool('plot_image','Read a standalone connectivity histogram (PNG, SVG or BMP with optional width or height and dpi), or a PNG from a ready matrix, bubble, 3d, pcp, conditional, global Moran (including visible regimes and linked localScatter Moran windows), spatial correlogram, distance scatter, MDS or t-SNE plot. Request part legend for a mapView, cartogram, bubble, parallel coordinate plot or conditional map. For distance plots, MDS and t-SNE optionally specify one side in pixels (width or height) and dpi, preserving the aspect ratio up to 25 megapixels. Does not touch the clipboard.',
     {epoch,id,part:choice('plot','legend'),format:choice('png','svg','bmp'),width:integer(100,10000),height:integer(100,10000),dpi:integer(36,2400)},['epoch','id']),
   tool('matrix_cells','Read the fitted scatter matrix in pages. Row is Y, column is X. Value is slope or, when standardized, correlation. Indices start at zero.',
@@ -286,9 +286,9 @@ export const workspaceTools=[
     {epoch,action:choice('preview','inspect','create','activate','dependencies','remove','saveCounts'),field:string(128),closeWindows:list(0,256,string(96)),name:string(128),kind:choice('queen','rook','knn','band','kernel','inclusive','mutual','average','union','intersection'),matrices:list(1,100,string(128)),includeNeighbors:bool,
       fields,transform:choice('raw','demean','standardize','mad','range','rangesd'),threshold:number(0,1e15),
       kernel:choice('uniform','triangular','epanechnikov','quartic','gaussian'),bandwidth:choice('manual','adaptive','maximum'),diagonal:bool,idField:string(),order:integer(1,10),includeLower:bool,k:integer(1,999),metric:choice('km','mi','euclidean','manhattan'),key:string(),isolates:bool,offset:integer(0,2147483647),limit:integer(1,100)},['epoch','action']),
-  tool('spatial_lag','Calculator Spatial Lag on a numeric x with named or active weights. Read a page, give a matrix weightId for a breakdown of its contributing neighbors, or supply a new field to assign the whole preview. Binary weights default to a row mean. Median excludes the focal observation. Missing neighbors are skipped.',
-    {epoch,x:string(),weightsName:string(128),standard:bool,diagonal:bool,median:bool,binary:bool,weightId:string(),field:string(128),offset:integer(0,2147483647),limit:integer(1,100)},['epoch','x']),
-  tool('calculator','Calculator Special, Univariate, Bivariate and Date/Time. For date use part (Year through Second), a strptime pattern and either a field x or a string constant. For packed dates use %Y%m%d%H%M%S. Unrecognized dates are null. For binary operations use x or a for the left input, y or b for the right, with x and y numeric field names and a and b numeric constants. For univariate op names use x for a numeric source field or a for a constant. Shuffle requires a seed. Normal random defaults to mean 0 and deviation 1. Normal and uniform use classic MT19937 by default. Choose stream=splitmix for the previous preview or integer=true for truncation toward zero on new columns or standalone previews. Uniform draws are in [0,1). Random operations require a seed, reuse it for paging and saving. For Special, Univariate and Bivariate, resultGroup previews existing time columns together, skipping placeholders. In group calculations set x or y to a group name to align periods, a physical field to pin one period, or a and b for constants. Repeat the group name in confirm to overwrite every populated period as one undoable edit. Omit field, offset and limit for this write. Integer targets truncate toward zero. Enumerate from one in source order or by sortField. Omit field for a paged preview in source order, or provide a new field to save all values.',
+  tool('spatial_lag','Calculator Spatial Lag on a numeric x with named or active weights. Set resultGroup to preview an existing group using a time group x or a fixed physical column. Repeat resultGroup in confirm for one undoable change without field, weightId or paging. Read a page, give a matrix weightId for a breakdown of its contributing neighbors, or supply a new field to assign the whole preview. Binary weights default to a row mean. Median excludes the focal observation. Missing neighbors are skipped.',
+    {epoch,x:string(),weightsName:string(128),standard:bool,diagonal:bool,median:bool,binary:bool,weightId:string(),resultGroup:string(128),confirm:string(128),field:string(128),offset:integer(0,2147483647),limit:integer(1,100)},['epoch','x']),
+  tool('calculator','Calculator Special, Univariate, Bivariate and Date/Time. For date use part (Year through Second), a strptime pattern and either a field x or a string constant. For packed dates use %Y%m%d%H%M%S. Unrecognized dates are null. For binary operations use x or a for the left input, y or b for the right, with x and y numeric field names and a and b numeric constants. For univariate op names use x for a numeric source field or a for a constant. Shuffle requires a seed. Normal random defaults to mean 0 and deviation 1. Normal and uniform use classic MT19937 by default. Choose stream=splitmix for the previous preview or integer=true for truncation toward zero on new columns or standalone previews. Uniform draws are in [0,1). Random operations require a seed, reuse it for paging and saving. For Special, Univariate, Bivariate and Date/Time, resultGroup previews existing time columns together, skipping placeholders. In group calculations set x or y to a group name to align periods, a physical field to pin one period, or a and b for constants. Repeat the group name in confirm to overwrite every populated period as one undoable edit. Omit field, offset and limit for this write. Integer targets truncate toward zero. Enumerate from one in source order or by sortField. Omit field for a paged preview in source order, or provide a new field to save all values.',
     {epoch,op:choice(...Object.keys(operations.special),...Object.keys(operations.univariate),...Object.keys(operations.bivariate),'date'),part:choice(...dates),pattern:string(128),constant:string(128),x:string(),a:{type:'number'},y:string(),b:{type:'number'},seed:integer(0,4294967295),mean:{type:'number'},deviation:{type:'number'},stream:choice('classic','splitmix'),integer:bool,resultGroup:string(128),confirm:string(128),sortField:string(),descending:bool,field:string(128),offset:integer(0,2147483647),limit:integer(1,100)},['epoch','op']),
   tool('selection_save','Write the current selection as a new integer or real field, default integer before the first column. To change an existing numeric field, repeat its physical name in confirm and omit format and position. Supply selected and/or unselected as number strings. Blank writes missing. An omitted group keeps old values or starts missing. Use a physical column from time.groups for a specific period. To include one hop of outgoing neighbors in the saved selection only, pass the active matrix name as neighborWeights or a ready connectivity window as connectivityId.',
     {epoch,revision:string(24),field:string(128),connectivityId:id,neighborWeights:string(128),selected:string(64,0),unselected:string(64,0),confirm:string(128),kind:choice('integer','number'),digits:integer(0,15),before:string()},['epoch','revision','field']),
@@ -980,14 +980,37 @@ export async function workspaceCommand(name,args,host){
     return {epoch,field,style,definition,...derivation,...(group?{group:group.name,period:group.fields.indexOf(field)}:{}),created:action==='create',legend:preview.theme.legend};
   }
   if(name==='geoda_weights')return weightsCommand(args,host,current);
+  async function calculateGroup(options){
+      const {resultGroup,field,confirm,offset=0,limit=100}=args;
+      const time=initial.theme.time,group=time?.groups.find(g=>g.name===resultGroup);
+      if(!group||field||args.weightId!=null||options.integer!=null||confirm!=null&&
+        (confirm!==resultGroup||args.limit!=null||args.offset!=null))throw Error('Choose one existing time group and confirm it only when writing all periods.');
+      const spec=groupedCalculation(time,group,options);
+      const {targets}=spec;
+      const result=await host.query(epoch,{model:'calculator',options:spec});
+      current();
+      const {keys,columns}=result;
+      if(keys.length!==initial.rows)throw Error('Incomplete calculation');
+      const review=seriesReview(group,time,result);
+      const info={op:args.op??options.op,resultGroup,fields:targets,labels:time.labels.filter((_,i)=>group.fields[i]),
+        total:keys.length,changed:review.changed,integerFields:columns.filter(c=>c.integer).map(c=>c.field),seed:options.seed};
+      if(confirm==null)return {epoch,...info,offset,rows:keys.slice(offset,offset+limit).map((key,i)=>({
+        key,values:columns.map(c=>c.values[offset+i]),before:columns.map(c=>c.before[offset+i])}))};
+      if(JSON.stringify(current().theme.time?.groups)!==JSON.stringify(time.groups))throw Error('Time groups changed. Refresh the preview.');
+      const next=await host.edit(epoch,seriesEdit(keys,columns,review,confirm));
+      if(!next||next===epoch)throw Error('No table change confirmed');
+      return {epoch:next,...info};
+  }
   if(name==='geoda_rate_calculate'){
     const {kind:op,fields:[x,y],rateScale:scale,weightsName:name}=args;
-    if(initial.rows>1000||x===y||![x,y].every(f=>initial.theme.columns.includes(f)))
+    if(initial.rows>1000||x===y||![x,y].every(f=>initial.theme.columns.includes(f)||
+      args.resultGroup&&initial.theme.time?.groups.some(g=>g.name===f)))
       throw Error('Use two distinct numeric fields with up to 1000 rows');
     if(name&&!['spatialrate','spatialeb'].includes(op))throw Error('Only spatial rates use weights');
     if(!name?.trim()&&['spatialrate','spatialeb'].includes(op))throw Error('Choose spatial weights');
     if(['risk','ebstandard'].includes(op)&&scale!=null&&scale!==1)throw Error('This method has no scale factor');
     if(args.field&&('offset' in args||'limit' in args))throw Error('Save all rows without paging');
+    if(args.resultGroup!=null||args.confirm!=null)return calculateGroup({op,x,y,scale,name});
     const {keys,values}=await host.query(epoch,calculatorSpec({op,x,y,scale,name}));
     current();
     if(keys.length!==initial.rows)throw Error('Incomplete rate results');
@@ -1008,6 +1031,7 @@ export async function workspaceCommand(name,args,host){
     const weights=args.weightsName??initial.project?.activeWeights;
     if(median&&(diagonal||standard||binary))throw Error('Median excludes the diagonal and does not use weight values');
     if(field&&weightId!=null||field&&(args.offset!=null||args.limit!=null))throw Error('Save a full column or inspect a preview.');
+    if(args.resultGroup!=null||args.confirm!=null)return calculateGroup({op:'lag',x,name:weights,standard,median,diagonal,binary});
     const spec=calculatorSpec({op:'lag',x,name:weights,standard,median,diagonal,binary});
     if(weightId!=null){
       const detail=await host.query(epoch,{...spec,options:{...spec.options,action:'lagdetail',weightId}});
@@ -1045,27 +1069,7 @@ export async function workspaceCommand(name,args,host){
       options.mean??=0;
       options.deviation??=1;
     }
-    if(resultGroup!=null){
-      const time=initial.theme.time,group=time?.groups.find(g=>g.name===resultGroup);
-      if(!group||field||options.integer!=null||confirm!=null&&
-        (confirm!==resultGroup||args.limit!=null||args.offset!=null))throw Error('Choose one existing time group and confirm it only when writing all periods.');
-      const spec=groupedCalculation(time,group,options);
-      const {targets}=spec;
-      const result=await host.query(epoch,{model:'calculator',options:spec});
-      current();
-      const {keys,columns}=result;
-      if(keys.length!==initial.rows)throw Error('Incomplete calculation');
-      const review=seriesReview(group,time,result);
-      const info={op:args.op,resultGroup,fields:targets,labels:time.labels.filter((_,i)=>group.fields[i]),
-        total:keys.length,changed:review.changed,integerFields:columns.filter(c=>c.integer).map(c=>c.field),seed:options.seed};
-      if(confirm==null)return {epoch,...info,offset,rows:keys.slice(offset,offset+limit).map((key,i)=>({
-        key,values:columns.map(c=>c.values[offset+i]),before:columns.map(c=>c.before[offset+i])}))};
-      if(JSON.stringify(current().theme.time?.groups)!==JSON.stringify(time.groups))throw Error('Time groups changed. Refresh the preview.');
-      const next=await host.edit(epoch,seriesEdit(keys,columns,review,confirm));
-      if(!next||next===epoch)throw Error('No table change confirmed');
-      return {epoch:next,...info};
-    }
-    if(confirm!=null)throw Error('Confirm an existing result group only.');
+    if(resultGroup!=null||confirm!=null)return calculateGroup(options);
     const {keys,values}=await host.query(epoch,{model:'calculator',options});
     current();
     if(keys.length!==initial.rows||values.length!==keys.length)throw Error('Incomplete calculation');

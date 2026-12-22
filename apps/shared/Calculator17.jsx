@@ -93,6 +93,7 @@ export function Calculator17({children,field, fields, settings, update, warning,
           aria-pressed={mode===id} onClick={()=>choose(id)}>{t(label)}</button>)}
     </div>
     {children}
+    {warning&&['lag','rates','date'].includes(mode)&&<small className="tool-wide" role="alert">{t(warning)}</small>}
     {mode==='lag' && <Lag22 {...{field,settings,change,numeric,client}} epoch={stats.epoch} project={stats.project}/>}
     {mode==='rates' && <>
       <label>{t('Method')}

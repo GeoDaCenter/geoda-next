@@ -63,7 +63,7 @@ args = ["/path/to/geoda-next/tools/map-mcp.cjs"]
 | --- | --- | --- |
 | `geoda_workspace_state` | `{}` | 返回数据版本、选区版本、行数、字段、时间组和各窗口 ID、就绪状态、变量及设置 |
 | `geoda_layer_activate` | `{"epoch":"7","index":0,"layerId":"7@0"}` | 用工作区里的图层序号和 ID 切换数据，恢复该层的窗口。切换后重新读取窗口 ID |
-| `geoda_calculator` | `{"epoch":"7","op":"normal","seed":383,"resultGroup":"p_CAR"}` | 预览现有时间组各期结果。仅另传 `confirm` 等于组名才覆盖整个组，跳过空时期，可一次撤销。新建单列用 `field`，正态或均匀随机可指定 `integer:true` 向零截断。默认使用经典 MT19937，旧版 Next 教案使用 `stream:"splitmix"`。 |
+| `geoda_calculator` | `{"epoch":"7","op":"normal","seed":383,"resultGroup":"p_CAR"}` | 预览现有时间组各期结果。单、双变量和日期计算中用组名按时期匹配，物理字段名固定为指定列。`geoda_spatial_lag` 和 `geoda_rate_calculate` 也支持 `resultGroup`。仅另传 `confirm` 等于组名才覆盖整个组，跳过空时期，可一次撤销。新建单列用 `field`，正态或均匀随机可指定 `integer:true` 向零截断。默认使用经典 MT19937，旧版 Next 教案使用 `stream:"splitmix"`。 |
 | `geoda_table_preview` | `{"epoch":"7","filter":"missing","search":"102"}` | 只读当前 Calculator、Merge 或 Join 的待写入值。每页 100 行，下一页传 `page` 为 1 和第一页返回的 `previewId`。搜索按行键部分匹配。替换时还可筛选 `changed`、`cleared` 和 `filled`，`before` 显示原值。关闭或重新生成预览后原 ID 失效。 |
 | `geoda_open_sample` | `{"name":"Oaxaca"}` | 仅在空工作区打开内置示例，返回新 epoch。名称见空工作区的 samples |
 | `geoda_project_info` | `{"epoch":"7"}` | 活动图层、记录数、属性数、分组、选区、权重、源 EPSG 和 WGS 84 边界。不返回本地路径 |

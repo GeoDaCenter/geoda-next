@@ -45,7 +45,7 @@ export function LagDetail69({steps,apply,epoch,client,active,ready,select}){
     client.weights22({epoch,options}).then(d=>{
       if(!live)return;
       if(apply.keys[d.slot]!==d.key||d.terms.some(t=>apply.keys[t.slot]!==t.key)||
-          target.values[d.slot]!==d.result)throw Error('The active data changed. Refresh the preview.');
+          target.values[d.slot]!== (target.integer&&d.result!=null?Math.trunc(d.result):d.result))throw Error('The active data changed. Refresh the preview.');
       setData(d);setInput(d.id);
     }).catch(e=>{if(live)fail(e.message||String(e));});
     return ()=>{live=false;};

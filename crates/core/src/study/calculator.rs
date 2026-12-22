@@ -305,7 +305,60 @@ fn date_parts_use_calendar_fields_and_checked_constants() {
     }
 }
 
-pub(crate) fn calculate(ds: &Dataset, options: &Value) -> Result<Value, String> {
+// Group previews only accept table transforms and table rates. A period
+// cannot invoke a different study or recursively issue calculator requests.
+fn spatial_step(
+    ds: &Dataset,
+    step: &Value,
+    manager: Option<&crate::weights22::Manager>,
+) -> Result<Vec<f64>, String> {
+    let options = &step["options"];
+    let result = match step["model"].as_str() {
+        Some("weights22") if options["action"] == "transform" => manager
+            .ok_or("Choose a weights matrix.")?
+            .run(ds, options)?,
+        Some("spatial_tool")
+            if options["table"] == true
+                && matches!(
+                    step["method"].as_str(),
+                    Some("rate" | "eb" | "risk" | "ebstandard")
+                ) =>
+        {
+            super::Spec::parse(step.clone())?.run(ds, None)?
+        }
+        _ => return Err("Choose a spatial lag or table rate.".into()),
+    };
+    let keys = result["keys"].as_array().ok_or("Missing result keys.")?;
+    let values = result["values"]
+        .as_array()
+        .ok_or("Missing result values.")?;
+    if keys.len() != ds.keys.len()
+        || values.len() != keys.len()
+        || keys
+            .iter()
+            .zip(&ds.keys)
+            .any(|(key, name)| key.as_str() != Some(name.as_str()))
+    {
+        return Err("Unexpected spatial calculation order.".into());
+    }
+    values
+        .iter()
+        .map(|v| {
+            if v.is_null() {
+                Ok(f64::NAN)
+            } else {
+                v.as_f64()
+                    .ok_or_else(|| "Expected a numeric result.".into())
+            }
+        })
+        .collect()
+}
+
+pub(crate) fn calculate(
+    ds: &Dataset,
+    options: &Value,
+    manager: Option<&crate::weights22::Manager>,
+) -> Result<Value, String> {
     let mut input = options.clone();
     let targets = input.as_object_mut().and_then(|m| m.remove("targets"));
     let steps = input.as_object_mut().and_then(|m| m.remove("steps"));
@@ -323,19 +376,30 @@ pub(crate) fn calculate(ds: &Dataset, options: &Value) -> Result<Value, String> 
     // same snapshot, even when the destination group is also an operand.
     let rows = ds.keys.len();
     let (values, ranks) = if let Some(steps) = steps {
-        let steps: Vec<Operation> = serde_json::from_value(steps).map_err(|e| e.to_string())?;
+        let steps = steps.as_array().ok_or("Expected a period list.")?;
         if fields.is_empty() || fields.len() != steps.len() || input != json!({}) {
             return Err("Choose one operation for each populated target period.".into());
         }
         let mut values = Vec::with_capacity(steps.len() * rows);
         for step in steps {
+            if step.get("model").is_some() {
+                values.extend(spatial_step(ds, step, manager)?);
+                continue;
+            }
+            let step: Operation =
+                serde_json::from_value(step.clone()).map_err(|e| e.to_string())?;
             if !matches!(
                 step,
                 Operation::Univariate { .. } | Operation::Bivariate { .. } | Operation::Date { .. }
             ) {
                 return Err("Choose a variable operation for each period.".into());
             }
-            values.extend(evaluate(ds, step, 1, true)?);
+            let calendar = matches!(step, Operation::Date { .. });
+            let result = evaluate(ds, step, 1, true)?;
+            if calendar && result.iter().all(|v| v.is_nan()) {
+                return Err("No dates recognized. Check the variable and input format.".into());
+            }
+            values.extend(result);
         }
         (values, false)
     } else {

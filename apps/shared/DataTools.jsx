@@ -633,12 +633,12 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
         if(current())setResult(next);
       }
       if(resultGroup){
-        const options=calculatorOptions(settings,true);
+        const options=rates?settings:calculatorOptions(settings,true);
         const spec=groupedCalculation(resultTime,resultGroup,options,settings);
         const output=await client.calculator({epoch,options:spec});
         if(!current())return;
         const {keys,columns}=output;
-        if(settings.op==='enumerate'){
+        if(settings.mode==='special'&&settings.op==='enumerate'){
           const sorted=await enumerate({sourceKeys:keys},stats,client,current);
           const rank=new Map(sorted.keys.map((key,i)=>[key,i+1]));
           for(const c of columns)c.values=keys.map(key=>rank.get(key));
@@ -648,7 +648,11 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
         const preview=toolPreview({...columns[0],keys,sourceKeys:keys},stats.rows);
         const extra=columns.slice(1).flatMap(c=>[t('New')+' · '+c.field,t('Current')+' · '+c.field]);
         const summaries=columns.slice(1).flatMap((c,i)=>[{...c,field:extra[i*2]},{field:extra[i*2+1],values:c.before}]);
-        setResult({...preview,replacement,extra,summaries,seed:options.seed,apply:{keys,fields:columns}});
+        const labels=resultTime.labels.filter((_,i)=>resultGroup.fields[i]);
+        const lagSteps=settings.mode==='lag'?spec.steps.map((step,i)=>({
+          label:labels[i],settings:{...settings,x:step.options.params.x}
+        })):undefined;
+        setResult({...preview,replacement,extra,summaries,lagSteps,seed:options.seed,apply:{keys,fields:columns}});
         return;
       }
       if (tool==='calculate' && allTimes(settings)) {

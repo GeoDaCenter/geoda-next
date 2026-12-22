@@ -131,10 +131,16 @@ impl Spec {
         }
         serde_json::from_value(v).map_err(|e| e.to_string())
     }
+    /// Native study workers keep a snapshot of the named weights for all
+    /// periods, including when the matrix is not the active one.
+    pub fn calculate_with_weights(ds: &Dataset, options: &Value, manager: &crate::weights22::Manager) -> Result<Value, String> {
+        calculator::calculate(ds, options, Some(manager))
+    }
+
     pub fn run(&self, ds: &Dataset, active: Option<&Weights>) -> Result<Value, String> {
         let model = self.model.as_str();
         match model {
-            "calculator" => calculator::calculate(ds, &self.options),
+            "calculator" => calculator::calculate(ds, &self.options, None),
             "weights22" => crate::weights22::Manager::default().run(ds,&self.options),
             "pairs" => crate::pairs23::run(ds, self.method.as_deref().unwrap_or(""), &self.x, &self.options),
             "multivariate" => crate::multivariate20::run(ds, self.method.as_deref().unwrap_or(""), &self.x, &self.options,active),
@@ -488,6 +494,9 @@ impl Data {
                 .map_err(|_| "No active weights")?;
             let mask = self.weights22.save_mask(store.bits(), &source)?;
             return Ok(json!({"included":mask.iter().filter(|&&v|v!=0).count()}));
+        }
+        if spec["model"]=="calculator" {
+            return calculator::calculate(ds, &spec["options"], Some(&self.weights22));
         }
         if spec["model"]=="weights22" {return self.weights22.run(ds,&spec["options"])}
         let spec=Spec::parse(spec)?;

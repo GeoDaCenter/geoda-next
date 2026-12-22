@@ -1,4 +1,6 @@
 {
+  "Choose distinct event and base variables.": "请选择不同的事件变量和基数变量。",
+  "Choose a spatial lag or table rate.": "请选择空间滞后或表格率计算。",
   "Existing columns are matched by period. Fixed inputs stay the same.": "按时期匹配已有列，固定输入在各期保持不变。",
   "For an all-period input, choose All Times for the result.": "使用所有时期的输入时，结果也必须选择所有时期。",
   "A source period is missing. Choose a populated period or another input.": "来源时期为空，请选择有值的时期或其他输入。",

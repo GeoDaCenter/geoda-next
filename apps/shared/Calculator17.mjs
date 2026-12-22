@@ -1,5 +1,6 @@
 // GeoDa, vol. 1 §2.4.2. The expression runs in both DuckDB engines. Assign
 // the preview values themselves, especially for a random draw or permutation.
+import {calculatorRates,calculatorSpec} from './rates19.cjs';
 import { quoted } from './DataTools.mjs';
 import { numberOrNull } from './SelectionForm.mjs';
 
@@ -212,17 +213,20 @@ export async function enumerate(result, { tableOrder, epoch }, client, current) 
 
 // A physical field is pinned. A virtual group supplies the matching column
 // at each populated destination period. Resolve all periods before querying.
-export const groupOutput=mode=>['special','univariate','bivariate'].includes(mode);
+export const groupOutput=mode=>['special','univariate','bivariate','date','lag','rates'].includes(mode);
 export function groupedCalculation(time,group,options,settings){
   const targets=group.fields.filter(Boolean);
   if(Object.hasOwn(operations.special,options.op))return {...options,targets};
-  if(!['univariate','bivariate'].includes(options.op))throw Error('Choose a calculator operation for a time group.');
-  const inputs=options.op==='bivariate'?['x','y']:['x'];
+  const rate=Object.hasOwn(calculatorRates,options.op);
+  const spatial=rate||options.op==='lag';
+  if(!spatial&&!['date','univariate','bivariate'].includes(options.op))throw Error('Choose a calculator operation for a time group.');
+  const inputs=rate||options.op==='bivariate'?['x','y']:['x'];
   const mapped=inputs.map(key=>{
+    const all=settings?.[(options.op==='date'?'dateColumn':key)+'All'];
     const source=settings
-      ?settings[key+'All']&&time.groups.find(g=>g.fields.includes(options[key]))
+      ?all&&time.groups.find(g=>g.fields.includes(options[key]))
       :time.groups.find(g=>g.name===options[key]);
-    if(settings?.[key+'All']&&!source)throw Error('Time groups changed. Refresh the preview.');
+    if(all&&!source)throw Error('Time groups changed. Refresh the preview.');
     return [key,source];
   });
   const steps=group.fields.flatMap((target,i)=>{
@@ -233,7 +237,8 @@ export function groupedCalculation(time,group,options,settings){
       if(!source.fields[i])throw Error('A source period is missing. Choose a populated period or another input.');
       step[key]=source.fields[i];
     }
-    return [step];
+    if(rate&&step.x===step.y)throw Error('Choose distinct event and base variables.');
+    return [spatial?calculatorSpec(step):step];
   });
   return {targets,steps};
 }

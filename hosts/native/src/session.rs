@@ -303,7 +303,10 @@ impl App {
                 let ds = self.data.table.share();
                 let jobs = (spec["model"] == "cluster_tool" && spec["method"] == "tsne"
                     && spec.get("job").is_some()).then(|| self.data.tsne_jobs.clone());
-                let manager=(spec["model"]=="weights22").then(||self.data.weights22.clone());
+                let weighted_calculator = spec["model"] == "calculator"
+                    && spec["options"]["steps"].as_array().is_some_and(|steps|
+                        steps.iter().any(|step| step["model"] == "weights22"));
+                let manager=(spec["model"]=="weights22" || weighted_calculator).then(||self.data.weights22.clone());
                 let time_id=(spec["model"]=="time_table" && spec["weights"]=="active")
                     .then(||self.data.weights22.current().map(|e|e.id.clone())).flatten();
                 let active = if spec["weights"] == "active"
@@ -318,7 +321,11 @@ impl App {
                     let answer = if let Some(jobs) = jobs {
                         jobs.command(&ds, &epoch, &spec)
                     } else if let Some(manager)=manager{
-                        manager.run(&ds,&spec["options"])
+                        if weighted_calculator {
+                            geoda_plot_core::study::Spec::calculate_with_weights(&ds, &spec["options"], &manager)
+                        } else {
+                            manager.run(&ds,&spec["options"])
+                        }
                     }else if let Some(id)=time_id{
                         geoda_plot_core::time20::export_with_id(&ds,active.as_ref(),&spec["options"],Some(&id))
                     }else{
