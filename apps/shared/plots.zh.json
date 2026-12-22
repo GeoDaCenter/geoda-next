@@ -1,4 +1,7 @@
 {
+  "Random number generator": "随机数生成器",
+  "Previous preview": "旧预览版",
+  "requires a preview and typed group name.": "需要预览并输入时间组名确认。",
   "Time groups": "时间组",
   "Target period": "结果时期",
   "Current": "当前值",

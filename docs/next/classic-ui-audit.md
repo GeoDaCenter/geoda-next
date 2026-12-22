@@ -13,7 +13,7 @@
 |1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9、1.10、1.11，项目信息见 1.12|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage、PostGIS 新表及独立项目，核对全部行键|见 3.1–3.8。Desktop 可确认后更新当前项目，保留外部原数据。数据库仅新建表|
-|4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8，跨期结果见 4.3.1。编码见 4.9。Aggregate 见 4.10、4.10.1。Merge 见 4.11、4.11.1。变量属性见 4.12–4.12.2|
+|4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8，跨期结果及随机抽样见 4.3.1–2。编码见 4.9。Aggregate 见 4.10、4.10.1。Merge 见 4.11、4.11.1。变量属性见 4.12–4.12.2|
 |5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|无项目可独立建网格，空间连接可以在窗口里直接加数据。Shape 见 5.1、5.2–5.2.2。Spatial Join 见 5.3、5.3.1。Dissolve 见 5.4、5.4.1|
 |6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录。距离与核权重见 6.1。矩阵运算见 6.2。依赖窗口见 6.3。连接度直方图见 6.4，独立连接视图见 6.5，图形样式见 6.6，地图工具栏见 6.7，直方图状态栏和图片见 6.8，保存邻居数与选区见 6.9|
 |7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图的显示精度与文本分组见 7.1、7.2，其他分面操作见第 18 项。独立地图分类描边与图例复制见 7.3，经典自然断点与精确 Jenks 见 7.4，主地图分类描边见 7.5，率图自然断点和默认值见 7.6，原窗重设见 7.7，切换单变量见 7.8|
@@ -546,7 +546,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 ### 4.3　Calculator / Special · 阶段 216
 
 - [卷一 §2.4.2 图 2.21](https://lanselin.github.io/introbook_vol1/table-manipulations.html#calculator)。旧版 Table → Calculator 打开 Special，NORMAL RANDOM 默认 0、1.0，UNIFORM RANDOM 仅显示单位区间提示，ENUMERATE 从 1 开始。无结果列点击 Apply 报错。Add Variable 名称留空，默认 real，首列之前。实建 Num216，旧窗口保留算子并选中新列，Apply 后仍可编辑。
-- Next 保留 Expression 附加入口、预览后提交以及明确覆盖确认。空结果名禁用预览。Special 的随机数由 Rust 统一生成，可指定种子；使用 SplitMix64、Box-Muller，与原版按时间播种的 Boost MT19937 不保证逐值相同。界面编号遵循当前表格顺序，geoda_calculator 支持源序、指定排序字段与方向，新建字段或分页预览。多期已有结果列批量覆盖见 4.3.1，旧版非整数截断另核。
+- Next 保留 Expression 附加入口、预览后提交以及明确覆盖确认。空结果名禁用预览。Special 的随机数由 Rust 统一生成，可指定种子；原阶段使用 SplitMix64、Box-Muller，更新见 4.3.2。界面编号遵循当前表格顺序，geoda_calculator 支持源序、指定排序字段与方向，新建字段或分页预览。多期已有结果列批量覆盖见 4.3.1，Special 的整型目标见 4.3.2。
 - runs/phase216，中文 Electron 与英文 Web，Guerry 85 行。验默认控件、标准差零、切换后旧预览无效，种子 216 正态及均匀抽样各自逐行核对 UI 与工具，前 3 个跨宿主相同。应用整列与均匀预览完全对应，按其降序写回编号 1–85。缺种子及参数混用已拦截。
 
 ### 4.4　Calculator / Univariate · 阶段 217
@@ -1457,6 +1457,12 @@ visit368 实点全部移入，中文桌面与英文 Web 都从 209 列、77 行�
 - 旧版打开临时 Oaxaca 时间项目。参照[卷一图 2.21](https://lanselin.github.io/introbook_vol1/pics/pics02/02_18_calculator.png)，图中为双变量页，Special 页以实机为准。Result 的 p_CAR 默认 all times，切换 2010 和 ENUMERATE 后回显 p_CAR (2010)。未对旧版项目应用覆盖。FieldNewCalcSpecialDlg.cpp 在每期复用编号，按时期连续取随机数。
 - Next 将时间组和普通列分开，复用预览、确认和按键匹配。组写入跳过空位，最多 100 个有效期、100 万个单元格。Rust 复核时期、目标顺序、旧值、行键与受保护列，整组以一次 Arrow 表更换提交并可用 Table Undo 撤销。geoda_calculator 加 resultGroup 预览，重复组名为 confirm 才写入，禁止同时使用分页或 field。geoda_table_preview 同时返回各期新旧值。
 - visit382 中文 Electron 和英文 Chromium 核对单期预览、切换失效、组名确认、3×570 个编号、固定种子 382 均匀随机预览与写入、两次整组撤销。首行旧值 2.962962963、11.71875、7.87037037，编号均为 1。截图 runs/phase382/table.png。此处覆盖 Special，单列整数转换另核。
+
+### 4.3.2　Special 的随机数与整数目标 · 阶段 383
+
+- 在旧版 Special 的 Add Variable 实选 integer 后关闭，重开计算器仍是 ENUMERATE，切回 NORMAL RANDOM 默认参数 0 和 1.0。对照[卷一变量属性图](https://lanselin.github.io/introbook_vol1/pics/pics02/02_17_variableprops.png)和 FieldNewCalcSpecialDlg.cpp 的整数分支。旧版按系统时间初始化静态引擎，本轮数值参照同一 Boost 分布的定种子 C++ 程序。
+- 新的随机数默认使用共享 Rust MT19937 和 Ziggurat 正态抽样。固定种子时可选旧预览版 SplitMix64。MCP / WebMCP 的 geoda_calculator 增加 stream 和 integer，单列整型向零截断，已有目标按列类型处理。均匀随机转整数的结果全为 0。保留其余运算的整数精度保护。
+- tests/reference/special383.py 对比 0、383、4294967295 三个种子，各 15 万次，均匀逐值一致，正态最大绝对差 1.85×10⁻¹⁴。visit383 中文桌面和英文 Web 分别核对 Oaxaca 570 行两种抽样与 Boost、新建整型、覆盖、工具输出与旧流首值。日志和截图见 runs/phase383。
 
 ## 复核依据
 

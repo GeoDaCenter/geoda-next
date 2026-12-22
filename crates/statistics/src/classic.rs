@@ -1,4 +1,7 @@
 //! Sampling conventions shared with classic GeoDa maps and correlograms.
+#[path = "special.rs"]
+mod special;
+
 const N: usize = 624;
 pub struct LegacyDraws {
     state: [u32; N],

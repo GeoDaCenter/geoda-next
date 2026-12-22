@@ -94,9 +94,9 @@ function Calculator({ tables, client, stats, field, setField, expression, setExp
       {!allTimes(settings)&&<ResultChoice121 columns={fields} value={existing} onChange={assignTo}
         time={settings.mode==='special'?(stats.time??stats.theme?.time):null}
         undo={stats.project?.undoAssignment} restore={restore}/>}
-      {!existing&&<Result117 {...{field,setField,target}} group={allTimes(settings)} choose={chooseTarget}
+      {!existing&&<Result117 random={settings.mode==='special'&&settings.op!=='enumerate'} {...{field,setField,target}} group={allTimes(settings)} choose={chooseTarget}
         fields={fields.filter(c=>!['geometry','__geoda_id'].includes(c.name)).map(c=>c.name)}/>}
-      {!!existing&&<small className="tool-wide">{t('Replacing')} {existing} {t('requires a preview and typed confirmation.')}</small>}
+      {!!existing&&<small className="tool-wide">{t('Replacing')} {existing} {t(settings.mode==='special'&&(stats.time??stats.theme?.time)?.groups.some(g=>g.name===existing)?'requires a preview and typed group name.':'requires a preview and typed confirmation.')}</small>}
       </Calculator17>
       {settings.mode === 'expression' && (
         <div className="tool-insert">
@@ -302,7 +302,7 @@ function Preview({ stats, client, result, busy, fail }) {
       <table aria-busy={!ready} aria-label="Preview rows">
         <thead>
           <tr>
-            <th>{result.groupLabel || 'Key'}</th>
+            <th>{result.groupLabel || t('Key')}</th>
             <th>{result.replacement?t('New')+' · '+result.columns[1]:result.detail?t(result.columns[1]):result.columns[1]}</th>
             {result.replacement&&<th>{t('Current')} · {result.columns[1]}</th>}
             {result.detail && <th>{result.groupLabel?'AGG_COUNT':t('Source rows')}</th>}
@@ -627,7 +627,7 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
         if(existing){
           const prior=await request({op:'calculate',field:existing,expression:quoted(existing),replace:true});
           if(!current())return;
-          next.replacement=reviewReplacement(next.apply,prior);
+          next.replacement={...reviewReplacement(next.apply,prior),integer:next.integer};
         }
         if(current())setResult(next);
       }
@@ -645,7 +645,7 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
         if(!current())return;
         const replacement=seriesReview(resultGroup,resultTime.labels,output);
         const preview=toolPreview({...columns[0],keys,sourceKeys:keys},stats.rows);
-        const extra=columns.slice(1).flatMap(c=>[c.field+' · '+t('New'),c.field+' · '+t('Current')]);
+        const extra=columns.slice(1).flatMap(c=>[t('New')+' · '+c.field,t('Current')+' · '+c.field]);
         const summaries=columns.slice(1).flatMap((c,i)=>[{...c,field:extra[i*2]},{field:extra[i*2+1],values:c.before}]);
         setResult({...preview,replacement,extra,summaries,seed:options.seed,apply:{keys,fields:columns}});
         return;
@@ -697,8 +697,11 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
       let result;
       if(tool==='calculate'&&['special','univariate','bivariate','date'].includes(settings.mode)){
         const options=calculatorOptions(settings,true);
-        const {keys,values}=await client.calculator({epoch,options});
-        result={keys,values,sourceKeys:keys,field:name,seed:options.seed};
+        const random=settings.mode==='special'&&settings.op!=='enumerate';
+        if(random&&target?.kind==='integer')options.integer=true;
+        if(random&&existing)options.targets=[existing];
+        const {keys,values,columns}=await client.calculator({epoch,options});
+        result={keys,values:columns?.[0].values??values,sourceKeys:keys,field:name,seed:options.seed,integer:columns?.[0].integer};
       }else result = await request({ op: tool, ...params });
       if (tool==='calculate' && settings.op==='enumerate' && current())
         result = await enumerate(result, stats, client, current);
@@ -706,7 +709,7 @@ function ToolPanel({ remote, initial, stats, client, statement, backToSql, close
       const multiple=join && result.fields;
       const next = merging && !merge.stack ? mergePreview(result,stats.rows)
         : toolPreview(multiple?{...result,...result.fields[0]}:result, stats.rows);
-      if(result.seed!=null)next.seed=result.seed;
+      if(result.seed!=null){next.seed=result.seed;next.integer=result.integer}
       if(tool==='calculate')next.profile=profile96(result,settings);
       if (result.stack) {
         next.stack=result.stack;

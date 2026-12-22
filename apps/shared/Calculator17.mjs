@@ -110,9 +110,10 @@ export function calculatorOptions(settings,preview=false){
   return {op:'bivariate',method:op,x:x||number(a),y:y||number(b)};
 }
 
-export function specialOptions({op,a,b,seed,fixed},preview=false) {
+export function specialOptions({op,a,b,seed,fixed,stream},preview=false) {
   if(op==='enumerate')return {op};
   const options={op,seed:fixed?seed32(seed):preview?crypto.getRandomValues(new Uint32Array(1))[0]:0};
+  if(fixed&&stream==='splitmix')options.stream=stream;
   if(op==='normal'){
     options.mean=number(a);
     options.deviation=number(b);

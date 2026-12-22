@@ -137,6 +137,12 @@ export function Calculator17({children,field, fields, settings, update, warning,
       {mode==='special'&&op!=='enumerate'&&<>
         <label><input type="checkbox" id="calc-fixed" checked={settings.fixed}
           onChange={e=>change({fixed:e.target.checked})}/>{t('Use specified seed')}</label>
+        {settings.fixed&&<label>{t('Random number generator')}
+          <select id="calc-stream" value={settings.stream??'classic'} onChange={e=>change({stream:e.target.value})}>
+            <option value="classic">GeoDa · MT19937</option>
+            <option value="splitmix">{t('Previous preview')} · SplitMix64</option>
+          </select>
+        </label>}
         {settings.fixed&&<label>{t('Seed')}
           <input id="calc-seed" type="number" min="0" max="4294967295" step="1"
             value={settings.seed} onChange={e=>change({seed:e.target.value})}/>

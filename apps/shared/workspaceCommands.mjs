@@ -288,8 +288,8 @@ export const workspaceTools=[
       kernel:choice('uniform','triangular','epanechnikov','quartic','gaussian'),bandwidth:choice('manual','adaptive','maximum'),diagonal:bool,idField:string(),order:integer(1,10),includeLower:bool,k:integer(1,999),metric:choice('km','mi','euclidean','manhattan'),key:string(),isolates:bool,offset:integer(0,2147483647),limit:integer(1,100)},['epoch','action']),
   tool('spatial_lag','Calculator Spatial Lag on a numeric x with named or active weights. Read a page, give a matrix weightId for a breakdown of its contributing neighbors, or supply a new field to assign the whole preview. Binary weights default to a row mean. Median excludes the focal observation. Missing neighbors are skipped.',
     {epoch,x:string(),weightsName:string(128),standard:bool,diagonal:bool,median:bool,binary:bool,weightId:string(),field:string(128),offset:integer(0,2147483647),limit:integer(1,100)},['epoch','x']),
-  tool('calculator','Calculator Special, Univariate, Bivariate and Date/Time. For date use part (Year through Second), a strptime pattern and either a field x or a string constant. For packed dates use %Y%m%d%H%M%S. Unrecognized dates are null. For binary operations use x or a for the left input, y or b for the right, with x and y numeric field names and a and b numeric constants. For univariate op names use x for a numeric source field or a for a constant. Shuffle requires a seed. Normal random defaults to mean 0 and deviation 1. Uniform draws are in [0,1). Random operations require a seed, reuse it for paging and saving. For Special, resultGroup previews existing time columns together, skipping placeholders. Repeat the group name in confirm to overwrite every populated period as one undoable edit. Omit field, offset and limit for this write. Integer targets truncate toward zero. Enumerate from one in source order or by sortField. Omit field for a paged preview in source order, or provide a new field to save all values.',
-    {epoch,op:choice(...Object.keys(operations.special),...Object.keys(operations.univariate),...Object.keys(operations.bivariate),'date'),part:choice(...dates),pattern:string(128),constant:string(128),x:string(),a:{type:'number'},y:string(),b:{type:'number'},seed:integer(0,4294967295),mean:{type:'number'},deviation:{type:'number'},resultGroup:string(128),confirm:string(128),sortField:string(),descending:bool,field:string(128),offset:integer(0,2147483647),limit:integer(1,100)},['epoch','op']),
+  tool('calculator','Calculator Special, Univariate, Bivariate and Date/Time. For date use part (Year through Second), a strptime pattern and either a field x or a string constant. For packed dates use %Y%m%d%H%M%S. Unrecognized dates are null. For binary operations use x or a for the left input, y or b for the right, with x and y numeric field names and a and b numeric constants. For univariate op names use x for a numeric source field or a for a constant. Shuffle requires a seed. Normal random defaults to mean 0 and deviation 1. Normal and uniform use classic MT19937 by default. Choose stream=splitmix for the previous preview or integer=true for truncation toward zero on new columns or standalone previews. Uniform draws are in [0,1). Random operations require a seed, reuse it for paging and saving. For Special, resultGroup previews existing time columns together, skipping placeholders. Repeat the group name in confirm to overwrite every populated period as one undoable edit. Omit field, offset and limit for this write. Integer targets truncate toward zero. Enumerate from one in source order or by sortField. Omit field for a paged preview in source order, or provide a new field to save all values.',
+    {epoch,op:choice(...Object.keys(operations.special),...Object.keys(operations.univariate),...Object.keys(operations.bivariate),'date'),part:choice(...dates),pattern:string(128),constant:string(128),x:string(),a:{type:'number'},y:string(),b:{type:'number'},seed:integer(0,4294967295),mean:{type:'number'},deviation:{type:'number'},stream:choice('classic','splitmix'),integer:bool,resultGroup:string(128),confirm:string(128),sortField:string(),descending:bool,field:string(128),offset:integer(0,2147483647),limit:integer(1,100)},['epoch','op']),
   tool('selection_save','Write the current selection as a new integer or real field, default integer before the first column. To change an existing numeric field, repeat its physical name in confirm and omit format and position. Supply selected and/or unselected as number strings. Blank writes missing. An omitted group keeps old values or starts missing. Use a physical column from time.groups for a specific period. To include one hop of outgoing neighbors in the saved selection only, pass the active matrix name as neighborWeights or a ready connectivity window as connectivityId.',
     {epoch,revision:string(24),field:string(128),connectivityId:id,neighborWeights:string(128),selected:string(64,0),unselected:string(64,0),confirm:string(128),kind:choice('integer','number'),digits:integer(0,15),before:string()},['epoch','revision','field']),
   tool('spatial_select','Select the current layer. With visible overlays the current layer still owns the selection even if hidden. Check mapSelectable in geoda_map_state. Bounds [x0,y0,x1,y1] use the full projected data extent from top left [0,0] to bottom right [1,1], independent of pan and zoom. The longer axis spans 1000 logical pixels. Rectangle, circle (center to edge) and line (3 pixel tolerance) test observation centers. Equal endpoints click geometry and toggle hits, clearing other rows unless shift is true. Shift-drag adds.',
@@ -1039,13 +1039,15 @@ export async function workspaceCommand(name,args,host){
       options.method=options.op;
       options.op=pair?'bivariate':'univariate';
     }
+    const random=options.op==='normal'||options.op==='uniform';
+    if(!random&&(options.stream!=null||options.integer!=null))throw Error('Choose a random operation first.');
     if(options.op==='normal'){
       options.mean??=0;
       options.deviation??=1;
     }
     if(resultGroup!=null){
       const time=initial.theme.time,group=time?.groups.find(g=>g.name===resultGroup);
-      if(!group||field||!Object.hasOwn(operations.special,options.op)||confirm!=null&&
+      if(!group||field||options.integer!=null||!Object.hasOwn(operations.special,options.op)||confirm!=null&&
         (confirm!==resultGroup||args.limit!=null||args.offset!=null))throw Error('Choose one existing time group and confirm it only when writing all periods.');
       const targets=group.fields.filter(Boolean);
       const result=await host.query(epoch,{model:'calculator',options:{...options,targets}});
@@ -1067,10 +1069,10 @@ export async function workspaceCommand(name,args,host){
     if(keys.length!==initial.rows||values.length!==keys.length)throw Error('Incomplete calculation');
     const calendar=args.op==='date';
     const missing=calendar?values.filter(v=>v==null).length:0;
-    const summary={op:args.op,total:keys.length,...calendar?{part:options.part,missing}:{},...options.seed!=null?{seed:options.seed}:{}};
+    const summary={op:args.op,total:keys.length,...random?{stream:options.stream??'classic',integer:!!options.integer}:{},...calendar?{part:options.part,missing}:{},...options.seed!=null?{seed:options.seed}:{}};
     if(!field)return {epoch,...summary,offset,rows:keys.slice(offset,offset+limit).map((key,i)=>({key,value:values[i+offset]}))};
     if(calendar&&missing===keys.length)throw Error('No dates recognized. Check the variable and input format.');
-    const next=await host.edit(epoch,{variable:{action:'add',name:field,format:{kind:calendar?'integer':'number'},position:'first',initial:{keys,values}}});
+    const next=await host.edit(epoch,{variable:{action:'add',name:field,format:{kind:calendar||options.integer?'integer':'number'},position:'first',initial:{keys,values}}});
     if(!next||next===epoch)throw Error('No table change confirmed');
     return {epoch:next,field,...summary};
   }

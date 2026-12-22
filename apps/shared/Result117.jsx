@@ -14,7 +14,7 @@ export function InsertPosition({id,fields,position,choose}){
   </label>;
 }
 
-export function Result117({fields,field,setField,group,target,choose}){
+export function Result117({fields,field,setField,group,target,choose,random}){
   const t=usePlotText();
   const current=group?null:target;
   const change=patch=>choose({...target,...patch});
@@ -45,7 +45,7 @@ export function Result117({fields,field,setField,group,target,choose}){
         </select>
       </label>
       <InsertPosition id="calc-position" fields={fields} position={current.position} choose={position=>change({position})}/>
-      <small className="tool-wide">{current.kind==='integer'?t('Only exact integers are accepted.'):
+      <small className="tool-wide">{current.kind==='integer'?t(random?'Random values in integer fields are truncated toward zero.':'Only exact integers are accepted.'):
         current.kind==='text'?t('The values will be stored as text.'):t('Display precision leaves the calculated values intact.')}
         {' '}{t('The new variable is created when you assign the preview.')}</small>
     </div>}

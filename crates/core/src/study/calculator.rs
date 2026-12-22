@@ -157,6 +157,14 @@ impl Binary {
     }
 }
 
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+enum Stream {
+    #[default]
+    Classic,
+    SplitMix,
+}
+
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "lowercase", deny_unknown_fields)]
 enum Operation {
@@ -180,9 +188,17 @@ enum Operation {
         seed: u32,
         mean: f64,
         deviation: f64,
+        #[serde(default)]
+        stream: Stream,
+        #[serde(default)]
+        integer: bool,
     },
     Uniform {
         seed: u32,
+        #[serde(default)]
+        stream: Stream,
+        #[serde(default)]
+        integer: bool,
     },
     Enumerate {
         #[serde(rename = "sortField")]
@@ -327,7 +343,14 @@ pub(crate) fn calculate(ds: &Dataset, options: &Value) -> Result<Value, String> 
         op,
         Operation::Date { .. } | Operation::Univariate { .. } | Operation::Bivariate { .. }
     );
-    let values: Vec<f64> = match op {
+    let integer = matches!(
+        op,
+        Operation::Normal { integer: true, .. } | Operation::Uniform { integer: true, .. }
+    );
+    if integer && !fields.is_empty() {
+        return Err("Existing result variables already have a type.".into());
+    }
+    let mut values: Vec<f64> = match op {
         Operation::Date {
             part,
             pattern,
@@ -346,24 +369,42 @@ pub(crate) fn calculate(ds: &Dataset, options: &Value) -> Result<Value, String> 
             seed,
             mean,
             deviation,
+            stream,
+            ..
         } => {
             if deviation <= 0.0 {
                 return Err("Standard deviation must be positive.".into());
             }
-            // 1-U prevents a zero logarithm argument. Use the same math on both hosts.
-            let mut state = u64::from(seed);
-            (0..n)
-                .map(|_| {
-                    let r = libm::sqrt(-2.0 * libm::log(1.0 - uniform(&mut state)));
-                    let z = r * libm::cos(std::f64::consts::TAU * uniform(&mut state));
-                    mean + deviation * z
-                })
-                .collect()
+            match stream {
+                Stream::Classic => {
+                    let mut draws = geoda_statistics::classic::LegacyDraws::new(seed.into(), 1);
+                    (0..n)
+                        .map(|_| mean + deviation * draws.standard_normal())
+                        .collect()
+                }
+                Stream::SplitMix => {
+                    // Retain the previous preview stream for saved teaching scripts.
+                    let mut state = u64::from(seed);
+                    (0..n)
+                        .map(|_| {
+                            let r = libm::sqrt(-2.0 * libm::log(1.0 - uniform(&mut state)));
+                            let z = r * libm::cos(std::f64::consts::TAU * uniform(&mut state));
+                            mean + deviation * z
+                        })
+                        .collect()
+                }
+            }
         }
-        Operation::Uniform { seed } => {
-            let mut state = u64::from(seed);
-            (0..n).map(|_| uniform(&mut state)).collect()
-        }
+        Operation::Uniform { seed, stream, .. } => match stream {
+            Stream::Classic => {
+                let mut draws = geoda_statistics::classic::LegacyDraws::new(seed.into(), 1);
+                (0..n).map(|_| draws.unit()).collect()
+            }
+            Stream::SplitMix => {
+                let mut state = u64::from(seed);
+                (0..n).map(|_| uniform(&mut state)).collect()
+            }
+        },
         Operation::Enumerate {
             sort_field,
             descending,
@@ -391,6 +432,9 @@ pub(crate) fn calculate(ds: &Dataset, options: &Value) -> Result<Value, String> 
         .any(|v| v.is_infinite() || (!nullable && v.is_nan()))
     {
         return Err("Result exceeds numeric range.".into());
+    }
+    if integer {
+        values.iter_mut().for_each(|v| *v = v.trunc());
     }
     if !fields.is_empty() {
         let types = ds.variable_info();
