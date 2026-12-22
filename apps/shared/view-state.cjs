@@ -368,6 +368,10 @@ function lisaOptions(input,kind,field){
     if(typeof method!=='string'||!Object.hasOwn(lisaMethods,method)||!Number.isInteger(bins)||bins<2||bins>6)return null;
     Object.assign(o,{[field]:name,[m]:method,[k]:bins});
   }
+  if('conditionalWindow' in input){
+    if(typeof input.conditionalWindow!=='boolean'||!o.horizontalField||joinKinds.includes(kind))return null;
+    if(input.conditionalWindow)o.conditionalWindow=true;
+  }
   const {compareKind='none',compareField=field,compareMap='cluster',medianAxes='legacy',compareStandard=true}=input;
   const getis=['getis','getisStar'].includes(compareKind);
   if(['diffLocal','ebLocal'].includes(compareKind)){

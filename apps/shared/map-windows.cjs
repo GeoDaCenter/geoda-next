@@ -11,7 +11,7 @@ const slots={
 const local=require('./lisa26.json');
 function permitted(kind,role){
   if(role==='localParallel')return kind==='gearyMulti';
-  return (local.includes(kind)&&kind!=='neighborMatch'?['paired','significance','box','continuous','localScatter']:slots[kind]||[]).includes(role);
+  return (local.includes(kind)&&kind!=='neighborMatch'?['paired','conditionalLisa','significance','box','continuous','localScatter']:slots[kind]||[]).includes(role);
 }
 function placements(kind,input){
   const out={};
@@ -25,6 +25,10 @@ function placements(kind,input){
   return out;
 }
 function position(area,rect,role){
+  if(role==='conditionalLisa'){
+    const width=Math.min(area.width,900),height=Math.min(area.height,580);
+    return {source:rect,map:{x:Math.floor((area.width-width)/2),y:Math.floor((area.height-height)/2),width,height}};
+  }
   const gap=8, width=Math.min(1680,area.width-2*gap);
   const three=role==='attribute'||role==='spatial';
   const cols=three&&width>=1440?3:2;

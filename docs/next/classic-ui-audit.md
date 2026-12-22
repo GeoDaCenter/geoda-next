@@ -31,7 +31,7 @@
 |19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核|
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–4，其他扩展如跨期比较独立复核|
 |21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–4，转入局部图窗口|
-|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–13，下一项 Time|
+|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–14，下一项 Time|
 |23|Time|旧版打开 Oaxaca 四组工程，实跑播放器和编辑器|双端播放、滞后轴、三期四组导入、增删时期、时空表预览和重开通过|见 23.1–23.2，空占位和数据库导出未支持，下一项 Averages Chart|
 |24|Averages Chart|操作，All / Selected vs Unselected、时期、右键、双重差分独立报告和保存确认|两端核对面板、反选、推断指标和重开|见 24.1，下一项 Regression|
 |25|Regression|操作，OLS、Spatial Lag、Spatial Error、保存到表格、报告右键|两端核对回归系数、协方差、570 行预测误差与项目重开|见 25.1，回到第 1 项复核数据入口|
@@ -994,6 +994,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 两端单幅 LISA 地图按此流程提供可拖动和键盘移动的图例、缩放、透明背景与单位换算，格式下拉放在预览页。geoda_lisa_map 支持 layout 及三种图像输出。快照冻结当前视域、分类、选区及连接图，SVG 保留矢量几何。默认工具 PNG 和剪贴板仍带标题和状态栏。条件图和双图导出另核。
 - visit300 中文 Electron / Metal 与英文 Chromium / Wasm 通过，两个界面保存 1592 像素宽，Web 解码为 1592 × 1130。工具验证 796 × 565、150 dpi 的 PNG / BMP 文件头，检查 SVG 路径、图例开关和分辨率，拒绝超大图像和无效布局。见 runs/phase300/layout.png。
 - 本地阶段构建 dist/GeoDa-Next-Teaching-300，桌面深度签名检查、69 项样例校验、72 项工作区工具和 10 项地图工具装载、75 个 Web 文件摘要均通过。本机工作树也包含并行进行中的回归改动，未纳入本提交或本轮数值验证。
+
+### 22.1.14　Show As Conditional Map 独立窗口 · 阶段 301
+
+- 旧版 Oaxaca，组变量 p_PHA (2010)，999 置换。在显著性图右键 Show As Conditional Map，Conditional LISA Map Variables 有水平与垂直双列表、空选项、OK 和 Cancel。选 p_PIND10，保留纵轴空，弹出独立聚类图，关闭后源图与显著性图仍在。对照[教材 §16.6 图 16.15](https://lanselin.github.io/introbook_vol1/pics/pics15/15_15_condcluster_hor.png)。
+- Desktop 中文和 Web 英文从显著性图右键验证取消、重开、确认、关闭和源图 570 行不变。新子窗使用同一批 Rust 局部检验结果，默认分位点 7.448166299500005 / 63.41219545，各 190 行。MCP / WebMCP 的 geoda_view_open 与 update 识别 conditionalWindow，沿用 horizontalField、hm、hk 等字段。geoda_lisa_map 用子窗 ID 和 cell 取行，显著性单图旁两组自然断点为 47.18112755，340 / 230。旧配方保留内嵌模式。见 tests/integration/visit301.cjs 和 runs/phase301/conditional.png。
+- 本项只验数值变量和横轴，时间组与字符串列表、仅纵轴、右键分组、精度和项目文件往返分别复核。
 
 ## 复核依据
 

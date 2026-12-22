@@ -52,7 +52,7 @@ const kinds=['regression',...pairKinds,...moranKinds,...methods,'neighborMatch',
 const distributionStyle=['axisFixed','displayFixed','sync','fixed','showStats','status','showAxes','displayDigits','axisDigits','background','markColor'];
 const plotStyle=['point','shape','status'];
 const classStyle=[...plotStyle,'colorField','theme','k','colorCuts'];
-const localArgs=[...Object.keys(lisaDefaults),'compareKind','compareField','compareSecond','compareMap','medianAxes','compareStandard','horizontalField','verticalField','hm','hk','vm','vk','neighborCount','metric','epsg'];
+const localArgs=[...Object.keys(lisaDefaults),'compareKind','compareField','compareSecond','compareMap','medianAxes','compareStandard','conditionalWindow','horizontalField','verticalField','hm','hk','vm','vk','neighborCount','metric','epsg'];
 const perKind={...pairArgs,
   regression:['estimator','weights','whiteTest','predictions','coefficientMatrix'],
   ...Object.fromEntries(moranKinds.map(k=>[k,moranArgs])),
@@ -127,7 +127,7 @@ const plotArgs={
   compareKind:choice('none','reverse',...Object.keys(lisaComparisons)),compareField:string(),compareSecond:string(),compareMap:choice('cluster','significance'),
   quantiles:list(1,32,{type:'object',properties:{k:integer(2,100),at:integer(1,100),field:string(64)},required:['k','at'],additionalProperties:false}),
   noColocation:bool,upperTail:bool,rowStandardized:bool,separateMedians:bool,medianAxes:choice('legacy','separate'),compareStandard:bool,
-  horizontalField:string(1024,0),verticalField:string(1024,0),
+  conditionalWindow:{...bool,description:'Open a linked conditional cluster map alongside its source. Requires horizontalField.'},horizontalField:string(1024,0),verticalField:string(1024,0),
   neighborCount:integer(1,999),metric:choice('euclidean','km','mi'),epsg:integer(1,999999),
   estimator:choice('ols','lag','error'),whiteTest:bool,predictions:bool,coefficientMatrix:bool,
   weights:string(1024,0),seed:integer(0,Number.MAX_SAFE_INTEGER),ranges:integer(1,256),
@@ -518,7 +518,7 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
       if(patch.compareKind==='none')delete o.compareMap;
     }
     if(patch.horizontalField===''){
-      delete o.hm;delete o.hk;delete o.verticalField;delete o.vm;delete o.vk;
+      delete o.conditionalWindow;delete o.hm;delete o.hk;delete o.verticalField;delete o.vm;delete o.vk;
     }
     if(patch.verticalField===''){delete o.vm;delete o.vk}
     Object.assign(o,patch);
@@ -716,6 +716,7 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
 export function describeWindow(item,epoch){
   if(item.kind==='mapOutput')return {id:epoch+'/'+item.id,kind:item.kind,version:item.version??0,
     sourceId:item.sourceId==null?null:epoch+'/'+item.sourceId,role:item.role,title:item.output.title,
+    ...(item.role==='conditionalLisa'?{summary:{axes:item.output.split.axes,rows:item.output.split.rows,cols:item.output.split.cols}}:{}),
     ...(item.role==='significance'&&item.output.renderer==='lisa'&&item.output.colors?{summary:{
       cuts:item.output.view.cuts,cutoff:item.output.view.cutoff,correction:item.output.correction,
       inference:item.output.result.inference,permutations:item.output.result.permutations,
@@ -1732,7 +1733,7 @@ export async function workspaceCommand(name,args,host){
     const paired=args.map==='comparison';
     if(!paired&&(args.rightCategory!==undefined||args.overlap!==undefined)||paired&&(args.cell!==undefined||args.scope!==undefined))
       throw Error('Invalid filters for this map');
-    if(!prior.ready||(prior.kind==='mapOutput'?prior.map!==args.map||args.scope&&(!linkedLisa||!lisaSource?.ready)||args.links||args.cell!==undefined:
+    if(!prior.ready||(prior.kind==='mapOutput'?prior.map!==args.map||args.scope&&(!linkedLisa||!lisaSource?.ready)||args.links||args.cell!==undefined&&prior.role!=='conditionalLisa':
         !localMaps.includes(prior.kind)||(prior.options.compareKind?!paired:paired||!prior.options[args.map])))
       throw Error('Invalid or hidden Local Moran map');
     const detail=await host.lisaMap({...args,id:args.scope?lisaSource.id:targetMap.id});

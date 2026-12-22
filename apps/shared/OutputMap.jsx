@@ -11,7 +11,7 @@ import {MatchMap,Parallel28,css as matchCss} from './Neighbor28.jsx';
 import {MapColors,useLisaAppearance} from './LisaAppearance.jsx';
 import {ConnectivityMenu,useLisaConnectivity} from './LisaConnectivity.jsx';
 import {usePlotText} from './locale.jsx';
-import {LisaSaveFields,Scatter,Panel,PairMap,css as lisaCss} from './Lisa26.jsx';
+import {ConditionalVariables,LisaSaveFields,Scatter,Panel,PairMap,css as lisaCss} from './Lisa26.jsx';
 import {registerLisaMap,exportLisaMap,lisaTitle} from './lisa-image.mjs';
 import {MapHost} from './MapWindow.jsx';
 import {levels} from './lisa26.mjs';
@@ -144,7 +144,7 @@ export function OutputMap({model:m,owner,epoch,run,selected,onSelect,onPreview,o
   const display=m.colors?{...m,run,controls,connectivity,appearance,id,epoch,status,setStatus,colors,changeColors,warn}:null;
   if(display)panel.view={...m.view,legends:{...m.view.legends,
     [m.type]:m.view.legends[m.type].map(row=>row.i<0?row:{...row,color:colors[m.type][row.i]})}};
-  const title=display?lisaTitle(m.type,m.result,m.weightsLabel,t):m.title;
+  const title=m.split?m.title:display?lisaTitle(m.type,m.result,m.weightsLabel,t):m.title;
   async function infer(action){
     dismiss();wait(true);warn('');
     try{
@@ -166,7 +166,7 @@ export function OutputMap({model:m,owner,epoch,run,selected,onSelect,onPreview,o
     if(display)return controls.current.save(action);
     exportLisaMap(panel,m.type,action,epoch).catch(e=>warn(e.message));
   }
-  return <div className="xp-root lisa-root" data-lisa-results="" data-linked-lisa=""
+  return <div className="xp-root lisa-root" data-lisa-results="" data-linked-lisa="" data-conditional-lisa={m.split?'':undefined}
     onContextMenu={openMapMenu} onKeyDown={openMapMenu}>
     <style>{style+lisaCss+menuStyle}</style>
     <header className="lisa-bar"><h3 title={title}>{title}</h3>{trigger}</header>
@@ -209,6 +209,7 @@ export function OutputMap({model:m,owner,epoch,run,selected,onSelect,onPreview,o
         {linked&&<>{submenu('Randomization','random')}{submenu('Significance Filter','filter')}<hr/></>}
         {linked&&m.saveInfo&&<button data-save-linked="" onClick={()=>show({page:'save',model:m})}>{t('Save Results…')}</button>}
         {display&&m.graphSpec&&!m.split&&submenu('Connectivity','connectivity')}
+        {linked&&m.variables&&<button data-show-conditional="" onClick={()=>show({page:'conditional',model:m})}>{t('Show As Conditional Map…')}</button>}
         {linked&&submenu('Select All…','scope')}
         {submenu('Selection Shape','shape')}
         {display&&!m.split?submenu('Color','color'):display&&<button onClick={()=>controls.current.colors()}>{t('Color…')}</button>}
@@ -221,6 +222,8 @@ export function OutputMap({model:m,owner,epoch,run,selected,onSelect,onPreview,o
         </>}
       </>}
     </LisaMenu>
+    {opened==='conditional'&&<ConditionalVariables columns={m.variables} field={m.result.fields[0]}
+      close={close} apply={conditional=>{close();infer({conditional})}}/>}
     {opened==='save'&&<SaveLinked model={m} host={host} close={close}/>}
     {opened==='inference'&&<InferenceSettings model={m} close={close} apply={action=>{close();infer(action)}}/>}
     {linked&&m.view.cutoff<m.view.floor&&<small className="lisa-warn">{t('The cutoff is below the smallest possible pseudo p-value. Increase the permutation count.')}</small>}

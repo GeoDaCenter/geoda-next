@@ -121,7 +121,7 @@ export function facets(x,y){
 export async function lisaPartition(options,query){
   if(!options?.horizontalField)return null;
   const {horizontalField,hm,hk,verticalField,vm,vk}=options;
-  const recipe={horizontalField,hm,hk,...(verticalField?{verticalField,vm,vk}:{})};
+  const recipe={horizontalField,hm,hk,...(options.conditionalWindow?{conditionalWindow:true}:{}),...(verticalField?{verticalField,vm,vk}:{})};
   const preview=(field,method,k)=>query({model:'category_preview',options:{field,method,k}});
   const x=await preview(horizontalField,hm,hk);
   const y=verticalField?await preview(verticalField,vm,vk):null;

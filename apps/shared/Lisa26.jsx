@@ -1,6 +1,6 @@
 import React,{useEffect,useMemo,useState} from 'react';
 import {validMoranTime} from './moranViews.cjs';
-import {quantileKinds,joinKinds,autoRestore,localMoranKinds,localMaps,lisaStyle,lisaMethods,lisaComparisons as alternatives} from './view-state.cjs';
+import {quantileKinds,joinKinds,autoRestore,localMoranKinds,localMaps,viewState,lisaStyle,lisaMethods,lisaComparisons as alternatives} from './view-state.cjs';
 import {LisaLayoutPreview} from './LisaLayoutPreview.jsx';
 import {captureLayout} from './lisa-layout.mjs';
 import {lisaOutline,getisInference,registerLisaMap,exportLisaMap,lisaTitle} from './lisa-image.mjs';
@@ -357,20 +357,45 @@ export function Scatter({result,keys,onSelect,onPreview,onCancel,selected,probe}
   </div>;
 }
 
+export function ConditionalVariables({columns,field,recipe,apply,close,allowInline=false,inline=false,busy,error}){
+  const t=usePlotText();
+  const [x,setX]=useState({field:recipe?.horizontalField??field,method:recipe?.hm??'geoquantile',k:recipe?.hk??3});
+  const [y,setY]=useState({field:recipe?.verticalField??'',method:recipe?.vm??'geoquantile',k:recipe?.vk??3});
+  const [separate,detach]=useState(!inline);
+  return <fieldset className="lisa-popup" data-lisa-variables="" role="dialog" aria-label={t('Conditional LISA Map Variables')}
+      disabled={busy} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();close()}}}>
+    <h3>{t('Conditional LISA Map Variables')}</h3>
+    <div style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:12}}>
+      <Axis axis="Horizontal" value={x} update={setX} columns={columns}/>
+      <Axis axis="Vertical" value={y} update={setY} columns={columns}/>
+    </div>
+    {error&&<div role="alert">{t(error)}</div>}
+    <div className="xp-row">
+      {allowInline&&<label><input data-conditional-window="" type="checkbox" checked={separate}
+        onChange={e=>detach(e.target.checked)}/>{t('Open in a new window')}</label>}
+      <button className="lisa-main" disabled={!x.field} id="lisa26-split" onClick={()=>apply({
+        horizontalField:x.field,hm:x.method,hk:x.k,...(y.field?{verticalField:y.field,vm:y.method,vk:y.k}:{}),
+        ...(separate?{conditionalWindow:true}:{})
+      })}>{t('OK')}</button>
+      <button id="lisa26-done" onClick={close}>{t('Cancel')}</button>
+    </div>
+  </fieldset>;
+}
+
 function Axis({axis,value,update,columns}){
   const t=usePlotText();
   const set=v=>update({...value,...v});
-  return <div className="xp-row">
-    <label>{axis}<select id={'lisa26-'+axis} value={value.field} onChange={e=>set({field:e.target.value})}>
-      {axis==='Vertical'&&<option value="">None</option>}
+  return <div style={{display:'grid',gap:6,alignContent:'start'}}>
+    <label style={{display:'grid',gap:4}}>{t(axis+' Cells')}<select size={10} style={{height:'auto',width:'100%',maxWidth:'none'}} id={'lisa26-'+axis} value={value.field} onChange={e=>set({field:e.target.value})}>
+      <option value="">{t('None')}</option>
       {columns.map(name=><option key={name}>{name}</option>)}
     </select></label>
     {value.field&&<>
-      <label>Bin Breaks<select id={'lisa26-'+axis+'-k'} value={value.k} onChange={e=>set({k:Number(e.target.value)})}>
+      <label>{t('Bin Breaks')} <select id={'lisa26-'+axis+'-k'} value={value.k} onChange={e=>set({k:Number(e.target.value)})}>
         {[2,3,4,5,6].map(n=><option key={n}>{n}</option>)}
       </select></label>
       <select id={'lisa26-'+axis+'-method'} aria-label={axis+' classification'} value={value.method} onChange={e=>set({method:e.target.value})}>
-        {Object.entries(lisaMethods).map(([id,label])=><option key={id} value={id}>{label}</option>)}
+        {Object.entries(lisaMethods).map(([id,label])=><option key={id} value={id}>{t(label)}</option>)}
       </select>
     </>}
   </div>;
@@ -439,10 +464,8 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
   const [method,adjust]=useState(saved?.correction??'alpha'),[target,input]=useState(String(saved?.threshold??.05));
   const [save,rename]=useState([]);
   const columns=useMemo(()=>Object.keys(data.columns),[data.columns]);
-  const [horizontal,setX]=useState(()=>({field:saved?.horizontalField||['p_PIND10','p_IND10'].find(k=>k in data.columns)||data.x,
-    method:saved?.hm??'geoquantile',k:saved?.hk??3}));
-  const [vertical,setY]=useState({field:saved?.verticalField??'',method:saved?.vm??'geoquantile',k:saved?.vk??3});
   const [split,condition]=useState(initialResult?.partition??null);
+  const detached=split?.recipe.conditionalWindow;
   // Large saved analyses wait for an explicit OK. Keep their axes until that run.
   const pendingAxes=React.useRef(initialResult?null:saved);
   const geo=useMemo(()=>layout(data.geometry,true),[data.geometry]);
@@ -564,9 +587,11 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
     finally{running.current=false;wait(false)}
   }
   React.useLayoutEffect(()=>{
-    if(!portable||!result||!visible.significance)return;
+    if(!portable||!result||(!visible.significance&&!detached))return;
     return host?.onInference?.(async action=>{
       if(editing||popup||busy||running.current)return false;
+      if(action?.conditional?.conditionalWindow===true&&Object.keys(action).length===1&&!join)
+        return conditional(action.conditional);
       if(['cores','neighbors','both'].includes(action?.scope)&&Object.keys(action).length===1)
         return expand(action.scope);
       if(Array.isArray(action?.save)&&Object.keys(action).every(key=>['save','focalOnly'].includes(key))){
@@ -675,13 +700,15 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
   function expand(key,cores){
     return execute(async()=>onSelect(await scopeRows(key,cores),'replace'));
   }
-  function conditional(){
-    execute(async()=>{
-      const partition=await lisaPartition({horizontalField:horizontal.field,hm:horizontal.method,hk:horizontal.k,
-        verticalField:vertical.field,vm:vertical.method,vk:vertical.k},run);
+  function conditional(options){
+    const axes=viewState(kind,result.fields,{...(quantile?{quantiles:result.quantiles,noColocation:result.noColocation}:{}),...options,weights:name,...(name==='@knn'?{neighborCount:knn.k,metric:knn.metric,epsg:knn.epsg}:{}),
+      cluster:!join,significance:true});
+    if(!axes?.options.horizontalField||![axes.options.horizontalField,axes.options.verticalField].every(k=>!k||columns.includes(k)))return false;
+    return execute(async()=>{
+      const partition=await lisaPartition(axes.options,run);
       setGroups(null);compare(null);
       inspectBox(null);inspectQuantiles(false);condition(partition);
-      toggle({cluster:!join,significance:join,scatter:false});
+      if(!partition.recipe.conditionalWindow)toggle({cluster:!join,significance:join,scatter:false});
     });
   }
   function saveColumns(){
@@ -758,7 +785,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
   </select>;
   const mapType=visible.cluster?'cluster':visible.significance?'significance':null;
   const title=pair?pair.left.caption:result&&portable&&mapType&&!box?
-    (split?'Conditional Map · '+split.title+' · ':'')+lisaTitle(mapType,result,display.weightsLabel,t):result&&visible.scatter?t(multi?'Parallel Coordinate Plot':'Moran Scatter Plot')+' · '+fields.join(', '):t(commands.Space[kind]);
+    (split&&!detached?'Conditional Map · '+split.title+' · ':'')+lisaTitle(mapType,result,display.weightsLabel,t):result&&visible.scatter?t(multi?'Parallel Coordinate Plot':'Moran Scatter Plot')+' · '+fields.join(', '):t(commands.Space[kind]);
   const canStyle=portable&&mapType&&!pair&&!box;
   const setup=!result||editing;
   const counts=<label>{t('Permutations')}<select id="lisa26-permutations" value={count} onChange={e=>{
@@ -834,12 +861,12 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
         <hr/>
         {(methodNames[kind]||join)&&submenu('lisa-compare-menu','Compare Maps','compare')}
         <button id="lisa26-conditional" onClick={()=>show('Show As Conditional Map')}>{t('Show As Conditional Map…')}</button>
-        {split&&!other&&<button onClick={()=>condition(null)}>{t('Single Map')}</button>}
+        {split&&!other&&<button onClick={()=>condition(null)}>{t(detached?'Close Conditional Map':'Single Map')}</button>}
         <hr/>
-        {canStyle&&!split&&submenu('lisa-connectivity','Connectivity','connectivity')}
+        {canStyle&&(!split||detached)&&submenu('lisa-connectivity','Connectivity','connectivity')}
         <button id="lisa26-select" onClick={()=>show('Select All')}>{t('Select All…')}</button>
         {submenu('lisa-shape-menu','Selection Shape','shape')}
-        {canStyle&&!split&&submenu('lisa-color-menu','Color','color')}
+        {canStyle&&(!split||detached)&&submenu('lisa-color-menu','Color','color')}
         {submenu('lisa-display-menu','Map Display','display')}
         <hr/>
         <button id="lisa26-save" onClick={savePopup}>{t('Save Results…')}</button>
@@ -922,10 +949,13 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
           keys:data.keys,fields:result.fields,columns:Object.fromEntries(result.fields.map(f=>[f,data.columns[f]])),probe:!!onStatistics}}
         track={[result,t]}/>:<Parallel28 {...mapProps} data={data} probe={!!onStatistics}/>)}
       {visible.significance&&(visible.cluster||join&&binary?
-        <LinkedLisa role="significance" type="significance" correction={method} saveInfo={saveInfo} caption={portable?lisaTitle('significance',result,display.weightsLabel,t):titles.significance+' · '+result.fields.join(', ')}
+        <LinkedLisa role="significance" type="significance" variables={!join?columns:undefined} correction={method} saveInfo={saveInfo} caption={portable?lisaTitle('significance',result,display.weightsLabel,t):titles.significance+' · '+result.fields.join(', ')}
           split={join?split:null} display={portable?display:null} {...mapProps}/>:
         <Panel type="significance" split={join?split:null} display={portable?display:null} {...mapProps}/>)}
-      {visible.cluster&&<Panel type="cluster" split={split} display={portable?display:null} {...mapProps}/>}
+      {detached&&<LinkedLisa role="conditionalLisa" type="cluster" split={split}
+        caption={t('Conditional Map')+' · '+split.title+' · '+lisaTitle('cluster',result,display.weightsLabel,t)}
+        display={display} {...mapProps}/>}
+      {visible.cluster&&<Panel type="cluster" split={detached?null:split} display={portable?display:null} {...mapProps}/>}
       {visible.scatter&&!multi&&(mapType?<MapWindow role="localScatter"
         model={{renderer:'localScatter',title:t(result.center?'Median Scatter Plot':'Moran Scatter Plot')+' · '+fields.join(', '),keys:data.keys,result}}
         track={[result,t]}/>:<Scatter {...mapProps} probe={!!onStatistics}/>)}</>}
@@ -943,7 +973,9 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       <span>{shape!=='rectangle'?shapes.find(([key])=>key===shape)?.[1]+' · ':''}{selected.length} {t('selected')}</span>
     </div>}
     </>:<div className="xp-empty">{t(busy?'Running conditional permutations…':'Choose variables and weights, then click OK.')}</div>}
-    {popup&&popup!=='Cluster Intersections'&&<fieldset className="lisa-popup" role="dialog" aria-label={popup} disabled={busy}>
+    {popup==='Show As Conditional Map'?<ConditionalVariables columns={columns} field={result.fields[0]}
+      recipe={split?.recipe} allowInline={portable&&!join} inline={join||!portable||!!split&&!detached}
+      apply={conditional} close={()=>show('')} {...{busy,error}}/>:popup&&popup!=='Cluster Intersections'&&<fieldset className="lisa-popup" role="dialog" aria-label={popup} disabled={busy}>
       <div className="xp-row"><h3>{join&&popup==='Save Results'&&!rankFields?t('Save Results: Local Join Count')+' · '+result.permutations+' '+t('permutations'):getis&&popup==='Save Results'&&!rankFields?t('Save Results')+' · '+getisTitle+' · '+getisInference(result,t):
         t(classic&&popup==='Save Results'&&!rankFields?saveTitle:popup)}</h3>
         <button id="lisa26-done" onClick={()=>show('')}>{t('Close')}</button></div>
@@ -1025,11 +1057,6 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
           <small>Uses the last applied α of {result.inference.alpha}</small>
         </div>
         <small>{result.inference.tested} valid local tests · Minimum possible pseudo p-value {view.floor}</small>
-      </>}
-      {popup==='Show As Conditional Map'&&<>
-        <Axis axis="Horizontal" value={horizontal} update={setX} columns={columns}/>
-        <Axis axis="Vertical" value={vertical} update={setY} columns={columns}/>
-        <div className="xp-row"><button className="lisa-main" id="lisa26-split" onClick={conditional}>{t('OK')}</button></div>
       </>}
     </fieldset>}
   </section>;

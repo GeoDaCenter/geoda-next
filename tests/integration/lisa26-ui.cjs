@@ -76,6 +76,7 @@ async function exerciseLisa26(step){
   await set('#lisa26-Horizontal','p_PIND10');
   await set('#lisa26-Horizontal-k','2');
   await set('#lisa26-Horizontal-method','geojenks');
+  await click('[data-conditional-window]');
   await click('#lisa26-split');
   await wait(()=>stats()?.bins?.join()==='340,230');
   await click('[data-lisa-bin="1"]');await marked(230);
