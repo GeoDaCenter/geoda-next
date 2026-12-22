@@ -62,7 +62,7 @@ async function drive45(step,base64){
     await click('#database45-import');
     await wait(()=>q('#merge-source')?.value==='overlay');
     await click('#merge-stack');
-    await click('#stack45-overwrite');
+    if(!q('#stack45-overwrite').checked)throw Error('Stack must reuse field names by default');
     await click('#merge-all');
     for(const key of ['#merge-current','#merge-import']){
       const el=q(key);el.value='area_num_1';

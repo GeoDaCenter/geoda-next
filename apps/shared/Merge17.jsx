@@ -1,7 +1,9 @@
+import {usePlotText} from './locale.jsx';
 import React, {useState} from 'react';
 import {include,variables,dbfFields,fieldProblem} from './Merge17.mjs';
 
 export function MergeSettings({main, source, config, update}) {
+  const t=usePlotText();
   const [left, setLeft] = useState([]);
   const [right, setRight] = useState([]);
   const {fields,mode,currentKey,importKey,skip,stack=false,overwrite=false,dbf=false,name=''}=config;
@@ -34,91 +36,94 @@ export function MergeSettings({main, source, config, update}) {
   }
   const problem=fieldProblem(main,config);
   const tooLong=fields.some(f=>f.field.length>10);
+  const available=!!source.name;
+  const byKey=mode==='key';
   return <>
-    <div className="spatial-method" role="group" aria-label="Operation" style={{gridTemplateColumns:'1fr 1fr'}}>
-      <button type="button" id="merge-columns" aria-pressed={!stack} onClick={()=>switchMode({stack:false,overwrite:false})}>Merge</button>
-      <button type="button" id="merge-stack" aria-pressed={stack} disabled={!source.spatial||!main.spatial}
-        title="Add observations from another spatial layer" onClick={()=>switchMode({stack:true,name:name||'Stacked'})}>Stack</button>
-    </div>
-    {stack&&<label className="tool-wide">New layer
-      <input id="stack45-name" value={name} onChange={e=>change({name:e.target.value})}/>
-      <small>{mode==='key'?'Keep existing shapes on matching keys. Add observations for new keys.':
-        'Append every imported observation after the current records.'} The original layers stay unchanged.</small>
-    </label>}
-    <div className="spatial-method" role="group" aria-label="Merge by"
-        style={{gridTemplateColumns:'1fr 1fr'}}>
-      <button type="button" id="merge-key" aria-pressed={mode==='key'} onClick={()=>change({mode:'key'})}>
-        Key values
-      </button>
-      <button type="button" id="merge-order" aria-pressed={mode==='order'} onClick={()=>change({mode:'order'})}>
-        Record order
-      </button>
-    </div>
-    {mode==='key' ? <>
-      <label>Current table key
-        <select id="merge-current" value={currentKey} onChange={e=>change({currentKey:e.target.value})}>
+    <fieldset disabled={!available} className="tool-wide merge-options">
+      <legend>{t('Parameters')}</legend>
+      <div className="merge-method">
+        <label><input type="radio" name="merge-mode" id="merge-columns" checked={!stack}
+          onChange={()=>switchMode({stack:false,overwrite:false,mode:'key'})}/>{t('Merge')}</label>
+        <label><input type="radio" name="merge-mode" id="merge-stack" checked={stack} disabled={!source.spatial||!main.spatial}
+          onChange={()=>switchMode({stack:true,overwrite:true,name:name||'Stacked'})}/>{t('Stack')}</label>
+      </div>
+      {stack&&<label>{t('New layer')}
+        <input id="stack45-name" value={name} onChange={e=>change({name:e.target.value})}/>
+      </label>}
+      <div className="merge-method tool-wide">
+        <label><input type="radio" name="merge-by" id="merge-key" checked={byKey}
+          onChange={()=>change({mode:'key'})}/>{t('Merge by key values')}</label>
+        <label><input type="radio" name="merge-by" id="merge-order" checked={!byKey}
+          onChange={()=>change({mode:'order'})}/>{t('Merge by record order')}</label>
+      </div>
+      <label>{t('Current table key')}
+        <select id="merge-current" disabled={!byKey} value={currentKey} onChange={e=>change({currentKey:e.target.value})}>
           {keyList(main)}
         </select>
       </label>
-      <label>Import table key
-        <select id="merge-import" value={importKey} onChange={e=>change({importKey:e.target.value})}>
+      <label>{t('Import table key')}
+        <select id="merge-import" disabled={!byKey} value={importKey} onChange={e=>change({importKey:e.target.value})}>
           {keyList(source)}
         </select>
       </label>
-      <small className="tool-wide">Use unique text or integer IDs. Unmatched rows keep a missing value.</small>
-    </> :
-      <small className="tool-wide">Pairs rows by file order, ignoring any table sort. Surplus import rows are skipped.</small>}
-    <div className="tool-wide" style={{display:'grid',gridTemplateColumns:'1fr 40px 1fr',gap:8}}>
-      <label>Exclude ({excluded.length})
-        <select multiple size={5} id="merge-exclude" style={{height:112}} value={left}
-          onDoubleClick={()=>add(left)} onChange={e=>setLeft(selected(e))}>
-          {excluded.map(c=><option key={c}>{c}</option>)}
-        </select>
-      </label>
-      <div style={{display:'grid',gap:3,alignSelf:'end'}}>
-        <button id="merge-add" type="button" title="Include selected" disabled={!left.length} onClick={()=>add(left)}>&gt;</button>
-        <button id="merge-all" type="button" title="Include all" disabled={!excluded.length} onClick={()=>add(excluded)}>&gt;&gt;</button>
-        <button id="merge-remove" type="button" title="Exclude selected" disabled={!right.length} onClick={()=>remove(right)}>&lt;</button>
-        <button id="merge-none" type="button" title="Exclude all" disabled={!fields.length} onClick={()=>move([])}>&lt;&lt;</button>
+      {available&&<small className="tool-wide">{t(stack
+        ? byKey?'New keys add records. Matching keys keep their original geometry.':'Append all records to a new layer.'
+        : byKey?'Use unique text or integer IDs. Unmatched rows keep a missing value.':'Pairs rows by file order, ignoring any table sort. Surplus import rows are skipped.')}</small>}
+      <div className="tool-wide merge-fields">
+        <label>{t('Exclude')} ({excluded.length})
+          <select multiple size={5} id="merge-exclude" value={left}
+            onDoubleClick={()=>add(left)} onChange={e=>setLeft(selected(e))}>
+            {excluded.map(c=><option key={c}>{c}</option>)}
+          </select>
+        </label>
+        <nav>
+          <button id="merge-all" type="button" title={t('Include all')} disabled={!excluded.length} onClick={()=>add(excluded)}>&gt;&gt;</button>
+          <button id="merge-add" type="button" title={t('Include selected')} disabled={!left.length} onClick={()=>add(left)}>&gt;</button>
+          <button id="merge-remove" type="button" title={t('Exclude selected')} disabled={!right.length} onClick={()=>remove(right)}>&lt;</button>
+          <button id="merge-none" type="button" title={t('Exclude all')} disabled={!fields.length} onClick={()=>move([])}>&lt;&lt;</button>
+        </nav>
+        <label>{t('Include')} ({fields.length})
+          <select multiple size={5} id="merge-include" value={right}
+            onDoubleClick={()=>remove(right)} onChange={e=>setRight(selected(e))}>
+            {fields.map(f=><option key={f.column} value={f.column}>{f.column}</option>)}
+          </select>
+        </label>
       </div>
-      <label>Include ({fields.length})
-        <select multiple size={5} id="merge-include" style={{height:112}} value={right}
-          onDoubleClick={()=>remove(right)} onChange={e=>setRight(selected(e))}>
-          {fields.map(f=><option key={f.column} value={f.column}>{f.column}</option>)}
-        </select>
-      </label>
-    </div>
-    {stack?<label className="tool-wide" style={{display:'flex',alignItems:'center'}}>
-      <input id="stack45-overwrite" type="checkbox" style={{height:15,width:15}} checked={overwrite}
-        onChange={e=>switchMode({overwrite:e.target.checked})}/>
-      Use matching fields · overwrite matching keys in the new layer
-    </label>:<label className="tool-wide" style={{display:'flex',alignItems:'center'}}>
-      <input id="merge-skip" type="checkbox" style={{height:15,width:15}} checked={skip}
-        onChange={e=>{
-          setLeft([]); setRight([]);
-          const skip=e.target.checked;
-          change({skip,fields:skip?fields.filter(f=>!conflicts(f.column)):fields});
-        }}/>
-      Use existing field name · skip duplicates
-    </label>}
-    {!stack&&<div className="tool-wide">
-      <label style={{display:'flex',alignItems:'center'}}>
-        <input id="merge-dbf" type="checkbox" style={{height:15,width:15}} checked={dbf}
-          onChange={e=>change({dbf:e.target.checked,fields:dbfFields(main,fields,e.target.checked)})}/>
-        Use DBF field names · 10 characters
-      </label>
-      {dbf?<small>Review the suggested names below. Uncheck to restore your original names.</small>:
-        tooLong&&<small>Some names exceed 10 characters. Choose DBF names before saving a Shapefile.</small>}
-    </div>}
-    {fields.length>0 && <details className="tool-wide"
-        open={!!problem||dbf||tooLong||(!(stack&&overwrite)&&fields.some(f=>conflicts(f.column)))}>
-      <summary style={{cursor:'pointer'}}>Output field names ({fields.length})</summary>
-      {fields.map(({column,field},i)=><label key={column} style={{
-        display:'grid',gridTemplateColumns:'1fr 1fr',alignItems:'center',gap:12,marginTop:4}}>
-        <span style={{overflowWrap:'anywhere'}}>{column}</span>
-        <input value={field} data-merge-field={column} onChange={e=>rename(i,e.target.value)}/>
-      </label>)}
-    </details>}
-    {problem && <small role="alert" id="merge-problem" className="tool-wide">{problem}</small>}
+      <div className="merge-method tool-wide">
+        <label>
+          <input id="stack45-overwrite" type="checkbox" disabled={!stack} checked={overwrite}
+            onChange={e=>switchMode({overwrite:e.target.checked})}/>
+          {t('Use existing field name')}
+        </label>
+        {stack&&overwrite&&byKey&&<small>{t('Matching fields on the same key are replaced in the new layer only.')}</small>}
+        {!stack&&<>
+          <label>
+            <input id="merge-skip" type="checkbox" checked={skip}
+              onChange={e=>{
+                setLeft([]); setRight([]);
+                const skip=e.target.checked;
+                change({skip,fields:skip?fields.filter(f=>!conflicts(f.column)):fields});
+              }}/>
+            {t('Skip duplicate fields')}
+          </label>
+          <label>
+            <input id="merge-dbf" type="checkbox" checked={dbf}
+              onChange={e=>change({dbf:e.target.checked,fields:dbfFields(main,fields,e.target.checked)})}/>
+            {t('Use DBF field names · 10 characters')}
+          </label>
+          {dbf?<small>{t('Review the suggested names below. Uncheck to restore your original names.')}</small>:
+            tooLong&&<small>{t('Some names exceed 10 characters. Choose DBF names before saving a Shapefile.')}</small>}
+        </>}
+      </div>
+      {fields.length>0 && <details className="tool-wide"
+          open={!!problem||dbf||tooLong||(!(stack&&overwrite)&&fields.some(f=>conflicts(f.column)))}>
+        <summary>{t('Output field names')} ({fields.length})</summary>
+        {fields.map(({column,field},i)=><label key={column}>
+          <span>{column}</span>
+          <input value={field} data-merge-field={column} onChange={e=>rename(i,e.target.value)}/>
+        </label>)}
+      </details>}
+      {problem && <small role="alert" id="merge-problem" className="tool-wide">{t(problem)}</small>}
+    </fieldset>
   </>;
 }

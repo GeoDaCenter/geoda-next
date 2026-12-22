@@ -270,10 +270,10 @@ function Preview({ stats, client, result, busy, fail }) {
       {result.review&&<MatchReport report={result.review} ready={ready}
         select={slots=>Promise.resolve(client.selectSlots({epoch,base:rev,mode:'replace',slots})).catch(fail)}/>}
       {result.stack&&<p id="stack45-summary" data-appended={result.stack.appended} data-matched={result.stack.matched}>
-        {format(result.stack.existing)} current · {format(result.stack.matched)} matched · {format(result.stack.appended)} added
+        {format(result.stack.existing)} {t('current')} · {format(result.stack.matched)} {t('matched')} · {format(result.stack.appended)} {t('added')}
       </p>}
       {result.merge && <p data-merge-summary="">
-        {format(result.merge.matched)} matched · {format(result.merge.unmatched)} unmatched · {format(result.merge.unused)} unused import rows
+        {format(result.merge.matched)} {t('matched')} · {format(result.merge.unmatched)} {t('unmatched')} · {format(result.merge.unused)} {t('unused import rows')}
       </p>}
       {result.slots&&<div className="preview-pages" role="group" aria-label="Review proposed values">
         <input type="search" aria-label="Find row key" placeholder={t('Find key')} value={search}
@@ -494,7 +494,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
   const byOrder=join&&aggregate==='assign'&&recordOrder;
   const problems=invalidNames(metrics,main?.columns||[]);
   const canPreview =
-    !data && !database && ready && (merging ? !!merge?.fields.length && !fieldProblem(main,merge) && (!merge.stack||!!merge.name?.trim()) : mixed ? metrics.length>0&&!problems.some(Boolean) : groupTable || !!existing || !!field.trim()) &&
+    !data && !database && ready && (merging ? !!merge?.fields.length && (merge.mode==='order'||!!merge.currentKey&&!!merge.importKey) && !fieldProblem(main,merge) && (!merge.stack||!!merge.name?.trim()) : mixed ? metrics.length>0&&!problems.some(Boolean) : groupTable || !!existing || !!field.trim()) &&
     (!(join || overlay) || !!active) &&
     (!grouped || aggregate==='count' || measures.length<=510) &&
     (!(relation || grouped) || aggregate === 'count' || byOrder || !!variable) &&
@@ -808,7 +808,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
           {(data || join || overlay || merging) && (
             <>
               <label>
-                {merging ? 'Select datasource' : join ? 'Join layer' : overlay ? (method === 'clip' ? 'Mask layer' : 'Overlay layer') : 'Table'}
+                {merging ? t('Select datasource') : join ? 'Join layer' : overlay ? (method === 'clip' ? 'Mask layer' : 'Overlay layer') : 'Table'}
                 <select
                   id={merging ? 'merge-source' : join ? 'join-source' : overlay ? 'spatial-source' : 'data-table'}
                   value={active?.name ?? ''}
@@ -833,9 +833,9 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
                 <button
                   id="data-open"
                   onClick={() => file.current.click()}
-                  title={merging?'Choose a CSV, TSV or spatial dataset':'Load a spatial dataset as overlay'}
+                  title={merging?t('Choose a CSV, TSV or spatial dataset'):'Load a spatial dataset as overlay'}
                 >
-                  Open file…
+                  {t('Open file…')}
                 </button>
                 <input
                   id="data-files"
@@ -858,8 +858,9 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
             <button id="database45-import" onClick={()=>upload(database.input,database.name)}>Import</button>
             <button onClick={()=>setDatabase(null)}>Cancel</button>
           </div>}
-          {merging && ready && !active && <small className="tool-wide">Open a CSV, TSV or spatial dataset. You can also merge another project layer.</small>}
-          {merge && <MergeSettings key={active.name} main={main} source={active} config={merge} update={updateMerge} />}
+          {merging && ready && !active && <small className="tool-wide">{t('Open a CSV, TSV or spatial dataset. You can also merge another project layer.')}</small>}
+          {merging && main && <MergeSettings key={active?.name??''} main={main} source={active??{name:'',columns:[]}}
+            config={merge??initialMerge(main,{name:'',columns:[]})} update={updateMerge} />}
           {data && active && (
             <>
               <div className="tool-wide tool-summary">
@@ -1107,7 +1108,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
               {grouped?'Dissolve':t('Preview')}
             </button>
             <button id="tools-apply" disabled={!ready || !result || needsConfirmation || !!targetProblem || !!result.profile?.emptyDate} onClick={apply}>
-              {merging ? (merge?.stack?'Stack':'Merge') : layer || spatial ? 'Add Layer' : join ? 'Apply' : existing ? t('Replace values') : t('Assign To Target')}
+              {merging ? t(merge?.stack?'Stack':'Merge') : layer || spatial ? 'Add Layer' : join ? 'Apply' : existing ? t('Replace values') : t('Assign To Target')}
             </button>
           </>
         )}

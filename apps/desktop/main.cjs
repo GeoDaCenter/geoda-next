@@ -1235,6 +1235,7 @@ app.whenReady().then(async () => {
       allowTiles:epoch=>win.webContents.send('enable-tiles',epoch),
       workspace:{
         ...studies.automation,
+        merge:(epoch,params)=>sql.invoke({epoch,op:'tools',request:params?{...params,op:'merge'}:{op:'catalog'}}),
         aggregate:(epoch,params)=>sql.invoke({epoch,op:'tools',request:{...params,op:'aggregateRows'}}),
         connectSource(entry){
           if(!latest?.empty||panels.has('connect')||pendingCsv||loading)throw Error('Finish the current data source first');

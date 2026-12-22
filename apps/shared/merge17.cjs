@@ -19,7 +19,7 @@ async function merge(request, {tables,describe,query,project,scalar,label,layer}
   const used = new Set();
   const imported = fields.map(({column,field})=>{
     const attr=right.columns.find(c=>c.name===column && !c.type.startsWith('GEOMETRY'));
-    if (!attr || used.has(column)) throw Error('Choose each import variable once.');
+    if (!attr || /^__geoda_ids?$/i.test(column) || used.has(column)) throw Error('Choose each import variable once.');
     used.add(column);
     const name=label(field,'field');
     if (/^__geoda_ids?$/i.test(name) || targets.has(name.toLowerCase())) throw Error('Rename conflicting field '+name+'.');

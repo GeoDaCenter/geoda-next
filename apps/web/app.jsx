@@ -482,6 +482,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
           tableTool(detail){
             flushSync(()=>window.dispatchEvent(new CustomEvent('geoda-selection',{detail})));
           },
+          merge:(epoch,params)=>sql.invoke({epoch,op:'tools',request:params?{...params,op:'merge'}:{op:'catalog'}}),
           aggregate:(epoch,params)=>sql.invoke({epoch,op:'tools',request:{...params,op:'aggregateRows'}}),
           preview:readTablePreview,
           lisaMap:readLisaMap,

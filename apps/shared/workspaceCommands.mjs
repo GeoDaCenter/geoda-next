@@ -23,6 +23,8 @@ import {cutoffFrame} from './statmaps19.mjs';
 import {sources as byteSources,encodings,reviewText,textEdit} from './recode.cjs';
 import {operations,dates} from './Calculator17.mjs';
 import {selectionEdit} from './SelectionForm.mjs';
+import {mergePreview} from './Merge17.mjs';
+import {toolPreview} from './DataTools.mjs';
 import {groupOf,periodDelay,playbackStep} from './time20.mjs';
 
 const bool={type:'boolean'};
@@ -256,6 +258,8 @@ export const workspaceTools=[
     {epoch,key:string(),field:string(),input:string(4096,0),missing:bool},['epoch','key','field']),
   tool('table_aggregate','Read Table Aggregate by a group field, or omit group for all observations. Count uses no measures. Other methods need distinct numeric fields. Values follow columns including AGG_COUNT. Each group returns up to 100 source keys with a truncation flag.',
     {epoch,group:string(),aggregate:choice('count','avg','max','min','sum','median','stddev'),fields:list(1,32),offset:integer(0,2147483647),limit:integer(1,100)},['epoch','aggregate']),
+  tool('table_merge','Pass only epoch to list available tables. Merge named fields from an open table into geoda by key (supply currentKey and importKey) or order. Optional targets rename fields in order. Set stackName to create a separate spatial layer, overwrite=true to reuse matching fields there. Preview by default, apply=true commits.',
+    {epoch,table:string(),mode:choice('key','order'),currentKey:string(),importKey:string(),fields,targets:fields,stackName:string(128),overwrite:bool,apply:bool},['epoch']),
   tool('table_encode','Repair a text field decoded with the wrong encoding. Use from for the current decoding and encoding for the intended one. Preview by default. Review changed and invalid counts, then repeat the field name in confirm to apply. Rejects invalid rows and identifier columns. Undo via table_history.',
     {epoch,field:string(128),from:choice(...byteSources),encoding:choice(...encodings),confirm:string(128)},['epoch','field','from','encoding']),
   tool('table_type','Preview a column type change over every row or apply it atomically. Use preview first. Dates use an optional strftime input pattern. Preview returns valid, missing and invalid counts and up to five failing keys.',
@@ -929,6 +933,30 @@ export async function workspaceCommand(name,args,host){
     const result=await host.aggregate(epoch,options);
     current();
     return {epoch,...result};
+  }
+  if(name==='geoda_table_merge'){
+    const {table,mode,currentKey,importKey,fields,targets,stackName,overwrite=false,apply=false}=args;
+    if(!table){
+      if(Object.keys(args).some(k=>k!=='epoch'))throw Error('Choose an import table.');
+      const {tables}=await host.merge(epoch);
+      current();
+      return {epoch,tables:tables.map(({name,rows,spatial,columns})=>({name,rows,spatial,columns:columns
+        .filter(c=>!c.type.startsWith('GEOMETRY')&&!/^__geoda_ids?$/i.test(c.name)).map(c=>c.name)}))};
+    }
+    const stack=stackName!=null;
+    if(!mode||!fields?.length||targets&&fields.length!==targets.length||
+       (mode==='key'?!currentKey||!importKey:currentKey!=null||importKey!=null)||overwrite&&!stack)
+      throw Error('Check merge method, keys and output fields.');
+    const result=await host.merge(epoch,{table,mode,currentKey,importKey,stack,name:stackName,overwrite,
+      fields:fields.map((column,i)=>({column,field:targets?.[i]??column}))});
+    current();
+    const preview=stack?toolPreview(result,initial.rows):mergePreview(result,initial.rows);
+    const summary=stack?{name:result.name,...result.stack}:{matched:result.matched,unmatched:result.unmatched,unused:result.unused};
+    const sample=stack?result.preview.slice(0,10).map(r=>({keys:r.keys,values:[r.value,...(r.extra??[])]})):
+      result.keys.slice(0,10).map((key,i)=>({keys:[key],values:result.fields.map(f=>f.values[i])}));
+    const next=apply?await host.edit(epoch,preview.apply):epoch;
+    if(apply&&(!next||next===epoch))throw Error('No merge confirmed.');
+    return {epoch:next,applied:apply,total:preview.count,fields:stack?result.stack.metrics:result.fields.map(f=>f.field),...summary,sample};
   }
   if(name==='geoda_table_encode'){
     const {field,from,encoding,confirm}=args;
