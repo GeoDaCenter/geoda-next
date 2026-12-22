@@ -42,7 +42,7 @@ import {rememberPca,pcaReports} from './pca35.mjs';
 import { PcaAxes, PcaResults, PcaSettings, ContributionPlot, reverseVertical } from './PCA17.jsx';
 
 import {rateLegend,rateRows} from './rates19.cjs';
-import { RateSettings, RateResult, rateLabel, rateCases } from './Rates19.jsx';
+import { RateSettings, RateResult, rateLabel, rateCases, rateAppearance } from './Rates19.jsx';
 import { RateWeights22 } from './Lag22.jsx';
 const names = {
   rate: ['Event Variable', 'Base Variable'],
@@ -514,6 +514,8 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
   const examples=isRate ? rateCases(columns,kind) : [];
   const initialTheme='geoquantile';
   const [classification,setClassification]=useState(saved?.classification??rateSetup?.classification??initialTheme);
+  const [solver,setSolver]=useState(saved?.naturalBreaks??rateSetup?.solver??(saved?.classification==='geojenks'?'exact':'classic'));
+  const naturalBreaks=isRate&&kind!=='risk'&&classification==='geojenks'?solver:undefined;
   const fixedClasses=kind==='risk'||['box15','box30','stddev','percentile','unique'].includes(classification);
   const example=(embedding||tsne)&&(chapter?banks:sdohFields.every(c=>columns.includes(c))?sdohFields:null);
   const init = () => {
@@ -548,14 +550,15 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
   function changeRate(id){
     if(needsWeights(id)&&!activeWeights){warnWeights(true);return}
     record?.(null,null);
-    switchRate({id,fields,classification,params,weightsName:weightsName||activeWeights||''});
+    switchRate({id,fields,classification,solver,params,weightsName:weightsName||activeWeights||''});
   }
-  const rawOptions={classification,scale:Number(params.scale??1),
+  const rawOptions={classification,naturalBreaks,scale:Number(params.scale??1),
     classes:['box15','box30','stddev','percentile'].includes(classification)?6:
       classification==='unique'?5:Number(params.classes??6)};
-  const [result, show] = useState(null),
+  const [answerData, show] = useState(null),
     [busy, wait] = useState(false),
     [error, fail] = useState('');
+  const result=useMemo(()=>rateAppearance(answerData,naturalBreaks),[answerData,naturalBreaks]);
   const [page, go] = useState(0);
   const [pcaOptions,setPcaOptions]=useState(pca&&restored?restored.settings:{solver:'SVD',transform:'z'});
   const [axes,chooseAxes]=useState(saved?.axes??[0,1]);
@@ -645,6 +648,7 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
       options.classes=6;
     } else if (isRate) {
       options.classification=classification;
+      if(naturalBreaks)options.naturalBreaks=naturalBreaks;
       if (fixedClasses) options.classes=classification==='unique'?5:6;
     }
     try {
@@ -722,7 +726,7 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
       tsne?{...base,...sne,...plotStyle,colorField:categoryName,captureIteration:frame.iteration,
         stopIteration:result.metrics.iterations<base.iterations?result.metrics.iterations:undefined}:kind==='pam'?{...base,...pam,...plotStyle,samples:+pam.samples,sampling:+pam.sampling}:
       spectral?{...base,...plotStyle,graphRow:graphSlot===''?0:+graphSlot+1,
-        modeSolver:params.affinity==='gaussian'?'standard':modeChoice||'standard'}:{classification,scale:+params.scale,classes:+params.classes,weightsName,referenceRate};
+        modeSolver:params.affinity==='gaussian'?'standard':modeChoice||'standard'}:{classification,naturalBreaks,scale:+params.scale,classes:+params.classes,weightsName,referenceRate};
     const recipe=analysisOptions(kind,x,values);
     if(!recipe){record(null,null);return}
     const summary=kind==='pam'||spectral||zoning?clusterSummary(data.keys,result.values,result.metrics.sizes):
@@ -755,6 +759,10 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
       categories:category?.groups.map(g=>({label:g.label,count:g.slots.length}))});
     if(isRate&&result.map){
       summary.legend=rateLegend(result);
+      if(naturalBreaks){
+        summary.breaks=result.metrics['断点'];
+        if(naturalBreaks==='classic')summary.naturalSeed=123456789;
+      }
       if(data.keys.length<=1000)summary.outputs=rateRows(data.keys,result);
     }else if(!summary.members&&data.keys.length<=1000){
       summary.outputs={keys:data.keys,coordinates:coords,values:result.values};
@@ -857,9 +865,9 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
       {imageSize&&plotReady&&<ImageDimensions {...imageSize} close={()=>resize(null)}/>}
       {missingWeights&&<NoWeights close={()=>warnWeights(false)}/>}
       <form onSubmit={compute}>
-        {isRate?<div className="rate-head"><h2>{kind==='risk'?'Excess Risk Map Variable Settings':
-          (kind==='rate'?'Raw Rate':title)+' Smoothed Variable Settings'}</h2>
-          <small>{data.name} · {data.keys.length.toLocaleString()} rows</small></div>:
+        {isRate?<div className="rate-head"><h2>{t(kind==='risk'?'Excess Risk Map Variable Settings':
+          (kind==='rate'?'Raw Rate':title)+' Smoothed Variable Settings')}</h2>
+          <small>{data.name} · {data.keys.length.toLocaleString()} {t('rows')}</small></div>:
           zoning?<h2>{t(kind==='azp'?'AZP Settings':'Max-p Settings')}</h2>:spectral?<h2>{t('Spectral Clustering Settings')}</h2>:medoid?<h2>{t('K-Medoids Clustering Settings')}</h2>:tsne?<h2>{t('t-SNE Settings')}</h2>:embedding?<h2>{t(mds?'MDS Settings':'PCA Settings')}</h2>:<><small>{config.menu.toUpperCase()}　/　{config.id}</small><h2>{title}</h2></>}
         <fieldset disabled={busy}>
           {kind==='pam' && <PamSettings fixed={searchSettings.seeded} onFixed={seeded=>{clear();updateSearch({seeded})}} keys={data.keys} options={pam} n={data.keys.length} k={+params.k} change={o=>{clear();setPam(o)}}/>}
@@ -868,7 +876,7 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
           </button>}
           {multiple && <VariablePicker key={pickerKey} {...{columns,fields}} min={minimum} onChange={selectFields}/>}
           {isRate&&<div className="rate-variables">{fields.map((field,i)=>
-            <label key={i}>{i?'Base Variable':'Event Variable'}
+            <label key={i}>{t(i?'Base Variable':'Event Variable')}
               <select data-variable={i} size={Math.min(10,Math.max(3,columns.length))}
                 value={field} onChange={e=>{
                   clear();
@@ -896,8 +904,9 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
           ))}
           {localRate && <RateWeights22 names={weightNames} value={weightsName} onChange={v=>{clear();pickWeights(v)}}/>}
           {isRate && <RateSettings cases={examples} kind={kind} classification={classification}
+            naturalBreaks={naturalBreaks} setSolver={v=>{clear();setSolver(v)}}
             preset={c=>{clear();setFields(c.x);setClassification(c.classification);setParams({...defaults(),classes:c.classes??4})}}
-            change={v=>{clear();setClassification(v)}}/>}
+            change={v=>{clear();setSolver("classic");setClassification(v)}}/>}
           {tsne&&<label>{t('Category Variable')}
             <select data-category-input="" value={categoryName} onChange={e=>setCategory(e.target.value)}>
               <option value="">{t('None')}</option>
@@ -954,13 +963,16 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
           ) : (
             Object.entries(params).map(([k, v]) => (
               <label key={k} hidden={isRate && ((k==='classes' && fixedClasses)||(kind==='risk'&&k==='scale'))}>
-                {isRate && k==='classes' ? 'Categories' : k === 'k' && kind === 'knn' ? 'Neighbors' : settings[k]}
+                {isRate ? t(k==='classes'?'Categories':settings[k]) : k === 'k' && kind === 'knn' ? 'Neighbors' : settings[k]}
                 <input
                   required
                   data-setting={k}
                   value={v}
                   type={k === 'keys' ? 'text' : 'number'}
-                  step="any"
+                  step={isRate&&k==='classes'?1:'any'}
+                  min={isRate&&k==='classes'?2:undefined}
+                  max={isRate&&k==='classes'?(classification==='quantile'?9:10):undefined}
+                  disabled={isRate&&((k==='classes'&&fixedClasses)||(kind==='risk'&&k==='scale'))}
                   onChange={(e) => {
                     clear();
                     setParams({ ...params, [k]: e.target.value });
@@ -969,7 +981,7 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
               </label>
             ))
           )}
-          {isRate&&fields[0]===fields[1]&&<p role="alert">Choose different event and base variables.</p>}
+          {isRate&&fields[0]===fields[1]&&<p role="alert">{t('Choose different event and base variables.')}</p>}
           {isRate&&!result&&error&&<p role="alert">{error}</p>}
           <div className={isRate?'rate-actions':undefined}
             style={
@@ -997,7 +1009,7 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
                 setFields(init());
                 resetPicker(n=>n+1);
                 setParams(defaults());
-                if (isRate) setClassification(initialTheme);
+                if (isRate) {setClassification(initialTheme);setSolver('classic');}
                 if (localRate) pickWeights(activeWeights||'');
                 if (mds) {setMdsOptions(mdsDefaults);setCategory('');setPlotStyle({});}
                 if (zoning) {setSchc(false);updateSearch({seeded:true,trace:ceara});}
@@ -1010,7 +1022,7 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
               {t('Reset')}
             </button>
             {embedding&&<button type="button" data-close="" onClick={onClose}>{t('Close')}</button>}
-            {isRate&&!result&&<button type="button" data-close="" onClick={onClose}>Cancel</button>}
+            {isRate&&!result&&<button type="button" data-close="" onClick={onClose}>{t('Cancel')}</button>}
           </div>
         </fieldset>
         <p>{embedding ? t('Select 2–32 complete numeric variables. Save scores to the active table.') : t(config.note)}</p>

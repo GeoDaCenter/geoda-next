@@ -25,6 +25,13 @@ pub(crate) fn spatial_rates(
     rates19::smooth(method, ds, &fields, &opts, Some(&entry.matrix.neighbors))
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum NaturalBreaks {
+    Classic,
+    Exact,
+}
+
 #[derive(Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 struct Options {
@@ -32,6 +39,7 @@ struct Options {
     scale: Option<f64>,
     classes: Option<usize>,
     classification: Option<String>,
+    natural_breaks: Option<NaturalBreaks>,
     table: bool,
     k: Option<usize>,
     interval: Option<f64>,

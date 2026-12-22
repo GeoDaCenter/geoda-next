@@ -19,7 +19,7 @@ const defaults={
   pam:{...pam,method:'pam',centroid:0,distance:'manhattan',initialization:'lab',seed:123456789},
   tsne:{...advanced.tsne.options,iterations:5000,perplexity:30,seed:123456789,localFit:false,legacyVp:false},
   spectral:{...advanced.spectral.options},
-  ...Object.fromEntries(rateKinds.map(k=>[k,{classification:'geoquantile',scale:k==='risk'?1:1000,classes:k==='risk'?6:5,
+  ...Object.fromEntries(rateKinds.map(k=>[k,{classification:'geoquantile',scale:1,classes:k==='risk'?6:4,
     ...(['spatialeb','spatialrate'].includes(k)?{weightsName:''}:{})}]))
 };
 const number=(lo,hi)=>v=>Number.isFinite(v)&&v>=lo&&v<=hi;
@@ -75,6 +75,10 @@ function analysisOptions(kind,fields,options){
       if(!Array.isArray(a)||a.length&&a.length!==o.k||new Set(a).size!==a.length||!a.every(integer(0,999)))return null;
       o.seedRows=a;
     }
+  }
+  if(rateKinds.includes(kind)&&o.classification==='geojenks'&&kind!=='risk'){
+    if(!one('classic','exact')(options.naturalBreaks??'exact'))return null;
+    o.naturalBreaks=options.naturalBreaks??'exact';
   }
   if(rateKinds.includes(kind)&&options.referenceRate){
     const id=options.referenceRate;

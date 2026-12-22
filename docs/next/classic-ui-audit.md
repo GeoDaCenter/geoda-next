@@ -16,7 +16,7 @@
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8。编码见 4.9。Aggregate 见 4.10、4.10.1。Merge 见 4.11、4.11.1。变量属性见 4.12–4.12.2|
 |5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|无项目可独立建网格，空间连接可以在窗口里直接加数据。Shape 见 5.1、5.2–5.2.2。Spatial Join 见 5.3、5.3.1。Dissolve 见 5.4、5.4.1|
 |6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录。距离与核权重见 6.1。矩阵运算见 6.2。依赖窗口见 6.3。连接度直方图见 6.4，独立连接视图见 6.5，图形样式见 6.6，地图工具栏见 6.7，直方图状态栏和图片见 6.8，保存邻居数与选区见 6.9|
-|7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图的显示精度与文本分组见 7.1、7.2，其他分面操作见第 18 项。独立地图分类描边与图例复制见 7.3，经典自然断点与精确 Jenks 见 7.4，主地图分类描边见 7.5|
+|7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图的显示精度与文本分组见 7.1、7.2，其他分面操作见第 18 项。独立地图分类描边与图例复制见 7.3，经典自然断点与精确 Jenks 见 7.4，主地图分类描边见 7.5，率图自然断点和默认值见 7.6|
 |8|Cartogram|操作，Oaxaca 选大小和颜色，ChicagoCCA 切换边界、框选和反选|Ceará 184 个圆、自定义分类、追加迭代、写表、状态栏和 PNG。ChicagoCCA 验证圆周命中与 77 行写表|选择与边界详见 8.1，追加两万次及停止见 8.2|
 |9|Map Movie|操作，独立 Animation 控制窗，先选一个变量|两端核对排序、播放、暂停、重置、阈值、选区与项目恢复，见 [Animation](#animation)|时间组和实际速度曲线见 9.1|
 |10|Category Editor|操作，区分主菜单新建、图上新建和编辑已有方案|变量、标题、断点、改名、取消删除、预览写表及 Guerry 重开。时间组和断点精度见 10.1|旧版取消命名后会保留禁用的编辑器，Next 关闭新建流程|
@@ -1271,6 +1271,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 旧版 Chicago TOT_POP 五类图，右键第三档选 Outline Color for Category，颜色盘默认 RGB 190/114/30，改蓝后仅该档的轮廓与色块边框改变。对照[教材图 4.7](https://lanselin.github.io/introbook_vol1/pics/pics04/04_07_nat_breaks.png)。主地图沿用独立地图中英文 Category Outline 和 Use default outline，并保留整体默认色、隐藏轮廓、仅绘制外界线。
 - Rust 验证原始类别索引，Native Metal 和 WebGPU 在指定描边时附加逐条颜色，选区刷新不重传。图例、图片预览与导出按分类匹配。geoda_map_legend 接受 categoryOutlines 列表，空字符串跟随默认，空列表重置，geoda_map_state 回读。
 - Rust 同填色和反向图例测试，32 条 zika_d 记录准确匹配，非法颜色和长度不修改已有状态。visit351 桌面和浏览器通过，Chicago 2000_ASIAN 五类的第三档 15 条，保存重开后检查两端图片预览 SVG，正好 15 条路径和 1 个图例色块为蓝色描边，Web 另测右键编辑与继承。实测范围为面图层，点符号未做像素比对。证据 runs/phase351。
+
+### 7.6　Rates-Calculated Map 的原始率和自然断点 · 阶段 352
+
+- 对照旧版 Map → Rates-Calculated Map → Raw Rate 及[卷一图 6.3](https://lanselin.github.io/introbook_vol1/pics/pics05/05_03_ratemap.png)的两列变量、前七项分类顺序与四类默认值，保留附加的唯一值与旧分位数。Chicago UND5 / TOT_POP 选四类自然断点，旧版显示 0.046、0.066、0.130，8/28/40/1。画布右键 Save Rates 默认 R_RAW_RT，Close 取消。
+- Rust 复用 7.4 的算法。率图设置、右键、保存框补中文。新建 geoda_view_open 的 rate、eb、spatialrate、spatialeb 默认倍数从 1000 改为 1、类别从 5 改为 4，与手动操作一致。依赖原接口默认值的脚本可传 rateScale=1000、classes=5。classification=geojenks 支持 naturalBreaks，未记录算法的历史窗口保留精确算法。risk 固定分级不变。
+- Rust Chicago 对照及 visit352 通过，桌面中文与 Web 英文实测改变分类、右键打开保存框、关闭、API 重算、同项目两种算法保存重开。经典 8/28/40/1，精确 11/33/32/1，77 个原始率均不变。桌面重开后等待项目加载完成再读取。证据 runs/phase352。
 
 ## 复核依据
 

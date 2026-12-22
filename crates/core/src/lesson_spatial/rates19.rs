@@ -298,13 +298,17 @@ fn classify(
             .zip(values)
             .map(|(key, v)| Ok((key.clone(), Geometry::Empty, vec![json!(v)]))),
     )?;
-    let theme = Theme::new(
+    let seed =
+        matches!(options.natural_breaks, Some(super::NaturalBreaks::Classic)).then_some(123456789);
+    let theme = Theme::classify_with_seed(
         &table,
-        "rate",
+        ("rate", "rate"),
         "rate",
         "rate",
         options.classification.as_deref().unwrap_or("quantile"),
         options.classes.unwrap_or(4),
+        Vec::new(),
+        seed,
     )?;
     let legend = theme.metadata()["legend"].as_array().unwrap().clone();
     Ok((theme.breaks.clone(), legend, theme.assignments().to_vec()))
@@ -335,6 +339,31 @@ mod tests64 {
         )
         .unwrap()
     }
+    #[test]
+    fn chicago_rate_classic_four_groups() {
+        let ds =
+            Dataset::from_geojson(include_bytes!("../../../../assets/demo/ChicagoCCA.geojson"))
+                .unwrap();
+        let fields = ["UND5".to_owned(), "TOT_POP".to_owned()];
+        let mut opts: Options = serde_json::from_value(json!({
+            "classification":"geojenks","naturalBreaks":"classic","classes":4,"scale":1
+        }))
+        .unwrap();
+        let result = rates("rate", &ds, &fields, &opts).unwrap();
+        let counts: Vec<_> = result["map"]["legend"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| row["count"].as_u64().unwrap())
+            .collect();
+        assert_eq!(counts, [8, 28, 40, 1]);
+        opts.natural_breaks = Some(super::super::NaturalBreaks::Exact);
+        let exact = rates("rate", &ds, &fields, &opts).unwrap();
+        assert_eq!(exact["values"], result["values"]);
+        opts.natural_breaks = None;
+        assert_eq!(rates("rate", &ds, &fields, &opts).unwrap(), exact);
+    }
+
     #[test]
     fn tiny_positive_exposure_lends_almost_all_weight_to_prior() {
         let sample = [(0., 1e-12), (1., 1000.), (100., 1000.)];

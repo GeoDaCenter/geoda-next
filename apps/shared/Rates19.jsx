@@ -1,5 +1,7 @@
 import React,{useRef,useState} from 'react';
 import {rateFields,rateTools,rateRows,saveRates} from './rates19.cjs';
+import {usePlotText} from './locale.jsx';
+import {palette} from './palette106.mjs';
 import methods from './category18.json';
 import {RateExtrema} from './WeightLab35.jsx';
 import {RateSteps32} from './RateSteps32.jsx';
@@ -17,19 +19,32 @@ export function rateCases(columns,kind){
   if(kind==='eb'||kind==='spatialeb') available.reverse();
   return available;
 }
-export function RateSettings({cases,kind,classification,change,preset}){
+export function rateAppearance(result,naturalBreaks){
+  if(naturalBreaks!=='classic'||!result?.map||result.map.legend.length<2)return result;
+  const ramp=palette('sequential',result.map.legend.length);
+  return {...result,map:{...result.map,legend:result.map.legend.map((entry,i)=>({...entry,color:ramp[i]}))}};
+}
+
+const classicThemes=['geoquantile','percentile','box15','box30','stddev','geojenks','geoequal','unique'];
+export function RateSettings({cases,kind,classification,change,preset,naturalBreaks,setSolver}){
+  const t=usePlotText();
   return <>
     {cases.length>0 && <div className="abar">
       {cases.map(c=><button type="button" key={c.label} data-rate-case={c.x[0]}
-        onClick={()=>preset(c)}>{c.label}</button>)}
+        onClick={()=>preset(c)}>{t(c.label)}</button>)}
     </div>}
-    {kind==='risk'?<p>Six bands compare observed and expected values. A ratio of 1 matches the overall rate.</p>:
-      <label>Map Themes
+    {kind==='risk'?<p>{t('Six bands compare observed and expected values. A ratio of 1 matches the overall rate.')}</p>:
+      <label>{t('Map Themes')}
         <select data-rate-theme="" value={classification} onChange={e=>change(e.target.value)}>
-          {Object.entries(methods).map(([id,label])=><option key={id} value={id}>{label}</option>)}
-          <option value="quantile">Quantile (legacy)</option>
+          {classicThemes.map(id=><option key={id} value={id}>{t(id==='geojenks'?'Natural Breaks':id==='geoequal'?'Equal Intervals':methods[id])}</option>)}
+          <option value="quantile">{t('Quantile (legacy)')}</option>
         </select>
       </label>}
+    {naturalBreaks&&<label>{t('Natural breaks algorithm')}
+      <select data-rate-solver="" value={naturalBreaks} onChange={e=>setSolver(e.target.value)}>
+        <option value="classic">{t('Classic GeoDa')}</option>
+        <option value="exact">{t('Exact Jenks')}</option>
+      </select></label>}
   </>;
 }
 
@@ -85,6 +100,7 @@ function CompareRates({data,kind,fields,result,onSelect,selected,mode}){
   </details>;
 }
 export function RateResult({legend,referenceRate,setReferenceRate,data,kind,fields,result,run,children,switchRate,rawOptions,weightNames,...selection}){
+  const t=usePlotText();
   const [name,setName]=useState(rateFields[kind]);
   const [categories,setCategories]=useState(false);
   const [className,setClassName]=useState(rateFields[kind]+'_CAT');
@@ -111,7 +127,7 @@ export function RateResult({legend,referenceRate,setReferenceRate,data,kind,fiel
     try {
       const answer=await run(comparisonSpec124(source,kind,fields,rawOptions));
       if(answer.values.length!==data.keys.length)throw Error('Row count changed');
-      setRaw(answer);setReferenceRate(source);
+      setRaw(rateAppearance(answer,rawOptions.naturalBreaks));setReferenceRate(source);
     }catch(e){setReferenceRate('');setMessage(e.message)}
     finally{setBusy(false)}
   }
@@ -148,24 +164,24 @@ export function RateResult({legend,referenceRate,setReferenceRate,data,kind,fiel
   return <>
     <style>{pairStyle64}</style>
     <div className="abar">
-    <strong style={{marginRight:'auto'}} data-rate-title="">{rateTools[kind]} {fields[0]} over {fields[1]}{result.weightsName && ' · '+result.weightsName}</strong>
+    <strong style={{marginRight:'auto'}} data-rate-title="">{t(rateTools[kind])} {fields[0]} {t('over')} {fields[1]}{result.weightsName && ' · '+result.weightsName}</strong>
       {local&&<PairControls124 {...{weightNames,kind,source,choose,busy}} current={result.weightsName}
         reset={togglePair} compare={!!raw}/>}
       {pairable&&<button type="button" data-compare64="" disabled={busy} aria-pressed={!!raw} onClick={togglePair}>
-        {raw?'End Comparison':'Compare with Raw Rate'}
+        {t(raw?'End Comparison':'Compare with Raw Rate')}
       </button>}
-      <button type="button" disabled={busy} onClick={()=>saveMode(false)}>Save to Table…</button>
+      <button type="button" disabled={busy} onClick={()=>saveMode(false)}>{t('Save to Table…')}</button>
       <dialog ref={dialog} aria-labelledby="rate-dialog-title" className="rate-save"
         onCancel={e=>{if(busy)e.preventDefault()}} onKeyDown={e=>{
           e.stopPropagation();
           if(e.key==='Enter'&&e.target.tagName==='INPUT'&&e.target.type!=='checkbox'){e.preventDefault();save();}
         }} onClose={()=>setMessage('')}>
-        <strong id="rate-dialog-title">{categories?'Save Categories':'Save Rates'} · {fields[0]} over {fields[1]}</strong>
-        <label>Variable Name</label>
+        <strong id="rate-dialog-title">{t(categories?'Save Categories':'Save Rates')} · {fields[0]} {t('over')} {fields[1]}</strong>
+        <label>{t('Variable Name')}</label>
         <div className="abar">
       <select style={{width:'auto',margin:0}} aria-label="Save map values" disabled={busy} value={categories?'classes':'rates'}
         onChange={e=>saveMode(e.target.value==='classes')}>
-        <option value="rates">Rate</option><option value="classes">Category (1–{result.groups.length})</option>
+        <option value="rates">{t('Rate')}</option><option value="classes">{t('Category')} (1–{result.groups.length})</option>
       </select>
       <input ref={input} style={{width:120,marginTop:0}} data-rate-field="" aria-label={categories?'New category field':'New rate field'}
         value={categories?className:name} onChange={e=>{(categories?setClassName:setName)(e.target.value);setMessage('')}} disabled={busy}/>
@@ -178,8 +194,8 @@ export function RateResult({legend,referenceRate,setReferenceRate,data,kind,fiel
         {message && <small role="alert">{message}</small>}
         <div className="abar" style={{justifyContent:'flex-end'}}>
       <button data-save-rates="" type="button" disabled={!(categories?className:name).trim()||busy||(saveBoth&&!(categories?otherClass:rawName).trim())} onClick={save}>
-        {busy?'Saving…':categories?'Save Categories':'Save Rates'}</button>
-          <button type="button" disabled={busy} onClick={()=>dialog.current.close()}>Close</button>
+        {t(busy?'Saving…':categories?'Save Categories':'Save Rates')}</button>
+          <button type="button" disabled={busy} onClick={()=>dialog.current.close()}>{t('Close')}</button>
         </div>
       </dialog>
       {message&&!dialog.current?.open&&<small role="alert">{message}</small>}
@@ -197,17 +213,17 @@ export function RateResult({legend,referenceRate,setReferenceRate,data,kind,fiel
         onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setAt(null)}}
         onKeyDown={e=>{if(e.key==='Escape')setAt(null)}}>
         <button role="menuitem" type="button" autoFocus data-rate-context=""
-          onClick={()=>saveMode(false)}>Save Rates…</button>
-        <button role="menuitem" type="button" onClick={()=>saveMode(true)}>Save Categories…</button>
-        <strong style={{padding:'4px 6px'}}>Rates</strong>
+          onClick={()=>saveMode(false)}>{t('Save Rates…')}</button>
+        <button role="menuitem" type="button" onClick={()=>saveMode(true)}>{t('Save Categories…')}</button>
+        <strong style={{padding:'4px 6px'}}>{t('Rates')}</strong>
         {Object.entries(rateTools).map(([id,label])=><button key={id} role="menuitemradio"
           type="button" data-rate-method={id} aria-checked={kind===id}
-          onClick={()=>{setAt(null);if(kind!==id)switchRate(id)}}>{label}</button>)}
+          onClick={()=>{setAt(null);if(kind!==id)switchRate(id)}}>{t(label)}</button>)}
       </div>}
     </div>
     <p data-rate-reference={reference}>
       {fields[0]} · {events.toLocaleString('en-US')}　/　{fields[1]} · {population.toLocaleString('en-US')}
-      {'　'}Reference rate · {fmt(reference)}
+      {'　'}{t('Reference rate')} · {fmt(reference)}
     </p>
     <CompareRates {...{kind,data,fields,result,...selection}}/>
     <RateSteps32 {...{kind,data,fields,result,...selection}}/>
