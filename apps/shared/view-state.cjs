@@ -216,7 +216,8 @@ const lisaDefaults={
   significanceColors:['#eeeeee','#59ff59','#00bf00','#007800','#005000','#003600','#002600']
 };
 const multiDefaults={...lisaDefaults,clusterColors:['#eeeeee','#32699c','#68afcd']};
-function lisaStyle(kind){return kind==='gearyMulti'?multiDefaults:lisaDefaults}
+const uniDefaults={...lisaDefaults,significance:false};
+function lisaStyle(kind){return kind==='lisa26'?uniDefaults:kind==='gearyMulti'?multiDefaults:lisaDefaults}
 const matchDefaults={neighborCount:6,metric:'euclidean',epsg:4326,distance:'euclidean',matchTransform:'standardize',
   threshold:.001,matchPanel:'cardinality',matchPermutations:0,bonferroni:false,seed:lisaDefaults.seed,ranges:lisaDefaults.ranges};
 function validGeography({neighborCount,metric,epsg}){

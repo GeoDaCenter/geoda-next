@@ -10,10 +10,11 @@ export function registerLisaMap(id,type,panel){
   panels.set(k,panel);
   return ()=>{if(panels.get(k)===panel)panels.delete(k)};
 }
-export function lisaTitle(type,result,override){
+export function lisaTitle(type,result,override,t=s=>s){
   const weights=result.name==='@rook'?'Rook':result.name||'Queen';
   const bi=result.kind==='localBi';
   const fields=bi?result.fields[0]+' × lag('+result.fields[1]+')':result.fields.join(', ');
+  if(result.kind==='lisa26')return t(type==='cluster'?'LISA Cluster Map':'LISA Significance Map')+' · '+fields+' · '+(override||weights);
   return (bi?'BiLISA ':result.kind==='gearyMulti'?'Multivariate Local Geary ':'LISA ')+(type==='cluster'?'Cluster':'Significance')+' Map · '+fields+' · '+(override||weights);
 }
 export function mapStatus(panel){

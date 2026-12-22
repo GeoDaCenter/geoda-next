@@ -28,6 +28,7 @@ async function sensitivity58(step,arg){
   }
   if(step==='infer'){
     await set('#lisa26-variable','p_PHA10');
+    await click('#lisa26-next');
     await set('#lisa26-permutations',arg);
     await click('#lisa26-run');
     await click('#sensitivity58');

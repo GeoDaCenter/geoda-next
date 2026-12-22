@@ -37,6 +37,7 @@ async function exercise128(step){
   if(step==='local'){
     await set('#lisa26-variable','INCPERCAP');
     await set('#lisa26-weights','');
+    await click('#lisa26-next');
     await set('#lisa26-permutations','999');
     await click('#lisa26-run');
     await wait(()=>stats()?.permutations===999);

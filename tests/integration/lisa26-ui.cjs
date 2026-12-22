@@ -33,6 +33,7 @@ async function exerciseLisa26(step){
   if(step==='base'){
     await set('#lisa26-variable','p_PHA10');
     await set('#lisa26-weights','');
+    await click('#lisa26-next');
     await set('#lisa26-permutations','999');
     await click('#lisa26-run');
     await wait(()=>stats()?.permutations===999&&q('[data-lisa-cluster="1"]'));

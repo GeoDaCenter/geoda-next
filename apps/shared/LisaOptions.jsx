@@ -1,11 +1,13 @@
 import React,{useLayoutEffect,useRef} from 'react';
 
+import {usePlotText} from './locale.jsx';
 export const shapes=[['rectangle','Rectangle'],['circle','Circle'],['line','Line']];
 export function ShapeOptions({shape,setShape}){
+  const t=usePlotText();
   return <>
     {shapes.map(([key,label])=><button key={key} data-lisa-shape={key} aria-pressed={key===shape}
-      onClick={()=>setShape(key)}>{label}</button>)}
-    <small className="aside">Drag to select or move · Shift to add · Esc to clear</small>
+      onClick={()=>setShape(key)}>{t(label)}</button>)}
+    <small className="aside">{t('Drag to select or move · Shift to add · Esc to clear')}</small>
   </>;
 }
 

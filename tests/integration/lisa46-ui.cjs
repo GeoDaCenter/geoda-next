@@ -30,6 +30,7 @@ async function compare46(step,value){
   }
   if(step==='rank'){
     await set('#lisa26-variable','p_PHA10');
+    await click('#lisa26-next');
     await set('#lisa26-permutations',99999);
     await click('#lisa26-run');
     await wait(()=>+q('[data-lisa-cluster="1"]')?.dataset.n===42);

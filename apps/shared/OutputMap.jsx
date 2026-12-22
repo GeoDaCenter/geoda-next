@@ -6,13 +6,15 @@ import {WindowFrame} from './WindowFrame.jsx';
 import {style} from './Explore.jsx';
 import {Panel as StatPanel,css as statCss} from './StatMap19.jsx';
 import {MatchMap,css as matchCss} from './Neighbor28.jsx';
-import {Panel,PairMap,css as lisaCss} from './Lisa26.jsx';
+import {usePlotText} from './locale.jsx';
+import {Scatter,Panel,PairMap,css as lisaCss} from './Lisa26.jsx';
 import {registerLisaMap,exportLisaMap,lisaTitle} from './lisa-image.mjs';
 import {LisaMenu,menuStyle,useLisaMenu,ShapeOptions} from './LisaOptions.jsx';
 
 export function OutputMap({model:m,owner,epoch,selected,onSelect,onPreview,onCancel,mapReady}){
+  const t=usePlotText();
   const links={onSelect,onPreview,onCancel};
-  const {menu,setMenu,dismiss,openMapMenu,trigger}=useLisaMenu();
+  const {menu,setMenu,dismiss,openMapMenu,trigger}=useLisaMenu(false,undefined,undefined,t);
   const controls=React.useRef(null);
   const [shape,setShape]=useState(m.shape??'rectangle');
   const [status,setStatus]=useState(m.status??true);
@@ -24,6 +26,10 @@ export function OutputMap({model:m,owner,epoch,selected,onSelect,onPreview,onCan
     if(m.renderer==='lisa'&&m.paired)return registerLisaMap(id,m.type,panel);
   });
   useLayoutEffect(()=>{mapReady?.()},[owner,m]);
+  if(m.renderer==='localScatter')return <section className="xp-root lisa-root" data-linked-scatter="">
+    <style>{style+lisaCss}</style>
+    <Scatter {...m} selected={selected} {...links}/>
+  </section>;
   if(m.renderer==='rate'){
     const active=new Set(selected);
     return <WindowFrame heading={m.title} count={selected.length} className="atool"
@@ -54,7 +60,7 @@ export function OutputMap({model:m,owner,epoch,selected,onSelect,onPreview,onCan
   const display=m.colors?{...m,controls,id,epoch,status,setStatus,colors,changeColors,warn}:null;
   if(display)panel.view={...m.view,legends:{...m.view.legends,
     [m.type]:m.view.legends[m.type].map(row=>row.i<0?row:{...row,color:colors[m.type][row.i]})}};
-  const title=display?lisaTitle(m.type,m.result,m.weightsLabel):m.title;
+  const title=display?lisaTitle(m.type,m.result,m.weightsLabel,t):m.title;
   function image(action){
     if(display)return controls.current.save(action);
     exportLisaMap(panel,m.type,action,epoch).catch(e=>warn(e.message));
@@ -68,13 +74,13 @@ export function OutputMap({model:m,owner,epoch,selected,onSelect,onPreview,onCan
         <button data-back="" data-submenu="main" onClick={()=>setMenu({...menu,page:'main'})}>‹　Selection Shape</button>
         <ShapeOptions {...{shape,setShape}}/>
       </>:<>
-        <button data-submenu="shape" onClick={()=>setMenu({...menu,page:'shape'})}>Selection Shape</button>
-        {display&&<button onClick={()=>controls.current.colors()}>Color…</button>}
-        {(m.paired||display)&&<label><input type="checkbox" checked={status} onChange={e=>setStatus(e.target.checked)}/>Show Status Bar</label>}
+        <button data-submenu="shape" onClick={()=>setMenu({...menu,page:'shape'})}>{t('Selection Shape')}</button>
+        {display&&<button onClick={()=>controls.current.colors()}>{t('Color…')}</button>}
+        {(m.paired||display)&&<label><input type="checkbox" checked={status} onChange={e=>setStatus(e.target.checked)}/>{t('Show Status Bar')}</label>}
         {(m.paired||display)&&<>
           <hr/>
-          <button onClick={()=>image('copy')}>Copy Image to Clipboard</button>
-          <button onClick={()=>image('save')}>Save Image As…</button>
+          <button onClick={()=>image('copy')}>{t('Copy Image to Clipboard')}</button>
+          <button onClick={()=>image('save')}>{t('Save Image As…')}</button>
         </>}
       </>}
     </LisaMenu>
@@ -83,9 +89,9 @@ export function OutputMap({model:m,owner,epoch,selected,onSelect,onPreview,onCan
       {m.paired?<PairMap type={m.type} panel={panel}/>:<Panel {...panel} display={display}/>}
     </div>
     {status&&(m.paired||display)&&<div className="lisa-summary" role="status">
-      <b>{m.view.cores.length} of {m.result.inference.tested} significant</b>
-      <span>p ≤ {Number(m.view.cutoff.toPrecision(6))} · {m.result.permutations} permutations</span>
-      <span>{selected.length} selected</span>
+      <b>{m.view.cores.length} {t('of')} {m.result.inference.tested} {t('significant')}</b>
+      <span>p ≤ {Number(m.view.cutoff.toPrecision(6))} · {m.result.permutations} {t('permutations')}</span>
+      <span>{selected.length} {t('selected')}</span>
     </div>}
   </div>;
 }

@@ -30,6 +30,7 @@ async function inspect86(action,key){
   }
   if(action==='open'){
     await set('#lisa26-variable','p_PHA10');
+    await click('#lisa26-next');
     await set('#lisa26-permutations',99999);
     await click('#lisa26-run');
     await click('#box86');

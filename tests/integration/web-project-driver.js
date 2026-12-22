@@ -13,7 +13,8 @@ async function run(){
     async call(name,args){
       const reply=await registry.get(name).execute(args);
       if(reply.isError)throw Error(reply.content[0].text);
-      return reply.structuredContent;
+      const image=reply.content.find(c=>c.type==='image'&&c.mimeType==='image/png');
+      return image?{...reply.structuredContent,base64:image.data}:reply.structuredContent;
     },
     async save(wait){
       const create=URL.createObjectURL,click=HTMLAnchorElement.prototype.click;

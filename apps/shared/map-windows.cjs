@@ -8,7 +8,7 @@ const slots={
 };
 const local=require('./lisa26.json');
 function permitted(kind,role){
-  return (local.includes(kind)&&kind!=='neighborMatch'?['paired','significance','box','continuous']:slots[kind]||[]).includes(role);
+  return (local.includes(kind)&&kind!=='neighborMatch'?['paired','significance','box','continuous','localScatter']:slots[kind]||[]).includes(role);
 }
 function placements(kind,input){
   const out={};
@@ -29,14 +29,14 @@ function position(area,rect,role){
   const rest=Math.max(370,Math.floor((width-first)/(cols-1))-gap);
   const x=Math.round((area.width-width)/2),y=Math.max(0,Math.min(rect.y,area.height-540));
   const height=Math.min(Math.max(540,Math.round(rect.height)),area.height-y);
-  const offset=role==='attribute'?1:0;
+  const offset=role==='attribute'||role==='localScatter'?1:0;
   const shift=offset&&cols===2?32:0;
   return {source:{x,y,width:first,height},map:{
     x:Math.min(area.width-rest,x+first+gap+offset*(cols===3?rest+gap:0))-shift,
     y:y+shift,width:rest,height:height-shift}};
 }
 function validModel(kind,role,model,n){
-  const renderer=role==='referenceRate'?'rate':kind==='neighborMatch'?'neighbor':local.includes(kind)?'lisa':'stat';
+  const renderer=role==='localScatter'?'localScatter':role==='referenceRate'?'rate':kind==='neighborMatch'?'neighbor':local.includes(kind)?'lisa':'stat';
   return permitted(kind,role)&&(!model||(model.renderer===renderer&&
     typeof model.title==='string'&&Array.isArray(model.keys)&&model.keys.length===n));
 }

@@ -55,7 +55,7 @@ async function lisaExercise(h,invoke){
   await h.load('Oaxaca',570);
   const {epoch}=await invoke('geoda_workspace_state',{});
   const call=(op,args)=>invoke('geoda_'+op,{epoch,...args});
-  const {view}=await call('view_open',{kind:'lisa26',fields:['p_PHA10']});
+  const {view}=await call('view_open',{kind:'lisa26',fields:['p_PHA10'],significance:true});
   const {id,summary}=view;
   check(summary.counts.join()==='454,40,48,12,16'&&summary.cuts.join()==='454,72,35,9','Figure 16.2 '+JSON.stringify(summary));
   if(h.attached)await h.attached('lisa26');
