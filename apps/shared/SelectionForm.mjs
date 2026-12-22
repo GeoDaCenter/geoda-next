@@ -28,3 +28,18 @@ export function saveRequest(kind, slots, label, yes, no) {
   if (selected === null && unselected === null) throw Error('Enter at least one value.');
   return { op: 'indicator', slots, field: name, selected, unselected };
 }
+
+// Selection Tool and both model-tool transports share this edit builder.
+// Omitted groups preserve old values. An explicitly blank string writes null.
+export function selectionEdit({revision,field,selected,unselected,confirm,kind,before,digits}) {
+  const group=text=>({write:text!==undefined,value:text===undefined?null:numberOrNull(text)});
+  const yes=group(selected),no=group(unselected);
+  if(!yes.write&&!no.write)throw Error('Choose a group with at least one record to update.');
+  if(confirm!==undefined){
+    if(!field||field!==confirm||kind||before||digits!=null)throw Error('Review the target and confirm the update.');
+    return {action:'assign',base:revision,field,confirm,selected:yes,unselected:no};
+  }
+  if(yes.value==null&&no.value==null)throw Error('Enter at least one value.');
+  return {action:'add',name:field,position:before?{before}:'first',format:{kind:kind??'integer',digits},
+    initial:{base:revision,selected:yes.value,unselected:no.value}};
+}

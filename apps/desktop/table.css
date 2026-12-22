@@ -443,6 +443,13 @@ main:has(> .selection-dialog) { position: relative; }
 .selection-tabs button[aria-pressed=true] { color: #00635e; border-color: currentColor; background: #e1f3ed; }
 .selection-dialog form { overflow: auto; padding: 10px 14px; min-height: 0; }
 .selection-dialog fieldset { display: grid; align-items: center; min-width: 0; gap: 10px; border: 0; margin: 0; padding: 0; }
+.selection-dialog fieldset { grid-template-columns: minmax(0,1fr); }
+.selection-period { display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px; }
+.selection-dialog .selection-assign { border-top:1px solid #859cb866;padding-top:10px; }
+.selection-dialog #selection-add[aria-pressed=true] { outline:1px solid currentColor; }
+@container (max-width:360px) {
+  .selection-dialog :is(.selection-period,.selection-buttons) { grid-template-columns:minmax(0,1fr); }
+}
 .selection-dialog label { min-width: 0; display: flex; align-items: center; gap: 5px; white-space: nowrap; }
 .selection-dialog :is(input[type=text],select) {
   font: 12px system-ui;

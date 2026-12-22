@@ -201,8 +201,10 @@ impl Table {
     ) -> Result<(crate::theme::Theme, crate::Plot), String> {
         let data =
             Arc::get_mut(&mut self.dataset).ok_or("Wait for the current analysis to finish")?;
-        if let crate::dataset::variable17::Edit::Assign { base, .. } = &edit {
-            if *base != self.store.revision().to_string() {
+        use crate::dataset::variable17::{Edit, Initial};
+        if let Edit::Assign { base, .. }
+        | Edit::Add { initial: Initial::Indicator { base, .. }, .. } = &edit {
+            if self.store.is_active() || *base != self.store.revision().to_string() {
                 return Err("Selection changed. Review the current counts and retry.".into());
             }
         }

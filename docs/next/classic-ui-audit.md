@@ -13,7 +13,7 @@
 |1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage 及独立项目，核对全部行键|见 3.1、3.2、3.3、3.4。保留原数据，未实现就地覆盖和追加远程表|
-|4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1|
+|4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2|
 |5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|独立工具仍挂在 Table，空间连接可以在窗口里直接加数据|
 |6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录|
 |7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图仍需逐项核对|
@@ -49,7 +49,7 @@
 |Sample Data|缩略图，单击 Ceará Zika 打开地图|单击加载，可搜索和按教材卷筛选。Textbook 为扩展页|
 |隐藏右栏|旧版有不再显示选项|Next 单独记住隐藏 Recent 和 Sample Data 的选择|
 |首次打开空间数据|示例只出现一张地图，Table 不自动出现|普通启动显示空工具栏。空间数据打开一张地图。纯表格数据直接打开 Table。显式演示入口保留联动示例|
-|Table → Selection Tool|实看 New / From / Append、区间、未定义值、邻居、反选|两端已核对各模式、缺失值、邻居与状态保护，见 4.1。赋值和时间控件另核|
+|Table → Selection Tool|实看 New / From / Append、区间、未定义值、邻居、反选|两端已核对各模式、缺失值、邻居与状态保护，赋值和时间控件见 4.1、4.2|
 |Table → Calculator|实看 Special、Univariate、Bivariate、Spatial Lag、Rates、Date/Time|六页的可用字段、默认值、缺失值处理和提交结果待逐页核对|
 
 ## 第三轮 Tools、Weights Manager、Maps and Rates
@@ -536,6 +536,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - [卷一 §2.5.1 图 2.24](https://lanselin.github.io/introbook_vol1/queries.html#selectiontool)。旧版在临时 projected 表实点 Table → Selection Tool，空变量、0 和 1、默认 New，选 count 后分别输入 10 和 11，切换 Append、From、Undefined、Invert、Clear。换变量不替换端点。无权重时旧版邻居按钮无可见反馈，Next 禁用并显示原因。
 - 两端表格右键、工具按钮与 geoda_selection_tool 共用 Rust 按源行单次更新，核对 epoch 和 revision。From 在空集时从全表开始，Undefined 总是替换。保留额外的最近条件、实际范围提示和选中移至顶部。赋值暂在单独页签。
 - runs/phase214，Electron 中文 / Chromium 英文。Ceará 184 行，acu_mic_4q 区间 [0,1] 得 93，追加 2 得 111，交集 18，缺失 65，反选 119，清空后 From 得 18。两端工具逐键比对源表，46 对应单行，加 KNN 3 后 4 行。拒绝旧版本、文本列、错序上下界、无权重扩展及 Clear 夹带字段，选区版本不变。
+
+### 4.2　Assign Values / Save Selection · 阶段 215
+
+- [卷一图 2.24](https://lanselin.github.io/introbook_vol1/queries.html#selectiontool)。旧版临时 projected 表选 count=11。Add Variable 默认 SELECT、integer、首列之前。实建 Mark215 后自动选中，Apply 写 1/0，取消 Unselected 并清空 Selected 后再次 Apply，均出现 Success 提示并返回面板。
+- Next 在选择面板下方显示赋值区，另保留保存选区直达页。来源、目标可分别选时期。新增仅列出能用于赋值的整数、实数，名称、插入位置及实数小数位内联设置。移除内置键和几何列，避免窄窗口横向溢出。与旧版差异是新建与写值作为一次 Rust 编辑，成功后回到表格。覆盖旧值需确认，geoda_selection_save 同样需回传列名和版本号。空字符串置缺失，省略保留。
+- runs/phase215 两端通过。Ceará 的 Q2 区间 [0,1] 得 161/184 行。UI 新建整型 Mark215，工具只清空选中组、保留另 23 行，再插入实数 1.25/-2。用该选区改写 Q1，逐行核实 Q2 不变。重复名、确认错误、过期版本、小数写入整型均未改变项目。
 
 ## 复核依据
 

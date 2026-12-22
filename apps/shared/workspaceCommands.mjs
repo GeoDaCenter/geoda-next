@@ -20,6 +20,7 @@ import {calculatorSpec,rateLegend,saveRates} from './rates19.cjs';
 import {cartStyle,automaticCartogram} from './cartogram.cjs';
 import {schemes,coLegend} from './colocation.cjs';
 import {cutoffFrame} from './statmaps19.mjs';
+import {selectionEdit} from './SelectionForm.mjs';
 import {groupOf,periodDelay,playbackStep} from './time20.mjs';
 
 const bool={type:'boolean'};
@@ -231,6 +232,8 @@ export const workspaceTools=[
     {epoch,id,category:integer(0,1000),offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
   tool('weights','Preview or create Queen, Rook or k-nearest-neighbor weights using source keys or a unique idField. Create and activate set active weights. Inspect named or active weights by matrix ID (key), or page neighbor counts and isolates. For key, returns up to 1000 neighbor IDs.',
     {epoch,action:choice('preview','inspect','create','activate'),name:string(128),kind:choice('queen','rook','knn'),idField:string(),order:integer(1,10),includeLower:bool,k:integer(1,999),metric:choice('km','mi','euclidean'),key:string(),isolates:bool,offset:integer(0,2147483647),limit:integer(1,100)},['epoch','action']),
+  tool('selection_save','Write the current selection as a new integer or real field, default integer before the first column. To change an existing numeric field, repeat its physical name in confirm and omit format and position. Supply selected and/or unselected as number strings. Blank writes missing. An omitted group keeps old values or starts missing. Use a physical column from time.groups for a specific period.',
+    {epoch,revision:string(24),field:string(128),selected:string(64,0),unselected:string(64,0),confirm:string(128),kind:choice('integer','number'),digits:integer(0,15),before:string()},['epoch','revision','field']),
   tool('selection_tool','Apply a single Selection Tool edit using the current revision. For new, sub (intersect, or start from all if empty) and append, give field, min and max inclusive. Missing replaces the selection using only field. Neighbors expands one order using optional weights name. Clear and invert take no options. Returns counts and up to 200 selected keys.',
     {epoch,revision:string(24),mode:choice('new','sub','append','missing','invert','clear','neighbors'),field:string(),min:{type:'number'},max:{type:'number'},weights:string(128)},
     ['epoch','revision','mode']),
@@ -733,6 +736,16 @@ export async function workspaceCommand(name,args,host){
     const next=await host.edit(epoch,{keys,fields});
     if(!next||next===epoch)throw Error('No table change confirmed');
     return {epoch:next,field,rows:keys.length};
+  }
+  if(name==='geoda_selection_save'){
+    const variable=selectionEdit(args);
+    const next=await host.edit(epoch,{variable});
+    if(!next||next===epoch)throw Error('No table change confirmed');
+    const {columns,revision,selectedCount,rowCount}=await query({},next);
+    const index=columns.indexOf(args.field);
+    if(index<0)throw Error('Field unavailable after edit');
+    const written=(args.selected===undefined?0:selectedCount)+(args.unselected===undefined?0:rowCount-selectedCount);
+    return {epoch:next,field:args.field,index,revision,selectedCount,written};
   }
   if(name==='geoda_selection_tool'){
     const {epoch,revision:base,...options}=args;

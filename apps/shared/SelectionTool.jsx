@@ -1,8 +1,10 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {usePlotText} from './locale.jsx';
-import { numberOrNull, rangeRequest, saveRequest } from './SelectionForm.mjs';
-import { variableTools } from './Variable17.mjs';
+import {variables as sourceFields} from './Merge17.mjs';
+import {groupedFields,groupOf} from './time20.mjs';
+import { selectionEdit, rangeRequest, saveRequest } from './SelectionForm.mjs';
+import { variableTools, validateVariable } from './Variable17.mjs';
 import { toolPreview } from './DataTools.mjs';
 
 import tableMenu from './tableMenu.json';
@@ -21,6 +23,26 @@ const modes = {
 };
 const format = n => n.toLocaleString('en-US');
 
+function FieldPeriod({variables,time,value,change,target=false}){
+  const t=usePlotText();
+  const group=groupOf(time,value);
+  const options=groupedFields(variables,time);
+  const id=target?'selection-target':'selection-variable';
+  return <div className="selection-period">
+    <label>{t(target?'Target Variable':'Selection Variable')}
+      <select id={id} value={group?group.fields[time.index]:value} onChange={e=>change(e.target.value)}>
+        <option value="">{t('Choose a variable')}</option>
+        {options.map(([field])=><option key={field} value={field}>{groupOf(time,field)?.name||field}</option>)}
+      </select>
+    </label>
+    <label>{t('Time')}
+      <select id={id+'-time'} disabled={!group} value={group?value:''} onChange={e=>change(e.target.value)}>
+        {group?group.fields.map((f,i)=><option key={f} value={f}>{time.labels[i]}</option>):<option value=""/>}
+      </select>
+    </label>
+  </div>;
+}
+
 function SelectionDialog({stats, client, close, initial, tableAction}) {
   const t=usePlotText();
   const [recent,remember]=useState([]);
@@ -32,7 +54,13 @@ function SelectionDialog({stats, client, close, initial, tableAction}) {
   const [low, setLow] = useState('0');
   const [high, setHigh] = useState('1');
   const [mode, setMode] = useState('new');
-  const [field, setField] = useState('SELECTED');
+  const time=stats.time??stats.theme?.time;
+  const [fields,setFields]=useState([]);
+  const [adding,setAdding]=useState(initial==='indicator');
+  const [field, setField] = useState('SELECT');
+  const [kind,setKind]=useState('integer');
+  const [digits,setDigits]=useState('');
+  const [before,setBefore]=useState('');
   const [target,setTarget] = useState('');
   const [writeYes,setWriteYes] = useState(true);
   const [writeNo,setWriteNo] = useState(true);
@@ -75,8 +103,9 @@ function SelectionDialog({stats, client, close, initial, tableAction}) {
   async function load() {
     const {tables} = await request({op:'catalog'});
     if (!alive.current) return;
-    const fields = tables.find(t=>t.name==='geoda').columns.filter(c=>c.numeric).map(c=>c.name);
-    setVariables(fields);
+    const columns=sourceFields(tables.find(t=>t.name==='geoda'));
+    setFields(columns.map(c=>c.name));
+    setVariables(columns.filter(c=>c.numeric).map(c=>c.name));
     setLoaded(true);
   }
   useLayoutEffect(() => {
@@ -139,15 +168,20 @@ function SelectionDialog({stats, client, close, initial, tableAction}) {
   function save() {
     if (!ready) return;
     run(async () => {
-      if(panel==='indicator' && target) {
-        if(!confirmed || !affected) throw Error('Review the target and confirm the update.');
-        const group = (write,text)=>({write,value:write?numberOrNull(text):null});
+      if(panel!=='subset'){
+        if(!adding&&(!confirmed||!affected||!target))throw Error('Review the target and confirm the update.');
+        if(adding){
+          const error=validateVariable(field,fields);
+          if(error)throw Error(error);
+        }
+        const variable=selectionEdit({revision:String(rev),field:adding?field:target,
+          selected:writeYes?yes:undefined,unselected:writeNo?no:undefined,
+          ...adding?{kind,before,digits:kind==='number'&&digits!==''?Number(digits):undefined}:{confirm:target}});
         valid();
-        await client.apply({epoch,variable:{action:'assign',field:target,confirm:target,base:String(rev),
-          selected:group(writeYes,yes),unselected:group(writeNo,no)}});
+        await client.apply({epoch,variable});
         return;
       }
-      const params = saveRequest(panel,Array.from(selectedSlots),panel === 'subset' ? name : field,yes,no);
+      const params = saveRequest(panel,Array.from(selectedSlots),name);
       const result = await request(params);
       valid();
       await client.apply({epoch,...toolPreview(result,rows).apply});
@@ -155,7 +189,8 @@ function SelectionDialog({stats, client, close, initial, tableAction}) {
   }
   function submit(e) {
     e.preventDefault();
-    if (panel === 'tool') select(mode);
+    if (panel === 'tool'&&column) select(mode);
+    else if(panel==='tool')return;
     else save();
   }
   return (
@@ -164,22 +199,27 @@ function SelectionDialog({stats, client, close, initial, tableAction}) {
       onKeyDown={e=>{if (e.key === 'Escape' && !busy) close();}}>
       <div className="selection-title">
         <h1 id="selection-title">{t('Selection Tool')}</h1>
-        <span role="status">{busy ? t('Working…') : format(selected)+' / '+format(rows)+' '+t('selected')}</span>
+        <span role="status">{busy ? t('Working…') : format(selected)+' '+t('of')+' '+format(rows)+' '+t('selected')}</span>
         <button id="selection-close" disabled={busy} onClick={close}>{t('Close')}</button>
       </div>
       <div className="selection-tabs">
         {['tool','indicator','subset'].map(key=>(
           <button key={key} id={'selection-tab-'+key} aria-pressed={panel===key} disabled={busy}
-            onClick={()=>{setError('');setPanel(key);}}>
+            onClick={()=>{setError('');setPanel(key);if(key==='indicator'&&!target)setAdding(true);}}>
             {t(key==='tool'?'Selection':actions[key])}
           </button>
         ))}
       </div>
-      <form onSubmit={submit}>
+      <form onSubmit={submit} onKeyDown={e=>{
+        if(e.key==='Enter'&&e.target.matches('input[type=text]')&&!['selection-min','selection-max'].includes(e.target.id)){
+          e.preventDefault();
+          dialog.current.querySelector(panel==='subset'?'#selection-save':'#selection-apply')?.click();
+        }
+      }}>
         {error && <div role="alert">{t(error)}</div>}
         {!busy && !loaded && <button type="button" onClick={()=>run(load)}>{t('Retry')}</button>}
         <fieldset disabled={!ready}>
-          {panel === 'tool' ? (
+          {panel === 'tool' && (
             <>
               <div className="selection-modes">
                 {Object.entries(modes).map(([id,label])=>(
@@ -190,13 +230,7 @@ function SelectionDialog({stats, client, close, initial, tableAction}) {
                   </label>
                 ))}
               </div>
-              <label>
-                {t('Selection Variable')}
-                <select id="selection-variable" value={column} onChange={e=>run(()=>choose(e.target.value))}>
-                  <option value="">{t('Choose a variable')}</option>
-                  {variables.map(v=><option key={v}>{v}</option>)}
-                </select>
-              </label>
+              <FieldPeriod {...{variables,time,value:column,change:v=>run(()=>choose(v))}}/>
               <div className="selection-bounds">
                 <input id="selection-min" aria-label={t('Minimum')} type="text" value={low}
                   onChange={e=>setLow(e.target.value)} />
@@ -245,59 +279,81 @@ function SelectionDialog({stats, client, close, initial, tableAction}) {
                 </label>}
               </div>}
             </>
-          ) : panel === 'indicator' ? (
+          )}
+          {panel!=='subset' ? (
             <>
-              <b>Assign Values to Currently Selected / Unselected</b>
-              <label>Target Variable
-                <select id="selection-target" value={target} onChange={e=>setTarget(e.target.value)}>
-                  <option value="">Add Variable…</option>
-                  {variables.map(v=><option key={v}>{v}</option>)}
-                </select>
-              </label>
-              {!target && <label>New variable
-                <input type="text" id="selection-field" value={field} onChange={e=>setField(e.target.value)} />
-              </label>}
-              <div className={target?'':'selection-buttons'}>
+              <b className="selection-assign">{t('Assign Values to Currently Selected / Unselected')}</b>
+              <div className="selection-buttons">
+                <button type="button" id="selection-add" aria-pressed={adding}
+                  onClick={()=>{setAdding(!adding);setTarget('')}}>{t('Add Variable…')}</button>
+                {adding&&<label>{t('Name')}
+                  <input type="text" id="selection-field" value={field} onChange={e=>setField(e.target.value)}/>
+                </label>}
+              </div>
+              {adding&&<>
+                <div className="selection-buttons">
+                  <label>{t('Type')}
+                    <select id="selection-kind" value={kind} onChange={e=>setKind(e.target.value)}>
+                      <option value="integer">{t('integer')}</option>
+                      <option value="number">{t('real')}</option>
+                    </select>
+                  </label>
+                  <label>{t('Displayed decimal places')}
+                    <select id="selection-digits" disabled={kind!=='number'} value={kind==='number'?digits:''}
+                      onChange={e=>setDigits(e.target.value)}>
+                      <option value="">{t('default')}</option>
+                      {Array.from({length:16},(_,i)=><option key={i}>{i}</option>)}
+                    </select>
+                  </label>
+                </div>
+                <label>{t('Insert before')}
+                  <select id="selection-before" value={before||fields[0]||''} onChange={e=>setBefore(e.target.value)}>
+                    {fields.map(f=><option key={f}>{f}</option>)}
+                  </select>
+                </label>
+              </>}
+              <FieldPeriod {...{variables,time,target:true,value:target,change:v=>{setTarget(v);setAdding(false)}}}/>
+              <div className="selection-buttons">
                 {['yes','no'].map((id,i)=>{
-                  const enabled=!target||(i?writeNo:writeYes);
-                  const label=i?'Unselected':'Selected';
-                  return <label key={id} style={target?{marginBottom:6}:undefined}>
-                    {target && <input type="checkbox" id={'selection-write-'+id}
-                      aria-label={'Assign to '+label} checked={enabled}
-                      onChange={e=>(i?setWriteNo:setWriteYes)(e.target.checked)}/>}
-                    {label}{target?' ('+format(i?rows-selected:selected)+')':''} =
-                    <input type="text" id={'selection-'+id} disabled={!enabled} aria-label={label+' value'}
-                      value={enabled?(i?no:yes):''} placeholder={enabled?'Undefined':'Keep existing values'}
+                  const enabled=i?writeNo:writeYes;
+                  const label=t(i?'Unselected':'Selected');
+                  return <label key={id}>
+                    <input type="checkbox" id={'selection-write-'+id}
+                      aria-label={label} checked={enabled}
+                      onChange={e=>(i?setWriteNo:setWriteYes)(e.target.checked)}/>
+                    {label} =
+                    <input type="text" id={'selection-'+id} disabled={!enabled} aria-label={label}
+                      value={enabled?(i?no:yes):''} placeholder={t(enabled?'Undefined':'Keep existing values')}
                       onChange={e=>(i?setNo:setYes)(e.target.value)} />
                   </label>;
                 })}
               </div>
-              <small>Leave a value empty for undefined. {target && 'Unchecked groups keep their values. The original file stays unchanged.'}</small>
+              <small>{t('Leave a value empty for undefined.')} {target && t('Unchecked groups keep their values. The original file stays unchanged.')}</small>
               {!!target && <label style={{whiteSpace:'normal',overflowWrap:'anywhere'}}>
                 <input type="checkbox" id="selection-replace" checked={confirmed} disabled={!affected}
                   onChange={e=>setConfirmed(e.target.checked)}/>
-                Update {format(affected)} records in {target}
+                {t('Update')} {format(affected)} {t('records in')} {target}
               </label>}
-              <button type="submit" id="selection-apply" className="primary"
-                disabled={!!target&&(!confirmed||!affected)}>Apply</button>
+              <button type="button" id="selection-apply" className="primary" onClick={save}
+                disabled={adding?!field||!writeYes&&!writeNo:!target||!confirmed||!affected}>{t('Apply')}</button>
               {undo && <>
                 <button type="button" id="selection-restore" onClick={()=>run(()=>
-                  client.apply({epoch,variable:{action:'restore',field:undo}}))}>Undo last assignment to {undo}</button>
-                <small>Available until another variable edit or project reload.</small>
+                  client.apply({epoch,variable:{action:'restore',field:undo}}))}>{t('Undo last assignment to')} {undo}</button>
+                <small>{t('Available until another variable edit or project reload.')}</small>
               </>}
             </>
           ) : (
             <>
-              <label>New layer name
+              <label>{t('New layer name')}
                 <input type="text" id="selection-layer" value={name} onChange={e=>setName(e.target.value)} />
               </label>
-              <small>The new layer keeps the selected records and their attributes. Save the project to keep both layers.</small>
+              <small>{t('The new layer keeps the selected records and their attributes. Save the project to keep both layers.')}</small>
               <button type="submit" id="selection-save" className="primary" disabled={!selected}>
-                Save Selected As Layer
+                {t('Save Selected As Layer')}
               </button>
               <button type="button" id="selection-export" disabled={!selected}
                 onClick={()=>window.dispatchEvent(new CustomEvent('geoda-selection',{detail:'export-selected'}))}>
-                Save Selected As File…
+                {t('Save Selected As File…')}
               </button>
             </>
           )}

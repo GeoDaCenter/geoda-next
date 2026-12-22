@@ -118,6 +118,11 @@ impl Previous {
 #[serde(untagged, deny_unknown_fields)]
 pub enum Initial {
     Constant(String),
+    Indicator {
+        base: String,
+        selected: Option<f64>,
+        unselected: Option<f64>,
+    },
     Computed {
         keys: Vec<String>,
         values: Vec<Value>,
@@ -607,6 +612,21 @@ impl Dataset {
                     Initial::Constant(value) => {
                         self.replacement(names.len(), format.kind, ISO, |_| {
                             Value::String(value.clone())
+                        })?
+                    }
+                    Initial::Indicator { selected, unselected, .. } => {
+                        if bits.len() != self.keys.len()
+                            || !matches!(format.kind, Kind::Integer | Kind::Number)
+                            || (selected.is_none() && unselected.is_none())
+                        {
+                            return Err("Choose an indicator type and at least one value.".into());
+                        }
+                        let yes = json!(selected);
+                        let no = json!(unselected);
+                        convert(yes.clone(), format.kind, ISO)?;
+                        convert(no.clone(), format.kind, ISO)?;
+                        self.replacement(names.len(), format.kind, ISO, |row| {
+                            if bits[row] != 0 { yes.clone() } else { no.clone() }
                         })?
                     }
                     Initial::Computed { keys, values } => {
