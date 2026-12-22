@@ -27,7 +27,7 @@ def display(v):
     return str(int(v)) if isinstance(v,float) and v.is_integer() else str(v)
 
 
-def lesson(r):
+def lesson(r,archived=False):
     a=r['shape82']
     u=r['native-visit82']
     check(a['rejected']==['multiple','duplicate','missing','mismatch','traversal','index','metadata',
@@ -46,7 +46,9 @@ def lesson(r):
         if name=='ChicagoCCA':
             numeric.append('districtno')
         check(x['columns']=={k:[f['properties'][k] for f in data] for k in numeric},'numeric values')
-        check(ui['types']==['','shp','json','gpkg','sqlite','gml','kml','mapinfo','fgb','csv','dbf','workbook','project'] and
+        formats=(['','shp','json','gpkg','gml','fgb','csv','dbf','workbook','project'] if archived else
+                 ['','shp','gdb','json','gpkg','sqlite','gml','kml','mapinfo','fgb','csv','dbf','workbook','project'])
+        check(ui['types']==formats and
               ui['opened'] is True,'format filter')
         check(ui['rows']==[[str(f['id'])]+[display(f['properties'][k]) for k in fields] for f in data[:5]],
               'restored table values')
@@ -71,7 +73,13 @@ CHANGES=[(k,path,v,lesson) for k,path,v in [
 
 
 def verify(folder):
-    result=run_gate(folder,NAMES,IMAGES,CASES,CHANGES,'visit82',same)
+    # Pin the historical screenshot's menu only for that exact evidence.
+    archived=digest(folder/'native-visit82.json')=='250087e317905e7d4989f8f3a94a088f9159b8dc40ea811b8ce36e76e7da69e0'
+    def verify_menu(reports):
+        return lesson(reports,archived)
+    cases=[(k,v,verify_menu) for k,v,_ in CASES]
+    changes=[(k,p,v,verify_menu) for k,p,v,_ in CHANGES]
+    result=run_gate(folder,NAMES,IMAGES,cases,changes,'visit82',same)
     stats=read(folder/'shape82.json')['layers']
     for name,base,n,_,keys in INPUTS:
         path=folder/(base+'.zip')

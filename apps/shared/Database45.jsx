@@ -47,10 +47,13 @@ export function Database45({onPackage,onClose,dbPreset,onPractice,database}){
     try{
       if(layer===null){setLayers([]);setFile(null);choose('');}
       const [{bytes}]=await spatialFiles([source]);
-      const result=await onPackage(bytes,layer,/\.sqlite$/i.test(source.name)?'sqlite':'gpkg');
+      const result=await onPackage(bytes,layer,database?.gdb?'gdb.zip':/\.sqlite$/i.test(source.name)?'sqlite':'gpkg');
       if(layer===null){
         const first=initialLayer(result.layers);
-        setFile(source);setLayers(result.layers);choose(first);
+        const preferred=database?.layer;
+        const found=preferred&&result.layers.some(l=>l.name===preferred&&l.crs);
+        setFile(source);setLayers(result.layers);choose(found?preferred:first);
+        if(preferred&&!found)fail(t('The requested layer is unavailable. Choose a listed layer.'));
       }else onClose();
     }catch(e){fail(e.message||String(e));}
     finally{work(false);}

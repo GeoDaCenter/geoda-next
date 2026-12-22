@@ -1,4 +1,9 @@
 {
+  "Select the .gdb folder. Only its database files will be read.": "请选择 .gdb 文件夹。仅读取其中的数据库文件。",
+  "Choose a single .gdb folder containing a File Geodatabase.": "请选择包含文件地理数据库的单个 .gdb 文件夹。",
+  "Choose one File Geodatabase up to 64 MiB.": "请选择不超过 64 MiB 的文件地理数据库。",
+  "Choose folder…": "选择文件夹…",
+  "The requested layer is unavailable. Choose a listed layer.": "指定的图层不可用，请在列表中选择图层。",
   "Choose the .tab or .mif file. Keep its companion files in the same folder.": "选择 .tab 或 .mif 文件，并将配套文件保存在同一文件夹内。",
   "Select .mif and .mid together, or .tab with its .dat, .map and .id files.": "同时选择 .mif 和 .mid，或者选择 .tab 及其配套的 .dat、.map 和 .id。",
   "Choose one MapInfo dataset with matching filenames.": "请选择一套同名的 MapInfo 文件。",

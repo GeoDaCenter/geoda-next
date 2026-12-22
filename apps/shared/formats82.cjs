@@ -2,6 +2,7 @@
 // users also grant access to the individual sidecars of a Shapefile.
 const formats=[
   ['shp','ESRI Shapefile',['shp','zip'],['shx','dbf','prj','cpg']],
+  ['gdb','ESRI File Geodatabase',['gdb']],
   ['json','GeoJSON',['geojson','json']],
   ['gpkg','GeoPackage',['gpkg']],
   ['sqlite','SQLite/SpatiaLite',['sqlite']],
@@ -14,11 +15,11 @@ const formats=[
   ['workbook','Excel or OpenDocument',['xlsx','ods','xls']],
   ['project','GeoDa Next project',['gda','gdan']],
 ];
-const extensions=(add=false)=>formats.filter(([id])=>!add||id!=='project').flatMap(([, ,list])=>list);
+const extensions=(add=false)=>formats.filter(([id])=>id!=='gdb'&&(!add||id!=='project')).flatMap(([, ,list])=>list);
 const filter=id=>formats.find(item=>item[0]===id);
 function accept(id){
   const selected=filter(id);
-  const list=selected?[selected]:formats;
+  const list=selected?[selected]:formats.filter(([id])=>id!=='gdb');
   return [...new Set(list.flatMap(([, ,primary,extra=[]])=>[...primary,...extra]))].map(s=>'.'+s).join(',');
 }
 const tabular=/\.(xlsx|ods|dbf|xls)$/i;

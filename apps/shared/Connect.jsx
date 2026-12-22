@@ -18,6 +18,20 @@ function normalized(text) {
 export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, onWeb, onPractice, onRecent}) {
   const t=usePlotText();
   const [error,warning]=useState('');
+  const folderInput=useRef(null);
+  const [folder,setFolder]=useState(null),[reading,setReading]=useState(false);
+  const activeDb=entry?.database||folder;
+  async function selectFolder(event){
+    const files=Array.from(event.target.files);
+    event.target.value='';
+    if(!files.length)return;
+    setReading(true);warning('');
+    try{
+      const db=await require('./gdb209.cjs').folder(files);
+      setFolder({...db,gdb:true,layer:entry?.layer});
+    }catch(e){warning(t(e.message))}
+    finally{setReading(false)}
+  }
   const [over,drag]=useState(false);
   const [format,setFormat]=useState(entry==='project'?'project':entry?.format||'');
   const [pair,setPair]=useState(null);
@@ -95,17 +109,18 @@ export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, o
     bar.onpointercancel=bar.onpointerup=bar.onlostpointercapture=()=>{bar.onpointermove=null};
   }
   function open(value) {
+    if(!value&&format==='gdb'){folderInput.current?.click();return}
     onClose();
     if (value) onSample(value);
     else onFile(format);
   }
   return <dialog id="connect-source" ref={ref} aria-labelledby="connect-title"
-    data-layer-choice={!!entry?.database} onCancel={onClose} onDrop={entry?.database?e=>e.preventDefault():drop} onDragOver={e=>{e.preventDefault();drag(true);}}
+    data-layer-choice={!!activeDb} onCancel={onClose} onDrop={activeDb?e=>e.preventDefault():drop} onDragOver={e=>{e.preventDefault();drag(true);}}
     onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget))drag(false)}} data-drag={over}>
     <style>{css}</style>
-    <div className="co-title" onPointerDown={moveWindow}><strong id="connect-title">{t(entry?.database?'Layer names':'Connect to Data Source')}</strong>
+    <div className="co-title" onPointerDown={moveWindow}><strong id="connect-title">{t(activeDb?'Layer names':'Connect to Data Source')}</strong>
       <button aria-label="Close" onClick={onClose}>×</button></div>
-    {entry?.database?<Database45 {...{onPackage,onClose}} database={entry.database}/>:<>
+    {activeDb?<Database45 {...{onPackage,onClose}} database={activeDb}/>:<>
     <div className="co-columns" data-single={collapsed||tab==='Textbook'}>
       <section className="co-source" aria-label="Input source">
         <div className="co-tabs">{['File',...(onPackage?['Database']:[]),...(onWeb?['Web']:[]),...(onPractice?['Textbook']:[])].map(label=>
@@ -116,14 +131,15 @@ export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, o
           <option value="">{t('All supported files')}</option>
           {fileTypes.formats.map(([id,label,extensions])=><option key={id} value={id}>{t(label)} ({extensions.map(e=>'*.'+e).join(', ')})</option>)}
         </select></label>
-        <button id="connect-file" onClick={()=>open(null)}>{t('Browse…')}</button>
+        <button id="connect-file" disabled={reading} onClick={()=>open(null)}>{t(format==='gdb'?'Choose folder…':'Browse…')}</button>
+        {format==='gdb'&&<input id="database209-folder" hidden type="file" multiple webkitdirectory="" ref={folderInput} onChange={selectFolder}/>}
       </div>
-      <button type="button" className="co-drop" onClick={()=>open(null)}>
+      {format==='gdb'?<p>{t(reading?'Reading…':'Select the .gdb folder. Only its database files will be read.')}</p>:<button type="button" className="co-drop" onClick={()=>open(null)}>
         <svg width="42" height="36" viewBox="0 0 42 36" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinejoin="round">
           <path d="M4 19v11h34V19M21 3v20m-8-8 8 8 8-8"/>
         </svg>
         {t('Drop files here')}
-      </button>
+      </button>}
       {(!format||format==='shp')&&<p data-hint82="">
         {t(window.geo?.drop?'Open a .shp to include its companion files from the same folder.':'Select a .shp with its .dbf and, for projected coordinates, .prj.')}
         {' '}{t('You can also open a ZIP containing a single Shapefile.')}</p>}
@@ -173,7 +189,7 @@ export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, o
       <label><input type="checkbox" checked={collapsed} onChange={togglePanel}/> {t('Hide Recent and Sample Data')}</label>
       <Appearance/>
       <button onClick={onClose}>{t('Close')}</button>
-      {tab==='File'&&<button id="connect-open" onClick={()=>open(null)}>{t('Connect…')}</button>}
+      {tab==='File'&&<button id="connect-open" disabled={reading} onClick={()=>open(null)}>{t('Connect…')}</button>}
     </div>}
     </>}
   </dialog>;

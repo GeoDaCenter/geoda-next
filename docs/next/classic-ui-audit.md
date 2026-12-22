@@ -10,7 +10,7 @@
 
 |序号|按钮|旧版行为和依据|Next 两端本轮验证|差异或下一项检查|
 |---:|---|---|---|---|
-|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5|
+|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|源码，Save Project 与保存源数据分开|Guerry 创建两期时间组，工具栏 Save，核对 DuckDB 文件头，关闭后从 File → Open Project 读回 85 行和原时间组|Desktop 代选临时路径，Web 拦截下载 Blob 再交给文件输入。另存选中记录及源数据覆盖待核|
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示|
@@ -500,6 +500,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - [卷一文件类型](https://lanselin.github.io/introbook_vol1/pics/pics02/02_3_fileformats.png)与本机按钮对照。旧版分别从 File → New → MapInfo 打开 towns208.mif 和 areas208.tab，自动读取配套文件，直接显示单一地图。Project Information 两次均为 3 行 3 列。MIF 经纬度范围 [-87.73,41.88,-87.65,41.92]，TAB 是米制 Mercator，旧版 EPSG 显示与投影不一致。
 - 两端 geoda_connect_source 选 mapinfo。Desktop 从 MID 和 TAB 主文件配齐同名文件，Web 拖放 MIF + MID 或 TAB + DAT + MAP + ID。geoda_table_read 和 geoda_project_info 逐条比对文本代码、城市、整数、EPSG 4326/3857、经纬度边界误差小于 3e-7 度。TAB 保存 .gda 后重开通过。见 runs/phase208、tests/integration/mapinfo208.py 和 mapinfo208.test.cjs。
 - Web DuckDB 的 MapInfo 驱动尝试访问根目录。保留访问限制，单独的 GDAL WASM Worker 仅挂载本次选择的文件。离线包增加约 38 MiB，Desktop 沿用本地 DuckDB，均经 Rust 读取。拒绝缺件、混搭、重复文件、外部 TAB 引用。尚未验证非 UTF-8 属性或复杂的旧版 MapInfo 投影。
+
+### 1.6　ESRI File Geodatabase · 阶段 209
+
+- [卷一 §2.2 文件格式](https://lanselin.github.io/introbook_vol1/pics/pics02/02_3_fileformats.png)。实操旧版 File → New → ESRI File Geodatabase，选择 .gdb 目录后 Layer names 默认 towns。单击第二项 projected 后 OK，地图和项目信息显示 2 行、3 字段及米制范围。其 EPSG 标签与实际投影不一致，按源数据和 GDAL 的 EPSG:3857 核对。
+- Connect 新增目录选择和图层列表。MCP / WebMCP 的 geoda_connect_source 支持 source=file、format=gdb 和可选 layer，仅预选，仍需用户选择目录并确认。限单个目录 64 MiB，只采集顶层白名单数据文件。桌面用 DuckDB，浏览器以独立 GDAL Worker 绕开文件占用冲突，继续交给共享 Rust 导入。未实现写回 GDB。
+- tests/integration/filegdb209.py 用 ogr2ogr 生成两层。visit209 向真实目录控件注入 FileList（未自动点击系统选择器），Desktop 中文、Web 英文均核对顺序、3/2 行、投影、经纬边界误差 < 1e-7°、001/002 文本、City、count 及 .gda 重开。证据 runs/phase209。共用 Worker 调用改动后另核 Web MapInfo；book82 历史菜单按原始摘要回放，保留新采集的完整格式检查。
 
 ## 复核依据
 

@@ -1,3 +1,4 @@
+import {vectorRead} from '../sql/vector-reader.js';
 import {spatialFiles} from '../shared/DataTools.mjs';
 import {createSession, rpc, version, readSpatial} from '../shared/sql-client.cjs';
 
@@ -54,8 +55,16 @@ export async function readTable(file,sheet){
 }
 export async function packageFile(bytes,layer,kind='gpkg'){
   const files=[{name:'database.'+kind,bytes}];
-  if(layer===null)return readSpatial(start,files,{list:true});
-  const {geojson}=await readSpatial(start,files,{layer,preserveCrs:true});
+  let geojson;
+  if(kind==='gdb.zip'){
+    require('../shared/gdb209.cjs').validate(bytes);
+    const result=await vectorRead({files:[new File([bytes],'input.gdb.zip')],gdb:true,layer,preserveCrs:true});
+    if(layer===null)return result;
+    geojson=result.geojson;
+  }else{
+    if(layer===null)return readSpatial(start,files,{list:true});
+    ({geojson}=await readSpatial(start,files,{layer,preserveCrs:true}));
+  }
   const name=layer.replace(/[^\p{L}\p{N} _-]/gu,'_').slice(0,40).trim()||'features';
   return new File([geojson],name+'.geojson',{type:'application/geo+json'});
 }

@@ -109,7 +109,7 @@ module.exports = function database(send, state) {
     if(layer===null)return readSpatial(start,files,{list:true});
     const {geojson}=await readSpatial(start,files,{layer,preserveCrs:true});
     const name=layer.replace(/[^\p{L}\p{N} _-]/gu,'_').slice(0,40).trim()||'features';
-    return stageOpen(name+'.'+kind,geojson);
+    return stageOpen(name+'.'+(kind==='gdb.zip'?'gdb':kind),geojson);
   }
   function tableFile(file,bytes,sheet){
     return readSpatial(start,[{name:path.basename(file),bytes}],{tabular:true,sheet});

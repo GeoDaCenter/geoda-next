@@ -67,7 +67,9 @@ function engine({ readTable, readMapInfo, run, query, stage, sqlite, loadIPC, cl
     return { columns: keys, rows: count.rows[0][0] };
   }
   async function importFile(name, files, inspect = false, layer, preserveCrs=false) {
-    if (inspect==='layers' || layer!==undefined) {
+    const gdb=files.length===1&&files[0].name==='database.gdb.zip';
+    if(gdb)require('../shared/gdb209.cjs').validate(files[0].bytes);
+    else if (inspect==='layers' || layer!==undefined) {
       if(files.length!==1 || !/\.(?:gpkg|sqlite)$/i.test(files[0].name) ||
           new TextDecoder().decode(files[0].bytes.subarray(0,16))!=='SQLite format 3\0')
         throw Error('Select a local SQLite or GeoPackage database.');
@@ -101,6 +103,7 @@ function engine({ readTable, readMapInfo, run, query, stage, sqlite, loadIPC, cl
       seen = new Set();
     const stem = files[0]?.name.replace(/\.[^.]+$/, '').toLowerCase();
     for (const { name, bytes } of files) {
+      if(gdb){inputs.push({name:'input.gdb.zip',bytes});continue;}
       const ext = name.split('.').pop().toLowerCase();
       if (
         !/^(tab|dat|map|id|ind|mif|mid|fgb|gpkg|sqlite|geojson|json|shp|shx|dbf|prj|cpg|kml|gml)$/.test(ext) ||
@@ -126,7 +129,7 @@ function engine({ readTable, readMapInfo, run, query, stage, sqlite, loadIPC, cl
     if (main.length !== 1 || (files.length > 1 && !map && !seen.has('shp'))) throw Error('Select one vector file');
     return stage(inputs, async (dir) => {
       const path = literal(dir + main[0].name);
-      if(inspect==='layers'||layer!==undefined||seen.has('sqlite')){
+      if(inspect==='layers'||layer!==undefined||seen.has('sqlite')||gdb){
         const layers=await featureLayers(query,path);
         if(inspect==='layers')return {layers};
         const entry=layer===undefined&&layers.length===1?layers[0]:layers.find(item=>item.name===layer);

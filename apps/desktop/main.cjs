@@ -436,7 +436,7 @@ async function openSpatial(file, add = false, source) {
 ipcMain.handle('package45',async(event,epoch,bytes,layer,kind='gpkg')=>{
   if(!fromSource(event)||epoch!==latest.epoch||loading||pendingCsv||pendingAnalysis||pendingEdit)
     throw Error('Dataset changed or busy.');
-  if(!['gpkg','sqlite'].includes(kind)||!(bytes instanceof Uint8Array)||bytes.byteLength>64*1024*1024||
+  if(!['gpkg','sqlite','gdb.zip'].includes(kind)||!(bytes instanceof Uint8Array)||bytes.byteLength>64*1024*1024||
       !(layer===null||typeof layer==='string'))throw Error('Select a GeoPackage or SQLite database up to 64 MiB.');
   if(layer===null)return sql.packageFile(bytes,null,kind);
   const add=!!panels.get('connect')?.args.entry?.database?.add;

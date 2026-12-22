@@ -1,3 +1,4 @@
+import {vectorRead} from './vector-reader.js';
 import {readTable} from './tabular65.cjs';
 import initSqlite from 'sql.js';
 import * as duckdb from '@duckdb/duckdb-wasm';
@@ -18,19 +19,7 @@ async function readMapInfo(files,preserveCrs){
   const map=require('../shared/mapinfo208.cjs');
   const fallback=map.header(files);
   const inputs=map.group(files).map(({name,bytes})=>new File([bytes],'input.'+map.suffix(name)));
-  const worker=new Worker(new URL('./sql/vector-worker.js',self.location.href));
-  let timer;
-  try{
-    return await new Promise((resolve,reject)=>{
-      timer=setTimeout(()=>reject(Error('MapInfo read timed out.')),90000);
-      worker.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data);
-      worker.onerror=e=>reject(Error(e.message||'MapInfo reader failed.'));
-      worker.postMessage({files:inputs,fallback,preserveCrs});
-    });
-  }finally{
-    clearTimeout(timer);
-    worker.terminate();
-  }
+  return vectorRead({files:inputs,fallback,preserveCrs});
 }
 
 export async function createEngine() {

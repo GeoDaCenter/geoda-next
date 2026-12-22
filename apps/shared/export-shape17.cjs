@@ -199,4 +199,4 @@ function shapefile(rows, columns, geometry, wkt) {
     'fields.json':encoder.encode(JSON.stringify(mapping,null,2))});
 }
 
-module.exports={shapefile,dbase,MAX,crc,shapes};
+module.exports={zip,shapefile,dbase,MAX,crc,shapes};
