@@ -242,7 +242,7 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
         !v.busy && v.epoch===epoch && state()?.epoch===epoch) return saveMds(epoch,spec,spec.resultView);
     if (spec?.model==='save_moran' && ['moran','moranDiff','moranBi','moranEB'].includes(v?.kind) &&
         !v.busy && v.epoch===epoch && state()?.epoch===epoch) return saveMds(epoch,spec);
-    if (spec?.model==='plot_selection' && [...lisaKinds,'cartogram','HISTOGRAM','box','SCATTER','bubble','pcp','3d','conditional','moran','moranBi','moranDiff','moranEB'].includes(v?.kind) &&
+    if (spec?.model==='plot_selection' && [...lisaKinds,'mds','tsne','cartogram','HISTOGRAM','box','SCATTER','bubble','pcp','3d','conditional','moran','moranBi','moranDiff','moranEB'].includes(v?.kind) &&
         !v.busy && v.epoch===epoch && state()?.epoch===epoch) return tableTool('indicator');
     if (category && !v.busy && spec?.model==='save_category_preview') return saveMds(epoch,spec);
     if (category && !v.busy && spec?.model==='save_categories') return saveCategories(epoch,spec.categories);

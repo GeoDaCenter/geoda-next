@@ -2,11 +2,25 @@ import React,{useMemo} from 'react';
 import {usePlotText} from './locale.jsx';
 import {paper,useDark,darkPaper} from './Appearance.jsx';
 import {encodeImage} from './image33.mjs';
-import {plotImage} from './PlotSettings.jsx';
+import {plotImage,usePlotPng} from './PlotSettings.jsx';
 import {useBrush} from './Brush.jsx';
 import {containsCenter} from './rectangle.mjs';
 
-export function embeddingMenu({t,style,update,openWeights,svg,epoch,fail,title,enabled}){
+export function embeddingPng(svg){
+  const el=svg.current.cloneNode(true);
+  const {width,height}=el.viewBox.baseVal;
+  el.removeAttribute('style');
+  el.setAttribute('width',width*3);
+  el.setAttribute('height',height*3);
+  return encodeImage(new XMLSerializer().serializeToString(el),{width:1,height:1},
+    {width:width*3,height:height*3,dpi:144,show:false,x:0,y:0,scale:1},'png');
+}
+
+export function useEmbeddingPng(epoch,owner,ready,svg){
+  usePlotPng(epoch,owner,ready,()=>embeddingPng(svg));
+}
+
+export function embeddingMenu({t,style,update,openWeights,svg,epoch,fail,run,selected,title,enabled}){
   const toggle=(key,label)=><label key={key}><input type="checkbox" data-embedding-toggle={key}
     checked={style[key]!==false} onChange={e=>update({[key]:e.target.checked})}/>{t(label)}</label>;
   const precision=(key,label)=><label key={key}>{t(label)}
@@ -15,14 +29,7 @@ export function embeddingMenu({t,style,update,openWeights,svg,epoch,fail,title,e
       {Array.from({length:10},(_,i)=><option key={i}>{i}</option>)}</select></label>;
   async function exportImage(copy){
     try{
-      const el=svg.current.cloneNode(true);
-      const {width,height}=el.viewBox.baseVal;
-      el.removeAttribute('style');
-      el.setAttribute('width',width*3);
-      el.setAttribute('height',height*3);
-      const png=encodeImage(new XMLSerializer().serializeToString(el),{width:1,height:1},
-        {width:width*3,height:height*3,dpi:144,show:false,x:0,y:0,scale:1},'png');
-      await plotImage(copy,png,epoch,title);
+      await plotImage(copy,embeddingPng(svg),epoch,title);
     }catch(e){fail(e.message)}
   }
   return {
@@ -32,13 +39,16 @@ export function embeddingMenu({t,style,update,openWeights,svg,epoch,fail,title,e
         <input type="radio" checked={(style.shape??'rectangle')===s} value={s} data-embedding-shape={s}
           onChange={()=>update({shape:s})}/>{t(s.charAt(0).toUpperCase()+s.slice(1))}</label>)}</>,
       View:<>{precision('displayDigits','Set Display Precision')}{precision('axisDigits','Set Display Precision on Axes')}
-        {toggle('fixed','Fixed Aspect Ratio Mode')}{toggle('showStats','Statistics')}{toggle('origin','Axes Through Origin')}</>,
+        {toggle('fixed','Fixed Aspect Ratio Mode')}{toggle('showStats','Statistics')}{toggle('origin','Axes Through Origin')}{toggle('status','Status Bar')}</>,
       Color:<>{[['point','Point Color'],['background','Background Color']].map(([key,label])=>
         <label key={key}>{t(label)}<input type="color" value={style[key]??svg.current?.dataset[key]??'#ffffff'}
           onChange={e=>update({[key]:e.target.value})}/></label>)}
         <button onClick={()=>update({point:undefined,background:undefined})}>{t('Use theme colors')}</button></>,
       'Save & Export':<>
-        <button disabled={!enabled} onClick={()=>exportImage(true)}>{t('Copy Image To Clipboard')}</button>
+        <button data-embedding-selection="" disabled={!selected} onClick={async()=>{
+          try{await run({model:'plot_selection'})}catch(e){fail(e.message)}
+        }}>{t('Save Selection')}…</button>
+        <button disabled={!enabled} data-copy-plot="" onClick={()=>exportImage(true)}>{t('Copy Image To Clipboard')}</button>
         <button disabled={!enabled} data-save-plot="" onClick={()=>exportImage(false)}>{t('Save Image As')}…</button></>
     }
   };
@@ -83,7 +93,7 @@ export function EmbeddingPlot({svg,style,axes,fields,metrics,coords,keys,pointCo
   const w=right+30,h=show?508+lines.length*14:486,mid=(right+60)/2;
   const format=v=>v.toFixed(style.axisDigits??2);
   const metric=v=>Number.isFinite(v)?v.toFixed(style.displayDigits??3):'—';
-  return <svg ref={svg} data-scatter="" data-embedding-plot="" data-point={point} data-background={bg}
+  return <><svg ref={svg} data-scatter="" data-embedding-plot="" data-point={point} data-background={bg}
     viewBox={'0 0 '+w+' '+h} {...brush.bind} style={{...brush.bind.style,width:'100%',height:'clamp(335px,calc(100vh - 218px),760px)',maxHeight:'none'}} fill={ink} fontSize={11}
     fontFamily="system-ui, sans-serif" textAnchor="middle" aria-label={labels.join(' × ')}>
     <rect width={w} height={h} fill={bg}/>
@@ -96,9 +106,9 @@ export function EmbeddingPlot({svg,style,axes,fields,metrics,coords,keys,pointCo
     {y.ticks.map((v,i)=><text key={i} transform={'translate(48 '+y.at(v)+') rotate(-90)'}>{format(v)}</text>)}
     <text x={mid} y="477">{labels[0]}</text><text transform="translate(16 228) rotate(-90)">{labels[1]}</text>
     {positions.map(([x,y],i)=><circle key={i} data-slot={i} data-coordinate={coords[i].join(',')}
-      cx={x} cy={y} r={selected.has(i)?3.4:coords.length>1500?1.4:2.4}
-      fill={selected.has(i)?'#ff6313':pointColors?.[i]??bg} stroke={pointColors?.[i]??point} strokeWidth={1.2}
-      opacity={selected.size&&!selected.has(i) ? .34 : 1}>
+      cx={x} cy={y} r={coords.length>1500?1.4:2.4}
+      fill="none" pointerEvents="all" stroke={pointColors?.[i]??point} strokeWidth={1.2}
+      opacity={selected.size&&!selected.has(i) ? .22 : 1}>
       <title>{keys[i]} · {coords[i].map(metric).join(', ')}</title></circle>)}
     {brush.overlay}
     {show&&<g data-fit-stats="">
@@ -106,5 +116,9 @@ export function EmbeddingPlot({svg,style,axes,fields,metrics,coords,keys,pointCo
         {metrics.iterations!=null?'　'+t('Iterations')+' '+metrics.iterations:''}</text>
       {lines.map((line,i)=><text key={i} x={mid} y={511+14*i}>{line}</text>)}
     </g>}
-  </svg>;
+  </svg>
+  {style.status!==false&&<div data-embedding-status={selected.size} role="status"
+    style={{borderTop:'1px solid #829bad66',minHeight:23,padding:'4px 7px',fontSize:12}}>
+    {selected.size>0&&<>{t('Selected')} = {selected.size}</>}
+  </div>}</>;
 }

@@ -2,7 +2,7 @@ import {useDark,paper} from './Appearance.jsx';
 import {usePlotText} from './locale.jsx';
 import {clusterColors,clusterPages} from './ClusterPages.jsx';
 import {read128,randomSeed128} from './preferences128.mjs';
-import {EmbeddingPlot,embeddingMenu} from './EmbeddingPlot.jsx';
+import {EmbeddingPlot,embeddingMenu,useEmbeddingPng} from './EmbeddingPlot.jsx';
 import {autoRestore} from './view-state.cjs';
 import {methods,analysisSpec,splitAnalysis,analysisOptions} from './analysisViews.cjs';
 import {clusterSummary} from './clusterViews.cjs';
@@ -454,7 +454,7 @@ export function AnalysisTool(props) {
     switchRate={setMethod}/>;
 }
 
-function AnalysisPanel({ pcaLog, epoch, kind, view, initialFit, record, title, activeWeights, weightNames, data, run, onSelect, selected, onClose, onPreview, onCancel, switchRate, rateSetup }) {
+function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, title, activeWeights, weightNames, data, run, onSelect, selected, onClose, onPreview, onCancel, switchRate, rateSetup }) {
   // A right-click method change starts a new form. A previous fit may still
   // arrive with a selection update while the old map is closing.
   const t=usePlotText(),night=useDark();
@@ -575,7 +575,7 @@ function AnalysisPanel({ pcaLog, epoch, kind, view, initialFit, record, title, a
   const intFields=useMemo(()=>mds||tsne?columns.filter(c=>data.columns[c].every(Number.isInteger)):[],[mds,tsne,data]);
   const svg=React.useRef(),openWeights=React.useRef();
   const [prompt,setPrompt]=useState(false);
-  const [plotStyle,setPlotStyle]=useState(()=>Object.fromEntries(['point','background','shape','origin','fixed','showStats','axisDigits','displayDigits']
+  const [plotStyle,setPlotStyle]=useState(()=>Object.fromEntries(['point','background','shape','origin','fixed','showStats','axisDigits','displayDigits','status']
     .filter(k=>saved?.[k]!==undefined).map(k=>[k,saved[k]])));
   const category=useMemo(()=>grouped(data,categoryName),[data,categoryName]);
   const [dimension, mapDimension] = useState(-1);
@@ -796,9 +796,11 @@ function AnalysisPanel({ pcaLog, epoch, kind, view, initialFit, record, title, a
                 ))}
               </div>
             );
+  const plotReady=(mds||tsne)&&!mapped&&!!coords&&coords.length<=5000;
+  useEmbeddingPng(epoch,owner,plotReady,svg);
   const menu=hasMap&&data.keys.length<=3000?{pages:clusterPages({t,report:clusterReport,style:plotStyle,
     update:setPlotStyle,epoch,fail,title,fit:result.metrics,colors:k=>clusterColor(k-1)})}:mds||tsne?embeddingMenu({t,style:plotStyle,update:patch=>setPlotStyle(s=>({...s,...patch})),
-    openWeights,svg,epoch,fail,title:tsne?'t-SNE':'MDS',enabled:!mapped&&!!coords&&coords.length<=5000}):null;
+    openWeights,svg,epoch,fail,run,selected:active.size,title:tsne?'t-SNE':'MDS',enabled:plotReady}):null;
   return (
     <AnalysisFrame pageLabel={t} pages={menu?.pages} heading={(tsne?t('t-SNE Plot'):mds?t('MDS Plot')+' ('+t(mdsOptions.algorithm==='classic'?'classic metric':'SMACOF')+')':t(title))+' · '+data.name}
       shortcuts={hasMap&&<button data-show-clusters="" onClick={()=>

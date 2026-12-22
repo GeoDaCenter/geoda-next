@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、三轴旋转、带权重选框、导出和重开|见 16、16.1 与 16.2，仍有双键平移与右拖差异|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测鼠标与键盘排序、分位图例、刷选、复制、导出和重开|见 17、17.1，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，仍有 64 格限制|
-|19|Clusters|操作，19 项均已走查|复核 PCA、MDS 距离带、KNN 和核权重的旧版矩阵|各项差异见 19.1–19.19 及后续复核|
+|19|Clusters|操作，19 项均已走查|复核 PCA、MDS 权重、状态栏、选择保存和复制|各项差异见 19.1–19.19 及后续复核|
 |20|Moran Scatter Plot|操作，单变量与双变量运行，差分提示、EB 对话框及右键|四类窗口、跨期校验、配色和推断接口，双端项目重开通过|无权重交互、部分扩展面板和剪贴板仍待核，见 20.1|
 |21|Spatial Correlogram / Distance Scatter Plot|操作，两个参数窗口、估算和相关图 Apply。距离散点图菜单补核源码|双端 15 组相关、三条 LOESS、按配对联动、配色和重开通过|见 21.1–21.2，下一项 Cluster Maps|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，下一项 Time|
@@ -263,7 +263,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 实际操作旧版 classic metric、smacof、Power、最大迭代、收敛阈值、欧氏 / 曼哈顿、分类列、6 种变换、2 / 3 维。Oaxaca 选择 ALTID、ppov_10、ppov_20，Run 后出现 V1、V2 保存框。实测 Close 回到设置，OK 打开结果图。对照[第二卷图 3.2–3.6](https://lanselin.github.io/introbook_vol2/classic-metric-scaling.html) 和 [SMACOF](https://lanselin.github.io/introbook_vol2/smacof.html)。右键菜单含 Create Weights、Selection Shape、View、Color、Save Selection、复制和保存图片。打开旧版权重对话框，实看 Distance Weight 中的距离带、K 近邻标签。
 - Next 初始空选、教材可一键选取，Run 弹出分轴勾选和命名框。关闭保存框允许保留图形而不写入表。空心点、原点轴、刻度和图下统计可调整，右键选择形状、视图、颜色、权重、PNG。geoda_view_open/update 共享显示配置。geoda_analysis_rows 读取当前投影，geoda_embedding_save 按原始轴编号写入，可反转。共享 Rust 在变换后居中计算经典距离坐标，复用 PCA 旋转和排序。
 - phase169 的 mds17 对齐旧版 Oaxaca 应力 0.055、秩相关 0.994 和教材三种方法。因分解函数共用，联测 pca17。visit169 在中文 Electron 和英文 Chrome 中验证 ItalyBanks 应力 0.3940827362、秩相关 0.8036518791、关闭保存框、打开权重、圆形选择设置、原点轴开关、PNG、3 维指定轴、18 类及按 V3、负 V1 顺序写回。新增图高断言捕获并修正刷选样式覆盖。
-- 仍有限制。距离带与核权重已接入，见阶段 258。旧版回归线颜色、单独保存选择及系统剪贴板粘贴待核。SMACOF 上限为 512 行和 2 亿次点对更新。高级诊断仍有英文。
+- 仍有限制。距离带与核权重已接入，见阶段 258。状态栏、保存选择与复制入口见阶段 260。SMACOF 上限为 512 行和 2 亿次点对更新。高级诊断仍有英文。
 
 ### 19.3　t-SNE
 
@@ -800,6 +800,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 同一 ChicagoCCA MDS 实窗右键 Create Weights → Distance Weight。旧版 KNN 默认 4，反距离幂 1。Kernel 默认 Uniform、单位对角、max KNN 带宽，77 行默认 5 个邻居。切换对角线应用核、Adaptive bandwidth、Epanechnikov。分别导出 Classic259knn.gwt 和 Classic259kernel.kwt。[卷二共同邻居示例](https://lanselin.github.io/introbook_vol2/spatializemds.html)中的 6 个邻居独立用于二元 KNN 与地理交集。
 - Next 按三种方法分组，保持各自的参数。增加普通距离 KNN 及反距离幂，使用已有 Rust 距离搜索，保留二元矩阵入口。geoda_embedding_weights 新增 ties 和 tieSeed。修正 Web 快速重开时前一次关闭事件清除面板的问题。
 - visit259 中文 Electron/Metal 与英文 Chrome 都核对了全部 77 行的端点和数值。KNN 308 条、KWT 462 条，按旧版 9 位有效数字排序核对摘要完全一致，包括核的边界零权重和 0.75 的对角项。检查随机并列种子传递、不相容选项拒绝及双端工具定义，Web 另验证重开。
+
+### 19.2.3　MDS 选点、状态栏和保存选择 · 阶段 260
+
+- 旧版 MDS ChicagoCCA 刷选 22 点，原色空心圆、未选淡化、状态栏 #selected=22。Save Selection 默认 SELECTED、选中 1、未选 0、include neighbors 未勾选。核对[第二卷图 3.3](https://lanselin.github.io/introbook_vol2/classic-metric-scaling.html)。Color 菜单列出回归线颜色，但图中无拟合线，ScatterNewPlotView.cpp 的 MDSPlotCanvas 也未画拟合线，未加无效果的选项。
+- 共享 MDS/t-SNE 绘图保留原色空心标记，支持 View → Status Bar、Save & Export → Save Selection。直接进入保存面板的新变量默认 SELECTED，原选择工具 Add Variable 仍为 SELECT。工具可设 status、用 geoda_selection_save 写列、geoda_plot_image 读取 PNG。直接保存时包含邻居的复选项待补。
+- visit260 中文桌面和英文 Web 通过。用前 22 个键独立检查选中描边和透明度、开关状态栏、比对工具 PNG 与最后一级剪贴板适配器的 1530×1566 输出、读取全部 77 行验证 SELECTED。保护实际系统剪贴板，未跨应用粘贴。
 
 ## 复核依据
 

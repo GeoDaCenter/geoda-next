@@ -57,7 +57,7 @@ function SelectionDialog({stats, client, close, initial, tableAction}) {
   const time=stats.time??stats.theme?.time;
   const [fields,setFields]=useState([]);
   const [adding,setAdding]=useState(initial==='indicator');
-  const [field, setField] = useState('SELECT');
+  const [field, setField] = useState(initial==='indicator'?'SELECTED':'SELECT');
   const [kind,setKind]=useState('integer');
   const [digits,setDigits]=useState('');
   const [before,setBefore]=useState('');
