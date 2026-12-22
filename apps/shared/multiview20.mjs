@@ -48,6 +48,21 @@ export function bubbleScene({dot,ctx,line,label,valid,vars,names,W,H,opts,domain
     axes:{x,y,w,h,dx,dy}};
 }
 
+// Numeric labels sit on cell boundaries. Unique values belong at cell centers.
+// Both the map SVG and the plot canvas consume the same Rust axis metadata.
+export function conditionTicks(result,axis,{digits=3,displayFixed=false}={}){
+  const group=result[axis];
+  if(!group)return [];
+  const vertical=axis==='vertical',levels=vertical?result.rows:result.cols;
+  const cuts=result[axis+'Dividers'];
+  if(!cuts)return levels.map((i,j)=>({at:j+.5,label:shortLabel(group.theme.legend[i].label)}));
+  return cuts.flatMap((value,i)=>{
+    if(!Number.isFinite(value))return [];
+    const label=!displayFixed&&Number.isInteger(value)?String(value):value.toFixed(digits);
+    return [{at:vertical?levels.length-i-1:i+1,label}];
+  });
+}
+
 export function conditionalScene({opts,W,H,vars,names,ranges,domain,dot,label,line,box,ctx,bar}){
   const {facet,hinge=1.5,result,t=s=>s,night}=opts;
   const {panels,cols,rows,horizontal,vertical,peak,edges}=result;
@@ -60,7 +75,10 @@ export function conditionalScene({opts,W,H,vars,names,ranges,domain,dot,label,li
   label(xTitle,84+(W-99)/2,H-10,'center',ink,12,true,W-90);
   if(side)label(side,79,13,'right',ink,12,true,76);
   label(facet==='scatter'?names[1]:names[0],84,13,'left',ink,12,true,W-90);
-  cols.forEach((k,j)=>label(shortLabel(horizontal?.theme.legend[k].label||''),84+w*(j+.5),H-29,'center',ink,11,false,w-6));
+  for(const tick of conditionTicks(result,'horizontal',opts))
+    label(tick.label,84+w*tick.at,H-29,'center',ink,11,false,w-6);
+  for(const tick of conditionTicks(result,'vertical',opts))
+    label(tick.label,77,21+h*tick.at,'right',ink,11,false,72);
   const stats=panels.map(({box})=>box&&({...box,lower:box.q1-hinge*box.iqr,upper:box.q3+hinge*box.iqr}));
   const dy=domain(stats.flatMap(s=>s?[s.min,s.max,s.lower,s.upper]:[]));
   const scatter=facet==='scatter',hist=facet==='histogram';
@@ -70,7 +88,6 @@ export function conditionalScene({opts,W,H,vars,names,ranges,domain,dot,label,li
   panels.forEach(({slots,fit,curve,bins},index)=>{
     const row=Math.floor(index/cols.length),col=index%cols.length;
     const x=84+col*w,y=21+row*h;
-    if(vertical&&col===0)label(shortLabel(vertical.theme.legend[rows[row]].label),77,y+h/2,'right',ink,11,false,72);
     const slope=fit?.slope?.value,p=fit?.slope?.p;
     const stars=p==null?'':p<.01?'**':p<.05?'*':'';
     const axes=opts.showAxes!==false;

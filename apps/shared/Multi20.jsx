@@ -188,7 +188,7 @@ export function Multi20({epoch,view,record,kind,data,profiles=[],initialFacet='s
   const [panel,open]=useState('');
   const [display,editDisplay]=useState(()=>({
     line:opts?.line??'#8c3998',slopes:opts?.slopes??true,boundary:opts?.boundary??true,
-    displayFixed:opts?.displayFixed??conditional,axisDigits:opts?.axisDigits??1,axisFixed:opts?.axisFixed??false,origin:opts?.origin??true,
+    displayFixed:opts?.displayFixed??(conditional&&initialFacet!=='map'),axisDigits:opts?.axisDigits??1,axisFixed:opts?.axisFixed??false,origin:opts?.origin??true,
     background:opts?.background,outlines:opts?.outlines??true,legendBackground:opts?.legendBackground,
     scientific:opts?.scientific??false,displayDigits:opts?.displayDigits??3
   }));
@@ -419,7 +419,7 @@ export function Multi20({epoch,view,record,kind,data,profiles=[],initialFacet='s
       apply={(v,displayFixed)=>{setDigits(v);update({displayFixed})}} close={()=>open('')}/>:panel&&<BubbleSettings panel={panel} close={()=>open('')} style={display} set={update} scale={scale}
       resize={setScale} field={field} rename={name} save={()=>act('categories')} copy={()=>act('legend')} background={background}/>}
     {variables&&<Selector {...{kind,data,facet}} columns={cols}
-      initial={conditional?[hm==='none'?'':names[2],vm==='none'?'':names[3],...names.slice(0,facet==='scatter'?2:1)]:bubble?[names[0],names[1],constant?'':names[2],colorField]:names}
+      initial={micromap&&opening?['','',cols[0]]:conditional?[hm==='none'?'':names[2],vm==='none'?'':names[3],...names.slice(0,facet==='scatter'?2:1)]:bubble?[names[0],names[1],constant?'':names[2],colorField]:names}
       cancel={()=>opening&&onClose?onClose():configure(null)} apply={applyFields}/>}
     {opening?null:!ready?<div className="xp-empty">Choose a layer with at least {min} numeric variables.</div>:<>
       {error&&<p className="m20-error" role="alert">{error}</p>}
@@ -439,7 +439,7 @@ export function Multi20({epoch,view,record,kind,data,profiles=[],initialFacet='s
           <strong>{legendTitle}</strong>
           {classes?<Legend side spec={spec} color={classes} {...{selected,onSelect}}/>:<p>{names[0]} ({data.keys.length})</p>}
           </aside><ConditionalMap20 {...{data,result,selected,onSelect,onPreview,onCancel,shape,spec,point,exportPlot}}
-            options={{...display,background:display.background??background}}/></div>:
+            options={{...display,digits,background:display.background??background}}/></div>:
           <div className={classes||cube3||pc?'m20-classified':'m20-unclassified'}>
             {cube3&&cube.controls}
             {(classes||plain)&&<aside onContextMenu={bubble||pc?e=>{e.preventDefault();e.stopPropagation();open('legend')}:undefined}

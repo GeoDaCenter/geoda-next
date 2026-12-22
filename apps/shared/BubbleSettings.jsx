@@ -14,6 +14,8 @@ export function legendSpec(color,options,background,t){
   const legend=theme.legend.map(c=>{
     const at=c.label.indexOf(' · ');
     const label=theme.method==='stddev'&&at>0?t(c.label.slice(0,at))+c.label.slice(at):c.label==='No data'?t(c.label):c.label;
+    if(['box15','box30'].includes(theme.method))
+      return {...c,label:label.replace(/^(Lower|Upper) outlier\b/,s=>t(s))};
     return {...c,label};
   });
   return {theme:{...theme,legend,mapStyle:style},style};

@@ -1,4 +1,13 @@
 {
+  "Lower outlier": "下侧离群点",
+  "Upper outlier": "上侧离群点",
+  "Box Map (Hinge=1.5)": "箱形地图（1.5 倍）",
+  "Box Map (Hinge=3.0)": "箱形地图（3 倍）",
+  "Natural Breaks Map": "自然断点地图",
+  "Equal Intervals Map": "等距分组地图",
+  "Percentile": "百分位数",
+  "Hinge=1.5": "倍数=1.5",
+  "Hinge=3.0": "倍数=3.0",
   "Close dependent windows and remove these weights?": "关闭依赖此权重的窗口并移除权重？",
   "dependent windows": "个关联窗口",
   "Dependent windows changed. Review weights removal again.": "关联窗口已变化，请重新检查后移除。",

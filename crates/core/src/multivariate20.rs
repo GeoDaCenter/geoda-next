@@ -271,6 +271,42 @@ fn cube(
     Ok(json!({"n":rows.len(),"pairs":pairs,"neighbors":neighbors,"bounds":bounds}))
 }
 
+// Classic ConditionalMapView uses CatClassifData::GetBreakVal for the
+// displayed divider, without changing the classification cut or membership.
+fn axis_dividers(ds: &Dataset, axis: &Value, bins: usize) -> Value {
+    let theme = &axis["theme"];
+    let Some(field) = theme["field"].as_str() else {
+        return Value::Null;
+    };
+    let method = theme["method"].as_str().unwrap_or_default();
+    if method == "unique" {
+        return Value::Null;
+    }
+    if method.starts_with("custom:") {
+        return theme["breaks"].clone();
+    }
+    let mut extrema = vec![(f64::INFINITY, f64::NEG_INFINITY); bins];
+    for (i, value) in ds.numeric(field).iter().copied().enumerate() {
+        if let Some((min, max)) = axis["classes"][i]
+            .as_u64()
+            .and_then(|k| extrema.get_mut(k as usize))
+            .filter(|_| value.is_finite())
+        {
+            *min = min.min(value);
+            *max = max.max(value);
+        }
+    }
+    Value::Array(extrema.windows(2).map(|pair| {
+        let (lower, upper) = (pair[0].1, pair[1].0);
+        match (lower.is_finite(), upper.is_finite()) {
+            (true, true) => json!(lower * 0.5 + upper * 0.5),
+            (true, false) => json!(lower),
+            (false, true) => json!(upper),
+            _ => Value::Null,
+        }
+    }).collect())
+}
+
 fn conditional(ds: &Dataset, fields: &[String], o: Options) -> Result<Value, String> {
     let facet = o.facet.as_deref().unwrap_or("scatter");
     if let Some(p) = &o.lowess {
@@ -388,7 +424,9 @@ fn conditional(ds: &Dataset, fields: &[String], o: Options) -> Result<Value, Str
         panels.push(panel);
     }
     Ok(
-        json!({"horizontal":horizontal,"vertical":vertical,"cols":cols,"rows":rows,"panels":panels,"color":color,"edges":edges,"peak":peak}),
+        json!({"horizontalDividers":axis_dividers(ds, &horizontal, cols.len()),
+            "verticalDividers":axis_dividers(ds, &vertical, rows.len()),
+            "horizontal":horizontal,"vertical":vertical,"cols":cols,"rows":rows,"panels":panels,"color":color,"edges":edges,"peak":peak}),
     )
 }
 

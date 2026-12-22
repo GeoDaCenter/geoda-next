@@ -2,13 +2,14 @@ import {encodeImage,legendBox} from './image33.mjs';
 import {ink,legendLabel} from './Map33.jsx';
 import React,{useId,useMemo,useLayoutEffect,useRef} from 'react';
 import {useMapBrush} from './Brush.jsx';
-import {shortLabel,swatch} from './multiview20.mjs';
+import {usePlotText} from './locale.jsx';
+import {conditionTicks,shortLabel,swatch} from './multiview20.mjs';
 
 // Keep the same geographic extent and category thresholds in every cell.
 export function conditionalPaths(geometry,result){
   const {panels,cols,rows}=result;
   const cell=340,h=245,pad=18;
-  const X=j=>115+j*cell,Y=i=>58+i*h;
+  const X=j=>66+j*cell,Y=i=>10+i*h;
   const extent=[Infinity,Infinity,-Infinity,-Infinity];
   const rings=geometry.map(g=>g?.type==='MultiPolygon'?g.coordinates.flat():g?.type==='Point'?[[g.coordinates]]:[]);
   for(const parts of rings)for(const ring of parts)for(const [x,y] of ring){
@@ -35,9 +36,15 @@ export function conditionalPaths(geometry,result){
     const x0=X(j%cols.length)+cell/2,y0=Y(Math.floor(j/cols.length))+h/2;
     for(const i of slots)paths[i]=path(i,x0,y0);
   });
-  return {background,paths,cell,h,X,Y,width:X(cols.length)+12,height:Y(rows.length)+10};
+  return {background,paths,cell,h,X,Y,width:X(cols.length)+12,height:Y(rows.length)+62};
 }
 export function ConditionalMap20({data,result,selected,onSelect,onPreview,onCancel,shape,options,exportPlot,spec,point}){
+  const t=usePlotText();
+  function title({theme:{method,field}}){
+    const label={geoquantile:'Quantile',geoequal:'Equal Intervals',geojenks:'Natural Breaks',
+      unique:'Unique Values',box15:'Hinge=1.5',box30:'Hinge=3.0',percentile:'Percentile',stddev:'Standard Deviation'}[method];
+    return (label?t(label):method.replace(/^custom:/,''))+': '+field;
+  }
   const ref=useRef(null);
   const paper=options.background;
   const fg=ink(paper);
@@ -49,6 +56,7 @@ export function ConditionalMap20({data,result,selected,onSelect,onPreview,onCanc
     if(!exportPlot)return;
     exportPlot.current=()=>{
       const node=ref.current.cloneNode(true);
+      node.style.removeProperty('min-width');node.style.removeProperty('min-height');
       node.setAttribute('width',String(width));node.setAttribute('height',String(height));
       const xml=new XMLSerializer().serializeToString(node);
       const {theme,style}=spec;
@@ -63,13 +71,15 @@ export function ConditionalMap20({data,result,selected,onSelect,onPreview,onCanc
   const active=new Set(selected);
   if(!paths.some(Boolean))return <p role="alert">Select a layer with coordinates or polygons.</p>;
   return <div style={{flex:1,minHeight:120,overflow:'auto'}}>
-    <svg ref={ref} style={{background:paper}} {...brush.bind} data-micromap="" width="100%" height="100%" viewBox={'0 0 '+width+' '+height}>
+    <svg ref={ref} style={{background:paper,minWidth:width*.47,minHeight:height*.47}} {...brush.bind} data-micromap="" width="100%" height="100%" viewBox={'0 0 '+width+' '+height}>
       <defs><path id={base} d={background} fill="#e2e5e8" stroke="#fff" strokeWidth=".38" fillRule="evenodd"/></defs>
       <g fill={fg} fontSize="13" textAnchor="middle">
-        <text x={X(cols.length/2)} y="16">{horizontal?.theme.field}</text>
-        <text x="56" y="16">{vertical?.theme.field}</text>
-        {cols.map((c,i)=><text key={i} x={X(i+.5)} y="42">{shortLabel(horizontal?.theme.legend[c].label||'')}</text>)}
-        {rows.map((r,i)=><text key={i} x="56" y={Y(i+.5)}>{shortLabel(vertical?.theme.legend[r].label||'')}</text>)}
+        {horizontal&&<text fontWeight="600" x={X(cols.length/2)} y={height-13}>{title(horizontal)}</text>}
+        {vertical&&<text fontWeight="600" transform={'translate(20 '+Y(rows.length/2)+') rotate(-90)'}>{title(vertical)}</text>}
+        {conditionTicks(result,'horizontal',options).map(({label,at})=>
+          <text key={'h'+at} data-horizontal={at} x={X(at)} y={height-37}>{label}</text>)}
+        {conditionTicks(result,'vertical',options).map(({label,at})=>
+          <text key={'v'+at} data-vertical={at} transform={'translate(45 '+Y(at)+') rotate(-90)'}>{label}</text>)}
         {panels.map(({slots},j)=>{
           const x=X(j%cols.length),y=Y(Math.floor(j/cols.length));
           return <g key={j}><rect x={x} y={y} width={cell} height={h} fill={paper} stroke={options.boundary?fg:"none"}/>

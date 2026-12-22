@@ -16,7 +16,7 @@
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8。编码见 4.9。Aggregate 见 4.10。Merge 见 4.11。变量属性见 4.12|
 |5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|独立工具仍挂在 Table，空间连接可以在窗口里直接加数据。Shape 见 5.1、5.2。Spatial Join 见 5.3。Dissolve 见 5.4|
 |6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录。距离与核权重见 6.1。矩阵运算见 6.2。依赖窗口见 6.3|
-|7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图仍需逐项核对|
+|7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图的显示精度见 7.1，其他分面操作见第 18 项|
 |8|Cartogram|操作，Oaxaca 选大小和颜色，查看工具栏及右键|Ceará 184 个圆、自定义分类、追加迭代、写表、状态栏和 PNG|见下文的操作范围及未核实项|
 |9|Map Movie|操作，独立 Animation 控制窗，先选一个变量|两端核对排序、播放、暂停、重置、阈值、选区与项目恢复，见 [Animation](#animation)|时间组和实际速度曲线待核|
 |10|Category Editor|操作，区分主菜单新建、图上新建和编辑已有方案|变量、标题、断点、改名、取消删除、预览写表及 Guerry 重开|旧版取消命名后会保留禁用的编辑器，Next 关闭新建流程|
@@ -638,6 +638,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 在旧版 ChicagoCCA 用 Classic229knn 打开 Histogram。回到管理器 Remove 提示一个依赖视图，No 保留直方图，Yes 关闭它，地图、表格和管理器仍在，活动矩阵切到 Classic230symmetric。源码 OnRemoveBtn 在没有依赖时直接移除。教材背景见[卷一 §11.6](https://lanselin.github.io/introbook_vol1/manipulating-weights.html)。
 - 共享界面列出依赖窗口，取消保留，确认才提交 Rust 移除。MCP/WebMCP 用 geoda_weights 的 dependencies 读取清单，remove 须回传 closeWindows，依赖窗口或版本变化则拒绝。独立派生矩阵不连带删除。连接图在 Next 管理器内展示，单独打开的连接图作为依赖窗口追踪。
 - runs/phase231，中文 Electron/Metal 与英文 Chromium/Wasm 的 visit231 均通过。对 K4 取互邻，核对一个孤立点。增加 Moran 后拒绝旧清单，取消后保留两个依赖，确认只关互邻直方图和该 Moran，K4 的 Moran 和无关地图保留。再经工具移除 K4，只关其 Moran。Web 测试等到第二个管理器就绪后再操作。未逐种复核所有分析类型的权重绑定。
+
+### 7.1　Map → Conditional Map · 阶段 232
+
+- 参照[卷一 §8.4.3 图 8.18](https://lanselin.github.io/introbook_vol1/conditionalplots.html#conditionalmaps)，旧版另用 ChicagoCCA，两个条件初始为空，地图主题默认首个数值。选 2000_POP、2010_POP 和 TOT_POP。默认 3×3，右键显示精度初始 3，未勾固定小数。改为固定一位，横轴 22675.0、43557.0，纵轴由下至上 21659.5、39693.5。六色图例 0、19、19、20、16、3。
+- Rust 对照 CatClassifData::GetBreakVal，用相邻类极值中点，只有一侧有数据就取该侧，无数据不标。自定义断点保留原值。地图和其他条件图共用分界标签，唯一值按格居中，未改变成员。MCP/WebMCP 返回 horizontalDividers、verticalDividers 和图例计数。条件字段目前只列数值，旧版的文本分组另核。
+- visit232 在中文 Electron/Metal 与英文 Chromium/Wasm 均通过。检查右键关闭放弃、固定一位、纵轴顺序、六色计数、九格 0/3/23、2/20/3、24/2/0 和 .gda 重开，再改为单轴，21999.25 和 45000.75 原样返回。截图核对后追加中文图例修正，conditional-labels232.cjs 核对两类离群点、保留用户文本、唯一值、空断点及三位小数。见 runs/phase232。
 
 ## 复核依据
 
