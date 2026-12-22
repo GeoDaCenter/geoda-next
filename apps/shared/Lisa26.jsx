@@ -54,6 +54,14 @@ export const css=`
 .lisa-root[data-choosing] .lisa-setup .xp-row{align-items:stretch;display:grid;gap:10px}
 .lisa-root[data-choosing] .lisa-setup .xp-row label{display:grid;gap:5px}
 .lisa-root[data-choosing] .xp-row select{width:300px;max-width:100%}
+.lisa-root[data-choosing] .lisa-setup[data-diff] .xp-row{display:flex;align-items:end;flex-wrap:wrap;gap:12px}
+.lisa-root[data-choosing] .lisa-setup[data-diff]{width:min(470px,96%)}
+.lisa-root[data-choosing] .lisa-setup[data-diff] label{flex:1 1 90px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.lisa-root[data-choosing] .lisa-setup[data-diff] label select{min-width:0;width:100%}
+.lisa-root[data-choosing] .lisa-setup[data-diff] label:first-child{flex-basis:145px}
+.lisa-root[data-choosing] .lisa-setup[data-diff] label:has(#lisa26-weights){flex-basis:65%}
+.lisa-root[data-choosing] .lisa-setup[data-diff] [role=alert]{flex-basis:100%;color:#ac4326}
+.lisa-root[data-choosing] .lisa-setup[data-diff] [aria-hidden]{align-self:end;margin-bottom:7px}
 .lisa-root[data-choosing] .xp-empty{display:none}
 .lisa-root[data-choosing] .lisa-popup{margin:auto;width:min(360px,96%);position:absolute;inset:0;height:fit-content}
 .lisa-root[data-choosing] .lisa-setup .xp-row label.vp-row{display:flex;flex-direction:row;align-items:center}
@@ -248,7 +256,7 @@ function MoranPanel({type,display,...props}){
   },()=>refresh(v=>v+1),584,370,'Map tools',true,{basemap:base.button,layers:stack.buttons});
   const [page,setPage]=useState(0);
   const sheet=useMemo(()=>lisaSheet(props.split,page),[props.split,page]);
-  const panel={...props,sheet,status,weightsLabel:display.weightsLabel,scopeRows:display.scopeRows,components:display.components,
+  const panel={...props,sheet,status,time:display.time,weightsLabel:display.weightsLabel,scopeRows:display.scopeRows,components:display.components,
     ...(!props.split&&{camera,setCamera,base,stack,graph,appearance,border})};
   const title=t(titles[type]);
   const legend=view.legends[type];
@@ -826,7 +834,7 @@ export function Lisa26({kind,data,profiles,time,owner,epoch,view:restored,initia
         ['getis','getisStar'].includes(other.kind)?(other.standard?' · Row-standardized':' · Binary'):'')}};
   React.useLayoutEffect(()=>{
     if(portable&&result&&!pair&&!box&&visible.cluster&&visible.significance&&!hiddenMaps?.includes('significance'))
-      return registerLisaMap(display.id,'significance',{...mapProps,status,weightsLabel:display.weightsLabel,
+      return registerLisaMap(display.id,'significance',{...mapProps,status,time,weightsLabel:display.weightsLabel,
         scopeRows:display.scopeRows,components:display.components});
     if(portable&&pair&&!hiddenMaps?.includes('paired'))return registerLisaMap(display.id,'comparison',pair);
   });
@@ -858,7 +866,8 @@ export function Lisa26({kind,data,profiles,time,owner,epoch,view:restored,initia
     <option value="custom">{method==='alpha'?t('Custom Inference…'):method==='fdr'?'FDR':'Bonferroni'}</option>
   </select>;
   const sourceGroup=uni&&result&&!other&&groupOf(time,result.fields[0]);
-  const titled=sourceGroup?{...result,fields:[periodLabel(time,result.fields[0])]}:result;
+  const titled=sourceGroup||kind==='diffLocal'&&result?
+    {...result,fields:result.fields.map(field=>periodLabel(time,field))}:result;
   const splitTitle=split?.axes.map(a=>periodLabel(time,a.field)).join(' × ');
   const mapType=visible.cluster?'cluster':visible.significance?'significance':null;
   const title=pair?pair.left.caption:result&&portable&&mapType&&!box?
@@ -896,9 +905,9 @@ export function Lisa26({kind,data,profiles,time,owner,epoch,view:restored,initia
       {result&&trigger}
       {!result&&<button onClick={onClose}>{t('Close')}</button>}
     </header>
-    <div className="lisa-setup" hidden={!setup}>
+    <div className="lisa-setup" data-diff={kind==='diffLocal'||undefined} hidden={!setup}>
     {join&&!result&&<h3>{t(quantile?(kind==='quantileMulti'?'Multivariate Quantile LISA':'Quantile LISA'):kind==='joinLocal'?'Binary Variable Settings':kind==='joinCo'?'Multi-Variable Settings':'Variable Settings')}</h3>}
-    {chooseOutputs&&<h3>{t(multi?'Multi-Variable Settings':kind==='ebLocal'?'Rates Variable Settings':'Variable Settings')}</h3>}
+    {chooseOutputs&&<h3>{t(kind==='diffLocal'?'Differential Moran Variable Settings':multi?'Multi-Variable Settings':kind==='ebLocal'?'Rates Variable Settings':'Variable Settings')}</h3>}
     <fieldset className="xp-row xp-controls" disabled={busy||!!popup}>
       {uni?<Variable id="lisa26-variable" data={data} time={time} field={fields[0]} onChange={change}/>:
         advanced?<Variables28 expanded={chooseOutputs} {...{data,time,kind,fields}} onChange={change}/>:

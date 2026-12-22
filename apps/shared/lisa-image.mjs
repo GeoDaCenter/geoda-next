@@ -2,6 +2,7 @@
 // clipboard, file download and MCP PNG. No screen capture or external tiles.
 import {comparisonValues} from './comparison46.mjs';
 import {cellSummary} from './lisa26.mjs';
+import {periodLabel} from './time20.mjs';
 import {lisaMethods} from './view-state.cjs';
 // Classic LISA maps retain the class hue on selection, including in PNG exports.
 export function lisaOutline(color){
@@ -38,9 +39,11 @@ export function lisaTitle(type,result,override,t=s=>s){
   if(result.kind==='gearyLocal')return t(type==='cluster'?'Local Geary Cluster Map':'Local Geary Significance Map')+
     ' · C_'+fields+' · '+(override||weights);
   const label=type==='cluster'?'LISA Cluster Map':'LISA Significance Map';
-  const subtitle={medianLocal:'Median',diffLocal:'Differential',ebLocal:'EB Rate'}[result.kind];
+  if(result.kind==='diffLocal')return t(type==='cluster'?'Differential LISA Cluster Map':'Differential Significance Map')+
+    ': '+(override||weights)+', '+result.fields.join(' - ')+' ('+result.permutations+' '+t('perm')+')';
+  const subtitle={medianLocal:'Median',ebLocal:'EB Rate'}[result.kind];
   if(result.kind==='lisa26'||subtitle){
-    const variable=result.fields.join(result.kind==='diffLocal'?' − ':' / ');
+    const variable=result.fields.join(' / ');
     return t(label)+(subtitle?' ('+t(subtitle)+')':'')+' · '+variable+' · '+(override||weights);
   }
   return 'LISA '+(type==='cluster'?'Cluster':'Significance')+' Map · '+fields+' · '+(override||weights);
@@ -117,7 +120,8 @@ function draw(panel,type){
   ctx.scale(2,2);
   ctx.fillStyle='#ffffff';ctx.fillRect(0,0,width,height);
   ctx.fillStyle='#16334d';ctx.font='bold 16px sans-serif';
-  ctx.fillText(panel.caption||((split?'Conditional Map · ':'')+lisaTitle(type,result,panel.weightsLabel)),16,26,width-32);
+  ctx.fillText(panel.caption||((split?'Conditional Map · ':'')+lisaTitle(type,result.kind==='diffLocal'?
+    {...result,fields:result.fields.map(f=>periodLabel(panel.time,f))}:result,panel.weightsLabel)),16,26,width-32);
   ctx.fillStyle='#d6e0e7';ctx.fillRect(0,40,width,1);ctx.fillRect(194,41,1,height-74);
   ctx.font='13px sans-serif';
   legend.forEach(({color,label,n},i)=>{

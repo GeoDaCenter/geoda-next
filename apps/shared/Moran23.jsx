@@ -393,7 +393,7 @@ export function Moran23({view,epoch,owner,record,initialFit,kind,data,time,activ
     }}>
     <style>{style+css}</style>
     <fieldset className="xp-row xp-controls" style={{margin:0,border:'none',display:result&&!editing?'none':undefined}} disabled={busy}>
-      <legend>{t(kind==='moranEB'?'Empirical Bayes Rate Standardization Variables':kind==='moranBi'?'Bivariate Moran Variable Settings':'Variable Settings')}</legend>
+      <legend>{t(kind==='moranDiff'?'Differential Moran Variable Settings':kind==='moranEB'?'Empirical Bayes Rate Standardization Variables':kind==='moranBi'?'Bivariate Moran Variable Settings':'Variable Settings')}</legend>
       {!weightNames.length&&!activeWeights&&<div role="status" data-moran-no-weights="" style={{flexBasis:'100%'}}>
         <strong>{t('No Weights Found')}</strong> · {t('Load weights in Tools → Weights Manager or use first-order Queen or Rook below.')}
       </div>}

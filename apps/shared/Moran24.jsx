@@ -6,8 +6,8 @@ import {Save100} from './Save100.jsx';
 
 export function initial24(data,time,kind){
   if(kind==='moranDiff'){
-    const group=groupOf(time,data.x)||time?.groups[0];
-    return group?group.fields.slice(-2).reverse():[];
+    // Classic starts with the first time group, second period minus first.
+    return time?.groups?.[0]?.fields.slice(0,2).reverse()??[];
   }
   const fields=Object.keys(data.columns);
   return Array.from(new Set([data.x,data.y,...fields].filter(f=>fields.includes(f)))).slice(0,2);
@@ -34,7 +34,7 @@ export function Moran24({data,time,kind,fields,onChange}){
       const title=diff?'Select variable':label;
       return <React.Fragment key={i}>
         {(!diff||i===0)&&<label>{t(title)}
-          <select aria-label={title} id={'moran24-variable-'+i} value={group?.fields[0]||field||''}
+          <select aria-label={t(title)} id={'moran24-variable-'+i} value={group?.fields[0]||field||''}
             onChange={e=>{
               const key=e.target.value;
               const selected=groupOf(time,key);
@@ -48,7 +48,7 @@ export function Moran24({data,time,kind,fields,onChange}){
           </select>
         </label>}
         {group&&<label>{t(diff?label:'Time')}
-          <select aria-label={diff?label:label+' time'} id={'moran24-period-'+i} value={period}
+          <select aria-label={diff?t(label):label+' time'} id={'moran24-period-'+i} value={period}
             onChange={e=>set(i,group.fields[+e.target.value])}>
             {time.labels.map((name,j)=><option key={j} value={j}>{name}</option>)}
           </select>
@@ -56,7 +56,7 @@ export function Moran24({data,time,kind,fields,onChange}){
         {diff&&i===0&&<span aria-hidden="true">−</span>}
       </React.Fragment>
     })}
-    {diff&&fields.length===2&&<small>Δ = {fields[0]} − {fields[1]}</small>}
+    {diff&&fields.length===2&&fields[0]===fields[1]&&<span role="alert">{t('Please choose two different time periods.')}</span>}
   </>;
 }
 
