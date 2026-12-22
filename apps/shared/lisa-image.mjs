@@ -102,6 +102,7 @@ function drawBackdrop(ctx,base){
   ctx.restore();
 }
 
+const tileCredit='OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors';
 function draw(panel,type){
   if(type==='comparison')return drawPair(panel);
   const {geo,selected,result,view,status}=panel;
@@ -165,6 +166,12 @@ function draw(panel,type){
     paths.forEach((_,i)=>paint(i));
   }
   ctx.restore();
+  if(panel.base?.image){
+    ctx.font='11px sans-serif';
+    const w=ctx.measureText(tileCredit).width+12;
+    ctx.fillStyle='#ffffffed';ctx.fillRect(width-w,height-52,w,19);
+    ctx.fillStyle='#20384a';ctx.fillText(tileCredit,width-w+6,height-39);
+  }
   if(status){
     ctx.fillStyle='#f1f5f8';ctx.fillRect(0,height-32,width,32);
     ctx.fillStyle='#30485b';ctx.fillText(mapStatus(panel),15,height-11);
@@ -226,6 +233,7 @@ export async function readLisaMap(args){
   const legend=view.legends[map];
   const meta={legend,fields:result.fields,cutoff:view.cutoff,permutations:result.permutations,
     seed:result.seed,ranges:result.ranges,selected:selected.length,total:keys.length};
+  if(panel.base?.image)meta.attribution=tileCredit;
   if(panel.camera)Object.assign(meta,{camera:panel.camera,style:panel.base?.options,background:panel.base?.summary});
   if(split)meta.conditional=cellSummary(split,view);
   if(output==='png'){

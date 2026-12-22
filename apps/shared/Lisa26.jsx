@@ -197,7 +197,7 @@ function MoranPanel({type,display,...props}){
   const tools=React.useRef(null);
   const [camera,setCamera]=useState([.5,.5,1]);
   const [redraw,refresh]=useState(0);
-  const base=useLisaBase(props.geo,camera,epoch,display.run,props.split);
+  const base=useLisaBase(props.geo,camera,epoch,display.run,props.split,redraw);
   const nav=useSvgNavigation(camera,setCamera,type,()=>{
     const marked=new Set(selected);
     onSelect(keys.flatMap((_,i)=>marked.has(i)?[]:[i]),'replace');

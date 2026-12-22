@@ -22,7 +22,7 @@ const Offline=React.memo(function Offline({tiles}){
   </g>;
 });
 
-export function useWindowBase({single,outline,opts,state,queue,live,viewportExtent}){
+export function useWindowBase({single,outline,opts,state,queue,live,viewportExtent,refresh}){
   const t=usePlotText();
   const [style,setStyle]=useState(()=>({
     source:opts?.basemap||'none',labels:opts?.labels??true,rivers:opts?.rivers??true,
@@ -74,7 +74,7 @@ export function useWindowBase({single,outline,opts,state,queue,live,viewportExte
     <button type="button" className="map-settings" aria-haspopup="dialog" onClick={()=>show(true)}>{t('Basemap')}</button>
     {prompt}
   </>;
-  const connection=online?<OnlineMap project={project} epoch={state.epoch}
+  const connection=online?<OnlineMap key={refresh} project={project} epoch={state.epoch}
     local={{allowed,receive,connect:()=>allow(true)}}/>:null;
   const underlay=image||tiles?<svg width={620} height={500} overflow="hidden" pointerEvents="none">
     {image?<image href={image.url} x={left*620} y={top*500} width={width*620} height={height*500}

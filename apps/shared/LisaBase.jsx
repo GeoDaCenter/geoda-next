@@ -5,7 +5,7 @@ import basemap from '../../assets/icons/24x24/34.png';
 
 // Use the displayed SVG rectangle, including letterboxing, in Mercator radians.
 // Increasing the camera zoom requests fresh tiles without moving any row centers.
-export function useLisaBase(geo,camera,epoch,query,split){
+export function useLisaBase(geo,camera,epoch,query,split,refresh){
   const t=usePlotText(),live=useRef(),queue=useRef(Promise.resolve()),canvas=useRef();
   live.current={query};
   const [ratio,resize]=useState(584/370);
@@ -25,7 +25,7 @@ export function useLisaBase(geo,camera,epoch,query,split){
     const left=584*u-width/2,top=370*v-height/2;
     return {left,top,width,height,extent:[x+w*left/584,y+h*top/370,w*width/584,h*height/370]};
   },[x,y,w,h,u,v,z,ratio]);
-  const base=useWindowBase({single:available,state:{epoch},live,queue,viewportExtent:viewport.extent});
+  const base=useWindowBase({single:available,state:{epoch},live,queue,refresh,viewportExtent:viewport.extent});
   if(!available)return {canvas};
   const {left,top,width,height}=viewport;
   const button=<button type="button" data-lisa-basemap="" aria-label={t('Base Map')} title={t('Base Map')}

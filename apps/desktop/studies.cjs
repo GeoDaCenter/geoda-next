@@ -292,13 +292,16 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
         !['pairs','weights22','ols', 'lag', 'error', 'slx', 'tsls', 'gm_lag', ...Object.keys(require('../shared/gmm.json')), ...Object.keys(require('../shared/advanced-regression.json')), 'kmeans', 'kmedians', 'ward', 'lowess', 'averages', 'scatter', 'matrix', 'data', 'distribution', 'multivariate', 'geometry', 'statmap', 'spatial_tool', 'cluster_tool'].includes(spec?.model))
     )
       throw Error('Unavailable study');
-    if (v.busy) throw Error('Please wait for the current calculation.');
+    // Tile reads do not modify the study. Keep the camera responsive while
+    // Rust draws the offline fallback, with at most one tile read per window.
+    const task=spec.model==='statmap'&&spec.method==='basemap'?'backgroundBusy':'busy';
+    if (v[task]) throw Error('Please wait for the current calculation.');
     if(spec.job){
       if(v.kind!=='tsne'||spec.model!=='cluster_tool'||spec.method!=='tsne'||spec.job.id!==epoch+'/'+v.id)
         throw Error('Expired t-SNE window');
       v.tsneJob=spec.job;
     }
-    v.busy = true;
+    v[task] = true;
     return new Promise((resolve, reject) => {
       const request = ++serial;
       pending.set(request, { v, resolve, reject });
@@ -310,7 +313,7 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
       if(spec.job&&!result?.iteration)v.tsneJob=null;
       return result;
     }).finally(() => {
-      v.busy = false;
+      v[task] = false;
     });
   });
   ipcMain.on('study-brush', (e, epoch, b) => {
