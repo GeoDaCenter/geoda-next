@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、三轴旋转、带权重选框、导出和重开|见 16、16.1 与 16.2，仍有双键平移与右拖差异|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测鼠标与键盘排序、分位图例、刷选、复制、导出和重开|见 17、17.1，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，仍有 64 格限制|
-|19|Clusters|操作，19 项均已走查|Validation 单列报告和可选的多分区比较已接通|各项差异见 19.1–19.19，下一项 Moran Scatter Plot|
+|19|Clusters|操作，19 项均已走查|复核 PCA 得分与按列保存，SVD / Eigen 按旧版分别缩放|各项差异见 19.1–19.19 及后续复核|
 |20|Moran Scatter Plot|操作，单变量与双变量运行，差分提示、EB 对话框及右键|四类窗口、跨期校验、配色和推断接口，双端项目重开通过|无权重交互、部分扩展面板和剪贴板仍待核，见 20.1|
 |21|Spatial Correlogram / Distance Scatter Plot|操作，两个参数窗口、估算和相关图 Apply。距离散点图菜单补核源码|双端 15 组相关、三条 LOESS、按配对联动、配色和重开通过|见 21.1–21.2，下一项 Cluster Maps|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，下一项 Time|
@@ -256,7 +256,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 对照[第二卷 §2.3 图 2.4–2.6](https://lanselin.github.io/introbook_vol2/principal-components.html)。旧版 Oaxaca 实窗检查了空输入、单变量错误、Shift 选取 ALTID、ppov_10、ppov_20 后 Run、Components、Save、独立编辑 PC1 / PC2 和 Close。SVD + Z 得到 2.03713、0.858591、0.104282，推荐 1 个。右键报告有 Save、编辑及复制命令。
 - Next 初始不选变量，教材样本提供一键选取，支持点击取消、筛选、SVD / Eigen 和 6 种变换。Rust 返回实际平移量、比例和分母供得分与重建工作表使用。保存弹窗支持逐列勾选、改名和反转。工具 geoda_view_open/update 的 standardization 支持 raw、center、z、mad、adjust、range；结果附累计比例、建议数、载荷和相关系数平方。geoda_pca_save 依次写入所选编号。
 - phase168 的 pca17 四项通过，覆盖两种求解器、六种变换、重建、非法编号原子回滚与乱序写入。visit168 通过中文 Electron 和英文 Chrome，ItalyBanks 261 行，第一特征值 2.986745，Kaiser 3，GeoDa 推荐 7，达到 95% 需 8。保存 PC2 后确认无 PC1，首行 0.4333050734。两端工具验证了 MAD + Eigen 写回反向 PC2。
-- 差异保留：最多 32 个完整变量且不得超过观测数。Z 下两种方法都保留样本尺度以便直接对照，旧版 Eigen 额外除以总体均方根。只读报告支持预览、全选、复制和文本下载，不允许剪切、粘贴及改写计算结果。高级工作表仍有英文说明。历史用例改为显式选取教材变量，未全量重跑。
+- 差异保留：最多 32 个完整变量且不得超过观测数。Eigen 标准化得分已按旧版更正，见阶段 256。只读报告支持预览、全选、复制和文本下载，不允许剪切、粘贴及改写计算结果。高级工作表仍有英文说明。历史用例改为显式选取教材变量，未全量重跑。
 
 ### 19.2　MDS
 
@@ -776,6 +776,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - geoda_analysis_rows 返回 cell、category 和 canvasCenter，geoda_conditional_map_select 使用 summary.canvas 坐标的矩形、圆或线，按记录键提交。界面与工具共用投影中心和 containsCenter，保留分类与着色，线选容差按视图坐标单位计算，不按显示器像素计算。
 - visit255 中文桌面与英文 Web 使用同一 1098×807 视图，按社区号核对鼠标与工具的结果：圆 43、49、66、71，线 49、66、71，反向小矩形 66。过期修订被拒绝，减选可清空。两个工具契约测试通过。
 - 本地 dist/GeoDa-Next-Teaching-255 生成 macOS 和 Web 开发构建，包内 66 个工作区与 10 个地图工具加载、69 项资源校验与 codesign 深度严格验证通过。包含工作区并行中的回归改动，非发布包，未替换已安装应用。
+
+### 19.1.1　PCA 得分与标准化 · 阶段 256
+
+- 旧版 ChicagoCCA 77 行，TOT_POP、WHITE、UNEMP。对照[第二卷图 2.4–2.8](https://lanselin.github.io/introbook_vol2/principal-components.html)，切换 SVD / Eigen 和 Z / Raw，检查 Run、Components、Save 及 PC1 命名框。原版 Algorithms/pca.cpp 在 Eigen 投影前按 n 计算各列 RMS，Z 变换亦如此。SVD 用 n−1。
+- Rust 更正 Eigen + Z 得分和重建比例，既有数据表列未修改，重新计算时得分乘 √(n/(n−1))，轴方向沿用 Next 确定性约定。中英文结果及文本摘要显示除数，geoda_view_open/update 的 summary 返回 divisor、offsets、scales。修正 geoda_pca_save 省略反向轴时错误传入空列表的问题。
+- phase256 中文 Electron/Metal 和英文 Chrome 的 visit256 均通过。四次计算的特征值对照旧版显示值，误差 ≤ 1e−5 × max(1, |参考值|)。Z 首特征值 1.911830，验证 PC1 载荷绝对值、平方相关、77 行得分比例和保存列。ItalyBanks 的 Rust pca17 四项及 Native/Wasm pca17、loading35、factors62 通过，四组完整还原的最大绝对误差 < 2.2e−14。
 
 ## 复核依据
 

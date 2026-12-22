@@ -59,8 +59,8 @@ function ScoreWorksheet({data,fields,result,transform,onSelect}){
         checked={reverse} onChange={e=>flip(e.target.checked)}/> {t('Reverse sign in worksheet')}</label>
     </div>
     <p>{t('Reversing a component changes its scores and leaves squared correlations unchanged.')}</p>
-    <div style={{overflow:'auto'}}><table aria-label="Score calculation">
-      <thead><tr><th>{t('Variable')}</th><th>{t('Value')}</th><th>{t(transformLabels[transform])}</th>
+    <div style={{overflow:'auto'}}><table aria-label={t('Score calculation')}>
+      <thead><tr><th>{t('Variable')}</th><th>{t('Value')}</th><th>{t(result.pca.solver==='Eigen'?'RMS-scaled input':transformLabels[transform])}</th>
         <th>{t('Loading')}</th><th>{t('Product')}</th><th>r²</th></tr></thead>
       <tbody>{rows.map(({field,value,input,loading,product,r2})=>
         <tr key={field} data-score-name={field} data-score-r2={r2} data-score-product={product}>
@@ -69,7 +69,7 @@ function ScoreWorksheet({data,fields,result,transform,onSelect}){
           <td title={String(r2)} style={{background:'linear-gradient(to right,#bfe6df '+pct(r2)+',transparent 0)'}}>{(100*r2).toFixed(1)}%</td>
         </tr>)}</tbody>
     </table></div>
-    <p>{t('Sum of products')} <b data-score-sum={sum}>{number(sum)}</b> · {pc(component)} score <b data-score-value={score}>{number(score)}</b></p>
+    <p>{t('Sum of products')} <b data-score-sum={sum}>{number(sum)}</b> · {pc(component)} {t('Score')} <b data-score-value={score}>{number(score)}</b></p>
   </div>
 }
 
@@ -92,7 +92,7 @@ export function PcaResults({fields,options,run,fit,reversed,data,result,onSelect
   const [preview,showText]=useState(false);
   const [worksheet,showSheet]=useState(false);
   const matrices=reportTables(fields,fit);
-  const text=reportText(fields,fit,options,matrices);
+  const text=reportText(fields,fit,options,matrices,t);
   const indices=(names??[]).map((_,i)=>i+1).filter(k=>!omit.includes(k));
   const chosen=indices.map(k=>names[k-1].trim());
   const valid=chosen.length>0&&chosen.every(Boolean)&&new Set(chosen.map(n=>n.toLowerCase())).size===chosen.length;
@@ -123,6 +123,8 @@ export function PcaResults({fields,options,run,fit,reversed,data,result,onSelect
   }
   return <section className="region-audit" data-pca-results="">
     <strong>{t('PCA Results')} · {fit.solver}</strong>
+    <span data-pca-divisor={fit.divisor}> · {t('Divisor')} {fit.solver==='Eigen'?'n':'n − 1'} = {fit.divisor}</span>
+    {fit.solver==='Eigen'&&<p>{t('Eigen scales each transformed column by its root mean square.')}</p>}
     <p>{t('GeoDa suggests')} <b>{fit.recommended}</b> ({pct(fit.cumulative[fit.recommended-1])}) ·
       {t('First reaching 95%')}: <b>{fit.reaches95}</b> ({pct(fit.cumulative[fit.reaches95-1])})
       {options.transform==='z' && <> · {t('Kaiser criterion')}: <b>{fit.kaiser}</b></>}</p>
@@ -139,7 +141,7 @@ export function PcaResults({fields,options,run,fit,reversed,data,result,onSelect
       <strong>{t('Save Results: PCA')}</strong><p>{t('Variable Name')}</p>
       {effective.length>0&&<label>
         <input data-use-signs="" type="checkbox" style={{width:15,minHeight:15,verticalAlign:'middle'}}
-          checked={orient} onChange={e=>{setOrient(e.target.checked);setMirror(0)}}/> Use worksheet signs · reverse {effective.map(i=>'PC'+i).join(', ')}
+          checked={orient} onChange={e=>{setOrient(e.target.checked);setMirror(0)}}/> {t('Use worksheet signs')} · {t('Reverse')} {effective.map(i=>'PC'+i).join(', ')}
       </label>}
       {reversed>0 && reversed<=names.length && <label>
         <input data-pca-mirror="" type="checkbox" style={{width:15,minHeight:15,verticalAlign:'middle'}}
@@ -183,8 +185,8 @@ export function PcaResults({fields,options,run,fit,reversed,data,result,onSelect
       {matrices.map(([label,rows])=><details key={label} open={label==='Variance decomposition' && fields.length>2}>
         <summary>{t(label)}</summary>
         <div style={{overflow:'auto',marginBottom:10}}>
-          <table aria-label={label}>
-            <thead><tr><th scope="col">Variable</th>{fields.map((f,i)=><th key={f} scope="col">{pc(i)}</th>)}</tr></thead>
+          <table aria-label={t(label)}>
+            <thead><tr><th scope="col">{t('Variable')}</th>{fields.map((f,i)=><th key={f} scope="col">{pc(i)}</th>)}</tr></thead>
             <tbody>{rows.map(([name,...values])=><tr key={name}>
               <th scope="row" style={{textAlign:'left',whiteSpace:'nowrap'}}>{label==='Variance decomposition'?t(name):name}</th>
               {values.map((v,j)=><td key={j} title={String(v)}>{number(v)}</td>)}

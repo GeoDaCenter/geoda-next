@@ -1342,7 +1342,7 @@ export async function workspaceCommand(name,args,host){
     if(JSON.stringify(windows().find(w=>w.id===prior.id))!==JSON.stringify(prior))throw Error('Analysis settings changed');
     const {solver,transform}=prior.options;
     let edit;
-    if(pca)edit={components:fields,x:prior.fields,options:{solver,transform,componentIndices:indices,reverseComponents:reverse}};
+    if(pca)edit={components:fields,x:prior.fields,options:{solver,transform,componentIndices:indices,...(reverse.length?{reverseComponents:reverse}:{})}};
     else{
       const out=host.analysisRows(prior.id);
       if(!out?.axes||out.keys.length!==initial.rows)throw Error('Use a fitted result with up to 1000 rows');

@@ -33,7 +33,8 @@ async function pca({menu,toolbar,call,drive,capture}){
     q('[data-summary-preview]').click();
     await wait(()=>q('[data-pca-summary] textarea'));
     const preview=q('[data-pca-summary] textarea');
-    if(!preview.value.includes('Kaiser criterion: 3')||!preview.value.includes('First count reaching 95%: 8'))throw Error('Summary');
+    const labels=window.study?['Kaiser 准则: 3','首次达到 95% 的成分数: 8']:['Kaiser criterion: 3','First count reaching 95%: 8'];
+    if(!labels.every(label=>preview.value.includes(label)))throw Error('Summary');
     preview.nextElementSibling.click();
     const count=q('[data-pca-count]');count.value='2';count.dispatchEvent(new Event('change',{bubbles:true}));
     await wait(()=>q('[data-pca-save]')?.matches(':enabled'));

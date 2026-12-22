@@ -33,7 +33,7 @@ for(const [name,r] of Object.entries(result)){
     const variable=centered(columns[field]);
     for(const [j,other] of x.entries()){
       const y=centered(columns[other]);
-      const covariance=dot(variable,y)/(transform==='z'?Math.sqrt(dot(variable,variable)*dot(y,y)):rows.length-1);
+      const covariance=dot(variable,y)/(transform==='z'||options.solver==='Eigen'?Math.sqrt(dot(variable,variable)*dot(y,y)):rows.length-1);
       const spectral=sum(f.loadings.map((v,k)=>v[i]*v[j]*f.eigenvalues[k]));
       close(covariance,spectral,1e-9);
       const score=centered(j<2?r.coordinates.map(row=>row[j]):f.remaining[j-2]);
@@ -52,7 +52,8 @@ for(const [name,r] of Object.entries(result)){
   }
   const ranked=f.squared.slice(0,2).map(v=>x.map((field,i)=>[field,v[i]]).sort((a,b)=>b[1]-a[1]).slice(0,3));
   if(transform==='z'){
-    close(r.coordinates[0][0],2.2624,5e-5);close(r.coordinates[1][0],1.1769,5e-5);
+    const scale=options.solver==='Eigen'?Math.sqrt(261/260):1;
+    close(r.coordinates[0][0],2.2624*scale,5e-5);close(r.coordinates[1][0],1.1769*scale,5e-5);
     const expected=[{INTR_13:.617,EQLN_13:.573,CAPRAT13:.518},{NPL_13:.526,Z_13:.311}];
     for(const [i,exp] of expected.entries())for(const [field,value] of Object.entries(exp))close(f.squared[i][x.indexOf(field)],value,.00051);
     assert.deepEqual(ranked[1].map(p=>p[0]),['NPL_13','LLP_13','Z_13']);

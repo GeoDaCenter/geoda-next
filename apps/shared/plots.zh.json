@@ -1,4 +1,11 @@
 {
+  "Eigen scales each transformed column by its root mean square.": "Eigen 用每列变换后的均方根缩放该列。",
+  "RMS-scaled input": "均方根缩放后的输入",
+  "GeoDa suggested count": "GeoDa 建议保留数",
+  "First count reaching 95%": "首次达到 95% 的成分数",
+  "Score": "得分",
+  "Use worksheet signs": "采用工作表中的符号",
+  "Score calculation": "得分计算",
   "Map legend": "地图图例",
   "Drag to move · Double-click for Legend Options": "拖动移动图例，双击打开图例选项",
   "Dock legend on left": "将图例停靠在左侧",

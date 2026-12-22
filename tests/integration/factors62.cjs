@@ -35,7 +35,8 @@ for(const [label,r] of Object.entries(reports)){
       }
     }
   }
-  const residuals=sums.map(s=>s/(rows.length-1));
+  assert.equal(fit.divisor,fit.solver==='Eigen'?rows.length:rows.length-1);
+  const residuals=sums.map(s=>s/fit.divisor);
   const errors=residuals.map((v,k)=>Math.abs(v-trace*(1-fit.cumulative[k])));
   assert(maxResidual<1e-9&&maxMatrix<1e-9&&maxUnit<1e-12&&Math.max(...errors)<1e-8);
   fits[label]={maxResidual,maxMatrix,maxUnit,residuals,trace,variance:fit.cumulative,reaches95:fit.reaches95,

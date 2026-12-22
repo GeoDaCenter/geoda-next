@@ -706,7 +706,8 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
     const recipe=analysisOptions(kind,x,values);
     if(!recipe){record(null,null);return}
     const summary=kind==='pam'||spectral||zoning?clusterSummary(data.keys,result.values,result.metrics.sizes):
-      {n:data.keys.length,...(pca?{eigenvalues:result.pca.eigenvalues,proportion:result.pca.proportion,
+      {n:data.keys.length,...(pca?{divisor:result.pca.divisor,offsets:result.pca.offsets,scales:result.pca.scales,
+        eigenvalues:result.pca.eigenvalues,proportion:result.pca.proportion,
         cumulative:result.pca.cumulative,kaiser:result.pca.kaiser,recommended:result.pca.recommended,reaches95:result.pca.reaches95,
         loadings:result.pca.loadings,squared:result.pca.squared}:{})};
     if(zoning){

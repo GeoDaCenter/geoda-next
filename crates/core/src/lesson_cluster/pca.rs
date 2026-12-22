@@ -131,8 +131,8 @@ fn prepare_columns(
         return Err("Choose a valid data transformation.".into());
     }
     // Classic Eigen normalizes X'X by the column RMS before diagonalization.
-    // For Z retain Next's sample scores (same correlation matrix for both solvers).
-    let rms = transform != "z" && for_pca && options["solver"] == "Eigen";
+    // It also projects the RMS-scaled columns, including after Z scoring.
+    let rms = for_pca && options["solver"] == "Eigen";
     let divisor = if rms { n } else { n - 1 } as f64;
     let mut offsets = Vec::with_capacity(p);
     let mut scales = Vec::with_capacity(p);

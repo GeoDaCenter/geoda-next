@@ -38,8 +38,11 @@ fn italy_banks_textbook_2013() {
         close(&p["proportion"][0], 0.2987, 5e-5);
         close(&p["proportion"][1], 0.1763, 5e-5);
         close(&p["cumulative"][9], 1., 1e-13);
-        close(&r["values"][0], 2.2624, 5e-5);
-        close(&r["values"][1], 1.1769, 5e-5);
+        let divisor: f64 = if solver == "Eigen" { 261. } else { 260. };
+        close(&p["divisor"], divisor, 1e-12);
+        let factor = (divisor / 260.).sqrt();
+        close(&r["values"][0], 2.2624 * factor, 5e-5);
+        close(&r["values"][1], 1.1769 * factor, 5e-5);
         for (i, j, v) in [
             (0, 5, 0.617),
             (0, 7, 0.573),
@@ -54,7 +57,7 @@ fn italy_banks_textbook_2013() {
         for (j, name) in spec(solver)["x"].as_array().unwrap().iter().enumerate() {
             let col = ds.numeric(name.as_str().unwrap());
             let mean = col.iter().sum::<f64>() / 261.;
-            let sd = (col.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / 260.).sqrt();
+            let sd = (col.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / divisor).sqrt();
             for (i, raw) in col.iter().enumerate() {
                 let z = loading
                     .iter()
@@ -149,7 +152,7 @@ fn transformed_input_and_selected_output_columns() {
                     (x.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (n - 1.)).sqrt(),
                 ),
             };
-            let b = if solver == "Eigen" && transform != "z" {
+            let b = if solver == "Eigen" {
                 (x.iter().map(|v| (v - a).powi(2)).sum::<f64>() / n).sqrt()
             } else {
                 b

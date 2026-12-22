@@ -14,12 +14,13 @@ export function reportTables(fields,fit){
       .map(([label,values])=>[label,fields.map((f,i)=>[f,...values.map(col=>col[i])])])
   ];
 }
-export function reportText(fields,fit,options,tables=reportTables(fields,fit)){
-  return ['PCA · '+fit.solver+' · '+transformLabels[options.transform],
-    'GeoDa suggested count: '+fit.recommended,'First count reaching 95%: '+fit.reaches95,
-    ...(options.transform==='z'?['Kaiser criterion: '+fit.kaiser]:[]),
-    ...tables.flatMap(([label,rows])=>[label,['Variable',...fields.map((_,i)=>pc(i))].join('\t'),
-      ...rows.map(([name,...values])=>[name,...values.map(number)].join('\t'))])].join('\n');
+export function reportText(fields,fit,options,tables=reportTables(fields,fit),t=s=>s){
+  const item=(key,value)=>t(key)+': '+value;
+  return ['PCA · '+fit.solver+' · '+t(transformLabels[options.transform]),
+    item('Divisor',fit.divisor),item('GeoDa suggested count',fit.recommended),item('First count reaching 95%',fit.reaches95),
+    ...(options.transform==='z'?[item('Kaiser criterion',fit.kaiser)]:[]),
+    ...tables.flatMap(([label,rows])=>[t(label),[t('Variable'),...fields.map((_,i)=>pc(i))].join('\t'),
+      ...rows.map(([name,...values])=>[label==='Variance decomposition'?t(name):name,...values.map(number)].join('\t'))])].join('\n');
 }
 
 // Derive the calculation in Fig. 2.8 directly from the original features.

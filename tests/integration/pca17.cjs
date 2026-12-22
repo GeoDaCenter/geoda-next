@@ -13,8 +13,10 @@ for (const [solver,spec] of Object.entries(specs)) {
   assert.deepEqual(result,native[solver],solver+' full Native / Wasm result');
   const {pca,values}=result;
   close(pca.eigenvalues[0],2.98675,5e-6);
-  close(values[0],2.2624,5e-5);
-  close(values[1],1.1769,5e-5);
+  assert.equal(pca.divisor,solver==='Eigen'?261:260);
+  const scale=Math.sqrt(pca.divisor/260);
+  close(values[0],2.2624*scale,5e-5);
+  close(values[1],1.1769*scale,5e-5);
   close(pca.proportion[1],0.1763,5e-5);
   assert.equal(pca.recommended,7);
   assert.equal(pca.kaiser,3);
