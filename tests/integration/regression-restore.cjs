@@ -69,6 +69,18 @@ for(const key of ['hac_tsls_1_1_edges','hac_gm_lag_0_1_coords','hac_gm_lag_1_0_e
   'iter_gmm_hom_combo_1_iter','iter_gmm_het_endog_0_iterwx','ml_base_1','iv_fixed_q_1']){
   specs['inference_'+key]=inference[key].spec;
 }
+const reporting=require('../reference/spreg-reporting.json').cases;
+for(const key of ['slx_white_1_on','slx_hac_2_on','ols_classic_0_off','tsls_hac_1_on',
+  'tsls_white_2_skip','gm_lag_hac_1_on','iter_gmm_gm_error_het_2_0','iter_gmm_gm_combo_hom_2_0']){
+  specs['reporting_'+key]=reporting[key].spec;
+}
+const optimization=require('../reference/spreg-optimization.json').cases;
+for(const key of ['tsls_spreg_1_True','tsls_spreg_0_False','gm_lag_spreg_0_None',
+  'gm_lag_optimal_1_None','bfgs_1_1_1','ncg_2_1_1','skater_sqeuclidean_midrange',
+  'jac_exponential_10_2_0','jac_power_4_1_1','vector_eps']){
+  specs['optimization_'+key]=optimization[key].spec;
+}
+specs.standaloneLM=require('../reference/spreg-extended.json').cases['grid/olshac'].spec;
 const keys=Object.keys(specs);
 const views=[];
 for(let i=0;i<keys.length;i+=16){
@@ -79,6 +91,9 @@ const file=path.join(dir,'study.json');
 fs.writeFileSync(file,JSON.stringify(specs));
 const native=JSON.parse(execFileSync('target/release/examples/study',[grid,file]));
 const fixture={views,keys,specs,
+  reports:Object.fromEntries(keys.filter(k=>k.startsWith('reporting_')||k==='standaloneLM').map(k=>[k,{
+    ids:native[k].diagnostics.map(d=>d.id),warnings:native[k].warnings,converged:native[k].solver.converged
+  }])),
   hac: Object.fromEntries(keys.filter(k=>k.startsWith('inference_hac_')).map(k=>[k,{
     names:native[k].names, vm:native[k].vm, chow:native[k].diagnostics.find(t=>t.id==='chow_joint').stat
   }])),
@@ -116,6 +131,10 @@ function run(i,spec){
   const values=result.beta??result.regionalization.labels;
   if(values.length!==betas[i].length||!values.every((b,j)=>Math.abs(b-betas[i][j])<1e-9))
     throw Error('Coefficient drift '+key);
+  const report=window.fixture.reports[key];
+  if(report && !sameRecipe(report,JSON.parse(JSON.stringify({
+    ids:result.diagnostics.map(d=>d.id),warnings:result.warnings,converged:result.solver.converged
+  }))))throw Error('Diagnostic or warning drift '+key);
   const hac=window.fixture.hac[key];
   if(hac){
     const chow=result.diagnostics.find(t=>t.id==='chow_joint');
@@ -132,6 +151,11 @@ const timer=setInterval(()=>{
   if(checked.size===keys.length&&document.querySelectorAll('#model-output').length===keys.length){
     clearInterval(timer);
     if(document.querySelectorAll('#model-impacts-full,#model-impacts-power').length!==3)throw Error('Missing impacts');
+    if(document.querySelectorAll('[data-probit-table]').length!==2)throw Error('Missing Probit table');
+    const effects=[...document.querySelectorAll('[data-probit-table]')].map(t=>
+      t.closest('#model-output').querySelector('[data-marginal-effects]').rows.length).sort();
+    if(effects.join(',')!=='3,4')throw Error('Missing lagged marginal effects');
+    if(!document.body.textContent.includes('spreg OGMM'))throw Error('Missing OGMM covariance note');
     const tools=document.querySelector('#model-tools');
     tools.open=true;
     tools.querySelector('#model-tool-run').click();

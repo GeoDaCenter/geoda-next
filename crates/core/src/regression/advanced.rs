@@ -161,7 +161,7 @@ pub(super) fn run(
         return Ok(v);
     }
     let spatial = panel::is_spatial(model)
-        || (matches!(model, "panel_pool" | "panel_re") && w.is_some())
+        || (matches!(model, "panel_pool" | "panel_re" | "panel_fe") && w.is_some())
         || (model.starts_with("panel_")
             && (options["spat_diag"] == true
                 || options.get("slx_lags").is_some()

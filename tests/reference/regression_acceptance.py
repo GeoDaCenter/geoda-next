@@ -10,11 +10,12 @@ import sys
 from regression_three_way import ROOT, HERE, load_spreg
 from regression_phase5 import PANELS, REGIMES
 from regression_parameters import audit
+from regression_nslx_defaults import verify as verify_nslx
 
 EXPECTED = {
     'legacy': (9,8319), 'legacy-lu': (9,8319), 'phase2': (68,78727),
     'gmm': (91,35093), 'phase5': (42,66340), 'extended': (143,39968), 'sparse': (11,51200),
-    'joint': (9,5547), 'parity': (61,6854), 'simulation': (39,14274), 'controls': (35,2100), 'completion': (40,4264), 'expansion': (44,2095), 'defaults': (45,2080), 'compatibility': (60,8311), 'regional': (44,12337), 'split': (71,26735), 'inference': (98,32192)
+    'joint': (9,5547), 'parity': (61,6854), 'simulation': (39,14274), 'controls': (35,2100), 'completion': (40,4264), 'expansion': (44,2095), 'defaults': (45,2080), 'compatibility': (60,8311), 'regional': (44,12337), 'split': (71,26735), 'inference': (98,32192), 'reporting': (168,10600), 'optimization': (90,17023)
 }
 
 
@@ -79,6 +80,12 @@ def coverage(sp):
         rows[name]['evidence'] += ' + split'
     for name in ('TSLS_Regimes','GM_Lag_Regimes','GMM_Error_Regimes','ML_Lag_Regimes','Chow'):
         rows[name]['evidence'] += ' + inference'
+    for name in ('PanelFE','PooledOLS','ML_ErrorPooled','GM_ErrorPooled','OLS','TSLS','GM_Lag',
+                 'GM_Error_Het','GM_Error_Hom','GM_Endog_Error_Het','GM_Endog_Error_Hom',
+                 'GM_Combo_Het','GM_Combo_Hom'):
+        rows[name]['evidence'] += ' + reporting'
+    for name in ('Probit','TSLS','GM_Lag','NSLX','Skater_reg'):
+        rows[name]['evidence'] += ' + optimization'
     public={n for n,c in vars(sp).items() if not n.startswith(('_','Base'))
             and inspect.isclass(c) and c.__module__.startswith('spreg.')}
     assert not public-set(rows), sorted(public-set(rows))
@@ -112,15 +119,15 @@ def verify(folder,origin):
             total=sum(len(data.get(k,{})) for k in ('metrics','iterated','synthetic'))
         else:
             total=len({k.rsplit('/',1)[0] for k in data['metrics']})
-        if name in ('parity','simulation','controls','completion','expansion','defaults','compatibility','regional','split','inference'):
+        if name in ('parity','simulation','controls','completion','expansion','defaults','compatibility','regional','split','inference','reporting','optimization'):
             assert data['specs']==json.loads((HERE/f'spreg-{name}.json').read_bytes())['cases']
         actual=(total,count(data))
         assert actual==expected,(name,actual,expected)
         stats[name]=actual
     host=json.loads((folder/'hosts.json').read_bytes())
-    assert len(host['byCase'])==733 and host['checked']==sum(host['byCase'].values())
+    assert len(host['byCase'])==991 and host['checked']==sum(host['byCase'].values())
     assert all(v>0 for v in host['byCase'].values())
-    for group in ('simulation','controls','completion','expansion','defaults','compatibility','regional','split','inference'):
+    for group in ('simulation','controls','completion','expansion','defaults','compatibility','regional','split','inference','reporting','optimization'):
         cases=json.loads((HERE/f'spreg-{group}.json').read_bytes())['cases']
         assert {group+'/'+key for key in cases}=={
             key for key in host['byCase'] if key.startswith(group+'/')}
@@ -166,13 +173,17 @@ def main():
                 opts+=['--export-dir',out/'large']
             run(sys.executable,'-B',HERE/f'regression_{script}.py','--spreg-source',
                 args.spreg_source.resolve(),'--report',out/(key+'.json'),*opts)
+        run(sys.executable,'-B',HERE/'regression_nslx_defaults.py','--spreg-source',
+            args.spreg_source.resolve(),'--report',out/'nslx-defaults.json')
         with (out/'hosts.json').open('w') as f:
             run('node','tools/regression-hosts.cjs',stdout=f)
     stats=verify(out,origin)
-    report=dict(source=origin,checks=stats,coverage=matrix,
+    defaults=verify_nslx(json.loads((out/'nslx-defaults.json').read_bytes()),origin)
+    report=dict(source=origin,checks=stats,coverage=matrix,nslx_defaults=defaults,
                 parameters={k:parameters[k] for k in ('entries','parameters','counts')})
     (out/'acceptance.json').write_text(json.dumps(report,indent=2,ensure_ascii=False)+'\n')
     print('PASS',stats,len(matrix),'coverage entries')
+    print('Separate public NSLX comparison', defaults)
 
 
 if __name__=='__main__':

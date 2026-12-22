@@ -19,6 +19,13 @@ pub(crate) fn linear_fit(
     let white = flag("white_test")?;
     let moran = flag("moran")?;
     let general = flag("nonspat_diag")?;
+    let spatial = flag("spat_diag")?;
+    // Standalone LMtests use the OLS residuals even when HAC suppresses
+    // the built-in spatial report. Keep this distinct from spat_diag.
+    let standalone = flag("lm_tests")?.unwrap_or(false);
+    if standalone && spatial.is_some() {
+        return Err("Choose either lm_tests or spat_diag".into());
+    }
     if moran == Some(true) && w.is_none() {
         return Err("Residual Moran requires weights".into());
     }
@@ -35,8 +42,6 @@ pub(crate) fn linear_fit(
             .map_err(|e| e.to_string())?;
     let vif: bool = serde_json::from_value(obj.remove("vif").unwrap_or(json!(false)))
         .map_err(|e| e.to_string())?;
-    let tests: bool = serde_json::from_value(obj.remove("spat_diag").unwrap_or(json!(false)))
-        .map_err(|e| e.to_string())?;
     if robust == Some(Robust::Ogmm) {
         return Err("Optimal GMM requires instrumental variables".into());
     }
@@ -44,10 +49,7 @@ pub(crate) fn linear_fit(
         return Err("Only HAC requires kernel settings".into());
     }
     let kind = Model::parse(model)?;
-    let (data, names) = if model == "slx" {
-        if tests {
-            return Err("The WX score tests require an OLS null model".into());
-        }
+    let (mut data, names) = if model == "slx" {
         let opts = serde_json::from_value(o).map_err(|e| e.to_string())?;
         extensions::slx_design(ds, w.ok_or("SLX requires weights")?, y, x, &opts)?
     } else {
@@ -69,6 +71,12 @@ pub(crate) fn linear_fit(
                 .collect(),
         )
     };
+    // Build WX before suppressing spatial tests. Missing spat_diag retains
+    // GeoDa's classic LM report. SLX is never the null model for WX scores.
+    let hac = robust == Some(Robust::Hac);
+    if (hac && !standalone) || spatial == Some(false) {
+        data.weights = None;
+    }
     let cols = data.design.clone();
     let fit = estimate_solver(
         data,
@@ -129,7 +137,10 @@ pub(crate) fn linear_fit(
         out["solver"]["robust"] = json!(method);
         out["solver"]["kernel"] = json!(kernel);
     }
-    if tests {
+    if hac && !standalone && (spatial == Some(true) || moran == Some(true)) {
+        out["warnings"] = json!([extensions::HAC_WARNING]);
+    }
+    if model == "ols" && (standalone || (spatial == Some(true) && !hac)) {
         let w = w.ok_or("WX tests require weights")?;
         let mut terms = cols.clone();
         terms.extend(cols[1..].iter().map(|v| w.lag_vector(v)));

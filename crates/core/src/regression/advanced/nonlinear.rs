@@ -12,6 +12,8 @@ struct Probit {
     maxiter: Option<usize>,
     bstart: Option<Vec<f64>>,
     return_last: bool,
+    predflag: bool,
+    legacy_optimizer: bool,
     optim: Option<String>,
     spat_diag: bool,
     scalem: Option<String>,
@@ -73,32 +75,51 @@ pub(super) fn probit(data: &request::Prepared, options: Value) -> Result<Value, 
     for i in 0..k {
         h[i][i] = 1.;
     }
+    let mut decrease = if method == "bfgs" {
+        norm(&state.6) * 0.5
+    } else {
+        f64::INFINITY
+    };
     for iteration in 1..=limit {
         let direction = match method {
             "bfgs" => linear(&h, &state.6),
-            "ncg" => cg_step(&state.7, &state.6),
+            "ncg" => cg_step(&state.7, &state.6, opts.legacy_optimizer),
             _ => state.4.clone(),
         };
         let delta = &direction;
         let prev = beta.clone();
-        let mut scale = 1.;
-        let next = loop {
-            let candidate = minus(&beta, -scale, delta);
-            if let Ok(next) = step(&candidate) {
-                let gain = if method == "newton" {
-                    0.
-                } else {
-                    1e-4 * scale * dot(&direction, &state.6)
-                };
-                if next.3 >= state.3 + gain - 1e-12 {
-                    beta = candidate;
-                    break next;
+        let (scale, next) = if method == "newton" || opts.legacy_optimizer {
+            let mut scale = 1.;
+            loop {
+                let candidate = minus(&beta, -scale, delta);
+                if let Ok(next) = step(&candidate) {
+                    let gain = if method == "newton" {
+                        0.
+                    } else {
+                        1e-4 * scale * dot(delta, &state.6)
+                    };
+                    if next.3 >= state.3 + gain - 1e-12 {
+                        beta = candidate;
+                        break (scale, next);
+                    }
+                }
+                scale *= 0.5;
+                if scale < 1e-8 {
+                    return Err("Probit line search failed".into());
                 }
             }
-            scale *= 0.5;
-            if scale < 1e-8 {
-                return Err("Probit line search failed".into());
-            }
+        } else if norm(delta) == 0. {
+            (0., step(&beta)?)
+        } else {
+            let (scale, (candidate, next)) =
+                wolfe::search(-state.3, -dot(delta, &state.6), decrease, 1e-4, 0.9, |t| {
+                    let b = minus(&beta, -t, delta);
+                    let next = step(&b)?;
+                    Ok((-next.3, -dot(delta, &next.6), (b, next)))
+                })?;
+            decrease = next.3 - state.3;
+            beta = candidate;
+            (scale, next)
         };
         if method == "bfgs" {
             let s = minus(&beta, 1., &prev);
@@ -114,11 +135,13 @@ pub(super) fn probit(data: &request::Prepared, options: Value) -> Result<Value, 
                 }
             }
         }
-        let converged = (if method == "newton" {
-            state.5 < 1e-4 && scale == 1.
-        } else {
-            norm(&next.6) < 1e-8
-        }) && iteration < limit;
+        let converged = iteration < limit
+            && match method {
+                "newton" => state.5 < 1e-4 && scale == 1.,
+                _ if opts.legacy_optimizer => norm(&next.6) < 1e-8,
+                "ncg" => scale * delta.iter().map(|v| v.abs()).sum::<f64>() <= 1e-5 * k as f64,
+                _ => next.6.iter().all(|v| v.abs() <= 1e-5),
+            };
         if converged || (iteration == limit && opts.return_last) {
             let (xb, score, vm, ll, ..) = next;
             if xb.iter().zip(y).all(|(&v, &a)| (2. * a - 1.) * v >= 0.) {
@@ -175,6 +198,19 @@ pub(super) fn probit(data: &request::Prepared, options: Value) -> Result<Value, 
             }
             result["marginal"] = inference_result(&slopes, &sv, None)?;
             result["marginal"]["scale"] = json!(opts.scalem.as_deref().unwrap_or("phimean"));
+            if opts.predflag {
+                let mut table = [[0usize; 2]; 2];
+                for (&obs, &pred) in y.iter().zip(&classes) {
+                    table[obs as usize][pred as usize] += 1;
+                }
+                let [[tn, fp], [fn_, tp]] = table;
+                result["predtable"] = json!({"actpos":tp+fn_,"actneg":tn+fp,"predpos":tp+fp,"predneg":tn+fn_,
+                    "truepos":tp,"trueneg":tn,"falsepos":fp,"falseneg":fn_});
+                let tpr = 100. * tp as f64 / (tp + fn_) as f64;
+                let tnr = 100. * tn as f64 / (tn + fp) as f64;
+                result["fit"] =
+                    json!({"TPR":tpr,"TNR":tnr,"BA":(tpr+tnr)*0.5,"PREDPC":100.*accuracy});
+            }
             if opts.spat_diag {
                 let w = data.weights.ok_or("Probit diagnostics require weights")?;
                 let var: Vec<_> = fitted.iter().map(|p| p * (1. - p)).collect();
@@ -204,10 +240,14 @@ pub(super) fn probit(data: &request::Prepared, options: Value) -> Result<Value, 
 }
 
 mod bfgs;
+mod wolfe;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Nslx {
     var_flag: Option<u8>,
+    conv_flag: Option<Value>,
+    #[serde(default)]
+    legacy_optimizer: bool,
     options: Option<bfgs::Settings>,
     coords: [String; 2],
     neighbors: Option<usize>,
@@ -289,7 +329,19 @@ pub(super) fn nslx(
     }
     // Differencing SSE magnifies last-bit differences between system libms.
     // Use identical kernels across targets for the finite-difference path.
-    let portable = opts.options.as_ref().is_some_and(|s| s.eps.is_some());
+    let details = match opts.conv_flag.as_ref() {
+        None => false,
+        Some(Value::Bool(b)) => *b,
+        Some(v) if v == 0 || v == 1 => v == 1,
+        _ => return Err("Use 0 or 1 for NSLX conv_flag".into()),
+    } || opts
+        .options
+        .as_ref()
+        .is_some_and(|s| s.disp.unwrap_or(false));
+    let forward = opts.options.as_ref().is_some_and(|s| s.eps.is_some());
+    let legacy = opts.legacy_optimizer;
+    let portable =
+        forward || (!legacy && (h > 1 || opts.var_flag == Some(0) || opts.options.is_some()));
     let mut graphs = vec![Vec::with_capacity(n); params.len()];
     for i in 0..n {
         // Scan blocks in source order. Keep the extra candidate needed to detect a tie.
@@ -349,6 +401,13 @@ pub(super) fn nslx(
     // Jacobian. spreg's analytic covariance uses a different exponential
     // transform, so preserve it separately from the search direction.
     let profile = |alpha: &[f64], beta: Option<&[f64]>| -> Result<Profile, String> {
+        if alpha
+            .iter()
+            .enumerate()
+            .any(|(i, v)| !v.is_finite() || (*v <= 0. && params[i % params.len()].2 == "power"))
+        {
+            return Err("NSLX requires finite decay and positive power exponents".into());
+        }
         let mut lag = vec![0.; n];
         let mut derivative = vec![vec![0.; n]; h];
         let mut covariance_design = derivative.clone();
@@ -356,7 +415,9 @@ pub(super) fn nslx(
             let idx = m % params.len();
             let power = params[idx].2 == "power";
             for (i, row) in graphs[idx].iter().enumerate() {
+                let mut wx = if legacy { lag[i] } else { 0. };
                 for &(d, index) in row {
+                    // At the adaptive boundary lim(t^alpha log t) = 0 for alpha > 0.
                     if power && d == 1. {
                         continue;
                     }
@@ -370,11 +431,15 @@ pub(super) fn nslx(
                     let arg = alpha[m] * log_weight;
                     let term = if portable { libm::exp(arg) } else { arg.exp() }
                         * data.design[j + 1][index];
-                    lag[i] += term;
+                    wx += term;
                     derivative[m][i] += term * log_weight;
                     covariance_design[m][i] += term
                         * if power {
                             log_weight
+                        } else if alpha[m] <= 0. {
+                            // Exponential trial steps need not be positive.
+                            // Only the positive final solution is used for inference.
+                            0.
                         } else {
                             -d * if portable {
                                 libm::log(alpha[m] * d)
@@ -383,11 +448,21 @@ pub(super) fn nslx(
                             }
                         };
                 }
+                if legacy {
+                    lag[i] = wx;
+                } else {
+                    lag[i] += wx;
+                }
             }
         }
         let adjusted = minus(&data.outcome, 1., &lag);
         if let Some(b) = beta {
-            let u = minus(&adjusted, 1., &linear(&data.design, b));
+            let xb = linear(&data.design, b);
+            let u = if legacy {
+                minus(&adjusted, 1., &xb)
+            } else {
+                minus(&minus(&data.outcome, 1., &xb), 1., &lag)
+            };
             return Ok(Profile {
                 beta: b.to_vec(),
                 fitted: minus(&data.outcome, 1., &u),
@@ -412,12 +487,15 @@ pub(super) fn nslx(
     if flag > 1 {
         return Err("NSLX var_flag must be 0 or 1".into());
     }
-    let joint = flag == 0 || opts.options.is_some();
+    let joint = (!legacy && h > 1) || flag == 0 || opts.options.is_some();
     let finish = |mut fit: Profile,
                   alpha: &[f64],
                   iteration: usize,
                   hessian: Option<Matrix>|
      -> Result<Value, String> {
+        if alpha.iter().any(|&v| v <= 0.) {
+            return Err("No interior positive NSLX decay optimum".into());
+        }
         let sigma = fit.sse / n as f64;
         let vm = if let Some(h) = hessian {
             h
@@ -459,6 +537,11 @@ pub(super) fn nslx(
             out["solver"]["distance_metric"] = json!(if arc { "Arc" } else { "Euclidean" });
         }
         out["solver"]["neighbors"] = json!(params[0].0);
+        if details {
+            out["solver"]["message"] = json!("Optimization terminated successfully.");
+            out["solver"]["status"] = json!(0);
+            out["solver"]["converged"] = json!(true);
+        }
         if joint {
             out["solver"]["method"] = json!("BFGS");
             out["solver"]["var_flag"] = json!(flag);
@@ -470,9 +553,10 @@ pub(super) fn nslx(
     if joint {
         let mut start = qr(&data.design, &data.outcome, Details::FitOnly)?.beta;
         start.extend(&alpha);
-        let (mut fit, hess, it) = bfgs::solve(
+        let (mut fit, hess, it, path) = bfgs::solve(
             start,
             opts.options.unwrap_or_default(),
+            legacy,
             |v| {
                 let mut f = profile(&v[p..], Some(&v[..p]))?;
                 f.beta.extend_from_slice(&v[p..]);
@@ -481,7 +565,16 @@ pub(super) fn nslx(
             &data.design,
         )?;
         let alpha = fit.beta.split_off(p);
-        return finish(fit, &alpha, it, (flag == 0).then_some(hess));
+        let mut out = finish(fit, &alpha, it, (flag == 0).then_some(hess))?;
+        out["solver"]["converged"] = json!(true);
+        out["solver"]["gradient"] = json!(if forward { "forward" } else { "analytic" });
+        if flag == 0 {
+            out["warnings"]=json!(["The BFGS inverse Hessian depends on the gradient and accepted steps. Standard errors can differ from finite-difference fits."]);
+        }
+        if let Some(path) = path {
+            out["solver"]["allvecs"] = json!(path);
+        }
+        return Ok(out);
     }
     let mut fit = profile(&alpha, None)?;
     for iteration in 1..=100 {
@@ -515,13 +608,16 @@ pub(super) fn nslx(
 }
 
 // Conjugate gradients for (X' D X) delta = score, using the weighted design.
-fn cg_step(x: &Matrix, g: &[f64]) -> Vec<f64> {
+fn cg_step(x: &Matrix, g: &[f64], legacy: bool) -> Vec<f64> {
     let mut r = g.to_vec();
     let mut d = r.clone();
     let mut step = vec![0.; g.len()];
     let mut rr = dot(&r, &r);
-    for _ in 0..g.len() {
-        if rr < 1e-24 {
+    let l1 = |v: &[f64]| v.iter().map(|x| x.abs()).sum::<f64>();
+    let threshold = l1(g) * l1(g).sqrt().min(0.5);
+    let limit = if legacy { g.len() } else { 20 * g.len() };
+    for _ in 0..limit {
+        if (legacy && rr < 1e-24) || (!legacy && l1(&r) <= threshold) {
             break;
         }
         let xd = linear(x, &d);

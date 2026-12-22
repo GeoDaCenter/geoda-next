@@ -95,7 +95,9 @@ pub(super) fn fit_split(
     };
     let combo = base.starts_with("gm_combo");
     let lag = matches!(base, "lag" | "gm_lag") || combo;
-    let diagnostics = if base == "lag" {
+    let diagnostics = if base == "gm_lag" && o.get("robust").is_some_and(|r| r == "hac") {
+        false
+    } else if base == "lag" {
         o.remove("spat_diag")
             .map(|v| v.as_bool().ok_or("Expected boolean spat_diag"))
             .transpose()?

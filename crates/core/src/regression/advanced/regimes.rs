@@ -1110,8 +1110,7 @@ fn joint_iv(
         &opts,
     )?;
     if skip_ak {
-        d.warnings
-            .push("Spatial diagnostics disabled for HAC estimation.".into());
+        d.warnings.push(extensions::HAC_WARNING.into());
     }
     let terms = d.names.clone();
     // Reuse the varying endogenous block for Wy. Keep shared X ahead of it.

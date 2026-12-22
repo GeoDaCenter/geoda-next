@@ -94,6 +94,8 @@ function download(name, body) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+const advancedKeys=['mtol','moran','white_test','GM_BSK','options','model_family','leafsize','maxiter',
+  'return_last','legacy_portable','strict_rho','conv_flag','attribute_weights','attributes'];
 const cutsOnly = r => !!r.regionalization && !r.beta;
 function tableData(keys, r) {
   if(cutsOnly(r))return {headings:['Key','Regression region'],row:i=>[keys[i],r.regionalization.labels[i]]};
@@ -142,6 +144,7 @@ function methodNote(result) {
   if(cutsOnly(result))return 'Regionalization · '+(result.regionalization.scorer??result.regionalization.model_family??'attributes')+
     ' · '+result.regionalization.selected+' regions';
   const solver = result.solver;
+  const limitNote=solver?.converged===false?' · Iteration limit reached before convergence':'';
   if (result.regimes && solver.method==='GM_KKP') return 'KKP regimes by '+result.regimes+
     ' · '+result.panel.units+' units × '+result.panel.periods+' periods · Shared λ and variance components · '+
     (solver.full_weights?'Full':'Simplified')+' moment weights';
@@ -152,24 +155,28 @@ function methodNote(result) {
       ((solver.estimator??result.model).startsWith('gm_combo')?' and ρ':'')+
       (solver.iterations?' · GMM updates '+solver.iterations:'') : '') +
     (solver.robust==='hac' ? ' · Joint HAC covariance across regimes' : '') +
-    (solver.converged===false ? ' · Iteration limit reached before convergence' : '') +
+    limitNote +
     (result.model === 'slx' ? ' · Spatial lags use the full graph.' : '') +
     (result.regionalization?.selected ? ' · '+(result.regionalization.automatic?'Automatic':'Fixed')+' selection · '+result.regionalization.selected+' regions' : '') +
     (result.model==='gm_lag_endog_regimes'?' · Binary weights · Shared spatial lag coefficient.' : '') +
     (result.vm_names?.length < result.names.length ? ' · Chow tests exclude λ.' : '');
   if (result.panel) return result.panel.units + ' units × ' + result.panel.periods + ' periods · ' +
     (result.wide?'Wide table · periods in column order':(result.panel.unit ?? 'Row key prefix') + ' / ' + result.panel.time) +
-    (result.model === 'panel_gm_error_pool' ? ' · GMM updates ' + solver.iterations : '') +
+    (result.model === 'panel_gm_error_pool' ? ' · GMM updates ' + solver.iterations + limitNote : '') +
     (result.model === 'panel_gm_error_re' ? (solver.full_weights ? ' · Full moment weights' : ' · Simplified moment weights') : '') +
     (result.transformed_predy ? ' · Structural predictions use observed spatial lags. Results CSV also includes quasi-demeaned predictions and errors.' : '') +
     (result.within_predy ? ' · Predictions are in levels. Within estimates are also available in Results CSV.' : '');
-  if (result.slopes) return (result.marginal?.scale==='xmean'?'Marginal effects at means · ':'Average marginal effects · ') + result.x.map((v,i) => v + ' ' + fmt(result.slopes[i])).join(' · ');
-  if (result.model === 'nslx') return solver.method + ' · ' + solver.neighbors + ' neighbors · ' + solver.iterations + ' iterations';
+  if (result.slopes) return (result.marginal?.scale==='xmean'?'Marginal effects at means · ':'Average marginal effects · ') + result.names.slice(1).map((v,i) => v + ' ' + fmt(result.slopes[i])).join(' · ');
+  if (result.model === 'nslx') return solver.method + ' · ' + solver.neighbors + ' neighbors · ' + solver.iterations + ' iterations' +
+    (solver.gradient ? ' · '+solver.gradient+' gradient' : '') +
+    (solver.var_flag===0?' · Inverse Hessian covariance':' · Analytic covariance') +
+    (solver.message?' · '+solver.message:'');
   if (result.e_filtered) {
     const method = solver.iterations === 0 ? 'Classic GMM · λ has no standard error'
       : solver.fixed_step ? 'One GMM update' : solver.iterations + ' GMM iterations';
-    return method + ' · Sigma-square uses filtered errors.';
+    return method + limitNote + ' · Sigma-square uses filtered errors.';
   }
+  if (solver?.ogmm_mode === 'spreg') return 'spreg OGMM · Two-stage estimates with White covariance';
   if (solver?.robust === 'ogmm') return 'Optimal GMM · Two-step instrument weighting';
   if (['FULL','ORD'].includes(solver?.method)) return 'Spatial ML · '+solver.method;
   if (solver?.robust === 'white') return 'White heteroskedasticity-consistent standard errors';
@@ -189,6 +196,10 @@ function methodNote(result) {
   );
 }
 const heading=(model,options,t=s=>s)=>model==='ward' && options ? t(models.ward)+' · '+t(describe(options)[0]) : t(titles[model]);
+function predictionRows(t) {
+  return [['Observed', t.actpos, t.actneg], ['Predicted', t.predpos, t.predneg],
+    ['Correctly predicted', t.truepos, t.trueneg], ['Wrongly predicted', t.falseneg, t.falsepos]];
+}
 function report(name, config, r, textOnly=false) {
   const { model, y, x, weights } = config;
   const lines = [
@@ -250,6 +261,8 @@ function report(name, config, r, textOnly=false) {
     if (r.wide) lines.push('Wide panel columns  '+JSON.stringify(config.options.wide));
     if (r.search) lines.push('Selected model  '+r.search.selected,'Selection trace  '+JSON.stringify(r.search.steps));
     if (r.regionalization) lines.push('Regional cuts  '+JSON.stringify(r.regionalization.cuts));
+    if (r.predtable) lines.push('CONFUSION MATRIX', '\tPositive (1)\tNegative (0)',
+      ...predictionRows(r.predtable).map(row=>row.join('\t')));
     if (r.marginal) lines.push('Marginal effects  '+JSON.stringify(r.marginal));
     lines.push('', 'REGRESSION DIAGNOSTICS', ['Test', 'Value', 'DF', 'Statistic', 'Probability'].join('\t'));
     r.diagnostics.forEach((d) => lines.push([d.name, d.value, d.df, d.stat, d.p].join('\t')));
@@ -270,6 +283,9 @@ function summary(r) {
       : [
           ['McFadden R²', r.mcfadden],
           ['Classification accuracy', r.accuracy],
+          ['Sensitivity (%)', r.fit?.TPR],
+          ['Specificity (%)', r.fit?.TNR],
+          ['Balanced accuracy (%)', r.fit?.BA],
           ['Theta', r.panel?.theta],
           ['Unit variance', r.panel?.sigma2_mu],
           ['Error variance', r.panel?.sigma2_epsilon],
@@ -356,9 +372,13 @@ function RegressionTables({ result: r }) {
       {r.vif && <section className="md-scroll"><h3>Collinearity</h3>
         <table><thead><tr><th>Variable</th><th>VIF</th><th>Tolerance</th></tr></thead>
         <tbody>{r.vif.map(([v,t],i)=><tr key={i}><td>{r.names[i+1]}</td><td>{fmt(v)}</td><td>{fmt(t)}</td></tr>)}</tbody></table></section>}
+      {r.predtable && <section className="md-scroll"><h3>Confusion matrix</h3>
+        <table data-probit-table=""><thead><tr><th>Count</th><th>Positive (1)</th><th>Negative (0)</th></tr></thead>
+          <tbody>{predictionRows(r.predtable).map(([label,pos,neg])=>
+            <tr key={label}><th>{label}</th><td>{pos}</td><td>{neg}</td></tr>)}</tbody></table></section>}
       {r.marginal && <section className="md-scroll"><h3>Marginal effects</h3>
         <table><thead><tr><th>Variable</th><th>Effect</th><th>Std. Error</th><th>z-value</th><th>Probability</th></tr></thead>
-        <tbody>{r.x.map((v,i)=><tr key={v}><td>{v}</td><td>{fmt(r.slopes[i])}</td><td>{fmt(r.marginal.se[i])}</td>
+        <tbody data-marginal-effects="">{r.names.slice(1).map((v,i)=><tr key={v}><td>{v}</td><td>{fmt(r.slopes[i])}</td><td>{fmt(r.marginal.se[i])}</td>
           <td>{fmt(r.marginal.stat[i])}</td><Probability value={r.marginal.p[i]}/></tr>)}</tbody></table></section>}
       {impactTables(r).map((impact,index)=><React.Fragment key={impact.method}><h3>Spatial impacts · {impact.method}</h3>
         <section className="md-scroll"><table id={index?'model-impacts-'+impact.method:'model-impacts-table'}>
@@ -987,7 +1007,7 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
   const [weightScale,setWeightScale]=useState(restored?.weights_transform??'');
   const [observation,setObservation]=useState(opts.observation_weights??'');
   const [advancedText,setAdvancedText]=useState(()=>JSON.stringify(Object.fromEntries(
-    ['mtol','moran','white_test','GM_BSK','options','model_family','leafsize','maxiter','return_last','legacy_portable','strict_rho'].filter(k=>Object.hasOwn(opts,k)).map(k=>[k,opts[k]]))));
+    advancedKeys.filter(k=>Object.hasOwn(opts,k)).map(k=>[k,opts[k]]))));
   const [weights, setWeights] = useState(restored?.weights??(data.hasWeights ? 'active' : 'none'));
   const [yend, setYend] = useState(opts.yend??[]);
   const [q, setQ] = useState(opts.q??[]);
@@ -997,7 +1017,7 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
   const [lagQ, setLagQ] = useState(opts.lag_q??true);
   const [adjustVariance, setAdjustVariance] = useState(opts.sig2n_k??false);
   const spatialDefault=(m,o)=>m==='gm_sdm'||(m==='gm_lag'&&o.regime_mode!=='separate');
-  const [robust, setRobust] = useState(opts.robust==='classic'?'':opts.robust??(opts.regimes && spatialDefault(model,opts)?'white':''));
+  const [robust, setRobust] = useState(opts.ogmm_mode==='spreg'?'spreg_ogmm':opts.robust==='classic'?'':opts.robust??(opts.regimes && spatialDefault(model,opts)?'white':''));
   const [ak, setAk] = useState(opts.spat_diag??(['gm_lag','gm_sdm'].includes(model)&&opts.robust!=='hac'));
   const [strictRho,setStrictRho]=useState(opts.hard_bound===true);
   const [kernel, setKernel] = useState(opts.kernel??{x:'', y:'', bandwidth:''});
@@ -1008,7 +1028,9 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
   const searching=model.startsWith('stge_')||model.startsWith('gets_');
   const endogenousRegions=model.endsWith('_endog_regimes');
   const skater=model==='skater_reg'||endogenousRegions;
-  const [scorer,setScorer]=useState(opts.scorer??'ols');
+  const [scorer,setScorer]=useState(opts.criterion==='attributes'?'attributes':opts.scorer??'ols');
+  const [center,setCenter]=useState(opts.center??'mean');
+  const [reduction,setReduction]=useState(opts.reduction??'sum');
   const scoreIV=model==='skater_reg'&&scorer==='tsls';
   const [regionalCov,setRegionalCov]=useState(opts.robust??'default');
   const [regionalDf,setRegionalDf]=useState(opts.sig2n_k==null?'default':opts.sig2n_k?'df':'n');
@@ -1071,10 +1093,10 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
   const [regimes, setRegimes] = useState(opts.regimes??'');
   const jointGmm=gmmRegimes && !!regimes && mixed;
   const regimeCombo=model.startsWith('gm_combo') || (model==='gmm_error' && includeWy);
-  const softBound=allowBoundary??(!!regimes && (!mixed||regimeCombo));
   const jointHom=gmmRegimes && (model==='gmm_error'?estimator==='hom':model.endsWith('_hom'));
   const hom=(model==='gmm_error'?estimator==='hom':gmm&&model.endsWith('_hom'));
   const het=(model==='gmm_error'?estimator==='het':gmm&&model.endsWith('_het'));
+  const softBound=allowBoundary??(regimes ? (!mixed||regimeCombo) : regimeCombo && (hom||het));
   const ivHet=het && (model.startsWith('gm_combo')||model.startsWith('gm_endog_error')||model==='gmm_error'&&(includeWy||yend.length>0));
   const regimeUpdates=!!regimes && model==='gmm_error' && estimator!=='kp98';
   const [unit, setUnit] = useState(opts.unit??'');
@@ -1083,9 +1105,11 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
   const [coords, setCoords] = useState(opts.coords??['', '']);
   const [neighbors, setNeighbors] = useState(opts.neighbors??10);
   const [transform, setTransform] = useState(opts.transform??'exponential');
-  const [spatialTests,setSpatialTests]=useState(opts.spat_diag??false);
+  const [spatialTests,setSpatialTests]=useState(opts.spat_diag??opts.lm_tests??false);
+  const [predflag,setPredflag]=useState(!!opts.predflag);
   const [scalem,setScalem]=useState(opts.scalem??'phimean');
   const [inferenceOpen,setInferenceOpen]=useState(!!(opts.robust||opts.spat_diag||opts.vif||opts.spat_impacts));
+  const offerDwh=iv && !regimes && (!robust || (model==='tsls' && ['white','hac','spreg_ogmm'].includes(robust)));
   const [dwh,setDwh]=useState(opts.dwh??opts.nonspat_diag??(model==='tsls'));
   const [vif,setVif]=useState(opts.vif??false);
   const [wideRows,setWideRows]=useState(restoredPeriods);
@@ -1111,9 +1135,9 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
     slx_lags: slxOrder, slx_vars: x.map(name => !unlagged.includes(name)),
   } : iv || gmm || model==='gns' ? {
     ...((requiredIV || spatialIV) && {yend, q}),
-    ...(iv && !robust && !regimes && (dwh || model==='tsls') && {dwh}),
+    ...(offerDwh && (dwh || model==='tsls') && {dwh}),
     ...(iv && spatialIV && strictRho && {hard_bound:true}),
-    ...(iv && {sig2n_k: adjustVariance, ...(robust ? {robust} : regimes&&(mixed||jointDurbin)&&spatialIV?{robust:'classic'}:{}), ...((ak || spatialIV) && {spat_diag:ak})}),
+    ...(iv && {sig2n_k: adjustVariance, ...(robust==='spreg_ogmm'?{robust:'ogmm',ogmm_mode:'spreg'}:robust ? {robust} : regimes&&(mixed||jointDurbin)&&spatialIV?{robust:'classic'}:{}), ...((ak || spatialIV) && {spat_diag:ak})}),
     ...(iv && robust === 'hac' && {kernel:{...kernel, bandwidth:Number(kernel.bandwidth)}}),
     ...(iterative && {max_iter:Number(updates)}),
     ...(spatialIV ? {w_lags: instrumentOrder, lag_q: lagQ} : {}),
@@ -1141,14 +1165,14 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
     ...(['sur_error_ml','sur_error_gm'].includes(model) && systemVM && {vm:true}),
     ...(het && step1c && {step1c:true,...(ivHet && exactIV && {inv_method:'true_inv'})}),
     ...(hom && !regimes && a1!=='default' && {A1:a1}),
-    ...(gmmRegimes && !regimes && softBound && {hard_bound:false}),
+    ...(gmmRegimes && !regimes && allowBoundary!==null && {hard_bound:!softBound}),
     ...(searching && {p_value:Number(threshold),w_lags:instrumentOrder}),
     ...(skater && {
       ...((!endogenousRegions || quorum!=='') && {quorum:Number(quorum)}),
       ...((!endogenousRegions || !autoRegions) && {n_clusters:Number(regions)}),
       ...((model==='tsls_endog_regimes'||scoreIV) && {yend,q}),
       ...(regionalLag&&(yend.length||q.length)&&{yend,q,lag_q:lagQ}),
-      ...(model==='skater_reg'&&scorer!=='ols'&&{scorer}),
+      ...(model==='skater_reg'&&scorer!=='ols'&&(scorer==='attributes'?{criterion:'attributes',center,reduction}:{scorer})),
       ...(endogenousRegions&&regionalCov!=='default'&&{robust:regionalCov}),
       ...(endogenousRegions&&regionalDf!=='default'&&{sig2n_k:regionalDf==='df'}),
       ...(endogenousRegions&&regionalTests!=='default'&&{spat_diag:regionalTests==='yes'}),
@@ -1164,9 +1188,10 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
     ...(model==='nslx' && numericVM && {var_flag:0}),
     ...(linearCov && vif && {vif:true}),
     ...(linearCov && robust && {robust,...(robust==='hac' && {kernel:{...kernel,bandwidth:Number(kernel.bandwidth)}})}),
-    ...(model==='probit' && {scalem,...(optim!=='newton'&&{optim})}),
+    ...(model==='probit' && {scalem,...(predflag&&{predflag}),...(optim!=='newton'&&{optim})}),
     ...(['ols','probit'].includes(model) && spatialTests && {spat_diag:true}),
-    ...(panel && {time_effects:timeEffects,hausman,spat_diag:spatialTests}),
+    ...(model==='slx' && !regimes && {spat_diag:spatialTests}),
+    ...(panel && {time_effects:timeEffects,hausman,...((spatialTests||!bsk)&&{spat_diag:spatialTests})}),
     ...((durbin || ((panel || endogenousRegions || model==='probit' || model==='tsls') && panelWX)) && {slx_lags:slxOrder, slx_vars:x.map(name => !unlagged.includes(name))}),
     ...(canImpact && (!regimes || ((mixed||jointDurbin)&&!gmmRegimes)) && (durbin || impacts !== 'none' || defaultImpacts(model)==='simple') && {spat_impacts:impacts}),
   };
@@ -1192,7 +1217,11 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
   if(replay){
     for(const key of new Set([...Object.keys(initialOptions.current),...Object.keys(options)])){
       if(!sameRecipe(initialOptions.current[key],options[key])){
+        if(['optim','var_flag','slx_vars','transform','neighbors'].includes(key))delete activeOptions.legacy_optimizer;
+        if(key==='robust')delete activeOptions.ogmm_mode;
+        if(model==='skater_reg' && key==='criterion')delete activeOptions.model_family;
         if(model==='tsls' && key==='dwh')delete activeOptions.nonspat_diag;
+        if(['ols','slx'].includes(model) && key==='spat_diag')delete activeOptions.lm_tests;
         if(Object.hasOwn(options,key))activeOptions[key]=options[key];
         else delete activeOptions[key];
       }
@@ -1211,10 +1240,14 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
   if(reg){
     try{
       const extra=JSON.parse(advancedText);
-      const keys=['mtol','moran','white_test','GM_BSK','options','model_family','leafsize','maxiter','return_last','legacy_portable','strict_rho'];
+      const keys=advancedKeys;
       if(!extra||Array.isArray(extra)||typeof extra!=='object'||Object.keys(extra).some(k=>!keys.includes(k)))throw Error();
       for(const k of keys)delete activeOptions[k];
       Object.assign(activeOptions,extra);
+      if(activeOptions.legacy_optimizer && !sameRecipe(extra.options,opts.options))delete activeOptions.legacy_optimizer;
+      if(model==='skater_reg' && scorer==='attributes' && activeOptions.model_family!==undefined){
+        optionError='Remove model_family before using attribute distances.';
+      }
     }catch{optionError='Check the advanced settings JSON and allowed keys.'}
   }
   const graphChoice=needsGraph || (replay && restored.weights===weights)?weights:'none';
@@ -1252,14 +1285,14 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
   const changed = latest && JSON.stringify(latest.config) !== JSON.stringify(config);
   const [pickerKey,resetPicker]=useState(0);
   function resetInference(next) {
-    setScorer('ols');setRegionalCov('default');setRegionalDf('default');setRegionalTests('default');
+    setScorer('ols');setCenter('mean');setReduction('sum');setRegionalCov('default');setRegionalDf('default');setRegionalTests('default');
     setReplay(false);setWeightScale('');setObservation('');setAdvancedText('{}');
     if(weights==='csr')setWeights('queen');
     setMLMethod('');setEpsilon('');setNumericVM(false);setBSK(false);
     setSystemVM(false);setSystemTests(true);setLocalLag(false);
     setStep1c(false);setExactIV(false);setOptim('newton');setArc(false);setDistance('euclidean');setIslands('reject');
     setRobust(''); setAk(['gm_lag','gm_sdm'].includes(next)); setStrictRho(false); setUpdates(1); setFullWeights(false);
-    setSpatialTests(false); setScalem('phimean'); setTimeEffects(false);
+    setSpatialTests(false); setPredflag(false); setScalem('phimean'); setTimeEffects(false);
     setPanelWX(false); setHausman(false); setMixed(false); setShared([]);
     setGroupVariance(undefined); setGmmWX(0); setA1('default'); setSoftBound(null); setEstimator('het'); setIncludeWy(false);
     setEquations([newEquation()]); setIterate(false); setThreshold('0.01');
@@ -1574,17 +1607,18 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
                   {linearCov && !regimes && (!classicExtras || inferenceOpen) && <label className="md-flag">
                     <input type="checkbox" checked={vif} onChange={e=>setVif(e.target.checked)}/>Variance inflation factors
                   </label>}
-                  {iv && !robust && !regimes && <label className="md-flag">
-                    <input type="checkbox" checked={dwh} onChange={e=>setDwh(e.target.checked)}/>Durbin–Wu–Hausman test
+                  {offerDwh && <label className="md-flag">
+                    <input type="checkbox" checked={dwh} onChange={e=>setDwh(e.target.checked)}/>Durbin–Wu–Hausman test{robust?' (classical F, assumes homoskedastic errors)':''}
                   </label>}
-                  {['ols','probit'].includes(model) && !regimes && (!classicExtras||inferenceOpen) && <label className="md-flag">
+                  {['ols','slx','probit'].includes(model) && !regimes && (!classicExtras||inferenceOpen) && <label className="md-flag">
                     <input type="checkbox" id="model-spatial-tests" checked={spatialTests} onChange={e=>{
                       setSpatialTests(e.target.checked);
                       if (e.target.checked && weights==='none') setWeights(data.hasWeights?'active':'queen');
-                    }}/>{model==='ols'?'WX and Durbin diagnostics':'Spatial Probit diagnostics'}
+                    }}/>{model==='ols'?'WX and Durbin diagnostics':model==='slx'?'Spatial LM diagnostics':'Spatial Probit diagnostics'}
                   </label>}
                   {model==='probit' && <>
                     <label className="md-flag"><input type="checkbox" checked={panelWX} onChange={e=>{setPanelWX(e.target.checked);if(e.target.checked&&weights==='none')setWeights('queen')}}/>Lag covariates</label>
+                    <label className="md-flag"><input type="checkbox" checked={predflag} onChange={e=>setPredflag(e.target.checked)}/>Confusion matrix</label>
                     <label>Optimizer<select value={optim} onChange={e=>setOptim(e.target.value)}>
                       <option value="newton">Newton</option><option value="bfgs">BFGS</option><option value="ncg">Newton-CG</option>
                     </select></label>
@@ -1602,7 +1636,7 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
                   </select></label>}
                   {gmmRegimes && !regimes && <label className="md-flag"><input type="checkbox" checked={softBound} onChange={e=>setSoftBound(e.target.checked)}/>Allow λ at ±0.99 with a warning</label>}
                   {model==='skater_reg' && <>
-                    <label>Distance<select value={distance} onChange={e=>setDistance(e.target.value)}>{['euclidean','manhattan','chebyshev'].map(k=><option key={k}>{k}</option>)}</select></label>
+                    <label>Distance<select value={distance} onChange={e=>setDistance(e.target.value)}>{['euclidean','manhattan','chebyshev','sqeuclidean'].map(k=><option key={k}>{k}</option>)}</select></label>
                     <label>Disconnected components<select value={islands} onChange={e=>setIslands(e.target.value)}><option value="reject">Reject</option><option value="ignore">Count toward target</option><option value="increase">Add to target</option></select></label>
                   </>}
                   {model==='probit' && <label>Marginal effects
@@ -1619,7 +1653,8 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
                         <option value="">Classical</option>
                         <option value="white">White</option>
                         <option value="hac">Spatial HAC</option>
-                        {iv && <option value="ogmm">Optimal GMM</option>}
+                        {iv && <option value="ogmm">Optimal GMM · Two-step</option>}
+                        {iv && !regimes && <option value="spreg_ogmm">spreg OGMM · White covariance</option>}
                       </select>
                     </label>
                     {robust === 'hac' ? <>
@@ -1671,7 +1706,7 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
                     <input type="number" min="1" max="100" step="1" required value={updates}
                       onChange={e => setUpdates(e.target.value)}/>
                   </label>}
-                  {regimes && (hom || het) && Number(updates)>1 && <p>At the iteration limit, GMM reports the last update with a warning. Set return_last to false in JSON options to require convergence.</p>}
+                  {(iterative || regimeUpdates) && Number(updates)>1 && <p>At the iteration limit, GMM reports the last update with a warning. Set return_last to false in JSON options to require convergence.</p>}
                   {(durbin || ((panel || endogenousRegions || model==='probit' || model==='tsls') && panelWX)) && <label>Covariate lag order
                     <select id="model-wx-order" value={slxOrder} onChange={e=>setSlxOrder(Number(e.target.value))}>
                       {[1,2,3,4,5,6,7,8].map(i => <option key={i}>{i}</option>)}
@@ -1691,12 +1726,20 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
                       setPanelWX(e.target.checked);
                       if(e.target.checked&&weights==='none')setWeights(data.hasWeights?'active':'queen');
                     }}/>Include spatially lagged predictors</label>}
+                  {activeOptions.legacy_optimizer&&<p>Restored with the original optimizer. Reset to use the updated solver.</p>}
                   {activeOptions.legacy_tsls&&<p>Restored with the original within-region weights. Reset to use the full graph.</p>}
                   {skater && <>
                     {!endogenousRegions&&<label>Cut scoring model
                       <select id="model-scorer" value={scorer} onChange={e=>setScorer(e.target.value)}>
                         <option value="ols">OLS</option><option value="tsls">TSLS</option><option value="gm_lag">GM Lag</option>
+                        <option value="attributes">Attribute distances</option>
                       </select></label>}
+                    {!endogenousRegions && scorer==='attributes' && <>
+                      <label>Center<select value={center} onChange={e=>setCenter(e.target.value)}>
+                        {['mean','median','midrange'].map(k=><option key={k}>{k}</option>)}</select></label>
+                      <label>Reduction<select value={reduction} onChange={e=>setReduction(e.target.value)}>
+                        {['sum','mean','median','max'].map(k=><option key={k}>{k}</option>)}</select></label>
+                    </>}
                     {endogenousRegions&&<>
                       <label>Final covariance<select value={regionalCov} onChange={e=>setRegionalCov(e.target.value)}>
                         <option value="default">Model default</option>
@@ -1738,6 +1781,7 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
                       <option value="">Automatic</option><option value="LU">Exact sparse LU</option>
                       {data.keys.length<=512 && <><option>FULL</option><option>ORD</option></>}
                     </select></label>}
+                    {model==='panel_error_pool' && ['ORD','FULL'].includes(mlMethod) && <p>Pooled spatial error uses sparse LU to match spreg.</p>}
                     <label>Absolute tolerance<input id="model-epsilon" type="number" step="any" min="0" max="1" placeholder="Automatic" value={epsilon} onChange={e=>setEpsilon(e.target.value)}/></label>
                   </details>}
                   {model==='nslx' && <label className="md-flag"><input type="checkbox" checked={numericVM} onChange={e=>setNumericVM(e.target.checked)}/>BFGS inverse Hessian</label>}
@@ -1769,7 +1813,7 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
                       <option value="binary">Binary</option>
                     </select></label>}
                   <details><summary>Advanced settings</summary>
-                    <label>JSON options including mtol, moran, white_test, GM_BSK, options, model_family, leafsize, maxiter, return_last, legacy_portable and strict_rho
+                    <label>JSON options including {advancedKeys.join(', ')}
                       <textarea aria-label="Advanced settings JSON" value={advancedText} onChange={e=>setAdvancedText(e.target.value)}/>
                     </label>
                   </details>

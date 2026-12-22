@@ -892,6 +892,7 @@ pub fn fit_with_options(
         && [
             "robust",
             "spat_diag",
+            "lm_tests",
             "kernel",
             "vif",
             "sig2n_k",

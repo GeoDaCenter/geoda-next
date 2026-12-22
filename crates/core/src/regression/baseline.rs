@@ -1156,6 +1156,8 @@ pub fn completion() {
         (fixture!("spreg-regional.json"), 44, 12337),
         (fixture!("spreg-split.json"), 71, 26735),
         (fixture!("spreg-inference.json"), 98, 32192),
+        (fixture!("spreg-reporting.json"), 168, 10600),
+        (fixture!("spreg-optimization.json"), 90, 17023),
     ] {
         let suite: Value = serde_json::from_slice(bytes).unwrap();
         let limits: Value = serde_json::from_slice(fixture!("regression-tolerances.json")).unwrap();
@@ -1183,6 +1185,14 @@ pub fn completion() {
                 v["tests"] = diagnostics;
             }
             for (field, target) in suite["expected"][key].as_object().unwrap() {
+                if target.is_string() {
+                    assert_eq!(
+                        v.pointer(&format!("/{field}")),
+                        Some(target),
+                        "{key}/{field}"
+                    );
+                    continue;
+                }
                 let t = match (key.as_str(), field.as_str()) {
                     ("bfgs" | "bfgs_eps" | "bfgs_norm" | "bfgs_leaf", "se") => "bfgs_se",
                     ("bfgs" | "bfgs_eps" | "bfgs_norm" | "bfgs_leaf", "vm") => "bfgs_vm",
@@ -1639,4 +1649,214 @@ fn gmm_regime_iteration_and_reporting_controls() {
     assert!(no_impacts["impacts"].is_null() && has_cfh(&no_impacts));
     assert_eq!(r["beta"], no_impacts["beta"]);
     assert_eq!(r["vm"], no_impacts["vm"]);
+}
+
+#[test]
+fn reporting_switches_and_convergence() {
+    let panel = Dataset::from_geojson(fixture!("phase5-panel.geojson")).unwrap();
+    let grid = Dataset::from_geojson(fixture!("phase5-grid.geojson")).unwrap();
+    let suite: Value = serde_json::from_slice(fixture!("spreg-reporting.json")).unwrap();
+    let recipe = |id: &str| suite["cases"][id]["spec"].clone();
+    let fit = |s: Value| {
+        let ds = if s["model"].as_str().unwrap().starts_with("panel_") {
+            &panel
+        } else {
+            &grid
+        };
+        Spec::parse(s)?.run(ds, None)
+    };
+    let has = |r: &Value, id: &str| {
+        r["diagnostics"]
+            .as_array()
+            .is_some_and(|v| v.iter().any(|t| t["id"] == id))
+    };
+    let warned = |r: &Value, token: &str| {
+        r["warnings"]
+            .as_array()
+            .is_some_and(|v| v.iter().any(|t| t.as_str().unwrap().contains(token)))
+    };
+    for method in ["ORD", "FULL", "LU"] {
+        let r = fit(recipe(&format!("panel_ml_1_1_{method}"))).unwrap();
+        assert_eq!(r["solver"]["method"], "Sparse LU");
+        assert_eq!(warned(&r, "sparse LU"), method != "LU");
+    }
+    for key in ["panel_gm_0_0_2_0", "iter_gmm_gm_error_het_2_0"] {
+        let mut s = recipe(key);
+        let r = fit(s.clone()).unwrap();
+        assert_eq!(r["solver"]["converged"], false);
+        assert!(warned(&r, "before convergence"));
+        s["options"]["return_last"] = json!(false);
+        assert!(fit(s.clone()).unwrap_err().contains("did not converge"));
+        s["options"]["max_iter"] = json!(50);
+        let r = fit(s).unwrap();
+        assert_eq!(r["solver"]["converged"], true);
+        assert!(!warned(&r, "before convergence"));
+    }
+    let tie = fit(recipe("panel_gm_0_0_4_1")).unwrap();
+    assert_eq!(tie["solver"]["iterations"], 4);
+    assert_eq!(tie["solver"]["converged"], true);
+    assert_eq!(
+        tie["solver"]["iter_stop"],
+        "Maximum number of iterations reached."
+    );
+    assert!(!warned(&tie, "before convergence"));
+    let mut fe = recipe("panel_fe_graph_1");
+    let weighted = fit(fe.clone()).unwrap();
+    fe["weights"] = json!("none");
+    let plain = fit(fe.clone()).unwrap();
+    for key in ["beta", "vm", "fitted", "residuals"] {
+        assert_eq!(weighted[key], plain[key]);
+    }
+    fe["options"]["return_last"] = json!(true);
+    assert!(fit(fe).is_err());
+    let mut pool = recipe("panel_off_0_0");
+    assert!(!has(&fit(pool.clone()).unwrap(), "LM1"));
+    pool["options"]["spat_diag"] = json!(true);
+    let selected = fit(pool).unwrap();
+    assert!(has(&selected, "LM1") && !has(&selected, "LM2"));
+    let ols = fit(recipe("ols_classic_0_off")).unwrap();
+    assert!(!has(&ols, "lmerr") && !has(&ols, "moran") && has(&ols, "jb"));
+    let slx = fit(recipe("slx_white_1_on")).unwrap();
+    assert!(has(&slx, "lmerr") && !has(&slx, "lmwx"));
+    for model in ["ols_hac_0", "slx_hac_1", "tsls_hac_1", "gm_lag_hac_1"] {
+        let r = fit(recipe(&format!("{model}_on"))).unwrap();
+        let quiet = fit(recipe(&format!("{model}_off"))).unwrap();
+        assert_eq!(r["beta"], quiet["beta"]);
+        assert_eq!(r["vm"], quiet["vm"]);
+        assert!(warned(&r, "disabled for HAC") && !warned(&quiet, "disabled for HAC"));
+        for id in ["moran", "lmlag", "lmerr", "lmwx", "ak", "cfh"] {
+            assert!(!has(&r, id) && !has(&quiet, id), "{model} {id}");
+        }
+    }
+    for cov in ["white", "hac"] {
+        let mut spec = recipe(&format!("tsls_{cov}_1_dwh"));
+        let r = fit(spec.clone()).unwrap();
+        assert!(has(&r, "dwh") && warned(&r, "homoskedastic"));
+        spec["options"]["dwh"] = json!(false);
+        assert!(fit(spec).is_err());
+        let skip = fit(recipe(&format!("tsls_{cov}_1_skip"))).unwrap();
+        assert!(!has(&skip, "dwh") && !warned(&skip, "homoskedastic"));
+    }
+    let mut s = recipe("ols_hac_0_on");
+    s["options"]["lm_tests"] = json!(true);
+    assert!(fit(s.clone()).is_err());
+    s["options"].as_object_mut().unwrap().remove("spat_diag");
+    assert!(has(&fit(s).unwrap(), "lmwx"));
+}
+
+#[test]
+fn optimization_options_and_report_boundaries() {
+    let grid = Dataset::from_geojson(fixture!("phase5-grid.geojson")).unwrap();
+    let suite: Value = serde_json::from_slice(fixture!("spreg-optimization.json")).unwrap();
+    let spec = |s: &str| suite["cases"][s]["spec"].clone();
+    let run = |v: Value| Spec::parse(v)?.run(&grid, None);
+    for (case, key, value) in [
+        ("vector_eps", "options", json!({"eps":[1e-7]})),
+        ("vector_eps", "options", json!({"eps":[1e-7,1e-7,0.,1e-7]})),
+        ("vector_eps", "options", json!({"hess_inv0":[[1.]]})),
+        (
+            "vector_eps",
+            "options",
+            json!({"hess_inv0":[[1,2,0,0],[2,1,0,0],[0,0,1,0],[0,0,0,1]]}),
+        ),
+        (
+            "vector_eps",
+            "options",
+            json!({"hess_inv0":[[1,0,0,0],[2,1,0,0],[0,0,1,0],[0,0,0,1]]}),
+        ),
+        ("vector_eps", "conv_flag", json!(2)),
+        ("tsls_spreg_0_None", "robust", json!("white")),
+        ("tsls_spreg_0_None", "ogmm_mode", json!("other")),
+        ("tsls_spreg_0_None", "regimes", json!("g")),
+        ("gm_lag_spreg_0_None", "dwh", json!(true)),
+        (
+            "skater_euclidean_mean",
+            "attribute_weights",
+            json!([0., 0.]),
+        ),
+        (
+            "skater_euclidean_mean",
+            "attribute_weights",
+            json!([-1., 1.]),
+        ),
+        ("skater_euclidean_mean", "attribute_weights", json!([1.])),
+        ("ncg_2_1_1", "predflag", json!(1)),
+    ] {
+        let mut s = spec(case);
+        s["options"][key] = value;
+        assert!(run(s).is_err(), "{case} {key}");
+    }
+    let mut s = spec("ncg_2_1_1");
+    s["options"]["predflag"] = json!(false);
+    assert!(run(s).unwrap().get("predtable").is_none());
+    for lag in 0..=2 {
+        for flag in ["True", "False", "None"] {
+            let out = run(spec(&format!("tsls_spreg_{lag}_{flag}"))).unwrap();
+            let dwh = out["diagnostics"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|t| t["id"] == "dwh");
+            assert_eq!(dwh, flag != "False");
+        }
+        for cmd in ["tsls", "gm_lag"] {
+            let mut recipe = spec(&format!("{cmd}_optimal_{lag}_None"));
+            let explicit = run(recipe.clone()).unwrap();
+            recipe["options"]
+                .as_object_mut()
+                .unwrap()
+                .remove("ogmm_mode");
+            let old = run(recipe).unwrap();
+            for key in ["beta", "vm", "fitted", "predy", "pred_error", "residuals"] {
+                assert_eq!(explicit[key], old[key], "{cmd} {lag} {key}");
+            }
+        }
+    }
+}
+
+#[test]
+fn version_seven_optimizer_replay() {
+    // Final statistics from the phase 107 CLI. In particular, the previous
+    // Hessian included the terminal rank-two update.
+    let grid = Dataset::from_geojson(fixture!("phase5-grid.geojson")).unwrap();
+    for (bytes, key, it, stat) in [
+        (
+            fixture!("spreg-completion.json"),
+            "bfgs",
+            11,
+            71.27715442152581,
+        ),
+        (
+            fixture!("spreg-expansion.json"),
+            "bfgs_eps",
+            11,
+            71.27757626703692,
+        ),
+        (
+            fixture!("spreg-regional.json"),
+            "probit_ncg",
+            4,
+            -2.077972625499176,
+        ),
+        (
+            fixture!("spreg-regional.json"),
+            "probit_bfgs",
+            8,
+            -2.077972625653061,
+        ),
+    ] {
+        let suite: Value = serde_json::from_slice(bytes).unwrap();
+        let mut s = suite["cases"][key]["spec"].clone();
+        s["options"]["legacy_optimizer"] = json!(true);
+        let output = Spec::parse(s).unwrap().run(&grid, None).unwrap();
+        assert_eq!(output["solver"]["iterations"], it, "{key}");
+        let last = output["stat"]
+            .as_array()
+            .unwrap()
+            .last()
+            .unwrap()
+            .as_f64()
+            .unwrap();
+        assert!((last - stat).abs() < 1e-9, "{key} {last}");
+    }
 }

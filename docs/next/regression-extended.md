@@ -52,12 +52,17 @@ and spatial HAC covariance. For HAC set `robust` to `hac` and supply
 planar units. See the [kernel options](regression-gmm.md) for additional functions and custom HAC edges. Use `vif`
 for variance inflation factors. With a graph, OLS `spat_diag` adds LM
 tests for WX, robust WX, spatial Durbin, lag conditional on WX and
-joint WX and spatial error. In classical TSLS and GM Lag, use `dwh`
-for the Durbin–Wu–Hausman test.
+joint WX and spatial error. SLX reports the traditional LM tests.
+HAC suppresses built-in spatial diagnostics. Use `lm_tests=true` alone
+to request separate residual scores. See the [diagnostic switches and
+DWH assumptions](regression-acceptance.md#phases-98107).
 
 Probit supports marginal effect scaling at the means (`scalem` set to
 `xmean`) or by the average density (`phimean`). With a graph, enable
 `spat_diag` for Pinkse, Kelejian–Prucha and Pinkse–Slade diagnostics.
+Add `predflag: true` for the confusion matrix, sensitivity, specificity
+and balanced accuracy. See [optimizer compatibility](regression-acceptance.md#phases-108117)
+for NSLX covariance limits, SKATER scoring, OGMM modes and saved projects.
 
 ## Balanced panels
 

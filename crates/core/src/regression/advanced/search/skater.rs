@@ -10,6 +10,7 @@ struct Options {
     q: Option<Vec<String>>,
     attributes: Option<Vec<String>>,
     dissimilarity: Option<String>,
+    attribute_weights: Option<Vec<f64>>,
     islands: Option<String>,
     // Precomputed symmetric similarities or dissimilarities replace Python callbacks.
     affinity: Option<Matrix>,
@@ -231,17 +232,34 @@ pub(super) fn run(
             }
         })
         .collect::<Result<Matrix, String>>()?;
+    let weights = o.attribute_weights.as_deref();
+    if let Some(v) = weights {
+        if !raw
+            || o.affinity.is_some()
+            || o.distances.is_some()
+            || v.len() != cols.len()
+            || !v.iter().any(|&a| a > 0.)
+            || v.iter().any(|&a| !a.is_finite() || a < 0.)
+        {
+            return Err("Choose nonnegative weights for each SKATER attribute with at least one positive weight and no precomputed distances".into());
+        }
+    }
     let metric = o.dissimilarity.as_deref().unwrap_or("euclidean");
     let islands = o.islands.as_deref().unwrap_or("reject");
     if (!raw && (o.islands.is_some() || o.dissimilarity.is_some()))
-        || !matches!(metric, "euclidean" | "manhattan" | "chebyshev")
+        || !matches!(
+            metric,
+            "euclidean" | "manhattan" | "chebyshev" | "sqeuclidean"
+        )
         || !matches!(islands, "reject" | "ignore" | "increase")
     {
         return Err("Unsupported SKATER distance or islands rule".into());
     }
     let center = o.center.as_deref().unwrap_or("mean");
     let reduction = o.reduction.as_deref().unwrap_or("sum");
-    if !matches!(center, "mean" | "median") || !matches!(reduction, "sum" | "mean" | "max") {
+    if !matches!(center, "mean" | "median" | "midrange")
+        || !matches!(reduction, "sum" | "mean" | "max" | "median")
+    {
         return Err("Invalid center or reduction".into());
     }
     let affinity = o.affinity.is_some();
@@ -261,11 +279,28 @@ pub(super) fn run(
             return Err("Expected finite symmetric pairwise data, affinities in (0,1]".into());
         }
     }
+    // Apply the same callback substitute to graph edges and distances
+    // from a candidate region's center. Weights multiply each norm term.
+    let distance = |i: usize, j: Option<usize>, centers: &[f64]| {
+        let terms = cols.iter().enumerate().map(|(k, col)| {
+            let d = (col[i] - j.map_or_else(|| centers[k], |r| col[r])).abs();
+            let w = weights.map_or(1., |v| v[k]);
+            if matches!(metric, "manhattan" | "chebyshev") {
+                w * d
+            } else {
+                w * d * d
+            }
+        });
+        match metric {
+            "chebyshev" => terms.fold(0., f64::max),
+            "euclidean" if j.is_none() => terms.sum::<f64>().sqrt(),
+            _ => terms.sum(),
+        }
+    };
     let mut edges = vec![];
     for (i, row) in w.neighbors.iter().enumerate() {
         for &j in row {
             if i < j {
-                let distances = cols.iter().map(|v| (v[i] - v[j]).abs());
                 let cost = if let Some(t) = &table {
                     if affinity {
                         -t[i][j].ln()
@@ -273,12 +308,11 @@ pub(super) fn run(
                         t[i][j]
                     }
                 } else {
-                    match metric {
-                        "manhattan" => distances.sum(),
-                        "chebyshev" => distances.fold(0., f64::max),
-                        _ => distances.map(|v| v * v).sum::<f64>(),
-                    }
+                    distance(i, Some(j), &[])
                 };
+                if !cost.is_finite() {
+                    return Err("Non-finite SKATER distance".into());
+                }
                 if cost > 0. {
                     edges.push((cost, i, j));
                 }
@@ -336,7 +370,12 @@ pub(super) fn run(
     } else {
         read(&q)?
     };
-    let reduce = |values: Vec<f64>| match reduction {
+    let median = |v: &mut [f64]| {
+        v.sort_by(f64::total_cmp);
+        (v[(v.len() - 1) / 2] + v[v.len() / 2]) * 0.5
+    };
+    let reduce = |mut values: Vec<f64>| match reduction {
+        "median" => median(&mut values),
         "max" => values.into_iter().fold(0., f64::max),
         "mean" => values.iter().sum::<f64>() / values.len() as f64,
         _ => values.iter().sum(),
@@ -353,24 +392,17 @@ pub(super) fn run(
                     let mut v = take(col);
                     let m = v.len();
                     if center == "median" {
-                        v.sort_by(f64::total_cmp);
-                        (v[(m - 1) / 2] + v[m / 2]) * 0.5
+                        median(&mut v)
+                    } else if center == "midrange" {
+                        0.5 * (v.iter().copied().fold(f64::INFINITY, f64::min)
+                            + v.iter().copied().fold(f64::NEG_INFINITY, f64::max))
                     } else {
                         v.iter().sum::<f64>() / m as f64
                     }
                 })
                 .collect();
             return Ok(reduce(
-                rows.iter()
-                    .map(|&i| {
-                        let d = cols.iter().zip(&centers).map(|(v, c)| (v[i] - c).abs());
-                        match metric {
-                            "manhattan" => d.sum(),
-                            "chebyshev" => d.fold(0., f64::max),
-                            _ => d.map(|x| x * x).sum::<f64>().sqrt(),
-                        }
-                    })
-                    .collect(),
+                rows.iter().map(|&i| distance(i, None, &centers)).collect(),
             ));
         }
         let mut z: Matrix = d.design.iter().map(take).collect();

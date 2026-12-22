@@ -331,9 +331,13 @@ pub(super) fn estimate(
             "Step 1c needs Het. Select power_exp or true_inv only for Het IV models".into(),
         );
     }
-    let soft_het = het && combo && regimes.is_none() && opts.hard_bound.is_none();
+    // The Combo optimizer may touch its closed bound before returning
+    // to the interior. An explicit hard_bound still checks each Hom step.
+    let soft_combo = combo
+        && opts.hard_bound.is_none()
+        && ((het && regimes.is_none()) || (variant == Variant::Hom && !regional));
     let check_lambda = |v: f64| {
-        if (opts.hard_bound == Some(false) || soft_het) && v.abs() == 0.99 {
+        if (opts.hard_bound == Some(false) || soft_combo) && v.abs() == 0.99 {
             Ok(v)
         } else {
             lambda(v)
@@ -398,9 +402,8 @@ pub(super) fn estimate(
     let mut clipped = fit.clipped;
     let mut iterations = 0;
     let mut capped = false;
-    let return_last = opts
-        .return_last
-        .unwrap_or(regional || het && combo && joint.is_none() && opts.hard_bound != Some(true));
+    let return_last = opts.return_last.unwrap_or(true);
+    let mut boundary_step = None;
     let (l, vm, e) = if classic {
         let l = check_lambda(moments::classic(w, &fit.residuals)?)?;
         fit = solve(&data, l, false)?;
@@ -451,6 +454,9 @@ pub(super) fn estimate(
             l = next;
             if !het {
                 check_lambda(l)?;
+                if l.abs() == 0.99 {
+                    boundary_step.get_or_insert(iterations);
+                }
             }
             capped = iterations >= limit && limit > 1 && change > eps;
             if capped && return_last {
@@ -473,6 +479,10 @@ pub(super) fn estimate(
     };
     if l.abs() == 0.99 {
         data.warnings.push("Lambda reached the optimizer boundary (±0.99). Interpret the estimate and its uncertainty with caution.".into());
+    } else if let Some(step) = boundary_step {
+        data.warnings.push(format!(
+            "Lambda reached ±0.99 at GMM update {step} before returning to the interior."
+        ));
     }
     if clipped {
         data.warnings.push(format!(
@@ -542,6 +552,15 @@ pub(super) fn estimate(
         "fitted":fitted,"pred_error":pred_error,"e_filtered":e,
         "solver":{"method":"Spatial error GMM","iterations":iterations,"fixed_step":limit==1,"clipped":clipped},
         "diagnostics":data.diagnostics,"warnings":data.warnings});
+    if !classic && !regional {
+        // spreg.utils.iter_msg gives the limit priority on a tie, even
+        // when the final change meets epsilon. Report both facts.
+        result["solver"]["iter_stop"] = json!(if iterations == limit {
+            "Maximum number of iterations reached."
+        } else {
+            "Convergence threshold (epsilon) reached."
+        });
+    }
     if limit > 1 {
         result["solver"]["converged"] = json!(!capped);
     }
@@ -574,7 +593,7 @@ mod tests {
         assert!(iter["se"][3].as_f64().unwrap() > 0.);
         assert!(run(
             "gm_error_hom",
-            json!({"max_iter":2,"epsilon":1e-15}),
+            json!({"max_iter":2,"epsilon":1e-15,"return_last":false}),
             "queen"
         )
         .unwrap_err()
@@ -609,7 +628,7 @@ mod tests {
             ),
             (
                 "gm_lag",
-                json!({"robust":"hac","spat_diag":true,"kernel":{"x":"noveh","y":"med_rent","bandwidth":1}}),
+                json!({"robust":"hac","spat_diag":true,"kernel":{"x":"noveh","y":"med_rent","bandwidth":-1}}),
             ),
         ] {
             assert!(run(kind, options, "queen").is_err(), "{kind}");
@@ -625,10 +644,22 @@ mod tests {
     }
 
     #[test]
-    fn reject_unstable_iterated_combo() {
+    fn combo_intermediate_boundary_and_strict_mode() {
         let ds = Dataset::from_geojson(include_bytes!("../../../../assets/demo/Guerry.geojson"))
             .unwrap();
-        let request = json!({"model":"gm_combo_hom","y":"Crm_prs","x":["Litercy","Wealth"],"weights":"queen","options":{"max_iter":50}});
+        let mut request = json!({"model":"gm_combo_hom","y":"Crm_prs","x":["Litercy","Wealth"],"weights":"queen","options":{"max_iter":50}});
+        let out = Spec::parse(request.clone())
+            .unwrap()
+            .run(&ds, None)
+            .unwrap();
+        assert_eq!(out["solver"]["converged"], false);
+        assert_eq!(out["solver"]["iterations"], 50);
+        assert!(out["warnings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v.as_str().unwrap().contains("update 5")));
+        request["options"]["hard_bound"] = json!(true);
         assert!(Spec::parse(request)
             .unwrap()
             .run(&ds, None)

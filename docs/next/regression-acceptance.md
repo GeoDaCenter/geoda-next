@@ -46,7 +46,7 @@ OPENBLAS_NUM_THREADS=1 python3 -B tests/reference/regression_acceptance.py \
 node tests/integration/regression-restore.cjs
 ```
 
-The Chrome test opens 87 saved model settings in the real dialog and
+The Chrome test opens 106 saved model settings in the real dialog and
 compares fresh Wasm fits and SKATER partitions with the native CLI. It also checks multi-method
 impact tables and runs a simulation from the dialog. Set CHROME to the executable
 path when needed. The [scale tests](regression-sparse.md) and full M5
@@ -55,11 +55,11 @@ the Rust library and sparse example on Windows, Linux and macOS.
 A local cross-build alone gives no evidence of a native runtime pass.
 
 The [acceptance script](../../tests/reference/regression_acceptance.py)
-requires 910 cases and 396,436 numerical comparisons. This includes 69 joint GMM
+requires 1,168 cases and 424,059 numerical comparisons. This includes 69 joint GMM
 configurations on the grid and nine direct [Guerry comparisons](../../tests/reference/regression_joint.py)
 with five named regions and 420 directed Queen links. It separately repeats nine classic cases
 using the exact sparse solver. The production host comparison checks all
-fields from 733 recipes. See [extensions](regression-extended.md) for
+fields from 991 recipes. See [extensions](regression-extended.md) for
 the special SUR error ML tolerance. The 529-unit triangular SUR case
 checks a slowly converging fit that needs more than 200 updates.
 
@@ -106,7 +106,7 @@ python3 -B tests/reference/regression_parameters.py --snapshot /tmp/candidate-si
 ```
 
 The CI host comparison uses `node tools/regression-hosts.cjs --frozen-only`
-for 713 self-contained recipes. The standard host run adds nine generated
+for 971 self-contained recipes. The standard host run adds nine generated
 stress tests. The full acceptance run adds another 11 large-grid recipes.
 
 ## Advanced option checks
@@ -162,33 +162,33 @@ the mappings in the acceptance script.
 | GMM_Error | gmm_error | Tested specifications | extended + regional |
 | GMM_Error_Regimes | gmm_error + regimes | Separate and joint | extended + joint + split |
 | GM_Combo | gm_combo / gns | Tested specifications | gmm + regional |
-| GM_Combo_Het | gm_combo_het | Tested specifications | gmm |
+| GM_Combo_Het | gm_combo_het | Tested specifications | gmm + reporting |
 | GM_Combo_Het_Regimes | gm_combo_het + regimes | Separate and joint | phase5 + extended + split |
-| GM_Combo_Hom | gm_combo_hom | Tested specifications | gmm + regional |
+| GM_Combo_Hom | gm_combo_hom | Tested specifications | gmm + regional + reporting |
 | GM_Combo_Hom_Regimes | gm_combo_hom + regimes | Separate and joint | phase5 + extended + split |
 | GM_Combo_Regimes | gm_combo + regimes | Separate and joint | phase5 + extended + split |
 | GM_Endog_Error | gm_endog_error | Tested specifications | gmm |
-| GM_Endog_Error_Het | gm_endog_error_het | Tested specifications | gmm |
+| GM_Endog_Error_Het | gm_endog_error_het | Tested specifications | gmm + reporting |
 | GM_Endog_Error_Het_Regimes | gm_endog_error_het + regimes | Separate and joint | phase5 + extended |
-| GM_Endog_Error_Hom | gm_endog_error_hom | Tested specifications | gmm |
+| GM_Endog_Error_Hom | gm_endog_error_hom | Tested specifications | gmm + reporting |
 | GM_Endog_Error_Hom_Regimes | gm_endog_error_hom + regimes | Separate and joint | phase5 + extended |
 | GM_Endog_Error_Regimes | gm_endog_error + regimes | Separate and joint | phase5 + extended |
 | GM_Error | gm_error | Tested specifications | gmm |
-| GM_ErrorPooled | panel_gm_error_pool | Balanced panels | phase5 + extended |
+| GM_ErrorPooled | panel_gm_error_pool | Balanced panels | phase5 + extended + reporting |
 | GM_ErrorRE | panel_gm_error_re | Balanced panels | phase5 + extended |
-| GM_Error_Het | gm_error_het | Tested specifications | gmm |
+| GM_Error_Het | gm_error_het | Tested specifications | gmm + reporting |
 | GM_Error_Het_Regimes | gm_error_het + regimes | Separate and joint | phase5 + extended |
-| GM_Error_Hom | gm_error_hom | Tested specifications | gmm |
+| GM_Error_Hom | gm_error_hom | Tested specifications | gmm + reporting |
 | GM_Error_Hom_Regimes | gm_error_hom + regimes | Separate and joint | phase5 + extended |
 | GM_Error_Regimes | gm_error + regimes | Separate and joint | phase5 + extended |
 | GM_KKP | panel_gm_error_re | Common and grouped coefficients | compatibility + parity |
-| GM_Lag | gm_lag / gm_sdm | Tested specifications | phase2 |
+| GM_Lag | gm_lag / gm_sdm | Tested specifications | phase2 + reporting + optimization |
 | GM_Lag_Endog_Regimes | gm_lag_endog_regimes | Fixed or automatic count and final fit options | extended + regional + split |
 | GM_Lag_Regimes | gm_lag + regimes | Separate and joint | phase5 + parity + split |
 | LMtests | ols | Integrated diagnostics | legacy / gmm / phase5 / extended |
 | ML_Error | error / sdem | Tested specifications | legacy |
 | ML_ErrorFE | panel_error_fe | Balanced panels | phase5 + extended |
-| ML_ErrorPooled | panel_error_pool | Balanced panels | phase5 + extended |
+| ML_ErrorPooled | panel_error_pool | Balanced panels | phase5 + extended + reporting |
 | ML_ErrorRE | panel_error_re | Balanced panels | phase5 + extended |
 | ML_Error_Regimes | error + regimes | Separate and joint | phase5 + extended |
 | ML_Lag | lag / sdm | Tested specifications | legacy |
@@ -196,18 +196,18 @@ the mappings in the acceptance script.
 | ML_LagRE | panel_lag_re | Balanced panels | phase5 + extended |
 | ML_Lag_Regimes | lag + regimes | Separate and joint | phase5 + extended |
 | MoranRes | ols | Integrated diagnostics | legacy / gmm / phase5 / extended |
-| NSLX | nslx | Binary or nonlinear | phase5 + parity + regional |
-| OLS | ols / slx | Tested specifications | legacy |
+| NSLX | nslx | Binary or nonlinear | phase5 + parity + regional + optimization |
+| OLS | ols / slx | Tested specifications | legacy + reporting |
 | OLS_Endog_Regimes | ols_endog_regimes | Fixed or automatic count and final fit options | extended + regional |
 | OLS_Regimes | ols + regimes | Separate and joint | phase5 + extended |
-| PanelFE | panel_fe | Balanced panels | phase5 + extended |
+| PanelFE | panel_fe | Balanced panels | phase5 + extended + reporting |
 | PanelRE | panel_re | Balanced panels | phase5 + extended |
 | Panel_FE_Error | panel_error_fe | Legacy comparison | parity |
 | Panel_FE_Lag | panel_lag_fe | Legacy comparison | parity |
 | Panel_RE_Error | panel_error_re_legacy | Bounded spectral fit and archived replay | compatibility + expansion + regional |
 | Panel_RE_Lag | panel_lag_re | Legacy comparison | parity |
-| PooledOLS | panel_pool | Balanced panels | phase5 + extended |
-| Probit | probit | Binary or nonlinear | phase5 + parity + regional |
+| PooledOLS | panel_pool | Balanced panels | phase5 + extended + reporting |
+| Probit | probit | Binary or nonlinear | phase5 + parity + regional + optimization |
 | Regimes_Frame | — | Helper, no standalone API | Not applicable |
 | RegressionPropsVM | — | Helper, no standalone API | Not applicable |
 | RegressionPropsY | — | Helper, no standalone API | Not applicable |
@@ -215,8 +215,8 @@ the mappings in the acceptance script.
 | SURerrorGM | sur_error_gm | Lambda estimates only for spatial parameters | extended + parity + split |
 | SURerrorML | sur_error_ml | Regimes and lambda inference | extended + parity + split |
 | SURlagIV | sur_lag_iv | Tested specifications | extended + parity |
-| Skater_reg | skater_reg | OLS, TSLS, GM Lag and attribute cut scores | extended + parity + regional |
-| TSLS | tsls | Tested specifications | phase2 |
+| Skater_reg | skater_reg | OLS, TSLS, GM Lag and attribute cut scores | extended + parity + regional + optimization |
+| TSLS | tsls | Tested specifications | phase2 + reporting + optimization |
 | TSLS_Endog_Regimes | tsls_endog_regimes | Fixed or automatic count and final fit options | extended + regional |
 | TSLS_Regimes | tsls + regimes | Separate and joint | phase5 + parity + regional + split |
 | ThreeSLS | three_sls | Tested specifications | extended + parity |
@@ -226,6 +226,126 @@ the mappings in the acceptance script.
 | stge_classic | stge_classic | Search function | extended + parity |
 | stge_kb | stge_kb | Search function | extended + parity |
 | stge_pre | stge_pre | Search function | extended + parity |
+
+## Phases 108–117
+
+The [optimization suite](../../tests/reference/regression_optimization.py) adds
+90 cases and 17,023 numerical comparisons. The [frozen reference](../../tests/reference/spreg-optimization.json)
+includes 30 Probit, 18 IV, nine SKATER and 33 NSLX cases. All run through the
+production study API. The separate [public NSLX check](../../tests/reference/regression_nslx_defaults.py)
+uses unmodified spreg with its default gradient. See the limitations below.
+
+- **108**. Multiple NSLX decay coefficients use a joint BFGS solve starting
+  at the linear fit and unit decay. A single decay with analytic covariance
+  keeps profiled fitting unless an optimizer settings object is supplied.
+- **109**. With `var_flag: 0`, the covariance uses the inverse Hessian of
+  SSE at the stopping iteration, scaled by SSE/n. A step satisfying the
+  gradient tolerance terminates before the next BFGS rank-two update.
+  The output warns that inference depends on the optimization path.
+- **110**. At the power kernel cutoff the derivative is the limit of
+  t^a log(t) as t approaches zero from above for a positive exponent.
+  The reference removes explicit zero entries before evaluating the
+  reporting derivative. Exponential fits keep separate derivatives for
+  the objective and the covariance calculation in spreg.
+- **111**. In NSLX `options`, `eps` accepts a positive scalar or one step
+  per parameter in intercept, X, decay order. `hess_inv0` must be symmetric
+  and positive definite. `return_all` adds `solver.allvecs` with the initial
+  estimate and each accepted iterate. `disp` and top-level `conv_flag`
+  request structured convergence details. Failed fits return errors.
+- **112–113**. For non-regime TSLS and GM Lag with `robust: "ogmm"`,
+  `ogmm_mode: "spreg"` matches the public constructors at 6bcc75a.
+  They use two-stage coefficients and White covariance. Omitting the mode
+  or choosing `"optimal"` selects two-step instrument weighting. The
+  comparison uses `_optimal_weight` for that branch and recomputes reduced
+  predictions with `sp_att`. Outside the spatial stability interval,
+  structural predictions remain available and both reduced vectors are zero.
+  In public mode TSLS includes the classical DWH F test by default.
+  Use `nonspat_diag: false` to omit it.
+- **114**. Probit BFGS and Newton-CG use a strong Wolfe line search.
+  BFGS tests the infinity norm of the gradient. Newton-CG uses the
+  residual of its inner solve and the mean absolute coefficient change.
+- **115**. SKATER can use `criterion: "attributes"` with mean, median or
+  midrange centers and sum, mean, median or maximum (`max`) reduction.
+  Positive or zero `attribute_weights` multiply individual distance terms.
+  At least one weight must be positive. The tree and center scores share
+  the metric. For Euclidean distances weights multiply squared differences
+  before taking the square root. Squared Euclidean, Manhattan and Chebyshev
+  distances are also available. Projects store fields and numbers only.
+  Precomputed distances or affinities cannot be combined with attribute weights.
+- **116**. Probit `predflag: true` adds a confusion matrix and classification
+  rates in percent. The dialog includes the marginal effects of WX terms.
+  Coefficient and covariance modes are labeled separately for OGMM.
+- **117**. Saved project version 8 preserves the former optimizer on
+  affected version 1–7 NSLX and Probit recipes. Reset the model to use
+  the current solver. Reference tests check both iteration rules.
+
+### NSLX comparison limits
+
+In 32 controlled tests the Python reference minimizes spreg's SSE with
+an independently calculated analytic Jacobian in SciPy. It checks the full
+iteration sequence, covariance, standard errors and coefficients. A further
+public constructor case uses vector difference steps.
+
+A separate sweep exercises the original public defaults on the 72-row grid.
+It covers four neighbor counts, two transformations, one or two lagged
+covariates and both covariance methods. At spreg 6bcc75a on macOS ARM64,
+14 of 32 cases passed, 10 had finite differences exceeding tolerance and
+eight power fits returned nonfinite covariance entries. The two-variable
+power fit with eight neighbors also exceeded the coefficient tolerance for
+both covariance methods. The default sweep is recorded in `nslx-defaults.json`
+and checked separately from the 1,168 cases. The passing combinations are
+guarded individually. The following command requires all 32 to pass and
+currently exits unsuccessfully after writing the differences.
+
+```sh
+python3 -B tests/reference/regression_nslx_defaults.py --spreg-source ~/github/spreg \
+  --report /tmp/nslx-defaults.json --strict
+```
+
+## Phases 98–107
+
+The [reporting suite](../../tests/reference/regression_reporting.py) adds 168
+live cases with 10,600 numeric checks and 84 exact stopping messages. The [frozen
+cases](../../tests/reference/spreg-reporting.json) also run in Rust and
+Wasm. The original phase 5 limits apply to panel, diagnostic and Guerry
+comparisons. The synthetic grid GMM checks use the GMM limits. Rust
+tests check the presence and absence of diagnostics, strict errors and
+warnings independently of the numeric comparisons.
+
+- **98**. Pooled ML error uses sparse LU for explicit FULL or ORD requests
+  as in spreg's BaseML_ErrorPooled. The report identifies the effective
+  solver and warns about this substitution. Refitting an older ORD recipe
+  can change the variance of λ. Cross-sectional ML methods are unchanged.
+- **99–101**. Iterated Hom, Het and pooled error GMM return the last
+  update with a warning and `solver.converged=false` at the iteration
+  limit. Use `return_last=false` to require convergence. One fixed
+  update has no convergence flag. For single-equation and pooled GMM,
+  `solver.iter_stop` echoes spreg. When tolerance is met on the final
+  allowed update, spreg reports the limit and `converged` is true.
+  Single-equation Hom and Het Combo
+  permit the optimizer endpoint by default. For Hom, `hard_bound=true`
+  rejects even intermediate λ at ±0.99. Guerry Hom Combo reaches the
+  endpoint at update 5 and returns to the interior. Its 50th estimate
+  is still unconverged. Keep strict bounds and convergence separate.
+- **102–104**. SLX with `spat_diag=true` reports traditional LM tests.
+  Only OLS adds the WX scores. With HAC the requested spatial report
+  is disabled with a warning, including AK and the common factor test.
+  Impacts remain available. White and HAC TSLS can include the classical
+  DWH F test. It assumes homoskedastic errors. Set `nonspat_diag=false`
+  or `dwh=false` to omit it. When both flags are present they must agree.
+- **105–106**. Explicit `spat_diag=false` suppresses OLS and SLX
+  spatial diagnostics. Omitting the flag preserves GeoDa's traditional
+  report with graph weights for conventional and White fits. Use
+  `lm_tests=true` alone for independent residual LM tests, including
+  on a HAC fit. In pooled OLS and random effects panels, turning off
+  spatial diagnostics overrides BSK_list. Pooled spatial error models
+  use the nonspatial switch for their conditional RE test. PanelFE can
+  accept valid period graphs even without WX.
+- **107**. Version 7 records diagnostic selections and pooled iteration
+  policy. Opening older projects preserves explicit BSK selections, the
+  historical independent HAC LM scores and the old robust TSLS DWH
+  default. Projects store inputs. The updated solver and iteration
+  policy apply on refit. Export results to retain an earlier estimate.
 
 ## Phases 88–97
 
@@ -434,7 +554,7 @@ The original model tolerances still apply.
 - **56**. NumPy simulation uses a two-column SVD factor for bivnormal.
   Project tests cover Probit iteration limits and symmetric SKATER affinities.
 - **57**. The reference run checks live GeoDa and spreg. Project tests
-  also check 689 settings through JSON and 87 in Chrome. See the commands above.
+  also check 947 settings through JSON and 106 in Chrome. See the commands above.
 
 ## Phases 37–47
 
@@ -569,7 +689,7 @@ reduced-form expansion.
 
 ## Estimation and diagnostic controls
 
-- For TSLS and GM_Lag, `robust: "ogmm"` re-estimates the coefficients
+- For TSLS and GM_Lag, `robust: "ogmm"` by default re-estimates the coefficients
   with a second-stage weight built from first-stage IV residuals and
   instruments. The tests cover individual and joint fits and separate TSLS.
   The standalone oracle calls spreg.twosls_regimes._optimal_weight and
@@ -578,7 +698,7 @@ reduced-form expansion.
   distinct names from LM1, LM2, LMJ, LMC_spatial and LMC_RE. Supply weights.
   `GM_BSK` requests GMM for the auxiliary pooled error fit. Existing pooled
   error estimates are reused. The pooled GMM estimator accepts `step1c`.
-- NSLX defaults to profiled fitting with analytic covariance. `var_flag: 0`
+- Single-decay NSLX defaults to profiled fitting with analytic covariance. `var_flag: 0`
   requests the BFGS inverse SSE Hessian multiplied by SSE/n. The optional
   nested `options` object selects joint optimization with `gtol`, `maxiter`,
   `c1`, `c2` and `xrtol`. Rust uses analytic gradients by default.

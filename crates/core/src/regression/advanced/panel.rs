@@ -31,6 +31,7 @@ struct Options {
     mtol: Option<f64>,
     unit: Option<String>,
     max_iter: Option<usize>,
+    return_last: Option<bool>,
     step1c: Option<bool>,
     #[serde(rename = "BSK_list")]
     bsk: Option<Value>,
@@ -302,8 +303,17 @@ pub(super) fn run(
     if opts.mtol.is_some() && opts.spat_impacts.is_none() {
         return Err("Power tolerance requires impacts".into());
     }
-    if opts.step1c.is_some() && model != "panel_gm_error_pool" {
-        return Err("Panel step1c requires pooled GMM".into());
+    if model != "panel_gm_error_pool"
+        && (opts.step1c.is_some() || opts.max_iter.is_some() || opts.return_last.is_some())
+    {
+        return Err("Maximum updates, return_last and step1c require pooled GMM".into());
+    }
+    // BSK_list selects tests within the requested diagnostic family.
+    if (matches!(model, "panel_pool" | "panel_re") && !spatial_defaults)
+        || (matches!(model, "panel_error_pool" | "panel_gm_error_pool")
+            && opts.nonspat_diag == Some(false))
+    {
+        opts.bsk = None;
     }
     if opts.gm_bsk && opts.bsk.is_none() {
         return Err("GM_BSK requires BSK_list".into());
@@ -559,10 +569,7 @@ fn estimate(
 ) -> Result<Value, String> {
     let (n, units, t) = (data.n, panel.rows.len(), panel.periods);
     let (z, response) = (&data.design, &data.outcome);
-    if opts.max_iter.is_some() && model != "panel_gm_error_pool" {
-        return Err("Maximum updates only apply to pooled GMM".into());
-    }
-    let control = opts.control;
+    let mut control = opts.control;
     let pool = model == "panel_pool";
     let re = model == "panel_re";
     let mut names = x.to_vec();
@@ -607,10 +614,17 @@ fn estimate(
                 "gm_error_het",
                 y,
                 x,
-                &json!({"max_iter":opts.max_iter.unwrap_or(1),"step1c":opts.step1c.unwrap_or(false)}),
+                &json!({"max_iter":opts.max_iter.unwrap_or(1),
+                    "return_last":opts.return_last, "step1c":opts.step1c.unwrap_or(false)}),
             )?;
             out["panel"] = meta;
             return Ok(out);
+        }
+        // BaseML_ErrorPooled uses LU even when FULL or ORD is requested.
+        // ORD also changes the trace used in the variance of lambda.
+        if model == "panel_error_pool" && matches!(control.method, Method::Full | Method::Ord) {
+            control.method = Method::Lu;
+            warnings.push("Pooled ML error uses sparse LU in place of the requested method.");
         }
         let lag = model == "panel_lag_fe";
         let fixed = model != "panel_error_pool";

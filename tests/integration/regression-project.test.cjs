@@ -48,7 +48,7 @@ test('renaming a nested predictor changes all references and no unrelated parame
 test('reject unsupported commands, extra actions, stale results and malformed indices',()=>{
   const source=viewOf(recipes.find(v=>v.options?.wide));
   for (const change of [
-    v=>v.options.version=7, v=>v.options.spec.model='save_mds',
+    v=>v.options.version=9, v=>v.options.spec.model='save_mds',
     v=>v.options.spec.model='constructor', v=>v.options.spec.weights='https://example.invalid/',
     v=>v.options.spec.options.extra=true, v=>v.options.spec.options.wide.x[0][1]=9000,
     v=>v.options.spec.options.wide.y.reverse(),v=>v.options.spec.options.wide.periods.reverse(),
@@ -119,7 +119,7 @@ test('advanced options, CSR, spectral archives and weight fields survive a datab
 
 test('all supported reference recipes survive save, JSON and restore',()=>{
   let count=0;
-  for(const suite of ['phase2','gmm','phase5','extended','parity','controls','completion','expansion','defaults','compatibility','regional','split','inference']){
+  for(const suite of ['phase2','gmm','phase5','extended','parity','controls','completion','expansion','defaults','compatibility','regional','split','inference','reporting','optimization']){
     const data=require('../reference/spreg-'+suite+'.json');
     for(const group of Object.values(data.samples??{single:data})){
       for(const {spec} of Object.values(group.cases)){
@@ -129,13 +129,13 @@ test('all supported reference recipes survive save, JSON and restore',()=>{
       }
     }
   }
-  assert.equal(count,689);
+  assert.equal(count,947);
 });
 
 test('old shared OLS fits retain pooled variance and new fits preserve omission',()=>{
   const spec=require('../reference/spreg-defaults.json').cases.slopeNone.spec;
   const saved=saveRegression(spec);
-  assert.equal(saved.options.version,6);
+  assert.equal(saved.options.version,8);
   for(const version of [1,2]){
     const old=restoreRegression({...saved,options:{...saved.options,version}});
     assert.deepEqual(old.options,{...spec.options,regime_err_sep:false});
@@ -190,7 +190,7 @@ test('version 5 preserves independent GMM and the formerly implicit independent 
   const rows=require('../reference/spreg-split.json').cases;
   for(const id of ['split_gmm_hom_error_1','split_gmm_het_combo_iv_2','gm_lag_err']){
     const {spec}=rows[id], old=saveRegression(spec);
-    assert.equal(old.options.version,6);
+    assert.equal(old.options.version,8);
     assert.deepEqual(restoreRegression(old),spec);
     old.options.version=5;
     const migrated=restoreRegression(old);
@@ -213,4 +213,59 @@ test('GMM iteration policy survives project storage and is restricted to iterati
     assert.throws(()=>saveRegression(withPolicy('kp98',value)));
   }
   assert.throws(()=>saveRegression(withPolicy('het','true')));
+});
+
+test('version 7 separates HAC reporting, independent LM scores and panel iteration settings',()=>{
+  const rows=require('../reference/spreg-reporting.json').cases;
+  const old=spec=>{
+    const saved=saveRegression(spec);
+    saved.options.version=6;
+    const migrated=restoreRegression(saved);
+    assert.deepEqual(restoreRegression(saveRegression(migrated)),migrated);
+    return migrated.options;
+  };
+  const hac=rows.ols_hac_0_on.spec;
+  assert.equal(old(hac).lm_tests,true);
+  assert.equal(old(hac).spat_diag,undefined);
+  assert.throws(()=>saveRegression({...hac,options:{...hac.options,lm_tests:true}}));
+  assert.equal(old(rows.tsls_white_0_on.spec).dwh,false);
+  assert.equal(old(rows.panel_off_0_0.spec).spat_diag,undefined);
+  assert.equal(old(rows.ols_classic_0_off.spec).spat_diag,undefined);
+  const spec=rows.panel_gm_0_0_2_0.spec;
+  for(const return_last of [true,false]){
+    const request={...spec,options:{...spec.options,return_last}};
+    assert.deepEqual(restoreRegression(saveRegression(request)),request);
+    assert.throws(()=>saveRegression({...request,model:'panel_pool'}));
+  }
+});
+
+test('optimizer and scoring settings reject incompatible recipes',()=>{
+  const suite=require('../reference/spreg-optimization.json').cases;
+  for(const [key,changes] of [
+    ['tsls_spreg_0_None',{regimes:'g'}],['tsls_spreg_0_None',{robust:'white'}],
+    ['gm_lag_optimal_1_None',{ogmm_mode:'unknown'}],['bfgs_1_1_1',{predflag:'yes'}],
+    ['skater_euclidean_mean',{attribute_weights:[1]}],['skater_euclidean_mean',{attribute_weights:[0,0]}],
+    ['skater_euclidean_mean',{criterion:'regression'}],['skater_euclidean_mean',{center:'other'}],
+    ['vector_eps',{options:{eps:[1]}}],['vector_eps',{options:{hess_inv0:[[1]]}}],
+    ['vector_eps',{options:{return_all:1}}],['vector_eps',{conv_flag:2}],
+  ]){
+    const recipe=structuredClone(suite[key].spec);
+    Object.assign(recipe.options,changes);
+    assert.throws(()=>saveRegression(recipe),key);
+  }
+});
+
+test('version 8 keeps the original iteration rules for earlier project refits',()=>{
+  for(const [suite,key] of [['parity','ncg'],['regional','probit_bfgs'],['completion','bfgs'],['expansion','bfgs_eps']]){
+    const spec=require('../reference/spreg-'+suite+'.json').cases[key].spec;
+    const saved=saveRegression(spec);
+    assert.equal(saved.options.version,8);
+    assert.deepEqual(restoreRegression(saved),spec);
+    for(const version of [1,6,7]){
+      saved.options.version=version;
+      const old=restoreRegression(saved);
+      assert.deepEqual(old.options,{...spec.options,legacy_optimizer:true});
+      assert.deepEqual(restoreRegression(saveRegression(old)),old);
+    }
+  }
 });

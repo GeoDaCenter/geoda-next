@@ -116,7 +116,7 @@ def grid(sp, path):
             fit=sp.OLS(y,x,w=w,**args)
             expected=dict(beta=fit.betas.ravel(),vm=fit.vm,se=fit.std_err)
             if kind=='ols':
-                opts['spat_diag']=True
+                opts['lm_tests' if robust=='hac' else 'spat_diag']=True
                 test=sp.LMtests(fit,w)
                 for name in ['lmwx','rlmwx','lmspdurbin','rlmdurlag','lmslxerr']:
                     expected[name]=getattr(test,name)

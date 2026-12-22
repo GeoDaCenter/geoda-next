@@ -73,11 +73,13 @@ pub struct IvEstimates {
     pub warnings: Vec<String>,
 }
 
+pub(super) const HAC_WARNING: &str = "Spatial diagnostics disabled for HAC estimation.";
+
 pub(super) fn iv_options(
     obj: &mut serde_json::Map<String, Value>,
     method: IvMethod,
 ) -> Result<IvOptions, String> {
-    if method == IvMethod::GmLag && !obj.contains_key("kernel") {
+    if method == IvMethod::GmLag {
         obj.entry("spat_diag").or_insert(json!(true));
     }
     if method == IvMethod::Tsls {
@@ -128,8 +130,38 @@ pub(super) fn run(
             } else {
                 IvMethod::GmLag
             };
-            let opts = iv_options(obj, method)?;
-            serde_json::to_value(estimate_iv(ds, weights, method, y, x, &opts)?)
+            // White/HAC change the structural covariance only. spreg also
+            // reports the classical auxiliary F in the TSLS summary.
+            let default_dwh = method == IvMethod::Tsls
+                && !obj.contains_key("nonspat_diag")
+                && !obj.contains_key("dwh");
+            // The public non-regime spreg constructors route "ogmm" through
+            // robust_vm with no kernel. Existing projects request the separate
+            // two-step estimator, also used by the regime implementations.
+            let mode = obj.remove("ogmm_mode");
+            let public = match mode.as_ref().and_then(Value::as_str) {
+                None if mode.is_none() => false,
+                Some(v @ ("spreg" | "optimal")) if obj.get("robust") == Some(&json!("ogmm")) => {
+                    v == "spreg"
+                }
+                _ => return Err("ogmm_mode requires robust ogmm and spreg or optimal".into()),
+            };
+            let mut opts = iv_options(obj, method)?;
+            if public {
+                opts.robust = Some(Robust::White);
+            }
+            if default_dwh && matches!(opts.robust, Some(Robust::White | Robust::Hac)) {
+                opts.dwh = true;
+            }
+            let mut fit = estimate_iv(ds, weights, method, y, x, &opts)?;
+            if let Some(mode) = mode {
+                fit.solver["robust"] = json!("ogmm");
+                fit.solver["ogmm_mode"] = mode;
+                if public {
+                    fit.solver["covariance"] = json!("white");
+                }
+            }
+            serde_json::to_value(fit)
         }
         _ => return Err("Unknown regression model".into()),
     };
@@ -537,6 +569,28 @@ pub(super) fn project(raw: Design, method: IvMethod, opts: &IvOptions) -> Result
     })
 }
 
+fn dwh(z: &[Vec<f64>], projected: &[Vec<f64>], outcome: &[f64], m: usize) -> Result<Value, String> {
+    let (n, p) = (outcome.len(), z.len());
+    check_size(n, p + m, 0)?;
+    let restricted = coefficients(z, outcome)?.2;
+    let mut augmented = z.to_vec();
+    augmented.extend_from_slice(&projected[p - m..]);
+    let unrestricted = coefficients(&augmented, outcome)?.2;
+    let df2 = n - p - m;
+    let f = (restricted - unrestricted).max(0.) * df2 as f64 / (m as f64 * unrestricted);
+    if !f.is_finite() {
+        return Err("Degenerate DWH auxiliary regression".into());
+    }
+    let pvalue = ibeta(
+        df2 as f64 / 2.,
+        m as f64 / 2.,
+        df2 as f64 / (df2 as f64 + m as f64 * f),
+    );
+    Ok(
+        json!({"id":"dwh","name":"Durbin–Wu–Hausman F","stat":f,"df":format!("{m}, {df2}"),"p":pvalue}),
+    )
+}
+
 pub fn estimate_iv(
     ds: &Dataset,
     weights: Option<&Weights>,
@@ -560,9 +614,6 @@ pub(super) fn fit_projected(
 ) -> Result<IvEstimates, String> {
     if (opts.robust == Some(Robust::Hac)) != opts.kernel.is_some() {
         return Err("HAC requires a kernel. Other covariance options do not accept one".into());
-    }
-    if opts.spat_diag && opts.robust == Some(Robust::Hac) {
-        return Err("AK diagnostics are unavailable with HAC".into());
     }
     let spatial = weights.filter(|_| method == IvMethod::GmLag);
     let Design {
@@ -595,7 +646,9 @@ pub(super) fn fit_projected(
     let denominator = if opts.sig2n_k { df } else { n };
     let sigma2 = sse / denominator as f64;
     let inverse = std::cell::LazyCell::new(|| inference::inverse_gram(&factor, p, 1.));
-    if opts.spat_diag {
+    if opts.spat_diag && opts.robust == Some(Robust::Hac) {
+        warnings.push(HAC_WARNING.into());
+    } else if opts.spat_diag {
         diagnostics.push(inference::ak(
             weights.ok_or("AK diagnostics require spatial weights")?,
             &z,
@@ -607,25 +660,21 @@ pub(super) fn fit_projected(
         // Durbin–Wu–Hausman F on the fitted endogenous columns in
         // the augmented structural regression (spreg.diagnostics.dwh).
         if opts.robust.is_some() {
-            return Err("The classical DWH F test requires homoskedastic covariance".into());
+            if method != IvMethod::Tsls || opts.robust == Some(Robust::Ogmm) {
+                return Err(
+                    "Robust DWH reporting requires TSLS with White or HAC covariance".into(),
+                );
+            }
+            warnings.push("The classical DWH F test assumes homoskedastic errors even when coefficient standard errors are robust.".into());
         }
         let m = opts.yend.len() + usize::from(method == IvMethod::GmLag);
-        check_size(n, p + m, 0)?;
-        let restricted = coefficients(&z, &outcome)?.2;
-        let mut augmented = z.clone();
-        augmented.extend_from_slice(&projected[p - m..]);
-        let unrestricted = coefficients(&augmented, &outcome)?.2;
-        let df2 = n - p - m;
-        let f = (restricted - unrestricted).max(0.) * df2 as f64 / (m as f64 * unrestricted);
-        if !f.is_finite() {
-            return Err("Degenerate DWH auxiliary regression".into());
+        match dwh(&z, &projected, &outcome, m) {
+            Ok(test) => diagnostics.push(test),
+            // Perfectly predicted endogenous columns can leave a sound
+            // robust IV fit without an identifiable auxiliary regression.
+            Err(e) if opts.robust.is_some() => warnings.push(format!("DWH test unavailable. {e}")),
+            Err(e) => return Err(e),
         }
-        let pvalue = ibeta(
-            df2 as f64 / 2.,
-            m as f64 / 2.,
-            df2 as f64 / (df2 as f64 + m as f64 * f),
-        );
-        diagnostics.push(json!({"id":"dwh","name":"Durbin–Wu–Hausman F","stat":f,"df":format!("{m}, {df2}"),"p":pvalue}));
     }
     let vm = if let Some(vm) = optimal {
         vm

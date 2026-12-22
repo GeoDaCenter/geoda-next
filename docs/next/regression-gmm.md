@@ -55,7 +55,10 @@ The work limit is 100 million candidate pair × coefficient operations.
 
 Set `spat_diag` to true and select a graph for the general Anselin–Kelejian
 test. As in spreg, AK is unavailable with HAC. The dialog disables this
-combination and the API rejects it. The first-stage partial F uses the
+combination. The API keeps the fit and warns when suppressing the
+requested AK test. White and HAC TSLS include the classical DWH F
+by default. It assumes homoskedastic errors. Use `dwh=false` to omit
+it. The first-stage partial F uses the
 classical auxiliary regression. F below 10 triggers a screening warning.
 This heuristic cannot establish identification, particularly with multiple
 endogenous variables or nonclassical errors. Rank failures stop estimation.
@@ -94,10 +97,13 @@ Hom and Het default to one fixed update, matching spreg. Set max_iter
 to 2–100 to iterate to an absolute change in λ of at most epsilon
 (default 1e-5). A fixed update does not imply convergence. The final
 covariance and filtered errors use the updated λ while the regression
-coefficients use the preceding filter. Exceeding the iteration budget,
-optimizer failure, singular moment covariance, |λ| ≥ 0.99 at the final
-estimate or |ρ| ≥ 1 in the reduced form fails the request. An explicit `hard_bound=false` permits λ at ±0.99 with a warning. Hom also
-enforces the λ bound on intermediate updates. The sparse moment graph
+coefficients use the preceding filter. At the iteration limit the solver reports
+the final update with a warning and `converged=false`. Set `return_last=false`
+to require convergence. Optimizer failure and singular moment covariance
+remain errors. Ungrouped Hom and Het Combo allow λ at ±0.99 with a
+warning. An explicit `hard_bound=true` enforces the strict bound,
+including on intermediate Hom updates. Use `strict_rho` to control
+reduced-form stability independently. The sparse moment graph
 allows five million pair contributions and one million distinct pairs.
 
 The row table and CSV include filtered errors (I−λW)u. Structural predictions
@@ -119,7 +125,7 @@ OPENBLAS_NUM_THREADS=1 python3 -B tests/reference/regression_gmm.py \
 The [live oracle](../../tests/reference/regression_gmm.py) checks the
 local checkout and independent Queen adjacency. The 26 frozen Chicago
 and Guerry specifications run in native and Wasm tests. A live run also
-checks 11 converged fits and a Guerry Combo Hom boundary rejection.
+checks 11 converged fits and a Guerry Combo Hom boundary rejection with explicit hard bounds.
 The optional 54 Rook grid fits cover both signs of spatial dependence
 and additional endogenous variables. HAC fixtures use predictor pairs
 as synthetic coordinates solely to exercise the kernel arithmetic.

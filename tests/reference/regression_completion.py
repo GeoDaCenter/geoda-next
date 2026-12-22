@@ -223,6 +223,9 @@ def check_cases(generate, expected_counts):
                 v=result
                 for part in field.split('/'):
                     v=v[int(part) if isinstance(v,list) else part]
+                if isinstance(target, str):
+                    assert v == target, (key, field, v, target)
+                    continue  # Exact labels are separate from numerical counts.
                 tol=LIMITS['phase5']
                 if key.startswith(('split_gmm_', 'iter_gmm_')):
                     tol={k:LIMITS['gmm'][k] for k in ('atol','rtol')}

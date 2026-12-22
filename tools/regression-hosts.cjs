@@ -12,7 +12,7 @@ for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync('tests/reference/
 const advancedCases=JSON.parse(fs.readFileSync('tests/reference/spreg-parity.json')).cases;
 assert.equal(Object.keys(advancedCases).length,61);
 for(const [key,v] of Object.entries(advancedCases)) cases['parity/'+key]=v;
-for (const [suite, count] of [['simulation', 39], ['controls', 35], ['completion', 40], ['expansion', 44], ['defaults', 45], ['compatibility', 60], ['regional', 44], ['split', 71], ['inference', 98]]) {
+for (const [suite, count] of [['simulation', 39], ['controls', 35], ['completion', 40], ['expansion', 44], ['defaults', 45], ['compatibility', 60], ['regional', 44], ['split', 71], ['inference', 98], ['reporting', 168], ['optimization', 90]]) {
   const group = JSON.parse(fs.readFileSync('tests/reference/spreg-' + suite + '.json')).cases;
   assert.equal(Object.keys(group).length, count);
   for (const [key, v] of Object.entries(group)) cases[suite + '/' + key] = v;
@@ -111,5 +111,5 @@ for (const [sample, file] of Object.entries({...large,...(frozenOnly ? {} : {str
 if (!frozenOnly) fs.unlinkSync(stress);
 fs.rmdirSync(dir);
 assert.deepEqual(Object.keys(byCase).sort(), Object.keys(cases).sort());
-assert.equal(Object.keys(byCase).length,713 + (frozenOnly ? 0 : 9) + (source ? 11 : 0));
+assert.equal(Object.keys(byCase).length,971 + (frozenOnly ? 0 : 9) + (source ? 11 : 0));
 console.log(JSON.stringify({checked,maxAbsDiff,byCase},null,2));

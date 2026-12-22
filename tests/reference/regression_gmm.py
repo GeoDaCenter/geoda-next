@@ -189,7 +189,9 @@ def main():
         for name, spec in specs.items():
             if not name.endswith(("_Hom", "_Het")):
                 continue
-            iterated = dict(spec, options=dict(spec["options"], max_iter=50))
+            # reference() explicitly requests hard bounds, including intermediate
+            # Hom updates. The default soft Combo path is covered by reporting.
+            iterated = dict(spec, options=dict(spec["options"], max_iter=50, hard_bound=True))
             with tempfile.TemporaryDirectory() as folder:
                 path = Path(folder) / "spec.json"
                 path.write_text(json.dumps({name: iterated}))
