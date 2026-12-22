@@ -1,3 +1,4 @@
+import {plotNumber} from './plot-number.mjs';
 import { arm, advance, inside } from './rectangle.mjs';
 import {schemes} from './colocation.cjs';
 import {matrixIntervals} from './matrix19.mjs';
@@ -71,6 +72,8 @@ const unit = (x, [a, b]) => (x - a) / (b - a);
 // A single display list supplies both visible marks and brush targets. Matrix
 // duplicates and histogram bins resolve to sets of immutable source slots.
 export function makeScene(ctx, W, H, opts) {
+  const t=opts.t??(s=>s);
+  const tickText=x=>opts.axisDigits==null?fmt(x):plotNumber(x,opts.axisDigits,opts.axisFixed);
   const { kind, columns, names, hinge, angles, facet, standard, curve, delta } = opts;
   const vars = names.map((k) => columns[k]);
   const [a, b, c, d] = vars;
@@ -142,12 +145,12 @@ export function makeScene(ctx, W, H, opts) {
         const yp = y + h * (1 - f);
         line(x, yp, x + w, yp);
         const tick = dy[0] + f * (dy[1] - dy[0]);
-        label(opts.axisDigits == null ? fmt(tick) : tick.toFixed(opts.axisDigits), x - 8, yp, 'right', muted, 11, false, x - 10);
+        label(tickText(tick), x - 8, yp, 'right', muted, 11, false, x - 10);
       }
       if (dx) {
         const xp = x + w * f;
         line(xp, y, xp, y + h);
-        label(fmt(dx[0] + f * (dx[1] - dx[0])), xp, y + h + 14, 'center', muted, 11, false, 70);
+        label(tickText(dx[0] + f * (dx[1] - dx[0])), xp, y + h + 14, 'center', muted, 11, false, 70);
       }
     }
   }
@@ -172,7 +175,7 @@ export function makeScene(ctx, W, H, opts) {
   function box(rows, v, dy, x, y, w, h, stats) {
     if (!stats) return;
     const center = x + w * 0.5,
-      bw = Math.min(95, w * 0.4);
+      bw = kind==='box'?w*.78:Math.min(95, w * 0.4);
     const Y = (val) => y + h * (1 - unit(val, dy));
     const { lower, upper, q1, q3, median } = stats;
     boxes.push({
@@ -186,9 +189,9 @@ export function makeScene(ctx, W, H, opts) {
       ...(finite(stats.mean) ? {mean:Y(stats.mean)} : {}),
     });
     for (const i of rows) {
-      const offset = (((i * 0.61803398875) % 1) - 0.5) * bw * 0.84;
+      const offset = kind==='box'?0:(((i * 0.61803398875) % 1) - 0.5) * bw * 0.84;
       const outlier = v[i] < lower || v[i] > upper;
-      dot(center + offset, Y(v[i]), i, outlier ? 4 : w < 240 ? 2.3 : 3, outlier ? '#ac3781' : opts.markColor || blue);
+      dot(center + offset, Y(v[i]), i, outlier ? 4 : w < 240 ? 2.3 : 3, outlier && kind!=='box' ? '#ac3781' : opts.markColor || blue);
     }
   }
   const ids = Array.from({ length: a.length }, (_, i) => i);
@@ -201,11 +204,11 @@ export function makeScene(ctx, W, H, opts) {
     const w = W - x - 24, h = H - y - (opts.axes ? 49 : 13);
     const peak = Math.max(1, ...bins.map(b => b.count));
     const step = w / bins.length;
-    const axisText = v => opts.unique && Number.isInteger(v) ? String(v) : v.toFixed(opts.axisDigits);
+    const axisText = v => opts.unique && Number.isInteger(v) ? String(v) : tickText(v);
     const tickWidth = opts.unique ? Math.max(20,...bins.map(b=>axisText(b.lo).length*7+7)) : 57;
     const stride = Math.max(1, Math.ceil(tickWidth / step));
     if (opts.axes) {
-      label('Frequency', 5, 10, 'left', ink, 11, true);
+      label(t('Frequency'), 5, 10, 'left', ink, 11, true);
       const ticks = Math.min(4, peak);
       for (let i = 0; i <= ticks; ++i) {
         const tick = Math.round(i * peak / ticks), py = y + h * (1 - tick / peak);
@@ -227,10 +230,10 @@ export function makeScene(ctx, W, H, opts) {
       if (!count) return;
       bars.push({ index, slots, x: left, y: y + h - height, w: step - Math.min(1, step / 4), h: height,
         preserveColor:opts.multicolor, color: color || opts.markColor, name: name || (opts.unique ? String(lo) :
-          '[' + lo.toFixed(opts.digits) + ', ' + hi.toFixed(opts.digits) + (index === bins.length - 1 ? ']' : ')')) });
+          '[' + plotNumber(lo,opts.digits,opts.displayFixed) + ', ' + plotNumber(hi,opts.digits,opts.displayFixed) + (index === bins.length - 1 ? ']' : ')')) });
       for (const i of slots) visible.add(i);
     });
-    caption = bins.length + (opts.unique ? ' unique values' : ' intervals') + ' · ' + summary.n + ' valid observations';
+    caption = bins.length+' '+t(opts.unique?'unique values':'intervals')+' · '+summary.n+' '+t('valid observations');
   }
   if (kind === 'timebox') {
     const dy=domain(opts.limits);
@@ -246,33 +249,13 @@ export function makeScene(ctx, W, H, opts) {
   if (kind === 'box') {
     const stat = opts.box;
     if (stat) {
-      const { q1, q3, median, min, max, lower, upper, iqr } = stat;
-      const dy = domain([min, max, lower, upper]);
-      const x = 78,
-        y = 27,
-        w = W - (opts.showStats === false ? 110 : 285),
-        h = H - 67;
+      const {min,max,lower,upper}=stat;
+      const dy=domain([min,max,lower,upper]);
+      const x=opts.axes===false?18:66, y=27, w=Math.max(10,W-x-24), h=H-67;
       if (opts.axes !== false) axis(x, y, w, h, null, dy);
       box(valid, a, dy, x, y, w, h, stat);
       label(names[0], x + w / 2, H - 16, 'center', ink, 12, true, w);
-      const items = [
-        ['Maximum', max],
-        ['Upper hinge', q3],
-        ['Median', median],
-        ['Lower hinge', q1],
-        ['Minimum', min],
-        ['IQR', iqr],
-        ['Outliers', valid.filter((i) => a[i] < lower || a[i] > upper).length],
-      ];
-      const gap = Math.min((H - 32) / 8, 37),
-        top = (H - gap * 8) / 2;
-      if (opts.showStats !== false) frame(W - 187, top, 171, gap * 8);
-      if (opts.showStats !== false) items.forEach(([name, v], i) => {
-        const py = top + (i + 1) * gap;
-        label(name, W - 176, py, 'left', muted);
-        label(opts.digits == null || i === 6 ? fmt(v) : v.toFixed(opts.digits), W - 27, py, 'right', i === 6 ? '#ac3781' : ink, 12, true, 79);
-      });
-      caption = 'Fences ' + fmt(lower) + ' to ' + fmt(upper) + ' · purple marks indicate outliers';
+      caption=t('Fences')+' '+[lower,upper].map(x=>opts.digits==null?fmt(x):plotNumber(x,opts.digits,opts.displayFixed)).join(' – ');
     }
   }
   if (kind === 'pcp') {
@@ -375,8 +358,8 @@ export function makeScene(ctx, W, H, opts) {
     label(names[1],x,y-19,'left',ink,12,true,w);
     for (const i of valid) dot(X(a[i]),Y(b[i]),i,3,opts.point);
     if (curve.length) smooth = valid.slice().sort((i,j)=>a[i]-a[j]).map(i=>[X(a[i]),Y(curve[i])]);
-    caption = (standard ? 'Standardized data' : 'Original data') +
-      (smooth.length ? ' · LOWESS' : '') + ' · Drag to brush, drag inside to move, Esc to clear';
+    caption = t(standard?'Standardized data':'Original data') +
+      (smooth.length ? ' · LOWESS' : '') + ' · '+t('Drag to brush, drag inside to move, Esc to clear');
   }
   if (kind === 'lowess') {
     const dx = ranges[0],
@@ -414,6 +397,8 @@ export function makeScene(ctx, W, H, opts) {
     curve: smooth,
     axes,
     lineAlpha,
+    classicBox:kind==='box',
+    hollow:kind==='box'||kind==='SCATTER',
     bubble:kind==='bubble',
     opacity:kind==='bubble'?opts.opacity:undefined,
     rows: a.length,
@@ -456,16 +441,16 @@ function fallbackLayer(scene, canvas) {
         ink,
         1.4
       );
-    ctx.fillStyle = '#d5eaf8';
+    ctx.fillStyle = scene.classicBox?'#801040':'#d5eaf8';
     ctx.fillRect(x - w / 2, top, w, bottom - top);
-    ctx.strokeStyle = blue;
+    ctx.strokeStyle = scene.classicBox?'#801040':blue;
     ctx.strokeRect(x - w / 2, top, w, bottom - top);
     stroke(
       [
         [x - w / 2, median],
         [x + w / 2, median],
       ],
-      ink,
+      scene.classicBox?'#ff9f21':ink,
       2.5
     );
   }
@@ -485,7 +470,11 @@ function fallbackLayer(scene, canvas) {
     else {
       ctx.beginPath();
       ctx.arc(points.x[j], points.y[j], points.radius[j], 0, Math.PI * 2);
-      ctx.fill();
+      if(scene.hollow){
+        ctx.strokeStyle=ctx.fillStyle;
+        ctx.lineWidth=1.1;
+        ctx.stroke();
+      }else ctx.fill();
       if(scene.bubble){
         ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=1;ctx.globalAlpha=.90;
         ctx.stroke();ctx.globalAlpha=scene.opacity;
@@ -925,7 +914,7 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
             const bin=options.distribution.bins[bar.index];
             const linked=bar.slots.reduce((sum,slot)=>sum+Number(n.has(slot)),0);
             setHover('Bin '+(bar.index+1)+' · '+(options.unique?'Value ':'')+bar.name+' · '+bin.count+' observations · '+
-              bin.percent.toFixed(1)+'% · '+linked+' selected · '+bin.sdDistance.toFixed(options.digits)+' SD from mean');
+              bin.percent.toFixed(1)+'% · '+linked+' selected · '+plotNumber(bin.sdDistance,options.digits,options.displayFixed)+' SD from mean');
             return;
           }
         }

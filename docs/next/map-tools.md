@@ -123,6 +123,13 @@ Desktop MCP 和 WebMCP 使用相同的工具和字段顺序。每次写入后用
 - [§7.4](https://lanselin.github.io/introbook_vol1/scatter-plot-matrix.html) 用 `{"epoch":"7","kind":"matrix","fields":["ppov_20","pfood_20","c_ptot12","ALTID"],"standard":true}` 打开相关矩阵。用 `geoda_matrix_cells` 传入 `epoch`、`id`、`offset` 和 `limit` 查看非对角单元。行是 Y，列是 X，序号从 0 开始。标准化时 `value` 是全体相关系数，原始值模式下是斜率。启用 `regimes` 后，`selected` 和 `other` 是在同一坐标系拟合的组内斜率。单独的 `SCATTER` 窗口还在 `summary` 中提供完整拟合和分组检验。
 - [§7.5](https://lanselin.github.io/introbook_vol1/spatialheterogeneity.html) 打开 Oaxaca-Averages.gda，或选中 Region 为 8 的地区并打开 `{"epoch":"7","kind":"averages","fields":["pfood_20"]}`。在 `summary.periods` 读取各组均值和标准差，在 `summary.comparison` 读取 ANOVA。指定两列和 `periods:[0,1]` 可比较两个时期。使用时间组时，`seriesName` 必须对应按顺序列出的完整时间组。项目保留参数及选区，重新打开时计算结果。
 
+### 第七章图表与精度 / Plot controls
+
+- 用 `geoda_view_open` 传入 `{"epoch":"7","kind":"SCATTER","fields":["ppov_20","pfood_20"],"standard":false}`。字段顺序为 X、Y。用返回的窗口 ID 调用 `geoda_view_update`，设置 `standard`、`linear`、`regimes`、`lowess`、`span`、`iterations` 和 `delta`。交换字段顺序即可换轴。
+- 直方图和箱线图用 `displayDigits`，散点图用 `digits`。三者均用 `axisDigits` 设置坐标轴精度。`displayFixed` 和 `axisFixed` 分别保留末尾零，显示格式不改变断点或计算。
+- `geoda_analysis_rows` 对最多 1000 条记录的散点图按原始行键分页，返回当前轴顺序的 `coordinates`。标准化后返回标准化坐标，不完整的观测对为 null。每次最多 100 条。
+- **English** — Open a plot with `geoda_view_open`. To swap scatter axes, send the reversed field list with the view ID and epoch to `geoda_view_update`. Read displayed X and Y values with `geoda_analysis_rows`. Missing pairs return null. Use `axisDigits` for ticks and `displayDigits` for histogram and box statistics or `digits` for scatter statistics. Set `axisFixed` or `displayFixed` to keep trailing zeros. The same arguments work in MCP and WebMCP.
+
 ### Cartogram
 
 主地图的 `geoda_map_state.legend.position` 在停靠时为 `null`。独立专题图和变形图可通过 `geoda_view_open` 和 `geoda_view_update` 设置 `legendPosition`、`legendWidth`、`dockLegend`、`legendBackground`、`displayDigits` 和 `scientific`。`legendWidth` 与主地图的 `width` 使用相同范围。拖动图例靠近地图中心的一侧边缘调整宽度，双击边缘恢复自动宽度。图例位置、宽度与样式随 .gda 保存。变形图支持 `style: "themeless"` 保留圆的面积和位置，移除颜色分类。

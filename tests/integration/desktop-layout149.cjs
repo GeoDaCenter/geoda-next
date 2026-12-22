@@ -99,7 +99,7 @@ async function run(){
   stable();
   await click(layers,'.map-head button');
   await wait(()=>!page('layers'),'layers close');
-  await click(toolbar,'#spatial-open');
+  require('electron').Menu.getApplicationMenu().getMenuItemById('spatial-open').click();
   const spatial=await ready('spatial','.sp-dialog[open]');
   stable();
   spatial.close();

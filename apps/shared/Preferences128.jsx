@@ -1,7 +1,7 @@
 import React,{useEffect,useState} from 'react';
 import {defaults128,read128,save128,observe128,ranges128} from './preferences128.mjs';
 
-import {ToolbarAppearance,useToolbarIcons,saveToolbarIcons} from './ToolbarIcons.jsx';
+import {defaultIcons,ToolbarAppearance,useToolbarIcons,saveToolbarIcons} from './ToolbarIcons.jsx';
 
 export function Preferences128({state,onClose}){
   const appearance=useToolbarIcons();
@@ -51,7 +51,7 @@ export function Preferences128({state,onClose}){
       <p>Applies to future Moran and LISA runs and pair sampling in this profile. Existing results stay unchanged.</p>
       {error?<p role="alert">{error}</p>:saved&&<p role="status">Preferences saved.</p>}
       <footer>
-        <button type="button" id="pref-defaults" onClick={()=>{change(defaults128);selectIcons("modern")}}>Restore Defaults</button>
+        <button type="button" id="pref-defaults" onClick={()=>{change(defaults128);selectIcons(defaultIcons)}}>Restore Defaults</button>
         <button type="button" onClick={onClose}>Cancel</button>
         <button type="button" id="pref-apply" onClick={()=>submit(false)}>Apply</button>
         <button type="submit">OK</button>
@@ -69,7 +69,7 @@ const css=`
 .pref128 label{flex:1}
 .pref128 input,.pref128 button{font:inherit;accent-color:#166f83}
 .pref128 input:not([type=checkbox],[type=radio]){width:108px;border:1px solid #bacbd7;border-radius:4px;padding:4px 6px;text-align:right}
-.pref128 fieldset.toolbar-choices{display:flex;padding:5px 8px 9px;margin-bottom:9px;gap:6px}
+.pref128 fieldset.toolbar-choices{display:flex;flex-wrap:wrap;padding:5px 8px 9px;margin-bottom:9px;gap:6px}
 .pref128 .toolbar-choices label{cursor:pointer;padding:6px;gap:5px;flex-wrap:wrap;border-radius:6px;border:1px solid #d9e3ec}
 .pref128 .toolbar-choices label:has(:checked){background:#edf8f7;border-color:#218582;color:#075f64}
 .pref128 .toolbar-choices input{width:14px;height:14px;margin:0}

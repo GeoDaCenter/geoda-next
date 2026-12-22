@@ -115,14 +115,14 @@ async function visit31(h) {
   await source(()=>document.querySelector('[data-sample=ChicagoCCA]').click());
   await h.sampleReady();
   await h.toolbarWidths?.(inspectIcons);
-  const modern=await h.toolbar(inspectIcons,'modern');
+  const baseline=await h.toolbar(inspectIcons,'classic-hd');
   async function switchTo(style){
     await h.open('preferences','File');
     await h.study(applyIcons,style);
     if(style==='classic')await h.capture('preferences-icons');
     await h.close();
     const layout=await h.toolbar(inspectIcons,style);
-    if(JSON.stringify(layout)!==JSON.stringify(modern))throw Error('Changing icons moved the tools');
+    if(JSON.stringify(layout)!==JSON.stringify(baseline))throw Error('Changing icons moved the tools');
   }
   await switchTo('classic');
   await h.toolbar(()=>document.querySelector('[data-tool=OPEN]').click());

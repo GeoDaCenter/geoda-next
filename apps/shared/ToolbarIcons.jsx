@@ -1,4 +1,6 @@
 import React,{useSyncExternalStore} from 'react';
+import {ClassicIcon} from './ClassicIcon.jsx';
+import {usePlotText} from './locale.jsx';
 import {ToolbarArt} from './ToolbarArt.jsx';
 import icon1 from '../../assets/icons/32x32/01.png';
 import icon2 from '../../assets/icons/32x32/02.png';
@@ -59,9 +61,14 @@ export const icons=[
 const key='geoda-next.toolbar-icons.v1';
 const event='geoda-toolbar-icons';
 
+export const defaultIcons='classic-hd';
+const choices={'classic-hd':'Classic HD',classic:'Original PNG',modern:'Modern'};
 function read(){
-  try{return localStorage.getItem(key)==='classic'?'classic':'modern'}
-  catch{return 'modern'}
+  try{
+    const saved=localStorage.getItem(key);
+    if(Object.hasOwn(choices,saved))return saved;
+  }catch{}
+  return defaultIcons;
 }
 function subscribe(listener){
   const sync=e=>{if(e.type===event||e.key===key||e.key===null)listener()};
@@ -76,25 +83,27 @@ export function useToolbarIcons(){
   return useSyncExternalStore(subscribe,read);
 }
 export function saveToolbarIcons(style){
-  if(style!=='modern'&&style!=='classic')throw Error('Choose a toolbar icon style.');
+  if(!Object.hasOwn(choices,style))throw Error('Choose a toolbar icon style.');
   if(style===read())return;
   try{
-    if(style==='classic')localStorage.setItem(key,style);
+    if(style!==defaultIcons)localStorage.setItem(key,style);
     else localStorage.removeItem(key);
   }catch{throw Error('Toolbar icons could not be saved in this profile.')}
   window.dispatchEvent(new Event(event));
 }
 export function ToolbarIcon({id,bitmap,style,size=26}){
+  if(style==='classic-hd')return <ClassicIcon id={id} size={size}/>;
   return style==='modern'?<ToolbarArt id={id} size={size}/>:
     <img width={size} height={size} src={bitmap} alt="" draggable={false}/>;
 }
 const examples=['OPEN','MAP','HISTOGRAM','SCATTER'].map(id=>icons.find(t=>t[0]===id));
 export function ToolbarAppearance({value,change}){
+  const t=usePlotText();
   return <fieldset className="toolbar-choices">
-    <legend>Main toolbar icons</legend>
-    {['modern','classic'].map(style=><label key={style}>
+    <legend>{t('Main toolbar icons')}</legend>
+    {Object.keys(choices).map(style=><label key={style}>
       <input type="radio" name="toolbar-icons" checked={style===value} value={style} onChange={()=>change(style)}/>
-      {style==='modern'?'Modern':'Classic'}
+      {t(choices[style])}
       <span>{examples.map(([id,,bitmap])=><ToolbarIcon id={id} bitmap={bitmap} style={style} key={id} size={20}/>)}</span>
     </label>)}
   </fieldset>;

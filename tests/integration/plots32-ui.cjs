@@ -41,11 +41,17 @@ async function exercisePlots32(kind){
   }
   if(kind==='box'){
     context();
-    await set('[aria-label="Set Display Precision"]','4');
-    await set('[aria-label="Set Display Precision on Axes"]','3');
+    for(const [id,v] of [['display','4'],['axes','3']]){
+      await click('[data-submenu=View]');
+      await click('[data-precision='+id+']');
+      await set('input[name=digits]',v);
+      await click('.plot-settings button[type=submit]');
+      context();
+    }
+    await click('[data-submenu=View]');
     const find=label=>all('.lisa-actions label').find(e=>e.textContent===label)?.querySelector('input');
     const mean=JSON.parse(root().dataset.numbers).summary.mean.toFixed(4);
-    const check=()=>q('.xp-foot')?.textContent.includes(mean);
+    const check=()=>q('[data-box-stat=Mean]')?.textContent===mean;
     await wait(check,'precision');
     find('Display Statistics').click();await wait(()=>!check(),'hide statistics');
     find('Display Statistics').click();await wait(check,'restore statistics');

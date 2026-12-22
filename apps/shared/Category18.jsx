@@ -103,18 +103,22 @@ export function MapCategoryDialog({state,field,method,data,close,...props}){
   </dialog>;
 }
 
-function Editor({state,query,owner,send,onClose,onStore,target='Map'}){
+function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target='Map'}){
   const t=useMapText();
   const [selectedCut,selectCut]=useState(0);
   const [saving,saveField]=useState(false);
   const [name,rename]=useState('CATEGORIES');
   const [saveError,saveFailed]=useState('');
   const fromMap=onStore||state.facet==='newHere';
-  const [naming,setNaming]=useState(state.facet==='new'?'variable':fromMap?'initial':false);
+  const [naming,setNaming]=useState(state.facet==='new'?'variable':fromMap&&!inlineTitle?'initial':false);
   const live=state.theme;
   const [draft,setDraft]=useState(()=>{
     const d=fresh(live,fromMap?'edit':state.facet);
-    return fromMap||state.facet==='new'?{...d,prior:null,title:'Custom Breaks ('+live.field+')'}:d;
+    if(!fromMap&&state.facet!=='new')return d;
+    const base='Custom Breaks ('+live.field+')';
+    let title=base;
+    for(let n=2;live.profiles?.some(p=>p.title.toLowerCase()===title.toLowerCase());n++)title=base+' '+n;
+    return {...d,prior:null,title};
   });
   const activeCut=Math.min(selectedCut,draft.k-2);
   function startNew(){
@@ -186,6 +190,7 @@ function Editor({state,query,owner,send,onClose,onStore,target='Map'}){
   },[draft]);
   const ready=!busy&&!loading&&preview?.draft===draft&&!error;
   const profiles=live.profiles||[];
+  const duplicate=inlineTitle&&profiles.some(p=>p.title.toLowerCase()===draft.title.trim().toLowerCase());
   const {range=[0,1]}=preview||{};
   async function apply(deleting=false) {
     if(!deleting && !ready)return;
@@ -345,11 +350,12 @@ function Editor({state,query,owner,send,onClose,onStore,target='Map'}){
           })}</div>}
           </div>
         </>}
+        {duplicate&&<p role="alert">{t('Choose a unique title.')}</p>}
         <p role="status">{t(loading?'Updating histogram…':notice)}</p>
         {error&&<p role="alert">{t(error)}</p>}
         <div className="cat-actions">
           <button id="category-close" onClick={onClose}>{t('Close')}</button>
-          <button id="category-apply" className="main-action" disabled={!ready} onClick={()=>apply()}>
+          <button id="category-apply" className="main-action" disabled={!ready||duplicate} onClick={()=>apply()}>
             {standard?t('OK'):t('Apply to ')+t(target)}
           </button>
         </div>

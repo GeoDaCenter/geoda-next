@@ -1,3 +1,6 @@
+import {PrecisionDialog,LowessDialog,smoothDefaults,plotImage} from './PlotSettings.jsx';
+import {usePlotText} from './locale.jsx';
+import {plotNumber} from './plot-number.mjs';
 import {WindowFrame} from './WindowFrame.jsx';
 import React,{useState,useEffect,useMemo,useRef} from 'react';
 import {Variables40} from './Variables40.jsx';
@@ -7,42 +10,37 @@ import {groupOf,groupedFields} from './time20.mjs';
 const initial = {syncX:false,syncY:true,timeScale:false,fixed:true,regimes:true,statistics:true,origin:true,status:true,
   linear:true,lowess:false,standard:false,shape:'rectangle',
   digits:3,axisDigits:1,line:'#7d328e',point:'#427bc6',background:'#ffffff',
-  span:.2,iterations:5,delta:.02};
+  ...smoothDefaults,displayFixed:true,axisFixed:false};
 const red='#c63038', blue='#154fbd';
 const namesOf={fixed:'Fixed Aspect Ratio Mode',regimes:'Regimes Regression',
   statistics:'Statistics',origin:'Axes Through Origin',status:'Status Bar',
-  linear:'Show Linear Smoother',lowess:'Show LOWESS Smoother',standard:'Standardized Data'};
+  linear:'Show Linear Smoother',lowess:'Show LOWESS Smoother'};
 
-function scatterPages({v,change,action,count,axes,timeOptions}) {
-  const toggle=id=><label key={id}><input type="checkbox" checked={v[id]} onChange={e=>change(id,e.target.checked)}/>{namesOf[id]}</label>;
-  const number=(id,label,min,max,step=1)=><label key={id}>{label}
-    <input aria-label={label} type="number" value={v[id]} min={min} max={max} step={step}
-      onChange={e=>{if(e.target.value && e.target.validity.valid) change(id,+e.target.value);}}/></label>;
+function scatterPages({t,open,v,change,action,count,axes,timeOptions}) {
+  const toggle=id=><label key={id}><input type="checkbox" checked={v[id]} onChange={e=>change(id,e.target.checked)}/>{t(namesOf[id])}</label>;
   return {
     'Selection Shape':<>
       {['rectangle','circle','line'].map(s=><button key={s} aria-pressed={v.shape===s}
-        onClick={()=>change('shape',s)}>{s[0].toUpperCase()+s.slice(1)}</button>)}
+        onClick={()=>change('shape',s)}>{t(s[0].toUpperCase()+s.slice(1))}</button>)}
     </>,
-    Data:<>{axes}{toggle('standard')}{timeOptions}</>,
+    Data:<>{axes}{[false,true].map(flag=><button key={String(flag)} data-standardize={flag} aria-pressed={flag===v.standard}
+      onClick={()=>change('standard',flag)}>{t(flag?'View Standardized Data':'View Original Data')}</button>)}{timeOptions}</>,
     Smoother:<>{toggle('linear')}{toggle('lowess')}
-      <details><summary>Edit LOWESS Parameters</summary>
-        {number('span','Bandwidth',.01,1,.01)}
-        {number('iterations','Iterations',0,10)}
-        {number('delta','Delta Factor',.01,1,.01)}
-      </details>
+      <button data-edit-lowess="" onClick={()=>open('lowess')}>{t('Edit LOWESS Parameters')}…</button>
     </>,
-    View:<>{number('digits','Set Display Precision',0,10)}
-      {number('axisDigits','Set Display Precision on Axes',0,8)}
+    View:<>
+      <button data-precision="display" onClick={()=>open('digits')}>{t('Set Display Precision')}…</button>
+      <button data-precision="axes" onClick={()=>open('axisDigits')}>{t('Set Display Precision on Axes')}…</button>
       {['fixed','regimes','statistics','origin','status'].map(toggle)}
     </>,
     Color:<>
       {Object.entries({line:'Regression Line',point:'Point',background:'Background'}).map(([id,label])=>
-        <label key={id}>{label} Color<input type="color" value={v[id]} onChange={e=>change(id,e.target.value)}/></label>)}
+        <label key={id}>{t(label+' Color')}<input type="color" value={v[id]} onChange={e=>change(id,e.target.value)}/></label>)}
     </>,
     'Save & Export':<>
-      <button onClick={()=>action('selection')} disabled={!count}>Save Selection</button>
-      <button onClick={()=>action('copy')}>Copy Image to Clipboard</button>
-      <button onClick={()=>action('export')}>Save Image As…</button>
+      <button onClick={()=>action('selection')} disabled={!count}>{t('Save Selection')}</button>
+      <button onClick={()=>action('copy')}>{t('Copy Image to Clipboard')}</button>
+      <button data-plot-export="" onClick={()=>action('export')}>{t('Save Image As…')}</button>
     </>
   };
 }
@@ -74,24 +72,27 @@ function regression(fit,v) {
 }
 
 function Statistics({fit,v}) {
-  const fmt=(x,n=v.digits)=>Number.isFinite(x)?x.toFixed(n):'—';
+  const t=usePlotText();
+  const fmt=(x,n=v.digits)=>plotNumber(x,n,v.displayFixed);
   const chow=fit?.chow;
   return <div className="s19-stats">
     <table aria-label="Scatter regression statistics">
-      <thead><tr>{['Sample','Obs','R²','Const a','Std err a','t stat a','p value a','Slope b','Std err b','t stat b','p value b'].map(t=><th key={t}>{t}</th>)}</tr></thead>
+      <thead><tr>{['Sample','Obs','R²','Const a','Std err a','t stat a','p value a','Slope b','Std err b','t stat b','p value b'].map(s=><th key={s}>{t(s)}</th>)}</tr></thead>
       <tbody>{regimes(fit,v).map(([label,color,m,n])=>
-        <tr key={label} data-regime={label} style={{color}}><th>{label}</th><td>{n??'—'}</td><td>{fmt(m?.r2)}</td>
+        <tr key={label} data-regime={label} style={{color}}><th>{t(label)}</th><td>{n??'—'}</td><td>{fmt(m?.r2)}</td>
           {['intercept','slope'].flatMap(k=>['value','se','t','p'].map(prop=>
             <td key={k+prop}>{fmt(m?.[k][prop])}</td>))}
         </tr>)}</tbody>
     </table>
     {v.regimes && <div data-chow="">{chow?
-      'Chow test · F(2, '+chow.df+') = '+fmt(chow.f,Math.max(4,v.digits))+' · p = '+fmt(chow.p,Math.max(4,v.digits)):
-      'Chow test · Select two estimable groups to compare regressions.'}</div>}
+      t('Chow test')+' · F(2, '+chow.df+') = '+fmt(chow.f,Math.max(4,v.digits))+' · p = '+fmt(chow.p,Math.max(4,v.digits)):
+      t('Chow test · Select two estimable groups to compare regressions.')}</div>}
   </div>;
 }
 
-export function Scatter19({view,record,revision,data,time,selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
+export function Scatter19({epoch,view,record,revision,data,time,selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
+  const t=usePlotText(),[panel,open]=useState('');
+  const close=()=>open('');
   const fields=useMemo(()=>Object.keys(data.columns),[data.columns]);
   const restored=view?.fields.every(f=>fields.includes(f));
   const [sources,setNames]=useState(()=>restored?view.fields:Array.from(new Set([data.x,data.y,...fields].filter(x=>fields.includes(x)))).slice(0,2));
@@ -126,13 +127,10 @@ export function Scatter19({view,record,revision,data,time,selected,onSelect,onPr
   const [computed,update]=useState(null), [smooth,curve]=useState(null),[error,warn]=useState('');
   const queue=useRef(Promise.resolve()), submit=useRef(run), exportPlot=useRef(null);
   submit.current=run;
-  const ready=names.length===2;
+  const ready=names.length===2&&picker!=='initial';
   const key=JSON.stringify([names,v.standard]);
   const smoothKey=JSON.stringify([names,v.span,v.iterations,v.delta]);
   const fit=computed?.key===key?computed.fit:null;
-  useEffect(()=>{
-    if(picker!=='initial'&&fit&&computed.revision===revision)record?.(names,v,{revision,...fit});
-  },[names,v,picker,fit,computed,revision]);
   const values=smooth?.key===smoothKey?smooth.values:null;
   // Serialize on the view's IPC channel. Pending brushes are coalesced.
   // A new regime fit updates only the overlay, preserving the moving brush.
@@ -168,9 +166,21 @@ export function Scatter19({view,record,revision,data,time,selected,onSelect,onPr
       [names[0]]:translate(data.columns[names[0]],mx,sx),
       [names[1]]:translate(data.columns[names[1]],my,sy)
     }:data.columns;
-    return {kind:'SCATTER',contextMenu:true,columns,names,timeLimits,shape:v.shape,standard:v.standard,
-      curve:v.lowess&&values?translate(values,my,sy):[],point:v.point,origin:v.origin,fixed:v.fixed,axisDigits:v.axisDigits};
-  },[ready,names,data.columns,mx,my,sx,sy,v.standard,v.lowess,values,v.point,v.origin,v.fixed,v.axisDigits,v.shape,timeLimits]);
+    return {kind:'SCATTER',t,contextMenu:true,columns,names,timeLimits,shape:v.shape,standard:v.standard,
+      curve:v.lowess&&values?translate(values,my,sy):[],point:v.point,origin:v.origin,fixed:v.fixed,axisFixed:v.axisFixed,axisDigits:v.axisDigits};
+  },[ready,t,names,data.columns,mx,my,sx,sy,v.standard,v.lowess,values,v.point,v.origin,v.fixed,v.axisFixed,v.axisDigits,v.shape,timeLimits]);
+  useEffect(()=>{
+    if(!ready)return;
+    if(!fit||computed.revision!==revision||(v.lowess&&!values))return void record?.(null,null);
+    const summary={revision,...fit};
+    if(data.keys.length<=1000){
+      summary.outputs={keys:data.keys,coordinates:data.keys.map((_,i)=>{
+        const pair=names.map(f=>options.columns[f][i]);
+        return pair.every(Number.isFinite)?pair:null;
+      })};
+    }
+    record?.(names,v,summary);
+  },[ready,names,v,fit,computed,revision,options,values,data.keys]);
   function change(id,value){set(old=>({...old,[id]:value}));}
   async function action(cmd){
     warn('');
@@ -179,20 +189,10 @@ export function Scatter19({view,record,revision,data,time,selected,onSelect,onPr
         queue.current=queue.current.then(()=>submit.current({model:'plot_selection'})).catch(e=>warn(e.message));
         return;
       }
-      const png=exportPlot.current(v.background);
-      if(cmd==='copy'){
-        if(!navigator.clipboard?.write||!window.ClipboardItem)throw Error('Clipboard unavailable. Use Save Image As.');
-        await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
-      }else{
-        const a=document.createElement('a');
-        a.download='Scatter Plot - '+names.join(' - ')+'.png';
-        a.href=URL.createObjectURL(await png);
-        a.click();
-        setTimeout(()=>URL.revokeObjectURL(a.href),1500);
-      }
+      await plotImage(cmd==='copy',exportPlot.current(v.background),epoch,'Scatter Plot');
     }catch(e){warn(e.message);}
   }
-  if(!ready)return <div role="status" className="xp-empty">Choose a data set with two numeric columns. <button onClick={onClose}>Close</button></div>;
+  if(names.length!==2)return <div role="status" className="xp-empty">Choose a data set with two numeric columns. <button onClick={onClose}>{t('Close')}</button></div>;
   const axes=<>
       {names.map((name,i)=>{
         const group=groupOf(time,name),title=i?'Y':'X';
@@ -202,7 +202,7 @@ export function Scatter19({view,record,revision,data,time,selected,onSelect,onPr
               {periods.map(n=><option key={n}>{n}</option>)}
             </select>
           </label>
-          {group && <label>Time
+          {group && <label>{t('Time')}
             <select aria-label={'Scatter Plot '+title+' Time'} value={name} onChange={e=>axis(i,e.target.value)}>
               {group.fields.map((f,j)=><option key={f} value={f}>{time.labels[j]}</option>)}
             </select>
@@ -211,22 +211,27 @@ export function Scatter19({view,record,revision,data,time,selected,onSelect,onPr
       })}
   </>;
   const timeOptions=hasPeriods&&<div data-time-options="">
-      <b>Time Variable Options</b>
+      <b>{t('Time Variable Options')}</b>
       {names.map((name,i)=>groupOf(time,name)&&<label key={i}>
         <input type="checkbox" checked={i?v.syncY:v.syncX} onChange={e=>follow(i,e.target.checked)}/>
-        Synchronize {i?'Y':'X'} with Time Player</label>)}
+        {t(i?'Synchronize Y with Time Player':'Synchronize X with Time Player')}</label>)}
       <label title={v.standard?'Use original data for a common scale':undefined}>
         <input type="checkbox" disabled={v.standard} checked={!v.standard&&v.timeScale}
-          onChange={e=>change('timeScale',e.target.checked)}/>Fixed scale over time</label>
+          onChange={e=>change('timeScale',e.target.checked)}/>{t('Fixed scale over time')}</label>
     </div>;
-  const pickerButton=<button type="button" aria-label="Variable Settings" title="Variable Settings" onClick={()=>pick('edit')}>Variables…</button>;
-  return <WindowFrame as="section" heading={'Scatter Plot · '+names.join(' × ')} count={selected.length}
-    locked={!!picker} onClose={onClose} shortcuts={<>{pickerButton}
-      <button aria-label="Swap X and Y" onClick={()=>{setNames([...names].reverse());set(old=>({...old,syncX:old.syncY,syncY:old.syncX}))}}>⇄</button>
-    </>} actions={pickerButton} pages={scatterPages({v,change,action,count:selected.length,axes,timeOptions})}
+  const pickerButton=<button type="button" aria-label="Variable Settings" title={t('Variable Settings')} onClick={()=>pick('edit')}>{t('Variables…')}</button>;
+  return <WindowFrame as="section" heading={t('Scatter Plot')+' · '+names.join(' × ')} count={selected.length}
+    locked={!!picker||!!panel} pageLabel={t} onClose={onClose} shortcuts={<>{pickerButton}
+      <button aria-label={t('Swap X and Y')} onClick={()=>{setNames([...names].reverse());set(old=>({...old,syncX:old.syncY,syncY:old.syncX}))}}>⇄</button>
+    </>} actions={pickerButton} pages={scatterPages({t,open,v,change,action,count:selected.length,axes,timeOptions})}
     className="xp-root s19" data-time-limits={timeLimits?JSON.stringify(timeLimits):undefined} data-curve={v.lowess&&values?values.length:0}
     data-standard={v.standard} data-shape={v.shape}>
     <style>{style+css}</style>
+    {panel==='lowess'&&<LowessDialog settings={v} close={close}
+      apply={patch=>set(old=>({...old,...patch,lowess:true}))}/>}
+    {['axisDigits','digits'].includes(panel)&&<PrecisionDialog axes={panel==='axisDigits'}
+      max={panel==='axisDigits'?9:10} digits={v[panel]} fixed={panel==='axisDigits'?v.axisFixed:v.displayFixed}
+      apply={(n,f)=>set(old=>({...old,[panel]:n,[panel==='axisDigits'?'axisFixed':'displayFixed']:f}))} close={close}/>}
     {picker&&<div className="m20"><Variables40 kind="SCATTER" data={data} columns={fields} initial={names} time={time}
       apply={next=>{
         setNames(next);
@@ -236,11 +241,11 @@ export function Scatter19({view,record,revision,data,time,selected,onSelect,onPr
         pick('');
       }} cancel={()=>picker==='initial'?onClose():pick('')}/></div>}
     {error&&<div role="alert">{error}</div>}
-    {fit&&fit.n>0&&!fit.full&&<div role="status">Regression unavailable for constant X or fewer than two complete pairs.</div>}
+    {fit&&fit.n>0&&!fit.full&&<div role="status">{t('Regression unavailable for constant X or fewer than two complete pairs.')}</div>}
     <div className="s19-graph" style={{'--paper':v.background}} data-status={v.status}>
       {fit?<Plot options={options} data={{columns:options.columns,keys:data.keys}} probe={!!onStatistics}
         selected={selected} onSelect={onSelect} onPreview={onPreview} onCancel={onCancel}
-        exportPlot={exportPlot} overlay={regression(fit,v)}/>:<div className="xp-empty">{error?'Adjust the variables or Data options.':'Fitting…'}</div>}
+        exportPlot={exportPlot} overlay={regression(fit,v)}/>:<div className="xp-empty">{t(error?'Adjust the variables or Data options.':'Fitting…')}</div>}
     </div>
     {v.statistics&&<Statistics fit={fit} v={v}/>}
   </WindowFrame>;

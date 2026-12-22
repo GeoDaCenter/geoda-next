@@ -255,7 +255,7 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
         !(weights && spec?.model==='weights_edit') &&
         !(['neighborMatch','mds','tsne'].includes(v.kind) && spec?.model==='weights_edit' && spec.edit?.action==='create' && spec.edit?.kind==='gal') &&
         !((lisaKinds.includes(v.kind)||['mds','pca'].includes(v.kind)) && spec?.model==='category_preview') &&
-        !(['cartogram','mapView'].includes(v.kind) && (spec?.model==='category_preview'||(spec?.model==='category_edit'&&spec.edit?.action==='store'))) &&
+        !(['cartogram','mapView','HISTOGRAM'].includes(v.kind) && (spec?.model==='category_preview'||(spec?.model==='category_edit'&&spec.edit?.action==='store'))) &&
         !(category && ['category_preview','category_edit','category_sources'].includes(spec?.model)) &&
         !['pairs','weights22','ols', 'lag', 'error', 'slx', 'tsls', 'gm_lag', ...Object.keys(require('../shared/gmm.json')), ...Object.keys(require('../shared/advanced-regression.json')), 'kmeans', 'kmedians', 'ward', 'lowess', 'averages', 'scatter', 'matrix', 'data', 'distribution', 'multivariate', 'geometry', 'statmap', 'spatial_tool', 'cluster_tool'].includes(spec?.model))
     )

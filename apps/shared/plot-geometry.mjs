@@ -6,7 +6,8 @@ const rectangle = 0,
   segment = 1,
   disc = 2,
   square = 3,
-  coloredBin = 5;
+  coloredBin = 5,
+  ring = 6;
 
 function rgba(hex, alpha = 1) {
   const rgb = parseInt(hex.slice(1), 16);
@@ -73,10 +74,12 @@ export function pack(scene, buffer) {
       r = x + w / 2;
     emit(x, upper, x, lower, 1, ink, 0, segment);
     for (const t of [upper, lower]) emit(x - w / 4, t, x + w / 4, t, 1.4, ink, 0, segment);
-    emit(l, y, w, z - y, 0, fill, 0, rectangle);
-    for (const t of [y, z]) emit(l, t, r, t, 1.4, blue, 0, segment);
-    for (const s of [l, r]) emit(s, y, s, z, 1.4, blue, 0, segment);
-    emit(l, median, r, median, 2.5, ink, 0, segment);
+    const body=scene.classicBox?rgba('#801040'):fill;
+    const edge=scene.classicBox?body:blue;
+    emit(l, y, w, z - y, 0, body, 0, rectangle);
+    for (const t of [y, z]) emit(l, t, r, t, 1.4, edge, 0, segment);
+    for (const s of [l, r]) emit(s, y, s, z, 1.4, edge, 0, segment);
+    emit(l, median, r, median, 2.5, scene.classicBox?rgba('#ff9f21'):ink, 0, segment);
   }
   for (const [j, b] of bars.entries())
     emit(b.x, b.y, b.w, b.h, b.slots.length, b.color ? rgba(b.color) : blue, scene.rows + 1 + j, b.preserveColor ? coloredBin : rectangle);
@@ -101,7 +104,7 @@ export function pack(scene, buffer) {
       dense ? 1 : points.radius[j],
       colors[scene.colors[j]],
       points.slots[j] + 1,
-      scene.bubble ? 4 : dense ? square : disc
+      scene.bubble ? 4 : dense ? square : scene.hollow ? ring : disc
     );
   if (Math.max(stride, offset * 4) !== buffer.byteLength) throw Error('Incorrect plot geometry size');
 }

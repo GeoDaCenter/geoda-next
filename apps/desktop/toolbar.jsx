@@ -31,6 +31,7 @@ function Toolbar() {
     window.geo.onConnect(showConnect);
     window.geo.onSelection((next) => {
       if(next.empty)setSaved(false);
+      if(next.showLayers)document.title=next.empty?'GeoDa Next':next.name||'GeoDa Next';
       set(next);
     });
     let timeout;
@@ -60,11 +61,7 @@ function Toolbar() {
         if(id==='OPEN')showConnect(true);
         else if(['TABLE','SAVE'].includes(id))window.geo.action(id,s.epoch,s.selectionRev);
         else window.geo.openStudy(id==='MAP'?'map-menu':id);
-      }}>
-        {!s.empty&&<button id="spatial-open" type="button" disabled={!s.theme}
-          title="Spatial weights, Moran scatter plot and LISA maps" onClick={()=>showConnect('spatial')}>
-          <span aria-hidden="true">∴</span>Spatial</button>}
-      </ClassicTools>:<nav>
+      }}/>:<nav>
         {[['OPEN','Open',open],['SAVE',saving?'Saving…':saved?'Saved':'Save',save],['TABLE','Table',table],
           ['MAP','Map',map],['HISTOGRAM','Histogram',hist],['SCATTER','Scatter',scatter]].map(([id,name,icon])=>
           <button key={id} title={name} id={id} disabled={!s||s.bench}

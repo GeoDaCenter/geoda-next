@@ -9,7 +9,7 @@ export function ShapeOptions({shape,setShape}){
   </>;
 }
 
-export function useWindowMenu(disabled=false,id,props){
+export function useWindowMenu(disabled=false,id,props,t=s=>s){
   const [menu,setMenu]=React.useState(null);
   const optionsButton=useRef(null);
   function dismiss(focus=false){
@@ -27,7 +27,7 @@ export function useWindowMenu(disabled=false,id,props){
   }
   const trigger=<button {...props} id={id} ref={optionsButton} className="lisa-trigger" data-lisa-trigger=""
     aria-expanded={!!menu&&menu.page!=='overlap'} disabled={disabled}
-    title="Right-click the result or press Shift+F10" onClick={()=>toggleMenu('main')}>Options</button>;
+    title={t('Right-click the result or press Shift+F10')} onClick={()=>toggleMenu('main')}>{t('Options')}</button>;
   return {menu,setMenu,dismiss,toggleMenu,openMapMenu,trigger};
 }
 

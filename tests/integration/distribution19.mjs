@@ -37,7 +37,7 @@ const {makeScene,hits,dialog}=api.exports;
 const columns=Object.fromEntries(['c_ptot12','ppov_20','CATMAX20','ALTID'].map(name=>[name,values(name)]));
 for(const kind of ['HISTOGRAM','box']){
   const html=dialog(kind,{columns,keys,name:'Oaxaca',x:'ppov_20'});
-  assert.match(html,/role="dialog" aria-label="Variable Settings"/);
+  assert.match(html,/<dialog [^>]*aria-label="Variable Settings"/);
   for(const name in columns) assert(html.includes(name));
   assert(html.includes(kind==='HISTOGRAM'?'Choose Intervals · 7':'aria-label="Hinge"'));
 }

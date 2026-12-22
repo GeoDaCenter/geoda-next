@@ -3,8 +3,10 @@
 import {groupOf,groupedFields} from './time20.mjs';
 import React,{useLayoutEffect,useMemo,useRef,useState} from 'react';
 
+import {usePlotText} from './locale.jsx';
 export function Variables40({kind,data,columns,initial,apply,cancel,facet,time}) {
   const scatter=kind==='SCATTER',bubble=kind==='bubble',condition=kind==='conditional';
+  const translate=usePlotText(),t=s=>scatter?translate(s):s;
   const labels=scatter?['Independent Var X','Dependent Var Y']:condition?['Horizontal Cells','Vertical Cells',...(facet==='scatter'?
     ['Independent Var (x-axis)','Dependent Var (y-axis)']:[facet==='map'?'Map Theme':'Variable'])]:bubble?['X-Axis','Y-Axis','Bubble Size','Bubble Color']:['X','Y','Z'];
   const title=scatter?'Scatter Plot Variables':condition?'Conditional '+({map:'Map',box:'Box Plot',scatter:'Scatter Plot',histogram:'Histogram'}[facet]||'Plot')+' Variables':bubble?'Bubble Chart Variables':'3D Scatter Plot Variables';
@@ -45,7 +47,7 @@ export function Variables40({kind,data,columns,initial,apply,cancel,facet,time})
     set(next);
   };
   const submit=e=>{e.preventDefault();if(n&&!missing)apply(values)};
-  return <dialog ref={dialog} data-variables40={kind} aria-label={title}
+  return <dialog ref={dialog} data-variables40={kind} aria-label={t(title)}
     onCancel={e=>{e.preventDefault();cancel()}} onContextMenu={e=>e.stopPropagation()}>
     <style>{`
       .m20 [data-variables40]{padding:18px;box-sizing:border-box;color:#223e58;background:white;
@@ -69,11 +71,11 @@ export function Variables40({kind,data,columns,initial,apply,cancel,facet,time})
         .m20 .vars40-grid select{height:25vh}}
     `}</style>
     <form onSubmit={submit}>
-      <h2>{title}</h2>
-      <p>{data.name} · <output data-usable={n}>{n.toLocaleString()} of {data.keys.length.toLocaleString()} observations</output></p>
+      <h2>{t(title)}</h2>
+      <p>{data.name} · <output data-usable={n}>{n.toLocaleString()} / {data.keys.length.toLocaleString()} {t('observations')}</output></p>
       <div className="vars40-grid">
-        {labels.map((label,i)=><div key={label} style={{minWidth:0}}><label>{label}
-          <select aria-label={label} data-variable={i} value={values[i]} size="10"
+        {labels.map((label,i)=><div key={label} style={{minWidth:0}}><label>{t(label)}
+          <select aria-label={t(label)} data-variable={i} value={values[i]} size="10"
             onChange={e=>choose(i,e.target.value)} onDoubleClick={submit}
             onKeyDown={e=>{if(e.key==='Enter')submit(e)}}>
             {condition&&i<2&&<option value="">No condition</option>}
@@ -81,7 +83,7 @@ export function Variables40({kind,data,columns,initial,apply,cancel,facet,time})
             {choices(i).map(([field,text])=><option key={field} value={field}>{text}</option>)}
           </select>
         </label>
-        {time&&<label style={{display:'flex',alignItems:'center',marginTop:7}}>Time
+        {time&&<label style={{display:'flex',alignItems:'center',marginTop:7}}>{t('Time')}
           <select style={{height:31}} aria-label={label+' time'} data-picker-period={i}
             value={years[i]} onChange={e=>{
               const year=Number(e.target.value);
@@ -91,16 +93,16 @@ export function Variables40({kind,data,columns,initial,apply,cancel,facet,time})
             }}>{time.labels.map((t,j)=><option key={j} value={j}>{t}</option>)}</select>
         </label>}</div>)}
       </div>
-      <p>{missing?'Choose at least one conditioning variable.':!n?'The selected variables have no complete observations.':
+      <p>{missing?'Choose at least one conditioning variable.':!n?t('The selected variables have no complete observations.'):
         condition?'Condition by columns, rows or both. Use Unique Values for discrete categories.':bubble?
         'Size also sets the color. Choose another color variable to show a fourth dimension.':
-        scatter?'Choose one variable in each list. Double-click to confirm.':
+        scatter?t('Choose one variable in each list. Double-click to confirm.'):
         'X and Z are horizontal. Y is vertical. Double-click a variable to confirm.'}</p>
       <footer>
         <label><input type="checkbox" data-variable-sort="" checked={sorted}
-          onChange={e=>sort(e.target.checked)}/>Sort variables</label>
-        <button type="button" data-variable-cancel="" onClick={cancel}>Cancel</button>
-        <button type="submit" data-variable-ok="" disabled={!n||missing}>OK</button>
+          onChange={e=>sort(e.target.checked)}/>{t('Sort variables')}</label>
+        <button type="button" data-variable-cancel="" onClick={cancel}>{t('Cancel')}</button>
+        <button type="submit" data-variable-ok="" disabled={!n||missing}>{t('OK')}</button>
       </footer>
     </form>
   </dialog>;

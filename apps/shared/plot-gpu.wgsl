@@ -64,11 +64,12 @@ struct Quad {
   } else if (overlay) { color = vec4f(1.,104./255.,9./255.,1.); }
   else if (view.selection != 0u) { color.a *= .84; }
   let pos = p/view.extent * vec2f(2.,-2.) + vec2f(-1.,1.);
-  return Quad(vec4f(pos,0.,1.),local,halfSize,color,mark.kind);
+  return Quad(vec4f(pos,0.,1.),local,halfSize,color,select(mark.kind,2u,overlay && mark.kind==6u));
 }
 @fragment fn fragment(q:Quad) -> @location(0) vec4f {
   let edge = abs(q.local)-q.radius;
-  let d = select(max(edge.x,edge.y),length(q.local)-q.radius.x,q.kind==2u || q.kind==4u);
+  let outer = select(max(edge.x,edge.y),length(q.local)-q.radius.x,q.kind==2u || q.kind==4u || q.kind==6u);
+  let d = select(outer,abs(outer+0.55)-0.55,q.kind==6u);
   // Keep a visible 1px outline even for fully transparent bubble fills.
   let opacity = select(q.color.a,max(q.color.a,.90),q.kind==4u && d > -1.);
   let alpha = opacity * (1.-smoothstep(-view.pixel*.6,view.pixel*.6,d));

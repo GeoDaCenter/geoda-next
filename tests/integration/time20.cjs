@@ -133,12 +133,13 @@ async function exerciseTimeScatter20(){
   q('[data-lisa-trigger]').click();
   await wait(()=>q('.lisa-actions:not([hidden])'),'LOWESS options');
   q('[data-submenu="Smoother"]').click();
-  q('.lisa-actions summary').click();
+  q('[data-edit-lowess]').click();
+  await wait(()=>q('[name=span]'),'LOWESS dialog');
   const span=q('[aria-label=Bandwidth]');
   Object.getOwnPropertyDescriptor(Object.getPrototypeOf(span),'value').set.call(span,'0.4');
   span.dispatchEvent(new Event('input',{bubbles:true}));
   await wait(()=>+q('[aria-label=Bandwidth]').value===.4,'span');
-  Array.from(q('.lisa-actions').querySelectorAll('label')).find(l=>l.textContent.includes('Show LOWESS')).querySelector('input').click();
+  q('.plot-settings button[type=submit]').click();
   window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
   const slopes=[],r2=[];
   for(const [a,b,expected] of [['00','10',.288],['10','20',.600]]){

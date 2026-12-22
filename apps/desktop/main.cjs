@@ -98,7 +98,7 @@ ipcMain.on('map-frame',(event,epoch,source,camera,bounds,bytes)=>{
 });
 ipcMain.handle('copy-map-image',(event,bytes)=>{
   const view=studies.views.get(event.sender.id);
-  const active=(view?.kind==='cartogram'||localMaps.includes(view?.kind)||view?.output?.renderer==='lisa')&&view.epoch===latest?.epoch&&!view.win.isDestroyed()&&
+  const active=(['HISTOGRAM','box','SCATTER','cartogram'].includes(view?.kind)||localMaps.includes(view?.kind)||view?.output?.renderer==='lisa')&&view.epoch===latest?.epoch&&!view.win.isDestroyed()&&
     view.win.isFocused()&&event.senderFrame===event.sender.mainFrame;
   if(!(active||fromToolbar(event)&&win.isFocused()||fromPanel(event,'legend'))||!(bytes instanceof Uint8Array)||bytes.length<33||bytes.length>96*1024*1024)
     throw Error('Activate the map window to copy an image.');
@@ -121,6 +121,12 @@ ipcMain.handle('classification-export',(event,options)=>{
   if(view?.kind!=='categories'||options?.extension!=='gda'||!(options.bytes instanceof Uint8Array)||
      options.bytes.byteLength>2*1024*1024)throw Error('Save a classification from the Category Editor.');
   return saveExport(event,options,false,view);
+});
+ipcMain.handle('plot-export',(event,options)=>{
+  const view=studies.views.get(event.sender.id);
+  if(!['HISTOGRAM','box','SCATTER'].includes(view?.kind)||options?.extension!=='png')
+    throw Error('Save a PNG from a plot window.');
+  return saveExport(event,options,true,view);
 });
 ipcMain.handle('cartogram-export',(event,options)=>{
   const view=studies.views.get(event.sender.id);
@@ -727,6 +733,7 @@ function selectRows(action,epoch=latest?.epoch,base=latest?.rev){
   if(['UNDO','INVERT','CLEAR'].includes(action))send({op:'action',epoch,action,base});
 }
 const click = (id) => {
+  if(fullToolbar&&id==='spatial-open')return win.webContents.send('connect-source','spatial');
   if(fullToolbar&&['UNDO','INVERT','CLEAR'].includes(id))return selectRows(id);
   return win.webContents.executeJavaScript('document.getElementById(' + JSON.stringify(id) + ').click()');
 };
@@ -1149,14 +1156,16 @@ app.whenReady().then(async () => {
   session.defaultSession.setPermissionRequestHandler((_view, _name, reply) => reply(false));
   session.defaultSession.setPermissionCheckHandler(() => false);
   const { x, y, width } = screen.getPrimaryDisplay().workArea;
-  const toolbarWidth = fullToolbar ? Math.min(width, 1580) : 1050;
+  const mac=process.platform==='darwin';
+  const toolbarWidth=fullToolbar?Math.min(width,process.platform==='win32'?1200:1100):1050;
   win = new BrowserWindow({
-    titleBarStyle: 'hiddenInset',
-    trafficLightPosition: { x: 14, y: 30 },
+    ...(fullToolbar?{title:'GeoDa Next',maximizable:false}:{
+      titleBarStyle:'hiddenInset',trafficLightPosition:{x:14,y:30}
+    }),
     x: x + Math.floor((width - toolbarWidth) / 2),
     y: y + 4,
     width: toolbarWidth,
-    height: 76 + panelHeight,
+    height: fullToolbar?(mac?80:120)+(toolbarWidth<760?36:0):76+panelHeight,
     resizable: false,
     fullscreenable: false,
     alwaysOnTop: true,

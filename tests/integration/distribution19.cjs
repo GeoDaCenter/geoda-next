@@ -18,7 +18,7 @@ async function exerciseHistogram19() {
     canvas().dispatchEvent(new MouseEvent('contextmenu',{button:2,bubbles:true,cancelable:true}));
     await wait(()=>q('.lisa-actions:not([hidden])'),'options');
   }
-  const counts=()=>Array.from(root().querySelectorAll('.d19-data tr[data-bin]'),r=>+r.dataset.count);
+  const counts=()=>Array.from(root().querySelectorAll('.d19-data [data-bin-column]'),r=>+r.dataset.count);
   async function verify(expected) {
     await wait(()=>counts().join()===expected.join() && Number(canvas()?.dataset.visible)===570,'counts '+expected);
     return counts();
@@ -38,7 +38,7 @@ async function exerciseHistogram19() {
   change(q('select[data-field="0"]'),'CATMAX20');
   await wait(()=>q('[data-distribution="CATMAX20"]'),'CATMAX20');
   await menu();
-  q('[data-submenu="Histogram Classification"]').click();
+  q('[data-submenu="View"]').click();
   const item=Array.from(q('.lisa-actions').querySelectorAll('label')).find(el=>el.textContent.includes('Set as Unique Value'));
   item.querySelector('input').click();
   window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
@@ -51,7 +51,7 @@ async function exerciseHistogram19() {
       clientX:rect.left+x,clientY:rect.top+y}));
   }
   await wait(()=>+chart.dataset.selected===99 &&
-    +q('tr[data-bin="0"]').dataset.active===26 && +q('tr[data-bin="1"]').dataset.active===73,'linked CATMAX20');
+    +q('[data-bin-column="1"]').dataset.active===26 && +q('[data-bin-column="2"]').dataset.active===73,'linked CATMAX20');
   return {seven,twelve,unique,selected:+chart.dataset.selected};
 }
 

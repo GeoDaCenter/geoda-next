@@ -1,4 +1,6 @@
 import React,{useState,useEffect,useMemo} from 'react';
+import {plotNumber} from './plot-number.mjs';
+import {usePlotText} from './locale.jsx';
 import {Plot} from './Explore.jsx';
 import {boxPeriods} from './time20.mjs';
 
@@ -7,7 +9,8 @@ export function TimeBox20({group,time,settings,queue,submit,exportPlot,data,sele
   // snapshot and exact row slots when advancing or brushing all periods.
   const [response,save]=useState();
   const key=JSON.stringify(group.fields);
-  const {hinge,digits,axisDigits,showStats,axes,markColor,fixed,count,index}=settings;
+  const t=usePlotText();
+  const {hinge,digits,axisDigits,axisFixed,displayFixed,showStats,axes,markColor,fixed,count,index}=settings;
   useEffect(()=>{
     let obsolete=false;
     queue.current=queue.current.then(async()=>{
@@ -28,10 +31,10 @@ export function TimeBox20({group,time,settings,queue,submit,exportPlot,data,sele
   const options=useMemo(()=>{
     if(!series)return null;
     const boxes=series.map(r=>({...r.summary,...(hinge===1.5?r.box15:r.box30)}));
-    return {kind:'timebox',contextMenu:true,columns:data.columns,names:periods.map(i=>group.fields[i]),
+    return {kind:'timebox',t,axisFixed,contextMenu:true,columns:data.columns,names:periods.map(i=>group.fields[i]),
       boxes:periods.map(i=>boxes[i]),labels:periods.map(i=>time.labels[i]),axisDigits,axes,markColor,
       limits:(fixed?boxes:periods.map(i=>boxes[i])).flatMap(b=>[b.min,b.lower,b.max,b.upper])};
-  },[displayed,labels,series,data.columns,hinge,fixed,axisDigits,axes,markColor]);
+  },[displayed,labels,series,data.columns,hinge,fixed,axisDigits,axisFixed,t,axes,markColor]);
   useEffect(()=>{
     if(options)onStatistics?.({kind:'timebox',names:options.names,labels:options.labels,hinge,
       values:options.boxes.map(b=>[b.median,b.iqr,b.lowerSlots.length,b.upperSlots.length])});
@@ -39,8 +42,8 @@ export function TimeBox20({group,time,settings,queue,submit,exportPlot,data,sele
   if(!options)return <div className="xp-empty" role={response?.error?'alert':'status'}>
     {response?.error||'Loading time periods…'}
   </div>;
-  const values=(title,field)=> <tr><th>{title}</th>{options.boxes.map((b,i)=>
-    <td key={i}>{b[field].toFixed(digits)}</td>)}</tr>;
+  const values=(title,field)=> <tr><th>{t(title)}</th>{options.boxes.map((b,i)=>
+    <td key={i}>{plotNumber(b[field],digits,displayFixed)}</td>)}</tr>;
   return <>
     <Plot {...{options,data,selected,onSelect,onPreview,onCancel,exportPlot}} probe={!!onStatistics}/>
     {showStats&&<div className="d19-data">
@@ -49,7 +52,7 @@ export function TimeBox20({group,time,settings,queue,submit,exportPlot,data,sele
         <tbody>
           {values('Median','median')}{values('IQR','iqr')}{values('Mean','mean')}{values('SD','sd')}
           {['lower','upper'].map(side=><tr key={side}>
-            <th>{side==='lower'?'Lower':'Upper'} outliers</th>
+            <th>{t(side==='lower'?'Lower outliers':'Upper outliers')}</th>
             {options.boxes.map((b,i)=>{
               const slots=b[side+'Slots'];
               return <td key={i}><button type="button" data-period={periods[i]} data-outliers={side}
@@ -59,9 +62,9 @@ export function TimeBox20({group,time,settings,queue,submit,exportPlot,data,sele
         </tbody>
       </table>
     </div>}
-    <div className="xp-foot"><span>Linked selection</span>
+    <div className="xp-foot"><span>{t('Linked selection')}</span>
       {group.name} · {options.labels.join(' / ')}
-      <button disabled={!selected.length} onClick={()=>onSelect([],'replace')}>Clear</button>
+      <button disabled={!selected.length} onClick={()=>onSelect([],'replace')}>{t('Clear')}</button>
     </div>
   </>;
 }

@@ -109,32 +109,46 @@
     nav .sp-dialog section, nav .sp-dialog aside, nav .sp-dialog header { width:auto; }
     nav .sp-dialog section div { margin-top:0;height:auto;background:transparent; }
     nav .sp-dialog strong { font-size:inherit; }
-    main:has([data-classic]) {background:white;gap:10px;padding-inline-end:12px}
-    main:has([data-classic]) > header {width:77px;flex-shrink:0}
-    nav[data-classic]{padding:5px 6px;border:0}
-    nav[data-classic] > button:not([data-tool]){position:relative;flex-shrink:0;width:34px;cursor:pointer;padding:3px;font-size:0}
-    nav[data-classic] > button:not([data-tool]) span{font:600 22px/25px system-ui;color:#28567b}
-    nav[data-classic] > button:not([data-tool]) img{width:23px;height:25px}
-    nav[data-classic] > #spatial-open{font-size:10px;font-weight:600;width:47px}
-    nav[data-classic] > #spatial-open span {font-size:19px;line-height:17px}
-    nav > button:focus-visible {outline:2px solid #007a78;outline-offset:-2px}
-    @media(max-width:1460px){
-      main:has([data-classic]) > header{display:none}
+    /* Legacy Mac frame is 1100 by 80 including the native title bar.
+       25 cells at 40px, eight 9px separators and 14px margins. */
+    main:has([data-classic=desktop]){
+      height:100vh;padding:0;justify-content:center;
+      background:linear-gradient(#fafafa,#ebebeb)
     }
-    /* The native toolbar is 76px tall. Leave a drag strip at both edges. */
-    nav[data-classic=desktop]{justify-content:center;flex:1;padding:4px 0}
-    nav[data-classic=desktop] > button[data-tool]{flex-shrink:1;min-width:28px;padding-inline-start:1px}
-    @media(max-width:1130px){
-      nav[data-classic=desktop]{
-        display:grid;grid-template-columns:repeat(15,minmax(0,52px));grid-auto-rows:33px;
-        justify-items:center;padding:0;row-gap:2px
-      }
-      nav[data-classic=desktop] > button:is([data-tool],[id]){
-        height:33px;margin:0;max-width:100%;padding-block:1px
-      }
-      nav[data-classic=desktop] > button[data-divider]::before{left:-3px}
-      nav[data-classic=desktop] > #UNDO{margin-left:0}
-      nav[data-classic=desktop] > #spatial-open{gap:0;line-height:11px}
+    main:has([data-classic=desktop])>header{display:none}
+    main nav[data-classic=desktop]{
+      box-sizing:border-box;gap:0;padding:0 9px;border:0;justify-content:center;
+      width:100%;max-width:1100px;overflow:visible
+    }
+    main nav[data-classic=desktop]>button[data-tool],
+    main nav[data-classic=desktop]>button[data-tool][aria-haspopup]{
+      flex:0 1 40px;min-width:28px;height:40px;width:40px;padding:0;border-radius:4px
+    }
+    main nav[data-classic=desktop]>button[data-tool]:is([aria-haspopup])::after{display:none}
+    main nav[data-classic=desktop]>button[data-tool] :is(img,svg){
+      width:clamp(23px,calc(4vw - 11px),32px);height:auto;aspect-ratio:1
+    }
+    main nav[data-classic=desktop]>button[data-divider]::before{
+      left:-6px;top:6px;height:26px;border-color:#c3c3c3
+    }
+    main nav[data-classic=desktop]>button:disabled{filter:grayscale(1);opacity:.69}
+    main nav[data-classic=desktop] [data-classic-hd]{filter:drop-shadow(0 .6px .65px #0003)}
+    main nav[data-classic=desktop]>button:focus-visible{outline:2px solid #007a78;outline-offset:-2px}
+    @media(prefers-color-scheme:dark){
+      main:has([data-classic=desktop]){background:linear-gradient(#2c2c2c,#202020)}
+      main nav[data-classic=desktop]>button[data-divider]::before{border-color:#505050}
+      main nav[data-classic=desktop]>button:enabled:hover{background:#414141;border-color:#595959}
+      main nav[data-classic=desktop] [data-classic-hd]{filter:brightness(1.19) drop-shadow(0 0 .7px #fff6)}
+      main nav[data-classic=desktop] [data-classic-hd] [stroke="#302e2f"]{stroke:#ccc}
+    }
+    @media(max-width:810px){
+      main nav[data-classic=desktop]>button[data-divider]{margin-inline-start:5px}
+      main nav[data-classic=desktop]>button[data-divider]::before{left:-4px}
+    }
+    @media(max-width:759px){
+      main nav[data-classic=desktop]{display:grid;grid-template-columns:repeat(13,minmax(0,44px));justify-items:center}
+      main nav[data-classic=desktop]>button[data-tool]{margin:0;max-width:100%;height:34px}
+      main nav[data-classic=desktop]>button[data-divider]::before{display:none}
     }
     #theme-panel {
       position: absolute;

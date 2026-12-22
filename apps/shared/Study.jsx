@@ -150,11 +150,11 @@ function StatisticalStudy({ mapReady, record, kind, state, query, send, onClose,
       ) : ['kmeans', 'kmedians', 'ward', 'regression'].includes(kind) ? (
         <Models {...props} initialFit={state.lisaResult?.fit} onSpatial={setSpatial}/>
       ) : kind==='HISTOGRAM' || kind==='box' ? (
-        <Distribution19 {...props} profiles={state.theme?.profiles} mapTheme={state.theme} mapCounts={state.legendCounts} />
+        <Distribution19 {...props} {...{state,owner,send}} profiles={state.theme?.profiles} mapTheme={state.theme} mapCounts={state.legendCounts} />
       ) : kind==='averages' ? (
         <Averages20 {...props} />
       ) : kind==='SCATTER' ? (
-        <Scatter19 {...props} />
+        <Scatter19 {...props} epoch={epoch} />
       ) : ['pcp','3d','conditional','bubble'].includes(kind) ? (
         <Multi20 {...props} profiles={state.theme?.profiles} />
       ) : kind==='matrix' ? (

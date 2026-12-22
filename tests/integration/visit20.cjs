@@ -75,7 +75,7 @@ async function scatter(step){
     menu();
     await wait(()=>q('.lisa-actions:not([hidden])'),'context menu');
     q('[data-submenu="Data"]').click();
-    toggle('Standardized Data');
+    q('[data-standardize=true]').click();
     await wait(()=>Math.abs(model()?.full?.slope.value-.301)<.0005,'correlation');
     q('[data-back]').click();
     await wait(()=>!q('[data-back]'),'menu');

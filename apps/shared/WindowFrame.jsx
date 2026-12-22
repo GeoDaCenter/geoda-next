@@ -46,7 +46,7 @@ const css=`
 // not reset a picker draft, change the brush owner or re-run an analysis.
 export function WindowFrame({as:Tag='div',className='',heading,active=true,locked=false,shortcuts,
   actions,pages={},pageLabel=name=>name,count,onClose,optionId,optionProps,onContextMenu,onKeyDown,children,...attrs}){
-  const {menu,setMenu,dismiss,trigger,openMapMenu}=useWindowMenu(!active||locked,optionId,optionProps);
+  const {menu,setMenu,dismiss,trigger,openMapMenu}=useWindowMenu(!active||locked,optionId,optionProps,pageLabel);
   const floating=React.useContext(FloatingControls);
   const page=menu?.page;
   useEffect(()=>{if(locked||!active)setMenu(null)},[active,locked]);
@@ -61,10 +61,10 @@ export function WindowFrame({as:Tag='div',className='',heading,active=true,locke
     {active&&<div className="study-tools">
       <div className="lisa-bar" data-result-bar="" data-draggable={floating?true:undefined} {...floating?.drag}>
         <h3 title={typeof heading==='string'?heading:undefined}>{heading}</h3>
-        {count!=null&&<small className="study-count">{count} selected</small>}
+        {count!=null&&<small className="study-count">{count} {pageLabel('selected')}</small>}
         {shortcuts}{trigger}
-        {floating&&<button type="button" className="study-close" title="Minimize" aria-label="Minimize" onClick={floating.minimize}>−</button>}
-        {(onClose||floating)&&<button type="button" title="Close window" aria-label="Close window" className="study-close" onClick={onClose??floating.close}>×</button>}
+        {floating&&<button type="button" className="study-close" title={pageLabel('Minimize')} aria-label={pageLabel('Minimize')} onClick={floating.minimize}>−</button>}
+        {(onClose||floating)&&<button type="button" title={pageLabel('Close window')} aria-label={pageLabel('Close window')} className="study-close" onClick={onClose??floating.close}>×</button>}
       </div>
       <WindowMenu anchor={menu} close={dismiss}>
         {page&&page!=='main'&&<><button data-back="" data-submenu="main" onClick={()=>setMenu({...menu,page:'main'})}>‹　{pageLabel(page)}</button><hr/></>}

@@ -1,3 +1,4 @@
+import {usePlotText} from './locale.jsx';
 import React, {useRef,useState} from 'react';
 import {icons,ToolbarIcon,useToolbarIcons} from './ToolbarIcons.jsx';
 
@@ -18,7 +19,7 @@ function navigate(e) {
 }
 
 export function ClassicTools({disabled,web=false,name,run,empty=false,demo=false,timeReady=false,onCloseProject,saved=false,saving=false,popup,children}){
-  const style=useToolbarIcons();
+  const style=useToolbarIcons(),t=usePlotText();
   const [active,focus]=useState('OPEN');
   const close=useRef();
   const unavailable=id=>disabled||(saving&&['SAVE','CLOSE'].includes(id))||
@@ -30,7 +31,7 @@ export function ClassicTools({disabled,web=false,name,run,empty=false,demo=false
       {icons.map(([id,title,bitmap,divider,menu])=>
         <button type="button" id={web?(id==='OPEN'?id:id==='SAVE'?'project-save':'quick-'+id):id}
           key={id} data-tool={id} data-divider={divider||undefined} disabled={unavailable(id)}
-          aria-label={title} title={title} tabIndex={current===id?0:-1}
+          aria-label={t(title)} title={t(title)} tabIndex={current===id?0:-1}
           aria-haspopup={menu?'menu':undefined} aria-expanded={web&&menu?popup===id:undefined}
           onFocus={()=>focus(id)}
           onClick={e=>id==='CLOSE'?close.current.showModal():run(id==='time'?'timePlayer':id,e.currentTarget)}

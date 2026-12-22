@@ -93,7 +93,7 @@ module.exports=(number,visit)=>async function({getState,getTable,getToolbar,stud
         for(const w of [800,1024,1131,1280,1361,1440,1461].filter(w=>w<width)){
           win.setContentSize(w,height);
           await until(()=>js(win,n=>innerWidth===n,w),'toolbar width '+w);
-          await js(win,inspect,'modern');
+          await js(win,inspect,'classic-hd');
           if(w===1024)await this.capture('narrow','toolbar');
         }
       }finally{

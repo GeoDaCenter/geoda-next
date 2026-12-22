@@ -1,3 +1,7 @@
+import {PlotDialog,PrecisionDialog,plotImage} from './PlotSettings.jsx';
+import {MapCategoryDialog} from './Category18.jsx';
+import {usePlotText} from './locale.jsx';
+import {plotNumber} from './plot-number.mjs';
 import {WindowFrame} from './WindowFrame.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {TimeBox20} from './TimeBox20.jsx';
@@ -14,13 +18,11 @@ const distributionStyle = `
 .d19 .xp-foot button{margin:0;max-width:none}
 .d19 .xp-foot button:last-child{margin-left:auto}
 .d19 .xp-foot b{color:#163e61;font-weight:600}
-.d19 .d19-modal{position:absolute;inset:0;background:#142c4429;display:grid;place-items:center;z-index:5}
-.d19 .d19-modal form{display:grid;gap:12px;padding:17px;min-width:min(295px,95%);max-width:95%;max-height:96%;
- overflow:auto;background:white;box-shadow:0 9px 30px #08203932;border-radius:12px;border:1px solid #bccdda}
-.d19 .d19-modal strong{font-size:15px}
-.d19 .d19-modal select,.d19 .d19-modal input{max-width:none;padding:5px;font-size:13px}
-.d19 .d19-modal form>div{display:flex;gap:7px;justify-content:flex-end}
-.d19 .d19-modal form button[type=submit]{background:#05756e;color:white;border-color:#05756e;min-width:65px}
+.d19 .d19-modal select{min-height:160px}
+.d19 .box-stats{display:grid;grid-template-columns:auto auto;gap:2px 28px;justify-content:center;
+  padding:4px 12px 8px;font:12px system-ui;font-variant-numeric:tabular-nums}
+.d19 .box-stats b{text-align:right;font-weight:500}
+.d19:has(.box-stats) .xp-area{min-height:175px}
 .d19 .d19-data{overflow:auto;max-height:140px;flex-shrink:0;border-top:1px solid #dae5ec}
 .d19 .d19-data table{width:100%;font:12px system-ui;font-variant-numeric:tabular-nums;text-align:right;
  border-spacing:0;white-space:nowrap}
@@ -50,14 +52,15 @@ function mode(e) {
 }
 
 function LinkedMap130({theme,counts}){
+  const t=usePlotText();
   const total=theme.legend.reduce((sum,r)=>sum+r.count,0);
   const n=counts.reduce((a,b)=>a+b,0);
   const pct=(a,b)=>b?(100*a/b).toFixed(1)+'%':'—';
   return <div className="d19-data" data-summary130={n} style={{maxHeight:175}}>
     <table aria-label="Selected distribution across map classes">
       <thead><tr>
-        <th>Map · {theme.field}</th><th>All</th><th>Selected</th><th>Expected</th>
-        <th>Share of all</th><th>Share of selection</th>
+        <th>{t('Map')} · {theme.field}</th><th>{t('All')}</th><th>{t('Selected')}</th><th>{t('Expected')}</th>
+        <th>{t('Share of all')}</th><th>{t('Share of selection')}</th>
       </tr></thead>
       <tbody>{theme.legend.map(({count,label,color},i)=>{
         const value=counts[i];
@@ -71,7 +74,7 @@ function LinkedMap130({theme,counts}){
             </td>)}
         </tr>;
       })}</tbody>
-      <tfoot><tr><th>Total</th><td>{total}</td><td>{n}</td><td colSpan={3}>Expected counts assume proportional selection</td></tr></tfoot>
+      <tfoot><tr><th>{t('Total')}</th><td>{total}</td><td>{n}</td><td colSpan={3}>{t('Expected counts assume proportional selection')}</td></tr></tfoot>
     </table>
   </div>;
 }
@@ -123,22 +126,22 @@ function ClassificationComparison({result,base,selected,onSelect}){
 
 // Vol. I Fig. 7.5. Keep each column directly below its bar when space
 // permits. In narrow views the row labels stay pinned while scrolling.
-function BinColumns({bins,digits,selected,onSelect,axes,unique}){
+function BinColumns({bins,format,t,digits,selected,onSelect,axes,unique}){
   const set=new Set(selected);
   const linked=bins.map(b=>b.slots.reduce((n,s)=>n+Number(set.has(s)),0));
   const rows=[
-    [unique?'Value':'From',b=>b.label??b.lo.toFixed(digits)],
-    ...(!unique&&!bins.some(b=>b.label)?[['To',b=>b.hi.toFixed(digits)]]:[]),
-    ['# Obs.',b=>b.count],['% total',b=>b.percent.toFixed(digits)],
-    ['SD from μ',b=>b.sdDistance.toFixed(digits)],['Selected',(_,i)=>linked[i]]
+    [unique?'Value':'From',b=>b.label??format(b.lo)],
+    ...(!unique&&!bins.some(b=>b.label)?[['To',b=>format(b.hi)]]:[]),
+    ['# Obs.',b=>b.count],['% total',b=>format(b.percent)],
+    ['SD from μ',b=>format(b.sdDistance)],['Selected',(_,i)=>linked[i]]
   ];
   return <div className="d19-data d19-columns" style={{paddingRight:axes?24:12}}>
     <table aria-label="Histogram statistics by column" style={{minWidth:63+bins.length*(45+digits*5)}}>
       <colgroup><col style={{width:63}}/>{bins.map((_,i)=><col key={i}/>)}</colgroup>
       <tbody>{rows.map(([name,read],row)=><tr key={name}>
-        <th scope="row">{name}</th>
+        <th scope="row">{t(name)}</th>
         {bins.map((b,i)=><td key={i} data-linked={linked[i]>0} title={String(read(b,i))}>
-          {row===0?<button data-bin-column={i+1} disabled={!b.count} style={{borderTopColor:b.color}}
+          {row===0?<button data-bin-column={i+1} data-active={linked[i]} data-count={b.count} disabled={!b.count} style={{borderTopColor:b.color}}
             aria-label={'Select bin '+(i+1)+', '+linked[i]+' selected of '+b.count}
             onClick={e=>onSelect(b.slots,mode(e))}>{read(b,i)}</button>:read(b,i)}
         </td>)}
@@ -147,41 +150,34 @@ function BinColumns({bins,digits,selected,onSelect,axes,unique}){
   </div>;
 }
 
-function IntervalTable({bins, digits, selected, onSelect, markColor, unique}) {
+function IntervalTable({bins, format,t,digits, selected, onSelect, markColor, unique}) {
   const set = new Set(selected);
   return <div className="d19-data">
     <table aria-label="Histogram statistics">
       <thead><tr>
-        <th>Bin</th><th>{unique ? 'Value' : 'Interval'}</th><th># Obs.</th><th>% of total</th>
-        <th title="Signed distance to the mean in sample standard deviations">SD from mean</th><th>Selected</th>
-        <th title="Selected in this bin divided by the total number selected">% of selected</th>
-        <th title="Expected count if the selection followed the overall distribution">Expected</th>
+        <th>{t('Bin')}</th><th>{t(unique ? 'Value' : 'Interval')}</th><th>{t('# Obs.')}</th><th>{t('% of total')}</th>
+        <th title="Signed distance to the mean in sample standard deviations">{t('SD from mean')}</th><th>{t('Selected')}</th>
+        <th title="Selected in this bin divided by the total number selected">{t('% of selected')}</th>
+        <th title="Expected count if the selection followed the overall distribution">{t('Expected')}</th>
       </tr></thead>
       <tbody>{bins.map(({count, slots, lo, hi, label, color, percent, sdDistance}, i) => {
         const linked = slots.reduce((sum,j) => sum + Number(set.has(j)), 0);
-        const text = label || (unique ? String(lo) : '[' + lo.toFixed(digits) + ', ' + hi.toFixed(digits) + (i === bins.length - 1 ? ']' : ')'));
+        const text = label || (unique ? String(lo) : '[' + format(lo) + ', ' + format(hi) + (i === bins.length - 1 ? ']' : ')'));
         return <tr key={i} data-bin={i} data-linked={linked > 0} data-active={linked} data-count={count}>
           <td>{i + 1}</td>
           <td><button disabled={!count} onClick={e=>onSelect(slots,mode(e))}>
             <i style={{background:color || markColor}}/>{text}</button></td>
-          <td>{count}</td><td>{percent.toFixed(digits)}%</td><td>{sdDistance.toFixed(digits)}</td><td>{linked}</td>
-          <td data-share68="">{set.size?(100*linked/set.size).toFixed(digits)+'%':'—'}</td>
-          <td data-expected68="">{set.size?(percent*set.size/100).toFixed(digits):'—'}</td>
+          <td>{count}</td><td>{format(percent)}%</td><td>{format(sdDistance)}</td><td>{linked}</td>
+          <td data-share68="">{set.size?format((100*linked/set.size))+'%':'—'}</td>
+          <td data-expected68="">{set.size?format((percent*set.size/100)):'—'}</td>
         </tr>;
       })}</tbody>
     </table>
   </div>;
 }
 
-function Precision({label, value, onChange}) {
-  return <label>{label}
-    <select aria-label={label} value={value} onChange={e=>onChange(+e.target.value)}>
-      {Array.from({length:10}, (_,i) => <option key={i}>{i}</option>)}
-    </select>
-  </label>;
-}
-
-export function Distribution19({ view, record, kind, data, selected=[], onSelect, onPreview, onCancel, onClose, onStatistics, run, time, mapTheme, mapCounts, profiles=[] }) {
+export function Distribution19({ state,owner,send,view, record, kind, data, selected=[], onSelect, onPreview, onCancel, onClose, onStatistics, run, time, mapTheme, mapCounts, profiles=[] }) {
+  const t=usePlotText();
   const histogram = kind === 'HISTOGRAM';
   const columns = Object.keys(data.columns);
   const restored=view && columns.includes(view.fields[0]);
@@ -195,13 +191,18 @@ export function Distribution19({ view, record, kind, data, selected=[], onSelect
   const [hinge, changeHinge] = useState(view?.options.hinge??1.5);
   const [method, classify] = useState(view?.options.method??'histogram');
   const [intervals, setIntervals] = useState(Math.min(view?.options.intervals??7, data.keys.length));
-  const [panel, show] = useState(restored?'':'variable');
+  const [panel, show] = useState(restored?'':'initial');
+  const picking=panel==='initial'||panel==='variable';
+  const closePanel=()=>panel==='initial'?onClose():show('');
   const saved=view?.options??{};
   const [showStats, stats] = useState(saved.showStats??!histogram);
   const [status, showStatus] = useState(saved.status??true), [axes, showAxes] = useState(saved.showAxes??true);
-  const [digits, precision] = useState(saved.displayDigits??(histogram?3:2)), [axisDigits, axisPrecision] = useState(saved.axisDigits??1);
+  const [digits, precision] = useState(saved.displayDigits??(histogram?3:4)), [axisDigits, axisPrecision] = useState(saved.axisDigits??(histogram?1:2));
+  const [displayFixed,setDisplayFixed]=useState(saved.displayFixed??true);
+  const [axisFixed,setAxisFixed]=useState(saved.axisFixed??histogram);
+  const format=n=>plotNumber(n,digits,displayFixed);
   const [markColor, marks] = useState(saved.markColor??'#2c74b0'), [background, fill] = useState(saved.background??'#ffffff');
-  const [binColumns, arrange] = useState(saved.binColumns??false);
+  const [binColumns, arrange] = useState(saved.binColumns??true);
   const [multicolor, colorBins] = useState(saved.multicolor??true);
   const [error, warn] = useState('');
   const [response, setResponse] = useState();
@@ -220,14 +221,14 @@ export function Distribution19({ view, record, kind, data, selected=[], onSelect
   const compatible=histogram&&profile&&mapTheme?.method===active&&mapTheme.field!==field&&columns.includes(mapTheme.field);
   const baseField=compatible&&compare?mapTheme.field:null;
   const request = useMemo(() => {
-    if (!field || dynamic) return null;
+    if (!field || dynamic || panel==='initial') return null;
     const options = { field };
     if (!histogram) options.method = 'box';
     else if (active === 'histogram') Object.assign(options,{method:active, bins:intervals});
     else if (active === 'unique') options.method = active;
     else Object.assign(options,{method:'custom',definition:JSON.parse(profile)});
     return {model:'distribution', options,baseField};
-  }, [field,histogram,active,intervals,profile,dynamic,baseField]);
+  }, [field,histogram,active,intervals,profile,dynamic,baseField,panel==='initial']);
 
   useEffect(() => {
     if (!request) return;
@@ -254,8 +255,8 @@ export function Distribution19({ view, record, kind, data, selected=[], onSelect
     return {...r,bins:r.bins.map((b,i)=>({...b,color:b.color||(multicolor?colors[i%colors.length]:markColor)}))};
   },[dynamic,response,histogram,multicolor,markColor]);
   useEffect(()=>{
-    if(!source||panel==='variable')return;
-    const settings={hinge,sync,manual,fixed,count,showStats,status,showAxes:axes,displayDigits:digits,axisDigits,markColor,background};
+    if(!source||picking)return;
+    const settings={displayFixed,axisFixed,hinge,sync,manual,fixed,count,showStats,status,showAxes:axes,displayDigits:digits,axisDigits,markColor,background};
     if(dynamic)return void record?.([field],settings);
     if(!current||!result)return void record?.(null,null);
     if(!histogram){
@@ -285,13 +286,13 @@ export function Distribution19({ view, record, kind, data, selected=[], onSelect
     }
     record?.([field],{...settings,method:active,intervals,binColumns,multicolor},summary);
   },[field,hinge,active,intervals,panel,sync,manual,fixed,count,showStats,status,axes,digits,axisDigits,
-     markColor,background,binColumns,multicolor,current,result]);
+     displayFixed,axisFixed,markColor,background,binColumns,multicolor,current,result]);
   const options = useMemo(() => {
     if (!result) return null;
     const box = histogram ? null : {...result.summary,...(hinge===1.5 ? result.box15 : result.box30)};
-    return { kind, columns:data.columns, names:[result.field], distribution:result, box, hinge, showStats,
-      axes, markColor, digits, axisDigits, multicolor, unique:response.request.options.method==='unique' };
-  }, [kind,histogram,result,response,data.columns,hinge,showStats,axes,markColor,digits,axisDigits,multicolor]);
+    return { kind,t, columns:data.columns, names:[result.field], distribution:result, box, hinge, showStats,
+      axes, markColor, digits, axisDigits,displayFixed,axisFixed, multicolor, unique:response.request.options.method==='unique' };
+  }, [kind,t,histogram,result,response,data.columns,hinge,showStats,axes,markColor,digits,axisDigits,displayFixed,axisFixed,multicolor]);
   useEffect(() => {
     if (!options || !current || !onStatistics) return;
     const {min,q1,median,q3,max} = result.summary;
@@ -314,18 +315,7 @@ export function Distribution19({ view, record, kind, data, selected=[], onSelect
         await queue.current;
         return await run({model:'plot_selection'});
       }
-      const image = exportPlot.current(background);
-      if (name==='copy') {
-        if (!navigator.clipboard?.write || !window.ClipboardItem) throw Error('Clipboard unavailable. Use Save Image As.');
-        await navigator.clipboard.write([new ClipboardItem({'image/png':image})]);
-      } else {
-        const url = URL.createObjectURL(await image);
-        const a = document.createElement('a');
-        a.download = (histogram?'Histogram':'Box Plot')+' - '+field+'.png';
-        a.href = url;
-        a.click();
-        setTimeout(()=>URL.revokeObjectURL(url),1000);
-      }
+      await plotImage(name==='copy',exportPlot.current(background),state.epoch,histogram?'Histogram':'Box Plot');
     } catch(e) { warn(e.message); }
   }
   const unique = active==='unique';
@@ -335,53 +325,57 @@ export function Distribution19({ view, record, kind, data, selected=[], onSelect
     return <option key={key} value={owner?.name||key}>{owner?.name||label}</option>;
   });
   const timeOptions=group && <>
-    <label>Time<select aria-label="Time period" value={index} onChange={e=>{follow(false);seek(+e.target.value);}}>
+    <label>{t('Time')}<select aria-label="Time period" value={index} onChange={e=>{follow(false);seek(+e.target.value);}}>
       {time.labels.map((t,i)=><option key={i} value={i}>{t}</option>)}
     </select></label>
-    <label><input type="checkbox" checked={sync} onChange={()=>{seek(index);follow(!sync);}}/>Synchronize with Time Player</label>
+    <label><input type="checkbox" checked={sync} onChange={()=>{seek(index);follow(!sync);}}/>{t('Synchronize with Time Player')}</label>
     {dynamic && <>
-      <label>Number of Box Plots
+      <label>{t('Number of Box Plots')}
         <select aria-label="Number of Box Plots" value={count} onChange={e=>showPeriods(+e.target.value)}>
-          <option value={0}>All</option>
+          <option value={0}>{t('All')}</option>
           {time.labels.slice(1).map((_,i)=><option key={i} value={i+1}>{i+1}</option>)}
         </select>
       </label>
-      <label><input type="checkbox" checked={fixed} onChange={()=>lock(!fixed)}/>Fixed scale over time</label>
+      <label><input type="checkbox" checked={fixed} onChange={()=>lock(!fixed)}/>{t('Fixed scale over time')}</label>
     </>}
   </>;
   const summary = result?.summary, box = options?.box;
   const toggle = () => classify(unique ? 'histogram' : 'unique');
   const classification = <select aria-label="Histogram Classification" value={active} onChange={e=>classify(e.target.value)}>
-    <option value="histogram">Equal Intervals</option>
-    <option value="unique">Unique Values</option>
+    <option value="histogram">{t('Equal Intervals')}</option>
+    <option value="unique">{t('Unique Values')}</option>
     {profiles.map(p=><option key={p.title} value={'custom:'+p.title}>{p.title}</option>)}
   </select>;
 
-  const intervalsAction=histogram&&(<button data-choose-intervals onClick={()=>show('intervals')}>Choose Intervals{active==='histogram'?' · '+intervals:'…'}</button>);
-  return <WindowFrame heading={(histogram?'Histogram':'Box Plot')+' · '+field}
+  const canSeed=histogram&&current&&!unique&&result?.bins.length>=2&&result.bins.length<=10&&
+    result.bins.every((bin,i,list)=>Number.isFinite(bin.lo)&&(!i||bin.lo>list[i-1].lo));
+  const caption=t(histogram?'Histogram':'Box Plot')+(histogram?'':' ('+t('Hinge')+'='+hinge.toFixed(1)+')');
+  const intervalsAction=histogram&&(<button data-choose-intervals onClick={()=>show('intervals')}>{t('Choose Intervals')}{active==='histogram'?' · '+intervals:'…'}</button>);
+  return <WindowFrame heading={caption+' · '+field} pageLabel={t}
     count={selected.length} onClose={onClose} locked={!!panel} optionProps={{'data-distribution-options':''}}
     shortcuts={<>
-      {histogram?intervalsAction:<label>Hinge
+      {histogram?intervalsAction:<label>{t('Hinge')}
           <select aria-label="Hinge" value={hinge} onChange={e=>changeHinge(+e.target.value)}>
             <option value="1.5">1.5</option><option value="3">3.0</option>
           </select>
       </label>}
     </>}
     actions={<>
-        <button onClick={()=>show('variable')}>Variable Settings…</button>
+        <button onClick={()=>show('variable')}>{t('Variable Settings…')}</button>
       {intervalsAction}
       <hr/>
     </>}
     pages={{
       Data:<>
-        <label>Variable
+        <label>{t('Variable')}
           <select aria-label="Variable" data-field="0" value={group?.name||field} onChange={e=>changeField(e.target.value)}>{choices}</select>
         </label>
         {timeOptions}
       </>,
       'Histogram Classification':histogram&&<>
         {classification}
-      {histogram && <label><input type="checkbox" checked={unique} onChange={toggle} />Set as Unique Value</label>}
+        <button disabled={!current||!result} data-hist-custom="" onClick={()=>show('categories')}>{t('Create New Custom')}…</button>
+        {current&&!profile&&!canSeed&&<small>{t('Without 2–10 distinct intervals the editor starts with quantiles.')}</small>}
       </>,
       Hinge:!histogram&&<>
         {[1.5,3].map(value=><button key={value} data-hinge={value} aria-pressed={hinge===value}
@@ -389,94 +383,108 @@ export function Distribution19({ view, record, kind, data, selected=[], onSelect
       </>,
       'Bin Selection':histogram&&<>
           <select aria-label="Bin selection" value={operation} onChange={e=>brush(e.target.value)}>
-            <option value="replace">New selection</option><option value="add">Add to selection</option>
-            <option value="subtract">Remove from selection</option><option value="toggle">Toggle selection</option>
+            <option value="replace">{t('New selection')}</option><option value="add">{t('Add to selection')}</option>
+            <option value="subtract">{t('Remove from selection')}</option><option value="toggle">{t('Toggle selection')}</option>
           </select>
       </>,
       View:<>
-      <label><input type="checkbox" checked={showStats&&!baseField&&!mapStats} onChange={()=>{stats(baseField||mapStats?true:!showStats);compareMap(false);showMap(false);}} />Display Statistics</label>
+      {histogram && <label><input type="checkbox" checked={unique} onChange={toggle} />{t('Set as Unique Value')}</label>}
+      <label><input type="checkbox" data-show-stats="" checked={showStats&&!baseField&&!mapStats} onChange={()=>{stats(baseField||mapStats?true:!showStats);compareMap(false);showMap(false);}} />{t('Display Statistics')}</label>
       {histogram&&<label><input type="checkbox" checked={binColumns} onChange={()=>{
         arrange(!binColumns);stats(true);compareMap(false);showMap(false);
-      }}/>Statistics below bars</label>}
-      <label><input type="checkbox" checked={axes} onChange={()=>showAxes(!axes)} />{histogram?'Show Axes':'Show Vertical Axis'}</label>
-      <label><input type="checkbox" checked={status} onChange={()=>showStatus(!status)} />Show Status Bar</label>
-      <Precision label="Set Display Precision" value={digits} onChange={precision}/>
-      <Precision label="Set Display Precision on Axes" value={axisDigits} onChange={axisPrecision}/>
-          {liveMap&&<button data-map-summary130 aria-pressed={mapStats} onClick={()=>{showMap(!mapStats);compareMap(false);}}>Map distribution</button>}
-          {compatible&&<button data-compare114 aria-pressed={compare} onClick={()=>{compareMap(!compare);showMap(false);}}>Compare with map</button>}
+      }}/>{t('Statistics below bars')}</label>}
+      <label><input type="checkbox" checked={axes} onChange={()=>showAxes(!axes)} />{t(histogram?'Show Axes':'Show Vertical Axis')}</label>
+      <label><input type="checkbox" checked={status} onChange={()=>showStatus(!status)} />{t('Show Status Bar')}</label>
+      <button data-precision="display" onClick={()=>show('digits')}>{t('Set Display Precision')}…</button>
+      <button data-precision="axes" onClick={()=>show('axis')}>{t('Set Display Precision on Axes')}…</button>
+          {liveMap&&<button data-map-summary130 aria-pressed={mapStats} onClick={()=>{showMap(!mapStats);compareMap(false);}}>{t('Map distribution')}</button>}
+          {compatible&&<button data-compare114 aria-pressed={compare} onClick={()=>{compareMap(!compare);showMap(false);}}>{t('Compare with map')}</button>}
       </>,
       Color:<>
-      <label>Background<input type="color" value={background} onChange={e=>fill(e.target.value)}/></label>
-      {histogram&&!profile&&<label><input type="checkbox" checked={multicolor} onChange={()=>colorBins(!multicolor)}/>Color by bin</label>}
-      {!profile && <label>{histogram?'Bars':'Points'}<input type="color" value={markColor} onChange={e=>{marks(e.target.value);colorBins(false)}}/></label>}
+      <label>{t('Background Color')}<input type="color" value={background} onChange={e=>fill(e.target.value)}/></label>
+      {histogram&&!profile&&<label><input type="checkbox" checked={multicolor} onChange={()=>colorBins(!multicolor)}/>{t('Color by bin')}</label>}
+      {!profile && <label>{t(histogram?'Bars':'Point Color')}<input type="color" value={markColor} onChange={e=>{marks(e.target.value);colorBins(false)}}/></label>}
       </>,
       'Save & Export':<>
-      <button disabled={!dynamic && !current || !selected.length} onClick={()=>command('saveSelection')}>Save Selection</button>
-      <button disabled={!dynamic && (!options || !current)} onClick={()=>command('copy')}>Copy Image to Clipboard</button>
-      <button disabled={!dynamic && (!options || !current)} onClick={()=>command('image')}>Save Image As…</button>
+      <button disabled={!dynamic && !current || !selected.length} onClick={()=>command('saveSelection')}>{t('Save Selection')}</button>
+      <button disabled={!dynamic && (!options || !current)} onClick={()=>command('copy')}>{t('Copy Image to Clipboard')}</button>
+      <button disabled={!dynamic && (!options || !current)} onClick={()=>command('image')}>{t('Save Image As…')}</button>
       </>
     }}
     className="xp-root d19" data-explore={kind} data-status={status} style={{'--d19-bg':background}}
     data-distribution={result && current ? result.field : ''} data-classification={active}
-    onKeyDown={e=>{ if(panel && e.key==='Escape'){ e.stopPropagation(); show(''); } }}>
+    >
     <style>{style+distributionStyle}</style>
     {!field?<div className="xp-empty">Choose a layer with a numeric variable.</div>:<>
-      {error && <div className="d19-alert" role="alert">{error} <button onClick={()=>warn('')}>Dismiss</button></div>}
-      {dynamic ? <TimeBox20 {...{group,time,data,queue,submit,exportPlot,selected,onSelect,onPreview,onCancel,onStatistics}}
-        settings={{hinge,digits,axisDigits,showStats,axes,markColor,fixed,count,index}}/> :
-        !options ? <div className="xp-empty" role={response?.error?'alert':'status'}>{response?.error || 'Calculating…'}</div> : <>
+      {error && <div className="d19-alert" role="alert">{error} <button onClick={()=>warn('')}>{t('Dismiss')}</button></div>}
+      {panel==='initial'?null:dynamic ? <TimeBox20 {...{group,time,data,queue,submit,exportPlot,selected,onSelect,onPreview,onCancel,onStatistics}}
+        settings={{hinge,digits,axisDigits,displayFixed,axisFixed,showStats,axes,markColor,fixed,count,index}}/> :
+        !options ? <div className="xp-empty" role={response?.error?'alert':'status'}>{response?.error || t('Calculating…')}</div> : <>
         <Plot {...{options,data,selected,onCancel,exportPlot}} onSelect={apply} onPreview={onPreview?((slots,mode)=>onPreview(slots,mode==='replace'?operation:mode)):undefined} probe={Boolean(onStatistics)}/>
         {baseField&&current&&response?.base&&<ClassificationComparison {...{result,base:response.base,selected,onSelect:apply}}/>}
         {liveMap&&mapStats&&<LinkedMap130 theme={mapTheme} counts={mapCounts}/>}
         {!baseField&&!(liveMap&&mapStats)&&showStats && histogram && (binColumns?
-          <BinColumns {...{bins:result.bins,digits,selected,onSelect:apply,axes,unique:options.unique}}/>:
-          <IntervalTable {...{bins:result.bins,digits,selected,onSelect:apply,markColor,unique:options.unique}}/>)}
+          <BinColumns {...{bins:result.bins,format,t,digits,selected,onSelect:apply,axes,unique:options.unique}}/>:
+          <IntervalTable {...{bins:result.bins,format,t,digits,selected,onSelect:apply,markColor,unique:options.unique}}/>)}
+        {showStats&&box&&<div className="box-stats">
+          {[['Min',box.min],['Max',box.max],['Q1',box.q1],['Median',box.median],['Q3',box.q3],
+            ['IQR',box.q3-box.q1],['Mean',box.mean],['SD',box.sd]].map(([label,value])=>
+            <React.Fragment key={label}><span>{t(label)}</span><b data-box-stat={label}>{format(value)}</b></React.Fragment>)}
+        </div>}
         <div className="xp-foot">
-          <span>{current ? 'Linked selection' : 'Calculating…'}</span>
-          {showStats && <>
-            <b>Mean {summary.mean.toFixed(digits)}</b>
-            <b>SD {summary.sd.toFixed(digits)}</b>
-            {histogram && <>
-              <b>Median {summary.median.toFixed(digits)}</b>
-              <b>Min {summary.min.toFixed(digits)}</b><b>Max {summary.max.toFixed(digits)}</b>
-              <b>N {summary.n}</b>
-            </>}
+          <span>{t(current ? 'Linked selection' : 'Calculating…')}</span>
+          {showStats && histogram && <>
+            <b>{t('Mean')} {format(summary.mean)}</b>
+            <b>{t('SD')} {format(summary.sd)}</b>
+            <b>{t('Median')} {format(summary.median)}</b>
+            <b>{t('Min')} {format(summary.min)}</b><b>{t('Max')} {format(summary.max)}</b>
+            <b>N {summary.n}</b>
           </>}
-          {summary.missing>0 && <b>{summary.missing} missing</b>}
+          {summary.missing>0 && <b>{summary.missing} {t('missing')}</b>}
           {box && ['lower','upper'].map(side=>{
             const slots = box[side+'Slots'];
             return <button key={side} disabled={!slots.length || !current} data-outliers={side}
               title={side+' fence '+box[side]} onClick={e=>onSelect(slots,mode(e))}>
-              {side==='lower'?'Lower':'Upper'} outliers · {slots.length}
+              {t(side==='lower'?'Lower outliers':'Upper outliers')} · {slots.length}
             </button>;
           })}
           {box&&<button disabled={!current||!(box.lowerSlots.length+box.upperSlots.length)} data-outliers="both"
-            onClick={e=>onSelect([...box.lowerSlots,...box.upperSlots].sort((a,b)=>a-b),mode(e))}>All outliers</button>}
-          <button onClick={()=>onSelect([],'replace')} disabled={!selected.length}>Clear</button>
+            onClick={e=>onSelect([...box.lowerSlots,...box.upperSlots].sort((a,b)=>a-b),mode(e))}>{t('All outliers')}</button>}
+          <button onClick={()=>onSelect([],'replace')} disabled={!selected.length}>{t('Clear')}</button>
         </div>
       </>}
     </>}
-    {field && ['variable','intervals'].includes(panel) && <div className="d19-modal" role="dialog"
-      aria-label={panel==='variable'?'Variable Settings':'Choose Intervals'}>
+    {panel==='categories'&&current&&result&&<MapCategoryDialog inlineTitle {...{state,owner,send}} query={run}
+      method={profile?active:canSeed?'geoequal':'histogram'} field={field}
+      data={{legend:result.bins,breaks:canSeed?result.bins.slice(1).map(b=>b.lo):[]}}
+      target="Histogram" close={closePanel} onStore={async(definition,nextField)=>{
+        changeField(nextField);classify('custom:'+definition.title);
+      }}/>}
+    {['axis','digits'].includes(panel)&&<PrecisionDialog axes={panel==='axis'}
+      digits={panel==='axis'?axisDigits:digits} fixed={panel==='axis'?axisFixed:displayFixed}
+      apply={(n,f)=>{if(panel==='axis'){axisPrecision(n);setAxisFixed(f)}else{precision(n);setDisplayFixed(f)}}}
+      close={closePanel}/>}
+    {field && (picking||panel==='intervals') && <PlotDialog className="d19-modal"
+      title={t(picking?'Variable Settings':'Choose Intervals')} close={closePanel}>
       <form key={panel} onSubmit={e=>{
         e.preventDefault();
         const value = e.currentTarget.elements.namedItem('setting').value;
-        if (panel==='variable') changeField(value);
+        if (picking) changeField(value);
         else {setIntervals(+value); classify('histogram'); show('');}
       }}>
-        {panel==='variable' ? <>
-          <strong>Variable Settings</strong>
+        {picking ? <>
+          <strong>{t('Variable Settings')}</strong><span>{t('First Variable (X)')}</span>
           <select autoFocus name="setting" aria-label="Numeric variable" size={Math.min(9,Math.max(3,columns.length))}
             defaultValue={group?.name||field} onDoubleClick={e=>changeField(e.currentTarget.value)} required>{choices}</select>
         </> : <>
-          <strong>Choose Intervals</strong>
-          <label>Number of intervals (1–{available})
+          <strong>{t('Choose Intervals')}</strong>
+          <label>{t('Number of intervals')} (1–{available})
             <input autoFocus name="setting" type="number" required min={1} max={available} step={1}
               defaultValue={intervals} onFocus={e=>e.target.select()}/>
           </label>
         </>}
-        <div><button type="button" onClick={()=>show('')}>Cancel</button><button type="submit">OK</button></div>
+        <footer><button type="button" onClick={closePanel}>{t(picking?'Cancel':'Close')}</button><button type="submit">{t('OK')}</button></footer>
       </form>
-    </div>}
+    </PlotDialog>}
   </WindowFrame>;
 }
