@@ -402,7 +402,7 @@ mod tests {
     }
 
     #[test]
-    fn zero_events_collapse_the_prior_and_invalid_inputs_cannot_be_saved() {
+    fn zero_events_collapse_the_prior_and_negative_inputs_are_rejected() {
         let data = sample(&[(0., 100.), (0., 300.)]);
         let fields = ["events".into(), "base".into()];
         let opts = Options {
@@ -413,11 +413,31 @@ mod tests {
         let output = rates("eb", &data, &fields, &opts).unwrap();
         assert_eq!(output, json!({"keys":["0","1"],"values":[0.,0.]}));
         assert!(rates("risk", &data, &fields, &opts).is_err());
-        for bad in [(-1., 1.), (0., 0.), (1., -1.)] {
+        for bad in [(-1., 1.), (1., -1.)] {
             let bad_input = sample(&[(1., 1.), bad]);
             for method in ["rate", "risk", "eb", "spatialrate", "spatialeb"] {
                 assert!(rates(method, &bad_input, &fields, &opts).is_err());
             }
+        }
+    }
+
+    #[test]
+    fn zero_denominator_retains_table_slots_but_prevents_mapping() {
+        let data = sample(&[(1., 1.), (0., 0.), (1., 1.)]);
+        let fields = ["events".into(), "base".into()];
+        let table = Options {
+            table: true,
+            scale: Some(1.),
+            ..Options::default()
+        };
+        let graph = [vec![1, 2], vec![0, 2], vec![0, 1]];
+        for method in ["rate", "risk", "eb", "spatialrate", "spatialeb"] {
+            let neighbors = method.starts_with("spatial").then_some(graph.as_slice());
+            let values = smooth(method, &data, &fields, &table, neighbors).unwrap();
+            assert_eq!(values, json!({"keys":["0","1","2"],"values":[1.,null,1.]}));
+            let error = smooth(method, &data, &fields, &Options::default(), neighbors).unwrap_err();
+            assert!(error.contains("positive denominator"), "{method}: {error}");
+            assert!(smooth(method, &sample(&[(0., 0.); 3]), &fields, &table, neighbors).is_err());
         }
     }
 }
