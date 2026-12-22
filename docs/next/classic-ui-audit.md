@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、三轴旋转、带权重选框、导出和重开|见 16、16.1 与 16.2，仍有双键平移与右拖差异|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测鼠标与键盘排序、分位图例、刷选、复制、导出和重开|见 17、17.1，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，仍有 64 格限制|
-|19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 14 种聚类独立地图已复核|各项差异见 19.1–19.19 及后续复核|
+|19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 15 种聚类与匹配独立地图已复核|各项差异见 19.1–19.19 及后续复核|
 |20|Moran Scatter Plot|操作，单变量与双变量运行，差分提示、EB 对话框及右键|四类窗口、跨期校验、配色和推断接口，双端项目重开通过|无权重交互、部分扩展面板和剪贴板仍待核，见 20.1|
 |21|Spatial Correlogram / Distance Scatter Plot|操作，两个参数窗口、估算和相关图 Apply。距离散点图菜单补核源码|双端 15 组相关、三条 LOESS、按配对联动、配色和重开通过|见 21.1–21.2，下一项 Cluster Maps|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，下一项 Time|
@@ -868,6 +868,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 实操旧版 ChicagoCCA、Classic230symmetric、TOT_POP/WHITE/UNEMP。对照[教材 §11.2](https://lanselin.github.io/introbook_vol2/automatic-zoning-procedure-azp.html) Ceará p=12 局部搜索截图、[§11.3](https://lanselin.github.io/introbook_vol2/max-p-region-problem.html) 422619 人下界截图。旧版 AZP 填 4 区、max-p 最小 10 且 99 次 Greedy，均以 Run 生成独立 Unique Values 图，左图例，右键可见分类、保存类别、连通性、选择形状、颜色、状态栏、保存选择、复制与图片。
 - Desktop/Web 试算与 Run & Show Map 分开，已经拟合也可 Save / Show Map。MCP/WebMCP geoda_cluster_save 的 openMap 使用同一字段。超过 64 区的结果保留写表，提示唯一值图限制。区域审计的颜色与地图一致。
 - runs/phase277 中文 Electron/Metal、英文 Chromium/Wasm 均通过。实点 AZP 发布，工具保存 max-p，154 个字段值逐行对应分析、各区连通且活动权重得到保留。AZP 38/25/9/5 与旧版一致。max-p 两端均为 7 区 12/11/11/11/11/11/10，旧版 7×11。源码检查两边构造允许等于下界，移出后要求高于下界。尚未取得旧版每次构造与局部搜索的中间分区，保留为数值差异，不宣称复现相同成员。
+
+### 19.17.1　Cluster Match Map 保留空类别 · 阶段 279
+
+- 实操旧版 CL277 → CL278，选第 2 类、CL_COM、OK。独立匹配图左侧 0/0/2/7/0/7/9，另有 52 条白色 unmatched，右键 Save Categories 不可用，仍有分类、连通性、图形选择、颜色、保存选择、复制与图片。对照[教材 §12.3.2.2 的匹配图](https://lanselin.github.io/introbook_vol2/external-validity.html#cluster-match-map)。
+- Desktop/Web 的 Save / Show Map 与 geoda_cluster_save(openMap:true) 保存目标原始编号，空值表示未匹配。以独立地图呈现所有目标类别，禁用零计数联选和再次保存类别。项目只存目标编号顺序，重新从字段计算图例。标题用输出字段，保留试算与仅保存入口。
+- runs/phase279 中英文双端通过。Ceará 十二类按教材 6/4/11/10/8/1/0/0/0/1/0/0，点击白色项联选 143 条；另用 zika_d → micro_code，22 类原始编码。两个字段各核 184 条，关闭再打开 DuckDB 项目后均一致。补测负数、零、空类别、异常编号与 60 色循环通过。之后仅加色块边框和错误翻译，双端重建通过。
 
 ## 复核依据
 

@@ -67,20 +67,23 @@ export function Counts63({r,data,focus,onSelect}){
   </details>;
 }
 
-export function SaveMatch63({data,run,values}){
+export function SaveMatch63({data,run,values,matchIds}){
   const t=usePlotText();
   const [field,edit]=useState('CL_COM'),[busy,wait]=useState(false),[error,fail]=useState('');
-  async function save(){
+  async function save(show){
     wait(true);fail('');
     try{
-      await run({model:'save_mds',keys:data.keys,fields:[{field:field.trim(),values}]});
+      await run({model:'save_mds',keys:data.keys,fields:[{field:field.trim(),values}],
+        ...(show?{resultView:{kind:'clusterMap',method:'match22',field:field.trim(),matchIds}}:{})});
     }catch(e){fail(e.message)}
     finally{wait(false)}
   }
   return <section>
     <div className="top21">
       <label>{t('Save Common Cluster in Field')}<input data-match-field="" value={field} onChange={e=>edit(e.target.value)}/></label>
-      <button type="button" data-match-save="" disabled={busy||!field.trim()} onClick={save}>{t('Save match')}</button>
+      <button type="button" data-match-save="" disabled={busy||!field.trim()} onClick={()=>save(false)}>{t('Save match')}</button>
+      {matchIds&&data.geometry?.some(Boolean)&&<button type="button" data-match-publish="" disabled={busy||!field.trim()}
+        onClick={()=>save(true)}>{t('Save / Show Map')}</button>}
       <span>{t('Target indicator IDs are saved. Unmatched rows remain empty.')}</span>
     </div>
     {error&&<p role="alert">{error}</p>}

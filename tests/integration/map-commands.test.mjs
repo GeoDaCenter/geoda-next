@@ -11,6 +11,22 @@ import {resultViews,checkedViews,editViews,viewFields,fitComparisonRow} from '..
 import {cutoffFrame,manualFrame,nextFrame} from '../../apps/shared/statmaps19.mjs';
 
 import {coLegend,schemes} from '../../apps/shared/colocation.cjs';
+import {matchLegend,clusterSwatch} from '../../apps/shared/clusterViews.cjs';
+
+test('Cluster map palette wraps at 60 and matching preserves signed target IDs, empty slots and nulls',()=>{
+  assert.deepEqual([8,9,10,11,60].map(clusterSwatch),['#6a3d9a','#ffff99','#b15928','#ffffb3','#a6cee3']);
+  const matchIds=[-4,0,6,27],values=[null,27,0,-4,27];
+  const spec={kind:'clusterMap',method:'match22',field:'Common',matchIds};
+  const output=[{field:'Common',values}];
+  assert.deepEqual(resultViews([],spec,output)[0].options.matchIds,matchIds);
+  const data=matchLegend({values},matchIds);
+  assert.deepEqual(data.classes,[4,3,1,0,3]);
+  assert.deepEqual(data.legend.map(l=>l.count),[1,1,0,2,1]);
+  assert.equal(matchLegend({values:[-4,27]},matchIds).legend.length,4);
+  assert.throws(()=>matchLegend({values:[5]},matchIds),/unknown target/);
+  for(const bad of [[0,0],[1,2],[-4,0,27.5],Array.from({length:65},(_,i)=>i-5)])
+    assert.throws(()=>resultViews([],{...spec,matchIds:bad},output),/Invalid cluster/);
+});
 
 test('Density maps keep zero distinct, validate display limits and match the label column by name',()=>{
   const publish=values=>resultViews([],{kind:'clusterMap',method:'hdbscan30',field:'CL'},[

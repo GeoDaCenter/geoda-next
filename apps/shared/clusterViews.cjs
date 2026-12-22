@@ -12,7 +12,24 @@ const clusterColors=[
 const clusterSwatch=i=>clusterColors[i%clusterColors.length];
 // Density maps reserve label zero for noise.
 const densityMaps=['dbscan30','hdbscan30'];
-const clusterMapNames={kmeans:'KMeans Cluster Map',kmedians:'KMedians Cluster Map',
+// Match maps keep every target ID, including categories absent from the saved column.
+function validMatchIds(ids){
+  return Array.isArray(ids)&&ids.length>=2&&ids.length<=64&&ids.every(Number.isSafeInteger)&&new Set(ids).size===ids.length;
+}
+function matchLegend(data,ids){
+  const slots=new Map(ids.map((id,i)=>[id,i]));
+  const legend=ids.map((id,i)=>({label:String(id),color:clusterSwatch(i),count:0}));
+  legend.push({label:'Unmatched',color:'#ffffff',count:0});
+  const classes=data.values.map(v=>{
+    const slot=v==null?ids.length:slots.get(v);
+    if(slot===undefined)throw Error('The saved match field contains an unknown target ID.');
+    legend[slot].count++;
+    return slot;
+  });
+  if(!legend.at(-1).count)legend.pop();
+  return {...data,classes,legend,breaks:ids.slice(0,-1)};
+}
+const clusterMapNames={match22:'Cluster Match Map',kmeans:'KMeans Cluster Map',kmedians:'KMedians Cluster Map',
   pam:'KMedoids Cluster Map',spectral:'Spectral Clustering Map',ward:'Hierarchical Cluster Map',
   scmeans:'SC KMeans Cluster Map',schc:'Hierarchical Cluster Map',
   azp:'AZP Cluster Map',maxp:'Max-p Cluster Map',
@@ -108,4 +125,4 @@ function clusterPage(members,{category,offset=0,limit=100}){
   }
   return {total:keys.length,matches:matches.length,offset,rows:matches.slice(offset,offset+limit)};
 }
-module.exports={densityMaps,clusterMapNames,clusterMapKinds,clusterColors,clusterSwatch,partitions,clusterKinds,partitionDefaults,partitionOptions,partitionSpec,automaticPartition,clusterSummary,partitionSummary,clusterPage};
+module.exports={validMatchIds,matchLegend,densityMaps,clusterMapNames,clusterMapKinds,clusterColors,clusterSwatch,partitions,clusterKinds,partitionDefaults,partitionOptions,partitionSpec,automaticPartition,clusterSummary,partitionSummary,clusterPage};

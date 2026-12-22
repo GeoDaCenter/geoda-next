@@ -2,8 +2,9 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {usePlotText} from './locale.jsx';
 import {AnalysisFrame} from './WindowFrame.jsx';
 import {RegionFields,regionStyle,weightsChoices,cearaFields,cearaExample} from './Spatial21.jsx';
-import {clusterColors,clusterPages} from './ClusterPages.jsx';
-import {Regions,swatch} from './Advanced.jsx';
+import {clusterPages} from './ClusterPages.jsx';
+import {Regions} from './Advanced.jsx';
+import {clusterSwatch} from './clusterViews.cjs';
 import {column,indicators,indicatorSpec} from './indicatorViews.cjs';
 import {autoRestore} from './view-state.cjs';
 import {match63} from './validity63.mjs';
@@ -11,7 +12,7 @@ import {SaveMatch63} from './Validation63.jsx';
 
 const kind='match22';
 const mode=e=>e.shiftKey?'add':e.metaKey||e.ctrlKey?'toggle':'replace';
-const color=i=>i===0?'#ffffff':clusterColors[i-1]??swatch(i-1);
+const color=i=>i===0?'#ffffff':clusterSwatch(i-1);
 const css=regionStyle+`
 .region21 .match-grid{display:grid;grid-template-columns:minmax(110px,22%) minmax(0,1fr);gap:12px;align-items:start}
 .region21 .match-grid svg{max-height:calc(100vh - 200px);margin:0}
@@ -121,7 +122,7 @@ export function ClusterMatch({data,view,initialFit,record,epoch,onClose,run,sele
           <Regions mapStyle={{...o,categoryLabels:[t('Unmatched'),...r.target.ids]}} {...{data,onSelect,onPreview,onCancel,mode}} selected={new Set(selected)} fit
             values={match.masked} pointColors={match.masked.map(color)}/>
         </div>
-        <SaveMatch63 {...{data,run}} values={match.values}/>
+        <SaveMatch63 {...{data,run}} values={match.values} matchIds={r.target.ids}/>
         <details><summary>{t('Overlap table')}</summary>
           <p>ARI <b data-ari={r.comparison.ari}>{r.comparison.ari.toFixed(4)}</b> · NID {r.comparison.nid.toFixed(4)}</p>
           <div style={{overflow:'auto'}}><table><thead><tr><th>{title(a)} ↓</th>{r.target.ids.map(id=><th key={id}>{id}</th>)}</tr></thead>

@@ -241,7 +241,7 @@ export const workspaceTools=[
     {epoch,id,offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
   tool('cluster_tree','Return a fitted regional spanning tree or its cut forest as symmetric GWT text. By default use the displayed export setting. For unconstrained REDCAP set compareCuts to compare cut edges by row ID against SCHC or SKATER.',
     {epoch,id,completeTree:bool,compareCuts:bool},['epoch','id']),
-  tool('cluster_save','Save displayed labels (field, zero for noise). Set openMap for K Means, K Medians, K Medoids, Spectral, Hierarchical, DBSCAN, DBSCAN*, HDBSCAN, SC K Means, SCHC, SKATER, REDCAP, AZP or max-p with a label field to open a linked Unique Values map. Match maps save original target IDs with unmatched rows left blank. HDBSCAN accepts any combination of field, coreField, membershipField and outlierField. Use distinct new names. Returns a new epoch.',
+  tool('cluster_save','Save displayed labels (field, zero for noise). Set openMap for K Means, K Medians, K Medoids, Spectral, Hierarchical, DBSCAN, DBSCAN*, HDBSCAN, SC K Means, SCHC, SKATER, REDCAP, AZP or max-p with a label field to open a linked Unique Values map. Match maps also support openMap. They retain all target categories, save original target IDs and leave unmatched rows blank. HDBSCAN accepts any combination of field, coreField, membershipField and outlierField. Use distinct new names. Returns a new epoch.',
     {epoch,id,field:string(64),openMap:bool,coreField:string(64),membershipField:string(64),outlierField:string(64)},['epoch','id']),
   tool('pair_rows','Read distance scatter pairs in increasing distance order (omit bin) or unique keys in one correlogram bin (one-based). Distances, counts, autocorrelation and LOWESS are in summary.bins.',
     {epoch,id,bin:integer(1,200),offset:integer(0,1000000),limit:integer(1,100)},['epoch','id']),
@@ -1438,7 +1438,7 @@ export async function workspaceCommand(name,args,host){
   }
   if(['geoda_colocation_save','geoda_cartogram_save','geoda_view_save_categories'].includes(name)){
     const target=name==='geoda_cartogram_save'?'cartogram':name==='geoda_view_save_categories'?(['bubble','pcp'].includes(prior.kind)||prior.kind==='conditional'&&prior.options.facet==='map'?prior.kind:'mapView'):'colocation';
-    if(prior.kind!==target||!prior.ready||prior.options?.style==='themeless')
+    if(prior.kind!==target||!prior.ready||prior.options?.style==='themeless'||prior.options?.clusterSource==='match22')
       throw Error('Choose a configured '+target+' with categories');
     const field=args.field.trim();
     const {columns}=await query({});
@@ -1592,7 +1592,7 @@ export async function workspaceCommand(name,args,host){
     if(args.openMap&&prior.kind==='scmeans'&&prior.options.sourceClusters)
       throw Error('Show the contiguous result before opening its map.');
     const resultView=args.openMap?{kind:'clusterMap',method:prior.kind,field:fields[0].field,
-      ...(prior.kind==='ward'?{k:prior.options.k}:prior.kind==='dbscan30'?{star:prior.options.method==='star'}:{})}:undefined;
+      ...(prior.kind==='match22'?{matchIds:prior.summary.targetIds}:prior.kind==='ward'?{k:prior.options.k}:prior.kind==='dbscan30'?{star:prior.options.method==='star'}:{})}:undefined;
     const next=await host.edit(epoch,{keys:out.keys,fields},resultView);
     if(!next||next===epoch)throw Error('No table change confirmed');
     const saved={epoch:next,field:args.field?.trim(),fields:fields.map(f=>f.field),rows:initial.rows};

@@ -1,4 +1,5 @@
 {
+  "The saved match field contains an unknown target ID.": "匹配结果字段中存在未知的目标类别编号。",
   "AZP Cluster Map": "AZP 聚类图",
   "Max-p Cluster Map": "Max-p 聚类图",
   "Unique Values supports up to 64 categories. Save the field without a map.": "唯一值地图最多支持 64 个类别。请单独保存字段。",

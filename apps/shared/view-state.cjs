@@ -3,7 +3,7 @@
 const {classicOptions}=require('./classicRegression.cjs');
 const {checkedRegression}=require('./regression-view.cjs');
 const {methods:studies,analysisOptions:studyOptions,autoAnalysis}=require('./analysisViews.cjs');
-const {densityMaps,clusterSwatch,clusterMapKinds,partitions,partitionOptions,automaticPartition}=require('./clusterViews.cjs');
+const {validMatchIds,densityMaps,clusterSwatch,clusterMapKinds,partitions,partitionOptions,automaticPartition}=require('./clusterViews.cjs');
 const {placements}=require('./map-windows.cjs');
 const onlineThemes=require('./baseStyles.json');
 const baseSources=['none','earth','atlas','maplibre',...Object.keys(onlineThemes)];
@@ -257,6 +257,13 @@ function resultViews(snapshot,view,fields){
     const density=densityMaps.includes(view.method);
     const limit=['skater','redcap','azp','maxp'].includes(view.method)?64:20;
     const values=fields?.find(f=>f.field===view.field)?.values;
+    if(view.method==='match22'){
+      const ids=view.matchIds;
+      if(fields?.length!==1||!view.field||!validMatchIds(ids)||!Array.isArray(values)||
+          !values.some(v=>v!==null)||values.some(v=>v!==null&&!ids.includes(v)))throw Error('Invalid cluster match output');
+      return checkedViews([...snapshot,{kind:'mapView',fields:[view.field],
+        options:{style:'unique',clusterSource:view.method,matchIds:ids}}]);
+    }
     if(!clusterMapKinds.includes(view.method)||!view.field||fields?.length>(view.method==='hdbscan30'?6:1)||
         !Array.isArray(values)||!values.length||values.some(v=>!Number.isInteger(v)||(density?v<0:v<1||v>limit)))
       throw Error('Invalid cluster map output');
@@ -502,6 +509,10 @@ function viewState(kind,fields,options={},rect){
   }
   if(kind==='mapView'){
     if(options.style==='unique'&&clusterMapKinds.includes(options.clusterSource)){
+      if(options.clusterSource==='match22'){
+        if(!validMatchIds(options.matchIds))return null;
+        view.options.matchIds=options.matchIds.slice();
+      }
       view.options.clusterSource=options.clusterSource;
       if(options.clusterSource==='dbscan30'&&options.star===true)view.options.star=true;
     }

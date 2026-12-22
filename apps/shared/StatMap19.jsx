@@ -1,4 +1,4 @@
-import {clusterMapNames,densityMaps} from './clusterViews.cjs';
+import {clusterMapNames,densityMaps,matchLegend} from './clusterViews.cjs';
 import {useDark,displayMap} from './Appearance.jsx';
 import {LegendDock,useLegendClick} from './LegendDock.jsx';
 import {LegendOptions,legendLabel,ink} from './Map33.jsx';
@@ -70,8 +70,10 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   }
   const source=method==='unique'&&tools?.clusterSource;
   const noise=source&&densityMaps.includes(source)&&legend[0]?.label==='0';
+  const labelFor=i=>source==='match22'&&legend[i].label==='Unmatched'?t('Unmatched'):
+    noise&&i===0?t('Not Clustered'):legend[i].label;
   const count=source&&legend.filter((l,i)=>l.count&&l.label!=='No data'&&!(noise&&i===0)).length;
-  const clusterHeading=source?t(tools.star?'DBScan* Cluster Map':clusterMapNames[source])+
+  const clusterHeading=source==='match22'?t('Cluster Match Map')+' · '+title:source?t(tools.star?'DBScan* Cluster Map':clusterMapNames[source])+
     ' ('+count+' '+t(count===1?'cluster':'clusters')+') · '+title+' · '+t('Unique Values'):null;
   return <WindowFrame className="stat-panel" heading={clusterHeading??title+(method&&method!=='themeless'?' · '+(variableClasses.includes(method)?
     types73[method].replace(/5$/,String(style.breaks.length+1)):types73[method]||method.slice(7)):'')}
@@ -107,14 +109,14 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
         onKeyDown={e=>{if(e.key==='ContextMenu'||e.key==='F10'&&e.shiftKey)editLegend(e,i)}} {...(style.codes?moveCategory(drag,i,order,swap):{})}>
         {compare?<span style={{display:'block',width:14,height:14,borderRadius:3,background:fill(i)}}/>:
         <input type="color" aria-label={'Change color of '+legend[i].label}
-          value={fill(i).startsWith('#')?fill(i):'#647189'} style={{background:fill(i)}}
+          value={fill(i).startsWith('#')?fill(i):'#647189'} style={{background:fill(i),boxShadow:source==='match22'?'inset 0 0 0 1px #8495a880':undefined}}
           disabled={fixed(i)}
           onChange={e=>style.editCo?style.editCo(style.coOrder,legend.map((item,index)=>index===i?e.target.value:item.color)):
             paint({...colors,[i]:e.target.value})}/>}
         <button type="button" style={visual&&!n[i]?{background:'transparent',color:ink(visual.background)}:undefined} data-co-key={legend[i].key} data-bin={i} data-count={legend[i].count} data-active={n[i]}
-          title={noise&&i===0?t('Not Clustered'):legend[i].label} disabled={!legend[i].count}
+          title={labelFor(i)} disabled={!legend[i].count}
           onClick={e=>click.select(e,()=>links.onSelect(classes.flatMap((c,index)=>c===i?[index]:[]),e.shiftKey?'add':'replace'))}>
-          <span>{noise&&i===0?t('Not Clustered'):style.unique||style.editCo||style.method?.startsWith('custom:')||method==='unique'||method?.startsWith('custom:')?legend[i].label:
+          <span>{style.unique||style.editCo||style.method?.startsWith('custom:')||method==='unique'||method?.startsWith('custom:')?labelFor(i):
             legendLabel(legendTheme??{},legend[i].label,compact,visual)}</span><b>{n[i]?n[i]+'/':''}{legend[i].count}</b>
         </button>
         {!compare&&<><button disabled={!j} aria-label="Move category up" onClick={()=>swap(i,order[j-1])}>↑</button>
@@ -314,6 +316,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   });
   const opts=state.savedView?.options;
   const clusterSource=opts?.clusterSource&&sources[0]===state.savedView.fields[0]?opts.clusterSource:undefined;
+  const matchIds=clusterSource==='match22'?opts.matchIds:undefined;
   const star=clusterSource==='dbscan30'&&opts?.star===true;
   const [choosing,setChoosing]=useState(single&&state.facet?.method!=='themeless'&&!state.savedView?.fields.every(f=>columns.includes(f)));
   const [colors,paint]=useState(opts?.colors||{});
@@ -365,11 +368,11 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   const live=useRef(),queue=useRef(Promise.resolve());
   live.current={query,send,rev:state.rev};
   const backdrop=useWindowBase({single,outline,opts,state,queue,live});
-  const codes=useMemo(()=>single&&style!=='themeless'&&data?.settings===settings?
+  const codes=useMemo(()=>single&&!(matchIds&&style==='unique')&&style!=='themeless'&&data?.settings===settings?
     data.classes.map((c,i)=>data.values[i]==null?null:c+1):null,[data,settings]);
   useEffect(()=>{
     if((compare||single&&backdrop.ready)&&!choosing&&data?.settings===settings)record?.(x,{...backdrop.options,secondary,bars,descending,style,k,colors,showSettings,appearance,
-      ...(single?{legendWidth,legendPosition,legendOrder,clusterSource,star}:{}),
+      ...(single?{legendWidth,legendPosition,legendOrder,clusterSource,star,matchIds}:{}),
       sync:mapsAtTime[0].synced,syncSecond:mapsAtTime[1]?.synced,
       reference:mapsAtTime[0].reference,secondReference:mapsAtTime[1]?.reference},
       {background:backdrop.summary,outputs:codes&&meta.keys.length<=1000?{keys:meta.keys,values:codes}:undefined,maps:(single?[data]:[data.left,data.right]).map((p,i)=>({breaks:p.breaks,counts:p.legend.map(l=>l.count),
@@ -412,8 +415,8 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
       try{
         const next=await live.current.query(settings);
         if(match&&!next.matches.length)throw Error('No common categories. Choose other variables.');
-        if(!stale)display({...next,settings});
-      }catch(e){if(!stale)fail(e.message);}
+        if(!stale)display({...(matchIds&&style==='unique'?matchLegend(next,matchIds):next),settings});
+      }catch(e){if(!stale){fail(t(e.message));if(matchIds)toggleSettings(true)}}
     });
     return ()=>{stale=true;links.onCancel();};
   },[settings,choosing]);
