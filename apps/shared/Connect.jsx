@@ -35,7 +35,7 @@ export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, o
       // Desktop sends the file before destroying the source renderer. The
       // browser replaces this dialog with the local layer picker instead.
       if(window.geo?.drop||!/\.sqlite$/i.test(files[0].name))onClose();
-    }catch(problem){setTab('File');warning(problem.message)}
+    }catch(problem){setTab('File');warning(t(problem.message))}
   }
   const ref = useRef();
   const [filter, setFilter] = useState('');
@@ -129,6 +129,7 @@ export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, o
         {' '}{t('You can also open a ZIP containing a single Shapefile.')}</p>}
       {(!format||format==='project')&&<p>{t('Open a single GeoDa Next database (.gda) or an earlier .gdan snapshot.')}</p>}
       {onWeb&&(!format||format==='project')&&<Classic102 files={pair} onOpen={onWeb} onClose={onClose}/>}
+      {format==='mapinfo'&&<p>{t(window.geo?.drop?'Choose the .tab or .mif file. Keep its companion files in the same folder.':'Select .mif and .mid together, or .tab with its .dat, .map and .id files.')}</p>}
       {format==='sqlite'&&<p>{t('Choose a feature layer after opening the database.')}</p>}
       {format==='kml'&&<p>{t('Open standalone KML points or polygons in WGS 84. External links and line layers are unsupported.')}</p>}
       {format==='workbook'&&<p>{t('Read one worksheet from an Excel (.xls, .xlsx) or OpenDocument (.ods) file.')}</p>}

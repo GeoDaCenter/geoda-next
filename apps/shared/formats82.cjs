@@ -7,6 +7,7 @@ const formats=[
   ['sqlite','SQLite/SpatiaLite',['sqlite']],
   ['gml','Geography Markup Language',['gml']],
   ['kml','Keyhole Markup Language',['kml']],
+  ['mapinfo','MapInfo',['tab','mif','mid'],['dat','map','id','ind']],
   ['fgb','FlatGeobuf',['fgb']],
   ['csv','Delimited text',['csv','tsv']],
   ['dbf','dBASE table',['dbf']],

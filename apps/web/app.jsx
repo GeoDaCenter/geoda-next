@@ -8,6 +8,7 @@ import {readLisaMap} from '../shared/lisa-image.mjs';
 import {readTablePreview} from '../shared/DataTools.mjs';
 import {workspaceCommand} from '../shared/workspaceCommands.mjs';
 import {clampCenter,mapCommand,mapState,registerWebMaps} from '../shared/mapCommands.mjs';
+import mapInfo from '../shared/mapinfo208.cjs';
 import fileTypes from '../shared/formats82.cjs';
 import { arm, advance, inside, outline } from '../shared/rectangle.mjs';
 import { calculatorSpec } from '../shared/rates19.cjs';
@@ -143,7 +144,8 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
     opening.current = true;
     setLoading(true);
     try {
-      if (files.length === 1 && /\.(gpkg|fgb|gml|kml)$/i.test(files[0].name))
+      if(files.some(f=>mapInfo.match(f.name)))files=[await convertSpatial(mapInfo.group(files))];
+      else if (files.length === 1 && /\.(gpkg|fgb|gml|kml)$/i.test(files[0].name))
         files = [await convertSpatial(files[0])];
       let views=sampleViews;
       if(files.length===1&&/\.gda$/i.test(files[0].name)){

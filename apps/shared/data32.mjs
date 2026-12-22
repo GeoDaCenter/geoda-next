@@ -1,8 +1,10 @@
+import mapInfo from './mapinfo208.cjs';
 import {legacy,tabular} from './formats82.cjs';
 // A single logical dataset per drop. Desktop can discover sidecars next to
 // the supplied .shp. A browser receives only the files the user granted.
 export function datasetFiles(input,desktop=false){
   const files=Array.from(input);
+  if(files.some(f=>mapInfo.match(f.name)))return mapInfo.group(files,desktop);
   if(files.length===1&&/\.xls$/i.test(files[0].name)&&files[0].size<512)throw Error(legacy);
   if(files.length===1&&tabular.test(files[0].name))return files;
   const main=files.filter(f=>/\.(geojson|json|shp|zip|gpkg|sqlite|fgb|gml|kml|csv|tsv|gdan?)$/i.test(f.name));

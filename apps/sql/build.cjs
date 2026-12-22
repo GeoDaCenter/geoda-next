@@ -46,6 +46,12 @@ if (native) {
   extension(mac, 'nanoarrow', 'e64477ae3b286bdc31cd2b30f17c93ead73e5e7e7a3156754cbf82034ddf1cfd');
   extension(mac, 'spatial', '21a2d9de1bc82fde782b8b55822b5c5e94c487be8f239dff2f8241ffcc869f55');
 } else {
+  mkdirSync(out,{recursive:true});
+  const gdal=path.join(root,'node_modules/gdal3.js');
+  for(const file of ['gdal3.js','gdal3WebAssembly.wasm','gdal3WebAssembly.data'])
+    copyFileSync(path.join(gdal,'dist/package',file),path.join(out,file));
+  copyFileSync(path.join(gdal,'LICENSE'),path.join(out,'GDAL3-LICENSE.txt'));
+  copyFileSync(path.join(__dirname,'vector-worker.js'),path.join(out,'vector-worker.js'));
   extension(wasm, 'spatial', '04b776946da64a15a7b14501790c75093e38f876acc46b2922f0daeb6aaa1d60');
   for (const file of ['duckdb-browser-eh.worker.js', 'duckdb-eh.wasm'])
     copyFileSync(path.join(root, 'node_modules/@duckdb/duckdb-wasm/dist', file), path.join(out, file));

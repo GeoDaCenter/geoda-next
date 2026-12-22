@@ -12,6 +12,27 @@ function transfer(bytes) {
     : new Uint8Array(bytes);
 }
 
+// MapInfo sidecars require directory enumeration that the restricted
+// DuckDB-Wasm VFS cannot provide. Keep the SQL engine's permissions intact.
+async function readMapInfo(files,preserveCrs){
+  const map=require('../shared/mapinfo208.cjs');
+  const fallback=map.header(files);
+  const inputs=map.group(files).map(({name,bytes})=>new File([bytes],'input.'+map.suffix(name)));
+  const worker=new Worker(new URL('./sql/vector-worker.js',self.location.href));
+  let timer;
+  try{
+    return await new Promise((resolve,reject)=>{
+      timer=setTimeout(()=>reject(Error('MapInfo read timed out.')),90000);
+      worker.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data);
+      worker.onerror=e=>reject(Error(e.message||'MapInfo reader failed.'));
+      worker.postMessage({files:inputs,fallback,preserveCrs});
+    });
+  }finally{
+    clearTimeout(timer);
+    worker.terminate();
+  }
+}
+
 export async function createEngine() {
   const base = new URL('./sql/', self.location.href);
   const worker = new Worker(new URL('duckdb-browser-eh.worker.js', base));
@@ -34,7 +55,7 @@ export async function createEngine() {
     await run('LOAD spatial');
     for (const sql of settings(dir)) await run(sql);
     return engine({
-      readTable,
+      readTable,readMapInfo,
       run,
       close,
       sqlite:()=>initSqlite({locateFile:name=>new URL(name,base).href}),

@@ -1,4 +1,9 @@
 {
+  "Choose the .tab or .mif file. Keep its companion files in the same folder.": "选择 .tab 或 .mif 文件，并将配套文件保存在同一文件夹内。",
+  "Select .mif and .mid together, or .tab with its .dat, .map and .id files.": "同时选择 .mif 和 .mid，或者选择 .tab 及其配套的 .dat、.map 和 .id。",
+  "Choose one MapInfo dataset with matching filenames.": "请选择一套同名的 MapInfo 文件。",
+  "Include both .mif and .mid files.": "请同时选择 .mif 和 .mid 文件。",
+  "Include the .tab, .dat, .map and .id files.": "请同时选择 .tab、.dat、.map 和 .id 文件。",
   "Local spatial database": "本地空间数据库",
   "Layer names": "图层名称",
   "Please select the layer name to connect": "请选择要连接的图层",

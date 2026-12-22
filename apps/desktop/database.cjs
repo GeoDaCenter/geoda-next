@@ -79,6 +79,21 @@ module.exports = function database(send, state) {
     subscribe: enabled => send({op:'sqlsubscribe', enabled}),
   });
   async function convert(file) {
+    if(/\.(mif|mid|tab)$/i.test(file)){
+      const parts=await require('./recent101.cjs').companions(file);
+      const files=[];
+      let size=0;
+      for(const part of parts){
+        const handle=await fs.open(part,require('node:fs').constants.O_RDONLY|require('node:fs').constants.O_NOFOLLOW);
+        try{
+          const info=await handle.stat();
+          if(!info.isFile()||(size+=info.size)>64*1024*1024)throw Error('Choose spatial files up to 64 MiB in total.');
+          files.push({name:path.basename(part),bytes:await handle.readFile()});
+        }finally{await handle.close()}
+      }
+      const {geojson}=await readSpatial(start,files,{preserveCrs:true});
+      return stageOpen(file,geojson);
+    }
     const info = await fs.stat(file);
     if (!info.isFile() || info.size > 64*1024*1024) throw Error('Choose a spatial file up to 64 MiB.');
     const files=[{name:path.basename(file),bytes:await fs.readFile(file)}];

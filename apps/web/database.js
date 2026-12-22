@@ -1,3 +1,4 @@
+import {spatialFiles} from '../shared/DataTools.mjs';
 import {createSession, rpc, version, readSpatial} from '../shared/sql-client.cjs';
 
 function start() {
@@ -59,6 +60,10 @@ export async function packageFile(bytes,layer,kind='gpkg'){
   return new File([geojson],name+'.geojson',{type:'application/geo+json'});
 }
 export async function convertSpatial(file) {
+  if(Array.isArray(file)){
+    const {geojson}=await readSpatial(start,await spatialFiles(file),{preserveCrs:true});
+    return new File([geojson],file[0].name.replace(/\.[^.]+$/,'.geojson'),{type:'application/geo+json'});
+  }
   if (file.size > 64*1024*1024) throw Error('Choose a spatial file up to 64 MiB.');
   const bytes = new Uint8Array(await file.arrayBuffer());
   const {geojson} = await readSpatial(start, [{name:file.name,bytes}]);

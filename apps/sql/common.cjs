@@ -2,6 +2,13 @@ const {featureKey}=require('../shared/gml32.cjs');
 const LIMIT = 100000;
 const literal = (s) => "'" + s.replaceAll("'", "''") + "'";
 const ident = (s) => '"' + s.replaceAll('"', '""') + '"';
+function nativeProjection(crs){
+  if(!crs.startsWith('EPSG:'))return;
+  try{
+    require('../shared/export-crs17.cjs').parseCRS(crs);
+    return crs;
+  }catch{/* PROJ handles other sources in ST_Transform. */}
+}
 function table(s) {
   if (!/^[a-z][a-z0-9_]*$/i.test(s)) throw Error('Use a simple table name');
   return ident(s);
@@ -33,7 +40,7 @@ const settings = (dir) => [
 
 const {featureLayers}=require('./package45.cjs');
 // Each feature layer carries its own CRS. Never treat projected values as lon/lat.
-function engine({ readTable, run, query, stage, sqlite, loadIPC, close }) {
+function engine({ readTable, readMapInfo, run, query, stage, sqlite, loadIPC, close }) {
   async function materialize(name, src, ipc, crs, append = false) {
     const columns = (await query('DESCRIBE SELECT * FROM ' + src)).rows;
     const geom = columns.filter(([key, t]) => (ipc ? key === 'geometry' : t.startsWith('GEOMETRY')));
@@ -82,13 +89,21 @@ function engine({ readTable, run, query, stage, sqlite, loadIPC, close }) {
         return {columns:info.rows.map(([key])=>key), rows:count.rows[0][0]};
       });
     }
+    const mapInfo=require('../shared/mapinfo208.cjs');
+    const map=files.some(f=>mapInfo.match(f.name));
+    if(map&&readMapInfo){
+      const {geojson,crs}=await readMapInfo(files,false);
+      if(inspect)return {crs};
+      return importFile(name,[{name:'input.geojson',bytes:new TextEncoder().encode(geojson)}]);
+    }
+    const fallback=map?mapInfo.header(files):undefined;
     const inputs = [],
       seen = new Set();
     const stem = files[0]?.name.replace(/\.[^.]+$/, '').toLowerCase();
     for (const { name, bytes } of files) {
       const ext = name.split('.').pop().toLowerCase();
       if (
-        !/^(fgb|gpkg|sqlite|geojson|json|shp|shx|dbf|prj|cpg|kml|gml)$/.test(ext) ||
+        !/^(tab|dat|map|id|ind|mif|mid|fgb|gpkg|sqlite|geojson|json|shp|shx|dbf|prj|cpg|kml|gml)$/.test(ext) ||
         seen.has(ext) ||
         name.replace(/\.[^.]+$/, '').toLowerCase() !== stem
       )
@@ -107,8 +122,8 @@ function engine({ readTable, run, query, stage, sqlite, loadIPC, close }) {
       inputs.push({ name: 'input.' + ext, bytes });
       seen.add(ext);
     }
-    const main = inputs.filter((f) => !/\.(shx|dbf|prj|cpg)$/.test(f.name));
-    if (main.length !== 1 || (files.length > 1 && !seen.has('shp'))) throw Error('Select one vector file');
+    const main = inputs.filter((f) => !/\.(shx|dbf|prj|cpg|mid|dat|map|id|ind)$/.test(f.name));
+    if (main.length !== 1 || (files.length > 1 && !map && !seen.has('shp'))) throw Error('Select one vector file');
     return stage(inputs, async (dir) => {
       const path = literal(dir + main[0].name);
       if(inspect==='layers'||layer!==undefined||seen.has('sqlite')){
@@ -119,15 +134,31 @@ function engine({ readTable, run, query, stage, sqlite, loadIPC, close }) {
         if(!entry.crs)throw Error('Missing or unsupported layer CRS.');
         // Internal GeoJSON handed to Rust can carry native coordinates.
         // SQL overlays and general exports still need normalized WGS 84.
-        let nativeCrs;
-        if(preserveCrs&&entry.crs.startsWith('EPSG:')){
-          try{
-            require('../shared/export-crs17.cjs').parseCRS(entry.crs);
-            nativeCrs=entry.crs;
-          }catch{/* PROJ handles other sources in ST_Transform. */}
-        }
+        const nativeCrs=preserveCrs?nativeProjection(entry.crs):undefined;
         const info=await materialize(name,'ST_Read('+path+', layer := '+literal(entry.name)+')',false,nativeCrs?undefined:entry.crs);
         return {...info,crs:entry.crs,nativeCrs,source:entry.name};
+      }
+      if(map){
+        // A single GDAL open per virtual MapInfo path. In particular avoid
+        // binding ST_Read repeatedly for DESCRIBE and CREATE TABLE.
+        let crs=fallback;
+        if(!crs){
+          const field='layers[1].geometry_fields[1].crs';
+          const meta=await query('SELECT '+field+'.auth_name,'+field+'.auth_code,'+field+'.proj4 FROM ST_Read_Meta('+path+')');
+          const [authority,code,proj]=meta.rows[0]??[];
+          crs=authority&&code?String(authority+':'+code).toUpperCase():
+            proj?'EPSG:'+require('../shared/export-crs17.cjs').parseCRS(proj):null;
+        }
+        if(!crs||!nativeProjection(crs))throw Error('Missing or unsupported MapInfo CRS.');
+        if(inspect)return {crs};
+        const raw='__mapinfo_input';
+        const siblings=inputs.map(f=>literal(f.name)).join(',');
+        await run("CREATE TEMP TABLE "+raw+" AS SELECT * FROM ST_Read("+path+
+          ", allowed_drivers := ['MapInfo File'], sibling_files := ["+siblings+"])");
+        try{
+          const info=await materialize(name,raw,false,preserveCrs?undefined:crs);
+          return {...info,crs,nativeCrs:preserveCrs?crs:undefined};
+        }finally{await run('DROP TABLE '+raw)}
       }
       const field = 'layers[1].geometry_fields[1].crs';
       const meta = await query(
@@ -152,6 +183,8 @@ function engine({ readTable, run, query, stage, sqlite, loadIPC, close }) {
     },
     async readSpatial(files,{list=false,layer,tabular=false,sheet,preserveCrs=false}={}) {
       if(tabular)return readTable(files,sheet);
+      if(!list&&layer===undefined&&readMapInfo&&files.some(f=>require('../shared/mapinfo208.cjs').match(f.name)))
+        return readMapInfo(files,preserveCrs);
       if(!list&&layer===undefined&&files.length===1&&/\.kml$/i.test(files[0].name))
         return require('./kml205.cjs').kml(files[0].bytes);
       const name='__spatial_import';

@@ -639,7 +639,7 @@ async function importFile(file,add=false,source){
         panel('connect',{entry:{database:{bytes,name:path.basename(file),add}}});
     }finally{await handle.close()}
   }
-  else if (/\.(gpkg|fgb|gml|kml|zip)$/i.test(file)) await openSpatial(file,add,source);
+  else if (/\.(gpkg|fgb|gml|kml|tab|mif|mid|zip)$/i.test(file)) await openSpatial(file,add,source);
   else if(/\.gda$/i.test(file)){
     if(add)throw Error('Open projects separately.');
     if(loading||closing||pendingAnalysis||pendingEdit)throw Error('Wait for the active operation.');
