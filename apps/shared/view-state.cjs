@@ -88,7 +88,7 @@ function analysisOptions(kind,fields,o){
   if(Number.isFinite(o.opacity)&&o.opacity>=0&&o.opacity<=1)settings.opacity=o.opacity;
   return settings;
 }
-const relatedFields=['indicator','boundField','colorField','group','coreField','reference','secondReference','horizontalField','verticalField','compareField','compareSecond'];
+const relatedFields=['initialField','upperField','indicator','boundField','colorField','group','coreField','reference','secondReference','horizontalField','verticalField','compareField','compareSecond'];
 function viewFields(v){
   return [...new Set([...v.fields,...relatedFields.map(k=>v.options?.[k])].filter(Boolean))];
 }

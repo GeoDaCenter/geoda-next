@@ -60,9 +60,13 @@ export function optionsForRun(params) {
   );
 }
 
-export function Parameters({ kind, params, change, columns, search59 }) {
+export function Parameters({ kind, params, change, columns, search59, data }) {
   const t=usePlotText();
+  const weights=data?.hasWeights?{...choices.weights,active:'Active spatial weights'}:choices.weights;
+  const total=data&&params.boundField?data.columns[params.boundField].reduce((s,v)=>s+v,0):0;
   const disabled = (k) =>
+    (data && k==='minSize' && !!params.boundField) ||
+
     (k === 'iterations' && params.search === 'azp') ||
     (k === 'bound' && !params.boundField) ||
     (k === 'upperBound' && !params.upperField)
@@ -88,29 +92,29 @@ export function Parameters({ kind, params, change, columns, search59 }) {
       {seed&&<label><input type="checkbox" data-seed-check="" style={{width:'auto'}} checked={search59.seeded}
           onChange={e=>search59.change({seeded:e.target.checked})}/>{t('Use Specified Seed')}</label>}
       <label>
-        {k === 'minSize' && <span className="region-divider">Region constraints</span>}
+        {k === 'minSize' && <span className="region-divider">{t('Region constraints')}</span>}
         {k === 'k'
           ? kind === 'azp'
-            ? 'Number of Regions'
+            ? t('Number of Regions')
             : t('Number of Clusters')
-          : k==='starts' && kind==='maxp' ? 'Number of Iterations'
-          : k==='starts' && kind==='azp' ? 'ARiSeL Re-runs'
-          : k==='iterations' && params.search==='sa' ? 'Maxit'
+          : k==='starts' && kind==='maxp' ? t('Number of Iterations')
+          : k==='starts' && kind==='azp' ? t('ARiSeL Re-runs')
+          : k==='iterations' && params.search==='sa' ? t('Maxit')
           : k === 'iterations' && params.search === 'tabu'
-          ? 'ConvTabu'
+          ? t('ConvTabu')
           : kind==='spectral'&&k==='starts'?t('Initialization Re-runs')
           : kind==='spectral'&&k==='iterations'?t('Maximum Iterations')
           : seed ? t(kind==='tsne'?'Change Seed':'Random seed') : t(labels[k])}
         {['boundField', 'upperField', 'initialField'].includes(k) ? (
           <select {...binding}>
-            <option value="">None</option>
+            <option value="">{t('None')}</option>
             {columns.map((c) => (
               <option key={c}>{c}</option>
             ))}
           </select>
         ) : choices[k] ? (
           <select {...binding}>
-            {Object.entries(search59 && k==='search'?{azp:'AZP',tabu:'AZP-Tabu Search',sa:'AZP-Simulated Annealing'}:choices[k]).map(([key, name]) => (
+            {Object.entries(k==='weights'?weights:search59 && k==='search'?{azp:'AZP',tabu:'AZP-Tabu Search',sa:'AZP-Simulated Annealing'}:choices[k]).map(([key, name]) => (
               <option key={key} value={key}>
                 {t(name)}
               </option>
@@ -119,17 +123,20 @@ export function Parameters({ kind, params, change, columns, search59 }) {
         ) : (
           <input {...binding} required={!auto} type="number" step={seed?1:'any'} min={seed?0:undefined} max={seed?4294967295:undefined} placeholder={auto?'Auto · '+search59.auto:undefined} />
         )}
-        {auto && <span>Leave blank to use max(10, rows ÷ regions) rounded down.</span>}
-        {search59&&k==='initialField'&&<span>Choose a saved cluster indicator with labels from 1 to the number of regions.</span>}
+        {data&&k==='bound'&&total>0&&<span>{t('Percent of total')} · {(100*v/total).toFixed(2)}%
+          <input type="range" data-zone-percent="" min="0" max="100" step=".1" value={v*100/total}
+            onChange={e=>change('bound',Math.floor(total*+e.target.value/100))}/></span>}
+        {auto && <span>{t('Leave blank to use max(10, rows ÷ regions) rounded down.')}</span>}
+        {search59&&k==='initialField'&&<span>{t('Choose a saved cluster indicator with labels from 1 to the number of regions.')}</span>}
       </label>
       {seed&&params.search==='sa'&&<label>
         <input type="checkbox" data-serial-order="" style={{width:'auto'}} checked={!!search59.serial}
           onChange={e=>search59.change({serial:e.target.checked,...(e.target.checked?{trace:true}:{})})}/>
-        Use GeoDa serial search order
-        <span>Reproduce the Boost 1.90 candidate order and rounding. This can take longer on large data.</span>
+        {t('Use GeoDa serial search order')}
+        <span>{t('Reproduce the Boost 1.90 candidate order and rounding. This can take longer on large data.')}</span>
       </label>}
       {seed&&<label><input type="checkbox" data-search-trace="" style={{width:'auto'}} checked={search59.trace}
-        onChange={e=>search59.change({trace:e.target.checked})}/> Inspect search steps</label>}
+        onChange={e=>search59.change({trace:e.target.checked})}/> {t('Inspect search steps')}</label>}
       </React.Fragment>
     );
   });
@@ -192,19 +199,20 @@ export function Regions({ data, values, selected, onSelect, onPreview, onCancel,
 }
 
 export function RegionAudit({ result, params, selected, onSelect, mode }) {
+  const t=usePlotText();
   const { sizes, lowerSums, upperSums } = result.metrics;
   const cols = [
-    ['Members', sizes, Number(params.minSize), Number(params.maxSize) || Infinity],
+    [t('Members'), sizes, Number(params.minSize), Number(params.maxSize) || Infinity],
     ...(lowerSums ? [[params.boundField + ' sum', lowerSums, Number(params.bound), Infinity]] : []),
     ...(upperSums ? [[params.upperField + ' sum', upperSums, 0, Number(params.upperBound)]] : []),
   ];
   return (
     <details className="region-audit">
-      <summary>Check constraints · {sizes.length} regions</summary>
+      <summary>{t('Check constraints')} · {sizes.length} {t('regions')}</summary>
       <table>
         <thead>
           <tr>
-            <th>Region</th>
+            <th>{t('Region')}</th>
             {cols.map(([name, , lo, hi], i) => (
               <th key={i}>
                 {name}
@@ -235,7 +243,7 @@ export function RegionAudit({ result, params, selected, onSelect, mode }) {
                   return (
                     <td key={j} data-sum={v} data-pass={pass} title={String(v)}>
                       {Number(v.toPrecision(10)).toLocaleString('en-US', { maximumSignificantDigits: 10 })}
-                      {!pass && <strong> Out of bounds</strong>}
+                      {!pass && <strong> {t('Out of bounds')}</strong>}
                     </td>
                   );
                 })}

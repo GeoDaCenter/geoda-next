@@ -486,9 +486,10 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
   const zoning=kind==='azp'||kind==='maxp';
   const ceara=zoning&&cearaExample(data)&&columns.includes('pop');
   const azExample=zoning && data.name==='Arizona14' && ['ue90','PO90','INITIAL'].every(f=>columns.includes(f));
-  const [schc,setSchc]=useState(false);
+  const [schc,setSchc]=useState(saved?.initialSchc??false);
   const medoid=kind==='pam';
-  const classicMap=medoid||spectral;
+  const zoneMap=kind==='azp';
+  const classicMap=medoid||spectral||zoneMap;
   const clusterReport=React.useRef();
   const clusterOutput=useState('CL');
   const pamSample=kind==='pam' && sdohFields.every(c=>columns.includes(c));
@@ -558,7 +559,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
     analysisSpec(view).options:mdsDefaults);
   const initialSne={localFit:chapter,neighbors:6,ties:'first'};
   const [sne,setSne]=useState(tsne&&restored?restored.settings:initialSne);
-  const [searchSettings,updateSearch]=useState(()=>({seeded:(!tsne&&!classicMap)||!!saved||read128(globalThis).fixed,trace:ceara}));
+  const [searchSettings,updateSearch]=useState(()=>({seeded:zoning||(!tsne&&!classicMap)||!!saved||read128(globalThis).fixed,trace:saved?.searchTrace??ceara,serial:saved?.serialSa??false}));
   const [frameIndex,seekFrame]=useState(null);
   const pauseReplay=React.useRef();
   const frames=tsne?result?.frames:null;
@@ -587,6 +588,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
     function accept(fit){
       if(!live)return;
       if(tsne)openFrame(fit,saved.captureIteration);
+      if(zoneMap)fit={...fit,searchOptions:analysisSpec(view).options};
       show(saved.weightsName?{...fit,weightsName:saved.weightsName}:fit);
     }
     if(initialFit)accept(initialFit);
@@ -654,6 +656,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
       }
       const useSaved=localRate && weightsName;
       const azpOptions=kind==='azp'?prepareSearch59(options,data.keys.length,params,schc,searchSettings):null;
+      if(azpOptions&&!searchSettings.seeded)setParams(p=>({...p,seed:azpOptions.seed}));
       const answer = await run(useSaved ? {
         model:'weights22',options:{action:'transform',name:weightsName,
           params:{...options,op:kind,x:fields[0],y:fields[1]}}
@@ -695,17 +698,23 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
     }
     const x=centroids?[]:fields;
     const base=extra?optionsForRun(params):{};
-    const values=pca?{...pcaOptions,axes,reverse}:mds?{...mdsOptions,...plotStyle,axes,angles,colorField:categoryName,
+    const values=zoneMap?{...result.searchOptions,...plotStyle}:pca?{...pcaOptions,axes,reverse}:mds?{...mdsOptions,...plotStyle,axes,angles,colorField:categoryName,
       iterations:+mdsOptions.iterations,neighbors:+mdsOptions.neighbors,epsilon:+mdsOptions.epsilon}:
       tsne?{...base,...sne,...plotStyle,colorField:categoryName,captureIteration:frame.iteration}:kind==='pam'?{...base,...pam,...plotStyle,samples:+pam.samples,sampling:+pam.sampling}:
       spectral?{...base,...plotStyle,graphRow:graphSlot===''?0:+graphSlot+1,
         modeSolver:params.affinity==='gaussian'?'standard':modeChoice||'standard'}:{classification,scale:+params.scale,classes:+params.classes,weightsName,referenceRate};
     const recipe=analysisOptions(kind,x,values);
     if(!recipe){record(null,null);return}
-    const summary=kind==='pam'||spectral?clusterSummary(data.keys,result.values,result.metrics.sizes):
+    const summary=kind==='pam'||spectral||zoneMap?clusterSummary(data.keys,result.values,result.metrics.sizes):
       {n:data.keys.length,...(pca?{eigenvalues:result.pca.eigenvalues,proportion:result.pca.proportion,
         cumulative:result.pca.cumulative,kaiser:result.pca.kaiser,recommended:result.pca.recommended,reaches95:result.pca.reaches95,
         loadings:result.pca.loadings,squared:result.pca.squared}:{})};
+    if(zoneMap){
+      const {initialSS,withinSS,totalSS,betweenRatio,moves,components,lowerSums,upperSums}=result.metrics;
+      Object.assign(summary,{initialSS,withinSS,totalSS,betweenRatio,moves,components,lowerSums,upperSums,
+        centers:result.statistics.centers,seed:recipe.seed,chosen:result.searchTrace?.chosen,
+        steps:result.searchTrace?.total,regions:result.groups.length});
+    }
     if(spectral){
       const {within,eigenvalues,ncut,isolates}=result.metrics;
       const g=result.graphRow;
@@ -768,7 +777,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
                         <i className="akey" style={{ '--swatch': classicMap?clusterColor(i):swatch(i) }} />
                       )}
                     {result.map && <i className="akey" style={{'--swatch':result.map.legend[i].color}}/>}
-                    <span title={label}>{result.map?rateLabel(label):classicMap&&/^Cluster [0-9]+$/.test(label)?t('Cluster')+' '+(i+1):t(label)}</span> · {slots.length}
+                    <span title={label}>{result.map?rateLabel(label):zoneMap?t('Region')+' '+(i+1):classicMap&&/^Cluster [0-9]+$/.test(label)?t('Cluster')+' '+(i+1):t(label)}</span> · {slots.length}
                   </button>
                 ))}
               </div>
@@ -810,7 +819,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
         {isRate?<div className="rate-head"><h2>{kind==='risk'?'Excess Risk Map Variable Settings':
           (kind==='rate'?'Raw Rate':title)+' Smoothed Variable Settings'}</h2>
           <small>{data.name} · {data.keys.length.toLocaleString()} rows</small></div>:
-          spectral?<h2>{t('Spectral Clustering Settings')}</h2>:medoid?<h2>{t('K-Medoids Clustering Settings')}</h2>:tsne?<h2>{t('t-SNE Settings')}</h2>:embedding?<h2>{t(mds?'MDS Settings':'PCA Settings')}</h2>:<><small>{config.menu.toUpperCase()}　/　{config.id}</small><h2>{title}</h2></>}
+          zoneMap?<h2>{t('AZP Settings')}</h2>:spectral?<h2>{t('Spectral Clustering Settings')}</h2>:medoid?<h2>{t('K-Medoids Clustering Settings')}</h2>:tsne?<h2>{t('t-SNE Settings')}</h2>:embedding?<h2>{t(mds?'MDS Settings':'PCA Settings')}</h2>:<><small>{config.menu.toUpperCase()}　/　{config.id}</small><h2>{title}</h2></>}
         <fieldset disabled={busy}>
           {kind==='pam' && <PamSettings fixed={searchSettings.seeded} onFixed={seeded=>{clear();updateSearch({seeded})}} keys={data.keys} options={pam} n={data.keys.length} k={+params.k} change={o=>{clear();setPam(o)}}/>}
           {example&&<button type="button" data-study-example="" style={{marginBottom:10}} onClick={()=>{selectFields(example);resetPicker(n=>n+1)}}>
@@ -881,7 +890,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
                   ...searchSettings,auto:autoTabu59(data.keys.length,params.k),
                   change:setting=>{clear();updateSearch({...searchSettings,...setting})}
                 }:null}
-                columns={columns}
+                columns={columns} data={zoneMap?data:null}
                 kind={kind}
                 params={kind==='pam'&&pam.method==='classic'?Object.fromEntries(Object.entries(params).filter(([key])=>key!=='fastSwap')):kind==='pam'&&pam.method==='clarans'?Object.fromEntries(Object.entries(params).filter(([key])=>!['iterations','fastSwap'].includes(key))):params}
                 change={(k, v) => {
@@ -894,6 +903,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
                     ...(kind==='azp' && k==='initialField' && v?{starts:1}:{}),
                     ...(kind==='azp' && k==='starts' && +v>1?{initialField:''}:{}),
                     [k]: v,
+                    ...(zoneMap&&k==='boundField'&&v?{bound:Math.floor(data.columns[v].reduce((s,x)=>s+x,0)/10),minSize:1}:{}),
                     ...(k === 'boundField' && !v ? { bound: 0 } : {}),
                     ...(k === 'upperField' && !v ? { upperBound: 0 } : {}),
                   });
@@ -959,7 +969,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
             {isRate&&!result&&<button type="button" data-close="" onClick={onClose}>Cancel</button>}
           </div>
         </fieldset>
-        <p>{embedding ? t('Select 2–32 complete numeric variables. Save scores to the active table.') : config.note}</p>
+        <p>{embedding ? t('Select 2–32 complete numeric variables. Save scores to the active table.') : t(config.note)}</p>
       </form>
       <article ref={clusterReport} className={zoning?"zone-results":undefined}>
         <div className="astatus" style={result?{display:"none"}:undefined}>
@@ -979,7 +989,12 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
         )}
         {result && (
           <>
-            {zoning && <div className="region-overview">
+            {hasMap&&<div className="cluster-map-grid">
+              {groupButtons}
+              <Regions mapStyle={plotStyle} pointColors={result.values.map(v=>clusterColor(v-1))}
+                {...{data,selected:active,onSelect,onPreview,onCancel,mode,values:result.values,medoids:result.medoids}}/>
+            </div>}
+            {zoning&&!zoneMap && <div className="region-overview">
               <Regions {...{data,selected:active,onSelect,onPreview,onCancel,mode,values:result.values}} fit/>
               {groupButtons}
             </div>}
@@ -998,7 +1013,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
                 </div>
               ))}
             </dl>
-            {!hasMap&&!zoning && !embedding && !(isRate&&result.map) && groupButtons}
+            {!hasMap&&(!zoning||zoneMap) && !embedding && !(isRate&&result.map) && groupButtons}
             {['azp', 'maxp'].includes(kind) && (
               <RegionAudit {...{ result, params, mode, onSelect, selected: active }} />
             )}
@@ -1008,7 +1023,7 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
               {...{data,fields,params,run,result,azExample,onSelect,onPreview,onCancel,mode}}/>}
             {kind==='azp' && result.searchTrace && <Search59 {...{result,data,onSelect}}/>}
             {kind==='maxp' && result.growth && <Growth87 {...{result,onSelect}} selected={active}/>}
-            {zoning && result.statistics && <ZoningSummary {...{data,run,result,onSelect,kind}} selected={active}/>}
+            {zoning && result.statistics && <ZoningSummary output={zoneMap?clusterOutput:undefined} {...{data,run,result,onSelect,kind}} selected={active}/>}
             {spectral && result.statistics && <SpectralSummary output={clusterOutput} {...{data,run,result,onSelect,params}} selected={active}/>}
             {kind==='pam' && result.distances && <PamSummary output={clusterOutput} {...{data,run,result,onSelect,compute}} selected={active}/>}
             {result.medoids && (
@@ -1020,11 +1035,6 @@ function AnalysisPanel({ epoch, kind, view, initialFit, record, title, activeWei
                 probabilities.
               </p>
             )}
-            {hasMap&&<div className="cluster-map-grid">
-              {groupButtons}
-              <Regions mapStyle={plotStyle} pointColors={result.values.map(v=>clusterColor(v-1))}
-                {...{data,selected:active,onSelect,onPreview,onCancel,mode,values:result.values,medoids:result.medoids}}/>
-            </div>}
             {regions && !hasMap && !zoning && (
               <Regions
                 {...{ data, selected: active, onSelect, onPreview, onCancel, mode, values: result.values, medoids:result.medoids }}

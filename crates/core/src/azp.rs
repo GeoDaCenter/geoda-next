@@ -4,7 +4,7 @@
 use crate::spectral::{transform, Transform};
 use crate::{
     dataset::Dataset,
-    weights::{Contiguity, Weights},
+    weights::Weights,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -1025,7 +1025,16 @@ fn improve(
 }
 
 pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String> {
-    solve(ds, x, options, false)
+    run_with_weights(ds, x, options, None)
+}
+
+pub(crate) fn run_with_weights(
+    ds: &Dataset,
+    x: &[String],
+    options: &Value,
+    active: Option<&Weights>,
+) -> Result<Value, String> {
+    solve(ds, x, options, false, active)
 }
 
 pub fn maxp(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String> {
@@ -1034,7 +1043,7 @@ pub fn maxp(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String
             "Max-p determines the number of regions. Do not specify k or Initial Regions.".into(),
         );
     }
-    solve(ds, x, options, true)
+    solve(ds, x, options, true, None)
 }
 
 // Expose candidate moves from the actual initial partition, before labels
@@ -1075,7 +1084,13 @@ fn first_moves(
     )
 }
 
-fn solve(ds: &Dataset, x: &[String], options: &Value, variable: bool) -> Result<Value, String> {
+fn solve(
+    ds: &Dataset,
+    x: &[String],
+    options: &Value,
+    variable: bool,
+    active: Option<&Weights>,
+) -> Result<Value, String> {
     let mut o: Options = serde_json::from_value(options.clone())
         .map_err(|e| format!("Invalid AZP parameters: {e}"))?;
     if o.serial_sa && o.search != Search::Sa {
@@ -1115,12 +1130,7 @@ fn solve(ds: &Dataset, x: &[String], options: &Value, variable: bool) -> Result<
     {
         return Err(format!("Check seed, starts (1–{max_starts}), iterations, tabu length (1–1000), and cooling (0–1 exclusive)"));
     }
-    let kind = match o.weights.as_str() {
-        "queen" => Contiguity::Queen,
-        "rook" => Contiguity::Rook,
-        _ => return Err("Choose Queen or Rook".into()),
-    };
-    let graph = Weights::build(ds, kind)?.neighbors;
+    let graph = crate::cluster::spatial21::adjacency(ds, &o.weights, active)?;
     let data = transform(ds, x, &o.transform)?;
     let mut center = vec![0.0; x.len()];
     for row in &data {
@@ -1154,7 +1164,7 @@ fn solve(ds: &Dataset, x: &[String], options: &Value, variable: bool) -> Result<
         }
         let settings = json!({"method":"schc","linkage":"ward","weights":o.weights,"k":o.k,
             "transform":options.get("transform").cloned().unwrap_or_else(||json!("zscore"))});
-        let mut ward = crate::cluster::regional21::run(ds, x, &settings, None)?;
+        let mut ward = crate::cluster::regional21::run(ds, x, &settings, active)?;
         let labels: Vec<usize> =
             serde_json::from_value(ward["values"].take()).map_err(|e| e.to_string())?;
         work.seeds = labels
@@ -1299,6 +1309,20 @@ mod tests {
     use super::*;
     fn chicago() -> Dataset {
         Dataset::from_geojson(include_bytes!("../../../assets/demo/Chicago.geojson")).unwrap()
+    }
+
+    #[test]
+    fn active_graph_drives_both_initialization_and_search() {
+        let ds = chicago();
+        let fields = ["unemprt".to_owned()];
+        let mut w = Weights::build(&ds, crate::weights::Contiguity::Rook).unwrap();
+        let mut o = json!({"initialSchc":true,"weights":"rook","k":4});
+        let reference = run(&ds, &fields, &o).unwrap();
+        o["weights"] = json!("active");
+        assert!(run(&ds, &fields, &o).is_err());
+        assert_eq!(run_with_weights(&ds, &fields, &o, Some(&w)).unwrap(), reference);
+        w.neighbors.iter_mut().find(|row| !row.is_empty()).unwrap().pop();
+        assert!(run_with_weights(&ds, &fields, &o, Some(&w)).unwrap_err().contains("symmetric"));
     }
 
     #[test]

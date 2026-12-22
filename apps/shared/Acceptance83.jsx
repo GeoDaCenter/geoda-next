@@ -1,13 +1,15 @@
+import {usePlotText} from './locale.jsx';
 import React from 'react';
 
 // The serial solver tries to improve the incumbent first. Only proposals
 // that did not beat it consume a random draw.
 export function Acceptance83({steps,index,pick}){
+  const tr=usePlotText();
   const {audit,temperature}=steps[index];
   const {direct,accepted,tests}=audit;
   return <section data-serial-sa="" data-tests={tests} data-accepted={accepted} data-direct={direct}>
-    <strong>GeoDa serial search · Acceptance by temperature</strong>
-    <p>Teal shows the fraction of random tests accepted. Click a bar to inspect that temperature.</p>
+    <strong>{tr('GeoDa serial search · Acceptance by temperature')}</strong>
+    <p>{tr('Teal shows the fraction of random tests accepted. Click a bar to inspect that temperature.')}</p>
     <div style={{display:'flex',alignItems:'end',height:80,gap:2,borderBottom:'1px solid #7896af',overflowX:'auto'}}>
       {steps.map(({temperature:t,audit:a},j)=>{
         const rate=a.tests?a.accepted/a.tests:0;
@@ -20,8 +22,8 @@ export function Acceptance83({steps,index,pick}){
         </button>;
       })}
     </div>
-    <p>T = {temperature.toPrecision(5)} · {accepted} of {tests} random tests accepted{tests?' ('+(accepted*100/tests).toFixed(1)+'%)':''}.
-      {' '}{direct} moves matched or improved the best SS without a draw.</p>
-    <p>After each local search, the best partition is restored. Even when the initial SS matches, a different order of moves can change the final map.</p>
+    <p>T = {temperature.toPrecision(5)} · {accepted} / {tests} {tr('random tests accepted')}{tests?' ('+(accepted*100/tests).toFixed(1)+'%)':''}.
+      {' '}{direct} {tr('moves matched or improved the best SS without a draw.')}</p>
+    <p>{tr('After each local search, the best partition is restored. Even when the initial SS matches, a different order of moves can change the final map.')}</p>
   </section>;
 }

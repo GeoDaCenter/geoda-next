@@ -144,7 +144,7 @@ impl Spec {
                         "regional21" => crate::cluster::regional21::run(ds,&self.x,&self.options,active),
                         "spatial21" => crate::cluster::spatial21::run(ds,&self.x,&self.options,active),
                         "spectral" => crate::spectral::run(ds, &self.x, &self.options),
-                        "azp" => crate::azp::run(ds, &self.x, &self.options),
+                        "azp" => crate::azp::run_with_weights(ds, &self.x, &self.options, active),
                         _ => crate::lesson_cluster::run(ds, method, &self.x, &self.options),
                     }
                 }

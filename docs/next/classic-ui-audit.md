@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、选中键、视角、导出和重开|见第 16 项，渲染参数按新后端表示|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测 4 个轴、分类、刷选、导出和重开|见第 17 项，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、导出和重开|第 18 项，仍有网格上限和显示差异|
-|19|Clusters|操作，已核至 REDCAP|五种连接方法、下界、单地图切换、切边比较和 PNG/GWT|下一项 AZP|
+|19|Clusters|操作，已核至 AZP|AZP 搜索与初始化、活动权重、项目恢复与分类工具|下一项 max-p|
 |20|Moran Scatter Plot|实看，Space 下的 Moran 系列|从菜单选 Univariate Moran’s I|双变量、差分、EB 及无权重状态待核|
 |21|Spatial Correlogram|源码，相关图菜单|从菜单选 Distance Scatter Plot|Spatial Correlogram 本身的距离分组待核|
 |22|Cluster Maps|实看，局部空间统计入口|从菜单选 Univariate Local Moran’s I|结果图类型、显著性、置换、保存及右键项待核|
@@ -339,6 +339,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 旧版 Oaxaca 三列 Queen、5 区，默认 FullOrder-Ward，菜单依次为一阶单连接及全阶 Ward、平均、完全、单连接。切换 Complete，REDC5，Run 出 5 区地图，右键有保存分类、连通性、选择形状、背景、选择保存和图片。对照[教材 §10.4](https://lanselin.github.io/introbook_vol2/redcap.html) 首次切边表及 Ceará 摘要。
 - 两端共用设置、摘要、分步页和单图切换，MCP/WebMCP 可配置并用 geoda_cluster_tree 的 compareCuts 获取共同和独有切边 ID。比较中 PNG 使用当前显示方法，分类写入明确标注 REDCAP。沿用单窗口内页签、显式写表及 Ward 仅欧氏的计算限制，未完全复刻旧版弹窗。
 - runs/phase181 Electron Metal 中文、Chromium 英文通过。Ceará 12 区总平方和 1098，区内 589.912，比值 0.462740。Ward 与 SCHC 共 7 条切边，切换保持 13 个端点联选；一阶与 SKATER 共 11 条。右键 PNG 桌面宽 1860，网页文件名 SCHC.png。Arizona14 完全连接切边 5–10、8–11、1–10，减少量 9.82055、1.44152、0.95774，写回 14 行。
+
+### 19.15　AZP · 阶段 182
+
+- 实操旧版 Oaxaca 三列 Queen、5 区。AZP / Tabu / 模拟退火对应不同参数，模拟退火默认 0.85 / 1，改 0.8 / 5，勾选 ARiSeL 后构造次数 10，AZP5，Run 出 5 区图。右键有分类、连通性、选择形状、背景、选择保存、复制和图片。参照[教材 §11.2](https://lanselin.github.io/introbook_vol2/automatic-zoning-procedure-azp.html) 局部搜索和 ARiSeL 50 图。
+- 共享 Rust 支持活动对称权重，SCHC 初始化与搜索使用相同图。Desktop/Web 整合下界滑块、左侧图例、选择形状与导出，MCP/WebMCP 支持搜索方法、约束、初始解、统计与分类写回；DuckDB 项目恢复实际种子、参数与样式。沿用区内平方和目标及显式写表，未加入其他距离目标或独立结果窗口。
+- runs/phase182，活动 Rook 和内建 Rook 相等，不对称时拒绝；Native/Wasm 构建通过。两端 Ceará 固定种子 123456789，局部搜索 670.704092、Tabu 50/25 为 658.326264，SCHC 初始化后模拟退火 588.391490 → 549.596509。首区联选 95、恢复圈选和结果、写回 184 行。中文搜索轨迹及接受率另做渲染检查。局部搜索的固定基准与书中 689.208 有差异，未宣称逐区一致。
 
 ## 复核依据
 

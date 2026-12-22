@@ -4,10 +4,11 @@ const advanced=require('./advanced.json');
 const {modeOptions79}=require('./spectralOptions.cjs');
 const pam=require('./extensions.json').pam.options;
 const rateKinds=['rate','risk','eb','spatialrate','spatialeb'];
-const methods=['pca','mds','pam','tsne','spectral',...rateKinds];
+const methods=['azp','pca','mds','pam','tsne','spectral',...rateKinds];
 const themes=[...Object.keys(require('./category18.json')),'quantile'];
 const mdsDefaults={algorithm:'classic',distance:'euclidean',dimensions:2,transform:'z',power:false,neighbors:6,ties:'first',iterations:1000,epsilon:1e-6};
 const defaults={
+  azp:{...advanced.azp.options,iterations:1,seed:123456789,initialSchc:false,serialSa:false,searchTrace:false},
   pca:{solver:'SVD',transform:'z'},
   mds:{...mdsDefaults,localFit:false,inspectFit:false},
   pam:{...pam,method:'pam',centroid:0,distance:'manhattan',initialization:'lab',seed:123456789},
@@ -30,6 +31,11 @@ const enums={
   theta:number(0,1),learningRate:number(.000001,1e6),momentum:number(0,1),finalMomentum:number(0,1),
   switch:integer(0,10000),sigma:number(.000001,1e9),classes:integer(1,10),scale:number(.00000001,1e12)
 };
+const field=v=>typeof v==='string'&&v.length<=1024;
+const zoneChecks={k:integer(2,128),search:one('azp','sa','tabu'),weights:one('queen','rook','active'),
+  starts:integer(1,100),seed:integer(0,4294967295),iterations:integer(1,1000),tabu:integer(1,1000),
+  cooling:v=>Number.isFinite(v)&&v>0&&v<1,minSize:integer(1,100000),maxSize:integer(0,100000),
+  initialField:field,boundField:field,upperField:field,bound:number(0,Number.MAX_VALUE),upperBound:number(0,Number.MAX_VALUE)};
 function analysisOptions(kind,fields,options){
   const embedding=['pca','mds','tsne'].includes(kind);
   if(fields.length>128||new Set(fields).size!==fields.length||
@@ -37,10 +43,18 @@ function analysisOptions(kind,fields,options){
   const o={...defaults[kind]};
   for(const name of Object.keys(o)){
     const value=Object.hasOwn(options,name)?options[name]:o[name];
-    const check=['tsne','pam','spectral'].includes(kind)&&name==='seed'?integer(0,4294967295):name==='transform'?(kind==='pca'||kind==='mds'?one('z','center','raw','mad','adjust','range'):one('raw','zscore','mad','range','adjust','demean')):
+    const check=kind==='azp'&&zoneChecks[name]?zoneChecks[name]:['tsne','pam','spectral'].includes(kind)&&name==='seed'?integer(0,4294967295):name==='transform'?(kind==='pca'||kind==='mds'?one('z','center','raw','mad','adjust','range'):one('raw','zscore','mad','range','adjust','demean')):
       enums[name]??(v=>typeof v==='boolean');
     if(!check(value))return null;
     o[name]=value;
+  }
+  if(kind==='azp'){
+    if(fields.length>32||o.search==='tabu'&&o.iterations<2||o.serialSa&&o.search!=='sa'||
+      o.initialSchc&&(o.initialField||o.k>20)||o.starts>1&&(o.initialSchc||o.initialField)||
+      o.bound&&!o.boundField||o.upperBound&&!o.upperField||o.maxSize&&o.minSize>o.maxSize)return null;
+    if(['rectangle','circle','line'].includes(options.shape))o.shape=options.shape;
+    if(/^#[a-f0-9]{6}$/i.test(options.background))o.background=options.background;
+    return o;
   }
   if(kind==='mds'&&(o.dimensions>fields.length||o.algorithm==='classic'&&o.distance!=='euclidean'))return null;
   if(kind==='pam'){
@@ -112,6 +126,8 @@ function splitAnalysis(kind,o){
 }
 function analysisSpec({kind,fields:x,options:o}){
   const {params,settings}=splitAnalysis(kind,o);
+  if(kind==='azp')return {model:'cluster_tool',method:kind,x,options:{...params,statistics:true,
+    initialSchc:o.initialSchc,serialSa:o.serialSa,searchTrace:o.searchTrace}};
   if(rateKinds.includes(kind)){
     const {weightsName,referenceRate,...options}=o;
     if(weightsName)return {model:'weights22',options:{action:'transform',name:weightsName,params:{...options,op:kind,x:x[0],y:x[1]}}};
@@ -138,6 +154,7 @@ function analysisSpec({kind,fields:x,options:o}){
   return {model:'cluster_tool',method:kind,x,options};
 }
 function autoAnalysis(kind,options,n){
+  if(kind==='azp')return n>=3&&options.k<n&&options.minSize*options.k<=n;
   if(options.k>n||options.axes?.some(i=>i>=n))return false;
   if(kind==='mds'&&options.algorithm==='smacof'&&(n>512||n*(n-1)/2*options.iterations>200000000))return false;
   if(kind==='tsne')return options.iterations<=5000;

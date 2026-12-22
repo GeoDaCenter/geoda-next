@@ -60,7 +60,7 @@ impl Default for Settings {
     }
 }
 
-pub(super) fn adjacency(
+pub(crate) fn adjacency(
     ds: &Dataset,
     rule: &str,
     active: Option<&Weights>,

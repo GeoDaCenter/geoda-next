@@ -2,7 +2,7 @@
 // layer, then apply any user-defined legend ordering to the fresh result.
 const partitions=['kmeans','kmedians'];
 const {regionKinds}=require('./regionalViews.cjs');
-const clusterKinds=[...regionKinds,...partitions,'pam','spectral','ward','dbscan30','hdbscan30'];
+const clusterKinds=['azp',...regionKinds,...partitions,'pam','spectral','ward','dbscan30','hdbscan30'];
 const integer=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
 function partitionDefaults(chapter=false,median=false){
   return {components:chapter?4:0,transform:'zscore',init:median?'random':'kmeans++',

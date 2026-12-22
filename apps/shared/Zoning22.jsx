@@ -1,3 +1,4 @@
+import {usePlotText} from './locale.jsx';
 import React from 'react';
 import {SaveHierarchy} from './Hierarchy18.jsx';
 import {RegionTable} from './Spatial21.jsx';
@@ -24,31 +25,33 @@ export function populationPreset(percent,pop){
 const labels={greedy:'AZP',tabu:'Tabu',tabu50:'Tabu 50 / 25',sa:'SA',sa5:'SA · Maxit 5',
   anneal:'SA · 0.8',arisel10:'ARiSeL 10',arisel50:'ARiSeL 50',schc:'Start with SCHC'};
 export function ZoningSettings({kind,data,chapter,params,change,schc}){
+  const t=usePlotText();
   const variable=kind==='maxp';
   return <section>
     {!variable && <>
       <label><input type="checkbox" style={{width:'auto',marginRight:5}} data-arisel="" checked={+params.starts>1}
-        onChange={e=>change({starts:e.target.checked?10:1,initialField:''},false)}/> ARiSeL · multiple initial regions</label>
+        onChange={e=>change({starts:e.target.checked?10:1,initialField:''},false)}/> {t('ARiSeL · multiple initial regions')}</label>
       <label><input type="checkbox" style={{width:'auto',marginRight:5}} data-schc-start="" checked={schc}
-        onChange={e=>change({starts:1,initialField:''},e.target.checked)}/> Start with SCHC · Ward</label>
+        onChange={e=>change({starts:1,initialField:''},e.target.checked)}/> {t('Start with SCHC · Ward')}</label>
     </>}
-    {chapter && <details open>
-      <summary>Ceará · {variable?'Population thresholds':'Search options'}</summary>
+    {chapter && <details>
+      <summary>Ceará · {t(variable?'Population thresholds':'Search options')}</summary>
       <div style={{display:'flex',gap:4,flexWrap:'wrap',padding:'7px 0'}}>
         {variable?[10,5,3].map(p=><button type="button" key={p} data-zone={'max'+p}
           onClick={()=>change(populationPreset(p,data.columns.pop),false)}>{p}% of population</button>):
           Object.entries(zonePresets).map(([name,o])=><button type="button" key={name} data-zone={name}
-            onClick={()=>change({...o,initialField:''},name==='schc')}>{labels[name]}</button>)}
+            onClick={()=>change({...o,initialField:''},name==='schc')}>{t(labels[name])}</button>)}
       </div>
     </details>}
     {variable && +params.starts>100 && <p>Searching {params.starts} initial partitions. This can take longer than a default run.</p>}
   </section>
 }
-export function ZoningSummary({result:r,data,selected,onSelect,run,kind}){
+export function ZoningSummary({result:r,data,selected,onSelect,run,kind,output}){
+  const t=usePlotText();
   return <>
-    <SaveHierarchy {...{data,run}} result={{labels:r.values,model:kind}}/>
+    <SaveHierarchy {...{data,run,output}} result={{labels:r.values,model:kind}}/>
     <details>
-      <summary>Region centers and within SS</summary>
+      <summary>{t('Region centers and within SS')}</summary>
       <RegionTable result={r} {...{selected,onSelect}}/>
     </details>
   </>;
