@@ -1,5 +1,5 @@
 import {useDark,paper,darkPaper} from './Appearance.jsx';
-import {plotNumber} from './plot-number.mjs';
+import {plotNumber,histogramAxes} from './plot-number.mjs';
 import { arm, advance, inside } from './rectangle.mjs';
 import {schemes} from './colocation.cjs';
 import {matrixIntervals,matrixAxis} from './matrix19.mjs';
@@ -207,40 +207,47 @@ export function makeScene(ctx, W, H, opts) {
     const { bins, summary } = opts.distribution;
     const x = opts.axes ? 63 : 12, y = 23;
     const w = W - x - 24, h = H - y - (opts.axes ? textHistogram?72:49 : 13);
-    const peak = Math.max(1, ...bins.map(b => b.count));
+    const scale = opts.distribution.scale??histogramAxes(bins,opts.axisDigits??1,opts.axisFixed??false,opts.unique);
+    const peak = opts.axes?scale.maximum:Math.max(1,...bins.map(b=>b.count));
     const step = w / bins.length;
-    const axisText = v => opts.unique && Number.isInteger(v) ? String(v) : tickText(v);
-    const tickWidth = textHistogram?42:opts.unique ? Math.max(20,...bins.map(b=>axisText(b.lo).length*7+7)) : 57;
+    const tickWidth=textHistogram?42:Math.max(30,...scale.labels.map(s=>s.length*6.5+7));
     const stride = Math.max(1, Math.ceil(tickWidth / step));
     if (opts.axes) {
-      label(t('Frequency'), 5, 10, 'left', ink, 11, true);
-      const ticks = Math.min(4, peak);
-      for (let i = 0; i <= ticks; ++i) {
-        const tick = Math.round(i * peak / ticks), py = y + h * (1 - tick / peak);
-        line(x, py, x + w, py);
-        label(tick.toLocaleString('en-US'), x - 7, py, 'right');
+      ctx.save();
+      ctx.translate(11,y+h/2);
+      ctx.rotate(-Math.PI/2);
+      label(t('Frequency'),0,0,'center',ink,12,false,h);
+      ctx.restore();
+      line(x-7,y,x-7,y+h,ink);
+      line(x,y+h+3,x+w,y+h+3,ink);
+      for(const tick of scale.ticks){
+        const py=y+h*(1-tick/peak);
+        line(x-11,py,x-7,py,ink);
+        label(tick.toLocaleString('en-US'),x-14,py,'right',ink,11,false,30);
       }
       label(names[0], x + w / 2, H - 12, 'center', ink, 12, true, w);
     }
     bins.forEach(({ slots, count, lo, hi, label: name, color }, index) => {
       const left = x + index * step, mid = left + step / 2, height = h * count / peak;
-      if (opts.axes && !(index % stride)) {
+      if (opts.axes && !(index % stride) && (scale.labels.length===bins.length||!index||bins.length-index>=stride)) {
         if(textHistogram){
           const words=(name||t('(empty)')).split(/\s+/);
           const rows=words.length>3?[words.slice(0,2).join(' '),words.slice(2).join(' ')]:words;
           rows.forEach((word,j)=>label(word,mid,y+h+13+12*j,'center',muted,11,false,step*stride-3));
         }else{
           const centered = opts.unique || name;
-          const text = name || axisText(lo);
+          const text = scale.labels[index];
+          if(!centered)line(left,y+h+3,left,y+h+7,ink);
           label(text, centered ? mid : left, y + h + 14, 'center', muted, 11, false, stride * step - 2);
         }
       }
-      if (opts.axes && !name && !opts.unique && index === bins.length - 1 && !(bins.length % stride))
-        label(axisText(hi), x + w, y + h + 14, 'center', muted, 11, false, 46);
-      if (step >= 31) label(count, mid, y + h - height - 9, 'center', ink, 11, true, step - 2);
+      if(opts.axes&&scale.labels.length>bins.length&&index===bins.length-1){
+        line(x+w,y+h+3,x+w,y+h+7,ink);
+        label(scale.labels.at(-1),x+w,y+h+14,'center',muted,11,false,46);
+      }
       if (!count) return;
       bars.push({ index, slots, x: left, y: y + h - height, w: step - Math.min(1, step / 4), h: height,
-        preserveColor:opts.multicolor, color: color || opts.markColor, name: textHistogram?(name||t('(empty)')):name || (opts.unique ? String(lo) :
+        preserveColor:true, color: color || opts.markColor, name: textHistogram?(name||t('(empty)')):name || (opts.unique ? String(lo) :
           '[' + plotNumber(lo,opts.digits,opts.displayFixed) + ', ' + plotNumber(hi,opts.digits,opts.displayFixed) + (index === bins.length - 1 ? ']' : ')')) });
       for (const i of slots) visible.add(i);
     });

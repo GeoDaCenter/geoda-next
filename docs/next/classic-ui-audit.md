@@ -20,7 +20,7 @@
 |8|Cartogram|操作，Oaxaca 选大小和颜色，ChicagoCCA 切换边界、框选和反选|Ceará 184 个圆、自定义分类、追加迭代、写表、状态栏和 PNG。ChicagoCCA 验证圆周命中与 77 行写表|选择与边界详见 8.1，追加两万次及停止见 8.2，自然断点见 8.3，地理联动窗口见 8.4|
 |9|Map Movie|操作，独立 Animation 控制窗，先选一个变量|两端核对排序、播放、暂停、重置、阈值、选区与项目恢复，见 [Animation](#animation)|时间组和实际速度曲线见 9.1，播放边界与工具控制见 9.2|
 |10|Category Editor|操作，区分主菜单新建、图上新建和编辑已有方案|变量、标题、断点、改名、取消删除、预览写表及 Guerry 重开。时间组和断点精度见 10.1|旧版取消命名后会保留禁用的编辑器，Next 关闭新建流程。自动自然断点见 10.2，断点滑块见 10.3，单类方案见 10.4|
-|11|Histogram|实看，变量、组数、统计与自定义分类|选择变量，右键设置组数或创建分类|两端核对 7 组和 10 组，另存分类后频数不变。12 组配色与点选见 11.1，文本分组见 11.2|
+|11|Histogram|实看，变量、组数、统计与自定义分类|选择变量，右键设置组数或创建分类|两端核对 7 组和 10 组，另存分类后频数不变。12 组配色与点选见 11.1，文本分组见 11.2，轴与精度见 11.3|
 |12|Box Plot|实看，Hinge、精度、统计与配色|标题显示系数，统计在图下方|两端核对 15 与 5 个上侧离群点，精度独立。跨期视图见 12.1|
 |13|Scatter Plot|实看，双列选变量、数据、平滑与分组回归|换轴、标准化、LOWESS 参数窗口|两端核对回归、取消保留选区、换轴与标准化坐标，独立跨期刻度与滞后见 13.1|
 |14|Scatter Plot Matrix|操作，双击、箭头增删、上下移动、单变量提示及两项颜色|两端核对教材 12 个斜率、相关、平滑、导出、颜色与重开|见第 14 项和 14.1，保留取消回退|
@@ -1326,6 +1326,12 @@ visit359 在桌面中文和 Web 英文核验滑块数量、范围、高度、方
 旧版 ChicagoCCA 的 tot_pop 设 1 类，一根橙柱覆盖 77 条记录，范围 (-inf, inf)，无可编辑的断点，滑块禁用。Save Categories to Table 默认 Categories of tot_pop 和 CATEGORIES。参照[卷一图 4.17](https://lanselin.github.io/introbook_vol1/pics/pics04/04_24_catedit.png)的相同控件。
 
 Next 只对自定义方案放开单类，MCP/WebMCP geoda_custom_breaks 用空 breaks 和一个颜色，标准多类分级仍需至少两类。Rust custom_single_class_ignores_missing_cells 验证有效值为 1、缺失留空和直方图标签。visit360 双端通过 UI 创建、应用主图、写表、同方案直方图与 DuckDB .gda 重开，77 个值都是 1。证据 runs/phase360/one.png。旧 XML 读单色方案的分支未单独回放。
+
+### 11.3　直方图坐标轴、精度与单色高亮 · 阶段 361
+
+参照[卷一图 7.5](https://lanselin.github.io/introbook_vol1/pics/pics07/07_05_histogramstats.png)、旧版 ChicagoCCA und5 的右键 View、Color、Histogram Classification 和导出项。开启 Display Statistics，七组 14/27/14/13/2/5/2，频数轴 0 到 25 每 5 一格。两处 Set Display Precision 分别默认 3 和 1 位、均不强制补零，单选第五组保留粉色，另六组淡化。
+
+按 GenUtils::AxisScale 的量级取整频数，稀疏整数频数至少间隔 1，保留轴标题，移除柱顶数字和横穿柱子的网格线。单色和多色选择都保留原色。MCP/WebMCP 从 summary.axes 读 maximum、ticks、labels。visit361 双端验证默认刻度、选中 2 条、两个右键对话框独立控制 35.0 和 35.000、关闭轴和单色。另用教材峰值 212、126 核算刻度和小样本 4 条。见 runs/phase361/axes.png、singleColor.png。
 
 ## 复核依据
 

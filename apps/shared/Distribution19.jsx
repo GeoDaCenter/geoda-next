@@ -2,7 +2,7 @@ import {useDark,paper} from './Appearance.jsx';
 import {PlotDialog,PrecisionDialog,plotImage} from './PlotSettings.jsx';
 import {MapCategoryDialog} from './Category18.jsx';
 import {usePlotText} from './locale.jsx';
-import {plotNumber} from './plot-number.mjs';
+import {plotNumber,histogramAxes} from './plot-number.mjs';
 import {WindowFrame} from './WindowFrame.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {TimeBox20,useBoxSeries} from './TimeBox20.jsx';
@@ -217,8 +217,8 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
   const showStats=!text&&statistics;
   const [status, showStatus] = useState(saved.status??true), [axes, showAxes] = useState(saved.showAxes??true);
   const [digits, precision] = useState(saved.displayDigits??(histogram?3:4)), [axisDigits, axisPrecision] = useState(saved.axisDigits??(histogram?1:2));
-  const [displayFixed,setDisplayFixed]=useState(saved.displayFixed??true);
-  const [axisFixed,setAxisFixed]=useState(saved.axisFixed??histogram);
+  const [displayFixed,setDisplayFixed]=useState(saved.displayFixed??!histogram);
+  const [axisFixed,setAxisFixed]=useState(saved.axisFixed??false);
   const format=n=>plotNumber(n,digits,displayFixed);
   const [markColor, marks] = useState(saved.markColor??'#2c74b0'), [customPaper, fill] = useState(saved.background);
   const background=customPaper??paper(dark);
@@ -279,8 +279,9 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
     const r=response?.result;
     if(dynamic||!r||!histogram)return dynamic?null:r;
     const colors=histogramColors;
-    return {...r,bins:r.bins.map((b,i)=>({...b,color:b.color||(multicolor?colors[i%colors.length]:markColor)}))};
-  },[dynamic,response,histogram,multicolor,markColor]);
+    const scale=axes?histogramAxes(r.bins,axisDigits,axisFixed,response.request.options.method==='unique'):undefined;
+    return {...r,scale,bins:r.bins.map((b,i)=>({...b,color:b.color||(multicolor?colors[i%colors.length]:markColor)}))};
+  },[dynamic,response,histogram,multicolor,markColor,axes,axisDigits,axisFixed]);
   useEffect(()=>{
     if(!source||picking)return;
     const settings={displayFixed,axisFixed,hinge,sync,manual,fixed,count,showStats,status,showAxes:axes,displayDigits:digits,axisDigits,markColor,background:customPaper};
@@ -314,7 +315,7 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
       return;
     }
     const bins=result.bins.map(({slots,...bin},i)=>({...bin,category:i+1}));
-    const summary={...result.summary,bins};
+    const summary={...result.summary,bins,axes:result.scale};
     if(data.keys.length<=1000){
       // Use the exact Rust membership, including custom boundaries and gaps.
       const categories=Array(data.keys.length).fill(null);
