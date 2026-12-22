@@ -315,7 +315,7 @@ export const workspaceTools=[
     {epoch,field:string(),target:choice('integer','number','date','time','datetime','text','bool'),pattern:string(128),action:choice('preview','apply')},
     ['epoch','field','target','action']),
   tool('table_history','Undo or redo one table edit on the active layer.',{epoch,action:choice('undo','redo')},['epoch','action']),
-  tool('time_group','Add a named time group in period order. Existing groups keep their labels. Use replace=true to edit this group.',
+  tool('time_group','Add a named time group in period order. Existing groups keep their labels. Use replace=true with the entire reordered fields array to move variables between fixed periods. Supply one numeric field per period.',
     {epoch,name:string(128),fields:list(2,128),labels:list(2,128,string(128)),replace:bool},['epoch','name','fields','labels']),
   tool('time_period','Append a period with label and one new field per group in workspace order, remove an index (zero-based) retaining the original columns, rename all labels, or ungroup one name. At least two periods must remain.',
     {epoch,operation:choice('add','remove','rename','ungroup'),label:string(128),fields:list(1,128),index:integer(0,4095),labels:list(2,128,string(128)),name:string(128)},['epoch','operation']),

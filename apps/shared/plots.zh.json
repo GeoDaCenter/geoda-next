@@ -1,4 +1,8 @@
 {
+  "Empty period": "空白时期",
+  "Discard draft": "放弃草稿",
+  "Numeric": "数值型",
+  "Fill the empty periods before creating the group.": "请先补齐空白时期，再创建变量组。",
   "Display Heat Map": "显示热图",
   "Specify Bandwidth": "指定带宽",
   "Specify Core Distance": "指定核心距离",

@@ -78,30 +78,51 @@ function Editor({state,query,onSelect}){
   const used=new Set([...groups.filter(g=>g.name!==editing).flatMap(g=>g.fields),...draft]);
   const available=columns.filter(c=>!used.has(c) && c.toLowerCase().includes(filter.trim().toLowerCase()));
   const current=groups.find(g=>g.name===group);
-  const canGroup=!busy && draft.length>=2 && draft.length===labels.length && name.trim();
+  const count=draft.filter(Boolean).length;
+  const slots=labels.map((_,i)=>draft[i]||'');
+  const canGroup=!busy && count>=2 && count===labels.length && name.trim();
+  const changed=time&&JSON.stringify(labels)!==JSON.stringify(time.labels);
   function add(fields){
     const next=fields.filter(f=>available.includes(f));
     if(!next.length)return;
-    if(time && draft.length+next.length>time.labels.length){
+    if(time && count+next.length>labels.length){
       warn(t('Choose exactly one variable for each period.'));
       return;
     }
     warn('');
     if(!name)rename(suggestedGroup(next[0]));
-    const values=draft.concat(next);
-    if(!time)setLabels(values.map((_,i)=>labels[i]??'time '+i));
-    setDraft(values);select([]);mark(values.length-1);
+    // Prefer the selected slot if enough empty periods follow it.
+    const values=slots.slice(),periods=labels.slice();
+    let pos=values.slice(row).filter(f=>!f).length>=next.length?row:0;
+    for(const field of next){
+      while(values[pos])pos++;
+      if(pos===periods.length)periods.push(newLabel(periods));
+      values[pos++]=field;
+    }
+    setLabels(periods);setDraft(values);select([]);mark(pos-1);
+  }
+  function newLabel(periods){
+    let n=0;
+    while(periods.includes('time '+n))n++;
+    return 'time '+n;
   }
   function remove(){
-    if(!draft[row])return;
-    setDraft(draft.filter((_,i)=>i!==row));
-    if(!time)setLabels(labels.filter((_,i)=>i!==row));
-    mark(Math.max(0,row-1));
+    if(!slots[row])return;
+    setDraft(slots.map((v,i)=>i===row?'':v));
   }
   function move(d){
-    const next=[...draft];
-    [next[row+d],next[row]]=[next[row],next[row+d]];
-    setDraft(next);mark(row+d);
+    [slots[row+d],slots[row]]=[slots[row],slots[row+d]];
+    setDraft(slots);mark(row+d);
+  }
+  function discard(){
+    editGroup('');rename('');setDraft([]);mark(0);select([]);setLabels(time?.labels||[]);
+    warn('');setMenu(false);
+  }
+  function ungroup(){
+    const remaining=groups.filter(g=>g!==current);
+    return define(remaining,()=>{
+      pick('');rename(current.name);setDraft(current.fields.slice());setLabels(labels);mark(0);select([]);
+    });
   }
   function commitGroup(){
     const next={name:name.trim(),fields:draft};
@@ -131,7 +152,7 @@ function Editor({state,query,onSelect}){
       info(output.total+' '+t('rows exported')+(output.gal?' · '+t('Download the matching GAL using Save Weights.'):''));
     }catch(e){warn(e.message);}finally{wait(false);}
   }
-  const editingDefinition=busy||!!editing||!!draft.length||!!dialog;
+  const editingDefinition=busy||!!editing||!!count||!!dialog;
   const reset=()=>{prompt(null);select([]);mark(0);pick('');rename('');search('')};
   async function loadTime(input){
     const source=input.files[0];input.value='';
@@ -147,12 +168,25 @@ function Editor({state,query,onSelect}){
   }
   function period(operation){
     setMenu(false);warn('');info('');
-    let n=0;
-    while(labels.includes('time '+n))n++;
-    prompt({operation,index:row,label:'time '+n,fields:groups.map(()=>'')});
+    if(!time){
+      if(operation==='add'){
+        setLabels([...labels,newLabel(labels)]);mark(labels.length);
+      }else{
+        setLabels(labels.filter((_,i)=>i!==row));
+        setDraft(slots.filter((_,i)=>i!==row));mark(Math.max(0,row-1));
+      }
+      return;
+    }
+    prompt({operation,index:row,label:newLabel(labels),fields:groups.map(()=>'')});
   }
   const confirm=()=>dialog.operation==='load'?define(dialog.groups,reset,dialog.labels):
-    define(groups,reset,labels,dialog.operation==='remove'?{operation:'remove',index:dialog.index}:
+    define(groups,()=>{
+      prompt(null);select([]);info('');
+      if(dialog.operation==='remove'){
+        setDraft(count?slots.filter((_,i)=>i!==dialog.index):[]);
+        mark(Math.max(0,dialog.index-1));
+      }else mark(labels.length);
+    },labels,dialog.operation==='remove'?{operation:'remove',index:dialog.index}:
       {operation:'add',label:dialog.label.trim(),fields:dialog.fields});
   return <>
     <div className="t20-columns" inert={!!dialog}>
@@ -169,15 +203,15 @@ function Editor({state,query,onSelect}){
         <small>{available.length} {t('available')}</small>
       </section>
       <div>
-        <button aria-label={t('Include variables')} disabled={!left.length||busy} onClick={()=>add(left)}>&gt;</button>
+        <button aria-label={t('Include variables')} disabled={!left.length||busy||!!time&&count+left.length>labels.length} onClick={()=>add(left)}>&gt;</button>
         <button aria-label={t('Return variable')} disabled={!draft[row]||busy} onClick={remove}>&lt;</button>
       </div>
       <section>
         <details><summary>{t(editing?'Edit Group Details':'New Group Details')}</summary><p>{t('Group fields in chronological order. All groups share the same time labels.')}</p></details>
         <label>{t('Group name')}<input type="text" aria-label={t('Group name')} value={name} onChange={e=>rename(e.target.value)}/></label>
-        <small>{draft.length}{time?' / '+labels.length:''} {t('variables to include')}</small>
+        <small data-included={count}>{t('Numeric')} · {count} / {labels.length} {t('variables to include')}</small>
         <div className="t20-list" onContextMenu={e=>{
-          if(!time||editingDefinition)return;
+          if(busy||dialog||editing||changed)return;
           e.preventDefault();
           const slot=e.target.closest('[data-time-row]');
           if(slot)mark(+slot.dataset.timeRow);
@@ -185,29 +219,27 @@ function Editor({state,query,onSelect}){
         }} onKeyDown={e=>{if(e.key==='Escape')setMenu(false)}}>
           {menu&&<div role="menu" className="t20-period-menu">
             <button role="menuitem" id="time-add" onClick={()=>period('add')}>{t('Add Time')}</button>
-            <button role="menuitem" id="time-remove" disabled={labels.length<=2} onClick={()=>period('remove')}>{t('Remove Time')} · {labels[row]}</button>
+            <button role="menuitem" id="time-remove" disabled={labels.length<=(time?2:0)} onClick={()=>period('remove')}>{t('Remove Time')} · {labels[row]}</button>
           </div>}
           <table><thead><tr><th>{t('Time')}</th><th>{t('Name')}</th></tr></thead>
             <tbody>{labels.map((label,i)=><tr key={i} data-time-row={i} aria-selected={row===i} onClick={()=>{mark(i);setMenu(false)}}>
-              <td><input aria-label={'Time '+i} value={label}
+              <td><input aria-label={t('Time')+' '+i} onDoubleClick={e=>e.target.select()} value={label}
                 onChange={e=>setLabels(labels.map((v,j)=>i===j?e.target.value:v))}/></td>
-              <td><button disabled={!draft[i]} onClick={()=>mark(i)}>{draft[i]||'—'}</button></td>
+              <td><button data-slot={slots[i]} onClick={()=>mark(i)}>{slots[i]||t('Empty period')}</button></td>
             </tr>)}</tbody>
           </table>
         </div>
         <div className="t20-row">
-          <button disabled={busy||!row||!draft[row]} onClick={()=>move(-1)}>{t('Move Up')}</button>
-          <button disabled={busy||row>=draft.length-1} onClick={()=>move(1)}>{t('Move Down')}</button>
-          {time&&<button id="time-menu" aria-expanded={menu} disabled={editingDefinition} onClick={()=>setMenu(!menu)}>{t('Edit periods')}</button>}
-          {time && <button disabled={busy||JSON.stringify(labels)===JSON.stringify(time.labels)} onClick={()=>define(groups,()=>{})}>{t('Update Labels')}</button>}
+          <button id="time-up" disabled={busy||!row} onClick={()=>move(-1)}>{t('Move Up')}</button>
+          <button id="time-down" disabled={busy||row>=labels.length-1} onClick={()=>move(1)}>{t('Move Down')}</button>
+          {!editing&&<button id="time-menu" aria-expanded={menu} disabled={busy||!!dialog||!!changed} onClick={()=>setMenu(!menu)}>{t('Edit periods')}</button>}
+          {!editing&&(draft.length>0||!time&&labels.length>0)&&<button id="time-discard" disabled={busy} onClick={discard}>{t('Discard draft')}</button>}
+          {time && <button disabled={busy||!changed} onClick={()=>define(groups,()=>{})}>{t('Update Labels')}</button>}
         </div>
       </section>
       <div>
-        <button aria-label={t(editing?'Update group':'Create group')} className="primary" disabled={!canGroup} onClick={commitGroup}>&gt;</button>
-        <button aria-label={t('Ungroup variable')} disabled={!current||busy||!!editing} onClick={()=>define(
-          groups.filter(g=>g!==current),()=>{
-            pick('');setDraft([]);rename('');mark(0);
-          })}>&lt;</button>
+        <button id="time-create" title={count<labels.length?t('Fill the empty periods before creating the group.'):undefined} aria-label={t(editing?'Update group':'Create group')} className="primary" disabled={!canGroup} onClick={commitGroup}>&gt;</button>
+        <button id="time-ungroup" aria-label={t('Ungroup variable')} disabled={!current||busy||!!editing||!!count||!!changed} onClick={ungroup}>&lt;</button>
       </div>
       <section>
         <details><summary>{t('Grouped Variables')}</summary><p>{t('Choose the left arrow to ungroup. This preserves all source fields.')}</p></details>
@@ -219,8 +251,8 @@ function Editor({state,query,onSelect}){
         </select>
         {editing?<div className="t20-row">
           <button disabled={!canGroup} onClick={commitGroup}>{t('Apply changes')}</button>
-          <button disabled={busy} onClick={()=>{editGroup('');rename('');setDraft([]);mark(0);select([]);setLabels(time.labels)}}>{t('Cancel')}</button>
-        </div>:<button disabled={!current||busy||!!draft.length} onClick={()=>{
+          <button disabled={busy} onClick={discard}>{t('Cancel')}</button>
+        </div>:<button disabled={!current||busy||!!count} onClick={()=>{
           editGroup(current.name);rename(current.name);setDraft(current.fields.slice());select([]);mark(0);
         }}>{t('Edit group…')}</button>}
         {current && <div className="t20-list">
