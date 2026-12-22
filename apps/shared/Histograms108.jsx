@@ -59,7 +59,7 @@ function Difference({pair,selected,onSelect}){
 
 // Compute the second histogram on demand, sharing only the selection.
 // Previewing a second rule must not change the project's active weights.
-export function Histograms108({Chart,query,canPreview,standalone,result,selected,onSelect,onPreview,onCancel,stats,show,axes,barColor,intervals,context}){
+export function Histograms108({Chart,query,canPreview,standalone,result,selected,onSelect,onPreview,onCancel,stats,show,axes,barColor,intervals,context,paper}){
   const t=usePlotText();
   const [compare,set]=useState(null);
   const {entry}=result;
@@ -86,12 +86,13 @@ export function Histograms108({Chart,query,canPreview,standalone,result,selected
     </div>}
     {paired&&compare.error&&<div role="alert">{compare.error}</div>}
     <div style={{flex:1,display:'grid',gap:10,minHeight:'fit-content',
+      ...(standalone&&{display:'flex',minHeight:0}),
       gridTemplateColumns:'repeat(auto-fit,minmax(min(248px,100%),1fr))'}}>
       {graphs.map(graph=><div key={graph.entry.kind} data-chart108={graph.entry.kind}
-        style={{display:'flex',flexDirection:'column',minWidth:0,marginBottom:3,gap:4}}>
+        style={{display:'flex',flexDirection:'column',minWidth:0,marginBottom:3,gap:4,...(standalone&&{flex:1,minHeight:0})}}>
         {other&&<b>{label(graph.entry.kind)} · {t(graph===result?'current':'comparison')}</b>}
-        <Chart {...{query,stats,selected,onSelect,onPreview,onCancel,axes,barColor,intervals,context}} result={graph}/>
-        {stats&&<Stats result={graph} onSelect={onSelect}/>}
+        <Chart {...{query,stats,selected,onSelect,onPreview,onCancel,axes,barColor,intervals,context,paper}} result={graph}/>
+        {stats&&!standalone&&<Stats result={graph} onSelect={onSelect}/>}
       </div>)}
     </div>
     {other&&<Difference pair={graphs} {...{selected,onSelect}}/>}

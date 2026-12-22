@@ -4,6 +4,7 @@ import {kernelNames,bandwidthNames} from './kernel22.mjs';
 import {WindowFrame} from './WindowFrame.jsx';
 import {ConnectivityMenu} from './LisaConnectivity.jsx';
 import {connectivityDisplay} from './view-state.cjs';
+import {useDegreeImage} from './DegreeImage.jsx';
 import {Connectivity22} from './Connectivity22.jsx';
 import {Distance22} from './Distance22.jsx';
 import {Advanced22} from './Advanced22.jsx';
@@ -120,6 +121,8 @@ export function Weights22({epoch,owner,allowTiles,view:savedView,record,data,nam
     ...prev,...patch,...(patch.showGraph===false&&{hideMap:false})
   }))};
   const [stats,showStats]=useState(settings?.statistics??false);
+  const [status,showStatus]=useState(settings?.status??true);
+  const [background,paint]=useState(settings?.background??'#ffffff');
   const [axes,showAxes]=useState(settings?.axes??true);
   const [barColor,setColor]=useState(settings?.barColor);
   const [choosing,choose]=useState(false);
@@ -264,11 +267,13 @@ export function Weights22({epoch,owner,allowTiles,view:savedView,record,data,nam
   const count=(save?.matrix||result?.matrix)?.neighbors.map(row=>row.length);
   useEffect(()=>{
     if(display&&!navigation)return;
-    if(result&&active&&text===active&&!preview)record?.([],{connectivity:view,statistics:stats,axes,barColor,intervals,...(pinned&&{weightsName:pinned}),...(display&&{display,...navigation,legendWidth,legendPosition:position??undefined})},
+    if(result&&active&&text===active&&!preview)record?.([],{connectivity:view,statistics:stats,axes,barColor,...(pinned&&view==='histogram'&&{status,background}),intervals,...(pinned&&{weightsName:pinned}),...(display&&{display,...navigation,legendWidth,legendPosition:position??undefined})},
       {matrix:active,islands:result.entry.summary.islands,links:result.entry.summary.links});
     else if(!active||preview)record?.(null,null);
-  },[view,stats,axes,intervals,barColor,active,result,preview,display,navigation,legendWidth,position]);
+  },[view,stats,axes,intervals,barColor,active,result,preview,display,navigation,legendWidth,position,status,background]);
   const graph=target||result;
+  const image=useDegreeImage(epoch,setError);
+  const degrees=pinned&&view==='histogram';
   const isolates=graph?.matrix.neighbors.flatMap((row,i)=>row.some(j=>j!==i)?[]:[i])??[];
   const connectivity=<>
     {Object.entries(views).map(([v,label])=><button data-connectivity={v} aria-pressed={v===view} key={v}
@@ -280,7 +285,7 @@ export function Weights22({epoch,owner,allowTiles,view:savedView,record,data,nam
       {t(id==='histogram'?label:'Connectivity '+label)}…</button>)}
   </div>;
   return <WindowFrame className="wm22" data-standalone={pinned?view:undefined} pageLabel={t} data-active={active||''} data-weights={text||''} data-preview={preview}
-    heading={pinned?t('Connectivity '+views[view])+' · '+pinned:t('Weights Manager')+' · '+data.name} count={selected.length} onClose={onClose} locked={busy||choosing||!!warning||!!file||!!removing}
+    heading={pinned?t('Connectivity '+views[view])+' · '+pinned:t('Weights Manager')+' · '+data.name} count={selected.length} onClose={onClose} locked={busy||!!image.dialog||choosing||!!warning||!!file||!!removing}
     onContextMenuCapture={()=>context(null)} onKeyDownCapture={e=>{if(e.key==='F10'||e.key==='ContextMenu')context(null)}}
     onClickCapture={e=>{if(e.target.closest('[data-lisa-trigger]'))context(null)}}
     shortcuts={!pinned&&<>
@@ -296,7 +301,9 @@ export function Weights22({epoch,owner,allowTiles,view:savedView,record,data,nam
         <button disabled={!selected.length} onClick={()=>onSelect([],'replace')}>{t('Clear Selection')}</button>
         <hr/>
       </>}
+      {degrees&&<label><input type="checkbox" data-degree-status="" checked={status} onChange={e=>showStatus(e.target.checked)}/>{t('Show Status Bar')}</label>}
       <button data-connectivity-selection="" onClick={()=>job(()=>submit({model:'plot_selection'}))}>{t('Save Selection')}…</button>
+      {degrees&&image.actions}
       {!pinned&&<><button id="weights32-view" disabled={busy||!active||text!==active||preview} onClick={viewFile}>{t('View File…')}</button>
       <button disabled={!active||busy} id="weights22-download" onClick={download}>{t('Save As…')}</button>
       <button disabled={!active||busy||creating} onClick={()=>requestRemoval()}>{t('Remove')}</button></>}
@@ -310,6 +317,7 @@ export function Weights22({epoch,owner,allowTiles,view:savedView,record,data,nam
         </>}
       </>,
       Color:result&&view==='histogram'&&<>
+        {degrees&&<label>{t('Background Color')}<input data-degree-background="" type="color" value={background} onChange={e=>paint(e.target.value)}/></label>}
         <label>{t('Bar Color')}<input type="color" value={barColor||'#287390'} onChange={e=>setColor(e.target.value)}/></label>
         <button disabled={!barColor} onClick={()=>setColor(undefined)}>{t('Restore category colors')}</button>
       </>
@@ -317,6 +325,7 @@ export function Weights22({epoch,owner,allowTiles,view:savedView,record,data,nam
     <style>{style}</style>
     <input ref={input} hidden type="file" accept=".gal,.gwt,.kwt" onChange={e=>{load(e.target.files[0]);e.target.value=''}}/>
     {error&&<div role="alert">{t(error)}</div>}
+    {degrees&&image.dialog}
     {choosing&&graph&&<IntervalDialog intervals={intervals} entry={graph.entry} apply={setIntervals} close={()=>choose(false)}/>}
     {removing&&<RemoveWeights plan={removing} cancel={()=>remove('')} confirm={()=>{
       remove('');
@@ -431,6 +440,7 @@ export function Weights22({epoch,owner,allowTiles,view:savedView,record,data,nam
           <Isolates {...{result,onSelect}}/></>}
           {view==='graph'&&result.entry.kind==='distance'&&<Components120 key={text} {...{result,selected,onSelect}}/>}
           <Connectivity22 key={text+view} {...{view,data,result,selected,onSelect,onPreview,onCancel,stats,show:showStats,axes,barColor,intervals,context}}
+            paper={degrees?{epoch,owner,chart:image.chart,background,status}:null}
             navigation={{settings,allowTiles,epoch,owner,run:submit,warn:setError,onNavigation}} legend={legend}
             query={query} display={display} canPreview={!point&&!pinned} standalone={!!pinned} save={graph=>setSave(graph||true)}/>
           {!pinned&&<div className="wm-row">
@@ -483,6 +493,9 @@ const style=`
 .wm22[data-standalone]{gap:4px;padding:5px}
 .wm22 [data-open-connectivity] button{flex:1 1 100px}
 .wm22 .wm-body{display:grid;grid-template-columns:minmax(288px,36%) 1fr;gap:12px;min-height:325px;flex:1}
+.wm22[data-standalone=histogram] .wm-chart{height:0;min-height:145px}
+.wm22[data-standalone=histogram] :is(.wm-bin-stats,.wm-status){flex:none}
+.wm22[data-standalone=histogram] .wm-bin-stats{line-height:1.2}
 .wm-bin-stats{max-width:100%;overflow:auto;font-size:12px;font-variant-numeric:tabular-nums}
 .wm-bin-stats table{width:100%;white-space:nowrap;border-collapse:collapse;color:inherit;font:inherit}
 .wm-bin-stats th{text-align:left}.wm-bin-stats td{text-align:right;padding:1px 5px}

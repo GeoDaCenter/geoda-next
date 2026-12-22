@@ -466,7 +466,11 @@ function viewState(kind,fields,options={},rect){
       !Number.isInteger(intervals)||intervals<0||intervals>120)return null;
     const display=weightsName&&connectivity!=='histogram'?connectivityDisplay(connectivity,options.display):undefined;
     if(display===null||options.display!==undefined&&!display)return null;
-    view.options={connectivity,axes,statistics,intervals,...(barColor&&{barColor}),...(weightsName&&{weightsName}),...(display&&{display})};
+    const paper=weightsName&&connectivity==='histogram';
+    if(options.status!=null&&(!paper||typeof options.status!=='boolean')||
+       options.background!=null&&(!paper||typeof options.background!=='string'||!/^#[0-9a-f]{6}$/i.test(options.background)))return null;
+    view.options={connectivity,axes,statistics,intervals,
+      ...(paper&&{status:options.status??true,background:options.background??'#ffffff'}),...(barColor&&{barColor}),...(weightsName&&{weightsName}),...(display&&{display})};
   }
   if(pairKinds.includes(kind))view.options=pairOptions(kind,fields,options);
   if(moranKinds.includes(kind))view.options=moranOptions(kind,fields,options);

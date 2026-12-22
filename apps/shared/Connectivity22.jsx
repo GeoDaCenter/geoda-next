@@ -1,5 +1,7 @@
 import {usePlotText} from './locale.jsx';
 import React,{useMemo,useState,useEffect,useRef} from 'react';
+import {ink} from './Map33.jsx';
+import {useHistogramExport} from './DegreeImage.jsx';
 import {MapViewport} from './MapViewport.jsx';
 import {LegendDock} from './LegendDock.jsx';
 import {widths} from './LisaConnectivity.jsx';
@@ -45,7 +47,7 @@ function Histogram(props){
   return <HistogramPlot {...props} summary={data.summary}/>;
 }
 
-function BinStats({summary}){
+function BinStats({summary,entry}){
   const t=usePlotText();
   const measures=[
     ['From',b=>tick(b.from)],['To',b=>tick(b.to)],['#obs',b=>b.count],
@@ -57,20 +59,27 @@ function BinStats({summary}){
         {summary.bins.map(b=><td key={b.from}>{format(b)}</td>)}
       </tr>)}
     </tbody></table>
+    {entry&&<div>{t('Min')} {entry.min} · {t('Max')} {entry.max} · {t('Median')} {tick(entry.median)} · {t('#obs')} {entry.n}</div>}
     <div>{t('Mean')} {summary.mean.toFixed(5)} · {t('Sample standard deviation')} {summary.sampleSd.toFixed(5)}</div>
   </div>;
 }
 
-function HistogramPlot({result,summary,selected,onSelect,onPreview,onCancel,axes,barColor,context,stats}){
+function HistogramPlot({paper,result,summary,selected,onSelect,onPreview,onCancel,axes,barColor,context,stats}){
   const t=usePlotText();
   const bars=useMemo(()=>histogram(result.matrix.neighbors,summary.bins),[result,summary]);
   const peak=Math.max(...summary.bins.map(b=>b.count));
   const stride=Math.max(1,Math.ceil(peak/5));
   const active=new Set(selected);
+  const [hover,point]=useState(null);
+  const bin=summary.bins[hover];
+  const color=paper&&ink(paper.background);
+  useHistogramExport(paper?.chart,paper?.epoch,paper?.owner,!!paper);
   const brush=useBrush(bars,([a,b,c,d])=>bars.flatMap(({x,y,w,slots})=>a<=x+w&&c>=x&&d>=y&&b<=274?slots:[]),
     {onSelect,onPreview,onCancel},(_,slot)=>bars[slot]?.slots||[]);
-  return <><svg {...brush.bind} className="wm-chart" viewBox="0 0 564 325" aria-label={t("Connectivity Histogram")}
+  return <><svg {...brush.bind} className="wm-chart" ref={paper?.chart} fill={color||undefined} color={color||undefined}
+      style={paper?{background:paper.background,color}:undefined} viewBox="0 0 564 325" aria-label={t("Connectivity Histogram")}
       onContextMenu={e=>{brush.bind.onContextMenu(e);context(result)}}>
+    {paper&&<rect width="100%" height="100%" fill={paper.background} pointerEvents="none"/>}
     {axes&&<>
       <text transform="translate(13 157) rotate(-90)" textAnchor="middle">{t('Frequency')}</text>
       <line x1={47} x2={47} y1={39} y2={274} stroke="currentColor"/>
@@ -86,6 +95,7 @@ function HistogramPlot({result,summary,selected,onSelect,onPreview,onCancel,axes
       const fill=barColor||color;
       return <g key={degree} data-degree={degree} data-n={slots.length} data-selected={count}>
         <rect data-slot={i} tabIndex={slots.length?0:undefined} role={slots.length?'button':undefined}
+          onPointerEnter={()=>point(i)} onFocus={()=>point(i)} onPointerLeave={()=>point(null)} onBlur={()=>point(null)}
           aria-label={tick(degree)+' '+t('neighbors')+', '+count+' '+t('selected of')+' '+slots.length}
           onKeyDown={e=>{
             if(e.key!==' '&&e.key!=='Enter')return;
@@ -102,7 +112,12 @@ function HistogramPlot({result,summary,selected,onSelect,onPreview,onCancel,axes
     })}
     {axes&&<text x={282} y={317} textAnchor="middle">{t('Number of neighbors')}</text>}
     {brush.overlay}
-  </svg>{stats&&<BinStats summary={summary}/>}</>;
+  </svg>{stats&&<BinStats summary={summary} entry={paper&&result.entry.summary}/>}
+    {paper?.status&&<div data-bin-status="" className="wm-status" style={{order:1}}>
+      {bin?<>{t('Bin')} {hover+1} · {t('Range')} [{tick(bin.from)}, {tick(bin.to)}) · {t('#obs')} {bin.count} · {bin.percent.toFixed(1)}%
+        {' · '}{bars[hover].slots.filter(i=>active.has(i)).length} {t('selected')} · {t('SD from mean')} {bin.sdFromMean.toFixed(3)}</>:
+        <>{result.ids.length} {t('observations')} · {active.size} {t('selected')}</>}
+    </div>}</>;
 }
 
 // Geographic geometry is stored in WGS84. Preserve the longitude/latitude

@@ -204,14 +204,14 @@ export const workspaceTools=[
   tool('table_add','Add a variable with an initial value as text. Defaults to a real zero before the first column. Optionally insert before a named column.',
     {epoch,name:string(128),kind:choice('integer','number','text','date','time','datetime'),initial:string(4096,0),before:string(),digits:integer(0,15)},['epoch','name']),
   tool('workspace_state','List study windows and separate mapOutput windows with id, sourceId, role and ready status. Use sourceId for analysis settings. Include columns, data epoch, time groups, classifications and first 200 selected row keys.',{},[]),
-  tool('connectivity','Open a separate view bound to weightsName (default active matrix), or update its window by id. Choose histogram, map or graph. Use display for independent graph or neighbor styles. Set camera [x,y,zoom] with zoom 1–24, legendWidth, legendPosition or dockLegend. Online basemaps require online=true. hideMap requires showGraph. Histogram returns exact half-open bins, percentages and sample SD. Use 1 to 120 intervals, or 0 for one per degree up to 120.',
+  tool('connectivity','Open a separate view bound to weightsName (default active matrix), or update its window by id. Choose histogram, map or graph. Use display for independent graph or neighbor styles. Set camera [x,y,zoom] with zoom 1–24, legendWidth, legendPosition or dockLegend. Online basemaps require online=true. hideMap requires showGraph. Use status and background for the histogram. Histogram returns exact half-open bins, percentages and sample SD. Use 1 to 120 intervals, or 0 for one per degree up to 120.',
     {epoch,id,weightsName:string(256),connectivity:choice('histogram','map','graph'),display:connectionStyle,
       camera:list(3,3,number(-1,24)),basemap:choice(...baseSources),online:bool,labels:bool,rivers:bool,monochrome:bool,transparency:integer(0,100),
-      legendWidth:integer(0,480),legendPosition:list(2,2,number(0,1)),dockLegend:bool,intervals:integer(0,120),barColor:color,statistics:bool,axes:bool},['epoch']),
+      legendWidth:integer(0,480),legendPosition:list(2,2,number(0,1)),dockLegend:bool,status:bool,background:color,intervals:integer(0,120),barColor:color,statistics:bool,axes:bool},['epoch']),
   tool('rate_calculate','Table Rates calculator. Use fields [event,base]. Omit field for a paged preview or supply a new field to save all rows. Both spatial methods require weightsName. Excess risk and ebstandard (EB Rate Standardization) are unscaled. Missing inputs, zero bases and isolated spatial rows return null.',
     {epoch,kind:choice(...Object.keys(calculatorRates)),fields:list(2,2),rateScale:number(.00000001,1e12),weightsName:string(1024),field:string(64),offset:integer(0,1000),limit:integer(1,100)},['epoch','kind','fields']),
-  tool('plot_image','Read a PNG from a ready matrix, bubble, 3d, pcp, conditional, global Moran (including visible regimes and linked localScatter Moran windows), spatial correlogram, distance scatter, MDS or t-SNE plot. Request part legend for a bubble, parallel coordinate plot or conditional map. For distance plots, MDS and t-SNE optionally specify one side in pixels (width or height) and dpi, preserving the aspect ratio up to 25 megapixels. Does not touch the clipboard.',
-    {epoch,id,part:choice('plot','legend'),width:integer(100,10000),height:integer(100,10000),dpi:integer(36,2400)},['epoch','id']),
+  tool('plot_image','Read a standalone connectivity histogram (PNG, SVG or BMP with optional width or height and dpi), or a PNG from a ready matrix, bubble, 3d, pcp, conditional, global Moran (including visible regimes and linked localScatter Moran windows), spatial correlogram, distance scatter, MDS or t-SNE plot. Request part legend for a bubble, parallel coordinate plot or conditional map. For distance plots, MDS and t-SNE optionally specify one side in pixels (width or height) and dpi, preserving the aspect ratio up to 25 megapixels. Does not touch the clipboard.',
+    {epoch,id,part:choice('plot','legend'),format:choice('png','svg','bmp'),width:integer(100,10000),height:integer(100,10000),dpi:integer(36,2400)},['epoch','id']),
   tool('matrix_cells','Read the fitted scatter matrix in pages. Row is Y, column is X. Value is slope or, when standardized, correlation. Indices start at zero.',
     {epoch,id,offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
   tool('tsne_control','Read progress or request Stop for an interactive t-SNE fit in an open window. Stop keeps the latest completed step. Read the workspace again for the ready result. For tool-initiated fits set stopIteration on view_open or view_update.',
@@ -1559,13 +1559,15 @@ export async function workspaceCommand(name,args,host){
     throw Error('Use the source window to change the analysis.');
   if(name==='geoda_plot_image'){
     const part=args.part??'plot';
-    if(!prior.ready||!['matrix','conditional','mds','tsne',...pairKinds,...moranKinds,...multiKinds].includes(linkedPlot?prior.plotKind:prior.kind)||
+    const degrees=prior.kind==='weights22'&&prior.options.weightsName&&prior.options.connectivity==='histogram';
+    if(!degrees&&args.format&&args.format!=='png')throw Error('Choose a connectivity histogram for SVG or BMP.');
+    if(!prior.ready||!degrees&&!['matrix','conditional','mds','tsne',...pairKinds,...moranKinds,...multiKinds].includes(linkedPlot?prior.plotKind:prior.kind)||
       part==='legend'&&!['bubble','pcp','conditional'].includes(prior.kind))throw Error('Choose a ready plot with the requested output.');
     const {width,height,dpi}=args;
     const resize=width!=null||height!=null||dpi!=null;
-    if(resize&&(!['mds','tsne',...pairKinds].includes(prior.kind)||width!=null&&height!=null))
-      throw Error('Specify one side of a distance, MDS or t-SNE plot.');
-    const detail=await host.lisaMap({id:prior.id,map:'plot',part,...(resize?{size:{width,height,dpi}}:{})});
+    if(resize&&(!degrees&&!['mds','tsne',...pairKinds].includes(prior.kind)||width!=null&&height!=null))
+      throw Error('Specify one side of a connectivity histogram, distance, MDS or t-SNE plot.');
+    const detail=await host.lisaMap({id:prior.id,map:'plot',part,...(degrees&&{format:args.format}),...(resize?{size:{width,height,dpi}}:{})});
     current();
     if(!windows().some(v=>v.id===prior.id&&v.ready&&v.version===prior.version))throw Error('Plot changed. Read again.');
     return {epoch,id:prior.id,kind:prior.kind,part,...detail};

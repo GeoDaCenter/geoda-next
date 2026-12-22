@@ -143,7 +143,7 @@ ipcMain.on('map-frame',(event,epoch,source,camera,bounds,bytes)=>{
 const pngPlots=new Set([...require('../shared/pairViews.cjs').pairKinds,'HISTOGRAM','box','SCATTER','matrix','bubble','3d','pcp','conditional','mds','tsne','kmeans','kmedians','ward','pam','spectral','dbscan30','hdbscan30','scmeans','makespatial','schc','skater','redcap','azp','maxp','match22','validity22','moran','moranBi','moranDiff','moranEB']);
 ipcMain.handle('copy-map-image',(event,bytes)=>{
   const view=studies.views.get(event.sender.id);
-  const active=(pngPlots.has(view?.kind)||view?.kind==='cartogram'||localMaps.includes(view?.kind)||view?.kind==='neighborMatch'||['lisa','neighbor'].includes(view?.output?.renderer))&&view.epoch===latest?.epoch&&!view.win.isDestroyed()&&
+  const active=(view?.kind==='weights22'||pngPlots.has(view?.kind)||view?.kind==='cartogram'||localMaps.includes(view?.kind)||view?.kind==='neighborMatch'||['lisa','neighbor'].includes(view?.output?.renderer))&&view.epoch===latest?.epoch&&!view.win.isDestroyed()&&
     view.win.isFocused()&&event.senderFrame===event.sender.mainFrame;
   if(!(active||fromToolbar(event)&&win.isFocused()||fromPanel(event,'legend'))||!(bytes instanceof Uint8Array)||bytes.length<33||bytes.length>96*1024*1024)
     throw Error('Activate the map window to copy an image.');
@@ -218,6 +218,8 @@ ipcMain.handle('pair-export',(event,options)=>{
 });
 ipcMain.handle('plot-export',(event,options)=>{
   const view=studies.views.get(event.sender.id);
+  if(view?.kind==='weights22'&&view.savedView?.options?.connectivity==='histogram'&&
+     ['png','svg','bmp'].includes(options?.extension))return saveExport(event,options,true,view);
   if(!pngPlots.has(view?.kind)||options?.extension!=='png')
     throw Error('Save a PNG from a plot window.');
   return saveExport(event,options,true,view);
