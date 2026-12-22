@@ -112,7 +112,7 @@ function matchBudget(o,n){
   return n<=4096&&o.neighborCount<n&&n*o.neighborCount<=1000000&&(n<=1000||!o.matchPermutations);
 }
 function autoRestore(view,data){
-  return !!view&&regionAuto(view,data.keys.length)&&automaticPartition(view,data.keys.length)&&(!studies.includes(view.kind)||autoAnalysis(view.kind,view.options,data.keys.length))&&(view.kind==='neighborMatch'?matchBudget(view.options,data.keys.length):data.keys.length<=1000)&&view.fields.length<=32&&
+  return !!view&&regionAuto(view,data.keys.length)&&automaticPartition(view,data.keys.length)&&(!studies.includes(view.kind)||autoAnalysis(view.kind,view.options,data.keys.length))&&(view.kind==='neighborMatch'?matchBudget(view.options,data.keys.length):data.keys.length<=1000)&&view.fields.length<=(view.kind==='pcp'?pcpLimit:32)&&
     canRestoreFields(view,data)&&viewFields(view).every(f=>view.fields.includes(f)||Object.hasOwn(data.columns,f)||
       localMaps.includes(view.kind)&&Object.hasOwn(data.textConditions??{},f)&&
         (view.options.horizontalField===f&&view.options.hm==='unique'||view.options.verticalField===f&&view.options.vm==='unique')||
@@ -170,6 +170,14 @@ function conditionalOptions(fields,o){
   }
   return options;
 }
+// Share one boundary axis so a page change never loses a line segment.
+const pcpLimit=512,pcpStride=31;
+function axisPages(length){return Math.max(1,Math.ceil((length-1)/pcpStride));}
+function axisRange(length,page){
+  const total=axisPages(length);
+  const start=(Math.min(page,total)-1)*pcpStride;
+  return {start,end:Math.min(length,start+pcpStride+1),total};
+}
 const multiKinds=['pcp','bubble','3d'];
 const inRange=(v,lo,hi)=>Number.isFinite(v)&&v>=lo&&v<=hi;
 const triple=(v,lo,hi)=>Array.isArray(v)&&v.length===3&&v.every(t=>inRange(t,lo,hi));
@@ -211,7 +219,11 @@ function multiOptions(kind,fields,o){
     }
   }else{
     if(kind==='bubble'?fields.length<2||fields.length>3:
-      fields.length<2||fields.length>32||new Set(fields).size!==fields.length)return null;
+      fields.length<2||fields.length>pcpLimit||new Set(fields).size!==fields.length)return null;
+    if(kind==='pcp'&&o.axisPage!==undefined){
+      if(!Number.isInteger(o.axisPage)||o.axisPage<1||o.axisPage>axisPages(fields.length))return null;
+      if(fields.length>pcpStride+1)settings.axisPage=o.axisPage;
+    }
     const color=o.colorField??(kind==='bubble'&&fields[2]||fields[0]);
     if(!color||typeof color!=='string'||color.length>1024)return null;
     settings.colorField=color;
@@ -755,4 +767,4 @@ function connectivityWindow(spec,names){
   return view;
 }
 
-module.exports={rateVariableMap,connectivityDisplay,connectivityWindow,timedLisaKinds,conditionalAxes,canRestoreFields,resultViews,matchBudget,matchDisplay,quantileKinds,quantileOptions,joinKinds,localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaBins,lisaBinsByMethod,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};
+module.exports={pcpLimit,axisPages,axisRange,rateVariableMap,connectivityDisplay,connectivityWindow,timedLisaKinds,conditionalAxes,canRestoreFields,resultViews,matchBudget,matchDisplay,quantileKinds,quantileOptions,joinKinds,localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaBins,lisaBinsByMethod,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};

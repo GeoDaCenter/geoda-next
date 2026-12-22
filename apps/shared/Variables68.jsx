@@ -22,6 +22,7 @@ const css=`
 .m20 .pcp68 footer button{min-width:66px}
 .m20 .pcp68 button[type=submit]{border-color:#077672;background:#077672;color:white}
 `;
+import {pcpLimit} from './view-state.cjs';
 export function Variables68({data,columns,initial,cancel,apply}){
   const t=usePlotText();
   const modal=useRef(null);
@@ -29,7 +30,7 @@ export function Variables68({data,columns,initial,cancel,apply}){
   const [marked,mark]=useState([[],[]]);
   const chosen=sides[1];
   const valid=useMemo(()=>{
-    if(chosen.length<2||chosen.length>32)return 0;
+    if(chosen.length<2||chosen.length>pcpLimit)return 0;
     const cols=chosen.map(f=>data.columns[f]);
     let n=0;
     for(let i=0;i<data.keys.length;i++)if(cols.every(col=>Number.isFinite(col[i])))n++;
@@ -70,7 +71,7 @@ export function Variables68({data,columns,initial,cancel,apply}){
     <style>{css}</style>
     <form onSubmit={e=>{e.preventDefault();if(valid)apply(chosen)}}>
       <h2>{t('Parallel Coordinate Plot')}</h2>
-      <p>{data.name} · {t('Include 2–32 numeric variables. Double-click a variable or use the arrows.')}</p>
+      <p>{data.name} · {t('Double-click or use the arrows to include at least two numeric variables.')}</p>
       <section>
         {list(0,'Exclude')}
         <div>{[['Include all',0,true,'»'],['Include selected',0,false,'›'],['Exclude selected',1,false,'‹'],['Exclude all',1,true,'«']]
@@ -83,7 +84,7 @@ export function Variables68({data,columns,initial,cancel,apply}){
       </section>
       <footer>
         <output data-usable={valid}>{chosen.length<2?t('Select at least two variables.'):
-          chosen.length>32?t('Select at most 32 variables.'):valid?valid.toLocaleString()+' '+t('complete observations'):t('No complete observations.')}</output>
+          chosen.length>pcpLimit?t('Maximum number of axes')+' '+pcpLimit:valid?valid.toLocaleString()+' '+t('complete observations'):t('No complete observations.')}</output>
         <button type="button" data-variable-cancel="" onClick={cancel}>{t('Close')}</button>
         <button type="submit" data-variable-ok="" disabled={!valid}>{t('OK')}</button>
       </footer>

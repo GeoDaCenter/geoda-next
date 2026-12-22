@@ -296,9 +296,11 @@ export function makeScene(ctx, W, H, opts) {
     }
   }
   if (kind === 'pcp') {
+    const {start=0,end=names.length}=opts.axisRange??{};
+    const page=names.slice(start,end);
     const x = 127,
       w = W - x - 50,
-      y = (j) => 32 + (j * (H - 65)) / (vars.length - 1);
+      y = (j) => 32 + (j * (H - 65)) / (page.length - 1);
     const limits = vars.map((v) => domain(valid.map((i) => v[i])));
     const table=opts.result?.axes;
     const transforms = standardAxes(vars,valid,table);
@@ -312,13 +314,14 @@ export function makeScene(ctx, W, H, opts) {
       ctx.setLineDash?.([6,5]);
       for(let z=Math.ceil(all[0]/step)*step;z<=all[1];z+=step){
         const edge=x+w*unit(z,all);
-        line(edge,y(0),edge,y(vars.length-1),muted,1);
-        label(String(z),edge,y(vars.length-1)+14,'center',ink,11);
+        line(edge,y(0),edge,y(page.length-1),muted,1);
+        label(String(z),edge,y(page.length-1)+14,'center',ink,11);
       }
       ctx.setLineDash?.([]);
     }
-    names.forEach((name, j) => {
-      const row = y(j);
+    page.forEach((name, index) => {
+      const j=start+index;
+      const row = y(index);
       if(opts.showAxes===false)return;
       line(x,row,x+w,row,opts.night?'#a4dfae':'#285b31',1.5);
       const active=opts.result?.color?.theme.field===name;
@@ -333,7 +336,7 @@ export function makeScene(ctx, W, H, opts) {
       }
     });
     for (const i of valid) {
-      const coords = vars.map((v, j) => [X(j, v[i]), y(j)]);
+      const coords = page.map((_, j) => [X(j+start, vars[j+start][i]), y(j)]);
       lines.push({coords,i,color:swatch(opts.result?.color,i,opts.point)});
       visible.add(i);
     }
