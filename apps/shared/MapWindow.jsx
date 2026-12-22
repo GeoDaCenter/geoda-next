@@ -23,6 +23,6 @@ export function LinkedStat({role,title,keys,layout,style,method,colors}){
 
 export function LinkedLisa({role,type,correction,saveInfo,caption,geo,keys,result,view,shape,boxValues,paired,display,split}){
   return <MapWindow role={role} model={{renderer:'lisa',type,correction,saveInfo,title:caption,keys,geo,result,view,shape,boxValues,paired,split,
-      colors:display?.colors,status:display?.status,weightsLabel:display?.weightsLabel}}
+      colors:display?.colors,status:display?.status,graphSpec:display?.graphSpec,weightsLabel:display?.weightsLabel}}
     track={[caption,type,geo,result,view[type],correction,shape,display?.colors,display?.status,split]}/>;
 }

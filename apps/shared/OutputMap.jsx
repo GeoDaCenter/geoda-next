@@ -8,6 +8,7 @@ import {WindowFrame} from './WindowFrame.jsx';
 import {style} from './Explore.jsx';
 import {Panel as StatPanel,css as statCss} from './StatMap19.jsx';
 import {MatchMap,Parallel28,css as matchCss} from './Neighbor28.jsx';
+import {ConnectivityMenu,useLisaConnectivity} from './LisaConnectivity.jsx';
 import {usePlotText} from './locale.jsx';
 import {LisaSaveFields,Scatter,Panel,PairMap,css as lisaCss} from './Lisa26.jsx';
 import {registerLisaMap,exportLisaMap,lisaTitle} from './lisa-image.mjs';
@@ -90,6 +91,7 @@ export function OutputMap({model:m,owner,epoch,run,selected,onSelect,onPreview,o
   const links={onSelect,onPreview,onCancel};
   const {menu,setMenu,dismiss,openMapMenu,trigger}=useLisaMenu(!!opened||pending,undefined,undefined,t);
   const controls=React.useRef(null);
+  const connectivity=useLisaConnectivity();
   const [shape,setShape]=useState(m.shape??'rectangle');
   const [status,setStatus]=useState(m.status??true);
   const [colors,changeColors]=useState(m.colors);
@@ -137,7 +139,7 @@ export function OutputMap({model:m,owner,epoch,run,selected,onSelect,onPreview,o
       <MatchMap {...m} data={{keys:m.keys}} selected={selected} {...links}/>
     </div>
   </section>;
-  const display=m.colors?{...m,run,controls,id,epoch,status,setStatus,colors,changeColors,warn}:null;
+  const display=m.colors?{...m,run,controls,connectivity,id,epoch,status,setStatus,colors,changeColors,warn}:null;
   if(display)panel.view={...m.view,legends:{...m.view.legends,
     [m.type]:m.view.legends[m.type].map(row=>row.i<0?row:{...row,color:colors[m.type][row.i]})}};
   const title=display?lisaTitle(m.type,m.result,m.weightsLabel,t):m.title;
@@ -192,12 +194,16 @@ export function OutputMap({model:m,owner,epoch,run,selected,onSelect,onPreview,o
         {back('Select All…')}
         {Object.entries({cores:'Cores',neighbors:'Neighbors of Cores',both:'Cores and Neighbors'}).map(([scope,label])=>
           <button key={scope} data-lisa-scope={scope} onClick={()=>infer({scope})}>{t(label)}</button>)}
+      </>:menu?.page==='connectivity'?<>
+        {back('Connectivity')}
+        <ConnectivityMenu state={connectivity}/>
       </>:menu?.page==='shape'?<>
         {back('Selection Shape')}
         <ShapeOptions {...{shape,setShape}}/>
       </>:<>
         {linked&&<>{submenu('Randomization','random')}{submenu('Significance Filter','filter')}<hr/></>}
         {linked&&m.saveInfo&&<button data-save-linked="" onClick={()=>show({page:'save',model:m})}>{t('Save Results…')}</button>}
+        {display&&m.graphSpec&&!m.split&&submenu('Connectivity','connectivity')}
         {linked&&submenu('Select All…','scope')}
         {submenu('Selection Shape','shape')}
         {display&&<button onClick={()=>controls.current.colors()}>{t('Color…')}</button>}

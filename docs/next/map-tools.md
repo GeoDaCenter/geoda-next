@@ -242,6 +242,7 @@ Desktop MCP 和 WebMCP 使用相同的工具和字段顺序。每次写入后用
 - `weights` 为空时使用一阶 Queen，`@rook` 使用一阶 Rook，也可填写当前工作区的权重名。`@knn` 另需 `neighborCount`、`metric`（euclidean、km 或 mi）和 `epsg`。自动计算限 1,000 行和 9,999 次置换。较大配置请在窗口确认后运行。
 - `geoda_view_update` 可使用 `cluster`、`significance`、`scatter` 控制可见面板，至少保留一个。用 `shape` 调整刷选形状，`status` 控制状态栏。`threshold` 是目标显著性水平，`correction` 取 alpha、fdr 或 bonferroni。返回的 `summary.cutoff` 为实际门槛。
 - `clusterColors` 从不显著、High-High、Low-Low、Low-High 到 High-Low 共 5 个十六进制颜色。`significanceColors` 从不显著起按显示顺序提供 7 个颜色，未显示的档位保留备用。
+- `geoda_lisa_navigate` 以 epoch、id、map 指定独立结果图。可传 `connectivity:{showGraph:true,showNeighbors:true,thickness:'strong',edgeColor:'#286793'}`。连线取该分析的权重，邻居高亮不写入项目选区。开启连线后可用 hideMap 隐藏专题要素。仅传窗口标识时读取状态，connectivity 包括可见边数、邻居数和 ready。
 - `geoda_lisa_map` 读取当前可见的单图或条件聚类图。以下两个请求分别读取 High-High 行和带图例的显著性图。行按源顺序分页，页码从零开始，每页最多 100 行。用行键和当前选区版本调用 `geoda_selection` 可联动选中。图片以 PNG 图像内容返回，工具不会写入本地文件或剪贴板。并排比较时使用下文的 `map:"comparison"`。
 
 ```json

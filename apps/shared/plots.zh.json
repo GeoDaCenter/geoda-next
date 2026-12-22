@@ -1,4 +1,6 @@
 {
+  "Change Fill Color of Selected": "修改选中项填充颜色",
+  "Too many links to display. Choose sparser weights.": "连接数过多，请选择更稀疏的空间权重。",
   "Point Radius": "点半径",
   "Loading tiles": "正在加载瓦片",
   "Inference Settings": "推断设置",

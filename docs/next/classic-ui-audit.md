@@ -31,7 +31,7 @@
 |19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核|
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–4，其他扩展如跨期比较独立复核|
 |21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–4，转入局部图窗口|
-|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–10，下一项 Time|
+|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–11，下一项 Time|
 |23|Time|旧版打开 Oaxaca 四组工程，实跑播放器和编辑器|双端播放、滞后轴、三期四组导入、增删时期、时空表预览和重开通过|见 23.1–23.2，空占位和数据库导出未支持，下一项 Averages Chart|
 |24|Averages Chart|操作，All / Selected vs Unselected、时期、右键、双重差分独立报告和保存确认|两端核对面板、反选、推断指标和重开|见 24.1，下一项 Regression|
 |25|Regression|操作，OLS、Spatial Lag、Spatial Error、保存到表格、报告右键|两端核对回归系数、协方差、570 行预测误差与项目重开|见 25.1，回到第 1 项复核数据入口|
@@ -975,6 +975,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 复用上一项旧版 ChicagoCCA 和 Carjackings 的隐藏后选择记录与教材图 3.23。主地图的属性表、框选和空间选择始终指向当前层，即使当前层隐藏且另一地理层可见。两端地图工具按同一 Rust 判定启用，geoda_map_state 返回 mapSelectable。所有层关闭时拒绝操作。
 - 主地图 Metal 和 WebGPU 多层着色器让可见面轮廓与填充透明度分开，Web 缓存键加入附加层样式。修复测试退出时延迟消息可能访问已销毁 Electron 窗口的问题。
 - 新 Rust 单测及两项工具契约测试通过。visit297 在 Electron / Metal 和 Chromium / Wasm 以同一归一化矩形取到 26 个社区，当前层填充为零时全图选中 77，再隐藏时原矩形仍返回相同 26 个键。能放大两倍。再关闭点层，两端均拒绝在空地图上选择，既有选区保留。这里与旧版使用不同框选范围，未做逐像素比对。
+
+### 22.1.11　局部统计图的 Connectivity 右键菜单 · 阶段 298
+
+- 按教材 §16.3 图 16.2 在旧版重开 Oaxaca 的 2010 年 p_PHA。实际点 Show Selection and Neighbors、Show Graph、Light / Normal / Strong、Change Edge Color、Hide Map。未开图时边和隐藏项禁用。只开图显示全图，显示邻居时随选择和悬停聚焦，Hide Map 保留线。打开旧版边线颜色框后取消，其余颜色按菜单及启用状态比对。
+- 主图和独立显著性图按各自窗口设置边色、线宽、邻居及选中符号。Rust 按本次分析的权重提取拓扑，超过一百万条有向连接会提示更换较稀疏的矩阵。连线仅为显示去重，邻居仍按出向取。geoda_lisa_navigate 增加 connectivity，geoda_lisa_map 返回连接摘要，PNG 与窗口共用显示设置。视图设置限本次窗口。
+- visit298 中文 Electron / Metal 与英文 Chromium / Wasm 通过，旧版 OaxacaOaxacaQ178.gal 3,306 条有向记录对应 1,653 条去重边。ID 20001 有 6 个邻居，选中 116 个核心地区时邻居 252 个，选区不变。核对右键依赖、仅连线、颜色、PNG 和双窗隔离，见 runs/phase298/graph.png。
 
 ## 复核依据
 

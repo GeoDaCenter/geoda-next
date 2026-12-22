@@ -56,6 +56,14 @@ pub fn run(ds: &Dataset, manager: &Manager, options: &Value) -> Result<Value, St
     } else {
         weights(ds, manager, name)?
     };
+    // Use exactly the matrix used for the statistic, including temporary
+    // geographic KNN and directed links. Do not depend on the active map.
+    if options["action"] == "lisaGraph" {
+        if w.neighbors.iter().map(Vec::len).sum::<usize>() > 1_000_000 {
+            return Err("Too many links to display. Choose sparser weights.".into());
+        }
+        return Ok(json!({"neighbors":w.neighbors}));
+    }
     if options["action"] == "lisaBox" {
         return crate::lisa27::box_map(ds, &w, params);
     }

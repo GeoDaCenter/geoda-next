@@ -38,6 +38,7 @@ function useLisaText(){
   return useLanguage()==='zh'?label=>label==='Negative'?t('Negative association'):
     label==='Positive'?t('Positive association'):t(label):t;
 }
+import {ConnectivityMenu,useLisaGraph,useLisaConnectivity} from './LisaConnectivity.jsx';
 import {useLisaLayers} from './LisaLayers.jsx';
 import {useLisaBase} from './LisaBase.jsx';
 import {useSvgNavigation} from './CartogramNavigation.jsx';
@@ -132,7 +133,7 @@ export const css=`
 }
 `;
 
-function GeoMap({type,navigation,base,stack,boxValues,geo,keys,selected,onSelect,onPreview,onCancel,result,view,slots,overlay,shape,outlines,contextId,fit=false}){
+function GeoMap({type,navigation,base,stack,graph,boxValues,geo,keys,selected,onSelect,onPreview,onCancel,result,view,slots,overlay,shape,outlines,contextId,fit=false}){
   const t=useLisaText();
   const centers=useMemo(()=>{
     const include=slots&&new Set(slots);
@@ -146,9 +147,11 @@ function GeoMap({type,navigation,base,stack,boxValues,geo,keys,selected,onSelect
     if(!d)return null;
     const {color,label}=palette.get(view[type][i]);
     const mark=active.has(i);
-    return <path key={i} data-slot={i} data-category={view[type][i]} data-marked={mark} d={d}
-      fillRule="evenodd" fill={color} fillOpacity={stack?.opacity??1} opacity={(active.size&&!mark ? .43 : 1)*(base?.opacity??1)}
-      vectorEffect={navigation?'non-scaling-stroke':undefined} stroke={mark?lisaOutline(color):outlines?'#929ca3':'white'} strokeWidth={mark?1:.45}>
+    const stroke=mark?lisaOutline(color):outlines?'#929ca3':'white';
+    const symbol=graph?.symbol(i,active,color,stroke,mark?1:.45);
+    return <path key={i} data-slot={i} data-graph-neighbor={symbol?.linked||undefined} data-category={view[type][i]} data-marked={mark} d={d}
+      fillRule="evenodd" fill={symbol?.fill??color} fillOpacity={stack?.opacity??1} opacity={graph?.hidden?0:(symbol?.opacity??(active.size&&!mark ? .43 : 1))*(base?.opacity??1)}
+      vectorEffect={navigation?'non-scaling-stroke':undefined} stroke={symbol?.stroke??stroke} strokeWidth={symbol?.width??(mark?1:.45)}>
       <title>{keys[i]} · {t(label)} · {boxValues&&format(boxValues[i])+' · '}{format(result.local[i])} · p = {format(result.p[i])}</title>
     </path>;
   };
@@ -158,6 +161,7 @@ function GeoMap({type,navigation,base,stack,boxValues,geo,keys,selected,onSelect
     {contextId&&<use href={'#'+contextId} fill="#c9c9c9" fillRule="evenodd" pointerEvents="none"/>}
     {stack?.visible!==false&&(slots?slots.map(paint):geo.paths.map((_,i)=>paint(i)))}
     {stack?.above.map(v=>v.artwork)}
+    {graph?.artwork}
     {overlay}
     {navigation&&navigation.mode!=='select'?navigation.overlay:brush.overlay}
   </svg>;
@@ -201,13 +205,14 @@ function MoranPanel({type,display,...props}){
   const [camera,setCamera]=useState([.5,.5,1]);
   const [redraw,refresh]=useState(0);
   const stack=useLisaLayers(props,display,camera[2]);
+  const graph=useLisaGraph(display,props.geo,selected,hover,props.split,camera[2]);
   const base=useLisaBase(props.geo,camera,epoch,display.run,props.split,redraw);
   const nav=useSvgNavigation(camera,setCamera,type,()=>{
     const marked=new Set(selected);
     onSelect(keys.flatMap((_,i)=>marked.has(i)?[]:[i]),'replace');
   },()=>refresh(v=>v+1),584,370,'Map tools',true,{basemap:base.button,layers:stack.buttons});
   const panel={...props,status,weightsLabel:display.weightsLabel,scopeRows:display.scopeRows,components:display.components,
-    ...(!props.split&&{camera,setCamera,base,stack})};
+    ...(!props.split&&{camera,setCamera,base,stack,graph})};
   const title=t(titles[type]);
   const legend=view.legends[type];
   const tally=new Map();
@@ -254,7 +259,7 @@ function MoranPanel({type,display,...props}){
       <div ref={base.canvas} className="lm-canvas" onPointerLeave={()=>inspect(null)}
         onPointerMove={e=>inspect(e.target.dataset.slot==null?null:+e.target.dataset.slot)}>
         {props.split?<ClusterGrid {...props}/>:
-          <GeoMap key={redraw} {...props} type={type} navigation={nav} stack={stack} base={base} outlines/>}
+          <GeoMap key={redraw} {...props} type={type} navigation={nav} graph={graph} stack={stack} base={base} outlines/>}
       </div>
     </div>
     {status&&info&&<div className="lm-status" role="status">
@@ -450,7 +455,9 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
   const [editing,editSettings]=useState(false);
   const {menu,setMenu,dismiss,toggleMenu,openMapMenu,trigger}=useLisaMenu(!result||busy||!!popup,'lisa26-options',undefined,t);
   const controls=React.useRef(null);
-  const display={controls,run,id:epoch+'/'+owner,epoch,status,setStatus,colors,changeColors,warn,
+  const connectivity=useLisaConnectivity();
+  const graphSpec=name==='@knn'?{name:'',params:{knn}}:{name,params:{}};
+  const display={controls,run,connectivity,graphSpec,id:epoch+'/'+owner,epoch,status,setStatus,colors,changeColors,warn,
     scopeRows,components,
     weightsLabel:name==='@knn'?knn.k+'-NN · '+knn.metric:undefined};
   const view=useMemo(()=>{
@@ -752,7 +759,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
     {check('significance','Significance Map')}{!join&&check('cluster','Cluster Map')}
     {!join&&!getis&&!(median&&chooseOutputs)&&(!geary||multi&&!chooseOutputs)&&check('scatter',multi?'Parallel Coordinate Plot':median?'Median Scatter Plot':'Moran Scatter Plot')}
   </>;
-  const paths={filter:'Significance Filter',compare:'Compare Maps',display:'Map Display',shape:'Selection Shape',
+  const paths={connectivity:'Connectivity',filter:'Significance Filter',compare:'Compare Maps',display:'Map Display',shape:'Selection Shape',
     overlap:'Map Overlap',save:'Save & Export'};
   return <section className="xp-root lisa-root" data-choosing={chooseOutputs||join&&!result||undefined} data-lisa-results={result?'':undefined} onKeyDown={e=>{
     if(e.key==='Escape'&&popup&&!busy){e.stopPropagation();show('');}
@@ -815,6 +822,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
         <button id="lisa26-conditional" onClick={()=>show('Show As Conditional Map')}>{t('Show As Conditional Map…')}</button>
         {split&&!other&&<button onClick={()=>condition(null)}>{t('Single Map')}</button>}
         <hr/>
+        {canStyle&&!split&&submenu('lisa-connectivity','Connectivity','connectivity')}
         <button id="lisa26-select" onClick={()=>show('Select All')}>{t('Select All…')}</button>
         {submenu('lisa-shape-menu','Selection Shape','shape')}
         {submenu('lisa-display-menu','Map Display','display')}
@@ -822,6 +830,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
         <button id="lisa26-save" onClick={savePopup}>{t('Save Results…')}</button>
         {submenu('lisa-export-menu','Save & Export','save')}
       </div>
+      <div hidden={page!=='connectivity'}><ConnectivityMenu state={connectivity}/></div>
       <div hidden={page!=='filter'}>
         {levels.map(v=><button key={v} disabled={v<view.floor} aria-pressed={method==='alpha'&&v===cutoff}
           onClick={()=>filter(v)}>p ≤ {v}</button>)}

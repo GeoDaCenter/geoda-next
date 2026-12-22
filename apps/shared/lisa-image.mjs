@@ -131,12 +131,16 @@ function draw(panel,type){
     const shape=paths[i];
     if(!shape)return;
     const marked=active.has(i);
-    ctx.globalAlpha=(active.size&&!marked ? .43 : 1)*(panel.base?.opacity??1)*(panel.stack?.opacity??1);
-    ctx.fillStyle=palette.get(view[type][i]);
+    const color=palette.get(view[type][i]);
+    const stroke=marked?lisaOutline(color):'#929ca3';
+    const symbol=panel.graph?.symbol(i,active,color,stroke,marked?1:.45);
+    const opacity=(symbol?.opacity??(active.size&&!marked ? .43 : 1))*(panel.base?.opacity??1);
+    ctx.globalAlpha=opacity*(panel.stack?.opacity??1);
+    ctx.fillStyle=symbol?.fill??color;
     ctx.fill(shape,'evenodd');
-    ctx.globalAlpha=(active.size&&!marked ? .43 : 1)*(panel.base?.opacity??1);
-    ctx.strokeStyle=marked?lisaOutline(ctx.fillStyle):'#929ca3';
-    ctx.lineWidth=(marked?1:.45)/(panel.camera?.[2]??1);
+    ctx.globalAlpha=opacity;
+    ctx.strokeStyle=symbol?.stroke??stroke;
+    ctx.lineWidth=(symbol?.width??(marked?1:.45))/(panel.camera?.[2]??1);
     ctx.stroke(shape);
   }
   ctx.save();
@@ -165,8 +169,9 @@ function draw(panel,type){
     ctx.translate(497,230);ctx.scale(z,z);ctx.translate(-584*x,-370*y);
     drawBackdrop(ctx,panel.base);
     panel.stack?.below.forEach(layer=>layer.draw(ctx));
-    if(panel.stack?.visible!==false)paths.forEach((_,i)=>paint(i));
+    if(panel.stack?.visible!==false&&!panel.graph?.hidden)paths.forEach((_,i)=>paint(i));
     panel.stack?.above.forEach(layer=>layer.draw(ctx));
+    panel.graph?.draw(ctx);
   }
   ctx.restore();
   if(panel.base?.image){
@@ -229,13 +234,15 @@ export async function readLisaMap(args){
     if(args.style&&!panel.base?.configure)throw Error('This layer has no geographic extent.');
     if(args.camera)panel.setCamera(args.camera);
     if(args.style)panel.base.configure(args.style);
-    return {camera:panel.camera,style:panel.base?.options,background:panel.base?.summary};
+    if(args.connectivity)panel.graph.configure(args.connectivity);
+    return {camera:panel.camera,style:panel.base?.options,background:panel.base?.summary,connectivity:panel.graph?.summary};
   }
   const {view,keys,result,selected,split}=panel;
   if(cell!==undefined&&(!Number.isInteger(cell)||!split?.groups[cell]))throw Error('Invalid conditional map cell');
   const legend=view.legends[map];
   const meta={legend,fields:result.fields,cutoff:view.cutoff,permutations:result.permutations,
     seed:result.seed,ranges:result.ranges,selected:selected.length,total:keys.length};
+  if(panel.graph)meta.connectivity=panel.graph.summary;
   if(panel.stack?.summary)Object.assign(meta,{layers:panel.stack.summary,layersReady:panel.stack.ready});
   if(panel.base?.image)meta.attribution=tileCredit;
   if(panel.camera)Object.assign(meta,{camera:panel.camera,style:panel.base?.options,background:panel.base?.summary});
