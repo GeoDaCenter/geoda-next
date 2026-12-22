@@ -35,8 +35,9 @@ export function CategoryStyle(){
     .category-editor .cat-row{display:grid;grid-template-columns:30px minmax(65px,1fr) 39px minmax(72px,.65fr);
       align-items:center;gap:6px;margin-top:6px}
     .category-editor .cat-cuts{display:grid;grid-template-columns:minmax(0,1fr) 26px;gap:9px}
-    .category-editor .cat-slider{display:flex;justify-content:center;padding:8px 0}
-    .category-editor .cat-slider input[type=range]{writing-mode:vertical-lr;height:100%;width:22px;direction:ltr}
+    .category-editor .cat-slider{position:relative;min-height:0}
+    .category-editor .cat-slider input[type=range]{position:absolute;top:6px;left:2px;margin:0;
+      writing-mode:vertical-lr;height:calc(100% - 12px);width:22px;direction:rtl}
     .category-editor .cat-index{display:flex;align-items:center;cursor:pointer}
     .category-editor .cat-index input[type=radio]{width:15px;height:15px;margin:0;accent-color:#06796e}
     .category-editor .cat-prompt{border:none;background:none;padding:0;width:min(340px,88vw)}

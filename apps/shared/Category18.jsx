@@ -144,6 +144,27 @@ function CategoryField({columns,time,field,change,candidates,prompt,submit}){
   </>;
 }
 
+// Keep the same input mounted while a dragged cutoff crosses a neighbour.
+function BreakSlider({breaks,range,index,move}){
+  const t=useMapText();
+  const numbers=breaks.map(s=>s.trim()?Number(s):NaN);
+  const finite=numbers.filter(Number.isFinite);
+  const min=Math.min(range[0],...finite),max=Math.max(range[1],...finite);
+  const value=Number.isFinite(numbers[index])?numbers[index]:min;
+  return <div className="cat-slider">
+    <input type="range" aria-label={t('Adjust break')+' '+(index+1)} aria-orientation="vertical"
+      min={min} max={max} step="any" value={value} title={String(value)}
+      onChange={e=>{
+        const v=e.target.valueAsNumber;
+        const others=breaks.filter((_,i)=>i!==index);
+        if(others.some((s,i)=>!s.trim()||!Number.isFinite(+s)||+s===v||i&&+s<=+others[i-1]))return;
+        const next=others.filter(s=>+s<v).length;
+        others.splice(next,0,String(v));
+        move(others,next);
+      }}/>
+  </div>;
+}
+
 function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target='Map'}){
   const t=usePlotText();
   const [focus,focusCut]=useState(null);
@@ -387,13 +408,11 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
             </div>;
           })}
           </div>
-          {draft.breaks&&<div className="cat-slider">{draft.breaks.map((text,i)=>{
-            const values=draft.breaks.map(Number).filter(Number.isFinite);
-            const min=Math.min(range[0],...values),max=Math.max(range[1],...values);
-            return <input key={i} hidden={i!==activeCut} type="range" aria-label={t('Adjust break')+' '+(i+1)}
-              min={min} max={max} step="any" value={Number.isFinite(+text)?+text:min}
-              onChange={e=>cut(i,compact(Number(e.target.value)))}/>;
-          })}</div>}
+          {!!draft.breaks?.length&&<BreakSlider breaks={draft.breaks} range={range} index={activeCut}
+            move={(breaks,index)=>{
+              selectCut(index);
+              edit({breaks,source:'manual',boundary:'mixed'});
+            }}/>}
           </div>
         </>}
         {duplicate&&<p role="alert">{t('Choose a unique title.')}</p>}

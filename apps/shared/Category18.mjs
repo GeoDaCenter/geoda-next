@@ -29,8 +29,11 @@ export function fresh(theme,facet) {
     const boundary=['geoequal','geojenks'].includes(theme.method)?'lower':
       ['quantile','jenks','equal','unique'].includes(theme.method)?'upper':'mixed';
     const labels=theme.legend.slice(0,theme.breaks.length+1).map(c=>c.label);
-    return {...existing({title,breaks:theme.breaks,colors:theme.legend.slice(0,labels.length).map(c=>c.color),
-      labels:theme.method==='unique'?labels:null,boundary},theme.field),prior:null};
+    const colors=theme.legend.slice(0,labels.length).map(c=>c.color);
+    const sequential=palette('sequential',colors.length);
+    const scheme=colors.every((color,i)=>color===sequential[i])?'sequential':'custom';
+    return {...existing({title,breaks:theme.breaks,colors,
+      labels:theme.method==='unique'?labels:null,boundary},theme.field),scheme,prior:null};
   }
   return {prior:null,title,field:theme.field,k:5,source:'geoquantile',boundary:'mixed',scheme:'sequential',
     breaks:null,labels:null,colors:palette('sequential',5)};
