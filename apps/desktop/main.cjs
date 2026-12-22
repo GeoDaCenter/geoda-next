@@ -176,7 +176,7 @@ async function saveExport(event,{bytes,name,extension,epoch,rev},image,shape=nul
     image ? (fromToolbar(event)||fromPanel(event,'image'))&&latest?.epoch===epoch :
     fromTable(event,epoch) && (rev==null || latest.rev===rev));
   if (!valid() || savingExport) throw Error('Refresh the selection or finish the active export.');
-  const types=shape?.kind==='categories'?['gda']:image?['png','svg','bmp']:['geojson','csv','zip','gpkg','dbf','gml','gda','parquet','arrow'];
+  const types=shape?.kind==='categories'?['gda']:image?['png','svg','bmp']:['geojson','csv','zip','gpkg','dbf','gml','gda','parquet','arrow','kml','ods'];
   if (!types.includes(extension) ||
       typeof name!=='string' || !name.trim() || name.startsWith('.') ||
       Buffer.byteLength(name)>200 || /[\x00-\x1f\x7f/\\:]/.test(name) ||

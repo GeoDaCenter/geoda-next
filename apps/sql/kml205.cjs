@@ -77,7 +77,9 @@ function kml(bytes){
       if(!key||Object.hasOwn(properties,key))throw Error('Missing or duplicate KML field: '+key);
       properties[key]=value;
     }
-    if(node.id)set('id',node.id);
+    const own=children(node,'ExtendedData').some(d=>children(d,'SchemaData').some(s=>s.url==='#GeoDaNextFields'));
+    const restored=own?require('../shared/gml32.cjs').featureKey(node.id):undefined;
+    if(node.id&&restored===undefined)set('id',node.id);
     for(const field of node.children){
       if(field.key==='name'||field.key==='description')set(field.key==='name'?'Name':field.key,field.text);
       if(field.key==='TimeStamp')set('timestamp',one(field,'when').text);
@@ -94,7 +96,7 @@ function kml(bytes){
         }
       }
     }
-    features.push({type:'Feature',id:node.id,properties,geometry:shape(node)});
+    features.push({type:'Feature',id:restored??node.id,properties,geometry:shape(node)});
   });
   parser.write(new TextDecoder('utf-8',{fatal:true}).decode(bytes)).close();
   if(!features.length)reject();

@@ -8,6 +8,8 @@ const types={
   parquet:'GeoParquet (*.parquet)',
   arrow:'GeoArrow (*.arrow)',
   geojson:'GeoJSON (*.geojson)',
+  kml:'Keyhole Markup Language (*.kml)',
+  ods:'OpenDocument Spreadsheet (*.ods)',
   gml:'Geography Markup Language (*.gml)',
   csv:'Comma Separated Values (*.csv)',
   gpkg:'GeoPackage (*.gpkg)',
@@ -120,7 +122,7 @@ export function Export17({initial,stats,client,close}) {
         coordinates:spatial && format==='csv' && coordinates,
       });
       const copy=companion?await client.exportProject({epoch,rev:selectedOnly?rev:null,
-        spec:{model:'export_project',name:base,selectedOnly:!!selectedOnly,epsg:spatial?(projected||format==='geojson'?epsg:source):0}}):null;
+        spec:{model:'export_project',name:base,selectedOnly:!!selectedOnly,epsg:spatial?(projected||['geojson','kml'].includes(format)?epsg:source):0}}):null;
       if (!latest.current || latest.current.epoch!==epoch ||
           (selectedOnly && latest.current.rev!==rev) || result.rows!==count)
         throw Error('Selection or dataset changed. Try again.');
@@ -153,7 +155,7 @@ export function Export17({initial,stats,client,close}) {
         </label>
         <label>{t("Format")}
           <select id="export-format" value={format} onChange={e=>setFormat(e.target.value)}>
-            {Object.entries(types).filter(([k])=>spatial || ['csv','dbf'].includes(k))
+            {Object.entries(types).filter(([k])=>spatial || ['csv','dbf','ods'].includes(k))
               .map(([id,label])=><option key={id} value={id}>{t(label)}</option>)}
           </select>
         </label>
@@ -162,6 +164,8 @@ export function Export17({initial,stats,client,close}) {
             onChange={e=>setCoordinates(e.target.checked)}/> {t("Include geometry (X / Y for points, WKT for polygons)")}
         </label>}
         {['arrow','parquet'].includes(format)&&<small className="tool-wide">{t('Stores geometry as WKB with projection metadata and a row ID.')}</small>}
+        {format==='kml'&&<small className="tool-wide">{t('KML uses WGS 84 longitude and latitude. Attributes are saved as ExtendedData.')}</small>}
+        {format==='ods'&&<small className="tool-wide">{t('Saves attributes and row IDs to a spreadsheet without geometry.')}</small>}
         {format==='geojson' && <small className="tool-wide">{t("GeoJSON uses WGS 84. Choose GeoPackage or Shapefile to change the CRS.")}</small>}
         {format==='gml'&&<>
           <label>{t("GML version")}

@@ -1,4 +1,8 @@
 {
+  "Keyhole Markup Language (*.kml)": "地理标记文件 (*.kml)",
+  "OpenDocument Spreadsheet (*.ods)": "开放文档电子表格 (*.ods)",
+  "KML uses WGS 84 longitude and latitude. Attributes are saved as ExtendedData.": "KML 使用 WGS 84 经纬度。属性保存在 ExtendedData 中。",
+  "Saves attributes and row IDs to a spreadsheet without geometry.": "将属性和行标识保存到电子表格，不含几何。",
   "Stores geometry as WKB with projection metadata and a row ID.": "按 WKB 格式保存几何，同时保存投影信息与行标识。",
   "Output file": "输出文件",
   "Format": "格式",

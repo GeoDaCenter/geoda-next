@@ -113,4 +113,4 @@ function gml3(columns,rows,geometries,extent,epsg,layer){
   lines.push('</ogr:FeatureCollection>','');
   return new TextEncoder().encode(lines.join('\n'));
 }
-module.exports={gml,gml3,featureKey};
+module.exports={gml,gml3,featureKey,featureId,xml};

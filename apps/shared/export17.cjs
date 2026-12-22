@@ -20,14 +20,15 @@ function csv(values) {
 
 async function exportData(request,{query,describe,project,scalar,sqlite,parquet},summary=null) {
   const {format,epsg=4326,selectedKeys,coordinates=false}=request;
-  if (!['csv','geojson','shp','gpkg','dbf','gml','arrow','parquet'].includes(format)) throw Error('Unsupported export format.');
+  if (!['csv','geojson','shp','gpkg','dbf','gml','arrow','parquet','ods','kml'].includes(format)) throw Error('Unsupported export format.');
   if (format==='geojson' && epsg!==4326) throw Error('GeoJSON requires WGS84 longitude and latitude.');
+  if(format==='kml'&&epsg!==4326)throw Error('KML requires WGS84 longitude and latitude.');
   wkt(epsg);
   // summary is an internal groups() plan. Never accept a renderer-supplied
   // FROM clause, membership list or generated identity field for an aggregate.
   const main=summary??await describe({name:'geoda'});
   const relation=summary?'('+summary.sql+')':'geoda';
-  const useGeom=!(format==='dbf' || (format==='csv' && !coordinates));
+  const useGeom=!(['dbf','ods'].includes(format) || (format==='csv' && !coordinates));
   if (useGeom && !main.geometryType) throw Error('No spatial features. Save the table as CSV or DBF.');
   const selected=request.op==='exportSelected';
   if (selected && (!Array.isArray(selectedKeys) || !selectedKeys.length ||
@@ -126,6 +127,8 @@ async function exportData(request,{query,describe,project,scalar,sqlite,parquet}
     let bytes;
     if (format==='csv') bytes=encoder.encode(output.join(''));
     if (format==='geojson') bytes=encoder.encode('{"type":"FeatureCollection","features":['+output.join(',')+']}');
+    if (format==='ods') bytes=require('./documents212.cjs').ods(columns,rows);
+    if (format==='kml') bytes=require('./documents212.cjs').kml(columns,rows,geometry);
     if (format==='shp') bytes=shapefile(rows,columns,geometry,wkt(epsg,true));
     if (format==='dbf') bytes=dbase(columns,rows).dbf;
     if (format==='gml'){
