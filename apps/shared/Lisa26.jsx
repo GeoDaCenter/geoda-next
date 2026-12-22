@@ -1,7 +1,7 @@
 import React,{useEffect,useMemo,useState} from 'react';
 import {validMoranTime} from './moranViews.cjs';
 import {autoRestore,localMoranKinds,localMaps,lisaStyle,lisaMethods,lisaComparisons as alternatives} from './view-state.cjs';
-import {registerLisaMap,exportLisaMap,lisaTitle} from './lisa-image.mjs';
+import {getisInference,registerLisaMap,exportLisaMap,lisaTitle} from './lisa-image.mjs';
 import {useSeed128} from './useSeed128.js';
 import {Box86} from './Box86.jsx';
 import {Sensitivity58} from './Sensitivity58.jsx';
@@ -233,7 +233,7 @@ function MoranPanel({type,display,...props}){
       </div>
     </div>
     {status&&info&&<div className="lm-status" role="status">
-      {keys[hover]+' · '+t(info.label)+(['gearyMulti','gearyLocal'].includes(result.kind)?' · C = ':' · I = ')+format(result.local[hover])+' · p = '+format(result.p[hover])}
+      {keys[hover]+' · '+t(info.label)+(['gearyMulti','gearyLocal'].includes(result.kind)?' · C = ':result.kind==='getis'?' · Gi = ':result.kind==='getisStar'?' · Gi* = ':' · I = ')+format(result.local[hover])+' · p = '+format(result.p[hover])}
     </div>}
   </div>;
 }
@@ -335,8 +335,8 @@ function Axis({axis,value,update,columns}){
 export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,record,activeWeights,weightNames=[],selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
   const t=usePlotText();
   const geary=kind==='gearyLocal';
-  const classic=localMoranKinds.includes(kind)||geary;
   const uni=kind==='lisa26',getis=kind==='getis'||kind==='getisStar',median=kind==='medianLocal';
+  const classic=localMoranKinds.includes(kind)||geary||getis;
   const join=['joinLocal','joinBi','joinCo','quantileLocal','quantileMulti'].includes(kind);
   const portable=localMaps.includes(kind);
   const hiddenMaps=React.useContext(MapHost)?.closed;
@@ -348,12 +348,13 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
     {k:saved.neighborCount,metric:saved.metric,epsg:saved.epsg}:geographic(data));
   const [fields,choose]=useState(()=>initial?initial.fields:advanced?initial28(data,time,kind):uni?['p_PHA10' in data.columns?'p_PHA10':data.x]:join?initial29(data,time,kind):initial27(data,time,kind));
   const [name,pick]=useState(saved?saved.weights:activeWeights||(advanced?'@knn':''));
-  const [standard,normalize]=useState(true),[separate,axes]=useState(saved?.separateMedians??false);
+  const [draftStandard,stageStandard]=useState(true);
+  const [standard,normalize]=useState(saved?.rowStandardized??true),[separate,axes]=useState(saved?.separateMedians??false);
   const repeats=[99,199,499,999,9999,99999];
   const [count,setCount]=useState(saved&&!repeats.includes(saved.permutations)?'other':String(saved?.permutations??999));
   const [custom,setCustom]=useState(String(saved?.permutations??9999));
   const {seed,setSeed,ranges,setRanges,fixed,fix}=useSeed128();
-  const [result,accept]=useState(initialResult??null);
+  const [result,accept]=useState(()=>getis&&initialResult?{...initialResult,standard}:initialResult??null);
   const [other,compare]=useState(()=>initialResult?.paired?{...initialResult.paired,standard:saved?.compareStandard,medianAxes:saved?.medianAxes}:null);
   const [pairType,setPairType]=useState(saved?.compareMap??'cluster');
   const [pairAxes,setPairAxes]=useState(saved?.medianAxes??'legacy');
@@ -389,7 +390,6 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
     const palette=lisaStyle(other.kind);
     for(const t of ['cluster','significance'])for(const row of v.legends[t]){
       if(row.i>=0)row.color=palette[t+'Colors'][row.i];
-      if(t==='cluster'&&row.i>0&&['getis','getisStar'].includes(other.kind))row.label=row.i===1?'High':'Low';
     }
     return v;
   },[other,method]);
@@ -422,6 +422,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
     record?.(result.fields,{
       weights:name,permutations:result.permutations,seed:result.seed,ranges:result.ranges,
       ...(median?{separateMedians:separate}:{}),
+      ...(getis?{rowStandardized:result.standard}:{}),
       ...(name==='@knn'?{neighborCount:knn.k,metric:knn.metric,epsg:knn.epsg}:{}),
       threshold:result.inference.alpha,correction:method,shape,status,...visible,...split?.recipe,...(other?pairSettings(other,pairType):{}),
       clusterColors:colors.cluster,significanceColors:colors.significance
@@ -472,7 +473,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
   }
   function change(v){reset();choose(v);}
   function askOutputs(){
-    stageOutputs({...visible});
+    stageOutputs({...visible});stageStandard(standard);
     show('What windows to open?');
   }
   function check(key,label){
@@ -497,14 +498,16 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       if(!config&&!seed.trim()&&fixed)throw Error('Enter a random seed.');
       const recipe=config??pendingAxes.current;
       const partition=split??await lisaPartition(recipe,run);
+      const useRows=getis&&popup==='What windows to open?'?draftStandard:standard;
       const next=await request('lisa',{...(join?options:{}),kind,fields,seed:value,ranges:config?.ranges??Number(ranges),permutations:n,alpha:recipe?.threshold??result?.inference.alpha??.05,
-        standard,medianAxes:separate?'separate':'legacy'});
+        standard:useRows,medianAxes:separate?'separate':'legacy'});
       const settings=other?pairSettings(other,pairType):(config??pendingAxes.current);
       const right=settings?.compareKind?await computeRight(next,settings):null;
       if(popup==='What windows to open?')toggle(draftOutputs);
+      if(getis)normalize(useRows);
       promptOutputs(false);
       pendingAxes.current=null;
-      editSettings(false);inspectBox(null);setGroups(null);compare(right);accept(next);adjust(recipe?.correction??method);input(String(next.inference.alpha));condition(partition);
+      editSettings(false);inspectBox(null);setGroups(null);compare(right);accept(getis?{...next,standard:useRows}:next);adjust(recipe?.correction??method);input(String(next.inference.alpha));condition(partition);
     });
   }
   function classifyBox(method){
@@ -615,8 +618,10 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       label:prefix+' · '+item.label,field:prefix+'_'+item.field}));
     savePopup([...side(result,view,'Main'),...side(other,otherView,'Linked')]);
   }
+  const getisTitle=kind==='getis'?'Gi':'Gi*';
   const saveTitle=geary?'Save Results: LocalGeary':'Save Results: LISA';
-  const indexTitle=geary?'LocalGeary Indices':'Lisa Indices';
+  const saveNames=getis?[kind==='getis'?'G':'G*','cluster category','pseudo p-value']:
+    [geary?'LocalGeary Indices':'Lisa Indices','Clusters','Significance'];
   const page=menu?.page;
   function submenu(id,label,key){
     return <button id={id} data-submenu={key} onClick={()=>setMenu({...menu,page:key})}>{t(label)}</button>;
@@ -678,8 +683,8 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
         {weightNames.map(k=><option key={k}>{k}</option>)}
       </select></label>
       {name==='@knn'&&<Knn28 config={knn} change={patch=>{reset();configure(patch)}}/>}
-      {getis&&<label><input id="lisa26-standard" type="checkbox" checked={standard}
-        onChange={e=>{reset();normalize(e.target.checked)}}/>Row-standardized weights</label>}
+      {getis&&!chooseOutputs&&<label><input id="lisa26-standard" type="checkbox" checked={standard}
+        onChange={e=>{reset();normalize(e.target.checked)}}/>{t('using row-standardized weights')}</label>}
       {median&&!chooseOutputs&&<label><input id="lisa26-separate" type="checkbox" checked={separate}
         onChange={e=>{reset();axes(e.target.checked)}}/>{t('Separate median for spatial lag')}</label>}
       {!chooseOutputs&&popup!=='Randomization'&&counts}
@@ -805,11 +810,14 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
     </div>}
     </>:<div className="xp-empty">{t(busy?'Running conditional permutations…':'Choose variables and weights, then click OK.')}</div>}
     {popup&&popup!=='Cluster Intersections'&&<fieldset className="lisa-popup" role="dialog" aria-label={popup} disabled={busy}>
-      <div className="xp-row"><h3>{t(classic&&popup==='Save Results'&&!rankFields?saveTitle:popup)}</h3>
+      <div className="xp-row"><h3>{getis&&popup==='Save Results'&&!rankFields?t('Save Results')+' · '+getisTitle+' · '+getisInference(result,t):
+        t(classic&&popup==='Save Results'&&!rankFields?saveTitle:popup)}</h3>
         <button id="lisa26-done" onClick={()=>show('')}>{t('Close')}</button></div>
       {error&&<div role="alert">{error}</div>}
       {popup==='What windows to open?'&&<div className="lisa-outputs">
         {views}
+        {getis&&<label><input id="lisa26-standard" type="checkbox" checked={draftStandard}
+          onChange={e=>stageStandard(e.target.checked)}/>{t('using row-standardized weights')}</label>}
         <details><summary>{t('Randomization')}</summary>{counts}</details>
         <button id="lisa26-run" className="lisa-main" disabled={!Object.values(draftOutputs).some(Boolean)}
           onClick={()=>calculate()}>{t(busy?'Working…':'OK')}</button>
@@ -835,7 +843,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
           <option value="legacy">Shared X median</option><option value="separate">Separate medians</option>
         </select></label>}
         {['getis','getisStar'].includes(comparison)&&<label><input type="checkbox" checked={pairStandard}
-          onChange={e=>setPairStandard(e.target.checked)}/>Row-standardized weights</label>}
+          onChange={e=>setPairStandard(e.target.checked)}/>{t('using row-standardized weights')}</label>}
         <button id="lisa46-go" className="lisa-main" disabled={['ebLocal','diffLocal'].includes(comparison)&&(!secondRef||secondRef===reference)} onClick={launchComparison}>Compare</button>
         <small>Uses matching neighbors, seed, CPU ranges and permutation count. G and G* require nonnegative values.
           {kind==='diffLocal'&&' Compare the change with either original period. High and low changes are relative to the mean change.'}
@@ -850,7 +858,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
         {(rankFields||outputs(result,view)).map(({label},i)=>{
           const edit=patch=>rename(save.map((v,j)=>i===j?{...v,...patch}:v));
           return <div key={i} className="xp-row">
-            <label><input type="checkbox" checked={save[i].enabled} onChange={e=>edit({enabled:e.target.checked})}/>{t(classic&&!rankFields&&i<3?[indexTitle,'Clusters','Significance'][i]:label)}</label>
+            <label><input type="checkbox" checked={save[i].enabled} onChange={e=>edit({enabled:e.target.checked})}/>{t(classic&&!rankFields&&i<3?saveNames[i]:label)}</label>
             <input type="text" aria-label={label+' field'} value={save[i].field}
               disabled={!save[i].enabled} onChange={e=>edit({field:e.target.value})}/>
           </div>;

@@ -8,7 +8,7 @@ const onlineThemes=require('./baseStyles.json');
 const baseSources=['none','earth','atlas','maplibre',...Object.keys(onlineThemes)];
 const themes=require('./category18.json');
 const facets=require('./conditional.json');
-const localFields={lisa26:1,medianLocal:1,diffLocal:2,ebLocal:2,gearyLocal:1,localBi:2,gearyMulti:-1};
+const localFields={lisa26:1,medianLocal:1,diffLocal:2,ebLocal:2,gearyLocal:1,getis:1,getisStar:1,localBi:2,gearyMulti:-1};
 const localMaps=Object.keys(localFields);
 const {cartOptions}=require('./cartogram.cjs');
 const {coOptions,schemes}=require('./colocation.cjs');
@@ -220,7 +220,9 @@ const uniDefaults={...lisaDefaults,significance:false};
 const localMoranKinds=['lisa26','medianLocal','diffLocal','ebLocal'];
 const gearyDefaults={...uniDefaults,clusterColors:schemes.geary.colors,
   significanceColors:['#f0f0f0','#4bff50','#06c40b','#037406','#014603','#003202','#002600']};
+const getisDefaults={...gearyDefaults,clusterColors:schemes.localG.colors,rowStandardized:true};
 function lisaStyle(kind){
+  if(kind==='getis'||kind==='getisStar')return getisDefaults;
   if(kind==='gearyLocal')return gearyDefaults;
   if(kind==='gearyMulti')return multiDefaults;
   return localMoranKinds.includes(kind)?uniDefaults:lisaDefaults;
@@ -265,7 +267,8 @@ function matchPlan(fields,o){
 function lisaOptions(input,kind,field){
   const defaults=lisaStyle(kind);
   const o=Object.fromEntries(Object.entries(defaults).map(([k,d])=>[k,Object.hasOwn(input,k)?input[k]:d]));
-  if(kind==='gearyLocal'&&o.scatter)return null;
+  if(['gearyLocal','getis','getisStar'].includes(kind)&&o.scatter)return null;
+  if('rowStandardized' in o&&typeof o.rowStandardized!=='boolean')return null;
   if(kind==='medianLocal'){
     o.separateMedians=input.separateMedians??false;
     if(typeof o.separateMedians!=='boolean')return null;

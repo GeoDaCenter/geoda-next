@@ -31,7 +31,7 @@
 |19|Clusters|操作，19 项均已走查|Validation 单列报告和可选的多分区比较已接通|各项差异见 19.1–19.19，下一项 Moran Scatter Plot|
 |20|Moran Scatter Plot|操作，单变量与双变量运行，差分提示、EB 对话框及右键|四类窗口、跨期校验、配色和推断接口，双端项目重开通过|无权重交互、部分扩展面板和剪贴板仍待核，见 20.1|
 |21|Spatial Correlogram / Distance Scatter Plot|操作，两个参数窗口、估算和相关图 Apply。距离散点图菜单补核源码|双端 15 组相关、三条 LOESS、按配对联动、配色和重开通过|见 21.1–21.2，下一项 Cluster Maps|
-|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.3，下一项 Local G / G*|
+|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.4，下一项 Bivariate Local Moran|
 |23|Time|源码，旧版要求时间变量，工具栏唤起时间选择器|无时间组时禁用按钮。创建时间组并保存重开后，点击直接打开 Time Player|Time → Time Editor 保留创建时间组的入口。逐期播放与循环仍待核|
 |24|Averages Chart|实看，Selected / Unselected 与双重差分|打开均值图窗口|两组默认值、时间段、差分检验需分别对照|
 |25|Regression|源码，经典回归窗口|打开回归窗口|变量分配、模型选择、报告和保存预测值未在此轮验证|
@@ -408,6 +408,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 在旧版 Oaxaca 操作 First Variable (X)、Weights → What windows to open? → 默认仅 Cluster Map。确认 999 次置换标题 C_ppov_20、从 Select 至 Refresh 十个工具、Options 的置换与种子、显著性、条件图、图与邻居、选区形状、导出，Save Results: LocalGeary 默认三列全选。对照 LocalGearyMapNewView.cpp，右键与 Options 共用 ID_LISAMAP_NEW_VIEW_MENU_OPTIONS。
 - 按[第一卷 §17.3 的双窗截图](https://lanselin.github.io/introbook_vol1/local-geary.html)分开显示两图。与旧版多边形 Geary 配色对应，主图和比较图复用相同色表，悬停显示 C，中文负相关与一般的负值区分。禁用无效散点输出。完整十按钮和图网络选项仍需补齐。
 - visit193，Electron/Metal 中文和 Chromium/Wasm 英文、MCP 和 WebMCP。Oaxaca p_PHA10 Queen 99,999 次，聚类 [446,51,51,6,16]、显著性 [446,77,39,5,3,0]，首 100 行与旧版逐值比对。右键保存框、选中 16 个负相关地区、双图重开、阈值 .01 留 47 地区、写回 Geary_I、Geary_CL、Geary_P。桌面截图按内容定位并拒绝空图，见 runs/phase193。
+
+### 22.4　Local G / G* · 阶段 194
+
+- 旧版分别启动 Local G、Local G*，首步 X 和权重，次步显著性图未选、聚类图与行标准化已选。Gi 取消行标准化后标题含 pseudo p (999 perm), binary W，实看十按钮、Options、Save Results 默认 G、C_ID、PP_VAL，Close 保留源数据。G* 结果字段 G_STR 与右键共用菜单由 GetisOrdMapNewView.cpp 补核，未逐一操作每个子菜单。Next 只保留一个 Show Status Bar。
+- 对照[第一卷 §17.4 的 Gi* 图](https://lanselin.github.io/introbook_vol1/getis-ord-statistics.html)。按两步配置、按 High / Low 分类，标题区分 Gi、Gi* 及权重，取消丢弃草稿。主分析 rowStandardized 独立于 compareStandard，项目和两端工具均支持。
+- visit194，Electron/Metal 中文和 Chromium/Wasm 英文、MCP/WebMCP。Oaxaca p_PHA10 Queen 行标准化 99,999 次，两类统计量均 [453,54,63]，Gi* 显著性 [453,70,34,11,1,1]，各前 100 行与旧版核对。重开保留 Gi 二元、Gi* 行标准化，自动化写入 570 行 G_STR、C_ID、PP_VAL 后核对前 25 行。见 runs/phase194。
 
 ## 复核依据
 

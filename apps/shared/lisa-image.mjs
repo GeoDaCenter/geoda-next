@@ -10,10 +10,17 @@ export function registerLisaMap(id,type,panel){
   panels.set(k,panel);
   return ()=>{if(panels.get(k)===panel)panels.delete(k)};
 }
+export function getisInference(result,t){
+  return t('pseudo p')+' ('+result.permutations+' '+t('permutations')+') · '+t(result.standard===false?'binary W':'row-standardized W');
+}
 export function lisaTitle(type,result,override,t=s=>s){
   const weights=result.name==='@rook'?'Rook':result.name||'Queen';
   const bi=result.kind==='localBi';
   const fields=bi?result.fields[0]+' × lag('+result.fields[1]+')':result.fields.join(', ');
+  if(result.kind==='getis'||result.kind==='getisStar'){
+    return (result.kind==='getis'?'Gi':'Gi*')+' '+t(type==='cluster'?'Cluster Map':'Significance Map')+
+      ' ('+(override||weights)+') · '+fields+' · '+getisInference(result,t);
+  }
   if(result.kind==='gearyLocal')return t(type==='cluster'?'Local Geary Cluster Map':'Local Geary Significance Map')+
     ' · C_'+fields+' · '+(override||weights);
   const label=type==='cluster'?'LISA Cluster Map':'LISA Significance Map';

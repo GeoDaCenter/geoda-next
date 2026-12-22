@@ -65,7 +65,7 @@ export function screen(result,cutoff){
   const offset=levels.filter(x=>x>cutoff).length;
   const colors=[result.colors[0],...thresholds.map((_,i)=>greens[offset+i])];
   return {cluster,significance,counts,cuts,cores,cutoff,floor,
-    legends:{cluster:legend(cluster,result.labels,result.colors,counts),significance:legend(significance,labels,colors,cuts)}};
+    legends:{cluster:legend(cluster,['getis','getisStar'].includes(result.kind)?['Not Significant','High','Low']:result.labels,result.colors,counts),significance:legend(significance,labels,colors,cuts)}};
 }
 
 export function outputs(result,view){
