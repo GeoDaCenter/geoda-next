@@ -1,4 +1,5 @@
 import React,{useState,useMemo,useEffect} from 'react';
+import {usePlotText} from './locale.jsx';
 import {Plot,style} from './Explore.jsx';
 import {groupOf} from './time20.mjs';
 import {Save100} from './Save100.jsx';
@@ -13,11 +14,11 @@ export function initial24(data,time,kind){
 }
 
 export function Moran24({data,time,kind,fields,onChange}){
-  const diff=kind==='moranDiff',eb=kind==='moranEB';
+  const t=usePlotText(),diff=kind==='moranDiff',eb=kind==='moranEB';
   if(diff&&!time?.groups?.length){
-    return <span role="status">Use Time → Time Editor to group at least two observations of the same variable across time.</span>;
+    return <span role="status">{t('Use Time → Time Editor to group at least two observations of the same variable across time.')}</span>;
   }
-  const labels=diff?['Time 1','Time 2']:eb?['Event','Base']:['First Variable (X)','Second Variable (Y)'];
+  const labels=diff?['Time 1','Time 2']:eb?['Event Variable','Base Variable']:['First Variable (X)','Second Variable (Y)'];
   const options=(time?.groups||[]).map(g=>[g.fields[0],g.name]);
   if(!diff)for(const f of Object.keys(data.columns))if(!groupOf(time,f))options.push([f,f]);
   function set(i,field){
@@ -32,7 +33,7 @@ export function Moran24({data,time,kind,fields,onChange}){
       const period=group?.fields.indexOf(field);
       const title=diff?'Select variable':label;
       return <React.Fragment key={i}>
-        {(!diff||i===0)&&<label>{title}
+        {(!diff||i===0)&&<label>{t(title)}
           <select aria-label={title} id={'moran24-variable-'+i} value={group?.fields[0]||field||''}
             onChange={e=>{
               const key=e.target.value;
@@ -46,7 +47,7 @@ export function Moran24({data,time,kind,fields,onChange}){
             {options.map(([key,name])=><option key={key} value={key}>{name}</option>)}
           </select>
         </label>}
-        {group&&<label>{diff?label:'Time'}
+        {group&&<label>{t(diff?label:'Time')}
           <select aria-label={diff?label:label+' time'} id={'moran24-period-'+i} value={period}
             onChange={e=>set(i,group.fields[+e.target.value])}>
             {time.labels.map((name,j)=><option key={j} value={j}>{name}</option>)}

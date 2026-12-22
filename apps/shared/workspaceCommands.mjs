@@ -31,12 +31,14 @@ import {indicatorFields} from './indicatorViews.cjs';
 import {cuts123,counterpart123} from './cuts123.mjs';
 import {regionKinds,treeKinds,writeTree,regionSpec,spatialDefaults,regionAuto} from './regionalViews.cjs';
 const analyses=[...regionKinds,...partitions,'ward','dbscan30','hdbscan30','heat30'];
-const kinds=[...methods,'neighborMatch',...localMaps,...multiKinds,'matrix','conditional','mapView','compare','movie','colocation','cartogram','SCATTER','box','HISTOGRAM','averages',...analyses];
+import {moranKinds,moranArgs,moranSpec,validMoranTime} from './moranViews.cjs';
+const kinds=[...moranKinds,...methods,'neighborMatch',...localMaps,...multiKinds,'matrix','conditional','mapView','compare','movie','colocation','cartogram','SCATTER','box','HISTOGRAM','averages',...analyses];
 const distributionStyle=['axisFixed','displayFixed','sync','fixed','showStats','status','showAxes','displayDigits','axisDigits','background','markColor'];
 const plotStyle=['point','shape','status'];
 const classStyle=[...plotStyle,'colorField','theme','k','colorCuts'];
 const localArgs=[...Object.keys(lisaDefaults),'compareKind','compareField','compareSecond','compareMap','medianAxes','compareStandard','horizontalField','verticalField','hm','hk','vm','vk','neighborCount','metric','epsg'];
 const perKind={
+  ...Object.fromEntries(moranKinds.map(k=>[k,moranArgs])),
   ...Object.fromEntries(rateKinds.map(k=>[k,['classification','rateScale','classes',...(k==='rate'?[]:['referenceRate']),...(['spatialrate','spatialeb'].includes(k)?['weightsName']:[])]])),
   validity22:['originIndicator','targetIndicator','additional','inspectConnectivity','mapIndex','epsg','k','numberOfRegions','weights','shape','background'],
   match22:['originIndicator','targetIndicator','originIds','k','numberOfRegions','weights','shape','background'],
@@ -125,7 +127,7 @@ const plotArgs={
   bound:number(0,Number.MAX_VALUE),boundField:string(1024,0),elbow:bool,inspectStarts:bool,randomArithmetic:choice('split','fused'),
   fields:list(0,32),style:string(135),secondary:string(135,0),reference:string(1024,0),secondReference:string(1024,0),
   preset:choice(...Object.keys(presets)),showSettings:bool,sync:bool,syncSecond:bool,syncX:bool,syncY:bool,timeScale:bool,
-  fixed:bool,bars:bool,standard:bool,lowess:bool,linear:bool,regimes:bool,statistics:bool,
+  dynamic:bool,fixed:bool,bars:bool,standard:bool,lowess:bool,linear:bool,regimes:bool,statistics:bool,
   hinge:{type:'number',enum:[1.5,3]},intervals:integer(1,200),count:integer(0,4095),
   transform:choice('zscore','raw','mad','range','adjust','demean'),distance:choice('euclidean','manhattan'),
   spatialMode:choice('attributes','repair','manual','auto','only','include'),clusterMethod:choice('kmeans','kmedians','pam','spectral','ward'),
@@ -144,7 +146,7 @@ const plotArgs={
 const tool=(name,description,properties,required)=>({
   name:'geoda_'+name,description,inputSchema:{type:'object',properties,required,additionalProperties:false}
 });
-const help='For validity22 set originIndicator to field:NAME (integer or text) with fields [] for spatial validation, or ward, kmeans, schc, skater or redcap with numeric fields. Optional targetIndicator and additional compare up to eight indicators. Use mapIndex (zero-based) for rows and save, inspectConnectivity for components or paths. For makespatial supply the saved integer cluster indicator in indicator, assessment fields and weights queen, rook or active. Set traceRepair for up to 512 rows or sourceClusters to inspect the initial partition. For match22 set originIndicator and targetIndicator to field:NAME, kmeans, ward, skater, schc or redcap. Use fields [] for a saved pair. Supply originIds as actual indicator IDs. For maxp supply minRegionSize or a positive bound with boundField. constructionAttempts (1–9999) controls the initial partitions and maxIterations controls local search. No fixed k. For AZP choose numberOfRegions (2–128), zoningSearch azp, tabu or sa, maxIterations for ConvTabu or MaxIt, and either starts for ARiSeL, initialField or initialSchc. For REDCAP use linkage first for first-order single or ward, average, complete, single for full order. For SKATER and REDCAP use numberOfRegions (2–64) and either minRegionSize or boundField with bound. Check requested and k in the result for unmet targets. Bubble fields are X, Y and optional size. Changing size also changes colorField unless supplied separately. Use scale 0.05–2, standard for axis units and origin for zero lines. For matrix, use axisDigits (0–8) with axisFixed to control trailing zeroes. For HISTOGRAM, box and SCATTER, axisFixed and displayFixed preserve trailing zeroes. Use axisDigits and displayDigits (digits for SCATTER). SCATTER fields are [X,Y]. geoda_analysis_rows returns displayed coordinates for up to 1000 records. For averages use one field, a pair or a complete series with seriesName. meanGroups defaults to selected and unselected, periods are zero-based [0,0]. valueRange is [] for automatic or [min,max]. Matrix pairs use zero-based row Y, column X. Use standard for correlations. For HISTOGRAM use histogramMethod histogram (equal intervals), unique or custom:<title>. Use showStats with binColumns for statistics below the bars, multicolor for category colors. Histogram and box support displayDigits, axisDigits, showAxes, status, background and markColor. For cartogram supply two fields [Circle Size, Circle Color], often the same. Default box15. Set status to show the size and color on hover. Styles custom:<title>, themeless, box15, box30, percentile, stddev, unique (integer color), geoquantile, geoequal or geojenks (k=2..10). cartCamera is [normalized center x and y in -1..2, zoom 1..24], initially [0.5,0.5,1]. cartIterations is the total number, initially 100. Set linkedMap=true for a separate linked polygon window. cartOrder is a permutation of zero-based legend ids, cartColors are hex colors indexed by id. For individual numeric category maps use mapView with style unique (up to 64 codes). For colocation supply 2 to 16 different integer fields. Excluded codes join Others. coOrder uses all summary.legend keys including hidden codes. coColors are hex swatches in that order. Movie uses kind movie and one sequence field to animate existing views. Two fields retain the legacy linked-map layout. Supply either frame (one-based rank, 0 clears) or cutoff (inclusive at six displayed decimals, >= for descending), with the current workspace revision to change the linked selection. Without a seek the selection stays unchanged. Use numeric fields in axis order. Matrix and pcp take 2 to 32 distinct fields. For bubble use X, Y and optionally size. Set colorField separately for bubble or pcp. For 3d use X, Y, Z, angles [yaw, pitch] in degrees, projectTo [2] for XY, [1] for XZ, [0] for YZ. Set brushCenter and brushSize together or clearBox=true. The box is an overlay until geoda_cube_select applies it to linked rows. Use dataPoints=false for projections alone and highlight for the selected color. Conditional takes horizontal, vertical, X and (scatter only) Y. Use intervals for histogram, lowess, span, iterations, delta and slopes for scatter. Empty cells retain their number. Omit each axis with hm or vm set to none. Set hm, vm or theme to geoquantile, geoequal, geojenks, unique, box15, box30, percentile, stddev, a saved custom style or inline with hCuts, vCuts or colorCuts. For mapView use basemap to select a background. Online themes require online=true and request tiles for the viewport from tiles.openfreemap.org. Maps accept a style from mapStyles and an optional reference column from the same time group. Cluster views use up to 1000 rows and 32 columns. PCA and MDS take two or more fields, standardization z or center and optional zero-based axes. For t-SNE set perplexity, maxIterations, seed and optional captureIteration to inspect or save a step. For spectral set affinity knn, mutual or gaussian. graphRow is one-based (0 disables). Up to 512 rows support graph inspection and non-Gaussian modeSolver full or single. For PAM use medoidMethod pam, clara or clarans. Choose numeric fields or fields=[] and centroid EPSG 3435, 32616 or 3857. Medoids include one-based rows and source keys. Rates take events then population, with rateScale, classification and optional weightsName for spatial rates. For kmeans or kmedians choose k, seed, starts, maxIterations, components (0 for raw fields), transform, optional boundField and positive bound. K-medians requires random initialization and Manhattan distance. Use cluster_rows for displayed labels and cluster_save for writing them to a new column. For neighborMatch use 1–32 distinct fields, neighborCount, metric, epsg, matchTransform, distance and probability threshold. Use matchPanel selection with matchKeys for a fixed reference, field with compareField, matchOperator (eq, le, ge, lt, gt) and matchValue, or gearyMulti with matchPermutations (0 skips Geary, positive requires standardized Euclidean and 2+ fields), optionally bonferroni at alpha 0.01. For gearyMulti use 2–32 distinct fields, up to 99999 permutations (others up to 9999), scatter for parallel coordinates and three cluster colors (not significant, positive, negative). For Local Moran use lisa26, one field, weights "" for Queen, "@rook", a named matrix or "@knn" with neighborCount, metric and epsg. Set threshold in (0,1], correction and visibility flags cluster, significance and scatter. For bivariate localBi use two distinct fields X and Y (spatial lag) and compareKind reverse to map both directions. For paired Local Moran set compareKind, optional compareField (default same) and compareMap (cluster or significance). For diffLocal use compareField minus compareSecond, for ebLocal use compareField events and compareSecond population. Use medianAxes for medianLocal or compareStandard for getis/getisStar. End with compareKind none. For conditional Local Moran cluster maps set horizontalField and optional verticalField with hm/vm (geoquantile, geoequal, geojenks) and hk/vk (2 to 6). Clear horizontalField with "" to return to one map. Cluster colors start with not significant, then HH, LL, LH, HL. Significance colors start with not significant followed by six bands in order.';
+const help='For global Moran scatter plots use moran [X], moranBi [X,Y] with lagged Y, moranDiff [time1,time2] from one group (time1 minus time2), or moranEB [events,base]. Weights "" means Queen, @rook means Rook, or use a matrix name. Optional permutations 9 to 99999, seed, regimes and dynamic. For validity22 set originIndicator to field:NAME (integer or text) with fields [] for spatial validation, or ward, kmeans, schc, skater or redcap with numeric fields. Optional targetIndicator and additional compare up to eight indicators. Use mapIndex (zero-based) for rows and save, inspectConnectivity for components or paths. For makespatial supply the saved integer cluster indicator in indicator, assessment fields and weights queen, rook or active. Set traceRepair for up to 512 rows or sourceClusters to inspect the initial partition. For match22 set originIndicator and targetIndicator to field:NAME, kmeans, ward, skater, schc or redcap. Use fields [] for a saved pair. Supply originIds as actual indicator IDs. For maxp supply minRegionSize or a positive bound with boundField. constructionAttempts (1–9999) controls the initial partitions and maxIterations controls local search. No fixed k. For AZP choose numberOfRegions (2–128), zoningSearch azp, tabu or sa, maxIterations for ConvTabu or MaxIt, and either starts for ARiSeL, initialField or initialSchc. For REDCAP use linkage first for first-order single or ward, average, complete, single for full order. For SKATER and REDCAP use numberOfRegions (2–64) and either minRegionSize or boundField with bound. Check requested and k in the result for unmet targets. Bubble fields are X, Y and optional size. Changing size also changes colorField unless supplied separately. Use scale 0.05–2, standard for axis units and origin for zero lines. For matrix, use axisDigits (0–8) with axisFixed to control trailing zeroes. For HISTOGRAM, box and SCATTER, axisFixed and displayFixed preserve trailing zeroes. Use axisDigits and displayDigits (digits for SCATTER). SCATTER fields are [X,Y]. geoda_analysis_rows returns displayed coordinates for up to 1000 records. For averages use one field, a pair or a complete series with seriesName. meanGroups defaults to selected and unselected, periods are zero-based [0,0]. valueRange is [] for automatic or [min,max]. Matrix pairs use zero-based row Y, column X. Use standard for correlations. For HISTOGRAM use histogramMethod histogram (equal intervals), unique or custom:<title>. Use showStats with binColumns for statistics below the bars, multicolor for category colors. Histogram and box support displayDigits, axisDigits, showAxes, status, background and markColor. For cartogram supply two fields [Circle Size, Circle Color], often the same. Default box15. Set status to show the size and color on hover. Styles custom:<title>, themeless, box15, box30, percentile, stddev, unique (integer color), geoquantile, geoequal or geojenks (k=2..10). cartCamera is [normalized center x and y in -1..2, zoom 1..24], initially [0.5,0.5,1]. cartIterations is the total number, initially 100. Set linkedMap=true for a separate linked polygon window. cartOrder is a permutation of zero-based legend ids, cartColors are hex colors indexed by id. For individual numeric category maps use mapView with style unique (up to 64 codes). For colocation supply 2 to 16 different integer fields. Excluded codes join Others. coOrder uses all summary.legend keys including hidden codes. coColors are hex swatches in that order. Movie uses kind movie and one sequence field to animate existing views. Two fields retain the legacy linked-map layout. Supply either frame (one-based rank, 0 clears) or cutoff (inclusive at six displayed decimals, >= for descending), with the current workspace revision to change the linked selection. Without a seek the selection stays unchanged. Use numeric fields in axis order. Matrix and pcp take 2 to 32 distinct fields. For bubble use X, Y and optionally size. Set colorField separately for bubble or pcp. For 3d use X, Y, Z, angles [yaw, pitch] in degrees, projectTo [2] for XY, [1] for XZ, [0] for YZ. Set brushCenter and brushSize together or clearBox=true. The box is an overlay until geoda_cube_select applies it to linked rows. Use dataPoints=false for projections alone and highlight for the selected color. Conditional takes horizontal, vertical, X and (scatter only) Y. Use intervals for histogram, lowess, span, iterations, delta and slopes for scatter. Empty cells retain their number. Omit each axis with hm or vm set to none. Set hm, vm or theme to geoquantile, geoequal, geojenks, unique, box15, box30, percentile, stddev, a saved custom style or inline with hCuts, vCuts or colorCuts. For mapView use basemap to select a background. Online themes require online=true and request tiles for the viewport from tiles.openfreemap.org. Maps accept a style from mapStyles and an optional reference column from the same time group. Cluster views use up to 1000 rows and 32 columns. PCA and MDS take two or more fields, standardization z or center and optional zero-based axes. For t-SNE set perplexity, maxIterations, seed and optional captureIteration to inspect or save a step. For spectral set affinity knn, mutual or gaussian. graphRow is one-based (0 disables). Up to 512 rows support graph inspection and non-Gaussian modeSolver full or single. For PAM use medoidMethod pam, clara or clarans. Choose numeric fields or fields=[] and centroid EPSG 3435, 32616 or 3857. Medoids include one-based rows and source keys. Rates take events then population, with rateScale, classification and optional weightsName for spatial rates. For kmeans or kmedians choose k, seed, starts, maxIterations, components (0 for raw fields), transform, optional boundField and positive bound. K-medians requires random initialization and Manhattan distance. Use cluster_rows for displayed labels and cluster_save for writing them to a new column. For neighborMatch use 1–32 distinct fields, neighborCount, metric, epsg, matchTransform, distance and probability threshold. Use matchPanel selection with matchKeys for a fixed reference, field with compareField, matchOperator (eq, le, ge, lt, gt) and matchValue, or gearyMulti with matchPermutations (0 skips Geary, positive requires standardized Euclidean and 2+ fields), optionally bonferroni at alpha 0.01. For gearyMulti use 2–32 distinct fields, up to 99999 permutations (others up to 9999), scatter for parallel coordinates and three cluster colors (not significant, positive, negative). For Local Moran use lisa26, one field, weights "" for Queen, "@rook", a named matrix or "@knn" with neighborCount, metric and epsg. Set threshold in (0,1], correction and visibility flags cluster, significance and scatter. For bivariate localBi use two distinct fields X and Y (spatial lag) and compareKind reverse to map both directions. For paired Local Moran set compareKind, optional compareField (default same) and compareMap (cluster or significance). For diffLocal use compareField minus compareSecond, for ebLocal use compareField events and compareSecond population. Use medianAxes for medianLocal or compareStandard for getis/getisStar. End with compareKind none. For conditional Local Moran cluster maps set horizontalField and optional verticalField with hm/vm (geoquantile, geoequal, geojenks) and hk/vk (2 to 6). Clear horizontalField with "" to return to one map. Cluster colors start with not significant, then HH, LL, LH, HL. Significance colors start with not significant followed by six bands in order.';
 import samples from './samples.json' with {type:'json'};
 export const workspaceTools=[
   tool('open_sample','Open a bundled sample by name in an empty workspace only. Get the available names from geoda_workspace_state. Cannot replace an active project.',
@@ -195,6 +197,8 @@ export const workspaceTools=[
     {epoch,id,completeTree:bool,compareCuts:bool},['epoch','id']),
   tool('cluster_save','Save displayed labels (field, zero for noise). Match maps save original target IDs with unmatched rows left blank. HDBSCAN accepts any combination of field, coreField, membershipField and outlierField. Use distinct new names. Returns a new epoch.',
     {epoch,id,field:string(64),coreField:string(64),membershipField:string(64),outlierField:string(64)},['epoch','id']),
+  tool('moran_results','Read a page of standardized X, spatial lag and quadrants. Provide new column names in fields to write all rows in order (standardized, lag, optional derived field if present). For univariate inference use analytical=true.',
+    {epoch,id,offset:integer(0,1000000),limit:integer(1,100),fields:list(2,3,string(64)),analytical:bool},['epoch','id']),
   tool('cluster_rows','Read the actual displayed cluster labels of a fitted K-Means, K-Medians, hierarchical, K-Medoids, spectral, spatial clustering, DBSCAN or HDBSCAN window. DBSCAN includes role and coreDistance. HDBSCAN includes coreDistance, membership and outlier. Filter by one-based category or 0 for noise. For match22 category 0 means unmatched, targetId is the original label or null. Page with offset and limit. Keys work with geoda_selection.',
     {epoch,id,category:integer(0,1000),offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
   tool('weights','Preview or create Queen, Rook or k-nearest-neighbor weights using source keys or a unique idField. Create and activate set active weights. Inspect named or active weights by matrix ID (key), or page neighbor counts and isolates. For key, returns up to 1000 neighbor IDs.',
@@ -279,6 +283,12 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
   if(centroid&&fields?.length)throw Error('Use empty fields for centroid clustering');
   const names=centroid||centroidOnly?[]:fields??prior?.fields;
   if((kind!=='match22'&&kind!=='validity22'&&!centroid&&!centroidOnly&&!names?.length)||names.some(f=>!theme.columns.includes(f)))throw Error('Choose existing numeric fields');
+  if(moranKinds.includes(kind)){
+    if(!validMoranTime(kind,names,theme.time))throw Error('Choose two periods in the same time group');
+    const view=viewState(kind,names,{...prior?.options,...patch},prior?.rect);
+    if(!view||rows>5000)throw Error('Check Moran variables, weights and settings (up to 5000 rows)');
+    return view;
+  }
   if(methods.includes(kind)){
     if(rows>1000||names.length>32)throw Error('Use up to 1000 rows and 32 variables');
     const settings={...studyDefaults[kind],...prior?.options};
@@ -549,7 +559,7 @@ export function describeWindow(item,epoch){
 }
 export function recordWindow(item,version,fields,options,summary){
   if(version!==(item.version??0))return false;
-  if((['HISTOGRAM','box','SCATTER','matrix','movie','bubble','pcp','3d','conditional'].includes(item.kind)||item.kind==='cartogram'||item.kind==='colocation'||localMaps.includes(item.kind)||item.kind==='neighborMatch'||clusterKinds.includes(item.kind)||item.kind==='weights22'||methods.includes(item.kind))&&fields===null&&options===null){
+  if((['HISTOGRAM','box','SCATTER','matrix','movie','bubble','pcp','3d','conditional'].includes(item.kind)||item.kind==='cartogram'||item.kind==='colocation'||localMaps.includes(item.kind)||item.kind==='neighborMatch'||moranKinds.includes(item.kind)||clusterKinds.includes(item.kind)||item.kind==='weights22'||methods.includes(item.kind))&&fields===null&&options===null){
     // Editing the source controls removes the old result from both the UI
     // and the list of restorable windows until the next successful run.
     item.settings=item.savedView=item.confirmed=item.summary=item.lisaRun=item.members=item.outputs=undefined;
@@ -562,7 +572,7 @@ export function recordWindow(item,version,fields,options,summary){
   if(!v)return false;
   item.confirmed=version;
   item.settings=v;
-  if((['HISTOGRAM','box','SCATTER','matrix','mapView','bubble','pcp','conditional'].includes(item.kind)||item.kind==='cartogram'||item.kind==='colocation'||clusterKinds.includes(item.kind)||methods.includes(item.kind))&&summary){
+  if((['HISTOGRAM','box','SCATTER','matrix','mapView','bubble','pcp','conditional'].includes(item.kind)||item.kind==='cartogram'||item.kind==='colocation'||moranKinds.includes(item.kind)||clusterKinds.includes(item.kind)||methods.includes(item.kind))&&summary){
     const {members,outputs,...stats}=summary;
     item.outputs=outputs;
     item.members=members;
@@ -952,6 +962,38 @@ export async function workspaceCommand(name,args,host){
     }
     return result;
   }
+  if(name==='geoda_moran_results'){
+    if(!prior.ready||!moranKinds.includes(prior.kind))throw Error('Choose a fitted Moran scatter plot');
+    if(args.analytical){
+      if(prior.kind!=='moran'||args.fields)throw Error('Use a univariate window without output fields');
+      const spec=moranSpec(prior);
+      spec.options.params.analytical=true;
+      const report=await host.query(epoch,spec);
+      current();
+      return {epoch,id:prior.id,report};
+    }
+    const fit=host.clusterMembers(prior.id);
+    if(!fit||fit.keys.length!==initial.rows)throw Error('Use a fitted window with up to 5000 rows');
+    const {keys,z,lag,quadrant,derived}=fit;
+    if(args.fields){
+      const names=args.fields.map(s=>s.trim()),columns=[z,lag,derived];
+      const used=new Set((await query({})).columns.map(v=>v.toLowerCase()));
+      const fields=names.map((field,i)=>{
+        if(!field||used.has(field.toLowerCase())||!columns[i])throw Error('Choose distinct new fields for available results');
+        used.add(field.toLowerCase());
+        return {field,values:columns[i]};
+      });
+      if(JSON.stringify(windows().find(v=>v.id===prior.id))!==JSON.stringify(prior))throw Error('Moran settings changed');
+      const next=await host.edit(epoch,{keys,fields});
+      if(!next||next===epoch)throw Error('No table change confirmed');
+      return {epoch:next,fields:names,rows:keys.length};
+    }
+    const {offset=0,limit=100}=args;
+    return {epoch,id:prior.id,offset,total:keys.length,rows:keys.slice(offset,offset+limit).map((key,j)=>{
+      const i=j+offset;
+      return {key,z:z[i],lag:lag[i],quadrant:quadrant[i],...(derived?{derived:derived[i]}:{})};
+    })};
+  }
   if(name==='geoda_cluster_save'){
     if(!prior.ready||!clusterKinds.includes(prior.kind))throw Error('Choose a fitted cluster window');
     const targets=Object.entries({field:'labels',coreField:'core',membershipField:'membership',outlierField:'outlier'})
@@ -1063,6 +1105,13 @@ export async function workspaceCommand(name,args,host){
     current();
   }
   let lisaRun;
+  if(moranKinds.includes(next.kind)){
+    const spec=moranSpec(next,initial.selectedSlots??[],true);
+    const signature=JSON.stringify([epoch,spec]),cached=prior&&host.lisaRun(prior.id);
+    const fit=cached?.signature===signature?cached.result.fit:await host.query(epoch,spec);
+    current();
+    lisaRun={signature,result:{fit}};
+  }
   if(methods.includes(next.kind)){
     const fit=await host.query(epoch,analysisSpec(next));
     current();

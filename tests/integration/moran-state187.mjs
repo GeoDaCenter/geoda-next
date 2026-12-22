@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {buildView,recordWindow} from '../../apps/shared/workspaceCommands.mjs';
+const theme={columns:['a','b','c'],time:{groups:[{fields:['a','b']}]}};
+const build=(fields,opts={})=>buildView({kind:'moranDiff',fields,...opts},null,{theme,rows:30});
+for(const fields of [['a','a'],['a','c'],['c'],[]])assert.throws(()=>build(fields));
+for(const opts of [{seed:-1},{line:'blue'},{permutations:8},{axisDigits:9}])assert.throws(()=>build(['a','b'],opts));
+const item={kind:'moranDiff'};
+const {fields,options}=build(['b','a'],{seed:1,regimes:true,dynamic:false});
+assert(recordWindow(item,0,fields,options,{members:{keys:['k']}}));
+assert(recordWindow(item,0,null,null));
+assert.equal(item.members,undefined);
+assert.equal(item.settings,undefined);
+console.log('PASS differential Moran group guard, inputs and invalidation');

@@ -11,24 +11,28 @@ import {Moran24,initial24,Serial24} from './Moran24.jsx';
 import {groupOf} from './time20.mjs';
 import commands from './commands.json';
 
-const defaults={linear:true,lowess:false,span:.2,iterations:5,delta:.02,origin:true,fixed:true,
-  regimes:false,dynamic:true,shape:'rectangle',digits:4,axisDigits:1};
+import {usePlotText} from './locale.jsx';
+import {plotImage} from './PlotSettings.jsx';
+import {useDark,paper,darkPaper} from './Appearance.jsx';
+import {moranDefaults as defaults,moranSpec,validMoranTime} from './moranViews.cjs';
 const format=(n,d=4)=>Number.isFinite(n)?n.toFixed(d):'—';
 const palette={full:'#593681',selected:'#b52939',other:'#205ba9'};
 const description={full:'All',selected:'Selected',other:'Unselected'};
 const quad=['','High–High','Low–Low','Low–High','High–Low'];
 const modes=e=>e.shiftKey?'add':e.altKey?'subtract':e.metaKey||e.ctrlKey?'toggle':'replace';
-const mainLabels=(kind,fields)=>{
+const mainLabels=(kind,fields,t)=>{
   const x=kind==='moranDiff'?fields.join(' − '):kind==='moranEB'?'EB · '+fields.join(' / '):fields[0];
-  return [x,'Lagged '+(kind==='moranBi'?fields[1]:x)];
+  return [x,t('Lagged')+' '+(kind==='moranBi'?fields[1]:x)];
 };
 function Panel({panel,fit,axis,settings,data,probe,exportPlot,selected,onSelect,onPreview,onCancel}){
   const {fixed,axisDigits,origin,shape,linear,digits}=settings;
-  const color=palette[panel];
+  const t=usePlotText(),dark=useDark(),bg=settings.background??paper(dark),night=darkPaper(bg);
+  const colors=night?{full:'#dca1ed',selected:'#ff8a8a',other:'#82bfff'}:palette;
+  const color=panel==='full'?settings.line??colors.full:colors[panel];
   const options=useMemo(()=>fit&&({
     columns:{[axis[0]]:fit.z,[axis[1]]:fit.lag},kind:'SCATTER',standard:true,contextMenu:true,
-    fixed,axisDigits,origin,shape,names:axis,curve:fit.curve,point:panel==='full'?'#367ab6':color,
-  }),[fit,axis,shape,fixed,axisDigits,origin,panel,color]);
+    fixed,axisDigits,origin,shape,names:axis,curve:fit.curve,paper:bg,t,point:panel==='full'?settings.point??(night?'#85caff':'#367ab6'):color,
+  }),[fit,axis,shape,fixed,axisDigits,origin,panel,color,bg,settings.point,night,t]);
   function line(ctx,{x,y,w,h,dx,dy}){
     if(!linear)return;
     const Y=t=>y+h*(dy[1]-fit.intercept-t*fit.i)/(dy[1]-dy[0]);
@@ -36,17 +40,18 @@ function Panel({panel,fit,axis,settings,data,probe,exportPlot,selected,onSelect,
     ctx.beginPath();ctx.moveTo(x,Y(dx[0]));ctx.lineTo(x+w,Y(dx[1]));
     ctx.lineWidth=2;ctx.strokeStyle=color;ctx.stroke();ctx.restore();
   }
-  return <div className="mor-panel" data-moran-panel={panel}>
-    <header style={{color}}>
-      <span>{description[panel]} {fit&&'· '+fit.n}</span>
-      <strong data-moran-i={fit?.i}>{panel!=='full'&&!settings.dynamic?'Slope':'Moran’s I'} = {format(fit?.i,digits)}</strong>
+  return <div className="mor-panel" data-moran-panel={panel} style={{'--moran-paper':bg}}>
+    <header style={{color:dark?'#d9e4ff':palette[panel]}}>
+      <span>{t(description[panel])} {fit&&'· '+fit.n}</span>
+      <strong data-moran-i={fit?.i}>{panel!=='full'&&!settings.dynamic?t('Slope'):t('Moran’s I')} = {format(fit?.i,digits)}</strong>
     </header>
     {fit?<Plot data={{keys:data.keys,columns:options.columns}} {...{options,probe,exportPlot,onSelect,onPreview,onCancel,selected}} overlay={line}/>:
-      <div className="xp-empty">Select at least two distinct values with neighbors in this subset.</div>}
+      <div className="xp-empty">{t('Select at least two distinct values with neighbors in this subset.')}</div>}
   </div>;
 }
 
 function Reference({observed,random}){
+  const t=usePlotText();
   const graph=useMemo(()=>{
     const bins=random.permutations<=10?10:random.permutations<=100?20:random.permutations<=1000?
       Math.floor((random.permutations+1)/4):300;
@@ -66,8 +71,8 @@ function Reference({observed,random}){
   const top=Math.max(...counts),step=600/counts.length;
   return <>
     <div className="mor-summary">
-      <b data-moran-p={random.p}>Pseudo p-value = {random.p.toFixed(Math.max(3,Math.ceil(Math.log10(random.permutations+1))))}</b>
-      <span>{random.permutations} permutations · seed {random.seed}</span>
+      <b data-moran-p={random.p}>{t('Pseudo p-value')} = {random.p.toFixed(Math.max(3,Math.ceil(Math.log10(random.permutations+1))))}</b>
+      <span>{random.permutations} {t('permutations')} · {t('Seed')} {random.seed}</span>
     </div>
     <svg viewBox="0 0 624 150" aria-label="Permutation reference distribution" role="img">
       {counts.map((v,i)=>{
@@ -79,7 +84,7 @@ function Reference({observed,random}){
       <path d="M12 124H612" stroke="#60798e"/>
       <text x={12} y={143}>{format(left,3)}</text>
       <text x={612} y={143} textAnchor="end">{format(right,3)}</text>
-      <text x={312} y={143} textAnchor="middle">Moran’s I · observed in green</text>
+      <text x={312} y={143} textAnchor="middle">{t('Moran’s I · observed in green')}</text>
     </svg>
     <div className="mor-summary">{Object.entries({'I':observed,'E[I]':random.expected,Mean:random.mean,'Std. dev.':random.sd,z:random.z}).map(([k,v])=>
       <span key={k}>{k} <b>{format(v)}</b></span>)}</div>
@@ -87,10 +92,10 @@ function Reference({observed,random}){
 }
 
 export function Variable({data,time,field,onChange,id='moran23-variable'}){
-  const group=groupOf(time,field);
+  const t=usePlotText(),group=groupOf(time,field);
   const choices=Object.keys(data.columns).filter(c=>!groupOf(time,c));
   return <>
-    <label>Variable
+    <label>{t('First Variable (X)')}
       <select id={id} value={group?.fields[0]||field} onChange={e=>{
         const next=groupOf(time,e.target.value);
         onChange([next?next.fields[time.index]:e.target.value]);
@@ -99,7 +104,7 @@ export function Variable({data,time,field,onChange,id='moran23-variable'}){
         {choices.map(c=><option key={c}>{c}</option>)}
       </select>
     </label>
-    {group&&<label>Time
+    {group&&<label>{t('Time')}
       <select value={field} onChange={e=>onChange([e.target.value])}>
         {group.fields.map((f,i)=><option key={f} value={f}>{time.labels[i]}</option>)}
       </select>
@@ -109,6 +114,9 @@ export function Variable({data,time,field,onChange,id='moran23-variable'}){
 
 const css=`
 .mor-root{position:relative;overflow:auto}
+.mor-root .mor-panel .xp-area{background:var(--moran-paper)}
+.mor-root .mor-status{padding:4px 12px;font-size:12px;display:flex;gap:12px;border-top:1px solid #8294a355}
+.mor-root input[type=color]{width:34px;height:24px;padding:1px}
 .mor-root .xp-row{flex-shrink:0}
 .mor-root .xp-row button,.mor-root .xp-row select,.mor-root .mor-popup button,.mor-root #moran24-compare{max-width:185px}
 .mor-root input:not([type=checkbox]){min-width:40px;width:105px;padding:4px 6px;border-radius:5px;border:1px solid #bdccd6;color:inherit;background:white}
@@ -131,23 +139,33 @@ const css=`
 .mor-root .mor-root-title{white-space:nowrap}
 `;
 
-export function Moran23({kind,data,time,activeWeights,weightNames=[],selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
-  const uni=kind==='moran';
-  const [fields,choose]=useState(()=>uni?['INCPERCAP' in data.columns?'INCPERCAP':data.x]:initial24(data,time,kind));
-  const [name,pick]=useState(activeWeights||'');
-  const [settings,set]=useState(defaults);
+export function Moran23({view,epoch,record,initialFit,kind,data,time,activeWeights,weightNames=[],selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
+  const t=usePlotText(),dark=useDark(),uni=kind==='moran';
+  const saved=view?.kind===kind?view:null,initial=saved?.options;
+  const [fields,choose]=useState(()=>saved?.fields??(uni?['INCPERCAP' in data.columns?'INCPERCAP':data.x]:initial24(data,time,kind)));
+  const [name,pick]=useState(initial?.weights??activeWeights??'');
+  const [settings,set]=useState(()=>({...defaults,...initial}));
+  const first=useRef(!!saved);
   const [popup,open]=useState('');
   const [editing,edit]=useState(false);
+  const draft=useRef(null);
+  function cancel(){
+    const old=draft.current;
+    if(!old)return onClose();
+    choose(old.fields);pick(old.name);submit(old.revision);accept(old.result);setRandom(old.random);analyze(old.analysis);
+    draft.current=null;open('');edit(false);warn('');
+  }
   const [error,warn]=useState('');
   const [busy,wait]=useState(false);
   const [result,accept]=useState(null);
-  const [revision,submit]=useState(0);
+  const [revision,submit]=useState(saved?1:0);
   const [analysis,analyze]=useState(null);
   const [random,setRandom]=useState(null);
   const [alpha,level]=useState(.05),[kept,keep]=useState([]);
-  const [permutations,setPerm]=useState('999');
-  const [custom,setCustom]=useState('9999');
+  const [permutations,setPerm]=useState(initial?.permutations?[99,199,499,999].includes(initial.permutations)?String(initial.permutations):'other':'999');
+  const [custom,setCustom]=useState(String(initial?.permutations??9999));
   const {fixed:fixedSeed,fix,seed,setSeed:inputSeed}=useSeed128();
+  useEffect(()=>{if(initial?.seed!=null){fix(true);inputSeed(String(initial.seed))}},[]);
   const [periodSeed,periodValue]=useState(null);
   const [saveNames,nameField]=useState(['MORAN_STD','MORAN_LAG']);
   const exportPlot=useRef(null);
@@ -159,14 +177,14 @@ export function Moran23({kind,data,time,activeWeights,weightNames=[],selected,on
     return job;
   },[]);
   const {regimes,dynamic,lowess,span,iterations,delta}=settings;
-  const axis=useMemo(()=>mainLabels(kind,fields),[kind,fields]);
+  const axis=useMemo(()=>mainLabels(kind,fields,t),[kind,fields,t]);
   const key=JSON.stringify([kind,fields,name,lowess,span,iterations,delta,revision]);
   const ids=regimes?Array.from(selected):[];
   const mask=ids.join();
-  const ready=fields.length===(uni?1:2)&&fields.every(field=>field in data.columns)&&
+  const ready=fields.length===(uni?1:2)&&new Set(fields).size===fields.length&&fields.every(field=>Object.hasOwn(data.columns,field))&&validMoranTime(kind,fields,time)&&
     (name===''||name==='@rook'||weightNames.includes(name));
   const spec=params=>({model:'weights22',options:{action:'moran',name,params:{kind,fields,...params}}});
-  function reset(){submit(0);accept(null);warn('');setRandom(null);analyze(null);open('');}
+  function reset(){first.current=false;if(result)record?.(null,null);submit(0);accept(null);warn('');setRandom(null);analyze(null);open('');}
   function change(v){reset();choose(v);}
   function update(patch){set(old=>({...old,...patch}));}
   function show(view){
@@ -180,7 +198,8 @@ export function Moran23({kind,data,time,activeWeights,weightNames=[],selected,on
     warn('');open(view===popup?'':view);
   }
   function go(){
-    edit(false);
+    if(result)record?.(null,null);
+    first.current=false;draft.current=null;edit(false);
     warn('');accept(null);setRandom(null);analyze(null);open('');submit(revision+1);
   }
   useEffect(()=>{
@@ -188,13 +207,16 @@ export function Moran23({kind,data,time,activeWeights,weightNames=[],selected,on
     let stale=false;
     // Ignore queued previews superseded by a newer brush. Keep the main
     // display list stable while the two induced graphs are refitted.
+    if(result?.key===key&&result.mask===mask&&result.dynamic===dynamic)return;
     const job=queue.current.then(async()=>{
       if(stale)return;
-      const next=await api.current(spec({selected:ids,dynamic,lowess,span,iterations,delta}));
+      const restore=first.current;
+      const next=restore&&initialFit?initialFit:await api.current(moranSpec({kind,fields,options:{...settings,weights:name}},ids,restore));
+      if(restore&&!stale){first.current=false;setRandom(next.random??null);}
       if(stale)return;
-      accept(old=>({...next,key,full:old?.key===key?old.full:next.full}));
+      accept(old=>({...next,key,mask,dynamic,full:old?.key===key?old.full:next.full}));
     });
-    queue.current=job.catch(e=>{if(!stale){warn(e.message);accept(null);}});
+    queue.current=job.catch(e=>{if(!stale){record?.(null,null);warn(e.message);accept(null);}});
     return ()=>{stale=true;};
   },[key,ready,mask,dynamic]);
   useEffect(()=>{
@@ -202,6 +224,17 @@ export function Moran23({kind,data,time,activeWeights,weightNames=[],selected,on
       selected:result.selected?.i??null,other:result.other?.i??null,
       random:random?{p:random.p,seed:random.seed,mean:random.mean,sd:random.sd,z:random.z,permutations:random.permutations}:null});
   },[result,random]);
+  useEffect(()=>{
+    if(!result||result.key!==key||mask!==result.mask||dynamic!==result.dynamic)return;
+    const {full,save}=result;
+    const {seed:unusedSeed,permutations:unusedCount,...display}=settings;
+    const options={...display,weights:name,...(initial?.seed!=null?{seed:initial.seed}:{}),...(random?{seed:random.seed,permutations:random.permutations}:{})};
+    const {values,...inference}=random||{};
+    record?.(fields,options,{i:full.i,n:full.n,intercept:full.intercept,axes:axis,
+      quadrants:quad.slice(1).map((_,i)=>full.slots.filter(j=>full.quadrant[j]===i+1).length),
+      selected:result.selected?.i??null,other:result.other?.i??null,random:random?inference:null,
+      derived:save?.[0]??null,...(data.keys.length<=5000?{members:{keys:data.keys,z:full.z,lag:full.lag,quadrant:full.quadrant,derived:save?.[1]}}:{})});
+  },[result,random,settings]);
   async function task(fn){
     warn('');wait(true);
     try{await fn();}catch(e){warn(e.message);}finally{wait(false);}
@@ -235,88 +268,93 @@ export function Moran23({kind,data,time,activeWeights,weightNames=[],selected,on
     task(async()=>{
       open('');
       if(cmd==='selection')return schedule({model:'plot_selection'});
-      const png=exportPlot.current();
-      if(cmd==='copy'){
-        if(!navigator.clipboard?.write||!window.ClipboardItem)throw Error('Clipboard unavailable. Use Save Image As.');
-        return navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
-      }
-      const a=document.createElement('a');
-      a.download='Moran Scatter Plot - '+fields.join(' - ')+'.png';
-      a.href=URL.createObjectURL(await png);
-      a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+      await plotImage(cmd==='copy',exportPlot.current(settings.background),epoch,'Moran Scatter Plot - '+fields.join(' - '));
     });
   }
   function toggle(k,label){
     return <label><input id={'moran23-'+k} type="checkbox" checked={settings[k]}
-      onChange={e=>update({[k]:e.target.checked})}/>{label}</label>;
+      onChange={e=>update({[k]:e.target.checked})}/>{t(label)}</label>;
   }
   function number(k,label,min,max,step=1){
-    return <label>{label}<input type="number" aria-label={label} key={k} defaultValue={settings[k]} min={min} max={max} step={step}
+    return <label>{t(label)}<input type="number" aria-label={label} key={k} defaultValue={settings[k]} min={min} max={max} step={step}
       onChange={e=>{if(e.target.value&&e.target.validity.valid)update({[k]:+e.target.value})}}
       onBlur={e=>{e.target.value=settings[k];}}/></label>;
   }
   function savePopup(){nameField(['MORAN_STD','MORAN_LAG',...(result?.save?[result.save[0]]:[])]);show('Save Results');}
-  const variables=<button aria-expanded={editing} onClick={()=>edit(!editing)}>Variables &amp; Weights…</button>;
+  const variables=<button data-moran-edit="" aria-expanded={editing} onClick={()=>{
+    if(editing)return cancel();
+    draft.current={fields,name,revision,result,random,analysis};edit(true);
+  }}>{t('Variables & Weights')}…</button>;
   return <WindowFrame as="section" className="xp-root mor-root"
-    heading={commands.Space[kind]+' · '+fields.join(' × ')} optionId="moran23-options"
+    pageLabel={t} heading={t(commands.Space[kind])+' · '+(kind==='moranBi'?fields[0]+' / '+axis[1]:axis[0])} optionId="moran23-options"
     locked={!result||busy||!!popup} count={selected.length} onClose={onClose}
     shortcuts={result&&variables}
     actions={<>
       {variables}
-      <button id="moran23-random" disabled={!result||busy} onClick={()=>show('Randomization')}>Randomization…</button>
-      {uni&&<button id="analytical34" disabled={!result||busy} onClick={analytical}>Analytical Inference…</button>}
-      <button id="moran23-save" disabled={!result||busy} onClick={savePopup}>Save Results…</button>
+      <button id="moran23-random" disabled={!result||busy} onClick={()=>show('Randomization')}>{t('Randomization')}…</button>
+      {uni&&<button id="analytical34" disabled={!result||busy} onClick={analytical}>{t('Analytical Inference')}…</button>}
+      <button id="moran23-save" disabled={!result||busy} onClick={savePopup}>{t('Save Results')}…</button>
       <hr/>
-        {kind==='moranEB'&&<button id="rates132" disabled={busy} onClick={()=>show('Compare Rates')}>Compare Rates…</button>}
-        {kind==='moranDiff'&&<button id="periods76" disabled={busy} onClick={()=>show('Compare Periods')}>Compare Periods…</button>}
+        {kind==='moranEB'&&<button id="rates132" disabled={busy} onClick={()=>show('Compare Rates')}>{t('Compare Rates')}…</button>}
+        {kind==='moranDiff'&&<button id="periods76" disabled={busy} onClick={()=>show('Compare Periods')}>{t('Compare Periods')}…</button>}
     </>}
     pages={{
       'Selection Shape':<>
           {['rectangle','circle','line'].map(shape=><button key={shape} aria-pressed={settings.shape===shape}
-            onClick={()=>update({shape})}>{shape[0].toUpperCase()+shape.slice(1)}</button>)}
+            onClick={()=>update({shape})}>{t(shape[0].toUpperCase()+shape.slice(1))}</button>)}
       </>,
       View:<>
+        {toggle('status','Show Status Bar')}
         {toggle('regimes','Regimes Regression')}
         {regimes&&toggle('dynamic','Dynamic weights')}
           {toggle('origin','Axes Through Origin')}
           {toggle('fixed','Fixed Aspect Ratio Mode')}{number('digits','Display Precision',0,10)}{number('axisDigits','Axis Precision',0,8)}
-          {result&&<output>{result.full.n} observations · {data.keys.length-result.full.n} missing or isolated</output>}
+
       </>,
       Smoother:<>
         {toggle('linear','Linear Smoother')}
         {toggle('lowess','LOWESS')}
-        <details><summary>Edit LOWESS Parameters</summary>
+        <details><summary>{t('Edit LOWESS Parameters')}</summary>
           {number('span','Bandwidth',.01,1,.01)}{number('iterations','Iterations',0,10)}{number('delta','Delta Factor',.01,1,.01)}
         </details>
       </>,
+      Color:<>
+        {Object.entries({line:'Regression Line Color',point:'Point Color',background:'Background Color'}).map(([key,label])=>
+          <label key={key}>{t(label)}<input type="color" data-moran-color={key}
+            value={settings[key]??(key==='line'?(dark?'#dca1ed':palette.full):key==='point'?(dark?'#85caff':'#367ab6'):paper(dark))}
+            onChange={e=>update({[key]:e.target.value})}/></label>)}
+        <button onClick={()=>update({line:undefined,point:undefined,background:undefined})}>{t('Use theme colors')}</button>
+      </>,
       'Save & Export':<>
-          <button disabled={!selected.length} onClick={()=>action('selection')}>Save Selection</button>
-          <button onClick={()=>action('copy')}>Copy Image to Clipboard</button>
-          <button onClick={()=>action('export')}>Save Image As…</button>
+          <button disabled={!selected.length} onClick={()=>action('selection')}>{t('Save Selection')}</button>
+          <button onClick={()=>action('copy')}>{t('Copy Image to Clipboard')}</button>
+          <button onClick={()=>action('export')}>{t('Save Image As')}…</button>
       </>
     }}
     onKeyDown={e=>{
+    if(e.key==='Escape'&&editing&&!popup){e.stopPropagation();cancel();return}
     if(e.key==='Escape'&&popup){e.stopPropagation();open('');}
     }}>
     <style>{style+css}</style>
     <fieldset className="xp-row xp-controls" style={{margin:0,border:'none',display:result&&!editing?'none':undefined}} disabled={busy}>
-      <legend>Variable Settings</legend>
+      <legend>{t(kind==='moranEB'?'Empirical Bayes Rate Standardization Variables':kind==='moranBi'?'Bivariate Moran Variable Settings':'Variable Settings')}</legend>
       {uni?<Variable data={data} time={time} field={fields[0]} onChange={change}/>:
         <Moran24 {...{data,time,kind,fields}} onChange={change}/>}
-      <label>Weights
+      <label>{t('Weights')}
         <select id="moran23-weights" value={name} onChange={e=>{reset();pick(e.target.value)}}>
-          <option value="">Queen · first order</option>
-          {!weightNames.includes('@rook')&&<option value="@rook">Rook · first order</option>}
+          <option value="">{t('Queen · first order')}</option>
+          {!weightNames.includes('@rook')&&<option value="@rook">{t('Rook · first order')}</option>}
           {weightNames.map(s=><option key={s}>{s}</option>)}
         </select>
       </label>
-      <button className="mor-primary" id="moran23-run" disabled={!ready} onClick={go}>OK</button>
+      <button className="mor-primary" id="moran23-run" disabled={!ready} onClick={go}>{t('OK')}</button>
+      <button id="moran23-cancel" onClick={cancel}>{t('Cancel')}</button>
     </fieldset>
     {error&&!popup&&<div role="alert">{error}</div>}
     {result?<>
       {regimes&&<div style={{height:70,flexShrink:0,overflow:'auto'}}>
         {result.boundary?<Boundary72 boundary={result.boundary} {...{dynamic,onSelect}} mode={modes}/>:
-          <div className="xp-row">Brush to compare selected and unselected observations.</div>}
+          <div className="xp-row">{t('Brush to compare selected and unselected observations.')}</div>}
       </div>}
       <div className="mor-panels" onPointerDown={()=>open('')}>
         {(regimes?['selected','full','other']:['full']).map(panel=>
@@ -327,41 +365,47 @@ export function Moran23({kind,data,time,activeWeights,weightNames=[],selected,on
         {quad.slice(1).map((label,k)=>{
           const slots=result.full.slots.filter(i=>result.full.quadrant[i]===k+1);
           return <button key={label} disabled={!slots.length} data-moran-quad={k+1} onClick={e=>onSelect(slots,modes(e))}>
-            {label} · {slots.length}
+            {t(label)} · {slots.length}
           </button>;
         })}
         {kind==='moranBi'&&<Serial24 {...{data,fields,result,selected,onSelect,onPreview,onCancel,name,random}} run={schedule}/>}
       </div>
-    </>:<div className="xp-empty">{revision&&!error?'Computing…':'Choose variables and weights, then click OK. Use Tools → Weights Manager for other neighbor definitions.'}</div>}
+      {settings.status&&<footer className="mor-status" data-moran-status="">
+        <span>{name===''?t('Queen · first order'):name==='@rook'?t('Rook · first order'):name}</span>
+        <span>{result.full.n} {t('observations')} · {data.keys.length-result.full.n} {t('missing or isolated')}</span>
+        <span>{selected.length} {t('selected')}</span>
+        {random&&<span>{t('Pseudo p-value')} = {random.p} · {random.permutations} {t('permutations')}</span>}
+      </footer>}
+    </>:<div className="xp-empty">{revision&&!error?t('Computing…'):t('Choose variables and weights, then click OK. Use Tools → Weights Manager for other neighbor definitions.')}</div>}
     {popup&&result&&<div className="mor-popup" role="dialog" aria-label={popup}>
-      <div className="xp-row"><h3>{popup}</h3>
-        <button id="moran23-done" onClick={()=>open('')}>Done</button></div>
+      <div className="xp-row"><h3>{t(popup)}</h3>
+        <button id="moran23-done" onClick={()=>open('')}>{t('Done')}</button></div>
       {error&&<div role="alert">{error}</div>}
       {popup==='Compare Rates'&&<Rates132 {...{data,fields,name,settings,Panel,result,random,selected,onSelect,onPreview,onCancel}}
         run={schedule} seed={periodSeed} permutations={random?.permutations??999} probe={!!onStatistics}/>}
       {popup==='Compare Periods'&&<Periods76 {...{data,fields,name,settings,Panel,selected,onSelect,onPreview,onCancel}}
         run={schedule} seed={periodSeed} permutations={random?.permutations??999}/>}
-      {popup==='Analytical Inference'&&(busy?<p>Computing weight moments…</p>:
+      {popup==='Analytical Inference'&&(busy?<p>{t('Computing weight moments…')}</p>:
         <Inference34 value={analysis} keys={data.keys} select={(slots,e)=>onSelect(slots,modes(e))}/>)}
       {popup==='Save Results'&&<>
         {saveNames.map((field,i)=><div key={i} className="xp-row">
-          <label>{['Standardized Data','Spatial Lag',result.save?.[0]][i]}
+          <label>{t(['Standardized Data','Spatial Lag',result.save?.[0]][i])}
             <input type="text" value={field} onChange={e=>nameField(saveNames.map((s,j)=>i===j?e.target.value:s))}/>
           </label>
         </div>)}
-        <button disabled={busy} id="moran23-apply" className="mor-primary" onClick={save}>Save to Table</button>
+        <button disabled={busy} id="moran23-apply" className="mor-primary" onClick={save}>{t('Save to Table')}</button>
       </>}
       {popup==='Randomization'&&<>
         <div className="xp-row">
-          <label>Permutations
+          <label>{t('Permutations')}
             <select id="moran23-permutations" value={permutations} onChange={e=>setPerm(e.target.value)}>
-              {[99,199,499,999].map(n=><option key={n}>{n}</option>)}<option value="other">Other…</option>
+              {[99,199,499,999].map(n=><option key={n}>{n}</option>)}<option value="other">{t('Other…')}</option>
             </select>
           </label>
           {permutations==='other'&&<input aria-label="Other permutations" value={custom} min={9} max={99999} type="number" onChange={e=>setCustom(e.target.value)}/>}
-          <label><input type="checkbox" checked={fixedSeed} onChange={e=>fix(e.target.checked)}/>Use Specified Seed</label>
-          <label>Seed<input type="number" min={0} id="mor-seed" disabled={!fixedSeed} value={seed} onChange={e=>inputSeed(e.target.value)}/></label>
-          <button id="moran23-permute" className="mor-primary" disabled={busy} onClick={simulate}>{busy?'Running…':'Run'}</button>
+          <label><input type="checkbox" checked={fixedSeed} onChange={e=>fix(e.target.checked)}/>{t('Use Specified Seed')}</label>
+          <label>{t('Seed')}<input type="number" min={0} id="mor-seed" disabled={!fixedSeed} value={seed} onChange={e=>inputSeed(e.target.value)}/></label>
+          <button id="moran23-permute" className="mor-primary" disabled={busy} onClick={simulate}>{t(busy?'Running…':'Run')}</button>
         </div>
         {random&&<Reference observed={result.full.i} random={random}/>}
         {random&&uni&&<Interpret72 {...{result,random,alpha,level,kept}} update={keep}/>}

@@ -29,7 +29,7 @@
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测 4 个轴、分类、刷选、导出和重开|见第 17 项，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、导出和重开|第 18 项，仍有网格上限和显示差异|
 |19|Clusters|操作，19 项均已走查|Validation 单列报告和可选的多分区比较已接通|各项差异见 19.1–19.19，下一项 Moran Scatter Plot|
-|20|Moran Scatter Plot|实看，Space 下的 Moran 系列|从菜单选 Univariate Moran’s I|双变量、差分、EB 及无权重状态待核|
+|20|Moran Scatter Plot|操作，单变量与双变量运行，差分提示、EB 对话框及右键|四类窗口、跨期校验、配色和推断接口，双端项目重开通过|无权重交互、部分扩展面板和剪贴板仍待核，见 20.1|
 |21|Spatial Correlogram|源码，相关图菜单|从菜单选 Distance Scatter Plot|Spatial Correlogram 本身的距离分组待核|
 |22|Cluster Maps|实看，局部空间统计入口|从菜单选 Univariate Local Moran’s I|结果图类型、显著性、置换、保存及右键项待核|
 |23|Time|源码，旧版要求时间变量，工具栏唤起时间选择器|无时间组时禁用按钮。创建时间组并保存重开后，点击直接打开 Time Player|Time → Time Editor 保留创建时间组的入口。逐期播放与循环仍待核|
@@ -371,6 +371,13 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 单列可直接验证，支持整数和文本分区，追加比较可选。共享 Rust 返回子簇、熵、Simpson、邻接比、投影面积和周长、IPQ、直径与路径。Desktop/Web 单图切换、表格联动、中文主报告。MCP/WebMCP 用 validity22、originIndicator=field:列名、fields=[]。targetIndicator、additional 可扩展到八组，mapIndex 指定当前分区。保存的是从 1 开始的类别码，summary.ids 保留原标签。
 - visit186 真实 Electron/Metal 和 Chromium/Wasm 通过。Ceará micro_name 和 micro_code 均为 22 类、594/1000。Ward 首簇 9 个分量，64/158；总计 212/1000，熵 2.3389、Simpson 0.1065。Ward–K Means ARI 0.351953，SCHC–REDCAP 0.910418。工具核对选中分区的直径、面积周长和 IPQ 一致性，写回 184 行。validation-recipe186 检查文本字段恢复、重命名、删除依赖和无效组合。
 - 差异：Ceará 示例仍预选 Ward/K Means，可在比较分区选无。附加的比率和信息分解面板还有英文说明。文本类别是 Next 扩展。地图内嵌，右键连接性以配置中的路径检查提供，本轮未做剪贴板或独立 Save Selection 验证。最后补译、可选拟合度开关只做了构建检查。
+
+### 20.1　Moran Scatter Plot · 阶段 187
+
+- 旧版在 Oaxaca 实跑 ppov_20 及 ppov_20 对 lagged ppov_10。无时间组时 Differential 提示 Time Editor，EB 的对话框依次为 Event、Base、Weights。核对右键形状、精度、Regimes、Linear、LOWESS、过原点、随机化 99/199/499/999/自定义及种子、Save Results、三种颜色、状态栏和选择与图片导出。参考[第 13 章](https://lanselin.github.io/introbook_vol1/vizmoranscatterplot.html)、[差分与 EB](https://lanselin.github.io/introbook_vol1/specialized-moran-scatter-plots.html)、[双变量](https://lanselin.github.io/introbook_vol1/bivariate-spatial-correlation.html)截图。
+- 共享 Rust moran23/24 计算，Desktop/Web 窗口增加颜色、状态、取消变量修改、双变量方向和暗色显示。MCP/WebMCP 用 moran、moranBi、moranDiff、moranEB，geoda_moran_results 分页读值、读取单变量解析推断或写回新列。权重空串指一阶 Queen，@rook 指 Rook，也可用已保存名称。
+- visit187 在 Electron/Metal 与 Chromium/Wasm 完成控制、着色、解析推断、LOWESS、999 次置换、DuckDB .gda 保存和四窗口恢复。Oaxaca p_PHA20 为 0.286064，滞后 p_PHA10 为 −0.008251（p=0.363），差分 0.278891，DIS20/PTOT20 EB 0.268021，写回三列 570 行。moran-state187 另测跨组拒绝、范围和编辑时清除过期结果。最后补译画布提示并构建。
+- 差异：没有现成矩阵仍可自动生成 Queen/Rook。旧版无权重初始提示、静态分组的叠加回归呈现、系统剪贴板及附加推断说明翻译待核。
 
 ## 复核依据
 
