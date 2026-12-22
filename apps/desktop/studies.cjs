@@ -269,6 +269,10 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
         !v.busy && v.epoch===epoch && state()?.epoch===epoch) return tableTool('indicator');
     if (category && !v.busy && spec?.model==='save_category_preview') return saveMds(epoch,spec);
     if (category && !v.busy && spec?.model==='save_categories') return saveCategories(epoch,spec.categories);
+    if (v?.kind==='neighborMatch'&&!v.busy&&v.epoch===epoch&&state()?.epoch===epoch){
+      if(spec?.model==='shape_dialog')return tableTool(require('../shared/geometry-outputs.cjs').shapePreset(epoch,spec));
+      if(spec?.model==='shape_fields')return saveMds(epoch,spec);
+    }
     if (v && Object.hasOwn(geometry,v.kind) && !v.busy && v.epoch===epoch && state()?.epoch===epoch) {
       if(spec?.model==='save_shape' && (v.kind==='centers' ? ['mean','centroid'].includes(spec.method) :
           v.kind==='thiessen' && spec.method==='thiessen')) return saveShape(epoch,spec);

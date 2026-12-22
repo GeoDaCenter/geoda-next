@@ -525,8 +525,8 @@ test('Chapter 7 chart settings survive a project round trip without cached fits'
 test('Both transports expose the same guarded workspace schema',async()=>{
   const names=new Set(allTools.map(t=>t.name));
   assert.equal(names.size,allTools.length);
-  assert.equal(names.size,82);
-  assert.equal(workspaceTools.length,72);
+  assert.equal(names.size,83);
+  assert.equal(workspaceTools.length,73);
   assert(names.has('geoda_lisa_navigate'));
   assert(names.has('geoda_lisa_select'));
   assert(names.has('geoda_tsne_control'));
@@ -541,6 +541,7 @@ test('Both transports expose the same guarded workspace schema',async()=>{
   assert(names.has('geoda_cartogram_save'));
   assert(names.has('geoda_colocation_save'));
   for(const suffix of ['analysis_rows','cluster_rows','weights','connectivity'])assert(names.has('geoda_'+suffix));
+  assert(names.has('geoda_geometry'));
   assert(names.has('geoda_neighbor_match'));
   for(const t of workspaceTools){
     assert.equal(t.inputSchema.additionalProperties,false);

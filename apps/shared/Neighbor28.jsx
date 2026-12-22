@@ -325,7 +325,7 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
   }
   return <WindowFrame as="section" className="xp-root nm-root" pageLabel={t}
     heading={result?t('Local Neighbor Match Test Map')+' ('+config.k+'-nn: '+fields.join('/')+')':t('Local Neighbor Match Test Settings')}
-    count={display.status?selected.length:null} onClose={onClose} locked={busy||!result||!!panel}
+    count={display.status?selected.length:null} onClose={onClose} locked={busy||!result||!!panel||!!shapes.dialog}
     shortcuts={<>
       {result&&<label>{t("Linked map")}<select id="compare84" disabled={busy} value={compare?mode:'cardinality'} onChange={e=>changeMode(e.target.value)}>
           <option value="cardinality">{t('None')}</option>
@@ -389,6 +389,7 @@ export function Neighbor28({data,time,kind,onClose,run,onStatistics,selected,onS
       {!result&&onClose&&<button onClick={onClose}>{t('Close')}</button>}
     </fieldset>
     {pending>0&&result&&isGeary&&<div className="xp-row" role="status">{t('Review the saved permutation count, then click Multivariate Local Geary.')}</div>}
+    {shapes.dialog}
     {shapes.error&&<div role="alert">{shapes.error}</div>}
     {error&&<div role="alert">{error}</div>}{status&&<div className="xp-row" role="status">{status}</div>}
     {panel&&<fieldset className="nm-save" role="dialog" disabled={busy}>

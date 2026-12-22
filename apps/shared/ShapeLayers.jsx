@@ -1,4 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
+import {shapeFields} from './geometry-outputs.cjs';
 import menu from './geometry18.json';
 import {usePlotText} from './locale.jsx';
 
@@ -16,6 +17,47 @@ function artwork(result,extent){
   if(result.method==='thiessen')return <path data-cells={result.rings.length} vectorEffect="non-scaling-stroke"
     d={result.rings.map(r=>r.length?'M'+r.map(project).join('L')+'Z':'').join('')}/>;
   return points.map(([cx,cy],i)=><circle key={i} {...{cx,cy}} r="2.1" vectorEffect="non-scaling-stroke"/>);
+}
+
+function ShapeFields({method,request,close,run}){
+  const t=usePlotText(),dialog=useRef(null);
+  const duplicates=method==='thiessen';
+  const [names,set]=useState(duplicates?{duplicateField:'DUP_IDS'}:{xField:'COORD_X',yField:'COORD_Y'});
+  const [enabled,check]=useState(Object.keys(names));
+  const [error,warn]=useState(''),[busy,wait]=useState(false);
+  useEffect(()=>{
+    const el=dialog.current;
+    el.showModal();
+    return ()=>el.close();
+  },[]);
+  async function save(e){
+    e.preventDefault();
+    if(busy||!enabled.length)return;
+    wait(true);warn('');
+    try{
+      const result=await request(method);
+      const outputs=Object.fromEntries(enabled.map(k=>[k,names[k]]));
+      await run({model:'shape_fields',...shapeFields(result,outputs)});
+      close();
+    }catch(e){warn(t(e.message));wait(false)}
+  }
+  const title=duplicates?menu.thiessen.actions.duplicates:menu.centers.actions[method+'Fields'];
+  return <dialog ref={dialog} data-shape-fields={method} aria-label={t(title)}
+    onCancel={e=>{e.preventDefault();if(!busy)close()}} style={{border:'1px solid #a3baca',borderRadius:8,color:'inherit'}}>
+    <form onSubmit={save}><fieldset className="nm-save" disabled={busy} style={{border:0}}>
+      <strong>{t(title)}</strong>
+      {Object.keys(names).map((key,i)=><label key={key}>
+        <input type="checkbox" checked={enabled.includes(key)} onChange={e=>check(e.target.checked?[...enabled,key]:enabled.filter(k=>k!==key))}/>
+        {t(duplicates?'Duplicate ID':i?'Y-Coordinates':'X-Coordinates')}
+        <input type="text" data-shape-name={key} maxLength={64} value={names[key]} onChange={e=>set({...names,[key]:e.target.value})}/>
+      </label>)}
+      {error&&<span role="alert">{error}</span>}
+      <div className="xp-row">
+        <button type="submit" className="nm-primary" disabled={!enabled.length||enabled.some(k=>!names[k].trim())}>{t('OK')}</button>
+        <button type="button" onClick={close}>{t('Close')}</button>
+      </div>
+    </fieldset></form>
+  </dialog>;
 }
 
 export function useShapeLayers({epoch,data,geo,run,display,setDisplay,enabled}){
@@ -62,12 +104,28 @@ export function useShapeLayers({epoch,data,geo,run,display,setDisplay,enabled}){
       disabled={!display[key]&&(!supported||method==='thiessen'&&(!points||data.keys.length>4096))}
       onChange={e=>update({[key]:e.target.checked})}/>{t(label)}</label>;
   }
+  const [fields,open]=useState('');
+  function action(method,write){
+    const cells=method==='thiessen';
+    const label=cells?menu.thiessen.actions[write?'duplicates':'save']:menu.centers.actions[method+(write?'Fields':'Save')];
+    const filename=data.name+' '+({mean:'Mean Centers',centroid:'Centroids',thiessen:'Thiessen'})[method];
+    return <button data-shape-action={method+(write?'Fields':'Save')} disabled={!supported||cells&&(!points||data.keys.length>4096)}
+      onClick={()=>write?open(method):run({model:'shape_dialog',method,filename}).catch(e=>report(e.message))}>{t(label)}</button>;
+  }
   const pages={
     [menu.centers.label]:<>
+      {action('mean',true)}
+      {action('centroid',true)}
       {toggle('mean',menu.centers.actions.mean)}
       {toggle('centroid',menu.centers.actions.centroid)}
+      {action('mean',false)}
+      {action('centroid',false)}
     </>,
-    [menu.thiessen.label]:toggle('thiessen',menu.thiessen.actions.display),
+    [menu.thiessen.label]:<>
+      {toggle('thiessen',menu.thiessen.actions.display)}
+      {action('thiessen',false)}
+      {action('thiessen',true)}
+    </>,
     [menu.tree.label]:<>
       {toggle('tree',menu.tree.actions.display)}
       <label>{t('Change Edge Thickness')}<select data-tree-width="" value={display.treeWidth} onChange={e=>update({treeWidth:e.target.value})}>
@@ -81,5 +139,6 @@ export function useShapeLayers({epoch,data,geo,run,display,setDisplay,enabled}){
       <g key={method} data-geometry={method} stroke={method==='tree'?display.treeColor:undefined}
         strokeWidth={method==='tree'?widths[display.treeWidth]:.9}>{shapes[method]}</g>)}
   </g>;
-  return {pages,overlay,error};
+  const dialog=fields&&<ShapeFields method={fields} request={request} close={()=>open('')} run={run}/>;
+  return {pages,overlay,error,dialog};
 }

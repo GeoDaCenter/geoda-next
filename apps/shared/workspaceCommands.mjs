@@ -17,8 +17,9 @@ import {lisaPeriods} from './time20.mjs';
 import {inferenceAction,lisaPartition} from './lisa26.mjs';
 import {conditionalRequest,multiRequest} from './plots32.mjs';
 import {defaults as matrixDefaults,matrixIntervals} from './matrix19.mjs';
+import {shapePreset,shapeFields} from './geometry-outputs.cjs';
 import {mapLayout} from './geometry18.mjs';
-import {timedLisaKinds,conditionalAxes,quantileKinds,joinKinds,matchPanels,matchOperators,matchPlan,matchDefaults,lisaStyle,localMaps,lisaDefaults,lisaComparisons,viewFields,viewState,styles,multiKinds,conditionalNames,baseSources,onlineThemes} from './view-state.cjs';
+import {timedLisaKinds,conditionalAxes,quantileKinds,joinKinds,matchPanels,matchOperators,matchPlan,matchDefaults,matchBudget,lisaStyle,localMaps,lisaDefaults,lisaComparisons,viewFields,viewState,styles,multiKinds,conditionalNames,baseSources,onlineThemes} from './view-state.cjs';
 import {request as categoryRequest,seed as seedCategory,fresh as categoryDraft} from './Category18.mjs';
 import {palette,presets} from './palette106.mjs';
 import {calculatorSpec,calculatorRates,rateLegend,saveRates} from './rates19.cjs';
@@ -183,6 +184,9 @@ export const workspaceTools=[
     {name:string(128)},['name']),
   tool('create_grid','Create and activate a grid layer. Give [xmin,ymin,xmax,ymax] and EPSG, or omit both for the current spatial layer extent. Defaults to 2 rows and 2 columns. Set saveAs to open a detached export instead, without adding a layer.',
     {epoch,name:string(128),saveAs:choice('geojson','shp'),createProject:bool,rows:integer(1,250000),columns:integer(1,250000),bounds:list(4,4,{type:'number'}),epsg:integer(1,999999)},['epoch','name']),
+  tool('geometry','Compute mean centers, centroids or point Thiessen cells in EPSG 4326. Read a page of keyed coordinates, duplicateOf (one-based source row or null) and rings. Supply xField and/or yField for centers or duplicateField for Thiessen to add new columns instead. To open a detached export supply saveAs and filename, optionally createProject. No path access.',
+    {epoch,method:choice('mean','centroid','thiessen'),offset:integer(0,49999),limit:integer(1,100),
+      xField:string(64),yField:string(64),duplicateField:string(64),filename:string(200),saveAs:choice('shp','geojson'),createProject:bool},['epoch','method']),
   tool('points_from_table','Create and activate points using two numeric fields in the specified CRS. Defaults to longitude and latitude in EPSG 4326. Set saveAs to open a detached export instead, without adding a layer.',
     {epoch,name:string(128),saveAs:choice('geojson','shp'),createProject:bool,x:string(),y:string(),epsg:integer(1,999999),skipMissing:bool},['epoch','name','x','y']),
   tool('project_info','Read the active layer record, variable and time group counts, selection, active weights, source EPSG and WGS84 geographic bounds. No local paths.',{epoch},['epoch']),
@@ -502,7 +506,6 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
   if(kind==='matrix'&&(o.intervals>rows||o.axisDigits>8))throw Error('Choose no more bins than observations and 0 to 8 axis digits');
   if((multiKinds.includes(kind)||kind==='matrix'||kind==='conditional')&&rows>1000)throw Error('Automatic plots support up to 1000 rows');
   if(kind==='neighborMatch'){
-    if(rows>1000||o.neighborCount>=rows)throw Error('Use up to 1000 rows and fewer neighbors than rows');
     if(o.matchPanel==='compare')o.matchPanel='gearyMulti';
     if(o.matchPanel!=='selection'&&'matchKeys' in patch)throw Error('Select the selection comparison before providing keys');
     if(o.matchPanel==='field'){
@@ -512,6 +515,7 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
       if(patch.matchPermutations||patch.bonferroni)throw Error('Permutation settings require a Geary comparison');
       o.matchPermutations=0;o.bonferroni=false;
     }
+    if(!matchBudget(o,rows))throw Error('Use up to 4096 rows, 1000000 links and fewer neighbors than rows. Geary permutations support up to 1000 rows.');
   }
   if(localMaps.includes(kind)){
     if(!validMoranTime(kind,names,theme.time))throw Error('Choose two periods in the same time group');
@@ -1075,6 +1079,30 @@ export async function workspaceCommand(name,args,host){
     current();
     if(!visible)throw Error('Table did not open');
     return {epoch,visible};
+  }
+  if(name==='geoda_geometry'){
+    const {method,offset=0,limit=50,saveAs,filename,createProject}=args;
+    const write=['xField','yField','duplicateField'].some(k=>k in args);
+    if((write||saveAs)&&('offset' in args||'limit' in args)||write&&saveAs||!saveAs&&(filename||createProject!==undefined))
+      throw Error('Choose one geometry operation: read, write columns, or export.');
+    const result=await host.query(epoch,{model:'geometry',method,options:{epsg:4326,precise:true}});
+    current();
+    const {points,keys,duplicates,rings}=result;
+    if(keys.length!==initial.rows||points.length!==keys.length)throw Error('Incomplete geometry');
+    if(saveAs){
+      await host.tableTool(shapePreset(epoch,{method,filename,format:saveAs,createProject}));
+      return {epoch,format:saveAs,awaitingInput:true};
+    }
+    if(write){
+      const edit=shapeFields(result,args);
+      const next=await host.edit(epoch,edit);
+      if(!next||next===epoch)throw Error('No table change confirmed');
+      return {epoch:next,fields:edit.fields.map(f=>f.field),rows:keys.length};
+    }
+    return {epoch,method,epsg:4326,total:keys.length,offset,rows:keys.slice(offset,offset+limit).map((key,j)=>{
+      const i=offset+j;
+      return {key,x:points[i][0],y:points[i][1],...(rings&&{ring:rings[i],duplicateOf:duplicates[i]})};
+    })};
   }
   if(name==='geoda_create_grid'||name==='geoda_points_from_table'){
     const {name:layer,x,y,skipMissing=false,rows=2,columns=2,bounds,epsg}=args;

@@ -444,9 +444,8 @@ impl Data {
             let bytes = if let Some(plan) = spec.get("shape") {
                 let shape: crate::dataset::shape17::Shape = serde_json::from_value(plan.clone())
                     .map_err(|e| e.to_string())?;
-                if subset || !crate::projection::supported(epsg) ||
-                    !matches!(plan["kind"].as_str(), Some("points" | "grid")) {
-                    return Err("Expected a complete point or grid layer".into());
+                if subset || !crate::projection::supported(epsg) {
+                    return Err("Expected a complete layer and a supported output CRS".into());
                 }
                 shape.build(self, name.into())?.export_project(name.into(), false, epsg)?
             } else {

@@ -1,3 +1,4 @@
+import {shapePreset} from '../shared/geometry-outputs.cjs';
 import {weightsRemoval} from '../shared/weightsCommand.mjs';
 import {observeAppearance} from '../shared/appearance.mjs';
 import {flushSync} from 'react-dom';
@@ -1177,6 +1178,10 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
               if(spec.edit?.action==='store')flushSync(()=>apply(next));
               else apply(next);
               return next.scene.theme;
+            }
+            if (spec.model==='shape_dialog'){
+              window.dispatchEvent(new CustomEvent('geoda-selection',{detail:shapePreset(epoch,spec)}));
+              return;
             }
             if (spec.model==='save_shape'){
               const {name,method,epsg}=spec;

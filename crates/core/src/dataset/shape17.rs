@@ -37,10 +37,8 @@ impl Shape {
     /// Output coordinates are explicitly projected, unlike the WGS84 geometry
     /// used by a project snapshot.
     pub(crate) fn output(self, source: &Data, epsg: u32) -> Result<serde_json::Value, String> {
-        if !matches!(self, Self::Points { .. } | Self::Grid { .. })
-            || !crate::projection::supported(epsg)
-        {
-            return Err("Choose points or a grid and a supported output CRS".into());
+        if !crate::projection::supported(epsg) {
+            return Err("Choose a supported output CRS".into());
         }
         let data = self.build(source, "Output".into())?;
         let ds = data.table.dataset();
@@ -57,7 +55,7 @@ impl Shape {
                     ring.reverse();
                     serde_json::json!([ring])
                 }
-                _ => return Err("Expected a point or grid cell".into()),
+                _ => return Err("Expected a point or a single polygon ring".into()),
             };
             geometry.push(coordinates);
         }

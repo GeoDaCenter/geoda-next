@@ -10,7 +10,8 @@ export async function shapeOutput(client,epoch,shape,format,epsg){
   if(!count||rows.length!==count||columns.length!==types.length||data.epsg!==epsg||
      coordinates.length!==count||new Set(keys).size!==count||rows.some(r=>r.length!==columns.length))
     throw Error('Incomplete shape output.');
-  const type=shape.kind==='points'?'Point':'Polygon';
+  const point=shape.kind==='points'||shape.kind==='derived'&&['mean','centroid'].includes(shape.method);
+  const type=point?'Point':'Polygon';
   const geometry=coordinates.map(coords=>({type,coordinates:coords}));
   if(format==='geojson'&&epsg===4326){
     const features=rows.map((row,i)=>JSON.stringify({type:'Feature',id:keys[i],geometry:geometry[i],
