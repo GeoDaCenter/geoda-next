@@ -1,5 +1,5 @@
 // Only validated, data-only settings are replayed from projects or commands.
-const treeKinds=['schc'];
+const treeKinds=['schc','skater'];
 const regionKinds=['scmeans',...treeKinds];
 const int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
 const text=v=>typeof v==='string'&&v.length<=1024;
@@ -16,13 +16,18 @@ function regionOptions(kind,fields,o){
   if(['rectangle','line','circle'].includes(o.shape))out.shape=o.shape;
   if(typeof o.background==='string'&&/^#[a-f0-9]{6}$/i.test(o.background))out.background=o.background;
   if(treeKinds.includes(kind)){
-    const {k,linkage,distance,explain=false,regionPage='tree',treeOrientation='right',completeTree=false,showTree=false}=o;
-    if(!fields.length||!int(k,2,20)||!['single','complete','average','ward'].includes(linkage)||
+    const hierarchy=kind==='schc';
+    const {k,linkage,distance,explain=false,regionPage=hierarchy?'tree':'map',treeOrientation='right',
+      completeTree=false,showTree=!hierarchy,minSize=1,bound=0,boundField=''}=o;
+    const links=hierarchy?['single','complete','average','ward']:['first'];
+    if(!fields.length||!int(k,2,hierarchy?20:64)||!links.includes(linkage)||
       !['euclidean','manhattan'].includes(distance)||linkage==='ward'&&distance!=='euclidean'||
       ![completeTree,showTree,explain].every(v=>typeof v==='boolean')||
       !['right','top'].includes(treeOrientation)||!['tree','summary','map','steps'].includes(regionPage)||
-      regionPage==='steps'&&!explain)return null;
-    return {...out,k,linkage,distance,method:kind,explain,regionPage,treeOrientation,completeTree,showTree,minSize:1,bound:0,boundField:''};
+      regionPage==='steps'&&!explain||!hierarchy&&regionPage==='tree'||
+      !int(minSize,1,4096)||!Number.isFinite(bound)||bound<0||!text(boundField)||bound&&!boundField||
+      hierarchy&&(boundField||minSize!==1)||boundField&&minSize!==1)return null;
+    return {...out,k,linkage,distance,method:kind,explain,regionPage,treeOrientation,completeTree,showTree,minSize,bound,boundField};
   }
   const {mode,k,method,epsg,weight,indicator,starts,iterations,seed,neighbors,init,bound,boundField}=o;
   if(!['attributes','repair','manual','auto','only','include'].includes(mode)||
@@ -39,13 +44,13 @@ function regionOptions(kind,fields,o){
 }
 function regionSpec({kind,fields,options}){
   const {shape,background,sourceClusters,regionPage,treeOrientation,completeTree,showTree,...opts}=options;
-  if(treeKinds.includes(kind)||['skater','redcap'].includes(kind))
+  if(treeKinds.includes(kind)||kind==='redcap')
     return {model:'cluster_tool',method:'regional21',x:fields,options:opts};
   return {model:'cluster_tool',method:'spatial21',x:fields,options:opts};
 }
 function regionAuto({kind,options:o},n){
   if(!regionKinds.includes(kind))return true;
-  if(treeKinds.includes(kind))return n>=2&&n<=1000&&o.k<=n&&(!o.explain||n<=32);
+  if(treeKinds.includes(kind))return n>=2&&n<=1000&&o.k<=n&&(o.minSize??1)<=n&&(!o.explain||n<=32);
   return n>=2&&n<=1000&&o.starts<=200&&o.iterations<=1000&&(!o.traceRepair||n<=512)&&
     (!o.assess||n<=512)&&(!o.inspectAxes||n<=512);
 }

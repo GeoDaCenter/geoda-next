@@ -67,19 +67,22 @@ export function regionalSummary(keys,r){
 export function regionalPages({r,article,style,update,epoch,fail,title,t}){
   return r?clusterPages({t,report:article,style,update,epoch,fail,title,fit:{sizes:r.metrics.sizes},colors:i=>swatch(i-1)}):{};
 }
-export function RegionalBound({o,patch,data}){
+export function RegionalBound({o,patch,data,allowNone=false}){
   const t=usePlotText();
   const names=Object.keys(data.columns).filter(c=>data.columns[c].every(v=>Number.isFinite(v)&&v>=0));
   const field=o.boundField;
   const total=field?populationFloor(data.columns[field],100):0;
-  const change=name=>patch({boundField:name,bound:name?populationFloor(data.columns[name]):0});
+  const change=name=>patch({...(allowNone&&name?{minSize:1}:{}),boundField:name,bound:name?populationFloor(data.columns[name]):0});
   return <>
     <label><input type="checkbox" aria-label="Minimum Bound" disabled={!names.length} checked={!!field}
       onChange={e=>change(e.target.checked?names[0]:'')}/> {t('Minimum Bound')}</label>
-    {field&&<>
+    {(field||allowNone)&&<>
       <select aria-label="Bound Variable" data-regional-setting="boundField" value={field} onChange={e=>change(e.target.value)}>
+        {allowNone&&<option value="">{t('None')}</option>}
         {names.map(c=><option key={c}>{c}</option>)}
       </select>
+    </>}
+    {field&&<>
       <label>{t('Minimum Sum')}<input type="number" data-regional-setting="bound" value={o.bound}
         min="0" step="any" required onChange={e=>patch({bound:+e.target.value})}/></label>
       <label>{t('Percent of total')} · {total?(100*o.bound/total).toFixed(2):0}%

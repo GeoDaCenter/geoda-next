@@ -7,7 +7,7 @@ import {TwinTrees123} from './TwinTrees123.jsx';
 import {edgeId123} from './cuts123.mjs';
 import {FurtherCuts119} from './FurtherCuts119.jsx';
 import {TreeSteps33} from './TreeSteps33.jsx';
-import {RegionFields,RegionResults,regionInputs,regionalPages,regionalSummary,regionStyle,cearaExample,cearaFields,weightsChoices} from './Spatial21.jsx';
+import {RegionalBound,RegionFields,RegionResults,regionInputs,regionalPages,regionalSummary,regionStyle,cearaExample,cearaFields,weightsChoices} from './Spatial21.jsx';
 import {transforms,Dendrogram} from './Hierarchy18.jsx';
 import {swatch} from './Advanced.jsx';
 import {buildGeometry} from './Models.jsx';
@@ -16,7 +16,7 @@ const titles={schc:'SCHC',skater:'SKATER',redcap:'REDCAP'};
 const links={ward:'Ward’s linkage',single:'Single linkage',complete:'Complete linkage',average:'Average linkage'};
 const fullOrder={ward:'FullOrder-WardLinkage',single:'FullOrder-SingleLinkage',complete:'FullOrder-CompleteLinkage',average:'FullOrder-AverageLinkage',first:'FirstOrder-SingleLinkage'};
 export function regionalDefaults(kind,data){
-  return {method:kind,k:cearaExample(data)?12:Math.min(kind==='schc'?2:3,data.keys.length),linkage:kind==='skater'?'first':'ward',
+  return {method:kind,k:cearaExample(data)?12:Math.min(kind==='schc'?2:kind==='skater'?5:3,data.keys.length),linkage:kind==='skater'?'first':'ward',
     weights:'queen',distance:'euclidean',transform:'zscore',minSize:1,bound:0,boundField:''};
 }
 export function regionCut(result,k){
@@ -76,15 +76,15 @@ export function TreeResult({result:r,data,kind,selected,onCut,options,output,upd
   const edges=complete?r.edges.length:r.n-r.k;
   return <>
     {r.k!==r.requested && <p className="note21" role="status" data-region-shortfall="">
-      Requested {r.requested} regions. Only {r.k} were found under these bounds. Reduce the minimum to allow further splits.
+      {t('Requested regions')} · {r.requested}　{t('Actual regions')} · {r.k}　{t('Reduce the minimum to allow further splits.')}
     </p>}
-    {r.boundSums && <p>Bound totals · {r.boundSums.map(v=>v.toLocaleString()).join(' / ')}</p>}
+    {r.boundSums && <p>{t('Bound totals')} · {r.boundSums.map(v=>v.toLocaleString()).join(' / ')}</p>}
     <div hidden={page&&page!=='map'&&page!=='summary'}>
     <RegionResults {...{result:r,data,selected,...link,output}} field={kind} page={page} style={update?options:undefined}
       overlay={overlay&&data.geometry?.length?<TreeOverlay result={r} geometry={data.geometry} focus={focus} complete={complete}/>:null}>
       <div className="top21" hidden={page==='summary'}>
         <label><input type="checkbox" data-show-tree="" checked={overlay} onChange={e=>draw(e.target.checked)}/> {t('Show tree')}</label>
-        <label><input type="checkbox" data-complete-tree="" checked={complete} onChange={e=>change({completeTree:e.target.checked})}/> {t('Save Complete Spanning Tree')}</label>
+        {kind==='schc'&&<label><input type="checkbox" data-complete-tree="" checked={complete} onChange={e=>change({completeTree:e.target.checked})}/> {t('Save Complete Spanning Tree')}</label>}
         <button type="button" onClick={()=>{try{saveTree(data,r,complete);fail('')}catch(e){fail(e.message)}}}>{t('Save Spanning Tree · GWT')}</button>
         <small>{edges} {t('edges')}</small>
       </div>
@@ -97,8 +97,8 @@ export function TreeResult({result:r,data,kind,selected,onCut,options,output,upd
     {r.steps&&<div hidden={page&&page!=='steps'}><TreeSteps33 result={r} keys={data.keys} onSelect={link.onSelect}/></div>}
     {r.merges && <Dendrogram display={display} {...link} result={{...r,labels:r.values}} keys={data.keys} selected={new Set(selected)}
       onCut={onCut} dot={i=>swatch(i-1)} highlight="#e35912" mode={e=>e.shiftKey?'add':e.ctrlKey||e.metaKey?'toggle':'replace'}/>}
-    {r.trace.length>0&&<details><summary>Tree cuts · reduction in within SS</summary>
-      <table><thead><tr><th>Step</th><th>Cut edge</th><th>Reduction</th></tr></thead>
+    {r.trace.length>0&&<details><summary>{t('Tree cuts · reduction in within SS')}</summary>
+      <table><thead><tr><th>{t('Step')}</th><th>{t('Cut edge')}</th><th>{t('Reduction')}</th></tr></thead>
         <tbody>{r.trace.map(({edge,reduction},i)=>{
           const [a,b]=r.edges[edge];
           return <tr key={edge}><td>{i+1}</td><td><button type="button" onClick={()=>link.onSelect([a,b],'replace')}>
@@ -122,7 +122,7 @@ export function Regional21({kind,data,run,onClose,selected,record,view,initialFi
   const update=p=>set(prev=>({...prev,...p}));
   function patch(changes){
     if(changes.linkage==='ward')changes.distance='euclidean';
-    if(changes.boundField!=null){
+    if(changes.boundField!=null&&changes.bound==null){
       const column=data.columns[changes.boundField];
       changes.bound=column?Math.floor(column.reduce((s,v)=>s+v,0)/10):0;
     }
@@ -177,8 +177,11 @@ export function Regional21({kind,data,run,onClose,selected,record,view,initialFi
         {kind!=='skater'&&select('linkage','Method',kind==='schc'?links:fullOrder)}
         {select('transform','Transformation',transforms)}
         {select('distance','Distance Function',{euclidean:'Euclidean',manhattan:'Manhattan'},o.linkage==='ward')}
-        {numeric('k','Number of Clusters',2,Math.min(kind==='schc'?20:64,data.keys.length))}
-        {kind!=='schc'&&<>
+        {numeric('k',kind==='schc'?'Number of Clusters':'Number of Regions',2,Math.min(kind==='schc'?20:64,data.keys.length))}
+        {kind==='skater'?<>
+          <RegionalBound {...{o,patch,data}} allowNone/>
+          <fieldset disabled={!!o.boundField}>{numeric('minSize','Min Region Size',1,data.keys.length)}</fieldset>
+        </>:kind!=='schc'&&<>
           {numeric('minSize','Min Region Size',1,data.keys.length)}
           {select('boundField','Minimum Bound',{'':'None',...Object.fromEntries(cols.map(c=>[c,c]))})}
           {o.boundField&&numeric('bound','Minimum Sum',0,undefined,'any')}
@@ -188,6 +191,8 @@ export function Regional21({kind,data,run,onClose,selected,record,view,initialFi
           {t('Show steps')} · {t(kind==='schc'?'linkage matrices':kind==='skater'?'candidate cuts':'tree and candidate cuts')}
         </label>}
         {connected&&<>
+          {kind!=='schc'&&<label><input type="checkbox" data-export-full="" checked={o.completeTree}
+            onChange={e=>update({completeTree:e.target.checked})}/> {t('Save Complete Spanning Tree')}</label>}
           <label>{t('Save Cluster in Field')}<input data-region-field="" maxLength={64} value={output[0]} onChange={e=>output[1](e.target.value)}/></label>
           <button type="button" data-region-publish="" disabled={!r||!output[0].trim()} onClick={()=>{
             page('map');requestAnimationFrame(()=>article.current.querySelector('#hierarchy-save')?.click());

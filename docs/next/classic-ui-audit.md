@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、选中键、视角、导出和重开|见第 16 项，渲染参数按新后端表示|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测 4 个轴、分类、刷选、导出和重开|见第 17 项，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、导出和重开|第 18 项，仍有网格上限和显示差异|
-|19|Clusters|操作，已核至 SCHC|空间层次聚类加入树切割、成员筛选、摘要与树权重导出|下一项 SKATER|
+|19|Clusters|操作，已核至 SKATER|最少成员数或总量下界、切边检查、树和森林导出|下一项 REDCAP|
 |20|Moran Scatter Plot|实看，Space 下的 Moran 系列|从菜单选 Univariate Moran’s I|双变量、差分、EB 及无权重状态待核|
 |21|Spatial Correlogram|源码，相关图菜单|从菜单选 Distance Scatter Plot|Spatial Correlogram 本身的距离分组待核|
 |22|Cluster Maps|实看，局部空间统计入口|从菜单选 Univariate Local Moran’s I|结果图类型、显著性、置换、保存及右键项待核|
@@ -327,6 +327,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 实操旧版 Oaxaca + Queen，Ward 锁定欧氏距离，Complete 解锁，选 3 列、4 簇、SCHC4，Run 后可看 Summary 和 Save/Show Map。地图右键含连通性、选择形状、背景色、保存分类和选择、复制及保存图片。对照[教材 §10.2](https://lanselin.github.io/introbook_vol2/spatially-constrained-hierarchical-clustering-schc.html) 的 Ceará 设置和 Arizona 树图。
 - 两端共享设置、树图、摘要、地图和成员联选。小样本显示叶 ID，切割线改变簇数，支持完整树和切割森林 GWT。MCP 与 WebMCP 提供 geoda_cluster_tree 和分类保存。沿用共享 Rust；结果地图仍在页签内，旧版独立结果窗口及通用地图菜单未完全复刻。
 - runs/phase179，Electron Metal 中文与 Chromium 英文通过。Arizona14 ue90 Complete 4 簇，BSS/TSS 0.902224，前两次合并为 8+14 再加 9，切割 4→5→4，树 13 边、森林 10 边，Ward 6 簇大小 4/4/3/1/1/1，Single Manhattan 分类写回 14 行。修正叶 ID 与分支相叠并在桌面加边界断言。
+
+### 19.13　SKATER · 阶段 180
+
+- 旧版 Oaxaca 三列，Queen、5 区、最少 10、SKAT5、Save Complete Spanning Tree；启用 Minimum Bound 会停用 Min Region Size。Run 打开 5 区地图，右键含分类、连通性、选择形状、背景、选择保存及图片。参考[教材 §10.3](https://lanselin.github.io/introbook_vol2/skater.html) 末两幅 Ceará 图。
+- 两端共用下界选择、百分比、目标不足提示、剩余切边诊断、分类与树导出。普通数据默认 5 区，Ceará 延续教材 12 区。MCP/WebMCP 用 numberOfRegions、minRegionSize 或 boundField + bound；返回 requested、k、各区总量和切边。保留显式保存和窗口内地图，避免运行时直接改表。
+- runs/phase180 两端通过，Electron Metal 中文、Chromium 英文。184 行最少 10 时 12 区人数 36/21/21/17/14/12/11/11/11/10/10/10；人口至少 845238 时请求 7 区得到 6 区 43/40/36/32/26/7，与教材逐项一致。第一组联选 43 行，剩余可切边 0，完整树 183 边、森林 178 边，写回 184 行。
 
 ## 复核依据
 
