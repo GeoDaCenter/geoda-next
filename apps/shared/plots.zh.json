@@ -1,4 +1,11 @@
 {
+  "Keyhole Markup Language": "Keyhole 标记语言",
+  "Geography Markup Language": "地理标记语言",
+  "Delimited text": "分隔文本",
+  "dBASE table": "dBASE 表格",
+  "Excel or OpenDocument": "Excel 或 OpenDocument",
+  "GeoDa Next project": "GeoDa Next 项目",
+  "Open standalone KML points or polygons in WGS 84. External links and line layers are unsupported.": "打开独立的 WGS 84 坐标系 KML 点或面数据。不支持外部链接和线图层。",
   "Key": "行键",
   "Matching fields": "匹配的字段",
   "Remove": "移除",

@@ -141,7 +141,7 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
     opening.current = true;
     setLoading(true);
     try {
-      if (files.length === 1 && /\.(gpkg|fgb|gml)$/i.test(files[0].name))
+      if (files.length === 1 && /\.(gpkg|fgb|gml|kml)$/i.test(files[0].name))
         files = [await convertSpatial(files[0])];
       let views=sampleViews;
       if(files.length===1&&/\.gda$/i.test(files[0].name)){

@@ -19,7 +19,7 @@ export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, o
   const t=usePlotText();
   const [error,warning]=useState('');
   const [over,drag]=useState(false);
-  const [format,setFormat]=useState(entry==='project'?'project':'');
+  const [format,setFormat]=useState(entry==='project'?'project':entry?.format||'');
   const [pair,setPair]=useState(null);
   function drop(e){
     e.preventDefault();
@@ -111,7 +111,7 @@ export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, o
       <div className="co-formats">
         <label>{t('Input file')}<select id="input-file82" value={format} onChange={e=>{setFormat(e.target.value);warning('');}}>
           <option value="">{t('All supported files')}</option>
-          {fileTypes.formats.map(([id,label,extensions])=><option key={id} value={id}>{label} ({extensions.map(e=>'*.'+e).join(', ')})</option>)}
+          {fileTypes.formats.map(([id,label,extensions])=><option key={id} value={id}>{t(label)} ({extensions.map(e=>'*.'+e).join(', ')})</option>)}
         </select></label>
         <button id="connect-file" onClick={()=>open(null)}>{t('Browse…')}</button>
       </div>
@@ -126,6 +126,7 @@ export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, o
         {' '}{t('You can also open a ZIP containing a single Shapefile.')}</p>}
       {(!format||format==='project')&&<p>{t('Open a single GeoDa Next database (.gda) or an earlier .gdan snapshot.')}</p>}
       {onWeb&&(!format||format==='project')&&<Classic102 files={pair} onOpen={onWeb} onClose={onClose}/>}
+      {format==='kml'&&<p>{t('Open standalone KML points or polygons in WGS 84. External links and line layers are unsupported.')}</p>}
       {format==='workbook'&&<p>{t('Save legacy .xls spreadsheets as .xlsx, .ods or CSV before opening.')}</p>}
       {error&&<p role="alert" style={{color:'#96330f'}}>{error}</p>}
     </div> : null}

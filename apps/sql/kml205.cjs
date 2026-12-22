@@ -1,0 +1,104 @@
+// Convert local KML to the shared Rust GeoJSON input. No GDAL/network
+// resolution of icons, DTDs, NetworkLinks or schema URLs.
+const {SaxesParser}=require('saxes');
+const children=(node,key)=>node.children.filter(n=>n.key===key);
+function one(node,key){
+  const found=children(node,key);
+  if(found.length!==1)throw Error('Expected one KML '+key+'.');
+  return found[0];
+}
+const number=/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[Ee][+-]?\d+)?$/;
+function positions(node){
+  return one(node,'coordinates').text.trim().split(/\s+/).map(p=>{
+    const xyz=p.split(',');
+    if(xyz.length<2||xyz.length>3||xyz.some(v=>!number.test(v)||!Number.isFinite(+v))||
+       Math.abs(+xyz[0])>180||Math.abs(+xyz[1])>90)throw Error('Invalid KML longitude or latitude.');
+    return [+xyz[0],+xyz[1]];
+  });
+}
+function ring(boundary){
+  const points=positions(one(boundary,'LinearRing'));
+  if(points.length<4||points[0].some((x,i)=>x!==points.at(-1)[i]))throw Error('Expected a closed KML ring.');
+  return points;
+}
+function shape(node){
+  const parts=node.children.filter(c=>['Point','Polygon','MultiGeometry'].includes(c.key));
+  if(parts.length!==1)throw Error('Choose one point or polygon geometry per Placemark.');
+  const p=parts[0];
+  if(p.key==='Point'){
+    const coords=positions(p);
+    if(coords.length!==1)throw Error('Expected a single KML point.');
+    return {type:'Point',coordinates:coords[0]};
+  }
+  const polygons=p.key==='Polygon'?[p]:children(p,'Polygon');
+  if(!polygons.length||p.key==='MultiGeometry'&&p.children.length!==polygons.length)
+    throw Error('Only polygon parts are supported in KML MultiGeometry.');
+  const coords=polygons.map(part=>[ring(one(part,'outerBoundaryIs')),...children(part,'innerBoundaryIs').map(ring)]);
+  return p.key==='Polygon'?{type:'Polygon',coordinates:coords[0]}:{type:'MultiPolygon',coordinates:coords};
+}
+function convert(value,type){
+  if(!type||type==='string')return value;
+  const v=value.trim();
+  if(!v)return null;
+  if(type==='bool'&&/^(1|0|true|false)$/.test(v))return Number(v==='1'||v==='true');
+  if(!/^(?:u?int|u?short|double|float)$/.test(type))return value;
+  if(!number.test(v)||!Number.isFinite(+v)||(/int|short/.test(type)&&!Number.isSafeInteger(+v))||
+    (type[0]==='u'&&+v<0))throw Error('Invalid KML numeric field.');
+  return +v;
+}
+function kml(bytes){
+  if(bytes.length>64*1024*1024)throw Error('Choose a KML file up to 64 MiB.');
+  const parser=new SaxesParser({xmlns:true}),stack=[],schemas=new Map(),features=[],typed=[];
+  const reject=()=>{throw Error('Choose standalone UTF-8 KML with point or polygon Placemarks.');};
+  parser.on('doctype',reject);
+  parser.on('processinginstruction',reject);
+  parser.on('xmldecl',d=>{if(d.encoding&&!/^utf-?8$/i.test(d.encoding))reject()});
+  parser.on('opentag',tag=>{
+    const key=tag.local;
+    if(stack.length>=128||(!stack.length&&key!=='kml')||
+       ['NetworkLink','LineString','Model','Track','MultiTrack','GroundOverlay','include'].includes(key))reject();
+    const node={key,children:[],text:'',id:tag.attributes.id?.value,name:tag.attributes.name?.value,
+      type:tag.attributes.type?.value,url:tag.attributes.schemaUrl?.value};
+    if(stack.length&& !['Document','Folder','kml'].includes(stack.at(-1).key))stack.at(-1).children.push(node);
+    stack.push(node);
+  });
+  const text=s=>{if(stack.length)stack.at(-1).text+=s};
+  parser.on('text',text);
+  parser.on('cdata',text);
+  parser.on('closetag',()=>{
+    const node=stack.pop();
+    if(node.key==='Schema'){
+      if(!node.id||schemas.has('#'+node.id))reject();
+      schemas.set('#'+node.id,new Map(children(node,'SimpleField').map(f=>[f.name,f.type])));
+    }
+    if(node.key!=='Placemark')return;
+    const properties=Object.create(null);
+    function set(key,value){
+      if(!key||Object.hasOwn(properties,key))throw Error('Missing or duplicate KML field: '+key);
+      properties[key]=value;
+    }
+    if(node.id)set('id',node.id);
+    for(const field of node.children){
+      if(field.key==='name'||field.key==='description')set(field.key==='name'?'Name':field.key,field.text);
+      if(field.key==='TimeStamp')set('timestamp',one(field,'when').text);
+      if(field.key==='TimeSpan')for(const f of field.children)if(['begin','end'].includes(f.key))set(f.key,f.text);
+      if(field.key==='visibility')set('visibility',convert(field.text,'bool'));
+      if(field.key==='ExtendedData')for(const data of field.children){
+        if(data.key==='Data')set(data.name,one(data,'value').text);
+        if(data.key==='SchemaData'){
+          if(!data.url?.startsWith('#'))reject();
+          for(const f of children(data,'SimpleData')){
+            set(f.name,f.text);
+            typed.push({properties,key:f.name,schema:data.url});
+          }
+        }
+      }
+    }
+    features.push({type:'Feature',id:node.id,properties,geometry:shape(node)});
+  });
+  parser.write(new TextDecoder('utf-8',{fatal:true}).decode(bytes)).close();
+  if(!features.length)reject();
+  for(const {properties,key,schema} of typed)properties[key]=convert(properties[key],schemas.get(schema)?.get(key));
+  return {geojson:JSON.stringify({type:'FeatureCollection',features}),crs:'EPSG:4326'};
+}
+module.exports={kml};

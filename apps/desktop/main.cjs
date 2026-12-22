@@ -628,7 +628,7 @@ const fileTypes=require('../shared/formats82.cjs');
 const dataExtensions=fileTypes.extensions(true);
 async function importFile(file,add=false,source){
   if (/\.(csv|tsv)$/i.test(file)||tabular65.extensions.test(file)) await previewCsv(file,add,source);
-  else if (/\.(gpkg|fgb|gml|zip)$/i.test(file)) await openSpatial(file,add,source);
+  else if (/\.(gpkg|fgb|gml|kml|zip)$/i.test(file)) await openSpatial(file,add,source);
   else if(/\.gda$/i.test(file)){
     if(add)throw Error('Open projects separately.');
     if(loading||closing||pendingAnalysis||pendingEdit)throw Error('Wait for the active operation.');

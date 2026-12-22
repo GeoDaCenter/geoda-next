@@ -10,7 +10,7 @@
 
 |序号|按钮|旧版行为和依据|Next 两端本轮验证|差异或下一项检查|
 |---:|---|---|---|---|
-|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1|
+|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|源码，Save Project 与保存源数据分开|Guerry 创建两期时间组，工具栏 Save，核对 DuckDB 文件头，关闭后从 File → Open Project 读回 85 行和原时间组|Desktop 代选临时路径，Web 拦截下载 Blob 再交给文件输入。另存选中记录及源数据覆盖待核|
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示|
@@ -476,6 +476,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - Desktop 中文与 Web 英文实测 runs/phase204。MCP 和 WebMCP 的 geoda_connect_source 仅在空工作区预填窗口，拒绝 file 地址，用户点 Connect 后联网。[PDOK](https://www.pdok.nl/ogc-webservices/-/article/bestuurlijke-gebieden) WFS 2.0.0 服务先列目录，再选 Provinciegebied、预览、打开 12 条多面，保存 .gda 重开后文本代码和名称保留。关闭后读取 GeoDa Center sids.geojson 共 100 条。
 - Rust geojson_text_and_single_numeric_axes 通过。无数值列时增加避重名的行号 GDA_ROW，单数值列可共用坐标轴。修订最近项和元数据文案后两端构建通过。
 - 未接入外部数据库账号，远程数据库登录待验证，浏览器直连 PostgreSQL 需要服务器适配器。另一个 WFS 示例服务返回 403，未作为通过依据。
+
+### 1.2　Keyhole Markup Language · 阶段 205
+
+- [卷一 §2.2 文件类型菜单](https://lanselin.github.io/introbook_vol1/pics/pics02/02_3_fileformats.png)。旧版 File 文件夹 → Keyhole Markup Language → Open 直接打开 points205 地图。Table → Edit Variable Properties 有 Name、description 和 integer count，Calculator → Special → Result 可选 count。原版另列未填的样式字段，未列未声明类型的 code。Next 保留实际提供的文本代码，不生成空样式字段。
+- 同一份三点 KML，Desktop 中文与 Web 英文通过 MCP / WebMCP geoda_connect_source 的 file + format=kml 预选，用户选择文件后交给共享 Rust GeoJSON 路径。Desktop 用临时文件代选系统路径，Web 检查 .kml 过滤并交给文件输入。两端 geoda_table_read 核对实体、中文、整数 7–9、代码 001–003，保存和重开 DuckDB .gda 后键值相同，见 runs/phase205。中文深色窗口另行补拍，截图增加非空检查。
+- kml205.test.cjs 已核对多面内环、闭合、记录键、外部引用、非法坐标和拖放文件筛选。仅支持独立 UTF-8 点、面和多面，二维 WGS 84。暂未实现线、KMZ、样式复刻或按 Folder 分层，时间为原始字符串。
 
 ## 复核依据
 

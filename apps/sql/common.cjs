@@ -94,6 +94,12 @@ function engine({ run, query, stage, sqlite, loadIPC, close }) {
         name.replace(/\.[^.]+$/, '').toLowerCase() !== stem
       )
         throw Error('Select a single vector dataset, with its sidecar files if needed');
+      if(ext==='kml'){
+        const {geojson}=require('./kml205.cjs').kml(bytes);
+        inputs.push({name:'input.geojson',bytes:new TextEncoder().encode(geojson)});
+        seen.add(ext);
+        continue;
+      }
       if(ext==='gml'){
         // GML imports are standalone UTF-8 documents. Never follow remote
         // schema references, DTDs, XLinks or entity declarations.
@@ -138,6 +144,8 @@ function engine({ run, query, stage, sqlite, loadIPC, close }) {
     },
     async readSpatial(files,{list=false,layer,tabular=false,sheet}={}) {
       if(tabular)return readTable(files,sheet);
+      if(!list&&layer===undefined&&files.length===1&&/\.kml$/i.test(files[0].name))
+        return require('./kml205.cjs').kml(files[0].bytes);
       const name='__spatial_import';
       if(list)return importFile('temp_geoda_import',files,'layers');
       const source = await importFile('temp_geoda_import',files,false,layer);

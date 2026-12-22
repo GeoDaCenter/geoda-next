@@ -5,6 +5,7 @@ const formats=[
   ['json','GeoJSON',['geojson','json']],
   ['gpkg','GeoPackage',['gpkg']],
   ['gml','Geography Markup Language',['gml']],
+  ['kml','Keyhole Markup Language',['kml']],
   ['fgb','FlatGeobuf',['fgb']],
   ['csv','Delimited text',['csv','tsv']],
   ['dbf','dBASE table',['dbf']],
