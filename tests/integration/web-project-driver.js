@@ -16,7 +16,7 @@ async function run(){
       const image=reply.content.find(c=>c.type==='image'&&c.mimeType==='image/png');
       return image?{...reply.structuredContent,base64:image.data}:reply.structuredContent;
     },
-    async exportFormat(name,wait){
+    async exportFormat(name,wait,aggregate=false){
       const create=URL.createObjectURL,click=HTMLAnchorElement.prototype.click,blobs=new Map();
       let file;
       try{
@@ -25,7 +25,7 @@ async function run(){
           if(this.download!==name)throw Error('Unexpected export '+this.download);
           file=blobs.get(this.href);
         };
-        q('#export-save').click();
+        q(aggregate?'#agg-save':'#export-save').click();
         await wait(()=>{
           if(q('.tool-error'))throw Error(q('.tool-error').textContent);
           return !!file;

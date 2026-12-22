@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { quoted, spatialFiles, tableQuery, toolPreview, reviewIndices, reviewPage, trackPreview, vectorFiles } from './DataTools.mjs';
 import { Export17, writeFile } from './Export17.jsx';
-import { Aggregate85 } from './Aggregate85.jsx';
+import { Aggregate85, GroupMethod } from './Aggregate85.jsx';
 import { LayerChoice,initialLayer } from './Database45.jsx';
 import { MergeSettings } from './Merge17.jsx';
 import { initialMerge, mergePreview, fieldProblem } from './Merge17.mjs';
@@ -416,6 +416,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
   const grouped = groupTable || (spatial && method === 'dissolve');
   const [extra, setExtra] = useState([]);
   const [groupFields,setGroupFields]=useState([]);
+  const aggregateFile=useRef(null);
   const [saveName,setSaveName]=useState('Aggregate');
   const [saved,setSaved]=useState('');
   function pickGroupFields(fields){
@@ -524,6 +525,10 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
 
   function updateCatalog(info, next) {
     setTables(info.tables);
+    if(groupTable&&next==null){
+      const cols=info.tables.find(t=>t.name==='geoda')?.columns||[];
+      setGroup(cols.find(c=>c.name!=='__geoda_id'&&!c.type.startsWith('GEOMETRY'))?.name||'');
+    }
     if (next != null) {
       changed(info.tables.some((t) => t.name === 'overlay'));
       setSource(next);
@@ -596,7 +601,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
         additional:aggregate==='count'?[]:measures.slice(1)});
       if(!current())return;
       const info=await writeFile(output,base,epoch,null);
-      if(current())setSaved(info+' · '+output.rows+' rows');
+      if(current())setSaved(info+' · '+output.rows+' '+t('rows'));
     });
   }
 
@@ -774,7 +779,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
         >
           ‹ {t(tool !== initial ? 'Data' : backToSql ? 'SQL' : 'Table')}
         </button>
-        <h1>{spatial&&method==='dissolve'?'Dissolve':t(titles[tool])}</h1>
+        <h1>{spatial&&method==='dissolve'?t('Dissolve'):t(titles[tool])}</h1>
         <span title={stats.name}>
           {stats.name} · {format(stats.rows)}
         </span>
@@ -793,9 +798,9 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
             <SpatialSettings {...{ method, changeMethod, group, setGroup:chooseKey, distance, setDistance, units, setUnits }}
               columns={main?.columns || []} />
           )}
-          {groupTable && <label>Select key
+          {groupTable && <label>{t('Select key')}
             <select id="aggregate-group" value={group} onChange={e=>chooseKey(e.target.value)}>
-              <option value="">All observations</option>
+              <option value="">{t('All observations')}</option>
               {main?.columns.filter(c=>!c.type.startsWith('GEOMETRY') && c.name!=='__geoda_id')
                 .map(c=><option key={c.name}>{c.name}</option>)}
             </select>
@@ -947,13 +952,13 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
           {join&&!pointAssign&&<JoinModes aggregate={aggregate} choose={setJoinOperation}/>}
           {mixed&&<JoinList key={active?.name} metrics={metrics} numeric={numeric} problems={problems}
             change={next=>{setMetrics(next);setResult(null);setError('');}}/>}
-          {!mixed&&(relation || grouped) && (
+          {grouped&&<GroupMethod value={aggregate} onChange={setJoinOperation}/>}
+          {!mixed&&relation && (
             <>
               <label>
-                {grouped?'Method':'Operation'}
+                {t('Operation')}
                 <select id="join-aggregate" value={aggregate} onChange={(e) => setJoinOperation(e.target.value)}>
-                  {options(grouped ? {count:'Count',avg:'Average',max:'Max',min:'Min',sum:'Sum',median:'Median',stddev:'Std. deviation'}
-                    : join ? {...(pointAssign && {assign:'Spatial Assign'}),...summaries,count:'Spatial Count'} : summaries)}
+                  {options(join ? {...(pointAssign && {assign:'Spatial Assign'}),...summaries,count:'Spatial Count'} : summaries)}
                 </select>
               </label>
               {!grouped && <label>
@@ -972,7 +977,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
               </label>}
             </>
           )}
-          {grouped && <Aggregate85 key={group} columns={groupOptions} fields={measures} setFields={pickGroupFields}
+          {grouped && <Aggregate85 filePanel={aggregateFile} key={group} columns={groupOptions} fields={measures} setFields={pickGroupFields}
             count={aggregate==='count'} spatial={spatial} name={spatial?field:saveName} setName={setSaveName}
             ready={canPreview} save={saveGroups} status={saved}/>}
           {join && !['count','assign','mixed'].includes(aggregate) && numeric.length>1 && <label className="tool-wide">
@@ -1048,10 +1053,10 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
           {saving
             ? t('Applying…')
             : busy
-            ? 'Working…'
+            ? t('Working…')
             : result
             ? format(result.count) + ' '+t('rows')
-            : groupTable ? 'Select a result row to highlight its members.'
+            : groupTable ? t('Select a result row to highlight its members.')
             : data
             ? 'DuckDB'
             : t('Preview before applying')}
@@ -1061,7 +1066,15 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
             Retry
           </button>
         ) : groupTable ? (
-          <button id="aggregate-run" disabled={!canPreview} onClick={preview}>Aggregate</button>
+          <>
+            <button id="aggregate-run" disabled={!canPreview} onClick={preview}>{t('Preview')}</button>
+            <button id="aggregate-file" disabled={!canPreview} onClick={()=>{
+              const panel=aggregateFile.current;
+              panel.open=true;
+              panel.scrollIntoView({block:'nearest'});
+              panel.querySelector('input')?.focus();
+            }}>{t('Aggregate')}…</button>
+          </>
         ) : data ? (
           <>
             <button id="data-merge" disabled={!ready} onClick={()=>{

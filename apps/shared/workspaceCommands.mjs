@@ -254,6 +254,8 @@ export const workspaceTools=[
     {epoch,previewId:string(32),page:integer(0,21474836),filter:choice('all','missing','changed','cleared','filled'),search:string(128,0)},['epoch']),
   tool('table_cell','Edit one cell by source row key. Provide input as text or missing=true. Returns the committed value and a new epoch.',
     {epoch,key:string(),field:string(),input:string(4096,0),missing:bool},['epoch','key','field']),
+  tool('table_aggregate','Read Table Aggregate by a group field, or omit group for all observations. Count uses no measures. Other methods need distinct numeric fields. Values follow columns including AGG_COUNT. Each group returns up to 100 source keys with a truncation flag.',
+    {epoch,group:string(),aggregate:choice('count','avg','max','min','sum','median','stddev'),fields:list(1,32),offset:integer(0,2147483647),limit:integer(1,100)},['epoch','aggregate']),
   tool('table_encode','Repair a text field decoded with the wrong encoding. Use from for the current decoding and encoding for the intended one. Preview by default. Review changed and invalid counts, then repeat the field name in confirm to apply. Rejects invalid rows and identifier columns. Undo via table_history.',
     {epoch,field:string(128),from:choice(...byteSources),encoding:choice(...encodings),confirm:string(128)},['epoch','field','from','encoding']),
   tool('table_type','Preview a column type change over every row or apply it atomically. Use preview first. Dates use an optional strftime input pattern. Preview returns valid, missing and invalid counts and up to five failing keys.',
@@ -921,6 +923,12 @@ export async function workspaceCommand(name,args,host){
     if(q.key!==undefined&&(q.offset!==undefined||q.limit!==undefined||q.selectedOnly!==undefined))
       throw Error('Choose a key or a page');
     return query({limit:20,...q});
+  }
+  if(name==='geoda_table_aggregate'){
+    const {epoch:unused,...options}=args;
+    const result=await host.aggregate(epoch,options);
+    current();
+    return {epoch,...result};
   }
   if(name==='geoda_table_encode'){
     const {field,from,encoding,confirm}=args;

@@ -13,7 +13,7 @@
 |1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage 及独立项目，核对全部行键|见 3.1、3.2、3.3、3.4。保留原数据，未实现就地覆盖和追加远程表|
-|4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8。编码见 4.9|
+|4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8。编码见 4.9。Aggregate 见 4.10|
 |5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|独立工具仍挂在 Table，空间连接可以在窗口里直接加数据|
 |6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录|
 |7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图仍需逐项核对|
@@ -584,6 +584,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 对照[卷一 §2.4 表格右键图](https://lanselin.github.io/introbook_vol1/pics/pics02/02_16_table_options.png)及旧版临时表。展开 Table → Encode 的 25 个选项，点 Unicode (UTF-8) 后直接回到表格。旧版设置整表解码，Next 导入后存 Unicode，故对单个文本列显示当前编码、目标编码、对照预览、取消和应用。Import Encoded CSV… 单独保留。
 - 两端共用 encoding113 的严格解码，支持 30 个目标编码。当前解码支持可逆的单字节、UTF-8 与 UTF-16，丢失字节、替换符和任一无效值会阻止写入，不猜测原始编码。Rust 检查键、旧值、字段类型和标识列，使用表格历史撤销。geoda_table_encode 省略 confirm 只预览，写入需确认字段名和数据版本。
 - runs/phase222：Electron 中文、Chromium 英文各用 ChicagoCCA 临时表，表头右键预览取消，菜单应用，SÃ£o Paulo 变为 São Paulo。77 行键和人口、其余 76 个名称保持不变。MCP/WebMCP 撤销和再次转换通过；另测简繁中文、日文及无损恢复失败。未能逆推已经按多字节东亚编码读入的原字节，此时需从文件重新导入。
+
+### 4.10　Table / Aggregate · 阶段 223
+
+- 对照[卷一 §3.5.2](https://lanselin.github.io/introbook_vol1/aggregation.html#tableaggregate)和图 3.16、3.18。旧版 Count 锁定两个字段列表，改 Average 时空列表不能运行，全部移入跳过键，改 City 和 Sum 后 Aggregate 弹 Save As，取消回原窗口。Next 总是排除当前分组键，换键后也会移除同名度量。方法宽窗用单选，窄窗下拉，额外保留中位数和标准差。保存区在本窗口展开，预览独立保留。样式迁入两端加载的 table.css。
+- geoda_table_aggregate 支持指定键、方法、最多 32 个指标，分页返回组和每组前 100 个成员键，复用汇总与导出的 DuckDB 分组计划。行标识和选择沿用 Rust。Desktop 中文、Web 英文实际写出 CSV，并核对 9 个区、全部 77 个社区、平均值分页、无效操作、列表间距和保存按钮位置。点第一区选中 12 行，与两端工具的成员键一致。
+- runs/phase223：编号、计数、2000 和 2010 年人口逐区符合教材。TOT_POP 以当前源表独立求和 2,708,500，图 3.18 为 2,708,522，九区差异 4、2、2、1、3、3、2、1、4，与 book85 记录一致。
 
 ## 复核依据
 

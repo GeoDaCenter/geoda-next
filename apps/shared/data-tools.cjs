@@ -283,6 +283,27 @@ function createTools(engine, stage) {
 
   }
 
+  // The same query and row keys feed the linked table, downloads and tools.
+  async function aggregateRows({group,aggregate,fields=[],offset=0,limit=50}) {
+    if(!Number.isInteger(offset)||offset<0||!Number.isInteger(limit)||limit<1||limit>100||
+       !Array.isArray(fields)||fields.length>32||(aggregate==='count')!==(fields.length===0)||
+       fields.includes(group))throw Error('Choose a group and distinct measures, or Count without measures.');
+    const source=await describe({name:'geoda'});
+    const plan=groups({group,aggregate,column:fields[0],additional:fields.slice(1),original:true},source.columns);
+    const columns=[plan.key,'AGG_COUNT',...plan.metrics];
+    const relation=select(plan.sql);
+    const data=await query('SELECT '+columns.map(ident).join(', ')+
+      ',list_slice(__geoda_ids,1,100),count(*) OVER () FROM '+relation+
+      ' ORDER BY 1 NULLS LAST LIMIT '+limit+' OFFSET '+offset);
+    const total=data.length?Number(data[0].at(-1)):Number((await query('SELECT count(*) FROM '+relation))[0][0]);
+    const rows=data.map(row=>{
+      const keys=row.at(-2),values=row.slice(0,-2);
+      if(!Array.isArray(keys)||keys.length!==Math.min(values[1],100))throw Error('Missing aggregate membership.');
+      return {values,keys,truncated:keys.length<values[1]};
+    });
+    return {columns,rows,total,offset};
+  }
+
   async function aggregateExport(request) {
     const {format}=request;
     const dissolve=format==='shp';
@@ -302,6 +323,7 @@ function createTools(engine, stage) {
     switch (request?.op) {
       case 'catalog': return catalog();
       case 'pointPreview': return pointPreview(request);
+      case 'aggregateRows': return aggregateRows(request);
       case 'aggregateExport': return aggregateExport(request);
       case 'listLayers':
       case 'inspectCRS': {
