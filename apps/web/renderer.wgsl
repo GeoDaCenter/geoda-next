@@ -4,7 +4,7 @@ struct View {
   hasSelection: f32, polygons: f32, maxCount: f32, opacity: f32,
   counts: array<vec4f, 4>,
   center: vec2f, zoom: f32, moran: f32,
-  axes: vec2f, offset: f32,
+  axes: vec2f, offset: f32, dark: f32,
 }
 @group(0) @binding(0) var<storage, read> rows: array<vec4f>;
 @group(0) @binding(1) var<storage, read> colors: array<u32>;
@@ -31,7 +31,8 @@ fn feature(p: vec2i) -> u32 {
 @fragment fn backdrop(@builtin(position) pos: vec4f) -> @location(0) vec4f {
   let p = pos.xy - v.origin;
   let q = p / v.size;
-  var c = vec3f(1.);
+  let night = v.dark > 0.;
+  var c = select(vec3f(1.), vec3f(20.,29.,39.) / 255., night);
   if (is_map()) {
     let pixel = vec2i(p);
     let base = textureLoad(below, min(pixel, vec2i(textureDimensions(below)) - 1), 0).rgb;
@@ -57,14 +58,14 @@ fn feature(p: vec2i) -> u32 {
     }
   } else {
     let grid = abs(fract(q * 4. + .5) - .5) * v.size * .25;
-    if (min(grid.x, grid.y) < .4 * v.dpi) { c = vec3f(.88,.91,.94); }
+    if (min(grid.x, grid.y) < .4 * v.dpi) { c = select(vec3f(.88,.91,.94), vec3f(.20,.28,.35), night); }
     if (v.kind == 3.) {
       // Both axes use the same symmetric range. Screen Y increases downwards.
       let axes = abs(q - vec2f(.5)) * v.size;
-      if (min(axes.x, axes.y) < .65*v.dpi) { c = vec3f(.42,.49,.55); }
+      if (min(axes.x, axes.y) < .65*v.dpi) { c = select(vec3f(.42,.49,.55), vec3f(.72,.81,.88), night); }
       let slope = v.moran * v.size.y / v.size.x;
       let dy = (q.y - .5 + (q.x - .5)*v.moran) * v.size.y;
-      if (abs(dy) < .95*v.dpi*sqrt(1.+slope*slope)) { c = vec3f(.09,.34,.50); }
+      if (abs(dy) < .95*v.dpi*sqrt(1.+slope*slope)) { c = select(vec3f(.09,.34,.50), vec3f(.88,.56,.85), night); }
     }
     if (v.kind == 2. && fract(q.x * 8.) > .035) {
       let bin = min(u32(q.x * 8.), 7u);

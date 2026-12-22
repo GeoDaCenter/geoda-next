@@ -196,6 +196,14 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 
 `tests/integration/visit161.cjs` 由 Electron 的 `--classic-plots` 和 Chromium 的 `--book161` 共用。桌面通过本地 MCP 套接字，Web 通过测试注册器调用 WebMCP。另用 `--toolbar-hd` 对比工具顺序、菜单、点击区域和首次取消。检查项目名和窗口类型，避免取到上一张图。
 
+## 外观与地图配色
+
+连接数据源窗口中的 Appearance 立即生效。File → Preferences 中的 Appearance 在 Apply 或 OK 后生效。默认跟随系统，也可选浅色或深色。桌面用户配置和浏览器站点分别记录偏好，同一端已经打开的窗口会同步更新。独立课堂 HTML 按系统外观显示。
+
+- 默认底色在绘制时确定。更改分类、显示精度或状态栏不应固定地图和图例的背景。旧项目中已经保存的白色也视为显式设置。切换外观保留色带、底图和选区。
+- MCP 和 WebMCP 的 `geoda_map_legend` 用 `background` 设置图例底色，用 `map_background` 设置地图底色。两者都接受六位十六进制颜色。未设置时按主题显示。
+- `tests/integration/visit162.cjs` 通过 Electron 的 `--appearance` 和 Chromium 的 `--book162` 驱动同一流程。检查连接窗口、表格与散点图实际显示颜色，并校验切换后仍保留 Oaxaca 的回归斜率、选中键、窗口和自定义底色。原生地图的默认底色、标题栏与分类元数据由 `dark_paper_preserves_class_colors` 检查。其他分析窗口尚未逐一做像素核验。
+
 ## 复核依据
 
 - `tests/integration/visit31.cjs`、`desktop-visit31.cjs`、`web-visit31.js` 与 `tools/book31_gate.py` 记录按钮顺序、经典位图、路由、文件选择和表格行为。参考位图版本见 `tests/reference/toolbar31-legacy.json`。

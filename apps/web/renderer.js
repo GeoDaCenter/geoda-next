@@ -1,3 +1,4 @@
+import {isDark} from '../shared/appearance.mjs';
 import { linkedViews, damageRect, surfaceSources, QUADS, writeQuadIndices, drawPointBatches } from './linked-views.mjs';
 import {currentFrame} from '../shared/onlineMap.jsx';
 import shader from './renderer.wgsl';
@@ -152,7 +153,7 @@ function staticMap(scene, width, height, projection, dpi) {
         (!layer.opacity && !layer.appearance?.visible)) continue;
     if (i < active && !below) {
       below = surface();
-      below.fillStyle = 'white';
+      below.fillStyle = isDark()?'#141d27':'white';
       below.fillRect(0, 0, width, height);
     }
     if (i > active && !above) above = surface();
@@ -408,7 +409,7 @@ export async function createRenderer(canvas, onError = console.error) {
     device.destroy();
   }
 
-  function layerTexture(image) {
+  function layerTexture(image,night=false) {
     const size = image ? [image.width, image.height] : [1, 1];
     const texture = device.createTexture({
       size,
@@ -417,7 +418,7 @@ export async function createRenderer(canvas, onError = console.error) {
     });
     if (image)
       queue.copyExternalImageToTexture({ source: image }, { texture, premultipliedAlpha: true }, size);
-    else queue.writeTexture({ texture }, new Uint8Array([255, 255, 255, 255]), {}, size);
+    else queue.writeTexture({ texture }, new Uint8Array(night?[20,29,39,255]:[255,255,255,255]), {}, size);
     return texture;
   }
 
@@ -473,7 +474,7 @@ export async function createRenderer(canvas, onError = console.error) {
       ...camera,
       map.fit, scene.project?.background, currentFrame(scene.project,true)?.id,
       JSON.stringify(scene.project?.baseMap),
-      scene.theme?.mapStyle?.map_background,
+      isDark(),scene.theme?.mapStyle?.map_background,
       ...(scene.project?.layers.map((layer) =>
         layer.active ? 'active' : layer.visible ? layer.opacity : 0
       ) ?? []),
@@ -483,7 +484,7 @@ export async function createRenderer(canvas, onError = console.error) {
     const layers = staticMap(scene, map.width, map.height, projection, dpi);
     below?.destroy();
     above?.destroy();
-    below = layerTexture(layers.below);
+    below = layerTexture(layers.below,isDark());
     above = layerTexture(layers.above);
     hasAbove = !!layers.above;
     const nextIdKey = scene.polygons.length ? [width, height, map.fit, ...camera].join(',') : 'empty';
@@ -760,6 +761,7 @@ export async function createRenderer(canvas, onError = console.error) {
           scene.analysis?.summary.stats.moran ?? 0,
           ...axes,
           onlyHighlights ? 0 : scene.rowCount - state.selected.length,
+          +isDark(),
         ],
         (i * stride) / 4
       );

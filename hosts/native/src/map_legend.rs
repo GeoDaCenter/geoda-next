@@ -210,7 +210,7 @@ impl Legend {
         self.dirty = false;
         let [x, y, w, h] = self.rect;
         let rgb = |s: &str| u32::from_str_radix(s.trim_start_matches('#'), 16).unwrap_or(0xffffff);
-        let bg = rgb(style["background"].as_str().unwrap_or("#ffffff"));
+        let bg = style["background"].as_str().map(rgb).unwrap_or(if base.dark { 0x18222f } else { 0xffffff });
         let light = (bg >> 16) * 30 + ((bg >> 8) & 255) * 59 + (bg & 255) * 11 > 14000;
         let mut rect = |x: f32, y: f32, w: f32, h: f32, rgb: u32| {
             let mut paint = Paint::default();
@@ -220,19 +220,19 @@ impl Legend {
             }
         };
         let edge = if self.position.is_some() { 1. } else { 0. };
-        rect(x, y, w, h, 0xd6e2eb);
+        rect(x, y, w, h, if base.dark { 0x394d61 } else { 0xd6e2eb });
         rect(x + edge, y + edge, w - 1. - edge, h - edge * 2., bg);
         rect(
             x + edge,
             y + edge,
             w - 1. - edge,
             HEADER - 1. - edge,
-            0xf4f8fb,
+            if base.dark { 0x1d2937 } else { 0xf4f8fb },
         );
-        rect(x, y + HEADER - 1., w, 1., 0xdce6ed);
+        rect(x, y + HEADER - 1., w, 1., if base.dark { 0x394d61 } else { 0xdce6ed });
         for j in 0..3 {
-            rect(x + 10., y + 11. + j as f32 * 4., 11., 1., 0x55748b);
-            rect(x + w - 16., y + 10. + j as f32 * 4., 2., 2., 0x55748b);
+            rect(x + 10., y + 11. + j as f32 * 4., 11., 1., if base.dark { 0xb6ccdd } else { 0x55748b });
+            rect(x + w - 16., y + 10. + j as f32 * 4., 2., 2., if base.dark { 0xb6ccdd } else { 0x55748b });
         }
         let handle = if self.left_handle() {
             x + 1.
@@ -264,7 +264,7 @@ impl Legend {
             dpi,
             13.,
             true,
-            [33, 69, 96],
+            if base.dark { [218, 236, 248] } else { [33, 69, 96] },
         );
         for (j, &i) in self
             .order
@@ -295,14 +295,14 @@ impl Legend {
                 String::new()
             };
             let fill = rgb(e["color"].as_str().unwrap_or("#aaaabb"));
-            let contrast = light || n > 0;
+            let contrast = if n > 0 { !base.dark } else { light };
             if n > 0 {
                 crate::map_bar::rounded(
                     pix,
                     dpi,
                     [x + 6., top + 2., w - 14., row - 3.],
                     4.,
-                    0xffead8,
+                    if base.dark { 0x503326 } else { 0xffead8 },
                 );
             }
             // Match the Web swatch, with a subtle inset border.

@@ -80,6 +80,17 @@ footer{margin-top:30px;justify-content:space-between;border-top:1px solid #dce4e
 .book-index a:hover{background:#c4e6de}
 @media(max-width:750px){main{grid-template-columns:1fr;margin:14px auto;padding:0 12px;gap:14px}aside{position:static}#list{max-height:165px}header span{display:none}}
 @media print{aside,footer{display:none}main{display:block}article{border:0}}
+@media(prefers-color-scheme:dark){
+  :root{color-scheme:dark}
+  body{background:#111a25;color:#e2edf8}
+  header,aside,article,button,input,select,nav,#limit,#practice,#trials,#progress,#scope{
+    background:#18222f;color:#d4e4f3;border-color:#3b5065
+  }
+  h2,summary,a,#complete,#list a,#trials .measured,#list a[data-done=true]::after{color:#76d9ce}
+  .meta,small,header span,#list span,#limit{color:#b8ccdf}
+  button:hover,a:hover,#list [aria-current],#complete[aria-pressed=true]{background:#1d4547;color:#98ebe4}
+  #storage,#scope[data-scope=lab]{background:#503326;color:#ffbe89}
+}
 </style>
 <header><strong>GeoDa Next</strong><b>0.1 Teaching Preview</b>课堂练习<span>空间数据探索与聚类 · 33 章</span><select id="language" aria-label="Language / 语言" style="width:auto;margin:0"><option value="en">English</option><option value="zh">简体中文</option></select></header>
 <main>

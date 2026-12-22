@@ -1,3 +1,4 @@
+import {useDark,displayMap} from './Appearance.jsx';
 import React,{useLayoutEffect,useRef,useState} from 'react';
 import {coloredClasses,recolor,mapStyle} from './palette106.mjs';
 import {PalettePicker} from './PalettePicker.jsx';
@@ -21,6 +22,7 @@ export function legendLabel(theme,label,auto,style=theme.mapStyle){
 export {mapEdit,mapStyle} from './palette106.mjs';
 
 export function legendImage(theme,style=mapStyle(theme),compact){
+  style=displayMap(style,false);
   const canvas=document.createElement('canvas');
   const ctx=canvas.getContext('2d');
   const order=legendOrder(theme);
@@ -86,6 +88,7 @@ function Palettes106({theme,colors,change}){
 
 export function LegendOptions({theme,index,compact,edit,apply,close,inspect,independent=false}){
   const [style,set]=useState(()=>mapStyle(theme));
+  const visual=displayMap(style,useDark());
   const ranks=theme.legend[index].ranks;
   const [status,notify]=useState('');
   const dialog=useRef(null);
@@ -98,7 +101,7 @@ export function LegendOptions({theme,index,compact,edit,apply,close,inspect,inde
   },[]);
   const save=next=>{apply(next);close()};
   const copy=async()=>{
-    try{await copyLegend(theme,style,compact);notify('Copied legend.')}
+    try{await copyLegend(theme,visual,compact);notify('Copied legend.')}
     catch(e){notify(e.message)}
   };
   return <dialog id="legend-options" aria-labelledby="legend-title" ref={dialog} onCancel={close}>
@@ -125,7 +128,7 @@ export function LegendOptions({theme,index,compact,edit,apply,close,inspect,inde
     `}</style>
     <form onSubmit={e=>{e.preventDefault();save(style)}}>
       <h2 id="legend-title">Legend Options · {theme.field}</h2>
-      <div className="lg-preview" style={{background:style.background,color:ink(style.background)}}>
+      <div className="lg-preview" style={{background:visual.background,color:ink(visual.background)}}>
         <span style={{width:17,height:17,flex:'none',background:style.colors[index],
           border:style.outlines?'1px solid '+style.outline:'none'}}/>
         {legendLabel(theme,theme.legend[index].label,compact,style)} ({theme.legend[index].count})
@@ -144,9 +147,9 @@ export function LegendOptions({theme,index,compact,edit,apply,close,inspect,inde
       <div className="lg-grid">
         <label>Fill Color<input type="color" id="legend-fill" value={style.colors[index]} onChange={e=>fill(e.target.value)}/></label>
         <label>Outline Color<input type="color" id="legend-outline" value={style.outline} onChange={e=>change({outline:e.target.value})}/></label>
-        <label>Background Color<input type="color" id="legend-bg" value={style.background} onChange={e=>change({background:e.target.value})}/></label>
+        <label>Background Color<input type="color" id="legend-bg" value={visual.background} onChange={e=>change({background:e.target.value})}/></label>
         <label>Outlines Visible<input type="checkbox" id="legend-outlines" checked={style.outlines} onChange={e=>change({outlines:e.target.checked,boundary:false})}/></label>
-        <label>Map Background<input id="map-background" type="color" value={style.map_background||'#ffffff'} onChange={e=>change({map_background:e.target.value})}/></label>
+        <label>Map Background<input id="map-background" type="color" value={visual.map_background} onChange={e=>change({map_background:e.target.value})}/></label>
         {!independent&&<label>Show Map Boundary<input type="checkbox" id="map-boundary" disabled={style.outlines} checked={!!style.boundary}
           onChange={e=>change({boundary:e.target.checked})}/></label>}
         <label>Display Precision<select id="legend-precision" value={style.precision??''}

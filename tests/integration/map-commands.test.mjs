@@ -479,7 +479,8 @@ test('Chapter 7 chart settings survive a project round trip without cached fits'
 test('Both transports expose the same guarded workspace schema',async()=>{
   const names=new Set(allTools.map(t=>t.name));
   assert.equal(names.size,allTools.length);
-  assert.equal(names.size,39);
+  assert.equal(names.size,40);
+  assert.equal(workspaceTools.length,34);
   assert(names.has('geoda_map_legend'));
   assert(names.has('geoda_rate_calculate')&&names.has('geoda_matrix_cells'));
   assert(names.has('geoda_rate_save')&&names.has('geoda_class_select'));
@@ -543,6 +544,11 @@ test('Map tools validate edits before submitting any mutation',()=>{
   assert.equal(cmd('layer',{index:0,visible:false}).value,false);
 });
 test('legend placement and appearance share one edit and reject invalid coordinates',()=>{
+  const style=cmd('legend',{precision:2}).value.style;
+  assert.equal(style.background,undefined);
+  assert.equal(style.map_background,undefined);
+  assert.equal(cmd('legend',{map_background:'#ffffff'}).value.style.map_background,'#ffffff');
+  assert.throws(()=>cmd('legend',{map_background:'white'}));
   const edit=cmd('legend',{position:[.42,.5],width:292,background:'#fafffc',precision:0});
   assert.equal(edit.action,'mapstyle');
   assert.equal(edit.value.style.precision,0);

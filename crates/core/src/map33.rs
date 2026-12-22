@@ -19,7 +19,8 @@ pub struct MapStyle {
     map_background: Option<String>,
     #[serde(default)]
     hide_status: bool,
-    background: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    background: Option<String>,
     precision: Option<u8>,
     scientific: bool,
 }
@@ -30,11 +31,15 @@ impl Theme {
     }
 
     pub fn map_background(&self) -> [u8; 3] {
+        self.map_background_or([255; 3])
+    }
+
+    pub fn map_background_or(&self, paper: [u8; 3]) -> [u8; 3] {
         self.style
             .as_ref()
             .and_then(|s| s.map_background.as_deref())
             .and_then(|s| rgb(s).ok())
-            .unwrap_or([255; 3])
+            .unwrap_or(paper)
     }
 
     pub fn outline_uniform(&self) -> [f32; 4] {
@@ -97,7 +102,9 @@ impl Theme {
                 rgb(color)?;
             }
             rgb(&s.outline)?;
-            rgb(&s.background)?;
+            if let Some(color) = &s.background {
+                rgb(color)?;
+            }
             s.colors
                 .iter()
                 .map(|s| rgb(s))

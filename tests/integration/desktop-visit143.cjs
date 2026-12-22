@@ -26,7 +26,8 @@ async function run(){
   const roundTrip=process.argv.includes('--save-restore');
   const scenarios={'--rates':'rates','--spatial-tools':'spatial','--legend':'legend','--menus':'visit'};
   const scenario=scenarios[process.argv.find(arg=>Object.hasOwn(scenarios,arg))];
-  const special=process.argv.includes('--toolbar-hd')?require('./desktop-toolbar-hd.cjs').desktopToolbar:
+  const special=process.argv.includes('--appearance')?require('./visit162.cjs').appearance:
+    process.argv.includes('--toolbar-hd')?require('./desktop-toolbar-hd.cjs').desktopToolbar:
     process.argv.includes('--classic-plots')?require('./visit161.cjs').plots:
     process.argv.includes('--map-locale')?require('./visit160.cjs').mapLocale:
     process.argv.includes('--cartogram-output')?require('./visit158.cjs').cartOutput:
@@ -42,7 +43,7 @@ async function run(){
     async drive(page,fn,step){
       for(let i=0;i<250;i++){
         const w=BrowserWindow.getAllWindows().filter(w=>w.webContents.getURL().endsWith('/'+page+'.html')).sort((a,b)=>b.id-a.id)[0];
-        if(w&&!w.webContents.isLoading()&&(page==='table'||await w.webContents.executeJavaScript("!!document.querySelector("+JSON.stringify(({hist161:'.d19[data-explore=HISTOGRAM]',box161:'.d19[data-explore=box]',scatter161:'.s19',category:'.category-editor',animation:'.animation',map:'.stat-view',legend:'.stat-view',rate:'.rate-setup',missing:'.missing-weights'})[step]||(step.startsWith('rate-')?'.rate-setup':'.wm22'))+")")))
+        if(w&&!w.webContents.isLoading()&&(page==='table'||await w.webContents.executeJavaScript("!!document.querySelector("+JSON.stringify(({pref162:'.pref128',hist161:'.d19[data-explore=HISTOGRAM]',box161:'.d19[data-explore=box]',scatter161:'.s19',category:'.category-editor',animation:'.animation',map:'.stat-view',legend:'.stat-view',rate:'.rate-setup',missing:'.missing-weights'})[step]||(step.startsWith('rate-')?'.rate-setup':'.wm22'))+")")))
           return w.webContents.executeJavaScript('('+fn.toString()+')('+JSON.stringify(step)+')');
         await new Promise(r=>setTimeout(r,20));
       }
@@ -62,6 +63,11 @@ async function run(){
     information(fn){
       const w=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('?dialog=information'));
       return w&&!w.webContents.isLoading()&&js(w,fn);
+    },
+    async capture(label){
+      const w=label==='connect'?require('./source-window.cjs').sourceWindow():windowFor(label==='table'?'table':'study');
+      const img=await w.webContents.capturePage();
+      fs.writeFileSync(path.join(path.dirname(process.argv[2]),label+'.png'),img.resize({width:850}).toPNG());
     },
     source(fn){
       const w=require('./source-window.cjs').sourceWindow();

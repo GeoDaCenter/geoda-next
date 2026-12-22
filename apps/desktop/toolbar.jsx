@@ -1,3 +1,4 @@
+import '../shared/appearance.mjs';
 import {OnlineMap,enableTiles} from '../shared/onlineMap.jsx';
 import {ProjectInfo} from '../shared/ProjectInfo.jsx';
 import { Connect } from '../shared/Connect.jsx';

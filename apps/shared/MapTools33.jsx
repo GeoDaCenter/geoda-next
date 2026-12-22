@@ -37,6 +37,7 @@ export function MapTools({project,counts,onAdd,onInvert,settings,change,open}){
         width:auto;min-width:28px;height:27px;box-sizing:border-box;cursor:pointer;
         display:flex;align-items:center;justify-content:center;border-radius:5px;
         border:1px solid transparent;background:none;color:#205776}
+      [data-appearance="dark"] .gda-layers .map-tools img {filter:contrast(.72) brightness(1.45)}
       .gda-layers .map-tools img {width:22px;height:22px;margin:0}
       .gda-layers .map-tools hr {width:1px;height:18px;border:none;background:#b7c6ce;margin:0 4px}
       .gda-layers .map-tools button[aria-pressed=true],.gda-layers .map-tools label:has(input:checked){

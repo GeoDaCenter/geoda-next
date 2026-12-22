@@ -1,3 +1,4 @@
+import {useDark,displayMap} from './Appearance.jsx';
 import {LegendDock,useLegendClick} from './LegendDock.jsx';
 import {LegendOptions,legendLabel,ink} from './Map33.jsx';
 import {counts,variableClasses,types} from './classicMaps.cjs';
@@ -41,11 +42,12 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   const fixed=id=>!!sharedColors&&(legend[id].label==='No data'||(!style.cartogram&&style.breaks!=null&&id>style.breaks.length));
   const fill=id=>fixed(id)?legend[id].color:colors[id]||legend[id].color;
   const [editing,setEditing]=useState(null);
-  const visual=tools?.appearance;
+  const night=useDark();
+  const visual=tools?.appearance&&displayMap(tools.appearance,night);
   const click=useLegendClick(visual&&title);
   const Dock=visual?LegendDock:React.Fragment;
   const legendTheme=visual&&{field:title,legend,method:style.cartogram?style.method:method,breaks:style.breaks,
-    mapStyle:{...visual,colors:legend.map((_,i)=>fill(i)),order}};
+    mapStyle:{...tools.appearance,colors:legend.map((_,i)=>fill(i)),order}};
   const editLegend=(e,i)=>{
     if(!visual||fixed(i))return;
     e.preventDefault();e.stopPropagation();click.cancel();setEditing(i);
@@ -398,7 +400,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   }
   const settingsButton=<button type="button" className="map-settings" aria-expanded={!compact}
     onClick={()=>toggleSettings(compact)}>{compact?(movie?'Map Movie':compare?'Comparison':'Map settings'):'Hide settings'}</button>;
-  const tools={busy,changeAppearance,legendWidth,resizeLegend,legendPosition,placeLegend,appearance:single?{outlines:true,outline:'#657e8a',background:'#ffffff',map_background:'#ffffff',...appearance}:null,actions:<>
+  const tools={busy,changeAppearance,legendWidth,resizeLegend,legendPosition,placeLegend,appearance:single?{outlines:true,outline:'#657e8a',...appearance}:null,actions:<>
     <button onClick={()=>edit('select,button')}>{movie?'Map Movie':compare?'Comparison':'Variables'}…</button>
     {single&&<details><summary>Change Current Map Type</summary>
       {types.map(t=>t.children?<details key={t.id}><summary>{t.label}</summary>

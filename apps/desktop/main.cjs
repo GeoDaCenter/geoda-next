@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, screen, dialog, session } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, dialog, session, nativeTheme } = require('electron');
 const { spawn } = require('node:child_process');
 const { createInterface } = require('node:readline');
 const path = require('node:path'),
@@ -80,6 +80,16 @@ let table,
 const send = (cmd) => {
   if (!closing && child?.stdin.writable) child.stdin.write(JSON.stringify(cmd) + '\n');
 };
+// Only the main renderer owns native chrome. The other windows subscribe
+// to profile changes and use the same resolved color scheme.
+ipcMain.on('appearance',(event,choice)=>{
+  if(!fullToolbar||event.sender!==win?.webContents||event.senderFrame!==event.sender.mainFrame||
+     !['system','dark','light'].includes(choice))return;
+  if(nativeTheme.themeSource!==choice)nativeTheme.themeSource=choice;
+});
+nativeTheme.on('updated',()=>{
+  if(fullToolbar)send({op:'appearance',dark:nativeTheme.shouldUseDarkColors});
+});
 const sql = require('./database.cjs')(send, () => latest);
 function fromTable(event, epoch) {
   return !closing && latest?.epoch === epoch && event.sender === table?.webContents &&
@@ -877,6 +887,7 @@ function startNative(empty){
       stdio: ['pipe', 'pipe', 'inherit'],
       env: {
         ...process.env,
+        GEODA_DARK:fullToolbar&&nativeTheme.shouldUseDarkColors?'1':'0',
         GEODA_START_EMPTY:empty?'1':'0',
         GEODA_INITIAL_EPOCH:empty?String(emptyEpoch):'1',
         GEODA_MAP_BAR: bench || smoke || sustained ? '0' : '1',

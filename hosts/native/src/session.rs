@@ -6,6 +6,7 @@ use std::path::PathBuf;
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "lowercase")]
 pub enum Command {
+    Appearance { dark: bool },
     Selectionshape {
         epoch: String,
         window: String,
@@ -148,6 +149,17 @@ impl App {
             return Err("Wait for the analysis or cancel it".into());
         }
         match cmd {
+            Command::Appearance { dark } => {
+                if self.base.dark != dark {
+                    self.base.dark = dark;
+                    // Presentation only. Preserve selection, camera, epoch and project state.
+                    for v in &mut self.views {
+                        v.window.set_theme(self.base.window_theme());
+                        v.preview_pan(&self.gpu, &self.data, &self.base);
+                        v.window.request_redraw();
+                    }
+                }
+            }
             Command::Selectionshape { epoch, window, shape } => {
                 check_epoch(self.epoch, &epoch)?;
                 self.set_brush_shape(&window, shape)?;

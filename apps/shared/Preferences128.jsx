@@ -1,3 +1,5 @@
+import {Appearance} from './Appearance.jsx';
+import {chooseAppearance} from './appearance.mjs';
 import React,{useEffect,useState} from 'react';
 import {defaults128,read128,save128,observe128,ranges128} from './preferences128.mjs';
 
@@ -5,6 +7,7 @@ import {defaultIcons,ToolbarAppearance,useToolbarIcons,saveToolbarIcons} from '.
 
 export function Preferences128({state,onClose}){
   const appearance=useToolbarIcons();
+  const [theme,setTheme]=useState(null);
   // A click can arrive before the first passive effect. Keep unsaved choices
   // separate so a profile refresh cannot overwrite that first click.
   const [iconDraft,selectIcons]=useState(null);
@@ -19,6 +22,8 @@ export function Preferences128({state,onClose}){
       const prev=read128();
       const saved=save128({...draft,seed:draft.fixed?draft.seed:prev.seed,ranges:draft.manual?draft.ranges:defaults128.ranges});
       saveToolbarIcons(icons);
+      if(theme)chooseAppearance(theme);
+      setTheme(null);
       selectIcons(null);
       update(saved);status(true);
       if(close)onClose();
@@ -30,6 +35,7 @@ export function Preferences128({state,onClose}){
       if(e.key==='Escape'){e.stopPropagation();onClose()}
     }}>
       <h3>System</h3>
+      <Appearance value={theme} change={v=>{setTheme(v);status(false)}}/>
       <ToolbarAppearance value={icons} change={v=>{selectIcons(v);status(false);warn('')}}/>
       <fieldset>
         <legend>Method</legend>
@@ -51,7 +57,7 @@ export function Preferences128({state,onClose}){
       <p>Applies to future Moran and LISA runs and pair sampling in this profile. Existing results stay unchanged.</p>
       {error?<p role="alert">{error}</p>:saved&&<p role="status">Preferences saved.</p>}
       <footer>
-        <button type="button" id="pref-defaults" onClick={()=>{change(defaults128);selectIcons(defaultIcons)}}>Restore Defaults</button>
+        <button type="button" id="pref-defaults" onClick={()=>{change(defaults128);selectIcons(defaultIcons);setTheme('system')}}>Restore Defaults</button>
         <button type="button" onClick={onClose}>Cancel</button>
         <button type="button" id="pref-apply" onClick={()=>submit(false)}>Apply</button>
         <button type="submit">OK</button>
@@ -61,6 +67,8 @@ export function Preferences128({state,onClose}){
 }
 const css=`
 .pref128{max-height:100%;height:100%;overflow:auto;color:#18394a;background:#f6f9fb;font:13px/1.4 system-ui}
+.pref128 .appearance-choice{margin-bottom:10px;font-weight:600}
+.pref128 .appearance-choice select{font:inherit;padding:5px 12px;min-width:135px;border:1px solid #bdcedb;border-radius:5px}
 .pref128 form{padding:14px 16px;max-width:530px;margin:auto}
 .pref128 h3{margin:0 0 6px;font-size:15px;color:#116981}
 .pref128 fieldset{display:grid;gap:9px;border:1px solid #c6d5df;background:white;border-radius:8px;padding:10px 14px}

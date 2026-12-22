@@ -1,3 +1,4 @@
+import {useDark,paper} from './Appearance.jsx';
 import {PlotDialog,PrecisionDialog,plotImage} from './PlotSettings.jsx';
 import {MapCategoryDialog} from './Category18.jsx';
 import {usePlotText} from './locale.jsx';
@@ -178,6 +179,7 @@ function IntervalTable({bins, format,t,digits, selected, onSelect, markColor, un
 
 export function Distribution19({ state,owner,send,view, record, kind, data, selected=[], onSelect, onPreview, onCancel, onClose, onStatistics, run, time, mapTheme, mapCounts, profiles=[] }) {
   const t=usePlotText();
+  const dark=useDark();
   const histogram = kind === 'HISTOGRAM';
   const columns = Object.keys(data.columns);
   const restored=view && columns.includes(view.fields[0]);
@@ -201,7 +203,8 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
   const [displayFixed,setDisplayFixed]=useState(saved.displayFixed??true);
   const [axisFixed,setAxisFixed]=useState(saved.axisFixed??histogram);
   const format=n=>plotNumber(n,digits,displayFixed);
-  const [markColor, marks] = useState(saved.markColor??'#2c74b0'), [background, fill] = useState(saved.background??'#ffffff');
+  const [markColor, marks] = useState(saved.markColor??'#2c74b0'), [customPaper, fill] = useState(saved.background);
+  const background=customPaper??paper(dark);
   const [binColumns, arrange] = useState(saved.binColumns??true);
   const [multicolor, colorBins] = useState(saved.multicolor??true);
   const [error, warn] = useState('');
@@ -256,7 +259,7 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
   },[dynamic,response,histogram,multicolor,markColor]);
   useEffect(()=>{
     if(!source||picking)return;
-    const settings={displayFixed,axisFixed,hinge,sync,manual,fixed,count,showStats,status,showAxes:axes,displayDigits:digits,axisDigits,markColor,background};
+    const settings={displayFixed,axisFixed,hinge,sync,manual,fixed,count,showStats,status,showAxes:axes,displayDigits:digits,axisDigits,markColor,background:customPaper};
     if(dynamic)return void record?.([field],settings);
     if(!current||!result)return void record?.(null,null);
     if(!histogram){
@@ -286,13 +289,13 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
     }
     record?.([field],{...settings,method:active,intervals,binColumns,multicolor},summary);
   },[field,hinge,active,intervals,panel,sync,manual,fixed,count,showStats,status,axes,digits,axisDigits,
-     displayFixed,axisFixed,markColor,background,binColumns,multicolor,current,result]);
+     displayFixed,axisFixed,markColor,customPaper,binColumns,multicolor,current,result]);
   const options = useMemo(() => {
     if (!result) return null;
     const box = histogram ? null : {...result.summary,...(hinge===1.5 ? result.box15 : result.box30)};
-    return { kind,t, columns:data.columns, names:[result.field], distribution:result, box, hinge, showStats,
+    return { kind,t,paper:background, columns:data.columns, names:[result.field], distribution:result, box, hinge, showStats,
       axes, markColor, digits, axisDigits,displayFixed,axisFixed, multicolor, unique:response.request.options.method==='unique' };
-  }, [kind,t,histogram,result,response,data.columns,hinge,showStats,axes,markColor,digits,axisDigits,displayFixed,axisFixed,multicolor]);
+  }, [kind,t,background,histogram,result,response,data.columns,hinge,showStats,axes,markColor,digits,axisDigits,displayFixed,axisFixed,multicolor]);
   useEffect(() => {
     if (!options || !current || !onStatistics) return;
     const {min,q1,median,q3,max} = result.summary;
@@ -402,6 +405,7 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
       </>,
       Color:<>
       <label>{t('Background Color')}<input type="color" value={background} onChange={e=>fill(e.target.value)}/></label>
+      <button disabled={!customPaper} onClick={()=>fill(undefined)}>{t('Use theme background')}</button>
       {histogram&&!profile&&<label><input type="checkbox" checked={multicolor} onChange={()=>colorBins(!multicolor)}/>{t('Color by bin')}</label>}
       {!profile && <label>{t(histogram?'Bars':'Point Color')}<input type="color" value={markColor} onChange={e=>{marks(e.target.value);colorBins(false)}}/></label>}
       </>,
@@ -418,7 +422,7 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
     {!field?<div className="xp-empty">Choose a layer with a numeric variable.</div>:<>
       {error && <div className="d19-alert" role="alert">{error} <button onClick={()=>warn('')}>{t('Dismiss')}</button></div>}
       {panel==='initial'?null:dynamic ? <TimeBox20 {...{group,time,data,queue,submit,exportPlot,selected,onSelect,onPreview,onCancel,onStatistics}}
-        settings={{hinge,digits,axisDigits,displayFixed,axisFixed,showStats,axes,markColor,fixed,count,index}}/> :
+        settings={{background,hinge,digits,axisDigits,displayFixed,axisFixed,showStats,axes,markColor,fixed,count,index}}/> :
         !options ? <div className="xp-empty" role={response?.error?'alert':'status'}>{response?.error || t('Calculating…')}</div> : <>
         <Plot {...{options,data,selected,onCancel,exportPlot}} onSelect={apply} onPreview={onPreview?((slots,mode)=>onPreview(slots,mode==='replace'?operation:mode)):undefined} probe={Boolean(onStatistics)}/>
         {baseField&&current&&response?.base&&<ClassificationComparison {...{result,base:response.base,selected,onSelect:apply}}/>}

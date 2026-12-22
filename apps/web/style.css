@@ -1,3 +1,6 @@
+[data-appearance="dark"] [data-classic-hd] [fill="#662d91"] { fill: #c18af0; }
+[data-appearance="dark"] [data-classic-hd] [stroke="#662d91"] { stroke: #c18af0; }
+[data-appearance="dark"] [data-classic-hd] [stroke="#302e2f"] { stroke: #ccdae7; }
 * {
   box-sizing: border-box;
 }

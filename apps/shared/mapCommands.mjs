@@ -10,9 +10,9 @@ const tool=(name,description,properties={},required=[])=>({
 });
 export const mapTools=[
   tool('state','Inspect active map, classification, layer visibility, basemap, camera and available palettes.'),
-  tool('legend','Place the active legend at [x,y] fractions of available travel, or dock on the left. Width in logical pixels (140–480, 0 resets to auto). Set label and outline styles.',{
+  tool('legend','Place the active legend at [x,y] fractions of available travel, or dock on the left. Width in logical pixels (140–480, 0 resets to auto). Set label and outline styles, legend background and map_background. Omitted backgrounds follow the UI theme until explicitly customized.',{
     position:{type:'array',items:{type:'number',minimum:0,maximum:1},minItems:2,maxItems:2},
-    width:{type:'integer',minimum:0,maximum:480},dock:boolean,precision:{type:'integer',minimum:0,maximum:15},background:color,outline:color,outlines:boolean,scientific:boolean
+    width:{type:'integer',minimum:0,maximum:480},dock:boolean,precision:{type:'integer',minimum:0,maximum:15},background:color,map_background:color,outline:color,outlines:boolean,scientific:boolean
   }),
   tool('palette','Recolor classes in display order. Set preset OR colors, optionally reverse. No-data is preserved.',{
     preset:choice(...Object.keys(presets)),colors:{type:'array',items:color,minItems:2,maxItems:10},reverse:boolean

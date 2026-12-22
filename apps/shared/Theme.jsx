@@ -160,7 +160,7 @@ export function Legend({ theme, onSelect, selected, onEdit, onStyle, dock=false,
   const compact = compactLegend(legend);
   const content=(
     <div className="gda-legend" role="list"
-      style={style?{backgroundColor:style.background,color:ink(style.background),borderRadius:5}:undefined}
+      style={style?.background?{backgroundColor:style.background,color:ink(style.background),borderRadius:5}:undefined}
       data-map-field={field} data-map-boundary={!!style?.boundary} data-method={theme.method} data-k={theme.k} data-breaks={JSON.stringify(theme.breaks)} aria-label={field + ' legend, all observations'}>
       <style>{`
         .gda-legend{display:flex;align-items:center;gap:6px 14px;min-width:0;flex-wrap:wrap;
@@ -179,7 +179,7 @@ export function Legend({ theme, onSelect, selected, onEdit, onStyle, dock=false,
         button.gda-class-content:disabled{cursor:default}
         button.gda-class-content:enabled:hover{color:#075b72;text-decoration:underline}
         button.gda-class-content:focus-visible{outline:2px solid #007a78;outline-offset:1px}
-        .gda-class-content[data-highlight=true]{background:#ffead8;box-shadow:0 0 0 2px #ffead8}
+        .gda-class-content[data-highlight=true]{background:#ffead8;box-shadow:0 0 0 2px light-dark(#ffead8,#503326)}
         .gda-swatch{width:14px;height:14px;box-shadow:inset 0 0 0 1px #19386022;
           border-radius:3px;flex:none}
         .gda-legend[style] .gda-legend-title,.gda-legend[style] .gda-class-total{color:inherit}
@@ -228,7 +228,7 @@ export function Legend({ theme, onSelect, selected, onEdit, onStyle, dock=false,
                 <span className="gda-class-total" data-reserve={dock?'('+total+'/'+total+')':undefined}>
                   <span>({active > 0 ? active.toLocaleString('en-US') + '/' : ''}{total})</span>
                 </span>
-                {!!tied&&<small data-ties={tied} style={{color:'#805535',fontSize:11}}>{tied} tied</small>}
+                {!!tied&&<small data-ties={tied} style={{color:style?.background&&!active?'inherit':'light-dark(#805535,#ffd39a)',fontSize:11}}>{tied} tied</small>}
               </span>
             </Tag>
           </span>

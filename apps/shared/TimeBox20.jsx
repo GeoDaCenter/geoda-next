@@ -10,7 +10,7 @@ export function TimeBox20({group,time,settings,queue,submit,exportPlot,data,sele
   const [response,save]=useState();
   const key=JSON.stringify(group.fields);
   const t=usePlotText();
-  const {hinge,digits,axisDigits,axisFixed,displayFixed,showStats,axes,markColor,fixed,count,index}=settings;
+  const {background,hinge,digits,axisDigits,axisFixed,displayFixed,showStats,axes,markColor,fixed,count,index}=settings;
   useEffect(()=>{
     let obsolete=false;
     queue.current=queue.current.then(async()=>{
@@ -31,10 +31,10 @@ export function TimeBox20({group,time,settings,queue,submit,exportPlot,data,sele
   const options=useMemo(()=>{
     if(!series)return null;
     const boxes=series.map(r=>({...r.summary,...(hinge===1.5?r.box15:r.box30)}));
-    return {kind:'timebox',t,axisFixed,contextMenu:true,columns:data.columns,names:periods.map(i=>group.fields[i]),
+    return {kind:'timebox',t,paper:background,axisFixed,contextMenu:true,columns:data.columns,names:periods.map(i=>group.fields[i]),
       boxes:periods.map(i=>boxes[i]),labels:periods.map(i=>time.labels[i]),axisDigits,axes,markColor,
       limits:(fixed?boxes:periods.map(i=>boxes[i])).flatMap(b=>[b.min,b.lower,b.max,b.upper])};
-  },[displayed,labels,series,data.columns,hinge,fixed,axisDigits,axisFixed,t,axes,markColor]);
+  },[displayed,labels,series,data.columns,hinge,fixed,background,axisDigits,axisFixed,t,axes,markColor]);
   useEffect(()=>{
     if(options)onStatistics?.({kind:'timebox',names:options.names,labels:options.labels,hinge,
       values:options.boxes.map(b=>[b.median,b.iqr,b.lowerSlots.length,b.upperSlots.length])});

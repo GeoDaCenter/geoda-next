@@ -1,3 +1,4 @@
+import {Appearance} from './Appearance.jsx';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Lessons74 } from './Lessons74.jsx';
 import { Classic102 } from './Classic102.jsx';
@@ -162,6 +163,7 @@ export function Connect({entry, onFile, onSample, onClose, onFiles, onPackage, o
     </div>
     {tab!=='Textbook'&&<div className="co-bottom">
       <label><input type="checkbox" checked={collapsed} onChange={togglePanel}/> Hide Recent and Sample Data</label>
+      <Appearance/>
       <button onClick={onClose}>Close</button>
       {tab==='File'&&<button id="connect-open" onClick={()=>open(null)}>Connect…</button>}
     </div>}
@@ -216,7 +218,8 @@ const css = `
 #connect-source .co-source fieldset{min-width:0}
 #connect-source[data-drag=true]{outline:3px solid #007d72}
 #connect-source[data-drag=true] .co-file{background:#e2f3ef}
-#connect-source .co-bottom{border-top:1px solid #dae3ec;background:#f8fafc}
+#connect-source .appearance-choice select{min-height:28px;border:1px solid #c2d2de;border-radius:5px;font:inherit;padding-inline:5px}
+#connect-source .co-bottom{flex-wrap:wrap;border-top:1px solid #dae3ec;background:#f8fafc}
 #connect-source .co-bottom label{margin-right:auto;display:flex;align-items:center;gap:6px;font-size:12px;color:#5d7185}
 #connect-source #connect-open{background:#126ba0;color:white;border-color:transparent;min-width:84px}
 #connect-source #connect-open:disabled{opacity:.45}

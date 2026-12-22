@@ -6,6 +6,7 @@ use geoda_plot_core::tiles::{Basemap, BaseStyle, Line};
 use std::fs;
 use tiny_skia::{Color, FillRule, Paint, PathBuilder, Pixmap, Stroke, Transform};
 pub struct Base {
+    pub dark: bool,
     extent: [f64; 4],
     map: Basemap,
     style: Option<BaseStyle>,
@@ -30,7 +31,12 @@ impl Base {
             )
             .find_map(|path| Font::from_bytes(fs::read(path).ok()?, Default::default()).ok())
             .expect("No supported font. Set GEODA_FONT to the path of a TrueType font.");
-        Self { extent: data.extent, style: data.base_style, map, font, online:None }
+        Self { dark: crate::enabled("GEODA_DARK"), extent: data.extent, style: data.base_style, map, font, online:None }
+    }
+
+    pub fn window_theme(&self) -> Option<winit::window::Theme> {
+        use winit::window::Theme;
+        Some(if self.dark { Theme::Dark } else { Theme::Light })
     }
 
     pub fn set_map(&mut self, extent: [f64; 4], style: Option<BaseStyle>) {
@@ -100,8 +106,10 @@ impl Base {
             let [r, g, b] = self.map.palette.water;
             Color::from_rgba8(r, g, b, 255)
         } else if k==Kind::Map {
-            let [r,g,b]=data.theme.map_background();
+            let [r,g,b]=data.theme.map_background_or(if self.dark { [20, 29, 39] } else { [255; 3] });
             Color::from_rgba8(r,g,b,255)
+        } else if self.dark {
+            Color::from_rgba8(20,29,39,255)
         } else {
             Color::WHITE
         });
@@ -201,7 +209,7 @@ impl Base {
                 draw(
                     &[vec![[x, 32.], [x, h - 40.]], vec![[52., y], [w - 20., y]]],
                     false,
-                    [218, 226, 234],
+                    if self.dark { [52, 70, 89] } else { [218, 226, 234] },
                 );
                 labels.push((x - 9., h - 23., number(s[0], s[1], u)));
                 if k == Kind::Scatter || moran.is_some() {
@@ -213,7 +221,7 @@ impl Base {
             draw(
                 &[vec![[52., 32.], [52., h - 40.], [w - 20., h - 40.]]],
                 false,
-                [68, 91, 111],
+                if self.dark { [151, 174, 196] } else { [68, 91, 111] },
             );
             if let Some(a) = moran {
                 // All axes span [-range,range]. Clip the regression through
@@ -224,9 +232,9 @@ impl Base {
                         vec![l.point([0.5, 0.]), l.point([0.5, 1.])],
                     ],
                     false,
-                    [84, 113, 135],
+                    if self.dark { [183, 206, 224] } else { [84, 113, 135] },
                 );
-                draw(&[moran_line(l, a.stats.moran)], false, [150, 62, 135]);
+                draw(&[moran_line(l, a.stats.moran)], false, if self.dark { [223, 142, 216] } else { [150, 62, 135] });
                 labels.push((10., 18., format!("Moran’s I = {:.5}", a.stats.moran)));
                 if w >= 285. {
                     labels.push((w - 140., 18., "Spatial lag of z".to_owned()));
@@ -314,8 +322,8 @@ impl Base {
                 pix.fill_rect(r, &paint, Transform::identity(), None);
             }
         };
-        rect(0., 0., w, 20., [249, 251, 253]);
-        rect(0., h - margin, w, margin, [249, 251, 253]);
+        rect(0., 0., w, 20., if self.dark { [29, 41, 55] } else { [249, 251, 253] });
+        rect(0., h - margin, w, margin, if self.dark { [29, 41, 55] } else { [249, 251, 253] });
         let mode = match k {
             _ if data.table.dataset().epsg == 0 => "No geometry",
             _ if !data.map_selectable() => "Layer hidden",
@@ -352,7 +360,7 @@ impl Base {
     }
 
     pub(crate) fn text(&self, pix: &mut Pixmap, labels: Vec<(f32, f32, String)>, dpi: f32) {
-        self.text_color(pix, labels, dpi, [38,61,79]);
+        self.text_color(pix, labels, dpi, if self.dark { [217,231,243] } else { [38,61,79] });
     }
 
     fn face(&self, bold: bool) -> &Font {
@@ -444,6 +452,21 @@ mod tests {
         assert_eq!(moran_line(l, -2.), vec![[60., 20.], [160., 120.]]);
         assert_eq!(moran_line(l, 0.), vec![[10., 70.], [210., 70.]]);
     }
+    #[test]
+    fn dark_paper_preserves_class_colors() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/demo");
+        let d = crate::model::load(&dir.join("Points.geojson")).unwrap();
+        let mut base = Base::load(&d);
+        let layout = d.layout(Kind::Map, [858., 430.], [0., 0., 1.]);
+        let theme = d.theme.metadata();
+        base.dark = true;
+        let mut image = base.image(Kind::Map, layout, 1., false, &d);
+        assert!(image.data().chunks_exact(4).all(|px| px == [20, 29, 39, 255]));
+        crate::map_bar::paint(&mut image, 1., &d, &base);
+        assert_eq!(image.pixel(3, 3).unwrap().red(), 24);
+        assert_eq!(d.theme.metadata(), theme);
+    }
+
     #[test]
     fn offline_layers_and_frequency_labels() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/demo");

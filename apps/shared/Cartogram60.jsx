@@ -1,6 +1,7 @@
 import {useMapText} from './locale.jsx';
 import {copyPng,legendImage} from './Map33.jsx';
 import {LinkedStat} from './MapWindow.jsx';
+import {useDark,displayMap} from './Appearance.jsx';
 import React,{useState,useMemo,useLayoutEffect,useRef} from 'react';
 import {useCartogramNavigation} from './CartogramNavigation.jsx';
 import {circleLayout} from './statmaps19.mjs';
@@ -185,6 +186,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
     if(position)placeLegend(position);
   }
   const [legendPosition,placeLegend]=useState(opts?.legendPosition??null);
+  const night=useDark();
   const [appearance,changeAppearance]=useState(opts?.appearance??{});
   const [camera,setCamera]=useState(opts?.cartCamera??[.5,.5,1]);
   const emit=(phase,slots=[],mode='replace')=>{
@@ -311,10 +313,10 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
     </section></div>;
   const hinge=spec.style==='box15'?'Hinge=1.5':spec.style==='box30'?'Hinge=3.0':styles[spec.style]??spec.style.slice(7);
   const title=t('Size')+': '+spec.size+' · '+hinge+': '+spec.color;
-  const visual={outlines:true,outline:'#657e8a',background:'#ffffff',map_background:'#ffffff',...appearance};
+  const visual={outlines:true,outline:'#657e8a',...appearance};
   async function image(copy){
     try{
-      const png=cartPng({layout,thematic,ids,fill,selected,camera,title,visual});
+      const png=cartPng({layout,thematic,ids,fill,selected,camera,title,visual:displayMap(visual,night)});
       if(window.study?.saveCartogram){
         const bytes=new Uint8Array(await (await png).arrayBuffer());
         if(copy)return await window.study.copyImage(bytes);
@@ -352,7 +354,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
     'Selection Shape':<ShapeOptions {...{shape,setShape}}/>,
     'Color':<>
       <button aria-pressed={appearance.outlines!==false} onClick={()=>changeAppearance({...appearance,outlines:appearance.outlines===false})}>{t('Outlines Visible')}</button>
-      <label>{t('Background Color')}<input type="color" value={appearance.map_background??'#ffffff'}
+      <label>{t('Background Color')}<input type="color" value={displayMap(visual,night).map_background}
         onChange={e=>changeAppearance({...appearance,map_background:e.target.value})}/></label>
     </>
   }};

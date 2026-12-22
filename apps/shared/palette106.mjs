@@ -60,7 +60,7 @@ export function palette(scheme,k) {
 
 export const mapStyle=theme=>theme.mapStyle || {
   colors:theme.legend.map(c=>c.color),outline:'#f7faff',outlines:true,
-  background:'#ffffff',map_background:'#ffffff',precision:null,scientific:false,boundary:false,hide_status:false,
+  precision:null,scientific:false,boundary:false,hide_status:false,
 };
 export function mapEdit(project,{field,method,k},style){
   return {action:'mapstyle',index:project.layers.findIndex(l=>l.active),value:{field,method,k,style}};

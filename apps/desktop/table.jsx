@@ -1,3 +1,4 @@
+import '../shared/appearance.mjs';
 import React, { useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';

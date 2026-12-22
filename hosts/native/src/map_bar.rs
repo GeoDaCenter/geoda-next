@@ -71,14 +71,14 @@ pub fn paint_status(pix: &mut Pixmap, dpi: f32, data: &Data, base: &crate::Base)
     }
     let w = pix.width() as f32 / dpi;
     let y = pix.height() as f32 / dpi - STATUS_HEIGHT;
-    rounded(pix, dpi, [0., y, w, STATUS_HEIGHT], 0., 0xdce6ee);
-    rounded(pix, dpi, [0., y + 1., w, STATUS_HEIGHT - 1.], 0., 0xf7fafc);
+    rounded(pix, dpi, [0., y, w, STATUS_HEIGHT], 0., if base.dark { 0x394d61 } else { 0xdce6ee });
+    rounded(pix, dpi, [0., y + 1., w, STATUS_HEIGHT - 1.], 0., if base.dark { 0x1d2937 } else { 0xf7fafc });
     let buttons = status_buttons(w);
     let name = base.fit_text(&data.name, buttons[0].2 - 16., dpi, 12., true);
-    base.draw_label(pix, [10., y + 20.], &name, dpi, 12., true, [56, 86, 110]);
+    base.draw_label(pix, [10., y + 20.], &name, dpi, 12., true, if base.dark { [193, 212, 229] } else { [56, 86, 110] });
     for (_, label, left) in buttons {
         let ink = if status_hit(left, w, data).is_some() {
-            [33, 89, 121]
+            if base.dark { [142, 215, 235] } else { [33, 89, 121] }
         } else {
             [143, 163, 178]
         };
@@ -93,7 +93,7 @@ pub fn paint_status(pix: &mut Pixmap, dpi: f32, data: &Data, base: &crate::Base)
         summary = format!("{selected} / {total}");
     }
     let x = w - 10. - base.measure(&summary, dpi, 11., true);
-    base.draw_label(pix, [x, y + 20.], &summary, dpi, 11., true, [56, 86, 110]);
+    base.draw_label(pix, [x, y + 20.], &summary, dpi, 11., true, if base.dark { [193, 212, 229] } else { [56, 86, 110] });
 }
 
 pub fn hit([x, y]: [f32; 2], width: f32, data: &Data) -> Option<&'static str> {
@@ -147,6 +147,24 @@ pub fn paint(pix: &mut Pixmap, dpi: f32, data: &Data, base: &crate::Base) {
     }
     let icons =
         ICONS.get_or_init(|| icons!("28", "29", "39", "40", "30", "31", "32", "33", "34", "36"));
+    // Match MapTools33's contrast(.72) brightness(1.45) on premultiplied RGBA.
+    static NIGHT: OnceLock<Vec<Pixmap>> = OnceLock::new();
+    let icons = if base.dark {
+        NIGHT.get_or_init(|| {
+            let mut toned = icons.clone();
+            for icon in &mut toned {
+                for px in icon.data_mut().chunks_exact_mut(4) {
+                    let alpha = px[3] as f32;
+                    for channel in &mut px[..3] {
+                        *channel = ((*channel as f32 * 1.044 + alpha * 0.203).min(alpha)).round() as u8;
+                    }
+                }
+            }
+            toned
+        })
+    } else {
+        icons
+    };
     let rect = |p: &mut Pixmap, x: f32, y: f32, w: f32, h: f32, [r, g, b]: [u8; 3]| {
         let mut paint = Paint::default();
         paint.set_color_rgba8(r, g, b, 255);
@@ -158,14 +176,14 @@ pub fn paint(pix: &mut Pixmap, dpi: f32, data: &Data, base: &crate::Base) {
         );
     };
     let width = pix.width() as f32 / dpi;
-    rect(pix, 0., 0., width, HEIGHT, [248, 250, 252]);
-    rect(pix, 0., 0., width, TITLE - 1., [255, 255, 255]);
-    rect(pix, 0., TITLE - 1., width, 1., [220, 230, 238]);
-    rect(pix, 0., HEIGHT - 1., width, 1., [205, 218, 228]);
-    base.draw_label(pix, [14., 22.], "Map", dpi, 14., true, [30, 67, 97]);
+    rect(pix, 0., 0., width, HEIGHT, if base.dark { [29, 41, 55] } else { [248, 250, 252] });
+    rect(pix, 0., 0., width, TITLE - 1., if base.dark { [24, 34, 47] } else { [255, 255, 255] });
+    rect(pix, 0., TITLE - 1., width, 1., if base.dark { [57, 77, 97] } else { [220, 230, 238] });
+    rect(pix, 0., HEIGHT - 1., width, 1., if base.dark { [57, 77, 97] } else { [205, 218, 228] });
+    base.draw_label(pix, [14., 22.], "Map", dpi, 14., true, if base.dark { [226, 237, 248] } else { [30, 67, 97] });
     let field = base.fit_text(&data.theme.field, width - 84., dpi, 12., true);
     let field_x = width - 14. - base.measure(&field, dpi, 12., true);
-    base.draw_label(pix, [field_x, 21.], &field, dpi, 12., true, [85, 114, 139]);
+    base.draw_label(pix, [field_x, 21.], &field, dpi, 12., true, if base.dark { [176, 200, 222] } else { [85, 114, 139] });
     if width >= 322. {
         for i in [4, 8] {
             rect(
@@ -174,7 +192,7 @@ pub fn paint(pix: &mut Pixmap, dpi: f32, data: &Data, base: &crate::Base) {
                 TITLE + 7.,
                 1.,
                 20.,
-                [178, 196, 207],
+                if base.dark { [83, 100, 118] } else { [178, 196, 207] },
             );
         }
     }
@@ -188,7 +206,7 @@ pub fn paint(pix: &mut Pixmap, dpi: f32, data: &Data, base: &crate::Base) {
         };
         if current == TOOLS[i] || (TOOLS[i] == "baseOptions" && data.basemap()) {
             rounded(pix, dpi, [x, TITLE + 3., w, 27.], 5., 0x648f91);
-            rounded(pix, dpi, [x + 1., TITLE + 4., w - 2., 25.], 4., 0xd9f1ed);
+            rounded(pix, dpi, [x + 1., TITLE + 4., w - 2., 25.], 4., if base.dark { 0x305862 } else { 0xd9f1ed });
         }
         let scale = dpi * 22. / icon.width() as f32;
         pix.draw_pixmap(
@@ -228,14 +246,14 @@ pub fn paint(pix: &mut Pixmap, dpi: f32, data: &Data, base: &crate::Base) {
             dpi,
             11.,
             false,
-            [65, 91, 112],
+            if base.dark { [183, 207, 221] } else { [65, 91, 112] },
         );
     } else {
         // Keep the full attribution on narrow maps as a second line in the header.
-        rect(pix, 0., 0., width, TITLE - 1., [255, 255, 255]);
-        base.draw_label(pix, [12., 14.], "Map", dpi, 13., true, [30, 67, 97]);
-        base.draw_label(pix, [field_x, 14.], &field, dpi, 12., true, [85, 114, 139]);
-        base.draw_label(pix, [12., 28.], source, dpi, 9., false, [65, 91, 112]);
+        rect(pix, 0., 0., width, TITLE - 1., if base.dark { [24, 34, 47] } else { [255, 255, 255] });
+        base.draw_label(pix, [12., 14.], "Map", dpi, 13., true, if base.dark { [226, 237, 248] } else { [30, 67, 97] });
+        base.draw_label(pix, [field_x, 14.], &field, dpi, 12., true, if base.dark { [176, 200, 222] } else { [85, 114, 139] });
+        base.draw_label(pix, [12., 28.], source, dpi, 9., false, if base.dark { [183, 207, 221] } else { [65, 91, 112] });
     }
 }
 

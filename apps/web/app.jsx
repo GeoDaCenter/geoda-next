@@ -1,3 +1,4 @@
+import {observeAppearance} from '../shared/appearance.mjs';
 import {flushSync} from 'react-dom';
 import lisaExample from '../shared/lisa-example.cjs';
 import {layerViews} from '../shared/layer-views.cjs';
@@ -656,13 +657,14 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
     draw();
   }, [data, online, mapVisible]);
   useEffect(() => {
+    const unwatch=observeAppearance(draw);
     const watcher = new ResizeObserver(draw);
     for (const box of boxes.current) {
       watcher.observe(box.parentElement);
       // A resized sidebar changes the map projection inside a fixed-size panel.
       if(box.classList.contains('map'))watcher.observe(box);
     }
-    return () => watcher.disconnect();
+    return () => {unwatch();watcher.disconnect()};
   }, [hasSpatial]);
   useEffect(() => {
     let unmounted = false;

@@ -211,6 +211,7 @@ impl App {
             )
         };
         let attrs = Window::default_attributes()
+            .with_theme(self.base.window_theme())
             .with_title(self.data.title(k, i as usize))
             .with_inner_size(LogicalSize::new(w, h))
             .with_min_inner_size(if map_bar::height(k)>0. {LogicalSize::new(342,185)} else {LogicalSize::new(175,140)})

@@ -1,3 +1,4 @@
+import {useDark,paper,darkPaper} from './Appearance.jsx';
 import {PrecisionDialog,LowessDialog,smoothDefaults,plotImage} from './PlotSettings.jsx';
 import {usePlotText} from './locale.jsx';
 import {plotNumber} from './plot-number.mjs';
@@ -9,7 +10,7 @@ import {groupOf,groupedFields} from './time20.mjs';
 
 const initial = {syncX:false,syncY:true,timeScale:false,fixed:true,regimes:true,statistics:true,origin:true,status:true,
   linear:true,lowess:false,standard:false,shape:'rectangle',
-  digits:3,axisDigits:1,line:'#7d328e',point:'#427bc6',background:'#ffffff',
+  digits:3,axisDigits:1,point:'#427bc6',
   ...smoothDefaults,displayFixed:true,axisFixed:false};
 const red='#c63038', blue='#154fbd';
 const namesOf={fixed:'Fixed Aspect Ratio Mode',regimes:'Regimes Regression',
@@ -36,6 +37,7 @@ function scatterPages({t,open,v,change,action,count,axes,timeOptions}) {
     Color:<>
       {Object.entries({line:'Regression Line',point:'Point',background:'Background'}).map(([id,label])=>
         <label key={id}>{t(label+' Color')}<input type="color" value={v[id]} onChange={e=>change(id,e.target.value)}/></label>)}
+      <button onClick={()=>change('background',undefined)}>{t('Use theme background')}</button>
     </>,
     'Save & Export':<>
       <button onClick={()=>action('selection')} disabled={!count}>{t('Save Selection')}</button>
@@ -47,7 +49,7 @@ function scatterPages({t,open,v,change,action,count,axes,timeOptions}) {
 
 function regimes(fit,v){
   return [['All',v.line,fit?.full,fit?.n],...(v.regimes?[
-    ['Selected',red,fit?.selected,fit?.marked],['Unselected',blue,fit?.other,fit?fit.n-fit.marked:null]
+    ['Selected',v.night?'#ff8a8a':red,fit?.selected,fit?.marked],['Unselected',v.night?'#82bfff':blue,fit?.other,fit?fit.n-fit.marked:null]
   ]:[])];
 }
 function regression(fit,v) {
@@ -97,6 +99,10 @@ export function Scatter19({epoch,view,record,revision,data,time,selected,onSelec
   const restored=view?.fields.every(f=>fields.includes(f));
   const [sources,setNames]=useState(()=>restored?view.fields:Array.from(new Set([data.x,data.y,...fields].filter(x=>fields.includes(x)))).slice(0,2));
   const [v,set]=useState(()=>({...initial,...view?.options}));
+  const dark=useDark();
+  const background=v.background??paper(dark);
+  const night=darkPaper(background);
+  const display={...v,background,night,line:v.line??(night?'#dca1ed':'#7d328e')};
   const names=useMemo(()=>sources.map((field,i)=>{
     const group=groupOf(time,field);
     return group&&(i?v.syncY:v.syncX)?group.fields[time.index]:field;
@@ -166,9 +172,9 @@ export function Scatter19({epoch,view,record,revision,data,time,selected,onSelec
       [names[0]]:translate(data.columns[names[0]],mx,sx),
       [names[1]]:translate(data.columns[names[1]],my,sy)
     }:data.columns;
-    return {kind:'SCATTER',t,contextMenu:true,columns,names,timeLimits,shape:v.shape,standard:v.standard,
+    return {kind:'SCATTER',t,paper:background,contextMenu:true,columns,names,timeLimits,shape:v.shape,standard:v.standard,
       curve:v.lowess&&values?translate(values,my,sy):[],point:v.point,origin:v.origin,fixed:v.fixed,axisFixed:v.axisFixed,axisDigits:v.axisDigits};
-  },[ready,t,names,data.columns,mx,my,sx,sy,v.standard,v.lowess,values,v.point,v.origin,v.fixed,v.axisFixed,v.axisDigits,v.shape,timeLimits]);
+  },[ready,t,background,names,data.columns,mx,my,sx,sy,v.standard,v.lowess,values,v.point,v.origin,v.fixed,v.axisFixed,v.axisDigits,v.shape,timeLimits]);
   useEffect(()=>{
     if(!ready)return;
     if(!fit||computed.revision!==revision||(v.lowess&&!values))return void record?.(null,null);
@@ -189,7 +195,7 @@ export function Scatter19({epoch,view,record,revision,data,time,selected,onSelec
         queue.current=queue.current.then(()=>submit.current({model:'plot_selection'})).catch(e=>warn(e.message));
         return;
       }
-      await plotImage(cmd==='copy',exportPlot.current(v.background),epoch,'Scatter Plot');
+      await plotImage(cmd==='copy',exportPlot.current(background),epoch,'Scatter Plot');
     }catch(e){warn(e.message);}
   }
   if(names.length!==2)return <div role="status" className="xp-empty">Choose a data set with two numeric columns. <button onClick={onClose}>{t('Close')}</button></div>;
@@ -223,7 +229,7 @@ export function Scatter19({epoch,view,record,revision,data,time,selected,onSelec
   return <WindowFrame as="section" heading={t('Scatter Plot')+' · '+names.join(' × ')} count={selected.length}
     locked={!!picker||!!panel} pageLabel={t} onClose={onClose} shortcuts={<>{pickerButton}
       <button aria-label={t('Swap X and Y')} onClick={()=>{setNames([...names].reverse());set(old=>({...old,syncX:old.syncY,syncY:old.syncX}))}}>⇄</button>
-    </>} actions={pickerButton} pages={scatterPages({t,open,v,change,action,count:selected.length,axes,timeOptions})}
+    </>} actions={pickerButton} pages={scatterPages({t,open,v:display,change,action,count:selected.length,axes,timeOptions})}
     className="xp-root s19" data-time-limits={timeLimits?JSON.stringify(timeLimits):undefined} data-curve={v.lowess&&values?values.length:0}
     data-standard={v.standard} data-shape={v.shape}>
     <style>{style+css}</style>
@@ -242,12 +248,12 @@ export function Scatter19({epoch,view,record,revision,data,time,selected,onSelec
       }} cancel={()=>picker==='initial'?onClose():pick('')}/></div>}
     {error&&<div role="alert">{error}</div>}
     {fit&&fit.n>0&&!fit.full&&<div role="status">{t('Regression unavailable for constant X or fewer than two complete pairs.')}</div>}
-    <div className="s19-graph" style={{'--paper':v.background}} data-status={v.status}>
+    <div className="s19-graph" style={{'--paper':background}} data-status={v.status}>
       {fit?<Plot options={options} data={{columns:options.columns,keys:data.keys}} probe={!!onStatistics}
         selected={selected} onSelect={onSelect} onPreview={onPreview} onCancel={onCancel}
-        exportPlot={exportPlot} overlay={regression(fit,v)}/>:<div className="xp-empty">{t(error?'Adjust the variables or Data options.':'Fitting…')}</div>}
+        exportPlot={exportPlot} overlay={regression(fit,display)}/>:<div className="xp-empty">{t(error?'Adjust the variables or Data options.':'Fitting…')}</div>}
     </div>
-    {v.statistics&&<Statistics fit={fit} v={v}/>}
+    {v.statistics&&<Statistics fit={fit} v={{...display,night:dark,line:dark?'#dca1ed':display.line}}/>}
   </WindowFrame>;
 }
 const css=`

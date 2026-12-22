@@ -1,3 +1,4 @@
+import {useDark,paper,darkPaper} from './Appearance.jsx';
 import {plotNumber} from './plot-number.mjs';
 import { arm, advance, inside } from './rectangle.mjs';
 import {schemes} from './colocation.cjs';
@@ -72,6 +73,8 @@ const unit = (x, [a, b]) => (x - a) / (b - a);
 // A single display list supplies both visible marks and brush targets. Matrix
 // duplicates and histogram bins resolve to sets of immutable source slots.
 export function makeScene(ctx, W, H, opts) {
+  const ink=opts.night?'#dfebf7':'#183e61', muted=opts.night?'#afc5d9':'#53728b';
+  const grid=opts.night?'#32475b':'#e4edf1';
   const t=opts.t??(s=>s);
   const tickText=x=>opts.axisDigits==null?fmt(x):plotNumber(x,opts.axisDigits,opts.axisFixed);
   const { kind, columns, names, hinge, angles, facet, standard, curve, delta } = opts;
@@ -132,9 +135,9 @@ export function makeScene(ctx, W, H, opts) {
     ctx.fillText(s, x, y, limit);
   }
   function frame(x, y, w, h) {
-    ctx.fillStyle = '#f8fbfd';
+    ctx.fillStyle = opts.night?'#1d2937':'#f8fbfd';
     ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = '#d3e2ec';
+    ctx.strokeStyle = opts.night?'#3b5065':'#d3e2ec';
     ctx.lineWidth = 1;
     ctx.strokeRect(x, y, w, h);
   }
@@ -698,6 +701,7 @@ function anchor(scene) {
 }
 const camera = [35, 23];
 export function Plot({ options, data, probe, selected, onSelect, onPreview, onCancel, rotate, setAngles, exportPlot, overlay, children }) {
+  const dark=useDark();
   const canvas = useRef(),
     layout = useRef(),
     marks = useRef(),
@@ -714,7 +718,7 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
   // already have been discarded by the time a menu command arrives.
   useLayoutEffect(() => {
     if (!exportPlot) return;
-    exportPlot.current = (background = '#ffffff') => {
+    exportPlot.current = (background = paper(dark)) => {
       if (!scene.current) throw Error('Waiting for the plot to be ready.');
       const layer = layout.current, overlay = document.createElement('canvas');
       const image = document.createElement('canvas');
@@ -730,7 +734,7 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
         image.toBlob(blob => blob ? resolve(blob) : reject(Error('Could not encode the plot.')), 'image/png'));
     };
     return () => { exportPlot.current = null; };
-  }, [exportPlot]);
+  }, [exportPlot,dark]);
   function stop() {
     cancelAnimationFrame(tick.current);
     tick.current = undefined;
@@ -799,7 +803,7 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
       ctx.resetTransform();
       ctx.clearRect(0, 0, el.width, el.height);
       ctx.scale(dpr, dpr);
-      const model = makeScene(ctx, W, H, options);
+      const model = makeScene(ctx, W, H, {...options,night:darkPaper(options.paper??paper(dark))});
       scene.current = { ...model, dpr, driver: engine.current, overlay: latest.current.overlay };
       if (model.axes && probe) el.dataset.axes = JSON.stringify(model.axes);
       el.dataset.anchor = JSON.stringify(anchor(model));
@@ -820,7 +824,7 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [options, probe]);
+  }, [options, probe,dark]);
   useLayoutEffect(() => {
     if (!scene.current) return;
     scene.current.overlay = overlay;
