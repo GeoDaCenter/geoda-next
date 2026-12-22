@@ -315,6 +315,8 @@ export const workspaceTools=[
     {epoch,field:string(),target:choice('integer','number','date','time','datetime','text','bool'),pattern:string(128),action:choice('preview','apply')},
     ['epoch','field','target','action']),
   tool('table_history','Undo or redo one table edit on the active layer.',{epoch,action:choice('undo','redo')},['epoch','action']),
+  tool('time_table','Read a page of the Time Editor space-time table with typed values, CSV and optional GAL. Offset is zero-based. STID is one-based and weights stay within each period. Check revision and time across pages.',
+    {epoch,offset:integer(0,2147483647),limit:integer(1,100)},['epoch']),
   tool('time_group','Add a named time group in period order. Existing groups keep their labels. Use replace=true with the entire reordered fields array to move variables between fixed periods. Use an empty string for a missing period. Each group needs at least one real numeric field.',
     {epoch,name:string(128),fields:list(2,128,string(1024,0)),labels:list(2,128,string(128)),replace:bool},['epoch','name','fields','labels']),
   tool('time_period','Append a period with label and one new field per group in workspace order (empty string for an explicit placeholder), remove an index (zero-based) retaining the original columns, rename all labels, or ungroup one name. At least two periods must remain.',
@@ -1327,6 +1329,13 @@ export async function workspaceCommand(name,args,host){
       if(stop)break;
     }
     return {epoch,time,visited,delay,windows:actual??windows()};
+  }
+  if(name==='geoda_time_table'){
+    const {offset=0,limit=25}=args;
+    const page=await host.query(epoch,{model:'time_page',start:offset,limit});
+    current();
+    if(!page||page.end!==offset+page.rows.length||page.end>page.total)throw Error('Invalid space-time page');
+    return {epoch,offset,...page};
   }
   if(name==='geoda_time_period'||name==='geoda_time_group'||name==='geoda_time_seek'){
     const t=theme.time;

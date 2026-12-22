@@ -431,6 +431,11 @@ impl Data {
 
     pub fn study(&self, spec: Value) -> Result<Value, String> {
         let ds=self.table.dataset();
+        if spec["model"] == "time_page" {
+            let position = |key:&str| spec[key].as_u64().and_then(|v|usize::try_from(v).ok())
+                .ok_or_else(||format!("Invalid space-time {key}"));
+            return self.time_page(position("start")?,position("limit")?);
+        }
         if spec["model"] == "shape_output" {
             let shape: crate::dataset::shape17::Shape = serde_json::from_value(spec["shape"].clone())
                 .map_err(|e| e.to_string())?;

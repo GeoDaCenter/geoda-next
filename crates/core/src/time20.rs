@@ -272,6 +272,35 @@ pub fn export(ds: &Dataset, active: Option<&Weights>, raw: &Value) -> Result<Val
     export_with_id(ds,active,raw,None)
 }
 pub fn export_with_id(ds:&Dataset,active:Option<&Weights>,raw:&Value,id:Option<&str>)->Result<Value,String>{
+    let request = serde_json::from_value(raw.clone()).map_err(|e| e.to_string())?;
+    render(ds,active,request,id,false)
+}
+
+impl Data {
+    /// Use the live, committed selection and time groups. Neither an export
+    /// window nor a tool may provide replacement values for a source row.
+    pub(crate) fn time_page(&self, start: usize, limit: usize) -> Result<Value,String> {
+        let time = self.theme.time.clone().ok_or("Create a time group first")?;
+        if limit == 0 || limit > 2048 || limit * (time.groups.len()+time.labels.len()+4) > 131072 {
+            return Err("Choose a smaller space-time page".into());
+        }
+        let store=&self.table.store;
+        if store.is_active() { return Err("Finish the active brush first".into()); }
+        let selected=store.bits().iter().enumerate().filter_map(|(i,v)|(*v!=0).then_some(i)).collect();
+        let ds=self.table.dataset();
+        let current=self.weights22.current();
+        let matrix=current.map(|w|w.topology(ds));
+        let active=matrix.as_ref().or_else(||self.analysis.as_ref().map(|a|&a.weights));
+        let req=Export { time,selected,start,limit };
+        let mut page=render(ds,active,req,current.map(|w|w.id.as_str()),true)?;
+        page["revision"]=json!(store.revision().to_string());
+        page["weights"]=json!(self.weights22.active);
+        page["time"]=json!(self.theme.time);
+        Ok(page)
+    }
+}
+
+fn render(ds:&Dataset,active:Option<&Weights>,request:Export,id:Option<&str>,typed:bool)->Result<Value,String>{
     let source=id.filter(|s|*s!="__geoda_id");
     let codes=source.map(|field|crate::weights22::ids(ds,field)).transpose()?;
     let Export {
@@ -279,7 +308,7 @@ pub fn export_with_id(ds:&Dataset,active:Option<&Weights>,raw:&Value,id:Option<&
         selected,
         start,
         limit,
-    } = serde_json::from_value(raw.clone()).map_err(|e| e.to_string())?;
+    } = request;
     time.validate(ds)?;
     let mask = selection_mask(ds.keys.len(), &selected)?;
     let n = ds.keys.len();
@@ -291,21 +320,16 @@ pub fn export_with_id(ds:&Dataset,active:Option<&Weights>,raw:&Value,id:Option<&
     }
     let mut csv = String::new();
     let mut gal = active.map(|_| String::new());
+    let mut names = vec!["STID".to_owned(),source.unwrap_or("ID").to_owned()];
+    if !selected.is_empty() { names.push("SELECT".into()); }
+    names.push("TIME".into());
+    names.extend(time.labels.iter().map(|label|format!("T_{label}")));
+    names.extend(time.groups.iter().map(|g|g.name.clone()));
+    let mut rows = Vec::new();
     if start == 0 {
-        csv.push_str("STID,");
-        text(&mut csv,source.unwrap_or("ID"));
-        csv.push(',');
-        if !selected.is_empty() {
-            csv.push_str("SELECT,");
-        }
-        csv.push_str("TIME");
-        for label in &time.labels {
-            csv.push(',');
-            text(&mut csv, &format!("T_{label}"));
-        }
-        for g in &time.groups {
-            csv.push(',');
-            text(&mut csv, &g.name);
+        for (i,name) in names.iter().enumerate() {
+            if i>0 { csv.push(','); }
+            text(&mut csv,name);
         }
         csv.push('\n');
         if let Some(out) = gal.as_mut() {
@@ -322,28 +346,30 @@ pub fn export_with_id(ds:&Dataset,active:Option<&Weights>,raw:&Value,id:Option<&
             .collect::<Vec<_>>();
         for i in start.saturating_sub(offset)..n.min(end - offset) {
             let stid = offset + i + 1;
+            let key = codes.as_ref().map(|ids|&ids[i]).or_else(||active.map(|w|&w.keys[i]));
+            let mut row = Vec::with_capacity(names.len());
+            if typed { row.extend([json!(stid),json!(key.cloned().unwrap_or_else(||i.to_string()))]); }
             write!(csv, "{stid},").unwrap();
-            if let Some(ids)=&codes{
-                text(&mut csv,&ids[i]);
-            }else if let Some(w) = active {
-                text(&mut csv, &w.keys[i]);
-            } else {
-                write!(csv, "{i}").unwrap();
-            }
+            if let Some(key)=key { text(&mut csv,key); } else { write!(csv, "{i}").unwrap(); }
             if !selected.is_empty() {
-                write!(csv, ",{}", u8::from(mask[i])).unwrap();
+                let flag=u8::from(mask[i]);
+                write!(csv, ",{flag}").unwrap();
+                if typed { row.push(json!(flag)); }
             }
             csv.push(',');
             text(&mut csv, &time.labels[t]);
+            if typed { row.push(json!(time.labels[t])); }
             for j in 0..time.labels.len() {
                 csv.push_str(if t == j { ",1" } else { ",0" });
+                if typed { row.push(json!(u8::from(t==j))); }
             }
             for v in &buffers {
                 csv.push(',');
-                if let Some(value) = v.as_ref().map(|col| col[i]).filter(|v| v.is_finite()) {
-                    write!(csv, "{value}").unwrap();
-                }
+                let number = v.as_ref().map(|col| col[i]).filter(|v| v.is_finite());
+                if let Some(value) = number { write!(csv, "{value}").unwrap(); }
+                if typed { row.push(json!(number)); }
             }
+            if typed { rows.push(row); }
             csv.push('\n');
             if let (Some(w), Some(out)) = (active, gal.as_mut()) {
                 let neighbors = &w.neighbors[i];
@@ -358,5 +384,10 @@ pub fn export_with_id(ds:&Dataset,active:Option<&Weights>,raw:&Value,id:Option<&
             }
         }
     }
-    Ok(json!({"csv":csv,"gal":gal,"total":total,"end":end}))
+    let mut result=json!({"csv":csv,"gal":gal,"total":total,"end":end});
+    if typed {
+        result["columns"]=json!(names);
+        result["rows"]=Value::Array(rows.into_iter().map(Value::Array).collect());
+    }
+    Ok(result)
 }

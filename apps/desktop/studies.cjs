@@ -297,7 +297,7 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
     if (
       !v ||
       state()?.epoch !== epoch ||
-      (!(['timeEditor','timePlayer'].includes(v.kind) && ['time_edit','time_table'].includes(spec?.model)) &&
+      (!(['timeEditor','timePlayer'].includes(v.kind) && ['time_edit','time_table','time_page'].includes(spec?.model)) &&
         !(weights && spec?.model==='weights_edit') &&
         !(['mds','tsne'].includes(v.kind)&&v.epoch===epoch&&spec?.model==='weights_edit'&&
           spec.edit?.action==='create'&&['distance','advanced'].includes(spec.edit.kind)&&spec.edit.params?.embedding) &&

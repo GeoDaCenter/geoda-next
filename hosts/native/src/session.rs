@@ -292,7 +292,7 @@ impl App {
                 }
                 // These reads need the active selection and project state.
                 if (spec["model"]=="weights22" && spec["options"]["action"]=="selectionCount")
-                    || matches!(spec["model"].as_str(),Some("map_image"|"workspace"|"project_info"|"field_info"|"export_project"|"shape_output")) {
+                    || matches!(spec["model"].as_str(),Some("map_image"|"workspace"|"project_info"|"field_info"|"export_project"|"shape_output"|"time_page")) {
                     let msg = match self.data.study(spec) {
                         Ok(result) => json!({"request":request,"epoch":epoch,"result":result}),
                         Err(error) => json!({"request":request,"epoch":epoch,"error":error}),

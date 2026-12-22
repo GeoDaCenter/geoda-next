@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {usePlotText} from './locale.jsx';
-import {periodDelay,playbackStep,spaceTimeFiles,suggestedGroup} from './time20.mjs';
+import {TimeExport} from './TimeExport.jsx';
+import {periodDelay,playbackStep,suggestedGroup} from './time20.mjs';
 import {readTimeGroups,maxXmlBytes} from './project98.mjs';
 import {SpaceTime32} from './WeightsFile32.jsx';
 
@@ -55,25 +56,18 @@ const style=`
 .time20 .t20-end{margin-left:auto}
 `;
 
-function download(blob,name){
-  const url=URL.createObjectURL(blob);
-  const a=document.createElement('a');
-  a.href=url;a.download=name;a.click();
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
-}
-
 function Editor({state,query,onSelect}){
   const t=usePlotText();
   const [dialog,prompt]=useState(null),[menu,setMenu]=useState(false);
   const file=useRef(null);
-  const {theme:{time,columns},name:layer,selectedSlots,hasAnalysis}=state;
+  const {theme:{time,columns},hasAnalysis}=state;
   const [name,rename]=useState(''),[draft,setDraft]=useState([]);
   const [labels,setLabels]=useState(time?.labels||[]);
   const [left,select]=useState([]),[row,mark]=useState(0),[group,pick]=useState('');
   const [editing,editGroup]=useState('');
   const [filter,search]=useState('');
   const [busy,wait]=useState(false),[error,warn]=useState(''),[notice,info]=useState('');
-  const [files,results]=useState();
+  const [exporting,setExporting]=useState(false);
   const groups=time?.groups||[];
   const used=new Set([...groups.filter(g=>g.name!==editing).flatMap(g=>g.fields),...draft]);
   const available=columns.filter(c=>!used.has(c) && c.toLowerCase().includes(filter.trim().toLowerCase()));
@@ -141,18 +135,8 @@ function Editor({state,query,onSelect}){
       const next=await query({model:'time_edit',edit});
       const afterTime=next.time;
       setLabels(afterTime?.labels||[]);
-      results(null);
       after();
       info(nextGroups.length+' '+t('grouped variables · Save Project to keep your changes.'));
-    }catch(e){warn(t(e.message));}finally{wait(false);}
-  }
-  async function save(){
-    wait(true);warn('');info('');
-    try{
-      const output=await spaceTimeFiles(query,time,selectedSlots,Boolean(hasAnalysis || state.activeWeights));
-      results(output);
-      download(output.csv,layer+' Space-Time.csv');
-      info(output.total+' '+t('rows exported')+(output.gal?' · '+t('Download the matching GAL using Save Weights.'):''));
     }catch(e){warn(t(e.message));}finally{wait(false);}
   }
   const editingDefinition=busy||!!editing||!!count||!!dialog;
@@ -192,7 +176,7 @@ function Editor({state,query,onSelect}){
     },labels,dialog.operation==='remove'?{operation:'remove',index:dialog.index}:
       {operation:'add',label:dialog.label.trim(),fields:dialog.fields});
   return <>
-    <div className="t20-columns" inert={!!dialog}>
+    <div className="t20-columns" inert={!!dialog||exporting}>
       <section>
         <details><summary>{t('Ungrouped Variables')}</summary><p>{t('Double-click a numeric variable, or select several and choose the arrow.')}</p></details>
         <input aria-label={t('Find ungrouped variables')} type="search" value={filter} placeholder={t('Find variable')}
@@ -289,14 +273,14 @@ function Editor({state,query,onSelect}){
       </div>
     </div>}
     {error&&<div role="alert">{error}</div>}
-    {!dialog&&time&&<SpaceTime32 key={JSON.stringify([time.labels,time.groups,state.activeWeights])}
+    {exporting&&time&&<TimeExport {...{state,query}} close={()=>setExporting(false)}/>}
+    {!dialog&&!exporting&&time&&<SpaceTime32 key={JSON.stringify([time.labels,time.groups,state.activeWeights])}
       {...{time,busy,query,onSelect}} setBusy={wait} rows={state.rows}
       active={state.activeWeights||(hasAnalysis?'Analysis weights':'')}/>}
-    <footer>
-      <button disabled={!time||busy||!!dialog} onClick={save}>{t('Save Space-Time Table/Weights')}</button>
-      {files?.gal&&<button onClick={()=>download(files.gal,layer+' Space-Time.gal')}>{t('Save Weights')}</button>}
+    {!exporting&&<footer>
+      <button id="time-export-open" disabled={!time||busy||!!dialog} onClick={()=>{setMenu(false);setExporting(true)}}>{t('Save Space-Time Table/Weights')}</button>
       <output>{busy?t('Working…'):notice}</output>
-    </footer>
+    </footer>}
   </>;
 }
 
