@@ -4,66 +4,102 @@ import {Histograms108} from './Histograms108.jsx';
 import {LinkRange} from './WeightLab35.jsx';
 import {useBrush,useMapBrush} from './Brush.jsx';
 
-export function histogram(rows,intervals=0){
-  const groups=new Map();
-  rows.forEach((a,i)=>{
-    if(!groups.has(a.length))groups.set(a.length,[]);
-    groups.get(a.length).push(i);
+// ColorBrewer Paired in the order used for GeoDa's connectivity histogram.
+const paired=['#a6cee3','#1f78b4','#b2df8a','#33a02c','#fb9a99','#e31a1c',
+  '#fdbf6f','#ff7f00','#cab2d6','#6a3d9a','#ffff99','#b15928'];
+const tick=v=>v.toLocaleString('en-US',{maximumFractionDigits:4});
+
+function histogram(rows,bins){
+  const byDegree=new Map();
+  rows.forEach((row,i)=>{
+    if(!byDegree.has(row.length))byDegree.set(row.length,[]);
+    byDegree.get(row.length).push(i);
   });
-  const degrees=[...groups.keys()].sort((a,b)=>a-b);
-  const lo=degrees[0],hi=degrees.at(-1);
-  // Retain interior empty bins. A single very high-degree row should
-  // not force thousands of empty SVG rectangles into the document.
-  // Group complete degrees. Never split a tie across two bins.
-  const n=Math.min(intervals,hi-lo+1);
-  const bins=n?Array.from({length:n},(_,i)=>{
-    const a=lo+Math.floor(i*(hi-lo+1)/n);
-    const b=lo+Math.floor((i+1)*(hi-lo+1)/n)-1;
-    const label=a===b?a:a+'–'+b;
-    if(a!==b)groups.set(label,degrees.filter(d=>d>=a&&d<=b).flatMap(d=>groups.get(d)));
-    return label;
-  }):hi-lo<=120?Array.from({length:hi-lo+1},(_,i)=>i+lo):degrees;
-  const max=Math.max(1,...bins.map(n=>groups.get(n)?.length||0));
-  const step=510/bins.length;
-  return bins.map((degree,i)=>{
-    const slots=groups.get(degree)||[];
-    const h=235*slots.length/max;
-    return {degree,slots,x:36+step*i,y:274-h,w:step,h};
+  const max=Math.max(1,...bins.map(b=>b.count));
+  const step=493/bins.length;
+  return bins.map(({from,to,count},i)=>{
+    const slots=[];
+    for(let d=Math.ceil(from);d<to;d++)for(const slot of byDegree.get(d)||[])slots.push(slot);
+    const h=235*count/max;
+    return {degree:from,slots,x:53+step*i,y:274-h,w:step,h,color:paired[i%paired.length]};
   });
 }
 
-function Histogram({result,selected,onSelect,onPreview,onCancel,axes,barColor,intervals,context}){
+function Histogram(props){
+  const {query,result,intervals}=props;
+  const [data,set]=useState(null);
   const t=usePlotText();
-  const bars=useMemo(()=>histogram(result.matrix.neighbors,intervals),[result,intervals]);
+  useEffect(()=>{
+    let active=true;
+    // Previews and side-by-side comparisons may not be installed weights.
+    query({action:'connectivity',degrees:result.matrix.neighbors.map(row=>row.length),intervals})
+      .then(summary=>{if(active)set({result,intervals,summary})})
+      .catch(e=>{if(active)set({result,intervals,error:e.message})});
+    return ()=>{active=false};
+  },[result,intervals]);
+  if(data?.result!==result||data.intervals!==intervals)return <small>{t('Reading weights…')}</small>;
+  if(data.error)return <div role="alert">{t(data.error)}</div>;
+  return <HistogramPlot {...props} summary={data.summary}/>;
+}
+
+function BinStats({summary}){
+  const t=usePlotText();
+  const measures=[
+    ['From',b=>tick(b.from)],['To',b=>tick(b.to)],['#obs',b=>b.count],
+    ['% of total',b=>b.percent.toFixed(3)],['SD from mean',b=>b.sdFromMean.toFixed(3)]];
+  return <div className="wm-bin-stats" data-sample-sd={summary.sampleSd}>
+    <table aria-label={t('Interval statistics')}><tbody>
+      {measures.map(([key,format])=><tr key={key} data-measure={key}>
+        <th scope="row">{t(key)}</th>
+        {summary.bins.map(b=><td key={b.from}>{format(b)}</td>)}
+      </tr>)}
+    </tbody></table>
+    <div>{t('Mean')} {summary.mean.toFixed(5)} · {t('Sample standard deviation')} {summary.sampleSd.toFixed(5)}</div>
+  </div>;
+}
+
+function HistogramPlot({result,summary,selected,onSelect,onPreview,onCancel,axes,barColor,context,stats}){
+  const t=usePlotText();
+  const bars=useMemo(()=>histogram(result.matrix.neighbors,summary.bins),[result,summary]);
+  const peak=Math.max(...summary.bins.map(b=>b.count));
+  const stride=Math.max(1,Math.ceil(peak/5));
   const active=new Set(selected);
   const brush=useBrush(bars,([a,b,c,d])=>bars.flatMap(({x,y,w,slots})=>a<=x+w&&c>=x&&d>=y&&b<=274?slots:[]),
     {onSelect,onPreview,onCancel},(_,slot)=>bars[slot]?.slots||[]);
-  return <svg {...brush.bind} className="wm-chart" viewBox="0 0 564 325" aria-label="Connectivity Histogram"
+  return <><svg {...brush.bind} className="wm-chart" viewBox="0 0 564 325" aria-label={t("Connectivity Histogram")}
       onContextMenu={e=>{brush.bind.onContextMenu(e);context(result)}}>
-    {axes&&<><text x={34} y={18}>{t('Frequency')}</text>
-    <line x1={35} x2={548} y1={274} y2={274} stroke="#557287"/></>}
-    {bars.map(({degree,x,y,w,h,slots},i)=>{
+    {axes&&<>
+      <text transform="translate(13 157) rotate(-90)" textAnchor="middle">{t('Frequency')}</text>
+      <line x1={47} x2={47} y1={39} y2={274} stroke="currentColor"/>
+      {Array.from({length:Math.floor(peak/stride)+1},(_,i)=>{
+        const y=274-235*i*stride/peak;
+        return <g key={i}><text x={39} y={y+4} textAnchor="end">{i*stride}</text>
+          <line x1={43} x2={47} y1={y} y2={y} stroke="currentColor"/></g>;
+      })}
+      <line x1={53} x2={546} y1={278} y2={278} stroke="currentColor"/>
+    </>}
+    {bars.map(({degree,x,y,w,h,slots,color},i)=>{
       const count=slots.filter(i=>active.has(i)).length;
-      const gap=Math.min(w*.1,2);
+      const fill=barColor||color;
       return <g key={degree} data-degree={degree} data-n={slots.length} data-selected={count}>
         <rect data-slot={i} tabIndex={slots.length?0:undefined} role={slots.length?'button':undefined}
-          aria-label={degree+' neighbors, '+count+' selected of '+slots.length}
+          aria-label={tick(degree)+' '+t('neighbors')+', '+count+' '+t('selected of')+' '+slots.length}
           onKeyDown={e=>{
             if(e.key!==' '&&e.key!=='Enter')return;
             e.preventDefault();
             onSelect(slots,e.shiftKey?'add':e.altKey?'subtract':e.metaKey||e.ctrlKey?'toggle':'replace');
-          }} x={x+gap} y={y} width={w-gap*2} height={h} fill={barColor}>
-          <title>{degree} {t('neighbors')} · {count} {t('selected of')} {slots.length}</title>
+          }} x={x} y={y} width={w} height={h} fill={fill} opacity={active.size?0.2:1}>
+          <title>{tick(degree)} {t('neighbors')} · {count} {t('selected of')} {slots.length}</title>
         </rect>
-        {count>0&&<rect pointerEvents="none" x={x+gap} y={274-h*count/slots.length}
-          width={w-gap*2} height={h*count/slots.length} fill="#f4651c"/>}
+        {count>0&&<rect pointerEvents="none" x={x} y={274-h*count/slots.length}
+          width={w} height={h*count/slots.length} fill={fill}/>}
         {w>20&&<text x={x+w/2} y={y-6} textAnchor="middle">{count?count+'/':''}{slots.length}</text>}
-        {axes&&i%Math.max(1,Math.ceil((intervals?51:26)/w))===0&&<text x={x+w/2} y={291} textAnchor="middle">{degree}</text>}
+        {axes&&i%Math.max(1,Math.ceil((Number.isInteger(degree)?26:53)/w))===0&&<text x={x+w/2} y={293} textAnchor="middle">{tick(degree)}</text>}
       </g>;
     })}
     {axes&&<text x={282} y={317} textAnchor="middle">{t('Number of neighbors')}</text>}
     {brush.overlay}
-  </svg>;
+  </svg>{stats&&<BinStats summary={summary}/>}</>;
 }
 
 // Geographic geometry is stored in WGS84. Preserve the longitude/latitude

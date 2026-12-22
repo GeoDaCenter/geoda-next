@@ -459,11 +459,11 @@ function viewState(kind,fields,options={},rect){
   if(kind==='regression')view.options=options.classic===true?classicOptions(fields,options):checkedRegression(fields,options);
   if(studies.includes(kind))view.options=studyOptions(kind,fields,options);
   if(kind==='weights22'){
-    const {connectivity='histogram',axes=true,statistics=false,intervals=0,barColor='#287390'}=options;
+    const {connectivity='histogram',axes=true,statistics=false,intervals=0,barColor}=options;
     if(fields.length||!['histogram','map','graph'].includes(connectivity)||typeof axes!=='boolean'||
-      typeof statistics!=='boolean'||typeof barColor!=='string'||!/^#[0-9a-f]{6}$/i.test(barColor)||
-      !Number.isInteger(intervals)||intervals<0||intervals===1||intervals>30)return null;
-    view.options={connectivity,axes,statistics,intervals,barColor};
+      typeof statistics!=='boolean'||barColor!==undefined&&(typeof barColor!=='string'||!/^#[0-9a-f]{6}$/i.test(barColor))||
+      !Number.isInteger(intervals)||intervals<0||intervals>120)return null;
+    view.options={connectivity,axes,statistics,intervals,...(barColor&&{barColor})};
   }
   if(pairKinds.includes(kind))view.options=pairOptions(kind,fields,options);
   if(moranKinds.includes(kind))view.options=moranOptions(kind,fields,options);

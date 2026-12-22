@@ -67,6 +67,28 @@ function RemoveWeights({plan:{name,dependents},cancel,confirm}){
   </dialog>;
 }
 
+function IntervalDialog({intervals,entry,apply,close}){
+  const t=usePlotText(),dialog=useRef(null);
+  const max=Math.min(120,entry.summary.max-entry.summary.min+1);
+  const [value,change]=useState(String(intervals?Math.min(intervals,max):max));
+  useEffect(()=>{dialog.current.showModal();dialog.current.querySelector('input').select()},[]);
+  const valid=Number.isInteger(+value)&&+value>=1&&+value<=max;
+  return <dialog ref={dialog} aria-label={t('Intervals in the Histogram')} onCancel={close}>
+    <form onSubmit={e=>{e.preventDefault();if(valid){apply(+value);close()}}}>
+      <strong>{t('Intervals in the Histogram')}</strong>
+      <label>{t('Intervals')} (1–{max})
+        <input id="connectivity-intervals" type="number" min="1" max={max} required value={value}
+          onChange={e=>change(e.target.value)}/>
+      </label>
+      <div className="wm-row">
+        <button type="button" onClick={()=>{apply(0);close()}}>{t('One per count')}</button>
+        <button type="button" onClick={close}>{t('Close')}</button>
+        <button type="submit" className="wm-primary" disabled={!valid}>{t('OK')}</button>
+      </div>
+    </form>
+  </dialog>;
+}
+
 export function Weights22({view:savedView,record,data,names=[],active,theme,initialFacet,onClose,run,selected,onSelect,onPreview,onCancel,onStatistics}){
   const t=usePlotText();
   const thematic=initialFacet==='connectivity';
@@ -84,7 +106,8 @@ export function Weights22({view:savedView,record,data,names=[],active,theme,init
   const [view,setView]=useState(settings?.connectivity??(thematic?'map':'histogram'));
   const [stats,showStats]=useState(settings?.statistics??false);
   const [axes,showAxes]=useState(settings?.axes??true);
-  const [barColor,setColor]=useState(settings?.barColor??'#287390');
+  const [barColor,setColor]=useState(settings?.barColor);
+  const [choosing,choose]=useState(false);
   const [intervals,setIntervals]=useState(settings?.intervals??0);
   const [target,context]=useState(null);
   const [creating,create]=useState(false);
@@ -236,7 +259,7 @@ export function Weights22({view:savedView,record,data,names=[],active,theme,init
       onClick={()=>setView(v)}>{t('Connectivity '+label)}</button>)}
   </>;
   return <WindowFrame className="wm22" pageLabel={t} data-active={active||''} data-weights={text||''} data-preview={preview}
-    heading={t('Weights Manager')+' · '+data.name} count={selected.length} onClose={onClose} locked={busy||!!warning||!!file||!!removing}
+    heading={t('Weights Manager')+' · '+data.name} count={selected.length} onClose={onClose} locked={busy||choosing||!!warning||!!file||!!removing}
     onContextMenuCapture={()=>context(null)} onKeyDownCapture={e=>{if(e.key==='F10'||e.key==='ContextMenu')context(null)}}
     onClickCapture={e=>{if(e.target.closest('[data-lisa-trigger]'))context(null)}}
     shortcuts={<>
@@ -246,6 +269,7 @@ export function Weights22({view:savedView,record,data,names=[],active,theme,init
     </>}
     actions={<>
       {graph&&<>
+        {view==='histogram'&&<button data-intervals="" onClick={()=>choose(true)}>{t('Choose Intervals')}…</button>}
         <button data-save-connectivity="" onClick={()=>{setSave(graph);requestAnimationFrame(()=>input.current?.parentElement.querySelector('#weights22-count-field')?.focus())}}>{t('Save Connectivity to Table…')}</button>
         <button disabled={!isolates.length} onClick={()=>onSelect(isolates,'replace')}>{t('Select Neighborless Observations')} ({isolates.length})</button>
         <button disabled={!selected.length} onClick={()=>onSelect([],'replace')}>{t('Clear Selection')}</button>
@@ -256,24 +280,21 @@ export function Weights22({view:savedView,record,data,names=[],active,theme,init
       <button disabled={!active||busy||creating} onClick={()=>requestRemoval()}>{t('Remove')}</button>
     </>}
     pages={{
-      'Choose Intervals':result&&view==='histogram'&&<>
-        <label>{t('Intervals')}<select aria-label="Connectivity intervals" value={intervals} onChange={e=>setIntervals(+e.target.value)}>
-          <option value={0}>{t('One per count')}</option>
-          {Array.from({length:29},(_,i)=><option key={i} value={i+2}>{i+2}</option>)}
-        </select></label>
-        <small>{t('Neighbor counts are integers. Each bin contains at least one possible count.')}</small>
-      </>,
       View:result&&<>{connectivity}
         {view==='histogram'&&<>
           <label><input type="checkbox" checked={stats} onChange={e=>showStats(e.target.checked)}/> {t("Display Statistics")}</label>
           <label><input type="checkbox" checked={axes} onChange={e=>showAxes(e.target.checked)}/> {t("Show Axes")}</label>
         </>}
       </>,
-      Color:result&&view==='histogram'&&<label>{t('Bar Color')}<input type="color" value={barColor} onChange={e=>setColor(e.target.value)}/></label>
+      Color:result&&view==='histogram'&&<>
+        <label>{t('Bar Color')}<input type="color" value={barColor||'#287390'} onChange={e=>setColor(e.target.value)}/></label>
+        <button disabled={!barColor} onClick={()=>setColor(undefined)}>{t('Restore category colors')}</button>
+      </>
     }}>
     <style>{style}</style>
     <input ref={input} hidden type="file" accept=".gal,.gwt,.kwt" onChange={e=>{load(e.target.files[0]);e.target.value=''}}/>
     {error&&<div role="alert">{t(error)}</div>}
+    {choosing&&graph&&<IntervalDialog intervals={intervals} entry={graph.entry} apply={setIntervals} close={()=>choose(false)}/>}
     {removing&&<RemoveWeights plan={removing} cancel={()=>remove('')} confirm={()=>{
       remove('');
       requestRemoval(removing);
@@ -386,7 +407,7 @@ export function Weights22({view:savedView,record,data,names=[],active,theme,init
           <Isolates {...{result,onSelect}}/>
           {view==='graph'&&result.entry.kind==='distance'&&<Components120 key={text} {...{result,selected,onSelect}}/>}
           <Connectivity22 key={text+view} {...{view,data,result,selected,onSelect,onPreview,onCancel,stats,show:showStats,axes,barColor,intervals,context}}
-            query={!point?query:null} save={graph=>setSave(graph||true)}/>
+            query={query} canPreview={!point} save={graph=>setSave(graph||true)}/>
           <div className="wm-row">
             <button id="weights22-save" onClick={()=>setSave(!save)}>{t('Save Connectivity to Table…')}</button>
             <small>{selected.length} {t('selected')}</small>
@@ -422,7 +443,13 @@ const style=`
 .wm22 input[type=color]{width:38px}.wm22 input[type=range]{width:90px}
 .wm22 button[aria-pressed=true],.wm22 .wm-primary{color:#fff;border-color:#0f6472;background:#116f79}
 .wm22 .wm-body{display:grid;grid-template-columns:minmax(288px,36%) 1fr;gap:12px;min-height:325px;flex:1}
-.wm22 dialog[aria-label="Remove weights"]{max-width:min(440px,85vw);max-height:70vh;overflow:auto;padding:16px;border:1px solid #9bb8ce;color:inherit;background:white;border-radius:9px;overflow-wrap:anywhere}
+.wm-bin-stats{max-width:100%;overflow:auto;font-size:12px;font-variant-numeric:tabular-nums}
+.wm-bin-stats table{width:100%;white-space:nowrap;border-collapse:collapse;color:inherit;font:inherit}
+.wm-bin-stats th{text-align:left}.wm-bin-stats td{text-align:right;padding:1px 5px}
+.wm-bin-stats tr:nth-child(odd){background:color-mix(in srgb,currentColor 5%,transparent)}
+.wm-bin-stats>div{text-align:center;margin-top:5px}
+.wm22 dialog:has(#connectivity-intervals) form{display:grid;gap:12px}
+.wm22 dialog:has(#connectivity-intervals),.wm22 dialog[aria-label="Remove weights"]{max-width:min(440px,85vw);max-height:70vh;overflow:auto;padding:16px;border:1px solid #9bb8ce;color:inherit;background:white;border-radius:9px;overflow-wrap:anywhere}
 .wm22 .wm-options,.wm22 main{background:white;display:flex;min-width:0;flex-direction:column;gap:11px;padding:13px;border:1px solid #d6e1ea;border-radius:9px;overflow:auto}
 .wm22 main{position:static;height:auto;max-width:none;min-height:260px}
 .wm22 .distance22 .wm-tabs button{flex:1;white-space:normal;line-height:1.2;min-height:36px}

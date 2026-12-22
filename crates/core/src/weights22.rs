@@ -621,6 +621,21 @@ impl Manager {
                 return crate::moran24::serial(ds,&w,&options["params"]);
             }
             "distance" => return crate::distance22::describe(ds, &options["params"]),
+            "connectivity" => {
+                let intervals=options["intervals"].as_u64()
+                    .filter(|&k| k<=crate::connectivity::MAX_INTERVALS as u64)
+                    .ok_or("Invalid connectivity intervals")? as usize;
+                // A second preview need not be installed in the project.
+                let degrees: Vec<usize> = if let Some(v)=options.get("degrees") {
+                    if v.as_array().map(Vec::len)!=Some(ds.keys.len()) {
+                        return Err("Record order changed.".into());
+                    }
+                    serde_json::from_value(v.clone()).map_err(|e|e.to_string())?
+                } else {
+                    self.entry(name)?.matrix.neighbors.iter().map(Vec::len).collect()
+                };
+                return Ok(json!(crate::connectivity::histogram(&degrees,intervals)?));
+            }
             "precision" => return precision108::suggest(ds),
             "export" => {
                 let e = self.entry(name)?;

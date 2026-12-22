@@ -50,7 +50,7 @@ function Difference({pair,selected,onSelect}){
       <small>{t('Queen includes shared corners. Rook requires a shared edge.')}</small>
     </div>
     {counts.length>0&&<div className="wm-row" style={{maxHeight:104,overflowY:'auto'}}>
-      <b>Selected · Rook / Queen</b>
+      <b>{t('Selected')} · Rook / Queen</b>
       {counts.map(([label,slots])=><button type="button" key={label} data-pair108={label} data-count={slots.length}
         onClick={()=>onSelect(slots,'replace')}>{label} · {fmt(slots.length)}</button>)}
     </div>}
@@ -59,14 +59,14 @@ function Difference({pair,selected,onSelect}){
 
 // Compute the second histogram on demand, sharing only the selection.
 // Previewing a second rule must not change the project's active weights.
-export function Histograms108({Chart,query,result,selected,onSelect,onPreview,onCancel,stats,show,axes,barColor,intervals,context}){
+export function Histograms108({Chart,query,canPreview,result,selected,onSelect,onPreview,onCancel,stats,show,axes,barColor,intervals,context}){
   const t=usePlotText();
   const [compare,set]=useState(null);
   const {entry}=result;
   const paired=compare?.base===result;
   const other=paired?compare.other:null;
   const graphs=other?(entry.kind==='rook'?[result,other]:[other,result]):[result];
-  const canCompare=query&&['rook','queen'].includes(entry.kind)&&entry.params.order===1;
+  const canCompare=canPreview&&['rook','queen'].includes(entry.kind)&&entry.params.order===1;
   async function toggle(){
     if(other){set(null);return;}
     set({base:result,busy:true});
@@ -90,7 +90,7 @@ export function Histograms108({Chart,query,result,selected,onSelect,onPreview,on
       {graphs.map(graph=><div key={graph.entry.kind} data-chart108={graph.entry.kind}
         style={{display:'flex',flexDirection:'column',minWidth:0,marginBottom:3,gap:4}}>
         {other&&<b>{label(graph.entry.kind)} · {t(graph===result?'current':'comparison')}</b>}
-        <Chart {...{selected,onSelect,onPreview,onCancel,axes,barColor,intervals,context}} result={graph}/>
+        <Chart {...{query,stats,selected,onSelect,onPreview,onCancel,axes,barColor,intervals,context}} result={graph}/>
         {stats&&<Stats result={graph} onSelect={onSelect}/>}
       </div>)}
     </div>

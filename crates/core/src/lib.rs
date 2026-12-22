@@ -38,6 +38,7 @@ pub mod time20;
 pub mod tiles;
 mod tsne;
 pub mod weights;
+pub mod connectivity;
 pub mod weights22;
 pub mod neighbors32;
 pub mod distance22;
