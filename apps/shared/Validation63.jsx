@@ -5,20 +5,21 @@ import {example63,pair63} from './validity63.mjs';
 const fixed=x=>x.toFixed(4);
 
 export function Matrix63({result,labels,current,choose}){
+  const t=usePlotText();
   const parts=[result.origin,result.target,...result.matrix.additional];
   const [measure,pick]=useState('ari');
   const ari=measure==='ari';
   return <section>
     <div className="top21">
-      <strong>Compare solutions</strong>
+      <strong>{t('Compare solutions')}</strong>
       {['ari','nid'].map(key=><button type="button" key={key} data-index={key} aria-pressed={measure===key}
         onClick={()=>pick(key)}>{key.toUpperCase()}</button>)}
       <span>{ari?'Higher ARI':'Lower NID'} indicates closer agreement.</span>
     </div>
-    <p>Click a value to show the two maps. Columns use the numbers in the first column.</p>
+    <p>{t('Select a value to compare the two solutions.')}</p>
     <div style={{overflowX:'auto'}}>
       <table className="matrix22">
-        <thead><tr><th>Indicator</th><th>K</th><th>BSS / TSS</th><th>Joins / neighbors</th>
+        <thead><tr><th>{t('Indicator')}</th><th>K</th><th>BSS / TSS</th><th>{t('Joins / neighbors')}</th>
           {labels.slice(1).map((name,i)=><th key={name} title={name}>{i+2}</th>)}</tr></thead>
         <tbody>{labels.map((name,i)=><tr key={name}>
           <th>{i+1} · {name}</th><td>{parts[i].ids.length}</td>

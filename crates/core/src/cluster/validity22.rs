@@ -40,6 +40,7 @@ impl Default for Options {
 
 struct Partition {
     ids: Vec<i64>,
+    names: Option<Vec<String>>,
     labels: Vec<usize>,
     sizes: Vec<usize>,
 }
@@ -84,7 +85,61 @@ fn classify(
             g
         })
         .collect();
-    Ok(Partition { ids, labels, sizes })
+    Ok(Partition {
+        ids,
+        labels,
+        sizes,
+        names: None,
+    })
+}
+
+// Validation also accepts categorical text (e.g. Ceará's micro_name).
+// Keep match-map IDs numeric and give these groups stable one-based codes.
+fn validation_partition(
+    ds: &Dataset,
+    x: &[String],
+    source: &str,
+    o: &Options,
+    active: Option<&Weights>,
+) -> Result<Partition, String> {
+    if let Some(field) = source.strip_prefix("field:") {
+        if ds.numeric_buffer(field).is_none() {
+            let col = ds
+                .columns
+                .iter()
+                .position(|v| v == field)
+                .ok_or("Choose a cluster field.")?;
+            let mut raw = Vec::with_capacity(ds.keys.len());
+            for row in 0..ds.keys.len() {
+                match ds.cell(row, col) {
+                    Value::String(s) if !s.trim().is_empty() && s.len() <= 1024 => raw.push(s),
+                    _ => return Err("Choose complete text or integer categories.".into()),
+                }
+            }
+            let mut names = raw.clone();
+            names.sort();
+            names.dedup();
+            if !(2..=64).contains(&names.len()) {
+                return Err("Each indicator must have 2–64 distinct values.".into());
+            }
+            let mut sizes = vec![0; names.len()];
+            let labels = raw
+                .iter()
+                .map(|s| {
+                    let i = names.binary_search(s).unwrap();
+                    sizes[i] += 1;
+                    i
+                })
+                .collect();
+            return Ok(Partition {
+                ids: (1..=names.len() as i64).collect(),
+                names: Some(names),
+                labels,
+                sizes,
+            });
+        }
+    }
+    classify(ds, x, source, o, active)
 }
 
 fn balance(sizes: &[usize]) -> Value {
@@ -185,7 +240,7 @@ fn area_perimeter(ring: &[Point]) -> (f64, f64) {
     }
     (a.abs() / 2., p)
 }
-fn compactness(ds: &Dataset, slots: &[usize], epsg: u32) -> Result<f64, String> {
+fn compactness(ds: &Dataset, slots: &[usize], epsg: u32) -> Result<(f64, f64, f64), String> {
     let (mut area, mut perimeter) = (0., 0.);
     let mut points = vec![];
     for &i in slots {
@@ -214,11 +269,12 @@ fn compactness(ds: &Dataset, slots: &[usize], epsg: u32) -> Result<f64, String> 
         }
         (area, perimeter) = area_perimeter(&hull(points));
     }
-    Ok(if perimeter > 0. {
+    let ipq = if perimeter > 0. {
         4. * std::f64::consts::PI * area / perimeter.powi(2)
     } else {
         0.
-    })
+    };
+    Ok((area, perimeter, ipq))
 }
 
 fn validate(
@@ -265,7 +321,10 @@ fn validate(
             }
             row["diameter"] = json!(d);
             row["stepsPerObservation"] = json!(d as f64 / p.sizes[g] as f64);
-            row["ipq"] = json!(compactness(ds, &subsets[0], epsg)?);
+            let (area, perimeter, ipq) = compactness(ds, &subsets[0], epsg)?;
+            row["area"] = json!(area);
+            row["perimeter"] = json!(perimeter);
+            row["ipq"] = json!(ipq);
         } else if subsets.len() > 1 {
             row["fragmentation"] = balance(&subsets.iter().map(Vec::len).collect::<Vec<_>>());
         }
@@ -275,7 +334,7 @@ fn validate(
         detail.push(row);
     }
     Ok(
-        json!({"ids":p.ids,"values":p.labels.iter().map(|&v|v+1).collect::<Vec<_>>(),"sizes":p.sizes,
+        json!({"ids":p.names.as_ref().map_or_else(||json!(p.ids),|v|json!(v)),"values":p.labels.iter().map(|&v|v+1).collect::<Vec<_>>(),"sizes":p.sizes,
         "fit":fit,"connected":all,"balance":balance(&p.sizes),"detail":detail,"neighbors":total,"joins":same,"ratio":same as f64/total.max(1) as f64}),
     )
 }
@@ -348,11 +407,17 @@ pub(crate) fn matching(
     }
     let a = classify(ds, x, &o.origin, &o, active)?;
     let b = classify(ds, x, &o.target, &o, active)?;
-    if ids.iter().enumerate().any(|(i, id)| !a.ids.contains(id) || ids[..i].contains(id)) {
+    if ids
+        .iter()
+        .enumerate()
+        .any(|(i, id)| !a.ids.contains(id) || ids[..i].contains(id))
+    {
         return Err("Choose distinct category IDs from the origin indicator.".into());
     }
-    let part = |p: &Partition| json!({"ids":p.ids,"sizes":p.sizes,
-        "values":p.labels.iter().map(|i|i+1).collect::<Vec<_>>()});
+    let part = |p: &Partition| {
+        json!({"ids":p.ids,"sizes":p.sizes,
+        "values":p.labels.iter().map(|i|i+1).collect::<Vec<_>>()})
+    };
     Ok(json!({"origin":part(&a),"target":part(&b),"comparison":compare(&a,&b)}))
 }
 
@@ -369,7 +434,10 @@ pub(crate) fn run(
     if !matches!(o.epsg,3857|32601..=32660|32701..=32760) {
         return Err("Select a projected CRS for compactness.".into());
     }
-    if x.is_empty() && (!o.origin.starts_with("field:") || !o.target.starts_with("field:")) {
+    if x.is_empty()
+        && (!o.origin.starts_with("field:")
+            || !o.target.is_empty() && !o.target.starts_with("field:"))
+    {
         return Err("Select attributes to compute new cluster solutions.".into());
     }
     if o.additional.len() > 6
@@ -379,7 +447,7 @@ pub(crate) fn run(
                 || o.additional[..i].contains(key)
                 || (x.is_empty() && !key.starts_with("field:"))
         })
-        || (!o.additional.is_empty() && o.origin == o.target)
+        || (!o.additional.is_empty() && (o.target.is_empty() || o.origin == o.target))
     {
         return Err(
             "Compare up to eight distinct indicators. Choose attributes to compute new solutions."
@@ -392,9 +460,12 @@ pub(crate) fn run(
         transform(ds, x, &Transform::Zscore)?
     };
     let adj = adjacency(ds, &o.weights, active)?;
-    let a = classify(ds, x, &o.origin, &o, active)?;
-    let b = classify(ds, x, &o.target, &o, active)?;
+    let a = validation_partition(ds, x, &o.origin, &o, active)?;
     let origin = validate(ds, x, &rows, &a, &adj, o.epsg, o.inspect_connectivity)?;
+    if o.target.is_empty() {
+        return Ok(json!({"origin":origin}));
+    }
+    let b = validation_partition(ds, x, &o.target, &o, active)?;
     let target = validate(ds, x, &rows, &b, &adj, o.epsg, o.inspect_connectivity)?;
     let mut result = json!({"origin":origin,"target":target,"comparison":compare(&a,&b)});
     if !o.additional.is_empty() {
@@ -402,7 +473,7 @@ pub(crate) fn run(
         let mut extra = vec![];
         let mut comparisons = vec![];
         for source in &o.additional {
-            let p = classify(ds, x, source, &o, active)?;
+            let p = validation_partition(ds, x, source, &o, active)?;
             extra.push(validate(
                 ds,
                 x,

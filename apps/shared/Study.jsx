@@ -143,7 +143,7 @@ function StatisticalStudy({ mapReady, record, kind, state, query, send, onClose,
       ) : kind==='match22' ? (
         <ClusterMatch {...props} epoch={epoch} initialFit={state.lisaResult?.fit}/>
       ) : kind==='validity22' ? (
-        <Validity22 {...props}/>
+        <Validity22 {...props} epoch={epoch} initialFit={state.lisaResult?.fit}/>
       ) : ['schc','skater','redcap'].includes(kind) ? (
         <Regional21 {...props} epoch={epoch} initialFit={state.lisaResult?.fit}/>
       ) : spatial || kind==='scmeans' || kind==='makespatial' ? (

@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、选中键、视角、导出和重开|见第 16 项，渲染参数按新后端表示|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测 4 个轴、分类、刷选、导出和重开|见第 17 项，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、导出和重开|第 18 项，仍有网格上限和显示差异|
-|19|Clusters|操作，已核至 Make Spatial|既有分区修复、原始单位质心和单图分步检查|下一项 Validation|
+|19|Clusters|操作，19 项均已走查|Validation 单列报告和可选的多分区比较已接通|各项差异见 19.1–19.19，下一项 Moran Scatter Plot|
 |20|Moran Scatter Plot|实看，Space 下的 Moran 系列|从菜单选 Univariate Moran’s I|双变量、差分、EB 及无权重状态待核|
 |21|Spatial Correlogram|源码，相关图菜单|从菜单选 Distance Scatter Plot|Spatial Correlogram 本身的距离分组待核|
 |22|Cluster Maps|实看，局部空间统计入口|从菜单选 Univariate Local Moran’s I|结果图类型、显著性、置换、保存及右键项待核|
@@ -364,6 +364,13 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - Desktop/Web 只列完整的 2–64 类整数指标，默认输出 SC，可在移动前、移动后和最终图之间切换。右键图形选择、背景、图片导出对准可见图。共享 Rust 同时保留原始单位质心和变换后平方和。MCP/WebMCP 的 makespatial 用 indicator 指定已有字段，sourceClusters 切换原始分区，traceRepair 记录步骤，cluster_save 显式写表。
 - visit185 真实 Electron/Metal 中文、Chromium/Wasm 英文通过。从 K-Means 写入 CLkm 再修复，86 步、114 条变更、12 个连通簇，SC 写回 184 行。总平方和 1098，组内 784.811551，BSS/TSS 0.285235。按 GDP 质心对应，12 类的样本量、GDP 质心和组内平方和均符合教材精度，输入表末两类编号与书中相反。保留输入顺序，不强制改号。
 - 差异：结果内嵌、保存须明确点击。非连续输入 ID 在统计表中保留对照，输出依旧用连续编号。右键系统剪贴板本轮未读回。
+
+### 19.19　Validation · 阶段 186
+
+- 实际在旧版 Oaxaca 选 Region（整数）、Queen、OK，打开 Cluster Map: Region。右键核对 Save Categories、Connectivity、Selection Shape、Background Color、Save Selection、Copy Image、Save Image As。参照[内部验证](https://lanselin.github.io/introbook_vol2/internal-validity.html)的 Ward 与 AZP-Initial 表。
+- 单列可直接验证，支持整数和文本分区，追加比较可选。共享 Rust 返回子簇、熵、Simpson、邻接比、投影面积和周长、IPQ、直径与路径。Desktop/Web 单图切换、表格联动、中文主报告。MCP/WebMCP 用 validity22、originIndicator=field:列名、fields=[]。targetIndicator、additional 可扩展到八组，mapIndex 指定当前分区。保存的是从 1 开始的类别码，summary.ids 保留原标签。
+- visit186 真实 Electron/Metal 和 Chromium/Wasm 通过。Ceará micro_name 和 micro_code 均为 22 类、594/1000。Ward 首簇 9 个分量，64/158；总计 212/1000，熵 2.3389、Simpson 0.1065。Ward–K Means ARI 0.351953，SCHC–REDCAP 0.910418。工具核对选中分区的直径、面积周长和 IPQ 一致性，写回 184 行。validation-recipe186 检查文本字段恢复、重命名、删除依赖和无效组合。
+- 差异：Ceará 示例仍预选 Ward/K Means，可在比较分区选无。附加的比率和信息分解面板还有英文说明。文本类别是 Next 扩展。地图内嵌，右键连接性以配置中的路径检查提供，本轮未做剪贴板或独立 Save Selection 验证。最后补译、可选拟合度开关只做了构建检查。
 
 ## 复核依据
 

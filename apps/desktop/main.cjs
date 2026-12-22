@@ -134,7 +134,7 @@ ipcMain.handle('classification-export',(event,options)=>{
 });
 ipcMain.handle('plot-export',(event,options)=>{
   const view=studies.views.get(event.sender.id);
-  if(!['HISTOGRAM','box','SCATTER','matrix','bubble','3d','pcp','conditional','mds','tsne','kmeans','kmedians','ward','pam','spectral','dbscan30','hdbscan30','scmeans','makespatial','schc','skater','redcap','azp','maxp','match22'].includes(view?.kind)||options?.extension!=='png')
+  if(!['HISTOGRAM','box','SCATTER','matrix','bubble','3d','pcp','conditional','mds','tsne','kmeans','kmedians','ward','pam','spectral','dbscan30','hdbscan30','scmeans','makespatial','schc','skater','redcap','azp','maxp','match22','validity22'].includes(view?.kind)||options?.extension!=='png')
     throw Error('Save a PNG from a plot window.');
   return saveExport(event,options,true,view);
 });

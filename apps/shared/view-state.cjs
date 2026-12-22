@@ -91,11 +91,11 @@ function analysisOptions(kind,fields,o){
 const {indicatorFields,mapIndicator}=require('./indicatorViews.cjs');
 const relatedFields=['initialField','upperField','indicator','boundField','colorField','group','coreField','reference','secondReference','horizontalField','verticalField','compareField','compareSecond'];
 function viewFields(v){
-  return [...new Set([...v.fields,...(v.kind==='match22'?indicatorFields(v.options):[]),...relatedFields.map(k=>v.options?.[k])].filter(Boolean))];
+  return [...new Set([...v.fields,...(['validity22','match22'].includes(v.kind)?indicatorFields(v.options):[]),...relatedFields.map(k=>v.options?.[k])].filter(Boolean))];
 }
 function autoRestore(view,data){
   return !!view&&regionAuto(view,data.keys.length)&&automaticPartition(view,data.keys.length)&&(!studies.includes(view.kind)||autoAnalysis(view.kind,view.options,data.keys.length))&&data.keys.length<=1000&&view.fields.length<=32&&
-    viewFields(view).every(f=>Object.hasOwn(data.columns,f));
+    viewFields(view).every(f=>Object.hasOwn(data.columns,f)||view.kind==='validity22'&&data.fields?.includes(f)&&!view.fields.includes(f));
 }
 // Conditional fields follow the original dialog: active cell variables,
 // then X and (for scatter only) Y. Disabled conditions never block edits.
@@ -472,7 +472,8 @@ function editViews(views,edit,project){
   const mapped=f=>f===rename[0]?rename[1]:f;
   return views.map(v=>{
     const options={...v.options};
-    if(v.kind==='match22')for(const key of ['originIndicator','targetIndicator'])options[key]=mapIndicator(options[key],mapped);
+    if(v.kind==='validity22')options.additional=options.additional.map(v=>mapIndicator(v,mapped));
+    if(['validity22','match22'].includes(v.kind))for(const key of ['originIndicator','targetIndicator'])options[key]=mapIndicator(options[key],mapped);
     for(const key of relatedFields)if(options[key])options[key]=mapped(options[key]);
     return {...v,fields:v.fields.map(mapped),options};
   });

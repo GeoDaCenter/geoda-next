@@ -1,11 +1,14 @@
 import React,{useState} from 'react';
+import {usePlotText} from './locale.jsx';
 import {Regions} from './Advanced.jsx';
 import {pooled131,rateColumns131} from './pooled131.mjs';
 
 const mode=e=>e.shiftKey?'add':e.ctrlKey||e.metaKey?'toggle':'replace';
 const fmt=v=>v.toFixed(5);
 
-export function Pooled131({data,origin,target,titles,selected,onSelect,onPreview,onCancel,run}){
+export function Pooled131({onDisplay,data,origin,target,titles,selected,onSelect,onPreview,onCancel,run}){
+  const t=usePlotText(),[index,choose]=useState('raw'),[open,toggle]=useState(false);
+  React.useEffect(()=>{onDisplay?.(!!model&&open)},[open,model]);
   const cols=Object.keys(data.columns);
   const sample=cols.includes('zik_1q')&&cols.includes('pop_zikv');
   const [x,event]=useState(sample?'zik_1q':cols[0]);
@@ -32,7 +35,7 @@ export function Pooled131({data,origin,target,titles,selected,onSelect,onPreview
   function chart(name,m){
     const row=model[m],largest=row.groups[0];
     const pointColors=row.values.map(rate=>rate>model.overall.rate?'#6b3697':'#b1e1de');
-    return <section key={m} data-summary131={m} data-number={row.groups.length}>
+    return <section key={m} hidden={index!==m} data-summary131={m} data-number={row.groups.length}>
       <h3>{name}</h3>
       <Regions {...{data,onPreview,onCancel,onSelect,mode,pointColors}} selected={new Set(selected)} values={row.values}/>
       <p>Maximum {fmt(largest.rate)}<br/>{largest.events} / {largest.base}</p>
@@ -42,8 +45,8 @@ export function Pooled131({data,origin,target,titles,selected,onSelect,onPreview
         onClick={()=>onSelect(row.small,'replace')}>Small base · {row.flagged} of {row.groups.length}</button>
     </section>;
   }
-  return <details data-pooled131="">
-    <summary>Compare rates across regional boundaries</summary>
+  return <details onToggle={e=>toggle(e.currentTarget.open)} data-pooled131="">
+    <summary>{t('Compare rates across regional boundaries')}</summary>
     <p>Pool counts before dividing. The minimum flags small denominators in the existing solutions.
       It does not exclude observations or change the partitions.</p>
     <div className="top21">
@@ -56,8 +59,10 @@ export function Pooled131({data,origin,target,titles,selected,onSelect,onPreview
     {model&&<>
       <p>Overall rate · {model.overall.events} / {model.overall.base} × {scale} = <strong data-overall131="">{fmt(model.overall.rate)}</strong>.
         Purple marks rates above this value. Teal marks rates at or below it.</p>
-      <div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(160px,1fr))',gap:5,overflowX:'auto'}}>
-        {chart('Original units','raw')}{chart(titles[0],'a')}{chart(titles[1],'b')}
+      <div className="top21">{['raw','a','b'].map((m,i)=><button key={m} aria-pressed={index===m}
+        onClick={()=>choose(m)}>{i?titles[i-1]:t('Original units')}</button>)}</div>
+      <div>
+        {chart(t('Original units'),'raw')}{chart(titles[0],'a')}{chart(titles[1],'b')}
       </div>
       <button type="button" data-switch131={model.changed.length} disabled={!model.changed.length}
         onClick={()=>onSelect(model.changed,'replace')}>Select rows that cross the overall rate between partitions · {model.changed.length}</button>

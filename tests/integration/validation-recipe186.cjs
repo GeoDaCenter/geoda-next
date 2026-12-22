@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict');
+const {viewState,autoRestore,editViews,viewFields}=require('../../apps/shared/view-state.cjs');
+const view=options=>viewState('validity22',[],{originIndicator:'field:Region',targetIndicator:'',...options});
+const single=view({});
+assert(autoRestore(single,{keys:[1,2,3],columns:{},fields:['Region']}));
+assert(!autoRestore(single,{keys:[1,2,3],columns:{},fields:[]}));
+for(const bad of [{mapIndex:1},{targetIndicator:'field:Region'},{additional:['field:X']},{epsg:4326},{originIndicator:'ward'}])assert.equal(view(bad),null);
+const paired=view({targetIndicator:'field:D',additional:['field:X'],mapIndex:2});
+const [after]=editViews([paired],{variable:{action:'set',field:'X',name:'Y',format:{kind:'integer'}}});
+assert.deepEqual(viewFields(after),['Region','D','Y']);
+assert.throws(()=>editViews([after],{variable:{action:'drop',field:'Y'}}));
+console.log('PASS validation recipe constraints, text fields and renaming');
