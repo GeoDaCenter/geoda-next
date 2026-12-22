@@ -22,14 +22,21 @@ async function embedding32(step){
     await tick();
   }
   if(step==='create'){
+    await wait(()=>q('[data-study-example]'),'textbook fields');
+    q('[data-study-example]').click();
+    await wait(()=>q('[data-variable]'),'selected fields');
     await select('[data-mds-method]','smacof');
     await select('[data-mds-distance]','euclidean');
     await select('[data-mds-match]','dimensions');
     q('.atool form button[type=submit]').click();
+    await wait(()=>q('[data-mds-close]'),'coordinate prompt');
+    q('[data-mds-close]').click();
     await wait(()=>q('[data-scatter]')&&q('[data-match-count="2"]'),'SMACOF local match');
     const matrices=[];
     for(const [graph,name,links,islands] of [['knn','MDS K6',1566,0],['intersection','MDS K6 intersection',109,173]]){
       q('[data-scatter]').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2}));
+      await wait(()=>q('[data-embedding-menu]'),'MDS menu');
+      q('[data-embedding-menu]').click();
       await wait(()=>q('[data-embedding-modal]')?.open,'context action');
       await select('[data-embedding-graph]',graph);
       if(q('[data-embedding-name]').value!==name)throw Error('Weights name');

@@ -6,7 +6,7 @@ export function pairInspector(data,fields,transform,result){
   const stats=summarizeInput(data.columns,fields);
   const {norms,total,target}=result.mds.history;
   const n=data.keys.length;
-  const value=(field,j,row)=>(data.columns[field][row]-stats[j].mean)/(transform==='z'?stats[j].sd:1);
+  const value=(field,j,row)=>(data.columns[field][row]-stats[j].mean)/(result.mds.scales?.[j]??(transform==='z'?stats[j].sd:1));
   return (i,k)=>{
     if(![i,k].every(r=>Number.isInteger(r)&&r>=0&&r<n)) return null;
     let gram=0,squared=0,l1=0;

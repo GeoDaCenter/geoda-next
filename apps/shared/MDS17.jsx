@@ -1,48 +1,60 @@
 import React, {useMemo,useState} from 'react';
+import {ScoreDialog} from './ScoreDialog.jsx';
+import {transformLabels} from './pca35.mjs';
+import {usePlotText} from './locale.jsx';
 import {InspectFit} from './InspectFit66.jsx';
 import {neighborsOf} from './mds36.mjs';
 
 export {mdsDefaults} from './analysisViews.cjs';
 
-export function MdsSettings({options,onOptions,fields,columns}){
+export function MdsSettings({options,onOptions,fields,columns,categoryName,setCategory,intFields}){
+  const t=usePlotText();
   const modify=patch=>onOptions({...options,...patch});
-  const metric=options.algorithm==='classic';
+  const classic=options.algorithm==='classic';
   return <>
-    <label style={{marginTop:12}}>Method
-      <select data-mds-method="" value={options.algorithm} onChange={e=>modify({algorithm:e.target.value,power:false,distance:'euclidean'})}>
-        <option value="classic">classic metric</option><option value="smacof">smacof</option>
+    <label>{t('Method')}
+      <select data-mds-method="" value={options.algorithm}
+        onChange={e=>modify({algorithm:e.target.value,power:false,distance:'euclidean'})}>
+        <option value="classic">{t('classic metric')}</option><option value="smacof">SMACOF</option>
       </select>
     </label>
-    <label>Distance Function
-      <select data-mds-distance="" value={options.distance} disabled={metric}
-        onChange={e=>modify({distance:e.target.value})}>
-        <option value="euclidean">Euclidean</option><option value="manhattan">Manhattan block</option>
+    <label><input style={{width:15,minHeight:15,verticalAlign:'middle'}} type="checkbox"
+      data-mds-power="" checked={options.power} disabled={!classic} onChange={e=>modify({power:e.target.checked})}/> {t('Use Power Iteration')}</label>
+    <label>{t('Maximum # of Iterations')}
+      <input data-mds-iterations="" type="number" min={1} max={10000} disabled={classic&&!options.power} required
+        value={options.iterations} onChange={e=>modify({iterations:e.target.value})}/>
+    </label>
+    <label>{t('Convergence Criterion')}
+      <input data-mds-epsilon="" type="number" step="any" min={Number.MIN_VALUE} disabled={classic} required
+        value={options.epsilon} onChange={e=>modify({epsilon:e.target.value})}/>
+    </label>
+    <label>{t('Distance Function')}
+      <select data-mds-distance="" value={options.distance} disabled={classic} onChange={e=>modify({distance:e.target.value})}>
+        <option value="euclidean">{t('Euclidean')}</option><option value="manhattan">{t('Manhattan')}</option>
       </select>
     </label>
-    <label># of Dimensions
+    <label>{t('Category Variable')}
+      <select data-category-input="" value={categoryName} onChange={e=>setCategory(e.target.value)}>
+        <option value="">{t('None')}</option>
+        {intFields.map(c=><option key={c}>{c}</option>)}
+      </select>
+    </label>
+    <label>{t('Transformation')}
+      <select data-mds-transform="" value={options.transform} onChange={e=>modify({transform:e.target.value})}>
+        {Object.entries(transformLabels).map(([key,name])=><option key={key} value={key}>{t(name)}</option>)}
+      </select>
+    </label>
+    <label>{t('# of Dimensions')}
       <select data-mds-dimensions="" value={options.dimensions} onChange={e=>modify({dimensions:+e.target.value})}>
         <option>2</option><option disabled={fields.length<3}>3</option>
       </select>
     </label>
-    <label>Transformation
-      <select data-mds-transform="" value={options.transform} onChange={e=>modify({transform:e.target.value})}>
-        <option value="z">Standardize (Z)</option><option value="center">Demean</option>
-      </select>
-    </label>
-    <label><input style={{width:15,minHeight:15,verticalAlign:'middle'}} type="checkbox"
-      data-mds-power="" checked={options.power} disabled={!metric} onChange={e=>modify({power:e.target.checked})}/> Power Iteration</label>
-    <label>Maximum # of iterations
-      <input data-mds-iterations="" type="number" min={1} max={10000} disabled={metric && !options.power} required
-        value={options.iterations} onChange={e=>modify({iterations:e.target.value})}/>
-    </label>
-    <label>Convergence Criterion
-      <input data-mds-epsilon="" type="number" step="any" min={0} disabled={metric} required
-        value={options.epsilon} onChange={e=>modify({epsilon:e.target.value})}/>
-    </label>
-    <label><input type="checkbox" style={{width:15,minHeight:15,verticalAlign:'middle'}}
-      data-fit66="" checked={!!options.inspectFit} onChange={e=>modify({inspectFit:e.target.checked})}/> Inspect fit and iterations</label>
-    <NeighborSettings {...{columns,options,modify}} label="MDS"/>
-    <p>{metric?'Principal coordinates for Euclidean distances.':'GeoDa distance conventions. Up to 512 rows and 200 million pair updates.'}</p>
+    <details><summary>{t('Diagnostics')}</summary>
+      <label><input type="checkbox" style={{width:15,minHeight:15,verticalAlign:'middle'}}
+        data-fit66="" checked={!!options.inspectFit} onChange={e=>modify({inspectFit:e.target.checked})}/> {t('Inspect fit and iterations')}</label>
+      <NeighborSettings {...{columns,options,modify}} label="MDS"/>
+    </details>
+    {!classic&&<p>{t('SMACOF supports up to 512 rows and 200 million pair updates.')}</p>}
   </>
 }
 
@@ -138,8 +150,14 @@ function InspectNeighborhood({result,data,coords,onSelect,selected}){
   </section>
 }
 
-export function MdsResults({result,fields,transform,coords,selected,run,data,category,setCategory,axes,chooseAxes,onSelect,showMap,angles,setAngles}) {
-  const [names,setNames]=useState(null);
+export function MdsResults({prompt=false,result,fields,transform,coords,selected,run,data,category,setCategory,axes,chooseAxes,onSelect,showMap,angles,setAngles}) {
+  const t=usePlotText();
+  const initialNames=()=>Array.from({length:result.mds?.dimensions??2},(_,i)=>'V'+(i+1));
+  const [names,setNames]=useState(()=>prompt?initialNames():null);
+  const [omit,setOmit]=useState([]);
+  const chosen=(names??[]).filter((_,i)=>!omit.includes(i)).map(x=>x.trim().toLowerCase());
+  const valid=chosen.length>0&&chosen.every(Boolean)&&new Set(chosen).size===chosen.length;
+  const close=()=>{setNames(null);fail('')};
   const [busy,wait]=useState(false),[error,fail]=useState('');
   const [inspect,showInspector]=useState(false);
   const [mirror,setMirror]=useState(false);
@@ -150,7 +168,7 @@ export function MdsResults({result,fields,transform,coords,selected,run,data,cat
     wait(true); fail('');
     try {
       const fields=names.map((name,i)=>({field:name.trim(),
-        values:i<2?points.map(pair=>i===0&&mirror?-pair[i]:pair[i]):mds.third}));
+        values:i<2?points.map(pair=>i===0&&mirror?-pair[i]:pair[i]):mds.third})).filter((_,i)=>!omit.includes(i));
       await run({model:'save_mds',keys:data.keys,fields});
       setNames(null);
     } catch(e){fail(e.message)}
@@ -162,17 +180,17 @@ export function MdsResults({result,fields,transform,coords,selected,run,data,cat
     {result.mds && !mds.diagnostic && <p>Exact fit diagnostics require at most one million pairs.</p>}
     {result.mds && !mds.converged && <p>Iteration limit reached. Increase the maximum to check convergence.</p>}
     <div className="abar">
-      {mds.third && <label>Dimension pair
+      {mds.third && <label>{t('Dimension pair')}
         <select value={axes.join(',')} onChange={e=>{chooseAxes(e.target.value.split(',').map(Number));setAngles([0,0]);}}>
           <option value="0,1">V1 × V2</option><option value="0,2">V1 × V3</option><option value="1,2">V2 × V3</option>
         </select></label>}
-      <label>Category Variable
+      <label>{t('Category Variable')}
         <select data-mds-category="" value={category?.name||''} onChange={e=>setCategory(e.target.value)}>
-          <option value="">None</option>
+          <option value="">{t('None')}</option>
           {intFields.map(c=><option key={c}>{c}</option>)}
         </select>
       </label>
-      <button data-mds-save="" disabled={!!names} onClick={()=>{setMirror(false);setNames(Array.from({length:mds.dimensions},(_,i)=>'V'+(i+1)))}}>Save Results</button>
+      <button data-mds-save="" disabled={!!names} onClick={()=>{setOmit([]);setMirror(false);setNames(initialNames())}}>{t('Save Results')}</button>
     </div>
     {mds.third && <div className="abar">
       {['Rotate horizontally','Rotate vertically'].map((label,i)=><label key={i}>
@@ -180,10 +198,10 @@ export function MdsResults({result,fields,transform,coords,selected,run,data,cat
         <input type="range" data-mds-rotation={i} min={-180} max={180} value={angles[i]}
           onChange={e=>{chooseAxes([0,1]);setAngles(angles.map((v,j)=>i===j?+e.target.value:v))}}/>
       </label>)}
-      <button onClick={()=>setAngles([0,0])}>Reset Rotation</button>
+      <button onClick={()=>setAngles([0,0])}>{t('Reset Rotation')}</button>
     </div>}
     {result.mds&&coords&&<details data-near-panel="" onToggle={e=>showInspector(e.currentTarget.open)}>
-      <summary>Inspect neighbors</summary>
+      <summary>{t('Inspect neighbors')}</summary>
       {inspect&&<InspectNeighborhood key={mds.dimensions} {...{result,data,coords,onSelect,selected}}/>}
     </details>}
     {mds.intersection && <NeighborResults fit={mds.intersection} {...{data,run,onSelect,showMap}}/>}
@@ -192,28 +210,31 @@ export function MdsResults({result,fields,transform,coords,selected,run,data,cat
         <i className="akey" style={{'--swatch':color}}/>{label} ({slots.length})
       </button>)}
     </div>}
-    {names && <fieldset disabled={busy}>
-      <strong>Save Results to Table</strong>
+    {names && <ScoreDialog title={result.mds?'MDS':'t-SNE'} busy={busy} close={close}>
+      <strong>{t('Save Results')}: {result.mds?'MDS':'t-SNE'}</strong>
       {result.mds&&<label>
         <input type="checkbox" style={{width:15,minHeight:15}} data-mds-mirror=""
           checked={mirror} onChange={e=>setMirror(e.target.checked)}/>
-        Reverse V1 sign when saving
-        <small>Reflect the first axis to compare orientations. Pairwise distances are preserved.</small>
+        {t('Reverse V1 sign when saving')}
+        <small>{t('Reflect the first axis to compare orientations. Pairwise distances are preserved.')}</small>
       </label>}
-      <div className="alist">
-        {names.map((v,i)=><label key={i}>Dimension {i+1}
-          <input data-mds-field={i} value={v} onChange={e=>setNames(names.map((x,j)=>j===i?e.target.value:x))}/>
-        </label>)}
-      </div>
+      {names.map((v,i)=><div key={i} style={{display:'flex',gap:10,alignItems:'center'}}>
+        <label style={{display:'flex',alignItems:'center',margin:0,gap:5}}>
+          <input data-mds-include={i} type="checkbox" checked={!omit.includes(i)} style={{width:16}}
+            onChange={e=>setOmit(e.target.checked?omit.filter(k=>k!==i):[...omit,i])}/>V{i+1}
+        </label>
+        <input aria-label={'V'+(i+1)+' '+t('Variable Name')} data-mds-field={i} disabled={omit.includes(i)}
+          maxLength={128} value={v} onChange={e=>setNames(names.map((x,j)=>j===i?e.target.value:x))}/>
+      </div>)}
       {error && <p role="alert">{error}</p>}
-      <div className="abar"><button data-mds-apply="" disabled={names.some(x=>!x.trim())} onClick={save}>OK</button>
-        <button onClick={()=>{setNames(null);fail('')}}>Cancel</button></div>
-    </fieldset>}
+      <div className="abar"><button data-mds-apply="" disabled={!valid} onClick={save}>{t('OK')}</button>
+        <button data-mds-close="" onClick={close}>{t('Close')}</button></div>
+    </ScoreDialog>}
   </section>
 }
 
 export function grouped(data,name){
-  if (!name) return null;
+  if (!name||!Object.hasOwn(data.columns,name)) return null;
   const bins=new Map();
   const colors=data.columns[name].map((label,i)=>{
     if (!bins.has(label)) bins.set(label,{label,color:'hsl('+Math.round((bins.size*137.508+182)%360)+' 57% 43%)',slots:[]});

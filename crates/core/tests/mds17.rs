@@ -69,3 +69,32 @@ fn banks_mds_figures_3_3_3_8_3_9() {
         assert!(Spec::parse(spec).unwrap().run(&ds, None).is_err());
     }
 }
+
+#[test]
+fn oaxaca_metric_transforms_and_centering() {
+    let ds = Dataset::from_geojson(include_bytes!("../../../assets/demo/Oaxaca.geojson")).unwrap();
+    let run = |method: &str| {
+        let s = json!({"model":"cluster_tool","method":"mds","x":["ALTID","ppov_10","ppov_20"],
+            "options":{"algorithm":"classic","transform":method}});
+        Spec::parse(s).unwrap().run(&ds, None).unwrap()
+    };
+    let fit = run("z");
+    for (key, expected) in [("stress", 0.055), ("rank", 0.994)] {
+        assert!((fit["metrics"][key].as_f64().unwrap() - expected).abs() < 0.00051);
+    }
+    for (left, right) in [("raw", "center"), ("adjust", "range")] {
+        let a = run(left);
+        let b = run(right);
+        for (p, q) in a["coordinates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .zip(b["coordinates"].as_array().unwrap())
+        {
+            for i in 0..2 {
+                assert!((p[i].as_f64().unwrap() - q[i].as_f64().unwrap()).abs() < 1e-8);
+            }
+        }
+    }
+    assert!(run("mad")["metrics"]["stress"].is_number());
+}

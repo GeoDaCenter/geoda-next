@@ -1,0 +1,109 @@
+import React,{useMemo} from 'react';
+import {usePlotText} from './locale.jsx';
+import {paper,useDark,darkPaper} from './Appearance.jsx';
+import {encodeImage} from './image33.mjs';
+import {plotImage} from './PlotSettings.jsx';
+import {useBrush} from './Brush.jsx';
+import {containsCenter} from './rectangle.mjs';
+
+export function embeddingMenu({t,style,update,openWeights,svg,epoch,fail,title,enabled}){
+  const toggle=(key,label)=><label key={key}><input type="checkbox" data-embedding-toggle={key}
+    checked={style[key]!==false} onChange={e=>update({[key]:e.target.checked})}/>{t(label)}</label>;
+  const precision=(key,label)=><label key={key}>{t(label)}
+    <select value={style[key]??(key==='axisDigits'?2:3)} data-embedding-precision={key}
+      onChange={e=>update({[key]:+e.target.value})}>
+      {Array.from({length:10},(_,i)=><option key={i}>{i}</option>)}</select></label>;
+  async function exportImage(copy){
+    try{
+      const el=svg.current.cloneNode(true);
+      const {width,height}=el.viewBox.baseVal;
+      el.removeAttribute('style');
+      el.setAttribute('width',width*3);
+      el.setAttribute('height',height*3);
+      const png=encodeImage(new XMLSerializer().serializeToString(el),{width:1,height:1},
+        {width:width*3,height:height*3,dpi:144,show:false,x:0,y:0,scale:1},'png');
+      await plotImage(copy,png,epoch,title);
+    }catch(e){fail(e.message)}
+  }
+  return {
+    actions:<button data-embedding-menu="" disabled={!enabled} onClick={()=>openWeights.current?.()}>{t('Create Weights')}…</button>,
+    pages:{
+      'Selection Shape':<>{['rectangle','circle','line'].map(s=><label key={s}>
+        <input type="radio" checked={(style.shape??'rectangle')===s} value={s} data-embedding-shape={s}
+          onChange={()=>update({shape:s})}/>{t(s.charAt(0).toUpperCase()+s.slice(1))}</label>)}</>,
+      View:<>{precision('displayDigits','Set Display Precision')}{precision('axisDigits','Set Display Precision on Axes')}
+        {toggle('fixed','Fixed Aspect Ratio Mode')}{toggle('showStats','Statistics')}{toggle('origin','Axes Through Origin')}</>,
+      Color:<>{[['point','Point Color'],['background','Background Color']].map(([key,label])=>
+        <label key={key}>{t(label)}<input type="color" value={style[key]??svg.current?.dataset[key]??'#ffffff'}
+          onChange={e=>update({[key]:e.target.value})}/></label>)}
+        <button onClick={()=>update({point:undefined,background:undefined})}>{t('Use theme colors')}</button></>,
+      'Save & Export':<>
+        <button disabled={!enabled} onClick={()=>exportImage(true)}>{t('Copy Image To Clipboard')}</button>
+        <button disabled={!enabled} data-save-plot="" onClick={()=>exportImage(false)}>{t('Save Image As')}…</button></>
+    }
+  };
+}
+
+function scale(points,j,start,end){
+  const xs=points.map(p=>p[j]),lo=Math.min(...xs),hi=Math.max(...xs),pad=(hi-lo||1)*.08;
+  const at=v=>start+(v-lo+pad)/(hi-lo+2*pad)*(end-start);
+  return {at,ticks:Array.from({length:6},(_,i)=>lo-pad+i*(hi-lo+2*pad)/5),zero:lo<=0&&hi>=0?at(0):null};
+}
+
+// Keep screen coordinates and hit testing together. All fitted axes and
+// exported weights use the unprojected data, even for a rotated 3D view.
+export function EmbeddingPlot({svg,style,axes,fields,metrics,coords,keys,pointColors,selected,onSelect,onPreview,onCancel}){
+  const t=usePlotText(),night=useDark(),bg=style.background??paper(night);
+  const dark=darkPaper(bg),ink=dark?'#dce8f2':'#17354d',point=style.point??(dark?'#87c6ff':'#2354ce');
+  const labels=axes.map(k=>'V'+(k+1));
+  const right=style.fixed===false?690:480;
+  const {x,y,positions}=useMemo(()=>{
+    const x=scale(coords,0,60,right),y=scale(coords,1,438,18);
+    return {x,y,positions:coords.map(p=>[x.at(p[0]),y.at(p[1])])};
+  },[coords,right]);
+  const shape=style.shape??'rectangle';
+  const brush=useBrush(positions,box=>positions.flatMap((p,i)=>containsCenter(box,p,shape)?[i]:[]),
+    {onSelect,onPreview,onCancel,shape},([x,y],slot)=>{
+      if(slot!=null)return [+slot];
+      let d=25,best=null;
+      positions.forEach(([a,b],i)=>{const r=(a-x)**2+(b-y)**2;if(r<d){best=i;d=r}});
+      return best==null?[]:[best];
+    });
+  const show=style.showStats!==false;
+  const lines=[];
+  if(show){
+    let line='';
+    for(const field of fields){
+      if(line&&line.length+field.length>68){lines.push(line);line=''}
+      line+=(line?', ':'')+field;
+    }
+    if(line)lines.push(line);
+  }
+  const w=right+30,h=show?508+lines.length*14:486,mid=(right+60)/2;
+  const format=v=>v.toFixed(style.axisDigits??2);
+  const metric=v=>Number.isFinite(v)?v.toFixed(style.displayDigits??3):'—';
+  return <svg ref={svg} data-scatter="" data-embedding-plot="" data-point={point} data-background={bg}
+    viewBox={'0 0 '+w+' '+h} {...brush.bind} style={{...brush.bind.style,width:'100%',height:'clamp(335px,calc(100vh - 218px),760px)',maxHeight:'none'}} fill={ink} fontSize={11}
+    fontFamily="system-ui, sans-serif" textAnchor="middle" aria-label={labels.join(' × ')}>
+    <rect width={w} height={h} fill={bg}/>
+    <path d={'M60 18V438H'+right} stroke={ink} fill="none"/>
+    {style.origin!==false&&<g stroke={ink} strokeDasharray="6 5" opacity=".55" data-origin="">
+      {x.zero!==null&&<path d={'M'+x.zero+' 18V438'}/>}
+      {y.zero!==null&&<path d={'M60 '+y.zero+'H'+right}/>}
+    </g>}
+    {x.ticks.map((v,i)=><text key={i} x={x.at(v)} y="455">{format(v)}</text>)}
+    {y.ticks.map((v,i)=><text key={i} transform={'translate(48 '+y.at(v)+') rotate(-90)'}>{format(v)}</text>)}
+    <text x={mid} y="477">{labels[0]}</text><text transform="translate(16 228) rotate(-90)">{labels[1]}</text>
+    {positions.map(([x,y],i)=><circle key={i} data-slot={i} data-coordinate={coords[i].join(',')}
+      cx={x} cy={y} r={selected.has(i)?3.4:coords.length>1500?1.4:2.4}
+      fill={selected.has(i)?'#ff6313':pointColors?.[i]??bg} stroke={pointColors?.[i]??point} strokeWidth={1.2}
+      opacity={selected.size&&!selected.has(i) ? .34 : 1}>
+      <title>{keys[i]} · {coords[i].map(metric).join(', ')}</title></circle>)}
+    {brush.overlay}
+    {show&&<g data-fit-stats="">
+      <text x={mid} y="495">{t('stress value')}　{metric(metrics.stress)}　{t('rank correlation')}　{metric(metrics.rank)}
+        {metrics.iterations!=null?'　'+t('Iterations')+' '+metrics.iterations:''}</text>
+      {lines.map((line,i)=><text key={i} x={mid} y={511+14*i}>{line}</text>)}
+    </g>}
+  </svg>;
+}

@@ -193,6 +193,7 @@ Desktop MCP 和 WebMCP 使用相同的工具和字段顺序。每次写入后用
 | `geoda_connectivity` | `{"epoch":"7","intervals":3,"statistics":true}` | 打开当前权重的直方图。传 id 可以更改已有窗口。 |
 | `geoda_view_open` | `{"epoch":"7","kind":"kmeans","fields":["Crm_prs","Crm_prp","Litercy"],"k":4,"seed":17,"starts":8}` | 创建独立结果窗口，返回窗口标识。 |
 | `geoda_cluster_rows` | `{"epoch":"7","id":"7/2","category":1}` | 按当前图例顺序取第一组记录。噪声用 0。 |
+| `geoda_embedding_save` | `{"epoch":"7","id":"7/3","indices":[3,1],"fields":["V3","V1"],"reverse":[1]}` | 从 MDS 保存旋转前的轴，编号从 1 开始。读取当前投影用 geoda_analysis_rows。 |
 | `geoda_pca_save` | `{"epoch":"7","id":"7/3","indices":[3,2],"fields":["THIRD","SECOND"],"reverse":[2]}` | 从已拟合的 PCA 按顺序保存第 3 和第 2 主成分，反转第 2 主成分符号。编号从 1 开始。使用返回的新 epoch 读取表。 |
 | `geoda_analysis_rows` | `{"epoch":"7","id":"7/3","offset":0,"limit":100}` | 返回 PCA、MDS、t-SNE 屏幕坐标轴上的数值，或率图的数值及源行键。 |
 

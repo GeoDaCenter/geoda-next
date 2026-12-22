@@ -35,11 +35,16 @@ async function drive18(step,arg){
       values:(arg.fields||[]).map(f=>Number(selected[0].cells[1+all('[data-column]').findIndex(el=>el.dataset.column===f)].title))};
   }
   if(step==='mds'){
+    await wait(()=>q('[data-study-example]'),'textbook fields');
+    q('[data-study-example]').click();
+    await wait(()=>q('[data-variable]'),'selected fields');
     await wait(()=>q('[data-mds-method]'));
     if(q('[data-mds-method]').value!=='classic')throw Error('Default method');
     const fields=all('[data-variable]').sort((a,b)=>a.dataset.variable-b.dataset.variable).map(el=>el.value);
     if(fields.length!==10)throw Error('Variable count');
     q('.atool form button[type=submit]').click();
+    await wait(()=>q('[data-mds-close]'),'coordinate prompt');
+    q('[data-mds-close]').click();
     await wait(()=>q('[data-mds-save]')&&all('[data-scatter] circle').length===261);
     const pair=q('[data-scatter] [data-slot="0"]').dataset.coordinate.split(',').map(Number);
     await pick('[data-scatter] circle',0);

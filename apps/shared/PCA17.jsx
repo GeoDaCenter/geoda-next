@@ -73,19 +73,7 @@ function ScoreWorksheet({data,fields,result,transform,onSelect}){
   </div>
 }
 
-function PcaSave({children,busy,close}){
-  const ref=React.useRef(null);
-  React.useLayoutEffect(()=>{
-    const el=ref.current;
-    el.showModal();
-    el.querySelector('[data-pca-field]')?.select();
-    return ()=>el.close();
-  },[]);
-  return <dialog ref={ref} aria-label="PCA" data-pca-dialog="" style={{color:'inherit',border:'1px solid #8c9fac',borderRadius:9,width:390,maxWidth:'92%',maxHeight:'85%'}}
-    onCancel={e=>{e.preventDefault();if(!busy)close()}} onContextMenu={e=>e.stopPropagation()}>
-    <fieldset disabled={busy}>{children}</fieldset>
-  </dialog>;
-}
+import {ScoreDialog} from './ScoreDialog.jsx';
 
 export function PcaResults({fields,options,run,fit,reversed,data,result,onSelect}){
   const t=usePlotText();
@@ -147,7 +135,7 @@ export function PcaResults({fields,options,run,fit,reversed,data,result,onSelect
       <button data-pca-save="" disabled={!!names} onClick={()=>{setOmit([]);setOrient(false);setMirror(0);setNames(Array.from({length:count},(_,i)=>pc(i)));fail('')}}>{t('Save')}</button>
       <button type="button" onClick={download}>{t('Save Summary')}</button>
     </div>
-    {names && <PcaSave busy={busy} close={()=>{setNames(null);fail('')}}>
+    {names && <ScoreDialog title="PCA" busy={busy} close={()=>{setNames(null);fail('')}}>
       <strong>{t('Save Results: PCA')}</strong><p>{t('Variable Name')}</p>
       {effective.length>0&&<label>
         <input data-use-signs="" type="checkbox" style={{width:15,minHeight:15,verticalAlign:'middle'}}
@@ -172,7 +160,7 @@ export function PcaResults({fields,options,run,fit,reversed,data,result,onSelect
         <button onClick={()=>{setNames(null);fail('')}}>{t('Close')}</button>
       </div>
       {error && <p role="alert">{error}</p>}
-    </PcaSave>}
+    </ScoreDialog>}
     {data&&<details data-loadings-panel="" onToggle={e=>expand(e.currentTarget.open)}>
       <summary>{t('Compare signed loadings and select high or low scores')}</summary>
       {grid&&<Loadings107 {...{result,fields,count,setCount,signs,setSigns,onSelect}} locked={!!names} standard={options.transform==='z'}/>}

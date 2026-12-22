@@ -27,10 +27,15 @@ async function inspect66(step){
   const pair=()=>JSON.parse(q('[data-pair66]').dataset.pair66);
   const output=()=>Array.from(q('.fit66 .stats66').querySelectorAll('b'),el=>+el.title);
   if(step==='power'){
+    await wait(()=>q('[data-study-example]'),'textbook fields');
+    q('[data-study-example]').click();
+    await wait(()=>q('[data-variable]'),'selected fields');
     await set('[data-mds-method]','classic');
     await click('[data-mds-power]');
     await click('[data-fit66]');
     await click('.atool form button[type=submit]');
+    await wait(()=>q('[data-mds-close]'),'coordinate prompt');
+    q('[data-mds-close]').click();
     await wait(()=>q('[data-trace66]'));
     const one=trace(),axis1=output();
     await set('[data-axis66]',1);
@@ -48,6 +53,8 @@ async function inspect66(step){
   await set('[data-mds-method]','smacof');
   await set('[data-mds-distance]',step);
   await click('.atool form button[type=submit]');
+    await wait(()=>q('[data-mds-close]'),'coordinate prompt');
+    q('[data-mds-close]').click();
   await wait(()=>q('[data-trace66]'));
   await click('[data-read66]');
   const last=trace(),chosen=pair();

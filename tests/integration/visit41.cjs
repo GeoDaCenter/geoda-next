@@ -42,10 +42,13 @@ async function compute41(method,vars){
     q('[data-pca-apply]').click();
     return {vars,solver:'SVD'};
   }
+    await wait(()=>q('[data-study-example]'),'textbook fields');
+    q('[data-study-example]').click();
+    await wait(()=>q('[data-variable]'),'selected fields');
   await set('[data-mds-method]',method==='smacof'?'smacof':'classic');
   if(method==='power')await click('[data-mds-power]');
   await click('.atool form button[type=submit]');
-  await click('[data-mds-save]');
+  await wait(()=>q('[data-mds-field]'),'coordinate prompt');
   for(let i=0;i<2;i++)await set('[data-mds-field="'+i+'"]',vars[i]);
   if(q('[data-mds-mirror]').checked)throw Error('Unexpected default mirror');
   if(method!=='smacof')await click('[data-mds-mirror]');

@@ -68,7 +68,7 @@ export function InspectFit({data,result,fields,transform,onSelect,selected}){
   const pair=inspect(i-1,k-1);
   const id=r=>data.columns.ID?.[r-1]??data.keys[r-1];
   return <details open className="fit66"><style>{style}</style>
-    <summary>Fit diagnostics · {transform==='z'?'Standardized':'Centered'} input</summary>
+    <summary>Fit diagnostics · {transform==='z'?'Standardized':transform} input</summary>
     <Convergence result={result}/>
     <h4>Gram matrix from squared Euclidean distances</h4>
     <div className="pick66">

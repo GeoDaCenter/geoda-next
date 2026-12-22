@@ -38,8 +38,13 @@ async function lens70(step){
     el.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerId:70,button:0,clientX:x,clientY:y,buttons:type==='pointerup'?0:1}));
   }
   if(step==='run'){
+    await wait(()=>q('[data-study-example]'),'textbook fields');
+    q('[data-study-example]').click();
+    await wait(()=>q('[data-variable]'),'selected fields');
     await set('[data-mds-method]','smacof');
     await click('form button[type=submit]');
+    await wait(()=>q('[data-mds-close]'),'coordinate prompt');
+    q('[data-mds-close]').click();
     await click('[data-compare70]');
     await set('[data-field70]','TE_OUT_13');
     await click('[data-run70]');
@@ -59,9 +64,11 @@ async function lens70(step){
   if(step==='plot'){
     const svg=q('[data-scatter]');
     const at=(a,b)=>new DOMPoint(a,b).matrixTransform(svg.getScreenCTM());
-    const a=at(120,85),b=at(245,195);
-    const picked=ids(points().filter(p=>p.cx.baseVal.value>=120&&p.cx.baseVal.value<=245
-      &&p.cy.baseVal.value>=85&&p.cy.baseVal.value<=195));
+    // Preserve the same data-domain rectangle after adding axis margins.
+    const X=x=>60+420*((x-35)/430+.08)/1.16,Y=y=>438-420*((240-y)/215+.08)/1.16;
+    const a=at(X(120),Y(85)),b=at(X(245),Y(195));
+    const picked=ids(points().filter(p=>p.cx.baseVal.value>=X(120)&&p.cx.baseVal.value<=X(245)
+      &&p.cy.baseVal.value>=Y(85)&&p.cy.baseVal.value<=Y(195)));
     if(!picked.length)throw Error('empty box');
     event(svg,'pointerdown',a.x,a.y);event(svg,'pointermove',b.x,b.y);
     await wait(()=>q('[data-scatter] [data-brush=active]'));

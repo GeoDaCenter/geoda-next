@@ -37,10 +37,17 @@ async function exerciseViz36(step){
     if(fields.join()!=='CAPRAT13,Z_13,LIQASS_13,NPL_13,LLP_13,INTR_13,DEPO_13,EQLN_13,SERV_13,EXPE_13')throw Error('PCP '+fields);
     return {fields,selected:2};
   }
+  if(step!=='pair'){
+    await wait(()=>q('[data-study-example]'),'textbook fields');
+    q('[data-study-example]').click();
+    await wait(()=>q('[data-variable]'),'selected fields');
+  }
   if(step==='region'){
     await set('[data-mds-method]','smacof');
     await set('[data-mds-distance]','manhattan');
     q('.atool form button[type=submit]').click();
+    await wait(()=>q('[data-mds-close]'),'coordinate prompt');
+    q('[data-mds-close]').click();
     await set('[data-mds-category]','REGCODE');
     await wait(()=>q('[data-mds-group="4"]'),'Trentino');
     q('[data-mds-group="4"]').click();
@@ -51,6 +58,8 @@ async function exerciseViz36(step){
   if(three){
     await set('[data-mds-dimensions]','3');
     q('.atool form button[type=submit]').click();
+    await wait(()=>q('[data-mds-close]'),'coordinate prompt');
+    q('[data-mds-close]').click();
   }
   await wait(()=>q('[data-near-panel]'),'inspect');
   q('[data-near-panel] summary').click();

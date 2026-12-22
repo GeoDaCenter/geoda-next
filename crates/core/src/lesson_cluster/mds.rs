@@ -520,7 +520,7 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
                 .into(),
         );
     }
-    let (input, _) = pca::prepare(ds, x, options)?;
+    let (input, scales) = pca::metric_input(ds, x, options)?;
     let diagnostic = super::pairs(n) <= 1_000_000;
     let mut before = if diagnostic {
         distances(&input, city)
@@ -550,7 +550,7 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
     } else {
         // For observed Euclidean data the SVD scores are the principal
         // coordinates of -J D² J / 2. No n by n allocation is needed.
-        let mut scores = pca::fit(ds, x, options)?.scores;
+        let mut scores = pca::metric_scores(input.clone())?;
         scores.truncate(k);
         (scores, 0, true)
     };
@@ -579,8 +579,7 @@ pub fn run(ds: &Dataset, x: &[String], options: &Value) -> Result<Value, String>
     }
     let mut result = split_scores(metrics, z[0].clone());
     result["coordinates"] = json!(z[0].iter().zip(&z[1]).collect::<Vec<_>>());
-    result["mds"] =
-        json!({"dimensions":k,"third":z.get(2),"converged":converged,"diagnostic":diagnostic});
+    result["mds"] = json!({"dimensions":k,"scales":scales,"third":z.get(2),"converged":converged,"diagnostic":diagnostic});
     if let Some(h) = history {
         result["mds"]["history"] = diagnostic_history(&input, &z, h, city, smacof)?;
     }

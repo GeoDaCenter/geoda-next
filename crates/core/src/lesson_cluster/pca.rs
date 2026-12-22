@@ -79,13 +79,26 @@ pub(crate) struct Fit {
     divisor: f64,
 }
 
-pub(super) fn prepare(
+// MDS uses distances. Remove translation before the power iteration or SVD
+// even when the requested transform (e.g. Raw) does not center its input.
+pub(super) fn metric_input(
     ds: &Dataset,
     x: &[String],
     options: &Value,
 ) -> Result<(Matrix, Vec<f64>), String> {
-    let input = prepare_columns(ds, x, options, false)?;
-    Ok((input.data, input.variances))
+    let mut input = prepare_columns(ds, x, options, false)?;
+    if matches!(
+        options["transform"].as_str(),
+        Some("raw" | "range" | "adjust")
+    ) {
+        for col in &mut input.data {
+            let mean = col[0] + col.iter().map(|v| v - col[0]).sum::<f64>() / col.len() as f64;
+            for v in col {
+                *v -= mean;
+            }
+        }
+    }
+    Ok((input.data, input.scales))
 }
 
 struct Input {
@@ -111,9 +124,10 @@ fn prepare_columns(
         None => "z",
         Some(v) => v.as_str().unwrap_or(""),
     };
-    if !matches!(transform, "z" | "center")
-        && !(for_pca && matches!(transform, "raw" | "mad" | "range" | "adjust"))
-    {
+    if !matches!(
+        transform,
+        "z" | "center" | "raw" | "mad" | "range" | "adjust"
+    ) {
         return Err("Choose a valid data transformation.".into());
     }
     // Classic Eigen normalizes X'X by the column RMS before diagonalization.
@@ -181,6 +195,35 @@ fn prepare_columns(
     })
 }
 
+pub(super) fn metric_scores(mut data: Matrix) -> Result<Matrix, String> {
+    let basis = jacobi(&mut data, false)?;
+    let df = (data[0].len() - 1) as f64;
+    let pairs = ordered_scores(basis, data, df);
+    if pairs.iter().any(|(v, _, _)| !v.is_finite()) {
+        return Err("Non-finite eigenvalue".into());
+    }
+    Ok(pairs.into_iter().map(|(_, _, scores)| scores).collect())
+}
+
+fn ordered_scores(basis: Matrix, data: Matrix, df: f64) -> Vec<(f64, Vec<f64>, Vec<f64>)> {
+    let mut pairs: Vec<_> = basis
+        .into_iter()
+        .zip(data)
+        .map(|(mut v, mut score)| {
+            // The sign of a component is arbitrary. Choose the first significant
+            // coefficient positive for consistent desktop/Web signs.
+            if v.iter().find(|x| x.abs() > 1e-12).is_some_and(|x| *x < 0.) {
+                for x in v.iter_mut().chain(&mut score) {
+                    *x = -*x;
+                }
+            }
+            (dot(&score, &score) / df, v, score)
+        })
+        .collect();
+    pairs.sort_by(|a, b| b.0.total_cmp(&a.0));
+    pairs
+}
+
 pub(crate) fn fit(ds: &Dataset, x: &[String], options: &Value) -> Result<Fit, String> {
     let n = ds.keys.len();
     let p = x.len();
@@ -216,21 +259,7 @@ pub(crate) fn fit(ds: &Dataset, x: &[String], options: &Value) -> Result<Fit, St
     } else {
         jacobi(&mut data, false)?
     };
-    let mut pairs: Vec<_> = basis
-        .into_iter()
-        .zip(data)
-        .map(|(mut v, mut score)| {
-            // The sign of a component is arbitrary. Choose the first significant
-            // coefficient positive for consistent desktop/Web signs.
-            if v.iter().find(|x| x.abs() > 1e-12).is_some_and(|x| *x < 0.) {
-                for x in v.iter_mut().chain(&mut score) {
-                    *x = -*x;
-                }
-            }
-            (dot(&score, &score) / df, v, score)
-        })
-        .collect();
-    pairs.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let pairs = ordered_scores(basis, data, df);
     let mut result = Fit {
         scores: vec![],
         loadings: vec![],

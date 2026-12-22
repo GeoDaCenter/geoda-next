@@ -36,7 +36,7 @@ function analysisOptions(kind,fields,options){
   const o={...defaults[kind]};
   for(const name of Object.keys(o)){
     const value=Object.hasOwn(options,name)?options[name]:o[name];
-    const check=name==='transform'?(kind==='pca'?one('z','center','raw','mad','adjust','range'):kind==='mds'?one('z','center'):one('raw','zscore','mad','range','adjust','demean')):
+    const check=name==='transform'?(kind==='pca'||kind==='mds'?one('z','center','raw','mad','adjust','range'):one('raw','zscore','mad','range','adjust','demean')):
       enums[name]??(v=>typeof v==='boolean');
     if(!check(value))return null;
     o[name]=value;
@@ -71,6 +71,16 @@ function analysisOptions(kind,fields,options){
     o.axes=axes;
     if(kind==='pca')o.reverse=options.reverse===true;
     if(kind==='mds'){
+      if(o.algorithm==='smacof'&&o.power||o.epsilon<=0)return null;
+      const hex=v=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v);
+      const checks={shape:one('rectangle','circle','line'),background:hex,point:hex,
+        colorField:v=>typeof v==='string'&&v.length<=1024,axisDigits:integer(0,9),displayDigits:integer(0,9),
+        origin:v=>typeof v==='boolean',fixed:v=>typeof v==='boolean',showStats:v=>typeof v==='boolean'};
+      for(const [key,test] of Object.entries(checks)){
+        if(options[key]===undefined)continue;
+        if(!test(options[key]))return null;
+        o[key]=options[key];
+      }
       const angles=options.angles??[0,0];
       if(!Array.isArray(angles)||angles.length!==2||!angles.every(number(-360,360)))return null;
       o.angles=angles;
@@ -92,6 +102,11 @@ function analysisSpec({kind,fields:x,options:o}){
     if(weightsName)return {model:'weights22',options:{action:'transform',name:weightsName,params:{...options,op:kind,x:x[0],y:x[1]}}};
     return {model:'spatial_tool',method:kind,x,options};
   }
+  if(kind==='mds'){
+    const {localFit,inspectFit,...rest}=settings;
+    const values=Object.fromEntries(Object.keys(mdsDefaults).map(k=>[k,rest[k]]));
+    return {model:'cluster_tool',method:kind,x,options:{...values,localFit,inspectFit}};
+  }
   let options=settings;
   if(kind==='tsne')options={...params,trace:true,...settings};
   if(kind==='spectral')options={...params,statistics:true};
@@ -105,6 +120,7 @@ function analysisSpec({kind,fields:x,options:o}){
 }
 function autoAnalysis(kind,options,n){
   if(options.k>n||options.axes?.some(i=>i>=n))return false;
+  if(kind==='mds'&&options.algorithm==='smacof'&&(n>512||n*(n-1)/2*options.iterations>200000000))return false;
   if(kind==='tsne')return options.iterations<=5000;
   if(kind==='pam')return options.iterations<=1000&&(options.samples??1)<=50;
   if(kind==='spectral')return options.starts<=200&&options.iterations<=1000;

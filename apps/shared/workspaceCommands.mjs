@@ -35,7 +35,7 @@ const localArgs=[...Object.keys(lisaDefaults),'compareKind','compareField','comp
 const perKind={
   ...Object.fromEntries(rateKinds.map(k=>[k,['classification','rateScale','classes',...(k==='rate'?[]:['referenceRate']),...(['spatialrate','spatialeb'].includes(k)?['weightsName']:[])]])),
   pca:['solver','standardization','axes','reverse'],
-  mds:['algorithm','distance','dimensions','standardization','power','maxIterations','epsilon','localFit','axes','angles'],
+  mds:['algorithm','distance','dimensions','standardization','power','maxIterations','epsilon','localFit','axes','angles','showStats','shape','point','background','origin','fixed','displayDigits','axisDigits','colorField'],
   pam:['k','seed','transform','distance','initialization','maxIterations','fastSwap','medoidMethod','samples','sampling','keepMedoids'],
   spectral:['k','seed','transform','distance','affinity','neighborCount','sigma','init','starts','maxIterations'],
   tsne:['perplexity','theta','maxIterations','learningRate','momentum','finalMomentum','switch','seed','transform','distance','localFit','legacyVp'],
@@ -144,6 +144,9 @@ export const workspaceTools=[
     {epoch,kind:choice(...rateKinds),fields:list(2,2),rateScale:number(.00000001,1e12),weightsName:string(1024),field:string(64),offset:integer(0,1000),limit:integer(1,100)},['epoch','kind','fields']),
   tool('matrix_cells','Read the fitted scatter matrix in pages. Row is Y, column is X. Value is slope or, when standardized, correlation. Indices start at zero.',
     {epoch,id,offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
+  tool('embedding_save','Write fitted MDS coordinates, before rotation, to new fields in one-based indices order. Optional reverse lists axes to negate.',
+    {epoch,id,indices:list(1,3,integer(1,3)),fields:list(1,3,string(128)),reverse:list(0,3,integer(1,3))},
+    ['epoch','id','indices','fields']),
   tool('pca_save','Save specific PCA scores to new fields. Provide one-based indices and matching field names in the desired order. Optional reverse lists saved indices to negate. Returns a new epoch.',
     {epoch,id,indices:list(1,32,integer(1,32)),fields:list(1,32,string(128)),reverse:list(0,32,integer(1,32))},
     ['epoch','id','indices','fields']),
@@ -248,6 +251,12 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
     const settings={...studyDefaults[kind],...prior?.options};
     const keys={standardization:'transform',rateScale:'scale',maxIterations:'iterations',medoidMethod:'method',neighborCount:'neighbors'};
     for(const [key,value] of Object.entries(patch))settings[keys[key]??key]=value;
+    if(kind==='mds'){
+      if(patch.algorithm==='smacof'&&patch.power===undefined)settings.power=false;
+      if(patch.algorithm==='classic'&&patch.distance===undefined)settings.distance='euclidean';
+      if(patch.dimensions===2&&!patch.axes)Object.assign(settings,{axes:[0,1],angles:[0,0]});
+      if(settings.colorField&&!theme.columns.includes(settings.colorField))throw Error('Choose an existing category field');
+    }
     if(kind==='pam'&&fields)settings.centroid=0;
     if(kind==='tsne'&&3*settings.perplexity>=rows)throw Error('Use perplexity below one third of the rows');
     const view=viewState(kind,names,settings,prior?.rect);
@@ -737,10 +746,12 @@ export async function workspaceCommand(name,args,host){
     const {revision,selectedCount,selectedKeys}=await query({});
     return {epoch,revision,selectedCount,selectedKeys,matched:keys.length};
   }
-  if(name==='geoda_pca_save'){
-    if(prior.kind!=='pca'||!prior.ready)throw Error('Choose a fitted PCA');
+  if(name==='geoda_pca_save'||name==='geoda_embedding_save'){
+    const pca=name==='geoda_pca_save';
+    if((pca?prior.kind!=='pca':prior.kind!=='mds')||!prior.ready)throw Error('Choose a fitted '+(pca?'PCA':'MDS'));
+    const count=pca?prior.fields.length:prior.options.dimensions;
     const {indices,reverse=[]}=args,fields=args.fields.map(s=>s.trim());
-    if(indices.length!==fields.length||indices.some(k=>k>prior.fields.length)||new Set(indices).size!==indices.length||
+    if(indices.length!==fields.length||indices.some(k=>k>count)||new Set(indices).size!==indices.length||
         reverse.some(k=>!indices.includes(k))||new Set(reverse).size!==reverse.length)
       throw Error('Choose distinct component numbers and one field name per component');
     const {columns}=await query({});
@@ -749,9 +760,16 @@ export async function workspaceCommand(name,args,host){
       if(!field||used.has(field.toLowerCase()))throw Error('Choose distinct new field names');
       used.add(field.toLowerCase());
     }
-    if(JSON.stringify(windows().find(w=>w.id===prior.id))!==JSON.stringify(prior))throw Error('PCA settings changed');
+    if(JSON.stringify(windows().find(w=>w.id===prior.id))!==JSON.stringify(prior))throw Error('Analysis settings changed');
     const {solver,transform}=prior.options;
-    const next=await host.edit(epoch,{components:fields,x:prior.fields,options:{solver,transform,componentIndices:indices,reverseComponents:reverse}});
+    let edit;
+    if(pca)edit={components:fields,x:prior.fields,options:{solver,transform,componentIndices:indices,reverseComponents:reverse}};
+    else{
+      const out=host.analysisRows(prior.id);
+      if(!out?.axes||out.keys.length!==initial.rows)throw Error('Use a fitted result with up to 1000 rows');
+      edit={keys:out.keys,fields:indices.map((k,i)=>({field:fields[i],values:out.axes[k-1].map(v=>reverse.includes(k)?-v:v)}))};
+    }
+    const next=await host.edit(epoch,edit);
     if(!next||next===epoch)throw Error('No table change confirmed');
     return {epoch:next,indices,fields,rows:initial.rows};
   }

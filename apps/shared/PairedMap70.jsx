@@ -50,7 +50,9 @@ function initial(data){
   return fields.find(f=>f==='TE_OUT_13')||data.x||fields[0];
 }
 
+import {usePlotText} from './locale.jsx';
 export function PairedMap({data,enabled,activeWeights,weightNames=[],run,selected,onSelect,onPreview,onCancel,children}){
+  const t=usePlotText();
   const [open,show]=useState(false),[field,choose]=useState(()=>initial(data));
   const [name,pick]=useState(activeWeights||''),[method,change]=useState('map');
   const {fixed,seed,setSeed,ranges}=useSeed128();
@@ -86,7 +88,7 @@ export function PairedMap({data,enabled,activeWeights,weightNames=[],run,selecte
   }
   return <section className="paired70"><style>{style}</style>
     <header><button data-compare70="" type="button" aria-expanded={open}
-      onClick={()=>show(!open)}>{open?'Hide Linked Map':'Compare with Map'}</button>
+      onClick={()=>show(!open)}>{t(open?'Hide Linked Map':'Compare with Map')}</button>
       {open&&<b>{selected.size} of {data.keys.length} selected</b>}</header>
     {open&&<>
       <fieldset disabled={busy}>
