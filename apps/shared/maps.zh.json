@@ -1,4 +1,13 @@
 {
+  "Cartogram tools": "变形图工具",
+  "Select": "选择",
+  "Zoom In": "放大",
+  "Zoom Out": "缩小",
+  "Pan": "平移",
+  "Full Extent": "全图",
+  "Refresh": "刷新",
+  "Lower outlier": "下侧离群点",
+  "Upper outlier": "上侧离群点",
   "Cartogram Variables": "变形图变量",
   "Circle Size": "圆的大小",
   "Circle Color": "圆的颜色",

@@ -17,6 +17,7 @@ import {mapLayout} from './geometry18.mjs';
 import {conditionalAxes,quantileKinds,joinKinds,matchPanels,matchOperators,matchPlan,matchDefaults,lisaStyle,localMaps,lisaDefaults,lisaComparisons,viewFields,viewState,styles,multiKinds,conditionalNames,baseSources,onlineThemes} from './view-state.cjs';
 import {palette,presets} from './palette106.mjs';
 import {calculatorSpec,calculatorRates,rateLegend,saveRates} from './rates19.cjs';
+import {circleLayout,cartogramHits} from './statmaps19.mjs';
 import {cartStyle,automaticCartogram} from './cartogram.cjs';
 import {schemes,coLegend} from './colocation.cjs';
 import {cutoffFrame} from './statmaps19.mjs';
@@ -199,6 +200,9 @@ export const workspaceTools=[
     ['epoch','id','indices','fields']),
   tool('rate_save','Use rawField to also save the corresponding raw rate from a smoothed map. Save the rate (field), one-based legend category (categoryField), or both in new columns for a rate map or its independent referenceRate window. Returns a new epoch.',
     {epoch,id,field:string(64),rawField:string(64),categoryField:string(64)},['epoch','id']),
+  tool('cartogram_select','Select circles touching a rectangle, disk or line segment. Use [x1,y1,x2,y2] in the full 620 by 500 canvas (y down). For a disk give center and rim. Get canvasCircle from geoda_analysis_rows. Camera independent.',
+    {epoch,id,revision:string(24),mode:choice('replace','add','subtract','toggle'),shape:choice('rectangle','circle','line'),
+      bounds:list(4,4,number(-10000,10000))},['epoch','id','revision','mode','shape','bounds']),
   tool('cube_select','Apply the current 3D box to the linked selection by source key. Set brushCenter (XYZ from -0.5 to 0.5) and brushSize (full side lengths from 0.0001 to 1) with view_open/update first. Camera and projection planes do not affect membership.',
     {epoch,id,revision:string(24),mode:choice('replace','add','subtract','toggle')},['epoch','id','revision','mode']),
   tool('class_select','For a conditional plot, text conditioning fields use unique values in first-seen order. horizontalLabels and verticalLabels follow screen order. summary.horizontalDividers and verticalDividers are in ascending class order. Numeric axes use observed midpoints or custom cuts. Use digits 0–6 and displayFixed for labels. Use categories to select one-based summary.cells in display order, including empty cells. Brush one or more one-based categories in a bubble chart, PCP, rate map, referenceRate window, box (1 lower outliers, 2 inside, 3 upper outliers) or HISTOGRAM. Read summary.legend or summary.bins for category numbers. Uses the current selection revision. Empty bands match no records.',
@@ -1170,6 +1174,16 @@ export async function workspaceCommand(name,args,host){
     const {offset=0,limit=50}=args;
     return {epoch,revision,fields:prior.fields,standard:prior.options.standard,total:out.pairs.length,offset,cells:out.pairs.slice(offset,offset+limit)};
   }
+  const cartLayout=circles=>circleLayout({locations:circles.map(c=>[c.x,c.y]),radius:circles.map(c=>c.radius)});
+  if(name==='geoda_cartogram_select'){
+    if(prior.kind!=='cartogram'||!prior.ready)throw Error('Choose a fitted cartogram.');
+    const out=host.analysisRows(prior.id);
+    if(!out?.circles||out.keys.length!==initial.rows)throw Error('Use a fitted result with up to 1000 rows');
+    const keys=cartogramHits(cartLayout(out.circles),args.bounds,args.shape).map(i=>out.keys[i]);
+    await host.select(epoch,{base:args.revision,mode:args.mode,keys});
+    const {revision,selectedCount,selectedKeys}=await query({});
+    return {epoch,revision,selectedCount,selectedKeys,matched:keys.length};
+  }
   if(name==='geoda_cube_select'){
     if(prior.kind!=='3d'||!prior.ready||!prior.options.brushSize)throw Error('Choose a 3D plot with an active selection box');
     const {brushCenter:center,brushSize:size}=prior.options;
@@ -1267,8 +1281,10 @@ export async function workspaceCommand(name,args,host){
     const out=host.analysisRows(prior.id);
     if(!out)throw Error('Use a fitted result with up to 1000 rows');
     const {offset=0,limit=100}=args;
+    const layout=out.circles&&cartLayout(out.circles);
     const rows=out.keys.slice(offset,offset+limit).map((key,i)=>({key,...(out.coordinates?
-      {coordinates:out.coordinates[offset+i]}:{value:out.values[offset+i],...(out.categories?{category:out.categories[offset+i]}:{}),...(out.circles?{circle:out.circles[offset+i]}:{})})}));
+      {coordinates:out.coordinates[offset+i]}:{value:out.values[offset+i],...(out.categories?{category:out.categories[offset+i]}:{}),...(out.circles?{circle:out.circles[offset+i],
+        canvasCircle:{x:layout.locations[offset+i][0],y:layout.locations[offset+i][1],radius:layout.radius[offset+i]}}:{})})}));
     return {epoch,id:prior.id,total:out.keys.length,offset,rows};
   }
   if(name==='geoda_cluster_tree'){

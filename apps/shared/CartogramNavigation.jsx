@@ -1,3 +1,4 @@
+import {useMapText} from './locale.jsx';
 import React,{useLayoutEffect,useRef,useState} from 'react';
 import select from '../../assets/icons/24x24/28.png';
 import invert from '../../assets/icons/24x24/29.png';
@@ -19,6 +20,7 @@ function zoom([x,y,z],point,factor){
 // Change the SVG viewBox itself so the brush and the pointer share one
 // screen-to-layout transform. Only the final pan is written to the project.
 export function useCartogramNavigation(initial,setCamera,identity,invertSelection,redraw){
+  const t=useMapText();
   const [mode,tool]=useState('select');
   const drag=useRef(),surface=useRef();
   function cancel(){
@@ -73,11 +75,11 @@ export function useCartogramNavigation(initial,setCamera,identity,invertSelectio
     onPointerCancel:cancel,onLostPointerCapture:cancel,
     onKeyDown:e=>{if(e.key==='Escape'){e.stopPropagation();if(drag.current)cancel();else tool('select')}}
   });
-  const toolbar=<div className="cart-tools" role="toolbar" aria-label="Cartogram tools">
+  const toolbar=<div className="cart-tools" role="toolbar" aria-label={t('Cartogram tools')}>
     {[[select,'Select','select'],[invert,'Invert Selection',null,invertSelection],
       [zoomIn,'Zoom In','zoomIn'],[zoomOut,'Zoom Out','zoomOut'],[pan,'Pan','pan'],
       [fit,'Full Extent',null,()=>{setCamera(full);tool('select')}],[refresh,'Refresh',null,redraw]].map(([icon,name,id,act])=>
-        <button key={name} type="button" aria-label={name} title={name}
+        <button key={name} type="button" data-cart-tool={id??(act===invertSelection?'invert':act===redraw?'refresh':'fit')} aria-label={t(name)} title={t(name)}
           aria-pressed={id?mode===id:undefined} onClick={act??(()=>tool(id))}><img alt="" src={icon}/></button>)}
   </div>;
   return {bind,toolbar};

@@ -1,4 +1,4 @@
-import {useMapText} from './locale.jsx';
+import {useMapText,usePlotText} from './locale.jsx';
 import {copyPng,legendImage} from './Map33.jsx';
 import {LinkedStat} from './MapWindow.jsx';
 import {useDark,displayMap} from './Appearance.jsx';
@@ -160,11 +160,11 @@ const css=`
 `;
 
 export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClose,record}){
-  const t=useMapText();
+  const t=usePlotText();
   const n=meta.keys.length;
   const saved=state.savedView,opts=saved?.options;
   const profiles=state.theme?.profiles??[];
-  const initial=meta.fields.includes(state.theme?.field)?state.theme.field:meta.fields[0];
+  const initial=meta.fields[0];
   const [choosing,choose]=useState(!saved);
   const [spec,setSpec]=useState({size:saved?.fields[0]??initial,color:saved?.fields[1]??initial,
     style:opts?.style??'box15',k:opts?.k??5});
@@ -280,9 +280,10 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
     if(!data)return null;
     const quartiles=['','< 25%','25% – 50%','50% – 75%','> 75%'];
     const legend=data.color.legend.map((l,i)=>spec.style.startsWith('box')&&quartiles[i]?
-      {...l,label:quartiles[i]+'  '+l.label}:l);
+      {...l,label:quartiles[i]+'  '+l.label}:spec.style.startsWith('box')?
+      {...l,label:l.label.replace(/^(Lower|Upper) outlier\b/,s=>t(s))}:l);
     return {...data.color,legend,cartogram:true,method:spec.style,unique:spec.style==='unique',coOrder:order.length===legend.length?order:undefined};
-  },[data,spec.style,order]);
+  },[data,spec.style,order,t]);
   const legend=thematic?.legend??[];
   const ids=order.length===legend.length?order:legend.map((_,i)=>i);
   const fill=legend.map((item,i)=>item.label==='No data'?item.color:colors[i]??item.color);
@@ -312,7 +313,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
         initial={choosing==='unique'?{...spec,style:'unique',color:''}:spec} apply={variables} cancel={()=>data?choose(false):onClose()}/>}
     </section></div>;
   const hinge=spec.style==='box15'?'Hinge=1.5':spec.style==='box30'?'Hinge=3.0':styles[spec.style]??spec.style.slice(7);
-  const title=t('Size')+': '+spec.size+' · '+hinge+': '+spec.color;
+  const title=t('Size')+': '+spec.size+' · '+(spec.style.startsWith('custom:')?hinge:t(hinge))+': '+spec.color;
   const visual={outlines:true,outline:'#657e8a',...appearance};
   async function image(copy){
     try{

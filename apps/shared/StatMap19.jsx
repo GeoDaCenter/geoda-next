@@ -11,7 +11,7 @@ import {inside} from './rectangle.mjs';
 import {useWindowBase} from './WindowBase.jsx';
 import {MapCategoryDialog} from './Category18.jsx';
 import {Cartogram60} from './Cartogram60.jsx';
-import {cutoffFrame,displayValue,movieFrame,manualFrame,nextFrame} from './statmaps19.mjs';
+import {cartogramHits,cutoffFrame,displayValue,movieFrame,manualFrame,nextFrame} from './statmaps19.mjs';
 import {coLegend,schemes} from './colocation.cjs';
 import {moveCategory,transpose} from './legend34.mjs';
 import {compactLegend} from './Theme.jsx';
@@ -34,8 +34,12 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
   const [colors,paint]=sharedColors||localColors;
   const [hover,inspect]=useState(null);
   const {bind,overlay}=useBrush(layout,
-    box=>locations.flatMap((p,i)=>inside(box,p,links.shape)?[i]:[]),links,
-    (_,slot)=>slot==null?[]:[+slot]);
+    box=>radius?cartogramHits(layout,box,links.shape):locations.flatMap((p,i)=>inside(box,p,links.shape)?[i]:[]),
+    radius?{...links,circleSelection:true}:links,
+    radius?([x,y],slot,mode)=>{
+      const hits=cartogramHits(layout,[x,y,x,y],'circle');
+      return mode==='replace'?hits.filter(i=>!selected.has(i)):hits;
+    }:(_,slot)=>slot==null?[]:[+slot]);
   const n=legend.map(()=>0);
   selected.forEach(i=>n[classes[i]]++);
   // Cartogram colors are shared by circles and polygons.

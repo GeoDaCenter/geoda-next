@@ -17,7 +17,7 @@
 |5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|独立工具仍挂在 Table，空间连接可以在窗口里直接加数据。Shape 见 5.1、5.2。Spatial Join 见 5.3。Dissolve 见 5.4|
 |6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录。距离与核权重见 6.1。矩阵运算见 6.2。依赖窗口见 6.3|
 |7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图的显示精度与文本分组见 7.1、7.2，其他分面操作见第 18 项|
-|8|Cartogram|操作，Oaxaca 选大小和颜色，查看工具栏及右键|Ceará 184 个圆、自定义分类、追加迭代、写表、状态栏和 PNG|见下文的操作范围及未核实项|
+|8|Cartogram|操作，Oaxaca 选大小和颜色，ChicagoCCA 切换边界、框选和反选|Ceará 184 个圆、自定义分类、追加迭代、写表、状态栏和 PNG。ChicagoCCA 验证圆周命中与 77 行写表|选择与边界详见 8.1，长时迭代见下文|
 |9|Map Movie|操作，独立 Animation 控制窗，先选一个变量|两端核对排序、播放、暂停、重置、阈值、选区与项目恢复，见 [Animation](#animation)|时间组和实际速度曲线待核|
 |10|Category Editor|操作，区分主菜单新建、图上新建和编辑已有方案|变量、标题、断点、改名、取消删除、预览写表及 Guerry 重开|旧版取消命名后会保留禁用的编辑器，Next 关闭新建流程|
 |11|Histogram|实看，变量、组数、统计与自定义分类|选择变量，右键设置组数或创建分类|两端核对 7 组和 10 组，另存分类后频数不变|
@@ -650,6 +650,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 对照[卷一 §8.4 图 8.17–18](https://lanselin.github.io/introbook_vol1/conditionalplots.html)。实跑旧版 ChicagoCCA，横轴 district，纵轴留空，主题 TOT_POP。单行九列，按首次出现顺序从 South Side 到 Far Southwest Side。右键禁用文本轴的数值分类。上一节记录的数值限制已在这里补齐。
 - 条件列表允许文本，支持原列顺序和混合排序。主题和测量字段仍需数值。共享 Rust 用原行序分组，缺失不分组，保留 64 格上限。MCP/WebMCP 可通过 geoda_view_open/update 指定文本条件，自动按唯一值分组，summary 返回屏幕顺序的 horizontalLabels、verticalLabels。设置最小格宽，窄窗可滚动。
 - runs/phase233，中文 Electron/Metal 和英文 Chromium/Wasm 的 visit233 均通过。九列计数 12、12、6、5、9、3、12、12、6。第六格 Central 联动 3 行。核验右键锁定、排序、标签可读和滚动至末列，重开 .gda 保留次序，拒绝文本分位数、77 类和文本主题后原窗口仍在。切换为纵向箱线图，九类倒序均有中位数。再切为 2×9 混合条件直方图，18 格共 77 行。
+
+### 8.1　Cartogram / Select、Invert 和 Save Selection · 阶段 234
+
+- 参照[卷一 §5.4 图 5.9–10](https://lanselin.github.io/introbook_vol1/cartogram.html)。旧版 ChicagoCCA 大小 TOT_POP，颜色 2010_POP。工具栏可用的 7 个命令，右键 6 档迭代、3 种选择、轮廓、边界、背景、状态、分类与保存。框选右上角擦过圆边也命中，反选后 72/77。Show Map Boundary 点击无变化，GeoDa.cpp 的 OnShowMapBoundary 只转发至 MapFrame，CartogramNewFrame 继承 TemplateFrame。Next 保留有效的圆轮廓开关。
+- 修正原先仅检查圆心的行为，依 TemplateCanvas::UpdateSelectionCircles 判定矩形角、圆形相交与线段范围。保留分类色，选框透明，单击已选圆撤销。工具和鼠标复用同一屏幕几何，Rust 布局求解不变。geoda_analysis_rows 提供全图 canvasCircle，geoda_cartogram_select 对应 620×500 坐标和选择版本。
+- runs/phase234，中文 Electron/Metal 与英文 Chromium/Wasm 的 visit234 检查六类 0/19/19/20/18/1、七个按钮标题、三种形状在偏离圆心时均选中键 6，再次点击取消、反选 76、还原 1、旧版本拒绝。用右键 Save Selection 实际写入 CART_HIT，逐键核对 77 条。局部几何检查覆盖反向矩形、相切与线段端点。未改变系统剪贴板。
 
 ## 复核依据
 

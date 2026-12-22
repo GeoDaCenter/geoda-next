@@ -13,7 +13,7 @@ function local(e) {
 
 // Scope the box to one view and one set of coordinates. A canceled preview
 // restores the previous box as well as the Selection Store transaction.
-export function useBrush(identity, hits, { onSelect, onPreview, onCancel, shape='rectangle' }, pointHit) {
+export function useBrush(identity, hits, { onSelect, onPreview, onCancel, shape='rectangle', circleSelection=false }, pointHit) {
   const active = useRef(null),
     held = useRef(null),
     rollback = useRef(),
@@ -77,7 +77,7 @@ export function useBrush(identity, hits, { onSelect, onPreview, onCancel, shape=
     held.current = g.moved ? next : null;
     draw(held.current);
     if (g.moved) onSelect(hits(next), g.mode);
-    else if (pointHit) onSelect(pointHit(point, g.slot), g.mode);
+    else if (pointHit) onSelect(pointHit(point, g.slot, g.mode), circleSelection&&g.mode==='add'?'toggle':g.mode);
   }
   const bind = {
     tabIndex: 0,
@@ -109,7 +109,7 @@ export function useBrush(identity, hits, { onSelect, onPreview, onCancel, shape=
   };
   const pen={
     'data-brush':active.current?'active':'held',
-    fill:'#2280d325',stroke:'#0767b9',vectorEffect:'non-scaling-stroke',pointerEvents:'none'
+    fill:circleSelection?'none':'#2280d325',stroke:circleSelection?'currentColor':'#0767b9',vectorEffect:'non-scaling-stroke',pointerEvents:'none'
   };
   const overlay=box&&(shape==='circle'
     ? <circle {...pen} cx={box[0]} cy={box[1]} r={Math.hypot(box[2]-box[0],box[3]-box[1])}/>
