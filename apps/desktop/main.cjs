@@ -457,7 +457,7 @@ function panel(kind,args={}){
     csv:['Import Table',1000,568],
     basemap:args.live?[menuLanguage==='zh'?'透明度设置':'Transparency Setup Dialog',450,258]:
       [menuLanguage==='zh'?'底图配置':'Basemap Configuration',470,560],
-    information:['Project Information',570,570],
+    information:[menuLanguage==='zh'?'项目信息':'Project Information',658,720],
     overview:['Overview variables',540,390],
     image:['Save Image As',900,670],
     layers:['Layers & style',670,540],
@@ -526,7 +526,9 @@ ipcMain.on('legend-action',(event,id,rank)=>{
 let pendingCsv;
 const {localSource,checkSource}=require('./recent101.cjs');
 const recent=require('../shared/recent101.cjs').recentFiles(require('node:crypto').randomUUID);
-let pendingRecent;
+const {projectFiles,details:projectDetails}=require('../shared/project-files.cjs');
+const origins=projectFiles();
+let pendingRecent,pendingFile;
 ipcMain.handle('recent-file',async(event,epoch,action,id)=>{
   const current=()=>fromSource(event)&&epoch===latest.epoch&&!loading&&!pendingCsv&&!pendingAnalysis&&!pendingEdit;
   if(!current())throw Error('Workspace changed or busy.');
@@ -584,6 +586,7 @@ ipcMain.handle('package45',async(event,epoch,bytes,layer,kind='gpkg')=>{
   loading=true;
   try{
     converted=await sql.packageFile(bytes,layer,kind);
+    converted.originalName=panels.get('connect')?.args.entry?.database?.name;
     if(closing||epoch!==latest?.epoch)return finishImport();
     openFile(converted.target,converted.options,add);
   }catch(error){
@@ -641,6 +644,7 @@ function finishImport() {
 function openFile(path, options, add = false, fields, source, classic) {
   if(!child)startNative(true);
   pendingRecent=source;
+  pendingFile=source?.key??(converted?converted.originalName:require('node:path').basename(path));
   openingLayer=add;
   loading = true;
   send({ op: 'open', path, options, add:!!add, overlay:add==='overlay', fields, classic });
@@ -659,6 +663,7 @@ async function completeProject(message){
   const job=projectSave;
   try{
     if(job)await sql.project(job.target,job.file,true,job.views);
+    if(job&&job.epoch===latest?.epoch)origins.saved(job.file);
     if(link)saved.push(message);
     if(!win.isDestroyed()&&(!job||job.epoch===latest?.epoch))win.webContents.send('saved');
   }catch(e){
@@ -931,7 +936,8 @@ const click = (id) => {
 };
 ipcMain.handle('project-information',(event,epoch)=>{
   if(!(fromToolbar(event)||fromPanel(event,'information'))||latest.empty||loading||latest.epoch!==epoch)throw Error('Project unavailable.');
-  return studies.automation.query(epoch,{model:'project_info'});
+  const files=origins.describe(latest.project,fromPanel(event,'information'));
+  return studies.automation.query(epoch,{model:'project_info',sourceBounds:true}).then(data=>projectDetails(data,files));
 });
 ipcMain.on('table-encode',event=>{
   if(table&&!table.isDestroyed()&&event.sender===table.webContents)tableTool('encode');
@@ -1216,7 +1222,7 @@ function startNative(empty){
         return;
       }
       if (message.op === 'open') {
-        loading = false; pendingRecent=null; openingLayer=false;
+        loading = false; pendingFile=null; pendingRecent=null; openingLayer=false;
         if(sampleRequest){sampleRequest.reject(Error(message.error));sampleRequest=null;return}
       }
       if (sustained) return fail(message);
@@ -1244,6 +1250,8 @@ function startNative(empty){
     // their explicitly opened observer grid across sample changes.
     if(replacing && table && !tableOnly && !link)table.close();
     if(message.epoch!==latest?.epoch){
+      if(message.project&&(first||loading))origins.opened(message.project,pendingFile,openingLayer?latest.project:null);
+      pendingFile=null;
       restore=first||loading&&!openingLayer?layerWindows.open(message.project,converted?.views??sampleViews):
         layerWindows.switchTo(latest.project,message.project,studies.snapshot,pendingEdit?.views);
       openingLayer=false;
@@ -1402,6 +1410,7 @@ app.whenReady().then(async () => {
       allowTiles:epoch=>win.webContents.send('enable-tiles',epoch),
       workspace:{
         ...studies.automation,
+        projectFiles:()=>origins.describe(latest.project),
         dissolve:(epoch,params)=>sql.invoke({epoch,op:'tools',request:{...params,op:'spatial',method:'dissolve'}}),
         join:(epoch,params)=>sql.invoke({epoch,op:'tools',request:{...params,op:'join'}}),
         merge:(epoch,params)=>sql.invoke({epoch,op:'tools',request:params?{...params,op:'merge'}:{op:'catalog'}}),

@@ -10,6 +10,7 @@ import {resultViews,editViews} from '../shared/view-state.cjs';
 import {OnlineMap,enableTiles,currentFrame} from '../shared/onlineMap.jsx';
 import {readLisaMap} from '../shared/lisa-image.mjs';
 import {readTablePreview} from '../shared/DataTools.mjs';
+import {projectFiles} from '../shared/project-files.cjs';
 import {workspaceCommand} from '../shared/workspaceCommands.mjs';
 import {clampCenter,mapCommand,mapState,registerWebMaps,MIN_ZOOM,MAX_ZOOM} from '../shared/mapCommands.mjs';
 import mapInfo from '../shared/mapinfo208.cjs';
@@ -145,6 +146,7 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
     }
   }
   async function load(files, options, add = false, source, classic, sampleViews=[],dialogImport=false,layer) {
+    const original=source?.name??picker?.database?.file?.name??browserSource(files??[])?.name;
     if (opening.current || !files?.length) {
       if(classic)throw Error('Finish opening the active file first.');
       return;
@@ -173,7 +175,7 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
       }
       const opened=await core.open(files, options, add, classic);
       if(!add)showTable(opened.scene.project.layers.every(l=>!l.epsg));
-      apply(opened,undefined,add?undefined:views);
+      apply(opened,undefined,add?undefined:views,original);
       if(add==='overlay'&&!dialogImport)setSettingsEpoch(opened.epoch);
       if(source)recent.remember(source,opened.scene.project);
       setError('');
@@ -248,7 +250,7 @@ function EmptyWorkspace({core,activate}){
   const opening=useRef(false),nav=useRef(),request=useRef(false);
   const {dialogs,fileInput,openSource,csv,load}=useSources({
     core,opening,setLoading,setError,report:e=>setError(e.message||String(e)),
-    apply:(data,_,views)=>activate(data,views),cancel:()=>{},showTable:()=>{},canOpen:true
+    apply:(data,_,views,file)=>activate(data,views,file),cancel:()=>{},showTable:()=>{},canOpen:true
   });
   useLayoutEffect(()=>registerWebMaps((name,args)=>workspaceCommand(name,args,{
     state:()=>({empty:true}),
@@ -312,7 +314,12 @@ function EmptyWorkspace({core,activate}){
 
 import {usePlotText} from '../shared/locale.jsx';
 
-function Workspace({ core, initial, ready, initialViews, close, demo }) {
+function Workspace({ core, initial, ready, initialViews, initialFile, close, demo }) {
+  const [origins]=useState(()=>{
+    const session=projectFiles();
+    session.opened(initial.scene.project,initialFile);
+    return session;
+  });
   const mapText=usePlotText();
   const [data, setData] = useState(initial),
     [error, setError] = useState(''),
@@ -378,10 +385,11 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
     close:id=>automation.current.close(id),
     weights:changeWeights
   };
-  function apply(result, inputSeq, archive) {
+  function apply(result, inputSeq, archive, file) {
     if (!result) return;
     const next = { ...result, inputSeq, scene: result.scene || latest.current.scene };
     const before=latest.current;
+    if(file||archive!==undefined)origins.opened(next.scene.project,file,archive===undefined?before.scene.project:null);
     if(archive!==undefined)showMap(true);
     if(next.epoch!==before.epoch){
       const views=archive!==undefined?layerWindows.open(next.scene.project,archive):
@@ -537,6 +545,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
       toolBusy.current=true;
       try{
         return await workspaceCommand(name,args,{
+          projectFiles:()=>origins.describe(latest.current.scene.project),
           basemapSettings(live){
             if(document.querySelector('dialog[open]'))throw Error('Finish the current dialog first');
             flushSync(()=>showMap(true));
@@ -637,6 +646,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
       link.href = url;
       link.download = name + '.gda';
       link.click();
+      origins.saved(link.download);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (e) {
       report(e);
@@ -1152,7 +1162,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
           GeoDa <span>Next</span>
         </h1>
         {fileInput}
-        <Studies
+        <Studies files={()=>origins.describe(latest.current.scene.project)}
           onOpen={openSource} onTable={revealTable} onShowMap={mapVisible?null:()=>setMapWindow(true)} demo={demo}
           onCloseProject={()=>{if(!opening.current&&!toolBusy.current&&!saving)close(latest.current.epoch)}}
           onEncode={()=>choose(true,'csv')}
@@ -1415,8 +1425,8 @@ export async function mount(ready) {
   const example=lisaExample.find(params.get('example'));
   async function session(base=0,demo=false){
     const core=await connect(base);
-    function activate(initial,initialViews=[]){
-      root.render(<Workspace {...{core,initial,initialViews,ready,demo}} close={epoch=>{
+    function activate(initial,initialViews=[],initialFile){
+      root.render(<Workspace {...{core,initial,initialViews,initialFile,ready,demo}} close={epoch=>{
         // Invalidate all clients of this worker before publishing the next project.
         core.onFailure(null);
         root.render(null);

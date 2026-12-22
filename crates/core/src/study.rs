@@ -401,15 +401,28 @@ impl Data {
 
     /// Compute the geographic extent on demand from source features, never
     /// from the camera, background layers or the padded render bounds.
-    fn project_information(&self) -> Value {
+    fn project_information(&self, source_bounds: bool) -> Value {
         let ds = self.table.dataset();
-        let mut bounds: Option<[f64; 4]> = None;
-        let mut include = |&[x,y]: &[f64; 2]| {
-            let b = bounds.get_or_insert([x,y,x,y]);
+        fn extend(bounds: &mut Option<[f64; 4]>, [x, y]: [f64; 2]) {
+            let b = bounds.get_or_insert([x, y, x, y]);
             b[0] = b[0].min(x);
             b[1] = b[1].min(y);
             b[2] = b[2].max(x);
             b[3] = b[3].max(y);
+        }
+        let mut bounds = None;
+        let mut source = None;
+        let mut valid = source_bounds;
+        // For projected layers, extrema need not be the projections of
+        // the corners of the geographic bounding box. Visit every vertex.
+        let mut include = |p: &[f64; 2]| {
+            extend(&mut bounds, *p);
+            if valid {
+                match crate::projection::working_xy(ds.epsg, *p, true) {
+                    Ok(xy) => extend(&mut source, xy),
+                    Err(_) => valid = false,
+                }
+            }
         };
         if ds.epsg != 0 {
             for geometry in &ds.geometries {
@@ -426,6 +439,7 @@ impl Data {
         json!({"layer":self.name,"layerCount":self.layers.len(),"records":ds.keys.len(),
             "fields":fields,"tableColumns":fields.saturating_sub(grouped),"tableGroups":groups.len(),
             "sourceEpsg":(ds.epsg!=0).then_some(ds.epsg),"boundsWgs84":bounds,
+            "boundsSource":if valid { source } else { None },
             "selected":self.table.store.count(),"activeWeights":self.weights22.active})
     }
 
@@ -458,7 +472,7 @@ impl Data {
             };
             return String::from_utf8(bytes).map(Value::String).map_err(|e| e.to_string());
         }
-        if spec["model"]=="project_info" {return Ok(self.project_information())}
+        if spec["model"]=="project_info" {return Ok(self.project_information(spec["sourceBounds"] == true))}
         if spec["model"]=="field_info" {
             let i=ds.columns.iter().position(|f|spec["field"]==f.as_str()).ok_or("Unknown table field")?;
             return Ok(ds.variable_info().swap_remove(i));

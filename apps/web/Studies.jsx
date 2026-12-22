@@ -1,3 +1,4 @@
+import {details as projectDetails} from '../shared/project-files.cjs';
 import {usePlotText} from '../shared/locale.jsx';
 import {position,placements,validModel,analysisRows} from '../shared/map-windows.cjs';
 import {rateVariableMap,connectivityWindow,fitWindow,fitComparisonRow,studyWidth} from '../shared/view-state.cjs';
@@ -126,7 +127,7 @@ const tableTools = {
 };
 const menuSamples={...Object.fromEntries(lisaExample.examples.map(item=>[item.id,item.label])),...samples};
 const commands = { File:fileTools, 'Sample Data': menuSamples, Edit:{}, Tools:{}, Table:tableTools, Map:{}, ...groups };
-export function Studies({ snapshot,automation,restored=[],state, query, send, disabled, onSample, onOpen, onTable, onShowMap, onSave, saving, onEncode, onCloseProject, demo }) {
+export function Studies({ files,snapshot,automation,restored=[],state, query, send, disabled, onSample, onOpen, onTable, onShowMap, onSave, saving, onEncode, onCloseProject, demo }) {
   const t=usePlotText();
   const [info,information]=useState(false);
   const serial = useRef(restored.length),
@@ -342,7 +343,7 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
                   </details>}
                   <button data-command="preferences" onClick={()=>open('preferences')}>Preferences…</button>
                   <button disabled={saving} data-command="file-save" onClick={()=>{setMenu(null);onSave()}}>Save Project</button>
-                  <button data-command="file-info" onClick={()=>{setMenu(null);information(true)}}>Project Information</button>
+                  <button data-command="file-info" onClick={()=>{setMenu(null);information(true)}}>{t('Project Information')}</button>
                   <button data-command="file-close" disabled={saving} onClick={()=>{setMenu(null);document.querySelector('[data-tool=CLOSE]').click()}}>Close</button>
                   <button data-command="map-project118" onClick={()=>open('categories','classic')}>Export Legacy GeoDa XML (.gda)…</button>
                 </>}
@@ -397,7 +398,7 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
           </div>
         ))}
       </nav>
-      {info&&<ProjectInfo read={()=>query({model:'project_info'})} close={()=>information(false)}/>}
+      {info&&<ProjectInfo read={async()=>projectDetails(await query({model:'project_info',sourceBounds:true}),files())} close={()=>information(false)}/>}
       <ClassicTools web timeReady={!!state.theme?.time?.groups?.length} demo={demo} onCloseProject={onCloseProject} saving={saving} name={state.name} disabled={disabled} run={shortcut} popup={menu&&popup?.id}/>
       {views.map((v, i) =>
         createPortal(

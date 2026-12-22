@@ -10,7 +10,7 @@
 
 |序号|按钮|旧版行为和依据|Next 两端本轮验证|差异或下一项检查|
 |---:|---|---|---|---|
-|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9、1.10、1.11|
+|1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7、1.8、1.9、1.10、1.11，项目信息见 1.12|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage、PostGIS 新表及独立项目，核对全部行键|见 3.1–3.5。保留原数据，未实现就地覆盖和追加远程表|
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8。编码见 4.9。Aggregate 见 4.10、4.10.1。Merge 见 4.11、4.11.1。变量属性见 4.12–4.12.2|
@@ -84,7 +84,7 @@
 
 |入口|旧版观察|Next 处理与差异|
 |---|---|---|
-|File → Project Information|项目标题、项目路径、数据源、图层、记录和列数、范围、CRS|两端按需读取活动层，显示 570 行、属性列、表格组、选区、权重、EPSG 和 WGS 84 边界。暂未展示项目路径、源文件路径和 PROJ 字符串|
+|File → Project Information|项目标题、项目路径、数据源、图层、记录和列数、范围、CRS|两端按需读取活动层，显示 570 行、属性列、表格组、选区、权重、EPSG 和 WGS 84 边界。文件路径和 PROJ 字符串见 1.12|
 |Oaxaca 字段|旧版显示 412 列，包括 id 和 ID|源文件有 411 个属性，另有 Feature.id，570 行都与属性 ID 一致。Next 单列显示行键，属性数保持 411|
 |表头和单元格右键|Aggregate、Merge、选择、计算器、变量、编码和数字格式|按旧版次序共用一份菜单，针对当前源字段额外提供 Rename。列管理和单列格式保留在后面|
 |Rename Variable|标题、New variable name、预填字段、OK、Cancel|右键 Shape_Area 时预填并锁定目标列。测试取消后读取原始值，另外通过工具执行重命名并校验值|
@@ -1427,6 +1427,12 @@ visit368 实点全部移入，中文桌面与英文 Web 都从 209 列、77 行�
 - [卷一文件格式截图](https://lanselin.github.io/introbook_vol1/pics/pics02/02_3_fileformats.png)未列出 GeoArrow，旧版 File → New 的菜单实有此项。选择 old211arrow.arrow 直接打开地图。File → Project Information 为 Arrow、2 行、3 列和与 Parquet 一致的 Mercator 范围。
 - geoda_connect_source 可设 format=arrow。共享 Rust dataset::geoarrow::read 给原生与 Wasm 同一入口，先核对文件块、缓冲区长度及解压预算，支持普通标量表、结构化点、面、多面和 WKB，走共享投影与行键校验。限制为 IPC 文件、LZ4 或未压缩、已知投影，不支持字典、流、Zstd 或线。Cargo 主站下载超时，从镜像取得两项依赖后逐项核对锁文件校验值并离线构建。
 - runs/phase377 的 rings_and_bounds 核对多边形、截短 WKB 与错误投影。visit377 Chromium 一次通过，桌面驱动取不到外层 format，移出窗口取值闭包后单独通过。旧版 LZ4 点层为 3857，001/002 保留，反投影误差 < 1e-7°。Next 导出的 WKB 两点行键及数值 ID 一致。阶段 328 的非空间表 1,710 行，首条 STID、ID、TIME、Cars 与 Parquet 相同。
+
+### 1.12　Project Information 文件来源与坐标范围 · 阶段 378
+
+- 实开旧版 File → Project Information，12 行信息、OK 返回原图。对照[卷一图 3.3](https://lanselin.github.io/introbook_vol1/pics/pics03/03_3_newcrs.png)中的 PROJ.4。保留数据源坐标边界和 WGS 84 边界两组读数，原坐标范围由 Rust 逐顶点反算，避免只转换外接框两个角。源坐标系以文件定义为准。
+- 桌面独立窗口显示经本地文件选择取得的路径，Web 和 geoda_project_info 只返回文件名。文件来源按会话和图层记录，保存项目后保留当前数据源，重新打开内嵌项目时来源为该项目。未提供来源名称时显示不适用，浏览器保存只记录请求的下载名。文件路径不写入 .gda。
+- 中文 Electron 和英文 Chromium visit378 核对 Parquet 两个点、EPSG 3857、PROJ.4、4 个源坐标极值（误差 < 0.0001 米）、双语标题、工具未泄漏路径，以及 .gda 保存前后和重开后的来源。截图发现长路径使确认按钮被截断，改为仅滚动字段区，加按钮可见性断言，中文按钮改为单行。证据 runs/phase378/information.png。
 
 ## 复核依据
 

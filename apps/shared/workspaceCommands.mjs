@@ -1,5 +1,6 @@
 // Shared Desktop MCP and WebMCP contract. Only named operations can cross
 // this boundary. Neither transport accepts SQL, file paths or study recipes.
+import {details as projectDetails} from './project-files.cjs';
 import {parseCRS as parseExportCRS} from './export-crs17.cjs';
 import {dbfRange} from './Variable17.mjs';
 import fileTypes from './formats82.cjs';
@@ -197,7 +198,7 @@ export const workspaceTools=[
       xField:string(64),yField:string(64),duplicateField:string(64),filename:string(200),saveAs:choice(...outputFormats),createProject:bool},['epoch','method']),
   tool('points_from_table','Create and activate points using two numeric fields in the specified CRS. Defaults to longitude and latitude in EPSG 4326. Set saveAs to open a detached export instead, without adding a layer.',
     {epoch,name:string(128),saveAs:choice(...outputFormats),createProject:bool,x:string(),y:string(),epsg:integer(1,999999),skipMissing:bool},['epoch','name','x','y']),
-  tool('project_info','Read the active layer record, variable and time group counts, selection, active weights, source EPSG and WGS84 geographic bounds. No local paths.',{epoch},['epoch']),
+  tool('project_info','Read the active layer record, variable and time group counts, selection, active weights, source EPSG, PROJ.4, source and WGS84 bounds and session file names. No local paths.',{epoch},['epoch']),
   tool('save_as','Open the File > Save As dialog for the active layer, optionally selected features only. No path access. Review the settings and save manually. createProject adds a standalone .gda for the exported records. For a new PostGIS table, choose format postgis and use filename for the table name. The user enters credentials and chooses Create table.',
     {epoch,filename:string(200),selectedOnly:bool,createProject:bool,coordinates:bool,format:choice(...outputFormats),epsg:integer(1,99999)},['epoch']),
   tool('table_show','Show or focus the active attribute table without changing its selection or data.',{epoch},['epoch']),
@@ -1134,9 +1135,9 @@ export async function workspaceCommand(name,args,host){
     return activated(next);
   }
   if(name==='geoda_project_info'){
-    const info=await host.query(epoch,{model:'project_info'});
+    const info=await host.query(epoch,{model:'project_info',sourceBounds:true});
     current();
-    return {epoch,...info};
+    return {epoch,...projectDetails(info,host.projectFiles?.())};
   }
   if(name==='geoda_save_as'){
     const {selectedOnly=false,createProject=false,filename,coordinates=false,epsg}=args;
