@@ -1,6 +1,6 @@
 import {usePlotText} from './locale.jsx';
 import {BubbleSettings,categoryCodes,legendSpec,formattedLabel,legendPng} from './BubbleSettings.jsx';
-import {plotImage} from './PlotSettings.jsx';
+import {PrecisionDialog,plotImage} from './PlotSettings.jsx';
 import {ink as contrast} from './Map33.jsx';
 import {useDark,paper} from './Appearance.jsx';
 import {WindowFrame} from './WindowFrame.jsx';
@@ -23,12 +23,12 @@ const styles=`
 .m20[data-explore=pcp]{overflow:auto}
 .m20[data-explore=pcp] .xp-area{min-height:var(--min-pcp-height)}
 .m20[data-explore=pcp] .xp-caption,.m20[data-explore=pcp] .xp-foot{flex-shrink:0}
-.m20 .xp-area button.pcp68-label{position:absolute;z-index:3;left:24px;min-height:15px;height:16px;width:94px;
+.m20 .xp-area button.pcp68-label{position:absolute;z-index:3;left:3px;min-height:15px;height:16px;width:114px;
   padding:0;text-align:right;background:transparent;border:1px solid transparent}
 .m20 .xp-area button.pcp68-label:hover{background:#028a8c0f;border-color:#68a5aa}
-.m20[data-explore=bubble] .xp-area{background:var(--plot-paper)}
-.m20[data-explore=bubble] .m20-legend button:not([aria-pressed=true]){background:transparent;color:inherit;border:0}
-.m20[data-explore=bubble] .m20-legend button:hover{text-decoration:underline}
+.m20:is([data-explore=bubble],[data-explore=pcp]) .xp-area{background:var(--plot-paper)}
+.m20:is([data-explore=bubble],[data-explore=pcp]) .m20-legend button:not([aria-pressed=true]){background:transparent;color:inherit;border:0}
+.m20:is([data-explore=bubble],[data-explore=pcp]) .m20-legend button:hover{text-decoration:underline}
 .m20{position:relative}.m20 .xp-controls{max-height:38%;overflow:auto;flex-shrink:0}
 .m20 .xp-controls select{max-width:128px}.m20 input[type=range]{width:95px}
 .m20 .m20-options{position:absolute;z-index:8;right:12px;top:47px;background:white;border-radius:10px;
@@ -62,7 +62,7 @@ display:grid;gap:9px;padding:14px;border:1px solid #d8e5ed}
 .m20 .m20-error{color:#932e24;padding:2px 14px}
 .m20 .m20-cube{display:flex;flex-wrap:wrap;gap:6px 12px;width:100%;align-items:center;justify-content:space-between}
 .m20 .m20-cube div{display:grid;gap:1px}.m20 .m20-cube label{justify-content:space-between}
-.m20 .m20-handle{position:absolute;z-index:3;left:6px;padding:0;width:17px;min-height:17px;height:17px;
+.m20 .m20-handle{position:absolute;z-index:3;left:121px;padding:0;width:12px;min-width:0;min-height:12px;height:12px;
 border-radius:50%;border:2px solid #007671;background:#e0f7f6;cursor:ns-resize;touch-action:none}
 `;
 const chapter=['peduc_20','pserv_20','pepov_20'];
@@ -70,16 +70,15 @@ const methods={none:'Themeless',...themes};
 const splitMethods={none:'No condition',...themes};
 const defaultCuts=()=>custom32('0');
 const isDefault=(cols,fields)=>fields.every(f=>cols.includes(f));
-import {bank2013} from './mds36.mjs';
 function chooseFields(kind,columns,data,facet){
   if((kind==='bubble'||kind==='3d')&&columns.length>=2){
     const [x,y]=Array.from(new Set([data.x,data.y,...columns])).filter(n=>columns.includes(n));
     return kind==='3d'?[x,y,...columns.filter(f=>f!==x&&f!==y).slice(0,1)]:[x,y,columns[0]];
   }
-  if(kind==='pcp'&&isDefault(columns,bank2013))return bank2013;
+  if(kind==='pcp')return [];
   const fields=kind==='conditional'?facet==='map'?['ppov_20','pfood_20','peduc_20','pheal_20']:
     facet==='box'?['pheal_20','pfood_20','Region','ALTID']:['peduc_20','pfood_20','pch12','ALTID']:
-    kind==='pcp'?[...chapter,'pss_20']:chapter;
+    chapter;
   if(isDefault(columns,fields))return fields;
   const chosen=Array.from(new Set([data.x,data.y,...columns])).filter(n=>columns.includes(n)).slice(0,fields.length);
   if(kind==='conditional'&&chosen.length>=2)return [chosen[0],chosen[1],chosen[2]||chosen[1],chosen[3]||chosen[0]];
@@ -115,13 +114,14 @@ function AxisHandles({names,reorder,stats,color,paint}){
     const d=drag.current;drag.current=null;
     if (!cancel&&d&&d.from!==d.to)reorder(d.from,d.to);
   }
+  const t=usePlotText();
   return names.map((name,index)=><React.Fragment key={name}>
-    <button className="pcp68-label" data-axis68={name} aria-label={'Classify by '+name} aria-pressed={color===name}
-      title={'Classify by '+name} onClick={()=>paint(name)}
+    <button className="pcp68-label" data-axis68={name} aria-label={t('Classify by')+' '+name} aria-pressed={color===name}
+      title={t('Classify by')+' '+name} onClick={()=>paint(name)}
       style={{top:'calc('+(stats?6:24)+'px + (100% - 65px) * '+(index/(names.length-1))+')'}}/>
     <button className="m20-handle" data-handle={index}
-    style={{top:'calc(23px + (100% - 65px) * '+(index/(names.length-1))+')'}}
-    aria-label={'Move axis '+name} title="Drag or use arrow keys to reorder axes"
+    style={{top:'calc(26px + (100% - 65px) * '+(index/(names.length-1))+')'}}
+    aria-label={t('Move axis')+' '+name} title={t('Drag or use arrow keys to reorder axes')}
     onPointerDown={e=>{
       e.stopPropagation();if(e.isTrusted)e.currentTarget.setPointerCapture(e.pointerId);
       drag.current={from:index,to:index,y:e.clientY};
@@ -172,7 +172,7 @@ export function Multi20({epoch,view,record,kind,data,profiles=[],initialFacet='s
   const [names,setNames]=useState(()=>stored?(conditional?conditionalNames(stored):stored.fields):chooseFields(kind,cols,data,initialFacet));
   const [facet,setFacet]=useState(initialFacet);
   const [standard,setStandard]=useState(opts?.standard??false),[hinge,setHinge]=useState(opts?.hinge??1.5);
-  const [showStats,setStats]=useState(opts?.showStats??true),[showAxes,setAxes]=useState(opts?.showAxes??true),[digits,setDigits]=useState(opts?.digits??2);
+  const [showStats,setStats]=useState(opts?.showStats??true),[showAxes,setAxes]=useState(opts?.showAxes??true),[digits,setDigits]=useState(opts?.digits??4);
   const [regression,setRegression]=useState(opts?.regression??true);
   const [smoother,setSmoother]=useState(opts?.smoother??null);
   const [constant,fix]=useState(names.length<3);
@@ -189,13 +189,13 @@ export function Multi20({epoch,view,record,kind,data,profiles=[],initialFacet='s
   const [hk,setHk]=useState(opts?.hk??bins),[vk,setVk]=useState(opts?.vk??bins);
   const [panel,open]=useState('');
   const [display,editDisplay]=useState(()=>({
-    axisDigits:opts?.axisDigits??1,axisFixed:opts?.axisFixed??false,origin:opts?.origin??true,
+    displayFixed:opts?.displayFixed??false,axisDigits:opts?.axisDigits??1,axisFixed:opts?.axisFixed??false,origin:opts?.origin??true,
     background:opts?.background,outlines:opts?.outlines??true,legendBackground:opts?.legendBackground,
     scientific:opts?.scientific??false,displayDigits:opts?.displayDigits??3
   }));
   const update=patch=>editDisplay(current=>({...current,...patch}));
   const [scale,setScale]=useState(opts?.scale??1),[opacity,alpha]=useState(opts?.opacity??1);
-  const [shape,setShape]=useState(opts?.shape??'rectangle'),[point,ink]=useState(opts?.point??(bubble?'#158866':cube3?'#ffffff':'#2c74b0'));
+  const [shape,setShape]=useState(opts?.shape??'rectangle'),[point,ink]=useState(opts?.point??(bubble?'#158866':cube3?'#ffffff':pc?'#329e55':'#2c74b0'));
   const [status,toggleStatus]=useState(opts?.status??true);
   const [field,name]=useState('CATEGORIES'),[error,warn]=useState('');
   const [answer,setAnswer]=useState(null);
@@ -205,7 +205,8 @@ export function Multi20({epoch,view,record,kind,data,profiles=[],initialFacet='s
   const cube=useCube({data,names:cube3?names:[],selected,onSelect,onPreview,onCancel},cube3?opts:undefined);
   const min=cube3?3:2;
   const ready=names.length>=min;
-  const [variables,configure]=useState(()=>(bubble||cube3||pc||conditional)&&ready&&!autoRestore(stored,data)?'start':null);
+  const canConfigure=pc?cols.length>=min:ready;
+  const [variables,configure]=useState(()=>(bubble||cube3||pc||conditional)&&canConfigure&&!autoRestore(stored,data)?'start':null);
   const opening=variables==='start';
   const applyFields=values=>{
     if(cube3)cube.clear();
@@ -256,11 +257,13 @@ export function Multi20({epoch,view,record,kind,data,profiles=[],initialFacet='s
     }else if(cube3){
       record?.(request.x,{...shared,...cube.settings},{n:result.n,pairs:result.pairs.length,bounds:result.bounds});
     }else{
-      const style=bubble?{scale,opacity,standard,...display}:{standard,showStats,showAxes,digits};
+      const {displayFixed,legendBackground,background,scientific,displayDigits}=display;
+      const style=bubble?{scale,opacity,standard,...display}:
+        {standard,showStats,showAxes,digits,displayFixed,legendBackground,background,scientific,displayDigits};
       const values=result.color&&categoryCodes(result.color);
       const outputs=values&&data.keys.length<=1000?{keys:data.keys,values,categories:values,categoryCount:result.color.theme.legend.length}:undefined;
       record?.(request.x,{...shared,...style,colorField,theme,k,colorCuts:colorCuts.breaks},
-        {n:result.n,counts:result.color?.theme.legend.map(c=>c.count)??[],outputs,
+        {n:result.n,axes:result.axes,counts:result.color?.theme.legend.map(c=>c.count)??[],outputs,
           legend:result.color?.theme.legend.map(({count,label},i)=>({category:i+1,count,label}))});
     }
   },[conditional,current,result,names,settings,regression,hinge,shape,point,status,request,cube3,cube.settings,
@@ -281,7 +284,7 @@ export function Multi20({epoch,view,record,kind,data,profiles=[],initialFacet='s
     onStatistics(stats);
   },[onStatistics,current,result,request,bubble,cube3,conditional,scale]);
   const options=useMemo(()=>result&&({
-    kind,t,...(bubble?{...display,paper:display.background}:cube3?{paper:cube.background,highlight:cube.highlight,dataPoints:cube.dataPoints}:{}),columns:data.columns,names:answer.request.x,result,hinge,facet:answer.request.options.facet,
+    kind,t,...(bubble||pc?{...display,paper:display.background}:cube3?{paper:cube.background,highlight:cube.highlight,dataPoints:cube.dataPoints}:{}),columns:data.columns,names:answer.request.x,result,hinge,facet:answer.request.options.facet,
     standard,angles:cube.angles,zoom:cube.zoom,projectTo:cube.projectTo,radius:cube.radius,quality:cube.quality,
     point,scale,opacity,shape,regression,contextMenu:true,showStats,showAxes,digits
   }),[answer,t,bubble,display,cube3,cube.background,cube.highlight,cube.dataPoints,kind,data.columns,result,hinge,standard,cube.angles,cube.zoom,cube.projectTo,cube.radius,cube.quality,point,scale,opacity,shape,regression,showStats,showAxes,digits]);
@@ -305,7 +308,7 @@ export function Multi20({epoch,view,record,kind,data,profiles=[],initialFacet='s
         const values=categoryCodes(result.color);
         return await run({model:'save_multivariate',keys:data.keys,fields:[{field:field.trim(),values}]});
       }
-      const image=action==='legend'?legendPng(spec):exportPlot.current(bubble?display.background:cube3?cube.background:undefined);
+      const image=action==='legend'?legendPng(spec):exportPlot.current(bubble||pc?display.background:cube3?cube.background:undefined);
       await plotImage(action!=='image',image,epoch,titles[kind]);
     }catch(e){warn(e.message);}
   }
@@ -313,8 +316,10 @@ export function Multi20({epoch,view,record,kind,data,profiles=[],initialFacet='s
     profiles={profiles} cuts={colorCuts} setCuts={setColorCuts} k={k} count={setK}/>;
   const classes=result?.color;
   const background=paper(night);
-  const spec=bubble&&classes?legendSpec(classes,display,background,t):null;
-  const legendTitle=classes&&bubble?[t(methods[theme]||theme.replace(/^custom:/,'')),classes.theme.field].join(' · '):classes?.theme.field;
+  const plain=pc&&result&&!classes;
+  const spec=(pc||bubble)&&result?legendSpec(classes??{theme:{field:t('Themeless'),method:'none',
+    legend:[{label:'',count:result.n,color:point}]}},display,background,t):null;
+  const legendTitle=plain?t('Themeless'):classes&&(bubble||pc)?[t(methods[theme]||theme.replace(/^custom:/,'')),classes.theme.field].join(' · '):classes?.theme.field;
   const Selector=pc?Variables68:Variables40;
   const editVariables=ready&&<button data-plot-variables="" onClick={()=>configure('edit')}>{t('Variables…')}</button>;
   return <WindowFrame pageLabel={t} heading={t(titles[kind])+(ready?' · '+names.filter(Boolean).join(' × '):'')}
@@ -326,7 +331,7 @@ export function Multi20({epoch,view,record,kind,data,profiles=[],initialFacet='s
       Data:<>
         {(bubble?names.slice(0,2):names).map((n,j)=>{
           if((conditional&&j===1&&facet!=='scatter'))return null;
-          const label=pc?'Axis '+(j+1):conditional?['X','Y','Columns','Rows'][j]:'XYZ'[j];
+          const label=pc?t('Axis')+' '+(j+1):conditional?['X','Y','Columns','Rows'][j]:'XYZ'[j];
           return <Select key={j} data-field={j} label={label} visible={pc?j+1:label} options={cols} value={n}
             change={v=>change(j,v)}/>;
         })}
@@ -337,11 +342,11 @@ export function Multi20({epoch,view,record,kind,data,profiles=[],initialFacet='s
         </>}
         {pc&&<>
           <button disabled={names.length>=Math.min(cols.length,32)}
-            onClick={()=>setNames([...names,cols.find(v=>!names.includes(v))])}>+ Axis</button>
-          <button disabled={names.length<=2} onClick={()=>setNames(names.slice(0,-1))}>− Axis</button>
+            onClick={()=>setNames([...names,cols.find(v=>!names.includes(v))])}>{t('+ Axis')}</button>
+          <button disabled={names.length<=2} onClick={()=>setNames(names.slice(0,-1))}>{t('− Axis')}</button>
         </>}
         {conditional&&<Select label="Plot" value={facet} options={facets} change={setFacet}/>}
-      {pc&&<label><input type="checkbox" data-pcp-standard="" checked={standard} onChange={e=>setStandard(e.target.checked)}/>View Standardized Data</label>}
+      {pc&&<label><input type="checkbox" data-pcp-standard="" checked={standard} onChange={e=>setStandard(e.target.checked)}/>{t('View Standardized Data')}</label>}
       </>,
       'Classification Themes':(bubble||pc||micromap)&&<>
         {pc&&<Select label="Color by" value={colorField} change={setColorField} options={cols}/>}
@@ -366,27 +371,27 @@ export function Multi20({epoch,view,record,kind,data,profiles=[],initialFacet='s
       </>}
 
       {pc&&<>
-        <label><input data-pcp-stats="" type="checkbox" checked={showStats} onChange={e=>setStats(e.target.checked)}/>Display Statistics</label>
-        <label><input data-pcp-axes="" type="checkbox" checked={showAxes} onChange={e=>setAxes(e.target.checked)}/>Show Axes</label>
-        <Select label="Set Display Precision" options={[0,1,2,3,4,5,6]} value={digits} change={v=>setDigits(+v)}/>
+        <label><input data-pcp-stats="" type="checkbox" checked={showStats} onChange={e=>setStats(e.target.checked)}/>{t('Statistics')}</label>
+        <label><input data-pcp-axes="" type="checkbox" checked={showAxes} onChange={e=>setAxes(e.target.checked)}/>{t('Show Axes')}</label>
+        <button data-precision="pcp" onClick={()=>open('pcp')}>{t('Set Display Precision')}…</button>
       </>}
       <label><input type="checkbox" checked={status} onChange={e=>toggleStatus(e.target.checked)}/>{t('Show Status Bar')}</label>
       </>,
       Color:!micromap&&<>
       {!micromap&&<label>{t(cube3?'Point Color':'Color')}<input type="color" value={point} onChange={e=>ink(e.target.value)}/></label>}
       {cube3&&cube.options}
-      {bubble&&<>
-        <label><input type="checkbox" data-outlines="" checked={display.outlines} onChange={e=>update({outlines:e.target.checked})}/>{t('Outlines Visible')}</label>
+      {(bubble||pc)&&<>
+        {bubble&&<label><input type="checkbox" data-outlines="" checked={display.outlines} onChange={e=>update({outlines:e.target.checked})}/>{t('Outlines Visible')}</label>}
         <label>{t('Background Color')}<input type="color" value={display.background??background} onChange={e=>update({background:e.target.value})}/></label>
         <button onClick={()=>update({background:undefined,legendBackground:undefined})}>{t('Use theme background')}</button>
-        {classes&&<button onClick={()=>open('legend')}>{t('Legend Options')}…</button>}
+        {spec&&<button onClick={()=>open('legend')}>{t('Legend Options')}…</button>}
       </>}
       {bubble&&<label>{t('Fill opacity')} <input data-fill-opacity="" type="range" min="0" max="1" step=".01" value={opacity}
         onChange={e=>alpha(+e.target.value)}/></label>}
       </>,
       'Save & Export':<>
-      {classes&&bubble&&<button disabled={!current} data-save-classes="" onClick={()=>open('categories')}>{t('Save Categories')}…</button>}
-      {classes&&!bubble&&<>
+      {classes&&(bubble||pc)&&<button disabled={!current} data-save-classes="" onClick={()=>open('categories')}>{t('Save Categories')}…</button>}
+      {classes&&!bubble&&!pc&&<>
         <label>{t('New field')}<input data-save-name="" style={{width:130}} value={field} onChange={e=>name(e.target.value)}/></label>
         <button disabled={!current} onClick={()=>act('categories')}>{t('Save Categories')}</button>
       </>}
@@ -402,7 +407,8 @@ export function Multi20({epoch,view,record,kind,data,profiles=[],initialFacet='s
     aria-busy={!!request&&!current}
     {...(cube3?cube.bind:{})}>
     <style>{style+styles}</style>
-    {panel&&<BubbleSettings panel={panel} close={()=>open('')} style={display} set={update} scale={scale}
+    {panel==='pcp'?<PrecisionDialog digits={digits} max={6} fixed={display.displayFixed}
+      apply={(v,displayFixed)=>{setDigits(v);update({displayFixed})}} close={()=>open('')}/>:panel&&<BubbleSettings panel={panel} close={()=>open('')} style={display} set={update} scale={scale}
       resize={setScale} field={field} rename={name} save={()=>act('categories')} copy={()=>act('legend')} background={background}/>}
     {variables&&<Selector {...{kind,data,facet}} columns={cols}
       initial={conditional?[hm==='none'?'':names[2],vm==='none'?'':names[3],...names.slice(0,facet==='scatter'?2:1)]:bubble?[names[0],names[1],constant?'':names[2],colorField]:names}
@@ -424,14 +430,15 @@ export function Multi20({epoch,view,record,kind,data,profiles=[],initialFacet='s
           <strong>{names[0]}</strong>
           {classes&&<Legend color={classes} {...{selected,onSelect}}/>}
           </aside><ConditionalMap20 {...{data,result,selected,onSelect,onPreview,onCancel}}/></div>:
-          <div className={classes||cube3?'m20-classified':'m20-unclassified'}>
+          <div className={classes||cube3||pc?'m20-classified':'m20-unclassified'}>
             {cube3&&cube.controls}
-            {classes&&<aside onContextMenu={bubble?e=>{e.preventDefault();e.stopPropagation();open('legend')}:undefined}
+            {(classes||plain)&&<aside onContextMenu={bubble||pc?e=>{e.preventDefault();e.stopPropagation();open('legend')}:undefined}
               style={spec?{background:spec.style.background,color:contrast(spec.style.background)}:undefined}>
               <strong>{legendTitle}</strong>
-              <Legend side spec={spec} color={classes} {...{selected,onSelect}}/>
+              {plain?<div className="m20-legend"><span data-themeless=""><i style={{background:point}}/>　({result.n})</span></div>:
+                <Legend side spec={spec} color={classes} {...{selected,onSelect}}/>}
             </aside>}
-            <div className="m20-chart" style={bubble||cube3?{'--plot-paper':cube3?cube.background:display.background??background}:undefined}>
+            <div className="m20-chart" style={bubble||pc||cube3?{'--plot-paper':cube3?cube.background:display.background??background}:undefined}>
           <Plot {...{options,data,selected,onSelect,onPreview,onCancel,exportPlot}} probe={Boolean(onStatistics)}
             rotate={cube3&&cube.rotate} setAngles={cube.setAngles}
             overlay={cube3?cube.overlay(result):undefined}>

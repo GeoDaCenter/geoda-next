@@ -55,6 +55,11 @@ async function open(kind,facet){
     if(kind==='bubble'||kind==='3d'){
       for(const [i,v] of ['peduc_20','pserv_20','pepov_20'].entries())await set('[data-variable="'+i+'"]',v);
     }
+    if(kind==='pcp')for(const field of ['peduc_20','pserv_20','pepov_20','pss_20']){
+      const option=Array.from(q('[data-pcp-list="0"]').options).find(o=>o.value===field);
+      option.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));
+      await wait(()=>Array.from(q('[data-pcp-list="1"]').options).some(o=>o.value===field),field);
+    }
     await click(plot(kind)+' [data-variables40][open] [data-variable-ok]');
     await wait(()=>!q(plot(kind)+' [data-variables40]'),kind+' accept variables');
   }

@@ -26,7 +26,7 @@
 |14|Scatter Plot Matrix|操作，双击、箭头增删、上下移动和单变量提示|两端核对教材 12 个斜率、相关、平滑、导出与重开|见第 14 项，保留取消回退|
 |15|Bubble Chart|操作，改大小会重置颜色，可单独改色|四列变量、大小重置、分类图例、坐标轴、保存和恢复|见第 15 项，保留常量大小|
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、选中键、视角、导出和重开|见第 16 项，渲染参数按新后端表示|
-|17|Parallel Coordinate Plot|实看，Exclude / Include|进入平行坐标图窗口|变量移入、移出和重排待核|
+|17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测 4 个轴、分类、刷选、导出和重开|见第 17 项，保留最多 32 轴限制|
 |18|Conditional Plot|源码，按条件分组展示图表|从菜单选 Box Plot，确认变量设置。另检查 Map 菜单的 Conditional Map|行、列、仅一个条件和空分面待核|
 |19|Clusters|源码，聚类与降维菜单|从菜单选 PCA|层次聚类、DBSCAN 等入口及各自参数待逐项核验|
 |20|Moran Scatter Plot|实看，Space 下的 Moran 系列|从菜单选 Univariate Moran’s I|双变量、差分、EB 及无权重状态待核|
@@ -233,6 +233,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 旧版滑块中心初值 10000，半边长 1000，折算为归一化中心 0 和完整边长 0.1。连续输入走一次预览和提交，避免 StaleRevision。MCP 和 WebMCP 的 geoda_view_update 配置框，geoda_cube_select 按当前版本用 Rust 计算成员。仅恢复框不会改项目选区。
 - runs/phase165 的 visit165 在 Electron 中文、Chromium 英文均使用 WebGPU。显隐点云 570 → 0 → 570，保留 X-Y 投影。调整质量及六个滑块至中心 (−0.4,−0.4,−0.4)、各边 0.2，界面命中 21 个。工具 toggle 后为 0，改变视角再 replace 的 21 个键与界面一致。核对 PNG、DuckDB 重开、移除选框及最近点对。Linked multivariate 项目校验通过。
 - 保留两角视图和屏幕框选模式，未复刻任意角度的轨迹球翻滚。旧版 OpenGL 细分精度改为画布像素倍率上限。没有活动权重时禁用邻居及连接线，带权重的图形效果仍需另核。
+
+## 第 17 项　Parallel Coordinate Plot
+
+- 本机旧版 Explore → Parallel Coordinate Plot 与[第一册 §8.5 图 8.19、8.20、8.21](https://lanselin.github.io/introbook_vol1/parallel-coordinate-plot.html)。Exclude 进入 Include，双击可反向移出并追加到候选末尾。新建不再按数据集预选，零或一轴时禁止提交。支持单个、全部、双击和键盘移动，编辑时 Close 还原旧配置。
+- 左栏默认 Themeless (570)，绿色折线。轴名按分类字段着色，圆柄移到实际轴起点。Data 切换标准化，View 含 Statistics、坐标轴、精度、状态栏，另有分类、选择形状、背景色、保存类别与图例菜单。共享 Rust 给出样本统计量，标准化后各轴共用范围、整数虚线。选中时保留原线色、减弱未选中线条。工具可读 summary.axes 和分类，geoda_class_select 联动，geoda_view_save_categories 写表。
+- runs/phase166 的 visit166 在 Electron 中文、Web 英文 WebGPU 验证通过。四个变量按图 8.19，peduc_20 均值 30.7288、样本标准差 10.3429，pss_20 样本标准差 11.5710。旧版实际拖动第 3 轴到第 2 轴，Next 本次用键盘移到同一位置。切换到 pepov_20 分类后第六组 21 个，工具反选归零。PNG 桌面宽 1700，Web 检查 MIME 与数据。重开保留顺序、精度、图例，写入 570 行。另查看桌面端原始和标准化结果截图。
 
 ## 复核依据
 

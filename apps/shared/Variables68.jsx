@@ -1,5 +1,7 @@
 import React,{useLayoutEffect,useMemo,useRef,useState} from 'react';
 
+import {usePlotText} from './locale.jsx';
+
 const css=`
 .m20 .pcp68{width:min(565px,94vw);max-width:95vw;max-height:92vh;overflow:auto;
   border:1px solid #bfd2db;border-radius:11px;box-shadow:0 12px 50px #1234;
@@ -21,6 +23,7 @@ const css=`
 .m20 .pcp68 button[type=submit]{border-color:#077672;background:#077672;color:white}
 `;
 export function Variables68({data,columns,initial,cancel,apply}){
+  const t=usePlotText();
   const modal=useRef(null);
   const [sides,update]=useState(()=>[columns.filter(c=>!initial.includes(c)),initial]);
   const [marked,mark]=useState([[],[]]);
@@ -45,8 +48,8 @@ export function Variables68({data,columns,initial,cancel,apply}){
     mark([[],[]]);
   }
   function list(index,label){
-    return <label>{label} · {sides[index].length}
-      <select multiple size="10" aria-label={label} value={marked[index]} autoFocus={!index}
+    return <label>{t(label)} · {sides[index].length}
+      <select multiple size="10" data-pcp-list={index} aria-label={t(label)} value={marked[index]} autoFocus={!index}
         onChange={e=>{
           const next=marked.slice();
           next[index]=Array.from(e.target.selectedOptions,o=>o.value);
@@ -62,27 +65,27 @@ export function Variables68({data,columns,initial,cancel,apply}){
       </select>
     </label>;
   }
-  return <dialog className="pcp68" data-variables40="pcp" ref={modal} aria-label="Parallel Coordinate Plot"
+  return <dialog className="pcp68" data-variables40="pcp" ref={modal} aria-label={t('Parallel Coordinate Plot')}
     onCancel={e=>{e.preventDefault();cancel()}} onContextMenu={e=>e.stopPropagation()}>
     <style>{css}</style>
     <form onSubmit={e=>{e.preventDefault();if(valid)apply(chosen)}}>
-      <h2>Parallel Coordinate Plot</h2>
-      <p>{data.name} · Include 2–32 numeric variables. Double-click a variable or use the arrows.</p>
+      <h2>{t('Parallel Coordinate Plot')}</h2>
+      <p>{data.name} · {t('Include 2–32 numeric variables. Double-click a variable or use the arrows.')}</p>
       <section>
         {list(0,'Exclude')}
         <div>{[['Include all',0,true,'»'],['Include selected',0,false,'›'],['Exclude selected',1,false,'‹'],['Exclude all',1,true,'«']]
           .map(([label,from,all,icon])=>{
             const items=all?sides[from]:marked[from];
-            return <button key={label} type="button" aria-label={label} title={label} disabled={!items.length}
+            return <button key={label} type="button" data-transfer={label} aria-label={t(label)} title={t(label)} disabled={!items.length}
               onClick={()=>transfer(from,items)}>{icon}</button>;
           })}</div>
         {list(1,'Include')}
       </section>
       <footer>
-        <output data-usable={valid}>{chosen.length<2?'Select at least two variables.':
-          chosen.length>32?'Select at most 32 variables.':valid?valid.toLocaleString()+' complete observations':'No complete observations.'}</output>
-        <button type="button" data-variable-cancel="" onClick={cancel}>Cancel</button>
-        <button type="submit" data-variable-ok="" disabled={!valid}>OK</button>
+        <output data-usable={valid}>{chosen.length<2?t('Select at least two variables.'):
+          chosen.length>32?t('Select at most 32 variables.'):valid?valid.toLocaleString()+' '+t('complete observations'):t('No complete observations.')}</output>
+        <button type="button" data-variable-cancel="" onClick={cancel}>{t('Close')}</button>
+        <button type="submit" data-variable-ok="" disabled={!valid}>{t('OK')}</button>
       </footer>
     </form>
   </dialog>

@@ -41,7 +41,7 @@ const perKind={
   tsne:['perplexity','theta','maxIterations','learningRate','momentum','finalMomentum','switch','seed','transform','distance','localFit','legacyVp'],
   neighborMatch:[...Object.keys(matchDefaults),'matchKeys','compareField','matchOperator','matchValue'],
   ...Object.fromEntries(localMaps.map(k=>[k,localArgs])),
-  pcp:[...classStyle,'standard','showStats','showAxes','digits'],
+  pcp:[...classStyle,'displayFixed','scientific','displayDigits','background','legendBackground','standard','showStats','showAxes','digits'],
   bubble:[...classStyle,'scale','opacity','standard','axisDigits','axisFixed','origin','outlines','background','legendBackground','displayDigits','scientific'],
   '3d':[...plotStyle,'highlight','background','dataPoints','angles','zoom','projectTo','rotate','distances','quality','radius','lineWidth','lineColor',
     'neighbors','connections','brushCenter','brushSize','clearBox'],

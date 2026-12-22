@@ -88,7 +88,7 @@ export function pack(scene, buffer) {
     for (let j = 1; j < coords.length; j++) {
       const a = coords[j - 1],
         b = coords[j];
-      emit(a[0], a[1], b[0], b[1], width, color, key, segment);
+      emit(a[0], a[1], b[0], b[1], width, color, key, scene.pcp&&key?8:segment);
     }
   }
   const wire = rgba('#2c74b0', scene.lineAlpha);

@@ -44,7 +44,7 @@ struct Quad {
       center += vec2f(dims.x*.5, mark.xyuv.w - dims.y*.5);
       halfSize = dims*.5;
     }
-    case 1u: { // PCP, whiskers, or LOWESS
+    case 1u, 8u: { // PCP, whiskers, or LOWESS
       let delta = mark.xyuv.zw - xy;
       let n = length(delta);
       unit = delta / max(.0001,n);
@@ -57,7 +57,10 @@ struct Quad {
   let local = signXY * (halfSize + view.pixel);
   let p = center + unit*local.x + vec2f(-unit.y,unit.x)*local.y;
   var color = unpack4x8unorm(mark.color);
-  if (mark.kind == 5u) {
+  if (mark.kind == 8u) {
+    if (overlay) { color.a = 1.; }
+    else if (view.selection != 0u) { color.a *= .18; }
+  } else if (mark.kind == 5u) {
     // GeoDa's multicolor histogram shows the selected fraction in the
     // original bin color, dimming the remainder of each bar.
     if (!overlay && view.selection != 0u) { color.a *= .18; }

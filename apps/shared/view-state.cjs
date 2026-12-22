@@ -131,14 +131,14 @@ const inRange=(v,lo,hi)=>Number.isFinite(v)&&v>=lo&&v<=hi;
 const triple=(v,lo,hi)=>Array.isArray(v)&&v.length===3&&v.every(t=>inRange(t,lo,hi));
 function multiOptions(kind,fields,o){
   const settings={};
-  const flags=kind==='bubble'?['axisFixed','standard','origin','outlines','scientific']:kind==='pcp'?['standard','showAxes','showStats']:kind==='3d'?['rotate','distances','neighbors','connections','dataPoints']:[];
+  const flags=kind==='bubble'?['axisFixed','standard','origin','outlines','scientific']:kind==='pcp'?['standard','showAxes','showStats','displayFixed','scientific']:kind==='3d'?['rotate','distances','neighbors','connections','dataPoints']:[];
   for(const key of [...flags,'status']){
     if(key in o){
       if(typeof o[key]!=='boolean')return null;
       settings[key]=o[key];
     }
   }
-  const controls=kind==='bubble'?[['opacity',0,1],['scale',.05,2],['axisDigits',0,9],['displayDigits',0,9]]:kind==='pcp'?[['digits',0,6]]:
+  const controls=kind==='bubble'?[['opacity',0,1],['scale',.05,2],['axisDigits',0,9],['displayDigits',0,9]]:kind==='pcp'?[['digits',0,6],['displayDigits',0,9]]:
     [['zoom',.35,3],['quality',1,3],['radius',1,12],['lineWidth',.5,5]];
   for(const [key,lo,hi] of controls){
     if(!(key in o))continue;
@@ -169,7 +169,7 @@ function multiOptions(kind,fields,o){
     settings.colorField=color;
     if(!classification(settings,{theme:kind==='bubble'?'stddev':'none',k:6,...o},'theme','k','colorCuts',true))return null;
   }
-  for(const key of kind==='3d'?['point','lineColor','background','highlight']:kind==='bubble'?['point','background','legendBackground']:['point']){
+  for(const key of kind==='3d'?['point','lineColor','background','highlight']:['bubble','pcp'].includes(kind)?['point','background','legendBackground']:['point']){
     if(o[key]===undefined)continue;
     if(typeof o[key]!=='string'||!/^#[0-9a-f]{6}$/i.test(o[key]))return null;
     settings[key]=o[key];

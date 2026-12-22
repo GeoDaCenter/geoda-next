@@ -24,7 +24,12 @@ async function exerciseViz36(step){
     await wait(()=>+root().dataset.count===n&&all('[data-scatter] [data-slot][fill="#ff6313"]').length===n,'linked '+n);
   }
   if(step==='pcp'){
-    await wait(()=>q('[data-variables40=pcp][open] [data-variable-ok]:enabled'),'PCP variables');
+    await wait(()=>q('[data-variables40=pcp][open]'),'PCP variables');
+    for(const field of 'CAPRAT13,Z_13,LIQASS_13,NPL_13,LLP_13,INTR_13,DEPO_13,EQLN_13,SERV_13,EXPE_13'.split(',')){
+      const option=Array.from(q('[data-pcp-list="0"]').options).find(o=>o.value===field);
+      option.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));
+      await wait(()=>Array.from(q('[data-pcp-list="1"]').options).some(o=>o.value===field),field);
+    }
     q('[data-variable-ok]').click();
     const canvas='canvas[data-layer=fallback]';
     await wait(()=>q('.m20[aria-busy=false]')&&+q(canvas)?.dataset.selected===2,'linked PCP');

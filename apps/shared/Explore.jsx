@@ -270,36 +270,32 @@ export function makeScene(ctx, W, H, opts) {
     const transforms = standardAxes(vars,valid,table);
     axes=[];
     const details=opts.showStats!==false&&table;
-    const format=v=>v.toFixed(opts.digits??2);
+    const format=v=>plotNumber(v,opts.digits??4,opts.displayFixed||!Number.isInteger(v));
     const all = domain(limits.flatMap((pair, j) => pair.map(transforms[j])));
     const X = (j, v) => x + w * (standard ? unit(transforms[j](v), all) : unit(v, limits[j]));
     if (standard&&opts.showAxes!==false) {
-      for(const z of [-2,2])if(z>all[0]&&z<all[1]){
+      const step=Math.max(1,Math.ceil(28*(all[1]-all[0])/Math.max(w,1)));
+      ctx.setLineDash?.([6,5]);
+      for(let z=Math.ceil(all[0]/step)*step;z<=all[1];z+=step){
         const edge=x+w*unit(z,all);
-        line(edge,y(0),edge,y(vars.length-1),'#ce8b63',1);
+        line(edge,y(0),edge,y(vars.length-1),muted,1);
+        label(String(z),edge,y(vars.length-1)+14,'center',ink,11);
       }
-      const zero = x + w * unit(0, all);
-      line(zero, y(0), zero, y(vars.length - 1), '#8bc6c0', 2);
+      ctx.setLineDash?.([]);
     }
     names.forEach((name, j) => {
       const row = y(j);
       if(opts.showAxes===false)return;
-      line(x, row, x + w, row, '#a0b6c9', 1.5);
+      line(x,row,x+w,row,opts.night?'#a4dfae':'#285b31',1.5);
       const active=opts.result?.color?.theme.field===name;
       label(name, x - 13, row-(details?18:0), 'right', active?teal:ink, 12, true, x - 40);
       if(details){
         const {min,max,mean,sd}=table[j];
         const values=standard?[transforms[j](min),transforms[j](max),0,sd===0?0:1]:[min,max,mean,sd];
         const [lo,hi,m,s]=values.map(format);
-        const labels=['['+lo+', '+hi+']','mean  '+m,'s.d.  '+s];
+        const labels=['['+lo+', '+hi+']',t('mean')+'  '+m,t('s.d.')+'  '+s];
         labels.forEach((text,k)=>label(text,x-13,row-5+11*k,'right',muted,10,false,106));
         axes.push({name,values,labels});
-      }
-      for (let k = 0; k <= 4; k++) {
-        const [l, r] = standard ? all : limits[j],
-          xp = x + (k * w) / 4;
-        line(xp, row - 4, xp, row + 4, '#819caf');
-        annotations.push({ text: fmt(l + (k * (r - l)) / 4), x: xp, y: row - 15 });
       }
     });
     for (const i of valid) {
@@ -307,9 +303,7 @@ export function makeScene(ctx, W, H, opts) {
       lines.push({coords,i,color:swatch(opts.result?.color,i,opts.point)});
       visible.add(i);
     }
-    caption = standard
-      ? 'Standardized values · teal at 0 · orange at ±2σ'
-      : 'Original values · each axis has its own range';
+    caption=t(standard?'Standardized values':'Original values · each axis has its own range');
   }
   if (kind === 'matrix') {
     const k=vars.length,width=(W-92)/k,height=(H-50)/k;
@@ -407,7 +401,7 @@ export function makeScene(ctx, W, H, opts) {
     boxes,
     curve: smooth,
     axes,
-    lineAlpha,
+    lineAlpha,pcp:kind==='pcp',
     classicBox:kind==='box',
     hollow:kind==='box'||kind==='SCATTER'||kind==='matrix',
     bubble:kind==='bubble',outlines:opts.outlines,
@@ -586,7 +580,7 @@ export function hits(scene, [x, y], [xx, yy], shape = 'rectangle') {
 
 function fallbackPaint(ctx, canvas, scene, slots, n) {
   scene.base ??= fallbackLayer(scene, canvas);
-  ctx.globalAlpha = slots.size ? (scene.bars[0]?.preserveColor ? 0.18 : 0.84) : 1;
+  ctx.globalAlpha = slots.size ? (scene.pcp||scene.bars[0]?.preserveColor ? 0.18 : 0.84) : 1;
   ctx.drawImage(scene.base, 0, 0);
   ctx.globalAlpha = 1;
   ctx.scale(scene.dpr, scene.dpr);
@@ -595,8 +589,9 @@ function fallbackPaint(ctx, canvas, scene, slots, n) {
   ctx.strokeStyle = orange;
   ctx.lineWidth = 2;
   if (n) {
-    for (const { i, coords } of scene.lines) {
+    for (const { i, coords, color } of scene.lines) {
       if (!slots.has(i)) continue;
+      if(scene.pcp)ctx.strokeStyle=color||blue;
       ctx.beginPath();
       for (const [x, y] of coords) ctx.lineTo(x, y);
       ctx.stroke();

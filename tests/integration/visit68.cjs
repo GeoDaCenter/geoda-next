@@ -70,8 +70,8 @@ async function plot68(action){
   const key=(s,v)=>q(s).dispatchEvent(new KeyboardEvent('keydown',{key:v,bubbles:true,cancelable:true}));
   if(action==='start'){
     await wait(()=>q('[data-variables40=pcp][open]'));
-    const initial=include();
-    await click('[aria-label="Exclude all"]');
+    const initial=['peduc_20','pserv_20','pepov_20','pss_20'];
+    if(include().length)throw Error('Expected empty Include');
     if(!q('[data-variable-ok]').disabled)throw Error('Allowed zero axes');
     await select('[aria-label=Exclude]',initial[0]);
     await click('[aria-label="Include selected"]');
@@ -102,7 +102,10 @@ async function plot68(action){
     await click('[data-pcp-axes]');
     await wait(()=>!q('[data-handle]')&&!axes().length);
     await click('[data-pcp-axes]');
-    await select('[aria-label="Set Display Precision"]','3');
+    await click('[data-precision=pcp]');
+    q('[name=digits]').value='3';
+    await click('dialog button[type=submit]');
+    await menu();
     await click('[data-pcp-standard]');
     await click('[data-multi-options]');
     await select('select[aria-label="Classification Themes"]','geoquantile');
@@ -116,6 +119,8 @@ async function plot68(action){
     return {afterMove,afterClick:legend(),shown:axes(),counts:all('[data-multi-class]').map(b=>+b.dataset.count)};
   }
   if(action==='cube'){
+    await wait(()=>q('[data-variable="2"]'));
+    for(const [j,v] of ['peduc_20','pserv_20','pepov_20'].entries())await select('[data-variable="'+j+'"]',v);
     await click('[data-variables40][open] [data-variable-ok]');
     await wait(()=>ready()&&+chart().dataset.selected===1);
     return {fields:fields(),selected:+chart().dataset.selected};

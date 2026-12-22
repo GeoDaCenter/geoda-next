@@ -63,7 +63,12 @@ async function exercisePlots32(kind){
   if(kind==='bubble'||kind==='3d'){
       for(const [i,v] of ['peduc_20','pserv_20','pepov_20'].entries())await set('[data-variable="'+i+'"]',v);
     }
-    await click('[data-variables40][open] [data-variable-ok]');
+  if(kind==='pcp')for(const field of ['peduc_20','pserv_20','pepov_20','pss_20']){
+      const option=Array.from(q('[data-pcp-list="0"]').options).find(o=>o.value===field);
+      option.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));
+      await wait(()=>Array.from(q('[data-pcp-list="1"]').options).some(o=>o.value===field),field);
+    }
+  await click('[data-variables40][open] [data-variable-ok]');
   await wait(draw,'drawing');
   if(kind==='bubble'){
     const initial=await counts('[data-multi-class]',[0,90,225,152,82,21]);
