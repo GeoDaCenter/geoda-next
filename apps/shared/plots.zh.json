@@ -1,4 +1,5 @@
 {
+  "Selectable Fill Color": "要素填色",
   "Change Fill Color of Selected": "修改选中项填充颜色",
   "Too many links to display. Choose sparser weights.": "连接数过多，请选择更稀疏的空间权重。",
   "Point Radius": "点半径",

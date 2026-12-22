@@ -8,6 +8,7 @@ import {WindowFrame} from './WindowFrame.jsx';
 import {style} from './Explore.jsx';
 import {Panel as StatPanel,css as statCss} from './StatMap19.jsx';
 import {MatchMap,Parallel28,css as matchCss} from './Neighbor28.jsx';
+import {MapColors,useLisaAppearance} from './LisaAppearance.jsx';
 import {ConnectivityMenu,useLisaConnectivity} from './LisaConnectivity.jsx';
 import {usePlotText} from './locale.jsx';
 import {LisaSaveFields,Scatter,Panel,PairMap,css as lisaCss} from './Lisa26.jsx';
@@ -94,6 +95,7 @@ export function OutputMap({model:m,owner,epoch,run,selected,onSelect,onPreview,o
   const connectivity=useLisaConnectivity();
   const [shape,setShape]=useState(m.shape??'rectangle');
   const [status,setStatus]=useState(m.status??true);
+  const appearance=useLisaAppearance(shape,setShape,status,setStatus);
   const [colors,changeColors]=useState(m.colors);
   const [error,warn]=useState('');
   const id=epoch+'/'+owner;
@@ -139,7 +141,7 @@ export function OutputMap({model:m,owner,epoch,run,selected,onSelect,onPreview,o
       <MatchMap {...m} data={{keys:m.keys}} selected={selected} {...links}/>
     </div>
   </section>;
-  const display=m.colors?{...m,run,controls,connectivity,id,epoch,status,setStatus,colors,changeColors,warn}:null;
+  const display=m.colors?{...m,run,controls,connectivity,appearance,id,epoch,status,setStatus,colors,changeColors,warn}:null;
   if(display)panel.view={...m.view,legends:{...m.view.legends,
     [m.type]:m.view.legends[m.type].map(row=>row.i<0?row:{...row,color:colors[m.type][row.i]})}};
   const title=display?lisaTitle(m.type,m.result,m.weightsLabel,t):m.title;
@@ -197,6 +199,9 @@ export function OutputMap({model:m,owner,epoch,run,selected,onSelect,onPreview,o
       </>:menu?.page==='connectivity'?<>
         {back('Connectivity')}
         <ConnectivityMenu state={connectivity}/>
+      </>:menu?.page==='color'?<>
+        {back('Color')}
+        <MapColors appearance={appearance} edit={()=>controls.current.colors()}/>
       </>:menu?.page==='shape'?<>
         {back('Selection Shape')}
         <ShapeOptions {...{shape,setShape}}/>
@@ -206,10 +211,11 @@ export function OutputMap({model:m,owner,epoch,run,selected,onSelect,onPreview,o
         {display&&m.graphSpec&&!m.split&&submenu('Connectivity','connectivity')}
         {linked&&submenu('Select All…','scope')}
         {submenu('Selection Shape','shape')}
-        {display&&<button onClick={()=>controls.current.colors()}>{t('Color…')}</button>}
+        {display&&!m.split?submenu('Color','color'):display&&<button onClick={()=>controls.current.colors()}>{t('Color…')}</button>}
         {(m.paired||display)&&<label><input type="checkbox" checked={status} onChange={e=>setStatus(e.target.checked)}/>{t('Show Status Bar')}</label>}
         {(m.paired||display)&&<>
           <hr/>
+          {linked&&<button data-linked-selection="" onClick={()=>run({model:'plot_selection'}).catch(e=>warn(e.message))}>{t('Save Selection')}</button>}
           <button data-lisa-copy="" onClick={()=>image('copy')}>{t('Copy Image to Clipboard')}</button>
           <button onClick={()=>image('save')}>{t('Save Image As…')}</button>
         </>}

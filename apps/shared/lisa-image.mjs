@@ -132,7 +132,7 @@ function draw(panel,type){
     if(!shape)return;
     const marked=active.has(i);
     const color=palette.get(view[type][i]);
-    const stroke=marked?lisaOutline(color):'#929ca3';
+    const stroke=marked?lisaOutline(color):panel.appearance?.summary.outlines===false?'transparent':'#929ca3';
     const symbol=panel.graph?.symbol(i,active,color,stroke,marked?1:.45);
     const opacity=(symbol?.opacity??(active.size&&!marked ? .43 : 1))*(panel.base?.opacity??1);
     ctx.globalAlpha=opacity*(panel.stack?.opacity??1);
@@ -166,10 +166,17 @@ function draw(panel,type){
   }else{
     const [x,y,z]=panel.camera??[.5,.5,1];
     ctx.beginPath();ctx.rect(195,41,605,377);ctx.clip();
+    if(panel.appearance?.summary.background){
+      ctx.fillStyle=panel.appearance.summary.background;
+      ctx.fillRect(195,41,605,377);
+    }
     ctx.translate(497,230);ctx.scale(z,z);ctx.translate(-584*x,-370*y);
     drawBackdrop(ctx,panel.base);
     panel.stack?.below.forEach(layer=>layer.draw(ctx));
-    if(panel.stack?.visible!==false&&!panel.graph?.hidden)paths.forEach((_,i)=>paint(i));
+    if(panel.stack?.visible!==false&&!panel.graph?.hidden){
+      paths.forEach((_,i)=>paint(i));
+      panel.border?.draw(ctx);
+    }
     panel.stack?.above.forEach(layer=>layer.draw(ctx));
     panel.graph?.draw(ctx);
   }
@@ -235,13 +242,15 @@ export async function readLisaMap(args){
     if(args.camera)panel.setCamera(args.camera);
     if(args.style)panel.base.configure(args.style);
     if(args.connectivity)panel.graph.configure(args.connectivity);
-    return {camera:panel.camera,style:panel.base?.options,background:panel.base?.summary,connectivity:panel.graph?.summary};
+    if(args.appearance)panel.appearance.configure(args.appearance);
+    return {camera:panel.camera,style:panel.base?.options,background:panel.base?.summary,connectivity:panel.graph?.summary,appearance:panel.appearance?.summary};
   }
   const {view,keys,result,selected,split}=panel;
   if(cell!==undefined&&(!Number.isInteger(cell)||!split?.groups[cell]))throw Error('Invalid conditional map cell');
   const legend=view.legends[map];
   const meta={legend,fields:result.fields,cutoff:view.cutoff,permutations:result.permutations,
     seed:result.seed,ranges:result.ranges,selected:selected.length,total:keys.length};
+  if(panel.appearance)meta.appearance=panel.appearance.summary;
   if(panel.graph)meta.connectivity=panel.graph.summary;
   if(panel.stack?.summary)Object.assign(meta,{layers:panel.stack.summary,layersReady:panel.stack.ready});
   if(panel.base?.image)meta.attribution=tileCredit;

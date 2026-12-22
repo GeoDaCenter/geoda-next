@@ -31,7 +31,7 @@
 |19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核|
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–4，其他扩展如跨期比较独立复核|
 |21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–4，转入局部图窗口|
-|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–11，下一项 Time|
+|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–12，下一项 Time|
 |23|Time|旧版打开 Oaxaca 四组工程，实跑播放器和编辑器|双端播放、滞后轴、三期四组导入、增删时期、时空表预览和重开通过|见 23.1–23.2，空占位和数据库导出未支持，下一项 Averages Chart|
 |24|Averages Chart|操作，All / Selected vs Unselected、时期、右键、双重差分独立报告和保存确认|两端核对面板、反选、推断指标和重开|见 24.1，下一项 Regression|
 |25|Regression|操作，OLS、Spatial Lag、Spatial Error、保存到表格、报告右键|两端核对回归系数、协方差、570 行预测误差与项目重开|见 25.1，回到第 1 项复核数据入口|
@@ -981,6 +981,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 按教材 §16.3 图 16.2 在旧版重开 Oaxaca 的 2010 年 p_PHA。实际点 Show Selection and Neighbors、Show Graph、Light / Normal / Strong、Change Edge Color、Hide Map。未开图时边和隐藏项禁用。只开图显示全图，显示邻居时随选择和悬停聚焦，Hide Map 保留线。打开旧版边线颜色框后取消，其余颜色按菜单及启用状态比对。
 - 主图和独立显著性图按各自窗口设置边色、线宽、邻居及选中符号。Rust 按本次分析的权重提取拓扑，超过一百万条有向连接会提示更换较稀疏的矩阵。连线仅为显示去重，邻居仍按出向取。geoda_lisa_navigate 增加 connectivity，geoda_lisa_map 返回连接摘要，PNG 与窗口共用显示设置。视图设置限本次窗口。
 - visit298 中文 Electron / Metal 与英文 Chromium / Wasm 通过，旧版 OaxacaOaxacaQ178.gal 3,306 条有向记录对应 1,653 条去重边。ID 20001 有 6 个邻居，选中 116 个核心地区时邻居 252 个，选区不变。核对右键依赖、仅连线、颜色、PNG 和双窗隔离，见 runs/phase298/graph.png。
+
+### 22.1.12　地图外边界、颜色、选区形状与 Save Selection · 阶段 299
+
+- 接着教材图 16.2 的旧版显著性图，取消 Outlines Visible 后 Show Map Boundary 才能启用。实际打开 Selectable Fill Color 和 Background Color 后取消，关闭与恢复状态栏，拖动圆、线，再从 Options 切回矩形。Save Selection 默认 SELECTED、1、0，未勾选邻居。取消不写入。
+- 两端在独立地图窗口加入 Color 子菜单。要素填色打开当前专题图各类别的颜色编辑器，保留各类区别。内部轮廓和外边界互斥。geoda_lisa_navigate 增加 appearance，含 background、outlines、boundary、shape 和 status。显著性图可直接进入 Save Selection。形状和颜色按窗口区分。
+- visit299 中文 Electron / Metal 和英文 Chromium / Wasm 通过，核对外边界、背景、状态栏、实际圆/线框选、矩形复位、取消填色、保存选区默认值，及拒绝冲突参数。在 p = 0.001 类别选择 9 个地区，通过 geoda_selection_save 写入 570 行，抽查选中的 9 行值均为 1。见 runs/phase299/perimeter.png。
 
 ## 复核依据
 

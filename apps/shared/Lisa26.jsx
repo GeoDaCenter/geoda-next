@@ -38,6 +38,7 @@ function useLisaText(){
   return useLanguage()==='zh'?label=>label==='Negative'?t('Negative association'):
     label==='Positive'?t('Positive association'):t(label):t;
 }
+import {MapColors,useLisaAppearance,useLisaPerimeter} from './LisaAppearance.jsx';
 import {ConnectivityMenu,useLisaGraph,useLisaConnectivity} from './LisaConnectivity.jsx';
 import {useLisaLayers} from './LisaLayers.jsx';
 import {useLisaBase} from './LisaBase.jsx';
@@ -133,7 +134,7 @@ export const css=`
 }
 `;
 
-function GeoMap({type,navigation,base,stack,graph,boxValues,geo,keys,selected,onSelect,onPreview,onCancel,result,view,slots,overlay,shape,outlines,contextId,fit=false}){
+function GeoMap({type,navigation,base,stack,graph,appearance,border,boxValues,geo,keys,selected,onSelect,onPreview,onCancel,result,view,slots,overlay,shape,outlines,contextId,fit=false}){
   const t=useLisaText();
   const centers=useMemo(()=>{
     const include=slots&&new Set(slots);
@@ -147,7 +148,7 @@ function GeoMap({type,navigation,base,stack,graph,boxValues,geo,keys,selected,on
     if(!d)return null;
     const {color,label}=palette.get(view[type][i]);
     const mark=active.has(i);
-    const stroke=mark?lisaOutline(color):outlines?'#929ca3':'white';
+    const stroke=mark?lisaOutline(color):appearance?.summary.outlines===false?'none':outlines?'#929ca3':'white';
     const symbol=graph?.symbol(i,active,color,stroke,mark?1:.45);
     return <path key={i} data-slot={i} data-graph-neighbor={symbol?.linked||undefined} data-category={view[type][i]} data-marked={mark} d={d}
       fillRule="evenodd" fill={symbol?.fill??color} fillOpacity={stack?.opacity??1} opacity={graph?.hidden?0:(symbol?.opacity??(active.size&&!mark ? .43 : 1))*(base?.opacity??1)}
@@ -160,6 +161,7 @@ function GeoMap({type,navigation,base,stack,graph,boxValues,geo,keys,selected,on
     {stack?.below.map(v=>v.artwork)}
     {contextId&&<use href={'#'+contextId} fill="#c9c9c9" fillRule="evenodd" pointerEvents="none"/>}
     {stack?.visible!==false&&(slots?slots.map(paint):geo.paths.map((_,i)=>paint(i)))}
+    {!graph?.hidden&&stack?.visible!==false&&border?.artwork}
     {stack?.above.map(v=>v.artwork)}
     {graph?.artwork}
     {overlay}
@@ -205,6 +207,8 @@ function MoranPanel({type,display,...props}){
   const [camera,setCamera]=useState([.5,.5,1]);
   const [redraw,refresh]=useState(0);
   const stack=useLisaLayers(props,display,camera[2]);
+  const appearance=display.appearance;
+  const border=useLisaPerimeter(props.geo,appearance,camera[2],!props.split);
   const graph=useLisaGraph(display,props.geo,selected,hover,props.split,camera[2]);
   const base=useLisaBase(props.geo,camera,epoch,display.run,props.split,redraw);
   const nav=useSvgNavigation(camera,setCamera,type,()=>{
@@ -212,7 +216,7 @@ function MoranPanel({type,display,...props}){
     onSelect(keys.flatMap((_,i)=>marked.has(i)?[]:[i]),'replace');
   },()=>refresh(v=>v+1),584,370,'Map tools',true,{basemap:base.button,layers:stack.buttons});
   const panel={...props,status,weightsLabel:display.weightsLabel,scopeRows:display.scopeRows,components:display.components,
-    ...(!props.split&&{camera,setCamera,base,stack,graph})};
+    ...(!props.split&&{camera,setCamera,base,stack,graph,appearance,border})};
   const title=t(titles[type]);
   const legend=view.legends[type];
   const tally=new Map();
@@ -239,7 +243,7 @@ function MoranPanel({type,display,...props}){
   return <div className="lisa-panel lm-panel" data-lisa-map={type}>
     <div ref={tools}>
         {draft&&<div className="lm-menu lm-colors" role="dialog" aria-label={titles[type]+' colors'}>
-          <b>{title} · Color</b>
+          <b>{title} · {t('Color')}</b>
           {legend.filter(row=>row.i>=0).map(({i,label})=>
             <label key={i}><input aria-label={label} type="color" value={draft[i]}
               onChange={e=>edit(draft.map((c,j)=>j===i?e.target.value:c))}/>{t(label)}</label>)}
@@ -256,10 +260,10 @@ function MoranPanel({type,display,...props}){
           onClick={e=>onSelect(matching(view[type],i),mode(e))}>
           <i style={{background:color}}/>{t(label)} ({n}){!!tally.get(i)&&<strong>{tally.get(i)}</strong>}
         </button>)}</div>
-      <div ref={base.canvas} className="lm-canvas" onPointerLeave={()=>inspect(null)}
+      <div ref={base.canvas} className="lm-canvas" style={{backgroundColor:!props.split?appearance.summary.background:undefined}} onPointerLeave={()=>inspect(null)}
         onPointerMove={e=>inspect(e.target.dataset.slot==null?null:+e.target.dataset.slot)}>
         {props.split?<ClusterGrid {...props}/>:
-          <GeoMap key={redraw} {...props} type={type} navigation={nav} graph={graph} stack={stack} base={base} outlines/>}
+          <GeoMap key={redraw} {...props} type={type} navigation={nav} appearance={appearance} border={border} graph={graph} stack={stack} base={base} outlines/>}
       </div>
     </div>
     {status&&info&&<div className="lm-status" role="status">
@@ -456,8 +460,9 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
   const {menu,setMenu,dismiss,toggleMenu,openMapMenu,trigger}=useLisaMenu(!result||busy||!!popup,'lisa26-options',undefined,t);
   const controls=React.useRef(null);
   const connectivity=useLisaConnectivity();
+  const appearance=useLisaAppearance(shape,setShape,status,setStatus);
   const graphSpec=name==='@knn'?{name:'',params:{knn}}:{name,params:{}};
-  const display={controls,run,connectivity,graphSpec,id:epoch+'/'+owner,epoch,status,setStatus,colors,changeColors,warn,
+  const display={controls,run,appearance,connectivity,graphSpec,id:epoch+'/'+owner,epoch,status,setStatus,colors,changeColors,warn,
     scopeRows,components,
     weightsLabel:name==='@knn'?knn.k+'-NN · '+knn.metric:undefined};
   const view=useMemo(()=>{
@@ -759,7 +764,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
     {check('significance','Significance Map')}{!join&&check('cluster','Cluster Map')}
     {!join&&!getis&&!(median&&chooseOutputs)&&(!geary||multi&&!chooseOutputs)&&check('scatter',multi?'Parallel Coordinate Plot':median?'Median Scatter Plot':'Moran Scatter Plot')}
   </>;
-  const paths={connectivity:'Connectivity',filter:'Significance Filter',compare:'Compare Maps',display:'Map Display',shape:'Selection Shape',
+  const paths={color:'Color',connectivity:'Connectivity',filter:'Significance Filter',compare:'Compare Maps',display:'Map Display',shape:'Selection Shape',
     overlap:'Map Overlap',save:'Save & Export'};
   return <section className="xp-root lisa-root" data-choosing={chooseOutputs||join&&!result||undefined} data-lisa-results={result?'':undefined} onKeyDown={e=>{
     if(e.key==='Escape'&&popup&&!busy){e.stopPropagation();show('');}
@@ -825,11 +830,13 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
         {canStyle&&!split&&submenu('lisa-connectivity','Connectivity','connectivity')}
         <button id="lisa26-select" onClick={()=>show('Select All')}>{t('Select All…')}</button>
         {submenu('lisa-shape-menu','Selection Shape','shape')}
+        {canStyle&&!split&&submenu('lisa-color-menu','Color','color')}
         {submenu('lisa-display-menu','Map Display','display')}
         <hr/>
         <button id="lisa26-save" onClick={savePopup}>{t('Save Results…')}</button>
         {submenu('lisa-export-menu','Save & Export','save')}
       </div>
+      <div hidden={page!=='color'}><MapColors appearance={appearance} edit={()=>controls.current?.colors()}/></div>
       <div hidden={page!=='connectivity'}><ConnectivityMenu state={connectivity}/></div>
       <div hidden={page!=='filter'}>
         {levels.map(v=><button key={v} disabled={v<view.floor} aria-pressed={method==='alpha'&&v===cutoff}

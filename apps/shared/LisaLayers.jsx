@@ -20,7 +20,7 @@ function projectLayers(scene,extent){
 
 // Match the map renderer: a pixel is an outside edge only if it
 // borders empty space, independent of the neighboring feature's ID.
-function perimeter(polygons,outline,id,z){
+export function perimeter(polygons,outline,id,z){
   const stroke=rgb(outline);
   const artwork=<g key={id} data-lisa-boundary={id} pointerEvents="none" fillRule="evenodd">
     <filter id={id} colorInterpolationFilters="sRGB">

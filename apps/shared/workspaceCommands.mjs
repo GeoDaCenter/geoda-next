@@ -316,8 +316,9 @@ export const workspaceTools=[
     {epoch,index:integer(0,4095)},['epoch','index']),
   tool('view_open','Open one independent linked study. For mapView specify a field and style. Use k=2–10 for geoquantile, geojenks or geoequal. Themeless style is themeless. '+help,{epoch,kind:choice(...kinds),...plotArgs},['epoch','kind','fields']),
   tool('view_update','Update the named window, retaining its other settings. On a linked LISA significance map, send threshold with optional correction (alpha, bonferroni or fdr) or permutations with optional seed and ranges to recompute both maps in place. '+help,{epoch,id,...plotArgs},['epoch','id']),
-  tool('lisa_navigate','Read or set the independent camera for one visible LISA map. Supply camera [x,y,zoom] relative to the full extent, x and y from -1 to 2 (y down), zoom 1–24. Reset with [0.5,0.5,1]. Omit camera and style to read. Set connectivity to inspect the analysis weights without changing the selection. Hide the map only with showGraph enabled. Optionally set a window basemap. Online themes require online=true and send tile requests to OpenFreeMap. Read background for offline, loading or online status.',
+  tool('lisa_navigate','Read or set the independent camera for one visible LISA map. Supply camera [x,y,zoom] relative to the full extent, x and y from -1 to 2 (y down), zoom 1–24. Reset with [0.5,0.5,1]. Omit camera and style to read. Use appearance for background, outlines or boundary, shape and status. Set connectivity to inspect the analysis weights without changing the selection. Hide the map only with showGraph enabled. Optionally set a window basemap. Online themes require online=true and send tile requests to OpenFreeMap. Read background for offline, loading or online status.',
     {epoch,id,map:choice('cluster','significance'),camera:list(3,3,number(-1,24)),
+      appearance:{type:'object',properties:{outlines:bool,boundary:bool,background:color,shape:choice('rectangle','circle','line'),status:bool},required:[],additionalProperties:false},
       connectivity:{type:'object',properties:{showGraph:bool,showNeighbors:bool,hideMap:bool,thickness:choice('light','normal','strong'),
         edgeColor:color,selectedFill:color,selectedOutline:color,neighborFill:color},required:[],additionalProperties:false},
       basemap:choice(...baseSources),online:bool,labels:bool,rivers:bool,monochrome:bool,transparency:integer(0,100)},['epoch','id','map']),
@@ -1315,15 +1316,17 @@ export async function workspaceCommand(name,args,host){
     const camera=args.camera;
     if(camera&&(camera[0]>2||camera[1]>2||camera[2]<1))throw Error('Invalid map camera.');
     const read=()=>host.lisaMap({id:targetMap.id,map:args.map,navigate:true});
-    const {epoch:unused,id,map,camera:requested,online,connectivity,...settings}=args;
+    const {epoch:unused,id,map,camera:requested,online,connectivity,appearance,...settings}=args;
+    if(appearance?.outlines&&appearance.boundary)throw Error('Choose outlines or boundary.');
     const style=Object.keys(settings).length?settings:undefined;
     if(Object.hasOwn(onlineThemes,style?.basemap)!==(online===true))throw Error('Online styles require online=true.');
     if(style&&(!style.basemap||style.basemap==='none'&&Object.keys(style).length>1))throw Error('Choose a basemap first.');
     if(connectivity?.hideMap&&!(connectivity.showGraph??(await read()).connectivity?.showGraph))
       throw Error('Enable Show Graph before hiding the map.');
-    if(camera||style||connectivity)await host.lisaMap({id:targetMap.id,map:args.map,navigate:true,camera,style,connectivity});
+    if(camera||style||connectivity||appearance)await host.lisaMap({id:targetMap.id,map:args.map,navigate:true,camera,style,connectivity,appearance});
     let actual=await read();
-    const pending=()=>connectivity&&!actual.connectivity?.error&&(!actual.connectivity?.ready||
+    const pending=()=>appearance&&Object.entries(appearance).some(([k,v])=>actual.appearance?.[k]!==v)||
+      connectivity&&!actual.connectivity?.error&&(!actual.connectivity?.ready||
       Object.entries(connectivity).some(([k,v])=>actual.connectivity[k]!==v))||camera&&actual.camera.join()!==camera.join()||style&&(
       Object.entries(style).some(([k,v])=>actual.style?.[k]!==v)||actual.background==='loading');
     for(let i=0;pending();i++){
