@@ -1,4 +1,7 @@
 {
+  "Use classic natural breaks": "使用经典自然断点法",
+  "Exact Jenks": "精确 Jenks",
+  "Natural breaks algorithm": "自然断点算法",
   "Find a palette": "查找配色",
   "Search palettes by name or group": "按名称或分组查找配色",
   "Color palettes": "调色板",

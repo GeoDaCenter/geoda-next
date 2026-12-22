@@ -85,7 +85,7 @@ const perKind={...pairArgs,
   averages:['meanGroups','periods','fixed','showSettings','axisDigits','valueRange','seriesName'],
   matrix:['resetColors','axisFixed','intervals','multicolor','shape','line','point','axisDigits','standard','regimes','linear','lowess','slopes','details','span','iterations','delta'],
   conditional:[...plotStyle,'legendFixed','legendWidth','legendPosition','dockLegend','showAxes','axisDigits','axisFixed','digits','displayFixed','outlines','boundary','background','line','intervals','slopes','lowess','span','delta','iterations','displayDigits','legendBackground','scientific','facet','hm','hk','vm','vk','theme','k','regression','hinge','hCuts','vCuts','colorCuts'],
-  mapView:['categoryOutlines','legendWidth','legendPosition','dockLegend','legendBackground','style','k','displayDigits','scientific','reference','sync','preset','showSettings','basemap','online','labels','rivers','monochrome','transparency'],
+  mapView:['naturalBreaks','categoryOutlines','legendWidth','legendPosition','dockLegend','legendBackground','style','k','displayDigits','scientific','reference','sync','preset','showSettings','basemap','online','labels','rivers','monochrome','transparency'],
   cartogram:['categoryOutlines','status','shape','legendWidth','legendPosition','dockLegend','legendBackground','displayDigits','scientific','style','k','cartCamera','cartIterations','cartOrder','cartColors','linkedMap','showSettings'],
   colocation:['coScheme','excludeCodes','coOrder','coColors','showSettings'],
   movie:['frame','cutoff','revision','descending','cumulative','loop','reverse','speed','movieSpeed','moviePeriod','showSettings'],
@@ -106,6 +106,7 @@ const perKind={...pairArgs,
 const cutList=list(1,9,{type:'number'});
 const color={type:'string',pattern:'^#[0-9a-fA-F]{6}$'};
 const plotArgs={
+  naturalBreaks:{...choice('classic','exact'),description:'mapView geojenks only. Classic GeoDa seed 123456789 (new maps) or exact Jenks.'},
   categoryOutlines:{...list(0,66,string(7,0)),description:'mapView or cartogram outlines in original class order. Each value is #rrggbb or empty to inherit. [] resets.'},
   legendFixed:bool,legendWidth:integer(0,480),legendPosition:list(2,2,number(0,1)),dockLegend:bool,legendBackground:color,
   cartCamera:list(3,3,number(-1,24)),
@@ -680,7 +681,12 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
   if(kind==='mapView'||kind==='cartogram'){
     const axis=kind==='mapView'?0:1;
     const changed=prior&&(names[axis]!==prior.fields[axis]||patch.style!=null&&patch.style!==prior.options.style||
-      patch.k!=null&&patch.k!==prior.options.k);
+      patch.k!=null&&patch.k!==prior.options.k||
+      patch.naturalBreaks!=null&&patch.naturalBreaks!==(prior.options.naturalBreaks??'exact'));
+    if(changed&&kind==='mapView'){
+      delete o.legendOrder;
+      delete o.colors;
+    }
     if(patch.categoryOutlines||changed){
       o.appearance={...o.appearance,categoryOutlines:patch.categoryOutlines};
       if(patch.categoryOutlines?.some(Boolean))o.appearance.outlines=true;
@@ -693,6 +699,12 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
     }
   }
   if(kind==='mapView'){
+    if(o.style==='geojenks'){
+      o.naturalBreaks=patch.naturalBreaks??(prior?.options.style==='geojenks'?prior.options.naturalBreaks??'exact':'classic');
+    }else{
+      if(patch.naturalBreaks!=null)throw Error('Use naturalBreaks with geojenks');
+      delete o.naturalBreaks;
+    }
     if(o.style==='themeless'&&preset)throw Error('Choose a classified map to use a palette');
     if(patch.k!=null&&(!variableClasses.includes(o.style)||patch.k>10))throw Error('Choose 2–10 classes for Quantile, Natural Breaks or Equal Intervals');
     if(!variableClasses.includes(o.style))delete o.k;

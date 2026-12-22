@@ -22,6 +22,7 @@ import {compactLegend} from './Theme.jsx';
 import maps from './statmaps19.json';
 import {ClassBars} from './ClassBars73.jsx';
 import {MapPeriod,mapPeriods} from './MapPeriods.jsx';
+import {palette} from './palette106.mjs';
 import {PalettePicker} from './PalettePicker.jsx';
 import {Choices,Compare34,types73} from './Compare34.jsx';
 
@@ -328,6 +329,9 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   const [secondary,setSecond]=useState(opts?.secondary||''),[bars,showBars]=useState(opts?.bars??false);
   const [descending,desc]=useState(opts?.descending??false),[style,shade]=useState(opts?.style||(single?state.facet?.method||'geoquantile':'box15'));
   const [appearance,changeAppearance]=useState(opts?.appearance||{});
+  // Existing .gda windows without a solver used exact Jenks.
+  const [natural,chooseNatural]=useState(opts?.naturalBreaks??(opts?.style==='geojenks'?'exact':'classic'));
+  const naturalBreaks=single&&style==='geojenks'?natural:undefined;
   const [legendWidth,setLegendWidth]=useState(opts?.legendWidth);
   function resizeLegend(width,position){
     setLegendWidth(width||undefined);
@@ -339,7 +343,8 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
   const [savingCodes,saveCodes]=useState(false);
   const [categories,setCategories]=useState(opts?.k??state.facet?.k??5);
   const k=single&&variableClasses.includes(style)?categories:undefined;
-  function classify(method,n=5){
+  function classify(method,n=5,solver=naturalBreaks??'classic'){
+    if(method==='geojenks')chooseNatural(solver);
     saveCodes(false);setLegendOrder(undefined);setCategories(n);paint({});shade(method);
     changeAppearance(prev=>({...prev,categoryOutlines:undefined}));
     if(['unique','themeless'].includes(method)||method.startsWith('custom:'))change('reference',undefined);
@@ -362,6 +367,7 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     choose(sources.map((v,j)=>j===i?field:v));
   }
   const settingsKey=JSON.stringify({model:'statmap',method:kind,x,options:{descending,style,k,
+    ...(naturalBreaks==='classic'?{naturalSeed:123456789}:{}),
     ...(match?{excludeCodes:co.excludeCodes}:{}),
     ...(compare&&secondary?{secondStyle:secondary}:{}),
     ...((compare||single)?{reference:mapsAtTime[0]?.reference,profile:mapsAtTime[0]?.profile,
@@ -377,10 +383,10 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
     data.classes.map((c,i)=>data.values[i]==null?null:c+1):null,[data,settings]);
   useEffect(()=>{
     if((compare||single&&backdrop.ready)&&!choosing&&data?.settings===settings)record?.(x,{...backdrop.options,secondary,bars,descending,style,k,colors,showSettings,appearance,
-      ...(single?{legendWidth,legendPosition,legendOrder,clusterSource,star,matchIds}:{}),
+      ...(single?{naturalBreaks,legendWidth,legendPosition,legendOrder,clusterSource,star,matchIds}:{}),
       sync:mapsAtTime[0].synced,syncSecond:mapsAtTime[1]?.synced,
       reference:mapsAtTime[0].reference,secondReference:mapsAtTime[1]?.reference},
-      {background:backdrop.summary,outputs:codes&&meta.keys.length<=1000?{keys:meta.keys,values:codes}:undefined,maps:(single?[data]:[data.left,data.right]).map((p,i)=>({breaks:p.breaks,counts:p.legend.map(l=>l.count),
+      {background:backdrop.summary,naturalBreaks,naturalSeed:settings.options.naturalSeed,outputs:codes&&meta.keys.length<=1000?{keys:meta.keys,values:codes}:undefined,maps:(single?[data]:[data.left,data.right]).map((p,i)=>({breaks:p.breaks,counts:p.legend.map(l=>l.count),
         ...((i&&secondary||style)==='unique'?{labels:p.legend.map(l=>l.label)}:{})}))});
   },[settings,data,bars,colors,appearance,legendWidth,legendPosition,legendOrder,choosing,periods,showSettings,backdrop.summary]);
   const coloc=useMemo(()=>match&&data?.settings===settings?coLegend(data,co):null,[match,data,settings,co]);
@@ -419,6 +425,10 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
       if(x.some(v=>!v)||match&&new Set(x).size!==x.length){fail('Select two or more distinct integer fields.');return;}
       try{
         const next=await live.current.query(settings);
+        if(settings.options.naturalSeed!=null&&next.breaks.length){
+          const ramp=palette('sequential',next.breaks.length+1);
+          next.legend=next.legend.map((item,i)=>ramp[i]?{...item,color:ramp[i]}:item);
+        }
         if(match&&!next.matches.length)throw Error('No common categories. Choose other variables.');
         if(!stale)display({...(matchIds&&style==='unique'?matchLegend(next,matchIds):next),settings});
       }catch(e){if(!stale){fail(t(e.message));if(matchIds)toggleSettings(true)}}
@@ -459,6 +469,8 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
       </details>
       <button onClick={()=>edit('[aria-label="Map type"]')}>{t('Map settings…')}</button>
     </details>}
+    {naturalBreaks&&<label><input type="checkbox" data-natural-classic="" checked={natural==='classic'}
+      onChange={e=>classify(style,k,e.target.checked?'classic':'exact')}/>{t('Use classic natural breaks')}</label>}
     {single&&<button disabled={!codes} onClick={()=>saveCodes(true)}>{t('Save Categories…')}</button>}
     {ramp.length>=2&&<button onClick={()=>edit('[data-edit-palette] button')}>{t('Color and Palette…')}</button>}
     {match&&<>
@@ -509,6 +521,11 @@ function Tool({record,openSource,kind,state,owner,send,query,onClose,meta,outlin
         {single&&<label>Map type<select aria-label="Map type" value={style} onChange={e=>classify(e.target.value)}>
           <Choices profiles={profiles} single/>
         </select></label>}
+        {naturalBreaks&&<label>{t('Natural breaks algorithm')}
+          <select value={natural} onChange={e=>classify(style,k,e.target.value)}>
+            <option value="classic">{t('Classic GeoDa')}</option>
+            <option value="exact">{t('Exact Jenks')}</option>
+          </select></label>}
         {k&&<label>Categories<select aria-label="Categories" value={k} onChange={e=>classify(style,+e.target.value)}>
           {counts.map(n=><option key={n}>{n}</option>)}
         </select></label>}

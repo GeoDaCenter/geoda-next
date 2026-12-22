@@ -65,14 +65,36 @@ pub(super) fn single(ds: &Dataset, fields: &[String], options: &Value) -> Result
             "legend":[{"color":"#b5d5e7","count":n,"label":"All observations"}]}),
         );
     }
-    let theme = classify(
-        ds,
-        name,
-        style,
-        &options["reference"],
-        &options["profile"],
-        categories,
-    )?;
+    let theme = if !options["naturalSeed"].is_null() {
+        let seed = options["naturalSeed"]
+            .as_u64()
+            .filter(|_| style == "geojenks")
+            .and_then(|v| u32::try_from(v).ok())
+            .ok_or("Choose Natural Breaks and a 32-bit seed")?;
+        let reference = match &options["reference"] {
+            Value::Null => name,
+            v => v.as_str().ok_or("Choose a reference field")?,
+        };
+        Theme::classify_with_seed(
+            ds,
+            (name, name),
+            name,
+            reference,
+            style,
+            categories.unwrap_or(5),
+            vec![],
+            Some(seed),
+        )?
+    } else {
+        classify(
+            ds,
+            name,
+            style,
+            &options["reference"],
+            &options["profile"],
+            categories,
+        )?
+    };
     Ok(
         json!({"legend":theme.metadata()["legend"], "classes":theme.assignments(),"breaks":theme.breaks,
         "values":field(ds,name)?}),
@@ -119,6 +141,44 @@ pub(super) fn compare(ds: &Dataset, fields: &[String], options: &Value) -> Resul
     Ok(json!({"cells":cells,
         "left":{"legend":left["legend"],"breaks":a.breaks,"classes":a.assignments(),"values":field(ds,x)?},
         "right":{"legend":right["legend"],"breaks":b.breaks,"classes":b.assignments(),"values":field(ds,y)?}}))
+}
+
+#[test]
+fn classic_natural_breaks() {
+    let chicago =
+        Dataset::from_geojson(include_bytes!("../../../../assets/demo/ChicagoCCA.geojson"))
+            .unwrap();
+    let field = ["TOT_POP".to_string()];
+    for (k, expected) in [
+        (3, json!([29936, 63170])),
+        (5, json!([15177, 31009, 49805, 72156])),
+    ] {
+        let map = single(
+            &chicago,
+            &field,
+            &json!({"style":"geojenks","k":k,"naturalSeed":123456789}),
+        )
+        .unwrap();
+        let cuts: Vec<f64> = serde_json::from_value(map["breaks"].clone()).unwrap();
+        assert_eq!(cuts, serde_json::from_value::<Vec<f64>>(expected).unwrap());
+    }
+    let exact = single(&chicago, &field, &json!({"style":"geojenks","k":3})).unwrap();
+    assert_eq!(exact["breaks"], json!([31009., 63170.]));
+    let ceara =
+        Dataset::from_geojson(include_bytes!("../../../../assets/demo/Ceara.geojson")).unwrap();
+    let map = single(
+        &ceara,
+        &["housing".into()],
+        &json!({"style":"geojenks","k":5,"naturalSeed":123456789}),
+    )
+    .unwrap();
+    let counts: Vec<_> = map["legend"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| row["count"].as_u64().unwrap())
+        .collect();
+    assert_eq!(counts, [13, 41, 69, 55, 6]);
 }
 
 #[test]

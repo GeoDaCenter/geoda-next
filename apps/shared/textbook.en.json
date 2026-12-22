@@ -178,8 +178,8 @@
     ],
     "调整图例并导出地图": [
       "Style and export a legend",
-      "Map housing in five classes. Select the highest, edit color, outlines and precision, zoom, pan, reset and export at 900 × 600.",
-      "Fig. 4.7 counts are 9, 36, 66, 67, 6. Six stay selected. PNG and BMP use 300 dpi. SVG retains vectors."
+      "Choose Natural Breaks Map, five classes and housing with Classic GeoDa. Select the highest, edit color, outlines and precision, zoom, pan, reset and export at 900 × 600.",
+      "Fig. 4.7 counts are 13, 41, 69, 55, 6. Exact Jenks gives 9, 36, 66, 67, 6. Six stay selected. PNG and BMP use 300 dpi. SVG retains vectors."
     ],
     "把底图上的标签保留下来": [
       "Show basemap labels",

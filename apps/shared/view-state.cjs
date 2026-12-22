@@ -567,6 +567,10 @@ function viewState(kind,fields,options={},rect){
       view.options.clusterSource=options.clusterSource;
       if(options.clusterSource==='dbscan30'&&options.star===true)view.options.star=true;
     }
+    if(options.style==='geojenks'&&options.naturalBreaks!=null){
+      if(!['classic','exact'].includes(options.naturalBreaks))return null;
+      view.options.naturalBreaks=options.naturalBreaks;
+    }
     if(options.style==='themeless')view.options.style=options.style;
     if(require('./classicMaps.cjs').variableClasses.includes(options.style)&&Number.isInteger(options.k)&&options.k>=2&&options.k<=10)
       view.options.k=options.k;

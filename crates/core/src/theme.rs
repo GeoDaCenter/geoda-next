@@ -203,6 +203,19 @@ impl Theme {
         k: usize,
         profiles: Vec<Definition>,
     ) -> Result<Self, String> {
+        Self::classify_with_seed(ds, (x, y), field, reference, method, k, profiles, None)
+    }
+
+    pub(crate) fn classify_with_seed(
+        ds: &Dataset,
+        (x, y): (&str, &str),
+        field: &str,
+        reference: &str,
+        method: &str,
+        k: usize,
+        profiles: Vec<Definition>,
+        natural_seed: Option<u32>,
+    ) -> Result<Self, String> {
         category18::validate_all(&profiles)?;
         let definition = profiles.iter().find(|d| d.method() == method);
         if definition.is_some_and(|d| d.breaks.len() + 1 != k) {
@@ -264,7 +277,10 @@ impl Theme {
             "percentile" => cuts(Method::Percentile, &sorted)?,
             "stddev" => cuts(Method::StdDev, &sorted)?,
             "geoquantile" => cuts(Method::Quantile(k), &sorted)?,
-            "geojenks" => cuts(Method::Natural(k), &sorted)?,
+            "geojenks" => match natural_seed {
+                Some(seed) => geoda_statistics::classic::natural_breaks(&sorted, k, seed)?,
+                None => cuts(Method::Natural(k), &sorted)?,
+            },
             "quantile" => (1..k)
                 .map(|i| sorted[(i * sorted.len()).div_ceil(k) - 1])
                 .collect(),

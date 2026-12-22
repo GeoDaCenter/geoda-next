@@ -1,6 +1,8 @@
 //! Numeric classification shared by native and Wasm maps and the language
 //! adapters. These functions have no knowledge of projects, UI or host buffers.
 
+pub mod classic;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Method {
     Quantile(usize),

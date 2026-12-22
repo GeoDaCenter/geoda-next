@@ -123,7 +123,7 @@ export function compactLegend(legend) {
     ...new Set(legend.flatMap(({ label }) => label.match(/[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?/g) || [])),
   ];
   let precision = 4;
-  const compact = (value) => String(Number(Number(value).toPrecision(precision)));
+  const compact = (value) => Number.isSafeInteger(Number(value)) ? String(Number(value)) : String(Number(Number(value).toPrecision(precision)));
   while (precision < 17 && new Set(endpoints.map(compact)).size < endpoints.length) precision++;
   return compact;
 }
