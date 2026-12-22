@@ -132,8 +132,8 @@ async function exportData(request,{query,describe,project,scalar,sqlite,parquet,
     if (format==='geojson') bytes=encoder.encode('{"type":"FeatureCollection","features":['+output.join(',')+']}');
     if (format==='ods') bytes=require('./documents212.cjs').ods(columns,rows);
     if (format==='kml') bytes=require('./documents212.cjs').kml(columns,rows,geometry);
-    if (format==='shp') bytes=shapefile(rows,columns,geometry,wkt(epsg,true));
-    if (format==='dbf') bytes=dbase(columns,rows).dbf;
+    if (format==='shp') bytes=shapefile(rows,columns,geometry,wkt(epsg,true),request.dbfFields);
+    if (format==='dbf') bytes=dbase(columns,rows,request.dbfFields).dbf;
     if (format==='gml'){
       if(![undefined,'2','3.2'].includes(request.version))throw Error('Choose GML 2 or 3.2.');
       bytes=request.version==='3.2'?gml3(columns,rows,geometry,extent,epsg,request.layerName):

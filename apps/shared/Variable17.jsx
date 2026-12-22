@@ -152,6 +152,31 @@ export function VariableDialog({request,page,stats,client,close}) {
       (!['unknown','bool'].includes(id) || (!add && current.kind===id)) &&
       <option value={id} key={id}>{t(text)}</option>)}
   </select>;
+  const real=format.kind==='number';
+  const supportsDbf=real||['integer','text'].includes(format.kind);
+  const maxWidth=real?35:format.kind==='integer'?20:254;
+  function storage(width,decimals){
+    if(width===''){
+      const {dbf,...rest}=format;
+      setFormat(rest);
+      return;
+    }
+    setFormat({...format,dbf:{width:Number(width),decimals}});
+  }
+  const dbfInputs=<><input id="variable-width" type="number" min={1} max={maxWidth}
+    disabled={!supportsDbf} aria-label={t('DBF byte length')} placeholder={supportsDbf?t('Automatic'):'—'}
+    value={format.dbf?.width??''}
+    onChange={e=>storage(e.target.value,format.dbf?.decimals??(real?15:0))}
+    onBlur={()=>{if(real&&format.dbf&&format.dbf.width<format.dbf.decimals+2)
+      storage(format.dbf.decimals+2,format.dbf.decimals)}}/>
+    <select id="variable-decimals" disabled={!real} aria-label={t('Storage decimal places')}
+      value={real?format.dbf?.decimals??'':''} onChange={e=>{
+        const n=Number(e.target.value);
+        storage(n?Math.max(n+2,format.dbf?.width??24):'',n);
+      }}>
+      <option value="">{real?t('Automatic'):'—'}</option>
+      {Array.from({length:15},(_,i)=><option key={i} value={i+1}>{i+1}</option>)}
+    </select></>;
   const precision=<select aria-label={t('Display decimals')} id="variable-digits" disabled={format.kind!=='number'}
     value={format.digits??''} onChange={e=>setFormat({...format,digits:e.target.value===''?null:Number(e.target.value)})}>
     <option value="">{format.kind==='number'?t('Automatic'):'—'}</option>
@@ -167,14 +192,14 @@ export function VariableDialog({request,page,stats,client,close}) {
       <form onSubmit={submit} onChange={()=>setError('')}>
         <fieldset disabled={busy}>
           {properties&&<div className="full variable-list" aria-label={t('Variable properties')}>
-            <div className="variable-head">{['Variable name','Type','Parent group','Time','Display decimals','Missing']
+            <div className="variable-head">{['Variable name','Type','Parent group','Time','DBF length','DBF decimals','Display decimals','Missing']
               .map(label=><b key={label}>{t(label)}</b>)}</div>
             {fields.map((f,i)=>{
               const [group,period]=periods.get(f)||[];
               const {kind,digits}=entries[i].format;
               const context=<><span title={group}>{group||'—'}</span><span title={period}>{period||'—'}</span></>;
               if(index===i)return <div key={f} className="variable-current" data-property-row={f}>
-                {nameInput}{typeInput}{context}{precision}<span>{entries[i].missing}</span>
+                {nameInput}{typeInput}{context}{dbfInputs}{precision}<span>{entries[i].missing}</span>
               </div>;
               return <button type="button" key={f} data-property-row={f} title={f}
                 onClick={e=>{
@@ -183,11 +208,14 @@ export function VariableDialog({request,page,stats,client,close}) {
                   if(part)requestAnimationFrame(()=>dialog.current?.querySelector('#variable-'+part)?.focus());
                 }}>
                 <span data-edit="name">{f}</span><span data-edit="type">{t(typeNames[kind])}</span>
-                {context}<span data-edit="digits">{kind==='number'?digits??t('Automatic'):'—'}</span>
+                {context}<span data-edit="width">{entries[i].format.dbf?.width??'—'}</span>
+                <span data-edit="decimals">{entries[i].format.dbf?.decimals??'—'}</span>
+                <span data-edit="digits">{kind==='number'?digits??t('Automatic'):'—'}</span>
                 <span>{entries[i].missing}</span>
               </button>
             })}
           </div>}
+          {properties&&supportsDbf&&<small className="full">{t('DBF and Shapefile exports use these byte widths and decimal places. Clear length for automatic sizing. Display precision is independent.')}</small>}
           {drop&&restore&&<div className="full variable-restore">
             <p>{t('Removed in the last variable edit')} · {restore.join(', ')}</p>
             <button id="variable-restore" type="button" onClick={e=>submit(e,true)}

@@ -92,7 +92,7 @@ function shapes(geometry) {
 }
 
 const {dbfNames}=require('./dbf105.cjs');
-function dbase(columns, rows) {
+function dbase(columns, rows,fields) {
   const names=dbfNames(columns.map(c=>c.name));
   const schema=columns.map(({name,numeric,type},i)=>{
     const key=names[i];
@@ -112,6 +112,14 @@ function dbase(columns, rows) {
         const before=v.toFixed(0).length;
         if (precision) precision=Math.min(precision,Math.max(1,width-before-1));
       }
+    }
+    if(fields&&Object.hasOwn(fields,name)){
+      const spec=fields[name];
+      if(!Number.isInteger(spec?.width)||!Number.isInteger(spec.decimals)||spec.width<1||
+         spec.width>(numeric?spec.decimals?35:20:254)||spec.decimals<0||spec.decimals>15||
+         (spec.decimals&&(!numeric||spec.width<spec.decimals+2))||
+         (numeric&&!spec.decimals&&precision)||kind==='L')throw Error('Check DBF field width and decimal places.');
+      width=spec.width;precision=spec.decimals;
     }
     if (width>254) throw Error('DBF text exceeds 254 bytes in '+name+'. Choose GeoPackage.');
     return {name,key,width,precision,kind};
@@ -191,9 +199,9 @@ function zip(files) {
   return bytes;
 }
 
-function shapefile(rows, columns, geometry, wkt) {
+function shapefile(rows, columns, geometry, wkt,fields) {
   const {shp,shx}=shapes(geometry);
-  const {dbf,mapping}=dbase(columns,rows);
+  const {dbf,mapping}=dbase(columns,rows,fields);
   return zip({'features.shp':shp,'features.shx':shx,'features.dbf':dbf,
     'features.prj':encoder.encode(wkt),'features.cpg':encoder.encode('UTF-8'),
     'fields.json':encoder.encode(JSON.stringify(mapping,null,2))});

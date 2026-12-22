@@ -48,7 +48,16 @@ enum Style {
 
 #[derive(Serialize, Deserialize, Debug, PartialEq, Clone, Copy)]
 #[serde(deny_unknown_fields)]
+struct Dbf {
+    width: u8,
+    decimals: u8,
+}
+
+#[derive(Serialize, Deserialize, Debug, PartialEq, Clone, Copy)]
+#[serde(deny_unknown_fields)]
 pub struct Format {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    dbf: Option<Dbf>,
     kind: Kind,
     #[serde(default)]
     digits: Option<u8>,
@@ -58,6 +67,17 @@ pub struct Format {
 
 impl Format {
     fn check(self) -> Result<(), String> {
+        if let Some(Dbf { width, decimals }) = self.dbf {
+            let valid = match self.kind {
+                Kind::Number => (1..=15).contains(&decimals) && (decimals + 2..=35).contains(&width),
+                Kind::Integer => decimals == 0 && (1..=20).contains(&width),
+                Kind::Text => decimals == 0 && (1..=254).contains(&width),
+                _ => false,
+            };
+            if !valid {
+                return Err("Check DBF field width and decimal places.".into());
+            }
+        }
         if self
             .digits
             .is_some_and(|d| d > 15 || self.kind != Kind::Number)
@@ -395,6 +415,7 @@ impl Dataset {
             self.formats.insert(
                 name.clone(),
                 Format {
+                    dbf: None,
                     kind: value.kind(),
                     style: Style::Plain,
                     digits: None,
@@ -408,6 +429,7 @@ impl Dataset {
             .get(&self.columns[i])
             .copied()
             .unwrap_or_else(|| Format {
+                dbf: None,
                 kind: match storage {
                     "number" => Kind::Number,
                     "text" => Kind::Text,
@@ -452,6 +474,16 @@ impl Dataset {
         let i = self.recode_target(field)?;
         let values: Vec<_> = (0..self.keys.len()).map(|r| self.cell(r, i)).collect();
         Ok(json!({"keys":self.keys,"values":values}))
+    }
+
+    // Only explicit DBF output settings travel with project notifications.
+    pub(crate) fn describe_dbf(&self, info: &mut Value) {
+        let fields: serde_json::Map<_, _> = self.formats.iter()
+            .filter_map(|(name, f)| f.dbf.map(|d| (name.clone(), json!(d))))
+            .collect();
+        if !fields.is_empty() {
+            info["dbfFields"] = Value::Object(fields);
+        }
     }
 
     pub fn variable_info(&self) -> Vec<Value> {

@@ -21,7 +21,7 @@ async function fieldEditor(step){
   q('[data-column=Date]').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:80,clientY:70}));
   await click('#selection-menu-properties');
   await wait(()=>q('[data-property-row=Date] #variable-type'));
-  if(q('.variable-head').children.length!==6||!q('#variable-digits:disabled')||
+  if(q('.variable-head').children.length!==8||!q('#variable-digits:disabled')||
     !['date','time','datetime'].every(k=>q('#variable-type option[value='+k+']')))throw Error('Missing types');
   await click('[data-property-row=Longitude] [data-edit=digits]');
   await set('digits','4');await set('style','dot');

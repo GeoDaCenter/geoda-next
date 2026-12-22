@@ -129,6 +129,7 @@ export function Export17({initial,stats,client,close}) {
       const result=shape?await shapeOutput(client,epoch,shape,format,epsg):await request({
         op:selectedOnly?'exportSelected':'export',format,epsg,
         ...(selectedOnly && {slots:Array.from(selectedSlots)}),
+        ...(['dbf','shp'].includes(format)&&{dbfFields:project?.dbfFields}),
         ...(format==='gml' && {version,layerName:base}),
         coordinates:spatial && format==='csv' && coordinates,
       });

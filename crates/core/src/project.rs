@@ -406,6 +406,7 @@ impl Data {
         }
         if let Some(view) = &self.table.view { info["tableView"] = json!(view); }
         if self.table.dataset().source_order { info["sourceOrder"]=json!(true); }
+        self.table.dataset().describe_dbf(&mut info);
         self.table.journal.describe(&mut info);
         if !self.weights22.entries.is_empty() {
             info["weightFields"]=json!(self.weights22.entries.iter().map(|e|&e.id).collect::<Vec<_>>());

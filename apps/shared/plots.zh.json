@@ -1,4 +1,10 @@
 {
+  "DBF length": "DBF 长度",
+  "DBF decimals": "DBF 小数位",
+  "DBF and Shapefile exports use these byte widths and decimal places. Clear length for automatic sizing. Display precision is independent.": "DBF 和 Shapefile 导出时按指定字节宽度和小数位保存。清空长度可恢复自动设置。显示小数位独立生效。",
+  "Check DBF field width and decimal places.": "请检查 DBF 字段长度与小数位。",
+  "DBF byte length": "DBF 字节长度",
+  "Storage decimal places": "存储小数位",
   "Create table": "创建新表",
   "Table Name": "表名",
   "Creates a new table in public. Existing tables stay unchanged. Remote connections require TLS.": "在 public 模式下创建新表，已有表保持不变。远程连接需要 TLS。",
