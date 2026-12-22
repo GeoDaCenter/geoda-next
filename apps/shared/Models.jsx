@@ -6,7 +6,7 @@ import {AnalysisFrame} from './WindowFrame.jsx';
 import advancedModels from './advanced-regression.json';
 import gmmModels from './gmm.json';
 import {autoRestore} from './view-state.cjs';
-import {partitions,partitionSpec,partitionSummary,clusterSummary} from './clusterViews.cjs';
+import {partitions,partitionSpec,partitionSummary} from './clusterViews.cjs';
 import {VariablePicker} from './VariablePicker.jsx';
 import {refit135,checked135} from './elbow135.mjs';
 import { sdohFields, partitionDefaults, PartitionSettings, PartitionSummary, moveCluster, orderClusters } from './Partition18.jsx';
@@ -186,8 +186,8 @@ function methodNote(result) {
     fmt(solver.relative_residual)
   );
 }
-const heading=(model,options)=>model==='ward' && options ? models.ward+' · '+describe(options)[0] : titles[model];
-function report(name, config, r) {
+const heading=(model,options,t=s=>s)=>model==='ward' && options ? t(models.ward)+' · '+t(describe(options)[0]) : t(titles[model]);
+function report(name, config, r, textOnly=false) {
   const { model, y, x, weights } = config;
   const lines = [
     'SUMMARY OF OUTPUT  ' + heading(model,config.options).toUpperCase(),
@@ -252,6 +252,7 @@ function report(name, config, r) {
     lines.push('', 'REGRESSION DIAGNOSTICS', ['Test', 'Value', 'DF', 'Statistic', 'Probability'].join('\t'));
     r.diagnostics.forEach((d) => lines.push([d.name, d.value, d.df, d.stat, d.p].join('\t')));
   }
+  if(textOnly)return lines.join('\n')+'\n';
   download(model + '-report.txt', lines.join('\n') + '\n');
 }
 
@@ -705,7 +706,7 @@ export function buildGeometry(geometry) {
       : row.map((ring) => 'M' + ring.map((p) => xy(p).join(',')).join('L') + 'Z').join('')
   );
 }
-export function ClusterView({ mapStyle={}, data, result: r, selected, onSelect, onPreview, onCancel, onCut, onReorder }) {
+export function ClusterView({ tree, mapStyle={}, data, result: r, selected, onSelect, onPreview, onCancel, onCut, onReorder }) {
   const shapes = useMemo(() => buildGeometry(data.geometry), [data.geometry]);
   const t=usePlotText();
   const brush = useMapBrush(shapes, { onSelect, onPreview, onCancel,shape:mapStyle.shape });
@@ -716,7 +717,7 @@ export function ClusterView({ mapStyle={}, data, result: r, selected, onSelect, 
   }, [r]);
   return (
     <>
-      <div className={shapes.length?'cluster-map-panel':undefined}>
+      <div hidden={tree&&tree.page!=='map'} className={shapes.length?'cluster-map-panel':undefined}>
       {shapes.length > 0 ? (
         <>
           <h3>{t('Cluster Map')}</h3>
@@ -801,12 +802,12 @@ export function ClusterView({ mapStyle={}, data, result: r, selected, onSelect, 
         ))}
       </div>
       </div>
-      {r.merges?.length > 0 && <Dendrogram result={r} keys={data.keys} {...{selected,onSelect,onPreview,onCancel,onCut,dot,highlight,mode}}/>}
+      {r.merges?.length > 0 && <Dendrogram display={tree} result={r} keys={data.keys} {...{selected,onSelect,onPreview,onCancel,onCut,dot,highlight,mode}}/>}
       {r.merges?.length>0&&r.options?.linkage&&<SensitiveCut55 key={data.name+":"+r.n} result={r} onSelect={onSelect}/>}
       {r.loss?.contributions && <Dissimilarity103 result={r} keys={data.keys} {...{selected,onSelect,onCut}}/>}
       {r.steps && <TreeSteps33 key={JSON.stringify([r.x,r.options])} result={r} keys={data.keys} onSelect={onSelect}/>}
-      <h3>{t('Cluster centers · original units')}</h3>
-      <section className="md-scroll">
+      <h3 hidden={tree&&tree.page!=='summary'}>{t('Cluster centers · original units')}</h3>
+      <section hidden={tree&&tree.page!=='summary'} className="md-scroll">
         <table>
           <thead>
             <tr>
@@ -833,23 +834,26 @@ export function ClusterView({ mapStyle={}, data, result: r, selected, onSelect, 
   );
 }
 
-function ReportSections({result,report}){
+function ReportSections({result,report,tree}){
   const t=usePlotText();
   const links=cutsOnly(result)?[['#model-cuts','Cuts']]:result.labels
     ? [['#model-chart','Cluster Map'],...(result.merges?.length?[['.md-tree','Dendrogram'],['.md-metrics','Summary']]:[])]
     : [['#model-coefficients','Coefficients'],['#model-diagnostics','Diagnostics'],['#model-chart','Residual Plot']];
   links.push(['#model-rows',(result.labels||cutsOnly(result))?'Membership':'Pred. Val. and Res.']);
   function jump(target){
+    if(tree)tree.change(target==='#model-chart'?'map':target==='.md-tree'?'tree':'summary');
+    requestAnimationFrame(()=>{
     const panel=report.current,section=panel?.querySelector(target);
     if(section)panel.scrollTop+=section.getBoundingClientRect().top-panel.getBoundingClientRect().top-10;
+    });
   }
   return <div className="md-jump" aria-label="Results">
     {links.map(([target,name])=><button key={target} onClick={()=>jump(target)}>{t(name)}</button>)}
-    <button onClick={()=>{report.current.scrollTop=0}}>{t('Back to Summary')}</button>
+    <button onClick={()=>{if(tree)tree.change('summary');report.current.scrollTop=0}}>{t('Back to Summary')}</button>
   </div>;
 }
 
-function Output({ mapStyle,output, data, reportData, onRefit, selected, onSelect, changed, onPreview, onCancel, onCut, run, onReorder }) {
+function Output({ tree,mapStyle,output, data, reportData, onRefit, selected, onSelect, changed, onPreview, onCancel, onCut, run, onReorder }) {
   const t=usePlotText();
   const { result: r, config } = reportData;
   const [eqIndex,setEqIndex]=useState(0);
@@ -857,7 +861,7 @@ function Output({ mapStyle,output, data, reportData, onRefit, selected, onSelect
   const activePeriod=r.wide?.periods[period]===undefined?0:period;
   const plotted=r.wide?{fitted:r.wide.fitted.map(v=>v[activePeriod]),residuals:r.wide.residuals.map(v=>v[activePeriod])}:r.equations?.[eqIndex] ?? r.equations?.[0] ?? r;
   return (
-    <article id="model-output" data-model={config.model}>
+    <article id="model-output" data-model={config.model} data-hierarchy-page={tree?.page}>
       <div className="md-line">
         <strong>{t('Summary of Output')}</strong>
         <div>
@@ -873,7 +877,7 @@ function Output({ mapStyle,output, data, reportData, onRefit, selected, onSelect
           </button>}
         </div>
       </div>
-      <h2>{t(heading(config.model,config.options))}</h2>
+      <h2>{heading(config.model,config.options,t)}</h2>
       <p>
         {r.labels
           ? config.x.join(', ') + ' · '+ (config.options ? describe(config.options).slice(1).map(t).join(' · ') : t('Standardize (Z)'))
@@ -892,7 +896,7 @@ function Output({ mapStyle,output, data, reportData, onRefit, selected, onSelect
       {r.warnings?.map(note => <p key={note} className="md-notice">{note}</p>)}
       {methodNote(r) && <p className="md-notice">{methodNote(r)}</p>}
       {changed && <p className="md-notice">Inputs changed. Run to update these results.</p>}
-      {r.labels && !changed && <SaveHierarchy key={config.options?.linkage||config.model} {...{data,run,output}} result={r}/>}
+      {r.labels && !changed && <SaveHierarchy key={config.options?.linkage||config.model} {...{data,run,output}} onSaved={tree?()=>tree.change('map'):undefined} result={r}/>}
       {!cutsOnly(r)&&<Numbers result={r} />}
       {['kmeans','kmedians'].includes(config.model) && config.options && <PartitionSummary keys={data.keys} result={r} {...{onSelect,selected,dot,onRefit}}/>}
       {cutsOnly(r)?<section id="model-cuts">
@@ -900,7 +904,7 @@ function Output({ mapStyle,output, data, reportData, onRefit, selected, onSelect
         {r.regionalization.cuts.map((cut,i)=><p key={i}>Rows {cut.edge.join(' and ')} · {cut.sse==null?'Score':'Residual SS'} {fmt(cut.sse??cut.score)}</p>)}
       </section>:r.labels ? (
         <ClusterView
-          {...{ onPreview, onCancel, onCut, onReorder, mapStyle }}
+          {...{ onPreview, onCancel, onCut, onReorder, mapStyle, tree }}
           data={data}
           result={r}
           selected={selected}
@@ -957,7 +961,7 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
   }))??[];
   const [hierarchy,setHierarchy]=useState(()=>{
     if(saved?.kind!=='ward')return hierarchyDefaults(chapter);
-    const {k,...options}=saved.options;
+    const {k,treeOrientation,hierarchyPage,shape,background,...options}=saved.options;
     return options;
   });
   const median=kind==='kmedians';
@@ -966,6 +970,12 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
   const [mapStyle,updateStyle]=useState(()=>({shape:saved?.options.shape,background:saved?.options.background}));
   const [fixed,setFixed]=useState(true);
   const output=useState('CL');
+  const [treeOrientation,orient]=useState(saved?.options.treeOrientation??'right');
+  const [hierarchyPage,setPage]=useState(saved?.options.hierarchyPage??'tree');
+  function changePage(page){
+    setPage(page);
+    if(rhs.current)rhs.current.scrollTop=0;
+  }
   const initialPartition=()=>partitionDefaults(false,median);
   const [partition,setPartition]=useState(()=>fitted?fitted.options??null:initialPartition());
   const startX = chapter ? communityFields : partitions.includes(kind) ? [] : [...new Set([data.x, data.y].filter((v) => names.includes(v) && (!reg || v !== startY)))];
@@ -1228,10 +1238,9 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
     const {config:c,result:r}=latest;
     const settings=c.model==='ward'?{...c.options,k:c.k}:
       {...(c.options??{fast:true}),k:c.k,seed:c.seed,...(r.clusterOrder?{clusterOrder:r.clusterOrder}:{})};
-    const partitioned=partitions.includes(c.model);
-    record(c.x,{...settings,...(partitioned?mapStyle:{}),resultKind:c.model},
-      partitioned?partitionSummary(data.keys,r):clusterSummary(data.keys,r.labels,r.sizes));
-  },[latest,mapStyle]);
+    record(c.x,{...settings,...mapStyle,...(c.model==='ward'?{treeOrientation,hierarchyPage}:{}),resultKind:c.model},
+      partitionSummary(data.keys,r));
+  },[latest,mapStyle,treeOrientation,hierarchyPage]);
   const canCut=model==='ward' && latest?.config.model==='ward' && latest.config.x===x && latest.config.options===hierarchy;
   function setCut(value){
     setK(value);
@@ -1272,7 +1281,7 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
   }
   function reset() {
     setModel(reg ? 'ols' : kind);
-    setHierarchy(hierarchyDefaults(chapter));
+    setHierarchy(hierarchyDefaults(chapter));setPage('tree');orient('right');
     setX(startX);
     setQ([]);
     setYend([]);
@@ -1339,7 +1348,8 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
     b = reg ? y : x[1];
   const preview = a && b;
   const isPartition=partitions.includes(model);
-  const canStyle=isPartition&&latest?.result.labels&&data.geometry?.length&&data.keys.length<=3000;
+  const tree=latest?.config.model==='ward'?{page:hierarchyPage,change:changePage,orientation:treeOrientation,orient}:null;
+  const canStyle=(isPartition||tree?.page==='map')&&latest?.result.labels&&data.geometry?.length&&data.keys.length<=3000;
   const pages=canStyle?clusterPages({t,report:rhs,style:mapStyle,update:updateStyle,epoch,fail:setError,
     title:heading(latest.config.model),fit:latest.result,colors:dot}):{};
   return (
@@ -1351,7 +1361,7 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
             {reg
               ? 'Regression'
               : model === 'ward'
-              ? 'Hierarchical Clustering Settings'
+              ? t('Hierarchical Clustering Settings')
               : t(median ? 'K-Medians Clustering Settings' : 'K-Means Clustering Settings')}
           </strong>
           <span>
@@ -1363,12 +1373,24 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
           {t('Close')}
         </button>
       </header>
-      <AnalysisFrame className="md-body" result={latest} rows={data.keys.length}
-        pageLabel={t} heading={reg?'Regression':t(heading(model,hierarchy))} {...{busy,error,selected,onSelect,onClose}}
-        actions={latest?.result.labels&&!changed&&<button onClick={()=>rhs.current?.querySelector('#hierarchy-field')?.focus()}>{t('Save Categories')}…</button>}
-        shortcuts={isPartition&&latest?.result.labels&&<button data-show-clusters="" onClick={()=>
+      <AnalysisFrame keepSettings={model==='ward'} className="md-body" result={latest} rows={data.keys.length}
+        pageLabel={t} heading={reg?'Regression':heading(model,hierarchy,t)} {...{busy,error,selected,onSelect,onClose}}
+        actions={<>
+          {latest?.result.labels&&!changed&&<button onClick={()=>rhs.current?.querySelector('#hierarchy-field')?.focus()}>{t('Save Categories')}…</button>}
+          {tree?.page==='summary'&&<>
+            <button data-tree-save="" onClick={()=>rhs.current.querySelector('#model-export').click()}>{t('Save')}</button>
+            <button data-tree-copy="" onClick={async()=>{
+              const text=window.getSelection()?.toString()||report(data.name,latest.config,latest.result,true);
+              try{await navigator.clipboard.writeText(text)}catch(e){setError(e.message)}
+            }}>{t('Copy')}</button>
+            <button data-tree-all="" onClick={()=>window.getSelection()?.selectAllChildren(rhs.current.querySelector('#model-output'))}>{t('Select All')}</button>
+          </>}
+        </>}
+        shortcuts={tree?Object.entries({tree:'Dendrogram',summary:'Summary',map:'Cluster Map'}).map(([page,label])=>
+          <button key={page} data-hierarchy-tab={page} aria-pressed={hierarchyPage===page} onClick={()=>changePage(page)}>{t(label)}</button>):
+          isPartition&&latest?.result.labels&&<button data-show-clusters="" onClick={()=>
           rhs.current?.querySelector('#model-chart')?.scrollIntoView({block:'center'})}>{t('Cluster Map')}</button>}
-        pages={{...pages,View:latest&&<ReportSections result={latest.result} report={rhs}/>}}>
+        pages={{...pages,View:latest&&<ReportSections tree={tree} result={latest.result} report={rhs}/>}}>
         <form onSubmit={execute}>
           <fieldset disabled={busy}>
             <div className="md-options">
@@ -1380,7 +1402,7 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
                 <select id="model-method" value={model} onChange={(e) => choose(e.target.value)}>
                   {(reg ? ['ols', 'lag', 'error', 'slx', 'tsls', 'gm_lag', ...Object.keys(gmmModels), ...Object.keys(advancedModels)] : median ? ['kmedians'] : ['kmeans', 'ward']).map((v) => (
                     <option key={v} value={v}>
-                      {v === 'ols' ? 'Classic (OLS)' : v === 'ward' ? 'Hierarchical · '+(hierarchy.linkage==='ward'?'Ward':describe(hierarchy)[0]) : models[v]}
+                      {v === 'ols' ? 'Classic (OLS)' : v === 'ward' ? t('Hierarchical')+' · '+(hierarchy.linkage==='ward'?'Ward':t(describe(hierarchy)[0])) : models[v]}
                     </option>
                   ))}
                 </select>
@@ -1787,7 +1809,14 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
                       </label>
                     )}
                   </div>
-                  {model==='ward' ? <HierarchySettings options={hierarchy} rows={data.keys.length} change={setHierarchy}/> :
+                  {model==='ward' ? <>
+                    <HierarchySettings options={hierarchy} rows={data.keys.length} change={setHierarchy}/>
+                    {(!tree||changed)&&<>
+                      <label>{t('Save Cluster in Field')}<input data-cluster-output="" maxLength={64} value={output[0]}
+                        onChange={e=>output[1](e.target.value)}/></label>
+                      <button type="button" data-hierarchy-publish="" disabled>{t('Save / Show Map')}</button>
+                    </>}
+                  </> :
                     <>
                     <label><input type="checkbox" style={{width:16}} data-fixed-seed="" checked={fixed}
                       onChange={e=>setFixed(e.target.checked)}/> {t('Use Specified Seed')}</label>
@@ -1814,7 +1843,7 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
             <Output
               {...{ onPreview, onCancel }}
               data={data}
-              reportData={latest} mapStyle={isPartition?mapStyle:undefined} output={isPartition?output:undefined}
+              reportData={latest} tree={tree} mapStyle={mapStyle} output={output}
               onRefit={!busy&&!changed?applyElbow:undefined}
               run={run} onCut={canCut?setCut:undefined}
               onReorder={(model==='kmeans'||median) && partition && !changed ?
@@ -1828,7 +1857,7 @@ export function Models({ epoch, view, record, initialFit, kind, data, onSpatial,
               <div className="md-line">
                 <strong>{t('Input preview')}</strong>
               </div>
-              <h2>{t(heading(model,hierarchy))}</h2>
+              <h2>{heading(model,hierarchy,t)}</h2>
               <p>{reg ? y + ' ~ 1' + x.map((v) => ' + ' + v).join('') : x.join(' · ')}</p>
               {preview && (
                 <Marks
@@ -1892,6 +1921,13 @@ const styles = `
 .gdn-models header strong{font-size:16px;margin-right:14px}
 .gdn-models header span,.gdn-models p,.gdn-models small{color:#597386;font-size:12px}
 .gdn-models header output{color:#ac4500;margin-left:auto;font-weight:650}
+.gdn-models [data-hierarchy-page=tree] .md-tree{max-height:clamp(220px,calc(100vh - 250px),850px)}
+.gdn-models [data-hierarchy-page] [hidden],
+.gdn-models [data-hierarchy-page]:not([data-hierarchy-page=summary])>.md-metrics,
+.gdn-models [data-hierarchy-page]:not([data-hierarchy-page=summary])>.md-line,
+.gdn-models [data-hierarchy-page]:not([data-hierarchy-page=summary])>h2{display:none}
+.gdn-models [data-hierarchy-tab][aria-pressed=true]{background:#006d71;color:white}
+.gdn-models [data-hierarchy-page=summary]{user-select:text}
 .gdn-models .md-body{display:grid;grid-template-columns:clamp(257px,30%,316px) minmax(0,1fr);min-height:0;flex:1}
 .gdn-models form,.gdn-models fieldset{padding:0;margin:0;border:0;min-width:0;min-height:0;display:flex;flex-direction:column}
 .gdn-models form{background:#f5f8fa;border-right:1px solid #dbe4eb}

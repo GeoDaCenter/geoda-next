@@ -63,7 +63,9 @@ function automaticPartition({kind,fields,options:o},rows){
 }
 function partitionSummary(keys,r){
   const stats=clusterSummary(keys,r.labels,r.sizes);
-  if(!partitions.includes(r.model)&&r.merges)return stats;
+  if(r.merges)return {...stats,k:r.k,total:r.total,within:r.within,between:r.between,ratio:r.ratio,
+    centers:r.centers,groups:r.groups,merges:r.n<=1000?r.merges:undefined,
+    cuts:r.cuts?.map(({k,ratio,sizes})=>({k,ratio,sizes}))};
   const {total,within,between,ratio,centers,groups,distances,boundSums,accepted,bestSeed,converged,iterations}=r;
   return {...stats,total,within,between,ratio,centers,groups,distances,boundSums,accepted,bestSeed,converged,iterations};
 }

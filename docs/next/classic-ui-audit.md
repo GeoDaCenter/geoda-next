@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、选中键、视角、导出和重开|见第 16 项，渲染参数按新后端表示|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测 4 个轴、分类、刷选、导出和重开|见第 17 项，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、导出和重开|第 18 项，仍有网格上限和显示差异|
-|19|Clusters|操作，已核至 Spectral|实测降维和前四种聚类，谱聚类可经工具读矩阵行和切换求解模式|下一项 Hierarchical，按第 19 项顺序推进|
+|19|Clusters|操作，已核至 Hierarchical|降维及五种聚类，树状图支持两种方向并可读出各切点|下一项 DBScan|
 |20|Moran Scatter Plot|实看，Space 下的 Moran 系列|从菜单选 Univariate Moran’s I|双变量、差分、EB 及无权重状态待核|
 |21|Spatial Correlogram|源码，相关图菜单|从菜单选 Distance Scatter Plot|Spatial Correlogram 本身的距离分组待核|
 |22|Cluster Maps|实看，局部空间统计入口|从菜单选 Univariate Local Moran’s I|结果图类型、显著性、置换、保存及右键项待核|
@@ -297,6 +297,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - Next 用单选下拉框切换相似度，自动建议近邻数和随变量变化的 σ，保留自定义数值。共用左图例、菜单、输出列与种子开关。工具 graphRow 从 1 起计，0 关闭，返回权重、度及两种拉普拉斯矩阵行。modeSolver 支持 standard、full、single，后两者仅限 512 行以内的近邻图。统计分开列出原变量与谱嵌入的簇内平方和。
 - phase174 桌面中文、Web 英文实测 Spirals。K-NN 的 BSS/TSS 为 0.04081290，ARI=1。互近邻有 10 个连通分量和 3 个孤立点，完整解 0.00648145，单向量投影 0.02811234，163/137，与教材图 8.6 一致。高斯核 σ=0.707107 得 0.39068982。两端工具数值一致。
 - 多重零特征值导致分组不唯一，单向量是显式选项，不能保证复现任意旧工程。沿用结果内嵌地图和显式保存，未单测剪贴板。
+
+### 19.8　Hierarchical · 阶段 175
+
+- 旧版实操（Oaxaca 副本）选择三个变量，Ward 锁定欧氏距离，Single 可更改距离。默认 k=2、Z、CL，Run 后拖红线到 6 簇，Summary 右键有 Save、Copy、Select All，保存 HIER6 后出现独立地图。安装版叶节点朝右，[第二册 §5.4 图 5.14、5.16](https://lanselin.github.io/introbook_vol2/implementation-3.html) 朝上。
+- Next 保留参数栏，分开显示树、摘要与分类地图。支持两种朝向、分支和叶节点联动、切割线键盘操作、右键文本操作、地图选区形状和导出。保存类别后切到同窗地图页，独立结果窗仍待统一。MCP/WebMCP 可设置 treeOrientation、hierarchyPage、legacy_ward、explain、dissimilarity 等，显示设置不传给 Rust；返回切点统计及小样本合并序列。
+- Electron 中文与 Chromium 英文通过 visit175。ChicagoCCA 十变量，76 次合并、19 个切点，Ward k=5 的 21/15/15/13/13 及写回字段逐行匹配 CLhc5（77/77）。BSS/TSS：Ward 0.644089，Complete 0.600629；Single 0.120391、Average 0.522971 与既有独立基准一致，书中分别印为 0.120291、0.522972。验证旋转后点选、键盘切树、摘要全选、地图切换与工具写回；未对系统剪贴板内容做断言。
 
 ## 复核依据
 

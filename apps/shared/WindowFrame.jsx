@@ -82,11 +82,12 @@ export function WindowFrame({as:Tag='div',className='',heading,active=true,locke
 
 // Settings and the report keep their original parent grid. A fresh result
 // gets the full width, while a failed run leaves its form accessible.
-export function AnalysisFrame({result,busy,error,settingsLabel='Parameters',rows,selected,onSelect,actions,shortcuts,...props}){
+export function AnalysisFrame({keepSettings=false,result,busy,error,settingsLabel='Parameters',rows,selected,onSelect,actions,shortcuts,...props}){
   const t=props.pageLabel??(s=>s);
   const [expanded,setExpanded]=useState(false);
   const [status,showStatus]=useState(true);
-  useEffect(()=>{if(result)setExpanded(false)},[result]);
+  const fitted=!!result;
+  useEffect(()=>{setExpanded(keepSettings&&fitted)},[keepSettings,fitted,keepSettings?null:result]);
   const editing=expanded||!!error;
   const toggle=()=>setExpanded(!editing);
   return <WindowFrame {...props} active={!!result} locked={busy} count={status?selected.length:null}

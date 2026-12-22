@@ -3,7 +3,7 @@ import { advance, arm, inside, containsCenter } from './rectangle.mjs';
 
 function local(e) {
   const el = e.currentTarget;
-  if (el instanceof SVGSVGElement) {
+  if (el instanceof SVGSVGElement || el instanceof SVGGElement) {
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(el.getScreenCTM().inverse());
     return [p.x, p.y];
   }

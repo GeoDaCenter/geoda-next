@@ -11,11 +11,12 @@ export const distances={euclidean:'Euclidean',manhattan:'Manhattan'};
 export const describe=({linkage,transform,distance})=>[links[linkage],transforms[transform],distances[distance]];
 
 export function HierarchySettings({options,change,rows}){
+  const t=usePlotText();
   const select=(field,title,values,disabled=false)=><div>
-    <span id={'hierarchy-'+field+'-label'}>{title}</span>
+    <span id={'hierarchy-'+field+'-label'}>{t(title)}</span>
     <select id={'hierarchy-'+field} aria-labelledby={'hierarchy-'+field+'-label'} value={options[field]} disabled={disabled}
       onChange={e=>change({...options,[field]:e.target.value,...(field==='linkage' && e.target.value==='ward'?{distance:'euclidean'}:field==='linkage'?{legacy_ward:false}:{})})}>
-      {Object.entries(values).map(([value,label])=><option key={value} value={value}>{label}</option>)}
+      {Object.entries(values).map(([value,label])=><option key={value} value={value}>{t(label)}</option>)}
     </select>
   </div>;
   return <section aria-label="Hierarchical Clustering Settings">
@@ -24,30 +25,31 @@ export function HierarchySettings({options,change,rows}){
     {select('distance','Distance Function',distances,options.linkage==='ward')}
     {select('order','Cluster labels',{size:'Largest cluster first',source:'First observation first'})}
     {rows<=1024&&<label><input type="checkbox" id="hierarchy-loss" checked={!!options.dissimilarity}
-      onChange={e=>change({...options,dissimilarity:e.target.checked})}/> Compare pairwise dissimilarity by cut</label>}
+      onChange={e=>change({...options,dissimilarity:e.target.checked})}/> {t('Compare pairwise dissimilarity by cut')}</label>}
     {rows<=32&&<label><input type="checkbox" id="hierarchy-explain" checked={!!options.explain}
-      onChange={e=>change({...options,explain:e.target.checked})}/> Show steps · linkage matrix</label>}
-    {rows<=5000&&options.linkage==='ward'&&<label title="Use the GeoDa fastcluster update order on a packed distance matrix. Equal distances may change the tree.">
+      onChange={e=>change({...options,explain:e.target.checked})}/> {t('Show steps · linkage matrix')}</label>}
+    {rows<=5000&&options.linkage==='ward'&&<label title={t('Use the GeoDa fastcluster update order on a packed distance matrix. Equal distances may change the tree.')}>
       <input type="checkbox" id="hierarchy-original" checked={!!options.legacy_ward}
-        onChange={e=>change({...options,legacy_ward:e.target.checked})}/> Original GeoDa Ward tie order</label>}
-    <small>{options.linkage==='ward'?'Ward minimizes the increase in within-cluster sum of squares.':'Up to 5,000 observations.'}</small>
+        onChange={e=>change({...options,legacy_ward:e.target.checked})}/> {t('Original GeoDa Ward tie order')}</label>}
+    <small>{t(options.linkage==='ward'?'Ward minimizes the increase in within-cluster sum of squares.':'Up to 5,000 observations.')}</small>
   </section>
 }
 
 export function saveMembership(keys,result,field){
   return {model:'save_mds',keys,fields:[{field:field.trim(),values:result.labels}]};
 }
-export function SaveHierarchy({data,result,run,output}){
+export function SaveHierarchy({data,result,run,output,onSaved}){
   const t=usePlotText();
   const [local,setLocal]=useState('CL'+(result.options?.linkage||result.model));
   const [name,setName]=output??[local,setLocal];
   const [saving,busy]=useState(false),[error,fail]=useState('');
   async function save(e){
-    const map=e.currentTarget.closest('article').querySelector('#model-chart');
-    map?.scrollIntoView({block:'center'});
+    const article=e.currentTarget.closest('article');
     busy(true);fail('');
     try{
       await run(saveMembership(data.keys,result,name));
+      onSaved?.();
+      requestAnimationFrame(()=>article.querySelector('#model-chart')?.scrollIntoView({block:'center'}));
 
     }catch(e){fail(e.message)}
     finally{busy(false)}
@@ -89,7 +91,9 @@ export function leafSlots(tree,[left,top,right,bottom],height){
     return y>=top && y<=bottom;
   });
 }
-export function Dendrogram({result:r,keys,selected,onSelect,onPreview,onCancel,onCut,dot,highlight,mode,distanceCut,onDistance}){
+export function Dendrogram({display,result:r,keys,selected,onSelect,onPreview,onCancel,onCut,dot,highlight,mode,distanceCut,onDistance}){
+  const t=usePlotText();
+  const top=display?.orientation==='top';
   const {n,merges,labels}=r;
   const [expanded,expand]=useState(false),[summary,summarize]=useState(false);
   const membership=useMemo(()=>{
@@ -117,7 +121,7 @@ export function Dendrogram({result:r,keys,selected,onSelect,onPreview,onCancel,o
   function shift(e,finish=false){
     if(!drag.current || drag.current.id!==e.pointerId)return;
     e.stopPropagation();
-    const svg=e.currentTarget.ownerSVGElement;
+    const svg=e.currentTarget;
     const local=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
     if(distance){
       const d=Math.max(0,Math.min(1,(452-local.x)/432))**2*limit;
@@ -128,30 +132,35 @@ export function Dendrogram({result:r,keys,selected,onSelect,onPreview,onCancel,o
     if(k!==r.k)onCut(k);
   }
   return <>
-    <h3>Dendrogram</h3>
-    <div data-tree-view="" style={expanded?{position:'absolute',inset:0,zIndex:14,background:'white',padding:18,overflow:'auto'}:undefined}
+    {!display&&<h3>{t('Dendrogram')}</h3>}
+    <div data-tree-view="" hidden={display&&display.page!=='tree'} style={expanded?{position:'absolute',inset:0,zIndex:14,background:'Canvas',padding:18,overflow:'auto'}:undefined}
       onKeyDown={e=>{if(e.key==='Escape'&&expanded){e.stopPropagation();expand(false)}}}>
     <div style={{display:'flex',alignItems:'center',gap:6,flexWrap:'wrap',paddingBottom:6}}>
-      <button type="button" data-tree-chart="" aria-pressed={!summary} onClick={()=>summarize(false)}>Dendrogram</button>
-      <button type="button" data-tree-summary="" aria-pressed={summary} onClick={()=>summarize(true)}>Summary</button>
-      <span style={{marginLeft:'auto'}}>{r.k} clusters · {selected.size} / {n} selected</span>
-      <button type="button" data-tree-expand="" aria-pressed={expanded} onClick={()=>expand(!expanded)}>{expanded?'Restore':'Expand'}</button>
+      <button type="button" data-tree-chart="" hidden={display&&!summary} aria-pressed={!summary} onClick={()=>summarize(false)}>{t('Dendrogram')}</button>
+      <button type="button" data-tree-summary="" aria-pressed={summary} onClick={()=>summarize(true)}>{t(display?'Membership':'Summary')}</button>
+      {display&&<label>{t('Leaves')} <select data-tree-direction="" value={display.orientation} onChange={e=>display.orient(e.target.value)}>
+        <option value="right">{t('Right')}</option><option value="top">{t('Top')}</option>
+      </select></label>}
+      <span style={{marginLeft:'auto'}}>{r.k} {t('clusters')} · {selected.size} / {n} {t('selected')}</span>
+      <button type="button" data-tree-expand="" aria-pressed={expanded} onClick={()=>expand(!expanded)}>{t(expanded?'Restore':'Expand')}</button>
     </div>
     {summary?<table data-tree-groups="" style={{width:'100%'}}>
-      <thead><tr><th>Cluster</th><th>Observations</th><th>Selected</th><th>Share</th></tr></thead>
+      <thead><tr><th>{t('Cluster')}</th><th>{t('Observations')}</th><th>{t('Selected')}</th><th>{t('Share')}</th></tr></thead>
       <tbody>{membership.map(([id,ids])=><tr key={id}>
         <td><button type="button" data-tree-group={id} onClick={e=>onSelect(ids,mode(e))}>
-          <span style={{color:dot(id)}}>■</span> {id||'Not Clustered'}</button></td>
+          <span style={{color:dot(id)}}>■</span> {id||t('Not Clustered')}</button></td>
         <td>{ids.length}</td><td>{ids.filter(i=>selected.has(i)).length}</td>
         <td>{(100*ids.length/n).toFixed(1)}%</td>
       </tr>)}</tbody>
     </table>:<>
-    {tree.leaves<n && <p>Showing the top {tree.edges.length} merges. Each rectangle represents a branch.</p>}
-    {distance&&<p>Drag the dashed cutoff to recalculate clusters · ε {current.toFixed(4)}</p>}
-    {interactive && <p>Drag the dashed cut line or change Number of Clusters. Brush the rectangles on the right or click a branch.</p>}
-    {!r.cuts?.length && r.options && <p>Choose the number of clusters and run again to change this cut.</p>}
-    <svg className="md-tree" {...brush.bind} viewBox={'0 0 500 '+(height+20)}
-      style={{...brush.bind.style,maxHeight:expanded?'none':Math.min(900,height+60),height:expanded?'max(68vh,'+Math.min(height,3500)+'px)':undefined}} aria-label="Select a branch">
+    {tree.leaves<n && <p>{t('Visible merges')} · {tree.edges.length}. {t('Each rectangle represents a branch.')}</p>}
+    {distance&&<p>{t('Drag the dashed cutoff to recalculate clusters')} · ε {current.toFixed(4)}</p>}
+    {interactive && <p>{t('Drag the dashed cut line or change Number of Clusters. Brush the leaves or click a branch.')}</p>}
+    {!r.cuts?.length && r.options && <p>{t('Choose the number of clusters and run again to change this cut.')}</p>}
+    <svg className="md-tree" {...(top?{}:brush.bind)} viewBox={top?'0 0 '+(height+20)+' 500':'0 0 500 '+(height+20)}
+      style={{...brush.bind.style,maxHeight:expanded?'none':display?undefined:Math.min(900,height+60),height:expanded?'max(68vh,'+Math.min(height,3500)+'px)':undefined}} aria-label={t('Select a branch')}>
+      <g {...(top?brush.bind:{})} transform={top?'translate(0 500) rotate(-90)':undefined}>
+      {top&&<rect width={500} height={height+20} fill="transparent"/>}
       {tree.edges.map(({left,right,parent},i)=>{
         const edge=node=>{
           const active=prefix[node.after]>prefix[node.first];
@@ -159,7 +168,7 @@ export function Dendrogram({result:r,keys,selected,onSelect,onPreview,onCancel,o
             strokeWidth={active?2:1.2} stroke={active?highlight:node.label?dot(node.label):'#7b91a1'}
             fill="none" onPointerDown={e=>e.stopPropagation()}
             onClick={e=>onSelect(tree.order.slice(node.start,node.end),mode(e))}>
-            <title>{(node.end-node.start)+' observations'}</title>
+            <title>{(node.end-node.start)+' '+t('observations')}</title>
           </path>;
         };
         return <g key={i}>{edge(left)}{edge(right)}</g>;
@@ -169,11 +178,11 @@ export function Dendrogram({result:r,keys,selected,onSelect,onPreview,onCancel,o
         const step=height/(bins.length-1),h=Math.min(15,step*.86);
         return <rect key={i} data-leaf={i} data-slot={ids[0]} x={454} y={10+step*i-h/2} width={32} height={h}
           fill={active?highlight:dot(labels[ids[0]])} opacity={selected.size&&!active ? .48 : 1}>
-          <title>{'Cluster '+labels[ids[0]]+' · '+(ids.length===1?'ID '+keys[ids[0]]:ids.length+' observations')}</title>
+          <title>{t('Cluster')+' '+labels[ids[0]]+' · '+(ids.length===1?'ID '+keys[ids[0]]:ids.length+' '+t('observations'))}</title>
         </rect>;
       })}
       {brush.overlay}
-      {(interactive||distance) && <g role="slider" data-cut={distance?current:r.k} tabIndex={0} aria-label="Dendrogram cut"
+      {(interactive||distance) && <g role="slider" data-cut={distance?current:r.k} tabIndex={0} aria-label={t('Dendrogram cut')} aria-orientation={top?'vertical':'horizontal'}
         aria-valuenow={distance?current:r.k} aria-valuemin={distance?0:2} aria-valuemax={distance?Math.max(limit,current):r.cuts.at(-1).k}
         onKeyDown={e=>{
           const delta={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.key];
@@ -184,11 +193,12 @@ export function Dendrogram({result:r,keys,selected,onSelect,onPreview,onCancel,o
         onPointerUp={e=>{shift(e,true);drag.current=null}}
         onPointerCancel={()=>{if(distance)moveDistance(null);else if(drag.current)onCut(drag.current.k);drag.current=null}}
         onLostPointerCapture={()=>{moveDistance(null);drag.current=null}}
-        style={{cursor:'ew-resize',outlineOffset:2}}>
+        style={{cursor:top?'ns-resize':'ew-resize',outlineOffset:2}}>
         <line x1={x} x2={x} y1={3} y2={height+17} stroke="#bf3546" strokeWidth={1.8} strokeDasharray="6 3"/>
         <line x1={x} x2={x} y1={3} y2={height+17} stroke="transparent" strokeWidth={14}/>
-        <title>{distance?'Distance '+current:'Cut at '+r.k+' clusters'}</title>
+        <title>{distance?t('Distance')+' '+current:t('Number of Clusters')+' '+r.k}</title>
       </g>}
+      </g>
     </svg>
     </>}
     </div>

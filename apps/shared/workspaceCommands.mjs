@@ -58,7 +58,7 @@ const perKind={
   box:[...distributionStyle,'hinge','count'],
   HISTOGRAM:[...distributionStyle,'intervals','histogramMethod','binColumns','multicolor'],
   ...Object.fromEntries(partitions.map(kind=>[kind,['k','seed','transform','init','distance','starts','maxIterations','components','bound','boundField','elbow','inspectStarts','randomArithmetic','shape','background']])),
-  ward:['transform','distance','k','linkage','order'],
+  ward:['transform','distance','k','linkage','order','legacy_ward','explain','dissimilarity','treeOrientation','hierarchyPage','shape','background'],
   dbscan30:['transform','distance','minPts','minSize','method','roles','radius'],
   hdbscan30:['transform','distance','minPts','minSize','alpha','allowSingle','selection','legacyScores','tieOrder','mapSpace','layer','panel'],
   heat30:['radius','opacity','color','group','coreField']
@@ -114,6 +114,7 @@ const plotArgs={
   fixed:bool,bars:bool,standard:bool,lowess:bool,linear:bool,regimes:bool,statistics:bool,
   hinge:{type:'number',enum:[1.5,3]},intervals:integer(1,200),count:integer(0,4095),
   transform:choice('zscore','raw','mad','range','adjust','demean'),distance:choice('euclidean','manhattan'),
+  treeOrientation:choice('right','top'),hierarchyPage:choice('tree','summary','map'),legacy_ward:bool,explain:bool,dissimilarity:bool,
   k:integer(2,20),linkage:choice('ward','single','complete','average'),order:choice('size','source'),
   minPts:integer(1,1000),minSize:integer(2,1000),method:choice('dbscan','star'),roles:bool,
   radius:number(0,Number.MAX_VALUE),alpha:number(.0001,100),allowSingle:bool,selection:choice('eom','leaf'),
@@ -956,7 +957,7 @@ export async function workspaceCommand(name,args,host){
   }
   if(analyses.includes(next.kind)){
     const {kind,fields:x,options:o}=next;
-    const {k,...options}=o;
+    const {k,treeOrientation,hierarchyPage,shape,background,...options}=o;
     const spec=partitions.includes(kind)?partitionSpec(next):kind==='ward'?{model:'ward',x,k,options}:
       {model:'cluster_tool',method:'density30',x,options:{
         method:kind==='heat30'?'heat':kind==='hdbscan30'?'hdbscan':o.method,

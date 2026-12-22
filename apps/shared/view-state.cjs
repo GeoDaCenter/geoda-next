@@ -29,6 +29,10 @@ function analysisOptions(kind,fields,o){
        !['ward','single','complete','average'].includes(o.linkage)||
        !['source','size'].includes(o.order)||(o.linkage==='ward'&&o.distance!=='euclidean'))return null;
     bool(['explain','legacy_ward','dissimilarity']);
+    if(['right','top'].includes(o.treeOrientation))settings.treeOrientation=o.treeOrientation;
+    if(['tree','summary','map'].includes(o.hierarchyPage))settings.hierarchyPage=o.hierarchyPage;
+    if(['rectangle','circle','line'].includes(o.shape))settings.shape=o.shape;
+    if(typeof o.background==='string'&&/^#[0-9a-f]{6}$/i.test(o.background))settings.background=o.background;
     return {...settings,linkage:o.linkage,order:o.order,k:o.k};
   }
   if(!['fields','points'].includes(o.source)&&!(hdb&&o.source==='mds'&&fields.length>=2))return null;
