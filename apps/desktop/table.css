@@ -308,6 +308,25 @@ nav button { width: 26px; font-size: 16px; }
 }
 .tool-wide { grid-column: 1 / -1; }
 
+.tool-grid .join61-modes {display:flex;flex-wrap:wrap;gap:9px;background:#edf5f7;padding:7px;border-radius:6px}
+.tool-grid .join61-modes label,.tool-grid label.join61-check{display:flex;align-items:center;gap:5px}
+.tool-grid .join61-modes input[type=radio],.tool-grid input#join61-order{width:14px;height:14px;margin:0;accent-color:#00746e}
+.tool-grid .join61-item {display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) minmax(62px,.9fr);gap:7px;margin:5px 0}
+.tool-grid .join61-item span{overflow-wrap:anywhere}
+.join61-item button,.join61-preview button{border:1px solid #bccede;color:#174475;background:white;min-height:24px;border-radius:5px}
+.join61-item input[aria-invalid=true]{border:1px solid #ab5536}
+.join61-preview {margin:2px 10px 8px;padding:7px 10px;border-radius:7px;background:#eff8f7;color:#21465c;font-size:12px;line-height:1.5}
+.join61-preview button{margin:4px 6px 0 0}
+.join61-preview b {display:block;color:#8b4216}
+.join61-picker {display:grid;grid-template-columns:minmax(96px,1fr) auto minmax(165px,1.8fr);gap:8px;align-items:center}
+.join61-picker>div {display:grid;gap:5px;align-self:start;font-size:12px}
+.tool-grid #join61-variable {height:108px;padding:2px}
+.join61-plan {min-height:134px;border:1px solid #879cb566;border-radius:6px;padding:2px 5px}
+.join61-save {display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 10px 8px;border:1px solid #879cb566;border-radius:6px;font-size:12px}
+.join61-save label {display:flex;align-items:center;gap:4px;overflow-wrap:anywhere}
+.join61-save input {accent-color:#087971}
+.join61-picker small[role=alert] {color:#b54d23}
+
 .merge-options {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;min-width:0;border:1px solid #879cb566;border-radius:6px;padding:8px 12px 12px;margin:0}
 .merge-options legend {font-weight:600;padding-inline:4px}
 .merge-options .merge-method {display:flex;gap:6px 18px;align-items:center;flex-wrap:wrap}

@@ -14,7 +14,7 @@
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage 及独立项目，核对全部行键|见 3.1、3.2、3.3、3.4。保留原数据，未实现就地覆盖和追加远程表|
 |4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8。编码见 4.9。Aggregate 见 4.10。Merge 见 4.11。变量属性见 4.12|
-|5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|独立工具仍挂在 Table，空间连接可以在窗口里直接加数据。Shape 见 5.1、5.2|
+|5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|独立工具仍挂在 Table，空间连接可以在窗口里直接加数据。Shape 见 5.1、5.2。Spatial Join 见 5.3|
 |6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录|
 |7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图仍需逐项核对|
 |8|Cartogram|操作，Oaxaca 选大小和颜色，查看工具栏及右键|Ceará 184 个圆、自定义分类、追加迭代、写表、状态栏和 PNG|见下文的操作范围及未核实项|
@@ -608,6 +608,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 先实操旧版，在 projected 用两个数字列表选坐标，OK 打开带投影和项目选项的 Save As。Creating Grid 默认四个 0.0 和 2×2，切换已有图层会禁用手填，Create 打开保存页，取消返回原网格参数。教材见[指定点坐标](https://lanselin.github.io/introbook_vol1/pics/pics02/02_10_newmap_coords.png)、[创建网格](https://lanselin.github.io/introbook_vol1/pics/pics02/02_14_creategriddialog.png)及[50 格叠加](https://lanselin.github.io/introbook_vol1/pics/pics02/02_15_gridlayer.png)。
 - Next 在原对话框分开提供 Save As 和 Add Layer。保存直接调用原 Rust Shape 构造，项目图层和选区不变。独立输出支持 GeoJSON、Shapefile ZIP、可选单层 DuckDB .gda。其他格式仍需添加图层再另存。geoda_create_grid 和 geoda_points_from_table 可用 saveAs 预填，文件写入仍由用户操作。网格范围改成四个互斥选项，新增显式网格大小分区。小窗口需滚动，底部操作固定。
 - 226 Chromium 英文通过。桌面初测未识别 shape_output，补原生调度后 Electron/Metal 中文通过。逐点检查 Carjackings 的 1,412 个键与经纬度，ASCII 4×2 与现有层 10×5，核对 50 个闭合单元的左上角、行列、编号，取消保留参数，源版本和层数不变。两端独立项目重开各 50 行，另以 ogrinfo 检查 Desktop ZIP 有 50 个面，POLY_ID、ROW、COL 均为整数。本轮未重测外部边界文件和全部投影。
+
+### 5.3　Tools / Spatial Join · 阶段 227
+
+- 先在旧版实测单图层提示、点对面可选 ID 的 SA、面对点默认 SC、切换 Spatial Join 后 Beat 分别 Sum 和 Mean、结果 SJ_1 与 SJ_2 可单独取消。对照卷一 [图 3.24](https://lanselin.github.io/introbook_vol1/pics/pics03/03_24_spatialassigndialog.png)、[图 3.27](https://lanselin.github.io/introbook_vol1/pics/pics03/03_27_spatialjoin2.png)、[图 3.28](https://lanselin.github.io/introbook_vol1/pics/pics03/03_28_sc_intable.png)。
+- 双端共用两栏与逐项保存，修复桌面 CSP 拦截样式。MCP / WebMCP geoda_spatial_join 使用同一 DuckDB Spatial 计划及按键写入，可预览或明确 apply。保留额外的快速汇总和匹配审查，结果选择内嵌在预览前。按记录序号赋值仅限项目图层，临时导入表须选显式 ID。
+- 阶段 227 Electron/Metal 中文和 Chromium 英文实测通过。ChicagoCCA × Carjackings 用到 1,409 条，3 条未用，2 个空区，前十计数 19、4、10、31、11、3、9、11、20、7 和教材一致。四个运算同列预览，取消全部阻止写入，仅选均值后 77 行逐键核对且未创建 SJ_1。自连接、重复运算和覆盖保护均拒绝。
 
 ## 复核依据
 

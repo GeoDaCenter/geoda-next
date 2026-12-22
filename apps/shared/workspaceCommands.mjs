@@ -258,6 +258,8 @@ export const workspaceTools=[
     {epoch,key:string(),field:string(),input:string(4096,0),missing:bool},['epoch','key','field']),
   tool('table_aggregate','Read Table Aggregate by a group field, or omit group for all observations. Count uses no measures. Other methods need distinct numeric fields. Values follow columns including AGG_COUNT. Each group returns up to 100 source keys with a truncation flag.',
     {epoch,group:string(),aggregate:choice('count','avg','max','min','sum','median','stddev'),fields:list(1,32),offset:integer(0,2147483647),limit:integer(1,100)},['epoch','aggregate']),
+  tool('spatial_join','Join to another spatial table listed by geoda_table_merge. Count contained features or pair fields with operations in order (mixed). Assign polygons to points with a unique integer idField or zero-based project layer order. Optional targets rename outputs. Preview first, apply=true writes only requested outputs.',
+    {epoch,table:string(),mode:choice('count','mixed','assign'),fields,operations:list(1,32,choice('sum','avg','median','stddev')),targets:fields,idField:string(),predicate:choice('intersects','contains','within','touches','covers','coveredby'),apply:bool},['epoch','table']),
   tool('table_merge','Pass only epoch to list available tables. Merge named fields from an open table into geoda by key (supply currentKey and importKey) or order. Optional targets rename fields in order. Set stackName to create a separate spatial layer, overwrite=true to reuse matching fields there. Preview by default, apply=true commits.',
     {epoch,table:string(),mode:choice('key','order'),currentKey:string(),importKey:string(),fields,targets:fields,stackName:string(128),overwrite:bool,apply:bool},['epoch']),
   tool('table_encode','Repair a text field decoded with the wrong encoding. Use from for the current decoding and encoding for the intended one. Preview by default. Review changed and invalid counts, then repeat the field name in confirm to apply. Rejects invalid rows and identifier columns. Undo via table_history.',
@@ -946,6 +948,27 @@ export async function workspaceCommand(name,args,host){
     const result=await host.aggregate(epoch,options);
     current();
     return {epoch,...result};
+  }
+  if(name==='geoda_spatial_join'){
+    const {table,mode='count',fields,operations,targets,idField,apply=false}=args;
+    const mixed=mode==='mixed',assign=mode==='assign';
+    const predicate=args.predicate??(assign?'within':'contains');
+    if(table==='geoda'||(mixed?(!fields||fields.length!==operations?.length):fields||operations)||
+      (!assign&&idField)||(targets&&targets.length!==(fields?.length??1)))
+      throw Error('Check join layer, variables, operations and target fields.');
+    const result=await host.join(epoch,{table,predicate,aggregate:mode,review:true,
+      ...(mixed?{metrics:fields.map((column,i)=>({column,aggregate:operations[i],field:targets?.[i]??'SJ_'+(i+1)}))}:
+        {field:targets?.[0]??(assign?'SA':'SC'),...(assign?(idField?{column:idField}:{recordOrder:true}):{})})});
+    current();
+    const {keys,sourceKeys,coverage}=result;
+    const outputs=result.fields??[{field:result.field,values:result.values}];
+    const index=new Map(keys.map((key,i)=>[key,i]));
+    toolPreview({...result,...outputs[0]},initial.rows);
+    const sample=sourceKeys.slice(0,10).map(key=>({key,values:outputs.map(f=>f.values[index.get(key)])}));
+    const unmatched=coverage?.unmatched.length??result.values.filter(v=>v===-1).length;
+    const next=apply?await host.edit(epoch,{keys,fields:outputs}):epoch;
+    if(apply&&(!next||next===epoch))throw Error('No join confirmed.');
+    return {epoch:next,applied:apply,total:keys.length,fields:outputs.map(f=>f.field),...coverage,unmatched,sample};
   }
   if(name==='geoda_table_merge'){
     const {table,mode,currentKey,importKey,fields,targets,stackName,overwrite=false,apply=false}=args;

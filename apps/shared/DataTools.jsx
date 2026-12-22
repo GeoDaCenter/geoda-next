@@ -18,7 +18,7 @@ import { allTimes, seriesPreview, seriesPlan } from './table32.mjs';
 import { calculatorFields as rateFields } from './rates19.cjs';
 import { specialDefaults,calculatorOptions,dateFormula, dateDefaults, dates, formats, readPatterns, enumerate } from './Calculator17.mjs';
 import { groups } from './group17.cjs';
-import {JoinStyles,JoinModes,JoinList,MatchReport,invalidNames,reviewJoin} from './Join61.jsx';
+import {SaveJoin,JoinModes,JoinList,MatchReport,invalidNames,reviewJoin} from './Join61.jsx';
 import { rowSlots } from './SqlRows.mjs';
 
 const titles = { merge:'Merge', group:'Aggregate', data: 'Data Manager', calculate: 'Calculator', join: 'Spatial Join', layer: 'New Layer', spatial: 'Spatial Tools' };
@@ -41,10 +41,10 @@ const summaries = {
 };
 const format = (n) => n.toLocaleString('en-US');
 
-function options(entries) {
+function options(entries,t=x=>x) {
   return Object.entries(entries).map(([value, label]) => (
     <option key={value} value={value}>
-      {label}
+      {t(label)}
     </option>
   ));
 }
@@ -265,7 +265,7 @@ function Preview({ stats, client, result, busy, fail }) {
       {result.lagSteps&&<LagDetail69 steps={result.lagSteps} apply={result.apply} {...{epoch,client,active,ready}}
         select={slots=>Promise.resolve(client.selectSlots({epoch,base:rev,mode:'replace',slots})).catch(fail)}/>}
       {result.assigned && <p id="join-summary">
-        {format(result.assigned.matched)} assigned · {format(result.assigned.unmatched)} unmatched (−1)
+        {format(result.assigned.matched)} {t("assigned")} · {format(result.assigned.unmatched)} {t("unmatched")} (−1)
       </p>}
       {result.review&&<MatchReport report={result.review} ready={ready}
         select={slots=>Promise.resolve(client.selectSlots({epoch,base:rev,mode:'replace',slots})).catch(fail)}/>}
@@ -350,6 +350,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [tables, setTables] = useState([]);
+  const [skip,setSkip]=useState([]);
   const [source, setSource] = useState('');
   const [predicate, setPredicate] = useState('intersects');
   const [aggregate, setAggregate] = useState('count');
@@ -700,7 +701,10 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
         next.summaries=result.fields.slice(1);
         next.extra=next.summaries.map(f=>f.field);
       }
-      if (join)next.review=reviewJoin(result);
+      if (join){
+        next.review=reviewJoin(result);
+        setSkip([]);
+      }
       if (join && aggregate==='assign') {
         const unmatched=result.values.filter(v=>v===-1).length;
         next.assigned={matched:result.keys.length-unmatched,unmatched};
@@ -718,14 +722,17 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
   }
 
   const review=result?.replacement;
-  const needsConfirmation=!!existing&&(!review?.changed||review.field!==existing||existing!==typed);
+  const outputs=result?.review?(result.apply.fields??[result.apply]):null;
+  const chosen=outputs?.filter(f=>!skip.includes(f.field));
+  const needsConfirmation=chosen?.length===0||!!existing&&(!review?.changed||review.field!==existing||existing!==typed);
   const targetProblem=resultProblem(result?.apply,target);
   async function apply() {
     if (!result || busy || needsConfirmation || targetProblem || result.profile?.emptyDate) return;
     setSaving(true);
     try {
       await execute(async () => {
-        const edit=existing?replaceEdit(result.apply,review,typed):
+        const edit=outputs&&result.apply.fields?{keys:result.apply.keys,fields:chosen}:
+          existing?replaceEdit(result.apply,review,typed):
           target?resultEdit(result.apply,target):
           single&&settings.mode==='date'?resultEdit(result.apply,{kind:'integer',position:'first'}):result.apply;
         await client.apply({ epoch, ...edit });
@@ -808,7 +815,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
           {(data || join || overlay || merging) && (
             <>
               <label>
-                {merging ? t('Select datasource') : join ? 'Join layer' : overlay ? (method === 'clip' ? 'Mask layer' : 'Overlay layer') : 'Table'}
+                {merging ? t('Select datasource') : join ? t('Join layer') : overlay ? (method === 'clip' ? 'Mask layer' : 'Overlay layer') : 'Table'}
                 <select
                   id={merging ? 'merge-source' : join ? 'join-source' : overlay ? 'spatial-source' : 'data-table'}
                   value={active?.name ?? ''}
@@ -818,7 +825,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
                     setRename('');
                   }}
                 >
-                  {join&&!choices.length&&<option value="">Choose another spatial layer…</option>}
+                  {join&&!choices.length&&<option value="">{t('Choose another spatial layer…')}</option>}
                   {choices.map((t) => (
                     <option key={t.name} value={t.name}>
                       {sourceLabel(t)} · {format(t.rows)}
@@ -827,13 +834,13 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
                 </select>
               </label>
               {join&&ready&&!choices.length&&<small role="status" className="tool-wide">
-                Please load another layer using the map window to apply Spatial Join, or open a spatial dataset here.
+                {t('Please load another layer using the map window to apply Spatial Join, or open a spatial dataset here.')}
               </small>}
               <div className="tool-open">
                 <button
                   id="data-open"
                   onClick={() => file.current.click()}
-                  title={merging?t('Choose a CSV, TSV or spatial dataset'):'Load a spatial dataset as overlay'}
+                  title={merging?t('Choose a CSV, TSV or spatial dataset'):t('Load a spatial dataset as overlay')}
                 >
                   {t('Open file…')}
                 </button>
@@ -942,16 +949,15 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
           {relation && (
             <>
               <label>
-                Active layer
+                {t('Active layer')}
                 <select id="join-predicate" value={predicate} onChange={(e) => setPredicate(e.target.value)}>
-                  {options(join && aggregate==='assign'?{within:'Within',coveredby:'Covered by'}:predicates)}
+                  {options(join && aggregate==='assign'?{within:'Within',coveredby:'Covered by'}:predicates,t)}
                 </select>
               </label>
             </>
           )}
-          {join&&<JoinStyles/>}
           {join&&!pointAssign&&<JoinModes aggregate={aggregate} choose={setJoinOperation}/>}
-          {mixed&&<JoinList key={active?.name} metrics={metrics} numeric={numeric} problems={problems}
+          {join&&!pointAssign&&active&&(mixed||aggregate==='count')&&<JoinList disabled={!mixed} key={active?.name} metrics={metrics} numeric={numeric} problems={problems}
             change={next=>{setMetrics(next);setResult(null);setError('');}}/>}
           {grouped&&<GroupMethod value={aggregate} onChange={setJoinOperation}/>}
           {!mixed&&relation && (
@@ -959,18 +965,18 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
               <label>
                 {t('Operation')}
                 <select id="join-aggregate" value={aggregate} onChange={(e) => setJoinOperation(e.target.value)}>
-                  {options(join ? {...(pointAssign && {assign:'Spatial Assign'}),...summaries,count:'Spatial Count'} : summaries)}
+                  {options(join ? {...(pointAssign && {assign:'Spatial Assign'}),...summaries,count:'Spatial Count'} : summaries,t)}
                 </select>
               </label>
               {!grouped && <label>
-                {join && aggregate==='assign'?'ID Variable':'Variable'}
+                {t(join && aggregate==='assign'?'ID Variable':'Variable')}
                 <select
                   id="join-column"
                   disabled={aggregate === 'count'||byOrder}
                   value={byOrder?'':variable ?? ''}
                   onChange={(e) => setColumn(e.target.value)}
                 >
-                  {byOrder&&<option value="">Record number</option>}
+                  {byOrder&&<option value="">{t('Record number')}</option>}
                   {numeric.map((c) => (
                     <option key={c.name}>{c.name}</option>
                   ))}
@@ -982,7 +988,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
             count={aggregate==='count'} spatial={spatial} name={spatial?field:saveName} setName={setSaveName}
             ready={canPreview} save={saveGroups} status={saved}/>}
           {join && !['count','assign','mixed'].includes(aggregate) && numeric.length>1 && <label className="tool-wide">
-            Additional variables · {extra.filter(c=>c!==variable).length} selected
+            {t('Additional variables')} · {extra.filter(c=>c!==variable).length} {t("selected")}
             <select multiple id="aggregate-more" size={4} style={{height:86}} value={extra}
               onChange={e=>setExtra(Array.from(e.target.selectedOptions,o=>o.value))}>
               {numeric.filter(c=>c.name!==variable).map(c=><option key={c.name}>{c.name}</option>)}
@@ -993,18 +999,18 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
               {aggregate==='assign'&&/^layer_\d+$/.test(active?.name)&&<label className="tool-wide join61-check">
                 <input type="checkbox" id="join61-order" style={{width:14,height:14,margin:0}}
                   checked={recordOrder} onChange={e=>setRecordOrder(e.target.checked)}/>
-                Use polygon record order (starts at 0)
+                {t('Use polygon record order (starts at 0)')}
               </label>}
               <label>
-                Target · New field
+                {t('Target · New field')}
                 <input id="join-field" value={field} onChange={(e) => setField(e.target.value)} />
               </label>
               <small className="tool-wide">
-                {stats.name} {predicates[predicate].toLowerCase()} {active?.name}.
+                {stats.name} {t(predicates[predicate]).toLowerCase()} {active?.name}.
                 {active?.name === 'geoda' && ' Joining the active layer to itself.'}
-                {aggregate==='assign' && (byOrder?' Record numbers follow the original layer order. Unmatched points receive −1.':' Use a unique integer ID. Unmatched points receive −1.')}
+                {aggregate==='assign' && t(byOrder?'Record numbers follow the original layer order. Unmatched points receive −1.':'Use a unique integer ID. Unmatched points receive −1.')}
                 {!['count','assign'].includes(aggregate) && extra.some(c=>c!==variable) &&
-                  ' Also save '+extra.filter(c=>c!==variable).map(c=>aggregate+'_'+c).join(', ')+'.'}
+                  t('Also save')+' '+extra.filter(c=>c!==variable).map(c=>aggregate+'_'+c).join(', ')+'.'}
               </small>
             </>
           )}
@@ -1041,6 +1047,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
             </>
           )}
         </fieldset>
+        {outputs&&<SaveJoin fields={outputs} {...{skip,setSkip,busy}}/>}
         {review&&<Confirm121 review={review} confirm={typed} setConfirm={setTyped} busy={busy}/>}
         {result && <Preview stats={stats} client={client} result={result} busy={busy} fail={fail} />}
       </section>
@@ -1108,7 +1115,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
               {grouped?'Dissolve':t('Preview')}
             </button>
             <button id="tools-apply" disabled={!ready || !result || needsConfirmation || !!targetProblem || !!result.profile?.emptyDate} onClick={apply}>
-              {merging ? t(merge?.stack?'Stack':'Merge') : layer || spatial ? 'Add Layer' : join ? 'Apply' : existing ? t('Replace values') : t('Assign To Target')}
+              {merging ? t(merge?.stack?'Stack':'Merge') : layer || spatial ? 'Add Layer' : join ? t('Apply') : existing ? t('Replace values') : t('Assign To Target')}
             </button>
           </>
         )}
