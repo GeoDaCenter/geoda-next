@@ -231,6 +231,9 @@ export const workspaceTools=[
     {epoch,id,category:integer(0,1000),offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
   tool('weights','Preview or create Queen, Rook or k-nearest-neighbor weights using source keys or a unique idField. Create and activate set active weights. Inspect named or active weights by matrix ID (key), or page neighbor counts and isolates. For key, returns up to 1000 neighbor IDs.',
     {epoch,action:choice('preview','inspect','create','activate'),name:string(128),kind:choice('queen','rook','knn'),idField:string(),order:integer(1,10),includeLower:bool,k:integer(1,999),metric:choice('km','mi','euclidean'),key:string(),isolates:bool,offset:integer(0,2147483647),limit:integer(1,100)},['epoch','action']),
+  tool('selection_tool','Apply a single Selection Tool edit using the current revision. For new, sub (intersect, or start from all if empty) and append, give field, min and max inclusive. Missing replaces the selection using only field. Neighbors expands one order using optional weights name. Clear and invert take no options. Returns counts and up to 200 selected keys.',
+    {epoch,revision:string(24),mode:choice('new','sub','append','missing','invert','clear','neighbors'),field:string(),min:{type:'number'},max:{type:'number'},weights:string(128)},
+    ['epoch','revision','mode']),
   tool('selection','Select up to 100 source row keys using the current selection revision. An empty replace clears the selection.',
     {epoch,revision:string(24),mode:choice('replace','add','subtract','toggle'),keys:list(0,100)},
     ['epoch','revision','mode','keys']),
@@ -730,6 +733,13 @@ export async function workspaceCommand(name,args,host){
     const next=await host.edit(epoch,{keys,fields});
     if(!next||next===epoch)throw Error('No table change confirmed');
     return {epoch:next,field,rows:keys.length};
+  }
+  if(name==='geoda_selection_tool'){
+    const {epoch,revision:base,...options}=args;
+    const summary=await host.selectionFilter({epoch,base,options});
+    const {revision,selectedCount,selectedKeys}=await query({});
+    if(revision!==summary.revision||selectedCount!==summary.total)throw Error('Selection changed. Refresh geoda_workspace_state.');
+    return {epoch,...summary,selectedCount,selectedKeys};
   }
   if(name==='geoda_selection'){
     const {revision:base,mode,keys}=args;

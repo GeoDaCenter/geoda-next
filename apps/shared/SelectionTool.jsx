@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { selectionReport } from './selection16.mjs';
+import {usePlotText} from './locale.jsx';
 import { numberOrNull, rangeRequest, saveRequest } from './SelectionForm.mjs';
 import { variableTools } from './Variable17.mjs';
 import { toolPreview } from './DataTools.mjs';
@@ -22,14 +22,15 @@ const modes = {
 const format = n => n.toLocaleString('en-US');
 
 function SelectionDialog({stats, client, close, initial, tableAction}) {
+  const t=usePlotText();
   const [recent,remember]=useState([]);
   const { epoch, selected, rows, rev, selectedSlots } = stats;
   const [weights,setWeights]=useState('');
   const [variables, setVariables] = useState([]);
   const [column, setColumn] = useState('');
   const [bounds, setBounds] = useState(null);
-  const [low, setLow] = useState('');
-  const [high, setHigh] = useState('');
+  const [low, setLow] = useState('0');
+  const [high, setHigh] = useState('1');
   const [mode, setMode] = useState('new');
   const [field, setField] = useState('SELECTED');
   const [target,setTarget] = useState('');
@@ -66,21 +67,16 @@ function SelectionDialog({stats, client, close, initial, tableAction}) {
   async function choose(value) {
     setColumn(value);
     setBounds(null);
-    setLow('');
-    setHigh('');
     if (!value) return;
     const next = await request({op:'bounds', column:value});
     if (!alive.current) return;
     setBounds(next);
-    setLow(String(next.min ?? ''));
-    setHigh(String(next.max ?? ''));
   }
   async function load() {
     const {tables} = await request({op:'catalog'});
     if (!alive.current) return;
     const fields = tables.find(t=>t.name==='geoda').columns.filter(c=>c.numeric).map(c=>c.name);
     setVariables(fields);
-    await choose(fields.includes(stats.x) ? stats.x : fields[0] || '');
     setLoaded(true);
   }
   useLayoutEffect(() => {
@@ -99,29 +95,20 @@ function SelectionDialog({stats, client, close, initial, tableAction}) {
     if (!alive.current || latest.current.rev !== rev)
       throw Error('Selection changed during the query. Try again.');
   }
-  function neighbors() {
-    if (!ready || !selected || !stats.project?.activeWeights) return;
-    run(async()=>{
-      const name=weights||stats.project.activeWeights;
-      const result=await client.weights22({epoch,options:{action:'expand',name,slots:Array.from(selectedSlots)}});
-      valid();
-      await client.selectSlots({epoch,base:rev,mode:'replace',slots:result.slots});
-    });
-  }
   function select(operation, dismiss = false) {
     if (!ready) return;
     run(async () => {
-      let hits = [];
-      if (operation !== 'invert' && operation !== 'clear') {
-        const params = operation === 'missing' ? {op:'selection',column,missing:true} :
-          rangeRequest(column, low, high);
-        hits = (await request(params)).slots;
-      }
+      const options={mode:operation};
+      if(modes[operation]){
+        const {min,max}=rangeRequest(column,low,high);
+        Object.assign(options,{field:column,min,max});
+      }else if(operation==='missing') options.field=column;
+      else if(operation==='neighbors') options.weights=weights||stats.project.activeWeights;
       valid();
-      const {slots,...summary}=selectionReport(rows,Array.from(selectedSlots),hits,operation);
-      await client.selectSlots({epoch,base:rev,mode:'replace',slots});
+      const summary=await client.selectionFilter({epoch,base:String(rev),options});
       if(!dismiss&&alive.current) {
-        const text=operation==='missing'?column+' is undefined':actions[operation]||
+        const text=operation==='missing'?column+' · '+t('Undefined'):
+          operation==='neighbors'?t('Add Neighbors to Selection'):t(actions[operation])||
           (low===high?column+' = '+low:low+' ≤ '+column+' ≤ '+high);
         // Retain only criteria and counts, never a second selection vector.
         remember(history=>[{operation,column,low,high,text,...summary},...history.slice(0,4)]);
@@ -176,21 +163,21 @@ function SelectionDialog({stats, client, close, initial, tableAction}) {
       className="selection-dialog" id="selection-tool" data-ready={!!ready}
       onKeyDown={e=>{if (e.key === 'Escape' && !busy) close();}}>
       <div className="selection-title">
-        <h1 id="selection-title">Selection Tool</h1>
-        <span role="status">{busy ? 'Working…' : format(selected)+' of '+format(rows)+' selected'}</span>
-        <button id="selection-close" disabled={busy} onClick={close}>Close</button>
+        <h1 id="selection-title">{t('Selection Tool')}</h1>
+        <span role="status">{busy ? t('Working…') : format(selected)+' / '+format(rows)+' '+t('selected')}</span>
+        <button id="selection-close" disabled={busy} onClick={close}>{t('Close')}</button>
       </div>
       <div className="selection-tabs">
         {['tool','indicator','subset'].map(key=>(
           <button key={key} id={'selection-tab-'+key} aria-pressed={panel===key} disabled={busy}
             onClick={()=>{setError('');setPanel(key);}}>
-            {key==='tool'?'Selection':actions[key]}
+            {t(key==='tool'?'Selection':actions[key])}
           </button>
         ))}
       </div>
       <form onSubmit={submit}>
-        {error && <div role="alert">{error}</div>}
-        {!busy && !loaded && <button type="button" onClick={()=>run(load)}>Retry</button>}
+        {error && <div role="alert">{t(error)}</div>}
+        {!busy && !loaded && <button type="button" onClick={()=>run(load)}>{t('Retry')}</button>}
         <fieldset disabled={!ready}>
           {panel === 'tool' ? (
             <>
@@ -199,55 +186,60 @@ function SelectionDialog({stats, client, close, initial, tableAction}) {
                   <label key={id}>
                     <input type="radio" name="selection-mode" id={'selection-'+id}
                       value={id} checked={mode===id} onChange={()=>setMode(id)} />
-                    {label}
+                    {t(label)}
                   </label>
                 ))}
               </div>
               <label>
-                Selection Variable
+                {t('Selection Variable')}
                 <select id="selection-variable" value={column} onChange={e=>run(()=>choose(e.target.value))}>
+                  <option value="">{t('Choose a variable')}</option>
                   {variables.map(v=><option key={v}>{v}</option>)}
                 </select>
               </label>
-              {stats.project?.activeWeights && client.weights22 && <div className="selection-buttons">
-                <label>Weights
-                  <select id="selection-weights" value={weights||stats.project.activeWeights} onChange={e=>setWeights(e.target.value)}>
-                    {stats.project.weightNames.map(name=><option key={name}>{name}</option>)}
-                  </select>
-                </label>
-                <button id="selection-neighbors" type="button" disabled={!ready||!selected} onClick={neighbors}>Add Neighbors to Selection</button>
-              </div>}
               <div className="selection-bounds">
-                <input id="selection-min" aria-label="Minimum" type="text" value={low}
+                <input id="selection-min" aria-label={t('Minimum')} type="text" value={low}
                   onChange={e=>setLow(e.target.value)} />
-                ≤ <b title={column}>{column || 'Choose a variable'}</b> ≤
-                <input id="selection-max" aria-label="Maximum" type="text" value={high}
+                ≤ <b title={column}>{column || t('Choose a variable')}</b> ≤
+                <input id="selection-max" aria-label={t('Maximum')} type="text" value={high}
                   onChange={e=>setHigh(e.target.value)} />
               </div>
               <div className="selection-buttons">
+                {bounds?.min!=null&&<small style={{gridColumn:'1 / -1'}}>{t('Range')} · {bounds.min} – {bounds.max}</small>}
                 <button id="selection-range" type="submit" className="primary"
-                  disabled={!column || !low.trim() || !high.trim()}>Select All In Range</button>
+                  disabled={!column || !low.trim() || !high.trim()}>{t('Select All In Range')}</button>
                 <button id="selection-missing" type="button" disabled={!column} onClick={()=>select('missing')}>
-                  Select All Undefined{bounds ? ' ('+format(bounds.missing)+')' : ''}
+                  {t('Select All Undefined')}{bounds ? ' ('+format(bounds.missing)+')' : ''}
                 </button>
-                <button id="selection-invert" type="button" onClick={()=>select('invert')}>Invert Selection</button>
-                <button id="selection-clear" type="button" onClick={()=>select('clear')}>Clear Selection</button>
+                <button id="selection-invert" type="button" onClick={()=>select('invert')}>{t('Invert Selection')}</button>
+                <button id="selection-clear" type="button" onClick={()=>select('clear')}>{t('Clear Selection')}</button>
+              </div>
+              <div className="selection-buttons">
+                <label>{t('Weights')}
+                  <select id="selection-weights" disabled={!stats.project?.activeWeights}
+                    value={weights||stats.project?.activeWeights||''} onChange={e=>setWeights(e.target.value)}>
+                    {!stats.project?.activeWeights&&<option value="">{t('No active weights')}</option>}
+                    {stats.project?.weightNames?.map(name=><option key={name}>{name}</option>)}
+                  </select>
+                </label>
+                <button id="selection-neighbors" type="button" disabled={!selected||!stats.project?.activeWeights}
+                  onClick={()=>select('neighbors')}>{t('Add Neighbors to Selection')}</button>
               </div>
               <button id="selection-top" type="button" disabled={!selected}
-                onClick={()=>tableAction('top')}>{actions.top}</button>
+                onClick={()=>tableAction('top')}>{t(actions.top)}</button>
               {recent.length>0&&<div id="selection-history" style={{display:'grid',gap:5}}>
                 <div aria-live="polite" data-last104={JSON.stringify(recent[0])}
-                  style={{padding:'7px 9px',background:'#e4f4f1',borderRadius:5,display:'grid',gap:3,
-                    overflowWrap:'anywhere',fontVariantNumeric:'tabular-nums',color:'#204b56'}}>
-                  <strong>Last query · {recent[0].text}</strong>
-                  <span>{format(recent[0].before)} → {format(recent[0].total)} selected</span>
-                  <small>{format(recent[0].kept)} kept · {format(recent[0].added)} added · {format(recent[0].removed)} removed</small>
+                  style={{padding:'7px 9px',background:'color-mix(in srgb, currentColor 6%, transparent)',borderRadius:5,display:'grid',gap:3,
+                    overflowWrap:'anywhere',fontVariantNumeric:'tabular-nums'}}>
+                  <strong>{t('Last query')} · {recent[0].text}</strong>
+                  <span>{format(recent[0].before)} → {format(recent[0].total)} {t('selected')}</span>
+                  <small>{format(recent[0].kept)} {t('kept')} · {format(recent[0].added)} {t('added')} · {format(recent[0].removed)} {t('removed')}</small>
                 </div>
-                {recent.some(item=>modes[item.operation])&&<label>Reuse range
+                {recent.some(item=>modes[item.operation])&&<label>{t('Reuse range')}
                   <select id="selection-reuse" value="" onChange={e=>restore(recent[+e.target.value])}>
-                    <option value="" disabled>Choose a recent query…</option>
+                    <option value="" disabled>{t('Choose a recent query…')}</option>
                     {recent.map((item,i)=>modes[item.operation]&&<option key={i} value={i}>
-                      {item.text} · {modes[item.operation]}
+                      {item.text} · {t(modes[item.operation])}
                     </option>)}
                   </select>
                 </label>}
@@ -318,6 +310,7 @@ function SelectionDialog({stats, client, close, initial, tableAction}) {
 // Keep the table mounted: sorting, scroll position and brush feedback survive
 // the dialog. The menu is clamped to the visible window on either host.
 export function SelectionButton({stats, client, viewport, signal, consume, tableAction}) {
+  const t=usePlotText();
   const [open,setOpen] = useState(null);
   const [position,setPosition] = useState(null);
   const trigger = useRef();
@@ -383,24 +376,24 @@ export function SelectionButton({stats, client, viewport, signal, consume, table
   }
   return (
     <>
-      <button id="selection-toggle" title="Selection Tool" aria-label="Selection Tool"
+      <button id="selection-toggle" title={t('Selection Tool')} aria-label={t('Selection Tool')}
         aria-haspopup="dialog" aria-expanded={!!open} onClick={()=>launch('tool')} disabled={!!open}
         ref={trigger}>
         <svg viewBox="0 0 20 20" aria-hidden="true">
           <rect x="2" y="2" width="13" height="13" strokeDasharray="3 3" />
           <path d="M9 8 18 12 14 13 13 18Z" fill="currentColor" />
         </svg>
-        <span>Selection Tool</span>
+        <span>{t('Selection Tool')}</span>
       </button>
       {position && createPortal(
-        <div ref={menu} className="selection-menu" role="menu" aria-label="Table" onKeyDown={navigate}>
+        <div ref={menu} className="selection-menu" role="menu" aria-label={t('Table')} onKeyDown={navigate}>
           {Object.entries(actions).filter(([key])=>position[3]||key!=='rename').map(([key,label])=>(
             <button role="menuitem" id={'selection-menu-'+key} key={key}
               data-group-start={['tool','calculate','encode','subset'].includes(key)||undefined}
               title={key==='rename'?position[3]:undefined}
               aria-disabled={key==='top' && !stats.selected}
               onClick={()=>launch(key,position[2])}>
-              {key==='rename'?label+' "'+position[3]+'"':label}
+              {key==='rename'?t(label)+' "'+position[3]+'"':t(label)}
             </button>
           ))}
         </div>,viewport.current.parentElement

@@ -91,6 +91,7 @@ enum Request {
     Restore {
         slots: Vec<usize>,
     },
+    Selectionfilter { base: String, options: Value },
     Rows {
         base: String,
         mode: String,
@@ -177,6 +178,7 @@ impl Workspace {
         let cmd: Request = serde_json::from_slice(msg).map_err(|e| e.to_string())?;
         let mut changed_scene = false;
         let mut settings = false;
+        let mut selection_summary = None;
         if let Request::Open {
             name,
             format,
@@ -329,6 +331,9 @@ impl Workspace {
                 Request::Restore { slots } => {
                     d.table.store.restore(&slots).map_err(|e| e.to_string())?
                 }
+                Request::Selectionfilter { base, options } => {
+                    selection_summary = Some(d.selection_filter(&base, options)?);
+                }
                 Request::Rows { base, mode, keys } => d.table.rows(&base, &mode, &keys)?,
                 Request::Begin { mode } => {
                     let mode = match mode.as_str() {
@@ -414,6 +419,9 @@ impl Workspace {
         self.selected.truncate(used);
         let mut reply = json!({"epoch":self.epoch.to_string(),"rev":store.revision().to_string(),
             "selectedCount":self.selected.len(),"undo":store.can_undo(),"statistics":d.plot.statistics(),"bins":d.plot.counts().1});
+        if let Some(summary) = selection_summary {
+            reply["result"] = summary;
+        }
         if let Some(slots) = d.neighbor_slots() {
             reply["neighbors"]=json!(slots);
         }

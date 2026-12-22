@@ -414,6 +414,7 @@ module.exports = function studies({ openProject, send, sample, toolbar, state, c
       query:(epoch,spec)=>requestWorkspace(epoch,{op:'study',spec}),
       categories:(epoch,edit)=>requestWorkspace(epoch,{op:'categories',edit}),
       time:(epoch,edit)=>requestWorkspace(epoch,{op:'time',edit}),
+      selectionFilter:({epoch,base,options})=>requestWorkspace(epoch,{op:'selectionfilter',base,options}),
       select:(epoch,changes)=>requestWorkspace(epoch,{op:'rows',...changes}),
       windows:()=>[...views.values()].filter(v=>!v.win.isDestroyed()).map(v=>describeWindow(v,v.epoch)),
       close:id=>activeWindow(id).win.close(),

@@ -452,7 +452,7 @@ impl Manager {
             .iter()
             .find(|e| Some(&e.name) == self.active.as_ref())
     }
-    fn entry(&self, name: Option<&str>) -> Result<&Entry, String> {
+    pub(crate) fn entry(&self, name: Option<&str>) -> Result<&Entry, String> {
         let name = name.or(self.active.as_deref()).ok_or("No active weights")?;
         self.entries
             .iter()

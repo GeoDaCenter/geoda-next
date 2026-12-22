@@ -378,6 +378,12 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
         if(!valid())throw Error('Selection or dataset changed. Try again.');
         return bytes;
       },
+      async selectionFilter({epoch,base,options}){
+        const reply=await core.command({op:'selectionfilter',epoch,base,options});
+        if(epoch!==latest.current.epoch)throw Error('Workspace changed');
+        apply(reply);
+        return reply.result;
+      },
       async conversion({epoch,options}){
         return (await core.command({op:'study',epoch,spec:{model:'conversion_preview',options}})).result;
       },
@@ -491,6 +497,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
           close:id=>automation.current.close(id),
           query:async(epoch,spec)=>(await core.command({op:'study',epoch,spec})).result,
           edit:(epoch,edit)=>table.apply({epoch,...edit}),
+          selectionFilter:table.selectionFilter,
           async select(epoch,changes){
             const result=await core.command({op:'rows',epoch,...changes});
             if(epoch!==latest.current.epoch)throw Error('Workspace changed');

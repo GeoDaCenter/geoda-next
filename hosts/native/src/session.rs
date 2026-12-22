@@ -67,6 +67,12 @@ pub enum Command {
         start: usize,
         keys: Vec<String>,
     },
+    Selectionfilter {
+        request: u64,
+        epoch: String,
+        base: String,
+        options: serde_json::Value,
+    },
     Rows {
         request: Option<u64>,
         epoch: String,
@@ -383,6 +389,18 @@ impl App {
                 let page = json!({"epoch":epoch,"request":request,"rev":self.data.table.store.revision().to_string(),
                     "start":start,"flags":flags});
                 println!("GEODA_PAGE {page}");
+            }
+            Command::Selectionfilter { request, epoch, base, options } => {
+                let msg = match check_epoch(self.epoch, &epoch)
+                    .and_then(|_| self.data.selection_filter(&base, options))
+                {
+                    Ok(result) => {
+                        self.link();
+                        json!({"request":request,"epoch":epoch,"result":result})
+                    }
+                    Err(error) => json!({"request":request,"epoch":epoch,"error":error}),
+                };
+                println!("GEODA_STUDY {msg}");
             }
             Command::Rows { request, epoch, base, mode, keys } => {
                 let result = check_epoch(self.epoch, &epoch)

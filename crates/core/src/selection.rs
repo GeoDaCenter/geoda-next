@@ -1,5 +1,6 @@
 //! The dataset owns one store. Inputs are immutable row slots, never sorted
 //! positions. The host resolves keys and checks the gesture owner and epoch.
+mod filter;
 use std::{collections::VecDeque, fmt};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

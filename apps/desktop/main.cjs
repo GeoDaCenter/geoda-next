@@ -203,6 +203,10 @@ async function saveExport(event,{bytes,name,extension,epoch,rev},image,shape=nul
   } finally {savingExport=false;}
 }
 const {resultViews,localMaps,editViews,viewFields,fitComparisonRow}=require('../shared/view-state.cjs');
+ipcMain.handle('table-selection-filter',(event,{epoch,base,options})=>{
+  if(!fromTable(event,epoch)||loading)throw Error('The active layer changed.');
+  return studies.automation.selectionFilter({epoch,base,options});
+});
 ipcMain.handle('table-conversion',(event,{epoch,options})=>{
   if(!fromTable(event,epoch)||loading)throw Error('The active layer changed.');
   return studies.automation.query(epoch,{model:'conversion_preview',options});
