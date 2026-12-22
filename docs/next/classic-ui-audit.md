@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、三轴旋转、带权重选框、导出和重开|见 16、16.1 与 16.2，仍有双键平移与右拖差异|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测鼠标与键盘排序、分位图例、刷选、复制、导出和重开|见 17、17.1，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，仍有 64 格限制|
-|19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 12 种聚类独立地图已复核|各项差异见 19.1–19.19 及后续复核|
+|19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 14 种聚类独立地图已复核|各项差异见 19.1–19.19 及后续复核|
 |20|Moran Scatter Plot|操作，单变量与双变量运行，差分提示、EB 对话框及右键|四类窗口、跨期校验、配色和推断接口，双端项目重开通过|无权重交互、部分扩展面板和剪贴板仍待核，见 20.1|
 |21|Spatial Correlogram / Distance Scatter Plot|操作，两个参数窗口、估算和相关图 Apply。距离散点图菜单补核源码|双端 15 组相关、三条 LOESS、按配对联动、配色和重开通过|见 21.1–21.2，下一项 Cluster Maps|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，下一项 Time|
@@ -862,6 +862,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 先在旧版 ChicagoCCA 加载 Classic230symmetric.gal（area_num_1，KNN 4 对称并集），逐项选择 TOT_POP、WHITE、UNEMP，Z 标准化、欧氏距离。对照[空间加权](https://lanselin.github.io/introbook_vol2/spatialweightedcluster.html)、[SCHC](https://lanselin.github.io/introbook_vol2/spatially-constrained-hierarchical-clustering-schc.html)、[SKATER](https://lanselin.github.io/introbook_vol2/skater.html)、[REDCAP](https://lanselin.github.io/introbook_vol2/redcap.html) 的对话框、树及区域图。旧版 SCHC 从树切割再 Save/Show Map，其余 Run 打开图。四图均有左侧唯一值图例、地图工具栏及右键分类、保存类别、连通性、选择形状、颜色、状态栏、选择保存、复制和图片项。本轮未逐一执行这些通用菜单命令。
 - Desktop/Web 保留试算，Save / Show Map 及 MCP/WebMCP geoda_cluster_save(openMap:true) 新开独立地图。SCHC 保留树页，SKATER 与 REDCAP 按实际分区显示。统一旧版 60 色循环，64 类检查第 9/61 色为 #6a3d9a / #a6cee3。修复 options.weights=active 在 Rust 解析以及原生后台线程取图时遗漏的问题。
 - runs/phase273 中英文 Electron/Metal 和 Chromium/Wasm 通过。SC K Means 4 区 14/47/12/4，SCHC Ward 4 区 44/21/9/3，SKATER 最少 10、5 区 24/14/14/13/12，REDCAP Ward 5 区 42/14/10/8/3，均与旧版图例逐类相符。每端 4×77 行与各自分析标签逐行相符，未逐行提取旧版标签。实点 SCHC 保存并保留树页，三种树的 GWT 完整 76 边，切割后 73/72/72 边。
+
+### 19.15.1–19.16.1　AZP 和 max-p 分区地图 · 阶段 277
+
+- 实操旧版 ChicagoCCA、Classic230symmetric、TOT_POP/WHITE/UNEMP。对照[教材 §11.2](https://lanselin.github.io/introbook_vol2/automatic-zoning-procedure-azp.html) Ceará p=12 局部搜索截图、[§11.3](https://lanselin.github.io/introbook_vol2/max-p-region-problem.html) 422619 人下界截图。旧版 AZP 填 4 区、max-p 最小 10 且 99 次 Greedy，均以 Run 生成独立 Unique Values 图，左图例，右键可见分类、保存类别、连通性、选择形状、颜色、状态栏、保存选择、复制与图片。
+- Desktop/Web 试算与 Run & Show Map 分开，已经拟合也可 Save / Show Map。MCP/WebMCP geoda_cluster_save 的 openMap 使用同一字段。超过 64 区的结果保留写表，提示唯一值图限制。区域审计的颜色与地图一致。
+- runs/phase277 中文 Electron/Metal、英文 Chromium/Wasm 均通过。实点 AZP 发布，工具保存 max-p，154 个字段值逐行对应分析、各区连通且活动权重得到保留。AZP 38/25/9/5 与旧版一致。max-p 两端均为 7 区 12/11/11/11/11/11/10，旧版 7×11。源码检查两边构造允许等于下界，移出后要求高于下界。尚未取得旧版每次构造与局部搜索的中间分区，保留为数值差异，不宣称复现相同成员。
 
 ## 复核依据
 

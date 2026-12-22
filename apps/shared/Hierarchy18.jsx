@@ -44,6 +44,7 @@ export function saveMembership(keys,result,field,show=false){
 }
 export function SaveHierarchy({data,result,run,output,onSaved,onSaveError}){
   const t=usePlotText();
+  const mapLimit=['azp','maxp'].includes(result.model)&&new Set(result.labels).size>64;
   const [local,setLocal]=useState('CL'+(result.options?.linkage||result.model));
   const [name,setName]=output??[local,setLocal];
   const [saving,busy]=useState(false),[error,fail]=useState('');
@@ -51,7 +52,7 @@ export function SaveHierarchy({data,result,run,output,onSaved,onSaveError}){
     const article=e.currentTarget.closest('article');
     busy(true);fail('');
     try{
-      const request=saveMembership(data.keys,result,name,!!data.geometry?.length);
+      const request=saveMembership(data.keys,result,name,!mapLimit&&!!data.geometry?.length);
       if(result.model==='ward'&&result.k!==new Set(result.labels).size)
         throw Error(t('Saved labels do not match the dendrogram cut.'));
       await run(request);
@@ -66,8 +67,9 @@ export function SaveHierarchy({data,result,run,output,onSaved,onSaveError}){
     <div style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap',marginTop:12}}>
       <label htmlFor="hierarchy-field">{result.model==='redcap'?'REDCAP · ':''}{t('Save Cluster in Field')}</label>
       <input id="hierarchy-field" value={name} style={{margin:0,width:118}} disabled={saving} onChange={e=>setName(e.target.value)}/>
-      <button id="hierarchy-save" type="button" disabled={saving || !name.trim()} onClick={save}>{t('Save / Show Map')}</button>
+      <button id="hierarchy-save" type="button" disabled={saving || !name.trim()} onClick={save}>{t(mapLimit?'Save':'Save / Show Map')}</button>
     </div>
+    {mapLimit&&<p>{t('Unique Values supports up to 64 categories. Save the field without a map.')}</p>}
     {error && <p role="alert">{error}</p>}
   </section>
 }

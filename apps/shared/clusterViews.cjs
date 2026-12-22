@@ -15,6 +15,7 @@ const densityMaps=['dbscan30','hdbscan30'];
 const clusterMapNames={kmeans:'KMeans Cluster Map',kmedians:'KMedians Cluster Map',
   pam:'KMedoids Cluster Map',spectral:'Spectral Clustering Map',ward:'Hierarchical Cluster Map',
   scmeans:'SC KMeans Cluster Map',schc:'Hierarchical Cluster Map',
+  azp:'AZP Cluster Map',maxp:'Max-p Cluster Map',
   skater:'Skater Cluster Map',redcap:'REDCAP Cluster Map',
   dbscan30:'DBScan Cluster Map',hdbscan30:'HDBScan Cluster Map'};
 const clusterMapKinds=Object.keys(clusterMapNames);

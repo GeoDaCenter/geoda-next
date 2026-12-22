@@ -1,6 +1,7 @@
 import {useDark,paper} from './Appearance.jsx';
 import {usePlotText} from './locale.jsx';
-import {clusterColors,clusterPages} from './ClusterPages.jsx';
+import {clusterPages} from './ClusterPages.jsx';
+import {clusterSwatch as clusterColor} from './clusterViews.cjs';
 import {read128,randomSeed128} from './preferences128.mjs';
 import {ImageDimensions} from './ImageDimensions.jsx';
 import {EmbeddingPlot,embeddingMenu,useEmbeddingPng} from './EmbeddingPlot.jsx';
@@ -628,7 +629,7 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
   async function compute(e,swaps=[],captureIteration) {
     e?.preventDefault();
     if (busy || incomplete) return;
-    const publish=e?.nativeEvent?.submitter?.id==='analysis-publish'&&(medoid||spectral);
+    const publish=e?.nativeEvent?.submitter?.id==='analysis-publish'&&classicMap;
     clear();
     wait(true);
     const options = extra
@@ -686,8 +687,10 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
       if(pca)rememberPca(pcaLog,fields,pcaOptions,answer.pca);
       if(tsne)openFrame(answer,captureIteration);
       if(mds)setPrompt(true);
-      if(publish)publication.current={answer,field:clusterOutput[0]};
-      show(useSaved?{...answer,weightsName}:zoneOptions?{...answer,searchOptions:zoneOptions}:answer);
+      const displayed=useSaved?{...answer,weightsName}:zoneOptions?{...answer,searchOptions:zoneOptions}:answer;
+      if(publish&&zoning&&answer.metrics.sizes.length>64)fail(t('Unique Values supports up to 64 categories. Save the field without a map.'));
+      else if(publish)publication.current={answer:displayed,field:clusterOutput[0]};
+      show(displayed);
     } catch (e) {
       fail(e.message);
     } finally {
@@ -793,7 +796,6 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
       .filter(x=>x<sorted.at(-1));
     return {values,metrics:{'断点':breaks}};
   }, [spatialScores,coords,dimension,result]);
-  const clusterColor=i=>clusterColors[i]??swatch(i);
   const hasMap=classicMap&&result&&data.geometry?.some(Boolean);
   const groupButtons = result && result.groups.length > 0 && (
               <div className="abar">
@@ -985,7 +987,7 @@ function AnalysisPanel({ owner, pcaLog, epoch, kind, view, initialFit, record, t
             {classicMap&&<label>{t('Save Cluster in Field')}<input data-cluster-output="" maxLength={64}
               value={clusterOutput[0]} onChange={e=>clusterOutput[1](e.target.value)}/></label>}
             <button type="submit" disabled={incomplete}>{t(busy ? 'Running…' : isRate?'OK':'Run')}</button>
-            {(medoid||spectral)&&!!data.geometry?.length&&<button type="submit" id="analysis-publish" disabled={incomplete||!clusterOutput[0].trim()}>
+            {classicMap&&!!data.geometry?.length&&<button type="submit" id="analysis-publish" disabled={incomplete||!clusterOutput[0].trim()}>
               {t('Run & Show Map')}
             </button>}
             <button

@@ -1,4 +1,5 @@
 import {SeedControl} from './SeedControl.jsx';
+import {clusterSwatch} from './clusterViews.cjs';
 import {usePlotText} from './locale.jsx';
 import { useMapBrush } from './Brush.jsx';
 import { ErrorTrace52 } from './ErrorTrace52.jsx';
@@ -237,7 +238,7 @@ export function RegionAudit({ result, params, selected, onSelect, mode }) {
                     aria-pressed={slots.length === selected.size && slots.every((j) => selected.has(j))}
                     onClick={(e) => onSelect(slots, mode(e))}
                   >
-                    <i className="akey" style={{ '--swatch': swatch(i) }} />
+                    <i className="akey" style={{ '--swatch': clusterSwatch(i) }} />
                     {i + 1}
                   </button>
                 </th>
