@@ -8,7 +8,7 @@ const onlineThemes=require('./baseStyles.json');
 const baseSources=['none','earth','atlas','maplibre',...Object.keys(onlineThemes)];
 const themes=require('./category18.json');
 const facets=require('./conditional.json');
-const localFields={lisa26:1,localBi:2,gearyMulti:-1};
+const localFields={lisa26:1,medianLocal:1,diffLocal:2,ebLocal:2,localBi:2,gearyMulti:-1};
 const localMaps=Object.keys(localFields);
 const {cartOptions}=require('./cartogram.cjs');
 const {coOptions}=require('./colocation.cjs');
@@ -217,7 +217,8 @@ const lisaDefaults={
 };
 const multiDefaults={...lisaDefaults,clusterColors:['#eeeeee','#32699c','#68afcd']};
 const uniDefaults={...lisaDefaults,significance:false};
-function lisaStyle(kind){return kind==='lisa26'?uniDefaults:kind==='gearyMulti'?multiDefaults:lisaDefaults}
+const localMoranKinds=['lisa26','medianLocal','diffLocal','ebLocal'];
+function lisaStyle(kind){return localMoranKinds.includes(kind)?uniDefaults:kind==='gearyMulti'?multiDefaults:lisaDefaults}
 const matchDefaults={neighborCount:6,metric:'euclidean',epsg:4326,distance:'euclidean',matchTransform:'standardize',
   threshold:.001,matchPanel:'cardinality',matchPermutations:0,bonferroni:false,seed:lisaDefaults.seed,ranges:lisaDefaults.ranges};
 function validGeography({neighborCount,metric,epsg}){
@@ -258,6 +259,10 @@ function matchPlan(fields,o){
 function lisaOptions(input,kind,field){
   const defaults=lisaStyle(kind);
   const o=Object.fromEntries(Object.entries(defaults).map(([k,d])=>[k,Object.hasOwn(input,k)?input[k]:d]));
+  if(kind==='medianLocal'){
+    o.separateMedians=input.separateMedians??false;
+    if(typeof o.separateMedians!=='boolean')return null;
+  }
   if(typeof o.weights!=='string'||o.weights.length>1024||
     !Number.isSafeInteger(o.seed)||o.seed<0||!Number.isInteger(o.ranges)||o.ranges<1||o.ranges>256||
     !Number.isInteger(o.permutations)||o.permutations<9||o.permutations>99999||
@@ -556,4 +561,4 @@ function fitWindow(rect,area,minWidth,minHeight){
   const y=Math.max(0,Math.min(area.height-height,Math.round(rect.y)));
   return {x,y,width,height};
 }
-module.exports={matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};
+module.exports={localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};

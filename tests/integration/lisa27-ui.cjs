@@ -40,6 +40,7 @@ async function exerciseLisa27(kind,expected){
     await choose('#lisa27-variable','p_PHA00');
     await choose('#lisa27-period','p_PHA10');
   }
+  if(q('#lisa26-next'))await click('#lisa26-next');
   await choose('#lisa26-permutations','999');
   await click('#lisa26-run');
   await wait(()=>stats()?.permutations===999&&q('[data-lisa-cluster="1"]'),'Cluster map');

@@ -1,5 +1,6 @@
 import React,{useEffect,useMemo,useState} from 'react';
-import {autoRestore,localMaps,lisaDefaults,lisaStyle,lisaMethods,lisaComparisons as alternatives} from './view-state.cjs';
+import {validMoranTime} from './moranViews.cjs';
+import {autoRestore,localMoranKinds,localMaps,lisaDefaults,lisaStyle,lisaMethods,lisaComparisons as alternatives} from './view-state.cjs';
 import {registerLisaMap,exportLisaMap,lisaTitle} from './lisa-image.mjs';
 import {useSeed128} from './useSeed128.js';
 import {Box86} from './Box86.jsx';
@@ -326,6 +327,7 @@ function Axis({axis,value,update,columns}){
 
 export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,record,activeWeights,weightNames=[],selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
   const t=usePlotText();
+  const classic=localMoranKinds.includes(kind);
   const uni=kind==='lisa26',getis=kind==='getis'||kind==='getisStar',median=kind==='medianLocal';
   const join=['joinLocal','joinBi','joinCo','quantileLocal','quantileMulti'].includes(kind);
   const portable=localMaps.includes(kind);
@@ -338,7 +340,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
     {k:saved.neighborCount,metric:saved.metric,epsg:saved.epsg}:geographic(data));
   const [fields,choose]=useState(()=>initial?initial.fields:advanced?initial28(data,time,kind):uni?['p_PHA10' in data.columns?'p_PHA10':data.x]:join?initial29(data,time,kind):initial27(data,time,kind));
   const [name,pick]=useState(saved?saved.weights:activeWeights||(advanced?'@knn':''));
-  const [standard,normalize]=useState(true),[separate,axes]=useState(false);
+  const [standard,normalize]=useState(true),[separate,axes]=useState(saved?.separateMedians??false);
   const repeats=[99,199,499,999,9999,99999];
   const [count,setCount]=useState(saved&&!repeats.includes(saved.permutations)?'other':String(saved?.permutations??999));
   const [custom,setCustom]=useState(String(saved?.permutations??9999));
@@ -359,8 +361,8 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
   const [binary,displayBinary]=useState(false),[focalOnly,limitRows]=useState(false);
 
   const [busy,wait]=useState(false),[error,warn]=useState(''),[popup,open]=useState('');
-  const [visible,toggle]=useState({cluster:saved?.cluster??!join,significance:saved?.significance??!uni,scatter:saved?.scatter??false});
-  const [chooseOutputs,promptOutputs]=useState(uni&&!saved);
+  const [visible,toggle]=useState({cluster:saved?.cluster??!join,significance:saved?.significance??!classic,scatter:saved?.scatter??false});
+  const [chooseOutputs,promptOutputs]=useState(classic&&!saved);
   const [draftOutputs,stageOutputs]=useState(null);
   const [method,adjust]=useState(saved?.correction??'alpha'),[target,input]=useState(String(saved?.threshold??.05));
   const [save,rename]=useState([]);
@@ -384,7 +386,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
     return v;
   },[other,method]);
   const rawView=useMemo(()=>result&&screen(result,cutoff),[result,cutoff]);
-  const ready=(join?ready29(kind,fields,options):kind==='gearyMulti'?fields.length>=2:fields.length===(['diffLocal','ebLocal','localBi'].includes(kind)?2:1))&&fields.every(field=>field in data.columns)&&
+  const ready=(!classic||new Set(fields).size===fields.length&&validMoranTime(kind,fields,time))&&(join?ready29(kind,fields,options):kind==='gearyMulti'?fields.length>=2:fields.length===(['diffLocal','ebLocal','localBi'].includes(kind)?2:1))&&fields.every(field=>field in data.columns)&&
     (name===''||name==='@rook'||name==='@knn'||weightNames.includes(name));
   const [shape,setShape]=useState(saved?.shape??'rectangle');
   const [status,setStatus]=useState(saved?.status??true);
@@ -411,10 +413,11 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
     if(!portable||!result)return;
     record?.(result.fields,{
       weights:name,permutations:result.permutations,seed:result.seed,ranges:result.ranges,
+      ...(median?{separateMedians:separate}:{}),
       ...(name==='@knn'?{neighborCount:knn.k,metric:knn.metric,epsg:knn.epsg}:{}),
       threshold:result.inference.alpha,correction:method,shape,status,...visible,...split?.recipe,...(other?pairSettings(other,pairType):{}),
       clusterColors:colors.cluster,significanceColors:colors.significance
-    },{members:{keys:data.keys,columns:outputs(result,view).map(c=>c.values)},cutoff,significant:view.cores.length,tested:result.inference.tested,counts:view.counts,cuts:view.cuts,
+    },{members:{keys:data.keys,columns:outputs(result,view).map(c=>c.values)},...(median?{center:result.center}:{}),cutoff,significant:view.cores.length,tested:result.inference.tested,counts:view.counts,cuts:view.cuts,
        legends:view.legends,...(paired?{comparison:paired.summary}:{}),...(split?{conditional:cellSummary(split,view)}:{})});
   },[portable,result,name,knn,method,shape,status,visible,view,colors,split,paired,other,pairType]);
   useEffect(()=>{
@@ -630,7 +633,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
     onChange={e=>{if(!popup)reset(portable);setCustom(e.target.value)}}/>}</label>;
   const views=<>
     {check('significance','Significance Map')}{!join&&check('cluster','Cluster Map')}
-    {!join&&!getis&&kind!=='gearyLocal'&&check('scatter',multi?'Parallel Coordinate Plot':median?'Median Scatter Plot':'Moran Scatter Plot')}
+    {!join&&!getis&&!(median&&chooseOutputs)&&kind!=='gearyLocal'&&check('scatter',multi?'Parallel Coordinate Plot':median?'Median Scatter Plot':'Moran Scatter Plot')}
   </>;
   const paths={filter:'Significance Filter',compare:'Compare Maps',display:'Map Display',shape:'Selection Shape',
     overlap:'Map Overlap',save:'Save & Export'};
@@ -652,7 +655,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       {!result&&<button onClick={onClose}>{t('Close')}</button>}
     </header>
     <div className="lisa-setup" hidden={!setup}>
-    {chooseOutputs&&<h3>{t('Variable Settings')}</h3>}
+    {chooseOutputs&&<h3>{t(kind==='ebLocal'?'Rates Variable Settings':'Variable Settings')}</h3>}
     <fieldset className="xp-row xp-controls" disabled={busy||!!popup}>
       {uni?<Variable id="lisa26-variable" data={data} time={time} field={fields[0]} onChange={change}/>:
         advanced?<Variables28 {...{data,time,kind,fields}} onChange={change}/>:
@@ -667,8 +670,8 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       {name==='@knn'&&<Knn28 config={knn} change={patch=>{reset();configure(patch)}}/>}
       {getis&&<label><input id="lisa26-standard" type="checkbox" checked={standard}
         onChange={e=>{reset();normalize(e.target.checked)}}/>Row-standardized weights</label>}
-      {median&&<label><input id="lisa26-separate" type="checkbox" checked={separate}
-        onChange={e=>{reset();axes(e.target.checked)}}/>Separate median for spatial lag</label>}
+      {median&&!chooseOutputs&&<label><input id="lisa26-separate" type="checkbox" checked={separate}
+        onChange={e=>{reset();axes(e.target.checked)}}/>{t('Separate median for spatial lag')}</label>}
       {!chooseOutputs&&popup!=='Randomization'&&counts}
       <button className="lisa-main" id={chooseOutputs?'lisa26-next':'lisa26-run'} disabled={!ready}
         onClick={()=>chooseOutputs?askOutputs():calculate()}>{t(busy?'Working…':'OK')}</button>
@@ -787,12 +790,12 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       <b>{view.cores.length} {t('of')} {result.inference.tested} {t('significant')}</b>
       <span>{result.permutations} {t('permutations')}{method!=='alpha'||!levels.includes(cutoff)?' · p ≤ '+format(cutoff):''}</span>
       {join&&<div data-lisa-sites="">{result.sites} focal locations · binary weights · locations with zero joins are not tested</div>}
-      {result.center&&<div data-lisa-center="">Median {format(result.center.z)} · Lag median {format(result.center.lag)} · Quadrant cutoffs {result.center.reference.map(format).join(' / ')}</div>}
+      {result.center&&<div data-lisa-center="">{t('Median')} {format(result.center.z)} · {t('Lag median')} {format(result.center.lag)} · {t('Quadrant cutoffs')} {result.center.reference.map(format).join(' / ')}</div>}
       <span>{shape!=='rectangle'?shapes.find(([key])=>key===shape)?.[1]+' · ':''}{selected.length} {t('selected')}</span>
     </div>}
     </>:<div className="xp-empty">{t(busy?'Running conditional permutations…':'Choose variables and weights, then click OK.')}</div>}
     {popup&&popup!=='Cluster Intersections'&&<fieldset className="lisa-popup" role="dialog" aria-label={popup} disabled={busy}>
-      <div className="xp-row"><h3>{t(uni&&popup==='Save Results'&&!rankFields?'Save Results: LISA':popup)}</h3>
+      <div className="xp-row"><h3>{t(classic&&popup==='Save Results'&&!rankFields?'Save Results: LISA':popup)}</h3>
         <button id="lisa26-done" onClick={()=>show('')}>{t('Close')}</button></div>
       {error&&<div role="alert">{error}</div>}
       {popup==='What windows to open?'&&<div className="lisa-outputs">
@@ -837,7 +840,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
         {(rankFields||outputs(result,view)).map(({label},i)=>{
           const edit=patch=>rename(save.map((v,j)=>i===j?{...v,...patch}:v));
           return <div key={i} className="xp-row">
-            <label><input type="checkbox" checked={save[i].enabled} onChange={e=>edit({enabled:e.target.checked})}/>{t(uni&&!rankFields?['Lisa Indices','Clusters','Significance'][i]:label)}</label>
+            <label><input type="checkbox" checked={save[i].enabled} onChange={e=>edit({enabled:e.target.checked})}/>{t(classic&&!rankFields&&i<3?['Lisa Indices','Clusters','Significance'][i]:label)}</label>
             <input type="text" aria-label={label+' field'} value={save[i].field}
               disabled={!save[i].enabled} onChange={e=>edit({field:e.target.value})}/>
           </div>;

@@ -17,7 +17,7 @@ function moranOptions(kind,fields,options){
   return o;
 }
 function validMoranTime(kind,fields,time){
-  return kind!=='moranDiff'||!!time?.groups?.some(g=>fields.every(f=>g.fields.includes(f)));
+  return !['moranDiff','diffLocal'].includes(kind)||!!time?.groups?.some(g=>fields.every(f=>g.fields.includes(f)));
 }
 function moranSpec({kind,fields,options:o},selected=[],random=false){
   const {weights:name,lowess,span,iterations,delta,dynamic,seed=123456789,permutations}=o;

@@ -31,7 +31,7 @@
 |19|Clusters|操作，19 项均已走查|Validation 单列报告和可选的多分区比较已接通|各项差异见 19.1–19.19，下一项 Moran Scatter Plot|
 |20|Moran Scatter Plot|操作，单变量与双变量运行，差分提示、EB 对话框及右键|四类窗口、跨期校验、配色和推断接口，双端项目重开通过|无权重交互、部分扩展面板和剪贴板仍待核，见 20.1|
 |21|Spatial Correlogram / Distance Scatter Plot|操作，两个参数窗口、估算和相关图 Apply。距离散点图菜单补核源码|双端 15 组相关、三条 LOESS、按配对联动、配色和重开通过|见 21.1–21.2，下一项 Cluster Maps|
-|22|Cluster Maps|操作，单变量 Local Moran 变量、权重、三个输出、Options、Save Results|两端三独立窗口、所选结果列、999 和 99,999 次置换、项目重开|见 22.1，下一项 Median Local Moran|
+|22|Cluster Maps|操作，四种局部 Moran 及输出选项|双端项目重开、结果保存、MCP 和 WebMCP 验证|见 22.1–22.2，下一项 Univariate Local Geary|
 |23|Time|源码，旧版要求时间变量，工具栏唤起时间选择器|无时间组时禁用按钮。创建时间组并保存重开后，点击直接打开 Time Player|Time → Time Editor 保留创建时间组的入口。逐期播放与循环仍待核|
 |24|Averages Chart|实看，Selected / Unselected 与双重差分|打开均值图窗口|两组默认值、时间段、差分检验需分别对照|
 |25|Regression|源码，经典回归窗口|打开回归窗口|变量分配、模型选择、报告和保存预测值未在此轮验证|
@@ -397,6 +397,11 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 旧版 Oaxaca 选 ppov_20 和已有权重，Variable Settings → What windows to open?，默认仅 Cluster Map。增选 Significance Map 和 Moran Scatter Plot，打开 999 次置换的显著性图。实看地图十按钮、Options 的置换、显著性、图、选区、颜色、导出及 Save Results 三个默认勾选字段，Close 未写入原数据。旧版 Options 与右键共用项按资源补核。
 - 对照[第一卷 §16.3 图 16.2–3](https://lanselin.github.io/introbook_vol1/local-moran.html)。Next 单变量分两步，空选禁用，关闭丢弃输出选择。地图和散点图分窗，保存 .gda 重开三窗保留联动。中英文入口及菜单，geoda_lisa_save 按当前显著性写所选新列，自动化允许至 99,999 次置换。未验证所有右键项，子图完整工具栏、从子图发起重新置换及剪贴板仍待补齐。
 - Electron/Metal 和 Chromium/Wasm，桌面 MCP 和 WebMCP。在 Oaxaca p_PHA10、Queen、123456789、6 段下，999 次分类 [454,40,48,12,16]，显著性 [454,72,35,9]，0.01 留 44 个，LISA_I、LISA_CL、LISA_P 全表写入。99,999 次分类 [453,42,48,12,15]，117 个显著，PNG 1600×900，另选两列写入后以键 20011 读回 1、0.02572。见 visit190、visit191 和 runs/phase190–191。旧章节脚本只调整入口，未全量回放。
+
+### 22.2　Median / Differential / EB Local Moran · 阶段 192
+
+- 旧版 Oaxaca，Median 第一变量和权重 → 仅显著性图及聚类图两项，默认聚类图 → 999 次窗口。差分在未分组时提示先打开 Time Editor，EB 的 Rates Variable Settings 为事件、基数及权重。参考[第一卷 §17.2 图 17.6、17.8、17.10](https://lanselin.github.io/introbook_vol1/extensions-of-the-local-moran.html)。Next 增加两步输出选择、时间组约束、独立滞后中位数和派生列保存。旧版差分分组后的菜单、EB 全部输出及地图右键操作仍待逐项复核。
+- visit192，Electron/Metal 中文和 Chromium/Wasm 英文，MCP/WebMCP。Oaxaca Queen 99,999 次，p_PHA10 中位数 [471,35,49,10,5]，p_PHA20 减 p_PHA10 [412,57,78,11,12]，DIS20 / PTOT20 [424,50,67,11,18]。差分与 EB 最后 70 行各自对照 lisa50 旧版参考 p 值及统计量，保存重开三种分析，写回差分 570 行，前 25 行方向正确。见 runs/phase192。
 
 ## 复核依据
 

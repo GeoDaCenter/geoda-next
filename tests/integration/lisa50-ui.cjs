@@ -38,6 +38,7 @@ async function local50(kind,step,arg){
       await set('#lisa27-variable','p_PHA00');
       await set('#lisa27-period','p_PHA10');
     }
+    if(q('#lisa26-next'))await click('#lisa26-next');
     await set('#lisa26-permutations',99999);
     await click('#lisa26-run');
     await wait(()=>q('[data-lisa-cluster="1"]'));

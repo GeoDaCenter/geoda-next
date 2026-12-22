@@ -14,7 +14,12 @@ export function lisaTitle(type,result,override,t=s=>s){
   const weights=result.name==='@rook'?'Rook':result.name||'Queen';
   const bi=result.kind==='localBi';
   const fields=bi?result.fields[0]+' × lag('+result.fields[1]+')':result.fields.join(', ');
-  if(result.kind==='lisa26')return t(type==='cluster'?'LISA Cluster Map':'LISA Significance Map')+' · '+fields+' · '+(override||weights);
+  const label=type==='cluster'?'LISA Cluster Map':'LISA Significance Map';
+  const subtitle={medianLocal:'Median',diffLocal:'Differential',ebLocal:'EB Rate'}[result.kind];
+  if(result.kind==='lisa26'||subtitle){
+    const variable=result.fields.join(result.kind==='diffLocal'?' − ':' / ');
+    return t(label)+(subtitle?' ('+t(subtitle)+')':'')+' · '+variable+' · '+(override||weights);
+  }
   return (bi?'BiLISA ':result.kind==='gearyMulti'?'Multivariate Local Geary ':'LISA ')+(type==='cluster'?'Cluster':'Significance')+' Map · '+fields+' · '+(override||weights);
 }
 export function mapStatus(panel){
