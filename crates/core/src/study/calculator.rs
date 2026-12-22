@@ -5,8 +5,139 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 #[derive(Deserialize)]
+#[serde(untagged)]
+enum Operand {
+    Field(String),
+    Constant(f64),
+}
+
+impl Operand {
+    fn resolve(self, ds: &Dataset) -> Result<Vec<f64>, String> {
+        match self {
+            Self::Constant(c) => Ok(vec![c; ds.keys.len()]),
+            Self::Field(name) => ds
+                .numeric_buffer(&name)
+                .map(|b| b.to_vec())
+                .ok_or_else(|| "Choose a numeric variable.".into()),
+        }
+    }
+}
+
+#[derive(Deserialize, Copy, Clone, PartialEq)]
+#[serde(rename_all = "lowercase")]
+enum Unary {
+    Assign,
+    Negate,
+    Invert,
+    Sqrt,
+    Log10,
+    Ln,
+    Center,
+    Z,
+    Shuffle,
+    Mad,
+    Adjust,
+    Range,
+}
+
+// Use the original fixed-seed Fisher–Yates sequence so existing teaching
+// examples keep the same permutation across periods, including missing cells.
+fn shuffle(v: &mut [f64], mut seed: u32) {
+    let mut next = || {
+        seed = seed.wrapping_add(0x6D2B79F5);
+        let mut t = (seed ^ (seed >> 15)).wrapping_mul(seed | 1);
+        t ^= t.wrapping_add((t ^ (t >> 7)).wrapping_mul(t | 61));
+        t ^ (t >> 14)
+    };
+    for i in (1..v.len()).rev() {
+        let n = (i + 1) as u64;
+        let limit = (1u64 << 32) / n * n;
+        let mut draw = u64::from(next());
+        while draw >= limit {
+            draw = u64::from(next());
+        }
+        v.swap(i, (draw % n) as usize);
+    }
+}
+
+fn transform(mut v: Vec<f64>, method: Unary, seed: Option<u32>) -> Result<Vec<f64>, String> {
+    use Unary::*;
+    if method == Shuffle {
+        shuffle(&mut v, seed.ok_or("Specify a shuffle seed.")?);
+        return Ok(v);
+    }
+    if seed.is_some() {
+        return Err("Only shuffle accepts a seed.".into());
+    }
+    if matches!(method, Center | Z) && v.iter().any(|x| !x.is_finite()) {
+        return Err("This operation requires a variable without missing values.".into());
+    }
+    let mut mean = 0.;
+    let mut scale = 1.;
+    let mut min = f64::INFINITY;
+    if matches!(method, Center | Z | Mad | Adjust | Range) {
+        let mut max = f64::NEG_INFINITY;
+        let mut n = 0.;
+        let mut m2 = 0.;
+        for &x in v.iter().filter(|x| x.is_finite()) {
+            min = min.min(x);
+            max = max.max(x);
+            n += 1.;
+            let diff = x - mean;
+            mean += diff / n;
+            m2 += diff * (x - mean);
+        }
+        if method == Z && (n < 2. || m2 <= 0.) {
+            return Err("Standard deviation is undefined or zero.".into());
+        }
+        if n == 0. || min == max && matches!(method, Mad | Adjust | Range) {
+            return Ok(v);
+        }
+        scale = match method {
+            Z => libm::sqrt(m2 / (n - 1.)),
+            Mad => {
+                v.iter()
+                    .filter(|x| x.is_finite())
+                    .map(|x| (x - mean).abs())
+                    .sum::<f64>()
+                    / n
+            }
+            Adjust | Range => max - min,
+            _ => 1.,
+        };
+        if !scale.is_finite() || scale <= 0. {
+            return Err("Result exceeds numeric range.".into());
+        }
+    }
+    for x in &mut v {
+        let a = *x;
+        if !a.is_finite() {
+            continue;
+        }
+        *x = match method {
+            Assign => a,
+            Negate => -a,
+            Invert if a != 0. => 1. / a,
+            Sqrt if a >= 0. => libm::sqrt(a),
+            Log10 if a > 0. => libm::log10(a),
+            Ln if a > 0. => libm::log(a),
+            Center | Z | Mad => (a - mean) / scale,
+            Adjust => a / scale,
+            Range => (a - min) / scale,
+            _ => f64::NAN,
+        };
+    }
+    Ok(v)
+}
+
+#[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "lowercase", deny_unknown_fields)]
 enum Operation {
+    Univariate {
+        method: Unary,
+        x: Operand,
+        seed: Option<u32>,
+    },
     Normal {
         seed: u32,
         mean: f64,
@@ -26,7 +157,9 @@ enum Operation {
 pub(crate) fn calculate(ds: &Dataset, options: &Value) -> Result<Value, String> {
     let op: Operation = serde_json::from_value(options.clone()).map_err(|e| e.to_string())?;
     let n = ds.keys.len();
+    let nullable = matches!(op, Operation::Univariate { .. });
     let values: Vec<f64> = match op {
+        Operation::Univariate { method, x, seed } => transform(x.resolve(ds)?, method, seed)?,
         Operation::Normal {
             seed,
             mean,
@@ -71,7 +204,10 @@ pub(crate) fn calculate(ds: &Dataset, options: &Value) -> Result<Value, String> 
             }
         }
     };
-    if values.iter().any(|v| !v.is_finite()) {
+    if values
+        .iter()
+        .any(|v| v.is_infinite() || (!nullable && v.is_nan()))
+    {
         return Err("Result exceeds numeric range.".into());
     }
     Ok(json!({"keys":ds.keys,"values":values}))

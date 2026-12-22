@@ -38,6 +38,7 @@ export function Calculator17({children,field, fields, settings, update, warning,
   function choose(id) {
     if (mode === id) return;
     if(id==='special')return update(specialDefaults);
+    if(id==='univariate')return update({mode:id,op:'assign',x:'',a:''});
     const name=stats.project?.activeWeights||'';
     if (id==='lag') {
       const x=numeric.find(c=>c.name==='SERV_16')?.name||numeric[0]?.name||'';
@@ -62,7 +63,7 @@ export function Calculator17({children,field, fields, settings, update, warning,
       <div className="tool-insert" style={{alignItems:'end'}}>
         <label style={{flex:1}}>{t(title)}
           <select id={'calc-'+key} value={value} onChange={e=>change({[key]:e.target.value})}>
-            <option value="">Constant…</option>
+            <option value="">{t('Constant…')}</option>
             {numeric.map(c=><option key={c.name}>{c.name}</option>)}
           </select>
         </label>
@@ -105,16 +106,16 @@ export function Calculator17({children,field, fields, settings, update, warning,
             <option key={name} value={name}>{t(label)}</option>)}
         </select>
       </label>
-      {mode!=='special' && operand('x',mode==='univariate' ? 'Variable':'Left variable',x,'a',a)}
+      {mode!=='special' && operand('x',mode==='univariate' ? 'Variable / Constant':'Left variable',x,'a',a)}
       {mode==='bivariate' && operand('y','Right variable',y,'b',b)}
       {op==='shuffle' && <>
         <label><input type="checkbox" id="calc-fixed-shuffle" checked={!!settings.fixedShuffle}
-          onChange={e=>change({fixedShuffle:e.target.checked,shuffleSeed:settings.shuffleSeed??'123456789'})}/>Use specified seed</label>
-        {settings.fixedShuffle&&<label>Seed
+          onChange={e=>change({fixedShuffle:e.target.checked,shuffleSeed:settings.shuffleSeed??'123456789'})}/>{t('Use specified seed')}</label>
+        {settings.fixedShuffle&&<label>{t('Seed')}
           <input id="calc-shuffle-seed" type="number" min="0" max="4294967295" step="1"
             value={settings.shuffleSeed} onChange={e=>change({shuffleSeed:e.target.value})}/>
         </label>}
-        {settings.fixedShuffle&&<small className="tool-wide">Repeatable for the same source row order. Grouped periods move together.</small>}
+        {settings.fixedShuffle&&<small className="tool-wide">{t('Repeatable for the same source row order. Grouped periods move together.')}</small>}
       </>}
       {mode==='special'&&op!=='enumerate'&&<>
         <label><input type="checkbox" id="calc-fixed" checked={settings.fixed}

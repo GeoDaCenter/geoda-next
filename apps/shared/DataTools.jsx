@@ -16,7 +16,7 @@ import { profile96 } from './calculation96.mjs';
 import { LagDetail69 } from './Lag69.jsx';
 import { allTimes, seriesPreview, seriesPlan } from './table32.mjs';
 import { rateFields } from './rates19.cjs';
-import { specialDefaults,specialOptions,dateFormula, dates, formats, formula, enumerate, shuffled } from './Calculator17.mjs';
+import { specialDefaults,specialOptions,unaryOptions,dateFormula, dates, formats, formula, enumerate } from './Calculator17.mjs';
 import { groups } from './group17.cjs';
 import {JoinStyles,JoinModes,JoinList,MatchReport,invalidNames,reviewJoin} from './Join61.jsx';
 import { rowSlots } from './SqlRows.mjs';
@@ -367,7 +367,10 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
   const rates=tool==='calculate' && ['rates','lag'].includes(settings.mode);
   if (tool==='calculate' && !rates && !['expression','date'].includes(settings.mode)) {
     try {
-      if(settings.mode==='special'){
+      if(settings.mode==='univariate'){
+        unaryOptions(settings);
+        calculated=settings.op;
+      }else if(settings.mode==='special'){
         specialOptions(settings);
         calculated=settings.op;
       }else calculated=formula(settings);
@@ -620,10 +623,14 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
         if(current())setResult(next);
       }
       if (tool==='calculate' && allTimes(settings)) {
+        // A grouped shuffle uses one permutation across every period.
+        const series=settings.mode==='univariate'&&settings.op==='shuffle'
+          ? {...settings,fixedShuffle:true,shuffleSeed:String(unaryOptions(settings,true).seed)}:settings;
         const next=await seriesPreview({
-          time:stats.time??stats.theme?.time,settings,target:name,count:stats.rows,current,
+          time:stats.time??stats.theme?.time,settings:series,target:name,count:stats.rows,current,
           calculate:({rate,field,settings,expression})=>rate
             ? client.rates({epoch,settings})
+            : settings.mode==='univariate'?client.calculator({epoch,options:unaryOptions(settings,true)})
             : request({op:'calculate',field,expression}),
         });
         if(current()&&next&&settings.mode==='lag')
@@ -661,12 +668,11 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
           }
         : { field: name, expression: calculated, ...(existing&&{replace:true}) };
       let result;
-      if(tool==='calculate'&&settings.mode==='special'){
-        const options=specialOptions(settings,true);
+      if(tool==='calculate'&&['special','univariate'].includes(settings.mode)){
+        const options=settings.mode==='special'?specialOptions(settings,true):unaryOptions(settings,true);
         const {keys,values}=await client.calculator({epoch,options});
         result={keys,values,sourceKeys:keys,field:name,seed:options.seed};
       }else result = await request({ op: tool, ...params });
-      if (tool==='calculate' && current()) result=shuffled(result,settings);
       if (tool==='calculate' && settings.op==='enumerate' && current())
         result = await enumerate(result, stats, client, current);
       if (!current()) return;
@@ -1030,7 +1036,7 @@ function ToolPanel({ initial, stats, client, statement, backToSql, close, openSq
       </section>
       {(error||targetProblem) && (
         <div role="alert" className="tool-error">
-          {error||targetProblem}
+          {t((error||targetProblem).replace(/^Error invoking remote method 'table-calculator': Error: /,''))}
         </div>
       )}
       <footer>

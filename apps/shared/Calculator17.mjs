@@ -8,7 +8,7 @@ export const operations = {
   univariate: {
     assign:'ASSIGN', negate:'NEGATIVE', invert:'INVERT', sqrt:'SQUARE ROOT',
     log10:'LOG (base 10)', ln:'LOG (base e)', center:'DEVIATION FROM MEAN',
-    z:'STANDARDIZED (Z)', mad:'STANDARDIZED (MAD)', shuffle:'SHUFFLE',
+    z:'STANDARDIZED (Z)', shuffle:'SHUFFLE', mad:'STANDARDIZED (MAD)',
     adjust:'RANGE ADJUST', range:'RANGE STANDARDIZE',
   },
   bivariate: { add:'ADD', subtract:'SUBTRACT', multiply:'MULTIPLY', divide:'DIVIDE', power:'POWER' },
@@ -74,6 +74,12 @@ export function shuffled(result,settings) {
 }
 
 export const specialDefaults={mode:'special',op:'normal',a:'0',b:'1.0',seed:'123456789',fixed:false};
+
+export function unaryOptions({op,x,a,fixedShuffle,shuffleSeed},preview=false){
+  const options={op:'univariate',method:op,x:x||number(a)};
+  if(op==='shuffle')options.seed=fixedShuffle?seed32(shuffleSeed):preview?crypto.getRandomValues(new Uint32Array(1))[0]:0;
+  return options;
+}
 
 export function specialOptions({op,a,b,seed,fixed},preview=false) {
   if(op==='enumerate')return {op};

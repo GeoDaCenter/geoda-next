@@ -13,7 +13,7 @@
 |1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage 及独立项目，核对全部行键|见 3.1、3.2、3.3、3.4。保留原数据，未实现就地覆盖和追加远程表|
-|4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3|
+|4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3、4.4|
 |5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|独立工具仍挂在 Table，空间连接可以在窗口里直接加数据|
 |6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录|
 |7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图仍需逐项核对|
@@ -50,7 +50,7 @@
 |隐藏右栏|旧版有不再显示选项|Next 单独记住隐藏 Recent 和 Sample Data 的选择|
 |首次打开空间数据|示例只出现一张地图，Table 不自动出现|普通启动显示空工具栏。空间数据打开一张地图。纯表格数据直接打开 Table。显式演示入口保留联动示例|
 |Table → Selection Tool|实看 New / From / Append、区间、未定义值、邻居、反选|两端已核对各模式、缺失值、邻居与状态保护，赋值和时间控件见 4.1、4.2|
-|Table → Calculator|实看 Special、Univariate、Bivariate、Spatial Lag、Rates、Date/Time|Special 见 4.3，后五页待逐页核对|
+|Table → Calculator|实看 Special、Univariate、Bivariate、Spatial Lag、Rates、Date/Time|Special、Univariate 见 4.3、4.4，后四页待逐页核对|
 
 ## 第三轮 Tools、Weights Manager、Maps and Rates
 
@@ -548,6 +548,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - [卷一 §2.4.2 图 2.21](https://lanselin.github.io/introbook_vol1/table-manipulations.html#calculator)。旧版 Table → Calculator 打开 Special，NORMAL RANDOM 默认 0、1.0，UNIFORM RANDOM 仅显示单位区间提示，ENUMERATE 从 1 开始。无结果列点击 Apply 报错。Add Variable 名称留空，默认 real，首列之前。实建 Num216，旧窗口保留算子并选中新列，Apply 后仍可编辑。
 - Next 保留 Expression 附加入口、预览后提交以及明确覆盖确认。空结果名禁用预览。Special 的随机数由 Rust 统一生成，可指定种子；使用 SplitMix64、Box-Muller，与原版按时间播种的 Boost MT19937 不保证逐值相同。界面编号遵循当前表格顺序，geoda_calculator 支持源序、指定排序字段与方向，新建字段或分页预览。多期已有结果列批量覆盖、旧版非整数截断仍有差异。
 - runs/phase216，中文 Electron 与英文 Web，Guerry 85 行。验默认控件、标准差零、切换后旧预览无效，种子 216 正态及均匀抽样各自逐行核对 UI 与工具，前 3 个跨宿主相同。应用整列与均匀预览完全对应，按其降序写回编号 1–85。缺种子及参数混用已拦截。
+
+### 4.4　Calculator / Univariate · 阶段 217
+
+- [卷一 §2.4.2.2–3](https://lanselin.github.io/introbook_vol1/table-manipulations.html#shuffle) 和图 2.21。旧版切页后结果、输入都为空，默认 ASSIGN。逐项看 12 个算子顺序，SHUFFLE 位于 Z 和 MAD 之间。实选 Num216，空操作数点 Apply 提示需要字段或常数。以含缺失值的 Mark215 为输入，Z 报 Observation 1 is undefined，MAD 可执行。SHUFFLE 显示置换说明。
+- Next 的 12 项运算与 geoda_calculator 统一走 Rust。缺失值按运算区分，Z 使用样本标准差，常量列的 Z 拒绝计算，MAD 与极差为零时保留原值。保留可复现的置换，固定种子兼容原 Next 序列。Next 以变量列表和常数输入替代旧版自由文本组合框。
+- runs/phase217 两端通过。Ceará 验常数 42，Z 阻止写入，MAD 全 184 行核对，119 有效、65 缺失。按手算公式核对 11 个算子的首 100 行，另比对种子 217 的重排。Web 驱动将预期提示的 error 键识别为失败，改为 expectedWarning 后只复核 Web。跨期联动重排仍需多期实测。
 
 ## 复核依据
 

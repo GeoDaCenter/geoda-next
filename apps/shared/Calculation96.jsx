@@ -1,3 +1,4 @@
+import {usePlotText} from './locale.jsx';
 import React from 'react';
 
 const number=v=>v==null?'—':v.toLocaleString('en-US',{maximumSignificantDigits:6});
@@ -10,6 +11,7 @@ function label(part,value){
 }
 
 export function Calculation96({profile,active,ready,select}) {
+  const t=usePlotText();
   const {part,stats,missing,groups,low,high,emptyDate}=profile;
   const peak=groups.reduce((max,[,rows])=>Math.max(max,rows.length),0);
   function pick(id,text,slots){
@@ -28,18 +30,18 @@ export function Calculation96({profile,active,ready,select}) {
     </button>;
   }
   return <div id="calculation96" aria-label="Full column summary" data-part={part}
-    style={{margin:'2px 10px 8px',color:'#28475f',fontSize:11}}>
+    style={{margin:'2px 10px 8px',color:'inherit',fontSize:11}}>
     <div className="tool-summary" data-n={stats.n} data-missing={missing.length}>
-      <strong>{part||'Full column'}</strong> {number(stats.n)} valid
-      {missing.length>0&&pick('missing','Missing',missing)}
+      <strong>{t(part||'Full column')}</strong> {number(stats.n)} {t('valid')}
+      {missing.length>0&&pick('missing',t('Missing'),missing)}
       {!part&&Object.entries({mean:'Mean',sd:'Sample SD',mad:'Mean abs. deviation'}).map(([key,text])=>
-        <span key={key}>{text} <b data-stat96={key} data-value={stats[key]}>{number(stats[key])}</b></span>)}
+        <span key={key}>{t(text)} <b data-stat96={key} data-value={stats[key]}>{number(stats[key])}</b></span>)}
     </div>
     {emptyDate&&<p role="status" style={{color:'#913811',paddingLeft:0}}>No dates recognized. Check the variable and input format.</p>}
     {stats.n>0&&<div style={{marginTop:7,display:'grid',gap:4,maxHeight:153,overflowY:'auto',
       gridTemplateColumns:part?'repeat(auto-fit,minmax(100px,1fr))':'repeat(auto-fit,minmax(140px,1fr))'}}>
       {part?groups.map(([v,rows])=>pick(v,label(part,v),rows)):
-        [pick('low','Min '+number(stats.min)+' ·',low),pick('high','Max '+number(stats.max)+' ·',high)]}
+        [pick('low',t('Min')+' '+number(stats.min)+' ·',low),pick('high',t('Max')+' '+number(stats.max)+' ·',high)]}
     </div>}
   </div>;
 }
