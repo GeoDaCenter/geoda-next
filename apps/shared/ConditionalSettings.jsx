@@ -20,7 +20,7 @@ export function ConditionalSettings({panel,close,style,set,digits,setDigits,inte
 
 // Public cell numbers follow the visible grid, starting at top left.
 // Keep row membership private to the host, including cells with no fit.
-export function conditionalSummary(result,keys){
+export function conditionalSummary(result,keys,layout){
   const {panels,cols,rows,edges,peak,color}=result;
   const values=keys.length<=1000?keys.map(()=>null):null;
   const cells=panels.map(({slots,fit,bins,box},i)=>{
@@ -30,11 +30,13 @@ export function conditionalSummary(result,keys){
       ...(bins?{frequencies:bins.map(b=>b.length)}:{})};
   });
   return {rows:rows.length,cols:cols.length,counts:cells.map(c=>c.count),cells,
+    ...(layout?{canvas:{width:layout.width,height:layout.height}}:{}),
     horizontalLabels:result.horizontal?.theme.text?cols.map(i=>result.horizontal.theme.legend[i].label):undefined,
     verticalLabels:result.vertical?.theme.text?rows.map(i=>result.vertical.theme.legend[i].label):undefined,
     horizontalDividers:result.horizontalDividers,verticalDividers:result.verticalDividers,
     ...(color?{legend:color.theme.legend.map(({count,label})=>({count,label}))}:{}),
     ...(edges?.length?{edges,peak}:{}),
     outputs:values?{keys,categories:values,categoryCount:cells.length,
+      ...(layout?{centers:layout.centers}:{}),
       values:color?.classes.map(i=>color.theme.legend[i].label==='No data'?null:i+1)}:undefined};
 }

@@ -27,7 +27,7 @@
 |15|Bubble Chart|操作，大小和颜色、图例右键、复制图例和整图入口|四列变量、大小重置、图例、坐标轴、保存、恢复和两类 PNG|见第 15 项和 15.1，保留常量大小|
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、三轴旋转、带权重选框、导出和重开|见 16、16.1 与 16.2，仍有双键平移与右拖差异|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测鼠标与键盘排序、分位图例、刷选、复制、导出和重开|见 17、17.1，保留最多 32 轴限制|
-|18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出和重开|第 18、18.1 项，圆形与线形另核|
+|18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，仍有 64 格限制|
 |19|Clusters|操作，19 项均已走查|Validation 单列报告和可选的多分区比较已接通|各项差异见 19.1–19.19，下一项 Moran Scatter Plot|
 |20|Moran Scatter Plot|操作，单变量与双变量运行，差分提示、EB 对话框及右键|四类窗口、跨期校验、配色和推断接口，双端项目重开通过|无权重交互、部分扩展面板和剪贴板仍待核，见 20.1|
 |21|Spatial Correlogram / Distance Scatter Plot|操作，两个参数窗口、估算和相关图 Apply。距离散点图菜单补核源码|双端 15 组相关、三条 LOESS、按配对联动、配色和重开通过|见 21.1–21.2，下一项 Cluster Maps|
@@ -769,6 +769,13 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - [第一册 §8.4.3](https://lanselin.github.io/introbook_vol1/conditionalplots.html#conditionalmaps)。旧版 Explore → Conditional Plot → Map 选择 ChicagoCCA 的 TOT_POP、WHITE、UNEMP。Options 逐项查看三种分类、View、Selection Shape、Color、保存和复制。View 精度与图例右键精度各自默认 3、非固定；实测调为 2、1 后，旧版图例整数仍无小数。右下分面矩形刷选 4 个，图例分隔条可拖宽。
 - Next 复用地图图例的移动、停靠、双击设置、调整宽度和多语言提示。绘图区 digits / displayFixed 独立于 displayDigits / legendFixed，后者启用时明确补零。geoda_view_update 接受 legendPosition、legendWidth、dockLegend，随项目恢复。移除额外分面边框，保留地理背景与各格数量。点击 Shift 切换，框选 Shift 追加。另修复无权重时重配 3D 视角的工具预检。
 - visit254 中文桌面、英文 Web：分隔值 21767.00、38908.50、1856.00、11594.50，九格 2/9/15、13/5/7、11/11/4，六类 0/19/19/20/17/2。右下矩形选中 4 条。图例 235 → 283 px、浮动位置、两组精度保存重开和停靠重置通过。内存复制图例和整图尺寸分别与 geoda_plot_image 一致。无权重 3D 开启邻居、更新翻滚角无错误。
+
+### 18.2　条件地图三种选区与记录键 · 阶段 255
+
+- 继续使用[第一册条件地图](https://lanselin.github.io/introbook_vol1/conditionalplots.html#conditionalmaps)和上项 ChicagoCCA 实窗。旧版 Options → Selection Shape 中 Circle 以按下位置为圆心。两个同名 Line 项实测都画线。右下分面圆选 4 条，斜线选中 3 条。按 TemplateCanvas.cpp 的中心点判定，线选同时限定端点矩形与距离 3。
+- geoda_analysis_rows 返回 cell、category 和 canvasCenter，geoda_conditional_map_select 使用 summary.canvas 坐标的矩形、圆或线，按记录键提交。界面与工具共用投影中心和 containsCenter，保留分类与着色，线选容差按视图坐标单位计算，不按显示器像素计算。
+- visit255 中文桌面与英文 Web 使用同一 1098×807 视图，按社区号核对鼠标与工具的结果：圆 43、49、66、71，线 49、66、71，反向小矩形 66。过期修订被拒绝，减选可清空。两个工具契约测试通过。
+- 本地 dist/GeoDa-Next-Teaching-255 生成 macOS 和 Web 开发构建，包内 66 个工作区与 10 个地图工具加载、69 项资源校验与 codesign 深度严格验证通过。包含工作区并行中的回归改动，非发布包，未替换已安装应用。
 
 ## 复核依据
 

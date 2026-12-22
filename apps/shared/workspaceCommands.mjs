@@ -19,6 +19,7 @@ import {conditionalAxes,quantileKinds,joinKinds,matchPanels,matchOperators,match
 import {request as categoryRequest,seed as seedCategory,fresh as categoryDraft} from './Category18.mjs';
 import {palette,presets} from './palette106.mjs';
 import {calculatorSpec,calculatorRates,rateLegend,saveRates} from './rates19.cjs';
+import {containsCenter,bounds as orderedBounds} from './rectangle.mjs';
 import {circleLayout,cartogramHits} from './statmaps19.mjs';
 import {defaultIterations,automaticLimit,cartStyle,automaticCartogram} from './cartogram.cjs';
 import {schemes,coLegend} from './colocation.cjs';
@@ -204,6 +205,9 @@ export const workspaceTools=[
     ['epoch','id','indices','fields']),
   tool('rate_save','Use rawField to also save the corresponding raw rate from a smoothed map. Save the rate (field), one-based legend category (categoryField), or both in new columns for a rate map or its independent referenceRate window. Returns a new epoch.',
     {epoch,id,field:string(64),rawField:string(64),categoryField:string(64)},['epoch','id']),
+  tool('conditional_map_select','Brush a ready conditional map by feature centers in summary.canvas units (origin top left, y down). Read canvasCenter from geoda_analysis_rows. Supply [x1,y1,x2,y2] for a rectangle, disk center and rim, or line endpoints. Lines use a 3-unit tolerance inside the endpoint rectangle.',
+    {epoch,id,revision:string(24),mode:choice('replace','add','subtract','toggle'),shape:choice('rectangle','circle','line'),
+      bounds:list(4,4,number(-10000,10000))},['epoch','id','revision','mode','shape','bounds']),
   tool('cartogram_select','Select circles touching a rectangle, disk or line segment. Use [x1,y1,x2,y2] in the full 620 by 500 canvas (y down). For a disk give center and rim. Get canvasCircle from geoda_analysis_rows. Camera independent.',
     {epoch,id,revision:string(24),mode:choice('replace','add','subtract','toggle'),shape:choice('rectangle','circle','line'),
       bounds:list(4,4,number(-10000,10000))},['epoch','id','revision','mode','shape','bounds']),
@@ -223,7 +227,7 @@ export const workspaceTools=[
     {epoch,id,field:string(64)},['epoch','id','field']),
   tool('colocation_save','Save the displayed co-location codes to a new table field. Unchecked categories use othersCode. Missing values stay empty. Returns a new epoch.',
     {epoch,id,field:string(64)},['epoch','id','field']),
-  tool('analysis_rows','Read bubble/PCP class codes or SCATTER [X,Y] coordinates (null for an incomplete pair, standardized when enabled), actual scores of the two displayed plot axes, co-location codes, cartogram class codes with circle centers and radii in layout units, or rate, box and histogram observations with one-based category by source row key, including referenceRate windows. Missing observations have null category. Use cluster_rows for partition and density labels. Only fitted windows of up to 1000 rows support row reads.',
+  tool('analysis_rows','Read conditional map canvasCenter [x,y], one-based cell and color class (null for no color), bubble/PCP class codes or SCATTER [X,Y] coordinates (null for an incomplete pair, standardized when enabled), actual scores of the two displayed plot axes, co-location codes, cartogram class codes with circle centers and radii in layout units, or rate, box and histogram observations with one-based category by source row key, including referenceRate windows. Missing observations have null category. Use cluster_rows for partition and density labels. Only fitted windows of up to 1000 rows support row reads.',
     {epoch,id,offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
   tool('cluster_tree','Return a fitted regional spanning tree or its cut forest as symmetric GWT text. By default use the displayed export setting. For unconstrained REDCAP set compareCuts to compare cut edges by row ID against SCHC or SKATER.',
     {epoch,id,completeTree:bool,compareCuts:bool},['epoch','id']),
@@ -1265,6 +1269,18 @@ export async function workspaceCommand(name,args,host){
     return {epoch,revision,fields:prior.fields,standard:prior.options.standard,total:out.pairs.length,offset,cells:out.pairs.slice(offset,offset+limit)};
   }
   const cartLayout=circles=>circleLayout({locations:circles.map(c=>[c.x,c.y]),radius:circles.map(c=>c.radius)});
+  if(name==='geoda_conditional_map_select'){
+    if(prior.kind!=='conditional'||prior.options?.facet!=='map'||!prior.ready)throw Error('Choose a ready conditional map.');
+    const out=host.analysisRows(prior.id);
+    if(!out?.centers||out.keys.length!==initial.rows||out.centers.length!==initial.rows)
+      throw Error('Use a ready conditional map with up to 1000 rows.');
+    const {bounds,shape}=args;
+    const box=shape==='rectangle'?orderedBounds(bounds.slice(0,2),bounds.slice(2)):bounds;
+    const keys=out.keys.filter((_,i)=>containsCenter(box,out.centers[i],shape));
+    await host.select(epoch,{base:args.revision,mode:args.mode,keys});
+    const {revision,selectedCount,selectedKeys}=await query({});
+    return {epoch,revision,selectedCount,selectedKeys,matched:keys.length};
+  }
   if(name==='geoda_cartogram_select'){
     if(prior.kind!=='cartogram'||!prior.ready)throw Error('Choose a fitted cartogram.');
     const out=host.analysisRows(prior.id);
@@ -1380,10 +1396,17 @@ export async function workspaceCommand(name,args,host){
     return {epoch:next,field,rows:out.keys.length,...(target==='colocation'?{othersCode:prior.summary.othersCode}:{})};
   }
   if(name==='geoda_analysis_rows'){
-    if(!prior.ready||(!referenceRows&&!['box','HISTOGRAM','SCATTER','bubble','pcp'].includes(prior.kind)&&prior.kind!=='cartogram'&&prior.kind!=='colocation'&&!methods.includes(prior.kind))||clusterKinds.includes(prior.kind))throw Error('Choose a fitted analysis');
+    const conditionalMap=prior.kind==='conditional'&&prior.options?.facet==='map';
+    if(!prior.ready||(!conditionalMap&&!referenceRows&&!['box','HISTOGRAM','SCATTER','bubble','pcp'].includes(prior.kind)&&prior.kind!=='cartogram'&&prior.kind!=='colocation'&&!methods.includes(prior.kind))||clusterKinds.includes(prior.kind))throw Error('Choose a fitted analysis');
     const out=host.analysisRows(prior.id);
     if(!out)throw Error('Use a fitted result with up to 1000 rows');
     const {offset=0,limit=100}=args;
+    if(conditionalMap){
+      if(!out.centers)throw Error('Wait for the conditional map to finish.');
+      const rows=out.keys.slice(offset,offset+limit).map((key,i)=>({key,canvasCenter:out.centers[offset+i],
+        cell:out.categories[offset+i],category:out.values?.[offset+i]??null}));
+      return {epoch,id:prior.id,total:out.keys.length,offset,rows};
+    }
     const layout=out.circles&&cartLayout(out.circles);
     const rows=out.keys.slice(offset,offset+limit).map((key,i)=>({key,...(out.coordinates?
       {coordinates:out.coordinates[offset+i]}:{value:out.values[offset+i],...(out.categories?{category:out.categories[offset+i]}:{}),...(out.circles?{circle:out.circles[offset+i],

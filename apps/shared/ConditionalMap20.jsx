@@ -1,7 +1,7 @@
 import {encodeImage,legendBox} from './image33.mjs';
 import {ink,legendLabel} from './Map33.jsx';
-import React,{useId,useMemo,useLayoutEffect,useRef} from 'react';
-import {useMapBrush} from './Brush.jsx';
+import React,{useId,useLayoutEffect,useRef} from 'react';
+import {brushCenter,useMapBrush} from './Brush.jsx';
 import {usePlotText} from './locale.jsx';
 import {conditionTicks,shortLabel,swatch} from './multiview20.mjs';
 
@@ -36,9 +36,10 @@ export function conditionalPaths(geometry,result){
     const x0=X(j%cols.length)+cell/2,y0=Y(Math.floor(j/cols.length))+h/2;
     for(const i of slots)paths[i]=path(i,x0,y0);
   });
-  return {background,paths,cell,h,X,Y,width:X(cols.length)+12,height:Y(rows.length)+62};
+  const centers=paths.map(d=>d?brushCenter(d):null);
+  return {background,paths,centers,cell,h,X,Y,width:X(cols.length)+12,height:Y(rows.length)+62};
 }
-export function ConditionalMap20({data,result,selected,onSelect,onPreview,onCancel,shape,options,exportPlot,spec,point}){
+export function ConditionalMap20({layout,data,result,selected,onSelect,onPreview,onCancel,shape,options,exportPlot,spec,point}){
   const t=usePlotText();
   function title({theme:{method,field}}){
     const label={geoquantile:'Quantile',geoequal:'Equal Intervals',geojenks:'Natural Breaks',
@@ -50,8 +51,8 @@ export function ConditionalMap20({data,result,selected,onSelect,onPreview,onCanc
   const fg=ink(paper);
   const {panels,cols,rows,horizontal,vertical,color}=result;
   const base=useId();
-  const {background,paths,cell,h,X,Y,width,height}=useMemo(()=>conditionalPaths(data.geometry,result),[data.geometry,result]);
-  const brush=useMapBrush(paths,{onSelect,onPreview,onCancel,shape,circleSelection:true});
+  const {background,paths,centers,cell,h,X,Y,width,height}=layout;
+  const brush=useMapBrush(centers,{onSelect,onPreview,onCancel,shape,circleSelection:true});
   useLayoutEffect(()=>{
     if(!exportPlot)return;
     exportPlot.current=()=>{

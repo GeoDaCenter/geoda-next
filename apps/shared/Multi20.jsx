@@ -9,7 +9,7 @@ import {WindowFrame} from './WindowFrame.jsx';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {Plot,style} from './Explore.jsx';
 import {LegendDock} from './LegendDock.jsx';
-import {ConditionalMap20} from './ConditionalMap20.jsx';
+import {ConditionalMap20,conditionalPaths} from './ConditionalMap20.jsx';
 import {useCube} from './Cube20.jsx';
 import {Variables68} from './Variables68.jsx';
 import {Smoother112} from './Smoother112.jsx';
@@ -298,6 +298,8 @@ export function Multi20({epoch,activeWeights,owner,view,record,kind,data,profile
   },[request]);
   const current=answer?.request===request;
   const result=answer?.result;
+  const mapLayout=useMemo(()=>micromap&&current&&result?conditionalPaths(data.geometry,result):null,
+    [data.geometry,micromap,current,result]);
   const graph=current&&cube3&&cube.dataPoints&&cube.neighbors?result?.neighbors:null;
   const links=useMemo(()=>cube3?cubeLinks(data.columns,names,selected,graph,cube.settings.connections):null,
     [cube3,data.columns,names,selected,graph,cube.settings.connections]);
@@ -307,7 +309,7 @@ export function Multi20({epoch,activeWeights,owner,view,record,kind,data,profile
     const shared={shape,point,status};
     if(conditional){
       record?.(conditionalFields(names,settings),{...settings,regression,hinge,...shared,...display,showAxes,digits},
-        conditionalSummary(result,data.keys));
+        conditionalSummary(result,data.keys,mapLayout));
     }else if(cube3){
       record?.(request.x,{...shared,...cube.settings},{n:result.n,pairs:result.pairs.length,bounds:result.bounds,
         neighborCount:links.adjacent.size,connectionCount:links.lines.length});
@@ -321,7 +323,7 @@ export function Multi20({epoch,activeWeights,owner,view,record,kind,data,profile
         {n:result.n,axes:result.axes,counts:result.color?.theme.legend.map(c=>c.count)??[],outputs,
           legend:result.color?.theme.legend.map(({count,label,color},i)=>({category:i+1,count,label,...(pc?{color}:{})}))});
     }
-  },[conditional,current,result,names,settings,regression,hinge,shape,point,status,request,cube3,cube.settings,links?.adjacent.size,links?.lines.length,
+  },[conditional,current,result,names,settings,regression,hinge,shape,point,status,request,mapLayout,cube3,cube.settings,links?.adjacent.size,links?.lines.length,
     bubble,display,scale,opacity,standard,showStats,showAxes,digits,colorField,theme,k,colorCuts]);
   useEffect(()=>{
     if(!onStatistics||!current||!result)return;
@@ -510,7 +512,7 @@ export function Multi20({epoch,activeWeights,owner,view,record,kind,data,profile
             onPosition={p=>update({legendPosition:p??undefined})} width={display.legendWidth}
             onWidth={(w,p)=>update({legendWidth:w||undefined,...(p?{legendPosition:p}:{})})}>
             {classes?<Legend side spec={spec} color={classes} {...{selected,onSelect}}/>:<p>{names[0]} ({data.keys.length})</p>}
-          </LegendDock><ConditionalMap20 {...{data,result,selected,onSelect,onPreview,onCancel,shape,spec,point,exportPlot}}
+          </LegendDock><ConditionalMap20 layout={mapLayout} {...{data,result,selected,onSelect,onPreview,onCancel,shape,spec,point,exportPlot}}
             options={{...display,digits,background:display.background??background}}/></div>:
           <div className={classes||cube3||pc?'m20-classified':'m20-unclassified'}>
             {cube3&&cube.controls}
