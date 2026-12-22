@@ -23,7 +23,7 @@
 |11|Histogram|实看，变量、组数、统计与自定义分类|选择变量，右键设置组数或创建分类|两端核对 7 组和 10 组，另存分类后频数不变。12 组配色与点选见 11.1，文本分组见 11.2|
 |12|Box Plot|实看，Hinge、精度、统计与配色|标题显示系数，统计在图下方|两端核对 15 与 5 个上侧离群点，精度独立。跨期视图见 12.1|
 |13|Scatter Plot|实看，双列选变量、数据、平滑与分组回归|换轴、标准化、LOWESS 参数窗口|两端核对回归、取消保留选区、换轴与标准化坐标，独立跨期刻度与滞后见 13.1|
-|14|Scatter Plot Matrix|操作，双击、箭头增删、上下移动和单变量提示|两端核对教材 12 个斜率、相关、平滑、导出与重开|见第 14 项，保留取消回退|
+|14|Scatter Plot Matrix|操作，双击、箭头增删、上下移动、单变量提示及两项颜色|两端核对教材 12 个斜率、相关、平滑、导出、颜色与重开|见第 14 项和 14.1，保留取消回退|
 |15|Bubble Chart|操作，改大小会重置颜色，可单独改色|四列变量、大小重置、分类图例、坐标轴、保存和恢复|见第 15 项，保留常量大小|
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、选中键、视角、导出和重开|见第 16 项，渲染参数按新后端表示|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测 4 个轴、分类、刷选、导出和重开|见第 17 项，保留最多 32 轴限制|
@@ -733,6 +733,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 两端快捷菜单直接选离线源、OpenFreeMap 和关闭，另有独立配置、重置、取消和实时透明度。共享 Rust 只改当前专题图透明度，保留图层不透明度和网络许可。geoda_basemap_settings、geoda_map_transparency、geoda_map_refresh 与 geoda_map_state.mapOpacity 两端一致。刷新只重试当前主地图，独立地图不跟随。旧版自定义 URL、供应商密钥和清理持久瓦片缓存未移植，Next 使用受限的在线样式与离线数据。重置只还原当前配置草稿。
 - runs/phase246，真实 Electron/Metal 中文及 Chromium 英文均通过。地球底图 0.69 → 0.40 → 0.19 → 0.40，混合不透明度 0.31 → 0.60 → 0.81 → 0.60。重开项目保持 0.60，关闭底图还原 1。截图 basemap.png。desktop-layout149 --basemap 经原生事件边界驱动 Electron 菜单，快捷选 Atlas、改透明度入口、取消、隐藏均保留工具栏尺寸和进程。两条工具清单与参数校验通过。
 - 阶段 247 独立联网试验（仅公共 Carjackings）。两端 Positron 样式请求首次 1 次，修改透明度仍为 1 次，Web 工具栏和 Desktop MCP 刷新后为 2 次，重新收到 ready，保留 [0.5,0.5,1.5] 与 40%。详见 runs/phase247。
+
+### 14.1　矩阵点色与回归线色 · 阶段 248
+
+- 旧版 Carjackings，Beat、District、Ward，右键和 Options 各有 Point Color 与 Regression Line Color、重复的 Save Image As，没有单独复制命令。实际打开两次系统 Colors，读取默认 RGB (0,79,241)、(100,0,110)，与[卷一 §7.4 图 7.16](https://lanselin.github.io/introbook_vol1/scatter-plot-matrix.html) 对照。
+- Next 浅色默认 #004ff1 和 #64006e，深色 #81baff 和 #dca1ed。未指定时随外观切换。重置清除自定义值，工具 geoda_view_update 支持 resetColors 和显式 point、line 互斥。
+- runs/phase248，桌面中文深色通过。浏览器初次继承系统深色，测试改为显式浅色后只补跑 Web，通过。两端从右键调整和重置，校验非法组合，重开 Oaxaca 四字段项目保留 #4578ac、#ec4596 和 12 个拟合。用颜色输入控件事件验证，没有改动操作系统调色板。
 
 ## 复核依据
 

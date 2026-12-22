@@ -20,9 +20,14 @@ export function matrixIntervals(n){
 export const defaults = {
   multicolor:true,
   shape:'rectangle',standard:false,regimes:false,linear:true,lowess:false,slopes:true,
-  span:0.2,iterations:5,delta:0.02,axisDigits:1,axisFixed:false,point:'#1555d4',
+  span:0.2,iterations:5,delta:0.02,axisDigits:1,axisFixed:false,
 };
 
+// Light RGB sampled in the classic matrix Color panel. Keep automatic
+// choices out of the project so they track each host's appearance.
+export function matrixColors({night,line,point}){
+  return {point:point??(night?'#81baff':'#004ff1'),line:line??(night?'#dca1ed':'#64006e')};
+}
 export function maxVariables(rows,fields) {
   // A point uses 32 bytes. Allow for up to 200 histogram marks per variable
   // within the portable 128 MiB binding size.
@@ -82,7 +87,7 @@ export function drawMatrix(fits,curves,settings) {
       const {fit}=fits.cells[i];
       const X=v=>x+w*(v-dx[0])/(dx[1]-dx[0]);
       const Y=v=>y+h*(dy[1]-v)/(dy[1]-dy[0]);
-      const groups=[[fit?.full,settings.line??(settings.night?'#dca1ed':'#7d328e')]];
+      const groups=[[fit?.full,matrixColors(settings).line]];
       if(settings.regimes && fit?.marked>0 && fit.marked<fit.n)
         groups.push([fit.selected,settings.night?'#ff8a8a':selectedColor],[fit.other,settings.night?'#82bfff':otherColor]);
       if(settings.slopes)groups.forEach(([model,color],j)=>{

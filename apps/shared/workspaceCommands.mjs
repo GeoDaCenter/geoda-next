@@ -75,7 +75,7 @@ const perKind={...pairArgs,
   '3d':[...plotStyle,'highlight','background','dataPoints','angles','zoom','projectTo','rotate','distances','quality','radius','lineWidth','lineColor',
     'neighbors','connections','brushCenter','brushSize','clearBox'],
   averages:['meanGroups','periods','fixed','showSettings','axisDigits','valueRange','seriesName'],
-  matrix:['axisFixed','intervals','multicolor','shape','line','point','axisDigits','standard','regimes','linear','lowess','slopes','details','span','iterations','delta'],
+  matrix:['resetColors','axisFixed','intervals','multicolor','shape','line','point','axisDigits','standard','regimes','linear','lowess','slopes','details','span','iterations','delta'],
   conditional:[...plotStyle,'showAxes','axisDigits','axisFixed','digits','displayFixed','outlines','boundary','background','line','intervals','slopes','lowess','span','delta','iterations','displayDigits','legendBackground','scientific','facet','hm','hk','vm','vk','theme','k','regression','hinge','hCuts','vCuts','colorCuts'],
   mapView:['legendWidth','legendPosition','dockLegend','legendBackground','style','k','displayDigits','scientific','reference','sync','preset','showSettings','basemap','online','labels','rivers','monochrome','transparency'],
   cartogram:['status','shape','legendWidth','legendPosition','dockLegend','legendBackground','displayDigits','scientific','style','k','cartCamera','cartIterations','cartOrder','cartColors','linkedMap','showSettings'],
@@ -131,7 +131,7 @@ const plotArgs={
   permutations:integer(9,99999),threshold:number(0,1),correction:choice('alpha','bonferroni','fdr'),
   cluster:bool,significance:bool,scatter:bool,
   clusterColors:list(3,5,color),significanceColors:list(7,7,color),
-  point:color,shape:choice('rectangle','circle','line'),status:bool,colorField:string(),scale:number(.05,2),outlines:bool,boundary:bool,
+  resetColors:bool,point:color,shape:choice('rectangle','circle','line'),status:bool,colorField:string(),scale:number(.05,2),outlines:bool,boundary:bool,
   meanGroups:list(2,2,choice('selected','unselected','all')),periods:list(2,2,integer(0,4095)),
   valueRange:list(0,2,{type:'number'}),seriesName:string(1024,0),line:color,origin:bool,
   captureIteration:integer(1,5000),scientific:bool,axisFixed:bool,displayFixed:bool,displayDigits:integer(0,9),axisDigits:integer(0,9),background:color,markColor:color,
@@ -451,6 +451,11 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
     if(fields&&!patch.seriesName)o.seriesName='';
     if(o.seriesName&&JSON.stringify(theme.time?.groups?.find(g=>g.name===o.seriesName)?.fields)!==JSON.stringify(names))
       throw Error('Use all fields of the named time group in order');
+  }
+  if(kind==='matrix'&&patch.resetColors){
+    if(patch.line||patch.point)throw Error('Choose automatic or explicit matrix colors.');
+    delete o.line;
+    delete o.point;
   }
   if(kind==='matrix'&&(o.intervals>rows||o.axisDigits>8))throw Error('Choose no more bins than observations and 0 to 8 axis digits');
   if((multiKinds.includes(kind)||kind==='matrix'||kind==='conditional')&&rows>1000)throw Error('Automatic plots support up to 1000 rows');

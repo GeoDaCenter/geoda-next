@@ -5,7 +5,7 @@ import {WindowFrame} from './WindowFrame.jsx';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {autoRestore} from './view-state.cjs';
 import { Plot, style } from './Explore.jsx';
-import { defaults, matrixIntervals, maxVariables, coefficient, drawMatrix, selectedColor, otherColor, curveColor } from './matrix19.mjs';
+import { defaults, matrixColors, matrixIntervals, maxVariables, coefficient, drawMatrix, selectedColor, otherColor, curveColor } from './matrix19.mjs';
 
 const matrixStyle=`
 .mx19{position:relative}
@@ -151,8 +151,9 @@ function matrixPages({v,set,save,rows,open,t}) {
       {toggle('regimes')}{toggle('slopes')}
     </>,
     Color:<>
-      <label>{t('Regression Line Color')}<input type="color" value={v.line} onChange={e=>set('line',e.target.value)}/></label>
-      <label>{t('Point Color')}<input type="color" value={v.point} onChange={e=>set('point',e.target.value)}/></label>
+      <label>{t('Regression Line Color')}<input type="color" data-matrix-color="line" value={v.line} onChange={e=>set('line',e.target.value)}/></label>
+      <label>{t('Point Color')}<input type="color" data-matrix-color="point" value={v.point} onChange={e=>set('point',e.target.value)}/></label>
+      <button data-reset-colors="" onClick={()=>set('resetColors',true)}>{t('Reset')}</button>
     </>,
     'Save & Export':<button data-save-matrix="" onClick={save}>{t('Save Image As')}…</button>
   };
@@ -265,8 +266,9 @@ export function Matrix19({epoch,view,record,revision,data,selected=[],onSelect,o
   const results=fit?.key===key?fit.values:null;
   const scaleKey=JSON.stringify(results?.standard?results.scales:null);
   const scales=useMemo(()=>JSON.parse(scaleKey),[scaleKey]);
-  const geometry=useMemo(()=>({kind:'matrix',scales,t,columns:data.columns,names,point:v.point,shape:v.shape,intervals:v.intervals,multicolor:v.multicolor,contextMenu:true}),
-    [names,scales,t,data.columns,v.point,v.shape,v.intervals,v.multicolor]);
+  const colors=matrixColors({...v,night});
+  const geometry=useMemo(()=>({kind:'matrix',scales,t,columns:data.columns,names,point:colors.point,shape:v.shape,intervals:v.intervals,multicolor:v.multicolor,contextMenu:true}),
+    [names,scales,t,data.columns,colors.point,v.shape,v.intervals,v.multicolor]);
   const curves=lines?.key===smoothKey?lines.values:null;
   useEffect(()=>{
     if(!ready)return;
@@ -315,7 +317,11 @@ export function Matrix19({epoch,view,record,revision,data,selected=[],onSelect,o
         fitted:results.cells.filter(c=>c.fit).length,curves:v.lowess?curves.cells.filter(c=>c.points?.length).length:0});
     }
   },[panel,results,curves,committed,v,details]);
-  const set=(id,value)=>configure(prev=>({...prev,[id]:value}));
+  const set=(id,value)=>configure(prev=>{
+    if(id!=='resetColors')return {...prev,[id]:value};
+    const {point,line,...rest}=prev;
+    return rest;
+  });
   const choose=()=>{ update(names); show('variables'); };
   const close=()=>show('');
   async function save(){
@@ -323,7 +329,7 @@ export function Matrix19({epoch,view,record,revision,data,selected=[],onSelect,o
       if(ready&&exportPlot.current)await plotImage(false,exportPlot.current(),epoch,'Scatter Plot Matrix');
     }catch(e){warn(e.message)}
   }
-  const display={...v,night,line:v.line??(night?'#dca1ed':'#7d328e')};
+  const display={...v,night,...colors};
   const count=v.lowess&&curves ? curves.cells.filter(c=>c.points?.length).length : 0;
   const issue=results?.cells.find(c=>c.error) || (v.lowess && curves?.cells.find(c=>c.error));
   const k=names.length;
@@ -333,7 +339,7 @@ export function Matrix19({epoch,view,record,revision,data,selected=[],onSelect,o
     shortcuts={<>{variables}
         <button disabled={!ready} data-estimates110 aria-pressed={details} onClick={()=>expand(!details)}>{t('Estimates')}</button>
     </>} actions={variables} pages={matrixPages({v:display,set,save,t,open:show,rows:data.keys.length})}
-    className="xp-root mx19" data-explore="matrix" data-matrix-size={k}
+    className="xp-root mx19" data-explore="matrix" data-matrix-size={k} data-point={colors.point} data-line={colors.line}
     data-standard={v.standard} data-shape={v.shape} data-curves={count} data-slopes={v.slopes} data-linear={v.linear}
     style={{'--mx-w':(110+k*112)+'px','--mx-h':(57+k*75)+'px'}}
     onKeyDown={e=>{if(e.key==='Escape' && panel){e.stopPropagation();close();}}}
