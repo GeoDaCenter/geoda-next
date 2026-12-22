@@ -2,6 +2,7 @@ import {ConditionalSettings,conditionalSummary} from './ConditionalSettings.jsx'
 import {usePlotText} from './locale.jsx';
 import {BubbleSettings,categoryCodes,legendSpec,formattedLabel,legendPng} from './BubbleSettings.jsx';
 import {PrecisionDialog,usePlotPng,plotImage} from './PlotSettings.jsx';
+import {palette,coloredClasses} from './palette106.mjs';
 import {ink as contrast} from './Map33.jsx';
 import {useDark,paper} from './Appearance.jsx';
 import {WindowFrame} from './WindowFrame.jsx';
@@ -67,6 +68,10 @@ display:grid;gap:9px;padding:14px;border:1px solid #d8e5ed}
 .m20 .m20-cube div{display:grid;gap:1px}.m20 .m20-cube label{justify-content:space-between}
 .m20 .m20-handle{position:absolute;z-index:3;left:121px;padding:0;width:12px;min-width:0;min-height:12px;height:12px;
 border-radius:50%;border:2px solid #007671;background:#e0f7f6;cursor:ns-resize;touch-action:none}
+.m20 .m20-handle[data-moving]{background:#fff;border-color:#176bff;z-index:5}
+.m20 .pcp-guide{position:absolute;left:127px;right:50px;height:2px;background:#176bff;z-index:4;pointer-events:none}
+.m20[data-explore=pcp] .m20-classified .m20-legend button span{overflow-wrap:normal;font-variant-numeric:tabular-nums}
+.m20[data-explore=pcp] .m20-classified .m20-legend button{width:100%;min-width:max-content}
 `;
 const methods={none:'Themeless',...themes};
 const splitMethods={none:'No condition',...themes};
@@ -99,22 +104,37 @@ function Classification({locked,label,method,change,k,count,split,profiles,cuts,
       options={[2,3,4,5,6,7,8,9,10]} change={v=>count(+v)}/>}
   </>;
 }
+// Mirror PCPCanvas::MoveControlLine. Drop into the gap bounded by the
+// other axes, not the nearest tick. Either gap beside the source is a no-op.
 function AxisHandles({names,reorder,stats,color,paint}){
-  const drag=useRef(null);
+  const drag=useRef(null),guide=useRef(null);
   function move(e){
-    if(!drag.current)return;
-    const {y,height}=e.currentTarget.parentElement.getBoundingClientRect();
-    const pos=(e.clientY-y-32)/(height-65);
-    drag.current.to=Math.max(0,Math.min(names.length-1,Math.round(pos*(names.length-1))));
-    e.currentTarget.style.transform='translateY('+(e.clientY-drag.current.y)+'px)';
+    const d=drag.current;
+    if(!d||e.pointerId!==d.id)return;
+    if(!d.moving&&Math.abs(e.clientY-d.y)<=2)return;
+    d.moving=true;
+    const el=d.el,area=el.parentElement.getBoundingClientRect();
+    const y=e.clientY-area.top;
+    guide.current.hidden=false;
+    guide.current.style.top=(y-1)+'px';
+    el.dataset.moving='';
+    el.style.transform='translateY('+(y-el.offsetTop-el.offsetHeight/2)+'px)';
+    d.to=d.others.filter(mid=>mid<=y).length;
   }
   function end(e,cancel){
-    e.currentTarget.style.transform='';
-    const d=drag.current;drag.current=null;
-    if (!cancel&&d&&d.from!==d.to)reorder(d.from,d.to);
+    const d=drag.current;
+    if(!d||e.pointerId!=null&&e.pointerId!==d.id)return;
+    if(!cancel)move(e);
+    drag.current=null;
+    guide.current.hidden=true;
+    d.el.style.transform='';
+    delete d.el.dataset.moving;
+    if(d.el.hasPointerCapture(d.id))d.el.releasePointerCapture(d.id);
+    if(!cancel&&d.moving&&d.from!==d.to)reorder(d.from,d.to);
   }
   const t=usePlotText();
-  return names.map((name,index)=><React.Fragment key={name}>
+  return <><i ref={guide} hidden className="pcp-guide" aria-hidden="true"/>
+    {names.map((name,index)=><React.Fragment key={name}>
     <button className="pcp68-label" data-axis68={name} aria-label={t('Classify by')+' '+name} aria-pressed={color===name}
       title={t('Classify by')+' '+name} onClick={()=>paint(name)}
       style={{top:'calc('+(stats?6:24)+'px + (100% - 65px) * '+(index/(names.length-1))+')'}}/>
@@ -122,13 +142,35 @@ function AxisHandles({names,reorder,stats,color,paint}){
     style={{top:'calc(26px + (100% - 65px) * '+(index/(names.length-1))+')'}}
     aria-label={t('Move axis')+' '+name} title={t('Drag or use arrow keys to reorder axes')}
     onPointerDown={e=>{
-      e.stopPropagation();if(e.isTrusted)e.currentTarget.setPointerCapture(e.pointerId);
-      drag.current={from:index,to:index,y:e.clientY};
+      if(e.button!==0||drag.current)return;
+      const el=e.currentTarget;
+      e.stopPropagation();
+      if(e.isTrusted)el.setPointerCapture(e.pointerId);
+      const others=Array.from(el.parentElement.querySelectorAll('[data-handle]'))
+        .filter(b=>b!==el).map(b=>b.offsetTop+b.offsetHeight/2);
+      drag.current={el,others,id:e.pointerId,from:index,to:index,y:e.clientY};
     }} onPointerMove={move} onPointerUp={e=>end(e,false)} onPointerCancel={e=>end(e,true)}
+    onLostPointerCapture={e=>end(e,true)}
+    onContextMenu={e=>{if(drag.current){e.preventDefault();e.stopPropagation();end(e,true)}}}
     onKeyDown={e=>{
+      if(drag.current){if(e.key==='Escape'){e.preventDefault();e.stopPropagation();end(e,true)}return}
       const step=e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0;
       if(step&&names[index+step]){e.preventDefault();reorder(index,index+step);}
-    }}/></React.Fragment>);
+    }}/></React.Fragment>)}</>;
+}
+// Preserve Rust class IDs and cuts. The classic PCP displays the actual
+// first and last observations of each quantile and uses the sequential ramp.
+function pcpStyle(result){
+  const color=result.color,theme=color?.theme;
+  if(!theme||!['geoquantile','geoequal','geojenks'].includes(theme.method))return result;
+  const n=coloredClasses(theme).length;
+  const ramp=n?palette('sequential',n):[];
+  const legend=theme.legend.map((entry,i)=>{
+    const range=theme.method==='geoquantile'&&entry.ranks;
+    return {...entry,color:ramp[i]??entry.color,
+      label:range?'['+range.min+' : '+range.max+']':entry.label};
+  });
+  return {...result,color:{...color,theme:{...theme,legend}}};
 }
 function Legend({color,selected,onSelect,side=false,spec}){
   const chosen=new Set(selected);
@@ -242,7 +284,7 @@ export function Multi20({epoch,activeWeights,owner,view,record,kind,data,profile
       if(stale)return;
       try{
         const result=await executor.current(request);
-        if(!stale)setAnswer({request,result});
+        if(!stale)setAnswer({request,result:pc?pcpStyle(result):result});
       }catch(e){if(!stale)setAnswer({request,error:e.message});}
     });
     return ()=>{stale=true};
@@ -270,7 +312,7 @@ export function Multi20({epoch,activeWeights,owner,view,record,kind,data,profile
       const outputs=values&&data.keys.length<=1000?{keys:data.keys,values,categories:values,categoryCount:result.color.theme.legend.length}:undefined;
       record?.(request.x,{...shared,...style,colorField,theme,k,colorCuts:colorCuts.breaks},
         {n:result.n,axes:result.axes,counts:result.color?.theme.legend.map(c=>c.count)??[],outputs,
-          legend:result.color?.theme.legend.map(({count,label},i)=>({category:i+1,count,label}))});
+          legend:result.color?.theme.legend.map(({count,label,color},i)=>({category:i+1,count,label,...(pc?{color}:{})}))});
     }
   },[conditional,current,result,names,settings,regression,hinge,shape,point,status,request,cube3,cube.settings,links?.adjacent.size,links?.lines.length,
     bubble,display,scale,opacity,standard,showStats,showAxes,digits,colorField,theme,k,colorCuts]);
@@ -330,7 +372,8 @@ export function Multi20({epoch,activeWeights,owner,view,record,kind,data,profile
   const plain=(pc||micromap)&&result&&!classes;
   const spec=(pc||bubble||micromap)&&result?legendSpec(classes??{theme:{field:micromap?names[0]:t('Themeless'),method:'none',
     legend:[{label:'',count:result.n,color:point}]}},display,background,t):null;
-  const legendTitle=plain?t('Themeless'):classes&&(bubble||pc||micromap)?[t(methods[theme]||theme.replace(/^custom:/,'')),classes.theme.field].join(' · '):classes?.theme.field;
+  if(pc&&spec)spec.style.trimZeros=true;
+  const legendTitle=plain?t('Themeless'):classes&&(bubble||pc||micromap)?[t((pc&&({geoquantile:'Quantile',geoequal:'Equal Intervals',geojenks:'Natural Breaks'})[theme])||methods[theme]||theme.replace(/^custom:/,'')),classes.theme.field].join(' · '):classes?.theme.field;
   function renderPng(part){
     if(part==='legend'){
       if(!spec)throw Error('This plot has no legend.');

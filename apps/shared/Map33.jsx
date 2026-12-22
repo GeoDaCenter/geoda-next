@@ -13,7 +13,10 @@ export function legendLabel(theme,label,auto,style=theme.mapStyle){
   const start=at===2?0:at;
   const format=s=>{
     if(style?.scientific)return Number(s).toExponential(style.precision??4);
-    if(style?.precision!=null)return Number(s).toFixed(style.precision);
+    if(style?.precision!=null){
+      const formatted=Number(s).toFixed(style.precision);
+      return style.trimZeros&&formatted.includes('.')?formatted.replace(/\.?0+$/,''):formatted;
+    }
     return auto?auto(s):s;
   };
   return label.slice(0,start)+label.slice(start).replace(/[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?/g,format);

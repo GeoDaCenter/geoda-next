@@ -26,7 +26,7 @@
 |14|Scatter Plot Matrix|操作，双击、箭头增删、上下移动、单变量提示及两项颜色|两端核对教材 12 个斜率、相关、平滑、导出、颜色与重开|见第 14 项和 14.1，保留取消回退|
 |15|Bubble Chart|操作，大小和颜色、图例右键、复制图例和整图入口|四列变量、大小重置、图例、坐标轴、保存、恢复和两类 PNG|见第 15 项和 15.1，保留常量大小|
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、三轴旋转、带权重选框、导出和重开|见 16、16.1 与 16.2，仍有双键平移与右拖差异|
-|17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测 4 个轴、分类、刷选、导出和重开|见第 17 项，保留最多 32 轴限制|
+|17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测鼠标与键盘排序、分位图例、刷选、复制、导出和重开|见 17、17.1，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、导出和重开|第 18 项，仍有网格上限和显示差异|
 |19|Clusters|操作，19 项均已走查|Validation 单列报告和可选的多分区比较已接通|各项差异见 19.1–19.19，下一项 Moran Scatter Plot|
 |20|Moran Scatter Plot|操作，单变量与双变量运行，差分提示、EB 对话框及右键|四类窗口、跨期校验、配色和推断接口，双端项目重开通过|无权重交互、部分扩展面板和剪贴板仍待核，见 20.1|
@@ -757,6 +757,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 旧版实开 ChicagoCCA，载入旧版生成的 Classic229knn.gwt，选 TOT_POP、2000_POP、2010_POP，对照[第一册图 8.14](https://lanselin.github.io/introbook_vol1/three-variables-bubble-chart-and-3-d-scatter-plot.html)的联动选择。旧版位置滑块 10000、尺寸 2700，截图显示黄球、半透明黄色邻居、细白线。取消邻居时线消失，连线勾选仍保留。透明度按旧版 3DPlotView.cpp 的 0.4、0.9。
 - 修复请求遗漏 weights=active 导致已加载权重时无法打开的问题，使用共享 Rust 权重拓扑。两端分别保存两个开关，邻居不加入选区。MCP 与 WebMCP 的窗口摘要返回 neighborCount 和 connectionCount（有向，不包括自环），仅显示投影时均为零。
 - visit251 以旧版导出的邻接表为参照，两端得到选中 12、额外邻居 31、连线 48，取消邻居、项目恢复、单独关闭连线、仅投影通过。visit252 单独验证保持同一窗口与同一个选中键，社区 35 无权重 → K4 → K2 → K4 得 0、4、2、4，两端均为 WebGPU。cube-links251.mjs 覆盖自环、缺值、共享邻居及着色掩码，Linked multivariate settings 边界测试通过。覆盖线按两端球半径收短，交叉处没有旧 OpenGL 的逐像素深度测试。
+
+### 17.1　Parallel Coordinate Plot 拖轴与分位图例 · 阶段 253
+
+- 对照[第一册 §8.5 标准化截图](https://lanselin.github.io/introbook_vol1/parallel-coordinate-plot.html)，本机旧版实开 ChicagoCCA 四轴，拖 WHITE 到 TOT_POP 与 A5_19 之间，Options 设四分位、标准化，右击图例核实精度、科学计数、背景色、复制。旧版点击轴名未看到分类变量改变，其 PCPView 的 pcp_leftdown_on_label 分支为空。Next 保留显式的轴名点击分类和 Color by。
+- 按旧版 MoveControlLine、PaintControls 改为越轴后插入，拖动显示蓝线，支持取消。使用已有 GeoDa 顺序色板与 Rust 的分位组实际值域，显示、PNG、MCP/WebMCP 的 summary.legend 一致。自定义色带不改。
+- visit253 中文桌面和英文 Web 指针事件核对未越轴、取消、越轴排序，结果为 TOT_POP、WHITE、A5_19、UNEMP，WHITE 样本标准差 16008.1311。四组 19、19、20、19，值域 [2006 : 18913]、[18933 : 27503]、[29936 : 45909]、[49805 : 101316] 与旧版相同。工具还原轴序未改选区和分类。复制在内存截取最终传递图像，图例 430×304，绘图区分别 1700×1136、718×519，未写系统剪贴板。
 
 ## 复核依据
 
