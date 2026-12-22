@@ -7,7 +7,9 @@ import {WindowFrame} from './WindowFrame.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {TimeBox20} from './TimeBox20.jsx';
 import {groupOf,groupedFields} from './time20.mjs';
-import {schemes} from './colocation.cjs';
+import {histogramClick} from './histogramClick.mjs';
+// GdaConst::qualitative_colors cycles after ten bins, including both purples.
+const histogramColors=['#a6cee3','#1f78b4','#b2df8a','#33a02c','#fb9a99','#e31a1c','#fdbf6f','#ff7f00','#cab2d6','#6a3d9a'];
 import { Plot, style } from './Explore.jsx';
 
 const distributionStyle = `
@@ -143,8 +145,8 @@ function BinColumns({bins,format,t,digits,selected,onSelect,axes,unique}){
         <th scope="row">{t(name)}</th>
         {bins.map((b,i)=><td key={i} data-linked={linked[i]>0} title={String(read(b,i))}>
           {row===0?<button data-bin-column={i+1} data-active={linked[i]} data-count={b.count} disabled={!b.count} style={{borderTopColor:b.color}}
-            aria-label={'Select bin '+(i+1)+', '+linked[i]+' selected of '+b.count}
-            onClick={e=>onSelect(b.slots,mode(e))}>{read(b,i)}</button>:read(b,i)}
+            aria-label={t('Select bin')+' '+(i+1)+', '+linked[i]+' '+t('selected of')+' '+b.count}
+            onClick={e=>onSelect(b.slots,mode(e),true)}>{read(b,i)}</button>:read(b,i)}
         </td>)}
       </tr>)}</tbody>
     </table>
@@ -166,7 +168,7 @@ function IntervalTable({bins, format,t,digits, selected, onSelect, markColor, un
         const text = label || (unique ? String(lo) : '[' + format(lo) + ', ' + format(hi) + (i === bins.length - 1 ? ']' : ')'));
         return <tr key={i} data-bin={i} data-linked={linked > 0} data-active={linked} data-count={count}>
           <td>{i + 1}</td>
-          <td><button disabled={!count} onClick={e=>onSelect(slots,mode(e))}>
+          <td><button disabled={!count} onClick={e=>onSelect(slots,mode(e),true)}>
             <i style={{background:color || markColor}}/>{text}</button></td>
           <td>{count}</td><td>{format(percent)}%</td><td>{format(sdDistance)}</td><td>{linked}</td>
           <td data-share68="">{set.size?format((100*linked/set.size))+'%':'—'}</td>
@@ -218,7 +220,13 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
   const active = method.startsWith('custom:') && !profile ? 'histogram' : method;
   const [mapStats,showMap]=useState(false);
   const [operation,brush]=useState('replace');
-  const apply=(slots,mode='replace')=>onSelect(slots,mode==='replace'?operation:mode);
+  const apply=(slots,mode='replace',point=false)=>{
+    if(histogram&&point&&operation==='replace'&&(mode==='replace'||mode==='add')){
+      const hit=histogramClick(slots,selected,mode==='add');
+      return onSelect(hit.items,hit.mode);
+    }
+    onSelect(slots,mode==='replace'?operation:mode);
+  };
   const liveMap=histogram&&mapCounts?.length>0&&mapTheme?.legend?.length===mapCounts.length;
   const [compare,compareMap]=useState(false);
   const compatible=histogram&&profile&&mapTheme?.method===active&&mapTheme.field!==field&&columns.includes(mapTheme.field);
@@ -254,7 +262,7 @@ export function Distribution19({ state,owner,send,view, record, kind, data, sele
   const result = useMemo(()=>{
     const r=response?.result;
     if(dynamic||!r||!histogram)return dynamic?null:r;
-    const colors=schemes.unique.colors;
+    const colors=histogramColors;
     return {...r,bins:r.bins.map((b,i)=>({...b,color:b.color||(multicolor?colors[i%colors.length]:markColor)}))};
   },[dynamic,response,histogram,multicolor,markColor]);
   useEffect(()=>{

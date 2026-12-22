@@ -726,6 +726,20 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
     tick = useRef();
   const [caption, setCaption] = useState(''),
     [hover, setHover] = useState('');
+  // Resolve counts at render time: other windows can brush while the
+  // pointer stays in the same bin.
+  let status=hover||caption;
+  if(typeof hover==='object'){
+    const bin=options.distribution?.bins?.[hover.index];
+    status=caption;
+    if(bin){
+      const t=options.t??(s=>s),marked=new Set(selected);
+      const linked=bin.slots.reduce((sum,slot)=>sum+Number(marked.has(slot)),0);
+      status=t('Bin')+' '+(hover.index+1)+' · '+(options.unique?t('Value')+' ':'')+hover.name+' · '+
+        bin.count+' '+t('observations')+' · '+bin.percent.toFixed(1)+'% · '+linked+' '+t('selected')+' · '+
+        plotNumber(bin.sdDistance,options.digits,options.displayFixed)+' '+t('SD from mean');
+    }
+  }
   const latest = useRef();
   latest.current = { selected, onCancel, overlay };
   // Read the shared display list on demand. GPU presentation textures may
@@ -901,7 +915,7 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
       return;
     }
     const slots = hits(scene.current, g.start, g.current, g.shape);
-    if (finish) onSelect(slots, g.mode);
+    if (finish) onSelect(slots, g.mode, !g.moved);
     else {
       if (onPreview) {
         g.preview = true;
@@ -928,11 +942,7 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
         if (options.kind === 'HISTOGRAM') {
           const bar = scene.current.bars.find(b => b.slots[0] === i);
           if (bar) {
-            const n = new Set(latest.current.selected);
-            const bin=options.distribution.bins[bar.index];
-            const linked=bar.slots.reduce((sum,slot)=>sum+Number(n.has(slot)),0);
-            setHover('Bin '+(bar.index+1)+' · '+(options.unique?'Value ':'')+bar.name+' · '+bin.count+' observations · '+
-              bin.percent.toFixed(1)+'% · '+linked+' selected · '+plotNumber(bin.sdDistance,options.digits,options.displayFixed)+' SD from mean');
+            setHover({index:bar.index,name:bar.name});
             return;
           }
         }
@@ -1018,8 +1028,8 @@ export function Plot({ options, data, probe, selected, onSelect, onPreview, onCa
         <canvas ref={layout} aria-hidden="true" data-layer="layout" />
         {children}
       </div>
-      <div className="xp-caption" title={hover || caption}>
-        {hover || caption}
+      <div className="xp-caption" title={status}>
+        {status}
       </div>
     </>
   );

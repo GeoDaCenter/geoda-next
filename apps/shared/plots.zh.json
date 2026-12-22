@@ -1,4 +1,5 @@
 {
+  "Select bin": "选择组",
   "Observation": "观测",
   "Cutoff": "阈值",
   "Include ties at six displayed decimals": "按六位小数计算，包含并列值",

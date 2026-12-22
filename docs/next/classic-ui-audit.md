@@ -20,7 +20,7 @@
 |8|Cartogram|操作，Oaxaca 选大小和颜色，ChicagoCCA 切换边界、框选和反选|Ceará 184 个圆、自定义分类、追加迭代、写表、状态栏和 PNG。ChicagoCCA 验证圆周命中与 77 行写表|选择与边界详见 8.1，追加两万次及停止见 8.2|
 |9|Map Movie|操作，独立 Animation 控制窗，先选一个变量|两端核对排序、播放、暂停、重置、阈值、选区与项目恢复，见 [Animation](#animation)|时间组和实际速度曲线见 9.1|
 |10|Category Editor|操作，区分主菜单新建、图上新建和编辑已有方案|变量、标题、断点、改名、取消删除、预览写表及 Guerry 重开。时间组和断点精度见 10.1|旧版取消命名后会保留禁用的编辑器，Next 关闭新建流程|
-|11|Histogram|实看，变量、组数、统计与自定义分类|选择变量，右键设置组数或创建分类|两端核对 7 组和 10 组，另存分类后频数不变|
+|11|Histogram|实看，变量、组数、统计与自定义分类|选择变量，右键设置组数或创建分类|两端核对 7 组和 10 组，另存分类后频数不变。12 组配色与点选见 11.1|
 |12|Box Plot|实看，Hinge、精度、统计与配色|标题显示系数，统计在图下方|两端核对 15 与 5 个上侧离群点，精度独立|
 |13|Scatter Plot|实看，双列选变量、数据、平滑与分组回归|换轴、标准化、LOWESS 参数窗口|两端核对回归、取消保留选区、换轴与标准化坐标|
 |14|Scatter Plot Matrix|操作，双击、箭头增删、上下移动和单变量提示|两端核对教材 12 个斜率、相关、平滑、导出与重开|见第 14 项，保留取消回退|
@@ -674,6 +674,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 对照[第一卷 §4.6.1](https://lanselin.github.io/introbook_vol1/customclassification.html#category-editor)界面和本机 GeoDa。Map → Custom Breaks → Create New Custom → Variable Settings → New Categories Title。默认 Quantile、5 类、sequential、Automatic Labels。选择分组字段后出现时期选择器，自动断点随时期重新计算，手改断点即切到 User Defined 并冻结。
 - Oaxaca 的 p_PJOB，旧版 2010 分位数 33.980、39.308、43.356、49.053，等距 19.383、32.771、46.159、59.548。Next 保留 Rust 原始精度，界面三位小数，过近则增加位数，聚焦可编辑原值。把首个等距断点改为 21 后切至 2020，五类 9/54/208/203/96。时间轴不动。
 - visit237 / runs/phase237，桌面中文 + MCP 和 Web 英文 + WebMCP 通过。geoda_custom_breaks 接受 period 和 source/k 生成方案或明确断点配色，拒绝混用与越界。核对预览、实际创建、组名、字段和五类计数。category18 测试核对新建和服务端渲染，修正旧测试中缺少默认字段后缀的预期。
+
+### 11.1　Histogram 柱子选择与状态栏 · 阶段 238
+
+- [第一卷 §7.2](https://lanselin.github.io/introbook_vol1/analyzing-the-distribution-of-a-single-variable.html)，旧版 Oaxaca ppov_20 右键 View → Display Statistics，点击第六根柱子选 144，再点清零。Choose Intervals 改为 12 后频数 5/10/12/12/23/28/33/53/70/88/110/126。对照 HistogramView::UpdateSelection 和 GdaConst::qualitative_colors。
+- 图与统计表遵循相同点选规则。点部分已选的组会补齐，点整组已选则取消，Shift 保留其他组。拖框、显式加减、逐行切换保持各自语义。geoda_class_select 新增单组 click/shiftClick，按当前 revision 分页获取完整选择。悬停状态随联动更新，默认十色循环，保留单色和自定义分类。
+- visit238 / runs/phase238，中文桌面及英文 Web 核对 12 组频数、距均值的标准差数、状态栏及最后四色。两端画布与 MCP/WebMCP 选中数依次 126、236、110、0，覆盖跨 200 行选择截断、部分选择、拒绝多组 click。另检查桌面右键保存 PNG。
 
 ## 复核依据
 

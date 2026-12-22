@@ -7,6 +7,7 @@ import {classicSpec,saveColumns} from './classicRegression.cjs';
 import {methods,samplingDefaults,defaults as studyDefaults,rateKinds,themes,analysisSpec,autoAnalysis} from './analysisViews.cjs';
 import {partitions,clusterKinds,partitionDefaults,partitionSpec,automaticPartition,clusterPage} from './clusterViews.cjs';
 import {spectralDefaults} from './spectralOptions.cjs';
+import {histogramClick} from './histogramClick.mjs';
 import {gridProblem} from './Shape17.mjs';
 import {variableClasses} from './classicMaps.cjs';
 import {weightsCommand} from './weightsCommand.mjs';
@@ -206,8 +207,8 @@ export const workspaceTools=[
       bounds:list(4,4,number(-10000,10000))},['epoch','id','revision','mode','shape','bounds']),
   tool('cube_select','Apply the current 3D box to the linked selection by source key. Set brushCenter (XYZ from -0.5 to 0.5) and brushSize (full side lengths from 0.0001 to 1) with view_open/update first. Camera and projection planes do not affect membership.',
     {epoch,id,revision:string(24),mode:choice('replace','add','subtract','toggle')},['epoch','id','revision','mode']),
-  tool('class_select','For a conditional plot, text conditioning fields use unique values in first-seen order. horizontalLabels and verticalLabels follow screen order. summary.horizontalDividers and verticalDividers are in ascending class order. Numeric axes use observed midpoints or custom cuts. Use digits 0–6 and displayFixed for labels. Use categories to select one-based summary.cells in display order, including empty cells. Brush one or more one-based categories in a bubble chart, PCP, rate map, referenceRate window, box (1 lower outliers, 2 inside, 3 upper outliers) or HISTOGRAM. Read summary.legend or summary.bins for category numbers. Uses the current selection revision. Empty bands match no records.',
-    {epoch,id,revision:string(24),mode:choice('replace','add','subtract','toggle'),categories:list(1,200,integer(1,200))},
+  tool('class_select','For a conditional plot, text conditioning fields use unique values in first-seen order. horizontalLabels and verticalLabels follow screen order. summary.horizontalDividers and verticalDividers are in ascending class order. Numeric axes use observed midpoints or custom cuts. Use digits 0–6 and displayFixed for labels. Use categories to select one-based summary.cells in display order, including empty cells. Brush one or more one-based categories in a bubble chart, PCP, rate map, referenceRate window, box (1 lower outliers, 2 inside, 3 upper outliers) or HISTOGRAM. Read summary.legend or summary.bins for category numbers. Uses the current selection revision. Empty bands match no records. For one histogram bin, use click or shiftClick to complete a partial bin or deselect a full bin. shiftClick preserves other bins.',
+    {epoch,id,revision:string(24),mode:choice('replace','add','subtract','toggle','click','shiftClick'),categories:list(1,200,integer(1,200))},
     ['epoch','id','revision','mode','categories']),
   tool('view_save_categories','Save the displayed mapView, conditional map, bubble or PCP class codes (1-based, blanks for missing data) to a new column for up to 1000 rows.',
     {epoch,id,field:string(128)},['epoch','id','field']),
@@ -1230,7 +1231,20 @@ export async function workspaceCommand(name,args,host){
     if(categories.size!==args.categories.length||args.categories.some(i=>i>out.categoryCount))
       throw Error('Use distinct categories from this window');
     const keys=out.keys.filter((_,i)=>categories.has(out.categories[i]));
-    await host.select(epoch,{base:args.revision,mode:args.mode,keys});
+    let hit={items:keys,mode:args.mode};
+    if(args.mode==='click'||args.mode==='shiftClick'){
+      if(prior.kind!=='HISTOGRAM'||categories.size!==1||!keys.length)throw Error('Click one non-empty histogram bin');
+      const selected=[];
+      // The workspace summary only includes the first 200 selected keys.
+      for(let offset=0;offset<initial.rows;offset+=200){
+        const page=await query({selectedOnly:true,offset,limit:200});
+        if(page.revision!==args.revision)throw Error('Stale selection revision. Refresh geoda_workspace_state.');
+        selected.push(...page.rows.map(row=>row.key));
+        if(selected.length>=page.selectedCount)break;
+      }
+      hit=histogramClick(keys,selected,args.mode==='shiftClick');
+    }
+    await host.select(epoch,{base:args.revision,mode:hit.mode,keys:hit.items});
     const {revision,selectedCount,selectedKeys}=await query({});
     return {epoch,revision,selectedCount,selectedKeys,matched:keys.length};
   }
