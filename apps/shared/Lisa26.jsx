@@ -559,6 +559,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
   const connectivity=useLisaConnectivity();
   const appearance=useLisaAppearance(shape,setShape,status,setStatus);
   const [sync,follow]=useState(saved?.sync??true);
+  const [syncSecond,followSecond]=useState(saved?.syncSecond??true);
   const period=React.useRef(time?.index);
   const pendingTime=React.useRef(false);
   useEffect(()=>{
@@ -570,15 +571,15 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
     pendingTime.current=false;
     if(!result||other)return;
     const recipe=split?.recipe;
-    const target=lisaPeriods(time,kind,result.fields[0],{sync,...recipe});
-    const move=target.field!==result.fields[0];
+    const target=lisaPeriods(time,kind,result.fields[0],{sync,syncSecond,...recipe},result.fields[1]);
+    const move=target.field!==result.fields[0]||target.secondField!==result.fields[1];
     const regroup=target.horizontalField!==recipe?.horizontalField||target.verticalField!==recipe?.verticalField;
     if(!move&&!regroup)return;
     const index=time.index;
     execute(async()=>{
       const nextSplit=regroup?await lisaPartition({...recipe,horizontalField:target.horizontalField,
         verticalField:target.verticalField},run,profiles,columns):split;
-      const next=move?await request('lisa',{kind,fields:[target.field],seed:result.seed,ranges:result.ranges,
+      const next=move?await request('lisa',{kind,fields:kind==='localBi'?[target.field,target.secondField]:[target.field],seed:result.seed,ranges:result.ranges,
         ...(getis?{standard}:{}),
         permutations:result.permutations,alpha:result.inference.alpha}):result;
       if(index!==period.current)return;
@@ -588,7 +589,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
       }
       condition(nextSplit);
     });
-  },[time?.index,sync,busy,editing,popup,result,split]);
+  },[time?.index,sync,syncSecond,busy,editing,popup,result,split]);
   const graphSpec=name==='@knn'?{name:'',params:{knn}}:{name,params:{}};
   const display={time,controls,run,appearance,connectivity,graphSpec,id:epoch+'/'+owner,epoch,status,setStatus,colors,changeColors,warn,
     scopeRows,components,
@@ -605,7 +606,8 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
   React.useLayoutEffect(()=>{
     if(!portable||!result)return;
     record?.(result.fields,{
-      ...(timed&&groupOf(time,result.fields[0])?{sync}:{}),weights:name,permutations:result.permutations,seed:result.seed,ranges:result.ranges,
+      ...(timed&&groupOf(time,result.fields[0])?{sync}:{}),
+      ...(kind==='localBi'&&groupOf(time,result.fields[1])?{syncSecond}:{}),weights:name,permutations:result.permutations,seed:result.seed,ranges:result.ranges,
       ...(median?{separateMedians:separate}:{}),
       ...(getis?{rowStandardized:result.standard}:{}),
       ...(join?{upperTail:result.upperTail}:{}),
@@ -616,7 +618,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
     },{members:{keys:data.keys,columns:outputs(result,view).map(c=>c.values),
         ...(join?{focal:joinGroups(result,data.columns).binary}:{})},...(join?{sites:result.sites,targetCount:result.targetCount}:{}),...(median?{center:result.center}:{}),cutoff,significant:view.cores.length,tested:result.inference.tested,counts:view.counts,cuts:view.cuts,
        legends:view.legends,...(paired?{comparison:paired.summary}:{}),...(split?{conditional:cellSummary(split,view)}:{})});
-  },[portable,result,name,knn,method,shape,status,visible,view,colors,split,paired,other,pairType,sync,time?.index]);
+  },[portable,result,name,knn,method,shape,status,visible,view,colors,split,paired,other,pairType,sync,syncSecond,time?.index]);
   useEffect(()=>{
     if(!saved)return;
     fix(true);setSeed(String(saved.seed));setRanges(String(saved.ranges));
@@ -696,10 +698,13 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
            typeof action.focalOnly!=='boolean'||(!join&&action.focalOnly))return false;
         return saveResults(prepared,action.save,join&&action.focalOnly);
       }
-      if(typeof action?.sync==='boolean'&&Object.keys(action).length===1&&sourceGroup){
-        if(sync===action.sync)return 'unchanged';
-        pendingTime.current=action.sync;
-        follow(action.sync);
+      const second=typeof action?.syncSecond==='boolean';
+      if((second?secondGroup:typeof action?.sync==='boolean'&&sourceGroup)&&Object.keys(action).length===1){
+        const value=second?action.syncSecond:action.sync;
+        if((second?syncSecond:sync)===value)return 'unchanged';
+        pendingTime.current=value;
+        if(second)followSecond(value);
+        else follow(value);
         return true;
       }
       if(!inferenceAction(action))return false;
@@ -889,6 +894,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
     <option value="custom">{method==='alpha'?t('Custom Inference…'):method==='fdr'?'FDR':'Bonferroni'}</option>
   </select>;
   const sourceGroup=timed&&result&&!other&&groupOf(time,result.fields[0]);
+  const secondGroup=kind==='localBi'&&result&&!other&&groupOf(time,result.fields[1]);
   const titled=sourceGroup||['diffLocal','ebLocal','localBi'].includes(kind)&&result?
     {...result,fields:result.fields.map(field=>periodLabel(time,field))}:result;
   const splitTitle=split?.axes.map(a=>periodLabel(time,a.field)).join(' × ');
@@ -981,7 +987,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
         <button id="lisa26-select" onClick={()=>show('Select All')}>{t('Select All…')}</button>
         {submenu('lisa-shape-menu','Selection Shape','shape')}
         {canStyle&&(!split||detached)&&submenu('lisa-color-menu','Color','color')}
-        {sourceGroup&&submenu('lisa-time-menu','Time Variable Options','time')}
+        {(sourceGroup||secondGroup)&&submenu('lisa-time-menu','Time Variable Options','time')}
         {submenu('lisa-display-menu','Map Display','display')}
         <hr/>
         <button id="lisa26-save" onClick={savePopup}>{t('Save Results…')}</button>
@@ -990,6 +996,9 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
       {sourceGroup&&page==='time'&&<label><input type="checkbox" data-lisa-sync="" checked={sync}
         onChange={e=>{pendingTime.current=e.target.checked;follow(e.target.checked)}}/>
         {t('Synchronize with Time Player')} · {sourceGroup.name}</label>}
+      {secondGroup&&page==='time'&&<label><input type="checkbox" data-lisa-sync-second="" checked={syncSecond}
+        onChange={e=>{pendingTime.current=e.target.checked;followSecond(e.target.checked)}}/>
+        {t('Synchronize with Time Player')} · {secondGroup.name}</label>}
       <div hidden={page!=='color'}><MapColors appearance={appearance} edit={()=>controls.current?.colors()}/></div>
       <div hidden={page!=='connectivity'}><ConnectivityMenu state={connectivity}/></div>
       <div hidden={page!=='filter'}>
@@ -1067,7 +1076,7 @@ function LisaStudy({openPlot,kind,data,profiles,time,owner,epoch,view:restored,i
           keys:data.keys,fields:result.fields,columns:Object.fromEntries(result.fields.map(f=>[f,data.columns[f]])),probe:!!onStatistics}}
         track={[result,t]}/>:<Parallel28 {...mapProps} data={data} probe={!!onStatistics}/>)}
       {visible.significance&&(visible.cluster||join&&binary?
-        <LinkedLisa role="significance" type="significance" sync={sourceGroup?sync:undefined} variables={!join?variables:undefined} correction={method} saveInfo={saveInfo} caption={portable?lisaTitle('significance',titled,display.weightsLabel,t):titles.significance+' · '+result.fields.join(', ')}
+        <LinkedLisa role="significance" type="significance" sync={sourceGroup?sync:undefined} syncSecond={secondGroup?syncSecond:undefined} variables={!join?variables:undefined} correction={method} saveInfo={saveInfo} caption={portable?lisaTitle('significance',titled,display.weightsLabel,t):titles.significance+' · '+result.fields.join(', ')}
           split={join?split:null} display={portable?display:null} {...mapProps}/>:
         <Panel type="significance" split={join?split:null} display={portable?display:null} {...mapProps}/>)}
       {detached&&<LinkedLisa role="conditionalLisa" type="cluster" split={split}

@@ -158,6 +158,7 @@ export function OutputMap({model:m,state,owner,epoch,run,selected,onSelect,onPre
   const bins=m.split?.recipe.conditionalWindow;
   const time=state.theme?.time;
   const sourceGroup=linked&&typeof m.sync==='boolean'&&groupOf(time,m.result.fields[0]);
+  const secondGroup=linked&&typeof m.syncSecond==='boolean'&&groupOf(time,m.result.fields[1]);
   const timed=bins?['horizontalField','verticalField'].filter(k=>groupOf(time,m.split.recipe[k])):[];
   const apply=conditional=>{close();infer({conditional})};
   const breaks=bins&&<BreakOptions {...{menu:menu??{},setMenu,apply}} recipe={m.split.recipe} axes={m.split.axes}
@@ -181,10 +182,12 @@ export function OutputMap({model:m,state,owner,epoch,run,selected,onSelect,onPre
     <style>{style+lisaCss+menuStyle}</style>
     <header className="lisa-bar"><h3 title={title}>{title}</h3>{trigger}</header>
     <LisaMenu anchor={menu} close={dismiss}>
-      {(bins||sourceGroup)&&menu?.page==='time'?<>
+      {(bins||sourceGroup||secondGroup)&&menu?.page==='time'?<>
         {back('Time Variable Options')}
         {sourceGroup&&<label><input type="checkbox" data-lisa-sync="" checked={m.sync}
           onChange={e=>infer({sync:e.target.checked})}/>{t('Synchronize with Time Player')} · {sourceGroup.name}</label>}
+        {secondGroup&&<label><input type="checkbox" data-lisa-sync-second="" checked={m.syncSecond}
+          onChange={e=>infer({syncSecond:e.target.checked})}/>{t('Synchronize with Time Player')} · {secondGroup.name}</label>}
         {timed.map(key=>{
           const recipe=m.split.recipe,flag=key==='horizontalField'?'syncX':'syncY';
           return <label key={key}><input type="checkbox" data-axis-sync={flag} checked={recipe[flag]!==false}
@@ -233,7 +236,7 @@ export function OutputMap({model:m,state,owner,epoch,run,selected,onSelect,onPre
         <ShapeOptions {...{shape,setShape}}/>
       </>:<>
         {breaks}
-        {(sourceGroup||timed.length>0)&&submenu('Time Variable Options','time')}
+        {(sourceGroup||secondGroup||timed.length>0)&&submenu('Time Variable Options','time')}
         {linked&&<>{submenu('Randomization','random')}{submenu('Significance Filter','filter')}<hr/></>}
         {linked&&m.saveInfo&&<button data-save-linked="" onClick={()=>show({page:'save',model:m})}>{t('Save Results…')}</button>}
         {display&&m.graphSpec&&!m.split&&submenu('Connectivity','connectivity')}

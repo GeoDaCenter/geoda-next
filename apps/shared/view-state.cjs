@@ -11,7 +11,7 @@ const themes=require('./category18.json');
 const facets=require('./conditional.json');
 const localFields={lisa26:1,medianLocal:1,diffLocal:2,ebLocal:2,gearyLocal:1,getis:1,getisStar:1,localBi:2,gearyMulti:-1,joinLocal:1,joinBi:2,joinCo:-1,quantileLocal:1,quantileMulti:-1};
 const localMaps=Object.keys(localFields);
-const timedLisaKinds=['lisa26','gearyLocal','getis','getisStar'];
+const timedLisaKinds=['localBi','lisa26','gearyLocal','getis','getisStar'];
 const {cartOptions}=require('./cartogram.cjs');
 const {coOptions,schemes}=require('./colocation.cjs');
 const {regionKinds,regionOptions,regionAuto}=require('./regionalViews.cjs');
@@ -374,7 +374,7 @@ function lisaOptions(input,kind,field){
     if(!(o.horizontalField||o.verticalField)||!Number.isInteger(input.axisDigits)||input.axisDigits<0||input.axisDigits>9)return null;
     o.axisDigits=input.axisDigits;
   }
-  for(const [key,allowed] of [['sync',timedLisaKinds.includes(kind)],['syncX',o.horizontalField],['syncY',o.verticalField]]){
+  for(const [key,allowed] of [['sync',timedLisaKinds.includes(kind)],['syncSecond',kind==='localBi'],['syncX',o.horizontalField],['syncY',o.verticalField]]){
     if(key in input){
       if(typeof input[key]!=='boolean'||!allowed)return null;
       o[key]=input[key];

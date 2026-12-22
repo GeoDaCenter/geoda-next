@@ -8,10 +8,17 @@ export function groupOf(time,field){
 
 // Local Moran and its conditioning axes follow the player independently.
 // Keep physical field names in projects, calculations and tool results.
-export function lisaPeriods(time,kind,field,options){
+export function lisaPeriods(time,kind,field,options,secondField){
+  // Two synchronized variables retain their relative dates. If moving one
+  // would duplicate a pinned column, keep the last valid pair.
+  if(kind==='localBi'&&!options.compareKind){
+    const [x,y]=scatterPeriods(time,[field,secondField],{syncX:options.sync!==false,syncY:options.syncSecond!==false});
+    if(x.field!==y.field){field=x.field;secondField=y.field}
+  }
   const follow=(name,sync)=>sync!==false&&groupOf(time,name)?.fields[time.index]||name;
   return {
-    field:timedLisaKinds.includes(kind)&&!options.compareKind?follow(field,options.sync):field,
+    secondField,
+    field:kind!=='localBi'&&timedLisaKinds.includes(kind)&&!options.compareKind?follow(field,options.sync):field,
     horizontalField:follow(options.horizontalField,options.syncX),
     verticalField:follow(options.verticalField,options.syncY)
   };
