@@ -257,7 +257,10 @@ test('conditional Local Moran retains both axes through project edits and clears
   assert.throws(()=>editViews([saved],{variable:{action:'drop',field:'b'}}),/linked windows/);
   const single=buildView({horizontalField:''},saved,workspace);
   assert.deepEqual(single,buildView({kind:'lisa26',fields:['a']},null,workspace));
-  for(const patch of [{verticalField:'b'},{hm:'geojenks'},{horizontalField:'missing'},
+  const vertical=buildView({verticalField:'b',vm:'unique'},single,workspace);
+  assert.equal(vertical.options.verticalField,'b');
+  assert.equal(vertical.options.horizontalField,undefined);
+  for(const patch of [{vm:'unique'},{hm:'geojenks'},{horizontalField:'missing'},
     {horizontalField:'b',hm:'inline'},{horizontalField:'b',hk:11},{horizontalField:'b',hk:1}])
     assert.throws(()=>buildView(patch,single,workspace));
 });

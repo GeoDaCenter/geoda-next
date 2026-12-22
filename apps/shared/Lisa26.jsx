@@ -119,15 +119,16 @@ export const css=`
 .lisa-root .lm-matrix{flex:1;display:grid;grid-template:1fr auto/auto 1fr;padding:6px}
 .lisa-root .lm-grid .lisa-facets{grid-area:1/2;min-height:0;padding:0;gap:0}
 .lisa-root .lm-grid .lisa-cell{border:0;border-radius:0;overflow:hidden;position:relative;padding:3px}
+.lisa-root .lm-grid .lisa-cell svg{min-height:0;height:100%}
 .lisa-root .lm-grid .lisa-cell button{position:absolute;top:3px;right:3px;background:transparent;color:inherit;font-size:11px;opacity:.72;border-radius:3px}
 .lisa-root .lm-grid .lisa-cell button:hover,.lisa-root .lm-grid .lisa-cell button:focus-visible{opacity:1;background:#d9efed;color:#144b53}
 .lisa-root .lm-grid .lisa-cell button strong{color:#ac460e}
 .lisa-root :is(.lm-x,.lm-y){position:relative;text-align:center;font-variant-numeric:tabular-nums}
 .lisa-root .lm-x{grid-area:2/2;padding:24px 0 3px}
-.lisa-root .lm-y{grid-area:1/1;writing-mode:vertical-rl;padding-left:25px}
+.lisa-root .lm-y{grid-area:1/1;writing-mode:vertical-rl;transform:rotate(180deg);padding-left:25px}
 .lisa-root :is(.lm-x,.lm-y) span{position:absolute;white-space:nowrap}
 .lisa-root .lm-x span{top:2px;transform:translateX(-50%)}
-.lisa-root .lm-y span{left:1px;transform:translateY(50%)}
+.lisa-root .lm-y span{left:1px;transform:translateY(-50%)}
 .lisa-root .lm-menu{position:absolute;z-index:10;top:38px;right:7px;padding:6px;display:grid;gap:3px;border:1px solid #b9cad3;border-radius:8px;box-shadow:0 6px 24px #17385729;background:white;max-height:calc(100% - 44px);overflow:auto}
 .lisa-root .lm-menu button{text-align:left;font-size:12px}
 .lisa-root .lm-menu button[aria-pressed=true]:before{content:"✓ "}
@@ -184,17 +185,19 @@ function ClusterGrid({split,...props}){
   const backdrop=useMemo(()=>props.geo.paths.join(' '),[props.geo]);
   const active=new Set(props.selected);
   const t=usePlotText();
-  const [x,y]=split.axes;
+  const [x,y]=split.recipe.horizontalField?split.axes:[null,split.axes[0]];
   const digits=split.recipe.axisDigits??3;
-  const ticks=(a,n,reverse)=>a?.breaks.map((value,i)=>
-    <span key={i} data-axis-break={value} title={String(value)} style={reverse?
-      {bottom:(100*(i+1)/n)+'%'}:{left:(100*(i+1)/n)+'%'}}>{value.toFixed(digits)}</span>);
+  const ticks=(a,n,reverse)=>(a?.labels??a?.ticks??a?.breaks)?.map((value,i)=>{
+    const position=(100*(i+(a.labels ? .5 : 1))/n)+'%';
+    return <span key={i} data-axis-break={value} title={String(value)}
+      style={reverse?{top:position}:{left:position}}>{a.labels?t(value):value.toFixed(digits)}</span>;
+  });
   const label=a=>a&&a.method!=='none'&&<>{t(lisaMethods[a.method])} · <b>{a.field}</b></>;
   return <div className="lm-grid">
     <svg aria-hidden="true" style={{position:'absolute',width:0,height:0,minHeight:0}}>
       <defs><path id={id} d={backdrop}/></defs>
     </svg>
-    <div className="lm-matrix" style={{minWidth:split.cols*145+(y?80:0),minHeight:split.rows*130+54}}>
+    <div className="lm-matrix" style={{minWidth:split.cols*145+(y?80:0),minHeight:split.rows*48+(x?54:0)}}>
       {y&&<div className="lm-y">{label(y)}{ticks(y,split.rows,true)}</div>}
       <div className="lisa-facets" style={{gridTemplateColumns:'repeat('+split.cols+',minmax(0,1fr))',
         gridTemplateRows:'repeat('+split.rows+',minmax(0,1fr))'}}>
@@ -209,7 +212,7 @@ function ClusterGrid({split,...props}){
           </div>;
         })}
       </div>
-      <div className="lm-x">{ticks(x,split.cols,false)}{label(x)}</div>
+      {x&&<div className="lm-x">{ticks(x,split.cols,false)}{label(x)}</div>}
     </div>
   </div>;
 }
@@ -374,7 +377,7 @@ export function Scatter({result,keys,onSelect,onPreview,onCancel,selected,probe}
 
 export function ConditionalVariables({columns,field,recipe,apply,close,allowInline=false,inline=false,busy,error}){
   const t=usePlotText();
-  const [x,setX]=useState({field:recipe?.horizontalField??field,method:recipe?.hm??'geoquantile',k:recipe?.hk??3});
+  const [x,setX]=useState({field:recipe?.horizontalField??(recipe?.verticalField?'':field),method:recipe?.hm??'geoquantile',k:recipe?.hk??3});
   const [y,setY]=useState({field:recipe?.verticalField??'',method:recipe?.vm??'geoquantile',k:recipe?.vk??3});
   const [separate,detach]=useState(!inline);
   return <fieldset className="lisa-popup" data-lisa-variables="" role="dialog" aria-label={t('Conditional LISA Map Variables')}
@@ -388,8 +391,8 @@ export function ConditionalVariables({columns,field,recipe,apply,close,allowInli
     <div className="xp-row">
       {allowInline&&<label><input data-conditional-window="" type="checkbox" checked={separate}
         onChange={e=>detach(e.target.checked)}/>{t('Open in a new window')}</label>}
-      <button className="lisa-main" disabled={!x.field} id="lisa26-split" onClick={()=>apply({
-        horizontalField:x.field,hm:x.method,hk:x.k,...(y.field?{verticalField:y.field,vm:y.method,vk:y.k}:{}),
+      <button className="lisa-main" disabled={!x.field&&!y.field} id="lisa26-split" onClick={()=>apply({
+        ...(x.field?{horizontalField:x.field,hm:x.method,hk:x.k}:{}),...(y.field?{verticalField:y.field,vm:y.method,vk:y.k}:{}),
         ...(recipe?.axisDigits!=null?{axisDigits:recipe.axisDigits}:{}),...(separate?{conditionalWindow:true}:{})
       })}>{t('OK')}</button>
       <button id="lisa26-done" onClick={close}>{t('Cancel')}</button>
@@ -718,7 +721,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
   function conditional(options){
     const axes=viewState(kind,result.fields,{...(quantile?{quantiles:result.quantiles,noColocation:result.noColocation}:{}),...options,weights:name,...(name==='@knn'?{neighborCount:knn.k,metric:knn.metric,epsg:knn.epsg}:{}),
       cluster:!join,significance:true});
-    if(!axes?.options.horizontalField||![axes.options.horizontalField,axes.options.verticalField].every(k=>!k||columns.includes(k)))return false;
+    if(!(axes?.options.horizontalField||axes?.options.verticalField)||![axes.options.horizontalField,axes.options.verticalField].every(k=>!k||columns.includes(k)))return false;
     return execute(async()=>{
       const partition=await lisaPartition(axes.options,run);
       setGroups(null);compare(null);

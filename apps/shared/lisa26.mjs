@@ -120,17 +120,26 @@ export function facets(x,y){
 
 // Always rebuild membership from the current dataset. Projects store only axis options.
 export async function lisaPartition(options,query){
-  if(!options?.horizontalField)return null;
+  if(!options?.horizontalField&&!options?.verticalField)return null;
   const {horizontalField,hm,hk,verticalField,vm,vk}=options;
-  const recipe={horizontalField,hm,hk,...(options.axisDigits!=null?{axisDigits:options.axisDigits}:{}),...(options.conditionalWindow?{conditionalWindow:true}:{}),...(verticalField?{verticalField,vm,vk}:{})};
+  const recipe={...(horizontalField?{horizontalField,hm,hk}:{}),...(options.axisDigits!=null?{axisDigits:options.axisDigits}:{}),...(options.conditionalWindow?{conditionalWindow:true}:{}),...(verticalField?{verticalField,vm,vk}:{})};
   const preview=async(field,method,k)=>{
     if(method!=='none')return query({model:'category_preview',options:{field,method,k}});
     const {keys}=await query({model:'category_preview',options:{field,method:'geoquantile',k:2}});
     return {classes:keys.map(()=>0),theme:{field,method,breaks:[],legend:[{label:field}]}};
   };
-  const x=await preview(horizontalField,hm,hk);
   const y=verticalField?await preview(verticalField,vm,vk):null;
-  const axes=[x,y].filter(Boolean).map(({theme:{field,method,breaks}})=>({field,method,breaks}));
+  const x=horizontalField?await preview(horizontalField,hm,hk):
+    {classes:y.classes.map(()=>0),theme:{breaks:[],legend:[{label:''}]}};
+  const axes=[horizontalField&&x,y].filter(Boolean).map(({theme:{field,method,breaks,legend}})=>({
+    field,method,breaks,...(method==='unique'?{labels:legend.map(item=>item.label)}:{}),
+    // Classic GetBreakVal labels a quantile boundary midway between observed
+    // neighbors. The interpolation cut still governs membership and ties.
+    ...(method==='geoquantile'?{ticks:breaks.map((cut,i)=>{
+      const lo=legend[i]?.ranks?.max,hi=legend[i+1]?.ranks?.min;
+      return lo==null?hi??cut:hi==null?lo:lo/2+hi/2;
+    })}:{})
+  }));
   return {...facets(x,y),recipe,axes,title:axes.map(a=>a.field).join(' × ')};
 }
 

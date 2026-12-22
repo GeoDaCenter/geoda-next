@@ -159,8 +159,8 @@ function draw(panel,type){
       slots.forEach(paint);
       ctx.restore();
     });
-    split.axes.forEach(({method,field,breaks},i)=>{
-      const label=[i?'Y':'X',lisaMethods[method],field,...breaks.map(v=>v.toFixed(split.recipe.axisDigits??3))];
+    split.axes.forEach(({method,field,breaks,labels,ticks},i)=>{
+      const label=[i||!split.recipe.horizontalField?'Y':'X',lisaMethods[method],field,...(labels??(ticks??breaks).map(v=>v.toFixed(split.recipe.axisDigits??3)))];
       ctx.fillText(label.join(' · '),width/2+96,height-63+i*20,width-215);
     });
   }else{

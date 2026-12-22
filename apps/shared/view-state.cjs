@@ -366,18 +366,17 @@ function lisaOptions(input,kind,field){
       if(m in input||k in input)return null;
       continue;
     }
-    if(field==='verticalField'&&!o.horizontalField)return null;
     const method=input[m]===undefined?'geoquantile':input[m],bins=input[k]===undefined?3:input[k];
     if(typeof method!=='string'||!Object.hasOwn(lisaMethods,method)||!Number.isInteger(bins)||!lisaBins.includes(bins))return null;
     o[field]=name;o[m]=method;
     o[k]=lisaBinsByMethod(method)?bins:['none','unique'].includes(method)?2:6;
   }
   if('axisDigits' in input){
-    if(!o.horizontalField||!Number.isInteger(input.axisDigits)||input.axisDigits<0||input.axisDigits>9)return null;
+    if(!(o.horizontalField||o.verticalField)||!Number.isInteger(input.axisDigits)||input.axisDigits<0||input.axisDigits>9)return null;
     o.axisDigits=input.axisDigits;
   }
   if('conditionalWindow' in input){
-    if(typeof input.conditionalWindow!=='boolean'||!o.horizontalField||joinKinds.includes(kind))return null;
+    if(typeof input.conditionalWindow!=='boolean'||!(o.horizontalField||o.verticalField)||joinKinds.includes(kind))return null;
     if(input.conditionalWindow)o.conditionalWindow=true;
   }
   const {compareKind='none',compareField=field,compareMap='cluster',medianAxes='legacy',compareStandard=true}=input;

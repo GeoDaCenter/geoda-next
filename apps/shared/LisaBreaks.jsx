@@ -8,7 +8,7 @@ export function BreakOptions({menu,setMenu,recipe,apply}){
   const {axis,method}=menu;
   const sub=(axis,method)=>setMenu({...menu,page:'bins',axis,method});
   if(!axis)return <>
-    {['v','h'].map(key=><button key={key} data-submenu={key} disabled={key==='v'&&!recipe.verticalField}
+    {['v','h'].map(key=><button key={key} data-submenu={key} disabled={key==='v'?!recipe.verticalField:!recipe.horizontalField}
       onClick={()=>sub(key)}>{t(title[key])}</button>)}
     <button data-submenu="view" onClick={()=>setMenu({...menu,page:'view'})}>{t('View')}</button>
   </>;
