@@ -13,7 +13,7 @@
 |1|Open|操作，空项目的文件夹打开 Connect to Data Source|双栏，单击 Chicago 示例载入 77 行，关闭对话框保留工作区。Desktop 的 Connect 和 CSV 预览分属独立窗口，Web 可拖动 Connect 标题栏|普通启动时空工具栏只启用 Open。打开项目后禁用 Open、New、Recent 和 Open Project，先关闭才能换项目。见 1.1、1.2、1.3、1.4、1.5、1.6、1.7|
 |2|Close|操作，关闭当前项目，留下主工具栏|取消保留项目。确认后复位到空工具栏，表格、地图和分析随项目关闭|保留未保存更改提示。重开 Ceará 后旧项目版本号失效|
 |3|Save|操作，Save As、Save Selected As、Save Project 分开|Guerry 两期时间组 `.gda` 重开 85 行。Carjackings 另存 207 行 GeoPackage、PostGIS 新表及独立项目，核对全部行键|见 3.1–3.5。保留原数据，未实现就地覆盖和追加远程表|
-|4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8。编码见 4.9。Aggregate 见 4.10。Merge 见 4.11、4.11.1。变量属性见 4.12、4.12.1|
+|4|Table|操作，地图打开时没有表格，单击后独立显示|手动打开、关闭、再打开，选中一行，后续各窗口保持选区|Desktop 为独立窗口，Web 为可关闭面板。表格工具会按需打开，纯表数据直接显示。选择工具见 4.1、4.2。计算器见 4.3–4.8。编码见 4.9。Aggregate 见 4.10。Merge 见 4.11、4.11.1。变量属性见 4.12–4.12.2|
 |5|Tools|操作，Weights Manager、Shape、Spatial Join、Dissolve|手填网格默认 2×2，已有层范围、坐标列表、无图层提醒、计数连接和分组预览|独立工具仍挂在 Table，空间连接可以在窗口里直接加数据。Shape 见 5.1、5.2。Spatial Join 见 5.3。Dissolve 见 5.4|
 |6|Weights Manager|操作，空列表只可 Create 或 Load。先选 ID，再配邻接和距离|创建 Queen、加载 GAL、切换活动矩阵、查看图与交集、移除和取消|移除提示及依赖窗口处理见第三轮记录。距离与核权重见 6.1。矩阵运算见 6.2。依赖窗口见 6.3|
 |7|Maps and Rates|操作，先选 2–10 类，再选变量，新建独立地图|四分位新图、右键改等距、图例编辑、无主题图、保存类别及五种率图|动画和自定义断点见下文。条件地图的显示精度与文本分组见 7.1、7.2，其他分面操作见第 18 项|
@@ -1181,6 +1181,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 旧版实际打开 Banks 的 Variable Properties，对照[第一卷图 2.17](https://lanselin.github.io/introbook_vol1/pics/pics02/02_17_variableprops.png)。LLP_16 实数长度 24、存储小数位 15、显示 6，双击将长度改成 4 后回车，自动修正到 17。三个单元格分别可编辑。
 - 两端中英文属性表及 MCP / WebMCP `geoda_table_properties` 支持 dbfWidth、dbfDecimals 和 resetDbf。Rust 分类型校验，实数长度至少为小数位加 2，存储设置独立于显示，写入项目。导出超长值报错，保留源数据。
 - `visit336` Electron 中文与 Chromium 英文通过。Carjackings 经度设为 13/5、显示 2，Date 文本 34，检查非法参数不改变版本、恢复项目和重置。独立读取 DBF 和 Shapefile ZIP 内的字段描述及 1,412 行，记录长均为 341 字节，逐行验证小数舍入和文本，内部值保留。受表头改变影响的 visit225 两端也通过。截图 runs/phase336/table.png。导入字段描述另核。
+
+### 4.12.2　读取 DBF 字段定义与可存储范围 · 阶段 337
+
+- 在旧版 Banks286 属性表双击未修改的 LLP_15，长度仍为 24，Esc 退出。向右拖滚动条可见 minimum possible、maximum possible。对照[第一卷图 2.17](https://lanselin.github.io/introbook_vol1/pics/pics02/02_17_variableprops.png)。旧版 15 位小数边界显示有浮点误差，Next 按字段字节数、符号和小数点给出精确十进制字符串。
+- 两端通过共享 Rust 读取 Shapefile 及独立 DBF 的文本、整数、实数定义，实数初始显示至多 6 位。预览中更改类型时丢弃不兼容的宽度。中英文属性和 MCP / WebMCP 的 geoda_table_properties 可查 dbfRange。超出旧版支持范围的字段继续自动定宽。日期、逻辑型没有新增可编辑长度。
+- `visit337` 两端导入带映射 ZIP 及 DBF，逐项检查长度、实数显示与存储、整数和边界。初测发现 Arrow 全空列误报零缺失，修为逻辑缺失计数，同时修复条件图的全空文本掩码。现 3 行全空实数列缺失 3，重新导出 DBF 验证四个字段头，含 N(9,2) 全空列。独立 DBF 删除记录、UTF-8、布尔用例通过。中文截图另核 runs/phase337/table.png。
 
 ## 复核依据
 

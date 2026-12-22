@@ -50,7 +50,7 @@ export async function readTable(file,sheet){
   const bytes=new Uint8Array(await file.arrayBuffer());
   const data=await readSpatial(start,[{name:file.name,bytes}],{tabular:true,sheet});
   if(!sheet)return data;
-  return {sheet:data.sheet,types:data.types,text:data.csv.slice(0,65536),
+  return {sheet:data.sheet,types:data.types,dbf:data.dbf,text:data.csv.slice(0,65536),
     file:new File([data.csv],file.name.replace(/\.[^.]+$/,'.csv'),{type:'text/csv'})};
 }
 export async function packageFile(bytes,layer,kind='gpkg'){

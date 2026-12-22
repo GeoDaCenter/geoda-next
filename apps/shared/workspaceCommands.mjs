@@ -1,6 +1,7 @@
 // Shared Desktop MCP and WebMCP contract. Only named operations can cross
 // this boundary. Neither transport accepts SQL, file paths or study recipes.
 import {parseCRS as parseExportCRS} from './export-crs17.cjs';
+import {dbfRange} from './Variable17.mjs';
 import fileTypes from './formats82.cjs';
 import {endpoint53} from './request53.js';
 import {classicSpec,saveColumns} from './classicRegression.cjs';
@@ -310,7 +311,7 @@ export const workspaceTools=[
     {epoch,source:choice('postgis','geojson','wfs'),table:string(),mode:choice('key','order'),currentKey:string(),importKey:string(),fields,targets:fields,stackName:string(128),overwrite:bool,apply:bool},['epoch']),
   tool('table_encode','Repair a text field decoded with the wrong encoding. Use from for the current decoding and encoding for the intended one. Preview by default. Review changed and invalid counts, then repeat the field name in confirm to apply. Rejects invalid rows and identifier columns. Undo via table_history.',
     {epoch,field:string(128),from:choice(...byteSources),encoding:choice(...encodings),confirm:string(128)},['epoch','field','from','encoding']),
-  tool('table_properties','Read a field type, missing count, time group and display settings. Optionally set numeric display style and real decimal places, or automatic=true to clear precision. Does not round stored values. For DBF and Shapefile exports set dbfWidth (text 1–254 bytes, integer 1–20, real up to 35) and dbfDecimals (real 1–15, width at least decimals + 2), or resetDbf=true.',
+  tool('table_properties','Read a field type, missing count, time group, display settings and DBF capacity (dbfRange as exact decimal strings when available). Optionally set numeric display style and real decimal places, or automatic=true to clear precision. Does not round stored values. For DBF and Shapefile exports set dbfWidth (text 1–254 bytes, integer 1–20, real up to 35) and dbfDecimals (real 1–15, width at least decimals + 2), or resetDbf=true.',
     {epoch,field:string(),digits:integer(0,15),automatic:bool,dbfWidth:integer(1,254),dbfDecimals:integer(0,15),resetDbf:bool,style:choice('plain','comma','dot')},['epoch','field']),
   tool('table_type','Preview a column type change over every row or apply it atomically. Use preview first. Dates use an optional strftime input pattern. Preview returns valid, missing and invalid counts and up to five failing keys.',
     {epoch,field:string(),target:choice('integer','number','date','time','datetime','text','bool'),pattern:string(128),action:choice('preview','apply')},
@@ -1278,7 +1279,7 @@ export async function workspaceCommand(name,args,host){
     const {dbfWidth,dbfDecimals,resetDbf}=args;
     const dbfEdit=dbfWidth!=null||dbfDecimals!=null;
     const display=automatic||digits!=null||style;
-    if(!display&&!dbfEdit&&!resetDbf)return {epoch,...info,format};
+    if(!display&&!dbfEdit&&!resetDbf)return {epoch,...info,format,dbfRange:dbfRange(format)};
     if(dbfEdit&&resetDbf)throw Error('Check DBF field width and decimal places.');
     if(display&&((automatic&&digits!=null)||!['number','integer'].includes(format.kind)||
        (format.kind!=='number'&&(automatic||digits!=null))))throw Error('Check numeric display settings.');
@@ -1287,10 +1288,10 @@ export async function workspaceCommand(name,args,host){
     if(dbfEdit)update.dbf={width:dbfWidth??format.dbf?.width??(format.kind==='number'?24:0),
       decimals:dbfDecimals??format.dbf?.decimals??(format.kind==='number'?15:0)};
     if(update.style===format.style&&update.digits===format.digits&&
-       update.dbf?.width===format.dbf?.width&&update.dbf?.decimals===format.dbf?.decimals)return {epoch,...info,format};
+       update.dbf?.width===format.dbf?.width&&update.dbf?.decimals===format.dbf?.decimals)return {epoch,...info,format,dbfRange:dbfRange(format)};
     const next=await host.edit(epoch,{variable:{action:'set',field,name:field,format:update}});
     if(!next||next===epoch)throw Error('No formatting change confirmed');
-    return {epoch:next,...info,format:update};
+    return {epoch:next,...info,format:update,dbfRange:dbfRange(update)};
   }
   if(name==='geoda_table_type'){
     const {field,target,pattern,action}=args;

@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import {usePlotText} from './locale.jsx';
-import { displayValue, typeNames, validateVariable, variableTools } from './Variable17.mjs';
+import { dbfRange, displayValue, typeNames, validateVariable, variableTools } from './Variable17.mjs';
 import { formats, readPatterns, writePatterns, validPattern } from './Calculator17.mjs';
 import { InsertPosition } from './Result117.jsx';
 import { insertPosition } from './result117.mjs';
@@ -163,6 +163,7 @@ export function VariableDialog({request,page,stats,client,close}) {
     }
     setFormat({...format,dbf:{width:Number(width),decimals}});
   }
+  const range=properties&&dbfRange(format);
   const dbfInputs=<><input id="variable-width" type="number" min={1} max={maxWidth}
     disabled={!supportsDbf} aria-label={t('DBF byte length')} placeholder={supportsDbf?t('Automatic'):'—'}
     value={format.dbf?.width??''}
@@ -215,6 +216,9 @@ export function VariableDialog({request,page,stats,client,close}) {
               </button>
             })}
           </div>}
+          {range&&<small id="variable-range" className="full" aria-live="polite">
+            {t('Minimum possible')} <output>{range.minimum}</output> · {t('Maximum possible')} <output>{range.maximum}</output>
+          </small>}
           {properties&&supportsDbf&&<small className="full">{t('DBF and Shapefile exports use these byte widths and decimal places. Clear length for automatic sizing. Display precision is independent.')}</small>}
           {drop&&restore&&<div className="full variable-restore">
             <p>{t('Removed in the last variable edit')} · {restore.join(', ')}</p>

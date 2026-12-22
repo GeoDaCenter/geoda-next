@@ -32,7 +32,7 @@ function dbase(bytes,output){
     const type={C:'string',L:'bool',D:'date',N:bytes[i+17]?'real':'integer',F:'real'}[kind];
     if(!type||!width)throw Error('Unsupported dBASE field '+name+'.');
     headers.push({value:name});
-    columns.push({kind,type,pos,width});
+    columns.push({kind,type,pos,width,decimals:bytes[i+17]});
     pos+=width;
   }
   if(pos!==stride)throw Error('Invalid dBASE record width.');
@@ -53,6 +53,8 @@ function dbase(bytes,output){
       return {value,type};
     }));
   }
+  return Object.fromEntries(columns.map(({type,width,decimals},i)=>
+    [headers[i].value,[type,width,decimals]]));
 }
 
 async function readTable(files,sheet){
@@ -63,9 +65,16 @@ async function readTable(files,sheet){
     throw Error('Choose an XLS, XLSX, ODS or DBF file up to 64 MiB.');
   const {xlsx,ods,workbook}=require('./workbook65.cjs');
   const {output,finish}=workbook(sheet,limit);
-  if(ext==='dbf')dbase(bytes,output);
+  let dbf;
+  if(ext==='dbf')dbf=dbase(bytes,output);
   else if(ext==='xls')require('./xls206.cjs').xls(bytes,output);
   else await (ext==='xlsx'?xlsx:ods)(archive(bytes,ext),output);
-  return finish(ext);
+  const result=finish(ext);
+  if(dbf&&result.sheet){
+    result.dbf=dbf;
+    // An all-null column still has a declared DBF type.
+    result.types=Object.fromEntries(Object.entries(dbf).map(([name,[type]])=>[name,type]));
+  }
+  return result;
 }
 module.exports={extensions,legacy,readTable};

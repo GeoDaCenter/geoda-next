@@ -1,4 +1,6 @@
 {
+  "Minimum possible": "最小可存储值",
+  "Maximum possible": "最大可存储值",
   "DBF length": "DBF 长度",
   "DBF decimals": "DBF 小数位",
   "DBF and Shapefile exports use these byte widths and decimal places. Clear length for automatic sizing. Display precision is independent.": "DBF 和 Shapefile 导出时按指定字节宽度和小数位保存。清空长度可恢复自动设置。显示小数位独立生效。",

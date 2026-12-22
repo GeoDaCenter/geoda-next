@@ -1,7 +1,7 @@
 //! Sequential XY Shapefile reader for native and Wasm. No filesystem access.
 //! See https://www.esri.com/library/whitepapers/pdfs/shapefile.pdf (tables 1–3, 7).
 //! A record must have exactly one DBF row. Never truncate or realign either stream.
-use crate::dataset::Dataset;
+use crate::dataset::{variable17::Input, Dataset};
 use serde::Serialize;
 use serde_json::Value;
 use std::{collections::BTreeMap, str::from_utf8};
@@ -512,7 +512,17 @@ pub fn read_mapped(
         return Err("SHP and DBF record counts differ".into());
     }
     out.extend_from_slice(b"]}");
-    Dataset::with_projection(&out, Some(epsg))
+    let mut dataset = Dataset::with_projection(&out, Some(epsg))?;
+    dataset.dbf_formats(table.fields.iter().skip(usize::from(id_name.is_some())).filter_map(|f| {
+        let input = match f.kind {
+            b'C' => Input::String,
+            b'N' if f.decimals == 0 => Input::Integer,
+            b'N' | b'F' => Input::Real,
+            _ => return None,
+        };
+        Some((f.name.as_str(), input, f.width as u8, f.decimals))
+    }));
+    Ok(dataset)
 }
 
 #[cfg(test)]

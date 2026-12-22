@@ -424,6 +424,34 @@ impl Dataset {
         }
     }
 
+    // Both Shapefile and standalone dBASE imports use the same limits.
+    // A source header is a hint. Ignore unsupported widths and never coerce
+    // an explicitly retyped preview column back to its source type.
+    pub(crate) fn dbf_formats<'a>(
+        &mut self,
+        fields: impl Iterator<Item = (&'a str, Input, u8, u8)>,
+    ) {
+        let types = self.types();
+        for (name, input, width, decimals) in fields {
+            let Some(i) = self.columns.iter().position(|s| s == name) else {
+                continue;
+            };
+            let kind = input.kind();
+            let format = Format {
+                kind,
+                style: Style::Plain,
+                digits: (kind == Kind::Number).then_some(decimals.min(6)),
+                dbf: Some(Dbf { width, decimals }),
+            };
+            if format.check().is_ok()
+                && (types[i] == "unknown" || types[i] == format.physical())
+                && self.formats.get(name).is_none_or(|f| f.kind == kind)
+            {
+                self.formats.insert(name.to_owned(), format);
+            }
+        }
+    }
+
     fn format_at(&self, i: usize, storage: &str) -> Format {
         self.formats
             .get(&self.columns[i])
@@ -459,7 +487,9 @@ impl Dataset {
         for (i, kind) in self.types().into_iter().enumerate() {
             if self.format_at(i, kind).kind == Kind::Text {
                 let column = self.batch.column(i + 1);
-                let missing: Vec<_> = if column.null_count() == 0 {
+                let missing: Vec<_> = if column.logical_null_count() == column.len() {
+                    (0..column.len()).collect()
+                } else if column.null_count() == 0 {
                     Vec::new()
                 } else {
                     (0..column.len()).filter(|&row| column.is_null(row)).collect()
@@ -479,7 +509,10 @@ impl Dataset {
     // Only explicit DBF output settings travel with project notifications.
     pub(crate) fn describe_dbf(&self, info: &mut Value) {
         let fields: serde_json::Map<_, _> = self.formats.iter()
-            .filter_map(|(name, f)| f.dbf.map(|d| (name.clone(), json!(d))))
+            .filter_map(|(name, f)| f.dbf.map(|d| {
+                (name.clone(), json!({"width":d.width, "decimals":d.decimals,
+                    "numeric":matches!(f.kind, Kind::Number | Kind::Integer)}))
+            }))
             .collect();
         if !fields.is_empty() {
             info["dbfFields"] = Value::Object(fields);
@@ -488,7 +521,7 @@ impl Dataset {
 
     pub fn variable_info(&self) -> Vec<Value> {
         self.types().into_iter().enumerate().map(|(i,t)|
-            json!({"format":self.format_at(i,t),"missing":self.batch.column(i+1).null_count()})).collect()
+            json!({"format":self.format_at(i,t),"missing":self.batch.column(i+1).logical_null_count()})).collect()
     }
     pub(super) fn validate_formats(&self) -> Result<(), String> {
         let types = self.types();

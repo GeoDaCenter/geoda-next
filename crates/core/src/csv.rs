@@ -20,6 +20,8 @@ pub struct Options {
     pub missing: Option<String>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub types: BTreeMap<String,Input>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub dbf: BTreeMap<String, (Input, u8, u8)>,
 }
 
 struct Records<'a> {
@@ -242,6 +244,16 @@ pub fn read(bytes: &[u8], opts: &Options) -> Result<Dataset, String> {
     });
     let mut ds=Dataset::from_rows(epsg, columns.clone(), rows)?;
     ds.input_formats(&opts.types);
+    if !opts.dbf.is_empty() {
+        ds.dbf_formats(opts.dbf.iter().filter_map(|(name, &(kind, width, decimals))| {
+            let selected = if Some(name) == opts.id.as_ref() {
+                Some(Input::String)
+            } else {
+                opts.types.get(name).copied()
+            };
+            (selected == Some(kind)).then_some((name.as_str(), kind, width, decimals))
+        }));
+    }
     Ok(ds)
 }
 

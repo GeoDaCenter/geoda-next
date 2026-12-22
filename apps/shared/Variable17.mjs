@@ -9,6 +9,18 @@ export const typeNames={
   number:'Real', integer:'Integer', text:'String', date:'Date', time:'Time', datetime:'Date/Time',
   bool:'Boolean', unknown:'Undefined',
 };
+// Header capacity, not a floating point estimate. Reserve a byte for the
+// minus sign and include a leading zero when storing fractional values.
+export function dbfRange({kind,dbf}){
+  if(!dbf||!['integer','number'].includes(kind))return;
+  const {width,decimals}=dbf;
+  const whole=width-(decimals?decimals+1:0);
+  if(!Number.isInteger(width)||width>35||whole<1||decimals<0||decimals>15)return;
+  const fraction=decimals?'.'+'9'.repeat(decimals):'';
+  return {minimum:whole===1?'0':'-'+'9'.repeat(whole-1)+fraction,
+    maximum:'9'.repeat(whole)+fraction};
+}
+
 const formatters=new Map();
 export function displayValue(value,format,separators) {
   if (typeof value!=='number' || !format) return value;

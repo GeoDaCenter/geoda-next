@@ -96,6 +96,10 @@ function dbase(columns, rows,fields) {
   const names=dbfNames(columns.map(c=>c.name));
   const schema=columns.map(({name,numeric,type},i)=>{
     const key=names[i];
+    // All-null Arrow arrays can reach the SQL snapshot without a physical type.
+    // Only use the header hint when no value would be reinterpreted.
+    if(fields&&Object.hasOwn(fields,name)&&typeof fields[name]?.numeric==='boolean'&&
+       rows.every(row=>row[i]==null))numeric=fields[name].numeric;
     const kind=numeric?'N':type==='BOOLEAN'?'L':'C';
     let width=1,precision=0;
     for(const row of rows) {

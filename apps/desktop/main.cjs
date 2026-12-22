@@ -685,12 +685,13 @@ ipcMain.handle('csv-sheet',async(event,sheet)=>{
     const result=await sql.tableFile(pending.file,pending.bytes,sheet);
     if(pending!==pendingCsv||closing)throw Error('The selected workbook changed.');
     pending.converted=result.csv;
+    pending.dbf=result.dbf;
     return {sheet:result.sheet,types:result.types,text:result.csv.slice(0,65536)};
   }finally{pending.busy=false;}
 });
 ipcMain.on('csv-confirm', async (event, options) => {
   if(!fromPanel(event,'csv')||!pendingCsv)return;
-  const {file,add,book,converted:csv,source,stamp}=pendingCsv;
+  const {file,add,book,converted:csv,source,stamp,dbf}=pendingCsv;
   pendingCsv=null;
   dismissPanel('csv');
   if (!options) return;
@@ -705,7 +706,7 @@ ipcMain.on('csv-confirm', async (event, options) => {
     !(epsg === null || Number.isInteger(epsg))
   )
     return;
-  const config={delimiter,x,y,id,epsg,missing,types};
+  const config={delimiter,x,y,id,epsg,missing,types,...(dbf?{dbf}:{})};
   const encoding=options.encoding??'utf-8';
   if(!book&&encoding==='utf-8')return openFile(file,config,add,undefined,source);
   if(loading||(book&&(!csv||delimiter!==',')))return;

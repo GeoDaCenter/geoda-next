@@ -189,7 +189,7 @@ function useSources({core,opening,setLoading,setError,report,apply,cancel,showTa
           onCancel={() => setCsv(null)}
           onImport={(options,preview) => {
             setCsv(null);
-            load(preview?[preview.file]:csv.files, options, csv.add, csv.source);
+            load(preview?[preview.file]:csv.files, preview?.dbf?{...options,dbf:preview.dbf}:options, csv.add, csv.source);
           }}
         />
       )}
