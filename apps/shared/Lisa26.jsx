@@ -1,6 +1,6 @@
 import React,{useEffect,useMemo,useState} from 'react';
 import {validMoranTime} from './moranViews.cjs';
-import {quantileKinds,joinKinds,autoRestore,localMoranKinds,localMaps,viewState,lisaStyle,lisaMethods,lisaComparisons as alternatives} from './view-state.cjs';
+import {quantileKinds,joinKinds,autoRestore,localMoranKinds,localMaps,viewState,lisaStyle,lisaMethods,lisaBins,lisaBinsByMethod,lisaComparisons as alternatives} from './view-state.cjs';
 import {LisaLayoutPreview} from './LisaLayoutPreview.jsx';
 import {captureLayout} from './lisa-layout.mjs';
 import {lisaOutline,getisInference,registerLisaMap,exportLisaMap,lisaTitle} from './lisa-image.mjs';
@@ -115,13 +115,19 @@ export const css=`
 .lisa-root .lm-pair-map .lm-body{align-items:stretch}
 .lisa-root .lm-pair-map .lm-body .lisa-legend{min-width:128px}
 .lisa-root .lm-pair-map .lm-body .lisa-legend button{font-size:11px}
-.lisa-root .lm-grid{display:flex;flex:1;min-width:0;flex-direction:column}
-.lisa-root .lm-grid .lisa-facets{min-height:0;grid-auto-rows:minmax(188px,1fr);padding:8px;gap:7px}
-.lisa-root .lm-grid .lisa-cell{background:#fff;overflow:hidden}
-.lisa-root .lm-grid .lisa-cell button{background:#f2f7f9;border-radius:0;color:#21455a;font-size:12px;overflow-wrap:anywhere}
-.lisa-root .lm-grid .lisa-cell button:hover{background:#d9efed}
-.lisa-root .lm-grid .lisa-cell button strong{margin-left:6px;color:#ac460e}
-.lisa-root .lm-axes{padding:4px 8px 8px;text-align:center;font-size:12px;overflow-wrap:anywhere}
+.lisa-root .lm-grid{display:flex;flex:1;min-width:0;overflow:auto;font-size:12px}
+.lisa-root .lm-matrix{flex:1;display:grid;grid-template:1fr auto/auto 1fr;padding:6px}
+.lisa-root .lm-grid .lisa-facets{grid-area:1/2;min-height:0;padding:0;gap:0}
+.lisa-root .lm-grid .lisa-cell{border:0;border-radius:0;overflow:hidden;position:relative;padding:3px}
+.lisa-root .lm-grid .lisa-cell button{position:absolute;top:3px;right:3px;background:transparent;color:inherit;font-size:11px;opacity:.72;border-radius:3px}
+.lisa-root .lm-grid .lisa-cell button:hover,.lisa-root .lm-grid .lisa-cell button:focus-visible{opacity:1;background:#d9efed;color:#144b53}
+.lisa-root .lm-grid .lisa-cell button strong{color:#ac460e}
+.lisa-root :is(.lm-x,.lm-y){position:relative;text-align:center;font-variant-numeric:tabular-nums}
+.lisa-root .lm-x{grid-area:2/2;padding:24px 0 3px}
+.lisa-root .lm-y{grid-area:1/1;writing-mode:vertical-rl;padding-left:25px}
+.lisa-root :is(.lm-x,.lm-y) span{position:absolute;white-space:nowrap}
+.lisa-root .lm-x span{top:2px;transform:translateX(-50%)}
+.lisa-root .lm-y span{left:1px;transform:translateY(50%)}
 .lisa-root .lm-menu{position:absolute;z-index:10;top:38px;right:7px;padding:6px;display:grid;gap:3px;border:1px solid #b9cad3;border-radius:8px;box-shadow:0 6px 24px #17385729;background:white;max-height:calc(100% - 44px);overflow:auto}
 .lisa-root .lm-menu button{text-align:left;font-size:12px}
 .lisa-root .lm-menu button[aria-pressed=true]:before{content:"✓ "}
@@ -177,25 +183,34 @@ function ClusterGrid({split,...props}){
   const id=React.useId();
   const backdrop=useMemo(()=>props.geo.paths.join(' '),[props.geo]);
   const active=new Set(props.selected);
+  const t=usePlotText();
+  const [x,y]=split.axes;
+  const digits=split.recipe.axisDigits??3;
+  const ticks=(a,n,reverse)=>a?.breaks.map((value,i)=>
+    <span key={i} data-axis-break={value} title={String(value)} style={reverse?
+      {bottom:(100*(i+1)/n)+'%'}:{left:(100*(i+1)/n)+'%'}}>{value.toFixed(digits)}</span>);
+  const label=a=>a&&a.method!=='none'&&<>{t(lisaMethods[a.method])} · <b>{a.field}</b></>;
   return <div className="lm-grid">
     <svg aria-hidden="true" style={{position:'absolute',width:0,height:0,minHeight:0}}>
       <defs><path id={id} d={backdrop}/></defs>
     </svg>
-    <div className="lisa-facets" style={{gridTemplateColumns:'repeat('+split.cols+',minmax(195px,1fr))'}}>
-      {split.groups.map(({label,slots},i)=>{
-        const n=slots.filter(slot=>active.has(slot)).length;
-        return <div className="lisa-cell" key={i}>
-          <button data-lisa-bin={i} data-selected={n} title={'Select group · '+label}
-            onClick={e=>props.onSelect(slots,mode(e))}>
-            {label} ({slots.length}){n>0&&<strong>{n} selected</strong>}
-          </button>
-          <GeoMap {...props} type="cluster" slots={slots} contextId={id} outlines/>
-        </div>;
-      })}
+    <div className="lm-matrix" style={{minWidth:split.cols*145+(y?80:0),minHeight:split.rows*130+54}}>
+      {y&&<div className="lm-y">{label(y)}{ticks(y,split.rows,true)}</div>}
+      <div className="lisa-facets" style={{gridTemplateColumns:'repeat('+split.cols+',minmax(0,1fr))',
+        gridTemplateRows:'repeat('+split.rows+',minmax(0,1fr))'}}>
+        {split.groups.map(({label,slots},i)=>{
+          const n=slots.filter(slot=>active.has(slot)).length;
+          return <div className="lisa-cell" key={i}>
+            <button data-lisa-bin={i} data-selected={n} title={label+' ('+slots.length+')'}
+              onClick={e=>props.onSelect(slots,mode(e))}>
+              {n>0?<strong>{n} / {slots.length}</strong>:slots.length}
+            </button>
+            <GeoMap {...props} type="cluster" slots={slots} contextId={id} outlines/>
+          </div>;
+        })}
+      </div>
+      <div className="lm-x">{ticks(x,split.cols,false)}{label(x)}</div>
     </div>
-    <div className="lm-axes">{split.axes.map(({field,method,breaks},i)=>
-      <div key={i}>{i?'Y':'X'} · {lisaMethods[method]} · <b>{field}</b>
-        {breaks.length>0&&' · '+breaks.map(v=>Number(v.toPrecision(5))).join(' / ')}</div>)}</div>
   </div>;
 }
 
@@ -375,7 +390,7 @@ export function ConditionalVariables({columns,field,recipe,apply,close,allowInli
         onChange={e=>detach(e.target.checked)}/>{t('Open in a new window')}</label>}
       <button className="lisa-main" disabled={!x.field} id="lisa26-split" onClick={()=>apply({
         horizontalField:x.field,hm:x.method,hk:x.k,...(y.field?{verticalField:y.field,vm:y.method,vk:y.k}:{}),
-        ...(separate?{conditionalWindow:true}:{})
+        ...(recipe?.axisDigits!=null?{axisDigits:recipe.axisDigits}:{}),...(separate?{conditionalWindow:true}:{})
       })}>{t('OK')}</button>
       <button id="lisa26-done" onClick={close}>{t('Cancel')}</button>
     </div>
@@ -391,9 +406,9 @@ function Axis({axis,value,update,columns}){
       {columns.map(name=><option key={name}>{name}</option>)}
     </select></label>
     {value.field&&<>
-      <label>{t('Bin Breaks')} <select id={'lisa26-'+axis+'-k'} value={value.k} onChange={e=>set({k:Number(e.target.value)})}>
-        {[2,3,4,5,6].map(n=><option key={n}>{n}</option>)}
-      </select></label>
+      {lisaBinsByMethod(value.method)&&<label>{t('Bin Breaks')} <select id={'lisa26-'+axis+'-k'} value={value.k} onChange={e=>set({k:Number(e.target.value)})}>
+        {lisaBins.map(n=><option key={n}>{n}</option>)}
+      </select></label>}
       <select id={'lisa26-'+axis+'-method'} aria-label={axis+' classification'} value={value.method} onChange={e=>set({method:e.target.value})}>
         {Object.entries(lisaMethods).map(([id,label])=><option key={id} value={id}>{t(label)}</option>)}
       </select>

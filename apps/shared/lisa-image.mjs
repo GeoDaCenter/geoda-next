@@ -110,8 +110,8 @@ function draw(panel,type){
   const palette=new Map(legend.map(row=>[row.i,row.color]));
   const canvas=document.createElement('canvas');
   const {split}=panel;
-  const width=split?Math.max(800,210+split.cols*260):800;
-  const height=split?Math.max(450,128+split.rows*192):450;
+  const width=split?Math.min(4096,Math.max(800,210+split.cols*260)):800;
+  const height=split?Math.min(4096,Math.max(450,128+split.rows*192)):450;
   canvas.width=width*2;canvas.height=height*2;
   const ctx=canvas.getContext('2d');
   ctx.scale(2,2);
@@ -160,7 +160,7 @@ function draw(panel,type){
       ctx.restore();
     });
     split.axes.forEach(({method,field,breaks},i)=>{
-      const label=[i?'Y':'X',lisaMethods[method],field,...breaks.map(v=>Number(v.toPrecision(5)))];
+      const label=[i?'Y':'X',lisaMethods[method],field,...breaks.map(v=>v.toFixed(split.recipe.axisDigits??3))];
       ctx.fillText(label.join(' · '),width/2+96,height-63+i*20,width-215);
     });
   }else{

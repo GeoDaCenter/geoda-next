@@ -185,7 +185,7 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
   });
   function infer(peer,version,action){
     const source=views.get(peer?.sourceId);
-    if(!peer?.ready||peer.role!=='significance'||peer.output?.renderer!=='lisa'||!peer.output.colors||
+    if(!peer?.ready||!(peer.role==='significance'||peer.role==='conditionalLisa'&&action?.conditional?.conditionalWindow===true)||peer.output?.renderer!=='lisa'||!peer.output.colors||
       (peer.version??0)!==version||!source||source.epoch!==state()?.epoch||source.busy||source.active)return false;
     return require('./renderer-query.cjs')(source.win,'lisa-parent',action,120000);
   }

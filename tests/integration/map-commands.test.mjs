@@ -248,16 +248,17 @@ test('paired Local Moran distinguishes omitted rows from neither and builds a si
 
 test('conditional Local Moran retains both axes through project edits and clears both together',()=>{
   const view=buildView({kind:'lisa26',fields:['a'],horizontalField:'b',verticalField:'c',
-    hm:'geojenks',hk:2,vm:'geoequal',vk:4},null,workspace);
+    hm:'geojenks',hk:10,vm:'geoequal',vk:4,conditionalWindow:true,axisDigits:2},null,workspace);
   const [saved]=checkedViews(JSON.parse(JSON.stringify([view])));
   assert.deepEqual(viewFields(saved),['a','b','c']);
   const [renamed]=editViews([saved],{variable:{action:'set',field:'c',name:'d',format:{kind:'number'}}});
   assert.equal(renamed.options.verticalField,'d');
+  assert.deepEqual([renamed.options.conditionalWindow,renamed.options.axisDigits,renamed.options.hk],[true,2,10]);
   assert.throws(()=>editViews([saved],{variable:{action:'drop',field:'b'}}),/linked windows/);
   const single=buildView({horizontalField:''},saved,workspace);
   assert.deepEqual(single,buildView({kind:'lisa26',fields:['a']},null,workspace));
   for(const patch of [{verticalField:'b'},{hm:'geojenks'},{horizontalField:'missing'},
-    {horizontalField:'b',hm:'inline'},{horizontalField:'b',hk:7},{horizontalField:'b',hk:1}])
+    {horizontalField:'b',hm:'inline'},{horizontalField:'b',hk:11},{horizontalField:'b',hk:1}])
     assert.throws(()=>buildView(patch,single,workspace));
 });
 

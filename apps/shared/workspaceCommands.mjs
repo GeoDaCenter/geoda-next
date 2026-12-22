@@ -52,7 +52,7 @@ const kinds=['regression',...pairKinds,...moranKinds,...methods,'neighborMatch',
 const distributionStyle=['axisFixed','displayFixed','sync','fixed','showStats','status','showAxes','displayDigits','axisDigits','background','markColor'];
 const plotStyle=['point','shape','status'];
 const classStyle=[...plotStyle,'colorField','theme','k','colorCuts'];
-const localArgs=[...Object.keys(lisaDefaults),'compareKind','compareField','compareSecond','compareMap','medianAxes','compareStandard','conditionalWindow','horizontalField','verticalField','hm','hk','vm','vk','neighborCount','metric','epsg'];
+const localArgs=[...Object.keys(lisaDefaults),'compareKind','compareField','compareSecond','compareMap','medianAxes','compareStandard','conditionalWindow','axisDigits','horizontalField','verticalField','hm','hk','vm','vk','neighborCount','metric','epsg'];
 const perKind={...pairArgs,
   regression:['estimator','weights','whiteTest','predictions','coefficientMatrix'],
   ...Object.fromEntries(moranKinds.map(k=>[k,moranArgs])),
@@ -518,7 +518,7 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
       if(patch.compareKind==='none')delete o.compareMap;
     }
     if(patch.horizontalField===''){
-      delete o.conditionalWindow;delete o.hm;delete o.hk;delete o.verticalField;delete o.vm;delete o.vk;
+      delete o.conditionalWindow;delete o.axisDigits;delete o.hm;delete o.hk;delete o.verticalField;delete o.vm;delete o.vk;
     }
     if(patch.verticalField===''){delete o.vm;delete o.vk}
     Object.assign(o,patch);
@@ -716,7 +716,7 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
 export function describeWindow(item,epoch){
   if(item.kind==='mapOutput')return {id:epoch+'/'+item.id,kind:item.kind,version:item.version??0,
     sourceId:item.sourceId==null?null:epoch+'/'+item.sourceId,role:item.role,title:item.output.title,
-    ...(item.role==='conditionalLisa'?{summary:{axes:item.output.split.axes,rows:item.output.split.rows,cols:item.output.split.cols}}:{}),
+    ...(item.role==='conditionalLisa'?{summary:{recipe:item.output.split.recipe,axes:item.output.split.axes,rows:item.output.split.rows,cols:item.output.split.cols}}:{}),
     ...(item.role==='significance'&&item.output.renderer==='lisa'&&item.output.colors?{summary:{
       cuts:item.output.view.cuts,cutoff:item.output.view.cutoff,correction:item.output.correction,
       inference:item.output.result.inference,permutations:item.output.result.permutations,
@@ -1276,9 +1276,16 @@ export async function workspaceCommand(name,args,host){
   }
   const list=windows();
   const prior=list.find(v=>v.id===args.id);
-  if(name==='geoda_view_update'&&prior?.role==='significance'&&prior.kind==='mapOutput'){
-    const {epoch:unused,id,...action}=args;
-    if(!prior.ready||!prior.summary||!inferenceAction(action))throw Error('Choose threshold with optional correction or permutations with optional seed and ranges.');
+  if(name==='geoda_view_update'&&['conditionalLisa','significance'].includes(prior?.role)&&prior.kind==='mapOutput'){
+    const {epoch:unused,id,...changes}=args;
+    if(!prior.ready||!prior.summary)throw Error('Choose a ready LISA map.');
+    let action=changes;
+    if(prior.role==='conditionalLisa'){
+      const {recipe}=prior.summary;
+      const allowed=recipe.verticalField?['hm','hk','vm','vk','axisDigits']:['hm','hk','axisDigits'];
+      if(!Object.keys(changes).length||Object.keys(changes).some(k=>!allowed.includes(k)))throw Error('Choose a visible axis and its break settings.');
+      action={conditional:{...recipe,...changes}};
+    }else if(!inferenceAction(action))throw Error('Choose threshold with optional correction or permutations with optional seed and ranges.');
     const updated=await host.infer(id,prior.version,action);
     current();
     if(!updated)throw Error('Check the source analysis window and try again.');

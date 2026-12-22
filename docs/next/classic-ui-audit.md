@@ -31,7 +31,7 @@
 |19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 17 种聚类、匹配与验证独立地图已复核|各项差异见 19.1–19.19 及后续复核|
 |20|Moran Scatter Plot|实开四类，分组回归框选、右键和逐列保存|双端三图联动、先选后开、置换比较、复制和保存 PNG、工具读写通过|见 20.1–4，其他扩展如跨期比较独立复核|
 |21|Spatial Correlogram / Distance Scatter Plot|实开参数、右键、统计、LOWESS 重置、抽样、LOESS 及保存|两端对齐 10 色循环、坐标标尺与平滑曲线，CSV 和图像导出通过|见 21.1–4，转入局部图窗口|
-|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–14，下一项 Time|
+|22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，显著性图联动与导航见 22.1.1–15，下一项 Time|
 |23|Time|旧版打开 Oaxaca 四组工程，实跑播放器和编辑器|双端播放、滞后轴、三期四组导入、增删时期、时空表预览和重开通过|见 23.1–23.2，空占位和数据库导出未支持，下一项 Averages Chart|
 |24|Averages Chart|操作，All / Selected vs Unselected、时期、右键、双重差分独立报告和保存确认|两端核对面板、反选、推断指标和重开|见 24.1，下一项 Regression|
 |25|Regression|操作，OLS、Spatial Lag、Spatial Error、保存到表格、报告右键|两端核对回归系数、协方差、570 行预测误差与项目重开|见 25.1，回到第 1 项复核数据入口|
@@ -1000,6 +1000,11 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 旧版 Oaxaca，组变量 p_PHA (2010)，999 置换。在显著性图右键 Show As Conditional Map，Conditional LISA Map Variables 有水平与垂直双列表、空选项、OK 和 Cancel。选 p_PIND10，保留纵轴空，弹出独立聚类图，关闭后源图与显著性图仍在。对照[教材 §16.6 图 16.15](https://lanselin.github.io/introbook_vol1/pics/pics15/15_15_condcluster_hor.png)。
 - Desktop 中文和 Web 英文从显著性图右键验证取消、重开、确认、关闭和源图 570 行不变。新子窗使用同一批 Rust 局部检验结果，默认分位点 7.448166299500005 / 63.41219545，各 190 行。MCP / WebMCP 的 geoda_view_open 与 update 识别 conditionalWindow，沿用 horizontalField、hm、hk 等字段。geoda_lisa_map 用子窗 ID 和 cell 取行，显著性单图旁两组自然断点为 47.18112755，340 / 230。旧配方保留内嵌模式。见 tests/integration/visit301.cjs 和 runs/phase301/conditional.png。
 - 本项只验数值变量和横轴，时间组与字符串列表、仅纵轴、右键分组、精度和项目文件往返分别复核。
+
+### 22.1.15　Conditional LISA 分组和显示精度 · 阶段 302
+
+- 旧版条件地图右键 Vertical Bins Breaks 在空纵轴禁用。Horizontal Bins Breaks → Natural Breaks → 2，随后 View → Set Display Precision 从 3 降到 2。按教材 §16.6 图 16.15 去除单元格边框和冗长区间，保留左侧总图例、灰色背景要素和组间刻度。右上角人数可点选整组。
+- Desktop 中文、Web 英文实测右键、两组重分、选择 230 行，刻度由 47.181 变为 47.18，底层断点仍为 47.18112755。用子窗 ID 调 geoda_view_update 原位切换百分位、两种箱线、标准差、无主题和 10 等距组，拒绝无效纵轴、阈值、11 组及未知方法。共享 Rust 分类，限 121 格，避免高基数交叉表冻结窗口。两项 conditional Local Moran 单测通过，含编辑项目中的字段改名、精度、10 组和缺失值。见 tests/integration/visit302.cjs 和 runs/phase302/bins.png。自定义断点和唯一值继续核验。
 
 ## 复核依据
 

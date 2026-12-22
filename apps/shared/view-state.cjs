@@ -220,7 +220,10 @@ function multiOptions(kind,fields,o){
 // GeoDa I, Fig. 16.2. The first entry in each legend is not significant.
 // Significance colors are ordered from the first displayed band to the last.
 const lisaComparisons={lisa26:'Local Moran',diffLocal:'Differential Local Moran',ebLocal:'EB Local Moran',medianLocal:'Median Local Moran',gearyLocal:'Local Geary',getis:'Local G',getisStar:'Local G*'};
-const lisaMethods={geoquantile:'Quantile',geoequal:'Equal Intervals',geojenks:'Natural Breaks'};
+const lisaMethods={none:'Themeless',geoquantile:'Quantile',percentile:'Percentile',box15:'Box Map (Hinge = 1.5)',
+  box30:'Box Map (Hinge = 3.0)',stddev:'Standard Deviation',unique:'Unique Values',geojenks:'Natural Breaks',geoequal:'Equal Intervals'};
+const lisaBins=[2,3,4,5,6,7,8,9,10];
+const lisaBinsByMethod=method=>['geoquantile','geojenks','geoequal'].includes(method);
 const lisaDefaults={
   weights:'',seed:123456789,ranges:6,permutations:999,threshold:.05,correction:'alpha',
   cluster:true,significance:true,scatter:false,shape:'rectangle',status:true,
@@ -365,8 +368,13 @@ function lisaOptions(input,kind,field){
     }
     if(field==='verticalField'&&!o.horizontalField)return null;
     const method=input[m]===undefined?'geoquantile':input[m],bins=input[k]===undefined?3:input[k];
-    if(typeof method!=='string'||!Object.hasOwn(lisaMethods,method)||!Number.isInteger(bins)||bins<2||bins>6)return null;
-    Object.assign(o,{[field]:name,[m]:method,[k]:bins});
+    if(typeof method!=='string'||!Object.hasOwn(lisaMethods,method)||!Number.isInteger(bins)||!lisaBins.includes(bins))return null;
+    o[field]=name;o[m]=method;
+    o[k]=lisaBinsByMethod(method)?bins:['none','unique'].includes(method)?2:6;
+  }
+  if('axisDigits' in input){
+    if(!o.horizontalField||!Number.isInteger(input.axisDigits)||input.axisDigits<0||input.axisDigits>9)return null;
+    o.axisDigits=input.axisDigits;
   }
   if('conditionalWindow' in input){
     if(typeof input.conditionalWindow!=='boolean'||!o.horizontalField||joinKinds.includes(kind))return null;
@@ -669,4 +677,4 @@ function fitWindow(rect,area,minWidth,minHeight){
   const y=Math.max(0,Math.min(area.height-height,Math.round(rect.y)));
   return {x,y,width,height};
 }
-module.exports={conditionalAxes,canRestoreFields,resultViews,matchDisplay,quantileKinds,quantileOptions,joinKinds,localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};
+module.exports={conditionalAxes,canRestoreFields,resultViews,matchDisplay,quantileKinds,quantileOptions,joinKinds,localMoranKinds,matchPanels,matchOperators,lisaStyle,matchDefaults,matchPlan,localMaps,lisaDefaults,lisaMethods,lisaBins,lisaBinsByMethod,lisaComparisons,fitComparisonRow,studyWidth,multiKinds,onlineThemes,baseSources,fitWindow,conditionalFields,conditionalNames,styles,viewFields,autoRestore,viewState,checkedViews,editViews,affectedViews};

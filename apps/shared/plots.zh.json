@@ -1,4 +1,7 @@
 {
+  "Box Map (Hinge = 1.5)": "箱线地图（铰链值 1.5）",
+  "Box Map (Hinge = 3.0)": "箱线地图（铰链值 3.0）",
+  "Use fewer conditional categories.": "请减少条件分组数量。",
   "Conditional LISA Map Variables": "条件局部空间关联地图变量",
   "Open in a new window": "在新窗口中打开",
   "Bin Breaks": "分组断点",

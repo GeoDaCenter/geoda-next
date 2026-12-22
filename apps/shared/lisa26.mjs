@@ -98,6 +98,7 @@ export function outputs(result,view){
 export function facets(x,y){
   if(y&&y.classes.length!==x.classes.length)throw Error('Mismatched conditional columns.');
   const cols=x.theme.legend.length,rows=y?.theme.legend.length||1;
+  if(cols*rows>121)throw Error('Use fewer conditional categories.');
   const groups=Array.from({length:cols*rows},(_,i)=>{
     const col=i%cols,row=rows-1-Math.floor(i/cols);
     return {label:[x.theme.legend[col].label,y?.theme.legend[row].label].filter(Boolean).join(' · '),slots:[]};
@@ -121,8 +122,12 @@ export function facets(x,y){
 export async function lisaPartition(options,query){
   if(!options?.horizontalField)return null;
   const {horizontalField,hm,hk,verticalField,vm,vk}=options;
-  const recipe={horizontalField,hm,hk,...(options.conditionalWindow?{conditionalWindow:true}:{}),...(verticalField?{verticalField,vm,vk}:{})};
-  const preview=(field,method,k)=>query({model:'category_preview',options:{field,method,k}});
+  const recipe={horizontalField,hm,hk,...(options.axisDigits!=null?{axisDigits:options.axisDigits}:{}),...(options.conditionalWindow?{conditionalWindow:true}:{}),...(verticalField?{verticalField,vm,vk}:{})};
+  const preview=async(field,method,k)=>{
+    if(method!=='none')return query({model:'category_preview',options:{field,method,k}});
+    const {keys}=await query({model:'category_preview',options:{field,method:'geoquantile',k:2}});
+    return {classes:keys.map(()=>0),theme:{field,method,breaks:[],legend:[{label:field}]}};
+  };
   const x=await preview(horizontalField,hm,hk);
   const y=verticalField?await preview(verticalField,vm,vk):null;
   const axes=[x,y].filter(Boolean).map(({theme:{field,method,breaks}})=>({field,method,breaks}));

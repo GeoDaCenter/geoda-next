@@ -174,7 +174,7 @@ export function Studies({ snapshot,automation,restored=[],state, query, send, di
   }
   function infer(peer,version,action){
     const source=views.find(v=>v.id===peer.sourceId);
-    return peer.ready&&peer.role==='significance'&&peer.output.renderer==='lisa'&&!!peer.output.colors&&
+    return peer.ready&&(peer.role==='significance'||peer.role==='conditionalLisa'&&action?.conditional?.conditionalWindow===true)&&peer.output.renderer==='lisa'&&!!peer.output.colors&&
       (peer.version??0)===version&&(source?.onInference?.(action)??false);
   }
   React.useLayoutEffect(()=>{

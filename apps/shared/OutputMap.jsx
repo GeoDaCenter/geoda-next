@@ -14,6 +14,7 @@ import {usePlotText} from './locale.jsx';
 import {ConditionalVariables,LisaSaveFields,Scatter,Panel,PairMap,css as lisaCss} from './Lisa26.jsx';
 import {registerLisaMap,exportLisaMap,lisaTitle} from './lisa-image.mjs';
 import {MapHost} from './MapWindow.jsx';
+import {BreakOptions,Precision} from './LisaBreaks.jsx';
 import {levels} from './lisa26.mjs';
 import {LisaMenu,menuStyle,useLisaMenu,ShapeOptions} from './LisaOptions.jsx';
 
@@ -152,6 +153,9 @@ export function OutputMap({model:m,owner,epoch,run,selected,onSelect,onPreview,o
     }catch(e){warn(e.message)}
     finally{wait(false)}
   }
+  const bins=m.split?.recipe.conditionalWindow;
+  const apply=conditional=>{close();infer({conditional})};
+  const breaks=bins&&<BreakOptions {...{menu,setMenu,apply}} recipe={m.split.recipe}/>;
   function submitRandomization(e){
     e.preventDefault();
     const form=new FormData(e.currentTarget);
@@ -171,7 +175,10 @@ export function OutputMap({model:m,owner,epoch,run,selected,onSelect,onPreview,o
     <style>{style+lisaCss+menuStyle}</style>
     <header className="lisa-bar"><h3 title={title}>{title}</h3>{trigger}</header>
     <LisaMenu anchor={menu} close={dismiss}>
-      {linked&&menu?.page==='random'?<>
+      {bins&&menu?.page==='bins'?breaks:bins&&menu?.page==='view'?<>
+        {back('View')}
+        <button data-display-precision="" onClick={()=>show({page:'precision',model:m})}>{t('Set Display Precision')}</button>
+      </>:linked&&menu?.page==='random'?<>
         {back('Randomization')}
         {[99,199,499,999].map(n=><button key={n} data-repeat={n} aria-pressed={m.result.permutations===n}
           onClick={()=>infer({permutations:n})}>{n}</button>)}
@@ -206,6 +213,7 @@ export function OutputMap({model:m,owner,epoch,run,selected,onSelect,onPreview,o
         {back('Selection Shape')}
         <ShapeOptions {...{shape,setShape}}/>
       </>:<>
+        {bins&&<BreakOptions menu={menu??{}} {...{setMenu,apply}} recipe={m.split.recipe}/>}
         {linked&&<>{submenu('Randomization','random')}{submenu('Significance Filter','filter')}<hr/></>}
         {linked&&m.saveInfo&&<button data-save-linked="" onClick={()=>show({page:'save',model:m})}>{t('Save Results…')}</button>}
         {display&&m.graphSpec&&!m.split&&submenu('Connectivity','connectivity')}
@@ -222,6 +230,7 @@ export function OutputMap({model:m,owner,epoch,run,selected,onSelect,onPreview,o
         </>}
       </>}
     </LisaMenu>
+    {opened==='precision'&&<Precision {...{apply,close}} recipe={m.split.recipe}/>}
     {opened==='conditional'&&<ConditionalVariables columns={m.variables} field={m.result.fields[0]}
       close={close} apply={conditional=>{close();infer({conditional})}}/>}
     {opened==='save'&&<SaveLinked model={m} host={host} close={close}/>}
