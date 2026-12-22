@@ -39,7 +39,7 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
         facet: v.facet,
         savedView:v.savedView,movieRevision:v.movieRevision,allowTiles:v.allowTiles,version:v.version??0,
         lisaResult:v.confirmed!==(v.version??0)?v.lisaRun?.result:undefined,
-        ...(['weights22','categories','HISTOGRAM','timeEditor','timePlayer','pcp','bubble','conditional','mapView','compare','cartogram'].includes(v.kind)?{theme:s.theme}:
+        ...(v.role==='conditionalLisa'||lisaKinds.includes(v.kind)||['weights22','categories','HISTOGRAM','timeEditor','timePlayer','pcp','bubble','conditional','mapView','compare','cartogram'].includes(v.kind)?{theme:s.theme}:
           s.theme.time?{theme:{time:s.theme.time}}:{}),
         ...(v.kind==='HISTOGRAM'?{legendCounts:s.legendCounts}:{}),
         probe: require('../shared/visit.cjs').nativeVisit(process.env)>=20 || process.env.GEODA_M5 === '1',
@@ -295,7 +295,7 @@ module.exports = function studies({ layerTool, openProject, send, sample, toolba
           spec.edit?.action==='create'&&['distance','advanced'].includes(spec.edit.kind)&&spec.edit.params?.embedding) &&
         !(['neighborMatch','mds','tsne'].includes(v.kind) && spec?.model==='weights_edit' && spec.edit?.action==='create' && spec.edit?.kind==='gal') &&
         !((lisaKinds.includes(v.kind)||['mds','pca'].includes(v.kind)) && spec?.model==='category_preview') &&
-        !(['cartogram','mapView','HISTOGRAM'].includes(v.kind) && (spec?.model==='category_preview'||(spec?.model==='category_edit'&&spec.edit?.action==='store'))) &&
+        !((v.role==='conditionalLisa'||['cartogram','mapView','HISTOGRAM'].includes(v.kind)) && (spec?.model==='category_preview'||(spec?.model==='category_edit'&&spec.edit?.action==='store'))) &&
         !(category && ['category_preview','category_edit','category_sources'].includes(spec?.model)) &&
         !['pairs','weights22','ols', 'lag', 'error', 'slx', 'tsls', 'gm_lag', ...Object.keys(require('../shared/gmm.json')), ...Object.keys(require('../shared/advanced-regression.json')), 'kmeans', 'kmedians', 'ward', 'lowess', 'averages', 'scatter', 'matrix', 'data', 'distribution', 'multivariate', 'geometry', 'statmap', 'spatial_tool', 'cluster_tool'].includes(spec?.model))
     )

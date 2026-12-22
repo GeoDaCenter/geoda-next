@@ -1,3 +1,5 @@
+import {plotClass} from './plots32.mjs';
+
 // Freeze the reference independently of the live brush. A missing value
 // is untested, so it cannot count as a match-only observation.
 export function matchReference(data,settings){
@@ -119,17 +121,23 @@ export function facets(x,y){
 }
 
 // Always rebuild membership from the current dataset. Projects store only axis options.
-export async function lisaPartition(options,query){
+export async function lisaPartition(options,query,profiles=[]){
   if(!options?.horizontalField&&!options?.verticalField)return null;
   const {horizontalField,hm,hk,verticalField,vm,vk}=options;
   const recipe={...(horizontalField?{horizontalField,hm,hk}:{}),...(options.axisDigits!=null?{axisDigits:options.axisDigits}:{}),...(options.conditionalWindow?{conditionalWindow:true}:{}),...(verticalField?{verticalField,vm,vk}:{})};
-  const preview=async(field,method,k)=>{
-    if(method!=='none')return query({model:'category_preview',options:{field,method,k}});
+  const preview=async(field,method,k,axis)=>{
+    if(method!=='none'){
+      const profile=profiles.find(p=>'custom:'+p.title===method);
+      if(!profile&&method?.startsWith('custom:'))throw Error('Unknown custom classification');
+      const options=plotClass(field,method,k,profile);
+      if(profile)recipe[axis+'k']=options.k;
+      return query({model:'category_preview',options});
+    }
     const {keys}=await query({model:'category_preview',options:{field,method:'geoquantile',k:2}});
     return {classes:keys.map(()=>0),theme:{field,method,breaks:[],legend:[{label:field}]}};
   };
-  const y=verticalField?await preview(verticalField,vm,vk):null;
-  const x=horizontalField?await preview(horizontalField,hm,hk):
+  const y=verticalField?await preview(verticalField,vm,vk,'v'):null;
+  const x=horizontalField?await preview(horizontalField,hm,hk,'h'):
     {classes:y.classes.map(()=>0),theme:{breaks:[],legend:[{label:''}]}};
   const axes=[horizontalField&&x,y].filter(Boolean).map(({theme:{field,method,breaks,legend}})=>({
     field,method,breaks,...(method==='unique'?{labels:legend.map(item=>item.label)}:{}),
@@ -140,7 +148,8 @@ export async function lisaPartition(options,query){
       return lo==null?hi??cut:hi==null?lo:lo/2+hi/2;
     })}:{})
   }));
-  return {...facets(x,y),recipe,axes,title:axes.map(a=>a.field).join(' × ')};
+  const legends={h:x.theme.legend,v:y?.theme.legend};
+  return {...facets(x,y),recipe,axes,legends,title:axes.map(a=>a.field).join(' × ')};
 }
 
 export function cellSummary(split,view){

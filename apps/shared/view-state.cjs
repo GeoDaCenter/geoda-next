@@ -367,9 +367,9 @@ function lisaOptions(input,kind,field){
       continue;
     }
     const method=input[m]===undefined?'geoquantile':input[m],bins=input[k]===undefined?3:input[k];
-    if(typeof method!=='string'||!Object.hasOwn(lisaMethods,method)||!Number.isInteger(bins)||!lisaBins.includes(bins))return null;
+    if(typeof method!=='string'||!(Object.hasOwn(lisaMethods,method)||/^custom:.{1,128}$/.test(method))||!Number.isInteger(bins)||!lisaBins.includes(bins))return null;
     o[field]=name;o[m]=method;
-    o[k]=lisaBinsByMethod(method)?bins:['none','unique'].includes(method)?2:6;
+    o[k]=lisaBinsByMethod(method)||method.startsWith('custom:')?bins:['none','unique'].includes(method)?2:6;
   }
   if('axisDigits' in input){
     if(!(o.horizontalField||o.verticalField)||!Number.isInteger(input.axisDigits)||input.axisDigits<0||input.axisDigits>9)return null;

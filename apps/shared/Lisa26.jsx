@@ -192,7 +192,7 @@ function ClusterGrid({split,...props}){
     return <span key={i} data-axis-break={value} title={String(value)}
       style={reverse?{top:position}:{left:position}}>{a.labels?t(value):value.toFixed(digits)}</span>;
   });
-  const label=a=>a&&a.method!=='none'&&<>{t(lisaMethods[a.method])} · <b>{a.field}</b></>;
+  const label=a=>a&&a.method!=='none'&&<>{a.method.startsWith('custom:')?a.method.slice(7):t(lisaMethods[a.method])} · <b>{a.field}</b></>;
   return <div className="lm-grid">
     <svg aria-hidden="true" style={{position:'absolute',width:0,height:0,minHeight:0}}>
       <defs><path id={id} d={backdrop}/></defs>
@@ -413,6 +413,7 @@ function Axis({axis,value,update,columns}){
         {lisaBins.map(n=><option key={n}>{n}</option>)}
       </select></label>}
       <select id={'lisa26-'+axis+'-method'} aria-label={axis+' classification'} value={value.method} onChange={e=>set({method:e.target.value})}>
+        {value.method.startsWith('custom:')&&<option value={value.method}>{value.method.slice(7)}</option>}
         {Object.entries(lisaMethods).map(([id,label])=><option key={id} value={id}>{t(label)}</option>)}
       </select>
     </>}
@@ -434,7 +435,7 @@ export function LisaSaveFields({save,rename,rows}){
   </>;
 }
 
-export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,record,activeWeights,weightNames=[],selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
+export function Lisa26({kind,data,profiles,time,owner,epoch,view:restored,initialResult,record,activeWeights,weightNames=[],selected,onSelect,onPreview,onCancel,onClose,run,onStatistics}){
   const t=usePlotText();
   const geary=kind==='gearyLocal'||kind==='gearyMulti';
   const uni=kind==='lisa26',getis=kind==='getis'||kind==='getisStar',median=kind==='medianLocal';
@@ -638,7 +639,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       const value=config?.seed??(fixed?Number(seed):Date.now());
       if(!config&&!seed.trim()&&fixed)throw Error('Enter a random seed.');
       const recipe=config??pendingAxes.current;
-      const partition=split??await lisaPartition(recipe,run);
+      const partition=split??await lisaPartition(recipe,run,profiles);
       const useRows=getis&&popup==='What windows to open?'?draftStandard:standard;
       const bins=quantile?options.quantiles.map(q=>({...q,field:q.field.trim()})):[];
       const write=quantile&&!config&&!result&&writeIndicators;
@@ -723,7 +724,7 @@ export function Lisa26({kind,data,time,owner,epoch,view:restored,initialResult,r
       cluster:!join,significance:true});
     if(!(axes?.options.horizontalField||axes?.options.verticalField)||![axes.options.horizontalField,axes.options.verticalField].every(k=>!k||columns.includes(k)))return false;
     return execute(async()=>{
-      const partition=await lisaPartition(axes.options,run);
+      const partition=await lisaPartition(axes.options,run,profiles);
       setGroups(null);compare(null);
       inspectBox(null);inspectQuantiles(false);condition(partition);
       if(!partition.recipe.conditionalWindow)toggle({cluster:!join,significance:join,scatter:false});

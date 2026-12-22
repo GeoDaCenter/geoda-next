@@ -1173,7 +1173,9 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
             }
             if (spec.model==='category_edit') {
               const next=await core.command({op:'categories',epoch,edit:spec.edit});
-              apply(next);
+              // A linked editor can immediately ask its source to resolve the new profile by title.
+              if(spec.edit?.action==='store')flushSync(()=>apply(next));
+              else apply(next);
               return next.scene.theme;
             }
             if (spec.model==='save_shape'){

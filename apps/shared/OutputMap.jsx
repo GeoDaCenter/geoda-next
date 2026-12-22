@@ -14,7 +14,7 @@ import {usePlotText} from './locale.jsx';
 import {ConditionalVariables,LisaSaveFields,Scatter,Panel,PairMap,css as lisaCss} from './Lisa26.jsx';
 import {registerLisaMap,exportLisaMap,lisaTitle} from './lisa-image.mjs';
 import {MapHost} from './MapWindow.jsx';
-import {BreakOptions,Precision} from './LisaBreaks.jsx';
+import {AxisEditor,BreakOptions,Precision} from './LisaBreaks.jsx';
 import {levels} from './lisa26.mjs';
 import {LisaMenu,menuStyle,useLisaMenu,ShapeOptions} from './LisaOptions.jsx';
 
@@ -82,7 +82,7 @@ function SaveLinked({model,host,close}){
   </form>;
 }
 
-export function OutputMap({model:m,owner,epoch,run,selected,onSelect,onPreview,onCancel,mapReady}){
+export function OutputMap({model:m,state,owner,epoch,run,selected,onSelect,onPreview,onCancel,mapReady}){
   const t=usePlotText();
   const host=React.useContext(MapHost);
   const linked=m.renderer==='lisa'&&m.type==='significance'&&!m.paired&&!!m.colors&&!!host?.infer;
@@ -155,7 +155,8 @@ export function OutputMap({model:m,owner,epoch,run,selected,onSelect,onPreview,o
   }
   const bins=m.split?.recipe.conditionalWindow;
   const apply=conditional=>{close();infer({conditional})};
-  const breaks=bins&&<BreakOptions {...{menu,setMenu,apply}} recipe={m.split.recipe}/>;
+  const breaks=bins&&<BreakOptions {...{menu:menu??{},setMenu,apply}} recipe={m.split.recipe}
+    profiles={state.theme?.profiles} create={axis=>show({page:'editor',axis,model:m})}/>;
   function submitRandomization(e){
     e.preventDefault();
     const form=new FormData(e.currentTarget);
@@ -213,7 +214,7 @@ export function OutputMap({model:m,owner,epoch,run,selected,onSelect,onPreview,o
         {back('Selection Shape')}
         <ShapeOptions {...{shape,setShape}}/>
       </>:<>
-        {bins&&<BreakOptions menu={menu??{}} {...{setMenu,apply}} recipe={m.split.recipe}/>}
+        {breaks}
         {linked&&<>{submenu('Randomization','random')}{submenu('Significance Filter','filter')}<hr/></>}
         {linked&&m.saveInfo&&<button data-save-linked="" onClick={()=>show({page:'save',model:m})}>{t('Save Results…')}</button>}
         {display&&m.graphSpec&&!m.split&&submenu('Connectivity','connectivity')}
@@ -230,6 +231,8 @@ export function OutputMap({model:m,owner,epoch,run,selected,onSelect,onPreview,o
         </>}
       </>}
     </LisaMenu>
+    {opened==='editor'&&<AxisEditor axis={dialog.axis} split={m.split}
+      {...{state,owner,onSelect,run,apply,close}}/>}
     {opened==='precision'&&<Precision {...{apply,close}} recipe={m.split.recipe}/>}
     {opened==='conditional'&&<ConditionalVariables columns={m.variables} field={m.result.fields[0]}
       close={close} apply={conditional=>{close();infer({conditional})}}/>}
