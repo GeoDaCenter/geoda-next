@@ -42,6 +42,45 @@ pub(super) fn classify(
     Theme::classify(ds, (field, field), field, base, method, k, Vec::new())
 }
 
+pub(super) fn single_theme(
+    ds: &Dataset,
+    name: &str,
+    style: &str,
+    categories: Option<usize>,
+    options: &Value,
+) -> Result<Theme, String> {
+    if !options["naturalSeed"].is_null() {
+        let seed = options["naturalSeed"]
+            .as_u64()
+            .filter(|_| style == "geojenks")
+            .and_then(|v| u32::try_from(v).ok())
+            .ok_or("Choose Natural Breaks and a 32-bit seed")?;
+        let reference = match &options["reference"] {
+            Value::Null => name,
+            v => v.as_str().ok_or("Choose a reference field")?,
+        };
+        Theme::classify_with_seed(
+            ds,
+            (name, name),
+            name,
+            reference,
+            style,
+            categories.unwrap_or(5),
+            vec![],
+            Some(seed),
+        )
+    } else {
+        classify(
+            ds,
+            name,
+            style,
+            &options["reference"],
+            &options["profile"],
+            categories,
+        )
+    }
+}
+
 pub(super) fn single(ds: &Dataset, fields: &[String], options: &Value) -> Result<Value, String> {
     let [name] = fields else {
         return Err("Choose a map variable".into());
@@ -65,36 +104,7 @@ pub(super) fn single(ds: &Dataset, fields: &[String], options: &Value) -> Result
             "legend":[{"color":"#b5d5e7","count":n,"label":"All observations"}]}),
         );
     }
-    let theme = if !options["naturalSeed"].is_null() {
-        let seed = options["naturalSeed"]
-            .as_u64()
-            .filter(|_| style == "geojenks")
-            .and_then(|v| u32::try_from(v).ok())
-            .ok_or("Choose Natural Breaks and a 32-bit seed")?;
-        let reference = match &options["reference"] {
-            Value::Null => name,
-            v => v.as_str().ok_or("Choose a reference field")?,
-        };
-        Theme::classify_with_seed(
-            ds,
-            (name, name),
-            name,
-            reference,
-            style,
-            categories.unwrap_or(5),
-            vec![],
-            Some(seed),
-        )?
-    } else {
-        classify(
-            ds,
-            name,
-            style,
-            &options["reference"],
-            &options["profile"],
-            categories,
-        )?
-    };
+    let theme = single_theme(ds, name, style, categories, options)?;
     Ok(
         json!({"legend":theme.metadata()["legend"], "classes":theme.assignments(),"breaks":theme.breaks,
         "values":field(ds,name)?}),

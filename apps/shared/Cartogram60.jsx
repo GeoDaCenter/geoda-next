@@ -1,3 +1,4 @@
+import {palette} from './palette106.mjs';
 import {flushSync} from 'react-dom';
 import {useMapText,usePlotText} from './locale.jsx';
 import {copyPng,legendImage} from './Map33.jsx';
@@ -173,7 +174,9 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
   const initial=meta.fields[0];
   const [choosing,choose]=useState(!saved);
   const [spec,setSpec]=useState({size:saved?.fields[0]??initial,color:saved?.fields[1]??initial,
-    style:opts?.style??'box15',k:opts?.k??5});
+    style:opts?.style??'box15',k:opts?.k??5,
+    naturalBreaks:opts?.naturalBreaks??(opts?.style==='geojenks'?'exact':'classic')});
+  const naturalBreaks=spec.style==='geojenks'?spec.naturalBreaks:undefined;
   const [order,reorder]=useState(opts?.cartOrder??[]);
   const [data,setData]=useState(null),[outline,setOutline]=useState(null),[compare,pair]=useState(false);
   const [busy,setBusy]=useState('initial'),[goal,target]=useState(0),[ms,measure]=useState(1);
@@ -260,7 +263,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
     }
     if(!next.color)return;
     setSpec(next);fail('');
-    const reclassify=next.color!==spec.color||next.style!==spec.style||next.k!==spec.k;
+    const reclassify=next.color!==spec.color||next.style!==spec.style||next.k!==spec.k||next.naturalBreaks!==spec.naturalBreaks;
     if(reclassify){tint({});reorder([]);changeAppearance(prev=>({...prev,categoryOutlines:undefined}));}
     if(next.size!==spec.size||!data){setCamera([.5,.5,1]);setData(null);return run(next);}
     setBusy('color');
@@ -282,17 +285,18 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
     <option key={value} value={value} disabled={value==='unique'&&!meta.integer.length}>{t(name)}</option>)}
     {!!profiles.length&&<optgroup label={t('Custom Breaks')}>{profiles.map(p=>
       <option key={p.title} value={'custom:'+p.title}>{p.title}</option>)}</optgroup>}</>;
-  const key=JSON.stringify([spec.size,spec.color,spec.style,spec.k,data?.color.legend.length]);
+  const key=JSON.stringify([spec.size,spec.color,spec.style,spec.k,naturalBreaks,data?.color.legend.length]);
   const [settings,toggleSettings]=useState(opts?.showSettings??false);
   const compact=choosing||deferred||(!error&&!settings&&!!data);
   const thematic=useMemo(()=>{
     if(!data)return null;
     const quartiles=['','< 25%','25% – 50%','50% – 75%','> 75%'];
-    const legend=data.color.legend.map((l,i)=>spec.style.startsWith('box')&&quartiles[i]?
+    const ramp=naturalBreaks==='classic'&&data.color.breaks.length?palette('sequential',data.color.breaks.length+1):[];
+    const legend=data.color.legend.map((l,i)=>ramp[i]?{...l,color:ramp[i]}:spec.style.startsWith('box')&&quartiles[i]?
       {...l,label:quartiles[i]+'  '+l.label}:spec.style.startsWith('box')?
       {...l,label:l.label.replace(/^(Lower|Upper) outlier\b/,s=>t(s))}:l);
     return {...data.color,legend,cartogram:true,method:spec.style,unique:spec.style==='unique',coOrder:order.length===legend.length?order:undefined};
-  },[data,spec.style,order,t]);
+  },[data,spec.style,naturalBreaks,order,t]);
   const legend=thematic?.legend??[];
   const ids=order.length===legend.length?order:legend.map((_,i)=>i);
   const fill=legend.map((item,i)=>item.label==='No data'?item.color:colors[i]??item.color);
@@ -303,9 +307,10 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
       if(busy&&busy!=='initial')record?.(null,null);
       return;
     }
-    record?.([spec.size,spec.color],{shape,status:showStatus,style:spec.style,k:spec.k,cartIterations:data.iterations,
+    record?.([spec.size,spec.color],{shape,status:showStatus,style:spec.style,k:spec.k,naturalBreaks,cartIterations:data.iterations,
       legendWidth,legendPosition,appearance,cartCamera:camera,cartColors:fill,cartOrder:ids,showSettings:settings,linkedMap:compare},
-      {iterations:data.iterations,legend:ids.map(id=>({...legend[id],id,color:fill[id]})),
+      {iterations:data.iterations,breaks:data.color.breaks,naturalBreaks,
+        naturalSeed:naturalBreaks&&cartStyle(spec).naturalSeed,legend:ids.map(id=>({...legend[id],id,color:fill[id]})),
         outputs:n<=1000?{keys:meta.keys,values:data.color.codes,circles:data.locations.map(([x,y],i)=>({x,y,radius:data.radius[i]}))}:undefined});
   },[spec,data,busy,shape,showStatus,colors,order,settings,compare,camera,legendWidth,legendPosition,appearance]);
   function variables(next){
@@ -321,6 +326,11 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
       <Variables fields={meta.fields} integer={meta.integer}
         initial={choosing==='unique'?{...spec,style:'unique',color:''}:spec} apply={variables} cancel={()=>data?choose(false):onClose()}/>}
     </section></div>;
+  const solver=naturalBreaks&&<label>{t('Natural breaks algorithm')}
+    <select data-cart-solver="" value={naturalBreaks} onChange={e=>change({naturalBreaks:e.target.value})}>
+      <option value="classic">{t('Classic GeoDa')}</option>
+      <option value="exact">{t('Exact Jenks')}</option>
+    </select></label>;
   const hinge=spec.style==='box15'?'Hinge=1.5':spec.style==='box30'?'Hinge=3.0':styles[spec.style]??spec.style.slice(7);
   const title=t('Size')+': '+spec.size+' · '+(spec.style.startsWith('custom:')?hinge:t(hinge))+': '+spec.color;
   const visual={outlines:true,outline:'#657e8a',...appearance};
@@ -359,6 +369,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
         onChange={e=>change({k:Number(e.target.value)})}>
         {Array.from({length:9},(_,i)=><option key={i}>{i+2}</option>)}
       </select></label>}
+      {solver}
       <button data-create-custom="" onClick={()=>show('categories')}>{t('Create New Custom…')}</button></>,
     'Improve Cartogram':<Improve60 {...controls}/>,
     'Selection Shape':<ShapeOptions {...{shape,setShape}}/>,
@@ -399,6 +410,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
           onChange={e=>change({k:+e.target.value})}>
           {Array.from({length:9},(_,i)=><option key={i}>{i+2}</option>)}
         </select></label>}
+        {solver}
         <button type="button" id="cartogram-custom" disabled={!data} onClick={()=>show('categories')}>{t('Create New Custom…')}</button>
         <small>{t('Circle area follows GeoDa’s exponential transformation of standardized size. Reclassifying color keeps the layout.')}</small>
         <label><input type="checkbox" id="cartogram-pair" checked={compare} disabled={!data} onChange={toggle}/> {t('Show linked map')}</label>

@@ -20,12 +20,15 @@ function cartOptions(options){
     !cartOrder.every(i=>Number.isInteger(i)&&i>=0&&i<cartOrder.length)||
     !Array.isArray(cartColors)||cartColors.length>66||
     !cartColors.every(c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c)))return null;
-  return {style,k,shape,status,cartIterations,cartCamera:cartCamera.slice(),linkedMap,showSettings,cartOrder:cartOrder.slice(),cartColors:cartColors.slice()};
+  const {naturalBreaks}=options;
+  if(naturalBreaks!=null&&(style!=='geojenks'||!['classic','exact'].includes(naturalBreaks)))return null;
+  return {style,k,...(naturalBreaks?{naturalBreaks}:{}),shape,status,cartIterations,cartCamera:cartCamera.slice(),linkedMap,showSettings,cartOrder:cartOrder.slice(),cartColors:cartColors.slice()};
 }
 function automaticCartogram(n,iterations){
   return n>=2&&n<=1000&&iterations<=automaticLimit&&iterations*n*n<=500000000;
 }
-function cartStyle({style,k},profiles=[]){
+function cartStyle({style,k,naturalBreaks},profiles=[]){
+  if(style==='geojenks'&&naturalBreaks==='classic')return {style,k,naturalSeed:123456789};
   if(!style.startsWith('custom:'))return {style,k};
   const profile=profiles.find(p=>'custom:'+p.title===style);
   if(!profile)throw Error('Unknown custom classification. Choose a saved scheme or another map type.');

@@ -259,11 +259,7 @@ fn cart_color(ds: &Dataset, color: &str, options: &Value) -> Result<Value, Strin
         }
         _ => options["k"].as_u64().unwrap_or(5) as usize,
     };
-    let theme = if method.starts_with("custom:") {
-        compare34::classify(ds, color, method, &Value::Null, &options["profile"], None)?
-    } else {
-        Theme::new(ds, color, color, color, method, k)?
-    };
+    let theme = compare34::single_theme(ds, color, method, Some(k), options)?;
     Ok(
         json!({"classes":theme.assignments(),"legend":theme.metadata()["legend"],"breaks":theme.breaks,
         "values":field(ds,color)?,"codes":theme.category_values()}),
@@ -492,6 +488,19 @@ pub(crate) fn run(
 #[cfg(test)]
 mod tests60 {
     use super::*;
+
+    #[test]
+    fn cartogram_classic_und5() {
+        let ds = Dataset::from_geojson(include_bytes!("../../../../assets/demo/ChicagoCCA.geojson"))
+            .unwrap();
+        let options = json!({"style":"geojenks","k":5,"naturalSeed":123456789});
+        let color = cart_color(&ds, "UND5", &options).unwrap();
+        let counts: Vec<_> = color["legend"].as_array().unwrap().iter()
+            .map(|c| c["count"].as_u64().unwrap()).collect();
+        assert_eq!(counts, [17, 21, 17, 15, 7]);
+        assert_eq!(color["codes"].as_array().unwrap().len(), 77);
+        assert!(cart_color(&ds, "UND5", &json!({"style":"box15","naturalSeed":1})).is_err());
+    }
 
     #[test]
     fn animation_matches_classic_oaxaca_steps() {
