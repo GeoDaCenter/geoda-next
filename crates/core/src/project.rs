@@ -215,7 +215,7 @@ impl Data {
             DataEdit::Variable { variable } => {
                 let (theme, plot) =
                     self.table
-                        .edit_variable(variable, &self.theme, self.analysis.is_some())?;
+                        .edit_variable(variable, &self.theme, self.analysis.is_some(), &self.weights22)?;
                 self.replace_plot(plot);
                 self.theme = theme;
                 Ok(())

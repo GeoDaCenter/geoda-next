@@ -441,6 +441,15 @@ impl Data {
         }
         if spec["model"]=="workspace" {return self.workspace_rows(spec)}
         if spec["model"]=="map_image" {return Ok(self.image_snapshot())}
+        if spec["model"]=="weights22" && spec["options"]["action"]=="selectionCount" {
+            let store = &self.table.store;
+            if store.is_active() || spec["options"]["base"] != store.revision().to_string() {
+                return Err("Selection changed. Review the current counts and retry.".into());
+            }
+            let name = spec["options"]["name"].as_str().ok_or("No active weights")?;
+            let mask = self.weights22.save_mask(store.bits(), name)?;
+            return Ok(json!({"included":mask.iter().filter(|&&v|v!=0).count()}));
+        }
         if spec["model"]=="weights22" {return self.weights22.run(ds,&spec["options"])}
         let spec=Spec::parse(spec)?;
         if spec.weights.as_deref()==Some("active") {

@@ -72,15 +72,7 @@ impl Data {
                 if before == 0 {
                     return Err("Select observations first".into());
                 }
-                let entry = self.weights22.entry(weights.as_deref())?;
-                let mut expanded = bits.to_vec();
-                for (i, &bit) in bits.iter().enumerate() {
-                    if bit != 0 {
-                        for &j in &entry.matrix.neighbors[i] {
-                            expanded[j] = 1;
-                        }
-                    }
-                }
+                let expanded = self.weights22.with_neighbors(bits, weights.as_deref())?;
                 for (i, bit) in expanded.into_iter().enumerate() {
                     add(i, bit != 0);
                 }

@@ -66,7 +66,12 @@ function SelectionDialog({stats, client, close, initial, tableAction}) {
   const [writeNo,setWriteNo] = useState(true);
   const [confirmed,setConfirmed] = useState(false);
   const undo = stats.project?.undoAssignment;
-  const affected = (writeYes?selected:0)+(writeNo?rows-selected:0);
+  const active=stats.project?.activeWeights;
+  const [withNeighbors,setWithNeighbors]=useState(false);
+  const [preview,setPreview]=useState(null);
+  const neighborWeights=withNeighbors && active && selected ? active : undefined;
+  const included=neighborWeights ? preview?.included : selected;
+  const affected = included==null ? 0 : (writeYes?included:0)+(writeNo?rows-included:0);
   const [name, setName] = useState(stats.name + ' selected');
   const [yes, setYes] = useState('1');
   const [no, setNo] = useState('0');
@@ -164,17 +169,28 @@ function SelectionDialog({stats, client, close, initial, tableAction}) {
   useLayoutEffect(()=>{
     setConfirmed(false);
     setError('');
-  },[target,rev,yes,no,writeYes,writeNo,panel]);
+  },[target,rev,yes,no,writeYes,writeNo,panel,neighborWeights]);
+  useLayoutEffect(()=>setWithNeighbors(false),[active,panel]);
+  useLayoutEffect(()=>{
+    setPreview(null);
+    if(!neighborWeights||panel!=='indicator')return;
+    let current=true;
+    client.weights22({epoch,options:{action:'selectionCount',name:neighborWeights,base:String(rev)}})
+      .then(result=>{if(current)setPreview(result)})
+      .catch(e=>{if(current)setError(e.message)});
+    return ()=>{current=false};
+  },[epoch,rev,neighborWeights,panel]);
   function save() {
     if (!ready) return;
     run(async () => {
       if(panel!=='subset'){
+        if(included==null)return;
         if(!adding&&(!confirmed||!affected||!target))throw Error('Review the target and confirm the update.');
         if(adding){
           const error=validateVariable(field,fields);
           if(error)throw Error(error);
         }
-        const variable=selectionEdit({revision:String(rev),field:adding?field:target,
+        const variable=selectionEdit({revision:String(rev),neighborWeights,field:adding?field:target,
           selected:writeYes?yes:undefined,unselected:writeNo?no:undefined,
           ...adding?{kind,before,digits:kind==='number'&&digits!==''?Number(digits):undefined}:{confirm:target}});
         valid();
@@ -328,6 +344,16 @@ function SelectionDialog({stats, client, close, initial, tableAction}) {
                   </label>;
                 })}
               </div>
+              {panel==='indicator'&&active&&<>
+                <label style={{whiteSpace:'normal',overflowWrap:'anywhere'}}>
+                  <input id="selection-include" type="checkbox" checked={!!neighborWeights} disabled={!selected}
+                    onChange={e=>setWithNeighbors(e.target.checked)}/>
+                  {t('Include neighbors?')} · {active}
+                </label>
+                {neighborWeights&&<small role="status" id="selection-count" data-included={included}>
+                  {t('Included in saved selection')} · {included==null?'…':format(included)}
+                </small>}
+              </>}
               <small>{t('Leave a value empty for undefined.')} {target && t('Unchecked groups keep their values. The original file stays unchanged.')}</small>
               {!!target && <label style={{whiteSpace:'normal',overflowWrap:'anywhere'}}>
                 <input type="checkbox" id="selection-replace" checked={confirmed} disabled={!affected}
@@ -335,7 +361,7 @@ function SelectionDialog({stats, client, close, initial, tableAction}) {
                 {t('Update')} {format(affected)} {t('records in')} {target}
               </label>}
               <button type="button" id="selection-apply" className="primary" onClick={save}
-                disabled={adding?!field||!writeYes&&!writeNo:!target||!confirmed||!affected}>{t('Apply')}</button>
+                disabled={included==null||(adding?!field||!writeYes&&!writeNo:!target||!confirmed||!affected)}>{t('Apply')}</button>
               {undo && <>
                 <button type="button" id="selection-restore" onClick={()=>run(()=>
                   client.apply({epoch,variable:{action:'restore',field:undo}}))}>{t('Undo last assignment to')} {undo}</button>

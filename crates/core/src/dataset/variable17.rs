@@ -138,6 +138,8 @@ pub enum Initial {
         base: String,
         selected: Option<f64>,
         unselected: Option<f64>,
+        #[serde(rename = "neighborWeights")]
+        neighbor_weights: Option<String>,
     },
     Computed {
         keys: Vec<String>,
@@ -185,6 +187,8 @@ pub enum Edit {
         base: String,
         selected: Assignment,
         unselected: Assignment,
+        #[serde(rename = "neighborWeights")]
+        neighbor_weights: Option<String>,
     },
     Recode {
         field: String,

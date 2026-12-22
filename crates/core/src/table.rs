@@ -198,19 +198,25 @@ impl Table {
         edit: crate::dataset::variable17::Edit,
         theme: &crate::theme::Theme,
         analysis: bool,
+        weights: &crate::weights22::Manager,
     ) -> Result<(crate::theme::Theme, crate::Plot), String> {
         let data =
             Arc::get_mut(&mut self.dataset).ok_or("Wait for the current analysis to finish")?;
         use crate::dataset::variable17::{Edit, Initial};
-        if let Edit::Assign { base, .. }
-        | Edit::Add { initial: Initial::Indicator { base, .. }, .. } = &edit {
+        let mut expanded = None;
+        if let Edit::Assign { base, neighbor_weights, .. }
+        | Edit::Add { initial: Initial::Indicator { base, neighbor_weights, .. }, .. } = &edit {
             if self.store.is_active() || *base != self.store.revision().to_string() {
                 return Err("Selection changed. Review the current counts and retry.".into());
+            }
+            if let Some(name) = neighbor_weights {
+                expanded = Some(weights.save_mask(self.store.bits(), name)?);
             }
         }
         let before = crate::dataset::history::Entry::before(data, theme, &edit, self.view.clone());
         let count = data.columns.len();
-        let result = data.edit_variable(edit, theme, analysis, self.store.bits(), &mut self.previous)?;
+        let result = data.edit_variable(edit, theme, analysis,
+            expanded.as_deref().unwrap_or(self.store.bits()), &mut self.previous)?;
         self.journal.push(before, data, &result.0);
         if count != data.columns.len() { self.view = None; }
         self.order = None;

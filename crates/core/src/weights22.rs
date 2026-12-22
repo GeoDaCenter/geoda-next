@@ -444,6 +444,25 @@ fn valid_name(name: &str) -> Result<(), String> {
     Ok(())
 }
 impl Manager {
+    // Read seeds only from the original mask so a directed edge adds exactly one hop.
+    pub(crate) fn with_neighbors(&self, bits: &[u8], name: Option<&str>) -> Result<Vec<u8>, String> {
+        let matrix = &self.entry(name)?.matrix;
+        let mut expanded = bits.to_vec();
+        for (i, &bit) in bits.iter().enumerate() {
+            if bit != 0 {
+                for &j in &matrix.neighbors[i] {
+                    expanded[j] = 1;
+                }
+            }
+        }
+        Ok(expanded)
+    }
+    pub(crate) fn save_mask(&self, bits: &[u8], name: &str) -> Result<Vec<u8>, String> {
+        if self.active.as_deref() != Some(name) {
+            return Err("Active weights changed. Review the selection and retry.".into());
+        }
+        self.with_neighbors(bits, Some(name))
+    }
     pub fn empty(&self) -> bool {
         self.entries.is_empty()
     }

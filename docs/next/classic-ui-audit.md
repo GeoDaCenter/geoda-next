@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、三轴旋转、带权重选框、导出和重开|见 16、16.1 与 16.2，仍有双键平移与右拖差异|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测鼠标与键盘排序、分位图例、刷选、复制、导出和重开|见 17、17.1，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，仍有 64 格限制|
-|19|Clusters|操作，19 项均已走查|PCA 与 MDS 权重、选点、状态、图片尺寸已复核|各项差异见 19.1–19.19 及后续复核|
+|19|Clusters|操作，19 项均已走查|PCA 与 MDS 权重、选点、含邻居保存、图片尺寸已复核|各项差异见 19.1–19.19 及后续复核|
 |20|Moran Scatter Plot|操作，单变量与双变量运行，差分提示、EB 对话框及右键|四类窗口、跨期校验、配色和推断接口，双端项目重开通过|无权重交互、部分扩展面板和剪贴板仍待核，见 20.1|
 |21|Spatial Correlogram / Distance Scatter Plot|操作，两个参数窗口、估算和相关图 Apply。距离散点图菜单补核源码|双端 15 组相关、三条 LOESS、按配对联动、配色和重开通过|见 21.1–21.2，下一项 Cluster Maps|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，下一项 Time|
@@ -804,7 +804,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 ### 19.2.3　MDS 选点、状态栏和保存选择 · 阶段 260
 
 - 旧版 MDS ChicagoCCA 刷选 22 点，原色空心圆、未选淡化、状态栏 #selected=22。Save Selection 默认 SELECTED、选中 1、未选 0、include neighbors 未勾选。核对[第二卷图 3.3](https://lanselin.github.io/introbook_vol2/classic-metric-scaling.html)。Color 菜单列出回归线颜色，但图中无拟合线，ScatterNewPlotView.cpp 的 MDSPlotCanvas 也未画拟合线，未加无效果的选项。
-- 共享 MDS/t-SNE 绘图保留原色空心标记，支持 View → Status Bar、Save & Export → Save Selection。直接进入保存面板的新变量默认 SELECTED，原选择工具 Add Variable 仍为 SELECT。工具可设 status、用 geoda_selection_save 写列、geoda_plot_image 读取 PNG。直接保存时包含邻居的复选项待补。
+- 共享 MDS/t-SNE 绘图保留原色空心标记，支持 View → Status Bar、Save & Export → Save Selection。直接进入保存面板的新变量默认 SELECTED，原选择工具 Add Variable 仍为 SELECT。工具可设 status、用 geoda_selection_save 写列、geoda_plot_image 读取 PNG。直接保存时包含邻居的复选项见阶段 262。
 - visit260 中文桌面和英文 Web 通过。用前 22 个键独立检查选中描边和透明度、开关状态栏、比对工具 PNG 与最后一级剪贴板适配器的 1530×1566 输出、读取全部 77 行验证 SELECTED。保护实际系统剪贴板，未跨应用粘贴。
 
 ### 19.2.4　MDS 图片尺寸 · 阶段 261
@@ -812,6 +812,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 旧版 MDS Plot 右键 Save Image As → Image Dimension Settings，实测默认 1000×888 像素、300 dpi，宽 800 时高 710，切到英寸与毫米、设 150 dpi 和 101.6 mm 后变为 600×532。关闭回到原图。参考[第二卷默认图](https://lanselin.github.io/introbook_vol2/classic-metric-scaling.html)。
 - 共享 MDS、t-SNE 图使用实际 SVG 宽高比，默认宽 1000 和 300 dpi，物理单位修改按分辨率换算。沿用 PNG 安全尺寸范围。geoda_plot_image 增加单边 width 或 height 与 dpi，可省略以保留原始复制尺寸。导出不带窗口控件。
 - visit261 双端检查宽高联动、像素与英寸往返、非法 DPI 和面积、禁止同时指定两边。Next 的 510×522 视图在相同 101.6 mm、150 dpi 下为 600×614。实测中文 Electron 生成 PNG 宽 600，英文 Chrome 下载 Blob 及双端工具 PNG 的 pHYs 为 5906 像素/米。桌面文件路径由测试临时指定。
+
+### 19.2.5　MDS 保存选择时包含邻居 · 阶段 262
+
+- 对照[卷二 §3.4 联动图](https://lanselin.github.io/introbook_vol2/spatializemds.html)。旧版 ChicagoCCA 实际框选 22 点，Save Selection 勾选 include neighbors，写入临时 NBRS262，提示成功，返回时仍为 #selected=22。SaveSelectionDlg.cpp 的正向循环只取原始选区的一阶出邻居。未把旧版临时字段保存到源文件。
+- 共享保存面板显示活动权重名，默认不勾选。Rust 预览与新建列、更新列共用一次扩展的规则，验证选区版本及活动权重，不修改联动选择。geoda_selection_save 可传 neighborWeights，included 与 selectedCount 分别表示扩展后和原始数量，written 表示赋值范围。省略的组保留原值。
+- visit262 中文 Electron/Metal 和英文 Chromium 通过。Next 使用前 22 个键和 MDS 有向 K4，逐一从 geoda_weights 读出邻居，去重预期 57。界面预览 57，新列和工具改写均核对 77 行，联动仍为原 22 个键，错误权重和旧版本拒绝。原版框选与自动化样本的点集不同，57 为独立核对的 Next 测试值。
 
 ## 复核依据
 

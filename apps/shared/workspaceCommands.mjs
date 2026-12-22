@@ -262,8 +262,8 @@ export const workspaceTools=[
     {epoch,x:string(),weightsName:string(128),standard:bool,diagonal:bool,median:bool,binary:bool,weightId:string(),field:string(128),offset:integer(0,2147483647),limit:integer(1,100)},['epoch','x']),
   tool('calculator','Calculator Special, Univariate, Bivariate and Date/Time. For date use part (Year through Second), a strptime pattern and either a field x or a string constant. For packed dates use %Y%m%d%H%M%S. Unrecognized dates are null. For binary operations use x or a for the left input, y or b for the right, with x and y numeric field names and a and b numeric constants. For univariate op names use x for a numeric source field or a for a constant. Shuffle requires a seed. Normal random defaults to mean 0 and deviation 1. Uniform draws are in [0,1). Random operations require a seed, reuse it for paging and saving. Enumerate from one in source order or by sortField. Omit field for a paged preview in source order, or provide a new field to save all values.',
     {epoch,op:choice(...Object.keys(operations.special),...Object.keys(operations.univariate),...Object.keys(operations.bivariate),'date'),part:choice(...dates),pattern:string(128),constant:string(128),x:string(),a:{type:'number'},y:string(),b:{type:'number'},seed:integer(0,4294967295),mean:{type:'number'},deviation:{type:'number'},sortField:string(),descending:bool,field:string(128),offset:integer(0,2147483647),limit:integer(1,100)},['epoch','op']),
-  tool('selection_save','Write the current selection as a new integer or real field, default integer before the first column. To change an existing numeric field, repeat its physical name in confirm and omit format and position. Supply selected and/or unselected as number strings. Blank writes missing. An omitted group keeps old values or starts missing. Use a physical column from time.groups for a specific period.',
-    {epoch,revision:string(24),field:string(128),selected:string(64,0),unselected:string(64,0),confirm:string(128),kind:choice('integer','number'),digits:integer(0,15),before:string()},['epoch','revision','field']),
+  tool('selection_save','Write the current selection as a new integer or real field, default integer before the first column. To change an existing numeric field, repeat its physical name in confirm and omit format and position. Supply selected and/or unselected as number strings. Blank writes missing. An omitted group keeps old values or starts missing. Use a physical column from time.groups for a specific period. To include one hop of outgoing neighbors in the saved selection only, pass the active matrix name as neighborWeights.',
+    {epoch,revision:string(24),field:string(128),neighborWeights:string(128),selected:string(64,0),unselected:string(64,0),confirm:string(128),kind:choice('integer','number'),digits:integer(0,15),before:string()},['epoch','revision','field']),
   tool('spatial_select','Select on the active visible map. Bounds [x0,y0,x1,y1] use the full projected data extent from top left [0,0] to bottom right [1,1], independent of pan and zoom. The longer axis spans 1000 logical pixels. Rectangle, circle (center to edge) and line (3 pixel tolerance) test observation centers. Equal endpoints click geometry and toggle hits, clearing other rows unless shift is true. Shift-drag adds.',
     {epoch,revision:string(24),shape:choice('rectangle','circle','line'),bounds:list(4,4,number(0,1)),shift:bool},
     ['epoch','revision','shape','bounds']),
@@ -903,13 +903,16 @@ export async function workspaceCommand(name,args,host){
   }
   if(name==='geoda_selection_save'){
     const variable=selectionEdit(args);
+    const preview=args.neighborWeights===undefined?null:await query({model:'weights22',
+      options:{action:'selectionCount',name:args.neighborWeights,base:args.revision}});
     const next=await host.edit(epoch,{variable});
     if(!next||next===epoch)throw Error('No table change confirmed');
     const {columns,revision,selectedCount,rowCount}=await query({},next);
     const index=columns.indexOf(args.field);
     if(index<0)throw Error('Field unavailable after edit');
-    const written=(args.selected===undefined?0:selectedCount)+(args.unselected===undefined?0:rowCount-selectedCount);
-    return {epoch:next,field:args.field,index,revision,selectedCount,written};
+    const included=preview?.included??selectedCount;
+    const written=(args.selected===undefined?0:included)+(args.unselected===undefined?0:rowCount-included);
+    return {epoch:next,field:args.field,index,revision,selectedCount,written,...preview&&{included}};
   }
   if(name==='geoda_selection_tool'||name==='geoda_spatial_select'){
     const {epoch,revision:base,...input}=args;

@@ -1,4 +1,7 @@
 {
+  "Include neighbors?": "包含邻居？",
+  "Included in saved selection": "写入选中组的记录数",
+  "Active weights changed. Review the selection and retry.": "当前权重已变化，请检查选择后重试。",
   "Image Dimension Settings": "图像尺寸设置",
   "Width": "宽度",
   "Height": "高度",
