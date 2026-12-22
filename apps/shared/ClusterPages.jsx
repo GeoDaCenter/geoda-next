@@ -6,7 +6,7 @@ export const clusterColors=['#a6cee3','#1f78b4','#b2df8a','#33a02c','#fb9a99','#
   '#cab2d6','#6a3d9a','#ffff99','#b15928'];
 
 // Export a copy of the visible SVG and the labels in their current order.
-export function clusterPages({t,report,style,update,epoch,fail,title,fit,colors}){
+export function clusterPages({t,report,style,update,epoch,fail,title,fit,colors,legend}){
   async function image(copy){
     try{
       const map=report.current.querySelector('svg#model-chart,svg[data-cluster-map]');
@@ -17,7 +17,8 @@ export function clusterPages({t,report,style,update,epoch,fail,title,fit,colors}
         for(const [key,v] of Object.entries(attrs))el.setAttribute(key,String(v));
         return el;
       };
-      const h=Math.max(270,fit.sizes.length*16+48);
+      const entries=legend??fit.sizes.map((count,i)=>({count,label:i+1,color:colors(i+1)}));
+      const h=Math.max(270,entries.length*16+48);
       const svg=create('svg',{width:1860,height:h*3,viewBox:'0 0 620 '+h});
       svg.append(create('rect',{width:620,height:h,fill:'#ffffff'}));
       const text=(x,y,value)=>{
@@ -26,9 +27,9 @@ export function clusterPages({t,report,style,update,epoch,fail,title,fit,colors}
         svg.append(item);
       };
       text(10,16,title);
-      fit.sizes.forEach((count,i)=>{
-        svg.append(create('rect',{x:10,y:30+i*16,width:10,height:10,fill:colors(i+1)}));
-        text(25,39+i*16,(i+1)+' ('+count+')');
+      entries.forEach(({label,color,count},i)=>{
+        svg.append(create('rect',{x:10,y:30+i*16,width:10,height:10,fill:color}));
+        text(25,39+i*16,label+' ('+count+')');
       });
       const plot=map.cloneNode(true);
       for(const [k,v] of Object.entries({x:110,y:14,width:500,height:250}))plot.setAttribute(k,String(v));

@@ -59,7 +59,7 @@ const perKind={
   HISTOGRAM:[...distributionStyle,'intervals','histogramMethod','binColumns','multicolor'],
   ...Object.fromEntries(partitions.map(kind=>[kind,['k','seed','transform','init','distance','starts','maxIterations','components','bound','boundField','elbow','inspectStarts','randomArithmetic','shape','background']])),
   ward:['transform','distance','k','linkage','order','legacy_ward','explain','dissimilarity','treeOrientation','hierarchyPage','shape','background'],
-  dbscan30:['transform','distance','minPts','minSize','method','roles','radius'],
+  dbscan30:['transform','distance','minPts','minSize','method','roles','radius','mapSpace','panel','shape','background'],
   hdbscan30:['transform','distance','minPts','minSize','alpha','allowSingle','selection','legacyScores','tieOrder','mapSpace','layer','panel'],
   heat30:['radius','opacity','color','group','coreField']
 };
@@ -119,7 +119,7 @@ const plotArgs={
   minPts:integer(1,1000),minSize:integer(2,1000),method:choice('dbscan','star'),roles:bool,
   radius:number(0,Number.MAX_VALUE),alpha:number(.0001,100),allowSingle:bool,selection:choice('eom','leaf'),
   tieOrder:{...choice('current','classic'),description:'HDBSCAN equal-distance order. Classic reproduces older macOS GeoDa builds.'},
-  mapSpace:choice('input','geography'),legacyScores:bool,layer:choice('cluster','membership','core','outlier'),panel:choice('tree','condensed','summary','all'),
+  mapSpace:choice('input','geography'),legacyScores:bool,layer:choice('cluster','membership','core','outlier'),panel:choice('tree','condensed','summary','all','map','inspect'),
   opacity:number(0,1),color,group:string(1024,0),coreField:string(1024,0)
 };
 const tool=(name,description,properties,required)=>({
@@ -174,7 +174,7 @@ export const workspaceTools=[
     {epoch,id,offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
   tool('cluster_save','Save displayed cluster labels in current legend order to a new table field. Includes zero for noise. Returns a new epoch.',
     {epoch,id,field:string(64)},['epoch','id','field']),
-  tool('cluster_rows','Read the actual displayed cluster labels of a fitted K-Means, K-Medians, hierarchical, K-Medoids, spectral, DBSCAN or HDBSCAN window. HDBSCAN includes coreDistance, membership and outlier. Filter by one-based category or 0 for noise. Page with offset and limit. Keys work with geoda_selection.',
+  tool('cluster_rows','Read the actual displayed cluster labels of a fitted K-Means, K-Medians, hierarchical, K-Medoids, spectral, DBSCAN or HDBSCAN window. DBSCAN includes role and coreDistance. HDBSCAN includes coreDistance, membership and outlier. Filter by one-based category or 0 for noise. Page with offset and limit. Keys work with geoda_selection.',
     {epoch,id,category:integer(0,1000),offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
   tool('weights','Preview or create Queen, Rook or k-nearest-neighbor weights using source keys or a unique idField. Create and activate set active weights. Inspect named or active weights by matrix ID (key), or page neighbor counts and isolates. For key, returns up to 1000 neighbor IDs.',
     {epoch,action:choice('preview','inspect','create','activate'),name:string(128),kind:choice('queen','rook','knn'),idField:string(),order:integer(1,10),includeLower:bool,k:integer(1,999),metric:choice('km','mi','euclidean'),key:string(),isolates:bool,offset:integer(0,2147483647),limit:integer(1,100)},['epoch','action']),
@@ -232,7 +232,7 @@ function initial(kind,n){
     case 'conditional':return {facet:'scatter',hm:'geoquantile',vm:'geoquantile',hk:3,vk:3,theme:'box15',k:6};
     case 'kmeans':case 'kmedians':return {...partitionDefaults(false,kind==='kmedians'),k:2,seed:1};
     case 'ward':return {distance,transform,k:2,linkage:'ward',order:'source'};
-    case 'dbscan30':return {...density,method:'dbscan',radius:''};
+    case 'dbscan30':return {...density,minSize:density.minPts,method:'dbscan',radius:''};
     case 'hdbscan30':return {...density,minPts:Math.min(n,10),selection:'eom',alpha:1};
     case 'heat30':return {source,distance,transform:'raw',radius:''};
     case 'SCATTER':return {syncX:false,syncY:false};
@@ -367,6 +367,13 @@ export function buildView({epoch,id,kind,fields,preset,...patch},prior,{theme,ro
   }else if(fields&&analyses.includes(kind))o.source='fields';
   if(analyses.includes(kind)&&(rows<2||rows>1000||names.length>32||o.k>rows||o.minPts>rows||o.minSize>rows))
     throw Error('Review the row count and cluster sizes');
+  if(kind==='dbscan30'){
+    if(patch.panel==='condensed'||patch.panel==='all'||patch.panel==='tree'&&o.method!=='star')throw Error('Choose a DBSCAN result panel');
+    if(patch.method&&patch.method!==prior?.options.method&&!patch.panel)o.panel=o.method==='star'?'tree':'map';
+    if(o.method==='star')o.roles=false;
+    if(patch.minSize==null&&(o.method==='dbscan'||prior?.options.method!=='star'))o.minSize=Math.max(2,o.minPts);
+  }
+  if(kind==='hdbscan30'&&['inspect','map'].includes(patch.panel))throw Error('Choose an HDBSCAN result panel');
   if(kind==='heat30'&&(names.length!==2||[o.group,o.coreField].some(f=>f&&!theme.columns.includes(f))))
     throw Error('Choose two projected coordinates and existing heat map fields');
   if(kind==='box'||kind==='HISTOGRAM'){
@@ -967,7 +974,7 @@ export async function workspaceCommand(name,args,host){
           .filter(k=>o[k]!=null).map(k=>[k,o[k]])),...(o.source==='mds'?{mds:true}:{})}};
     const fit=await host.query(epoch,spec);
     current();
-    if(partitions.includes(kind)||kind==='ward'||kind==='hdbscan30')lisaRun={result:{fit}};
+    if(partitions.includes(kind)||kind==='ward'||kind==='dbscan30'||kind==='hdbscan30')lisaRun={result:{fit}};
   }
   if(next.kind==='mapView'&&next.options.basemap==='maplibre'){
     const outline=await host.query(epoch,{model:'statmap',method:'outlines'});

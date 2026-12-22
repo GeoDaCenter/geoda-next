@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、选中键、视角、导出和重开|见第 16 项，渲染参数按新后端表示|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测 4 个轴、分类、刷选、导出和重开|见第 17 项，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、导出和重开|第 18 项，仍有网格上限和显示差异|
-|19|Clusters|操作，已核至 Hierarchical|降维及五种聚类，树状图支持两种方向并可读出各切点|下一项 DBScan|
+|19|Clusters|操作，已核至 DBScan、DBScan*|常规聚类、树切割与密度分类可联动，工具可分辨核心点、边界点和噪声|下一项 HDBScan|
 |20|Moran Scatter Plot|实看，Space 下的 Moran 系列|从菜单选 Univariate Moran’s I|双变量、差分、EB 及无权重状态待核|
 |21|Spatial Correlogram|源码，相关图菜单|从菜单选 Distance Scatter Plot|Spatial Correlogram 本身的距离分组待核|
 |22|Cluster Maps|实看，局部空间统计入口|从菜单选 Univariate Local Moran’s I|结果图类型、显著性、置换、保存及右键项待核|
@@ -303,6 +303,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 旧版实操（Oaxaca 副本）选择三个变量，Ward 锁定欧氏距离，Single 可更改距离。默认 k=2、Z、CL，Run 后拖红线到 6 簇，Summary 右键有 Save、Copy、Select All，保存 HIER6 后出现独立地图。安装版叶节点朝右，[第二册 §5.4 图 5.14、5.16](https://lanselin.github.io/introbook_vol2/implementation-3.html) 朝上。
 - Next 保留参数栏，分开显示树、摘要与分类地图。支持两种朝向、分支和叶节点联动、切割线键盘操作、右键文本操作、地图选区形状和导出。保存类别后切到同窗地图页，独立结果窗仍待统一。MCP/WebMCP 可设置 treeOrientation、hierarchyPage、legacy_ward、explain、dissimilarity 等，显示设置不传给 Rust；返回切点统计及小样本合并序列。
 - Electron 中文与 Chromium 英文通过 visit175。ChicagoCCA 十变量，76 次合并、19 个切点，Ward k=5 的 21/15/15/13/13 及写回字段逐行匹配 CLhc5（77/77）。BSS/TSS：Ward 0.644089，Complete 0.600629；Single 0.120391、Average 0.522971 与既有独立基准一致，书中分别印为 0.120291、0.522972。验证旋转后点选、键盘切树、摘要全选、地图切换与工具写回；未对系统剪贴板内容做断言。
+
+### 19.9　DBScan 与 DBScan* · 阶段 176
+
+- 旧版实操（Oaxaca 副本）普通模式下 Min Cluster Size 禁用，Run 直接显示地图。切到 DBScan*，最小簇大小可改，Run 显示树状图，Save/Show Map 可用。ε=0.5、4/4 保存 DBSTAR 后地图有 538 个成员和 32 个未聚类对象。右键包括保存类别、选择形状、背景色与图像。参考[第一册 §20.3.3](https://lanselin.github.io/introbook_vol1/dbscan.html#implementation-23) 与 [§20.4.2](https://lanselin.github.io/introbook_vol1/dbscanstar.html#implementation-24) 的设置、摘要与树状图截图。
+- Next 普通模式先看地图，星号模式先看带线性相互可达距离轴的树。输入平面与地理位置单独切换，保留分类填色并以描边高亮。摘要右键、地图选区和图像菜单、输出字段与中英文字典已连接。普通 Run 不自动写表，保存由用户显式触发，地图仍在结果页。MCP/WebMCP 可选择结果页、地图空间、角色与样式，cluster_rows 给出 role 和 coreDistance。
+- visit176 在 Electron/Metal 中文和 Chromium 英文通过。ItalyBanks 原始 XKM、YKM，ε=50，MinPts=10，7 簇、136 核心、55 边界、70 噪声。验证边界点填色、地理位置切换、摘要全选、工具读取 70 个噪声点、DBScan* 切点与坐标轴对应（149 个噪声点）。ε=73 时 151/33/13/11，另有 53 个噪声点，工具写入 261 行。扩展检查面板的说明还有英文，剪贴板未单独验证。
 
 ## 复核依据
 

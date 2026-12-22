@@ -82,7 +82,8 @@ function clusterPage(members,{category,offset=0,limit=100}){
   const matches=[];
   for(let i=0;i<keys.length;i++){
     if(category===undefined||category===labels[i])matches.push({key:keys[i],cluster:labels[i],
-      ...(members.core?{coreDistance:members.core[i],membership:members.membership[i],outlier:members.outlier[i]}:{})});
+      ...(members.roles?{role:members.roles[i],coreDistance:members.core[i]}:
+        members.core?{coreDistance:members.core[i],membership:members.membership[i],outlier:members.outlier[i]}:{})});
   }
   return {total:keys.length,matches:matches.length,offset,rows:matches.slice(offset,offset+limit)};
 }

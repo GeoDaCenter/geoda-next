@@ -91,13 +91,13 @@ export function RegionResults({result:r,data,selected,onSelect,onPreview,onCance
 export function RegionFields({columns,fields,change,min=1,max=32}){
   return <VariablePicker {...{columns,fields,min,max}} onChange={change}/>;
 }
-export function regionInputs(settings,set){
-  const select=(key,title,choices)=><label>{title}
+export function regionInputs(settings,set,t=s=>s){
+  const select=(key,title,choices)=><label>{t(title)}
     <select data-regional-setting={key} value={settings[key]} onChange={e=>set({[key]:key==='epsg'?+e.target.value:e.target.value})}>
-      {Object.entries(choices).map(([v,label])=><option key={v} value={v}>{label}</option>)}
+      {Object.entries(choices).map(([v,label])=><option key={v} value={v}>{t(label)}</option>)}
     </select>
   </label>;
-  const numeric=(key,title,min,max,step=1)=><label>{title}
+  const numeric=(key,title,min,max,step=1)=><label>{t(title)}
     <input data-regional-setting={key} type="number" value={settings[key]} min={min} max={max} step={step} required
        onChange={e=>set({[key]:+e.target.value})}/>
   </label>;

@@ -1,6 +1,6 @@
 // Collapse the earliest merges into at most 160 displayed leaves. The row
 // ranges still address the full tree, including degenerate chains of joins.
-export function wardTree({ n, merges, labels }) {
+export function wardTree({ n, merges, labels, linear=false }) {
   const leaves = Math.min(n, 160);
   const cutoff = 2 * n - leaves;
   const root = 2 * n - 2;
@@ -47,7 +47,7 @@ export function wardTree({ n, merges, labels }) {
       right = nodes.get(b);
     const parent = {
       x: (left.x + right.x) / 2,
-      y: 172 - 160 * Math.sqrt(cost / maximum),
+      y: 172 - 160 * (linear?cost / maximum:Math.sqrt(cost / maximum)),
       start: left.start,
       end: right.end,
       first: left.first,

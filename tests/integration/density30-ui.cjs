@@ -18,7 +18,7 @@ async function exerciseHeat30(){
   const peak=+q('[data-peak]').dataset.peak,bandwidth=+q('[data-bandwidth]').dataset.bandwidth;
   if(peak!==60||Math.abs(bandwidth-124659.981205)>.00001)throw Error('uniform kernel '+peak+' '+bandwidth);
   q('[data-peak-select]').click();
-  await wait(()=>root().dataset.count==='1'&&root().querySelectorAll('[data-plane] [fill="#ff6313"]').length===1,'select peak');
+  await wait(()=>root().dataset.count==='1'&&root().querySelectorAll('[data-plane] [data-selected="true"]').length===1,'select peak');
   return {passed:true,selected:1,peak,bandwidth:+bandwidth.toFixed(5)};
 }
 
@@ -90,7 +90,7 @@ async function exerciseHdbscan30(){
   if(root().querySelectorAll('[data-density-pcp] [data-slot]').length!==261)throw Error('parallel coordinates');
   q('[data-density-group="1"]').click();
   await wait(()=>root().dataset.count==='54'&&root().querySelectorAll('[data-regions] [data-selected="true"]').length===54&&
-      root().querySelectorAll('[data-plane] [fill="#ff6313"]').length===54&&root().querySelectorAll('[data-density-pcp] [stroke="#ff6313"]').length===54,'map, scores and profiles');
+      root().querySelectorAll('[data-plane] [data-selected="true"]').length===54&&root().querySelectorAll('[data-density-pcp] [stroke="#ff6313"]').length===54,'map, scores and profiles');
   return {passed:true,geographic,branchSize,mds,selected:54};
 }
 module.exports={exerciseHeat30,exerciseDbscan30,exerciseHdbscan30};

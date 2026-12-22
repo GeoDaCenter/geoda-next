@@ -23,7 +23,7 @@ async function inspect51(action,arg){
     // The border audit also renders a region map. Verify each view separately.
     const linkedViews=s=>{
       const views=all(s);
-      return views.length&&views.every(view=>Array.from(view.querySelectorAll(s==='[data-regions]'?'[data-slot][data-selected="true"]':'[data-slot][fill="#ff6313"]'),
+      return views.length&&views.every(view=>Array.from(view.querySelectorAll('[data-slot][data-selected="true"]'),
         el=>+el.dataset.slot).join()===ids);
     };
     await wait(()=>+root().dataset.count===slots.length&&linkedViews('[data-plane]')&&linkedViews('[data-regions]'));
@@ -43,6 +43,7 @@ async function inspect51(action,arg){
       await choose(choice,'cluster');
       await wait(()=>q('[data-density-group="0"]')?.innerText.includes('Not Clustered (3)'));
     }
+    q('[data-db-tab=inspect]').click();
     return {maxmin:+q('[data-maxmin]').dataset.maxmin,radius:+q('[data-maxmin]').dataset.radius,degree:degree(),roles:roles(),
       clusters:dots().map(el=>+el.dataset.cluster),core:dots().map(el=>+el.dataset.core),
       edges:all('.trace51 [data-edge]').map(el=>[...el.dataset.edge.split(',').map(Number),+el.dataset.distance])};
@@ -178,7 +179,7 @@ async function core51(action,arg){
   }
   if(action==='pick'){
     q('[data-density-group="1"]').click();
-    await wait(()=>+root().dataset.count===68&&all('[data-plane] [fill="#ff6313"]').length===68);
+    await wait(()=>+root().dataset.count===68&&all('[data-plane] [data-selected="true"]').length===68);
     return true;
   }
   if(action==='save'){

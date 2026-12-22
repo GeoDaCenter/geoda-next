@@ -29,7 +29,7 @@ async function border94(task){
   await click(selector);
   await wait(()=>+root().dataset.count===n&&all('[data-regions]').length===2&&
     all('[data-regions]').every(map=>map.querySelectorAll('[data-selected="true"]').length===n)&&
-    all('[data-plane] [fill="#ff6313"]').length===n,'linked maps');
+    all('[data-plane] [data-selected="true"]').length===n,'linked maps');
   const members=+q('[data-audit-members]').dataset.auditMembers;
   const lost=+q('[data-already-assigned]').dataset.alreadyAssigned;
   const {firstCore,numCore}=q('[data-first-core]').dataset;

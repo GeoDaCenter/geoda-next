@@ -71,6 +71,10 @@ function analysisOptions(kind,fields,o){
       }
     }else{
       bool(['roles','graph']);
+      if(['input','geography'].includes(o.mapSpace))settings.mapSpace=o.mapSpace;
+      if(['summary','map','inspect'].includes(o.panel)||o.panel==='tree'&&o.method==='star')settings.panel=o.panel;
+      if(['rectangle','circle','line'].includes(o.shape))settings.shape=o.shape;
+      if(typeof o.background==='string'&&/^#[0-9a-f]{6}$/i.test(o.background))settings.background=o.background;
       return {...settings,method:o.method};
     }
   }
