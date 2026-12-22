@@ -1,6 +1,9 @@
 // Helpers for the editor draft. Only the Rust engine assigns classes.
-import {palette} from './palette106.mjs';
-export {palette};
+import {palette as ramp} from './palette106.mjs';
+// One user-defined class has no cutoffs. Standard map ramps still need 2+.
+export function palette(scheme,k){
+  return k===1?[ramp(scheme,2)[1]]:ramp(scheme,k);
+}
 export const traditional={
   geoquantile:'Quantile', geoequal:'Equal Intervals', geojenks:'Natural Breaks', unique:'Unique Values',
 };

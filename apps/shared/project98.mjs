@@ -24,7 +24,7 @@ function num(s){
 function definition(node){
   const title=read(node,'title'),field=read(node,'assoc_db_fld_name','');
   const k=num(read(node,'num_cats'));
-  if(!title||!Number.isInteger(k)||k<2||k>10)reject('Name the classification and use 2–10 categories.');
+  if(!title||!Number.isInteger(k)||k<1||k>10)reject('Name the classification and use 1–10 categories.');
   const breaks=children(one(node,'breaks'),'break').map(el=>num(text(el)));
   if(breaks.length!==k-1||breaks.some((x,j)=>j&&x<=breaks[j-1]))reject('Check the count and order of the breaks.');
   const auto=read(node,'automatic_labels','true').toLowerCase();
@@ -39,7 +39,7 @@ function definition(node){
       if(!Number.isInteger(value)||value<0||value>255)reject('Expected RGB values from 0 to 255.');
       return value.toString(16).padStart(2,'0');
     }).join(''));
-  }else if(Object.hasOwn(palettes,scheme))colors=palettes[scheme][k];
+  }else if(Object.hasOwn(palettes,scheme))colors=k===1?[palettes[scheme][2][1]]:palettes[scheme][k];
   if(colors?.length!==k)reject('Check the GeoDa color scheme and color count.');
   return {field,title,breaks,colors,labels,boundary:'mixed'};
 }

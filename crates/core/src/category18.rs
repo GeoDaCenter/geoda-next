@@ -34,6 +34,9 @@ impl Boundary {
     }
     pub fn label(self, cuts: &[f64], i: usize) -> String {
         let n = cuts.len();
+        if n == 0 {
+            return "(-∞, ∞)".into();
+        }
         let split = self.split(n);
         if i == 0 {
             return format!("{} {}", if split > 0 { "<" } else { "≤" }, cuts[0]);
@@ -85,11 +88,11 @@ impl Definition {
             return Err("Enter a categories title of 1 to 128 bytes".into());
         }
         let n = self.breaks.len() + 1;
-        if !(2..=10).contains(&n)
+        if n > 10
             || self.breaks.iter().any(|v| !v.is_finite())
             || self.breaks.windows(2).any(|p| p[0] >= p[1])
         {
-            return Err("Enter 1 to 9 strictly increasing, finite cut-offs".into());
+            return Err("Enter up to 9 strictly increasing, finite cut-offs".into());
         }
         if self.colors.len() != n
             || self

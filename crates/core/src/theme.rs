@@ -238,7 +238,7 @@ impl Theme {
             return Err("Choose numeric columns for X, Y and the map".into());
         }
         let limit = if boundary.is_some() { 10 } else { 9 };
-        if !(2..=limit).contains(&k) {
+        if !(2..=limit).contains(&k) && !(k == 1 && definition.is_some()) {
             return Err(format!("Choose 2 to {limit} classes"));
         }
         let hinge = match method {
@@ -353,7 +353,7 @@ impl Theme {
         for (i, &color) in palette.iter().enumerate() {
             let label = if let Some(labels) = definition.and_then(|d| d.labels.as_ref()) {
                 labels[i].clone()
-            } else if let Some(rule) = boundary.filter(|_| classes > 1) {
+            } else if let Some(rule) = boundary.filter(|_| classes > 1 || definition.is_some()) {
                 let interval = rule.label(&breaks, i);
                 match method {
                     "percentile" => format!(
@@ -655,6 +655,22 @@ mod tests {
                 l["count"].as_u64().unwrap() as usize
             );
         }
+    }
+    #[test]
+    fn custom_single_class_ignores_missing_cells() {
+        let ds = data(vec![json!(0), json!(8), Value::Null]);
+        let definition = json!({"title":"All","colors":["#d95f0e"],"breaks":[]});
+        let options = json!({"field":"x","method":"custom:All","k":1,"definition":definition});
+        let p = crate::category18::preview(&ds, &options).unwrap();
+        assert_eq!(p["codes"], json!([1, 1, null]));
+        assert_eq!(p["theme"]["legend"][1]["count"], 1);
+        let h = crate::distribution19::run(
+            &ds,
+            &json!({"field":"x","method":"custom","definition":definition}),
+        ).unwrap();
+        assert_eq!(h["bins"][0]["slots"], json!([0, 1]));
+        assert_eq!(h["bins"][0]["label"], "(-∞, ∞)");
+        assert!(Theme::new(&ds, "x", "y", "x", "geoquantile", 1).is_err());
     }
     #[test]
     fn ties_constant_missing_and_boundaries() {

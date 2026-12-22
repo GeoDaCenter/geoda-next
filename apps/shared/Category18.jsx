@@ -68,7 +68,7 @@ function Distribution({preview,selected,choose,enabled}){
   if(!preview)return <div className="cat-chart" role="status">{t('Preparing histogram…')}</div>;
   const {theme:{legend,field},range,classes}=preview;
   const cuts=preview.options.definition?.breaks;
-  const widths=cuts?intervalWidths(cuts,range):[];
+  const widths=cuts?.length?intervalWidths(cuts,range):[];
   const edges=widths.length?[Math.min(range[0],cuts[0]),...cuts,Math.max(range[1],cuts.at(-1))]:[];
   const counts=legend.map(()=>0);
   for(const slot of selected||[])counts[classes[slot]]++;
@@ -291,7 +291,15 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
     change={field=>edit({field,...(draft.source&&draft.source!=='manual'?{breaks:null}:{})})}/>;
   const classes=<label>{t('Categories')}
     <select id="category-k" value={draft.k} disabled={draft.source==='unique'}
-      onChange={e=>edit({k:Number(e.target.value),breaks:null,labels:null})}>
+      onChange={e=>{
+        const k=Number(e.target.value);
+        if(k===1){
+          selectCut(0);
+          edit({source:'manual',k,breaks:[],boundary:'mixed',labels:null,
+            colors:draft.scheme==='custom'?[draft.colors.at(-1)]:palette(draft.scheme,1)});
+        }else edit({k,breaks:null,labels:null});
+      }}>
+      {!standard&&<option value="1">1</option>}
       {rows.map(n=><option key={n}>{n}</option>)}
     </select>
   </label>;
@@ -340,7 +348,8 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
             {variables}
             <label>{t('Breaks')}
               <select id="category-source" value={draft.source}
-                onChange={e=>edit({source:e.target.value,breaks:e.target.value==='manual'?draft.breaks:null,
+                onChange={e=>edit({source:e.target.value,k:draft.k===1&&e.target.value!=='manual'?5:draft.k,
+                  breaks:e.target.value==='manual'?draft.breaks:null,
                   labels:null,boundary:'mixed'})}>
                 <option value="manual">{t('User Defined')}</option>
                 {Object.entries(traditional).map(([id,name])=><option value={id} key={id}>{t(name)}</option>)}
@@ -408,6 +417,7 @@ function Editor({state,query,owner,send,onClose,onStore,inlineTitle=false,target
             </div>;
           })}
           </div>
+          {draft.k===1&&<div className="cat-slider"><input disabled type="range" aria-label={t('Adjust break')}/></div>}
           {!!draft.breaks?.length&&<BreakSlider breaks={draft.breaks} range={range} index={activeCut}
             move={(breaks,index)=>{
               selectCut(index);

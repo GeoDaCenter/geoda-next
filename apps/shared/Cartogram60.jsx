@@ -464,7 +464,7 @@ export function Cartogram60({meta,Panel,sharedStyle,state,owner,send,query,onClo
     {dialog==='categories'&&<MapCategoryDialog {...{state,query,owner,send}} method={spec.style} field={spec.color} data={{breaks:data.color.breaks,legend:legend.map((item,i)=>({...item,color:fill[i]}))}} target="Cartogram" close={()=>show('')}
       onStore={async(definition,color,theme)=>{
         show('');
-        await change({style:'custom:'+definition.title,color,k:definition.colors.length},theme.profiles);
+        await change({style:'custom:'+definition.title,color,k:definition.colors.length===1?spec.k:definition.colors.length},theme.profiles);
       }}/>}
     {dialog==='save'&&<CartSave {...{data,meta,query}} cancel={()=>show('')}/>}
   </div>;
