@@ -1,6 +1,6 @@
 import {cubeBasis} from './arcball.mjs';
 import {matrixAxis} from './matrix19.mjs';
-import {plotNumber} from './plot-number.mjs';
+import {plotNumber,scatterAxis} from './plot-number.mjs';
 // Plot coordinates stay in CSS pixels, with source slots retained through
 // depth sorting, category ordering and all subplots.
 const ink='#183e61',teal='#07776f';
@@ -8,45 +8,64 @@ const finite=Number.isFinite;
 const unit=(x,[a,b])=>(x-a)/(b-a);
 export const shortLabel=s=>s.replace(/-?\d+\.\d{5,}(?:e[+-]?\d+)?/gi,n=>String(+Number(n).toPrecision(4)));
 export const swatch=(color,i,fallback)=>color?.theme.legend[color.classes[i]]?.color || fallback;
-export function bubbleScene({dot,ctx,line,label,valid,vars,names,W,H,opts,domain}){
+export function bubbleAxes(columns,result,standard,digits=2,fixed=false){
+  const [x,y]=columns.map((values,i)=>{
+    const [mean,sd]=standard&&result.scales?.[i]||[0,1];
+    let lo=Infinity,hi=-Infinity;
+    for(let j=0;j<values.length;j++)if(finite(result.radii[j])){
+      lo=Math.min(lo,values[j]);
+      hi=Math.max(hi,values[j]);
+    }
+    return scatterAxis(null,[(lo-mean)/sd,(hi-mean)/sd],digits,fixed);
+  });
+  return {x,y};
+}
+
+export function bubbleOrigin(ctx,{x,y,w,h,dx,dy,night}){
+  ctx.save();
+  ctx.strokeStyle=night?'#b5c9d9':'#747474';
+  ctx.lineWidth=1;
+  ctx.setLineDash([8,6]);
+  ctx.beginPath();
+  if(dx[0]<0&&0<dx[1]){
+    const u=x+w*unit(0,dx);
+    ctx.moveTo(u,y);ctx.lineTo(u,y+h);
+  }
+  if(dy[0]<0&&0<dy[1]){
+    const u=y+h*(1-unit(0,dy));
+    ctx.moveTo(x,u);ctx.lineTo(x+w,u);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function bubbleScene({dot,ctx,line,label,valid,vars,names,W,H,opts}){
   const {result,scale,point,t=s=>s,night}=opts;
   const [a,b]=vars,ink=night?'#deebf7':'#183e61';
-  const [sx,sy]=[a,b].map((v,i)=>opts.standard&&result.scales?.[i]||[0,1]);
-  const X=matrixAxis(domain(valid.map(i=>a[i])),sx,5),Y=matrixAxis(domain(valid.map(i=>b[i])),sy,5);
-  const dx=X.bounds,dy=Y.bounds;
-  const x=75,y=23,w=W-105,h=H-74;
-  const px=f=>x+w*f,py=f=>y+h*(1-f);
-  const fmt=n=>plotNumber(n,opts.axisDigits??1,opts.axisFixed??false);
+  const [[mx,sx],[my,sy]]=[0,1].map(i=>opts.standard&&result.scales?.[i]||[0,1]);
+  const {x:X,y:Y}=opts.bubbleScale??bubbleAxes([a,b],result,opts.standard,opts.axisDigits,opts.axisFixed);
+  const dx=[X.minimum,X.maximum],dy=[Y.minimum,Y.maximum];
+  const w=Math.max(1,Math.min(W-111,H-83)),h=w,x=75+(W-111-w)/2,y=30+(H-83-h)/2;
+  const px=v=>x+w*unit(v,dx),py=v=>y+h*(1-unit(v,dy));
   line(x,y,x,y+h,ink);line(x,y+h,x+w,y+h,ink);
-  for(const [f,v] of X.ticks){
-    line(px(f),y+h,px(f),y+h+5,ink);
-    label(fmt(v),px(f),y+h+15,'center',ink,11,false,w/X.ticks.length);
-  }
-  for(const [f,v] of Y.ticks){
-    line(x-5,py(f),x,py(f),ink);
-    label(fmt(v),x-9,py(f),'right',ink,11,false,47);
-  }
-  if(opts.origin!==false){
-    ctx.setLineDash?.([5,4]);
-    const zero=night?'#99afbf':'#80868d';
-    if(dx[0]<sx[0]&&sx[0]<dx[1]){
-      const u=px(unit(sx[0],dx));line(u,y,u,y+h,zero);
-    }
-    if(dy[0]<sy[0]&&sy[0]<dy[1]){
-      const u=py(unit(sy[0],dy));line(x,u,x+w,u,zero);
-    }
-    ctx.setLineDash?.([]);
-  }
+  X.ticks.forEach((v,i)=>{
+    line(px(v),y+h,px(v),y+h+5,ink);
+    label(X.labels[i],px(v),y+h+15,'center',ink,11,false,w/X.ticks.length);
+  });
+  Y.ticks.forEach((v,i)=>{
+    line(x-5,py(v),x,py(v),ink);
+    label(Y.labels[i],x-9,py(v),'right',ink,11,false,47);
+  });
   label(names[0],x+w/2,y+h+36,'center',ink,12,true,w);
   if(ctx.rotate){
-    ctx.save();ctx.translate(11,y+h/2);ctx.rotate(-Math.PI/2);
+    ctx.save();ctx.translate(x-64,y+h/2);ctx.rotate(-Math.PI/2);
     label(names[1],0,0,'center',ink,12,true,h);ctx.restore();
   }
   const slots=valid.slice().sort((i,j)=>result.radii[j]-result.radii[i]);
   for(const i of slots) if(finite(result.radii[i]))
-    dot(px(unit(a[i],dx)),py(unit(b[i],dy)),i,result.radii[i]*scale,swatch(result.color,i,point));
+    dot(px((a[i]-mx)/sx),py((b[i]-my)/sy),i,result.radii[i]*scale,swatch(result.color,i,point));
   return {caption:t('Bubble Size')+' · '+(names[2]||t('Constant'))+'　'+t('Bubble Color')+' · '+(result.color?.theme.field||t('Themeless')),
-    axes:{x,y,w,h,dx,dy}};
+    axes:{x,y,w,h,dx,dy,night}};
 }
 
 // Numeric labels sit on cell boundaries. Unique values belong at cell centers.

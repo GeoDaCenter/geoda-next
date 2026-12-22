@@ -14,7 +14,7 @@ import {useCube} from './Cube20.jsx';
 import {Variables68} from './Variables68.jsx';
 import {Smoother112} from './Smoother112.jsx';
 import {Variables40} from './Variables40.jsx';
-import {cubeLinks,shortLabel} from './multiview20.mjs';
+import {bubbleAxes,bubbleOrigin,cubeLinks,shortLabel} from './multiview20.mjs';
 import {Explore as titles} from './commands.json';
 import facets from './conditional.json';
 import themes from './category18.json';
@@ -240,7 +240,7 @@ export function Multi20({epoch,activeWeights,owner,view,record,kind,data,profile
   const [display,editDisplay]=useState(()=>({
     ...(conditional?{legendWidth:opts?.legendWidth,legendPosition:opts?.legendPosition,legendFixed:opts?.legendFixed??false}:{}),
     line:opts?.line??'#8c3998',slopes:opts?.slopes??true,boundary:opts?.boundary??true,
-    displayFixed:opts?.displayFixed??(conditional&&initialFacet!=='map'),axisDigits:opts?.axisDigits??1,axisFixed:opts?.axisFixed??false,origin:opts?.origin??true,
+    displayFixed:opts?.displayFixed??(conditional&&initialFacet!=='map'),axisDigits:opts?.axisDigits??(bubble?2:1),axisFixed:opts?.axisFixed??false,origin:opts?.origin??true,
     background:opts?.background,outlines:opts?.outlines??true,legendBackground:opts?.legendBackground,
     scientific:opts?.scientific??false,displayDigits:opts?.displayDigits??3
   }));
@@ -298,6 +298,9 @@ export function Multi20({epoch,activeWeights,owner,view,record,kind,data,profile
   },[request]);
   const current=answer?.request===request;
   const result=answer?.result;
+  const bubbleScale=useMemo(()=>bubble&&result?bubbleAxes(answer.request.x.slice(0,2).map(name=>data.columns[name]),
+    result,standard,display.axisDigits,display.axisFixed):undefined,
+    [bubble,answer,result,data.columns,standard,display.axisDigits,display.axisFixed]);
   const mapLayout=useMemo(()=>micromap&&current&&result?conditionalPaths(data.geometry,result):null,
     [data.geometry,micromap,current,result]);
   const graph=current&&cube3&&cube.dataPoints&&cube.neighbors?result?.neighbors:null;
@@ -320,11 +323,11 @@ export function Multi20({epoch,activeWeights,owner,view,record,kind,data,profile
       const values=result.color&&categoryCodes(result.color);
       const outputs=values&&data.keys.length<=1000?{keys:data.keys,values,categories:values,categoryCount:result.color.theme.legend.length}:undefined;
       record?.(request.x,{...shared,...style,colorField,theme,k,colorCuts:colorCuts.breaks},
-        {n:result.n,axes:result.axes,counts:result.color?.theme.legend.map(c=>c.count)??[],outputs,
+        {n:result.n,axes:bubbleScale??result.axes,counts:result.color?.theme.legend.map(c=>c.count)??[],outputs,
           legend:result.color?.theme.legend.map(({count,label,color},i)=>({category:i+1,count,label,...(pc?{color}:{})}))});
     }
   },[conditional,current,result,names,settings,regression,hinge,shape,point,status,request,mapLayout,cube3,cube.settings,links?.adjacent.size,links?.lines.length,
-    bubble,display,scale,opacity,standard,showStats,showAxes,digits,colorField,theme,k,colorCuts]);
+    bubble,bubbleScale,display,scale,opacity,standard,showStats,showAxes,digits,colorField,theme,k,colorCuts]);
   useEffect(()=>{
     if(!onStatistics||!current||!result)return;
     if(conditional){
@@ -341,10 +344,10 @@ export function Multi20({epoch,activeWeights,owner,view,record,kind,data,profile
     onStatistics(stats);
   },[onStatistics,current,result,request,bubble,cube3,conditional,scale]);
   const options=useMemo(()=>result&&({
-    kind,t,...(bubble||pc||conditional?{...display,paper:display.background}:cube3?{paper:cube.background,highlight:cube.highlight,dataPoints:cube.dataPoints}:{}),columns:data.columns,names:answer.request.x,result,hinge,facet:answer.request.options.facet,
+    kind,t,bubbleScale,...(bubble||pc||conditional?{...display,paper:display.background}:cube3?{paper:cube.background,highlight:cube.highlight,dataPoints:cube.dataPoints}:{}),columns:data.columns,names:answer.request.x,result,hinge,facet:answer.request.options.facet,
     standard,angles:cube.angles,roll:cube.roll,zoom:cube.zoom,projectTo:cube.projectTo,radius:cube.radius,quality:cube.quality,
     point,scale,opacity,shape,regression,contextMenu:true,showStats,showAxes,digits
-  }),[answer,t,bubble,display,cube3,cube.background,cube.highlight,cube.dataPoints,kind,data.columns,result,hinge,standard,cube.angles,cube.roll,cube.zoom,cube.projectTo,cube.radius,cube.quality,point,scale,opacity,shape,regression,showStats,showAxes,digits]);
+  }),[answer,t,bubble,bubbleScale,display,cube3,cube.background,cube.highlight,cube.dataPoints,kind,data.columns,result,hinge,standard,cube.angles,cube.roll,cube.zoom,cube.projectTo,cube.radius,cube.quality,point,scale,opacity,shape,regression,showStats,showAxes,digits]);
   function change(index,value){
     if(cube3)cube.clear();
     const next=names.slice(),prev=next.indexOf(value);
@@ -525,7 +528,7 @@ export function Multi20({epoch,activeWeights,owner,view,record,kind,data,profile
             <div className="m20-chart" style={bubble||pc||cube3||conditional?{'--plot-paper':cube3?cube.background:display.background??background}:undefined}>
           <Plot {...{options,data,selected,onSelect,onPreview,onCancel,exportPlot}} probe={Boolean(onStatistics)}
             rotate={cube3&&cube.rotate} setAngles={cube.setAngles}
-            adjacent={links?.adjacent} overlay={cube3?cube.overlay(links):undefined}>
+            adjacent={links?.adjacent} overlay={cube3?cube.overlay(links):bubble&&display.origin?bubbleOrigin:undefined}>
             {pc&&showAxes&&<AxisHandles names={answer.request.x} reorder={reorder}
               stats={showStats} color={colorField} paint={setColorField}/>}
           </Plot>
