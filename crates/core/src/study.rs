@@ -140,6 +140,7 @@ impl Spec {
                     match method {
                         "tsne" => crate::tsne::run(ds, &self.x, &self.options),
                         "density30" => crate::cluster::density30::run(ds,&self.x,&self.options),
+                        "match22" => crate::cluster::validity22::matching(ds,&self.x,&self.options,active),
                         "validity22" => crate::cluster::validity22::run(ds,&self.x,&self.options,active),
                         "regional21" => crate::cluster::regional21::run(ds,&self.x,&self.options,active),
                         "spatial21" => crate::cluster::spatial21::run(ds,&self.x,&self.options,active),

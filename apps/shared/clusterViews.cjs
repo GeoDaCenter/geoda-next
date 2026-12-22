@@ -2,7 +2,7 @@
 // layer, then apply any user-defined legend ordering to the fresh result.
 const partitions=['kmeans','kmedians'];
 const {regionKinds}=require('./regionalViews.cjs');
-const clusterKinds=['maxp','azp',...regionKinds,...partitions,'pam','spectral','ward','dbscan30','hdbscan30'];
+const clusterKinds=['match22','maxp','azp',...regionKinds,...partitions,'pam','spectral','ward','dbscan30','hdbscan30'];
 const integer=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
 function partitionDefaults(chapter=false,median=false){
   return {components:chapter?4:0,transform:'zscore',init:median?'random':'kmeans++',
@@ -83,6 +83,7 @@ function clusterPage(members,{category,offset=0,limit=100}){
   const matches=[];
   for(let i=0;i<keys.length;i++){
     if(category===undefined||category===labels[i])matches.push({key:keys[i],cluster:labels[i],
+      ...(members.targetIds?{targetId:members.targetIds[i]}:{}),
       ...(members.roles?{role:members.roles[i],coreDistance:members.core[i]}:
         members.core?{coreDistance:members.core[i],membership:members.membership[i],outlier:members.outlier[i]}:{})});
   }

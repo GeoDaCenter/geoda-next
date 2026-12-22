@@ -322,6 +322,40 @@ fn compare(a: &Partition, b: &Partition) -> Value {
         "entropy":[h(a),h(b)]})
 }
 
+// Matching uses membership only. A saved pair needs no spatial weights,
+// projected geometry or attribute standardization.
+pub(crate) fn matching(
+    ds: &Dataset,
+    x: &[String],
+    options: &Value,
+    active: Option<&Weights>,
+) -> Result<Value, String> {
+    let mut params = options.clone();
+    let selected = params.as_object_mut().and_then(|m| m.remove("originIds"));
+    let ids: Vec<i64> = serde_json::from_value(selected.unwrap_or(Value::Null))
+        .map_err(|_| "Choose origin category IDs.")?;
+    let o: Options = serde_json::from_value(params).map_err(|e| e.to_string())?;
+    if !(2..=5000).contains(&ds.keys.len())
+        || x.len() > 30
+        || o.origin == o.target
+        || !o.additional.is_empty()
+        || o.inspect_connectivity
+        || ids.is_empty()
+        || ids.len() > 64
+        || (x.is_empty() && (!o.origin.starts_with("field:") || !o.target.starts_with("field:")))
+    {
+        return Err("Choose two distinct indicators and at least one origin category.".into());
+    }
+    let a = classify(ds, x, &o.origin, &o, active)?;
+    let b = classify(ds, x, &o.target, &o, active)?;
+    if ids.iter().enumerate().any(|(i, id)| !a.ids.contains(id) || ids[..i].contains(id)) {
+        return Err("Choose distinct category IDs from the origin indicator.".into());
+    }
+    let part = |p: &Partition| json!({"ids":p.ids,"sizes":p.sizes,
+        "values":p.labels.iter().map(|i|i+1).collect::<Vec<_>>()});
+    Ok(json!({"origin":part(&a),"target":part(&b),"comparison":compare(&a,&b)}))
+}
+
 pub(crate) fn run(
     ds: &Dataset,
     x: &[String],

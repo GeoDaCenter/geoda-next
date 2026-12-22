@@ -1,3 +1,4 @@
+import {usePlotText} from './locale.jsx';
 import React,{useState} from 'react';
 import {example63,pair63} from './validity63.mjs';
 
@@ -66,6 +67,7 @@ export function Counts63({r,data,focus,onSelect}){
 }
 
 export function SaveMatch63({data,run,values}){
+  const t=usePlotText();
   const [field,edit]=useState('CL_COM'),[busy,wait]=useState(false),[error,fail]=useState('');
   async function save(){
     wait(true);fail('');
@@ -76,9 +78,9 @@ export function SaveMatch63({data,run,values}){
   }
   return <section>
     <div className="top21">
-      <label>Save Cluster in Field<input data-match-field="" value={field} onChange={e=>edit(e.target.value)}/></label>
-      <button type="button" data-match-save="" disabled={busy||!field.trim()} onClick={save}>Save match</button>
-      <span>Target indicator IDs are saved. Unmatched rows remain empty.</span>
+      <label>{t('Save Common Cluster in Field')}<input data-match-field="" value={field} onChange={e=>edit(e.target.value)}/></label>
+      <button type="button" data-match-save="" disabled={busy||!field.trim()} onClick={save}>{t('Save match')}</button>
+      <span>{t('Target indicator IDs are saved. Unmatched rows remain empty.')}</span>
     </div>
     {error&&<p role="alert">{error}</p>}
   </section>;

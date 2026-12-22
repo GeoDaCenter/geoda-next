@@ -6,6 +6,28 @@ fn run(ds: &Dataset, x: Value, options: Value) -> Result<Value, String> {
         .run(ds, None)
 }
 #[test]
+fn match_by_indicator_id_without_spatial_weights() {
+    let mut features: Value = serde_json::from_slice(GEO).unwrap();
+    for (i, row) in features["features"].as_array_mut().unwrap().iter_mut().enumerate() {
+        row["properties"]["A"] = json!(if i % 2 == 0 { 50 } else { -2 });
+        row["properties"]["B"] = json!(10 * (i % 3));
+    }
+    let d = Dataset::from_geojson(&serde_json::to_vec(&features).unwrap()).unwrap();
+    let match_ids = |ids: Value| {
+        Spec::parse(json!({"model":"cluster_tool","method":"match22","x":[],"options":{
+            "origin":"field:A","target":"field:B","originIds":ids,"weights":"active"
+        }})).unwrap().run(&d, None)
+    };
+    let r = match_ids(json!([-2])).unwrap();
+    assert_eq!(r["origin"]["ids"], json!([-2, 50]));
+    assert_eq!(r["target"]["ids"], json!([0, 10, 20]));
+    assert_eq!(r["comparison"]["counts"][0], json!([31, 31, 30]));
+    for bad in [json!([]), json!([1]), json!([50,50])] {
+        assert!(match_ids(bad).is_err());
+    }
+}
+
+#[test]
 fn chapter12_variation_and_match() {
     let d = Dataset::from_geojson(GEO).unwrap();
     let reference: Value = serde_json::from_str(include_str!(

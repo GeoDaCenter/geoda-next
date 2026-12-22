@@ -1,0 +1,134 @@
+import React,{useEffect,useMemo,useRef,useState} from 'react';
+import {usePlotText} from './locale.jsx';
+import {AnalysisFrame} from './WindowFrame.jsx';
+import {RegionFields,regionStyle,weightsChoices,cearaFields,cearaExample} from './Spatial21.jsx';
+import {clusterColors,clusterPages} from './ClusterPages.jsx';
+import {Regions,swatch} from './Advanced.jsx';
+import {column,indicators,indicatorSpec} from './indicatorViews.cjs';
+import {autoRestore} from './view-state.cjs';
+import {match63} from './validity63.mjs';
+import {SaveMatch63} from './Validation63.jsx';
+
+const kind='match22';
+const mode=e=>e.shiftKey?'add':e.metaKey||e.ctrlKey?'toggle':'replace';
+const color=i=>i===0?'#ffffff':clusterColors[i-1]??swatch(i-1);
+const css=regionStyle+`
+.region21 .match-grid{display:grid;grid-template-columns:minmax(110px,22%) minmax(0,1fr);gap:12px;align-items:start}
+.region21 .match-grid svg{max-height:calc(100vh - 200px);margin:0}
+.region21 .match-legend{display:grid;gap:2px;max-height:60vh;overflow:auto}
+.region21 .match-legend button{display:flex;align-items:center;text-align:left;gap:5px;padding:4px}
+.region21 .match-legend i{width:12px;height:12px;border:1px solid #8596a9}
+.region21 .match-choices{max-height:180px;overflow:auto;padding:0 6px}
+.region21 .match-choices label{margin:3px 0}`;
+
+export function ClusterMatch({data,view,initialFit,record,epoch,onClose,run,selected,onSelect,onPreview,onCancel}){
+  const t=usePlotText(),report=useRef(null),demo=cearaExample(data);
+  const cols=Object.keys(data.columns),saved=view?.kind===kind?view:null;
+  const table=useMemo(()=>Object.fromEntries(cols.flatMap(name=>{
+    const values=data.columns[name];
+    if(!values.every(Number.isSafeInteger))return [];
+    const ids=[...new Set(values)].sort((a,b)=>a-b);
+    return ids.length>=2&&ids.length<=64?[[name,ids]]:[];
+  })),[data.columns]);
+  const [o,set]=useState(()=>saved?.options??{originIndicator:demo?'skater':'',targetIndicator:demo?'kmeans':'',
+    k:demo?12:Math.min(3,data.keys.length),weights:'queen',originIds:demo?[2]:[]});
+  const [fields,choose]=useState(()=>saved?.fields??(demo?cearaFields:[]));
+  const [r,show]=useState(null),[busy,wait]=useState(false),[error,fail]=useState('');
+  const {originIndicator:a,targetIndicator:b,originIds}=o;
+  const pair=column(a)&&column(b),inputs=pair?[]:fields;
+  const ids=r?.origin.ids??(column(a)?table[column(a)]??[]:a?Array.from({length:Math.min(64,o.k)},(_,i)=>i+1):[]);
+  const checked=ids.flatMap((id,i)=>originIds.includes(id)?[i]:[]);
+  const title=v=>column(v)||t(indicators[v]);
+  const match=r&&checked.length?match63(r,checked):null;
+  const update=p=>set(prev=>({...prev,...p}));
+  const clear=()=>{if(r)record(null,null);show(null);fail('')};
+  function change(p){clear();update(p)}
+  async function compute(e){
+    e?.preventDefault();
+    if(busy)return;
+    clear();wait(true);
+    try{show(await run(indicatorSpec({kind,fields:inputs,options:o})))}
+    catch(err){fail(err.message)}finally{wait(false)}
+  }
+  useEffect(()=>{
+    if(!saved)return;
+    if(initialFit)show(initialFit);
+    else if(autoRestore(saved,data))compute();
+    else fail(t('Review settings and run again.'));
+  },[]);
+  useEffect(()=>{
+    if(!r)return;
+    if(!match){record(null,null);return}
+    const {sizes,masked,unmatched,values}=match;
+    record(inputs,o,{counts:sizes,targetIds:r.target.ids,originIds:r.origin.ids,unmatched,matched:data.keys.length-unmatched,
+      ari:r.comparison.ari,nid:r.comparison.nid,overlap:r.comparison.counts,
+      ...(data.keys.length<=1000?{members:{keys:data.keys,labels:masked,targetIds:values}}:{})});
+  },[r,o]);
+  const chooseIndicator=origin=>{
+    const key=origin?'originIndicator':'targetIndicator';
+    return <label>{t(origin?'Select Origin Cluster Indicator':'Select Target Cluster Indicator')}
+      <select data-regional-setting={origin?'origin':'target'} value={o[key]} onChange={e=>{
+        const value=e.target.value;
+        change(origin?{[key]:value,originIds:[],targetIndicator:value===b?'':b}:{[key]:value});
+      }}>
+        <option value="">{t('Choose an indicator')}</option>
+        {Object.keys(table).map(name=><option key={name} value={'field:'+name} disabled={!origin&&a==='field:'+name}>{name}</option>)}
+        <optgroup label={t('Compute from variables')}>{Object.entries(indicators).map(([v,name])=>
+          <option key={v} value={v} disabled={!origin&&a===v}>{t(name)}</option>)}</optgroup>
+      </select>
+    </label>;
+  };
+  const legend=match?[...r.target.ids.map((id,i)=>({label:id,count:match.sizes[i],color:color(i+1)})),
+    ...(match.unmatched?[{label:t('Unmatched'),count:match.unmatched,color:color(0)}]:[])]:[];
+  const pages=match&&data.geometry?.some(Boolean)?clusterPages({t,report,style:{background:o.background,shape:o.shape},update,epoch,fail,
+    title:title(a)+' – '+title(b),fit:{sizes:match.sizes},legend}):{};
+  return <AnalysisFrame heading={t('Cluster Match Map')+(match?' · '+title(a)+' – '+title(b):'')}
+    className="region21" {...{selected,busy,error,onClose,onSelect,pages}} pageLabel={t}
+    rows={data.keys.length} result={match} keepSettings>
+    <style>{css}</style>
+    <form onSubmit={compute}>
+      <h2>{t('Cluster Match Map Settings')}</h2>
+      <fieldset disabled={busy}>
+        {chooseIndicator(true)}{chooseIndicator(false)}
+        <button type="button" disabled={!a||!b} onClick={()=>change({originIndicator:b,targetIndicator:a,originIds:[]})}>{t('Swap indicators')}</button>
+        {!pair&&(a&&!column(a)||b&&!column(b))&&<>
+          <label>{t('Number of Clusters')}<input type="number" value={o.k} data-regional-setting="k" required min={2}
+            max={Math.min(64,data.keys.length)} onChange={e=>change({k:+e.target.value,...(column(a)?{}:{originIds:[]})})}/></label>
+          <label>{t('Spatial weights')}<select data-regional-setting="weights" value={o.weights} onChange={e=>change({weights:e.target.value})}>
+            {Object.entries(weightsChoices(data)).map(([k,v])=><option key={k} value={k}>{t(v)}</option>)}</select></label>
+          <RegionFields max={30} fields={fields} columns={cols} change={v=>{clear();choose(v)}}/>
+        </>}
+        {a&&<><h3>{t('Select Clusters to Compare')} · {title(a)}</h3>
+          <div className="match-choices">{ids.map((id,i)=><label key={id}>
+            <input type="checkbox" data-origin-check={i} value={id} checked={originIds.includes(id)}
+              onChange={e=>update({originIds:e.target.checked?[...originIds,id]:originIds.filter(x=>x!==id)})}/> {id}
+            {r?' ('+r.origin.sizes[i]+')':''}
+          </label>)}</div></>}
+        <button type="submit" disabled={!a||!b||!checked.length||!pair&&!fields.length}>{t('OK')}</button>
+        <button type="button" onClick={onClose}>{t('Close')}</button>
+      </fieldset>
+      {error&&<p role="alert">{error}</p>}
+    </form>
+    <article ref={report}>
+      {match?<><p data-unmatched={match.unmatched}>{data.keys.length-match.unmatched} {t('matched')} · {match.unmatched} {t('unmatched')}</p>
+        <div className="match-grid">
+          <div className="match-legend">{legend.map(({label,count,color},i)=>{
+            const code=i===r.target.ids.length?0:i+1;
+            return <button key={i} data-cluster={'1-'+i} disabled={!count}
+              onClick={e=>onSelect(match.masked.flatMap((v,j)=>v===code?[j]:[]),mode(e))}>
+              <i style={{background:color}}/>{label} ({count})</button>;
+          })}</div>
+          <Regions mapStyle={{...o,categoryLabels:[t('Unmatched'),...r.target.ids]}} {...{data,onSelect,onPreview,onCancel,mode}} selected={new Set(selected)} fit
+            values={match.masked} pointColors={match.masked.map(color)}/>
+        </div>
+        <SaveMatch63 {...{data,run}} values={match.values}/>
+        <details><summary>{t('Overlap table')}</summary>
+          <p>ARI <b data-ari={r.comparison.ari}>{r.comparison.ari.toFixed(4)}</b> · NID {r.comparison.nid.toFixed(4)}</p>
+          <div style={{overflow:'auto'}}><table><thead><tr><th>{title(a)} ↓</th>{r.target.ids.map(id=><th key={id}>{id}</th>)}</tr></thead>
+            <tbody>{r.comparison.counts.map((row,i)=><tr key={i}><th>{ids[i]}</th>{row.map((n,j)=><td key={j}>
+              <button disabled={!n} data-overlap={i+'-'+j} onClick={e=>onSelect(r.origin.values.flatMap((v,k)=>v===i+1&&r.target.values[k]===j+1?[k]:[]),mode(e))}>{n}</button>
+            </td>)}</tr>)}</tbody></table></div>
+        </details></>:<p>{t('Choose two indicators and at least one origin cluster.')}</p>}
+    </article>
+  </AnalysisFrame>;
+}

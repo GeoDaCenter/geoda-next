@@ -88,9 +88,10 @@ function analysisOptions(kind,fields,o){
   if(Number.isFinite(o.opacity)&&o.opacity>=0&&o.opacity<=1)settings.opacity=o.opacity;
   return settings;
 }
+const {indicatorFields,mapIndicator}=require('./indicatorViews.cjs');
 const relatedFields=['initialField','upperField','indicator','boundField','colorField','group','coreField','reference','secondReference','horizontalField','verticalField','compareField','compareSecond'];
 function viewFields(v){
-  return [...new Set([...v.fields,...relatedFields.map(k=>v.options?.[k])].filter(Boolean))];
+  return [...new Set([...v.fields,...(v.kind==='match22'?indicatorFields(v.options):[]),...relatedFields.map(k=>v.options?.[k])].filter(Boolean))];
 }
 function autoRestore(view,data){
   return !!view&&regionAuto(view,data.keys.length)&&automaticPartition(view,data.keys.length)&&(!studies.includes(view.kind)||autoAnalysis(view.kind,view.options,data.keys.length))&&data.keys.length<=1000&&view.fields.length<=32&&
@@ -471,6 +472,7 @@ function editViews(views,edit,project){
   const mapped=f=>f===rename[0]?rename[1]:f;
   return views.map(v=>{
     const options={...v.options};
+    if(v.kind==='match22')for(const key of ['originIndicator','targetIndicator'])options[key]=mapIndicator(options[key],mapped);
     for(const key of relatedFields)if(options[key])options[key]=mapped(options[key]);
     return {...v,fields:v.fields.map(mapped),options};
   });

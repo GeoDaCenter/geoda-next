@@ -78,15 +78,16 @@ async function inspect63(task){
     return true;
   }
   if(task==='match'){
-    await run();
+    await click('button[type=submit]');
+    await wait(()=>all('[data-regions]').length===1&&all('[data-slot]').length===184&&q('[data-ari]'),'match map');
     const unmatched=()=>+q('[data-unmatched]').dataset.unmatched;
     const single=unmatched();
     await click('[data-origin-check="0"]');
     const both=unmatched();
     await click('[data-origin-check="0"]');
     await click('[data-cluster="1-2"]');
-    await brush(11);
-    await wait(()=>all('[data-regions] [fill="#bcc5cc"]').length===143,'unmatched');
+    await wait(()=>+root().dataset.count===11&&all('[data-regions] [data-selected=true]').length===11,'linked match');
+    await wait(()=>all('[data-regions] [fill="#ffffff"]').length===143,'unmatched');
     q('[data-match-save]').scrollIntoView({block:'center'});
     return {single,both,field:q('[data-match-field]').value};
   }

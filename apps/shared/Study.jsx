@@ -4,6 +4,7 @@ import tools from './analysis-tools.json';
 import extensions from './extensions.json';
 import advanced from './advanced.json';
 import { Density30 } from './Density30.jsx';
+import {ClusterMatch} from './ClusterMatch.jsx';
 import { Validity22 } from './Validity22.jsx';
 import { Regional21 } from './Regional21.jsx';
 import { Spatial21 } from './Spatial21.jsx';
@@ -139,7 +140,9 @@ function StatisticalStudy({ mapReady, record, kind, state, query, send, onClose,
         <Weights22 {...props} theme={state.theme} active={state.activeWeights} names={state.weightNames}/>
       ) : ['heat30','dbscan30','hdbscan30'].includes(kind) ? (
         <Density30 epoch={epoch} {...props} initialFit={state.lisaResult?.fit}/>
-      ) : ['validity22','match22'].includes(kind) ? (
+      ) : kind==='match22' ? (
+        <ClusterMatch {...props} epoch={epoch} initialFit={state.lisaResult?.fit}/>
+      ) : kind==='validity22' ? (
         <Validity22 {...props}/>
       ) : ['schc','skater','redcap'].includes(kind) ? (
         <Regional21 {...props} epoch={epoch} initialFit={state.lisaResult?.fit}/>

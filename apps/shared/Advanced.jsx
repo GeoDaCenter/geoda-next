@@ -172,14 +172,14 @@ export function Regions({ data, values, selected, onSelect, onPreview, onCancel,
             'data-medoid': medoids?.includes(i) || undefined,
             'data-selected': selected.has(i),
             fill: medoids?.includes(i) ? '#13202b' : pointColors?pointColors[i]:values[i] === 0 ? '#bcc5cc' : swatch(values[i] - 1),
-            stroke: selected.has(i)?'#ff7315':'white',
+            stroke: selected.has(i)?'#ff7315':pointColors&&values[i]===0?'#8796a6':'white',
             strokeWidth: selected.has(i)?1.35:0.55,
             opacity: selected.size && !selected.has(i) ? 0.28 : 1,
             onClick: (e) => onSelect([i], mode(e)),
           };
           const title = (
             <title>
-              {data.keys[i]+' · '+values[i]}
+              {data.keys[i]+' · '+(mapStyle?.categoryLabels?.[values[i]]??values[i])}
             </title>
           );
           return Array.isArray(shape) ? (

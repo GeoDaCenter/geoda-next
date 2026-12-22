@@ -4,11 +4,13 @@ const advanced=require('./advanced.json');
 const {modeOptions79}=require('./spectralOptions.cjs');
 const pam=require('./extensions.json').pam.options;
 const rateKinds=['rate','risk','eb','spatialrate','spatialeb'];
-const methods=['maxp','azp','pca','mds','pam','tsne','spectral',...rateKinds];
+const {indicatorSpec,indicatorOptions,indicatorFields}=require('./indicatorViews.cjs');
+const methods=['match22','maxp','azp','pca','mds','pam','tsne','spectral',...rateKinds];
 const themes=[...Object.keys(require('./category18.json')),'quantile'];
 const mdsDefaults={algorithm:'classic',distance:'euclidean',dimensions:2,transform:'z',power:false,neighbors:6,ties:'first',iterations:1000,epsilon:1e-6};
 const maxp=require('./extensions.json').maxp.options;
 const defaults={
+  match22:{k:12,weights:'queen'},
   maxp:{...maxp,iterations:1,starts:99,seed:123456789,minSize:1,serialSa:false,inspectGrowth:false},
   azp:{...advanced.azp.options,iterations:1,seed:123456789,initialSchc:false,serialSa:false,searchTrace:false},
   pca:{solver:'SVD',transform:'z'},
@@ -39,6 +41,7 @@ const zoneChecks={k:integer(2,128),search:one('azp','sa','tabu'),weights:one('qu
   cooling:v=>Number.isFinite(v)&&v>0&&v<1,minSize:integer(1,100000),maxSize:integer(0,100000),
   initialField:field,boundField:field,upperField:field,bound:number(0,Number.MAX_VALUE),upperBound:number(0,Number.MAX_VALUE)};
 function analysisOptions(kind,fields,options){
+  if(kind==='match22')return indicatorOptions(kind,fields,options);
   const embedding=['pca','mds','tsne'].includes(kind);
   if(fields.length>128||new Set(fields).size!==fields.length||
     (rateKinds.includes(kind)?fields.length!==2:fields.length<(embedding?2:kind==='pam'&&options.centroid?0:1)))return null;
@@ -128,6 +131,7 @@ function splitAnalysis(kind,o){
   return {params,settings};
 }
 function analysisSpec({kind,fields:x,options:o}){
+  if(kind==='match22')return indicatorSpec({kind,fields:x,options:o});
   const {params,settings}=splitAnalysis(kind,o);
   if(kind==='maxp')return {model:'cluster_tool',method:kind,x,options:{...params,statistics:true,inspectGrowth:o.inspectGrowth,serialSa:o.serialSa}};
   if(kind==='azp')return {model:'cluster_tool',method:kind,x,options:{...params,statistics:true,
@@ -158,6 +162,7 @@ function analysisSpec({kind,fields:x,options:o}){
   return {model:'cluster_tool',method:kind,x,options};
 }
 function autoAnalysis(kind,options,n){
+  if(kind==='match22')return n>=2&&(indicatorFields(options).length===2||options.k<=n);
   if(kind==='maxp')return n>=3&&options.minSize<=n&&options.starts*n<=10000000;
   if(kind==='azp')return n>=3&&options.k<n&&options.minSize*options.k<=n;
   if(options.k>n||options.axes?.some(i=>i>=n))return false;
