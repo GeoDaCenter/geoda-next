@@ -102,7 +102,7 @@
 |1|Select|矩形、圆和线、Shift 单击切换和拖选追加已核，见 242|
 |2|Invert Select|Oaxaca 0 ↔ 570，Web 按钮和两端工具已核，见 242|
 |3|Add Map Layer|连接窗口、叠放、自动显示图层设置和当前地图保留见 243，最多 20 层|
-|4|Map Layer Settings|按图层数选择设置入口，待核单层与多层切换|
+|4|Map Layer Settings|单层、多层、显隐计数与右键关联设置已核，见 244|
 |5|Zoom In|切换放大模式，待核鼠标锚点|
 |6|Zoom Out|切换缩小模式，待核缩放限制|
 |7|Pan|切换平移模式，待核触控板与拖动手势|
@@ -714,6 +714,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - [卷一 §3.6.1](https://lanselin.github.io/introbook_vol1/multilayer.html#loadmultiplelayers)图示和旧版实测：点击加号，另开 Connect to Data Source。关闭不动地图；在 Carjackings 从 Recent 选 ChicagoCCA，自动打开设置，原点层在上且为 current map，面层在下。
 - Next 为地图添加单独传递 overlay 模式，复用 File / Database / Web / Recent / Sample Data 选择器，隐藏项目类型。Rust 在当前层下插入并重排关联，不切换表格，不改变派生图层自动激活行为。geoda_layer_add 省略 name 打开窗口，提供内置名称则直接添加。重建分析窗口时沿用原图层配置。
 - visit243 中文 Electron 与英文 Web 均由连接窗口选 ChicagoCCA，自动出现两层列表；再用工具添加 ChicagoSDOH。保存并重开 .gda 仍是 1,412 行、11 月 207 个选中，Beat 直方图可用。Rust 另测层 ID、顺序与选择持久化。新增图层入口实测为样例数据，未逐格式回放。
+
+### 地图窗口 · Map Layer Settings · 阶段 244
+
+- 旧版实看单层 Oaxaca 与双层 Carjackings。单击显隐开关，设置窗口留在原处。当前、附加层均可右键 Set Highlight Association，字段起初空白，Show connect line 初始关闭。参照[卷一 §3.6.1.1](https://lanselin.github.io/introbook_vol1/multilayer.html#map-layer-setting-options)及[§3.8.1](https://lanselin.github.io/introbook_vol1/linkedmultilayer.html#specifying-an-inter-layer-linkage)。
+- Next 单独显示图层列表，保留 Layers & style 入口。关联与样式按需展开，当前层的关联菜单以列表中选定的另一层为目标。Rust 加入旧版从零开始的 (Use Sequences)，项目 fields 空串标记原始行号。geoda_layer_settings 打开窗口，geoda_map_association 设置或清除关联，校验 layerId，地图状态报告匹配数。
+- visit244 中文桌面和英文浏览器通过。单层右键、两层开关、样式与关联定位、连线开关、错误参数检查。Commu_Area ↔ area_num_1 为 1,412 对，改用目标行序号得 1,408 对和 4 条未匹配。双侧行序号匹配 77 对，保存重开 .gda 后仍关联所选 3 个社区，颜色 #446699，截图 runs/phase244/association.png。旧版直接使用自带列选择器显示的 id 演示，数值对照采用教材字段与本地数据独立统计。
 
 ## 复核依据
 

@@ -52,7 +52,7 @@ export function MapTools({project,counts,onAdd,onInvert,settings,change,open}){
     {mode('select',select,'Select')}
     {tool('invert',invert,'Invert Select',onInvert,!onInvert)}
     {tool('add',add,'Add Map Layer',onAdd,project.layers.length>=20)}
-    {tool('settings',layers,'Map Layer Settings',project.layers.length>1?settings:open,false,undefined,
+    {tool('settings',layers,'Map Layer Settings',settings,false,undefined,
       counts?.length?' · '+counts.reduce((n,c)=>n+c.related,0)+' linked':null)}
     <hr/>
     {mode('zoomIn',zoomIn,'Zoom In')}

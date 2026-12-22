@@ -166,7 +166,7 @@ function DialogWindow({kind,epoch,entry,preview,theme,index,layer,state,project,
           />;
   if(kind==='layerSettings')return <div className="gda-layers">
     <LayerSettings project={s.project} counts={s.associationCounts} selectionCount={s.selected}
-      onChange={edit=>api.layer(epoch,edit)} close={close}/>
+      onStyle={()=>api.action('LAYER_STYLE',epoch)} onChange={edit=>api.layer(epoch,edit)} close={close}/>
   </div>;
   if(kind==='layers')return <Layers standalone
               project={s.project} theme={s.theme} onTheme={settings=>window.geo.theme(s.epoch,settings)}

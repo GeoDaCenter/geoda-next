@@ -28,7 +28,7 @@ async function drive81(step) {
     const target=q(sel),box=target.getBoundingClientRect();
     target.dispatchEvent(key?new KeyboardEvent('keydown',{key:'F10',shiftKey:true,bubbles:true,cancelable:true}):
       new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:box.x+20,clientY:box.y+12}));
-    await wait(()=>q('.layer-menu')?.ariaLabel===q(sel).textContent.replace(' (current)',''));
+    await wait(()=>q('.layer-menu')?.ariaLabel===q(sel).dataset.name);
     return Array.from(document.querySelectorAll('.layer-menu button'),el=>el.innerText);
   }
   if(step==='menu'){
@@ -62,6 +62,7 @@ async function drive81(step) {
     await wait(()=>document.activeElement?.id==='associate-field');
     await set('#associate-field','Commu_Area');
     await set('#associate-source','area_num_1');
+    await click('#associate-lines');
     await set('#associate-color','#335577');
     await click('#associate-set');
     await wait(()=>q('#layer-settings')?.textContent.includes('297 linked'));

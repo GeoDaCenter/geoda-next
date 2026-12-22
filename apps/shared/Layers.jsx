@@ -124,7 +124,7 @@ export function Layers({ autoSettings=false, settingsShown, standalone=false, ch
         .map-panel .map-head{width:100%;display:flex;justify-content:space-between;align-items:center;font:650 15px system-ui}
       `}</style>
       {!desktop&&toolbar}
-      {layers.length>1&&settings&&<LayerSettings {...{project,counts,selectionCount,onChange}} close={()=>setSettings(false)}/>}
+      {settings&&<LayerSettings onStyle={open} {...{project,counts,selectionCount,onChange}} close={()=>setSettings(false)}/>}
       <div ref={drawer} className="map-panel" data-standalone={standalone} popover={standalone?undefined:"auto"} id="map-panel" aria-label="Layers and style">
       <div className="map-head">Layers &amp; style<button type="button" onClick={()=>standalone?window.geo.close():drawer.current.hidePopover()}>Done</button></div>
       {desktop&&toolbar}
@@ -134,7 +134,7 @@ export function Layers({ autoSettings=false, settingsShown, standalone=false, ch
         project={project} count={neighborCount} change={change}/>}
 
       <select
-        onContextMenu={e=>{if(layers.length>1) {e.preventDefault();setSettings(true);}}}
+        onContextMenu={e=>{e.preventDefault();setSettings(true)}}
         id="layer-active"
         aria-label="Active layer for brushing, plots and table"
         title={current.name + ' · ' + current.rows.toLocaleString() + ' observations'}

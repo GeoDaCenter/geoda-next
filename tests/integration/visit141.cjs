@@ -37,7 +37,7 @@ async function control(step,online){
     if(q('#layer-palette,.map-open'))throw Error('Duplicate map controls');
     if(!window.geo&&!q('.panel .map-tools'))throw Error('Missing map toolbar');
     if(window.geo&&q('.map-tools').getClientRects().length)throw Error('Main toolbar leak');
-    if(window.geo)options('layers');else q('#layer-settings').click();
+    if(window.geo)options('layers');else {q('#layer-settings').click();await wait(()=>q('#layer-styles'));q('#layer-styles').click()}
     await wait(()=>q('#map-panel:popover-open'));
     await delay(200);
     if(q('#theme-field').getBoundingClientRect().width<25)throw Error('Map field is clipped');

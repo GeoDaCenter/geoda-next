@@ -260,6 +260,7 @@ export const workspaceTools=[
   tool('selection','Select up to 100 source row keys using the current selection revision. An empty replace clears the selection.',
     {epoch,revision:string(24),mode:choice('replace','add','subtract','toggle'),keys:list(0,100)},
     ['epoch','revision','mode','keys']),
+  tool('layer_settings','Open Map Layer Settings for the current project, including selection counts and linked highlighting.',{epoch},['epoch']),
   tool('layer_add','Add a bundled sample under the current map without replacing its table, windows or selection. Omit name to show Connect to Data Source for the user to choose a file, database, URL or sample. Maximum 20 layers.',
     {epoch,name:choice(...Object.keys(samples))},['epoch']),
   tool('layer_activate','Switch to a layer from workspace_state by zero-based index and layerId. Each layer restores its own configured windows. Set snapshot=true to read the target layer and its new window IDs under the same version guard.',
@@ -906,6 +907,10 @@ export async function workspaceCommand(name,args,host){
     await host.select(epoch,{base,mode,keys});
     const {revision,selectedCount,selectedKeys}=await query({});
     return {epoch,revision,selectedCount,selectedKeys};
+  }
+  if(name==='geoda_layer_settings'){
+    await host.layerSettings();
+    return {epoch,opened:true};
   }
   if(name==='geoda_layer_add'){
     if(initial.project.layers.length>=20)throw Error('Up to 20 layers.');

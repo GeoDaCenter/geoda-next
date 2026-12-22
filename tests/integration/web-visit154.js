@@ -16,6 +16,8 @@ runMenuTest(async({call,menu})=>{
   if(buttons.length!==10||buttons.at(-1)!=='layer-refresh'||q('.map-open,#layer-palette'))
     throw Error('Unexpected map tools '+buttons);
   q('#layer-settings').click();
+  await wait(()=>q('#layer-styles'));
+  q('#layer-styles').click();
   await wait(()=>q('#map-panel:popover-open'));
   q('.map-head button').click();
   q('.plot.map').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));

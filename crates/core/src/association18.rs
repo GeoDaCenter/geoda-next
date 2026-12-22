@@ -99,7 +99,9 @@ impl Association {
     }
 }
 
-fn key(ds: &Dataset, row: usize, col: usize) -> Option<String> {
+fn key(ds: &Dataset, row: usize, col: Option<usize>) -> Option<String> {
+    // Classic MapLayer::GetKeyColumnData uses source slots, starting at 0.
+    let Some(col) = col else { return Some(row.to_string()) };
     match ds.cell(row, col) {
         Value::String(s) if !s.trim().is_empty() => Some(s.trim().to_owned()),
         Value::Number(n) => n
@@ -207,9 +209,15 @@ impl Data {
             return Err("Highlight associations require two spatial layers.".into());
         }
         let col = |ds: &Dataset, i: usize| {
+            // Empty is the classic "(Use Sequences)" key. Real names, including
+            // one literally called "(Use Sequences)", remain ordinary columns.
+            if config.fields[i].is_empty() {
+                return Ok(None);
+            }
             ds.columns
                 .iter()
                 .position(|n| n == &config.fields[i])
+                .map(Some)
                 .ok_or("Unknown association field.")
         };
         let (ca, cb) = (col(left, 0)?, col(right, 1)?);

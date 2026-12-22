@@ -502,6 +502,10 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
       toolBusy.current=true;
       try{
         return await workspaceCommand(name,args,{
+          layerSettings(){
+            if(document.querySelector('dialog[open]'))throw Error('Finish the current dialog first');
+            flushSync(()=>{showMap(true);setSettingsEpoch(latest.current.epoch)});
+          },
           async addMapLayer(id){
             if(document.querySelector('dialog[open]'))throw Error('Finish the current dialog first');
             if(!id){flushSync(()=>openSource({overlay:true}));return}
@@ -557,7 +561,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
       }finally{toolBusy.current=false}
     }
     const {scene,epoch}=latest.current;
-    const edit=mapCommand(name,args,scene);
+    const edit=mapCommand(name,args,{...scene,epoch});
     if(edit){
       if(edit.action==='basemap'&&args.online)enableTiles(epoch);
       const result=await core.command({op:'layer',epoch,edit});
@@ -566,7 +570,7 @@ function Workspace({ core, initial, ready, initialViews, close, demo }) {
     }
     const current=latest.current.scene;
     const tiles=currentFrame(current.project)?'ready':edit?'loading':document.querySelector('[data-online-map]')?.dataset.onlineMap;
-    return mapState({...current,epoch,tiles});
+    return mapState({...current,epoch,tiles,associationCounts:latest.current.associationCounts});
   }),[core]);
   function editLayer(edit) {
     if(edit.action==='basemap')enableTiles(latest.current.epoch);

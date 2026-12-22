@@ -354,6 +354,7 @@ const panels=new Map();
 let currentAnalysis;
 function mapPanel(id){
   if(!latest?.project)return;
+  if(id==='layerSettings')panel('layerSettings',{state:latest});
   if(id==='baseOptions')panel('basemap',{project:latest.project});
   if(id==='overviewVariables')panel('overview',{state:latest});
   if(id==='layers'||id==='neighborColors'){
@@ -803,6 +804,7 @@ ipcMain.on('theme', (event, epoch, settings) => {
   send({ op: 'theme', epoch, x, y, field, method, k });
 });
 ipcMain.on('action', async (event, action, epoch, base, fileType) => {
+  if(fromPanel(event,'layerSettings')&&action==='LAYER_STYLE'&&epoch===latest.epoch)return mapPanel('layers');
   if (!(fromToolbar(event)||fromPanel(event,'layers')&&['INVERT','ADD'].includes(action)||action==='OPEN'&&fromPanel(event,'connect')) || pendingCsv) return;
   if(epoch!==latest?.epoch||latest.empty&&action!=='OPEN')return;
   if(action==='CLOSE')return closeProject();
@@ -1028,7 +1030,8 @@ function startNative(empty){
         },430);
         return;
       }
-      if(['layers','baseOptions'].includes(id))return mapPanel(id);
+      if(id==='layers')return mapPanel('layerSettings');
+      if(id==='baseOptions')return mapPanel(id);
       if(['select','pan','zoomIn','zoomOut','fit','refresh'].includes(id)){
         if(id==='refresh')win.webContents.send('map-options','refresh');
         const camera=id==='fit'?[.5,.5,1]:id==='refresh'?latest.project.camera:null;
@@ -1287,6 +1290,10 @@ app.whenReady().then(async () => {
           if(!latest?.empty||panels.has('connect')||pendingCsv||loading)throw Error('Finish the current data source first');
           panel('connect',{entry});
           if(!panels.has('connect'))throw Error('Cannot open source window');
+        },
+        layerSettings(){
+          if(panels.has('connect'))throw Error('Finish the current layer dialog first');
+          mapPanel('layerSettings');
         },
         addMapLayer(name){
           if(panels.has('connect')||panels.has('layerSettings'))throw Error('Finish the current layer dialog first');

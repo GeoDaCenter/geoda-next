@@ -25,6 +25,11 @@ export const mapTools=[
     tool:choice('select','pan','zoomIn','zoomOut'),fit:boolean,statusBar:boolean,
     camera:{type:'array',items:{type:'number'},minItems:3,maxItems:3}
   }),
+  tool('association','Set or clear linked highlighting from the active layer to another visible dataset. Supply target index and layerId from workspace_state. Use sourceField and targetField, or sourceSequence/targetSequence=true for the zero-based original row numbers. Lines default to off.',{
+    index:{type:'integer',minimum:0,maximum:19},layerId:{type:'string',minLength:1,maxLength:60},
+    sourceField:{type:'string',minLength:1,maxLength:1024},targetField:{type:'string',minLength:1,maxLength:1024},
+    sourceSequence:boolean,targetSequence:boolean,lines:boolean,color,clear:boolean
+  },['index','layerId']),
   tool('layer','Change visibility or opacity of one map layer by zero-based index.',{
     index:{type:'integer',minimum:0},visible:boolean,opacity:{type:'number',minimum:0,maximum:1}
   },['index'])
@@ -34,13 +39,17 @@ export function clampCenter(project,axis,value){
   const [lo,hi]=project.cameraBounds?.[axis]??[0,1];
   return Math.max(lo,Math.min(hi,value));
 }
-export function mapState({project:p,theme:t,epoch,tiles}){
+export function mapState({project:p,theme:t,epoch,tiles,associationCounts=[]}){
   const ids=coloredClasses(t);
   return {epoch,field:t.field,method:t.method,classes:ids.length,colors:ids.map(i=>t.legend[i].color),
     legend:{...mapStyle(t),position:p.legendPosition??null,width:p.legendWidth??0},
     palettes:Object.keys(presets),sources:sources.filter(s=>s!=='maplibre'||(p.mapLibreCoverage??p.coverage)),
     statusBar:!t.mapStyle?.hide_status,tool:p.mapTool||'select',camera:p.camera,cameraBounds:p.cameraBounds,tiles:p.background&&p.mapExtent?tiles||'loading':undefined,
     basemap:p.background&&p.coverage?p.baseMap||{source:'maplibre'}:{source:'none'},
+    associations:(p.associations||[]).map(a=>{
+      const i=a.layers.indexOf(p.layers.findIndex(l=>l.active));
+      return {...a,...(i>=0?associationCounts.find(c=>c.target===a.layers[1-i]):null)};
+    }),
     layers:p.layers.map(({name,active,visible,opacity},index)=>({index,name,active,visible,opacity}))};
 }
 export function mapCommand(name,args,state){
@@ -90,6 +99,22 @@ export function mapCommand(name,args,state){
       const [x,y,z]=camera;
       if(z<1||z>24||[x,y].some((n,i)=>n!==(clampCenter(p,i,n))))throw Error('Camera outside map extent');
       return edit('camera',camera);
+    }
+    case 'geoda_map_association':{
+      const {index:target,layerId,clear,...config}=args;
+      if(target===index||!p.layers[target]||layerId!==state.epoch+'@'+(p.viewIds?.[target]??target))
+        throw Error('Refresh geoda_workspace_state and choose a different layer.');
+      if(clear){
+        if(Object.keys(config).length)throw Error('Clear takes no style or field settings.');
+        return {action:'clear_association',index:target,value:null};
+      }
+      function field(side){
+        const name=config[side+'Field'],seq=config[side+'Sequence'];
+        if(Boolean(name)===Boolean(seq))throw Error('Specify either a field or sequence for '+side);
+        return name??'';
+      }
+      return {action:'associate',index:target,value:{associated:field('source'),field:field('target'),
+        lines:config.lines??false,color:config.color??'#ff0000'}};
     }
     case 'geoda_map_layer':{
       const {index,visible,opacity}=args;
