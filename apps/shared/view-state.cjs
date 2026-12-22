@@ -259,6 +259,8 @@ function resultViews(snapshot,view,fields){
         !Array.isArray(values)||!values.length||values.some(v=>!Number.isInteger(v)||v<1||v>20))
       throw Error('Invalid cluster map output');
     const labels=[...new Set(values)].sort((a,b)=>a-b);
+    if(view.method==='ward'&&(!Number.isInteger(view.k)||view.k<2||labels.length!==view.k||
+        labels.some((value,i)=>value!==i+1)))throw Error('Saved labels do not match the dendrogram cut.');
     const colors=Object.fromEntries(labels.flatMap((v,i)=>clusterColors[v-1]?[[i,clusterColors[v-1]]]:[]));
     return checkedViews([...snapshot,{kind:'mapView',fields:[view.field],
       options:{style:'unique',colors,clusterSource:view.method}}]);

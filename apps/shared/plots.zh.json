@@ -1,4 +1,6 @@
 {
+  "Hierarchical Cluster Map": "层次聚类地图",
+  "Saved labels do not match the dendrogram cut.": "类别与树状图的切割位置不一致，请重新切树。",
   "KMeans Cluster Map": "KMeans 聚类地图",
   "KMedians Cluster Map": "KMedians 聚类地图",
   "KMedoids Cluster Map": "K 中心点聚类地图",

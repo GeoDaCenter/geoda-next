@@ -68,7 +68,9 @@ export function Panel({title,layout,style,keys,links,selected,values,compare,bar
       style.editCo(all,next.colors);
     }else (changeOrder??reorder)(next.order);
   }
-  return <WindowFrame className="stat-panel" heading={tools?.clusterSource&&method==='unique'?[t(clusterMapNames[tools.clusterSource]),'·',title,'·',t('Unique Values')].join(' '):title+(method&&method!=='themeless'?' · '+(variableClasses.includes(method)?
+  const clusterHeading=tools?.clusterSource&&method==='unique'?
+    t(clusterMapNames[tools.clusterSource])+' ('+legend.filter(l=>l.count&&l.label!=='No data').length+' '+t('clusters')+') · '+title+' · '+t('Unique Values'):null;
+  return <WindowFrame className="stat-panel" heading={clusterHeading??title+(method&&method!=='themeless'?' · '+(variableClasses.includes(method)?
     types73[method].replace(/5$/,String(style.breaks.length+1)):types73[method]||method.slice(7)):'')}
     shortcuts={<>
       {!style.cartogram&&hover!=null&&<small className="map-hover">{typeof hover==='string'?hover:keys[hover]+' · '+(values?format(values[hover]):legend[classes[hover]].label)}</small>}

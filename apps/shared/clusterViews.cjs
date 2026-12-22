@@ -4,7 +4,7 @@ const clusterColors=['#a6cee3','#1f78b4','#b2df8a','#33a02c','#fb9a99','#e31a1c'
   '#cab2d6','#6a3d9a','#ffff99','#b15928'];
 // Only ordinary categorical outputs with one positive integer per row.
 const clusterMapNames={kmeans:'KMeans Cluster Map',kmedians:'KMedians Cluster Map',
-  pam:'KMedoids Cluster Map',spectral:'Spectral Clustering Map'};
+  pam:'KMedoids Cluster Map',spectral:'Spectral Clustering Map',ward:'Hierarchical Cluster Map'};
 const clusterMapKinds=Object.keys(clusterMapNames);
 const partitions=['kmeans','kmedians'];
 const {regionKinds}=require('./regionalViews.cjs');

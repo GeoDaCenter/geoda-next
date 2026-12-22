@@ -28,7 +28,7 @@
 |16|3D Scatter Plot|操作，Data 与 OpenGL、旋转、投影、选框、颜色|两端验证 X/Y/Z、六个滑块、三轴旋转、带权重选框、导出和重开|见 16、16.1 与 16.2，仍有双键平移与右拖差异|
 |17|Parallel Coordinate Plot|操作，双列移入移出、圆柄排序、标准化、分类及图例菜单|两端实测鼠标与键盘排序、分位图例、刷选、复制、导出和重开|见 17、17.1，保留最多 32 轴限制|
 |18|Conditional Plot|操作，四种变量框、分面分类、区间与地图菜单|两端验证空分面、单条件、联动、图例、导出、重开及地图三种选区|见 18、18.1、18.2，仍有 64 格限制|
-|19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 4 种聚类独立地图已复核|各项差异见 19.1–19.19 及后续复核|
+|19|Clusters|操作，19 项均已走查|PCA、MDS、t-SNE 与 5 种聚类独立地图已复核|各项差异见 19.1–19.19 及后续复核|
 |20|Moran Scatter Plot|操作，单变量与双变量运行，差分提示、EB 对话框及右键|四类窗口、跨期校验、配色和推断接口，双端项目重开通过|无权重交互、部分扩展面板和剪贴板仍待核，见 20.1|
 |21|Spatial Correlogram / Distance Scatter Plot|操作，两个参数窗口、估算和相关图 Apply。距离散点图菜单补核源码|双端 15 组相关、三条 LOESS、按配对联动、配色和重开通过|见 21.1–21.2，下一项 Cluster Maps|
 |22|Cluster Maps|操作，局部 Moran、Geary 等分项见下表|双端项目恢复、MCP 和 WebMCP 逐项验证|见 22.1–22.9，下一项 Time|
@@ -301,7 +301,7 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 ### 19.8　Hierarchical · 阶段 175
 
 - 旧版实操（Oaxaca 副本）选择三个变量，Ward 锁定欧氏距离，Single 可更改距离。默认 k=2、Z、CL，Run 后拖红线到 6 簇，Summary 右键有 Save、Copy、Select All，保存 HIER6 后出现独立地图。安装版叶节点朝右，[第二册 §5.4 图 5.14、5.16](https://lanselin.github.io/introbook_vol2/implementation-3.html) 朝上。
-- Next 保留参数栏，分开显示树、摘要与分类地图。支持两种朝向、分支和叶节点联动、切割线键盘操作、右键文本操作、地图选区形状和导出。保存类别后切到同窗地图页，独立结果窗仍待统一。MCP/WebMCP 可设置 treeOrientation、hierarchyPage、legacy_ward、explain、dissimilarity 等，显示设置不传给 Rust；返回切点统计及小样本合并序列。
+- Next 保留参数栏，分开显示树、摘要与分类地图。支持两种朝向、分支和叶节点联动、切割线键盘操作、右键文本操作、地图选区形状和导出。独立保存结果和切割校验见 19.8.1。MCP/WebMCP 可设置 treeOrientation、hierarchyPage、legacy_ward、explain、dissimilarity 等，显示设置不传给 Rust；返回切点统计及小样本合并序列。
 - Electron 中文与 Chromium 英文通过 visit175。ChicagoCCA 十变量，76 次合并、19 个切点，Ward k=5 的 21/15/15/13/13 及写回字段逐行匹配 CLhc5（77/77）。BSS/TSS：Ward 0.644089，Complete 0.600629；Single 0.120391、Average 0.522971 与既有独立基准一致，书中分别印为 0.120291、0.522972。验证旋转后点选、键盘切树、摘要全选、地图切换与工具写回；未对系统剪贴板内容做断言。
 
 ### 19.9　DBScan 与 DBScan* · 阶段 176
@@ -844,6 +844,12 @@ Next 用相同数据、变量和类数，表格选择前 33 行来覆盖两个�
 - 旧版 ChicagoCCA 选 TOT_POP、WHITE、UNEMP，Z 标准化，k=4。FastPAM 使用 LAB、Manhattan，查看 [卷二图 7.14](https://lanselin.github.io/introbook_vol2/kmedoids.html)。Spectral 默认 2 邻居，切换 Gaussian 后 σ=0.577350，KMeans++、150 个起点、300 次迭代，参考[卷二图 8.8](https://lanselin.github.io/introbook_vol2/implementation-6.html)。两者的地图右键菜单与 19.4.1 相同。
 - 两项支持 Run & Show Map、结果页 Save / Show Map 和 geoda_cluster_save 的 openMap。使用中英文标题、底图按钮和独立窗口，保留分析页。教材的黑色中心点可在分析页查看，当前安装版的独立图未见单独的黑色标记，Next 独立图同样使用分类色。菜单差异见 19.4.1。
 - phase267 在 Electron 中文 Metal 和 Chromium 英文分别按界面发布 K Medoids、工具发布 Spectral。逐条核对 77 个类别与表格，大小 22/20/18/17 和 48/13/12/4 均匹配旧版。点第一项后工作区选中 22 条，再发布第二张地图仍有 22 条。截图 runs/phase267/medoid-map.png。
+
+### 19.8.1　Hierarchical 保存树切割结果 · 阶段 269
+
+- 旧版 ChicagoCCA 三变量，Ward 默认 k=2，Run 后 Save/Show Map 启用。用辅助功能将簇数设为 5 后打开 Summary 再保存，标题显示 5 clusters，图例却仍为 40、37，可能未触发原生下拉框切树事件。右键与 19.4.1 一致。[卷二图 5.14 和 5.16](https://lanselin.github.io/introbook_vol2/implementation-3.html) 使用十变量，五类应为 21/15/15/13/13。
+- Next 保留树或摘要页，另开独立图。标题取实际图例类别数。保存前拒绝簇数不符、跳号的树切割结果，MCP 和 WebMCP 通过 geoda_cluster_save 的 openMap 进入同一校验。没有把切割结果参数当成地图分类边界保存。
+- phase269 中文 Electron/Metal、英文 Chromium 通过。十变量原始 Ward，界面输入从 2 直接改为 5，逐条核对 77 个树叶颜色、写入值和样本 CLhc5，计数匹配教材。工具改为 k=3 后另存为 34/28/15，原五类图仍在。针对错误切割的独立回归断言通过。截图 runs/phase269/ward-map.png。
 
 ## 复核依据
 

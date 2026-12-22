@@ -241,7 +241,7 @@ export const workspaceTools=[
     {epoch,id,offset:integer(0,1000),limit:integer(1,100)},['epoch','id']),
   tool('cluster_tree','Return a fitted regional spanning tree or its cut forest as symmetric GWT text. By default use the displayed export setting. For unconstrained REDCAP set compareCuts to compare cut edges by row ID against SCHC or SKATER.',
     {epoch,id,completeTree:bool,compareCuts:bool},['epoch','id']),
-  tool('cluster_save','Save displayed labels (field, zero for noise). Set openMap for K Means, K Medians, K Medoids or Spectral to open a linked Unique Values map. Match maps save original target IDs with unmatched rows left blank. HDBSCAN accepts any combination of field, coreField, membershipField and outlierField. Use distinct new names. Returns a new epoch.',
+  tool('cluster_save','Save displayed labels (field, zero for noise). Set openMap for K Means, K Medians, K Medoids, Spectral or Hierarchical to open a linked Unique Values map. Match maps save original target IDs with unmatched rows left blank. HDBSCAN accepts any combination of field, coreField, membershipField and outlierField. Use distinct new names. Returns a new epoch.',
     {epoch,id,field:string(64),openMap:bool,coreField:string(64),membershipField:string(64),outlierField:string(64)},['epoch','id']),
   tool('pair_rows','Read distance scatter pairs in increasing distance order (omit bin) or unique keys in one correlogram bin (one-based). Distances, counts, autocorrelation and LOWESS are in summary.bins.',
     {epoch,id,bin:integer(1,200),offset:integer(0,1000000),limit:integer(1,100)},['epoch','id']),
@@ -1586,7 +1586,8 @@ export async function workspaceCommand(name,args,host){
     const fields=targets.map(({field,source})=>({field,values:prior.kind==='match22'?out.targetIds:out[source]}));
     if(fields.some(f=>f.values?.length!==initial.rows))throw Error('Incomplete HDBSCAN measures');
     if(args.openMap&&!clusterMapKinds.includes(prior.kind))throw Error('This result does not support a unique values cluster map');
-    const resultView=args.openMap?{kind:'clusterMap',method:prior.kind,field:fields[0].field}:undefined;
+    const resultView=args.openMap?{kind:'clusterMap',method:prior.kind,field:fields[0].field,
+      ...(prior.kind==='ward'?{k:prior.options.k}:{})}:undefined;
     const next=await host.edit(epoch,{keys:out.keys,fields},resultView);
     if(!next||next===epoch)throw Error('No table change confirmed');
     const saved={epoch:next,field:args.field?.trim(),fields:fields.map(f=>f.field),rows:initial.rows};

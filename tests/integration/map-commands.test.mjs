@@ -6,11 +6,22 @@ import {mapCommand,mapState,mapTools} from '../../apps/shared/mapCommands.mjs';
 import {palette,presets} from '../../apps/shared/palette106.mjs';
 
 import {mapLayout} from '../../apps/shared/geometry18.mjs';
-import {checkedViews,editViews,viewFields,fitComparisonRow} from '../../apps/shared/view-state.cjs';
+import {resultViews,checkedViews,editViews,viewFields,fitComparisonRow} from '../../apps/shared/view-state.cjs';
 
 import {cutoffFrame,manualFrame,nextFrame} from '../../apps/shared/statmaps19.mjs';
 
 import {coLegend,schemes} from '../../apps/shared/colocation.cjs';
+
+test('Ward map rejects stale tree cuts before writing a field',()=>{
+  const recipe={kind:'clusterMap',method:'ward',field:'Tree',k:5};
+  const publish=values=>resultViews([],recipe,[{field:'Tree',values}]);
+  assert.throws(()=>publish([1,2,1,2,1]),/dendrogram cut/);
+  assert.throws(()=>publish([1,2,3,4,6]),/dendrogram cut/);
+  const [map]=publish([1,2,3,4,5]);
+  assert.equal(map.options.clusterSource,'ward');
+  assert.equal(map.options.colors[4],'#fb9a99');
+  assert.equal(map.options.k,undefined);
+});
 
 test('Co-location schemes preserve codes, input constraints and hidden legend swatches',()=>{
   assert.equal(Object.keys(schemes).length,18);

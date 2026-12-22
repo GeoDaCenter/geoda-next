@@ -38,7 +38,8 @@ export function HierarchySettings({options,change,rows}){
 
 export function saveMembership(keys,result,field,show=false){
   const name=field.trim(),save={model:'save_mds',keys,fields:[{field:name,values:result.labels}]};
-  if(show&&clusterMapKinds.includes(result.model))save.resultView={kind:'clusterMap',method:result.model,field:name};
+  if(show&&clusterMapKinds.includes(result.model))save.resultView={kind:'clusterMap',method:result.model,
+    field:name,...(result.model==='ward'?{k:result.k}:{})};
   return save;
 }
 export function SaveHierarchy({data,result,run,output,onSaved}){
@@ -50,7 +51,11 @@ export function SaveHierarchy({data,result,run,output,onSaved}){
     const article=e.currentTarget.closest('article');
     busy(true);fail('');
     try{
-      await run(saveMembership(data.keys,result,name,!!data.geometry?.length));
+      const request=saveMembership(data.keys,result,name,!!data.geometry?.length);
+      if(result.model==='ward'&&result.k!==new Set(result.labels).size)
+        throw Error(t('Saved labels do not match the dendrogram cut.'));
+      await run(request);
+      if(request.resultView)return;
       onSaved?.();
       requestAnimationFrame(()=>article.querySelector('#model-chart')?.scrollIntoView({block:'center'}));
 
